@@ -10,12 +10,14 @@
 // cFEStateNetConfig: screen "200net_config": picks a network adapter and a saved network configuration, connects
 // (a state machine over the memory card object cFEStateNetConfig_memCard = cMemCard_CreateInstance(), cMemCard::CreateInstance) and runs DNAS authentication. Size 0x91C:
 // cMemMan_alloc(0x91C, "cFEStateNetConfig") + cFEStateNetConfig_cFEStateNetConfig(mem, pEngine) (cFEStateNet_onNetInterruptedPopupEvent, cFEStateLogin_onNetConfigPopupEvent); its
-// unicode popup buffer at 0x71C runs to the end. Constructors cFEStateNetConfig_cFEStateNetConfig and cFEStateNetConfig_cFEStateNetConfig1 (fe/fepopupmisc, the
+// unicode popup buffer at 0x71C runs to the end. Constructors cFEStateNetConfig_cFEStateNetConfig and
+// cFEStateNetConfig_cFEStateNetConfig1 (fe/all_in_one_festate, the
 // default one: zeroes the same fields), destructor cFEStateNetConfig__cFEStateNetConfig (frees the heap texts). Retail vtable cFEStateNetConfig_vtbl
 // (32 slots: 1 dtor, 4 onCreateScreen cFEStateNetConfig_onCreateScreen, 5 onDestroyScreen cFEStateNetConfig_onDestroyScreen, 12 onUpdate cFEStateNetConfig_onUpdate,
 // 17 onPopupEvent cFEStateNetConfig_onPopupEvent, 18 onWidgetCreate cFEStateNetConfig_onWidgetCreate, 19 onWidgetEvent cFEStateNetConfig_onWidgetEvent, 21 cFEStateNetConfig_onWidgetPair,
 // 22 cFEStateNetConfig_onWidgetListBox, 25 cFEStateNetConfig_fillHelpPopup (help), 29 cFEStateNetConfig_isOnlineState, 31 cFEStateNetConfig_onNetEvent, 32 cFEStateNetConfig_publishPresence). Methods:
-// fe/feasyncfile 0x1B3F78-0x1B60A8. The DNAS popup cFEStateAuthDNAS (cFEStateAuthDNAS_onUpdate) writes mpustrAuthError
+// fe/festatenetconfig 0x1B3F78-0x1B60A8. The DNAS popup cFEStateAuthDNAS (cFEStateAuthDNAS_onUpdate) writes
+// mpustrAuthError
 // through its mpParentState.
 //
 // cFEStateNetAccountMem: the memory-card popup that loads / saves / deletes the online account (name and password)
@@ -25,7 +27,8 @@
 // cFEStateNetAccountMem_cFEStateNetAccountMem(mem, pEngine, pParent, mode, szName, szPassword) (14 sites); the constructor stores 0xB0C last.
 // Destructor cFEStateNetAccountMem__cFEStateNetAccountMem. Retail vtable cFEStateNetAccountMem_vtbl (24 slots: 1 dtor, 4 onCreateScreen cFEStateNetAccountMem_onCreateScreen, 7
 // onGainTransition cFEStateNetAccountMem_onGainTransition, 10 onLoseTransition cFEStateNetAccountMem_onLoseTransition, 12 onUpdate cFEStateNetAccountMem_onUpdate, 17 onPopupEvent
-// cFEStateNetAccountMem_onPopupEvent, 24 handleEvent cFEStateNetAccountMem_handleEvent). Methods: fe/feasyncfile 0x1B6ED0-0x1B8890.
+// cFEStateNetAccountMem_onPopupEvent, 24 handleEvent cFEStateNetAccountMem_handleEvent). Methods: fe/festatenetconfig
+// 0x1B6ED0-0x1B8890.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
 // these classes and the preview keeps no accessors for them, so the own fields are named from their retail use.

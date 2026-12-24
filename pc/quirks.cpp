@@ -17,7 +17,7 @@
 #include "../host/plat/hostlog.h"
 #include "be/bedbprofile.h"
 
-extern "C" void sprintf2(unsigned short* dst, const char* fmt, ...);  // src/worldpainter/quadtree.cpp
+extern "C" void sprintf2(unsigned short* dst, const char* fmt, ...);  // src/util/bxps2memcard.cpp
 
 /**
  * quirk_preevent_title (cOVState_MULTI_PREEVENT::onCreateScreen): the pre-event screen's "title2", "<location> -

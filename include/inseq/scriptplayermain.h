@@ -9,7 +9,7 @@
 // index, script, pNext, pPrev; retail has one more word at the node's start). On Tour's class is 0x44: its two bools
 // at 0x3C/0x3D are 1 byte; retail's are words (the constructor zeroes 0x3C, 0x40 and 0x44 separately).
 // EA's source: z:/main/game/source/inseq/all_in_one_inseq.cpp in SSX On Tour's DWARF (the July 2003 preview has no
-// assert or out-of-line accessor for this class), hence inseq/. Retail code: unit replay/replaycache
+// assert or out-of-line accessor for this class), hence inseq/. Retail code: unit inseq/scriptplayermain
 // 0x00274518-0x002752E8.
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. Evidence tags:

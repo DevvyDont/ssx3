@@ -12,7 +12,7 @@
 // `world` on, because On Tour's two PSPFrustumAABBIntersector members are 0x60 bytes and retail's are 0x40 matrices.
 // The July 2003 preview's assert strings (EA d:/ssx/code/source/main/gamerender.cpp) name the same arrays:
 // "numinstancesinside < arraysize(instancesinside)", "numpatchescrossing < arraysize(patchescrossing)",
-// "numfogvolumesinside < ...", "numlighthaloscrossing < ...". Header path from that file. Retail code: main/ssxapp
+// "numfogvolumesinside < ...", "numlighthaloscrossing < ...". Header path from that file. Retail code: main/frustum
 // 0x00229FC8..0x0022ADD8 in On Tour's source order (crossinginstance, crossingpatch, crossingfogvolume, the six
 // AddAll*, FrustumCallback::operator(), then the ctor). The struct name is EA's (no c prefix).
 //
@@ -21,7 +21,7 @@
 // rounded up to the 16-byte alignment of the matrices; [O] On Tour's 0x8210 minus 0x40. No vtable, no base class.
 //
 // A FLAT layout, like main/game.h. Evidence tags: [R] the ctor FrustumIntersector::FrustumIntersector; [U] how retail code uses the field
-// (src/main/ssxapp.cpp and the asm of the functions above); [O] SSX On Tour's DWARF (names, types, order);
+// (src/main/gamerender.cpp and the asm of the functions above); [O] SSX On Tour's DWARF (names, types, order);
 // [P] the preview's asserts (array bounds).
 
 #include "layout.h"

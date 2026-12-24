@@ -12,8 +12,8 @@
 // preview keeps the inlines getAngles__C10cAnimFrameR8t4Vector, getFrameMatrix__C14cMeshAnimFrame,
 // init__14cMeshAnimFrame, setAnimRecord__13cCamAnimFrameP11tAnimRecordf, getPosition__C13cCamAnimFrameR8t4Vector,
 // getAngles__C13cCamAnimFrameR8t3Vector, getFocalLength__C13cCamAnimFrameRf and the vtables _vt$10cAnimFrame,
-// _vt$14cMeshAnimFrame); this header is named after the class, in the units' directory (object/instanceman holds the
-// out-of-line methods 0x00351400..0x00351B00, object/railmodifier the inlines 0x003611A8..0x00361400).
+// _vt$14cMeshAnimFrame); this header is named after the class, in the units' directory (object/meshanimnode holds the
+// out-of-line methods 0x00351400..0x00351B00, object/all_in_one_object the inlines 0x003611A8..0x00361400).
 // Vtables (2 slots each: 1 dtor, 2 update(float)): cAnimFrame_vtbl 0x00490AF0, cCamAnimFrame_vtbl 0x00490AB0,
 // cMeshAnimFrame_vtbl 0x00490AD0. Every derived ctor/dtor stores cAnimFrame_vtbl first/last (base part).
 //
@@ -22,7 +22,7 @@
 //     starts at 0x90 (the 16-aligned t4Matrix after a 0x88-byte base). No allocation of a plain cAnimFrame in retail.
 //   cCamAnimFrame 0x88: [O] On Tour 0x88, no members of its own; [R] its ctors/dtor touch nothing past 0x84.
 //   cMeshAnimFrame 0xD0: [R] cAnimNode_setAnimMeshCache (object/animnode, "IntersectInfo") and tCrowdBlock3d_buildAnimation
-//     (object/debouncenode, "CrowdAnimMesh") allocate arrays with operator new[] whose element (sMeshInst_E448 /
+//     (object/crowdman3d, "CrowdAnimMesh") allocate arrays with operator new[] whose element (sMeshInst_E448 /
 //     sDbMesh_43A8) is 0xD0 with the default ctor inlined, and walk them with stride 0xD0; [O] On Tour 0xD0.
 // Bases: cAnimFrame = cAnimFrameState (On Tour class, 0x40: int Seg[16]) + its own data; it declares the virtuals, so
 // its vptr follows its data (0x84; g++ places it after the members of the class that declares the first virtual).
@@ -31,7 +31,7 @@
 // Real C++ classes (`#pragma interface`: no unit emits their vtables or inline functions; the equates bind g++'s
 // names to the retail tables). The default constructors and cAnimFrame's destructor are inline (retail inlines them
 // into the derived ones and into the array allocations); their out-of-line copies (cAnimFrame_cAnimFrame1,
-// cCamAnimFrame_cCamAnimFrame1, cMeshAnimFrame_cMeshAnimFrame1, cAnimFrame__cAnimFrame; object/railmodifier) stay
+// cCamAnimFrame_cCamAnimFrame1, cMeshAnimFrame_cMeshAnimFrame1, cAnimFrame__cAnimFrame; object/all_in_one_object) stay
 // C-style. Evidence tags:
 //   [R] retail ctors cAnimFrame_cAnimFrame(record, time) / cAnimFrame_cAnimFrame1() / cAnimFrame_init, the derived ctors
 //       and dtors, cMeshAnimFrame_init, and the array allocations above;

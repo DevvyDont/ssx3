@@ -3,12 +3,12 @@
 #pragma interface
 
 // The in-game message center (EA's d:/ssx/code/source/fe/messagecenter.cpp, preview assert strings; retail keeps its
-// code in fe/fepopupmisc 0x1E12F0-0x1E5AA0). Two UI states live here:
+// code in fe/messagecenter 0x1E12F0-0x1E5AA0). Two UI states live here:
 //
 // cOVState_MESSAGECENTER: the overlay listing the saved messages (screen "112messagecenter": From / Subject / Number
 // columns, unread-mail and FAQ icons, a scrollable "MenuFroms" menu). EA's name from the preview's linkonce sections
 // (__22cOVState_MESSAGECENTERP9cUIEngine12tOVStateEnum, _$_22cOVState_MESSAGECENTER). Size 0x180: the overlay
-// factory (cOVStateManager_triggerOverlay, fe/ovtemplatedialog.cpp) does operator new(0x180, "cOVStateOverlay") and
+// factory (cOVStateManager_triggerOverlay, fe/ovstates.cpp) does operator new(0x180, "cOVStateOverlay") and
 // calls the out-of-line constructor cOVState_MESSAGECENTER_cOVState_MESSAGECENTER(this, pEngine, 0x22). Derives from
 // cOVState (fe/ovstate.h, 0x9C). Retail vtable cOVState_MESSAGECENTER_vtbl (stored by
 // cOVState_MESSAGECENTER_cOVState_MESSAGECENTER after cOVState's cOVState_vtbl; destructor
@@ -52,7 +52,7 @@ struct cUIThing;
 // next-message step (cOVState_ViewPopup_showNextMessage) walks the folder instead of the queue.
 enum { kMessageGroupFAQ = 4 };
 
-// The message center's data (fe/fepopupmisc): the static tables messageCenter_groupTable (61 groups) and
+// The message center's data (fe/messagecenter): the static tables messageCenter_groupTable (61 groups) and
 // messageCenter_messageTable (256 messages), and the human rider's message list (getMessageList). EA's struct and
 // member names are unknown (no On Tour DWARF, no preview accessor): the struct names below are ours (helper structs,
 // `s` prefix) and each member is named from its retail use.

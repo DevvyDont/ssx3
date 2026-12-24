@@ -6,7 +6,7 @@
 // rules, two 8-byte tables), and per-group (character) counts / first indexes and lookup tables built over them. Not
 // allocated: the one instance is a static (cBELibrary_boltDB at 0x004A6750, likely On Tour-style `static cBEBoltDB
 // boltDB` of cBELibrary), constructed (cBEBoltDB_cBEBoltDB) and destroyed (_$_9cBEBoltDB, flags 2) by
-// __sti__all_in_one_be_cpp (be/bedbreward). cBEBoltInterface_getBoltDB__FPv returns it;
+// __sti__all_in_one_be_cpp (be/all_in_one_be). cBEBoltInterface_getBoltDB__FPv returns it;
 // cBEBoltInterface_loadBoltDB__FPv / cBELibrary_loadData load it (cBEBoltDB_load),
 // cBEBoltInterface_refreshVisibleBolts__FPv rebuilds it for the riders in play (cBEBoltDB_refreshVisibleBolts ->
 // func_0014C7A0). EA's source: d:/ssx/code/source/be/bedbbolt.cpp and ../source/be/bedbbolt.h (July 2003 preview assert

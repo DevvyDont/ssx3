@@ -12,7 +12,7 @@ struct md5_ctx {
 //100%
 INCLUDE_ASM("bx/md5", md5_process);
 #ifdef SKIP_ASM
-// The reference md5.c (L. Peter Deutsch) transform, little-endian path.
+// The reference bx/md5.c (L. Peter Deutsch) transform, little-endian path.
 struct md5_state_process {
     unsigned int count[2];
     unsigned int abcd[4];
@@ -168,7 +168,7 @@ INCLUDE_ASM("bx/md5", md5_append);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 extern "C" void md5_process(md5_ctx* ctx, const unsigned char* data);
 
-// Same layout as md5_ctx, viewed as the reference md5.c's md5_state_t.
+// Same layout as md5_ctx, viewed as the reference bx/md5.c's md5_state_t.
 struct md5_state_append {
     unsigned int count[2];
     unsigned int abcd[4];
@@ -230,7 +230,7 @@ extern "C" void md5_append(md5_ctx* ctx, const unsigned char* data, int nbytes)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/md5", md5_finish);
 #ifdef SKIP_ASM
-// Same layout as md5_ctx, viewed as the reference md5.c's md5_state_t (count[2], abcd[4]).
+// Same layout as md5_ctx, viewed as the reference bx/md5.c's md5_state_t (count[2], abcd[4]).
 struct md5_state_K4 {
     unsigned int count[2];  // 0x0
     unsigned int abcd[4];   // 0x8
@@ -243,7 +243,7 @@ extern unsigned char md5_finish_pad[];
  * Finishes an MD5 computation and writes the 16-byte digest.
  *
  * Appends the 0x80 padding (md5_finish_pad) up to 56 bytes mod 64, then the 64-bit bit count in little-endian
- * order, and stores a, b, c and d little-endian. The structure matches L. Peter Deutsch's md5.c.
+ * order, and stores a, b, c and d little-endian. The structure matches L. Peter Deutsch's bx/md5.c.
  *
  * @param ctx     the MD5 state
  * @param digest  receives the 16-byte digest

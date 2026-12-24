@@ -7,8 +7,8 @@
 // upper and lower limit. Node type 1 (3 as cAnimComboNode). Built by the world script's MakeAnimObjectFunc
 // (tMakeAnimObjectData) and the replay loader (also tActiveAvalanche_update); base of cAnimComboNode
 // (object/animcombonode.h) and cAnimDeltaNode. EA's source: d:/ssx/code/source/object/animobject.cpp (preview assert
-// path). Retail methods: the intersect/worldsphtree splat unit (0x00341AA0..0x00342150) and the one-liners in
-// object/railmodifier (0x00361150..0x00361198).
+// path). Retail methods: the object/animobject splat unit (0x00341AA0..0x00342150) and the one-liners in
+// object/all_in_one_object (0x00361150..0x00361198).
 // Size 0x6C: [R] cMemMan_alloc(0x6C, ...) in MakeAnimObjectFunc and cReplay_restoreObject ("AnimObject"); its last base
 // member (cAnimNode::MeshVelocity) is at 0x68; [O] On Tour 0x68 (its cAnimObjectNodeState is 0x14 with byte bools and
 // its cObjNode 4 bytes smaller; it pads the end to 0x68, retail has no tail gap).
@@ -26,9 +26,9 @@
 // are cMoveNode's.
 //
 // Evidence tags:
-//   [R] retail ctors/dtor (src/intersect/worldsphtree.cpp) and the 0x6C allocation;
+//   [R] retail ctors/dtor (src/object/animobject.cpp) and the 0x6C allocation;
 //   [P] the July 2003 preview via tools/layout_xlate.py (no accessors observed for this class);
-//   [U] how retail code uses the field (src/intersect/worldsphtree.cpp, src/object/railmodifier.cpp, the retail asm;
+//   [U] how retail code uses the field (src/object/animobject.cpp, src/object/railmodifier.cpp, the retail asm;
 //       for the cAnimNode part also cAnimNode_* with this = +0x1C);
 //   [O] SSX On Tour's DWARF (cAnimObjectNodeState, cAnimNodeState, cAnimNode, cMoveNode chain, tMakeAnimObjectData).
 
@@ -153,7 +153,7 @@ CHECK_OFFSET(tMakeAnimObjectBase, ForceVisible, 0x24);
 CHECK_SIZE(tMakeAnimObjectBase, 0x28);
 
 // World-script data that makes an animated object node (On Tour tMakeAnimObjectData): the shared fields, then the
-// script's null-type byte. [R] MakeAnimObjectFunc (seg/seg_1FBE38) fills a 44-byte block of it from its static
+// script's null-type byte. [R] MakeAnimObjectFunc (wscript/wscriptfunc) fills a 44-byte block of it from its static
 // defaults and the script arguments.
 struct tMakeAnimObjectData : public tMakeAnimObjectBase {
     WScriptNullType null;           // 0x28 [O]

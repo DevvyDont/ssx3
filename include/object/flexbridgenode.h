@@ -7,8 +7,8 @@
 // Width vertices, (Width - 1) * 2 triangles) and kept in the world's Nash space hash with a bound box grown by 100 on
 // each side. Node type 5. Built by the world script's MakeFlexBridgeFunc (tMakeFlexBridgeData) and the replay loader.
 // EA's source: d:/ssx/code/source/object/flexbridgenode.cpp (preview assert path). Retail methods: ctors/dtor at the
-// end of the object/effectlink splat unit (0x00346350..0x00346568), the rest in object/flexbridgenode (0x003466A0..
-// 0x00347D38) and four one-liners in object/railmodifier (0x00361558..0x00361570).
+// end of the object/flexbridgenode splat unit (0x00346350..0x00346568), the rest in object/flexbridgenode (0x003466A0..
+// 0x00347D38) and four one-liners in object/all_in_one_object (0x00361558..0x00361570).
 // Size 0xB0: [R] cMemMan_alloc(0xB0, "FlexBridge") in cReplay_restoreObject; BoundBox (0x20) ends at 0xB0
 // (dtor/setupGrid lq/sq 0x90 and 0xA0); [O] On Tour 0xB0 with the same member offsets (its smaller cObjNode is absorbed
 // by the 16-byte alignment of cFlexBridgeNodeState); [P] the preview's paired methods use the same offsets (0xC ..
@@ -26,7 +26,7 @@
 //
 // Derives from its scene-node base (object/objnode.h chain); its own members FLAT, every field at its retail
 // offset. Evidence tags:
-//   [R] retail ctors/dtor (src/object/effectlink.cpp) and the 0xB0 allocation;
+//   [R] retail ctors/dtor (src/object/flexbridgenode.cpp) and the 0xB0 allocation;
 //   [P] the July 2003 preview via tools/layout_xlate.py: 9 paired methods, preview == retail at 0xC, 0x18, 0x68, 0x74,
 //       0x78, 0x7C, 0x80, 0x84, 0x90, 0xA0 (no accessors);
 //   [U] how retail code uses the field (src/object/flexbridgenode.cpp, railmodifier.cpp and the retail asm);

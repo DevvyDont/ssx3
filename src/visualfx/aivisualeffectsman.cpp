@@ -67,7 +67,7 @@ extern "C" void func_002F0388(void) {
 //100%
 INCLUDE_ASM("visualfx/aivisualeffectsman", cAIVisualEffectsMan_construct);
 #ifdef SKIP_ASM
-// PORT: EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
+// PORT: EA's placement form of operator new (bx/bxnew: the tagged cMemMan allocation).
 
 /**
  * Creates the platform's AI visual effects manager.

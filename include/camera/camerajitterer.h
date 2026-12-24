@@ -5,7 +5,8 @@
 // DWARF (class cCameraJitterer, 0x30, no base, no virtuals) and retail's constructor cCameraJitterer::cCameraJitterer, which stores every
 // word of 0x0..0x2C. Embedded by value at +0x74 of the script camera algorithms in camera/script/scriptcontroller.cpp
 // (cCameraJitterer::cCameraJitterer / cCameraJitterer_updatePositionalJitter / cCameraJitterer_updateRollJitter / cCameraJitterer_getPositionalJitter / cCameraJitterer_getRollJitter are called on `p + 0x74`).
-// Methods (camera/camera.cpp, between cEditorCameraAlgorithm and the race chase algorithms, 0x15FFF0-0x160438):
+// Methods (camera/cameraalgorithms.cpp, between cEditorCameraAlgorithm and the race chase algorithms,
+// 0x15FFF0-0x160438):
 //   cCameraJitterer::cCameraJitterer cCameraJitterer(), cCameraJitterer_updatePositionalJitter updatePositionalJitter(float posJitter),
 //   cCameraJitterer_updateRollJitter updateRollJitter(float rollJitter), cCameraJitterer_getPositionalJitter getPositionalJitter(float heading, float pitch)
 //   (returns a t4Vector: the hidden return slot is a0, `this` a1), cCameraJitterer_getRollJitter getRollJitter().

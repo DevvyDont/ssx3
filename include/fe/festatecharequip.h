@@ -7,11 +7,11 @@
 // shows the money / equip-point bars, an icon or a large preview of the selected item, and poses the user's FE rider
 // and board (cFERider, fe/ferider.h) with a zoom / pan / turn camera.
 // EA's source is fe/festatecharequip.cpp (the July 2003 preview's assert strings, builds/x/v2 file_hints: retail
-// cFEStateCharEquip_onLoseFocus / _onInputBegin). Retail code: fe/festatecharequipdetail 0x00198DB8 ... 0x0019C7E8 and
-// the out-of-line accessors in fe/fepopupmisc (0x001DF9B0 ... 0x001DF9D0).
+// cFEStateCharEquip_onLoseFocus / _onInputBegin). Retail code: fe/festatecharequip 0x00198DB8 ... 0x0019C7E8 and
+// the out-of-line accessors in fe/all_in_one_festate (0x001DF9B0 ... 0x001DF9D0).
 //
 // Size 0xAF0:
-//   [R] cFECustom_getNextState (fe/fereal) allocates it three times as cMemMan_alloc(2800, "cFEStateCharEquip") +
+//   [R] cFECustom_getNextState (fe/fecustom) allocates it three times as cMemMan_alloc(2800, "cFEStateCharEquip") +
 //       cFEStateCharEquip_cFEStateCharEquip(mem, engine, userNum, inStore, canSwitchMode); the last field written is
 //       0xAE4 and the two t4Vectors make the class 16-byte aligned, so 0xAE8-0xAF0 is tail padding.
 //   On Tour's DWARF says 0x240: SSX 3 keeps a category stack and an item list (0xD0-0x95C) that On Tour does not have,

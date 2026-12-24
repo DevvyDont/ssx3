@@ -7,7 +7,7 @@
 // Effects"; tuned by the static cSplashToggles, the "SplashToggles" debug menu). A scene node (cObjNode) in a bucket:
 // cGame_load builds one per view; cGame_getSplashManager(i) returns it. EA's source:
 // d:/ssx/code/source/visualfx/splashfx.cpp (the preview keeps that path next to the "SplashToggles" tag and the
-// _vt$14cSplashManager / _vt$14cSplashToggles vtables); retail: splat unit seg/seg_1F1548 (tDrop_tDrop 0x002F2588 ..
+// _vt$14cSplashManager / _vt$14cSplashToggles vtables); retail: splat unit visualfx/splashfx (tDrop_tDrop 0x002F2588 ..
 // cSplashManager_ReportSnowfall 0x002F4330).
 //
 // Size 0x1030: [R] cGame_load: cMemMan_alloc(0x1030, "cSplashManager") + cSplashManager_cSplashManager(p, bucket 2,

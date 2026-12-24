@@ -8,7 +8,8 @@
 // and _vt$18cAttachedEmitterFX; retail's allocation tag "AttachedEmitterFX". No On Tour class.
 //
 // Size 0xA8: [R] the cRider ctor does cAttachedEmitterFX_cAttachedEmitterFX(cMemMan_alloc(168, "AttachedEmitterFX"), self) and stores the
-// result in cRider::mAttachedEmitterFX; the front-end rider builds one with cAttachedEmitterFX_cAttachedEmitterFX1 (src/seg/seg_1F1548.cpp).
+// result in cRider::mAttachedEmitterFX; the front-end rider builds one with cAttachedEmitterFX_cAttachedEmitterFX1
+// (src/visualfx/attachedemitterfx.cpp).
 // No base class with data; the vptr sits at the end (0xA4): vtable cAttachedEmitterFX_vtbl (slot 1 the dtor
 // _$_18cAttachedEmitterFX). Methods: cAttachedEmitterFX_cAttachedEmitterFX / cAttachedEmitterFX_cAttachedEmitterFX1 (ctors), cAttachedEmitterFX_init (shared set-up),
 // cAttachedEmitterFX_clearDisableSnowTrailSpray, _$_18cAttachedEmitterFX, cAttachedEmitterFX_ShouldDisableSnowTrailSpray.

@@ -5,10 +5,10 @@
 // The start screen's progressive-scan question and the display-mode popup its answer pushes: two cUIState
 // subclasses with no On Tour or preview counterpart, so both class names are the retail vtable labels' and the member
 // names are ours.
-//   [R] cStartScreen_load (main/loadscreens_prestart) allocates 72 bytes "cFEStateProgressive", runs
-//       cUIState_cUIState and stores cFEStateProgressive_vtbl; cFEStateProgressive_onWidgetEvent (main/ssxappdtor)
+//   [R] cStartScreen_load (main/loadscreens) allocates 72 bytes "cFEStateProgressive", runs
+//       cUIState_cUIState and stores cFEStateProgressive_vtbl; cFEStateProgressive_onWidgetEvent (main/all_in_one_main)
 //       allocates 0x50 bytes, runs cUIState_cUIState, stores cUIStateDisplayModePopup_vtbl and the flag at 0x48.
-//   [U] the methods (main/ssxappdtor, fe/festateloadhint).
+//   [U] the methods (main/all_in_one_main).
 // Both vtables have cUIState's 24 slots; the destructors are C functions on the PS2 (they tail-call the cUIState
 // destructor _$_8cUIState with the flags passed through, with no store of their own vptr).
 

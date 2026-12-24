@@ -5,8 +5,8 @@
 // cFEStateLegal: the front end's legal screen: shows the screen hashed from "122bAutosave" for 240 frames, then plays
 // its "TransitionOut" and pops itself. Retail never constructs it (no caller of either ctor).
 // EA's source file is not known (On Tour: fe/all_in_one_fe). Retail code: the (pEngine, pParent) ctor cFEStateLegal_cFEStateLegal1
-// (splat puts it at the end of fe/fememcard), onCreateScreen / onUpdate in fe/festatelegal (0x00187C50, 0x00187CB8),
-// and the engine-less ctor, the dtor and onGainTransition in main/all_in_one_main (0x001DE990 ... 0x001DE9F0).
+// (splat puts it at the end of fe/festatelegal), onCreateScreen / onUpdate in fe/festatelegal (0x00187C50, 0x00187CB8),
+// and the engine-less ctor, the dtor and onGainTransition in fe/all_in_one_festate (0x001DE990 ... 0x001DE9F0).
 //
 // Size 0x4C:
 //   [O] On Tour's class is 0x4C: int mDisplayTicks at 0x48;

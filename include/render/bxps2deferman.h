@@ -17,9 +17,10 @@
 //
 // A FLAT layout: every field at its retail offset. Evidence tags: [R] retail constructor / allocation; [P] the July
 // 2003 preview's assert strings in bxps2deferman.cpp/.h, which name the counters (the preview's offsets are smaller:
-// kMaxDrawStates etc. differ, so each was mapped by the counter's role); [U] retail use (render/font.cpp
-// cPS2DeferManager_Find / Find1; object/railmodifier.cpp cPS2DeferManager_buildPresetStates .. cPS2DeferManager_writeVu1ProgramSetup; render/bezierman.cpp;
-// render/particle.cpp cPS2GraphicsMan_RenderModel and the sPtRing* views); [X] refs/ssx3-rust's render notes
+// kMaxDrawStates etc. differ, so each was mapped by the counter's role); [U] retail use (render/all_in_one_render.cpp
+// cPS2DeferManager_Find / Find1; render/bxps2deferman.cpp cPS2DeferManager_buildPresetStates ..
+// cPS2DeferManager_writeVu1ProgramSetup; render/ps2bezierman.cpp;
+// render/ps2graphicsman.cpp cPS2GraphicsMan_RenderModel and the sPtRing* views); [X] refs/ssx3-rust's render notes
 // (docs/investigation/phase3-render.md: "Record", "Bucket", "MatrixRecord"; names are guesses).
 // The element struct names other than cDrawStateList ([P]) are ours (tDefer*).
 

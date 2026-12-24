@@ -12,16 +12,18 @@
 // a static singleton, retail TheCrowdMan2d, set by the ctor and cleared by the dtor). The class name follows the
 // allocation tag "CrowdMan2d", the preview's cGame accessor getCrowdMan2d__C5cGame and the file name; main/game.h
 // already declares cGame::CrowdMan2d as cCrowdMan2d* (no mangled symbol spells the class itself). Retail code:
-// main/ssxapp 0x00229180..0x00229E58. No On Tour class (On Tour keeps only cCrowdAnim2D / cCrowdRender2D).
+// main/crowdman2d 0x00229180..0x00229E58. No On Tour class (On Tour keeps only cCrowdAnim2D / cCrowdRender2D).
 //
-// Size 0x2720: [R] cGame_load (main/gameload): cMemMan_alloc(10016, "CrowdMan2d") + the constructor cCrowdMan2d::cCrowdMan2d,
+// Size 0x2720: [R] cGame_load (main/game): cMemMan_alloc(10016, "CrowdMan2d") + the constructor
+// cCrowdMan2d::cCrowdMan2d,
 // which builds the arrays up to 0x2220 + 40 * 0x20 = 0x2720. No vtable, no base class (the destructor cCrowdMan2d::~cCrowdMan2d is
 // called directly by cGame_purge with flags 3).
 // Quad slots and markers hold 16-byte vectors (lqc2 / sqc2), so they are 16-byte aligned; the 8-byte gaps at 0x208
 // and 0x218 are that alignment (no access).
 //
 // A FLAT layout, like main/game.h. Evidence tags: [R] the constructor cCrowdMan2d::cCrowdMan2d / destructor cCrowdMan2d::~cCrowdMan2d / reset
-// cCrowdMan2d_resetSlots; [U] how retail code uses the field (src/main/ssxapp.cpp views sCrowd_229180, sCrowd_2292E0,
+// cCrowdMan2d_resetSlots; [U] how retail code uses the field (src/main/crowdman2d.cpp views sCrowd_229180,
+// sCrowd_2292E0,
 // sCrowd_229530 and the asm). Names are ours.
 
 #include "layout.h"

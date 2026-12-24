@@ -11,7 +11,8 @@
 // vtable cBECharacterInterface_vtbl) into cBECharacterInterface::instance (retail cBECharacterInterface_instance, D_004A1208); the
 // rest of the game reaches it as cBE_getInterface(cBE_getBE(), 2). EA's source:
 // d:/ssx/code/source/be/beintcharacter.cpp
-// (preview assert string); in retail getThis and the name getters sit at the end of the be/beintnetwork unit, the rest
+// (preview assert string); in retail getThis and the name getters sit at the end of the be/beintcharacter unit, the
+// rest
 // in
 // be/beintcharacter.
 //
@@ -30,7 +31,7 @@
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (class cBEInterface: bCanSubmit, bDataChanged, bIsActive, then the vptr; On Tour's bools
 //       are 1 byte, retail's are words).
-// be/beintnetwork.cpp already has a local `struct cBECharacterInterface` with exactly these four members.
+// be/beintcharacter.cpp already has a local `struct cBECharacterInterface` with exactly these four members.
 
 #include "layout.h"
 #include "be/beinterface.h"
@@ -67,7 +68,7 @@ CHECK_SIZE(cBECharacterInterface, 0x10);
 
 // tBECharacterDB: one character's fixed data, a record of the table cBELibrary_characterDB. [O] On Tour struct
 // tBECharacterDB (0x88) and the static cBELibrary::characterDB; [R] retail's cBELibrary_characterDB (0x00530970) has
-// 0x88-byte records (the getters below and in be/beintnetwork index it by character * 0x88).
+// 0x88-byte records (the getters below and in be/beintcharacter index it by character * 0x88).
 struct tBECharacterDB {
     char cName[32];                 // 0x00 [O]
     char cShortName[16];            // 0x20 [O]; [U] cBECharacterInterface_getShortName returns it

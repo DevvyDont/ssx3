@@ -3,7 +3,7 @@
 #pragma interface
 
 // cOVState_TOPTIMES: the post-event top-times / top-scores overlay (screen "61toptimes"; Cross continues or saves).
-// Retail code in the decomp's unit fe/ovstateenterlodge.cpp, constructor/destructor in fe/all_in_one_fe.cpp;
+// Retail code in the decomp's unit fe/ovstatetoptimes.cpp, constructor/destructor in fe/all_in_one_fe.cpp;
 // EA's source file is not known (the preview's linkonce sections name the class: __17cOVState_TOPTIMESP9...).
 // Size 0xA4: cMemMan_alloc(0xA4, "cOVStateOverlay") for overlay id 15; On Tour 0x98 = 0x90 + an int and a
 // 1-byte bool, i.e. two words here. Vtable cOVState_TOPTIMES_vtbl (0x4734D0, 26 slots: slot 25 is the class's own
@@ -14,9 +14,9 @@
 // Its own members are at their retail offsets. Evidence tags:
 //   [R] retail's constructors (the cOVState part is inlined: mOVID, mDoneTransition, mAllowPauseMenu, mRemovePDA,
 //       mszChatBuff, vptr), destructors and the cMemMan_alloc(size, "cOVStateOverlay") sizes in
-//       cOVStateManager_triggerOverlay / cOVStateManager_triggerPopup (fe/ovtemplatedialog.cpp);
+//       cOVStateManager_triggerOverlay / cOVStateManager_triggerPopup (fe/ovstates.cpp);
 //   [P] the July 2003 preview's inline accessors (inherited cUIState/cOVState fields only; see ui/uistate.h);
-//   [U] how retail code uses the field (C in src/fe/ovstateenterlodge.cpp, and the asm);
+//   [U] how retail code uses the field (C in src/fe/ovstatetoptimes.cpp, and the asm);
 //   [O] SSX On Tour's DWARF (builds/x/ontour_kor/dwarf/types.h): member names and order. On Tour's cOVState is
 //       0x90 (retail 0x9C) and its bools are 1 byte (retail's are words), so its offsets are not used.
 

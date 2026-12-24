@@ -16,7 +16,8 @@
 //   [R] retail's constructors (cGraphicsMan_cGraphicsMan, cPS2GraphicsMan_cPS2GraphicsMan), Init (vtable slot 2, cPS2GraphicsMan_Init) and the allocation;
 //   [P] the July 2003 preview's out-of-line accessors (GetView, GetDeferMan, GetTextureMan, GetNumProjTextures,
 //       GetGuardBandMatrix, GetNetMatrix, GetTVDisplayFormat, GetIrradiance, Get/SetSpecID, SkipNextPageFlip,
-//       ActiveDrawState, CurrentDrawState, GetCurrentFBFormat ...), matched to retail's own accessors in render/font
+//       ActiveDrawState, CurrentDrawState, GetCurrentFBFormat ...), matched to retail's own accessors in
+//       render/all_in_one_render
 //       (0x394020-0x3946D8, 0x395318-0x3956E0) by body shape and order; the preview->retail shift is +0xB54 for the
 //       cGraphicsMan block, +0xBD0 up to 0x5930, +0xC2C/+0xC30 for the frame-buffer block, +0xC40 from 0x6B90;
 //   [U] how retail code uses the field;
@@ -54,7 +55,8 @@ enum eGSPixelStorage {
 enum { kINTC_VBLANK_S = 2 };
 
 // The data format of a VIF UNPACK code (the low 4 bits of the 0x60..0x6F command: vn << 2 | vl; names after the EE
-// User's Manual's S-32 ... V4-5). [U] vifPacket_closeUnpack (render/font) divides a block's byte count by each format's element
+// User's Manual's S-32 ... V4-5). [U] vifPacket_closeUnpack (render/ps2dmabuffer) divides a block's byte count by each
+// format's element
 // size from that manual: 12 for V3-32, 6 for V3-16, 3 for V3-8, 16 for V4-32, 8 for V2-32 / V4-16, 4 for S-32 /
 // V2-16 / V4-8 and 2 for S-16 / V2-8 / V4-5.
 enum eVIFUnpackFormat {
@@ -206,7 +208,8 @@ struct tRGB;
 class cPS2GraphicsMan : public cGraphicsMan {
 public:
 #if !RETAIL_VTABLES
-    // Host build: the constructor retail has only as the C function cPS2GraphicsMan_cPS2GraphicsMan (render/font).
+    // Host build: the constructor retail has only as the C function cPS2GraphicsMan_cPS2GraphicsMan
+    // (render/all_in_one_render).
     cPS2GraphicsMan();
 #endif
     // 0x0000-0x10DB: cGraphicsMan (render/graphicsman.h), the vptr at 0x10D8

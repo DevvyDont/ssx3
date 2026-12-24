@@ -7,8 +7,9 @@
 // one-shot cheers (TRICK / FALL / ANTICIPATE sample lists from data/config/crowd.inf, per crowd intensity).
 // EA source d:/ssx/code/source/sound/crowdsys.cpp (preview assert strings: "gpCrowdSys", "mpCrowdInstances",
 // "mViewPort >= 0", "mCrowdObjectsInfo[ crowdObjectHandle ].pCrowdObjectPos != NULL", "mNumCrowdAmbience", ...).
-// Retail methods: sound/soundsys unit 0x2A4BA8..0x2A77F8, plus the out-of-line inline CROWD_GetData (cCrowdSys_CROWD_GetData,
-// bx/seg_1BA100).
+// Retail methods: sound/crowdsys unit 0x2A4BA8..0x2A77F8, plus the out-of-line inline CROWD_GetData
+// (cCrowdSys_CROWD_GetData,
+// sound/all_in_one_sound).
 //   cCrowdSys : cMidiSys (0x0) : cBankSys, virtual cBankManager
 // cCrowdSys non-virtual part 0x118 [R]: its ctor cCrowdSys_cCrowdSys (inchrg != 0) puts cSoundSys at this + 0x118 and
 // cBankManager at this + 0x120 (vtables cCrowdSys_cSoundSys_vtbl / cCrowdSys_cBankManager_vtbl have deltas -0x118 / -0x120), stores vtable
@@ -135,7 +136,7 @@ struct cCrowdInstance {
     void StopCheer() __asm__("cCrowdInstance_StopCheer");
     void UpdateLoopPitch(cBankMonitorInstance* obj, float dt) __asm__("cCrowdInstance_UpdateLoopPitch");
 
-    // Constructor (defined in sound/soundsys.cpp through the constructor's own view of the class) / destructor (g++
+    // Constructor (defined in sound/crowdsys.cpp through the constructor's own view of the class) / destructor (g++
     // 2.95 names its symbol itself, _$_<n>cX).
     cCrowdInstance() __asm__("cCrowdInstance_cCrowdInstance");
     ~cCrowdInstance();

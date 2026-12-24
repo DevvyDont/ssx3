@@ -6,7 +6,7 @@
 //   cMatrixChaseAlgorithm   (0x3A0)  "Matrix Chase Camera Algorithm"   camera type 41
 //   cRelativeChaseAlgorithm (0x3C0)  "Relative Chase Camera Algorithm" camera types 33..40 (angle = (type-33)*pi/4)
 //   cSplineCamAlgorithm     (0x3D0)  "Spline Camera Algorithm"         camera type 92
-// Sizes [R]: cChaseCameraController_createChaseAlgorithmBlend (camera/cameraalgorithms.cpp) allocates them with
+// Sizes [R]: cChaseCameraController_createChaseAlgorithmBlend (camera/cameracontroller.cpp) allocates them with
 // cMemMan_alloc(size, tag) and calls their constructors (cMatrixChaseAlgorithm_cMatrixChaseAlgorithm, cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(mem, angle),
 // cSplineCamAlgorithm_cSplineCamAlgorithm(mem, p1..p4, time, leadDistance, heightOffset, fov)).
 // Class names: the July 2003 preview's vtable slots (builds/x/v2/name_map_v2.tsv: cSplineCamAlgorithm::<virtual slot 1>
@@ -155,7 +155,8 @@ CHECK_SIZE(cSplineCamAlgorithm, 0x3D0);
 RETAIL_VTABLE_ALIAS("_vt$19cSplineCamAlgorithm", "cSplineCamAlgorithm_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------
-// The field-less subclasses. All six live in retail camera/camera (0x160438-0x168F60) among cMatrix/cRelative-
+// The field-less subclasses. All six live in retail camera/race/racealgorithms (0x160438-0x168F60) among
+// cMatrix/cRelative-
 // ChaseAlgorithm, cChaseCameraController and cLookAtChaseAlgorithm's own methods; in the preview their methods span
 // 0x15F8F0-0x1718F0, where the only camera/ assert strings are camera/race/racealgorithms.cpp's (0x1675A8-0x16CC80).
 // Each overrides exactly vtable slots 1, 3, 5, 7, 13 (On Tour declares exactly ctor, dtor, snap,

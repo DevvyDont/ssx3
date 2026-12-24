@@ -9,7 +9,8 @@
 // EA's source: d:/ssx/code/source/fe/feboltfilemanager.cpp (the July 2003 preview's assert path; its asserts name the
 // members mFiles[charID][fileIndex] (.flags / .refCount), pFile->dataPtr / ->async, mMemUsed, mNumLoadThreads and the
 // constants kCHAR_NUM, kNumBoltFiles, kMaxMemUsed, kMaxLoadThreads, kBoltFileFlag_Done, kBoltFileType_Num).
-// Retail code: fe/festatecharequipdetail, cFEBoltFileManager::cFEBoltFileManager (ctor) ... cFEBoltFileManager_getUseCount (methods, all func_ so far).
+// Retail code: fe/feboltfilemanager, cFEBoltFileManager::cFEBoltFileManager (ctor) ... cFEBoltFileManager_getUseCount
+// (methods, all func_ so far).
 //
 // NAMES: the class name is derived, not seen: the preview's inline accessor getBoltFileManager__3cFE returns it and
 // the source file is fe/feboltfilemanager.cpp; EA's front end pairs getRiderManager / fe/feridermanager.cpp with
@@ -24,7 +25,7 @@
 // A FLAT layout, like main/game.h. Evidence tags:
 //   [P] the July 2003 preview's assert strings (fe/feboltfilemanager.cpp);
 //   [R] retail's init / destructor (cFEBoltFileManager_init / cFEBoltFileManager_purge / cFEBoltFileManager_freeFile);
-//   [U] how retail code uses the field (src/fe/festatecharequipdetail.cpp: the cache's methods cFEBoltFileManager_init ...
+//   [U] how retail code uses the field (src/fe/feboltfilemanager.cpp: the cache's methods cFEBoltFileManager_init ...
 //       cFEBoltFileManager_getUseCount, startDeferredModelPartLoads / startDeferredPartTextureLoads);
 //   [O] SSX On Tour's DWARF, the sibling record tFEAsyncFile (names of the shared fields).
 
@@ -144,7 +145,8 @@ CHECK_SIZE(cFEBoltFileManager, 0xB4030);
 // The file-index hash table beside the cache (names ours: [R] cFEBoltFileManager_init allocates it as cMemMan_alloc(8004,
 // "BoltFileIndexManager") into cBoltFileIndexManager_instance, so the class is cBoltFileIndexManager). The rider manager keeps, per
 // profile index and item id, the cache slots of the item's model-part and part-texture files in it (cBoltFileIndexManager_getModelPartFile /
-// cBoltFileIndexManager_setModelPartFile and cBoltFileIndexManager_getPartTextureFile / cBoltFileIndexManager_setPartTextureFile). Retail code: fe/festatecharequipdetail cBoltFileIndexManager_allocNode ...
+// cBoltFileIndexManager_setModelPartFile and cBoltFileIndexManager_getPartTextureFile /
+// cBoltFileIndexManager_setPartTextureFile). Retail code: fe/feboltfilemanager cBoltFileIndexManager_allocNode ...
 // cBoltFileIndexManager_setPartTextureFile; no vtable. [R] cBoltFileIndexManager_reset (reset) / cBoltFileIndexManager_findNode (lookup) / cBoltFileIndexManager_freeNode (release).
 struct tBoltFileIndexNode {
     int key;                        // 0x0 [U] (profile index << 16) | item id (cBoltFileIndexManager_findNode); -1 when free

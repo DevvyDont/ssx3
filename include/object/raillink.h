@@ -6,8 +6,10 @@
 // cRailModifier's state starts at 0x10 (16-byte aligned) and tModifierBlock (0x28) ends 0xC after its +0x1C head.
 // EA's source: the methods sit just before cRailModifier's constructors (0x35B670..0x35B708), i.e. in
 // d:/ssx/code/source/object/railmodifier.cpp; EA's header name is unknown (railmodifier.h is as likely as this file).
-// Methods: cRailLink_add (0x35B670), cRailLink_append (0x35B690), unlink cRailLink_unlink (all src/object/splinemodifier.cpp),
-// the destructor cRailLink__cRailLink (0x360D40) and writeToReplayFrame (0x360D90, empty) in src/object/railmodifier.cpp;
+// Methods: cRailLink_add (0x35B670), cRailLink_append (0x35B690), unlink cRailLink_unlink (all
+// src/object/railmodifier.cpp),
+// the destructor cRailLink__cRailLink (0x360D40) and writeToReplayFrame (0x360D90, empty) in
+// src/object/all_in_one_object.cpp;
 // vtable cRailLink_vtbl (0x00491200, 2 slots: ~cRailLink, writeToReplayFrame). The constructor is inline (the derived
 // ctors and tModifierBlock_tModifierBlock zero Next/Prev and store cRailLink_vtbl at +0x8).
 // Evidence tags: [O] On Tour cRailLink {Next 0x0, Prev 0x4} (0xC); [R] retail ctors/destructor; [U] retail use.

@@ -161,7 +161,7 @@ enum {
     kZoneNone = 0,              // round FZ: a rider's finish-zone reset (Sim::zone): none offered
     kZoneOffered = 1,           // a finish line crossed: the reset is offered (the prompt)
     kZoneAsked = 2,             // pressed: the reset waits for the start's sections (a rider far from the start)
-    kCmdLoad = 0,               // SectionFunc's commands (src/seg/seg_1FBE38.cpp eSectionCmd)
+    kCmdLoad = 0,               // SectionFunc's commands (src/wscript/wscriptfunc.cpp eSectionCmd)
     kCmdActivate = 2,
     kCmdUserSelectDJ = 3,
     kCmdUserSelect = 4,

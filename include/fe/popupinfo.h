@@ -9,7 +9,7 @@
 //
 // Size 0xCC: the members end at 0xC8 and the vptr follows (retail _vt$10cPopupInfo cPopupInfo_vtbl, 1 slot: the destructor
 // _$_10cPopupInfo), as fe/screenpopup.h records; cScreenPopup's next member starts at 0x188 = 0xBC + 0xCC.
-// Methods (retail fe/feasyncfile 0x1C55F8-0x1C58D0; EA's source: all_in_one_fe.cpp in On Tour):
+// Methods (retail fe/fepopup 0x1C55F8-0x1C58D0; EA's source: all_in_one_fe.cpp in On Tour):
 //   cPopupInfo_cPopupInfo cPopupInfo() (stores the vptr, calls clear), cPopupInfo_clear clear(), _$_10cPopupInfo ~cPopupInfo(),
 //   cPopupInfo_setPopupOptionNames/cPopupInfo_setPopupOptionNames1/cPopupInfo_setPopupOptionNames2 setPopupOptionNames(int, const char* / const unsigned short* /
 //   unsigned int) (eType 2/1/3), cPopupInfo_setPopupOptionNames3 setPopupOptionNames(int, const tPopupElement*),

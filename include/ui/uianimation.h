@@ -68,7 +68,7 @@ struct cUIAnimation {
 
     // [O] EA's constructor over an animation record ([R] cUIAnimationBank_getAnimationByHashName news one).
     cUIAnimation(tUIAnimation* pAnimHeader) __asm__("cUIAnimation_cUIAnimation");
-    // [R] a default constructor (ui/uivector; nothing in retail calls it).
+    // [R] a default constructor (ui/all_in_one_ui; nothing in retail calls it).
     cUIAnimation() __asm__("cUIAnimation_cUIAnimation1");
 
     // Methods bound to their retail symbols by asm labels.
@@ -95,7 +95,7 @@ RETAIL_VTABLE_ALIAS("_vt$12cUIAnimation", "cUIAnimation_vtbl")
 // cUIAnimationBank: the UI engine's animation bank (cUIEngine::mAnimBank, embedded at 0x50; ui/uiengine.h): the loaded
 // UI file's animation block (a count, then variable-size entries with a hash) and the engine. getAnimationByHashName
 // builds a cUIAnimation (above) for the entry with the given hash. EA's source: d:/ssx/code/source/ui/uianimation.cpp
-// (preview assert strings). Retail code: setData (splat puts it at the end of render/font, 0x00397138) and
+// (preview assert strings). Retail code: setData (splat puts it at the end of ui/uianimation, 0x00397138) and
 // getAnimationByHashName in ui/uianimation (0x00397140); the ctor and setEngine are inlined.
 //
 // Size 0x8: [O] On Tour's class is 0x8 (mpAnimationBlock, mpEngine); [R] cUIEngine_cUIEngine stores the engine at

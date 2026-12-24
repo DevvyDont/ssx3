@@ -74,9 +74,9 @@ extern tBEStatDB cBEStatInterface_currentStat[][10];    // be/beintplayer, [3][1
 extern unsigned int gNextEarningsLimit;                 // be/beintreward: the next earnings award's level (S13)
 extern int gNextCollectiblesLimit[];                    // be/beintreward: per peak, the next collectibles award's
 extern int gNextBigChallengesLimit[];                   //   and Big Challenges award's levels
-extern "C" unsigned int GMrand(void);                   // main/gamemode: the game modes' random stream
+extern "C" unsigned int GMrand(void);                   // main/gamemodehandler: the game modes' random stream
 extern "C" void shuffleIntArray(int* arr, unsigned int n);
-extern int cGameModeMan_iCharRank[];                    // main/gamemode: the riders in place order (sortTimes)
+extern int cGameModeMan_iCharRank[];                    // main/gamemodehandler: the riders in place order (sortTimes)
 extern cBERaceDB cBELibrary_raceDB;                     // be/belibrary: the race's riders (playerID per rider slot)
 
 namespace {
@@ -223,7 +223,7 @@ int HumanChar(int k)
  * Round K14: the partner as the game's rider 0, or back (its own inverse: call it before and after). The message
  * functions that processRiderRanking and the medal's rewards call (queueRivalResultMessage,
  * sendPendingChallengeMessages, queueRivalChallengeMessages, setChallengeMessagePending, queueForeshadowMessage:
- * fe/fepopupmisc.cpp) read and write rider 0's record only (getMessageList, isMessageFlagSet and setMessageFlag
+ * fe/messagecenter.cpp) read and write rider 0's record only (getMessageList, isMessageFlagSet and setMessageFlag
  * take index 0; the challenges' checks read index 0's locks, played events and character), so the partner's ranking
  * queued its messages in the host's record (round K11b's finding). Every one of them finds its record through the
  * race's rider slots (cBELibrary_raceDB's playerID: getProfileIndex, getPlayerID, getHumanRider), so with slots 0 and

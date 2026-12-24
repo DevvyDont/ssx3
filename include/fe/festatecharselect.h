@@ -70,7 +70,7 @@ RETAIL_VTABLE_ALIAS("_vt$18cFEStateCharSelect", "cFEStateCharSelect_vtbl")
 // menu of the base character and the cheat characters the user owns for it, with the highlighted entry's name.
 // cFEStateRiderBio's onWidgetEvent opens it (option 6). EA's source: d:/ssx/code/source/fe/festatecharselect.cpp (the
 // retail code sits in the fe/festatecharselect unit, 0x00182220 ... 0x00182870; the dtor and the isDone /
-// getCheatCharID inlines in main/all_in_one_main, 0x001DD868 ... 0x001DD898).
+// getCheatCharID inlines in fe/all_in_one_festate, 0x001DD868 ... 0x001DD898).
 //
 // Size 0x1E4: [R] cMemMan_alloc(0x1E4, "cFEStateCheatCharSelect") + cFEStateCheatCharSelect_cFEStateCheatCharSelect
 // (src/fe/festateriderbio.cpp); the ctor fills the three 30-entry tables up to mpCharNames[29] at 0x1E0.

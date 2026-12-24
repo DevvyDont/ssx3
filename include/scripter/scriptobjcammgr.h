@@ -18,7 +18,7 @@
 //                  OnInSeqUpdate / IsMatchingEntity carry delta -0x10, so they get the full object), mDBID, mpEntity.
 // g++ 2.95 puts each base's vptr after that base's own data. EA's source:
 // d:/ssx/code/source/scripter/scriptobjcammgr.cpp
-// (preview strings); retail methods: unit scripter/ssxscriptengine 0x00281018-0x00281C68, plus the dtor and the
+// (preview strings); retail methods: unit scripter/scriptobjcammgr 0x00281018-0x00281C68, plus the dtor and the
 // out-of-line GetViewIndex in unit scripter/all_in_one_scripter.
 //
 // A real C++ class with real multiple inheritance (`#pragma interface`: no unit emits its vtables; the equates after

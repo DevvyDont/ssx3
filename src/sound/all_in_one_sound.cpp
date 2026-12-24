@@ -2093,7 +2093,7 @@ extern "C" void __sti__all_in_one_sound_cpp(int, int);
 /**
  * Runs __sti__all_in_one_sound_cpp(1, 0xFFFF): the global constructor entry listed in the constructor table at 0x43CE88.
  *
- * __sti__all_in_one_sound_cpp is the static initializer in sound/icepick/worldtriggermanager; (1, 0xFFFF) asks it to initialise at
+ * __sti__all_in_one_sound_cpp is the static initializer in sound/all_in_one_sound; (1, 0xFFFF) asks it to initialise at
  * the default priority.
  */
 extern "C" void func_002BAEE8(void) {

@@ -9,7 +9,7 @@
 // g++'s name to the retail table cGame_vtbl): a cFadeScreen (main/fadescreen.h) : cAppModule, with its overrides
 // virtual in cAppModule's slot order plus slots 8 / 9 writeToReplayFrame / readFromReplayFrame. Its destructor is
 // implicit, as in retail (a declared one, even empty, allocates `this` differently): its out-of-line copy
-// cGame__cGame (main/streampause) is a C function, and so is the constructor cGame_cGame (main/gamerender), which
+// cGame__cGame (main/all_in_one_main) is a C function, and so is the constructor cGame_cGame (main/game), which
 // inlines eleven state constructors that are out of line here (main/gamestate.h). Member names are EA's, from SSX
 // On Tour's PSP dev-build DWARF (class cGame), placed at retail offsets by:
 //   [P] the July 2003 preview's inline accessors (getAI = lw 0x18 ... getMenuSys = lw 0xA4), which retail moved by a
@@ -143,10 +143,10 @@ struct cGame : public cFadeScreen {
     int PauseOwner;                              // 0x228 [O]; [R] the constructor sets it to -1
 
 #if !RETAIL_VTABLES
-    // Host only: the PS2 builds the module in a C copy (main/gamerender cGame_cGame) with the states inline.
+    // Host only: the PS2 builds the module in a C copy (main/game cGame_cGame) with the states inline.
     cGame() __asm__("cGame_cGame");
     // Host only: clang's key function for cGame (main/streampause), so that clang emits the vtable there. The first
-    // virtual, load, is defined as a free C function (main/gameload). The PS2 keeps the implicit destructor.
+    // virtual, load, is defined as a free C function (main/game). The PS2 keeps the implicit destructor.
     virtual ~cGame();
 #endif /* !RETAIL_VTABLES */
     // Methods bound to their retail symbols by asm labels; the virtuals in cGame_vtbl's slot order (slot 1 is the

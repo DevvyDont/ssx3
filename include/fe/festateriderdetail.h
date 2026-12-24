@@ -7,10 +7,10 @@
 // "cFEStateCheatCharSelect", the other screens through cFECustom). It derives from cFEStateCharSetup
 // (fe/festatecharsetup.h) and shares its onDestroyScreen, onWidgetMenu and its 3D-rider helpers (updateWidget,
 // show3DCharacter, updateCharacter3DPos).
-// EA's source file is not known (no assert of its own). Retail code: the ctor in fe/festatecharsetup (0x00183238,
-// right after cFEStateCharSetup's methods), the methods in fe/festateriderbio (0x001832A8 ... 0x00183710; the code
+// EA's source file is not known (no assert of its own). Retail code: the ctor in fe/festateriderdetail (0x00183238,
+// right after cFEStateCharSetup's methods), the methods in fe/festateriderdetail (0x001832A8 ... 0x00183710; the code
 // is contiguous with festatecharsetup.cpp's, so EA may declare the class in fe/festatecharsetup.h), the destructor in
-// main/all_in_one_main (0x001DD8C8).
+// fe/all_in_one_festate (0x001DD8C8).
 //
 // Size 0x54:
 //   [R] cMemMan_alloc(0x54, "cFEStateRiderDetail") + cFEStateRiderDetail_cFEStateRiderDetail(mem, engine, userNum) in
@@ -29,7 +29,7 @@
 // 4 bytes).
 // Evidence tags:
 //   [R] retail's constructor / destructor and allocation size;
-//   [U] how retail code uses the field (the C bodies in src/fe/festateriderbio.cpp, fe/festatecharsetup.cpp, asm);
+//   [U] how retail code uses the field (the C bodies in src/fe/festateriderdetail.cpp, asm);
 //   [O] SSX On Tour's DWARF (class cFEStateRiderDetail, cFEStateCharSetup, cUIState, cListNode): names, types and
 //       order.
 // (No preview evidence: layout_xlate finds no paired cFEStateRiderDetail methods.)

@@ -2,7 +2,7 @@
 #define UI_UISTATESTACK_H
 
 // cUIStateStack: the UI engine's stack of cUIState screens (cUIEngine::mStateStack, ui/uiengine.h): the normal stack
-// and the explicit (popup / special) stack. Methods in ui/uistatestack and ui/uistate: push, pushPopup, pushSpecial,
+// and the explicit (popup / special) stack. Methods in ui/uistatestack: push, pushPopup, pushSpecial,
 // pushExplicit, pop, popToState, findState, getTopState, render2D / render3D.
 //
 // Size 0x38 (On Tour's; it fills cUIEngine 0x18-0x4F, whose layout is verified). A FLAT layout, like main/game.h:
@@ -44,7 +44,7 @@ struct cUIStateStack {
     void render3D() __asm__("cUIStateStack_render3D__FPv");
 
     // Destructor (g++ 2.95's symbol _$_13cUIStateStack): defined as the C function cUIStateStack__cUIStateStack in
-    // ui/uistate.cpp, which inlines ~cList for both members (a real one cannot match the member at +0x1C).
+    // ui/uistatestack.cpp, which inlines ~cList for both members (a real one cannot match the member at +0x1C).
     ~cUIStateStack();
     cUIState* popToFloor() __asm__("cUIStateStack_popToFloor");
 };

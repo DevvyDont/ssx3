@@ -7,9 +7,9 @@
 // onWidgetEvent only forwards to the same-named cUITemplate_MAP_* method with &mMap; onWidgetEvent pushes the next or
 // previous FE state (cFECustom_getNextState / getPrevState) when the template accepts the event.
 // EA's source file is not confirmed (the unit is named fe/festateload after the preview's strings). Retail code: the
-// engine ctor cFEStateEventSelect_cFEStateEventSelect1 in fe/festatecredits (0x00186610), cFEStateEventSelect_* in
+// engine ctor cFEStateEventSelect_cFEStateEventSelect1 in fe/festateload (0x00186610), cFEStateEventSelect_* in
 // fe/festateload (0x00186658 ... 0x001869D8), the engine-less ctor copy cFEStateEventSelect_cFEStateEventSelect,
-// the destructor and onMenuGainFocus in main/all_in_one_main (0x001DE4E8 ... 0x001DE550).
+// the destructor and onMenuGainFocus in fe/all_in_one_festate (0x001DE4E8 ... 0x001DE550).
 //
 // Size 0x33C:
 //   [R] cMemMan_alloc(0x33C, "cFEStateEventSelect") + cFEStateEventSelect_cFEStateEventSelect1(mem, engine) in

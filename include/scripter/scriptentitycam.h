@@ -9,7 +9,7 @@
 // cScriptObjCameraManager holds nine (mEntityCameras[9] at +0x1C, scripter/scriptobjcammgr.h): its ctor builds each
 // with cScriptEntityCamera_cScriptEntityCamera and points mpCamManager at itself.
 // EA's source: d:/ssx/code/source/scripter/scriptentitycam.cpp (July 2003 preview assert strings). Retail methods:
-// scripter/bxscriptengine (0x00283088 ctor .. 0x002831B0 IsMatchingEntity) and scripter/all_in_one_scripter
+// scripter/scriptentitycam (0x00283088 ctor .. 0x002831B0 IsMatchingEntity) and scripter/all_in_one_scripter
 // (0x00284890 SetCameraManager, 0x00284898 GetSubType).
 //
 // Size 0x14: [R] cScriptObjCameraManager_cScriptObjCameraManager builds 9 x 0x14 (mEntityCameras 0x1C .. 0xD0, its

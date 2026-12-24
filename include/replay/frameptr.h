@@ -14,8 +14,9 @@
 // member (Next) is at 0x14 (On Tour cReplayFrame, same offsets as here). Same size, order and offsets as On Tour's
 // class cReplayFramePtr.
 // EA's header is ../source/replay/frameptr.h: the July 2003 preview files the inline asserts "Block && ReadData" and
-// "Block && pos.Data" under it. Retail code: cReplayFramePtr_cReplayFramePtr (last function of unit replay/replay), unit
-// replay/frameptr 0x0026E908-0x0026ED98, and the out-of-line inline copies in unit replay/replaycache
+// "Block && pos.Data" under it. Retail code: cReplayFramePtr_cReplayFramePtr (last function of unit replay/frameptr),
+// unit
+// replay/frameptr 0x0026E908-0x0026ED98, and the out-of-line inline copies in unit replay/all_in_one_replay
 // 0x002721D0-0x00272248.
 //
 // A real class over cBxReplayFrame: every field at its retail offset. The destructor is inline (retail inlines it

@@ -6,12 +6,12 @@
 // (camera/cameraalgorithms.h, 0x390). EA file [P]: d:/ssx/code/source/camera/race/allspinchasealgo.cpp, whose assert
 // (line 644) sits in the preview function 0x185E78 between cSPOKEChaseAlgorithm's snap and cSUPERPIPEChaseAlgorithm's
 // dtor (it reads the SUPERPIPE points); in retail the three classes share one compile unit (0x177E50-0x178F58 inside
-// the project's camera/trigger/cameratriggerfactory segment, closed by stub func_00178F18 and static init
+// the project's camera/race/allspinchasealgo segment, closed by stub func_00178F18 and static init
 // func_00178F58).
 //   cSPOKEChaseAlgorithm        (0x3A0)  "SPOKE Chase Camera Algorithm"        camera type 66
 //   cSUPERPIPEChaseAlgorithm    (0x3B0)  "SUPERPIPE Chase Camera Algorithm"    the superpipe case of the factory
 //   cPOST_RACE_1ChaseAlgorithm  (0x3B0)  "POST_RACE_1 Chase Camera Algorithm"  camera type 68
-// Sizes and tags [R]: cChaseCameraController_createChaseAlgorithmBlend (camera/cameraalgorithms.cpp). Each class
+// Sizes and tags [R]: cChaseCameraController_createChaseAlgorithmBlend (camera/cameracontroller.cpp). Each class
 // overrides vtable slots 1, 3, 5, 7, 13 (dtor, snap, update, getRaceCamFinalPhaseData, getRestDrop), as On Tour's do.
 //
 // Each derives from cLookAtChaseAlgorithm (camera/cameraalgorithms.h, 0x390, its fields' evidence there): with no

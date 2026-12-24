@@ -5,8 +5,9 @@
 // cBankSys: the bank-sample SFX player (SFX_Begin pushes a play-option level and records the bank/patch for it,
 // SFX_End plays the patch through the shared cBankManager and hands the voice to its cBankMonitor).
 //   cBankSys : virtual cBankManager (: cAsyncSys, cBankMonitor, virtual cSoundSys)
-// Retail methods: sound/soundsys unit 0x28FD00..0x290B58 (ctor cBankSys_cBankSys, dtor _$_8cBankSys, the two
-// monitor callbacks, SFX_End cBankSys_SFX_End) and the out-of-line inlines in bx/seg_1BA100 0x2B9FB8..0x2BAC30 (the
+// Retail methods: sound/banksys unit 0x28FD00..0x290B58 (ctor cBankSys_cBankSys, dtor _$_8cBankSys, the two
+// monitor callbacks, SFX_End cBankSys_SFX_End) and the out-of-line inlines in sound/all_in_one_sound
+// 0x2B9FB8..0x2BAC30 (the
 // preview's linkonce SFX_Bank, SFX_Patch, SFX_Begin x3, SFX_Play2D, SFX_Play2DVol). EA's source file is unknown (no
 // asserts; the preview's .gnu.linkonce.t.SFX_*__8cBankSys* show the inlines live in its header); the path is ours.
 // Non-virtual part 0x10 [R]: the ctor (in charge) puts the virtual base cSoundSys at this + 0x10 and cBankManager at

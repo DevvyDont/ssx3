@@ -5,13 +5,13 @@
 // cFEStateNetHelpPopup: the help popup ("help_popup" screen) the online states and the on-screen keyboard open on the
 // help button: a title, up to three description strings joined into one body text, a bottom note and up to seven
 // option rows, each with one of nine button icons. It pops itself once the help button is released.
-// EA's source file is not known (no assert of its own); retail code: the engine ctor in fe/fememcardcallbacks
+// EA's source file is not known (no assert of its own); retail code: the engine ctor in fe/festatenethelppopup
 // (0x001D9D48), the methods in fe/festatenethelppopup (0x001D9DB8 ... 0x001DA530) and the default-ctor copy, the
-// destructor, onLoseTransition and four inline setters/getters in fe/fepopupmisc (0x001DF900 ... 0x001DF9A8).
+// destructor, onLoseTransition and four inline setters/getters in fe/all_in_one_festate (0x001DF900 ... 0x001DF9A8).
 //
 // Size 0x140:
 //   [R] cMemMan_alloc(0x140, "cFEStateNetHelpPopup") + cFEStateNetHelpPopup_cFEStateNetHelpPopup(mem, engine, parent)
-//       in cKeyboardPopup_onInputBegin (fe/fepopup) and cFEStateNet_onWidgetEvent (fe/feasyncfile).
+//       in cKeyboardPopup_onInputBegin (fe/fepopup) and cFEStateNet_onWidgetEvent (fe/festatenet).
 //   [O] On Tour's class is 0x148 with every member below at the same offset; its last member t3Vector
 //       mtObjectInitialPos[7] (0x0F4, 0x54 bytes) does not fit in retail's 0x140, and nothing in retail reads or
 //       writes 0x0F4..0x13F, so that tail is a raw region here (both ctors run an empty 7-element constructor loop,

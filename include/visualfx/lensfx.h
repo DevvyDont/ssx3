@@ -6,9 +6,9 @@
 // (cSunHalo : cHalo), and the view description they are processed against (tViewInfo). EA's source:
 // d:/ssx/code/source/visualfx/lensfx.cpp (preview assert strings); the PS2 subclass cPS2LensFxMan is in
 // visualfx/ps2lensfx.h (d:/ssx/code/source/visualfx/ps2lensfx.cpp). Retail code: cLensFxMan_getHaloRadius ...
-// cLensFxMan_endDrawFrame in the visualfx/boardwakefx splat unit (0x2E27E8 ... 0x2E3680), cSunHalo_* in seg/seg_1F1548
+// cLensFxMan_endDrawFrame in the visualfx/lensfx splat unit (0x2E27E8 ... 0x2E3680), cSunHalo_* in seg/seg_1F1548
 // (0x2F4380 ... 0x2F5148), the Lock/SetNumViews accessors in visualfx/worldlightman, cLensFxMan_construct in
-// visualfx/lensfx.
+// visualfx/ps2lensfx.
 //
 // Retail diverges from On Tour (a later game, single view, larger cHalo): retail keeps one halo list and one sun per
 // view, so mNumHalo, mLightHalo and mSunHalo each gain leading [1][2] (bank, view) dimensions (the bank: the
@@ -36,7 +36,7 @@
 //       cLensFxMan_construct, for the PS2 subclass);
 //   [P] the July 2003 preview's inline accessors cLensFxMan::SetNumViews(int) / Lock(bool) (sw 0x6490 / 0x6494, the
 //       retail offsets; tools/layout_xlate.py: vptr 0x649C -> 0x649C);
-//   [U] how retail code uses the field (C bodies in src/visualfx/boardwakefx.cpp, src/seg/seg_1F1548.cpp,
+//   [U] how retail code uses the field (C bodies in src/visualfx/lensfx.cpp, src/seg/seg_1F1548.cpp,
 //       src/visualfx/worldlightman.cpp, src/main/game.cpp and the asm);
 //   [O] SSX On Tour's DWARF (cLensFxMan, cHalo, cLightHalo, cSunHalo, tSunLens, tViewInfo): names, types and order.
 

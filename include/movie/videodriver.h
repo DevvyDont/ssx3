@@ -6,7 +6,8 @@
 // the movie frame into 16-pixel-wide columns of power-of-two-high strips, keeps one graphics-manager texture per tile
 // and draws them as screen quads. cMoviePlayer_startPlay creates it with SSX_VD_create (84 bytes from the RCMP
 // allocator, constructor SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD) and calls its slots 4-6 (Draw / ReDraw / CompleteDraw); cMoviePlayer_purge
-// deletes it (its virtual destructor). Retail code: unit mem/memstd, SSX_VD_create .. VIDEO_DRIVER__VIDEO_DRIVER
+// deletes it (its virtual destructor). Retail code: unit movie/ps2/ps2videodriver, SSX_VD_create ..
+// VIDEO_DRIVER__VIDEO_DRIVER
 // (0x254368..0x2552A0), next to cMoviePlayer's methods. EA source: the July 2003 preview keeps this code with
 // d:/ssx/code/source/movie/movieplayer.cpp's; On Tour's twin is in movie/all_in_one_movie.cpp (VIDEO_DRIVER,
 // SSX_VD_PSP_ONE_TEXTURE, SSX_VD_create(DECODER*, FRAME*, cGraphicsMan*, eGMDrawLayer)).

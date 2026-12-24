@@ -24,7 +24,7 @@
 //       cChaseAlgorithm_cChaseAlgorithm = cChaseAlgorithm::cChaseAlgorithm), cLookAtChaseAlgorithm_cLookAtChaseAlgorithm (cLookAtChaseAlgorithm ctor), the
 //       allocation sizes above;
 //   [P] the preview's inline accessors via tools/layout_xlate.py (shouldSnapOnUpdate lw preview 0x300 -> retail 0x2F0);
-//   [U] how retail code (camera/camera.cpp, 0x1622B0-0x168F60) uses the field;
+//   [U] how retail code (camera/cameraalgorithms.cpp, 0x1622B0-0x168F60) uses the field;
 //   [O] SSX On Tour's DWARF (classes cCameraAlgorithm, cBasicCameraAlgorithm, cChaseAlgorithm, cLookAtChaseAlgorithm,
 //       cPIDFilter). cLookAtChaseAlgorithm's members are On Tour's, in On Tour's order, at On Tour's offsets up to
 //       0x2CC; On Tour's nine 1-byte bools at 0x2D0 are words in retail, so every later member sits 0x18 further on
@@ -41,7 +41,8 @@ struct cCubicSplineInterpolant;
 struct cRiderCameraTarget;
 
 
-// A PID controller (On Tour: cPIDFilter, 0x4C). Its methods are in camera/camera.cpp: cPIDFilter_reset = reset(value)
+// A PID controller (On Tour: cPIDFilter, 0x4C). Its methods are in camera/all_in_one_camera.cpp: cPIDFilter_reset =
+// reset(value)
 // (fills InputHistory/ResultHistory with value, zeroes Difference and NextFreeIndex); cPIDFilter_getDefaultProportionFactor/98/A8 return the
 // default factors.
 struct cPIDFilter {
@@ -75,7 +76,8 @@ CHECK_SIZE(cPIDFilter, 0x4C);
 // chaseSetup_outArg, ...)), then hands it to setupHandplantBlend / setupHalfPipeCam / updateCamTarget /
 // setupCamDirection / updateFollowDistance (On Tour: const cChaseSetup& setup). [Staged by views group A.]
 // Tags: [O] On Tour's DWARF (member names, order and types); [U] retail cLookAtChaseAlgorithm_setupChaseData and the
-// setup steps (src/camera/camera.cpp: the views sCamInfo_001607E0 / sCamInfo_1728 / sCamInfo, the 0x68-byte
+// setup steps (src/camera/race/racealgorithms.cpp: the views sCamInfo_001607E0 / sCamInfo_1728 / sCamInfo, the
+// 0x68-byte
 // sCamInfo_* blobs in src/camera/trigger/cameratriggerfactory.cpp).
 struct cChaseSetup {
     t4Vector SavedPos;              // 0x00 [O]; [U] setupChaseData stores Position (the algorithm's +0x40)

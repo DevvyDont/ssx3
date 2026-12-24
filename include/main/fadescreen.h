@@ -8,7 +8,7 @@
 // cPreGameLoadScreen, cPreFELoadScreen; main/loadscreens.h) run cFadeScreen_cFadeScreen first and put their own
 // members from 0xC on; their loseFocus / update / render call cFadeScreen_loseFocus / update / drawFade on themselves.
 // EA's source file is not known (no assert of its own; On Tour has it in main/all_in_one_main); retail code:
-// main/gameload (0x00231CD0 ... 0x00231D60) and the destructor in main/ssxappdtor (0x00243A40).
+// main/loadscreens (0x00231CD0 ... 0x00231D60) and the destructor in main/all_in_one_main (0x00243A40).
 //
 // Size 0xC:
 //   [R] the ctor writes 0x0, 0x4 and 0x8; every derived class starts its own members at 0xC (cGame's AI, cLoadScreen's
@@ -22,7 +22,7 @@
 // A real C++ class (`#pragma interface`: no unit emits its vtable or inline functions; the equate binds g++'s name to
 // the retail table): it derives from cAppModule (bx/appman.h), and its overrides are virtual in cAppModule's slot
 // order. The destructor is implicit and inline: the derived modules' destructors inline it (they store
-// cAppModule_vtbl); its out-of-line copy cFadeScreen__cFadeScreen (slot 1, main/ssxappdtor) is a C function.
+// cAppModule_vtbl); its out-of-line copy cFadeScreen__cFadeScreen (slot 1, main/all_in_one_main) is a C function.
 // Evidence tags:
 //   [R] retail's constructor / destructor;
 //   [P] the July 2003 preview (layout_xlate: 0xC -> 0x4, 0x14 -> 0x8, from the paired update);

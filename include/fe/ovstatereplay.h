@@ -5,7 +5,7 @@
 // cOVState_REPLAY: the replay viewer overlay (screen "64replay": the timeline panel sliding at the bottom, the
 // camera name, the progress ticker and the Start menu Save / Exit / Continue). EA's source
 // d:/ssx/code/source/fe/ovstatereplay.cpp (preview assert strings); retail code in the decomp's units
-// fe/ovstatereplay.cpp and fe/ovtemplatedialog.cpp (onCreateScreen), constructors in fe/all_in_one_fe.cpp.
+// fe/ovstatereplay.cpp (onCreateScreen), constructors in fe/all_in_one_fe.cpp.
 // Size 0xB8: cMemMan_alloc(0xB8, "cOVStateOverlay") for overlay id 17; On Tour 0xA8 = 0x90 + its 7 members with
 // 1-byte bools, i.e. 7 words here. Vtable cOVState_REPLAY_vtbl (0x474AA8); constructor
 // cOVState_REPLAY_cOVState_REPLAY (out of line, no callers; triggerOverlay inlines it), destructor
@@ -15,7 +15,7 @@
 // Its own members are at their retail offsets. Evidence tags:
 //   [R] retail's constructors (the cOVState part is inlined: mOVID, mDoneTransition, mAllowPauseMenu, mRemovePDA,
 //       mszChatBuff, vptr), destructors and the cMemMan_alloc(size, "cOVStateOverlay") sizes in
-//       cOVStateManager_triggerOverlay / cOVStateManager_triggerPopup (fe/ovtemplatedialog.cpp);
+//       cOVStateManager_triggerOverlay / cOVStateManager_triggerPopup (fe/ovstates.cpp);
 //   [P] the July 2003 preview's inline accessors (inherited cUIState/cOVState fields only; see ui/uistate.h);
 //   [U] how retail code uses the field (C in src/fe/ovstatereplay.cpp / ovtemplatedialog.cpp, and the asm);
 //   [O] SSX On Tour's DWARF (builds/x/ontour_kor/dwarf/types.h): member names and order. On Tour's cOVState is

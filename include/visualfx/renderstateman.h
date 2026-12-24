@@ -8,7 +8,7 @@
 // index (the riders' kRiderVt_getAIIndex); the getters (FogNear(i), SunColorR(i), SnowIntensity(i), ...) read row
 // i's world-painter query, update(i, pos) re-queries row i and blends its colours and irradiance.
 // EA's source: d:/ssx/code/source/visualfx/renderstateman.cpp (preview assert path); retail keeps purge .. the
-// irradiance getters in the splat unit visualfx/lensfx (0x002ECFA0 .. 0x002EE390) and the rest of the getters,
+// irradiance getters in the splat unit visualfx/renderstateman (0x002ECFA0 .. 0x002EE390) and the rest of the getters,
 // writeToReplayFrame, readFromReplayFrame, setInNIS and setCustomIrradiance in visualfx/renderstateman
 // (.. 0x002EF3A8).
 //

@@ -6,10 +6,11 @@
 // (applyForce, slot 43) add torque about each mesh's up axis to TorqueSum; updateNode turns TorqueSum * TorqueScale,
 // the spring towards PivotTime and the damping into the angular velocity W, moves the animation time CurrTime by
 // AnimSpeed = W * dt (clamped to MaxAnimSpeed) and bounces it off FromTime / ToTime by BounceFactor, then runs
-// cAnimNode's frame update. Node type 4. Made by MakeAnimTeeterFunc (seg/seg_1FBE38) and the replay loader. No EA source
-// path in the preview asserts; retail methods: the intersect/worldsphtree splat unit (0x003421A0..0x00342764) and the
-// dtor / getNodeState / getAnimDir in object/railmodifier (0x00361400..0x00361484).
-// Size 0x80: [R] cMemMan_alloc(0x80, "AnimTeeter") in cReplay_restoreObject (src/replay/replay.cpp) and
+// cAnimNode's frame update. Node type 4. Made by MakeAnimTeeterFunc (wscript/wscriptfunc) and the replay loader. No EA
+// source
+// path in the preview asserts; retail methods: the object/animteeternode splat unit (0x003421A0..0x00342764) and the
+// dtor / getNodeState / getAnimDir in object/all_in_one_object (0x00361400..0x00361484).
+// Size 0x80: [R] cMemMan_alloc(0x80, "AnimTeeter") in cReplay_restoreObject (src/replay/frame.cpp) and
 // cMemMan_alloc(0x80) in MakeAnimTeeterFunc; the ctors run cAnimNode's ctor on +0x30 and cAnimNode is 0x50
 // (object/animnode.h); the replay ctor reads the 0x30-byte state into +0x0 (writeToReplayFrame writes it);
 // [O] On Tour 0x84 (cAnimTeeterNodeState 0x30 at 0x00 with the same offsets; the rest is not listed); [P] preview ==
@@ -25,9 +26,9 @@
 // delta -0x14 on cAnimNode's slots (26, 27, 29, 30, 32, 33, 42, 51); the rest are cMoveNode's / cInstanceNode's.
 //
 // Evidence tags:
-//   [R] retail ctors/dtor (src/intersect/worldsphtree.cpp, src/object/railmodifier.cpp) and the 0x80 allocations;
+//   [R] retail ctors/dtor (src/object/animteeternode.cpp, src/object/railmodifier.cpp) and the 0x80 allocations;
 //   [P] the July 2003 preview via tools/layout_xlate.py: 5 paired methods, 17 offsets, all equal to retail;
-//   [U] how retail code uses the field (src/intersect/worldsphtree.cpp and the retail asm; for the cAnimNode part also
+//   [U] how retail code uses the field (src/object/animteeternode.cpp and the retail asm; for the cAnimNode part also
 //       cAnimNode_* with this = +0x30);
 //   [O] SSX On Tour's DWARF (cAnimTeeterNodeState, tMakeAnimTeeterData, cAnimNodeState, cAnimNode, cMoveNode chain).
 
@@ -45,7 +46,8 @@ struct tMeshVelocity;
 
 // World-script data that makes an animated teeter (On Tour tMakeAnimTeeterData, 0x2C; same layout). [O] On Tour's
 // cAnimTeeterNode(bucket, tInstanceRecord* pInstance, const tMakeAnimTeeterData* adata); [U]
-// cAnimTeeterNode_cAnimTeeterNode1 (src/intersect/worldsphtree.cpp) reads every member from TorqueScale to ToTime into the node members of the same
+// cAnimTeeterNode_cAnimTeeterNode1 (src/object/animteeternode.cpp) reads every member from TorqueScale to ToTime into
+// the node members of the same
 // names (MaxSpeed into MaxAnimSpeed).
 struct tMakeAnimTeeterData {
     unsigned int InstId;            // 0x00 [O] tResourceID; [U] MakeAnimTeeterFunc's instance lookup (-1: the script's

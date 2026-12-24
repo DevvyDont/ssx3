@@ -7,7 +7,7 @@
 // text
 // elements (cTextureElement_render, cTextureElement_render2, cTextureElement_render*), cHeartBeat_draw and cFadeScreen_drawFade.
 // No EA source path in the preview's asserts (On Tour: render/all_in_one_render.cpp); retail methods are in the
-// render/lightman splat unit (0x38E118..0x38EE78).
+// render/2drender splat unit (0x38E118..0x38EE78).
 // Size 0x1 (an empty class): [R] cSSXApp_init allocates the only instance with cMemMan_alloc(1, "2DRender") and stores
 // it
 // in G2D (On Tour's global G2D, c2DRender*); [O] On Tour's c2DRender is 0x1 with no members. Every caller loads
@@ -16,7 +16,7 @@
 // Its methods' arguments are what carry the raw offsets, so the two argument types are laid out here too:
 //   tBxVertex (0x30): stride 0x30 in every method (u/v stores at +0x0/+0x4, sqc2 of p at +0x20 per vertex);
 //   tRect (0x10): X, Y, W, H read at +0x0..+0xC.
-// Evidence tags: [R] retail allocation, [U] retail use (src/render/lightman.cpp and its asm), [O] SSX On Tour's DWARF
+// Evidence tags: [R] retail allocation, [U] retail use (src/render/2drender.cpp and its asm), [O] SSX On Tour's DWARF
 // (class c2DRender, struct tBxVertex, struct tRect). tBxVertex is a bx renderer type and may belong in a bx header.
 
 #include "layout.h"

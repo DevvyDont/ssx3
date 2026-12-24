@@ -4,8 +4,9 @@
 
 // cUIMenu: a UI group whose children are selectable items (the "Menu0000" / "MenuFroms" widgets of the FE and overlay
 // screens). EA's source is d:/ssx/code/source/ui/uimenu.cpp (preview assert path). Retail spreads its code over
-// ui/uilistbox (cUIMenu_setFocus .. cUIMenu_getNext, cUIMenu_getPrev), ui/uimenu (cUIMenu_setSelected ..
-// cUIMenu_setSelectedByIndex) and ui/uivector (the constructor cUIMenu_cUIMenu, the destructor cUIMenu__cUIMenu, getType
+// ui/uimenu (cUIMenu_setFocus .. cUIMenu_getNext, cUIMenu_getPrev), ui/uimenu (cUIMenu_setSelected ..
+// cUIMenu_setSelectedByIndex) and ui/all_in_one_ui (the constructor cUIMenu_cUIMenu, the destructor cUIMenu__cUIMenu,
+// getType
 // and the out-of-line inline accessors tAttrMenu::tAttrMenu .. cUIMenu_getSelectedIndex).
 //
 // Size 0xA8: cUIScreen_createObjectByStruct (record type 0x13) does operator new(0xA8, "UIMenu") and builds it inline
@@ -21,7 +22,8 @@
 //   [P] the July 2003 preview's inline accessors (linkonce names isFlipInput / setFlipInput / getScrollIndex /
 //       getScrollOffset / getScrollNum / setScrollIndex / setScrollNum / setScrollOffset / getSelected /
 //       getSelectedIndex, in that declaration order). Retail keeps out-of-line copies of them in the same order in
-//       ui/uivector (cUIMenu_isFlipInput .. cUIMenu_getSelectedIndex), which places each one; retail adds get/set pairs for two more
+//       ui/all_in_one_ui (cUIMenu_isFlipInput .. cUIMenu_getSelectedIndex), which places each one; retail adds get/set
+//       pairs for two more
 //       tAttrMenu bits (cUIMenu_isDisableDirSound/cUIMenu_setDisableDirSound bit 3, cUIMenu_isCreateThead/cUIMenu_setCreateThread bit 0);
 //   [R] retail's constructors (cUIMenu_cUIMenu and the inlined copy in cUIScreen_createObjectByStruct), the destructor
 //       cUIMenu__cUIMenu and the 0xA8 allocation;

@@ -3,7 +3,7 @@
 #pragma interface
 
 // cOVState_REWARDS: the in-game rewards list overlay (screen "62reward_list", a scrollable "Menu0000" with
-// up/down arrows). Retail code in the decomp's unit fe/ovstatepause.cpp, constructor/destructor in
+// up/down arrows). Retail code in the decomp's unit fe/ovstaterewards.cpp, constructor/destructor in
 // fe/all_in_one_fe.cpp; EA's source file is not known (the preview's linkonce sections name the class,
 // __16cOVState_REWARDSP9cUIEngine12tOVStateEnum). Size 0xA0: cMemMan_alloc(0xA0, "cOVStateOverlay") for overlay
 // id 16; On Tour 0x94 = 0x90 + one int. Vtable cOVState_REWARDS_vtbl (0x472108); constructor
@@ -13,9 +13,9 @@
 // Its own members are at their retail offsets. Evidence tags:
 //   [R] retail's constructors (the cOVState part is inlined: mOVID, mDoneTransition, mAllowPauseMenu, mRemovePDA,
 //       mszChatBuff, vptr), destructors and the cMemMan_alloc(size, "cOVStateOverlay") sizes in
-//       cOVStateManager_triggerOverlay / cOVStateManager_triggerPopup (fe/ovtemplatedialog.cpp);
+//       cOVStateManager_triggerOverlay / cOVStateManager_triggerPopup (fe/ovstates.cpp);
 //   [P] the July 2003 preview's inline accessors (inherited cUIState/cOVState fields only; see ui/uistate.h);
-//   [U] how retail code uses the field (C in src/fe/ovstatepause.cpp, and the asm);
+//   [U] how retail code uses the field (C in src/fe/ovstaterewards.cpp, and the asm);
 //   [O] SSX On Tour's DWARF (builds/x/ontour_kor/dwarf/types.h): member names and order. On Tour's cOVState is
 //       0x90 (retail 0x9C) and its bools are 1 byte (retail's are words), so its offsets are not used.
 

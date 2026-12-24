@@ -1487,7 +1487,7 @@ void cFEStateCharEquip::updateInventoryPreview()
 //100%
 INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updateStorePreview);
 #ifdef SKIP_ASM
-// getDollarString formats a dollar amount (its definition in fe/messagecenter takes the amount as a void*).
+// getDollarString formats a dollar amount (its definition in fe/festatecharequip takes the amount as a void*).
 
 /**
  * Refreshes the store preview for the selected row.

@@ -4,7 +4,7 @@
 // cInput: a player's input: a pad (cInputPad, the raw controller state) and the input map (cInputMap, input/inputmap.h)
 // whose compiled statements turn the pad into game input states. cInput_getState / cInput_getValue evaluate one state
 // through the map on the pad; cInput_setPad / cInput_setMap install the two. The front end (fe/feinput.h mpInput), the
-// menu system (util/menusys.h Input) and the replay player (cPlaybackMan) each hold one. Methods in bx/execman.
+// menu system (util/menusys.h Input) and the replay player (cPlaybackMan) each hold one. Methods in input/input.
 //
 // Size 0x8 [R] (cPlaybackMan's cMemMan_alloc(8, "cInput"), next to its 676-byte "cInputPad"; On Tour's is the same).
 // Member names are EA's, from SSX On Tour's PSP DWARF ([O]); every retail access through `this` falls on a member

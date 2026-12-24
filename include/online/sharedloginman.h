@@ -7,14 +7,15 @@
 // object and the account buffers are statics (sharedlogin_memCard the cPS2MemCard, sharedlogin_cardOp the current card operation,
 // MemCardDevice the port, sharedlogin_cardCheckedFlag / sharedlogin_cardCheckRetryCount, AccountData the 36-byte account record), not members.
 // EA's source: d:/ssx/code/source/online/sharedloginman.cpp (the July 2003 preview's assert strings, with
-// "!SharedLoginMan" and the allocation tag "cSharedLoginMan"). Retail code: dirtysock/tagsunk 0x00265880..0x00265F00.
+// "!SharedLoginMan" and the allocation tag "cSharedLoginMan"). Retail code: online/sharedloginman
+// 0x00265880..0x00265F00.
 // One instance, SharedLoginMan: cSharedLoginMan_createInstance creates it, cSharedLoginMan_destroyInstance destroys it. No On Tour counterpart.
 //
 // Size 8: [R] cSharedLoginMan_createInstance: cMemMan_alloc(8, "cSharedLoginMan", 0x20000000) + the constructor cSharedLoginMan::cSharedLoginMan, which runs
 // the init cSharedLoginMan_init (state 1, result 0). No vtable, no base class (the destructor cSharedLoginMan::~cSharedLoginMan is called directly).
 //
 // A FLAT layout, like main/game.h. Evidence tags: [R] the init cSharedLoginMan_init / shutdown cSharedLoginMan_shutdown; [U] how retail
-// code uses the field (src/dirtysock/tagsunk.cpp, src/fe/feasyncfile.cpp).
+// code uses the field (src/online/sharedloginman.cpp, src/fe/feasyncfile.cpp).
 // mState values (cSharedLoginMan_update): 0 shut down, 1 idle; requests 2 read, 6 save, 10 create, 14 library operation 3, 18
 // format (cSharedLoginMan_requestReadAccount .. cSharedLoginMan_requestFormat set them); each request starts in the next state (3, 7, 11, 15 / 19), polls,
 // then moves one state on when done (4, 8, 12, 16) or two on when it failed; 20 / 21 / 22 format results.

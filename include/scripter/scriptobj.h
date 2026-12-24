@@ -10,7 +10,7 @@
 // (OnStartObjectUse / OnEndObjectUse); PauseObjScript / ResumeObjScript pause or resume the script of every entity the
 // object reports (GetNumScriptEntities / GetScriptEntity, pure virtuals here).
 // EA's header is d:/ssx/code/source/scripter/scriptobj.h (July 2003 preview assert strings; scriptobj.cpp too).
-// Retail methods: scripter/bxscriptengine (0x00283200 ctor .. 0x00283440 OnEndObjectUse) and three getters in
+// Retail methods: scripter/scriptobj (0x00283200 ctor .. 0x00283440 OnEndObjectUse) and three getters in
 // scripter/all_in_one_scripter (0x002847C8 GetObjectType, 0x002847D0 GetObjectID, 0x002847D8 IsInUse).
 //
 // Size 0x10: never allocated on its own; [R] cScriptObject_cScriptObject__FPvi writes 0x0-0xC, and every derived class

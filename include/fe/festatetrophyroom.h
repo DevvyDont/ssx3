@@ -5,9 +5,9 @@
 // cFEStateTrophyRoom: the lodge's trophy room ("127trophyroom"): one peak trophy and its four challenge rows, with a
 // big picture of the trophy or the earned medal (loaded through the FE file cache at RealFE + 0x1A70) and the
 // challenge stats text.
-// EA's source file is not known (no assert of its own); retail code: the ctor in fe/ovstatelodge (0x001D4268), the
-// methods in fe/festatetrophyroom (0x001D4368 ... 0x001D4B20), the default-ctor copy and the destructor in
-// fe/fepopupmisc (0x001E01D8, 0x001E0210).
+// EA's source file is not known (no assert of its own); retail code: the ctor in fe/festaterewards (0x001D4268), the
+// methods in fe/festaterewards (0x001D4368 ... 0x001D4B20), the default-ctor copy and the destructor in
+// fe/all_in_one_festate (0x001E01D8, 0x001E0210).
 //
 // Size 0xA0:
 //   [R] cMemMan_alloc(0xA0, "cFEStateTrophyRoom") + cFEStateTrophyRoom_cFEStateTrophyRoom(mem, engine, userNum,
@@ -24,7 +24,7 @@
 // Evidence tags:
 //   [R] retail's constructors / destructor and allocation size;
 //   [P] the July 2003 preview (layout_xlate: 0x50 -> 0x54, 0x98 -> 0x9C, from onWidgetEvent);
-//   [U] how retail code uses the field (the C bodies in src/fe/festatetrophyroom.cpp, fe/ovstatelodge.cpp, asm);
+//   [U] how retail code uses the field (the C bodies in src/fe/festatetrophyroom.cpp, fe/festaterewards.cpp, asm);
 //   [O] SSX On Tour's DWARF (class cFEStateTrophyRoom, cUIState, cListNode): names, types and order.
 
 #include "layout.h"

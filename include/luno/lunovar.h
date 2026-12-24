@@ -59,7 +59,7 @@ public:
     // [O] the table a type-4 value holds (EA's castTable(): the handle is the Data word).
     cLunoTable& castTable() { return *(cLunoTable*)&Data; }
 
-    ~cLunoVar();                        // [O] g++'s own symbol _$_Q24luno8cLunoVar (luno/lunovm)
+    ~cLunoVar();                        // [O] g++'s own symbol _$_Q24luno8cLunoVar (luno/lunotable)
     static void operator delete(void* p) { operator_delete((int*)p); }
 
     // Methods bound to their retail symbols by asm labels.

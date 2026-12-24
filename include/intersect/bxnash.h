@@ -6,7 +6,7 @@
 // patch forward-difference cache. The game owns exactly one (cGame::BXNash, main/game.h); the rider, AI, camera and
 // light code query it through cBXNash_terrainIntersect / _staticObjectIntersect / _splineIntersect / _getGroundHeight
 // or through a cOverlapList bound to it (intersect/overlaplist.h). EA's source: d:/ssx/code/source/intersect/bxnash.h
-// (preview asserts; the base is intersect/nash.h, nash.cpp). Retail methods: the intersect/worldsphtree splat unit
+// (preview asserts; the base is intersect/nash.h, nash.cpp). Retail methods: the intersect/intersect splat unit
 // (0x334800..0x3388E0, interleaved with static helpers); the base's are nash_Nash_* / nash_Octant_* / nash_Cell_* (intersect/aifwddiff).
 // No vtable (no virtuals in either class).
 // [Staged by group J: adds nash_Node, nash_NodeList and nash_Cell (On Tour Node / NodeList / Cell) before nash_Octant
@@ -16,7 +16,7 @@
 // Base: nash::Nash (On Tour class Nash, 0xA4: Octant octant[2][2][2], deletecount), written out inline.
 //
 // A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance yet. Evidence tags:
-//   [R] retail allocation and inline constructor in cGame_load (main/gameload.cpp: view sGridGL / sCellGL);
+//   [R] retail allocation and inline constructor in cGame_load (main/game.cpp: view sGridGL / sCellGL);
 //   [U] how retail code uses the field (src/intersect/worldsphtree.cpp: the cBXNash_* methods and the cOverlapList_*
 //       queries through the overlap list's nash pointer; the camera trigger walkers in cameratriggerman.cpp);
 //   [O] SSX On Tour's DWARF (class Nash 0xA4, class Octant 0x14, struct CellKey 0x10, class cBXNash 0xA8): same
@@ -29,7 +29,7 @@ struct sOctCollect;
 
 
 // nash::CellKey (On Tour struct CellKey, 0x10): an octree cell's level and integer grid coordinates.
-// nash_CellKey_proximitytest (intersect/aifwddiff) takes one as its this.
+// nash_CellKey_proximitytest (intersect/nash) takes one as its this.
 struct tBoundBox;
 
 struct nash_CellKey {
@@ -129,7 +129,8 @@ CHECK_SIZE(nash_NodeList, 0x4);
 // node type (On Tour enum NodeType: instance 0, patch 1, typed 2). Allocated per cell: [R] cMemMan_alloc(0x2C, "Cell",
 // 0x20000000) in nash_Cell_addnode / nash_Cell_movenode / nash_Octant_addnode (children cleared with MEM_fill 0x20),
 // deleted by nash_Cell_remnode / movenode when it becomes empty. No vtable. Methods: nash_Cell_addnode / remnode /
-// movenode (intersect/aifwddiff), nash_Cell_descend .. descend6 (intersect/worldsphtree: the whole-subtree walkers of
+// movenode (intersect/nash), nash_Cell_descend .. descend6 (intersect/all_in_one_intersect: the whole-subtree walkers
+// of
 // the queries); the nash_privy_QueryHelper_helpX* walkers take a Cell as their fifth argument.
 struct OverlapEverythingCallback;
 struct OverlapInstancesCallback;
@@ -312,7 +313,7 @@ CHECK_SIZE(VerticalLineProximityTest, 0x4);
 // const nash::Cell*, const nash::CellKey&): a template class with no data whose member helpX walks a cell for a box
 // query; [R] retail keeps the instances' code under nash_privy_QueryHelper_helpX* (camera/trigger
 // cameratriggerfactory) and calls them with the address of an empty helper as `this` (nash_privy_QueryHelper_help1 in
-// sound/icepick/worldtriggermanager). Flat stand-in for every instance: an empty struct (size 1 in g++).
+// sound/all_in_one_sound). Flat stand-in for every instance: an empty struct (size 1 in g++).
 struct AudioOverlapCallback;
 struct PointProximityTest;
 

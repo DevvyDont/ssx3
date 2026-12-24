@@ -10,11 +10,13 @@
 //
 // Size 0xB84: cMemMan_alloc(0xB84, "cFEStateLobbyMenu") + cFEStateLobbyMenu_cFEStateLobbyMenu(mem, pEngine) (cFEStateNet_onNetEvent,
 // cFEStateChatRoom_refreshPlayerList, cFEStateChatRoom_onNetEvent, cFEStateOnlineMainMenu_onWidgetEvent); its last member, the cBXString at 0xB80, ends there. Constructors
-// cFEStateLobbyMenu_cFEStateLobbyMenu and the default cFEStateLobbyMenu_cFEStateLobbyMenu1 (fe/fepopupmisc), destructor cFEStateLobbyMenu__cFEStateLobbyMenu (fe/fepopupmisc; the
+// cFEStateLobbyMenu_cFEStateLobbyMenu and the default cFEStateLobbyMenu_cFEStateLobbyMenu1 (fe/all_in_one_festate),
+// destructor cFEStateLobbyMenu__cFEStateLobbyMenu (fe/all_in_one_festate; the
 // preview's _$_17cFEStateLobbyMenu). Retail vtable cFEStateLobbyMenu_vtbl (32 slots: 1 dtor, 4 onCreateScreen cFEStateLobbyMenu_onCreateScreen,
 // 7 onGainTransition cFEStateLobbyMenu_onGainTransition, 12 onUpdate cFEStateLobbyMenu_onUpdate, 17 onPopupEvent cFEStateLobbyMenu_onPopupEvent, 18 onWidgetCreate
 // cFEStateLobbyMenu_onWidgetCreate, 19 onWidgetEvent cFEStateLobbyMenu_onWidgetEvent, 20 onWidgetMenu cFEStateLobbyMenu_onWidgetMenu, 21 cFEStateLobbyMenu_onWidgetPair, 25
-// cFEStateLobbyMenu_fillHelpPopup (help), 31 cFEStateLobbyMenu_onNetEvent (net events), 32 cFEStateLobbyMenu_publishPresence). Methods: fe/feasyncfile
+// cFEStateLobbyMenu_fillHelpPopup (help), 31 cFEStateLobbyMenu_onNetEvent (net events), 32
+// cFEStateLobbyMenu_publishPresence). Methods: fe/festatenetlobby
 // 0x1BCB58-0x1BE720. tools/layout_xlate.py: preview 0xAC..0x128 = retail 0x6D0..0x74C (+0x624), preview 0x12C =
 // retail 0x760.
 //

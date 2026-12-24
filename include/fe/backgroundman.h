@@ -2,7 +2,7 @@
 #define FE_BACKGROUNDMAN_H
 
 // cBackgroundMan: a set of background images (texture IDs) of which one is active. Methods in
-// camera/trigger/cameratriggerfactory and main/loadscreens.
+// camera/trigger/cameratriggerfactory and fe/debugfe.
 //
 // Size 0xC (On Tour's; retail's methods reach miActiveImage at size - 4). Member names, order and offsets are EA's,
 // from SSX On Tour's PSP DWARF ([O]), and every retail access through `this` falls on a member start

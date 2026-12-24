@@ -4,9 +4,9 @@
 
 // The event-result overlays of EA's fe/ovstateeventresults.cpp (path from the July 2003 preview's assert strings in
 // cOVState_RACE_FINISHOV / cOVState_TOURNAMENT_STANDINGS code): cOVState subclasses created by
-// cOVStateManager_triggerOverlay(type) (fe/ovtemplatedialog.cpp) with operator new(size, "cOVStateOverlay") and an
+// cOVStateManager_triggerOverlay(type) (fe/ovstates.cpp) with operator new(size, "cOVStateOverlay") and an
 // inlined constructor (cUIState_cUIState, the cOVState part, then the class's vtable at +0x8). Retail code: the
-// slot functions in fe/fepopupmisc, the out-of-line constructors / destructors in fe/all_in_one_fe.
+// slot functions in fe/ovstateeventresults, the out-of-line constructors / destructors in fe/all_in_one_fe.
 //
 //   type  class                          size  vtable      screen                      ctor          dtor (slot 1)
 //   10    cOVState_HEAT_STANDINGS        0x9C  cOVState_HEAT_STANDINGS_vtbl  "42freestyle_standings"     cOVState_HEAT_STANDINGS_cOVState_HEAT_STANDINGS cOVState_HEAT_STANDINGS__cOVState_HEAT_STANDINGS
@@ -25,7 +25,7 @@
 //
 // Derives from cOVState (fe/ovstate.h); its cOVState part (0x9C) is written out with fe/ovstate.h's member names.
 // Evidence tags: [R] retail constructors / destructors and the "cOVStateOverlay" allocation sizes; [P] the preview
-// build; [U] retail usage (C in src/fe/fepopupmisc.cpp and the asm); [O] SSX On Tour's DWARF (its cOVState is
+// build; [U] retail usage (C in src/fe/ovstateeventresults.cpp and the asm); [O] SSX On Tour's DWARF (its cOVState is
 // 0x90 and its bools are 1 byte, so only member names and order are used).
 
 #include "layout.h"

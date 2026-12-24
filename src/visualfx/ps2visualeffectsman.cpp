@@ -99,7 +99,7 @@ extern "C" void* cVisualEffectsMan_construct(void)
 //100%
 INCLUDE_ASM("visualfx/ps2visualeffectsman", cPS2VisualEffectsMan_cPS2VisualEffectsMan);
 #ifdef SKIP_ASM
-// EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
+// EA's placement form of operator new (bx/bxnew: the tagged cMemMan allocation).
 
 /**
  * Constructs the platform visual-effects manager: the base manager plus its 17 effect-control objects.

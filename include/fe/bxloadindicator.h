@@ -2,7 +2,7 @@
 #define FE_BXLOADINDICATOR_H
 
 // cBXLoadIndicator: the in-game loading indicator (cGame::LoadIndicator, main/game.h): its text, the active indicator
-// bits, the animation frame and the font it draws with. Methods in fe/ovstatehud.
+// bits, the animation frame and the font it draws with. Methods in fe/bxloadindicator.
 //
 // Size 0x10 (On Tour's; retail's methods reach mpFont at size - 4). Member names, order and offsets are EA's, from SSX
 // On Tour's PSP DWARF ([O]), and every retail access through `this` falls on a member start

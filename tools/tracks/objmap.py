@@ -231,7 +231,7 @@ CARRIER_MARGIN = 25.0       # cm added around each carrier box
 
 
 def carrier_model(rid, boxes, mats=None):
-    """[verified: intersect_instanceIntersect, src/intersect/worldsphtree.cpp] A collision carrier (round T6A,
+    """[verified: intersect_instanceIntersect, src/intersect/intersect.cpp] A collision carrier (round T6A,
     COMPILER.md 10): the engine tests collide mesh (or tree) k of an instance's record in the space of the k-th node of
     its model that has a mesh, and only when the query is inside that node mesh's box; parts are named by node index.
     So an imported instance's collision rides on a model of one root node per collide mesh, each with an empty mesh
@@ -337,7 +337,7 @@ def anim_value(ch, rest, tm):
 
 
 def anim_matrix(anim, tm):
-    """A node's local matrix at time @p tm, as cMeshAnimFrame::update builds it (src/object/instanceman.cpp): channels
+    """A node's local matrix at time @p tm, as cMeshAnimFrame::update builds it (src/object/meshanimnode.cpp): channels
     0-2 the translation (cm), the X-Y-Z Euler matrix of minus channels 3-5 (degrees), row vectors."""
     chans = anim["channels"] + [None] * (6 - len(anim["channels"]))
     rest = [I.hexf(x) for x in anim["translation"]] + [I.hexf(x) for x in anim["rotation"]]

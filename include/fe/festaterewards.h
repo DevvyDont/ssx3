@@ -198,10 +198,10 @@ RETAIL_VTABLE_ALIAS("_vt$25cFEStateRewardGalleryBase", "cFEStateRewardGalleryBas
 // rewards. EA's source is fe/festaterewards.cpp (builds/x/v2 file_hints for the base's methods); retail code: each
 // gallery's ctor, getIconsFileName, getIconID, allocRewards, purgeRewards (CheatChars: getTextureElement) in
 // fe/festaterewards (0x001D1128 ... 0x001D1A60), the engine-less ctor copy, destructor, getReward, getRewardCost,
-// getRewardStoreNum and getRewardName out of line in fe/fepopupmisc (0x001DFAF0 ... 0x001DFFC8).
+// getRewardStoreNum and getRewardName out of line in fe/all_in_one_festate (0x001DFAF0 ... 0x001DFFC8).
 //
 // Sizes (each [R] = [O]; On Tour's gallery classes have exactly retail's sizes):
-//   [R] cFECustom_getNextState (fe/fereal) allocates each with cMemMan_alloc(size, "<class>") and runs
+//   [R] cFECustom_getNextState (fe/fecustom) allocates each with cMemMan_alloc(size, "<class>") and runs
 //       <class>_<class>(mem, pEngine, userNum, inStore), which runs cFEStateRewardGalleryBase_cFEStateRewardGalleryBase
 //       (.., rewardType), stores the gallery's vtable, zeroes mNumTotalRewards (0x68) and the database pointer (0xA24)
 //       and clears the list from its last element down (the last element's offset is in brackets):

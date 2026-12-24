@@ -6,11 +6,11 @@
 // Size 0x80: cUIScreen_createObjectByStruct does operator new(0x80, "UIPair") + the cUIThing ctor cUIThing_cUIThing, stores
 // cUIPair_vtbl (D_00494868), constructs mAttrPair (tAttrPair::tAttrPair on this + 0x74), sets cUIThing::mAttr bit 1, zeroes
 // mpEntry / mpWidget, then adopts the two children the record names. Default ctors cUIPair_cUIPair1 / cUIPair_cUIPair
-// (ui/uivector). Base: cUIThing (ui/uithing.h, 0x74) <- cListNode, written out flat below. EA source:
-// d:/ssx/code/source/ui/uipair.cpp (preview assert path); retail keeps its methods in ui/uimenu (0x39BAB0-0x39C240).
+// (ui/all_in_one_ui). Base: cUIThing (ui/uithing.h, 0x74) <- cListNode, written out flat below. EA source:
+// d:/ssx/code/source/ui/uipair.cpp (preview assert path); retail keeps its methods in ui/uipair (0x39BAB0-0x39C240).
 // Methods: vtable slots 0 ~cUIPair (cUIPair__cUIPair), 1-2 traverseFlat/traverseRecurse, 3 setActive, 6 setFocus,
 // 8 setVisible, 9 setUIData, 14 onInput, 15 updateLocale, 16 render2D, 18 update, 21 getType; cUIPair_destroyPair;
-// accessors cUIPair_getEntry..cUIPair_setWidget (ui/uivector).
+// accessors cUIPair_getEntry..cUIPair_setWidget (ui/all_in_one_ui).
 //
 // A real subclass of cUIThing (its own members FLAT), like main/game.h. Members: SSX On Tour's DWARF (class cUIPair 0x90; each member 0xC later there).
 

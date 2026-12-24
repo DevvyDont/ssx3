@@ -8,8 +8,8 @@
 // built in place inside cGame by cGame_cGame; the cGameState ctor is inline there and in the derived ctors
 // (mNextState 0, mStartupFlag 0, mOverlayDone 0, vptr cGameState_vtbl), then the derived vtable is stored over it.
 // EA's source: d:/ssx/code/source/main/gamestate.cpp (preview strings); retail methods: gotoNextState,
-// preloadNextState, writeToReplayFrame, readFromReplayFrame in unit fe/festateloadscreen (0x00233AA0 ... 0x00233B28);
-// the destructor and the eight default virtuals in main/ssxappdtor (0x00243C80 ... 0x00243CE8).
+// preloadNextState, writeToReplayFrame, readFromReplayFrame in unit main/gamestate (0x00233AA0 ... 0x00233B28);
+// the destructor and the eight default virtuals in main/all_in_one_main (0x00243C80 ... 0x00243CE8).
 // Class static: cGameState::mpGame = the global cGameState_mpGame (0x004A2C68, cGame*); gotoNextState and
 // preloadNextState call cGame_setState / cGame_setPreloadState on it.
 //
@@ -31,7 +31,7 @@
 // Base cGameState (On Tour size 0x10): its data at 0x0-0x8 and its vptr at 0xC (g++ 2.95 puts the vptr after the
 // data of the class that declares the virtuals); its C++ base class.
 // EA's source: d:/ssx/code/source/main/gamestate.cpp (preview strings); retail methods: unit main/gamestate
-// 0x00234EF8-0x00235A18, the dtor (0x00243F20) in unit main/ssxappdtor.
+// 0x00234EF8-0x00235A18, the dtor (0x00243F20) in unit main/all_in_one_main.
 //
 // Vtable cGFTrackStartState_vtbl (0x0047D428, 9 slots, On Tour cGameState order): 1 dtor, 2 preloadInit,
 // 3 preloadUpdate, 4 preloadCancel, 5 gainFocus, 6 update, 7 loseFocus, 8 isPreloadComplete,
@@ -116,7 +116,7 @@ struct cGFTrackStartState : public cGameState {
     //   mStartupFlag 0x04: [O]; [R] ctor 0; [U] gainFocus stores it with mNextState
     //   mOverlayDone 0x08: [O] bool; no access in this class's methods
     //   the vptr 0x0C: [R] the ctor stores cGameState_vtbl, then cGFTrackStartState_vtbl; the dtor
-    //     cGFTrackStartState__cGFTrackStartState (unit main/ssxappdtor) stores it
+    //     cGFTrackStartState__cGFTrackStartState (unit main/all_in_one_main) stores it
     //     again
     // --- cGFTrackStartState
     int mPreLoadState;              // 0x10 [O]; [R] ctor 5; [U] preloadInit / preloadUpdate / preloadCancel set it,
@@ -168,17 +168,18 @@ RETAIL_VTABLE_ALIAS("_vt$18cGFTrackStartState", "cGFTrackStartState_vtbl")
 //   0x1DC cGFSessionTeleportState (15)                           0x1EC cGFReplayStartState (16); mPrevState at 0x1FC.
 // Sizes: [R] each state's size is the distance to the next one in cGame_cGame (the last one ends at mPrevState,
 // main/game.h); [O] On Tour's sizes agree once its 1-byte bools are retail words. Each ctor (out of line in
-// main/ssxappdtor, main/gamestate or fe/festateloadscreen, and inlined in cGame_cGame) runs the inline cGameState ctor
+// main/all_in_one_main, main/gamestate or main/gamestate, and inlined in cGame_cGame) runs the inline cGameState ctor
 // (mNextState 0, cGameState_vtbl, cGameState::mpGame 0), then stores its own vtable, its default mNextState (the state
-// that follows it) and mStartupFlag 0 (cGFNextHeatState: 3). Each destructor (main/ssxappdtor) stores cGameState_vtbl
+// that follows it) and mStartupFlag 0 (cGFNextHeatState: 3). Each destructor (main/all_in_one_main) stores
+// cGameState_vtbl
 // at 0xC and frees the object when bit 0 of its flags is set. Every vtable has 9 slots in cGameState's order (1 dtor, 2
 // preloadInit, 3 preloadUpdate, 4 preloadCancel, 5 gainFocus, 6 update, 7 loseFocus, 8 isPreloadComplete, 9
 // onWidgetEvent); a slot a state does not override holds cGameState_*__FPv. writeToReplayFrame / readFromReplayFrame
 // are not virtual (cGame_writeToReplayFrame / cGame_readFromReplayFrame call them directly): the field-less states'
 // versions only call cGameState_writeToReplayFrame / cGameState_readFromReplayFrame (mNextState).
 // EA's source: d:/ssx/code/source/main/gamestate.cpp (preview strings; the retail methods are contiguous with
-// cGameState's and cGFTrackStartState's: units fe/festateloadscreen 0x00233B60-0x00234A30 and main/gamestate
-// 0x00234AD0-0x00237038, plus the ctors / dtors in main/ssxappdtor 0x00243CF0-0x00244220).
+// cGameState's and cGFTrackStartState's: units main/gamestate 0x00233B60-0x00234A30 and main/gamestate
+// 0x00234AD0-0x00237038, plus the ctors / dtors in main/all_in_one_main 0x00243CF0-0x00244220).
 // Evidence tags as above: [R] retail ctors / dtors / cGame_cGame placement, [P] the July 2003 preview (its cGameState
 // is 0xC: two data words, vptr 0x8, so derived fields sit 4 lower), [U] retail use, [O] On Tour's DWARF.
 
@@ -186,7 +187,7 @@ RETAIL_VTABLE_ALIAS("_vt$18cGFTrackStartState", "cGFTrackStartState_vtbl")
 // queues the start sequence for its startup flag; update readies the event's opening NIS lists (ReadyEvent), sets up
 // and loads the AI riders (or purges the computer riders and actors for the modes that have none), waits for the NIS
 // lists and moves on (mNextState, default kGFSM_PreEvent).
-// Size 0x20: [R] cGame + 0xB0 .. 0xD0 (cGFPreEventState); the ctor (fe/festateloadscreen 0x00234188) writes to 0x1C.
+// Size 0x20: [R] cGame + 0xB0 .. 0xD0 (cGFPreEventState); the ctor (main/gamestate 0x00234188) writes to 0x1C.
 //   [O] On Tour's class is 0x18: bools mPurgeCPURiders 0x10, mHasTransitionNIS 0x11, mPauseOnLoad 0x12, then
 //   mSubState 0x14; retail's bools are words, which puts mSubState at 0x1C (the ctor's 4 = Complete, update's switch).
 // Vtable cGFEventStartState_vtbl (0x0047D530): 1 dtor (0x00243E20), 5 gainFocus, 6 update, 7 loseFocus.
@@ -242,7 +243,7 @@ RETAIL_VTABLE_ALIAS("_vt$18cGFEventStartState", "cGFEventStartState_vtbl")
 // 1 and waits until the overlay sets mOverlayDone (unless the online session has failed); loseFocus pops the pause
 // state and resets the game state (ResetGameState: NIS list, AI, audio).
 // Size 0x10, no fields of its own: [R] cGame + 0xD0 .. 0xE0 (cGFGateState); [O] 0x10.
-// Ctor cGFPreEventState_cGFPreEventState (main/ssxappdtor 0x002440C0; mNextState 3 = kGFSM_Gate). Vtable
+// Ctor cGFPreEventState_cGFPreEventState (main/all_in_one_main 0x002440C0; mNextState 3 = kGFSM_Gate). Vtable
 // cGFPreEventState_vtbl (0x0047D270): 1 dtor (0x00244090), 5 gainFocus, 6 update, 7 loseFocus.
 struct cGFPreEventState : public cGameState {
     // --- cGameState
@@ -272,7 +273,8 @@ RETAIL_VTABLE_ALIAS("_vt$16cGFPreEventState", "cGFPreEventState_vtbl")
 // state 4 and runs the location's "StartlightBegin" world script (runScript); update announces each second and at
 // zero runs "StartgateOpen" and moves on. Game modes 4-6 skip the gate (gotoNextState at once).
 // Size 0x10, no fields of its own: [R] cGame + 0xE0 .. 0xF0 (cGFRidingState); [O] 0x10.
-// Ctor cGFGateState_cGFGateState (main/ssxappdtor 0x00243E80; mNextState 4 = kGFSM_Riding). Vtable cGFGateState_vtbl
+// Ctor cGFGateState_cGFGateState (main/all_in_one_main 0x00243E80; mNextState 4 = kGFSM_Riding). Vtable
+// cGFGateState_vtbl
 // (0x0047D4D8): 1 dtor (0x00243E50), 5 gainFocus, 6 update; runScript is non-virtual.
 struct cGFGateState : public cGameState {
     // --- cGameState
@@ -298,7 +300,7 @@ RETAIL_VTABLE_ALIAS("_vt$12cGFGateState", "cGFGateState_vtbl")
 // cGFRidingState (kGFSM_Riding, 4): the race itself. gainFocus lets the AI riders go (AI state 5), hands the back end
 // its racing state and purges the UI's normal states unless a replay plays; the default update / loseFocus.
 // Size 0x10, no fields of its own: [R] cGame + 0xF0 .. 0x100 (cGFFinishlineState); [O] 0x10.
-// Ctor cGFRidingState_cGFRidingState (main/ssxappdtor 0x00243EE8; mNextState 5 = kGFSM_Finishline). Vtable
+// Ctor cGFRidingState_cGFRidingState (main/all_in_one_main 0x00243EE8; mNextState 5 = kGFSM_Finishline). Vtable
 // cGFRidingState_vtbl (0x0047D480): 1 dtor (0x00243EB8), 5 gainFocus.
 struct cGFRidingState : public cGameState {
     // --- cGameState
@@ -322,7 +324,7 @@ RETAIL_VTABLE_ALIAS("_vt$14cGFRidingState", "cGFRidingState_vtbl")
 // cGFFinishlineState (kGFSM_Finishline, 5): after the finish line. gainFocus ends the replay recording, clears the UI
 // states and the NIS list and starts a 180-frame delay; update counts it down, shows the finish overlay and plays the
 // end-of-event sequence; loseFocus switches the cameras to the post-race view and plays NIS list 0.
-// Size 0x18: [R] cGame + 0x100 .. 0x118 (cGFEndState); the ctor (fe/festateloadscreen 0x00233C10) writes up to 0x14.
+// Size 0x18: [R] cGame + 0x100 .. 0x118 (cGFEndState); the ctor (main/gamestate 0x00233C10) writes up to 0x14.
 //   [O] 0x18, same offsets.
 // Vtable cGFFinishlineState_vtbl (0x0047D5E0): 1 dtor (0x00243D88), 5 gainFocus, 6 update, 7 loseFocus.
 struct cBxReplayFrame;
@@ -360,7 +362,7 @@ RETAIL_VTABLE_ALIAS("_vt$18cGFFinishlineState", "cGFFinishlineState_vtbl")
 // cGFEndState (kGFSM_End, 6): gainFocus asks the game for kGFSM_TrackStart (cGame_setState(mpGame, 10, 0, 0)); its
 // loseFocus is empty.
 // Size 0x10, no fields of its own: [R] cGame + 0x118 .. 0x128 (cGFPostEventState); [O] 0x10.
-// Ctor cGFEndState_cGFEndState (main/ssxappdtor 0x00243D20; mNextState 8 = kGFSM_EndWait). Vtable cGFEndState_vtbl
+// Ctor cGFEndState_cGFEndState (main/all_in_one_main 0x00243D20; mNextState 8 = kGFSM_EndWait). Vtable cGFEndState_vtbl
 // (0x0047D690): 1 dtor (0x00243CF0), 5 gainFocus, 7 loseFocus__FPv.
 struct cGFEndState : public cGameState {
     // --- cGameState
@@ -387,7 +389,7 @@ RETAIL_VTABLE_ALIAS("_vt$11cGFEndState", "cGFEndState_vtbl")
 // game for kGFSM_UserSelect with startup flag 2 (cGame_setState(Game, 14, 2, 0)); loseFocus purges the UI's normal
 // states.
 // Size 0x10, no fields of its own: [R] cGame + 0x128 .. 0x138 (cGFEndWaitState); [O] 0x10.
-// Ctor cGFPostEventState_cGFPostEventState (main/ssxappdtor 0x00244128; mNextState 8 = kGFSM_EndWait). Vtable
+// Ctor cGFPostEventState_cGFPostEventState (main/all_in_one_main 0x00244128; mNextState 8 = kGFSM_EndWait). Vtable
 // cGFPostEventState_vtbl (0x0047D218): 1 dtor (0x002440F8), 5 gainFocus, 6 update, 7 loseFocus.
 struct cGFPostEventState : public cGameState {
     // --- cGameState
@@ -415,7 +417,7 @@ RETAIL_VTABLE_ALIAS("_vt$17cGFPostEventState", "cGFPostEventState_vtbl")
 // Size 0x10, no fields of its own: [R] cGame + 0x138 .. 0x148 (cGFTransportWaitState); [O] 0x10.
 // No out-of-line ctor: cGame_cGame builds it inline (mNextState 11 = kGFSM_SectionLoad, mStartupFlag 0, vtable
 // cGFEndWaitState_vtbl). Its vtable, cGFEndWaitState_vtbl (9 slots: 1 cGFEndWaitState__cGFEndWaitState = the
-// destructor (main/ssxappdtor), 2-9 cGameState_*__FPv), was unnamed (D_0047D638) until 2026-11-20;
+// destructor (main/all_in_one_main), 2-9 cGameState_*__FPv), was unnamed (D_0047D638) until 2026-11-20;
 // cGame_updateState / cGame_readFromReplayFrame map id 8 to cGame + 0x138.
 struct cGFEndWaitState : public cGameState {
     // --- cGameState
@@ -441,7 +443,7 @@ RETAIL_VTABLE_ALIAS("_vt$15cGFEndWaitState", "cGFEndWaitState_vtbl")
 // cGFTransportWaitState (kGFSM_TransportWait, 9): waits for a transport; loseFocus calls the AI's virtual slot 5
 // with 3.
 // Size 0x10, no fields of its own: [R] cGame + 0x148 .. 0x158 (cGFTrackStartState); [O] 0x10.
-// Ctor cGFTransportWaitState_cGFTransportWaitState (main/ssxappdtor 0x00243DE8; mNextState 10 = kGFSM_TrackStart).
+// Ctor cGFTransportWaitState_cGFTransportWaitState (main/all_in_one_main 0x00243DE8; mNextState 10 = kGFSM_TrackStart).
 // Vtable cGFTransportWaitState_vtbl (0x0047D588): 1 dtor (0x00243DB8), 7 loseFocus.
 struct cGFTransportWaitState : public cGameState {
     // --- cGameState
@@ -503,7 +505,7 @@ RETAIL_VTABLE_ALIAS("_vt$19cGFSectionLoadState", "cGFSectionLoadState_vtbl")
 // cGFPodiumState (kGFSM_Podium, 12): gainFocus turns the AI's computer actors on, update waits for NIS list 0 to end
 // and moves on, loseFocus turns the actors off.
 // Size 0x10, no fields of its own: [R] cGame + 0x18C .. 0x19C (cGFNextHeatState); [O] 0x10.
-// Ctor cGFPodiumState_cGFPodiumState (main/ssxappdtor 0x00244190; mNextState 7 = kGFSM_PostEvent). Vtable
+// Ctor cGFPodiumState_cGFPodiumState (main/all_in_one_main 0x00244190; mNextState 7 = kGFSM_PostEvent). Vtable
 // cGFPodiumState_vtbl (0x0047D1C0): 1 dtor (0x00244160), 5 gainFocus, 6 update, 7 loseFocus.
 struct cGFPodiumState : public cGameState {
     // --- cGameState
@@ -530,7 +532,8 @@ RETAIL_VTABLE_ALIAS("_vt$14cGFPodiumState", "cGFPodiumState_vtbl")
 // cGFNextHeatState (kGFSM_NextHeat, 13): sets up the next heat of an event. gainFocus restarts the heat and the game,
 // re-picks the computer riders and queues the start sequence (plays the transport sequence in race mode); update
 // purges and reloads the AI riders, focuses the world view on the first rider, waits for the transport and moves on.
-// Size 0x1C: [R] cGame + 0x19C .. 0x1B8 (cGFUserSelectState); the ctor (main/ssxappdtor 0x00243F80) writes up to 0x18.
+// Size 0x1C: [R] cGame + 0x19C .. 0x1B8 (cGFUserSelectState); the ctor (main/all_in_one_main 0x00243F80) writes up to
+// 0x18.
 //   [O] 0x1C, same offsets.
 // Vtable cGFNextHeatState_vtbl (0x0047D3D0): 1 dtor (0x00243F50), 5 gainFocus, 6 update, 7 loseFocus.
 struct cGFNextHeatState : public cGameState {
@@ -581,7 +584,8 @@ RETAIL_VTABLE_ALIAS("_vt$16cGFNextHeatState", "cGFNextHeatState_vtbl")
 //   mShowLoadMessage 0x1D; retail's bools are words (0x1C, 0x20).
 //   [P] the preview's setNextLocation stores preview 0x14 (its cGameState is 4 smaller): retail 0x18.
 // Ctor cGFUserSelectState_cGFUserSelectState (main/gamestate 0x00236208). Vtable cGFUserSelectState_vtbl
-// (0x0047D320): 1 dtor (0x00244028), 5 gainFocus, 6 update; setNextLocation (main/ssxappdtor 0x00244058, no callers)
+// (0x0047D320): 1 dtor (0x00244028), 5 gainFocus, 6 update; setNextLocation (main/all_in_one_main 0x00244058, no
+// callers)
 // is non-virtual.
 struct cGFUserSelectState : public cGameState {
     // --- cGameState
@@ -636,7 +640,7 @@ RETAIL_VTABLE_ALIAS("_vt$18cGFUserSelectState", "cGFUserSelectState_vtbl")
 // partial restart at the mission start point, a white fade); update asks the game for kGFSM_EventStart
 // (cGame_setState(Game, 1, 0, 0)).
 // Size 0x10, no fields of its own: [R] cGame + 0x1DC .. 0x1EC (cGFReplayStartState); [O] 0x10.
-// Ctor cGFSessionTeleportState_cGFSessionTeleportState (main/ssxappdtor 0x00243FF0; mNextState 10 =
+// Ctor cGFSessionTeleportState_cGFSessionTeleportState (main/all_in_one_main 0x00243FF0; mNextState 10 =
 // kGFSM_TrackStart). Vtable cGFSessionTeleportState_vtbl (0x0047D378): 1 dtor (0x00243FC0), 5 gainFocus, 6 update.
 struct cGFSessionTeleportState : public cGameState {
     // --- cGameState
@@ -662,7 +666,7 @@ RETAIL_VTABLE_ALIAS("_vt$23cGFSessionTeleportState", "cGFSessionTeleportState_vt
 // cGFReplayStartState (kGFSM_ReplayStart, 16): starts a replay (missions, global scripts, the replay overlay 0x11);
 // loseFocus purges and sets up the missions again; update is empty.
 // Size 0x10, no fields of its own: [R] cGame + 0x1EC .. 0x1FC (cGame::mPrevState, main/game.h); [O] 0x10.
-// Ctor cGFReplayStartState_cGFReplayStartState (main/ssxappdtor 0x002441F8; mNextState 4 = kGFSM_Riding). Vtable
+// Ctor cGFReplayStartState_cGFReplayStartState (main/all_in_one_main 0x002441F8; mNextState 4 = kGFSM_Riding). Vtable
 // cGFReplayStartState_vtbl (0x0047D168): 1 dtor (0x002441C8), 5 gainFocus, 6 update__FPv, 7 loseFocus. Retail has no
 // replay-frame methods for it (cGame_writeToReplayFrame / cGame_readFromReplayFrame skip it).
 struct cGFReplayStartState : public cGameState {

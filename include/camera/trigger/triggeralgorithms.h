@@ -13,7 +13,7 @@
 // Retail vtables (builds/x/vtables/vtables.tsv): cTriggerAlgorithm_vtbl (D_0045C4C8: dtor, getPose, snap, snapCurrent,
 // update, then cChaseAlgorithm's / cCameraAlgorithm's slots) and cBoundedAlgorithm_vtbl (D_0045C458: its own dtor, snap,
 // snapCurrent, update; getPose is cTriggerAlgorithm_getPose). No other vtable uses a trigger-algorithm slot.
-// Retail code: camera/trigger/cameratriggerfactory.cpp, 0x173208-0x1747A0 (+ setBoundAction/getBoundAction at 0x176428).
+// Retail code: camera/trigger/triggeralgorithms.cpp, 0x173208-0x1747A0 (+ setBoundAction/getBoundAction at 0x176428).
 //
 // Sizes: cBoundedAlgorithm 0x90 [R] cChaseCameraController_createChaseAlgorithmBlend: cMemMan_alloc(144, ...) +
 // cBoundedAlgorithm_cBoundedAlgorithm. cTriggerAlgorithm is never allocated on its own in retail (only as the base

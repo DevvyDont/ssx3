@@ -11,12 +11,14 @@
 // EA's source file is not known: the preview keeps the inline ctor / dtor / onWidgetEvent as linkonce copies
 // (__15cFEStateMemCard, _$_15cFEStateMemCard, onWidgetEvent__15cFEStateMemCardP8cUIThingUi), so the class is declared
 // in a header; this one is named after the class. Retail code: the ctor cFEStateMemCard_cFEStateMemCard1, the dtor and onWidgetMenu in
-// fe/festateload (0x00186A08 ... 0x00186B48), the methods in fe/fememcard (0x00186B50 ... 0x00187C10), the engine-less
-// ctor copy and the two empty slots in main/all_in_one_main (0x001DE940 ... 0x001DE950).
+// fe/festatememcard (0x00186A08 ... 0x00186B48), the methods in fe/festatememcard (0x00186B50 ... 0x00187C10), the
+// engine-less
+// ctor copy and the two empty slots in fe/all_in_one_festate (0x001DE940 ... 0x001DE950).
 //
 // Size 0x248:
-//   [R] cMemMan_alloc(584, "cFEStateMemCard") + cFEStateMemCard_cFEStateMemCard1(mem, engine) in fe/festateloadhint and operator new(584,
-//       "cFEStateMemCard") in main/loadscreens_prestart; the ctor writes every
+//   [R] cMemMan_alloc(584, "cFEStateMemCard") + cFEStateMemCard_cFEStateMemCard1(mem, engine) in main/all_in_one_main
+//   and operator new(584,
+//       "cFEStateMemCard") in main/loadscreens; the ctor writes every
 //       own word 0x22C ... 0x244.
 //   [O] On Tour 0x178 = cFEMemCard 0x164 + int, int, bool, int, bool, bool, bool; with retail's 4-byte bools the same
 //       seven members fill 0x22C ... 0x248 exactly, in On Tour's order.

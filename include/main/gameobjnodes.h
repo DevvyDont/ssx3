@@ -14,7 +14,7 @@
 //   cSSXStatsObjNode         bucket 4, owns a cSSXStatsMan (a 1-byte object from cSSXStatsMan_construct): calls the
 //                            empty cSSXStatsMan_update / cSSXStatsMan_render directly; frees it with operator delete.
 // EA's source path is not in the preview's assert strings; On Tour compiles all three in main/all_in_one_main.cpp and
-// retail keeps their methods in splat unit main/ssxappdtor (0x00244410 .. 0x00244A18), hence main/.
+// retail keeps their methods in splat unit main/all_in_one_main (0x00244410 .. 0x00244A18), hence main/.
 //
 // Size 0x14 each: [R] cGame_load does operator new(20, "AIVisualEffectsMan" / "VisualEffectsMan" / "SSXStatsMan"),
 // cObjNode_cObjNode1(node, bucket), stores the vtable at 0xC and the new manager at 0x10 (the ctors are inlined there:
@@ -50,7 +50,7 @@ struct cAIVisualEffectsObjNode : public cObjNode {
 
     // Methods bound to their retail symbols by asm labels.
 #if !RETAIL_VTABLES
-    // Host build: the constructor cGame_load inlines on the PS2 (src/main/gameload.cpp).
+    // Host build: the constructor cGame_load inlines on the PS2 (src/main/game.cpp).
     cAIVisualEffectsObjNode();
 #endif /* !RETAIL_VTABLES */
     virtual ~cAIVisualEffectsObjNode();   // g++'s own symbol _$_23cAIVisualEffectsObjNode (the retail label renamed)
@@ -72,7 +72,7 @@ struct cVisualEffectsObjNode : public cObjNode {
 
     // Methods bound to their retail symbols by asm labels.
 #if !RETAIL_VTABLES
-    // Host build: the constructor cGame_load inlines on the PS2 (src/main/gameload.cpp).
+    // Host build: the constructor cGame_load inlines on the PS2 (src/main/game.cpp).
     cVisualEffectsObjNode();
 #endif /* !RETAIL_VTABLES */
     virtual ~cVisualEffectsObjNode();   // g++'s own symbol _$_21cVisualEffectsObjNode (the retail label renamed)
@@ -94,7 +94,7 @@ struct cSSXStatsObjNode : public cObjNode {
 
     // Methods bound to their retail symbols by asm labels.
 #if !RETAIL_VTABLES
-    // Host build: the constructor cGame_load inlines on the PS2 (src/main/gameload.cpp).
+    // Host build: the constructor cGame_load inlines on the PS2 (src/main/game.cpp).
     cSSXStatsObjNode();
 #endif /* !RETAIL_VTABLES */
     virtual ~cSSXStatsObjNode();   // g++'s own symbol _$_16cSSXStatsObjNode (the retail label renamed)

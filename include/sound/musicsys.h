@@ -4,8 +4,8 @@
 
 // cMusicSys: the interactive music system (song list from the music .ini, the active-song playlist, the current song's
 // streams and loops). EA source d:/ssx/code/source/sound/musicsys.cpp (preview assert strings, with
-// "gMusicSys->GetMPFFile() != NULL"); retail methods are the tail of the sound/bankmonitor unit (0x2B28C0..0x2B4B04)
-// plus out-of-line inline accessors in bx/seg_1BA100 (0x2BAC30..0x2BACEC).
+// "gMusicSys->GetMPFFile() != NULL"); retail methods are the tail of the sound/musicsys unit (0x2B28C0..0x2B4B04)
+// plus out-of-line inline accessors in sound/all_in_one_sound (0x2BAC30..0x2BACEC).
 // One instance: the cMusicSys base of cController, i.e. gSSXAudio + 0x118 (sound/ssxaudio.h), built by the cController
 // ctor cMusicSys_cMusicSys(this + 0x118, 0, ...); gMusicSys (gMusicSys) points at it.
 //   cMusicSys : virtual cStreamSys (: virtual cBankManager : cAsyncSys, cBankMonitor, virtual cSoundSys)

@@ -8,10 +8,10 @@
 // (dead-data Type 0), cDebounceNode_expire / loseFocus, cCollectPool_collectInst and cReplay_restoreDeadBucket (the
 // dead bucket is saved as a list of instance references, so there is no replay-frame ctor). Adds no members. No EA
 // source path in the preview asserts; retail methods: the ctor in object/instancenode (0x003506D8) and the dtor and
-// empty virtuals in object/railmodifier (0x00360A28..0x00360A64).
+// empty virtuals in object/all_in_one_object (0x00360A28..0x00360A64).
 // Size 0x1C: [R] cMemMan_alloc(0x1C, "DeadNode") in cInstanceNode_makeThisDead, makeDead, cDebounceNode_expire /
 // loseFocus and cCollectPool_collectInst (wscript/wscriptman), cMemMan_alloc(0x1C, "Dead Object") in
-// cReplay_restoreDeadBucket (src/replay/replay.cpp); [O] On Tour 0x18 = its cInstanceNode (no own members).
+// cReplay_restoreDeadBucket (src/replay/frame.cpp); [O] On Tour 0x18 = its cInstanceNode (no own members).
 // Base: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), written
 // out inline with that header's member names; the vptr is at 0xC.
 // Constructor: cDeadNode_cDeadNode (record: cInstanceNode_cInstanceNode1(this, 8, 6, record), vtable, record flags).

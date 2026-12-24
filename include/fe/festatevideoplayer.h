@@ -6,7 +6,7 @@
 // screen of its own that owns a cMoviePlayer (movie/movieplayer.h), plays the video / audio files named in it and
 // pops itself when the movie ends or the accept / back input stops it.
 // EA's source file is not known (no assert of its own; fe/festaterewards.h already names the reward screens).
-// Retail code: fe/festaterewards (0x001D22F0 ... 0x001D2638) and the out-of-line inline copies in fe/fepopupmisc
+// Retail code: fe/festaterewards (0x001D22F0 ... 0x001D2638) and the out-of-line inline copies in fe/all_in_one_festate
 // (0x001E0020 ... 0x001E0048).
 //
 // Size 0x280:

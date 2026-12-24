@@ -75,7 +75,7 @@ CHECK_SIZE(cUIEngine, 0x70);
 // events and the next / previous state factories. The front end's cFECustom (fe/fecustom.h) derives from it.
 // [O] On Tour's class: size 0x8, member mpEngine, virtual dtor + onUpdate / onScreenEvent / getNextState /
 // getPrevState; [R] retail vtable cUICustomInterface_vtbl (0x0046DD28) has exactly those 5 slots (the base versions
-// are in the decomp's unit fe/fepopupmisc: cUICustomInterface__cUICustomInterface, _onUpdate, _onScreenEvent,
+// are in the decomp's unit fe/all_in_one_festate: cUICustomInterface__cUICustomInterface, _onUpdate, _onScreenEvent,
 // _getNextState, _getPrevState), its destructor stores the table at +0x4 (the vptr follows the one member, as
 // g++ 2.95 places it), and cFECustom's own members start at 0x8. Never allocated on its own; its constructor is
 // inlined into cFECustom's. A real polymorphic class (nothing defines a member here, so no vtable is emitted).
@@ -126,7 +126,7 @@ public:
     // slot 1; inline and empty: cFESound's and cOVSound's destructors inline it (retail's out-of-line copy
     // cUISoundInterface__cUISoundInterface stays a C function)
     virtual ~cUISoundInterface() {}
-    // the constructor: out of line ([R] cUISoundInterface_cUISoundInterface__FPv, ui/uiscreen.cpp)
+    // the constructor: out of line ([R] cUISoundInterface_cUISoundInterface__FPv, ui/uistate.cpp)
     cUISoundInterface() __asm__("cUISoundInterface_cUISoundInterface__FPv");
     virtual void playSound(int e) __asm__("cUISoundInterface_playSound__FPv");     // slot 2
     virtual void soundInitialize() __asm__("cUISoundInterface_soundInitialize__FPv");    // slot 3

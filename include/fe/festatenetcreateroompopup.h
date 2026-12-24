@@ -14,11 +14,14 @@
 //
 // Size 0x6E8: cMemMan_alloc(0x6E8, "cFEStateNetCreateRoomPopup") + cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup(mem, pEngine, pParent)
 // (cFEStateLobbyMenu's onWidgetEvent, the only site); mszPassword ends at 0x6E8. Constructors cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup
-// (cFEStateNet(pEngine, pParent), vtable cFEStateNetCreateRoomPopup_vtbl, mHashName 0x47) and the default cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup1 (fe/fepopupmisc);
-// destructor _$_26cFEStateNetCreateRoomPopup (fe/fepopupmisc; slot 1: destroys the three strings). Retail vtable cFEStateNetCreateRoomPopup_vtbl (32 slots;
+// (cFEStateNet(pEngine, pParent), vtable cFEStateNetCreateRoomPopup_vtbl, mHashName 0x47) and the default
+// cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup1 (fe/all_in_one_festate);
+// destructor _$_26cFEStateNetCreateRoomPopup (fe/all_in_one_festate; slot 1: destroys the three strings). Retail
+// vtable cFEStateNetCreateRoomPopup_vtbl (32 slots;
 // vtables.tsv lists 24: 4 onCreateScreen cFEStateNetCreateRoomPopup_onCreateScreen, 10 cFEStateNetCreateRoomPopup_onLoseTransition, 12 onUpdate
 // cFEStateNetCreateRoomPopup_onUpdate, 18 onWidgetCreate cFEStateNetCreateRoomPopup_onWidgetCreate, 19 onWidgetEvent cFEStateNetCreateRoomPopup_onWidgetEvent, 21 cFEStateNetCreateRoomPopup_onWidgetPair, 25
-// cFEStateNetCreateRoomPopup_fillHelpPopup (help), 31 cFEStateNetCreateRoomPopup_onNetEvent). Methods: fe/feasyncfile 0x1BE7D8-0x1BED58.
+// cFEStateNetCreateRoomPopup_fillHelpPopup (help), 31 cFEStateNetCreateRoomPopup_onNetEvent). Methods:
+// fe/festatenetcreateroompopup 0x1BE7D8-0x1BED58.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
 // these classes (On Tour has no online FE), so the own fields are named from their retail use unless noted.

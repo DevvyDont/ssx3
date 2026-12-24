@@ -48,7 +48,7 @@ bool cFEInput::getState(char k) const
 }
 #endif
 
-// PORT: the real function is C++ cInput_getState(void* self, int) (bx/execman; On Tour's cInput::getState returns
+// PORT: the real function is C++ cInput_getState(void* self, int) (input/input; On Tour's cInput::getState returns
 // bool); these thunks pass an int handle.
 
 //100%

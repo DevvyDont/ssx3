@@ -127,7 +127,8 @@ struct cGameComm {
     int mSyncInput;              // 0x040 [O] (just before mServer in both games); [R] 1; [U] cInputSync (gamestate
                                  //       cInputSync_preupdate / cInputSync_sendClientInput) exchanges pads only while it is set;
                                  //       updateSyncPacket requires it; displayError, gameEnded and the out-of-line
-                                 //       stopSyncInput cGameComm_stopSyncInput (main/ssxappdtor: sw $0, 0x40) clear it
+                                 //       stopSyncInput cGameComm_stopSyncInput (main/all_in_one_main: sw $0, 0x40)
+                                 //       clear it
     int mServer;                 // 0x044 [O]; [R] the constructor's second argument; [U] update/syncGame take the
                                  //       server side of the handshake when set
     int mAlone;                  // 0x048 [O] (On Tour's next member after mServer that retail has); [U] setFinishRaceAlone

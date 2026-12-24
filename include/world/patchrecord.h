@@ -3,8 +3,9 @@
 
 // tPatchRecord: one Bezier terrain patch of a world section (the records cGameRender::patchesinside / patchescrossing,
 // cOverlapList::patches, tBezierPatchEntry::mpPatch and the rider's surface Patch point at). The PS2 renderer copies a
-// record to the scratchpad and draws it from there (render/bezierman), and caches its tessellation in the Bezier patch
-// cache (render/particle cBezierCache_cachePatch).
+// record to the scratchpad and draws it from there (render/ps2bezierman), and caches its tessellation in the Bezier
+// patch
+// cache (render/beziercache cBezierCache_cachePatch).
 // Size 0x1B0: [U] cPS2BezierMan_emitUniformPatch / cPS2BezierMan_emitMixedPatch / cPS2BezierMan_drawSnowSparkles copy 432 bytes of it to the scratchpad
 // (scratchpad_loadSpareArea(obj, 432, 2)); [O] the PSP record is likewise padded to a 16-byte multiple after its last field
 // (tPatchRecord_PSP::m_PadBytes).
@@ -12,7 +13,7 @@
 // agrees with _tPSPPatch up to 0x140 (the PSP record adds m_fmControl[4][4][4] there); after it only the members that
 // retail use places are named. Its vectors are the float-array tf* types ([O]; world/instancerecord.h).
 // EA's header: unknown (On Tour's DWARF has no file). Local definitions it replaces: the patch views of
-// render/bezierman (patchRec / objData / patchCopy byte offsets) and render/particle (the mat / src parameters).
+// render/ps2bezierman (patchRec / objData / patchCopy byte offsets) and render/particle (the mat / src parameters).
 //
 // Evidence tags: [O] On Tour's DWARF; [P] the July 2003 preview's asserts; [U] how retail code uses the field.
 

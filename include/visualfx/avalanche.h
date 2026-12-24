@@ -8,8 +8,8 @@
 // falling instance). A cVisualEffect: the object holds only the vptr; everything else is static (On Tour class
 // cAvalanche, size 0x4, ~40 static members). EA's source: d:/ssx/code/source/visualfx/avalanche.cpp (preview assert
 // path); retail: splat unit visualfx/avalanche (0x002D5778 .. 0x002DA1C0), the packed-frame setters and
-// ~tActiveAvalancheNode in visualfx/angerfx (0x002D5598 .. 0x002D5750), the static-member getters (Enable() ..
-// Seed(), fileDataDeleteable, isBadCookie) and the 4-byte ctor cAvalanche_cAvalanche in visualfx/worldlightman.
+// ~tActiveAvalancheNode in visualfx/avalanche (0x002D5598 .. 0x002D5750), the static-member getters (Enable() ..
+// Seed(), fileDataDeleteable, isBadCookie) and the 4-byte ctor cAvalanche_cAvalanche in visualfx/all_in_one_visualfx.
 //
 // Sizes:
 //   cAvalanche            0x4   [R] cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan: cMemMan_alloc(4, "Avalanche"), stores
@@ -22,7 +22,7 @@
 //   tActiveAvalancheNode  0x2F0 [R] _$_10cAvalanche purges the 64 nodes' emitters at cAvalanche_m_activeNodes + 0xD0
 //                               stepping 0x2F0 (0xBC00 bytes); [O] 0x2F0.
 //   tAvalanchePackedFrameData 0xA [U] cAvalanche_resolveDataPointers advances its file cursor by m_life * 10 per node;
-//                               the three setters in visualfx/angerfx write bytes 0..9; [O] 0xA.
+//                               the three setters in visualfx/avalanche write bytes 0..9; [O] 0xA.
 // Base: cAvalanche derives from cVisualEffect (vptr only; its vtable cVisualEffect_vtbl is restored by _$_10cAvalanche);
 // the t* structs have no bases and no vtables.
 // Vtable cAvalanche_vtbl (D_00488648, 5 slots): 1 dtor _$_10cAvalanche, 2 cAvalanche_update, 3 cAvalanche_render,

@@ -6,9 +6,9 @@
 // a cUIScrollBar. Size 0xD0: cUIScreen_createObjectByStruct does operator new(0xD0, str_cUITextScroll) + the ctor
 // cUITextScroll_cUITextScroll (cUIThing ctor cUIThing_cUIThing, vtable cUITextScroll_vtbl, mList ctor cList_cList, zeroes 0xB8..0xCC,
 // cUITextScroll_setInputMap fills mInputMap), then moves the record's children into mList. Default ctor cUITextScroll_cUITextScroll1
-// (ui/uivector). Base: cUIThing (ui/uithing.h, 0x74) <- cListNode, written out flat below. EA source:
-// d:/ssx/code/source/ui/uitextscroll.cpp (preview assert path); retail keeps its methods in ui/uitext
-// (0x3A1148-0x3A2068) and its inline accessors in ui/uivector (0x3A6250-0x3A64F8).
+// (ui/all_in_one_ui). Base: cUIThing (ui/uithing.h, 0x74) <- cListNode, written out flat below. EA source:
+// d:/ssx/code/source/ui/uitextscroll.cpp (preview assert path); retail keeps its methods in ui/uitextscroll
+// (0x3A1148-0x3A2068) and its inline accessors in ui/all_in_one_ui (0x3A6250-0x3A64F8).
 // Methods: vtable cUITextScroll_vtbl slots 0 ~cUITextScroll (cUITextScroll__cUITextScroll), 9 setUIData (cUITextScroll_setUIData), 14 onInput
 // (cUITextScroll_onInput), 15 updateLocale (cUITextScroll_updateLocale), 16 render2D (cUITextScroll_render2D), 21 getType (cUITextScroll_getType); line
 // buffer helpers cUITextScroll_getFont, cUITextScroll_clearBuffer (free lines), cUITextScroll_allocLine, cUITextScroll_deleteLineByIndex; text setters
@@ -117,7 +117,7 @@ struct cUITextScroll : public cUIThing {
     cFont* getFont() __asm__("cUITextScroll_getFont");   // [O]
     void setInputMap(char value) __asm__("cUITextScroll_setInputMap");
     virtual void setUIData(tUIBaseObject* pObj) __asm__("cUITextScroll_setUIData");
-    // the line-list wrappers (ui/uivector)
+    // the line-list wrappers (ui/all_in_one_ui)
     cListNode* first() __asm__("cUITextScroll_first");
     int* last() __asm__("cUITextScroll_last");
     cListNode* getByIndex(int index) __asm__("cUITextScroll_getByIndex");

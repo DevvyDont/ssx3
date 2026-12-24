@@ -6,7 +6,7 @@
 // in-game or replay), and per view keeps the triggers a human rider is inside (an active list) and the order it
 // entered them (a trigger stack), from which checkCollisions plays the enter / exit camera actions. One global
 // instance, gCamTriggerMan. EA's source: d:/ssx/code/source/camera/trigger/cameratriggerman.cpp (preview assert
-// path); retail keeps the ctor, dtor, init and initOnRestart in camera/trigger/triggeralgorithms and the rest in
+// path); retail keeps the ctor, dtor, init and initOnRestart in camera/trigger/cameratriggerman and the rest in
 // camera/trigger/cameratriggerman (0x0016C9B0 cleanupOnExit ... 0x0016D320 checkCollisions).
 //
 // Size 0x5C: [R] cCameraTriggerMan::cCameraTriggerMan constructs the trigger list at 0x0, 2 active lists 4 bytes apart
@@ -43,7 +43,7 @@ CHECK_OFFSET(cActiveTriggerNode, IsActiveFlag, 0xC);
 CHECK_SIZE(cActiveTriggerNode, 0x10);
 
 // The triggers a view's rider is currently inside (On Tour class cActiveTriggerList, 0x4): a singly linked node list
-// (methods cActiveTriggerList_* in camera/trigger/triggeralgorithms and cameratriggervolumes).
+// (methods cActiveTriggerList_* in camera/trigger/cameratriggerman and cameratriggervolumes).
 struct tCameraTrigger;
 
 

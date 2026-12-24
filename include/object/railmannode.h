@@ -8,8 +8,8 @@
 // the world's Nash space hash (disableRail) or puts it back (enableRail; the slot goes back to -1).
 // cGame_sectionUnloading calls unloadSection(section) (cRailManNode_unloadSection) to re-enable the rails of a section that goes
 // away; the destructor re-enables all. Node type 18. EA's source: d:/ssx/code/source/object/railmannode.cpp (preview
-// assert path). Retail methods: the object/multiparticle splat unit (0x003584F0..0x00358C30) and getSectionId in
-// object/railmodifier (0x00361D78).
+// assert path). Retail methods: the object/railmannode splat unit (0x003584F0..0x00358C30) and getSectionId in
+// object/all_in_one_object (0x00361D78).
 // Size 0x218: [R] cMemMan_alloc(0x218, "RailMan") in cRailManNode_addRail (addRail) and cReplay_restoreObject; the ctors
 // fill 128 4-byte slots from 0x18 (writeToReplayFrame / the replay ctor move 0x200 bytes at +0x18); [O] On Tour
 // 0x214 (RailInfo[128] at 0x14; its cObjNode is 4 bytes smaller).
@@ -23,7 +23,7 @@
 //
 // Derives from its scene-node base (object/objnode.h chain); its own members FLAT, every field at its retail
 // offset. Evidence tags:
-//   [R] retail ctors/dtor (src/object/multiparticle.cpp) and the two 0x218 allocations;
+//   [R] retail ctors/dtor (src/object/railmannode.cpp) and the two 0x218 allocations;
 //   [P] the July 2003 preview via tools/layout_xlate.py (no accessors observed for this class);
 //   [U] how retail code uses the field (enableRail / disableRail / cRailManNode_unloadSection / cRailManNode_addRail and the retail asm);
 //   [O] SSX On Tour's DWARF (cObjNode chain, cRailManNode, tRailInfo).

@@ -41,7 +41,7 @@ extern int cMoviePlayer_m_isPlaying;    // round S10: a movie plays (movie/movie
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 #include "../plat/arena.h"         // PlatHostObjectAlloc (round N0E)
-extern "C" void fSinCos(float* s, float* c, float angle);      // bx/ps2main.cpp: the game's own sine / cosine
+extern "C" void fSinCos(float* s, float* c, float angle);      // bx/math3d.cpp: the game's own sine / cosine
 extern sDrawState gDefaultDrawState __asm__("sDrawState_s_defaultDrawState");   // cGraphicsMan's ctor builds it
 
 // ---- the factory ------------------------------------------------------------------------------------------------
@@ -489,7 +489,7 @@ static const float kZLo = -8388467.5f;
 static const float kZHi = 8388467.5f;
 
 /**
- * cPS2GraphicsMan::SetViewportPerspective's matrices (render/particle.cpp), formula for formula: the GS screen
+ * cPS2GraphicsMan::SetViewportPerspective's matrices (render/ps2graphicsman.cpp), formula for formula: the GS screen
  * matrix and its bounds, the GL-style mViewProj, the screen scale / offset, the guard-band mView with its scale /
  * offset and the sort constants. The window is the current one; the depth bias is the viewport's. @p fovK is the fov
  * setting's factor on both scales (PcFovScale; 1: the PS2's view), the one SetViewportPerspective's mScreen took.
@@ -745,7 +745,8 @@ static void MulInPlace(t4Matrix* m, const t4Matrix& b)
     *m = r;
 }
 
-// m = m * (a rotation of angle radians about axis): render/font.cpp's Rotate_5750 / cPS2GraphicsMan::RotateView.
+// m = m * (a rotation of angle radians about axis): render/all_in_one_render.cpp's Rotate_5750 /
+// cPS2GraphicsMan::RotateView.
 static void RotateInPlace(t4Matrix* m, float x, float y, float z, float angle)
 {
     // libm through the builtins: <math.h> would bring glibc's ulong, which clashes with include/common.h's
@@ -783,7 +784,7 @@ static void Identity(t4Matrix* m)
     m->row[0].x = m->row[1].y = m->row[2].z = m->row[3].w = 1.0f;
 }
 
-/** SetView: a camera at @p pos with the PS2's euler order (render/font.cpp cPS2GraphicsMan::SetView). */
+/** SetView: a camera at @p pos with the PS2's euler order (render/all_in_one_render.cpp cPS2GraphicsMan::SetView). */
 void cNullGraphicsMan::SetView(float pitch, float heading, float roll, const t4Vector& pos)
 {
     GFX_SLOT("SetView", "%g, %g, %g, (%g, %g, %g)", pitch, heading, roll, pos.x, pos.y, pos.z);
@@ -1048,7 +1049,8 @@ int cNullGraphicsMan::AddTexture1(const char* data, const char* name, unsigned i
 
 /**
  * SetNewTextureData: texture @p texId takes another SHAPE record's texels, format and palette, as
- * cPS2GraphicsMan::SetNewTextureData (render/particle.cpp) does through SetNewTextureData1. The format and palette
+ * cPS2GraphicsMan::SetNewTextureData (render/ps2graphicsman.cpp) does through SetNewTextureData1. The format and
+ * palette
  * come from @p shape's type and its next record (PAL4 / PAL8: the next record's data); the texels from its data, or,
  * when the bytes after the header start a refpack stream (kREFPACK_TYPE kREFPACK_MAGIC and a 24-bit size), from an
  * unpacked copy the texture owns. The FE's character select and gear screens swap a rider's outfit textures this

@@ -5,7 +5,8 @@
 // cUIVector: a UI object drawn as a coloured polygon / polyline (the background shapes, outlines and bars of the FE and
 // overlay screens: cScreenPopup's "whitefg" / "Big shape" ..., cKeyboardPopup's boxes). EA's source is
 // d:/ssx/code/source/ui/uivector.cpp (preview assert path). Retail keeps its methods in ui/uivector
-// (cUIVector_setUIData .. cUIVector_setSize, the default constructor cUIVector_cUIVector1, getType) and ui/uitext (the
+// (cUIVector_setUIData .. cUIVector_setSize, the default constructor cUIVector_cUIVector1, getType) and ui/uivector
+// (the
 // constructor cUIVector_cUIVector, the destructor cUIVector__cUIVector, cUIVector_setColour).
 //
 // Size 0x90: cUIScreen_createObjectByStruct does operator new(0x90, "UIVector") + cUIVector_cUIVector(this, pScreen, 0).
@@ -103,7 +104,7 @@ struct cUIVector : public cUIThing {
     // Host build: the screen-less constructor; retail has only its out-of-line copy cUIVector_cUIVector1.
     cUIVector();
     // Host build: the constructor (On Tour cUIVector(cUIScreen* pScreen, cUIThing* pParent)); the PS2 build keeps
-    // retail's cUIVector_cUIVector (ui/uitext) as a C function.
+    // retail's cUIVector_cUIVector (ui/uivector) as a C function.
     cUIVector(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIVector_cUIVector");
 #endif
     virtual void setChannelData(unsigned short key, float data) __asm__("cUIVector_setChannelData");

@@ -222,9 +222,10 @@ extern BuddyMan* BuddyMan_mBuddyMan;
 // challenge handler BuddyMan_addChallenge (called by LobbyMan_onchatmsg with the fields of a "challenge" private message) makes
 // one: `new ("cChallenger", 0x20000000, 0) cChallenger(...)` with the constructor inlined (vtable, two cBXStrings, the
 // words 0x8..0x34); BuddyMan_declineChallenge / BuddyMan_destroyBuddyApi delete it (the only virtual, the destructor
-// _$_11cChallenger, is in unit bx/bxstringctor). Readers: BuddyMan_findChallenge / BuddyMan_hasChallengeFrom /
+// _$_11cChallenger, is in unit online/all_in_one_network). Readers: BuddyMan_findChallenge / BuddyMan_hasChallengeFrom
+// /
 // BuddyMan_getChallengeFrom / BuddyMan_getChallenge (the name at 0x0) and
-// cFEStateChallengeReceivedPopup_onCreateScreen (fe/feasyncfile.cpp, view sRaceSetup_FE68: the race settings).
+// cFEStateChallengeReceivedPopup_onCreateScreen (fe/festatenetchallenge.cpp, view sRaceSetup_FE68: the race settings).
 // No EA path (no out-of-line method besides the destructor); BuddyMan's code is in EA's online/lobbyman.cpp.
 // Not in SSX On Tour (no [O]); member names are from retail use.
 //

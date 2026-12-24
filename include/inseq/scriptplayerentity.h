@@ -9,7 +9,7 @@
 // the cInSeq heap with operator_new_array and runs the constructor cScriptPlayerEntity_cScriptPlayerEntity on each 0x3C stride; the destructor loop
 // in cScriptPlayerMain_DeInit walks the same stride. On Tour's class is 0x38.
 // EA's source: z:/main/game/source/inseq/all_in_one_inseq.cpp in SSX On Tour's DWARF (the July 2003 preview has no
-// assert or out-of-line accessor for this class), hence inseq/. Retail code: unit replay/replaycache
+// assert or out-of-line accessor for this class), hence inseq/. Retail code: unit inseq/scriptplayerentity
 // 0x00273938-0x00274514.
 //
 // Retail has one more word than On Tour at 0x0 (as in the channel classes and cInSeq's tScriptMainNode): every On

@@ -1,7 +1,7 @@
 // pc/musicorder.cpp: the setting music_order, the order the playlist's songs come in: Shuffle (the default) or Classic
 // (round SHF, fork issue #95; docs/port/AUDIO.md "The music order", docs/port/OPTIONS.md "Round SHF"). Host build only.
 //
-// The PS2's pick (cSSXAudio::PickRandomSong, src/sound/bankmanager.cpp): a random start among the songs, 1 to 10 steps
+// The PS2's pick (cSSXAudio::PickRandomSong, src/sound/ssxMusic.cpp): a random start among the songs, 1 to 10 steps
 // to the next active song of the event's category, one more step if that is the song that last started
 // (mLastPlaylistSong). Any song of the pool but the current one, so a song comes back two songs later about once in
 // (pool - 1): 16 % in the backcountry's 7 songs, 12 % in Super Pipe's 9, 25 % with a 5-song playlist. Classic keeps it.

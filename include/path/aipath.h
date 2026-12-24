@@ -7,8 +7,8 @@
 // inlined array ctor (vtable cAIPath_vtbl at +0x34), then cPath_initPath reads each one, which calls the virtual
 // populateDataWithDefaults / populateData (slots 3 / 4) to fill the members below. cRider::AIPath (ai/rider.h) points
 // to one; the preview's cRider::getAIPath returns it.
-// EA's source: d:/ssx/code/source/path/aipath.cpp (preview assert path). Retail code: unit bx/bxstringctor
-// (0x00269EC0..0x0026A000) and the out-of-line inline getters in path/pathsys (0x0026C420 / 0x0026C428).
+// EA's source: d:/ssx/code/source/path/aipath.cpp (preview assert path). Retail code: unit path/aipath
+// (0x00269EC0..0x0026A000) and the out-of-line inline getters in path/all_in_one_path (0x0026C420 / 0x0026C428).
 //
 // Size 0x40: [R] cPathSys_loadAIPaths steps the array 0x40 (vptr 0x34, words 0x38 / 0x3C); [O] On Tour's cAIPath is
 // 0x40 (PathAttributes 0x38, IsResetPath 0x3C).

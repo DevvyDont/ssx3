@@ -2948,7 +2948,7 @@ void cLookAtChaseAlgorithm::snapCurrent()
 //100%
 INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_calcPose);
 #ifdef SKIP_ASM
-// tPose_tPose (bx/ps2main) returns the matrix's pose by value: on the PS2 that is this out-pointer form (the result
+// tPose_tPose (bx/math3d) returns the matrix's pose by value: on the PS2 that is this out-pointer form (the result
 // slot in $a0, returned in $v0). On i386 a by-value result is a hidden pointer the callee pops, so the host calls the
 // by-value form through a wrapper.
 #ifdef HOST

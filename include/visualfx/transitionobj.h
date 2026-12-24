@@ -5,7 +5,8 @@
 // The screen-transition objects cTransitionMan draws (visualfx/transitionman.h: mTransitionIn / mTransitionOut): each
 // is a cTransitionObj whose Draw(amount) covers the screen in a colour, amount 0..1 being how far the transition has
 // gone. cSSXScriptEngine_MakeTransitionObject makes them for scripts (types 1/7 fade, 2-5 wipe, 6 circle);
-// cGFSessionTeleportState_gainFocus (main/gamestate) and cResetControl_gainFocus (ai/ai) build fades inline.
+// cGFSessionTeleportState_gainFocus (main/gamestate) and cResetControl_gainFocus (ai/control/resetcontrol) build fades
+// inline.
 //   cFade_TObj    a full-screen rectangle with the colour's alpha scaled by amount;
 //   cWipe_TObj    a full-screen rectangle slid in from a side (mHDir / mVDir: -1, 0 or 1);
 //   cCircle_TObj  an iris: everything outside a circle of radius (1 - amount) * 800 around (mOriginX, mOriginY); the
@@ -14,9 +15,10 @@
 // its operator new / delete hand out one of four static 0x64-byte buffers (cTransitionObj_mBuffer, in-use flags cTransitionObj_mbBufferUsed;
 // cTransitionObj_operator_new ignores the size its callers pass), so the objects are never heap-allocated.
 // EA's source file is unknown (the preview names none of these classes in asserts); cTransitionObj's ctor and
-// buffer functions sit right after cTransitionMan's methods in splat unit visualfx/boardwakefx (0x002E4CB0 ..
-// 0x002E4D70), the Draw functions and the wipe / circle ctors in visualfx/boardtrailfx (0x002EBB10 cFade_TObj_Draw ..
-// 0x002EC060 cCircle_TObj_Draw), the fade ctor and the dtors in visualfx/worldlightman (0x002F8000 .. 0x002F8108).
+// buffer functions sit right after cTransitionMan's methods in splat unit visualfx/transitionman (0x002E4CB0 ..
+// 0x002E4D70), the Draw functions and the wipe / circle ctors in visualfx/transitionobj (0x002EBB10 cFade_TObj_Draw ..
+// 0x002EC060 cCircle_TObj_Draw), the fade ctor and the dtors in visualfx/all_in_one_visualfx (0x002F8000 ..
+// 0x002F8108).
 //
 // Sizes: [R] the callers pass the object size to cTransitionObj_operator_new: 20 (0x14) for cFade_TObj
 // (cSSXScriptEngine_MakeTransitionObject, cGFSessionTeleportState_gainFocus, cResetControl_gainFocus) and 0x1C for
@@ -27,7 +29,8 @@
 //
 // Real classes: cTransitionObj has no data, so its vptr is at 0x0 (g++ 2.95), and each subclass's members follow it
 // at their retail offsets. The destructors are inline (each subclass's implicit one stores only cTransitionObj_vtbl),
-// as is cFade_TObj's constructor; their out-of-line copies (visualfx/worldlightman) stay C functions. Evidence tags:
+// as is cFade_TObj's constructor; their out-of-line copies (visualfx/all_in_one_visualfx) stay C functions. Evidence
+// tags:
 //   [R] retail ctors (cFade_TObj_cFade_TObj, cWipe_TObj_cWipe_TObj, cCircle_TObj_cCircle_TObj, cCircle_TObj_cCircle_TObj1), dtors and
 //       the pool allocation sizes;
 //   [P] the preview has the same ctor __10cFade_TObjG5tARGB (colour by value); tools/layout_xlate.py pairs the dtors
@@ -44,7 +47,7 @@ struct cTransitionObj {
     // no data; the vptr 0x00 [R] cTransitionObj_vtbl (ctor; every destructor stores it back)
 
     // Methods bound to their retail symbols by asm labels; the virtuals in cTransitionObj_vtbl's slot order. The
-    // buffer pool (operator new / delete) is in visualfx/boardwakefx.
+    // buffer pool (operator new / delete) is in visualfx/transitionman.
     cTransitionObj() __asm__("cTransitionObj_cTransitionObj__FPv");
     virtual ~cTransitionObj() {}                // 1 (out of line: cTransitionObj__cTransitionObj)
     virtual void Draw(float amount) = 0;        // 2

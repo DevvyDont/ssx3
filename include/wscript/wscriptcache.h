@@ -60,7 +60,8 @@ CHECK_SIZE(tWScriptTaskData, 0x38);
 
 // A world-script mission's data (On Tour tWScriptMissionData, 0x54: a tWScriptProcessData plus the mission's script
 // ids and scope). [O] the name, base and size; [U] cWorld_getMissionScripts returns a section's records and
-// cWScriptMan_setupMissions steps them 0x54 apart; cWScriptMission_cWScriptMission (src/seg/seg_1FBE38.cpp) reads the
+// cWScriptMan_setupMissions steps them 0x54 apart; cWScriptMission_cWScriptMission (src/wscript/wscriptmission.cpp)
+// reads the
 // members below; resolve's view sRec54_CCD8.
 struct tWScriptMissionData : tWScriptProcessData {
     unsigned int MissionScriptId[4]; // 0x40 (name ours, after ProcessScriptId) [U] tResourceID: the mission ctor

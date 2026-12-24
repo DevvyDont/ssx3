@@ -10,11 +10,12 @@
 //
 // Size 0x6F0: cMemMan_alloc(0x6F0, "cFEStateStats") + cFEStateStats_cFEStateStats(mem, pEngine) (cFEStateOnlineMainMenu_onWidgetEvent); the
 // constructor stores up to 0x6EC. Constructors cFEStateStats_cFEStateStats and cFEStateStats_cFEStateStats1 (the default one), destructor
-// cFEStateStats__cFEStateStats (fe/fepopupmisc; the preview's _$_13cFEStateStats). Retail vtable cFEStateStats_vtbl (32 slots: 1 dtor, 4
+// cFEStateStats__cFEStateStats (fe/all_in_one_festate; the preview's _$_13cFEStateStats). Retail vtable
+// cFEStateStats_vtbl (32 slots: 1 dtor, 4
 // onCreateScreen cFEStateStats_onCreateScreen, 7 onGainTransition cFEStateStats_onGainTransition, 9 onInputAlways cFEStateStats_onInputAlways, 12 onUpdate
 // cFEStateStats_onUpdate, 13 cFEStateStats_onMenuGainFocus, 18 onWidgetCreate cFEStateStats_onWidgetCreate, 19 onWidgetEvent cFEStateStats_onWidgetEvent, 20
 // onWidgetMenu cFEStateStats_onWidgetMenu, 25 cFEStateStats_fillHelpPopup (help), 31 cFEStateStats_onNetEvent (net event 0xE1), 32 cFEStateStats_publishPresence).
-// Methods: fe/feasyncfile 0x1C2D18-0x1C4F58. tools/layout_xlate.py: preview 0xC4 = retail 0x6E4 (+0x620).
+// Methods: fe/festatestats 0x1C2D18-0x1C4F58. tools/layout_xlate.py: preview 0xC4 = retail 0x6E4 (+0x620).
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. No On Tour DWARF and no
 // preview accessors exist for this class, so the own fields are named from their retail use. Evidence tags:

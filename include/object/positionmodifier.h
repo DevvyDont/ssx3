@@ -5,9 +5,11 @@
 // cPositionModifier: the transform modifier that gives a placed instance a fixed offset / matrix (cMoveNode::addPosition;
 // also the base of cParentModifier). Unnamed in retail: vtable cPositionModifier_vtbl (27 slots), identified by the
 // "PositionModifier" allocation tag and On Tour's cPositionModifier/cPositionModifierState layout, which retail matches.
-// Size 0x90: retail cMemMan_alloc(0x90, "PositionModifier") in cMoveNode's two addPosition paths (src/object/movenode.cpp)
+// Size 0x90: retail cMemMan_alloc(0x90, "PositionModifier") in cMoveNode's two addPosition paths
+// (src/object/positionmodifier.cpp)
 // and the replay loader (src/object/modifierblock.cpp type 4); On Tour 0x90.
-// Constructors (src/object/movenode.cpp): cPositionModifier_cPositionModifier (t4Vector offset), cPositionModifier_cPositionModifier1 (t4Matrix), cPositionModifier_cPositionModifier2 (replay
+// Constructors (src/object/positionmodifier.cpp): cPositionModifier_cPositionModifier (t4Vector offset),
+// cPositionModifier_cPositionModifier1 (t4Matrix), cPositionModifier_cPositionModifier2 (replay
 // frame); destructor cPositionModifier__cPositionModifier; the rest are vtable slots (methods.txt). EA's source file is unknown (no preview
 // assert; On Tour builds it in all_in_one_object.cpp).
 // A FLAT layout: cTransformModifier (0x0: vptr) + cPositionModifierState (0x10-0x48) + Transform.

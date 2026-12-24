@@ -4,7 +4,7 @@
 
 // cPS2LightMan: the light manager (cLightMan::TheLightMan): an array of light instances, the first n static (from the
 // world's light records) followed by 50 dynamic slots handed out per frame. Size 0x14: [R] cLightMan::construct
-// (cLightMan_construct__Fv, render/lightman) does cMemMan_alloc(0x14, "LightMan") + the cLightMan ctor
+// (cLightMan_construct__Fv, render/ps2lightman) does cMemMan_alloc(0x14, "LightMan") + the cLightMan ctor
 // cLightMan_cLightMan__FP12cPSPLightMan (vtable cLightMan_vtbl, stores TheLightMan), then stores cPS2LightMan_vtbl (the
 // inline cPS2LightMan ctor). Destructors cPS2LightMan__cPS2LightMan__FPv (slot 1; retail's implicit destructor, kept
 // as C) -> _$_9cLightMan (restores cLightMan_vtbl, clears TheLightMan).
@@ -12,7 +12,7 @@
 // that name only in the base ctor's symbol. The vptr is at 0x0 because cLightMan has no data.
 // Virtuals: cPS2LightMan_vtbl fills cLightMan's 15 slots in its order (render/lightman.h): 1 the destructor,
 // 2 GetLightObj, 3 Init, 4 Purge, 5 CreateLights, 6 ResetDynamicLights, 7 GetDynamicLight, 8 SetAmbient (empty),
-// 9-12 CreateAmbient / Directional / Point / Spot (render/lightman), 13-15 LoadLight / SetChannel / ClearChannel
+// 9-12 CreateAmbient / Directional / Point / Spot (render/ps2lightman), 13-15 LoadLight / SetChannel / ClearChannel
 // (empty).
 // Instance global: cLightMan_TheLightMan (gp+0x2A9C) = cLightMan::TheLightMan, returned by cLightMan_getTheLightMan.
 //

@@ -5,14 +5,14 @@
 // (cVoipMan_connect, from cGameConnMan's cGameConnMan_connect), turns the voice on / off / toggles it, and sets the voice level
 // from the options (cVoipMan_voiceLevel, cOVState_PAUSE_OPTIONS).
 // EA's source: d:/ssx/code/source/online/voipman.cpp (the July 2003 preview's assert strings, with "!VoipMan" and the
-// allocation tag "cVoipMan"). Retail code: dirtysock/tagsunk 0x00266CA0..0x00266F90. One instance, VoipMan:
+// allocation tag "cVoipMan"). Retail code: online/voipman 0x00266CA0..0x00266F90. One instance, VoipMan:
 // cVoipMan_createInstance creates it, cVoipMan_destroyInstance destroys it. No On Tour counterpart.
 //
 // Size 8: [R] cVoipMan_createInstance: cMemMan_alloc(8, "cVoipMan", 0x20000000) + the constructor cVoipMan_cVoipMan (clears both
 // words). No vtable, no base class (the destructor cVoipMan::~cVoipMan is called directly).
 //
 // A FLAT layout, like main/game.h. Evidence tags: [R] the constructor; [U] how retail code uses the field
-// (src/dirtysock/tagsunk.cpp). Names are ours.
+// (src/online/voipman.cpp). Names are ours.
 
 #include "layout.h"
 #include "bx/memory.h"

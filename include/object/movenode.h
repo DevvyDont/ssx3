@@ -32,7 +32,7 @@ struct tAddHaloData;
 // World-script data that the cMoveNode add* functions take (On Tour tAddFadeData / tAddDebounceData 0xC,
 // tAddRailData 0x10; same layouts). [O] On Tour's cMoveNode::addFade(const tAddFadeData&), addDebounce(const
 // tAddDebounceData&), addRail(const tAddRailData&) (cRailModifier(const tAddRailData&, ...)); [U] cMoveNode_addFade /
-// addDebounce / addRail (src/object/movenode.cpp) and cRailModifier_cRailModifier (src/object/splinemodifier.cpp)
+// addDebounce / addRail (src/object/movenode.cpp) and cRailModifier_cRailModifier (src/object/railmodifier.cpp)
 // read the members below.
 struct tAddFadeData {
     unsigned int InstId;            // 0x00 [O] tResourceID; [U] AddFadeFunc's instance lookup (-1: the script's

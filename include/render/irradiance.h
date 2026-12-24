@@ -2,7 +2,7 @@
 #define RENDER_IRRADIANCE_H
 
 // cIrradianceDataBase: the irradiance data base: the loaded data, the item count, the cIrradiance array and their
-// names. Methods in render/particle and render/irradiance.
+// names. Methods in render/irradiance and render/irradiance.
 //
 // Size 0x10 (On Tour's; retail's methods reach mIrradianceNames at size - 4). Member names, order and offsets are EA's,
 // from SSX On Tour's PSP DWARF ([O]), and every retail access through `this` falls on a member start

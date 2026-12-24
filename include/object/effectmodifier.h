@@ -3,8 +3,8 @@
 #pragma interface
 
 // The effect modifiers a cMoveNode chains through its tModifierBlock (EA source d:/ssx/code/source/object/
-// effectmodifier.cpp, header ../source/object/effectmodifier.h: preview asserts; retail unit object/effectlink,
-// 0x345798-0x3460A0, plus the one-line virtuals in object/railmodifier 0x360D00-0x360D28). Chain:
+// effectmodifier.cpp, header ../source/object/effectmodifier.h: preview asserts; retail unit object/effectmodifier,
+// 0x345798-0x3460A0, plus the one-line virtuals in object/all_in_one_object 0x360D00-0x360D28). Chain:
 //   cEffectLink (object/effectlink.h: Next, Prev, vptr) -> cEffectModifier (+ Instance; 0x10, On Tour 0x10; ctors
 //   cEffectModifier_cEffectModifier(inst) / cEffectModifier_cEffectModifier1(replay), dtor _$_15cEffectModifier, vtable cEffectModifier_vtbl;
 //   live count cEffectModifier::EffectCount = cEffectModifier_EffectCount)

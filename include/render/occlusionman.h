@@ -3,7 +3,7 @@
 
 // cOcclusionMan: the vis-curtain occlusion manager (cGame::OcclusionMan, allocated as "OcclusionMan"). It keeps the
 // world's occluder planes (tVisCurtainRecord) and, per view, the up to 32 curtains in view sorted by
-// cOcclusionMan__VisSortFunc. Methods in movie/movieplayer: addVisCurtain, removeVisCurtain, updateView.
+// cOcclusionMan__VisSortFunc. Methods in main/occlude: addVisCurtain, removeVisCurtain, updateView.
 // Size 0x114 [R] (the retail allocation; On Tour's is the same). A FLAT layout, like main/game.h: member names,
 // order and offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access in the methods
 // falls on a member start. Enums and bools are words; members of class type are byte arrays (type in
@@ -18,7 +18,7 @@
 // 0xD0). Retail keeps the planes in cOcclusionMan's doubly linked list: [U] addVisCurtain / removeVisCurtain link them
 // through +0xBC and +0xC0. [O] _tPSPVisCurtainRecord (0xC4): m_fvBSphere, m_fvCorners[4], m_fvPlaneCoeffs,
 // m_fvVisFrustum[4], m_fvMin, m_fvMax, m_iFlags, m_pNext, m_pPrev, then tVisCurtainRecord_PSP's m_PadBytes[12] (0xD0).
-// [U] cOcclusionMan_updateVisPlane (movie/movieplayer, view sFrustum_29B0) reads the four corners (0x10..0x40, lqc2)
+// [U] cOcclusionMan_updateVisPlane (main/occlude, view sFrustum_29B0) reads the four corners (0x10..0x40, lqc2)
 // and writes the four view-frustum planes (0x60..0x90) from the eye. Members above 0x10 and below 0x60 and the
 // bounds / flags are On Tour's (not yet seen used in retail). The link names next / prev are ours (On Tour m_pNext /
 // m_pPrev); kept because landed code uses them.

@@ -5,7 +5,7 @@
 // cVidEngine: the script engine's full-motion-video player. It owns one cMoviePlayer while a NIS video is readied or
 // playing, pauses the game (pause state 10), the sound effects and the cut-scene letterbox for it, and undoes all of
 // that in ResetVideoEngine. EA's source: d:/ssx/code/source/scripter/videngine.cpp (preview assert path); its
-// constructor, destructor and ResetVideoEngine sit in scripter/scsndmgr, IsVideoEngineBusy / IsVideoEnginePlaying in
+// constructor, destructor and ResetVideoEngine sit in scripter/videngine, IsVideoEngineBusy / IsVideoEnginePlaying in
 // scripter/all_in_one_scripter (preview linkonce IsVideoEngineBusy__10cVidEngine, IsVideoEnginePlaying__10cVidEngine).
 //
 // Size 0x1C: [R] the only constructor call is cSSXScriptEngine_cSSXScriptEngine's cVidEngine_cVidEngine(self + 0x500),

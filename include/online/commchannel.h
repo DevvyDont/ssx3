@@ -7,7 +7,8 @@
 // (the preview build's assert string). Size 0xC: two 4-byte bools, then the vptr (g++ 2.95 puts it after the data of the class
 // that declares the virtuals); cDSockChannel's first own field is at 0xC. Retail vtable D_00481320.
 // Retail methods: constructor cCommChannel_cCommChannel (stores the vtable, clears both flags), destructor cCommChannel__cCommChannel,
-// channelOpen cCommChannel_channelOpen, channelClose cCommChannel_channelClose (all in mem/memstd), and the default virtuals in tagsunk
+// channelOpen cCommChannel_channelOpen, channelClose cCommChannel_channelClose (all in online/commchannel), and the
+// default virtuals in tagsunk
 // (cCommChannel_disconnect = channelClose, update/isConnected/getChannelType/readPacket/writePacket return 0,
 // getLatency returns 1/60). Retail keeps out-of-line copies of the preview's inline isChannelOpen/setError/getError
 // (cCommChannel_isChannelOpen/setError/getError, 0x267D88..0x267DA0).
@@ -31,7 +32,7 @@ struct cCommChannel {
     // slot functions (disconnect__12cCommChannel ... writePacket__12cCommChannelPCvi, isConnected__C13cDSockChannel);
     // isConnected / writePacket are yes/no answers (bool, 0 / 1 as the preview's cDSockChannel_isConnected); readPacket
     // returns the payload length.
-    virtual ~cCommChannel();   // 1 (retail cCommChannel__cCommChannel, a C function in mem/memstd)
+    virtual ~cCommChannel();   // 1 (retail cCommChannel__cCommChannel, a C function in online/commchannel)
     virtual void disconnect() __asm__("cCommChannel_disconnect__FPv");                                      // 2
     virtual void update() __asm__("cCommChannel_update__FPv");                                              // 3
     virtual bool isConnected() const __asm__("cCommChannel_isConnected__FPv");                             // 4

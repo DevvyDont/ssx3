@@ -3,7 +3,8 @@
 #pragma interface
 
 // cFEStateNetSSXWorld: the "SSX World" online hub state, a cFEStateNet (fe/festatenet.h). Its methods are in the splat
-// units fe/feasyncfile (the engine ctor, onCreateScreen ..) and fe/fepopupmisc (the no-argument ctor, the destructor).
+// units fe/festatenetssxworld (the engine ctor, onCreateScreen ..) and fe/fepopupmisc (the no-argument ctor, the
+// destructor).
 //
 // No members of its own: [R] every creator allocates 0x6D0 bytes (cMemMan_alloc(1744, "cFEStateNetSSXWorld")),
 // cFEStateNet's size. The vptr (cUIState's, at 0x008) is cFEStateNetSSXWorld_vtbl, stored by both ctors and the

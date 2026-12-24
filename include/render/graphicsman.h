@@ -7,8 +7,9 @@
 // screen tint), the view count and index, the texture reference table, the draw-state and texture-state stacks, the
 // constant colours, the blended-matrix history and the effect / specular texture maps. The one instance is the
 // cPS2GraphicsMan (render/ps2graphicsman.h), so cGraphicsMan::TheGraphicsMan (cGraphicsMan_TheGraphicsMan) points at
-// it; this struct is that object's first 0x10DC bytes. Methods: the accessors in render/font (0x394020-0x3946D8),
-// render/graphicsman and render/ps2graphicsman.
+// it; this struct is that object's first 0x10DC bytes. Methods: the accessors in render/all_in_one_render
+// (0x394020-0x3946D8),
+// render/graphicsman and render/graphicsman.
 //
 // cPS2GraphicsMan (render/ps2graphicsman.h) derives from it. The member types (sDrawState, sTextureState, tTextureRef,
 // tMdfBlendedMatrix) live here with it.
@@ -184,7 +185,7 @@ public:
     int mPatchSpecTexID;            // 0x10AC [O]; [P] Get/SetPatchSpecID (cGraphicsMan_GetPatchSpecID/cGraphicsMan_SetPatchSpecID)
     int mCharSpecTexID[10];         // 0x10B0 [O]; [U] indexed accessors cGraphicsMan_SetCharSpecID/cGraphicsMan_GetCharSpecID
     // [P] getEffectTexMap__12cGraphicsMani, inline (retail's out-of-line copy: cGraphicsMan_getEffectTexMap in
-    // render/font);
+    // render/all_in_one_render);
     // [U] cStaticEmitter_render1 reads the effect texture through it (lw, then sh into the draw state)
     int getEffectTexMap(int i) { return _EffectTexMap[i]; }
     // 0x10D8: the vptr (ee-gcc 2.95.3 puts it after the own data of the class that declares the first virtual).
@@ -197,7 +198,7 @@ public:
     // renamed)
     virtual ~cGraphicsMan();
 #if !RETAIL_VTABLES
-    // Host build: the constructor retail has only as the C function cGraphicsMan_cGraphicsMan (render/ps2graphicsman).
+    // Host build: the constructor retail has only as the C function cGraphicsMan_cGraphicsMan (render/graphicsman).
     cGraphicsMan();
 #endif
     virtual void Init() = 0;                                                                             // slot 2: [R] cPS2GraphicsMan_Init

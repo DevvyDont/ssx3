@@ -4,7 +4,7 @@
 
 // cFEBlankPopup: an online popup state that shows only the blank "Blank" screen, a cFEStateNet (fe/festatenet.h);
 // the base of the account memory-card popup cFEStateNetAccountMem (fe/festatenetconfig.h). Its methods are in the
-// splat units fe/feasyncfile (the engine ctor, onCreateScreen) and main/all_in_one_main (the no-argument ctor, the
+// splat units fe/feblankpopup (the engine ctor, onCreateScreen) and main/all_in_one_main (the no-argument ctor, the
 // destructor, slots 29 and 32).
 //
 // No members of its own: [R] its ctors run cFEStateNet's and store only the vptr (cUIState's, at 0x008)

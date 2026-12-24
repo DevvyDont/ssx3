@@ -895,7 +895,8 @@ struct sBMSrc {
 /**
  * Copies the song's delay settings into the current play-option level: mDelay[mInst] of the music system's
  * cBankMonitor gets the song configuration's mDelayCount (mCount), mDelayFeedback (mFeedback) and mDelayTime (mTime);
- * mDelayLevel is not used. cMusicSys::MUSIC_SetDelay (bx/seg_1BA100) and cSSXAudio::PlayLoopBeat (sound/bankmanager)
+ * mDelayLevel is not used. cMusicSys::MUSIC_SetDelay (sound/all_in_one_sound) and cSSXAudio::PlayLoopBeat
+ * (sound/ssxMusic)
  * call it on mSongInstance.
  *
  * @param music  the music system

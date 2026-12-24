@@ -8,12 +8,12 @@
 // one member mDummyVar, methods playSound / soundInitialize / soundShutdown), and the preview's vtable sections
 // _vt$8cFESound / _vt$8cOVSound pair with the retail vtables 0x00469348 / 0x00469318 (builds/x/v2/vtables_v2.tsv); the
 // retail functions already carry these names.
-// Size 0x8: [R] cMemMan_alloc(8, "FEUISound") + cFESound_cFESound (fe/fereal) and cMemMan_alloc(8, "OVUISound") +
+// Size 0x8: [R] cMemMan_alloc(8, "FEUISound") + cFESound_cFESound (fe/fesound) and cMemMan_alloc(8, "OVUISound") +
 // cOVSound_cOVSound (main/gameload); [O] On Tour 0x8. Base cUISoundInterface (On Tour size 0x4: no data, only the
 // vptr at 0x0). Vtables (4 slots): 1 dtor (cFESound__cFESound 0x001E0740 / cOVSound__cOVSound 0x001E0780;
-// fe/fepopupmisc), 2 playSound
+// fe/all_in_one_festate), 2 playSound
 // (cFESound_playSound 0x001A2E58 / cOVSound_playSound 0x001A2F70), 3 soundInitialize, 4 soundShutdown.
-// EA's source file is not known (On Tour lists them in fe's all_in_one unit); retail code in fe/fereal and
+// EA's source file is not known (On Tour lists them in fe's all_in_one unit); retail code in fe/fesound and
 // fe/fepopupmisc.
 //
 // Real subclasses of cUISoundInterface. Evidence tags: [R] retail ctor / dtor / allocation; [O] SSX On Tour's DWARF; [P] the preview build.

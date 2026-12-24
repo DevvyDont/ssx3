@@ -13,11 +13,12 @@
 // (cFEStateOnlineMainMenu_onWidgetEvent,
 // cFEStateOnlineMainMenu's onWidgetEvent; the only site); the constructor zeroes up to 0x730. Constructors
 // cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup (cFEStateNet(pEngine, pParent), vtable cFEStateNetQuickPlayPopup_vtbl, mHashName 0x48) and the default cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup1
-// (fe/fepopupmisc); destructor cFEStateNetQuickPlayPopup__cFEStateNetQuickPlayPopup (fe/fepopupmisc; slot 1; the preview's _$_25cFEStateNetQuickPlayPopup).
+// (fe/all_in_one_festate); destructor cFEStateNetQuickPlayPopup__cFEStateNetQuickPlayPopup (fe/all_in_one_festate;
+// slot 1; the preview's _$_25cFEStateNetQuickPlayPopup).
 // Retail vtable cFEStateNetQuickPlayPopup_vtbl (32 slots: 4 onCreateScreen cFEStateNetQuickPlayPopup_onCreateScreen, 10 cFEStateNetQuickPlayPopup_onLoseTransition, 12
 // onUpdate cFEStateNetQuickPlayPopup_onUpdate, 17 onPopupEvent cFEStateNetQuickPlayPopup_onPopupEvent, 18 onWidgetCreate cFEStateNetQuickPlayPopup_onWidgetCreate, 19 onWidgetEvent
 // cFEStateNetQuickPlayPopup_onWidgetEvent, 20 cFEStateNetQuickPlayPopup_onWidgetMenu, 21 cFEStateNetQuickPlayPopup_onWidgetPair, 25 cFEStateNetQuickPlayPopup_fillHelpPopup (help), 31 cFEStateNetQuickPlayPopup_onNetEvent (net events)).
-// Methods: fe/feasyncfile 0x1C0F40-0x1C1B88.
+// Methods: fe/festatenetquickplaypopup 0x1C0F40-0x1C1B88.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
 // these classes (On Tour has no online FE), so the own fields are named from their retail use unless noted.

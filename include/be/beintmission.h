@@ -159,7 +159,7 @@ RETAIL_VTABLE_ALIAS("_vt$19cBEMissionInterface", "cBEMissionInterface_vtbl")
 
 // tBEMissionInfo: one mission's static record, the 88-entry table cBELibrary_missionInfo (retail D_0043EE10, 0xC60
 // bytes: 88 x 0x24). Type and member names ours; [U] be/beintmission.cpp's getters read one field each (index from
-// cBEMissionInterface_getMissionIdx), [R] cBECharProfileDB_init (be/beintecon.cpp) seeds the mission flags from it.
+// cBEMissionInterface_getMissionIdx), [R] cBECharProfileDB_init (be/bedbprofile.cpp) seeds the mission flags from it.
 struct tBEMissionInfo {
     int id;                         // 0x00 [U] getMissionIdx / getAudioType match it against the mission id
     int nameHash;                   // 0x04 [U] getMissionName: FELocale->getStringByHash(it), the mission's name

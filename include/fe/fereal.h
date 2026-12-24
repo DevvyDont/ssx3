@@ -5,9 +5,10 @@
 // cRealFE: the front-end module (SSXApp's front end): a cFE (fade screen, UI engine, camera, rider manager, bolt file
 // manager, FX loader) plus the online connection managers and the attract / intro movie player.
 // EA's source is d:/ssx/code/source/fe/fereal.cpp (the July 2003 preview's assert strings); retail code: fe/fereal
-// (cRealFE_cRealFE 0x001A1CE8 ... cRealFE_loadStartState 0x001A2C40) and the out-of-line inlines in main/all_in_one_main
-// (0x001DCCB8 ... 0x001DCCE8). The cFE base's methods are in fe/festatecharequip (cFE_cFE, cFE__cFE) and
-// main/all_in_one_main (the getters).
+// (cRealFE_cRealFE 0x001A1CE8 ... cRealFE_loadStartState 0x001A2C40) and the out-of-line inlines in
+// fe/all_in_one_festate
+// (0x001DCCB8 ... 0x001DCCE8). The cFE base's methods are in fe/fe (cFE_cFE, cFE__cFE) and
+// fe/all_in_one_festate (the getters).
 //
 // Size 0xB5AE0:
 //   [R] cSSXApp's front-end loader (main/ssxapp) allocates cMemMan_alloc(0xB5AE0, "FEModule") + cRealFE_cRealFE(mem); the
@@ -52,7 +53,7 @@ struct cMoviePlayer;
 // members; methods cFECamera() and ~cFECamera()). Retail vtable cFECamera_vtbl (0x0046D8D8: 1 the deleting dtor
 // cFECamera__cFECamera, 2 / 3 cSimpleCamera's init / update). Its ctor and dtor are inline: cFE_cFE builds the camera
 // with cSimpleCamera_cSimpleCamera and stores cFECamera_vtbl, cFE's destructor ends with the cSimpleCamera_vtbl store
-// of ~cSimpleCamera; retail's out-of-line copy cFECamera__cFECamera (main/all_in_one_main) stays a C function.
+// of ~cSimpleCamera; retail's out-of-line copy cFECamera__cFECamera (fe/all_in_one_festate) stays a C function.
 struct cFECamera : public cSimpleCamera {
     cFECamera() {}
     ~cFECamera() {}
@@ -65,9 +66,9 @@ RETAIL_VTABLE_ALIAS("_vt$9cFECamera", "cFECamera_vtbl")
 // cFE: the front-end app module's base (cRealFE below derives from it; cDebugFE does not): a cFadeScreen with the UI
 // engine, the front-end camera, the rider manager, the bolt file manager and the FX loader. Never allocated on its own
 // (its vtable's load and render, slots 2 / 7, are the pure-virtual stub func_00411530).
-// EA's source file is not known (On Tour: fe/all_in_one_fe). Retail code: cFE_cFE and cFE__cFE in fe/festatecharequip
+// EA's source file is not known (On Tour: fe/all_in_one_fe). Retail code: cFE_cFE and cFE__cFE in fe/fe
 // (0x001956F8, 0x001957D0); the out-of-line getters getCamera / getHuman / getRiderManager / getBoltFileManager (two
-// copies each) and getUI in main/all_in_one_main (0x001DCB60 ... 0x001DCBD0).
+// copies each) and getUI in fe/all_in_one_festate (0x001DCB60 ... 0x001DCBD0).
 //
 // Size 0xB5AB0:
 //   [R] cRealFE_cRealFE builds its own cConnMan at 0xB5AB0 after cFE_cFE; cFE_cFE's last member is mFXLoader at 0xB5AA0
@@ -104,7 +105,7 @@ struct cFE : public cFadeScreen {
     char unk_B5AA4[0xC];            // 0xB5AA4 tail padding (16-byte alignment; no access)
 
     // Methods bound to their retail symbols by asm labels (the destructor is _$_3cFE; the constructor's body is the C
-    // function cFE_cFE in fe/festatecharequip).
+    // function cFE_cFE in fe/fe).
     cFE() __asm__("cFE_cFE");
     ~cFE();
     cUIEngine* getUI() __asm__("cFE_getUI");

@@ -14901,7 +14901,8 @@ SYNCTASK_init = 0x003E57D0; //type:func
 SYNCTASK_del = 0x003E58C8; //type:func
 SHAPE_cloneat = 0x003B4540; //type:func
 ungetc = 0x00420378; //type:func
-// input/inputmap __15cInputMapParserPvT1: self + 0x108EC offset, not an address (splat paired lui 0x1 with addiu 0x8EC).
+// input/inputparse __15cInputMapParserPvT1: self + 0x108EC offset, not an address (splat paired lui 0x1 with addiu
+// 0x8EC).
 D_108EC = 0x000108EC; // ignore:true
 // render (font/particle/bezierman): +0x20 / +0x80 offsets added to an uncached 0x30000000-based packet pointer, not addresses.
 D_30000020 = 0x30000020; // ignore:true
@@ -14977,7 +14978,7 @@ D_004A3850 = 0x004A3850; // size:0x8
 // Structs whose inner fields splat named as separate symbols (sym+N): sized to the next real symbol.
 // main/game: sGameEntry cSectionMan_mSectionMap[50] (0x10 each); D_0044216C was field_0x4 of entry 0. Next symbol cSectionMan_mLocationMap.
 cSectionMan_mSectionMap = 0x00442168; // size:0x320
-// dirtysock/tagsunk: an 8-byte struct; D_004A5B4C was its second word (cSharedLoginMan_init).
+// online/sharedloginman: an 8-byte struct; D_004A5B4C was its second word (cSharedLoginMan_init).
 sharedlogin_initParams = 0x004A5B48; // size:0x8
 // be/beintmission: mission table of 0x24-byte entries (cBEMissionInterface_getNumberMissionsOnPeak / cBEMissionInterface_getNumberCompletedMissionsOnPeak); D_0043EE20 was entry 0's `group`
 // (+0x10). Sized to the next referenced symbol, D_0043FA38, which beintnetwork uses as its own 8-byte-entry array
@@ -14995,22 +14996,23 @@ SPCHI_channelLines = 0x00450660; // size:0x40
 SPCHI_playListState = 0x00450700; // size:0x46C
 // ealib/seg_2D7498: 32-entry {val, key} history (SPCHI_random); D_00450B8A was entry 0's key.
 SPCHI_randomHistory = 0x00450B88; // size:0x80
-// render/particle: vertex buffer of 0x30-byte {a, b, pos} (cSimpleTube_render), sized to the next referenced symbol;
+// render/simpletube: vertex buffer of 0x30-byte {a, b, pos} (cSimpleTube_render), sized to the next referenced symbol;
 // D_00501460 / D_005014A0 were vertex 0's and 1's pos.
 cSimpleTube_m_vertices = 0x00501440; // size:0x3120
 // Small ($gp) 8-byte objects whose second word splat named separately. A gp-relative sym+4 address is never
 // "simple" in SN gcc's mips.c, so it never fills a delay slot: every access to the inner name stays out of the slot.
 // fe/feasyncfile: D_004A4E8C (6 functions, none in a delay slot) is cFEStateChallengePopup_raceSetup[1].
 cFEStateChallengePopup_raceSetup = 0x004A4E88; // size:0x8
-// fe/fepopupmisc: string table; D_004A1544 was its second entry (cFEPopupVideoCalibration_onInputBegin). str_156thx stays its own symbol.
+// fe/all_in_one_festate: string table; D_004A1544 was its second entry (cFEPopupVideoCalibration_onInputBegin).
+// str_156thx stays its own symbol.
 cFEPopupVideoCalibration_widgetNames = 0x004A1540; // size:0x8
-// bx/seg_1BA100: an 8-byte pair constructed in place by func_002BAFB0; D_004A52E4 was its second word.
+// worldpainter/worldpainterlayer: an 8-byte pair constructed in place by func_002BAFB0; D_004A52E4 was its second word.
 kNullNameField_worldpainterlayer = 0x004A52E0; // size:0x8
 // ai/rider: an 8-byte config struct read directly (its lw fills a jal delay slot in cRider_flagEventWipeout, so it is its
 // own small symbol, not D_004A4C00+8).
 kAnimIDInvalid_ai = 0x004A4C08; // size:0x8
 // Two function-local static-init guards in different units, not one 8-byte object: ai/rider cRider_RenderShadow tests
-// D_004A4C00, ai/control/handplantcontrol cRailslideMotion_step tests D_004A4C04.
+// D_004A4C00, ai/motion/railslidemotion cRailslideMotion_step tests D_004A4C04.
 D_004A4C00 = 0x004A4C00; // size:0x4
 D_004A4C04 = 0x004A4C04; // size:0x4
 // fe/all_in_one_fe: a 9-entry table of 0x24-byte records that only cOVStateHUD1P_renderRank uses; its constant entries 6 and 7
@@ -15018,9 +15020,10 @@ D_004A4C04 = 0x004A4C04; // size:0x4
 cOVStateHUD1P_rankHUDDefs = 0x00477F30; // size:0x144
 // ui/uitext: an 8-byte object read with ldl/ldr (cUIText_render2D's `ldl D+7`); D_004A5A64 / D_004A5A67 were inside it.
 kDefaultShadowOffset = 0x004A5A60; // size:0x8
-// sound/icepick/worldtriggermanager: an 8-byte static object (__sti__all_in_one_sound_cpp's static init); D_004A5264 was its second word.
+// sound/all_in_one_sound: an 8-byte static object (__sti__all_in_one_sound_cpp's static init); D_004A5264 was its
+// second word.
 kNullNameField_sound = 0x004A5260; // size:0x8
-// wscript/wscriptman: an 8-byte static object (func_0030C8D8's static init); D_004A58D4 was its second word.
+// wscript/all_in_one_wscript: an 8-byte static object (func_0030C8D8's static init); D_004A58D4 was its second word.
 kNullNameField_wscript = 0x004A58D0; // size:0x8
 // Static-init targets that only reloc_addrs entries reference (__sti__aivisualeffectsmenu_cpp, __sti__all_in_one_scripter_cpp), so
 // splat never created them.
@@ -15050,7 +15053,8 @@ sndpps = 0x005157B8; // size:0x8
 // ealib/seg_2B4578: the 0x10-byte head of a struct (count +5, handler +8, bytes +0xE / +0xF); D_00515B50 (+0x10) stays
 // its own symbol because many functions name it.
 sndmix = 0x00515B40; // size:0x10
-// camera/camera: int[2] (cChaseCameraController_switchCamera_HardReset / cChaseCameraController_switchCamera_UserChange index it); D_004A4DD4 was element 1 (__sti__all_in_one_camera_cpp).
+// camera/race/racecontroller: int[2] (cChaseCameraController_switchCamera_HardReset /
+// cChaseCameraController_switchCamera_UserChange index it); D_004A4DD4 was element 1 (__sti__all_in_one_camera_cpp).
 persistentPlayerChoiceType = 0x004A4DD0; // size:0x8
 // .sdata 8-byte objects copied with ldl/ldr; splat named the ldl half (+7) separately (2026-10-26).
 // kNullNameField: {int, int} pair (tWPInGameData_Lighting_tWPInGameData_Lighting, tWPInGameData_Lighting_setDefaults; func_002C0B70 zeroes both words).
@@ -15060,11 +15064,13 @@ cBXLoadIndicator_Render_kDropShadowOffset = 0x004A4EA8; // size:0x8
 D_004A2ED8 = 0x004A2ED8; // size:0x8
 // visualfx/avalanche: debug line vertices, 0x20 each (cAvalanche_init, tActiveAvalanche_render); D_004EDB90 was element 1.
 collisionvertlist = 0x004EDB70; // size:0xC00
-// fe/ovstatetrophy: two tables whose entries splat named separately (cHUDRadar_renderTracker / cHUDRadar_renderSplitTracker index them;
+// fe/hudradar: two tables whose entries splat named separately (cHUDRadar_renderTracker / cHUDRadar_renderSplitTracker
+// index them;
 // D_004C8BD0 / D_004C8BD8 and D_004C8C98 / D_004C8CA8 were inside). Sizes from big14_2 (2026-10-24) and peak3's fork.
 cHUDRadar_riderSlots = 0x004C8BC8; // size:0x90
 cHUDRadar_textureTable = 0x004C8C58; // size:0xB0
-// seg/seg_1DCD10: gFXShape, 12-byte { char Name[8]; int tex; } entries (cFXLoader_cFXLoader); the +8 field reference is
+// visualfx/fxloader: gFXShape, 12-byte { char Name[8]; int tex; } entries (cFXLoader_cFXLoader); the +8 field
+// reference is
 // D_004891B0 + 0x8, not a separate symbol (size from peak3's fork, 2026-11-10).
 D_004891B0 = 0x004891B0; // size:0x3CC
 // ealib/seg_2DCAE8 NetGameLink_completeStatus: +0x20 / +0x140 offsets added to a 0x20000000 (uncached) pointer in copy loops, not

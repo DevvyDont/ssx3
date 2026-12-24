@@ -8,8 +8,8 @@
 // the array cPathSys_loadTrackPaths allocates ("TrackPaths") and builds with the inlined array ctor (vtable cTrackPath_vtbl
 // at +0x34), then cPath_initPath fills each one (populateDataWithDefaults / populateData: slots 3 / 4).
 // cRider::TrackPath (ai/rider.h) points to one; the preview's cRider::getTrackPath returns it.
-// EA's source: d:/ssx/code/source/path/trackpath.cpp (preview assert path). Retail code: unit bx/bxstringctor
-// (0x0026A068..0x0026A138) and the out-of-line inline getter in path/pathsys (0x0026C430).
+// EA's source: d:/ssx/code/source/path/trackpath.cpp (preview assert path). Retail code: unit path/trackpath
+// (0x0026A068..0x0026A138) and the out-of-line inline getter in path/all_in_one_path (0x0026C430).
 //
 // Size 0x3C: [R] cPathSys_loadTrackPaths steps the array 0x3C (vptr 0x34, word 0x38); [O] On Tour's cTrackPath is
 // 0x3C (BaseDistanceLeft 0x38).

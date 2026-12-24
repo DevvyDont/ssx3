@@ -6,9 +6,11 @@
 // (UV wraps to -1..1; render draws the instance with the UV offset in the matrix's position row) and, for a rider
 // touching mesh i, adds Vel along the contact direction: Rotate[i] != 0 pushes linearly from the mesh's position
 // (impulse + torque), otherwise it spins about the mesh's up axis (torque only). Node type 15. Made by MakeConveyorFunc
-// (seg/seg_1FBE38) and the replay loader. No EA source path in the preview asserts; retail methods: object/debouncenode
-// (0x00343010..0x00343764) and the dtor / getNodeState in object/railmodifier (0x00361500, 0x00361528).
-// Size 0x48: [R] cMemMan_alloc(0x48, "Conveyor") in cReplay_restoreObject (src/replay/replay.cpp) and cMemMan_alloc(0x48)
+// (wscript/wscriptfunc) and the replay loader. No EA source path in the preview asserts; retail methods:
+// object/conveyornode
+// (0x00343010..0x00343764) and the dtor / getNodeState in object/all_in_one_object (0x00361500, 0x00361528).
+// Size 0x48: [R] cMemMan_alloc(0x48, "Conveyor") in cReplay_restoreObject (src/replay/frame.cpp) and
+// cMemMan_alloc(0x48)
 // in MakeConveyorFunc; the replay ctor reads the 0x2C-byte cConveyorNodeState into +0x1C (writeToReplayFrame writes
 // it; getNodeState returns +0x1C), ending at 0x48; [O] On Tour 0x44 = cInstanceNode 0x18 + cConveyorNodeState 0x2C.
 // Bases: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), then
@@ -22,9 +24,9 @@
 //
 // Derives from its scene-node base (object/objnode.h chain); its own members FLAT, every field at its retail
 // offset. Evidence tags:
-//   [R] retail ctors/dtor (src/object/debouncenode.cpp, src/object/railmodifier.cpp) and the 0x48 allocations;
+//   [R] retail ctors/dtor (src/object/conveyornode.cpp, src/object/railmodifier.cpp) and the 0x48 allocations;
 //   [P] the July 2003 preview via tools/layout_xlate.py: 5 paired methods, 0xC/0x18/0x38-0x44 (preview == retail);
-//   [U] how retail code uses the field (src/object/debouncenode.cpp and the retail asm);
+//   [U] how retail code uses the field (src/object/conveyornode.cpp and the retail asm);
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cConveyorNodeState, tMakeConveyorData).
 // t2Vector (2 floats) is written as a float array, as in render/font.h.
 

@@ -7,7 +7,7 @@
 // instances, lights, ...) and patches models' and instances' DMA chains for VU1 (resolveModel -> cPS2ChunkResolve_resolveModelDma ..
 // cPS2ChunkResolve_patchSubMeshChain, resolveInstance -> cPS2ChunkResolve_resolveInstanceDma / cPS2ChunkResolve_patchInstanceChain). One instance in cWorldCache::mp_ChunkResolve.
 // EA's source: d:/ssx/code/source/world/ps2chunkresolve.cpp (preview assert path); retail code is in the decomp's unit
-// world/worldview.cpp (0x003AADE8 .. 0x003AC7C4).
+// world/ps2chunkresolve.cpp (0x003AADE8 .. 0x003AC7C4).
 // Size 0x14: [R] cChunkResolve_construct (called by cWorldCache_init) does cMemMan_alloc(0x14, "cPS2ChunkResolve"),
 // runs cChunkResolve_cChunkResolve and stores cPS2ChunkResolve_vtbl (0x00495090, 22 slots) at 0x8.
 // Base cChunkResolve (world/chunkresolve.h, 0xC: mp_World, m_pDummyCollideRecord, vptr). Vtable slots it overrides:

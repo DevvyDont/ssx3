@@ -19,11 +19,13 @@ rom:0x51D64 reloc:MIPS_LO16 symbol:cBELibrary_profileLib
 rom:0x51D88 reloc:MIPS_LO16 symbol:cBELibrary_profileLib
 // ealib/seg_2DCAE8 iFILESYS_ExecCommand: `addiu $2, $20, %lo(gFileDevice)` (siblings at rom 0x2DF028, 0x2DF0A4 are paired).
 rom:0x2DF24C reloc:MIPS_LO16 symbol:gFileDevice
-// main/game cSectionMan_update: `addiu $2/$4, $19, %lo(cSectionMan_mSectionMap)` (sibling at rom 0x12E9D4 is paired).
+// main/sectionman cSectionMan_update: `addiu $2/$4, $19, %lo(cSectionMan_mSectionMap)` (sibling at rom 0x12E9D4 is
+// paired).
 rom:0x12EA04 reloc:MIPS_LO16 symbol:cSectionMan_mSectionMap
 rom:0x12EA48 reloc:MIPS_LO16 symbol:cSectionMan_mSectionMap
 rom:0x12EA98 reloc:MIPS_LO16 symbol:cSectionMan_mSectionMap
-// fe/festateloadhint cGameLoadState_widgetCreateQP: `lui $16, %hi(str_Location)` hoisted ahead of a loop (the relocated copy is at rom 0x147594),
+// main/all_in_one_main cGameLoadState_widgetCreateQP: `lui $16, %hi(str_Location)` hoisted ahead of a loop (the
+// relocated copy is at rom 0x147594),
 // and six `addiu $2, $17, %lo(cBENewRaceInterface_newRace)` (the relocated sibling at rom 0x1478C0 has the same bytes).
 rom:0x147530 reloc:MIPS_HI16 symbol:str_Location
 rom:0x1477FC reloc:MIPS_LO16 symbol:cBENewRaceInterface_newRace
@@ -32,20 +34,21 @@ rom:0x14783C reloc:MIPS_LO16 symbol:cBENewRaceInterface_newRace
 rom:0x14785C reloc:MIPS_LO16 symbol:cBENewRaceInterface_newRace
 rom:0x14787C reloc:MIPS_LO16 symbol:cBENewRaceInterface_newRace
 rom:0x14789C reloc:MIPS_LO16 symbol:cBENewRaceInterface_newRace
-// fe/ovstatepause cOVState_CHALLENGE_PREEVENT_onGainTransition: the bnel delay slot holds reorg's copy of the target's `lui $4, %hi(str_kT_HELPBeatPostedTimePass)` (its %lo is at rom 0xFEA14).
+// fe/ovstatepreevent cOVState_CHALLENGE_PREEVENT_onGainTransition: the bnel delay slot holds reorg's copy of the
+// target's `lui $4, %hi(str_kT_HELPBeatPostedTimePass)` (its %lo is at rom 0xFEA14).
 rom:0xFEA00 reloc:MIPS_HI16 symbol:str_kT_HELPBeatPostedTimePass
 
 // Unpaired %hi/%lo uses found by diffing near-miss candidates (same text, value-checked).
-// main/game cSectionMan_unloadSection (tools/gen/reloc_from_diff.py)
+// main/sectionman cSectionMan_unloadSection (tools/gen/reloc_from_diff.py)
 rom:0x12E608 reloc:MIPS_LO16 symbol:cSectionMan_mSectionMap
-// fe/messagecenter getDollarString (tools/gen/reloc_from_diff.py)
+// fe/festatecharequip getDollarString (tools/gen/reloc_from_diff.py)
 rom:0x99B40 reloc:MIPS_HI16 symbol:getDollarString_FinalString
 rom:0x99B44 reloc:MIPS_HI16 symbol:str_pct_d_b
-// object/splinemodifier cRailModifier__cRailModifier (tools/gen/reloc_from_diff.py)
+// object/railmodifier cRailModifier__cRailModifier (tools/gen/reloc_from_diff.py)
 rom:0x25CE9C reloc:MIPS_HI16 symbol:cRailLink_vtbl
-// object/flexbridgenode cFlexRailNode_render (tools/gen/reloc_from_diff.py)
+// object/flexrailnode cFlexRailNode_render (tools/gen/reloc_from_diff.py)
 rom:0x24917C reloc:MIPS_LO16 symbol:cFlexRailNode_render_t
-// object/animnode cFloatingNode_cFloatingNode (tools/gen/reloc_from_diff.py)
+// object/floatingnode cFloatingNode_cFloatingNode (tools/gen/reloc_from_diff.py)
 rom:0x24FC84 reloc:MIPS_HI16 symbol:cFloatingNode_vtbl
 rom:0x24FC8C reloc:MIPS_LO16 symbol:cFloatingNode_vtbl
 // camera/camera InitCamShakeValuesTable (tools/gen/reloc_from_diff.py)
@@ -54,12 +57,13 @@ rom:0x5F30C reloc:MIPS_LO16 symbol:kCamShakeDependsOnDistance
 rom:0x4B1B0 reloc:MIPS_HI16 symbol:cBELibrary_profileLib
 rom:0x4B1B4 reloc:MIPS_HI16 symbol:D_004BA348
 rom:0x4B1B8 reloc:MIPS_HI16 symbol:cBERules_mRules
-// main/game cSectionMan_loadSection (tools/gen/reloc_from_diff.py)
+// main/sectionman cSectionMan_loadSection (tools/gen/reloc_from_diff.py)
 rom:0x12E444 reloc:MIPS_LO16 symbol:cSectionMan_mSectionMap
-// render/lightman cPlants_update (tools/gen/reloc_from_diff.py)
+// render/plants cPlants_update (tools/gen/reloc_from_diff.py)
 rom:0x28FFE0 reloc:MIPS_LO16 symbol:t4vect_ZAxis
 
-// main/game cSectionMan_activateSection: four more `addiu $2/$3, $6, %lo(cSectionMan_mSectionMap)` that splat left as raw 0x2168
+// main/sectionman cSectionMan_activateSection: four more `addiu $2/$3, $6, %lo(cSectionMan_mSectionMap)` that splat
+// left as raw 0x2168
 // (the sibling at rom 0x12E4DC is paired).
 rom:0x12E4F4 reloc:MIPS_LO16 symbol:cSectionMan_mSectionMap
 rom:0x12E50C reloc:MIPS_LO16 symbol:cSectionMan_mSectionMap
@@ -74,7 +78,7 @@ rom:0x4B624 reloc:MIPS_HI16 symbol:cBELibrary_profileLib
 rom:0x4B628 reloc:MIPS_HI16 symbol:D_004BA348
 rom:0x4B62C reloc:MIPS_HI16 symbol:cBERules_mRules
 
-// camera/trigger/cameratriggerfactory static-init functions (func_00175A20, func_00177650, func_00178F58, func_00179798):
+// camera/trigger/all_in_one_trigger static-init functions (func_00175A20, func_00177650, func_00178F58, func_00179798):
 // splat left the %hi/%lo halves of their D_004C5xxx-D_004C62xx colour-table stores unpaired (raw 0x4C0000 >> 16 / 0x5xxx).
 rom:0x76C30 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_cameratrigger
 rom:0x76C5C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_cameratrigger
@@ -133,7 +137,8 @@ rom:0x7AEC4 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_unit7
 rom:0x7AF4C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_unit7
 rom:0x7AF58 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickMultAnimColour_unit7
 
-// sound/icepick/worldtriggermanager __sti__all_in_one_sound_cpp and wscript/wscriptman func_0030C8D8 (static-init functions):
+// sound/all_in_one_sound __sti__all_in_one_sound_cpp and wscript/all_in_one_wscript func_0030C8D8 (static-init
+// functions):
 // splat left %hi/%lo halves of their D_004D3Dxx / D_004FC2xx stores unpaired.
 rom:0x1B9D50 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_sound
 rom:0x1B9D60 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionIDColour_sound
@@ -156,7 +161,8 @@ rom:0x20DE44 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSucce
 rom:0x20DEA8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_wscript
 rom:0x20E0D0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverFillColour_wscript
 
-// main/debugmenu __sti__aivisualeffectsmenu_cpp and scripter/all_in_one_scripter __sti__all_in_one_scripter_cpp (static-init functions):
+// main/aivisualeffectsmenu __sti__aivisualeffectsmenu_cpp and scripter/all_in_one_scripter
+// __sti__all_in_one_scripter_cpp (static-init functions):
 // splat left %hi/%lo halves of their D_004D1Bxx-D_004D3Axx stores unpaired.
 rom:0x15219C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_aivisualeffectsmenu
 rom:0x1521C0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_aivisualeffectsmenu
@@ -179,13 +185,13 @@ rom:0x1855F0 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel3_scri
 rom:0x1855F8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel3_scripter
 rom:0x1855FC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel3_scripter
 
-// intersect/worldsphtree func_003400D8 (static init): its lui 0x50 / addiu -0xB90 pair for
+// intersect/all_in_one_intersect func_003400D8 (static init): its lui 0x50 / addiu -0xB90 pair for
 // cfm_sav_FE_HUD_Boost_kUberGlowColourLevel3_intersect was left raw.
 rom:0x241258 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kUberGlowColourLevel3_intersect
 rom:0x2412AC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kUberGlowColourLevel3_intersect
 
 // Unpaired %hi/%lo uses found by diffing near-miss candidates (same text, value-checked).
-// mem/memstd func_00253B58 (tools/gen/reloc_from_diff.py)
+// movie/movieplayer func_00253B58 (tools/gen/reloc_from_diff.py)
 rom:0x154F04 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_movie
 rom:0x154F0C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_movie
 rom:0x155090 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_movie
@@ -198,7 +204,7 @@ rom:0x155238 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel2_movi
 rom:0x155240 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_movie
 rom:0x1552C0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel4_movie
 rom:0x1552D8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_movie
-// mem/memstd func_00254E60 (tools/gen/reloc_from_diff.py)
+// movie/ps2/ps2videodriver func_00254E60 (tools/gen/reloc_from_diff.py)
 rom:0x15620C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_videodriver
 rom:0x156214 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_videodriver
 rom:0x156398 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_videodriver
@@ -211,7 +217,7 @@ rom:0x156540 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel2_vide
 rom:0x156548 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_videodriver
 rom:0x1565C8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel4_videodriver
 rom:0x1565E0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_videodriver
-// replay/replaycache func_002718E8 (tools/gen/reloc_from_diff.py)
+// replay/all_in_one_replay func_002718E8 (tools/gen/reloc_from_diff.py)
 rom:0x172E20 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_replay
 rom:0x172E30 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionIDColour_replay
 rom:0x172E54 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_replay
@@ -225,7 +231,7 @@ rom:0x172F84 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel2_repl
 rom:0x172F88 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kLandRepeatTrickPointColourPeak_replay
 rom:0x172F94 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel1_replay
 rom:0x172FA8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel2_replay
-// luno/lunovm func_00225DE8 (tools/gen/reloc_from_diff.py)
+// luno/all_in_one_luno func_00225DE8 (tools/gen/reloc_from_diff.py)
 rom:0x127194 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_luno
 rom:0x12719C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_luno
 rom:0x127324 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_luno
@@ -236,7 +242,7 @@ rom:0x1274C8 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Time_kTimeExpiryWarningColour
 rom:0x1274D0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Time_kTimeExpiryWarningColour_luno
 rom:0x1274F0 reloc:MIPS_HI16 symbol:luno_gLunoNil
 rom:0x1275A8 reloc:MIPS_LO16 symbol:luno_gLunoNil
-// visualfx/worldlightman func_002F9040 (tools/gen/reloc_from_diff.py)
+// visualfx/emittertypes0 func_002F9040 (tools/gen/reloc_from_diff.py)
 rom:0x1FA3EC reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_emitters0to9
 rom:0x1FA3F4 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_emitters0to9
 rom:0x1FA578 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_emitters0to9
@@ -249,7 +255,7 @@ rom:0x1FA720 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel2_emit
 rom:0x1FA728 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_emitters0to9
 rom:0x1FA7A8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel4_emitters0to9
 rom:0x1FA7C0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_emitters0to9
-// visualfx/worldlightman func_002FA640 (tools/gen/reloc_from_diff.py)
+// visualfx/emittertypes10 func_002FA640 (tools/gen/reloc_from_diff.py)
 rom:0x1FB9EC reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_emitters10to19
 rom:0x1FB9F4 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_emitters10to19
 rom:0x1FBB78 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_emitters10to19
@@ -262,7 +268,7 @@ rom:0x1FBD20 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel2_emit
 rom:0x1FBD28 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_emitters10to19
 rom:0x1FBDA8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel4_emitters10to19
 rom:0x1FBDC0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_emitters10to19
-// worldpainter/worldpaintermanquery func_002C0B70 (tools/gen/reloc_from_diff.py)
+// worldpainter/worldpainterquery func_002C0B70 (tools/gen/reloc_from_diff.py)
 rom:0x1C20A8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_worldpainterquery
 rom:0x1C20B8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionIDColour_worldpainterquery
 rom:0x1C20DC reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_worldpainterquery
@@ -276,13 +282,13 @@ rom:0x1C220C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel2_worl
 rom:0x1C2210 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kLandRepeatTrickPointColourPeak_worldpainterquery
 rom:0x1C221C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel1_worldpainterquery
 rom:0x1C2230 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel2_worldpainterquery
-// bx/seg_1BA100 func_002BBC38 (tools/gen/reloc_from_diff.py)
+// worldpainter/worldpainterman func_002BBC38 (tools/gen/reloc_from_diff.py)
 rom:0x1BD0B0 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kBoostBarMidColour_worldpainterman
 rom:0x1BD11C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kBoostBarMidColour_worldpainterman
 rom:0x1BD330 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kLandTrickPointColourPeak_worldpainterman
 rom:0x1BD3A0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kLandTrickPointColourPeak_worldpainterman
 rom:0x1BD3A8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kLandRepeatTrickPointColourPeak_worldpainterman
-// ui/uivector __sti__all_in_one_ui_cpp (tools/gen/reloc_from_diff.py)
+// ui/all_in_one_ui __sti__all_in_one_ui_cpp (tools/gen/reloc_from_diff.py)
 rom:0x2A52BC reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kBoostBarLowColour_ui
 rom:0x2A52C4 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kBoostBarLowColour_ui
 rom:0x2A532C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kUberGlowColourLevel2_ui
@@ -291,12 +297,12 @@ rom:0x2A547C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusComplet
 rom:0x2A567C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_ui
 rom:0x2A56EC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_ui
 rom:0x2A56F8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickMultAnimColour_ui
-// fe/festatebuyattrib cFEStateCareerStats_setupRidersBest (tools/gen/reloc_from_diff.py)
+// fe/festatecareerstats cFEStateCareerStats_setupRidersBest (tools/gen/reloc_from_diff.py)
 rom:0xF791C reloc:MIPS_HI16 symbol:str_handplants
 rom:0xF7920 reloc:MIPS_HI16 symbol:str_handplants_event
 rom:0xF7924 reloc:MIPS_HI16 symbol:str_ubers
 rom:0xF7928 reloc:MIPS_HI16 symbol:str_ubers_event
-// path/pathsys func_0026BAE8 (tools/gen/reloc_from_diff.py)
+// path/all_in_one_path func_0026BAE8 (tools/gen/reloc_from_diff.py)
 rom:0x16CCE4 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_OppPointDiff_kOppPointDiffAheadColour_path
 rom:0x16CCEC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_OppPointDiff_kOppPointDiffAheadColour_path
 rom:0x16CD54 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_BigRadio_kBigRadioTextGeneralColour_path
@@ -313,7 +319,7 @@ rom:0xFB458 reloc:MIPS_HI16 symbol:cBENetworkInterface_networkOpt
 rom:0xFB55C reloc:MIPS_HI16 symbol:cBENetworkInterface_networkOpt
 rom:0xFB664 reloc:MIPS_HI16 symbol:cBENetworkInterface_networkOpt
 rom:0xFB770 reloc:MIPS_HI16 symbol:cBENetworkInterface_networkOpt
-// object/railmodifier __sti__all_in_one_object_cpp (tools/gen/reloc_from_diff.py)
+// object/all_in_one_object __sti__all_in_one_object_cpp (tools/gen/reloc_from_diff.py)
 rom:0x260F7C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Mail_kMailColourHilite_object
 rom:0x261000 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mail_kMailColourHilite_object
 rom:0x26108C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Time_kTimeExpiryWarningColour_object
@@ -339,7 +345,7 @@ rom:0x2615C8 reloc:MIPS_LO16 symbol:D_004FFB00
 rom:0x2615D8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverFillColour_object
 rom:0x2615FC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverFillColour_object
 rom:0x26167C reloc:MIPS_LO16 symbol:D_004FFB00
-// seg/seg_1D3510 func_002D40C0 (tools/gen/reloc_from_diff.py)
+// util/all_in_one_util func_002D40C0 (tools/gen/reloc_from_diff.py)
 rom:0x1D5464 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_unit25
 rom:0x1D546C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_unit25
 rom:0x1D55A8 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Mission_kMissionIDColour_unit25
@@ -358,7 +364,7 @@ rom:0x1D5844 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel3_unit
 rom:0x1D5860 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel4_unit25
 rom:0x1D5874 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_unit25
 rom:0x1D5880 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickMultAnimColour_unit25
-// main/gameload cGame_update: the int[14] flag table cPauseState_FlagsTable indexed by constant (the target's asm names the
+// main/game cGame_update: the int[14] flag table cPauseState_FlagsTable indexed by constant (the target's asm names the
 // inner addresses D_004428FC / D_00442920 / D_004428F8, which other functions also use); checked against the asm.
 rom:0x1318B8 reloc:MIPS_HI16 symbol:cPauseState_FlagsTable addend:0xC
 rom:0x1318BC reloc:MIPS_LO16 symbol:cPauseState_FlagsTable addend:0xC
@@ -370,13 +376,14 @@ rom:0x131AA0 reloc:MIPS_HI16 symbol:cPauseState_FlagsTable addend:0x8
 rom:0x131AB0 reloc:MIPS_LO16 symbol:cPauseState_FlagsTable addend:0x8
 
 // Unpaired %hi/%lo uses found by diffing near-miss candidates (same text, value-checked).
-// dirtysock/tagsunk func_00267468 (tools/gen/reloc_from_diff.py)
+// online/all_in_one_network func_00267468 (tools/gen/reloc_from_diff.py)
 rom:0x1689A4 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_online
 rom:0x1689B4 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionIDColour_online
 rom:0x1689D8 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_online
 rom:0x168A3C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_online
 rom:0x168C64 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverFillColour_online
-// render/particle cPS2GraphicsMan_Init (Renderer_Init): unpaired halves of D_00508380 / D_005083C0, checked against the asm.
+// render/ps2graphicsman cPS2GraphicsMan_Init (Renderer_Init): unpaired halves of D_00508380 / D_005083C0, checked
+// against the asm.
 rom:0x277120 reloc:MIPS_HI16 symbol:D_005083C0
 rom:0x277170 reloc:MIPS_LO16 symbol:D_00508380
 rom:0x27718C reloc:MIPS_LO16 symbol:D_005083C0
@@ -396,19 +403,19 @@ rom:0x2CD378 reloc:MIPS_LO16 symbol:D_00515D44
 rom:0x2CD3B0 reloc:MIPS_LO16 symbol:D_00515D44
 rom:0x2CD404 reloc:MIPS_LO16 symbol:D_00515D44
 rom:0x2CD41C reloc:MIPS_LO16 symbol:D_00515D44
-// render/bezierman cPS2BezierMan_Init (tools/gen/reloc_from_diff.py)
+// render/ps2bezierman cPS2BezierMan_Init (tools/gen/reloc_from_diff.py)
 rom:0x28C008 reloc:MIPS_HI16 symbol:cPS2BezierMan_shineBaseMatrix addend:0x40
 rom:0x28C010 reloc:MIPS_LO16 symbol:cPS2BezierMan_shineBaseMatrix addend:0x40
 rom:0x28C078 reloc:MIPS_HI16 symbol:cPS2BezierMan_shineBaseMatrix addend:0x1C0
 rom:0x28C080 reloc:MIPS_LO16 symbol:cPS2BezierMan_shineBaseMatrix addend:0x1C0
-// fe/ovstatepause cOVState_REWARDS_updateMenu (tools/gen/reloc_from_diff.py)
+// fe/ovstaterewards cOVState_REWARDS_updateMenu (tools/gen/reloc_from_diff.py)
 rom:0x100D38 reloc:MIPS_HI16 symbol:str_up
 rom:0x100D40 reloc:MIPS_HI16 symbol:str_down
 rom:0x100E4C reloc:MIPS_LO16 symbol:str_up
 rom:0x100E88 reloc:MIPS_LO16 symbol:str_up
 rom:0x100ED0 reloc:MIPS_LO16 symbol:str_down
 rom:0x100F0C reloc:MIPS_LO16 symbol:str_down
-// main/debugmenu __sti__visualeffectsmenu_cpp (tools/gen/reloc_from_diff.py)
+// main/visualeffectsmenu __sti__visualeffectsmenu_cpp (tools/gen/reloc_from_diff.py)
 rom:0x14FAD4 reloc:MIPS_HI16 symbol:cfm_sav_Render_VisualFX_RenderState_kDefaultGroundColour_visualeffectsmenu
 rom:0x14FB1C reloc:MIPS_LO16 symbol:cfm_sav_Render_VisualFX_RenderState_kDefaultGroundColour_visualeffectsmenu
 rom:0x14FB4C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_visualeffectsmenu
@@ -417,7 +424,7 @@ rom:0x14FDC4 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusComplet
 rom:0x14FDE8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_visualeffectsmenu
 rom:0x14FE10 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_visualeffectsmenu
 rom:0x1500B4 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverFillColour_visualeffectsmenu
-// camera/camera __sti__all_in_one_camera_cpp (tools/gen/reloc_from_diff.py)
+// camera/all_in_one_camera __sti__all_in_one_camera_cpp (tools/gen/reloc_from_diff.py)
 rom:0x68544 reloc:MIPS_HI16 symbol:cfm_sav_Render_VisualFX_RenderState_kDefaultLightMapColour_camera
 rom:0x68564 reloc:MIPS_LO16 symbol:cfm_sav_Render_VisualFX_RenderState_kDefaultLightMapColour_camera
 rom:0x68650 reloc:MIPS_LO16 symbol:cfm_sav_Render_VisualFX_RenderState_kDefaultLightMapColour_camera
@@ -432,7 +439,7 @@ rom:0x6896C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_OppPointDiff_kOppPointDiffJust
 rom:0x689C0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_OppPointDiff_kOppPointDiffJustBehindColour_camera
 rom:0x68A74 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_SlopeStyle_kSSPlayerRankBoxColour_camera
 rom:0x68B20 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kLandRepeatTrickPointColourPeak_camera
-// main/streampause func_00242EB8 (tools/gen/reloc_from_diff.py)
+// main/all_in_one_main func_00242EB8 (tools/gen/reloc_from_diff.py)
 rom:0x1440B4 reloc:MIPS_HI16 symbol:cfm_sav_Render_VisualFX_RenderState_kDefaultGroundColour_main
 rom:0x1440FC reloc:MIPS_LO16 symbol:cfm_sav_Render_VisualFX_RenderState_kDefaultGroundColour_main
 rom:0x14412C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_main
@@ -449,7 +456,7 @@ rom:0x1446B0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverF
 rom:0x17B384 reloc:MIPS_LO16 symbol:cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable
 
 // Unpaired %hi/%lo uses found by diffing near-miss candidates (same text, value-checked).
-// world/wscriptcache func_003AD290 (tools/gen/reloc_from_diff.py)
+// world/all_in_one_world func_003AD290 (tools/gen/reloc_from_diff.py)
 rom:0x2AE484 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Mail_kMailColourHilite_world
 rom:0x2AE48C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mail_kMailColourHilite_world
 rom:0x2AE6D0 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Collectibles_kGetCollectibleCountChangeColour_world
@@ -460,7 +467,7 @@ rom:0x2AE80C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionIDColour_worl
 rom:0x2AE81C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusIncompleteColour_world
 rom:0x2AE950 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Time_kTimeExpiryWarningColour_world
 rom:0x2AEACC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverFillColour_world
-// visualfx/worldlightman func_002F6B88 (tools/gen/reloc_from_diff.py)
+// visualfx/all_in_one_visualfx func_002F6B88 (tools/gen/reloc_from_diff.py)
 rom:0x1F7C6C reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_visualfx
 rom:0x1F7C94 reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_visualfx
 rom:0x1F7CDC reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour_visualfx
@@ -480,7 +487,7 @@ rom:0x1F83F4 reloc:MIPS_LO16 symbol:cAngerFX_aggression2Colour
 rom:0x1F84B0 reloc:MIPS_LO16 symbol:cAngerFX_aggressionLowColour
 rom:0x1F85C0 reloc:MIPS_HI16 symbol:D_004FAB10
 rom:0x1F85D0 reloc:MIPS_LO16 symbol:D_004FAB10
-// ai/control/handplantcontrol __sti__all_in_one_ai_cpp (tools/gen/reloc_from_diff.py)
+// ai/all_in_one_ai_begin __sti__all_in_one_ai_cpp (tools/gen/reloc_from_diff.py)
 rom:0x40EB4 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kBoostBarLowColour_ai
 rom:0x40EBC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kBoostBarLowColour_ai
 rom:0x40EDC reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_ai
@@ -493,7 +500,7 @@ rom:0x411CC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_unknown1_ai
 rom:0x41330 reloc:MIPS_LO16 symbol:kRiderBoxOffset
 rom:0x414A4 reloc:MIPS_LO16 symbol:D_004A6210
 rom:0x4150C reloc:MIPS_LO16 symbol:D_004A6230
-// animation/gameanimmap func_003150F8 (tools/gen/reloc_from_diff.py)
+// animation/all_in_one_animation func_003150F8 (tools/gen/reloc_from_diff.py)
 rom:0x216138 reloc:MIPS_HI16 symbol:cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_animation
 rom:0x216154 reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_animation
 rom:0x2161B4 reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_animation
@@ -507,7 +514,7 @@ rom:0x2166C4 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_PtChallenge_kPtChallengeSucce
 rom:0x216700 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kLandRepeatTrickPointColourPeak_animation
 rom:0x216740 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_unknown1_animation
 rom:0x21678C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kLandRepeatTrickPointColourPeak_animation
-// animation/gameanimmap func_00315A20 (tools/gen/reloc_from_diff.py)
+// animation/all_in_one_animation func_00315A20 (tools/gen/reloc_from_diff.py)
 rom:0x216B28 reloc:MIPS_HI16 symbol:cfm_sav_Surface_Physics_Concrete_ConcreteSlipFriction
 rom:0x216B64 reloc:MIPS_LO16 symbol:cfm_sav_Physics_Turn_kDigMult
 rom:0x216B8C reloc:MIPS_LO16 symbol:cfm_sav_Physics_Turn_kMaxTurnKickAngle
@@ -550,7 +557,7 @@ rom:0x2177E4 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel4_conf
 rom:0x2177F8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_confman
 rom:0x217804 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickMultAnimColour_confman
 rom:0x21780C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverFillColour_confman
-// main/all_in_one_main func_001DBC98 (tools/gen/reloc_from_diff.py)
+// fe/all_in_one_festate func_001DBC98 (tools/gen/reloc_from_diff.py)
 rom:0xDCEF8 reloc:MIPS_LO16 symbol:cfm_sav_Render_VisualFX_RenderState_kDefaultLightMapColour_festates
 rom:0xDD080 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kUberGlowColourLevel3_festates
 rom:0xDD0F0 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kUberGlowColourLevel3_festates
@@ -609,13 +616,15 @@ rom:0x2C4D88 reloc:MIPS_LO16 symbol:D_0050AB20 addend:0x2
 // seg/seg_2F41F8 NetLib_startQueue: the ThreadParam gp is `_gp` (0x4A30F0, also the "CPAT" string, so name it per row only).
 rom:0x2F6360 reloc:MIPS_HI16 symbol:_gp
 rom:0x2F6364 reloc:MIPS_LO16 symbol:_gp
-// bx/memblockman cPS2ExecutionMan_init: the memory-job threads' ThreadParam gp is `_gp` too (per row, as NetLib_startQueue).
+// bx/ps2main cPS2ExecutionMan_init: the memory-job threads' ThreadParam gp is `_gp` too (per row, as
+// NetLib_startQueue).
 rom:0x21B724 reloc:MIPS_HI16 symbol:_gp
 rom:0x21B728 reloc:MIPS_LO16 symbol:_gp
-// seg/seg_21A1C0 bxIop_installPowerOffHandler: the ThreadParam gp of the thread it creates is `_gp` too (per row).
+// bx/bxiop bxIop_installPowerOffHandler: the ThreadParam gp of the thread it creates is `_gp` too (per row).
 rom:0x21A978 reloc:MIPS_HI16 symbol:_gp
 rom:0x21A97C reloc:MIPS_LO16 symbol:_gp
-// fe/festatecharequipdetail cFEStateCharEquip_update3DPositions: two unpaired %lo uses of $23 = %hi(t4vect_XAxis) (raw -0xEC0).
+// fe/festatecharequip cFEStateCharEquip_update3DPositions: two unpaired %lo uses of $23 = %hi(t4vect_XAxis) (raw
+// -0xEC0).
 rom:0x9D3FC reloc:MIPS_LO16 symbol:t4vect_XAxis
 rom:0x9D6E0 reloc:MIPS_LO16 symbol:t4vect_XAxis
 // be/beintaggression cBEAggressionInterface_regressAggression: D_004A7869/786A/786B are cBELibrary_profileLib+0xBC1/0xBC2/0xBC3 (no other users).
@@ -635,7 +644,7 @@ rom:0x57040 reloc:MIPS_LO16 symbol:cBELibrary_profileLib addend:0xBC2
 // ealib/seg_2B4578 SNDDRV_startNextTransfer: D_0050B9C8 is SNDDRV_state+0xCC8 (the transfer queue fCC8; its only use).
 rom:0x2C5454 reloc:MIPS_HI16 symbol:SNDDRV_state addend:0xCC8
 rom:0x2C5458 reloc:MIPS_LO16 symbol:SNDDRV_state addend:0xCC8
-// visualfx/lensfx cRenderStateMan_update: D_004FA3A8 is cRenderStateMan_m_state+0x38 (slot 0's second vec4).
+// visualfx/renderstateman cRenderStateMan_update: D_004FA3A8 is cRenderStateMan_m_state+0x38 (slot 0's second vec4).
 rom:0x1EEA38 reloc:MIPS_HI16 symbol:cRenderStateMan_m_state addend:0x38
 rom:0x1EEA40 reloc:MIPS_LO16 symbol:cRenderStateMan_m_state addend:0x38
 // ealib/seg_2B4578 readsamples: D_0044EBF0 is D_0044EBE8+0x8 (the .val field of the 12-byte table; its only use).

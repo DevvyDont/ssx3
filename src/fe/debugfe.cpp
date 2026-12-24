@@ -535,7 +535,7 @@ INCLUDE_ASM("fe/debugfe", cBackgroundMan_setActiveImage);
  * Selects which background image to show.
  *
  * Sets the active image (+0x8) to @p i when 0 <= @p i < the image count (+0x4), otherwise to -1 (none). Called from
- * main/loadscreens.cpp.
+ * fe/debugfe.cpp.
  *
  * @param i  the image index
  * @return 1, always

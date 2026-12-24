@@ -24,10 +24,10 @@ struct Event {
 
     // Inline ([R] every posting site and clone builds the event in place: the type, then the vptr).
     Event(int type) : mType(type) {}
-    // 1 Inline: every derived destructor in dirtysock/tagsunk ends with its vptr store. Its out-of-line copy
+    // 1 Inline: every derived destructor in online/all_in_one_network ends with its vptr store. Its out-of-line copy
     // _$_Q26online5Event (the preview's name) stays a C function there; bx/bxstringctor's two setup events call it.
     virtual ~Event() {}
-    virtual Event* clone() const __asm__("online_Event_clone");    // 2 a heap copy (dirtysock/tagsunk)
+    virtual Event* clone() const __asm__("online_Event_clone");    // 2 a heap copy (online/all_in_one_network)
 };
 
 } // namespace online

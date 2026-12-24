@@ -8,7 +8,8 @@
 // Size 0x90: retail cMemMan_alloc(0x90, "RailModifier") (src/object/movenode.cpp, src/object/modifierblock.cpp),
 // On Tour 0x90. EA's source path: d:/ssx/code/source/object/railmodifier.cpp (preview assert).
 // Constructors cRailModifier_cRailModifier (tAddRailData, tInstanceRecord*) and cRailModifier_cRailModifier1 (replay
-// frame), destructor cRailModifier__cRailModifier (all in src/object/splinemodifier.cpp); vtable cRailModifier_vtbl (0x004911D0,
+// frame), destructor cRailModifier__cRailModifier (all in src/object/railmodifier.cpp); vtable cRailModifier_vtbl
+// (0x004911D0,
 // 4 slots in this order: ~cRailModifier cRailModifier__cRailModifier, writeToReplayFrame cRailModifier_writeToReplayFrame, update cRailModifier_update,
 // render cRailModifier_render); base vtable cRailLink_vtbl (0x00491200: ~cRailLink, writeToReplayFrame).
 // The bases are staged as their own headers: object/raillink.h (cRailLink) and object/railspacenode.h (the Node).

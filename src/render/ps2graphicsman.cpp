@@ -2223,7 +2223,7 @@ void cPS2GraphicsMan::endTriStripPacket()
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_CreateGridMesh);
 #ifdef SKIP_ASM
-// PORT: EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
+// PORT: EA's placement form of operator new (bx/bxnew: the tagged cMemMan allocation).
 
 /**
  * Creates a grid mesh of the given size.
@@ -3682,7 +3682,8 @@ INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_setTextureFilter__FPv);
 /**
  * Sets a texture's filtering (TEX1 MMIN, MMAG, L and K): forwards to cTextureMan_setTextureFilter on mTexMan.
  *
- * cPS2GraphicsMan_AddTexture calls it with MMIN 5, MMAG 1, L 0 and a K it computes; the tile constructor in mem/memstd
+ * cPS2GraphicsMan_AddTexture calls it with MMIN 5, MMAG 1, L 0 and a K it computes; the tile constructor in
+ * movie/ps2/ps2videodriver
  * (SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD) calls it with zeros.
  *
  * @param idx  the texture id
@@ -4106,7 +4107,7 @@ extern "C" void cPS2DeferManager_findOrAddViewState(void* ring, t4Matrix* m);
  * With VU0 (row vectors, so the left matrix applies first): mScreenWorld = *mCurrentView x mScreenMatrix; mWorld =
  * *mCurrentView; mGuardBandMatrix = mWorld x mView; mNetMatrix = mWorld x mViewProj (each product goes through a stack
  * copy). Then hands mWorld to the defer manager with cPS2DeferManager_findOrAddViewState on mpDeferMan. cPS2GraphicsMan_updateNetMat calls it
- * when mMatricesValid is 0, and many draw paths in render/particle and render/bezierman call it directly.
+ * when mMatricesValid is 0, and many draw paths in render/particle and render/ps2bezierman call it directly.
  *
  */
 void cPS2GraphicsMan::computeMatrices()
@@ -4427,7 +4428,7 @@ INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_CheckProjectiveTexturesHits
  *
  * For each of the mNumShdw entries of mProjTextures it calls ClipBoundBox (virtual slot 93) with @p boxMin, @p
  * boxMax and the entry's mShdwClipMat and sets bit i when the result is not
- * GM_CLIPCODE_OUTSIDE. cPS2BezierMan_testProjectiveTextureHits in render/bezierman calls it.
+ * GM_CLIPCODE_OUTSIDE. cPS2BezierMan_testProjectiveTextureHits in render/ps2bezierman calls it.
  *
  * @param boxMin  the box's minimum corner
  * @param boxMax  the box's maximum corner

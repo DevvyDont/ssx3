@@ -46,8 +46,8 @@
 #include "../host/plat/settings.h"
 
 extern "C" unsigned long long HostMonotonicNs(void);                // host/plat/eekernel.c
-extern "C" int SPCH_GetBankLanguage(const char* name);              // sound/bankmonitor.cpp
-extern char* D_0043D320[];              // seg/seg_14B10.cpp: the monster tricks' names (gGenTrickName's last piece)
+extern "C" int SPCH_GetBankLanguage(const char* name);              // sound/speechsys.cpp
+extern char* D_0043D320[];              // ai/ridermetrix.cpp: the monster tricks' names (gGenTrickName's last piece)
 extern char str_pct_spct_spct_s_dat[];  // "%s%s%s.dat": cSpeechInstance_PlayEvent's file name
 extern char str_data_b[];               // "data/"
 
@@ -80,7 +80,7 @@ const char kBank[] = "Arcade_Uber"; ///< event 8499's speech bank (one line, at 
  */
 const float kOrange[3] = {218.0f / 204.0f, 109.0f / 204.0f, 16.0f / 204.0f};
 
-/** The speech driver's event that cSpeechSys::PlayEvent starts (sBmArgs_04D8 in sound/bankmonitor.cpp). */
+/** The speech driver's event that cSpeechSys::PlayEvent starts (sBmArgs_04D8 in sound/speechsys.cpp). */
 struct sSpeechEvent {
     int bankId;
     int fileOffset;

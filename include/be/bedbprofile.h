@@ -6,9 +6,10 @@
 // medals, attributes, rider stats, messages, rewards and radio mode. The back end keeps them in the static array
 // cBELibrary_profileLib (0x004A6CA8): [3 profiles][10 characters]; cBEProfileLib_BackupCharProfile is one more (destroyed separately);
 // belibrary.cpp copies records to / from D_004B07F8. EA's source: d:/ssx/code/source/be/bedbprofile.cpp / .h (preview assert paths). Retail code: the decomp's
-// units be/beintecon.cpp (destructor, init, the bolt-on helpers cBECharProfileDB_applyStartingBolts .. cBECharProfileDB_hasBoltFlags) and be/bedbprofile.cpp
+// units be/bedbprofile.cpp (destructor, init, the bolt-on helpers cBECharProfileDB_applyStartingBolts ..
+// cBECharProfileDB_hasBoltFlags) and be/bedbprofile.cpp
 // (getScoreStats .. updateMedalStats); most readers index cBELibrary_profileLib directly (be/beint*.cpp, belibrary.cpp).
-// Size 0xF88: [R] the static initialiser __sti__all_in_one_be_cpp (be/bedbreward) constructs and destroys the array
+// Size 0xF88: [R] the static initialiser __sti__all_in_one_be_cpp (be/all_in_one_be) constructs and destroys the array
 // with a 0xF88 stride (cBELibrary_profileLib[3][10], 0x9B50 per profile; the inlined ctor sets the 525 bolt slots at
 // +0x290 to {-1, 0} and clears +0x288) and calls cBECharProfileDB::~cBECharProfileDB on each at exit; [U] every reader
 // multiplies the character by 0xF88 (3976).
@@ -205,7 +206,8 @@ CHECK_SIZE(tBEStatDB, 0x7);
 
 // [O] struct tBEStatDefault (0xF): a character's default attributes (On Tour global cBELibrary::statDefault, one per
 // character). [R] retail cBELibrary_statDefault is a table of 15-byte records indexed by character id; the stat
-// interface's struct-returning getters (be/beintplayer cBEStatInterface_getStatDefault / cBEStatInterface_getRiderStatDefault) copy one record out whole, and
+// interface's struct-returning getters (be/beintstat cBEStatInterface_getStatDefault /
+// cBEStatInterface_getRiderStatDefault) copy one record out whole, and
 // the braking / edging attribute divides by byte 0xB (cMaxEdging, lb: signed like tBEStatDB). Views group D:
 // sCharStat_001482D0, sCharStat_00148328 (and the unit's other 15-byte views of the same table).
 struct tBEStatDefault {

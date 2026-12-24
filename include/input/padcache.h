@@ -6,7 +6,7 @@
 // nextInput / flush move the read position, numButtons / buttonValues return a pad's samples in the read line.
 // One instance: cSSXApp_init does cMemMan_alloc(12028, "PadCache", 0, 0) + cPadCache_init and keeps it in the global
 // PadCache (0x004A28A0); cSSXApp_purge calls cPadCache_purge. EA's source: d:/ssx/code/source/input/padcache.cpp and
-// .../input/padcache.h (preview assert paths); retail code is in the decomp's unit input/inputparse.cpp
+// .../input/padcache.h (preview assert paths); retail code is in the decomp's unit input/padcache.cpp
 // (0x00326A28 .. 0x00326CE8), next to cPadDevice / cPS2PadDevice. (It does not belong in input/inputparse.h: that is
 // cInputMapParser's header, and EA had a padcache.h of its own.)
 // Size 0x2EFC: [R] the allocation size 12028 = 30 * 4 * 0x64 + 0xC + 4 * 4. No base classes, no vtable.

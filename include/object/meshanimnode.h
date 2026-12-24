@@ -8,9 +8,10 @@
 // or deletes the node (Type 2). The ctor takes each mesh's starting pose from the old node's animation matrices (or
 // the mesh hierarchy under its root transform) and deletes the old node; init randomizes the spin and adds a random
 // dispersal (Disperse) to the start velocity (InitVel). Node type 11. Made by MakeMeshAnimFunc and checkActiveNode
-// (seg/seg_1FBE38) and the replay loader. EA's source: d:/ssx/code/source/object/meshanimnode.cpp (preview assert path).
-// Retail methods: the object/instanceman splat unit (0x00351B40..0x00352AA4).
-// Size 0x6C0: [R] cMemMan_alloc(0x6C0, "MeshAnim") in cReplay_restoreObject (src/replay/replay.cpp) and
+// (wscript/wscriptfunc) and the replay loader. EA's source: d:/ssx/code/source/object/meshanimnode.cpp (preview assert
+// path).
+// Retail methods: the object/meshanimnode splat unit (0x00351B40..0x00352AA4).
+// Size 0x6C0: [R] cMemMan_alloc(0x6C0, "MeshAnim") in cReplay_restoreObject (src/replay/frame.cpp) and
 // cMemMan_alloc(0x6C0) in MakeMeshAnimFunc / checkActiveNode; the last members Type / Drag are at 0x6B0 / 0x6B4 and the
 // t4Vector arrays make the class 16-byte aligned; [O] On Tour 0x6C0 with the same member offsets (its smaller base is
 // absorbed by the alignment gap before Qrot); [P] preview == retail (0xC, 0x18, 0x1C, 0x24, 0x6B0).
@@ -28,9 +29,9 @@
 //
 // Derives from its scene-node base (object/objnode.h chain); its own members FLAT, every field at its retail
 // offset. Evidence tags:
-//   [R] retail ctors/dtor (src/object/instanceman.cpp) and the 0x6C0 allocations;
+//   [R] retail ctors/dtor (src/object/meshanimnode.cpp) and the 0x6C0 allocations;
 //   [P] the July 2003 preview via tools/layout_xlate.py: 5 paired methods, preview == retail;
-//   [U] how retail code uses the field (src/object/instanceman.cpp and the retail asm);
+//   [U] how retail code uses the field (src/object/meshanimnode.cpp and the retail asm);
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cMeshAnimNodeState, cMeshAnimNode, tMakeMeshAnimData).
 // tQuaternion is written as t4Vector (bx/math3d.h: x, y, z, w; tPose's Q is the same type).
 
@@ -87,7 +88,7 @@ struct cMeshAnimNode : public cInstanceNode {
     // Methods bound to their retail symbols by asm labels.
     cMeshAnimNode(int bucket, cBxReplayFrame* stream) __asm__("cMeshAnimNode_cMeshAnimNode");
 #if !RETAIL_VTABLES
-    // Host build: the constructor retail has only as the C function cMeshAnimNode_cMeshAnimNode1 (object/instanceman).
+    // Host build: the constructor retail has only as the C function cMeshAnimNode_cMeshAnimNode1 (object/meshanimnode).
     cMeshAnimNode(int bucket, tInstanceRecord* record, struct tMakeMeshAnimData* data, struct tCollideInfo* hit,
                   cInstanceNode* old);
 #endif

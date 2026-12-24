@@ -9,7 +9,7 @@
 // (0x9C, main/ssxapp.h). cPS2ConsoleConfig (below) is the PS2 implementation: its ctor fills every member from
 // sceScf* / sceCdReadClock and adds no members.
 // No EA path in the preview (the preview has no console-config code); On Tour compiles the class in its util unit
-// (z:/main/game/source/util/all_in_one_util.cpp), and retail keeps the methods in unit util/statemachine
+// (z:/main/game/source/util/all_in_one_util.cpp), and retail keeps the methods in unit util/consoleconfig
 // (0x002C6F78..0x002C7478) and the destructors in seg/seg_1D3510, so the header goes under util/.
 //
 // Size 0x38: [R] cConsoleConfig_construct allocates 0x38; [O] On Tour cConsoleConfig and cPSPConsoleConfig are 0x38.
@@ -18,7 +18,7 @@
 //
 // Real C++ classes (`#pragma interface`: no unit emits their vtables; the equates bind g++'s names to the retail
 // tables). Evidence tags:
-//   [R] the constructor cPS2ConsoleConfig_cPS2ConsoleConfig (src/util/statemachine.cpp: stores every word 0x00..0x34),
+//   [R] the constructor cPS2ConsoleConfig_cPS2ConsoleConfig (src/util/consoleconfig.cpp: stores every word 0x00..0x34),
 //       the destructors _$_17cPS2ConsoleConfig / cConsoleConfig__cConsoleConfig (store the vtable at
 //       0x34) and the 0x38 allocation;
 //   [U] how retail code uses the field (getTime / getDate / updateDateTime; cBEOptionInterface_defaultGame reads
@@ -81,7 +81,7 @@ struct cConsoleConfig {
     static cConsoleConfig* construct() __asm__("cConsoleConfig_construct");
     // [O] cConsoleConfig() and ~cConsoleConfig() (On Tour's ctor is inline). The destructor is inline here: [R]
     // ~cPS2ConsoleConfig stores cConsoleConfig_vtbl itself; retail's out-of-line copy cConsoleConfig__cConsoleConfig
-    // (seg/seg_1D3510) stays a C function.
+    // (util/all_in_one_util) stays a C function.
     cConsoleConfig() {}
     virtual ~cConsoleConfig() {}    // 1
 

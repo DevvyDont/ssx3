@@ -2,7 +2,7 @@
 #define FE_FESTATENET_H
 #pragma interface
 
-// cFEStateNet: the base of every online front-end state (the 29 classes in fe/feasyncfile.cpp: cFEStateNetMessenger,
+// cFEStateNet: the base of every online front-end state (the 29 classes in fe/festatenet.cpp: cFEStateNetMessenger,
 // cFEStateLogin, cFEStateLobbyMenu, cFEStateNetConfig, cFEStateCreateStep1/2, cFEStateStats, cFEBlankPopup, ...,
 // plus cFEStateBraggingRights in festateruleselect.cpp). A cUIState that adds the net popups (mpPopup, mpKeyboard),
 // three unicode text buffers, an ascii mask buffer and a queue of pending net messages.
@@ -10,10 +10,13 @@
 // Size 0x6D0: cFEStateOnlineMainMenu, cFEStateNetNews and cFEStateNetSSXWorld are allocated with
 // cMemMan_alloc(0x6D0, "<class name>") and their constructors (cFEStateOnlineMainMenu_cFEStateOnlineMainMenu, cFEStateNetNews_cFEStateNetNews, cFEStateNetSSXWorld_cFEStateNetSSXWorld) only
 // call this class's constructor and store mHashName and the vtable; every other subclass's own fields start at 0x6D0.
-// Constructors: cFEStateNet(cUIEngine*, cUIState*) = cFEStateNet_cFEStateNet (unit fe/feasyncfile), default copy cFEStateNet_cFEStateNet1
-// (main/all_in_one_main); destructor cFEStateNet__cFEStateNet. Retail vtable _vt$11cFEStateNet = cFEStateNet_vtbl (32 slots; slots 24-31
+// Constructors: cFEStateNet(cUIEngine*, cUIState*) = cFEStateNet_cFEStateNet (unit fe/festatenet), default copy
+// cFEStateNet_cFEStateNet1
+// (fe/all_in_one_festate); destructor cFEStateNet__cFEStateNet. Retail vtable _vt$11cFEStateNet = cFEStateNet_vtbl (32
+// slots; slots 24-31
 // are its own virtuals: func_001DE868, cFEStateNet_validatePushState, cFEStateNet_pollPendingMessages, cFEStateNet_blinkPendingHints, func_001DE870, cFEStateNet_isProcessingEvents,
-// cFEStateNet_onNetEvent, cFEStateNet_publishPresence). Methods: fe/feasyncfile 0x1A8500-0x1ABED8, plus the out-of-line inlines
+// cFEStateNet_onNetEvent, cFEStateNet_publishPresence). Methods: fe/festatenet 0x1A8500-0x1ABED8, plus the out-of-line
+// inlines
 // cFEStateNet_onInputBegin/func_001DE868/func_001DE870/cFEStateNet_setLeavingOnline/cFEStateNet_setUserPopupOpen/cFEStateNet_isProcessingEvents in main/all_in_one_main.
 // EA source: probably d:/ssx/code/source/fe/festatenet.cpp (the preview's assert strings name its subclasses' files,
 // festatenetmessenger.cpp, festatenetlobby.cpp ..., not this one).

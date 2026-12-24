@@ -1,6 +1,6 @@
 // pc/framerate.cpp: the PS2's 30 fps locks (round M2; docs/port/FRAMERATE.md §7). Host build only.
 //
-// cGame::update (src/main/gameload.cpp) decides cAppMan::mLock30Fps once per tick: 1 with two views (split screen),
+// cGame::update (src/main/game.cpp) decides cAppMan::mLock30Fps once per tick: 1 with two views (split screen),
 // else when the world painter's value at view 0's camera is over 0.9 (render state 6, the SkyBox query's float,
 // cRenderStateMan_SkyBoxRotation(6), painted 1.0 inside the region, 0 elsewhere): the areas the level designers painted
 // as too heavy for 60 pictures per second, such as Metro City's tunnel and rooftops (race time 20 to 42 s).

@@ -5,10 +5,12 @@
 // cUIProgress: a progress bar (record type 0x19): a background object and a knob moved along it by value / number of
 // values. Size 0x88: cUIScreen_createObjectByStruct does operator new(0x88, "UIProgress") + the cUIThing ctor
 // cUIThing_cUIThing, zeroes 0x74..0x84, stores cUIProgress_vtbl (D_00494408) and adopts the two children the record names
-// (rec+0x20 -> mpObjBackground, rec+0x24 -> mpObjKnob). Default ctors cUIProgress_cUIProgress1 / cUIProgress_cUIProgress (ui/uivector).
+// (rec+0x20 -> mpObjBackground, rec+0x24 -> mpObjKnob). Default ctors cUIProgress_cUIProgress1 /
+// cUIProgress_cUIProgress (ui/all_in_one_ui).
 // Base: cUIThing (ui/uithing.h, 0x74) <- cListNode, written out flat below. EA source: d:/ssx/code/source/ui/
-// uiprogress.cpp (preview assert path); retail keeps its methods in ui/uimenu (cUIProgress__cUIProgress ..
-// cUIProgress_setValue) and its inline accessors in ui/uivector (cUIProgress_setBackgroundObject..cUIProgress_setNumValues).
+// uiprogress.cpp (preview assert path); retail keeps its methods in ui/uiprogress (cUIProgress__cUIProgress ..
+// cUIProgress_setValue) and its inline accessors in ui/all_in_one_ui
+// (cUIProgress_setBackgroundObject..cUIProgress_setNumValues).
 // Methods: vtable slots 0 ~cUIProgress, 9 setUIData, 16 render2D, 18 update, 21 getType; cUIProgress_setValue setValue(int).
 //
 // A real subclass of cUIThing (its own members FLAT), like main/game.h. Members: SSX On Tour's DWARF (class cUIProgress 0xA0; each member 0xC later there).

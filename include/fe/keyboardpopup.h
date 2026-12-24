@@ -9,7 +9,8 @@
 // cKeyboardPopup__cKeyboardPopup.
 //
 // Derives from cUIState (ui/uistate.h); its own members at their retail offsets. Evidence tags:
-//   [R] retail's constructors: cUIState(cUIEngine*, cUIState*) = cUIState_cUIState1 (ui/uiscreen.cpp), cKeyboardPopup_cKeyboardPopup,
+//   [R] retail's constructors: cUIState(cUIEngine*, cUIState*) = cUIState_cUIState1 (ui/uistate.cpp),
+//   cKeyboardPopup_cKeyboardPopup,
 //       the destructor, and the allocation size (0x444 at every site: fepopup, feasyncfile, festateriderbio, ...);
 //   [P] the July 2003 preview's inline accessors, carried to retail by tools/layout_xlate.py;
 //   [U] how matched retail code uses the field (UI object names are strings read from the retail ELF);

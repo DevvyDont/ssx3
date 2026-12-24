@@ -7,8 +7,9 @@
 // cancel of the race; each step is echoed to the front end as an online::Event on LobbyMan's mEventList. The host
 // (mIsHost) owns the state machine; the client mirrors it.
 // EA's source: d:/ssx/code/source/online/setupman.cpp (the July 2003 preview's assert strings, with "!mSetupMan" and
-// the allocation tag "cSetupMan" in the same function). Retail code: dirtysock/tagsunk 0x00264030..0x00265768, plus
-// the per-message handlers cSetupMan_handleCharPickEcho .. cSetupMan_handleBragUnlockMessage in bx/bxstringctor (see the methods file).
+// the allocation tag "cSetupMan" in the same function). Retail code: online/setupman 0x00264030..0x00265768, plus
+// the per-message handlers cSetupMan_handleCharPickEcho .. cSetupMan_handleBragUnlockMessage in
+// online/all_in_one_network (see the methods file).
 // One instance, cSetupMan_mSetupMan (EA: the static cSetupMan::mSetupMan, preview assert "!mSetupMan"): cSetupMan_createInstance creates
 // it, cSetupMan_destroyInstance destroys it. No On Tour counterpart (On Tour has no online code).
 //
@@ -21,7 +22,7 @@
 //
 // A FLAT layout, like main/game.h. Evidence tags:
 //   [R] the constructor cSetupMan::cSetupMan, the destructor cSetupMan::~cSetupMan, the allocation in cSetupMan_createInstance;
-//   [U] how retail code uses the field (src/dirtysock/tagsunk.cpp views sRingOwner_264138, sNetSession42B8,
+//   [U] how retail code uses the field (src/online/setupman.cpp views sRingOwner_264138, sNetSession42B8,
 //       sDsRecvQueue_00264A58, sDsSendQueue_00264B20 / _00264BE8, and the asm).
 // mState values (retail use): 1 start (ctor, dtor); 2 the host has a pick; 3 the peer confirmed; 4 / 5 this host
 // confirmed (5: both confirmed); 6..10 bragging-rights phase (7 rules being edited, 9 / 10 panels locked); 11 cancelled

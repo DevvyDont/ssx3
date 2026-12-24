@@ -7,7 +7,7 @@
 // the listener (an overlap list, refreshed when the listener moved 10 units) and asks cWorldTriggerManager to play the
 // volumes the listener is in (TriggerWorldAudio -> TriggerGridAudioNode -> cWorldTriggerManager_HandleTrigger).
 // One instance per track: cGame::WorldSound (+0x4C). EA's source: d:/ssx/code/source/sound/icepick/worldsound.cpp
-// and worldsound.h (preview assert paths); retail keeps the methods in sound/icepick/worldtriggermanager
+// and worldsound.h (preview assert paths); retail keeps the methods in sound/icepick/worldsound
 // (0x002B6AA0 ctor .. 0x002B82B8 CalculateVolume).
 //
 // Size 0x250: [R] cGame_loadTrack allocates cMemMan_alloc(0x250, "cWorldSound") and runs

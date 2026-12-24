@@ -7,9 +7,9 @@
 // (reset + setSection) once a pending sky swap is triggered. cGame_load creates the only instance (cGame::SkyBox,
 // main/game.h +0x14; cGame_getSkyBox returns it).
 // EA's source path is not in the preview's assert strings; On Tour compiles it in object/all_in_one_object.cpp, and
-// retail keeps its methods in splat unit object/modifierblock (0x00353AC0 ctor .. 0x00353D98 reset), hence object/.
+// retail keeps its methods in splat unit object/skybox (0x00353AC0 ctor .. 0x00353D98 reset), hence object/.
 //
-// Size 0x18: [R] cGame_load does cMemMan_alloc(0x18, "SkyBox") + cSkyBox_cSkyBox (src/main/gameload.cpp); the ctor
+// Size 0x18: [R] cGame_load does cMemMan_alloc(0x18, "SkyBox") + cSkyBox_cSkyBox (src/main/game.cpp); the ctor
 // writes 0x4-0x14. On Tour: 0x14 (its cObjNode is 0xC, 4 bytes smaller; m_iSectionID 0xC, m_pInstanceSky 0x10).
 // Base cObjNode (object/objnode.h; retail 0x10: unk_00, Next, Prev, vptr).
 // The ctor inlines cObjNode() (zeroes Next/Prev) and stores cSkyBox_vtbl (0x0048F008, 13 cObjNode

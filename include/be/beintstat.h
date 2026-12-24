@@ -12,7 +12,7 @@
 // bIsActive = 0, vtable cBEStatInterface_vtbl, then a virtual call of slot 2, discard) into cBEStatInterface::instance
 // (retail cBEStatInterface_instance, D_004A11C4); the rest of the game reaches it as cBE_getInterface(cBE_getBE(), 3).
 // EA's source: d:/ssx/code/source/be/beintstat.cpp (preview assert string); in retail getThis ... getEdgingAttrib sit
-// in the be/beintplayer unit (0x147F78-0x148F4F), getCollisionAttrib ... shouldCelebrateTrick in be/beintstat, and
+// in the be/beintstat unit (0x147F78-0x148F4F), getCollisionAttrib ... shouldCelebrateTrick in be/beintstat, and
 // purgeInterface / setStatActive / the constructor in be/bedbreward.
 //
 // Size 0x10 [R] (the allocation; the July 2003 preview's getThis allocates 0x10 too). [O] On Tour's cBEStatInterface

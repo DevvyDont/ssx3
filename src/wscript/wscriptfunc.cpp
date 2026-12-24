@@ -7088,7 +7088,8 @@ CHECK_SIZE(tUpdateDisplayHeightData, 0x8);
 extern tUpdateDisplayHeightData sUpdateDisplayHeightDefaults __asm__("UpdateDisplayHeightFunc_init");
 extern int UpdateDisplayHeightFunc_initFlag;
 extern int UpdateDisplayHeightFunc_types[2];
-// Inline accessor of the script manager, cWScriptMan_TheWScriptMan (wscript/wscriptman cWScriptMan_getTheWScriptMan is
+// Inline accessor of the script manager, cWScriptMan_TheWScriptMan (wscript/all_in_one_wscript
+// cWScriptMan_getTheWScriptMan is
 // its
 // out-of-line copy). Calling it at each use gives the shared copy of the pointer the target keeps (lw; move) instead of
 // one cached local.

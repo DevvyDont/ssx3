@@ -3,7 +3,7 @@
 #pragma interface
 
 // cFEStateNetNews: the online server-news state ("NetNews"), a cFEStateNet (fe/festatenet.h). Its methods are in the
-// splat units fe/feasyncfile (both ctors, onCreateScreen ..) and fe/fepopupmisc (the destructor, onLoseTransition).
+// splat units fe/festatenetnews (both ctors, onCreateScreen ..) and fe/fepopupmisc (the destructor, onLoseTransition).
 //
 // No members of its own: [R] every creator allocates 0x6D0 bytes (cMemMan_alloc(1744, "cFEStateNetNews")),
 // cFEStateNet's size. The vptr (cUIState's, at 0x008) is cFEStateNetNews_vtbl, stored by both ctors and the destructor;

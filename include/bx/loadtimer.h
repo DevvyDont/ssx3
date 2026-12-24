@@ -1,7 +1,7 @@
 #ifndef BX_LOADTIMER_H
 #define BX_LOADTIMER_H
 
-// cLoadTimer: the load-progress timer (cAppMan::LoadTimer, bx/appman): the shown and target percentages, load time,
+// cLoadTimer: the load-progress timer (cAppMan::LoadTimer, bx/loadtimer): the shown and target percentages, load time,
 // target tick and the offset / scale / decay of the bar. Methods: startload, setnextpercent, update, endload.
 //
 // Size 0x20 (On Tour's; it fills cAppMan 0x38-0x57, whose LoadState follows at 0x58). A FLAT layout, like main/game.h:

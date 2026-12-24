@@ -3,7 +3,7 @@
 #pragma interface
 
 // cFEStateRelogin: the "reconnecting" screen, a cFEStateLogin (fe/festatelogin.h) that logs in again after the lobby
-// connection dropped and returns to the online main menu. Its methods are in the splat units fe/festatetrophyroom (the
+// connection dropped and returns to the online main menu. Its methods are in the splat units fe/festaterelogin (the
 // engine ctor, onCreateScreen, the net and popup handlers) and fe/fepopupmisc (the no-argument ctor, the destructor,
 // onLoseTransition).
 //

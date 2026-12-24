@@ -5,7 +5,7 @@
 // cWorldSphere: a world-intersection query shaped as a sphere (centre + radius), a cWorldIntersectType. The Nash
 // grid's terrain/static-object intersectors call its virtuals (Transform into a model's space, IsTriInt,
 // IsSphTreeInt, IsBoxInt, ...); tAvalancheNode_calculate builds one on the stack. EA's source:
-// d:/ssx/code/source/intersect/worldsphere.cpp (preview asserts); retail methods are in the intersect/riderspheretree
+// d:/ssx/code/source/intersect/worldsphere.cpp (preview asserts); retail methods are in the intersect/worldsphere
 // splat unit (0x32FB48..0x3303F0) plus GetIdealParam in intersect/worldsphtree (0x340A18).
 // Vtable cWorldSphere_vtbl (0x0048E650, 9 slots: Transform, UnTransform, GetIdealParam, IsTriInt, Is2SidedTriInt,
 // IsSphTreeInt, IsBoxInt, cWorldIntersectType_IntersectSubPatch__FPv, IsInBoxTransformed; no destructor slot), stored
@@ -18,7 +18,7 @@
 // overrides take the base's On Tour signatures). Evidence tags:
 //   [R] retail constructor cWorldSphere_cWorldSphere (stores 0x0, 0x4, 0x8, 0x20, 0x30, 0x40, the vptr 0x50, 0x60,
 //       0x70, 0x80, 0x90);
-//   [U] how retail code uses the field (src/intersect/riderspheretree.cpp, the retail asm; cWorldIntersectType's own
+//   [U] how retail code uses the field (src/intersect/worldinttypes.cpp, the retail asm; cWorldIntersectType's own
 //       methods cWorldIntersectType_IsMeshInt / _IsPatchInt for the base);
 //   [O] SSX On Tour's DWARF (class cWorldIntersectType 0x60, class cWorldSphere 0xA0). On Tour's bools are 1 byte
 //       (isTransformed 0x4, useRejectNormal 0x5); retail's are words (0x4, 0x8). Every other offset equals retail's.

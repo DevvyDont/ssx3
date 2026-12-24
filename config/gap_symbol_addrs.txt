@@ -168,7 +168,7 @@ lbl_00128598 = 0x00128598; //type:label
 lbl_001285EC = 0x001285EC; //type:label
 lbl_00128630 = 0x00128630; //type:label
 
-// --- src/ai/ai.cpp ---
+// --- src/ai/control/wipeoutcontrol.cpp ---
 lbl_0012CCC0 = 0x0012CCC0; //type:label
 lbl_0012CCD0 = 0x0012CCD0; //type:label
 lbl_0012CCE0 = 0x0012CCE0; //type:label
@@ -313,7 +313,7 @@ lbl_00148290 = 0x00148290; //type:label
 
 // --- src/be/beintstat.cpp ---
 
-// --- src/be/belibrary.cpp ---
+// --- src/be/beintbolt.cpp ---
 lbl_0014B724 = 0x0014B724; //type:label
 lbl_0014B730 = 0x0014B730; //type:label
 lbl_0014B73C = 0x0014B73C; //type:label
@@ -344,7 +344,7 @@ lbl_0014F0A4 = 0x0014F0A4; //type:label
 
 // --- src/be/beintoption.cpp ---
 
-// --- src/be/beintbagt.cpp ---
+// --- src/be/beintecon.cpp ---
 lbl_001505A8 = 0x001505A8; //type:label
 lbl_001505EC = 0x001505EC; //type:label
 lbl_00150600 = 0x00150600; //type:label
@@ -522,7 +522,7 @@ lbl_0015AFE0 = 0x0015AFE0; //type:label
 
 // --- src/camera/cameracontroller.cpp ---
 
-// --- src/camera/cameraalgorithms.cpp ---
+// --- src/camera/cameracontroller.cpp ---
 lbl_0015D0F0 = 0x0015D0F0; //type:label
 lbl_0015D1A0 = 0x0015D1A0; //type:label
 lbl_0015D23C = 0x0015D23C; //type:label
@@ -553,7 +553,7 @@ lbl_0015D5D4 = 0x0015D5D4; //type:label
 lbl_0015D5F8 = 0x0015D5F8; //type:label
 lbl_0015D628 = 0x0015D628; //type:label
 
-// --- src/camera/camera.cpp ---
+// --- src/camera/all_in_one_camera.cpp ---
 func_00168298__FPv = 0x00168298; //type:func
 
 // --- src/camera/script/scriptcontroller.cpp ---
@@ -562,7 +562,7 @@ func_00168298__FPv = 0x00168298; //type:func
 
 // --- src/camera/trigger/cameratriggervolumes.cpp ---
 
-// --- src/camera/trigger/triggeralgorithms.cpp ---
+// --- src/camera/trigger/cameratriggerman.cpp ---
 
 // --- src/camera/trigger/cameratriggerman.cpp ---
 lbl_0016E328 = 0x0016E328; //type:label
@@ -634,7 +634,7 @@ lbl_0016E530 = 0x0016E530; //type:label
 lbl_0016E538 = 0x0016E538; //type:label
 lbl_0016E540 = 0x0016E540; //type:label
 
-// --- src/camera/trigger/cameratriggerfactory.cpp ---
+// --- src/camera/trigger/all_in_one_trigger.cpp ---
 func_00175A20 = 0x00175A20; //type:func
 func_00176A28__FPv = 0x00176A28; //type:func
 func_00176A48__FPv = 0x00176A48; //type:func
@@ -651,7 +651,7 @@ lbl_0017A1C0 = 0x0017A1C0; //type:label
 lbl_0017A1C8 = 0x0017A1C8; //type:label
 lbl_0017A1E0 = 0x0017A1E0; //type:label
 
-// --- src/main/loadscreens.cpp ---
+// --- src/fe/debugfe.cpp ---
 lbl_0017B734 = 0x0017B734; //type:label
 lbl_0017BA30 = 0x0017BA30; //type:label
 lbl_0017BC60 = 0x0017BC60; //type:label
@@ -753,7 +753,7 @@ lbl_00181BA4 = 0x00181BA4; //type:label
 
 // --- src/fe/festateriderbio.cpp ---
 
-// --- src/wscript/wscriptmission.cpp ---
+// --- src/fe/festateubertrick.cpp ---
 lbl_001841B0 = 0x001841B0; //type:label
 lbl_001841B8 = 0x001841B8; //type:label
 lbl_001841C0 = 0x001841C0; //type:label
@@ -762,7 +762,7 @@ lbl_001841D4 = 0x001841D4; //type:label
 lbl_001841D8 = 0x001841D8; //type:label
 lbl_001841DC = 0x001841DC; //type:label
 
-// --- src/fe/festatestore.cpp ---
+// --- src/fe/festateubertrick.cpp ---
 lbl_001852BC = 0x001852BC; //type:label
 lbl_00185558 = 0x00185558; //type:label
 lbl_00185654 = 0x00185654; //type:label
@@ -832,7 +832,7 @@ lbl_00192338 = 0x00192338; //type:label
 lbl_0019234C = 0x0019234C; //type:label
 lbl_00192360 = 0x00192360; //type:label
 
-// --- src/fe/festatebigradio.cpp ---
+// --- src/fe/festateruleselect.cpp ---
 lbl_00192E60 = 0x00192E60; //type:label
 lbl_00192E6C = 0x00192E6C; //type:label
 lbl_00192E78 = 0x00192E78; //type:label
@@ -875,7 +875,7 @@ lbl_00194404 = 0x00194404; //type:label
 
 // --- src/fe/festatetransition.cpp ---
 
-// --- src/fe/ovstates.cpp ---
+// --- src/fe/festatemainmenu.cpp ---
 lbl_00194F54 = 0x00194F54; //type:label
 lbl_00194F68 = 0x00194F68; //type:label
 lbl_00194F88 = 0x00194F88; //type:label
@@ -898,7 +898,7 @@ lbl_00196A1C = 0x00196A1C; //type:label
 
 // --- src/fe/messagecenter.cpp ---
 
-// --- src/fe/festatecharequipdetail.cpp ---
+// --- src/fe/festatecharequip.cpp ---
 lbl_001990B0 = 0x001990B0; //type:label
 lbl_001990B8 = 0x001990B8; //type:label
 lbl_001990C0 = 0x001990C0; //type:label
@@ -913,7 +913,7 @@ lbl_0019A060 = 0x0019A060; //type:label
 lbl_0019A07C = 0x0019A07C; //type:label
 lbl_0019A084 = 0x0019A084; //type:label
 
-// --- src/fe/feridermanager.cpp ---
+// --- src/fe/ferider.cpp ---
 lbl_0019EB2C = 0x0019EB2C; //type:label
 lbl_0019EB34 = 0x0019EB34; //type:label
 lbl_0019EB3C = 0x0019EB3C; //type:label
@@ -937,7 +937,7 @@ lbl_0019EFE4 = 0x0019EFE4; //type:label
 
 // --- src/fe/feflowstate.cpp ---
 
-// --- src/fe/fereal.cpp ---
+// --- src/fe/fecustom.cpp ---
 lbl_001A0884 = 0x001A0884; //type:label
 lbl_001A08F8 = 0x001A08F8; //type:label
 lbl_001A0934 = 0x001A0934; //type:label
@@ -1029,7 +1029,7 @@ lbl_001A302C = 0x001A302C; //type:label
 
 // --- src/fe/ovstatemission.cpp ---
 
-// --- src/fe/feasyncfile.cpp ---
+// --- src/fe/festatenetmessenger.cpp ---
 lbl_001A438C = 0x001A438C; //type:label
 lbl_001A43B4 = 0x001A43B4; //type:label
 lbl_001A4428 = 0x001A4428; //type:label
@@ -1405,11 +1405,11 @@ lbl_001D1E38 = 0x001D1E38; //type:label
 lbl_001D1E44 = 0x001D1E44; //type:label
 lbl_001D1F00 = 0x001D1F00; //type:label
 
-// --- src/fe/ovstatelodge.cpp ---
+// --- src/fe/festaterewards.cpp ---
 
 // --- src/fe/festatetrophyroom.cpp ---
 
-// --- src/fe/fememcardcallbacks.cpp ---
+// --- src/fe/fememcard.cpp ---
 lbl_001D8778 = 0x001D8778; //type:label
 lbl_001D8798 = 0x001D8798; //type:label
 lbl_001D87DC = 0x001D87DC; //type:label
@@ -1438,7 +1438,7 @@ lbl_001D8F90 = 0x001D8F90; //type:label
 
 // --- src/fe/festatenethelppopup.cpp ---
 
-// --- src/fe/fepopupmisc.cpp ---
+// --- src/fe/all_in_one_festate.cpp ---
 func_001E12B0__FPv = 0x001E12B0; //type:func
 func_001E12D0__FPv = 0x001E12D0; //type:func
 func_001E1548__FPv = 0x001E1548; //type:func
@@ -1552,14 +1552,14 @@ lbl_001EFAC0 = 0x001EFAC0; //type:label
 
 // --- src/fe/festatebuyattrib.cpp ---
 
-// --- src/fe/ovstateenterlodge.cpp ---
+// --- src/fe/ovstatetoptimes.cpp ---
 lbl_001F7AF0 = 0x001F7AF0; //type:label
 lbl_001F7B00 = 0x001F7B00; //type:label
 lbl_001F7B10 = 0x001F7B10; //type:label
 lbl_001F7B20 = 0x001F7B20; //type:label
 lbl_001F7B54 = 0x001F7B54; //type:label
 
-// --- src/fe/ovtemplatepausemenu.cpp ---
+// --- src/fe/ovstatepause.cpp ---
 lbl_001F8994 = 0x001F8994; //type:label
 lbl_001F8A6C = 0x001F8A6C; //type:label
 lbl_001F8AE4 = 0x001F8AE4; //type:label
@@ -1578,7 +1578,7 @@ lbl_001F8C88 = 0x001F8C88; //type:label
 lbl_001F8D54 = 0x001F8D54; //type:label
 lbl_001F8DD0 = 0x001F8DD0; //type:label
 
-// --- src/fe/ovstatepause.cpp ---
+// --- src/fe/ovstatepreevent.cpp ---
 lbl_001FD1C8 = 0x001FD1C8; //type:label
 lbl_001FD1D8 = 0x001FD1D8; //type:label
 lbl_001FD1E8 = 0x001FD1E8; //type:label
@@ -1624,7 +1624,7 @@ lbl_00208DD8 = 0x00208DD8; //type:label
 lbl_00208EC8 = 0x00208EC8; //type:label
 lbl_00208EE0 = 0x00208EE0; //type:label
 
-// --- src/fe/ovtemplatedialog.cpp ---
+// --- src/fe/ovstates.cpp ---
 lbl_0020CD78 = 0x0020CD78; //type:label
 lbl_0020CDA4 = 0x0020CDA4; //type:label
 lbl_0020CDCC = 0x0020CDCC; //type:label
@@ -1727,7 +1727,7 @@ func_00225DE8 = 0x00225DE8; //type:func
 func_002267F0__FPv = 0x002267F0; //type:func
 func_00226810__FPv = 0x00226810; //type:func
 
-// --- src/main/ssxapp.cpp ---
+// --- src/main/frustum.cpp ---
 func_00229F80__FPv = 0x00229F80; //type:func
 lbl_0022A0D0 = 0x0022A0D0; //type:label
 lbl_0022A0F8 = 0x0022A0F8; //type:label
@@ -1739,7 +1739,7 @@ lbl_0022A30C = 0x0022A30C; //type:label
 lbl_0022A334 = 0x0022A334; //type:label
 lbl_0022A358 = 0x0022A358; //type:label
 
-// --- src/main/game.cpp ---
+// --- src/main/sectionman.cpp ---
 lbl_0022D430 = 0x0022D430; //type:label
 lbl_0022D444 = 0x0022D444; //type:label
 lbl_0022D45C = 0x0022D45C; //type:label
@@ -1783,9 +1783,9 @@ lbl_0022E1D4 = 0x0022E1D4; //type:label
 lbl_0022E1E8 = 0x0022E1E8; //type:label
 lbl_0022E1FC = 0x0022E1FC; //type:label
 
-// --- src/main/gamerender.cpp ---
+// --- src/main/game.cpp ---
 
-// --- src/main/gameload.cpp ---
+// --- src/main/game.cpp ---
 lbl_00230FFC = 0x00230FFC; //type:label
 lbl_00231004 = 0x00231004; //type:label
 lbl_0023100C = 0x0023100C; //type:label
@@ -1853,9 +1853,9 @@ lbl_00231808 = 0x00231808; //type:label
 lbl_00231814 = 0x00231814; //type:label
 lbl_00231824 = 0x00231824; //type:label
 
-// --- src/main/loadscreens_prestart.cpp ---
+// --- src/main/loadscreens.cpp ---
 
-// --- src/fe/festateloadscreen.cpp ---
+// --- src/main/gamestate.cpp ---
 lbl_00234478 = 0x00234478; //type:label
 lbl_00234494 = 0x00234494; //type:label
 lbl_002345C4 = 0x002345C4; //type:label
@@ -1888,7 +1888,7 @@ lbl_00238284 = 0x00238284; //type:label
 lbl_0023828C = 0x0023828C; //type:label
 func_0023B0A8 = 0x0023B0A8; //type:func
 
-// --- src/movie/movieplayer.cpp ---
+// --- src/main/memcard.cpp ---
 lbl_0023CF84 = 0x0023CF84; //type:label
 lbl_0023CFAC = 0x0023CFAC; //type:label
 lbl_0023CFC4 = 0x0023CFC4; //type:label
@@ -1994,12 +1994,12 @@ lbl_00241F0C = 0x00241F0C; //type:label
 lbl_00241F54 = 0x00241F54; //type:label
 lbl_00241F90 = 0x00241F90; //type:label
 
-// --- src/main/streampause.cpp ---
+// --- src/main/all_in_one_main.cpp ---
 func_00242EB8 = 0x00242EB8; //type:func
 
-// --- src/main/ssxappdtor.cpp ---
+// --- src/main/all_in_one_main.cpp ---
 
-// --- src/fe/festateloadhint.cpp ---
+// --- src/main/all_in_one_main.cpp ---
 lbl_00246408 = 0x00246408; //type:label
 lbl_00246418 = 0x00246418; //type:label
 lbl_00246428 = 0x00246428; //type:label
@@ -2024,19 +2024,19 @@ lbl_002469A4 = 0x002469A4; //type:label
 func_00247E20__FPv = 0x00247E20; //type:func
 func_00247E40__FPv = 0x00247E40; //type:func
 
-// --- src/main/debugmenu.cpp ---
+// --- src/main/visualeffectsmenu.cpp ---
 func_002501A8__FPv = 0x002501A8; //type:func
 func_002501C8__FPv = 0x002501C8; //type:func
 func_00251690__FPv = 0x00251690; //type:func
 func_002516B0__FPv = 0x002516B0; //type:func
 
-// --- src/mem/memstd.cpp ---
+// --- src/movie/movieplayer.cpp ---
 func_00253B58 = 0x00253B58; //type:func
 func_00254330__FPv = 0x00254330; //type:func
 func_00254E60 = 0x00254E60; //type:func
 func_002557C0__FPv = 0x002557C0; //type:func
 
-// --- src/dirtysock/tagsunk.cpp ---
+// --- src/online/lobbyman.cpp ---
 func_00259390__FPv = 0x00259390; //type:func
 func_0025FC20__FPv = 0x0025FC20; //type:func
 func_00263338 = 0x00263338; //type:func
@@ -2086,26 +2086,26 @@ func_00268720 = 0x00268720; //type:func
 func_00268790 = 0x00268790; //type:func
 func_002687C0 = 0x002687C0; //type:func
 
-// --- src/bx/bxstringctor.cpp ---
+// --- src/online/all_in_one_network.cpp ---
 func_00268CC0 = 0x00268CC0; //type:func
 func_00268EC8 = 0x00268EC8; //type:func
 func_00269DC0 = 0x00269DC0; //type:func
 func_00269E40 = 0x00269E40; //type:func
 func_00269EA0__FPv = 0x00269EA0; //type:func
 
-// --- src/path/pathsys.cpp ---
+// --- src/path/all_in_one_path.cpp ---
 func_0026BAE8 = 0x0026BAE8; //type:func
 func_0026C410__FPv = 0x0026C410; //type:func
 func_0026C418__FPv = 0x0026C418; //type:func
 func_0026C438__FPv = 0x0026C438; //type:func
 
-// --- src/replay/playbackman.cpp ---
+// --- src/replay/replaycache.cpp ---
 lbl_0026D1D0 = 0x0026D1D0; //type:label
 lbl_0026D204 = 0x0026D204; //type:label
 lbl_0026D20C = 0x0026D20C; //type:label
 lbl_0026D218 = 0x0026D218; //type:label
 
-// --- src/replay/replay.cpp ---
+// --- src/replay/frame.cpp ---
 lbl_0026DF20 = 0x0026DF20; //type:label
 lbl_0026DF50 = 0x0026DF50; //type:label
 lbl_0026DF80 = 0x0026DF80; //type:label
@@ -2129,7 +2129,7 @@ lbl_0026E2B0 = 0x0026E2B0; //type:label
 lbl_0026E2E0 = 0x0026E2E0; //type:label
 lbl_0026E328 = 0x0026E328; //type:label
 
-// --- src/replay/frameptr.cpp ---
+// --- src/replay/replay.cpp ---
 lbl_0026F538 = 0x0026F538; //type:label
 lbl_0026F54C = 0x0026F54C; //type:label
 lbl_0026F57C = 0x0026F57C; //type:label
@@ -2148,7 +2148,7 @@ lbl_0026FFC8 = 0x0026FFC8; //type:label
 lbl_0026FFE8 = 0x0026FFE8; //type:label
 lbl_0027001C = 0x0027001C; //type:label
 
-// --- src/replay/replaycache.cpp ---
+// --- src/replay/replay.cpp ---
 lbl_002702B0 = 0x002702B0; //type:label
 lbl_002702D4 = 0x002702D4; //type:label
 lbl_002702E8 = 0x002702E8; //type:label
@@ -2253,7 +2253,7 @@ lbl_002892CC = 0x002892CC; //type:label
 
 // --- src/sound/asyncsys.cpp ---
 
-// --- src/sound/bankmanager.cpp ---
+// --- src/sound/ssxMusic.cpp ---
 lbl_0028CE98 = 0x0028CE98; //type:label
 lbl_0028CEA0 = 0x0028CEA0; //type:label
 lbl_0028CEA8 = 0x0028CEA8; //type:label
@@ -2276,7 +2276,7 @@ lbl_0028F1B8 = 0x0028F1B8; //type:label
 lbl_0028F1C0 = 0x0028F1C0; //type:label
 lbl_0028F1C8 = 0x0028F1C8; //type:label
 
-// --- src/sound/soundsys.cpp ---
+// --- src/sound/ssxSFX.cpp ---
 lbl_00291768 = 0x00291768; //type:label
 lbl_00291770 = 0x00291770; //type:label
 lbl_00291778 = 0x00291778; //type:label
@@ -2382,14 +2382,14 @@ lbl_002A369C = 0x002A369C; //type:label
 lbl_002A36A4 = 0x002A36A4; //type:label
 lbl_002A36AC = 0x002A36AC; //type:label
 
-// --- src/sound/ps2soundman.cpp ---
+// --- src/sound/sndplayopts.cpp ---
 
 // --- src/sound/streamsys.cpp ---
 
-// --- src/sound/bankmonitor.cpp ---
+// --- src/sound/musicsys.cpp ---
 func_002B4060__FPv = 0x002B4060; //type:func
 
-// --- src/sound/icepick/worldtriggermanager.cpp ---
+// --- src/sound/icepick/worldsound.cpp ---
 func_002B6B50 = 0x002B6B50; //type:func
 lbl_002B82E4 = 0x002B82E4; //type:label
 lbl_002B82EC = 0x002B82EC; //type:label
@@ -2398,7 +2398,7 @@ lbl_002B8328 = 0x002B8328; //type:label
 lbl_002B8358 = 0x002B8358; //type:label
 lbl_002B836C = 0x002B836C; //type:label
 
-// --- src/worldpainter/worldpainterqueryctor.cpp ---
+// --- src/worldpainter/worldpainterquery.cpp ---
 lbl_002C0470 = 0x002C0470; //type:label
 lbl_002C0498 = 0x002C0498; //type:label
 lbl_002C04C0 = 0x002C04C0; //type:label
@@ -2414,11 +2414,11 @@ lbl_002C0628 = 0x002C0628; //type:label
 lbl_002C0650 = 0x002C0650; //type:label
 lbl_002C0678 = 0x002C0678; //type:label
 
-// --- src/worldpainter/worldpaintermanquery.cpp ---
+// --- src/worldpainter/worldpainterquery.cpp ---
 func_002C0B70 = 0x002C0B70; //type:func
 func_002C1688__FPv = 0x002C1688; //type:func
 
-// --- src/worldpainter/quadtree.cpp ---
+// --- src/util/bxps2memcard.cpp ---
 func_002C2F18 = 0x002C2F18; //type:func
 lbl_002C490C = 0x002C490C; //type:label
 lbl_002C4980 = 0x002C4980; //type:label
@@ -2492,7 +2492,7 @@ lbl_002C6070 = 0x002C6070; //type:label
 lbl_002C6074 = 0x002C6074; //type:label
 lbl_002C60F8 = 0x002C60F8; //type:label
 
-// --- src/util/statemachine.cpp ---
+// --- src/util/consoleconfig.cpp ---
 lbl_002C7500 = 0x002C7500; //type:label
 lbl_002C7508 = 0x002C7508; //type:label
 lbl_002C7514 = 0x002C7514; //type:label
@@ -2521,7 +2521,7 @@ lbl_002CC1C4 = 0x002CC1C4; //type:label
 
 // --- src/visualfx/boardsparkfx.cpp ---
 
-// --- src/visualfx/boardwakefx.cpp ---
+// --- src/visualfx/dynamicsprayfx.cpp ---
 func_002E02B8 = 0x002E02B8; //type:func
 
 // --- src/visualfx/boardtrailfx.cpp ---
@@ -2623,7 +2623,7 @@ func_0030D498__FPv = 0x0030D498; //type:func
 func_0030ECD8 = 0x0030ECD8; //type:func
 func_0030F2B0 = 0x0030F2B0; //type:func
 
-// --- src/animation/rideranimbase.cpp ---
+// --- src/animation/dcmpmain.cpp ---
 lbl_00312D4C = 0x00312D4C; //type:label
 lbl_00312D54 = 0x00312D54; //type:label
 lbl_00312D60 = 0x00312D60; //type:label
@@ -2654,7 +2654,7 @@ lbl_00313434 = 0x00313434; //type:label
 
 // --- src/animation/mdfarchive.cpp ---
 
-// --- src/animation/gameanimmap.cpp ---
+// --- src/animation/all_in_one_animation.cpp ---
 func_003150F8 = 0x003150F8; //type:func
 func_00315A00__FPv = 0x00315A00; //type:func
 func_00315A20 = 0x00315A20; //type:func
@@ -2672,13 +2672,13 @@ func_00316878__FPv = 0x00316878; //type:func
 func_00319D10__FPv = 0x00319D10; //type:func
 func_00319D18__FPv = 0x00319D18; //type:func
 
-// --- src/bx/ps2main.cpp ---
+// --- src/bx/math3d.cpp ---
 func_0031C128 = 0x0031C128; //type:func
 func_0031C228 = 0x0031C228; //type:func
 
 // --- gap 0x0031D5A8-0x0031D660 (no owning cpp segment) ---
 
-// --- src/bx/cubicspline.cpp ---
+// --- src/bx/dlmalloc.cpp ---
 lbl_0031FE80 = 0x0031FE80; //type:label
 lbl_0031FECC = 0x0031FECC; //type:label
 lbl_0031FED8 = 0x0031FED8; //type:label
@@ -2686,11 +2686,11 @@ lbl_0031FEE4 = 0x0031FEE4; //type:label
 lbl_0031FEF0 = 0x0031FEF0; //type:label
 lbl_0031FF04 = 0x0031FF04; //type:label
 
-// --- src/bx/execman.cpp ---
+// --- src/bx/all_in_one_bx.cpp ---
 func_00320B28__FPv = 0x00320B28; //type:func
 func_00320B48__FPv = 0x00320B48; //type:func
 
-// --- src/input/inputmap.cpp ---
+// --- src/input/inputparse.cpp ---
 lbl_0032167C = 0x0032167C; //type:label
 lbl_00321684 = 0x00321684; //type:label
 lbl_003216A4 = 0x003216A4; //type:label
@@ -2827,11 +2827,11 @@ lbl_003271D8 = 0x003271D8; //type:label
 
 // --- src/intersect/riderspheretree.cpp ---
 
-// --- src/intersect/worldsphtree.cpp ---
+// --- src/intersect/all_in_one_intersect.cpp ---
 func_003400D8 = 0x003400D8; //type:func
 func_00341368__FPv = 0x00341368; //type:func
 
-// --- src/object/debouncenode.cpp ---
+// --- src/object/crowdman3d.cpp ---
 func_00343C60 = 0x00343C60; //type:func
 func_00344898 = 0x00344898; //type:func
 
@@ -2851,9 +2851,9 @@ func_00344898 = 0x00344898; //type:func
 
 // --- src/object/instancenode.cpp ---
 
-// --- src/object/deadfadenode.cpp ---
+// --- src/object/instancenode.cpp ---
 
-// --- src/wscript/wscriptcompile.cpp ---
+// --- src/object/instancenode.cpp ---
 
 // --- src/object/instanceman.cpp ---
 
@@ -2871,7 +2871,7 @@ func_00344898 = 0x00344898; //type:func
 
 // --- src/object/splinemodifier.cpp ---
 
-// --- src/object/railmodifier.cpp ---
+// --- src/object/rigidbody.cpp ---
 func_0035D908 = 0x0035D908; //type:func
 func_00361E10__FPv = 0x00361E10; //type:func
 func_00361F90__FPv = 0x00361F90; //type:func
@@ -2908,7 +2908,7 @@ lbl_003658D4 = 0x003658D4; //type:label
 lbl_00365D7C = 0x00365D7C; //type:label
 lbl_00365E20 = 0x00365E20; //type:label
 
-// --- src/render/ps2graphicsman.cpp ---
+// --- src/render/bxps2tex.cpp ---
 func_003673D0__FPv = 0x003673D0; //type:func
 lbl_0036751C = 0x0036751C; //type:label
 lbl_00367524 = 0x00367524; //type:label
@@ -2957,11 +2957,11 @@ lbl_00368F28 = 0x00368F28; //type:label
 lbl_00368F34 = 0x00368F34; //type:label
 lbl_00368F40 = 0x00368F40; //type:label
 
-// --- src/render/graphicsman.cpp ---
+// --- src/render/ps2glow.cpp ---
 func_0036A428 = 0x0036A428; //type:func
 func_0036B158 = 0x0036B158; //type:func
 
-// --- src/render/particle.cpp ---
+// --- src/render/dmautil.cpp ---
 lbl_00372144 = 0x00372144; //type:label
 lbl_00372154 = 0x00372154; //type:label
 lbl_00372178 = 0x00372178; //type:label
@@ -3013,14 +3013,14 @@ lbl_0038A9A4 = 0x0038A9A4; //type:label
 
 // --- src/render/irradiance.cpp ---
 
-// --- src/render/ps2lightman.cpp ---
+// --- src/render/lightman.cpp ---
 
 // --- src/render/ps2bezierman.cpp ---
 
-// --- src/render/bezierman.cpp ---
+// --- src/render/ps2bezierman.cpp ---
 func_0038D660__FPv = 0x0038D660; //type:func
 
-// --- src/render/lightman.cpp ---
+// --- src/render/ps2scratchpad.cpp ---
 lbl_0038F344 = 0x0038F344; //type:label
 lbl_0038F34C = 0x0038F34C; //type:label
 lbl_0038F354 = 0x0038F354; //type:label
@@ -3035,7 +3035,7 @@ lbl_0038F3C0 = 0x0038F3C0; //type:label
 lbl_0038F3C8 = 0x0038F3C8; //type:label
 func_003905E8 = 0x003905E8; //type:func
 
-// --- src/render/font.cpp ---
+// --- src/render/ps2dmabuffer.cpp ---
 lbl_00392EDC = 0x00392EDC; //type:label
 lbl_00392EE4 = 0x00392EE4; //type:label
 lbl_00392EEC = 0x00392EEC; //type:label
@@ -3054,7 +3054,7 @@ func_00397118__FPv = 0x00397118; //type:func
 
 // --- src/ui/uianimation.cpp ---
 
-// --- src/util/list.cpp ---
+// --- src/ui/uidef.cpp ---
 
 // --- src/ui/uiengine.cpp ---
 
@@ -3089,7 +3089,7 @@ lbl_0039D63C = 0x0039D63C; //type:label
 lbl_0039D6E4 = 0x0039D6E4; //type:label
 lbl_0039D730 = 0x0039D730; //type:label
 
-// --- src/ui/uistate.cpp ---
+// --- src/ui/uistatestack.cpp ---
 lbl_0039ED4C = 0x0039ED4C; //type:label
 lbl_0039EDC8 = 0x0039EDC8; //type:label
 lbl_0039EE14 = 0x0039EE14; //type:label
@@ -3237,7 +3237,7 @@ lbl_003ABDE8 = 0x003ABDE8; //type:label
 lbl_003ABE08 = 0x003ABE08; //type:label
 lbl_003ABE10 = 0x003ABE10; //type:label
 
-// --- src/world/wscriptcache.cpp ---
+// --- src/world/all_in_one_world.cpp ---
 func_003AD290 = 0x003AD290; //type:func
 func_003ADDA0__FPv = 0x003ADDA0; //type:func
 lbl_003AFB14 = 0x003AFB14; //type:label
@@ -3564,7 +3564,8 @@ lbl_003E5138 = 0x003E5138; //type:label
 
 // --- src/seg/seg_21A1C0.cpp ---
 
-// --- jump-table targets in seg/seg_21A1C0 (split 2026-10-18): local .L labels referenced from the shared rodata (type:label)
+// --- jump-table targets in bx/bxstring (split 2026-10-18): local .L labels referenced from the shared rodata
+// (type:label)
 lbl_00319354 = 0x00319354; //type:label
 lbl_00319358 = 0x00319358; //type:label
 lbl_00319414 = 0x00319414; //type:label

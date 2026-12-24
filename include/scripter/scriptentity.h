@@ -6,7 +6,7 @@
 // cScriptObjEvent, cScriptObjGS, ...) has one or more of these; the InSeq player locks a cScriptPlayerEntity onto one
 // (OnInSeqLock / OnInSeqRelease) and calls its key-event / update hooks while the script runs.
 // EA's header is d:/ssx/code/source/scripter/scriptentity.h (July 2003 preview assert strings; scriptentity.cpp too).
-// Retail methods: scripter/bxscriptengine.cpp (0x282F60 ctor .. 0x283060 ResumeEntityScript) and
+// Retail methods: scripter/scriptentity.cpp (0x282F60 ctor .. 0x283060 ResumeEntityScript) and
 // scripter/all_in_one_scripter.cpp (0x284850 GetPlayer .. 0x284888 IsMatchingEntity).
 // Base cInSeqCommEntity (inseq/scriptplayerentity.h: the InSeq player's per-entity interface, the vptr only), so the
 // vptr is at 0x0 and the data after it (g++ 2.95 puts a class's vptr after its own data: the base's vptr comes first).

@@ -8,7 +8,7 @@
 // cPadDevice::construct) makes one per port, at most two: `cMemMan_alloc(0x180, "PS2Pad", 0x4000000, 0)` +
 // cPS2PadDevice_cPS2PadDevice(port i, slot 0), stored in cPadCache::PadDevices (input/padcache.h).
 // EA's source: d:/ssx/code/source/input/ps2pad.cpp (preview assert path; the preview's class strings _vt$13cPS2PadDevice,
-// "PS2Pad"). Retail code: unit input/inputparse (0x00326DF0..0x00327740, after cPadDevice_construct).
+// "PS2Pad"). Retail code: unit input/ps2pad (0x00326DF0..0x00327740, after cPadDevice_construct).
 //
 // Size 0x180: [R] the allocation in cPadDevice_construct. [O] On Tour's PSP counterpart cPSPPadDevice is 4 bytes (a
 // vptr) - a different implementation, no member names to borrow.
@@ -22,7 +22,7 @@
 //       0x48..0x5C) and the destructor _$_13cPS2PadDevice; the allocation size;
 //   [P] tools/layout_xlate.py: the preview's slot-1/slot-2 bodies touch the same offsets (0x0..0x5C, +0x0 shift); the
 //       preview has no cPS2PadDevice accessors, so it names nothing;
-//   [U] how retail code uses the field (src/input/inputparse.cpp; the view sPad_326EB0 in cPS2PadDevice_sampleButtons
+//   [U] how retail code uses the field (src/input/ps2pad.cpp; the view sPad_326EB0 in cPS2PadDevice_sampleButtons
 //       has the same member offsets; the field names below are from that use: libpad calls take port/slot, the setup
 //       states, the motor values);
 //   [O] none (see above).
@@ -38,7 +38,7 @@
 // and the front end's vibration code call numActuators / setActuator. input/padcache.h forward-declares it
 // (cPadCache::PadDevices).
 // The destructor is inline: [R] cPS2PadDevice's destructor ends by storing cPadDevice_vtbl itself; retail's
-// out-of-line copy cPadDevice__cPadDevice (slot 1 of cPadDevice_vtbl) stays a C function in input/inputparse.cpp.
+// out-of-line copy cPadDevice__cPadDevice (slot 1 of cPadDevice_vtbl) stays a C function in input/ps2pad.cpp.
 struct cPadDevice {
     // 0x000: the vptr ([R] cPadDevice_vtbl / the derived device's vtable)
     static int construct(cPadDevice** inputPads, int n) __asm__("cPadDevice_construct");

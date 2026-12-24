@@ -216,7 +216,7 @@ static void WorldMarks(cUIState* state)
 }
 
 /**
- * Replaces the game's cUIStateStack::render2D (ui/uistate, 100% matched there): the same traversal (the visible
+ * Replaces the game's cUIStateStack::render2D (ui/uistatestack, 100% matched there): the same traversal (the visible
  * states of the main list, then of the explicit list, each through its slot-15 onRender2D), noting the state each
  * draw comes from.
  */
@@ -255,7 +255,7 @@ void cUIStateStack::render2D()
 }
 
 /**
- * Replaces the game's cUIGroup::render2D (ui/uiengine, 100% matched there): draws the group's visible children at
+ * Replaces the game's cUIGroup::render2D (ui/uigroup, 100% matched there): draws the group's visible children at
  * the group's position plus (@p x, @p y). The outermost group drawn (a screen's root group) notes each child as the
  * top-level thing its draws belong to; nested groups keep their top-level thing. Round S12: a marked child (and its
  * subtree) is the part its draws note, until a marked widget inside it.

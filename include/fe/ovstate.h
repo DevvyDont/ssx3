@@ -12,7 +12,7 @@
 // retype a subclass method (cOVState_MAP_*, cOVState_REPLAY_*, ...) only with that subclass's own header.
 // Evidence tags:
 //   [R] retail's constructors: cUIState(cUIEngine*) = cUIState_cUIState / cUIState(cUIEngine*, cUIState*) =
-//       cUIState_cUIState1 (ui/uiscreen.cpp) and cOVState(cUIEngine*, tOVStateEnum) = cOVState_cOVState;
+//       cUIState_cUIState1 (ui/uistate.cpp) and cOVState(cUIEngine*, tOVStateEnum) = cOVState_cOVState;
 //   [P] the July 2003 preview's cOVState::allowPauseMenu (lw 0x48), carried to retail 0x4C by tools/layout_xlate.py;
 //   [U] how matched retail code uses the field;
 //   [O] SSX On Tour's DWARF (class cListNode / cUIState / cOVState: same member order; On Tour's bools are

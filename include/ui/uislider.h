@@ -5,9 +5,10 @@
 // cUISlider: a slider widget (record type 0x16): a knob moved along a background by value / number of values, stepped
 // by input. Size 0x90: cUIScreen_createObjectByStruct does operator new(0x90, "UISlider") + the cUIThing ctor
 // cUIThing_cUIThing, zeroes 0x74..0x80 and 0x88/0x8C, stores its vtable cUISlider_vtbl and adopts the children named at
-// rec+0x24 (mpObjBackground) and rec+0x28 (mpObjKnob). Default ctors cUISlider_cUISlider1 / cUISlider_cUISlider (ui/uivector).
+// rec+0x24 (mpObjBackground) and rec+0x28 (mpObjKnob). Default ctors cUISlider_cUISlider1 / cUISlider_cUISlider
+// (ui/all_in_one_ui).
 // Base: cUIThing (ui/uithing.h, 0x74) <- cListNode, written out flat below. EA source: ../source/ui/uislider.h
-// (preview assert path); retail keeps its methods in ui/uiscreen (0x39DF28-0x39E288).
+// (preview assert path); retail keeps its methods in ui/uislider (0x39DF28-0x39E288).
 // Methods: vtable cUISlider_vtbl slots 0 ~cUISlider (_$_9cUISlider), 9 setUIData (cUISlider_setUIData), 14 onInput
 // (cUISlider_onInput), 16 render2D (cUISlider_render2D), 21 getType (cUISlider_getType); accessors cUISlider_getValue..cUISlider_setKnobObject.
 // Class name: the preview's cUISlider::getType (builds/x/v2/name_map_v2.tsv, cUISlider_getType) and On Tour.

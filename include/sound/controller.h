@@ -6,7 +6,7 @@
 // cController part is 0x0-0x5728). It joins the crowd, music and speech systems over the shared stream system / bank
 // manager / sound system and updates them each frame (cController_Update: async loads, crowd, bank monitor, music,
 // speech, streams). EA's source file is not known (no preview assert names it); retail's methods are in the
-// sound/streamsys unit (0x2AB200 ctor, 0x2AB478 dtor, 0x2AB7A0 BANKMONITOR_Update, 0x2AB8E8 MONITOR_Update, 0x2AB958
+// sound/controller unit (0x2AB200 ctor, 0x2AB478 dtor, 0x2AB7A0 BANKMONITOR_Update, 0x2AB8E8 MONITOR_Update, 0x2AB958
 // Update), so the header sits in sound/. Class names: the July 2003 preview's vtables (_vt$11cController$...).
 //   cController : cCrowdSys (0x0), cMusicSys (0x118), cSpeechSys (0x5560)
 //   cCrowdSys : cMidiSys : cBankSys, virtual cBankManager; cMusicSys, cSpeechSys : virtual cStreamSys

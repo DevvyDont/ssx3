@@ -252,7 +252,7 @@ INCLUDE_ASM("sound/crowdsys", cCrowdInstance_Update);
 #define SND_OPTS_MAX(a, b) ((a) >= (b) ? (a) : (b))
 
 // cSndPlayOpts (prototype class): the play-option stack; push = cur++ and copy def into mCurrent[cur]. The
-// allocation tags of its ctor (sound/ps2soundman) name the arrays: ch = mCurrent, p34 = mPosStatic,
+// allocation tags of its ctor (sound/sndplayopts) name the arrays: ch = mCurrent, p34 = mPosStatic,
 // vals = mBaseVol, p3C = mVolControl, p60 = mPtr, p64 = mViewport, p68 = mVanish, p6C = mRadius, p70 = mDelay,
 // p74 = mExternalVol, p78 = mMapToMaxVol, p7C = mCloseOnEnd, p80 = mTwoPlayerPan, p84 = mTwoPlayerSide.
 // cBankManager as this unit sees it: only its cSndPlayOpts part at 0x1D8 is used here.
@@ -1443,7 +1443,7 @@ INCLUDE_ASM("sound/crowdsys", cCrowdSys_GetCurrentCheer);
  * Returns the cheer value unk_18C of a crowd instance, or 0 for an index past mNumInstances.
  *
  * The value is intensity + 1 for a TRICK cheer, ~intensity for a FALL cheer, the anticipation intensity 1 or 2, or 0.
- * cCrowdMan2d_spawnMarkers (main/ssxapp.cpp) reads it for instance 0.
+ * cCrowdMan2d_spawnMarkers (main/crowdman2d.cpp) reads it for instance 0.
  *
  * @param i  the crowd instance (viewport)
  * @return the cheer value

@@ -11,20 +11,26 @@
 // (cFEStateNetAccountMem) and cFEStateSelectPersona. EA's name: the preview's __21cFEUseExistingAccount and
 // _vt$21cFEUseExistingAccount. Size 0x6E4: cMemMan_alloc(0x6E4, "cFEUseExistingAccount") + cFEUseExistingAccount_cFEUseExistingAccount(mem,
 // pEngine) (cFEStateLogin_onWidgetEvent, the only site). Constructors cFEUseExistingAccount_cFEUseExistingAccount (cFEStateNet(pEngine, 0), vtable cFEUseExistingAccount_vtbl,
-// mHashName 0x35) and the default cFEUseExistingAccount_cFEUseExistingAccount1 (fe/fepopupmisc); destructor cFEUseExistingAccount__cFEUseExistingAccount (slot 1: destroys
+// mHashName 0x35) and the default cFEUseExistingAccount_cFEUseExistingAccount1 (fe/all_in_one_festate); destructor
+// cFEUseExistingAccount__cFEUseExistingAccount (slot 1: destroys
 // mszEmail, then cFEStateNet's cFEStateNet__cFEStateNet). Retail vtable cFEUseExistingAccount_vtbl (32 slots: 1 dtor, 4 onCreateScreen
 // cFEUseExistingAccount_onCreateScreen, 12 onUpdate cFEUseExistingAccount_onUpdate, 17 onPopupEvent cFEUseExistingAccount_onPopupEvent, 18 onWidgetCreate cFEUseExistingAccount_onWidgetCreate,
 // 19 onWidgetEvent cFEUseExistingAccount_onWidgetEvent, 20 cFEUseExistingAccount_onWidgetMenu, 25 cFEUseExistingAccount_fillHelpPopup (help texts), 29 cFEUseExistingAccount_isOnlineState,
-// 31 cFEUseExistingAccount_onNetEvent (net events 0xC9/0xCF/0xD2/0xD4)). Methods: fe/feasyncfile 0x1AC010-0x1ACEF8.
+// 31 cFEUseExistingAccount_onNetEvent (net events 0xC9/0xCF/0xD2/0xD4)). Methods: fe/festatenetaccount
+// 0x1AC010-0x1ACEF8.
 //
 // cFEStateSelectPersona: screen "220select_persona": the account's persona list ("PersonaMenu"), create / delete
 // persona. EA's name: the preview's __21cFEStateSelectPersona / _$_21cFEStateSelectPersona. Size 0x6D8:
-// cMemMan_alloc(0x6D8, "cFEStateSelectPersona") + cFEStateSelectPersona_cFEStateSelectPersona(mem, pEngine) at all 10 sites (fe/feasyncfile).
-// Constructors cFEStateSelectPersona_cFEStateSelectPersona (vtable cFEStateSelectPersona_vtbl, mHashName 0x38) and the default cFEStateSelectPersona_cFEStateSelectPersona1 (fe/fepopupmisc);
-// destructor cFEStateSelectPersona__cFEStateSelectPersona (fe/fepopupmisc; slot 1; the preview's _$_21cFEStateSelectPersona). Retail vtable
+// cMemMan_alloc(0x6D8, "cFEStateSelectPersona") + cFEStateSelectPersona_cFEStateSelectPersona(mem, pEngine) at all 10
+// sites (fe/festatenetaccount).
+// Constructors cFEStateSelectPersona_cFEStateSelectPersona (vtable cFEStateSelectPersona_vtbl, mHashName 0x38) and the
+// default cFEStateSelectPersona_cFEStateSelectPersona1 (fe/all_in_one_festate);
+// destructor cFEStateSelectPersona__cFEStateSelectPersona (fe/all_in_one_festate; slot 1; the preview's
+// _$_21cFEStateSelectPersona). Retail vtable
 // cFEStateSelectPersona_vtbl (33 slots: 4 onCreateScreen cFEStateSelectPersona_onCreateScreen, 12 onUpdate cFEStateSelectPersona_onUpdate, 17 onPopupEvent cFEStateSelectPersona_onPopupEvent,
 // 18 onWidgetCreate cFEStateSelectPersona_onWidgetCreate, 19 onWidgetEvent cFEStateSelectPersona_onWidgetEvent, 25 cFEStateSelectPersona_fillHelpPopup (help), 29 cFEStateSelectPersona_isOnlineState,
-// 31 cFEStateSelectPersona_onNetEvent (net events), 32 cFEStateSelectPersona_publishPresence, 33 cFEStateSelectPersona_onDeletePersonaPopupEvent). Methods: fe/feasyncfile 0x1AD130-0x1ADC30.
+// 31 cFEStateSelectPersona_onNetEvent (net events), 32 cFEStateSelectPersona_publishPresence, 33
+// cFEStateSelectPersona_onDeletePersonaPopupEvent). Methods: fe/festatenetaccount 0x1AD130-0x1ADC30.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
 // these classes (On Tour has no online FE), so the own fields are named from their retail use unless noted.

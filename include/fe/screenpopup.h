@@ -9,7 +9,7 @@
 // feasyncfile.cpp); cFEPopupConfirm (fememcardcallbacks.cpp) derives from it.
 //
 // Derives from cUIState (ui/uistate.h); its own members at their retail offsets. Evidence tags:
-//   [R] retail's constructors: cUIState(cUIEngine*, cUIState*) = cUIState_cUIState1 (ui/uiscreen.cpp),
+//   [R] retail's constructors: cUIState(cUIEngine*, cUIState*) = cUIState_cUIState1 (ui/uistate.cpp),
 //       cScreenPopup_cScreenPopup, the destructor cScreenPopup__cScreenPopup, and the allocation size above;
 //   [P] the July 2003 preview's inline accessors, carried to retail by tools/layout_xlate.py ("seen" pairs);
 //   [U] how matched retail code uses the field; widget fields name the UI object cScreenPopup_FillObjectPointers

@@ -7,7 +7,7 @@
 // beside the green: the Okabe-Ito set's hues, brightened to read on snow and at night) and are drawn stroked or
 // outlined in black, so a colour-blind player still tells them by lightness and by the name beside them.
 //
-// The course-progress widget (cHUDRadar::renderTracker, src/fe/ovstatetrophy.cpp; hook net_radar) in a descriptor
+// The course-progress widget (cHUDRadar::renderTracker, src/fe/hudradar.cpp; hook net_radar) in a descriptor
 // race: another human's icon is the computers' (black fill, white outline) with its fill painted in the player's
 // colour, its arrow (a rider above or below the strip) the white arrow tinted in the player's colour. The viewer's
 // icon (red) and the computers' (black and white) stay the game's. Presentation only: the draws, nothing else.

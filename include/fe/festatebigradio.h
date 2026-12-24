@@ -6,14 +6,15 @@
 // current song / artist, and in the store (opened from the shop) the song prices, the free-song markers and the
 // player's cash. The playlist and the owned songs are 64-bit masks (one bit per song) kept by the BE reward
 // interface (cBERewardInterface_getPlayList / _getOwnedSongList).
-// EA's source is fe/festatebigradio.cpp (the July 2003 preview's assert strings; builds/x/v2 file_hints for retail
-// cFEStateRequestLine_cFEStateRequestLine, _onGainFocus and _buySong). Retail code: fe/festateaudiooptions
-// (0x00196B90 ... 0x00196F50), fe/messagecenter (0x00196F98 ... 0x00198AE8) and the out-of-line inlines in
-// fe/fepopupmisc (0x001E0578 ... 0x001E0708).
+// EA's source is fe/festateruleselect.cpp (the July 2003 preview's assert strings; builds/x/v2 file_hints for retail
+// cFEStateRequestLine_cFEStateRequestLine, _onGainFocus and _buySong). Retail code: fe/festatebigradio
+// (0x00196B90 ... 0x00196F50), fe/festatebigradio (0x00196F98 ... 0x00198AE8) and the out-of-line inlines in
+// fe/all_in_one_festate (0x001E0578 ... 0x001E0708).
 //
 // Size 0x210:
 //   [R] cMemMan_alloc(528, "cFEStateRequestLine") + cFEStateRequestLine_cFEStateRequestLine(mem, engine, userNum,
-//       inStore) in cFECustom_getNextState (fe/fereal) and cFEStateAudioOptions_onWidgetEvent (fe/festateaudiooptions);
+//       inStore) in cFECustom_getNextState (fe/fecustom) and cFEStateAudioOptions_onWidgetEvent
+//       (fe/festateaudiooptions);
 //   [O] On Tour's DWARF says 0x210 too, and its members fall on every retail use at the same offsets (its one bool,
 //       mInStore at 0x16C, is followed by a pointer, so a 4-byte bool moves nothing).
 // Base: cFEState (On Tour 0x48, no data; vtable cFEState_vtbl) : cUIState (ui/uistate.h, 0x48) : cListNode (vptr at

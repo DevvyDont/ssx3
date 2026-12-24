@@ -21,7 +21,7 @@ struct cExecutionMan;
 // update / render are virtual); [R] vtable cAppModule_vtbl (0x0046D970, 7 slots, slot 1 cAppModule__cAppModule) is
 // stored at 0x0 by the dtor and by every module dtor chaining to the base (builds/x/vtables/vtables.tsv storers).
 // The vptr is the class's only word (0x0). The destructor is inline: every module's destructor inlines it (each stores
-// cAppModule_vtbl itself); its out-of-line copy cAppModule__cAppModule (slot 1, main/all_in_one_main) is a C
+// cAppModule_vtbl itself); its out-of-line copy cAppModule__cAppModule (slot 1, fe/all_in_one_festate) is a C
 // function. The virtuals are in retail's slot order (On Tour's declaration order).
 struct cAppModule {
     virtual ~cAppModule() {}                                        // 1 inline (copy: cAppModule__cAppModule)

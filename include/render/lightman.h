@@ -19,7 +19,7 @@
 // cLightMan: the abstract light manager - the base of cPS2LightMan (render/ps2lightman.h). It holds no data, only the
 // vptr; the light array and counters are the derived class's. cLightMan_TheLightMan (retail gp+0x2A9C; On Tour's
 // static cLightMan::TheLightMan) is the singleton: the ctor sets it, the dtor clears it, cLightMan_getTheLightMan
-// returns it. cLightMan::construct (retail cLightMan_construct__Fv, render/lightman) creates the PS2 manager:
+// returns it. cLightMan::construct (retail cLightMan_construct__Fv, render/ps2lightman) creates the PS2 manager:
 // `new ("LightMan") cPS2LightMan` (cMemMan_alloc(0x14), the out-of-line base ctor, then the inline derived ctor's
 // cPS2LightMan_vtbl store); cSSXApp_init calls it once.
 // EA's source path is not in the preview's strings for this file (only ../source/render/ps2lightman.h); the header

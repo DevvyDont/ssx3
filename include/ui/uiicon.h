@@ -5,10 +5,10 @@
 // cUIIcon: a UI object drawn as a textured sprite (record type 0x11). Size 0x88: cUIScreen_createObjectByStruct does
 // operator new(0x88, "UIIcon") + the cUIThing ctor cUIThing_cUIThing, stores cUIIcon_vtbl (D_00494AA8), constructs mAttrIcon
 // (tAttrIcon_tAttrIcon1 on this + 0x74), mTextureID = -1, mpTextureElem = 0. Default ctors cUIIcon_cUIIcon1 / cUIIcon_cUIIcon
-// (ui/uivector) do the same. Base: cUIThing (ui/uithing.h, 0x74) <- cListNode, written out flat below.
-// Methods: vtable slots 0 ~cUIIcon (cUIIcon__cUIIcon__FPv), 9 setUIData (cUIIcon_setUIData, ui/uiengine), 16 render2D
-// (cUIIcon_render2D = func_00398A78, ui/uiengine), 21 getType; out-of-line inline accessors in ui/uivector
-// 0x3A4EC8-0x3A4FB8; cUIIcon_setTextureByHashValue (ui/uiengine) looks a texture element up by id.
+// (ui/all_in_one_ui) do the same. Base: cUIThing (ui/uithing.h, 0x74) <- cListNode, written out flat below.
+// Methods: vtable slots 0 ~cUIIcon (cUIIcon__cUIIcon__FPv), 9 setUIData (cUIIcon_setUIData, ui/uiicon), 16 render2D
+// (cUIIcon_render2D = func_00398A78, ui/uiicon), 21 getType; out-of-line inline accessors in ui/all_in_one_ui
+// 0x3A4EC8-0x3A4FB8; cUIIcon_setTextureByHashValue (ui/uiicon) looks a texture element up by id.
 // EA's source file is not known (no uiicon.cpp in the preview's assert paths; On Tour: ui/all_in_one_ui.cpp).
 //
 // A real subclass of cUIThing (its own members FLAT), like main/game.h. Members: SSX On Tour's DWARF (class cUIIcon 0xA0: its cUIThing is 0x80, so each
@@ -72,7 +72,7 @@ struct cUIIcon : public cUIThing {
     void setTileUV(t2Vector uv) __asm__("cUIIcon_setTileUV");
     void setTileUV(float x, float y) __asm__("cUIIcon_setTileUV1");
     virtual void setUIData(tUIBaseObject* pObj) __asm__("cUIIcon_setUIData");
-    virtual void render2D(float x, float y) __asm__("cUIIcon_render2D");  // 17 ([R] cUIIcon_vtbl, ui/uiengine)
+    virtual void render2D(float x, float y) __asm__("cUIIcon_render2D");  // 17 ([R] cUIIcon_vtbl, ui/uiicon)
 };
 
 CHECK_OFFSET(cUIIcon, mAttrIcon, 0x074);

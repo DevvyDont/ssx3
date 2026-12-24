@@ -8,12 +8,12 @@
 // member.
 // EA's source is fe/festateprofile.cpp (the July 2003 preview's assert strings; builds/x/v2 file_hints for retail
 // cFEStateProfileLoad_onRender2D__FPv). Retail code: fe/festateprofile (0x0018ECA0 ... 0x00190768) and
-// main/all_in_one_main (the destructor cFEStateProfileLoad__cFEStateProfileLoad, the engine-less ctor copy
+// fe/all_in_one_festate (the destructor cFEStateProfileLoad__cFEStateProfileLoad, the engine-less ctor copy
 // cFEStateProfileLoad_cFEStateProfileLoad1 and the setter cFEStateProfileLoad_setQuitPath).
 //
 // Size 0x280:
 //   [R] cMemMan_alloc(640, "cFEStateProfileLoad") + cFEStateProfileLoad_cFEStateProfileLoad(mem, engine, iType,
-//       ctrlMask) in cFECustom_getNextState (fe/fereal) and cFEStateCharSelect's handler (fe/festatecharselect); the
+//       ctrlMask) in cFECustom_getNextState (fe/fecustom) and cFEStateCharSelect's handler (fe/festatecharselect); the
 //       ctor writes 0x22C, 0x230, 0x234 and 0x27C (cFEStateProfileLoad_setQuitPath's word, "the last word of the object").
 //   [O] On Tour 0x1B0 = cFEMemCard 0x164 + int miCntrlID, bool mIsOn, bool mIsHidden, unsigned short mTitle[32], int
 //       mTypeOfQuit; retail: 0x22C + three words + 33 chars (0x42, kMCTitleStringSize as in cOVState_PROFILE,
@@ -142,9 +142,9 @@ RETAIL_VTABLE_ALIAS("_vt$19cFEStateProfileLoad", "cFEStateProfileLoad_vtbl")
 // custom interface (cFECustom, the engine's first word) for the next / previous state (slots 4 / 5); the entry under
 // the cursor turns yellow (events 1 / 2 / 5 recolour it). Retail never constructs it (no caller of either ctor).
 // EA's source: fe/festateprofile.cpp (see above). Retail code: the engine ctor
-// cFEStateProfileSelect_cFEStateProfileSelect1 (splat puts it at the end of fe/festateoptions, 0x0018EA98),
+// cFEStateProfileSelect_cFEStateProfileSelect1 (splat puts it at the end of fe/festateprofile, 0x0018EA98),
 // onCreateScreen / onWidgetEvent in fe/festateprofile (0x0018EAD8, 0x0018EB40), and the engine-less ctor and the dtor
-// in main/all_in_one_main (0x001DE1B8, 0x001DE1F0).
+// in fe/all_in_one_festate (0x001DE1B8, 0x001DE1F0).
 //
 // Size 0x48: [O] On Tour's class is 0x48 (no members); [R] the ctors write nothing past the cUIState part.
 // Base: cFEState (fe/festate.h, no data) : cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8). The engine ctor

@@ -5,14 +5,14 @@
 // whose pad is fed from a ring of PadSamples: local pads are sampled, compressed and sent with cGameComm_writePacket
 // (preupdate / sendClientInput), remote pads are filled from cGameComm_readPacket, and aiupdate hands every pad its
 // next sample once all of them have one (aiinputready). EA's source: d:/ssx/code/source/main/inputsync.cpp (preview
-// assert path); retail code is in the decomp's unit main/gamestate.cpp (0x00237060 .. 0x00237CA8).
+// assert path); retail code is in the decomp's unit main/inputsync.cpp (0x00237060 .. 0x00237CA8).
 // Size 0x44: [R] cGame_load does operator new(68, "InputSync", 0, 0) + cInputSync::cInputSync(p, latencyFrames,
 // cGameComm_mGameComm->mNumSamples) and keeps it in cGame::InputSync (main/game.h, 0x7C); cGame_purge deletes it with
 // cInputSync::~cInputSync(p, 3). 0x44 = 0x14 + 2 * 0x18: two synced pads (one per human player).
 // No base classes, no vtable (the destructor is called directly; no vptr store anywhere).
 //
 // A FLAT layout, like main/game.h. Tags: [R] the constructor cInputSync::cInputSync / destructor
-// cInputSync::~cInputSync and the allocation above; [U] how retail code uses the field (main/gamestate.cpp, the asm);
+// cInputSync::~cInputSync and the allocation above; [U] how retail code uses the field (main/inputsync.cpp, the asm);
 // [O] SSX On Tour's DWARF (class cInputSync, size 0x8C): same member names and order, but On Tour adds `bool mDisabled`
 // before sendlimit, a `sendpos` in SyncedPad (0x1C there), four synced pads and `bool mbForceFirstUpdate`, so its
 // offsets are not used. No preview evidence (no accessors).

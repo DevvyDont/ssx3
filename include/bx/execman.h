@@ -15,10 +15,10 @@
 // Sizes: cExecutionMan 0xC ([O] On Tour's size; [R] its ctor writes 0x0-0x8, vptr last); cPS2ExecutionMan 0x142C0 ([R]
 // the allocation in main(); the last member reached is the INTC handler id at 0x14290, so 0x14294-0x142BF is never
 // touched by retail code). EA's source path is not in the preview's strings; retail code: cExecutionMan in units
-// bx/appman
+// bx/execman
 // (ctor, halt, checkHalt, timerFunction, getTheExecutionMan) and bx/execman (dtor, prepause, postpause);
 // cPS2ExecutionMan
-// in unit bx/memblockman 0x0031A6D8-0x0031AD00 (its dtor and getCurrentThreadId in bx/execman).
+// in unit bx/ps2main 0x0031A6D8-0x0031AD00 (its dtor and getCurrentThreadId in bx/execman).
 //
 // On Tour has no cPS2ExecutionMan (its cPSPExecutionMan, size 0xC, lists no members), so cPS2ExecutionMan's own
 // members are named from retail use only ([U]: the EE kernel call each value goes to or comes from); no [P] accessor
@@ -31,7 +31,7 @@
 //
 // Real C++ classes (`#pragma interface`; the vtable equates after each class bind g++'s vtable names to the retail
 // tables). cExecutionMan's destructor is inline: cPS2ExecutionMan's destructor inlines it (retail stores only
-// cExecutionMan_vtbl), and its out-of-line copy cExecutionMan__cExecutionMan__FP13cExecutionMani (bx/execman) is
+// cExecutionMan_vtbl), and its out-of-line copy cExecutionMan__cExecutionMan__FP13cExecutionMani (bx/all_in_one_bx) is
 // written as a C function.
 
 #include "layout.h"

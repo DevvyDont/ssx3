@@ -21,11 +21,13 @@
 //                             "mEmitter") + ctor cDynamicColourEmitter_cDynamicColourEmitter in cBoardSparkFX's ctor. Vtable
 //                             cDynamicColourEmitter_vtbl.
 // (cDynamicParticleModifier/cParticleModifier are in object/effectmodifier.h; another 0x210-byte subclass with vtable
-// cAttachedDynamicEmitter_vtbl is built by cAttachedDynamicEmitter_cAttachedDynamicEmitter in seg/seg_1F1548.)
+// cAttachedDynamicEmitter_vtbl is built by cAttachedDynamicEmitter_cAttachedDynamicEmitter in
+// visualfx/attachedemitterfx.)
 //
-// Methods: tParticleEmitter and cStaticEmitter are in src/render/graphicsman.cpp (0x36CBF8-0x370AF8; EA's particle.cpp
+// Methods: tParticleEmitter and cStaticEmitter are in src/render/particle.cpp (0x36CBF8-0x370AF8; EA's particle.cpp
 // starts there: the preview pairs cStaticEmitter::render with particle.cpp line 410), the dynamic emitters in
-// src/render/graphicsman.cpp (ctor cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter, dtor) and src/render/particle.cpp (0x370C60-0x3717C0); see each
+// src/render/particle.cpp (ctor cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter, dtor) and src/render/particle.cpp
+// (0x370C60-0x3717C0); see each
 // class's methods.txt. The draw calls are cPS2GraphicsMan virtuals: slot 82 RenderParticleEmitter(const
 // tParticleEmitter&) cPS2GraphicsMan_RenderParticleEmitter, slot 83 (cDynamicEmitter*) cPS2GraphicsMan_RenderDynamicParticleEmitter, slot 84 (cDynamicColourEmitter*)
 // cPS2GraphicsMan_RenderDynamicParticleEmitter1.
@@ -51,7 +53,7 @@
 // One particle effect's parameters (On Tour struct tParticleData, 0xD8). [R] retail copies and allocates exactly 0xD8
 // bytes of it (cMultiParticle "Particle", the effect modifiers' replay ctors, cBoardSparkFX "mEmitterData",
 // cAvalanche_setAvalancheNodeEmitterData into tAvalancheNode::m_data); [U] tParticleEmitter_setupEmitter
-// (render/graphicsman.cpp) reads Duration 0x8, Damp 0xC, Size 0x10, Life 0x14, SizeR 0x18, LifeR 0x1C, the offsets and
+// (render/particle.cpp) reads Duration 0x8, Damp 0xC, Size 0x10, Life 0x14, SizeR 0x18, LifeR 0x1C, the offsets and
 // spreads 0x24-0x74, the four colour corners 0x84-0xC0 and SizeFinal 0xCC at exactly On Tour's offsets. All members are
 // words (no bools), so On Tour's layout is retail's.
 struct tParticleData {

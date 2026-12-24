@@ -6,7 +6,7 @@
 // asyncResume). EA source d:/ssx/code/source/movie/movieplayer.cpp (the July 2003 preview's assert strings
 // "mpCurrFrame" and "((int(pMem)+headersize)&63)==0", probably the allocator callback's alignment check); retail
 // methods tMoviePlayOptions_SetDefaults (0x253390) and cMoviePlayer::cMoviePlayer .. cMoviePlayer_SSXFreeMemFunc
-// (0x2533C8..0x253B18), which splat put in the unit mem/memstd. No vtable, no base.
+// (0x2533C8..0x253B18), which splat put in the unit movie/movieplayer. No vtable, no base.
 //
 // Size 0x44 [R]: cVidEngine_ReadyVideo = cMoviePlayer::cMoviePlayer(cMemMan_alloc(68, "VidEnginePlayer", 0x100, 0));
 // cRealFE_update the same with "MoviePlayer"; cFEStateVideoPlayer keeps one too. On Tour's cMoviePlayer (0x30) is the

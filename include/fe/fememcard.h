@@ -6,8 +6,8 @@
 // overlay save screens derive from it: cFEStateMemCard, cFEStateProfileLoad, cFEStateOptionsDeviceSelect,
 // cOVState_AUTOSAVE, cOVState_SAVEOPTIONS, cOVState_SAVEREPLAY, cOVState_PROFILE (their own fields start at 0x22C).
 // EA's source is fe/fememcard.cpp (the July 2003 preview's asserts in cFEMemCard::onDestroyScreen, builds/x/v2
-// file_hints). Retail splits it over fe/festatetrophyroom (0x001D5330 ... 0x001D64C0), fe/fememcardcallbacks
-// (0x001D66B0 ... 0x001D9948) and main/all_in_one_main (the is*Pressed accessors 0x001DDD28 ... 0x001DDE18).
+// file_hints). Retail splits it over fe/fememcard (0x001D5330 ... 0x001D64C0), fe/fememcard
+// (0x001D66B0 ... 0x001D9948) and fe/all_in_one_festate (the is*Pressed accessors 0x001DDD28 ... 0x001DDE18).
 //
 // Size 0x22C:
 //   [R] every subclass constructor runs cFEMemCard_cFEMemCard2 and then writes its own fields from 0x22C on

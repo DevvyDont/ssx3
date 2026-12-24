@@ -154,7 +154,7 @@ extern float D_004C6838[4];
  * fifteen packed id/value pairs kWPR_* .. D_004A4E78 (0 to 13, then -1), and zeroes kNullNameField_festates,
  * kNullNameField_festates_word1 and the front-end flow state words gFlowState .. D_004A4E8C. On the destroy pass it
  * calls cFEFlowState_purge on gFlowState. The first colour values are the same as the ones func_003AD290 writes in
- * world/wscriptcache, so they come from a shared header.
+ * world/all_in_one_world, so they come from a shared header.
  *
  * @param init  1 to construct, 0 to destroy
  * @param prio  initialization priority; only DEFAULT_INIT_PRIORITY does anything
@@ -6790,7 +6790,7 @@ INCLUDE_ASM("fe/all_in_one_festate", _$_8cFESound);
 #ifdef SKIP_ASM
 /**
  * Destroys the front end's sound interface; it owns nothing of its own, so its cUISoundInterface part does the work and
- * g++ frees it when asked. cFESound_cFESound (fe/fereal) builds it; its play routine is cFESound_playSound.
+ * g++ frees it when asked. cFESound_cFESound (fe/fesound) builds it; its play routine is cFESound_playSound.
  */
 cFESound::~cFESound()
 {

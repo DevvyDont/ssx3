@@ -10,7 +10,7 @@
 // EA's source is scripter/bxscriptengine.cpp (the July 2003 preview's asserts, builds/x/v2 file_hints); retail keeps
 // the
 // methods in scripter/bxscriptengine (0x00281F30 SetupBXEngine ... 0x00282CB0 GetRequest), the ctor / dtor in
-// scripter/ssxscriptengine (0x00281E80, 0x00281ED8) and the small virtuals in scripter/all_in_one_scripter
+// scripter/scriptobjcammgr (0x00281E80, 0x00281ED8) and the small virtuals in scripter/all_in_one_scripter
 // (0x002847E8 ... 0x00284848).
 //
 // Size 0x500: [R] ResetInstVars initialises 16 requests of 0x24 from 0x2C0 (to 0x500), and cSSXScriptEngine's next

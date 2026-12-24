@@ -5,10 +5,11 @@
 // cUIListBox: a list of up to 32 text entries (ASCII, Unicode or string-table id, each with a user data pointer), one of
 // them current (record type 0x12). Size 0x31C: cUIScreen_createObjectByStruct does operator new(0x31C, "UIListBox"...)
 // + the ctor cUIListBox_cUIListBox (cUIThing ctor cUIThing_cUIThing, vtable cUIListBox_vtbl, clears the entries, mNumEntries,
-// mCurrentEntry, mStaticColour = gStaticColour); default ctor cUIListBox_cUIListBox1 (ui/uivector). Base: cUIThing (ui/uithing.h,
+// mCurrentEntry, mStaticColour = gStaticColour); default ctor cUIListBox_cUIListBox1 (ui/all_in_one_ui). Base:
+// cUIThing (ui/uithing.h,
 // 0x74) <- cListNode, written out flat below. EA source: d:/ssx/code/source/ui/uilistbox.cpp (preview assert path);
-// retail keeps its methods in ui/uiengine (0x399768-0x3993F8), ui/uilistbox (0x39A3F8-0x39A928) and its inline
-// accessors in ui/uivector (0x3A5658-0x3A57B8).
+// retail keeps its methods in ui/uilistbox (0x399768-0x3993F8), ui/uilistbox (0x39A3F8-0x39A928) and its inline
+// accessors in ui/all_in_one_ui (0x3A5658-0x3A57B8).
 // Methods: vtable cUIListBox_vtbl slots 0 ~cUIListBox (_$_10cUIListBox), 9 setUIData (cUIListBox_setUIData), 14 onInput
 // (cUIListBox_onInput), 15 updateLocale (cUIListBox_updateLocale), 16 render2D (cUIListBox_render2D), 21 getType (cUIListBox_getType),
 // 22 setShadow (cUIListBox_setShadow), 23 setUseStaticColour (cUIListBox_setUseStaticColour); cUIListBox_addEntryByAsciiString,
@@ -72,7 +73,7 @@ struct cUIListBox : public cUIThing {
     //   [R] cUIListBox_vtbl (the ctor cUIListBox_cUIListBox, cUIListBox_cUIListBox1, the dtor cUIListBox__cUIListBox)
     // --- cUIListBox
     // EA's tUILBEvent: the Event a state's onWidgetListBox(pListBox, Event) receives. [O] On Tour enum
-    // cUIListBox::tUILBEvent, names and values; [U] cUIListBox_onInput (ui/uiengine) sends kONLEFT / kONRIGHT for a
+    // cUIListBox::tUILBEvent, names and values; [U] cUIListBox_onInput (ui/uilistbox) sends kONLEFT / kONRIGHT for a
     // horizontal box, kONDOWN / kONUP for a vertical one (down selects the previous entry) and kONPREVIOUS for back.
     enum tUILBEvent {
         kONLEFT = 0,

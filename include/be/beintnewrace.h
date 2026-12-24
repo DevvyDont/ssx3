@@ -21,7 +21,7 @@
 //   [P] the July 2003 preview's cBENewRaceInterface inline accessors on newRace (preview 0x005B6540, same offsets
 //       as retail): getNumberRiders lw 0x30, getNumberHumans 0x34, getNumberMission 0x38, getAIRiders_Num 0x3C,
 //       setLocationID sw 0x40, get/setRaceTime 0x44, getGameMode lb 0x48, getGamePath lb 0x49, getGameEvent lb 0x4A,
-//       get/setDifficultyLevel lb/sb 0x4B. Retail keeps some out of line (be/bedbreward:
+//       get/setDifficultyLevel lb/sb 0x4B. Retail keeps some out of line (be/all_in_one_be:
 //       cBENewRaceInterface_getNumberRiders = 0x30,
 //       cBENewRaceInterface_getNumberMission = 0x38, cBENewRaceInterface_setRaceTime/cBENewRaceInterface_getRaceTime =
 //       set/get 0x44);

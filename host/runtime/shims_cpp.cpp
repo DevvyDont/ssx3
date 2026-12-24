@@ -3,7 +3,7 @@
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 
-// The fork's declaration of the global operator delete (src/bx/memman.cpp defines it).
+// The fork's declaration of the global operator delete (src/bx/bxnew.cpp defines it).
 void operator_delete(int* p);
 
 // operator_delete__FPi: the global operator delete under its g++ 2.95 name. The C unit src/seg/seg_32F020.c (the RCMP

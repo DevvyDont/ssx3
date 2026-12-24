@@ -3320,7 +3320,7 @@ extern int SNDSTRMI_create(int, int, int, int, int, int, int);
 /**
  * Creates a stream that reads its own file queue (SNDSTRMI_create with no tap stream).
  *
- * pathxSND_openPlayer (sound/bankmonitor) stores the handle.
+ * pathxSND_openPlayer (sound/pathfinderplat) stores the handle.
  *
  * @param playOpts  the play options
  * @param maxRequests  maximum queued requests

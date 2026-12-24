@@ -8,7 +8,7 @@
 // _loadAIPaths allocate the arrays ("TrackPaths" / "AIPaths") and run initPath on each element. EA's source: most likely
 // d:/ssx/code/source/path/basepath.cpp / basepath.h (preview asserts; the path sources are basepath, aipath, trackpath
 // and pathsys, and basepath.h holds the inline event asserts "(speedtype > -1) && (speedtype < 8)"); the methods are
-// in the retail units bx/bxstringctor (0x0026A180..0x0026AD70) and path/pathsys (0x0026C3D0..0x0026C420).
+// in the retail units path/basepath (0x0026A180..0x0026AD70) and path/all_in_one_path (0x0026C3D0..0x0026C420).
 // Vtable: cPath's own table at 0x004814A8 (no symbol: it lies inside cAIPath_vtbl's dlabel, so no `_vt$5cPath` equate
 // binds it; no code stores it: the inline ctor's store is dead under the derived ones; 4 slots: getEventsInRange,
 // isForkInPath, populateDataWithDefaults = func_0026C410__FPv, populateData = func_0026C418__FPv; no destructor
@@ -23,7 +23,7 @@
 //   [R] the inlined array ctors in cPathSys_loadTrackPaths / _loadAIPaths;
 //   [P] the preview's getNumEvents__5cPath (lw 0x0) and getAllEvents__5cPath (lw 0x4); tools/layout_xlate.py: preview
 //       == retail at 0x0 / 0x4;
-//   [U] how retail code uses the field (src/bx/bxstringctor.cpp: views sBXStr_26A180 (initPath, the full layout),
+//   [U] how retail code uses the field (src/path/basepath.cpp: views sBXStr_26A180 (initPath, the full layout),
 //       sBXPath / sBXPath_A428 / _A638, sBXBox / sBXBox2, sBXRangeList, sTable_0026A920 / _0026A970, raw offsets;
 //       src/path/pathsys.cpp);
 //   [O] SSX On Tour's DWARF (class cPath: NumEvents, Events, NumNodes, Start, Nodes, MinBound, MaxBound): same offsets.
@@ -56,7 +56,8 @@ public:
     virtual int getEventsInRange(float ldist, float hdist, tPathEventNode* out, int maxOut)
         __asm__("cPath_getEventsInRange");                                    // 1
     virtual bool isForkInPath(float ldist, float hdist) __asm__("cPath_isForkInPath");   // 2
-    // 3 / 4: empty inline defaults (retail's out-of-line copies func_0026C410__FPv / func_0026C418__FPv in path/pathsys
+    // 3 / 4: empty inline defaults (retail's out-of-line copies func_0026C410__FPv / func_0026C418__FPv in
+    // path/all_in_one_path
     // stay C functions). populateData gets the chunk data, its id and its size from initPath.
     virtual void populateDataWithDefaults() {}                                // 3
     virtual void populateData(char* src, int fieldId, int size) {}           // 4
@@ -74,7 +75,7 @@ public:
     int getNumEvents() const __asm__("cPath_getNumEvents");
     tPathEventNode* getAllEvents() __asm__("cPath_getAllEvents");
     t4Vector getPathPos(int* inRange, float pathParam) __asm__("cPath_getPathPos");
-    struct tPathHeading;  // a tPathNode (bx/bxstringctor.cpp)
+    struct tPathHeading;  // a tPathNode (path/basepath.cpp)
     tPathHeading getPathHeading(float pathParam) __asm__("cPath_getPathHeading");
 };
 
@@ -103,7 +104,7 @@ CHECK_OFFSET(tPathNode, Len, 0xC);
 CHECK_SIZE(tPathNode, 0x10);
 
 // tPathIntersectInfo: where a position meets a path. [O] On Tour struct tPathIntersectInfo {t4Vector Pos; float
-// Param; int NodeID;} (0x20, 16-aligned); [U] the path-position cache in bx/bxstringctor (view sBXPathCache_A638): pos,
+// Param; int NodeID;} (0x20, 16-aligned); [U] the path-position cache in path/basepath (view sBXPathCache_A638): pos,
 // the distance along the path, the node index.
 struct tPathIntersectInfo {
     t4Vector Pos;                   // 0x00 [O]

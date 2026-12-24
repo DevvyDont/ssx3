@@ -8,10 +8,11 @@
 // (or on loseFocus) cObjectInterface_makeDead -> makeDead(Instance, &Data) replaces it (Data.Type 0 -> cDeadNode, 3 ->
 // cRestoreNode, 1 -> no node, record flags reset);
 // render draws the instance with Fade as alpha, translated down by Dist. Node type 22. Made by MakeDeadFadeFunc and
-// checkActiveNode (seg/seg_1FBE38); the replay loader builds one and deletes it at once. No EA source path in the
-// preview asserts; retail methods: object/deadfadenode (0x00350750..0x00350E8C) and the empty signal in
-// object/railmodifier (0x00360A68).
-// Size 0x3C: [R] cMemMan_alloc(0x3C, "DeadFade") in cReplay_restoreObject (src/replay/replay.cpp) and cMemMan_alloc(0x3C)
+// checkActiveNode (wscript/wscriptfunc); the replay loader builds one and deletes it at once. No EA source path in the
+// preview asserts; retail methods: object/instancenode (0x00350750..0x00350E8C) and the empty signal in
+// object/all_in_one_object (0x00360A68).
+// Size 0x3C: [R] cMemMan_alloc(0x3C, "DeadFade") in cReplay_restoreObject (src/replay/frame.cpp) and
+// cMemMan_alloc(0x3C)
 // in MakeDeadFadeFunc / checkActiveNode; the last member (AnimMats) is at 0x38 (both ctors store it, the dtor frees
 // it); [O] On Tour 0x38 (Data 0x18 .. AnimMats 0x34: its cInstanceNode is 4 bytes smaller); [P] preview == retail.
 // Base: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), written
@@ -27,9 +28,9 @@
 //
 // Derives from its scene-node base (object/objnode.h chain); its own members FLAT, every field at its retail
 // offset. Evidence tags:
-//   [R] retail ctors/dtor (src/object/deadfadenode.cpp) and the 0x3C allocations;
+//   [R] retail ctors/dtor (src/object/instancenode.cpp) and the 0x3C allocations;
 //   [P] the July 2003 preview via tools/layout_xlate.py: 5 paired methods, 0xC/0x18/0x28-0x38 (preview == retail);
-//   [U] how retail code uses the field (src/object/deadfadenode.cpp and the retail asm);
+//   [U] how retail code uses the field (src/object/instancenode.cpp and the retail asm);
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cDeadFadeNode, tMakeDeadData, tMakeDeadFadeData).
 
 #include "layout.h"
@@ -43,7 +44,7 @@ struct tInstanceRecord;
 
 // World-script dead data (On Tour tMakeDeadData, 0xC): what replaces the node when it is done. [R] the cDeadFadeNode
 // ctor copies the first 12 bytes of its tMakeDeadFadeData (InstId, Type, FadeTime's word) over it (ldl/ldr + sdl/sdr
-// for 8 bytes, lw/sw for the third word); [U] makeDead (seg/seg_1FBE38; also MakeDeadFunc's) switches on Type.
+// for 8 bytes, lw/sw for the third word); [U] makeDead (wscript/wscriptfunc; also MakeDeadFunc's) switches on Type.
 struct tMakeDeadData {
     unsigned int InstId;            // 0x0 [O] tResourceID; [R] ctors store 0xFFFFFFFF (the default id) first
     int Type;                       // 0x4 [O]; [U] makeDead (lw +0x4): 0 -> cDeadNode, 1 -> delete the node and reset

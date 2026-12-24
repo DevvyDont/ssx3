@@ -7,8 +7,8 @@
 // processStart flags the mission start on the rider, missionPass pays the reward and unlocks the next mission (BE
 // mission interface), missionFail makes it available again, missionRestart ends and restarts it.
 // EA's source: d:/ssx/code/source/wscript/wscriptmission.cpp (builds/x/v2 file_hints: preview assert lines of
-// func_003071F0 / func_00307308). Retail methods: the unnamed splat unit seg/seg_1FBE38 (0x00307128 ctor ..
-// 0x00307568 missionUpdateWorld) and three one-line accessors in wscript/wscriptman (0x0030D478 getSortKey,
+// func_003071F0 / func_00307308). Retail methods: the unnamed splat unit wscript/wscriptmission (0x00307128 ctor ..
+// 0x00307568 missionUpdateWorld) and three one-line accessors in wscript/all_in_one_wscript (0x0030D478 getSortKey,
 // 0x0030D480 isMission, 0x0030D488 isScopeLocal).
 //
 // Size 0x78: [R] cWScriptMan_addProcess1 allocates cMemMan_alloc(0x78, "WScriptMission"); the ctor writes up to

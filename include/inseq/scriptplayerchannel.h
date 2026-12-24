@@ -7,7 +7,7 @@
 // (operator_new3(size, heap) + constructor). Each channel has a vtable (slots 1..10: Play, Stop, Update, GetValue,
 // GetCustom, GetNextKeyFrame, GetType, GetOwner, IsPlaying, destructor; the spline channel has no destructor slot).
 // EA's source: z:/main/game/source/inseq/all_in_one_inseq.cpp in SSX On Tour's DWARF (the July 2003 preview has no
-// assert for these classes), hence inseq/. Retail code: unit replay/replaycache 0x002725B8-0x002738F8 plus the
+// assert for these classes), hence inseq/. Retail code: unit inseq/scriptplayerchannel 0x002725B8-0x002738F8 plus the
 // out-of-line accessors at 0x002752F0-0x002753A8.
 //
 // Base cScriptPlayerChannel (abstract; no retail vtable of its own seen) over the empty cScriptMemOp. On Tour's base
@@ -380,7 +380,8 @@ CHECK_SIZE(tObjectEntry, 0x24);
 // The channel data headers and the spline / event keys (On Tour tInSeq*ChannelHeader, 8 bytes each;
 // tInSeqSplineChannelKey 0x18; tInSeqEventChannelKey 0xC; same layouts). A channel's script data starts with its
 // header; the first key is at &keyStart (+0x4) and each key's keySize steps to the next. [U] the four Play functions
-// (src/replay/replaycache.cpp) store the data as mpHeader, read the key count and the per-channel array count from
+// (src/inseq/scriptplayerchannel.cpp) store the data as mpHeader, read the key count and the per-channel array count
+// from
 // the header and set mpNextKey (or mpCurrKey) to header + 4; Update / LoadNextScriptKey step keys by keySize.
 // dummyPad bytes have no retail use (unk_005 / unk_009 / unk_015).
 struct tInSeqSplineChannelHeader {

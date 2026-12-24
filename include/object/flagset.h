@@ -10,9 +10,9 @@
 // "SameKind(tData,pInst)", "mFlagVertsHorizontal < kMaxVerticiesHorizontal",
 // "mInstances[i]->m_Model.m_pModel->m_RID == mModelID" follow that path); EA's header is likely flagnode.h - this one
 // is named after the splat unit (the cFlagNode staging already uses object/flagnode.h; merge if wanted).
-// Retail: splat units object/flexrailnode (tFlagState_tFlagState 0x0034AC88 .. cFlagSet_RemoveFlag 0x0034B168),
-// object/flagset (CreateMesh 0x0034B228 .. readFromReplayFrame 0x0034C378, then cFlagManager) and the inline
-// cFlagSet_Empty in object/railmodifier (0x00361750).
+// Retail: splat units object/flagnode (tFlagState_tFlagState 0x0034AC88 .. cFlagSet_RemoveFlag 0x0034B168),
+// object/flagnode (CreateMesh 0x0034B228 .. readFromReplayFrame 0x0034C378, then cFlagManager) and the inline
+// cFlagSet_Empty in object/all_in_one_object (0x00361750).
 //
 // Size 0x188: [R] cFlagManager_cFlagManager constructs 15 cFlagSet from +0x20 with stride 0x188; [O] On Tour's
 // cFlagSet is 0x188 with the same member offsets (no bools; t3Vector is 12 bytes in both).
@@ -69,7 +69,8 @@ CHECK_OFFSET(tFlagState, mUScrollRate, 0x050);
 CHECK_OFFSET(tFlagState, mVScrollRate, 0x054);
 CHECK_SIZE(tFlagState, 0x058);
 
-// World-script data that makes a flag node (On Tour tMakeFlagData, 0x6C; same offsets): MakeFlagFunc (seg/seg_1FBE38)
+// World-script data that makes a flag node (On Tour tMakeFlagData, 0x6C; same offsets): MakeFlagFunc
+// (wscript/wscriptfunc)
 // fills it, cFlagNode_cFlagNode reads it and tFlagState_tFlagState converts it.
 struct tMakeFlagData {
     unsigned int InstId;            // 0x00 [O] tResourceID
@@ -209,7 +210,8 @@ RETAIL_VTABLE_ALIAS("_vt$8cFlagSet", "cFlagSet_vtbl")
 // the peak number) and updates the sets that have instances; render draws them; cFlagNode's ctor / dtor route
 // AddFlag / RemoveFlag through it (cObjectInterface_getFlagManager). The game owns one (cGame::FlagManager,
 // main/game.h). Retail methods: object/flagset (0x0034C428..0x0034C8E8) and the inline GetWindFactor in
-// object/railmodifier (0x00361760). Vtable cFlagManager_vtbl (0x0048FB80, 13 slots: cObjNode's with 1 dtor, 2 update,
+// object/all_in_one_object (0x00361760). Vtable cFlagManager_vtbl (0x0048FB80, 13 slots: cObjNode's with 1 dtor, 2
+// update,
 // 4 render, 12 writeToReplayFrame, 13 readFromReplayFrame overridden).
 // Size 0x1718: [R] cGame_load allocates operator new(5912 = 0x1718, "cFlagManager") + cFlagManager_cFlagManager(p, 2),
 // and the ctor builds 15 cFlagSet at +0x20 with stride 0x188 (0x20 + 15 * 0x188 = 0x1718); the dtor's array cleanup

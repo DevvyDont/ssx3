@@ -16,7 +16,7 @@ struct tARGB;
 
 // cSplineSegment: EA's class over one spline segment record. [O] class cSplineSegment is 0x90 with no members of its
 // own, the record's size, and its accessors (getMinPt, getLength, getNextSegment, getParentSpline) read the record's
-// members: it is the record with methods. Retail methods: cSplineSegment_getPos (object/debouncenode) and
+// members: it is the record with methods. Retail methods: cSplineSegment_getPos (object/spline3d) and
 // cSplineSegment_isVisible (object/spline3d).
 struct cSplineSegment : public tSplineSegmentRecord {
     // Methods bound to their retail symbols by asm labels ([O] signatures).

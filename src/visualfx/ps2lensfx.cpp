@@ -19,7 +19,7 @@
 //99.23%
 INCLUDE_ASM("visualfx/ps2lensfx", cLensFxMan_construct__Fv);
 #ifdef SKIP_ASM
-// PORT: EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
+// PORT: EA's placement form of operator new (bx/bxnew: the tagged cMemMan allocation).
 
 /**
  * Creates the lens effects manager ("LensFX", 0x6820 bytes) through the PS2 constructor cPS2LensFxMan_cPS2LensFxMan.

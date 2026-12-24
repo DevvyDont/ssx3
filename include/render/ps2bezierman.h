@@ -5,7 +5,7 @@
 // cPS2BezierMan: the Bezier patch manager (cBezierMan::TheBezierMan): queues the visible terrain patches per LOD
 // (4x4, 6x6, 8x8 tessellation, or mixed edges) and draws them through three VIF caches. Retail keeps On Tour's PSP
 // class name (cPS2BezierMan_cPS2BezierMan__FPv, vtables.tsv); the allocation tag says "PS2BezierMan".
-// Size 0x9C90: [R] cBezierMan_construct__Fv (render/bezierman) does cMemMan_alloc(0x9C90, "PS2BezierMan") + the ctor
+// Size 0x9C90: [R] cBezierMan_construct__Fv (render/ps2bezierman) does cMemMan_alloc(0x9C90, "PS2BezierMan") + the ctor
 // cPS2BezierMan_cPS2BezierMan__FPv (render/ps2bezierman): cBezierMan ctor cBezierMan_cBezierMan (vtable cBezierMan_vtbl, stores
 // TheBezierMan), vtable cPS2BezierMan_vtbl, cBezierCache::cBezierCache on this + 0x10, then Init (cPS2BezierMan_Init). Dtor _$_13cPS2BezierMan (Purge,
 // then cBezierMan dtor _$_10cBezierMan, which clears TheBezierMan).

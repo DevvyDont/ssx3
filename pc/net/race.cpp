@@ -3,7 +3,7 @@
 //
 // Nothing here runs without a descriptor race (SSX3_RACE at boot, or PcRaceLoad): offline play stays classic.
 //  - The load: the debug front end's menu (hook race_fe) writes the descriptor into the back end and starts the game
-//    as its Start does (src/main/loadscreens.cpp); SSX3_RACE boots into the debug front end (src/main/ssxapp.cpp).
+//    as its Start does (src/fe/debugfe.cpp); SSX3_RACE boots into the debug front end (src/main/ssxapp.cpp).
 //  - The seeds (race_seed, in cGame::load where the offline game seeds GMsrand(BXrand())): the 2003 online game's own
 //    sequence, AIsetseed(the server's AIRandSeed[6]) then GMsrand(AIrand()), with AIRandSeed from the race seed; plus
 //    the per-rider AIrand streams of DESIGN §4.4 (the override of AIrand below, the rider set by the hook ai_rider).

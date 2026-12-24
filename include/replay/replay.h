@@ -9,8 +9,8 @@
 // member order, but its cReplayFrame is 0x48 (retail 0x38), its tRiderStats 0xB0 (retail 0xAC), it keeps 4 input
 // caches / highlights / chapters (retail 2) and its bools are bytes (retail words).
 //
-// Methods: retail units replay/playbackman (0x0026D740-0x0026DBD0), replay/replay (0x0026DBF0-0x0026E568),
-// replay/frameptr (0x0026ED98-0x0026FE50) and replay/replaycache (0x00270070-0x00271758).
+// Methods: retail units replay/frame (0x0026D740-0x0026DBD0), replay/frame (0x0026DBF0-0x0026E568),
+// replay/replay (0x0026ED98-0x0026FE50) and replay/replay (0x00270070-0x00271758).
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. Names are EA's, from SSX On Tour's PSP DWARF
 // (class cReplay), placed by:
@@ -62,7 +62,7 @@ enum tReplayState {
 // [R] cReplayFrameList_cReplayFrameList constructs it (zeroes the three words); methods cReplayFrameList_reset, cReplayFrameList_addFrame,
 // cReplayFrameList_remFrame, cReplayFrameList_remTail, cReplayFrameList_findFrame.
 // A saved input cache's header (On Tour struct tReplayCacheSave : tReplaySaveType, 0x8; base written out inline).
-// [O] cReplay::WriteCacheSave is a tReplayCacheSave*; [U] cReplay_writeInput (src/replay/replaycache.cpp, view
+// [O] cReplay::WriteCacheSave is a tReplayCacheSave*; [U] cReplay_writeInput (src/replay/replaysaveload.cpp, view
 // sReplayCache1510 header) builds one in WriteTmp: SaveType 0x11111112, RecordCursor = the cache's first word, then
 // writes its 8 bytes before the cache data.
 struct tReplayCacheSave {

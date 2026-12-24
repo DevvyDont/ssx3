@@ -5,7 +5,8 @@
 // the strongest nearby world lights), keyed by the instance's resource id in a 32-chain hash, and keeps 8 overlap
 // lists (the world lights around a cached position) that the entries share. The game's instance is
 // cGame::WorldLightMan (main/game.h, +0x90). EA's source: d:/ssx/code/source/visualfx/worldlightman.cpp (preview assert
-// strings); retail code: the ctor and dtor in seg/seg_1F1548 (0x2F5180, 0x2F5230), the rest in visualfx/worldlightman
+// strings); retail code: the ctor and dtor in visualfx/worldlightman (0x2F5180, 0x2F5230), the rest in
+// visualfx/worldlightman
 // (cWorldLightMan_initLightCache 0x2F5298 ... cWorldLightMan_CalcLightDist 0x2F6168).
 //
 // Size 0x32A0: [R] cGame's load allocates it with operator new(0x32A0, "WorldLightMan") + cWorldLightMan_cWorldLightMan
@@ -16,7 +17,7 @@
 //
 // A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance yet. Evidence tags:
 //   [R] retail's constructor / destructor / initLightCache and the allocation size;
-//   [U] how retail code uses the field (the C bodies in src/visualfx/worldlightman.cpp and src/seg/seg_1F1548.cpp and
+//   [U] how retail code uses the field (the C bodies in src/visualfx/worldlightman.cpp and
 //       their asm);
 //   [O] SSX On Tour's DWARF (cWorldLightMan, tOverlapListNode, tLightCacheEntry): names, types and order.
 // The irradiance sets are cIrradiance (render/irradiance.h: 0xA0 bytes, copied as 10 qwords; the preview's
@@ -42,7 +43,7 @@ struct tWorldPainterQuery;
 // GetIntensity). Retail agrees with On Tour's offsets from 0x14 on; its light type is at 0x10 (On Tour: m_eLightType at
 // 0xC, m_iFlags at 0x10). Readers: cWorldLightMan_GetIntensity ([O] GetIntensity(const t4Vector&, const tLightRecord&)),
 // cWorldLightMan_CalcLightDist, cWorldLightMan_IntersectLights ([O] ..., tLightRecord** Lights, int Max),
-// cPS2LightMan_CreateLights (render/lightman). EA's header for it is not known.
+// cPS2LightMan_CreateLights (render/ps2lightman). EA's header for it is not known.
 
 // A world light's type (tLightRecord::m_eLightType). [O] On Tour's enum eNEWLightType, names and values; [U]
 // cIrradiance_addWorldLight lights a point with the spot (1) and point (2) tests and adds nothing for a directional light (0).

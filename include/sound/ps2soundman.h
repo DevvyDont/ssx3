@@ -7,7 +7,7 @@
 // mMainMemHighAddr. EA source d:/ssx/code/source/sound/ps2soundman.cpp (preview assert strings "mSoundHeap == NULL",
 // "pCurrFreeNode->state == kePS2SoundMemAllocState_Free", "memHandle >= 0 && memHandle <
 // kPS2SOUNDMANAGER_MAX_SOUNDMEM_ALLOCS", "pNode->lowAddr == mMainMemHighAddr", ...); preview vtable
-// _vt$16cPS2SoundManager. Retail methods: sound/soundsys unit 0x2A8C20..0x2A9350.
+// _vt$16cPS2SoundManager. Retail methods: sound/ps2soundman unit 0x2A8C20..0x2A9350.
 //   cPS2SoundManager : cSoundManager (On Tour: an interface with only a vptr, size 0x4; On Tour's PSP version is
 //   cPSPSoundManager, 0x8)
 // Size 0x320 [R]: cSoundManager::Construct (cSoundManager_Construct) = ctor cPS2SoundManager_cPS2SoundManager(cMemMan_alloc(0x320,

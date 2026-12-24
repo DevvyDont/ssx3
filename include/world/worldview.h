@@ -7,7 +7,7 @@
 // cWorldCache+0x10 (cWorldCache_cWorldCache constructs it in place; reached as World->m_pWorldCache->m_WorldView).
 // No vtable, no base class. EA's source: d:/ssx/code/source/world/worldview.cpp and ../source/world/worldview.h
 // (preview assert strings). Retail splits it over two units:
-//   world/worldcache (0x003A8F80-0x003A9800): cWorldView_cWorldView, cWorldView::~cWorldView, cWorldView_init,
+//   world/worldview (0x003A8F80-0x003A9800): cWorldView_cWorldView, cWorldView::~cWorldView, cWorldView_init,
 //     cWorldView_purge, cWorldView_reset, cWorldView_update, cWorldView_recursiveFlushPages,
 //     cWorldView_recursiveIsEmptyPages, cWorldView_setFocus, cWorldView_getFocus,
 //     cWorldView_getTestFocus;
@@ -118,7 +118,7 @@ CHECK_SIZE(tBxBSPHull, 0x44);
 // One BSP tree node (On Tour tBxBSPNode, 0x60; same layout). The three words at 0x50 are node / hull indices in the
 // file that cWorldView_init fixes up to pointers (cWorldView::mp_Nodes / mp_Hulls). Union member names from the prx
 // DIEs. [U] the tree walks (cWorldView_recursiveIsValid / recursiveTreeFocus in world/worldview,
-// cWorldView_recursiveFlushPages / recursiveIsEmptyPages in world/worldcache; views sSection_9BB8, sSection_A028,
+// cWorldView_recursiveFlushPages / recursiveIsEmptyPages in world/worldview; views sSection_9BB8, sSection_A028,
 // cWorldView_recursiveFlushPages_sNode) skip a node whose box misses theirs, touch / test its hull page, and visit
 // the in child when the in plane's dot with the box minimum is negative, the out child likewise with the maximum.
 struct tBxBSPNode {

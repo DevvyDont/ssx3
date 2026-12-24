@@ -3,7 +3,7 @@
 
 // cBELibrary: the BE library, the owner of the back end's static databases and interface singletons. [O] On Tour's
 // class cBELibrary is all statics (size 1); [R] cBE_getBE allocates 1 byte ("BELibrary") and constructs it into
-// cBE_library, cBE_purgeBE deletes it. Its constructor and destructor are in be/beintstat; they reach only statics
+// cBE_library, cBE_purgeBE deletes it. Its constructor and destructor are in be/belibrary; they reach only statics
 // (cBELibrary_loadData, cBELibrary_highScores, the interfaces' getThis / instance).
 
 #include "layout.h"

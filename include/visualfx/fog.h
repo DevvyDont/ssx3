@@ -4,7 +4,7 @@
 
 // cFogParticleMan / cPS2FogParticleMan: the camera-facing fog sprites drawn for placed fog-sphere instances (EA source
 // d:/ssx/code/source/visualfx/fog.cpp: the preview's asserts pair the sort comparator cFogParticleMan__FogSortFuc with it; retail
-// unit seg/seg_1DCD10, plus the two destructors in src/visualfx/worldlightman.cpp). One instance, cGame::FogMan
+// unit visualfx/fog, plus the two destructors in src/visualfx/worldlightman.cpp). One instance, cGame::FogMan
 // (main/game.h +0x18): cMemMan_alloc(0x3010, "cPS2FogParticleMan") + cFogParticleMan ctor cFogParticleMan_cFogParticleMan + the
 // cPS2FogParticleMan vtable cPS2FogParticleMan_vtbl stored inline + 256 sprites constructed at +0x10 (cGame_loadTrack).
 //   cFogParticleMan     0x8 (On Tour 0x8): miNumSphere + vptr. Vtable cFogParticleMan_vtbl: 1 dtor cFogParticleMan__cFogParticleMan, 2
@@ -15,7 +15,8 @@
 //
 // Real C++ classes (`#pragma interface`; the vtable equates after each class bind g++'s vtable names to the retail
 // tables). cFogParticleMan's destructor is inline (cPS2FogParticleMan's destructor inlines it: retail stores only
-// cFogParticleMan_vtbl); its out-of-line copy cFogParticleMan__cFogParticleMan (visualfx/worldlightman) is written as
+// cFogParticleMan_vtbl); its out-of-line copy cFogParticleMan__cFogParticleMan (visualfx/all_in_one_visualfx) is
+// written as
 // a C function. Evidence tags: [R] ctor/dtors/allocation; [U] matched retail use; [O] SSX On Tour's DWARF
 // (cFogParticleMan, tFogSortKey; its cPSPFogParticleMan is a different platform class).
 

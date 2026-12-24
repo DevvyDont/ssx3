@@ -4,7 +4,7 @@
 // cRiderMetrix: one rider's trick and score tracking (the current trick's power, air, spin, grabs and bonuses, the
 // combo chain, the trick history and the run totals) plus the rider's HUD effects. cRider_addRiderMetrix allocates
 // it (cMemMan_alloc(460, "RiderMetrix")), stores it in cRider::mMetrix and links it with cRiderMetrix_linkToRider.
-// Methods: ai/ridermetrix (the ev* trick events, earnName / earnNameAndPoints, the points getters) and seg/seg_14B10
+// Methods: ai/ridermetrix (the ev* trick events, earnName / earnNameAndPoints, the points getters) and ai/ridermetrix
 // (constructor, destructor). No vtable, no base class.
 //
 // Size 0x1CC [R] (the allocation; On Tour 0x1F0). A FLAT layout, like main/game.h. Member names are EA's, from SSX On

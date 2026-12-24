@@ -11,12 +11,13 @@
 //
 // Size 0x6E0: cMemMan_alloc(0x6E0, "cFEStateCreateDuplicate") + cFEStateCreateDuplicate_cFEStateCreateDuplicate(mem, pEngine, bAccount) at both sites
 // (cFEStateSelectPersona_handlePersonaError with 0, cFEStateCreateStep2_handleAccountError). Constructors cFEStateCreateDuplicate_cFEStateCreateDuplicate (cFEStateNet(pEngine, 0), vtable cFEStateCreateDuplicate_vtbl,
-// mHashName 0x4F, mNeedsLobby = 0) and the default cFEStateCreateDuplicate_cFEStateCreateDuplicate1 (fe/fepopupmisc); destructor cFEStateCreateDuplicate__cFEStateCreateDuplicate
-// (fe/fepopupmisc;
+// mHashName 0x4F, mNeedsLobby = 0) and the default cFEStateCreateDuplicate_cFEStateCreateDuplicate1
+// (fe/all_in_one_festate); destructor cFEStateCreateDuplicate__cFEStateCreateDuplicate
+// (fe/all_in_one_festate;
 // slot 1; the preview's _$_23cFEStateCreateDuplicate). Retail vtable cFEStateCreateDuplicate_vtbl (32 slots: 4 onCreateScreen
 // cFEStateCreateDuplicate_onCreateScreen, 12 onUpdate cFEStateCreateDuplicate_onUpdate, 17 onPopupEvent cFEStateCreateDuplicate_onPopupEvent, 18 onWidgetCreate cFEStateCreateDuplicate_onWidgetCreate,
 // 19 onWidgetEvent cFEStateCreateDuplicate_onWidgetEvent, 25 cFEStateCreateDuplicate_fillHelpPopup (help), 29 cFEStateCreateDuplicate_isOnlineState, 31 cFEStateCreateDuplicate_onNetEvent (net events)).
-// Methods: fe/feasyncfile 0x1BBD08-0x1BC990.
+// Methods: fe/festatenetcreate 0x1BBD08-0x1BC990.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
 // these classes (On Tour has no online FE), so the own fields are named from their retail use unless noted.

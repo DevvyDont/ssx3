@@ -7,7 +7,7 @@
 // (src/object/movenode.cpp) and the replay loader; On Tour 0x50.
 // Constructors cBoostModifier_cBoostModifier (tAddBoostData, instance) and cBoostModifier_cBoostModifier1 (replay frame), update cBoostModifier_update,
 // signal cBoostModifier_signal and three vtable slots cBoostModifier_applyDrag/cBoostModifier_applyBoost/cBoostModifier_writeToReplayFrame (all in the
-// intersect/worldsphtree splat unit, 0x342768..0x342C08); destructor and the one-line getPhysicsType/boostStart/boostEnd
+// object/boostmodifier splat unit, 0x342768..0x342C08); destructor and the one-line getPhysicsType/boostStart/boostEnd
 // in src/object/railmodifier.cpp; vtable cBoostModifier_vtbl (0x00490898, 10 slots). EA's source file is unknown.
 // A FLAT layout: cPhysicsModifier (0x0-0x8, object/physicsmodifier.h) + cBoostModifierState (0x10-0x34) + Instance;
 // every On Tour offset equals retail.

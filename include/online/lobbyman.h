@@ -45,7 +45,8 @@ struct HostentT;        // DirtyNet's host-name lookup (seg/dirtynet.h)
 // An account form (0x50 bytes; field names are ours, from the LobbyApi tags): mNewAccount at 0x260 is what the
 // account screens fill and pass to createaccount (LobbyMan_createAccount(D_004A3028, D_004A3028 + 0x260)) /
 // editaccount (LobbyMan_editAccount); mAccount at 0x2B0 is the logged-in account (onauthentication fills it).
-// [R] built by its out-of-line constructor __13tLobbyAccount (bx/bxstringctor.cpp: the 5 strings, then g++'s element
+// [R] built by its out-of-line constructor __13tLobbyAccount (online/all_in_one_network.cpp: the 5 strings, then g++'s
+// element
 // loop over mNameOptions); the LobbyMan destructor destroys the 5 strings one by one and the [4] as an array.
 struct tLobbyAccount {
     cBXString mName;        // 0x00 [U] "NAME" (createaccount, editaccount); onauthentication copies mUserName
@@ -113,7 +114,7 @@ CHECK_SIZE(tLobbyStats, 0x14);
 
 // LobbyMan::mEventList: the event queue (online/eventlist.h), with the inlined std::list constructor / destructor.
 struct tLobbyEventList : public sEventList {
-    // [R] the inlined std::list constructor / destructor (defined in dirtysock/tagsunk, where LobbyMan's constructor
+    // [R] the inlined std::list constructor / destructor (defined in online/lobbyman, where LobbyMan's constructor
     // and destructor inline them).
     tLobbyEventList();
     ~tLobbyEventList();

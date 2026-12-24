@@ -9,7 +9,7 @@ void PcNetQuantise(const float* v, PcNetPad* out)
 {
     int i;
     for (i = 0; i < kNetButtons; i++) {
-        out->q[i] = (unsigned char)(int)(v[i] * 255.0f);   // cInputSync::compressinput, src/main/gamestate.cpp
+        out->q[i] = (unsigned char)(int)(v[i] * 255.0f);   // cInputSync::compressinput, src/main/inputsync.cpp
     }
 }
 

@@ -24,7 +24,8 @@
 // base's 64-66/68/69 are pure (__pure_virtual), its getters return 0. No virtual destructor.
 // EA's source: d:/ssx/code/source/worldpainter/worldpainterquery.cpp (preview: the "tWPIGD_<X>" and
 // "WorldPainterQuery" tags, "iContents < pWPLayer->getNumRegions()"); it is one translation unit in retail
-// (0x002BC500-0x002C16A8: tWPInGameData's code from 0x002BC500 in bx/seg_1BA100, then cWorldPainterQuery from
+// (0x002BC500-0x002C16A8: tWPInGameData's code from 0x002BC500 in worldpainter/worldpainterquery, then
+// cWorldPainterQuery from
 // 0x002C03A8, its static initializer func_002C0B70 and the inline getters at 0x002C1490). The header EA declared
 // these in is not known; worldpainterquery.h is our choice.
 // Methods: cWorldPainterQuery/methods.txt (queries), tWPInGameData/methods.txt (the data classes).

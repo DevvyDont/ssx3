@@ -24,7 +24,7 @@
 // Member names are EA's, from SSX On Tour's PSP DWARF (cComputer, cComputerState, cRiderHandler), placed by:
 //   [P] the July 2003 preview's inline accessors (getCurrentTarget lw 0xE20, setInput sw 0xEF0, setCruiseLogic
 //       sh 0xEE8 + PMF 0xEF4, isAboutToRail lw ...), +0x50 in retail for cComputer's block;
-//   [R] retail's constructor/Init and the out-of-line accessors in ai/control/handplantcontrol: cComputer_setInput
+//   [R] retail's constructor/Init and the out-of-line accessors in ai/all_in_one_ai_begin: cComputer_setInput
 //       setInput (sw 0xF40), cComputer_getCurrentTarget getCurrentTarget (lw 0xE70), cComputer_isAboutToRail isAboutToRail (lw 0xE20),
 //       cComputer_setCruiseLogic setCruiseLogic (PMF cComputer_mCruiseLogic[i] -> 0xF44, i -> 0xF38);
 //   [U] how retail code uses the field (setIndividualRiderDifficulty, updateRiderDifficulty, the four

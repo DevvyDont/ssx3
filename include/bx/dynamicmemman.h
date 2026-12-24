@@ -2,7 +2,7 @@
 #define BX_DYNAMICMEMMAN_H
 
 // cDynamicMemMan: EA's dlmalloc-based dynamic heap (the global TheDynamicMemMan). Its constructor
-// cDynamicMemMan_cDynamicMemMan (bx/cubicspline) zeroes exactly these four words; the size is On Tour's (no retail
+// cDynamicMemMan_cDynamicMemMan (bx/dynamicmem) zeroes exactly these four words; the size is On Tour's (no retail
 // allocation: it is a global).
 // Size 0x10 (On Tour's; retail's constructor writes 0x0-0xC). A FLAT layout, like main/game.h: member names,
 // order and offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access in the methods

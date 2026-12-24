@@ -7,7 +7,7 @@
 // cSongInstance (cMusicSys::mSongInstance) that streams the song's interactive-music data ("Pathfinder") and its loop
 // overlay. EA source d:/ssx/code/source/sound/musicsys.cpp (preview strings "SongInstance", "PathfinderStream",
 // "PathfinderOverlay", "cSongConfiguration", "mSongConfigurations[mNumSongs]->mNumBankData < MUSIC_MAXLOOPFILES";
-// preview vtable _vt$18cSongConfiguration). Retail methods: sound/bankmonitor unit 0x2B1A98..0x2B2850, just before
+// preview vtable _vt$18cSongConfiguration). Retail methods: sound/musicsys unit 0x2B1A98..0x2B2850, just before
 // cMusicSys's. On Tour has no music system: no [O] evidence.
 // Sizes [R]: cMusicSys ctor cMusicSys_cMusicSys: cSongConfiguration_cSongConfiguration(cMemMan_alloc(0xAC, "cSongConfiguration"));
 // cSongInstance_Create: cSongInstance_cSongInstance(cMemMan_alloc(0xC4, "SongInstance"), ...).

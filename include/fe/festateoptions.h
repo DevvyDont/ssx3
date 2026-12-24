@@ -9,7 +9,7 @@
 // default/pro button layout lists, with a short test buzz when vibration is switched on.
 // EA's source: d:/ssx/code/source/fe/festateoptions.cpp (preview strings); retail code: fe/festateoptions
 // (cFEStateOptionsController_cFEStateOptionsController1 ... 0x0018D108) and the default-ctor copy, the destructor and the empty onLoseFocus in
-// main/all_in_one_main (0x001DE080 ... 0x001DE0E8).
+// fe/all_in_one_festate (0x001DE080 ... 0x001DE0E8).
 //
 // Size 0x54:
 //   [R] cMemMan_alloc(0x54, "cFEStateOptionsController") + cFEStateOptionsController_cFEStateOptionsController1(mem, engine) in cFECustom_getNextState
@@ -91,11 +91,11 @@ RETAIL_VTABLE_ALIAS("_vt$25cFEStateOptionsController", "cFEStateOptionsControlle
 // EA's source is fe/festateoptions.cpp (the July 2003 preview's assert strings; builds/x/v2 file_hints for retail
 // cFEStateOptionsDeviceSelect_onCreateScreen, lines 1878 ... 1903). Retail code: fe/festateoptions (the ctor
 // cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1 0x0018D7F0 ... displayStatus 0x0018E510) and the destructor /
-// engine-less ctor copy in main/all_in_one_main (0x001DE150, 0x001DE178).
+// engine-less ctor copy in fe/all_in_one_festate (0x001DE150, 0x001DE178).
 //
 // Size 0x23C:
 //   [R] cMemMan_alloc(572, "cFEStateOptionsDeviceSelect") + cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(mem,
-//       engine, cardMode, isSave, isOnline) in cFECustom_getNextState (fe/fereal, four sites) and the quick-messages
+//       engine, cardMode, isSave, isOnline) in cFECustom_getNextState (fe/fecustom, four sites) and the quick-messages
 //       popup (fe/feasyncfile); the ctor writes 0x22C ... 0x238.
 //   [O] On Tour 0x168 = cFEMemCard 0x164 + four bools (mIsSaveScreen, mbOnline, mIsHidden, mbChoseToSave); retail's
 //       bools are words: 0x22C ... 0x23C, in On Tour's order.
@@ -177,13 +177,13 @@ RETAIL_VTABLE_ALIAS("_vt$27cFEStateOptionsDeviceSelect", "cFEStateOptionsDeviceS
 // cFEStateOptions: the front end's options menu ("18options", state id 0x18): entries "1" ... "8" open the game, sound,
 // HUD, controller, save/load, network-name keyboard and device-select states; leaving with unsaved changes first asks
 // "save options?" (saveOptionPrompt pushes a cFEPopupOptionReset). EA's source: fe/festateoptions.cpp (see above).
-// Retail code: the engine ctor cFEStateOptions_cFEStateOptions1 (splat puts it at the end of fe/festatelegal),
+// Retail code: the engine ctor cFEStateOptions_cFEStateOptions1 (splat puts it at the end of fe/festateoptions),
 // cFEStateOptions_onCreateScreen ... cFEStateOptions_saveOptionPrompt in fe/festateoptions (0x00188800 ...
-// 0x00188E58), and the engine-less ctor and the dtor in main/all_in_one_main (0x001DDEE8, 0x001DDF20).
+// 0x00188E58), and the engine-less ctor and the dtor in fe/all_in_one_festate (0x001DDEE8, 0x001DDF20).
 //
 // Size 0x54:
 //   [R] cMemMan_alloc(84, "cFEStateOptions" / "FEOptions") + cFEStateOptions_cFEStateOptions1(mem, engine, reset) in
-//       cFECustom_getNextState (fe/fereal), fe/festatecharsetup and fe/ovstates; the last member is the pointer at
+//       cFECustom_getNextState (fe/fecustom), fe/festatecharsetup and fe/ovstates; the last member is the pointer at
 //       0x50.
 //   [O] On Tour's class is 0x50: two bools (0x48, 0x49) then mpKeyboard (0x4C); retail's bools are words.
 // Base: cFEState (no data; vtable cFEState_vtbl) : cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8). The ctor
@@ -249,11 +249,11 @@ RETAIL_VTABLE_ALIAS("_vt$15cFEStateOptions", "cFEStateOptions_vtbl")
 // replay, and "new game" (a cFEPopupConfirm, kT_HELPCreateNewFilePrompt; yes resets the profile and both front-end
 // riders). EA's source: fe/festateoptions.cpp (see above). Retail code: fe/festateoptions (the engine ctor
 // cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1 0x0018D240 ... cFEStateOptionsSaveLoad_onWidgetEvent 0x0018D648) and
-// the engine-less ctor and the dtor in main/all_in_one_main (0x001DE0F0, 0x001DE128).
+// the engine-less ctor and the dtor in fe/all_in_one_festate (0x001DE0F0, 0x001DE128).
 //
 // Size 0x4C:
 //   [R] cMemMan_alloc(76, "cFEStateOptionsSaveLoad") + cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(mem, engine) in
-//       cFECustom_getNextState / cFECustom_getPrevState (fe/fereal, three sites); the ctor's last store is the byte
+//       cFECustom_getNextState / cFECustom_getPrevState (fe/fecustom, three sites); the ctor's last store is the byte
 //       at 0x48.
 //   [O] On Tour's class is 0x4C too, with its one member (char mCurrentCtrl) at 0x48.
 // Base: cFEState (no data) : cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8). The ctor runs

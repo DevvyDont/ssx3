@@ -4,7 +4,8 @@
 // tBEUberGrindAnim: one uber grind's animation set; kUberGrindAnim holds one per grind (cUberGrindControl::CurrentGrind).
 // Size 0x24: [O] On Tour struct tBEUberGrindAnim (0x24; kUberGrindAnim is `const tBEUberGrindAnim[4]`, 144 bytes, in
 // all_in_one_ai.cpp); [R] retail indexes kUberGrindAnim by CurrentGrind x 0x24 (cUberGrindControl_update, view
-// sAnimSet_00136268 in cUberGrindControl's entry function, ai/ai.cpp). tAIAnimID / eTrickNameUberGrind are words.
+// sAnimSet_00136268 in cUberGrindControl's entry function, ai/control/ubergrindcontrol.cpp). tAIAnimID /
+// eTrickNameUberGrind are words.
 // Tags: [O] On Tour's DWARF; [U] retail use.
 
 #include "layout.h"

@@ -6,7 +6,7 @@
 // mode. It is a VIRTUAL base of cSndPlayOpts / cMonitor / cBankMonitor / cBankManager / cBankSys / cStreamSys / ...,
 // so there is one per complete object: cSSXAudio + 0x6C90 (sound/ssxaudio.h). EA source
 // d:/ssx/code/source/sound/soundsys.cpp (preview assert "pManager", next to "pathxSND", the EA driver path; retail
-// methods head the sound/bankmonitor unit's soundsys part, 0x2ADE88..0x2ADFB0; the rest of that part is the EA
+// methods head the sound/soundsys unit's soundsys part, 0x2ADE88..0x2ADFB0; the rest of that part is the EA
 // driver glue: C functions, no this). Preview vtables _vt$9cSoundSys and _vt$<class>$9cSoundSys.
 // Size 0x8 [R]: in a complete cBankSys it occupies this + 0x10 .. + 0x18 (cBankManager follows at + 0x18); [O] 0x8.
 // The ctor cSoundSys_cSoundSys stores cSoundSys_vtbl (0x483C00: dtor, SetMode) at 0x4 and itself in SoundSys.

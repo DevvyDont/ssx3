@@ -5,9 +5,10 @@
 // cFECustom: the front end's custom interface to the UI engine (the engine's mpCustom, *(cUIEngine*)): builds the next
 // / previous FE state for a state id and choice (getNextState / getPrevState), answers the "whitefade" screen event,
 // keeps each player's controller mask (copied into new states' mCtrlBits) and owns the transition state.
-// EA's source file is not known (no assert of its own; the retail unit is fe/fereal, EA's fereal.cpp); retail code:
-// fe/fereal (0x001A0720 ... 0x001A1CD0) and the default-ctor copy, the destructor, onUpdate and setProfileLaunchScreen
-// in main/all_in_one_main (0x001DCC60 ... 0x001DCCB0).
+// EA's source file is not known (no assert of its own; the retail unit is fe/fecustom, EA's fereal.cpp); retail code:
+// fe/fecustom (0x001A0720 ... 0x001A1CD0) and the default-ctor copy, the destructor, onUpdate and
+// setProfileLaunchScreen
+// in fe/all_in_one_festate (0x001DCC60 ... 0x001DCCB0).
 //
 // Size 0x14:
 //   [R] cMemMan_alloc(0x14, "FEUICustom") + cFECustom_cFECustom(mem, engine) in cRealFE_load; the ctor writes 0x0,
@@ -21,7 +22,7 @@
 // Evidence tags:
 //   [R] retail's constructors / destructor and allocation size;
 //   [P] the July 2003 preview (layout_xlate: 0x0 and 0x4 unchanged, from the paired ctor / dtor);
-//   [U] how retail code uses the field (the C bodies in src/fe/fereal.cpp, main/all_in_one_main.cpp and the asm);
+//   [U] how retail code uses the field (the C bodies in src/fe/fecustom.cpp, main/all_in_one_main.cpp and the asm);
 //   [O] SSX On Tour's DWARF (class cFECustom, cUICustomInterface): names, types and order.
 
 #include "layout.h"

@@ -5,7 +5,8 @@
 // No vtable. Size 0xE8: retail cMemMan_alloc(0xE8, "TexFlipModifier") in cMoveNode's addTexFlip and the replay loader;
 // On Tour 0xA8 (its tTexFlipMaterialBlockRecord is smaller; the members before it keep On Tour's offsets).
 // EA's source: d:/ssx/code/source/object/texflipmodifier.cpp (preview assert).
-// Methods (src/object/railmodifier.cpp): ctor cTexFlipModifier::cTexFlipModifier (tAddTexFlipData, instance), replay ctor cTexFlipModifier_cTexFlipModifier1,
+// Methods (src/object/texflipmodifier.cpp): ctor cTexFlipModifier::cTexFlipModifier (tAddTexFlipData, instance),
+// replay ctor cTexFlipModifier_cTexFlipModifier1,
 // setup cTexFlipModifier_setupTexFlip (counts materials, fills MaterialBlock), update cTexFlipModifier_update, signal cTexFlipModifier_signal,
 // writeToReplayFrame cTexFlipModifier_writeToReplayFrame.
 
@@ -17,7 +18,7 @@ struct tInstanceRecord;
 
 // World-script data that adds a texture-flip modifier (On Tour tAddTexFlipData, 0x18; same layout). [O] On Tour's
 // cTexFlipModifier(const tAddTexFlipData& tdata, tInstanceRecord* inst); [U] cTexFlipModifier::cTexFlipModifier
-// (src/object/railmodifier.cpp) stores Type / Dir into the members of the same names, Speed / TimerHz as the rate,
+// (src/object/texflipmodifier.cpp) stores Type / Dir into the members of the same names, Speed / TimerHz as the rate,
 // and starts the flip at StartId (TexIndex).
 struct tAddTexFlipData {
     unsigned int InstId;            // 0x00 [O] tResourceID; [U] AddTexFlipFunc's instance lookup (-1: the script's

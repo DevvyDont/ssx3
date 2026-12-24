@@ -1000,7 +1000,8 @@ CHECK_SIZE(cVectorMenuItem, 0x674);
 RETAIL_VTABLE_ALIAS("_vt$15cVectorMenuItem", "cVectorMenuItem_vtbl")
 
 // cErrorMenu (0x17C): a menu that shows an error text and a button that closes it. [O] size 0x17C; [R] its rows at
-// 0x130/0x14C/0x164 (ctors and the destructor, seg/seg_1D3510's cErrorMenu__cErrorMenu). Vtable cErrorMenu_vtbl. Base cMenu.
+// 0x130/0x14C/0x164 (ctors and the destructor, util/all_in_one_util's cErrorMenu__cErrorMenu). Vtable cErrorMenu_vtbl.
+// Base cMenu.
 struct cErrorMenu : cMenu {
     // inherited from cMenu (0x000-0x12F):
     //   NumItems 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu

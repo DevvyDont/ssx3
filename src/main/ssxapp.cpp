@@ -769,7 +769,7 @@ extern "C" int FILESYS_addbigsync(const char* name, int a1, int a2, void* out);
 
 
 
-// The option block by value, as be/bedbreward's getOptions returns it (retail copies all 0x288 bytes per read).
+// The option block by value, as be/all_in_one_be's getOptions returns it (retail copies all 0x288 bytes per read).
 static inline tBEOptionDB getOptions()
 {
     return cBEOptionInterface::mOption;

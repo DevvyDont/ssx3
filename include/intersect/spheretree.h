@@ -13,7 +13,7 @@
 //
 // A FLAT layout, like main/game.h. Evidence tags:
 //   [R] retail constructor SphereTree::SphereTree (zeroes treeInfo, calls SphereTree_init) and SphereTree_init;
-//   [U] how retail code uses the field (C bodies in src/intersect/riderspheretree.cpp and the retail asm);
+//   [U] how retail code uses the field (C bodies in src/intersect/tree.cpp and the retail asm);
 //   [O] SSX On Tour's DWARF (class SphereTree, struct tSphTreeInfo, struct tLevel); On Tour's offsets equal
 //       retail's for every member here.
 // No preview accessors (tools/layout_xlate.py: none paired).

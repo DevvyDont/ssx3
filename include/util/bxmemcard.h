@@ -21,7 +21,7 @@
 // equate below binds g++'s name to the retail table). Callers hold a cMemCard* and call `mpMemCard->IsBusy()`.
 // cPS2MemCard (util/bxps2memcard.h) derives from it. The destructor is inline: [R] cPS2MemCard's destructor ends by
 // storing cMemCard_vtbl itself; retail's out-of-line copy cMemCard__cMemCard (slot 1 of cMemCard_vtbl) stays a C
-// function in seg/seg_1D3510.cpp. The four non-pure virtuals (26-28, 74) are defined there too.
+// function in util/all_in_one_util.cpp. The four non-pure virtuals (26-28, 74) are defined there too.
 // Overloads keep the numbered spelling of retail's symbols (GetDir / GetDir1 ...): several stub implementations do
 // not show their parameter lists. Parameters: [R] the matched implementations (cPS2MemCard_*); return types: [O].
 

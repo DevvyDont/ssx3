@@ -55,7 +55,7 @@ cUIState* PcNewControls(cUIEngine* engine);
 
 namespace {
 
-/** cUIThing::getType's values (src/ui/uivector.cpp: cUIGroup_getType, cUIMenu_getType, cUIText_getType). */
+/** cUIThing::getType's values (src/ui/all_in_one_ui.cpp: cUIGroup_getType, cUIMenu_getType, cUIText_getType). */
 enum { kUIGroup = 0x10, kUIMenu = 0x13, kUIPair = 0x15, kUIText = 0x17 };
 
 /** The front end's state ids (cFECustom::getNextState's): Game, Sound, Controller Settings. */

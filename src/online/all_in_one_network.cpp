@@ -42,7 +42,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("online/all_in_one_network", func_00267468);
 #ifdef SKIP_ASM
 // Static data of this unit: the 56-entry colour table (the same table is built in
-// camera/trigger/cameratriggerfactory func_00177650 and animation/gameanimmap func_003150F8)
+// camera/race/directionchasealgo func_00177650 and animation/all_in_one_animation func_003150F8)
 // and the handle constants (bank, 24-bit index) D_004A50D8..kWPR_Danger_online.
 
 struct sHandle_267468 {
@@ -716,7 +716,8 @@ INCLUDE_ASM("online/all_in_one_network", _$_Q26online13SetupRowEvent);
 #ifdef SKIP_ASM
 /**
  * Destroys a bragging-rights row event (type 251). The setup manager posts these events
- * (cSetupMan_sendBraggingSelection; the senders in bx/bxstringctor.cpp such as cSetupMan_handleClientBragRow).
+ * (cSetupMan_sendBraggingSelection; the senders in online/all_in_one_network.cpp such as
+ * cSetupMan_handleClientBragRow).
  */
 online::SetupRowEvent::~SetupRowEvent()
 {

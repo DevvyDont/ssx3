@@ -19,7 +19,7 @@ struct tAdfTag;
 
 // The header of a loaded ADF archive (On Tour struct tAdfArchive, 0x10). [U] cAdfDataSource_populateFromData (animation/
 // animmodel): Anims = archive + 0x10, Chunks / Tags / ChannelData = archive + the words at +0x4 / +0x8 / +0xC ("the
-// release build drops On Tour's cookie and header checks"); cGameAnimMap_addSource / _remSource (animation/mdfarchive)
+// release build drops On Tour's cookie and header checks"); cGameAnimMap_addSource / _remSource (animation/gameanimmap)
 // loop over mNumAnims (lh +0x2).
 struct tAdfArchive {
     char unk_00;                        // 0x0 [O] mHeader (not read in retail)
@@ -40,7 +40,7 @@ CHECK_SIZE(tAdfArchive, 0x10);
 
 // One animation's header in an ADF archive (On Tour struct tAdfAnimHeader, 0x14); cAdfDataSource::Anims points at an
 // array of them. [U] indexed by an anim id >> 8 times 0x14 (rideranimbase getAIAnimDuration / getAIAnimEventTime /
-// onInput, animsequencer, mdfarchive addSource / remSource; view sSeqAM in animation/animmodel getFramePartData).
+// onInput, animsequencer, mdfarchive addSource / remSource; view sSeqAM in animation/adfdatasource getFramePartData).
 struct tAdfAnimHeader {
     unsigned int mHashName;             // 0x00 [O]; [U] cGameAnimMap_addSource / remSource map this word (setMap)
     unsigned int mAnimChunkIndex;       // 0x04 [O]; [U] getFramePartData: the first chunk entry (sSeqAM::base x 8)
@@ -64,7 +64,7 @@ CHECK_SIZE(tAdfAnimHeader, 0x14);
 
 // One compressed channel chunk of an animation part (On Tour struct tAdfAnimChunk, 0x8); cAdfDataSource::Chunks points
 // at an array of them, mNumChunksPerPart per part from the anim's mAnimChunkIndex. [U] cAdfDataSource_getFramePartData
-// (animation/animmodel; view sEntAM): ChannelData + mChannelIndex is the chunk's stream, mPartID picks the per-part
+// (animation/adfdatasource; view sEntAM): ChannelData + mChannelIndex is the chunk's stream, mPartID picks the per-part
 // decompression cache pool (gChanCache[mPartID]), mCacheSlot is the cached slot (0xFF = none; the LRU eviction resets the
 // old owner's to 0xFF), mNumChunkFrames is passed to dcmpInitFrameAccessor.
 struct tAdfAnimChunk {

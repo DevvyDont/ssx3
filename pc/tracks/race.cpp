@@ -129,7 +129,7 @@ extern t4Matrix sTrkIdentity __asm__("t4mat_Identity");
 extern "C" int cRenderToggles_m_DisableHUD;
 extern char gPaths[];                       // the race's cPathSys (path/pathsys): its checkpoints
 extern "C" void* cPathSys_getStartpoint(void* paths, int type, int index);  // path/pathsys: a start point by type
-extern "C" void cRider_flagEventPathCheckpoint(cRider* self, int* checkpoint);  // ai/computer
+extern "C" void cRider_flagEventPathCheckpoint(cRider* self, int* checkpoint);  // ai/riderevent
 // path/basepath: the distance along @p path nearest @p pos (as aipath.cpp declares it)
 extern "C" float cPath_intersectPath1(void* path, void* pos, void* out, void* dist, void* hint, int flat);
 extern cWScriptMan* sRaceWScriptMan __asm__("cWScriptMan_TheWScriptMan");   // the class static TheWScriptMan

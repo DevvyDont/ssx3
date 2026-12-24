@@ -5,10 +5,11 @@
 // cAnimDeltaNode: a cAnimObjectNode that only plays as far as a time budget allows: world-script signal 140 adds
 // arg / 30 seconds to Delta, and while Delta > 0 (and the start Delay is over) updateNode runs cAnimObjectNode's update
 // and spends |AnimSpeed| of Delta per frame; AnimActive follows Delta > 0. Other signals go to cAnimObjectNode::signal.
-// Node type 2. Made by MakeAnimDeltaFunc (seg/seg_1FBE38; tMakeAnimDeltaData has tMakeAnimObjectData's layout) and the
-// replay loader. No EA source path in the preview asserts; retail methods: the object/multiparticle splat unit
-// (0x00359228..0x0035945C) and the dtor / getNodeState in object/railmodifier (0x00361DE0, 0x00361E08).
-// Size 0x70: [R] cMemMan_alloc(0x70, "AnimDelta") in cReplay_restoreObject (src/replay/replay.cpp) and
+// Node type 2. Made by MakeAnimDeltaFunc (wscript/wscriptfunc; tMakeAnimDeltaData has tMakeAnimObjectData's layout)
+// and the
+// replay loader. No EA source path in the preview asserts; retail methods: the object/animdeltanode splat unit
+// (0x00359228..0x0035945C) and the dtor / getNodeState in object/all_in_one_object (0x00361DE0, 0x00361E08).
+// Size 0x70: [R] cMemMan_alloc(0x70, "AnimDelta") in cReplay_restoreObject (src/replay/frame.cpp) and
 // cMemMan_alloc(0x70) in MakeAnimDeltaFunc; cAnimObjectNode is 0x6C (object/animobject.h) and Delta follows at 0x6C
 // (the replay ctor reads 4 bytes there after cAnimObjectNode's; writeToReplayFrame writes them);
 // [O] On Tour 0x6C (Delta 0x68: its cAnimObjectNode is 0x68); [P] the preview has Delta at 0x68 (+ 4 in retail,
@@ -23,9 +24,9 @@
 // cAnimNode part); delta -0x14 on cAnimNode's slots; the rest are cMoveNode's.
 //
 // Evidence tags:
-//   [R] retail ctors/dtor (src/object/multiparticle.cpp, src/object/railmodifier.cpp) and the 0x70 allocations;
+//   [R] retail ctors/dtor (src/object/animdeltanode.cpp, src/object/railmodifier.cpp) and the 0x70 allocations;
 //   [P] the July 2003 preview via tools/layout_xlate.py: 5 paired methods (0x4-0x42 equal, Delta 0x68 -> 0x6C);
-//   [U] how retail code uses the field (src/object/multiparticle.cpp and the retail asm);
+//   [U] how retail code uses the field (src/object/animdeltanode.cpp and the retail asm);
 //   [O] SSX On Tour's DWARF (cAnimDeltaNode : cAnimObjectNode { float Delta; }, the cAnimObjectNode chain).
 
 #include "layout.h"
@@ -43,7 +44,8 @@ struct tMeshVelocity;
 struct cBxReplayFrame;
 
 // World-script data that makes an anim delta node (On Tour tMakeAnimDeltaData, 0x2C: tMakeAnimObjectData's fields,
-// object/animobject.h). [R] MakeAnimDeltaFunc (seg/seg_1FBE38) builds its static defaults (InstId -1, Type 1, FromTime
+// object/animobject.h). [R] MakeAnimDeltaFunc (wscript/wscriptfunc) builds its static defaults (InstId -1, Type 1,
+// FromTime
 // -1, ToTime -1, Speed 30, StartTime -1) and copies them into the block the script arguments fill; [U]
 // cAnimDeltaNode_cAnimDeltaNode1 passes it to cAnimObjectNode_cAnimObjectNode1.
 struct tMakeAnimDeltaData {

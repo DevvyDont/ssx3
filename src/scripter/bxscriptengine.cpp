@@ -164,7 +164,8 @@ void* cBXScriptEngine::DetachScript(int scriptIndex)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_RequestAnimationScript);
 #ifdef SKIP_ASM
-// cScriptPlayerMain::SetUserData (unit replay/replaycache, declared (void*, int) there), bound to its retail symbol.
+// cScriptPlayerMain::SetUserData (unit inseq/scriptplayermain, declared (void*, int) there), bound to its retail
+// symbol.
 
 
 

@@ -52,7 +52,7 @@ struct t4VectorCtor : public t4Vector {
 //100%
 INCLUDE_ASM("object/flexrailnode", cFlexRailNode_cFlexRailNode);
 #ifdef SKIP_ASM
-// EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
+// EA's placement form of operator new (bx/bxnew: the tagged cMemMan allocation).
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 
 // A segment matrix with an empty constructor: retail's new[] of the segments has one (with a plain t4Matrix array the

@@ -11,7 +11,7 @@
 //   cLensFxMan_construct        cPS2LensFxMan     -> cNullLensFxMan: its one platform slot, sampleZBuffer, reads the
 //                               GS depth buffer back over the GIF
 //   cLightMan_construct         cPS2LightMan      kept: the light array, the dynamic lights and the channel masks are
-//                               plain memory (render/font.cpp, render/lightman.cpp); no register, scratchpad or
+//                               plain memory (render/font.cpp, render/ps2lightman.cpp); no register, scratchpad or
 //                               cPS2GraphicsMan member is touched
 //   cChunkResolve_construct     cPS2ChunkResolve  -> cPCChunkResolve (chunkresolve.h), which runs the PS2 class and
 //                               then tells the renderer: the pointer fixups of streamed models, instances and patches
@@ -21,7 +21,7 @@
 //                               cPCBezierMan (their grids)
 //   CreateGridMesh (virtual)    cPS2GridMesh      -> cNullGridMesh (nullgraphicsman.h)
 //   (cGame_load's own new)      cPS2FogParticleMan -> cNullFogParticleMan through cFogParticleMan_construct (no retail
-//                               factory: a HOST branch in main/gameload.cpp calls it); the PS2 class draws the fog
+//                               factory: a HOST branch in main/game.cpp calls it); the PS2 class draws the fog
 //                               volumes on the scratchpad and the GIF with cPS2GraphicsMan's own matrices
 //   cVisualEffectsMan_construct, cAIVisualEffectsMan_construct: kept for now (in-game only, not on the boot path; no
 //                               register or cPS2GraphicsMan member in their own methods); audited with the 3D work
@@ -145,7 +145,7 @@ typedef void (*tGfxFogAddHook)(void* ctx, cFogParticleMan* man, void* instances,
 typedef void (*tGfxFogRenderHook)(void* ctx, cFogParticleMan* man);
 void GfxSetFogHooks(tGfxFogAddHook add, tGfxFogRenderHook render, void* ctx);
 
-/** The host's fog-particle factory (main/gameload.cpp's HOST branch of cGame_loadTrack; retail news the PS2 class). */
+/** The host's fog-particle factory (main/game.cpp's HOST branch of cGame_loadTrack; retail news the PS2 class). */
 cFogParticleMan* cFogParticleMan_construct();
 
 #endif /* HOST_GFX_NULLFACTORIES_H */

@@ -127,7 +127,7 @@ extern "C" void PcNetSpectateHeatRestart(struct cGame* game);              // pc
 extern "C" void PcRaceHeatEndSign(struct cGame* game);                     // pc/net/race.cpp
 extern "C" unsigned long long PlatNetNowNs(void);                          // host/plat/udp.h: the session's clock
 signed char cBELibrary_getCharacterID(int index);                         // be/belibrary: a race rider's character
-extern "C" void cOVStateManager_triggerOverlay(int state);                // fe/ovtemplatedialog (round HR)
+extern "C" void cOVStateManager_triggerOverlay(int state);                // fe/ovstates (round HR)
 extern "C" void cUIEngine_update(void* engine);                           // ui/uiengine: the UI's frame
 extern "C" void cUIState_hideObjSafe(void* state, char* name);
 extern "C" void cUIState_showObjSafe(void* state, char* name);

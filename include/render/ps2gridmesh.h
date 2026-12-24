@@ -8,8 +8,10 @@
 // and free them with cGraphicsMan::DeleteGridMesh. It implements the abstract cGridMesh (On Tour: size 0x8, a
 // cGarbageMan; IsOk, Update x4, Render x2 pure, SetScale(float) empty).
 // EA's source file is not known (the preview names no grid-mesh path; On Tour keeps its PSP twin cPSPGridMesh in
-// render/all_in_one_render.cpp); retail: splat unit render/particle (ctor 0x00385138 .. Render1 0x00385C10 and the
-// packet helpers to 0x00386128) and two inline copies in render/font (IsOk 0x00396108, SetScale 0x00396110, and
+// render/all_in_one_render.cpp); retail: splat unit render/ps2graphicsman (ctor 0x00385138 .. Render1 0x00385C10 and
+// the
+// packet helpers to 0x00386128) and two inline copies in render/all_in_one_render (IsOk 0x00396108, SetScale
+// 0x00396110, and
 // cGridMesh::SetScale 0x00394B68). ps2gridmesh.h is our choice (render/particle.h is the emitters' header).
 //
 // Size 0x1CC: [R] cPS2GraphicsMan_CreateGridMesh: cMemMan_alloc(0x1CC, "cPS2GridMesh", memtype) +

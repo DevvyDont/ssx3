@@ -7,8 +7,8 @@
 // the front-end set or the in-game set) and answers string lookups by hash or index for the UI
 // (cUILocaleInterface, the UI engine's mpLocaleInterface).
 // EA's source is util/locale.cpp (the July 2003 preview's assert strings; retail unit util/locale). Retail code: the
-// ctor, dtor and deleteAllFiles in fe/festatecharequip (0x00195880 ... 0x00195948), the rest in util/locale
-// (0x001959A8 ... 0x00195F70); the base cUILocaleInterface's out-of-line methods in main/all_in_one_main
+// ctor, dtor and deleteAllFiles in util/locale (0x00195880 ... 0x00195948), the rest in util/locale
+// (0x001959A8 ... 0x00195F70); the base cUILocaleInterface's out-of-line methods in fe/all_in_one_festate
 // (0x001DCBD8 ... 0x001DCC58).
 //
 // Size 0xC0:
@@ -25,7 +25,7 @@
 // Real classes: cFELocale derives from cUILocaleInterface and both declare their virtuals, so callers write
 // `SSXApp->FELocale->getStringByHash(hash)`. The vptr lands at 0x4 by g++ 2.95's own rule (after the own data of the
 // first class in the hierarchy that declares a virtual: cUILocaleInterface's four chars). Only the destructors are
-// C++ members (cUILocaleInterface's inline, cFELocale's in fe/festatecharequip); the other methods are the extern "C"
+// C++ members (cUILocaleInterface's inline, cFELocale's in util/locale); the other methods are the extern "C"
 // functions named above, and #pragma interface keeps the vtables and type_info out of every unit. The hand-written
 // ctors store the vptr with VPTR_OF(cUILocaleInterface, self) (include/vtable.h).
 // Evidence tags:
@@ -50,7 +50,7 @@ struct tAttrLocale {
     unsigned char mTextNumChar : 1; // bit 3 [O]; [U] cUILocaleInterface_setTextNumCharFlag (bit 27 of word 0)
     unsigned char mTextRefresh : 1; // bit 4 [O]
 
-    tAttrLocale() __asm__("tAttrLocale_tAttrLocale");   // out of line (src/main/all_in_one_main.cpp)
+    tAttrLocale() __asm__("tAttrLocale_tAttrLocale");   // out of line (src/fe/all_in_one_festate.cpp)
 };
 
 class cUILocaleInterface {

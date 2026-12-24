@@ -18,8 +18,8 @@
 // Retail vtables (11 slots; builds/x/vtables/vtables.tsv): cScriptAlgorithm_vtbl 0x0045C8B8, cScriptManualAlgorithm_vtbl
 // 0x0045C850, cScriptPointAlgorithm_vtbl 0x0045C7E8, cScriptTargetAlgorithm_vtbl 0x0045C780, cScriptRelativeAlgorithm_vtbl
 // 0x0045C718: 1 dtor, 2 getPose, 3 snap, 4 snapCurrent, 5 update, 6 cScriptAlgorithm_getTargetPos, 7-11 cCameraAlgorithm's.
-// Retail code: ctors / snap / snapCurrent / update / getPose in camera/script/scriptcontroller (0x169418-0x16BC88); the
-// dtors and getTargetPos in the camera/trigger/cameratriggerfactory segment (0x176328-0x176428).
+// Retail code: ctors / snap / snapCurrent / update / getPose in camera/script/scriptalgorithms (0x169418-0x16BC88); the
+// dtors and getTargetPos in the camera/trigger/all_in_one_trigger segment (0x176328-0x176428).
 //
 // FLAT layouts, like main/game.h: every field at its retail offset, bases written out inline, no C++ inheritance.
 // Member names, types and order are On Tour's (its offsets equal retail's for all five classes). Evidence tags:

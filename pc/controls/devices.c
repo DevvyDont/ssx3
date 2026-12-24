@@ -1033,7 +1033,7 @@ float PcDevPs2Half(int raw, int positive)
     int v = positive ? ((raw - 176) * 0xFF) / 79 : ((79 - raw) * 0xFF) / 79;
     if (v < 0)
         v = 0;
-    return v * 0.003921568859368563f;      // cPS2PadDevice::sampleButtons' Analog (src/input/inputparse.cpp)
+    return v * 0.003921568859368563f;      // cPS2PadDevice::sampleButtons' Analog (src/input/ps2pad.cpp)
 }
 
 int PcDevPs2Raw(int v)

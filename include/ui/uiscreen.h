@@ -12,7 +12,8 @@
 //
 // Member names are EA's, from SSX On Tour's PSP DWARF (class cUIScreen), placed at retail offsets by:
 //   [P] the July 2003 preview's inline accessors; retail keeps out-of-line copies of them in the preview's order in
-//       ui/uivector (cUIScreen_getHashName getHashName ... cUIScreen_getParentState getParentState), which places each one: unshifted up
+//       ui/all_in_one_ui (cUIScreen_getHashName getHashName ... cUIScreen_getParentState getParentState), which places
+//       each one: unshifted up
 //       to the root group, + 8 after it (the embedded cUIGroup grew from 0x88 to 0x90 bytes, as cUIThing did);
 //   [R] retail's constructors (cUIScreen_cUIScreen1, cUIScreen_cUIScreen), destructor (cUIScreen__cUIScreen) and cUIScreen_setData;
 //   [U] how retail code uses the field;
@@ -141,7 +142,8 @@ RETAIL_VTABLE_ALIAS("_vt$9cUIScreen", "cUIScreen_vtbl")
 // stop frame, the step, and active / primary flags. cUIScreen_playFrame creates it (one primary thread per screen,
 // replacing the old one; extra threads otherwise), the keyframe handlers stop it, cUIScreen_getPrimaryThread finds the
 // primary one. EA's source: d:/ssx/code/source/ui/uiscreen.cpp (the preview's assert strings name the unit). Retail
-// code: deleteThread in ui/uiscreen (0x0039C518), the dtor in ui/uivector (0x003A5B48); the ctor and the accessors are
+// code: deleteThread in ui/uiscreen (0x0039C518), the dtor in ui/all_in_one_ui (0x003A5B48); the ctor and the
+// accessors are
 // inlined.
 //
 // Size 0x14: [R] cUIScreen_playFrame: cMemMan_alloc(0x14, "UIThread") and the inlined ctor (stores up to 0x13, the
@@ -177,7 +179,7 @@ public:
         mIsActive = 0;
         mIsPrimary = 0;
     }
-    virtual ~cUIThread();   // 1 g++'s own symbol _$_9cUIThread (ui/uivector)
+    virtual ~cUIThread();   // 1 g++'s own symbol _$_9cUIThread (ui/all_in_one_ui)
 
     // [O] On Tour's inline accessors (cUIThread::getCurrentFrameNumber ... setPrimary); retail inlines them in
     // cUIScreen_playFrame / cUIScreen_playFrameByThread.

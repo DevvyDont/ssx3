@@ -91,7 +91,7 @@ struct cFEStateCharSelect;
 PC_HOOK_DECL_INT(char_select_event, (struct cFEStateCharSelect* state, struct cUIThing* widget, unsigned int event));
 PC_HOOK_DECL(char_select_stats, (struct cFEStateCharSelect* state, int character, int* stats));
 PC_HOOK_DECL(char_select_render, (struct cFEStateCharSelect* state));
-/* Round UX4: the game load screen (cGameLoadScreen, main/loadscreens_prestart) of an online (descriptor) race:
+/* Round UX4: the game load screen (cGameLoadScreen, main/loadscreens) of an online (descriptor) race:
  * game_load_2d (render) draws pc/ui's loading screen (the riders' cards, the event panel; pc/hub/hubload.cpp) and
  * nonzero skips the screen's own 2D (cUIEngine_render2D); game_load_pictures (loadTexture) nonzero skips its two
  * CharaPics / the coursePics upload, which only that 2D shows. Both 0 offline and in classic. Round OL3: game_load_hold

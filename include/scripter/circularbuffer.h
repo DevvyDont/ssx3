@@ -1,7 +1,8 @@
 #ifndef SCRIPTER_CIRCULARBUFFER_H
 #define SCRIPTER_CIRCULARBUFFER_H
 
-// cCircularBuffer: the NIS list's ring of five entries (scripter/videngine): head and tail indexes and a full flag.
+// cCircularBuffer: the NIS list's ring of five entries (scripter/circularbuffer): head and tail indexes and a full
+// flag.
 // Methods: AddToTail, RemoveFromHead, operator[], IsEmpty / IsFull, GetNumEntries, Reset.
 //
 // Size 0x98 (On Tour's; retail's methods reach 0x94, the last member). A FLAT layout, like main/game.h: member names,

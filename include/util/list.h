@@ -2,8 +2,8 @@
 #define UTIL_LIST_H
 #pragma interface
 
-// EA's intrusive doubly linked list (retail unit util/list: cListNode_isSentinel .. cList_traverseRecurse,
-// 0x397718-0x397AD8; the inline members are out of line in ui/uivector 0x3A47A8-0x3A4DA8 and render/font).
+// EA's intrusive doubly linked list (retail unit ui/uidef: cListNode_isSentinel .. cList_traverseRecurse,
+// 0x397718-0x397AD8; the inline members are out of line in ui/all_in_one_ui 0x3A47A8-0x3A4DA8 and render/font).
 // Every UI object (cUIThing and all widgets) is a cListNode; cUIGroup, cUIMenu, cUITextScroll and cUIScreen own a
 // cList of their children. EA's source file is not known (On Tour: ui/all_in_one_ui.cpp); util/list.h names the unit.
 //
@@ -18,7 +18,7 @@
 // destructors restore cList_vtbl at +0x18 and cListNode's at +0x14 / +0x8 (cList__cList, cUIGroup__cUIGroup); every
 // UI object's vptr sits at 0x8 after cListNode's two links. On Tour's DWARF (cListNode 0xC, cList 0x1C, cListOperator 0x4,
 // cListOpOnInput 0x8, cListOpSetFocus 0x8) has the same members at the same offsets.
-// NOTE: src/util/list.cpp's local `struct cListNode { next 0x0; prev 0x4 }` swaps EA's names: cList::first (cList_first,
+// NOTE: src/ui/uidef.cpp's local `struct cListNode { next 0x0; prev 0x4 }` swaps EA's names: cList::first (cList_first,
 // lw 0x4) returns mStart.mpNext, last (cList_last, lw 0xC) returns mEnd.mpPrev, and clear() (cList_clear) stores
 // mStart.mpPrev = &mStart, mStart.mpNext = &mEnd, mEnd.mpPrev = &mStart, mEnd.mpNext = &mEnd.
 //
@@ -27,7 +27,7 @@
 // bind g++'s vtable names to the retail tables. The destructors are EA's inline ones ([R] cUIGroup's destructor
 // inlines ~cList and ~cListNode; cUIGroup_setFocus / cUIGroup_onInput inline the operators' constructors and
 // destructors); retail's out-of-line copies (cListNode__cListNode, cList__cList, cListOperator__cListOperator,
-// cListOpOnInput__cListOpOnInput, cListOpSetFocus__cListOpSetFocus in ui/uivector) stay C functions. So do the
+// cListOpOnInput__cListOpOnInput, cListOpSetFocus__cListOpSetFocus in ui/all_in_one_ui) stay C functions. So do the
 // destructors that inline ~cList / ~cListNode for an embedded member (cUIGroup, cUIMenu, cUITextScroll, cUIScreen):
 // ee-gcc 2.95.3 inlines a member's destructor through a register copy of its address (addu; sw 8(reg)), where retail
 // stores relative to the outer object (cList__cList: sw 0x14($18) for mEnd).
@@ -50,7 +50,7 @@ public:
     virtual ~cListNode() { destroyListNode(); }                  // 1 inline (copy: cListNode__cListNode)
 #if !RETAIL_VTABLES
     /**
-     * EA's inline constructor (retail's out-of-line copy cListNode_cListNode, ui/uivector): the node links to
+     * EA's inline constructor (retail's out-of-line copy cListNode_cListNode, ui/all_in_one_ui): the node links to
      * itself. The PS2 build declares none: its hand-built users link the node themselves.
      */
     cListNode() : mpPrev(this), mpNext(this) {}
@@ -82,7 +82,7 @@ public:
     cListNode mEnd;             // 0x0C [O] end sentinel; [R] ditto; [U] cList_last last() (lw 0xC),
                                 //      cList_addToEnd (lw/sw 0xC)
     // 0x18: the vptr. [R] cList_vtbl D_00494C98 (ctor cList_cList, dtor cList__cList); slots [R], names [O]:
-    cList() __asm__("cList_cList");   // out of line (src/util/list.cpp)
+    cList() __asm__("cList_cList");   // out of line (src/ui/uidef.cpp)
     virtual ~cList() { destroyList(); }                          // 1 inline (copy: cList__cList); then
                                                                  //   ~mEnd and ~mStart
     virtual void* traverseFlat(cListOperator* pOperator) __asm__("cList_traverseFlat");        // 2 cList_traverseFlat

@@ -7,7 +7,7 @@
 // (cAdfDataSource) by its name hash (lookupGAD = binary search, setMap); the rider animation code then reads
 // GameAnimMap[gad] directly (the inline getMap). One instance: cGameAnimMap::TheGameAnimMap (cGameAnimMap_TheGameAnimMap,
 // gp-relative), set by the ctor and cleared by the dtor. EA's source: d:/ssx/code/source/animation/gameanimmap.cpp and
-// gameanimmap.h (preview asserts); retail methods are in the animation/mdfarchive splat unit (0x00314D98..0x003150B0)
+// gameanimmap.h (preview asserts); retail methods are in the animation/gameanimmap splat unit (0x00314D98..0x003150B0)
 // plus the empty testResolve in animation/gameanimmap (0x003150B0). No vtable (no virtual dtor: the dtor is called
 // directly).
 // Size 0x1848: [R] cSSXApp's init allocates cMemMan_alloc(6216 = 0x1848, "GameAnimMap") + cGameAnimMap::cGameAnimMap
@@ -17,7 +17,7 @@
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. Evidence tags:
 //   [R] the allocation and the ctor (its empty tAnimID array-ctor loop counts 0x205 down);
-//   [U] how retail code uses the field (src/animation/mdfarchive.cpp: initMap, lookupGAD, setMap and getAnimName use
+//   [U] how retail code uses the field (src/animation/gameanimmap.cpp: initMap, lookupGAD, setMap and getAnimName use
 //       the three arrays; src/animation/rideranimbase.cpp reads TheGameAnimMap + 0x1030 + 4 * gad and splits it into
 //       SourceID (& 0xFF) and AnimID (>> 8));
 //   [O] SSX On Tour's DWARF (class cGameAnimMap: GameAnimHashes, GameAnimSort, GameAnimMap; struct tAnimID

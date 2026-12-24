@@ -18,7 +18,7 @@ D_004FFB00 = 0x4FFB00;
 str_up = 0x4A2570;
 str_down = 0x4A2578;
 cfm_sav_Render_VisualFX_RenderState_kDefaultLightMapColour_camera = 0x4C5100;
-/* Named only by config/reloc_addrs.txt (2026-11-10): func_003150F8 / func_00315A20 (animation/gameanimmap). */
+/* Named only by config/reloc_addrs.txt (2026-11-10): func_003150F8 / func_00315A20 (animation/all_in_one_animation). */
 cfm_sav_FE_HUD_Net_kMessageBkgdColour_confman = 0x4FEED0;
 cfm_sav_FE_HUD_SlopeStyle_kSSPlayerRankBoxColour_confman = 0x4FEF50;
 /* Also reloc-only (2026-11-10): func_003AD290 / func_002F6B88 / __sti__all_in_one_ai_cpp / func_003150F8 / func_00315A20 / func_001DBC98. */

@@ -74,7 +74,7 @@ RETAIL_VTABLE_ALIAS("_vt$18cFEStateRuleSelect", "cFEStateRuleSelect_vtbl")
 // ~cBraggingRightsMenu): g++ 2.95 puts the vptr after the data, at 0x30.
 // [R] the ctor cBraggingRightsMenu_cBraggingRightsMenu (fe/festateruleselect 0x001926F0) stores its vtable
 // _vt$19cBraggingRightsMenu = cBraggingRightsMenu_vtbl (1 slot: the destructor _$_19cBraggingRightsMenu, in
-// fe/fepopupmisc) at 0x30 and zeroes 0x0, 0x4, the eight list boxes, 0x28 and 0x2C.
+// fe/all_in_one_festate) at 0x30 and zeroes 0x0, 0x4, the eight list boxes, 0x28 and 0x2C.
 
 struct cUIMenu;
 struct cUIGroup;
@@ -93,7 +93,7 @@ public:
                                     //       bits
     // 0x030: the vptr. [R] _vt$19cBraggingRightsMenu cBraggingRightsMenu_vtbl (the ctor; the dtor stores it again):
     cBraggingRightsMenu() __asm__("cBraggingRightsMenu_cBraggingRightsMenu");
-    virtual ~cBraggingRightsMenu();   // 1 g++'s own symbol _$_19cBraggingRightsMenu (fe/fepopupmisc)
+    virtual ~cBraggingRightsMenu();   // 1 g++'s own symbol _$_19cBraggingRightsMenu (fe/all_in_one_festate)
 
     // Methods bound to their retail symbols by asm labels.
     void setConfirmed(int enabled) __asm__("cBraggingRightsMenu_setConfirmed");
@@ -133,12 +133,13 @@ enum eBRAGRIGHTs {
 // both players confirm before an online race; the rule rows come from one of six game-event mapping tables.
 // EA's source is fe/festateruleselect.cpp (+ fe/festateruleselect.h): builds/x/v2 file_hints for retail
 // cFEStateBraggingRights_onCreateScreen (lines 887 ... 934, header line 182). Retail code: the ctor at the end of
-// fe/festateruleselect (0x00192D00), the methods in fe/festatebigradio (0x00192D80 ... 0x001941B0) and the out-of-line
-// inlines in fe/fepopupmisc (0x001DF470 ... 0x001DF578).
+// fe/festateruleselect (0x00192D00), the methods in fe/festateruleselect (0x00192D80 ... 0x001941B0) and the
+// out-of-line
+// inlines in fe/all_in_one_festate (0x001DF470 ... 0x001DF578).
 //
 // Size 0x73C:
 //   [R] cMemMan_alloc(1852, "cFEStateBraggingRights") + cFEStateBraggingRights_cFEStateBraggingRights(mem, engine) in
-//       cFECustom_getNextState (fe/fereal) and fe/feasyncfile; the ctor writes mMenuCtrl at 0x6D0 / 0x704 and 0x738.
+//       cFECustom_getNextState (fe/fecustom) and fe/feasyncfile; the ctor writes mMenuCtrl at 0x6D0 / 0x704 and 0x738.
 //   [O] On Tour 0xB4 = a 0x48 cFEState base + mMenuCtrl[2] (0x68) + mpGameEventMapping. Retail's base is cFEStateNet
 //       (0x6D0; On Tour has no cFEStateNet), so the same two members sit at 0x6D0 and 0x738.
 // Base: cFEStateNet (fe/festatenet.h, 0x6D0) : cUIState : cListNode (vptr at 0x8); see that header for the inherited
@@ -147,7 +148,7 @@ enum eBRAGRIGHTs {
 // 15 onRender2D, 17 onPopupEvent, 18 onWidgetCreate, 19 onWidgetEvent, 20 onWidgetMenu, 24 handleEvent, 25
 // cFEStateBraggingRights_fillHelpPopup, 31 cFEStateBraggingRights_onNetEvent; the rest cFEStateNet's / cUIState's), constructs both menus and stores mHashName 20.
 // Evidence tags: [R] retail's constructor / allocation size; [U] how retail code uses the field (C bodies in
-// src/fe/festatebigradio.cpp, src/fe/festateruleselect.cpp, src/fe/fepopupmisc.cpp, and the asm); [O] SSX On Tour's
+// src/fe/festateruleselect.cpp, src/fe/fepopupmisc.cpp, and the asm); [O] SSX On Tour's
 // DWARF (class cFEStateBraggingRights, cBraggingRightsMenu): names, types and order.
 
 struct cFEStateNetHelpPopup;

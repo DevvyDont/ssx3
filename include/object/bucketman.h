@@ -6,7 +6,7 @@
 // mergeBucket sorts into the main list when the bucket's sort flag is set. The game updates / applies / renders the
 // buckets in order (updateBucket, applyBucket, renderBucket); cObjNode's ctor adds itself to a bucket and its dtor
 // removes it. One instance: the global gBucketMan (0x004A5988). EA's source file is not known (no preview assert
-// path; On Tour: object/all_in_one_object.cpp); retail: splat unit object/bucketman (init 0x003549E0 .. setsortflag
+// path; On Tour: object/all_in_one_object.cpp); retail: splat unit object/objnode (init 0x003549E0 .. setsortflag
 // 0x00355260) plus the ctor cBucketMan_cBucketMan__FPv at the end of object/objnode (0x003549D0).
 //
 // Size 0x8: [O] On Tour class cBucketMan is 0x8 (NumBuckets, Buckets); [R] cBucketMan_cBucketMan zeroes exactly the

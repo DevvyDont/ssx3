@@ -4,7 +4,7 @@
 // cBeing: anything that moves through the world as a rider does: position, velocity and transform, its AI index,
 // human or computer, boosts and controller vibration. cRider's second base (ai/rider.h: cRider : cRiderState,
 // cBeing), so its vptr is cRider's, at 0x6C0. EA's header was object/being.h: builds/x/v2/file_hints.tsv places seven
-// inline virtual bodies emitted in ai/control/handplantcontrol (0x001406B0-0x00140700) at its lines 13-21, by vtable
+// inline virtual bodies emitted in ai/all_in_one_ai_begin (0x001406B0-0x00140700) at its lines 13-21, by vtable
 // slot against the July 2003 preview's line info.
 //
 // A real polymorphic class with no data: ee-gcc 2.95.3 puts the vptr at 0x0 (no own data before it). Nothing defines a

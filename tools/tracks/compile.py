@@ -1297,7 +1297,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
 
 OWN_MARGIN = 5.0        # cm: a collide part's box may pass its node's box by this much (own_collision)
 SPLIT_NODES_MAX = 24    # a split_model's nodes at most: intersect_instanceIntersect poses a model's nodes in a
-                        # 24-matrix stack array (src/intersect/worldsphtree.cpp, mats[24])
+                        # 24-matrix stack array (src/intersect/intersect.cpp, mats[24])
 BARE_SURFACE = (0, 0, OM.CONTACT_SURFACE)    # a bare node's entry in node_record (no flags, no ride surface)
 ANIM_CALLS = ("MakeAnimObject", "MakeAnimDelta", "MakeAnimCombo")
 # compiler 49 (round T7I): a roller (SSX 3's cRollerModifier moves the instance as a rigid body from its sphere tree's
@@ -1351,7 +1351,7 @@ def script_targets(ir, calls=ANIM_CALLS):
 
 
 def name_hash(name):
-    """SSX 3's GetHashValue32 (src/hashvalue.cpp): the key a global world-script function is stored under and looked
+    """SSX 3's GetHashValue32 (src/bx/hashname.cpp): the key a global world-script function is stored under and looked
     up by (cWScriptMan::isFunc / runFunc)."""
     h = 0
     for c in name.encode("ascii"):

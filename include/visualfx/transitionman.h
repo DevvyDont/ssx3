@@ -6,9 +6,9 @@
 // both a scene node (cObjNode: update/render are its slots 2 and 4) and the script object "transition"
 // (cScriptObjTransition: scripts start it through OnStartObjectUse). cGame_load allocates one per view; script,
 // rider and AI code start/end transitions on it. EA's source: d:/ssx/code/source/visualfx/transitionman.cpp (preview
-// asserts); retail methods are in the visualfx/boardwakefx splat unit (0x2E4228..0x2E4CAC) plus five one-line
-// getters in visualfx/worldlightman (0x2F7FD8..0x2F7FF8).
-// Size 0x84: retail cMemMan_alloc(0x84, "cTransitionMan") in cGame_load (src/main/gameload.cpp); On Tour 0x7C (its
+// asserts); retail methods are in the visualfx/transitionman splat unit (0x2E4228..0x2E4CAC) plus five one-line
+// getters in visualfx/all_in_one_visualfx (0x2F7FD8..0x2F7FF8).
+// Size 0x84: retail cMemMan_alloc(0x84, "cTransitionMan") in cGame_load (src/main/game.cpp); On Tour 0x7C (its
 // cObjNode is 4 bytes smaller and its bools are bytes).
 // Bases: cObjNode (0x00-0x10, see object/instancenode.h) and cScriptObjTransition at +0x10 (0x30 bytes: cScriptObject
 // 0x10 = mObjType/mObjID/mInUse + vptr, then cScriptObjTransition's own members), both real bases.
@@ -24,7 +24,7 @@
 //   [P] the July 2003 preview's inline accessors via tools/layout_xlate.py (preview == retail for every offset seen):
 //       IsTransitionActive lw 0x44, IsUsingTexture lw 0x60, IsWaitingForScreenGrab lw 0x64, GetViewIndex lw 0x74
 //       ("seen"), GetTransitionInitiator lw 0x78 (bracketed); retail keeps them out of line (visualfx/worldlightman);
-//   [U] how retail code uses the field (src/visualfx/boardwakefx.cpp and the retail asm);
+//   [U] how retail code uses the field (src/visualfx/transitionman.cpp and the retail asm);
 //   [O] SSX On Tour's DWARF (cObjNode, cScriptObject, cScriptObjTransition, tScriptObjTransitionInfo,
 //       tScreenGrabHandle, cTransitionMan): cTransitionMan's own members in On Tour's order, each On Tour offset + 4
 //       up to mfOutTime, + 4/+ 8 after the two byte bools.

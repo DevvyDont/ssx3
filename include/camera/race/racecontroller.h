@@ -5,7 +5,8 @@
 // cChaseCameraController: the camera controller that drives a rider's chase camera in a race. It picks the chase
 // algorithm (player choice, camera-trigger volumes, replay, slow-speed camera) and blends it into its algorithm list.
 // EA's source is d:/ssx/code/source/camera/race/racecontroller.cpp (the July 2003 preview's asserts there test
-// this->CamSwitchRecord.IsInReplay / IsSlow / ...); its methods are in retail's camera/camera.cpp, 0x161950-0x1622B0.
+// this->CamSwitchRecord.IsInReplay / IsSlow / ...); its methods are in retail's camera/race/racecontroller.cpp,
+// 0x161950-0x1622B0.
 // Created by cCamera_cCamera: `new ("Chase Cam Controller") cChaseCameraController(viewIndex, camera)` (0x44).
 // Retail vtable cChaseCameraController_vtbl (D_0045B908: deleting dtor _$_22cChaseCameraController, update
 // cChaseCameraController_update, then cCameraController's cCameraController_snap / cCameraController_snapCurrent).

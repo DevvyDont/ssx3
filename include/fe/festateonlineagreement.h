@@ -14,7 +14,8 @@
 // found) and the default cFEStateOnlineAgreement_cFEStateOnlineAgreement2 (cFEStateNet(0, 0), no mHashName); destructor cFEStateOnlineAgreement__cFEStateOnlineAgreement (slot 1: frees
 // mpTOSLines). Retail vtable cFEStateOnlineAgreement_vtbl (32 slots: 4 onCreateScreen cFEStateOnlineAgreement_onCreateScreen, 7 cFEStateOnlineAgreement_onGainTransition, 10 cFEStateOnlineAgreement_onLoseTransition
 // (onLoseTransition), 12 onUpdate cFEStateOnlineAgreement_onUpdate, 18 onWidgetCreate cFEStateOnlineAgreement_onWidgetCreate, 19 onWidgetEvent cFEStateOnlineAgreement_onWidgetEvent, 20
-// cFEStateOnlineAgreement_onWidgetMenu, 25 cFEStateOnlineAgreement_fillHelpPopup (help), 31 cFEStateOnlineAgreement_onNetEvent). Methods: fe/feasyncfile 0x1C03D0-0x1C0EA8.
+// cFEStateOnlineAgreement_onWidgetMenu, 25 cFEStateOnlineAgreement_fillHelpPopup (help), 31
+// cFEStateOnlineAgreement_onNetEvent). Methods: fe/festateonlineagreement 0x1C03D0-0x1C0EA8.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
 // these classes (On Tour has no online FE), so the own fields are named from their retail use unless noted.

@@ -5,7 +5,7 @@
 // The constructor loads the whole file into a heap buffer; the parser walks it with mPtr and returns tokens in
 // mTempStr. EA name from SSX On Tour's DWARF (class FileParser, size 0x80C, in On Tour's sound/all_in_one_sound.cpp,
 // just before cPSPSoundManager, as retail's methods sit just before the cMidiSys / cPS2SoundManager code).
-// Retail methods: sound/soundsys unit 0x2A77F8..0x2A8138 (19, On Tour's methods except Reset, which retail inlines as
+// Retail methods: sound/fileparser unit 0x2A77F8..0x2A8138 (19, On Tour's methods except Reset, which retail inlines as
 // `mPtr = mBasePtr`). EA's source file is unknown (no asserts): the header path is ours.
 // Size 0x80C [O]; [R] every user builds it on the stack (data/config/crowd.inf, speech.inf, music.inf, the SFX and mix
 // tables of cSSXAudio) and reserves 0x810 (the next local starts 0x810 after it, e.g. cSpeechInstance_ReadConfig). No vtable.

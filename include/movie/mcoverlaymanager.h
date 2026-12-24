@@ -6,7 +6,7 @@
 // memory-card screens. One instance, made on demand by cMCOverlayManager_getManager__Fv
 // (cMemMan_alloc(0x74C, "MCManager"), pointer in cMCOverlayManager_instance; cSSXApp_getMCManager returns it). Its methods live in
 // src/movie/movieplayer.cpp (the unit mixes them with movie-player code; some local views there call the card
-// object a "decoder"). The front end (cFEMemCard, fe/festatetrophyroom.cpp cFEMemCard_initFEMemCard) plugs its handlers into
+// object a "decoder"). The front end (cFEMemCard, fe/fememcard.cpp cFEMemCard_initFEMemCard) plugs its handlers into
 // the 45 callback slots at 0x000-0x0B0.
 //
 // A real polymorphic class with no base, its data members FLAT (every field at its retail offset); g++ 2.95 puts
@@ -102,7 +102,8 @@ struct cMCOverlayManager {
 
     // --- 45 front-end callbacks. [R] the ctor fills all 45 words with default stubs whose kind matches On Tour's
     // return type slot for slot: void slots get cMCOverlayManager_CallbackMemcard (returns nothing), bool slots cMCOverlayManager_CallbackFalse /
-    // cMCOverlayManager_CallbackTrue / cMCOverlayManager_Callbackpdate (return 0 / 1 / 0). [U] cFEMemCard_initFEMemCard (fe/festatetrophyroom.cpp) stores
+    // cMCOverlayManager_CallbackTrue / cMCOverlayManager_Callbackpdate (return 0 / 1 / 0). [U]
+    // cFEMemCard_initFEMemCard (fe/fememcard.cpp) stores
     // cFEMemCard_callback<Name> into the slots of the same name at 0x0C, 0x28, 0x30, 0x50, 0x54 and 0xA0.
     void (*callbackWriteStart)();                  // 0x000 [O][R]
     int (*callbackWriteUpdate)(int);               // 0x004 [O][R]; [U] UpdateSaveProgress calls it with an arg
@@ -238,7 +239,7 @@ struct cMCOverlayManager {
 
 #if !RETAIL_VTABLES
     // Host build: the constructor retail has only as the C function cMCOverlayManager_cMCOverlayManager
-    // (movie/movieplayer).
+    // (main/memcard).
     cMCOverlayManager();
 #endif
     // Methods bound to their retail symbols by asm labels.

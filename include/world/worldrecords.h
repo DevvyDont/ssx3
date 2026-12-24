@@ -279,7 +279,7 @@ CHECK_SIZE(tParticleMeshRecord, 0x24);
 // A particle model's mesh table entry (On Tour tParticleMeshHeirarchyRecord_PSP, 0x10; the same layout as
 // tMeshHeirarchyRecord). tParticleModelRecord::m_ParticleMeshHeirarchy points to m_iNumParticleMeshes of them
 // ([U] cChunkResolve_resolveParticleModel walks them with a 0x10 stride and calls resolveParticleModelHeirarchy on
-// each). Replaces the view cChunkResolve_resolveParticleModelHeirarchy_sEnt (world/worldview).
+// each). Replaces the view cChunkResolve_resolveParticleModelHeirarchy_sEnt (world/chunkresolve).
 // [Staged by lstruct group L2.]
 struct tParticleMeshHeirarchyRecord {
     int m_iParentID;                // 0x0 [O]

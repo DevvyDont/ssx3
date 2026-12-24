@@ -3,14 +3,14 @@
 
 // cInstanceMan: the game's pool of dynamic instance records (tInstanceManRecord, 0xB0 each: a tInstanceRecord + 4 pad
 // bytes) for objects created at run time (world scripts, replays): a record array and a free list. One instance:
-// cGame_load (src/main/gameload.cpp) does `operator new(0x10, "InstancesMan", 0x20000000)` + the constructor with
+// cGame_load (src/main/game.cpp) does `operator new(0x10, "InstancesMan", 0x20000000)` + the constructor with
 // section id 0x80 and 0x40 records, kept as cGame::InstanceMan (main/game.h 0x88; the preview's getInstanceMan__C5cGame).
 // Methods: the constructor cInstanceMan::cInstanceMan (0x00351030; formerly misnamed cWScriptCompile_parseKeywords), the destructor, allocInstance /
 // allocInstance1 (take a record off the free list and stamp its id), freeInstance, copyInstance, and cInstanceMan_getInstanceRecord (claim
 // record id >> 8 when the id's section byte matches).
 // No EA path in the preview; its inline asserts "(((tInstanceManRecord*)(inst)) - Instances) < NumInstances" and
 // "instId.m_bfRID.m_uiUID < (unsigned int)NumInstances" sit in the object/ string pool after instancenode.cpp. Retail
-// code: 0x00351030..0x003512C0, split by the decomp between units wscript/wscriptcompile and object/instanceman; the
+// code: 0x00351030..0x003512C0, split by the decomp between units object/instancenode; the
 // header takes object/ (the class is the object system's).
 //
 // Size 0x10: [R] the allocation in cGame_load; [O] On Tour's cInstanceMan is 0x10 with the same four members.

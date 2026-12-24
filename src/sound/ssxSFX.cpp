@@ -2614,7 +2614,7 @@ INCLUDE_ASM("sound/ssxSFX", cSSXAudio_WipeoutSlideStart);
 #define SND_OPTS_MAX(a, b) ((a) >= (b) ? (a) : (b))
 
 // cSndPlayOpts (prototype class): the play-option stack; push = cur++ and copy def into mCurrent[cur]. The
-// allocation tags of its ctor (sound/ps2soundman) name the arrays: ch = mCurrent, p34 = mPosStatic,
+// allocation tags of its ctor (sound/sndplayopts) name the arrays: ch = mCurrent, p34 = mPosStatic,
 // vals = mBaseVol, p3C = mVolControl, p60 = mPtr, p64 = mViewport, p68 = mVanish, p6C = mRadius, p70 = mDelay,
 // p74 = mExternalVol, p78 = mMapToMaxVol, p7C = mCloseOnEnd, p80 = mTwoPlayerPan, p84 = mTwoPlayerSide.
 // cBankManager as this unit sees it: only its cSndPlayOpts part at 0x1D8 is used here.
@@ -2769,7 +2769,7 @@ INCLUDE_ASM("sound/ssxSFX", cSSXAudio_WipeoutTumbleStart);
 #define SND_OPTS_MAX(a, b) ((a) >= (b) ? (a) : (b))
 
 // cSndPlayOpts (prototype class): the play-option stack; push = cur++ and copy def into mCurrent[cur]. The
-// allocation tags of its ctor (sound/ps2soundman) name the arrays: ch = mCurrent, p34 = mPosStatic,
+// allocation tags of its ctor (sound/sndplayopts) name the arrays: ch = mCurrent, p34 = mPosStatic,
 // vals = mBaseVol, p3C = mVolControl, p60 = mPtr, p64 = mViewport, p68 = mVanish, p6C = mRadius, p70 = mDelay,
 // p74 = mExternalVol, p78 = mMapToMaxVol, p7C = mCloseOnEnd, p80 = mTwoPlayerPan, p84 = mTwoPlayerSide.
 // cBankManager as this unit sees it: only its cSndPlayOpts part at 0x1D8 is used here.
@@ -3036,7 +3036,7 @@ INCLUDE_ASM("sound/ssxSFX", cSSXAudio_AttachSound);
 #define SND_OPTS_MAX(a, b) ((a) >= (b) ? (a) : (b))
 
 // cSndPlayOpts (prototype class): the play-option stack; push = cur++ and copy def into mCurrent[cur]. The
-// allocation tags of its ctor (sound/ps2soundman) name the arrays: ch = mCurrent, p34 = mPosStatic,
+// allocation tags of its ctor (sound/sndplayopts) name the arrays: ch = mCurrent, p34 = mPosStatic,
 // vals = mBaseVol, p3C = mVolControl, p60 = mPtr, p64 = mViewport, p68 = mVanish, p6C = mRadius, p70 = mDelay,
 // p74 = mExternalVol, p78 = mMapToMaxVol, p7C = mCloseOnEnd, p80 = mTwoPlayerPan, p84 = mTwoPlayerSide.
 // cBankManager as this unit sees it: only its cSndPlayOpts part at 0x1D8 is used here.
@@ -5525,7 +5525,7 @@ INCLUDE_ASM("sound/ssxSFX", cSSXAudio_Avalanche);
 #define SND_OPTS_MAX(a, b) ((a) >= (b) ? (a) : (b))
 
 // cSndPlayOpts (prototype class): the play-option stack; push = cur++ and copy def into mCurrent[cur]. The
-// allocation tags of its ctor (sound/ps2soundman) name the arrays: ch = mCurrent, p34 = mPosStatic,
+// allocation tags of its ctor (sound/sndplayopts) name the arrays: ch = mCurrent, p34 = mPosStatic,
 // vals = mBaseVol, p3C = mVolControl, p60 = mPtr, p64 = mViewport, p68 = mVanish, p6C = mRadius, p70 = mDelay,
 // p74 = mExternalVol, p78 = mMapToMaxVol, p7C = mCloseOnEnd, p80 = mTwoPlayerPan, p84 = mTwoPlayerSide.
 // cBankManager as this unit sees it: only its cSndPlayOpts part at 0x1D8 is used here.

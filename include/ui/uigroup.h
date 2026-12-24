@@ -5,11 +5,13 @@
 // cUIGroup: a UI object that owns child objects (record type 0x10; also the root group of every cUIScreen and the base
 // of cUIMenu). Size 0x90: cUIScreen_createObjectByStruct does operator new(0x90, "cUIGroup") + the cUIThing ctor
 // cUIThing_cUIThing, stores cUIGroup_vtbl (D_004949E8) and constructs mList (cList_cList on this + 0x74); the default
-// ctors cUIGroup_cUIGroup1 / cUIGroup_cUIGroup (ui/uivector) do the same. Base: cUIThing (ui/uithing.h, 0x74) <- cListNode,
+// ctors cUIGroup_cUIGroup1 / cUIGroup_cUIGroup (ui/all_in_one_ui) do the same. Base: cUIThing (ui/uithing.h, 0x74) <-
+// cListNode,
 // written out flat below.
 // Methods: vtable slots 0 ~cUIGroup (cUIGroup__cUIGroup), 1-2 traverseFlat/traverseRecurse, 6 setFocus, 9 setUIData,
-// 13 getObjectByHashName, 14 onInput, 15 updateLocale, 16 render2D, 17 render3D, 18 update (ui/uiengine
-// 0x398618-0x398998), 21 getType; the list wrappers cUIGroup_first..cUIGroup_addToEnd (ui/uivector). cUIMenu (ui/uimenu.h)
+// 13 getObjectByHashName, 14 onInput, 15 updateLocale, 16 render2D, 17 render3D, 18 update (ui/uigroup
+// 0x398618-0x398998), 21 getType; the list wrappers cUIGroup_first..cUIGroup_addToEnd (ui/all_in_one_ui). cUIMenu
+// (ui/uimenu.h)
 // derives from it and reuses most of these slots.
 // EA's source file is not known (On Tour: ui/all_in_one_ui.cpp); ui/uigroup.h is our name.
 //
@@ -50,7 +52,7 @@ struct cUIGroup : public cUIThing {
     virtual void* traverseFlat(cListOperator* pOperator) __asm__("cUIGroup_traverseFlat");
     virtual cUIThing* getObjectByHashName(unsigned int id) __asm__("cUIGroup_getObjectByHashName");
     virtual bool onInput(const cUIInput* pInput) __asm__("cUIGroup_onInput");
-    // the child-list wrappers (ui/uivector)
+    // the child-list wrappers (ui/all_in_one_ui)
     cListNode* first() __asm__("cUIGroup_first");
     int* last() __asm__("cUIGroup_last");
     cListNode* getByIndex(int index) __asm__("cUIGroup_getByIndex");

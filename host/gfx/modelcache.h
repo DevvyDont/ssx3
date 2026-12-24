@@ -124,7 +124,8 @@ private:
 };
 
 /**
- * GetMeshQuad from the cache (cPS2GraphicsMan::GetMeshQuad, render/particle.cpp): the first four vertices of the first
+ * GetMeshQuad from the cache (cPS2GraphicsMan::GetMeshQuad, render/ps2graphicsman.cpp): the first four vertices of the
+ * first
  * context of hierarchy mesh @p mesh of @p instance's model, as the PS2 reads them from the packets: positions int16 x
  * vertex scale / 32767, texture coordinates / 4096, colours 5-bit channel / 31 with the alpha bit raw (A, R, G, B
  * floats into @p argb, 4 x 4). @return 0 when the mesh has no such context (the outputs are left alone)

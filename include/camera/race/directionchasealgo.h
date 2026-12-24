@@ -5,13 +5,13 @@
 // The DEFAULT_2/3/4 and Direction chase-camera algorithms: subclasses of cLookAtChaseAlgorithm
 // (camera/cameraalgorithms.h, 0x390). EA file [P]: d:/ssx/code/source/camera/race/directionchasealgo.cpp, whose assert
 // sits inside the preview's cDirectionChaseAlgorithm::update (0x184654); in retail all four classes share one
-// compile unit (retail 0x176A68-0x177E30 inside the project's camera/trigger/cameratriggerfactory segment: one
+// compile unit (retail 0x176A68-0x177E30 inside the project's camera/race/directionchasealgo segment: one
 // debug-print stub func_00177610 and one static initializer func_00177650 close it).
 //   cDEFAULT_2ChaseAlgorithm  (0x390)  "DEFAULT_2 Chase Camera Algorithm"  camera types 2 (NEAR) and 60
 //   cDEFAULT_3ChaseAlgorithm  (0x390)  "DEFAULT_3 Chase Camera Algorithm"  the default case; cCamera embeds one at 0xC0
 //   cDEFAULT_4ChaseAlgorithm  (0x390)  "DEFAULT_4 Chase Camera Algorithm"  camera types 1 (FAR) and 62
 //   cDirectionChaseAlgorithm  (0x3A0)  "Direction <N..NE> Chase Camera Algorithm"  camera types 18..25
-// Sizes and tags [R]: cChaseCameraController_createChaseAlgorithmBlend (camera/cameraalgorithms.cpp) allocates them
+// Sizes and tags [R]: cChaseCameraController_createChaseAlgorithmBlend (camera/cameracontroller.cpp) allocates them
 // with cMemMan_alloc(size, tag) and calls their ctors. Retail vtables (13 slots: dtor, getPose, snap, snapCurrent,
 // update, getTargetPos, getRaceCamFinalPhaseData, doRaceCamFinalPhase, updateAlgorithm, notifyMoveZ,
 // shouldSnapOnUpdate, setTarget, getRestDrop; each class overrides slots 1, 3, 5, 7, 13, as On Tour's do).

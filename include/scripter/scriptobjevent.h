@@ -9,7 +9,7 @@
 // scripter/ssxscriptengine.h), built by the engine ctor with cScriptObjEvent_cScriptObjEvent; Update runs every frame
 // from cSSXScriptEngine_Update.
 // EA's header is d:/ssx/code/source/scripter/scriptobjevent.h (July 2003 preview assert strings; scriptobjevent.cpp
-// too). Retail methods: scripter/ssxscriptengine (0x002805B8 ctor .. 0x00281000 ScriptSoundIDToGameSoundInfo) and
+// too). Retail methods: scripter/scriptobjevent (0x002805B8 ctor .. 0x00281000 ScriptSoundIDToGameSoundInfo) and
 // scripter/all_in_one_scripter (0x00284950 dtor, 0x002849B8 GetNumScriptEntities, 0x002849C0 GetScriptEntity).
 //
 // Size 0xFC: [R] cSSXScriptEngine's ctor builds it at +0x92C and its next member (mAnimationBankManager) is at +0xA28

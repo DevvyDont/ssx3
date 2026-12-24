@@ -936,7 +936,7 @@ INCLUDE_ASM("fe/all_in_one_fe", cFont_textf2);
  * Prints formatted text with a font at a position: a second, identical copy of the printf-style wrapper cFont_textf.
  *
  * Builds the variable-argument list and passes the format, the list and the position to cFont::vtextf. The body is the
- * same as cFont_textf's (main/all_in_one_main); no jal to this copy and no data reference to it appear in the retail
+ * same as cFont_textf's (fe/all_in_one_festate); no jal to this copy and no data reference to it appear in the retail
  * code.
  *
  * @param x  left edge of the text

@@ -7,7 +7,7 @@
 // When a cut-scene script takes the rider (OnStartObjectUse) it builds the base transform the script animates from
 // (actor header offset/rotations + the script's anchor) and binds the script's animation and sound banks.
 // EA's source is d:/ssx/code/source/scripter/scriptobjrider.cpp (July 2003 preview assert strings). Retail methods:
-// scripter/ssxscriptengine.cpp (0x27F968 ctor .. 0x280560 IsSuitableRole) and scripter/all_in_one_scripter.cpp
+// scripter/scriptobjrider.cpp (0x27F968 ctor .. 0x280560 IsSuitableRole) and scripter/all_in_one_scripter.cpp
 // (0x284AE8 dtor .. 0x284B78 GetBaseRotZ).
 // Bases, in retail order (the ctor builds cScriptEntity, then cScriptObject at +0xC with type 3), [P] the July 2003
 // preview's tables (_vt$15cScriptObjRider and _vt$15cScriptObjRider$13cScriptObject):

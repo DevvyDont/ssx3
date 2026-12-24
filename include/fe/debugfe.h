@@ -6,7 +6,7 @@
 // screen and a debug lobby screen (one active), the debug font, two textures and a heartbeat doodle. SSXApp keeps it
 // as cSSXApp::DebugFE (main/ssxapp.h, +0x80). EA's source: d:/ssx/code/source/fe/debugfe.cpp (preview assert
 // strings); retail code: cDebugFE_cDebugFE ... cDebugFE_render in fe/debugfe (0x0017F7B8 ... 0x0017FBF0) and the
-// out-of-line inlines getFont / getBoxTID / startlobby in main/all_in_one_main (0x001DC970 ... 0x001DC980).
+// out-of-line inlines getFont / getBoxTID / startlobby in fe/all_in_one_festate (0x001DC970 ... 0x001DC980).
 //
 // Size 0x238: [R] cSSXApp_startFELoad: cMemMan_alloc(0x238, "FEModule") + cDebugFE_cDebugFE; the ctor's last store is
 // the heartbeat's HistoryIdx at 0x234. [O] On Tour's class is 0x234: one Screens slot (retail two), so every member
@@ -44,7 +44,7 @@ struct cFont;
 // update() = 0, draw() = 0); [R] cDebugScreen_vtbl (D_0046D948, 3 slots: 1 dtor, 2 / 3 the pure-virtual stub
 // func_00411530), stored back by the derived destructors; cDebugFE_update calls slot 2 (update) on ActiveScreen.
 // The destructor is inline (the derived ones store cDebugScreen_vtbl themselves); its out-of-line copy
-// cDebugScreen__cDebugScreen (main/all_in_one_main) is a C function.
+// cDebugScreen__cDebugScreen (fe/all_in_one_festate) is a C function.
 struct cDebugScreen {
     //   the vptr 0x000 [R] cDebugScreen_vtbl (the derived dtors), cDebugMenuScreen_vtbl / cDebugLobbyScreen_vtbl (the
     //       derived ctors)
@@ -109,11 +109,11 @@ RETAIL_VTABLE_ALIAS("_vt$8cDebugFE", "cDebugFE_vtbl")
 // back end's 22 location files (cBENewRaceInterface_getLocationFile, tag "BAM"; checkLocation1 checks the bigfile),
 // scanTrackIndex adds the names listed in an index file (location id 22); getNext/PrevLocation and
 // getNext/PrevWCBAMStartLocation step through it for the debug menu's track selector. Embedded by value in the debug
-// menu screen: cDebugMenuScreen_cDebugMenuScreen (main/loadscreens.cpp) calls cTrackFileMan_scanLocations(self + 0x4)
+// menu screen: cDebugMenuScreen_cDebugMenuScreen (fe/debugfe.cpp) calls cTrackFileMan_scanLocations(self + 0x4)
 // and its next member (a cBackgroundMan) is at 0x8C10. EA's source: d:/ssx/code/source/fe/debugfe.cpp (the preview's
 // cTrackFileMan methods, 0x00186EC8 .. 0x00187B40, assert "i >= 0 && i < NumLocations" and "NumLocations >= 0" with
 // that path; the preview also has the assert "TrackFileMan.getNumLocations() > 0"). Retail code is in the decomp's unit
-// camera/trigger/cameratriggerfactory.cpp (0x00179FC8 .. 0x0017ABC4).
+// fe/debugfe.cpp (0x00179FC8 .. 0x0017ABC4).
 // Size 0x8C0C: [R] scanLocations clears 256 * 0x8C = 0x8C00 bytes from +0x4 (MEM_fill 35840) and the two counts at
 // 0x8C04 / 0x8C08; [U] the containing cDebugMenuScreen places it at 0x4 with its next member at 0x8C10 (4 + 0x8C0C).
 // No base classes, no vtable.
@@ -191,8 +191,8 @@ CHECK_SIZE(cTrackFileMan, 0x8C0C);
 // event, first-time flag, track, character, control map, board, AI riders, screen calibration, HDTV, playlist and
 // network rows, then "Lobby" and "Real Front End". EA's source file is not established (the preview's asserts name
 // fe/debugfe.cpp and main/debugmenu.cpp; On Tour: fe/all_in_one_fe). Retail code: the ctor and update in
-// main/loadscreens (0x0017B1B0, 0x0017B4E0), draw / setGamePath / getMaxAIRiders in fe/debugfe (0x0017C5F8, 0x0017D008,
-// 0x0017D1B8) and the dtor in main/all_in_one_main (0x001DCD00).
+// fe/debugfe (0x0017B1B0, 0x0017B4E0), draw / setGamePath / getMaxAIRiders in fe/debugfe (0x0017C5F8, 0x0017D008,
+// 0x0017D1B8) and the dtor in fe/all_in_one_festate (0x001DCD00).
 //
 // Size 0x8C48:
 //   [R] cDebugFE_load: cMemMan_alloc(0x8C48, "DebugMenu") + cDebugMenuScreen_cDebugMenuScreen; the last word written is
@@ -204,7 +204,7 @@ CHECK_SIZE(cTrackFileMan, 0x8C0C);
 // Base: cDebugScreen (On Tour 0x4: the vptr only; vtable cDebugScreen_vtbl D_0046D948, slots 2 / 3 the pure-virtual
 // stub). Vtable cDebugMenuScreen_vtbl (0x0046D798, 3 slots: 1 dtor, 2 update, 3 draw); the dtor destroys BackgroundMan
 // and stores cDebugScreen_vtbl. A real C++ class (update / draw virtual). Evidence tags: [R] retail's ctor / dtor /
-// allocation; [U] how retail code uses the field (src/main/loadscreens.cpp views sLS_B1B0 / sLSSub_B1B0,
+// allocation; [U] how retail code uses the field (src/fe/debugfe.cpp views sLS_B1B0 / sLSSub_B1B0,
 // src/fe/debugfe.cpp views sDebugMenuScreen /
 // sDbgFE17D008, and the asm); [O] SSX On Tour's DWARF (class cDebugMenuScreen, cDebugScreen): names, types and order.
 
@@ -264,7 +264,7 @@ struct cDebugMenuScreen : public cDebugScreen {
                                     //       D_0045CFB8's name for it
 
     // Methods bound to their retail symbols by asm labels; the virtuals in cDebugMenuScreen_vtbl's slot order (slot 1
-    // is the destructor, the C function cDebugMenuScreen__cDebugMenuScreen in main/all_in_one_main: it does not store
+    // is the destructor, the C function cDebugMenuScreen__cDebugMenuScreen in fe/all_in_one_festate: it does not store
     // its own vtable).
     cDebugMenuScreen() __asm__("cDebugMenuScreen_cDebugMenuScreen");
     virtual void update() __asm__("cDebugMenuScreen_update");      // 2

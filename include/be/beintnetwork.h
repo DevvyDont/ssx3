@@ -26,7 +26,8 @@
 //
 // Evidence tags:
 //   [R] retail's own code: getThis (allocation, vptr, bIsActive), the constructor cBENetworkInterface_cBENetworkInterface (vptr), and the
-//       out-of-line accessors cBENetworkInterface_purgeInterface..cBENetworkInterface_getOverallOpponentLevel (be/bedbreward), each of which reads or writes one
+//       out-of-line accessors cBENetworkInterface_purgeInterface..cBENetworkInterface_getOverallOpponentLevel
+//       (be/all_in_one_be), each of which reads or writes one
 //       tBENetworkDB field;
 //   [P] the July 2003 preview's inline accessors (getIsNetworkGame ... setOpponentStats), which address networkOpt
 //       (preview base 0x5B5358) at the same offsets as retail up to OpponentStats (preview 0x3D8, retail 0x3DC:

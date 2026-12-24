@@ -5,7 +5,7 @@
 // EA's header: ../source/input/inputpad.h ([P] the preview's inline assert "btn >= 0" files under it).
 // Size 0x2A4: [R] cPlaybackMan's ctor allocates cMemMan_alloc(0x2A4, "cInputPad"); [O] On Tour's cInputPad is
 // {int NumButtons; tButton Buttons[24]} (0x184 with 1-byte bools; retail's bools are words, tButton 0x1C:
-// 4 + 24 x 0x1C = 0x2A4). Retail code: cInputPad_update (unit input/inputmap) writes a value per entry 0x1C apart
+// 4 + 24 x 0x1C = 0x2A4). Retail code: cInputPad_update (unit input/inputpad) writes a value per entry 0x1C apart
 // (Value at +0, the flag words at +4 / +8 / +0xC, a counter at +0x18).
 // Users here: cPlaybackMan_isPauseAI packs / unpacks the live pad (cPlaybackMan::RealInputPad, view sPbAxes_26CE50:
 // count, then 0x1C-byte entries with the value at +0).

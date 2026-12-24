@@ -4,8 +4,8 @@
 
 // cSpeechSys: the speech (DJ / PA / character) streaming system: two speech instances (one per stream), the per-
 // language speech .big files, and a short table of pending speech requests. EA source
-// d:/ssx/code/source/sound/speechsys.cpp (preview assert strings); retail methods are in the sound/bankmonitor unit
-// (0x2B07F8..0x2B1780) plus out-of-line inline functions in bx/seg_1BA100 (0x2BACF0..0x2BAD14).
+// d:/ssx/code/source/sound/speechsys.cpp (preview assert strings); retail methods are in the sound/speechsys unit
+// (0x2B07F8..0x2B1780) plus out-of-line inline functions in sound/all_in_one_sound (0x2BACF0..0x2BAD14).
 // One instance: the cSpeechSys base of cController, i.e. gSSXAudio + 0x5560 (sound/ssxaudio.h), built by the
 // cController ctor cSpeechSys_cSpeechSys(this + 0x5560, 0, ...); cSpeechSys_instance points at it.
 //   cSpeechSys : virtual cStreamSys (: virtual cBankManager : cAsyncSys, cBankMonitor, virtual cSoundSys)

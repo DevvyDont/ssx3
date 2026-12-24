@@ -170,7 +170,7 @@ INCLUDE_ASM("fe/debuglobbymenus", AccountDetailsMenu_AccountDetailsMenu1);
 struct cNullMenuItem;
 struct cSpaceMenuItem;
 // g++'s name for ~AccountLoginMenu (fe/debuglobbymenus.h): retail's destructor of the OnLogin menu,
-// AccountDetailsMenu__AccountDetailsMenu1 (main/all_in_one_main).
+// AccountDetailsMenu__AccountDetailsMenu1 (fe/all_in_one_festate).
 __asm__("_$_16AccountLoginMenu = AccountDetailsMenu__AccountDetailsMenu1");
 
 static inline void copyName_1DA7E8(char* dst, const char* src)

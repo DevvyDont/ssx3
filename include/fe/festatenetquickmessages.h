@@ -10,10 +10,11 @@
 // Size 0x6FC: cMemMan_alloc(0x6FC, "cFEStateNetQuickMessages") + cFEStateNetQuickMessages_cFEStateNetQuickMessages(mem, pEngine) (cFEStateNetSSXWorld_onWidgetEvent, the only
 // site); mpMessage[9] ends at 0x6FC. Constructors cFEStateNetQuickMessages_cFEStateNetQuickMessages (cFEStateNet(pEngine, 0), vtable cFEStateNetQuickMessages_vtbl,
 // mHashName
-// 0x4B) and the default cFEStateNetQuickMessages_cFEStateNetQuickMessages1 (fe/fepopupmisc); destructor cFEStateNetQuickMessages__cFEStateNetQuickMessages (fe/fepopupmisc; slot 1). Retail
+// 0x4B) and the default cFEStateNetQuickMessages_cFEStateNetQuickMessages1 (fe/all_in_one_festate); destructor
+// cFEStateNetQuickMessages__cFEStateNetQuickMessages (fe/all_in_one_festate; slot 1). Retail
 // vtable cFEStateNetQuickMessages_vtbl (32 slots: 4 onCreateScreen cFEStateNetQuickMessages_onCreateScreen, 7 cFEStateNetQuickMessages_onGainTransition, 12 onUpdate cFEStateNetQuickMessages_onUpdate, 17
 // onPopupEvent cFEStateNetQuickMessages_onPopupEvent, 18 onWidgetCreate cFEStateNetQuickMessages_onWidgetCreate, 19 onWidgetEvent cFEStateNetQuickMessages_onWidgetEvent, 25 cFEStateNetQuickMessages_fillHelpPopup
-// (help), 31 cFEStateNet's cFEStateNet_onNetEvent). Methods: fe/feasyncfile 0x1C20F8-0x1C2C50.
+// (help), 31 cFEStateNet's cFEStateNet_onNetEvent). Methods: fe/festatenetquickmessages 0x1C20F8-0x1C2C50.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
 // these classes (On Tour has no online FE), so the own fields are named from their retail use unless noted.

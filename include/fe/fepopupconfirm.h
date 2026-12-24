@@ -3,15 +3,15 @@
 #pragma interface
 
 // cFEPopupConfirm: the front end's yes/no confirmation popup (a cScreenPopup with its own copies of the message and
-// button texts): message plus 0, 1 (yes), 2 (yes/no) or 3 buttons. Created by the memory-card code (fe/fememcardcallbacks,
+// button texts): message plus 0, 1 (yes), 2 (yes/no) or 3 buttons. Created by the memory-card code (fe/fepopupconfirm,
 // fe/fememcard2), the options (fe/festateoptions) and the lodge (fe/festatelodge). No EA source path in the preview's
 // asserts (On Tour: fe/all_in_one_fe.cpp); retail code: cFEPopupConfirm_cFEPopupConfirm ...
-// cFEPopupConfirm_setDefaultButton in the fe/fememcardcallbacks unit (0x001D99C8 ... 0x001D9D18) and the default
-// ctor, the dtor and setUsePreFE in main/all_in_one_main (0x001DDE78 ... 0x001DDEE0). The header path follows the
+// cFEPopupConfirm_setDefaultButton in the fe/fepopupconfirm unit (0x001D99C8 ... 0x001D9D18) and the default
+// ctor, the dtor and setUsePreFE in fe/all_in_one_festate (0x001DDE78 ... 0x001DDEE0). The header path follows the
 // unit's directory and the class name.
 //
 // Size 0xBFC: [R] cMemMan_alloc(0xBFC, "cFEPopupConfirm", 0x100) + cFEPopupConfirm_cFEPopupConfirm
-// (src/fe/fememcardcallbacks.cpp, src/fe/festatelodge.cpp); the last member, mNumButtons, is the word at 0xBF8.
+// (src/fe/fepopupconfirm.cpp, src/fe/festatelodge.cpp); the last member, mNumButtons, is the word at 0xBF8.
 // [O] On Tour's class is 0xC00 with the same members at the same offsets (its tail padding differs).
 // Base: cScreenPopup (fe/screenpopup.h, 0x360) : cUIState (0x48) : cListNode (vptr at 0x8). The ctor runs
 // cScreenPopup_cScreenPopup(this, pEngine, pParentState), stores cFEPopupConfirm_vtbl (0x0046C890, 28 slots: 1 dtor,
@@ -22,7 +22,7 @@
 // Derives from cUIState (ui/uistate.h); its own members at their retail offsets. The base's fields are copied from
 // fe/screenpopup.h (first line of each comment). Evidence tags: [R] retail ctors / dtor and the
 // allocation size; [P] the July 2003 preview's inline accessors (base fields); [U] how retail code uses the field
-// (src/fe/fememcardcallbacks.cpp and the asm); [O] SSX On Tour's DWARF (class cFEPopupConfirm, cScreenPopup).
+// (src/fe/fepopupconfirm.cpp and the asm); [O] SSX On Tour's DWARF (class cFEPopupConfirm, cScreenPopup).
 
 #include "layout.h"
 #include "vtable.h"

@@ -5,7 +5,7 @@
 // cPS2LensFxMan: the PS2 lens-flare manager. It adds the halo visibility test cLensFxMan leaves pure virtual
 // (sampleZBuffer, slot 4): read a halo's depth-buffer rectangle back from the GS and count the samples in front of it.
 // EA's source: d:/ssx/code/source/visualfx/ps2lensfx.cpp (preview assert strings); retail code: cLensFxMan_construct,
-// cPS2LensFxMan_cPS2LensFxMan, _$_13cPS2LensFxMan and cPS2LensFxMan_sampleZBuffer in the visualfx/lensfx
+// cPS2LensFxMan_cPS2LensFxMan, _$_13cPS2LensFxMan and cPS2LensFxMan_sampleZBuffer in the visualfx/ps2lensfx
 // splat unit (0x2EC3E0 ... 0x2EC9D0). On Tour (a PSP build) has cPSPLensFxMan instead, with no data of its own.
 //
 // Size 0x6820: [R] cLensFxMan_construct: cMemMan_alloc(0x6820, "LensFX") + cPS2LensFxMan_cPS2LensFxMan; the last

@@ -13,7 +13,7 @@
 // Retail methods: cBankManager_cBankManager (0x28B9B8) .. cBankManager_ASYNCSYS_OnEndAsyncLoad (0x28BF38) in the
 // splat unit sound/bankmanager, and the out-of-line inlines BANK_Status / BANK_Used / BANK_Loading / BANK_InUse /
 // BANK_Handle (bx/seg_1BA100). cBankInstance's methods: cBankInstance::cBankInstance .. cBankInstance_Unload
-// (0x28B248..0x28B588, splat unit sound/asyncsys) and cBankInstance_AllocMem .. cBankInstance_OnEndAsyncLoad
+// (0x28B248..0x28B588, splat unit sound/bankmanager) and cBankInstance_AllocMem .. cBankInstance_OnEndAsyncLoad
 // (0x28B588..0x28B9B8, sound/bankmanager). gpBankManager (0x004A3614) is the one cBankManager [O] (On Tour static
 // gpBankManager); [R] its ctor stores this, its dtor clears it.
 //

@@ -2,7 +2,7 @@
 #define MAIN_LOADINDICATOR_H
 
 // cLoadIndicator: the pulsing load icon drawn by the pre-start load screens (cSSXApp::LoadIndicator). Methods in
-// main/gameload: cLoadIndicator_update (advances phase), cLoadIndicator_render (draws the "loadicon" sprite).
+// main/loadscreens: cLoadIndicator_update (advances phase), cLoadIndicator_render (draws the "loadicon" sprite).
 // Size 0x1C: [R] cSSXApp_init: cMemMan_alloc(0x1C, "LoadIndicator") with the inline ctor (view sTint_6900 in
 // main/ssxapp: three zero words, then a colour of (1, 1, 1, 1)); [O] On Tour class cLoadIndicator {float phase; float
 // alpha; unsigned int locale; tARGB colour} (0x20 there: On Tour aligns tARGB to 16, retail's tARGB is 4-aligned).

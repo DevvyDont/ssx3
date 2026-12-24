@@ -5,7 +5,7 @@
 // cOVState_TRANSPORT: the in-game transport (mountain map / travel) overlay, overlay id 33 (screen "Map"). It is a thin
 // cOVState around an embedded cUITemplate_MAP (the same map template the FE's event select and credits use at +0x48):
 // every method forwards to the template's same-named method with &mMap.
-// Retail code: cOVState_TRANSPORT_* in fe/uitemplatemap (0x00208498 ... 0x00208678) and fe/all_in_one_fe (destructor
+// Retail code: cOVState_TRANSPORT_* in fe/ovstatetransport (0x00208498 ... 0x00208678) and fe/all_in_one_fe (destructor
 // cOVState_TRANSPORT__cOVState_TRANSPORT, the out-of-line ctor copies cOVState_TRANSPORT_cOVState_TRANSPORT_2 (engine, id) and cOVState_TRANSPORT_cOVState_TRANSPORT
 // (engine-less)). On Tour defines it in fe/all_in_one_fe.cpp.
 //

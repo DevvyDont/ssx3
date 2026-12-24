@@ -7,13 +7,15 @@
 // / playlist editing options that open cFEStateRequestLine.
 // EA's source file is not known (no assert of its own; the preview keeps its inline ctor, dtor and isInStore as linkonce
 // copies, so the class is declared in a header); this one is named after the retail unit. Retail code: the ctor and
-// onCreateScreen ... onGainFocus at the end of util/locale (0x00195FF0 ... 0x00196378), onWidgetCreate / onWidgetEvent /
-// onWidgetMenu in fe/festateaudiooptions (0x00196540 ... 0x00196B08) and the out-of-line inlines in fe/fepopupmisc
+// onCreateScreen ... onGainFocus at the end of fe/festateaudiooptions (0x00195FF0 ... 0x00196378), onWidgetCreate /
+// onWidgetEvent /
+// onWidgetMenu in fe/festateaudiooptions (0x00196540 ... 0x00196B08) and the out-of-line inlines in
+// fe/all_in_one_festate
 // (0x001E0510 ... 0x001E0570).
 //
 // Size 0x80:
 //   [R] cMemMan_alloc(0x80, "cFEStateAudioOptions") + cFEStateAudioOptions_cFEStateAudioOptions(mem, engine, userNum,
-//       inStore) in fe/fereal (three sites), fe/messagecenter and fe/ovtemplatepausemenu; the ctor writes up to 0x7C.
+//       inStore) in fe/fereal (three sites), fe/messagecenter and fe/ovstatepause; the ctor writes up to 0x7C.
 //   [O] On Tour's class is 0x80 too, with the same members at the same offsets (its two bools are followed by a word,
 //       so 4-byte bools move nothing).
 // Base: cFEState (On Tour 0x48, no data; vtable cFEState_vtbl) : cUIState (ui/uistate.h, 0x48) : cListNode (vptr at
@@ -26,7 +28,7 @@
 // 4 bytes).
 // Evidence tags:
 //   [R] retail's constructors / destructor and allocation size;
-//   [U] how retail code uses the field (the C bodies in src/util/locale.cpp, src/fe/festateaudiooptions.cpp,
+//   [U] how retail code uses the field (the C bodies in src/fe/festateaudiooptions.cpp,
 //       src/fe/fepopupmisc.cpp, and the asm);
 //   [O] SSX On Tour's DWARF (class cFEStateAudioOptions, cUIState, cListNode): names, types and order.
 // (The preview's isInStore reads 0x60: the preview layout differs and layout_xlate has no paired method to shift it.)

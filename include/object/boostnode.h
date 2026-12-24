@@ -7,10 +7,11 @@
 // scales the being's velocity by Drag + 1) or applyBoost (pushes the being along Boost - or along its own velocity when
 // Boost is zero - towards MaxSpeed, scaled by Drag); Type 2 (an instance-relative boost: Boost transformed by the
 // record's matrix, MaxSpeed negated) skips beings for which being slot 9 is true; the node expires (slot 34) when
-// nothing kept it alive. Signal 1 restarts Time from BoostTime. Node type: the caller's (MakeBoostFunc passes 8). Made by MakeBoostFunc (seg/seg_1FBE38) and the
-// replay loader. No EA source path in the preview asserts; retail methods: the intersect/worldsphtree splat unit
-// (0x00341388..0x00341A9C) and the empty boostStart / boostEnd in object/railmodifier (0x00360AF0, 0x00360AF8).
-// Size 0x50: [R] cMemMan_alloc(0x50, "Boost") in cReplay_restoreObject (src/replay/replay.cpp) and cMemMan_alloc(0x50)
+// nothing kept it alive. Signal 1 restarts Time from BoostTime. Node type: the caller's (MakeBoostFunc passes 8). Made
+// by MakeBoostFunc (wscript/wscriptfunc) and the
+// replay loader. No EA source path in the preview asserts; retail methods: the object/boostnode splat unit
+// (0x00341388..0x00341A9C) and the empty boostStart / boostEnd in object/all_in_one_object (0x00360AF0, 0x00360AF8).
+// Size 0x50: [R] cMemMan_alloc(0x50, "Boost") in cReplay_restoreObject (src/replay/frame.cpp) and cMemMan_alloc(0x50)
 // in MakeBoostFunc; the replay ctor reads the 0x30-byte cBoostNodeState into +0x20 (writeToReplayFrame writes it),
 // ending at 0x50; [O] On Tour 0x50 (cInstanceNode 0x18, the 16-aligned state at 0x20).
 // Bases: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), a 4-byte
@@ -26,9 +27,9 @@
 //
 // Derives from its scene-node base (object/objnode.h chain); its own members FLAT, every field at its retail
 // offset. Evidence tags:
-//   [R] retail ctors/dtor (src/intersect/worldsphtree.cpp) and the 0x50 allocations;
+//   [R] retail ctors/dtor (src/object/boostnode.cpp) and the 0x50 allocations;
 //   [P] the July 2003 preview via tools/layout_xlate.py: 8 paired methods, 0xC/0x18/0x20/0x34-0x40 (preview == retail);
-//   [U] how retail code uses the field (src/intersect/worldsphtree.cpp and the retail asm);
+//   [U] how retail code uses the field (src/object/boostnode.cpp and the retail asm);
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cBoostNodeState, tMakeBoostData).
 
 #include "layout.h"

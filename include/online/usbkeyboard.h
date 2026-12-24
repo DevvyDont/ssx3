@@ -7,7 +7,8 @@
 // time (cUsbKeyboard_readKey).
 // EA's source: d:/ssx/code/source/online/usbkeyboard.cpp and ../source/online/usbkeyboard.h (the July 2003 preview's
 // assert strings: "!Keyboard", "(device >= 0) && (device < kMaxKeyboard)", "device >= 0", and the allocation tag
-// "cUsbKeyboard"). Retail code: dirtysock/tagsunk 0x00266788..0x00266BA8. One instance, Keyboard: cUsbKeyboard_createInstance
+// "cUsbKeyboard"). Retail code: online/usbkeyboard 0x00266788..0x00266BA8. One instance, Keyboard:
+// cUsbKeyboard_createInstance
 // creates it, cUsbKeyboard_destroyInstance destroys it. No On Tour counterpart.
 //
 // Size 0x464: [R] cUsbKeyboard_createInstance: cMemMan_alloc(1124, "cUsbKeyboard", 0x20000000) + the constructor cUsbKeyboard::cUsbKeyboard, which
@@ -15,7 +16,7 @@
 // is called directly).
 //
 // A FLAT layout, like main/game.h. Evidence tags: [R] the constructor / destructor; [U] how retail code uses the field
-// (src/dirtysock/tagsunk.cpp views sSlots_668E8 / sSlot_668E8, sEntTable / sEnt8C, sChanSet_266BA8 / sChan_266BA8).
+// (src/online/usbkeyboard.cpp views sSlots_668E8 / sSlot_668E8, sEntTable / sEnt8C, sChanSet_266BA8 / sChan_266BA8).
 // Names are ours (no EA member names survive); the slot count 8 is the preview's kMaxKeyboard (asserted range).
 
 #include "layout.h"

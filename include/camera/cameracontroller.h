@@ -6,7 +6,7 @@
 // editor camera algorithm (camera/cameraalgorithms.h: cManualCameraAlgorithm and cEditorCameraAlgorithm, 0x40 each)
 // and keeps exactly one of them in its algorithm list (setCurrentAlgorithmType: 0x50 editor, 0x51 manual).
 // EA's source is d:/ssx/code/source/camera/cameracontroller.cpp (July 2003 preview assert strings); its methods are in
-// retail's camera/cameracontroller.cpp (0x15CD80-0x15CFE8) and two inline accessors in camera/camera.cpp
+// retail's camera/cameracontroller.cpp (0x15CD80-0x15CFE8) and two inline accessors in camera/all_in_one_camera.cpp
 // (cManualCameraController_getManualAlgo 0x168020, cManualCameraController_getEditorAlgo 0x168028).
 // Size 0x20 [R]: cCamera_cCamera allocates it with cMemMan_alloc(0x20, "Manual Cam Controller") and stores it in
 // cCamera::ManualController (camera/camera.h, +0xA4). Retail vtable cManualCameraController_vtbl (D_0045B8D8: deleting dtor
@@ -46,7 +46,8 @@ struct cEditorCameraAlgorithm;
 // cCameraController__cCameraController, 2 update cCameraController_update__FPv (empty), 3 cCameraController_snap,
 // 4 cCameraController_snapCurrent); cChaseCameraController_vtbl and cScriptCameraController_vtbl keep slots 3-4.
 // Methods: ctor cCameraController_cCameraController (camera/cameracontroller.cpp 0x15CBA0) .. clearAlgorithms 0x15CD60;
-// update and the getType / getBlendType / getAlgorithmList accessors in camera/camera.cpp (0x167FB8, 0x167FD0-0x167FE0).
+// update and the getType / getBlendType / getAlgorithmList accessors in camera/all_in_one_camera.cpp (0x167FB8,
+// 0x167FD0-0x167FE0).
 // Tags: [R] the ctor / dtor; [P] the preview's inline accessors via tools/layout_xlate.py (getAlgorithmList seen at 0x8,
 // getInput/setInput bracketed 0x8..0x14 at 0xC, the dtor's vptr store at 0x14 unchanged); [U] retail use; [O] On Tour.
 struct cCameraController {

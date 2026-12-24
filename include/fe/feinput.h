@@ -3,7 +3,7 @@
 #pragma interface
 
 // cFEInput: the front end's cUIInput (ui/uiinput.h): reads the controlling pad through a cInput each frame and keeps
-// whether a key is ready, the virtual key and the ASCII key for the UI engine. Methods in fe/debugfe and
+// whether a key is ready, the virtual key and the ASCII key for the UI engine. Methods in fe/feinput and
 // main/all_in_one_main (constructor, destructor, update, the getters, the camera queries); the load screens build the
 // same object inline.
 //

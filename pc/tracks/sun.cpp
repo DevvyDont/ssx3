@@ -39,7 +39,7 @@
 #include "thumbs.h"
 #include "tracks.h"
 
-extern tRenderState cRenderStateMan_m_state[];  // visualfx/lensfx (8 rows; the sun reads rows 6 and 7)
+extern tRenderState cRenderStateMan_m_state[];  // visualfx/renderstateman (8 rows; the sun reads rows 6 and 7)
 extern int cRenderStateMan_m_initialized;       // 0 before cRenderStateMan_init and after its purge (the rows' queries)
 extern "C" char* getenv(const char* name);     // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" double strtod(const char* text, char** end);

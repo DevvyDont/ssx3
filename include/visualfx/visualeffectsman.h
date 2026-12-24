@@ -12,8 +12,9 @@
 // allocates the 17 objects (4 bytes each) and whose update / render call each one's slots 2 / 3 (then commonUpdate per
 // camera). cGame_load wraps the result in a cVisualEffectsObjNode (main/gameobjnodes.h).
 // EA's source: d:/ssx/code/source/visualfx/visualeffectsman.cpp (July 2003 preview assert strings). Retail methods:
-// unit visualfx/renderstateman (0x002EFF90 visualEffectsMan .. 0x002F00A0 commonUpdate, 0x002F0510 construct),
-// visualfx/worldlightman (0x002F8310, the base dtor) and, for cPS2VisualEffectsMan, seg/seg_1F1548 (0x002F0548 ctor ..
+// unit visualfx/visualeffectsman (0x002EFF90 visualEffectsMan .. 0x002F00A0 commonUpdate, 0x002F0510 construct),
+// visualfx/all_in_one_visualfx (0x002F8310, the base dtor) and, for cPS2VisualEffectsMan, visualfx/ps2visualeffectsman
+// (0x002F0548 ctor ..
 // 0x002F0CD0 render).
 //
 // Sizes: cVisualEffectsMan 0x48 and cPS2VisualEffectsMan 0x48 (it adds no members): [R] cVisualEffectsMan_construct

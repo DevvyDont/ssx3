@@ -8,8 +8,8 @@
 // replay/replay.h, built by cReplay::cReplay with cReplayFrame_cReplayFrame, 0x38 apart) and moves them between its
 // FreeFrameList and FrameList; cPlaybackMan embeds one at +0x14 (its saved frame).
 // EA's header: ../source/replay/frame.h (the July 2003 preview files inline asserts under it); EA's source
-// d:/ssx/code/source/replay/frame.cpp. Retail code: unit replay/playbackman (0x0026D5E8 ctor .. 0x0026D730 setRanking)
-// and the destructor in replay/replaycache (0x00272258).
+// d:/ssx/code/source/replay/frame.cpp. Retail code: unit replay/frame (0x0026D5E8 ctor .. 0x0026D730 setRanking)
+// and the destructor in replay/all_in_one_replay (0x00272258).
 //
 // Size 0x38: [R] cReplay::cReplay constructs 16 frames 0x38 apart (replay/replay.h Frames[16][0x38]); the last member
 // cReplayFrame_clearFrame / cReplay_allocReplayFrame write is 0x34; [O] On Tour's cReplayFrame is 0x48 (4 players:
@@ -26,7 +26,7 @@
 //       0x34, FrameStartTick 0);
 //   [P] the preview names the class only (_vt$12cReplayFrame, its destructor); no accessors;
 //   [U] how retail code uses the field (cReplayFrame_loadFrame, cReplayFrame_setRanking, cReplayFrameList_findFrame,
-//       the cReplay save / load / highlight code in replay/replay.cpp, replay/replaycache.cpp, replay/playbackman.cpp);
+//       the cReplay save / load / highlight code in replay/frame.cpp, replay/replaycache.cpp, replay/frame.cpp);
 //   [O] SSX On Tour's DWARF (class cReplayFrame, struct tReplayFrameType): names, types and order.
 
 #include "layout.h"
@@ -52,7 +52,7 @@ CHECK_SIZE(tReplayFrameType, 0x4);
 // A saved frame's header in the replay save data (On Tour struct tReplayFrameSave : tReplaySaveType, 0x28; same
 // offsets; the base's SaveType written out inline). [O] On Tour's cReplayFrame::loadFrame(char** d); [U]
 // cReplayFrame_loadFrame (view sPbHeader_D678) copies the 0x28 bytes to the stack, restores Size .. HighlightEndTick
-// into the frame and loads the block with &Data; cReplay_writeFrames (src/replay/replaycache.cpp) builds the same
+// into the frame and loads the block with &Data; cReplay_writeFrames (src/replay/replaysaveload.cpp) builds the same
 // 10 words in WriteTmp (SaveType 0x11111113, Data.Type 0x11111111).
 struct tReplayFrameSave {
     int SaveType;                   // 0x00 [O] tReplaySaveType::SaveType; [U] writeFrames stores 0x11111113

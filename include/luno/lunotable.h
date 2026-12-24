@@ -12,7 +12,7 @@
 // Tour's DWARF: class cLunoTableEntry, 0x20, {cLunoVar Index; cLunoVar Value; cLunoTableEntry* Next}). A real class in
 // namespace luno (like RCMP's, movie/videodriver.h), with the project's flat name as a typedef; the vtable
 // _vt$Q24luno15cLunoTableEntry = luno_cLunoTableEntry_vtbl (slot 1 the destructor _$_Q24luno15cLunoTableEntry, in
-// luno/lunovm).
+// luno/all_in_one_luno).
 //
 // Evidence tags: [O] On Tour's DWARF; [P] the preview; [R] retail code; [U] retail use.
 
@@ -42,7 +42,7 @@ public:
         Value.Data.Int = 0;
         Next = 0;
     }
-    virtual ~cLunoTableEntry();         // 1 g++'s own symbol _$_Q24luno15cLunoTableEntry (luno/lunovm)
+    virtual ~cLunoTableEntry();         // 1 g++'s own symbol _$_Q24luno15cLunoTableEntry (luno/all_in_one_luno)
     // [R] a table's Entries array (delete[], array cookie 0x10 before it) is freed with cMemMan_free.
     static void operator delete[](void* p) { cMemMan_free(p); }
 };
@@ -61,8 +61,8 @@ CHECK_SIZE(luno_cLunoTableEntry, 0x20);
 // RefCount 0x8, Modulus 0xC, Entries 0x10 after its base cLunoTableDataState). [R] luno_cLunoTable_constructTable
 // allocates 0x14 bytes tagged "LunoTable" and stores Entries, RefCount and Modulus. A real class in namespace luno
 // (like cLunoTableEntry) with the project's flat name as a typedef; [O] it has no virtuals, so no vtable. Its
-// destructor is g++'s _$_Q24luno14cLunoTableData (luno/lunovm; luno_cLunoTable_destroyTable deletes the data).
-// Local definitions it replaces: src/luno/lunovm.cpp's struct cLunoTable {pad[8]; refCount; modulus; nodes}.
+// destructor is g++'s _$_Q24luno14cLunoTableData (luno/lunotable; luno_cLunoTable_destroyTable deletes the data).
+// Local definitions it replaces: src/luno/lunotable.cpp's struct cLunoTable {pad[8]; refCount; modulus; nodes}.
 namespace luno {
 
 class cLunoTableData {
@@ -75,7 +75,7 @@ public:
     cLunoTableEntry* Entries;           // 0x10 [O]; [R] constructTable: new cLunoTableEntry[n] ("TableData", array
                                         //     cookie); [U] the dtor and emptyTable destroy them
 
-    ~cLunoTableData();                  // [O] g++'s own symbol _$_Q24luno14cLunoTableData (luno/lunovm)
+    ~cLunoTableData();                  // [O] g++'s own symbol _$_Q24luno14cLunoTableData (luno/lunotable)
 };
 
 } // namespace luno
@@ -84,7 +84,7 @@ typedef luno::cLunoTableData luno_cLunoTableData;
 
 // luno::cLunoTable: a handle to shared table data (On Tour class cLunoTable, 0x4 {cLunoTableData* Data}; ctors
 // cLunoTable(int numEntries) and cLunoTable(const cLunoTable&), dtor, operator=, get, set, emptyTable, ...). The retail
-// methods are luno_cLunoTable_* (src/luno/lunovm.cpp); a type-4 (table) luno_cLunoVar keeps the handle in its Data
+// methods are luno_cLunoTable_* (src/luno/lunotable.cpp); a type-4 (table) luno_cLunoVar keeps the handle in its Data
 // word. A real class in namespace luno with the project's flat name as a typedef; the unit's struct cLunoTableRef
 // {cLunoTable* table} is the same type. The copy constructor makes the class non-POD, so g++ 2.95 keeps a local handle
 // in memory (BLKmode) - [R] luno_cLunoVar_readFromReplayFrame builds its type-4 temporary in a stack slot.
@@ -99,7 +99,7 @@ public:
     // luno_cLunoVar_readFromReplayFrame's temporary (0x20).
     cLunoTable(int numEntries) __asm__("luno_cLunoTable_cLunoTable");
     cLunoTable(const cLunoTable& table) __asm__("luno_cLunoTable_cLunoTable1"); // [O]
-    ~cLunoTable();                      // [O] g++'s own symbol _$_Q24luno10cLunoTable (luno/lunovm)
+    ~cLunoTable();                      // [O] g++'s own symbol _$_Q24luno10cLunoTable (luno/lunotable)
     static void operator delete(void* p) { operator_delete((int*)p); }
 
     // Methods bound to their retail symbols by asm labels ([O] On Tour's signatures; the replay base stays an int, as

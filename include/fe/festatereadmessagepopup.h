@@ -12,11 +12,12 @@
 // Size 0x6FC: cMemMan_alloc(0x6FC, "cFEStateReadMessagePopup") + cFEStateReadMessagePopup_cFEStateReadMessagePopup(mem, pEngine, pParent, szSender)
 // (cFEStateNet_openPlayerMessages, the only site); the constructor's last store is the 16-byte mTextColour at 0x6EC. Constructors
 // cFEStateReadMessagePopup_cFEStateReadMessagePopup (cFEStateNet(pEngine, pParent), vtable cFEStateReadMessagePopup_vtbl, mHashName 0x49) and the default cFEStateReadMessagePopup_cFEStateReadMessagePopup1
-// (fe/fepopupmisc); destructor cFEStateReadMessagePopup__cFEStateReadMessagePopup (slot 1: deletes every message, frees the vector, destroys mszSender).
+// (fe/all_in_one_festate); destructor cFEStateReadMessagePopup__cFEStateReadMessagePopup (slot 1: deletes every
+// message, frees the vector, destroys mszSender).
 // Retail vtable cFEStateReadMessagePopup_vtbl (32 slots; vtables.tsv lists 24: 4 onCreateScreen cFEStateReadMessagePopup_onCreateScreen, 7 cFEStateReadMessagePopup_onGainTransition, 10
 // cFEStateReadMessagePopup_onLoseTransition, 12 onUpdate cFEStateReadMessagePopup_onUpdate, 18 onWidgetCreate cFEStateReadMessagePopup_onWidgetCreate, 19 onWidgetEvent
 // cFEStateReadMessagePopup_onWidgetEvent, 20 cFEStateReadMessagePopup_onWidgetMenu, 24 handleEvent cFEStateNet_handleEvent, 31 cFEStateReadMessagePopup_onNetEvent (net events), 32 cFEStateReadMessagePopup_publishPresence).
-// Methods: fe/feasyncfile 0x1A77A0-0x1A81F0.
+// Methods: fe/festatereadmessagepopup 0x1A77A0-0x1A81F0.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
 // these classes (On Tour has no online FE), so the own fields are named from their retail use unless noted.

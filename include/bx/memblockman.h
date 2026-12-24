@@ -16,7 +16,8 @@
 //
 // Sizes: [R] cMemBlockMan_initialize's cMemMan_alloc(Count * N + 4, "m_containerN", 0xK000000) per pool: 2052,
 // 8196, 24580, 0x32004, 0x25804, 0x20004, 0x20004; [O] On Tour's 16-block instance is 0x84 (16 * 8 + 4).
-// No vtable. Retail methods (bx/cubicspline, C++ linkage, self = void*): ctor TMemContainer8_TMemContainer8 .. TMemContainer512_TMemContainer512 (builds
+// No vtable. Retail methods (bx/dynamicmem, C++ linkage, self = void*): ctor TMemContainer8_TMemContainer8 ..
+// TMemContainer512_TMemContainer512 (builds
 // the free list through every block, last link 0, m_freeList = block 0), alloc TMemContainer8_alloc .. TMemContainer512_alloc (pops
 // m_freeList, else cMemBlockMan_alloc(N + 4)), free TMemContainer8_free .. TMemContainer512_free (pushes the block),
 // validate TMemContainer8_validate .. TMemContainer512_validate (empty). isIn is inlined into cMemBlockMan_free (inPool_319F68<bytes>).

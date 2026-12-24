@@ -133,7 +133,8 @@ INCLUDE_ASM("replay/frame", cReplayFrame_setRanking__FPvii);
 /**
  * Stores @p value as the frame's ranking word for player @p i (the array of words at +0x20; no bounds check).
  *
- * The highlight code in replay/replay (cReplayHighlight_setRanking, cReplayHighlight_begin) stores rider scores and 0 here.
+ * The highlight code in replay/frameptr (cReplayHighlight_setRanking, cReplayHighlight_begin) stores rider scores and
+ * 0 here.
  *
  * @param i  the player index
  * @param value  the value to store

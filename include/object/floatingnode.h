@@ -8,7 +8,7 @@
 // (cFloatingNode_cFloatingNode from the world script loader src/seg/seg_1FBE38.cpp, cFloatingNode_cFloatingNode1 from the replay loader
 // src/replay/replay.cpp); On Tour 0x78 (its cMoveNode is 4 bytes smaller). Destructor cFloatingNode__cFloatingNode;
 // vtable cFloatingNode_vtbl (0x0048F858, 51 slots). Methods: src/object/floatingnode.cpp, ctors/dtor in the
-// object/animnode splat unit, the one-liners in src/object/railmodifier.cpp (methods.txt).
+// object/floatingnode splat unit, the one-liners in src/object/railmodifier.cpp (methods.txt).
 // Derives from cMoveNode (0x00-0x2C, object/movenode.h), then FLAT: cFloatingNodeState (0x2C-0x74; On Tour's 18 floats
 // in order, each On Tour offset + 4) + AnimMats + Info. getNodeState (0x361768) returns +0x2C, the state.
 
@@ -27,7 +27,7 @@ struct tFloatBoundBoxInfo;
 struct cBxReplayFrame;
 
 // World-script data that makes a floating node (On Tour tMakeFloatingData, 0x20; same offsets): MakeFloatingFunc
-// (src/seg/seg_1FBE38.cpp) fills it, the cFloatingNode constructor (cFloatingNode_cFloatingNode) reads it.
+// (src/wscript/wscriptfunc.cpp) fills it, the cFloatingNode constructor (cFloatingNode_cFloatingNode) reads it.
 struct tMakeFloatingData {
     unsigned int InstId;            // 0x00 [O] tResourceID
     float LSpring;                  // 0x04 [O]

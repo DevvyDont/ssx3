@@ -14,7 +14,8 @@
 // mLocationModeMap = D_00442820, mStreamBandWidthRates[5] = cSectionMan_mStreamBandWidthRates = {256000, 460800, 819200, 819200, 819200}.
 //
 // Methods (names from On Tour's cSectionMan, matched by body and call pattern):
-//   main/game: cSectionMan::cSectionMan (ctor), cSectionMan::~cSectionMan (dtor), cSectionMan_init, cSectionMan_load,
+//   main/sectionman: cSectionMan::cSectionMan (ctor), cSectionMan::~cSectionMan (dtor), cSectionMan_init,
+//   cSectionMan_load,
 //     cSectionMan_activate, cSectionMan_isLoaded, cSectionMan_isActive, cSectionMan_loadSection,
 //     cSectionMan_activateSection, cSectionMan_unloadSection, cSectionMan_loadMode,
 //     cSectionMan_activateMode, cSectionMan_eventbegin, cSectionMan_update, cSectionMan_skyLoadComplete,
@@ -76,7 +77,7 @@ enum eSectionMapState {
 
 // One row of the static section map mSectionMap[50] (cSectionMan_mSectionMap): a back-end section and the world
 // section it streams as (On Tour struct tSectionMap, 0x10, same four members; retail's table has 50 rows, the loop bound
-// of cSectionMan_init). Replaces the views sGameEntry (main/game) and field_0x0..field_0xc in the methods.
+// of cSectionMan_init). Replaces the views sGameEntry (main/sectionman) and field_0x0..field_0xc in the methods.
 // [Staged by lstruct group L2.]
 struct tSectionMap {
     int SectionID;                  // 0x0 [O] eBESectionID; [U] the game's sections are looked up by it

@@ -12,18 +12,18 @@
 //    |                                 chase camera when the bound object is a line)
 //    +- cCTActionSpline (0x20)         Type 2, "Camera Spline Action": camera type 92 (cSplineCamAlgorithm)
 //    +- cCTActionNone (0x8)            Type 3, "Camera Action None" (not in this header)
-// Sizes [R]: get_camaction (camera/trigger/cameratriggerfactory, 0x1712B0) allocates cMemMan_alloc(0x10 / 0x34 / 0x20 /
+// Sizes [R]: get_camaction (camera/trigger/cameratriggervolumes, 0x1712B0) allocates cMemMan_alloc(0x10 / 0x34 / 0x20 /
 // 0x8, tag), builds each action inline (cCTAction vtable cCTAction_vtbl first, then the derived vtable, then Type and the
 // defaults) and reads its data (get_cCTActionBoundedCam / get_cCTActionSpline). Retail vtables (1 slot each, purge):
 // cCTActionBoundedCam_vtbl cCTActionBoundedCam (cCTActionBoundedCam_purge), cCTActionSpline_vtbl cCTActionSpline (cCTActionSpline_purge).
 //
 // Real C++ classes (`#pragma interface`; the equates after the classes bind g++'s vtable names to the retail tables;
-// get_camaction's inline construction is written with views in camera/trigger/cameratriggerfactory.cpp).
+// get_camaction's inline construction is written with views in camera/trigger/cameratriggervolumes.cpp).
 // Member names, types and order are On Tour's (offsets equal retail's). Evidence tags:
 //   [R] get_camaction's inline construction and the allocation sizes;
 //   [U] how retail code uses the field: get_cCTActionBoundedCam / get_cCTActionSpline (stream reads), the purges,
 //       doTriggerAction, cBoundedAlgorithm_update / _snap (camera/trigger/triggeralgorithms.h BoundAction),
-//       cChaseCameraController_createChaseAlgorithmBlend (camera/cameraalgorithms.cpp);
+//       cChaseCameraController_createChaseAlgorithmBlend (camera/cameracontroller.cpp);
 //   [O] SSX On Tour's DWARF (cCTAction 0x8, cCTActionBoundedCam 0x34, cCTActionSpline 0x20).
 // No [P]: no paired preview method reads a field.
 
@@ -77,7 +77,7 @@ struct cCTAction {
     // Slot 1: releases what the action owns before the trigger list frees it (cCameraTriggerList::reset).
     virtual void purge() __asm__("cCTAction_purge__FPv");
 #if !RETAIL_VTABLES
-    // Host constructors (camera/trigger/cameratriggerfactory: get_camaction builds the actions inline on the PS2).
+    // Host constructors (camera/trigger/cameratriggervolumes: get_camaction builds the actions inline on the PS2).
     cCTAction();
     cCTAction(eCTActionType type);
 #endif /* !RETAIL_VTABLES */

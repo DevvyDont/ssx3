@@ -16,9 +16,9 @@
 // Sizes: each is the end of its last row (the embedding strides of util/menu.h) and equals the char[] member size
 // cDebugLobbyScreen gives it (mLoginMenu 0x594, mContinueMenu 0x148, mPersonaMenu 0x5E0, mRoomMenu 0x318,
 // mOccupantsMenu 0x4F0, mChatMenu 0x38C, mChallengedMenu 0x1EC, mAbortMenu 0x158); the destructors in
-// main/all_in_one_main destroy exactly these rows. No allocation: they are all members. On Tour has none of them.
-// EA's source file is not known (no assert string); the constructors sit in fe/festatenethelppopup and fe/debugfe,
-// the destructors and onCommand slots in main/all_in_one_main.
+// fe/debuglobbymenus destroy exactly these rows. No allocation: they are all members. On Tour has none of them.
+// EA's source file is not known (no assert string); the constructors sit in fe/debuglobbymenus and fe/debugfe,
+// the destructors and onCommand slots in fe/debuglobbymenus.
 //
 // Real C++ classes: each menu derives from cMenu (its vptr at 0x12C; `#pragma interface`, the vtable equates after
 // each class bind g++'s vtable names to the retail tables), rows embedded by value and built by the constructors'
@@ -106,7 +106,7 @@ RETAIL_VTABLE_ALIAS("_vt$18AccountDetailsMenu", "AccountDetailsMenu_vtbl")
 // AccountDetailsMenu_AccountDetailsMenu1, onCommand AccountDetailsMenu_onCommand1, which logs in, dtor
 // AccountDetailsMenu__AccountDetailsMenu1). AccountMenu embeds it at 0x32C.
 // The second template instance, written as a class derived from the first: the same layout and rows (no own data), its
-// own onCommand. The dtor equate in fe/festatenethelppopup binds g++'s name for its destructor to the retail one.
+// own onCommand. The dtor equate in fe/debuglobbymenus binds g++'s name for its destructor to the retail one.
 
 struct AccountLoginMenu : AccountDetailsMenu {
     // inherited from AccountDetailsMenu (0x000-0x1FB): the cMenu part, mScreen and the six rows; the vptr 0x12C [R]
@@ -261,7 +261,7 @@ struct PersonaMenu : cMenu {
     PersonaMenu(cDebugLobbyScreen* const& selectScreen, cDebugLobbyScreen* const& createScreen,
                 cDebugLobbyScreen* const& deleteScreen) __asm__("PersonaMenu_PersonaMenu");
 #if !RETAIL_VTABLES
-    // Host build: the destructor retail has out of line as PersonaMenu__PersonaMenu (main/all_in_one_main).
+    // Host build: the destructor retail has out of line as PersonaMenu__PersonaMenu (fe/all_in_one_festate).
     ~PersonaMenu();
 #endif
     virtual int onCommand(cMenuItem* item, int arg) __asm__("PersonaMenu_onCommand");   // cMenu slot 3

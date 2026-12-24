@@ -16,8 +16,8 @@
 // only site). Constructors
 // cFEStateChallengePopup_cFEStateChallengePopup (cFEStateNet(pEngine, pParent), vtable cFEStateChallengePopup_vtbl,
 // mHashName 0x3F; resets the new-race interface) and
-// the default cFEStateChallengePopup_cFEStateChallengePopup1 (fe/fepopupmisc); destructor
-// cFEStateChallengePopup__cFEStateChallengePopup (fe/fepopupmisc; slot 1: calls mpParentState's
+// the default cFEStateChallengePopup_cFEStateChallengePopup1 (fe/all_in_one_festate); destructor
+// cFEStateChallengePopup__cFEStateChallengePopup (fe/all_in_one_festate; slot 1: calls mpParentState's
 // slot 32, then cFEStateNet's cFEStateNet__cFEStateNet). Retail vtable cFEStateChallengePopup_vtbl (33 slots;
 // vtables.tsv lists 24: 4
 // onCreateScreen cFEStateChallengePopup_onCreateScreen,
@@ -26,7 +26,7 @@
 // cFEStateChallengePopup_onPopupEvent, 18 onWidgetCreate cFEStateChallengePopup_onWidgetCreate, 19 onWidgetEvent
 // cFEStateChallengePopup_onWidgetEvent, 20 cFEStateChallengePopup_onWidgetMenu, 31 cFEStateChallengePopup_onNetEvent
 // (net events), 32 cFEStateChallengePopup_publishPresence, 33 cFEStateChallengePopup_onErrorPopupEvent).
-// Methods: fe/feasyncfile 0x1ADDD0-0x1AFD88.
+// Methods: fe/festatenetchallenge 0x1ADDD0-0x1AFD88.
 //
 // cFEStateChallengeReceivedPopup: screen "241challenge_received_popup": shows a received challenge's options and
 // accepts / declines it. EA's name: the preview's __30cFEStateChallengeReceivedPopup, _$_30...,
@@ -35,8 +35,9 @@
 // cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup(mem,
 // pEngine, pParent, szChallenger) (cFEStateNet_challengePlayer, the only site). Constructors
 // cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup (vtable cFEStateChallengeReceivedPopup_vtbl,
-// mHashName 0x40) and the default cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup1 (fe/fepopupmisc);
-// destructor cFEStateChallengeReceivedPopup__cFEStateChallengeReceivedPopup (fe/fepopupmisc; slot 1:
+// mHashName 0x40) and the default cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup1
+// (fe/all_in_one_festate);
+// destructor cFEStateChallengeReceivedPopup__cFEStateChallengeReceivedPopup (fe/all_in_one_festate; slot 1:
 // mpParentState's slot 32, destroys mszChallenger, cFEStateNet's dtor). Retail vtable
 // cFEStateChallengeReceivedPopup_vtbl (33 slots;
 // vtables.tsv lists 24: 4
@@ -45,7 +46,9 @@
 // cFEStateChallengeReceivedPopup_onPopupEvent, 18 onWidgetCreate cFEStateChallengeReceivedPopup_onWidgetCreate, 19
 // onWidgetEvent cFEStateChallengeReceivedPopup_onWidgetEvent, 20 cFEStateChallengeReceivedPopup_onWidgetMenu, 24
 // handleEvent
-// cFEStateNet_handleEvent, 31 cFEStateChallengeReceivedPopup_onNetEvent (net events), 32 cFEStateChallengeReceivedPopup_publishPresence, 33 cFEStateChallengeReceivedPopup_onErrorPopupEvent). Methods: fe/feasyncfile
+// cFEStateNet_handleEvent, 31 cFEStateChallengeReceivedPopup_onNetEvent (net events), 32
+// cFEStateChallengeReceivedPopup_publishPresence, 33 cFEStateChallengeReceivedPopup_onErrorPopupEvent). Methods:
+// fe/festatenetchallenge
 // 0x1AFE08-0x1B0F28.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for

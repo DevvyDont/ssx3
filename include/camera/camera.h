@@ -13,7 +13,7 @@
 //
 // cCamera (0x4B0): one rider's game camera: cSimpleCamera + three controllers (manual, chase, script; the current
 // one drives it), the stream focus it owns, the result algorithm the controllers blend into, camera shake and ground
-// avoidance. Created by cGameViewMan_cGameViewMan (main/gamerender.cpp) with `new ("GameCamera", 0x20000000)
+// avoidance. Created by cGameViewMan_cGameViewMan (main/game.cpp) with `new ("GameCamera", 0x20000000)
 // cCamera(viewIndex)`, one per view, stored at viewman + 4 + 4 * i. Retail vtable cCamera_vtbl (D_0045B888; slots:
 // deleting dtor _$_7cCamera, init = cCamera_init, update = cCamera_update). Methods in camera/camera.cpp
 // 0x15DC18-0x15F568 and accessors 0x168110-0x168138.

@@ -3,7 +3,7 @@
 
 // cCameraTriggerList: the camera triggers of a level, loaded from a buffer: the trigger array ("Camera Trigger
 // Array", one tCameraTrigger* per trigger), their count, the next trigger ID, the format cookie (version; loading
-// requires 7) and a time stamp. Methods in camera/trigger/cameratriggerlist and camera/script/scriptcontroller.
+// requires 7) and a time stamp. Methods in camera/trigger/cameratriggerlist and camera/trigger/cameratriggerlist.
 //
 // Size 0x14 (On Tour's; retail's methods reach Time at size - 4). Member names are EA's, from SSX On Tour's PSP DWARF
 // ([O]); every retail access through `this` falls on a member start (tools/gen/self_offsets.py). [U] retail use.

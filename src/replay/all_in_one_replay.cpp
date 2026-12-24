@@ -226,7 +226,7 @@ void cReplayHighlight::reset()
 INCLUDE_ASM("replay/all_in_one_replay", func_002722C0__FPv);
 #ifdef SKIP_ASM
 /**
- * Runs the replay/replaycache unit's static initialisers: calls func_002718E8(1, 0xFFFF) (the unit's global
+ * Runs the replay/all_in_one_replay unit's static initialisers: calls func_002718E8(1, 0xFFFF) (the unit's global
  * constructor).
  */
 void func_002722C0(void* self)

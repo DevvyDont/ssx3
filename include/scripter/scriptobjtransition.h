@@ -10,7 +10,7 @@
 // cTransitionMan (visualfx/transitionman.h) derives from it at +0x10 and writes these members inline under the same
 // names; no other retail instance exists (cScriptObjCameraManager::mpTransitionObject points at a cTransitionMan's).
 // EA's source: d:/ssx/code/source/scripter/scriptobjtransition.cpp (July 2003 preview assert strings). Retail methods:
-// scripter/bxscriptengine (0x00282CD0 ctor .. 0x00282F30 ResumeObjScript) and scripter/all_in_one_scripter
+// scripter/scriptobjtransition (0x00282CD0 ctor .. 0x00282F30 ResumeObjScript) and scripter/all_in_one_scripter
 // (0x00284AA8 dtor .. 0x00284AE0 GetScriptEntity).
 //
 // Size 0x30: [R] the ctor writes up to 0x2C (mInfo.currTime), and cTransitionMan's own members start at 0x10 + 0x30

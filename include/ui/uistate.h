@@ -14,7 +14,8 @@
 // Member names are EA's, from SSX On Tour's PSP DWARF (class cUIState, size 0x48: the same offsets as retail),
 // placed at retail offsets by:
 //   [P] the July 2003 preview's inline accessors; retail keeps out-of-line copies of them in On Tour's declaration
-//       order in ui/uivector (cUIState_setHashName setHashName ... cUIState_setVisible setVisible, cUIState_setParentState ...
+//       order in ui/all_in_one_ui (cUIState_setHashName setHashName ... cUIState_setVisible setVisible,
+//       cUIState_setParentState ...
 //       cUIState_getUserNum getUserNum), which places each one. The preview itself packed the bytes differently
 //       (tAttrState at 0x16, miMiscData last), so preview offsets are not used directly;
 //   [R] retail's constructors cUIState_cUIState/cUIState_cUIState1 and the destructor cUIState__cUIState;

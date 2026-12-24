@@ -9,10 +9,11 @@
 // (1 / 0) and hand the format to the graphics manager (its vtable slot 41); FindTVParameters saves the current format
 // (slot 42) and derives the cut-scene one from it; Pause counts NIS pauses (tNISList_DoPause).
 // EA's source: d:/ssx/code/source/visualfx/cutscenetransitionman.cpp (July 2003 preview assert strings). Retail
-// methods: unit visualfx/boardtrailfx (0x002EA670 ctor .. 0x002EAA28 FindTVParameters) and visualfx/worldlightman
+// methods: unit visualfx/cutscenetransitionman (0x002EA670 ctor .. 0x002EAA28 FindTVParameters) and
+// visualfx/all_in_one_visualfx
 // (0x002F81B8 dtor, 0x002F81D8 GetCurrentState).
 //
-// Size 0x48: [R] cGame_load allocates operator new(72, "cCutSceneTransitionMan") (src/main/gameload.cpp);
+// Size 0x48: [R] cGame_load allocates operator new(72, "cCutSceneTransitionMan") (src/main/game.cpp);
 // FindTVParameters / update reach 0x44 (mCutSceneTVFormat.mfYAspectAdjust). On Tour: 0x44 (its cObjNode is 0xC, 4
 // bytes smaller; every member here is On Tour + 4).
 // Base cObjNode (object/objnode.h; retail 0x10: unk_00, Next, Prev, vptr);

@@ -5,7 +5,7 @@
 // cMonitor and cBankMonitor: the sound system's monitors. EA source d:/ssx/code/source/sound/bankmonitor.cpp (the
 // preview's assert strings; retail unit sound/bankmonitor, 0x2ACD08..0x2ADE88).
 //   cSndPlayOpts : virtual cSoundSys          the play-option stack (ctor cSndPlayOpts_cSndPlayOpts 0x2A9350, in
-//                                            sound/ps2soundman; non-virtual part 0x88)
+//                                            sound/sndplayopts; non-virtual part 0x88)
 //   cMonitor : cSndPlayOpts                  48 timed callbacks (cMonitorInstance); ctor cMonitor_cMonitor, dtor
 //                                            _$_8cMonitor; vtable cMonitor_vtbl (0x483BA8); non-virtual part
 //       0x8DC
@@ -40,7 +40,7 @@
 // "mMonitorType == MONITOR_STREAM", "mMonitorType == MONITOR_MIDI", "!mFading", "mHandle < 0 || mFading". Retail's
 // methods sit just before the splat split at 0x2ACD08 (cBankMonitorInstance_Update 0x2AB6B0, then
 // cBankMonitorInstance::cBankMonitorInstance 0x2AB9E0 .. cBankMonitorInstance_Fade 0x2ACB80, splat unit
-// sound/streamsys). Size 0xC0 [R] (cBankMonitor ctor: operator new[](64 x 0xC0, "mBankMonitorInstance") with
+// sound/bankmonitor). Size 0xC0 [R] (cBankMonitor ctor: operator new[](64 x 0xC0, "mBankMonitorInstance") with
 // cBankMonitorInstance::cBankMonitorInstance) [O] (On Tour 0xC0). Retail follows On Tour's member order and offsets up
 // to mCloseOnEnd; On Tour's bools are bytes (mCloseOnEnd 0x9C, mTwoPlayerPan 0x9D), retail's are words, so retail's
 // fields from mTwoPlayerPan on sit 4 bytes later (mCallback 0xA8, mLastPitch 0xB0 .. mLastAzimuth 0xB8), which fills
@@ -287,7 +287,7 @@ CHECK_OFFSET(cBankMonitorInstance, mLastAzimuth, 0xB8);
 CHECK_OFFSET(cBankMonitorInstance, unk_BC, 0xBC);
 CHECK_SIZE(cBankMonitorInstance, 0xC0);
 
-// cSndPlayOpts on its own (its methods: cSndPlayOpts_* in bx/seg_1BA100 and sound/ps2soundman): the same non-virtual
+// cSndPlayOpts on its own (its methods: cSndPlayOpts_* in bx/seg_1BA100 and sound/sndplayopts): the same non-virtual
 // part that opens cMonitor below (0x88 bytes; the virtual base cSoundSys follows it in a complete object).
 // A real C++ class with real `virtual` inheritance: g++ 2.95 puts its pointer to the virtual base (_vb$9cSoundSys) at
 // 0x000, constructs the base only when in charge, and writes the vtable fix-up of the not-in-charge ctor and dtor (a

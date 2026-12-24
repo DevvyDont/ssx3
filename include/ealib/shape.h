@@ -7,7 +7,7 @@
 // also has INLINESHAPE_count / INLINESHAPE_pointer over the same header).
 //
 // Names: SSX On Tour's DWARF (struct SHAPEFILE 0x18, struct SHAPETABLEENTRY 0x8; [O]). Layout placed by retail use
-// ([U]): the count at 0x8 and entry i's offset at 0x14 + 8 * i (fe/festatecharequipdetail's package walk, main/loadscreens'
+// ([U]): the count at 0x8 and entry i's offset at 0x14 + 8 * i (fe/festatecharequipdetail's package walk, fe/debugfe'
 // background file, fe/festaterewards' file). tbl is a variable-length table (EA declares it [1]).
 //
 // FLAT layouts, like main/game.h. Evidence tags: [O] On Tour's DWARF; [U] how retail code uses the field.

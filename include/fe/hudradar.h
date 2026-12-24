@@ -5,7 +5,7 @@
 // cHUDRadar: the in-race course-progress tracker of the HUD (a vertical strip with the riders' and course markers'
 // icons placed by distance; the 1-player view has a "trophy box" text line, split screen a thin line per panel). EA's
 // source fe/hudradar.cpp (preview assert strings, e.g. "radarLoc.H > (messageHeight + (offScreenArrowHeight * 2.0f))";
-// retail code sits in the decomp's unit fe/ovstatetrophy). Name: the preview's vtable section _vt$9cHUDRadar pairs with
+// retail code sits in the decomp's unit fe/hudradar). Name: the preview's vtable section _vt$9cHUDRadar pairs with
 // retail cHUDRadar_vtbl (builds/x/v2/vtables_v2.tsv) and its slot 1 (preview 0x001D1930) matches the retail destructor
 // _$_9cHUDRadar; the preview also keeps the static inlines IsRadarShown__9cHUDRadar / ShowRadar__9cHUDRadarb (a gp
 // global, not a member). On Tour has no cHUDRadar.
@@ -22,7 +22,7 @@
 // name source (the assert names radarLoc / messageHeight /
 // offScreenArrowHeight may be locals), so all are unk_XXX. Evidence tags: [R] retail ctor / dtor; [U] retail usage
 // (asm of cHUDRadar_calcLayout / cHUDRadar_renderTracker / cHUDRadar_renderSplitTracker; their C views sTrophyBox_EDA0 / sTrophyBox_FB40 /
-// sTrophyBox_20EC18 in src/fe/ovstatetrophy.cpp); [P] the preview build.
+// sTrophyBox_20EC18 in src/fe/hudradar.cpp); [P] the preview build.
 
 #include "layout.h"
 #include "vtable.h"

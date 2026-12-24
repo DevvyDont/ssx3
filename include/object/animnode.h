@@ -6,8 +6,8 @@
 // per-mesh animation matrices and per-mesh velocities (for riders standing on it), a current/cached time and a
 // frame-event window. Base of cAnimObjectNode (-> cAnimComboNode, cAnimDeltaNode) and cAnimTeeterNode. EA's source:
 // d:/ssx/code/source/object/animnode.cpp (preview assert path). Retail methods: object/animnode (0x0034E448..
-// 0x0034EBE0), object/flagset (ctors, dtor, cacheFrame, makeAnimMats, ... 0x0034D9B0..0x0034E3D8) and the one-liners
-// in object/railmodifier (0x00361060..0x00361140).
+// 0x0034EBE0), object/animnode (ctors, dtor, cacheFrame, makeAnimMats, ... 0x0034D9B0..0x0034E3D8) and the one-liners
+// in object/all_in_one_object (0x00361060..0x00361140).
 // Size 0x50: [R] cAnimObjectNode (cMemMan_alloc(0x6C, "AnimObject") in cReplay_restoreObject) is its 0x1C-byte state
 // block + cAnimNode at +0x1C (cAnimObjectNode_cAnimObjectNode1 runs cAnimNode_cAnimNode on +0x1C); cAnimNode's last
 // member MeshVelocity is at 0x4C (setAnimMeshCache sw 0x4C; dtor frees it); [O] On Tour 0x50 (its members are 4 bytes
@@ -26,7 +26,7 @@
 // those methods read the base through a `cMoveNode* obj = this;` local or call through VPTR_AT(this, ANIMNODE_VPTR).
 //
 // Evidence tags:
-//   [R] retail ctors/dtor (src/object/flagset.cpp) and the 0x6C cAnimObjectNode allocation;
+//   [R] retail ctors/dtor (src/object/animnode.cpp) and the 0x6C cAnimObjectNode allocation;
 //   [P] the July 2003 preview via tools/layout_xlate.py (no accessors observed for this class);
 //   [U] how retail code uses the field (src/object/animnode.cpp, flagset.cpp, railmodifier.cpp, the retail asm; also
 //       cAnimObjectNode_* / cAnimComboNode_* through their cAnimNode part);

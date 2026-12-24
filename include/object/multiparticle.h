@@ -3,7 +3,7 @@
 
 // cMultiParticle / cMultiParticleMan: one static emitter drawn at many placed instances (scripted "MultiParticle" /
 // "MultiParticleInst" in On Tour's wscript). Retail: cMultiParticleMan methods and cMultiParticle's ctors/dtor in
-// src/object/movenode.cpp (0x3579C8-0x357FA0), the rest in src/object/multiparticle.cpp (0x358020-0x358380). No EA
+// src/object/multiparticle.cpp (0x3579C8-0x357FA0), the rest in src/object/multiparticle.cpp (0x358020-0x358380). No EA
 // path in the preview (On Tour: all_in_one_object.cpp), so the header takes the retail unit name.
 //   cMultiParticle    0x50: cMemMan_alloc(0x50, "MultiParticle") + ctor cMultiParticle::cMultiParticle(pdata, maxInst) in
 //                     cMultiParticleMan::addParticle (cMultiParticleMan_addParticle) and + cMultiParticle_cMultiParticle1(replay) in its

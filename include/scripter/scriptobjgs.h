@@ -9,7 +9,7 @@
 // scripter/ssxscriptengine.h), built by the engine ctor with cScriptObjGS_cScriptObjGS; the engine dtor inlines its
 // dtor (stores both vtables, runs ~cScriptObject on +0x91C).
 // EA's header is d:/ssx/code/source/scripter/scriptobjgs.h (July 2003 preview assert strings; scriptobjgs.cpp too).
-// Retail methods: scripter/ssxscriptengine (0x0027BFD0 ctor .. 0x0027C050 OnInSeqKeyEvent) and
+// Retail methods: scripter/scriptobjgs (0x0027BFD0 ctor .. 0x0027C050 OnInSeqKeyEvent) and
 // scripter/all_in_one_scripter (0x002848D8 dtor, 0x00284940 GetNumScriptEntities, 0x00284948 GetScriptEntity).
 //
 // Size 0x1C: [R] cSSXScriptEngine's ctor builds it at +0x910 and its next member (mObjectEvent) is at +0x92C

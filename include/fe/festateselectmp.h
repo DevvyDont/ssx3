@@ -7,9 +7,9 @@
 // previous state (slots 4 / 5). Retail never constructs it (no caller of either ctor; the online FE uses
 // cFEPopupSelectMultiplayerMode, fe/fepopupselectmultiplayermode.h).
 // EA's source file is not known. Retail code: the engine ctor
-// cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode in fe/fereal (0x001A3050); onCreateScreen /
+// cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode in fe/festateselectmp (0x001A3050); onCreateScreen /
 // onWidgetCreate / onWidgetEvent in fe/festateselectmp (0x001A3090 ... 0x001A3160); the engine-less ctor
-// ..._cFEStateSelectMultiplayerMode1 and the dtor in fe/fepopupmisc (0x001E07C0, 0x001E07F8).
+// ..._cFEStateSelectMultiplayerMode1 and the dtor in fe/all_in_one_festate (0x001E07C0, 0x001E07F8).
 //
 // Size 0x48: [O] On Tour's class is 0x48 (no members); [R] the ctors write nothing past the cUIState part.
 // Base: cFEState (fe/festate.h, no data) : cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8). The ctor runs

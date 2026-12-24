@@ -7,7 +7,7 @@
 // LOCALE_getstr. The front-end locale (cFELocale, util/locale.h) keeps up to 20 of them (mpLocaleFile[], +0x8);
 // cFELocale_addFile allocates and constructs them (the ctor is inlined there) and cFELocale_deleteFile deletes them.
 // EA's source: d:/ssx/code/source/util/localefile.cpp (July 2003 preview assert strings). Retail methods: splat unit
-// worldpainter/quadtree (0x002C6D70 dtor .. 0x002C6E98 loadFile); the ctor is inlined in cFELocale_addFile
+// util/localefile (0x002C6D70 dtor .. 0x002C6E98 loadFile); the ctor is inlined in cFELocale_addFile
 // (util/locale).
 //
 // Size 0x14: [R] cFELocale_addFile does operator new(20, "LocaleFile") (cMemMan_alloc) and the inlined ctor writes

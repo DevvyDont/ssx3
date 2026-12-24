@@ -8,7 +8,7 @@
 // type 5), On Tour 0x2D0 too. EA's source path: d:/ssx/code/source/object/rollermodifier.cpp (preview assert).
 // Constructors: cRollerModifier_cRollerModifier (tAddRollerData, tIntersectInfo*, tCollideInfo*) and cRollerModifier_cRollerModifier1
 // (from a replay frame); destructor cRollerModifier__cRollerModifier; vtable cRollerModifier_vtbl (0x0048F080, 27
-// slots; the cTransformModifier base vtable is cTransformModifier_vtbl). Methods are in src/object/railmodifier.cpp.
+// slots; the cTransformModifier base vtable is cTransformModifier_vtbl). Methods are in src/object/rollermodifier.cpp.
 //
 // A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance yet. The real bases are
 //   cTransformModifier (0x000: vptr only) + cRollerNodeState (0x004-0x02C) + cRigidBody (0x030-0x0D0, see
@@ -38,7 +38,8 @@ struct tInstanceRecord;
 struct tSphTreeInfo;
 
 // EA's sphere tree of one mesh, placed in world space (On Tour: bxSphereTree 0x140 = SphereTree 0xC0 + staticInfo).
-// Retail methods in src/intersect/riderspheretree.cpp: SphereTree::SphereTree (ctor), SphereTree_init (reset), SphereTree_GetResolution
+// Retail methods in src/intersect/tree.cpp: SphereTree::SphereTree (ctor), SphereTree_init (reset),
+// SphereTree_GetResolution
 // (radius), SphereTree_MoveOffset (translate), SphereTree_TransformAbs (set transform); bxSphereTree_operatorE is operator=.
 struct cRiderSphereTree;
 struct t4Vector;
@@ -79,7 +80,8 @@ CHECK_OFFSET(bxSphereTree, staticInfo, 0x0C0);
 CHECK_SIZE(bxSphereTree, 0x140);
 
 // World-script data that adds a roller modifier (On Tour tAddRollerData, 0x14; same layout). [O] On Tour's
-// cRollerModifier(const tAddRollerData& rdata, ...); [U] cRollerModifier_cRollerModifier (src/object/railmodifier.cpp)
+// cRollerModifier(const tAddRollerData& rdata, ...); [U] cRollerModifier_cRollerModifier
+// (src/object/rollermodifier.cpp)
 // stores Mass and Elast into mMass / mElast.
 struct tAddRollerData {
     unsigned int InstId;            // 0x00 [O] tResourceID; [U] AddRollerFunc's instance lookup (-1: the script's

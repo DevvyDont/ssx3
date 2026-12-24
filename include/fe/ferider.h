@@ -6,8 +6,8 @@
 // cache at RealFE + 0x1A70), the rider and board poses, and the load / show state machine. cFERiderManager
 // (fe/feridermanager) holds two of them (cFERiderManager_getHuman / _getHuman1); the FE states reach them through it.
 // EA's source is fe/ferider.cpp (the July 2003 preview's assert strings; builds/x/v2 file_hints for retail
-// cFERider_initBoneMap and cFERider_update). Retail code: fe/festatecharequipdetail (0x0019E3D0 ... 0x0019E588) and
-// fe/feridermanager (0x0019E680 ... 0x001A0358).
+// cFERider_initBoneMap and cFERider_update). Retail code: fe/ferider (0x0019E3D0 ... 0x0019E588) and
+// fe/ferider (0x0019E680 ... 0x001A0358).
 //
 // Size 0xCE0:
 //   [R] cFERiderManager::cFERiderManager constructs two in place, 0xCE0 apart (cFERider_cFERider(this + i * 0xCE0));

@@ -8,8 +8,8 @@
 // cInstanceNode / cRailManNode) and of the manager nodes cGame_load creates (cTransitionMan, cSnowFall,
 // cSplashManager, cFlagManager, cSkyBox, cVisualEffectsObjNode, ...). EA's source:
 // d:/ssx/code/source/object/objnode.cpp and objnode.h (preview assert paths; objnode.cpp also holds cTypeObjNode,
-// cSortObjNode, which follow below). Retail methods: object/spring (cObjNode_cObjNode1),
-// object/objnode (replay ctor, dtor) and the one-line virtuals in object/railmodifier (0x00360700..0x00360780).
+// cSortObjNode, which follow below). Retail methods: object/objnode (cObjNode_cObjNode1),
+// object/objnode (replay ctor, dtor) and the one-line virtuals in object/all_in_one_object (0x00360700..0x00360780).
 // Size 0x10: [R] cBucketMan_init allocates 0x44-byte buckets = a Flags word + four cObjNode sentinels at +0x4, +0x14,
 // +0x24, +0x34, each given cObjNode_vtbl at its +0xC (cBucketMan_purge runs cObjNode__cObjNode on the same four);
 // [U] the first derived member sits at 0x10 (cTypeObjNode_cTypeObjNode1 sh 0x10; cTransitionMan's cScriptObject).
@@ -22,7 +22,7 @@
 //
 // A real polymorphic class (its data FLAT, every field at its retail offset), like cTypeObjNode and cSortObjNode
 // below, which derive from it. Evidence tags:
-//   [R] retail ctors/dtor (above) and cBucketMan_init / cBucketMan_purge (src/object/bucketman.cpp);
+//   [R] retail ctors/dtor (above) and cBucketMan_init / cBucketMan_purge (src/object/objnode.cpp);
 //   [P] the July 2003 preview: cObjNode() zeroes 0x4/0x8; tools/layout_xlate.py pairs 9 methods, vptr 0xC == 0xC;
 //   [U] how retail code uses the field (bucketman: cBucketMan_add/remove/unlink/first/next/prev/last);
 //   [O] SSX On Tour's DWARF (cObjNode: Next, Prev).
@@ -78,7 +78,7 @@ RETAIL_VTABLE_ALIAS("_vt$8cObjNode", "cObjNode_vtbl")
 // flags word whose bit 0 is RootTransformDirty. Base of cSortObjNode (-> cInstanceNode, cRailManNode). EA's source:
 // d:/ssx/code/source/object/objnode.cpp (preview assert path; EA declares it in objnode.h with cObjNode/cSortObjNode -
 // all three are in this file). Retail methods: object/objnode (ctors, dtor,
-// writeToReplayFrame; 0x00354720..0x00354948) and the one-liners in object/railmodifier (0x00360788..0x003607E8).
+// writeToReplayFrame; 0x00354720..0x00354948) and the one-liners in object/all_in_one_object (0x00360788..0x003607E8).
 // Size 0x14: [R] the replay ctor cTypeObjNode_cTypeObjNode reads exactly 4 bytes (cTypeObjNodeState) into +0x10 and
 // writeToReplayFrame writes the same 4; cSortObjNode_cSortObjNode1 stores the next member at 0x14; [O] On Tour 0x10
 // (its cObjNode is 4 bytes smaller). No allocation of the class itself.
@@ -91,7 +91,7 @@ RETAIL_VTABLE_ALIAS("_vt$8cObjNode", "cObjNode_vtbl")
 // Derives from cObjNode (above); its own members FLAT. Evidence tags:
 //   [R] retail ctors/dtor (src/object/objnode.cpp);
 //   [P] the July 2003 preview's inline accessors via tools/layout_xlate.py (preview == retail): getType lh 0x10, and
-//       is/set/resetRootTransformDirty lhu/sh 0x12 bit 0 (retail keeps them out of line in object/railmodifier);
+//       is/set/resetRootTransformDirty lhu/sh 0x12 bit 0 (retail keeps them out of line in object/all_in_one_object);
 //   [U] how retail code uses the field (cTypeObjNode_isType / getType / *RootTransformDirty, cMoveNode, cAnimNode);
 //   [O] SSX On Tour's DWARF (cObjNode, cTypeObjNodeState { short ObjNodeType; short Flags; }).
 
@@ -100,7 +100,8 @@ struct cObjNode;
 
 // A node's type (cTypeObjNode::ObjNodeType, isType's argument): [O] enum tObjNodeType, names and values. [U] the node
 // constructors pass them (cAnimObjectNode 1, cAnimDeltaNode 2, cAnimComboNode 3, cAnimTeeterNode 4), and
-// checkActiveNode (seg/seg_1FBE38) builds a cParticleNode for 13, a cMeshAnimNode for 11, a cDebounceNode for 0 and a
+// checkActiveNode (wscript/wscriptfunc) builds a cParticleNode for 13, a cMeshAnimNode for 11, a cDebounceNode for 0
+// and a
 // cDeadFadeNode for 22.
 enum tObjNodeType {
     ATYPE_DEBOUNCE = 0,
@@ -171,7 +172,7 @@ RETAIL_VTABLE_ALIAS("_vt$12cTypeObjNode", "cTypeObjNode_vtbl")
 // second); init/nextSortIndex/nextNoSortIndex/get-/setStatic*SortIndex are static functions (no `this`). Base of
 // cInstanceNode and cRailManNode. EA's source: d:/ssx/code/source/object/objnode.cpp (preview assert path; declared
 // in objnode.h with cObjNode/cTypeObjNode). Retail methods: object/objnode (ctors, dtor, writeToReplayFrame;
-// 0x00354850..0x00354980) and object/railmodifier (0x00360800..0x003608E0).
+// 0x00354850..0x00354980) and object/all_in_one_object (0x00360800..0x003608E0).
 // Size 0x18: [R] the replay ctor cSortObjNode_cSortObjNode reads exactly 4 bytes (cSortObjNodeState) into +0x14 after
 // the cTypeObjNode part; cInstanceNode_cInstanceNode1 stores its own first member (Instance) at 0x18; cRailManNode's
 // state starts at 0x18; [O] On Tour 0x14 (its cObjNode is 4 bytes smaller). No allocation of the class itself.

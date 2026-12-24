@@ -4,7 +4,7 @@
 // cUIFontInterface: the UI engine's font table (cUIEngine::mpFontInterface, SSXApp->Fonts). setData takes the font
 // chunk of the UI data (a tUIFontTableHeader, then per font {hash, name length, name}) and adds one cUIFontEntry per
 // font; loadFonts creates each entry's cFont (cMemMan_alloc(132, "UI Font") + cFont::cFont); getFontByHashName looks a
-// font up by hash; purgeFonts deletes them. Retail code: ui/uiengine (cUIFontInterface_getFontByHashName ..
+// font up by hash; purgeFonts deletes them. Retail code: ui/uifontinterface (cUIFontInterface_getFontByHashName ..
 // cUIFontInterface_loadFonts).
 //
 // Size 0x44: [R] cSSXApp_initload: new (0x44, "cUIFontInterface") with the inline constructor zeroing 0x0, 0x34, 0x38,
@@ -12,7 +12,8 @@
 // vtable (On Tour declares none; no vptr store in the constructor).
 //
 // Names: SSX On Tour's DWARF ([O] class cUIFontInterface, class cUIFontEntry, struct tUIFontTableHeader). Replaces
-// ui/uiengine.cpp's s3983F0 / s3983F0Entry / sChunkHdr_3984E8 and main/ssxapp.cpp's sFontIface_82D0 / sFontEntry_82D0
+// ui/uifontinterface.cpp's s3983F0 / s3983F0Entry / sChunkHdr_3984E8 and main/ssxapp.cpp's sFontIface_82D0 /
+// sFontEntry_82D0
 // views (same layout).
 //
 // FLAT layouts, like main/game.h. Evidence tags: [R] the allocation and constructor; [U] how retail code uses the

@@ -6,7 +6,7 @@
 // options states allocate it, construct it inline and push it as a popup; their onPopupEvent then read the answer
 // through getData (vtable slot 23).
 // EA's source file is not known (On Tour: fe/all_in_one_fe; the users are in fe/festateoptions.cpp). Retail code: the
-// dtor, onCreateScreen, onWidgetMenu, onWidgetEvent and getData in main/all_in_one_main (0x001DE9F8 ... 0x001DEB50);
+// dtor, onCreateScreen, onWidgetMenu, onWidgetEvent and getData in fe/all_in_one_festate (0x001DE9F8 ... 0x001DEB50);
 // there is no out-of-line ctor.
 //
 // Size 0x4C:

@@ -3,7 +3,7 @@
 
 // EA's Huffman / RLE packer (the "Huffman RLE" compressor that writes the game's packed blobs; HUFF_encode and its
 // helpers HUFF_init / HUFF_analysis / HUFF_maketree / HUFF_treechase / HUFF_minrep / HUFF_writebits / HUFF_writenum /
-// HUFF_writeexp / HUFF_writecode, retail unit seg/seg_1C9348) (views group D: HS_86F8, HS_8770, HS_8970, HS_8C30,
+// HUFF_writeexp / HUFF_writecode, retail unit util/huff) (views group D: HS_86F8, HS_8770, HS_8970, HS_8C30,
 // HS_9A48, HS2_9A48, HuffState_8600, HuffState_8A78, HuffState_9F60 -> HuffEncodeContext; HuffBuf_A100, HuffBuf_9F60,
 // HuffOut_8600, HuffOut_8A78 -> HUFFMemStruct).
 // EA source: game/source/util (On Tour: util/all_in_one_util.cpp holds the HUFF_* functions).

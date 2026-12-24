@@ -1,7 +1,7 @@
 #ifndef RENDER_PLAYERSHADOW_H
 #define RENDER_PLAYERSHADOW_H
 
-// cPlayerShadow: a rider's projected shadow (render/particle): the projection plane and axes, the projection and
+// cPlayerShadow: a rider's projected shadow (render/playershadow): the projection plane and axes, the projection and
 // texture-projection matrices, the shadow texture size and the six bones the shadow is fitted to. Methods:
 // the constructor, the destructor and InitBones.
 // Size 0x1A0 [R] (the retail allocation; On Tour's is the same). A FLAT layout, like main/game.h: member names,

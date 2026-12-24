@@ -8,7 +8,7 @@
 // (cCSICubicSpline, 5 floats: d, c, b, a, x); evaluate(x) finds the segment (starting at LastEvaluatedIndex) and
 // calls cCSICubicSpline_evaluate. The camera algorithms embed them (cSplineCamAlgorithm: 3; cLookAtChaseAlgorithm: 5
 // at +0x304..+0x334). EA's source: d:/ssx/code/source/bx/cubicspline.cpp and cubicspline.h (preview asserts); retail
-// methods: seg/seg_21E5A8 (ctor, dtor; 0x0031D5E8..0x0031D660) and bx/cubicspline (0x0031D660..0x0031E1C0). No vtable
+// methods: bx/cubicspline (ctor, dtor; 0x0031D5E8..0x0031D660) and bx/cubicspline (0x0031D660..0x0031E1C0). No vtable
 // (the dtor is non-virtual: called directly).
 // Size 0xC: [R] cLookAtChaseAlgorithm_cLookAtChaseAlgorithm constructs five back to back at +0x304, +0x310, +0x31C,
 // +0x328, +0x334 (stride 0xC); the ctor writes words 0x0 and 0x8, the methods touch nothing past 0x8; [O] On Tour's
@@ -20,7 +20,7 @@
 //   [R] the ctor cCubicSplineInterpolant::cCubicSplineInterpolant (CubicSplines = 0; Initialized, Loaded,
 //       NumSplines = 0) and the camera ctors above;
 //   [U] how retail code uses the field (src/bx/cubicspline.cpp: views sCubicSpline / sCubicSplineFlags in
-//       initCommon / calculateSplines, this class in addPoint / evaluate, raw word masks; src/seg/seg_21E5A8.cpp:
+//       initCommon / calculateSplines, this class in addPoint / evaluate, raw word masks; src/bx/cubicspline.cpp:
 //       Flags_D5E8);
 //   [O] SSX On Tour's DWARF (class cCubicSplineInterpolant: Type : 1, Initialized : 1, Loaded : 1, LoadingIndex : 8,
 //       NumSplines : 8, LastEvaluatedIndex : 8, MaxX 0x4, CubicSplines 0x8).
@@ -30,7 +30,7 @@
 
 // cCSICubicSpline: one segment of the interpolant, y = A t^3 + B t^2 + C t + D with t = x - X0 (0x14).
 // [O] On Tour struct cCSICubicSpline {float A, B, C, D, X0} (0x14) with evaluate(float x); [R] the retail array is
-// NumSplines * 0x14 bytes ("cCSICubicSpline", initCommon); [U] cCSICubicSpline_evaluate (seg/seg_21E5A8) reads X0 at
+// NumSplines * 0x14 bytes ("cCSICubicSpline", initCommon); [U] cCSICubicSpline_evaluate (bx/cubicspline) reads X0 at
 // 0x10 and the coefficients at 0x0..0xC; cCubicSplineInterpolant_addPoint / calcCoeffs fill them.
 struct cCSICubicSpline {
     float A;                        // 0x00 [O]; [U] evaluate: the t^3 coefficient

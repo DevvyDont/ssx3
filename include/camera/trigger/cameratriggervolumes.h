@@ -16,13 +16,13 @@
 // Retail vtables (builds/x/vtables/vtables.tsv): cCTObject_vtbl 0x0045C3F0 (5 slots, stored first by every shape ctor),
 // cCTVolumeEllipse_vtbl 0x0045C350 (8 slots: the five accessors, 6 boundBox cCTVolumeEllipse_boundBox, 7 containsPoint
 // cCTVolumeEllipse_containsPoint, 8 cCTVolume_getBoundaryPointClosestTo).
-// Retail code: the camera/trigger/cameratriggerfactory segment (get_camvolume 0x172E18 builds the ellipse inline,
+// Retail code: the camera/trigger/cameratriggervolumes segment (get_camvolume 0x172E18 builds the ellipse inline,
 // get_cCTVolumeEllipse 0x172FE0 reads it; boundBox 0x1721C0, containsPoint 0x172278; ctor copy 0x1764E8, uncalled).
 //
 // Real C++ classes (`#pragma interface`; the equates after the classes bind g++'s vtable names to the retail tables;
 // cCTVolume's cCTVolume_vtbl is not equated, and cCTBoundObj has no retail table: both are only ever inline bases).
 // Retail builds every shape inline (the get_* factories) and keeps out-of-line copies of the inline ctors; those and
-// the factories' construction are written with the views in camera/trigger/cameratriggerfactory.cpp.
+// the factories' construction are written with the views in camera/trigger/cameratriggervolumes.cpp.
 // Member names, types and order are On Tour's (offsets equal retail's). Evidence tags:
 //   [R] retail ctors: get_camvolume's inline construction (cMemMan_alloc(0x2C, "Camera Sphere Trigger")) and the
 //       ctor copy cCTVolumeEllipse_cCTVolumeEllipse;
@@ -42,8 +42,8 @@ struct sBoundObjPoint;
 struct t4Vector;
 
 struct tBoundBox;           // world/worldview.h
-struct sCtmV;               // a t4Vector with constructors (camera/trigger/cameratriggerman)
-struct t4VectorCtor;        // likewise (camera/trigger/cameratriggerman)
+struct sCtmV;               // a t4Vector with constructors (camera/trigger/cameratriggervolumes)
+struct t4VectorCtor;        // likewise (camera/trigger/cameratriggervolumes)
 
 // cCTObject (On Tour: 0x28): the base of every camera-trigger shape. Never allocated on its own; 0x28 = its vptr
 // (+0x24) + 4, and every derived class's first own member is at 0x28 ([R] cCTVolume/cCTBoundObj Type; [O] cCTSpline).
@@ -144,7 +144,7 @@ CHECK_SIZE(cCTVolumeBox, 0x2C);
 RETAIL_VTABLE_ALIAS("_vt$12cCTVolumeBox", "cCTVolumeBox_vtbl")
 
 // cCTBoundObj (retail and On Tour 0x2C): base cCTObject. The shape a bounded trigger camera (cCTActionBoundedCam::
-// BoundObj) is kept inside. [R] get_camboundobj (camera/trigger/cameratriggerfactory) allocates each kind with its tag
+// BoundObj) is kept inside. [R] get_camboundobj (camera/trigger/cameratriggervolumes) allocates each kind with its tag
 // ("Camera Ellipse BoundObj" 0x2C Type 0, "Camera Box BoundObj" 0x2C Type 1, "Camera Line BoundObj" 0x44,
 // "Camera Point BoundObj"), the cCTObject defaults and cCTObject_vtbl then the kind's vtable (cCTBoundObjEllipse_vtbl,
 // cCTBoundObjBox_vtbl, cCTBoundObjLine_vtbl); [U] createChaseAlgorithmBlend tests Type == 2 for a line.
@@ -180,7 +180,7 @@ RETAIL_VTABLE_ALIAS("_vt$18cCTBoundObjEllipse", "cCTBoundObjEllipse_vtbl")
 
 // cCTBoundObjBox (retail and On Tour 0x2C): base cCTBoundObj <- cCTObject; no members of its own.
 // [R] get_camboundobj: cMemMan_alloc(0x2C, "Camera Box BoundObj"), Type 1. Its limitPoint body
-// (camera/trigger/cameratriggerman) is a C function on a view of the object on the PS2, the member on the host.
+// (camera/trigger/cameratriggervolumes) is a C function on a view of the object on the PS2, the member on the host.
 struct cCTBoundObjBox : cCTBoundObj {
     // The cCTBoundObj virtual (cCTBoundObjBox_vtbl slot 6).
     virtual void limitPoint(t4Vector& point) __asm__("cCTBoundObjBox_limitPoint");

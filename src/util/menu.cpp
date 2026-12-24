@@ -4387,7 +4387,8 @@ cVectorMenuItem::cVectorMenuItem(int id, t3Vector* vector, const char* caption, 
 INCLUDE_ASM("util/menu", cVectorMenuItem_input);
 #ifdef SKIP_ASM
 // The float a cFloatMenuItem edits, read and written through the item (like its inline setValue(float), out of line in
-// seg/seg_1D3510 as cFloatMenuItem_setValue1); retail forms each item's address once and keeps it for the write back.
+// util/all_in_one_util as cFloatMenuItem_setValue1); retail forms each item's address once and keeps it for the write
+// back.
 static inline float itemValue(cFloatMenuItem* item)
 {
     return *item->Value;

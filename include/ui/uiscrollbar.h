@@ -6,12 +6,14 @@
 // is empty; cUITextScroll points at one (mpScrollBar). Size 0xCC: cUIScreen_createObjectByStruct does
 // operator new(0xCC, "UIScroll"...) + the cUIThing ctor cUIThing_cUIThing, zeroes 0x74..0x88 and 0xC0..0xC8, clears the
 // two animation names, stores its vtable cUIScrollBar_vtbl and adopts the children named at rec+0x20 / rec+0x24.
-// Default ctors cUIScrollBar_cUIScrollBar1 / cUIScrollBar_cUIScrollBar (ui/uivector). Base: cUIThing (ui/uithing.h, 0x74) <- cListNode,
+// Default ctors cUIScrollBar_cUIScrollBar1 / cUIScrollBar_cUIScrollBar (ui/all_in_one_ui). Base: cUIThing
+// (ui/uithing.h, 0x74) <- cListNode,
 // written out flat below. Class name: SSX On Tour's DWARF (class cUIScrollBar 0xE0, the only On Tour widget with these
 // members); the preview keeps no name for it. EA's source file is not known; ui/uiscrollbar.h is our name.
 // Methods: vtable cUIScrollBar_vtbl slots 0 ~cUIScrollBar (cUIScrollBar__cUIScrollBar), 9 setUIData (cUIScrollBar_setUIData), 16 render2D
 // (cUIScrollBar_render2D), 21 getType (cUIScrollBar_getType); cUIScrollBar_setValues (update position: pos, visible, total), cUIScrollBar_setScrollVisibile
-// (show/hide arrows); accessors cUIScrollBar_setBackgroundObject..cUIScrollBar_getValue (ui/uivector). Retail methods: ui/uiscreen 0x39D8C0-0x39DF28.
+// (show/hide arrows); accessors cUIScrollBar_setBackgroundObject..cUIScrollBar_getValue (ui/all_in_one_ui). Retail
+// methods: ui/uiscrollbar 0x39D8C0-0x39DF28.
 //
 // A real subclass of cUIThing (its own members FLAT), like main/game.h. Members: On Tour's (each 0xC later there), placed by [R] the ctors and [U] the
 // accessors, which follow On Tour's member order.

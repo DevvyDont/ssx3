@@ -18,7 +18,7 @@
 // VU0 data memory: on the PS2 the EE writes it directly (vu0_storeTwoMatrices, vu0_storeVectorAndMatrix) and reads the
 // patch program's output back (vu0_readDataMemory). That output overlaps the frustum matrices and the occluder slots
 // there; the host keeps each in its own storage (gVu0Frustum, gVu0Occluders, gVu0PatchVertices; defined in
-// render/lightman.cpp).
+// render/vu0prog.cpp).
 
 #if !EE_INLINE_ASM
 

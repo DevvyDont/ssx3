@@ -10,8 +10,8 @@
 // commonUpdate(eRenderStateQueryId); retail's empty func_002F0388 sits where cVisualEffectsMan's commonUpdate sits
 // (right after the ctor), so it is probably that, unreferenced.
 // EA's source: d:/ssx/code/source/visualfx/aivisualeffectsman.cpp (July 2003 preview assert strings). Retail
-// methods: unit visualfx/renderstateman (0x002F0360 aivisualEffectsMan .. 0x002F04E0 cPS2AIVisualEffectsMan_render)
-// and visualfx/worldlightman (0x002F8340, the base dtor).
+// methods: unit visualfx/aivisualeffectsman (0x002F0360 aivisualEffectsMan .. 0x002F04E0 cPS2AIVisualEffectsMan_render)
+// and visualfx/all_in_one_visualfx (0x002F8340, the base dtor).
 //
 // Sizes: cAIVisualEffectsMan 0x8 and cPS2AIVisualEffectsMan 0x8 (it adds no members): [R] cAIVisualEffectsMan_construct
 // does cMemMan_alloc(8, "PS2AIVisualEffectsMan") + cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan; the ctors write 0x0

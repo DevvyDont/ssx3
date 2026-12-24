@@ -6,7 +6,7 @@
 // lists and mark the others as not collected (count -1); terrainIntersect / staticObjectIntersect / splineIntersect
 // then test a cWorldIntersectType (or a point) against the collected objects only. Each rider owns one
 // (cRider::mOverlapList, "OverlapList"); the world light manager keeps eight ("RTLOverlapList"). EA's source:
-// d:/ssx/code/source/intersect/overlaplist.cpp (preview asserts); retail methods are in the intersect/worldsphtree
+// d:/ssx/code/source/intersect/overlaplist.cpp (preview asserts); retail methods are in the intersect/overlaplist
 // splat unit (0x330BA8..0x334800). No vtable.
 // Size 0xA14: [R] both allocations: cRider_cRider (ai/rider.cpp: operator new(sizeof(sRiderAux_B698) = 0xA14,
 // "OverlapList")) and cWorldLightMan_initLightCache (visualfx/worldlightman.cpp: operator new(2580, "RTLOverlapList")),
@@ -15,7 +15,7 @@
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. Evidence tags:
 //   [R] the two allocations and inlined constructors above;
-//   [U] how retail code uses the field (src/intersect/worldsphtree.cpp: the cOverlapList_get* methods, sTree_333EF8,
+//   [U] how retail code uses the field (src/intersect/overlaplist.cpp: the cOverlapList_get* methods, sTree_333EF8,
 //       sList_334458, the raw offsets in cOverlapList_splineIntersect; the retail asm);
 //   [O] SSX On Tour's DWARF (class cOverlapList 0xA14): same names, types and offsets as retail.
 

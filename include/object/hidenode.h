@@ -5,10 +5,11 @@
 // cHideNode: the node the world script's HideInstanceFunc puts on an instance to hide it: it only marks the record
 // (flags +0x8: clears 0x60 and bit 1, sets bit 2) and ignores everything else (expire, loseFocus, signal and
 // onCollide are empty). Node type 16, bucket 1. Adds no members. No EA source path in the preview asserts; retail
-// methods: the ctors and writeToReplayFrame in object/deadfadenode (0x00350E90..0x00350F5C) and the dtor and empty
-// virtuals in object/railmodifier (0x00360A70..0x00360AB4).
-// Size 0x1C: [R] cMemMan_alloc(0x1C, "Hide") in cReplay_restoreObject (src/replay/replay.cpp) and cMemMan_alloc(0x1C)
-// in HideInstanceFunc (seg/seg_1FBE38); [O] On Tour 0x18 = its cInstanceNode (no own members; its cObjNode is 4 bytes
+// methods: the ctors and writeToReplayFrame in object/instancenode (0x00350E90..0x00350F5C) and the dtor and empty
+// virtuals in object/all_in_one_object (0x00360A70..0x00360AB4).
+// Size 0x1C: [R] cMemMan_alloc(0x1C, "Hide") in cReplay_restoreObject (src/replay/frame.cpp) and cMemMan_alloc(0x1C)
+// in HideInstanceFunc (wscript/wscriptfunc); [O] On Tour 0x18 = its cInstanceNode (no own members; its cObjNode is 4
+// bytes
 // smaller).
 // Base: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), written
 // out inline with that header's member names; the vptr is at 0xC.
@@ -20,7 +21,7 @@
 //
 // Derives from its scene-node base (object/objnode.h chain); its own members FLAT, every field at its retail
 // offset. Evidence tags:
-//   [R] retail ctors/dtor (src/object/deadfadenode.cpp, src/object/railmodifier.cpp) and the 0x1C allocations;
+//   [R] retail ctors/dtor (src/object/instancenode.cpp, src/object/railmodifier.cpp) and the 0x1C allocations;
 //   [P] the July 2003 preview via tools/layout_xlate.py: 3 paired methods, only 0xC observed (preview == retail);
 //   [U] how retail code uses the field (the retail asm);
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cHideNode: no members).

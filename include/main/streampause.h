@@ -8,11 +8,11 @@
 //
 // Real polymorphic classes: no data, the vptr at 0 ([O] SSX On Tour's DWARF: both 4 bytes, the methods below with
 // these types). `#pragma interface`: no unit emits their vtables (the equates below bind g++'s names to the retail
-// tables). Retail code: unit main/streampause (construct), main/ssxappdtor (cGenericStreamPause's members).
+// tables). Retail code: unit main/streampause (construct), main/all_in_one_main (cGenericStreamPause's members).
 //   cStreamPause_vtbl:        slot 1 ~cStreamPause, slots 2 / 3 __pure_virtual.
 //   cGenericStreamPause_vtbl: slot 1 ~cGenericStreamPause, 2 StreamFocusRender, 3 Flush.
 // ~cStreamPause is inline: [R] ~cGenericStreamPause stores cStreamPause_vtbl itself; retail's out-of-line copy
-// cStreamPause__cStreamPause (fe/festateloadhint.cpp) stays a C function.
+// cStreamPause__cStreamPause (main/all_in_one_main.cpp) stays a C function.
 
 #include "bx/memman.h"
 #include "vtable.h"

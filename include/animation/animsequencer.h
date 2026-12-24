@@ -13,7 +13,7 @@
 // Size 0xD0: [R] that allocation; the last member is Next (0xC8, cAnimSequencer_appendSequence / expire / expireAll),
 // then tail padding to the 16-byte alignment of OrientationOffset (tPose). On Tour's size is also 0xD0. No base
 // class, no virtual functions. EA's source: d:/ssx/code/source/animation/animsequencer.cpp, header
-// ../source/animation/animsequencer.h (preview strings). Retail methods: unit animation/rideranimbase 0x00313508-
+// ../source/animation/animsequencer.h (preview strings). Retail methods: unit animation/animsequencer 0x00313508-
 // 0x003139A8 (ctor, updateSubAnim, updateWeight, checkTriggers, checkTriggersAtTime, setEndTriggers) and unit
 // animation/animsequencer 0x00313A10-0x00314050.
 //

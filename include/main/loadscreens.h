@@ -5,7 +5,7 @@
 // The load screens cSSXApp shows while it boots and loads: cInitLoadScreen (the first, with the progressive-scan
 // prompt), cPreStartScreen / cPreGameLoadScreen / cPreFELoadScreen (short hand-overs that wait for the previous screen
 // to end), and the two cLoadScreen screens that draw through a UI engine: cStartScreen (the splash screens) and
-// cGameLoadScreen (the in-game load). Methods in main/loadscreens_prestart, main/gameload and main/ssxappdtor.
+// cGameLoadScreen (the in-game load). Methods in main/loadscreens and main/all_in_one_main.
 //
 // Real C++ classes (`#pragma interface`: no unit emits their vtables or inline functions; the equate after each class
 // binds g++'s name to the retail table), derived from cAppModule (bx/appman.h) or cFadeScreen (main/fadescreen.h), with
@@ -16,7 +16,7 @@
 // eStartScreenType is an int here.
 // Constructors and destructors: retail inlines cLoadScreen's, cInitLoadScreen's, cGameLoadScreen's and cFELoadScreen's
 // constructors where it builds them (cPreStartScreen_update, cPreGameLoadScreen_update, ...), so those are inline here
-// and their out-of-line copies (main/ssxappdtor) are C functions; the other constructors are out of line. Every
+// and their out-of-line copies (main/all_in_one_main) are C functions; the other constructors are out of line. Every
 // destructor stores only cAppModule_vtbl (empty bodies: g++ 2.95 then sets no vptr of its own), so the bases'
 // (cAppModule, cFadeScreen, cLoadScreen) are inline with C copies and the leaves' are g++'s own (the labels renamed).
 
@@ -52,7 +52,7 @@ struct cLoadScreen : public cFadeScreen {
     cUIEngine* mpUI;                // 0x0C [O]; [R] ctor
 
     // Inline (cStartScreen_cStartScreen and the load screens inline it; copy: cLoadScreen_cLoadScreen). The host
-    // defines it once, as that copy's member (main/ssxappdtor.cpp): the class is abstract.
+    // defines it once, as that copy's member (main/all_in_one_main.cpp): the class is abstract.
 #if RETAIL_VTABLES
     cLoadScreen() { mpUI = 0; }
 #else
@@ -176,8 +176,9 @@ RETAIL_VTABLE_ALIAS("_vt$15cGameLoadScreen", "cGameLoadScreen_vtbl")
 // or cFELoadState (both riders' stats) - plus the riders' pictures it loads for them. EA's source: probably
 // d:/ssx/code/source/main/loadscreens.cpp (builds/x/v2 file_hints: retail cFELoadState_InitwidgetMultiP's assert, line
 // 1191, names that file; On Tour keeps all four classes in main/all_in_one_main). Retail code: load, gainFocus, purge,
-// render, update and loadTexture (cFELoadScreen_loadTexture) in fe/festateloadscreen (0x00233438 ... 0x00233A70); the dtor, the
-// ctor and getTexttureID in main/ssxappdtor (0x00243C00 ... 0x00243C70).
+// render, update and loadTexture (cFELoadScreen_loadTexture) in main/loadscreens (0x00233438 ... 0x00233A70); the
+// dtor, the
+// ctor and getTexttureID in main/all_in_one_main (0x00243C00 ... 0x00243C70).
 //
 // Size 0x1C:
 //   [R] cPreFELoadScreen_update: cMemMan_alloc(0x1C, "FELoad") + the inlined ctor (cFadeScreen_cFadeScreen, vtable,
@@ -187,7 +188,7 @@ RETAIL_VTABLE_ALIAS("_vt$15cGameLoadScreen", "cGameLoadScreen_vtbl")
 // cFELoadScreen_vtbl (0x0047D740, 7 slots: 1 dtor, 2 load, 3 purge, 4 cLoadScreen_loseFocus, 5 gainFocus, 6 update,
 // 7 render); the dtor stores cAppModule's cAppModule_vtbl.
 // Derives from cUIState (ui/uistate.h). Evidence tags: [R] retail's ctor / dtor / allocation; [U] how retail code uses
-// the field (src/fe/festateloadscreen.cpp, src/main/ssxappdtor.cpp, the asm); [O] SSX On Tour's DWARF (class
+// the field (src/main/loadscreens.cpp, src/main/all_in_one_main.cpp, the asm); [O] SSX On Tour's DWARF (class
 // cFELoadScreen, cLoadScreen, cFadeScreen): names, types and order.
 
 struct cListNode;
@@ -236,7 +237,7 @@ RETAIL_VTABLE_ALIAS("_vt$13cFELoadScreen", "cFELoadScreen_vtbl")
 // InitwidgetMultiP fills each player's rank, time / score, knockdowns, wipeouts, tricks, handplants, ubertricks,
 // ubergrinds and picture) or "100QPStat" (widgetCreateQP fills the quick-play stats); onGainTransition prints the load
 // percentage into "%%".
-// Retail code: all in fe/festateloadhint: the dtor (0x00245B58), onCreateScreen, onGainTransition, onWidgetCreate,
+// Retail code: all in main/all_in_one_main: the dtor (0x00245B58), onCreateScreen, onGainTransition, onWidgetCreate,
 // InitwidgetMultiP (0x002472C0) and widgetCreateQP (0x00247AB0); there is no out-of-line ctor.
 //
 // Size 0x4C: [R] cFELoadScreen_load: cMemMan_alloc(0x4C, "cFELoadState") + cUIState_cUIState(mem, mpUI), word 0x48 = 0,
@@ -245,7 +246,7 @@ RETAIL_VTABLE_ALIAS("_vt$13cFELoadScreen", "cFELoadScreen_vtbl")
 // runs cUIState__cUIState). Vtable cFELoadState_vtbl (0x0047C608, 24 slots: 1 dtor, 4 onCreateScreen,
 // 7 onGainTransition, 18 onWidgetCreate).
 // Derives from cUIState (ui/uistate.h). Evidence tags: [R] retail's dtor and the inlined ctors / allocations in
-// cFELoadScreen_load; [U] how retail code uses the field (src/fe/festateloadhint.cpp and the asm); [O] SSX On Tour's
+// cFELoadScreen_load; [U] how retail code uses the field (src/main/all_in_one_main.cpp and the asm); [O] SSX On Tour's
 // DWARF (class cFELoadState, cUIState): names, types and order.
 
 struct cUIThing;
@@ -282,15 +283,15 @@ RETAIL_VTABLE_ALIAS("_vt$12cFELoadState", "cFELoadState_vtbl")
 // ---------------------------------------------------------------------------------------------------------------------
 // cFELoadHintState: cFELoadScreen's hint load state ("101QPMPHints": a hint title and body, and the rider's picture
 // mpParentModule->mTexID[0] on "Bitmap0000"); onGainTransition prints the load percentage. Retail code: onCreateScreen,
-// onGainTransition, onWidgetCreate (empty) in fe/festateloadhint (0x00245950 ... 0x00245B50); the dtor sits in
-// main/ssxappdtor (0x00245928); there is no out-of-line ctor.
+// onGainTransition, onWidgetCreate (empty) in main/all_in_one_main (0x00245950 ... 0x00245B50); the dtor sits in
+// main/all_in_one_main (0x00245928); there is no out-of-line ctor.
 //
 // Size 0x4C: [R] cFELoadScreen_load: cMemMan_alloc(0x4C, "cFELoadHintState") + cUIState_cUIState(mem, mpUI), word 0x48
 // = 0, vtable, then 0x48 = the load screen; [O] On Tour's class is 0x4C: cFELoadScreen* mpParentModule at 0x48.
 // Base: cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8). Vtable cFELoadHintState_vtbl (0x0047C6D8, 24 slots:
 // 1 dtor, 4 onCreateScreen, 7 onGainTransition, 18 onWidgetCreate).
 // Derives from cUIState (ui/uistate.h). Evidence tags: [R] retail's dtor and the inlined ctors / allocations in
-// cFELoadScreen_load; [U] how retail code uses the field (src/fe/festateloadhint.cpp and the asm); [O] SSX On Tour's
+// cFELoadScreen_load; [U] how retail code uses the field (src/main/all_in_one_main.cpp and the asm); [O] SSX On Tour's
 // DWARF (class cFELoadHintState, cUIState): names, types and order.
 
 struct cFELoadHintState : public cUIState {
@@ -324,14 +325,14 @@ RETAIL_VTABLE_ALIAS("_vt$16cFELoadHintState", "cFELoadHintState_vtbl")
 // ---------------------------------------------------------------------------------------------------------------------
 // cFELoadStateInLodge: cFELoadScreen's load state when the front end starts in the lodge (cRealFE_mStartState 39):
 // "117loadinlodge" and the load percentage. Retail code: the dtor, onCreateScreen, onWidgetCreate (empty) and
-// onGainTransition in fe/festateloadhint (0x00245D28 ... 0x00245DC0); there is no out-of-line ctor.
+// onGainTransition in main/all_in_one_main (0x00245D28 ... 0x00245DC0); there is no out-of-line ctor.
 //
 // Size 0x48: [R] cFELoadScreen_load: cMemMan_alloc(0x48, "cFELoadStateInLodge") + cUIState_cUIState(mem, mpUI) +
 // vtable; [O] On Tour's class is 0x48 (no members).
 // Base: cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8). Vtable cFELoadStateInLodge_vtbl (0x0047C538, 24 slots:
 // 1 dtor, 4 onCreateScreen, 7 onGainTransition, 18 onWidgetCreate).
 // Derives from cUIState (ui/uistate.h). Evidence tags: [R] retail's dtor and the inlined ctors / allocations in
-// cFELoadScreen_load; [U] how retail code uses the field (src/fe/festateloadhint.cpp and the asm); [O] SSX On Tour's
+// cFELoadScreen_load; [U] how retail code uses the field (src/main/all_in_one_main.cpp and the asm); [O] SSX On Tour's
 // DWARF (class cFELoadStateInLodge, cUIState): names, types and order.
 
 struct cFELoadStateInLodge : public cUIState {
@@ -361,16 +362,16 @@ RETAIL_VTABLE_ALIAS("_vt$19cFELoadStateInLodge", "cFELoadStateInLodge_vtbl")
 // rider and map); onGainTransition prints the load percentage into "%%". The class name: the allocation tag
 // "cGameLoadState" in cGameLoadScreen_load and the preview's _vt$14cGameLoadState (builds/x/v2 pairs it with retail
 // 0x0047C948; its onWidgetCreate__14cGameLoadStateP8cUIThing is an exact body match of cGameLoadState_onWidgetCreate).
-// Retail code: the dtor, onCreateScreen, onGainTransition and onWidgetCreate in main/ssxappdtor (0x002453F0 ...
+// Retail code: the dtor, onCreateScreen, onGainTransition and onWidgetCreate in main/all_in_one_main (0x002453F0 ...
 // 0x00245598); the preview's widgetCreateMultiP / widgetCreateQP (cGameLoadState_widgetCreateMultiP / cGameLoadState_widgetCreateQP) and the player-panel
-// helper cGameLoadState_showPlayerStats in fe/festateloadhint; there is no out-of-line ctor. No On Tour class.
+// helper cGameLoadState_showPlayerStats in main/all_in_one_main; there is no out-of-line ctor. No On Tour class.
 //
 // Size 0x4C: [R] cGameLoadScreen_load: operator new(0x4C, "cGameLoadState") + cUIState_cUIState(mem, mpUI), vtable,
 // word 0x48 = 0, then 0x48 = the load screen.
 // Base: cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8). Vtable cGameLoadState_vtbl (24 slots: 1 dtor, 4 onCreateScreen,
 // 7 onGainTransition, 18 onWidgetCreate).
 // Derives from cUIState (ui/uistate.h). Evidence tags: [R] retail's dtor and the inlined ctor / allocation in
-// cGameLoadScreen_load; [U] how retail code uses the field (src/main/ssxappdtor.cpp, src/fe/festateloadhint.cpp);
+// cGameLoadScreen_load; [U] how retail code uses the field (src/main/all_in_one_main.cpp);
 // [O] SSX On Tour's DWARF for the cUIState part.
 
 struct cGameLoadState : public cUIState {
@@ -408,7 +409,8 @@ RETAIL_VTABLE_ALIAS("_vt$14cGameLoadState", "cGameLoadState_vtbl")
 // gInLodge set, or game modes 5 / 6 off the online path): "118loadoutlodge" and the load percentage. The class name:
 // the allocation tag "cGameLoadStateOutLodge" in cGameLoadScreen_load and the preview's _vt$22cGameLoadStateOutLodge
 // with linkonce _$_22cGameLoadStateOutLodge, onCreateScreen__22cGameLoadStateOutLodge and onWidgetCreate__22...P8cUIThing.
-// Retail code: the dtor, onCreateScreen, onWidgetCreate (empty) and onGainTransition in main/ssxappdtor (0x00245600 ...
+// Retail code: the dtor, onCreateScreen, onWidgetCreate (empty) and onGainTransition in main/all_in_one_main
+// (0x00245600 ...
 // 0x00245698); there is no out-of-line ctor. No On Tour class.
 //
 // Size 0x48: [R] cGameLoadScreen_load: operator new(0x48, "cGameLoadStateOutLodge") + cUIState_cUIState(mem, mpUI) +
@@ -443,7 +445,8 @@ RETAIL_VTABLE_ALIAS("_vt$22cGameLoadStateOutLodge", "cGameLoadStateOutLodge_vtbl
 // picks it when the race DB's online flag (+0x49) is clear and the game mode (+0x48) is neither 5 nor 6. The class name:
 // the retail allocation tag "cGameLoadStateConquer" (str_cGameLoadStateConquer in cGameLoadScreen_load). Retail code: the
 // dtor cGameLoadStateConquer__cGameLoadStateConquer, onCreateScreen cGameLoadStateConquer_onCreateScreen, onGainTransition cGameLoadStateConquer_onGainTransition and onWidgetCreate cGameLoadStateConquer_onWidgetCreate in
-// main/ssxappdtor; there is no out-of-line ctor (cGameLoadScreen_load also clears cFECustom_careerStartFlag). No On Tour class, no
+// main/all_in_one_main; there is no out-of-line ctor (cGameLoadScreen_load also clears cFECustom_careerStartFlag). No
+// On Tour class, no
 // preview symbol.
 //
 // Size 0x48: [R] cGameLoadScreen_load: operator new(0x48, "cGameLoadStateConquer") + cUIState_cUIState(mem, mpUI) +

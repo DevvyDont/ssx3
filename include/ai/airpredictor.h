@@ -7,7 +7,7 @@
 // (cRiderCameraTarget), sound and the trick code ask it for the air time left (TotalAirTime - CurAirTime) once SimState
 // is 1 or 3 (On Tour isSimDone).
 // EA's source is d:/ssx/code/source/ai/airpredictor.cpp (July 2003 preview assert strings); retail's methods are in
-// ai/airpredictor.cpp (0x113198-0x113AD8), the ctor/dtor in ai/computer.cpp (0x113138, 0x113170).
+// ai/airpredictor.cpp (0x113198-0x113AD8), the ctor/dtor in ai/airpredictor.cpp (0x113138, 0x113170).
 // Size 0xB0 [R]: cRider_loadRider allocates it with cMemMan_alloc(0xB0, "AirPredictor") + cAirPredictor::cAirPredictor and
 // stores it in cRider::mAirPredictor (ai/rider.h, +0x788); cAirPredictor_writeToReplayFrame / readFromReplayFrame copy
 // all 0xB0 bytes. No vtable (On Tour: no virtuals; the replay calls are on the frame object).
@@ -17,7 +17,7 @@
 // A FLAT layout, like main/game.h: every field at its retail offset. Evidence tags:
 //   [R] retail ctor cAirPredictor::cAirPredictor (+0x30 = -1, then reset), cAirPredictor_reset, the allocation size;
 //   [U] how retail code uses the field (the methods; ai/ai.cpp, ai/rider.cpp, ai/control/handplantcontrol.cpp,
-//       ai/computer.cpp, seg/seg_14B10.cpp, sound/soundsys.cpp, camera/camera.cpp read
+//       ai/airpredictor.cpp, seg/seg_14B10.cpp, sound/soundsys.cpp, camera/camera.cpp read
 //       SimState/TotalAirTime/CurAirTime);
 //   [O] SSX On Tour's DWARF (cAirPredictorState, 0xB0): every member at the same offset as retail's accesses.
 // No preview evidence: tools/layout_xlate.py pairs no cAirPredictor method.

@@ -45,7 +45,7 @@ void PlatArenaDump(const char* dir);
 
 /**
  * SSX3_ALLOC_FILL=HH (round N0E2, a test option; off by default): fills each new cMemMan_alloc block the game did not
- * ask zeroed (bit 31 of its flags; src/bx/memman.cpp calls this) and each host object's memory before its constructor
+ * ask zeroed (bit 31 of its flags; src/bx/bxnew.cpp calls this) and each host object's memory before its constructor
  * runs (PlatHostObjectAlloc, instead of zeros) with the byte HH (hex). A run whose frames or race ticks change with HH
  * reads memory that nothing set: on the PS2 that value is the heap's history, which a different layout, back end or
  * machine changes (docs/online/ROLLBACK_HOST.md §8). A null @p block (a failed allocation) is left alone.

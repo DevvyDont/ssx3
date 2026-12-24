@@ -8,13 +8,15 @@
 // it); the header sits with BuddyMan, its owner.
 //
 // Size 0x10: [R] every allocation is cMemMan_alloc(0x10, "cPrivateMessage", 0x20000000, 0) / operator new(0x10,
-// "cPrivateMessage") (BuddyMan_storeMessage in dirtysock/tagsunk, cFEStateReadMessagePopup_addOwnReply / cFEStateReadMessagePopup_collectSenderMessages in fe/feasyncfile), each
+// "cPrivateMessage") (BuddyMan_storeMessage in online/lobbyman, cFEStateReadMessagePopup_addOwnReply /
+// cFEStateReadMessagePopup_collectSenderMessages in fe/festatereadmessagepopup), each
 // followed by the inline ctor (vptr, then three cBXString ctors). [P] the preview's linkonce _vt$15cPrivateMessage,
 // _$_15cPrivateMessage (its out-of-line dtor) and vector<const cPrivateMessage*, BXAllocator<..>>. Not in On Tour's
 // DWARF. No base class: the class's only virtual is its destructor, so g++ 2.95 puts the vptr after the data (0xC).
 // Vtable cPrivateMessage_vtbl (0x0046D8C0, 1 slot: the deleting dtor _$_15cPrivateMessage; `_vt$15cPrivateMessage`
-// is bound to it). Methods: _$_15cPrivateMessage (main/all_in_one_main, 0x1DCAF0) and its out-of-line twin
-// cPrivateMessage__cPrivateMessage1 (bx/bxstringctor, C): vptr, then cBXString dtors on +8, +4, +0, delete when
+// is bound to it). Methods: _$_15cPrivateMessage (fe/all_in_one_festate, 0x1DCAF0) and its out-of-line twin
+// cPrivateMessage__cPrivateMessage1 (online/all_in_one_network, C): vptr, then cBXString dtors on +8, +4, +0, delete
+// when
 // flags & 1. The constructors are inline (retail inlines them at every allocation).
 //
 // A real C++ class (`#pragma interface`). Evidence tags: [R] retail allocation, inline constructor and destructor; [P]

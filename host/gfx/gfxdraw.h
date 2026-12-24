@@ -749,7 +749,7 @@ int GfxRecordWireframe(const sGfxDrawList& list, const sGfxRecord& rec, sGfxVert
  */
 void GfxDrawListSortLikePs2(sGfxDrawList* list);
 
-/** sDrawState_makeSortKey (object/railmodifier.cpp): the PS2 sends buckets in decreasing key order. */
+/** sDrawState_makeSortKey (render/bxps2deferman.cpp): the PS2 sends buckets in decreasing key order. */
 unsigned int GfxPs2SortKey(const unsigned int* drawState);
 
 /** A renderer back end: the software rasterizer (swbackend.h) or D3D11 in the game window (d3d11backend.h). */

@@ -5,7 +5,7 @@
 // cSSXScriptEngine: the NIS / in-game cut-scene script engine (one instance: ssxapp's
 // `cSSXScriptEngine_cSSXScriptEngine(cMemMan_alloc(0xA50, "ScriptEngine", 0, 0))`; the class static
 // cSSXScriptEngine::mpScriptEngine is cSSXScriptEngine_mpScriptEngine, set by the constructor and cleared by the destructor).
-// Its methods live in scripter/datamanager (ctor, dtor, InitOnce, DeInitOnce) and scripter/ssxscriptengine
+// Its methods live in scripter/ssxscriptengine (ctor, dtor, InitOnce, DeInitOnce) and scripter/ssxscriptengine
 // (0x00278358 Load ... 0x0027BF90 ClearNISPlayListState).
 //
 // A real C++ class with real multiple inheritance (On Tour DWARF; retail vtables in builds/x/v2/vtables_v2.tsv):
@@ -14,7 +14,7 @@
 // g++ 2.95 puts each base's vptr after that base's own data, so the object holds four vtable pointers:
 //   0x2A8 _vt$16cSSXScriptEngine (primary), 0x2AC ...$10cInSeqComm, 0x518 ...$10cVidEngine, 0x528 ...$12cDataManager.
 // `#pragma interface`: no unit emits its vtables; the equates after the class bind g++'s names to the retail tables.
-// The PS2 build keeps the constructor and destructor as C copies (scripter/datamanager), which store the four vptrs
+// The PS2 build keeps the constructor and destructor as C copies (scripter/ssxscriptengine), which store the four vptrs
 // by hand (SSXSCRIPTENGINE_*_VPTR below); the host builds the real ones.
 //
 // Member names are EA's, from SSX On Tour's PSP DWARF (class cSSXScriptEngine and its bases), placed by:
@@ -403,7 +403,7 @@ CHECK_SIZE(tSSXHeaderCameraManager, 0x4);
 // tSSXHeaderCameraAlgorithmic (0x20): the SSX header of an algorithmic camera entity's script data
 // (GetSSXCameraAlgorithmicHeader; On Tour tSSXHeaderCameraAlgorithmic, same offsets). [U]
 // cScriptObjCamera_CalculateBaseTransform_SE reads the three rotations (degrees) at On Tour's offsets;
-// cScriptEntityCamera_OnInSeqLock reads the sub type at +0x1C (src/scripter/bxscriptengine.cpp).
+// cScriptEntityCamera_OnInSeqLock reads the sub type at +0x1C (src/scripter/scriptentitycam.cpp).
 struct tSSXHeaderCameraAlgorithmic {
     float nearPlane;                // 0x00 [O]; [U] cScriptRelativeAlgorithm_snap / _update: Near
     float farPlane;                 // 0x04 [O]; [U] ditto: Far
@@ -634,7 +634,7 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
                                                  //       attach, OnAttachData reads it
     char unk_A4C[0x4];                           // 0xA4C untouched; tail padding (On Tour also pads 0xCA8 -> 0xCB0)
 
-    // The PS2 build constructs and destroys the engine in C copies (scripter/datamanager:
+    // The PS2 build constructs and destroys the engine in C copies (scripter/ssxscriptengine:
     // cSSXScriptEngine_cSSXScriptEngine, cSSXScriptEngine__cSSXScriptEngine); the host runs these. The base
     // cDataManager has no default constructor, so the PS2 needs the declaration too.
     cSSXScriptEngine() __asm__("cSSXScriptEngine_cSSXScriptEngine");

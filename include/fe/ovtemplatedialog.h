@@ -32,7 +32,7 @@
 // Derives from cOVState (fe/ovstate.h, 0x9C); its own members at their retail offsets. Evidence tags:
 //   [R] retail's constructors (the cOVState part is inlined: mOVID, mDoneTransition, mAllowPauseMenu, mRemovePDA,
 //       mszChatBuff, vptr), destructors and the cMemMan_alloc(size, "cOVStateOverlay") sizes in
-//       cOVStateManager_triggerOverlay / cOVStateManager_triggerPopup (fe/ovtemplatedialog.cpp);
+//       cOVStateManager_triggerOverlay / cOVStateManager_triggerPopup (fe/ovstates.cpp);
 //   [P] the July 2003 preview's inline accessors (inherited cUIState/cOVState fields only; see ui/uistate.h);
 //   [U] how retail code uses the field (C in src/fe/ovtemplatedialog.cpp, and the asm);
 //   [O] SSX On Tour's DWARF (builds/x/ontour_kor/dwarf/types.h): member names and order. On Tour's cOVState is
@@ -185,7 +185,7 @@ RETAIL_VTABLE_ALIAS("_vt$19cOVState_SAVEPROMPT", "cOVState_SAVEPROMPT_vtbl")
 // cPDATemplate: the in-game PDA frame (screens "PDATemplate" and "bganim1", with the "temperature" text), kept by the
 // overlay manager in cOVStateManager_mpPDATemplate (cOVStateManager_addPDATemplate pushes it as an explicit state,
 // cOVStateManager_removePDATemplate takes it down). A plain cUIState, not a cOVState.
-// EA's source file is not known. Retail code: onCreateScreen in fe/ovtemplatedialog (0x0020A778); the dtor
+// EA's source file is not known. Retail code: onCreateScreen in fe/ovstates (0x0020A778); the dtor
 // cPDATemplate__cPDATemplate and the ctor cPDATemplate_cPDATemplate in fe/all_in_one_fe (0x0021CA88, 0x0021CAA8).
 //
 // Size 0x48: [R] cMemMan_alloc(0x48, "PDATemplate") + cUIState_cUIState(mem, pEngine) + vtable in

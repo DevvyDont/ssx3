@@ -5,8 +5,8 @@
 // cFenceNode: the scene node of a fence instance that a rider hit: it swings (a damped force oscillating between
 // +-ForceMax), bends an 8x2 grid mesh (top and bottom rows of 8 points) and pushes the neighbouring fence instances
 // after a short delay. EA's source: d:/ssx/code/source/object/fencenode.cpp (preview asserts); retail methods are in
-// the object/flagset splat unit (0x34C8E8..0x34D9AC).
-// Size 0x10C: retail cMemMan_alloc(0x10C, "Fence") in cReplay_restoreObject (src/replay/replay.cpp) and the
+// the object/fencenode splat unit (0x34C8E8..0x34D9AC).
+// Size 0x10C: retail cMemMan_alloc(0x10C, "Fence") in cReplay_restoreObject (src/replay/frame.cpp) and the
 // neighbour fences made by cFenceNode_makeNeighbour; On Tour 0x108 (its cInstanceNode is 4 bytes smaller).
 // Constructors: cFenceNode_cFenceNode1 (hit: bucket, record, tMakeFenceData*, tIntersectInfo*), cFenceNode_cFenceNode2
 // (a
@@ -20,7 +20,7 @@
 // Evidence tags:
 //   [R] retail ctors/dtor and the 0x10C allocation;
 //   [P] preview offsets via tools/layout_xlate.py: preview == retail for 0xC, 0x2C-0x40, 0x104, 0x108 (no accessors);
-//   [U] how retail code uses the field (src/object/flagset.cpp and the retail asm);
+//   [U] how retail code uses the field (src/object/fencenode.cpp and the retail asm);
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cFenceNodeState, tMakeFenceData, cFenceNode).
 
 #include "layout.h"

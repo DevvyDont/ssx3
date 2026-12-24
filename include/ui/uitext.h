@@ -13,7 +13,8 @@
 // Member names are EA's, from SSX On Tour's PSP DWARF (class cUIText), placed at retail offsets by:
 //   [P] the July 2003 preview's inline accessors (setFontIndex/hasShadow/isUnicode lw 0x6C, setShadowColour 0x70,
 //       setStaticColour 0x80). Retail keeps their out-of-line copies in the same order (cUIText_getType getType ...
-//       cUIText_getStringID in ui/uivector), which places each one: retail = preview + 8 (cUIThing grew from 0x6C to 0x74),
+//       cUIText_getStringID in ui/all_in_one_ui), which places each one: retail = preview + 8 (cUIThing grew from 0x6C
+//       to 0x74),
 //       and + 0x18 after mStaticColour (retail added mDisabledColour, as On Tour has);
 //   [R] retail's constructor cUIThing_cUIThing + cUIText_cUIText;
 //   [U] how retail code uses the field;

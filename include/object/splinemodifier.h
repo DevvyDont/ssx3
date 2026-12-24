@@ -6,7 +6,7 @@
 // lifts, gondolas, moving props). Size 0xF0: retail cMemMan_alloc(0xF0, "SplineModifier") in cMoveNode's addSpline
 // (src/object/movenode.cpp) and the replay loader (src/object/modifierblock.cpp); On Tour 0xF0.
 // EA's source: d:/ssx/code/source/object/splinemodifier.cpp (preview assert).
-// Constructors cSplineModifier_cSplineModifier1 (tAddSplineData; 0x359460, src/object/multiparticle.cpp) and
+// Constructors cSplineModifier_cSplineModifier1 (tAddSplineData; 0x359460, src/object/splinemodifier.cpp) and
 // cSplineModifier_cSplineModifier (replay frame; reads 0x50 bytes into +0x10, then the cSpline); destructor
 // cSplineModifier__cSplineModifier; vtable cSplineModifier_vtbl (0x0048F250, 27 slots).
 // A FLAT layout: cTransformModifier (0x0: vptr) + cSplineModifierState (0x10-0x60, the replay block) + own fields.
@@ -39,7 +39,7 @@ enum { kSplineSeq_PingPong = 2 };
 enum eSplineSignal { kSplineSignal_SetSpeed = 400, kSplineSignal_Start = 401, kSplineSignal_Reverse = 402 };
 
 // World-script data that adds a spline modifier (On Tour tAddSplineData, 0x30; same layout). [O] On Tour's
-// cSplineModifier(const tAddSplineData& sdata); [U] cSplineModifier_cSplineModifier1 (src/object/multiparticle.cpp)
+// cSplineModifier(const tAddSplineData& sdata); [U] cSplineModifier_cSplineModifier1 (src/object/splinemodifier.cpp)
 // reads every member from SplineId to ForceTime at these offsets and widths.
 struct tAddSplineData {
     unsigned int InstId;            // 0x00 [O] tResourceID; [U] AddSplineFunc's instance lookup (-1: the script's

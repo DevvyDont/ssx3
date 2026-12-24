@@ -5,14 +5,14 @@
 // number of views on screen (1, or 2 side by side in split screen), the current view and each view's screen rectangle.
 // updateViewState re-splits the screen when the game-flow state changes; updateAll / snapAll / updateStreamFocus /
 // isStreamReady run over the cameras of the active views. One instance in cGame::ViewMan (main/game.h, 0x84).
-// Retail code: the decomp's unit main/gamerender.cpp (0x0022E3B8 .. 0x0022E964). EA's source file is not known (On Tour:
+// Retail code: the decomp's unit main/game.cpp (0x0022E3B8 .. 0x0022E964). EA's source file is not known (On Tour:
 // all_in_one_main.cpp; the preview's cGameViewMan methods, 0x00203D20 .. 0x002042F8, make no assert, and the
-// preview's main/gamerender.cpp asserts are elsewhere), so the header takes the unit's directory.
+// preview's main/game.cpp asserts are elsewhere), so the header takes the unit's directory.
 // Size 0x38: [R] cGame_load does operator new(0x38, "GameViewMan", 0x20000000, 0) + cGameViewMan_cGameViewMan(p, 1 or
 // cBENewRaceInterface_newRace.iNumberHumans). No base classes, no vtable (the destructor is called directly).
 //
 // A FLAT layout, like main/game.h. Tags: [R] cGameViewMan_cGameViewMan / _$_12cGameViewMan and the allocation;
-// [U] how retail code uses the field (main/gamerender.cpp and ~30 users of SSXApp->Game->ViewMan: game.cpp, menu.cpp,
+// [U] how retail code uses the field (main/game.cpp and ~30 users of SSXApp->Game->ViewMan: game.cpp, menu.cpp,
 // camera.cpp, angerfx.cpp, boardwakefx.cpp, asyncsys.cpp, ...); [O] SSX On Tour's DWARF (class cGameViewMan, size 0x60:
 // the same members with 4 cameras and 4 rects; retail has 2 of each, 0x38 = 0x18 + 2 * 0x10).
 // No preview evidence (no accessors survive; layout_xlate has no observations).
@@ -52,7 +52,7 @@ struct cGameViewMan {
     bool isStreamReady() __asm__("cGameViewMan_isStreamReady");
 
     // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX). The constructor stays a C function in
-    // main/gamerender (cGameViewMan_cGameViewMan).
+    // main/game (cGameViewMan_cGameViewMan).
     ~cGameViewMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

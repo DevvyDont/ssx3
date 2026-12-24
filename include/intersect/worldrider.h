@@ -8,7 +8,7 @@
 // (cGroundMotion_checkWallCollisions, cAirMotion / cRailslideMotion_checkTerrainCollisions, cWipeoutMotion_resolve*,
 // cRider_checkObjectCollisions) builds one on the stack around the rider's tree and hands it to the overlap lists.
 // EA's source: d:/ssx/code/source/intersect/worldrider.cpp (preview asserts); retail: the first methods of the
-// intersect/riderspheretree splat unit (0x0032F650 .. 0x0032FAC0).
+// intersect/worldrider splat unit (0x0032F650 .. 0x0032FAC0).
 // Vtable cWorldRider_vtbl (0x0048E590, 10 slots: Transform, UnTransform, GetIdealParam, IsTriInt, Is2SidedTriInt,
 // IsSphTreeInt, IsBoxInt, cWorldIntersectType_IntersectSubPatch__FPv, IsInBoxTransformed, ~cWorldRider), stored by
 // the constructor and the destructor _$_11cWorldRider.
@@ -26,7 +26,7 @@
 // constructor and the overrides take On Tour's signatures, as cWorldSphTree's do). Evidence tags:
 //   [R] retail constructor cWorldRider_cWorldRider (stores 0x0, 0x4, 0x8, 0x20/0x30 via GetMaskBoundBox, 0x40, the vptr
 //       0x50, 0x60, 0x64, constructs 0x70) and destructor _$_11cWorldRider;
-//   [U] how retail code uses the field (src/intersect/riderspheretree.cpp, the retail asm);
+//   [U] how retail code uses the field (src/intersect/worldrider.cpp, the retail asm);
 //   [O] SSX On Tour's DWARF (class cWorldIntersectType 0x60, class cWorldRider 0x320). On Tour's bools are 1 byte
 //       (isTransformed 0x4, useRejectNormal 0x5); retail's are words (0x4, 0x8). Every other offset equals retail's.
 

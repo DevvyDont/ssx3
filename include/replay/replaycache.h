@@ -9,13 +9,14 @@
 // "ReplayCache", 0, 0) + cReplayCache::cReplayCache; each cPlayer keeps the one it gets in cPlayer::ReplayCache
 // (ai/player.h, 0xDF8). EA's source: d:/ssx/code/source/replay/replaycache.cpp (every reference to that assert path in
 // the preview, 0x00239310 .. 0x0023983C, is inside its cReplayCache methods, 0x00239220 .. 0x002399B8). Retail code is
-// in the decomp's unit replay/playbackman.cpp (0x0026D0A0 .. 0x0026D5E0); the decomp's unit replay/replaycache.cpp
+// in the decomp's unit replay/replaycache.cpp (0x0026D0A0 .. 0x0026D5E0); the decomp's unit replay/replaycache.cpp
 // holds cReplay methods instead, and replay/playbackman.h is cPlaybackMan's header, so this is a header of its own.
 // Size 0x10: [R] the allocation size in cReplay_addCache. No vtable (the destructor is called directly), no bases in
 // retail code.
 //
 // A FLAT layout, like main/game.h. Tags: [R] cReplayCache::cReplayCache (operator new(0x8000, "CmdFrame") -> 0xC) and the
-// allocation above; [U] how retail code uses the field (replay/playbackman.cpp, replay/replaycache.cpp's cReplay_writeInput,
+// allocation above; [U] how retail code uses the field (replay/replaycache.cpp, replay/replaysaveload.cpp's
+// cReplay_writeInput,
 // the asm); [O] SSX On Tour's DWARF: class cReplayCache (size 0x10, CmdFrame at 0xC; its first 0xC bytes are not
 // named there) and class cReplayCacheState (size 0xC: RecordCursor, PlaybackCursor, PlaybackLeft), whose members fit
 // the first 0xC bytes by use. No preview evidence (no accessors; layout_xlate has no pairs).

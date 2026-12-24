@@ -11,7 +11,7 @@
 // base). Same size, order and offsets as On Tour's class cInSeq.
 // EA's source: z:/main/game/source/inseq/all_in_one_inseq.cpp in SSX On Tour's DWARF (the July 2003 preview has no
 // assert or out-of-line accessor for this class), hence inseq/; the header's file name is a guess. Retail code: unit
-// replay/replaycache 0x00272788-0x00272D68.
+// inseq/inseq 0x00272788-0x00272D68.
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. Evidence tags:
 //   [R] the constructor cInSeq::cInSeq (stores every field) and the allocation above;

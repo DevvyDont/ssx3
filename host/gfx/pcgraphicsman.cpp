@@ -1117,7 +1117,7 @@ void SetW(unsigned int* w, int keep, int set)
 } // namespace
 
 /**
- * The three preset draw states (cPS2DeferManager::buildPresetStates, object/railmodifier.cpp): the default draw state
+ * The three preset draw states (cPS2DeferManager::buildPresetStates, render/bxps2deferman.cpp): the default draw state
  * edited as the PS2 does, words 0-3. RenderModel files a context under preset @p k when the caller's flags have 0x800
  * (single-view world instances: cGame::renderModels' 0xC00).
  */
@@ -1366,7 +1366,7 @@ static bool RtLightsOn()
 }
 
 extern float D_004A4440;                         // DrawPatches' shine turn per world unit of camera motion (-0.0005)
-extern "C" void fSinCos(float* s, float* c, float angle);      // bx/ps2main.cpp: the game's own sine / cosine
+extern "C" void fSinCos(float* s, float* c, float angle);      // bx/math3d.cpp: the game's own sine / cosine
 
 namespace {
 
@@ -2042,7 +2042,8 @@ void cPCGraphicsMan::PurgeCharModels()
 }
 
 /**
- * DrawCharModel (slot 99; cPS2GraphicsMan_DrawCharModel, render/particle.cpp, matched C): its draw-state edits on a
+ * DrawCharModel (slot 99; cPS2GraphicsMan_DrawCharModel, render/ps2graphicsman.cpp, matched C): its draw-state edits
+ * on a
  * pushed state (InitCharMatrices' program 6 and word 3, the spec texture of the first chunk's env slot as m_texid[1],
  * CLAMP_2, the depth key from the first blended matrix; per chunk TFX HIGHLIGHT2, its texture, the opaque or
  * alpha-blended state, or @p additive's) with the VU1 work done here (VU1.md §6): every vertex of the part skinned on

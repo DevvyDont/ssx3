@@ -4,9 +4,10 @@
 
 // cAnimComboNode: an animated world object (cAnimObjectNode) that, on signal 130, freezes its current mesh matrices
 // (ComboXform) and plays a second time range on top of them (FromTime2..ToTime2 at AnimSpeed2), optionally stopping
-// there. Built by the world script's MakeAnimComboFunc (src/seg/seg_1FBE38.cpp) and the replay loader. No EA source
+// there. Built by the world script's MakeAnimComboFunc (src/wscript/wscriptfunc.cpp) and the replay loader. No EA
+// source
 // path in the preview's asserts (its siblings are in object/animnode.cpp); retail methods are in the
-// object/multiparticle splat unit (0x358C80..0x359224) plus getNodeState/getAnimDir in object/railmodifier
+// object/animcombonode splat unit (0x358C80..0x359224) plus getNodeState/getAnimDir in object/all_in_one_object
 // (0x361D88, 0x361D90).
 // Size 0x88: retail cMemMan_alloc(0x88, "AnimCombo") in MakeAnimComboFunc and cReplay_restoreObject; On Tour 0x88.
 //
@@ -30,7 +31,7 @@
 //       allocation;
 //   [P] preview offsets via tools/layout_xlate.py: preview == retail up to 0x5A, preview 0x78/0x80 -> retail 0x7C/0x84
 //       (no accessors);
-//   [U] how retail code uses the field (src/object/multiparticle.cpp, railmodifier.cpp and the retail asm; for the base
+//   [U] how retail code uses the field (src/object/animcombonode.cpp, railmodifier.cpp and the retail asm; for the base
 //       parts also cAnimObjectNode_* (this = +0x18) and cAnimNode_* (this = +0x34));
 //   [O] SSX On Tour's DWARF (cAnimComboNodeState, cAnimObjectNodeState, cAnimNodeState, cAnimNode, cAnimComboNode).
 
@@ -126,7 +127,7 @@ struct cAnimComboNode : public cAnimComboNodeState, public cAnimObjectNode {
 
     // Methods bound to their retail symbols by asm labels; overrides take the base virtuals' signatures.
     cAnimComboNode(int bucket, tInstanceRecord* pInstance, const tMakeAnimComboData* adata)
-        __asm__("cAnimComboNode_cAnimComboNode1");   // the PS2 build keeps its C copy (object/multiparticle.cpp)
+        __asm__("cAnimComboNode_cAnimComboNode1");   // the PS2 build keeps its C copy (object/animcombonode.cpp)
     cAnimComboNode(int bucket, cBxReplayFrame* data) __asm__("cAnimComboNode_cAnimComboNode");
     virtual ~cAnimComboNode();   // 1; g++'s own symbol _$_14cAnimComboNode (the retail label renamed)
     virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cAnimComboNode_writeToReplayFrame");     // 12

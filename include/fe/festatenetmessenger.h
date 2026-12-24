@@ -9,7 +9,8 @@
 // Size 0x6FC: the cFEStateNet method cFEStateNet_openMessenger allocates it with cMemMan_alloc(0x6FC, "cFEStateNetMessenger")
 // and constructs it with cFEStateNetMessenger_cFEStateNetMessenger(mem, mpEngine, self); the constructor stores up to 0x6F8.
 // Constructor cFEStateNetMessenger_cFEStateNetMessenger (cFEStateNet ctor cFEStateNet_cFEStateNet, then vtable cFEStateNetMessenger_vtbl, mHashName 0x46 and its members),
-// destructor cFEStateNetMessenger__cFEStateNetMessenger. Methods: fe/feasyncfile 0x1A3DC8-0x1A7390 (43 functions) and the slots of cFEStateNetMessenger_vtbl.
+// destructor cFEStateNetMessenger__cFEStateNetMessenger. Methods: fe/festatenetmessenger 0x1A3DC8-0x1A7390 (43
+// functions) and the slots of cFEStateNetMessenger_vtbl.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. No EA member names exist for
 // this class (no On Tour DWARF, no preview accessors): the own fields are named from their retail use.

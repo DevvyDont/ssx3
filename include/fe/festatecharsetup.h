@@ -6,8 +6,8 @@
 // around the user's 3D front-end rider (cFERiderManager at RealFE + 0xB0, fe/ferider.h). cFEStateRiderDetail (0x54,
 // vtable 0x0046CD90) derives from it and shares its onDestroyScreen and onWidgetMenu.
 // EA's source: d:/ssx/code/source/fe/festatecharsetup.cpp (preview strings); retail code: the ctor in
-// fe/festatecharselect (0x001828C0), the methods in fe/festatecharsetup (0x00182928 ... 0x001831D0) and the
-// destructor in main/all_in_one_main (0x001DD8A0).
+// fe/festatecharsetup (0x001828C0), the methods in fe/festatecharsetup (0x00182928 ... 0x001831D0) and the
+// destructor in fe/all_in_one_festate (0x001DD8A0).
 //
 // Size 0x50:
 //   [R] cMemMan_alloc(0x50, "cFEStateCharSetup") + cFEStateCharSetup_cFEStateCharSetup(mem, engine, userNum) in
@@ -23,7 +23,7 @@
 // 4 bytes).
 // Evidence tags:
 //   [R] retail's constructor / destructor and allocation size;
-//   [U] how retail code uses the field (the C bodies in src/fe/festatecharsetup.cpp, fe/festatecharselect.cpp, asm);
+//   [U] how retail code uses the field (the C bodies in src/fe/festatecharsetup.cpp, asm);
 //   [O] SSX On Tour's DWARF (class cFEStateCharSetup, cUIState, cListNode): names, types and order.
 // (No preview evidence: layout_xlate finds no paired cFEStateCharSetup methods.)
 

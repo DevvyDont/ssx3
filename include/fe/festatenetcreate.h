@@ -11,19 +11,24 @@
 // "inform me" / "share info" yes-no boxes. Size 0x6F4: cFEStateCreateStep1 is allocated with
 // cMemMan_alloc(0x6F4, "cFEStateCreateStep1") (cFEStateSelectPersona_onWidgetEvent, cFEStateCreateStep2_onWidgetEvent, cFEStateLogin_onWidgetEvent, cFEStateOnlineAgreement_onWidgetEvent) and
 // constructed by cFEStateCreateStep1_cFEStateCreateStep1(mem, pEngine, bEdit); every own field ends below 0x6F4. Constructors cFEStateCreateStep1_cFEStateCreateStep1
-// and the default cFEStateCreateStep1_cFEStateCreateStep11 (fe/fepopupmisc; the preview's __19cFEStateCreateStep1), destructor cFEStateCreateStep1__cFEStateCreateStep1
-// (fe/fepopupmisc; the preview's _$_19cFEStateCreateStep1). Retail vtable cFEStateCreateStep1_vtbl (32 slots: 1 dtor, 4
+// and the default cFEStateCreateStep1_cFEStateCreateStep11 (fe/all_in_one_festate; the preview's
+// __19cFEStateCreateStep1), destructor cFEStateCreateStep1__cFEStateCreateStep1
+// (fe/all_in_one_festate; the preview's _$_19cFEStateCreateStep1). Retail vtable cFEStateCreateStep1_vtbl (32 slots: 1
+// dtor, 4
 // onCreateScreen cFEStateCreateStep1_onCreateScreen, 7 onGainTransition cFEStateCreateStep1_onGainTransition, 12 onUpdate cFEStateCreateStep1_onUpdate, 17 onPopupEvent
 // cFEStateCreateStep1_onPopupEvent, 18 onWidgetCreate cFEStateCreateStep1_onWidgetCreate, 19 onWidgetEvent cFEStateCreateStep1_onWidgetEvent, 25 cFEStateCreateStep1_fillHelpPopup (help text),
-// 29 cFEStateCreateStep1_isOnlineState, 31 cFEStateCreateStep1_onNetEvent (net event 0xCE)). Methods: fe/feasyncfile 0x1B88F0-0x1BA358.
+// 29 cFEStateCreateStep1_isOnlineState, 31 cFEStateCreateStep1_onNetEvent (net event 0xCE)). Methods:
+// fe/festatenetcreate 0x1B88F0-0x1BA358.
 //
 // cFEStateCreateStep2: screen "211create_step2": birth date, gender and the spam option of the same form. Size
 // 0x6E0: cMemMan_alloc(0x6E0, "cFEStateCreateStep2") + cFEStateCreateStep2_cFEStateCreateStep2(mem, pEngine) (cFEStateCreateStep1_onWidgetEvent, cFEStateOnlineAgreement_onWidgetEvent);
-// own fields end below 0x6E0. Constructors cFEStateCreateStep2_cFEStateCreateStep2 and the default cFEStateCreateStep2_cFEStateCreateStep21 (fe/fepopupmisc),
-// destructor cFEStateCreateStep2__cFEStateCreateStep2 (fe/fepopupmisc; the preview's _$_19cFEStateCreateStep2). Retail vtable cFEStateCreateStep2_vtbl
+// own fields end below 0x6E0. Constructors cFEStateCreateStep2_cFEStateCreateStep2 and the default
+// cFEStateCreateStep2_cFEStateCreateStep21 (fe/all_in_one_festate),
+// destructor cFEStateCreateStep2__cFEStateCreateStep2 (fe/all_in_one_festate; the preview's _$_19cFEStateCreateStep2).
+// Retail vtable cFEStateCreateStep2_vtbl
 // (slots 4 onCreateScreen cFEStateCreateStep2_onCreateScreen, 12 onUpdate cFEStateCreateStep2_onUpdate, 17 onPopupEvent cFEStateCreateStep2_onPopupEvent, 18
 // onWidgetCreate cFEStateCreateStep2_onWidgetCreate, 19 onWidgetEvent cFEStateCreateStep2_onWidgetEvent, 25 cFEStateCreateStep2_fillHelpPopup, 29 cFEStateCreateStep2_isOnlineState, 31
-// cFEStateCreateStep2_onNetEvent). Methods: fe/feasyncfile 0x1BA3E0-0x1BBC40.
+// cFEStateCreateStep2_onNetEvent). Methods: fe/festatenetcreate 0x1BA3E0-0x1BBC40.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
 // these classes (On Tour has no online FE) and the preview keeps no accessors (tools/layout_xlate.py: preview

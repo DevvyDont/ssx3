@@ -6,8 +6,9 @@
 // cBoostModifier). Size 0x8: On Tour 0x8; the vptr follows the class's only data member (g++ 2.95 puts it after the data of
 // the class that first declares virtuals): retail ctor cPhysicsModifier_cPhysicsModifier1 stores Active at 0x0 and cPhysicsModifier_vtbl at 0x4.
 // Methods: ctor cPhysicsModifier_cPhysicsModifier1 (railmodifier unit), replay ctor cPhysicsModifier_cPhysicsModifier and writeToReplayFrame cPhysicsModifier_writeToReplayFrame
-// (src/object/multiparticle.cpp), destructor cPhysicsModifier__cPhysicsModifier, update, signal, isActive,
-// getPhysicsType (one-line defaults in src/object/railmodifier.cpp); vtable 0x004913B8 (6 slots). EA's source unknown.
+// (src/object/physicsmodifier.cpp), destructor cPhysicsModifier__cPhysicsModifier, update, signal, isActive,
+// getPhysicsType (one-line defaults in src/object/all_in_one_object.cpp); vtable 0x004913B8 (6 slots). EA's source
+// unknown.
 
 #include "layout.h"
 #include "vtable.h"

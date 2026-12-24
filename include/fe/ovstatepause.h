@@ -3,7 +3,7 @@
 #pragma interface
 
 // The in-game pause menus (EA's d:/ssx/code/source/fe/ovstatepause.h: the preview's assert strings name it next to
-// "cOVTemplate_PauseMenu"; retail code in the decomp's units fe/ovtemplatepausemenu.cpp and fe/ovstatepause.cpp,
+// "cOVTemplate_PauseMenu"; retail code in the decomp's units fe/ovstatepause.cpp,
 // constructors/destructors in fe/all_in_one_fe.cpp). Three layouts:
 //
 // cOVTemplate_PauseMenu: the pause-menu template (screen "31paus_freeride": up to 8 option rows, the PDA icons,
@@ -31,9 +31,9 @@
 // Derives from cOVState (fe/ovstate.h); its own members at their retail offsets. Evidence tags:
 //   [R] retail's constructors (the cOVState part is inlined: mOVID, mDoneTransition, mAllowPauseMenu, mRemovePDA,
 //       mszChatBuff, vptr), destructors and the cMemMan_alloc(size, "cOVStateOverlay") sizes in
-//       cOVStateManager_triggerOverlay / cOVStateManager_triggerPopup (fe/ovtemplatedialog.cpp);
+//       cOVStateManager_triggerOverlay / cOVStateManager_triggerPopup (fe/ovstates.cpp);
 //   [P] the July 2003 preview's inline accessors (inherited cUIState/cOVState fields only; see ui/uistate.h);
-//   [U] how retail code uses the field (C in src/fe/ovtemplatepausemenu.cpp / ovstatepause.cpp, and the asm);
+//   [U] how retail code uses the field (C in src/fe/ovstatepause.cpp / ovstatepause.cpp, and the asm);
 //   [O] SSX On Tour's DWARF (builds/x/ontour_kor/dwarf/types.h): member names and order. On Tour's cOVState is
 //       0x90 (retail 0x9C) and its bools are 1 byte (retail's are words), so its offsets are not used.
 

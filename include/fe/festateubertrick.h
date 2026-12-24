@@ -2,7 +2,8 @@
 #define FE_FESTATEUBERTRICK_H
 #pragma interface
 
-// cFEStateUberTrick: the store's uber trick screen (a cFEState). Methods in fe/festatestore and fe/festateriderbio.
+// cFEStateUberTrick: the store's uber trick screen (a cFEState). Methods in fe/festateubertrick and
+// fe/festateubertrick.
 // Size 0x60 [R] (the retail allocation; On Tour's is the same). Derives from cFEState (fe/festate.h); member names,
 // order and offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access in the methods
 // falls on a member start. Enums and bools are words; members of class type are byte arrays (type in

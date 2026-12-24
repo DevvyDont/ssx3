@@ -2,7 +2,7 @@
 #define ANIMATION_MDFARCHIVE_H
 
 // cMdfArchive: an animation (MDF) archive in memory: the raw archive, its header, the model headers and the model data.
-// Methods in animation/animsequencer and animation/mdfarchive.
+// Methods in animation/mdfarchive and animation/mdfarchive.
 //
 // Size 0x10 (On Tour's; retail's methods reach Data at size - 4). Member names, order and offsets are EA's, from SSX On
 // Tour's PSP DWARF ([O]), and every retail access through `this` falls on a member start (tools/gen/self_offsets.py).

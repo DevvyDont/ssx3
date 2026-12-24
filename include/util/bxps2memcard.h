@@ -15,7 +15,7 @@
 // ~cMemCard, which stores cMemCard_vtbl back). cPS2MemCard's vtable cPS2MemCard_vtbl (76 slots; 59 slot
 // functions in this unit, 17 inline accessors emitted in seg_1D3510 at 0x002D37B8-0x002D39B0). EA's source:
 // d:/ssx/code/source/util/bxps2memcard.cpp (preview asserts below); On Tour has no cPS2MemCard.
-// Methods: see methods.txt (in retail they sit in the worldpainter/quadtree split, 0x002C3FA0-0x002C6D70).
+// Methods: see methods.txt (in retail they sit in the util/bxps2memcard split, 0x002C3FA0-0x002C6D70).
 //
 // The libmc calls are identified by argument shape and address order (inferred, not symbol-backed):
 //   sceMcOpen sceMcOpen, sceMcMkdir sceMcMkdir, sceMcClose sceMcClose, sceMcSeek sceMcSeek,

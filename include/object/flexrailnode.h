@@ -8,8 +8,8 @@
 // Nash space hash (addSpaceHash / remSpaceHash / updateSpaceHash) and a cSimpleTube for drawing, and answers the
 // rider's
 // spline queries (splineIntersect). EA's source: d:/ssx/code/source/object/flexrailnode.cpp (preview assert path);
-// retail keeps ctors .. writeToReplayFrame in object/flexbridgenode (0x00347D90 .. 0x00348B40), add/remSpaceHash in
-// object/flexrailnode and the one-line virtuals in object/railmodifier (0x00361578 .. 0x003615D8).
+// retail keeps ctors .. writeToReplayFrame in object/flexrailnode (0x00347D90 .. 0x00348B40), add/remSpaceHash in
+// object/flexrailnode and the one-line virtuals in object/all_in_one_object (0x00361578 .. 0x003615D8).
 //
 // Size 0x60: [U] both subclasses store their first own fields at 0x60 (cFloatRailNode_cFloatRailNode /
 // cSpringRailNode_cSpringRailNode: swc1 0x60, 0x64, 0x68, then their node array at 0x70); the last base field (Tube)

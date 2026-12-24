@@ -9,7 +9,7 @@
 // base at offset 0, sound/bankmanager.h). EA source d:/ssx/code/source/sound/asyncsys.cpp (the July 2003 preview's
 // assert strings "mpBuffer == NULL", "AsyncSysBuffer", "Size < mBufferSize", "mMemType.Peek() == ..."); retail
 // methods: cAsyncSys_cAsyncSys / _$_9cAsyncSys / cAsyncSys_DoCancel (0x289DF0..0x28A1E8, in the splat unit
-// sound/ssxAudio), ASYNCSYS_Init .. ASYNCSYS_OnCurAsyncMainMemAlloc (sound/asyncsys) and the out-of-line inlines
+// sound/asyncsys), ASYNCSYS_Init .. ASYNCSYS_OnCurAsyncMainMemAlloc (sound/asyncsys) and the out-of-line inlines
 // ASYNCSYS_Busy / GetCurrOperationUserHandle / CancelCurrent / CancelAll (bx/seg_1BA100).
 //
 // Size 0x1D8 [O] (On Tour class cAsyncSys, same offsets): data 0x1D4, then the vptr. cAsyncSys declares virtuals and

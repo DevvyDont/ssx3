@@ -12,7 +12,7 @@
 // start at 0xC (its init / resolve / unresolve use 0xC and 0x10; 0x14 allocated) - the same as On Tour's size 0xC.
 // No base class; the class declares the virtuals, so g++ 2.95 puts the vptr after its data (0x8).
 // EA's source: d:/ssx/code/source/world/chunkresolve.cpp (cPS2ChunkResolve: world/ps2chunkresolve.cpp), both in the
-// preview's strings. Retail methods: unit world/worldview 0x003AA2F0-0x003AADE4 and unit world/wscriptcache
+// preview's strings. Retail methods: unit world/chunkresolve 0x003AA2F0-0x003AADE4 and unit world/all_in_one_world
 // (cChunkResolve__cChunkResolve, cChunkResolve_resolveMeshContext__FPv).
 //
 // Vtable cChunkResolve_vtbl (0x00495150, 22 slots, On Tour's method order): 1 dtor, 2-4 init / resolve / unresolve
@@ -23,7 +23,7 @@
 //
 // Real C++ classes (`#pragma interface`; the vtable equates after each class bind g++'s vtable names to the retail
 // tables). The destructor is inline: cPS2ChunkResolve's destructor inlines it (retail stores cChunkResolve_vtbl last,
-// no call), and its out-of-line copy cChunkResolve__cChunkResolve (world/wscriptcache) is written as a C function.
+// no call), and its out-of-line copy cChunkResolve__cChunkResolve (world/all_in_one_world) is written as a C function.
 // Member names and types are EA's, from SSX On Tour's PSP DWARF ([O] class cChunkResolve, same offsets).
 
 #include "layout.h"

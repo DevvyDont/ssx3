@@ -8,9 +8,10 @@
 // EA's source file is not known: the preview keeps its inline ctor / dtor and accessors as linkonce copies
 // (__15cScreenKeyboard, _$_15cScreenKeyboard, getInputText, getCurrentKey, setInclude*, cursorLeft / cursorRight),
 // so the class is declared in a header (the preview's assert strings name fe/festatedebug.h, a candidate); this one is
-// named after the class. Retail code: the ctor cScreenKeyboard_cScreenKeyboard1 and the methods in fe/debugfe (0x00180508 ... 0x00180A90),
-// initScreenKeyboard / onInput in fe/festatedebug (0x00180B60, 0x00180EF0), and the out-of-line inlines in
-// main/all_in_one_main (0x001DD598 ... 0x001DD690).
+// named after the class. Retail code: the ctor cScreenKeyboard_cScreenKeyboard1 and the methods in fe/screenkeyboard
+// (0x00180508 ... 0x00180A90),
+// initScreenKeyboard / onInput in fe/screenkeyboard (0x00180B60, 0x00180EF0), and the out-of-line inlines in
+// fe/all_in_one_festate (0x001DD598 ... 0x001DD690).
 //
 // Size 0x174:
 //   [R] the ctor cScreenKeyboard_cScreenKeyboard1 writes every own field up to mCurrentKey at 0x170 (no allocation site: nothing
@@ -32,7 +33,7 @@
 //   [P] the July 2003 preview's inline accessors (tools/layout_xlate.py: +0x8 from 0xCC to 0x168; cursorRight
 //       0xCC -> 0xD4, cursorLeft / cursorRight 0x164 -> 0x16C, getCurrentKey 0x168 -> 0x170; setIncludeNumbers /
 //       setIncludeShift / setIncludeSpace 0xD0 / 0xD4 / 0xD8 -> 0xD8 / 0xDC / 0xE0, bracketed);
-//   [U] how retail code uses the field (C bodies in src/fe/debugfe.cpp, src/fe/festatedebug.cpp,
+//   [U] how retail code uses the field (C bodies in src/fe/screenkeyboard.cpp,
 //       src/main/all_in_one_main.cpp, and the asm);
 //   [O] SSX On Tour's DWARF (class cScreenKeyboard, cUIScreen): names, types and order.
 

@@ -15,7 +15,7 @@
 // Evidence tags:
 //   [P] the July 2003 preview's inline accessors (getInstance lw 0x18, getSortIndex lw 0x14, getType lh 0x10,
 //       is/set/resetRootTransformDirty lhu/sh 0x12 bit 0, cObjNode() zeroing 0x4/0x8); preview == retail here;
-//   [R] retail constructors (src/object/objnode.cpp, src/object/floatingnode.cpp cInstanceNode_cInstanceNode1);
+//   [R] retail constructors (src/object/objnode.cpp, src/object/instancenode.cpp cInstanceNode_cInstanceNode1);
 //   [U] how matched retail code uses the field;
 //   [O] SSX On Tour's DWARF (cObjNode Next/Prev, cTypeObjNodeState, cSortObjNodeState, cInstanceNode::Instance).
 // On Tour's chain is 4 bytes smaller (cObjNode 0xC: Next 0, Prev 4, vptr 8); retail has an extra leading word.

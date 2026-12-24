@@ -2,7 +2,7 @@
 #define BX_BLOCKMAN_H
 
 // cBlockMan: a block allocator over one memory range: the range, its groups of blocks and the alignment. Methods in
-// bx/blockman and bx/bigfile.
+// bx/blockman and bx/blockman.
 //
 // Size 0x14 (On Tour's; retail's methods reach Allignment at size - 4). Member names, order and offsets are EA's, from
 // SSX On Tour's PSP DWARF ([O]), and every retail access through `this` falls on a member start

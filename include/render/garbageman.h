@@ -17,7 +17,8 @@
 // cGarbageMan_Update index the cans by the current-can counter, (mCurCan + 1) % 4 per Update).
 //
 // A real C++ class (`#pragma interface`; the equate binds g++'s vtable name to the retail table; the inline
-// destructor's out-of-line copy, cGarbageMan__cGarbageMan in render/font, stays a C function). Evidence tags:
+// destructor's out-of-line copy, cGarbageMan__cGarbageMan in render/all_in_one_render, stays a C function). Evidence
+// tags:
 // [R] retail destructor / vtable; [O] On Tour's DWARF; [U] use.
 
 #include "layout.h"

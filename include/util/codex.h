@@ -3,7 +3,7 @@
 
 // EA's codex "about" block: every EA compression codex (HUFF, REF, BTREE ...) has an <codec>_about() that allocates and
 // fills one to describe itself (signature, capabilities, memory needs, name strings). Retail: HUFF_about (unit
-// seg/seg_1C9348; the unit's view sCodexAbout_HUFF).
+// util/huff; the unit's view sCodexAbout_HUFF).
 //
 // Size 0x84 [R]: HUFF_about allocates 132 bytes tagged "CODEXABOUT", clears them and stores 132 in size. Member names,
 // order and offsets are EA's, from SSX On Tour's PSP DWARF ([O] struct CODEXABOUT, 0x84, the same layout). Evidence

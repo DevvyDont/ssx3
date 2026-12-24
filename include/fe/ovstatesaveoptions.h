@@ -4,7 +4,8 @@
 
 // cOVState_SAVEOPTIONS: the in-game save-records (settings) memory-card overlay (screen "119Save_Replay" titled
 // "title_Save_Records"; overlay id 19), a cFEMemCard with mType 2 (settings). Retail code: cOVState_SAVEOPTIONS_* in
-// fe/ovstatepause (EA's d:/ssx/code/source/fe/ovstatepause.cpp; the class is probably declared in its ovstatepause.h,
+// fe/ovstatesaveoptions (EA's d:/ssx/code/source/fe/ovstatepause.cpp; the class is probably declared in its
+// ovstatepause.h,
 // which the preview's asserts also name) and fe/all_in_one_fe (destructor cOVState_SAVEOPTIONS__cOVState_SAVEOPTIONS,
 // the engine-less ctor copy cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS1).
 //

@@ -1,7 +1,7 @@
 #ifndef BE_BEUSERAWARDS_H
 #define BE_BEUSERAWARDS_H
 
-// cBEUserAwards: a player's earned awards (be/beintreward): the award data and a bit array per award kind. Methods:
+// cBEUserAwards: a player's earned awards (be/beuserawards): the award data and a bit array per award kind. Methods:
 // setAward, setBit / isBitSet, getAwardBits, getNumAwards / getTotalNumAwards, clear.
 //
 // Size 0x19C (On Tour's; retail's methods reach 0x194, inside mpAwardBits (0x174-0x19B)). A FLAT layout, like

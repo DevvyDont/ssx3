@@ -4,12 +4,12 @@
 // cStatsCalc: running statistics of a series of float samples - sum, sum of squares, minimum, maximum and count
 // (add). Its one retail method, cStatsCalc_add, has no caller in retail code (a library leftover). No EA path in the
 // preview (no assert or accessor names it); On Tour compiles it in its bx unit (z:/main/game/source/bx/
-// all_in_one_bx.cpp), and retail keeps cStatsCalc_add in unit seg/seg_218AE8 between bx code (cBxPseudoRng_NextInt,
+// all_in_one_bx.cpp), and retail keeps cStatsCalc_add in unit bx/bxutil between bx code (cBxPseudoRng_NextInt,
 // tSemiSpace_set), so the header goes under bx/.
 //
 // Size 0x14: [O] On Tour's cStatsCalc is 0x14; [U] add's last member is the word at 0x10. No allocation or embedding
 // in retail to confirm it. No base classes, no vtable.
-// Tags: [U] cStatsCalc_add (src/seg/seg_218AE8.cpp: lwc1/swc1 on 0x0..0xC, lw/sw on 0x10); [O] SSX On Tour's DWARF
+// Tags: [U] cStatsCalc_add (src/bx/bxutil.cpp: lwc1/swc1 on 0x0..0xC, lw/sw on 0x10); [O] SSX On Tour's DWARF
 // (class cStatsCalc: same names, types, order and offsets).
 
 #include "layout.h"

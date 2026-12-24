@@ -15,7 +15,7 @@
 // Member names are EA's, from SSX On Tour's PSP DWARF (class cUIThing), placed at retail offsets by:
 //   [P] the July 2003 preview's inline accessors (getAnimation lw 0xC ... getScreen lw 0x68). Retail keeps their
 //       out-of-line copies in the same order as the preview (cUIThing_isPlayingAnimation isPlayingAnimation ... func_003A4CB0 setSize,
-//       in ui/uivector), which places each one: unshifted up to mScale, then mpScreen moved in front of mSize;
+//       in ui/all_in_one_ui), which places each one: unshifted up to mScale, then mpScreen moved in front of mSize;
 //   [R] retail's constructor cUIThing_cUIThing (stores every field; pScreen -> 0x5C, pParent -> 0x40);
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order alone, where the fields on both sides of it are placed by [P] or [R].

@@ -6,8 +6,8 @@
 // The rider, camera and AI code build one on the stack (cGroundMotion / cAirPredictor_simStep / cRider_putAt /
 // cCamera's view-blocking test / the hand-plant and wipeout probes, cBXNash_getGroundHeight) and hand it to the Nash
 // grid (cBXNash_terrainIntersect1, the overlap lists), which call its virtuals. EA's source:
-// d:/ssx/code/source/intersect/worldline.cpp (preview asserts); retail methods are in the intersect/riderspheretree
-// splat unit (0x32E100..0x32F650, before cWorldRider) plus GetIdealParam in intersect/worldsphtree (0x340A10).
+// d:/ssx/code/source/intersect/worldline.cpp (preview asserts); retail methods are in the intersect/worldline
+// splat unit (0x32E100..0x32F650, before cWorldRider) plus GetIdealParam in intersect/all_in_one_intersect (0x340A10).
 // Vtable cWorldLine_vtbl (0x0048E6A8, 9 slots: Transform, UnTransform, GetIdealParam, IsTriInt, Is2SidedTriInt,
 // IsSphTreeInt, IsBoxInt, IntersectSubPatch, IsInBoxTransformed; no destructor slot), stored by the only constructor
 // cWorldLine_cWorldLine.
@@ -20,7 +20,7 @@
 // constructor and the overrides take On Tour's signatures, as cWorldSphere's do). Evidence tags:
 //   [R] retail constructor cWorldLine_cWorldLine (stores 0x0, 0x4, 0x8, 0x20, 0x30, 0x40, the vptr 0x50, 0x60, 0x70,
 //       0x80, 0x90, 0xA0);
-//   [U] how retail code uses the field (src/intersect/riderspheretree.cpp, the retail asm; cWorldIntersectType's own
+//   [U] how retail code uses the field (src/intersect/worldinttypes.cpp, the retail asm; cWorldIntersectType's own
 //       methods cWorldIntersectType_IsMeshInt / _IsPatchInt for the base);
 //   [O] SSX On Tour's DWARF (class cWorldIntersectType 0x60, class cWorldLine 0xB0). On Tour's bools are 1 byte
 //       (isTransformed 0x4, useRejectNormal 0x5); retail's are words (0x4, 0x8). Every other offset equals retail's.

@@ -17,7 +17,7 @@ COMMAND is one of:
 --sdb / --ssb read loose members. Nothing is written: the tool prints. Its output describes game data: keep dumps in
 scratch or a gitignored folder (builds/x/...), never in git.
 
-Layout (cWorldCache::init, cWorldView::init: src/world/worldcache.cpp):
+Layout (cWorldCache::init, cWorldView::init: src/world/worldview.cpp):
     sdb = tStreamDataHeader (0x50) + tBxSection[m_uiNumSections] (0x58 each) + zero pad to 16
           + tBxBSPNode[m_uiNumBSPNodes] (0x60 each) + tBxBSPHull[m_uiNumBSPHulls] (0x44 each)
     ssb = one page per hull, in hull order; a page = 0x8000-byte chunks tagged CBXS, the last one CEND, each an 8-byte

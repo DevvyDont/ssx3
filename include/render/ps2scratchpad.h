@@ -6,9 +6,10 @@
 // assert strings). The game's instance is the global SPRMan (SPRMan in EA's asserts), which points at the 0x38-byte
 // object D_00504F80 (the next symbol, cSinCosTable_gSinCosTable, is at 0x00504FB8).
 //
-// Retail code (render/lightman unit): cPS2ScratchPad_setLayout (set the block layout for a mode 1..7), cPS2ScratchPad_claimBuffer (open the next
+// Retail code (render/ps2scratchpad unit): cPS2ScratchPad_setLayout (set the block layout for a mode 1..7),
+// cPS2ScratchPad_claimBuffer (open the next
 // block), cPS2ScratchPad_claimAndLoadBuffer (open and fetch), cPS2ScratchPad_flushCurrentBuffer / cPS2ScratchPad_flushBuffer (flush the current block to main memory),
-// cPS2ScratchPad_flushBufferTo (close); callers in render/graphicsman, render/particle, render/bezierman, object/railmodifier.
+// cPS2ScratchPad_flushBufferTo (close); callers in render/particle, render/ps2bezierman, object/railmodifier.
 // The preview's ps2scratchpad.cpp functions at 0x36FF00 (= cPS2ScratchPad_claimBuffer: asserts "!((int)Addr & 0xf)",
 // "Size == -1 || !(Size & 0xf)", "Size <= mBlockSize" against the word at +0x10) and 0x370108 (= cPS2ScratchPad_flushBuffer:
 // asserts "!(Size & 0xf)", "Size > 0", "Size <= mBlockSize", "mBlockAddr[mDMABlock] != NULL" on the word at
@@ -23,7 +24,8 @@
 
 struct cPS2ScratchPad {
     // The block layouts cPS2ScratchPad_setLayout sets up (names ours, after what it does: block count x block size in quadwords).
-    // [U] cPS2ScratchPad_setLayout; cPS2DeferManager_buildDmaChains (object/railmodifier) switches to kLayout_2x256 and back.
+    // [U] cPS2ScratchPad_setLayout; cPS2DeferManager_buildDmaChains (render/bxps2deferman) switches to kLayout_2x256
+    // and back.
     enum eLayout {
         kLayout_1x1024 = 1, kLayout_2x512 = 2, kLayout_2x448 = 3, kLayout_2x384 = 4, kLayout_2x256 = 5,
         kLayout_3x320 = 6, kLayout_3x256 = 7

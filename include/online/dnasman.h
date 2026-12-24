@@ -5,7 +5,7 @@
 // with DirtyDnas_loadModule, entry points DirtyDnasRelInit / Updt / Exit) and its data (CONFIG.DAT, XOR-decoded), runs the
 // check and keeps its result texts. cFEStateAuthDNAS owns one as mpAuth (include/fe/festateauthdnas.h: built with
 // DNASMan_DNASMan on cMemMan_alloc(0xA50, "cFEStateAuthDNASCreate")); the debug menu's dnasDebug_runAuth runs one on
-// cMemMan_alloc(2640, "DNASMAN"). Retail code: unit seg/seg_156860, DNASMan_DNASMan .. DNASMan_updateResult (C linkage
+// cMemMan_alloc(2640, "DNASMAN"). Retail code: unit online/dnasman, DNASMan_DNASMan .. DNASMan_updateResult (C linkage
 // definitions in a .cpp). EA source: d:/ssx/code/source/online/dnasman.cpp (July 2003 preview).
 //
 // Name: DNASMan, from the preview's source file d:/ssx/code/source/online/dnasman.cpp, whose asserts name the members

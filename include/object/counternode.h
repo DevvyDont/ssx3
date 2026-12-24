@@ -5,10 +5,11 @@
 // cCounterNode: a world-script counter on an instance: it starts at StartCount and counts down on signals - 502 always,
 // 500 once per level 1..10 (Counted keeps a bit per level seen), 501 only in order (level 1, or a level whose
 // predecessor bit is set); when it reaches 0, update sets it to -1 and expires the node (slot 34, which runs the
-// instance's expire script). Node type 7. Made by MakeCounterFunc (seg/seg_1FBE38) and the replay loader. No EA source
-// path in the preview asserts; retail methods: object/debouncenode (0x00343768..0x00343A64) and the dtor in
-// object/railmodifier (0x00361530).
-// Size 0x24: [R] cMemMan_alloc(0x24, "Counter") in cReplay_restoreObject (src/replay/replay.cpp) and cMemMan_alloc(0x24)
+// instance's expire script). Node type 7. Made by MakeCounterFunc (wscript/wscriptfunc) and the replay loader. No EA
+// source
+// path in the preview asserts; retail methods: object/counternode (0x00343768..0x00343A64) and the dtor in
+// object/all_in_one_object (0x00361530).
+// Size 0x24: [R] cMemMan_alloc(0x24, "Counter") in cReplay_restoreObject (src/replay/frame.cpp) and cMemMan_alloc(0x24)
 // in MakeCounterFunc; the replay ctor reads the 8-byte cCounterNodeState into +0x1C (and writeToReplayFrame writes
 // it); [O] On Tour 0x20 = cInstanceNode 0x18 + cCounterNodeState 0x8 (state after the base, as here).
 // Bases: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), then
@@ -21,9 +22,9 @@
 //
 // Derives from its scene-node base (object/objnode.h chain); its own members FLAT, every field at its retail
 // offset. Evidence tags:
-//   [R] retail ctors/dtor (src/object/debouncenode.cpp, src/object/railmodifier.cpp) and the 0x24 allocations;
+//   [R] retail ctors/dtor (src/object/counternode.cpp, src/object/railmodifier.cpp) and the 0x24 allocations;
 //   [P] the July 2003 preview via tools/layout_xlate.py: 3 paired methods, 0xC / 0x1C / 0x20 (preview == retail);
-//   [U] how retail code uses the field (src/object/debouncenode.cpp and the retail asm);
+//   [U] how retail code uses the field (src/object/counternode.cpp and the retail asm);
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cCounterNodeState { int Count; int Counted; }, tMakeCounterData).
 
 #include "layout.h"
@@ -35,7 +36,7 @@ struct cObjNode;
 struct tInstanceRecord;
 
 // World-script data that makes a counter (On Tour tMakeCounterData, 0xC). [O] On Tour's cCounterNode(bucket,
-// tInstanceRecord* pInst, tMakeCounterData* cdata); [U] cCounterNode_cCounterNode1 (src/object/debouncenode.cpp):
+// tInstanceRecord* pInst, tMakeCounterData* cdata); [U] cCounterNode_cCounterNode1 (src/object/counternode.cpp):
 // Count = StartCount as a short (lh +0x4; On Tour and the script defaults, MakeCounterFunc's sw 3, make it an int).
 struct tMakeCounterData {
     unsigned int InstId;            // 0x00 [O] tResourceID; [U] MakeCounterFunc's instance lookup (-1: the script's

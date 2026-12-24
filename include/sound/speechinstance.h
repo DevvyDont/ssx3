@@ -6,7 +6,7 @@
 // up to 500 speech banks (cSpeechBank, one per .hdr file) listed by data/config/speech.inf and plays requests on
 // its cStreamSys stream. EA source d:/ssx/code/source/sound/speechsys.cpp (preview strings "SpeechBank",
 // "SpeechInstance", "%sheaders.big", "%seventdat\events.evt", "mNumTotalBanks >= 0"); retail methods in the
-// sound/bankmonitor unit 0x2AF8A8..0x2B07F8, just before cSpeechSys's. Neither class has a vtable.
+// sound/speechsys unit 0x2AF8A8..0x2B07F8, just before cSpeechSys's. Neither class has a vtable.
 // Class names from the allocation tags "SpeechInstance" / "SpeechBank". On Tour has no speech system.
 // Sizes [R]: cSpeechSys cSpeechSys_CreateInstance = cSpeechInstance::cSpeechInstance(cMemMan_alloc(0x904, "SpeechInstance")); cSpeechBank_Create =
 // cSpeechBank_cSpeechBank(cMemMan_alloc(0x4C, "SpeechBank")).

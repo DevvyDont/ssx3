@@ -12,7 +12,7 @@
 // _vt$11cWScriptMan to the retail cWScriptMan_vtbl). Member names are EA's, from SSX On Tour's PSP DWARF: its
 // cWScriptMan derives from cWScriptManState (0x000-0x28B here; 0x310 bytes in On Tour) and adds the members from World
 // on. Placed by:
-//   [R] retail's constructor cWScriptMan_cWScriptMan (wscript/wscriptprocess) and cWScriptMan_init;
+//   [R] retail's constructor cWScriptMan_cWScriptMan (wscript/wscriptman) and cWScriptMan_init;
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order, where the fields on both sides are placed by [R] or [U].
 // Retail differs from On Tour in three places: its trick definition is 8 bytes (On Tour's tTrickNameDef is 0xC), its

@@ -7,8 +7,9 @@
 // cBezierMan::TheBezierMan (retail cBezierMan_TheBezierMan, gp+0x1158) is the singleton: the ctor sets it, the dtor
 // clears it, cBezierMan_getBezierMan returns it; cGame_gainFocus, cGame_renderPatches, patchLodContext_begin and
 // cPS2DeferManager_writeVu1ProgramSetup read it. cBezierMan_construct__Fv (On Tour cBezierMan::construct,
-// render/bezierman) creates the PS2 manager: cMemMan_alloc(0x9C90, "PS2BezierMan") + cPS2BezierMan_cPS2BezierMan__FPv.
-// EA's source path is not in the preview's strings; the header name follows the unit, render/bezierman.cpp.
+// render/ps2bezierman) creates the PS2 manager: cMemMan_alloc(0x9C90, "PS2BezierMan") +
+// cPS2BezierMan_cPS2BezierMan__FPv.
+// EA's source path is not in the preview's strings; the header name follows the unit, render/ps2bezierman.cpp.
 //
 // Size 0x8: [O] On Tour's cBezierMan is 0x8 (m_currPatchDist at 0x0, then the vptr); [R] cBezierMan_cBezierMan /
 // _$_10cBezierMan store cBezierMan_vtbl at 0x4 (g++ 2.95: the vptr follows the own data of the class that

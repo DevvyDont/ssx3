@@ -954,7 +954,7 @@ INCLUDE_ASM("main/all_in_one_main", _$_18cGFFinishlineState);
  * and frees the object when asked.
  *
  * It is the destructor slot of cGFFinishlineState_vtbl, whose gainFocus, update and loseFocus (cGFFinishlineState_gainFocus, cGFFinishlineState_update,
- * cGFFinishlineState_loseFocus) sit right before cGFFinishlineState_writeToReplayFrame in fe/festateloadscreen.
+ * cGFFinishlineState_loseFocus) sit right before cGFFinishlineState_writeToReplayFrame in main/gamestate.
  */
 cGFFinishlineState::~cGFFinishlineState()
 {

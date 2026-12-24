@@ -52,7 +52,7 @@ public:
                                //       vibrationRumble(float) stores it
     // 0xE10: the cRider virtual base ([R] cPlayer_cPlayer: cRider_cRider(this + 0xE10) when in charge)
 
-    // [R] cPlayer_cPlayer (ai/rider.cpp; cMissionRider's inlined constructor runs it not in charge) and
+    // [R] cPlayer_cPlayer (ai/player.cpp; cMissionRider's inlined constructor runs it not in charge) and
     // cPlayer__cPlayer.
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES

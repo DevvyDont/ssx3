@@ -11,11 +11,13 @@
 // Size 0x6E4: cMemMan_alloc(0x6E4, "cFEStateOnlineCharacterSelect") + cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect(mem, pEngine) at all 7 sites
 // (cFEStateNet_onMessengerPopupEvent, cFEStateChallengePopup_onNetEvent, cFEStateChallengeReceivedPopup_onNetEvent, cFEStateChatRoom_onChallengeSetupPopupEvent, cFEStateChatRoom_onChallengeReceivedPopupEvent, cFEStateOnlineMainMenu_onNetEvent, cFEStateNetQuickPlayPopup_onNetEvent).
 // Constructors cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect (cFEStateNet(pEngine, 0), vtable cFEStateOnlineCharacterSelect_vtbl, mHashName 0x41) and the default
-// cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect1 (fe/fepopupmisc); destructor cFEStateOnlineCharacterSelect__cFEStateOnlineCharacterSelect (fe/fepopupmisc; slot 1; the preview's
+// cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect1 (fe/all_in_one_festate); destructor
+// cFEStateOnlineCharacterSelect__cFEStateOnlineCharacterSelect (fe/all_in_one_festate; slot 1; the preview's
 // _$_29cFEStateOnlineCharacterSelect). Retail vtable cFEStateOnlineCharacterSelect_vtbl (32 slots: 4 onCreateScreen cFEStateOnlineCharacterSelect_onCreateScreen, 7
 // cFEStateOnlineCharacterSelect_onGainTransition, 8 cFEStateOnlineCharacterSelect_onInputBegin (input filter), 12 onUpdate cFEStateOnlineCharacterSelect_onUpdate, 17 onPopupEvent cFEStateOnlineCharacterSelect_onPopupEvent,
 // 18 onWidgetCreate cFEStateOnlineCharacterSelect_onWidgetCreate, 19 onWidgetEvent cFEStateOnlineCharacterSelect_onWidgetEvent, 25 cFEStateOnlineCharacterSelect_fillHelpPopup (help), 31 cFEStateOnlineCharacterSelect_onNetEvent (net
-// events)). Methods: fe/feasyncfile 0x1B0F60-0x1B1F18. The online game object cSetupMan_mSetupMan (cSetupMan_highlightCharacter /
+// events)). Methods: fe/festateonlinecharacterselect 0x1B0F60-0x1B1F18. The online game object cSetupMan_mSetupMan
+// (cSetupMan_highlightCharacter /
 // cSetupMan_confirmCharacter / cSetupMan_unconfirmCharacter) receives the picks.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for

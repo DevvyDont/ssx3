@@ -9,7 +9,7 @@
 // (D_004A25A0), mPeak (D_004A25A4) and On Tour's mMapFEStart (by position cUITemplate_MAP_mMapFEStart, which the FE state factories
 // set next to mMapStyle).
 // EA's source file is not known (no assert of its own); retail code: fe/uitemplatemap (0x00200700 ... 0x00208438) and
-// cUITemplate_MAP_init in fe/ovstaterewardslist (0x002006B8, statics only).
+// cUITemplate_MAP_init in fe/uitemplatemap (0x002006B8, statics only).
 //
 // Size 0x2F4:
 //   [R] cOVState_TRANSPORT is 0x390 (operator new(912, "cOVStateOverlay") in cOVStateManager_triggerOverlay) with the

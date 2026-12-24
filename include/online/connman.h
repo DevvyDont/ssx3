@@ -12,7 +12,7 @@
 //     cGameConnMan_update waits for it, runs the setup manager (cSetupMan, cSetupMan_mSetupMan) and starts the race, cGameConnMan_shutdown
 //     shuts it down and posts the reason event.
 // No EA source path in the preview (only the class strings _vt$8cConnMan, _vt$12cGameConnMan and the accessors
-// getState__8cConnMan / getState__12cGameConnMan); retail code is in unit dirtysock/tagsunk (0x00263660..0x00264030)
+// getState__8cConnMan / getState__12cGameConnMan); retail code is in unit online/connman (0x00263660..0x00264030)
 // next to BuddyMan's, and both classes belong to the online front end, so the header goes under online/.
 // Neither class exists in SSX On Tour (no [O] evidence); member names are from retail use, except the preview's getState.
 //
@@ -26,7 +26,7 @@
 //   [R] the constructors (cConnMan_cConnMan / cGameConnMan_cGameConnMan: state 0, vtable) and destructors;
 //   [P] the preview's inline getState (lw 0x0) for both classes (tools/layout_xlate.py has no paired method to measure a
 //       shift; the retail ctors zero the same word);
-//   [U] how retail code uses the field (src/dirtysock/tagsunk.cpp; the functions named above).
+//   [U] how retail code uses the field (src/online/connman.cpp; the functions named above).
 
 #include "layout.h"
 #include "vtable.h"

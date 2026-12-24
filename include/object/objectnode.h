@@ -4,12 +4,13 @@
 
 // cObjectNode: the scene node of a plain placed object (node type 17): a cMoveNode that adds no members and only
 // overrides its destructor and writeToReplayFrame (which forwards to cMoveNode_writeToReplayFrame). Built by the
-// script command MakeObjectFunc in src/seg/seg_1FBE38.cpp (cObjectNode_cObjectNode, 44 bytes, bucket 1, with
+// script command MakeObjectFunc in src/wscript/wscriptfunc.cpp (cObjectNode_cObjectNode, 44 bytes, bucket 1, with
 // Solid / forceVisible) and by the replay rebuild (src/replay/replay.cpp, node type 17: cMemMan_alloc(44, "Object") +
 // cObjectNode_cObjectNode1(bucket, stream)).
 // No EA path in the preview (its strings only name the class: _vt$11cObjectNode and its destructor _$_11cObjectNode), so
-// the header takes the retail unit's directory; the constructors and writeToReplayFrame are in src/object/movenode.cpp
-// (0x00356DB0..0x00356E98) and the destructor in src/object/railmodifier.cpp (0x00361038).
+// the header takes the retail unit's directory; the constructors and writeToReplayFrame are in
+// src/object/objectnode.cpp
+// (0x00356DB0..0x00356E98) and the destructor in src/object/all_in_one_object.cpp (0x00361038).
 // Size 0x2C: [R] cMemMan_alloc(44, "Object") (replay.cpp) and the 44-byte allocation in seg_1FBE38.cpp; [O] On Tour
 // 0x28 = its cMoveNode (no own members; On Tour's cObjNode is 4 bytes smaller, see object/instancenode.h).
 // Base: cMoveNode (object/movenode.h) -> cInstanceNode -> cSortObjNode -> cTypeObjNode -> cObjNode.

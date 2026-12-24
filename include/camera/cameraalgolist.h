@@ -2,7 +2,7 @@
 #define CAMERA_CAMERAALGOLIST_H
 
 // cCameraAlgoList: a camera controller's list of algorithms (racecontroller.h AlgorithmList); its nodes are allocated
-// as "Algorithm List Node". Methods in camera/cameraalgolist and be/bedbreward.
+// as "Algorithm List Node". Methods in camera/cameraalgolist and camera/cameraalgolist.
 //
 // Size 0x8 (the retail allocation, cMemMan_alloc(8, "Algorithm List"); On Tour's is the same). Member names, order and
 // offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access through `this` falls on a member start

@@ -21,7 +21,8 @@
 // tables cRiderHandler_motionStateNames ("Ground" .. "Handplant") and ControlStateNames ("Cruise" .. "Void"). The class names are EA's: the
 // preview's _vt$<n><Class>$6cRider vtables and On Tour's base list `class cRiderHandler : cRider, cAirMotion,
 // cWipeoutMotion, ... cCheatFX` (same order). NOTE builds/x/v2/vtables_v2.tsv mislabels several retail part vtables
-// (e.g. cResetControl_cRider_vtbl is cResetControl's, not cHandplantMotion's); src/ai/computer.cpp's equates are right.
+// (e.g. cResetControl_cRider_vtbl is cResetControl's, not cHandplantMotion's); src/ai/riderhandler.cpp's equates are
+// right.
 //
 // Each motion/control part is [state][vbptr][pad]: g++ 2.95 lays a class out as non-virtual bases, then the vbase
 // pointers, then its own members, and EA wrote `class cGroundMotion : public cGroundMotionState, virtual public
@@ -130,7 +131,7 @@ public:
     cGroundMotion();
 #endif /* RETAIL_VTABLES */
     // ~cGroundMotion() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cGroundMotion__cGroundMotion is a view in ai/control/handplantcontrol.cpp, where the host
+    // out-of-line copy cGroundMotion__cGroundMotion is a view in ai/all_in_one_ai_begin.cpp, where the host
     // defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cGroundMotion();
@@ -176,7 +177,7 @@ public:
     void gainFocus(int state) __asm__("cAirMotion_gainFocus");
 
     // ~cAirMotion() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's out-of-line
-    // copy cAirMotion__cAirMotion is a view in ai/control/handplantcontrol.cpp, where the host defines it (the class's
+    // copy cAirMotion__cAirMotion is a view in ai/all_in_one_ai_begin.cpp, where the host defines it (the class's
     // key function there).
 #if !RETAIL_VTABLES
     ~cAirMotion();
@@ -275,7 +276,7 @@ public:
     void resolve() __asm__("cStaticMotion_resolve__FPv");
 
     // ~cStaticMotion() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cStaticMotion__cStaticMotion is a view in ai/control/handplantcontrol.cpp, where the host
+    // out-of-line copy cStaticMotion__cStaticMotion is a view in ai/all_in_one_ai_begin.cpp, where the host
     // defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cStaticMotion();
@@ -328,9 +329,9 @@ public:
     void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cRailslideMotion_readFromReplayFrame");
     t4Vector getRailUpNorm(const t4Vector& n) __asm__("cRailslideMotion_getRailUpNorm");
 
-    cRailslideMotion(); // inline: defined in ai/computer.cpp, the unit that builds cRiderHandler
+    cRailslideMotion(); // inline: defined in ai/riderhandler.cpp, the unit that builds cRiderHandler
     // ~cRailslideMotion() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cRailslideMotion__cRailslideMotion is a view in ai/control/handplantcontrol.cpp, where the host
+    // out-of-line copy cRailslideMotion__cRailslideMotion is a view in ai/all_in_one_ai_begin.cpp, where the host
     // defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cRailslideMotion();
@@ -402,7 +403,7 @@ public:
     cHandplantMotion();
 #endif /* RETAIL_VTABLES */
     // ~cHandplantMotion() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cHandplantMotion__cHandplantMotion is a view in ai/control/handplantcontrol.cpp, where the host
+    // out-of-line copy cHandplantMotion__cHandplantMotion is a view in ai/all_in_one_ai_begin.cpp, where the host
     // defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cHandplantMotion();
@@ -448,7 +449,7 @@ public:
     bool checkAirMotion() __asm__("cCruiseControl_checkAirMotion");
 
     // ~cCruiseControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cCruiseControl__cCruiseControl is a view in ai/control/handplantcontrol.cpp, where the host
+    // out-of-line copy cCruiseControl__cCruiseControl is a view in ai/all_in_one_ai_begin.cpp, where the host
     // defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cCruiseControl();
@@ -507,7 +508,7 @@ public:
     void handleExitState(const tBoardPressCmd& in) __asm__("cBoardPressControl_handleExitState");
 
     // ~cBoardPressControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cBoardPressControl__cBoardPressControl is a view in ai/control/handplantcontrol.cpp, where the
+    // out-of-line copy cBoardPressControl__cBoardPressControl is a view in ai/all_in_one_ai_begin.cpp, where the
     // host defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cBoardPressControl();
@@ -543,7 +544,7 @@ public:
     void loseFocus() __asm__("cPrewindControl_loseFocus__FPv");
 
     // ~cPrewindControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cPrewindControl__cPrewindControl is a view in ai/control/handplantcontrol.cpp, where the host
+    // out-of-line copy cPrewindControl__cPrewindControl is a view in ai/all_in_one_ai_begin.cpp, where the host
     // defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cPrewindControl();
@@ -569,7 +570,7 @@ public:
     void update(const tBumpCmd& in) __asm__("cBumpControl_update");
 
     // ~cBumpControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cBumpControl__cBumpControl is a view in ai/control/handplantcontrol.cpp, where the host defines
+    // out-of-line copy cBumpControl__cBumpControl is a view in ai/all_in_one_ai_begin.cpp, where the host defines
     // it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cBumpControl();
@@ -613,7 +614,7 @@ public:
     void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cNaturalAirControl_readFromReplayFrame");
 
     // ~cNaturalAirControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cNaturalAirControl__cNaturalAirControl is a view in ai/control/handplantcontrol.cpp, where the
+    // out-of-line copy cNaturalAirControl__cNaturalAirControl is a view in ai/all_in_one_ai_begin.cpp, where the
     // host defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cNaturalAirControl();
@@ -704,7 +705,7 @@ public:
     void gainFocus() __asm__("cSpinControl_gainFocus");
 
     // ~cSpinControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cSpinControl__cSpinControl is a view in ai/control/handplantcontrol.cpp, where the host defines
+    // out-of-line copy cSpinControl__cSpinControl is a view in ai/all_in_one_ai_begin.cpp, where the host defines
     // it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cSpinControl();
@@ -776,9 +777,9 @@ public:
     void doGetupFromSit(const tGateCmd& cmd) __asm__("cGateControl_doGetupFromSit");
     void doGateRock(const tGateCmd& cmd) __asm__("cGateControl_doGateRock");
 
-    cGateControl(); // inline: defined in ai/computer.cpp, the unit that builds cRiderHandler
+    cGateControl(); // inline: defined in ai/riderhandler.cpp, the unit that builds cRiderHandler
     // ~cGateControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cGateControl__cGateControl is a view in ai/control/handplantcontrol.cpp, where the host defines
+    // out-of-line copy cGateControl__cGateControl is a view in ai/all_in_one_ai_begin.cpp, where the host defines
     // it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cGateControl();
@@ -829,7 +830,7 @@ public:
     void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cRailslideControl_readFromReplayFrame");
 
     // ~cRailslideControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cRailslideControl__cRailslideControl is a view in ai/control/handplantcontrol.cpp, where the
+    // out-of-line copy cRailslideControl__cRailslideControl is a view in ai/all_in_one_ai_begin.cpp, where the
     // host defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cRailslideControl();
@@ -902,7 +903,7 @@ public:
     cWipeoutControl();
 #endif /* RETAIL_VTABLES */
     // ~cWipeoutControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cWipeoutControl__cWipeoutControl is a view in ai/control/handplantcontrol.cpp, where the host
+    // out-of-line copy cWipeoutControl__cWipeoutControl is a view in ai/all_in_one_ai_begin.cpp, where the host
     // defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cWipeoutControl();
@@ -950,7 +951,7 @@ public:
     void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cResetControl_readFromReplayFrame");
 
     // ~cResetControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cResetControl__cResetControl is a view in ai/control/handplantcontrol.cpp, where the host
+    // out-of-line copy cResetControl__cResetControl is a view in ai/all_in_one_ai_begin.cpp, where the host
     // defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cResetControl();
@@ -994,7 +995,7 @@ public:
     void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cFinishLineControl_readFromReplayFrame");
 
     // ~cFinishLineControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cFinishLineControl__cFinishLineControl is a view in ai/control/handplantcontrol.cpp, where the
+    // out-of-line copy cFinishLineControl__cFinishLineControl is a view in ai/all_in_one_ai_begin.cpp, where the
     // host defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cFinishLineControl();
@@ -1044,7 +1045,7 @@ public:
     void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cHandplantControl_readFromReplayFrame");
 
     // ~cHandplantControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cHandplantControl__cHandplantControl is a view in ai/control/handplantcontrol.cpp, where the
+    // out-of-line copy cHandplantControl__cHandplantControl is a view in ai/all_in_one_ai_begin.cpp, where the
     // host defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cHandplantControl();
@@ -1102,7 +1103,7 @@ public:
     void gainFocus() __asm__("cUberGrindControl_gainFocus");
 
     // ~cUberGrindControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cUberGrindControl__cUberGrindControl is a view in ai/control/handplantcontrol.cpp, where the
+    // out-of-line copy cUberGrindControl__cUberGrindControl is a view in ai/all_in_one_ai_begin.cpp, where the
     // host defines it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cUberGrindControl();
@@ -1126,7 +1127,7 @@ public:
     char pad_04[0xC]; // 0x04
 
     // ~cVoidControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cVoidControl__cVoidControl is a view in ai/control/handplantcontrol.cpp, where the host defines
+    // out-of-line copy cVoidControl__cVoidControl is a view in ai/all_in_one_ai_begin.cpp, where the host defines
     // it (the class's key function there).
 #if !RETAIL_VTABLES
     ~cVoidControl();
@@ -2027,10 +2028,10 @@ public:
     // 0xDE8: the vptr (no part has one, so g++ 2.95 puts it after the members): _vt$13cRiderHandler
     //       (cRiderHandler_vtbl); cPlayer and cComputer store their own here (cPlayer_vtbl, cComputer_vtbl).
 
-    // [R] cRiderHandler_cRiderHandler (ai/computer.cpp); cPlayer and cComputer run it not in charge. The destructor
+    // [R] cRiderHandler_cRiderHandler (ai/riderhandler.cpp); cPlayer and cComputer run it not in charge. The destructor
     // is inline (written out: under `#pragma interface` g++ would call the implicit one out of line): cPlayer's and
     // cComputer's destructors expand it; retail's out-of-line copy cRiderHandler__cRiderHandler is a view in
-    // ai/control/handplantcontrol.cpp.
+    // ai/all_in_one_ai_begin.cpp.
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
     cRiderHandler() __asm__("cRiderHandler_cRiderHandler");

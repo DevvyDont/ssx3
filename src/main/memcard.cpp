@@ -3637,7 +3637,8 @@ extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
     return ((void*)self);
 }
 #else
-// The default callback stubs (main/ssxappdtor) under the types of the slots they fill: a void slot's, a bool slot's
+// The default callback stubs (main/all_in_one_main) under the types of the slots they fill: a void slot's, a bool
+// slot's
 // and an int-argument slot's.
 void cMCOverlayManager_noAction() __asm__("cMCOverlayManager_CallbackMemcard__FPv");
 int cMCOverlayManager_returnFalse() __asm__("cMCOverlayManager_CallbackFalse__FPv");

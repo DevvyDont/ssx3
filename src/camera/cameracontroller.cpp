@@ -322,7 +322,8 @@ INCLUDE_ASM("camera/cameracontroller", cChaseCameraController_createChaseAlgorit
 
 
 // The vector types cCTBoundObjLine::worldPoint1 / worldPoint2 and cCTSpline::worldPoint return by value
-// (camera/trigger/cameratriggerman: a t4Vector with constructors). Seen from here: t4Vectors that the calls build in
+// (camera/trigger/cameratriggervolumes: a t4Vector with constructors). Seen from here: t4Vectors that the calls build
+// in
 // place.
 struct sCtmV : t4Vector {
     sCtmV() {}

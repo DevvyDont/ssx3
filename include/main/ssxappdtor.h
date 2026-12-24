@@ -1,7 +1,7 @@
 #ifndef MAIN_SSXAPPDTOR_H
 #define MAIN_SSXAPPDTOR_H
 
-// main/ssxappdtor.cpp: its functions and data outside a class.
+// main/all_in_one_main.cpp: its functions and data outside a class.
 
 extern int cPauseState_Flags;
 

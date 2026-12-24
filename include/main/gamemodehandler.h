@@ -8,7 +8,7 @@
 // 1 dtor, 2 init, 3 purge, 4 cleanRiderRanksPoints, 5 cleanRiderRanksTime, 6 riderCheckpointHit, 7 riderGateHit,
 // 8 raceFinish, 9 getHeatScore, 10 writeToReplayFrame, 11 readFromReplayFrame (base names: cGameModeHandler_*).
 // EA's source: d:/ssx/code/source/main/gamemodehandler.cpp (the July 2003 preview's assert strings); retail keeps the
-// subclasses' methods in main/gamemode (0x00238E20..0x0023C618) and their destructors in main/ssxappdtor.
+// subclasses' methods in main/gamemodehandler (0x00238E20..0x0023C618) and their destructors in main/all_in_one_main.
 //
 // The base cGameModeHandler has no data in retail (vptr only: struct cGameModeHandler below); its vptr is at 0x0
 // and each subclass appends from 0x4. On Tour's cGameModeHandler carries 0x2F4 bytes (sHeatResults) that retail does
@@ -31,7 +31,7 @@
 //
 // The subclasses derive from cGameModeHandler (a real class with the 11 virtuals); their own members are FLAT.
 // Evidence tags: [R] getGM's allocations, the subclass destructors, the init methods;
-// [U] how retail code uses the field (src/main/gamemode.cpp); [O] SSX On Tour's DWARF (classes cGMTimeHandler,
+// [U] how retail code uses the field (src/main/gamemodehandler.cpp); [O] SSX On Tour's DWARF (classes cGMTimeHandler,
 // cGMPointHandler, cGMMPSlopeHandler, cGMMPRaceHandler, cGMRaceHandler: names, types and order).
 
 #include "layout.h"

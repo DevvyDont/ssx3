@@ -12,11 +12,12 @@
 // Size 0x6D4: cMemMan_alloc(0x6D4, "cFEStateLogin" / "cFEStateNetLogin" / "cFEStateLogin MemoryCard") +
 // cFEStateLogin_cFEStateLogin(mem, pEngine) at 4 sites (feasyncfile 4248, 4398, 12745, 20767); mpustrDisconnect ends at 0x6D4.
 // Constructors cFEStateLogin_cFEStateLogin (cFEStateNet(pEngine, 0), vtable cFEStateLogin_vtbl, mHashName 0x33, mNeedsLobby = 0) and the
-// default cFEStateLogin_cFEStateLogin1 (fe/fepopupmisc); destructor cFEStateLogin__cFEStateLogin (slot 1: frees mpustrDisconnect). Retail vtable
+// default cFEStateLogin_cFEStateLogin1 (fe/all_in_one_festate); destructor cFEStateLogin__cFEStateLogin (slot 1: frees
+// mpustrDisconnect). Retail vtable
 // cFEStateLogin_vtbl (33 slots; vtables.tsv lists 24: 4 onCreateScreen cFEStateLogin_onCreateScreen, 12 onUpdate cFEStateLogin_onUpdate, 17
 // onPopupEvent cFEStateLogin_onPopupEvent, 18 onWidgetCreate cFEStateLogin_onWidgetCreate, 19 onWidgetEvent cFEStateLogin_onWidgetEvent, 25 cFEStateLogin_fillHelpPopup
 // (help), 29 cFEStateLogin_isOnlineState, 31 cFEStateLogin_onNetEvent (net events), 32 cFEStateLogin_publishPresence, 33 cFEStateLogin_onVerifyPopupEvent). Methods:
-// fe/feasyncfile 0x1BEE30-0x1BFAE0.
+// fe/festatelogin 0x1BEE30-0x1BFAE0.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
 // these classes (On Tour has no online FE), so the own fields are named from their retail use unless noted.

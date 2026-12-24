@@ -4,11 +4,12 @@
 // cPlayerLights: the extra lights applied to one rider (an ambient term plus up to 5 directional lights, and two
 // additive-blend flags). Embedded in cRiderHandler at 0xD30 (ai/riderhandler.h); the trick-boost FX adds its
 // directional light to it (cTrickBoostFX update, cTrickBoostFX_update) and the rider clears it (ai/rider.cpp, cPlayerLights_Clear).
-// EA's source: d:/ssx/code/source/render/playerlights.cpp (preview assert path). Its methods sit in the render/font
+// EA's source: d:/ssx/code/source/render/playerlights.cpp (preview assert path). Its methods sit in the
+// render/playerlights
 // unit (On Tour: render/all_in_one_render.cpp), in On Tour's declaration order:
 //   cPlayerLights_Clear Clear, cPlayerLights_AddAmbient AddAmbient (out of line in retail), cPlayerLights_AddDirectional AddDirectional(dir, colour),
 //   cPlayerLights_PlayerIsAdditive PlayerIsAdditive(value), cPlayerLights_BoardIsAdditive__FPvi BoardIsAdditive(value).
-// render/font.cpp views it as `struct sFontState` (same layout; sFontVec3 = tRGB, sFontQuad = t4Vector).
+// render/playerlights.cpp views it as `struct sFontState` (same layout; sFontVec3 = tRGB, sFontQuad = t4Vector).
 //
 // Size 0xB0: [O] class cPlayerLights (size 0xB0); retail's two bools are words (0xA0, 0xA4), so the same size after
 // the 16-byte alignment; cRiderHandler's next member (MotionState) is at 0xD30 + 0xB0 = 0xDE0. No base, no vptr.

@@ -5,7 +5,7 @@
 // cMidiSys: plays MIDI sequences ("MIDx" data) from loaded banks through the shared cBankManager (MIDI_Begin pushes a
 // play-option level and records the bank + sequence for it; MIDI_End plays it and hands the voice to the cBankMonitor
 // as a MONITOR_MIDI instance). EA source d:/ssx/code/source/sound/midisys.cpp (preview assert strings "MIDIBANKS",
-// "mpSettings", "pData[ 0 ] == 'M' && ... == 'x'"); retail methods in the sound/soundsys unit 0x2A8140..0x2A8C20.
+// "mpSettings", "pData[ 0 ] == 'M' && ... == 'x'"); retail methods in the sound/midisys unit 0x2A8140..0x2A8C20.
 //   cMidiSys : cBankSys (0x0), virtual cBankManager
 // Non-virtual part 0x14 [R]: the ctor (cMidiSys_cMidiSys, 0x2A8140; the preview names its dtor cMidiSys::<virtual
 // slot 1>) puts cSoundSys at this + 0x14 and cBankManager at this + 0x1C in a complete cMidiSys, runs cBankSys's

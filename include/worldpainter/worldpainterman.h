@@ -14,7 +14,8 @@
 // m_uiNumSections )", "m_iStreamed == false", "!m_pWPHeader", "m_iState == kWPSection_Unloaded",
 // "( m_iState == kWPSection_Resolved ) || ( m_iState == kWPSection_Loaded )", "m_iState == kWPSection_Loaded",
 // "getNumWPLayers() == kWPLT_NumLayers", "SSXApp->getGame()->getWorld()->getWorldPainterMan()").
-// Methods (both classes, worldpainterman.cpp = retail 0x002BB100-0x002BC500 in bx/seg_1BA100, plus reset and getQuery
+// Methods (both classes, worldpainterman.cpp = retail 0x002BB100-0x002BC500 in worldpainter/worldpainterman, plus
+// reset and getQuery
 // in the worldpainter splits): see methods.txt.
 //
 // Statics (not declared here: the .cpp files declare these D_ symbols with differing types):

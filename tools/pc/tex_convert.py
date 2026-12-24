@@ -379,7 +379,7 @@ def write_png(path, w, h, rgba):
 
 def selftest():
     """Check the GS tables (permutations) and the unswizzle against cPS2GraphicsMan_GetTexel's address arithmetic
-    (render/particle.cpp; the retail INDEX8S / INDEX4S paths), on synthetic data."""
+    (render/ps2graphicsman.cpp; the retail INDEX8S / INDEX4S paths), on synthetic data."""
     ok = True
     for name, t, n in (("COL32", COL32, 64), ("COL8", COL8, 256), ("COL4", COL4, 512)):
         flat = sorted(v for row in t for v in row)
