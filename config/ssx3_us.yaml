@@ -240,9 +240,9 @@ segments:
       - [0x112088, cpp, fe/ovstateprofile]
       - [0x113138, cpp, fe/ovstateautosave]
       - [0x113680, cpp, fe/all_in_one_fe]
-      - [0x123448, cpp, fe/all_in_one_fe_rest]
-
-      - [0x1237d0, cpp, luno/lunovm]
+      - [0x123448, cpp, luno/lunovm]
+      - [0x125d00, cpp, luno/lunotable]
+      - [0x126de8, cpp, luno/all_in_one_luno]
 
       - [0x127830, cpp, main/ssxapp]
 
