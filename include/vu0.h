@@ -1077,11 +1077,11 @@ static inline t4Vector QuatRotate(const t4vect& q, const t4vect& v)
         : "memory");
     return r;
 #else
+    // v, then each product twice, in the order the asm's accumulator adds them: 2 * qv * w would round differently
     t4Vector qv = Vec3Cross(q, v);
     t4Vector qqv = Vec3Cross(q, qv);
-    t4Vector r(v.x + 2.0f * q.w * qv.x + 2.0f * qqv.x, v.y + 2.0f * q.w * qv.y + 2.0f * qqv.y,
-                  v.z + 2.0f * q.w * qv.z + 2.0f * qqv.z, 0.0f);
-    return r;
+    float px = qv.x * q.w, py = qv.y * q.w, pz = qv.z * q.w;
+    return t4Vector(v.x + px + px + qqv.x + qqv.x, v.y + py + py + qqv.y + qqv.y, v.z + pz + pz + qqv.z + qqv.z, 0.0f);
 #endif
 }
 
