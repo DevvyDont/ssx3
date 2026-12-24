@@ -1,18 +1,350 @@
 #include "common.h"
 #include "eefpu.h"
-#include "be/beinterface.h"
-#include "main/sectionman.h"
+#include "bx/math3d.h"
+#include "ai/rider.h"
+#include "online/privatemessage.h"
 #include "path/trackpath.h"
+#include "online/buddyman.h"
 #include "path/aipath.h"
 #include "path/basepath.h"
 #include "path/pathsys.h"
+#include "online/onlineevent.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "main/sectionman.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
-#include "util/cfm_sav.h"
 #include "be/be.h"
 #include "be/beintmission.h"
-#include "bx/memory.h"
 #include "ealib/mem.h"
+
+#ifdef SKIP_ASM
+// A path segment's direction as a vector (x, y, z, 0). Returning one constructs it in the caller's result.
+struct cPath::tPathHeading : tPathNode {
+    tPathHeading(const tPathNode& segment)
+    {
+        Dir[0] = segment.Dir[0];
+        Dir[1] = segment.Dir[1];
+        Dir[2] = segment.Dir[2];
+        Len = 0.0f;
+    }
+};
+#endif
+
+//100%
+INCLUDE_ASM("path/pathsys", cPathSys_loadInjectedPaths);
+#ifdef SKIP_ASM
+extern "C" void cPathSys_resolvePaths(cPathSys* self);
+
+/**
+ * Installs path data that is already in memory: stores it (+0x48), marks the path file loaded (+0x4C) and parses it
+ * (cPathSys_resolvePaths).
+ *
+ * cAI_swaploadInjectedPathFile calls it on gPaths after cPathSys_purgePaths.
+ *
+ * @param data  the path data
+ * @return 1
+ */
+int cPathSys::loadInjectedPaths(char* data)
+{
+    Data = data;
+    m_bIsFileLoaded = 1;
+    resolvePaths();
+    return 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("path/pathsys", cPathSys_removeInjectedPathFile__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing (empty body).
+ *
+ * cAI_removeInjectedFile calls it on gPaths when a chunk with injected AI paths is unloaded.
+ */
+void cPathSys::removeInjectedPathFile()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("path/pathsys", cPathSys_loadPaths);
+#ifdef SKIP_ASM
+extern "C" char* FILE_loadpack(const char* name, int flags);
+
+/**
+ * Loads a path file: stores the pack (FILE_loadpack) at +0x48, marks it loaded (+0x4C) and parses it (cPathSys_resolvePaths).
+ *
+ * cAI_swaploadPathFile calls it on gPaths after cPathSys_purgePaths; cPathSys_appendPaths calls it when no file is loaded yet.
+ *
+ * @param name  the path file name
+ */
+void cPathSys::loadPaths(const char* name)
+{
+    Data = FILE_loadpack(name, 0);
+    m_bIsFileLoaded = 1;
+    resolvePaths();
+}
+#endif
+//100%
+INCLUDE_ASM("path/pathsys", cPathSys_isPathfileLoaded);
+#ifdef SKIP_ASM
+/**
+ * Returns the path system's loaded flag (+0x4C).
+ *
+ * cPathSys_loadInjectedPaths and cPathSys_loadPaths set it.
+ *
+ * @return non-zero when a path file is loaded
+ */
+int cPathSys::isPathfileLoaded()
+{
+    return (m_bIsFileLoaded);
+}
+#endif
+
+//100%
+INCLUDE_ASM("path/pathsys", cPathSys_resolvePaths);
+#ifdef SKIP_ASM
+/**
+ * Parses the loaded path data (+0x48) into the path system's startpoints, AI paths, track paths and checkpoints.
+ *
+ * Clears the startpoint, AI path and track path counts (+0x0, +0x8, +0x10), skips a header word, then runs
+ * cPathSys_loadAIPaths, cPathSys_loadTrackPaths, cPathSys_loadCheckpoints and cPathSys_loadStartpoints in turn, each starting where the
+ * previous one stopped. cPathSys_loadInjectedPaths and cPathSys_loadPaths call it.
+ */
+void cPathSys::resolvePaths()
+{
+    int header;
+    char* cursor = Data;
+    NumAIPaths = 0;
+    NumTrackPaths = 0;
+    NumStartpoints = 0;
+    pathREAD_tInt32(&header, cursor);
+    cursor += 4;
+    cursor += loadAIPaths(cursor);
+    cursor += loadTrackPaths(cursor);
+    cursor += loadCheckpoints(cursor);
+    loadStartpoints(cursor);
+}
+#endif
+
+//100%
+INCLUDE_ASM("path/pathsys", cPathSys_appendPaths);
+#ifdef SKIP_ASM
+/**
+ * Loads a further path file and parses only its AI and track paths into the path system.
+ *
+ * Frees the current data (+0x48) when there is one; when there is none it first loads the same file with cPathSys_loadPaths,
+ * whose buffer is then dropped without being freed. Then it loads the file again with FILE_loadpack, stores it at
+ * +0x48, skips a header word and runs cPathSys_loadAIPaths and cPathSys_loadTrackPaths. Nothing in the C calls it.
+ *
+ * @param name  the path file name
+ */
+void cPathSys::appendPaths(const char* name)
+{
+    int header;
+    void* old = Data;
+    if (old != 0) {
+        cMemMan_free(old);
+    } else {
+        loadPaths(name);
+    }
+    Data = 0;
+    char* cursor = FILE_loadpack(name, 0);
+    Data = cursor;
+    pathREAD_tInt32(&header, cursor);
+    cursor += 4;
+    cursor += loadAIPaths(cursor);
+    loadTrackPaths(cursor);
+}
+#endif
+
+//100%
+INCLUDE_ASM("path/pathsys", cPathSys_purgePaths);
+#ifdef SKIP_ASM
+/**
+ * Frees the loaded path data of the path system.
+ *
+ * Deletes the arrays at +0xC and +0x14 if present and the one at +0x48 if present and owned (+0x4C), then nulls them
+ * and clears +0x4C.
+ */
+void cPathSys::purgePaths()
+{
+    if (AIPaths != 0)
+        cMemMan_free(AIPaths);
+    AIPaths = 0;
+    if (TrackPaths != 0)
+        cMemMan_free(TrackPaths);
+    TrackPaths = 0;
+    if (Data != 0 && m_bIsFileLoaded != 0)
+        cMemMan_free(Data);
+    Data = 0;
+    m_bIsFileLoaded = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("path/pathsys", cPathSys_getTrackPath);
+#ifdef SKIP_ASM
+/**
+ * Returns track path @p pathIndex: entry pathIndex (0x3C bytes each) of TrackPaths (+0x14).
+ *
+ * The AI stores the result as the rider's track path (+0xAB4).
+ *
+ * @param pathIndex  the track path index
+ * @return the track path
+ */
+cTrackPath* cPathSys::getTrackPath(int pathIndex)
+{
+    return &TrackPaths[pathIndex];
+}
+#endif
+
+//100%
+INCLUDE_ASM("path/pathsys", cPathSys_getAIPath);
+#ifdef SKIP_ASM
+/**
+ * Returns AI path @p index: entry index (0x40 bytes each) of AIPaths (+0xC).
+ *
+ * The AI stores the result as the rider's AI path (+0xAB8).
+ *
+ * @param index  the AI path index
+ * @return the AI path
+ */
+cAIPath* cPathSys::getAIPath(int index)
+{
+    return &AIPaths[index];
+}
+#endif
+
+
+//100%
+INCLUDE_ASM("path/pathsys", cPathSys_getNearResetPaths__FPv);
+#ifdef SKIP_ASM
+/**
+ * Lists the reset paths nearest to a position.
+ *
+ * cPathSys_getNearAIPaths with the last argument 1. The C definition is cPathSys_getNearResetPaths_impl, bound to the
+ * symbol cPathSys_getNearResetPaths__FPv by asm label because the mangled name says (void *).
+ *
+ * @param position  the position (On Tour pos)
+ * @param out  receives the paths (On Tour pathList)
+ * @param maxOut  the most paths to return (On Tour maxListLen)
+ * @return the number of paths written
+ */
+int cPathSys::getNearResetPaths(const t4Vector& position, void** out, int maxOut)
+{
+    return getNearAIPaths((float*)&position, (cAIPath**)out, maxOut, true);
+}
+#endif
+
+//100%
+INCLUDE_ASM("path/pathsys", cPathSys_getNearAIPaths);
+#ifdef SKIP_ASM
+/**
+ * Lists the AI paths nearest to a position, those containing it first.
+ *
+ * Proximity of each path comes from cPath_getProximity; with @p onlyResetPaths a path whose +0x3C flag is clear gets 1e37.
+ * Paths at proximity 0 (containing @p pos) are listed first; the list is then filled with the remaining nearest paths.
+ * Likely bugs: the fill loop does not skip the 1e37 entries, so it can return non-reset paths and repeat paths already
+ * listed when fewer suitable paths exist than requested; the proximity buffer is a fixed 200 floats with no check
+ * against the path count.
+ *
+ * @param pos  the position
+ * @param pathList  receives the paths
+ * @param maxListLen  the most paths to return; clamped to the path count
+ * @param onlyResetPaths  nonzero to consider only reset paths
+ * @return the number of paths written
+ */
+int cPathSys::getNearAIPaths(float* pos, cAIPath** pathList, int maxListLen, bool onlyResetPaths)
+{
+    int i;
+    int listLen = 0;
+    float prox[200];
+    if (NumAIPaths < maxListLen) {
+        maxListLen = NumAIPaths;
+    }
+    for (i = 0; i < NumAIPaths; i++) {
+        prox[i] = AIPaths[i].getProximity(pos);
+        if (onlyResetPaths && AIPaths[i].IsResetPath == 0) {
+            prox[i] = 1.0e37f;
+        }
+        if (prox[i] == 0.0f) {
+            prox[i] = 1.0e37f;
+            pathList[listLen++] = &AIPaths[i];
+            if (listLen == maxListLen) {
+                break;
+            }
+        }
+    }
+    while (listLen < maxListLen) {
+        float bestProx = prox[0];
+        int bestI = 0;
+        for (i = 1; i < NumAIPaths; i++) {
+            if (prox[i] < bestProx) {
+                bestProx = prox[i];
+                bestI = i;
+            }
+        }
+        prox[bestI] = 1.0e37f;
+        pathList[listLen++] = &AIPaths[bestI];
+    }
+    return listLen;
+}
+#endif
+
+//100%
+INCLUDE_ASM("path/pathsys", cPathSys_getNearTrackPaths);
+#ifdef SKIP_ASM
+static inline int minB178(int a, int b)
+{
+    return a < b ? a : b;
+}
+
+/**
+ * Collects up to @p max track paths nearest to @p pos into @p out, nearest first, and returns how many.
+ *
+ * Paths whose box contains the point (cPath_getProximity gives 0) come first, in index order; the rest follow by increasing
+ * cPath_getProximity distance. The paths are the 0x3C-byte entries at +0x14 (count +0x10); the distances live in a fixed
+ * 52-entry stack array, so more than 52 paths would overflow it.
+ *
+ * @param pos  the point
+ * @param out  receives the path pointers
+ * @param max  the most paths to return
+ * @return the number of paths written
+ */
+int cPathSys::getNearTrackPaths(float* pos, cTrackPath** out, int max)
+{
+    float dist[52];
+    int n = 0;
+    int want = minB178(NumTrackPaths, max);
+    int i;
+    for (i = 0; i < NumTrackPaths; i++) {
+        dist[i] = ((cPath*)&TrackPaths[i])->getProximity(pos);
+        if (dist[i] == 0.0f) {
+            dist[i] = 1e37f;
+            out[n++] = &TrackPaths[i];
+            if (n == want) {
+                break;
+            }
+        }
+    }
+    while (n < want) {
+        float best = dist[0];
+        int bi = 0;
+        for (i = 1; i < NumTrackPaths; i++) {
+            if (dist[i] < best) {
+                best = dist[i];
+                bi = i;
+            }
+        }
+        dist[bi] = 1e37f;
+        out[n] = &TrackPaths[bi];
+        n++;
+    }
+    return n;
+}
+#endif
 
 //100%
 INCLUDE_ASM("path/pathsys", cPathSys_loadTrackPaths);
@@ -435,195 +767,3 @@ extern "C" void* func_0026BAA8(void* self, ...)
     return self;
 }
 #endif
-
-//100%
-INCLUDE_ASM("path/pathsys", func_0026BAE8);
-#ifdef SKIP_ASM
-// A 16-byte-aligned three-float vector global.
-struct sV3_BAE8 {
-    float x, y, z;
-    sV3_BAE8(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
-    void* operator new(unsigned int, void* p) { return p; }
-} __attribute__((aligned(16)));
-
-// Three packed three-float vectors (D_004D3378).
-struct sV3x3_BAE8 {
-    float v[9];
-    void* operator new(unsigned int, void* p) { return p; }
-};
-
-struct sSlot_BAE8 {
-    unsigned a : 8;
-    unsigned b : 24;
-    int c;
-    sSlot_BAE8(int n) { a = n; b = n; }
-    void* operator new(unsigned int, void* p) { return p; }
-};
-
-CFM_SAV_DECLARE(path)
-extern sV3_BAE8 D_004D3338;
-extern sV3_BAE8 D_004D3348;
-extern sV3_BAE8 D_004D3358;
-extern sV3_BAE8 D_004D3368;
-extern sV3x3_BAE8 D_004D3378;
-extern sSlot_BAE8 kAnimIDInvalid_path;
-
-// Static initialisation of the unit's colour globals (g++ __static_initialization_and_destruction_0).
-/**
- * Builds pathsys.cpp's static constants (this unit's g++ static initialisation routine).
- *
- * Acts only when @p initialize is nonzero and @p priority is 0xFFFF; there is no destruction branch. Fills the 56
- * four-float constants cfm_sav_*, the three-float vectors D_004D3338 (1, 0, 0.5), D_004D3348 (0.5, 0, 0),
- * D_004D3358 (0, 0.5, 1) and D_004D3368 (0, 0, 0.5), the nine floats D_004D3378 (1, 1, 1, 0.5, 0.5, 0.5, 0.8, 0.3,
- * 0.8), and gives the key kAnimIDInvalid_path -1 in both its fields. func_0026C438 runs it with (1, 0xFFFF).
- *
- * @param initialize  nonzero to build the constants
- * @param priority  initialisation priority; nothing happens unless it is DEFAULT_INIT_PRIORITY
- */
-extern "C" void func_0026BAE8(int initialize, int priority)
-{
-    if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        CFM_SAV_CONSTRUCT(path);
-        new (&D_004D3338) sV3_BAE8(1.0f, 0.0f, 0.5f);
-        new (&D_004D3348) sV3_BAE8(0.5f, 0.0f, 0.0f);
-        new (&D_004D3358) sV3_BAE8(0.0f, 0.5f, 1.0f);
-        new (&D_004D3368) sV3_BAE8(0.0f, 0.0f, 0.5f);
-        D_004D3378.v[0] = 1.0f;
-        D_004D3378.v[1] = 1.0f;
-        D_004D3378.v[2] = 1.0f;
-        D_004D3378.v[3] = 0.5f;
-        D_004D3378.v[4] = 0.5f;
-        D_004D3378.v[5] = 0.5f;
-        D_004D3378.v[6] = 0.8f;
-        D_004D3378.v[7] = 0.3f;
-        D_004D3378.v[8] = 0.8f;
-        new (&kAnimIDInvalid_path) sSlot_BAE8(-1);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("path/pathsys", cPath_getStart);
-#ifdef SKIP_ASM
-/**
- * Returns a path's start point as a four-float vector: the three floats at +0xC of @p src with w = 1.
- *
- * Writes the result to @p dst (a struct return).
- *
- * @param dst  where the vector is written
- * @param src  the path
- * @return @p dst
- */
-extern "C" t4Vector* cPath_getStart(t4Vector* dst, cPath* src)
-{
-    dst->x = src->Start[0];
-    dst->y = src->Start[1];
-    dst->z = src->Start[2];
-    dst->w = 1.0f;
-    return dst;
-}
-#endif
-//100%
-INCLUDE_ASM("path/pathsys", cPath_getAllEvents);
-#ifdef SKIP_ASM
-/**
- * Returns a path's event array (+0x4, On Tour Events).
- *
- * @return the 16-byte event nodes
- */
-tPathEventNode* cPath::getAllEvents()
-{
-    return Events;
-}
-#endif
-//100%
-INCLUDE_ASM("path/pathsys", cPath_getNumEvents);
-#ifdef SKIP_ASM
-/**
- * Returns a path's event count (+0x0, On Tour NumEvents).
- *
- * @return the number of events
- */
-int cPath::getNumEvents() const
-{
-    return NumEvents;
-}
-#endif
-
-//100%
-INCLUDE_ASM("path/pathsys", func_0026C410__FPv);
-#ifdef SKIP_ASM
-/**
- * Does nothing (an empty out-of-line inline method).
- */
-void func_0026C410(void* self)
-{
-}
-#endif
-
-//100%
-INCLUDE_ASM("path/pathsys", func_0026C418__FPv);
-#ifdef SKIP_ASM
-/**
- * Does nothing (an empty out-of-line inline method).
- */
-void func_0026C418(void* self)
-{
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("path/pathsys", cAIPath_getPathAttributes);
-#ifdef SKIP_ASM
-/**
- * Returns an AI path's attribute word (+0x38, On Tour PathAttributes).
- *
- * @return the attributes
- */
-int cAIPath::getPathAttributes() const
-{
-    return (PathAttributes);
-}
-#endif
-//100%
-INCLUDE_ASM("path/pathsys", cAIPath_getIsResetPath);
-#ifdef SKIP_ASM
-/**
- * Returns an AI path's reset-path flag (+0x3C, On Tour IsResetPath).
- *
- * @return nonzero for a reset path
- */
-int cAIPath::getIsResetPath() const
-{
-    return (IsResetPath);
-}
-#endif
-//100%
-INCLUDE_ASM("path/pathsys", cTrackPath_getBaseDistanceLeft);
-#ifdef SKIP_ASM
-/**
- * Returns a track path's base distance left (+0x38, On Tour BaseDistanceLeft), the float cTrackPath_populateData reads.
- *
- * @return the distance
- */
-float cTrackPath::getBaseDistanceLeft() const
-{
-    return (BaseDistanceLeft);
-}
-#endif
-
-//99.38%
-INCLUDE_ASM("path/pathsys", func_0026C438__FPv);
-#ifdef SKIP_ASM
-/**
- * Runs this unit's static constructors: calls func_0026BAE8 with (1, 0xFFFF).
- *
- * Listed in the global constructor table (word at 0x0043CE7C).
- */
-void func_0026C438(void* self)
-{
-    func_0026BAE8(1, 0xffff);
-}
-#endif
-

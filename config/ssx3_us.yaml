@@ -276,9 +276,11 @@ segments:
       - [0x167788, cpp, online/usbkeyboard]
       - [0x167ca0, cpp, online/voipman]
       - [0x168468, cpp, online/all_in_one_network]
-      - [0x16aec0, cpp, bx/bxstringctor]
-
-      - [0x16c310, cpp, path/pathsys]
+      - [0x16aec0, cpp, path/aipath]
+      - [0x16b068, cpp, path/trackpath]
+      - [0x16b180, cpp, path/basepath]
+      - [0x16bd70, cpp, path/pathsys]
+      - [0x16cae8, cpp, path/all_in_one_path]
 
       - [0x16d458, cpp, replay/playbackman]
 
