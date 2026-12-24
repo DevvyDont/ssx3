@@ -1,86 +1,63 @@
 #include "common.h"
-#include "scripter/scriptobjgs.h"
-#include "scripter/scriptentitycam.h"
-#include "scripter/scriptobjevent.h"
-#include "scripter/scriptobjtransition.h"
-#include "scripter/videngine.h"
-#include "scripter/scriptobjcammgr.h"
-#include "scripter/bxscriptengine.h"
-#include "scripter/scriptobjcamera.h"
-#include "scripter/ssxscriptengine.h"
-#include "vtable.h"
-#include "pc_hook.h"
-#include "minmax.h"
 #include "eefpu.h"
-#include "vu0.h"
-#include "main/gamemode.h"
-#include "world/world.h"
-#include "sound/streamsys.h"
-#include "sound/bankmanager.h"
+#include "fakematch.h"
+#include "libc.h"
+#include "minmax.h"
+#include "pc_hook.h"
 #include "bx/math3d.h"
-#include "bx/appman.h"
-#include "sound/icepick/worldtriggermanager.h"
-#include "sound/asyncsys.h"
-#include "sound/bankmonitor.h"
-#include "worldpainter/worldpainterman.h"
-#include "worldpainter/worldpainterquery.h"
-#include "ai/rider.h"
-#include "be/beintnewrace.h"
-#include "sound/ssxaudio.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
 #include "ai/ai.h"
 #include "ai/player.h"
-#include "main/gameviewman.h"
-#include "camera/camera.h"
-#include "worldpainter/regiontypes.h"
+#include "ai/rider.h"
 #include "be/be.h"
+#include "be/beintnewrace.h"
 #include "be/beintplayer.h"
 #include "be/beintreward.h"
 #include "be/beintstat.h"
-#include "sound/fileparser.h"
+#include "bx/appman.h"
 #include "bx/bx.h"
-#include "bx/cubicspline.h"
+#include "bx/bxutil.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
+#include "camera/camera.h"
 #include "ealib/snd.h"
 #include "ealib/spch.h"
 #include "fe/ovstate.h"
-#include "libc.h"
+#include "main/game.h"
+#include "main/gamemode.h"
+#include "main/gameviewman.h"
+#include "main/ssxapp.h"
 #include "main/ssxappdtor.h"
 #include "render/lightman.h"
 #include "sound/audiointerface.h"
-#include "sound/musicsys.h"
+#include "sound/fileparser.h"
+#include "sound/icepick/worldtriggermanager.h"
+#include "sound/ssxaudio.h"
+#include "sound/ssxaudiohelpers.h"
+#include "world/world.h"
+#include "worldpainter/regiontypes.h"
+#include "worldpainter/worldpainterman.h"
+#include "worldpainter/worldpainterquery.h"
+
+// cSSXAudio itself: its creation, what it loads and does at each stage of the game (menus, event, finish), its
+// volumes with ducking and mixes, and the views it listens from. The rest of the class: ssxSFX.cpp, ssxMusic.cpp,
+// ssxSpeech.cpp. Several functions were first matched in peak3project's fork (GitHub).
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", StreamToDuckVolumeControl);
 #ifdef SKIP_ASM
-/**
- * Returns the volume-duck mask for a duck stream: 371 (0x173) for stream 0, otherwise 0.
- *
- * cSSXAudio_DuckToStream passes the result as the mask argument of cSSXAudio_DuckVolume.
- *
- * @param duckStream  the duck stream number
- * @return 0x173 for stream 0, else 0
- */
-extern "C" int StreamToDuckVolumeControl(int duckStream) {
-    return (duckStream != 0) ? 0 : 371;
+// What a stream turns down while it plays: the DJ's (0) all but the speech, the SFX and the collisions among the
+// controls.
+extern "C" int StreamToDuckVolumeControl(int duckStream)
+{
+    return (duckStream != 0)
+        ? 0
+        : kDuck_Music | kDuck_SFX | kDuck_Ambient | kDuck_Board | kDuck_Collision | kDuck_ArcadeSFX;
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", SSXAUDIO_Init);
 #ifdef SKIP_ASM
-extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* mem, int a1, int a2, int a3, int a4);
-
-/**
- * Creates the game's audio system (gSSXAudio) on first use, then calls cMonitor_MONITOR_BeginMonitoring (unknown) on its bank
- * monitor.
- *
- * The cSSXAudio ("SSXAudioSystem", 0x7780 bytes) is built for 28 banks and 3 streams.
- *
- * @param mode  audio mode, passed to the cSSXAudio constructor (On Tour mode, an eSOUNDDEF_MODE)
- */
 extern "C" void SSXAUDIO_Init(int mode)
 {
     if (gSSXAudio == 0) {
@@ -93,12 +70,6 @@ extern "C" void SSXAUDIO_Init(int mode)
 //100%
 INCLUDE_ASM("sound/ssxAudio", SSXAUDIO_DeInit);
 #ifdef SKIP_ASM
-/**
- * Shuts the game audio down: deletes the music system's stream system, then clears gSSXAudio.
- *
- * The stream system (MusicSys.mpVStreamSys) is deleted through its virtual destructor with flags 3. Nothing is
- * deleted when gSSXAudio is already null.
- */
 extern "C" void SSXAUDIO_DeInit()
 {
     delete gSSXAudio;
@@ -109,314 +80,80 @@ extern "C" void SSXAUDIO_DeInit()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_cSSXAudio);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cSoundSys_cSoundSys_4C68(void* self, int heap) __asm__("cSoundSys_cSoundSys");
-extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
-extern "C" void* cStreamSys_cStreamSys(void* self, int inchrg, int banks, int count, int heap);
-extern "C" char* cController_cController(char* self, int embedded, int a2, int a3, int heap);
-extern "C" void cSSXAudio_SetPreset(cSSXAudio* self, int mode);
-extern "C" void cSSXAudio_ReadPlayListNames(cSSXAudio* self);
-extern "C" void cSSXAudio_SelectPlayList(cSSXAudio* self, const char* name);
-extern "C" void cSSXAudio_OpenSpeechLanguage(char* self, int restart);
-extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(cSSXAudio* self, int a1, int a2);
-extern "C" void cSpeechSys_CreateInstance(void* self, int a, int b, char* name, int c, int d, int e);
-
-struct sSaVEntry4C68 {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sSaVtbl4_4C68 {
-    sSaVEntry4C68 e[4];
-} __attribute__((aligned(8)));
-struct sSaVtbl8_4C68 {
-    sSaVEntry4C68 e[8];
-} __attribute__((aligned(8)));
-struct sSaVtbl7_4C68 {
-    sSaVEntry4C68 e[7];
-} __attribute__((aligned(8)));
-extern const sSaVtbl4_4C68 cSSXAudio_cSoundSys_vtbl_4C68 __asm__("cSSXAudio_cSoundSys_vtbl");
-extern const sSaVtbl8_4C68 cSSXAudio_cBankMonitor_vtbl_4C68 __asm__("cSSXAudio_cBankMonitor_vtbl");
-extern const sSaVtbl7_4C68 cSSXAudio_cBankManager_vtbl_4C68 __asm__("cSSXAudio_cBankManager_vtbl");
-
-// Member arrays whose element class has an empty constructor (only the vec_new loop counter remains;
-// element counts 30 and 3 come from the binary, element sizes and offsets are unknown and only placeholders).
-struct sEmpty34_4C68 {
-    void* operator new[](unsigned int, void* p) { return p; }
-    char pad[0x34];
-    sEmpty34_4C68() {}
-};
-struct sEmpty4_4C68 {
-    void* operator new[](unsigned int, void* p) { return p; }
-    char pad[4];
-    sEmpty4_4C68() {}
-};
-
-// Member arrays of cSSXAudio touched by the constructor; m5560 and m60A4 are subobjects whose real extents are unknown.
-struct sAudioArrs4C68 {
-    char pad0[0x5560];
-    char m5560[0x579C - 0x5560];
-    int m579C[23];
-    char pad57F8[0x6030 - 0x57F8];
-    int m6030[3];
-    char pad603C[0x60A4 - 0x603C];
-    char m60A4[0x6394 - 0x60A4];
-    float m6394[11];
-    char pad63C0[0x63E4 - 0x63C0];
-    float m63E4[11];
-    char pad6410[0x6C70 - 0x6410];
-    int m6C70[2];
-    int m6C78[2];
-};
-#define A_4C68 ((sAudioArrs4C68*)self)
-#define S_4C68 ((char*)self)
-#define BM_4C68 (**(char***)(S_4C68 + 0x118))
-
-#if RETAIL_VTABLES
-/**
- * Constructs the audio system: its sound, bank and stream bases, its mixer defaults and its speech system.
- *
- * When @p inchrg is set it also builds the virtual bases (cSoundSys at +0x6C90, cBankManager at +0x6C98,
- * cStreamSys at +0x7768). It then patches the base vtables (the g++ 2.95 this-adjust fix-ups when not in
- * charge) and sets the defaults. It allocates an 800-byte "CircFIFOBuff" and 30 attached-sound slots, sets
- * the master volume to 10/11, and loads the mixes. It also inits the attached sounds, resets the lift sounds
- * and runs SPCH_Init() on the speech system.
- *
- * @param inchrg  nonzero when this object is complete and must construct its virtual bases
- * @param maxBanks      the number of banks, passed to the bank manager and stream system (On Tour MaxBanks)
- * @param maxStreams      the number of streams, passed to the stream system (On Tour MaxStreams)
- * @param heap    the audio mode (On Tour audioMode), stored at +0x62B0
- * @return self
- */
-// PORT: g++ 2.95 constructor of a class with virtual bases (stack vtable this-adjust fix-ups written out by hand).
-extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* self, int inchrg, int maxBanks, int maxStreams, int heap)
-{
-    if (inchrg) {
-        *(char**)(S_4C68 + 0x5560) = S_4C68 + 0x7768;
-        *(cBankManager**)(S_4C68 + 0x7768) = (cBankManager*)(S_4C68 + 0x6C98);
-        *(char**)S_4C68 = S_4C68 + 0x6C98;
-        *(char**)(S_4C68 + 0x6E70) = S_4C68 + 0x6C90;
-        *(char**)(S_4C68 + 0x118) = S_4C68 + 0x7768;
-        cSoundSys_cSoundSys_4C68(S_4C68 + 0x6C90, heap);
-        cBankManager_cBankManager(*(cBankManager**)(S_4C68 + 0x7768), 0, maxBanks, heap);
-        cStreamSys_cStreamSys(*(void**)(S_4C68 + 0x5560), 0, maxBanks, maxStreams, heap);
-    }
-    cController_cController(S_4C68, 0, maxBanks, maxStreams, heap);
-    *(const sSaVtbl4_4C68**)(*(char**)(BM_4C68 + 0x1D8) + 4) = &cSSXAudio_cSoundSys_vtbl_4C68;
-    *(const sSaVtbl8_4C68**)(BM_4C68 + 0xAB0) = &cSSXAudio_cBankMonitor_vtbl_4C68;
-    *(const sSaVtbl7_4C68**)(BM_4C68 + 0x1D4) = &cSSXAudio_cBankManager_vtbl_4C68;
-    if (inchrg == 0) {
-        sSaVtbl4_4C68 vtbl1 = cSSXAudio_cSoundSys_vtbl_4C68;
-        *(sSaVtbl4_4C68**)(*(char**)(BM_4C68 + 0x1D8) + 4) = &vtbl1;
-        char* base1 = *(char**)(BM_4C68 + 0x1D8) - 0x6C90;
-        int delta1 = S_4C68 - base1;
-        vtbl1.e[1].delta = cSSXAudio_cSoundSys_vtbl_4C68.e[1].delta + delta1;
-        vtbl1.e[2].delta = cSSXAudio_cSoundSys_vtbl_4C68.e[2].delta + delta1;
-        sSaVtbl8_4C68 vtbl2 = cSSXAudio_cBankMonitor_vtbl_4C68;
-        *(sSaVtbl8_4C68**)(BM_4C68 + 0xAB0) = &vtbl2;
-        char* base2 = BM_4C68 - 0x6C98;
-        int delta2 = S_4C68 - base2;
-        vtbl2.e[1].delta = cSSXAudio_cBankMonitor_vtbl_4C68.e[1].delta + delta2;
-        vtbl2.e[2].delta = cSSXAudio_cBankMonitor_vtbl_4C68.e[2].delta + delta2;
-        vtbl2.e[3].delta = cSSXAudio_cBankMonitor_vtbl_4C68.e[3].delta + delta2;
-        vtbl2.e[5].delta = cSSXAudio_cBankMonitor_vtbl_4C68.e[5].delta + delta2;
-        vtbl2.e[6].delta = cSSXAudio_cBankMonitor_vtbl_4C68.e[6].delta + delta2;
-        sSaVtbl7_4C68 vtbl3 = cSSXAudio_cBankManager_vtbl_4C68;
-        *(sSaVtbl7_4C68**)(BM_4C68 + 0x1D4) = &vtbl3;
-        vtbl3.e[1].delta = cSSXAudio_cBankManager_vtbl_4C68.e[1].delta + delta2;
-    }
-    VPTR_AT(self, SSXAUDIO_MUSICSYS_VPTR) = cSSXAudio_cMusicSys_vtbl;
-    VPTR_AT(self, SSXAUDIO_SPEECHSYS_VPTR) = cSSXAudio_cSpeechSys_vtbl;
-    VPTR_AT(self, BANKSYS_VPTR) = cSSXAudio_vtbl;
-    self->mLanguageBigFile = 0;
-    self->mSpeechLanguage = -1;
-    self->mFrontEndDJVolume = 1.0f;
-    self->mGruntPatchCycle = 0;
-    self->mPendingLine8422 = 0;
-    self->mPendingPlaceLine = 0;
-    self->mPendingBetweenEventsLine = 0;
-    self->mPendingBetweenEventsLine2 = 0;
-    self->mPendingBonusBetweenEventsLine = 0;
-    self->mPendingLocationPartLine = 0;
-    self->unk_5764 = -1;
-    self->mPendingChoiceLine = 0;
-    self->mPendingPeakLine8378 = 0;
-    self->mPendingLocationLine = 0;
-    self->mSongAnnouncePending = 0;
-    self->mPendingLine8492 = 0;
-    self->mLine8492Played = 1;
-    self->mPendingPeakLine8491 = 0;
-    self->mRiderRemarkPending = 0;
-    self->mFirstTimeOnPeak = 0;
-    self->mPeakIntroDone = 1;
-    self->mChoiceLineFirstTime = 1;
-    self->mQueuedBetweenEventsPick = -1;
-    self->mScriptedDJLine = 0;
-    self->mLastUberLevel = -1;
-    self->mUberViewIndex = 0;
-    self->mStopSpeechOnResume = 0;
-    self->mPlayHistory.ArraySize = 200;
-    self->mPlayHistory.Head = 0;
-    self->mPlayHistory.Tail = 0;
-    self->mPlayHistory.Array = (int*)operator_new(800, "CircFIFOBuff", 0, 0);
-    new (S_4C68 + 0x5990) sEmpty34_4C68[30];
-    self->mLastPatchRID = 0xFFFFFFFF;
-    self->mToneHandle = -1;
-    self->mInBigChallenge = 0;
-    self->mBigChallengeStarting = 0;
-    self->mUberSpinHandle = -1;
-    new (S_4C68 + 0x5FF4) sEmpty4_4C68[3];
-    self->mAvalancheHitIndex = -1;
-    self->mAvalancheInstanceCount = 0;
-    self->mRadioModeID = 0;
-    self->mFrontEndRadioModeID = 0;
-    *(int64_t*)&self->mRadioPlayList = 0;
-    self->mInTransport = 0;
-    self->mRaceMusicOn = 1;
-    self->mTransportTrack = 23;
-    self->mReplayMusicStarted = 0;
-    self->mReplaySongPlaying = 0;
-    self->mLastPlaylistSong = -1;
-    self->mLoadingLoopHandle = -1;
-    self->mArcadeSFX = 0;
-    self->mDJSpeech = 0;
-    self->mDucking = 0;
-    self->mDuckCurValue = 1.0f;
-    self->mDuckStream = 3;
-    self->mDuckScale = 1.0f;
-    self->mStreamIsDucked = 0;
-    self->mLastMix = -1;
-    self->mAudioUpdateState = 0;
-    self->mRMSDataFrameRate = 60;
-    self->mValidRMSData = 0;
-    self->mRMSStepFrame = 1;
-    self->mPlayIntroMovieWithDJ = 1;
-    self->mAudioMode = heap;
-    self->mJumpCountdown = 0;
-    for (int i = 0; i < 11; i++) {
-        A_4C68->m6394[i] = 1.0f;
-        A_4C68->m63E4[i] = 1.0f;
-    }
-    self->SetCurrVolume(0, 0.90909094f);
-    self->mPreset = 0;
-    self->SetPreset(0);
-    self->ReadPlayListNames();
-    self->SelectPlayList(A_4C68->m60A4);
-    self->LoadMixes();
-    self->InitAttachedSounds();
-    SNDSYS_adduserdataclient(cSSXAudio_HandleUserChunk);
-    self->mSFXPaused = 0;
-    self->mAudioPaused = 0;
-    for (int i = 0; i < 2; i++) {
-        A_4C68->m6C70[i] = 0;
-        A_4C68->m6C78[i] = -1;
-    }
-    self->mBoostBarPreviousValue[0] = 0;
-    self->mBoostBarPreviousValue[1] = 0;
-    self->mUberSecPreviousValue[0] = 0;
-    self->mUberSecPreviousValue[1] = 0;
-    for (int i = 0; i < 3; i++)
-        A_4C68->m6030[i] = -1;
-    self->ResetLift();
-    for (int i = 0; i < 23; i++)
-        A_4C68->m579C[i] = 0;
-    self->ResetEventResult(1);
-    cSSXAudio_OpenSpeechLanguage(S_4C68, 0);
-    SPCH_Init((cSpeechSys*)A_4C68->m5560);
-    cSpeechSys_CreateInstance(A_4C68->m5560, 0, 0, "CHAR", (int)self->GetCurrAppliedVolumePtr(4, 0), 1, -1);
-    self->LoadLoadingScreenBank();
-    return S_4C68;
-}
-#else
-// PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
-/**
- * Constructs the audio system: its sound, bank and stream bases, its mixer defaults and its speech system.
- *
- * In a complete cSSXAudio it first constructs the shared virtual bases (cSoundSys, cBankManager, cStreamSys), then
- * the cController part, and sets the defaults. It allocates the 200-entry play history ("CircFIFOBuff"; the
- * attached-sound and avalanche-hit arrays have empty constructors), sets the master volume to 10/11 and loads the
- * mixes. It also inits the attached sounds, resets the lift sounds and runs SPCH_Init() on the speech system.
- *
- * @param maxBanks  the number of banks, passed to the bank manager and stream system (On Tour MaxBanks)
- * @param maxStreams  the number of streams, passed to the stream system (On Tour MaxStreams)
- * @param audioMode  the audio mode (On Tour audioMode), stored in mAudioMode
- */
+// Everything up to here has its default; then the settings, the mixes, the speech and the loading screen's bank.
 cSSXAudio::cSSXAudio(int maxBanks, int maxStreams, int audioMode)
-    : cSoundSys(audioMode), cBankManager(maxBanks, audioMode), cStreamSys(maxBanks, maxStreams, audioMode),
-      cController(maxBanks, maxStreams, audioMode)
+    : cSoundSys(audioMode),
+      cBankManager(maxBanks, audioMode),
+      cStreamSys(maxBanks, maxStreams, audioMode),
+      cController(maxBanks, maxStreams, audioMode),
+      mLanguageBigFile(0),
+      mSpeechLanguage(-1),
+      mFrontEndDJVolume(1.0f),
+      mGruntPatchCycle(0),
+      mPendingLine8422(0),
+      mPendingPlaceLine(0),
+      mPendingBetweenEventsLine(0),
+      mPendingBetweenEventsLine2(0),
+      mPendingBonusBetweenEventsLine(0),
+      mPendingLocationPartLine(0),
+      unk_5764(-1),
+      mPendingChoiceLine(0),
+      mPendingPeakLine8378(0),
+      mPendingLocationLine(0),
+      mSongAnnouncePending(0),
+      mPendingLine8492(0),
+      mLine8492Played(1),
+      mPendingPeakLine8491(0),
+      mRiderRemarkPending(0),
+      mFirstTimeOnPeak(0),
+      mPeakIntroDone(1),
+      mChoiceLineFirstTime(1),
+      mQueuedBetweenEventsPick(-1),
+      mScriptedDJLine(0),
+      mLastUberLevel(-1),
+      mUberViewIndex(0),
+      mStopSpeechOnResume(0),
+      mPlayHistory(200),
+      mLastPatchRID(0xFFFFFFFF),
+      mToneHandle(-1),
+      mInBigChallenge(0),
+      mBigChallengeStarting(0),
+      mUberSpinHandle(-1),
+      mAvalancheHitIndex(-1),
+      mAvalancheInstanceCount(0),
+      mRadioModeID(kRADIOMODE_RADIO),
+      mFrontEndRadioModeID(kRADIOMODE_RADIO),
+      mRadioPlayList(0),
+      mInTransport(0),
+      mRaceMusicOn(1),
+      mTransportTrack(23),
+      mReplayMusicStarted(0),
+      mReplaySongPlaying(0),
+      mLastPlaylistSong(-1),
+      mLoadingLoopHandle(-1),
+      mArcadeSFX(0),
+      mDJSpeech(0),
+      mDucking(0),
+      mDuckCurValue(1.0f),
+      mDuckStream(kNoDuckStream),
+      mDuckScale(1.0f),
+      mStreamIsDucked(0),
+      mLastMix(-1),
+      mAudioUpdateState(0),
+      mRMSDataFrameRate(60),
+      mValidRMSData(0),
+      mRMSStepFrame(1),
+      mPlayIntroMovieWithDJ(1)
 {
-    mLanguageBigFile = 0;
-    mSpeechLanguage = -1;
-    mFrontEndDJVolume = 1.0f;
-    mGruntPatchCycle = 0;
-    mPendingLine8422 = 0;
-    mPendingPlaceLine = 0;
-    mPendingBetweenEventsLine = 0;
-    mPendingBetweenEventsLine2 = 0;
-    mPendingBonusBetweenEventsLine = 0;
-    mPendingLocationPartLine = 0;
-    unk_5764 = -1;
-    mPendingChoiceLine = 0;
-    mPendingPeakLine8378 = 0;
-    mPendingLocationLine = 0;
-    mSongAnnouncePending = 0;
-    mPendingLine8492 = 0;
-    mLine8492Played = 1;
-    mPendingPeakLine8491 = 0;
-    mRiderRemarkPending = 0;
-    mFirstTimeOnPeak = 0;
-    mPeakIntroDone = 1;
-    mChoiceLineFirstTime = 1;
-    mQueuedBetweenEventsPick = -1;
-    mScriptedDJLine = 0;
-    mLastUberLevel = -1;
-    mUberViewIndex = 0;
-    mStopSpeechOnResume = 0;
-    mPlayHistory.ArraySize = 200;
-    mPlayHistory.Head = 0;
-    mPlayHistory.Tail = 0;
-    mPlayHistory.Array = new ("CircFIFOBuff", 0, 0) int[200];
-    mLastPatchRID = 0xFFFFFFFF;
-    mToneHandle = -1;
-    mInBigChallenge = 0;
-    mBigChallengeStarting = 0;
-    mUberSpinHandle = -1;
-    mAvalancheHitIndex = -1;
-    mAvalancheInstanceCount = 0;
-    mRadioModeID = 0;
-    mFrontEndRadioModeID = 0;
-    mRadioPlayList = 0;
-    mInTransport = 0;
-    mRaceMusicOn = 1;
-    mTransportTrack = 23;
-    mReplayMusicStarted = 0;
-    mReplaySongPlaying = 0;
-    mLastPlaylistSong = -1;
-    mLoadingLoopHandle = -1;
-    mArcadeSFX = 0;
-    mDJSpeech = 0;
-    mDucking = 0;
-    mDuckCurValue = 1.0f;
-    mDuckStream = 3;
-    mDuckScale = 1.0f;
-    mStreamIsDucked = 0;
-    mLastMix = -1;
-    mAudioUpdateState = 0;
-    mRMSDataFrameRate = 60;
-    mValidRMSData = 0;
-    mRMSStepFrame = 1;
-    mPlayIntroMovieWithDJ = 1;
     mAudioMode = audioMode;
     mJumpCountdown = 0;
-    for (int i = 0; i < 11; i++) {
+    for (int i = 0; i < keVolumeControl_Num; i++) {
         mDuckLevel[i] = 1.0f;
         mMixLevel[i] = 1.0f;
     }
-    SetCurrVolume(0, 10.0f / 11.0f);
-    mPreset = 0;
-    SetPreset(0);
+    SetCurrVolume(keVolumeControl_Master, 10.0f / 11.0f);
+    mPreset = kSOUNDPRESET_All;
+    SetPreset(kSOUNDPRESET_All);
     ReadPlayListNames();
     SelectPlayList(mPlayListName[0]);
     LoadMixes();
@@ -432,309 +169,131 @@ cSSXAudio::cSSXAudio(int maxBanks, int maxStreams, int audioMode)
     mBoostBarPreviousValue[1] = 0;
     mUberSecPreviousValue[0] = 0;
     mUberSecPreviousValue[1] = 0;
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 3; i++) {
         mAvalancheHitHandles[i] = -1;
+    }
     ResetLift();
-    for (int i = 0; i < 23; i++)
+    for (int i = 0; i < kMAX_LOCATIONS; i++) {
         mFirstTimeOnTrack[i] = 0;
+    }
     ResetEventResult(1);
     OpenSpeechLanguage(0);
-    cSpeechSys* speechSys = this;
-    SPCH_Init(speechSys);
-    cSpeechSys_CreateInstance(speechSys, 0, 0, "CHAR", (int)GetCurrAppliedVolumePtr(4, 0), 1, -1);
+    SPCH_Init(this);
+    cSpeechSys::CreateInstance(0, 0, "CHAR", GetCurrAppliedVolumePtr(keVolumeControl_Character, 0), 1, -1);
     LoadLoadingScreenBank();
 }
-#endif /* RETAIL_VTABLES */
-#undef S_4C68
-#undef BM_4C68
-#undef A_4C68
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", _$_9cSSXAudio);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_removeuserdataclient(void (*cb)(void*));
-extern "C" void FILESYS_delbigsync(void* h, int a);
-extern "C" void cController__cController(void* self, int flags) __asm__("_$_11cController");
-extern "C" void cStreamSys__cStreamSys(void* self, int flags) __asm__("_$_10cStreamSys");
-extern "C" void cBankManager__cBankManager(void* self, int flags) __asm__("_$_12cBankManager");
-extern "C" void cSoundSys__cSoundSys(void* self, int flags) __asm__("_$_9cSoundSys");
-
-struct sSaVEntry285210 {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sSaVtbl4_285210 {
-    sSaVEntry285210 e[4];
-} __attribute__((aligned(8)));
-struct sSaVtbl8_285210 {
-    sSaVEntry285210 e[8];
-} __attribute__((aligned(8)));
-struct sSaVtbl7_285210 {
-    sSaVEntry285210 e[7];
-} __attribute__((aligned(8)));
-extern const sSaVtbl4_285210 cSSXAudio_cSoundSys_vtbl_285210 __asm__("cSSXAudio_cSoundSys_vtbl");
-extern const sSaVtbl8_285210 cSSXAudio_cBankMonitor_vtbl_285210 __asm__("cSSXAudio_cBankMonitor_vtbl");
-extern const sSaVtbl7_285210 cSSXAudio_cBankManager_vtbl_285210 __asm__("cSSXAudio_cBankManager_vtbl");
-
-#define S_285210 ((char*)self)
-#define BM_285210 (**(char***)(S_285210 + 0x118))
-
-#if RETAIL_VTABLES
-/**
- * Destroys the audio system: shuts down its parts, frees the "CircFIFOBuff" and runs the base destructors.
- *
- * It restores the base vtables first, then calls cSSXAudio_UnloadLoadingScreenBank, unregisters the cSSXAudio_HandleUserChunk callback and
- * calls cSpeechSys_Shutdown on the speech system. It also releases +0x5728 (FILESYS_delbigsync) and runs the base part's
- * destructor (_$_11cController). With bit 1 of @p flags it also destroys the virtual bases (stream system, bank
- * manager, cSoundSys).
- *
- * @param flags  g++ destructor flags: bit 1 destroys the virtual bases, bit 0 frees the object
- */
-// PORT: hand-written g++ 2.95 virtual-base destruction: retail computes the cSpeechSys sub-object address before the
-// vtable stores, which g++'s own ~cSSXAudio() does not.
-extern "C" void cSSXAudio_destroy(cSSXAudio* self, int flags) __asm__("_$_9cSSXAudio");
-extern "C" void cSSXAudio_destroy(cSSXAudio* self, int flags)
-{
-    char* speechSys = S_285210 + 0x5560;
-    VPTR_AT(self, SSXAUDIO_MUSICSYS_VPTR) = cSSXAudio_cMusicSys_vtbl;
-    VPTR_AT(self, SSXAUDIO_SPEECHSYS_VPTR) = cSSXAudio_cSpeechSys_vtbl;
-    VPTR_AT(self, BANKSYS_VPTR) = cSSXAudio_vtbl;
-    *(const sSaVtbl4_285210**)(*(char**)(BM_285210 + 0x1D8) + 4) = &cSSXAudio_cSoundSys_vtbl_285210;
-    *(const sSaVtbl8_285210**)(BM_285210 + 0xAB0) = &cSSXAudio_cBankMonitor_vtbl_285210;
-    *(const sSaVtbl7_285210**)(BM_285210 + 0x1D4) = &cSSXAudio_cBankManager_vtbl_285210;
-    if (flags == 0) {
-        // PORT: g++ 2.95 virtual-base this-adjust fix-up (copied vtables on the stack), written out by hand.
-        sSaVtbl4_285210 vtbl1 = cSSXAudio_cSoundSys_vtbl_285210;
-        *(sSaVtbl4_285210**)(*(char**)(BM_285210 + 0x1D8) + 4) = &vtbl1;
-        char* base1 = *(char**)(BM_285210 + 0x1D8) - 0x6C90;
-        int delta1 = S_285210 - base1;
-        vtbl1.e[1].delta = cSSXAudio_cSoundSys_vtbl_285210.e[1].delta + delta1;
-        vtbl1.e[2].delta = cSSXAudio_cSoundSys_vtbl_285210.e[2].delta + delta1;
-        sSaVtbl8_285210 vtbl2 = cSSXAudio_cBankMonitor_vtbl_285210;
-        *(sSaVtbl8_285210**)(BM_285210 + 0xAB0) = &vtbl2;
-        char* base2 = BM_285210 - 0x6C98;
-        int delta2 = S_285210 - base2;
-        vtbl2.e[1].delta = cSSXAudio_cBankMonitor_vtbl_285210.e[1].delta + delta2;
-        vtbl2.e[2].delta = cSSXAudio_cBankMonitor_vtbl_285210.e[2].delta + delta2;
-        vtbl2.e[3].delta = cSSXAudio_cBankMonitor_vtbl_285210.e[3].delta + delta2;
-        vtbl2.e[5].delta = cSSXAudio_cBankMonitor_vtbl_285210.e[5].delta + delta2;
-        vtbl2.e[6].delta = cSSXAudio_cBankMonitor_vtbl_285210.e[6].delta + delta2;
-        sSaVtbl7_285210 vtbl3 = cSSXAudio_cBankManager_vtbl_285210;
-        *(sSaVtbl7_285210**)(BM_285210 + 0x1D4) = &vtbl3;
-        vtbl3.e[1].delta = cSSXAudio_cBankManager_vtbl_285210.e[1].delta + delta2;
-    }
-    self->UnloadLoadingScreenBank();
-    SNDSYS_removeuserdataclient(cSSXAudio_HandleUserChunk);
-    ((cSpeechSys*)speechSys)->Shutdown();
-    if (self->mLanguageBigFile)
-        FILESYS_delbigsync(self->mLanguageBigFile, 100);
-    if (self->mPlayHistory.Array)
-        cMemMan_free(self->mPlayHistory.Array);
-    cController__cController(self, 0);
-    if (flags & 2) {
-        cStreamSys__cStreamSys(*(void**)(S_285210 + 0x118), 0);
-        cBankManager__cBankManager(BM_285210, 0);
-        cSoundSys__cSoundSys(*(void**)(BM_285210 + 0x1D8), 0);
-    }
-    if (flags & 1)
-        operator_delete((int*)self);
-}
-#else
-/**
- * Destroys the audio system: unloads the loading-screen bank, unregisters the cSSXAudio_HandleUserChunk callback,
- * shuts the speech system down, closes the language big file and frees the play history ("CircFIFOBuff").
- *
- * C++ then destroys the cController part and, in a complete object, the shared virtual bases (cStreamSys,
- * cBankManager, cSoundSys).
- */
 cSSXAudio::~cSSXAudio()
 {
     UnloadLoadingScreenBank();
     SNDSYS_removeuserdataclient(cSSXAudio_HandleUserChunk);
     cSpeechSys::Shutdown();
-    if (mLanguageBigFile)
+    if (mLanguageBigFile != 0) {
         FILESYS_delbigsync(mLanguageBigFile, 100);
-    if (mPlayHistory.Array)
-        cMemMan_free(mPlayHistory.Array);
+    }
 }
-#endif /* RETAIL_VTABLES */
-#undef S_285210
-#undef BM_285210
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetMode);
 #ifdef SKIP_ASM
-// PORT: the target leaves value in $a1 for this call; bind a 2-arg form.
-
-/**
- * Switches the sound system's output mode and remembers the mode when the switch succeeds.
- *
- * The mode is stored at +0x62B0 (On Tour mAudioMode) only when the sound system returns keSOUNDMANAGER_SETMODE_SUCCESS.
- *
- * @param value  the new mode (On Tour an eSOUNDDEF_MODE)
- * @return the sound system's result (eSOUNDMANAGER_SETMODE); keSOUNDMANAGER_SETMODE_SUCCESS means the mode was taken
- */
-int cSSXAudio::SetMode(int value)
+int cSSXAudio::SetMode(int mode)
 {
-    int retVal = cSoundSys::SetMode(value);
-    if (retVal == keSOUNDMANAGER_SETMODE_SUCCESS) {
-        mAudioMode = value;
+    int result = cSoundSys::SetMode(mode);
+    if (result == keSOUNDMANAGER_SETMODE_SUCCESS) {
+        mAudioMode = mode;
     }
-    return retVal;
+    return result;
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PlayPositional);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_ReplayMode(cSSXAudio* self);
-int cStreamSys_STREAM_GetInstance(void* self, int a1) __asm__("cStreamSys_STREAM_GetInstance__FPvi");
-
-// cSndPlayOpts::OPTS_Open's push, inlined (On Tour cBankSys::SFX_Begin): a new play-option level with the defaults.
-static inline void pushPlayOptsLevel(cBankManager* bankMgr)
+// Starts a line of speech at its speaker. Without a radius of its own a player is heard 30 m away, an AI rider 100 m.
+int cSSXAudio::PlayPositional(int streamIndex, const char* fileName, int fileOffset, const t4Vector* position,
+                              int holdTime, int userInfo, float radius, int isHuman, int viewport)
 {
-    cBankMonitor& playOpts = *bankMgr;
-    bankMgr->mInst++;
-    playOpts.mCurrent[bankMgr->mInst] = bankMgr->mDefault;
-    bankMgr->mPosition[bankMgr->mInst] = 0;
-    playOpts.mPosStatic[bankMgr->mInst] = 0;
-    playOpts.mBaseVol[bankMgr->mInst] = playOpts.mCurrent[bankMgr->mInst].vol;
-    playOpts.mVolControl[bankMgr->mInst] = 0;
-#if RETAIL_VTABLES
-    memset((char*)&playOpts + bankMgr->mInst * 8 + 0x40, 0, 8); // mCallback[mInst] (retail's add order)
-#else
-    memset(&playOpts.mCallback[bankMgr->mInst], 0, 8);
-#endif /* RETAIL_VTABLES */
-    playOpts.mPtr[bankMgr->mInst] = 0;
-    playOpts.mViewport[bankMgr->mInst] = 0;
-    playOpts.mVanish[bankMgr->mInst] = 0.0f;
-    playOpts.mRadius[bankMgr->mInst] = 0.0f;
-    playOpts.mDelay[bankMgr->mInst].mCount = 0;
-    playOpts.mDelay[bankMgr->mInst].mTime = 100;
-    playOpts.mDelay[bankMgr->mInst].mFeedback = 90;
-    playOpts.mDelay[bankMgr->mInst].mLevel = 50;
-    playOpts.mExternalVol[bankMgr->mInst] = 0;
-    playOpts.mTwoPlayerPan[bankMgr->mInst] = 0;
-    playOpts.mTwoPlayerSide[bankMgr->mInst] = 0;
-    playOpts.mMapToMaxVol[bankMgr->mInst] = 0x7F;
-    playOpts.mCloseOnEnd[bankMgr->mInst] = 1;
-}
-
-/**
- * Plays a speech file from a stream at a position (or 2D) and registers the voice with the bank monitor.
- *
- * Starts stream @p streamIndex on the file @p fileName at @p fileOffset (cStreamSys_STREAM_Queue with the hold time @p holdTime); a negative handle is
- * returned as is. Then pushes a play-option level with the defaults, sets the 3D radius (cSndPlayOpts_OPTS_Radius): @p radius when
- * above 0, else 29.997713 for a human speaker and 100 otherwise, stores @p userInfo as the voice's user pointer and, with a
- * position @p position, follows it on the closest view (cSSXAudio_GetClosestCamera). In the multiplayer game path a human speaker's voice
- * is panned to its side @p viewport (two-player pan). The handle goes to cBankMonitor_BANKMONITOR_Create(.., 0x7F, type 3)
- * and cBankMonitorInstance_SetStream records the stream's slot, file and offset on the instance; the level is popped. It fills slot 1 of
- * cSSXAudio's cSpeechSys vtable (cSSXAudio_cSpeechSys_vtbl; pure virtual in cSpeechSys), which cSpeechInstance_PlayEvent calls to start a speech
- * line.
- *
- * @param streamIndex  the stream index
- * @param fileName  the file name (the speech .big path)
- * @param fileOffset  the offset of the line in the file
- * @param position  the speaker's position (t4Vector*), or 0 for none
- * @param holdTime  the stream hold time
- * @param userInfo  the user pointer stored on the voice (the request's identity)
- * @param radius  the 3D radius, or 0 for the default
- * @param isHuman  nonzero when the speaker is a human rider
- * @param viewport  the speaker's view (two-player side)
- * @return the stream voice handle, or a negative value on failure
- */
-int cSSXAudio::PlayPositional(int streamIndex, const char* fileName, int fileOffset, int position, int holdTime,
-                              int userInfo, float radius, int isHuman, int viewport)
-{
-    cSSXAudio* self = this;
-    int voiceHandle = STREAM_Queue(streamIndex, holdTime, fileName, fileOffset);
-    if (voiceHandle < 0) {
-        return voiceHandle;
+    int handle = STREAM_Queue(streamIndex, holdTime, fileName, fileOffset);
+    if (handle < 0) {
+        return handle;
     }
-    pushPlayOptsLevel(static_cast<cBankManager*>(this));
+    OPTS_Open();
     PC_HOOK(snd_speaker, &isHuman, viewport); // PC: online, another machine's human speaks as an AI rider (pc/net)
     if (radius <= 0.0f) {
-        if (isHuman != 0) {
+        if (isHuman) {
             OPTS_Radius(29.997713f, -1.0f);
         } else {
-            OPTS_Radius(100.0f, -1.0f);
+            OPTS_Radius(BOARD_RADIUS, -1.0f);
         }
     } else {
         OPTS_Radius(radius, -1.0f);
     }
-    mPtr[mInst] = (void*)userInfo;
+    OPTS_Ptr((void*)userInfo);
     if (position != 0) {
-        mPosition[mInst] = (const t4Vector*)position;
-        cStreamSys& streamSys = *self;
-        int closestView = cSSXAudio_GetClosestCamera(self, position);
-        streamSys.mViewport[streamSys.mInst] = closestView;
+        OPTS_Position(position);
+        OPTS_Viewport(GetClosestCamera(position));
     }
-    if (cBE::getBE()->getInterface(0) != 0 && cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER
-        && isHuman != 0 && self->ReplayMode() == 0) {
-        mTwoPlayerPan[mInst] = 1;
-        mTwoPlayerSide[mInst] = viewport;
+    if (NewRace() != 0 && GamePath() == kGAMEPATH_MULTIPLAYER && isHuman && !ReplayMode()) {
+        OPTS_TwoPlayerPan(true);
+        OPTS_TwoPlayerSide(viewport);
     }
-    cBankMonitorInstance* bm = BANKMONITOR_Create(voiceHandle, 0x7F, MONITOR_STREAM);
-    if (bm != 0) {
-        bm->SetStream(cStreamSys_STREAM_GetInstance(static_cast<cStreamSys*>(this), streamIndex), fileName, fileOffset);
+    cBankMonitorInstance* sound = BANKMONITOR_Create(handle, 127, MONITOR_STREAM);
+    if (sound != 0) {
+        sound->SetStream(STREAM_GetInstance(streamIndex), fileName, fileOffset);
     }
-    mInst--;
-    return voiceHandle;
+    OPTS_Close();
+    return handle;
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_Calc3DPos);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
+// The sound driver takes angles in 1/65536 turns.
+static inline int DriverAngle(float y, float x)
+{
+    return (int)(ATan2F(y, x) * (65536.0f / 6.2831855f));
+}
 
-/**
- * Computes a positional voice's place relative to its view's camera: pan and elevation angles and squared distance.
- *
- * Returns 1.0 outside the game (no cGame). The voice's mPosition is transformed by the CamMat of its viewport's
- * camera (cGameViewMan::PlayerCamera[mViewport]) with VU0, offset by (0, 25, -100) and scaled to metres (0.01). With
- * mAudioMode 0 the angles (azimuth, elevation) of @p outAngles are 0; otherwise the azimuth is atan2(x, z) in 1/65536
- * turns (0x4000 or 0xC000 for a two-player-panned voice, by mTwoPlayerSide) and the elevation is atan2(y, horizontal
- * distance). It fills
- * slot 6 of cSSXAudio's cBankMonitor vtable (D_00483640), pure virtual in cBankMonitor's cBankMonitor_vtbl.
- *
- * @param source  the voice's monitor instance (cBankMonitorInstance)
- * @param outAngles  the sound driver's play options (SNDPLAYOPTS) to fill
- * @return the squared distance in square metres
- */
+// Where a sound is as its view's camera hears it: the angles go to the driver, the squared distance in metres is
+// returned. The ear is not at the camera but 25 cm lower and 1 m ahead. With two views each player's own
+// sounds come from that player's side instead.
 float cSSXAudio::Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles)
 {
-    if (cAudioInterface_getApp()->Game == 0)
+    if (cAudioInterface::getApp()->Game == 0) {
         return 1.0f;
-    cGame* game = cAudioInterface_getGame();
-    cCamera* camera = game->ViewMan->PlayerCamera[source->mViewport];
-    float* src = (float*)source->mPosition;
+    }
+    cCamera* camera = cAudioInterface::getGame()->ViewMan->PlayerCamera[source->mViewport];
+    const t4Vector* position = source->mPosition;
     t3Vector relPos;
-    t4Vector tp = camera->CamMat * t4Vector(src[0], src[1], src[2], 1.0f);
-    float cy;
-    float cz = -100.0f;
-    relPos.x = tp.x * 0.01f;
-    cy = 25.0f;
-    relPos.y = (tp.y + cy) * 0.01f;
-    relPos.z = (tp.z + cz) * 0.01f;
-    if (mAudioMode == 0) {
+    t4Vector camPos = camera->CamMat * t4Vector(position->x, position->y, position->z, 1.0f);
+    float up;
+    float ahead = -100.0f;
+    relPos.x = camPos.x * 0.01f;
+    up = 25.0f;
+    relPos.y = (camPos.y + up) * 0.01f;
+    relPos.z = (camPos.z + ahead) * 0.01f;
+    if (mAudioMode == keSOUNDDEF_MODE_MONO) {
         outAngles->azimuth = 0;
         outAngles->elevation = 0;
     } else {
         // PC: online (one view of a multi-human race) no split-screen side pan (pc/net/race.cpp)
         if (source->mTwoPlayerPan != 0 && !PC_HOOK_HANDLED(snd_one_view, source)) {
-            if (source->mTwoPlayerSide != 0)
+            if (source->mTwoPlayerSide != 0) {
                 outAngles->azimuth = 0x4000;
-            else
+            } else {
                 outAngles->azimuth = 0xC000;
+            }
         } else {
-            outAngles->azimuth = (int)(ATan2F(relPos.x, relPos.z) * 10430.378f);
+            outAngles->azimuth = DriverAngle(relPos.x, relPos.z);
         }
-        float len = SqrtF(relPos.x * relPos.x + relPos.z * relPos.z);
-        outAngles->elevation = (int)(ATan2F(relPos.y, len) * 10430.378f);
+        float distance = SqrtF(relPos.x * relPos.x + relPos.z * relPos.z);
+        outAngles->elevation = DriverAngle(relPos.y, distance);
     }
     return relPos.x * relPos.x + relPos.y * relPos.y + relPos.z * relPos.z;
 }
@@ -743,17 +302,10 @@ float cSSXAudio::Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetAudioUpdateState);
 #ifdef SKIP_ASM
-/**
- * Sets which update the audio system runs each frame (+0x6474, On Tour mAudioUpdateState).
- *
- * @param State  the update state (On Tour eUpdateState: 0 default, 1 front end, 2 music, 3 pre-game, 4 pre-race,
- *            5 pre-countdown, 6 in game)
- */
 void cSSXAudio::SetAudioUpdateState(eUpdateState State)
 {
-    int* updateState = (int*)&mAudioUpdateState;
-    if (*updateState != State) {
-        *updateState = State;
+    if (mAudioUpdateState != State) {
+        mAudioUpdateState = State;
     }
 }
 #endif
@@ -761,55 +313,36 @@ void cSSXAudio::SetAudioUpdateState(eUpdateState State)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_Update);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_PlayThunder(void* p, float f);
-extern "C" void cSSXAudio_UpdateDuck(cSSXAudio* self);
-extern "C" void cSSXAudio_UpdateMix(cSSXAudio* self);
-extern "C" void cSSXAudio_ApplyRMSData(cSSXAudio* self);
-extern "C" void cSSXAudio_DuckToStream(cSSXAudio* self, int a1, float f0, float f1);
-extern "C" void cSSXAudio_ResumeAudio(cSSXAudio* self);
-
-/**
- * Updates the audio each frame: the sound system, ducking and mixing, then the in-game sound events.
- *
- * Plays thunder when the screen tint asks (PlayThunder, cSSXAudio_PlayThunder), runs cController_Update, and while a
- * stream is ducked (mDuckStream not kNoDuckStream) un-ducks it (cSSXAudio_DuckToStream(this, kNoDuckStream, 0.5, 1.0))
- * once that stream has started and stopped again. Then cSSXAudio_UpdateDuck and cSSXAudio_UpdateMix. In game:
- * cSSXAudio_UpdateAirTimeVolume and, while mAudioUpdateState is INGAME_UPDATE, cSSXAudio_UpdateMusicRamp (not paused), cSSXAudio_PlayHistoryUpdate,
- * the lift update (cSSXAudio_UpdateLift in game state kGFSM_Riding, else cSSXAudio_ResetLift),
- * cSSXAudio_UpdateAttachedSounds, cSSXAudio_HandleMusicRequest, cSSXAudio_UpdateTrackBanks, cSSXAudio_UpdateBoostBar,
- * cSSXAudio_UpdateLandedUber, cSSXAudio_UpdateTimedEvent, cSSXAudio_UpdateTone, and cSSXAudio_ResumeAudio when
- * mAudioPaused is set and cPauseState_Flags bit 1 is clear. Finally cSSXAudio_ApplyRMSData. cGame_render,
- * cRealFE_render and cGame_renderVideo call it.
- *
- * @param dt  the frame time
- */
 void cSSXAudio::Update(float dt)
 {
     PC_HOOK(snd_update, this); // PC: a monster trick's speech faded out (pc/monstertricks.cpp)
-    if (::PlayThunder() != 0)
-        cSSXAudio_PlayThunder(cAudioInterface_bxAudio(), 0.0f);
+    if (::PlayThunder()) {
+        cAudioInterface::bxAudio()->PlayThunder(0.0f);
+    }
     cController::Update(dt);
-    int st = mDuckStream;
-    if (st != kNoDuckStream) {
-        if (mDuckedStreamHasStarted == 0) {
-            if (STREAM_Playing(st) != 0)
+    if (mDuckStream != kNoDuckStream) {
+        if (!mDuckedStreamHasStarted) {
+            if (STREAM_Playing(mDuckStream)) {
                 mDuckedStreamHasStarted = 1;
-        } else if (STREAM_Playing(st) == 0) {
+            }
+        } else if (!STREAM_Playing(mDuckStream)) {
             DuckToStream(kNoDuckStream, 0.5f, 1.0f);
         }
     }
     UpdateDuck();
     UpdateMix();
-    if (cAudioInterface_getApp()->Game != 0) {
+    if (cAudioInterface::getApp()->Game != 0) {
         UpdateAirTimeVolume();
         if (mAudioUpdateState == INGAME_UPDATE) {
-            if (mAudioPaused == 0)
+            if (!mAudioPaused) {
                 UpdateMusicRamp();
+            }
             PlayHistoryUpdate();
-            if (cAudioInterface_getGame()->mCurrentStateID == kGFSM_Riding)
+            if (cAudioInterface::getGame()->mCurrentStateID == kGFSM_Riding) {
                 UpdateLift();
-            else
+            } else {
                 ResetLift();
+            }
             UpdateAttachedSounds();
             HandleMusicRequest();
             UpdateTrackBanks();
@@ -817,8 +350,9 @@ void cSSXAudio::Update(float dt)
             UpdateLandedUber();
             UpdateTimedEvent();
             UpdateTone();
-            if (mAudioPaused != 0 && !(cPauseState_Flags & 2))
+            if (mAudioPaused && !(cPauseState_Flags & 2)) {
                 ResumeAudio();
+            }
         }
     }
     ApplyRMSData();
@@ -828,69 +362,47 @@ void cSSXAudio::Update(float dt)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetFocusRider);
 #ifdef SKIP_ASM
-static inline int isLocalHuman(cRider* rider)
+// The rider a view's sounds follow. There are two more questions to ask than a view's number: the best placed player on
+// this machine (kFocusLeadingHuman), and the first (kFocusFirstHuman). In a replay it is always the first player.
+cRider* cSSXAudio::GetFocusRider(int view)
 {
-    return rider->mIsHuman && rider->mIsLocal;
-}
-
-/**
- * Returns the rider the audio should follow for a viewport.
- *
- * In replay mode (cSSXAudio_ReplayMode) it is player 0's rider (cAI Players[0] as a cRider, 0 without a player).
- * Otherwise,
- * from cAI's Riders (cAudioInterface_getAI): kFocusLeadingHuman (-1) picks, among the first NumberOfPlayersAllocated
- * riders, the local human (mIsHuman and mIsLocal) with the lowest +0xEC value (RaceRanking); kFocusFirstHuman (-2) the
- * first local human of all NumberOfRidersAllocated riders; any other value the rider whose mViewIndex equals it. Falls
- * back to Riders[0].
- *
- * @param which  viewport index (On Tour viewport), or kFocusLeadingHuman / kFocusFirstHuman as above
- * @return the rider (cRider*)
- */
-cRider* cSSXAudio::GetFocusRider(int which)
-{
-    if (ReplayMode() != 0) {
-        cPlayer* player = ((cAI*)cAudioInterface_getAI())->Players[0];
-        return player;
+    if (ReplayMode()) {
+        return cAudioInterface::getAI()->getPlayer(0);
     }
-    if (which == kFocusLeadingHuman) {
+    if (view == kFocusLeadingHuman) {
         int best = 0;
-        int bestPrio = 30000;
-        for (int i = 0; i < ((cAI*)cAudioInterface_getAI())->NumberOfPlayersAllocated; i++) {
-            cRider* curRider = ((cAI*)cAudioInterface_getAI())->Riders[i];
-            if (isLocalHuman(curRider) && curRider->RaceRanking < bestPrio) {
-                bestPrio = curRider->RaceRanking;
+        int bestRanking = 30000;
+        for (int i = 0; i < cAudioInterface::getAI()->getNumPlayers(); i++) {
+            cRider* rider = cAudioInterface::getAI()->getRider(i);
+            if (rider->isLocalHuman() && rider->RaceRanking < bestRanking) {
+                bestRanking = rider->RaceRanking;
                 best = i;
             }
         }
-        return ((cAI*)cAudioInterface_getAI())->Riders[best];
+        return cAudioInterface::getAI()->getRider(best);
     }
-    if (which == kFocusFirstHuman) {
-        for (int i = 0; i < ((cAI*)cAudioInterface_getAI())->NumberOfRidersAllocated; i++) {
-            cRider* curRider = ((cAI*)cAudioInterface_getAI())->Riders[i];
-            if (isLocalHuman(curRider))
-                return curRider;
+    if (view == kFocusFirstHuman) {
+        for (int i = 0; i < cAudioInterface::getAI()->getNumRiders(); i++) {
+            cRider* rider = cAudioInterface::getAI()->getRider(i);
+            if (rider->isLocalHuman()) {
+                return rider;
+            }
         }
     } else {
-        for (int i = 0; i < ((cAI*)cAudioInterface_getAI())->NumberOfRidersAllocated; i++) {
-            cRider* curRider = ((cAI*)cAudioInterface_getAI())->Riders[i];
-            if (curRider->mViewIndex == which)
-                return curRider;
+        for (int i = 0; i < cAudioInterface::getAI()->getNumRiders(); i++) {
+            cRider* rider = cAudioInterface::getAI()->getRider(i);
+            if (rider->getViewIndex() == view) {
+                return rider;
+            }
         }
     }
-    return ((cAI*)cAudioInterface_getAI())->Riders[0];
+    return cAudioInterface::getAI()->getRider(0);
 }
-
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_BANKMONITOR_DestroyAll);
 #ifdef SKIP_ASM
-/**
- * Destroys every bank monitor instance: first the crowd voices (cCrowdSys_RemoveAllObjects), then the base cBankMonitor's
- * (cBankMonitor_BANKMONITOR_DestroyAll).
- *
- * It fills slot 2 of cSSXAudio's cBankMonitor vtable (D_00483640), where cBankMonitor has cBankMonitor_BANKMONITOR_DestroyAll.
- */
 void cSSXAudio::BANKMONITOR_DestroyAll()
 {
     RemoveAllObjects();
@@ -901,115 +413,66 @@ void cSSXAudio::BANKMONITOR_DestroyAll()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_BANKMONITOR_DestroyAll1);
 #ifdef SKIP_ASM
-/**
- * Destroys the bank monitor instances that use a callback: forwards to the base's
- * cBankMonitor::BANKMONITOR_DestroyAll1.
- *
- * It fills slot 3 of cSSXAudio's cBankMonitor vtable (D_00483640), where cBankMonitor has cBankMonitor_BANKMONITOR_DestroyAll1.
- *
- * @param key  the callback (pointer to member)
- */
-void cSSXAudio::BANKMONITOR_DestroyAll1(tSndCallback key)
+void cSSXAudio::BANKMONITOR_DestroyAll(tSndCallback callback)
 {
-    cBankMonitor::BANKMONITOR_DestroyAll1(key);
+    cBankMonitor::BANKMONITOR_DestroyAll(callback);
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_FrontEndLoad);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_InitSoundLevels(cSSXAudio* self, int a1);
-// PORT: FileParser::FileParser/FileParser_AssignString return values (the unit declares them void); bound by asm label.
-extern "C" void* FileParser_FileParser_r(void* self, char* name, int size) __asm__("__10FileParserPCci");
-extern "C" int FileParser_FindSection(void* self, const char* section);
-extern "C" int FileParser_IsEOF(void* self);
-extern "C" char* FileParser_GetName(void* self);
-extern "C" int FileParser_AssignString_r(void* self, const char* key, char* out) __asm__("FileParser_AssignString");
-extern "C" void cBankManager_BANK_SyncLoad(void* p, int a1, char* msg, int a3);
-extern "C" void _$_10FileParser(void* self, int flags);
-extern char* str_H_H;
-
-struct sIniParser5FB0 {
-    int f0;
-    char* start;    // 0x4
-    char* cur;      // 0x8
-    char pad[0x810 - 0xC];
-};
-
-/**
- * Loads the front-end audio: the front-end sound levels, its main bank from banks.inf and the character-select music.
- *
- * Sets sound level 0 (cSSXAudio_InitSoundLevels) and update state FE_UPDATE, reads data/config/banks.inf: BASEPATH of
- * the GLOBAL section, then section FE, whose MAIN bank is loaded synchronously into slot 0
- * (cBankManager_BANK_SyncLoad). Un-ducks (cSSXAudio_DuckToStream(self, kNoDuckStream, 0.5, 1.0)), starts the "charsel"
- * stream through the music system's vtable slot 2 with the Music volume control, sets the song state 301,
- * mFrontEndMusicMode to 10 and mFrontEndRadioModeID to mRadioModeID, and resumes the audio (cSSXAudio_ResumeAudio).
- * cRealFE_load and the sound-mode setters of the options and memory-card screens call it.
- */
+// The menus have the character select song and a bank of their own.
 void cSSXAudio::FrontEndLoad()
 {
-    sIniParser5FB0 parser;
-    char key[0x80];
-    char name[0x80];
-    char val[0x60];
-    char msg[0x40];
     InitSoundLevels(eGameAudioState_FE);
     SetAudioUpdateState(FE_UPDATE);
-    FileParser_FileParser_r(&parser, str_H_H, 0x100);
-    parser.cur = parser.start;
-    if (FileParser_FindSection(&parser, "GLOBAL")) {
-        while (FileParser_IsEOF(&parser) == 0) {
-            FileParser_GetName(&parser);
-            FileParser_AssignString_r(&parser, "BASEPATH", key);
+    FileParser parser(kpBanksFilename, 0x100);
+    char globalPath[128];
+    char basePath[128];
+    char file[96];
+    char path[64];
+    parser.Reset();
+    if (parser.FindSection("GLOBAL")) {
+        while (!parser.IsEOF()) {
+            parser.GetName();
+            parser.AssignString("BASEPATH", globalPath);
         }
     }
-    parser.cur = parser.start;
-    if (FileParser_FindSection(&parser, "FE")) {
-        strcpy(name, key);
-        while (FileParser_IsEOF(&parser) == 0) {
-            char* k = FileParser_GetName(&parser);
-            FileParser_AssignString_r(&parser, "BASEPATH", name);
-            if (strcasecmp(k, "MAIN") == 0) {
-                FileParser_AssignString_r(&parser, "MAIN", val);
-                sprintf(msg, "%s%s%s", "data/", name, val);
-                BANK_SyncLoad(0, msg, 0);
+    parser.Reset();
+    if (parser.FindSection("FE")) {
+        strcpy(basePath, globalPath);
+        while (!parser.IsEOF()) {
+            char* key = parser.GetName();
+            parser.AssignString("BASEPATH", basePath);
+            if (strcasecmp(key, "MAIN") == 0) {
+                parser.AssignString("MAIN", file);
+                sprintf(path, "%s%s%s", "data/", basePath, file);
+                BANK_SyncLoad(kBANK_Main, path, 0);
             }
         }
     }
     DuckToStream(kNoDuckStream, 0.5f, 1.0f);
-    cMusicSys* mon = this;
-    mon->PlaySong("charsel", 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
-    mon->SetSongTag(301);
+    PlaySong("charsel", kBANK_SongLoops, GetCurrAppliedVolumePtr(keVolumeControl_Music, 0), 1);
+    SetSongTag(kSONGTAG_CharSel);
     mFrontEndMusicMode = 10;
     mFrontEndRadioModeID = mRadioModeID;
     ResumeAudio();
-    _$_10FileParser(&parser, 2);
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_FrontEndFadeSong);
 #ifdef SKIP_ASM
-/**
- * Calls the music system's vtable slot 4 (set track) with 1; the retail image has no call or data reference to it.
- */
 void cSSXAudio::FrontEndFadeSong()
 {
     SetMusicState(1);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_FrontEndPurge);
 #ifdef SKIP_ASM
-/**
- * Releases the front end's audio before leaving it: stops or fades the streams and purges bank slot 0.
- *
- * When mRadioModeID or mFrontEndRadioModeID is kRADIOMODE_MOUNTAIN it calls cMusicSys_StopSong on the stream system.
- * Otherwise it calls cMusicSys_FadeOut with 1.0 (probably a one-second fade). It then sets the update state to
- * DEFAULT_UPDATE and resets the bank monitor (cMonitor_MONITOR_DestroyAll) and the bank manager (its virtual
- * BANKMONITOR_DestroyAll).
- */
 void cSSXAudio::FrontEndPurge()
 {
     if (mRadioModeID == kRADIOMODE_MOUNTAIN || mFrontEndRadioModeID == kRADIOMODE_MOUNTAIN) {
@@ -1019,194 +482,145 @@ void cSSXAudio::FrontEndPurge()
     }
     SetAudioUpdateState(DEFAULT_UPDATE);
     MONITOR_DestroyAll();
-    cBankManager* bankManager = this;
-    bankManager->BANKMONITOR_DestroyAll();
-    cBankManager& banks = *static_cast<cStreamSys*>(this);
-    banks.BANK_UnLoad(0);
+    static_cast<cBankManager*>(this)->BANKMONITOR_DestroyAll();
+    BANK_UnLoad(kBANK_Main);
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameLoad);
 #ifdef SKIP_ASM
-extern "C" char* FileParser_FindNextSection(void* self);
-extern "C" void cBankManager_BANK_AllocMem(void* p, int pool, int size, int a3, int a4);
-extern "C" void cSSXAudio_LoadGruntBanks(void* self, int a1);
-extern char* str_H;
-extern char str_empty_j[];
-
-/**
- * Sets up the in-game audio: the mountain sound levels and the world's sound banks from
- * data/config/banks.inf.
- *
- * It reads the GLOBAL section's BASEPATH. Then, for each WORLD section (whose BASEPATH overrides the global
- * one), it registers each bank key with the bank manager (cBankManager_BANK_SyncLoad) as "data/" + path + file. The keys
- * and their slots are MAIN 0, BOARD 1, SPUBOARD 16, CROWD 5, AUX 6, TRICKY 7, MOUNTAIN 2, TRANSPORT 4 and
- * LAND 10. It reserves slots 3 (0x19000 bytes) and 12 (0x6A400), probably as reserved space. The WORLD crowd
- * sounds load from data/config/crowd.inf, with 2 or 1 by the race type (newRace +0x49). The // comment above
- * calls this front-end setup; it is the in-game load.
- */
+// Loads the sound banks that data/config/banks.inf names for the mountain, and the crowd.
 void cSSXAudio::InGameLoad()
 {
-    char ext[0x40];
-    char key[0x80];
-    sIniParser5FB0 parser;
-    char name[0x80];
-    char val[0x60];
-    char msg[0x70];
-    __builtin_memcpy(ext, "WORLD", 6);
+    char section[64];
+    char globalPath[128];
+    strcpy(section, "WORLD");
     InitSoundLevels(eGameAudioState_Mountain);
     ASYNCSYS_Init(0, 0);
-    mUsedBank[0] = str_empty_j[0];
+    strcpy(mUsedBank, "");
     mNextUsedBank = 0;
-    FileParser_FileParser_r(&parser, str_H_H, 0x100);
-    parser.cur = parser.start;
-    if (FileParser_FindSection(&parser, "GLOBAL")) {
-        while (FileParser_IsEOF(&parser) == 0) {
-            if (strcasecmp(FileParser_GetName(&parser), "BASEPATH") == 0) {
-                FileParser_AssignString_r(&parser, "BASEPATH", key);
+    FileParser parser(kpBanksFilename, 0x100);
+    char basePath[128];
+    char file[96];
+    char path[112];
+    parser.Reset();
+    if (parser.FindSection("GLOBAL")) {
+        while (!parser.IsEOF()) {
+            if (strcasecmp(parser.GetName(), "BASEPATH") == 0) {
+                parser.AssignString("BASEPATH", globalPath);
             }
         }
     }
-    parser.cur = parser.start;
-    char* section;
-    while ((section = FileParser_FindNextSection(&parser)) != 0) {
-        if (strcmp(section, ext) == 0) {
-            strcpy(name, key);
-            strcpy(mSwapBasePath, name);
-            while (FileParser_IsEOF(&parser) == 0) {
-                char* k = FileParser_GetName(&parser);
-                FileParser_AssignString_r(&parser, "BASEPATH", name);
-                if (strcasecmp(k, "MAIN") == 0) {
-                    FileParser_AssignString_r(&parser, "MAIN", val);
-                    sprintf(msg, "%s%s%s", "data/", name, val);
-                    cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 0, msg, 0);
-                } else if (strcasecmp(k, "BOARD") == 0) {
-                    FileParser_AssignString_r(&parser, "BOARD", val);
-                    sprintf(msg, "%s%s%s", "data/", name, val);
-                    cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 1, msg, 0);
-                } else if (strcasecmp(k, "SPUBOARD") == 0) {
-                    FileParser_AssignString_r(&parser, "SPUBOARD", val);
-                    sprintf(msg, "%s%s%s", "data/", name, val);
-                    cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 0x10, msg, 0);
-                } else if (strcasecmp(k, "CROWD") == 0) {
-                    FileParser_AssignString_r(&parser, "CROWD", val);
-                    sprintf(msg, "%s%s%s", "data/", name, val);
-                    cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 5, msg, 0);
-                } else if (strcasecmp(k, "AUX") == 0) {
-                    FileParser_AssignString_r(&parser, "AUX", val);
-                    sprintf(msg, "%s%s%s", "data/", name, val);
-                    cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 6, msg, 0);
-                } else if (strcasecmp(k, "TRICKY") == 0) {
-                    FileParser_AssignString_r(&parser, "TRICKY", val);
-                    sprintf(msg, "%s%s%s", "data/", name, val);
-                    cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 7, msg, 0);
-                } else if (strcasecmp(k, "MOUNTAIN") == 0) {
-                    FileParser_AssignString_r(&parser, "MOUNTAIN", val);
-                    sprintf(msg, "%s%s%s", "data/", name, val);
-                    cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 2, msg, 0);
-                } else if (strcasecmp(k, "TRANSPORT") == 0) {
-                    FileParser_AssignString_r(&parser, "TRANSPORT", val);
-                    sprintf(msg, "%s%s%s", "data/", name, val);
-                    cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 4, msg, 0);
-                } else if (strcasecmp(k, "LAND") == 0) {
-                    FileParser_AssignString_r(&parser, "LAND", val);
-                    sprintf(msg, "%s%s%s", "data/", name, val);
-                    BANK_SyncLoad(10, msg, 0);
+    parser.Reset();
+    char* name;
+    while ((name = parser.FindNextSection()) != 0) {
+        if (strcmp(name, section) == 0) {
+            strcpy(basePath, globalPath);
+            strcpy(mSwapBasePath, basePath);
+            while (!parser.IsEOF()) {
+                char* key = parser.GetName();
+                parser.AssignString("BASEPATH", basePath);
+                if (strcasecmp(key, "MAIN") == 0) {
+                    parser.AssignString("MAIN", file);
+                    sprintf(path, "%s%s%s", "data/", basePath, file);
+                    BANK_SyncLoad(kBANK_Main, path, 0);
+                } else if (strcasecmp(key, "BOARD") == 0) {
+                    parser.AssignString("BOARD", file);
+                    sprintf(path, "%s%s%s", "data/", basePath, file);
+                    BANK_SyncLoad(kBANK_Board, path, 0);
+                } else if (strcasecmp(key, "SPUBOARD") == 0) {
+                    parser.AssignString("SPUBOARD", file);
+                    sprintf(path, "%s%s%s", "data/", basePath, file);
+                    BANK_SyncLoad(kBANK_SpuBoard, path, 0);
+                } else if (strcasecmp(key, "CROWD") == 0) {
+                    parser.AssignString("CROWD", file);
+                    sprintf(path, "%s%s%s", "data/", basePath, file);
+                    BANK_SyncLoad(kBANK_Crowd, path, 0);
+                } else if (strcasecmp(key, "AUX") == 0) {
+                    parser.AssignString("AUX", file);
+                    sprintf(path, "%s%s%s", "data/", basePath, file);
+                    BANK_SyncLoad(kBANK_Aux, path, 0);
+                } else if (strcasecmp(key, "TRICKY") == 0) {
+                    parser.AssignString("TRICKY", file);
+                    sprintf(path, "%s%s%s", "data/", basePath, file);
+                    BANK_SyncLoad(kBANK_Tricky, path, 0);
+                } else if (strcasecmp(key, "MOUNTAIN") == 0) {
+                    parser.AssignString("MOUNTAIN", file);
+                    sprintf(path, "%s%s%s", "data/", basePath, file);
+                    BANK_SyncLoad(kBANK_Mountain, path, 0);
+                } else if (strcasecmp(key, "TRANSPORT") == 0) {
+                    parser.AssignString("TRANSPORT", file);
+                    sprintf(path, "%s%s%s", "data/", basePath, file);
+                    BANK_SyncLoad(kBANK_Transport, path, 0);
+                } else if (strcasecmp(key, "LAND") == 0) {
+                    parser.AssignString("LAND", file);
+                    sprintf(path, "%s%s%s", "data/", basePath, file);
+                    BANK_SyncLoad(kBANK_Land, path, 0);
                 }
             }
         }
     }
-    cBankManager_BANK_AllocMem(static_cast<cBankManager*>(this), 3, 0x19000, 0, 0);
-    BANK_AllocMem(12, 0x6A400, 0, 0);
-    cBE::getBE()->getInterface(0);
-    if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        Init(str_H, ext, 2, 5);
+    BANK_AllocMem(kBANK_Swap, 0x19000, 0, 0);
+    BANK_AllocMem(kBANK_SongLoops, 0x6A400, 0, 0);
+    NewRace();
+    if (GamePath() == kGAMEPATH_MULTIPLAYER) {
+        Init(kpCrowdFilename, section, 2, kBANK_Crowd);
     } else {
-        Init(str_H, ext, 1, 5);
+        Init(kpCrowdFilename, section, 1, kBANK_Crowd);
     }
-    cSSXAudio_LoadGruntBanks(((char*)this), 0);
+    LoadGruntBanks(0);
     mRaceMusicOn = 1;
-    _$_10FileParser(&parser, 2);
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameInit);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cRider_getIdentity(void*);
-extern "C" void cSSXAudio_StartEvent(cSSXAudio* self);
 WPR_DECLARE(sound)
 
-static inline int sa_state_867E8()
-{
-    return cBENewRaceInterface_newRace.cGamePath;
-}
-
-/**
- * Sets up the in-game audio when a race gains focus: music playlist, radio mode, world-painter queries and levels.
- *
- * Reads the player rider's playlist and radio mode from the reward interface (cBERewardInterface_getPlayList,
- * cBERewardInterface_getRadioMode) and applies them (cSSXAudio_SetRadioMode, cSSXAudio_SetRadioPlayList). Unless the music system's song tag
- * is already kSONGTAG_PkTrans, it restarts the music (cSSXAudio_PickRandomSong, cSSXAudio_StartLocationMusic with 0 in game path
- * kGAMEPATH_WORLDCIRCUIT, else 0x24). Then it resets the lift state, creates six world-painter queries
- * (mpMusicTriggerQuery, mpAmbienceQuery, mpMixQuery) from the world's painter manager, resets the ambience bookkeeping,
- * un-ducks (cSSXAudio_DuckToStream(self, kNoDuckStream, ..)), records per-track first-time flags for the kMAX_LOCATIONS
- * locations in game path kGAMEPATH_WORLDCIRCUIT (cBENewPlayerInterface_isFirstTimeOnTrack), and finishes with
- * cSSXAudio_ResetLastMusicState, cSSXAudio_StartEvent and cSSXAudio_ScheduleDJOpening.
- */
+// An event begins: the player's own radio settings, the music, and the painted ground's audio
+// (UpdateAudioWorldPainter).
 void cSSXAudio::InGameInit()
 {
-    cBERewardInterface* be = (cBERewardInterface*)cBE::getBE()->getInterface(13);
-    cAI* ai = (cAI*)cAudioInterface_getAI();
-    void* rider = cRider_getIdentity(ai->Riders[0]);
-    tSongMaskS radioPlaylist = be->getPlayList(0, (int)rider);
-    PC_HOOK(music_playlist_load, &radioPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
-    SetRadioMode(be->getRadioMode(0, (int)rider));
-    SetRadioPlayList(radioPlaylist);
-    cMusicSys* musicSys = this;
-    if (mSongPlaying == 0 || musicSys->GetSongTag() != kSONGTAG_PkTrans) {
+    cBERewardInterface* rewards = (cBERewardInterface*)cBE::getBE()->getInterface(kInt_Reward);
+    int character = cAudioInterface::getAI()->getRider(0)->getIdentity();
+    tSongMaskS radioPlayList = rewards->getPlayList(0, character);
+    PC_HOOK(music_playlist_load, &radioPlayList); // PC: the song packs' ticked songs (pc/packmusic.cpp)
+    SetRadioMode(rewards->getRadioMode(0, character));
+    SetRadioPlayList(radioPlayList);
+    if (!mSongPlaying || GetSongTag() != kSONGTAG_PkTrans) {
         PickRandomSong();
-        cBE::getBE()->getInterface(0);
-        if (sa_state_867E8() == kGAMEPATH_WORLDCIRCUIT) {
+            NewRace();
+            if (GamePath() == kGAMEPATH_WORLDCIRCUIT) {
             StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
         } else {
             StartLocationMusic(36, 0, kPEAKBIT_FromLocation, 0);
         }
     }
     ResetLift();
-    const tWorldPainterRegionType* pa = &kWPR_MusicTrigger_sound;
-    const tWorldPainterRegionType* pb = &kWPR_Ambience_sound;
-    const tWorldPainterRegionType* pc = &kWPR_Mix_sound;
     cWorldPainterMan* painterMan = SSXApp->Game->World->m_pWorldPainterMan;
-    mpMusicTriggerQuery[0] = painterMan->getQuery(*pa);
-    mpMusicTriggerQuery[1] = painterMan->getQuery(*pa);
-    mpAmbienceQuery[0] = painterMan->getQuery(*pb);
-    mpAmbienceQuery[1] = painterMan->getQuery(*pb);
-    mpMixQuery[0] = painterMan->getQuery(*pc);
-    tWorldPainterQuery* secondMixQuery = painterMan->getQuery(*pc);
+    mpMusicTriggerQuery[0] = painterMan->getQuery(kWPR_MusicTrigger_sound);
+    mpMusicTriggerQuery[1] = painterMan->getQuery(kWPR_MusicTrigger_sound);
+    mpAmbienceQuery[0] = painterMan->getQuery(kWPR_Ambience_sound);
+    mpAmbienceQuery[1] = painterMan->getQuery(kWPR_Ambience_sound);
+    mpMixQuery[0] = painterMan->getQuery(kWPR_Mix_sound);
+    mpMixQuery[1] = painterMan->getQuery(kWPR_Mix_sound);
     unk_626C = 0;
     mMusicRequestPending = 0;
     mPlayingTone = 0;
     mLastMusicTriggerType = -1;
     mLastMusicTriggerValue = -1;
     mMusicTriggerReady = 1;
-    *(char*)&mLastPatchRID = 50;
-    mpMixQuery[1] = secondMixQuery;
+    *(char*)&mLastPatchRID = 50;    // the resource id's track byte
     DuckToStream(kNoDuckStream, 0.5f, 1.0f);
     mMusicRampState = kMUSICRAMP_Idle;
-    cBE::getBE()->getInterface(0);
-    if (sa_state_867E8() == kGAMEPATH_WORLDCIRCUIT) {
-        int i = 0;
-        int* firstTimeFlag = (int*)(&mFirstTimeOnTrack[0]);
-        do {
-            cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-            cRider* playerRider = ((cAI*)cAudioInterface_getAI())->Riders[0];
-            *firstTimeFlag = iface->isFirstTimeOnTrack(playerRider->getAIIndex(), i);
-            i++;
-            firstTimeFlag++;
-        } while (i < kMAX_LOCATIONS);
+    NewRace();
+    if (GamePath() == kGAMEPATH_WORLDCIRCUIT) {
+        for (int i = 0; i < kMAX_LOCATIONS; i++) {
+            cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+            mFirstTimeOnTrack[i] = players->isFirstTimeOnTrack(cAudioInterface::getAI()->getRider(0)->getAIIndex(), i);
+        }
     }
     ResetLastMusicState();
     StartEvent();
@@ -1217,23 +631,12 @@ void cSSXAudio::InGameInit()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameDeInit);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_MixVolume(cSSXAudio* self, int id);
-
-// Deletes a world-painter query (its virtual destructor) and clears the pointer.
 static inline void DeleteQuery(tWorldPainterQuery*& query)
 {
     delete query;
     query = 0;
 }
 
-/**
- * Shuts down the in-game audio: resumes and stops everything, and deletes the per-race objects.
- *
- * It resumes the audio (cSSXAudio_ResumeAudio) and sets the update state to DEFAULT_UPDATE. It then stops the streams
- * (cMusicSys_StopSong) and the tone, and deletes the world-painter queries (mpMusicTriggerQuery, mpAmbienceQuery and
- * mpMixQuery). It resets the attached sounds, switches to mix 0, resets the bank monitor and bank manager as
- * FrontEndPurge does, and calls cSpeechSys_PurgeInstance on the speech system.
- */
 void cSSXAudio::InGameDeInit()
 {
     ResumeAudio();
@@ -1251,8 +654,7 @@ void cSSXAudio::InGameDeInit()
     ResetAttachedSounds();
     MixVolume(0);
     MONITOR_DestroyAll();
-    cBankManager* bankManager = this;
-    bankManager->BANKMONITOR_DestroyAll();
+    static_cast<cBankManager*>(this)->BANKMONITOR_DestroyAll();
     PurgeInstance(0);
 }
 #endif
@@ -1260,38 +662,18 @@ void cSSXAudio::InGameDeInit()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGamePurge);
 #ifdef SKIP_ASM
-/**
- * Returns the audio system's bank manager: the virtual base of its cStreamSys (on the PS2 the pointer word that
- * g++ 2.95 keeps at the cStreamSys part's offset 0; the host has its vptr there).
- *
- * @param audio  the audio system
- * @return the bank manager
- */
-static inline cBankManager& bankManagerOf(cSSXAudio& audio)
-{
-    cStreamSys& streamSys = audio;
-    return streamSys;
-}
-
-/**
- * Purges the in-game sound banks: every bank slot 0-16 except kLoadingLoopBank (13), then the reserved slots 3 and 12.
- *
- * Also calls cCrowdSys_Shutdown, cAsyncSys_DoCancel (on the bank manager), cAsyncSys_ASYNCSYS_DeInit and cSSXAudio_UnloadGruntBanks (all
- * unknown).
- */
 void cSSXAudio::InGamePurge()
 {
-    int i;
     cCrowdSys::Shutdown();
-    bankManagerOf(*this).DoCancel(true);
-    for (i = 0; i < 17; i++) {
-        if (i != kLoadingLoopBank) {
-            bankManagerOf(*this).BANK_UnLoad(i);
+    ASYNCSYS_CancelAll();
+    for (int i = 0; i < kNumBanks; i++) {
+        if (i != kBANK_LoadingLoop) {
+            BANK_UnLoad(i);
         }
     }
-    bankManagerOf(*this).BANK_DeallocMem(3);
-    bankManagerOf(*this).BANK_DeallocMem(12);
-    bankManagerOf(*this).ASYNCSYS_DeInit();
+    BANK_DeallocMem(kBANK_Swap);
+    BANK_DeallocMem(kBANK_SongLoops);
+    ASYNCSYS_DeInit();
     UnloadGruntBanks();
 }
 #endif
@@ -1299,25 +681,15 @@ void cSSXAudio::InGamePurge()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_AttachAudioBank);
 #ifdef SKIP_ASM
-extern "C" void cBankManager_BANK_Attach(void* self, int i, int a, int b);
-
-/**
- * Loads one of the two track sound banks from data in memory and records its section.
- *
- * The handle carries the slot (0 or 1) in bits 8 and up and the section in the low byte. With data, bank-manager slot 8
- * + slot gets it (cBankManager_BANK_Attach, 0x20000 bytes), mTrackBankLoaded[slot] is set and mTrackBankLoadedSection[slot]
- * records the section. cSSXAudio_UnAttachAudioBank undoes it.
- *
- * @param id  the handle: slot << 8 | section
- * @param on  the bank data in main memory, or 0 to do nothing
- */
-void cSSXAudio::AttachAudioBank(unsigned int id, int on)
+// A part of the mountain has come from disc with a sound bank: the bank's number (0 or 1) is in the resource id's upper
+// bits, the part's track in its low byte.
+void cSSXAudio::AttachAudioBank(unsigned int resourceID, char* data)
 {
-    unsigned int bank = id >> 8;
-    if (on != 0) {
-        cBankManager_BANK_Attach(static_cast<cBankManager*>(this), bank + 8, on, 0x20000);
+    unsigned int bank = resourceID >> 8;
+    if (data != 0) {
+        BANK_Attach(kBANK_Track0 + bank, data, 0x20000);
         mTrackBankLoaded[bank] = 1;
-        mTrackBankLoadedSection[bank] = id & 0xFF;
+        mTrackBankLoadedSection[bank] = resourceID & 0xFF;
     }
 }
 #endif
@@ -1325,41 +697,22 @@ void cSSXAudio::AttachAudioBank(unsigned int id, int on)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UnAttachAudioBank);
 #ifdef SKIP_ASM
-/**
- * Unloads one of the two track sound banks, given the handle it was loaded with.
- *
- * The handle is the slot (0 or 1) in bits 8 and up and the section in the low byte. Nothing happens unless
- * that section is the one loaded in the slot (mTrackBankLoadedSection). The bank in bank-manager slot 8 + slot is
- * stopped at once if it is in use (its mBankHandle, else -1); slot 1 also stops the tone. If the slot is loaded
- * (mTrackBankLoaded), bank-manager slot 8 + slot is freed and the slot cleared.
- *
- * @param handle  the bank handle: slot << 8 | section
- */
-void cSSXAudio::UnAttachAudioBank(unsigned int handle)
+void cSSXAudio::UnAttachAudioBank(unsigned int resourceID)
 {
-    unsigned int slot = handle >> 8;
-    if ((unsigned int)mTrackBankLoadedSection[slot] != (handle & 0xFF)) return;
-    if (slot == 0) {
-        cBankManager* mgr = this;
-        cBankInstance* cfg = mgr->mBank;
-        cBankMonitor& bm = *mgr;
-        int id = cfg[8].mBankStatus == USED;
-        if (id) id = cfg[8].mBankHandle; else id = -1;
-        bm.BANKMONITOR_StopBank(id, 0.0f);
+    unsigned int bank = resourceID >> 8;
+    if ((unsigned int)mTrackBankLoadedSection[bank] != (resourceID & 0xFF)) {
+        return;
+    }
+    if (bank == 0) {
+        BANKMONITOR_StopBank(BANK_Handle(kBANK_Track0), 0.0f);
     } else {
         StopTone(0.0f);
-        cBankManager* mgr = this;
-        cBankInstance* cfg = mgr->mBank;
-        cBankMonitor& bm = *mgr;
-        int id = cfg[9].mBankStatus == USED;
-        if (id) id = cfg[9].mBankHandle; else id = -1;
-        bm.BANKMONITOR_StopBank(id, 0.0f);
+        BANKMONITOR_StopBank(BANK_Handle(kBANK_Track1), 0.0f);
     }
-    if (mTrackBankLoaded[slot] != 0) {
-        cBankManager& banks = *static_cast<cStreamSys*>(this);
-        banks.BANK_UnAttach(slot + 8);
-        mTrackBankLoaded[slot] = 0;
-        mTrackBankLoadedSection[slot] = -1;
+    if (mTrackBankLoaded[bank]) {
+        BANK_UnAttach(bank + kBANK_Track0);
+        mTrackBankLoaded[bank] = 0;
+        mTrackBankLoadedSection[bank] = -1;
     }
 }
 #endif
@@ -1367,28 +720,14 @@ void cSSXAudio::UnAttachAudioBank(unsigned int handle)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_StartEvent);
 #ifdef SKIP_ASM
-/**
- * Starts the in-game audio of an event: update state INGAME_UPDATE, world triggers reset, all rider sounds, and the
- * grunt timer.
- *
- * Sets the update state INGAME_UPDATE (cSSXAudio_SetAudioUpdateState), resets the world triggers, begins every rider's
- * sounds (cSSXAudio_BeginAllRiderSound) and stores the cAI's AITick in mGruntCycle. In the game paths
- * kGAMEPATH_SINGLEEVENT and kGAMEPATH_MULTIPLAYER (newRace.cGamePath) it also requests the PA's location line
- * cSSXAudio_SpeakPALine8379. cSSXAudio_InGameInit calls it.
- */
 void cSSXAudio::StartEvent()
 {
     SetAudioUpdateState(INGAME_UPDATE);
     gWorldTriggerManager->ResetStates();
     BeginAllRiderSound();
-    mGruntCycle = cAudioInterface_getGame()->AI->AITick;
-    cBE::getBE()->getInterface(0);
-    int mode = cBENewRaceInterface_newRace.cGamePath;
-    if (mode == kGAMEPATH_SINGLEEVENT) {
-        goto load;
-    }
-    if (mode == kGAMEPATH_MULTIPLAYER) {
-    load:
+    mGruntCycle = cAudioInterface::getGame()->AI->AITick;
+    NewRace();
+    if (GamePath() == kGAMEPATH_SINGLEEVENT || GamePath() == kGAMEPATH_MULTIPLAYER) {
         SpeakPALine8379();
     }
 }
@@ -1397,91 +736,67 @@ void cSSXAudio::StartEvent()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_OnFinishEvent);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_IsRaceEvent(void* self);
-extern "C" void cSSXAudio_SpeakPARiderPlace(void* self, void* rider);
-
-static inline int sa_state6EA0()
-{
-    return cBENewRaceInterface_newRace.cGamePath;
-}
-
-/**
- * Plays the finish of a rider's event for its view: crowd cheer, music, the PA's place line and the result record.
- *
- * Only for the focus rider of its view. Raises a level-2 TRICK cheer (cCrowdSys_PlayTrickCheer; view 0 when replaying), stops the
- * rider's wipeout slide and tumble (cSSXAudio_WipeoutSlideEnd, cSSXAudio_WipeoutTumbleEnd) and uber spin. In game modes
- * kGAMEMODE_BIGAIR and kGAMEMODE_HALFPIPE before the last heat the music gets track 36 (and mRaceMusicOn is cleared),
- * otherwise track 10, each when cSSXAudio_IsMusicRadioMode allows. A rider that finished (mDidNotFinish 0) gets the PA's place line:
- * cSSXAudio_SpeakPARiderPlace at the locations of cSSXAudio_IsRaceEvent; in the kGAMEPATH_MULTIPLAYER game path cSSXAudio_SpeakPARiderPlace when the race
- * is over (cAI_isRaceFinished), else cSSXAudio_SpeakPAPlace; otherwise cSSXAudio_SpeakPAPlace before heat 3 and cSSXAudio_SpeakPARiderPlace from heat
- * 3. In game path kGAMEPATH_WORLDCIRCUIT the result is recorded (cSSXAudio_RecordHeatResult). cRider_doFinishEvent calls it.
- *
- * @param rider  the rider (cRider)
- */
+// A view's rider finishes: the crowd cheers, the song ends (or goes on quietly until the next heat) and the PA says the
+// place, for good once all heats are over.
 void cSSXAudio::OnFinishEvent(cRider* rider)
 {
-    if (rider != GetFocusRider(rider->mViewIndex))
+    if (rider != GetFocusRider(rider->getViewIndex())) {
         return;
-    gSSXAudio->PlayTrickCheer(2, ReplayMode() ? 0 : rider->mViewIndex);
-    int flag = 1;
+    }
+    gSSXAudio->PlayTrickCheer(2, ReplayMode() ? 0 : rider->getViewIndex());
+    int endSong = 1;
     WipeoutSlideEnd(rider);
     WipeoutTumbleEnd(rider);
     EndUberSpin(rider);
-    cGameModeMan* cfg = SSXApp->GameModeMan;
-    int nextHeat = cfg->iNextHeat;
-    int heatNum = cfg->iHeatNum;
-    PC_HOOK(music_heats, &heatNum, &nextHeat); // PC: online, a match's heats (pc/net/match.cpp)
-    cBE::getBE()->getInterface(0);
-    int mode = cBENewRaceInterface_newRace.cGameMode;
-    if ((mode == kGAMEMODE_BIGAIR || mode == kGAMEMODE_HALFPIPE) && heatNum < nextHeat) {
+    cGameModeMan* gameModeMan = SSXApp->GameModeMan;
+    int nextHeat = gameModeMan->iNextHeat;
+    int heat = gameModeMan->iHeatNum;
+    PC_HOOK(music_heats, &heat, &nextHeat); // PC: online, a match's heats (pc/net/match.cpp)
+    NewRace();
+    int gameMode = GameMode();
+    if ((gameMode == kGAMEMODE_BIGAIR || gameMode == kGAMEMODE_HALFPIPE) && heat < nextHeat) {
         if (IsMusicRadioMode()) {
-            cMusicSys* mon = this;
             SetMusicState(36);
-            flag = 0;
+            endSong = 0;
             mRaceMusicOn = 0;
         }
     }
-    PC_HOOK(music_finish, this, &flag); // PC: online, the song held, not ended (pc/net/match.cpp)
-    if (flag) {
+    PC_HOOK(music_finish, this, &endSong); // PC: online, the song held, not ended (pc/net/match.cpp)
+    if (endSong) {
         if (IsMusicRadioMode()) {
-            cMusicSys* mon = this;
             SetMusicState(10);
         }
     }
-    cBE::getBE()->getInterface(0);
-    if (rider->mDidNotFinish == 0) {
-        if (cSSXAudio_IsRaceEvent(((char*)this)))
-            cSSXAudio_SpeakPARiderPlace(((char*)this), ((char*)rider));
-        else if (sa_state6EA0() == kGAMEPATH_MULTIPLAYER) {
-            if (((cAI*)cAudioInterface_getAI())->isRaceFinished())
-                cSSXAudio_SpeakPARiderPlace(((char*)this), ((char*)rider));
-            else
-                SpeakPAPlace(rider, 0, -1);
-        } else if (heatNum < 3)
-            SpeakPAPlace(rider, 0, -1);
-        else
+    NewRace();
+    if (!rider->mDidNotFinish) {
+        if (IsRaceEvent()) {
             SpeakPARiderPlace(rider);
+        } else if (GamePath() == kGAMEPATH_MULTIPLAYER) {
+            if (cAudioInterface::getAI()->isRaceFinished()) {
+                SpeakPARiderPlace(rider);
+            } else {
+                SpeakPAPlace(rider, 0, -1);
+            }
+        } else if (heat < cGameModeMan::kFinalHeat) {
+            SpeakPAPlace(rider, 0, -1);
+        } else {
+            SpeakPARiderPlace(rider);
+        }
     }
-    if (sa_state6EA0() == kGAMEPATH_WORLDCIRCUIT)
+    if (GamePath() == kGAMEPATH_WORLDCIRCUIT) {
         RecordHeatResult();
+    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_RestartEvent);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_ResetAudioVariables(cSSXAudio* self);
-
-/**
- * Resets the audio for a restarted event and records a (0, 0) play-history entry if none exists.
- *
- * Calls cSSXAudio_ResetAudioVariables (On Tour ResetAudioVariables). The entry is only added when cSSXAudio_IsFreeride returns 0.
- */
 void cSSXAudio::RestartEvent()
 {
     ResetAudioVariables();
-    if (IsFreeride() == 0 && PlayHistoryExists(0, 0) == 0) {
-        PlayHistoryAdd(0, 0, kPlayHistoryNoTimeout, 0, 0);
+    if (!IsFreeride() && !PlayHistoryExists(kPlayEvent_Start, 0)) {
+        PlayHistoryAdd(kPlayEvent_Start, 0, kPlayHistoryNoTimeout, 0, 0);
     }
 }
 #endif
@@ -1489,21 +804,14 @@ void cSSXAudio::RestartEvent()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PartialRestart);
 #ifdef SKIP_ASM
-/**
- * Resets the audio for a partial restart (cSSXAudio_ResetAudioVariables), and in game modes of cSSXAudio_IsBigAirEvent / cSSXAudio_IsHalfpipeEvent marks
- * play-history event 0.
- *
- * That event is added (cSSXAudio_PlayHistoryAdd(self, 0, 0, -1, 0, 0)) when the game mode is not 4, mGateDropHeat has
- * reached cGameModeMan iNextHeat and the event is not live yet. cGame_partialRestart calls it.
- */
+// The next heat begins. The DJ opens it unless that was done already.
 void cSSXAudio::PartialRestart()
 {
     ResetAudioVariables();
-    if (IsBigAirEvent() != 0 || IsHalfpipeEvent() != 0) {
-        if (IsFreeride() == 0
-            && mGateDropHeat >= SSXApp->GameModeMan->iNextHeat
-            && PlayHistoryExists(0, 0) == 0) {
-            PlayHistoryAdd(0, 0, kPlayHistoryNoTimeout, 0, 0);
+    if (IsBigAirEvent() || IsHalfpipeEvent()) {
+        if (!IsFreeride() && mGateDropHeat >= SSXApp->GameModeMan->iNextHeat
+            && !PlayHistoryExists(kPlayEvent_Start, 0)) {
+            PlayHistoryAdd(kPlayEvent_Start, 0, kPlayHistoryNoTimeout, 0, 0);
         }
     }
 }
@@ -1512,15 +820,6 @@ void cSSXAudio::PartialRestart()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ResetAudioVariables);
 #ifdef SKIP_ASM
-/**
- * Resets the in-game audio state: lift, uber spin, ducking, world triggers, every rider's wipeout loops and the turbo.
- *
- * Calls cSSXAudio_ResetLift, cSSXAudio_EndUberSpin, cSSXAudio_DuckToStream(self, kNoDuckStream, 0.5, 1.0) and
- * cWorldTriggerManager_ResetStates, stops the wipeout slide and tumble of every allocated rider
- * (cSSXAudio_WipeoutSlideEnd, cSSXAudio_WipeoutTumbleEnd), clears mCurTrickPower[0..1], and while mTurboRef is above 0
- * stops mTurboHandle (mode 1, the fade read back from the just-cleared mCurTrickPower[0]) and clears mTurboRef.
- * cSSXAudio_RestartEvent, cSSXAudio_PartialRestart and cGFPreEventState_ResetGameState call it.
- */
 void cSSXAudio::ResetAudioVariables()
 {
     int i = 0;
@@ -1528,15 +827,15 @@ void cSSXAudio::ResetAudioVariables()
     EndUberSpin(0);
     DuckToStream(kNoDuckStream, 0.5f, 1.0f);
     gWorldTriggerManager->ResetStates();
-    int n = ((cAI*)cAudioInterface_getAI())->NumberOfRidersAllocated;
-    for (; i < n; i++) {
-        WipeoutSlideEnd(((cAI*)cAudioInterface_getAI())->Riders[i]);
-        WipeoutTumbleEnd(((cAI*)cAudioInterface_getAI())->Riders[i]);
+    int numRiders = cAudioInterface::getAI()->getNumRiders();
+    for (; i < numRiders; i++) {
+        WipeoutSlideEnd(cAudioInterface::getAI()->getRider(i));
+        WipeoutTumbleEnd(cAudioInterface::getAI()->getRider(i));
     }
     mCurTrickPower[0] = 0.0f;
     mCurTrickPower[1] = 0.0f;
     if (mTurboRef > 0) {
-        BANKMONITOR_StopHandle(mTurboHandle, 1, mCurTrickPower[0]);
+        BANKMONITOR_StopHandle(mTurboHandle, MONITOR_BANK, 0.0f);
         mTurboRef = 0;
     }
 }
@@ -1545,149 +844,99 @@ void cSSXAudio::ResetAudioVariables()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_StartEventWithNoStartGate);
 #ifdef SKIP_ASM
-/**
- * Starts the music and DJ intro of an event without a start gate (the time and points challenges).
- *
- * Stores the cAI's AITick in mGruntCycle, then only in kGAMEMODE_TIMECHALLENGE and kGAMEMODE_PNTSCHALLENGE: with
- * unk_530 set the music system's vtable slot 4 gets track 0, else cSSXAudio_PickRandomSong and cSSXAudio_StartLocationMusic(self, 0, 0,
- * kPEAKBIT_FromLocation, 0). Unless play-history event 0 is live: in kGAMEEVENT_RIVALTIME and kGAMEEVENT_RIVALPOINTS it
- * queues the DJ line cSSXAudio_SpeakScriptEventType0 (mRiderRemarkPending), or in kGAMEPATH_MULTIPLAYER plays cSSXAudio_SpeakDJChoiceLine(0, 0) at
- * once, then queues the song announcement (mSongAnnouncePending, mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue). The pre-event
- * overlays in fe/ovstatepause.cpp call it when they close.
- */
+// The peaks' time and points challenges, which start without a gate: what CountdownGateDrop does elsewhere.
 void cSSXAudio::StartEventWithNoStartGate()
 {
-    mGruntCycle = cAudioInterface_getGame()->AI->AITick;
-    cBE::getBE()->getInterface(0);
-    int mode = cBENewRaceInterface_newRace.cGameMode;
-    if (mode != kGAMEMODE_TIMECHALLENGE && mode != kGAMEMODE_PNTSCHALLENGE) return;
-    cMusicSys* mon = this;
-    if (mSongPlaying != 0) {
+    mGruntCycle = cAudioInterface::getGame()->AI->AITick;
+    NewRace();
+    int gameMode = GameMode();
+    if (gameMode != kGAMEMODE_TIMECHALLENGE && gameMode != kGAMEMODE_PNTSCHALLENGE) {
+        return;
+    }
+    if (mSongPlaying) {
         SetMusicState(0);
     } else {
         PickRandomSong();
         StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
     }
-    if (PlayHistoryExists(0, 0) != 0) return;
-    int gameEvent = cBENewRaceInterface_newRace.cGameEvent;
+    if (PlayHistoryExists(kPlayEvent_Start, 0)) {
+        return;
+    }
+    int gameEvent = GameEvent();
     if (gameEvent == kGAMEEVENT_RIVALTIME || gameEvent == kGAMEEVENT_RIVALPOINTS) {
-        if (cBENewRaceInterface_newRace.cGamePath != kGAMEPATH_MULTIPLAYER) {
+        if (GamePath() != kGAMEPATH_MULTIPLAYER) {
             mRiderRemarkPending = 1;
         } else {
             SpeakDJChoiceLine(0, 0);
-            static_cast<cSpeechSys*>(this)->StartNextSpeech(0);
+            StartNextSpeech(0);
         }
     }
     mSongAnnouncePending = 1;
-    mSongAnnounceNum = mon->GetCurrentSongSedValue();
+    mSongAnnounceNum = GetCurrentSongSedValue();
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_Volume2Float);
 #ifdef SKIP_ASM
-static inline float clamp_73D8(float f, float lo, float hi)
+// The options' volumes go from 0 to 11.
+float cSSXAudio::Volume2Float(int setting)
 {
-    if (f >= lo) {
-        return MinOf(f, hi);
-    }
-    return lo;
-}
-
-/**
- * Converts a volume setting 0..11 to a level 0.0..1.0 (n / 11, clamped).
- *
- * @param n  the setting
- * @return the level
- */
-float cSSXAudio::Volume2Float(int n)
-{
-    return clamp_73D8(n * (1.0f / 11.0f), 0.0f, 1.0f);
+    return bracket(0.0f, setting * (1.0f / 11.0f), 1.0f);
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ApplyMusicVolume);
 #ifdef SKIP_ASM
-/**
- * Applies the music volume setting (0..11, converted by Volume2Float()) to the Music, Ambient and DJ controls.
- *
- * Sets controls 1 and 8 to the level, and control 2 too when DJ speech is on (mDJSpeech) and unk_608C is not 2. The
- * options screens, the pause options, the memory-card load and cSSXApp_initload call it.
- *
- * @param setting  the music volume setting, 0..11
- */
 void cSSXAudio::ApplyMusicVolume(int setting)
 {
-    float level = Volume2Float(setting);
-    SetCurrVolume(1, level);
-    SetCurrVolume(8, level);
-    if (mDJSpeech != 0 && mRadioModeID != kRADIOMODE_MOUNTAIN) {
-        SetCurrVolume(2, level);
+    float volume = Volume2Float(setting);
+    SetCurrVolume(keVolumeControl_Music, volume);
+    SetCurrVolume(keVolumeControl_Ambient, volume);
+    if (mDJSpeech && mRadioModeID != kRADIOMODE_MOUNTAIN) {
+        SetCurrVolume(keVolumeControl_DJ, volume);
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetSFXVolume);
 #ifdef SKIP_ASM
-/**
- * Applies the sound-effect volume setting (0..11) to the SFX, PA, Board and Collision controls.
- *
- * Sets controls 5, 3, 6 and 7 to Volume2Float()'s level, and with mArcadeSFX set also 9 and 10 (ArcadeSFX,
- * ArcadeSpeech).
- *
- * @param setting  the sound-effect volume setting, 0..11
- */
 void cSSXAudio::SetSFXVolume(int setting)
 {
-    float level = Volume2Float(setting);
-    SetCurrVolume(5, level);
-    SetCurrVolume(3, level);
-    SetCurrVolume(6, level);
-    SetCurrVolume(7, level);
-    if (mArcadeSFX != 0) {
-        SetCurrVolume(9, level);
-        SetCurrVolume(10, level);
+    float volume = Volume2Float(setting);
+    SetCurrVolume(keVolumeControl_SFX, volume);
+    SetCurrVolume(keVolumeControl_PA, volume);
+    SetCurrVolume(keVolumeControl_Board, volume);
+    SetCurrVolume(keVolumeControl_Collision, volume);
+    if (mArcadeSFX) {
+        SetCurrVolume(keVolumeControl_ArcadeSFX, volume);
+        SetCurrVolume(keVolumeControl_ArcadeSpeech, volume);
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ApplySpeechVolume);
 #ifdef SKIP_ASM
-/**
- * Applies the character speech volume setting (0..11) to control 4 (Character).
- *
- * @param setting  the character speech volume setting, 0..11
- */
 void cSSXAudio::ApplySpeechVolume(int setting)
 {
-    SetCurrVolume(4, Volume2Float(setting));
+    SetCurrVolume(keVolumeControl_Character, Volume2Float(setting));
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetDJSpeech);
 #ifdef SKIP_ASM
-extern "C" float cSSXAudio_GetCurrSetVolume(cSSXAudio* self, int a1);
-
-/**
- * Turns the DJ speech on or off.
- *
- * When @p on is set and the radio mode mRadioModeID is neither kRADIOMODE_MOUNTAIN nor kRADIOMODE_PLAYLIST, volume
- * control 2 (DJ) is set to its user level (cSSXAudio_GetCurrSetVolume(self, 1), i.e. control 1's level) and mDJSpeech
- * becomes 1; otherwise control 2 is set to 0 and mDJSpeech cleared.
- *
- * @param on  nonzero to enable the DJ speech (On Tour bOn)
- */
+// The DJ belongs to the radio: silent with the mountain's ambience and the player's own playlist.
 void cSSXAudio::SetDJSpeech(int on)
 {
-    if (on != 0 && mRadioModeID != kRADIOMODE_MOUNTAIN && mRadioModeID != kRADIOMODE_PLAYLIST) {
-        SetCurrVolume(2, GetCurrSetVolume(keVolumeControl_Music));
+    if (on && mRadioModeID != kRADIOMODE_MOUNTAIN && mRadioModeID != kRADIOMODE_PLAYLIST) {
+        SetCurrVolume(keVolumeControl_DJ, GetCurrSetVolume(keVolumeControl_Music));
         mDJSpeech = 1;
     } else {
-        SetCurrVolume(2, 0.0f);
+        SetCurrVolume(keVolumeControl_DJ, 0.0f);
         mDJSpeech = 0;
     }
 }
@@ -1696,21 +945,14 @@ void cSSXAudio::SetDJSpeech(int on)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetArcadeSFX);
 #ifdef SKIP_ASM
-/**
- * Turns the arcade sound effects and speech on or off: controls 9 and 10 get the SFX level (control 5) or 0.
- *
- * Records @p on in mArcadeSFX. cSSXAudio_SetPreset calls it for every preset (on for presets 0..3, off for 4 and 5).
- *
- * @param on  nonzero to enable the arcade sounds
- */
 void cSSXAudio::SetArcadeSFX(int on)
 {
-    if (on != 0) {
-        SetCurrVolume(9, GetCurrSetVolume(keVolumeControl_SFX));
-        SetCurrVolume(10, GetCurrSetVolume(keVolumeControl_SFX));
+    if (on) {
+        SetCurrVolume(keVolumeControl_ArcadeSFX, GetCurrSetVolume(keVolumeControl_SFX));
+        SetCurrVolume(keVolumeControl_ArcadeSpeech, GetCurrSetVolume(keVolumeControl_SFX));
     } else {
-        SetCurrVolume(9, 0.0f);
-        SetCurrVolume(10, 0.0f);
+        SetCurrVolume(keVolumeControl_ArcadeSFX, 0.0f);
+        SetCurrVolume(keVolumeControl_ArcadeSpeech, 0.0f);
     }
     mArcadeSFX = on;
 }
@@ -1719,11 +961,6 @@ void cSSXAudio::SetArcadeSFX(int on)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetMusicVolumeSetting);
 #ifdef SKIP_ASM
-/**
- * Returns the music volume setting 0..11: the set level of control 1 (Music) times 11, truncated.
- *
- * @return the setting
- */
 int cSSXAudio::GetMusicVolumeSetting()
 {
     return (int)(GetCurrSetVolume(keVolumeControl_Music) * 11.0f);
@@ -1733,11 +970,6 @@ int cSSXAudio::GetMusicVolumeSetting()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetSFXVolume);
 #ifdef SKIP_ASM
-/**
- * Returns the sound-effect volume setting 0..11: the set level of control 5 (SFX) times 11, truncated.
- *
- * @return the setting
- */
 int cSSXAudio::GetSFXVolume()
 {
     return (int)(GetCurrSetVolume(keVolumeControl_SFX) * 11.0f);
@@ -1747,11 +979,6 @@ int cSSXAudio::GetSFXVolume()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetSpeechVolumeSetting);
 #ifdef SKIP_ASM
-/**
- * Returns the character speech volume setting 0..11: the set level of control 4 (Character) times 11, truncated.
- *
- * @return the setting
- */
 int cSSXAudio::GetSpeechVolumeSetting()
 {
     return (int)(GetCurrSetVolume(keVolumeControl_Character) * 11.0f);
@@ -1761,96 +988,85 @@ int cSSXAudio::GetSpeechVolumeSetting()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetCurrVolume);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void SNDmastervol(signed char vol);
-
-
-
-/**
- * Sets one volume control's level and applies it.
- *
- * @p volume is clamped to 0..1 and stored as the control's user level; its base level is the level itself for control 0 and
- * the level times a per-control constant (gSFXScaling .. gArcadeSpeechScaling) for the others. The gain is base * the control's
- * volume (+0x6394) and the output gain * the current factor (+0x63E4). Control 0 then sets the library master volume
- * (SNDmastervol, out * 127), control 1 updates the music monitor (cMusicSys_UpdateSong) and control 4 rescales the ten mix
- * levels at +0x636C. Quirk: control 1 calls cMusicSys_UpdateSong twice, the first time before the new gain is computed.
- *
- * @param self_  the audio system (this)
- * @param ch     the volume control (On Tour eVolumeControl volumeControl)
- * @param volume      the new level, 0..1 (On Tour v)
- */
-void cSSXAudio::SetCurrVolume(int ch, float volume)
+// Each character's voice has a level of its own on top of the Character control's.
+static inline void ApplyCharacterVolumes(cSSXAudio* audio, const float& volume)
 {
-    cSSXAudio* self = this;
+    audio->mCharacterVolume[0] = volume * gMobyScaling;
+    audio->mCharacterVolume[1] = volume * gKaoriScaling;
+    audio->mCharacterVolume[2] = volume * gAerielScaling;
+    audio->mCharacterVolume[3] = volume * gMacScaling;
+    audio->mCharacterVolume[4] = volume * gZoeScaling;
+    audio->mCharacterVolume[5] = volume * gGrommetScaling;
+    audio->mCharacterVolume[6] = volume * gEliseScaling;
+    audio->mCharacterVolume[7] = volume * gRocoScaling;
+    audio->mCharacterVolume[8] = volume * gPsymonScaling;
+    audio->mCharacterVolume[9] = volume * gDeiterScaling;
+}
+
+// Sets a volume control, 0 to 1. What a sound hears (appliedVolume) is that times the control's scale in the balance
+// of the game (InitSoundLevels), the ducking and the mix.
+void cSSXAudio::SetCurrVolume(int control, float volume)
+{
     volume = MaxOf(MinOf(volume, 1.0f), 0.0f);
-    tSoundVolume* currVolume = &((&self->mSoundVolume[0]))[ch];
-    switch (ch) {
+    tSoundVolume* sound = &mSoundVolume[control];
+    switch (control) {
     case keVolumeControl_Master:
-        currVolume->setVolume = volume;
-        currVolume->curVolume = volume;
+        sound->setVolume = volume;
+        sound->curVolume = volume;
         break;
     case keVolumeControl_Music:
-        currVolume->setVolume = volume;
-        currVolume->curVolume = volume * gMusicScaling;
+        sound->setVolume = volume;
+        sound->curVolume = volume * gMusicScaling;
         UpdateSong();
         break;
     case keVolumeControl_DJ:
-        currVolume->setVolume = volume;
-        currVolume->curVolume = volume * gDJSpchScaling;
+        sound->setVolume = volume;
+        sound->curVolume = volume * gDJSpchScaling;
         break;
     case keVolumeControl_PA:
-        currVolume->setVolume = volume;
-        currVolume->curVolume = volume * gPASpchScaling;
+        sound->setVolume = volume;
+        sound->curVolume = volume * gPASpchScaling;
         break;
     case keVolumeControl_Character:
-        currVolume->setVolume = volume;
-        currVolume->curVolume = volume * gCharSpchScaling;
+        sound->setVolume = volume;
+        sound->curVolume = volume * gCharSpchScaling;
         break;
     case keVolumeControl_SFX:
-        currVolume->setVolume = volume;
-        currVolume->curVolume = volume * gSFXScaling;
+        sound->setVolume = volume;
+        sound->curVolume = volume * gSFXScaling;
         break;
     case keVolumeControl_Board:
-        currVolume->setVolume = volume;
-        currVolume->curVolume = volume * gBoardScaling;
+        sound->setVolume = volume;
+        sound->curVolume = volume * gBoardScaling;
         break;
     case keVolumeControl_Collision:
-        currVolume->setVolume = volume;
-        currVolume->curVolume = volume * gCollisionScaling;
+        sound->setVolume = volume;
+        sound->curVolume = volume * gCollisionScaling;
         break;
     case keVolumeControl_Ambient:
-        currVolume->setVolume = volume;
-        currVolume->curVolume = volume * gAmbientScaling;
+        sound->setVolume = volume;
+        sound->curVolume = volume * gAmbientScaling;
         break;
     case keVolumeControl_ArcadeSFX:
-        currVolume->setVolume = volume;
-        currVolume->curVolume = volume * gArcadeSFXScaling;
+        sound->setVolume = volume;
+        sound->curVolume = volume * gArcadeSFXScaling;
         break;
     case keVolumeControl_ArcadeSpeech:
-        currVolume->setVolume = volume;
-        currVolume->curVolume = volume * gArcadeSpeechScaling;
+        sound->setVolume = volume;
+        sound->curVolume = volume * gArcadeSpeechScaling;
         break;
     }
-    currVolume->duckedVolume = currVolume->curVolume * self->mDuckLevel[ch];
-    currVolume->appliedVolume = currVolume->duckedVolume * self->mMixLevel[ch];
-    switch (ch) {
+    sound->duckedVolume = sound->curVolume * mDuckLevel[control];
+    sound->appliedVolume = sound->duckedVolume * mMixLevel[control];
+    switch (control) {
     case keVolumeControl_Master:
-        SNDmastervol((int)(currVolume->appliedVolume * 127.0f));
+        SNDmastervol((signed char)(int)(sound->appliedVolume * 127.0f));
         break;
     case keVolumeControl_Music:
         UpdateSong();
         break;
     case keVolumeControl_Character:
-        self->mCharacterVolume[0] = currVolume->appliedVolume * gMobyScaling;
-        self->mCharacterVolume[1] = currVolume->appliedVolume * gKaoriScaling;
-        self->mCharacterVolume[2] = currVolume->appliedVolume * gAerielScaling;
-        self->mCharacterVolume[3] = currVolume->appliedVolume * gMacScaling;
-        self->mCharacterVolume[4] = currVolume->appliedVolume * gZoeScaling;
-        self->mCharacterVolume[5] = currVolume->appliedVolume * gGrommetScaling;
-        self->mCharacterVolume[6] = currVolume->appliedVolume * gEliseScaling;
-        self->mCharacterVolume[7] = currVolume->appliedVolume * gRocoScaling;
-        self->mCharacterVolume[8] = currVolume->appliedVolume * gPsymonScaling;
-        self->mCharacterVolume[9] = currVolume->appliedVolume * gDeiterScaling;
+        ApplyCharacterVolumes(this, sound->appliedVolume);
         break;
     }
 }
@@ -1859,173 +1075,118 @@ void cSSXAudio::SetCurrVolume(int ch, float volume)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrSetVolume);
 #ifdef SKIP_ASM
-/**
- * Returns the set level of a volume control (mSoundVolume[i].setVolume).
- *
- * @param volumeIndex  the volume control (eVolumeControl)
- * @return the level, 0.0..1.0
- */
-float cSSXAudio::GetCurrSetVolume(eVolumeControl volumeIndex)
+float cSSXAudio::GetCurrSetVolume(eVolumeControl control)
 {
-    cSSXAudio* audio = (cSSXAudio*)this;
-    return audio->mSoundVolume[volumeIndex].setVolume;
+    return mSoundVolume[control].setVolume;
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrAppliedVolume);
 #ifdef SKIP_ASM
-/**
- * Returns the applied level of a volume control, or a character's own level for keVolumeControl_Character.
- *
- * keVolumeControl_Character with a character below 10 reads mCharacterVolume[charIndex]; others read
- * mSoundVolume[i].appliedVolume.
- *
- * @param volumeIndex  the volume control (eVolumeControl)
- * @param charIndex  the character for keVolumeControl_Character
- * @return the level
- */
-float cSSXAudio::GetCurrAppliedVolume(int volumeIndex, int charIndex)
+float cSSXAudio::GetCurrAppliedVolume(int control, int character)
 {
-    if (volumeIndex != keVolumeControl_Character || charIndex >= 10) {
-        return mSoundVolume[volumeIndex].appliedVolume;
+    if (control != keVolumeControl_Character || character >= 10) {
+        return mSoundVolume[control].appliedVolume;
     }
-    return mCharacterVolume[charIndex];
+    return mCharacterVolume[character];
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrAppliedVolumePtr);
 #ifdef SKIP_ASM
-/**
- * Returns a pointer to the applied level of a volume control, or to a character's own level for
- * keVolumeControl_Character.
- *
- * Same choice as cSSXAudio_GetCurrAppliedVolume. The sound calls pass it as the voice's volume control (mVolControl).
- *
- * @param volumeIndex  the volume control (eVolumeControl)
- * @param charIndex  the character for keVolumeControl_Character
- * @return a pointer to the level (float)
- */
-float* cSSXAudio::GetCurrAppliedVolumePtr(int volumeIndex, int charIndex)
+float* cSSXAudio::GetCurrAppliedVolumePtr(int control, int character)
 {
-    if (volumeIndex != keVolumeControl_Character || charIndex >= 10) {
-        return &mSoundVolume[volumeIndex].appliedVolume;
+    if (control != keVolumeControl_Character || character >= 10) {
+        return &mSoundVolume[control].appliedVolume;
     }
-    return &mCharacterVolume[charIndex];
+    return &mCharacterVolume[character];
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrSetVolumePtr);
 #ifdef SKIP_ASM
-/**
- * Returns a pointer to the set level of a volume control (&mSoundVolume[idx].setVolume).
- *
- * @param idx  the volume control (eVolumeControl)
- * @return a pointer to the level
- */
-float* cSSXAudio::GetCurrSetVolumePtr(int idx)
+float* cSSXAudio::GetCurrSetVolumePtr(int control)
 {
-    return &mSoundVolume[idx].setVolume;
+    return &mSoundVolume[control].setVolume;
 }
 #endif
+
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_IncCurrVolume);
 #ifdef SKIP_ASM
-/**
- * Raises one volume control by one step (1/11) through SetCurrVolume (cSSXAudio_SetCurrVolume).
- *
- * @param idx  the volume control (On Tour eVolumeControl: 0 master, 1 music, 2 DJ, 3 PA, 4 character, 5 SFX,
- *             ...)
- */
-void cSSXAudio::IncCurrVolume(int idx)
+void cSSXAudio::IncCurrVolume(int control)
 {
-    SetCurrVolume(idx, mSoundVolume[idx].setVolume + 1.0f / 11.0f);
+    SetCurrVolume(control, mSoundVolume[control].setVolume + 1.0f / 11.0f);
 }
 #endif
+
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DecCurrVolume);
 #ifdef SKIP_ASM
-/**
- * Lowers one volume control by one step (1/11) through SetCurrVolume (cSSXAudio_SetCurrVolume).
- *
- * @param idx  the volume control (On Tour eVolumeControl: 0 master, 1 music, 2 DJ, 3 PA, 4 character, 5 SFX,
- *             ...)
- */
-void cSSXAudio::DecCurrVolume(int idx)
+void cSSXAudio::DecCurrVolume(int control)
 {
-    SetCurrVolume(idx, mSoundVolume[idx].setVolume - 1.0f / 11.0f);
+    SetCurrVolume(control, mSoundVolume[control].setVolume - 1.0f / 11.0f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DuckVolume);
 #ifdef SKIP_ASM
-// Ducks volume control j to level v: mDuckLevel[j] = v, then its ducked and applied volumes.
-static inline void duckVolumeSet(cSSXAudio* self, int j, float v)
+static inline void DuckControl(cSSXAudio* audio, int control, float level)
 {
-    self->mDuckLevel[j] = v;
-    self->mSoundVolume[j].duckedVolume = self->mSoundVolume[j].curVolume * v;
-    self->mSoundVolume[j].appliedVolume = self->mSoundVolume[j].duckedVolume * self->mMixLevel[j];
+    audio->mDuckLevel[control] = level;
+    audio->mSoundVolume[control].duckedVolume = audio->mSoundVolume[control].curVolume * level;
+    audio->mSoundVolume[control].appliedVolume = audio->mSoundVolume[control].duckedVolume * audio->mMixLevel[control];
 }
 
-/**
- * Ducks a set of volume controls to a level, at once or over a time.
- *
- * Mask bits pick the controls: 1 music, 2 SFX, 4 character, 8 DJ, 0x10 ambient, 0x20 board, 0x40 collision,
- * 0x80 PA, 0x100 arcade SFX and 0x200 arcade speech. Setting the character control also refreshes the ten
- * per-character mix values. With a nonzero @p time the duck fades per frame (UpdateDuck) from the current
- * level instead.
- *
- * @param mask   which volume controls to duck (On Tour duck)
- * @param finalLevel      the duck level to reach (On Tour finalLevel)
- * @param time   fade time in seconds; 0 applies the level at once
- */
-void cSSXAudio::DuckVolume(unsigned int mask, float finalLevel, float time)
+// Turns some controls (eDuckControls) down to a level, at once or in `time` seconds.
+void cSSXAudio::DuckVolume(unsigned int controls, float finalLevel, float time)
 {
-    if (PC_HOOK_HANDLED(audio_duck, this, mask, finalLevel)) // PC: an online catch-up's hold (pc/net/netglue.cpp)
+    if (PC_HOOK_HANDLED(audio_duck, this, controls, finalLevel)) { // PC: an online catch-up's hold (pc/net/netglue.cpp)
         return;
+    }
     if (time == 0.0f) {
-        if (mask & 1)
-            duckVolumeSet(this, 1, finalLevel);
-        if (mask & 2)
-            duckVolumeSet(this, 5, finalLevel);
-        if (mask & 4) {
-            duckVolumeSet(this, 4, finalLevel);
-            float level = mSoundVolume[4].appliedVolume;
-            cSSXAudio* mixOut = this;
-            mixOut->mCharacterVolume[0] = level * gMobyScaling;
-            mixOut->mCharacterVolume[1] = level * gKaoriScaling;
-            mixOut->mCharacterVolume[2] = level * gAerielScaling;
-            mixOut->mCharacterVolume[3] = level * gMacScaling;
-            mixOut->mCharacterVolume[4] = level * gZoeScaling;
-            mixOut->mCharacterVolume[5] = level * gGrommetScaling;
-            mixOut->mCharacterVolume[6] = level * gEliseScaling;
-            mixOut->mCharacterVolume[7] = level * gRocoScaling;
-            mixOut->mCharacterVolume[8] = level * gPsymonScaling;
-            mixOut->mCharacterVolume[9] = level * gDeiterScaling;
+        if (controls & kDuck_Music) {
+            DuckControl(this, keVolumeControl_Music, finalLevel);
         }
-        if (mask & 8)
-            duckVolumeSet(this, 2, finalLevel);
-        if (mask & 0x80)
-            duckVolumeSet(this, 3, finalLevel);
-        if (mask & 0x20)
-            duckVolumeSet(this, 6, finalLevel);
-        if (mask & 0x40)
-            duckVolumeSet(this, 7, finalLevel);
-        if (mask & 0x10)
-            duckVolumeSet(this, 8, finalLevel);
-        if (mask & 0x100)
-            duckVolumeSet(this, 9, finalLevel);
-        if (mask & 0x200)
-            duckVolumeSet(this, 10, finalLevel);
+        if (controls & kDuck_SFX) {
+            DuckControl(this, keVolumeControl_SFX, finalLevel);
+        }
+        if (controls & kDuck_Character) {
+            DuckControl(this, keVolumeControl_Character, finalLevel);
+            ApplyCharacterVolumes(this, mSoundVolume[keVolumeControl_Character].appliedVolume);
+        }
+        if (controls & kDuck_DJ) {
+            DuckControl(this, keVolumeControl_DJ, finalLevel);
+        }
+        if (controls & kDuck_PA) {
+            DuckControl(this, keVolumeControl_PA, finalLevel);
+        }
+        if (controls & kDuck_Board) {
+            DuckControl(this, keVolumeControl_Board, finalLevel);
+        }
+        if (controls & kDuck_Collision) {
+            DuckControl(this, keVolumeControl_Collision, finalLevel);
+        }
+        if (controls & kDuck_Ambient) {
+            DuckControl(this, keVolumeControl_Ambient, finalLevel);
+        }
+        if (controls & kDuck_ArcadeSFX) {
+            DuckControl(this, keVolumeControl_ArcadeSFX, finalLevel);
+        }
+        if (controls & kDuck_ArcadeSpeech) {
+            DuckControl(this, keVolumeControl_ArcadeSpeech, finalLevel);
+        }
     } else {
-        mCurDuck = mask;
+        mCurDuck = controls;
         mDuckFinalValue = finalLevel;
         mDuckStep = (finalLevel - mDuckCurValue) / time * (1.0f / 60.0f);
-        if (mDuckStep != 0.0f)
+        if (mDuckStep != 0.0f) {
             mDucking = 1;
+        }
     }
 }
 #endif
@@ -2033,19 +1194,6 @@ void cSSXAudio::DuckVolume(unsigned int mask, float finalLevel, float time)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UpdateDuck);
 #ifdef SKIP_ASM
-// Ducks volume control j to level v: mDuckLevel[j] = v, then its ducked and applied volumes.
-static inline void updateDuckSet(cSSXAudio* self, int j, float v)
-{
-    self->mDuckLevel[j] = v;
-    self->mSoundVolume[j].duckedVolume = self->mSoundVolume[j].curVolume * v;
-    self->mSoundVolume[j].appliedVolume = self->mSoundVolume[j].duckedVolume * self->mMixLevel[j];
-}
-
-/**
- * Advances a duck fade by one frame and applies the current duck level to the controls being ducked.
- *
- * The level stops at its target, which ends the fade. The controls are those of the DuckVolume mask.
- */
 void cSSXAudio::UpdateDuck()
 {
     if (mDucking) {
@@ -2059,68 +1207,55 @@ void cSSXAudio::UpdateDuck()
             mDuckCurValue = mDuckFinalValue;
             mDucking = 0;
         }
-        if (mCurDuck & 1)
-            updateDuckSet(this, 1, mDuckCurValue);
-        if (mCurDuck & 2)
-            updateDuckSet(this, 5, mDuckCurValue);
-        if (mCurDuck & 4) {
-            updateDuckSet(this, 4, mDuckCurValue);
-            float level = mSoundVolume[4].appliedVolume;
-            cSSXAudio* mixOut = this;
-            mixOut->mCharacterVolume[0] = level * gMobyScaling;
-            mixOut->mCharacterVolume[1] = level * gKaoriScaling;
-            mixOut->mCharacterVolume[2] = level * gAerielScaling;
-            mixOut->mCharacterVolume[3] = level * gMacScaling;
-            mixOut->mCharacterVolume[4] = level * gZoeScaling;
-            mixOut->mCharacterVolume[5] = level * gGrommetScaling;
-            mixOut->mCharacterVolume[6] = level * gEliseScaling;
-            mixOut->mCharacterVolume[7] = level * gRocoScaling;
-            mixOut->mCharacterVolume[8] = level * gPsymonScaling;
-            mixOut->mCharacterVolume[9] = level * gDeiterScaling;
+        if (mCurDuck & kDuck_Music) {
+            DuckControl(this, keVolumeControl_Music, mDuckCurValue);
         }
-        if (mCurDuck & 8)
-            updateDuckSet(this, 2, mDuckCurValue);
-        if (mCurDuck & 0x80)
-            updateDuckSet(this, 3, mDuckCurValue);
-        if (mCurDuck & 0x20)
-            updateDuckSet(this, 6, mDuckCurValue);
-        if (mCurDuck & 0x40)
-            updateDuckSet(this, 7, mDuckCurValue);
-        if (mCurDuck & 0x10)
-            updateDuckSet(this, 8, mDuckCurValue);
-        if (mCurDuck & 0x100)
-            updateDuckSet(this, 9, mDuckCurValue);
-        if (mCurDuck & 0x200)
-            updateDuckSet(this, 10, mDuckCurValue);
+        if (mCurDuck & kDuck_SFX) {
+            DuckControl(this, keVolumeControl_SFX, mDuckCurValue);
+        }
+        if (mCurDuck & kDuck_Character) {
+            DuckControl(this, keVolumeControl_Character, mDuckCurValue);
+            ApplyCharacterVolumes(this, mSoundVolume[keVolumeControl_Character].appliedVolume);
+        }
+        if (mCurDuck & kDuck_DJ) {
+            DuckControl(this, keVolumeControl_DJ, mDuckCurValue);
+        }
+        if (mCurDuck & kDuck_PA) {
+            DuckControl(this, keVolumeControl_PA, mDuckCurValue);
+        }
+        if (mCurDuck & kDuck_Board) {
+            DuckControl(this, keVolumeControl_Board, mDuckCurValue);
+        }
+        if (mCurDuck & kDuck_Collision) {
+            DuckControl(this, keVolumeControl_Collision, mDuckCurValue);
+        }
+        if (mCurDuck & kDuck_Ambient) {
+            DuckControl(this, keVolumeControl_Ambient, mDuckCurValue);
+        }
+        if (mCurDuck & kDuck_ArcadeSFX) {
+            DuckControl(this, keVolumeControl_ArcadeSFX, mDuckCurValue);
+        }
+        if (mCurDuck & kDuck_ArcadeSpeech) {
+            DuckControl(this, keVolumeControl_ArcadeSpeech, mDuckCurValue);
+        }
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DuckToStream);
 #ifdef SKIP_ASM
-/**
- * Ducks the other sounds while a stream plays, or with kNoDuckStream restores them.
- *
- * kNoDuckStream while ducked (mStreamIsDucked): un-ducks the controls of mDuckStream (cSSXAudio_DuckVolume with the
- * mask StreamToDuckVolumeControl, level 1.0 over @p fadeTime), then mDuckScale = @p duckLevel, mDuckStream =
- * kNoDuckStream, mStreamIsDucked = 0. Another stream while not ducked: ducks that stream's controls to @p duckLevel
- * over @p fadeTime and records it (mDuckStream, mStreamIsDucked 1, mDuckScale, mDuckedStreamHasStarted 0).
- *
- * @param duckStream  the stream that ducks the others, or kNoDuckStream to restore
- * @param fadeTime  the fade time
- * @param duckLevel  the ducked level
- */
+// Turns the other sounds down for as long as a stream plays (Update watches it), or with kNoDuckStream up again.
 void cSSXAudio::DuckToStream(int duckStream, float fadeTime, float duckLevel)
 {
     if (duckStream == kNoDuckStream) {
-        if (mStreamIsDucked != 0) {
+        if (mStreamIsDucked) {
             DuckVolume(StreamToDuckVolumeControl(mDuckStream), 1.0f, fadeTime);
             mDuckScale = duckLevel;
             mDuckStream = duckStream;
             mStreamIsDucked = 0;
         }
-    } else if (mStreamIsDucked == 0) {
+    } else if (!mStreamIsDucked) {
         DuckVolume(StreamToDuckVolumeControl(duckStream), duckLevel, fadeTime);
         mDuckStream = duckStream;
         mStreamIsDucked = 1;
@@ -2133,32 +1268,13 @@ void cSSXAudio::DuckToStream(int duckStream, float fadeTime, float duckLevel)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_LoadMixes);
 #ifdef SKIP_ASM
-// PORT: FileParser::FileParser returns a value (the unit declares it void); bound by asm label.
-extern "C" int FileParser_AssignInt(void* self, const char* key, int* out);
-
-struct sIniParser7FC8 {
-    int f0;
-    char* start;    // 0x4
-    char* cur;      // 0x8
-    char pad[0x810 - 0xC];
-};
-
-
-
-/**
- * Loads up to 25 audio mixes from "data/config/mix.inf".
- *
- * Every mix first gets 100 for each of its nine volumes and a time of 0. Then each section of the file fills
- * the next mix from its MUSIC, DJ, PA, CHARACTER, BOARD, COLLISION, AMBIENT, ARCADESFX and ARCADESPEECH values;
- * TIME is given in milliseconds and stored in seconds. The number of mixes read goes into the count.
- */
+// Reads the mixes, one a section: the controls' levels in percent and the time a change takes in milliseconds.
 void cSSXAudio::LoadMixes()
 {
-    sIniParser7FC8 parser;
-    int val;
     mNumAudioMixes = 0;
-    FileParser_FileParser_r(&parser, kpAudioMixFilename, 0x100);
-    parser.cur = parser.start;
+    FileParser parser(kpAudioMixFilename, 0x100);
+    int value;
+    parser.Reset();
     for (int i = 0; i < 25; i++) {
         mAudioMixes[i].musicLevel = 100;
         mAudioMixes[i].djLevel = 100;
@@ -2171,144 +1287,118 @@ void cSSXAudio::LoadMixes()
         mAudioMixes[i].arcadeSpeechLevel = 100;
         mAudioMixes[i].time = 0.0f;
     }
-    while (mNumAudioMixes < 25 && FileParser_FindNextSection(&parser) != 0) {
-        while (FileParser_IsEOF(&parser) == 0) {
-            char* key = FileParser_GetName(&parser);
+    while (mNumAudioMixes < 25 && parser.FindNextSection() != 0) {
+        while (!parser.IsEOF()) {
+            char* key = parser.GetName();
             if (strcasecmp(key, "MUSIC") == 0) {
-                FileParser_AssignInt(&parser, "MUSIC", &val);
-                mAudioMixes[mNumAudioMixes].musicLevel = val;
+                parser.AssignInt("MUSIC", &value);
+                mAudioMixes[mNumAudioMixes].musicLevel = value;
             } else if (strcasecmp(key, "DJ") == 0) {
-                FileParser_AssignInt(&parser, "DJ", &val);
-                mAudioMixes[mNumAudioMixes].djLevel = val;
+                parser.AssignInt("DJ", &value);
+                mAudioMixes[mNumAudioMixes].djLevel = value;
             } else if (strcasecmp(key, "PA") == 0) {
-                FileParser_AssignInt(&parser, "PA", &val);
-                mAudioMixes[mNumAudioMixes].paLevel = val;
+                parser.AssignInt("PA", &value);
+                mAudioMixes[mNumAudioMixes].paLevel = value;
             } else if (strcasecmp(key, "CHARACTER") == 0) {
-                FileParser_AssignInt(&parser, "CHARACTER", &val);
-                mAudioMixes[mNumAudioMixes].characterLevel = val;
+                parser.AssignInt("CHARACTER", &value);
+                mAudioMixes[mNumAudioMixes].characterLevel = value;
             } else if (strcasecmp(key, "BOARD") == 0) {
-                FileParser_AssignInt(&parser, "BOARD", &val);
-                mAudioMixes[mNumAudioMixes].boardLevel = val;
+                parser.AssignInt("BOARD", &value);
+                mAudioMixes[mNumAudioMixes].boardLevel = value;
             } else if (strcasecmp(key, "COLLISION") == 0) {
-                FileParser_AssignInt(&parser, "COLLISION", &val);
-                mAudioMixes[mNumAudioMixes].collisionLevel = val;
+                parser.AssignInt("COLLISION", &value);
+                mAudioMixes[mNumAudioMixes].collisionLevel = value;
             } else if (strcasecmp(key, "AMBIENT") == 0) {
-                FileParser_AssignInt(&parser, "AMBIENT", &val);
-                mAudioMixes[mNumAudioMixes].ambientLevel = val;
+                parser.AssignInt("AMBIENT", &value);
+                mAudioMixes[mNumAudioMixes].ambientLevel = value;
             } else if (strcasecmp(key, "ARCADESFX") == 0) {
-                FileParser_AssignInt(&parser, "ARCADESFX", &val);
-                mAudioMixes[mNumAudioMixes].arcadeSFXLevel = val;
+                parser.AssignInt("ARCADESFX", &value);
+                mAudioMixes[mNumAudioMixes].arcadeSFXLevel = value;
             } else if (strcasecmp(key, "ARCADESPEECH") == 0) {
-                FileParser_AssignInt(&parser, "ARCADESPEECH", &val);
-                mAudioMixes[mNumAudioMixes].arcadeSpeechLevel = val;
+                parser.AssignInt("ARCADESPEECH", &value);
+                mAudioMixes[mNumAudioMixes].arcadeSpeechLevel = value;
             } else if (strcasecmp(key, "TIME") == 0) {
-                FileParser_AssignInt(&parser, "TIME", &val);
-                mAudioMixes[mNumAudioMixes].time = (float)val * 0.001f;
+                parser.AssignInt("TIME", &value);
+                mAudioMixes[mNumAudioMixes].time = (float)value * 0.001f;
             }
         }
         mNumAudioMixes++;
     }
-    _$_10FileParser(&parser, 2);
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_MixIntToFloat);
 #ifdef SKIP_ASM
-/**
- * Converts a mix value to a level: a percentage (0.01 * value), or for a negative value the current level of the mix
- * control (its final mix value while a mix is fading, else mMixLevel).
- *
- * @param i  the mix control
- * @param pct  the mix value (percent), or negative to keep the control's level
- * @return the level
- */
-float cSSXAudio::MixIntToFloat(int i, int pct)
+// A negative level leaves the control where it is, or is going.
+float cSSXAudio::MixIntToFloat(int control, int percent)
 {
-    if (pct >= 0) {
-        return pct * 0.01f;
+    if (percent >= 0) {
+        return percent * 0.01f;
     }
-    if (mMixing != 0) {
-        return mMixFinalValue[i];
+    if (mMixing) {
+        return mMixFinalValue[control];
     }
-    return mMixLevel[i];
+    return mMixLevel[control];
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_MixVolume);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_ChangeMixFinalAndStepValues(cSSXAudio* self, int i, float target, float time, bool smooth);
-
-/**
- * Switches to one of the audio mix presets, at once or with a fade.
- *
- * Ignored when the preset is already current; a negative id counts as 0. The preset's levels for controls 1-4
- * and 6-10 go through MixIntToFloat (cSSXAudio_MixIntToFloat); SFX (5) is not part of a mix. A preset time of 0 applies
- * them at once, otherwise each control fades to its level (ChangeMixFinalAndStepValues, cSSXAudio_ChangeMixFinalAndStepValues).
- *
- * @param id     the mix preset, 0-24 (On Tour Parm)
- */
-void cSSXAudio::MixVolume(int id)
+// Changes to another mix. The SFX control is not part of one.
+void cSSXAudio::MixVolume(int mix)
 {
-    if (id < 0) {
-        id = 0;
+    if (mix < 0) {
+        mix = 0;
     }
-    if (id == mLastMix) {
+    if (mix == mLastMix) {
         return;
     }
-    mLastMix = id;
-    float musicVol = MixIntToFloat(1, mAudioMixes[id].musicLevel);
-    float djVol = MixIntToFloat(2, mAudioMixes[id].djLevel);
-    float paVol = MixIntToFloat(3, mAudioMixes[id].paLevel);
-    float characterVol = MixIntToFloat(4, mAudioMixes[id].characterLevel);
-    float boardVol = MixIntToFloat(6, mAudioMixes[id].boardLevel);
-    float collisionVol = MixIntToFloat(7, mAudioMixes[id].collisionLevel);
-    float ambientVol = MixIntToFloat(8, mAudioMixes[id].ambientLevel);
-    float arcadeSfxVol = MixIntToFloat(9, mAudioMixes[id].arcadeSFXLevel);
-    float arcadeSpeechVol = MixIntToFloat(10, mAudioMixes[id].arcadeSpeechLevel);
-    float fadeTime = mAudioMixes[id].time;
-    if (fadeTime == 0.0f) {
-        mMixLevel[1] = musicVol;
-        mMixLevel[2] = djVol;
-        mMixLevel[3] = paVol;
-        mMixLevel[4] = characterVol;
-        mMixLevel[6] = boardVol;
-        mMixLevel[7] = collisionVol;
-        mMixLevel[8] = ambientVol;
-        mMixLevel[9] = arcadeSfxVol;
-        mMixLevel[10] = arcadeSpeechVol;
-        for (int k = 0; k < 11; k++) {
-            mSoundVolume[k].appliedVolume = mSoundVolume[k].duckedVolume * mMixLevel[k];
+    mLastMix = mix;
+    float musicLevel = MixIntToFloat(keVolumeControl_Music, mAudioMixes[mix].musicLevel);
+    float djLevel = MixIntToFloat(keVolumeControl_DJ, mAudioMixes[mix].djLevel);
+    float paLevel = MixIntToFloat(keVolumeControl_PA, mAudioMixes[mix].paLevel);
+    float characterLevel = MixIntToFloat(keVolumeControl_Character, mAudioMixes[mix].characterLevel);
+    float boardLevel = MixIntToFloat(keVolumeControl_Board, mAudioMixes[mix].boardLevel);
+    float collisionLevel = MixIntToFloat(keVolumeControl_Collision, mAudioMixes[mix].collisionLevel);
+    float ambientLevel = MixIntToFloat(keVolumeControl_Ambient, mAudioMixes[mix].ambientLevel);
+    float arcadeSFXLevel = MixIntToFloat(keVolumeControl_ArcadeSFX, mAudioMixes[mix].arcadeSFXLevel);
+    float arcadeSpeechLevel = MixIntToFloat(keVolumeControl_ArcadeSpeech, mAudioMixes[mix].arcadeSpeechLevel);
+    float time = mAudioMixes[mix].time;
+    if (time == 0.0f) {
+        mMixLevel[keVolumeControl_Music] = musicLevel;
+        mMixLevel[keVolumeControl_DJ] = djLevel;
+        mMixLevel[keVolumeControl_PA] = paLevel;
+        mMixLevel[keVolumeControl_Character] = characterLevel;
+        mMixLevel[keVolumeControl_Board] = boardLevel;
+        mMixLevel[keVolumeControl_Collision] = collisionLevel;
+        mMixLevel[keVolumeControl_Ambient] = ambientLevel;
+        mMixLevel[keVolumeControl_ArcadeSFX] = arcadeSFXLevel;
+        mMixLevel[keVolumeControl_ArcadeSpeech] = arcadeSpeechLevel;
+        for (int i = 0; i < keVolumeControl_Num; i++) {
+            mSoundVolume[i].appliedVolume = mSoundVolume[i].duckedVolume * mMixLevel[i];
         }
-        float characterOut = mSoundVolume[4].appliedVolume;
-        cSSXAudio* mixOut = this;
-        mixOut->mCharacterVolume[0] = characterOut * gMobyScaling;
-        mixOut->mCharacterVolume[1] = characterOut * gKaoriScaling;
-        mixOut->mCharacterVolume[2] = characterOut * gAerielScaling;
-        mixOut->mCharacterVolume[3] = characterOut * gMacScaling;
-        mixOut->mCharacterVolume[4] = characterOut * gZoeScaling;
-        mixOut->mCharacterVolume[5] = characterOut * gGrommetScaling;
-        mixOut->mCharacterVolume[6] = characterOut * gEliseScaling;
-        mixOut->mCharacterVolume[7] = characterOut * gRocoScaling;
-        mixOut->mCharacterVolume[8] = characterOut * gPsymonScaling;
-        mixOut->mCharacterVolume[9] = characterOut * gDeiterScaling;
+        ApplyCharacterVolumes(this, mSoundVolume[keVolumeControl_Character].appliedVolume);
     } else {
-        cSSXAudio* fader = this;
-        fader->ChangeMixFinalAndStepValues(1, musicVol, fadeTime, mAudioMixes[id].musicLevel != tAudioMix::kKeepLevel);
-        fader->ChangeMixFinalAndStepValues(2, djVol, fadeTime, mAudioMixes[id].djLevel != tAudioMix::kKeepLevel);
-        fader->ChangeMixFinalAndStepValues(3, paVol, fadeTime, mAudioMixes[id].paLevel != tAudioMix::kKeepLevel);
-        fader->ChangeMixFinalAndStepValues(4, characterVol, fadeTime,
-                                              mAudioMixes[id].characterLevel != tAudioMix::kKeepLevel);
-        fader->ChangeMixFinalAndStepValues(6, boardVol, fadeTime, mAudioMixes[id].boardLevel != tAudioMix::kKeepLevel);
-        fader->ChangeMixFinalAndStepValues(7, collisionVol, fadeTime,
-                                              mAudioMixes[id].collisionLevel != tAudioMix::kKeepLevel);
-        fader->ChangeMixFinalAndStepValues(8, ambientVol, fadeTime,
-                                              mAudioMixes[id].ambientLevel != tAudioMix::kKeepLevel);
-        fader->ChangeMixFinalAndStepValues(9, arcadeSfxVol, fadeTime,
-                                              mAudioMixes[id].arcadeSFXLevel != tAudioMix::kKeepLevel);
-        fader->ChangeMixFinalAndStepValues(10, arcadeSpeechVol,
-                                              fadeTime, mAudioMixes[id].arcadeSpeechLevel != tAudioMix::kKeepLevel);
+        ChangeMixFinalAndStepValues(keVolumeControl_Music, musicLevel, time,
+                                    mAudioMixes[mix].musicLevel != tAudioMix::kKeepLevel);
+        ChangeMixFinalAndStepValues(keVolumeControl_DJ, djLevel, time,
+                                    mAudioMixes[mix].djLevel != tAudioMix::kKeepLevel);
+        ChangeMixFinalAndStepValues(keVolumeControl_PA, paLevel, time,
+                                    mAudioMixes[mix].paLevel != tAudioMix::kKeepLevel);
+        ChangeMixFinalAndStepValues(keVolumeControl_Character, characterLevel, time,
+                                    mAudioMixes[mix].characterLevel != tAudioMix::kKeepLevel);
+        ChangeMixFinalAndStepValues(keVolumeControl_Board, boardLevel, time,
+                                    mAudioMixes[mix].boardLevel != tAudioMix::kKeepLevel);
+        ChangeMixFinalAndStepValues(keVolumeControl_Collision, collisionLevel, time,
+                                    mAudioMixes[mix].collisionLevel != tAudioMix::kKeepLevel);
+        ChangeMixFinalAndStepValues(keVolumeControl_Ambient, ambientLevel, time,
+                                    mAudioMixes[mix].ambientLevel != tAudioMix::kKeepLevel);
+        ChangeMixFinalAndStepValues(keVolumeControl_ArcadeSFX, arcadeSFXLevel, time,
+                                    mAudioMixes[mix].arcadeSFXLevel != tAudioMix::kKeepLevel);
+        ChangeMixFinalAndStepValues(keVolumeControl_ArcadeSpeech, arcadeSpeechLevel, time,
+                                    mAudioMixes[mix].arcadeSpeechLevel != tAudioMix::kKeepLevel);
         mMixing = 1;
     }
 }
@@ -2317,26 +1407,15 @@ void cSSXAudio::MixVolume(int id)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ChangeMixFinalAndStepValues);
 #ifdef SKIP_ASM
-/**
- * Sets a mix control's final value and, when asked, its per-frame step to reach it in a given time (at 60 fps).
- *
- * A target equal to the current level clears the step.
- *
- * @param i  the mix control
- * @param smooth  nonzero to compute the step
- * @param target  the final level
- * @param time  the fade time in seconds
- */
-void cSSXAudio::ChangeMixFinalAndStepValues(int i, float target, float time, bool smooth)
+void cSSXAudio::ChangeMixFinalAndStepValues(int control, float level, float time, bool changes)
 {
-    mMixFinalValue[i] = target;
-    float cur = mMixLevel[i];
-    if (target != cur) {
-        if (smooth != 0) {
-            mMixStep[i] = (target - cur) / time * (1.0f / 60.0f);
+    mMixFinalValue[control] = level;
+    if (level != mMixLevel[control]) {
+        if (changes) {
+            mMixStep[control] = (level - mMixLevel[control]) / time * (1.0f / 60.0f);
         }
     } else {
-        mMixStep[i] = 0.0f;
+        mMixStep[control] = 0.0f;
     }
 }
 #endif
@@ -2344,31 +1423,26 @@ void cSSXAudio::ChangeMixFinalAndStepValues(int i, float target, float time, boo
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UpdateMix);
 #ifdef SKIP_ASM
-/**
- * Steps the mix levels toward their final values and re-applies the volumes, while a mix is fading.
- *
- * Only while mMixing is set (cleared first, set again while a control still moves). Each of the 11 controls with a step
- * moves mMixLevel by mMixStep, stopping at mMixFinalValue, and gets appliedVolume = duckedVolume * mMixLevel. Then the
- * ten character levels mCharacterVolume are the Character control's applied volume times the constants gMobyScaling ..
- * gDeiterScaling.
- */
 void cSSXAudio::UpdateMix()
 {
-    if (mMixing == 0) return;
+    if (!mMixing) {
+        return;
+    }
     mMixing = 0;
-    for (int i = 0; i < 11; i++) {
-        if (mMixStep[i] == 0.0f) continue;
-        float mixValue = mMixLevel[i] + mMixStep[i];
-        mMixLevel[i] = mixValue;
+    for (int i = 0; i < keVolumeControl_Num; i++) {
+        if (mMixStep[i] == 0.0f) {
+            continue;
+        }
+        mMixLevel[i] += mMixStep[i];
         if (mMixStep[i] < 0.0f) {
-            if (mixValue <= mMixFinalValue[i]) {
+            if (mMixLevel[i] <= mMixFinalValue[i]) {
                 mMixLevel[i] = mMixFinalValue[i];
                 mMixStep[i] = 0.0f;
             } else {
                 mMixing = 1;
             }
         } else {
-            if (mMixFinalValue[i] <= mixValue) {
+            if (mMixLevel[i] >= mMixFinalValue[i]) {
                 mMixLevel[i] = mMixFinalValue[i];
                 mMixStep[i] = 0.0f;
             } else {
@@ -2377,50 +1451,22 @@ void cSSXAudio::UpdateMix()
         }
         mSoundVolume[i].appliedVolume = mSoundVolume[i].duckedVolume * mMixLevel[i];
     }
-    cSSXAudio* mixOut = this;
-    float charLevel = mixOut->mSoundVolume[4].appliedVolume;
-    mixOut->mCharacterVolume[0] = charLevel * gMobyScaling;
-    mixOut->mCharacterVolume[1] = charLevel * gKaoriScaling;
-    mixOut->mCharacterVolume[2] = charLevel * gAerielScaling;
-    mixOut->mCharacterVolume[3] = charLevel * gMacScaling;
-    mixOut->mCharacterVolume[4] = charLevel * gZoeScaling;
-    mixOut->mCharacterVolume[5] = charLevel * gGrommetScaling;
-    mixOut->mCharacterVolume[6] = charLevel * gEliseScaling;
-    mixOut->mCharacterVolume[7] = charLevel * gRocoScaling;
-    mixOut->mCharacterVolume[8] = charLevel * gPsymonScaling;
-    mixOut->mCharacterVolume[9] = charLevel * gDeiterScaling;
+    ApplyCharacterVolumes(this, mSoundVolume[keVolumeControl_Character].appliedVolume);
 }
 #endif
-
-// Declared again in the block below; this first declaration gives the host the retail name.
-void* cSSXAudio_GetCameraPos(void* self, int a1) __asm__("cSSXAudio_GetCameraPos__FPvi");
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetClosestCamera);
 #ifdef SKIP_ASM
-#include "fakematch.h"
-#include "object/being.h"
-
-extern "C" int cSSXAudio_GetNumViews();
-void* cSSXAudio_GetCameraPos(void* self, int a1);
-
-/**
- * Returns the view (0 or 1) whose camera is nearer a position; 0 with fewer than two views.
- *
- * @param id  the position (t4Vector*)
- * @return the view index
- */
-// PORT: second parameter is really an sAudV4_8940*; kept int to agree with cSSXAudio_GetClosestCamera1's declaration.
-// FAKEMATCH: register pin `register int r FM_REG("$2")` (local-alloc gives v0 to the dot asm's block-local "=&r"
-// temps before the global r; retail keeps r in v0); plain form 94.02% (unpositioned).
-// Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
-extern "C" int cSSXAudio_GetClosestCamera(cSSXAudio* self, int id)
+// Which of two views is nearer to a place.
+// FAKEMATCH: `nearest` pinned to $2; retail's register allocation puts it there by itself (94.02% without).
+int cSSXAudio::GetClosestCamera(const t4Vector* pos)
 {
-    if (cSSXAudio_GetNumViews() < 2) {
+    if (GetNumViews() < 2) {
         return 0;
     }
-    t4Vector offset0 = *(t4Vector*)cSSXAudio_GetCameraPos(self, 0) - *(t4Vector*)id;
-    t4Vector offset1 = *(t4Vector*)cSSXAudio_GetCameraPos(self, 1) - *(t4Vector*)id;
+    t4Vector offset0 = GetCameraPos(0) - *pos;
+    t4Vector offset1 = GetCameraPos(1) - *pos;
     register int nearest FM_REG("$2") = 0;
     if (!(Vec4Dot(offset0, offset0) < Vec4Dot(offset1, offset1))) {
         nearest = 1;
@@ -2432,70 +1478,39 @@ extern "C" int cSSXAudio_GetClosestCamera(cSSXAudio* self, int id)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetClosestCamera1);
 #ifdef SKIP_ASM
-// PORT: callers pass self, but cSSXAudio_GetNumViews's body takes no arguments (the unit declares it ()).
-int cSSXAudio_GetNumViews_self(void* self) __asm__("cSSXAudio_GetNumViews");
-
-/**
- * Returns the view a rider's sounds play on: its own view for a local human, else the view nearer its position.
- *
- * Outside the game 0; with one view 0; otherwise cSSXAudio_GetClosestCamera of the rider's position (cRider vtable slot 5).
- *
- * @param obj  the rider (cRider)
- * @return the view index
- */
-int cSSXAudio::GetClosestCamera1(cRider* obj)
+// The view that hears a rider: the rider's own, or the nearer one.
+int cSSXAudio::GetClosestCamera(cRider* rider)
 {
-    if (cAudioInterface_isInGame() == 0) {
+    if (!cAudioInterface::isInGame()) {
         return 0;
     }
-    bool ok = obj->mIsHuman && obj->mIsLocal;
-    if (ok) {
-        return obj->mViewIndex;
+    if (rider->isLocalHuman()) {
+        return rider->getViewIndex();
     }
-    if (cSSXAudio_GetNumViews_self(this) == 1) {
+    if (GetNumViews() == 1) {
         return 0;
     }
-    return cSSXAudio_GetClosestCamera(this, (int)obj->getPosition());
+    return GetClosestCamera(rider->getPosition());
 }
 #endif
-
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCameraPos__FPvi);
 #ifdef SKIP_ASM
-/**
- * Returns the camera position of one game view.
- *
- * cAudioInterface_getGameView returns the game view's camera; the position is its Pose.P.
- *
- * @param viewport  the view index (On Tour viewport)
- * @return pointer to the view's position (On Tour const t4Vector&)
- */
-void* cSSXAudio::GetCameraPos(int viewport)
+const t4Vector& cSSXAudio::GetCameraPos(int view)
 {
-    return &cAudioInterface_getGameView(viewport)->Pose.P;
+    return cAudioInterface::getGameView(view)->Pose.P;
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReplayMode);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-/**
- * Returns whether the game is playing back a replay.
- *
- * True when cAudioInterface_isInGame (in game) is set and the game's replay object (+0x28) exists with a non-zero state below 10.
- *
- * @return true during replay playback, else false
- */
 bool cSSXAudio::ReplayMode()
 {
-    if (cAudioInterface_isInGame() != 0) {
-        if ((int*)cAudioInterface_getGame()->Replay != 0) {
-            int replayState = *(int*)cAudioInterface_getGame()->Replay;
-            int busy = replayState != 0 && replayState < 10;
-            if (busy) {
+    if (cAudioInterface::isInGame()) {
+        if (cAudioInterface::getGame()->Replay != 0) {
+            if (cAudioInterface::getGame()->Replay->isPlaying()) {
                 return true;
             }
         }
@@ -2507,24 +1522,14 @@ bool cSSXAudio::ReplayMode()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_CameraInRange);
 #ifdef SKIP_ASM
-/**
- * Returns the first game view whose camera is within a distance of a position.
- *
- * The distance is scaled by 100 and compared squared against the VU0 dot product of (camera - @p pos) for each view
- * (cSSXAudio_GetNumViews views, positions from cSSXAudio_GetCameraPos__FPvi).
- *
- * @param pos  the world position (On Tour Pos)
- * @param radius  the distance, in units of 100 (On Tour Dist)
- * @return the view index, or -1 when no camera is in range
- */
+// The first view whose camera is within a radius (in metres) of a place, or -1.
 int cSSXAudio::CameraInRange(const t4Vector& pos, float radius)
 {
-    float rangeSq = radius * 100.0f;
-    rangeSq = rangeSq * rangeSq;
-    int i;
-    for (i = 0; i < cSSXAudio_GetNumViews_self(this); i++) {
-        t4Vector toCamera = *(t4Vector*)this->GetCameraPos(i) - pos;
-        if (Vec4Dot(toCamera, toCamera) < rangeSq) {
+    float distSq = radius * 100.0f;
+    distSq = distSq * distSq;
+    for (int i = 0; i < GetNumViews(); i++) {
+        t4Vector offset = GetCameraPos(i) - pos;
+        if (Vec4Dot(offset, offset) < distSq) {
             return i;
         }
     }
@@ -2535,23 +1540,14 @@ int cSSXAudio::CameraInRange(const t4Vector& pos, float radius)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InCameraView);
 #ifdef SKIP_ASM
-/**
- * Tells whether a position lies within a radius (in metres) of any view's camera and in front of it (z above 0).
- *
- * cSSXAudio_RiderCollision uses it.
- *
- * @param pos  the position
- * @param radius  the radius in metres (scaled by 100)
- * @return true when the position is in view
- */
+// Retail's test for "in front of the camera" is that the camera is higher than the place.
 bool cSSXAudio::InCameraView(const t4Vector& pos, float radius)
 {
-    float radiusSq = radius * 100.0f;
-    radiusSq = radiusSq * radiusSq;
-    int i;
-    for (i = 0; i < cSSXAudio_GetNumViews_self(this); i++) {
-        t4Vector offset = *(t4Vector*)this->GetCameraPos(i) - pos;
-        if (Vec4Dot(offset, offset) < radiusSq && 0.0f < offset.z) {
+    float distSq = radius * 100.0f;
+    distSq = distSq * distSq;
+    for (int i = 0; i < GetNumViews(); i++) {
+        t4Vector offset = GetCameraPos(i) - pos;
+        if (Vec4Dot(offset, offset) < distSq && offset.z > 0.0f) {
             return true;
         }
     }
@@ -2562,17 +1558,10 @@ bool cSSXAudio::InCameraView(const t4Vector& pos, float radius)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetNumViews);
 #ifdef SKIP_ASM
-/**
- * Returns the number of game views (viewports) the audio has to consider.
- *
- * When the app (cAudioInterface_getApp) has its multi-view flag at +0x84 set, returns cAudioInterface_getNumGameView's view count, else 1.
- *
- * @return the number of views
- */
-extern "C" int cSSXAudio_GetNumViews()
+int cSSXAudio::GetNumViews()
 {
-    if (cAudioInterface_getApp()->Game != 0) {
-        return cAudioInterface_getNumGameView();
+    if (cAudioInterface::getApp()->Game != 0) {
+        return cAudioInterface::getNumGameView();
     }
     return 1;
 }
@@ -2581,17 +1570,10 @@ extern "C" int cSSXAudio_GetNumViews()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InitSoundLevels);
 #ifdef SKIP_ASM
-/**
- * Sets the fixed level scales for the front end or the mountain and reapplies every volume control.
- *
- * eGameAudioState_FE sets all of them to 1 except one at 0.6; eGameAudioState_Mountain sets the in-game balance.
- * Each of the eleven controls is then set again to its current value (GetCurrSetVolume, SetCurrVolume).
- *
- * @param mode  eGameAudioState_FE or eGameAudioState_Mountain
- */
-void cSSXAudio::InitSoundLevels(eGameAudioStates mode)
+// The balance between the volume controls, and between the characters' voices, in the menus and on the mountain.
+void cSSXAudio::InitSoundLevels(eGameAudioStates state)
 {
-    if (mode == eGameAudioState_FE) {
+    if (state == eGameAudioState_FE) {
         gSFXScaling = 1.0f;
         gMusicScaling = 1.0f;
         gCharSpchScaling = 0.59999996f;
@@ -2612,7 +1594,7 @@ void cSSXAudio::InitSoundLevels(eGameAudioStates mode)
         gRocoScaling = 1.0f;
         gPsymonScaling = 1.0f;
         gDeiterScaling = 1.0f;
-    } else if (mode == eGameAudioState_Mountain) {
+    } else if (state == eGameAudioState_Mountain) {
         gSFXScaling = 0.79999995f;
         gMusicScaling = 1.0f;
         gCharSpchScaling = 0.79999995f;
@@ -2634,179 +1616,154 @@ void cSSXAudio::InitSoundLevels(eGameAudioStates mode)
         gPsymonScaling = 1.0f;
         gDeiterScaling = 0.95f;
     }
-    SetCurrVolume(0, GetCurrSetVolume(keVolumeControl_Master));
-    SetCurrVolume(1, GetCurrSetVolume(keVolumeControl_Music));
-    SetCurrVolume(2, GetCurrSetVolume(keVolumeControl_DJ));
-    SetCurrVolume(3, GetCurrSetVolume(keVolumeControl_PA));
-    SetCurrVolume(4, GetCurrSetVolume(keVolumeControl_Character));
-    SetCurrVolume(5, GetCurrSetVolume(keVolumeControl_SFX));
-    SetCurrVolume(6, GetCurrSetVolume(keVolumeControl_Board));
-    SetCurrVolume(7, GetCurrSetVolume(keVolumeControl_Collision));
-    SetCurrVolume(8, GetCurrSetVolume(keVolumeControl_Ambient));
-    SetCurrVolume(9, GetCurrSetVolume(keVolumeControl_ArcadeSFX));
-    SetCurrVolume(10, GetCurrSetVolume(keVolumeControl_ArcadeSpeech));
+    SetCurrVolume(keVolumeControl_Master, GetCurrSetVolume(keVolumeControl_Master));
+    SetCurrVolume(keVolumeControl_Music, GetCurrSetVolume(keVolumeControl_Music));
+    SetCurrVolume(keVolumeControl_DJ, GetCurrSetVolume(keVolumeControl_DJ));
+    SetCurrVolume(keVolumeControl_PA, GetCurrSetVolume(keVolumeControl_PA));
+    SetCurrVolume(keVolumeControl_Character, GetCurrSetVolume(keVolumeControl_Character));
+    SetCurrVolume(keVolumeControl_SFX, GetCurrSetVolume(keVolumeControl_SFX));
+    SetCurrVolume(keVolumeControl_Board, GetCurrSetVolume(keVolumeControl_Board));
+    SetCurrVolume(keVolumeControl_Collision, GetCurrSetVolume(keVolumeControl_Collision));
+    SetCurrVolume(keVolumeControl_Ambient, GetCurrSetVolume(keVolumeControl_Ambient));
+    SetCurrVolume(keVolumeControl_ArcadeSFX, GetCurrSetVolume(keVolumeControl_ArcadeSFX));
+    SetCurrVolume(keVolumeControl_ArcadeSpeech, GetCurrSetVolume(keVolumeControl_ArcadeSpeech));
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetPreset);
 #ifdef SKIP_ASM
-/**
- * Applies a sound preset: stores it in mPreset and sets the ten volume controls and the arcade sounds for it.
- *
- * kSOUNDPRESET_All sets controls 1..10 to 10/11 with arcade on; kSOUNDPRESET_NoSpeech silences speech (2, 3, 4, 9,
- * 10); kSOUNDPRESET_NoMusic silences the music (1); kSOUNDPRESET_EffectsOnly keeps only the effects (5..8);
- * kSOUNDPRESET_MusicOnly keeps only the music; kSOUNDPRESET_Silent silences all; the last two turn the arcade sounds
- * off (cSSXAudio_SetArcadeSFX).
- *
- * @param mode  the preset (eSoundPreset)
- */
-void cSSXAudio::SetPreset(int mode)
+// Which kinds of sound are on, for the debug menu. On is 10 of 11.
+#define ON (10.0f / 11.0f)
+#define OFF 0.0f
+void cSSXAudio::SetPreset(int preset)
 {
-    mPreset = mode;
-    switch (mode) {
+    mPreset = preset;
+    switch (preset) {
     case kSOUNDPRESET_All:
-        SetCurrVolume(1, 0.90909094f);
-        SetCurrVolume(5, 0.90909094f);
-        SetCurrVolume(2, 0.90909094f);
-        SetCurrVolume(3, 0.90909094f);
-        SetCurrVolume(4, 0.90909094f);
-        SetCurrVolume(6, 0.90909094f);
-        SetCurrVolume(7, 0.90909094f);
-        SetCurrVolume(8, 0.90909094f);
-        SetCurrVolume(9, 0.90909094f);
-        SetCurrVolume(10, 0.90909094f);
+        SetCurrVolume(keVolumeControl_Music, ON);
+        SetCurrVolume(keVolumeControl_SFX, ON);
+        SetCurrVolume(keVolumeControl_DJ, ON);
+        SetCurrVolume(keVolumeControl_PA, ON);
+        SetCurrVolume(keVolumeControl_Character, ON);
+        SetCurrVolume(keVolumeControl_Board, ON);
+        SetCurrVolume(keVolumeControl_Collision, ON);
+        SetCurrVolume(keVolumeControl_Ambient, ON);
+        SetCurrVolume(keVolumeControl_ArcadeSFX, ON);
+        SetCurrVolume(keVolumeControl_ArcadeSpeech, ON);
         SetArcadeSFX(1);
         break;
     case kSOUNDPRESET_NoSpeech:
-        SetCurrVolume(1, 0.90909094f);
-        SetCurrVolume(5, 0.90909094f);
-        SetCurrVolume(2, 0.0f);
-        SetCurrVolume(3, 0.0f);
-        SetCurrVolume(4, 0.0f);
-        SetCurrVolume(6, 0.90909094f);
-        SetCurrVolume(7, 0.90909094f);
-        SetCurrVolume(8, 0.90909094f);
-        SetCurrVolume(9, 0.0f);
-        SetCurrVolume(10, 0.0f);
+        SetCurrVolume(keVolumeControl_Music, ON);
+        SetCurrVolume(keVolumeControl_SFX, ON);
+        SetCurrVolume(keVolumeControl_DJ, OFF);
+        SetCurrVolume(keVolumeControl_PA, OFF);
+        SetCurrVolume(keVolumeControl_Character, OFF);
+        SetCurrVolume(keVolumeControl_Board, ON);
+        SetCurrVolume(keVolumeControl_Collision, ON);
+        SetCurrVolume(keVolumeControl_Ambient, ON);
+        SetCurrVolume(keVolumeControl_ArcadeSFX, OFF);
+        SetCurrVolume(keVolumeControl_ArcadeSpeech, OFF);
         SetArcadeSFX(1);
         break;
     case kSOUNDPRESET_NoMusic:
-        SetCurrVolume(1, 0.0f);
-        SetCurrVolume(5, 0.90909094f);
-        SetCurrVolume(2, 0.90909094f);
-        SetCurrVolume(3, 0.90909094f);
-        SetCurrVolume(4, 0.90909094f);
-        SetCurrVolume(6, 0.90909094f);
-        SetCurrVolume(7, 0.90909094f);
-        SetCurrVolume(8, 0.90909094f);
-        SetCurrVolume(9, 0.90909094f);
-        SetCurrVolume(10, 0.90909094f);
+        SetCurrVolume(keVolumeControl_Music, OFF);
+        SetCurrVolume(keVolumeControl_SFX, ON);
+        SetCurrVolume(keVolumeControl_DJ, ON);
+        SetCurrVolume(keVolumeControl_PA, ON);
+        SetCurrVolume(keVolumeControl_Character, ON);
+        SetCurrVolume(keVolumeControl_Board, ON);
+        SetCurrVolume(keVolumeControl_Collision, ON);
+        SetCurrVolume(keVolumeControl_Ambient, ON);
+        SetCurrVolume(keVolumeControl_ArcadeSFX, ON);
+        SetCurrVolume(keVolumeControl_ArcadeSpeech, ON);
         SetArcadeSFX(1);
         break;
     case kSOUNDPRESET_EffectsOnly:
-        SetCurrVolume(1, 0.0f);
-        SetCurrVolume(5, 0.90909094f);
-        SetCurrVolume(2, 0.0f);
-        SetCurrVolume(3, 0.0f);
-        SetCurrVolume(4, 0.0f);
-        SetCurrVolume(6, 0.90909094f);
-        SetCurrVolume(7, 0.90909094f);
-        SetCurrVolume(8, 0.90909094f);
-        SetCurrVolume(9, 0.0f);
-        SetCurrVolume(10, 0.0f);
+        SetCurrVolume(keVolumeControl_Music, OFF);
+        SetCurrVolume(keVolumeControl_SFX, ON);
+        SetCurrVolume(keVolumeControl_DJ, OFF);
+        SetCurrVolume(keVolumeControl_PA, OFF);
+        SetCurrVolume(keVolumeControl_Character, OFF);
+        SetCurrVolume(keVolumeControl_Board, ON);
+        SetCurrVolume(keVolumeControl_Collision, ON);
+        SetCurrVolume(keVolumeControl_Ambient, ON);
+        SetCurrVolume(keVolumeControl_ArcadeSFX, OFF);
+        SetCurrVolume(keVolumeControl_ArcadeSpeech, OFF);
         SetArcadeSFX(1);
         break;
     case kSOUNDPRESET_MusicOnly:
-        SetCurrVolume(1, 0.90909094f);
-        SetCurrVolume(5, 0.0f);
-        SetCurrVolume(2, 0.0f);
-        SetCurrVolume(3, 0.0f);
-        SetCurrVolume(4, 0.0f);
-        SetCurrVolume(6, 0.0f);
-        SetCurrVolume(7, 0.0f);
-        SetCurrVolume(8, 0.0f);
-        SetCurrVolume(9, 0.0f);
-        SetCurrVolume(10, 0.0f);
+        SetCurrVolume(keVolumeControl_Music, ON);
+        SetCurrVolume(keVolumeControl_SFX, OFF);
+        SetCurrVolume(keVolumeControl_DJ, OFF);
+        SetCurrVolume(keVolumeControl_PA, OFF);
+        SetCurrVolume(keVolumeControl_Character, OFF);
+        SetCurrVolume(keVolumeControl_Board, OFF);
+        SetCurrVolume(keVolumeControl_Collision, OFF);
+        SetCurrVolume(keVolumeControl_Ambient, OFF);
+        SetCurrVolume(keVolumeControl_ArcadeSFX, OFF);
+        SetCurrVolume(keVolumeControl_ArcadeSpeech, OFF);
         SetArcadeSFX(0);
         break;
     case kSOUNDPRESET_Silent:
-        SetCurrVolume(1, 0.0f);
-        SetCurrVolume(5, 0.0f);
-        SetCurrVolume(2, 0.0f);
-        SetCurrVolume(3, 0.0f);
-        SetCurrVolume(4, 0.0f);
-        SetCurrVolume(6, 0.0f);
-        SetCurrVolume(7, 0.0f);
-        SetCurrVolume(8, 0.0f);
-        SetCurrVolume(9, 0.0f);
-        SetCurrVolume(10, 0.0f);
+        SetCurrVolume(keVolumeControl_Music, OFF);
+        SetCurrVolume(keVolumeControl_SFX, OFF);
+        SetCurrVolume(keVolumeControl_DJ, OFF);
+        SetCurrVolume(keVolumeControl_PA, OFF);
+        SetCurrVolume(keVolumeControl_Character, OFF);
+        SetCurrVolume(keVolumeControl_Board, OFF);
+        SetCurrVolume(keVolumeControl_Collision, OFF);
+        SetCurrVolume(keVolumeControl_Ambient, OFF);
+        SetCurrVolume(keVolumeControl_ArcadeSFX, OFF);
+        SetCurrVolume(keVolumeControl_ArcadeSpeech, OFF);
         SetArcadeSFX(0);
         break;
     }
 }
+#undef ON
+#undef OFF
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PrevPreset);
 #ifdef SKIP_ASM
-/**
- * Steps to the previous sound preset (wrapping kSOUNDPRESET_All to kSOUNDPRESET_Silent) and applies it
- * (cSSXAudio_SetPreset).
- */
 void cSSXAudio::PrevPreset()
 {
-    int cur = mPreset;
-    if (cur == kSOUNDPRESET_All) {
+    if (mPreset == kSOUNDPRESET_All) {
         mPreset = kSOUNDPRESET_Silent;
     } else {
-        mPreset = cur - 1;
+        mPreset--;
     }
     SetPreset(mPreset);
 }
 #endif
+
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_NextPreset);
 #ifdef SKIP_ASM
-/**
- * Steps to the next sound preset (wrapping kSOUNDPRESET_Silent to kSOUNDPRESET_All) and applies it
- * (cSSXAudio_SetPreset).
- */
 void cSSXAudio::NextPreset()
 {
-    int n = mPreset + 1;
-    mPreset = n;
-    if (n == kSOUNDPRESET_Num) {
+    mPreset++;
+    if (mPreset == kSOUNDPRESET_Num) {
         mPreset = kSOUNDPRESET_All;
     }
     SetPreset(mPreset);
 }
 #endif
+
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DelayMonitorTriggers);
 #ifdef SKIP_ASM
-/**
- * Registers a 250 ms callback (cSSXAudio_HandleDelayMonitorTriggers) with the bank monitor through
- * cMonitor_MONITOR_Create.
- *
- * cMonitor_MONITOR_Create is probably MONITOR_Create; this probably holds back the monitor triggers for that time.
- */
+// Turns the world's triggers on in a quarter of a second.
 void cSSXAudio::DelayMonitorTriggers()
 {
-    static_cast<cBankMonitor*>(this)->MONITOR_Create(250,
-        static_cast<tMonitorCallback>(&cSSXAudio::HandleDelayMonitorTriggers), 0, 0, 0, 0, 0);
+    MONITOR_Create(250, (tMonitorCallback)&cSSXAudio::HandleDelayMonitorTriggers, 0, 0, 0, 0, 0);
 }
 #endif
+
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_HandleDelayMonitorTriggers);
 #ifdef SKIP_ASM
-/**
- * Monitor callback: re-enables the world triggers (cWorldTriggerManager_MonitorTriggers(gWorldTriggerManager, 1, 0)); returns 1.
- *
- * cSSXAudio_DelayMonitorTriggers installs it as a 250 ms monitor.
- *
- * @return 1
- */
 int cSSXAudio::HandleDelayMonitorTriggers(cMonitorInstance*)
 {
     gWorldTriggerManager->MonitorTriggers(1, 0);
@@ -2817,62 +1774,40 @@ int cSSXAudio::HandleDelayMonitorTriggers(cMonitorInstance*)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReadPlayListNames);
 #ifdef SKIP_ASM
-extern "C" void __10FileParserPCci(void* self, char* name, int size);
-extern char* str_x_H;
-
-/**
- * Reads the play-list names: up to 20 section names of data/config/playlist.inf into the table, counted in
- * mNumPlayLists (0 when the file is missing).
- *
- * The cSSXAudio constructor calls it.
- */
 void cSSXAudio::ReadPlayListNames()
 {
-    if (BXFILE_exists(str_x_H) != 0) {
-        char parser[2064];
-        __10FileParserPCci(parser, str_x_H, 0x100);
+    if (BXFILE_exists(kpPlayListFilename)) {
+        FileParser parser(kpPlayListFilename, 0x100);
         mNumPlayLists = 0;
         while (mNumPlayLists < 20) {
-            char* section = ((FileParser*)parser)->FindNextSection();
+            char* section = parser.FindNextSection();
             if (section == 0) {
                 break;
             }
             strcpy(mPlayListName[mNumPlayLists], section);
             mNumPlayLists = mNumPlayLists + 1;
         }
-        _$_10FileParser(parser, 2);
-        return;
+    } else {
+        mNumPlayLists = 0;
     }
-    mNumPlayLists = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SelectPlayList);
 #ifdef SKIP_ASM
-/**
- * Selects a play list by name: loads its SONG entries into the music system and records its index.
- *
- * Clears the music system's song list (cMusicSys_ClearActiveSongs), reads the section of data/config/playlist.inf that matches
- * @p name and adds each SONG (cMusicSys_AddActiveSongByName), sets mPlayListIndex to the index of @p name in the play-list table (20
- * when absent), finishes the list (func_002B4060) and copies MusicSys.mActiveMap into +0x518. The constructor and the
- * debug menu call it.
- *
- * @param name  the play list (section) name
- */
 void cSSXAudio::SelectPlayList(const char* name)
 {
-    char parser[2064];
-    char buf[0x40];
     ClearActiveSongs();
-    __10FileParserPCci(parser, str_x_H, 0x100);
-    if (((FileParser*)parser)->FindPartialSection((char*)name) != 0) {
-        ((FileParser*)parser)->SkipSectionNames();
-        while (((FileParser*)parser)->IsEOF() == 0) {
-            char* key = ((FileParser*)parser)->GetName();
+    FileParser parser(kpPlayListFilename, 0x100);
+    char song[64];
+    if (parser.FindPartialSection(name)) {
+        parser.SkipSectionNames();
+        while (!parser.IsEOF()) {
+            char* key = parser.GetName();
             if (strcasecmp("SONG", key) == 0) {
-                ((FileParser*)parser)->AssignString("SONG", buf);
-                AddActiveSongByName(buf);
+                parser.AssignString("SONG", song);
+                AddActiveSongByName(song);
             }
         }
     }
@@ -2883,29 +1818,20 @@ void cSSXAudio::SelectPlayList(const char* name)
             break;
         }
     }
-    func_002B4060((char*)static_cast<cMusicSys*>(this));
-    mDefaultActiveMap = mActiveMap;
-    _$_10FileParser(parser, 2);
+    func_002B4060(static_cast<cMusicSys*>(this));
+    MUSIC_StoreDefaultActiveMap();
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_HandleUserChunk);
 #ifdef SKIP_ASM
-// PORT: cSSXAudio_HandleStreamChunk is defined (void*) but this caller passes (system, msg).
-void cSSXAudio_HandleStreamChunk_2(void* self, void* msg) __asm__("cSSXAudio_HandleStreamChunk__FPv");
-
-/**
- * Sound-driver user-data callback: passes a stream header's chunk (type kSNDUSERDATA_StreamHeader) to the audio system
- * (cSSXAudio_HandleStreamChunk on gSSXAudio).
- *
- * @param msg  the user-data message (SNDUSERDATAMSG, ealib/snd.h; SNDSYS_adduserdataclient takes a void* client)
- */
+// The sound library calls it for the data that comes with a stream.
 extern "C" void cSSXAudio_HandleUserChunk(void* msg)
 {
     const SNDUSERDATAMSG* userData = (const SNDUSERDATAMSG*)msg;
     if (userData->type == kSNDUSERDATA_StreamHeader) {
-        cSSXAudio_HandleStreamChunk_2((char*)gSSXAudio, msg);
+        gSSXAudio->HandleStreamChunk(msg);
     }
 }
 #endif
@@ -2913,10 +1839,7 @@ extern "C" void cSSXAudio_HandleUserChunk(void* msg)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_HandleStreamChunk__FPv);
 #ifdef SKIP_ASM
-/**
- * Does nothing: handles a stream user-data chunk passed on by cSSXAudio_HandleUserChunk.
- */
-void cSSXAudio::HandleStreamChunk()
+void cSSXAudio::HandleStreamChunk(void*)
 {
 }
 #endif
@@ -2924,101 +1847,83 @@ void cSSXAudio::HandleStreamChunk()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ApplyRMSData);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_DuckByRMS(cSSXAudio* self, float v);
-
-
-/**
- * Ducks the music to the loudness (RMS) data of the current stream, if it has valid RMS data.
- *
- * Every second frame it reads the RMS byte for the current time and picks a target level. When the speech volume class
- * (cSSXAudio_GetLastSpeechVolumeID) is keVolumeControl_DJ a value of 30 or more gives level 0; otherwise the level is 1. The level goes
- * to DuckByRMS (cSSXAudio_DuckByRMS) right away. The ramp branch only runs if something else sets the step counter
- * negative.
- *
- */
+// Turns the music down while a line is loud, by the loudness that came with its stream. Nothing fills that data in
+// retail.
 void cSSXAudio::ApplyRMSData()
 {
-    cSSXAudio* audio = this;
-    if (audio->mValidRMSData != 0) {
-        int frame = audio->mRMSFrameTick;
-        if (frame == (frame / 2) * 2) {
-            audio->mRMSStepFrame = 0;
-            audio->mRMSCurValue = audio->mRMSFinalValue;
-            int idx = (int)((float)(frame * audio->mRMSDataFrameRate) / cAppMan_TheAppMan->FrameRate);
-            if (idx < audio->mRMSSize) {
-                int val = (signed char)audio->mRMSData[idx];
-                if (val > 0) {
-                    int lowThreshold, midThreshold, highThreshold;
-                    float vb, va;
+    if (mValidRMSData) {
+        if (mRMSFrameTick == (mRMSFrameTick / 2) * 2) {
+            mRMSStepFrame = 0;
+            mRMSCurValue = mRMSFinalValue;
+            int i = (int)((float)(mRMSFrameTick * mRMSDataFrameRate) / cAppMan_TheAppMan->FrameRate);
+            if (i < mRMSSize) {
+                int loudness = (signed char)mRMSData[i];
+                if (loudness > 0) {
+                    int quiet, medium, loud;
+                    float mediumLevel, loudLevel;
                     switch (GetLastSpeechVolumeID(0)) {
                     case keVolumeControl_DJ:
-                        lowThreshold = 0;
-                        midThreshold = 0;
-                        highThreshold = 30;
-                        vb = 1.0f;
-                        va = 0.0f;
+                        quiet = 0;
+                        medium = 0;
+                        loud = 30;
+                        mediumLevel = 1.0f;
+                        loudLevel = 0.0f;
                         break;
                     case keVolumeControl_PA:
-                        va = 1.0f;
-                        lowThreshold = 30;
-                        midThreshold = 40;
-                        highThreshold = 50;
-                        vb = 1.0f;
+                        loudLevel = 1.0f;
+                        quiet = 30;
+                        medium = 40;
+                        loud = 50;
+                        mediumLevel = 1.0f;
                         break;
                     default:
-                        va = 1.0f;
-                        lowThreshold = 30;
-                        midThreshold = 40;
-                        highThreshold = 50;
-                        vb = 1.0f;
+                        loudLevel = 1.0f;
+                        quiet = 30;
+                        medium = 40;
+                        loud = 50;
+                        mediumLevel = 1.0f;
                         break;
                     }
-                    if (val < lowThreshold)
-                        audio->mRMSFinalValue = 1.0f;
-                    else if (val < midThreshold)
-                        audio->mRMSFinalValue = vb;
-                    else if (val < highThreshold)
-                        audio->mRMSFinalValue = vb;
-                    else
-                        audio->mRMSFinalValue = va;
+                    if (loudness < quiet) {
+                        mRMSFinalValue = 1.0f;
+                    } else if (loudness < medium) {
+                        mRMSFinalValue = mediumLevel;
+                    } else if (loudness < loud) {
+                        mRMSFinalValue = mediumLevel;
+                    } else {
+                        mRMSFinalValue = loudLevel;
+                    }
                 } else {
-                    audio->mRMSFinalValue = 1.0f;
+                    mRMSFinalValue = 1.0f;
                 }
             } else {
-                audio->mValidRMSData = 0;
-                audio->mRMSFinalValue = 1.0f;
+                mValidRMSData = 0;
+                mRMSFinalValue = 1.0f;
             }
-            audio->mRMSStepValue = audio->mRMSFinalValue - audio->mRMSCurValue;
+            mRMSStepValue = mRMSFinalValue - mRMSCurValue;
         }
-        (audio->mRMSFrameTick)++;
+        mRMSFrameTick++;
     }
-    int stepFrame = audio->mRMSStepFrame;
-    if (stepFrame <= 0) {
-        if (stepFrame == 0) {
-            DuckByRMS(audio->mRMSFinalValue);
-            (audio->mRMSStepFrame)++;
+    if (mRMSStepFrame <= 0) {
+        if (mRMSStepFrame == 0) {
+            DuckByRMS(mRMSFinalValue);
+            mRMSStepFrame++;
         } else {
-            audio->mRMSCurValue = audio->mRMSCurValue + audio->mRMSStepValue;
-            DuckByRMS(audio->mRMSCurValue);
-            (audio->mRMSStepFrame)++;
+            mRMSCurValue += mRMSStepValue;
+            DuckByRMS(mRMSCurValue);
+            mRMSStepFrame++;
         }
     }
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DuckByRMS);
 #ifdef SKIP_ASM
-/**
- * Ducks the music by the stream's RMS level: when the level differs from mLastRMSDuckLevel, cSSXAudio_DuckVolume(1,
- * level, 0) and record it.
- *
- * @param duckLevel  the duck level
- */
 void cSSXAudio::DuckByRMS(float duckLevel)
 {
     if (mLastRMSDuckLevel != duckLevel) {
-        DuckVolume(1, duckLevel, 0.0f);
+        DuckVolume(kDuck_Music, duckLevel, 0.0f);
         mLastRMSDuckLevel = duckLevel;
     }
 }
@@ -3027,60 +1932,36 @@ void cSSXAudio::DuckByRMS(float duckLevel)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_CancelRMSData);
 #ifdef SKIP_ASM
-/**
- * Cancels the RMS ducking data: mValidRMSData = 0, the final value back to 1.0, the step frame 0 and the step 1.0 -
- * mRMSCurValue.
- *
- * The retail image has no call or data reference to it.
- *
- */
 void cSSXAudio::CancelRMSData()
 {
     mValidRMSData = 0;
     mRMSFinalValue = 1.0f;
     mRMSStepFrame = 0;
-    mRMSStepValue = (float) (1.0f - (mRMSCurValue));
+    mRMSStepValue = 1.0f - mRMSCurValue;
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UpdateAudioWorldPainter);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_NeedWPAmbience(cSSXAudio* self);
-extern "C" void cSSXAudio_ReactToWPAmbienceEvent(cSSXAudio* self, cRider* rider, tWPInGameData* obj);
-extern "C" void cSSXAudio_ReactToWPMixEvent(cSSXAudio* self, cRider* rider, tWPInGameData* obj);
-
-
-/**
- * Applies the world painter's audio data under a player rider: mix changes and ambience.
- *
- * Only the two players (mViewIndex below 2) count. The painter queries for that player are evaluated
- * at the rider's x/y. When cSSXAudio_IsMusicRadioMode allows it, two results go to func_0028D988 and to ReactToWPMixEvent.
- * When ambience is needed, a third result goes to ReactToWPAmbienceEvent (cSSXAudio_ReactToWPAmbienceEvent).
- *
- * @param rider  the rider (On Tour cRider*)
- */
+// The ground can be painted with music triggers, mixes and ambiences. This looks at what is under a rider with a view.
 void cSSXAudio::UpdateAudioWorldPainter(cRider* rider)
 {
-    unsigned int idx = (unsigned int)rider->mViewIndex;
-    if (idx >= 2) return;
-    if (PC_HOOK_HANDLED(audio_world_painter, this, rider)) // PC: an online catch-up's music hold (pc/net/netglue.cpp)
+    unsigned int view = rider->getViewIndex();
+    if (view >= 2) {
         return;
+    }
+    if (PC_HOOK_HANDLED(audio_world_painter, this, rider)) { // PC: an online catch-up's music hold (pc/net/netglue.cpp)
+        return;
+    }
     t4Vector pos;
-    {
-        pos = *rider->getPosition();
+    pos = *rider->getPosition();
+    if (IsMusicRadioMode()) {
+        func_0028D988(rider, (tWPInGameData*)mpMusicTriggerQuery[view]->queryPosition(pos.x, pos.y, -99999.0f));
+        ReactToWPMixEvent(rider, (tWPInGameData*)mpMixQuery[view]->queryPosition(pos.x, pos.y, -99999.0f));
     }
-    if (IsMusicRadioMode() != 0) {
-        float k = -99999.0f;
-        tWorldPainterQuery* musicQuery = mpMusicTriggerQuery[idx];
-        func_0028D988(rider, (tWPInGameData*)musicQuery->queryPosition(pos.x, pos.y, k));
-        tWorldPainterQuery* mixQuery = mpMixQuery[idx];
-        ReactToWPMixEvent(rider, (tWPInGameData*)mixQuery->queryPosition(pos.x, pos.y, k));
-    }
-    if (NeedWPAmbience() != 0) {
-        tWorldPainterQuery* ambienceQuery = mpAmbienceQuery[idx];
-        ReactToWPAmbienceEvent(rider,
-                                         ambienceQuery->queryPosition(pos.x, pos.y, -99999.0f));
+    if (NeedWPAmbience()) {
+        ReactToWPAmbienceEvent(rider, mpAmbienceQuery[view]->queryPosition(pos.x, pos.y, -99999.0f));
     }
 }
 #endif
@@ -3088,47 +1969,38 @@ void cSSXAudio::UpdateAudioWorldPainter(cRider* rider)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_NeedWPAmbience);
 #ifdef SKIP_ASM
-/**
- * Tells whether the world painter's ambience should play: in the radio mode kRADIOMODE_MOUNTAIN (mRadioModeID).
- *
- * @return true when it is needed, otherwise false
- */
 bool cSSXAudio::NeedWPAmbience()
 {
     return mRadioModeID == kRADIOMODE_MOUNTAIN;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReactToWPAmbienceEvent);
 #ifdef SKIP_ASM
-/**
- * Reacts to a world-painter music event for the focus rider: switches the song or the music track.
- *
- * Only for the focus rider (cSSXAudio_GetFocusRider(self, -1)) and with data. The id from the data's vtable slot 4: -1
- * nothing; 0x1F the peak-1 ambience (cSSXAudio_StartLocationMusic(.., kPEAKBIT_Peak1, ..)) unless the song tag is already
- * kSONGTAG_Peak1Amb; 0x20 the peak-2 ambience likewise; 33 nothing; any other id goes to the music system's vtable slot
- * 4 (set track). cSSXAudio_UpdateAudioWorldPainter calls it.
- *
- * @param rider  the rider
- * @param obj  the world-painter data (tWPInGameData)
- */
-void cSSXAudio::ReactToWPAmbienceEvent(cRider* rider, const tWPInGameData* obj)
+// A painted region's ambience, while the radio plays the mountain's.
+void cSSXAudio::ReactToWPAmbienceEvent(cRider* rider, const tWPInGameData* data)
 {
-    if (((void*)rider) != GetFocusRider(-1)) return;
-    if (((void*)obj) == 0) return;
-    int id = obj->BankID();
-    if (id == -1) return;
-    if (id == 0x1F) {
+    if (rider != GetFocusRider(kFocusLeadingHuman)) {
+        return;
+    }
+    if (data == 0) {
+        return;
+    }
+    int ambience = data->BankID();
+    if (ambience == -1) {
+        return;
+    }
+    if (ambience == 31) {
         if (GetSongTag() != kSONGTAG_Peak1Amb) {
             StartLocationMusic(0, 0, kPEAKBIT_Peak1, 0);
         }
-    } else if (id == 0x20) {
+    } else if (ambience == 32) {
         if (GetSongTag() != kSONGTAG_Peak2Amb) {
             StartLocationMusic(0, 0, kPEAKBIT_Peak2, 0);
         }
-    } else if (id != 33) {
-        SetMusicState(id);
+    } else if (ambience != 33) {
+        SetMusicState(ambience);
     }
 }
 #endif
@@ -3136,11 +2008,6 @@ void cSSXAudio::ReactToWPAmbienceEvent(cRider* rider, const tWPInGameData* obj)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_RiderCreated__FPv);
 #ifdef SKIP_ASM
-/**
- * Notification that a rider was created; does nothing.
- *
- * Called from cRider_cRider. On Tour's version takes the rider (cRider* pRider) and is empty too.
- */
 void cSSXAudio::RiderCreated()
 {
 }
@@ -3149,13 +2016,6 @@ void cSSXAudio::RiderCreated()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_RiderDeleted__FPv);
 #ifdef SKIP_ASM
-/**
- * Stops a rider's sounds when the rider is destroyed: cSSXAudio_StopRiderSound.
- *
- * _$_6cRider calls it.
- *
- * @param rider  the rider being destroyed
- */
 void cSSXAudio::RiderDeleted(cRider* rider)
 {
     StopRiderSound(rider);
@@ -3165,20 +2025,13 @@ void cSSXAudio::RiderDeleted(cRider* rider)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PlayAniTag);
 #ifdef SKIP_ASM
-/**
- * Plays an animation's sound tag: kANITAG_BindingsOff cSSXAudio_BindingsOff, kANITAG_BindingsOn cSSXAudio_BindingsOn,
- * kANITAG_UndoBindings cSSXAudio_UndoBindings.
- *
- * @param rider  the rider
- * @param type  the tag (patch)
- */
-void cSSXAudio::PlayAniTag(cRider* rider, int type)
+void cSSXAudio::PlayAniTag(cRider* rider, int tag)
 {
-    if (type == kANITAG_BindingsOff) {
+    if (tag == kANITAG_BindingsOff) {
         BindingsOff(rider);
-    } else if (type == kANITAG_BindingsOn) {
+    } else if (tag == kANITAG_BindingsOn) {
         BindingsOn(rider);
-    } else if (type == kANITAG_UndoBindings) {
+    } else if (tag == kANITAG_UndoBindings) {
         UndoBindings(rider);
     }
 }
@@ -3187,12 +2040,9 @@ void cSSXAudio::PlayAniTag(cRider* rider, int type)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PauseAudio);
 #ifdef SKIP_ASM
-/**
- * Pauses the sound effects (PauseSFX) and the stream part at +0x118, unless the audio is already paused.
- */
 void cSSXAudio::PauseAudio()
 {
-    if (mAudioPaused == 0) {
+    if (!mAudioPaused) {
         PauseSFX();
         PauseSong();
         mAudioPaused = 1;
@@ -3203,20 +2053,13 @@ void cSSXAudio::PauseAudio()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ResumeAudio);
 #ifdef SKIP_ASM
-/**
- * Resumes paused audio: the music (cMusicSys_ResumeSong) and the effects (cSSXAudio_ResumeSFX), clearing mAudioPaused.
- *
- * When mStopSpeechOnResume is set it also stops speech instance 0 (cSpeechSys_PurgeInstance), clears the pending speech flags
- * (cSSXAudio_ClearPendingLines) and mStopSpeechOnResume. cSSXAudio_Update, cSSXAudio_FrontEndLoad, cSSXAudio_InGameDeInit and a game
- * state call it.
- */
 void cSSXAudio::ResumeAudio()
 {
-    if (mAudioPaused != 0) {
+    if (mAudioPaused) {
         ResumeSong();
         ResumeSFX();
         mAudioPaused = 0;
-        if (mStopSpeechOnResume != 0) {
+        if (mStopSpeechOnResume) {
             PurgeInstance(0);
             ClearPendingLines();
             mStopSpeechOnResume = 0;
@@ -3228,45 +2071,27 @@ void cSSXAudio::ResumeAudio()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCharacterLevel);
 #ifdef SKIP_ASM
-/**
- * Returns a rider's character level from its stat level: below 4 gives 0, below 8 gives 1, else 2.
- *
- * The stat level comes from cBEStatInterface_getStatLevel (BE interface 3) for the rider's AI index. cSSXAudio_UpdateMusicRamp and
- * func_0028F108 use it.
- *
- * @param src  the rider (cRider)
- * @return 0, 1 or 2
- */
-int cSSXAudio::GetCharacterLevel(cRider* src)
+int cSSXAudio::GetCharacterLevel(cRider* rider)
 {
-    cBEStatInterface* iface = (cBEStatInterface*)cBE::getBE()->getInterface(3);
-    int n = iface->getStatLevel(src->getAIIndex());
-    if (n < 4) {
+    int statLevel
+        = ((cBEStatInterface*)cBE::getBE()->getInterface(kInt_Stat))->getStatLevel(rider->getAIIndex());
+    if (statLevel < 4) {
         return 0;
     }
-    if (n < 8) {
+    if (statLevel < 8) {
         return 1;
     }
     return 2;
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReactToWPMixEvent);
 #ifdef SKIP_ASM
-/**
- * Applies the mix preset from a world-painter result, when it is for the listening rider.
- *
- * The preset is the value that virtual slot 3 of @p obj returns. Nothing happens unless @p rider is the rider
- * cSSXAudio_GetFocusRider(self, -1) returns, and @p obj is set.
- *
- * @param rider  the rider (On Tour pRider)
- * @param obj  the painter data at the rider's position (On Tour const tWPInGameData*), or 0
- */
-void cSSXAudio::ReactToWPMixEvent(cRider* rider, tWPInGameData* obj)
+void cSSXAudio::ReactToWPMixEvent(cRider* rider, tWPInGameData* data)
 {
-    if (rider == GetFocusRider(-1) && ((void*)obj) != 0) {
-        MixVolume(obj->MixPreset());
+    if (rider == GetFocusRider(kFocusLeadingHuman) && data != 0) {
+        MixVolume(data->MixPreset());
     }
 }
 #endif
@@ -3274,74 +2099,52 @@ void cSSXAudio::ReactToWPMixEvent(cRider* rider, tWPInGameData* obj)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_BEAudioModeToAudioMode);
 #ifdef SKIP_ASM
-/**
- * Converts the options' sound mode to the sound driver's mode: 0 gives 1, 1 gives 2, 2 gives 0, 3 gives 3.
- *
- * cSSXApp_initload uses it.
- *
- * @param beMode  the options' sound mode
- * @return the driver mode (eSOUNDDEF_MODE)
- */
 int cSSXAudio::BEAudioModeToAudioMode(unsigned char beMode)
 {
-    int result = 1;
+    int mode = keSOUNDDEF_MODE_STEREO;
     switch (beMode) {
     case 0:
         break;
     case 1:
-        result = 2;
+        mode = keSOUNDDEF_MODE_DOLBYSURROUND;
         break;
     case 2:
-        result = 0;
+        mode = keSOUNDDEF_MODE_MONO;
         break;
     case 3:
-        result = 3;
+        mode = 3;
         break;
     }
-    return result;
+    return mode;
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_AudioModeToBEAudioMode);
 #ifdef SKIP_ASM
-/**
- * Converts the sound driver's mode to the options' sound mode: keSOUNDDEF_MODE_STEREO gives 0,
- * keSOUNDDEF_MODE_DOLBYSURROUND 1, keSOUNDDEF_MODE_MONO 2 and 3 gives 3.
- *
- * @param audioMode  the driver mode (eSOUNDDEF_MODE)
- * @return the options' sound mode
- */
 int cSSXAudio::AudioModeToBEAudioMode(int audioMode)
 {
-    int result = 0;
+    int beMode = 0;
     switch (audioMode) {
     case keSOUNDDEF_MODE_STEREO:
         break;
     case keSOUNDDEF_MODE_DOLBYSURROUND:
-        result = 1;
+        beMode = 1;
         break;
     case keSOUNDDEF_MODE_MONO:
-        result = 2;
+        beMode = 2;
         break;
     case 3:
-        result = 3;
+        beMode = 3;
         break;
     }
-    return result;
+    return beMode;
 }
 #endif
 
 //99.29%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrentSoundMode__FPv);
 #ifdef SKIP_ASM
-/**
- * Returns the current sound mode for the options: cSSXAudio_AudioModeToBEAudioMode of mAudioMode.
- *
- * cFEStateOptionsSound_updateWidget uses it.
- *
- * @return the options' sound mode
- */
 int cSSXAudio::GetCurrentSoundMode()
 {
     return AudioModeToBEAudioMode(mAudioMode);
@@ -3351,17 +2154,11 @@ int cSSXAudio::GetCurrentSoundMode()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PlayIntroMovieWithDJ__FPv);
 #ifdef SKIP_ASM
-/**
- * Returns mPlayIntroMovieWithDJ and clears it (a one-shot flag; the constructor sets it).
- *
- * cRealFE_update reads it.
- *
- * @return the previous flag
- */
+// True once, the first time the menus start.
 int cSSXAudio::PlayIntroMovieWithDJ()
 {
-    int old = mPlayIntroMovieWithDJ;
+    int withDJ = mPlayIntroMovieWithDJ;
     mPlayIntroMovieWithDJ = 0;
-    return old;
+    return withDJ;
 }
 #endif
