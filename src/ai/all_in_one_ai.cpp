@@ -3,6 +3,11 @@
 // The out-of-line copies of ai/'s inline functions. EA compiled the folder as one file, all_in_one_ai.cpp, and g++ puts
 // these copies at the end of a compilation, in the order of their declarations. The code is in the headers: this
 // file only asks the compiler for the copies.
+HEADER_INCLUDE_ASM("ai/all_in_one_ai", cComputer_setInput);
+HEADER_INCLUDE_ASM("ai/all_in_one_ai", cComputer_getCurrentTarget);
+HEADER_INCLUDE_ASM("ai/all_in_one_ai", cComputer_isAboutToRail);
+HEADER_INCLUDE_ASM("ai/all_in_one_ai", cComputer_setCruiseLogic);
+HEADER_INCLUDE_ASM("ai/all_in_one_ai", cAIStateHandler_OnLoseState__FPv);
 HEADER_INCLUDE_ASM("ai/all_in_one_ai", cAI_getDangerMan);
 HEADER_INCLUDE_ASM("ai/all_in_one_ai", cAI_getNumRiders);
 HEADER_INCLUDE_ASM("ai/all_in_one_ai", cAI_getNumPlayers);
@@ -34,8 +39,10 @@ HEADER_INCLUDE_ASM("ai/all_in_one_ai", cDangerMan_DeleteTrackedDangerElemRecord_
 HEADER_INCLUDE_ASM("ai/all_in_one_ai", cDangerMan_CalcAppliedDangerLevel);
 
 #ifdef SKIP_ASM
+#pragma implementation "computer.h"
 #pragma implementation "ai.h"
 #pragma implementation "dangerman.h"
+#include "ai/computer.h"
 #include "ai/ai.h"
 #include "ai/dangerman.h"
 #include "ai/rider.h"
