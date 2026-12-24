@@ -8,7 +8,7 @@
 #include "fe/ovstate.h"
 
 //100%
-INCLUDE_ASM("mem/memstd_rest", cCommChannel_cCommChannel__FPv);
+INCLUDE_ASM("online/commchannel", cCommChannel_cCommChannel__FPv);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 /**
@@ -48,7 +48,7 @@ void* cCommChannel_cCommChannel(void* vself)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("mem/memstd_rest", cCommChannel__cCommChannel);
+INCLUDE_ASM("online/commchannel", cCommChannel__cCommChannel);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 /**
@@ -89,7 +89,7 @@ extern "C" void cCommChannel__cCommChannel(cCommChannel* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("mem/memstd_rest", cCommChannel_channelOpen__FPv);
+INCLUDE_ASM("online/commchannel", cCommChannel_channelOpen__FPv);
 #ifdef SKIP_ASM
 /**
  * Opens the channel: clears mError and sets mChannelOpen to 1.
@@ -106,7 +106,7 @@ int cCommChannel::channelOpen()
 #endif
 
 //100%
-INCLUDE_ASM("mem/memstd_rest", cCommChannel_channelClose);
+INCLUDE_ASM("online/commchannel", cCommChannel_channelClose);
 #ifdef SKIP_ASM
 /**
  * Closes a comm channel: if it is open, clears mChannelOpen and mError.

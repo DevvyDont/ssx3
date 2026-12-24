@@ -264,13 +264,19 @@ segments:
       - [0x1526d0, cpp, mem/memstd]
       - [0x154390, cpp, movie/movieplayer]
       - [0x155350, cpp, movie/ps2/ps2videodriver]
-      - [0x1567e0, cpp, mem/memstd_rest]
-
-      - [0x156860, cpp, seg/seg_156860]
-
-      - [0x15a288, cpp, dirtysock/tagsunk]
-
-      - [0x169890, cpp, bx/bxstringctor]
+      - [0x1567e0, cpp, online/commchannel]
+      - [0x156860, cpp, online/commsystem]
+      - [0x157088, cpp, online/dnasman]
+      - [0x157698, cpp, online/dsockchannel]
+      - [0x157bb0, cpp, online/gamecomm]
+      - [0x15a098, cpp, online/lobbyman]
+      - [0x164660, cpp, online/connman]
+      - [0x165030, cpp, online/setupman]
+      - [0x166880, cpp, online/sharedloginman]
+      - [0x167788, cpp, online/usbkeyboard]
+      - [0x167ca0, cpp, online/voipman]
+      - [0x168468, cpp, online/all_in_one_network]
+      - [0x16aec0, cpp, bx/bxstringctor]
 
       - [0x16c310, cpp, path/pathsys]
 

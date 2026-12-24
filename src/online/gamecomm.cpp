@@ -3,17 +3,12 @@
 #include "ui/uistate.h"
 #include "be/beinterface.h"
 #include "online/commchannel.h"
-#include "vtable.h"
-#include "online/dnasman.h"
 #include "online/buddyman.h"
 #include "online/lobbyman.h"
 #include "online/event.h"
 #include "be/beintnetwork.h"
 #include "online/commsystem.h"
 #include "online/gamecomm.h"
-#include "online/dsockchannel.h"
-#include "ealib/netgamelink.h"
-#include "ealib/hlafile.h"
 #include "scripter/ssxscriptengine.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
@@ -30,8 +25,6 @@
 #include "bx/memblockman.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
-#include "dirtysock/dirtydnas.h"
-#include "ealib/filesys.h"
 #include "ealib/mem.h"
 #include "ealib/threads.h"
 #include "fe/ovstate.h"
@@ -42,1233 +35,7 @@
 #include "seg/dirtynet.h"
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_construct);
-#ifdef SKIP_ASM
-// PORT: the game's operator new is cMemMan_alloc(size, tag, flags, 0); bound by asm label
-
-/**
- * Creates the comm system singleton: allocates 0x34 bytes tagged "cCommSystem" and constructs it.
- *
- * Stores the result in cCommSystem_mCommSystem without checking for an existing one; cCommSystem_destroy destroys
- * it.
- */
-extern "C" void cCommSystem_construct(void) {
-    cCommSystem_mCommSystem = new ("cCommSystem", 0x20000000, 0) cCommSystem;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_destroy);
-#ifdef SKIP_ASM
-/**
- * Destroys the online connection manager, if there is one.
- *
- * Deletes cCommSystem_mCommSystem (its destructor, then the free) and clears the pointer.
- * cFEStateMainMenu_onCreateScreen and the debug menu screen call it.
- */
-void cCommSystem::destroy() {
-    if (cCommSystem_mCommSystem != 0) {
-        delete cCommSystem_mCommSystem;
-        cCommSystem_mCommSystem = 0;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_cCommSystem);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void ccs_6448(void *, int, int) __asm__("MEM_fill");
-extern "C" void ccs_3B18(void *) __asm__("NetConnStartup");
-extern char str_www_ea_com[];
-/**
- * Constructs the comm system: its message-element pool, the channel slot and an idle net connection.
- *
- * Creates the pool mutex, allocates the zeroed 0xFC00-byte "Comm pool" and links its 256 tCommMsgElem entries
- * into the free list, clears the channel slot and cCommSystem_mNumNetConn, sets mActiveNetConn to -1 and
- * mNetConnState and mInterfaceType to 1, then sends the IOP's 'netw'/'crea' request
- * (NetConnStartup("www.ea.com")).
- */
-cCommSystem::cCommSystem()
-{
-    int k;
-    int i;
-    MUTEX_create(mCommMsgAllocMutex);
-    ccs_6448(mChannels, 0, 4);
-    mPool = (tCommMsgElem *)operator_new(0xFC00, "Comm pool", 0x20000000, 0);
-    ccs_6448(mPool, 0, 0xFC00);
-    mFree = mPool;
-    for (k = 0; k < 255; k++) {
-        mPool[k].mNext = &mPool[k + 1];
-    }
-    for (i = 0; i < 1; i++) {
-        mChannels[i] = 0;
-    }
-    cCommSystem_mNumNetConn = 0;
-    mActiveNetConn = -1;
-    mNetConnTimeOut = 0;
-    mNetConnError = 0;
-    mBroadBand = 0;
-    mInterfaceType = 1;
-    mNetConnState = kNetConn_Idle;
-    ccs_3B18(str_www_ea_com);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", _$_11cCommSystem);
-#ifdef SKIP_ASM
-/**
- * Destroys the comm system: deletes its pool mutex and frees the message-element pool.
- *
- * Clears mPool and mFree; it does not close the channel.
- */
-cCommSystem::~cCommSystem()
-{
-    MUTEX_destroy(&mCommMsgAllocMutex[0]);
-    void *blockPool = mPool;
-    if (blockPool != 0) {
-        cMemMan_free(blockPool);
-    }
-    mPool = 0;
-    mFree = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_getSignature);
-#ifdef SKIP_ASM
-/**
- * Returns the build signature that online peers compare.
- *
- * The lobby code rejects another player whose message carries a different signature.
- *
- * @return the string "NA_R_F004" (str_NA_R_F004_b)
- */
-char* cCommSystem::getSignature() {
-    return "NA_R_F004";
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_update);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int NetConnConnect(void* params, int a);
-extern "C" void cCommSystem_netConnFailed(cCommSystem* self, int reason);
-extern "C" void cCommSystem_netConnLocalAddr(cCommSystem* self, int* out);
-// cCommSystem::mNetConns: the 'netw'/'list' reply buffer (cCommSystem_netConnQuery), 10 entries of 0x100 bytes; +0x80
-// is an entry's name field
-
-/**
- * Runs the online connection manager: brings the network interface up and updates the channels.
- *
- * Calls NetConnIdle, then by the state (+0x20): in 2 (connect requested), once the 'onln' status is 0 it starts the
- * selected configuration (NetConnConnect with the name at +0x80 of its cCommSystem::mNetConns entry) and moves to 3. In
- * 3, once 'onln' and 'host' are set it moves to 4 with an 1800-frame timeout and stores the 'type' status (+0x30) and a
- * 'bbnd' answer of 1 (+0x2C); a 'conn' status starting with '-' fails the connection (cCommSystem_netConnFailed). In 4 it moves to
- * 5 once cCommSystem_netConnLocalAddr reports a local address. In 5 each channel gets its virtual update. The timeout (+0x24) counts
- * down every call and fails the connection with 'time' when it runs out.
- */
-void cCommSystem::update()
-{
-    int i;
-    NetConnIdle();
-    switch (mNetConnState) {
-    case kNetConn_None:
-    case kNetConn_Idle:
-    case kNetConn_Failed:
-        break;
-    case kNetConn_ConnectRequested:
-        if (NetConnStatus('onln', 0, 0) == 0) {
-            NetConnConnect(cCommSystem::mNetConns + 0x80 + (mActiveNetConn << 8), 0);
-            mNetConnState = kNetConn_Starting;
-        }
-        break;
-    case kNetConn_Starting: {
-        if (NetConnStatus('onln', 0, 0) != 0 && NetConnStatus('host', 0, 0) != 0) {
-            mNetConnState = kNetConn_WaitingForAddress;
-            mNetConnTimeOut = 1800;
-            mInterfaceType = NetConnStatus('type', 0, 0);
-            int bb = NetConnStatus('bbnd', 0, 0);
-            if (bb == 1) {
-                mBroadBand = bb;
-            }
-        }
-        int conn = NetConnStatus('conn', 0, 0);
-        if ((conn >> 24) == '-') {
-            netConnFailed(conn);
-            mNetConnTimeOut = 0;
-        }
-        break;
-    }
-    case kNetConn_WaitingForAddress: {
-        int addr;
-        netConnLocalAddr(&addr);
-        if (addr != 0) {
-            mNetConnTimeOut = 0;
-            mNetConnState = kNetConn_Connected;
-        }
-        break;
-    }
-    case kNetConn_Connected:
-        for (i = 0; i < 1; i++) {
-            cCommChannel* channel = mChannels[i];
-            if (channel != 0) {
-                channel->update();
-            }
-        }
-        break;
-    }
-    if (mNetConnTimeOut > 0) {
-        mNetConnTimeOut--;
-        if (mNetConnTimeOut <= 0) {
-            netConnFailed('time');
-            mNetConnTimeOut = 0;
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_openDSockChannel);
-#ifdef SKIP_ASM
-/**
- * Creates and opens a DirtySock channel in the comm system's single channel slot.
- *
- * If the slot is free, allocates a 0x20-byte "cDSockChannel", constructs it and opens it on the address
- * "<a1>:<port>:<port>" with type 0x102 (cDSockChannel_connect) when @p isListener is set, or 0x101 (cDSockChannel_listen) otherwise.
- *
- * @param slots  the comm system's channel slots (only the first is used)
- * @param addr     peer address string
- * @param port     port; only the low 16 bits are used
- * @param isListener     the lobby's host flag (nonzero when this machine hosts)
- * @return the slot index (0), or -1 when the slot is already taken
- */
-extern "C" int cCommSystem_openDSockChannel(void **slots, int addr, int port, int isListener) {
-    int i;
-    int n = port & 0xFFFF;
-    for (i = 0; i < 1; i++) {
-        if (slots[i] == 0) {
-            cDSockChannel* obj = (cDSockChannel*)cDSockChannel_cDSockChannel((cDSockChannel*)cMemMan_alloc(0x20,
-                    "cDSockChannel", 0x20000000, 0));
-            if (isListener != 0) {
-                obj->connect(addr, n);
-            } else {
-                obj->listen(addr, n);
-            }
-            slots[i] = obj;
-            return i;
-        }
-    }
-    return -1;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_closeChannel);
-#ifdef SKIP_ASM
-/**
- * Closes and deletes one of the connection manager's channels.
- *
- * When the channel is open (mChannelOpen nonzero) it calls its virtual disconnect (cDSockChannel_vtbl slot 2), then
- * its virtual destructor with flags 3, and clears the slot. cRealFE_loadStartState and the game-connection code call
- * it.
- *
- * @param channelIndex  the channel slot
- */
-void cCommSystem::closeChannel(int channelIndex)
-{
-    cCommChannel **slot = &mChannels[channelIndex];
-    cCommChannel *channel = *slot;
-    if (channel->mChannelOpen != 0) {
-        channel->disconnect();
-    }
-    delete *slot;
-    *slot = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_isChannelOpen);
-#ifdef SKIP_ASM
-/**
- * Tells whether a channel slot of the connection manager holds a channel.
- *
- * @param channelIndex  the channel slot
- * @return true when the slot is set
- */
-bool cCommSystem::isChannelOpen(int channelIndex)
-{
-    return mChannels[channelIndex] != 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_isChannelConnected);
-#ifdef SKIP_ASM
-/**
- * Returns whether a channel is connected (the channel's virtual isConnected, slot 4 of cDSockChannel_vtbl).
- *
- * The channel slot is not checked for null. The debug lobby screens and the game-connection update call it.
- *
- * @param channelIndex  the channel slot
- * @return the channel's answer
- */
-int cCommSystem::isChannelConnected(int channelIndex) const
-{
-    cCommChannel* obj = mChannels[channelIndex];
-    return obj->isConnected();
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_getLatency);
-#ifdef SKIP_ASM
-/**
- * Returns a channel's latency (the channel's virtual getLatency, slot 5 of cDSockChannel_vtbl).
- *
- * cGameComm_update and cGameComm_getLatency use it.
- *
- * @param channelIndex  the channel slot
- * @return the latency
- */
-float cCommSystem::getLatency(int channelIndex) const
-{
-    cCommChannel* obj = mChannels[channelIndex];
-    return obj->getLatency();
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_readPacket);
-#ifdef SKIP_ASM
-/**
- * Reads a packet from a channel (the channel's virtual readPacket, slot 7 of cDSockChannel_vtbl).
- *
- * cGameComm_updateReadQueue reads the game packets with it.
- *
- * @param channelIndex  the channel slot
- * @param data  the buffer
- * @param maxSize  the buffer size
- * @return the channel's result: nonzero when a packet was read
- */
-int cCommSystem::readPacket(int channelIndex, void *data, int maxSize)
-{
-    cCommChannel* obj = mChannels[channelIndex];
-    return obj->readPacket(data, maxSize);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_writePacket);
-#ifdef SKIP_ASM
-/**
- * Writes a packet to a channel (the channel's virtual writePacket, slot 8 of cDSockChannel_vtbl).
- *
- * cGameComm_writePacket, cGameComm_updateWriteQueue and the game-connection code send with it.
- *
- * @param channelIndex  the channel slot
- * @param data  the packet
- * @param size  its size in bytes
- * @return the channel's result: nonzero when the packet was taken
- */
-int cCommSystem::writePacket(int channelIndex, const void *data, int size)
-{
-    cCommChannel* obj = mChannels[channelIndex];
-    return obj->writePacket(data, size);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_getError);
-#ifdef SKIP_ASM
-/**
- * Tells whether the connection or a channel has failed.
- *
- * Returns 1 when the connection error (+0x28, set by cCommSystem_netConnFailed) is set, otherwise the channel's error word (+4).
- *
- * @param channelIndex  the channel slot
- * @return nonzero on an error
- */
-int cCommSystem::getError(int channelIndex) const
-{
-    if (mNetConnError != 0) {
-        return 1;
-    }
-    return mChannels[channelIndex]->mError;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_allocCommMsgElem);
-#ifdef SKIP_ASM
-/**
- * Takes a message element from the connection manager's pool.
- *
- * Pops the head of the free list (+0x18) with the mutex at +4 held and clears the element's link word. There is no
- * check for an empty list. Nothing in the build calls it.
- *
- * @return the element
- */
-tCommMsgElem * cCommSystem::allocCommMsgElem()
-{
-    void *mutex = &mCommMsgAllocMutex;
-    MUTEX_lock(mutex);
-    tCommMsgElem *node = mFree;
-    mFree = node->mNext;
-    MUTEX_unlock(mutex);
-    node->mNext = 0;
-    return node;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_freeCommMsgElem);
-#ifdef SKIP_ASM
-/**
- * Returns a message element to the connection manager's pool.
- *
- * With the mutex at +4 held it clears the element's size (+4) and offset (+8) and pushes it onto the free list (+0x18).
- * Nothing in the build calls it.
- *
- * @param node  the element
- */
-void cCommSystem::freeCommMsgElem(tCommMsgElem* node)
-{
-    void *mutex = (char*)&mCommMsgAllocMutex;
-    MUTEX_lock(mutex);
-    void *head = mFree;
-    node->mSize = 0;
-    node->mNext = (tCommMsgElem*)head;
-    node->mOffset = 0;
-    mFree = (tCommMsgElem*)node;
-    MUTEX_unlock(mutex);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_netConnQuery);
-#ifdef SKIP_ASM
-extern "C" int NetConnQuery_5F20(int, void *, int) __asm__("NetConnQuery");
-
-/**
- * Reads the list of network configurations into cCommSystem::mNetConns.
- *
- * Asks for up to 10 entries (NetConnQuery with @p listParam and the 0x100-byte records of cCommSystem::mNetConns) and
- * stores the count in cCommSystem_mNumNetConn. The debug menu screen and cFEStateNetConfig_loadConfigs call it.
- *
- * @param commSystem  the connection manager (not used)
- * @param listParam  passed to NetConnQuery first
- * @return 1
- */
-extern "C" int cCommSystem_netConnQuery(void *commSystem, int listParam) {
-    cCommSystem_mNumNetConn = NetConnQuery_5F20(listParam, cCommSystem::mNetConns, 10);
-    return 1;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_netConnConnect);
-#ifdef SKIP_ASM
-extern "C" void cCommSystem_netConnDisconnect(cCommSystem*);
-
-/**
- * Starts bringing the network interface up with one of the listed configurations.
- *
- * Disconnects first (cCommSystem_netConnDisconnect), stores the configuration index (+0x1C), sets the interface type (+0x30) to 1, the
- * timeout (+0x24) to 9000 frames, the state (+0x20) to 2 (connect requested, see cCommSystem_update) and clears the
- * broadband flag (+0x2C).
- *
- * @param configIndex  the cCommSystem::mNetConns entry
- */
-void cCommSystem::netConnConnect(int configIndex)
-{
-    netConnDisconnect();
-    mActiveNetConn = configIndex;
-    mInterfaceType = 1;
-    mNetConnTimeOut = 9000;
-    mNetConnState = kNetConn_ConnectRequested;
-    mBroadBand = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_netConnDisconnect);
-#ifdef SKIP_ASM
-/**
- * Takes the network interface down.
- *
- * When a configuration is active (+0x1C not negative) it clears it to -1 and stops it (NetConnDisconnect). Then it
- * clears the timeout (+0x24) and the error (+0x28) and sets the state (+0x20) to 1, idle.
- *
- */
-void cCommSystem::netConnDisconnect()
-{
-    if (mActiveNetConn >= 0) {
-        mActiveNetConn = -1;
-        NetConnDisconnect();
-    }
-    mNetConnTimeOut = 0;
-    mNetConnState = kNetConn_Idle;
-    mNetConnError = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_netConnFailed);
-#ifdef SKIP_ASM
-/**
- * Records a failed connection.
- *
- * Stops the active configuration as cCommSystem_netConnDisconnect does, stores @p errorCode (+0x28), sets the state (+0x20) to 6 and
- * clears the timeout. cCommSystem_update calls it with the 'conn' status or 'time'.
- *
- * @param errorCode  the error ('time' or a status starting with '-')
- */
-void cCommSystem::netConnFailed(int errorCode)
-{
-    if (mActiveNetConn >= 0) {
-        mActiveNetConn = -1;
-        NetConnDisconnect();
-    }
-    mNetConnError = errorCode;
-    mNetConnState = kNetConn_Failed;
-    mNetConnTimeOut = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem_netConnLocalAddr);
-#ifdef SKIP_ASM
-/**
- * Reads the console's local network address.
- *
- * Stores the 'addr' status (NetConnStatus) in @p localAddr when any of its upper 24 bits is set, otherwise 0.
- *
- * @param localAddr  receives the address, or 0
- */
-void cCommSystem::netConnLocalAddr(int *localAddr)
-{
-    int temp_2;
-
-    *localAddr = 0;
-    temp_2 = NetConnStatus('addr', 0, 0);
-    if (temp_2 & 0xFFFFFF00) {
-        *localAddr = temp_2;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", netConfig_launchGui);
-#ifdef SKIP_ASM
-extern "C" void shutdownAndLoadExec_6088(void *, int, void *) __asm__("shutdownAndLoadExec");
-extern char str_cdrom0_NETGUI_NTGUI_ELF_1[];
-
-/**
- * Starts the network configuration program "cdrom0:\NETGUI\NTGUI.ELF;1" (shutdownAndLoadExec with 1 and netConfig_launchArgs).
- *
- * cFEStateNetConfig_onCreateConfigPopupEvent and the debug menu screen call it.
- */
-extern "C" void netConfig_launchGui(void) {
-    shutdownAndLoadExec_6088(str_cdrom0_NETGUI_NTGUI_ELF_1, 1, &netConfig_launchArgs);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", dnasDebug_runAuth);
-#ifdef SKIP_ASM
-extern "C" int *DNASMan_DNASMan_60B0(void *) __asm__("DNASMan_DNASMan");
-
-static inline int ge3_60B0(int *o) { return *o >= 3; }
-
-/**
- * Runs a DNAS authentication to the end, waiting in a loop (debug menu).
- *
- * Creates a 2640-byte "DNASMAN" object (DNASMan_DNASMan), starts it (DNASMan_start with 0) and updates it (DNASMan_update,
- * SYNCTASK_run, THREAD_yieldticks(1)) until its state reaches 3, then starts the check (DNASMan_startCheck) and updates it
- * until state 5. Then it frees the buffers (DNASMan_freeBuffers) and deletes the object. cDebugMenuScreen_update calls it.
- */
-extern "C" void dnasDebug_runAuth(void) {
-    int *dnasMan = DNASMan_DNASMan_60B0(cMemMan_alloc(2640, "DNASMAN", 0x20000000, 0));
-    ((DNASMan*)dnasMan)->start(0);
-    while (!ge3_60B0(dnasMan)) {
-        ((DNASMan*)dnasMan)->update();
-        SYNCTASK_run(0);
-        THREAD_yieldticks(1);
-    }
-    ((DNASMan*)dnasMan)->startCheck();
-    while ((*dnasMan ^ 5) != 0) {
-        ((DNASMan*)dnasMan)->update();
-        SYNCTASK_run(0);
-        THREAD_yieldticks(1);
-    }
-    ((DNASMan*)dnasMan)->freeBuffers();
-    if (dnasMan != 0) {
-        DNASMan__DNASMan(dnasMan, 3);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", dnas_addOverlayArchive);
-#ifdef SKIP_ASM
-extern "C" void FILESYS_addbigsync_6188(void *, int, int, void *) __asm__("FILESYS_addbigsync");
-extern char str_data_config_slusovf_big[];
-
-/**
- * Adds the archive "data/config/slusovf.big" to the file system (FILESYS_addbigsync with 0, 100 and dnas_overlayArchiveResult).
- *
- * cSSXApp_initload calls it.
- */
-extern "C" void dnas_addOverlayArchive(void) {
-    FILESYS_addbigsync_6188(str_data_config_slusovf_big, 0, 100, &dnas_overlayArchiveResult);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", DNASMan_DNASMan);
-#ifdef SKIP_ASM
-extern "C" void DNASMan_clear(int dnasMan);
-
-/**
- * Constructs a DNAS authentication object (DNASMan_clear clears it) and returns it.
- *
- * cFEStateAuthDNAS_onCreateScreen and dnasDebug_runAuth call it on a 2640-byte block.
- *
- * @param dnasMan  the object
- * @return @p dnasMan
- */
-extern "C" int DNASMan_DNASMan(int dnasMan) {
-    DNASMan_clear(dnasMan);
-    return dnasMan;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", DNASMan__DNASMan);
-#ifdef SKIP_ASM
-extern "C" void func_00256250_61E0(int *) __asm__("func_00256250");
-
-/**
- * Destroys a DNAS authentication object (func_00256250, which does nothing) and frees it when bit 0 of @p flags is set.
- *
- * @param dnasMan  the object
- * @param flags  bit 0: free the memory
- */
-extern "C" void DNASMan__DNASMan(int *dnasMan, int flags) {
-    func_00256250_61E0(dnasMan);
-    if (flags & 1) {
-        operator_delete(dnasMan);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", DNASMan_clear);
-#ifdef SKIP_ASM
-/**
- * Clears a DNAS authentication object: state (+0) and the words +4 to +0x14 become 0, the file handle (+0x18) -1.
- *
- */
-void DNASMan::clear()
-{
-    ElfData = 0;
-    ElfSize = 0;
-    AuthData = 0;
-    AuthSize = 0;
-    CancelRequest = 0;
-    FileHandle = -1;
-    State = 0;
-}
-#endif
-
-/**
- * Does nothing: the body of the DNAS authentication object's destructor (DNASMan__DNASMan calls it).
- */
-extern "C" void func_00256250(void) {
-}
-
-//100%
-INCLUDE_ASM("seg/seg_156860", DNASMan_start);
-#ifdef SKIP_ASM
-extern "C" int ASYNCFILE_loadat(int *, void *, int);
-extern int str_OVERLAY_DAT[];
-
-/**
- * Starts a DNAS authentication: begins loading its program file.
- *
- * Stores @p authMode at +0x20, clears +0x14 and +0x1C, sets the state (+0) to 1, allocates a 0x195000-byte "ElfData" buffer
- * (+4) and starts loading "OVERLAY.DAT" into it (ASYNCFILE_loadat; handle at +0x18). DNASMan_update continues.
- *
- * @param authMode  the mode, passed on to the authentication (+0x20)
- */
-void DNASMan::start(int authMode)
-{
-    AuthMode = authMode;
-    CancelRequest = 0;
-    AuthError = 0;
-    State = 1;
-    void *mem = operator_new(0x195000, "ElfData", 0x04000100, 0);
-    ElfData = (char*)mem;
-    FileHandle = ASYNCFILE_loadat(str_OVERLAY_DAT, mem, 0x195000);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", DNASMan_startCheck);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern tDNASKey D_004A2ED8;
-extern "C" void MEM_fill_62D0(void *, int, int) __asm__("MEM_fill");
-extern "C" void DirtyDnas_init(void *);
-
-/**
- * Starts the DNAS check itself once the program and data are loaded.
- *
- * Clears +0x1C and the 160-byte parameter block at +0x24, then fills it: the data buffer (+0xC) and size (+0x10), the
- * key D_004A2ED8, 8, the text from NetConnMAC, "SLUS_20772", the mode (+0x20) and 1. Sets the state (+0) to 4 and
- * starts the module (DirtyDnas_init, the DirtyDnasRelInit entry). DNASMan_update continues.
- */
-void DNASMan::startCheck()
-{
-    AuthError = 0;
-    MEM_fill_62D0(unk_024, 0, 160);
-    unk_06C = AuthData;
-    unk_070 = AuthSize;
-    unk_090 = 0;
-    unk_08C = 0;
-    unk_074 = D_004A2ED8;
-    unk_084 = 8;
-    strcpy(unk_098, NetConnMAC());
-    strcpy(unk_0A8, "SLUS_20772");
-    unk_0B8 = 0;
-    unk_0BC = AuthMode;
-    unk_0C0 = 1;
-    State = 4;
-    DirtyDnas_init(unk_024);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", DNASMan_freeBuffers);
-#ifdef SKIP_ASM
-/**
- * Frees a DNAS authentication object's buffers: the data (+0xC) and the program (+4), clearing each pointer.
- *
- */
-void DNASMan::freeBuffers()
-{
-    char *authData = AuthData;
-    if (authData != 0) {
-        cMemMan_free(authData);
-        AuthData = 0;
-    }
-    char *elfData = ElfData;
-    if (elfData != 0) {
-        cMemMan_free(elfData);
-        ElfData = 0;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", DNASMan_update);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void DNASMan_updateLoadProgram(DNASMan* self);
-extern "C" void DNASMan_updateLoadConfig(DNASMan* self);
-extern "C" void DNASMan_updateResult(DNASMan* self);
-
-/**
- * Advances a DNAS authentication by its state (+0).
- *
- * State 1 runs DNASMan_updateLoadProgram, 2 runs DNASMan_updateLoadConfig, 4 runs DNASMan_updateResult; states 0, 3 and 5 wait.
- */
-void DNASMan::update()
-{
-    switch (*(int*)this) {
-    case 1:
-        updateLoadProgram();
-        break;
-    case 2:
-        updateLoadConfig();
-        break;
-    case 4:
-        updateResult();
-        break;
-    case 0:
-    case 3:
-    case 5:
-        break;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", DNASMan_updateLoadProgram);
-#ifdef SKIP_ASM
-extern "C" int ASYNCFILE_loadat_6460(char *, void *, int) __asm__("ASYNCFILE_loadat");
-
-/**
- * DNAS state 1: once "OVERLAY.DAT" has loaded, links it and starts loading "CONFIG.DAT".
- *
- * When the load (+0x18) is done it releases it with the size in +8 and, for a nonzero size, links the program
- * (DirtyDnas_loadModule, which resolves DirtyDnasRelInit / Updt / Exit). On success it allocates a 64 KB "AuthData" buffer
- * (+0xC), starts loading "CONFIG.DAT" into it and sets the state to 2.
- */
-void DNASMan::updateLoadProgram()
-{
-    if (ASYNCFILE_getstatus(FileHandle) == kASYNCFILE_Done) {
-        ElfSize = 0;
-        ASYNCFILE_release(FileHandle, 0, &ElfSize);
-        char *readBuffer = ElfData;
-        if (readBuffer != 0) {
-            int readSize = ElfSize;
-            if (readSize > 0 && DirtyDnas_loadModule(readBuffer, readSize) >= 0) {
-                void *authData = operator_new(0x10000, "AuthData", 0x04000100, 0);
-                AuthData = (char*)authData;
-                FileHandle = ASYNCFILE_loadat_6460("CONFIG.DAT", authData, 0x10000);
-                State = 2;
-            }
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", DNASMan_updateLoadConfig);
-#ifdef SKIP_ASM
-/**
- * DNAS state 2: once "CONFIG.DAT" has loaded, decodes it.
- *
- * When the load (+0x18) is done it releases it with the size in +0x10; for a nonzero size it sets the state to 3 and
- * XORs every byte of the data (+0xC) with the 4-byte key DNASMan::configKey, repeating.
- */
-void DNASMan::updateLoadConfig()
-{
-    if (ASYNCFILE_getstatus(FileHandle) == kASYNCFILE_Done) {
-        AuthSize = 0;
-        ASYNCFILE_release(FileHandle, 0, &AuthSize);
-        unsigned char *fileData = (unsigned char*)AuthData;
-        if (fileData != 0) {
-            int n = AuthSize;
-            if (n > 0) {
-                State = 3;
-                tDNASFileKey key = DNASMan::configKey[0];
-                int i;
-                unsigned char *bytePtr;
-                for (i = 0, bytePtr = fileData; i < AuthSize; i++, bytePtr++) {
-                    *bytePtr ^= key.b[i % 4];
-                }
-            }
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", DNASMan_updateResult);
-#ifdef SKIP_ASM
-extern "C" int DirtyDnas_update_65E0(int) __asm__("DirtyDnas_update");
-extern "C" void MEM_fill_65E0(void *, int, int) __asm__("MEM_fill");
-extern "C" int DirtyDnas_exit_65E0(tDNASResult *) __asm__("DirtyDnas_exit");
-extern "C" void USTR_copy_65E0(unsigned short *, const unsigned short *) __asm__("USTR_copy");
-
-/**
- * DNAS state 4: once the check is finished, collects its result.
- *
- * When DirtyDnas_update (the module's update) returns 0 it clears the 908-byte result block at +0xC4, gets the result
- * (DirtyDnas_exit), copies three wide strings of it (+0xCC, +0x10C, +0x20C) to ErrorText1, ErrorText2 and ErrorText3
- * (USTR_copy), stores whether the result was 0 in AuthError and sets the state to 5.
- */
-void DNASMan::updateResult()
-{
-    if (DirtyDnas_update_65E0(CancelRequest) == 0) {
-        tDNASResult *infoBuf = &Result;
-        MEM_fill_65E0(infoBuf, 0, sizeof(Result));
-        unsigned short *secondText = ErrorText2;
-        unsigned short *thirdText = ErrorText3;
-        int result = DirtyDnas_exit_65E0(infoBuf);
-        ErrorText1[0] = 0;
-        secondText[0] = 0;
-        thirdText[0] = 0;
-        USTR_copy_65E0(ErrorText1, Result.Text1);
-        USTR_copy_65E0(secondText, Result.Text2);
-        USTR_copy_65E0(thirdText, Result.Text3);
-        if (result == 0) {
-            AuthError = 1;
-        } else {
-            AuthError = 0;
-        }
-        State = 5;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cDSockChannel_cDSockChannel);
-#ifdef SKIP_ASM
-#if RETAIL_VTABLES
-/**
- * Constructs a DirtySock channel.
- *
- * Runs the cCommChannel constructor, stores cDSockChannel_vtbl (+8), sets the float at +0x10 to 0.1 and clears the
- * state (+0xC) and the words +0x14, +0x18 and +0x1C.
- *
- * @param channel  the channel
- * @return @p channel
- */
-extern "C" void *cDSockChannel_cDSockChannel(cDSockChannel* channel) {
-    cCommChannel_cCommChannel(channel);
-    VPTR_OF(cCommChannel, channel) = (void**)cDSockChannel_vtbl;
-    channel->mLatency = 0.1f;
-    channel->mState = cDSockChannel::kState_Closed;
-    channel->mGameUtil = 0;
-    channel->mGameLink = 0;
-    channel->mPacketError = 0;
-    return ((void*)channel);
-}
-#else
-/**
- * Constructs a DirtySock channel: a latency of 0.1 s, closed, with no NetGameUtil, NetGameLink or packet error.
- */
-cDSockChannel::cDSockChannel()
-{
-    mLatency = 0.1f;
-    mState = kState_Closed;
-    mGameUtil = 0;
-    mGameLink = 0;
-    mPacketError = 0;
-}
-#endif /* RETAIL_VTABLES */
-#endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's constructor under its C name, for the C caller (cCommSystem_openDSockChannel).
- *
- * @param channel  the channel's memory
- * @return the channel (@p channel)
- */
-extern "C" void* cDSockChannel_cDSockChannel(cDSockChannel* channel)
-{
-    return new (channel) cDSockChannel;
-}
-#endif /* !RETAIL_VTABLES */
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cDSockChannel__cDSockChannel);
-#ifdef SKIP_ASM
-extern "C" void cDSockChannel_disconnect(cDSockChannel*);
-
-#if RETAIL_VTABLES
-/**
- * Destroys a DirtySock comm channel: closes its link, then destroys the cCommChannel base.
- *
- * Stores cDSockChannel_vtbl in the vptr (+0x08), calls cDSockChannel_disconnect (disconnect: closes the channel and
- * destroys its NetGameLink and NetGameUtil), then cCommChannel__cCommChannel, which frees the object when bit 0 of
- * @p flags is set. It is the destructor slot (1) of the channel's vtable.
- *
- * @param dSockChannel  the channel (this)
- * @param flags          g++ destructor flags; bit 0 set frees the object's memory
- */
-extern "C" void cDSockChannel__cDSockChannel(cDSockChannel* dSockChannel, int flags) {
-    VPTR_OF(cCommChannel, dSockChannel) = (void**)cDSockChannel_vtbl;
-    dSockChannel->cDSockChannel::disconnect();
-    cCommChannel__cCommChannel(dSockChannel, flags);
-}
-#else
-/**
- * Destroys a DirtySock comm channel: closes its link (disconnect: closes the channel and destroys its NetGameLink and
- * NetGameUtil); the cCommChannel base's destructor follows.
- */
-cDSockChannel::~cDSockChannel()
-{
-    disconnect();
-}
-#endif /* RETAIL_VTABLES */
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cDSockChannel_readPacket);
-#ifdef SKIP_ASM
-/**
- * Receives the next game packet from the channel's NetGameLink and copies its payload out.
- *
- * Only while connected (mState 2). It pulls packets one at a time (NetGameLinkRecv, probably NetGameLinkRecv):
- * a kind-5 packet (byte 2) whose length (byte 3) is nonzero and fits is copied, other kind-5 packets are
- * dropped, and any other kind sets mPacketError (state 4 on the next updateConnected).
- *
- * @param data     buffer for the payload
- * @param maxSize  size of @p data in bytes
- * @return the payload length (1-255), or 0 when not connected, when nothing usable arrived or on a bad packet
- */
-int cDSockChannel::readPacket(void* data, int maxSize)
-{
-    unsigned char buf[264];
-    if (mState == kState_Connected) {
-        while (NetGameLinkRecv((char*)mGameLink, (short*)((char *)buf), 1) > 0) {
-            if (buf[2] == 5) {
-                if (buf[3] != 0 && maxSize >= (int)buf[3]) {
-                    unsigned char n = buf[3];
-                    MEM_copy(data, buf + 4, n);
-                    return buf[3];
-                }
-            } else {
-                mPacketError = 1;
-                return 0;
-            }
-        }
-    }
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cDSockChannel_writePacket);
-#ifdef SKIP_ASM
-extern "C" int NetGameLinkSend(NetGameLinkRefT *, void *, int);
-
-/**
- * Sends one game packet over the channel's NetGameLink.
- *
- * Only while connected (mState 2) with no channel error: wraps the payload in a kind-5 packet whose length
- * byte (byte 3) holds the low 8 bits of @p size. Nothing checks that @p size fits the 0x104 bytes after the
- * header of the stack packet.
- *
- * @param data  payload to send
- * @param size  payload size in bytes; 0 or less sends nothing
- * @return true when NetGameLinkSend reports a positive result
- */
-bool cDSockChannel::writePacket(const void* data, int size)
-{
-    char buf[264];
-    if (mState != kState_Connected) return false;
-    int error = mError;
-    if (error != 0) return false;
-    if (size > 0) {
-        buf[2] = 5;
-        buf[3] = size;
-        MEM_copy(buf + 4, data, size);
-        return error < NetGameLinkSend(mGameLink, buf, 1);
-    }
-    return false;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cDSockChannel_listen);
-#ifdef SKIP_ASM
-extern "C" NetGameUtilRefT *NetGameUtilCreate_6860() __asm__("NetGameUtilCreate");
-extern "C" int NetGameUtilConnect_6860(NetGameUtilRefT *, int, void *) __asm__("NetGameUtilConnect");
-
-/**
- * Starts listening for the peer's game connection on "addr:port:port".
- *
- * Disconnects first (virtual slot 2), opens the channel (cCommChannel_channelOpen, channelOpen), creates a NetGameUtil
- * (NetGameUtilCreate) into mGameUtil and, if that worked, starts it in mode 0x101 (On Tour's listen) on the
- * formatted address and sets mState to 1 (connecting). Unlike connect, it leaves mError as it was.
- *
- * @param addr  peer address (dotted-decimal string)
- * @param port  port; only the low 16 bits are used, written twice into the address
- */
-void cDSockChannel::listen(int addr, int port)
-{
-    int n = port & 0xFFFF;
-    char buf[0x100];
-    disconnect();
-    channelOpen();
-    NetGameUtilRefT *gameUtil = NetGameUtilCreate_6860();
-    mGameUtil = gameUtil;
-    if (gameUtil != 0) {
-        sprintf(buf, "%s:%d:%d", addr, n, n);
-        NetGameUtilConnect_6860(mGameUtil, 257, buf);
-        mState = kState_Connecting;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cDSockChannel_connect);
-#ifdef SKIP_ASM
-extern "C" NetGameUtilRefT *NetGameUtilCreate_68F8() __asm__("NetGameUtilCreate");
-extern "C" int NetGameUtilConnect_68F8(NetGameUtilRefT *, int, void *) __asm__("NetGameUtilConnect");
-
-/**
- * Starts connecting to the peer's game link at "addr:port:port".
- *
- * Clears mError, disconnects (virtual slot 2), opens the channel (cCommChannel_channelOpen, channelOpen), creates a
- * NetGameUtil (NetGameUtilCreate) into mGameUtil and, if that worked, starts it in mode 0x102 (On Tour's connect)
- * on the formatted address and sets mState to 1 (connecting).
- *
- * @param addr  peer address (dotted-decimal string)
- * @param port  port; only the low 16 bits are used, written twice into the address
- */
-void cDSockChannel::connect(int addr, int port)
-{
-    int n = port & 0xFFFF;
-    char buf[0x100];
-    mError = 0;
-    disconnect();
-    channelOpen();
-    NetGameUtilRefT *gameUtil = NetGameUtilCreate_68F8();
-    mGameUtil = gameUtil;
-    if (gameUtil != 0) {
-        sprintf(buf, "%s:%d:%d", addr, n, n);
-        NetGameUtilConnect_68F8(mGameUtil, 258, buf);
-        mState = kState_Connecting;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cDSockChannel_disconnect);
-#ifdef SKIP_ASM
-extern "C" void NetGameUtilDestroy(NetGameUtilRefT *);
-
-/**
- * Disconnects a DirtySock comm channel: closes it and destroys its game link and game util.
- *
- * Does nothing unless mState (+0x0C) is non-zero (connecting, connected or failed). Then cCommChannel_channelClose
- * clears mChannelOpen, mGameLink (+0x1C) is destroyed with NetGameLinkDestroy (NetGameLinkDestroy) and mGameUtil (+0x18)
- * with NetGameUtilDestroy (NetGameUtilDestroy), each set to 0 if present, and mState returns to 0 (closed). The disconnect
- * slot (2) of the channel's vtable.
- *
- */
-void cDSockChannel::disconnect()
-{
-    if (mState != kState_Closed) {
-        channelClose();
-        NetGameLinkRefT *gameLink = mGameLink;
-        if (gameLink != 0) {
-            NetGameLinkDestroy((int*)gameLink);
-            mGameLink = 0;
-        }
-        NetGameUtilRefT *gameUtil = mGameUtil;
-        if (gameUtil != 0) {
-            NetGameUtilDestroy(gameUtil);
-            mGameUtil = 0;
-        }
-        mState = kState_Closed;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cDSockChannel_update);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cDSockChannel_updateConnecting(cDSockChannel* self);
-extern "C" void cDSockChannel_updateConnected(cDSockChannel* self);
-
-/**
- * Advances the channel's connection state machine.
- *
- * State 1 (connecting) runs cDSockChannel_updateConnecting (updateConnecting) and state 2 (connected) runs
- * cDSockChannel_updateConnected(); the closed, timed-out and packet-error states (0, 3, 4) do nothing.
- */
-void cDSockChannel::update()
-{
-    switch (mState) {
-    case kState_Connecting:
-        updateConnecting();
-        break;
-    case kState_Connected:
-        updateConnected();
-        break;
-    case kState_Closed:
-    case kState_TimedOut:
-    case kState_PacketError:
-        break;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cDSockChannel_updateConnecting);
-#ifdef SKIP_ASM
-extern "C" NetGameLinkRefT *NetGameLinkCreate(void *, int, int);
-extern "C" void *NetGameUtilComplete(NetGameUtilRefT *);
-
-/**
- * Checks whether a DirtySock channel's pending connection has completed.
- *
- * When NetGameUtilComplete (on the utility object at +0x18) returns a connection, it creates a game link on it (NetGameLinkCreate
- * with 0 and 9084) at +0x1C and, when that worked, sets the state (+0xC) to 2.
- *
- */
-void cDSockChannel::updateConnecting()
-{
-    void *commRef = NetGameUtilComplete(mGameUtil);
-    if (commRef != 0) {
-        NetGameLinkRefT *gameLink = NetGameLinkCreate(commRef, 0, 9084);
-        mGameLink = gameLink;
-        if (gameLink != 0) {
-            mState = kState_Connected;
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cDSockChannel_updateConnected);
-#ifdef SKIP_ASM
-extern "C" NetGameLinkStatT* NetGameLinkStatus(NetGameLinkRefT* link);
-
-/**
- * Checks a connected channel's link health and smooths its latency.
- *
- * Reads the NetGameLink status (NetGameLinkStatus): a gap over 30000 between its tick and rcvdlast (probably
- * ms since the last receive) sets state 3, isopen 0 (link lost) disconnects; both set mError.
- * Otherwise mLatency = (4 * mLatency + late) / 5, the link latency (late, ms) in seconds capped at 1, and a pending
- * mPacketError then sets state 4 and mError.
- *
- */
-void cDSockChannel::updateConnected()
-{
-    NetGameLinkStatT* st = NetGameLinkStatus(mGameLink);
-    if (st) {
-        if ((int)(st->tick - st->rcvdlast) > 30000) {
-            mState = kState_TimedOut;
-            mError = 1;
-            return;
-        }
-        if (st->isopen == 0) {
-            disconnect();
-            mError = 1;
-            return;
-        }
-        float latency = (float)st->late * 0.001f;
-        if (latency > 1.0f) latency = 1.0f;
-        mLatency = (mLatency * 4.0f + latency) * 0.2f;
-    }
-    if (mPacketError) {
-        mState = kState_PacketError;
-        mError = 1;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", cDSockChannel_getLatency);
-#ifdef SKIP_ASM
-/**
- * Returns the channel's smoothed link latency.
- *
- * Reads mLatency (+0x10), which cDSockChannel_updateConnected averages from the link's ping ((4 * old + new) / 5,
- * capped at 1 s; 0.1 after construction). The getLatency slot (5) of the channel's vtable.
- *
- * @return the latency in seconds
- */
-float cDSockChannel::getLatency() const
-{
-    return (mLatency);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", RpcAlloc);
+INCLUDE_ASM("online/gamecomm", RpcAlloc);
 #ifdef SKIP_ASM
 /**
  * Allocates a buffer for the SIF RPC layer.
@@ -1284,7 +51,7 @@ extern "C" void *RpcAlloc(unsigned int size) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", RpcFree);
+INCLUDE_ASM("online/gamecomm", RpcFree);
 #ifdef SKIP_ASM
 /**
  * Frees a buffer from RpcAlloc (cMemMan_free) unless it is null.
@@ -1301,7 +68,7 @@ extern "C" void RpcFree(void* buffer) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_construct);
+INCLUDE_ASM("online/gamecomm", cGameComm_construct);
 #ifdef SKIP_ASM
 /**
  * Creates the game comm singleton: 0x5F0 bytes tagged "cGameComm", constructed by cGameComm::cGameComm.
@@ -1317,7 +84,7 @@ extern "C" void cGameComm_construct(int channel, int isServer) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_destroy);
+INCLUDE_ASM("online/gamecomm", cGameComm_destroy);
 #ifdef SKIP_ASM
 /**
  * Destroys the online game link, if there is one.
@@ -1334,7 +101,7 @@ void cGameComm::destroy() {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", __9cGameCommii);
+INCLUDE_ASM("online/gamecomm", __9cGameCommii);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill_6C78(void* p, int c, int n) __asm__("MEM_fill");
 
@@ -1444,7 +211,7 @@ cGameComm::cGameComm(int port, int isServer)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", _$_9cGameComm);
+INCLUDE_ASM("online/gamecomm", _$_9cGameComm);
 #ifdef SKIP_ASM
 extern "C" void cGameComm_freePacket(cGameComm* arg0, int *arg1);
 
@@ -1482,7 +249,7 @@ cGameComm::~cGameComm()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_setState);
+INCLUDE_ASM("online/gamecomm", cGameComm_setState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cGameComm_calcLatency(cGameComm* arg0);
@@ -1533,7 +300,7 @@ void cGameComm::setState(tGameComm mode)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_update);
+INCLUDE_ASM("online/gamecomm", cGameComm_update);
 #ifdef SKIP_ASM
 // PORT: several callees are defined later in the unit with their own parameter types; bind local views by asm label
 extern "C" int PingRpc_request_70D8(void* sock, int a1, char* tag, int n) __asm__("PingRpc_request");
@@ -1766,7 +533,7 @@ void cGameComm::update()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_localDisconnected);
+INCLUDE_ASM("online/gamecomm", cGameComm_localDisconnected);
 #ifdef SKIP_ASM
 /**
  * Marks this machine as disconnected from the online game.
@@ -1790,7 +557,7 @@ void cGameComm::localDisconnected(bool force)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_setCommError);
+INCLUDE_ASM("online/gamecomm", cGameComm_setCommError);
 #ifdef SKIP_ASM
 /**
  * Records the first comm error of the session for the results report.
@@ -1819,7 +586,7 @@ void cGameComm::setCommError()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_updateTimeout);
+INCLUDE_ASM("online/gamecomm", cGameComm_updateTimeout);
 #ifdef SKIP_ASM
 /**
  * Counts down the game link's overlay and pause timeouts.
@@ -1847,7 +614,7 @@ void cGameComm::updateTimeout()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_checkErrors);
+INCLUDE_ASM("online/gamecomm", cGameComm_checkErrors);
 #ifdef SKIP_ASM
 extern "C" void cGameComm_displayError(cGameComm* self);
 extern "C" void cGameComm_updateDisplayError(cGameComm* self);
@@ -1913,7 +680,7 @@ bool cGameComm::checkErrors()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_displayError);
+INCLUDE_ASM("online/gamecomm", cGameComm_displayError);
 #ifdef SKIP_ASM
 extern "C" void cVoipMan_disconnect_78F8(int) __asm__("cVoipMan_disconnect");
 extern int VoipMan;
@@ -1954,7 +721,7 @@ void cGameComm::displayError()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_updateDisplayError);
+INCLUDE_ASM("online/gamecomm", cGameComm_updateDisplayError);
 #ifdef SKIP_ASM
 /**
  * Counts down a pending error display and then raises the online-error overlay.
@@ -1985,7 +752,7 @@ void cGameComm::updateDisplayError()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_checkActive);
+INCLUDE_ASM("online/gamecomm", cGameComm_checkActive);
 #ifdef SKIP_ASM
 /**
  * Watches the game link for a stalled or silent peer.
@@ -2037,7 +804,7 @@ void cGameComm::checkActive()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_readPacket);
+INCLUDE_ASM("online/gamecomm", cGameComm_readPacket);
 #ifdef SKIP_ASM
 extern "C" void cGameComm_updateReadQueue(cGameComm* c);
 
@@ -2079,7 +846,7 @@ int cGameComm::readPacket(int ch, void* dst, int maxsize)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_updateReadQueue);
+INCLUDE_ASM("online/gamecomm", cGameComm_updateReadQueue);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -2120,7 +887,7 @@ void cGameComm::updateReadQueue()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_updateWriteQueue);
+INCLUDE_ASM("online/gamecomm", cGameComm_updateWriteQueue);
 #ifdef SKIP_ASM
 /**
  * Sends the packets waiting in the write queue, oldest first, until the channel refuses one.
@@ -2149,7 +916,7 @@ void cGameComm::updateWriteQueue()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_writePacket);
+INCLUDE_ASM("online/gamecomm", cGameComm_writePacket);
 #ifdef SKIP_ASM
 /**
  * Sends a packet to the peer, queueing it when it cannot go out now.
@@ -2186,7 +953,7 @@ bool cGameComm::writePacket(int type, const void* data, int len)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_updateCmdQueue);
+INCLUDE_ASM("online/gamecomm", cGameComm_updateCmdQueue);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: the unit declares this as (void*, int, int, int); dst is the packet buffer
@@ -2262,7 +1029,7 @@ void cGameComm::updateCmdQueue()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_156860", cGameComm_getQueuedChat);
+INCLUDE_ASM("online/gamecomm", cGameComm_getQueuedChat);
 #ifdef SKIP_ASM
 extern "C" int cGameComm_readPacket_8160(int, int, int, int) __asm__("cGameComm_readPacket");
 
@@ -2282,7 +1049,7 @@ extern "C" bool cGameComm_getQueuedChat(int gameComm, int data, int maxSize) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_allocPacket);
+INCLUDE_ASM("online/gamecomm", cGameComm_allocPacket);
 #ifdef SKIP_ASM
 /**
  * Allocates a 0xF0-byte game packet ("tGameCommPacket", cMemMan_alloc).
@@ -2297,7 +1064,7 @@ void* cGameComm::allocPacket() {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_freePacket);
+INCLUDE_ASM("online/gamecomm", cGameComm_freePacket);
 #ifdef SKIP_ASM
 /**
  * Frees a game packet (operator delete).
@@ -2311,7 +1078,7 @@ void cGameComm::freePacket(int *packet)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_asyncReadComplete);
+INCLUDE_ASM("online/gamecomm", cGameComm_asyncReadComplete);
 #ifdef SKIP_ASM
 /**
  * Tells whether the game link's large read has finished (mAsyncReadData is 0).
@@ -2325,7 +1092,7 @@ bool cGameComm::asyncReadComplete() const
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_asyncRead);
+INCLUDE_ASM("online/gamecomm", cGameComm_asyncRead);
 #ifdef SKIP_ASM
 /**
  * Starts a large read into a buffer: stores @p data (mAsyncReadData) and @p size (mAsyncReadSize).
@@ -2343,7 +1110,7 @@ void cGameComm::asyncRead(void* data, int size)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_156860", cGameComm_asyncReadUpdate);
+INCLUDE_ASM("online/gamecomm", cGameComm_asyncReadUpdate);
 #ifdef SKIP_ASM
 /**
  * Continues a large read: fills the pending buffer from packets of type 2.
@@ -2371,7 +1138,7 @@ void cGameComm::asyncReadUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_asyncWriteComplete);
+INCLUDE_ASM("online/gamecomm", cGameComm_asyncWriteComplete);
 #ifdef SKIP_ASM
 /**
  * Tells whether the game link's large write has finished (mAsyncWriteData is 0).
@@ -2385,7 +1152,7 @@ bool cGameComm::asyncWriteComplete() const
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_asyncWrite);
+INCLUDE_ASM("online/gamecomm", cGameComm_asyncWrite);
 #ifdef SKIP_ASM
 /**
  * Starts a large write from a buffer: stores @p data (mAsyncWriteData) and @p size (mAsyncWriteSize).
@@ -2403,7 +1170,7 @@ void cGameComm::asyncWrite(void* data, int size)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_156860", cGameComm_asyncWriteUpdate);
+INCLUDE_ASM("online/gamecomm", cGameComm_asyncWriteUpdate);
 #ifdef SKIP_ASM
 /**
  * Continues a large write: sends the next piece of the pending buffer as a packet of type 2.
@@ -2432,7 +1199,7 @@ void cGameComm::asyncWriteUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_calcLatency);
+INCLUDE_ASM("online/gamecomm", cGameComm_calcLatency);
 #ifdef SKIP_ASM
 /**
  * Sets the game link's latency (mLatency) to the larger of the two measured latencies, at least one frame period
@@ -2456,7 +1223,7 @@ void cGameComm::calcLatency()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_156860", cGameComm_getLatency);
+INCLUDE_ASM("online/gamecomm", cGameComm_getLatency);
 #ifdef SKIP_ASM
 /**
  * Returns the game link's input latency: the channel's latency (cCommSystem_getLatency on channel +0x6C) plus mNumSamples frame
@@ -2474,7 +1241,7 @@ float cGameComm::getLatency()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_startServerPing);
+INCLUDE_ASM("online/gamecomm", cGameComm_startServerPing);
 #ifdef SKIP_ASM
 extern "C" int PingRpc_request_83A8(void *, int, char *, int) __asm__("PingRpc_request");
 
@@ -2507,7 +1274,7 @@ void cGameComm::startServerPing(int serverAddr, int durationSecs)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_syncGame);
+INCLUDE_ASM("online/gamecomm", cGameComm_syncGame);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill_8448(char* p, int c, int n) __asm__("MEM_fill");
 extern "C" void GMsrand(unsigned int seed);
@@ -2576,7 +1343,7 @@ void cGameComm::syncGame()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_156860", cGameComm_syncWait);
+INCLUDE_ASM("online/gamecomm", cGameComm_syncWait);
 #ifdef SKIP_ASM
 /**
  * Waits for the peer at the end of loading by exchanging the sync-wait command (3).
@@ -2608,7 +1375,7 @@ void cGameComm::syncWait()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_156860", cGameComm_sendPauseCmd);
+INCLUDE_ASM("online/gamecomm", cGameComm_sendPauseCmd);
 #ifdef SKIP_ASM
 /**
  * Tells the peer that this machine paused or unpaused, and updates the local pause bookkeeping.
@@ -2654,7 +1421,7 @@ void cGameComm::sendPauseCmd(bool pause)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_armLinkTimeout);
+INCLUDE_ASM("online/gamecomm", cGameComm_armLinkTimeout);
 #ifdef SKIP_ASM
 /**
  * Arms the game link's link timeout (+0x94, which cGameComm_checkErrors counts down).
@@ -2673,7 +1440,7 @@ void cGameComm::armLinkTimeout(int timeoutFrames, int forceArm)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_setUnPauseTimer);
+INCLUDE_ASM("online/gamecomm", cGameComm_setUnPauseTimer);
 #ifdef SKIP_ASM
 /**
  * Starts the 180-frame unpause countdown (mUnPauseTimer) when the race can resume, otherwise clears it.
@@ -2698,7 +1465,7 @@ void cGameComm::setUnPauseTimer()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_setFinishRaceAlone);
+INCLUDE_ASM("online/gamecomm", cGameComm_setFinishRaceAlone);
 #ifdef SKIP_ASM
 /**
  * Lets the local player finish the race alone: clears mWaitingMessage and the peer's pause flag, sets mAlone.
@@ -2715,7 +1482,7 @@ void cGameComm::setFinishRaceAlone()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_gameStartGate);
+INCLUDE_ASM("online/gamecomm", cGameComm_gameStartGate);
 #ifdef SKIP_ASM
 /**
  * Notes that the race's start gate is up: arms the start-gate flag while the game is still running.
@@ -2734,7 +1501,7 @@ void cGameComm::gameStartGate()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_gameStartRace);
+INCLUDE_ASM("online/gamecomm", cGameComm_gameStartRace);
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_isLoggedIn_8988(BuddyMan *) __asm__("BuddyMan_isLoggedIn");
 
@@ -2769,7 +1536,7 @@ void cGameComm::gameStartRace()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_gameEnded);
+INCLUDE_ASM("online/gamecomm", cGameComm_gameEnded);
 #ifdef SKIP_ASM
 /**
  * Ends the online race: stops input sync, enters the game-over state and stamps both end times.
@@ -2796,7 +1563,7 @@ void cGameComm::gameEnded()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_gameExit);
+INCLUDE_ASM("online/gamecomm", cGameComm_gameExit);
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_isLoggedIn(BuddyMan*);
 extern "C" void cGameComm_sendExitGame(cGameComm*);
@@ -2834,7 +1601,7 @@ void cGameComm::gameExit()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_156860", cGameComm_sendExitGame);
+INCLUDE_ASM("online/gamecomm", cGameComm_sendExitGame);
 #ifdef SKIP_ASM
 /**
  * Tells the peer that this player has left the game: unless there is an error, sends command 5 (a 12-byte packet of
@@ -2854,7 +1621,7 @@ void cGameComm::sendExitGame()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_156860", cGameComm_sendUnplugCmd);
+INCLUDE_ASM("online/gamecomm", cGameComm_sendUnplugCmd);
 #ifdef SKIP_ASM
 /**
  * Sends command 2 to the peer and counts it locally (+0x54).
@@ -2875,7 +1642,7 @@ void cGameComm::sendUnplugCmd()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_156860", cGameComm_sendChat);
+INCLUDE_ASM("online/gamecomm", cGameComm_sendChat);
 #ifdef SKIP_ASM
 /**
  * Sends a text message to the peer (a packet of type 1 with the terminating zero), when there is no error and the link
@@ -2894,7 +1661,7 @@ void cGameComm::sendChat(const char* message)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_updateMessageDisplay);
+INCLUDE_ASM("online/gamecomm", cGameComm_updateMessageDisplay);
 #ifdef SKIP_ASM
 extern "C" cUIState* cUIStateStack_findState(void* mgr, int hash);
 extern "C" void strcpy1(char* dst, const unsigned short* src);
@@ -2990,7 +1757,7 @@ void cGameComm::updateMessageDisplay()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm_updateSyncPacket);
+INCLUDE_ASM("online/gamecomm", cGameComm_updateSyncPacket);
 #ifdef SKIP_ASM
 static inline int& RingAt_8F20(cGameComm* r, int frame)
 {
@@ -3043,145 +1810,6 @@ void cGameComm::updateSyncPacket(int frame, unsigned int value)
         int minTick = peerTick < localTick ? peerTick : localTick;
         if (RingAt_8F20((cGameComm*)(&mCheckSumBuffer[0]), minTick) != RingAt_8F20((cGameComm*)(&mCheckSumBuffer[1]),
                 minTick)) mDesync = 1;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", lobbyman_startRaceConnection);
-#ifdef SKIP_ASM
-extern "C" void cGameConnMan_connect(int a, int b, int c, int d, int e);
-
-/**
- * Starts the peer-to-peer race connection for the lobby's game.
- *
- * Takes the peer's address from LobbyMan (the opponent's when hosting, else the host's), stores player 0's character
- * (BE interface 1) in cBENetworkInterface_networkOpt.MyCharacterID[0], gives BE interface 7 the opponent and the
- * persona (cBENetworkInterface_setOpponentName, cBENetworkInterface_setMyName) and calls its submit (virtual slot 1). Then it calls cGameConnMan_connect with the
- * peer address and the host flag. LobbyMan_onplaymsg calls it with lobbyman_getGameConnMan's object.
- *
- * @param peerSession  the game-connection object
- * @param ctrlId  passed to cGameConnMan_connect as the controller id
- * @param cancelFlag  passed to cGameConnMan_connect as its cancel flag
- */
-extern "C" void lobbyman_startRaceConnection(int peerSession, int ctrlId, int cancelFlag)
-{
-    LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    int peerAddr;
-    if (lobbyMan->mIsHost) peerAddr = lobbyMan->mOppoAddr;
-    else peerAddr = lobbyMan->mHostAddr;
-    cBENewPlayerInterface* pi = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBENetworkInterface* ri = (cBENetworkInterface*)SSXApp->BE->getInterface(7);
-    cBENetworkInterface_networkOpt.MyCharacterID = pi->getPlayerCharID(0);
-    ri->setOpponentName(LobbyMan_mLobbyMan->mOpponent.Str);
-    ri->setMyName(LobbyMan_mLobbyMan->mPersona.Str);
-    ri->submit();
-    cGameConnMan_connect(peerSession, peerAddr, lobbyMan->mIsHost, ctrlId, cancelFlag);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", lobbyman_getLanguageCode);
-#ifdef SKIP_ASM
-/**
- * Returns the language code "en" for the lobby tags.
- *
- * @return "en"
- */
-extern "C" char *lobbyman_getLanguageCode(void) {
-    return "en";
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", lobbyman_getCountryCode);
-#ifdef SKIP_ASM
-/**
- * Returns the country code "US". Nothing in the build calls it.
- *
- * @return "US"
- */
-extern "C" char *lobbyman_getCountryCode(void) {
-    return "US";
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", lobbyman_getConnMan);
-#ifdef SKIP_ASM
-/**
- * Returns the front end's connection manager (cRealFE::mConnMan at +0xB5AB0, built by cConnMan_cConnMan).
- *
- * @return the connection manager
- */
-extern "C" cConnMan* lobbyman_getConnMan(void) {
-    return &((cRealFE*)SSXApp->RealFE)->mConnMan;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", lobbyman_getGameConnMan);
-#ifdef SKIP_ASM
-/**
- * Returns the front end's game-connection manager (cRealFE::mGameConnMan at +0xB5ABC, built by
- * cGameConnMan_cGameConnMan).
- *
- * @return the game-connection manager
- */
-extern "C" cGameConnMan* lobbyman_getGameConnMan(void) {
-    return &((cRealFE*)SSXApp->RealFE)->mGameConnMan;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", lobbyman_alloc);
-#ifdef SKIP_ASM
-/**
- * Allocates a block for the lobby code (operator new with the name "Lobby" and type 0x20000000).
- *
- * The LobbyApi, buddy and list code allocate with it; lobbyman_free frees.
- *
- * @param size  bytes to allocate
- * @return the block
- */
-extern "C" void *lobbyman_alloc(unsigned int size) {
-    return operator_new(size, "Lobby", 0x20000000, 0);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", lobbyman_free);
-#ifdef SKIP_ASM
-/**
- * Frees a block from lobbyman_alloc (cMemMan_free) unless it is null.
- *
- * The LobbyApi, buddy and list code free their blocks with it.
- *
- * @param buffer  the block, or 0
- */
-extern "C" void lobbyman_free(void* buffer) {
-    if (buffer != 0) {
-        cMemMan_free(buffer);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_156860", lobbyman_postEventToTopScreen);
-#ifdef SKIP_ASM
-/**
- * Passes an event to the front end's top screen.
- *
- * When the front end exists, takes the top state of its UI engine's state stack (cUIStateStack_getTopState) and calls
- * its handleEvent (virtual slot 24) with the event's type and the event. dispatchLobbyEvent calls it.
- *
- * @param event  the event
- */
-extern "C" void lobbyman_postEventToTopScreen(online::Event *event) {
-    cFE *fe = SSXApp->RealFE;
-    if (fe != 0) {
-        cUIState *topState = (cUIState *)fe->mpUI->mStateStack.getTopState();
-        topState->handleEvent(event->mType, event);
     }
 }
 #endif
