@@ -1062,6 +1062,7 @@ int SNDBANKI_playtimbre(int bhandle, int patnum, void* psampledata, struct SNDPL
                         struct SNDIPATCHHEADER* pph, int keynum, int velocity, int masterranddetune);
 int SNDBANKI_valid(int bankHandle);
 int SNDbankinuse(int id);
+unsigned int SNDover(int soundHandle);
 int SNDbankremove(int bankHandle);
 int SNDCTRL_filteradd(int soundHandle, struct SNDFILTERDEF* filterDesc);
 int SNDCTRL_timemult(int soundHandle, int timeMult);
@@ -1232,6 +1233,8 @@ void SNDSTRMI_service(void);
 void SNDSTRMI_startstream(struct SNDSTREAMCHANNEL* stream);
 void SNDSYS_add100hzclient(void (*client)(void));
 void SNDSYS_adduserdataclient(void (*client)(void*));
+void SNDSYS_removeuserdataclient(void (*client)(void*));
+int SNDmastervol(int masterVol);
 void SNDSYS_entercritical(void);
 void SNDSYS_leavecritical(void);
 void SNDSYS_remove100hzclient(int client);

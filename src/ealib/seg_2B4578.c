@@ -1937,7 +1937,7 @@ void SNDSYS_adduserdataclient(void (*client)(void *)) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_removeuserdataclient);
 #ifdef SKIP_ASM
-struct G_5A60 { char pad[0x179]; signed char cnt; char pad2[0x4E]; int list[1]; };
+struct G_5A60 { char pad[0x179]; signed char cnt; char pad2[0x4E]; void (*list[1])(void*); };
 
 extern struct G_5A60 sndgs_5A60[] __asm__("sndgs");
 /**
@@ -1947,7 +1947,7 @@ extern struct G_5A60 sndgs_5A60[] __asm__("sndgs");
  *
  * @param client  the callback
  */
-void SNDSYS_removeuserdataclient(int client) {
+void SNDSYS_removeuserdataclient(void (*client)(void*)) {
     int i;
     SNDSYS_entercritical();
     for (i = 0; i < sndgs_5A60[0].cnt; i++) {

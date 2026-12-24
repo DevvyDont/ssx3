@@ -26,7 +26,7 @@ extern int SPCHI_randomHistoryPos;
 extern int SPCHI_requestState[128];
 extern unsigned int SPCHI_randomState[6];
 extern unsigned int SPCHI_weightScaleTable[];
-extern void (*SPCH_postRequestHook)(void*, int, int, int);
+extern void (*SPCH_postRequestHook)(int speechKey, int n, ...);     /* SPCH_postRequest */
 
 int SPCH_addTable(unsigned char* shp);
 int SPCH_GetBankLanguage(const char* name);
@@ -57,6 +57,7 @@ unsigned int SPCHI_nextRandom(void);
 unsigned short* SPCHI_findBankEntry(struct SPCHKEY* eventKey);
 void SPCH_Init(struct cSpeechSys* self);
 void SPCH_initTableList(int slotCount, int* slotMem);
+int SPCH_makeKey(int bankId, int subId, int entryId);
 void SPCH_postRequest(int speechKey, int n, ...);
 void SPCH_removeTable(int slot);
 void SPCH_setClockOffset(int timeOffset);
