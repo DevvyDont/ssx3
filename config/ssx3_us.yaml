@@ -538,14 +538,13 @@ segments:
       - [0x2a4f48, cpp, ui/all_in_one_ui]
 
       - [0x2a7688, cpp, world/world]
-
       - [0x2a7d50, cpp, world/streamman]
-
       - [0x2a8598, cpp, world/worldcache]
-
-      - [0x2aa800, cpp, world/worldview]
-
-      - [0x2ad800, cpp, world/wscriptcache]
+      - [0x2a9f80, cpp, world/worldview]
+      - [0x2ab2d8, cpp, world/chunkresolve]
+      - [0x2abde8, cpp, world/ps2chunkresolve]
+      - [0x2ad7c8, cpp, world/wscriptcache]
+      - [0x2ae290, cpp, world/all_in_one_world]
 
       - [0x2aedc0, cpp, ealib/seg_2AEDC0]   # 0x3ADDC0: EA libraries (RCMP movie player, mpeg2decode, SHAPE, DXT), built -G0
 
