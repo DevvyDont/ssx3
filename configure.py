@@ -56,6 +56,8 @@ COMMON_CFLAGS = "-O2"
 # globals and float constants are addressed with lui/%lo and lui/ori/mtc1), except one embedded module at
 # 0x3D6498-0x3DBAE8 (ealib/seg_2D7498) that uses $gp and default flags. Evidence: notes/stuck.md "ealib".
 UNIT_CFLAGS = {
+    # Its inlined methods and constructors match as plain C++ only with the flag (docs/classes/rider.md).
+    "ai/rider": "-fno-rtti -fforce-addr",
     "ealib/seg_2B4578": "-G0",
     "ealib/seg_2DCAE8": "-G0",
     # Every address in a register first: with it 14 functions of the chase cameras are plain C++ (the PID filter and the
