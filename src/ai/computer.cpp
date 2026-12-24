@@ -234,8 +234,8 @@ void cComputer::getPrewindCmd(tPrewindCmd& cmd)
         t4Vector EndOfJumpPos = currentAIPath->getPathPos(events[JumpIndex].ParamEnd);
         cmd.setPrewindTurn(calcTurn(EndOfJumpPos - OffPathDifference));
     }
-    cmd.setPrewindSpin(getSpinAxis());
-    cmd.setPrewindFlip(getFlipAxis());
+    cmd.setPrewindSpin(mSpinAxis);
+    cmd.setPrewindFlip(mFlipAxis);
 }
 #endif
 
@@ -382,8 +382,8 @@ void cComputer::getSpinCmd(tSpinCmd& cmd)
         if (AIrand() & 1)
             mIsTweak = 1;
     }
-    cmd.setSpinAdjust(getSpinAxis());
-    cmd.setFlipAdjust(getFlipAxis());
+    cmd.setSpinAdjust(mSpinAxis);
+    cmd.setFlipAdjust(mFlipAxis);
     cmd.GrabID = mGrabID;
     if (mIsUber)
         cmd.Tweak = 1;
@@ -470,9 +470,7 @@ void cComputer::getGateCmd(tGateCmd& cmd)
     }
     if (AITick() % 20 == 0) {
         // Retail bug: the number is not brought below 100 first, so the command keeps only its lowest bits.
-        unsigned int random = AIrand();
-        float& desiredSpeed = mDesiredSpeed; // retail has the address before the arithmetic
-        desiredSpeed = random * 0.01f;
+        mDesiredSpeed = AIrand() * 0.01f;
         if ((AIrand() & 1) == 0)
             mDesiredSpeed = -mDesiredSpeed;
     }
@@ -612,8 +610,7 @@ INCLUDE_ASM("ai/computer", cComputer_setupPrewindState);
 void cComputer::setupPrewindState(bool isSpin, bool isFlip, bool toRail, bool toPipe)
 {
     mGrabID = kNoGrab;
-    int& isSpinTrick = mIsSpinTrick; // retail has the address before the test
-    isSpinTrick = isSpin || isFlip;
+    mIsSpinTrick = isSpin || isFlip;
     mIsGonnaMessUp = shouldRiderWipeout();
     mToRail = toRail;
     mToPipe = toPipe;
@@ -1301,9 +1298,7 @@ int cComputer::checkForBlock()
     for (int i = 0; i < ai->NumberOfRidersAllocated; i++) {
         if (i != getAIIndex() && ai->Riders[i]->isHuman() && mRelations[i].mDistance < kAIPunchProximity
             && ai->Riders[i]->mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Punch) {
-            unsigned int random = AIrand() % 100;
-            int& shouldIBlock = mShouldIBlock; // retail has the address before the test
-            shouldIBlock = random < 25.0f;
+            mShouldIBlock = AIrand() % 100 < 25.0f;
             mBlockTimer = 2.0f;
             return mShouldIBlock;
         }

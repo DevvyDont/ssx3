@@ -24,7 +24,7 @@ holds the 0x150 bytes, which confirms the size.
 | `mBoardPressTimer` | `followPathCruise` counts 60 ticks down, then leaves it at -1 |
 | `eCruiseLogic` | ours, after the functions in `mCruiseLogic`, whose order is retail's table |
 | `cruiseLogic` | On Tour: a pointer to a member function, `void ::* cruiseLogic` |
-| `getTargetID`, `getSpinAxis`, `getFlipAxis` | ours: retail reads these members through the address of the cComputerState base in places, as an inline function of the base does |
+| `getTargetID` | ours: retail reads `mTargetID` through the address of the cComputerState base where the riders' array is indexed, as an inline function of the base does |
 | `Deg2Rad` (computer.cpp) | EA's `deg2rad` was an inline function (On Tour has it): `checkForPunching` matches only with one |
 | `kKphInCps` | 27.77778, one bit above `kph2cps`'s 1000 / 36. Retail's constants here (5 and 30 km/h) are made with it |
 
@@ -32,5 +32,6 @@ holds the 0x150 bytes, which confirms the size.
 whatever the stack held. `getGateCmd` scales a random number of 32 bits by 0.01 and keeps the lowest bits of the
 result. `getSpinCmd` ends in an empty `if`, in On Tour as well.
 
-**Compiler.** Three statements first take a member's address (`int& isSpinTrick = mIsSpinTrick;`), where retail keeps it across
-a branch. The inline functions' copies stand in src/ai/all_in_one_ai.cpp.
+**Compiler.** computer.cpp is built with `-fforce-addr` (configure.py): getPrewindCmd, getSpinCmd, getGateCmd,
+setupPrewindState and checkForBlock are plain C++ only with it. The inline functions' copies stand in
+src/ai/all_in_one_ai.cpp.

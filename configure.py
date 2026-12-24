@@ -94,6 +94,11 @@ UNIT_CFLAGS = {
     "main/all_in_one_main": "-fforce-addr",
     "main/game": "-fforce-addr",
     "main/gamemodehandler": "-fforce-addr",
+    # Retail keeps the address of a member across a branch: cAI's constructor and cComputer's getPrewindCmd, getSpinCmd,
+    # getGateCmd, setupPrewindState and checkForBlock are plain C++ only with this flag. Every other function of the two
+    # units is the same with and without it (2026-12-24).
+    "ai/ai": "-fno-rtti -fforce-addr",
+    "ai/computer": "-fno-rtti -fforce-addr",
     # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
     # and never via $gp.
     "seg/seg_2F0F40": "-G0",

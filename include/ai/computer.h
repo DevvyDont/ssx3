@@ -64,10 +64,8 @@ struct cComputerState {
     short mCruiseLogicID;      // 0x148 cComputer::eCruiseLogic
     char pad_14A[0x6];         // t4Vector alignment
 
-    // Retail reads these through the base's address in places, as inline functions of the base do (names ours).
+    // Retail reads it through the base's address in places, as an inline function of the base does (name ours).
     int getTargetID() const { return mTargetID; }
-    float getSpinAxis() const { return mSpinAxis; }
-    float getFlipAxis() const { return mFlipAxis; }
 };
 
 CHECK_OFFSET(cComputerState, mDesiredSpeed, 0x000);

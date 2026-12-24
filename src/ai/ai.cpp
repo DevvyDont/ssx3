@@ -70,8 +70,7 @@ INCLUDE_ASM("ai/ai", cAI_cAI);
 #ifdef SKIP_ASM
 cAI::cAI()
 {
-    cFocusMan*& focusMan = FocusMan; // retail has the member's address before the allocation
-    focusMan = new ("FocusMan", 0, 0) cFocusMan;
+    FocusMan = new ("FocusMan", 0, 0) cFocusMan;
     DangerMan = new ("DangerMan", 0, 0) cDangerMan(this);
     RaceRankType = AI_RR_None;
 }

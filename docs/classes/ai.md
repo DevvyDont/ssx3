@@ -30,5 +30,6 @@ the only body the base has.
 leave deleted riders in `Riders`, past its count. `PodiumActorList` holds two characters, and nothing stops a third
 actor from reading on.
 
-**Compiler.** `cAI::UpdateRankingPlacement` matches with `getNumRiders()` and not with the member: EA's code called its
+**Compiler.** ai.cpp is built with `-fforce-addr` (configure.py): the constructor is plain C++ only with it.
+`cAI::UpdateRankingPlacement` matches with `getNumRiders()` and not with the member: EA's code called its
 inline functions.
