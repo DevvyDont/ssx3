@@ -109,42 +109,30 @@ segments:
       - [0x45368, cpp, ai/all_in_one_ai_end]
 
       - [0x458d8, cpp, be/beintnewrace]
-
       - [0x46930, cpp, be/beintplayer]
-
-      - [0x49f50, cpp, be/beintstat]
-
-      - [0x4b080, cpp, be/belibrary]
-
+      - [0x48f78, cpp, be/beintstat]
+      - [0x4a860, cpp, be/belibrary]
+      - [0x4bbe0, cpp, be/beintbolt]
+      - [0x4ce70, cpp, be/bedbbolt]
       - [0x4ec80, cpp, be/be]
-
       - [0x4f0e0, cpp, be/beintnetwork]
-
-      - [0x4ff30, cpp, be/beintcharacter]
-
+      - [0x4fdd8, cpp, be/beintcharacter]
       - [0x50250, cpp, be/beintoption]
-
       - [0x50900, cpp, be/beintbagt]
-
-      - [0x518d8, cpp, be/beintecon]
-
-      - [0x53398, cpp, be/bedbprofile]
-
+      - [0x51558, cpp, be/beintecon]
+      - [0x52368, cpp, be/bedbprofile]
       - [0x53638, cpp, be/beintsavefile]
-
       - [0x54088, cpp, be/bestate]
-
       - [0x542a0, cpp, be/beintmission]
-
       - [0x55948, cpp, be/beintscore]
-
       - [0x56a50, cpp, be/beintaggression]
-
-      - [0x57338, cpp, be/beprepoststate]
-
+      - [0x572b8, cpp, be/beprepoststate]
+      - [0x577b8, cpp, be/beprofilelib]
       - [0x579c0, cpp, be/beintreward]
-
-      - [0x5bd58, cpp, be/bedbreward]
+      - [0x5b488, cpp, be/beuserawards]
+      - [0x5b778, cpp, be/bedbreward]
+      - [0x5c028, cpp, be/all_in_one_be]
+      - [0x5d930, cpp, be/bedbreward_rest]
 
       - [0x5d988, cpp, camera/cameraalgolist]
 

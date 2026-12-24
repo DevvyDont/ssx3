@@ -3,8 +3,6 @@
 #include "vtable.h"
 #include "be/beintplayer.h"
 #include "be/beintoption.h"
-#include "be/beintreward.h"
-#include "be/beintcharacter.h"
 #include "be/beintnetwork.h"
 #include "be/beinterface.h"
 #include "be/be.h"
@@ -13,11 +11,6 @@
 #include "be/beintnewrace.h"
 #include "bx/memnew.h"
 #include "fe/ovstate.h"
-#if !RETAIL_VTABLES
-// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
-// constructors by their C names.
-#endif /* !RETAIL_VTABLES */
-
 
 //99.58%
 INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_getThis__Fv);
@@ -437,122 +430,5 @@ void cBENetworkInterface::restoreCharProfile(int idx)
     playerInterface->discard();
     cBEInterface* grabTable = (cBEInterface*)cBE::getBE()->getInterface(6);
     grabTable->discard();
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintnetwork", cBECharacterInterface_getThis);
-#ifdef SKIP_ASM
-/**
- * Returns the back end's character interface singleton, creating it on first use.
- *
- * The first call allocates 0x10 bytes tagged "BECharInt", clears bIsActive and stores the vtable.
- *
- * @return the character interface
- */
-void* cBECharacterInterface::getThis()
-{
-    if (cBECharacterInterface_instance == 0) {
-#if RETAIL_VTABLES
-        cBECharacterInterface* mem = (cBECharacterInterface*)cMemMan_alloc(0x10, "BECharInt", 0, 0);
-        mem->bIsActive = 0;
-        VPTR_OF(cBEInterface, mem) = cBECharacterInterface_vtbl;
-#else
-        cBECharacterInterface* mem = new ("BECharInt", 0, 0) cBECharacterInterface;
-        mem->bIsActive = 0;
-#endif /* RETAIL_VTABLES */
-        cBECharacterInterface_instance = (cBECharacterInterface*)(mem);
-    }
-    return cBECharacterInterface_instance;
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintnetwork", cBECharacterInterface_getName);
-#ifdef SKIP_ASM
-/**
- * Returns @p rider's character record (cBELibrary::characterDB + character * 0x88), whose first field is the
- * character's name.
- *
- * @param rider  the rider (cBELibrary_getCharacterID selects the record)
- * @return the name
- */
-void* cBECharacterInterface::getName(int rider)
-{
-    return &cBELibrary::characterDB[cBELibrary_getCharacterID(rider)];
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintnetwork", cBECharacterInterface_getShortName);
-#ifdef SKIP_ASM
-struct sNetEntry8_0014EE58
-{
-    char data[8];
-};
-
-extern sNetEntry8_0014EE58 D_0043FA38_0014EE58[] __asm__("D_0043FA38");
-
-/**
- * Returns a rider's short character name.
- *
- * A cheat character (cheat index 10 to 29) gets its 8-byte name from the table based at D_0043FA38 (index 10 is
- * "Brodi"); any other rider gets its character's cShortName (cBELibrary::characterDB, 0x88-byte
- * records).
- *
- * @param rider  the rider whose character is used
- * @return the name
- */
-void* cBECharacterInterface::getShortName(int rider)
-{
-    int characterId = cBELibrary_getCharacterID(rider);
-    int index = cBELibrary::getCheatCharacterID(rider);
-    if (index >= 10 && index < 30) {
-        return &D_0043FA38_0014EE58[index];
-    }
-    return cBELibrary::characterDB[characterId].cShortName;
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintnetwork", cBECharacterInterface_getShortNameByCharacter);
-#ifdef SKIP_ASM
-struct sNetEntry8_0043FA38
-{
-    char data[8];
-};
-
-extern sNetEntry8_0043FA38 D_0043FA38[];
-
-/**
- * Returns a rider name for character @p player: the cheat character's name D_0043FA38[@p index] when @p index is
- * 10-29, else the character's cShortName (+0x20 of its cBELibrary::characterDB record).
- *
- * @param player  the character id
- * @param index  the cheat character id (0 for none)
- * @return the name
- */
-void* cBECharacterInterface::getShortNameByCharacter(int player, int index)
-{
-    if (index >= 10 && index < 30) {
-        return &D_0043FA38[index];
-    }
-    return cBELibrary::characterDB[player].cShortName;
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("be/beintnetwork", cBECharacterInterface_getNickName);
-#ifdef SKIP_ASM
-/**
- * Returns the 16-byte text at +0x30 of @p rider's character record: its cBELibrary::characterDB cNickName.
- *
- * @param rider  the rider (cBELibrary_getCharacterID selects the record)
- * @return the text
- */
-void* cBECharacterInterface::getNickName(int rider)
-{
-    return cBELibrary::characterDB[cBELibrary_getCharacterID(rider)].cNickName;
 }
 #endif

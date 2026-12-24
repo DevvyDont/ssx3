@@ -1,21 +1,13 @@
 #include "vtable.h"
 #include "common.h"
-#include "be/be.h"
 #include "be/bestate.h"
 #include "be/bedbprofile.h"
 #include "be/beintnewrace.h"
 #include "be/beintaggression.h"
 #include "replay/frameptr.h"
-#include "replay/bxreplayframe.h"
 #include "be/belibrary.h"
 #include "bx/memnew.h"
 #include "fe/ovstatehud.h"
-#if !RETAIL_VTABLES
-// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
-// constructors by their C names.
-#endif /* !RETAIL_VTABLES */
-
-
 
 //99.58%
 INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_getThis__Fv);
@@ -330,25 +322,5 @@ void cBEAggressionInterface::readFromReplayFrame(cReplayFramePtr* stream)
             stream->read((char*)&cBELibrary::profileLib[profile][charId].mRelations[j], 3);
         }
     }
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("be/beintaggression", cBEState_gotoNextState);
-#ifdef SKIP_ASM
-/**
- * Moves the back end to the next state: calls the current state's onExit, makes this state's nextState current
- * and calls the new state's onEnter.
- *
- * The states are cBE_aBEState[cBE_currentState]; onExit and onEnter are vtable slots 3 and 4 (vtable pointer at +0x4
- * of each state).
- */
-void cBEState::gotoNextState()
-{
-    cBE_aBEState[cBE_currentState]->onExit();
-    int next = nextState;
-    cBE_currentState = next;
-    cBE_aBEState[next]->onEnter();
 }
 #endif

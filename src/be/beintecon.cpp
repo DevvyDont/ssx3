@@ -1,26 +1,105 @@
 #include "common.h"
 #include "vtable.h"
-#include "be/beinterface.h"
-#include "be/beprofilelib.h"
 #include "be/bedbprofile.h"
-#include "be/beintmission.h"
+#include "be/belibrary.h"
+#include "bx/memnew.h"
+#include "be/beinterface.h"
 #include "be/beintecon.h"
-#include "be/bedbbolt.h"
 #include "be/beintnewrace.h"
 #include "be/beintreward.h"
 #include "be/be.h"
-#include "be/beintbolt.h"
 #include "be/beintstat.h"
-#include "be/belibrary.h"
-#include "bx/memnew.h"
-#include "bx/memory.h"
 #include "libc.h"
-#if !RETAIL_VTABLES
-// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
-// constructors by their C names.
-#endif /* !RETAIL_VTABLES */
 
+//100%
+INCLUDE_ASM("be/beintecon", be_initStartingTricks);
+#ifdef SKIP_ASM
+// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
+struct sBagtSlot0558 {
+    unsigned char a;
+    unsigned char b;
+    unsigned short c;
+    unsigned short d;
+};
+struct sBagtDef0558 {
+    int pad_0x00[3];
+    unsigned short count;
+    unsigned short pad_0x0E;
+    int pad_0x10;
+};
+extern const sBagtDef0558 kGrabDB_bagt[] __asm__("kGrabDB");
+extern "C" void MEM_fill(void*, int, int);
 
+/**
+ * Fills one character's trick record with its starting choices: chosen variants for grabs 0-4 and 9 by @p mode, and
+ * the variant masks of the first 15 grabs.
+ *
+ * Clears 90 bytes, then sets each grab's two variant bytes from a per-character table (@p mode 0-8, else a default).
+ * For grabs 0-14 both masks get one bit per variant in kGrabDB (+0xC count) minus bits 0-1; the first mask (for
+ * sale) also drops the second chosen variant. cBECharProfileDB_init calls it.
+ *
+ * @param mode  the character (eBECharacters; selects the starting choices)
+ * @param entries  the record's first entries (6 bytes each)
+ */
+extern "C" void be_initStartingTricks(int mode, sBagtSlot0558* entries)
+{
+    int i;
+    MEM_fill(entries, 0, 90);
+    switch (mode) {
+    case kCHAR_MOBY:
+        entries[0].a = 1; entries[0].b = 3; entries[1].a = 0; entries[1].b = 2; entries[2].a = 0; entries[2].b = 2;
+        entries[3].a = 1; entries[3].b = 2; entries[4].a = 0; entries[4].b = 7; entries[9].a = 1; entries[9].b = 3;
+        break;
+    case kCHAR_KAORI:
+        entries[0].a = 0; entries[0].b = 2; entries[1].a = 0; entries[1].b = 2; entries[2].a = 1; entries[2].b = 3;
+        entries[3].a = 0; entries[3].b = 3; entries[4].a = 1; entries[4].b = 2; entries[9].a = 0; entries[9].b = 9;
+        break;
+    case kCHAR_ALLEGRA:
+        entries[0].a = 1; entries[0].b = 3; entries[1].a = 1; entries[1].b = 3; entries[2].a = 0; entries[2].b = 2;
+        entries[3].a = 0; entries[3].b = 2; entries[4].a = 0; entries[4].b = 8; entries[9].a = 1; entries[9].b = 3;
+        break;
+    case kCHAR_MAC:
+        entries[0].a = 1; entries[0].b = 2; entries[1].a = 0; entries[1].b = 3; entries[2].a = 0; entries[2].b = 3;
+        entries[3].a = 1; entries[3].b = 2; entries[4].a = 0; entries[4].b = 2; entries[9].a = 1; entries[9].b = 6;
+        break;
+    case kCHAR_ZOE:
+        entries[0].a = 1; entries[0].b = 3; entries[1].a = 1; entries[1].b = 2; entries[2].a = 0; entries[2].b = 2;
+        entries[3].a = 1; entries[3].b = 2; entries[4].a = 1; entries[4].b = 10; entries[9].a = 1; entries[9].b = 3;
+        break;
+    case kCHAR_GRIFF:
+        entries[0].a = 0; entries[0].b = 2; entries[1].a = 0; entries[1].b = 3; entries[2].a = 0; entries[2].b = 2;
+        entries[3].a = 0; entries[3].b = 2; entries[4].a = 0; entries[4].b = 3; entries[9].a = 1; entries[9].b = 7;
+        break;
+    case kCHAR_ELISE:
+        entries[0].a = 0; entries[0].b = 2; entries[1].a = 0; entries[1].b = 2; entries[2].a = 1; entries[2].b = 3;
+        entries[3].a = 0; entries[3].b = 3; entries[4].a = 1; entries[4].b = 2; entries[9].a = 0; entries[9].b = 8;
+        break;
+    case kCHAR_NATE:
+        entries[0].a = 1; entries[0].b = 3; entries[1].a = 1; entries[1].b = 2; entries[2].a = 0; entries[2].b = 2;
+        entries[3].a = 1; entries[3].b = 3; entries[4].a = 0; entries[4].b = 9; entries[9].a = 0; entries[9].b = 2;
+        break;
+    case kCHAR_PSYMON:
+        entries[0].a = 1; entries[0].b = 3; entries[1].a = 1; entries[1].b = 2; entries[2].a = 0; entries[2].b = 3;
+        entries[3].a = 1; entries[3].b = 2; entries[4].a = 0; entries[4].b = 3; entries[9].a = 0; entries[9].b = 10;
+        break;
+    default:
+        entries[0].a = 0; entries[0].b = 2; entries[1].a = 1; entries[1].b = 3; entries[2].a = 0; entries[2].b = 3;
+        entries[3].a = 1; entries[3].b = 3; entries[4].a = 1; entries[4].b = 6; entries[9].a = 1; entries[9].b = 2;
+        break;
+    }
+    for (i = 0; i < 15; i++) {
+        int j;
+        entries[i].c = 0;
+        entries[i].d = 0;
+        for (j = 0; j < kGrabDB_bagt[i].count; j++) {
+            entries[i].c |= 1 << j;
+            entries[i].d |= 1 << j;
+        }
+        entries[i].d &= 0xFFFC;
+        entries[i].c = (entries[i].c & 0xFFFC) & ~(1 << entries[i].b);
+    }
+}
+#endif
 
 //99.58%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_getThis__Fv);
@@ -526,685 +605,5 @@ int cBEEconInterface::getCostForNextIncrement(int humanIndex, int characterId, u
         }
         return ((sEconTable*)cBELibrary::attribCost)->entries[(*attribLevel + 1) / 5].value;
     }
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintecon", _$_16cBECharProfileDB);
-#ifdef SKIP_ASM
-/**
- * Destroys a character profile: frees its item lookup table (+0x288, from cBECharProfileDB_buildBoltList) and clears the pointer; with
- * g++'s delete flag & 1 also frees the object.
- */
-cBECharProfileDB::~cBECharProfileDB()
-{
-    void* buffer = mpBoltsMap;
-    if (buffer != 0)
-    {
-        cMemMan_free(buffer);
-    }
-    mpBoltsMap = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_applyStartingBolts);
-#ifdef SKIP_ASM
-extern "C" bool cBECharProfileDB_setBoltVisible(cBECharProfileDB* self, int id, int on);
-
-
-
-static inline tBEProfileBolt* Find_1513B8(cBECharProfileDB* self, int id)
-{
-    int idx = self->mpBoltsMap[id];
-    if (idx >= 0)
-        return &((&self->mBolts[0]))[idx];
-    return 0;
-}
-
-static inline int Price_1513B8(tBEBoltDef* d)
-{
-    short v = d->price;
-    int p = v;
-    if (v > 0)
-        p = v * 10;
-    return p;
-}
-
-/**
- * Applies a character profile's starting item ownership: grants each group prize, marks owned items, and marks free
- * or built-in items.
- *
- * For the character kind (+0xBC0) from the item database cBELibrary_boltDB: owns each group's prize item (cBECharProfileDB_setBoltVisible);
- * owned items (flag 0x10) get flags 0x26; items priced 0 get flag 2, and items priced kBoltPriceBuiltIn (-1) also
- * become owned. If any did, owned items get flags 6 and the others lose flag 4. cBECharProfileDB_init and cBECharProfileDB_buildBoltList
- * call it.
- *
- */
-void cBECharProfileDB::applyStartingBolts()
-{
-    cBECharProfileDB* self = this;
-    cBEBoltDB* db = &cBELibrary_boltDB;
-    int n = db->getNumCharGroups(self->mCharacterID);
-    tBEBoltGroup* prizeGroup = db->getCharGroups(self->mCharacterID);
-    for (int i = 0; i < n; i++, prizeGroup++)
-    {
-        self->setBoltVisible(prizeGroup->prize, 1);
-    }
-    int j;
-    for (j = 0; j < self->mNumBolts; j++)
-    {
-        tBEProfileBolt* it = &((&self->mBolts[0]))[j];
-        if ((*(short*)&it->flags) & 0x10)
-            *(short*)&it->flags |= 0x26;
-    }
-    int numDefs = db->getNumCharBolts(self->mCharacterID);
-    tBEBoltDef* itemDef = db->getCharBolts(self->mCharacterID);
-    int changed = 0;
-    for (int i = 0; i < numDefs; i++, itemDef++)
-    {
-        if (Price_1513B8(itemDef) == 0)
-        {
-            (*(short*)&Find_1513B8(self, itemDef->id)->flags) |= 2;
-        }
-        else if (Price_1513B8(itemDef) == kBoltPriceBuiltIn)
-        {
-            (*(short*)&Find_1513B8(self, itemDef->id)->flags) |= 2;
-            self->setBoltVisible(itemDef->id, 1);
-            changed = 1;
-        }
-    }
-    if (changed)
-    {
-        int k;
-        for (k = 0; k < self->mNumBolts; k++)
-        {
-            tBEProfileBolt* it = &((&self->mBolts[0]))[k];
-            if ((*(short*)&it->flags) & 0x10)
-                *(short*)&it->flags |= 6;
-            else
-                *(short*)&it->flags &= ~4;
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_restoreVisibleFlags);
-#ifdef SKIP_ASM
-/**
- * Copies each item's flag 4 into its flag 0x10 for a character profile's item list (+0x28C count, items at +0x290).
- *
- * The save-file loader calls it for every loaded profile.
- */
-void cBECharProfileDB::restoreVisibleFlags()
-{
-    int n = mNumBolts;
-    tBEProfileBolt* item = ((&mBolts[0]));
-    for (int i = 0; i < n; i++, item++)
-    {
-        if ((*(short*)&item->flags) & 4)
-            *(short*)&item->flags |= 0x10;
-        else
-            *(short*)&item->flags &= ~0x10;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_init);
-#ifdef SKIP_ASM
-// The stat-default table read one byte in: D_005308D9 is cBELibrary_statDefault + 1 (tBEStatDefault::start), so
-// each 15-byte record begins with the character's starting attributes.
-struct sEconColRec_1600 {
-    tBEStatDB start;
-    char pad[8];
-};
-
-extern "C" void MEM_fill(void* dst, int c, int n);
-extern sEconColRec_1600 D_005308D9[];
-
-/**
- * Resets one character's career record to its starting state.
- *
- * With @p reload, buildBoltList first reloads the item data for character @p k. Then: the peak flags get their
- * defaults, money (mMoney, mTotalMoneyEarned) and the visited-locations mask (mVisitLocFlags) are zeroed, the 26
- * score slots are blanked, the 23 collectible records cleared, the 88 mission flags (mMissions) take their initial
- * lock state from cBELibrary::missionInfo, the attributes come from D_005308D9[@p k], resetRelations and
- * be_initStartingTricks set the character's defaults, and the remaining records are cleared; locLastHub ends as 17.
- * Unlike On Tour's init(void) the retail version takes the character and a reload flag.
- *
- * @param k  the character the profile belongs to
- * @param reload  nonzero to reload the character's item data first (buildBoltList)
- */
-void cBECharProfileDB::init(int k, int reload)
-{
-    if (reload) {
-        buildBoltList(k);
-    }
-    bPeak1RivalPtsChallengePlayed = 0;
-    bPeak2RivalPtsChallengePlayed = 0;
-    bPeak3RivalPtsChallengePlayed = 0;
-    bPeak1RivalTimeChallengePlayed = 0;
-    bPeak2RivalTimeChallengePlayed = 0;
-    bPeak3RivalTimeChallengePlayed = 0;
-    bPeak2Locked = 1;
-    bPeak3Locked = 1;
-    bPeak1TimeRCLocked = 1;
-    bPeak2TimeRCLocked = 1;
-    bPeak3TimeRCLocked = 1;
-    bPeak1FreeRCLocked = 1;
-    bPeak2FreeRCLocked = 1;
-    bPeak3FreeRCLocked = 1;
-    bPeak1TCLocked = 1;
-    bPeak2TCLocked = 1;
-    bPeak3TCLocked = 1;
-    bPeak1FCLocked = 1;
-    bPeak2FCLocked = 1;
-    bPeak3FCLocked = 1;
-    bFirstTimeWorldCircuit = 1;
-    mDifficulty = 1;
-    mFreestyleDifficulty = 1;
-    mDifference = 0;
-    mFreestyleDifference = 0;
-    mVisitLocFlags = 0;
-    memset(mPeakMainEventMedals, 0, 0x18);
-    tBETrackScore blank;
-    memset(&blank, 0, 8);
-    blank.BestMedal = -1;
-    int i;
-    for (i = 0; i < 17; i++) {
-        for (int j = 0; j < 26; j++) {
-            mScoreStats[j] = blank;
-        }
-    }
-    for (i = 0; i < 1; i++) {
-        for (int j = 0; j < 23; j++) {
-            memset((mCollectibles + i)[j].uiCollectedBits, 0, 8);
-            (mCollectibles + i)[j].cTotalCollected = 0;
-        }
-    }
-    for (i = 0; i < 88; i++) {
-        tBEMissionInfo* missionDef = &cBELibrary::missionInfo[i];
-        mMissions[i].bIsLocked = missionDef->bStartLocked;
-        mMissions[i].bIsReady = 1;
-        mMissions[i].bIsAvailable = 0;
-        mMissions[i].bIsCompleted = 0;
-        mMissions[i].bIsShowIcon = missionDef->bStartShowIcon;
-    }
-    memset(&statDB, 1, 7);
-    statDB = D_005308D9[k].start;
-    mMoney = 0;
-    mTotalMoneyEarned = 0;
-    resetRelations(mCharacterID);
-    be_initStartingTricks(mCharacterID, (sBagtSlot0558*)mTrickChoices);
-    memset(mCareerHighlights, 0, 8);
-    memset(&mRiderBest, 0, 84);
-    mNumMessages = 0;
-    for (int i = 0; i < 25; i++) {
-        *mMessages[i] = 0;
-        mMessageReadBits &= ~(1 << i);
-    }
-    for (int i = 0; i < 61; i++) {
-        mMessageGroupFlags[i / 32] &= ~(1 << (i % 32));
-    }
-    MEM_fill(mAwardsReceived, 0, 4);
-    MEM_fill(&mRewards, 0, 80);
-    mRadioMode = 0;
-    locLastHub = 17;
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_resetRelations);
-#ifdef SKIP_ASM
-struct sEconRange_001519E0
-{
-    int lo;
-    int hi;
-    int pad;
-};
-
-extern tBERelationDB D_004A1218[];
-extern sEconRange_001519E0 cBECharProfileDB_relationRiderTable[];
-
-/**
- * Resets a character profile's ten relation records (mRelations) to the default D_004A1218, then marks a friend and
- * an enemy.
- *
- * Record cBECharProfileDB_relationRiderTable[@p k].lo becomes aggState 0, aggLevel 0; record .hi aggState 3,
- * aggLevel 2 (the aggression states of cBEAggressionInterface_applyAggression).
- *
- * @param k  the character the profile belongs to
- */
-void cBECharProfileDB::resetRelations(int k)
-{
-    tBERelationDB def = D_004A1218[0];
-    for (int i = 0; i < 10; i++)
-    {
-        mRelations[i] = def;
-        if (i == cBECharProfileDB_relationRiderTable[k].lo)
-        {
-            mRelations[i].aggState = 0;
-            mRelations[i].aggLevel = 0;
-        }
-        else if (i == cBECharProfileDB_relationRiderTable[k].hi)
-        {
-            mRelations[i].aggState = 3;
-            mRelations[i].aggLevel = 2;
-        }
-    }
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_buildBoltList);
-#ifdef SKIP_ASM
-/**
- * Rebuilds a character profile's item list for character @p k from the item database and applies the starting
- * ownership.
- *
- * Sets the kind (+0xBC0) and count (+0x28C) from cBELibrary_boltDB; allocates the id-to-slot lookup (+0x288, kBolt_Num
- * shorts, "Profile_Bolts_Map") on first use and fills it with -1; gives each item a slot with flags 0 and clears the
- * rest of the 525 slots to id -1. Ends with cBECharProfileDB_applyStartingBolts.
- *
- * @param k  the character
- */
-void cBECharProfileDB::buildBoltList(int k)
-{
-    cBEBoltDB* db = &cBELibrary_boltDB;
-    tBEBoltDef* itemDef = db->getCharBolts(k);
-    int n = db->getNumCharBolts(k);
-    mCharacterID = k;
-    mNumBolts = n;
-    if (mpBoltsMap == 0)
-        mpBoltsMap = (short*)operator_new(kBolt_Num * 2, "Profile Bolts Map", 0, 0);
-    int i;
-    for (i = 0; i < kBolt_Num; i++)
-        mpBoltsMap[i] = -1;
-    for (i = 0; i < n; i++, itemDef++)
-    {
-        tBEProfileBolt* itemSlot = &((&mBolts[0]))[i];
-        itemSlot->flags = 0;
-        int id = itemDef->id;
-        itemSlot->id = id;
-        mpBoltsMap[itemDef->id] = i;
-    }
-    for (i = n; i < 525; i++)
-    {
-        tBEProfileBolt* emptySlot = &((&mBolts[0]))[i];
-        emptySlot->id = -1;
-        emptySlot->flags = 0;
-    }
-    applyStartingBolts();
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_normalizeBoltFlags);
-#ifdef SKIP_ASM
-static inline unsigned int clearBits_151BD0(unsigned int f, unsigned int m)
-{
-    return f & ~m;
-}
-
-/**
- * Normalises a character profile's item flags: items with flag 0x20 get flags 0x16; the others lose flags 0x10 and 4.
- */
-void cBECharProfileDB::normalizeBoltFlags()
-{
-    for (int i = 0; i < mNumBolts; i++) {
-        tBEProfileBolt* item = &((&mBolts[0]))[i];
-        unsigned int oldFlags = item->flags;
-        item->flags = (oldFlags & 0x20) ? (oldFlags | 0x16) : clearBits_151BD0(clearBits_151BD0(oldFlags, 0x10), 4);
-    }
-}
-#endif
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_getBoltIdAt);
-#ifdef SKIP_ASM
-/**
- * Returns the item id in slot @p i of a profile's item list (+0x290), or -1 when @p i is past the count (+0x28C).
- *
- * @param i  the slot
- * @return the item id, or -1
- */
-short cBECharProfileDB::getBoltIdAt(int i)
-{
-    if (i >= mNumBolts)
-        return -1;
-    return *(short*)((i << 2) + (int)this + 0x290);
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_setBoltBought);
-#ifdef SKIP_ASM
-/**
- * Sets or clears flag 2 of item @p id in a character profile's item list (through the lookup at +0x288).
- *
- * An id with no slot dereferences a null pointer.
- *
- * @param id  the item id
- * @param on  nonzero to set the flag
- */
-void cBECharProfileDB::setBoltBought(int id, int on)
-{
-    int idx = mpBoltsMap[id];
-    tBEProfileBolt* item;
-    if (idx >= 0)
-        item = &((&mBolts[0]))[idx];
-    else
-        item = 0;
-    if (on)
-        *(short*)&item->flags |= 2;
-    else
-        *(short*)&item->flags &= ~2;
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_setBoltVisible);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" bool cBECharProfileDB_applyBoltRules(cBECharProfileDB* self, int id, int on);
-
-
-
-static inline tBEProfileBolt* getItem_151C90(cBECharProfileDB* self, int id)
-{
-    int idx = self->mpBoltsMap[id];
-    if (idx >= 0)
-        return &((&self->mBolts[0]))[idx];
-    return 0;
-}
-
-static inline int isOwned_151C90(tBEProfileBolt* p)
-{
-    return p->flags & 0x10;
-}
-
-static inline int hasFlag_151C90(tBEBoltDef* d, int mask)
-{
-    return d->flags & mask;
-}
-
-static inline tBEBoltDef* getDef_151C90(cBEBoltDB* db, int i)
-{
-    if (i < 0)
-        return 0;
-    return &db->mpCharBolts[i];
-}
-
-/**
- * Marks item @p id owned or not (flag 0x10) in a character profile, cascading to related items.
- *
- * Owning an item whose definition has flag 1 first un-owns the other members of its group (those owned or with flag
- * 8); un-owning one that was owned (or has flag 8) un-owns its dependants. A real change then applies the item's links
- * (cBECharProfileDB_applyBoltRules). Returns false as soon as a nested change fails.
- *
- * @param id  the item id
- * @param on  nonzero to own
- * @return true on success, false on failure
- */
-// Sets item id owned/unowned; turning on cascades turn-offs to conflicting items (def flag 1), turning off
-// cascades to dependent items (owned before or def flag 8). Then applies the item's links; 0 on failure.
-bool cBECharProfileDB::setBoltVisible(int id, int on)
-{
-    cBECharProfileDB* self = this;
-    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
-    tBEBoltDef* def = getDef_151C90(db, db->findBoltIndex(self->mCharacterID, id));
-    tBEProfileBolt* item = getItem_151C90(self, id);
-    int bit1 = hasFlag_151C90(def, 1) != 0;
-    int bit8 = hasFlag_151C90(def, 8) != 0;
-    int wasOn = isOwned_151C90(item) != 0;
-    if (on)
-        item->flags |= 0x10;
-    else
-        item->flags &= ~0x10;
-    if (on && wasOn)
-        return true;
-    if (on && bit1)
-    {
-        int rid = def->parentId;
-        tBEBoltDef* rel = db->getFirstChildBolt(self->mCharacterID, rid);
-        int n = db->countChildBolts(self->mCharacterID, rid);
-        for (int i = 0; i < n; i++, rel++)
-        {
-            int sid = rel->id;
-            if (sid != id)
-            {
-                int j = self->mpBoltsMap[sid];
-                if (j >= 0 && (isOwned_151C90(&((&self->mBolts[0]))[j]) || (rel->flags & 8)))
-                {
-                    if (self->setBoltVisible(sid, 0) == 0)
-                        return false;
-                }
-            }
-        }
-    }
-    else if (!on && (wasOn || bit8))
-    {
-        tBEBoltDef* rel = db->getFirstChildBolt(self->mCharacterID, id);
-        int n = db->countChildBolts(self->mCharacterID, id);
-        for (int i = 0; i < n; i++, rel++)
-        {
-            if (self->setBoltVisible(rel->id, 0) == 0)
-                return false;
-        }
-    }
-    if ((on && !wasOn) || (!on && wasOn))
-    {
-        if (self->applyBoltRules(id, on) == 0)
-            return false;
-    }
-    return true;
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_applyBoltRules);
-#ifdef SKIP_ASM
-static inline tBEProfileBolt* getItem_151EF0(cBECharProfileDB* self, int id)
-{
-    int idx = self->mpBoltsMap[id];
-    if (idx >= 0)
-        return &((&self->mBolts[0]))[idx];
-    return 0;
-}
-
-static inline int isOwned_151EF0(tBEProfileBolt* p)
-{
-    return p->flags & 0x10;
-}
-
-static inline tBEBoltDef* getDef_151EF0(cBEBoltDB* db, int i)
-{
-    if (i < 0)
-        return 0;
-    return &db->mpCharBolts[i];
-}
-
-/**
- * Applies the dependency links of item @p id for the given owned state: each link may own or un-own another item.
- *
- * Links come from cBEBoltDB_getBoltRules. A link is skipped when its target is kNoBoltID (-1), when its condition item's owned
- * state differs from the link's, or when the target is already in the wanted state (unless it is owned and its
- * definition has flag 8). A link to @p id itself only sets its flag; others go through cBECharProfileDB_setBoltVisible.
- *
- * @param id  the item id
- * @param on  the item's new owned state
- * @return true on success, false if a nested change failed
- */
-// Sets item id owned/unowned and applies its dependency links (cascading through cBECharProfileDB_setBoltVisible); 0 on failure.
-bool cBECharProfileDB::applyBoltRules(int id, int on)
-{
-    cBECharProfileDB* self = this;
-    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
-    int n = 0;
-    tBEBoltRule* link = db->getBoltRules(self->mCharacterID, id, on, &n);
-    tBEProfileBolt* item = getItem_151EF0(self, id);
-    for (int i = 0; i < n; i++, link++)
-    {
-        if (link->targetBoltId == kNoBoltID)
-            continue;
-        if (link->condBoltId != kNoBoltID)
-        {
-            if ((isOwned_151EF0(getItem_151EF0(self, link->condBoltId)) != 0) != (link->condOn != 0))
-                continue;
-        }
-        tBEProfileBolt* targetItem = &((&self->mBolts[0]))[self->mpBoltsMap[link->targetBoltId]];
-        int has = isOwned_151EF0(targetItem) != 0;
-        if (has == (link->targetOn != 0))
-        {
-            if (has)
-                continue;
-            if (!(getDef_151EF0(db, db->findBoltIndex(self->mCharacterID, link->targetBoltId))->flags & 8))
-                continue;
-        }
-        if (targetItem->id == id)
-        {
-            if (link->targetOn)
-                item->flags |= 0x10;
-            else
-                item->flags &= ~0x10;
-        }
-        else if (self->setBoltVisible(targetItem->id, link->targetOn != 0) == 0)
-        {
-            return false;
-        }
-    }
-    return true;
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_reapplyBoltRules);
-#ifdef SKIP_ASM
-static inline tBEProfileBolt* getItem_001520E8(cBECharProfileDB* self, int id)
-{
-    int idx = self->mpBoltsMap[id];
-    if (idx >= 0)
-        return &((&self->mBolts[0]))[idx];
-    return 0;
-}
-
-/**
- * Re-applies the links of every owned item whose definition has flag 0x1000, and reports whether there were any.
- *
- * @param changed  receives 1 when at least one such item was owned, else 0
- * @return true on success, false if applying links failed
- */
-bool cBECharProfileDB::reapplyBoltRules(int* changed)
-{
-    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
-    int n = db->getNumCharBolts(mCharacterID);
-    tBEBoltDef* def = db->getCharBolts(mCharacterID);
-    *changed = 0;
-    for (int i = 0; i < n; i++, def++)
-    {
-        if (def->flags & 0x1000)
-        {
-            if (getItem_001520E8((this), def->id)->flags & 0x10)
-            {
-                *changed = 1;
-                if (applyBoltRules(def->id, 1) == 0)
-                    return false;
-            }
-        }
-    }
-    return true;
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_showDefaultBolts);
-#ifdef SKIP_ASM
-static inline tBEProfileBolt* Find_1521F0(cBECharProfileDB* self, int id)
-{
-    int idx = self->mpBoltsMap[id];
-    if (idx >= 0)
-        return &((&self->mBolts[0]))[idx];
-    return 0;
-}
-
-/**
- * Gives a character profile each group's prize item when none of the group's owned items has definition flag 0x10.
- *
- * For each group of the character kind: lists the group's items (cBEBoltDB_collectChildBolts) and, if no owned item has flag 0x10,
- * owns the group's prize (cBECharProfileDB_setBoltVisible).
- *
- * @return 1, or 0 when a prize could not be owned
- */
-int cBECharProfileDB::showDefaultBolts()
-{
-    int i = 0;
-    int ok = 1;
-    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
-    tBEBoltGroup* group = db->getCharGroups(mCharacterID);
-    int n = db->getNumCharGroups(mCharacterID);
-    for (; i < n; i++, group++)
-    {
-        tBEBoltDef* list[528];
-        int cnt = db->collectChildBolts(mCharacterID, group->id, list, -1, 1);
-        int j;
-        for (j = 0; j < cnt; j++)
-        {
-            if (!(Find_1521F0((this), list[j]->id)->flags & 0x10))
-                continue;
-            if (list[j]->flags & 0x10)
-                break;
-        }
-        if (j == cnt)
-        {
-            if (setBoltVisible(group->prize, 1) == 0)
-            {
-                ok = 0;
-                break;
-            }
-        }
-    }
-    return ok;
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_isBoltVisible);
-#ifdef SKIP_ASM
-static inline bool testFlag_152340(unsigned int flags, unsigned int mask)
-{
-    return (flags & mask) != 0;
-}
-
-/**
- * Tells whether item @p id is owned (flag 0x10) in a character profile's item list (no check for a missing id).
- *
- * @param id  the item id
- * @return true when owned
- */
-bool cBECharProfileDB::isBoltVisible(int id)
-{
-    int idx = mpBoltsMap[id];
-    unsigned int flags = *(unsigned short*)((idx << 2) + (int)this + 0x292);
-    return testFlag_152340(flags, 0x10);
-}
-#endif
-//100%
-INCLUDE_ASM("be/beintecon", cBECharProfileDB_hasBoltFlags);
-#ifdef SKIP_ASM
-/**
- * Tells whether item @p id has every flag in @p mask set in a character profile's item list (no check for a missing
- * id).
- *
- * @param id  the item id
- * @param mask  the flags to test
- * @return true when all are set
- */
-bool cBECharProfileDB::hasBoltFlags(int id, unsigned int mask)
-{
-    int idx = mpBoltsMap[id];
-    unsigned int flags = *(unsigned short*)((idx << 2) + (int)this + 0x292);
-    return (~flags & mask) == 0;
 }
 #endif

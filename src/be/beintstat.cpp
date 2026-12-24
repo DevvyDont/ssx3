@@ -1,31 +1,900 @@
-#include "common.h"
-#include "bx/memman.h"
-#include "be/bedbprofile.h"
 #include "vtable.h"
-#include "be/beintaggression.h"
-#include "be/beintscore.h"
-#include "be/beintnewrace.h"
-#include "be/beintmission.h"
-#include "be/beintcharacter.h"
-#include "be/beintbagt.h"
-#include "be/beintoption.h"
-#include "be/beintecon.h"
-#include "be/beintstat.h"
-#include "be/beintbolt.h"
-#include "be/bedbbolt.h"
+#include "common.h"
+#include "be/beinterface.h"
+#include "be/bedbprofile.h"
 #include "be/beintplayer.h"
+#include "be/beintstat.h"
 #include "be/beintnetwork.h"
-#include "be/beintreward.h"
-#include "be/belibrary.h"
+#include "be/beintoption.h"
 #include "main/ssxapp.h"
 #include "util/locale.h"
-#include "be/beintsavefile.h"
-#include "be/beprofilelib.h"
-#include "be/berewarddb.h"
-#include "bx/bxutil.h"
-#include "bx/memory.h"
-#include "libc.h"
+#include "placementnew.h"
+#include "bx/memnew.h"
 #include "util/bxps2memcard.h"
+#include "be/beintaggression.h"
+#include "be/beintscore.h"
+#include "be/belibrary.h"
+
+extern int cBELibrary_raceDB[];
+#ifdef SKIP_ASM
+int cBELibrary_getProfileIndex(int);
+extern cBECharProfileDB cBELibrary_profileLib[][10];
+int cBENewPlayerInterface_getPlayerID(int index);
+int cBENewPlayerInterface_isMissionMan(int index);
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getThis);
+#ifdef SKIP_ASM
+extern sVEntry<void(void*)> cBEStatInterface_vtbl[];
+
+/**
+ * Returns the stat interface singleton, creating it on first use.
+ *
+ * The instance lives in cBEStatInterface_instance: 0x10 bytes tagged "BECharInt", with its vtable stored and slot 2
+ * (discard) run on it.
+ *
+ * @return the stat interface
+ */
+void* cBEStatInterface::getThis()
+{
+    if (cBEStatInterface_instance == 0) {
+#if RETAIL_VTABLES
+        cBEStatInterface* mem = (cBEStatInterface*)cMemMan_alloc(0x10, "BECharInt", 0, 0);
+        cBEStatInterface_instance = (cBEStatInterface*)(mem);
+        sVEntry<void(void*)>* vt = cBEStatInterface_vtbl;
+        short thisAdjust = vt[2].delta; // slot 2: discard, read before the vptr store
+        void (*fn)(void*) = vt[2].fn;
+        (*(void**)&VPTR_OF(cBEInterface, mem)) = vt;
+        mem->bIsActive = 0;
+        fn(vthis(mem, thisAdjust));
+#else
+        cBEStatInterface* mem = new ("BECharInt", 0, 0) cBEStatInterface;
+        cBEStatInterface_instance = mem;
+        mem->bIsActive = 0;
+        mem->discard();
+#endif /* RETAIL_VTABLES */
+    }
+    return cBEStatInterface_instance;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_submit);
+#ifdef SKIP_ASM
+struct sPlayerStatRow;
+extern sPlayerStatRow cBEStatInterface_currentStat[];
+
+/**
+ * Commits the working character stats cBEStatInterface_currentStat to the profiles.
+ *
+ * Copies the 7 stat bytes of each of 10 characters in 3 profiles into +0xBDF of the character records.
+ */
+void cBEStatInterface::submit()
+{
+    for (int i = 0; i < 10; i++)
+    {
+        cBELibrary_profileLib[0][i].statDB = ((tBEStatDB (*)[10])cBEStatInterface_currentStat)[0][i];
+        cBELibrary_profileLib[1][i].statDB = ((tBEStatDB (*)[10])cBEStatInterface_currentStat)[1][i];
+        cBELibrary_profileLib[2][i].statDB = ((tBEStatDB (*)[10])cBEStatInterface_currentStat)[2][i];
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_discard);
+#ifdef SKIP_ASM
+/**
+ * Reloads the working character stats cBEStatInterface_currentStat from the profiles (the reverse of submit).
+ */
+void cBEStatInterface::discard()
+{
+    for (int i = 0; i < 10; i++)
+    {
+        ((tBEStatDB (*)[10])cBEStatInterface_currentStat)[0][i] = cBELibrary_profileLib[0][i].statDB;
+        ((tBEStatDB (*)[10])cBEStatInterface_currentStat)[1][i] = cBELibrary_profileLib[1][i].statDB;
+        ((tBEStatDB (*)[10])cBEStatInterface_currentStat)[2][i] = cBELibrary_profileLib[2][i].statDB;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getStatFromProfile);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+/**
+ * Returns one of the seven attribute bytes of a profile's current character, or -1 for an unknown attribute.
+ *
+ * Reads byte @p stat of statDB in the record of character cBELibrary_getCharacterID(@p profile) in profile
+ * @p profile of cBELibrary_profileLib.
+ *
+ * @param profile  the human, used both as the profile index and to look up the character (On Tour iHuman)
+ * @param stat  the attribute (eBEAttributes), 0-6
+ * @return the attribute value, or -1
+ */
+// Returns one of a character's seven stat levels for the given profile, or -1.
+int cBEStatInterface::getStatFromProfile(int profile, unsigned int stat)
+{
+    int charId = ((int)cBELibrary_getCharacterID(profile));
+    switch (stat) {
+    case kATTRIB_SPEED: {
+        return cBELibrary_profileLib[profile][charId].statDB.cSpeed;
+    }
+    case kATTRIB_ACCEL: {
+        return cBELibrary_profileLib[profile][charId].statDB.cAccel;
+    }
+    case kATTRIB_TRICK: {
+        return cBELibrary_profileLib[profile][charId].statDB.cTrick;
+    }
+    case kATTRIB_EDGING: {
+        return cBELibrary_profileLib[profile][charId].statDB.cEdging;
+    }
+    case kATTRIB_SPIN: {
+        return cBELibrary_profileLib[profile][charId].statDB.cSpin;
+    }
+    case kATTRIB_TOUGH: {
+        return cBELibrary_profileLib[profile][charId].statDB.cToughness;
+    }
+    case kATTRIB_STAB: {
+        return cBELibrary_profileLib[profile][charId].statDB.cStability;
+    }
+    }
+    return -1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getStatDefault);
+#ifdef SKIP_ASM
+extern tBEStatDefault cBELibrary_statDefault_001482D0[] __asm__("cBELibrary_statDefault");
+
+/**
+ * Copies record @p character of cBELibrary_statDefault, the 15-byte per-character default-stat table, into @p dst.
+ *
+ * The struct is returned by value: @p dst is the caller's buffer (g++ passes it first) and @p iface the stat
+ * interface. The record has the size of On Tour's tBEStatDefault (character id, start stats, maximum stats).
+ *
+ * @param dst  the result buffer
+ * @param iface  the stat interface (not used)
+ * @param character  the character
+ * @return @p dst
+ */
+extern "C" tBEStatDefault* cBEStatInterface_getStatDefault(tBEStatDefault* dst, int iface, int character)
+{
+    *dst = cBELibrary_statDefault_001482D0[character];
+    return dst;
+}
+#endif
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getRiderStatDefault);
+#ifdef SKIP_ASM
+extern tBEStatDefault cBELibrary_statDefault_00148328[] __asm__("cBELibrary_statDefault");
+
+/**
+ * Copies a rider's record of cBELibrary_statDefault, the 15-byte per-character default-stat table, into @p dst.
+ *
+ * The record is the one of character cBELibrary_getCharacterID(@p rider). The struct is returned by value: @p dst is
+ * the caller's buffer (g++ passes it first) and @p iface the stat interface.
+ *
+ * @param dst  the result buffer
+ * @param iface  the stat interface (not used)
+ * @param rider  the rider
+ * @return @p dst
+ */
+extern "C" tBEStatDefault* cBEStatInterface_getRiderStatDefault(tBEStatDefault* dst, int iface, int rider)
+{
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    *dst = cBELibrary_statDefault_00148328[charId];
+    return dst;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setSpeed);
+#ifdef SKIP_ASM
+// Same layout as the unit's sPlayerStatRowView_00148410 (defined later in the unit).
+struct sPlayerStat7View_001483A0 {
+    signed char v[7];
+};
+struct sPlayerStatRowView_001483A0 {
+    sPlayerStat7View_001483A0 e[10];
+};
+extern sPlayerStatRowView_001483A0 cBEStatInterface_currentStat_view001483A0[] __asm__("cBEStatInterface_currentStat");
+
+/**
+ * Sets a rider's speed stat: byte 0 of its 7-byte record in cBEStatInterface_currentStat.
+ *
+ * The record is [cBELibrary_getProfileIndex(@p rider)][cBELibrary_getCharacterID(@p rider)] (10 characters per
+ * profile); byte 0 is On Tour's tBEStatDB::cSpeed. cBEStatInterface_setStatLevel stores level x 5 here.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @param value  the stat value
+ */
+void cBEStatInterface::setSpeed(int rider, int value)
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    cBEStatInterface_currentStat_view001483A0[profile].e[charId].v[0] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getSpeed);
+#ifdef SKIP_ASM
+struct sPlayerStat7View_00148410 {
+    signed char v[7];
+};
+struct sPlayerStatRowView_00148410 {
+    sPlayerStat7View_00148410 e[10];
+};
+extern sPlayerStatRowView_00148410 cBEStatInterface_currentStat_view[] __asm__("cBEStatInterface_currentStat");
+
+/**
+ * Returns a rider's speed stat: byte 0 of its 7-byte record in cBEStatInterface_currentStat.
+ *
+ * The record is [cBELibrary_getProfileIndex(@p rider)][cBELibrary_getCharacterID(@p rider)] (10 characters per
+ * profile); byte 0 is On Tour's tBEStatDB::cSpeed.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @return the stat value
+ */
+signed char cBEStatInterface::getSpeed(int rider) const
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    return cBEStatInterface_currentStat_view[profile].e[charId].v[0];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setAccel);
+#ifdef SKIP_ASM
+/**
+ * Sets a rider's acceleration stat: byte 1 of its 7-byte record in cBEStatInterface_currentStat.
+ *
+ * The record is [cBELibrary_getProfileIndex(@p rider)][cBELibrary_getCharacterID(@p rider)] (10 characters per
+ * profile); byte 1 is On Tour's tBEStatDB::cAccel. cBEStatInterface_setStatLevel stores level x 5 here.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @param value  the stat value
+ */
+void cBEStatInterface::setAccel(int rider, int value)
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    cBEStatInterface_currentStat_view[profile].e[charId].v[1] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getAccel);
+#ifdef SKIP_ASM
+/**
+ * Returns a rider's acceleration stat: byte 1 of its 7-byte record in cBEStatInterface_currentStat.
+ *
+ * The record is [cBELibrary_getProfileIndex(@p rider)][cBELibrary_getCharacterID(@p rider)] (10 characters per
+ * profile); byte 1 is On Tour's tBEStatDB::cAccel.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @return the stat value
+ */
+signed char cBEStatInterface::getAccel(int rider) const
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    return cBEStatInterface_currentStat_view[profile].e[charId].v[1];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setTrick);
+#ifdef SKIP_ASM
+/**
+ * Sets a rider's trick stat: byte 2 of its 7-byte record in cBEStatInterface_currentStat.
+ *
+ * The record is [cBELibrary_getProfileIndex(@p rider)][cBELibrary_getCharacterID(@p rider)] (10 characters per
+ * profile); byte 2 is On Tour's tBEStatDB::cTrick. cBEStatInterface_setStatLevel stores level x 5 here.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @param value  the stat value
+ */
+void cBEStatInterface::setTrick(int rider, int value)
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    cBEStatInterface_currentStat_view[profile].e[charId].v[2] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getTrick);
+#ifdef SKIP_ASM
+/**
+ * Returns a rider's trick stat: byte 2 of its 7-byte record in cBEStatInterface_currentStat.
+ *
+ * The record is [cBELibrary_getProfileIndex(@p rider)][cBELibrary_getCharacterID(@p rider)] (10 characters per
+ * profile); byte 2 is On Tour's tBEStatDB::cTrick.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @return the stat value
+ */
+signed char cBEStatInterface::getTrick(int rider) const
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    return cBEStatInterface_currentStat_view[profile].e[charId].v[2];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setEdging);
+#ifdef SKIP_ASM
+/**
+ * Sets a rider's edging stat: byte 3 of its 7-byte record in cBEStatInterface_currentStat.
+ *
+ * The record is [cBELibrary_getProfileIndex(@p rider)][cBELibrary_getCharacterID(@p rider)] (10 characters per
+ * profile); byte 3 is On Tour's tBEStatDB::cEdging. cBEStatInterface_setStatLevel stores level x 5 here.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @param value  the stat value
+ */
+void cBEStatInterface::setEdging(int rider, int value)
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    cBEStatInterface_currentStat_view[profile].e[charId].v[3] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getEdging);
+#ifdef SKIP_ASM
+/**
+ * Returns a rider's edging stat: byte 3 of its 7-byte record in cBEStatInterface_currentStat.
+ *
+ * The record is [cBELibrary_getProfileIndex(@p rider)][cBELibrary_getCharacterID(@p rider)] (10 characters per
+ * profile); byte 3 is On Tour's tBEStatDB::cEdging.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @return the stat value
+ */
+signed char cBEStatInterface::getEdging(int rider) const
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    return cBEStatInterface_currentStat_view[profile].e[charId].v[3];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setSpin);
+#ifdef SKIP_ASM
+/**
+ * Sets a rider's spin stat: byte 4 of its 7-byte record in cBEStatInterface_currentStat.
+ *
+ * The record is [cBELibrary_getProfileIndex(@p rider)][cBELibrary_getCharacterID(@p rider)] (10 characters per
+ * profile); byte 4 is On Tour's tBEStatDB::cSpin. cBEStatInterface_setStatLevel stores level x 5 here.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @param value  the stat value
+ */
+void cBEStatInterface::setSpin(int rider, int value)
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    cBEStatInterface_currentStat_view[profile].e[charId].v[4] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getSpin);
+#ifdef SKIP_ASM
+/**
+ * Returns a rider's spin stat: byte 4 of its 7-byte record in cBEStatInterface_currentStat.
+ *
+ * The record is [cBELibrary_getProfileIndex(@p rider)][cBELibrary_getCharacterID(@p rider)] (10 characters per
+ * profile); byte 4 is On Tour's tBEStatDB::cSpin.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @return the stat value
+ */
+signed char cBEStatInterface::getSpin(int rider) const
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    return cBEStatInterface_currentStat_view[profile].e[charId].v[4];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setToughness);
+#ifdef SKIP_ASM
+/**
+ * Sets a rider's toughness stat: byte 5 of its 7-byte record in cBEStatInterface_currentStat.
+ *
+ * The record is [cBELibrary_getProfileIndex(@p rider)][cBELibrary_getCharacterID(@p rider)] (10 characters per
+ * profile); byte 5 is On Tour's tBEStatDB::cToughness. cBEStatInterface_setStatLevel stores level x 5 here.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @param value  the stat value
+ */
+void cBEStatInterface::setToughness(int rider, int value)
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    cBEStatInterface_currentStat_view[profile].e[charId].v[5] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getToughness);
+#ifdef SKIP_ASM
+/**
+ * Returns a rider's toughness stat: byte 5 of its 7-byte record in cBEStatInterface_currentStat.
+ *
+ * The record is [cBELibrary_getProfileIndex(@p rider)][cBELibrary_getCharacterID(@p rider)] (10 characters per
+ * profile); byte 5 is On Tour's tBEStatDB::cToughness.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @return the stat value
+ */
+signed char cBEStatInterface::getToughness(int rider) const
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charId = ((int)cBELibrary_getCharacterID(rider));
+    return cBEStatInterface_currentStat_view[profile].e[charId].v[5];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setStability);
+#ifdef SKIP_ASM
+/**
+ * Sets a rider's stability stat (the seventh entry of its character's stat record) in the current-stat table.
+ *
+ * Looks up the rider's profile with cBELibrary_getProfileIndex() and character with cBELibrary_getCharacterID(), then
+ * stores @p value as a byte in cBEStatInterface_currentStat[profile][character][6] (On Tour tBEStatDB.cStability).
+ * cBEStatInterface_setStatLevel() calls it with level * 5.
+ *
+ * @param rider  race rider slot (On Tour iRider)
+ * @param value  new stat value (On Tour var)
+ */
+void cBEStatInterface::setStability(int rider, int value)
+{
+    int profileIndex = cBELibrary_getProfileIndex(rider);
+    int charID = ((int)cBELibrary_getCharacterID(rider));
+    cBEStatInterface_currentStat_view[profileIndex].e[charID].v[6] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getStability);
+#ifdef SKIP_ASM
+/**
+ * Returns a rider's stability stat (the seventh entry of its character's stat record) from the current-stat table.
+ *
+ * Reads cBEStatInterface_currentStat[profile][character][6] (On Tour tBEStatDB.cStability), with the profile from
+ * cBELibrary_getProfileIndex() and the character from cBELibrary_getCharacterID().
+ *
+ * @param rider  race rider slot (On Tour iRider)
+ * @return the stability stat (5 per level)
+ */
+signed char cBEStatInterface::getStability(int rider) const
+{
+    int profileIndex = cBELibrary_getProfileIndex(rider);
+    int charID = ((int)cBELibrary_getCharacterID(rider));
+    return cBEStatInterface_currentStat_view[profileIndex].e[charID].v[6];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getStatLevel);
+#ifdef SKIP_ASM
+/**
+ * Returns a rider's overall stat level: the average of its seven stat levels, at least 1.
+ *
+ * Reads the speed, acceleration, trick, edging, spin, toughness and stability stats (cBEStatInterface_getSpeed, cBEStatInterface_getAccel,
+ * cBEStatInterface_getTrick, cBEStatInterface_getEdging, cBEStatInterface_getSpin, cBEStatInterface_getToughness, cBEStatInterface_getStability), divides each by 5 (5 stat points per
+ * level), sums the seven levels and divides by 7, rounding down. The inverse of cBEStatInterface_setStatLevel(), which
+ * stores level * 5 in each stat. The front end shows it as the rider's level (ovstatelodge, festateloadhint).
+ *
+ * @param rider  race rider slot (On Tour iRider)
+ * @return the average level, or 1 when it would be 0 or less
+ */
+int cBEStatInterface::getStatLevel(int rider) const
+{
+    int statValue;
+    statValue = getAccel(rider);
+    int sum = statValue / 5;
+    statValue = getEdging(rider);
+    sum += statValue / 5;
+    statValue = getSpeed(rider);
+    sum += statValue / 5;
+    statValue = getSpin(rider);
+    sum += statValue / 5;
+    statValue = getToughness(rider);
+    sum += statValue / 5;
+    statValue = getStability(rider);
+    sum += statValue / 5;
+    statValue = getTrick(rider);
+    sum += statValue / 5;
+    int average = sum / 7;
+    if (average > 0)
+        return average;
+    return 1;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setStatLevel);
+#ifdef SKIP_ASM
+/**
+ * Sets every attribute of a rider to the same stat level.
+ *
+ * Each of cBEStatInterface_setAccel, cBEStatInterface_setEdging, cBEStatInterface_setSpeed, cBEStatInterface_setSpin, cBEStatInterface_setToughness, cBEStatInterface_setStability and cBEStatInterface_setTrick
+ * (On Tour setAccel, setEdging, setSpeed, setSpin, setToughness, setStability, setTrick) gets @p value * 5. The release
+ * build drops On Tour's range and read-back asserts.
+ *
+ * @param rider  the rider (On Tour iRider)
+ * @param value  the level (On Tour iLevel), 1 to the number of levels
+ */
+void cBEStatInterface::setStatLevel(int rider, int value)
+{
+    int statPoints = value * 5;
+    setAccel(rider, statPoints);
+    setEdging(rider, statPoints);
+    setSpeed(rider, statPoints);
+    setSpin(rider, statPoints);
+    setToughness(rider, statPoints);
+    setStability(rider, statPoints);
+    setTrick(rider, statPoints);
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setHumanSpeed);
+#ifdef SKIP_ASM
+// Same layout as the unit's sPlayerStatRow (defined at cBEStatInterface_getHumanSpeed, later in the unit).
+struct sPlayerStat7View_00148B50 {
+    signed char v[7];
+};
+struct sPlayerStatRowView_00148B50 {
+    sPlayerStat7View_00148B50 e[10];
+};
+extern sPlayerStatRowView_00148B50 cBEStatInterface_currentStat_view00148B50[] __asm__("cBEStatInterface_currentStat");
+
+/**
+ * Stores a profile's speed stat for one character (byte 0 of the character's stat record) in the current-stat table.
+ *
+ * Writes @p value to cBEStatInterface_currentStat[@p humanIndex][@p charType][0] (On Tour tBEStatDB.cSpeed). Unlike the rider-slot setters, it takes
+ * the profile and the character directly.
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param value  new stat value (On Tour var)
+ * @param charType  character ID (On Tour charType)
+ */
+void cBEStatInterface::setHumanSpeed(int humanIndex, int value, int charType)
+{
+    cBEStatInterface_currentStat_view00148B50[humanIndex].e[charType].v[0] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getHumanSpeed);
+#ifdef SKIP_ASM
+struct sPlayerStat7 {
+    signed char v[7];
+};
+struct sPlayerStatRow {
+    sPlayerStat7 e[10]; // 0x46 bytes
+};
+
+/**
+ * Returns a profile's speed stat for one character (byte 0 of the character's stat record) from the current-stat table.
+ *
+ * Reads cBEStatInterface_currentStat[@p humanIndex][@p charType][0] (On Tour tBEStatDB.cSpeed).
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param charType  character ID (On Tour charType)
+ * @return the speed stat (5 per level)
+ */
+signed char cBEStatInterface::getHumanSpeed(int humanIndex, int charType)
+{
+    return cBEStatInterface_currentStat[humanIndex].e[charType].v[0];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setHumanAccel);
+#ifdef SKIP_ASM
+/**
+ * Stores a profile's acceleration stat for one character (byte 1 of the character's stat record) in the current-stat
+ * table.
+ *
+ * Writes @p value to cBEStatInterface_currentStat[@p humanIndex][@p charType][1] (On Tour tBEStatDB.cAccel). Unlike the rider-slot setters, it takes
+ * the profile and the character directly.
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param value  new stat value (On Tour var)
+ * @param charType  character ID (On Tour charType)
+ */
+void cBEStatInterface::setHumanAccel(int humanIndex, int value, int charType)
+{
+    cBEStatInterface_currentStat[humanIndex].e[charType].v[1] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getHumanAccel);
+#ifdef SKIP_ASM
+/**
+ * Returns a profile's acceleration stat for one character (byte 1 of the character's stat record) from the current-stat
+ * table.
+ *
+ * Reads cBEStatInterface_currentStat[@p humanIndex][@p charType][1] (On Tour tBEStatDB.cAccel).
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param charType  character ID (On Tour charType)
+ * @return the acceleration stat (5 per level)
+ */
+signed char cBEStatInterface::getHumanAccel(int humanIndex, int charType)
+{
+    return cBEStatInterface_currentStat[humanIndex].e[charType].v[1];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setHumanTrick);
+#ifdef SKIP_ASM
+/**
+ * Stores a profile's trick stat for one character (byte 2 of the character's stat record) in the current-stat table.
+ *
+ * Writes @p value to cBEStatInterface_currentStat[@p humanIndex][@p charType][2] (On Tour tBEStatDB.cTrick). Unlike the rider-slot setters, it takes
+ * the profile and the character directly.
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param value  new stat value (On Tour var)
+ * @param charType  character ID (On Tour charType)
+ */
+void cBEStatInterface::setHumanTrick(int humanIndex, int value, int charType)
+{
+    cBEStatInterface_currentStat[humanIndex].e[charType].v[2] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getHumanTrick);
+#ifdef SKIP_ASM
+/**
+ * Returns a profile's trick stat for one character (byte 2 of the character's stat record) from the current-stat table.
+ *
+ * Reads cBEStatInterface_currentStat[@p humanIndex][@p charType][2] (On Tour tBEStatDB.cTrick).
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param charType  character ID (On Tour charType)
+ * @return the trick stat (5 per level)
+ */
+signed char cBEStatInterface::getHumanTrick(int humanIndex, int charType)
+{
+    return cBEStatInterface_currentStat[humanIndex].e[charType].v[2];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setHumanEdging);
+#ifdef SKIP_ASM
+/**
+ * Stores a profile's edging stat for one character (byte 3 of the character's stat record) in the current-stat table.
+ *
+ * Writes @p value to cBEStatInterface_currentStat[@p humanIndex][@p charType][3] (On Tour tBEStatDB.cEdging). Unlike the rider-slot setters, it takes
+ * the profile and the character directly.
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param value  new stat value (On Tour var)
+ * @param charType  character ID (On Tour charType)
+ */
+void cBEStatInterface::setHumanEdging(int humanIndex, int value, int charType)
+{
+    cBEStatInterface_currentStat[humanIndex].e[charType].v[3] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getHumanEdging);
+#ifdef SKIP_ASM
+/**
+ * Returns a profile's edging stat for one character (byte 3 of the character's stat record) from the current-stat
+ * table.
+ *
+ * Reads cBEStatInterface_currentStat[@p humanIndex][@p charType][3] (On Tour tBEStatDB.cEdging).
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param charType  character ID (On Tour charType)
+ * @return the edging stat (5 per level)
+ */
+signed char cBEStatInterface::getHumanEdging(int humanIndex, int charType)
+{
+    return cBEStatInterface_currentStat[humanIndex].e[charType].v[3];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setHumanSpin);
+#ifdef SKIP_ASM
+/**
+ * Stores a profile's spin stat for one character (byte 4 of the character's stat record) in the current-stat table.
+ *
+ * Writes @p value to cBEStatInterface_currentStat[@p humanIndex][@p charType][4] (On Tour tBEStatDB.cSpin). Unlike the rider-slot setters, it takes the
+ * profile and the character directly.
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param value  new stat value (On Tour var)
+ * @param charType  character ID (On Tour charType)
+ */
+void cBEStatInterface::setHumanSpin(int humanIndex, int value, int charType)
+{
+    cBEStatInterface_currentStat[humanIndex].e[charType].v[4] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getHumanSpin);
+#ifdef SKIP_ASM
+/**
+ * Returns a profile's spin stat for one character (byte 4 of the character's stat record) from the current-stat table.
+ *
+ * Reads cBEStatInterface_currentStat[@p humanIndex][@p charType][4] (On Tour tBEStatDB.cSpin).
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param charType  character ID (On Tour charType)
+ * @return the spin stat (5 per level)
+ */
+signed char cBEStatInterface::getHumanSpin(int humanIndex, int charType)
+{
+    return cBEStatInterface_currentStat[humanIndex].e[charType].v[4];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setHumanToughness);
+#ifdef SKIP_ASM
+/**
+ * Stores a profile's toughness stat for one character (byte 5 of the character's stat record) in the current-stat
+ * table.
+ *
+ * Writes @p value to cBEStatInterface_currentStat[@p humanIndex][@p charType][5] (On Tour tBEStatDB.cToughness). Unlike the rider-slot setters, it
+ * takes the profile and the character directly.
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param value  new stat value (On Tour var)
+ * @param charType  character ID (On Tour charType)
+ */
+void cBEStatInterface::setHumanToughness(int humanIndex, int value, int charType)
+{
+    cBEStatInterface_currentStat[humanIndex].e[charType].v[5] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getHumanToughness);
+#ifdef SKIP_ASM
+/**
+ * Returns a profile's toughness stat for one character (byte 5 of the character's stat record) from the current-stat
+ * table.
+ *
+ * Reads cBEStatInterface_currentStat[@p humanIndex][@p charType][5] (On Tour tBEStatDB.cToughness).
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param charType  character ID (On Tour charType)
+ * @return the toughness stat (5 per level)
+ */
+signed char cBEStatInterface::getHumanToughness(int humanIndex, int charType)
+{
+    return cBEStatInterface_currentStat[humanIndex].e[charType].v[5];
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_setHumanStability);
+#ifdef SKIP_ASM
+/**
+ * Stores a profile's stability stat for one character (byte 6 of the character's stat record) in the current-stat
+ * table.
+ *
+ * Writes @p value to cBEStatInterface_currentStat[@p humanIndex][@p charType][6] (On Tour tBEStatDB.cStability). Unlike the rider-slot setters, it
+ * takes the profile and the character directly.
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param value  new stat value (On Tour var)
+ * @param charType  character ID (On Tour charType)
+ */
+void cBEStatInterface::setHumanStability(int humanIndex, int value, int charType)
+{
+    cBEStatInterface_currentStat[humanIndex].e[charType].v[6] = value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getHumanStability);
+#ifdef SKIP_ASM
+/**
+ * Returns a profile's stability stat for one character (byte 6 of the character's stat record) from the current-stat
+ * table.
+ *
+ * Reads cBEStatInterface_currentStat[@p humanIndex][@p charType][6] (On Tour tBEStatDB.cStability).
+ *
+ * @param humanIndex  profile index (On Tour iHuman)
+ * @param charType  character ID (On Tour charType)
+ * @return the stability stat (5 per level)
+ */
+signed char cBEStatInterface::getHumanStability(int humanIndex, int charType)
+{
+    return cBEStatInterface_currentStat[humanIndex].e[charType].v[6];
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getBrakingAttrib);
+#ifdef SKIP_ASM
+extern tBEStatDefault cBELibrary_statDefault[];
+
+/**
+ * Returns a rider's braking attribute as a fraction of the character's maximum edging level.
+ *
+ * Mission riders (cBENewPlayerInterface_isMissionMan()) get 0.5. The level is @p value when positive, else the
+ * profile's edging stat for the character (cBEStatInterface_currentStat[profile][character][3], On Tour cEdging) divided by 5; the result
+ * is that level over the character's cMaxEdging (byte 0xB of its cBELibrary_statDefault default-stat record). cBEStatInterface_getBrakingAttrib and
+ * cBEStatInterface_getEdgingAttrib have identical bodies.
+ *
+ * @param rider  race rider slot (On Tour iRider)
+ * @param value  attribute level to use instead of the stored one, when positive (On Tour overrideAttribLevel)
+ * @return the attribute level divided by the character's edging maximum
+ */
+float cBEStatInterface::getBrakingAttrib(int rider, int value) const
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charID = ((int)cBELibrary_getCharacterID(rider));
+    if (cBENewPlayerInterface_isMissionMan(rider))
+        return 0.5f;
+    int attribLevel;
+    if (value > 0)
+        attribLevel = value;
+    else
+        attribLevel = cBEStatInterface_currentStat[profile].e[charID].v[3] / 5;
+    return (float)attribLevel / (float)cBELibrary_statDefault[charID].cMaxEdging;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("be/beintstat", cBEStatInterface_getEdgingAttrib);
+#ifdef SKIP_ASM
+/**
+ * Returns a rider's edging attribute as a fraction of the character's maximum edging level.
+ *
+ * Mission riders (cBENewPlayerInterface_isMissionMan()) get 0.5. The level is @p value when positive, else the
+ * profile's edging stat for the character (cBEStatInterface_currentStat[profile][character][3], On Tour cEdging) divided by 5; the result
+ * is that level over the character's cMaxEdging (byte 0xB of its cBELibrary_statDefault default-stat record). cBEStatInterface_getBrakingAttrib and
+ * cBEStatInterface_getEdgingAttrib have identical bodies.
+ *
+ * @param rider  race rider slot (On Tour iRider)
+ * @param value  attribute level to use instead of the stored one, when positive (On Tour overrideAttribLevel)
+ * @return the attribute level divided by the character's edging maximum
+ */
+float cBEStatInterface::getEdgingAttrib(int rider, int value) const
+{
+    int profile = cBELibrary_getProfileIndex(rider);
+    int charID = ((int)cBELibrary_getCharacterID(rider));
+    if (cBENewPlayerInterface_isMissionMan(rider))
+        return 0.5f;
+    int attribLevel;
+    if (value > 0)
+        attribLevel = value;
+    else
+        attribLevel = cBEStatInterface_currentStat[profile].e[charID].v[3] / 5;
+    return (float)attribLevel / (float)cBELibrary_statDefault[charID].cMaxEdging;
+}
+#endif
 
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getCollisionAttrib);
@@ -401,378 +1270,5 @@ bool cBEStatInterface::shouldCelebrateTrick(int rider, int value) const
     else
         lvl = 0;
     return value >= pointThresholds.v[lvl];
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintstat", cBELibrary_cBELibrary);
-#ifdef SKIP_ASM
-extern "C" void cBELibrary_loadData();
-void* cBENewRaceInterface_getThis();
-
-struct sStatDefaults_149860
-{
-    int v[0xA28 / 4];
-};
-extern sStatDefaults_149860 cBELibrary_highScores;
-extern sStatDefaults_149860 kHighScoresDefault;
-
-/**
- * Constructs the BE library: resets its data tables and creates every BE interface singleton.
- *
- * Calls cBELibrary_loadData() (resets the character, player and profile tables), copies the default score tables (26
- * entries of 0x64 bytes, kHighScoresDefault) into cBELibrary_highScores, then calls each interface's getThis(): new race, new
- * player, character, stat, option, save, BAGT, network, score, bolt (cBEBoltInterface_getThis), mission, econ, aggression
- * and reward.
- */
-cBELibrary::cBELibrary()
-{
-    cBELibrary::loadData();
-    cBELibrary_highScores = kHighScoresDefault;
-    cBENewRaceInterface_getThis();
-    cBENewPlayerInterface::getThis();
-    cBECharacterInterface::getThis();
-    cBEStatInterface::getThis();
-    cBEOptionInterface_getThis();
-    cBESaveInterface_getThis();
-    cBEBAGTInterface::getThis();
-    cBENetworkInterface_getThis();
-    cBEScoreInterface::getThis();
-    cBEBoltInterface::getThis();
-    cBEMissionInterface::getThis();
-    cBEEconInterface_getThis();
-    cBEAggressionInterface_getThis();
-    cBERewardInterface_getThis();
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintstat", _$_10cBELibrary);
-#ifdef SKIP_ASM
-/**
- * Destroys the BE library: frees every BE interface singleton.
- *
- * Each interface is deleted (none has a destructor) and its pointer cleared; cBESaveInterface_purgeInterface() does
- * the save interface and frees its save buffer.
- */
-cBELibrary::~cBELibrary()
-{
-    delete cBENewRaceInterface_instance;
-    cBENewRaceInterface_instance = 0;
-    delete cBENewPlayerInterface_instance;
-    cBENewPlayerInterface_instance = 0;
-    delete cBECharacterInterface_instance;
-    cBECharacterInterface_instance = 0;
-    delete cBEStatInterface_instance;
-    cBEStatInterface_instance = 0;
-    delete cBEOptionInterface_instance;
-    cBEOptionInterface_instance = 0;
-    cBESaveInterface::purgeInterface();
-    delete cBEBAGTInterface_instance;
-    cBEBAGTInterface_instance = 0;
-    delete cBENetworkInterface_instance;
-    cBENetworkInterface_instance = 0;
-    delete cBEScoreInterface_instance;
-    cBEScoreInterface_instance = 0;
-    delete cBEBoltInterface_instance;
-    cBEBoltInterface_instance = 0;
-    delete cBEMissionInterface_instance;
-    cBEMissionInterface_instance = 0;
-    delete cBEEconInterface_instance;
-    cBEEconInterface_instance = 0;
-    delete cBEAggressionInterface_instance;
-    cBEAggressionInterface_instance = 0;
-    delete cBERewardInterface_instance;
-    cBERewardInterface_instance = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintstat", cBELibrary_newProfile);
-#ifdef SKIP_ASM
-/**
- * Resets a player profile to a new one: clears its player entry, names it "Player n", re-initialises its character
- * records and resets the player, stat and BAGT interfaces.
- *
- * Zeroes the 0x1C-byte entry @p idx of cBELibrary_playerDB, sets iUseDualShock and cCharacterID 4,
- * and formats the localised kT_MEMPlayerName string (looked up through the FE locale's vtable) with @p idx + 1 as its
- * name. Then calls cBEProfileLib_init on profile @p idx of cBELibrary::profileLib and the discard virtual (vtable slot
- * 2) of the player (cBENewPlayerInterface_getThis), stat and BAGT interfaces. cBE's wrapper cBE_newProfile calls it on
- * cBE_library.
- *
- * @param idx  the profile slot (On Tour index)
- */
-void cBELibrary::newProfile(char idx)
-{
-    char buf[64];
-    cBEPlayerDB* playerEntry = &cBELibrary_playerDB[idx];
-    memset(playerEntry, 0, sizeof(cBEPlayerDB));
-    playerEntry->iUseDualShock = 1;
-    playerEntry->cCharacterID = 4;
-    cFELocale* locale = SSXApp->FELocale;
-    strcpy2(buf, locale->getStringByHash(GetHashValue32("kT_MEMPlayerName")));
-    sprintf(playerEntry->strUserName, buf, idx + 1);
-    ((cBEProfileLib*)cBELibrary::profileLib[idx])->init(1);
-    ((cBENewPlayerInterface*)cBENewPlayerInterface::getThis())->discard();
-    ((cBEStatInterface*)cBEStatInterface::getThis())->discard();
-    ((cBEBAGTInterface*)cBEBAGTInterface::getThis())->discard();
-}
-#endif
-
-//100%
-INCLUDE_ASM("be/beintstat", cBELibrary_loadData);
-#ifdef SKIP_ASM
-extern "C" void* FILE_load(const char* name, int flags);
-extern "C" void func_0041605C(void* dst, void* src, int n);
-
-
-
-struct sCharStat_149BB8
-{
-    unsigned char v[15];
-};
-
-struct sCharSrc_149BB8
-{
-    unsigned char v[7];
-};
-
-extern char cBELibrary_rewardDB[];
-extern char cBELibrary_characterDB[];
-extern sCharStat_149BB8 cBELibrary_statDefault[10];
-extern sCharSrc_149BB8 cBELibrary_IPCharacterStats[10];
-
-extern int cBELibrary_grabPointsDB[0x2A8 / 4];
-
-/**
- * Sets up the career databases at boot: rewards, race and player setup, character data, profiles and grab points.
- *
- * cBEBoltDB_load and cBERewardDB_init first; the race DB gets riders 0-5 in order and the 6 player entries are cleared
- * (character slot flag set, byte +0x11 = 4). The character file is copied into cBELibrary_characterDB (0x550 bytes) and freed;
- * cBELibrary_statDefault gets each character's id, its 7 base stats from cBELibrary_IPCharacterStats plus 5, and 11
- * for the maxima. cBELibrary::optionDB is cleared, the profiles of the 3 profile slots are initialised
- * (cBEProfileLib_init with reload), and cBELibrary_grabPointsDB
- * is filled with the {points, points per second} pairs.
- */
-void cBELibrary::loadData()
-{
-    int i;
-    void* buf;
-    int* grabPoints;
-
-    cBELibrary_boltDB.load();
-    ((cBERewardDB*)cBELibrary_rewardDB)->init(false);
-    memset(&cBELibrary::raceDB, 0, 76);
-    for (i = 0; i < 6; i++) {
-        cBELibrary::raceDB.playerID[i] = i;
-        cBELibrary::raceDB.riderID[i] = i;
-    }
-    memset(cBELibrary_playerDB, 0, sizeof(cBELibrary_playerDB));
-    for (i = 0; i < 6; i++) {
-        cBELibrary_playerDB[i].strUserName[0] = 0;
-        cBELibrary_playerDB[i].iUseDualShock = 1;
-        cBELibrary_playerDB[i].cCharacterID = 4;
-    }
-    buf = FILE_load("data/be/charDB.dbl", 0x100);
-    func_0041605C(cBELibrary_characterDB, buf, 1360);
-    if (buf != 0) {
-        cMemMan_free(buf);
-    }
-    for (i = 0; i < 10; i++) {
-        cBELibrary_statDefault[i].v[0] = i;
-        cBELibrary_statDefault[i].v[1] = cBELibrary_IPCharacterStats[i].v[0] + 5;
-        cBELibrary_statDefault[i].v[2] = cBELibrary_IPCharacterStats[i].v[1] + 5;
-        cBELibrary_statDefault[i].v[3] = cBELibrary_IPCharacterStats[i].v[2] + 5;
-        cBELibrary_statDefault[i].v[4] = cBELibrary_IPCharacterStats[i].v[3] + 5;
-        cBELibrary_statDefault[i].v[5] = cBELibrary_IPCharacterStats[i].v[4] + 5;
-        cBELibrary_statDefault[i].v[6] = cBELibrary_IPCharacterStats[i].v[5] + 5;
-        cBELibrary_statDefault[i].v[7] = cBELibrary_IPCharacterStats[i].v[6] + 5;
-        cBELibrary_statDefault[i].v[9] = 11;
-        cBELibrary_statDefault[i].v[11] = 11;
-        cBELibrary_statDefault[i].v[8] = 11;
-        cBELibrary_statDefault[i].v[12] = 11;
-        cBELibrary_statDefault[i].v[14] = 11;
-        cBELibrary_statDefault[i].v[13] = 11;
-        cBELibrary_statDefault[i].v[10] = 11;
-    }
-    memset(cBELibrary::optionDB, 0, 648);
-    for (i = 0; i < 3; i++) {
-        ((cBEProfileLib*)cBELibrary::profileLib[i])->init(1);
-    }
-    grabPoints = cBELibrary_grabPointsDB;
-    grabPoints[0x0 / 4] = 0;
-    grabPoints[0x4 / 4] = 0;
-    grabPoints[0x18 / 4] = 200;
-    grabPoints[0x1C / 4] = 400;
-    grabPoints[0x20 / 4] = 200;
-    grabPoints[36 / 4] = 400;
-    grabPoints[40 / 4] = 200;
-    grabPoints[44 / 4] = 400;
-    grabPoints[0x30 / 4] = 200;
-    grabPoints[52 / 4] = 400;
-    grabPoints[0x38 / 4] = 250;
-    grabPoints[0x3C / 4] = 400;
-    grabPoints[0x40 / 4] = 250;
-    grabPoints[68 / 4] = 400;
-    grabPoints[72 / 4] = 250;
-    grabPoints[76 / 4] = 400;
-    grabPoints[80 / 4] = 300;
-    grabPoints[84 / 4] = 400;
-    grabPoints[88 / 4] = 300;
-    grabPoints[92 / 4] = 400;
-    grabPoints[0x60 / 4] = 300;
-    grabPoints[100 / 4] = 400;
-    grabPoints[104 / 4] = 300;
-    grabPoints[108 / 4] = 400;
-    grabPoints[0x70 / 4] = 350;
-    grabPoints[116 / 4] = 400;
-    grabPoints[0x78 / 4] = 300;
-    grabPoints[0x7C / 4] = 400;
-    grabPoints[0x80 / 4] = 300;
-    grabPoints[132 / 4] = 400;
-    grabPoints[136 / 4] = 300;
-    grabPoints[140 / 4] = 400;
-    grabPoints[152 / 4] = 200;
-    grabPoints[156 / 4] = 500;
-    grabPoints[160 / 4] = 200;
-    grabPoints[164 / 4] = 500;
-    grabPoints[168 / 4] = 200;
-    grabPoints[172 / 4] = 500;
-    grabPoints[176 / 4] = 200;
-    grabPoints[180 / 4] = 500;
-    grabPoints[184 / 4] = 200;
-    grabPoints[188 / 4] = 500;
-    grabPoints[0xC0 / 4] = 200;
-    grabPoints[196 / 4] = 500;
-    grabPoints[200 / 4] = 200;
-    grabPoints[204 / 4] = 500;
-    grabPoints[208 / 4] = 200;
-    grabPoints[212 / 4] = 500;
-    grabPoints[216 / 4] = 200;
-    grabPoints[220 / 4] = 500;
-    grabPoints[0xE0 / 4] = 200;
-    grabPoints[228 / 4] = 500;
-    grabPoints[232 / 4] = 200;
-    grabPoints[236 / 4] = 500;
-    grabPoints[0xF0 / 4] = 200;
-    grabPoints[244 / 4] = 500;
-    grabPoints[0xF8 / 4] = 200;
-    grabPoints[0xFC / 4] = 500;
-    grabPoints[0x100 / 4] = 200;
-    grabPoints[260 / 4] = 500;
-    grabPoints[264 / 4] = 200;
-    grabPoints[268 / 4] = 500;
-    grabPoints[328 / 4] = 1000;
-    grabPoints[332 / 4] = 3000;
-    grabPoints[344 / 4] = 2000;
-    grabPoints[348 / 4] = 3000;
-    grabPoints[360 / 4] = 2500;
-    grabPoints[364 / 4] = 3000;
-    grabPoints[336 / 4] = 1000;
-    grabPoints[340 / 4] = 3000;
-    grabPoints[352 / 4] = 2000;
-    grabPoints[356 / 4] = 3000;
-    grabPoints[368 / 4] = 2500;
-    grabPoints[372 / 4] = 3000;
-    grabPoints[376 / 4] = 1000;
-    grabPoints[380 / 4] = 3000;
-    grabPoints[392 / 4] = 2000;
-    grabPoints[396 / 4] = 3000;
-    grabPoints[408 / 4] = 2500;
-    grabPoints[412 / 4] = 3000;
-    grabPoints[0x180 / 4] = 1000;
-    grabPoints[388 / 4] = 3000;
-    grabPoints[400 / 4] = 2000;
-    grabPoints[404 / 4] = 3000;
-    grabPoints[416 / 4] = 2500;
-    grabPoints[420 / 4] = 3000;
-    grabPoints[424 / 4] = 1000;
-    grabPoints[428 / 4] = 3000;
-    grabPoints[440 / 4] = 2000;
-    grabPoints[444 / 4] = 3000;
-    grabPoints[456 / 4] = 2500;
-    grabPoints[460 / 4] = 3000;
-    grabPoints[432 / 4] = 1000;
-    grabPoints[436 / 4] = 3000;
-    grabPoints[0x1C0 / 4] = 2000;
-    grabPoints[452 / 4] = 3000;
-    grabPoints[464 / 4] = 2500;
-    grabPoints[468 / 4] = 3000;
-    grabPoints[280 / 4] = 1000;
-    grabPoints[284 / 4] = 3000;
-    grabPoints[296 / 4] = 2000;
-    grabPoints[300 / 4] = 3000;
-    grabPoints[312 / 4] = 2500;
-    grabPoints[316 / 4] = 3000;
-    grabPoints[288 / 4] = 1000;
-    grabPoints[292 / 4] = 3000;
-    grabPoints[304 / 4] = 2000;
-    grabPoints[308 / 4] = 3000;
-    grabPoints[320 / 4] = 2500;
-    grabPoints[324 / 4] = 3000;
-    grabPoints[520 / 4] = 1000;
-    grabPoints[524 / 4] = 3000;
-    grabPoints[536 / 4] = 2000;
-    grabPoints[540 / 4] = 3000;
-    grabPoints[552 / 4] = 2500;
-    grabPoints[556 / 4] = 3000;
-    grabPoints[528 / 4] = 1000;
-    grabPoints[532 / 4] = 3000;
-    grabPoints[544 / 4] = 2000;
-    grabPoints[548 / 4] = 3000;
-    grabPoints[560 / 4] = 2500;
-    grabPoints[564 / 4] = 3000;
-    grabPoints[472 / 4] = 1000;
-    grabPoints[476 / 4] = 3000;
-    grabPoints[488 / 4] = 2000;
-    grabPoints[492 / 4] = 3000;
-    grabPoints[0x1F8 / 4] = 2500;
-    grabPoints[0x1FC / 4] = 3000;
-    grabPoints[0x1E0 / 4] = 1000;
-    grabPoints[484 / 4] = 3000;
-    grabPoints[0x1F0 / 4] = 2000;
-    grabPoints[500 / 4] = 3000;
-    grabPoints[0x200 / 4] = 2500;
-    grabPoints[516 / 4] = 3000;
-    grabPoints[568 / 4] = 3000;
-    grabPoints[572 / 4] = 4000;
-    grabPoints[576 / 4] = 3000;
-    grabPoints[580 / 4] = 4000;
-    grabPoints[584 / 4] = 3000;
-    grabPoints[588 / 4] = 4000;
-    grabPoints[592 / 4] = 3000;
-    grabPoints[596 / 4] = 4000;
-    grabPoints[600 / 4] = 3000;
-    grabPoints[604 / 4] = 4000;
-    grabPoints[608 / 4] = 3000;
-    grabPoints[612 / 4] = 4000;
-    grabPoints[616 / 4] = 3000;
-    grabPoints[620 / 4] = 4000;
-    grabPoints[624 / 4] = 3000;
-    grabPoints[628 / 4] = 4000;
-    grabPoints[632 / 4] = 3000;
-    grabPoints[636 / 4] = 4000;
-    grabPoints[640 / 4] = 3000;
-    grabPoints[644 / 4] = 4000;
-    grabPoints[648 / 4] = 5000;
-    grabPoints[652 / 4] = 5000;
-    grabPoints[656 / 4] = 5000;
-    grabPoints[660 / 4] = 5000;
-    grabPoints[664 / 4] = 5000;
-    grabPoints[668 / 4] = 5000;
-    grabPoints[672 / 4] = 5000;
-    grabPoints[676 / 4] = 5000;
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("be/beintstat", cBELibrary_debugReloadData);
-#ifdef SKIP_ASM
-/**
- * Does nothing (an empty function; cBE_reloadData calls it with cBE_library).
- */
-void cBELibrary::debugReloadData() {
-
 }
 #endif

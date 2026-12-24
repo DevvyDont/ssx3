@@ -1,17 +1,10 @@
 #include "common.h"
 #include "vtable.h"
 #include "be/beintbagt.h"
-#include "be/bedbprofile.h"
 #include "be/belibrary.h"
 #include "bx/memnew.h"
-#if !RETAIL_VTABLES
-// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
-// constructors by their C names.
-#endif /* !RETAIL_VTABLES */
-
 
 extern sVEntry<void(void*)> cBEBAGTInterface_vtbl[];
-
 
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getThis__Fv);
@@ -594,94 +587,3 @@ int cBEBAGTInterface::getGrabPointsPerSec(int grabEnum) const
     return cBELibrary::grabPointsDB[grabEnum].pointsPerSec;
 }
 #endif
-
-//100%
-INCLUDE_ASM("be/beintbagt", be_initStartingTricks);
-#ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-struct sBagtSlot0558 {
-    unsigned char a;
-    unsigned char b;
-    unsigned short c;
-    unsigned short d;
-};
-struct sBagtDef0558 {
-    int pad_0x00[3];
-    unsigned short count;
-    unsigned short pad_0x0E;
-    int pad_0x10;
-};
-extern const sBagtDef0558 kGrabDB_bagt[] __asm__("kGrabDB");
-extern "C" void MEM_fill(void*, int, int);
-
-/**
- * Fills one character's trick record with its starting choices: chosen variants for grabs 0-4 and 9 by @p mode, and
- * the variant masks of the first 15 grabs.
- *
- * Clears 90 bytes, then sets each grab's two variant bytes from a per-character table (@p mode 0-8, else a default).
- * For grabs 0-14 both masks get one bit per variant in kGrabDB (+0xC count) minus bits 0-1; the first mask (for
- * sale) also drops the second chosen variant. cBECharProfileDB_init calls it.
- *
- * @param mode  the character (eBECharacters; selects the starting choices)
- * @param entries  the record's first entries (6 bytes each)
- */
-extern "C" void be_initStartingTricks(int mode, sBagtSlot0558* entries)
-{
-    int i;
-    MEM_fill(entries, 0, 90);
-    switch (mode) {
-    case kCHAR_MOBY:
-        entries[0].a = 1; entries[0].b = 3; entries[1].a = 0; entries[1].b = 2; entries[2].a = 0; entries[2].b = 2;
-        entries[3].a = 1; entries[3].b = 2; entries[4].a = 0; entries[4].b = 7; entries[9].a = 1; entries[9].b = 3;
-        break;
-    case kCHAR_KAORI:
-        entries[0].a = 0; entries[0].b = 2; entries[1].a = 0; entries[1].b = 2; entries[2].a = 1; entries[2].b = 3;
-        entries[3].a = 0; entries[3].b = 3; entries[4].a = 1; entries[4].b = 2; entries[9].a = 0; entries[9].b = 9;
-        break;
-    case kCHAR_ALLEGRA:
-        entries[0].a = 1; entries[0].b = 3; entries[1].a = 1; entries[1].b = 3; entries[2].a = 0; entries[2].b = 2;
-        entries[3].a = 0; entries[3].b = 2; entries[4].a = 0; entries[4].b = 8; entries[9].a = 1; entries[9].b = 3;
-        break;
-    case kCHAR_MAC:
-        entries[0].a = 1; entries[0].b = 2; entries[1].a = 0; entries[1].b = 3; entries[2].a = 0; entries[2].b = 3;
-        entries[3].a = 1; entries[3].b = 2; entries[4].a = 0; entries[4].b = 2; entries[9].a = 1; entries[9].b = 6;
-        break;
-    case kCHAR_ZOE:
-        entries[0].a = 1; entries[0].b = 3; entries[1].a = 1; entries[1].b = 2; entries[2].a = 0; entries[2].b = 2;
-        entries[3].a = 1; entries[3].b = 2; entries[4].a = 1; entries[4].b = 10; entries[9].a = 1; entries[9].b = 3;
-        break;
-    case kCHAR_GRIFF:
-        entries[0].a = 0; entries[0].b = 2; entries[1].a = 0; entries[1].b = 3; entries[2].a = 0; entries[2].b = 2;
-        entries[3].a = 0; entries[3].b = 2; entries[4].a = 0; entries[4].b = 3; entries[9].a = 1; entries[9].b = 7;
-        break;
-    case kCHAR_ELISE:
-        entries[0].a = 0; entries[0].b = 2; entries[1].a = 0; entries[1].b = 2; entries[2].a = 1; entries[2].b = 3;
-        entries[3].a = 0; entries[3].b = 3; entries[4].a = 1; entries[4].b = 2; entries[9].a = 0; entries[9].b = 8;
-        break;
-    case kCHAR_NATE:
-        entries[0].a = 1; entries[0].b = 3; entries[1].a = 1; entries[1].b = 2; entries[2].a = 0; entries[2].b = 2;
-        entries[3].a = 1; entries[3].b = 3; entries[4].a = 0; entries[4].b = 9; entries[9].a = 0; entries[9].b = 2;
-        break;
-    case kCHAR_PSYMON:
-        entries[0].a = 1; entries[0].b = 3; entries[1].a = 1; entries[1].b = 2; entries[2].a = 0; entries[2].b = 3;
-        entries[3].a = 1; entries[3].b = 2; entries[4].a = 0; entries[4].b = 3; entries[9].a = 0; entries[9].b = 10;
-        break;
-    default:
-        entries[0].a = 0; entries[0].b = 2; entries[1].a = 1; entries[1].b = 3; entries[2].a = 0; entries[2].b = 3;
-        entries[3].a = 1; entries[3].b = 3; entries[4].a = 1; entries[4].b = 6; entries[9].a = 1; entries[9].b = 2;
-        break;
-    }
-    for (i = 0; i < 15; i++) {
-        int j;
-        entries[i].c = 0;
-        entries[i].d = 0;
-        for (j = 0; j < kGrabDB_bagt[i].count; j++) {
-            entries[i].c |= 1 << j;
-            entries[i].d |= 1 << j;
-        }
-        entries[i].d &= 0xFFFC;
-        entries[i].c = (entries[i].c & 0xFFFC) & ~(1 << entries[i].b);
-    }
-}
-#endif
-
