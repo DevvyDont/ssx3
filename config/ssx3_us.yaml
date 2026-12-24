@@ -245,32 +245,23 @@ segments:
       - [0x126de8, cpp, luno/all_in_one_luno]
 
       - [0x127830, cpp, main/ssxapp]
-
-      - [0x12d078, cpp, main/game]
-
-      - [0x12f180, cpp, main/sectionman]
-
-      - [0x12f3b8, cpp, main/gamerender]
-
-      - [0x12fbc8, cpp, main/gameload]
-
-      - [0x133348, cpp, main/loadscreens_prestart]
-
-      - [0x134438, cpp, fe/festateloadscreen]
-
-      - [0x135ad0, cpp, main/gamestate]
-
-      - [0x138cf8, cpp, main/gamemode]
-
-      - [0x13d808, cpp, movie/movieplayer]
-
+      - [0x12a180, cpp, main/crowdman2d]
+      - [0x12af30, cpp, main/frustum]
+      - [0x12c008, cpp, main/gamerender]
+      - [0x12dce8, cpp, main/sectionman]
+      - [0x12f3b8, cpp, main/game]
+      - [0x132b50, cpp, main/loadscreens]
+      - [0x134aa0, cpp, main/gamestate]
+      - [0x138060, cpp, main/inputsync]
+      - [0x138cb0, cpp, main/gamemode]
+      - [0x139c80, cpp, main/gamemodehandler]
+      - [0x13d808, cpp, main/memcard]
+      - [0x143500, cpp, main/occlude]
       - [0x143d10, cpp, main/streampause]
-
-      - [0x1448f0, cpp, main/ssxappdtor]
-
-      - [0x146950, cpp, fe/festateloadhint]
-
-      - [0x148e60, cpp, main/debugmenu]
+      - [0x143eb8, cpp, main/all_in_one_main]
+      - [0x148e60, cpp, main/visualeffectsmenu]
+      - [0x1511e8, cpp, main/aivisualeffectsmenu]
+      - [0x1526d0, cpp, main/debugmenu]
 
       - [0x152718, cpp, mem/memstd]
 

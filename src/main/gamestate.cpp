@@ -1,59 +1,768 @@
 #include "vtable.h"
 #include "common.h"
-#include "eefpu.h"
-#include "ui/uistate.h"
-#include "be/beinterface.h"
-#include "camera/camera.h"
-#include "visualfx/transitionman.h"
-#include "visualfx/transitionobj.h"
-#include "ui/uithing.h"
+#include "vu0.h"
 #include "bx/math3d.h"
-#include "sound/ssxaudio.h"
-#include "main/gameviewman.h"
-#include "main/sectionman.h"
-#include "main/inputsync.h"
-#include "input/inputpad.h"
-#include "input/input.h"
-#include "main/gamestate.h"
-#include "replay/frameptr.h"
-#include "replay/replay.h"
-#include "be/beintnewrace.h"
-#include "main/gamemode.h"
-#include "be/beintnetwork.h"
-#include "be/beintmission.h"
-#include "online/gamecomm.h"
-#include "scripter/ssxscriptengine.h"
-#include "scripter/nislist.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
+#include "be/beinterface.h"
+#include "fe/feinput.h"
 #include "ai/ai.h"
 #include "ai/player.h"
-#include "replay/bxreplayframe.h"
+#include "main/gamemode.h"
+#include "sound/ssxaudio.h"
+#include "main/gameviewman.h"
 #include "ui/uiengine.h"
+#include "main/loadscreens.h"
+#include "main/gamestate.h"
+#include "replay/frameptr.h"
+#include "be/beintnewrace.h"
+#include "be/beintnetwork.h"
+#include "online/gamecomm.h"
+#include "scripter/ssxscriptengine.h"
+#include "main/game.h"
+#include "main/ssxapp.h"
+#include "camera/camera.h"
+#include "scripter/nislist.h"
 #include "world/world.h"
 #include "world/worldcache.h"
-#include "world/worldview.h"
-#if !RETAIL_VTABLES
-// Host build: placement new for the fade gainFocus constructs in memory allocated ahead (the PS2 build fills it
-// by hand).
 #include "placementnew.h"
-#endif /* !RETAIL_VTABLES */
 #include "pc_hook.h"
+#include "units.h"
 #include "be/be.h"
+#include "be/beintaggression.h"
 #include "be/beintplayer.h"
-#include "be/beintreward.h"
+#include "camera/race/racecontroller.h"
 #include "fe/bxloadindicator.h"
-#include "visualfx/cutscenetransitionman.h"
+#include "replay/replay.h"
 #include "wscript/wscriptman.h"
-#include "path/pathstarttype.h"
 #include "bx/bxutil.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
+#include "fe/fereal.h"
 #include "fe/ovstatemanager.h"
+#include "sound/audiointerface.h"
+#include "eefpu.h"
+#include "ui/uistate.h"
+#include "visualfx/transitionman.h"
+#include "visualfx/transitionobj.h"
+#include "main/sectionman.h"
+#include "be/beintmission.h"
+#include "be/beintreward.h"
+#include "visualfx/cutscenetransitionman.h"
+#include "path/pathstarttype.h"
 #include "fe/ovstates.h"
 #include "fe/uitemplatemap.h"
 #include "main/ssxappdtor.h"
-#include "sound/audiointerface.h"
+
+//100%
+INCLUDE_ASM("main/gamestate", cGameState_gotoNextState);
+#ifdef SKIP_ASM
+/**
+ * Switches the game to the state's next state (mNextState) with its startup flag, when one is set.
+ */
+void cGameState::gotoNextState()
+{
+    int nextState = mNextState;
+    if (nextState != 0) {
+        cGameState::mpGame->setState(nextState, mStartupFlag, 0);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGameState_preloadNextState);
+#ifdef SKIP_ASM
+/**
+ * Asks the game to preload a game-flow state: calls cGame_setPreloadState() on cGameState::mpGame.
+ *
+ * @param state  the game-flow state (eGFState)
+ */
+void cGameState::preloadNextState(int state)
+{
+    mpGame->setPreloadState(state);
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGameState_writeToReplayFrame);
+#ifdef SKIP_ASM
+/**
+ * Saves the base game-state data into a replay frame: the state's first word.
+ *
+ * Writes 4 bytes from this state (mNextState, +0x0) through the stream's virtual slot 1 (write). Every game-flow
+ * state's own writeToReplayFrame calls this (cGFEndState_writeToReplayFrame__FPv, cGFGateState_writeToReplayFrame__FPv,
+ * ...).
+ *
+ * @param obj  the replay frame stream (On Tour cReplayFramePtr)
+ * @return the stream write's result, passed through (On Tour's writeToReplayFrame returns nothing)
+ */
+void cGameState::writeToReplayFrame(cReplayFramePtr* obj)
+{
+    obj->write((const char*)&mNextState, 4);
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGameState_readFromReplayFrame);
+#ifdef SKIP_ASM
+/**
+ * Restores the base game-state data from a replay frame: the state's first word.
+ *
+ * Reads 4 bytes into this state (mNextState, +0x0) through the stream's virtual slot 2 (read); the mirror of
+ * cGameState_writeToReplayFrame.
+ *
+ * @param obj  the replay frame stream (On Tour cReplayFramePtr)
+ * @return the stream read's result, passed through (On Tour's readFromReplayFrame returns nothing)
+ */
+void cGameState::readFromReplayFrame(cReplayFramePtr* obj)
+{
+    obj->read((char*)&mNextState, 4);
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGFEndState_gainFocus);
+#ifdef SKIP_ASM
+/**
+ * Switches the game to game-flow state 10 at its next state update: cGame_setState(cGameState::mpGame, 10, 0, 0).
+ *
+ * It is the gainFocus slot of vtable cGFEndState_vtbl, the game-flow state cGFEndState_cGFEndState constructs (mNextState 8).
+ */
+void cGFEndState::gainFocus(int)
+{
+    cGameState::mpGame->setState(10, 0, 0);
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGFEndState_loseFocus__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the loseFocus slot of vtable cGFEndState_vtbl.
+ */
+void cGFEndState::loseFocus()
+{
+}
+#endif
+
+//99.29%
+INCLUDE_ASM("main/gamestate", cGFEndState_writeToReplayFrame__FPv);
+#ifdef SKIP_ASM
+/**
+ * Saves the end game-flow state into a replay frame: only the base game-state part
+ * (cGameState::writeToReplayFrame).
+ *
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
+ */
+void cGFEndState::writeToReplayFrame(cReplayFramePtr* stream)
+{
+    cGameState::writeToReplayFrame(stream);
+}
+#endif
+
+//99.29%
+INCLUDE_ASM("main/gamestate", cGFEndState_readFromReplayFrame__FPv);
+#ifdef SKIP_ASM
+/**
+ * Restores the end game-flow state from a replay frame: only the base game-state part
+ * (cGameState::readFromReplayFrame).
+ *
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
+ */
+void cGFEndState::readFromReplayFrame(cReplayFramePtr* stream)
+{
+    cGameState::readFromReplayFrame(stream);
+}
+#endif
+
+//99.29%
+INCLUDE_ASM("main/gamestate", cGFEndWaitState_writeToReplayFrame__FPv);
+#ifdef SKIP_ASM
+/**
+ * Saves the end-wait game-flow state into a replay frame: only the base game-state part
+ * (cGameState::writeToReplayFrame).
+ *
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
+ */
+void cGFEndWaitState::writeToReplayFrame(cReplayFramePtr* stream)
+{
+    cGameState::writeToReplayFrame(stream);
+}
+#endif
+
+//99.29%
+INCLUDE_ASM("main/gamestate", cGFEndWaitState_readFromReplayFrame__FPv);
+#ifdef SKIP_ASM
+/**
+ * Restores the end-wait game-flow state from a replay frame: only the base game-state part
+ * (cGameState::readFromReplayFrame).
+ *
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
+ */
+void cGFEndWaitState::readFromReplayFrame(cReplayFramePtr* stream)
+{
+    cGameState::readFromReplayFrame(stream);
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGFFinishlineState_cGFFinishlineState);
+#ifdef SKIP_ASM
+/**
+ * Constructs the finish-line game-flow state (after the inline cGameState constructor): mNextState kGFSM_PostEvent (the
+ * state that follows it), mStartupFlag 0, mSubState 2, mShowEventResultsDelay 0.
+ */
+cGFFinishlineState::cGFFinishlineState()
+{
+    mNextState = kGFSM_PostEvent;
+    mSubState = 2;
+    mStartupFlag = 0;
+    mShowEventResultsDelay = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGFFinishlineState_gainFocus);
+#ifdef SKIP_ASM
+/**
+ * Starts the finish-line state: ends the replay, clears the UI states and NIS list, and starts the 180-frame results
+ * delay.
+ *
+ * Calls cReplay_endReplay() on the game's Replay, cUIStateStack_purgeNormalStates() on the game UI's state stack and
+ * cSSXScriptEngine_ResetNISList() for list 0, sets the sub-state (+0x10) to 0 and the delay (+0x14) to 180, shows load
+ * indicator bit 4 (cBXLoadIndicator_Show()) and, with a cGameComm_mGameComm, calls cGameComm_stopSyncInput() on it and sets its
+ * mAtFinishLine to 1. gainFocus slot of vtable cGFFinishlineState_vtbl.
+ */
+void cGFFinishlineState::gainFocus(int)
+{
+    PC_HOOK(net_finish_unpause, cGameState::mpGame); // PC: online, a pause menu open at the end closed (pc/net)
+    cGameState::mpGame->Replay->endReplay();
+    cGameState::mpGame->UI->mStateStack.purgeNormalStates();
+    ScriptEngine->ResetNISList(0);
+    mSubState = 0;
+    mShowEventResultsDelay = 180;
+    SSXApp->Game->LoadIndicator->Show(4);
+    cGameComm* gameComm = cGameComm_mGameComm;
+    if (gameComm != 0) {
+        gameComm->stopSyncInput();
+        gameComm->mAtFinishLine = 1;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGFFinishlineState_update);
+#ifdef SKIP_ASM
+// PORT: function-local `static const float` with a dynamic initializer (guard cGFFinishlineState_update_initFlag),
+// spelled with splat's globals; the const object's loads are loop-invariant (RTX_UNCHANGING).
+extern const float cGFFinishlineState_update_kVelocityStopThresholdCPS;
+extern int cGFFinishlineState_update_initFlag;
+
+struct sRace_233CD8 {
+    char pad0[0x48];
+    signed char mode48;
+    signed char flag49;
+};
+
+static inline int isMode_233CD8(sRace_233CD8* r, int m)
+{
+    return r->mode48 == m;
+}
+
+
+/**
+ * Runs the finish-line state each frame: counts down the results delay, then plays the end-of-event NIS and moves on
+ * when the race says so.
+ *
+ * When the delay (+0x14) reaches 0 and no replay is running (the Replay's first word is 0 or 10 or more), it calls
+ * cOVStateManager_triggerFinishOverlay() and, unless the sub-state (+0x10) is already 2, handleEvent (slot 24) with (0, 0) on the "finishov"
+ * UI state. Sub-state 0: unless cGameModeMan::bDidNotFinish[0] is set, waits while any player's getVelocity()
+ * is longer than 277.78 (a function-local static float); also waits while the race mode is not 4 and the game
+ * mode manager has +0x98 set and +0x9C clear. Then it builds and readies NIS list 0 with the end-event sequence
+ * (cSSXScriptEngine_AppendEndEventSequence()), sets mNextState (+0x0) to 12 when the list is not empty, calls
+ * cBEAggressionInterface_regressAggression() on the aggression interface in race mode 0, and moves to sub-state 1. Sub-state 1: once the NIS list
+ * is no longer playing (state 1), calls "finishov"'s handleEvent with (1, 0), hides load indicator bit 4 and moves to
+ * 2. Sub-state 2: calls cGameState_gotoNextState() when the race's mode (+0x48) is 4 and its +0x49 flag is clear.
+ * update slot of vtable cGFFinishlineState_vtbl.
+ */
+void cGFFinishlineState::update()
+{
+    cBE::getBE()->getInterface(0);
+    if (mShowEventResultsDelay != 0) {
+        if (--mShowEventResultsDelay == 0) {
+            int n = *(int*)SSXApp->Game->Replay;
+            int ok = n != 0 && n < 10;
+            if (!ok) {
+                cOVStateManager_triggerFinishOverlay();
+                if (mSubState != 2) {
+                    cUIState* finishOverlay = (cUIState*)SSXApp->Game->UI->mStateStack.findState(
+                            GetHashValue32("finishov"));
+                    if (finishOverlay != 0) {
+                        finishOverlay->handleEvent(0, 0);
+                    }
+                }
+            }
+        }
+    }
+    int state = mSubState;
+    switch (state) {
+    case 0: {
+        cSSXApp* ssxApp = SSXApp;
+        cGameModeMan* x = ssxApp->GameModeMan;
+        cAI* gameAI = ssxApp->Game->AI;
+        int cnt = gameAI->NumberOfPlayersAllocated;
+        if (cGameModeMan::bDidNotFinish[0] == 0) {
+            for (int i = 0; i < cnt; i++) {
+                if (cGFFinishlineState_update_initFlag == 0) {
+                    *(float*)&cGFFinishlineState_update_kVelocityStopThresholdCPS = kph2cps(10.0f);
+                    cGFFinishlineState_update_initFlag = 1;
+                }
+                if (PC_HOOK_HANDLED(net_leaver_coasts, i)) // PC: online, a gone player's rider (pc/net/leaver.cpp)
+                    continue;
+                if (cGFFinishlineState_update_kVelocityStopThresholdCPS <
+                    Vec4Length(*gameAI->Players[i]->getVelocity())) {
+                    return;
+                }
+            }
+        }
+        sRace_233CD8* rc = &(*(sRace_233CD8*)&cBENewRaceInterface_newRace);
+        int skip = !isMode_233CD8(rc, 4) && x->bIsLastHeat != 0 && x->bAreResultsLocked == 0;
+        if (skip) {
+            return;
+        }
+        ScriptEngine->ResetNISList(0);
+        ScriptEngine->AppendEndEventSequence();
+        ScriptEngine->ReadyNISList(keNISList_Main);
+        if (ScriptEngine->GetNISListLength(keNISList_Main) > 0) {
+            mNextState = kGFSM_Podium;
+        }
+        sRace_233CD8* rc2 = &(*(sRace_233CD8*)&cBENewRaceInterface_newRace);
+        if (rc2->mode48 == 0) {
+            ((cBEAggressionInterface*)cBEAggressionInterface_getThis())->regressAggression();
+        }
+        mSubState = 1;
+        break;
+    }
+    case 1: {
+        if (ScriptEngine->GetNISListState(keNISList_Main) == 1) {
+            break;
+        }
+        cUIState* finishOverlay = (cUIState*)SSXApp->Game->UI->mStateStack.findState(GetHashValue32("finishov"));
+        if (finishOverlay != 0) {
+            finishOverlay->handleEvent(1, 0);
+        }
+        SSXApp->Game->LoadIndicator->Hide(4);
+        mSubState = 2;
+        break;
+    }
+    case 2: {
+        sRace_233CD8* rc = &(*(sRace_233CD8*)&cBENewRaceInterface_newRace);
+        if (rc->flag49 == kGAMEPATH_WORLDCIRCUIT && rc->mode48 == kGAMEMODE_FREERIDE) {
+            ((cGameState*)this)->gotoNextState();
+        }
+        break;
+    }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGFFinishlineState_loseFocus);
+#ifdef SKIP_ASM
+/**
+ * Leaves the finish-line state: updates every game view's camera, starts NIS list 0 and sets the next state to 7.
+ *
+ * For each of the game ViewMan's m_uiNumView views calls cChaseCameraController_switchCamera_EndPostRace() on the
+ * view camera's ChaseController, sets mSubState to 2, calls cSSXScriptEngine_PlayNISList(ScriptEngine, 0, 1, 0) and
+ * cSSXScriptEngine_DisallowNISListSkip(ScriptEngine, 1), and stores mNextState 7. loseFocus slot of vtable
+ * cGFFinishlineState_vtbl.
+ */
+void cGFFinishlineState::loseFocus()
+{
+    int n = (int)SSXApp->Game->ViewMan->m_uiNumView;
+    int i;
+    for (i = 0; i < n; i++) {
+        cGameViewMan* list = SSXApp->Game->ViewMan;
+        cCamera* item = list->PlayerCamera[i];
+        item->ChaseController->switchCamera_EndPostRace();
+    }
+    mSubState = 2;
+    ScriptEngine->PlayNISList(keNISList_Main, true, false);
+    ScriptEngine->DisallowNISListSkip(1);
+    mNextState = 7;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("main/gamestate", cGFFinishlineState_writeToReplayFrame);
+#ifdef SKIP_ASM
+/**
+ * Finish-line state: saves its replay data.
+ *
+ * Writes the base game-state part (cGameState_writeToReplayFrame), then the words at +0x10 and +0x14 through the stream's
+ * virtual slot 1 (write).
+ *
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
+ */
+void cGFFinishlineState::writeToReplayFrame(cReplayFramePtr* stream)
+{
+    cGameState::writeToReplayFrame(stream);
+    stream->write((const char*)&mSubState, 4);
+    stream->write((const char*)&mShowEventResultsDelay, 4);
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("main/gamestate", cGFFinishlineState_readFromReplayFrame);
+#ifdef SKIP_ASM
+/**
+ * Finish-line state: restores its replay data.
+ *
+ * Reads the base game-state part (cGameState_readFromReplayFrame), then the words at +0x10 and +0x14 through the stream's
+ * virtual slot 2 (read).
+ *
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
+ */
+void cGFFinishlineState::readFromReplayFrame(cReplayFramePtr* stream)
+{
+    cGameState::readFromReplayFrame(stream);
+    stream->read((char*)&mSubState, 4);
+    stream->read((char*)&mShowEventResultsDelay, 4);
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGFEventStartState_cGFEventStartState);
+#ifdef SKIP_ASM
+/**
+ * Constructs the event-start game-flow state (after the inline cGameState constructor): mNextState kGFSM_PreEvent (the
+ * state that follows it), mStartupFlag 0, mSubState 4, mPurgeCPURiders 0, mHasTransitionNIS 0, mOverlayDone 0.
+ */
+cGFEventStartState::cGFEventStartState()
+{
+    mNextState = kGFSM_PreEvent;
+    mSubState = 4;
+    mStartupFlag = 0;
+    mPurgeCPURiders = 0;
+    mHasTransitionNIS = 0;
+    mOverlayDone = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGFEventStartState_gainFocus);
+#ifdef SKIP_ASM
+static inline int isMode4_2341D0()
+{
+    return cBENewRaceInterface_newRace.cGameMode == 4;
+}
+
+/**
+ * Prepares an event start: resets the AI, BE state and replay and copies the game mode's AI riders into the
+ * race.
+ *
+ * Sets the AI state to 3, hides the load indicator, sets BE state 0 and resets the replay. The AI count is the
+ * game mode manager's rider total minus its humans; each AI rider from the AI's first index
+ * (NumberOfPlayersAllocated) gets the mode's character id and a second per-rider value
+ * (cBENewPlayerInterface_setRiderCheatCharID, probably the board), and both interfaces are submitted. Mode 2 queues
+ * start sequence 1, mode 1 sequence 0 (not when the race mode byte newRace.cGameMode is 4), mode 0 none. Finally
+ * clears mSubState.
+ *
+ * @param mode  startup flag (On Tour: startupFlag): 0 no start sequence, 1 or 2 as above
+ */
+void cGFEventStartState::gainFocus(int mode)
+{
+    int i = 0;
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    cGameState::mpGame->AI->setAIState(AIS_PreRace);
+    SSXApp->Game->LoadIndicator->Hide(0);
+    cBE::setState(0);
+    cGameModeMan* gm = SSXApp->GameModeMan;
+    cGameState::mpGame->Replay->reset();
+    int n = gm->iNumberAI - gm->iSimAI;
+    int base = cGameState::mpGame->AI->NumberOfPlayersAllocated;
+    race->setNumberAI(n);
+    {
+        race->submit();
+    }
+    for (; i < n; i++) {
+        player->setRiderCharID(i + base, gm->iCharacters[base + i]);
+        player->setRiderCheatCharID(i + base, gm->iCheatCharacters[base + i]);
+    }
+    {
+        player->submit();
+    }
+    switch (mode) {
+    case 0:
+        break;
+    case 2:
+        ScriptEngine->ResetNISList(0);
+        ScriptEngine->AppendStartSequence(1);
+        ScriptEngine->ReadyNISList(keNISList_Main);
+        break;
+    case 1:
+        if (!isMode4_2341D0()) {
+            ScriptEngine->ResetNISList(0);
+            ScriptEngine->AppendStartSequence(0);
+            ScriptEngine->ReadyNISList(keNISList_Main);
+        }
+        break;
+    }
+    mSubState = keEventStartSubState_WaitNISTransition;
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGFEventStartState_update);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+extern "C" void cGFEventStartState_ReadyEvent(cGFEventStartState* self);
+void cAI_resolveRace(void* o) __asm__("cAI_resolveRace__FPv");
+
+
+static inline void* hud_43B0()
+{
+    return SSXApp->Game->LoadIndicator;
+}
+
+/**
+ * Steps the event-start state: readies the event, sets up and loads the AI riders, then starts the event.
+ *
+ * The load indicator shows (and NIS list 0 pauses) until keEventStartSubState_WaitNIS.
+ * keEventStartSubState_WaitNISTransition waits for NIS transitions; keEventStartSubState_SetupEvent readies the event,
+ * then either prepares to purge the computer riders and actors (kGAMEMODE_FREERIDE, kGAMEMODE_TIMECHALLENGE unless
+ * kGAMEEVENT_RIVALTIME, kGAMEMODE_PNTSCHALLENGE unless kGAMEEVENT_RIVALPOINTS) or, on kGAMEPATH_WORLDCIRCUIT,
+ * initialises the AI riders (and the actors when no computers are allocated), and sets the rank type;
+ * keEventStartSubState_WaitLoading loads riders until the AI is ready; keEventStartSubState_WaitNIS waits for the NIS
+ * lists, activates the computers, purges if pending and goes to the next game state (keEventStartSubState_Complete).
+ */
+// Load screen update: drives the loading state machine (stream start, track setup, wait for load, finish).
+void cGFEventStartState::update()
+{
+    if (mSubState < keEventStartSubState_WaitNIS) {
+        ((cBXLoadIndicator*)hud_43B0())->Show(2);
+        if (ScriptEngine->GetNISListPlayState(keNISList_Main) == keNISListStatePlay_GoingToNext)
+            ScriptEngine->PauseNISList(keNISList_Main, true);
+    } else {
+        if (ScriptEngine->GetNISListPlayState(keNISList_Main) == keNISListStatePlay_Paused)
+            ScriptEngine->PauseNISList(keNISList_Main, false);
+        ((cBXLoadIndicator*)hud_43B0())->Hide(2);
+    }
+    switch (mSubState) {
+    case keEventStartSubState_WaitNISTransition:
+        if (ScriptEngine->IsActiveNISInTransition() == 0)
+            mSubState = keEventStartSubState_SetupEvent;
+        break;
+    case keEventStartSubState_SetupEvent: {
+        cBE::getBE()->getInterface(0);
+        ReadyEvent();
+        int mode = cBENewRaceInterface_newRace.cGameMode;
+        int skip = cBENewRaceInterface_newRace.cGamePath;
+        int sub = cBENewRaceInterface_newRace.cGameEvent;
+        if (mode == kGAMEMODE_FREERIDE || (mode == kGAMEMODE_TIMECHALLENGE && sub != kGAMEEVENT_RIVALTIME)
+            || (mode == kGAMEMODE_PNTSCHALLENGE && sub != kGAMEEVENT_RIVALPOINTS)) {
+            cGameState::mpGame->AI->prepareToPurgeComputerRiders();
+            cGameState::mpGame->AI->prepareToPurgeComputerActors();
+            mPurgeCPURiders = 1;
+        } else if (skip == 0) {
+            cGameState::mpGame->AI->initAIRiders();
+            cAI* aiObj = cGameState::mpGame->AI;
+            if (aiObj->NumberOfComputersAllocated == 0) {
+                if (mode == kGAMEMODE_RACE)
+                    aiObj->initAIActors(0);
+                else
+                    aiObj->initAIActors(2);
+            }
+            cGameState::mpGame->AI->ComputerActorsActive = 0;
+        }
+        cGameState::mpGame->AI->setRaceRankType(AI_RR_None);
+        if (mode == kGAMEMODE_TIMECHALLENGE || mode == kGAMEMODE_RACE)
+            cGameState::mpGame->AI->setRaceRankType(AI_RR_DistToFinish);
+        else if (mode != kGAMEMODE_FREERIDE)
+            cGameState::mpGame->AI->setRaceRankType(AI_RR_TotalPoints);
+        mSubState = keEventStartSubState_WaitLoading;
+        break;
+    }
+    case keEventStartSubState_WaitLoading:
+        if (!cGameState::mpGame->AI->isAILoadedAndReady())
+            cGameState::mpGame->AI->loadRiders();
+        else
+            mSubState = keEventStartSubState_WaitNIS;
+        break;
+    case keEventStartSubState_WaitNIS: {
+        if (ScriptEngine->GetNISListPlayState(keNISList_AuxTransition) != 0)
+            break;
+        if (cGameState::mpGame->AI->NumberOfActorsAllocated > 0)
+            cGameState::mpGame->AI->ComputerActorsActive = 1;
+        if (cGameState::mpGame->AI->NumberOfComputersAllocated > 0)
+            cGameState::mpGame->AI->ComputerRidersActive = 1;
+        if (ScriptEngine->GetNISListState(keNISList_Main) == keNISListState_Ready) {
+            ScriptEngine->PlayNISList(keNISList_Main, mHasTransitionNIS == 0, true);
+            break;
+        }
+        int nisState = ScriptEngine->GetNISListPlayState(keNISList_Main);
+        int scriptCategory = ScriptEngine->GetNISListScriptCategory(keNISList_Main, 0);
+        int busy = nisState && scriptCategory != keSSXScriptCategory_wcracestartframe;
+        if (busy)
+            break;
+        cBE::getBE()->getInterface(0);
+        if (cBENewRaceInterface_newRace.cGameMode != kGAMEMODE_FREERIDE) {
+            cAI_resolveRace(cGameState::mpGame->AI);
+            if (cGameState::mpGame->AI->NumberOfComputersAllocated > 0)
+                cGameState::mpGame->AI->ComputerRidersActive = 1;
+        }
+        if (mPurgeCPURiders) {
+            if (!cGameState::mpGame->AI->isReadyToPurgeComputerRiders())
+                break;
+            if (!cGameState::mpGame->AI->isReadyToPurgeComputerActors())
+                break;
+            cGameState::mpGame->AI->cleanupAfterRace();
+            cGameState::mpGame->AI->cleanupActors();
+            mPurgeCPURiders = 0;
+        }
+        mSubState = keEventStartSubState_Complete;
+        ((cGameState*)this)->gotoNextState();
+        break;
+    }
+    case keEventStartSubState_Complete:
+        break;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGFEventStartState_loseFocus);
+#ifdef SKIP_ASM
+extern void* cWScriptMan_TheWScriptMan;
+
+
+
+static inline int otherSide_234750(char* p)
+{
+    return *(int*)(p + 0xB0) == 0;
+}
+
+/**
+ * Starts the event as the event-start state ends: initialises the AI and missions and enters the race state.
+ *
+ * Resets NIS list 1; game mode 0 initialises the AI riders, other modes cAI_initFreeride() and the replay's race start.
+ * Outside mode 4 the AI restarts in AIS_PreRace (cAI::restart) and the computer riders are made active. Sets the rank
+ * type, missions (cWScriptMan_setupMissions()), clears ComputerActorsActive, sets AI state 3 and back-end state 1,
+ * refreshes the riders' animation, re-clamps aggression on game paths other than 0 and clears mHasTransitionNIS
+ * (+0x14). With one view it also deactivates the world view's stream focus for the other side.
+ */
+void cGFEventStartState::loseFocus()
+{
+    ScriptEngine->ResetNISList(1);
+    cBE::getBE()->getInterface(0);
+    cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+    int mode = beRaceDB->cGameMode;
+    if (mode == 0) {
+        cGameState::mpGame->AI->initAIRiders();
+        cGameState::mpGame->AI->resolveRace();
+    } else {
+        cGameState::mpGame->AI->initFreeride();
+        cGameState::mpGame->Replay->startRace();
+    }
+    if (mode != kGAMEMODE_FREERIDE) {
+        cGameState::mpGame->AI->restart(AIS_PreRace);
+        cGameState::mpGame->AI->ComputerRidersActive = 1;
+    }
+    cGameState::mpGame->AI->setRaceRankType(AI_RR_None);
+    if (mode == kGAMEMODE_TIMECHALLENGE || mode == kGAMEMODE_RACE)
+        cGameState::mpGame->AI->setRaceRankType(AI_RR_DistToFinish);
+    else if (mode != kGAMEMODE_FREERIDE)
+        cGameState::mpGame->AI->setRaceRankType(AI_RR_TotalPoints);
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->purgeMissions();
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->setupMissions();
+    cGameState::mpGame->AI->ComputerActorsActive = 0;
+    cGameState::mpGame->AI->setAIState(AIS_PreRace);
+    cBE::setState(1);
+    cGameState::mpGame->AI->updateAnimation();
+    cBERaceDB* raceDB = &(*(&cBENewRaceInterface_newRace));
+    if (raceDB->cGamePath != 0)
+        ((cBEAggressionInterface*)cBEAggressionInterface_getThis())->regressAggression();
+    mHasTransitionNIS = 0;
+    cGame* game = SSXApp->Game;
+    cGameViewMan* x = game->ViewMan;
+    if ((int)x->m_uiNumView == 1) {
+        cWorldCache* cache = game->World->m_pWorldCache;
+        cache->m_WorldView.m_StreamFocus[otherSide_234750((char*)x->PlayerCamera[0])].m_bActive = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("main/gamestate", cGFEventStartState_ReadyEvent);
+#ifdef SKIP_ASM
+static inline int isState00234910(void* e, int s)
+{
+    return *(int*)((char*)e + 0x550) == s;
+}
+
+/**
+ * Starts the event's opening NIS lists: plays list 1 and then list 0 when the script engine plays none (keNISList_Num),
+ * and records whether a list is playing.
+ *
+ * Each call is cSSXScriptEngine_PlayNISList(ScriptEngine, list, 1, 1), made only while the engine's +0x550
+ * (mPlayingNISList) is keNISList_Num. Then +0x14 is 1 when mPlayingNISList is keNISList_AuxTransition, else 0.
+ * cGFEventStartState_update() calls it.
+ */
+void cGFEventStartState::ReadyEvent()
+{
+    if (isState00234910(ScriptEngine, keNISList_Num)) {
+        ScriptEngine->PlayNISList(keNISList_AuxTransition, true, true);
+    }
+    if (isState00234910(ScriptEngine, keNISList_Num)) {
+        ScriptEngine->PlayNISList(keNISList_Main, true, true);
+    }
+    mHasTransitionNIS = 0;
+    if (ScriptEngine->mPlayingNISList == keNISList_AuxTransition) {
+        mHasTransitionNIS = 1;
+    }
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("main/gamestate", cGFEventStartState_writeToReplayFrame);
+#ifdef SKIP_ASM
+/**
+ * Event-start state: saves its replay data.
+ *
+ * Writes the base game-state part (cGameState_writeToReplayFrame), then the words at +0x10, +0x14, +0x1C and +0x8 through the
+ * stream's virtual slot 1 (write).
+ *
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
+ */
+void cGFEventStartState::writeToReplayFrame(cReplayFramePtr* stream)
+{
+    cGameState::writeToReplayFrame(stream);
+    stream->write((const char*)&mPurgeCPURiders, 4);
+    stream->write((const char*)&mHasTransitionNIS, 4);
+    stream->write((const char*)&mSubState, 4);
+    stream->write((const char*)&mOverlayDone, 4);
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("main/gamestate", cGFEventStartState_readFromReplayFrame);
+#ifdef SKIP_ASM
+/**
+ * Event-start state: restores its replay data.
+ *
+ * Reads the base game-state part (cGameState_readFromReplayFrame), then the words at +0x10, +0x14, +0x1C and +0x8 through the
+ * stream's virtual slot 2 (read).
+ *
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
+ */
+void cGFEventStartState::readFromReplayFrame(cReplayFramePtr* stream)
+{
+    cGameState::readFromReplayFrame(stream);
+    stream->read((char*)&mPurgeCPURiders, 4);
+    stream->read((char*)&mHasTransitionNIS, 4);
+    stream->read((char*)&mSubState, 4);
+    stream->read((char*)&mOverlayDone, 4);
+}
+#endif
 
 //100%
 INCLUDE_ASM("main/gamestate", cGFGateState_gainFocus);
@@ -1823,421 +2532,3 @@ void cGFReplayStartState::loseFocus()
     ((cWScriptMan*)cWScriptMan_TheWScriptMan)->setupMissions();
 }
 #endif
-
-//100%
-INCLUDE_ASM("main/gamestate", __10cInputSyncii);
-#ifdef SKIP_ASM
-/**
- * Constructs a networked input synchroniser for a latency and a sample count.
- *
- * Stores sendlimit (+0x0) = @p latencyFrames * @p numSamples, latency (+0x4) = (60 / @p numSamples) * @p numSamples,
- * numsamples (+0x8), and clears tick (+0xC) and the synced-pad count (+0x10). cGame_load builds it.
- *
- * @param latencyFrames  the latency in frames
- * @param numSamples  copies per sample
- */
-cInputSync::cInputSync(int latencyFrames, int numSamples)
-{
-    latency = latencyFrames;
-    numsamples = numSamples;
-    tick = 0;
-    numsyncedpads = 0;
-    sendlimit = latencyFrames * numSamples;
-    latency = (60 / numSamples) * numSamples;
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/gamestate", _$_10cInputSync);
-#ifdef SKIP_ASM
-/**
- * Destroys a networked input synchroniser: for each synced pad frees its sample ring (cMemMan_free) and deletes its two
- * input objects (+0x10, +0x14 of the pad), then frees the object when bit 0 of g++'s delete flag is set.
- *
- * cGame_purge calls it.
- */
-cInputSync::~cInputSync()
-{
-    int i;
-    for (i = 0; i < numsyncedpads; i++) {
-        cInputSync_SyncedPad* entry = &((&syncedpads[0]))[i];
-        if (((void*)entry->samples))
-            cMemMan_free(((void*)entry->samples));
-        operator_delete(((int*)entry->destinationpad));
-        operator_delete(((int*)entry->input));
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/gamestate", cInputSync_createlocalinput);
-#ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-// PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-extern "C" void MEM_fill(void* dst, int value, int size);
-
-/**
- * Wraps a local player's input in a network-synchronised input and returns the wrapper.
- *
- * Takes the next synced pad entry, allocates and clears its sample ring ("InputSamples", 100 bytes per sample,
- * each marked 0x18), records the real input's pad as the source, allocates the "SyncedPad" (its button count
- * zeroed) and builds a "SyncedInput" on it with the real input's map.
- *
- * @param realinput  the real input (On Tour realinput)
- * @return the synced input that replaces it
- */
-cInput* cInputSync::createlocalinput(cInput* realinput)
-{
-    cInputSync_SyncedPad* syncedPad = &((&syncedpads[0]))[numsyncedpads++];
-    syncedPad->samples = (cInputSync_PadSample*)operator_new(latency * 100, "InputSamples", 0, 0);
-    MEM_fill(syncedPad->samples, 0, latency * 100);
-    for (int i = 0; i < latency; i++) {
-        (syncedPad->samples)[i].NumButtons = 0x18;
-    }
-    syncedPad->readpos = 0;
-    syncedPad->writepos = sendlimit;
-    syncedPad->sourcepad = realinput->Pad;
-    syncedPad->destinationpad = (cInputPad*)cMemMan_alloc(676, "SyncedPad", 0, 0);
-    syncedPad->destinationpad->NumButtons = 0;
-    cInput* syncedInput = new ("SyncedInput", 0, 0) cInput(syncedPad->destinationpad, realinput->Map);
-    syncedPad->input = syncedInput;
-    return syncedInput;
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/gamestate", cInputSync_createremoteinput);
-#ifdef SKIP_ASM
-/**
- * Creates a network-synchronised input for a remote player, fed only from received samples.
- *
- * Like cInputSync::createlocalinput, but the entry has no source pad (0) and the "SyncedInput" is built on
- * @p realinputmap, the input map to use.
- *
- * @param realinputmap  the input map (On Tour realinputmap)
- * @return the synced input
- */
-cInput* cInputSync::createremoteinput(cInputMap* realinputmap)
-{
-    cInputSync_SyncedPad* syncedPad = &((&syncedpads[0]))[numsyncedpads++];
-    syncedPad->samples = (cInputSync_PadSample*)operator_new(latency * 100, "InputSamples", 0, 0);
-    MEM_fill(syncedPad->samples, 0, latency * 100);
-    for (int i = 0; i < latency; i++) {
-        (syncedPad->samples)[i].NumButtons = 0x18;
-    }
-    syncedPad->readpos = 0;
-    syncedPad->writepos = sendlimit;
-    syncedPad->sourcepad = 0;
-    syncedPad->destinationpad = (cInputPad*)cMemMan_alloc(676, "SyncedPad", 0, 0);
-    syncedPad->destinationpad->NumButtons = 0;
-    cInput* syncedInput = new ("SyncedInput", 0, 0) cInput(syncedPad->destinationpad, realinputmap);
-    syncedPad->input = syncedInput;
-    return syncedInput;
-}
-#endif
-
-extern "C" void cInputSync_decompressinput(cInputSync* self, cInputSync_PadSample* out, char* buf);
-
-//100%
-INCLUDE_ASM("main/gamestate", cInputSync_preupdate);
-#ifdef SKIP_ASM
-// FAKEMATCH: redundant pointer local `psp` (`SyncedPad* psp = &syncedpads[i]; SyncedPad& sp = *psp;`) adds the one RTL
-// insn
-// that puts the outer loop over loop.c's 257-insn hoist threshold, so the constant 24 is not hoisted into s5; plain
-// form 97.12%
-// (99.69% with a ternary clamp). Byte-identical and behaves like the plain form; landed marked under the 2026-11-14
-// ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
-struct sPackSrc_7B28;
-extern "C" void cInputSync_decompressinput(cInputSync* self, cInputSync_PadSample* src, char* buf);
-extern "C" void cInputSync_sendClientInput(cInputSync* self, cInputSync_PadSample* src);
-extern "C" void MEM_fill(void* dst, int value, int size);
-extern "C" int cGameComm_readPacket(void* self, int ch, void* dst, int size);
-extern "C" float cGameComm_getLatency(void* self);
-
-// cInputSync::preupdate (On Tour name and member names; the SSX 3 version differs in structure).
-// cGameComm::mGameComm through On Tour's GameComm() accessor.
-static inline cGameComm* GameComm() { return cGameComm_mGameComm; }
-
-
-
-// On Tour's inline cInputPad::getNumButtons / getButtonValue (a value past NumButtons reads 0).
-static inline int cInputPad_getNumButtonsInline(cInputPad* pad)
-{
-    return pad->NumButtons;
-}
-
-static inline float cInputPad_getButtonValueInline(cInputPad* pad, int k)
-{
-    return k < pad->NumButtons ? pad->Buttons[k].Value : 0.0f;
-}
-
-
-struct cInputSync_2373B8 {
-    int sendlimit;                      // 0x00
-    int latency;                        // 0x04: ring size
-    int numsamples;                     // 0x08: copies per sample
-    int tick;                           // 0x0C
-    int numsyncedpads;                  // 0x10
-    cInputSync_SyncedPad syncedpads[1];     // 0x14
-};
-
-/**
- * Fills the synced pads' sample rings for this frame: reads remote samples from the network and samples the local pads.
- *
- * Does nothing until cGameComm_mGameComm's mState is 14 or more. A remote pad (no source pad) takes compressed samples
- * from cGameComm_readPacket while its ring has room, or, offline, neutral samples; each is decompressed (cInputSync_decompressinput)
- * and written numsamples times. A local pad, while under the send limit, samples its buttons every numsamples ticks,
- * sends them (cInputSync_sendClientInput), queues them, and recomputes the send limit from the connection's latency (cGameComm_getLatency)
- * divided by the frame time (SSXApp->TimerPeriod), at least 2 samples, capped at the ring size. cGame_update calls it.
- */
-extern "C" void cInputSync_preupdate(cInputSync* self)
-{
-    cInputSync_PadSample sample;
-    cInputSync_CompressedSample compsample;
-    if (GameComm()->mState < 14) {
-        return;
-    }
-    for (int i = 0; i < self->numsyncedpads; i++) {
-        cInputSync_SyncedPad* psp = &((&self->syncedpads[0]))[i];
-        cInputSync_SyncedPad& sp = *psp;
-        if (sp.sourcepad == 0) {
-            cGameComm* gc = GameComm();
-            int net = gc->mSyncInput != 0 && gc->mError == 0 && gc->mConnected != 0;
-            if (net) {
-                while (sp.writepos - sp.readpos < self->latency - (self->numsamples - 1) &&
-                       cGameComm_readPacket(GameComm(), 0, &compsample, sizeof(compsample))) {
-                    cInputSync_decompressinput(self, (&sample), (char*)&compsample);
-                    for (int j = 0; j < self->numsamples; j++) {
-                        (sp.samples)[sp.writepos % self->latency] = sample;
-                        sp.writepos++;
-                    }
-                }
-            } else {
-                MEM_fill(&compsample, 0, sizeof(compsample));
-                compsample.NumButtons = 24;
-                cInputSync_decompressinput(self, (&sample), (char*)&compsample);
-                while (sp.writepos - sp.readpos < self->latency - (self->numsamples - 1)) {
-                    for (int j = 0; j < self->numsamples; j++) {
-                        (sp.samples)[sp.writepos % self->latency] = sample;
-                        sp.writepos++;
-                    }
-                }
-            }
-        } else if (sp.writepos - sp.readpos < self->sendlimit - (self->numsamples - 1)) {
-            self->tick++;
-            if (self->tick % self->numsamples == 0) {
-                cInputSync_PadSample localsample;
-                localsample.NumButtons = cInputPad_getNumButtonsInline(sp.sourcepad);
-                for (int j = 0; j < localsample.NumButtons; j++) {
-                    localsample.Buttons[j] = cInputPad_getButtonValueInline(sp.sourcepad, j);
-                }
-                cInputSync_sendClientInput(self, (&localsample));
-                for (int j = 0; j < self->numsamples; j++) {
-                    (sp.samples)[sp.writepos % self->latency] = localsample;
-                    sp.writepos++;
-                }
-                int n = (int)(cGameComm_getLatency(GameComm()) / SSXApp->TimerPeriod);
-                if (!(1 < n)) {
-                    n = 2;
-                }
-                self->sendlimit = n * self->numsamples;
-                if (self->latency < self->sendlimit) {
-                    self->sendlimit = self->latency;
-                }
-            }
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/gamestate", cInputSync_postupdate__FPv);
-#ifdef SKIP_ASM
-/**
- * Input sync step after the game update: does nothing in this build.
- */
-void cInputSync::postupdate()
-{
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/gamestate", cInputSync_aiinputready);
-#ifdef SKIP_ASM
-/**
- * Tells whether every synced pad has a sample ready for the AI update.
- *
- * False while cGameComm_mGameComm's state is below 14, while it is unpausing (flag or timer), or when any pad's
- * read position equals its write position.
- *
- * @return true when input is ready
- */
-bool cInputSync::aiinputready()
-{
-    cGameComm* gameComm = cGameComm_mGameComm;
-    if (gameComm->mState < 14) {
-        return false;
-    }
-    int busy = gameComm->mUnPauseFlag != 0 || gameComm->mUnPauseTimer > 0;
-    if (busy) {
-        return false;
-    }
-    int i;
-    for (i = 0; i < numsyncedpads; i++) {
-        cInputSync_SyncedPad* slot = &((&syncedpads[0]))[i];
-        if (slot->readpos == slot->writepos) {
-            return false;
-        }
-    }
-    return true;
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/gamestate", cInputSync_aiupdate);
-#ifdef SKIP_ASM
-/**
- * Feeds the synced pads their next received input sample, once every player's input for the frame is there.
- *
- * Returns false while cGameComm_mGameComm's state is below 14 or cInputSync_aiinputready says inputs are not ready;
- * otherwise, for each synced pad, passes the current sample (cursor modulo the ring size) to cInputPad_update and
- * advances it.
- *
- * @return true when the pads were updated
- */
-bool cInputSync::aiupdate()
-{
-    if (cGameComm_mGameComm->mState < 14) {
-        return false;
-    }
-    if (!aiinputready()) {
-        return false;
-    }
-    int i;
-    for (i = 0; i < numsyncedpads; i++) {
-        cInputSync_SyncedPad* syncedPad = &((&syncedpads[0]))[i];
-        cInputSync_PadSample* inputSample = &(syncedPad->samples)[syncedPad->readpos % latency];
-        syncedPad->destinationpad->update(inputSample->NumButtons, &inputSample->Buttons[0]);
-        syncedPad->readpos++;
-    }
-    return true;
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/gamestate", cInputSync_sendClientInput);
-#ifdef SKIP_ASM
-extern "C" int cInputSync_compressinput(cInputSync* self, cInputSync_PadSample* src, cInputSync_CompressedSample* dst);
-
-/**
- * Sends one local pad sample: compresses it, decompresses it back into @p src, and posts it on the network when the
- * session is synced, error-free and connected.
- *
- * Uses cInputSync_compressinput and cInputSync_decompressinput, then cGameComm_writePacket(cGameComm_mGameComm, 0, buffer, length). Decompressing back
- * makes the local copy match what the peer receives.
- *
- * @param src  the pad sample (button count and values)
- */
-void cInputSync::sendClientInput(cInputSync_PadSample* src)
-{
-    char buf[32];
-    int len = compressinput(src, (cInputSync_CompressedSample*)buf);
-    decompressinput(src, buf);
-    cGameComm* gameComm = cGameComm_mGameComm;
-    int ok = gameComm->mSyncInput != 0 && gameComm->mError == 0 && gameComm->mConnected != 0;
-    if (ok) {
-        cGameComm_mGameComm->writePacket(0, buf, len);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/gamestate", cInputSync_compressinput);
-#ifdef SKIP_ASM
-/**
- * Compresses a pad sample: each button value times 255 becomes a byte, and only the non-zero bytes are kept, with a bit
- * mask.
- *
- * Writes the button count, three mask bytes (bit i set for a non-zero button i) and the kept bytes to @p dst.
- *
- * @param src  the pad sample (count, float values)
- * @param dst  the compressed sample
- * @return the compressed size in bytes (4 + the kept bytes)
- */
-int cInputSync::compressinput(cInputSync_PadSample* src, cInputSync_CompressedSample* dst)
-{
-    int i;
-    int j;
-    int n;
-    dst->NumButtons = src->NumButtons;
-    for (j = 0; j < 3; j++) {
-        dst->NonZeroBitBytes[j] = 0;
-    }
-    n = 0;
-    for (i = 0; i < src->NumButtons; i++) {
-        unsigned char quantized = (int)(src->Buttons[i] * 255.0f);
-        if (quantized != 0) {
-            dst->NonZeroBitBytes[i >> 3] |= 1 << (i & 7);
-            dst->NonZeroBytes[n++] = quantized;
-        }
-    }
-    return n + 4;
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/gamestate", cInputSync_decompressinput);
-#ifdef SKIP_ASM
-/**
- * Decompresses a pad sample: buttons whose mask bit is set take the next byte / 255, the others 0.
- *
- * Clears the 24 button values first.
- *
- * @param out  the pad sample written
- * @param buf  the compressed sample
- */
-void cInputSync::decompressinput(cInputSync_PadSample* out, char* buf)
-{
-    cInputSync_CompressedSample* in = (cInputSync_CompressedSample*)buf;
-    out->NumButtons = in->NumButtons;
-    MEM_fill(out->Buttons, 0, 0x60);
-    int k = 0;
-    int i;
-    for (i = 0; i < out->NumButtons; i++) {
-        if ((in->NonZeroBitBytes[i >> 3] >> (i & 7)) & 1) {
-            out->Buttons[i] = in->NonZeroBytes[k++] * (1.0f / 255.0f);
-        } else {
-            out->Buttons[i] = 0.0f;
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/gamestate", GMsrand);
-#ifdef SKIP_ASM
-/**
- * Seeds the shared game random generator GMrandom (kept in step between networked players).
- *
- * @param seed  the seed
- */
-extern "C" void GMsrand(uint seed)
-{
-    cBxPseudoRng_Seed(GMrandom, seed);
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/gamestate", GMrand);
-#ifdef SKIP_ASM
-/**
- * Returns the next number from the shared game random generator GMrandom (cBxPseudoRng_NextInt).
- *
- * @return the next pseudo-random number
- */
-extern "C" uint GMrand(void)
-{
-    return cBxPseudoRng_NextInt(GMrandom);
-}
-#endif
-
