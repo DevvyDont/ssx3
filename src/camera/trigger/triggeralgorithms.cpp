@@ -281,7 +281,6 @@ void cTriggerAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/trigger/triggeralgorithms", cTriggerAlgorithm_getPose);
 #ifdef SKIP_ASM
-extern "C" tPose tPose_tPose(t4Matrix* m);
 
 /**
  * Returns a trigger camera's pose: Position turned by Pitch and Heading.
@@ -299,7 +298,7 @@ tPose cTriggerAlgorithm::getPose()
     poseMtx.translate(Position);
     poseMtx.rotate(t4vect_YAxis, -Pitch);
     poseMtx.rotate(t4vect_ZAxis, Heading);
-    return tPose_tPose(&poseMtx);
+    return tPose(poseMtx);
 }
 #endif
 

@@ -178,7 +178,6 @@ void cScriptManualAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/script/scriptalgorithms", cScriptManualAlgorithm_getPose);
 #ifdef SKIP_ASM
-extern "C" tPose tPose_tPose_9828(t4Matrix* m) __asm__("tPose_tPose");
 
 static inline void RotAxis_9828(t4Matrix* m, const t4Vector& axis, float angle)
 {
@@ -235,7 +234,7 @@ tPose cScriptManualAlgorithm::getPose()
     RotAxis_9828(&mat, t4vect_XAxis, Roll + Jitterer.getRollJitter());
     RotAxis_9828(&mat, t4vect_YAxis, -Pitch);
     RotAxis_9828(&mat, t4vect_ZAxis, Heading);
-    return tPose_tPose_9828(&mat);
+    return tPose(mat);
 }
 #endif
 
@@ -337,7 +336,6 @@ void cScriptPointAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/script/scriptalgorithms", cScriptPointAlgorithm_getPose);
 #ifdef SKIP_ASM
-extern "C" tPose tPose_tPose_9F88(t4Matrix* m) __asm__("tPose_tPose");
 
 static inline void RotAxis_9F88(t4Matrix* m, const t4Vector& axis, float angle)
 {
@@ -394,7 +392,7 @@ tPose cScriptPointAlgorithm::getPose()
     RotAxis_9F88(&mat, t4vect_XAxis, Roll + Jitterer.getRollJitter());
     RotAxis_9F88(&mat, t4vect_YAxis, -Pitch);
     RotAxis_9F88(&mat, t4vect_ZAxis, Heading);
-    return tPose_tPose_9F88(&mat);
+    return tPose(mat);
 }
 #endif
 
@@ -532,7 +530,6 @@ void cScriptTargetAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/script/scriptalgorithms", cScriptTargetAlgorithm_getPose);
 #ifdef SKIP_ASM
-extern "C" tPose tPose_tPose_A868(t4Matrix* m) __asm__("tPose_tPose");
 
 static inline void RotAxis_A868(t4Matrix* m, const t4Vector& axis, float angle)
 {
@@ -589,7 +586,7 @@ tPose cScriptTargetAlgorithm::getPose()
     RotAxis_A868(&mat, t4vect_XAxis, Roll + Jitterer.getRollJitter());
     RotAxis_A868(&mat, t4vect_YAxis, -Pitch);
     RotAxis_A868(&mat, t4vect_ZAxis, Heading);
-    return tPose_tPose_A868(&mat);
+    return tPose(mat);
 }
 #endif
 
@@ -826,7 +823,6 @@ struct sM_B7B8 {
 } __attribute__((aligned(16)));
 
 extern sM_B7B8 t4mat_Identity_B7B8 __asm__("t4mat_Identity");
-extern "C" tPose tPose_tPose_B7B8(sM_B7B8* m) __asm__("tPose_tPose");
 
 // PORT: PS2-only VU0 inline asm (64-byte matrix copy).
 static inline void vu0CopyMtx_B7B8(sM_B7B8* dst, const sM_B7B8* src)
@@ -906,6 +902,6 @@ tPose cScriptRelativeAlgorithm::getPose()
     RotAxis_B7B8(&mat, t4vect_XAxis, Roll + Jitterer.getRollJitter());
     RotAxis_B7B8(&mat, t4vect_YAxis, -Pitch);
     RotAxis_B7B8(&mat, t4vect_ZAxis, Heading);
-    return tPose_tPose_B7B8(&mat);
+    return tPose((const t4Matrix&)mat);
 }
 #endif

@@ -67,8 +67,6 @@ extern "C" void cRollerModifier_updateMOI(cRollerModifier* self);
 extern "C" void* cRollerModifier_Collision_DA70(void* self, void* a1, void* a2) __asm__("cRollerModifier_Collision");
 
 
-extern "C" tPose tPose_tPose(void* m);
-
 static inline void SetBits_DA70(unsigned int* w, unsigned int mask, unsigned int bits)
 {
     *w = (*w & mask) | bits;
@@ -118,7 +116,7 @@ extern "C" char* cRollerModifier_cRollerModifier(cRollerModifier* self, tAddRoll
     self->InvBodyMOI.m[6] *= 0.5f;
     self->InvBodyMOI.m[7] *= 0.5f;
     self->InvBodyMOI.m[8] *= 0.5f;
-    tPose x = tPose_tPose(&self->m_pInstance->m_fmTransform);
+    tPose x((const t4Matrix&)self->m_pInstance->m_fmTransform);
     {
         t4Vector rotated;
         QuatRotateOut(rotated, x.Q, self->COMOffset);
@@ -183,7 +181,7 @@ cRollerModifier::cRollerModifier(tAddRollerData* rdata, tIntersectInfo* ii, tCol
     InvBodyMOI.m[6] *= 0.5f;
     InvBodyMOI.m[7] *= 0.5f;
     InvBodyMOI.m[8] *= 0.5f;
-    tPose x = tPose_tPose(&m_pInstance->m_fmTransform);
+    tPose x((const t4Matrix&)m_pInstance->m_fmTransform);
     {
         t4Vector rotated;
         QuatRotateOut(rotated, x.Q, COMOffset);

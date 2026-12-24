@@ -579,13 +579,6 @@ struct sImDef {
     int RootMesh;         // 0x38
 };
 
-struct sImPair {
-    sImV4 pos;
-    sImV4 rot;
-};
-
-extern "C" sImPair tPose_tPose(sImMtx* m);
-
 // The node as ctor1 builds it; member names cMeshAnimNode's (object/meshanimnode.h, [O]).
 struct sImInst {
     char pad_0x00[0xC];
@@ -685,9 +678,9 @@ extern "C" sImInst* cMeshAnimNode_cMeshAnimNode1(sImInst* self, void* bucket, vo
         }
     }
     for (int i = 0; i < skel->count; i++) {
-        sImPair bonePose = tPose_tPose(&mats[i]);
-        self->Qrot[i] = bonePose.rot;
-        self->Pos[i] = bonePose.pos;
+        tPose bonePose((const t4Matrix&)mats[i]);
+        self->Qrot[i] = (const sImV4&)bonePose.Q;
+        self->Pos[i] = (const sImV4&)bonePose.P;
     }
     if (owner != 0) {
         sImVEntryI* vt = (sImVEntryI*)owner->vt;
@@ -718,9 +711,6 @@ struct tMakeMeshAnimData {
     sImRef RootInstId;    // 0x34
     int RootMesh;         // 0x38
 };
-
-// tPose_tPose (bx/math3d) under its real result type: a matrix's position and rotation.
-extern "C++" tPose tPoseFromMatrix(const sImMtx* mat) __asm__("tPose_tPose");
 
 /**
  * Constructs a mesh-anim (break-apart) node: the instance's meshes fly off from where they are.
@@ -783,7 +773,7 @@ cMeshAnimNode::cMeshAnimNode(int bucket, tInstanceRecord* record, tMakeMeshAnimD
         }
     }
     for (int i = 0; i < model->m_iNumMeshes; i++) {
-        tPose meshPose = tPoseFromMatrix(&mats[i]);
+        tPose meshPose((const t4Matrix&)mats[i]);
         Qrot[i] = meshPose.Q;
         Pos[i] = meshPose.P;
     }

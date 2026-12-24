@@ -197,32 +197,16 @@ extern "C" void t4mat_invert(void* mat)
 INCLUDE_ASM("bx/math3d", tPose_tPose);
 #ifdef SKIP_ASM
 // tQuaternion_tQuaternion (below) fills the quaternion it is given and returns it.
-extern "C" tQuaternion* tQuaternion_fromMatrix(tQuaternion* quat, t4Matrix* mat) __asm__("tQuaternion_tQuaternion");
+extern "C" tQuaternion* tQuaternion_fromMatrix(tQuaternion* quat, const t4Matrix* mat)
+    __asm__("tQuaternion_tQuaternion");
 
-// A pose split from a rigid transform matrix: its translation row and its rotation quaternion (EA's tPose
-// constructor from a matrix, which retail's tPose_tPose is). Returning one constructs it in the caller's result.
-struct tPoseFromMatrix : tPose {
-    tPoseFromMatrix(t4Matrix* mat)
-    {
-        P = t4Vector(mat->row[3].x, mat->row[3].y, mat->row[3].z, mat->row[3].w);
-        tQuaternion quat;
-        tQuaternion_fromMatrix(&quat, mat);
-        Q = quat;
-    }
-};
-
-/**
- * Splits a rigid transform matrix into a pose: its translation row and its rotation quaternion.
- *
- * Copies row 3 (x, y, z, w) to the pose's position P and stores the quaternion of the matrix's rotation
- * (tQuaternion_tQuaternion) in Q.
- *
- * @param mat  the 4x4 transform matrix
- * @return the pose
- */
-extern "C" tPoseFromMatrix tPose_tPose(t4Matrix* mat)
+/** The pose of a rigid transform: its position and its rotation. */
+tPose::tPose(const t4Matrix& mat)
 {
-    return tPoseFromMatrix(mat);
+    P = t4Vector(mat.row[3].x, mat.row[3].y, mat.row[3].z, mat.row[3].w);
+    tQuaternion quat;
+    tQuaternion_fromMatrix(&quat, &mat);
+    Q = quat;
 }
 #endif
 
