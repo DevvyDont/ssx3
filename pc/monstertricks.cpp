@@ -47,7 +47,7 @@
 
 extern "C" unsigned long long HostMonotonicNs(void);                // host/plat/eekernel.c
 extern "C" int SPCH_GetBankLanguage(const char* name);              // sound/speechsys.cpp
-extern char* D_0043D320[];              // ai/ridermetrix.cpp: the monster tricks' names (gGenTrickName's last piece)
+extern char* gStrTrickNameMonster[];              // ai/ridermetrix.cpp: the monster tricks' names (gGenTrickName's last piece)
 extern char str_pct_spct_spct_s_dat[];  // "%s%s%s.dat": cSpeechInstance_PlayEvent's file name
 extern char str_data_b[];               // "data/"
 
@@ -220,7 +220,7 @@ bool PlayOwn()
     return true;
 }
 
-/** True when @p text is a monster trick's name (one of D_0043D320's, trailing spaces aside). */
+/** True when @p text is a monster trick's name (one of gStrTrickNameMonster's, trailing spaces aside). */
 bool MonsterName(const char* text)
 {
     if (!text || !text[0])
@@ -228,8 +228,8 @@ bool MonsterName(const char* text)
     size_t n = strlen(text);
     while (n && text[n - 1] == ' ')
         n--;
-    for (int k = 1; k < kMonsters && D_0043D320[k]; k++) {
-        const char* name = D_0043D320[k];
+    for (int k = 1; k < kMonsters && gStrTrickNameMonster[k]; k++) {
+        const char* name = gStrTrickNameMonster[k];
         size_t m = strlen(name);
         while (m && name[m - 1] == ' ')
             m--;

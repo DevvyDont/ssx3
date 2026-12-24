@@ -310,7 +310,7 @@ extern char* gStrTrickNameRail[];
 extern char* gStrTrickNameRailspin[];
 extern char* gStrTrickNameSpin[];
 extern char* gStrTrickNameTakeoff[];
-extern int gGrabNameTable[];
+extern int gStrTrickNameGrab[];
 extern signed char gGenIntStr_gQuickBuf[];
 extern tHoldBonusDB kBigAirBonusDB[];
 extern tHoldBonusDB kLongGrabBonusDB[];

@@ -385,7 +385,7 @@ extern "C" void cRider_verifyRailslideModeDEBUG(void) {
 INCLUDE_ASM("ai/ridermetrix", gGetGrabName);
 #ifdef SKIP_ASM
 /**
- * Returns a grab's name text: entry @p grabIndex of the table gGrabNameTable ("", "Combo Grab ", "", "Indy ", "Method ", ...),
+ * Returns a grab's name text: entry @p grabIndex of the table gStrTrickNameGrab ("", "Combo Grab ", "", "Indy ", "Method ", ...),
  * the table gGenTrickName builds trick names from.
  *
  * cFEStateUberTrick_onWidgetEvent and cFEStateUberTrick_updateTrickMenu use it.
@@ -394,7 +394,7 @@ INCLUDE_ASM("ai/ridermetrix", gGetGrabName);
  * @return the name (as an int)
  */
 extern "C" int gGetGrabName(int grabIndex) {
-    return gGrabNameTable[grabIndex];
+    return gStrTrickNameGrab[grabIndex];
 }
 #endif
 
@@ -423,16 +423,16 @@ struct sTrickDesc {
     unsigned int f59 : 5;
 };
 
-extern char* D_0043CFB0[];
-extern char* D_0043CFC8[];
-extern char* D_0043CFE0[];
-extern char* D_0043D0C0[];
-extern char* D_004A0FF0[2];
-extern char* D_0043D2B8[];
-extern char* D_0043D2D0[];
-extern char* D_0043D2E0[];
-extern char* D_0043D100[];
-extern char* D_0043D320[];
+extern char* gStrTrickNameReps[];
+extern char* gStrTrickNameFlip[];
+extern char* gStrTrickNameSpecial[];
+extern char* gStrTrickNamePostspin[];
+extern char* gStrTrickNameTolate[2];
+extern char* gStrTrickNameUberGrind[];
+extern char* gStrTrickNameHandplant[];
+extern char* gStrTrickNamePress[];
+extern char* gStrTrickNameLand[];
+extern char* gStrTrickNameMonster[];
 
 /**
  * Builds a trick's display name by joining the name pieces its descriptor's fields select from the trick-name
@@ -456,29 +456,29 @@ extern "C" void gGenTrickName(char* out, const sTrickDesc* nameDef, int)
     while (*part) *out++ = *part++;
     part = gStrTrickNameSpin[nameDef->f12];
     while (*part) *out++ = *part++;
-    part = D_0043CFB0[nameDef->f16];
+    part = gStrTrickNameReps[nameDef->f16];
     while (*part) *out++ = *part++;
-    part = D_0043CFC8[nameDef->f19];
+    part = gStrTrickNameFlip[nameDef->f19];
     while (*part) *out++ = *part++;
-    part = D_0043CFE0[nameDef->f22];
+    part = gStrTrickNameSpecial[nameDef->f22];
     while (*part) *out++ = *part++;
-    part = D_0043D0C0[nameDef->f28];
+    part = gStrTrickNamePostspin[nameDef->f28];
     while (*part) *out++ = *part++;
-    part = ((char**)gGrabNameTable)[nameDef->f35];
+    part = ((char**)gStrTrickNameGrab)[nameDef->f35];
     while (*part) *out++ = *part++;
-    part = D_004A0FF0[nameDef->f42];
+    part = gStrTrickNameTolate[nameDef->f42];
     while (*part) *out++ = *part++;
-    part = ((char**)gGrabNameTable)[nameDef->f43];
+    part = ((char**)gStrTrickNameGrab)[nameDef->f43];
     while (*part) *out++ = *part++;
-    part = D_0043D2B8[nameDef->f32];
+    part = gStrTrickNameUberGrind[nameDef->f32];
     while (*part) *out++ = *part++;
-    part = D_0043D2D0[nameDef->f50];
+    part = gStrTrickNameHandplant[nameDef->f50];
     while (*part) *out++ = *part++;
-    part = D_0043D2E0[nameDef->f52];
+    part = gStrTrickNamePress[nameDef->f52];
     while (*part) *out++ = *part++;
-    part = D_0043D100[nameDef->f56];
+    part = gStrTrickNameLand[nameDef->f56];
     while (*part) *out++ = *part++;
-    part = D_0043D320[nameDef->f59];
+    part = gStrTrickNameMonster[nameDef->f59];
     while (*part) *out++ = *part++;
     *out = 0;
 }

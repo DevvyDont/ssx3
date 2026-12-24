@@ -7376,3 +7376,14 @@ ps2_addr	name	previous	source	evidence
 004FAC40	kLens6Colour	D_004FAC40	On Tour kLens6Colour	its static initializer copies the cfm_sav row of this name into it
 004FAC60	kLens7Colour	D_004FAC60	On Tour kLens7Colour	its static initializer copies the cfm_sav row of this name into it
 004FAC80	kLens8Colour	D_004FAC80	On Tour kLens8Colour	its static initializer copies the cfm_sav row of this name into it
+0043CFB0	gStrTrickNameReps	D_0043CFB0	ontour	On Tour's all_in_one_ai.cpp tables in the same order; the words (Double, Triple, ...); gGenTrickName's field
+0043CFC8	gStrTrickNameFlip	D_0043CFC8	ontour	the same (Front Flip, Back Flip, Rodeo, Misty)
+0043CFE0	gStrTrickNameSpecial	D_0043CFE0	ontour	the same; [55] as in On Tour
+0043D0C0	gStrTrickNamePostspin	D_0043D0C0	ontour	the same; [15] as in On Tour
+0043D100	gStrTrickNameLand	D_0043D100	ontour	the same (Air, To Fakie, To Rail, ...)
+004A0FF0	gStrTrickNameTolate	D_004A0FF0	ontour	the same; [2] as in On Tour
+0043D160	gStrTrickNameGrab	gGrabNameTable	ontour	the same; gGetGrabName returns its entries
+0043D2B8	gStrTrickNameUberGrind	D_0043D2B8	ontour	the same; four grinds
+0043D2D0	gStrTrickNameHandplant	D_0043D2D0	ontour	the same; [3] as in On Tour
+0043D2E0	gStrTrickNamePress	D_0043D2E0	ontour	the same
+0043D320	gStrTrickNameMonster	D_0043D320	ontour	the same; [25] as in On Tour

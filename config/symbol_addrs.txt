@@ -20971,7 +20971,7 @@ memclass = 0x004D2438;
 vu0_programChainA = 0x0043BD00;
 vu0_programChainB = 0x0043CCA0;
 crt_ehFrameTable = 0x0043CE00;
-gGrabNameTable = 0x0043D160;
+gStrTrickNameGrab = 0x0043D160;
 cBELibrary_cashPrizeTable = 0x004405A0;
 cFEStateCharSelect_characterOrder = 0x00440F68;
 cFEStateRuleSelect_ruleHelpTextIDs = 0x00441058;
@@ -24492,3 +24492,15 @@ cfm_sav_FE_HUD_Trick_kTrickColourLevel4_world = 0x005093C0;
 cfm_sav_FE_HUD_Trick_kTrickColourLevel5_world = 0x005093D0;
 cfm_sav_FE_HUD_Trick_kTrickMultAnimColour_world = 0x005093E0;
 cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverFillColour_world = 0x005093F0;
+
+// Global names, round h5 (source and evidence of each in docs/ontour_globals.tsv)
+gStrTrickNameReps = 0x0043CFB0;
+gStrTrickNameFlip = 0x0043CFC8;
+gStrTrickNameSpecial = 0x0043CFE0;
+gStrTrickNamePostspin = 0x0043D0C0;
+gStrTrickNameLand = 0x0043D100;
+gStrTrickNameUberGrind = 0x0043D2B8;
+gStrTrickNameHandplant = 0x0043D2D0;
+gStrTrickNamePress = 0x0043D2E0;
+gStrTrickNameMonster = 0x0043D320;
+gStrTrickNameTolate = 0x004A0FF0;
