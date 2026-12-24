@@ -1,21 +1,408 @@
+#include "vtable.h"
 #include "common.h"
 #include "vu0.h"
-#include "ai/rider.h"
-#include "world/instancerecord.h"
+#include "object/flagnode.h"
 #include "object/movenode.h"
-#include "pc_hook.h"
+#include "ai/rider.h"
 #include "object/animframe.h"
+#include "render/ps2gridmesh.h"
+#include "world/instancerecord.h"
 #include "world/worldrecords.h"
-#include "vtable.h"
 #include "bx/appman.h"
-#include "bx/math3d.h"
+#include "object/flagset.h"
 #include "object/animnode.h"
-#include "object/floatingnode.h"
+#include "object/fencenode.h"
+#include "bx/math3d.h"
 #include "replay/bxreplayframe.h"
-#include "units.h"
+#include "object/instancenode.h"
+#include "render/ps2graphicsman.h"
+#include "placementnew.h"
 #include "bx/mathconst.h"
+#include "bx/memnew.h"
 #include "bx/memory.h"
+#include "visualfx/visualeffectsman.h"
+#include "pc_hook.h"
+#include "object/floatingnode.h"
+#include "units.h"
 #include "bx/ps2main.h"
+
+#ifdef SKIP_ASM
+void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
+#endif
+
+//100%
+INCLUDE_ASM("object/animnode", cAnimNode_cAnimNode);
+#ifdef SKIP_ASM
+struct sFlagOwner_E348;
+// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
+
+// t4Matrix with EA's empty constructor: the array new keeps only its element loop.
+struct tAnimMat : t4Matrix {
+    tAnimMat() {}
+};
+
+/**
+ * Constructs the animation-node base of an animated object for a placed instance.
+ *
+ * Builds the cMoveNode part (at +0x14), then allocates one 64-byte matrix per mesh of the instance's model into
+ * AnimMats ("AnimMats") and builds the mesh cache (setAnimMeshCache). The animation state starts at the first frame's
+ * start time (cAnimFrame_getStartTime of AnimFrames, else 0) in CurrTime and CacheTime, with no frame event (1e10)
+ * and the mesh velocities stale. When forceVisible is set or the record flags have bit 0, the record flags get bit 0x4
+ * and lose bit 0x2. Ends with cacheFrame.
+ *
+ * @param bucket  update bucket
+ * @param type  node type
+ * @param pInstance  instance record to animate
+ * @param forceVisible  force the instance visible
+ */
+cAnimNode::cAnimNode(int bucket, tObjNodeType type, tInstanceRecord* pInstance, bool forceVisible)
+    : cMoveNode(bucket, type, pInstance)
+{
+    cMoveNode* node = this;
+    t4Matrix** slot = &AnimMats;
+    *slot = new ("AnimMats", 0x20000000, 0) tAnimMat[node->Instance->m_Model->m_iNumMeshes];
+    setAnimMeshCache();
+    float startTime = 0.0f;
+    if (AnimFrames != 0) {
+        startTime = AnimFrames->getStartTime();
+    }
+    CurrTime = startTime;
+    FrameStart = 1.0e10f;
+    CacheTime = startTime;
+    MeshVelocityDirty = 1;
+    FrameEnd = 1.0e10f;
+    cMoveNode* sub = this;
+    if (forceVisible || ((unsigned int)sub->Instance->m_iFlags & 1)) {
+        tInstanceRecord* n = sub->Instance;
+        n->m_iFlags = ((unsigned int)n->m_iFlags & ~2u) | 4;
+    }
+    cAnimNode::cacheFrame();
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/animnode", cAnimNode_cAnimNode1);
+#ifdef SKIP_ASM
+/**
+ * Constructs the animation-node base of an animated object from a replay frame.
+ *
+ * Runs the cMoveNode replay constructor, allocates AnimMats like the placed-instance constructor, builds the mesh
+ * cache, reads the 20-byte cAnimNodeState and one more 4-byte word that it discards, then cacheFrame.
+ *
+ * @param bucket  update bucket
+ * @param data  replay stream to read from
+ */
+cAnimNode::cAnimNode(int bucket, cBxReplayFrame* data) : cMoveNode(bucket, data)
+{
+    int skippedWord;
+    cMoveNode* node = this;
+    t4Matrix** slot = &AnimMats;
+    // The element type has an empty constructor (tAnimMat, cAnimNode_cAnimNode); the array new keeps its loop.
+    *slot = new ("AnimMats", 0x20000000, 0) tAnimMat[node->Instance->m_Model->m_iNumMeshes];
+    setAnimMeshCache();
+    data->read((char*)static_cast<cAnimNodeState*>(this), sizeof(cAnimNodeState));
+    data->read((char*)&skippedWord, 4);
+    cAnimNode::cacheFrame();
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/animnode", _$_9cAnimNode);
+#ifdef SKIP_ASM
+/**
+ * Destroys the animation-node base of an animated object.
+ *
+ * Frees AnimMats, runs each AnimFrames element's destructor (in reverse) and frees the array, and frees MeshVelocity;
+ * the cMoveNode part does the rest, and the node frees itself when asked.
+ */
+cAnimNode::~cAnimNode()
+{
+    if (AnimMats != 0) {
+        cMemMan_free(AnimMats);
+    }
+    delete[] AnimFrames;
+    if (MeshVelocity != 0) {
+        cMemMan_free(MeshVelocity);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/animnode", cAnimNode_updateRootTransform);
+#ifdef SKIP_ASM
+/**
+ * Rebuilds the animation matrices after the node's root transform changed.
+ *
+ * Calls virtual slot 52 (cAnimNode_cacheFrame, cache the frame) first, then makeAnimMats (slot 33,
+ * cAnimNode_makeAnimMats) on the root transform from slot 24 (cMoveNode_getRootTransform) into AnimMats (+0x44),
+ * and clears RootTransformDirty (bit 0 of the cMoveNode part's Flags, +0x26). Overrides
+ * cMoveNode_updateRootTransform (vtable slot 51).
+ */
+void cAnimNode::updateRootTransform()
+{
+    cacheFrame();
+    makeAnimMats(getRootTransform(), AnimMats);
+    Flags &= ~1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/animnode", cAnimNode_makeAnimMats);
+#ifdef SKIP_ASM
+struct sFsMat44_DD18 {
+    float m[4][4];
+} __attribute__((aligned(16)));
+
+// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
+static inline void vu0MulMatFS(sFsMat44_DD18* d, const sFsMat44_DD18* a, const sFsMat44_DD18* b)
+{
+#if EE_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf4, 0x0(%1)\n"
+        "lqc2      $vf5, 0x10(%1)\n"
+        "lqc2      $vf6, 0x20(%1)\n"
+        "lqc2      $vf7, 0x30(%1)\n"
+        "lqc2      $vf8, 0x0(%2)\n"
+        "lqc2      $vf9, 0x10(%2)\n"
+        "lqc2      $vf10, 0x20(%2)\n"
+        "lqc2      $vf11, 0x30(%2)\n"
+        "vmulax.xyzw ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
+        "vmulax.xyzw ACC, $vf4, $vf9x\n"
+        "vmadday.xyzw ACC, $vf5, $vf9y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
+        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
+        "vmulax.xyzw ACC, $vf4, $vf10x\n"
+        "vmadday.xyzw ACC, $vf5, $vf10y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
+        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
+        "vmulax.xyzw ACC, $vf4, $vf11x\n"
+        "vmadday.xyzw ACC, $vf5, $vf11y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
+        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
+        "sqc2      $vf12, 0x0(%0)\n"
+        "sqc2      $vf13, 0x10(%0)\n"
+        "sqc2      $vf14, 0x20(%0)\n"
+        "sqc2      $vf15, 0x30(%0)\n"
+        :
+        : "r"(d), "r"(a), "r"(b)
+        : "memory");
+#else
+    sFsMat44_DD18 result;
+    for (int i = 0; i < 4; i++) {
+        result.m[i][0] = a->m[0][0] * b->m[i][0] + a->m[1][0] * b->m[i][1] + a->m[2][0] * b->m[i][2]
+            + a->m[3][0] * b->m[i][3];
+        result.m[i][1] = a->m[0][1] * b->m[i][0] + a->m[1][1] * b->m[i][1] + a->m[2][1] * b->m[i][2]
+            + a->m[3][1] * b->m[i][3];
+        result.m[i][2] = a->m[0][2] * b->m[i][0] + a->m[1][2] * b->m[i][1] + a->m[2][2] * b->m[i][2]
+            + a->m[3][2] * b->m[i][3];
+        result.m[i][3] = a->m[0][3] * b->m[i][0] + a->m[1][3] * b->m[i][1] + a->m[2][3] * b->m[i][2]
+            + a->m[3][3] * b->m[i][3];
+    }
+    *d = result;
+#endif /* EE_INLINE_ASM */
+}
+
+// PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
+static inline void vu0CopyMatFS(sFsMat44_DD18* d, const sFsMat44_DD18* s)
+{
+#if EE_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf1, 0x0(%1)\n"
+        "lqc2      $vf2, 0x10(%1)\n"
+        "lqc2      $vf3, 0x20(%1)\n"
+        "lqc2      $vf4, 0x30(%1)\n"
+        "sqc2      $vf1, 0x0(%0)\n"
+        "sqc2      $vf2, 0x10(%0)\n"
+        "sqc2      $vf3, 0x20(%0)\n"
+        "sqc2      $vf4, 0x30(%0)\n"
+        :
+        : "r"(d), "r"(s)
+        : "memory");
+#else
+    *d = *s;
+#endif /* EE_INLINE_ASM */
+}
+
+struct sFsV4_DD18 {
+    float v[4];
+    sFsV4_DD18() {}
+    sFsV4_DD18(const float& x, const float& y, const float& z, const float& w)
+    {
+        v[0] = x;
+        v[1] = y;
+        v[2] = z;
+        v[3] = w;
+    }
+} __attribute__((aligned(16)));
+
+static inline sFsV4_DD18 operator*(const sFsV4_DD18& a, const sFsV4_DD18& b)
+{
+    return sFsV4_DD18(a.v[0] * b.v[0], a.v[1] * b.v[1], a.v[2] * b.v[2], a.v[3] * b.v[3]);
+}
+
+struct sFsMtx_DD18 {
+    float m[4][4];
+    sFsMtx_DD18() {}
+    sFsMtx_DD18(const sFsMtx_DD18& o) { vu0CopyMatFS((sFsMat44_DD18*)this, (const sFsMat44_DD18*)&o); }
+    sFsV4_DD18 getRow(int i) const { return *(const sFsV4_DD18*)m[i]; }
+    sFsMtx_DD18& operator=(const sFsMtx_DD18& o)
+    {
+        vu0CopyMatFS((sFsMat44_DD18*)this, (const sFsMat44_DD18*)&o);
+        return *this;
+    }
+} __attribute__((aligned(16)));
+
+// parent * (local bone matrix with its translation scaled)
+static inline sFsMtx_DD18 mulScaledFS(const sFsMtx_DD18& parent, const sFsMtx_DD18& src, const sFsV4_DD18& s)
+{
+    sFsMtx_DD18 m;
+    *(sFsV4_DD18*)m.m[0] = src.getRow(0);
+    *(sFsV4_DD18*)m.m[1] = src.getRow(1);
+    *(sFsV4_DD18*)m.m[2] = src.getRow(2);
+    *(sFsV4_DD18*)m.m[3] = src.getRow(3) * s;
+    sFsMtx_DD18 r;
+    vu0MulMatFS((sFsMat44_DD18*)&r, (const sFsMat44_DD18*)&parent, (const sFsMat44_DD18*)&m);
+    return r;
+}
+
+struct sFsBone_DD18 {
+    int parent;             // 0x0
+    char pad_0x4[0x4];
+    int animated;           // 0x8: matrix comes from cAnimNode_getFrameMat
+    sFsMtx_DD18* mtx;       // 0xC
+};
+
+struct sFsSkel_DD18 {
+    char pad_0x0[0x4];
+    int count;              // 0x4
+    sFsBone_DD18* bones;    // 0x8
+};
+
+struct sFsModel_DD18 {
+    char pad_0x0[0x80];
+    sFsSkel_DD18* skel;     // 0x80
+    float scale;            // 0x84
+};
+
+/**
+ * Builds the world matrix of every bone of the node's model from the root or its parent bone.
+ *
+ * Animated bones take the current animation matrix (cAnimNode_getFrameMat), others their rest matrix; translations
+ * are
+ * scaled by the model's scale.
+ *
+ * @param vroot  the root transform (On Tour const t4Matrix* root)
+ * @param animMats  receives one matrix per bone
+ */
+// Builds the world matrix of every bone: root or parent * (bone matrix with its translation scaled).
+void cAnimNode::makeAnimMats(const t4Matrix* vroot, t4Matrix* animMats)
+{
+    sFsMtx_DD18* root = (sFsMtx_DD18*)vroot;
+    sFsMtx_DD18* out = (sFsMtx_DD18*)animMats;
+    sFsModel_DD18* model = (sFsModel_DD18*)Instance;
+    sFsSkel_DD18* skel = model->skel;
+    float modelScale = model->scale;
+    sFsBone_DD18* bone = skel->bones;
+    sFsV4_DD18 scale(modelScale, modelScale, modelScale, 1.0f);
+    int k = 0;
+    for (int i = 0; i < skel->count; i++, bone++) {
+        if (bone->animated) {
+            if (bone->parent != tMeshHeirarchyRecord::kNoParent) {
+                out[i] = mulScaledFS(out[bone->parent], *(sFsMtx_DD18*)getFrameMat(k++), scale);
+            } else {
+                out[i] = mulScaledFS(*root, *(sFsMtx_DD18*)getFrameMat(k++), scale);
+            }
+        } else {
+            if (bone->parent != tMeshHeirarchyRecord::kNoParent) {
+                out[i] = mulScaledFS(out[bone->parent], *bone->mtx, scale);
+            } else {
+                out[i] = mulScaledFS(*root, *bone->mtx, scale);
+            }
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/animnode", cAnimNode_getFrameMat);
+#ifdef SKIP_ASM
+/**
+ * Returns the frame matrix of one animated mesh, or the identity matrix when there are no anim frames.
+ *
+ * @param i  animated-mesh index
+ * @return AnimFrames[i] +0x90 (0xD0-byte frames at +0x48), or t4mat_Identity
+ */
+void* cAnimNode::getFrameMat(int i) const
+{
+    char* base = (char*)AnimFrames;
+    if (base == 0) {
+        return &t4mat_Identity;
+    }
+    return base + i * 208 + 0x90;
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/animnode", cAnimNode_cacheFrame);
+#ifdef SKIP_ASM
+struct sFlagOwner_E348 {
+    int field_0x0;
+    float time;                 // 0x4
+    char pad8[0x8];
+    int dirty;                  // 0x10
+    char pad14[0x2C];
+    int count;                  // 0x40
+    int field_0x44;
+    cMeshAnimFrame* items;      // 0x48
+};
+
+/**
+ * Brings every animated mesh's frame to the node's cache time and marks the mesh velocities stale.
+ *
+ * For each of NumAnimMeshes (+0x40) entries of AnimFrames (+0x48, 0xD0 bytes each) it calls the frame's virtual slot
+ * 2 with CacheTime (+0x4); then sets MeshVelocityDirty (+0x10) so cAnimNode_updateMeshVelocity recomputes the velocities on demand.
+ * Slot 52 of cAnimNode's vtable.
+ */
+void cAnimNode::cacheFrame()
+{
+    int i;
+    if (AnimFrames != 0) {
+        for (i = 0; i < NumAnimMeshes; i++) {
+#if RETAIL_VTABLES
+            // PORT: pointer arithmetic done in int (gives the target's offset-first addu).
+            cMeshAnimFrame* animFrame = (cMeshAnimFrame*)(i * 0xD0 + (int)AnimFrames);
+#else
+            cMeshAnimFrame* animFrame = &AnimFrames[i];
+#endif /* RETAIL_VTABLES */
+            animFrame->update(CacheTime);
+        }
+    }
+    MeshVelocityDirty = 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/animnode", cAnimNode_writeToReplayFrame);
+#ifdef SKIP_ASM
+/**
+ * Writes the animation-node base of an animated object to a replay frame.
+ *
+ * Writes the cMoveNode part, then the 20-byte cAnimNodeState and a 4-byte stack word that is never set (the replay
+ * constructor reads and drops it).
+ *
+ * @param data  replay stream to write to
+ */
+void cAnimNode::writeToReplayFrame(cBxReplayFrame* data)
+{
+    int dummy;
+    cMoveNode::writeToReplayFrame(data);
+    data->write((const char*)static_cast<cAnimNodeState*>(this), sizeof(cAnimNodeState));
+    data->write((const char*)&dummy, 4);
+}
+#endif
 
 //100%
 INCLUDE_ASM("object/animnode", cAnimNode_setAnimMeshCache);
@@ -410,115 +797,3 @@ int cAnimNode::frameUpdateEvent(float frame)
     return inRange;
 }
 #endif
-
-//100%
-INCLUDE_ASM("object/animnode", cFloatingNode_cFloatingNode);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-struct cFloatingNode;
-
-struct sAnimFrame_EC58 {
-    char data[0x40];
-    sAnimFrame_EC58() {}
-};
-
-
-/**
- * Constructs a floating node from a placed instance and its floating parameters.
- *
- * Runs the cMoveNode constructor cMoveNode_cMoveNode1 with node type 0xE, installs cFloatingNode_vtbl and copies the spring
- * constants from @p info: ZSpring (+0x4), ZDamp (+0x8), ASpring (+0xC), ADamp (+0x10), ForceScale (+0x14) and
- * TorqueScale (+0x18 scaled by 1e-6). Zeroes the tilt state (OX, WX, TX, OY, WY, TY), Vel, Force and Info, and sets Zo
- * and Z to the z of the instance's root translation (record + 0x40). Then calls cFloatingNode_initInfo, allocates
- * AnimMats ("FloatingMats", one 0x40-byte matrix per mesh of the instance's model), sets the RootTransformDirty bit in
- * Flags and, in the instance record's flags (+0x8), clears bit 1 and sets bit 2.
- *
- * The world script loader (src/seg/seg_1FBE38.cpp) calls it on a cMemMan_alloc(0x7C) block.
- *
- * @param bucket  the bucket the node is added to
- * @param instRecord  the instance record (tInstanceRecord) the node animates
- * @param info  the floating parameters (tMakeFloatingData): spring, damping and scale values at +0x4..+0x18
- */
-cFloatingNode::cFloatingNode(int bucket, tInstanceRecord* instRecord, tMakeFloatingData* info)
-    : cMoveNode(bucket, ATYPE_FLOATING, instRecord)
-{
-    ZSpring = info->LSpring;
-    ZDamp = info->LDamp;
-    ForceScale = info->ForceScale;
-    ASpring = info->ASpring;
-    ADamp = info->ADamp;
-    TorqueScale = info->TorqueScale * 1e-6f;
-    t4Vector rootPos = *(t4Vector*)&Instance->m_fmTransform.m[3][0];
-    *(int*)&OX = 0;
-    *(int*)&WX = 0;
-    *(int*)&TX = 0;
-    *(int*)&OY = 0;
-    *(int*)&WY = 0;
-    *(int*)&TY = 0;
-    *(int*)&Vel = 0;
-    *(int*)&Force = 0;
-    Info = 0;
-    Zo = rootPos.z;
-    Z = rootPos.z;
-    initInfo();
-    sAnimFrame_EC58** pf = (sAnimFrame_EC58**)(&AnimMats);
-    *pf = new ("FloatingMats", 0x20000000, 0) sAnimFrame_EC58[Instance->m_Model->m_iNumMeshes];
-    Flags |= 1;
-    tInstanceRecord* record = Instance;
-    record->m_iFlags = ((unsigned int)record->m_iFlags & 0xFFFFFFFD) | 4;
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/animnode", cFloatingNode_cFloatingNode1);
-#ifdef SKIP_ASM
-struct cFloatingNode;
-
-// Element type with an empty constructor; the array new leaves only its loop counters.
-struct sAnimFrame_ED88 {
-    char data[0x40];
-    sAnimFrame_ED88() {}
-};
-
-/**
- * Reconstructs a floating node from a replay frame.
- *
- * Runs the replay cMoveNode constructor (cMoveNode_cMoveNode), clears Info and installs cFloatingNode_vtbl. Reads a
- * 4-byte flag from @p stream (virtual slot 2, read) and calls cFloatingNode_initInfo when it is set, then reads the
- * 0x48-byte cFloatingNodeState into +0x2C. Allocates AnimMats ("FloatingMats", one 0x40-byte matrix per mesh of the
- * instance's model) and sets the RootTransformDirty bit in Flags.
- *
- * The replay loader calls it for node type 14 on a cMemMan_alloc(0x7C, "Floating") block.
- *
- * @param bucket  the bucket the node is added to
- * @param stream  the replay frame to read from
- */
-cFloatingNode::cFloatingNode(int bucket, cBxReplayFrame* stream) : cMoveNode(bucket, stream)
-{
-    int hasInfo;
-    Info = 0;
-    stream->read((char*)&hasInfo, 4);
-    if (hasInfo != 0) {
-        initInfo();
-    }
-    stream->read((char*)&ZSpring, 72);
-    sAnimFrame_ED88** pf = (sAnimFrame_ED88**)(&AnimMats);
-    *pf = new ("FloatingMats", 0x20000000, 0) sAnimFrame_ED88[Instance->m_Model->m_iNumMeshes];
-    Flags |= 1;
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/animnode", _$_13cFloatingNode);
-#ifdef SKIP_ASM
-/**
- * Destroys a floating node: restores its own overlap system (cFloatingNode::restoreOverlapSystem) and frees its
- * matrices (AnimMats, with operator delete); the cMoveNode part does the rest and frees it when asked.
- */
-cFloatingNode::~cFloatingNode()
-{
-    cFloatingNode::restoreOverlapSystem();
-    operator_delete((int*)AnimMats);
-}
-#endif
-

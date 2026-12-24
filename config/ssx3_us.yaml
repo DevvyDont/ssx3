@@ -446,47 +446,49 @@ segments:
       - [0x2319d8, cpp, intersect/overlaplist]
       - [0x235800, cpp, intersect/intersect]
       - [0x2410d8, cpp, intersect/all_in_one_intersect]
-      - [0x242388, cpp, intersect/worldsphtree_rest]
-
-      - [0x243d10, cpp, object/debouncenode]
-
-      - [0x2464e8, cpp, object/spline3d]
-
+      - [0x242388, cpp, object/boostnode]
+      - [0x242aa0, cpp, object/animobject]
+      - [0x2431a0, cpp, object/animteeternode]
+      - [0x243768, cpp, object/boostmodifier]
+      - [0x243c08, cpp, object/debouncenode]
+      - [0x244010, cpp, object/conveyornode]
+      - [0x244768, cpp, object/counternode]
+      - [0x244a68, cpp, object/crowdman3d]
+      - [0x246048, cpp, object/spline3d]
       - [0x246700, cpp, object/effectlink]
-
-      - [0x2476a0, cpp, object/flexbridgenode]
-
-      - [0x249b90, cpp, object/flexrailnode]
-
-      - [0x24c228, cpp, object/flagset]
-
-      - [0x24f448, cpp, object/animnode]
-
-      - [0x24feb8, cpp, object/floatingnode]
-
-      - [0x250b90, cpp, object/instancenode]
-
-      - [0x251750, cpp, object/deadfadenode]
-
-      - [0x252030, cpp, wscript/wscriptcompile]
-
-      - [0x252270, cpp, object/instanceman]
-
+      - [0x246798, cpp, object/effectmodifier]
+      - [0x247350, cpp, object/flexbridgenode]
+      - [0x248d90, cpp, object/flexrailnode]
+      - [0x24bc88, cpp, object/flagnode]
+      - [0x24d8e8, cpp, object/fencenode]
+      - [0x24e9b0, cpp, object/animnode]
+      - [0x24fc58, cpp, object/floatingnode]
+      - [0x250b00, cpp, object/instancenode]
+      - [0x252330, cpp, object/meshanimnode]
       - [0x253aa8, cpp, object/modifierblock]
-
-      - [0x254f00, cpp, object/spring]
-
-      - [0x255688, cpp, object/objnode]
-
-      - [0x2559e0, cpp, object/bucketman]
-
-      - [0x2562d8, cpp, object/movenode]
-
-      - [0x259020, cpp, object/multiparticle]
-
-      - [0x25a5d8, cpp, object/splinemodifier]
-
-      - [0x25d0e8, cpp, object/railmodifier]
+      - [0x254ac0, cpp, object/skybox]
+      - [0x254da8, cpp, object/spring]
+      - [0x255648, cpp, object/objnode]
+      - [0x256280, cpp, object/movenode]
+      - [0x257db0, cpp, object/objectnode]
+      - [0x257eb8, cpp, object/positionmodifier]
+      - [0x258038, cpp, object/parentmodifier]
+      - [0x2582e0, cpp, object/magnetmodifier]
+      - [0x258750, cpp, object/avasplinemodifier]
+      - [0x2588a8, cpp, object/particlenode]
+      - [0x2589c8, cpp, object/multiparticle]
+      - [0x259468, cpp, object/physicsmodifier]
+      - [0x2594f0, cpp, object/railmannode]
+      - [0x259c80, cpp, object/animcombonode]
+      - [0x25a228, cpp, object/animdeltanode]
+      - [0x25a460, cpp, object/splinemodifier]
+      - [0x25c670, cpp, object/railmodifier]
+      - [0x25dfe8, cpp, object/rigidbody]
+      - [0x25ea70, cpp, object/rollermodifier]
+      - [0x2600b8, cpp, object/texflipmodifier]
+      - [0x2606e8, cpp, object/uvscrollmodifier]
+      - [0x260dd0, cpp, object/all_in_one_object]
+      - [0x262e30, cpp, object/railmodifier_rest]
 
       - [0x268150, cpp, render/ps2graphicsman]
 

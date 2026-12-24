@@ -1,10 +1,104 @@
-#include "vtable.h"
+#include "world/wctag.h"
 #include "common.h"
+#include "vu0.h"
+#include "object/effectmodifier.h"
+#include "object/movenode.h"
+#include "replay/frameptr.h"
+#include "object/skybox.h"
+#include "object/flexbridgenode.h"
+#include "object/physicsmodifier.h"
+#include "replay/bxreplayframe.h"
+#include "object/transformmodifier.h"
+#include "placementnew.h"
+#include "object/rollermodifier.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "visualfx/visualeffectsman.h"
+#include "object/splinemodifier.h"
+#include "object/multisplinemodifier.h"
+#include "object/parentmodifier.h"
+#include "object/magnetmodifier.h"
+#include "object/avasplinemodifier.h"
+#include "object/boostmodifier.h"
 #include "eeasm.h"
 #include "bx/appman.h"
-#include "object/flexbridgenode.h"
-#include "object/objnode.h"
-#include "replay/bxreplayframe.h"
+
+//100%
+INCLUDE_ASM("object/spring", cSpring_cSpring__FPv);
+#ifdef SKIP_ASM
+/**
+ * Constructs a spring with no node array (Nodes, +0x24, = 0).
+ */
+cSpring::cSpring()
+{
+    Nodes = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/spring", _$_7cSpring);
+#ifdef SKIP_ASM
+/**
+ * Destroys a spring: frees its node array (+0x24, On Tour Nodes) when it has one, then frees the object when
+ * asked to.
+ */
+cSpring::~cSpring()
+{
+    void* nodes = Nodes;
+    if (nodes != 0) {
+        cMemMan_free(nodes);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/spring", cSpring_setupSpring);
+#ifdef SKIP_ASM
+/**
+ * Sets a spring up from its data and length: copies the parameters and lays the nodes out evenly.
+ *
+ * Copies the node count (data +0x1C, On Tour Width) to +0x0 and the parameters at data +0x0..+0x18 to +0x4..+0x1C;
+ * the one at data +0x14 is stored scaled by 1e-6. The spacing (+0x20) is @p len / (count - 1); then
+ * cSpring_setupNodes() builds the nodes. On Tour asserts Width <= kMaxSpringNodes; retail does not.
+ *
+ * @param sdata    the spring data (On Tour tSpringData* sdata)
+ * @param len  the spring's length (On Tour length)
+ */
+void cSpring::setupSpring(tSpringData* sdata, float len)
+{
+    cSpring* spring = (cSpring*)this;
+    int n = sdata->Width;
+    spring->Width = n;
+    spring->LSpring = sdata->LSpring;
+    spring->LDamp = sdata->LDamp;
+    spring->ASpring = sdata->ASpring;
+    spring->ADamp = sdata->ADamp;
+    spring->ForceScale = sdata->ForceScale;
+    spring->TorqueScale = sdata->TorqueScale * 0.000001f;
+    spring->Length = sdata->LengthScale;
+    spring->SegLen = len / (float)(n - 1);
+    setupNodes();
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/spring", cSpring_cSpring1);
+#ifdef SKIP_ASM
+/**
+ * Constructs a spring from a replay frame.
+ *
+ * Reads the 36-byte spring header (Width first) through the stream's read slot (vtable entry 2), allocates the
+ * nodes (setupNodes) and reads Width * 80 bytes into Nodes (+0x24).
+ *
+ * @param stream  replay stream to read from
+ */
+cSpring::cSpring(cBxReplayFrame* stream)
+{
+    stream->read((char*)this, 36);
+    setupNodes();
+    stream->read((char*)Nodes, Width * 80);
+}
+#endif
 
 //100%
 INCLUDE_ASM("object/spring", cSpring_setupNodes);
@@ -331,25 +425,3 @@ void cSpring::writeToReplayFrame(cBxReplayFrame* stream)
     stream->write((const char*)Nodes, *(int*)this * 80);
 }
 #endif
-
-//100%
-INCLUDE_ASM("object/spring", cObjNode_cObjNode1);
-#ifdef SKIP_ASM
-extern "C" void cBucketMan_add(void* mgr, void* node, int bucket);
-extern char gBucketMan;
-
-
-/**
- * Constructs an object node and adds it to a render bucket.
- *
- * Stores cObjNode's vtable and calls cBucketMan_add(&gBucketMan, self, param2), which appends the node to one
- * of that bucket's two lists depending on the bucket's flags.
- *
- * @param bucket  bucket index (callers pass 3, 4, 6 and others)
- */
-cObjNode::cObjNode(int bucket)
-{
-    cBucketMan_add(&gBucketMan, this, bucket);
-}
-#endif
-

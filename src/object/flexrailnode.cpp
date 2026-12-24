@@ -1,26 +1,581 @@
-#include "vtable.h"
 #include "common.h"
+#include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
-#include "ai/rider.h"
+#include "world/worldrecords.h"
+#include "world/worldcache.h"
+#include "render/ps2gridmesh.h"
 #include "world/instancerecord.h"
+#include "ai/rider.h"
+#include "bx/math3d.h"
+#include "world/worldview.h"
+#include "object/flexbridgenode.h"
+#include "object/flexrailnode.h"
+#include "render/simpletube.h"
+#include "render/ps2graphicsman.h"
+#include "world/world.h"
+#include "replay/bxreplayframe.h"
+#include "object/instancenode.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "util/objectinterface.h"
 #include "intersect/bxnash.h"
 #include "object/railspacenode.h"
 #include "bx/appman.h"
-#include "bx/math3d.h"
 #include "object/flagset.h"
 #include "object/flagnode.h"
 #include "object/springrailnode.h"
 #include "object/floatrailnode.h"
-#include "object/flexrailnode.h"
-#include "replay/bxreplayframe.h"
-#include "world/world.h"
-#include "world/worldcache.h" /* tResourceID */
-#include "world/worldrecords.h" /* tModelRecord */
-#include "bx/mathconst.h"
-#include "bx/memnew.h"
-#include "bx/memory.h"
-#include "libc.h"
-#include "util/objectinterface.h"
+
+#ifdef SKIP_ASM
+extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox* box, tBoundBox* old);
+void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
+// t4Vector with the constructors the original's vector class has (the hit position's scale is built in place).
+struct t4VectorCtor : public t4Vector {
+    t4VectorCtor() {}
+    // t4vect::x()/y()/z()/w() in On Tour (component accessors returning a reference).
+    float& X() { return x; }
+    float& Y() { return y; }
+    float& Z() { return z; }
+    float& W() { return w; }
+    t4VectorCtor(float ax, float ay, float az, float aw)
+    {
+        x = ax;
+        y = ay;
+        z = az;
+        w = aw;
+    }
+};
+#endif
+
+//100%
+INCLUDE_ASM("object/flexrailnode", cFlexRailNode_cFlexRailNode);
+#ifdef SKIP_ASM
+// EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
+// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
+
+// A segment matrix with an empty constructor: retail's new[] of the segments has one (with a plain t4Matrix array the
+// constructors get a smaller frame).
+struct tFlexNodeMat : public t4Matrix {
+    tFlexNodeMat() {}
+};
+
+
+/**
+ * Constructs the flex-rail base of a float or spring rail (bucket 1) for a placed rail instance.
+ *
+ * Runs the record constructor cInstanceNode_cInstanceNode1, installs the flex-rail vtable cFlexRailNode_vtbl, sets RailFlags (+0x24) from def
+ * +0x44 and NumNodes (+0x20) to the number of the 8 instance ids (def +0x4..+0x20) that are not -1. Allocates NumNodes
+ * - 1 segment matrices ("FlexNodeMats", +0x50) and a "Tube" cSimpleTube (+0x58) with NumNodes * 8 - 9 segments.
+ *
+ * @param nodeType  node type (20 float rail, 21 spring rail)
+ * @param instRecord  rail instance record
+ * @param def  rail make-data
+ */
+cFlexRailNode::cFlexRailNode(tObjNodeType nodeType, tInstanceRecord* instRecord, tMakeFlexRailData* def)
+    : cInstanceNode(1, nodeType, instRecord)
+{
+    int len = def->Flags;
+    NumNodes = 0;
+    RailFlags = len;
+    for (int i = 0; i < 8; i++) {
+        if ((&def->InstId1)[i] != tResourceID::kInvalidRID) {
+            NumNodes += 1;
+        }
+    }
+    t4Matrix** segs = &Mats;
+    *segs = new ("FlexNodeMats", 0x20000000, 0) tFlexNodeMat[NumNodes - 1];
+    Tube = new ("Tube", 0x20000000, 0) cSimpleTube(NumNodes * 8 - 9);
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/flexrailnode", cFlexRailNode_cFlexRailNode1);
+#ifdef SKIP_ASM
+/**
+ * Constructs the flex-rail base of a float or spring rail from a replay frame.
+ *
+ * Runs the replay constructor cInstanceNode_cInstanceNode, installs cFlexRailNode_vtbl, reads the 0x30-byte rail state at +0x20
+ * (NumNodes, RailFlags, BoundBox) through the stream's read slot (vtable entry 2) and allocates Mats and Tube as
+ * cFlexRailNode_cFlexRailNode does.
+ *
+ * @param bucket  update bucket
+ * @param stream  replay stream to read from
+ */
+cFlexRailNode::cFlexRailNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
+{
+    t4Matrix** segs = &Mats;
+    stream->read((char*)&NumNodes, 0x30);
+    *segs = new ("FlexNodeMats", 0x20000000, 0) tFlexNodeMat[NumNodes - 1];
+    Tube = new ("Tube", 0x20000000, 0) cSimpleTube(NumNodes * 8 - 9);
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/flexrailnode", _$_13cFlexRailNode);
+#ifdef SKIP_ASM
+/**
+ * Destroys a flexible rail node: frees its matrices (Mats) and deletes its tube (Tube, through its virtual destructor)
+ * when it has them; the cInstanceNode part does the rest and frees it when asked.
+ */
+cFlexRailNode::~cFlexRailNode()
+{
+    void* buf = Mats;
+    if (buf != 0) {
+        cMemMan_free(buf);
+    }
+    delete Tube;
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/flexrailnode", cFlexRailNode_update);
+#ifdef SKIP_ASM
+extern "C" void cFlexRailNode_updateSpaceHash(cFlexRailNode* self);
+
+/**
+ * Updates a flexible rail for one frame: calls its virtual slots 47 and 48, then updates its space hash.
+ *
+ * Slots 47 and 48 differ between the three vtables that use this update, and are empty in one of them; they are
+ * probably per-type hooks that move the rail's points and matrices.
+ */
+void cFlexRailNode::update()
+{
+    updateNodes();
+    updateMats();
+    updateSpaceHash();
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/flexrailnode", cFlexRailNode_updateSpaceHash);
+#ifdef SKIP_ASM
+/**
+ * Recomputes a flexible rail's bounding box and moves it in the Nash space hash.
+ *
+ * The box comes from virtual slot 50 (cSpringRailNode_updateBoundBox: the rail elements' box, padded by 200); the node moves
+ * from its old box to the new one as type 2.
+ *
+ */
+void cFlexRailNode::updateSpaceHash()
+{
+    cFlexRailNode* self = this;
+    tBoundBox* box = (&self->BoundBox);
+    tBoundBox old = *(&self->BoundBox);
+    self->updateBoundBox();
+    nash_Nash_movenode(cObjectInterface_getNash(), 2, self->Node, box, &old);
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/flexrailnode", cFlexRailNode_render);
+#ifdef SKIP_ASM
+extern int cFlexRailNode_render_initFlag;
+extern float cFlexRailNode_render_t[8][4];
+
+
+/**
+ * Starts drawing a flex rail but draws nothing.
+ *
+ * Returns when the graphics manager's ClipBoundBox (slot 93) culls BoundBox (+0x30, +0x40). Otherwise fills the
+ * 8-row basis table cFlexRailNode_render_t once (guard cFlexRailNode_render_initFlag) with (t^3, t^2, t, 1), clears
+ * the draw state's first texture id and sets its blend bits to 4, then runs empty loops over the segments.
+ *
+ * Quirks: the loops have no body, so nothing is drawn; and rows 4 to 7 of the table repeat t = 3/7 instead of
+ * continuing to 1.
+ */
+void cFlexRailNode::render()
+{
+    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
+    if (ctx->ClipBoundBox(BoundBox.MinPoint, BoundBox.MaxPoint, ctx->GetNetMatrix()) == GM_CLIPCODE_OUTSIDE) return;
+    if (cFlexRailNode_render_initFlag == 0) {
+        cFlexRailNode_render_t[0][0] = 0.0f;
+        cFlexRailNode_render_t[0][1] = 0.0f;
+        cFlexRailNode_render_t[0][2] = 0.0f;
+        cFlexRailNode_render_t[0][3] = 1.0f;
+        cFlexRailNode_render_t[1][0] = 0.0029154522f;
+        cFlexRailNode_render_t[1][1] = 0.020408165f;
+        cFlexRailNode_render_t[1][2] = 1.0f / 7.0f;
+        cFlexRailNode_render_t[1][3] = 1.0f;
+        cFlexRailNode_render_t[2][0] = 0.023323618f;
+        cFlexRailNode_render_t[2][1] = 0.08163266f;
+        cFlexRailNode_render_t[2][2] = 0.2857143f;
+        cFlexRailNode_render_t[2][3] = 1.0f;
+        cFlexRailNode_render_t[3][0] = 0.078717224f;
+        cFlexRailNode_render_t[3][1] = 0.1836735f;
+        cFlexRailNode_render_t[3][2] = 0.42857146f;
+        cFlexRailNode_render_t[3][3] = 1.0f;
+        cFlexRailNode_render_t[4][0] = 0.078717224f;
+        cFlexRailNode_render_t[4][1] = 0.1836735f;
+        cFlexRailNode_render_t[4][2] = 0.42857146f;
+        cFlexRailNode_render_t[4][3] = 1.0f;
+        cFlexRailNode_render_t[5][0] = 0.078717224f;
+        cFlexRailNode_render_t[5][1] = 0.1836735f;
+        cFlexRailNode_render_t[5][2] = 0.42857146f;
+        cFlexRailNode_render_t[5][3] = 1.0f;
+        cFlexRailNode_render_t[6][0] = 0.078717224f;
+        cFlexRailNode_render_t[6][1] = 0.1836735f;
+        cFlexRailNode_render_t[6][2] = 0.42857146f;
+        cFlexRailNode_render_t[6][3] = 1.0f;
+        cFlexRailNode_render_t[7][0] = 0.078717224f;
+        cFlexRailNode_render_t[7][1] = 0.1836735f;
+        cFlexRailNode_render_t[7][2] = 0.42857146f;
+        cFlexRailNode_render_t[7][3] = 1.0f;
+        cFlexRailNode_render_initFlag = 1;
+    }
+    ctx->m_pCurrentDrawState->m_textureState.m_texid[0] = -1;
+    ctx->m_pCurrentDrawState->m_bitGroups[1] = (((int)(ctx->m_pCurrentDrawState)->m_bitGroups[1]) & ~0x7C) | 4;
+    int n = NumNodes - 1;
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < 8; j++) {
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/flexrailnode", cFlexRailNode_splineIntersect);
+#ifdef SKIP_ASM
+// PORT: PS2-only VU0 inline asm (out = m * v).
+static inline t4VectorCtor fbApply_8290(const t4Matrix* m, const t4Vector& v)
+{
+#if EE_INLINE_ASM
+    t4VectorCtor out;
+    __asm__(
+        "lqc2         $vf8, %2\n"
+        "lqc2         $vf4, 0x0(%1)\n"
+        "lqc2         $vf5, 0x10(%1)\n"
+        "lqc2         $vf6, 0x20(%1)\n"
+        "lqc2         $vf7, 0x30(%1)\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "sqc2         $vf12, %0\n"
+        : "=m"(out)
+        : "r"(m), "m"(v)
+        : "memory");
+    return out;
+#else
+    t4VectorCtor out;
+    out.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    out.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    out.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    out.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+    return out;
+#endif /* EE_INLINE_ASM */
+}
+
+// PORT: PS2-only VU0 inline asm (a - b).
+static inline t4VectorCtor fbSub_8290(const t4Vector& a, const t4Vector& b)
+{
+#if EE_INLINE_ASM
+    t4VectorCtor r;
+    __asm__(
+        "lqc2      $vf3, %1\n"
+        "lqc2      $vf4, %2\n"
+        "vsub.xyzw $vf5, $vf3, $vf4\n"
+        "sqc2      $vf5, %0\n"
+        : "=m"(r)
+        : "m"(a), "m"(b)
+        : "memory");
+    return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
+}
+
+// PORT: PS2-only VU0 inline asm (a + b).
+static inline t4VectorCtor fbAdd_8290(const t4Vector& a, const t4Vector& b)
+{
+#if EE_INLINE_ASM
+    t4VectorCtor r;
+    __asm__(
+        "lqc2      $vf3, %1\n"
+        "lqc2      $vf4, %2\n"
+        "vadd.xyzw $vf5, $vf3, $vf4\n"
+        "sqc2      $vf5, %0\n"
+        : "=m"(r)
+        : "m"(a), "m"(b)
+        : "memory");
+    return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
+}
+
+// PORT: PS2-only VU0 inline asm (vector times scalar).
+static inline t4VectorCtor fbScale_8290(const t4Vector& v, float s)
+{
+#if EE_INLINE_ASM
+    t4VectorCtor r;
+    int t;
+    __asm__(
+        "mfc1      %1, %3\n"
+        "lqc2      $vf4, %2\n"
+        "qmtc2.ni  %1, $vf3\n"
+        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
+        "sqc2      $vf5, %0\n"
+        : "=m"(r), "=&r"(t)
+        : "m"(v), "f"(s)
+        : "memory");
+    return r;
+#else
+    t4VectorCtor r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
+}
+
+// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
+static inline t4VectorCtor fbNormalize_8290(const t4Vector& v)
+{
+#if EE_INLINE_ASM
+    t4VectorCtor r;
+    __asm__(
+        "lqc2      $vf3, %1\n"
+        "vaddw.x   $vf6, $vf0, $vf0w\n"
+        "vmul.xyzw $vf4, $vf3, $vf3\n"
+        "vadday.x  ACC, $vf4, $vf4y\n"
+        "vmaddaz.x ACC, $vf6, $vf4z\n"
+        "vmaddw.x  $vf4, $vf6, $vf4w\n"
+        "vrsqrt    Q, $vf0w, $vf4x\n"
+        "vwaitq\n"
+        "vmulq.xyzw $vf5, $vf3, Q\n"
+        "sqc2      $vf5, %0\n"
+        : "=m"(r)
+        : "m"(v)
+        : "memory");
+    return r;
+#else
+    t4VectorCtor r;
+    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    r.x = v.x * inv;
+    r.y = v.y * inv;
+    r.z = v.z * inv;
+    r.w = v.w * inv;
+    return r;
+#endif /* EE_INLINE_ASM */
+}
+
+// splineEval / splineSlope (On Tour names): the cubic segment and its derivative at t.
+// On Tour: splineEval_8290(const t4Matrix&, float): the point at t, (t^3, t^2, t, 1) through the coefficient rows.
+static inline t4VectorCtor splineEval_8290(const t4Matrix& mat, float t)
+{
+    t4VectorCtor v;
+    v.W() = 1.0f;
+    v.Z() = t;
+    v.Y() = t * v.Z();
+    v.X() = t * v.Y();
+    return fbApply_8290(&mat, v);
+}
+
+// On Tour: splineSlope_8290(const t4Matrix&, float): the tangent at t, (3t^2, 2t, 1, 0).
+static inline t4VectorCtor splineSlope_8290(const t4Matrix& mat, float t)
+{
+    t4VectorCtor v;
+    v.W() = 0.0f;
+    v.Z() = 1.0f;
+    v.Y() = t * 2.0f;
+    v.X() = t * (t * 3.0f);
+    return fbApply_8290(&mat, v);
+}
+
+static inline float bracket_8290(float lo, float x, float hi)
+{
+    float r;
+    if (x >= lo) {
+        r = MinOf(x, hi);
+    } else {
+        r = lo;
+    }
+    return r;
+}
+
+
+
+extern t4VectorCtor t4vect_Zero_view __asm__("t4vect_Zero");
+
+// tIntersectInfo::Init (On Tour name).
+static inline void Init_8290(tIntersectInfo* h)
+{
+    h->HitType = 2;
+    h->Patch = 0;
+    h->Inst = 0;
+    h->Spline = 0;
+    h->Mesh = -1;
+    h->Face = -1;
+    h->Seg = -1;
+    h->Stype = -1;
+    h->Ivel = t4vect_Zero_view;
+    h->Iangvel = t4vect_Zero_view;
+    h->T = 0.0f;
+    h->u = 0.0f;
+    h->v = 0.0f;
+}
+
+// The golden-section brackets per coarse sample (rodata).
+extern float D_0048E7D8[5];
+extern float D_0048E7F0[5];
+
+/**
+ * Finds the point of a flex rail's spline closest to bpos and records it as a hit when it beats the best so far.
+ *
+ * Skipped unless RailFlags (+0x24) shares a bit with splineFilterMask. For each segment matrix (+0x50, P(t) = M * (t^3,
+ * t^2, t, 1)) it samples t = 0, 0.25, ... 1, projects bpos onto each chord to pick the nearest quarter, takes the
+ * search bracket for it from D_0048E7D8/D_0048E7F0 and narrows it by golden-section search (at most 24 steps, until the
+ * bracket is under 0.0005). When *hit is 0 or the distance beats *dist, it sets *hit and *dist and fills intInfo: type
+ * 2, position, unit tangent, Instance as the object, the mesh from vtable entry 49 (getMesh), the segment, t and the
+ * surface type from the instance's collide record (Surfaces[mesh].Stype; eST_Undefined becomes eST_Default).
+ * minBpos and maxBpos are not used.
+ *
+ * Quirk: the chord projection is clamped at 0 but not at 1.
+ *
+ * @param minBpos  minimum corner of the query box (unused)
+ * @param maxBpos  maximum corner of the query box (unused)
+ * @param bpos  query point
+ * @param splineFilterMask  rail flag bits to accept
+ * @param hit  set to 1 when a hit is recorded
+ * @param dist  best distance so far; updated on a hit
+ * @param intInfo  intersect info filled on a hit
+ */
+void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* maxBpos, const t4Vector* bpos,
+                                    unsigned int splineFilterMask, int* hit, float* dist, tIntersectInfo* intInfo)
+{
+    if (((unsigned int)RailFlags & splineFilterMask) == 0) {
+        return;
+    }
+    for (int seg = 0; seg < NumNodes - 1; seg++) {
+        int i;
+        t4VectorCtor lastp;
+        const float kTopSplit = 0.618034f;
+        const float kBottomSplit = 1.0f - kTopSplit;
+        float distLo, distMidLo, distMidHi, distHi;
+        float x0 = 0.0f;
+        float x3 = 1.0f;
+        t4VectorCtor nextp;
+        t4VectorCtor tmp;
+        const t4Matrix& mat = Mats[seg];
+        lastp = splineEval_8290(mat, x0);
+        float cd = Vec4Length(fbSub_8290(*bpos, lastp));
+        int ci = 0;
+        for (i = 1; i < 5; i++) {
+            nextp = splineEval_8290(mat, i * 0.25f);
+            tmp = fbSub_8290(nextp, lastp);
+            float chordParam = Vec4Dot(fbSub_8290(*bpos, lastp), tmp) / Vec4Dot(tmp, tmp);
+            chordParam = bracket_8290(0.0f, chordParam, 1.0f);
+            tmp = fbAdd_8290(lastp, fbScale_8290(tmp, chordParam));
+            float chordDist = Vec4Length(fbSub_8290(*bpos, tmp));
+            if (chordDist < cd) {
+                ci = i;
+                cd = chordDist;
+            }
+            lastp = nextp;
+        }
+        float minx[5];
+        __builtin_memcpy(minx, D_0048E7D8, sizeof(minx));
+        float maxx[5];
+        __builtin_memcpy(maxx, D_0048E7F0, sizeof(maxx));
+        x0 = minx[ci];
+        x3 = maxx[ci];
+        float x1 = x0 + (x3 - x0) * kBottomSplit;
+        float x2 = x0 + (x3 - x0) * kTopSplit;
+        float lastd, lastt;
+        lastp = splineEval_8290(mat, x0);
+        distLo = Vec4Length(fbSub_8290(lastp, *bpos));
+        lastp = splineEval_8290(mat, x1);
+        distMidLo = Vec4Length(fbSub_8290(lastp, *bpos));
+        lastp = splineEval_8290(mat, x2);
+        distMidHi = Vec4Length(fbSub_8290(lastp, *bpos));
+        lastp = splineEval_8290(mat, x3);
+        distHi = Vec4Length(fbSub_8290(lastp, *bpos));
+        lastd = distMidHi;
+        lastt = x2;
+        for (i = 0; i < 24; i++) {
+            if (AbsF(x3 - x0) <= 0.0005f) {
+                break;
+            }
+            if (distMidHi < distMidLo) {
+                x0 = x1;
+                x1 = x2;
+                x2 = kTopSplit * x1 + kBottomSplit * x3;
+                lastp = splineEval_8290(mat, x2);
+                float tmp = Vec4Length(fbSub_8290(lastp, *bpos));
+                distLo = distMidLo;
+                distMidLo = distMidHi;
+                distMidHi = tmp;
+                lastt = x2;
+                lastd = tmp;
+            } else {
+                x3 = x2;
+                x2 = x1;
+                x1 = kTopSplit * x2 + kBottomSplit * x0;
+                lastp = splineEval_8290(mat, x1);
+                float tmp = Vec4Length(fbSub_8290(lastp, *bpos));
+                distHi = distMidHi;
+                distMidHi = distMidLo;
+                distMidLo = tmp;
+                lastt = x1;
+                lastd = tmp;
+            }
+        }
+        if (*hit == 0 || lastd < *dist) {
+            *hit = 1;
+            *dist = lastd;
+            Init_8290(intInfo);
+            intInfo->Ipos = lastp;
+            intInfo->Inorm = fbNormalize_8290(splineSlope_8290(mat, lastt));
+            intInfo->Inst = Instance;
+            intInfo->Mesh = getMesh(seg);
+            intInfo->Seg = seg;
+            intInfo->Spline = 0;
+            intInfo->T = lastt;
+            int mesh = intInfo->Mesh;
+            if (mesh <= 0) {
+                mesh = 0;
+            }
+            short* surf = &Instance->m_pCollideRecord->Surfaces[mesh].Stype;
+            if (*surf == eST_Undefined) {
+                intInfo->Stype = eST_Default;
+            } else {
+                intInfo->Stype = *surf;
+            }
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/flexrailnode", cFlexRailNode_writeToReplayFrame);
+#ifdef SKIP_ASM
+/**
+ * Writes the flex-rail base of a float or spring rail to a replay frame.
+ *
+ * Writes the instance-node part (cInstanceNode_writeToReplayFrame), then the 0x30-byte rail state at +0x20 (NumNodes,
+ * RailFlags, BoundBox) through the stream's write slot (vtable entry 1).
+ *
+ * @param stream  replay stream to write to
+ */
+void cFlexRailNode::writeToReplayFrame(cBxReplayFrame* stream)
+{
+    cInstanceNode::writeToReplayFrame(stream);
+    stream->write((const char*)&NumNodes, 0x30);
+}
+#endif
 
 //100%
 INCLUDE_ASM("object/flexrailnode", cFlexRailNode_addSpaceHash);
@@ -757,46 +1312,10 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_updateMats);
 
 
 
-typedef int tMmiQuad __attribute__((mode(TI)));
-
 // PORT: hand-written MMI 4x4 transpose in place (lq/pextlw/pextuw/pcpyld/pcpyud/sq: no gcc 2.95 pattern); a port
 // swaps m[i][j] and m[j][i] in plain C.
 #if EE_INLINE_ASM
-#define MMI_TRANSPOSE4(m)                                                                                              \
-    {                                                                                                                  \
-        tMmiQuad r0_, r1_, r2_, r3_, t0_, t1_, t2_, t3_;                                                               \
-        __asm__ __volatile__(                                                                                          \
-            "lq      %0, 0x0(%8)\n"                                                                                    \
-            "lq      %1, 0x10(%8)\n"                                                                                   \
-            "lq      %2, 0x20(%8)\n"                                                                                   \
-            "lq      %3, 0x30(%8)\n"                                                                                   \
-            "pextlw  %4, %1, %0\n"                                                                                     \
-            "pextuw  %5, %1, %0\n"                                                                                     \
-            "pextlw  %6, %3, %2\n"                                                                                     \
-            "pextuw  %7, %3, %2\n"                                                                                     \
-            "pcpyld  %0, %6, %4\n"                                                                                     \
-            "pcpyud  %1, %4, %6\n"                                                                                     \
-            "pcpyld  %2, %7, %5\n"                                                                                     \
-            "pcpyud  %3, %5, %7\n"                                                                                     \
-            "sq      %0, 0x0(%8)\n"                                                                                    \
-            "sq      %1, 0x10(%8)\n"                                                                                   \
-            "sq      %2, 0x20(%8)\n"                                                                                   \
-            "sq      %3, 0x30(%8)\n"                                                                                   \
-            : "=&r"(r0_), "=&r"(r1_), "=&r"(r2_), "=&r"(r3_), "=&r"(t0_), "=&r"(t1_), "=&r"(t2_), "=&r"(t3_)          \
-            : "r"(m)                                                                                                   \
-            : "memory");                                                                                               \
-    }
 #else
-// The host transposes through a plain array: element (i, j) of the result is element (j, i) of the input.
-#define MMI_TRANSPOSE4(m)                                                                                              \
-    {                                                                                                                  \
-        float in_[4][4], out_[4][4];                                                                                   \
-        __builtin_memcpy(in_, (m), sizeof(in_));                                                                       \
-        for (int i_ = 0; i_ < 4; i_++)                                                                                 \
-            for (int j_ = 0; j_ < 4; j_++)                                                                             \
-                out_[i_][j_] = in_[j_][i_];                                                                            \
-        __builtin_memcpy((m), out_, sizeof(out_));                                                                     \
-    }
 #endif /* EE_INLINE_ASM */
 
 static inline void set4_A0B0(t4Vector& r, float x, float y, float z, float w)
@@ -1003,280 +1522,3 @@ void cSpringRailNode::writeToReplayFrame(cBxReplayFrame* stream)
     stream->write((const char*)Nodes, NumNodes * 0x60);
 }
 #endif
-
-//100%
-INCLUDE_ASM("object/flexrailnode", tFlagState_tFlagState);
-#ifdef SKIP_ASM
-static inline float perSec_34AC88(float x)
-{
-    return x * (1.0f / (float)cAppMan_TheAppMan->TimerHz);
-}
-
-/**
- * Converts flag make-data into the runtime flag state, turning per-second rates into per-frame ones.
- *
- * The held-side and over-saturate ints become bytes (mBaseSideHeld, mOppositeSideHeld, mPerpSideHeld, mOverSaturate);
- * the 4 wave Speeds and the U/V scroll rates are divided by the frame rate (cAppMan_TheAppMan +0x10); Magnitudes,
- * Frequencies, low/high wind movement and MinWindFactor are copied.
- *
- * @param out  tFlagState to fill (0x58 bytes)
- * @param src  tMakeFlagData to read
- * @return out
- */
-extern "C" tFlagState* tFlagState_tFlagState(tFlagState* out, void* src)
-{
-    tFlagState* flagState = out;
-    tMakeFlagData* makeData = (tMakeFlagData*)src;
-    flagState->mBaseSideHeld = makeData->BaseSideHeld != 0;
-    flagState->mOppositeSideHeld = makeData->OppositeSideHeld != 0;
-    flagState->mPerpSideHeld = makeData->PerpSideHeld != 0;
-    flagState->mOverSaturate = makeData->OverSaturate != 0;
-    {
-        float x = makeData->LowWindX;
-        float y = makeData->LowWindY;
-        float z = makeData->LowWindZ;
-        flagState->mLowWindMovement[0] = x;
-        flagState->mLowWindMovement[1] = y;
-        flagState->mLowWindMovement[2] = z;
-    }
-    {
-        float x = makeData->HighWindX;
-        float y = makeData->HighWindY;
-        float z = makeData->HighWindZ;
-        flagState->mHighWindMovement[0] = x;
-        flagState->mHighWindMovement[1] = y;
-        flagState->mHighWindMovement[2] = z;
-    }
-    flagState->mMinWindFactor = makeData->MinWindFactor;
-    flagState->mUScrollRate = perSec_34AC88(makeData->UScroll);
-    flagState->mVScrollRate = perSec_34AC88(makeData->VScroll);
-    flagState->mSpeed[0] = perSec_34AC88(makeData->Speed1);
-    flagState->mMagnitude[0] = makeData->Magnitude1;
-    flagState->mFrequency[0] = makeData->Frequency1;
-    flagState->mSpeed[1] = perSec_34AC88(makeData->Speed2);
-    flagState->mMagnitude[1] = makeData->Magnitude2;
-    flagState->mFrequency[1] = makeData->Frequency2;
-    flagState->mSpeed[2] = perSec_34AC88(makeData->Speed3);
-    flagState->mMagnitude[2] = makeData->Magnitude3;
-    flagState->mFrequency[2] = makeData->Frequency3;
-    flagState->mSpeed[3] = perSec_34AC88(makeData->Speed4);
-    flagState->mMagnitude[3] = makeData->Magnitude4;
-    flagState->mFrequency[3] = makeData->Frequency4;
-    return out;
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/flexrailnode", cFlagNode_cFlagNode1);
-#ifdef SKIP_ASM
-/**
- * Constructs a flag node (node type 10) and registers the flag with the flag manager.
- *
- * Runs the record constructor cInstanceNode_cInstanceNode1, installs cFlagNode_vtbl, sets the record's m_iFlags to
- * (m_iFlags & ~0x2) | 0x4,
- * converts src (tFlagState_tFlagState) and adds the instance to the flag manager (cFlagManager_AddFlag on cObjectInterface_getFlagManager()).
- *
- * @param bucket  update bucket
- * @param node  flag instance record
- * @param src  flag make-data
- */
-cFlagNode::cFlagNode(int bucket, tInstanceRecord* node, void* src) : cInstanceNode(bucket, ATYPE_FLAG, node)
-{
-    tFlagState desc;
-    node->m_iFlags = (node->m_iFlags & 0xFFFFFFFD) | 4;
-    tFlagState_tFlagState(&desc, src);
-    ((cFlagManager*)cObjectInterface_getFlagManager())->AddFlag(node, &desc);
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/flexrailnode", cFlagNode_cFlagNode);
-#ifdef SKIP_ASM
-/**
- * Constructs a flag node on top of the instance-node constructor.
- *
- * Runs the cInstanceNode replay constructor (cInstanceNode_cInstanceNode) with the bucket and frame, then stores
- * cFlagNode's vtable.
- *
- * @param bucket  update bucket
- * @param stream  the replay frame, passed on to the cInstanceNode replay constructor
- */
-cFlagNode::cFlagNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
-{
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/flexrailnode", _$_9cFlagNode);
-#ifdef SKIP_ASM
-/**
- * Destroys a flag node: removes its flag from the flag manager (cFlagManager_RemoveFlag); the cInstanceNode part does
- * the rest and frees it when asked.
- */
-cFlagNode::~cFlagNode()
-{
-    ((cFlagManager*)cObjectInterface_getFlagManager())->RemoveFlag(Instance);
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/flexrailnode", cFlagNode_writeToReplayFrame__FPv);
-#ifdef SKIP_ASM
-/**
- * Writes the flag node's replay data using the base cInstanceNode::writeToReplayFrame().
- *
- * @param stream  the replay frame stream
- */
-void cFlagNode::writeToReplayFrame(cBxReplayFrame* stream)
-{
-    cInstanceNode::writeToReplayFrame(stream);
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/flexrailnode", cFlagNode_render__FPv);
-#ifdef SKIP_ASM
-/**
- * Draws nothing: the flag node's render has an empty body.
- */
-void cFlagNode::render()
-{
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/flexrailnode", tFlagSetState_tFlagSetState);
-#ifdef SKIP_ASM
-/**
- * Constructs a flag-set state: no instances, model id -1.
- *
- * Sets mCurrentNumInstances to 0 and mModelID to -1. The state is the base (the first 0x60 bytes) of a cFlagSet.
- */
-tFlagSetState::tFlagSetState()
-{
-    mCurrentNumInstances = 0;
-    mModelID = 0xFFFFFFFFU;
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/flexrailnode", cFlagSet_cFlagSet);
-#ifdef SKIP_ASM
-/**
- * Constructs an empty flag set.
- *
- * The tFlagSetState base runs first; then it nulls mGridMesh and mVerts, clears the 60 mInstances and gives the set
- * the current grid-update parity cFlagSet::mgFrameToUpdateGridCounter (mFrameToUpdateGrid), which then alternates 0/1
- * for the next set.
- */
-cFlagSet::cFlagSet() : mGridMesh(0), mVerts(0)
-{
-    int i;
-    for (i = 0; i < 60; i++) {
-        mInstances[i] = 0;
-    }
-    int id = cFlagSet::mgFrameToUpdateGridCounter;
-    mFrameToUpdateGrid = id;
-    cFlagSet::mgFrameToUpdateGridCounter = id + 1;
-    if (cFlagSet::mgFrameToUpdateGridCounter >= 2) {
-        cFlagSet::mgFrameToUpdateGridCounter = 0;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/flexrailnode", _$_8cFlagSet);
-#ifdef SKIP_ASM
-/**
- * Destroys a flag set: nothing of its own to release (it is freed when the destructor is called to delete it).
- */
-cFlagSet::~cFlagSet()
-{
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/flexrailnode", cFlagSet_SameKind);
-#ifdef SKIP_ASM
-/**
- * Returns whether a flag set in use already holds flags of the same kind as a new one.
- *
- * True when the set has instances (+0x5C), its model id (+0x58) equals the instance's model id (first word of ctx
- * +0x80) and the 0x58-byte flag data compares equal (memcmp).
- *
- * @param data  converted flag data of the new flag
- * @param ctx  instance record of the new flag
- * @return true if the flag can join this set
- */
-bool cFlagSet::SameKind(tFlagState* data, tInstanceRecord* ctx)
-{
-    if (mCurrentNumInstances == 0) {
-        return false;
-    }
-    if (*(int*)ctx->m_Model != mModelID) {
-        return false;
-    }
-    return memcmp(data, this, 88) == 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/flexrailnode", cFlagSet_AddFlag);
-#ifdef SKIP_ASM
-/**
- * Adds a flag instance to a flag set, creating the set's cloth mesh for the first one.
- *
- * For an empty set it copies the flag data (mFlagData), stores the instance's model id (mModelID) and builds the mesh
- * (cFlagSet_CreateMesh). The instance is appended to mInstances and mCurrentNumInstances incremented; nothing checks
- * the 60-entry limit.
- *
- * @param def  converted flag data
- * @param mesh  instance record of the flag
- */
-void cFlagSet::AddFlag(tFlagState* def, tInstanceRecord* mesh)
-{
-    if (mCurrentNumInstances == 0) {
-        mFlagData = *def;
-        mModelID = mesh->m_Model->m_RID;
-        CreateMesh(mesh);
-    }
-    mInstances[mCurrentNumInstances] = mesh;
-    mCurrentNumInstances++;
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/flexrailnode", cFlagSet_RemoveFlag);
-#ifdef SKIP_ASM
-/**
- * Removes a flag instance from a flag set, purging the mesh when the set empties.
- *
- * Fails when the set is empty or its model id (+0x58) differs from the instance's. Otherwise finds the instance by id
- * (+0x78), moves the last instance into its place, clears the last slot and decrements the count; an empty set frees
- * its mesh (cFlagSet_PurgeMesh).
- *
- * @param rider  instance record of the flag to remove
- * @return true if the instance was removed
- */
-bool cFlagSet::RemoveFlag(tInstanceRecord* rider)
-{
-    if (mCurrentNumInstances == 0) {
-        return false;
-    }
-    if (*((int*)rider->m_Model) != mModelID) {
-        return false;
-    }
-    for (int i = 0; i < mCurrentNumInstances; i++) {
-        if (((int)mInstances[i]->m_RID) == ((int)rider->m_RID)) {
-            mInstances[i] = mInstances[mCurrentNumInstances - 1];
-            mInstances[mCurrentNumInstances - 1] = 0;
-            if (--mCurrentNumInstances == 0) {
-                PurgeMesh();
-            }
-            return true;
-        }
-    }
-    return false;
-}
-#endif
-

@@ -2,12 +2,10 @@
 #include "common.h"
 #include "eefpu.h"
 #include "vu0.h"
-#include "world/worldview.h"
 #include "world/worldcache.h"
 #include "world/worldrecords.h"
 #include "bx/math3d.h"
 #include "bx/appman.h"
-#include "object/instanceman.h"
 #include "object/animframe.h"
 #include "object/meshanimnode.h"
 #include "render/ps2graphicsman.h"
@@ -16,8 +14,6 @@
 #include "object/instancenode.h"
 #include "placementnew.h"
 #include "units.h"
-
-extern "C" void MEM_copy(void* dst, void* src, int size);
 
 // t4Vector with the constructors the original's vector class has: an empty one (the nodes' vector arrays run it per
 // element) and one from four floats.
@@ -33,54 +29,7 @@ struct t4VectorCtor : public t4Vector {
 };
 
 //100%
-INCLUDE_ASM("object/instanceman", cInstanceMan_copyInstance__FPvP15sInstanceStructT0);
-#ifdef SKIP_ASM
-/**
- * Copies one instance record over another, keeping the destination's own id (m_RID) and setting its flag
- * 0x2000.
- *
- * MEM_copy of 0xA0 bytes, then the saved m_RID is put back and bit 0x2000 of m_iFlags is set. The manager itself
- * is not used.
- *
- * @param dst  record to overwrite
- * @param src  record to copy from
- */
-void cInstanceMan::copyInstance(tInstanceRecord* dst, tInstanceRecord* src)
-{
-    unsigned int saved = dst->m_RID;
-    MEM_copy(dst, src, 160);
-    dst->m_RID = saved;
-    dst->m_iFlags |= 0x2000;
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/instanceman", cInstanceMan_getInstanceRecord);
-#ifdef SKIP_ASM
-/**
- * Claims the dynamic instance record with a given id.
- *
- * When the id's low byte matches the manager's section id (+0x0), takes record id >> 8 from the record array (+0xC,
- * 0xB0 bytes each), stamps its id (+0x78: section byte, index) and sets flag 0x2000 (in use).
- *
- * @param handle  instance id (tResourceID)
- * @return the record, or 0 when the id belongs to another section
- */
-tInstanceManRecord* cInstanceMan::getInstanceRecord(unsigned int handle)
-{
-    if ((handle & 0xFF) == InstanceSectionId) {
-        tInstanceManRecord* record = &Instances[handle >> 8];
-        record->m_bfRID.m_uiSectionID = InstanceSectionId;
-        record->m_bfRID.m_uiUID = record - Instances;
-        record->m_iFlags |= 0x2000;
-        return record;
-    }
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("object/instanceman", cAnimFrame_cAnimFrame);
+INCLUDE_ASM("object/meshanimnode", cAnimFrame_cAnimFrame);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /**
@@ -101,7 +50,7 @@ cAnimFrame::cAnimFrame(float* src, float time)
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cAnimFrame_setAnimRecord);
+INCLUDE_ASM("object/meshanimnode", cAnimFrame_setAnimRecord);
 #ifdef SKIP_ASM
 /**
  * Attaches an anim record to an animation frame and copies its first six values.
@@ -123,7 +72,7 @@ void cAnimFrame::setAnimRecord(float* src)
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cAnimFrame_init);
+INCLUDE_ASM("object/meshanimnode", cAnimFrame_init);
 #ifdef SKIP_ASM
 extern "C" void* MEM_fill(void* dst, int value, int size);
 
@@ -139,7 +88,7 @@ void cAnimFrame::init()
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cAnimFrame_writeToReplayFrame);
+INCLUDE_ASM("object/meshanimnode", cAnimFrame_writeToReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes an animation frame's 0x40-byte value block to a replay stream (stream vtable entry 1).
@@ -152,7 +101,7 @@ void cAnimFrame::writeToReplayFrame(cBxReplayFrame* sink)
 }
 #endif
 //100%
-INCLUDE_ASM("object/instanceman", cAnimFrame_readFromReplayFrame);
+INCLUDE_ASM("object/meshanimnode", cAnimFrame_readFromReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Reads an animation frame's 0x40-byte value block back from a replay stream (stream vtable entry 2).
@@ -165,7 +114,7 @@ void cAnimFrame::readFromReplayFrame(cBxReplayFrame* sink)
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/instanceman", cMeshAnimFrame_cMeshAnimFrame);
+INCLUDE_ASM("object/meshanimnode", cMeshAnimFrame_cMeshAnimFrame);
 #ifdef SKIP_ASM
 extern t4Matrix t4mat_Identity;
 
@@ -188,7 +137,7 @@ cMeshAnimFrame::cMeshAnimFrame(float* src, float time)
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cAnimFrame_getStartTime);
+INCLUDE_ASM("object/meshanimnode", cAnimFrame_getStartTime);
 #ifdef SKIP_ASM
 /**
  * Returns the time an animation frame's animation starts: the start of its first channel's first segment.
@@ -216,7 +165,7 @@ float cAnimFrame::getStartTime() const
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cAnimFrame_update);
+INCLUDE_ASM("object/meshanimnode", cAnimFrame_update);
 #ifdef SKIP_ASM
 struct sImRange;
 struct sImRangeTable;
@@ -263,7 +212,7 @@ void cAnimFrame::update(float time)
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cAnimFrame_getDeriv);
+INCLUDE_ASM("object/meshanimnode", cAnimFrame_getDeriv);
 #ifdef SKIP_ASM
 static inline bool inRange_351660(tSegmentRecord* e, float x)
 {
@@ -309,7 +258,7 @@ void cAnimFrame::getDeriv(float time, t4Vector& vel, t4Vector& rotVel)
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cMeshAnimFrame_update);
+INCLUDE_ASM("object/meshanimnode", cMeshAnimFrame_update);
 #ifdef SKIP_ASM
 extern "C" void fSinCos(float* s, float* c, float angle);
 
@@ -363,7 +312,7 @@ void cMeshAnimFrame::update(float time)
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cMeshAnimFrame_transform);
+INCLUDE_ASM("object/meshanimnode", cMeshAnimFrame_transform);
 #ifdef SKIP_ASM
 /**
  * Transforms a mesh animation frame's matrix by another matrix.
@@ -384,7 +333,7 @@ void cMeshAnimFrame::transform(const t4Matrix& xform)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/instanceman", cCamAnimFrame_cCamAnimFrame);
+INCLUDE_ASM("object/meshanimnode", cCamAnimFrame_cCamAnimFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a camera animation frame for an anim record at a start time.
@@ -403,7 +352,7 @@ cCamAnimFrame::cCamAnimFrame(float* src, float animTime)
 #endif
 
 //99.29%
-INCLUDE_ASM("object/instanceman", cCamAnimFrame_update__FPv);
+INCLUDE_ASM("object/meshanimnode", cCamAnimFrame_update__FPv);
 #ifdef SKIP_ASM
 /**
  * Updates a camera animation frame by forwarding to cAnimFrame::update.
@@ -417,7 +366,7 @@ void cCamAnimFrame::update(float time)
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cAnimChannel_nextSegment);
+INCLUDE_ASM("object/meshanimnode", cAnimChannel_nextSegment);
 #ifdef SKIP_ASM
 struct sImRange {
     char pad_0x00[0x10];
@@ -472,7 +421,7 @@ extern "C" sImRange* cAnimChannel_nextSegment(sImRangeTable* channel, int* cur, 
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cMeshAnimNode_cMeshAnimNode1);
+INCLUDE_ASM("object/meshanimnode", cMeshAnimNode_cMeshAnimNode1);
 #ifdef SKIP_ASM
 extern "C" void* cInstanceNode_cInstanceNode1(void* self, void* a1, int type, void* def);
 extern "C" float cObjectInterface_getUpdateTime();
@@ -917,7 +866,7 @@ extern "C" cMeshAnimNode* cMeshAnimNode_cMeshAnimNode1(cMeshAnimNode* self, int 
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("object/instanceman", cMeshAnimNode_cMeshAnimNode);
+INCLUDE_ASM("object/meshanimnode", cMeshAnimNode_cMeshAnimNode);
 #ifdef SKIP_ASM
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -945,7 +894,7 @@ cMeshAnimNode::cMeshAnimNode(int bucket, cBxReplayFrame* stream) : cInstanceNode
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", _$_13cMeshAnimNode);
+INCLUDE_ASM("object/meshanimnode", _$_13cMeshAnimNode);
 #ifdef SKIP_ASM
 /**
  * Destroys a mesh-animation node; it owns nothing of its own, so its cInstanceNode part does the work and frees it when
@@ -957,7 +906,7 @@ cMeshAnimNode::~cMeshAnimNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cMeshAnimNode_init);
+INCLUDE_ASM("object/meshanimnode", cMeshAnimNode_init);
 #ifdef SKIP_ASM
 unsigned int BXrand();
 
@@ -1075,7 +1024,7 @@ void cMeshAnimNode::init()
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cMeshAnimNode_update);
+INCLUDE_ASM("object/meshanimnode", cMeshAnimNode_update);
 #ifdef SKIP_ASM
 // t4Vector built from a quaternion's (w, x, y, z), as the rotation step is. Not bx/ps2main.cpp's t4VectorWXYZ
 // (x, y, z, w): one name for both would be one inline constructor in the host program (tools/port/odr_check.py).
@@ -1158,7 +1107,7 @@ void cMeshAnimNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cMeshAnimNode_expire);
+INCLUDE_ASM("object/meshanimnode", cMeshAnimNode_expire);
 #ifdef SKIP_ASM
 int cInstanceNode_runExpireScript(void* self) __asm__("cInstanceNode_runExpireScript__FPv");
 
@@ -1187,7 +1136,7 @@ void cMeshAnimNode::expire(bool check)
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cMeshAnimNode_loseFocus);
+INCLUDE_ASM("object/meshanimnode", cMeshAnimNode_loseFocus);
 #ifdef SKIP_ASM
 /**
  * Handles a mesh animation node losing focus: deletes it or swaps it for a dead node, by its end mode (+0x6B0).
@@ -1210,7 +1159,7 @@ void cMeshAnimNode::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cMeshAnimNode_render);
+INCLUDE_ASM("object/meshanimnode", cMeshAnimNode_render);
 #ifdef SKIP_ASM
 // t4Matrix with an empty constructor: the per-mesh matrix array runs it per element, as retail does.
 struct t4MatrixCtor : public t4Matrix {
@@ -1288,7 +1237,7 @@ void cMeshAnimNode::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/instanceman", cMeshAnimNode_writeToReplayFrame);
+INCLUDE_ASM("object/meshanimnode", cMeshAnimNode_writeToReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the mesh animation node to a replay frame: the cInstanceNode data, then 12 bytes from +0x1C.
@@ -1303,4 +1252,3 @@ void cMeshAnimNode::writeToReplayFrame(cBxReplayFrame* stream)
     stream->write((const char*)&Life, 0xC);
 }
 #endif
-

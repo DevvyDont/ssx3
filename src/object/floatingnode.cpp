@@ -1,24 +1,136 @@
 #include "common.h"
-#include "minmax.h"
 #include "vu0.h"
-#include "world/worldrecords.h"
-#include "vtable.h"
-#include "world/instancerecord.h"
-#include "bx/math3d.h"
-#include "world/worldview.h"
-#include "bx/appman.h"
-#include "object/floatingnode.h"
-#include "object/instancenode.h"
-#include "replay/bxreplayframe.h"
-#include "object/movenode.h"
 #include "ai/rider.h"
-#include "bx/mathconst.h"
-#include "bx/memnew.h"
+#include "world/instancerecord.h"
+#include "object/movenode.h"
+#include "object/animframe.h"
+#include "world/worldrecords.h"
+#include "bx/appman.h"
+#include "bx/math3d.h"
+#include "object/animnode.h"
+#include "object/floatingnode.h"
+#include "replay/bxreplayframe.h"
 #include "bx/memory.h"
 #include "bx/ps2main.h"
+#include "minmax.h"
+#include "world/worldview.h"
+#include "bx/memnew.h"
 #include "util/objectinterface.h"
 
+#ifdef SKIP_ASM
+void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
+#endif
 
+//100%
+INCLUDE_ASM("object/floatingnode", cFloatingNode_cFloatingNode);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+struct cFloatingNode;
+
+struct sAnimFrame_EC58 {
+    char data[0x40];
+    sAnimFrame_EC58() {}
+};
+
+
+/**
+ * Constructs a floating node from a placed instance and its floating parameters.
+ *
+ * Runs the cMoveNode constructor cMoveNode_cMoveNode1 with node type 0xE, installs cFloatingNode_vtbl and copies the spring
+ * constants from @p info: ZSpring (+0x4), ZDamp (+0x8), ASpring (+0xC), ADamp (+0x10), ForceScale (+0x14) and
+ * TorqueScale (+0x18 scaled by 1e-6). Zeroes the tilt state (OX, WX, TX, OY, WY, TY), Vel, Force and Info, and sets Zo
+ * and Z to the z of the instance's root translation (record + 0x40). Then calls cFloatingNode_initInfo, allocates
+ * AnimMats ("FloatingMats", one 0x40-byte matrix per mesh of the instance's model), sets the RootTransformDirty bit in
+ * Flags and, in the instance record's flags (+0x8), clears bit 1 and sets bit 2.
+ *
+ * The world script loader (src/seg/seg_1FBE38.cpp) calls it on a cMemMan_alloc(0x7C) block.
+ *
+ * @param bucket  the bucket the node is added to
+ * @param instRecord  the instance record (tInstanceRecord) the node animates
+ * @param info  the floating parameters (tMakeFloatingData): spring, damping and scale values at +0x4..+0x18
+ */
+cFloatingNode::cFloatingNode(int bucket, tInstanceRecord* instRecord, tMakeFloatingData* info)
+    : cMoveNode(bucket, ATYPE_FLOATING, instRecord)
+{
+    ZSpring = info->LSpring;
+    ZDamp = info->LDamp;
+    ForceScale = info->ForceScale;
+    ASpring = info->ASpring;
+    ADamp = info->ADamp;
+    TorqueScale = info->TorqueScale * 1e-6f;
+    t4Vector rootPos = *(t4Vector*)&Instance->m_fmTransform.m[3][0];
+    *(int*)&OX = 0;
+    *(int*)&WX = 0;
+    *(int*)&TX = 0;
+    *(int*)&OY = 0;
+    *(int*)&WY = 0;
+    *(int*)&TY = 0;
+    *(int*)&Vel = 0;
+    *(int*)&Force = 0;
+    Info = 0;
+    Zo = rootPos.z;
+    Z = rootPos.z;
+    initInfo();
+    sAnimFrame_EC58** pf = (sAnimFrame_EC58**)(&AnimMats);
+    *pf = new ("FloatingMats", 0x20000000, 0) sAnimFrame_EC58[Instance->m_Model->m_iNumMeshes];
+    Flags |= 1;
+    tInstanceRecord* record = Instance;
+    record->m_iFlags = ((unsigned int)record->m_iFlags & 0xFFFFFFFD) | 4;
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/floatingnode", cFloatingNode_cFloatingNode1);
+#ifdef SKIP_ASM
+struct cFloatingNode;
+
+// Element type with an empty constructor; the array new leaves only its loop counters.
+struct sAnimFrame_ED88 {
+    char data[0x40];
+    sAnimFrame_ED88() {}
+};
+
+/**
+ * Reconstructs a floating node from a replay frame.
+ *
+ * Runs the replay cMoveNode constructor (cMoveNode_cMoveNode), clears Info and installs cFloatingNode_vtbl. Reads a
+ * 4-byte flag from @p stream (virtual slot 2, read) and calls cFloatingNode_initInfo when it is set, then reads the
+ * 0x48-byte cFloatingNodeState into +0x2C. Allocates AnimMats ("FloatingMats", one 0x40-byte matrix per mesh of the
+ * instance's model) and sets the RootTransformDirty bit in Flags.
+ *
+ * The replay loader calls it for node type 14 on a cMemMan_alloc(0x7C, "Floating") block.
+ *
+ * @param bucket  the bucket the node is added to
+ * @param stream  the replay frame to read from
+ */
+cFloatingNode::cFloatingNode(int bucket, cBxReplayFrame* stream) : cMoveNode(bucket, stream)
+{
+    int hasInfo;
+    Info = 0;
+    stream->read((char*)&hasInfo, 4);
+    if (hasInfo != 0) {
+        initInfo();
+    }
+    stream->read((char*)&ZSpring, 72);
+    sAnimFrame_ED88** pf = (sAnimFrame_ED88**)(&AnimMats);
+    *pf = new ("FloatingMats", 0x20000000, 0) sAnimFrame_ED88[Instance->m_Model->m_iNumMeshes];
+    Flags |= 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("object/floatingnode", _$_13cFloatingNode);
+#ifdef SKIP_ASM
+/**
+ * Destroys a floating node: restores its own overlap system (cFloatingNode::restoreOverlapSystem) and frees its
+ * matrices (AnimMats, with operator delete); the cMoveNode part does the rest and frees it when asked.
+ */
+cFloatingNode::~cFloatingNode()
+{
+    cFloatingNode::restoreOverlapSystem();
+    operator_delete((int*)AnimMats);
+}
+#endif
 
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_initInfo__FP13cFloatingNode);
@@ -546,32 +658,3 @@ void cFloatingNode::writeToReplayFrame(cBxReplayFrame* stream)
     stream->write((const char*)&ZSpring, 72);
 }
 #endif
-
-//100%
-INCLUDE_ASM("object/floatingnode", cInstanceNode_cInstanceNode1);
-#ifdef SKIP_ASM
-extern "C" void cObjectInterface_addToFocusBox(void* node);
-
-/**
- * Constructs the instance-node base of a node for a placed instance.
- *
- * Runs the sort-node constructor cSortObjNode_cSortObjNode1, stores the record in Instance, installs cInstanceNode_vtbl
- * and makes this node the record's active node (cInstanceNode_setActiveNode). Unless the record flags have bit 0x100 or
- * the type is ATYPE_DEAD, ATYPE_HIDE or ATYPE_DEADFADE, it also passes the record to cObjectInterface_addToFocusBox.
- *
- * @param bucket  update bucket
- * @param type  node type (tObjNodeType)
- * @param node  instance record the node drives
- */
-cInstanceNode::cInstanceNode(int bucket, tObjNodeType type, tInstanceRecord* node) : cSortObjNode(bucket, type)
-{
-    Instance = node;
-    setActiveNode(node);
-    if ((node->m_iFlags & 0x100) == 0) {
-        if (type != ATYPE_DEAD && type != ATYPE_HIDE && type != ATYPE_DEADFADE) {
-            cObjectInterface_addToFocusBox(node);
-        }
-    }
-}
-#endif
-
