@@ -3483,25 +3483,23 @@ void cSSXAudio::UpdateAttachedSounds()
 {
     for (int i = 0; i < 30; i++) {
         if (AttachedSounds[i].used != true) continue;
-        cInstanceNode* node = AttachedSounds[i].inst->m_pActiveNode;
-        if (node == 0) {
+        if (AttachedSounds[i].inst->m_pActiveNode == 0) {
             BANKMONITOR_StopHandle(AttachedSounds[i].handle, 1, 0.0f);
             AttachedSounds[i].used = 0;
         } else if (AttachedSounds[i].mesh == tAttachSoundStruct::kModelMesh) {
+            const t4Matrix* transform = AttachedSounds[i].inst->m_pActiveNode->getRootTransform();
             sSsVec4FA0 pos;
-            pos = *(sSsVec4FA0*)&node->getRootTransform()->row[3];
+            pos = *(sSsVec4FA0*)&transform->row[3];
+            *(sSsVec4FA0*)&AttachedSounds[i].pos = pos;
+        } else if (AttachedSounds[i].inst->m_pActiveNode->hasAnimMats()) {
+            const t4Matrix* transform = AttachedSounds[i].inst->m_pActiveNode->getAnimMat(AttachedSounds[i].mesh);
+            sSsVec4FA0 pos;
+            pos = *(sSsVec4FA0*)&transform->row[3];
             *(sSsVec4FA0*)&AttachedSounds[i].pos = pos;
         } else {
-            if (node->hasAnimMats()) {
-                cInstanceNode* meshNode = AttachedSounds[i].inst->m_pActiveNode;
-                sSsVec4FA0 pos;
-                pos = *(sSsVec4FA0*)&meshNode->getAnimMat(AttachedSounds[i].mesh)->row[3];
-                *(sSsVec4FA0*)&AttachedSounds[i].pos = pos;
-            } else {
-                sSsVec4FA0 pos;
-                pos = *(sSsVec4FA0*)AttachedSounds[i].inst->m_fmTransform.m[3];
-                *(sSsVec4FA0*)&AttachedSounds[i].pos = pos;
-            }
+            sSsVec4FA0 pos;
+            pos = *(sSsVec4FA0*)AttachedSounds[i].inst->m_fmTransform.m[3];
+            *(sSsVec4FA0*)&AttachedSounds[i].pos = pos;
         }
     }
 }

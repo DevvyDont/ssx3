@@ -119,9 +119,6 @@ void cBEBoltInterface_refreshVisibleBolts(void* iface) __asm__("cBEBoltInterface
 //100%
 INCLUDE_ASM("main/gameload", cGame_load);
 #ifdef SKIP_ASM
-// FAKEMATCH: an unused 11-byte copy `name` of str_data_ui_ov (the call passes str_data_ui_ov.c directly); plain form 99.21%.
-// Byte-identical and behaves like the plain form; landed marked under the 2026-11-14
-// ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -255,8 +252,6 @@ struct sVEntryVoidGL {
     void (*fn)(void*, ...);
 };
 
-struct sName11GL { char c[11]; };
-extern sName11GL str_data_ui_ov;
 
 inline void* operator new(unsigned int, void* p) { return p; }
 
@@ -514,14 +509,14 @@ extern "C" void cGame_load(cGame* self)
     cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 93.0f);
     for (unsigned int i = 0; i < 2; i++) {
 #if RETAIL_VTABLES
-        worlds[i] = cTransitionMan_cTransitionMan(operator new(132, str_cTransitionMan, 0, 0), 3, i);
+        worlds[i] = cTransitionMan_cTransitionMan(operator new(132, "cTransitionMan", 0, 0), 3, i);
 #else
-        worlds[i] = new (str_cTransitionMan, 0, 0) cTransitionMan(3, i);
+        worlds[i] = new ("cTransitionMan", 0, 0) cTransitionMan(3, i);
 #endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
-        lights[i] = cSplashManager_cSplashManager(operator new(4144, str_cSplashManager, 0, 0), 2, i);
+        lights[i] = cSplashManager_cSplashManager(operator new(4144, "cSplashManager", 0, 0), 2, i);
 #else
-        lights[i] = new (str_cSplashManager, 0, 0) cSplashManager(2, i);
+        lights[i] = new ("cSplashManager", 0, 0) cSplashManager(2, i);
 #endif /* RETAIL_VTABLES */
     }
 #if RETAIL_VTABLES
@@ -549,8 +544,8 @@ extern "C" void cGame_load(cGame* self)
 #endif /* RETAIL_VTABLES */
     self->UI = (cUIEngine*)ui;
     ui->p10 = (void*)SSXApp->FELocale;
-    sName11GL name = str_data_ui_ov;
-    cUIEngine_loadFile((sUIGL*)self->UI, str_data_ui_ov.c);
+    char name[] = "data/ui/ov";     // retail copies the path to the stack and never reads the copy
+    cUIEngine_loadFile((sUIGL*)self->UI, "data/ui/ov");
 #if RETAIL_VTABLES
     sUIDataGL* data = (sUIDataGL*)operator new(0x1C, str_OVUIInput, 0, 0);
     data->flag = 0;

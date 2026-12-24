@@ -671,7 +671,8 @@ void cFEStateMountainRoom::updateMarkers()
                 int event = gMedalsInfo[peak][trophy][i].event;
                 if (event < 0)
                     break;
-                unsigned int st = getChallengeMedal(mUserNum, mCharID, peak, trophy, i);
+                int charId = mCharID;
+                unsigned int st = getChallengeMedal(mUserNum, charId, peak, trophy, i);
                 if (event == kGAMEEVENT_RACE) {
                     SHOW_MARKER_3340(mpRaceMarkers, raceCount);
                 } else if (event == kGAMEEVENT_SLOPESTYLE) {

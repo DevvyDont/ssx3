@@ -4070,6 +4070,12 @@ tRect cExpandMenuItem::preRender()
 //100%
 INCLUDE_ASM("util/menu", cExpandMenuItem_render);
 #ifdef SKIP_ASM
+// cMenu::getItem as an inline (the 2003 preview's; retail's own out-of-line copy is cMenu_getItem).
+static inline cMenuItem* menuItemAt(cMenu* menu, int i)
+{
+    return menu->Items[i];
+}
+
 /**
  * Draws an expandable menu item: its title and, while it has the focus, its sub-items.
  *
@@ -4083,15 +4089,15 @@ void cExpandMenuItem::render(tRect* rect)
 {
     tRect pos = *rect;
     for (int i = 0; i < ExpandMenu.NumItems; i++) {
-        if (ExpandMenu.Items[i]->isActive() == 0) {
+        if (menuItemAt(&ExpandMenu, i)->isActive() == 0) {
             continue;
         }
-        if (this == Menu->getFocusItem() || ExpandMenu.Items[i] == Title) {
-            int off = ExpandMenu.Items[i] == Title ? 0 : 20;
+        if (this == Menu->getFocusItem() || menuItemAt(&ExpandMenu, i) == Title) {
+            int off = menuItemAt(&ExpandMenu, i) == Title ? 0 : 20;
             ItemRect[i].X = pos.X + (float)off;
             ItemRect[i].Y = pos.Y;
             ItemRect[i].W = pos.W - (float)off;
-            ExpandMenu.Items[i]->render(&ItemRect[i]);
+            menuItemAt(&ExpandMenu, i)->render(&ItemRect[i]);
             pos.Y += ItemRect[i].H;
         }
     }

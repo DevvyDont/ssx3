@@ -35,6 +35,9 @@ Notes:
 - **The game's compiler** is a copy of V1.36, `eegcc-2.95.3-V1.36-vecmark`, which configure.py makes on its first
   run with `tools/patch_vecmark.py`. It switches on SN's dormant `vec_mark` insn, which the retail code shows EA's
   compiler emitted (that file's header has the evidence).
+- **A second change** goes on top: `eegcc-2.95.3-V1.36-vcall`, made with `tools/patch_vcall.py`, is the compiler the
+  units use. In a virtual call it puts the address of the function's word in the vtable in a register before the
+  arguments, as retail does (section "The virtual calls" below).
 - **The assemblers** of all three get a larger obstack chunk (`tools/patch_as_chunk.py`, on every configure;
   idempotent), so the R5900 short-loop padding doesn't depend on where a function sits in its unit.
 - **Ps2EeAs**, SN's own assembler from the V1.36 package (`ee/bin/Ps2EeAs.exe`), assembles the newlib unit
@@ -49,10 +52,33 @@ Notes:
   functions assemble from their asm), but the objdiff build (`./configure.py -c -o`) can't match them, and some of
   those units fail to compile there. Run `scripts/setup.sh`.
 
+## The virtual calls
+
+A virtual call whose argument calls or branches came out of V1.36 differently from the game's code. Of the 262 calls
+that were written by hand for that (`#if RETAIL_VTABLES`), 5 match as plain C++ with V1.36 and 206 with the two changes
+here.
+`-fforce-addr`, which puts every address in a register first, is what showed the way, but it is not what EA's compiler
+did. Measured on the 15,040 matched functions (2026-12-23):
+
+| Build | Matched functions that stop matching |
+|---|---|
+| `-fforce-addr` on every unit | 149, among them ordinary code in the same source files as the calls that need it (`cRider::updateSplit4` against `cRider::transport`) |
+| the flag's effect on vtable pointers and on a slot's function word only (`tools/patch_vcall.py`) | 7 |
+
+`ai/dangerman` and `ai/all_in_one_ai`, plain C++ first written for the flag, match with the second build without it.
+With the second build four of the seven match again in plainer code. The other three are loops where gcc's limit for
+moving code out of a loop is met to within an instruction or two; their units (`fe/fepopupmisc`, `fe/ovstatelodge`,
+`main/gameload`) stay on the build without it. `sound/asyncsys` is the one unit that has the whole flag:
+all its functions match as plain C++ with it, and three of them match only with it.
+
+No other option of gcc 2.95 has the effect, and none of the SN compilers at hand does it unpatched (2.95.2 builds 273a
+and 274, 2.95.3 builds 107, 114 and V1.36). Like `vec_mark`, it says EA used a build we don't have, and the patch
+describes what that build does, not how.
+
 ## Flags
 
 Everything compiles with `-O2`, and C++ adds `-fno-exceptions` (the game's constructors have no exception cleanup
-code). A few units add their own flags (`UNIT_CFLAGS`: `-G0`, `-fno-rtti`, `-fexceptions`, `-O0`); configure.py's
+code). A few units add their own flags (`UNIT_CFLAGS`: `-G0`, `-fno-rtti`, `-fexceptions`, `-O0`, `-fforce-addr`); configure.py's
 comment on each says what in the retail code shows it. The proof for all of them is the same: every matched
 function compiles to the retail bytes with them.
 

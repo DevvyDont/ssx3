@@ -35,13 +35,17 @@ if sys.platform == "darwin":
     COMMON_INCLUDES += " -isystem tools/macos/include"
 
 
-# The compiler is SN V1.36 with its dormant `vec_mark` insn switched on (see tools/patch_vecmark.py):
-# the retail code shows EA's compiler emitted it in every empty array-ctor loop. The patched copy is
-# generated from the stock download on first configure.
+# The compiler is SN V1.36 with two changes that the retail code shows in EA's: its dormant `vec_mark` insn switched on
+# (tools/patch_vecmark.py: every empty array-ctor loop) and the addresses of vtable pointers and of a virtual call's
+# function word loaded into registers (tools/patch_vcall.py). The patched copies are generated from the stock download on
+# first configure.
 STOCK_CC_DIR = f"{TOOLS_DIR}/cc/eegcc-2.95.3-V1.36"
-CC_DIR = f"{TOOLS_DIR}/cc/eegcc-2.95.3-V1.36-vecmark"
-if not os.path.isdir(CC_DIR) and os.path.isdir(STOCK_CC_DIR):
-    subprocess.run([sys.executable, f"{TOOLS_DIR}/patch_vecmark.py", STOCK_CC_DIR, CC_DIR], check=True)
+VECMARK_CC_DIR = f"{TOOLS_DIR}/cc/eegcc-2.95.3-V1.36-vecmark"
+CC_DIR = f"{TOOLS_DIR}/cc/eegcc-2.95.3-V1.36-vcall"
+if not os.path.isdir(VECMARK_CC_DIR) and os.path.isdir(STOCK_CC_DIR):
+    subprocess.run([sys.executable, f"{TOOLS_DIR}/patch_vecmark.py", STOCK_CC_DIR, VECMARK_CC_DIR], check=True)
+if not os.path.isdir(CC_DIR) and os.path.isdir(VECMARK_CC_DIR):
+    subprocess.run([sys.executable, f"{TOOLS_DIR}/patch_vcall.py", VECMARK_CC_DIR, CC_DIR], check=True)
 if not os.path.isdir(CC_DIR):
     print(f"warning: {STOCK_CC_DIR} missing: run scripts/setup.sh (tools/cc/README.md)")
 DRIVER_PATH_FLAG = f"-B{CC_DIR}/lib/gcc-lib/ee/2.95.3/"
@@ -57,11 +61,10 @@ UNIT_CFLAGS = {
     # Built without RTTI: retail vtable headers are {delta, 0} and every cRider-derived class shares cRider's +0x6D0
     # sub-vtable D_00459B90, which g++ 2.95 only does with -fno-rtti (func_00142A50; whole unit unchanged, 2026-11-08).
     "ai/control/handplantcontrol": "-fno-rtti",
-    "ai/all_in_one_ai": "-fno-rtti -fforce-addr",
+    "ai/all_in_one_ai": "-fno-rtti",
     "ai/all_in_one_ai_end": "-fno-rtti",
     "ai/cmpturn": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
-    # -fforce-addr: retail keeps the address of a vtable entry's function word across a call's arguments (Update).
-    "ai/dangerman": "-fno-rtti -fforce-addr",
+    "ai/dangerman": "-fno-rtti",
     "ai/focusbox": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
     "ai/rideranim": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
     "ai/ridercollide": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
@@ -208,7 +211,7 @@ compiler_type = "gcc"
 [preserve_macros]
 
 [decompme.compilers]
-"tools/cc/eegcc-2.95.3-V1.36-vecmark/bin/gcc" = "eegcc-2.95.3-V1.36"
+"tools/cc/eegcc-2.95.3-V1.36-vcall/bin/gcc" = "eegcc-2.95.3-V1.36"
 """)
 
 

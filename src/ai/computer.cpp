@@ -3057,11 +3057,7 @@ void cAI::RefreshGroupAI()
         int j;
         for (j = 0; j < 6; j++)
         {
-            sRiderPair* relation = &Riders[i]->mRelations[j];
-            int visible = 0;
-            if (i != j && j < NumberOfRidersAllocated)
-                visible = Riders[i]->isLoaded() != 0;
-            relation->mValid = visible;
+            Riders[i]->mRelations[j].mValid = i != j && j < NumberOfRidersAllocated && Riders[i]->isLoaded();
             if (j < NumberOfRidersAllocated)
             {
                 Riders[i]->mRelations[j].IsHuman = Riders[j]->isHuman();

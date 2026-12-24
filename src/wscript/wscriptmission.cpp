@@ -79,24 +79,22 @@ void cFEStateUberTrick::updateTrickMenu()
         char name[0x10];
         sprintf(name, "Trick%02d", i);
         cUIThing* uiObj = (cUIThing*)screen->getObjectByHashName(GetHashValue32(name));
-        char** lp = &labels[i];
         if (((char*)uiObj) != 0) {
-            *lp = ((char*)uiObj);
+            labels[i] = ((char*)uiObj);
             uiObj->setStatic(1);
             uiObj->setVisible(0);
             uiObj->mMiscData = -1;
         } else {
-            *lp = 0;
+            labels[i] = 0;
         }
         sprintf(name, "ck%02d", i);
         uiObj = (cUIThing*)screen->getObjectByHashName(GetHashValue32(name));
-        char** mp = &marks[i];
         if (((char*)uiObj) != 0) {
-            *mp = ((char*)uiObj);
+            marks[i] = ((char*)uiObj);
             uiObj->setVisible(0);
             uiObj->mMiscData = -1;
         } else {
-            *mp = 0;
+            marks[i] = 0;
         }
     }
     t3Vector textSize0, textSize1, textSize2, spareVec, instPos0, instPos1, instPos2, btnPos0, btnPos1, btnPos2, btnSize0, btnSize1, btnSize2;

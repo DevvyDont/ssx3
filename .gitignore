@@ -32,6 +32,7 @@ objdiff.json
 tools/wibo/
 tools/objdiff/objdiff-cli-macos
 tools/cc/eegcc-2.95.3-V1.36-vecmark
+tools/cc/eegcc-2.95.3-V1.36-vcall
 tools/cc/eegcc-2.95.3-114
 tools/cc/ee-gcc2.9-991111
 tools/cc/ee-gcc2.9-991111-01

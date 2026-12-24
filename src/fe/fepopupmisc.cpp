@@ -298,6 +298,12 @@ static inline int clamp_F050(int v, int lo, int hi)
     return v;
 }
 
+// cUIState::setPendingDelete as an inline (retail's own out-of-line copy is cUIState_setPendingDelete).
+static inline void setPendingDelete_F050(cUIState* state, bool pendingDelete)
+{
+    state->mAttrBits.mPendingDelete = pendingDelete;
+}
+
 /**
  * Moves the screen offset with the first pad that has input, or closes the popup on accept (keep) or back
  * (cancel).
@@ -317,12 +323,12 @@ void cFEPopupScreenPos::onUpdate()
         if (in->isNext()) {
             sound_F050((this), 6);
             mAccept = 1;
-            mAttrState |= 0x80;
+            setPendingDelete_F050(this, true);
             mpEngine->mStateStack.pop(1);
         } else if (in->isPrevious()) {
             sound_F050((this), 3);
             mAccept = 0;
-            mAttrState |= 0x80;
+            setPendingDelete_F050(this, true);
             mpEngine->mStateStack.pop(1);
         } else if (in->isLeft()) {
             mX--;
