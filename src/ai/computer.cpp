@@ -270,7 +270,7 @@ void cComputer::getRailslideCmd(tRailslideCmd& cmd)
     bool isPrewind, toPipe, toRail, isSpin, isFlip;
 #ifdef HOST
     toRail = false; // PC: retail leaves it unset without a jump event; every machine of an online race must agree
-#endif
+#endif /* HOST */
     bool isJump = checkForJumpEvent(mDesiredSpeed, isPrewind, toPipe, toRail, isSpin, isFlip);
     mToRail = toRail; // Retail bug: toRail holds nothing when there is no jump event.
     cmd.UberGrindID = -1;
