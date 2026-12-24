@@ -1,58 +1,691 @@
-#include "vtable.h"
 #include "common.h"
 #include "ui/uithing.h"
-#include "ui/uiscreen.h"
 #include "be/beinterface.h"
-#include "be/be.h"
-#include "be/beintplayer.h"
-#include "main/gamestate.h"
 #include "ui/uiengine.h"
+#include "sound/ssxaudio.h"
+#include "fe/ovstatepause.h"
+#include "be/beintnetwork.h"
+#include "online/gamecomm.h"
+#include "main/game.h"
+#include "main/ssxapp.h"
+#include "util/locale.h"
+#include "ui/uiscreen.h"
+#include "ui/uimenu.h"
+#include "ui/uitext.h"
+#include "pc_hook.h"
+#include "be/be.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "fe/festaterewards.h"
+#include "fe/hudradar.h"
+#include "fe/ovstatehud.h"
+#include "fe/ovstatemanager.h"
+#include "fe/ovstates.h"
+#include "fe/uitemplatemap.h"
+#include "libc.h"
+#include "main/ssxappdtor.h"
+#include "sound/audiointerface.h"
+#include "fe/festateaudiooptions.h"
+#include "main/gamestate.h"
 #include "movie/mcoverlaymanager.h"
 #include "fe/ovstate.h"
-#include "sound/ssxaudio.h"
 #include "bx/appman.h"
 #include "ui/uistate.h"
 #include "be/beintnewrace.h"
 #include "fe/ovstateheat.h"
 #include "fe/ovstaterewards.h"
-#include "fe/ovstatepause.h"
 #include "fe/ovstatesavereplay.h"
 #include "fe/ovstatesaveoptions.h"
 #include "online/lobbyman.h"
-#include "main/gamemode.h"
-#include "be/beintnetwork.h"
-#include "online/gamecomm.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
 #include "ai/rider.h"
-#include "ui/uitext.h"
 #include "util/bxmemcard.h"
-#include "util/locale.h"
 #include "ui/uislider.h"
 #include "ui/uilistbox.h"
-#include "ui/uimenu.h"
 #include "main/gameviewman.h"
 #include "camera/camera.h"
 #include "camera/race/racecontroller.h"
-#include "pc_hook.h"
-#include "be/beintbolt.h"
-#include "be/beintcharacter.h"
 #include "online/voipman.h"
 #include "replay/replay.h"
 #include "be/beintoption.h"
 #include "be/belibrary.h"
-#include "bx/bxutil.h"
-#include "bx/memnew.h"
 #include "fe/festatecharequip.h"
-#include "fe/ovstatemanager.h"
-#include "fe/ovstates.h"
-#include "libc.h"
 #include "main/all_in_one_main.h"
-#include "main/ssxappdtor.h"
-#include "sound/audiointerface.h"
-#include "ui/uistatestack.h"
 #include "util/bxps2memcard.h"
 #include "fe/ovstateprofile.h"
+
+//100%
+INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onCreateScreen);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+#include "vtable.h"
+
+// Declarations shared by the functions of this unit.
+struct cUIText;
+
+
+
+
+
+
+
+
+
+extern char* str_H_J[];
+
+
+/**
+ * Creates the pause menu ("31paus_freeride"): labels its up-to-8 option rows, decides which options are
+ * enabled, pauses audio.
+ *
+ * Options come from the state's list (mPauseMenuOptions, mPauseMenuNumOptions entries): return, restart event, options,
+ * audio, quit, give up, challenge and competition quits, session, transport, messages. In game state 0xB give up is
+ * disabled; offline, when cGame_canUserActivatePauseMenu() fails or a controller is unplugged, only return stays
+ * enabled. Restores the last selection.
+ */
+void cOVTemplate_PauseMenu::onCreateScreen()
+{
+    cOVTemplate_PauseMenu* self = this;
+    char name[2];
+    self->mHashName = GetHashValue32("cOVTemplate_PauseMenu");
+    cUIEngine* engine = self->mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(self, GetHashValue32("31paus_freeride"), 0);
+    self->mpPauseScreen = screen;
+    if (screen != 0) {
+        screen->playFrame(0, 0);
+    }
+    cOVStateManager_addPDATemplate();
+    self->cOVState::onCreateScreen();
+    // PC: an imported track's pause menu has no Transport or Map (pc/tracks)
+    PC_HOOK(track_pause_menu, self->mPauseMenuOptions, &self->mPauseMenuNumOptions);
+    // PC: online, the 2003 network game's rows: Return, Options, Quit (pc/net/pause.cpp)
+    PC_HOOK(pause_menu, self->mPauseMenuOptions, &self->mPauseMenuNumOptions);
+    memset(name, 0, 2);
+    for (int i = 0; i < 8; i++) {
+        name[0] = '0' + i;
+        cUIThing* textObj = self->mpPauseScreen->getObjectByHashName(GetHashValue32(name));
+        if (textObj != 0) {
+            if (i < self->mPauseMenuNumOptions) {
+                int nameHash = GetHashValue32(str_H_J[self->mPauseMenuOptions[i]]);
+                cUILocaleInterface* mgr = self->mpEngine->mpLocaleInterface;
+                if (mgr->getStringByHash(nameHash) != 0) {
+                    ((cUIText*)textObj)->setUnicodeStringByID(nameHash);
+                } else {
+                    ((cUIText*)textObj)->setAsciiString(str_H_J[self->mPauseMenuOptions[i]]);
+                }
+                textObj->mMiscData = self->mPauseMenuOptions[i];
+            } else {
+                textObj->setVisible(0);
+                textObj->setStatic(1);
+            }
+        }
+    }
+    // PC: online, the private lobby's host's End match row (pc/net/pause.cpp)
+    PC_HOOK(pause_menu_text, self->mpPauseScreen, self->mPauseMenuOptions, self->mPauseMenuNumOptions);
+    self->mMoveIcons = 1;
+    self->mNewMailAlphaDiff = 0.05f;
+    self->mNewMailAlpha = 0.0f;
+    self->mScreenExiting = 0;
+    int i;
+    for (i = 0; i < 14; i++) {
+        self->mPauseOptionUnlocked[i] = 1;
+    }
+    if (SSXApp->Game->mCurrentStateID == kGFSM_SectionLoad) {
+        self->mPauseOptionUnlocked[6] = 0;
+    }
+    SSXApp->BE->getInterface(7);
+    if (cBENetworkInterface_networkOpt.bIsNetworkGame == 0) {
+        cGame* game = SSXApp->Game;
+        if (game->canUserActivatePauseMenu() == 0 || SSXApp->Game->ControllerUnplugged != 0) {
+            for (i = 0; i < 14; i++) {
+                self->mPauseOptionUnlocked[i] = 0;
+                if (i == 1) {
+                    self->mPauseOptionUnlocked[i] = 1;
+                }
+            }
+        }
+    }
+    cUIMenu* menu = (cUIMenu*)self->mpPauseScreen->getObjectByHashName(GetHashValue32("Menu"));
+    if (menu != 0) {
+        menu->setSelectedByIndex(cOVTemplate_PauseMenu::mSelectedMenuIndex);
+    }
+    if (!PC_HOOK_HANDLED(pause_live, SSXApp->Game)) // PC: online, the race's sound plays on (pc/net/pause.cpp)
+        cAudioInterface_bxAudio()->PauseAudio();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onGainTransition);
+#ifdef SKIP_ASM
+extern char str_pct_s_group[];
+
+/**
+ * On its first transition, shows only the PDA icon groups of the menu's options and stacks them 40 units
+ * apart.
+ *
+ * @return 0
+ */
+bool cOVTemplate_PauseMenu::onGainTransition(bool)
+{
+    char buf[64];
+    if (mMoveIcons != 0) {
+        mMoveIcons = 0;
+        for (int i = 0; i < 14; i++) {
+            sprintf(buf, str_pct_s_group, gMenuItemIcons[i]);
+            cUIThing* obj = mpPauseScreen->getObjectByHashName(GetHashValue32(buf));
+            if (obj != 0) {
+                obj->setVisible(0);
+            }
+        }
+        for (int i = 0; i < 8; i++) {
+            if (i < mPauseMenuNumOptions) {
+                sprintf(buf, str_pct_s_group, gMenuItemIcons[mPauseMenuOptions[i]]);
+                cUIThing* obj = mpPauseScreen->getObjectByHashName(GetHashValue32(buf));
+                if (obj != 0) {
+                    obj->setVisible(1);
+                    t3Vector itemPos;
+                    itemPos.x = 0.0f;
+                    itemPos.z = 0.0f;
+                    itemPos.y = (float)i * 40.0f;
+                    obj->mPosition = itemPos;
+                }
+            }
+        }
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onGainFocus);
+#ifdef SKIP_ASM
+/**
+ * Recolours the pause menu rows for focus (selected or not, enabled or disabled), then gives the state focus.
+ *
+ * @param pPrevState  the state that had focus before, passed on to cUIState_onGainFocus()
+ */
+void cOVTemplate_PauseMenu::onGainFocus(cUIState* pPrevState)
+{
+    char buf[32];
+    cUIThing* obj;
+    int* sel = (int*)&mPauseMenuOptions;
+    char* flags = (char*)&mPauseOptionUnlocked;
+    int i = 0;
+    while (i < 8 && (sprintf(buf, "%d", i),
+                     obj = mpPauseScreen->getObjectByHashName(GetHashValue32(buf)),
+                     i < mPauseMenuNumOptions)) {
+        if (obj != 0) {
+            if (i == cOVTemplate_PauseMenu::mSelectedMenuIndex) {
+                if (*(int*)(flags + (*sel << 2)) != 0) {
+                    obj->setColour(cOVTemplate_PauseMenu::selectedColour);
+                } else {
+                    obj->setColour(cOVTemplate_PauseMenu::selectedLockedColour);
+                }
+            } else {
+                if (*(int*)(flags + (*sel << 2)) != 0) {
+                    obj->setColour(cOVTemplate_PauseMenu::regularColour);
+                } else {
+                    obj->setColour(cOVTemplate_PauseMenu::lockedColour);
+                }
+            }
+        }
+        sel++;
+        i++;
+    }
+    cUIState::onGainFocus(pPrevState);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onLoseFocus__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing when the pause menu loses focus; the body is empty.
+ */
+void cOVTemplate_PauseMenu::onLoseFocus(cUIState*)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onUpdate);
+#ifdef SKIP_ASM
+class cUIScreen;
+
+/**
+ * Pulses the "NewMail" icon while messages are waiting and closes the pause menu when an online pause times
+ * out.
+ *
+ * The pulse runs in kOVSTATE_PAUSE_COMPETE, _BIGCHAL and _SPOKE when countUnreadMessages() reports mail. When the online
+ * pause or overlay timeout reaches 0 it sends an unpause, plays "trans_out", removes the PDA and pops the pause state.
+ */
+void cOVTemplate_PauseMenu::onUpdate()
+{
+    int st = mPauseMenuType;
+    if ((st == kOVSTATE_PAUSE_COMPETE || st == kOVSTATE_PAUSE_BIGCHAL || st == kOVSTATE_PAUSE_SPOKE)
+        && countUnreadMessages() > 0)
+    {
+        float phase = mNewMailAlpha + mNewMailAlphaDiff;
+        mNewMailAlpha = phase;
+        if (phase >= 1.0f)
+        {
+            mNewMailAlpha = 1.0f;
+            mNewMailAlphaDiff = -mNewMailAlphaDiff;
+        }
+        else if (phase < 0.0f)
+        {
+            mNewMailAlpha = 0.0f;
+            mNewMailAlphaDiff = -mNewMailAlphaDiff;
+        }
+        cUIThing* uiObj = mpPauseScreen->getObjectByHashName(GetHashValue32("NewMail"));
+        if (uiObj != 0)
+        {
+            tARGB color = uiObj->mColour;
+            color.A = mNewMailAlpha;
+            uiObj->setColour(color);
+        }
+    }
+    cOVState::onUpdate();
+    cGameComm* gameComm = cGameComm_mGameComm;
+    if (gameComm == 0)
+        return;
+    int go = 0;
+    if (gameComm->mPauseTimeout == 0 || gameComm->mOverlayTimeout == 0)
+        go = 1;
+    if (!go)
+        return;
+    cGameComm_mGameComm->sendPauseCmd(false);
+    cGameComm* comm = cGameComm_mGameComm;
+    comm->mPauseTimeout = -1;
+    comm->mOverlayTimeout = -1;
+    int frame = mpPauseScreen->getFrameByLabel(GetHashValue32("trans_out"));
+    mpPauseScreen->playFrame(frame, 1);
+    mScreenExiting = 1;
+    cOVStateManager_removePDATemplate();
+    mpEngine->mStateStack.pop(1);
+    cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
+}
+#endif
+
+
+//100%
+INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onDestroyScreen__FPv);
+#ifdef SKIP_ASM
+/**
+ * Destroys the pause menu's screens: forgets its playing screen animation (+0xC4), then runs
+ * cOVState_onDestroyScreen().
+ *
+ * The pointer at +0xC4 holds the result of cUIScreen_playFrame() while a frame animation plays.
+ */
+void cOVTemplate_PauseMenu::onDestroyScreen()
+{
+    mpThread = 0;
+    cOVState::onDestroyScreen();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onWidgetMenu);
+#ifdef SKIP_ASM
+/**
+ * Swallows menu kONOPTION and kONMISC and refuses kONNEXT in the pause menu.
+ *
+ * @param menu  the menu (On Tour cUIMenu* pMenu), unused
+ * @param event  menu event number (On Tour Event)
+ * @return 0x100 for kONOPTION and kONMISC, 0 for kONNEXT, otherwise 0x101
+ */
+int cOVTemplate_PauseMenu::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
+{
+    switch (event) {
+    case cUIMenu::kONOPTION:
+    case cUIMenu::kONMISC:
+        return 0x100;
+    case cUIMenu::kONNEXT:
+        return 0;
+    }
+    return 257;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onWidgetEvent);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+struct cUIText;
+extern "C" void cOVTemplate_PauseMenu_setPDAIconColor(cOVTemplate_PauseMenu* self, int idx, bool on);
+extern char* str_H_J_b[];
+
+
+static inline void stopReplay_PMWE()
+{
+    if (cGameComm_mGameComm != 0) {
+        cGameComm_mGameComm->sendPauseCmd(false);
+        cGameComm* gameComm = cGameComm_mGameComm;
+        gameComm->mPauseTimeout = -1;
+        gameComm->mOverlayTimeout = -1;
+    }
+}
+
+/**
+ * Handles the pause menu: runs the chosen option, resumes on back, and updates colours, icons and help on
+ * highlight.
+ *
+ * Selecting a disabled option only plays sound 4. Return (1) and back resume the game, popping the pause
+ * state;
+ * restart, options, quit, give up, session, transport (map style 2) and messages open their overlays, audio
+ * opens
+ * cFEStateAudioOptions.
+ *
+ * @param pWidget  the option row (its option in mMiscData), or 0
+ * @param event  widget event number: kONNEXT select, kONPREV back, kONGAINFOCUS highlight, kONLOSEFOCUS unhighlight
+ */
+void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
+{
+    if (pWidget == 0)
+        return;
+    switch (event) {
+    case cUIState::kONNEXT: {
+        cUISoundInterface* snd = &gUISoundNull;
+        if (mpEngine->mpSound != 0)
+            snd = mpEngine->mpSound;
+        cUIMenu* menu = static_cast<cUIMenu*>(mpPauseScreen->getObjectByHashName(GetHashValue32("Menu")));
+        if (mPauseOptionUnlocked[pWidget->mMiscData] == 0) {
+            snd->playSound(4);
+            return;
+        }
+        snd->playSound(6);
+        cOVTemplate_PauseMenu::mSelectedMenuIndex = menu->mScrollItemCurrent;
+        int frame = mpPauseScreen->getFrameByLabel(GetHashValue32("trans_out"));
+        mpPauseScreen->playFrame(frame, 1);
+        mScreenExiting = 1;
+        switch (pWidget->mMiscData) {
+        case 1:
+            stopReplay_PMWE();
+            cOVStateManager_removePDATemplate();
+            mpEngine->mStateStack.pop(1);
+            cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
+            cAudioInterface_bxAudio()->ResumeAudio();
+            break;
+        case 2:
+            cOVStateManager_mIsPauseDialog = 1;
+            cOVStateManager_triggerOverlay(23);
+            break;
+        case 3:
+            cOVStateManager_triggerOverlay(7);
+            break;
+        case 4: {
+            cUIEngine* owner = SSXApp->Game->UI;
+            char* popup = (char*)new ("cFEStateAudioOptions", 0, 0) cFEStateAudioOptions(owner, 0, 0);
+            *(int*)(popup + 0x1C) = (*(int*)(popup + 0x1C) & ~0x3F00) | 0x100;
+            owner->mStateStack.pushSpecial((cUIState*)popup, false, false);
+            break;
+        }
+        case 5:
+        case 13:
+            if (PC_HOOK_HANDLED(pause_quit, pWidget->mMiscData)) // PC: online, leave as a drop (pc/net/pause.cpp)
+                break;
+            cOVStateManager_triggerOverlay(0x18);
+            break;
+        case 6:
+            cOVStateManager_triggerOverlay(0x1C);
+            break;
+        case 7:
+            cOVStateManager_triggerOverlay(25);
+            break;
+        case 8:
+            cOVStateManager_triggerOverlay(26);
+            break;
+        case 9:
+            cOVStateManager_triggerOverlay(27);
+            break;
+        case 10:
+            cOVStateManager_triggerOverlay(0x20);
+            break;
+        case 11:
+            cUITemplate_MAP::mMapStyle = 2;
+            cOVStateManager_triggerOverlay(33);
+            break;
+        case 12:
+            cOVStateManager_triggerOverlay(34);
+            break;
+        }
+        break;
+    }
+    case cUIState::kONPREV:
+        stopReplay_PMWE();
+        cOVStateManager_removePDATemplate();
+        cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
+        mpEngine->mStateStack.pop(1);
+        cAudioInterface_bxAudio()->ResumeAudio();
+        break;
+    case cUIState::kONGAINFOCUS: {
+        if (mScreenExiting == 0) {
+            if (mPauseOptionUnlocked[pWidget->mMiscData] != 0)
+                pWidget->setColour(cOVTemplate_PauseMenu::selectedColour);
+            else
+                pWidget->setColour(cOVTemplate_PauseMenu::selectedLockedColour);
+            if (mScreenExiting == 0)
+                setPDAIconColor(pWidget->mMiscData, true);
+        }
+        cUIText* text = (cUIText*)mpPauseScreen->getObjectByHashName(GetHashValue32("help0"));
+        if (text != 0) {
+            text->setUnicodeStringByID(GetHashValue32(str_H_J_b[pWidget->mMiscData]));
+            // PC: online, Quit's and End match's help lines say what they do (pc/net/pause.cpp)
+            PC_HOOK(pause_menu_help, text, pWidget->mMiscData);
+        }
+        break;
+    }
+    case cUIState::kONLOSEFOCUS:
+        if (mScreenExiting != 0)
+            return;
+        if (mPauseOptionUnlocked[pWidget->mMiscData] != 0)
+            pWidget->setColour(cOVTemplate_PauseMenu::regularColour);
+        else
+            pWidget->setColour(cOVTemplate_PauseMenu::lockedColour);
+        if (mScreenExiting == 0)
+            setPDAIconColor(pWidget->mMiscData, false);
+        break;
+    case cUIState::kONSTART:
+    case cUIState::kONSELECT:
+    case cUIState::kONOPTION:
+    case cUIState::kONMISC:
+        break;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onInputBegin__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does no input handling for the pause menu and reports the input as not handled.
+ *
+ * @return always 0
+ */
+bool cOVTemplate_PauseMenu::onInputBegin(cUIInput*)
+{
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_setPDAIconColor);
+#ifdef SKIP_ASM
+struct cUIScreen;
+
+/**
+ * Plays an option's PDA icon animation: "<icon>_S" when it gains focus, "<icon>_R" (release) when it loses
+ * it.
+ *
+ * @param idx  the option (On Tour type), indexing the icon names
+ * @param on  nonzero for focus (On Tour focus)
+ */
+void cOVTemplate_PauseMenu::setPDAIconColor(int idx, bool on)
+{
+    char buf[64];
+    if (on) {
+        sprintf(buf, "%s_S", gMenuItemIcons[idx]);
+        unsigned short frame = mpPauseScreen->getFrameByLabel(GetHashValue32(buf));
+        if (frame != cUIScreen::kNoFrame && mpThread == 0) {
+            mpThread = (cUIThread*)mpPauseScreen->playFrame(frame, 1);
+        }
+    } else {
+        sprintf(buf, "%s_R", gMenuItemIcons[idx]);
+        unsigned short frame = mpPauseScreen->getFrameByLabel(GetHashValue32(buf));
+        if (frame != cUIScreen::kNoFrame) {
+            mpThread->mCurrentFrameNumber = frame;
+            mpThread->mLastFrameNumber = 0xFFFF;
+            mpThread = 0;
+        }
+    }
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_COMPETE_onCreateScreen);
+#ifdef SKIP_ASM
+/**
+ * Builds pause overlay 1's screen: sets its 6 menu options from gPauseCompeteMenu, then runs the shared pause-menu screen
+ * setup.
+ *
+ * Sets +0xBC (On Tour mPauseMenuNumOptions) to 6, copies that many option ids from gPauseCompeteMenu into the array at +0x9C
+ * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 1 and calls
+ * cOVTemplate_PauseMenu_onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_COMPETE_vtbl, the vtable
+ * cOVStateManager_triggerOverlay gives overlay 1 (the career (game path 0) event pause that cOVStateManager_triggerPauseMenu opens).
+ */
+void cOVState_PAUSE_COMPETE::onCreateScreen()
+{
+    int i;
+    mPauseMenuNumOptions = 6;
+    for (i = 0; i < mPauseMenuNumOptions; i++) {
+        mPauseMenuOptions[i] = gPauseCompeteMenu[i];
+    }
+    mPauseMenuType = kOVSTATE_PAUSE_COMPETE;
+    cOVTemplate_PauseMenu::onCreateScreen();
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_BIGCHAL_onCreateScreen);
+#ifdef SKIP_ASM
+/**
+ * Builds pause overlay 2's screen: sets its 6 menu options from gPauseBigChallengeMenu, then runs the shared pause-menu screen
+ * setup.
+ *
+ * Sets +0xBC (On Tour mPauseMenuNumOptions) to 6, copies that many option ids from gPauseBigChallengeMenu into the array at +0x9C
+ * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 2 and calls
+ * cOVTemplate_PauseMenu_onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_BIGCHAL_vtbl, the vtable
+ * cOVStateManager_triggerOverlay gives overlay 2 (the local-mission pause that cOVStateManager_triggerPauseMenu opens).
+ */
+void cOVState_PAUSE_BIGCHAL::onCreateScreen()
+{
+    int i;
+    mPauseMenuNumOptions = 6;
+    for (i = 0; i < mPauseMenuNumOptions; i++) {
+        mPauseMenuOptions[i] = gPauseBigChallengeMenu[i];
+    }
+    mPauseMenuType = kOVSTATE_PAUSE_BIGCHAL;
+    cOVTemplate_PauseMenu::onCreateScreen();
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_FREERIDE_onCreateScreen);
+#ifdef SKIP_ASM
+/**
+ * Builds pause overlay 3's screen: sets its 7 menu options from gPauseFreerideMenu, then runs the shared pause-menu screen
+ * setup.
+ *
+ * Sets +0xBC (On Tour mPauseMenuNumOptions) to 7, copies that many option ids from gPauseFreerideMenu into the array at +0x9C
+ * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 3 and calls
+ * cOVTemplate_PauseMenu_onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_FREERIDE_vtbl, the vtable
+ * cOVStateManager_triggerOverlay gives overlay 3 (the freeride (cGameMode 4) pause that cOVStateManager_triggerPauseMenu opens).
+ */
+void cOVState_PAUSE_FREERIDE::onCreateScreen()
+{
+    int i;
+    mPauseMenuNumOptions = 7;
+    for (i = 0; i < mPauseMenuNumOptions; i++) {
+        mPauseMenuOptions[i] = gPauseFreerideMenu[i];
+    }
+    mPauseMenuType = kOVSTATE_PAUSE_FREERIDE;
+    cOVTemplate_PauseMenu::onCreateScreen();
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_SPOKE_onCreateScreen);
+#ifdef SKIP_ASM
+/**
+ * Builds pause overlay 4's screen: sets its 5 menu options from gPauseSpokeMenu, then runs the shared pause-menu screen
+ * setup.
+ *
+ * Sets +0xBC (On Tour mPauseMenuNumOptions) to 5, copies that many option ids from gPauseSpokeMenu into the array at +0x9C
+ * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 4 and calls
+ * cOVTemplate_PauseMenu_onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_SPOKE_vtbl, the vtable
+ * cOVStateManager_triggerOverlay gives overlay 4 (the game-state-11 pause that cOVStateManager_triggerPauseMenu opens).
+ */
+void cOVState_PAUSE_SPOKE::onCreateScreen()
+{
+    int i;
+    mPauseMenuNumOptions = 5;
+    for (i = 0; i < mPauseMenuNumOptions; i++) {
+        mPauseMenuOptions[i] = gPauseSpokeMenu[i];
+    }
+    mPauseMenuType = kOVSTATE_PAUSE_SPOKE;
+    cOVTemplate_PauseMenu::onCreateScreen();
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_QUICKPLAY_onCreateScreen);
+#ifdef SKIP_ASM
+/**
+ * Builds pause overlay 5's screen: sets its 5 menu options from gQuickPlayMenu, then runs the shared pause-menu screen
+ * setup.
+ *
+ * Sets +0xBC (On Tour mPauseMenuNumOptions) to 5, copies that many option ids from gQuickPlayMenu into the array at +0x9C
+ * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 5 and calls
+ * cOVTemplate_PauseMenu_onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_QUICKPLAY_vtbl, the vtable
+ * cOVStateManager_triggerOverlay gives overlay 5 (the fallback pause that cOVStateManager_triggerPauseMenu opens).
+ */
+void cOVState_PAUSE_QUICKPLAY::onCreateScreen()
+{
+    int i;
+    mPauseMenuNumOptions = 5;
+    for (i = 0; i < mPauseMenuNumOptions; i++) {
+        mPauseMenuOptions[i] = gQuickPlayMenu[i];
+    }
+    mPauseMenuType = kOVSTATE_PAUSE_QUICKPLAY;
+    cOVTemplate_PauseMenu::onCreateScreen();
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_onCreateScreen);
+#ifdef SKIP_ASM
+/**
+ * Online pause overlay: fills in its menu items before the pause menu screen is built.
+ *
+ * Uses the three items of gOnlinePauseMenu (On Tour gOnlinePauseMenu), or the two of gSystemInitiatedPauseMenu (gSystemInitiatedPauseMenu)
+ * when cGame_canUserActivatePauseMenu (On Tour cGame::canUserActivatePauseMenu) returns 0; copies them to +0x9C with the count at
+ * +0xBC, sets +0x110 to 6 and runs cOVTemplate_PauseMenu_onCreateScreen.
+ */
+void cOVState_PAUSE_ONLINE::onCreateScreen()
+{
+    int* items = gOnlinePauseMenu;
+    mPauseMenuNumOptions = 3;
+    if (SSXApp->Game->canUserActivatePauseMenu() == 0) {
+        items = gSystemInitiatedPauseMenu;
+        mPauseMenuNumOptions = 2;
+    }
+    int i;
+    for (i = 0; i < mPauseMenuNumOptions; i++) {
+        mPauseMenuOptions[i] = items[i];
+    }
+    mPauseMenuType = kOVSTATE_PAUSE_ONLINE;
+    cOVTemplate_PauseMenu::onCreateScreen();
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onCreateScreen);
@@ -952,2189 +1585,3 @@ void cOVState_PAUSE_ONLINE_ERROR::setCancelHighLight(bool on)
     buttonBack->setVisible(on);
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_HEAT_PREEVENT_onCreateScreen);
-#ifdef SKIP_ASM
-#include "ai/ai.h"
-extern "C" void cOVTemplate_Simple_onCreateScreen(void* self);
-extern "C" char* cBENewRaceInterface_getLocationName1(void* iface);
-extern "C" void* cBEScoreInterface_getCurrentHighScore(void* iface, int idx);
-extern "C" char* formatMinutesSeconds(void* p);
-extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
-extern unsigned short str_pct_s_pct_s_k[];
-
-// FELocale's getStringByHash (slot 4) by hand: its vtable slot is read before the key is hashed, and a real virtual
-// call keeps the slot's address (vtable + 0x20) live across GetHashValue32 where retail indexes the vtable twice.
-static inline unsigned short* lookupString_1FB6B8(char* name)
-{
-    cFELocale* g = SSXApp->FELocale;
-    return g->getStringByHash(GetHashValue32(name));
-}
-
-/**
- * Builds the race pre-event overlay: the event title, the heat's tab and objective, and the rider list.
- *
- * Adds the "40race_pre" screen (kept in mpScreen) and the "OV_darkblue" backdrop, plays frame 0 of each and runs
- * cOVTemplate_Simple_onCreateScreen. "track_event" gets "<location> - <race>" (kT_cmnRaceCaps_b). In career (game path
- * 0) the heat's tab is shown ("tab_qualifier" for iHeatNum 0 / 1, "tab_semifinal" 2, "tab_final" 3) and "title_b"
- * hidden; other paths hide the tabs and title it kT_CMNStateMultiPlay (online) or kT_CMNStateQuickPlay.
- * "objTextLine1" reads kT_CMNRaceTop3SemiFinal (heat 1), kT_OVRRaceObjectives20 (heat 2) or kT_OVRRaceObjectives15.
- * Rows "rider1".."rider6" get each allocated rider's short name (GameModeMan's iCharacters / iCheatCharacters),
- * online the human riders' as "<name> (<player name>)"; rows past the AI's rider count are hidden. "topTime" shows the
- * event's record time (cBEScoreInterface_getCurrentHighScore on BE interface 8). Plays menu sound
- * keMenuSoundType_IGOverlayPopup and the announcer's event-start line.
- */
-void cOVState_HEAT_PREEVENT::onCreateScreen()
-{
-    char name[0x20];
-    unsigned short title[0x38];
-    unsigned short line[104];
-    char riderName[0xD0];
-    cUIEngine* eng = mpEngine;
-    cUIScreen* scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("40race_pre"), 0);
-    mpScreen = scr;
-    if (scr != 0)
-        scr->playFrame(0, 0);
-    eng = mpEngine;
-    scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
-    if (scr != 0)
-        scr->playFrame(0, 0);
-    cOVTemplate_Simple_onCreateScreen(this);
-    cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBECharacterInterface* iface2 = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
-    void* iface0 = cBE::getBE()->getInterface(0);
-    void* iface8 = cBE::getBE()->getInterface(8);
-    cGameModeMan* stats = SSXApp->GameModeMan;
-    int heat = stats->iHeatNum;
-    int human0 = players->getHumanRider(false);
-    int human1 = players->getHumanRider(true);
-    cUIText* textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("track_event"));
-    strcpy3(title, cBENewRaceInterface_getLocationName1(iface0));
-    unsigned short* race = lookupString_1FB6B8("kT_cmnRaceCaps");
-    sprintf2(line, str_pct_s_pct_s_k, title, race);
-    textObj->setUnicodeString(line);
-    hideObjSafe("tab_qualifier");
-    hideObjSafe("tab_semifinal");
-    hideObjSafe("tab_final");
-    if (cBENewRaceInterface_newRace.cGamePath == 0) {
-        switch (heat) {
-        case 0:
-        case cGameModeMan::kHeat1:
-            showObjSafe("tab_qualifier");
-            break;
-        case cGameModeMan::kHeat2:
-            showObjSafe("tab_semifinal");
-            break;
-        case cGameModeMan::kFinalHeat:
-            showObjSafe("tab_final");
-            break;
-        }
-        hideObjSafe("title");
-    } else {
-        textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("title"));
-        if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER)
-            textObj->setUnicodeStringByID(GetHashValue32("kT_CMNStateMultiPlay"));
-        else
-            textObj->setUnicodeStringByID(GetHashValue32("kT_CMNStateQuickPlay"));
-    }
-    textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("objTextLine1"));
-    if (heat == cGameModeMan::kHeat1)
-        textObj->setUnicodeStringByID(GetHashValue32("kT_CMNRaceTop3SemiFinal"));
-    else if (heat == cGameModeMan::kHeat2)
-        textObj->setUnicodeStringByID(GetHashValue32("kT_OVRRaceObjectives20"));
-    else
-        textObj->setUnicodeStringByID(GetHashValue32("kT_OVRRaceObjectives15"));
-    int numRiders = SSXApp->Game->AI->NumberOfRidersAllocated;
-    for (int i = 0; i < 6; i++) {
-        int character = stats->iCharacters[i];
-        int cheat = stats->iCheatCharacters[i];
-        sprintf(name, "rider%d", i + 1);
-        textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(name));
-        if (i < numRiders) {
-            if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER && i == human0) {
-                char* shortName = (char*)iface2->getShortNameByCharacter(character, cheat);
-                sprintf(riderName, "%s (%s)", shortName, players->getRiderName(human0));
-                textObj->setAsciiString(riderName);
-            } else if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER && i == human1) {
-                char* shortName = (char*)iface2->getShortNameByCharacter(character, cheat);
-                sprintf(riderName, "%s (%s)", shortName, players->getRiderName(human1));
-                textObj->setAsciiString(riderName);
-            } else {
-                textObj->setAsciiString((char*)iface2->getShortNameByCharacter(character, cheat));
-            }
-        } else {
-            textObj->setVisible(0);
-        }
-    }
-    textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("topTime"));
-    textObj->setAsciiString(formatMinutesSeconds(cBEScoreInterface_getCurrentHighScore(iface8, 0)));
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
-    cAudioInterface_bxAudio()->SpeakPAEventStart();
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_HEAT_PREEVENT_onGainFocus);
-#ifdef SKIP_ASM
-extern "C" void cUIState_onGainFocus(void* self);
-
-/**
- * Gains focus on the race pre-event overlay: pulses the riders' labels and starts the online overlay timeout.
- *
- * Runs cUIState_onGainFocus, then plays "@TextPulseWhiteOrange" (cOVState_triggerTextFade) on "rider<n>" for the first
- * human rider (cBENewPlayerInterface_getHumanRider(.., 0) + 1) and, in an online race (cBENewRaceInterface_newRace's
- * cGamePath == kGAMEPATH_MULTIPLAYER), for the second. With a cGameComm_mGameComm link it sets mOverlayTimeout to 1200
- * frames, after which cOVState_HEAT_PREEVENT_onUpdate closes the overlay. The overlay factory builds this state (vtable
- * cOVState_HEAT_PREEVENT_vtbl, screen "40race_pre") for overlay type 8. BE interface 0 is fetched and unused.
- */
-void cOVState_HEAT_PREEVENT::onGainFocus(cUIState*)
-{
-    char buf[32];
-    cUIState_onGainFocus(this);
-    cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBE::getBE()->getInterface(0);
-    sprintf(buf, "rider%d", iface->getHumanRider(false) + 1);
-    triggerTextFade(buf, "@TextPulseWhiteOrange");
-    if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        sprintf(buf, "rider%d", iface->getHumanRider(true) + 1);
-        triggerTextFade(buf, "@TextPulseWhiteOrange");
-    }
-    cGameComm* gameComm = cGameComm_mGameComm;
-    if (gameComm != 0) {
-        gameComm->mOverlayTimeout = 1200;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_HEAT_PREEVENT_onLoseFocus);
-#ifdef SKIP_ASM
-/**
- * Loses focus on the race pre-event overlay: stops the online overlay timeout.
- *
- * Sets cGameComm_mGameComm's mOverlayTimeout to -1 when there is a link.
- */
-void cOVState_HEAT_PREEVENT::onLoseFocus(cUIState*)
-{
-    cGameComm* gameComm = cGameComm_mGameComm;
-    if (gameComm != 0) {
-        gameComm->mOverlayTimeout = -1;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_HEAT_PREEVENT_onUpdate);
-#ifdef SKIP_ASM
-/**
- * Updates the race pre-event overlay and closes it when the online overlay timeout runs out.
- *
- * Runs cOVState_onUpdate; when cGameComm_mGameComm exists and its mOverlayTimeout has counted down to 0, sets it to -1
- * and cOVStateManager_mStatus to 1 (go to the next overlay).
- */
-void cOVState_HEAT_PREEVENT::onUpdate()
-{
-    cOVState::onUpdate();
-    cGameComm* gameComm = cGameComm_mGameComm;
-    if (gameComm != 0 && gameComm->mOverlayTimeout == 0) {
-        gameComm->mOverlayTimeout = -1;
-        cOVStateManager_mStatus = 1;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_FREESTYLE_PREEVENT_onCreateScreen);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-static inline unsigned short* lookupString_1FBD20(char* name)
-{
-    cFELocale* g = SSXApp->FELocale;
-    return g->getStringByHash(GetHashValue32(name));
-}
-
-static inline void* getObj_1FBD20(cUIState* self, char* name)
-{
-    return self->mpScreen->getObjectByHashName(GetHashValue32(name));
-}
-
-/**
- * Builds the freestyle pre-event overlay: the event title, the heat's objectives and tab, and the standings table.
- *
- * Adds the "41freestyle_pre" screen (kept in mpScreen) and the "OV_darkblue" backdrop, plays frame 0 of each and runs
- * cOVTemplate_Simple_onCreateScreen (cOVState_onCreateScreen plus the "overlayMenu" option). Reads cBENewRaceInterface_newRace's cGameMode
- * and cGamePath and SSXApp->GameModeMan's iHeatNum.
- *
- * "track_event" gets "<location> - <event>" ("%s - %s" through sprintf2; the location name from cBENewRaceInterface_getLocationName1, the
- * event kT_cmnSlopeCaps / kT_cmnBigAirCaps / kT_cmnPipeCaps for cGameMode 1 / 2 / 3). On game path 0 (career) the
- * objectives depend on the heat: heat 1 shows kT_FSOBJ2HeatsQF and kT_FSOBJHeatsGrandTtl; heat 2 shows how many points
- * the player still needs (kT_FSOBJEarnXpts with the third-placed rider's two-heat total minus the player's heat-1
- * score, or kT_CMNHELPEarnedEnoughPoints) and hides "objText2" and "bullet1"; otherwise kT_FSOBJFinalSolo and
- * kT_OVRCMNPlaceTop3Medal. Other paths show kT_OVRCMNPlaceTop3Medal and, offline, kT_OVRCMNCollPointAndMulti
- * (slopestyle) or kT_OVRCMNCollPointIcons; online "objText2" is hidden. Career shows the tab of the current heat
- * ("heat1_tab", "heat2_tab", "finalheat_tab") and hides "title_b"; other paths hide the tabs and title it
- * kT_CMNStateMultiPlay (online) or kT_CMNStateQuickPlay.
- *
- * The table: column "heat1" reads kT_OVRCMNHeat1, or kT_OVRCMNScoreColon in the final heat and outside career, where
- * "column_secondrun" and "column_total" are hidden too (also in heat 1). Rows "rider1".."rider3" list the first three
- * riders of the standings order cGameModeMan::iCharRank other than the human player: name
- * (cBECharacterInterface_getShortNameByCharacter with GameModeMan's
- * iCharacters / iCheatCharacters), heat score (cGameModeMan_getHeatScore heat 0, or 2 in the final), and in career heat
- * 2 the second-run and total scores; "- - -" otherwise. "p0rider" gets the player's name and "p0run1" the player's
- * heat-1 score in career heat 2 ("- - -" otherwise); "p1rider" gets the second player online, else it and "p1dashes"
- * are hidden. "topScore" shows the event's record (cBEScoreInterface_getCurrentHighScore on BE interface 8) with "%d".
- */
-void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
-{
-    unsigned short title[0x38];
-    unsigned short line[104];
-    cOVState* overlay = (cOVState*)this;
-    cUIEngine* eng = overlay->mpEngine;
-    cUIScreen* scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("41freestyle_pre"), 0);
-    overlay->mpScreen = scr;
-    if (scr != 0)
-        scr->playFrame(0, 0);
-    eng = overlay->mpEngine;
-    scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
-    if (scr != 0)
-        scr->playFrame(0, 0);
-    cOVTemplate_Simple_onCreateScreen(this);
-    void* iface0 = cBE::getBE()->getInterface(0);
-    cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBECharacterInterface* iface2 = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
-    void* iface8 = cBE::getBE()->getInterface(8);
-    cGameModeMan* stats = SSXApp->GameModeMan;
-    int mode = stats->iHeatNum;
-    cUIText* textObj = (cUIText*)getObj_1FBD20(overlay, "track_event");
-    strcpy3(title, cBENewRaceInterface_getLocationName1(iface0));
-    unsigned short* str = 0;
-    switch (cBENewRaceInterface_newRace.cGameMode) {
-    case kGAMEMODE_SLOPESTYLE:
-        str = lookupString_1FBD20("kT_cmnSlopeCaps");
-        break;
-    case kGAMEMODE_BIGAIR:
-        str = lookupString_1FBD20("kT_cmnBigAirCaps");
-        break;
-    case kGAMEMODE_HALFPIPE:
-        str = lookupString_1FBD20("kT_cmnPipeCaps");
-        break;
-    }
-    sprintf2(line, str_pct_s_pct_s_k, title, str);
-    textObj->setUnicodeString(line);
-    cUIText* text = (cUIText*)getObj_1FBD20(overlay, "objText1");
-    cUIText* sub = (cUIText*)getObj_1FBD20(overlay, "objText2");
-    if (cBENewRaceInterface_newRace.cGamePath == 0) {
-        if (mode == cGameModeMan::kHeat1) {
-            text->setUnicodeStringByID(GetHashValue32("kT_FSOBJ2HeatsQF"));
-            sub->setUnicodeStringByID(GetHashValue32("kT_FSOBJHeatsGrandTtl"));
-        } else if (mode == cGameModeMan::kHeat2) {
-            int total = stats->getHeatScore(cGameModeMan::iCharRank[2],
-                                            0) + stats->getHeatScore(cGameModeMan::iCharRank[2], 1);
-            int n = total - stats->getHeatScore(iface1->getHumanRider(false), 0);
-            if (n > 0) {
-                unsigned short buf[800];
-                unsigned short* fmt = lookupString_1FBD20("kT_FSOBJEarnXpts");
-                sprintf1(buf, fmt, n);
-                text->setUnicodeString(buf);
-            } else {
-                text->setUnicodeStringByID(GetHashValue32("kT_CMNHELPEarnedEnoughPoints"));
-            }
-            sub->setVisible(0);
-            hideObjSafe("bullet1");
-        } else {
-            text->setUnicodeStringByID(GetHashValue32("kT_FSOBJFinalSolo"));
-            sub->setUnicodeStringByID(GetHashValue32("kT_OVRCMNPlaceTop3Medal"));
-        }
-    } else {
-        text->setUnicodeStringByID(GetHashValue32("kT_OVRCMNPlaceTop3Medal"));
-        if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER)
-            sub->setVisible(0);
-        else if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_SLOPESTYLE)
-            sub->setUnicodeStringByID(GetHashValue32("kT_OVRCMNCollPointAndMulti"));
-        else
-            sub->setUnicodeStringByID(GetHashValue32("kT_OVRCMNCollPointIcons"));
-    }
-    hideObjSafe("heat1_tab");
-    hideObjSafe("heat2_tab");
-    hideObjSafe("finalheat_tab");
-    if (cBENewRaceInterface_newRace.cGamePath == 0) {
-        switch (mode) {
-        case 0:
-        case cGameModeMan::kHeat1:
-            showObjSafe("heat1_tab");
-            break;
-        case cGameModeMan::kHeat2:
-            showObjSafe("heat2_tab");
-            break;
-        case cGameModeMan::kFinalHeat:
-            showObjSafe("finalheat_tab");
-            break;
-        }
-        hideObjSafe("title");
-    } else {
-        textObj = (cUIText*)getObj_1FBD20(overlay, "title");
-        if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER)
-            textObj->setUnicodeStringByID(GetHashValue32("kT_CMNStateMultiPlay"));
-        else
-            textObj->setUnicodeStringByID(GetHashValue32("kT_CMNStateQuickPlay"));
-    }
-    textObj = (cUIText*)getObj_1FBD20(overlay, "heat1");
-    if (cBENewRaceInterface_newRace.cGamePath == 0) {
-        if (mode >= 3)
-            textObj->setUnicodeStringByID(GetHashValue32("kT_OVRCMNScoreColon"));
-        else
-            textObj->setUnicodeStringByID(GetHashValue32("kT_OVRCMNHeat1"));
-        if (mode == cGameModeMan::kHeat1 || mode == cGameModeMan::kFinalHeat) {
-            hideObjSafe("column_secondrun");
-            hideObjSafe("column_total");
-        }
-    } else {
-        textObj->setUnicodeStringByID(GetHashValue32("kT_OVRCMNScoreColon"));
-        hideObjSafe("column_secondrun");
-        hideObjSafe("column_total");
-    }
-    {
-        int k = 0;
-        for (int i = 1; i < 4; i++, k++) {
-            char name[0x20];
-            char num[0x10];
-            int id = cGameModeMan::iCharRank[k];
-            if (id == iface1->getHumanRider(false)) {
-                k++;
-                id = cGameModeMan::iCharRank[k];
-            }
-            sprintf(name, "rider_%d", i);
-            cUIText* cell = (cUIText*)getObj_1FBD20(overlay, name);
-            if (cell != 0)
-                cell->setAsciiString((char*)iface2->getShortNameByCharacter(stats->iCharacters[id],
-                                                                            stats->iCheatCharacters[id]));
-            sprintf(name, "run_1.%d", i);
-            cell = (cUIText*)getObj_1FBD20(overlay, name);
-            if (cell != 0) {
-                sprintf(num, "%d", stats->getHeatScore(id, mode == cGameModeMan::kFinalHeat ? 2 : 0));
-                cell->setAsciiString(num);
-            }
-            sprintf(name, "run_2.%d", i);
-            cell = (cUIText*)getObj_1FBD20(overlay, name);
-            if (cBENewRaceInterface_newRace.cGamePath == 0 && mode == cGameModeMan::kHeat2) {
-                char name2[0x20];
-                char total[0x10];
-                sprintf(num, "%d", stats->getHeatScore(id, 1));
-                cell->setAsciiString(num);
-                sprintf(name2, "total_%d", i);
-                cell = (cUIText*)getObj_1FBD20(overlay, name2);
-                int run1Score = stats->getHeatScore(id, 0);
-                int run2Score = stats->getHeatScore(id, 1);
-                sprintf(total, "%d", run1Score + run2Score);
-                cell->setAsciiString(total);
-            } else {
-                cell->setAsciiString("- - -");
-            }
-        }
-    }
-    int idx = iface1->getHumanRider(false);
-    textObj = (cUIText*)getObj_1FBD20(overlay, "p0rider");
-    textObj->setAsciiString((char*)iface2->getShortNameByCharacter(iface1->getRiderCharID(idx),
-                                                                   iface1->getRiderCheatCharID(idx)));
-    textObj = (cUIText*)getObj_1FBD20(overlay, "p0run1");
-    if (cBENewRaceInterface_newRace.cGamePath == 0 && mode == cGameModeMan::kHeat2) {
-        char buf[0x10];
-        int score = stats->getHeatScore(iface1->getHumanRider(false), 0);
-        sprintf(buf, "%d", score);
-        textObj->setAsciiString(buf);
-    } else {
-        textObj->setAsciiString("- - -");
-    }
-    textObj = (cUIText*)getObj_1FBD20(overlay, "p1rider");
-    if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        idx = iface1->getHumanRider(true);
-        textObj->setAsciiString((char*)iface2->getShortNameByCharacter(iface1->getRiderCharID(idx),
-                                                                       iface1->getRiderCheatCharID(idx)));
-    } else {
-        ((cUIThing*)textObj)->setVisible(0);
-        hideObjSafe("p1dashes");
-    }
-    textObj = (cUIText*)getObj_1FBD20(overlay, "topScore");
-    {
-        char buf[0x10];
-        void* recordScore = cBEScoreInterface_getCurrentHighScore(iface8, 0);
-        sprintf(buf, "%d", recordScore);
-        textObj->setAsciiString(buf);
-    }
-    PC_HOOK(freestyle_preevent, this); // PC: a solo Freestyle's goal and clock (pc/tracks/freestyle.cpp)
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_FREESTYLE_PREEVENT_onGainFocus);
-#ifdef SKIP_ASM
-/**
- * Gains focus on the freestyle pre-event overlay: pulses the players' rows and plays its menu sound.
- *
- * Runs cUIState_onGainFocus and plays "@TextPulseWhiteOrange" (cOVState_triggerTextFade) on "p0rider" and on "p0dashes"
- * in heat 2 (SSXApp->GameModeMan's iHeatNum, kHeat2) or "p0run1" otherwise; in an online race
- * (cBENewRaceInterface_newRace's cGamePath == kGAMEPATH_MULTIPLAYER) also on "p1rider" and "p1dashes". Then plays menu
- * sound 0xE (cSSXAudio_MenuSound) and calls cSSXAudio_SpeakPAEventStart on the sound system (cAudioInterface_bxAudio()). BE interface
- * 0 is fetched and unused.
- */
-void cOVState_FREESTYLE_PREEVENT::onGainFocus(cUIState*)
-{
-    cUIState_onGainFocus(this);
-    cBE::getBE()->getInterface(0);
-    int* mode = (int*)SSXApp->GameModeMan;
-    triggerTextFade("p0rider", "@TextPulseWhiteOrange");
-    if (*mode == cGameModeMan::kHeat2) {
-        triggerTextFade("p0dashes", "@TextPulseWhiteOrange");
-    } else {
-        triggerTextFade("p0run1", "@TextPulseWhiteOrange");
-    }
-    if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        triggerTextFade("p1rider", "@TextPulseWhiteOrange");
-        triggerTextFade("p1dashes", "@TextPulseWhiteOrange");
-    }
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
-    cAudioInterface_bxAudio()->SpeakPAEventStart();
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_MULTI_PREEVENT_onCreateScreen);
-#ifdef SKIP_ASM
-// self is a pause-menu UI state (no header yet): +0x10 its UI engine, +0x40 its screen.
-struct cUIText;
-extern unsigned short str_pct_s_Jam_b[];
-
-static inline unsigned short* lookupString_1FC878(char* name)
-{
-    cFELocale* g = SSXApp->FELocale;
-    return g->getStringByHash(GetHashValue32(name));
-}
-
-static inline int getField_1FC878(signed char* g, int off)
-{
-    return g[off];
-}
-
-static inline void* getObj_1FC878(cUIState* self, char* name)
-{
-    return self->mpScreen->getObjectByHashName(GetHashValue32(name));
-}
-
-/**
- * Builds the two-player pre-event overlay: titles, both players' names, the objectives and the event record.
- *
- * Adds the "50multifs_pre" screen (kept in mpScreen) and the "OV_darkblue" backdrop, plays frame 0 of each and runs
- * cOVState_onCreateScreen. Reads cBENewRaceInterface_newRace's cGameMode, cGamePath and cGameEvent.
- *
- * "title1" reads kT_CMNStateMultiPlay (set twice). "title2" gets "<location> - <event>" ("%s - %s" through sprintf2;
- * the location from cBENewRaceInterface_getLocationName1, the event kT_cmnRaceCaps_b / kT_cmnSlopeCaps / kT_cmnBigAirCaps / kT_cmnPipeCaps for
- * cGameMode 5 / 1 / 2 / 3, kGAMEMODE_TIMECHALLENGE / _SLOPESTYLE / _BIGAIR / _HALFPIPE), or "<location> - Jam" for
- * cGameMode 6 (kGAMEMODE_PNTSCHALLENGE). Quirk: the "%s - %s" call passes only the location;
- * the event string reaches it because the compiler keeps it in $a3 (fine on the PS2, garbage elsewhere: the host's
- * hook quirk_preevent_title passes it, docs/port/QUIRKS.md). "name" gets
- * player 1 (the online player name cBENewPlayerInterface_getRiderName on game path 2, else cBECharacterInterface_getShortName of the first
- * human rider); "vs" gets kT_OVRCMNVs formatted with player 2's name, found the same way.
- *
- * For cGameMode 1-3 "obj2" and "bullet2" are shown with kT_OVRCMNCollPointAndMulti (slopestyle) or
- * kT_OVRCMNCollPointIcons, otherwise hidden; modes 2-3 hide "screendata1", modes 5-6 hide "screendata" and
- * "screendata1". "obj1" reads kT_HELPFirstToBottom for cGameEvent 4, else kT_OVRCMNBeatOppMaxTrick. For cGameEvent 4 or
- * 0 "topScoreLabel" reads kT_OVRCMNRecordTime and "topScore" the record as a time (formatMinutesSeconds); otherwise
- * kT_OVRCMNRecordScore and the record with "%d". The record is cBEScoreInterface_getCurrentHighScore on BE interface 8.
- */
-void cOVState_MULTI_PREEVENT::onCreateScreen()
-{
-    unsigned short title[0x38];
-    unsigned short line[104];
-    char rider[0x20];
-    unsigned short label[304];
-    char num[0x20];
-    cOVState* overlay = (cOVState*)this;
-    cUIEngine* eng = overlay->mpEngine;
-    cUIScreen* scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("50multifs_pre"), 0);
-    overlay->mpScreen = scr;
-    if (scr != 0)
-        scr->playFrame(0, 0);
-    eng = overlay->mpEngine;
-    scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
-    if (scr != 0)
-        scr->playFrame(0, 0);
-    cOVState::onCreateScreen();
-    signed char* gs = (signed char*)&cBENewRaceInterface_newRace;
-    cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    void* iface0 = cBE::getBE()->getInterface(0);
-    cBECharacterInterface* iface2 = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
-    void* iface8 = cBE::getBE()->getInterface(8);
-    int mode4A = getField_1FC878(gs, 74);
-    int mode48 = getField_1FC878(gs, 72);
-    cUIText* widget = (cUIText*)getObj_1FC878(overlay, "title1");
-    widget->setUnicodeStringByID(GetHashValue32("kT_CMNStateMultiPlay"));
-    widget = (cUIText*)getObj_1FC878(overlay, "title2");
-    strcpy3(title, cBENewRaceInterface_getLocationName1(iface0));
-    unsigned short* str = 0;
-    switch (getField_1FC878(gs, 72))
-    {
-    case kGAMEMODE_TIMECHALLENGE:
-        str = lookupString_1FC878("kT_cmnRaceCaps");
-        break;
-    case kGAMEMODE_SLOPESTYLE:
-        str = lookupString_1FC878("kT_cmnSlopeCaps");
-        break;
-    case kGAMEMODE_BIGAIR:
-        str = lookupString_1FC878("kT_cmnBigAirCaps");
-        break;
-    case kGAMEMODE_HALFPIPE:
-        str = lookupString_1FC878("kT_cmnPipeCaps");
-        break;
-    }
-    unsigned short* lineFmt = str_pct_s_pct_s_k;
-    if (mode48 == kGAMEMODE_PNTSCHALLENGE)
-        sprintf2(line, str_pct_s_Jam_b, title, str);
-    else if (!PC_HOOK_HANDLED(quirk_preevent_title, line, lineFmt, title, str))
-        sprintf2(line, lineFmt, title);
-    widget->setUnicodeString(line);
-    widget = (cUIText*)getObj_1FC878(overlay, "name");
-    if (getField_1FC878((signed char*)&cBENewRaceInterface_newRace, 73) == kGAMEPATH_MULTIPLAYER)
-        widget->setAsciiString(iface1->getRiderName(0));
-    else
-        widget->setAsciiString((char*)iface2->getShortName(iface1->getHumanRider(false)));
-    cUIText* status = (cUIText*)getObj_1FC878(overlay, "obj1");
-    if (mode48 >= 1 && mode48 <= 3)
-    {
-        showObjSafe("obj2");
-        showObjSafe("bullet2");
-        widget = (cUIText*)getObj_1FC878(overlay, "obj2");
-        if (mode48 == kGAMEMODE_SLOPESTYLE)
-            widget->setUnicodeStringByID(GetHashValue32("kT_OVRCMNCollPointAndMulti"));
-        else
-            widget->setUnicodeStringByID(GetHashValue32("kT_OVRCMNCollPointIcons"));
-    }
-    else
-    {
-        hideObjSafe("obj2");
-        hideObjSafe("bullet2");
-    }
-    widget = (cUIText*)getObj_1FC878(overlay, "title1");
-    widget->setUnicodeStringByID(GetHashValue32("kT_CMNStateMultiPlay"));
-    if (getField_1FC878((signed char*)&cBENewRaceInterface_newRace, 73) == kGAMEPATH_MULTIPLAYER)
-        strcpy(rider, iface1->getRiderName(1));
-    else
-        strcpy(rider, (char*)iface2->getShortName(iface1->getHumanRider(true)));
-    unsigned short* fmt = lookupString_1FC878("kT_OVRCMNVs");
-    sprintf1(label, fmt, rider);
-    ((cUIText*)getObj_1FC878(overlay, "vs"))->setUnicodeString(label);
-    if (mode48 >= 2 && mode48 <= 3)
-    {
-        hideObjSafe("screendata1");
-    }
-    else if (mode48 >= 5 && mode48 <= 6)
-    {
-        hideObjSafe("screendata");
-        hideObjSafe("screendata1");
-    }
-    if (mode4A == kGAMEEVENT_RIVALTIME)
-        status->setUnicodeStringByID(GetHashValue32("kT_HELPFirstToBottom"));
-    else
-        status->setUnicodeStringByID(GetHashValue32("kT_OVRCMNBeatOppMaxTrick"));
-    widget = (cUIText*)getObj_1FC878(overlay, "topScoreLabel");
-    if (mode4A == kGAMEEVENT_RIVALTIME || mode4A == kGAMEEVENT_RACE)
-    {
-        widget->setUnicodeStringByID(GetHashValue32("kT_OVRCMNRecordTime"));
-        void* record = cBEScoreInterface_getCurrentHighScore(iface8, 0);
-        widget = (cUIText*)getObj_1FC878(overlay, "topScore");
-        widget->setAsciiString(formatMinutesSeconds(record));
-    }
-    else
-    {
-        widget->setUnicodeStringByID(GetHashValue32("kT_OVRCMNRecordScore"));
-        void* record = cBEScoreInterface_getCurrentHighScore(iface8, 0);
-        widget = (cUIText*)getObj_1FC878(overlay, "topScore");
-        sprintf(num, "%d", record);
-        widget->setAsciiString(num);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_MULTI_PREEVENT_onGainTransition);
-#ifdef SKIP_ASM
-// mPosition is copied through this constructed vector: a plain t3Vector temporary grows the frame against retail.
-struct sVec3_1FCEC0
-{
-    float x, y, z;
-    sVec3_1FCEC0() {}
-    sVec3_1FCEC0(float a, float b, float c) : x(a), y(b), z(c) {}
-};
-
-/**
- * Shifts the two-player pre-event overlay's groups for the event kind when its transition starts.
- *
- * Only when @p msg is nonzero. For cGameMode (cBENewRaceInterface_newRace, newRace.cGameMode) kGAMEMODE_BIGAIR or
- * kGAMEMODE_HALFPIPE it moves "screendata" 130 units right; for kGAMEMODE_TIMECHALLENGE or kGAMEMODE_PNTSCHALLENGE it
- * moves "vsGroup" by +40 and "objectives" by +67 on y and "topScoreGroup" by -48 on y (the
- * object's mPosition). BE interface 0 is fetched and unused.
- *
- * @param msg  nonzero on the transition the layout is applied for (the first-time flag)
- * @return always false
- */
-bool cOVState_MULTI_PREEVENT::onGainTransition(bool msg)
-{
-    if (msg != 0)
-    {
-    cBE::getBE()->getInterface(0);
-    int mode = cBENewRaceInterface_newRace.cGameMode;
-    if (mode == kGAMEMODE_BIGAIR || mode == kGAMEMODE_HALFPIPE)
-    {
-        cUIThing* group = mpScreen->getObjectByHashName(GetHashValue32("screendata"));
-        sVec3_1FCEC0 position = *(sVec3_1FCEC0*)&group->mPosition;
-        *(sVec3_1FCEC0*)&group->mPosition = sVec3_1FCEC0(position.x + 130.0f, position.y, position.z);
-    }
-    else if (mode == kGAMEMODE_TIMECHALLENGE || mode == kGAMEMODE_PNTSCHALLENGE)
-    {
-        cUIThing* group = mpScreen->getObjectByHashName(GetHashValue32("vsGroup"));
-        sVec3_1FCEC0 position = *(sVec3_1FCEC0*)&group->mPosition;
-        *(sVec3_1FCEC0*)&group->mPosition = sVec3_1FCEC0(position.x, position.y + 40.0f, position.z);
-        group = mpScreen->getObjectByHashName(GetHashValue32("objectives"));
-        position = *(sVec3_1FCEC0*)&group->mPosition;
-        *(sVec3_1FCEC0*)&group->mPosition = sVec3_1FCEC0(position.x, position.y + 67.0f, position.z);
-        group = mpScreen->getObjectByHashName(GetHashValue32("topScoreGroup"));
-        position = *(sVec3_1FCEC0*)&group->mPosition;
-        *(sVec3_1FCEC0*)&group->mPosition = sVec3_1FCEC0(position.x, position.y - 48.0f, position.z);
-    }
-    }
-    return false;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_MULTI_PREEVENT_onGainFocus);
-#ifdef SKIP_ASM
-/**
- * Gains focus on the two-player pre-event overlay: starts the online overlay timeout and plays its menu sound.
- *
- * Runs cUIState_onGainFocus, sets cGameComm_mGameComm's mOverlayTimeout to 1200 frames when there is a link
- * (cOVState_MULTI_PREEVENT_onUpdate closes the overlay when it runs out) and plays menu sound 0xE (cSSXAudio_MenuSound).
- */
-void cOVState_MULTI_PREEVENT::onGainFocus(cUIState*)
-{
-    cUIState_onGainFocus(this);
-    cGameComm* gameComm = cGameComm_mGameComm;
-    if (gameComm != 0) {
-        gameComm->mOverlayTimeout = 1200;
-    }
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_MULTI_PREEVENT_onLoseFocus);
-#ifdef SKIP_ASM
-/**
- * Loses focus on the two-player pre-event overlay: stops the online overlay timeout and calls cSSXAudio_StartEventWithNoStartGate.
- *
- * Sets cGameComm_mGameComm's mOverlayTimeout to -1 when there is a link, then calls cSSXAudio_StartEventWithNoStartGate on the sound system
- * (cAudioInterface_bxAudio()).
- */
-void cOVState_MULTI_PREEVENT::onLoseFocus(cUIState*)
-{
-    cGameComm* gameComm = cGameComm_mGameComm;
-    if (gameComm != 0) {
-        gameComm->mOverlayTimeout = -1;
-    }
-    if (!PC_HOOK_HANDLED(event_music, 0)) // PC: a later drop-in heat's song starts at its GO (pc/net/dropin.cpp)
-        cAudioInterface_bxAudio()->StartEventWithNoStartGate();
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_MULTI_PREEVENT_onUpdate);
-#ifdef SKIP_ASM
-/**
- * Updates the two-player pre-event overlay and closes it when the online overlay timeout runs out.
- *
- * Runs cOVState_onUpdate; when cGameComm_mGameComm exists and its mOverlayTimeout has counted down to 0, sets it to -1
- * and cOVStateManager_mStatus to 1 (go to the next overlay).
- */
-void cOVState_MULTI_PREEVENT::onUpdate()
-{
-    cOVState::onUpdate();
-    cGameComm* gameComm = cGameComm_mGameComm;
-    if (gameComm != 0 && gameComm->mOverlayTimeout == 0) {
-        gameComm->mOverlayTimeout = -1;
-        cOVStateManager_mStatus = 1;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", getPeakChallengeEventName);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-// Looks up a localized string by the hash of its key (SSXApp->FELocale's virtual slot 4).
-static inline unsigned short* sendHash_1FD190(char* name)
-{
-    cFELocale* obj = SSXApp->FELocale;
-    return obj->getStringByHash(GetHashValue32(name));
-}
-/**
- * Returns the localized name of a peak challenge event.
- *
- * Looks up the string through SSXApp->FELocale's virtual slot 4 by the hash of its key: 6 kT_EventPk1Race_b, 7
- * kT_EventPk2Race_b, 8 kT_EventAllPeakRace_b, 9 kT_EventPk1Jam_b, 10 kT_EventPk2Jam_b, 11 kT_EventAllPeakJam_b. The map
- * template (cUITemplate_MAP_setupMenus, cUITemplate_MAP_setupPeakGoals), cOVState_REWARDS_onGainTransition,
- * cOVState_TOPTIMES_onCreateScreen and cOVState_CHALLENGE_PREEVENT_onGainTransition use it.
- *
- * @param id  the event id, kGAMEEVENT_TIME_PEAK1 to kGAMEEVENT_POINTS_PEAK3 (cBENewRaceInterface_newRace's cGameEvent)
- * @return the 16-bit string, or 0 for any other id
- */
-extern "C" unsigned short* getPeakChallengeEventName(int id)
-{
-    switch (id) {
-    case kGAMEEVENT_TIME_PEAK1: return sendHash_1FD190("kT_EventPk1Race");
-    case kGAMEEVENT_TIME_PEAK2: return sendHash_1FD190("kT_EventPk2Race");
-    case kGAMEEVENT_TIME_PEAK3: return sendHash_1FD190("kT_EventAllPeakRace");
-    case kGAMEEVENT_POINTS_PEAK1: return sendHash_1FD190("kT_EventPk1Jam");
-    case kGAMEEVENT_POINTS_PEAK2: return sendHash_1FD190("kT_EventPk2Jam");
-    case kGAMEEVENT_POINTS_PEAK3: return sendHash_1FD190("kT_EventAllPeakJam");
-    }
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_CHALLENGE_PREEVENT_onCreateScreen);
-#ifdef SKIP_ASM
-/**
- * Builds the rival-challenge pre-event overlay's screens.
- *
- * Adds the "68rival_pre" screen (kept in mpScreen) and the "OV_darkblue" backdrop, plays frame 0 of each, runs
- * cOVState_onCreateScreen and plays menu sound 0xE (cSSXAudio_MenuSound). The texts are filled in by cOVState_CHALLENGE_PREEVENT_onGainTransition.
- */
-void cOVState_CHALLENGE_PREEVENT::onCreateScreen()
-{
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("68rival_pre"), 0);
-    mpScreen = screen;
-    if (screen != 0) {
-        screen->playFrame(0, 0);
-    }
-    engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
-    if (screen != 0) {
-        screen->playFrame(0, 0);
-    }
-    cOVState::onCreateScreen();
-    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_CHALLENGE_PREEVENT_onGainTransition);
-#ifdef SKIP_ASM
-extern "C" int cBERewardInterface_isPeakLocked(void* iface, int a1, int a2);
-extern "C" void* fptoui(float x);
-// strcpy3 returns dst (the unit declares it void)
-
-static inline unsigned short* lookupString_1FD320(char* name)
-{
-    cFELocale* g = SSXApp->FELocale;
-    return g->getStringByHash(GetHashValue32(name));
-}
-
-static inline int getField_1FD320(signed char* g, int off)
-{
-    return g[off];
-}
-
-static inline void* getObj_1FD320(cUIState* self, char* name)
-{
-    return self->mpScreen->getObjectByHashName(GetHashValue32(name));
-}
-
-/**
- * Fills the rival-challenge pre-event overlay's texts when its transition starts: title, challenger, objectives and
- * target.
- *
- * Only when @p firstTime is nonzero. Works from cBENewRaceInterface_newRace's cGameEvent (4 kGAMEEVENT_RIVALTIME, 5
- * kGAMEEVENT_RIVALPOINTS, 6-8 kGAMEEVENT_TIME_PEAK1-3, 9-11 kGAMEEVENT_POINTS_PEAK1-3). "name" first gets the player's
- * short character name, then (wrapped) the challenge line: kT_OVRCMNChallengeBy (events 4-5), kT_HELPChalPeakRace (6-8)
- * or kT_HELPChalPeakJam (9-11) formatted with the rival's name (cBECharacterInterface_getShortNameByCharacter of cBENewRaceInterface_getRival), which replaces it.
- * "title1" reads kT_TITLERivalChallenge; "title2" gets "<location> - <kT_cmnRaceCaps_b>" (event 4), "<location> - Jam"
- * (5) or the event name getPeakChallengeEventName (6-11).
- *
- * Objectives ("obj1", "obj2"): event 4 kT_HELPFirstToBottom and kT_HELPBeatChallengePeakRace, event 5
- * kT_HELPGetToBottomPoints and kT_HELPBeatChallPeakJam; both hide "obj2" and "bullet2" on kGAMEPATH_SINGLEEVENT or when
- * the peak event (6-8 for race, 9-11 for jam) of the current location (kLOCATION_ABC1, kLOCATION_DBC2, kLOCATION_EBC3)
- * is already unlocked
- * (cBENewPlayerInterface_isEventLocked), and hide "timescoretobeat". Events 6-8 show "<Time to beat:> <time>"
- * (kT_OVRCMNTimeToBeatColon and SSXApp->GameModeMan's uiTimeLimit / 60 as a time string, formatMinutesSeconds), with
- * kT_HELPRaceToBottom and kT_HELPBeatPostedTime, or kT_HELPBeatPostedTimePass while that peak (1 for event 6, 2 for
- * event 7) is still locked for the player (cBERewardInterface_isPeakLocked on BE interface 13; event 8 always uses the plain text).
- * Events 9-11 do the same with kT_OVRCMNScoreToBeatColon and uiPointTarget, kT_HELPMakeWayDnSlope and
- * kT_HELPBeatPostedScore(Pass).
- *
- * @param firstTime  nonzero on the transition the texts are filled for (the first-time flag)
- * @return always false
- */
-bool cOVState_CHALLENGE_PREEVENT::onGainTransition(bool firstTime)
-{
-    unsigned short out[304];
-    unsigned short fmt[0x18];
-    unsigned short title[0x18];
-    unsigned short name[0x20];
-    unsigned short line[400];
-    unsigned short num[0x20];
-    unsigned short text[304];
-    if (firstTime != 0) {
-        cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        cBENewRaceInterface* iface0 = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-        cBECharacterInterface* iface2 = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
-        void* iface13 = cBE::getBE()->getInterface(13);
-        cGameModeMan* stats = SSXApp->GameModeMan;
-        int mode = getField_1FD320((signed char*)&cBENewRaceInterface_newRace, 74);
-        cUIText* widget = (cUIText*)getObj_1FD320(this, "name");
-        widget->setAsciiString((char*)iface2->getShortName(iface1->getHumanRider(false)));
-        widget = (cUIText*)getObj_1FD320(this, "title2");
-        switch (mode) {
-        case kGAMEEVENT_RIVALTIME:
-            strcpy3(title, cBENewRaceInterface_getLocationName1(iface0));
-            strcpy3(fmt, "%s - %s");
-            sprintf1(out, fmt, title, lookupString_1FD320("kT_cmnRaceCaps"));
-            widget->setUnicodeString(out);
-            break;
-        case kGAMEEVENT_RIVALPOINTS:
-            strcpy3(title, cBENewRaceInterface_getLocationName1(iface0));
-            strcpy3(fmt, (char*)str_pct_s_Jam_b);
-            sprintf1(out, fmt, title);
-            widget->setUnicodeString(out);
-            break;
-        case kGAMEEVENT_TIME_PEAK1:
-        case kGAMEEVENT_TIME_PEAK2:
-        case kGAMEEVENT_TIME_PEAK3:
-        case kGAMEEVENT_POINTS_PEAK1:
-        case kGAMEEVENT_POINTS_PEAK2:
-        case kGAMEEVENT_POINTS_PEAK3:
-            widget->setUnicodeString(getPeakChallengeEventName(mode));
-            break;
-        }
-        cUIText* statusA = (cUIText*)getObj_1FD320(this, "obj1");
-        cUIText* statusB = (cUIText*)getObj_1FD320(this, "obj2");
-        widget = (cUIText*)getObj_1FD320(this, "title1");
-        widget->setUnicodeStringByID(GetHashValue32("kT_TITLERivalChallenge"));
-        strcpy3(name, (char*)iface2->getShortNameByCharacter(iface0->getRival(), 0));
-        unsigned short* lineFmt;
-        if (mode >= 4 && mode <= 5)
-            lineFmt = lookupString_1FD320("kT_OVRCMNChallengeBy");
-        else if (mode >= 6 && mode <= 8)
-            lineFmt = lookupString_1FD320("kT_HELPChalPeakRace");
-        else
-            lineFmt = lookupString_1FD320("kT_HELPChalPeakJam");
-        sprintf1(line, lineFmt, name);
-        ((cUIText*)getObj_1FD320(this, "name"))->setUnicodeStringWrap(line);
-        switch (mode) {
-        case kGAMEEVENT_RIVALTIME:
-            statusA->setUnicodeStringByID(GetHashValue32("kT_HELPFirstToBottom"));
-            statusB->setUnicodeStringByID(GetHashValue32("kT_HELPBeatChallengePeakRace"));
-            if (getField_1FD320((signed char*)&cBENewRaceInterface_newRace, 73) == kGAMEPATH_SINGLEEVENT
-                || (iface0->getLocationID() == kLOCATION_ABC1
-                    && !iface1->isEventLocked(0, cBELibrary_getCharacterID(0), 6))
-                || (iface0->getLocationID() == kLOCATION_DBC2
-                    && !iface1->isEventLocked(0, cBELibrary_getCharacterID(0), 7))
-                || (iface0->getLocationID() == kLOCATION_EBC3
-                    && !iface1->isEventLocked(0, cBELibrary_getCharacterID(0), 8))) {
-                hideObjSafe("obj2");
-                hideObjSafe("bullet2");
-            }
-            hideObjSafe("timescoretobeat");
-            break;
-        case kGAMEEVENT_RIVALPOINTS:
-            statusA->setUnicodeStringByID(GetHashValue32("kT_HELPGetToBottomPoints"));
-            statusB->setUnicodeStringByID(GetHashValue32("kT_HELPBeatChallPeakJam"));
-            if (getField_1FD320((signed char*)&cBENewRaceInterface_newRace, 73) == kGAMEPATH_SINGLEEVENT
-                || (iface0->getLocationID() == kLOCATION_ABC1
-                    && !iface1->isEventLocked(0, cBELibrary_getCharacterID(0), 9))
-                || (iface0->getLocationID() == kLOCATION_DBC2
-                    && !iface1->isEventLocked(0, cBELibrary_getCharacterID(0), 10))
-                || (iface0->getLocationID() == kLOCATION_EBC3
-                    && !iface1->isEventLocked(0, cBELibrary_getCharacterID(0), 11))) {
-                hideObjSafe("obj2");
-                hideObjSafe("bullet2");
-            }
-            hideObjSafe("timescoretobeat");
-            break;
-        case kGAMEEVENT_TIME_PEAK1:
-        case kGAMEEVENT_TIME_PEAK2:
-        case kGAMEEVENT_TIME_PEAK3: {
-            widget = (cUIText*)getObj_1FD320(this, "timescoretobeat");
-            float mins = (float)stats->uiTimeLimit * (1.0f / 60.0f);
-            void* wholeSeconds = fptoui(mins);
-            strcpy3(num, formatMinutesSeconds(wholeSeconds));
-            unsigned short* labelText = lookupString_1FD320("kT_OVRCMNTimeToBeatColon");
-            strcpy3(title, "%s %s");
-            sprintf1(text, title, labelText, num);
-            widget->setUnicodeStringWrap(text);
-            statusA->setUnicodeStringByID(GetHashValue32("kT_HELPRaceToBottom"));
-            if (mode == kGAMEEVENT_TIME_PEAK3
-                || (mode == kGAMEEVENT_TIME_PEAK2 && !cBERewardInterface_isPeakLocked(iface13, 0, 2))
-                || (mode == kGAMEEVENT_TIME_PEAK1 && !cBERewardInterface_isPeakLocked(iface13, 0, 1)))
-                statusB->setUnicodeStringByID(GetHashValue32("kT_HELPBeatPostedTime"));
-            else
-                statusB->setUnicodeStringByID(GetHashValue32("kT_HELPBeatPostedTimePass"));
-            break;
-        }
-        case kGAMEEVENT_POINTS_PEAK1:
-        case kGAMEEVENT_POINTS_PEAK2:
-        case kGAMEEVENT_POINTS_PEAK3: {
-            int n = (int)stats->uiPointTarget;
-            unsigned short* labelText = lookupString_1FD320("kT_OVRCMNScoreToBeatColon");
-            strcpy3(title, "%s %d");
-            sprintf1(num, title, labelText, n);
-            ((cUIText*)getObj_1FD320(this, "timescoretobeat"))->setUnicodeStringWrap(num);
-            statusA->setUnicodeStringByID(GetHashValue32("kT_HELPMakeWayDnSlope"));
-            if (mode == kGAMEEVENT_POINTS_PEAK3
-                || (mode == kGAMEEVENT_POINTS_PEAK2 && !cBERewardInterface_isPeakLocked(iface13, 0, 2))
-                || (mode == kGAMEEVENT_POINTS_PEAK1 && !cBERewardInterface_isPeakLocked(iface13, 0, 1)))
-                statusB->setUnicodeStringByID(GetHashValue32("kT_HELPBeatPostedScore"));
-            else
-                statusB->setUnicodeStringByID(GetHashValue32("kT_HELPBeatPostedScorePass"));
-            break;
-        }
-        }
-    }
-    return false;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_CHALLENGE_PREEVENT_onWidgetMenu);
-#ifdef SKIP_ASM
-/**
- * Answers the rival-challenge pre-event overlay's menu events: feedback 0x101 (animation and sound) for kONNEXT,
- * else 0.
- *
- * @param menu  the menu (unused)
- * @param event  the menu event (tUIMenuEvent)
- * @return 0x101 for kONNEXT, 0 otherwise
- */
-int cOVState_CHALLENGE_PREEVENT::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
-{
-    return event == cUIMenu::kONNEXT ? 257 : 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_CHALLENGE_PREEVENT_onWidgetEvent);
-#ifdef SKIP_ASM
-/**
- * Starts the rival challenge when the pre-event overlay's button is selected.
- *
- * On kONNEXT (select) with a widget: sets cOVStateManager_mStatus to 3 (close the overlay), sets mOverlayDone of
- * the current game state (SSXApp->Game->mCurrentState) to 1 as the overlay manager does to let the game state continue,
- * calls cSSXAudio_StartEventWithNoStartGate on the sound system (cAudioInterface_bxAudio()) and pops the top state of
- * the engine's state stack (cUIStateStack_pop(&mpEngine->mStateStack, 1)).
- *
- * @param widget  the widget the event is for; nothing happens when it is null
- * @param event  the widget event
- */
-void cOVState_CHALLENGE_PREEVENT::onWidgetEvent(cUIThing* widget, unsigned int event)
-{
-    if (widget != 0 && event == cUIState::kONNEXT) {
-        cOVStateManager_mStatus = 3;
-        (((SSXApp)->Game)->mCurrentState)->mOverlayDone = 1;
-        cAudioInterface_bxAudio()->StartEventWithNoStartGate();
-        mpEngine->mStateStack.pop(1);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_cOVState_SAVEREPLAY);
-#ifdef SKIP_ASM
-/**
- * Constructs the save-replay memory-card overlay.
- *
- * Runs the 4-argument cFEMemCard constructor cFEMemCard_cFEMemCard with iType 1 (replay), installs this class's vtable
- * cOVState_SAVEREPLAY_vtbl and clears +0x22C (mIsHidden in On Tour, the hideActionButtons state). The overlay factory
- * (cOVStateManager_triggerOverlay, cOVStateManager_triggerPopup) builds it in 628 bytes for overlay type 18.
- *
- * @param engine  the UI engine (On Tour pEngine)
- * @param ovStateId  the overlay id, 18 (On Tour tOVStateEnum eOVState)
- */
-cOVState_SAVEREPLAY::cOVState_SAVEREPLAY(cUIEngine* engine, tOVStateEnum ovStateId) : cFEMemCard(engine, 1, ovStateId)
-{
-    mIsHidden = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_onCreateScreen);
-#ifdef SKIP_ASM
-struct cUIText;
-extern char str_pct_dmemory_card_b[];
-
-static inline cUIThing* getObj_DC30(cUIState* self, char* name)
-{
-    return self->mpScreen->getObjectByHashName(GetHashValue32(name));
-}
-
-/**
- * Builds the save-replay overlay's screen, pushes pause state 2 and runs the base overlay setup.
- *
- * Adds the "119Save_Replay" screen (kept in mpScreen); when it exists, plays frame 0, clears "1percentage_b" and
- * "Memory_card_info", shows "title_Save_Replay", hides "title_Save_Records" and "helptext01", and stores 0..3 in the
- * mMiscData of "1memory_card_b".."4memory_card_b". Adds the "OV_darkblue" backdrop, pushes pause state 2
- * (cPauseState_Stack[++cPauseState_StackIdx] = 2, cPauseState_Flags = cPauseState_FlagsTable[2]) and runs cOVState_onCreateScreen. The `//` note
- * above calls this a device-select overlay that pushes its menu state; it pushes the pause state.
- */
-void cOVState_SAVEREPLAY::onCreateScreen()
-{
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("119Save Replay"), 0);
-    mpScreen = screen;
-    if (screen != 0) {
-        cUIThing* widget;
-        screen->playFrame(0, 0);
-        widget = getObj_DC30(this, "1percentage");
-        ((cUIText*)widget)->setAsciiString("");
-        widget = getObj_DC30(this, "title_Save Replay");
-        widget->setVisible(1);
-        widget = getObj_DC30(this, "title_Save Records");
-        widget->setVisible(0);
-        widget = getObj_DC30(this, "helptext01");
-        widget->setVisible(0);
-        widget = getObj_DC30(this, "Memory card info");
-        ((cUIText*)widget)->setAsciiString("");
-        char name[0x20];
-        for (int i = 1; i < 5; i++) {
-            sprintf(name, str_pct_dmemory_card_b, i);
-            widget = getObj_DC30(this, name);
-            widget->mMiscData = i - 1;
-        }
-    }
-    engine = mpEngine;
-    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
-    if (screen != 0) {
-        screen->playFrame(0, 0);
-    }
-    cPauseState_Stack[++cPauseState_StackIdx] = 2;
-    cPauseState_Flags = cPauseState_FlagsTable[2];
-    cOVState::onCreateScreen();
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_onDestroyScreen);
-#ifdef SKIP_ASM
-/**
- * Tears down the save-replay overlay and restarts the replay.
- *
- * When a replay save buffer is still held (+0x1C8, On Tour mIsReplayAlloc) it releases it (cReplay_purgeSave on
- * SSXApp->Game->Replay, On Tour cReplay::purgeSave) and clears the flag. Pops the pause state (cPauseState_Flags =
- * cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]]), runs cFEMemCard_onDestroyScreen and restarts playback with
- * cReplay_startReplay(Replay, 0, 0, 0).
- */
-void cOVState_SAVEREPLAY::onDestroyScreen()
-{
-    if (mIsReplayAlloc == true) {
-        SSXApp->Game->Replay->purgeSave();
-        mIsReplayAlloc = 0;
-    }
-    cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
-    cFEMemCard::onDestroyScreen();
-    SSXApp->Game->Replay->startReplay(0, false, false);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_updateDone);
-#ifdef SKIP_ASM
-/**
- * Finishes the save-replay overlay once: pops the UI state stack down to it.
- *
- * When +0x1AC (On Tour mIsDone) is still 0 it calls cUIStateStack_popToStateInclusive(mpEngine + 0x18) (On Tour
- * cUIStateStack::popToStateInclusive); then sets +0x1AC to 1.
- */
-void cOVState_SAVEREPLAY::updateDone()
-{
-    if (mIsDone == 0) {
-        cUIStateStack_popToStateInclusive(&mpEngine->mStateStack);
-    }
-    mIsDone = 1;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_displayStatus);
-#ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsigned short* buf, int len);
-
-static inline cUIText* getObj_DF40(cUIState* self, char* name)
-{
-    return (cUIText*)self->mpScreen->getObjectByHashName(GetHashValue32(name));
-}
-
-/**
- * Refreshes the save-replay overlay's device panel: card name, free space, the four save slots and the device arrows.
- *
- * Works on the memory-card manager (cSSXApp_getMCManager). When cFEMemCard_displayFileOK (vtable slot 42) reports the card can be
- * shown, a missing card (mpMemCard slot 53, cPS2MemCard_IsAvailable on the current device) shows the no-cards message
- * (cFEMemCard_callbackDisplayNoCards), else the screen moves to display state 3 (cFEMemCard_triggerDisplayState) unless already there. When
- * slot 42 still holds, it re-highlights the menu (cFEMemCard_setMenuHighlight), writes the selected device's label
- * (cMCOverlayManager_GetDeviceDisplayString on mSelectedDevice) into "Memory_card_info", puts the free-space text
- * (mpMemCard slot 64) into "1percentage_b" and hides it. It looks up kT_MEMEmpty_b and drops the result.
- *
- * Each of "1memory_card_b".."4memory_card_b" gets its file slot's title (mpMemCard slot 14, cPS2MemCard_GetTitleString,
- * through the buffer at +0x230). An empty slot (no cPS2MemCard_HasFileName, not cPS2MemCard_IsFileSlotDisabled) on a
- * formatted card (slot 55) is live only if it is the first such one; later empty ones are static. A slot with a save is
- * live when the device is usable (slot 54) and the slot is not disabled; anything else is static. Static means
- * setStatic(1) and vtable slot 25 (cUIText_setUseStaticColour) 1. "arrw_left_b" / "arrw_right_b" are shown when
- * cFEMemCard_checkNextAvailableDevice finds a device that way. When the display state (+0x214) is not 3, all four slots
- * end up static with the normal colour.
- */
-void cOVState_SAVEREPLAY::displayStatus()
-{
-    unsigned short buf[800];
-    char name[0x40];
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-    if (displayFileOK()) {
-        if (!mp->mpMemCard->IsAvailable1()) {
-            cFEMemCard::callbackDisplayNoCards();
-        } else if (mScreenStatus != cFEMemCard::kDISPLAY_ON) {
-            triggerDisplayState(cFEMemCard::kDISPLAY_ON);
-        }
-    }
-    if (displayFileOK()) {
-        int sel = 0;
-        setMenuHighlight();
-        cMCOverlayManager_GetDeviceDisplayString(mp, mp->mSelectedDevice, buf, 800);
-        getObj_DF40(this, "Memory card info")->setUnicodeStringWrap(buf);
-        cUIText* widget = getObj_DF40(this, "1percentage");
-        mp->mpMemCard->GetStatus(buf);
-        widget->setUnicodeString(buf);
-        widget->setVisible(0);
-        cFELocale* localeObj = SSXApp->FELocale;
-        localeObj->getStringByHash(GetHashValue32("kT_MEMEmpty"));
-        for (int i = 1; i < 5; i++) {
-            sprintf(name, str_pct_dmemory_card_b, i);
-            widget = getObj_DF40(this, name);
-            mp->mpMemCard->GetTitleString(i - 1, (unsigned short*)&mTitle);
-            widget->setUnicodeString((unsigned short*)((char*)&mTitle));
-            if (!mp->mpMemCard->HasFileName(i - 1) && !mp->mpMemCard->IsFileSlotDisabled(i - 1)
-                && mp->mpMemCard->IsFormatted()) {
-                if (sel == 0) {
-                    sel = 1;
-                    widget->setUseStaticColour(0);
-                    widget->setStatic(0);
-                } else {
-                    widget->setUseStaticColour(1);
-                    widget->setStatic(1);
-                }
-            } else if (mp->mpMemCard->IsActionable(mp->mSelectedDevice)) {
-                if (mp->mpMemCard->IsFileSlotDisabled(i - 1)) {
-                    widget->setStatic(1);
-                    widget->setUseStaticColour(1);
-                } else {
-                    widget->setStatic(0);
-                    widget->setUseStaticColour(0);
-                }
-            } else {
-                widget->setUseStaticColour(1);
-                widget->setStatic(1);
-            }
-        }
-        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, true)
-            == cFEMemCard::kNoNextDevice)
-            getObj_DF40(this, "arrw_left")->setVisible(0);
-        else
-            getObj_DF40(this, "arrw_left")->setVisible(1);
-        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, false)
-            == cFEMemCard::kNoNextDevice)
-            getObj_DF40(this, "arrw_right")->setVisible(0);
-        else
-            getObj_DF40(this, "arrw_right")->setVisible(1);
-    }
-    if (mScreenStatus != cFEMemCard::kDISPLAY_ON) {
-        for (int i = 1; i < 5; i++) {
-            sprintf(name, str_pct_dmemory_card_b, i);
-            cUIText* widget = getObj_DF40(this, name);
-            widget->setUseStaticColour(0);
-            widget->setStatic(1);
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_hideActionButtons);
-#ifdef SKIP_ASM
-/**
- * Hides or shows all four action buttons of the save-replay overlay.
- *
- * Only acts when @p on differs from +0x22C (On Tour mIsHidden): sets "ps2x_b", "x_save", "o_delete" and "ps2sq_b"
- * visible when @p on is false and hidden when true, then stores @p on at +0x22C.
- *
- * @param on  true to hide the buttons
- */
-void cOVState_SAVEREPLAY::hideActionButtons(bool on)
-{
-    if (mIsHidden != on) {
-        int off = !on;
-        mpScreen->getObjectByHashName(GetHashValue32("ps2x"))->setVisible(off);
-        mpScreen->getObjectByHashName(GetHashValue32("x_save"))->setVisible(off);
-        mpScreen->getObjectByHashName(GetHashValue32("o_delete"))->setVisible(off);
-        mpScreen->getObjectByHashName(GetHashValue32("ps2sq"))->setVisible(off);
-        mIsHidden = on;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_hideDeleteButton);
-#ifdef SKIP_ASM
-/**
- * Hides or shows the save-replay overlay's delete button.
- *
- * Sets "o_delete" and "ps2sq_b" visible when @p on is false and hidden when true, and stores !@p on at +0x220 (On Tour
- * mDeleteButtonActive).
- *
- * @param on  true to hide the button
- */
-void cOVState_SAVEREPLAY::hideDeleteButton(bool on)
-{
-    mpScreen->getObjectByHashName(GetHashValue32("o_delete"))->setVisible(!on);
-    mpScreen->getObjectByHashName(GetHashValue32("ps2sq"))->setVisible(!on);
-    mDeleteButtonActive = !on;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_hideMainButton);
-#ifdef SKIP_ASM
-/**
- * Hides or shows the save-replay overlay's save button.
- *
- * Sets "ps2x_b" and "x_save" visible when @p on is false and hidden when true, and stores !@p on at +0x224 (On Tour
- * mMainButtonActive). @p loadBlocked is ignored.
- *
- * @param loadBlocked  whether the load button should be hidden (unused: the screen has no load button)
- * @param on  true to hide the save button
- */
-void cOVState_SAVEREPLAY::hideMainButton(bool loadBlocked, bool on)
-{
-    cUIThing* xButton = mpScreen->getObjectByHashName(GetHashValue32("ps2x"));
-    mpScreen->getObjectByHashName(GetHashValue32("x_save"))->setVisible(!on);
-    mMainButtonActive = !on;
-    xButton->setVisible(!on);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_onWidgetEvent);
-#ifdef SKIP_ASM
-// PORT: the unit declares cMCOverlayManager_SetAction as returning void*; this caller ignores the result (void view by
-// asm label).
-extern "C" void cMCOverlayManager_SetAction_v(void* self, int mode) __asm__("cMCOverlayManager_SetAction");
-
-/**
- * Handles the save-replay overlay's file-slot buttons: save to a slot, back out, or ask to delete a save.
- *
- * Ignores events without a widget or while busy (+0x1A8, mIsProcessing). kONNEXT (select), when the screen is not
- * leaving (mState +0x1C0 != kDONE) and the display state (+0x214) is kDISPLAY_ON: stores the widget's slot (miMiscData)
- * in +0x1C4 (mSlot) and the manager's mFileCursor, releases a held replay buffer (+0x1C8, cReplay_purgeSave on the
- * replay), starts the replay save with cMCOverlayManager_writeSetFileType(manager, 0, -1) (On Tour writeSetFileType,
- * file type 0 = replay), and sets mIsProcessing, mIsSavePressed (+0x1DC) and mState 3 (kSAVING). kONPREV (back) sets
- * mIsCancelPressed (+0x1E4), resets the manager to state 0 (vtable slot 1, cMCOverlayManager_SetState) when mState is
- * kSTART, kCHECKING or kSKIP, and sets mState kDONE. kONOPTION, on a usable device (mpMemCard slot 54) in mState
- * kCHECKING for a slot holding a save (cPS2MemCard_HasFileName): mIsProcessing, mState kDELETING,
- * cMCOverlayManager_SetAction(0) and manager state 0x18 (On Tour kMCOverlay_DeleteConfirm).
- *
- * @param msg  the widget the event is for (its mMiscData is the file slot)
- * @param type  the widget event: kONNEXT select, kONPREV back, kONOPTION delete
- */
-void cOVState_SAVEREPLAY::onWidgetEvent(cUIThing* msg, unsigned int type)
-{
-    if (msg == 0)
-        return;
-    if (mIsProcessing != 0)
-        return;
-    switch (type)
-    {
-    case cUIState::kONNEXT:
-    {
-        int one = 1;
-        if (mState == cFEMemCard::kDONE)
-            return;
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-        int st = mScreenStatus;
-        if (st != cFEMemCard::kDISPLAY_ON)
-            return;
-        int fileSlot = msg->mMiscData;
-        mSlot = fileSlot;
-        mp->mFileCursor = fileSlot;
-        mIsProcessing = one;
-        if (mIsReplayAlloc == one)
-        {
-            SSXApp->Game->Replay->purgeSave();
-            mIsReplayAlloc = 0;
-        }
-        mp->writeSetFileType(kMCFileType_Replay, -1);
-        mIsSavePressed = one;
-        mIsProcessing = one;
-        mState = st;
-        break;
-    }
-    case cUIState::kONPREV:
-    {
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-        if (mIsProcessing == true)
-            return;
-        int cardState = mState;
-        if (cardState == cFEMemCard::kDONE)
-            return;
-        mIsCancelPressed = 1;
-        if (cardState == cFEMemCard::kSTART || cardState == cFEMemCard::kSKIP || cardState == cFEMemCard::kCHECKING)
-            mp->SetState(0);
-        mState = cFEMemCard::kDONE;
-        break;
-    }
-    case cUIState::kONOPTION:
-    {
-        int one = 1;
-        if (mState == cFEMemCard::kDONE)
-            return;
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-        if (!mp->mpMemCard->IsActionable(mp->mSelectedDevice))
-            return;
-        int fileSlot = msg->mMiscData;
-        mSlot = fileSlot;
-        mp->mFileCursor = fileSlot;
-        int cardState = mState;
-        if (cardState != one)
-            return;
-        if (!mp->mpMemCard->HasFileName(mSlot))
-            return;
-        mIsProcessing = cardState;
-        mState = cFEMemCard::kDELETING;
-        cMCOverlayManager_SetAction_v(mp, 0);
-        mp->SetState(0x18);
-        break;
-    }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_onPopupEvent);
-#ifdef SKIP_ASM
-/**
- * Handles the save-replay overlay's popup events: frees the replay buffer once the save-done popup closes.
- *
- * On kONPOPUPDESTROY while the popup type (+0x19C, mPopupType) is kPOP_SAVEDONE, releases the replay save buffer
- * (cReplay_purgeSave on SSXApp->Game->Replay) and clears +0x1C8 (mIsReplayAlloc); then hands every event to the memory-card
- * base handler cFEMemCard_onPopupEvent.
- *
- * @param popup  the popup state that sent the event
- * @param key  the popup event
- */
-void cOVState_SAVEREPLAY::onPopupEvent(cUIState* popup, unsigned int key)
-{
-    if (key == cUIState::kONPOPUPDESTROY) {
-        if (mPopupType == cFEMemCard::kPOP_SAVEDONE) {
-            SSXApp->Game->Replay->purgeSave();
-            mIsReplayAlloc = 0;
-        }
-    }
-    cFEMemCard::onPopupEvent(popup, key);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS);
-#ifdef SKIP_ASM
-/**
- * Constructs the save-records memory-card overlay.
- *
- * Runs the 4-argument cFEMemCard constructor cFEMemCard_cFEMemCard with iType 2 (settings), installs this class's vtable
- * cOVState_SAVEOPTIONS_vtbl and clears +0x22C (mIsHidden in On Tour). The overlay factory (cOVStateManager_triggerOverlay,
- * cOVStateManager_triggerPopup) builds it in 628 bytes for overlay type 19.
- *
- * @param engine  the UI engine (On Tour pEngine)
- * @param ovStateId  the overlay id, 19 (On Tour tOVStateEnum eOVState)
- */
-cOVState_SAVEOPTIONS::cOVState_SAVEOPTIONS(cUIEngine* engine, tOVStateEnum ovStateId) : cFEMemCard(engine, 2, ovStateId)
-{
-    mIsHidden = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_onCreateScreen);
-#ifdef SKIP_ASM
-struct cUIText;
-
-// The engine is read through this inline: reading self->mpEngine in the call reorders the prologue against retail.
-static inline cUIEngine* engine_1FE9A8(cUIState* self)
-{
-    return self->mpEngine;
-}
-
-/**
- * Builds the save-records overlay's screen: one save slot under the "Save Records" title.
- *
- * Adds the shared "119Save_Replay" screen (kept in mpScreen); when it exists, plays frame 0, clears "1percentage_b" and
- * "Memory_card_info", hides "title_Save_Replay" and shows "title_Save_Records" and "helptext01". Slot "1memory_card_b"
- * gets mMiscData 0; "2memory_card_b".."4memory_card_b" are made static and hidden, as are their number labels
- * "2".."4". Adds the "OV_darkblue" backdrop and runs cOVState_onCreateScreen.
- */
-void cOVState_SAVEOPTIONS::onCreateScreen()
-{
-    cUIScreen* scr = (cUIScreen*)engine_1FE9A8(this)->addScreenByHashName(this, GetHashValue32("119Save Replay"), 0);
-    mpScreen = scr;
-    if (scr != 0) {
-        scr->playFrame(0, 0);
-        ((cUIText*)mpScreen->getObjectByHashName(GetHashValue32("1percentage")))->setAsciiString("");
-        cUIThing* widget = mpScreen->getObjectByHashName(GetHashValue32("title_Save Replay"));
-        widget->setVisible(0);
-        widget = mpScreen->getObjectByHashName(GetHashValue32("title_Save Records"));
-        widget->setVisible(1);
-        widget = mpScreen->getObjectByHashName(GetHashValue32("helptext01"));
-        widget->setVisible(1);
-        ((cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Memory card info")))->setAsciiString("");
-        for (int i = 1; i < 5; i++) {
-            char buf[0x20];
-            sprintf(buf, str_pct_dmemory_card_b, i);
-            widget = mpScreen->getObjectByHashName(GetHashValue32(buf));
-            if (i == 1) {
-                widget->mMiscData = 0;
-            } else {
-                widget->setStatic(1);
-                widget->setVisible(0);
-            }
-            sprintf(buf, "%d", i);
-            widget = mpScreen->getObjectByHashName(GetHashValue32(buf));
-            if (i >= 2)
-                widget->setVisible(0);
-        }
-    }
-    cUIScreen* backdrop = (cUIScreen*)engine_1FE9A8(this)->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
-    if (backdrop != 0)
-        backdrop->playFrame(0, 0);
-    cOVState::onCreateScreen();
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_onDestroyScreen__FPv);
-#ifdef SKIP_ASM
-/**
- * Tears down the save-records overlay: runs cFEMemCard_onDestroyScreen.
- */
-void cOVState::SAVEOPTIONS_onDestroyScreen()
-{
-    ((cFEMemCard*)this)->cFEMemCard::onDestroyScreen();
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_updateDone);
-#ifdef SKIP_ASM
-/**
- * Finishes the save-records overlay once: pops the UI state stack down to it.
- *
- * When +0x1AC (On Tour mIsDone) is still 0 it calls cUIStateStack_popToStateInclusive(mpEngine + 0x18) (On Tour
- * cUIStateStack::popToStateInclusive); then sets +0x1AC to 1.
- */
-void cOVState_SAVEOPTIONS::updateDone()
-{
-    if (mIsDone == 0) {
-        cUIStateStack_popToStateInclusive(&mpEngine->mStateStack);
-    }
-    mIsDone = 1;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_displayStatus);
-#ifdef SKIP_ASM
-static inline cUIText* getObj_ECA0(cUIState* self, char* name)
-{
-    return (cUIText*)self->mpScreen->getObjectByHashName(GetHashValue32(name));
-}
-
-/**
- * Refreshes the save-records overlay's device panel: card name, free space, its one save slot and the device arrows.
- *
- * The single-slot form of cOVState_SAVEREPLAY_displayStatus. When cFEMemCard_displayFileOK (vtable slot 42) reports the card can be shown, a missing
- * card (mpMemCard slot 53) shows the no-cards message (cFEMemCard_callbackDisplayNoCards), else the screen moves to display state 3
- * (cFEMemCard_triggerDisplayState) unless already there. When slot 42 still holds, it re-highlights the menu
- * (cFEMemCard_setMenuHighlight), writes the selected device's label into "Memory_card_info" and the free-space text
- * into "1percentage_b" (then hidden), and looks up kT_MEMEmpty_b without using it. "1memory_card_b" gets file slot 0's
- * title (cPS2MemCard_GetTitleString, through +0x230) and is live when empty on a formatted card, or when it holds a
- * save on a usable device and is not disabled; otherwise static (setStatic(1), slot 25 cUIText_setUseStaticColour 1).
- * The device arrows follow cFEMemCard_checkNextAvailableDevice. Outside display state 3 (+0x214) the slot ends up
- * static with the normal colour.
- */
-void cOVState_SAVEOPTIONS::displayStatus()
-{
-    unsigned short buf[800];
-    char name[0x40];
-    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-    if (displayFileOK()) {
-        if (!mp->mpMemCard->IsAvailable1()) {
-            cFEMemCard::callbackDisplayNoCards();
-        } else if (mScreenStatus != cFEMemCard::kDISPLAY_ON) {
-            triggerDisplayState(cFEMemCard::kDISPLAY_ON);
-        }
-    }
-    if (displayFileOK()) {
-        setMenuHighlight();
-        cMCOverlayManager_GetDeviceDisplayString(mp, mp->mSelectedDevice, buf, 800);
-        getObj_ECA0(this, "Memory card info")->setUnicodeStringWrap(buf);
-        cUIText* widget = getObj_ECA0(this, "1percentage");
-        mp->mpMemCard->GetStatus(buf);
-        widget->setUnicodeString(buf);
-        widget->setVisible(0);
-        cFELocale* localeObj = SSXApp->FELocale;
-        localeObj->getStringByHash(GetHashValue32("kT_MEMEmpty"));
-        sprintf(name, str_pct_dmemory_card_b, 1);
-        widget = getObj_ECA0(this, name);
-        mp->mpMemCard->GetTitleString(0, (unsigned short*)&mTitle);
-        widget->setUnicodeString((unsigned short*)((char*)&mTitle));
-        if (!mp->mpMemCard->HasFileName(0) && !mp->mpMemCard->IsFileSlotDisabled(0)
-            && mp->mpMemCard->IsFormatted()) {
-            widget->setUseStaticColour(0);
-            widget->setStatic(0);
-        } else if (mp->mpMemCard->IsActionable(mp->mSelectedDevice)) {
-            if (mp->mpMemCard->IsFileSlotDisabled(0)) {
-                widget->setStatic(1);
-                widget->setUseStaticColour(1);
-            } else {
-                widget->setStatic(0);
-                widget->setUseStaticColour(0);
-            }
-        } else {
-            widget->setUseStaticColour(1);
-            widget->setStatic(1);
-        }
-        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, true)
-            == cFEMemCard::kNoNextDevice)
-            getObj_ECA0(this, "arrw_left")->setVisible(0);
-        else
-            getObj_ECA0(this, "arrw_left")->setVisible(1);
-        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, false)
-            == cFEMemCard::kNoNextDevice)
-            getObj_ECA0(this, "arrw_right")->setVisible(0);
-        else
-            getObj_ECA0(this, "arrw_right")->setVisible(1);
-    }
-    if (mScreenStatus != cFEMemCard::kDISPLAY_ON) {
-        sprintf(name, str_pct_dmemory_card_b, 1);
-        cUIText* widget = getObj_ECA0(this, name);
-        widget->setUseStaticColour(0);
-        widget->setStatic(1);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_hideActionButtons);
-#ifdef SKIP_ASM
-/**
- * Hides or shows all four action buttons of the save-records overlay.
- *
- * Only acts when @p on differs from +0x22C (On Tour mIsHidden): sets "ps2x_b", "x_save", "o_delete" and "ps2sq_b"
- * visible when @p on is false and hidden when true, then stores @p on at +0x22C.
- *
- * @param on  true to hide the buttons
- */
-void cOVState_SAVEOPTIONS::hideActionButtons(bool on)
-{
-    if (mIsHidden != on) {
-        int off = !on;
-        mpScreen->getObjectByHashName(GetHashValue32("ps2x"))->setVisible(off);
-        mpScreen->getObjectByHashName(GetHashValue32("x_save"))->setVisible(off);
-        mpScreen->getObjectByHashName(GetHashValue32("o_delete"))->setVisible(off);
-        mpScreen->getObjectByHashName(GetHashValue32("ps2sq"))->setVisible(off);
-        mIsHidden = on;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_hideDeleteButton);
-#ifdef SKIP_ASM
-/**
- * Hides or shows the save-records overlay's delete button.
- *
- * Sets "o_delete" and "ps2sq_b" visible when @p on is false and hidden when true, and stores !@p on at +0x220 (On Tour
- * mDeleteButtonActive).
- *
- * @param on  true to hide the button
- */
-void cOVState_SAVEOPTIONS::hideDeleteButton(bool on)
-{
-    mpScreen->getObjectByHashName(GetHashValue32("o_delete"))->setVisible(!on);
-    mpScreen->getObjectByHashName(GetHashValue32("ps2sq"))->setVisible(!on);
-    mDeleteButtonActive = !on;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_hideMainButton);
-#ifdef SKIP_ASM
-/**
- * Hides or shows the save-records overlay's save button.
- *
- * Sets "ps2x_b" and "x_save" visible when @p on is false and hidden when true, and stores !@p on at +0x224 (On Tour
- * mMainButtonActive). @p loadBlocked is ignored.
- *
- * @param loadBlocked  whether the load button should be hidden (unused: the screen has no load button)
- * @param on  true to hide the save button
- */
-void cOVState_SAVEOPTIONS::hideMainButton(bool loadBlocked, bool on)
-{
-    cUIThing* xButton = mpScreen->getObjectByHashName(GetHashValue32("ps2x"));
-    mpScreen->getObjectByHashName(GetHashValue32("x_save"))->setVisible(!on);
-    mMainButtonActive = !on;
-    xButton->setVisible(!on);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_onWidgetEvent);
-#ifdef SKIP_ASM
-/**
- * Handles the save-records overlay's file-slot buttons: save the settings, back out, or ask to delete a save.
- *
- * Same as cOVState_SAVEREPLAY_onWidgetEvent without the replay buffer. Ignores events without a widget or while busy (+0x1A8,
- * mIsProcessing). kONNEXT (select), when mState (+0x1C0) is not kDONE and the display state (+0x214) is kDISPLAY_ON:
- * stores the
- * widget's slot (miMiscData) in +0x1C4 (mSlot) and the manager's mFileCursor, starts the save with
- * cMCOverlayManager_writeSetFileType(manager, 2, -1) (On Tour writeSetFileType, file type 2 = settings) and sets mIsProcessing,
- * mIsSavePressed (+0x1DC) and mState 3 (kSAVING). kONPREV (back) sets mIsCancelPressed (+0x1E4), resets the manager
- * to state 0 (vtable slot 1, cMCOverlayManager_SetState) when mState is kSTART, kCHECKING or kSKIP, and sets mState
- * kDONE. kONOPTION, on a usable device (mpMemCard slot 54) in mState kCHECKING for a slot holding a save
- * (cPS2MemCard_HasFileName): mIsProcessing, mState kDELETING,
- * cMCOverlayManager_SetAction(0) and manager state 0x18 (On Tour kMCOverlay_DeleteConfirm).
- *
- * @param msg  the widget the event is for (its mMiscData is the file slot)
- * @param type  the widget event: kONNEXT select, kONPREV back, kONOPTION delete
- */
-void cOVState_SAVEOPTIONS::onWidgetEvent(cUIThing* msg, unsigned int type)
-{
-    if (msg == 0)
-        return;
-    if (mIsProcessing != 0)
-        return;
-    switch (type)
-    {
-    case cUIState::kONNEXT:
-    {
-        int one = 1;
-        if (mState == cFEMemCard::kDONE)
-            return;
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-        int st = mScreenStatus;
-        if (st != cFEMemCard::kDISPLAY_ON)
-            return;
-        int fileSlot = msg->mMiscData;
-        mSlot = fileSlot;
-        mp->mFileCursor = fileSlot;
-        mIsProcessing = one;
-        mp->writeSetFileType(kMCFileType_Settings, -1);
-        mIsSavePressed = one;
-        mIsProcessing = one;
-        mState = st;
-        break;
-    }
-    case cUIState::kONPREV:
-    {
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-        if (mIsProcessing == true)
-            return;
-        int cardState = mState;
-        if (cardState == cFEMemCard::kDONE)
-            return;
-        mIsCancelPressed = 1;
-        if (cardState == cFEMemCard::kSTART || cardState == cFEMemCard::kSKIP || cardState == cFEMemCard::kCHECKING)
-            mp->SetState(0);
-        mState = cFEMemCard::kDONE;
-        break;
-    }
-    case cUIState::kONOPTION:
-    {
-        int one = 1;
-        if (mState == cFEMemCard::kDONE)
-            return;
-        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-        if (!mp->mpMemCard->IsActionable(mp->mSelectedDevice))
-            return;
-        int fileSlot = msg->mMiscData;
-        mSlot = fileSlot;
-        mp->mFileCursor = fileSlot;
-        int cardState = mState;
-        if (cardState != one)
-            return;
-        if (!mp->mpMemCard->HasFileName(mSlot))
-            return;
-        mIsProcessing = cardState;
-        mState = cFEMemCard::kDELETING;
-        cMCOverlayManager_SetAction_v(mp, 0);
-        mp->SetState(0x18);
-        break;
-    }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_onCreateScreen);
-#ifdef SKIP_ASM
-extern char str_up[];
-extern char str_down[];
-
-/**
- * Builds the rewards list overlay ("62reward_list" over "OV_darkblue") and sizes its menu to the rewards.
- *
- * Zeroes the reward count (mItemSize) and runs cOVState_REWARDS_checkRewardList(this, 0, -1), which probably counts
- * them into it. "Menu0000" loses its wrap flag (mAttr bit 0x80) and becomes scrollable when it has fewer rows than
- * rewards, else gets mDisableDirSound; the "up" / "down" arrows start hidden.
- */
-void cOVState_REWARDS::onCreateScreen()
-{
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("62reward_list"), 0);
-    mpScreen = screen;
-    if (screen != 0) {
-        screen->playFrame(0, 0);
-    }
-    cUIEngine* engine2 = mpEngine;
-    cUIScreen* bg = (cUIScreen*)engine2->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
-    if (bg != 0) {
-        bg->playFrame(0, 0);
-    }
-    cOVState::onCreateScreen();
-    mItemSize = 0;
-    checkRewardList(0, -1);
-    cUIMenu* menu = (cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("Menu0000"));
-    if (menu != 0) {
-        menu->mAttr.mWrap = false;
-        if (menu->mScrollItemNum < mItemSize) {
-            menu->setScrollableMenu(mItemSize);
-        } else {
-            // mDisableDirSound (bit 3), set with a word read-modify-write as retail does
-            *(int*)&menu->mAttrMenu |= 8;
-        }
-    }
-    hideObjSafe(str_up);
-    hideObjSafe(str_down);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_onGainFocus);
-#ifdef SKIP_ASM
-extern "C" void cOVState_REWARDS_updateMenu(cOVState_REWARDS* self, int a1);
-
-/**
- * Runs the base UI-state focus handling, then refreshes the rewards menu.
- *
- * Calls cUIState_onGainFocus() and then cOVState_REWARDS_updateMenu(this, 0).
- */
-void cOVState_REWARDS::onGainFocus(cUIState*)
-{
-    cUIState_onGainFocus(this);
-    updateMenu(0);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_onWidgetEvent);
-#ifdef SKIP_ASM
-extern "C" void cBERewardInterface_clearUserAwards(void* iface);
-
-/**
- * On Cross, clears the player's new-award list and lets the overlay manager move on.
- *
- * Sets the pending overlay action cOVStateManager_mStatus to 1 (cOVStateManager_update then calls cOVStateManager_gotoNextOverlay, which probably
- * triggers the next end-of-event overlay) and calls cBERewardInterface_clearUserAwards() on the reward
- * interface (0xD).
- *
- * @param pWidget  the item; ignored when null
- * @param key  the widget event; only kONNEXT (Cross) acts
- */
-void cOVState_REWARDS::onWidgetEvent(cUIThing* pWidget, unsigned int key)
-{
-    if (pWidget != 0) {
-        if (key == cUIState::kONNEXT) {
-            cOVStateManager_mStatus = 1;
-            cBERewardInterface_clearUserAwards(((cBE*)cBE_getBE())->getInterface(13));
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_onWidgetMenu);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-/**
- * Handles the rewards menu's notifications: refills the rows on a scroll and picks the button feedback.
- *
- * kSCROLLUPDATE (scroll offset changed) refills the rows from @p index (cOVState_REWARDS_updateMenu). Triangle,
- * Square and Circle (kONPREVIOUS, kONOPTION, kONMISC) give 0; kSCROLLUP / kSCROLLDOWN give 0 with fewer than 10
- * rewards (+0x9C).
- *
- * @param id  the menu (On Tour pMenu); unused
- * @param event  the menu event (tUIMenuEvent: kSCROLLUP / kSCROLLDOWN scrolled, kSCROLLUPDATE offset changed,
- *               kSCROLLCHANGE selection changed, kONNEXT .. kONMISC buttons)
- * @param index  the new scroll offset for kSCROLLUP .. kSCROLLCHANGE
- * @return 1 for kSCROLLUPDATE, 0 as above, else 0x101 (animation and sound)
- */
-int cOVState_REWARDS::onWidgetMenu(cUIMenu* id, unsigned int event, unsigned int index)
-{
-    switch (event) {
-    case cUIMenu::kSCROLLUPDATE:
-        updateMenu(index);
-        return 1;
-    case cUIMenu::kONPREVIOUS: case cUIMenu::kONOPTION: case cUIMenu::kONMISC:
-        return 0;
-    case cUIMenu::kSCROLLUP: case cUIMenu::kSCROLLDOWN:
-        if (mItemSize < 10) {
-            return 0;
-        }
-        /* fall through */
-    case cUIMenu::kSCROLLCHANGE: case cUIMenu::kONNEXT:
-        break;
-    }
-    return 257;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_checkRewardList);
-#ifdef SKIP_ASM
-#include "be/beintreward.h"
-#include "be/beuserawards.h"
-#include "be/berewarddb.h"
-#include "be/bedbbolt.h"
-#include "be/bedbprofile.h"
-extern "C" void strcpy1(unsigned short* dst, unsigned short* src);
-extern "C" void usprintf(unsigned short* dst, const char* fmt, ...);
-// The unit declares sprintf2 with a UTF-16 format; it takes an ASCII one ([O] sprintf(unsigned short*, const char*)).
-extern void sprintf2_F7B8(unsigned short* dst, const char* fmt, ...) __asm__("sprintf2");
-extern char* D_00441CE8[];  // the award types' heading string names, by type
-extern char* D_00441C68[];  // the 32 award categories' string names
-
-// The localized string of a string name (SSXApp->FELocale's getStringByHash, slot 4).
-#define LOCALIZE_F7B8(name) SSXApp->FELocale->getStringByHash(GetHashValue32(name))
-
-/**
- * Writes one row of the reward list into @p pText, or counts the rows.
- *
- * The rows, in order: the cash of the last event ("kT_CMNCashEarnedNum"), then for each of the 32 award categories
- * that gave something a heading and its awards: by type 0-7 the set bits of the award's mask (a type heading and the
- * reward's name; type 2, the peak passes, only the name), type 8 the cheat character, type 9 the bolt the character
- * got (board graphic or accessory, bolt flag 0x800). Categories 17-19 are headed "kT_REWPlatEarned" after a platinum
- * medal (mLastEventMedal 0).
- *
- * @param pText  receives the row's text (empty past the last row); not used when counting
- * @param index  the row, or -1 to store the number of rows in mItemSize
- */
-void cOVState_REWARDS::checkRewardList(unsigned short* pText, int index)
-{
-    cBERewardInterface* rewards = (cBERewardInterface*)cBE::getBE()->getInterface(0xD);
-    cBEUserAwards* awards = (cBEUserAwards*)rewards->getUserAwards();
-    cBERewardDB* rewardDB = cBERewardInterface::getDB();
-    int heading = 0;        // the row of the current category's heading
-    int row = 0;
-    int wanted = index + 1;
-    int bitIndex[10];
-    unsigned short text[100];
-    unsigned short name[100];
-    unsigned short format[100];
-#ifdef HOST
-    int cash = rewards->mLastEventCashReward, hostMedal = rewards->mLastEventMedal, rider = 0;
-    PC_HOOK(career_rewards_list, (void**)&awards, &cash, &hostMedal, &rider); // PC: an online career (pc/ctm)
-#else
-#define cash rewards->mLastEventCashReward
-#define rider 0
-#endif /* HOST */
-    if (awards->getTotalNumAwards() != 0 || cash != 0) {
-        memset(bitIndex, 0, sizeof(bitIndex));
-        if (cash != 0) {
-            row++;
-            heading++;
-            if (wanted == row) {
-                strcpy1(text, LOCALIZE_F7B8("kT_CMNCashEarnedNum"));
-                sprintf1(pText, text, (unsigned short*)getDollarString(cash));
-                return;
-            }
-        }
-        for (int category = 0; category < 32; category++) {
-            row++;
-            heading++;
-            for (int type = 0; type < 10; type++) {
-                int nAwards = awards->getNumAwards(category, type);
-                if (type == 8) {
-                    if (nAwards >= 10) {    // a cheat character's id
-                        row++;
-                        if (wanted == row) {
-                            strcpy1(text, LOCALIZE_F7B8(D_00441CE8[type]));
-                            sprintf1(name, text, rewardDB->getRewardName(type, nAwards - 10));
-                            sprintf2_F7B8(pText, "      %s", name);
-                            return;
-                        }
-                    }
-                } else if (type == 9) {
-                    if (nAwards > 0) {
-                        row++;
-                        if (wanted == row) {
-                            int characterId = cBELibrary_getCharacterID(cBELibrary_getRiderIndex(rider));
-                            int boltId = awards->mAwards.iCharBoltID;
-                            cBEBoltDB* boltDB = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
-                            int boltIndex = boltDB->findBoltIndex(characterId, boltId);
-                            tBEBoltDef* bolt;
-                            if (boltIndex < 0) {
-                                bolt = 0;
-                            } else {
-                                bolt = &boltDB->mpCharBolts[boltIndex];
-                            }
-                            if (bolt->flags & 0x800) {
-                                strcpy1(format, LOCALIZE_F7B8("kT_REWBoardGraphic"));
-                            } else {
-                                strcpy1(format, LOCALIZE_F7B8("kT_REWAccessory"));
-                            }
-                            usprintf(text, "      %s", format);
-                            sprintf1(pText, text, bolt->name);
-                            return;
-                        }
-                    }
-                } else if (nAwards > 0) {
-                    unsigned char* pBits = (unsigned char*)awards->getAwardBits(type);
-                    while (nAwards > 0) {
-                        if (awards->isBitSet(bitIndex[type], pBits)) {
-                            nAwards--;
-                            row++;
-                            if (wanted == row) {
-                                if (type != 2) {
-                                    strcpy1(name, LOCALIZE_F7B8(D_00441CE8[type]));
-                                    usprintf(text, "      %s", name);
-                                    sprintf1(pText, text, rewardDB->getRewardName(type, bitIndex[type]));
-                                } else {
-                                    sprintf2_F7B8(pText, "      %s",
-                                                  LOCALIZE_F7B8((char*)rewardDB->getRewardName(type, bitIndex[type])));
-                                }
-                                return;
-                            }
-                        }
-                        bitIndex[type]++;
-                    }
-                }
-            }
-            if (heading != row) {
-                if (heading == wanted) {
-                    const char* kpFormatStr = "%s";
-                    int medal = -1;
-#ifdef HOST
-                    medal = hostMedal;
-#else
-                    cBERewardInterface* pRewardInt = (cBERewardInterface*)cBE::getBE()->getInterface(0xD);
-                    if (pRewardInt) {
-                        medal = pRewardInt->mLastEventMedal;
-                    }
-#endif /* HOST */
-                    if ((unsigned)(category - 17) < 3 && medal == 0) {
-                        sprintf2_F7B8(pText, kpFormatStr, LOCALIZE_F7B8("kT_REWPlatEarned"));
-                        return;
-                    }
-                    sprintf2_F7B8(pText, kpFormatStr, LOCALIZE_F7B8(D_00441C68[category]));
-                    return;
-                }
-                heading = row;
-            } else {
-                heading--;
-                row = heading;
-            }
-        }
-    }
-    if (index == -1) {
-        mItemSize = heading;
-    } else {
-        sprintf2_F7B8(pText, "");
-    }
-#ifndef HOST
-#undef cash
-#undef rider
-#endif /* HOST */
-}
-#undef LOCALIZE_F7B8
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_updateMenu);
-#ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-
-struct sName_1FFD08 {
-    char c[2];
-};
-extern char str_0_b[];
-
-/**
- * Fills the nine visible reward rows starting at reward @p base and shows the scroll arrows that apply.
- *
- * Rows "0".."8" get the text of reward base + i (cOVState_REWARDS_checkRewardList). With fewer than 10
- * rewards (mItemSize) every row is drawn in a fixed static colour (mStaticColour, slot 25) and made static (slot 8),
- * without a null check on the row. "up" is shown when @p base is not 0, "down" while rewards remain past base
- * + 9.
- *
- * @param base  index of the reward in the top row (On Tour offset)
- */
-void cOVState_REWARDS::updateMenu(int base)
-{
-    sName_1FFD08 name = *(sName_1FFD08*)str_0_b;
-    unsigned short text[200];
-    int i;
-    for (i = 0; i < 9; i++) {
-        name.c[0] = '0' + i;
-        checkRewardList(text, i + base);
-        cUIText* textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(name.c));
-        if (textObj != 0) {
-            textObj->setUnicodeString(text);
-        }
-        if (mItemSize < 10) {
-            tARGB color;
-            color.A = 1.0f;
-            color.R = 0.39607847f;
-            color.G = 184.0f / 255.0f;
-            color.B = 0.78823537f;
-            textObj->mStaticColour = color;
-            textObj->setUseStaticColour(1);
-            textObj->setStatic(1);
-        }
-    }
-    if (base == 0) {
-        cUIText* textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(str_up));
-        if (textObj != 0) {
-            textObj->setVisible(0);
-        }
-    } else {
-        cUIText* textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(str_up));
-        if (textObj != 0) {
-            textObj->setVisible(1);
-        }
-    }
-    if (mItemSize <= base + 9) {
-        cUIText* textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(str_down));
-        if (textObj != 0) {
-            textObj->setVisible(0);
-        }
-    } else {
-        cUIText* textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(str_down));
-        if (textObj != 0) {
-            textObj->setVisible(1);
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_onGainTransition);
-#ifdef SKIP_ASM
-extern char str_pct_S_Jam[];
-extern unsigned short str_pct_S_b[];
-
-static inline unsigned short* lookupString_1FFF78(char* name)
-{
-    cFELocale* g = SSXApp->FELocale;
-    return g->getStringByHash(GetHashValue32(name));
-}
-
-/**
- * Fills in the rewards overlay's event title and congratulation text the first time it is shown.
- *
- * Runs while mDoneTransition (+0x48) is 0, then sets it. "title_rewardlisting" names the event: the peak
- * event title (getPeakChallengeEventName) for the peak events (cGameEvent kGAMEEVENT_TIME_PEAK1 .. kGAMEEVENT_POINTS_PEAK3), "%S -
- * Jam" for kGAMEEVENT_RIVALPOINTS, else "%S - %s" with the location name and the mode label (cGameMode
- * kGAMEMODE_RACE / kGAMEMODE_TIMECHALLENGE race, then slopestyle, big air, pipe). "1text" gets
- * kT_OVRCMNCongratUser with the human rider's short name.
- *
- * @return always 0
- */
-// Rewards overlay: fills in the event-result and reward texts the first time it is shown.
-bool cOVState_REWARDS::onGainTransition(bool)
-{
-    if (mDoneTransition == 0) {
-        unsigned short result[104];
-        unsigned short fmt[0x10];
-        unsigned short reward[104];
-        unsigned short name[0x20];
-        cBECharacterInterface* board = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
-        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        void* race = cBE::getBE()->getInterface(0);
-        int mode = cBENewRaceInterface_newRace.cGameMode;
-        int kind = cBENewRaceInterface_newRace.cGameEvent;
-        switch (kind) {
-        case kGAMEEVENT_TIME_PEAK1 ... kGAMEEVENT_POINTS_PEAK3:
-            strcpy1(result, getPeakChallengeEventName(kind));
-            break;
-        case kGAMEEVENT_RIVALPOINTS:
-            strcpy3(fmt, str_pct_S_Jam);
-            sprintf1(result, fmt, cBENewRaceInterface_getLocationName1(race));
-            break;
-        default: {
-            unsigned short* label = 0;
-            switch (mode) {
-            case kGAMEMODE_RACE:
-            case kGAMEMODE_TIMECHALLENGE:
-                label = lookupString_1FFF78("kT_cmnRaceCaps");
-                break;
-            case kGAMEMODE_SLOPESTYLE:
-                label = lookupString_1FFF78("kT_cmnSlopeCaps");
-                break;
-            case kGAMEMODE_BIGAIR:
-                label = lookupString_1FFF78("kT_cmnBigAirCaps");
-                break;
-            case kGAMEMODE_HALFPIPE:
-                label = lookupString_1FFF78("kT_cmnPipeCaps");
-                break;
-            }
-            strcpy3(fmt, "%S - %s");
-            sprintf1(result, fmt, cBENewRaceInterface_getLocationName1(race), label);
-            break;
-        }
-        }
-        ((cUIText*)mpScreen->getObjectByHashName(GetHashValue32("title_rewardlisting")))->setUnicodeString(result);
-        int id = player->getHumanRider(false);
-        cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("1text"));
-        sprintf2(name, str_pct_S_b, (char*)board->getShortName(id));
-        unsigned short* text = lookupString_1FFF78("kT_OVRCMNCongratUser");
-        sprintf1(reward, text, name);
-        obj->setUnicodeString(reward);
-    }
-    mDoneTransition = 1;
-    return false;
-}
-#endif
-

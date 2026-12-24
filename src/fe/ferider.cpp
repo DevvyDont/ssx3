@@ -1,0 +1,1411 @@
+#include "common.h"
+#include "be/beinterface.h"
+#include "be/beintnewrace.h"
+#include "be/bedbprofile.h"
+#include "be/bedbbolt.h"
+#include "fe/feboltfilemanager.h"
+#include "placementnew.h"
+#include "ui/uiicon.h"
+#include "ealib/shape.h"
+#include "sound/ssxaudio.h"
+#include "fe/fereal.h"
+#include "ui/uimenu.h"
+#include "fe/uistatebuypopup.h"
+#include "fe/ferider.h"
+#include "fe/festatecharequip.h"
+#include "ui/uiengine.h"
+#include "ui/uitext.h"
+#include "render/ps2graphicsman.h"
+#include "main/ssxapp.h"
+#include "ui/uiinput.h"
+#include "be/be.h"
+#include "be/beintbolt.h"
+#include "be/beintplayer.h"
+#include "fe/fecustom.h"
+#include "ui/uiscreen.h"
+#include "be/belibrary.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
+#include "vu0.h"
+#include "animation/mdfarchive.h"
+#include "bx/math3d.h"
+#include "animation/animmodel.h"
+#include "render/graphicsman.h"
+#include "ai/rideranim.h"
+#include "visualfx/boltonfx.h"
+#include "visualfx/attachedemitterfx.h"
+#include "bx/mathconst.h"
+#include "bx/ps2main.h"
+
+#ifdef SKIP_ASM
+extern "C" void cFERider_setVisible(cFERider* rider, int a1);
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_cFERider);
+#ifdef SKIP_ASM
+// FAKEMATCH: stand-in local `int none = -1;` (declared after the -1 header stores, before `e`) used for the loop's `e->id` store instead
+// of a literal -1 that loop.c hoists after `e`; plain form 99.56%. Byte-identical and behaves like the plain form; landed marked under
+// the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
+struct sQuadPairCE { int x[8]; } __attribute__((aligned(16)));
+extern sQuadPairCE tPose_Identity;
+
+struct sSlotEntryCE {
+    int id;
+    unsigned char flag;
+    char pad[7];
+};
+
+
+/**
+ * Constructs a front-end rider (0xCE0 bytes; the rider manager holds two).
+ *
+ * Sets mCharID, mProfileIndex, mNewCharID, mSafeRenderCount and the 256 mTextureRefs ids to -1 (their flags to 0);
+ * mDrawLayer to 0xFFFFFFFF; mPose and mBoardPose to tPose_Identity; and clears mpAnimModel to mNumTextureRefs,
+ * mCustomized, mSelected, mNewLoadAll, the FX pointers, mBoltPoints, the load-stage flags (mCompiledModel to
+ * mDoneUpdatingModelParts), mSetVisible, mVisible and mAnimateBoard.
+ *
+ * @return @p self
+ */
+extern "C" void* cFERider_cFERider(cFERider* self)
+{
+    int i;
+    sSlotEntryCE* textureEntry;
+    self->mpAttachedEmitterFX = 0;
+    self->mpBoltOnFX = 0;
+    self->mCharID = -1;
+    self->mProfileIndex = -1;
+    int none = -1;
+    textureEntry = ((sSlotEntryCE*)&self->mTextureRefs[0]);
+    (*(int*)&self->mpAnimModel) = 0;
+    (*(int*)&self->mpRiderAnim) = 0;
+    self->mLoadAll = 0;
+    self->mRiderIsPosed = 0;
+    self->mNumTextureRefs = 0;
+    for (i = 0; i < 256; i++) {
+        textureEntry->flag = 0;
+        textureEntry->id = none;
+        textureEntry++;
+    }
+    self->mCustomized = 0;
+    *(unsigned int*)&self->mDrawLayer = 0xFFFFFFFF;
+    self->mSelected = 0;
+    self->mNewCharID = -1;
+    self->mNewLoadAll = 0;
+    self->mAnimateBoard = 0;
+    *(sQuadPairCE*)&self->mPose = tPose_Identity;
+    *(sQuadPairCE*)&self->mBoardPose = tPose_Identity;
+    self->mSafeRenderCount = -1;
+    self->mBoltPoints = 0;
+    self->mSetVisible = 0;
+    self->mVisible = 0;
+    self->mCompiledModel = 0;
+    self->mDoneLoadingTextures = 0;
+    self->mDoneLoadingModels = 0;
+    self->mDoneUpdatingModelParts = 0;
+    return self;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", _$_8cFERider);
+#ifdef SKIP_ASM
+/**
+ * Destroys a front-end rider: unloads it and releases its textures.
+ *
+ * Calls cFERider_purge (deletes the animation model at +0x8 and the objects at +0xC, +0xC70 and +0xC74), then for each
+ * of the 256 texture entries in mTextureRefs with an id >= 0 calls GrMan's RemoveTexture with the id; every entry's id
+ * becomes -1 and its name empty.
+ */
+cFERider::~cFERider()
+{
+    tTextureRef* slot = mTextureRefs;
+    purge();
+    int i;
+    int none = -1;
+    for (i = 0xFF; i >= 0; i--, slot++) {
+        if (slot->TextureID >= 0) {
+            cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+            ps2GraphicsMan->RemoveTexture(slot->TextureID);
+        }
+        slot->TextureID = none;
+        slot->Name[0] = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_setVisible);
+#ifdef SKIP_ASM
+/**
+ * Shows or hides a front-end rider, deferring the show until its model is loaded.
+ *
+ * With @p enable set: when the load stages +0xCC0, +0xCB8 and +0xCB4 are all done and no reload is pending (+0xCD4 <
+ * 0), sets visible (+0xCC8); otherwise sets +0xCC4 so the update shows it once loaded. With @p enable 0 both flags are
+ * cleared.
+ *
+ * @param enable  nonzero to show, 0 to hide
+ */
+void cFERider::setVisible(int enable)
+{
+    if (enable != 0) {
+        if (mDoneUpdatingModelParts != 0 && mDoneLoadingTextures != 0 &&
+            mCompiledModel != 0 && mSafeRenderCount < 0) {
+            mVisible = 1;
+        } else {
+            mSetVisible = 1;
+        }
+    } else {
+        mVisible = 0;
+        mSetVisible = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_setCharID);
+#ifdef SKIP_ASM
+/**
+ * Requests a character for a front-end rider, reloading it a few frames later when it changes.
+ *
+ * Stores @p item as the requested character (+0xC24) and @p flag at +0xC28. When the rider already has that character
+ * (+0x0) and either +0x10 is set or @p flag is 0: if a valid character (below 10) is loaded (+0xCB8 and +0xCB4 set),
+ * cancels any pending reload (+0xCD4 = -1) and makes the rider visible when it was visible or waiting to be (+0xCC8 |=
+ * +0xCC4, then +0xCC4 = 0); without a loaded character nothing changes. Otherwise, unless a reload is already pending,
+ * arms one for GrMan's frame counter (virtual slot 114) + 4, moving visible into +0xCC4 and hiding the rider; the
+ * rider's update then calls cFERider_init with the requested values.
+ *
+ * @param item  the character id
+ * @param flag  stored at +0xC28 and passed to cFERider_init as its last argument
+ */
+void cFERider::setCharID(unsigned int item, int flag)
+{
+    mNewCharID = item;
+    mNewLoadAll = flag;
+    // The three-way flag test (equivalent to f10 != 0 || flag == 0) is kept as written for codegen.
+    if ((unsigned int)mCharID == item
+        && ((mLoadAll != 0 && flag != 0) || (mLoadAll == 0 && flag == 0) || !(mLoadAll == 0 || flag != 0))) {
+        int ok = 0;
+        if ((unsigned int)mCharID < 10 && mDoneLoadingTextures != 0) {
+            ok = mCompiledModel != 0;
+        }
+        if (ok) {
+            mSafeRenderCount = -1;
+            int* visibleField = &mVisible;
+            int showNow = 0;
+            if (*visibleField != 0 || mSetVisible != 0) {
+                showNow = 1;
+            }
+            *visibleField = showNow;
+            mSetVisible = 0;
+        }
+        return;
+    }
+    if (mSafeRenderCount < 0) {
+        cPS2GraphicsMan* w = GrMan;
+        mSafeRenderCount = w->getCurrentFrameCount() + 4;
+        mSetVisible = mVisible;
+        mVisible = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_initBoneMap);
+#ifdef SKIP_ASM
+/**
+ * Looks up the front-end rider model's bone indices by name: head, hips, the limbs, and the board root and
+ * child.
+ */
+void cFERider::initBoneMap()
+{
+    mBoneMap[0] = mpAnimModel->getBoneSkelIndex(0, "head");
+    mBoneMap[1] = mpAnimModel->getBoneSkelIndex(0, "hips");
+    mBoneMap[2] = mpAnimModel->getBoneSkelIndex(0, "handleft");
+    mBoneMap[3] = mpAnimModel->getBoneSkelIndex(0, "forearmleft");
+    mBoneMap[4] = mpAnimModel->getBoneSkelIndex(0, "thighleft");
+    mBoneMap[5] = mpAnimModel->getBoneSkelIndex(0, "shinleft");
+    mBoneMap[6] = mpAnimModel->getBoneSkelIndex(0, "footleft");
+    mBoneMap[7] = mpAnimModel->getBoneSkelIndex(0, "handright");
+    mBoneMap[8] = mpAnimModel->getBoneSkelIndex(0, "forearmright");
+    mBoneMap[9] = mpAnimModel->getBoneSkelIndex(0, "thighright");
+    mBoneMap[10] = mpAnimModel->getBoneSkelIndex(0, "shinright");
+    mBoneMap[11] = mpAnimModel->getBoneSkelIndex(0, "footright");
+    mBoneMap[12] = mpAnimModel->getBoneSkelIndex(1, "board_rootg");
+    mBoneMap[13] = mpAnimModel->getBoneSkelIndex(1, "board_childg");
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_queueLoadExtraTextures);
+#ifdef SKIP_ASM
+extern void* cBoltFileIndexManager_instance;
+
+struct sBoneEntE7F0 {
+    char f0;
+    char f1;
+    char f2;
+    signed char type;       // 0x3
+    short slot;             // 0x4
+    char pad_0x6[0x38 - 0x6];
+};
+
+static inline tBEProfileBolt* getItemK19E7F0(cBECharProfileDB* list, int i)
+{
+    if (i >= 0)
+        return &list->mBolts[i];
+    return 0;
+}
+
+/**
+ * Queues the loading of the front-end rider's extra textures.
+ *
+ * Clears +0xCB8, then for each of the character's part entries (cBEBoltDB_getCharBolts / cBEBoltDB_getNumCharBolts on the item database) of
+ * type 6 whose item has no texture file queued yet (cBoltFileIndexManager_getPartTextureFile on cBoltFileIndexManager_instance below 0), builds the file name
+ * (cBEBoltInterface_buildBoltModelFileName) and, when there is one, queues it in the front end's file manager (cFEBoltFileManager_requestFile at RealFE + 0x1A70,
+ * kind 11) and records the file slot (cBoltFileIndexManager_setPartTextureFile).
+ */
+void cFERider::queueLoadExtraTextures()
+{
+    char* mgr = SSXApp->RealFE->mBoltFileManager;
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    cBECharProfileDB* list = (cBECharProfileDB*)iface->getCharProfile(mProfileIndex, mCharID);
+    sBoneEntE7F0* partEntry = (sBoneEntE7F0*)db->getCharBolts(mCharID);
+    int n = db->getNumCharBolts(mCharID);
+    mDoneLoadingTextures = 0;
+    int i;
+    for (i = 0; i < n; i++, partEntry++) {
+        if (partEntry->type == 6) {
+            tBEProfileBolt* it = getItemK19E7F0(list, list->mpBoltsMap[partEntry->slot]);
+            if (((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getPartTextureFile(
+                    mProfileIndex, it->id) < 0) {
+                char buf[0x100];
+                if (iface->buildBoltModelFileName(mProfileIndex, mCharID, (tBEBoltDef*)partEntry, buf)) {
+                    int fileSlot = cFEBoltFileManager_requestFile(mgr, mCharID, buf, 11, 1, 1);
+                    ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setPartTextureFile(
+                            mProfileIndex, it->id, fileSlot);
+                }
+            }
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_init);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+/**
+ * Sets up a front-end rider for a character: emitters, bolt-on FX, the animated model, then the character's
+ * item list.
+ *
+ * Does nothing when the same character and @p loadAll are already loaded; otherwise releases the previous rider.
+ * Also sets a one-bit mask for the character (mAnimFilter).
+ *
+ * @param profileIndex  profile index (On Tour profileIndex)
+ * @param charID  character ID (On Tour charID)
+ * @param loadAll  nonzero to load everything (On Tour loadAll), which adds queueLoadExtraTextures()
+ * @return true
+ */
+bool cFERider::init(int profileIndex, int charID, int loadAll)
+{
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    if (mCharID == charID && mLoadAll == loadAll) {
+        return true;
+    }
+    if (mCharID >= 0) {
+        purge();
+    }
+    int dirty = (mSetVisible != 0) | (mVisible != 0);
+    mLoadAll = loadAll;
+    mProfileIndex = profileIndex;
+    mCharID = charID;
+    mNewLoadAll = 0;
+    mRiderIsPosed = 0;
+    mVisible = 0;
+    mCompiledModel = 0;
+    mDoneLoadingTextures = 0;
+    mDoneLoadingModels = 0;
+    mDoneUpdatingModelParts = 0;
+    mNewCharID = -1;
+    mSetVisible = dirty;
+    mpAttachedEmitterFX = new ("AttachedEmitterFX", 0, 0) cAttachedEmitterFX(this);
+    mpBoltOnFX = new ("cBoltOnFXInterface", 0, 0) cBoltOnFXInterface(&mCharID, mpAttachedEmitterFX);
+    mpAnimModel = new ("AnimModel", 0, 0) cAnimModel;
+    mpAnimModel->init(100, 15);
+    mpAttachedEmitterFX->setModel(mpAnimModel);
+    cBECharProfileDB* list = (cBECharProfileDB*)iface->getCharProfile(profileIndex, charID);
+    loadModels(list, 0, mLoadAll, 1);
+    if (mLoadAll != 0) {
+        queueLoadExtraTextures();
+    }
+    loadTextures(list, 0, 1);
+    update();
+    switch (mCharID) {
+    case 0: mAnimFilter = 1; break;
+    case 1: mAnimFilter = 4; break;
+    case 2: mAnimFilter = 0x20; break;
+    case 3: mAnimFilter = 2; break;
+    case 4: mAnimFilter = 8; break;
+    case 5: mAnimFilter = 0x100; break;
+    case 6: mAnimFilter = 0x200; break;
+    case 7: mAnimFilter = 0x80; break;
+    case 8: mAnimFilter = 0x10; break;
+    case 9: mAnimFilter = 0x40; break;
+    }
+    return true;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_purge);
+#ifdef SKIP_ASM
+extern "C" void cFERider_cancelAllFiles(cFERider* self);
+
+/**
+ * Releases everything the front-end rider holds and marks it empty.
+ *
+ * Destroys the anim model (mpAnimModel, cAnimModel__cAnimModel with 3), the animation (mpRiderAnim), the bolt-on FX
+ * interface (mpBoltOnFX) and the attached-emitter FX (mpAttachedEmitterFX) through their virtual destructors (slot 1,
+ * flags 3), clears those pointers, cancels the rider's files (cFERider_cancelAllFiles), sets mCharID, mProfileIndex and
+ * mSafeRenderCount to -1 and zeroes mVisible and mBoltPoints.
+ */
+void cFERider::purge()
+{
+    void* animModel = mpAnimModel;
+    if (animModel != 0) {
+        cAnimModel__cAnimModel((cAnimModel*)animModel, 3);
+    }
+    delete mpRiderAnim;
+    delete mpBoltOnFX;
+    delete mpAttachedEmitterFX;
+    mpAnimModel = 0;
+    mpRiderAnim = 0;
+    mpAttachedEmitterFX = 0;
+    mpBoltOnFX = 0;
+    cancelAllFiles();
+    mCharID = -1;
+    mProfileIndex = -1;
+    mVisible = 0;
+    mBoltPoints = 0;
+    mSafeRenderCount = -1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_cancelAllFiles);
+#ifdef SKIP_ASM
+/**
+ * Cancels every file the front-end rider has queued for its items.
+ *
+ * Needs a profile and character (+0x4, +0x0) set. For each item of the character's list (cBEBoltInterface_getCharProfile), releases a
+ * queued texture file (cBoltFileIndexManager_getPartTextureFile / cFEBoltFileManager_releaseFile, slot reset with cBoltFileIndexManager_setPartTextureFile) and a queued model-part file
+ * (cBoltFileIndexManager_getModelPartFile / cFEBoltFileManager_releaseFile, reset with cBoltFileIndexManager_setModelPartFile).
+ *
+ */
+void cFERider::cancelAllFiles()
+{
+    int* self = (int*)this;
+    if (self[1] < 0)
+        return;
+    if (self[0] < 0)
+        return;
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+    cBECharProfileDB* list = (cBECharProfileDB*)iface->getCharProfile(self[1], self[0]);
+    int n = list->mNumBolts;
+    int i;
+    for (i = 0; i < n; i++) {
+        int fileSlot = ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getPartTextureFile(self[1],
+                list->mBolts[i].id);
+        if (fileSlot >= 0) {
+            mgr->releaseFile(self[0], fileSlot);
+            ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setPartTextureFile(
+                    self[1], list->mBolts[i].id, -1);
+        }
+        fileSlot = ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getModelPartFile(self[1],
+                list->mBolts[i].id);
+        if (fileSlot >= 0) {
+            mgr->releaseFile(self[0], fileSlot);
+            ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setModelPartFile(self[1], list->mBolts[i].id, -1);
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_compileModel);
+#ifdef SKIP_ASM
+extern "C" void cAnimModel_compile(void* self, int a1);
+
+// tPose with the original's empty constructor (the pose pair below is an array of it; retail still runs the empty
+// array-constructor loop) and an assignment from a plain tPose.
+struct tPoseCtor : public tPose {
+    tPoseCtor() {}
+    tPoseCtor& operator=(const tPose& p)
+    {
+        tPose::operator=(p);
+        return *this;
+    }
+};
+
+
+/**
+ * Compiles the front-end rider's model and starts its animation.
+ *
+ * Sets mCompiledModel, prepares the graphics manager's bone setup (cGraphicsMan_InitTextureFiles,
+ * cGraphicsMan_SetTextureRefs with the model's bones), compiles the anim model (cAnimModel_compile with 1), creates its
+ * animation (a cRiderAnim, tag "RiderAnim"), binds it
+ * to the rider (cRiderAnim_linkToFERider), plays animation 434, applies the identity pose (cAnimModel_transform with
+ * tPose::Identity) and builds the bone map (cFERider_initBoneMap).
+ */
+void cFERider::compileModel()
+{
+    mCompiledModel = 1;
+    GrMan->InitTextureFiles(0, 0);
+    GrMan->SetTextureRefs(mNumTextureRefs, &mTextureRefs[0]);
+    cAnimModel_compile(mpAnimModel, 1);
+    cRiderAnim* anim = new ("RiderAnim", 0, 0) cRiderAnim;
+    mpRiderAnim = anim;
+    anim->linkToFERider((this));
+    mpRiderAnim->play(434, false, -1.0f);
+    mpRiderAnim->setupAnimation(0);
+    tPoseCtor identityPose[2];
+    identityPose[1] = tPose::Identity;
+    identityPose[0] = tPose::Identity;
+    mpAnimModel->transform((sAnimModelBone*)identityPose);
+    initBoneMap();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_render);
+#ifdef SKIP_ASM
+extern char cIrradianceDataBase_TheDataBase[];
+extern char cIrradiance_kv4White[];
+
+
+struct sMtx_EE88 {
+    float m[40];
+} __attribute__((aligned(16)));
+
+
+struct sModel_EE88 {
+    char pad0[0x2C];
+    t4Vector* bones;  // 0x2C
+};
+
+
+/**
+ * Renders the front-end rider at its character's spot on the front-end map.
+ *
+ * Skipped while an init is deferred, without a model or before a pose was built (+0x14). The world matrix comes from
+ * the character's locator in cIrradianceDataBase_TheDataBase ("moby" .. "viggo", "fe_map" for others; characters 7 and 8, and 0 when +0xCD0
+ * is set, use "elise", so the "nate" and "psymon" cases are never reached), moved by the model's hips bone; it is set
+ * on the graphics manager (vtable entry 69). The draw state's layer bits (5-9) take the rider's draw layer when it is
+ * not negative while the model (cAnimModel_render) and the attached-emitter FX (cAttachedEmitterFX_render) render, then are put
+ * back.
+ *
+ */
+void cFERider::render()
+{
+    cFERider* self = this;
+    sMtx_EE88 worldMatrix;
+    t4Vector pos;
+    if (self->mSafeRenderCount >= 0)
+        return;
+    if (((sModel_EE88*)self->mpAnimModel) == 0)
+        return;
+    if (self->mRiderIsPosed == 0)
+        return;
+    cIrradiance::Clear((t4Vector*)&worldMatrix);
+    int charId = self->mCharID;
+    if (self->mUberIrradiance != 0) {
+        switch (charId) {
+        case kCHAR_MOBY:
+        case kCHAR_NATE:
+        case kCHAR_PSYMON:
+            charId = kCHAR_ELISE;
+            break;
+        }
+    }
+    switch (charId) {
+    case kCHAR_NATE:
+    case kCHAR_PSYMON:
+        charId = kCHAR_ELISE;
+        break;
+    }
+    switch (charId) {
+    case kCHAR_MOBY:
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("moby"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
+        break;
+    case kCHAR_KAORI:
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("kaori"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
+        break;
+    case kCHAR_ALLEGRA:
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("allegra"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
+        break;
+    case kCHAR_MAC:
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("mac"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
+        break;
+    case kCHAR_ZOE:
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("zoe"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
+        break;
+    case kCHAR_GRIFF:
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("griff"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
+        break;
+    case kCHAR_ELISE:
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("elise"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
+        break;
+    case kCHAR_NATE:
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("nate"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
+        break;
+    case kCHAR_PSYMON:
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("psymon"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
+        break;
+    case kCHAR_VIGGO:
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("viggo"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
+        break;
+    default:
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("fe_map"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
+        break;
+    }
+    int idx = self->mpAnimModel->getBoneSkelIndex(0, "hips");
+    pos = ((sModel_EE88*)self->mpAnimModel)->bones[idx * 2];
+    cIrradiance::addSunTerm((t4Vector*)&worldMatrix, &pos, 1.0f);
+    {
+        cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+        ps2GraphicsMan->SetIrradiance(*(const tIrradianceInfo*)&worldMatrix, true);
+    }
+    int* fl = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
+    unsigned int old = (unsigned int)(*fl & 0x3E0) >> 5;
+    if (self->mDrawLayer >= 0)
+        *fl = (*fl & ~0x3E0) | ((self->mDrawLayer << 5) & 0x3E0);
+    self->mpAnimModel->render(0, false, 0);
+    self->mpAttachedEmitterFX->render();
+    fl = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
+    *fl = (*fl & ~0x3E0) | (old << 5);
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("fe/ferider", cFERider_update);
+#ifdef SKIP_ASM
+extern "C" int cFERider_isDoneLoadingTextures(cFERider* self);
+extern "C" void cFERider_updateAnimModelParts(cFERider* self);
+extern "C" void cFERider_updateModelPose(cFERider* self);
+extern "C" void cAttachedEmitterFX_update(void* p);
+
+
+
+/**
+ * Updates the front-end rider each frame: finishes deferred loads, compiles the model and advances its animation.
+ *
+ * While an init is deferred (its frame word not negative) waits until the graphics manager's vtable entry 114 passes it
+ * and then runs init with the stored arguments. Otherwise, for a loaded character (id below 10): marks the
+ * model parts loaded once cFERider_isDoneLoadingModels succeeds (+0xCBC), the textures once cFERider_isDoneLoadingTextures does (+0xCB8) and then
+ * compiles the model (cFERider_compileModel) if needed; once all three are done applies the part variants once (cFERider_updateAnimModelParts,
+ * +0xCC0) and folds the pending show request (+0xCC4) into the shown flag (+0xCC8). While shown, advances the animation
+ * (cRiderAnimBase_updateAnimation, expireAnimation), rebuilds the pose (cFERider_updateModelPose) and updates both FX objects.
+ *
+ */
+void cFERider::update()
+{
+    cFERider* self = this;
+    if (self->mSafeRenderCount >= 0) {
+        cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+        if (self->mSafeRenderCount < ps2GraphicsMan->getCurrentFrameCount()) {
+            self->mSafeRenderCount = -1;
+            self->init(self->mProfileIndex, self->mNewCharID, self->mNewLoadAll);
+        }
+    } else {
+        if (((unsigned int)self->mCharID) >= 10) {
+            return;
+        }
+        if (self->mDoneLoadingModels == 0 && cFERider_isDoneLoadingModels((int*)self)) {
+            self->mDoneLoadingModels = 1;
+        } else if (self->mDoneLoadingModels != 0) {
+            if (self->mDoneLoadingTextures == 0 && self->isDoneLoadingTextures()) {
+                self->mDoneLoadingTextures = 1;
+                if (self->mCompiledModel == 0) {
+                    self->compileModel();
+                }
+            } else if (self->mDoneLoadingModels != 0 && self->mDoneLoadingTextures != 0 && self->mCompiledModel != 0 && self->mDoneUpdatingModelParts == 0) {
+                self->updateAnimModelParts();
+                self->mDoneUpdatingModelParts = 1;
+                int* pv = &self->mVisible;
+                *pv = self->mSetVisible != 0 || *pv != 0;
+                self->mSetVisible = 0;
+            }
+        }
+    }
+    if (self->mVisible != 0) {
+        if (((void*)self->mpRiderAnim) != 0) {
+            self->mpRiderAnim->updateAnimation(1.0f, 0);
+            self->mpRiderAnim->expireAnimation();
+        }
+        self->updateModelPose();
+        cAttachedEmitterFX_update(self->mpAttachedEmitterFX);
+        self->mpBoltOnFX->updateIfDirty();
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_updateModelPose);
+#ifdef SKIP_ASM
+/**
+ * Rebuilds the front-end rider's skeleton from its rider and board transforms and marks the pose built
+ * (mRiderIsPosed).
+ *
+ * With mAnimateBoard set uses the rider transform (mPose) for both; otherwise mPose and mBoardPose, first resetting the
+ * two board bones (mBoneMap[12], mBoneMap[13]) to the origin and tquat_Identity. Then cAnimModel_transform and
+ * cAnimModel_buildSkelMatrices.
+ */
+void cFERider::updateModelPose()
+{
+    tPose poses[2];
+    if (mAnimateBoard != 0) {
+        poses[0] = mPose;
+        poses[1] = mPose;
+        mpAnimModel->transform((sAnimModelBone*)poses);
+        mpAnimModel->buildSkelMatrices();
+    } else {
+        poses[0] = mPose;
+        poses[1] = mBoardPose;
+        mpAnimModel->localPos[mBoneMap[12]] = t4vect_Origin;
+        mpAnimModel->localRot[mBoneMap[12]] = tquat_Identity;
+        mpAnimModel->localPos[mBoneMap[13]] = t4vect_Origin;
+        mpAnimModel->localRot[mBoneMap[13]] = tquat_Identity;
+        mpAnimModel->transform((sAnimModelBone*)poses);
+        mpAnimModel->buildSkelMatrices();
+    }
+    mRiderIsPosed = 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_setPose);
+#ifdef SKIP_ASM
+/**
+ * Sets the front-end rider's transform (mPose: position +0xC30, rotation +0xC40) and rebuilds the pose
+ * (updateModelPose).
+ *
+ * @param pose  the new transform
+ */
+void cFERider::setPose(const tPose& pose)
+{
+    mPose.P = pose.P;
+    mPose.Q = pose.Q;
+    updateModelPose();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_translate);
+#ifdef SKIP_ASM
+/**
+ * Moves the front-end rider by a vector turned into its current rotation (+0xC40) and rebuilds the pose.
+ *
+ * @param delta  the move, in the rider's frame
+ */
+void cFERider::translate(t4Vector* delta)
+{
+    t4Vector* pos = (t4Vector*)&mPose;
+    t4Vector* rot = ((&mPose.Q));
+    Vec4AddInPlaceNoReorder(*pos, QuatRotate(*rot, *delta));
+    updateModelPose();
+}
+#endif
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_rotate);
+#ifdef SKIP_ASM
+/**
+ * Turns the front-end rider about an axis by an angle (its rotation +0xC40 times the axis-angle quaternion) and
+ * rebuilds the pose.
+ *
+ * @param axis   the axis (x, y, z used)
+ * @param angle  the angle in radians
+ */
+void cFERider::rotate(t4Vector* axis, float angle)
+{
+    t4Vector* rot = ((&mPose.Q));
+    t4Vector turn;
+    float sinHalf, cosHalf;
+    fSinCos(&sinHalf, &cosHalf, angle * 0.5f);
+    t4Vector rotQuat;
+    rotQuat.w = cosHalf;
+    rotQuat.x = sinHalf * axis->x;
+    rotQuat.y = sinHalf * axis->y;
+    rotQuat.z = sinHalf * axis->z;
+    turn = rotQuat;
+    *rot = QuatMul(*rot, turn);
+    updateModelPose();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_setBoardPose);
+#ifdef SKIP_ASM
+/**
+ * Sets the front-end rider's board transform (mBoardPose: position +0xC50, rotation +0xC60) and rebuilds the pose.
+ *
+ * @param pose  the new transform
+ */
+void cFERider::setBoardPose(const tPose& pose)
+{
+    mBoardPose.P = pose.P;
+    mBoardPose.Q = pose.Q;
+    updateModelPose();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_translateBoard);
+#ifdef SKIP_ASM
+/**
+ * Moves the front-end rider's board by a vector turned into the board's rotation (+0xC60) and rebuilds the pose.
+ *
+ * @param delta  the move, in the board's frame
+ */
+void cFERider::translateBoard(t4Vector* delta)
+{
+    t4Vector* pos = (t4Vector*)&mBoardPose;
+    t4Vector* rot = ((&mBoardPose.Q));
+    Vec4AddInPlaceNoReorder(*pos, QuatRotate(*rot, *delta));
+    updateModelPose();
+}
+#endif
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_rotateBoard);
+#ifdef SKIP_ASM
+/**
+ * Turns the front-end rider's board about an axis by an angle (rotation +0xC60) and rebuilds the pose.
+ *
+ * @param axis   the axis (x, y, z used)
+ * @param angle  the angle in radians
+ */
+void cFERider::rotateBoard(t4Vector* axis, float angle)
+{
+    t4Vector* rot = ((&mBoardPose.Q));
+    t4Vector turn;
+    float sinHalf, cosHalf;
+    fSinCos(&sinHalf, &cosHalf, angle * 0.5f);
+    t4Vector rotQuat;
+    rotQuat.w = cosHalf;
+    rotQuat.x = sinHalf * axis->x;
+    rotQuat.y = sinHalf * axis->y;
+    rotQuat.z = sinHalf * axis->z;
+    turn = rotQuat;
+    *rot = QuatMul(*rot, turn);
+    updateModelPose();
+}
+#endif
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_getBonePosition);
+#ifdef SKIP_ASM
+/**
+ * Returns the address of a bone's position in the front-end rider's model.
+ *
+ * The bone comes from the rider's bone map (+0xC7C + 4 x index) and indexes the model's 0x20-byte bone records (+0x2C).
+ *
+ * @param index      the bone id
+ * @return the address of the bone's position (first quadword)
+ */
+int cFERider::getBonePosition(int index)
+{
+    return ((int)mpAnimModel->bones) + (mBoneMap[index] << 5);
+}
+#endif
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_setBonePosition);
+#ifdef SKIP_ASM
+// R5900 128-bit GPR quadword (single lq/sq pair); same typedef as ai/rider.cpp.
+/**
+ * Sets a bone's position in the front-end rider's model (the mapped bone's first quadword).
+ *
+ * @param boneID    the bone id (On Tour tBoneID; through the bone map mBoneMap)
+ * @param position  the new position
+ */
+void cFERider::setBonePosition(int boneID, const t4Vector& position)
+{
+    cAnimModel* model = mpAnimModel;
+    int bone = mBoneMap[boneID];
+    sAnimModelBone* bones = model->bones;
+    bones[bone].pos = position;
+}
+#endif
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_getBoneQuaternion);
+#ifdef SKIP_ASM
+/**
+ * Returns the address of a bone's rotation in the front-end rider's model (the mapped bone's second quadword).
+ *
+ * @param index      the bone id (through the bone map at +0xC7C)
+ * @return the address of the bone's quaternion
+ */
+int cFERider::getBoneQuaternion(int index)
+{
+    return ((int)mpAnimModel->bones) + (mBoneMap[index] << 5) + 0x10;
+}
+#endif
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_setBoneQuaternion);
+#ifdef SKIP_ASM
+/**
+ * Sets a bone's rotation in the front-end rider's model (the mapped bone's second quadword).
+ *
+ * @param boneID    the bone id (On Tour tBoneID; through the bone map mBoneMap)
+ * @param rotation  the new quaternion (On Tour const tQuaternion&; the bone's rot is a t4Vector here)
+ */
+void cFERider::setBoneQuaternion(int boneID, const t4Vector& rotation)
+{
+    cAnimModel* model = mpAnimModel;
+    int bone = mBoneMap[boneID];
+    sAnimModelBone* bones = model->bones;
+    bones[bone].rot = rotation;
+}
+#endif
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_getAnimID);
+#ifdef SKIP_ASM
+/**
+ * Asks the front-end rider's animation (+0xC) for its current animation id (cRiderAnimBase_getCurrentAnimID with 2).
+ *
+ */
+void cFERider::getAnimID()
+{
+    mpRiderAnim->getCurrentAnimID(2);
+}
+#endif
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_getAnimPercent);
+#ifdef SKIP_ASM
+/**
+ * Returns how far the front-end rider's current animation has played (cRiderAnimBase_getCurrentAnimFramePercent on its animation +0xC, sequencer
+ * 2).
+ *
+ * cRiderAnimBase_getCurrentAnimFramePercent divides the playing sequence's time (+0x8) by its length (+0x10); its float result is passed through
+ * (the declared return type is void).
+ *
+ */
+void cFERider::getAnimPercent()
+{
+    mpRiderAnim->getCurrentAnimFramePercent(2);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_updateAnimModelParts);
+#ifdef SKIP_ASM
+static inline tBEBoltDef* getEntK19F780(cBEBoltDB* db, int i)
+{
+    if (i < 0)
+        return 0;
+    return &db->mpCharBolts[i];
+}
+
+/**
+ * Applies the variant of each equipped item part to the front-end rider's model and flags its bolt-on FX.
+ *
+ * Resets the model's parts (cAnimModel_disableAllParts), then for each item of the character's list with flag 0x10 looks up its part
+ * entry (cBEBoltDB_findBoltIndex on the item database) and, when its part index (+0x10) is not negative, sets that model part's
+ * variant (cAnimModel_setModelPartVariant). Finally sets the first word of the bolt-on FX interface (+0xC74) to 1.
+ */
+void cFERider::updateAnimModelParts()
+{
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    cBECharProfileDB* list = (cBECharProfileDB*)iface->getCharProfile((this)->mProfileIndex, (this)->mCharID);
+    int n = list->mNumBolts;
+    tBEProfileBolt* it = ((&list->mBolts[0]));
+    mpAnimModel->disableAllParts();
+    int i;
+    for (i = 0; i < n; i++) {
+        if (it[i].flags & 0x10) {
+            tBEBoltDef* partEntry = getEntK19F780(db, db->findBoltIndex((this)->mCharID, it[i].id));
+            if (partEntry->modelPart >= 0)
+                mpAnimModel->setModelPartVariant(partEntry->modelPart, partEntry->variant);
+        }
+    }
+    mpBoltOnFX->BoltOnsHaveBeenUpdated();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_getTextureID);
+#ifdef SKIP_ASM
+/**
+ * Looks up a texture by name in the front-end rider's texture table.
+ *
+ * @param name  the texture name
+ * @return its texture id, or -1 when the table has no such name
+ */
+int cFERider::getTextureID(const char* name)
+{
+    int i;
+    for (i = 0; i < mNumTextureRefs; i++) {
+        if (strcmp(name, ((&mTextureRefs[0]))[i].Name) == 0) {
+            return ((&mTextureRefs[0]))[i].TextureID;
+        }
+    }
+    return -1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_addTextureFile);
+#ifdef SKIP_ASM
+extern "C" void SHAPE_name(void* pkg, int i, char* name);
+extern char str_empty_s[];
+
+struct sPkgEnt_F908 {
+    int off;
+    int f4;
+};
+struct sName2_F908 { char c[2]; };
+/**
+ * Registers the textures of a loaded shape package in the front-end rider's texture table.
+ *
+ * For each image of @p pkg builds its name (prefix str_empty_s, SHAPE_name); a known name is reloaded in place (graphics
+ * manager vtable entry 48) only when @p replace is set; a new one is created (vtable entry 46, kind "charshp") and
+ * appended to the table.
+ *
+ * @param pkg      the loaded shape package
+ * @param replace  nonzero to refresh textures already in the table
+ */
+void cFERider::addTextureFile(SHAPEFILE* pkg, int replace)
+{
+    int n = pkg->num;
+    int i;
+    for (i = 0; i < n; i++) {
+        sPkgEnt_F908* imageEntry = &((sPkgEnt_F908*)&pkg->tbl[0].offset)[i];
+        char* data = (char*)pkg + imageEntry->off;
+        char name[8];
+        *(sName2_F908*)name = *(sName2_F908*)str_empty_s;
+        memset(name + 2, 0, 6);
+        SHAPE_name(pkg, i, name);
+        int id = getTextureID(name);
+        if (id >= 0) {
+            if (replace) {
+                cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+                ps2GraphicsMan->SetNewTextureData(id, (const SHAPE*)data, 1);
+            }
+        } else {
+            strcpy(((&mTextureRefs[0]))[mNumTextureRefs].Name, name);
+            cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+            ((&mTextureRefs[0]))[mNumTextureRefs].TextureID = ps2GraphicsMan->AddTexture((const SHAPE*)data,
+                    "charshp", 0, 1, -1);
+            mNumTextureRefs++;
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_releasePartTextures);
+#ifdef SKIP_ASM
+struct sBoneEntFA78 {
+    char f0;
+    char f1;
+    char f2;
+    signed char type;       // 0x3
+    short slot;             // 0x4
+    char pad_0x6[0x38 - 0x6];
+};
+
+static inline tBEProfileBolt* getItemK19FA78(cBECharProfileDB* list, int i)
+{
+    if (i >= 0)
+        return &list->mBolts[i];
+    return 0;
+}
+
+/**
+ * Cancels the front-end rider's queued textures except those of extra (type 6) parts.
+ *
+ * Needs a profile and character set. For each of the character's part entries whose item has a texture file queued,
+ * releases it (cFEBoltFileManager_releaseFile, slot reset to -1) unless the part is of type 6. Sets +0xCB8 (textures ready) only when
+ * nothing of type 6 is still queued.
+ *
+ * @param list  the character's item list, or null to fetch it (cBEBoltInterface_getCharProfile)
+ */
+void cFERider::releasePartTextures(cBECharProfileDB* list)
+{
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+    if (mProfileIndex < 0)
+        return;
+    if (mCharID < 0)
+        return;
+    if (list == 0)
+        list = (cBECharProfileDB*)iface->getCharProfile(mProfileIndex, mCharID);
+    int flag = 1;
+    int n = db->getNumCharBolts(mCharID);
+    sBoneEntFA78* partEntry = (sBoneEntFA78*)db->getCharBolts(mCharID);
+    int i;
+    for (i = 0; i < n; i++, partEntry++) {
+        tBEProfileBolt* it = getItemK19FA78(list, list->mpBoltsMap[partEntry->slot]);
+        int fileSlot = ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getPartTextureFile(
+                mProfileIndex, it->id);
+        if (fileSlot >= 0) {
+            if (partEntry->type != 6) {
+                mgr->releaseFile(mCharID, fileSlot);
+                ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setPartTextureFile(mProfileIndex, it->id, -1);
+            } else {
+                flag = 0;
+            }
+        }
+    }
+    mDoneLoadingTextures = flag;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_loadTextures);
+#ifdef SKIP_ASM
+struct sBoneEntFBE0 {
+    char f0;
+    char f1;
+    char f2;
+    signed char type;       // 0x3
+    short slot;             // 0x4
+    char pad_0x6[0x38 - 0x6];
+};
+
+static inline tBEProfileBolt* getItemK19FBE0(cBECharProfileDB* list, int i)
+{
+    if (i >= 0)
+        return &list->mBolts[i];
+    return 0;
+}
+
+/**
+ * Requeues the front-end rider's textures for its equipped items.
+ *
+ * Cancels the other textures (cFERider_releasePartTextures), clears +0xCB8 and +0xCC0, queues the texture file of every part whose
+ * item has flag 0x10 and no queued file (cBEBoltInterface_buildBoltModelFileName name, cFEBoltFileManager_requestFile kind 11) and starts the file manager on the
+ * character's bank (cFEBoltFileManager_startDeferredPartTextureLoads).
+ *
+ * @param list  the character's item list
+ * @param ignored    not used
+ * @param keepLoaded    passed to cFEBoltFileManager_requestFile as its keep-existing argument (nonzero keeps a slot already loading or loaded)
+ */
+void cFERider::loadTextures(cBECharProfileDB* list, int ignored, int keepLoaded)
+{
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+    this->releasePartTextures((cBECharProfileDB*)list);
+    mDoneLoadingTextures = 0;
+    mDoneUpdatingModelParts = 0;
+    int n = db->getNumCharBolts(mCharID);
+    sBoneEntFBE0* partEntry = (sBoneEntFBE0*)db->getCharBolts(mCharID);
+    int i;
+    for (i = 0; i < n; i++, partEntry++) {
+        tBEProfileBolt* it = getItemK19FBE0(list, list->mpBoltsMap[partEntry->slot]);
+        if (((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getPartTextureFile(mProfileIndex, it->id) < 0) {
+            if (it->flags & 0x10) {
+                char buf[0x100];
+                if (iface->buildBoltModelFileName(mProfileIndex, mCharID, (tBEBoltDef*)partEntry, buf)) {
+                    int fileSlot = cFEBoltFileManager_requestFile(mgr, mCharID, buf, 11, keepLoaded, 1);
+                    ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setPartTextureFile(
+                            mProfileIndex, it->id, fileSlot);
+                }
+            }
+        }
+    }
+    mgr->startDeferredPartTextureLoads(mCharID);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_isDoneLoadingTextures);
+#ifdef SKIP_ASM
+extern "C" void MEM_fill(void* dst, int c, int n);
+
+
+/**
+ * Finishes the front-end rider's texture loads: reports whether all are done and registers them.
+ *
+ * Returns 1 at once when +0xCB8 is set. Otherwise checks every queued texture file (cFEBoltFileManager_isFileLoaded); when all are ready,
+ * registers each loaded package once (cFERider_addTextureFile, replacing for items with flag 0x10) and releases the files.
+ *
+ * @return 1 when every texture is loaded, else 0
+ */
+int cFERider::isDoneLoadingTextures()
+{
+    if (mDoneLoadingTextures != 0) {
+        return 1;
+    }
+    int ok = 1;
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cBECharProfileDB* list = (cBECharProfileDB*)iface->getCharProfile(mProfileIndex, mCharID);
+    int n = list->mNumBolts;
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+    for (int i = 0; i < n; i++) {
+        tBEProfileBolt* it = &list->mBolts[i];
+        int fileSlot = ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getPartTextureFile(
+                mProfileIndex, it->id);
+        if (fileSlot >= 0) {
+            if (mgr->isFileLoaded(mCharID, fileSlot) == 0) {
+                ok = 0;
+            }
+        }
+    }
+    if (ok) {
+        int used[256];
+        MEM_fill(used, 0, sizeof(used));
+        for (int i = 0; i < n; i++) {
+            tBEProfileBolt* it = &list->mBolts[i];
+            int fileSlot = ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getPartTextureFile(
+                    mProfileIndex, it->id);
+            if (fileSlot >= 0) {
+                if (mgr->getFileDataValue(mCharID, fileSlot) && used[fileSlot] == 0) {
+                    SHAPEFILE* pkg = (SHAPEFILE*)mgr->getFileDataValue(mCharID, fileSlot);
+                    int fl = it->flags & 0x10;
+                    addTextureFile(pkg, fl != 0);
+                }
+                used[fileSlot] = 1;
+                mgr->releaseFile(mCharID, fileSlot);
+                ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setPartTextureFile(mProfileIndex, it->id, -1);
+            }
+        }
+    }
+    return ok;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_loadModels);
+#ifdef SKIP_ASM
+static inline tBEBoltDef* getEntK19FF00(cBEBoltDB* db, int i)
+{
+    if (i < 0)
+        return 0;
+    return &db->mpCharBolts[i];
+}
+
+/**
+ * Queues the model-part files of the front-end rider's items.
+ *
+ * Unless @p force is set, first releases the queued parts of items without flag 0x10. Then for each item with no part
+ * queued: when @p force is set, or the item has flag 0x10 and the matching entry of @p prev does not, queues the part's
+ * file (kind 8) and clears +0xCBC and +0xCB4, or records -1 when the part has no file. Finally starts the file manager
+ * on the character's bank (cFEBoltFileManager_startDeferredModelPartLoads).
+ *
+ * @param list   the character's item list
+ * @param prev   the previous item list to compare with, or null
+ * @param force  nonzero to queue every item's part
+ * @param keepLoaded     passed to cFEBoltFileManager_requestFile as its keep-existing argument
+ */
+void cFERider::loadModels(cBECharProfileDB* list, tBEProfileBolt* prev, int force, int keepLoaded)
+{
+    int n = list->mNumBolts;
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+    for (int i = 0; i < n; i++) {
+        tBEProfileBolt* it = &list->mBolts[i];
+        if (force == 0 && (it->flags & 0x10) == 0) {
+            if (((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getModelPartFile(
+                    mProfileIndex, it->id) >= 0) {
+                mgr->releaseFile(mCharID,
+                                 ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getModelPartFile(
+                        mProfileIndex, it->id));
+                ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setModelPartFile(mProfileIndex, it->id, -1);
+            }
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        tBEProfileBolt* it = &list->mBolts[i];
+        if (((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getModelPartFile(mProfileIndex, it->id) < 0) {
+            if (force || ((it->flags & 0x10) && (prev == 0 || (prev->flags & 0x10) == 0))) {
+                tBEBoltDef* partEntry = getEntK19FF00(db, db->findBoltIndex(mCharID, it->id));
+                if (partEntry->modelPartFile) {
+                    int fileSlot = cFEBoltFileManager_requestFile(mgr, mCharID, partEntry->modelPartFile, 8,
+                                                                  keepLoaded, 1);
+                    ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setModelPartFile(
+                            mProfileIndex, it->id, fileSlot);
+                    mDoneLoadingModels = 0;
+                    mCompiledModel = 0;
+                } else {
+                    ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setModelPartFile(
+                            mProfileIndex, it->id, -1);
+                }
+            }
+            if (prev) {
+                prev++;
+            }
+        }
+    }
+    mgr->startDeferredModelPartLoads(mCharID);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_isDoneLoadingModels);
+#ifdef SKIP_ASM
+extern "C" void* cBE_getBE();
+// PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
+cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
+void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
+extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
+extern "C" int cBEBoltDB_findBoltIndex(void* self, int g, int key);
+extern "C" int cBoltFileIndexManager_getModelPartFile(void* self, int a1, int a2);
+extern "C" void cBoltFileIndexManager_setModelPartFile(void* self, int bit, int a2, int val);
+extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
+extern "C" int cFEBoltFileManager_isFileLoaded(void* mgr, int bank, int i);
+extern "C" void* cFEBoltFileManager_getFileDataValue(void* mgr, int bank, int i);
+// PORT: cMdfArchive_attachConstArchive forwards its second argument (the archive data); bind the 2-arg form.
+void* cMdfArchive_attachConstArchive_data(void* self, void* data) __asm__("cMdfArchive_attachConstArchive__FPv");
+extern "C" void* cMdfArchive_getModelPart(void* self, const char* name);
+extern "C" void cAnimModel_addModelPartLOD(void* model, int lod, void* part, int a3);
+extern void* cBoltFileIndexManager_instance;
+
+struct sBoneEnt_A0100 {
+    char f0;
+    signed char lod;        // 0x1
+    char pad_0x2[0x16];
+    char* file;             // 0x18
+    char pad_0x1C[0x38 - 0x1C];
+};
+struct sBoneDb_A0100 {
+    int f0;
+    sBoneEnt_A0100* entries;    // 0x4
+};
+
+static inline sBoneEnt_A0100* getEntK_A0100(sBoneDb_A0100* db, int i)
+{
+    if (i < 0)
+        return 0;
+    return &db->entries[i];
+}
+
+static inline sBoneEnt_A0100* getEnt_A0100(sBoneDb_A0100* db, int id, int g)
+{
+    return getEntK_A0100(db, cBEBoltDB_findBoltIndex(db, g, id));
+}
+
+/**
+ * Adds the front-end rider's loaded model parts to its model: reports whether all are done.
+ *
+ * Returns 1 at once when +0xCBC is set. Otherwise checks every queued part file (cFEBoltFileManager_isFileLoaded); when
+ * all are ready, opens each loaded archive once (a local cMdfArchive, cMdfArchive_attachConstArchive), adds the model
+ * part named by each item sharing it as LOD (cMdfArchive_getModelPart, cAnimModel_addModelPartLOD), releases the files
+ * and closes the archive.
+ *
+ * @return 1 when every part is loaded, else 0
+ */
+// FAKEMATCH: identical arms on an always-non-null pointer in the inner loop (`void* g; if (self) g = cBoltFileIndexManager_instance; else
+// g = cBoltFileIndexManager_instance;`, g passed to the first cBoltFileIndexManager_getModelPartFile call); the extra inner-loop insns keep the `li 56` (sizeof entry)
+// out of loop.c's hoisting, and cross-jumping merges the arms after reload; plain form 98.50%. Byte-identical and
+// behaves like the plain form; landed marked under the 2026-11-14 ruling (portable, behaviour-preserving steering only);
+// replace it when an honest spelling matches.
+extern "C" int cFERider_isDoneLoadingModels(int* self)
+{
+    if (*(int*)((char*)self + 0xCBC) != 0) {
+        return 1;
+    }
+    int ok = 1;
+    void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
+    cBECharProfileDB* list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, self[1], self[0]);
+    int n = list->mNumBolts;
+    char* mgr = SSXApp->RealFE->mBoltFileManager;
+    for (int i = 0; i < n; i++) {
+        tBEProfileBolt* it = &((&list->mBolts[0]))[i];
+        int fileSlot = cBoltFileIndexManager_getModelPartFile(cBoltFileIndexManager_instance, self[1], it->id);
+        if (fileSlot >= 0) {
+            if (cFEBoltFileManager_isFileLoaded(mgr, self[0], fileSlot) == 0) {
+                ok = 0;
+            }
+        }
+    }
+    if (ok) {
+        for (int i = 0; i < n;) {
+            int next = i + 1;
+            tBEProfileBolt* it = &((&list->mBolts[0]))[i];
+            int fileSlot = cBoltFileIndexManager_getModelPartFile(cBoltFileIndexManager_instance, self[1], it->id);
+            if (fileSlot >= 0) {
+                cMdfArchive arc;
+                void* pkg = cFEBoltFileManager_getFileDataValue(mgr, self[0], fileSlot);
+                if (pkg) {
+                    cMdfArchive_attachConstArchive_data(&arc, pkg);
+                }
+                for (int j = i; j < n; j++) {
+                    tBEProfileBolt* jt = &((&list->mBolts[0]))[j];
+                    void* slotTable;
+                    if (self) {
+                        slotTable = cBoltFileIndexManager_instance;
+                    } else {
+                        slotTable = cBoltFileIndexManager_instance;
+                    }
+                    if (cBoltFileIndexManager_getModelPartFile(slotTable, self[1], jt->id) == fileSlot) {
+                        if (pkg) {
+                            sBoneEnt_A0100* partEntry = getEnt_A0100((sBoneDb_A0100*)cBEBoltInterface_getBoltDB_noarg(), jt->id, self[0]);
+                            if (partEntry->file) {
+                                void* part = cMdfArchive_getModelPart(&arc, partEntry->file);
+                                if (part) {
+                                    cAnimModel_addModelPartLOD(*(void**)((char*)self + 0x8), 0, part, partEntry->lod);
+                                }
+                            }
+                        }
+                        cFEBoltFileManager_releaseFile(mgr, self[0], fileSlot);
+                        cBoltFileIndexManager_setModelPartFile(cBoltFileIndexManager_instance, self[1], jt->id, -1);
+                    }
+                }
+            }
+            i = next;
+        }
+    }
+    return ok;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/ferider", cFERider_speak);
+#ifdef SKIP_ASM
+/**
+ * Plays the front-end rider's pending speech line and clears the request.
+ *
+ * The customize request (+0xC1C, set by the equip screen) plays through cSSXAudio_SpeakCustomize (sound 8381); otherwise the
+ * character-select request (+0xC20) through cSSXAudio_SpeakCharacterSelect (sound 8380); both on cAudioInterface_bxAudio() with the character id.
+ */
+void cFERider::speak()
+{
+    if (mCustomized != 0) {
+        cAudioInterface_bxAudio()->SpeakCustomize(*(int*)this);
+        mCustomized = 0;
+    } else if (mSelected != 0) {
+        cAudioInterface_bxAudio()->SpeakCharacterSelect(*(int*)this);
+        mSelected = 0;
+    }
+}
+#endif

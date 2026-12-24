@@ -1,45 +1,1335 @@
-#include "vtable.h"
 #include "common.h"
-#include "eefpu.h"
-#include "be/beinterface.h"
+#include "bx/bigfile.h"
+#include "worldpainter/worldpainterquery.h"
+#include "bx/bxstring.h"
+#include "ai/rider.h"
+#include "camera/cameraalgorithms.h"
+#include "camera/script/scriptcontroller.h"
+#include "camera/trigger/cameratriggeractions.h"
+#include "camera/trigger/cameratriggervolumes.h"
+#include "camera/script/scriptalgorithms.h"
+#include "fe/debugfe.h"
+#include "camera/trigger/triggeralgorithms.h"
+#include "camera/camera.h"
 #include "fe/backgroundman.h"
+#include "camera/race/allspinchasealgo.h"
+#include "render/ps2graphicsman.h"
+#include "main/game.h"
+#include "main/ssxapp.h"
+#include "ai/ai.h"
+#include "ai/riderhandler.h"
+#include "be/beintnewrace.h"
+#include "be/be.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "world/world.h"
+#include "vtable.h"
+#include "pc_hook.h"
+#include "util/menusys.h"
+#include "bx/math3d.h"
+#include "be/beinterface.h"
+#include "sound/ssxaudio.h"
+#include "be/beintnetwork.h"
+#include "online/commsystem.h"
+#include "be/beintplayer.h"
+#include "input/input.h"
+#include "online/buddyman.h"
+#include "online/lobbyman.h"
+#include "online/voipman.h"
+#include "bx/mathconst.h"
+#include "ealib/threads.h"
+#include "main/crowdman2d.h"
+#include "online/dnasman.h"
+#include "sound/audiointerface.h"
+#include "main/loadscreens.h"
+#include "eefpu.h"
 #include "ealib/shape.h"
 #include "online/onlineevent.h"
 #include "render/font.h"
-#include "bx/math3d.h"
 #include "fe/debuglobbymenus.h"
-#include "fe/debugfe.h"
 #include "fe/screenkeyboard.h"
-#include "ui/uistate.h"
 #include "fe/heartbeat.h"
 #include "fe/feinput.h"
-#include "online/lobbyman.h"
-#include "render/ps2graphicsman.h"
-#include "be/beintnewrace.h"
-#include "online/commsystem.h"
-#include "main/ssxapp.h"
-#include "main/loadscreens.h"
 #include "render/playerlights.h"
-#include "be/be.h"
-#include "be/beintplayer.h"
-#include "input/input.h"
-#include "online/usbkeyboard.h"
-#include "online/voipman.h"
-#include "be/beintnetwork.h"
-#include "bx/mathconst.h"
-#include "bx/memnew.h"
-#include "bx/memory.h"
 #include "bx/ps2main.h"
-#include "ealib/threads.h"
-#include "fe/ovstate.h"
-#include "libc.h"
 #include "online/gamecomm.h"
-#include "ui/uigroup.h"
-#include "ui/uiscreen.h"
 #include "ui/uivector.h"
 #include "visualfx/visualeffectsman.h"
 
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
+//100%
+INCLUDE_ASM("fe/debugfe", cTrackFileMan_testWCBAMStartLocation);
+#ifdef SKIP_ASM
+/**
+ * Tells whether a location can be a World Championship backcountry (WC BAM) start location.
+ *
+ * True when cBENewRaceInterface_getLocationType (On Tour cBENewRaceInterface::getLocationType) on the new-race interface
+ * (cBE_getInterface 0) returns 1 for @p id, or when @p id is 14, 15 or 16.
+ *
+ * @param id  the location (On Tour eBELocationID)
+ * @return true for a WC BAM start location, otherwise false
+ */
+bool cTrackFileMan::testWCBAMStartLocation(int id)
+{
+    if (((cBENewRaceInterface*)cBE::getBE()->getInterface(0))->getLocationType(id) == kLOCATIONTYPE_HUB) {
+        return true;
+    }
+    if (id >= 0xE && id <= 0x10) {
+        return true;
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", cTrackFileMan_getNextWCBAMStartLocation);
+#ifdef SKIP_ASM
+/**
+ * Finds the next location after @p i that is a WC BAM start location, wrapping around.
+ *
+ * Returns -1 when the manager has no such locations (NumWCBAMStartLocations); otherwise steps forward modulo
+ * NumLocations until an entry's WC-BAM-start flag (bIsWCBAMStart) is set. Loops forever if the
+ * count is nonzero but no flag is set.
+ *
+ * @param i  the current location index
+ * @return the next WC BAM start location index, or -1
+ */
+int cTrackFileMan::getNextWCBAMStartLocation(int i)
+{
+    if (NumWCBAMStartLocations == 0) {
+        return -1;
+    }
+    i = (i + 1) % NumLocations;
+    while (LocationInfo[i].bIsWCBAMStart == 0) {
+        i = (i + 1) % NumLocations;
+    }
+    return i;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", cTrackFileMan_getPrevWCBAMStartLocation);
+#ifdef SKIP_ASM
+/**
+ * Finds the previous location before @p i that is a WC BAM start location, wrapping around.
+ *
+ * Returns -1 when the manager has no such locations (NumWCBAMStartLocations); otherwise steps backward modulo
+ * NumLocations until an entry's WC-BAM-start flag (bIsWCBAMStart) is set.
+ *
+ * @param i  the current location index
+ * @return the previous WC BAM start location index, or -1
+ */
+int cTrackFileMan::getPrevWCBAMStartLocation(int i)
+{
+    if (NumWCBAMStartLocations == 0) {
+        return -1;
+    }
+    i = (i + NumLocations - 1) % NumLocations;
+    while (LocationInfo[i].bIsWCBAMStart == 0) {
+        i = (i + NumLocations - 1) % NumLocations;
+    }
+    return i;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", cTrackFileMan_legalTrackMode);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+// PORT: the unit also declares this with a pointer third argument; defined under an asm label with its real type
+/**
+ * Tells whether a location may be raced in a game mode (debug menu track picker).
+ *
+ * Out-of-range @p idx gives 0. Otherwise the entry's location id (locationID) must fall in the mode's peak range:
+ * mode 0 ids 0..4, 1 ids 5..7, 2 ids 8..10, 3 ids 11..13, 5 and 6 ids 14..16; mode 4 accepts any location for
+ * which cBENewRaceInterface_getLocationType (On Tour cBENewRaceInterface::getLocationType) returns 0. Other modes give 0.
+ *
+ * @param idx   the location index
+ * @param kind  the game mode (On Tour eBEGameMode)
+ * @return true when the location is legal for the mode, otherwise false
+ */
+bool cTrackFileMan::legalTrackMode(int idx, eBEGameMode kind)
+{
+    if (idx >= 0 && idx < NumLocations) {
+        unsigned int locationId = LocationInfo[idx].locationID;
+        switch (kind) {
+        case kGAMEMODE_RACE:
+            if (locationId < 5) return true;
+            break;
+        case kGAMEMODE_SLOPESTYLE:
+            if (locationId >= 5 && locationId < 8) return true;
+            break;
+        case kGAMEMODE_BIGAIR:
+            if (locationId >= 8 && locationId < 11) return true;
+            break;
+        case kGAMEMODE_HALFPIPE:
+            if (locationId >= 11 && locationId < 14) return true;
+            break;
+        case kGAMEMODE_TIMECHALLENGE:
+        case kGAMEMODE_PNTSCHALLENGE:
+            if (locationId >= 14 && locationId < 17) return true;
+            break;
+        case kGAMEMODE_FREERIDE:
+            if (!((cBENewRaceInterface*)cBE::getBE()->getInterface(0))->getLocationType(locationId)) return true;
+            break;
+        }
+    }
+    return false;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("fe/debugfe", cTrackFileMan_getNextLocation);
+#ifdef SKIP_ASM
+extern "C" bool cTrackFileMan_legalTrackMode(int* self, int i, void* key);
+
+/**
+ * Finds the next location after @p start that is legal for a game mode, wrapping around.
+ *
+ * Tries each index once, starting at (@p start + 1) mod NumLocations, with cTrackFileMan_legalTrackMode.
+ *
+ * @param start  the current location index
+ * @param key    the game mode (On Tour eBEGameMode)
+ * @return the next legal location index, or -1 when none is legal
+ */
+// Circular search: first index after `start` for which cTrackFileMan_legalTrackMode matches.
+int cTrackFileMan::getNextLocation(int start, void* key)
+{
+    int n;
+    int i = (start + 1) % (this)->NumLocations;
+    for (n = 0; n < (this)->NumLocations; n++) {
+        if (cTrackFileMan_legalTrackMode(((int*)this), i, key))
+            return i;
+        i = (i + 1) % (this)->NumLocations;
+    }
+    return -1;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("fe/debugfe", cTrackFileMan_getPrevLocation);
+#ifdef SKIP_ASM
+/**
+ * Finds the previous location before @p start that is legal for a game mode, wrapping around.
+ *
+ * Tries each index once, starting at (@p start + NumLocations - 1) mod NumLocations, with cTrackFileMan_legalTrackMode.
+ *
+ * @param start  the current location index
+ * @param key    the game mode (On Tour eBEGameMode)
+ * @return the previous legal location index, or -1 when none is legal
+ */
+// Circular search backwards: first index before `start` for which cTrackFileMan_legalTrackMode matches.
+int cTrackFileMan::getPrevLocation(int start, void* key)
+{
+    int n;
+    int i = (start + (this)->NumLocations - 1) % (this)->NumLocations;
+    for (n = 0; n < (this)->NumLocations; n++) {
+        if (cTrackFileMan_legalTrackMode(((int*)this), i, key))
+            return i;
+        i = (i + (this)->NumLocations - 1) % (this)->NumLocations;
+    }
+    return -1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", cTrackFileMan_scanTrackIndex);
+#ifdef SKIP_ASM
+// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
+extern "C" void* FILE_loadsizez(const char* name, int* size, int align);
+
+
+
+
+/**
+ * Adds the track files named in a text index file to the location table, skipping duplicates and files not on disc.
+ *
+ * Loads @p file whole (FILE_loadsizez, 0x100 alignment) and splits it into names: whitespace separates them, a leading
+ * quote and a trailing quote are skipped, a name runs over letters, digits and "_.-/", a "\" or ":" restarts it
+ * (dropping any path), and everything from the first "." on is dropped. For each non-empty name, made into a cBXString
+ * (cBXString_cBXString3), cTrackFileMan_checkLocation is asked with the name as both location file and big file; when it says yes the name
+ * is copied into the next entry's File (+0x0) and BigFile (+0x40) fields (0x8C-byte entries from +0x4), the entry's
+ * location id (+0x80) is set to 22 (one past the built-in locations) and its BAM flag (+0x84) to 0, and the count
+ * (+0x0) grows. There is no check against the 256-entry limit. The buffer is freed with MEM_free.
+ *
+ * Nothing in the ELF calls it.
+ *
+ * @param file  path of the index file
+ */
+void cTrackFileMan::scanTrackIndex(const char* file)
+{
+    cTrackFileMan* self = this;
+    int size;
+    char* buf = (char*)FILE_loadsizez(file, &size, 0x100);
+    if (buf == 0)
+        return;
+    char* cursor = buf;
+    for (;;) {
+        while (cursor < buf + size) {
+            int ws = 0;
+            char curChar = *cursor;
+            if (curChar == ' ' || curChar == '\t' || curChar == '\n' || curChar == '\r')
+                ws = 1;
+            if (!ws)
+                break;
+            cursor++;
+        }
+        if (!(cursor < buf + size))
+            break;
+        if (*cursor == '"' || *cursor == '\'')
+            cursor++;
+        if (!(cursor < buf + size))
+            break;
+        char* start = cursor;
+        char* stop = 0;
+        for (;;) {
+            while (cursor < buf + size) {
+                int ok = 0;
+                char curChar = *cursor;
+                if ((curChar >= 'a' && curChar <= 'z') || (curChar >= 'A' && curChar <= 'Z') || (curChar >= '0' && curChar <= '9') ||
+                    curChar == '_' || curChar == '.' || curChar == '-' || curChar == '/')
+                    ok = 1;
+                if (!ok)
+                    break;
+                if (stop == 0 && *cursor == '.')
+                    stop = cursor;
+                cursor++;
+            }
+            if ((cursor < buf + size && *cursor == '\\') || *cursor == ':') {
+                start = cursor + 1;
+                stop = 0;
+                cursor = start;
+                continue;
+            }
+            break;
+        }
+        if (stop == 0)
+            stop = cursor;
+        if (cursor < buf + size && (*cursor == '"' || *cursor == '\''))
+            cursor++;
+        if (stop == start)
+            continue;
+        cBXString str(start, stop - start);
+        if (self->checkLocation(str.Str, str.Str)) {
+            strcpy(((&self->LocationInfo[0]))[self->NumLocations].File, str.Str);
+            strcpy(((&self->LocationInfo[0]))[self->NumLocations].BigFile, str.Str);
+            ((&self->LocationInfo[0]))[self->NumLocations].locationID = 22;
+            ((&self->LocationInfo[0]))[self->NumLocations].bIsBAM = 0;
+            self->NumLocations++;
+        }
+    }
+    MEM_free(buf);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", cTrackFileMan_scanLocations);
+#ifdef SKIP_ASM
+// One name looked up in the bigfile by isValidMap (found flag written back).
+struct sCamName {
+    char* name;
+    int ok;
+};
+
+extern "C" void* MEM_fill(void* dst, int v, int n);
+extern char* str_BAM_b[];
+
+/**
+ * Builds the debug menu's location table from the race locations present on disc.
+ *
+ * Zeroes NumLocations (+0x0), the BAM and WC-BAM-start counts and the 256-entry table (0x8C bytes each), asks
+ * cTrackFileMan_checkLocation1 (On Tour checkLocation) which of the 0x16 location files (cBENewRaceInterface_getLocationFile)
+ * exist, and for each one found copies its file name, records its location id, marks it a BAM location and,
+ * when cTrackFileMan_testWCBAMStartLocation says so, a WC BAM start. On Tour's second pass for separate "%sBAM" files is not here.
+ */
+void cTrackFileMan::scanLocations()
+{
+    sCamName names[0x18];
+    int i;
+    NumLocations = 0;
+    NumBAMLocations = 0;
+    NumWCBAMStartLocations = 0;
+    MEM_fill(((&LocationInfo[0])), 0, 35840);
+    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    for (i = 0; i < 22; i++)
+        names[i].name = (char*)iface->getLocationFile(i);
+    if (checkLocation1(22, names, (char*)str_BAM_b)) {
+        int j;
+        for (j = 0; j < 22 && NumLocations < 0x100; j++) {
+            if (names[j].ok) {
+                int* ip = &((&LocationInfo[0]))[0].locationID;
+                int* ap = &((&LocationInfo[0]))[0].bIsBAM;
+                strcpy(((&LocationInfo[0]))[NumLocations].File, (char*)iface->getLocationFile(j));
+                *(char**)&LocationInfo[NumLocations].BigFile[0] = str_BAM_b[0];
+                ip[NumLocations * 35] = j;
+                ap[NumLocations * 35] = 1;
+                NumBAMLocations++;
+                if (testWCBAMStartLocation(ip[NumLocations * 35])) {
+                    (&LocationInfo[0].bIsWCBAMStart)[NumLocations * 35] = 1;
+                    NumWCBAMStartLocations++;
+                }
+                NumLocations++;
+            }
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", cTrackFileMan_checkLocation);
+#ifdef SKIP_ASM
+struct cBXString;
+
+/**
+ * Tells whether a track location file can be added to the location table: it is not listed yet and its big file has
+ * that section.
+ *
+ * Returns 0 when an entry of LocationInfo already has File == @p name and BigFile == @p tag (strcasecmp). Otherwise
+ * opens the big file "data/worlds/<tag>.big" (str_data_worlds + @p tag + str_big, cBigFile flags 0x100) and asks
+ * isValidMap whether section @p name exists in "data/worlds/<tag>"; the big file and the strings are destroyed again
+ * before returning.
+ *
+ * Called by cTrackFileMan_scanTrackIndex.
+ *
+ * @param name  the location (section) file name (On Tour sLocationFile)
+ * @param tag  the big file name (On Tour sBigFile)
+ * @return 1 when the section exists and is not in the table yet, else 0
+ */
+int cTrackFileMan::checkLocation(const char* name, const char* tag)
+{
+    int i;
+    for (i = 0; i < NumLocations; i++) {
+        if (strcasecmp(name, LocationInfo[i].File) == 0 && strcasecmp(tag, LocationInfo[i].BigFile) == 0) {
+            return 0;
+        }
+    }
+    cBXString base = "data/worlds/" + cBXString(tag);
+    cBigFile bf((base + ".big").Str, 0x100);
+    tWorldSectionScan nm;
+    nm.sectionName = name;
+    int anyFound = isValidMap(base.Str, 1, &nm);
+    int result = anyFound == 0 ? 0 : nm.bFound;
+    return result;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", cTrackFileMan_checkLocation1);
+#ifdef SKIP_ASM
+struct cBXString;
+
+
+/**
+ * Checks which of several track sections exist in a big file, unless all of them are already in the location table.
+ *
+ * If every one of the @p n names is already listed with BigFile == @p tag (strcasecmp), returns 0 without touching the
+ * disc. Otherwise opens "data/worlds/<tag>.big" (cBigFile flags 0x100) and lets isValidMap set each name's found
+ * flag from the "data/worlds/<tag>" section table; when none is found it returns 0. Names that are found but already
+ * listed get their flag cleared again. Called by cTrackFileMan_scanLocations with the 22 built-in location files and
+ * the big file "BAM".
+ *
+ * Quirk: it still returns 1 when every found name was already listed (all flags cleared).
+ *
+ * @param n  how many names to check (On Tour iNumSectionScan)
+ * @param namesp  the names, each with a found flag (On Tour tWorldSectionScan: sectionName, bFound)
+ * @param tag  the big file name (On Tour sBigFile)
+ * @return 1 when at least one name was found in the big file, else 0
+ */
+int cTrackFileMan::checkLocation1(int n, void* namesp, char* tag)
+{
+    cTrackFileMan* self = this;
+    tWorldSectionScan* names = (tWorldSectionScan*)namesp;
+    int fail = 0;
+    int i;
+    int j;
+    for (i = 0; i < n; i++) {
+        int found = 0;
+        for (j = 0; j < self->NumLocations; j++) {
+            if (strcasecmp(((char*)names[i].sectionName), self->LocationInfo[j].File) == 0 &&
+                strcasecmp(tag, self->LocationInfo[j].BigFile) == 0) {
+                found = 1;
+                break;
+            }
+        }
+        if (!found) {
+            fail = 1;
+            break;
+        }
+    }
+    if (!fail) {
+        return 0;
+    }
+    cBXString base = "data/worlds/" + cBXString(tag);
+    cBigFile bf((base + ".big").Str, 0x100);
+    int anyFound = isValidMap(base.Str, n, names);
+    if (anyFound == 0) {
+        return 0;
+    }
+    for (int k = 0; k < n; k++) {
+        if (names[k].bFound) {
+            for (int entryIndex = 0; entryIndex < self->NumLocations; entryIndex++) {
+                if (strcasecmp(((char*)names[k].sectionName), self->LocationInfo[entryIndex].File) == 0 &&
+                    strcasecmp(tag, self->LocationInfo[entryIndex].BigFile) == 0) {
+                    names[k].bFound = 0;
+                    break;
+                }
+            }
+        }
+    }
+    return anyFound;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", cBackgroundMan_cBackgroundMan__FPv);
+#ifdef SKIP_ASM
+/**
+ * Constructs an empty background-image manager.
+ *
+ * Zeroes the texture id array (+0x0) and image count (+0x4) and sets the active image (+0x8) to -1 (none).
+ */
+cBackgroundMan::cBackgroundMan()
+{
+    miNumImage = 0;
+    miActiveImage = kNoImage;
+    mpiImageTID = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", _$_14cBackgroundMan);
+#ifdef SKIP_ASM
+/**
+ * Destroys a background-image manager: releases its textures and the id array.
+ *
+ * For each of the count (+0x4) texture ids (+0x0) that is not negative, calls GrMan's virtual slot 50 (On Tour
+ * RemoveTexture) with it, then frees the array with cMemMan_free and the object itself when g++'s delete flag bit 0 is
+ * set.
+ */
+cBackgroundMan::~cBackgroundMan()
+{
+    if (mpiImageTID != 0)
+    {
+        for (int i = 0; i < miNumImage; i++)
+        {
+            int id = mpiImageTID[i];
+            if (id >= 0)
+            {
+                cPS2GraphicsMan* obj = GrMan;
+                obj->RemoveTexture(id);
+            }
+        }
+        if (mpiImageTID != 0)
+            cMemMan_free(mpiImageTID);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", cBackgroundMan_setActiveImage);
+#ifdef SKIP_ASM
+/**
+ * Selects which background image to show.
+ *
+ * Sets the active image (+0x8) to @p i when 0 <= @p i < the image count (+0x4), otherwise to -1 (none). Called from
+ * main/loadscreens.cpp.
+ *
+ * @param i  the image index
+ * @return 1, always
+ */
+int cBackgroundMan::setActiveImage(int i)
+{
+    if (i >= 0 && i < miNumImage) {
+        miActiveImage = i;
+    } else {
+        miActiveImage = -1;
+    }
+    return 1;
+}
+#endif
+
+extern "C" int* FILE_loadz(const char* name, int flags);
+
+//100%
+INCLUDE_ASM("fe/debugfe", cBackgroundMan_loadImages);
+#ifdef SKIP_ASM
+extern "C" void* SHAPE_unpack(void* shape);
+
+
+struct sBgFile_17ACC8 {
+    int f0;
+    int f4;
+    int count;
+    int fC;
+    int f10;
+    struct {
+        int offset;
+        int f4;
+    } shapes[1];
+};
+
+
+/**
+ * Loads the background images from data/textures/backs.ssh and registers each one with the graphics manager.
+ *
+ * Allocates the texture-ID table ("BackTID") with one entry per shape, unpacks each shape, registers it as a
+ * "back" texture (graphics manager vtable slot 46) and frees the unpacked copy and the file afterwards.
+ *
+ * @return true when the file was loaded, false if it could not be read
+ */
+bool cBackgroundMan::loadImages()
+{
+    sBgFile_17ACC8* file = (sBgFile_17ACC8*)((void*)FILE_loadz("data/textures/backs.ssh", 0x100));
+    if (file == 0) {
+        return false;
+    }
+    int n = file->count;
+    miNumImage = n;
+    mpiImageTID = (int*)operator_new(n * 4, "BackTID", 0, 0);
+    for (int i = 0; i < miNumImage; i++) {
+        char* shape = (char*)file + file->shapes[i].offset;
+        void* img = SHAPE_unpack(shape);
+        mpiImageTID[i] = GrMan->AddTexture((const SHAPE*)img, "back", 0, 1, -1);
+        if (img != shape && img != 0) {
+            cMemMan_free(img);
+        }
+    }
+    if (file != 0) {
+        cMemMan_free(file);
+    }
+    return true;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", cBackgroundMan_renderImage);
+#ifdef SKIP_ASM
+struct sRS_AE00 {
+    int f0;                     // 0x00
+    unsigned int pad4a : 2;     // 0x04
+    unsigned int mode : 5;
+    unsigned int pad4b : 5;
+    unsigned int func : 8;
+    unsigned int test : 2;
+    unsigned int pad4c : 1;
+    unsigned int blend : 2;
+    unsigned int pad4d : 7;
+    unsigned int pad8a : 5;     // 0x08
+    unsigned int alpha : 5;
+    unsigned int pad8b : 22;
+    int fC;                     // 0x0C
+    short tex;                  // 0x10
+    short pad12;
+};
+
+// GrMan's current draw state (cGraphicsMan::m_pCurrentDrawState), by the bits this function sets.
+static inline sRS_AE00* drawState_AE00() { return (sRS_AE00*)GrMan->m_pCurrentDrawState; }
+
+static inline void setAlpha_AE00(sRS_AE00* rs, int v) { rs->alpha = v; }
+static inline void setBlend_AE00(sRS_AE00* rs, int v) { rs->blend = v; }
+static inline void setTest_AE00(sRS_AE00* rs, int v) { rs->test = v; }
+static inline void setFunc_AE00(sRS_AE00* rs, int v) { rs->func = v; }
+static inline void setMode_AE00(sRS_AE00* rs, int v) { rs->mode = v; }
+static inline int imageOf_AE00(cBackgroundMan* m) { return m->mpiImageTID[m->miActiveImage]; }
+
+static inline void setState_AE00()
+{
+    setAlpha_AE00(drawState_AE00(), 9);
+    setBlend_AE00(drawState_AE00(), 1);
+    setTest_AE00(drawState_AE00(), 3);
+    setFunc_AE00(drawState_AE00(), 0xD);
+    setMode_AE00(drawState_AE00(), 5);
+}
+
+/**
+ * Draws the background manager's active image as a full-screen textured quad.
+ *
+ * Does nothing unless the active index (+0x8) is in [0, count) (count at +0x4). Pushes viewport and view (GrMan slots
+ * 21 and 31) and a copy of the draw state, sets the blend bits, the viewport rectangle (slot 26: 0, 0, 640x480, depth
+ * 0-1) and t4mat_Identity (slot 34). Draws four vertices from (0, 0) to (640, 480) with texture coordinates 0-1, colour
+ * 0x80 in all channels and q = 1 through RenderTriStrip (slot 71), with the image's texture id (images[active], from
+ * the array at +0x0) as the state's texture (+0x10). Then pops the draw state, view and viewport (slots 32, 22).
+ * cDebugMenuScreen_draw calls it for its popup instead of the menu.
+ */
+void cBackgroundMan::renderImage()
+{
+    if (miActiveImage < 0 || miActiveImage >= miNumImage) {
+        return;
+    }
+    GrMan->PushViewport();
+    GrMan->PushView();
+    cPS2GraphicsMan* graphicsMan = GrMan;
+    graphicsMan->m_pCurrentDrawState[1] = graphicsMan->m_pCurrentDrawState[0];
+    graphicsMan->m_pCurrentDrawState++;
+    setState_AE00();
+    GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 0, 0);
+    GrMan->SetView1(t4mat_Identity);
+    setState_AE00();
+    tBxVertex verts[4];
+    for (int i = 0; i < 4; i++) {
+        verts[i].a = 0x80;
+        verts[i].r = 0x80;
+        verts[i].g = 0x80;
+        verts[i].b = 0x80;
+        verts[i].one = 1.0f;
+    }
+    t4Vector cornerPos;
+    cornerPos.x = 0.0f;
+    cornerPos.y = 0.0f;
+    cornerPos.z = 0.0f;
+    cornerPos.w = 1.0f;
+    verts[0].p = cornerPos;
+    cornerPos.x = 640.0f;
+    cornerPos.y = 0.0f;
+    cornerPos.z = 0.0f;
+    cornerPos.w = 1.0f;
+    verts[1].p = cornerPos;
+    cornerPos.x = 0.0f;
+    cornerPos.y = 480.0f;
+    cornerPos.z = 0.0f;
+    cornerPos.w = 1.0f;
+    verts[2].p = cornerPos;
+    cornerPos.x = 640.0f;
+    cornerPos.y = 480.0f;
+    cornerPos.z = 0.0f;
+    cornerPos.w = 1.0f;
+    verts[3].p = cornerPos;
+    verts[0].u = 0.0f;
+    verts[0].v = 0.0f;
+    verts[1].u = 1.0f;
+    verts[1].v = 0.0f;
+    verts[2].u = 0.0f;
+    verts[2].v = 1.0f;
+    verts[3].u = 1.0f;
+    verts[3].v = 1.0f;
+    setAlpha_AE00(drawState_AE00(), 0x18);
+    *(short*)((char*)drawState_AE00() + 0x10) = imageOf_AE00((this));
+    GrMan->RenderTriStrip(4, verts, 0);
+    GrMan->m_pCurrentDrawState--;
+    GrMan->PopView();
+    GrMan->PopViewport();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", cDebugMenuScreen_cDebugMenuScreen);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+extern "C" void cTrackFileMan_scanLocations(void*);
+extern "C" void cCommSystem_netConnQuery_ls(int a, const char* b) __asm__("cCommSystem_netConnQuery");
+extern "C" int cTrackFileMan_getNextWCBAMStartLocation_ls(void* self, int i) __asm__("cTrackFileMan_getNextWCBAMStartLocation");
+
+
+// Load-screen entry table (see cTrackFileMan_getNextWCBAMStartLocation: `count` at 0, entries' `active` flag).
+// cTrackFileMan's tLocationInfo (fe/debugfe.h) as this unit reads it; bIsBAM and the two counts carry the [O] names.
+struct sLSEntry_B1B0 {
+    char name[0x80];
+    int kind;                    // 0x80 tLocationInfo::locationID
+    int bIsBAM;                  // 0x84 tLocationInfo::bIsBAM
+    int active;                  // 0x88 tLocationInfo::bIsWCBAMStart
+};                               // 0x8C
+
+struct sLSSub_B1B0 {
+    int count;
+    sLSEntry_B1B0 e[256];        // 0x4
+    int NumBAMLocations;         // 0x8C04 cTrackFileMan::NumBAMLocations
+    int NumWCBAMStartLocations;  // 0x8C08 cTrackFileMan::NumWCBAMStartLocations
+};                               // 0x8C0C
+
+static inline int lsSubLoaded_B1B0(sLSSub_B1B0* s)
+{
+    return s->NumWCBAMStartLocations;
+}
+
+static inline char* lsEntryName_B1B0(sLSSub_B1B0* s, int i)
+{
+    return s->e[i].name;
+}
+
+
+/**
+ * Constructs the debug front-end menu screen and sets up a default single-player race for it.
+ *
+ * Loads the background images (BackgroundMan, built as a member), sets one human, game mode 4 and event 12, clears the
+ * network flag (and, with EnableOnline set, brings up the comm system using "mc0:"), selects the first active track
+ * entry as the race location (a kLOCATION_DEBUG entry also gives the back end its debug location file), puts the cursor
+ * on the track row (kTrackItem), sets the network defaults (port 3658, latency 1/60 s, not host), picks default riders
+ * for both players and starts the menu sound.
+ *
+ */
+// Load-screen constructor: sets up the race/player interfaces, picks the active entry and the sound entry.
+cDebugMenuScreen::cDebugMenuScreen()
+{
+    cTrackFileMan_scanLocations(&(*(sLSSub_B1B0*)&TrackFileMan));
+    BackgroundMan.loadImages();
+    cBENewRaceInterface* iface0 = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    cBEInterface* iface7 = SSXApp->BE->getInterface(7);
+    CurrentBoard = 0;
+    *(int*)cBE::getBE() = CurrentBoard;
+    CurrentBoard = 0;
+    iface0->setNumberHumans(1);
+    for (int i = 0; i < 3; i++) {
+        LastGamePathGameMode[i] = 4;
+    }
+    iface0->setGamePath(0);
+    iface0->setGameMode(4);
+    iface0->setGameEvent(0xC);
+    currentLocation = 0;
+    cBENetworkInterface_networkOpt.bIsNetworkGame = 0;
+    if (EnableOnline != 0) {
+        cVoipMan::destroyInstance();
+        BuddyMan::destroyInstance();
+        LobbyMan::destroyInstance();
+        cCommSystem::destroy();
+        cCommSystem_construct();
+        cCommSystem_netConnQuery_ls((int)cCommSystem_mCommSystem, "mc0:");
+        LobbyMan::createInstance();
+        BuddyMan::createInstance();
+        cVoipMan::createInstance();
+    }
+    if (lsSubLoaded_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan)) != 0) {
+        if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].active == 0) {
+            currentLocation =
+                cTrackFileMan_getNextWCBAMStartLocation_ls(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation);
+        }
+    } else {
+        setGamePath(1);
+    }
+    int idx = currentLocation;
+    int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[idx].kind;
+    cBENewRaceInterface::bIsBamLocation = 1;
+    cBENewRaceInterface_newRace.iLocationIdx = kind;
+    if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].bIsBAM == 0) {
+        cBENewRaceInterface::bIsBamLocation = 0;
+    }
+    if (kind == kLOCATION_DEBUG) {
+        iface0->setDebugLocationFile(lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation));
+    }
+    SelectedItem = cDebugMenuScreen::kTrackItem;
+    cBENetworkInterface_networkOpt.fLatency = 1.0f / 60.0f;
+    cBENetworkInterface_networkOpt.iPort = 3658;
+    cBENetworkInterface_networkOpt.bIsHost = 0;
+    iface7->submit();
+    NetworkMode = 0;
+    CurrentPlaylist = 0;
+    CurrentBack = -1;
+    cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    iface1->setPlayerCtrlID(0, 0);
+    iface1->setPlayerCtrlID(1, 1);
+    CurrentChar = 2;
+    iface1->setPlayerCharID(0, 2);
+    CurrentMap = iface1->getControllerMapping(0);
+    cSSXAudio* snd = cAudioInterface_bxAudio();
+    snd->SelectPlayList(cAudioInterface_bxAudio()->mPlayListName[CurrentPlaylist]);
+    iface1->submit();
+    iface0->submit();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/debugfe", cDebugMenuScreen_update);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+
+
+
+
+
+
+
+
+int cInput_getState(void* pad, int button) __asm__("cInput_getState__FPvi");
+extern "C" void connectDebugDirectLink_2(cDebugMenuScreen* self) __asm__("connectDebugDirectLink");
+extern "C" int cDebugMenuScreen_getMaxAIRiders(cDebugMenuScreen* self, int quick, int mode, int event);
+extern "C" int cTrackFileMan_getPrevWCBAMStartLocation(sLSSub_B1B0* s, int i);
+extern "C" int cTrackFileMan_legalTrackMode_2(sLSSub_B1B0* s, int i, int mode) __asm__("cTrackFileMan_legalTrackMode");
+extern "C" int cTrackFileMan_getNextLocation(sLSSub_B1B0* s, int i, int mode);
+extern "C" int cTrackFileMan_getPrevLocation(sLSSub_B1B0* s, int i, int mode);
+extern "C" int cTrackFileMan_getNextWCBAMStartLocation_b4(sLSSub_B1B0* s, int i) __asm__("cTrackFileMan_getNextWCBAMStartLocation");
+extern "C" void cBENewPlayerInterface_setFirstTimeOnTrack(void* self, int a1, int a2, int a3);
+
+
+// cSSXApp (main/ssxapp.h) as cDebugMenuScreen_update reads it.
+struct sApp_B4E0 {
+    char pad[0x60];
+    int UseRealFE;               // 0x60 cSSXApp::UseRealFE
+    char pad64[0x78 - 0x64];
+    int* be;                     // 0x78
+    char pad7C[0x4];
+    cDebugFE* DebugFE;           // 0x80 cSSXApp::DebugFE
+    char pad84[0xB0 - 0x84];
+    void* input;                 // 0xB0
+};
+extern sApp_B4E0* SSXApp_b4 __asm__("SSXApp");
+
+
+
+static inline bool commIdle_B4E0(cCommSystem* commSystem)
+{
+    return commSystem->mNetConnState == 1;
+}
+
+static inline bool commBusy_B4E0(cCommSystem* commSystem)
+{
+    return commSystem->mNetConnState == 3 || commSystem->mNetConnState == 4;
+}
+
+static inline bool netOn_B4E0(int mode)
+{
+    return mode != 0 && mode < 3;
+}
+
+static inline int numSongs_B4E0()
+{
+    return cAudioInterface_bxAudio()->mNumPlayLists;
+}
+
+static inline void playSong_B4E0(cDebugMenuScreen* self)
+{
+    cSSXAudio* snd = cAudioInterface_bxAudio();
+    snd->SelectPlayList(cAudioInterface_bxAudio()->mPlayListName[self->CurrentPlaylist]);
+}
+
+static inline int bgCount_B4E0(cBackgroundMan* bg)
+{
+    return bg->miNumImage;
+}
+
+/**
+ * Runs one frame of the debug start menu: moves between its 15 items, changes the selected one and starts the game.
+ *
+ * Input state 0x65 saves the choices (connectDebugDirectLink) and starts: kRealFEItem sets the app's word +0x60 and moves to a
+ * cPreFELoadScreen module (cPreFELoadScreen_cPreFELoadScreen), any other item to a cPreGameLoadScreen. Up / down
+ * (cInput_getValue(.., 0x3D) kMenuKeyUp / kMenuKeyDown, only while no background is previewed, CurrentBack ==
+ * cBackgroundMan::kNoImage) step the item (tItems), skipping kNetworkItem without a comm system and kLobbyItem without
+ * a network connection. Left / right (kMenuKeyLeft / kMenuKeyRight) change the item: 0 game path (3 values; path 0
+ * needs the track list and a WCBAM start location), 1 game mode (7), 2 game event (14), 3 the player's
+ * first-time-on-track flag, 4 location (cTrackFileMan next / previous), 5 character (10), 6 a player flag
+ * (cBENewPlayerInterface_setControllerMapping), 7 a one-value option stored in the BE's first word (always 0), 8 the AI
+ * rider count up to getMaxAIRiders, 9 the background preview, 10 GrMan slot 8 toggled from slot 9, 11 the song, 12 the
+ * network mode (tNetworkMode kNetwork_Disabled .. kNetwork_DNAS; sets bIsNetworkGame / bIsHost and starts or stops the
+ * comm system), 13 (on kMenuKeySelect) makes the lobby screen (DebugFE->Screens[1]) the active screen. Mode, event,
+ * location and AI count are re-validated after each change.
+ */
+void cDebugMenuScreen::update()
+{
+    // PC: a race descriptor starts the game as Start does (pc/net/race.cpp)
+    if (cInput_getState(SSXApp_b4->input, 101) || PC_HOOK_HANDLED(race_fe, this)) {
+        connectDebugDirectLink_2(this);
+        if (SelectedItem == kRealFEItem) {
+            SSXApp_b4->UseRealFE = 1;
+            SSXApp->setNextModule(new ("cPreFELoadScreen", 0x100, 0) cPreFELoadScreen);
+        } else {
+            SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
+        }
+    }
+    int dir = (int)((cInput*)SSXApp_b4->input)->getValue(61);
+    if (dir == kMenuKeyUp && CurrentBack == cBackgroundMan::kNoImage) {
+        SelectedItem = (SelectedItem + 15 - 1) % 15;
+        if (SelectedItem == kLobbyItem) {
+            if (cCommSystem_mCommSystem == 0) {
+                SelectedItem = (SelectedItem + 15 - 2) % 15;
+            } else if (cCommSystem_mNumNetConn <= 0) {
+                SelectedItem = (SelectedItem + 15 - 1) % 15;
+            }
+        }
+        return;
+    }
+    if (dir == kMenuKeyDown && CurrentBack == cBackgroundMan::kNoImage) {
+        SelectedItem = (SelectedItem + 1) % 15;
+        if (SelectedItem == kNetworkItem && cCommSystem_mCommSystem == 0) {
+            SelectedItem = (SelectedItem + 15 + 2) % 15;
+        }
+        if (SelectedItem == kLobbyItem) {
+            if (cCommSystem_mCommSystem == 0 || cCommSystem_mNumNetConn <= 0) {
+                SelectedItem = (SelectedItem + 15 + 1) % 15;
+            }
+        }
+        return;
+    }
+    switch (SelectedItem) {
+    case kGamePathItem: {
+        cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
+        cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+        int quick = beRaceDB->cGamePath;
+        if (dir == kMenuKeyRight) {
+            quick = (quick + 1) % 3;
+            if (quick == 0) {
+                if (lsSubLoaded_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan)) != 0) {
+                    if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].active == 0) {
+                        currentLocation = cTrackFileMan_getNextWCBAMStartLocation_b4(&(*(sLSSub_B1B0*)&TrackFileMan),
+                                currentLocation);
+                    }
+                    int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].kind;
+                    cBENewRaceInterface::bIsBamLocation = 1;
+                    beRaceDB->iLocationIdx = kind;
+                } else {
+                    quick = (quick + 1) % 3;
+                }
+            }
+            setGamePath(quick);
+        } else if (dir == kMenuKeyLeft) {
+            quick = (quick + 2) % 3;
+            if (quick == 0) {
+                if (lsSubLoaded_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan)) != 0) {
+                    if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].active == 0) {
+                        currentLocation = cTrackFileMan_getNextWCBAMStartLocation_b4(&(*(sLSSub_B1B0*)&TrackFileMan),
+                                currentLocation);
+                    }
+                    int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].kind;
+                    cBENewRaceInterface::bIsBamLocation = 1;
+                    beRaceDB->iLocationIdx = kind;
+                } else {
+                    quick = (quick + 2) % 3;
+                }
+            }
+            setGamePath(quick);
+        }
+        int changed = 0;
+        int mode = cBENewRaceInterface_newRace.cGameMode;
+        do {
+            while (!race->setGameMode(mode)) {
+                mode = (mode + 1) % 7;
+            }
+            if (!cTrackFileMan_legalTrackMode_2(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation, mode)) {
+                changed = 1;
+                currentLocation = cTrackFileMan_getNextLocation(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation, mode);
+            }
+        } while (currentLocation < 0);
+        if (changed) {
+            int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].kind;
+            cBENewRaceInterface::bIsBamLocation = 1;
+            cBENewRaceInterface_newRace.iLocationIdx = kind;
+            if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].bIsBAM == 0) {
+                cBENewRaceInterface::bIsBamLocation = 0;
+            }
+            if (kind == kLOCATION_DEBUG) {
+                race->setDebugLocationFile(lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan),
+                        currentLocation));
+            }
+        }
+        race->submit();
+        int ev = cBENewRaceInterface_newRace.cGameEvent;
+        if (!race->setGameEvent(ev)) {
+            ev = (ev + 1) % 14;
+            while (!race->setGameEvent(ev)) {
+                ev = (ev + 1) % 14;
+            }
+            race->submit();
+        }
+        int numAI = cBENewRaceInterface_newRace.iNumberAI;
+        int maxAI = cDebugMenuScreen_getMaxAIRiders(this, cBENewRaceInterface_newRace.cGamePath,
+                cBENewRaceInterface_newRace.cGameMode, cBENewRaceInterface_newRace.cGameEvent);
+        if (maxAI < numAI) {
+            race->setNumberAI(maxAI);
+            race->submit();
+        }
+        break;
+    }
+    case kGameModeItem: {
+        cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
+        cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+        if (beRaceDB->cGamePath == 0) {
+            race->setGameMode(4);
+            race->setNumberAI(0);
+            race->submit();
+            break;
+        }
+        int mode = beRaceDB->cGameMode;
+        if (dir != kMenuKeyLeft && dir != kMenuKeyRight) {
+            return;
+        }
+        int changed = 0;
+        do {
+            do {
+                if (dir == kMenuKeyRight) {
+                    mode = (mode + 1) % 7;
+                } else if (dir == kMenuKeyLeft) {
+                    mode = (mode + 6) % 7;
+                }
+            } while (!race->setGameMode(mode));
+            if (!cTrackFileMan_legalTrackMode_2(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation, mode)) {
+                changed = 1;
+                currentLocation = cTrackFileMan_getNextLocation(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation, mode);
+            }
+        } while (currentLocation < 0);
+        if (changed) {
+            int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].kind;
+            cBENewRaceInterface::bIsBamLocation = 1;
+            cBENewRaceInterface_newRace.iLocationIdx = kind;
+            if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].bIsBAM == 0) {
+                cBENewRaceInterface::bIsBamLocation = 0;
+            }
+            if (kind == kLOCATION_DEBUG) {
+                race->setDebugLocationFile(lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan),
+                        currentLocation));
+            }
+        }
+        race->submit();
+        int ev = cBENewRaceInterface_newRace.cGameEvent;
+        if (!race->setGameEvent(ev)) {
+            ev = (ev + 1) % 14;
+            while (!race->setGameEvent(ev)) {
+                ev = (ev + 1) % 14;
+            }
+            race->submit();
+        }
+        int numAI = cBENewRaceInterface_newRace.iNumberAI;
+        int maxAI = cDebugMenuScreen_getMaxAIRiders(this, cBENewRaceInterface_newRace.cGamePath,
+                cBENewRaceInterface_newRace.cGameMode, cBENewRaceInterface_newRace.cGameEvent);
+        if (maxAI < numAI) {
+            race->setNumberAI(maxAI);
+            race->submit();
+        }
+        break;
+    }
+    case kGameEventItem: {
+        cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
+        cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+        int ev = beRaceDB->cGameEvent;
+        if (beRaceDB->cGamePath == 0) {
+            race->setGameMode(4);
+            race->setNumberAI(0);
+        } else if (dir == kMenuKeyLeft || dir == kMenuKeyRight) {
+            do {
+                if (dir == kMenuKeyRight) {
+                    ev = (ev + 1) % 14;
+                } else if (dir == kMenuKeyLeft) {
+                    ev = (ev + 13) % 14;
+                }
+            } while (!race->setGameEvent(ev));
+        }
+        race->submit();
+        int numAI = cBENewRaceInterface_newRace.iNumberAI;
+        int maxAI = cDebugMenuScreen_getMaxAIRiders(this, cBENewRaceInterface_newRace.cGamePath,
+                cBENewRaceInterface_newRace.cGameMode, cBENewRaceInterface_newRace.cGameEvent);
+        if (maxAI < numAI) {
+            race->setNumberAI(maxAI);
+            race->submit();
+        }
+        break;
+    }
+    case kFirstTimeWCItem: {
+        ((cBE*)SSXApp_b4->be)->getInterface(0);
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)((cBE*)SSXApp_b4->be)->getInterface(1);
+        int firstTimeOnTrack = player->isFirstTimeWC(0);
+        if (cBENewRaceInterface_newRace.cGamePath != 0) {
+            break;
+        }
+        if (dir != kMenuKeyLeft && dir != kMenuKeyRight) {
+            return;
+        }
+        if (dir == kMenuKeyRight) {
+            firstTimeOnTrack = 1;
+        } else if (dir == kMenuKeyLeft) {
+            firstTimeOnTrack = 0;
+        }
+        player->setIsFirstTimeWC(0, firstTimeOnTrack);
+        cBENewPlayerInterface_setFirstTimeOnTrack(player, firstTimeOnTrack, 0, 14);
+        player->submit();
+        break;
+    }
+    case kTrackItem: {
+        cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
+        if (dir != kMenuKeyLeft && dir != kMenuKeyRight) {
+            return;
+        }
+        cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+        if (beRaceDB->cGamePath == 0) {
+            if (dir == kMenuKeyRight) {
+                currentLocation = cTrackFileMan_getNextWCBAMStartLocation_b4(&(*(sLSSub_B1B0*)&TrackFileMan),
+                        currentLocation);
+            } else if (dir == kMenuKeyLeft) {
+                currentLocation = cTrackFileMan_getPrevWCBAMStartLocation(&(*(sLSSub_B1B0*)&TrackFileMan),
+                        currentLocation);
+            }
+        } else {
+            int mode = beRaceDB->cGameMode;
+            do {
+                if (dir == kMenuKeyRight) {
+                    currentLocation = cTrackFileMan_getNextLocation(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation,
+                            cBENewRaceInterface_newRace.cGameMode);
+                } else {
+                    currentLocation = cTrackFileMan_getPrevLocation(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation,
+                            cBENewRaceInterface_newRace.cGameMode);
+                }
+                if (currentLocation < 0) {
+                    do {
+                        mode = (mode + 1) % 7;
+                    } while (!race->setGameMode(mode));
+                }
+            } while (currentLocation < 0);
+            race->submit();
+        }
+        sLSSub_B1B0* sub = &(*(sLSSub_B1B0*)&TrackFileMan);
+        int kind = sub->e[currentLocation].kind;
+        cBENewRaceInterface::bIsBamLocation = 1;
+        cBENewRaceInterface_newRace.iLocationIdx = kind;
+        if (sub->e[currentLocation].bIsBAM == 0) {
+            cBENewRaceInterface::bIsBamLocation = 0;
+        }
+        if (kind == kLOCATION_DEBUG) {
+            race->setDebugLocationFile(lsEntryName_B1B0(sub, currentLocation));
+        }
+        race->submit();
+        break;
+    }
+    case kBoardItem:
+        // Wraps over a range of one value: both arms fold to 0 (the binary keeps both compares and one store).
+        if (dir == kMenuKeyRight) {
+            CurrentBoard = (CurrentBoard + 1) % 1;
+        } else if (dir == kMenuKeyLeft) {
+            CurrentBoard = (CurrentBoard + 1 - 1) % 1;
+        }
+        *SSXApp_b4->be = CurrentBoard;
+        break;
+    case kCharItem: {
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        if (dir == kMenuKeyRight) {
+            CurrentChar = (CurrentChar + 1) % 10;
+        } else if (dir == kMenuKeyLeft) {
+            CurrentChar = (CurrentChar + 9) % 10;
+        }
+        player->setPlayerCharID(0, CurrentChar);
+        player->submit();
+        break;
+    }
+    case kCtrlMapItem: {
+        if (dir == kMenuKeyLeft || dir == kMenuKeyRight) {
+            CurrentMap = !CurrentMap;
+        }
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        player->setControllerMapping(0, CurrentMap);
+        player->submit();
+        break;
+    }
+    case kNumAIRidersItem: {
+        cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
+        int numAI = cBENewRaceInterface_newRace.iNumberAI;
+        int maxAI = cDebugMenuScreen_getMaxAIRiders(this, cBENewRaceInterface_newRace.cGamePath,
+                cBENewRaceInterface_newRace.cGameMode, cBENewRaceInterface_newRace.cGameEvent);
+        if (maxAI < numAI) {
+            numAI = maxAI;
+        }
+        for (;;) {
+            if (dir == kMenuKeyRight) {
+                numAI = (cBENewRaceInterface_newRace.iNumberAI + 1) % (maxAI + 1);
+            } else if (dir == kMenuKeyLeft) {
+                numAI = (cBENewRaceInterface_newRace.iNumberAI + maxAI) % (maxAI + 1);
+            }
+            if (race->setNumberAI(numAI)) {
+                break;
+            }
+            if (dir != kMenuKeyLeft && dir != kMenuKeyRight) {
+                break;
+            }
+        }
+        race->submit();
+        break;
+    }
+    case kBackgroundItem:
+        if (dir == kMenuKeyRight) {
+            CurrentBack = (CurrentBack + 2) % (bgCount_B4E0((cBackgroundMan*)((char*)&BackgroundMan)) + 1) - 1;
+        } else if (dir == kMenuKeyLeft) {
+            CurrentBack = (CurrentBack + bgCount_B4E0((cBackgroundMan*)((char*)&BackgroundMan)) + 1) % (bgCount_B4E0((cBackgroundMan*)((char*)&BackgroundMan)) + 1) - 1;
+        }
+        BackgroundMan.setActiveImage(CurrentBack);
+        break;
+    case kDTVItem: {
+        if (dir != kMenuKeyLeft && dir != kMenuKeyRight) {
+            return;
+        }
+        cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+        ps2GraphicsMan->SetDTV(!ps2GraphicsMan->GetDTV());
+        break;
+    }
+    case kPlaylistItem:
+        if (dir == kMenuKeyRight) {
+            CurrentPlaylist = (CurrentPlaylist + 1) % numSongs_B4E0();
+            playSong_B4E0(this);
+        } else if (dir == kMenuKeyLeft) {
+            CurrentPlaylist = (CurrentPlaylist + numSongs_B4E0() - 1) % numSongs_B4E0();
+            playSong_B4E0(this);
+        }
+        break;
+    case kNetworkItem: {
+        if (dir == kMenuKeySelect) {
+            if (NetworkMode == kNetwork_NetGui) {
+                netConfig_launchGui();
+            }
+            if (NetworkMode == kNetwork_DNAS) {
+                dnasDebug_runAuth();
+            }
+        }
+        if (cCommSystem_mCommSystem == 0) {
+            return;
+        }
+        if (dir == kMenuKeyRight) {
+            NetworkMode++;
+            if (cCommSystem_mNumNetConn <= 0 && (NetworkMode == kNetwork_Host || NetworkMode == kNetwork_Join)) {
+                NetworkMode = kNetwork_NetGui;
+            }
+        } else if (dir == kMenuKeyLeft) {
+            NetworkMode--;
+            if (cCommSystem_mNumNetConn <= 0 && (NetworkMode == kNetwork_Host || NetworkMode == kNetwork_Join)) {
+                NetworkMode = kNetwork_Disabled;
+            }
+        }
+        if (NetworkMode > kNetwork_DNAS) {
+            NetworkMode = kNetwork_Disabled;
+        }
+        if (NetworkMode < kNetwork_Disabled) {
+            NetworkMode = kNetwork_DNAS;
+        }
+        cBEInterface* net = ((cBE*)SSXApp_b4->be)->getInterface(7);
+        cBENetworkInterface_networkOpt.bIsNetworkGame = netOn_B4E0(NetworkMode);
+        cBENetworkInterface_networkOpt.bIsHost = NetworkMode == kNetwork_Host;
+        net->submit();
+        if (NetworkMode != kNetwork_Disabled) {
+            if (NetworkMode != kNetwork_NetGui) {
+                if (commIdle_B4E0(cCommSystem_mCommSystem)) {
+                    cCommSystem_mCommSystem->netConnConnect(0);
+                    while (commBusy_B4E0(cCommSystem_mCommSystem)) {
+                        cCommSystem_mCommSystem->update();
+                        SYNCTASK_run(0);
+                        THREAD_yieldticks(1);
+                    }
+                }
+            }
+        } else {
+            if (!commIdle_B4E0(cCommSystem_mCommSystem)) {
+                cCommSystem_mCommSystem->netConnDisconnect();
+            }
+        }
+        break;
+    }
+    case kLobbyItem:
+        if (cCommSystem_mCommSystem == 0) {
+            return;
+        }
+        if (cCommSystem_mNumNetConn <= 0) {
+            return;
+        }
+        if (dir == kMenuKeySelect) {
+            SSXApp_b4->DebugFE->ActiveScreen = SSXApp_b4->DebugFE->Screens[1];
+        }
+        break;
+    case kRealFEItem:
+        break;
+    }
+    if (dir == kMenuKeyLeft || dir == kMenuKeyRight) {
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        CurrentBoard = *SSXApp_b4->be;
+        CurrentChar = player->getPlayerCharID(0);
+    }
+}
+#endif
+
+extern "C" void* MEM_fill(void* dst, int v, int n);
 
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugMenuScreen_draw);
@@ -96,7 +1386,6 @@ extern "C" void cFont_textf1(void* self, float x, float y, float sx, float sy, c
 extern "C" void cFont_centertextf(void* self, float x, float y, const char* fmt, ...);
 extern "C" void cFont_righttextf(void* self, float x, float y, const char* fmt, ...);
 extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* info);
-extern "C" char* cAudioInterface_bxAudio();
 extern "C" void cFont_text(void* self, float x, float y, const char* str);
 extern "C" void cFont_centertext(void* self, float x, float y, const char* str);
 extern "C" void cFont_righttext(void* self, const char* str, float x, float y);
@@ -213,7 +1502,8 @@ extern "C" void cDebugMenuScreen_draw(cDebugMenuScreen* self)
     y += lineheight;
     font->setColor(self->SelectedItem == 11 ? selectColor : normalColor);
     cFont_text(font, 60.0f, y, str_Playlist);
-    cFont_righttextf(font, 580.0f, y, str_pct_s, cAudioInterface_bxAudio() + (self->CurrentPlaylist * 20 + 24740));
+    cFont_righttextf(font, 580.0f, y, str_pct_s,
+        ((char*)cAudioInterface_bxAudio()) + (self->CurrentPlaylist * 20 + 24740));
     y += lineheight;
     unsigned int ip = 0;
     if (cCommSystem_mCommSystem != 0)
@@ -1662,9 +2952,6 @@ void cHeartBeat::draw(int tex)
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugFE_cDebugFE);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int c, int n);
-
-
 inline void* operator new[](unsigned int, void* p) { return p; }
 
 
@@ -1947,992 +3234,3 @@ bool cDebugFE::render()
     return true;
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_getState);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-bool cInput_getState(cInput*, int) __asm__("cInput_getState__FPvi");
-
-/**
- * Reads one of the eight front-end input states: maps @p k 0-7 to input ids 0x72-0x79 for cInput_getState(mpInput).
- *
- * Any other @p k reads id 0.
- *
- * @param k  the state index, 0-7 (On Tour char state)
- * @return whether that input state is on
- */
-bool cFEInput::getState(char k) const
-{
-    int id = 0;
-    switch (k) {
-    case kUp1: id = 114; break;
-    case kDown1: id = 115; break;
-    case kLeft1: id = 116; break;
-    case kRight1: id = 117; break;
-    case kUp2: id = 118; break;
-    case kDown2: id = 119; break;
-    case kLeft2: id = 120; break;
-    case kRight2: id = 121; break;
-    }
-    return cInput_getState(mpInput, id);
-}
-#endif
-
-// PORT: the real function is C++ cInput_getState(void* self, int) (bx/execman; On Tour's cInput::getState returns
-// bool); these thunks pass an int handle.
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isStart__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's start state is active: cInput_getState(mpInput, 0x70).
- *
- * @return whether the state is active
- */
-bool cFEInput::isStart() const
-{
-    return cInput_getState(mpInput, 0x70);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isSelect__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's select state is active: cInput_getState(mpInput, 0x71).
- *
- * @return whether the state is active
- */
-bool cFEInput::isSelect() const
-{
-    return cInput_getState(mpInput, 113);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isNext__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's next state is active: cInput_getState(mpInput, 0x7A).
- *
- * @return whether the state is active
- */
-bool cFEInput::isNext() const
-{
-    return cInput_getState(mpInput, 122);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isPrevious__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's previous state is active: cInput_getState(mpInput, 0x7B).
- *
- * @return whether the state is active
- */
-bool cFEInput::isPrevious() const
-{
-    return cInput_getState(mpInput, 123);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isOption__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's option state is active: cInput_getState(mpInput, 0x7C).
- *
- * @return whether the state is active
- */
-bool cFEInput::isOption() const
-{
-    return cInput_getState(mpInput, 0x7c);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isMisc__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's misc state is active: cInput_getState(mpInput, 0x7D).
- *
- * @return whether the state is active
- */
-bool cFEInput::isMisc() const
-{
-    return cInput_getState(mpInput, 125);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isNextHeld__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the "next" button is held on the front-end input: cInput_getState(mpInput, 0x97).
- *
- * @return whether the state is active
- */
-bool cFEInput::isNextHeld() const
-{
-    return cInput_getState(mpInput, 151);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isPreviousHeld__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the "previous" button is held on the front-end input: cInput_getState(mpInput, 0x98).
- *
- * @return whether the state is active
- */
-bool cFEInput::isPreviousHeld() const
-{
-    return cInput_getState(mpInput, 152);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isOptionHeld__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the "option" button is held on the front-end input: cInput_getState(mpInput, 0x99).
- *
- * @return whether the state is active
- */
-bool cFEInput::isOptionHeld() const
-{
-    return cInput_getState(mpInput, 153);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isMiscHeld__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the "misc" button is held on the front-end input: cInput_getState(mpInput, 0x9A).
- *
- * @return whether the state is active
- */
-bool cFEInput::isMiscHeld() const
-{
-    return cInput_getState(mpInput, 154);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isNextReleased__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the "next" button was just released on the front-end input: cInput_getState(mpInput, 0x9B).
- *
- * @return whether the state is active
- */
-bool cFEInput::isNextReleased() const
-{
-    return cInput_getState(mpInput, 155);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isPreviousReleased__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the "previous" button was just released on the front-end input: cInput_getState(mpInput, 0x9C).
- *
- * @return whether the state is active
- */
-bool cFEInput::isPreviousReleased() const
-{
-    return cInput_getState(mpInput, 156);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isOptionReleased__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the "option" button was just released on the front-end input: cInput_getState(mpInput, 0x9D).
- *
- * @return whether the state is active
- */
-bool cFEInput::isOptionReleased() const
-{
-    return cInput_getState(mpInput, 157);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isMiscReleased__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the "misc" button was just released on the front-end input: cInput_getState(mpInput, 0x9E).
- *
- * @return whether the state is active
- */
-bool cFEInput::isMiscReleased() const
-{
-    return cInput_getState(mpInput, 158);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isUp__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's up state is active: cInput_getState(mpInput, 0x72).
- *
- * @return whether the state is active
- */
-bool cFEInput::isUp() const
-{
-    return cInput_getState(mpInput, 114);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isDown__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's down state is active: cInput_getState(mpInput, 0x73).
- *
- * @return whether the state is active
- */
-bool cFEInput::isDown() const
-{
-    return cInput_getState(mpInput, 115);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isLeft__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's left state is active: cInput_getState(mpInput, 0x74).
- *
- * @return whether the state is active
- */
-bool cFEInput::isLeft() const
-{
-    return cInput_getState(mpInput, 116);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isRight__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether right was pressed on the front-end input: cInput_getState(mpInput, 0x75), getState's index 3.
- *
- * @return whether the state is active
- */
-bool cFEInput::isRight() const
-{
-    return cInput_getState(mpInput, 117);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isUpHeld__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether up is held on the front-end input: cInput_getState(mpInput, 0x93).
- *
- * @return whether the state is active
- */
-bool cFEInput::isUpHeld() const
-{
-    return cInput_getState(mpInput, 147);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isDownHeld__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether down is held on the front-end input: cInput_getState(mpInput, 0x94).
- *
- * @return whether the state is active
- */
-bool cFEInput::isDownHeld() const
-{
-    return cInput_getState(mpInput, 148);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isLeftHeld__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether left is held on the front-end input: cInput_getState(mpInput, 0x95).
- *
- * @return whether the state is active
- */
-bool cFEInput::isLeftHeld() const
-{
-    return cInput_getState(mpInput, 149);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isRightHeld__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether right is held on the front-end input: cInput_getState(mpInput, 0x96).
- *
- * @return whether the state is active
- */
-bool cFEInput::isRightHeld() const
-{
-    return cInput_getState(mpInput, 150);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isRShift1__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's R1 state is active: cInput_getState(mpInput, 0x7E).
- *
- * @return whether the state is active
- */
-bool cFEInput::isRShift1() const
-{
-    return cInput_getState(mpInput, 0x7e);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isRShift2__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's R2 state is active: cInput_getState(mpInput, 0x7F).
- *
- * @return whether the state is active
- */
-bool cFEInput::isRShift2() const
-{
-    return cInput_getState(mpInput, 0x7f);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isLShift1__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's L1 state is active: cInput_getState(mpInput, 0x80).
- *
- * @return whether the state is active
- */
-bool cFEInput::isLShift1() const
-{
-    return cInput_getState(mpInput, 0x80);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isLShift2__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input's L2 state is active: cInput_getState(mpInput, 0x81).
- *
- * @return whether the state is active
- */
-bool cFEInput::isLShift2() const
-{
-    return cInput_getState(mpInput, 129);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isRShift1Held__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether R1 is held on the front-end input: cInput_getState(mpInput, 0x82).
- *
- * @return whether the state is active
- */
-bool cFEInput::isRShift1Held() const
-{
-    return cInput_getState(mpInput, 130);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isRShift2Held__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether R2 is held on the front-end input: cInput_getState(mpInput, 0x83).
- *
- * @return whether the state is active
- */
-bool cFEInput::isRShift2Held() const
-{
-    return cInput_getState(mpInput, 131);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isLShift1Held__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether L1 is held on the front-end input: cInput_getState(mpInput, 0x84).
- *
- * @return whether the state is active
- */
-bool cFEInput::isLShift1Held() const
-{
-    return cInput_getState(mpInput, 132);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isLShift2Held__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether L2 is held on the front-end input: cInput_getState(mpInput, 0x85).
- *
- * @return whether the state is active
- */
-bool cFEInput::isLShift2Held() const
-{
-    return cInput_getState(mpInput, 133);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isCamZoom__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the camera-zoom control is active on the front-end input: cInput_getState(mpInput, 0x90).
- *
- * @return whether the state is active
- */
-bool cFEInput::isCamZoom() const
-{
-    return cInput_getState(mpInput, 144);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isCamPan__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the camera-pan control is active on the front-end input: cInput_getState(mpInput, 0x92).
- *
- * @return whether the state is active
- */
-bool cFEInput::isCamPan() const
-{
-    return cInput_getState(mpInput, 146);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isCamRotate__FPv);
-#ifdef SKIP_ASM
-/**
- * Tells whether the camera-rotate control is active on the front-end input: cInput_getState(mpInput, 0x91).
- *
- * @return whether the state is active
- */
-bool cFEInput::isCamRotate() const
-{
-    return cInput_getState(mpInput, 145);
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_getCamZoom__FPv);
-#ifdef SKIP_ASM
-/**
- * Returns the camera-zoom control's analogue value: cInput_getValue(mpInput, 0x90).
- *
- * @return cInput_getValue's result, the control's analogue value
- */
-float cFEInput::getCamZoom() const
-{
-    return mpInput->getValue(144);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_getCamPan__FPv);
-#ifdef SKIP_ASM
-/**
- * Returns the camera-pan control's analogue value: cInput_getValue(mpInput, 0x92).
- *
- * @return cInput_getValue's result, the control's analogue value
- */
-float cFEInput::getCamPan() const
-{
-    return mpInput->getValue(146);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_getCamRotate__FPv);
-#ifdef SKIP_ASM
-/**
- * Returns the camera-rotate control's analogue value: cInput_getValue(mpInput, 0x91).
- *
- * @return cInput_getValue's result, the control's analogue value
- */
-float cFEInput::getCamRotate() const
-{
-    return mpInput->getValue(145);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_keyPressed);
-#ifdef SKIP_ASM
-/**
- * Tells whether any front-end button is down on this input's pad.
- *
- * Checks cInput_getState on the pad input (+0x18) for states 0x71..0x7D and 0x90..0x92.
- *
- * @return 1 when one of them is active, otherwise 0
- */
-bool cFEInput::keyPressed() const
-{
-    int pressed = 0;
-    if (cInput_getState(mpInput, 114) || cInput_getState(mpInput, 115) ||
-        cInput_getState(mpInput, 116) || cInput_getState(mpInput, 117) ||
-        cInput_getState(mpInput, 118) || cInput_getState(mpInput, 119) ||
-        cInput_getState(mpInput, 0x78) || cInput_getState(mpInput, 121) ||
-        cInput_getState(mpInput, 122) || cInput_getState(mpInput, 123) ||
-        cInput_getState(mpInput, 125) || cInput_getState(mpInput, 0x7C) ||
-        cInput_getState(mpInput, 144) || cInput_getState(mpInput, 146) ||
-        cInput_getState(mpInput, 145) || cInput_getState(mpInput, 113))
-        pressed = 1;
-    return pressed;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_setPadNum);
-#ifdef SKIP_ASM
-/**
- * Binds this front-end input to a controller pad.
- *
- * Stores @p idx (+0x4) and SSXApp's cInput for that pad (SSXApp +0xB0 + 4 * idx) in the input pointer (+0x18).
- *
- * @param idx  the pad number
- */
-void cFEInput::setPadNum(unsigned char idx)
-{
-    int controllerInput = (int)SSXApp->Inputs[idx];
-    mPadNum = idx;
-    mpInput = (cInput*)controllerInput;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_isActive);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front-end input has a controller that is connected.
- *
- * @return true when the controller pointer (+0x18) and its device are set
- */
-bool cFEInput::isActive()
-{
-    void* input = mpInput;
-    if (input != 0) {
-        return **(int**)input != 0;
-    }
-    return false;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cFEInput_update);
-#ifdef SKIP_ASM
-/**
- * Polls the USB keyboard for the front-end input, once per update.
- *
- * Clears the key-ready word (+0xC, On Tour mbKeyReady). When a keyboard is connected (Keyboard), zeroes the virtual
- * key (+0x10, miVKey) and the ASCII key (+0x14, miAsciiKey) and asks cUsbKeyboard_readKey(keyboard, 0, &vkey, &ascii) for a
- * key press; when it returns one, key-ready becomes 1. cFEInput_getKeyReady, cFEInput_getVKey and cFEInput_getAsciiKey
- * return the results. The last virtual of cFEInput; On Tour's PSP version is empty.
- */
-void cFEInput::update()
-{
-    mbKeyReady = 0;
-    if (Keyboard != 0) {
-        miAsciiKey = 0;
-        miVKey = 0;
-        if (Keyboard->readKey(0, &miVKey, &miAsciiKey) != 0)
-            mbKeyReady = 1;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cScreenKeyboard_cScreenKeyboard1);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" unsigned short* tAttrScreen_tAttrScreen(unsigned short* p);
-extern "C" int cList_cList(void* p);
-extern "C" int cUIThing_cUIThing(void* p, int a1, int a2);
-
-#if RETAIL_VTABLES
-/**
- * Constructs an on-screen keyboard (cScreenKeyboard) for a UI state, with its default options.
- *
- * Builds the cUIScreen part like cScreenKeyboard_cScreenKeyboard (list links, cUIScreen_vtbl, tAttrScreen_tAttrScreen
- * at +0x14, the lists at +0x18 and +0xB4, the root group cUIThing_cUIThing at +0x40 with cUIGroup_vtbl), stores @p parentState
- * at +0xD0 and the keyboard vtable cScreenKeyboard_vtbl, then sets the keyboard's fields (On Tour names): mIncludeNumbers
- * (+0xD8), mIncludeShift (+0xDC) and mIncludeSpace (+0xE0) 0, mShiftOn (+0xE4) and mFirstKey (+0xE8) 1, an empty input
- * text (+0xEC), mCursorPos (+0x16C) 0, mCurrentKey (+0x170) 10 (the "A" key) and mMaxChars (+0xD4) 45. No caller of it
- * is known (none in the C sources or the asm).
- *
- * @param parentState  the owning UI state; cScreenKeyboard_pressKey calls its virtual slot 19 after each key press
- * @return @p self
- */
-extern "C" void* cScreenKeyboard_cScreenKeyboard1(cScreenKeyboard* self, cUIState* parentState)
-{
-    self->mpNext = (cListNode*)self;
-    self->mpPrev = (cListNode*)self;
-    self->mpBuffer = 0;
-    self->mpScreenHeader = 0;
-    VPTR_OF(cListNode, self) = (void**)cUIScreen_vtbl;
-    tAttrScreen_tAttrScreen((unsigned short*)(&self->mAttrScreen));
-    cList_cList(&self->mThreads);
-    self->mpKeyframeBlock = 0;
-    self->mpObjectBlock = 0;
-    self->mppObjectList = 0;
-    cUIThing_cUIThing(&self->mRootGroup, 0, 0);
-    VPTR_OF(cListNode, &self->mRootGroup) = (void**)cUIGroup_vtbl;
-    cList_cList(&self->mRootGroup.mList);
-    self->mpState = parentState;
-    VPTR_OF(cListNode, self) = (void**)cScreenKeyboard_vtbl;
-    self->mIncludeNumbers = 0;
-    self->mIncludeShift = 0;
-    self->mIncludeSpace = 0;
-    self->mShiftOn = 1;
-    self->mFirstKey = 1;
-    self->mCurrentKey = 10;
-    self->mMaxChars = 45;
-    self->mHiScoreName[0] = 0;
-    self->mCursorPos = 0;
-    return ((char*)self);
-}
-#else
-/**
- * Constructs an on-screen keyboard for a UI state, with its default options: the cUIScreen part for @p parentState,
- * then no numbers, shift or space keys, shift on, the first key press pending, the cursor on the "A" key, an input text
- * of up to 45 characters, empty, and the cursor at its start. No caller of it is known.
- *
- * @param parentState  the owning UI state; pressKey calls its virtual slot 19 after each key press
- */
-cScreenKeyboard::cScreenKeyboard(cUIState* parentState) : cUIScreen(parentState)
-{
-    mIncludeNumbers = 0;
-    mIncludeShift = 0;
-    mIncludeSpace = 0;
-    mShiftOn = 1;
-    mFirstKey = 1;
-    mCurrentKey = kKeyFirstLetter;
-    mMaxChars = 45;
-    mHiScoreName[0] = 0;
-    mCursorPos = 0;
-}
-#endif /* RETAIL_VTABLES */
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cScreenKeyboard_setInputText);
-#ifdef SKIP_ASM
-/**
- * Sets the on-screen keyboard's input text and puts the cursor at its end.
- *
- * Copies @p text into the input buffer at +0xEC (strcpy, no length check) and stores its length in mCursorPos (+0x16C).
- * cScreenKeyboard_initScreenKeyboard calls it with "mypro1".
- *
- * @param text  the new text
- */
-void cScreenKeyboard::setInputText(const char* text)
-{
-    char* buf = mHiScoreName;
-    strcpy(buf, text);
-    mCursorPos = strlen(buf);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cScreenKeyboard_kbMoveLeft);
-#ifdef SKIP_ASM
-/**
- * Moves the on-screen keyboard's selection one key left, wrapping within the row.
- *
- * Keys are 4 rows of 10 (0-9 digits, 10-35 A-Z, 36 arrLeft, 37 arrRight, 38 spc, 39 end) in mCurrentKey (+0x170). The
- * first key of a row (0, 10, 20, 30) wraps to the last (+9); from 39 it jumps to 37 when mIncludeSpace (+0xE0) is 0,
- * skipping the space key; otherwise it steps back one. Called by the keyboard's input handler cScreenKeyboard_onInput.
- */
-void cScreenKeyboard::kbMoveLeft()
-{
-    int keyIndex = mCurrentKey;
-    if (keyIndex == 0 || keyIndex == kKeysPerRow || keyIndex == 2 * kKeysPerRow || keyIndex == 3 * kKeysPerRow) {
-        mCurrentKey += 9;
-    } else if (keyIndex == kKeyEnd && mIncludeSpace == 0) {
-        mCurrentKey = kKeyRight;
-    } else {
-        mCurrentKey -= 1;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cScreenKeyboard_kbMoveRight);
-#ifdef SKIP_ASM
-/**
- * Moves the on-screen keyboard's selection one key right, wrapping within the row.
- *
- * The last key of a row (9, 19, 29, 39) wraps to the first (-9); from 37 it jumps to 39 when mIncludeSpace (+0xE0) is
- * 0, skipping the space key; otherwise mCurrentKey (+0x170) steps forward one. Called by the keyboard's input handler
- * cScreenKeyboard_onInput.
- */
-void cScreenKeyboard::kbMoveRight()
-{
-    int keyIndex = mCurrentKey;
-    if (keyIndex == kKeysPerRow - 1 || keyIndex == 2 * kKeysPerRow - 1 || keyIndex == 3 * kKeysPerRow - 1
-        || keyIndex == kKeyEnd) {
-        mCurrentKey -= 9;
-    } else if (keyIndex == kKeyRight && mIncludeSpace == 0) {
-        mCurrentKey = kKeyEnd;
-    } else {
-        mCurrentKey += 1;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cScreenKeyboard_kbMoveUp);
-#ifdef SKIP_ASM
-/**
- * Moves the on-screen keyboard's selection one row up, wrapping from the top row to the bottom one.
- *
- * From the digit row (0-9) it goes to the bottom row (+30), or to 39 from key 8 when mIncludeSpace (+0xE0) is 0 (key 38
- * is the space). From the A-J row (10-19) with mIncludeNumbers (+0xD8) 0 it skips the hidden digit row and goes to the
- * bottom row (+20), again 39 from key 18 without space. Otherwise mCurrentKey (+0x170) goes up one row (-10). Called by
- * the keyboard's input handler cScreenKeyboard_onInput.
- */
-void cScreenKeyboard::kbMoveUp()
-{
-    int keyIndex = mCurrentKey;
-    if (keyIndex >= 0 && keyIndex < 10) {
-        if (keyIndex == kKeySpace - 3 * kKeysPerRow && mIncludeSpace == 0) {
-            mCurrentKey = kKeyEnd;
-        } else {
-            mCurrentKey += 30;
-        }
-    } else if (keyIndex >= 10 && keyIndex < 20 && mIncludeNumbers == 0) {
-        if (keyIndex == kKeySpace - 2 * kKeysPerRow && mIncludeSpace == 0) {
-            mCurrentKey = kKeyEnd;
-        } else {
-            mCurrentKey += 20;
-        }
-    } else {
-        mCurrentKey -= 10;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cScreenKeyboard_kbMoveDown);
-#ifdef SKIP_ASM
-/**
- * Moves the on-screen keyboard's selection one row down, wrapping from the bottom row to the top one.
- *
- * From the bottom row (30-39) it goes to the digit row (-30) when mIncludeNumbers (+0xD8) is set, else to the A-J row
- * (-20). From key 28 with mIncludeSpace (+0xE0) 0 it goes to 39 (skipping the space key 38). Otherwise mCurrentKey
- * (+0x170) goes down one row (+10). Called by the keyboard's input handler cScreenKeyboard_onInput.
- */
-void cScreenKeyboard::kbMoveDown()
-{
-    int keyIndex = mCurrentKey;
-    if (keyIndex >= 30 && keyIndex < 40) {
-        if (mIncludeNumbers != 0) {
-            mCurrentKey = keyIndex - 30;
-        } else {
-            mCurrentKey = keyIndex - 20;
-        }
-    } else if (keyIndex == kKeySpace - kKeysPerRow && mIncludeSpace == 0) {
-        mCurrentKey = kKeyEnd;
-    } else {
-        mCurrentKey += 10;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cScreenKeyboard_toggleShift);
-#ifdef SKIP_ASM
-/**
- * Toggles the on-screen keyboard's shift (mShiftOn, +0xE4), which cScreenKeyboard_pressKey uses to choose upper case.
- *
- * @return the new mShiftOn value
- */
-int cScreenKeyboard::toggleShift()
-{
-    int toggled = mShiftOn ^ 1;
-    mShiftOn = toggled;
-    return toggled;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cScreenKeyboard_getPasswordText);
-#ifdef SKIP_ASM
-/**
- * Returns the on-screen keyboard's input text masked as a password: one '*' per character, in the buffer at +0x12C.
- *
- * @return the masked text (+0x12C)
- */
-char* cScreenKeyboard::getPasswordText()
-{
-    int n = strlen(mHiScoreName);
-    int i;
-    for (i = 0; i < n; i++) {
-        mPasswordText[i] = '*';
-    }
-    mPasswordText[n] = 0;
-    return mPasswordText;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cScreenKeyboard_pressKey);
-#ifdef SKIP_ASM
-/**
- * Applies the on-screen keyboard's selected key (mCurrentKey) to the input text mHiScoreName, then notifies the owning
- * state.
- *
- * The digit keys write a digit and the letter keys a letter (lower case unless mShiftOn is set) at mCursorPos;
- * kKeySpace writes a space. kKeyLeft (arrLeft) moves the cursor back one and cuts the text there; kKeyRight (arrRight)
- * moves it forward one and writes a terminator at the new place. Moving forward stops below mMaxChars. Finally the
- * owner state (mpState) gets an onWidgetEvent with no widget and kONKEYBOARDEND for kKeyEnd or kONKEYBOARDKEY for any
- * other key. Called by the keyboard's input handler onInput.
- *
- * Likely bugs: the digit and space keys do not write a terminator after the new character (the letter keys do), so
- * characters cut off by arrLeft come back after typing a digit or a space; arrRight at the end of the text leaves the
- * old terminator in place, so what is typed after it is hidden.
- */
-void cScreenKeyboard::pressKey()
-{
-    int k = mCurrentKey;
-    if (k >= 0 && k < kKeyFirstLetter) {
-        mHiScoreName[mCursorPos] = mCurrentKey + '0';
-        if (mCursorPos + 1 < mMaxChars)
-            mCursorPos = mCursorPos + 1;
-    } else if (k >= kKeyFirstLetter && k < kKeyLeft) {
-        int letterBase = !mShiftOn ? 'a' : 'A';
-        mHiScoreName[mCursorPos] = letterBase + (mCurrentKey - kKeyFirstLetter);
-        if (mCursorPos + 1 < mMaxChars)
-            mCursorPos = mCursorPos + 1;
-        mHiScoreName[mCursorPos] = 0;
-    } else if (k == kKeyLeft) {
-        if (mCursorPos > 0)
-            mCursorPos = mCursorPos - 1;
-        mHiScoreName[mCursorPos] = 0;
-    } else if (k == kKeyRight) {
-        if (mCursorPos + 1 < mMaxChars)
-            mCursorPos = mCursorPos + 1;
-        mHiScoreName[mCursorPos] = 0;
-    } else if (k == kKeySpace) {
-        mHiScoreName[mCursorPos] = ' ';
-        if (mCursorPos + 1 < mMaxChars)
-            mCursorPos = mCursorPos + 1;
-    }
-    if (mCurrentKey == kKeyEnd)
-        mpState->onWidgetEvent(0, cUIState::kONKEYBOARDEND);
-    else
-        mpState->onWidgetEvent(0, cUIState::kONKEYBOARDKEY);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cScreenKeyboard_getKeyObjName);
-#ifdef SKIP_ASM
-struct sStr10 { char c[10]; };
-extern sStr10 str_keyboard;
-
-/**
- * Builds the UI object name of a keyboard key: "keyboard_" plus the key's label.
- *
- * Starts @p dst with "keyboard_" (str_keyboard) and appends the digit for 0-9, the upper-case letter for 10-35, or
- * "arrLeft", "arrRight", "spc" or "end" for 36..39; other values leave just the prefix.
- * cScreenKeyboard_initScreenKeyboard uses it to find the key objects.
- *
- * @param keyIndex  key index (0-39)
- * @param dst  output buffer (at least 18 bytes)
- */
-void cScreenKeyboard::getKeyObjName(int keyIndex, char* dst)
-{
-    char buf[2];
-    *(sStr10*)dst = str_keyboard;
-    if (keyIndex < 10) {
-        buf[0] = keyIndex + '0';
-        buf[1] = 0;
-        strcat(dst, buf);
-    } else if (keyIndex < 36) {
-        buf[0] = keyIndex + 'A' - 10;
-        buf[1] = 0;
-        strcat(dst, buf);
-    } else if (keyIndex == kKeyLeft) {
-        strcat(dst, "arrLeft");
-    } else if (keyIndex == kKeyRight) {
-        strcat(dst, "arrRight");
-    } else if (keyIndex == kKeySpace) {
-        strcat(dst, "spc");
-    } else if (keyIndex == kKeyEnd) {
-        strcat(dst, "end");
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/debugfe", cScreenKeyboard_getCursorObjName);
-#ifdef SKIP_ASM
-struct sStr8 { char c[8]; };
-extern char str_cursor[];
-
-/**
- * Builds the UI object name of a keyboard key's cursor: "cursor_" plus the key's label.
- *
- * Starts @p dst with "cursor_" (str_cursor) and appends the digit for 0-9, the upper-case letter for 10-35, or
- * "arrLeft", "arrRight", "spc" or "end" for 36..39. The keyboard's input handler cScreenKeyboard_onInput uses it to hide the old
- * cursor and show the new one; cScreenKeyboard_initScreenKeyboard to hide every cursor but the one on "A".
- *
- * @param keyIndex  key index (0-39)
- * @param dst  output buffer (at least 16 bytes)
- */
-void cScreenKeyboard::getCursorObjName(int keyIndex, char* dst)
-{
-    char buf[2];
-    *(sStr8*)dst = *(sStr8*)str_cursor;
-    if (keyIndex < 10) {
-        buf[0] = keyIndex + '0';
-        buf[1] = 0;
-        strcat(dst, buf);
-    } else if (keyIndex < 36) {
-        buf[0] = keyIndex + 'A' - 10;
-        buf[1] = 0;
-        strcat(dst, buf);
-    } else if (keyIndex == kKeyLeft) {
-        strcat(dst, "arrLeft");
-    } else if (keyIndex == kKeyRight) {
-        strcat(dst, "arrRight");
-    } else if (keyIndex == kKeySpace) {
-        strcat(dst, "spc");
-    } else if (keyIndex == kKeyEnd) {
-        strcat(dst, "end");
-    }
-}
-#endif
-

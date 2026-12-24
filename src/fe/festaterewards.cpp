@@ -1,42 +1,418 @@
-#include "vtable.h"
 #include "common.h"
-#include "be/beinterface.h"
 #include "ui/uimenu.h"
+#include "ui/uithing.h"
+#include "ui/uigroup.h"
+#include "ui/uipair.h"
+#include "ui/uitext.h"
+#include "ui/uivector.h"
+#include "util/locale.h"
+#include "bx/math3d.h"
+#include "ui/uiinput.h"
+#include "ui/uistate.h"
+#include "ui/uiengine.h"
+#include "ui/uiscreen.h"
+#include "fe/uistatebuypopup.h"
+#include "fe/festatenethelppopup.h"
+#include "fe/keyboardpopup.h"
+#include "fe/screenpopup.h"
+#include "main/ssxapp.h"
+#include "be/be.h"
+#include "be/beintoption.h"
+#include "fe/fecustom.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "fe/festatecharequip.h"
+#include "fe/festatenet.h"
+#include "fe/festaterewards.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "main/all_in_one_main.h"
+#include "seg/libgcc.h"
+#include "util/bxps2memcard.h"
+#include "placementnew.h"
+#include "be/beintplayer.h"
+#include "be/beintnewrace.h"
+#include "be/beintreward.h"
+#include "be/beintecon.h"
+#include "be/beintmission.h"
+#include "be/belibrary.h"
 #include "ealib/shape.h"
 #include "be/berewarddb.h"
 #include "sound/ssxaudio.h"
 #include "fe/fereal.h"
-#include "fe/uistatebuypopup.h"
-#include "ui/uithing.h"
-#include "ui/uitext.h"
 #include "fe/festatevideoplayer.h"
 #include "ui/uiicon.h"
-#include "ui/uiinput.h"
-#include "ui/uistate.h"
-#include "ui/uiengine.h"
 #include "fe/festatepreviewreward.h"
-#include "fe/festaterewards.h"
 #include "render/ps2graphicsman.h"
-#include "main/ssxapp.h"
-#include "ui/uiscreen.h"
-#include "util/locale.h"
-#include "fe/buypopupinfo.h"
-#include "be/be.h"
-#include "be/beintecon.h"
-#include "be/beintplayer.h"
-#include "be/beintreward.h"
 #include "fe/feboltfilemanager.h"
-#include "fe/fecustom.h"
-#include "bx/bxutil.h"
-#include "bx/memnew.h"
-#include "fe/festatecharequip.h"
-#include "fe/ovstate.h"
-#include "libc.h"
-#include "main/all_in_one_main.h"
 #include "sound/audiointerface.h"
 #include "movie/movieplayer.h"
+#include "fe/festatetrophyroom.h"
+#include "fe/festatepeakroom.h"
+#include "fe/festatemountainroom.h"
+#include "be/beintstat.h"
+#include "movie/mcoverlaymanager.h"
+#include "fe/festatelogin.h"
+#include "fe/festaterelogin.h"
+#include "fe/fememcard.h"
+#include "fe/festaterewardsroom.h"
+#include "online/onlineevent.h"
+#include "be/beintnetwork.h"
+#include "main/game.h"
+#include "fe/festateoptionssound.h"
+#include "replay/replay.h"
+#include "fe/festatenetconfig.h"
+#include "fe/festateonlinemainmenu.h"
 
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
+//100%
+INCLUDE_ASM("fe/festaterewards", countPeakEvents);
+#ifdef SKIP_ASM
+struct sPopupSlot_E6F0 {
+    signed char id;
+    signed char pad;
+};
+
+extern sPopupSlot_E6F0 gMedalsInfo[][4][5];
+
+/**
+ * Counts the events listed for one peak of one mountain in the event table gMedalsInfo.
+ *
+ * Looks at the five entries gMedalsInfo[@p mountain][@p peak][0..4] and counts them up to the first whose first byte (the event's
+ * track/kind selector) is negative. Used by the trophy room (cFEStateTrophyRoom_onWidgetCreate) and the lodge
+ * (cFEStatePeakRoom_updateMedalsList) to size their event rows.
+ *
+ * @param mountain  the mountain (0..2)
+ * @param peak  the peak (0..3)
+ * @return the number of events before the first terminator (0..5)
+ */
+extern "C" int countPeakEvents(int mountain, int peak)
+{
+    int n = 0;
+    for (int i = 0; i < 5; i++) {
+        if (gMedalsInfo[mountain][peak][i].id >= 0) {
+            n++;
+        } else {
+            break;
+        }
+    }
+    return n;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", setChallengeName);
+#ifdef SKIP_ASM
+struct cUIText;
+// PORT: sprintf1 is a varargs formatter (dst, fmt, ...)
+extern "C" void sprintf1_CE758(void* dst, void* fmt, ...) __asm__("sprintf1");
+
+struct sReq_CE758
+{
+    signed char type;
+    signed char track;
+};
+extern sReq_CE758 gMedalsInfo_CE758[][4][5] __asm__("gMedalsInfo");
+
+extern char str_Happiness_pct_s[];
+extern char str_Ruthless_pct_s[];
+extern char str_Throne_pct_s[];
+extern char str_Happiness_Jam[];
+extern char str_Ruthless_Jam[];
+extern char str_Throne_Jam[];
+
+static inline unsigned short* Loc_CE758(char* key)
+{
+    cFELocale* obj = SSXApp->FELocale;
+    return obj->getStringByHash(GetHashValue32(key));
+}
+
+/**
+ * Sets a text widget to the name of one entry of a peak's challenge table (gMedalsInfo).
+ *
+ * Kind 3 gives "kT_OVRCMNEarnings"; kind 2 gives "kT_OVRCMNCollectibles" for entry 0 and
+ * "kT_TITLEBigChallenges" otherwise. Other kinds look up the entry's type: 4 is the peak's
+ * "Happiness/Ruthless/Throne %s" with the localised "kT_cmnRaceCaps", 5 the peak's "... Jam", 6 to 11 the peak
+ * race and jam event names ("kT_EventPk1Race" and so on), and any other type the name of the entry's location.
+ *
+ * @param text  the text widget to set
+ * @param peak  the peak, 0 to 2
+ * @param kind  the table group, 0 to 3
+ * @param idx   the entry within the group, 0 to 4
+ */
+extern "C" void setChallengeName(cUIText* text, int peak, int kind, int idx)
+{
+    if (kind == kTROPHY_EARNINGS) {
+        text->setUnicodeStringByID(GetHashValue32("kT_OVRCMNEarnings"));
+        return;
+    }
+    if (kind == kTROPHY_EXPLORE) {
+        if (idx == 0) {
+            text->setUnicodeStringByID(GetHashValue32("kT_OVRCMNCollectibles"));
+        } else {
+            text->setUnicodeStringByID(GetHashValue32("kT_TITLEBigChallenges"));
+        }
+        return;
+    }
+    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    int type = gMedalsInfo_CE758[peak][kind][idx].type;
+    int track = gMedalsInfo_CE758[peak][kind][idx].track;
+    if (type == kGAMEEVENT_RIVALTIME) {
+        unsigned short buf[200];
+        unsigned short fmt[32];
+        if (peak == kPEAK_1) {
+            strcpy3(fmt, str_Happiness_pct_s);
+        } else if (peak == kPEAK_2) {
+            strcpy3(fmt, str_Ruthless_pct_s);
+        } else if (peak == kPEAK_3) {
+            strcpy3(fmt, str_Throne_pct_s);
+        }
+        sprintf1_CE758(buf, fmt, Loc_CE758("kT_cmnRaceCaps"));
+        text->setUnicodeString(buf);
+    } else if (type == kGAMEEVENT_RIVALPOINTS) {
+        if (peak == kPEAK_1) {
+            text->setAsciiString(str_Happiness_Jam);
+        } else if (peak == kPEAK_2) {
+            text->setAsciiString(str_Ruthless_Jam);
+        } else if (peak == kPEAK_3) {
+            text->setAsciiString(str_Throne_Jam);
+        }
+    } else if (type == kGAMEEVENT_TIME_PEAK1) {
+        text->setUnicodeStringByID(GetHashValue32("kT_EventPk1Race"));
+    } else if (type == kGAMEEVENT_TIME_PEAK2) {
+        text->setUnicodeStringByID(GetHashValue32("kT_EventPk2Race"));
+    } else if (type == kGAMEEVENT_TIME_PEAK3) {
+        text->setUnicodeStringByID(GetHashValue32("kT_EventAllPeakRace"));
+    } else if (type == kGAMEEVENT_POINTS_PEAK1) {
+        text->setUnicodeStringByID(GetHashValue32("kT_EventPk1Jam"));
+    } else if (type == kGAMEEVENT_POINTS_PEAK2) {
+        text->setUnicodeStringByID(GetHashValue32("kT_EventPk2Jam"));
+    } else if (type == kGAMEEVENT_POINTS_PEAK3) {
+        text->setUnicodeStringByID(GetHashValue32("kT_EventAllPeakJam"));
+    } else {
+        text->setAsciiString((const char*)iface->getLocationName(track));
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", setChallengeStats);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+extern "C" void sprintf2(void* buf, const char* fmt, ...);
+// PORT: SN soft-float float->double helper called by name
+
+static inline unsigned int udiv_CE758(unsigned int a, unsigned int b)
+{
+    return a / b;
+}
+
+static inline unsigned int umod_CE758(unsigned int a, unsigned int b)
+{
+    return a % b;
+}
+
+/**
+ * Sets a trophy-room text to one challenge statistic of a rider: best time, best score, collectibles,
+ * missions or money.
+ *
+ * Kinds: 0 best time (minutes:seconds) and 1 best score for the peak's challenge @p idx, 2 collectibles found
+ * (@p idx 0) or missions completed, 3 total money earned.
+ *
+ * @param text  the text widget to set
+ * @param profileIndex  the profile index (On Tour iProfileIndex)
+ * @param characterID  the character (On Tour eBECharacters iCharacterID)
+ * @param peak  the peak (On Tour eBEPeakID)
+ * @param kind  which statistic (above)
+ * @param idx  the challenge index, or 0 for collectibles and anything else for missions
+ */
+extern "C" void setChallengeStats(cUIText* text, int profileIndex, int characterID, int peak, int kind, int idx)
+{
+    unsigned short buf[100];
+    char num[200];
+    cBERewardInterface* reward = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    if (kind == 3) {
+        int money = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getTotalMoneyEarned(profileIndex, characterID);
+        unsigned short* fmt = Loc_CE758("kT_CMNYouEarnedNum");
+        sprintf2(num, "%S", getDollarString(money));
+        if (fmt != 0) {
+            sprintf1_CE758(buf, fmt, num);
+            text->setUnicodeString(buf);
+        }
+    } else if (kind == 2) {
+        cBEMissionInterface* iface = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
+        if (idx == 0) {
+            int total = iface->getTotalCollectForPeak(peak);
+            int current = iface->getCurrentCollectForPeak1(profileIndex, characterID, peak);
+            unsigned short* fmt = Loc_CE758("kT_CMNColllectNum");
+            if (fmt != 0) {
+                sprintf1_CE758(buf, fmt, current, total);
+                text->setUnicodeString(buf);
+            }
+        } else {
+            int total = iface->getNumberMissionsOnPeak(peak);
+            int current = iface->getNumberCompletedMissionsOnPeakByChar(profileIndex, characterID, peak);
+            unsigned short* fmt = Loc_CE758("kT_CMNChalCompNum");
+            if (fmt != 0) {
+                sprintf1_CE758(buf, fmt, current, total);
+                text->setUnicodeString(buf);
+            }
+        }
+    } else if (kind == 0) {
+        int track = gMedalsInfo_CE758[peak][kind][idx].track;
+        int type = gMedalsInfo_CE758[peak][kind][idx].type;
+        unsigned int time = reward->getTrackHighScore(profileIndex, characterID, type, track);
+        unsigned int min = udiv_CE758(time, 60);
+        unsigned int sec = umod_CE758(time, 60);
+        sprintf(num, "%02.0f:%02.0f", fptodp((float)(int)min), fptodp((float)(int)sec));
+        unsigned short* fmt = Loc_CE758("kT_OVRCMNYourBestTime");
+        if (fmt != 0) {
+            sprintf1_CE758(buf, fmt, num);
+            text->setUnicodeString(buf);
+        }
+    } else if (kind == 1) {
+        int track = gMedalsInfo_CE758[peak][kind][idx].track;
+        int type = gMedalsInfo_CE758[peak][kind][idx].type;
+        int current = reward->getTrackHighScore(profileIndex, characterID, type, track);
+        unsigned short* fmt = Loc_CE758("kT_OVRCMNYourBestScore");
+        if (fmt != 0) {
+            sprintf1_CE758(buf, fmt, current);
+            text->setUnicodeString(buf);
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", getChallengeMedal);
+#ifdef SKIP_ASM
+struct sReq_ED90
+{
+    signed char track;
+    signed char kind;
+};
+extern sReq_ED90 gMedalsInfo_ED90[][4][5] __asm__("gMedalsInfo");
+
+/**
+ * Returns the medal a profile's character has earned in one challenge of a peak's trophy list.
+ *
+ * Asks reward interface 13 (cBE_getInterface): trophy type 2 gives the collectibles medal for entry 0
+ * (cBERewardInterface_getCollectiblesMedal) and the big-challenges medal otherwise
+ * (cBERewardInterface_getBigChallengesMedal); type 3 gives the earnings medal (cBERewardInterface_getEarningsMedal);
+ * types 0 and 1 look up the entry in gMedalsInfo[peak][type][entry] and return cBERewardInterface_getTrackMedal for its
+ * track and kind. cFEStateTrophyRoom_updateBigArt, cFEStatePeakRoom_updateMedalsList and
+ * cFEStateMountainRoom_updateMarkers read it.
+ *
+ * @param profileIndex  profile (user) index
+ * @param charId  character id
+ * @param peakNum  peak number
+ * @param trophyType  trophy type (0, 1 track challenges; 2 collectibles / big challenges; 3 earnings)
+ * @param challengeIndex  challenge index within the trophy type
+ * @return the medal
+ */
+extern "C" int getChallengeMedal(int profileIndex, int charId, int peakNum, int trophyType, int challengeIndex)
+{
+    cBERewardInterface* rewardIface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    if (trophyType == 2)
+    {
+        if (challengeIndex == 0)
+        {
+            return rewardIface->getCollectiblesMedal(profileIndex, charId, peakNum);
+        }
+        return rewardIface->getBigChallengesMedal(profileIndex, charId, peakNum);
+    }
+    int medal;
+    if (trophyType != 3)
+    {
+        int kind = gMedalsInfo_ED90[peakNum][trophyType][challengeIndex].kind;
+        int track = gMedalsInfo_ED90[peakNum][trophyType][challengeIndex].track;
+        medal = rewardIface->getTrackMedal(profileIndex, charId, track, kind);
+    }
+    else
+    {
+        medal = rewardIface->getEarningsMedal(profileIndex, charId, peakNum);
+    }
+    return medal;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_cFEStateRewardGalleryBase);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+/**
+ * Constructs the reward gallery base state for a player.
+ *
+ * Runs cUIState_cUIState, sets mHashName to 47 and installs cFEStateRewardGalleryBase_vtbl; stores mUserNum and its
+ * controller mask (cFECustom_getPlayerCtrlMask) in mCtrlBits, mRewardType = @p rewardType, 4 rows by 8 columns
+ * (mMaxRewardRows, mMaxRewardColumns) and mIconsFileIndex = -2, and clears the loading state, counts, highlighter
+ * offsets, menu and text pointers and the 4 x 8 icon and icon-back tables. mCharID comes from new-player interface 1
+ * (cBENewPlayerInterface_getPlayerCharID). With @p inStore set (opened in a store) mStoreNum follows the player's last
+ * hub (cBENewPlayerInterface_getLastHub: 17-18 -> 1, 19-20 -> 2, 21 -> 3, else 1); otherwise it is -1. Then it calls
+ * the interface's virtual slot 2 and reads mMoney from economy interface 11 (cBEEconInterface_getMoney). The poster,
+ * trading card, concept art, video, toy and cheat character galleries call it as their base constructor.
+ *
+ * @param engine      the UI engine
+ * @param player      user number
+ * @param inStore     non-zero when the gallery is opened from a store (lodge)
+ * @param rewardType  reward type (3-8 from the subclasses)
+ */
+cFEStateRewardGalleryBase::cFEStateRewardGalleryBase(cUIEngine* engine, signed char player, int inStore, int rewardType)
+    : cFEState(engine)
+{
+    int i;
+    int j;
+    mHashName = 47;
+    mUserNum = player;
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(player);
+    mRewardType = rewardType;
+    mMaxRewardRows = 4;
+    mMaxRewardColumns = 8;
+    mIconsFileIndex = -2;
+    mLoadingState = 0;
+    mFirstVisibleRow = 0;
+    mpMenu = 0;
+    mpHilighter = 0;
+    mHorizHilighterOffset = 0;
+    mVertHilighterOffset = 0;
+    mpSelected = 0;
+    mpHelpText = 0;
+    mpPageNumberText = 0;
+    mpRewardNameText = 0;
+    mpRewardCostText = 0;
+    mpAvailableCashText = 0;
+    mpNumRewards = 0;
+    mpTotalRewards = 0;
+    mpArrowUp = 0;
+    mpArrowDown = 0;
+    mNumTotalRewards = 0;
+    mNumUnlockedRewards = 0;
+    mNumIcons = 0;
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 8; j++) {
+            mpIcons[i][j] = 0;
+            mpIconBacks[i][j] = 0;
+        }
+    }
+    cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    mCharID = iface->getPlayerCharID(mUserNum);
+    if (inStore != 0) {
+        switch (iface->getLastHub(cBELibrary_getRiderIndex(mUserNum))) {
+        case kLOCATION_HUB_A: mStoreNum = 1; break;
+        case kLOCATION_HUB_B: mStoreNum = 1; break;
+        case kLOCATION_HUB_C: mStoreNum = 2; break;
+        case kLOCATION_HUB_D: mStoreNum = 2; break;
+        case kLOCATION_HUB_E: mStoreNum = 3; break;
+        default: mStoreNum = 1; break;
+        }
+    } else {
+        mStoreNum = -1;
+    }
+    iface->discard();
+    mMoney = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(mUserNum, mCharID);
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onCreateScreen);
@@ -2405,3 +2781,1586 @@ void cFEStateVideoPlayer::Stop()
 }
 #endif
 
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateMountainRoom_cFEStateMountainRoom);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+
+
+
+
+extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
+
+
+
+/**
+ * Constructs the lodge's mountain (trophy) room state for a player and starts loading the character's peak
+ * pass.
+ *
+ * Records the player's character, the highest unlocked peak (+0xB4), the rider's level (+0xB8) and that
+ * peak's pass
+ * item (+0xC0), loads the "dot_loc arrow" and "dot_visit arrow" textures, then starts the pass image load
+ * (cFEStateMountainRoom_loadPeakPass).
+ *
+ * @param ui  the UI engine (On Tour cUIEngine* pEngine)
+ * @param idx  the player number (On Tour userNum)
+ */
+cFEStateMountainRoom::cFEStateMountainRoom(cUIEngine* ui, signed char idx) : cFEState(ui)
+{
+    signed char pl = idx;
+    mHashName = 43;
+    cFEStateMountainRoom* room = this;
+    room->mUserNum = pl;
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(pl);
+    room->mpPassGroup = 0;
+    room->mpPassIcon = 0;
+    room->mpHelpText = 0;
+    for (int i = 4; i >= 0; i--) {
+        room->mpRaceMarkers[i] = 0;
+    }
+    cUIIcon** row1 = room->mpRaceBackCountryMarkers;
+    cUIIcon** row2 = room->mpFreestyleBackCountryMarkers;
+    cUIIcon** row3 = room->mpSuperPipeMarkers;
+    cUIIcon** row4 = room->mpBigAirMarkers;
+    for (int i = 2; i >= 0; i--) {
+        room->mpSlopeStyleMarkers[i] = 0;
+    }
+    for (int i = 2; i >= 0; i--) {
+        row1[i] = 0;
+    }
+    for (int i = 2; i >= 0; i--) {
+        row2[i] = 0;
+    }
+    for (int i = 2; i >= 0; i--) {
+        row3[i] = 0;
+    }
+    for (int i = 2; i >= 0; i--) {
+        row4[i] = 0;
+    }
+    room->mpDoneElem = 0;
+    room->mpNotDoneElem = 0;
+    cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    room->mCharID = iface->getPlayerCharID(room->mUserNum);
+    for (int i = 0; i < 3; i++) {
+        if (iface->isPeakLocked(room->mUserNum, room->mCharID, i) == 0) {
+            room->mPeakNum = i;
+        }
+    }
+    cBEStatInterface* iface3 = (cBEStatInterface*)cBE::getBE()->getInterface(3);
+    room->mLevel = iface3->getStatLevel(cBELibrary_getRiderIndex(room->mUserNum));
+    cBERewardInterface* iface13 = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    char* item = iface13->getPeakPass(room->mPeakNum, room->mCharID);
+    room->mTextureFileIndex = -1;
+    room->mFrontTextureID = -1;
+    room->mpPeakPassInfo = (tPeakPassInfo*)item;
+    (*(int*)&room->mpNotDoneElem) = cUITextureBank_getElementByHashname((char*)&ui->mTextureBank,
+                                                                        GetHashValue32("dot_loc arrow"));
+    (*(int*)&room->mpDoneElem) = cUITextureBank_getElementByHashname((char*)&ui->mTextureBank,
+                                                                     GetHashValue32("dot_visit arrow"));
+    loadPeakPass();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", _$_20cFEStateMountainRoom);
+#ifdef SKIP_ASM
+/**
+ * Destroys the mountain room: releases a pending pass-image load and frees the pass texture; its cFEState and cUIState
+ * parts do the rest and free it when asked.
+ */
+cFEStateMountainRoom::~cFEStateMountainRoom()
+{
+    int slot = mTextureFileIndex;
+    if (slot >= 0) {
+        ((cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager)->releaseFile(mCharID, slot);
+        mTextureFileIndex = -1;
+    }
+    int id = mFrontTextureID;
+    if (id >= 0) {
+        cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+        ps2GraphicsMan->RemoveTexture(id);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateMountainRoom_onCreateScreen);
+#ifdef SKIP_ASM
+struct cUIText;
+
+/**
+ * Creates the mountain room screen ("125mountainroom"), labels the peak numbers 1-3, and calls
+ * cSSXAudio_SetFrontEndMusicMode(.., 7) on the audio system.
+ */
+void cFEStateMountainRoom::onCreateScreen()
+{
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("125mountainroom"), 0);
+    mpScreen = screen;
+    if (screen != 0) {
+        screen->playFrame(0, 0);
+    }
+    cUIText* textObj1 = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Numb 1"));
+    if (textObj1 != 0) {
+        textObj1->setAsciiString("1");
+    }
+    cUIText* textObj2 = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Numb 2"));
+    if (textObj2 != 0) {
+        textObj2->setAsciiString("2");
+    }
+    cUIText* textObj3 = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Numb 3"));
+    if (textObj3 != 0) {
+        textObj3->setAsciiString("3");
+    }
+    cAudioInterface_bxAudio()->SetFrontEndMusicMode(7);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateMountainRoom_onGainFocus);
+#ifdef SKIP_ASM
+// cFEState's focus handler, though cFEStateMountainRoom is declared as a plain cUIState
+extern "C" void cFEStateMountainRoom_updateMarkers(cFEStateMountainRoom* self);
+
+/**
+ * Refreshes the mountain room's event widgets, then gives the state focus.
+ *
+ * cFEStateMountainRoom_updateMarkers() shows one widget per event of the first two peaks on each of the three mountains, coloured by
+ * the event's state for the room's player and character; cFEState_onGainFocus() is the base focus handling.
+ *
+ * @param pPrevState  the state that had focus before (On Tour: pPrevState), passed on to cFEState_onGainFocus()
+ */
+void cFEStateMountainRoom::onGainFocus(cUIState* pPrevState)
+{
+    updateMarkers();
+    cFEState::onGainFocus(pPrevState);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateMountainRoom_onWidgetCreate);
+#ifdef SKIP_ASM
+struct cUIText;
+// The array-initializer clear (memset) is a void libcall here.
+extern "C" void memset_2(void* dst, int c, int n) __asm__("memset");
+
+struct sName5_2AD0 { char c[5]; };
+extern sName5_2AD0 str_nm1w_b[];
+
+// Stores a widget the screen creates into its member and hides it (cUIThing::setVisible, slot 9).
+template <class T> static inline void bindHidden(T*& member, cUIThing* pWidget)
+{
+    member = (T*)pWidget;
+    pWidget->setVisible(0);
+}
+
+/**
+ * Binds the mountain room's widgets by name as the screen creates them.
+ *
+ * Sets the title (kT_TITLETrophyRoom), stores the peak-pass group, its front and the help text, the event
+ * markers
+ * ("mrk_race_0" and the others), sets the level-number icon ("nm<level>w") and numbers the peak-pass and peak
+ * entries
+ * 0-3.
+ *
+ * @param pWidget  the widget being created
+ */
+void cFEStateMountainRoom::onWidgetCreate(cUIThing* pWidget)
+{
+    int widgetHash = pWidget->mHashName;
+    if (widgetHash == GetHashValue32("screentitle")) {
+        ((cUIText*)pWidget)->setUnicodeStringByID(GetHashValue32("kT_TITLETrophyRoom"));
+        return;
+    }
+    if (widgetHash == GetHashValue32("Group peak pass")) {
+        bindHidden(mpPassGroup, pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("Front")) {
+        bindHidden(mpPassFrontGroup, pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("peak pass")) {
+        mpPassIcon = (cUIIcon*)pWidget;
+        return;
+    }
+    if (widgetHash == GetHashValue32("level numb back") || widgetHash == GetHashValue32("level numb front")) {
+        char buf[20];
+        *(sName5_2AD0*)buf = str_nm1w_b[0];
+        memset_2(buf + 5, 0, 15);
+        cUIEngine* eng = mpEngine;
+        buf[2] = *(unsigned char*)&mLevel + '0';
+        int hash = GetHashValue32(buf);
+        const cTextureElement* elem = eng->mTextureBank.getElementByHashname(hash);
+        cUIIcon* icon = (cUIIcon*)pWidget;
+        icon->mTextureID = -1;
+        icon->mpTextureElem = elem;
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_race_0")) {
+        bindHidden(mpRaceMarkers[0], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_race_1")) {
+        bindHidden(mpRaceMarkers[1], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_race_2")) {
+        bindHidden(mpRaceMarkers[2], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_race_3")) {
+        bindHidden(mpRaceMarkers[3], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_race_4")) {
+        bindHidden(mpRaceMarkers[4], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_slopestyle_0")) {
+        bindHidden(mpSlopeStyleMarkers[0], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_slopestyle_1")) {
+        bindHidden(mpSlopeStyleMarkers[1], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_slopestyle_2")) {
+        bindHidden(mpSlopeStyleMarkers[2], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_superpipe_0")) {
+        bindHidden(mpSuperPipeMarkers[0], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_superpipe_1")) {
+        bindHidden(mpSuperPipeMarkers[1], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_superpipe_2")) {
+        bindHidden(mpSuperPipeMarkers[2], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_racebackcountry_0")) {
+        bindHidden(mpRaceBackCountryMarkers[0], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_racebackcountry_1")) {
+        bindHidden(mpRaceBackCountryMarkers[1], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_racebackcountry_2")) {
+        bindHidden(mpRaceBackCountryMarkers[2], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_freestylebackcountry_0")) {
+        bindHidden(mpFreestyleBackCountryMarkers[0], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_freestylebackcountry_1")) {
+        bindHidden(mpFreestyleBackCountryMarkers[1], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_freestylebackcountry_2")) {
+        bindHidden(mpFreestyleBackCountryMarkers[2], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_bigair_0")) {
+        bindHidden(mpBigAirMarkers[0], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_bigair_1")) {
+        bindHidden(mpBigAirMarkers[1], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("mrk_bigair_2")) {
+        bindHidden(mpBigAirMarkers[2], pWidget);
+        return;
+    }
+    if (widgetHash == GetHashValue32("Peak pass text")) {
+        pWidget->setMiscData(0);
+        return;
+    }
+    if (widgetHash == GetHashValue32("peak1")) {
+        pWidget->setMiscData(1);
+        return;
+    }
+    if (widgetHash == GetHashValue32("peak2")) {
+        pWidget->setMiscData(2);
+        return;
+    }
+    if (widgetHash == GetHashValue32("peak3")) {
+        pWidget->setMiscData(3);
+        return;
+    }
+    if (widgetHash == GetHashValue32("helptext")) {
+        bindHidden(mpHelpText, pWidget);
+        return;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateMountainRoom_onInputBegin);
+#ifdef SKIP_ASM
+static inline int IsShown1D2EA0(char* self)
+{
+    char* w = *(char**)(self + 0x48);
+    return w != 0 && ((*(int*)(w + 0x14) >> 6) & 1);
+}
+
+/**
+ * Closes the peak-pass view when the input passes its vtable slot-6 test: plays UI sound 3 and hides the pass
+ * group.
+ *
+ * @param widget  the input (On Tour cUIInput* pInput)
+ * @return true when the peak pass was shown and is closed
+ */
+// Lodge menu: when the detail panel is shown and the widget accepts, plays the select sound and closes the panel.
+bool cFEStateMountainRoom::onInputBegin(cUIInput* widget)
+{
+    if (IsShown1D2EA0(((char*)this))) {
+    if (widget->isPrevious()) {
+        cUISoundInterface* snd = mpEngine->mpSound;
+        if (snd == 0) {
+            snd = &gUISoundNull;
+        }
+        snd->playSound(3);
+        cUIGroup* w = mpPassGroup;
+        w->setVisible(0);
+    }
+    return true;
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateMountainRoom_onWidgetMenu);
+#ifdef SKIP_ASM
+/**
+ * Swallows menu events 8 and 9 in the mountain room.
+ *
+ * @param menu  the menu (On Tour cUIMenu* pMenu), unused
+ * @param key  menu event number (On Tour Event)
+ * @return 0x100 for events 8 and 9, otherwise 0x101
+ */
+// Key filter: keys 8 and 9 return 0x100, every other key 0x101.
+int cFEStateMountainRoom::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
+{
+    int result = 257;
+    if (key < 10) {
+        if (key < 8) {
+            result = 257;
+        } else {
+            return 0x100;
+        }
+    }
+    return result;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateMountainRoom_onWidgetEvent);
+#ifdef SKIP_ASM
+struct cUIText;
+
+
+/**
+ * Handles the mountain room menu: entry 0 shows the peak pass, entries 1-3 open that peak's trophy room.
+ *
+ * kONNEXT (select) opens the entry; kONPREV pushes the state the engine's custom interface gives for the entry
+ * (getPrevState), if any; kONGAINFOCUS (highlight) shows the entry's help: view pass, view trophies, or peak 2/3
+ * locked.
+ *
+ * @param w  the menu entry (its index at +0x18), or 0
+ * @param msg  widget event number (On Tour Event)
+ */
+// Widget events of the mountain-room menu: opens sub-screens and updates the description text.
+void cFEStateMountainRoom::onWidgetEvent(cUIThing* w, unsigned int msg)
+{
+    if (((char*)w) == 0) {
+        return;
+    }
+    switch (msg) {
+    case cUIState::kONNEXT: {
+        int idx = w->mMiscData;
+        if (idx == 0) {
+            showPassFront();
+            break;
+        }
+        cUICustomInterface* custom = mpEngine->mpCustom;
+        cUIState* nextState = custom->getNextState(this, idx - 1);
+        mpEngine->mStateStack.push(nextState);
+        break;
+    }
+    case cUIState::kONPREV: {
+        cUICustomInterface* custom = mpEngine->mpCustom;
+        cUIState* nextState = custom->getPrevState(this, w->mMiscData);
+        if (nextState == 0) {
+            break;
+        }
+        mpEngine->mStateStack.push(nextState);
+        break;
+    }
+    case cUIState::kONGAINFOCUS: {
+        if (mpHelpText == 0) {
+            break;
+        }
+        int stringId = 0;
+        switch (w->mMiscData) {
+        case 0:
+            stringId = GetHashValue32("kT_HELPViewPass");
+            break;
+        case 1:
+            stringId = GetHashValue32("kT_HELPViewTrophies");
+            break;
+        case 2:
+            if (mPeakNum > 0) {
+                stringId = GetHashValue32("kT_HELPViewTrophies");
+            } else {
+                stringId = GetHashValue32("kT_MAPHELPLockedPeak2");
+            }
+            break;
+        case 3:
+            if (mPeakNum >= 2) {
+                stringId = GetHashValue32("kT_HELPViewTrophies");
+            } else {
+                stringId = GetHashValue32("kT_MAPHELPLockedPeak3");
+            }
+            break;
+        }
+        cUIText* helpText = mpHelpText;
+        helpText->setVisible(1);
+        mpHelpText->setUnicodeStringByID(stringId);
+        break;
+    }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateMountainRoom_onUpdate);
+#ifdef SKIP_ASM
+extern "C" void cFEStateMountainRoom_updateTextureLoad(cFEStateMountainRoom* self);
+
+/**
+ * Updates the mountain room, first finishing its picture load while one is pending.
+ *
+ * While the async slot at 0xBC is not -1, cFEStateMountainRoom_updateTextureLoad() checks the load; once it has loaded, the data is
+ * handed to GrMan under the name "pass" and attached to the widget at 0x50, and the slot is released. Then runs
+ * the base UI-state update cUIState_onUpdate().
+ */
+void cFEStateMountainRoom::onUpdate()
+{
+    if (~mTextureFileIndex != 0) {
+        updateTextureLoad();
+    }
+    cUIState::onUpdate();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateMountainRoom_loadPeakPass);
+#ifdef SKIP_ASM
+/**
+ * Starts loading the mountain room's peak-pass picture, unless a load is already pending or there is no pass to show.
+ *
+ * Only when the load slot (+0xBC) is negative and the pass item (+0xC0) is set: asks the front end's file loader
+ * (SSXApp->RealFE + 0x1A70, cFEBoltFileManager_requestFile) for the item's file (its word at +4) under the character id (+0xB0), with
+ * arguments 10, 1, 0, and keeps the returned slot at +0xBC. cFEStateMountainRoom_onUpdate finishes the load through
+ * cFEStateMountainRoom_updateTextureLoad.
+ */
+void cFEStateMountainRoom::loadPeakPass()
+{
+    if (mTextureFileIndex < 0) {
+        tPeakPassInfo* item = mpPeakPassInfo;
+        if (item != 0) {
+            mTextureFileIndex = cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, mCharID, item->mpTextureFileName,
+                    10, 1, 0);
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateMountainRoom_updateTextureLoad);
+#ifdef SKIP_ASM
+extern "C" void cFEStateMountainRoom_showPassFront(cFEStateMountainRoom* self);
+
+
+
+static inline int isActive_31C0(cUIGroup* w)
+{
+    return w != 0 && w->mAttr.isVisible();
+}
+
+/**
+ * Finishes the mountain room's peak-pass picture load: once the file is in, turns it into the "pass" texture, shows the
+ * pass front when appropriate and releases the file.
+ *
+ * Does nothing without the pass icon (mpPassIcon) or while the loader (SSXApp->RealFE + 0x1A70) reports slot
+ * mTextureFileIndex of character mCharID as not loaded (cFEBoltFileManager_isFileLoaded). Otherwise takes the shape file (cFEBoltFileManager_getFileDataValue),
+ * creates the texture "pass" from its first shape (tbl[0].offset) through GrMan's virtual slot 46, and stores the
+ * texture id in mFrontTextureID and in the icon (mTextureID, with mpTextureElem cleared). When the pass group (+0x48)
+ * is visible (widget flag bit 6) and the pass-front group (+0x4C) is not, shows them
+ * (cFEStateMountainRoom_showPassFront). Finally frees the loader slot (cFEBoltFileManager_releaseFile) and sets +0xBC to -1.
+ *
+ */
+void cFEStateMountainRoom::updateTextureLoad()
+{
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+    if (mpPassIcon == 0) {
+        return;
+    }
+    if (mgr->isFileLoaded(mCharID, mTextureFileIndex) == 0) {
+        return;
+    }
+    SHAPEFILE* fileData = (SHAPEFILE*)mgr->getFileDataValue(mCharID, mTextureFileIndex);
+    cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+    // ORIGINAL-PTR: a shape file's table holds each shape's byte offset from the start of the file (a file blob)
+    int id = ps2GraphicsMan->AddTexture((const SHAPE*)((char*)fileData + fileData->tbl[0].offset), "pass", 0, 1, -1);
+    cUIIcon* passIcon = mpPassIcon;
+    mFrontTextureID = id;
+    passIcon->mTextureID = id;
+    passIcon->mpTextureElem = 0;
+    cUIGroup* passGroup = mpPassGroup;
+    if (isActive_31C0(passGroup)) {
+        int both = 0;
+        if (isActive_31C0(passGroup)) {
+            cUIGroup* passFrontGroup = mpPassFrontGroup;
+            if (passFrontGroup != 0) {
+                both = passFrontGroup->mAttr.isVisible();
+            }
+        }
+        if (!both) {
+            showPassFront();
+        }
+    }
+    mgr->releaseFile(mCharID, mTextureFileIndex);
+    mTextureFileIndex = -1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateMountainRoom_showPassFront);
+#ifdef SKIP_ASM
+/**
+ * Shows the mountain room's peak pass: the pass group (+0x48) always, the pass-front group (+0x4C) only when the front
+ * texture exists (+0xC4 >= 0).
+ *
+ * Both through virtual slot 9 (show) of the widget's vtable at +0x8 with 1.
+ */
+void cFEStateMountainRoom::showPassFront()
+{
+    {
+        cUIGroup* obj = mpPassGroup;
+        obj->setVisible(1);
+    }
+    if (mFrontTextureID >= 0) {
+        cUIGroup* obj = mpPassFrontGroup;
+        obj->setVisible(1);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateMountainRoom_updateMarkers);
+#ifdef SKIP_ASM
+struct sPeakEvent_3340 {
+    signed char event;          // eBEGameEvent (be/beintreward.h); < 0 ends the peak's list
+    signed char location;       // eBELocationID
+};
+extern sPeakEvent_3340 gMedalsInfo_2[][4][5] __asm__("gMedalsInfo");
+
+// Gives a marker its done / not-done picture: the texture element, with no texture id.
+static inline void setMarkerElem_3340(cUIIcon* marker, cTextureElement* elem)
+{
+    marker->mpTextureElem = elem;
+    marker->mTextureID = -1;
+}
+
+// Pictures marker `count` of the list `markers` by the event's medal state st (below 4: done), shows it, and advances
+// the count.
+#define SHOW_MARKER_3340(markers, count)                                   \
+    {                                                                      \
+        if (st < 4)                                                        \
+            setMarkerElem_3340(this->markers[count], this->mpDoneElem);    \
+        else                                                               \
+            setMarkerElem_3340(this->markers[count], this->mpNotDoneElem); \
+        this->markers[count++]->setVisible(1);                             \
+    }
+
+/**
+ * Fills the mountain room's event markers: one marker per event of the first two challenge groups of every peak,
+ * showing a done or not-done picture.
+ *
+ * For peaks 0-2 and challenge groups 0 and 1 (groups 2 and 3, collectibles / big challenges and earnings, are skipped)
+ * it walks the peak's challenge table gMedalsInfo until an entry's list selector is negative. getChallengeMedal gives the
+ * entry's medal for the player (mUserNum) and character (mCharID); a value below 4 picks mpDoneElem, anything else
+ * mpNotDoneElem. The selector picks the next free marker of one list: 0 race (mpRaceMarkers, 5), 1 slopestyle, 2
+ * superpipe, 3 big air, 4 race backcountry, 5 freestyle backcountry (3 each). The marker gets the element (texture id
+ * -1) and is shown (setVisible). The six counts are On Tour's raceCount, ssCount, hpCount, baCount, raceBACount and
+ * freeBACount.
+ */
+void cFEStateMountainRoom::updateMarkers()
+{
+    int raceCount = 0;
+    int ssCount = 0;
+    int hpCount = 0;
+    int baCount = 0;
+    int raceBACount = 0;
+    int freeBACount = 0;
+    for (int peak = 0; peak < 3; peak++) {
+        for (int trophy = 0; trophy < 4; trophy++) {
+            if (trophy == kTROPHY_EXPLORE || trophy == kTROPHY_EARNINGS)
+                continue;
+            for (int i = 0; i < 5; i++) {
+                int event = gMedalsInfo_2[peak][trophy][i].event;
+                if (event < 0)
+                    break;
+                int charId = mCharID;
+                unsigned int st = getChallengeMedal(mUserNum, charId, peak, trophy, i);
+                if (event == kGAMEEVENT_RACE) {
+                    SHOW_MARKER_3340(mpRaceMarkers, raceCount);
+                } else if (event == kGAMEEVENT_SLOPESTYLE) {
+                    SHOW_MARKER_3340(mpSlopeStyleMarkers, ssCount);
+                } else if (event == kGAMEEVENT_SUPERPIPE) {
+                    SHOW_MARKER_3340(mpSuperPipeMarkers, hpCount);
+                } else if (event == kGAMEEVENT_BIGAIR) {
+                    SHOW_MARKER_3340(mpBigAirMarkers, baCount);
+                } else if (event == kGAMEEVENT_RIVALTIME) {
+                    SHOW_MARKER_3340(mpRaceBackCountryMarkers, raceBACount);
+                } else if (event == kGAMEEVENT_RIVALPOINTS) {
+                    SHOW_MARKER_3340(mpFreestyleBackCountryMarkers, freeBACount);
+                }
+            }
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStatePeakRoom_cFEStatePeakRoom);
+#ifdef SKIP_ASM
+/**
+ * Constructs the lodge's peak room state (the list of one peak's trophies) for a player.
+ *
+ * Runs the cUIState constructor (cUIState_cUIState), sets mHashName to 44 and the vtable cFEStatePeakRoom_vtbl, stores the
+ * player number @p userNum in mUserNum and that player's controller mask (cFECustom_getPlayerCtrlMask on the engine's
+ * first word) in mCtrlBits. The character id (+0xDC) comes from the player interface (back-end interface 1,
+ * cBENewPlayerInterface_getPlayerCharID), the peak (+0xE0) is @p peakNum; the widget pointers from +0x48 to +0xD0 are
+ * cleared.
+ *
+ * @param engine  the UI engine (passed through to the cUIState constructor)
+ * @param userNum  the player number (On Tour userNum)
+ * @param peakNum  the peak (On Tour peakNum)
+ */
+cFEStatePeakRoom::cFEStatePeakRoom(cUIEngine* engine, signed char userNum, int peakNum) : cFEState(engine)
+{
+    signed char idx = userNum;
+    mHashName = 44;
+    mUserNum = idx;
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
+    mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
+    mPeakNum = peakNum;
+    for (int i = 3; i >= 0; i--) {
+        mpTrophyIcons[i] = 0;
+    }
+    for (int j = 0; j < 5; j++) {
+        mpMedals[j] = 0;
+        mpMedalsBackground[j] = 0;
+        mpMedalsText[j] = 0;
+        mpMedalsTextBackground[j] = 0;
+        mpMedalsCheckMark[j] = 0;
+        mpMedalsCrossMark[j] = 0;
+    }
+    mpHelpText = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStatePeakRoom_onCreateScreen);
+#ifdef SKIP_ASM
+/**
+ * Creates the peak (trophy) room screen ("126peakroom") and plays its first frame.
+ */
+void cFEStatePeakRoom::onCreateScreen()
+{
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("126peakroom"), 0);
+    mpScreen = screen;
+    if (screen != 0) {
+        screen->playFrame(0, 0);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStatePeakRoom_onWidgetCreate);
+#ifdef SKIP_ASM
+struct cUIText;
+extern char* str_HuF[];
+
+/**
+ * Binds the peak room's widgets by name: the peak title, check marks, help text, trophies and event grid.
+ *
+ * Each of the four trophy slots shows the trophy's icon when the player's character owns it and is hidden
+ * otherwise; the six rows of event widgets start hidden.
+ *
+ * @param pWidget  the widget being created
+ */
+void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
+{
+    int widgetHash = pWidget->mHashName;
+    if (widgetHash == GetHashValue32("screentitle")) {
+        int roomMode = mPeakNum;
+        if (roomMode == kPEAK_3)
+            ((cUIText*)pWidget)->setUnicodeStringByID(GetHashValue32("kT_Peak3name"));
+        else if (roomMode == kPEAK_2)
+            ((cUIText*)pWidget)->setUnicodeStringByID(GetHashValue32("kT_Peak2name"));
+        else
+            ((cUIText*)pWidget)->setUnicodeStringByID(GetHashValue32("kT_Peak1name"));
+    }
+    if (widgetHash == GetHashValue32("check")) {
+        mpCheckElem = ((cUIIcon*)pWidget)->mpTextureElem;
+        return;
+    }
+    if (widgetHash == GetHashValue32("nocheck")) {
+        mpNoCheckElem = ((cUIIcon*)pWidget)->mpTextureElem;
+        return;
+    }
+    if (widgetHash == GetHashValue32("helptext")) {
+        bindHidden(mpHelpText, pWidget);
+        return;
+    }
+    cBERewardInterface* iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    for (int i = 0; i < 4; i++) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::trophyWidgetNameTable[i])) {
+            mpTrophyIcons[i] = (cUIIcon*)pWidget;
+            if (iface->isTrophyOwned(mUserNum, mCharID, mPeakNum, i)) {
+                char* info = iface->getTrophy(mPeakNum, i);
+                cUIEngine* eng = mpEngine;
+                int hash = GetHashValue32(*(char**)(info + 8));
+                const cTextureElement* elem = eng->mTextureBank.getElementByHashname(hash);
+                cUIIcon* icon = mpTrophyIcons[i];
+                icon->mTextureID = -1;
+                icon->mpTextureElem = elem;
+            } else {
+                mpTrophyIcons[i]->setVisible(0);
+            }
+            return;
+        }
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::categoryWidgetNameTable[i])) {
+            pWidget->setMiscData(i);
+            return;
+        }
+    }
+    for (int j = 0; j < 5; j++) {
+        if (widgetHash == GetHashValue32(str_HuF[j])) {
+            mpMedalsBackground[j] = (cUIIcon*)pWidget;
+            pWidget->setVisible(0);
+            pWidget->setMiscData(j);
+            return;
+        }
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::modelWidgetNameTable[j])) {
+            mpMedals[j] = (cUIIcon*)pWidget;
+            pWidget->setVisible(0);
+            pWidget->setMiscData(j);
+            return;
+        }
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::textModelWidgetNameTable[j])) {
+            mpMedalsText[j] = (cUIText*)pWidget;
+            pWidget->setVisible(0);
+            pWidget->setMiscData(j);
+            return;
+        }
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::textBlockWidgetNameTable[j])) {
+            mpMedalsTextBackground[j] = pWidget;
+            pWidget->setVisible(0);
+            pWidget->setMiscData(j);
+            return;
+        }
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::checkWidgetNameTable[j])) {
+            mpMedalsCheckMark[j] = (cUIIcon*)pWidget;
+            pWidget->setVisible(0);
+            pWidget->setMiscData(j);
+            return;
+        }
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::noCheckWidgetNameTable[j])) {
+            mpMedalsCrossMark[j] = (cUIIcon*)pWidget;
+            pWidget->setVisible(0);
+            pWidget->setMiscData(j);
+            return;
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStatePeakRoom_onGainFocus__FPv);
+#ifdef SKIP_ASM
+/**
+ * Gives the peak-room state focus using the base cUIState_onGainFocus().
+ *
+ * @param pPrevState  the state that had focus before, passed on
+ */
+void cFEStatePeakRoom::onGainFocus(cUIState* pPrevState)
+{
+    cUIState::onGainFocus(pPrevState);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStatePeakRoom_onWidgetEvent);
+#ifdef SKIP_ASM
+extern "C" void cFEStatePeakRoom_updateHelpText(cFEStatePeakRoom* self, int id);
+extern "C" void cFEStatePeakRoom_updateMedalsList(cFEStatePeakRoom* self, int id);
+
+
+/**
+ * Handles the peak room menu: select opens an owned trophy, kONPREV opens the factory's state for it,
+ * highlight updates help.
+ *
+ * Both open through the engine's state factory with (peak << 16 | trophy); kONPREV first hides the four
+ * trophy
+ * slots. kONGAINFOCUS updates the help text and calls cFEStatePeakRoom_updateMedalsList().
+ *
+ * @param item  the menu entry (its trophy index at +0x18), or 0
+ * @param key  widget event number (On Tour Event)
+ */
+void cFEStatePeakRoom::onWidgetEvent(cUIThing* item, unsigned int key)
+{
+    if (((void*)item) == 0) {
+        return;
+    }
+    switch (key) {
+    case cUIState::kONNEXT:
+        if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->isTrophyOwned(mUserNum, mCharID, mPeakNum,
+                item->mMiscData) != 0) {
+            cUICustomInterface* obj = mpEngine->mpCustom;
+            void* nextState = obj->getNextState((cUIState*)this, (mPeakNum << 16) | item->mMiscData);
+            mpEngine->mStateStack.push((cUIState*)nextState);
+        }
+        break;
+    case cUIState::kONPREV: {
+        int id = (mPeakNum << 16) | item->mMiscData;
+        for (int i = 0; i < 4; i++) {
+            cUIThing* listItem = mpTrophyIcons[i];
+            if (listItem != 0) {
+                listItem->setVisible(0);
+            }
+        }
+        cUICustomInterface* obj = mpEngine->mpCustom;
+        void* nextState = obj->getPrevState((cUIState*)this, id);
+        if (nextState != 0) {
+            mpEngine->mStateStack.push((cUIState*)nextState);
+        }
+        break;
+    }
+    case cUIState::kONGAINFOCUS:
+        updateHelpText(item->mMiscData);
+        updateMedalsList(item->mMiscData);
+        break;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStatePeakRoom_onWidgetMenu);
+#ifdef SKIP_ASM
+/**
+ * Filters the peak room's menu events: swallows kONOPTION and kONMISC and refuses kONNEXT on a trophy not yet owned.
+ *
+ * @param item  the menu (On Tour cUIMenu* pMenu)
+ * @param key  menu event number (On Tour Event)
+ * @param id  the menu item index (On Tour index)
+ * @return 0x100 for kONOPTION and kONMISC, 0x10 for kONNEXT on an unowned trophy, otherwise 0x101
+ */
+int cFEStatePeakRoom::onWidgetMenu(cUIMenu* item, unsigned int key, unsigned int id)
+{
+    switch (key) {
+    default:
+        break;
+    case cUIMenu::kONOPTION:
+    case cUIMenu::kONMISC:
+        return 0x100;
+    case cUIMenu::kONNEXT: {
+        cBERewardInterface* iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+        cUIThing* entry = (cUIThing*)item->mList.getByIndex(id);
+        if (iface->isTrophyOwned(mUserNum, mCharID, mPeakNum, entry->mMiscData) == 0) {
+            return 0x10;
+        }
+        break;
+    }
+    }
+    return 257;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStatePeakRoom_updateHelpText);
+#ifdef SKIP_ASM
+/**
+ * Sets the peak room's help line to select goal (trophy owned) or locked goal, and shows it.
+ *
+ * @param index  the trophy (On Tour trophyType)
+ */
+void cFEStatePeakRoom::updateHelpText(int index)
+{
+    if (mpHelpText != 0) {
+        if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->isTrophyOwned(
+                mUserNum, mCharID, mPeakNum, index) != 0) {
+            mpHelpText->setUnicodeStringByID(GetHashValue32("kT_HELPSelectGoal"));
+        } else {
+            mpHelpText->setUnicodeStringByID(GetHashValue32("kT_HELP_LockedGoal"));
+        }
+        ((cUIThing*)mpHelpText)->setVisible(1);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStatePeakRoom_updateMedalsList);
+#ifdef SKIP_ASM
+/**
+ * Fills the peak room's medal list for one trophy group of the current peak: a line per challenge with its name and,
+ * when earned, the medal and a check mark, else a cross.
+ *
+ * First hides all six widget lists (mpMedals, mpMedalsBackground, mpMedalsText, mpMedalsTextBackground,
+ * mpMedalsCheckMark, mpMedalsCrossMark). countPeakEvents counts the group's entries in the challenge table for the peak
+ * (mPeakNum) and @p peak. For each entry: getChallengeMedal gives the medal for the player (mUserNum) and character
+ * (mCharID), setChallengeName labels the line, and the name, its background and the medal background are shown. With a
+ * medal (not -1) the icon takes the texture-bank element (mpEngine->mTextureBank) named by the medal record's
+ * mpIconName (cBERewardInterface_getMedal on back-end interface 13) and is shown with the check mark; without one the
+ * cross mark is shown.
+ *
+ * @param peak  the trophy group, 0-3 (On Tour trophyType): despite its name not a peak; the peak is mPeakNum
+ */
+void cFEStatePeakRoom::updateMedalsList(int peak)
+{
+    cFEStatePeakRoom* self = this;
+    int n;
+    cBERewardInterface* iface;
+    int i;
+    cUIIcon** icon = self->mpMedals;
+    cUIIcon** box = self->mpMedalsBackground;
+    cUIText** name = self->mpMedalsText;
+    cUIThing** bar = self->mpMedalsTextBackground;
+    cUIIcon** medal = self->mpMedalsCheckMark;
+    cUIIcon** lock = self->mpMedalsCrossMark;
+    n = countPeakEvents(self->mPeakNum, peak);
+    for (int j = 0; j < 5; j++) {
+        self->mpMedals[j]->setVisible(0);
+        self->mpMedalsBackground[j]->setVisible(0);
+        self->mpMedalsText[j]->setVisible(0);
+        self->mpMedalsTextBackground[j]->setVisible(0);
+        self->mpMedalsCheckMark[j]->setVisible(0);
+        self->mpMedalsCrossMark[j]->setVisible(0);
+    }
+    iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    for (i = 0; i < n; i++) {
+        int ch = getChallengeMedal(self->mUserNum, self->mCharID, self->mPeakNum, peak, i);
+        setChallengeName(name[i], self->mPeakNum, peak, i);
+        name[i]->setVisible(1);
+        bar[i]->setVisible(1);
+        box[i]->setVisible(1);
+        if (ch != kMEDAL_NONE) {
+            tMedalInfo* medalInfo = (tMedalInfo*)iface->getMedal(peak, ch);
+            cUIEngine* eng = self->mpEngine;
+            int hash = GetHashValue32(medalInfo->mpIconName);
+            int textureElem = cUITextureBank_getElementByHashname(&eng->mTextureBank, hash);
+            cUIIcon* w = icon[i];
+            *(int*)&w->mpTextureElem = textureElem;
+            w->mTextureID = -1;
+            icon[i]->setVisible(1);
+            medal[i]->setVisible(1);
+        } else {
+            lock[i]->setVisible(1);
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_cFEStateTrophyRoom);
+#ifdef SKIP_ASM
+/**
+ * Constructs the lodge's trophy room state (one trophy and its medals) and starts loading their pictures.
+ *
+ * Runs the cUIState constructor (cUIState_cUIState), sets mHashName to 45 and the vtable cFEStateTrophyRoom_vtbl, stores
+ * the player number (low byte of @p userNum) in mUserNum and that player's controller mask (cFECustom_getPlayerCtrlMask) in mCtrlBits, and
+ * clears +0x48. The character id (+0x50) comes from the player interface (back-end interface 1,
+ * cBENewPlayerInterface_getPlayerCharID), followed by a call of that interface's virtual slot 2. @p peakNum goes to +0x54
+ * and @p trophyType to +0x58; the load count (+0x5C) is zeroed, the five texture ids (+0x60) and five loader slots (+0x74) are
+ * set to -1 and so is +0x9C. Ends with cFEStateTrophyRoom_loadTextures, which starts the loads of the trophy picture and its up to four
+ * medal pictures. The prelude's name `bank` for +0x58 is misleading: it is the trophy, passed to
+ * cBERewardInterface_getTrophy / getMedal.
+ *
+ * @param engine  the UI engine (passed through to the cUIState constructor)
+ * @param userNum  the player number (On Tour userNum)
+ * @param peakNum  the peak (On Tour peakNum)
+ * @param trophyType  the trophy within the peak (On Tour trophyType)
+ */
+cFEStateTrophyRoom::cFEStateTrophyRoom(cUIEngine* engine, signed char userNum, int peakNum, int trophyType)
+    : cFEState(engine)
+{
+    signed char idx = userNum;
+    mHashName = 45;
+    mUserNum = idx;
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
+    cFEStateTrophyRoom* trophyRoom = this;
+    trophyRoom->mpBigIcon = 0;
+    cBENewPlayerInterface* pi = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    trophyRoom->mCharID = pi->getPlayerCharID(mUserNum);
+    pi->discard();
+    trophyRoom->mPeakNum = peakNum;
+    trophyRoom->mTrophyType = trophyType;
+    trophyRoom->mNumLoadingFiles = 0;
+    for (int i = 0; i < 5; i++) {
+        trophyRoom->mTextureIDs[i] = -1;
+        trophyRoom->mTextureFileIndex[i] = -1;
+    }
+    trophyRoom->mCurSelection = -1;
+    loadTextures();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_onCreateScreen);
+#ifdef SKIP_ASM
+/**
+ * Opens the trophy-room screen ("127trophyroom"), keeps it at 0x40 and plays its frame 0.
+ */
+void cFEStateTrophyRoom::onCreateScreen()
+{
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("127trophyroom"), 0);
+    mpScreen = screen;
+    if (screen != 0) {
+        screen->playFrame(0, 0);
+    }
+}
+#endif
+
+extern "C" void* cUIState_onGainFocus(void* self);
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_onGainFocus__FPv);
+#ifdef SKIP_ASM
+/**
+ * Gives the trophy-room state focus using the base cUIState_onGainFocus().
+ */
+void cFEStateTrophyRoom::onGainFocus(cUIState*)
+{
+    cUIState_onGainFocus(this);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_onWidgetCreate);
+#ifdef SKIP_ASM
+struct cUIText;
+extern "C" void cFEStateTrophyRoom_updateBigArt(cFEStateTrophyRoom* self, int index);
+void setChallengeName_view(void* text, int a1, int a2, int idx) __asm__("setChallengeName");
+
+/**
+ * Sets up the trophy room's widgets: the big icon, the stats text, the title and the trophy and event rows.
+ *
+ * "bitmap" is kept at 0x48 (On Tour mpBigIcon) and shows the selection (cFEStateTrophyRoom_updateBigArt, probably
+ * updateBigArt); "stats" is kept at 0x4C and hidden. "screentitle" names the trophy type (0x58): kTROPHY_RACE,
+ * kTROPHY_FREESTYLE, kTROPHY_EXPLORE, kTROPHY_EARNINGS. Rows "trophy" and "event_0" to "event_4" (misc data 0-5) and
+ * "0text blocks" to "5text blocks" are hidden and made static past the peak's event count (countPeakEvents); "trophy"
+ * shows the name from the reward interface and each event row its challenge name.
+ *
+ * @param w  the widget just created (its hash name is at +0x38)
+ */
+void cFEStateTrophyRoom::onWidgetCreate(cUIThing* w)
+{
+    int hashName = w->mHashName;
+    if (hashName == GetHashValue32("bitmap")) {
+        mpBigIcon = (cUIIcon*)((void*)w);
+        updateBigArt(mCurSelection);
+        return;
+    }
+    if (hashName == GetHashValue32("stats")) {
+        mpStats = (cUIText*)((void*)w);
+        w->setVisible(0);
+        return;
+    }
+    if (hashName == GetHashValue32("screentitle")) {
+        int id = 0;
+        switch (mTrophyType) {
+        case kTROPHY_EARNINGS:
+            id = GetHashValue32("kT_TITLEEarningsTrophy");
+            break;
+        case kTROPHY_EXPLORE:
+            id = GetHashValue32("kT_TITLEExploreTrophy");
+            break;
+        case kTROPHY_RACE:
+            id = GetHashValue32("kT_TITLERaceTrophy");
+            break;
+        case kTROPHY_FREESTYLE:
+            id = GetHashValue32("kT_TITLEFSTrophy");
+            break;
+        }
+        ((cUIText*)w)->setUnicodeStringByID(id);
+        return;
+    }
+    for (int i = 0; i < 6; i++) {
+        if (hashName == GetHashValue32(cFEStateTrophyRoom::eventWidgetNameTable[i])) {
+            int n = countPeakEvents(mPeakNum, mTrophyType);
+            w->mMiscData = i;
+            if (n < i) {
+                w->setVisible(0);
+                w->setStatic(1);
+            } else if (i == 0) {
+                ((cUIText*)w)->setAsciiString(
+                        ((const tTrophyInfo*)((cBERewardInterface*)cBE::getBE()->getInterface(
+                        13))->getTrophy(mPeakNum, mTrophyType))->mNameStringID);
+            } else {
+                setChallengeName_view(w, mPeakNum, mTrophyType, i - 1);
+            }
+        } else if (hashName == GetHashValue32(cFEStateTrophyRoom::textBlockWidgetNameTable[i])) {
+            if (countPeakEvents(mPeakNum, mTrophyType) < i) {
+                w->setVisible(0);
+                w->setStatic(1);
+            }
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_onWidgetMenu);
+#ifdef SKIP_ASM
+/**
+ * Answers the trophy-room menu's events: 0x100 for next, option and misc (6, 8, 9), else 0x101.
+ *
+ * cUIMenu_onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
+ * the selected item's feedback frame and bit 0 also plays its mSound[1], so a 0x100 answer leaves the button
+ * silent.
+ *
+ * @param pMenu  the menu that sent the event (unused; On Tour pMenu)
+ * @param Event  the menu event
+ * @return 0x100 for kONNEXT, kONOPTION and kONMISC, otherwise 0x101
+ */
+int cFEStateTrophyRoom::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int)
+{
+    switch (Event) {
+    case cUIMenu::kONNEXT:
+    case cUIMenu::kONOPTION:
+    case cUIMenu::kONMISC:
+        return 0x100;
+    }
+    return 257;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_onWidgetEvent);
+#ifdef SKIP_ASM
+extern "C" void cFEStateTrophyRoom_updateStats(cFEStateTrophyRoom* self, int index);
+
+/**
+ * Updates the big art and stats when a trophy row gets focus, and leaves the trophy room on back.
+ *
+ * kONGAINFOCUS (a row focused) stores the row's misc data as the selection (0x9C) and runs
+ * cFEStateTrophyRoom_updateBigArt() and cFEStateTrophyRoom_updateStats() (probably On Tour updateBigArt and
+ * updateStats). kONPREV (back) hides the big icon and pushes getPrevState's state for the peak (0x54).
+ *
+ * @param item  the widget that sent the event; nothing happens when null
+ * @param msg  the widget event (kONGAINFOCUS focused, kONPREV back)
+ */
+void cFEStateTrophyRoom::onWidgetEvent(cUIThing* item, unsigned int msg)
+{
+    if (((void*)item) == 0) {
+        return;
+    }
+    switch (msg) {
+    case cUIState::kONPREV: {
+        cUIIcon* w = mpBigIcon;
+        if (w != 0) {
+            w->setVisible(0);
+        }
+        cUICustomInterface* obj = mpEngine->mpCustom;
+        void* nextState = obj->getPrevState((cUIState*)this, mPeakNum);
+        if (nextState != 0) {
+            mpEngine->mStateStack.push((cUIState*)nextState);
+        }
+        break;
+    }
+    case cUIState::kONGAINFOCUS:
+        mCurSelection = item->mMiscData;
+        updateBigArt(item->mMiscData);
+        updateStats(item->mMiscData);
+        break;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_onUpdate);
+#ifdef SKIP_ASM
+extern "C" void cFEStateTrophyRoom_updateTexturesLoad(cFEStateTrophyRoom* self);
+
+/**
+ * Updates the trophy room, first finishing any of its pending trophy picture loads.
+ *
+ * While the pending count at 0x5C is positive, cFEStateTrophyRoom_updateTexturesLoad() hands each of the five slots that has finished
+ * loading to GrMan under the name "trph", releases it and decrements the count. Then runs the base UI-state
+ * update cUIState_onUpdate().
+ */
+void cFEStateTrophyRoom::onUpdate()
+{
+    if (mNumLoadingFiles > 0) {
+        updateTexturesLoad();
+    }
+    cUIState::onUpdate();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_updateBigArt);
+#ifdef SKIP_ASM
+/**
+ * Shows the trophy room's big picture (+0x48, a cUIIcon) for a list row, or hides it.
+ *
+ * Row 0 is the trophy: its texture (+0x60[0]) is used when the character owns it (cBERewardInterface_isTrophyOwned on
+ * reward interface 13 with mUserNum, character +0x50, peak +0x54 and trophy +0x58). Rows 1-4 are challenges:
+ * getChallengeMedal gives the medal earned in challenge row - 1 (-1 for none) and the texture is +0x60[medal + 1]. With a
+ * texture the icon is shown (setVisible, vtable slot 9) and gets mTextureID = it and mpTextureElem = 0; a negative @p
+ * index or no texture hides it.
+ *
+ * @param index  the selected row (0 trophy, 1-4 challenges), or negative to hide
+ */
+void cFEStateTrophyRoom::updateBigArt(int index)
+{
+    int textureId;
+    if (index < 0) {
+        goto hide;
+    }
+    textureId = -1;
+    {
+        if (index == 0) {
+            if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->isTrophyOwned(mUserNum, mCharID, mPeakNum,
+                    mTrophyType) != 0) {
+                textureId = mTextureIDs[0];
+            }
+        } else {
+            int medal = getChallengeMedal(mUserNum,
+                                  mCharID, mPeakNum,
+                                  mTrophyType, index - 1);
+            if (medal != kMEDAL_NONE) {
+                textureId = mTextureIDs[medal + 1];
+            }
+        }
+    }
+    if (textureId < 0) {
+    hide:
+        mpBigIcon->setVisible(0);
+    } else {
+        mpBigIcon->setVisible(1);
+        cUIIcon* icon = mpBigIcon;
+        icon->mTextureID = textureId;
+        icon->mpTextureElem = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_updateStats);
+#ifdef SKIP_ASM
+/**
+ * Shows the trophy room's stats text (+0x4C) for a challenge row, or hides it for row 0 (the trophy).
+ *
+ * Rows 1 and up fill it with setChallengeStats (mUserNum, character +0x50, peak +0x54, trophy +0x58, row - 1). Nothing
+ * happens without the text.
+ *
+ * @param index  the selected row
+ */
+void cFEStateTrophyRoom::updateStats(int index)
+{
+    cUIText* widget = mpStats;
+    if (widget != 0) {
+        if (index == 0) {
+            widget->setVisible(0);
+        } else {
+            widget->setVisible(1);
+            setChallengeStats(mpStats, mUserNum,
+                              mCharID, mPeakNum,
+                              mTrophyType, index - 1);
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_loadTextures);
+#ifdef SKIP_ASM
+/**
+ * Requests the trophy room's five images from the FE file cache.
+ *
+ * On the cache at RealFE + 0x1A70, bank +0x50 (the character), cFEBoltFileManager_requestFile (with 10, 1, 0) loads the trophy's image
+ * (mpTextureFileName of cBERewardInterface_getTrophy for peak +0x54 and trophy +0x58) into slot index +0x74[0], and the
+ * image of each of the trophy's four medals that has a name (cBERewardInterface_getMedal) into +0x74[1-4]. +0x5C counts
+ * the requests. Called by the trophy room's constructor cFEStateTrophyRoom_cFEStateTrophyRoom.
+ */
+void cFEStateTrophyRoom::loadTextures()
+{
+    cBERewardInterface* pi = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    void* snd = SSXApp->RealFE->mBoltFileManager;
+    mTextureFileIndex[0] = cFEBoltFileManager_requestFile(snd, mCharID,
+        ((const tTrophyInfo*)pi->getTrophy(mPeakNum, mTrophyType))->mpTextureFileName, 10, 1, 0);
+    mNumLoadingFiles = 1;
+    for (int i = 0; i < 4; i++) {
+        const char* name = ((const tMedalInfo*)pi->getMedal(mTrophyType, i))->mpTextureFileName;
+        if (name != 0) {
+            mTextureFileIndex[i + 1] = cFEBoltFileManager_requestFile(snd, mCharID, (void*)name, 10, 1, 0);
+            mNumLoadingFiles++;
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_updateTexturesLoad);
+#ifdef SKIP_ASM
+/**
+ * Turns each finished trophy-room image load into a texture and redraws the big picture.
+ *
+ * For each of the five cache slots (+0x74) still pending whose file has loaded (cFEBoltFileManager_isFileLoaded on RealFE + 0x1A70, bank
+ * +0x50) it creates the texture "trph" from the first shape of the shape file cFEBoltFileManager_getFileDataValue returns (tbl[0].offset)
+ * through GrMan's vtable slot 46 (cPS2GraphicsMan_AddTexture in cPS2GraphicsMan_vtbl) into +0x60[i], releases the file
+ * (cFEBoltFileManager_releaseFile), sets the slot to -1, decrements the pending count (+0x5C) and redraws the selected row's picture
+ * (cFEStateTrophyRoom_updateBigArt with +0x9C). Called from cFEStateTrophyRoom_onUpdate.
+ *
+ */
+void cFEStateTrophyRoom::updateTexturesLoad()
+{
+    cFEStateTrophyRoom* self = this;
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+    int i;
+    for (i = 0; i < 5; i++) {
+        if (self->mTextureFileIndex[i] >= 0 && mgr->isFileLoaded(self->mCharID, self->mTextureFileIndex[i]) != 0) {
+            SHAPEFILE* fileData = (SHAPEFILE*)mgr->getFileDataValue(self->mCharID, self->mTextureFileIndex[i]);
+            // ORIGINAL-PTR: a shape file's table holds each shape's byte offset from the start of the file
+            // (a file blob)
+            const SHAPE* shape = (const SHAPE*)((char*)fileData + fileData->tbl[0].offset);
+            self->mTextureIDs[i] = GrMan->AddTexture(shape, "trph", 0, 1, -1);
+            mgr->releaseFile(self->mCharID, self->mTextureFileIndex[i]);
+            self->mTextureFileIndex[i] = -1;
+            self->mNumLoadingFiles--;
+            self->updateBigArt(self->mCurSelection);
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_purgeTextures);
+#ifdef SKIP_ASM
+/**
+ * Releases the trophy room's five images.
+ *
+ * Each texture (+0x60) is removed with GrMan's vtable slot 50 (cPS2GraphicsMan_RemoveTexture) and each cached file
+ * (+0x74) released with cFEBoltFileManager_releaseFile (RealFE + 0x1A70, bank +0x50); both are set to -1. Called by
+ * cFEStateTrophyRoom__cFEStateTrophyRoom.
+ */
+void cFEStateTrophyRoom::purgeTextures()
+{
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+    int i;
+    for (i = 0; i < 5; i++) {
+        if (mTextureIDs[i] >= 0) {
+            GrMan->RemoveTexture(mTextureIDs[i]);
+        }
+        mTextureIDs[i] = -1;
+        if (mTextureFileIndex[i] >= 0) {
+            mgr->releaseFile(mCharID, mTextureFileIndex[i]);
+        }
+        mTextureFileIndex[i] = -1;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateRewardsRoom_cFEStateRewardsRoom);
+#ifdef SKIP_ASM
+/**
+ * Constructs the rewards-room state for a user (allocated as "cFEStateRewardsRoom", 80 bytes).
+ *
+ * Runs cUIState's constructor (cUIState_cUIState) with @p engine, stores mHashName 46 and cFEStateRewardsRoom_vtbl,
+ * sets mUserNum to @p idx and mCtrlBits to that user's controller bits (cFECustom_getPlayerCtrlMask on the engine's
+ * front end), +0x4C to @p inStore (On Tour mInStore) and +0x48 to the user's character
+ * (cBENewPlayerInterface_getPlayerCharID; On Tour mCharID).
+ *
+ * @param engine  the UI engine (only passed on to cUIState's constructor)
+ * @param idx  the user number
+ * @param inStore  the in-store flag; the front end's factories pass 1
+ */
+cFEStateRewardsRoom::cFEStateRewardsRoom(cUIEngine* engine, signed char idx, int inStore) : cFEState(engine)
+{
+    mHashName = 46;
+    mUserNum = idx;
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
+    mInStore = inStore;
+    mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateRewardsRoom_onCreateScreen);
+#ifdef SKIP_ASM
+/**
+ * Opens the rewards-room screen ("128rewardsroom") and switches the front-end sound-bank mode to 6.
+ */
+void cFEStateRewardsRoom::onCreateScreen()
+{
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("128rewardsroom"), 0);
+    mpScreen = screen;
+    if (screen != 0) {
+        screen->playFrame(0, 0);
+    }
+    cAudioInterface_bxAudio()->SetFrontEndMusicMode(6);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateRewardsRoom_onWidgetCreate);
+#ifdef SKIP_ASM
+struct cUIText;
+extern "C" void cFEStateRewardsRoom_setRewardsWidgetText(cFEStateRewardsRoom* self, int index, cUIText* text);
+
+/**
+ * Tags the rewards room's category buttons with their reward type and fills their text blocks.
+ *
+ * "poster", "trading cards", "art", "video", "toys" and "cheat character" get misc data 3 to 8 in that order;
+ * the texts "txtmdl_0" to "txtmdl_5" are filled by cFEStateRewardsRoom_setRewardsWidgetText() (probably On Tour setRewardsWidgetText)
+ * for types 5, 3, 7, 4, 8 and 6.
+ *
+ * @param w  the widget just created (its hash name is at +0x38)
+ */
+void cFEStateRewardsRoom::onWidgetCreate(cUIThing* w)
+{
+    int id = w->mHashName;
+    if (id == GetHashValue32("art")) {
+        w->mMiscData = 5;
+    } else if (id == GetHashValue32("video")) {
+        w->mMiscData = 6;
+    } else if (id == GetHashValue32("poster")) {
+        w->mMiscData = 3;
+    } else if (id == GetHashValue32("toys")) {
+        w->mMiscData = 7;
+    } else if (id == GetHashValue32("trading cards")) {
+        w->mMiscData = 4;
+    } else if (id == GetHashValue32("cheat character")) {
+        w->mMiscData = 8;
+    } else if (id == GetHashValue32("txtmdl_0")) {
+        setRewardsWidgetText(5, (cUIText*)w);
+    } else if (id == GetHashValue32("txtmdl_1")) {
+        setRewardsWidgetText(3, (cUIText*)w);
+    } else if (id == GetHashValue32("txtmdl_2")) {
+        setRewardsWidgetText(7, (cUIText*)w);
+    } else if (id == GetHashValue32("txtmdl_3")) {
+        setRewardsWidgetText(4, (cUIText*)w);
+    } else if (id == GetHashValue32("txtmdl_4")) {
+        setRewardsWidgetText(8, (cUIText*)w);
+    } else if (id == GetHashValue32("txtmdl_5")) {
+        setRewardsWidgetText(6, (cUIText*)w);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateRewardsRoom_onWidgetEvent);
+#ifdef SKIP_ASM
+/**
+ * Opens the chosen reward category's screen on accept and goes back on back.
+ *
+ * kONNEXT pushes the custom interface's getNextState for the widget's misc data (the reward type) without a
+ * null check; kONPREV pushes getPrevState's state when there is one.
+ *
+ * @param item  the widget that sent the event; nothing happens when null
+ * @param msg  the widget event (5 accept, 6 back)
+ */
+void cFEStateRewardsRoom::onWidgetEvent(cUIThing* item, unsigned int msg)
+{
+    if (((void*)item) == 0) {
+        return;
+    }
+    switch (msg) {
+    case 0:
+        break;
+    case cUIState::kONNEXT: {
+        cUICustomInterface* obj = (cUICustomInterface*)((void*)mpEngine->mpCustom);
+        void* nextState = obj->getNextState((cUIState*)this, item->mMiscData);
+        mpEngine->mStateStack.push((cUIState*)nextState);
+        break;
+    }
+    case cUIState::kONPREV: {
+        cUICustomInterface* obj = (cUICustomInterface*)((void*)mpEngine->mpCustom);
+        void* nextState = obj->getPrevState((cUIState*)this, item->mMiscData);
+        if (nextState != 0) {
+            mpEngine->mStateStack.push((cUIState*)nextState);
+        }
+        break;
+    }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateRewardsRoom_onWidgetMenu);
+#ifdef SKIP_ASM
+/**
+ * Answers the rewards-room menu's events: 0x100 for the option and misc buttons (8, 9), else 0x101.
+ *
+ * cUIMenu_onInput() sends 6 for the next button, 7 for previous, 8 for option and 9 for misc. Bit 0x100 plays
+ * the selected item's feedback frame and bit 0 also plays its mSound[1], so a 0x100 answer leaves the button
+ * silent.
+ *
+ * @param pMenu  the menu that sent the event (unused; On Tour pMenu)
+ * @param key  the menu event
+ * @return 0x100 for events 8 and 9, otherwise 0x101
+ */
+int cFEStateRewardsRoom::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)
+{
+    int result = 257;
+    if (key < 10) {
+        if (key < 8) {
+            result = 257;
+        } else {
+            return 0x100;
+        }
+    }
+    return result;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festaterewards", cFEStateRewardsRoom_setRewardsWidgetText);
+#ifdef SKIP_ASM
+struct cUIText;
+
+/**
+ * Sets a rewards-room text to "<got> / <total>" for one kind of reward.
+ *
+ * The total comes from cBERewardInterface_getTotalNumRewards and the count that the user's character (+0x48) has from cBERewardInterface_getNumOwnedRewards, both on
+ * reward interface 13.
+ *
+ * @param index  the reward kind
+ * @param text  the text to set
+ */
+void cFEStateRewardsRoom::setRewardsWidgetText(int index, cUIText* text)
+{
+    char buf[256];
+    cBERewardInterface* iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    int total = iface->getTotalNumRewards(index);
+    int got = iface->getNumOwnedRewards(mUserNum, mCharID, index);
+    sprintf(buf, "%d / %d", got, total);
+    text->setAsciiString(buf);
+}
+#endif

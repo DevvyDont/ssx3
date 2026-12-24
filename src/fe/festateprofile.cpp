@@ -1,35 +1,65 @@
-#include "vtable.h"
 #include "common.h"
-#include "ui/uiengine.h"
-#include "be/beinterface.h"
-#include "fe/keyboardpopup.h"
-#include "movie/mcoverlaymanager.h"
-#include "fe/festateprofile.h"
-#include "ui/uithing.h"
+#include "be/beintoption.h"
+#include "fe/fepopupoptionreset.h"
+#include "fe/fepopupscreenpos.h"
+#include "input/ps2pad.h"
+#include "fe/fepopupconfirm.h"
 #include "ui/uitext.h"
-#include "ui/uiscreen.h"
-#include "fe/festateriderbio.h"
-#include "be/beintnewrace.h"
-#include "main/ssxapp.h"
-#include "main/loadscreens.h"
-#include "util/bxmemcard.h"
-#include "util/locale.h"
+#include "fe/fepopupvideocalibration.h"
+#include "ui/uilistbox.h"
+#include "ui/uislider.h"
+#include "movie/mcoverlaymanager.h"
+#include "sound/ssxaudio.h"
+#include "fe/fereal.h"
+#include "fe/fecustom.h"
+#include "fe/festateprofile.h"
+#include "fe/festateoptions.h"
 #include "ui/uimenu.h"
+#include "ui/uiinput.h"
+#include "ui/uistate.h"
+#include "ui/uithing.h"
+#include "ui/uiengine.h"
+#include "fe/festateoptionssound.h"
+#include "fe/festateoptionshud.h"
+#include "fe/festateoptionsgame.h"
+#include "main/ssxapp.h"
+#include "ai/rider.h"
+#include "util/locale.h"
+#include "fe/festatenet.h"
+#include "ui/uiscreen.h"
 #include "be/be.h"
 #include "be/beintplayer.h"
-#include "fe/fecustom.h"
-#include "fe/festatetitle.h"
+#include "fe/keyboardpopup.h"
 #include "bx/bxutil.h"
 #include "bx/memnew.h"
-#include "bx/memory.h"
-#include "fe/fereal.h"
+#include "fe/festaterewards.h"
 #include "libc.h"
 #include "main/all_in_one_main.h"
+#include "main/game.h"
+#include "placementnew.h"
+#include "fe/festateriderbio.h"
+#include "be/beintnewrace.h"
+#include "main/loadscreens.h"
+#include "fe/festatetitle.h"
+#include "bx/memory.h"
 #include "util/bxps2memcard.h"
-#if !RETAIL_VTABLES
-// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
-// constructors by their C names.
-#endif /* !RETAIL_VTABLES */
+
+//100%
+INCLUDE_ASM("fe/festateprofile", cFEStateProfileSelect_cFEStateProfileSelect1);
+#ifdef SKIP_ASM
+/**
+ * Constructs the profile select state on the engine the caller passes.
+ *
+ * Runs the cUIState constructor (cUIState_cUIState) with @p engine, installs cFEStateProfileSelect_vtbl and sets the
+ * state id (+0xC) to 8. No caller in the source references it.
+ *
+ * @param engine  the UI engine
+ */
+cFEStateProfileSelect::cFEStateProfileSelect(cUIEngine* engine) : cFEState(engine)
+{
+    mHashName = 8;
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileSelect_onCreateScreen);
@@ -853,26 +883,3 @@ void cFEStateProfileLoad::initSaveScreen()
     mMainButtonActive = 1;
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/festateprofile", cFEStateRiderBio_cFEStateRiderBio);
-#ifdef SKIP_ASM
-/**
- * Constructs the rider bio state (state id 0xF) for a user.
- *
- * Runs the cUIState constructor (cUIState_cUIState) on @p engine, installs cFEStateRiderBio_vtbl, stores @p userNum (as a
- * signed char) at +0x44 and the user's controller bits at +0x15 (cFECustom_getPlayerCtrlMask on the engine's owner).
- * cFECustom_getNextState allocates it as "cFEStateRiderBio" (80 bytes) with the current state's user number.
- *
- * @param engine  the UI engine
- * @param userNum  the user number
- */
-cFEStateRiderBio::cFEStateRiderBio(cUIEngine* engine, signed char userNum) : cFEState(engine)
-{
-    signed char idx = userNum;
-    mHashName = 0xF;
-    mUserNum = idx;
-    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
-}
-#endif
-

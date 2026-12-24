@@ -1,23 +1,61 @@
-#include "vtable.h"
 #include "common.h"
-#include "util/menu.h"
-#include "ui/uistate.h"
-#include "ui/uiengine.h"
-#include "util/locale.h"
 #include "ui/uithing.h"
-#include "fe/debuglobbymenus.h"
-#include "fe/festatenethelppopup.h"
 #include "ui/uitext.h"
-#include "ui/uiicon.h"
+#include "ui/uimenu.h"
+#include "util/locale.h"
+#include "fe/popupinfo.h"
+#include "fe/fepopupconfirm.h"
+#include "fe/festatenethelppopup.h"
+#include "movie/mcoverlaymanager.h"
+#include "ui/uistate.h"
+#include "ui/uiinput.h"
+#include "ui/uiengine.h"
+#include "fe/fememcard.h"
 #include "main/ssxapp.h"
-#include "input/input.h"
 #include "ui/uiscreen.h"
 #include "bx/bxutil.h"
+#include "bx/memnew.h"
 #include "bx/memory.h"
+#include "util/bxps2memcard.h"
+#include "placementnew.h"
+#include "util/menu.h"
+#include "fe/debuglobbymenus.h"
+#include "ui/uiicon.h"
+#include "input/input.h"
 #include "ealib/ustr.h"
 #include "fe/ovstateeventresults.h"
 #include "libc.h"
-#include "util/bxps2memcard.h"
+
+//100%
+INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_cFEStateNetHelpPopup);
+#ifdef SKIP_ASM
+inline void* operator new[](unsigned int, void* p) { return p; }
+
+struct sMcSlot9D48 {
+    int v[2];
+    sMcSlot9D48() {}
+};
+
+/**
+ * Constructs a network help popup state owned by another state.
+ *
+ * Runs the cUIState constructor cUIState_cUIState1(engine, owner), stores cFEStateNetHelpPopup_vtbl, runs the empty
+ * constructor of a 7-element array at +0x54 (8-byte elements), clears +0x4C and +0x50 (the flag that makes
+ * cFEStateNetHelpPopup_handleEvent forward events to the owner), sets mHashName (+0xC) to 76 and clears the popup's
+ * texts and options with cFEStateNetHelpPopup_clear().
+ *
+ * @param engine  the UI engine
+ * @param owner   the parent state (mpParentState)
+ */
+cFEStateNetHelpPopup::cFEStateNetHelpPopup(cUIEngine* engine, cUIState* owner) : cUIState(engine, owner)
+{
+    new ((char*)&muiScreenName) sMcSlot9D48[7];
+    miReleasedCount = 0;
+    mbReferEventsToParent = 0;
+    mHashName = 76;
+    clear();
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onCreateScreen);
@@ -353,381 +391,3 @@ void cFEStateNetHelpPopup::setDescription(int descriptionNum, int description)
     muiDescription[descriptionNum] = description;
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/festatenethelppopup", func_001DA540);
-#ifdef SKIP_ASM
-/**
- * Returns its first argument unchanged.
- *
- * Declared variadic: the body only spills the remaining argument registers (integer and float) to its stack frame
- * before returning. Nothing in the source calls it.
- *
- * @return @p self
- */
-extern "C" void* func_001DA540(void* self, ...)
-{
-    return self;
-}
-#endif
-//100%
-INCLUDE_ASM("fe/festatenethelppopup", func_001DA580);
-#ifdef SKIP_ASM
-/**
- * Compares two character ranges lexicographically and reports whether the first is less than the second.
- *
- * Characters compare as signed chars; a range that is a proper prefix of the other is less. This is a char
- * instantiation of the STL lexicographical_compare; nothing in the source calls it.
- *
- * @param first1  start of the first range
- * @param last1  end of the first range
- * @param first2  start of the second range
- * @param last2  end of the second range
- * @return true when the first range sorts before the second
- */
-extern "C" bool func_001DA580(const char* first1, const char* last1, const char* first2, const char* last2)
-{
-    for (; first1 != last1 && first2 != last2; ++first1, ++first2) {
-        if (*first1 < *first2) return true;
-        if (*first2 < *first1) return false;
-    }
-    return first1 == last1 && first2 != last2;
-}
-#endif
-//100%
-INCLUDE_ASM("fe/festatenethelppopup", func_001DA5E8);
-#ifdef SKIP_ASM
-/**
- * Compares two character ranges lexicographically, three-way.
- *
- * Characters compare as signed chars; a proper prefix sorts first. Nothing in the source calls it.
- *
- * @param first1  start of the first range
- * @param last1  end of the first range
- * @param first2  start of the second range
- * @param last2  end of the second range
- * @return -1 when the first range sorts first, 1 when it sorts after, 0 when the ranges are equal
- */
-extern "C" int func_001DA5E8(const char* first1, const char* last1, const char* first2, const char* last2)
-{
-    for (; first1 != last1 && first2 != last2; ++first1, ++first2) {
-        if (*first1 < *first2) return -1;
-        if (*first2 < *first1) return 1;
-    }
-    if (first2 == last2) return first1 != last1;
-    return -1;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festatenethelppopup", AccountDetailsMenu_AccountDetailsMenu);
-#ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text)
-    __asm__("cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv");
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text)
-    __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
-extern "C" void* cTextMenuItem_cTextMenuItem(void* self, void* a1, const char* name);
-extern "C" void* cCommandMenuItem_cCommandMenuItem2(void* self, int a1, void* a2, int a3);
-extern "C" void* cPopMenuItem_cPopMenuItem(void* self, void* text);
-extern char str_Create_Account[];
-extern char str_Login_Name[];
-extern char str_Password[];
-extern char str_Cancel[];
-extern char str_empty_d[];
-
-static inline void copyName_1DA648(char* dst, const char* src)
-{
-    dst[0] = 0;
-    strncat(dst, src, 0xF);
-}
-
-/**
- * Constructs the debug "Create Account" menu: a title, a spacer, "Login Name" and "Password" entries pre-filled with
- * up to 15 characters of SSXApp's UserName and Password, the action item labelled @p actionLabel and "Cancel".
- *
- * @param screen  the owning screen (the OnCreate functor's one word); onCommand creates the account through it
- * @param actionLabel  the action item's label
- */
-AccountDetailsMenu::AccountDetailsMenu(cDebugLobbyScreen* const& screen, const char* actionLabel)
-    : mScreen(screen), mTitleItem(str_Create_Account), mSpaceItem(10), mLoginNameItem(str_Login_Name, str_empty_d),
-      mPasswordItem(str_Password, str_empty_d), mActionItem(0, actionLabel, 0), mCancelItem(str_Cancel)
-{
-    addItem(&mTitleItem, -1);
-    addItem(&mSpaceItem, -1);
-    addItem(&mLoginNameItem, -1);
-    addItem(&mPasswordItem, -1);
-    addItem(&mActionItem, -1);
-    addItem(&mCancelItem, -1);
-    copyName_1DA648(mLoginNameItem.Text, SSXApp->UserName.Str);
-    copyName_1DA648(mPasswordItem.Text, SSXApp->Password.Str);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festatenethelppopup", AccountDetailsMenu_AccountDetailsMenu1);
-#ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-// g++'s name for ~AccountLoginMenu (fe/debuglobbymenus.h): retail's destructor of the OnLogin menu,
-// AccountDetailsMenu__AccountDetailsMenu1 (main/all_in_one_main).
-__asm__("_$_16AccountLoginMenu = AccountDetailsMenu__AccountDetailsMenu1");
-
-static inline void copyName_1DA7E8(char* dst, const char* src)
-{
-    dst[0] = 0;
-    strncat(dst, src, 0xF);
-}
-
-#if RETAIL_VTABLES
-/**
- * Constructs the debug "Login" menu: the same items as AccountDetailsMenu_AccountDetailsMenu ("Create Account" title, "Login Name", "Password",
- * an action item, "Cancel") with the Login vtable.
- *
- * Runs cMenu_cMenu(), stores vtable AccountDetailsMenu1_vtbl (onCommand AccountDetailsMenu_onCommand1, which logs in with the typed name and
- * password) and the owner from @p vinfo at +0x130, builds and adds the six items, and pre-fills the name and password
- * entries (+0x180, +0x1AC) with up to 15 characters of SSXApp's UserName and Password. The title is "Create Account"
- * here too (likely a copy-paste slip; AccountMenu_AccountMenu labels the sub-menu "Login").
- *
- * @param vinfo  a holder whose first word (the debug front end) is stored at +0x130
- * @param actionLabel  the action item's label
- * @return @p self
- */
-void* AccountDetailsMenu::AccountDetailsMenu1(void* vinfo, void* actionLabel)
-{
-    cMenu_cMenu(this);
-    VPTR_OF(cMenu, this) = AccountDetailsMenu1_vtbl;
-    mScreen = (cDebugLobbyScreen*)(*(int*)vinfo);
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&mTitleItem), str_Create_Account);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&mSpaceItem), (void*)10);
-    cTextMenuItem_cTextMenuItem(&mLoginNameItem, str_Login_Name, str_empty_d);
-    cTextMenuItem_cTextMenuItem(&mPasswordItem, str_Password, str_empty_d);
-    cCommandMenuItem_cCommandMenuItem2(&mActionItem, 0, actionLabel, 0);
-    cPopMenuItem_cPopMenuItem(&mCancelItem, str_Cancel);
-    addItem(&mTitleItem, -1);
-    addItem(&mSpaceItem, -1);
-    addItem(&mLoginNameItem, -1);
-    addItem(&mPasswordItem, -1);
-    addItem(&mActionItem, -1);
-    addItem(&mCancelItem, -1);
-    copyName_1DA7E8((char*)&mLoginNameItem.Text[0], SSXApp->UserName.Str);
-    copyName_1DA7E8((char*)&mPasswordItem.Text[0], SSXApp->Password.Str);
-    return ((void*)this);
-}
-#else
-/**
- * Constructs the debug "Login" menu: the Create Account menu's rows (its "Create Account" title too, "Login Name" and
- * "Password" pre-filled from SSXApp, the action item labelled @p actionLabel, "Cancel"), with the Login vtable, whose
- * onCommand logs in with the typed name and password.
- *
- * @param screen  the owning screen (the OnLogin functor's one word); onCommand logs in through it
- * @param actionLabel  the action item's label
- */
-AccountLoginMenu::AccountLoginMenu(cDebugLobbyScreen* const& screen, const char* actionLabel)
-    : AccountDetailsMenu(screen, actionLabel)
-{
-}
-#endif /* RETAIL_VTABLES */
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenethelppopup", AccountMenu_AccountMenu);
-#ifdef SKIP_ASM
-extern char str_Login[];
-extern char str_Login_Method[];
-
-/**
- * Constructs the debug "Login Method" menu: the Create Account menu and the Login menu (their action items labelled
- * "Create Account" and "Login"), then the "Login Method" title, a spacer of 10 and two sub-menu items opening those
- * menus, added in that order. cDebugLobbyScreen's constructor builds it for its mLoginMenu.
- *
- * @param createScreen  the owning screen, for the Create Account menu (the OnCreate functor)
- * @param loginScreen  the owning screen, for the Login menu (the OnLogin functor)
- */
-AccountMenu::AccountMenu(cDebugLobbyScreen* const& createScreen, cDebugLobbyScreen* const& loginScreen)
-    : mCreateAccountMenu(createScreen, str_Create_Account), mLoginMenu(loginScreen, str_Login),
-      mTitleItem(str_Login_Method), mSpaceItem(10), mCreateAccountItem(&mCreateAccountMenu, str_Create_Account),
-      mLoginItem(&mLoginMenu, str_Login)
-{
-    addItem(&mTitleItem, -1);
-    addItem(&mSpaceItem, -1);
-    addItem(&mCreateAccountItem, -1);
-    addItem(&mLoginItem, -1);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festatenethelppopup", CreatePersonaMenu_CreatePersonaMenu);
-#ifdef SKIP_ASM
-extern char str_Create_Persona[];
-extern char str_Persona_Name[];
-extern char str_Create[];
-
-/**
- * Constructs the debug "Create Persona" menu: a title, a spacer, a "Persona Name" entry and a "Create" item.
- *
- * Keeps the screen from @p screen (onCommand, CreatePersonaMenu_onCommand, creates the persona through it), builds the
- * "Create Persona" title, a spacer of 14, a text entry labelled "Persona Name" and a "Create" action item, and adds
- * them in that order.
- *
- * @param screen  the preview's OnCreatePersona functor (one word: the owning screen), by reference
- */
-CreatePersonaMenu::CreatePersonaMenu(cDebugLobbyScreen* const& screen)
-    : mScreen(screen), mTitleItem(str_Create_Persona), mSpaceItem(14), mPersonaNameItem(str_Persona_Name, str_empty_d),
-      mCreateItem(0, str_Create, 0)
-{
-    addItem(&mTitleItem, -1);
-    addItem(&mSpaceItem, -1);
-    addItem(&mPersonaNameItem, -1);
-    addItem(&mCreateItem, -1);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festatenethelppopup", DeletePersonaMenu_DeletePersonaMenu);
-#ifdef SKIP_ASM
-extern char str_Delete_Persona[];
-
-/**
- * Constructs the debug "Delete Persona" menu: a title, a spacer and four blank persona lines.
- *
- * Keeps the screen from @p screen (onCommand, DeletePersonaMenu_onCommand, deletes the chosen persona through it),
- * builds the "Delete Persona" title and a spacer of 14 (the four command items are default-constructed) and adds all
- * six. DeletePersonaMenu_setpersonas later fills in the persona lines.
- *
- * @param screen  the preview's OnDeletePersona functor (one word: the owning screen), by reference
- */
-DeletePersonaMenu::DeletePersonaMenu(cDebugLobbyScreen* const& screen)
-    : mScreen(screen), mTitleItem(str_Delete_Persona), mSpaceItem(14)
-{
-    addItem(&mTitleItem, -1);
-    addItem(&mSpaceItem, -1);
-    int j;
-    for (j = 0; j < 4; j++) {
-        addItem(&mPersonaItems[j], -1);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festatenethelppopup", PersonaMenu_PersonaMenu);
-#ifdef SKIP_ASM
-extern char str_Select_Persona[];
-
-/**
- * Constructs the debug "Select Persona" menu with four persona lines and "Create Persona" / "Delete Persona" sub-menus.
- *
- * Builds the Create Persona and Delete Persona menus with their functors, keeps the screen from @p selectScreen
- * (onCommand, PersonaMenu_onCommand, selects the chosen persona through it), then builds the "Select Persona" title, a
- * spacer of 14, four empty command items and cSubMenuItems for the two sub-menus, adding them in that order.
- * PersonaMenu_setpersonas fills in the persona lines; cDebugLobbyScreen's constructor builds it at +0x74C.
- *
- * @param selectScreen  the preview's OnSelectPersona functor (one word: the owning screen), by reference
- * @param createScreen  the OnCreatePersona functor, passed to the Create Persona menu
- * @param deleteScreen  the OnDeletePersona functor, passed to the Delete Persona menu
- */
-PersonaMenu::PersonaMenu(cDebugLobbyScreen* const& selectScreen, cDebugLobbyScreen* const& createScreen,
-                         cDebugLobbyScreen* const& deleteScreen)
-    : mCreatePersonaMenu(createScreen), mDeletePersonaMenu(deleteScreen), mScreen(selectScreen),
-      mTitleItem(str_Select_Persona), mSpaceItem(14), mCreatePersonaItem(&mCreatePersonaMenu, str_Create_Persona),
-      mDeletePersonaItem(&mDeletePersonaMenu, str_Delete_Persona)
-{
-    addItem(&mTitleItem, -1);
-    addItem(&mSpaceItem, -1);
-    int j;
-    for (j = 0; j < 4; j++) {
-        addItem(&mPersonaItems[j], -1);
-    }
-    addItem(&mCreatePersonaItem, -1);
-    addItem(&mDeletePersonaItem, -1);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festatenethelppopup", LobbyMenu_LobbyMenu);
-#ifdef SKIP_ASM
-extern char str_Select_Room[];
-
-/**
- * Constructs the debug "Select Room" menu: a title, a spacer and twelve blank room lines.
- *
- * Keeps the screen from @p screen (onCommand, LobbyMenu_onCommand, joins the chosen room through it), builds the
- * "Select Room" title and a spacer of 14 (the twelve command items are default-constructed) and adds all fourteen.
- * LobbyMenu_updaterooms fills in the room names.
- *
- * @param screen  the preview's OnSelectRoom functor (one word: the owning screen), by reference
- */
-LobbyMenu::LobbyMenu(cDebugLobbyScreen* const& screen) : mScreen(screen), mTitleItem(str_Select_Room), mSpaceItem(14)
-{
-    addItem(&mTitleItem, -1);
-    addItem(&mSpaceItem, -1);
-    int j;
-    for (j = 0; j < 12; j++) {
-        addItem(&mRoomItems[j], -1);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festatenethelppopup", RoomMenu_RoomMenu);
-#ifdef SKIP_ASM
-extern char str_Room_Occupants[];
-extern char str_Chat[];
-
-/**
- * Constructs the debug "Room Occupants" menu: a title, a spacer, 24 blank occupant lines and a "Chat" item.
- *
- * Keeps the screens from @p selectUserScreen (used for an occupant) and @p chatScreen (used by "Chat"; onCommand is
- * RoomMenu_onCommand), builds the "Room Occupants" title, a spacer of 14, 24 empty command items and a "Chat" action
- * item with ID kItem_Chat, and adds them in that order. RoomMenu_updateusers fills in the occupants.
- *
- * @param selectUserScreen  the preview's OnSelectUser functor (one word: the owning screen), by reference
- * @param chatScreen  the OnChat functor, by reference
- */
-RoomMenu::RoomMenu(cDebugLobbyScreen* const& selectUserScreen, cDebugLobbyScreen* const& chatScreen)
-    : mSelectUserScreen(selectUserScreen), mChatScreen(chatScreen), mTitleItem(str_Room_Occupants), mSpaceItem(14),
-      mChatItem(kItem_Chat, str_Chat, 0)
-{
-    addItem(&mTitleItem, -1);
-    addItem(&mSpaceItem, -1);
-    int j;
-    for (j = 0; j < 0x18; j++) {
-        addItem(&mUserItems[j], -1);
-    }
-    addItem(&mChatItem, -1);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festatenethelppopup", ChatMenu_ChatMenu);
-#ifdef SKIP_ASM
-extern char str_Chat_Menu[];
-extern char str_Enter_Chat[];
-
-/**
- * Constructs the debug "Chat Menu": a title, a spacer, an "Enter Chat" entry and fourteen canned chat lines.
- *
- * Keeps the screen from @p screen (onCommand, ChatMenu_onCommand, sends the chosen line as a lobby chat message
- * through it), builds the "Chat Menu" title, a spacer of 14 and a text entry labelled "Enter Chat", then gives the
- * fourteen command items ID j and the label ChatMenu::cannedLines[j] (canned lines such as "Assassins!"). Adds the
- * title, the spacer and the fourteen lines; likely bug: the "Enter Chat" entry is built but never added to the menu.
- *
- * @param screen  the preview's OnMessage functor (one word: the owning screen), by reference
- */
-ChatMenu::ChatMenu(cDebugLobbyScreen* const& screen)
-    : mScreen(screen), mTitleItem(str_Chat_Menu), mSpaceItem(14), mEnterChatItem(str_Enter_Chat, str_empty_d)
-{
-    addItem(&mTitleItem, -1);
-    addItem(&mSpaceItem, -1);
-    int j;
-    for (j = 0; j < 0xE; j++) {
-        cCommandMenuItem* item = &mMessageItems[j];
-        item->ID = j;
-        item->Caption = (const char*)ChatMenu::cannedLines[j];
-        addItem(item, -1);
-    }
-}
-#endif
-

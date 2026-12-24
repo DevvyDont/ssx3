@@ -149,115 +149,98 @@ segments:
       - [0x76a20, cpp, camera/trigger/all_in_one_trigger]
       - [0x77a68, cpp, camera/race/directionchasealgo]
       - [0x78e50, cpp, camera/race/allspinchasealgo]
-      - [0x7afc8, cpp, camera/trigger/cameratriggerfactory]
-
-      - [0x7bcc8, cpp, main/loadscreens]
-
-      - [0x7d5f8, cpp, fe/debugfe]
-
-      - [0x81b60, cpp, fe/festatedebug]
-
-      - [0x82148, cpp, fe/festatecharselect]
-
-      - [0x83928, cpp, fe/festatecharsetup]
-
-      - [0x842a8, cpp, fe/festateriderbio]
-
-      - [0x84de0, cpp, wscript/wscriptmission]
-
-      - [0x85668, cpp, fe/festatestore]
-
-      - [0x86a98, cpp, fe/festatecredits]
-
-      - [0x87658, cpp, fe/festateload]
-
-      - [0x87b50, cpp, fe/fememcard]
-
-      - [0x88c50, cpp, fe/festatelegal]
-
-      - [0x89800, cpp, fe/festateoptions]
-
-      - [0x8fad8, cpp, fe/festateprofile]
-
-      - [0x918c0, cpp, fe/festateriderbiodetail]
-
-      - [0x923b8, cpp, fe/festateruleselect]
-
-      - [0x93d80, cpp, fe/festatebigradio]
-
+      - [0x7afc8, cpp, fe/debugfe]
+      - [0x80df0, cpp, fe/feinput]
+      - [0x81508, cpp, fe/screenkeyboard]
+      - [0x82090, cpp, fe/festatecharselect]
+      - [0x838c0, cpp, fe/festatecharsetup]
+      - [0x84238, cpp, fe/festateriderdetail]
+      - [0x84a98, cpp, fe/festateubertrick]
+      - [0x86a18, cpp, fe/festatecredits]
+      - [0x87518, cpp, fe/festatestore]
+      - [0x87610, cpp, fe/festateload]
+      - [0x87a08, cpp, fe/festatememcard]
+      - [0x88c18, cpp, fe/festatelegal]
+      - [0x88d38, cpp, fe/festateoptions]
+      - [0x8fa98, cpp, fe/festateprofile]
+      - [0x91858, cpp, fe/festateriderbio]
+      - [0x92360, cpp, fe/festateruleselect]
       - [0x95528, cpp, fe/festatetransition]
-
-      - [0x95778, cpp, fe/ovstates]
-
-      - [0x964d8, cpp, fe/festatebonusmaterial]
-
-      - [0x966f8, cpp, fe/festatecharequip]
-
-      - [0x969a8, cpp, util/locale]
-
-      - [0x97540, cpp, fe/festateaudiooptions]
-
-      - [0x97f98, cpp, fe/messagecenter]
-
-      - [0x99db8, cpp, fe/festatecharequipdetail]
-
-      - [0x9f680, cpp, fe/feridermanager]
-
+      - [0x95738, cpp, fe/festatetitle]
+      - [0x95a60, cpp, fe/festatemainmenu]
+      - [0x96498, cpp, fe/festatebonusmaterial]
+      - [0x966f8, cpp, fe/fe]
+      - [0x96880, cpp, util/locale]
+      - [0x96ff0, cpp, fe/festateaudiooptions]
+      - [0x97b90, cpp, fe/festatebigradio]
+      - [0x99af0, cpp, fe/festatecharequip]
+      - [0x9d880, cpp, fe/feboltfilemanager]
+      - [0x9f3d0, cpp, fe/ferider]
+      - [0xa13c0, cpp, fe/feridermanager]
       - [0xa1648, cpp, fe/feflowstate]
-
-      - [0xa1720, cpp, fe/fereal]
-
-      - [0xa4090, cpp, fe/festateselectmp]
-
-      - [0xa4258, cpp, fe/ovstatemission]
-
-      - [0xa46e8, cpp, fe/feasyncfile]
-
-      - [0xc68e8, cpp, fe/fepopup]
-
-      - [0xcf758, cpp, seg/seg_CF758]
-
-      - [0xd00b0, cpp, fe/festaterewards]
-
-      - [0xd3678, cpp, fe/ovstatelodge]
-
-      - [0xd5368, cpp, fe/festatetrophyroom]
-
-      - [0xd76b0, cpp, fe/fememcardcallbacks]
-
-      - [0xdadb8, cpp, fe/festatenethelppopup]
-
-      - [0xdc148, cpp, main/all_in_one_main]
-
-      - [0xdfb90, cpp, fe/fepopupmisc]
-
+      - [0xa1720, cpp, fe/fecustom]
+      - [0xa2ce8, cpp, fe/fereal]
+      - [0xa3e20, cpp, fe/fesound]
+      - [0xa4050, cpp, fe/festateselectmp]
+      - [0xa4218, cpp, fe/festatempcircuit]
+      - [0xa4590, cpp, fe/feasyncfile]
+      - [0xa4dc8, cpp, fe/festatenetmessenger]
+      - [0xa87a0, cpp, fe/festatereadmessagepopup]
+      - [0xa9500, cpp, fe/festatenet]
+      - [0xacf70, cpp, fe/feblankpopup]
+      - [0xad010, cpp, fe/festatenetaccount]
+      - [0xaedd0, cpp, fe/festatenetchallenge]
+      - [0xb1f28, cpp, fe/festateonlinecharacterselect]
+      - [0xb2f88, cpp, fe/festatechatroom]
+      - [0xb4f78, cpp, fe/festatenetconfig]
+      - [0xb98f0, cpp, fe/festatenetcreate]
+      - [0xbdb58, cpp, fe/festatenetlobby]
+      - [0xbf7d8, cpp, fe/festatenetcreateroompopup]
+      - [0xbfe30, cpp, fe/festatelogin]
+      - [0xc0bb8, cpp, fe/festatenetmainmenu]
+      - [0xc13d0, cpp, fe/festateonlineagreement]
+      - [0xc1f40, cpp, fe/festatenetquickplaypopup]
+      - [0xc2c50, cpp, fe/festatenetssxworld]
+      - [0xc30f8, cpp, fe/festatenetquickmessages]
+      - [0xc3d18, cpp, fe/festatestats]
+      - [0xc6018, cpp, fe/festatenetnews]
+      - [0xc65f8, cpp, fe/fepopup]
+      - [0xcf6f0, cpp, fe/festaterewards]
+      - [0xd6038, cpp, fe/festaterelogin]
+      - [0xd6330, cpp, fe/fememcard]
+      - [0xda9c8, cpp, fe/fepopupconfirm]
+      - [0xdad48, cpp, fe/festatenethelppopup]
+      - [0xdb540, cpp, fe/debuglobbymenus]
+      - [0xdcc98, cpp, fe/all_in_one_festate]
+      - [0xe22f0, cpp, fe/messagecenter]
+      - [0xe6b80, cpp, fe/ovstateeventresults]
       - [0xe9ff0, cpp, fe/ovstatehud]
-
-      - [0xf4790, cpp, fe/festatelodge]
-
-      - [0xf5830, cpp, fe/festatebuyattrib]
-
-      - [0xf8198, cpp, fe/ovstateenterlodge]
-
-      - [0xf9168, cpp, fe/ovtemplatepausemenu]
-
-      - [0xfa188, cpp, fe/ovstatepause]
-
+      - [0xf40c0, cpp, fe/bxloadindicator]
+      - [0xf4700, cpp, fe/festatelodge]
+      - [0xf4ff8, cpp, fe/festatelodgeriderdetail]
+      - [0xf5728, cpp, fe/festatebuyattrib]
+      - [0xf64b0, cpp, fe/festatecareerstats]
+      - [0xf8198, cpp, fe/ovstatemission]
+      - [0xf8958, cpp, fe/ovstatetoptimes]
+      - [0xf9168, cpp, fe/ovstatepause]
+      - [0xfc6b8, cpp, fe/ovstatepreevent]
+      - [0xfebf0, cpp, fe/ovstatesavereplay]
+      - [0xff968, cpp, fe/ovstatesaveoptions]
+      - [0x100590, cpp, fe/ovstaterewards]
       - [0x101218, cpp, fe/ovstaterewardslist]
-
-      - [0x101700, cpp, fe/uitemplatemap]
-
+      - [0x101388, cpp, fe/uitemplatemap]
+      - [0x109498, cpp, fe/ovstatetransport]
       - [0x1096a8, cpp, fe/ovstatemap]
-
-      - [0x10b778, cpp, fe/ovtemplatedialog]
-
-      - [0x10ee30, cpp, fe/ovstatereplay]
-
+      - [0x10b380, cpp, fe/ovstates]
+      - [0x10e1d8, cpp, fe/ovtemplatedialog]
+      - [0x10ec68, cpp, fe/ovstatereplay]
       - [0x10f938, cpp, fe/ovstatetrophy]
-
-      - [0x1121a0, cpp, fe/ovstateprofile]
-
-      - [0x1137e8, cpp, fe/all_in_one_fe]
+      - [0x10faa0, cpp, fe/hudradar]
+      - [0x111940, cpp, fe/ovstateprivatemessage]
+      - [0x112088, cpp, fe/ovstateprofile]
+      - [0x113138, cpp, fe/ovstateautosave]
+      - [0x113680, cpp, fe/all_in_one_fe]
+      - [0x123448, cpp, fe/all_in_one_fe_rest]
 
       - [0x1237d0, cpp, luno/lunovm]
 

@@ -1,22 +1,68 @@
-#include "vtable.h"
 #include "common.h"
-#include "ui/uiengine.h"
-#include "render/2drender.h"
+#include "be/beintbagt.h"
 #include "ui/uimenu.h"
 #include "bx/math3d.h"
+#include "sound/ssxaudio.h"
+#include "fe/fereal.h"
+#include "fe/uistatebuypopup.h"
+#include "ui/uistate.h"
+#include "ui/uithing.h"
+#include "be/beintnewrace.h"
+#include "fe/festatecredits.h"
+#include "ui/uiengine.h"
+#include "ui/uitext.h"
+#include "fe/festateubertrick.h"
+#include "main/ssxapp.h"
+#include "ai/rideranim.h"
+#include "be/beintplayer.h"
+#include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "fe/festaterewards.h"
+#include "render/2drender.h"
 #include "render/font.h"
 #include "fe/festate.h"
 #include "fe/festateload.h"
 #include "ui/uitextscroll.h"
 #include "ui/uiicon.h"
 #include "ui/uiinput.h"
-#include "ui/uistate.h"
-#include "ui/uithing.h"
-#include "fe/festatecredits.h"
 #include "render/ps2graphicsman.h"
-#include "ui/uiscreen.h"
-#include "bx/bxutil.h"
 #include "libc.h"
+
+//100%
+INCLUDE_ASM("fe/festatecredits", cFEStateCredits_cFEStateCredits1);
+#ifdef SKIP_ASM
+/**
+ * Constructs the credits state (allocated as "cFEOptionsCredits", 104 bytes).
+ *
+ * Runs cUIState's constructor (cUIState_cUIState) with @p engine, stores cFEStateCredits_vtbl and mHashName 36, sets
+ * +0x60 to -100 and +0x64 to 1 (On Tour mPixelOffset, mPixelDelta) and clears +0x48, +0x58 and +0x5C (On Tour mpWidget,
+ * mpDolbyIcon, mpTextScroll).
+ *
+ * @param engine  the UI engine
+ */
+cFEStateCredits::cFEStateCredits(cUIEngine* engine) : cFEState(engine)
+{
+    mPixelOffset = -100;
+    mPixelDelta = 1;
+    mHashName = 36;
+    mpDolbyIcon = 0;
+    mpTextScroll = 0;
+    mpWidget = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festatecredits", _$_15cFEStateCredits);
+#ifdef SKIP_ASM
+/**
+ * Destroys the credits screen; it owns nothing of its own, so its cFEState and cUIState parts do the work and free it
+ * when asked.
+ */
+cFEStateCredits::~cFEStateCredits()
+{
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onCreateScreen);
@@ -349,80 +395,3 @@ void cFEStateCredits::onWidgetEvent(cUIThing* item, unsigned int msg)
     }
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/festatecredits", cFEState_onGainFocus);
-#ifdef SKIP_ASM
-extern "C" signed char cFEFlowState_getValue(void* self, char a1);
-// NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
-struct sFlowState_865A8 {
-    signed char count;
-    char* states;
-};
-extern sFlowState_865A8 gFlowState;
-
-/**
- * Gives an FE state focus and restores the selection of its first screen's "Menu" from the FE flow state.
- *
- * The index saved for the state's id (mHashName, 0xC) is read from the flow state (gFlowState, cFEFlowState_getValue)
- * and set with cUIMenu_setSelectedByIndex(); then cUIState_onGainFocus() runs.
- *
- * @param pPrevState  the state that had focus before, passed on to cUIState_onGainFocus()
- */
-void cFEState::onGainFocus(cUIState* pPrevState)
-{
-    cUIScreen* screen = (cUIScreen*)mScreens.first();
-    if (screen != 0) {
-        cUIMenu* menu = (cUIMenu*)screen->getObjectByHashName(GetHashValue32("Menu"));
-        if (menu != 0) {
-            menu->setSelectedByIndex(cFEFlowState_getValue(&gFlowState, *(signed char*)&mHashName));
-        }
-    }
-    cUIState::onGainFocus(pPrevState);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festatecredits", cFEState_onLoseFocus);
-#ifdef SKIP_ASM
-extern "C" void cFEFlowState_setValue(void* self, char a1, char a2);
-// NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
-
-/**
- * Front-end state losing focus: remembers which menu entry was selected, so it can be restored later.
- *
- * Finds the "Menu" object on the state's first screen and calls cFEFlowState_setValue (On Tour cFEFlowState::setValue)
- * on the flow state gFlowState with this state's id (+0xC) and the menu's selected index (+0x95).
- */
-void cFEState::onLoseFocus(cUIState*)
-{
-    cUIScreen* screen = (cUIScreen*)mScreens.first();
-    if (screen != 0) {
-        cUIMenu* obj = (cUIMenu*)screen->getObjectByHashName(GetHashValue32("Menu"));
-        if (((void*)obj) != 0) {
-            cFEFlowState_setValue(&gFlowState, *(signed char*)&mHashName, (signed char)obj->mScrollItemCurrent);
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festatecredits", cFEStateEventSelect_cFEStateEventSelect1);
-#ifdef SKIP_ASM
-/**
- * Constructs the event-select state with an engine, as built by the state factory (cFECustom_getNextState).
- *
- * Builds the UI state (cUIState_cUIState with @p engine), sets state id 19 and the cFEStateEventSelect_vtbl vtable, and
- * calls cUITemplate_MAP_init on +0x48 (its definition takes no argument and, for map styles 2 and up, sets
- * cUITemplate_MAP_mPeak to the current race location's peak). cFEStateEventSelect_cFEStateEventSelect is the
- * null-engine variant of this constructor, which does not set the state id.
- *
- * @param engine  the UI engine
- */
-cFEStateEventSelect::cFEStateEventSelect(cUIEngine* engine) : cFEState(engine)
-{
-    mHashName = 19;
-    mMap.init();
-}
-#endif
-

@@ -1,19 +1,44 @@
 #include "common.h"
-#include "vtable.h"
+#include "ui/uiengine.h"
+#include "ui/uimenu.h"
+#include "fe/festate.h"
+#include "fe/festateload.h"
+#include "ui/uiicon.h"
+#include "ui/uiinput.h"
+#include "ui/uistate.h"
+#include "ui/uithing.h"
+#include "fe/festatecredits.h"
+#include "render/ps2graphicsman.h"
+#include "ui/uiscreen.h"
+#include "bx/bxutil.h"
 #include "movie/mcoverlaymanager.h"
 #include "fe/fecustom.h"
-#include "ui/uiengine.h"
 #include "fe/festatememcard.h"
-#include "fe/festateload.h"
-#include "ui/uithing.h"
 #include "main/ssxapp.h"
 #include "fe/festatetransition.h"
 #include "pc_hook.h"
-#include "ui/uiinput.h"
-#include "ui/uiscreen.h"
-#include "bx/bxutil.h"
 #include "fe/festatenet.h"
 #include "fe/uitemplatemap.h"
+
+//100%
+INCLUDE_ASM("fe/festateload", cFEStateEventSelect_cFEStateEventSelect1);
+#ifdef SKIP_ASM
+/**
+ * Constructs the event-select state with an engine, as built by the state factory (cFECustom_getNextState).
+ *
+ * Builds the UI state (cUIState_cUIState with @p engine), sets state id 19 and the cFEStateEventSelect_vtbl vtable, and
+ * calls cUITemplate_MAP_init on +0x48 (its definition takes no argument and, for map styles 2 and up, sets
+ * cUITemplate_MAP_mPeak to the current race location's peak). cFEStateEventSelect_cFEStateEventSelect is the
+ * null-engine variant of this constructor, which does not set the state id.
+ *
+ * @param engine  the UI engine
+ */
+cFEStateEventSelect::cFEStateEventSelect(cUIEngine* engine) : cFEState(engine)
+{
+    mHashName = 19;
+    mMap.init();
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onCreateScreen);
@@ -244,98 +269,3 @@ void cFEStateEventSelect::onUpdate()
     mMap.onUpdate();
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/festateload", cFEStateMemCard_cFEStateMemCard1);
-#ifdef SKIP_ASM
-// cFEStateMemCard_mInstance holds the active load state (the unit declares it as int elsewhere).
-extern void* cFEStateMemCard_mInstance_K186A08 __asm__("cFEStateMemCard_mInstance");
-extern "C" void cFEStateMemCard_callbackLoadReady();
-extern "C" void cFEStateMemCard_callbackFileNotFound();
-extern "C" void cFEStateMemCard_callbackFileChecked();
-extern "C" void cFEStateMemCard_callbackSysRecheckFile();
-extern "C" void cFEStateMemCard_callbackCardsChecked();
-extern "C" void cFEStateMemCard_callbackConfirmFormat();
-extern "C" void cFEStateMemCard_callbackConfirmNoCards();
-extern "C" void cFEStateMemCard_callbackAcknowledgeCardStatusChange();
-extern "C" void cFEStateMemCard_callbackConfirmNoFreeBlocks();
-
-
-
-/**
- * Constructs the memory-card load state and points the memory-card manager's callbacks at the load handlers.
- *
- * Runs cFEMemCard_cFEMemCard2() with type 2, stores cFEStateMemCard_vtbl, makes itself the active load state
- * (cFEStateMemCard_mInstance) and clears cFEStateMemCard::mProfileFile and cFEStateMemCard::mStage. Sets mHashName
- * (+0xC), +0x204 and +0x23C to 1, +0x230, +0x234, +0x240 and +0x244 to 0, +0x19C to 26 and +0x22C and +0x238 to -1. On
- * cSSXApp_getMCManager()'s manager it sets +0x120, +0x124 and +0x12C to 1, +0x11C and +0x128 to 0, and installs nine
- * callbacks from fememcard (cFEStateMemCard_callbackLoadReady,
- * cFEStateMemCard_callbackFileNotFound, cFEStateMemCard_callbackFileChecked, cFEStateMemCard_callbackSysRecheckFile, cFEStateMemCard_callbackCardsChecked, cFEStateMemCard_callbackConfirmFormat, cFEStateMemCard_callbackConfirmNoCards, cFEStateMemCard_callbackAcknowledgeCardStatusChange,
- * cFEStateMemCard_callbackConfirmNoFreeBlocks). Callers allocate 584 bytes ("cFEStateMemCard").
- *
- * @param engine  the UI engine
- */
-cFEStateMemCard::cFEStateMemCard(cUIEngine* engine) : cFEMemCard(engine, 2)
-{
-    int one = 1;
-    cFEStateMemCard_mInstance_K186A08 = this;
-    cFEStateMemCard::mProfileFile = 0;
-    cFEStateMemCard::mStage = 0;
-    mAutoLoadOn = one;
-    mHashName = one;
-    mCard1Available = one;
-    mTotalSpaceRequired = 0;
-    mFreespaceCheckDone = 0;
-    mCard1Full = 0;
-    mCard1Error = 0;
-    mPopupType = 26;
-    mMissingSavedFileTypeFlags = -1;
-    mCard1MissingSavedFileTypeFlags = -1;
-    cMCOverlayManager* mc = (cMCOverlayManager*)SSXApp->getMCManager();
-    mc->mRetryToInit = one;
-    mc->mPollForNoCard = one;
-    mc->mPollForUnformatted = one;
-    mc->callbackLoadReady = (void (*)())((void*)cFEStateMemCard_callbackLoadReady);
-    mc->callbackFileNotFound = (void (*)())((void*)cFEStateMemCard_callbackFileNotFound);
-    mc->callbackFileChecked = (void (*)())((void*)cFEStateMemCard_callbackFileChecked);
-    mc->callbackSysRecheckFile = (void (*)())((void*)cFEStateMemCard_callbackSysRecheckFile);
-    mc->callbackCardsChecked = (void (*)())((void*)cFEStateMemCard_callbackCardsChecked);
-    mc->callbackConfirmFormat = (void (*)())((void*)cFEStateMemCard_callbackConfirmFormat);
-    mc->callbackConfirmNoCards = (void (*)())((void*)cFEStateMemCard_callbackConfirmNoCards);
-    mc->callbackAcknowledgeCardStatusChange =
-        (int (*)(int))((void*)cFEStateMemCard_callbackAcknowledgeCardStatusChange);
-    mc->callbackConfirmNoFreeBlocks = (void (*)())((void*)cFEStateMemCard_callbackConfirmNoFreeBlocks);
-    mc->mShowCardChangeNotify = 0;
-    mc->mPollForFullCard = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festateload", _$_15cFEStateMemCard);
-#ifdef SKIP_ASM
-extern int cFEStateMemCard_mInstance;
-
-/**
- * Destroys the start-up memory-card screen: clears the live-screen pointer cFEStateMemCard_mInstance; its cFEMemCard
- * part does the rest and frees it when asked.
- */
-cFEStateMemCard::~cFEStateMemCard()
-{
-    cFEStateMemCard_mInstance = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festateload", cFEStateMemCard_onWidgetMenu__FPv);
-#ifdef SKIP_ASM
-/**
- * Returns 0x100 for every menu event (the onWidgetMenu slot of cFEStateMemCard_vtbl).
- *
- * @return 0x100
- */
-int cFEStateMemCard::onWidgetMenu(cUIMenu*, unsigned int, unsigned int)
-{
-    return 0x100;
-}
-#endif
-

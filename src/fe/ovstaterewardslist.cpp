@@ -1,15 +1,10 @@
-#include "vtable.h"
 #include "common.h"
 #include "ui/uiengine.h"
-#include "be/beinterface.h"
-#include "fe/uitemplatemap.h"
 #include "be/beintnewrace.h"
 #include "fe/ovstaterewardslist.h"
 #include "ui/uithing.h"
-#include "be/be.h"
 #include "ui/uiscreen.h"
 #include "bx/bxutil.h"
-#include "fe/ovstates.h"
 
 //100%
 INCLUDE_ASM("fe/ovstaterewardslist", cOVStateRewardsList_onCreateScreen);
@@ -69,53 +64,3 @@ void cOVStateRewardsList::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
     }
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/ovstaterewardslist", getPeakMapLocation);
-#ifdef SKIP_ASM
-/**
- * Returns (by value) one 0x6C-byte map goal entry: race, freestyle or freeride, by peak and index.
- *
- * Kind 0 reads kPeakRaceLocations[@p peak][@p goalIndex] (4 per peak), 1 kPeakFreestyleLocations (5 per peak), 2 kPeakFreerideLocations (8 per peak); any other
- * kind returns kPeakRaceLocations[0][0]. cUITemplate_MAP_onWidgetEvent calls it with cUITemplate_MAP::mPeak, the
- * item's misc data and cUITemplate_MAP_mSelectedEvent.
- *
- * @param peak  the peak, 0-2
- * @param goalIndex  the goal index within the peak's table
- * @param kind  0 race, 1 freestyle, 2 freeride
- * @return a copy of the goal entry
- */
-extern "C" tMapLocation getPeakMapLocation(int peak, int goalIndex, int kind)
-{
-    if (kind == 0) {
-        return kPeakRaceLocations[peak][goalIndex];
-    } else if (kind == 1) {
-        return kPeakFreestyleLocations[peak][goalIndex];
-    } else if (kind == 2) {
-        return kPeakFreerideLocations[peak][goalIndex];
-    }
-    return kPeakRaceLocations[0][0];
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstaterewardslist", cUITemplate_MAP_init);
-#ifdef SKIP_ASM
-extern "C" void* cBENewRaceInterface_getLocation(void* iface);
-
-/**
- * Points the map template at the peak of the current race location when the map style is 2 or more.
- *
- * Then cUITemplate_MAP::mPeak = the word at +0x54 of cBENewRaceInterface_getLocation (back-end interface 0); styles 0
- * and 1 leave it alone. Called when the map overlays are built (cOVStateManager_triggerOverlay, cOVStateManager_triggerPopup,
- * cOVState_TRANSPORT_cOVState_TRANSPORT_2) and by the credits and main-module code.
- */
-void cUITemplate_MAP::init()
-{
-    if (cUITemplate_MAP::mMapStyle >= 2) {
-        cUITemplate_MAP::mPeak = ((const tBELocationDB*)cBENewRaceInterface_getLocation(
-                cBE::getBE()->getInterface(0)))->segmentID;
-    }
-}
-#endif
-

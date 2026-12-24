@@ -1,23 +1,25 @@
 #include "common.h"
+#include "ui/uithing.h"
+#include "ui/uiinput.h"
+#include "fe/screenkeyboard.h"
+#include "ui/uiscreen.h"
+#include "ui/uiengine.h"
+#include "ui/uitext.h"
+#include "fe/festatecharselect.h"
+#include "fe/fecustom.h"
+#include "bx/bxutil.h"
 #include "eeasm.h"
 #include "minmax.h"
-#include "be/beinterface.h"
 #include "be/beintplayer.h"
 #include "ui/uimenu.h"
 #include "ui/uiicon.h"
-#include "vtable.h"
 #include "bx/math3d.h"
 #include "fe/ferider.h"
 #include "be/berewarddb.h"
 #include "fe/fereal.h"
 #include "fe/festatecharsetup.h"
 #include "ui/uistate.h"
-#include "ui/uiinput.h"
-#include "ui/uithing.h"
 #include "be/beintnewrace.h"
-#include "ui/uiengine.h"
-#include "ui/uitext.h"
-#include "fe/festatecharselect.h"
 #include "main/ssxapp.h"
 #include "pc_hook.h"
 #include "units.h"
@@ -26,10 +28,7 @@
 #include "be/beintcharacter.h"
 #include "be/beintreward.h"
 #include "be/beintstat.h"
-#include "fe/fecustom.h"
 #include "ui/uiprogress.h"
-#include "ui/uiscreen.h"
-#include "bx/bxutil.h"
 #include "bx/memnew.h"
 #include "bx/ps2main.h"
 #include "libc.h"
@@ -37,6 +36,39 @@
 #include "seg/libgcc.h"
 #include "fe/festateoptions.h"
 #include "fe/festateprofile.h"
+
+//100%
+INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_cFEStateCharSelect);
+#ifdef SKIP_ASM
+/**
+ * Constructs the character-select state for one rider slot: base cUIState, cFEStateCharSelect_vtbl, state id 9.
+ *
+ * Runs the cUIState constructor cUIState_cUIState(), stores cFEStateCharSelect_vtbl and mHashName 9, sets +0x54 to 1,
+ * mUserNum (+0x44) to @p count and clears +0x48 and +0x4C. mCtrlBits (+0x15) starts at 0xFF with the controller mask of
+ * every earlier rider slot (0 .. @p count - 1, cFECustom_getPlayerCtrlMask() on the engine's FE custom object) removed, so a
+ * controller that already picked a character cannot drive this one. cFECustom_getNextState() and cFECustom_getPrevState()
+ * allocate it (144 bytes, "cFEStateCharSelect").
+ *
+ * @param owner  the UI engine (mpEngine)
+ * @param count  the rider slot choosing now (0 = first player); stored as mUserNum
+ */
+cFEStateCharSelect::cFEStateCharSelect(cUIEngine* owner, signed char count) : cFEState(owner)
+{
+    signed char n = count;
+    int i = 0;
+    unsigned char mask = 0xFF;
+    mHashName = 9;
+    mbIsFirst = 1;
+    mUserNum = n;
+    mpSelectedCharWidget = 0;
+    mCheatCharID = 0;
+    cFECustom* mgr = (cFECustom*)mpEngine->mpCustom;
+    for (; i < n; i++) {
+        mask &= ~mgr->getPlayerCtrlMask((signed char)i);
+    }
+    mCtrlBits = mask;
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onCreateScreen);
@@ -844,25 +876,3 @@ void cFEStateCheatCharSelect::updateCharWidgets()
     }
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSetup_cFEStateCharSetup);
-#ifdef SKIP_ASM
-/**
- * Constructs the character-setup state for a user.
- *
- * Builds the UI state (cUIState_cUIState), sets state id 0xC, the cFEStateCharSetup_vtbl vtable and the user (+0x44),
- * stores cFECustom_getPlayerCtrlMask's value for the user at +0x15 and clears the show-rider flag (+0x4C).
- *
- * @param engine  the UI engine
- * @param idx  the user (controller) index
- */
-cFEStateCharSetup::cFEStateCharSetup(cUIEngine* engine, signed char idx) : cFEState(engine)
-{
-    mHashName = 0xC;
-    mUserNum = idx;
-    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
-    mbDraw3D = 0;
-}
-#endif
-

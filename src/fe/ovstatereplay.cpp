@@ -1,21 +1,105 @@
+#include "pc_hook.h"
 #include "common.h"
-#include "replay/replay.h"
-#include "ui/uiengine.h"
-#include "ui/uimenu.h"
-#include "ui/uithing.h"
-#include "fe/ovstatereplay.h"
-#include "ui/uiinput.h"
+#include "be/beintmission.h"
+#include "be/beintscore.h"
+#include "ui/uitext.h"
 #include "fe/ovstate.h"
+#include "fe/ovstatemanager.h"
+#include "ui/uiscreen.h"
+#include "ui/uiengine.h"
+#include "ui/uithing.h"
+#include "ui/uimenu.h"
+#include "replay/replay.h"
+#include "be/beintnewrace.h"
+#include "fe/ovtemplatedialog.h"
+#include "fe/ovstatereplay.h"
+#include "fe/ovstatepause.h"
+#include "fe/ovstateeventresults.h"
+#include "fe/ovstatetransport.h"
+#include "be/beintnetwork.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
-#include "ui/uiscreen.h"
-#include "ui/uitext.h"
+#include "ai/ai.h"
+#include "ai/player.h"
+#include "util/locale.h"
+#include "fe/ovstatebigchallenge.h"
+#include "wscript/wscriptman.h"
 #include "bx/bxutil.h"
-#include "fe/festaterewards.h"
-#include "fe/ovstatemanager.h"
+#include "fe/hudradar.h"
+#include "fe/ovstateenterlodge.h"
+#include "fe/ovstateheat.h"
+#include "fe/ovstatemap.h"
+#include "fe/ovstaterewards.h"
 #include "fe/ovstates.h"
+#include "fe/ovstatetoptimes.h"
 #include "libc.h"
 #include "main/ssxappdtor.h"
+#include "fe/messagecenter.h"
+#include "fe/ovstateautosave.h"
+#include "fe/ovstateprofile.h"
+#include "fe/ovstatesaveoptions.h"
+#include "fe/ovstatesavereplay.h"
+#include "ui/uiinput.h"
+#include "fe/festaterewards.h"
+
+#ifdef SKIP_ASM
+struct cUIScreen;
+#endif
+
+//100%
+INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onCreateScreen);
+#ifdef SKIP_ASM
+/**
+ * Creates the replay overlay ("64replay"): hides the popup and help, shows the timeline toggle and sets the
+ * camera name.
+ *
+ * When the replay was loaded from a save (cReplay Loaded), selects menu item 2 and hides and disables the
+ * save
+ * replay option.
+ */
+void cOVState_REPLAY::onCreateScreen()
+{
+    mHashName = GetHashValue32("64replay");
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("64replay"), 0);
+    mpScreen = screen;
+    if (screen != 0) {
+        screen->playFrame(0, 0);
+    }
+    cOVState::onCreateScreen();
+    mTimeLineHidden = 0;
+    mShowPopupMenu = 0;
+    hideObjSafe("ReplayMenuPopup");
+    hideObjSafe("showhelp");
+    if (mTimeLineHidden != 0) {
+        hideObjSafe("hidetimeline");
+        showObjSafe("showtimeline");
+    } else {
+        showObjSafe("hidetimeline");
+        hideObjSafe("showtimeline");
+    }
+    mBottom_y = 245;
+    mMinBottom_y = 245;
+    mMaxBottom_y = 0x1E0;
+    mBottom_ydiff = 0;
+    setupCameraName();
+    if (SSXApp->Game->Replay->Loaded != 0) {
+        mLoaded = 1;
+    } else {
+        mLoaded = 0;
+    }
+    cUIMenu* obj = (cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("ReplayMenu"));
+    *(int*)&obj->mAttrMenu |= 8;
+    if (mLoaded != 0) {
+        if (obj != 0) obj->setSelectedByIndex(2);
+        cUIThing* saveReplayOption = mpScreen->getObjectByHashName(GetHashValue32("option_savereplay"));
+        if (saveReplayOption != 0) {
+            saveReplayOption->setVisible(0);
+            saveReplayOption->setStatic(0);
+        }
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onWidgetCreate);
@@ -376,4 +460,3 @@ void cOVState::onUpdate()
     cUIState::onUpdate();
 }
 #endif
-

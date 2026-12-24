@@ -1,27 +1,184 @@
-#include "vtable.h"
 #include "common.h"
-#include "pc_hook.h"
-#include "be/beinterface.h"
-#include "ui/uistate.h"
-#include "ui/uiengine.h"
+#include "ui/uithing.h"
 #include "ui/uiicon.h"
 #include "ui/uitext.h"
 #include "sound/ssxaudio.h"
 #include "fe/festateaudiooptions.h"
-#include "fe/festatebigradio.h"
-#include "ui/uithing.h"
+#include "util/locale.h"
+#include "be/beintoption.h"
+#include "pc_hook.h"
+#include "ui/uiengine.h"
 #include "main/ssxapp.h"
-#include "ui/uimenu.h"
-#include "placementnew.h"
 #include "be/be.h"
-#include "be/beintecon.h"
 #include "be/beintplayer.h"
 #include "be/beintreward.h"
 #include "fe/fecustom.h"
 #include "ui/uiscreen.h"
 #include "bx/bxutil.h"
 #include "bx/memnew.h"
+#include "fe/festatebigradio.h"
+#include "main/all_in_one_main.h"
 #include "sound/audiointerface.h"
+#include "ui/uistate.h"
+#include "ui/uimenu.h"
+
+//100%
+INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_cFEStateAudioOptions);
+#ifdef SKIP_ASM
+/**
+ * Constructs the audio options state for one player.
+ *
+ * Clears the widget pointers, looks up the "checkbox" and "empty box" entries (cUITextureBank_getElementByHashname on the engine's
+ * +0x58 table) shown in the mode boxes, and reads the player's character, the selected music mode
+ * (cBERewardInterface_getRadioMode; going by the menu items' ids, probably 0 radio big, 1 request line, 2 big mountain, 3
+ * playlist) and whether the playlist has any songs (on the host, a song pack's ticked song counts: pc/packmusic.cpp).
+ *
+ * @param engine   the UI engine
+ * @param idx      player (user) number (On Tour userNum)
+ * @param inStore  nonzero when opened from the store (+0x74)
+ */
+cFEStateAudioOptions::cFEStateAudioOptions(cUIEngine* engine, signed char idx, int inStore) : cFEState(engine)
+{
+    mHashName = 0x10;
+    mUserNum = idx;
+    cFECustom* feCustom = (cFECustom*)mpEngine->mpCustom;
+    if (feCustom != 0) {
+        mCtrlBits = feCustom->getPlayerCtrlMask(idx);
+    }
+    mpHelpText = 0;
+    mpEditRequestOption = 0;
+    mpRequestLineOption = 0;
+    mpPlaylistOption = 0;
+    for (int i = 3; i >= 0; i--) {
+        ((int*)(&mpChecks[0]))[i] = 0;
+    }
+    mInStore = inStore;
+    cUIEngine* engineObj = mpEngine;
+    int hash = GetHashValue32("checkbox");
+    mpCheckBox = (cTextureElement*)engineObj->mTextureBank.getElementByHashname(hash);
+    cUIEngine* engineObj2 = mpEngine;
+    int emptyBoxHash = GetHashValue32("empty box");
+    mpEmptyBox = (cTextureElement*)engineObj2->mTextureBank.getElementByHashname(emptyBoxHash);
+    mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
+    cBERewardInterface* ri = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    mRadioMode = ri->getRadioMode(mUserNum, mCharID);
+    mCreatedRequestList = ri->getNumSongsInPlayList(mUserNum, mCharID) > 0;
+    PC_HOOK(music_playlist_created, &mCreatedRequestList); // PC: the packs' ticked songs count (pc/packmusic.cpp)
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onCreateScreen);
+#ifdef SKIP_ASM
+/**
+ * Opens the audio options screen: the PDA version ("142audio_pda") in game, otherwise "140audio".
+ *
+ * In game it tells the "hud" state handleEvent(3, 0); in the front end it calls
+ * cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 4).
+ * The new screen is kept at +0x40 and starts at frame 0.
+ */
+void cFEStateAudioOptions::onCreateScreen()
+{
+    char* name;
+    if ((void*)SSXApp->Game != 0) {
+        name = "142audio_pda";
+        cUIState* obj = (cUIState*)mpEngine->mStateStack.findState(GetHashValue32("hud"));
+        if (obj != 0) {
+            obj->handleEvent(3, 0);
+        }
+    } else {
+        name = "140audio";
+        cAudioInterface_bxAudio()->SetFrontEndMusicMode(4);
+    }
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32(name), 0);
+    mpScreen = screen;
+    if (screen != 0) {
+        screen->playFrame(0, 0);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onDestroyScreen);
+#ifdef SKIP_ASM
+/**
+ * Closes the audio options screen; in game it first tells the "hud" state handleEvent(4, 0).
+ */
+void cFEStateAudioOptions::onDestroyScreen()
+{
+    if ((void*)SSXApp->Game != 0) {
+        cUIState* obj = (cUIState*)mpEngine->mStateStack.findState(GetHashValue32("hud"));
+        if (obj != 0) {
+            obj->handleEvent(4, 0);
+        }
+    }
+    // retail calls cUIState::onDestroyScreen directly (not virtually)
+    cUIState::onDestroyScreen();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onGainTransition);
+#ifdef SKIP_ASM
+/**
+ * On the first transition with an empty playlist, hides the options that need songs.
+ *
+ * Hides "request line", "playlist", the "2box" and "3box" ticks and, unless opened from the store, "edit
+ * req".
+ *
+ * @param bFirstTime  nonzero on the state's first transition
+ * @return always 0
+ */
+bool cFEStateAudioOptions::onGainTransition(bool bFirstTime)
+{
+    if (bFirstTime != 0 && mCreatedRequestList == 0) {
+        mpRequestLineOption->setVisible(0);
+        mpPlaylistOption->setVisible(0);
+        mpChecks[1]->setVisible(0);
+        mpChecks[3]->setVisible(0);
+        if (mInStore == 0) {
+            mpEditRequestOption->setVisible(0);
+        }
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onGainFocus);
+#ifdef SKIP_ASM
+/**
+ * When the playlist is empty, shows the song options but greyed out and disabled.
+ *
+ * "request line", "playlist" and (unless in the store) "edit req" are made visible, switched to the disabled
+ * colour and disabled; the "2box" and "3box" ticks are made visible and coloured with gDisableColour. Then
+ * runs cFEState_onGainFocus().
+ *
+ * @param pPrevState  the state that had focus before (On Tour cUIState*)
+ */
+void cFEStateAudioOptions::onGainFocus(cUIState* pPrevState)
+{
+    if (mCreatedRequestList == 0) {
+        mpRequestLineOption->setVisible(1);
+        mpChecks[1]->setVisible(1);
+        mpEditRequestOption->setVisible(1);
+        mpPlaylistOption->setVisible(1);
+        mpChecks[3]->setVisible(1);
+        mpRequestLineOption->setUseDisabledColour(true);
+        mpRequestLineOption->setEnabled(false);
+        mpChecks[1]->setColour(gDisableColour);
+        mpPlaylistOption->setUseDisabledColour(true);
+        mpPlaylistOption->setEnabled(false);
+        mpChecks[3]->setColour(gDisableColour);
+        if (mInStore == 0) {
+            mpEditRequestOption->setUseDisabledColour(true);
+            mpEditRequestOption->setEnabled(false);
+        }
+    }
+    cFEState::onGainFocus(pPrevState);
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onWidgetCreate);
@@ -291,270 +448,3 @@ int cFEStateAudioOptions::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsig
     return 257;
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_cFEStateRequestLine);
-#ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
-extern "C" void MEM_fill(void* p, int c, int n);
-extern "C" int cUITextureBank_getElementByHashname(void* list, int hash);
-
-static inline cTextureElement* Find_196B90(cUIEngine* mgr, int hash)
-{
-    return (cTextureElement*)cUITextureBank_getElementByHashname(&mgr->mTextureBank, hash);
-}
-
-#if RETAIL_VTABLES
-/**
- * Constructs a request-line (playlist) state for a user.
- *
- * Runs the cUIState constructor cUIState_cUIState (the engine reaches it in the second argument register), sets the state
- * id (mHashName) to 17, stores cFEStateRequestLine_vtbl and the user (mUserNum), and copies the user's control mask
- * from the custom interface (cFECustom_getPlayerCtrlMask) into mCtrlBits when there is one. Zeroes mSongOrder and the
- * widget pointers, keeps @p inStore in mInStore, finds the "checkbox", "empty_box" and "yell_dollar_sign" texture
- * elements (mpCheckBox, mpEmptyBox, mpDollarSign), reads the user's character (mCharID,
- * cBENewPlayerInterface_getPlayerCharID), money (mMoney, cBEEconInterface_getMoney) and the two 64-bit song masks of BE
- * interface 13 (cBERewardInterface_getOwnedSongList into mOwnedSong, cBERewardInterface_getPlayList into mPlaylist),
- * copies the audio object's mNumFESongs into mNumSongs and runs cFEStateRequestLine_generatePlayList.
- *
- * @param requestLine    the state's memory (528 bytes)
- * @param uiEngine   the UI engine (not read here; see above)
- * @param idx  the user
- * @param inStore   nonzero when opened from the store (cFECustom_getNextState passes gInLodge)
- * @return @p requestLine
- */
-extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* requestLine, cUIEngine* uiEngine,
-        signed char idx, int inStore)
-{
-    cFEStateRequestLine* self = requestLine;
-    cUIState_cUIState(self);
-    self->mHashName = 17;
-    VPTR_OF(cListNode, self) = cFEStateRequestLine_vtbl;
-    self->mUserNum = idx;
-    if (self->mpEngine->mpCustom != 0)
-        self->mCtrlBits = ((cFECustom*)self->mpEngine->mpCustom)->getPlayerCtrlMask(idx);
-    MEM_fill(self->mSongOrder, 0, 0x100);
-    self->mNumSongs = 0;
-    self->mFirstVisibleSong = 0;
-    self->mpRadioMenu = 0;
-    for (int i = 0; i < 8; i++)
-    {
-        self->mpSongTitles[i] = 0;
-        self->mpCheckMarks[i] = 0;
-    }
-    self->mpCurSongTitle = 0;
-    self->mpCurSongArtist = 0;
-    for (int i = 5; i >= 0; i--)
-        self->mpFreeSongMarker[i] = 0;
-    self->mInStore = inStore;
-    self->mpArtist = 0;
-    self->mpCostText = 0;
-    self->mpCost = 0;
-    self->mpCash = 0;
-    self->mpNumSongs = 0;
-    self->mpHelpText = 0;
-    self->mpArrowUp = 0;
-    self->mpArrowDown = 0;
-    self->mpSelectButtonText = 0;
-    self->mpSelectButtonIcon = 0;
-    self->mpPreviewButtonText = 0;
-    self->mpPreviewButtonIcon = 0;
-    self->mPlaylist = 0;
-    {
-        cUIEngine* mgr = self->mpEngine;
-        self->mpCheckBox = Find_196B90(mgr, GetHashValue32("checkbox"));
-    }
-    {
-        cUIEngine* mgr = self->mpEngine;
-        self->mpEmptyBox = Find_196B90(mgr, GetHashValue32("empty box"));
-    }
-    {
-        cUIEngine* mgr = self->mpEngine;
-        self->mpDollarSign = Find_196B90(mgr, GetHashValue32("yell_dollar sign"));
-    }
-    self->mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(self->mUserNum);
-    self->mMoney = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(self->mUserNum, self->mCharID);
-    cBERewardInterface* ifc = (cBERewardInterface*)cBE::getBE()->getInterface(13);
-    self->mOwnedSong = ifc->getOwnedSongList(self->mUserNum, self->mCharID);
-    PC_HOOK(music_owned_songs, &self->mOwnedSong); // PC: the packs' songs owned, in the store too (pc/packmusic.cpp)
-    self->mPlaylist = ifc->getPlayList(self->mUserNum, self->mCharID);
-    PC_HOOK(music_playlist_load, &self->mPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
-    self->mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
-    self->generatePlayList();
-    PC_HOOK(music_list_order, self->mSongOrder, self->mNumSongs); // PC: packs' songs after SSX 3's (pc/packmusic.cpp)
-    return self;
-}
-#else
-/**
- * Constructs a request-line (playlist) state for a user.
- *
- * Sets the state id (mHashName) to 17 and the user (mUserNum), and copies the user's control mask from the custom
- * interface (cFECustom_getPlayerCtrlMask) into mCtrlBits when there is one. Zeroes mSongOrder and the widget
- * pointers, keeps @p inStore in mInStore, finds the "checkbox", "empty_box" and "yell_dollar_sign" texture elements
- * (mpCheckBox, mpEmptyBox, mpDollarSign), reads the user's character (mCharID), money (mMoney) and the two 64-bit song
- * masks of BE interface 13 (mOwnedSong, mPlaylist), copies the audio object's mNumFESongs into mNumSongs and
- * generates the playlist.
- *
- * @param engine   the UI engine
- * @param userNum  the user
- * @param inStore  nonzero when opened from the store (cFECustom_getNextState passes gInLodge)
- */
-cFEStateRequestLine::cFEStateRequestLine(cUIEngine* engine, signed char userNum, int inStore) : cFEState(engine)
-{
-    mHashName = 17;
-    mUserNum = userNum;
-    if (mpEngine->mpCustom != 0)
-        mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(userNum);
-    MEM_fill(mSongOrder, 0, sizeof(mSongOrder));
-    mNumSongs = 0;
-    mFirstVisibleSong = 0;
-    mpRadioMenu = 0;
-    for (int i = 0; i < 8; i++)
-    {
-        mpSongTitles[i] = 0;
-        mpCheckMarks[i] = 0;
-    }
-    mpCurSongTitle = 0;
-    mpCurSongArtist = 0;
-    for (int i = 5; i >= 0; i--)
-        mpFreeSongMarker[i] = 0;
-    mInStore = inStore;
-    mpArtist = 0;
-    mpCostText = 0;
-    mpCost = 0;
-    mpCash = 0;
-    mpNumSongs = 0;
-    mpHelpText = 0;
-    mpArrowUp = 0;
-    mpArrowDown = 0;
-    mpSelectButtonText = 0;
-    mpSelectButtonIcon = 0;
-    mpPreviewButtonText = 0;
-    mpPreviewButtonIcon = 0;
-    mPlaylist = 0;
-    mpCheckBox = Find_196B90(mpEngine, GetHashValue32("checkbox"));
-    mpEmptyBox = Find_196B90(mpEngine, GetHashValue32("empty box"));
-    mpDollarSign = Find_196B90(mpEngine, GetHashValue32("yell_dollar sign"));
-    mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
-    mMoney = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(mUserNum, mCharID);
-    cBERewardInterface* ifc = (cBERewardInterface*)cBE::getBE()->getInterface(13);
-    mOwnedSong = ifc->getOwnedSongList(mUserNum, mCharID);
-    PC_HOOK(music_owned_songs, &mOwnedSong); // PC: the packs' songs owned, in the store too (pc/packmusic.cpp)
-    mPlaylist = ifc->getPlayList(mUserNum, mCharID);
-    PC_HOOK(music_playlist_load, &mPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
-    mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
-    generatePlayList();
-    PC_HOOK(music_list_order, mSongOrder, mNumSongs); // PC: the packs' songs after SSX 3's (pc/packmusic.cpp)
-}
-#endif /* RETAIL_VTABLES */
-#endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's constructor under its C name, for the C callers (the audio options' and the front end's
- * request-line popups).
- *
- * @param requestLine  the state's memory
- * @param uiEngine     the UI engine
- * @param idx          the user
- * @param inStore      nonzero when opened from the store
- * @return the state (@p requestLine)
- */
-extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* requestLine, cUIEngine* uiEngine,
-        signed char idx, int inStore)
-{
-    return new (requestLine) cFEStateRequestLine(uiEngine, idx, inStore);
-}
-#endif /* !RETAIL_VTABLES */
-
-//100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onCreateScreen);
-#ifdef SKIP_ASM
-/**
- * Creates the request-line screen: "16radio" in the front end, or "143radio_pda" in game with the HUD told to
- * hide (3).
- *
- * Then makes the song menu scrollable over the song count (+0x14C).
- */
-void cFEStateRequestLine::onCreateScreen()
-{
-    char* name = "16radio";
-    if ((void*)SSXApp->Game != 0) {
-        name = "143radio_pda";
-        cUIStateStack* list = &mpEngine->mStateStack;
-        cUIState* obj = (cUIState*)((char*)list->findState(GetHashValue32("hud")));
-        if (((char*)obj) != 0) {
-            obj->handleEvent(3, 0);
-        }
-    }
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32(name), 0);
-    if (screen != 0) {
-        screen->playFrame(0, 0);
-    }
-    mpRadioMenu->setScrollableMenu(*(unsigned char*)&mNumSongs);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onDestroyScreen);
-#ifdef SKIP_ASM
-/**
- * Destroys the request-line screen, first telling the in-game HUD to come back (4) when a game is running.
- */
-void cFEStateRequestLine::onDestroyScreen()
-{
-    if ((int)SSXApp->Game != 0) {
-        cUIState* obj = (cUIState*)mpEngine->mStateStack.findState(GetHashValue32("hud"));
-        if (((void*)obj) != 0) {
-            obj->handleEvent(4, 0);
-        }
-    }
-    // retail calls cUIState::onDestroyScreen directly (not virtually)
-    cUIState::onDestroyScreen();
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onGainFocus);
-#ifdef SKIP_ASM
-/**
- * Gives the request-line state focus and redraws its play list from the top.
- *
- * Runs the base cFEState::onGainFocus(), resets the list's first visible song (0x150) to 0, then refreshes the
- * play list, the now-playing title and artist texts (cFEStateRequestLine_updateCurrentlyPlaying()), the button texts and the help text.
- *
- * @param pPrevState  the state that had focus before, passed on to cFEState::onGainFocus()
- */
-void cFEStateRequestLine::onGainFocus(cUIState* pPrevState)
-{
-    cFEState::onGainFocus(pPrevState);
-    mFirstVisibleSong = 0;
-    updatePlayList();
-    updateCurrentlyPlaying();
-    updateButtonsText(0);
-    updateHelpText(0);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onGainTransition);
-#ifdef SKIP_ASM
-/**
- * Refreshes the request line's list arrows, button texts and help text when its gain transition starts.
- *
- * Does the refresh only when @p bFirstTime is nonzero, and returns 0 like the base cUIState_onGainTransition().
- *
- * @param bFirstTime  the state's first-time flag as passed by the state stack; nonzero on the transition's first call
- * @return always 0
- */
-bool cFEStateRequestLine::onGainTransition(bool bFirstTime)
-{
-    if (bFirstTime != 0) {
-        updatePlayListArrows();
-        updateButtonsText(0);
-        updateHelpText(0);
-    }
-    return false;
-}
-#endif
-

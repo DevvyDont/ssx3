@@ -1,34 +1,60 @@
-#include "vtable.h"
 #include "common.h"
 #include "eeasm.h"
-#include "be/beinterface.h"
+#include "be/beintplayer.h"
+#include "ui/uimenu.h"
+#include "ui/uiicon.h"
 #include "bx/math3d.h"
 #include "fe/ferider.h"
-#include "sound/ssxaudio.h"
 #include "fe/fereal.h"
-#include "fe/festateriderdetail.h"
 #include "fe/festatecharsetup.h"
-#include "pc_hook.h"
-#include "ui/uiengine.h"
+#include "ui/uistate.h"
+#include "ui/uiinput.h"
 #include "ui/uithing.h"
 #include "be/beintnewrace.h"
-#include "main/ssxapp.h"
-#include "ui/uimenu.h"
+#include "ui/uiengine.h"
 #include "ui/uitext.h"
-#include "placementnew.h"
+#include "fe/festatecharselect.h"
+#include "main/ssxapp.h"
+#include "pc_hook.h"
 #include "units.h"
 #include "animation/rideranimbase.h"
 #include "be/be.h"
 #include "be/beintcharacter.h"
-#include "be/beintplayer.h"
+#include "be/beintstat.h"
 #include "fe/fecustom.h"
+#include "ui/uiprogress.h"
 #include "ui/uiscreen.h"
 #include "bx/bxutil.h"
-#include "bx/mathconst.h"
 #include "bx/memnew.h"
 #include "bx/ps2main.h"
-#include "sound/audiointerface.h"
 #include "fe/festateoptions.h"
+#include "fe/festateprofile.h"
+#include "sound/ssxaudio.h"
+#include "fe/festateriderdetail.h"
+#include "placementnew.h"
+#include "bx/mathconst.h"
+#include "sound/audiointerface.h"
+
+//100%
+INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_cFEStateCharSetup);
+#ifdef SKIP_ASM
+/**
+ * Constructs the character-setup state for a user.
+ *
+ * Builds the UI state (cUIState_cUIState), sets state id 0xC, the cFEStateCharSetup_vtbl vtable and the user (+0x44),
+ * stores cFECustom_getPlayerCtrlMask's value for the user at +0x15 and clears the show-rider flag (+0x4C).
+ *
+ * @param engine  the UI engine
+ * @param idx  the user (controller) index
+ */
+cFEStateCharSetup::cFEStateCharSetup(cUIEngine* engine, signed char idx) : cFEState(engine)
+{
+    mHashName = 0xC;
+    mUserNum = idx;
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
+    mbDraw3D = 0;
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onCreateScreen);
@@ -377,65 +403,3 @@ void cFEStateCharSetup::show3DCharacter(int on)
     }
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/festatecharsetup", cFEStateRiderDetail_cFEStateRiderDetail);
-#ifdef SKIP_ASM
-extern "C" void* cFEStateCharSetup_cFEStateCharSetup(void* self, void* engine, signed char idx);
-
-#if RETAIL_VTABLES
-/**
- * Constructs the rider-detail state for a user on top of the character-setup state.
- *
- * Runs the character-setup constructor (cFEStateCharSetup_cFEStateCharSetup), then sets state id 13, the cFEStateRiderDetail_vtbl vtable, the
- * user (+0x44), cFECustom_getPlayerCtrlMask's value for the user at +0x15 and clears the show-rider flag (+0x4C).
- *
- * @param engine  the UI engine
- * @param idx  the user (controller) index
- * @return @p self
- */
-extern "C" void* cFEStateRiderDetail_cFEStateRiderDetail(cFEStateRiderDetail* self, cUIEngine* engine, signed char idx)
-{
-    cFEStateCharSetup_cFEStateCharSetup(self, engine, idx);
-    self->mHashName = 13;
-    VPTR_OF(cListNode, self) = cFEStateRiderDetail_vtbl;
-    self->mUserNum = idx;
-    self->mCtrlBits = ((cFECustom*)self->mpEngine->mpCustom)->getPlayerCtrlMask(idx);
-    self->mbDraw3D = 0;
-    return ((void*)self);
-}
-#else
-/**
- * Constructs the rider-detail state for a user on top of the character-setup state.
- *
- * Sets state id 13, the user (mUserNum), the user's controller bits (cFECustom_getPlayerCtrlMask) and clears the
- * show-rider flag (mbDraw3D). The fork models the class on cFEState with cFEStateCharSetup's fields written out, so
- * this skips the character-setup constructor: it stores the same four fields (state id 12), all stored again here.
- *
- * @param engine  the UI engine
- * @param idx  the user (controller) index
- */
-cFEStateRiderDetail::cFEStateRiderDetail(cUIEngine* engine, signed char idx) : cFEState(engine)
-{
-    mHashName = 13;
-    mUserNum = idx;
-    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
-    mbDraw3D = 0;
-}
-#endif /* RETAIL_VTABLES */
-#endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's constructor under its C name, for the C callers (the front end's state factories).
- *
- * @param self    the state's memory
- * @param engine  the UI engine
- * @param idx     the user (controller) index
- * @return the state (@p self)
- */
-extern "C" void* cFEStateRiderDetail_cFEStateRiderDetail(cFEStateRiderDetail* self, cUIEngine* engine, signed char idx)
-{
-    return new (self) cFEStateRiderDetail(engine, idx);
-}
-#endif /* !RETAIL_VTABLES */
-

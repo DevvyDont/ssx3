@@ -1,387 +1,341 @@
-#include "vtable.h"
 #include "common.h"
-#include "be/beinterface.h"
-#include "be/beintplayer.h"
-#include "fe/festateoptions.h"
 #include "ui/uiengine.h"
-#include "fe/ovstatehud.h"
-#include "sound/ssxaudio.h"
-#include "fe/fereal.h"
 #include "fe/keyboardpopup.h"
-#include "fe/festatecharselect.h"
-#include "fe/festateriderdetail.h"
-#include "ui/uistate.h"
+#include "movie/mcoverlaymanager.h"
+#include "fe/festateprofile.h"
 #include "ui/uithing.h"
-#include "fe/festateubertrick.h"
-#include "main/ssxapp.h"
-#include "be/be.h"
-#include "be/beintreward.h"
-#include "fe/fecustom.h"
+#include "ui/uitext.h"
 #include "ui/uiscreen.h"
+#include "fe/festateriderbio.h"
+#include "be/beintnewrace.h"
+#include "main/ssxapp.h"
+#include "main/loadscreens.h"
+#include "util/bxmemcard.h"
+#include "util/locale.h"
+#include "ui/uimenu.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "fe/fecustom.h"
+#include "fe/festatetitle.h"
 #include "bx/bxutil.h"
-#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "fe/fereal.h"
 #include "libc.h"
-#include "sound/audiointerface.h"
-#if !RETAIL_VTABLES
-// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
-// constructors by their C names.
-#endif /* !RETAIL_VTABLES */
+#include "util/bxps2memcard.h"
+#include "ui/uilistbox.h"
+#include "fe/festateruleselect.h"
+#include "be/beintcharacter.h"
+#include "ui/uitextscroll.h"
 
 //100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onCreateScreen);
+INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_cFEStateRiderBio);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharSetup_updateWidget(void* self);
+/**
+ * Constructs the rider bio state (state id 0xF) for a user.
+ *
+ * Runs the cUIState constructor (cUIState_cUIState) on @p engine, installs cFEStateRiderBio_vtbl, stores @p userNum (as a
+ * signed char) at +0x44 and the user's controller bits at +0x15 (cFECustom_getPlayerCtrlMask on the engine's owner).
+ * cFECustom_getNextState allocates it as "cFEStateRiderBio" (80 bytes) with the current state's user number.
+ *
+ * @param engine  the UI engine
+ * @param userNum  the user number
+ */
+cFEStateRiderBio::cFEStateRiderBio(cUIEngine* engine, signed char userNum) : cFEState(engine)
+{
+    signed char idx = userNum;
+    mHashName = 0xF;
+    mUserNum = idx;
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_onCreateScreen);
+#ifdef SKIP_ASM
+extern "C" void cFEStateRiderBio_setupBioScreen(cFEStateRiderBio* self);
+extern "C" void cFEStateRiderBio_setupCharPics(cFEStateRiderBio* self);
 
 
 /**
- * Creates the rider-details screen "154rider_details" and shows the player's character.
+ * Builds the rider bio screen ("14rid_prof"): its four heading tabs, the rider and the first page.
  *
- * Runs cFEStateCharSetup_updateWidget, reloads the player table (the interface's slot 2, discard), sets up the user's
- * front-end rider with the player's character, calls cSSXAudio_SetFrontEndMusicMode with 1, and sets +0x50 when the character
- * has any cheat characters unlocked (cBERewardInterface_getNumOwnedCheatChars).
+ * Adds "kT_14Heading1" to "kT_14Heading4" to "ListBox0000", stores the character ID of player mUserNum
+ * (+0x44) at +0x48 (then discards the player interface, its vtable slot 2), selects page 0 (+0x4C), shows
+ * that page (cFEStateRiderBio_setupBioScreen) and shows only this rider's "<name>" and "<name>_s" objects (cFEStateRiderBio_setupCharPics).
  */
-void cFEStateRiderDetail::onCreateScreen()
+void cFEStateRiderBio::onCreateScreen()
 {
     cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("154rider_details"), 0);
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("14rid_prof"), 0);
     mpScreen = screen;
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
-    cFEStateCharSetup_updateWidget(this);
-    cBENewPlayerInterface* pi = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    int charID = pi->getPlayerCharID(mUserNum);
-    pi->discard();
-    SSXApp->RealFE->mRiderManager.setHumanVisible(mUserNum, 0);
-    SSXApp->RealFE->mRiderManager.setHumanCharacter(mUserNum, charID, 0);
-    cAudioInterface_bxAudio()->SetFrontEndMusicMode(1);
-    mbCheatCharEnable = 1;
-    if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->getNumOwnedCheatChars(mUserNum, charID) == 0) {
-        mbCheatCharEnable = 0;
+    cUIListBox* box = (cUIListBox*)mpScreen->getObjectByHashName(GetHashValue32("ListBox0000"));
+    if (box != 0) {
+        box->addEntryByStringID(GetHashValue32("kT_14Heading1"), 0);
+        box->addEntryByStringID(GetHashValue32("kT_14Heading2"), 0);
+        box->addEntryByStringID(GetHashValue32("kT_14Heading3"), 0);
+        box->addEntryByStringID(GetHashValue32("kT_14Heading4"), 0);
     }
+    cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    mCharID = iface->getPlayerCharID(mUserNum);
+    iface->discard();
+    mScreen = 0;
+    setupBioScreen();
+    setupCharPics();
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onGainFocus);
+INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_setupBioScreen);
 #ifdef SKIP_ASM
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-
-static inline void showObj_001833D0(void* self, char* name, int id)
-{
-    cUIThing* obj = cUIScreen_getObjectByHashName(*(void**)((char*)self + 0x40), GetHashValue32(name));
-    if (obj != 0) {
-        obj->setVisible(1);
-        obj->mMiscData = id;
-    }
-}
+extern "C" void cFEStateRiderBio_fillDNAInfo(cFEStateRiderBio* self);
+extern "C" void cFEStateRiderBio_fillFavesInfo(cFEStateRiderBio* self);
+extern "C" void cFEStateRiderBio_fillQnAInfo(cFEStateRiderBio* self);
+extern "C" void cFEStateRiderBio_fillBioInfo(cFEStateRiderBio* self);
 
 /**
- * Gives focus to the rider detail screen: shows its five option objects and tags them, then runs the base
- * handler.
+ * Shows the rider-bio page selected by +0x4C (On Tour mScreen) and fills it.
  *
- * Each of "Option_1" to "Option_5" found on the screen (+0x40) is made visible (setVisible, slot 9) and gets 5
- * to 9 in mMiscData (+0x18). Then calls cFEState_onGainFocus().
- *
- * @param pPrevState  the state that had focus before (On Tour pPrevState), passed on to cFEState_onGainFocus()
+ * Page 0 is DNA ("DNALabels", "DNAText", cFEStateRiderBio_fillDNAInfo), 1 favourites ("FavesLabels", "FavesText",
+ * cFEStateRiderBio_fillFavesInfo), 2 Q&A ("QNALabels", "QNAText", cFEStateRiderBio_fillQnAInfo) and 3 the bio
+ * ("BIOAutoScrollText", cFEStateRiderBio_fillBioInfo). The page's objects are shown and the other pages' hidden
+ * (cUIState_showObjSafe, cUIState_hideObjSafe); "vertical_dash" and "horizontal_dash" are shown on pages 0-1 and hidden
+ * on 2-3. Any other value does nothing.
  */
-void cFEStateRiderDetail::onGainFocus(cUIState* pPrevState)
+void cFEStateRiderBio::setupBioScreen()
 {
-    showObj_001833D0(this, "Option_1", 5);
-    showObj_001833D0(this, "Option_2", 6);
-    showObj_001833D0(this, "Option_3", 7);
-    showObj_001833D0(this, "Option_4", 8);
-    showObj_001833D0(this, "Option_5", 9);
-    cFEState::onGainFocus(pPrevState);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onPreRender2D);
-#ifdef SKIP_ASM
-extern "C" void DisableTextWidget(void* obj);
-
-/**
- * Greys out "Option_2" (the cheat characters) when the character has none unlocked (+0x50 is 0).
- *
- * DisableTextWidget disables the widget and caps its alpha at 0.5.
- */
-void cFEStateRiderDetail::onPreRender2D()
-{
-    if (mbCheatCharEnable == 0) {
-        void* obj = mpScreen->getObjectByHashName(GetHashValue32("Option_2"));
-        if (obj != 0) {
-            DisableTextWidget(obj);
-        }
-    }
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onRender2D__FPv);
-#ifdef SKIP_ASM
-/**
- * Renders the rider-detail state's 2D layer with the shared UI-state render routine cUIState_onRender2D().
- */
-void cFEStateRiderDetail::onRender2D()
-{
-    cUIState::onRender2D();
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onUpdate);
-#ifdef SKIP_ASM
-extern "C" void cFEStateCharSetup_updateCharacter3DPos(void*);
-
-/**
- * Updates the rider-detail state: runs the base UI-state update, then poses the front-end rider model.
- *
- * cUIState_onUpdate() is the base UI-state update, which dispatches controller input to the state and its screens.
- * cFEStateCharSetup_updateCharacter3DPos() (shared with the character-setup state) places the loaded rider model and, when the state asks
- * for it, restarts its animation.
- */
-void cFEStateRiderDetail::onUpdate()
-{
-    cUIState::onUpdate();
-    cFEStateCharSetup_updateCharacter3DPos(this);
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onPopupEvent);
-#ifdef SKIP_ASM
-extern "C" void cFEStateCharSetup_show3DCharacter(void* self, int a1);
-
-
-static inline int Is_001835F8(int id, char* s) { return id == GetHashValue32(s); }
-
-/**
- * Takes the result of the rider-details popups when one closes (kONPOPUPDESTROY): a cheat character or a name.
- *
- * From "131cheat_char" a confirmed choice (+0x74) is stored in the player table (cBENewPlayerInterface_setPlayerCheatCharID) and
- * committed; from the keyboard (hash name 0) an accepted, non-empty text becomes the player's name
- * (cBENewPlayerInterface_setPlayerName). Then cFEStateCharSetup_show3DCharacter with 1.
- *
- * @param item  the popup that sent the event
- * @param msg  the popup event; only 0x16 is handled
- */
-void cFEStateRiderDetail::onPopupEvent(cUIState* item, unsigned int msg)
-{
-    cBENewPlayerInterface* pi = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    if (msg == cUIState::kONPOPUPDESTROY) {
-        if (Is_001835F8(item->mHashName, "131cheat_char")) {
-            int cheatCharId = ((cFEStateCheatCharSelect*)item)->mCheatCharID;
-            if (((cFEStateCheatCharSelect*)item)->mDone != 0) {
-                cBENewPlayerInterface* pi2 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-                pi2->setPlayerCheatCharID(mUserNum, cheatCharId);
-                pi2->submit();
-            }
-        } else if (item->mHashName == 0) {
-            char* name = ((cKeyboardPopup*)item)->mszEditString;
-            if (((cKeyboardPopup*)item)->mbAcceptText != 0 && strlen(name) != 0) {
-                pi->setPlayerName(mUserNum, name);
-                pi->submit();
-            }
-        }
-        cFEStateCharSetup_show3DCharacter(this, 1);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onWidgetEvent);
-#ifdef SKIP_ASM
-/**
- * Handles the rider-details options: edit the name, pick a cheat character, other screens, back and options.
- *
- * kONNEXT on option 8 opens an 8-character keyboard (several symbol keys excluded) holding the player's name;
- * on option 6 it opens "cFEStateCheatCharSelect" when the character has cheat characters; other options push
- * the custom interface's next state. kONPREV pushes the previous state; kONOPTION opens "FEOptions" (mode 1).
- *
- * @param item  the widget (ignored when 0); its mMiscData is the option
- * @param msg  the widget event
- */
-void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
-{
-    if (((char*)item) == 0) return;
-    switch (msg) {
-    case cUIState::kONNEXT: {
-        int sub = item->mMiscData;
-        if (sub == 8) {
-            cKeyboardPopup* w = new ("cKeyboardPopup", 0x100, 0) cKeyboardPopup(mpEngine, this, 0, 0xF);
-            w->miCurrentKey = 55;
-            w->setMaxCharacters(8);
-            w->setIncludeKey(75, 1, eKeyStateType_Both);
-            w->mbDisableForFirst = 1;
-            w->setDisableShiftNumbers(1);
-            w->setIncludeKey(0xE, 0, eKeyStateType_Both);
-            w->setIncludeKey(39, 0, eKeyStateType_Both);
-            w->setIncludeKey(40, 0, eKeyStateType_Both);
-            w->setIncludeKey(52, 0, eKeyStateType_Both);
-            w->setIncludeKey(26, 0, eKeyStateType_Both);
-            w->setIncludeKey(25, 0, eKeyStateType_Both);
-            w->setIncludeKey(53, 0, eKeyStateType_Both);
-            w->setIncludeKey(0x40, 0, eKeyStateType_Both);
-            w->setIncludeKey(65, 0, eKeyStateType_Both);
-            w->setIncludeKey(66, 0, eKeyStateType_Both);
-            mpEngine->mStateStack.pushPopup(w);
-            w->setInputText(((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerName(mUserNum));
-            cFEStateCharSetup_show3DCharacter(((char*)this), 0);
-        } else if (sub == 6) {
-            int cid = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
-            if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->getNumOwnedCheatChars(mUserNum, cid) > 0) {
-                cFEStateCheatCharSelect* w = new ("cFEStateCheatCharSelect", 0, 0)
-                    cFEStateCheatCharSelect(mpEngine, this, mUserNum, cid);
-                w->mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(mUserNum);
-                mpEngine->mStateStack.pushPopup(w);
-                cFEStateCharSetup_show3DCharacter(((char*)this), 0);
-            }
-        } else {
-            cUICustomInterface* obj = mpEngine->mpCustom;
-            void* nextState = obj->getNextState((cUIState*)this, sub);
-            if (nextState != 0) {
-                mpEngine->mStateStack.push((cUIState*)nextState);
-            }
-        }
-        cFEStateCharSetup_show3DCharacter(((char*)this), 0);
+    switch (mScreen) {
+    case 0:
+        showObjSafe("DNALabels");
+        showObjSafe("DNAText");
+        hideObjSafe("FavesLabels");
+        hideObjSafe("FavesText");
+        hideObjSafe("QNALabels");
+        hideObjSafe("QNAText");
+        hideObjSafe("BIOAutoScrollText");
+        showObjSafe("vertical dash");
+        showObjSafe("horizontal dash");
+        fillDNAInfo();
+        break;
+    case 1:
+        hideObjSafe("DNALabels");
+        hideObjSafe("DNAText");
+        showObjSafe("FavesLabels");
+        showObjSafe("FavesText");
+        hideObjSafe("QNALabels");
+        hideObjSafe("QNAText");
+        hideObjSafe("BIOAutoScrollText");
+        showObjSafe("vertical dash");
+        showObjSafe("horizontal dash");
+        fillFavesInfo();
+        break;
+    case 2:
+        hideObjSafe("DNALabels");
+        hideObjSafe("DNAText");
+        hideObjSafe("FavesLabels");
+        hideObjSafe("FavesText");
+        showObjSafe("QNALabels");
+        showObjSafe("QNAText");
+        hideObjSafe("BIOAutoScrollText");
+        hideObjSafe("vertical dash");
+        hideObjSafe("horizontal dash");
+        fillQnAInfo();
+        break;
+    case 3:
+        hideObjSafe("DNALabels");
+        hideObjSafe("DNAText");
+        hideObjSafe("FavesLabels");
+        hideObjSafe("FavesText");
+        hideObjSafe("QNALabels");
+        hideObjSafe("QNAText");
+        showObjSafe("BIOAutoScrollText");
+        hideObjSafe("vertical dash");
+        hideObjSafe("horizontal dash");
+        fillBioInfo();
         break;
     }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_setupCharPics);
+#ifdef SKIP_ASM
+struct sNames_0CD8 {
+    char* name[10];
+};
+extern sNames_0CD8 D_0045E470;
+
+/**
+ * Shows the picture objects of the rider in +0x48 (On Tour mCharID) and hides the other riders'.
+ *
+ * For each of the ten rider names in D_0045E470 ("moby", "kaori", ...) the object of that name and its "<name>_s"
+ * companion (str_pct_s_s, "%s_s") are shown when the index equals +0x48 and hidden otherwise (cUIState_showObjSafe,
+ * cUIState_hideObjSafe).
+ */
+void cFEStateRiderBio::setupCharPics()
+{
+    sNames_0CD8 names = D_0045E470;
+    char buf[32];
+    for (int i = 0; i < 10; i++) {
+        sprintf(buf, "%s_s", names.name[i]);
+        if (i == mCharID) {
+            showObjSafe(names.name[i]);
+            showObjSafe(buf);
+        } else {
+            hideObjSafe(names.name[i]);
+            hideObjSafe(buf);
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_fillDNAInfo);
+#ifdef SKIP_ASM
+struct cUIText;
+
+struct sDNANames {
+    char* name[10][8];
+};
+extern sDNANames D_0045E998;
+
+/**
+ * Fills the bio screen's DNA page: sets the texts "DNA1" to "DNA8" to this rider's DNA lines.
+ *
+ * For each text found, the string ID comes from a 10 x 8 table indexed by the character ID (+0x48), e.g.
+ * "kT_DNA1Moby" for Moby.
+ */
+void cFEStateRiderBio::fillDNAInfo()
+{
+    sDNANames names = D_0045E998;
+    char buf[16];
+    for (int i = 0; i < 8; i++) {
+        sprintf(buf, "DNA%d", i + 1);
+        cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(buf));
+        if (obj != 0) {
+            obj->setUnicodeStringByID(GetHashValue32(names.name[mCharID][i]));
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_fillFavesInfo);
+#ifdef SKIP_ASM
+struct cUIText;
+
+struct sFavesNames {
+    char* name[10][12];
+};
+extern sFavesNames D_0045F2D0;
+
+/**
+ * Fills the bio screen's favourites page: sets the texts "FAVES1" to "FAVES12" to this rider's favourites.
+ *
+ * For each text found, the string ID comes from a 10 x 12 table indexed by the character ID (+0x48), e.g.
+ * "kT_FAVES1Moby" for Moby.
+ */
+void cFEStateRiderBio::fillFavesInfo()
+{
+    sFavesNames names = D_0045F2D0;
+    char buf[16];
+    for (int i = 0; i < 12; i++) {
+        sprintf(buf, "FAVES%d", i + 1);
+        cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(buf));
+        if (obj != 0) {
+            obj->setUnicodeStringByID(GetHashValue32(names.name[mCharID][i]));
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_fillQnAInfo);
+#ifdef SKIP_ASM
+struct cUIText;
+
+struct sQnANames {
+    char* name[10][4];
+};
+extern sQnANames D_0045F730;
+
+/**
+ * Fills the bio screen's Q&A page: sets the texts "QNA1" to "QNA4" to this rider's answers.
+ *
+ * For each text found, the string ID comes from a 10 x 4 table indexed by the character ID (+0x48), e.g.
+ * "kT_QNA1Moby" for Moby.
+ */
+void cFEStateRiderBio::fillQnAInfo()
+{
+    sQnANames names = D_0045F730;
+    char buf[16];
+    for (int i = 0; i < 4; i++) {
+        sprintf(buf, "QNA%d", i + 1);
+        cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(buf));
+        if (obj != 0) {
+            obj->setUnicodeStringByID(GetHashValue32(names.name[mCharID][i]));
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_fillBioInfo);
+#ifdef SKIP_ASM
+/**
+ * Fills the biography page: puts "kT_FULLBIO1" + the rider's name into the "BIOAutoScrollText" scroller.
+ *
+ * The name is what cBECharacterInterface_getShortNameByCharacter() returns for the character ID at +0x48 (its character record, which
+ * probably starts with the name; character interface, BE interface 2). The scroller's old lines are freed
+ * (cUITextScroll_clearBuffer) before cUITextScroll_addUnicodeStringByID() sets the new string ID. Nothing happens when the object is missing.
+ */
+void cFEStateRiderBio::fillBioInfo()
+{
+    cUITextScroll* obj = (cUITextScroll*)mpScreen->getObjectByHashName(GetHashValue32("BIOAutoScrollText"));
+    if (obj) {
+        char buf[64];
+        cBECharacterInterface* iface = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
+        sprintf(buf, "kT_FULLBIO1%s", iface->getShortNameByCharacter(mCharID, 0));
+        obj->clearBuffer();
+        obj->addUnicodeStringByID(GetHashValue32(buf));
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_onWidgetEvent);
+#ifdef SKIP_ASM
+/**
+ * Handles the rider bio screen's widget events: probably going back, and switching the page shown.
+ *
+ * kONPREV asks the engine's custom interface (vtable slot 5, probably getPrevState) for the state to go to,
+ * passing the widget's misc data, and pushes it when there is one. kONCHANGE takes the widget's current
+ * list-box entry (+0x319) as the page (+0x4C) and shows it (cFEStateRiderBio_setupBioScreen). A null widget is ignored.
+ *
+ * @param item  the widget (On Tour pWidget)
+ * @param msg  the event (On Tour Event)
+ */
+void cFEStateRiderBio::onWidgetEvent(cUIThing* item, unsigned int msg)
+{
+    if (((void*)item) == 0) {
+        return;
+    }
+    switch (msg) {
     case cUIState::kONPREV: {
         cUICustomInterface* obj = mpEngine->mpCustom;
         void* nextState = obj->getPrevState((cUIState*)this, item->mMiscData);
         if (nextState != 0) {
             mpEngine->mStateStack.push((cUIState*)nextState);
-            cFEStateCharSetup_show3DCharacter(((char*)this), 0);
         }
         break;
     }
-    case cUIState::kONOPTION: {
-        cUIState* w = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
-        w->mAttrState = (w->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
-        mpEngine->mStateStack.pushSpecial(w, false, false);
+    case cUIState::kONCHANGE:
+        // kONCHANGE comes from the screen's list box
+        mScreen = static_cast<cUIListBox*>(item)->mCurrentEntry;
+        setupBioScreen();
         break;
     }
-    }
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateUberTrick_cFEStateUberTrick);
-#ifdef SKIP_ASM
-/**
- * Constructs the uber-trick store state for a user (allocated as "cFEStateUberTrick", 0x60 bytes).
- *
- * Runs cUIState's constructor (cUIState_cUIState) with @p engine, stores the vtable cFEStateUberTrick_vtbl and
- * mHashName 18, sets mUserNum to @p userNum and mCtrlBits to that user's controller bits (cFECustom_getPlayerCtrlMask
- * on the engine's front end), and clears the two menu pointers +0x4C and +0x50 (On Tour mpMainMenu, mpTrickMenu) and
- * the rider-shown flag +0x48 (On Tour mbModelVisible).
- *
- * @param engine  the UI engine (only passed on to cUIState's constructor)
- * @param userNum  the user number
- */
-cFEStateUberTrick::cFEStateUberTrick(cUIEngine* engine, signed char userNum) : cFEState(engine)
-{
-    signed char idx = userNum;
-    mHashName = 18;
-    mUserNum = idx;
-    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
-    mpMainMenu = 0;
-    mpTrickMenu = 0;
-    mbModelVisible = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateUberTrick_activateMainMenu);
-#ifdef SKIP_ASM
-/**
- * Switches the uber-trick screen's highlight and help text to the category menu.
- *
- * On mpScreen it hides "hilite_right" and "helptext_custom" and shows "hilite_left" and "helptext_choose"
- * (setVisible, vtable slot 9); objects that are missing are skipped. cFEStateUberTrick_activateTrickMenu does the opposite. Called when the
- * state gains focus (cFEStateUberTrick_onGainFocus) and when the trick menu is left (event 6 in cFEStateUberTrick_onWidgetEvent).
- */
-void cFEStateUberTrick::activateMainMenu()
-{
-    cUIThing* hiliteRight = mpScreen->getObjectByHashName(GetHashValue32("hilite right"));
-    if (hiliteRight != 0) {
-        hiliteRight->setVisible(0);
-    }
-    cUIThing* hiliteLeft = mpScreen->getObjectByHashName(GetHashValue32("hilite left"));
-    if (hiliteLeft != 0) {
-        hiliteLeft->setVisible(1);
-    }
-    cUIThing* helpChoose = mpScreen->getObjectByHashName(GetHashValue32("helptext_choose"));
-    if (helpChoose != 0) {
-        helpChoose->setVisible(1);
-    }
-    cUIThing* helpCustom = mpScreen->getObjectByHashName(GetHashValue32("helptext_custom"));
-    if (helpCustom != 0) {
-        helpCustom->setVisible(0);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateUberTrick_activateTrickMenu);
-#ifdef SKIP_ASM
-/**
- * Switches the uber-trick screen's highlight and help text to the trick menu.
- *
- * On mpScreen it shows "hilite_right" and "helptext_custom" and hides "hilite_left" and "helptext_choose"
- * (setVisible, vtable slot 9); objects that are missing are skipped. cFEStateUberTrick_activateMainMenu does the opposite. Called when a
- * category is accepted (event 5 in cFEStateUberTrick_onWidgetEvent).
- */
-void cFEStateUberTrick::activateTrickMenu()
-{
-    cUIThing* hiliteRight = mpScreen->getObjectByHashName(GetHashValue32("hilite right"));
-    if (hiliteRight != 0) {
-        hiliteRight->setVisible(1);
-    }
-    cUIThing* hiliteLeft = mpScreen->getObjectByHashName(GetHashValue32("hilite left"));
-    if (hiliteLeft != 0) {
-        hiliteLeft->setVisible(0);
-    }
-    cUIThing* helpChoose = mpScreen->getObjectByHashName(GetHashValue32("helptext_choose"));
-    if (helpChoose != 0) {
-        helpChoose->setVisible(0);
-    }
-    cUIThing* helpCustom = mpScreen->getObjectByHashName(GetHashValue32("helptext_custom"));
-    if (helpCustom != 0) {
-        helpCustom->setVisible(1);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/festateriderbio", fitThingToTexture);
-#ifdef SKIP_ASM
-/**
- * Sizes a UI object to a texture element and shows it, or hides the object when there is no element.
- *
- * With @p rect it reads the object's size (getSize, vtable slot 20), sets x to (mRight - mLeft) * 256 * @p scale and y
- * to (mBottom - mTop) * 256 * @p scale from the cTextureElement (+0x14, +0x10, +0x18, +0xC), writes the size back
- * (setSize, slot 21) and shows the object (setVisible(1), slot 9). A null @p rect only hides it (setVisible(0)).
- * cFEStateUberTrick_updateTrickMenu uses it for the uber-trick screen's "InstBtn" button icons with scale 0.8.
- *
- * @param rect  the texture element (cTextureElement), or 0
- * @param scale  size factor on top of 256 per texture-coordinate unit
- */
-extern "C" void fitThingToTexture(cUIThing* self, cTextureElement* rect, float scale)
-{
-    if (((void*)rect)) {
-        t3Vector pos;
-        self->getSize(&pos);
-        float k = scale * 256.0f;
-        pos.x = (rect->mRight - rect->mLeft) * k;
-        pos.y = (rect->mBottom - rect->mTop) * k;
-        self->setSize(pos);
-        self->setVisible(1);
-    } else {
-        self->setVisible(0);
-    }
-}
-#endif
-

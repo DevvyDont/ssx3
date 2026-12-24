@@ -1,27 +1,71 @@
 #include "common.h"
+#include "fe/fereal.h"
+#include "util/locale.h"
+#include "ui/uiengine.h"
+#include "placementnew.h"
+#include "bx/memnew.h"
 #include "ui/uithing.h"
 #include "ui/uiicon.h"
 #include "ui/uitext.h"
-#include "be/beinterface.h"
-#include "vtable.h"
 #include "sound/ssxaudio.h"
 #include "fe/festateaudiooptions.h"
-#include "util/locale.h"
 #include "be/beintoption.h"
 #include "pc_hook.h"
-#include "ui/uiengine.h"
 #include "main/ssxapp.h"
 #include "util/localefile.h"
-#include "be/be.h"
 #include "be/beintplayer.h"
-#include "be/beintreward.h"
 #include "fe/fecustom.h"
 #include "ui/uiscreen.h"
-#include "bx/bxutil.h"
-#include "bx/memnew.h"
 #include "fe/festatebigradio.h"
-#include "main/all_in_one_main.h"
-#include "sound/audiointerface.h"
+
+//100%
+INCLUDE_ASM("util/locale", cFELocale_cFELocale);
+#ifdef SKIP_ASM
+extern "C" void memset(void* dst, int value, int size);
+
+/**
+ * Constructs the front-end locale with no string files loaded.
+ *
+ * Zeroes the base's first three bytes, stores the base vtable, clears the low 5 bits of byte 3
+ * (tAttrLocale_tAttrLocale) and byte 0x58, then stores the cFELocale vtable, sets byte 2 to 4 and zeroes the 20 file
+ * slots at +0x8.
+ */
+cFELocale::cFELocale() : mModule(kModuleNone)
+{
+    mNumLanguages = 4;
+    memset(mpLocaleFile, 0, sizeof(mpLocaleFile));
+}
+#endif
+
+//100%
+INCLUDE_ASM("util/locale", _$_9cFELocale);
+#ifdef SKIP_ASM
+extern "C" void cFELocale_deleteAllFiles(cFELocale* self);
+
+/**
+ * Destroys the front-end locale: deletes all its string files (deleteAllFiles); the cUILocaleInterface part does the
+ * rest and frees it when asked.
+ */
+cFELocale::~cFELocale()
+{
+    deleteAllFiles();
+}
+#endif
+
+//100%
+INCLUDE_ASM("util/locale", cFELocale_deleteAllFiles);
+#ifdef SKIP_ASM
+/**
+ * Deletes all 20 string files of the front-end locale (cFELocale_deleteFile for each index).
+ */
+void cFELocale::deleteAllFiles()
+{
+    signed char i;
+    for (i = 0; i < 20; i++) {
+        deleteFile(i);
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("util/locale", cFELocale_addFile);
@@ -371,162 +415,3 @@ unsigned short* cFELocale::getStringByIndex(unsigned int stringIndex)
     return 0;
 }
 #endif
-
-//100%
-INCLUDE_ASM("util/locale", cFEStateAudioOptions_cFEStateAudioOptions);
-#ifdef SKIP_ASM
-/**
- * Constructs the audio options state for one player.
- *
- * Clears the widget pointers, looks up the "checkbox" and "empty box" entries (cUITextureBank_getElementByHashname on the engine's
- * +0x58 table) shown in the mode boxes, and reads the player's character, the selected music mode
- * (cBERewardInterface_getRadioMode; going by the menu items' ids, probably 0 radio big, 1 request line, 2 big mountain, 3
- * playlist) and whether the playlist has any songs (on the host, a song pack's ticked song counts: pc/packmusic.cpp).
- *
- * @param engine   the UI engine
- * @param idx      player (user) number (On Tour userNum)
- * @param inStore  nonzero when opened from the store (+0x74)
- */
-cFEStateAudioOptions::cFEStateAudioOptions(cUIEngine* engine, signed char idx, int inStore) : cFEState(engine)
-{
-    mHashName = 0x10;
-    mUserNum = idx;
-    cFECustom* feCustom = (cFECustom*)mpEngine->mpCustom;
-    if (feCustom != 0) {
-        mCtrlBits = feCustom->getPlayerCtrlMask(idx);
-    }
-    mpHelpText = 0;
-    mpEditRequestOption = 0;
-    mpRequestLineOption = 0;
-    mpPlaylistOption = 0;
-    for (int i = 3; i >= 0; i--) {
-        ((int*)(&mpChecks[0]))[i] = 0;
-    }
-    mInStore = inStore;
-    cUIEngine* engineObj = mpEngine;
-    int hash = GetHashValue32("checkbox");
-    mpCheckBox = (cTextureElement*)engineObj->mTextureBank.getElementByHashname(hash);
-    cUIEngine* engineObj2 = mpEngine;
-    int emptyBoxHash = GetHashValue32("empty box");
-    mpEmptyBox = (cTextureElement*)engineObj2->mTextureBank.getElementByHashname(emptyBoxHash);
-    mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
-    cBERewardInterface* ri = (cBERewardInterface*)cBE::getBE()->getInterface(13);
-    mRadioMode = ri->getRadioMode(mUserNum, mCharID);
-    mCreatedRequestList = ri->getNumSongsInPlayList(mUserNum, mCharID) > 0;
-    PC_HOOK(music_playlist_created, &mCreatedRequestList); // PC: the packs' ticked songs count (pc/packmusic.cpp)
-}
-#endif
-
-//100%
-INCLUDE_ASM("util/locale", cFEStateAudioOptions_onCreateScreen);
-#ifdef SKIP_ASM
-/**
- * Opens the audio options screen: the PDA version ("142audio_pda") in game, otherwise "140audio".
- *
- * In game it tells the "hud" state handleEvent(3, 0); in the front end it calls
- * cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 4).
- * The new screen is kept at +0x40 and starts at frame 0.
- */
-void cFEStateAudioOptions::onCreateScreen()
-{
-    char* name;
-    if ((void*)SSXApp->Game != 0) {
-        name = "142audio_pda";
-        cUIState* obj = (cUIState*)mpEngine->mStateStack.findState(GetHashValue32("hud"));
-        if (obj != 0) {
-            obj->handleEvent(3, 0);
-        }
-    } else {
-        name = "140audio";
-        cAudioInterface_bxAudio()->SetFrontEndMusicMode(4);
-    }
-    cUIEngine* engine = mpEngine;
-    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32(name), 0);
-    mpScreen = screen;
-    if (screen != 0) {
-        screen->playFrame(0, 0);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("util/locale", cFEStateAudioOptions_onDestroyScreen);
-#ifdef SKIP_ASM
-/**
- * Closes the audio options screen; in game it first tells the "hud" state handleEvent(4, 0).
- */
-void cFEStateAudioOptions::onDestroyScreen()
-{
-    if ((void*)SSXApp->Game != 0) {
-        cUIState* obj = (cUIState*)mpEngine->mStateStack.findState(GetHashValue32("hud"));
-        if (obj != 0) {
-            obj->handleEvent(4, 0);
-        }
-    }
-    // retail calls cUIState::onDestroyScreen directly (not virtually)
-    cUIState::onDestroyScreen();
-}
-#endif
-
-//100%
-INCLUDE_ASM("util/locale", cFEStateAudioOptions_onGainTransition);
-#ifdef SKIP_ASM
-/**
- * On the first transition with an empty playlist, hides the options that need songs.
- *
- * Hides "request line", "playlist", the "2box" and "3box" ticks and, unless opened from the store, "edit
- * req".
- *
- * @param bFirstTime  nonzero on the state's first transition
- * @return always 0
- */
-bool cFEStateAudioOptions::onGainTransition(bool bFirstTime)
-{
-    if (bFirstTime != 0 && mCreatedRequestList == 0) {
-        mpRequestLineOption->setVisible(0);
-        mpPlaylistOption->setVisible(0);
-        mpChecks[1]->setVisible(0);
-        mpChecks[3]->setVisible(0);
-        if (mInStore == 0) {
-            mpEditRequestOption->setVisible(0);
-        }
-    }
-    return false;
-}
-#endif
-
-//100%
-INCLUDE_ASM("util/locale", cFEStateAudioOptions_onGainFocus);
-#ifdef SKIP_ASM
-/**
- * When the playlist is empty, shows the song options but greyed out and disabled.
- *
- * "request line", "playlist" and (unless in the store) "edit req" are made visible, switched to the disabled
- * colour and disabled; the "2box" and "3box" ticks are made visible and coloured with gDisableColour. Then
- * runs cFEState_onGainFocus().
- *
- * @param pPrevState  the state that had focus before (On Tour cUIState*)
- */
-void cFEStateAudioOptions::onGainFocus(cUIState* pPrevState)
-{
-    if (mCreatedRequestList == 0) {
-        mpRequestLineOption->setVisible(1);
-        mpChecks[1]->setVisible(1);
-        mpEditRequestOption->setVisible(1);
-        mpPlaylistOption->setVisible(1);
-        mpChecks[3]->setVisible(1);
-        mpRequestLineOption->setUseDisabledColour(true);
-        mpRequestLineOption->setEnabled(false);
-        mpChecks[1]->setColour(gDisableColour);
-        mpPlaylistOption->setUseDisabledColour(true);
-        mpPlaylistOption->setEnabled(false);
-        mpChecks[3]->setColour(gDisableColour);
-        if (mInStore == 0) {
-            mpEditRequestOption->setUseDisabledColour(true);
-            mpEditRequestOption->setEnabled(false);
-        }
-    }
-    cFEState::onGainFocus(pPrevState);
-}
-#endif
-

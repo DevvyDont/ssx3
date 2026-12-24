@@ -1,48 +1,355 @@
-#include "vtable.h"
 #include "common.h"
-#include "ui/uimenu.h"
-#include "ui/uithing.h"
-#include "ui/uigroup.h"
-#include "ui/uipair.h"
-#include "ui/uitext.h"
-#include "ui/uivector.h"
-#include "be/beinterface.h"
-#include "online/usbkeyboard.h"
-#include "util/locale.h"
-#include "render/font.h"
-#include "render/2drender.h"
-#include "bx/math3d.h"
-#include "fe/popupinfo.h"
 #include "ui/uiinput.h"
+#include "util/locale.h"
+#include "render/2drender.h"
+#include "bx/bxstring.h"
+#include "fe/festateload.h"
+#include "fe/festateoptions.h"
+#include "render/font.h"
+#include "ui/uilistbox.h"
+#include "online/onlineevent.h"
 #include "ui/uistate.h"
+#include "be/beintoption.h"
+#include "online/privatemessage.h"
+#include "sound/ssxaudio.h"
 #include "ui/uiengine.h"
 #include "ui/uiscreen.h"
-#include "fe/buypopupinfo.h"
-#include "fe/uistatebuypopup.h"
-#include "online/gamecomm.h"
+#include "ui/uiprogress.h"
+#include "ui/uiscrollbar.h"
+#include "util/menu.h"
+#include "ui/uithing.h"
 #include "fe/festatenethelppopup.h"
-#include "fe/keyboardpopup.h"
+#include "ui/uimenu.h"
 #include "fe/screenpopup.h"
+#include "fe/keyboardpopup.h"
+#include "be/beintnewrace.h"
+#include "ui/uitext.h"
+#include "fe/festatelogin.h"
+#include "fe/festatenetcreateroompopup.h"
+#include "fe/festateauthdnas.h"
+#include "fe/festatenetquickmessages.h"
+#include "fe/festateonlineagreement.h"
+#include "fe/festatereadmessagepopup.h"
+#include "fe/festatenetquickplaypopup.h"
+#include "fe/festateonlinecharacterselect.h"
+#include "fe/festatecreateduplicate.h"
+#include "fe/festatechatroom.h"
+#include "fe/festatenetchallenge.h"
+#include "fe/festatenetaccount.h"
+#include "fe/popupinfo.h"
+#include "fe/festatestats.h"
+#include "fe/festatenetlobby.h"
+#include "fe/festatenetcreate.h"
+#include "fe/festatenetconfig.h"
+#include "fe/festatenetmessenger.h"
+#include "fe/festatenet.h"
+#include "online/buddyman.h"
+#include "be/beintnetwork.h"
+#include "online/gamecomm.h"
 #include "main/ssxapp.h"
-#include "pc_hook.h"
+#include "ai/rider.h"
+#include "fe/festatenetnews.h"
+#include "fe/festateonlinemainmenu.h"
+#include "fe/festatenetssxworld.h"
 #include "be/be.h"
-#include "be/beintoption.h"
-#include "fe/fecustom.h"
+#include "be/beintmission.h"
+#include "be/beintstat.h"
+#include "online/connman.h"
 #include "bx/bxutil.h"
 #include "bx/mathconst.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
 #include "ealib/ustr.h"
-#include "fe/fepopup.h"
-#include "fe/festatecharequip.h"
-#include "fe/festatenet.h"
+#include "fe/festatecharselect.h"
 #include "fe/festaterewards.h"
+#include "fe/messagecenter.h"
 #include "fe/ovstate.h"
 #include "libc.h"
 #include "main/all_in_one_main.h"
 #include "seg/libgcc.h"
 #include "util/bxps2memcard.h"
+#include "fe/festatemainmenu.h"
+#include "fe/festateruleselect.h"
+#include "ui/uigroup.h"
+#include "ui/uipair.h"
+#include "ui/uivector.h"
+#include "online/usbkeyboard.h"
+#include "bx/math3d.h"
+#include "fe/buypopupinfo.h"
+#include "fe/uistatebuypopup.h"
+#include "pc_hook.h"
+#include "fe/fecustom.h"
+#include "fe/fepopup.h"
+#include "fe/festatecharequip.h"
 #include "placementnew.h"
+
+#ifdef SKIP_ASM
+extern "C" void cPopupInfo_clear(cPopupInfo* self);
+extern "C" void cPopupInfo_clearPopupConfirmation(cPopupInfo* self, int a1);
+extern "C" void cPopupInfo_setPopupConfirmation1(cPopupInfo* self, int a1, const unsigned short* a2, int a3);
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_cPopupInfo);
+#ifdef SKIP_ASM
+/**
+ * Constructs a popup description: clears every field with clear().
+ */
+cPopupInfo::cPopupInfo()
+{
+    clear();
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_clear);
+#ifdef SKIP_ASM
+/**
+ * Resets a popup description to a plain message popup with no texts, options or confirmations.
+ *
+ * Zeroes the message, title, entry-box title and initial text, the five option names and confirmations and the
+ * post-pending text (memset); sets mbPassUpdate 0, mbReceivePrev 1, mbCenterText 1, miMiscData 0, mbCenterOptions
+ * 0, mfMinSize 0, meType 0 (no buttons), miLayerOffset 0, mvOffset zero, miDefaultOption -1, meBackgroundType 0
+ * (online) and mbDeferEventsFlag 0. miMaxChars is left as it was.
+ */
+void cPopupInfo::clear()
+{
+    char* confirmEntry = (char*)&mtConfirmation;
+    char* optionName = (char*)&mtOptionNames;
+    memset((char*)&mtMessage, 0, 8);
+    memset((char*)&mtTitle, 0, 8);
+    memset((char*)&mtEntryBoxTitle, 0, 8);
+    memset((char*)&mtEntryBoxInitial, 0, 8);
+    int i;
+    for (i = 4; i >= 0; i--) {
+        memset(optionName, 0, 8);
+        optionName += 8;
+        memset(confirmEntry, 0, 0xC);
+        confirmEntry += 0xC;
+    }
+    memset((char*)&mtPostPending, 0, 8);
+    mbPassUpdate = 0;
+    mbReceivePrev = 1;
+    mbCenterText = 1;
+    miMiscData = 0;
+    mbCenterOptions = 0;
+    mfMinSize = 0.0f;
+    meType = 0;
+    miLayerOffset = 0;
+    mvOffset = t3vect_Zero;
+    miDefaultOption = -1;
+    meBackgroundType = 0;
+    mbDeferEventsFlag = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", _$_10cPopupInfo);
+#ifdef SKIP_ASM
+/**
+ * Destroys a popup description: nothing of its own to release (it is freed when the destructor is called to delete
+ * it).
+ */
+cPopupInfo::~cPopupInfo()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupOptionNames__FPvii);
+#ifdef SKIP_ASM
+/**
+ * Sets popup option @p index to an ascii string: stores @p value in mtOptionNames[index] with eType 2.
+ *
+ * The cPopupInfo option-name setter for char* names (fe/popupinfo.h: one of three setPopupOptionNames overloads).
+ *
+ * @param index  the option, 0..4
+ * @param value  the ascii name
+ */
+void cPopupInfo::setPopupOptionNames(int index, const char* value)
+{
+    mtOptionNames[index].psz = value;
+    mtOptionNames[index].eType = 2;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupOptionNames1__FPvii);
+#ifdef SKIP_ASM
+/**
+ * Sets popup option @p option to a unicode string: stores @p unicodeName in mtOptionNames[a1] with eType 1.
+ *
+ * The cPopupInfo option-name setter for unicode names (fe/popupinfo.h).
+ *
+ * @param option  the option, 0..4
+ * @param unicodeName  the unicode name
+ */
+void cPopupInfo::setPopupOptionNames1(int option, const unsigned short* unicodeName)
+{
+    mtOptionNames[option].pustr = unicodeName;
+    mtOptionNames[option].eType = 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupOptionNames2__FPvii);
+#ifdef SKIP_ASM
+/**
+ * Sets popup option @p option to a localisation id: stores @p nameId in mtOptionNames[a1] with eType 3.
+ *
+ * The cPopupInfo option-name setter for hash ids (fe/popupinfo.h); the online states call it with
+ * GetHashValue32("kT_...") on popup + 0xBC.
+ *
+ * @param option  the option, 0..4
+ * @param nameId  the string's hash id
+ */
+void cPopupInfo::setPopupOptionNames2(int option, unsigned int nameId)
+{
+    mtOptionNames[option].ui = nameId;
+    mtOptionNames[option].eType = 3;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupOptionNames3);
+#ifdef SKIP_ASM
+/**
+ * Sets popup option @p i from a whole element: copies the 8-byte {eType, value} at @p src into mtOptionNames[i].
+ *
+ * The tPopupElement overload of cPopupInfo's option-name setter (fe/popupinfo.h). Nothing in the source calls it.
+ *
+ * @param i  the option, 0..4
+ * @param src  the tPopupElement to copy
+ */
+void cPopupInfo::setPopupOptionNames3(int i, const tPopupElement* src)
+{
+    mtOptionNames[i] = *src;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_getPopupOptionNames);
+#ifdef SKIP_ASM
+/**
+ * Returns option @p iEntryNum's name element (mtOptionNames[i], at +0x24 + 8 * i).
+ *
+ * @param iEntryNum  the option index, 0-4
+ * @return the option's tPopupElement
+ */
+tPopupElement* cPopupInfo::getPopupOptionNames(int iEntryNum)
+{
+    return &mtOptionNames[iEntryNum];
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupConfirmation);
+#ifdef SKIP_ASM
+/**
+ * Asks for a confirmation on popup option @p i with an ascii prompt: mtConfirmation[i] = {2, value, extra}.
+ *
+ * The char* overload of cPopupInfo's setPopupConfirmation (fe/popupinfo.h); eType 2 = ascii.
+ *
+ * @param i  the option, 0..4
+ * @param value  the prompt string
+ * @param extra  the confirmation popup's default option (iDefaultOption)
+ */
+void cPopupInfo::setPopupConfirmation(int i, const char* value, int extra)
+{
+    cPopupInfo* info = (cPopupInfo*)this;
+    info->mtConfirmation[i].psz = value;
+    info->mtConfirmation[i].eType = 2;
+    info->mtConfirmation[i].iDefaultOption = extra;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupConfirmation1);
+#ifdef SKIP_ASM
+/**
+ * Asks for a confirmation on popup option @p index with a unicode prompt: mtConfirmation[index] = {1, value, extra}.
+ *
+ * The unicode overload of cPopupInfo's setPopupConfirmation (fe/popupinfo.h); cFEStateNet_fillUserPopup uses it with its formatted
+ * status lines.
+ *
+ * @param index  the option, 0..4
+ * @param value  the unicode prompt
+ * @param extra  the confirmation popup's default option (iDefaultOption)
+ */
+void cPopupInfo::setPopupConfirmation1(int index, const unsigned short* value, int extra)
+{
+    mtConfirmation[index].pustr = value;
+    mtConfirmation[index].eType = 1;
+    mtConfirmation[index].iDefaultOption = extra;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_clearPopupConfirmation);
+#ifdef SKIP_ASM
+/**
+ * Removes option @p iEntryNum's confirmation question: sets mtConfirmation[i].eType to 0 (none).
+ *
+ * @param iEntryNum  the option index, 0-4
+ */
+void cPopupInfo::clearPopupConfirmation(int iEntryNum)
+{
+    mtConfirmation[iEntryNum].eType = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupConfirmation2);
+#ifdef SKIP_ASM
+/**
+ * Asks for a confirmation on popup option @p index with a localised prompt: mtConfirmation[index] = {3, value, extra}.
+ *
+ * The hash-id overload of cPopupInfo's setPopupConfirmation (fe/popupinfo.h). Nothing in the source calls it.
+ *
+ * @param index  the option, 0..4
+ * @param value  the prompt's hash id
+ * @param extra  the confirmation popup's default option (iDefaultOption)
+ */
+void cPopupInfo::setPopupConfirmation2(int index, int value, int extra)
+{
+    mtConfirmation[index].ui = value;
+    mtConfirmation[index].eType = ePopupStringType_ID;
+    mtConfirmation[index].iDefaultOption = extra;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupConfirmation3);
+#ifdef SKIP_ASM
+/**
+ * Sets the confirmation of popup option @p i from a whole element: copies the 12-byte tConfirmElement at @p src into
+ * mtConfirmation[i].
+ *
+ * Nothing in the source calls it.
+ *
+ * @param i  the option, 0..4
+ * @param src  the tConfirmElement to copy
+ */
+void cPopupInfo::setPopupConfirmation3(int i, const tConfirmElement* src)
+{
+    mtConfirmation[i] = *src;
+}
+#endif
+
+//100%
+INCLUDE_ASM("fe/fepopup", cPopupInfo_getPopupConfirmation);
+#ifdef SKIP_ASM
+/**
+ * Returns option @p iEntryNum's confirmation element (mtConfirmation[i], at +0x54 + 0xC * i).
+ *
+ * @param iEntryNum  the option index, 0-4
+ * @return the option's tConfirmElement
+ */
+tConfirmElement* cPopupInfo::getPopupConfirmation(int iEntryNum)
+{
+    return &mtConfirmation[iEntryNum];
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_cScreenPopup);
@@ -5335,39 +5642,3 @@ void cKeyboardPopup::handleQuickKeyPress(int key)
         miCursorPos = len;
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/fepopup", countPeakEvents);
-#ifdef SKIP_ASM
-struct sPopupSlot_E6F0 {
-    signed char id;
-    signed char pad;
-};
-
-extern sPopupSlot_E6F0 gMedalsInfo[][4][5];
-
-/**
- * Counts the events listed for one peak of one mountain in the event table gMedalsInfo.
- *
- * Looks at the five entries gMedalsInfo[@p mountain][@p peak][0..4] and counts them up to the first whose first byte (the event's
- * track/kind selector) is negative. Used by the trophy room (cFEStateTrophyRoom_onWidgetCreate) and the lodge
- * (cFEStatePeakRoom_updateMedalsList) to size their event rows.
- *
- * @param mountain  the mountain (0..2)
- * @param peak  the peak (0..3)
- * @return the number of events before the first terminator (0..5)
- */
-extern "C" int countPeakEvents(int mountain, int peak)
-{
-    int n = 0;
-    for (int i = 0; i < 5; i++) {
-        if (gMedalsInfo[mountain][peak][i].id >= 0) {
-            n++;
-        } else {
-            break;
-        }
-    }
-    return n;
-}
-#endif
-

@@ -1,13 +1,43 @@
 #include "common.h"
-#include "vtable.h"
+#include "fe/fepopupselectmultiplayermode.h"
+#include "be/beintoption.h"
+#include "sound/ssxaudio.h"
+#include "ui/uistate.h"
 #include "ui/uithing.h"
+#include "ui/uitext.h"
 #include "ui/uiengine.h"
+#include "fe/festatetitle.h"
+#include "fe/festatemainmenu.h"
 #include "fe/festatebonusmaterial.h"
-#include "fe/festatevideoplayer.h"
+#include "be/beintnetwork.h"
+#include "main/ssxapp.h"
+#include "ui/uiinput.h"
+#include "ui/uimenu.h"
+#include "be/beintnewrace.h"
+#include "fe/festatenet.h"
+#include "online/buddyman.h"
 #include "ui/uiscreen.h"
 #include "bx/bxutil.h"
 #include "bx/memnew.h"
+#include "fe/fereal.h"
+#include "fe/festatebigradio.h"
+#include "fe/festateoptions.h"
 #include "fe/festatevideoplayer.h"
+
+//100%
+INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_cFEStateBonusMaterial1);
+#ifdef SKIP_ASM
+/**
+ * Constructs the front end's bonus material state: the cUIState constructor (cUIState_cUIState) with @p engine, the
+ * vtable cFEStateBonusMaterial_vtbl and mHashName 5.
+ *
+ * @param engine  the UI engine
+ */
+cFEStateBonusMaterial::cFEStateBonusMaterial(cUIEngine* engine) : cFEState(engine)
+{
+    mHashName = 5;
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onCreateScreen);
@@ -122,4 +152,3 @@ void cFEStateBonusMaterial::onWidgetEvent(cUIThing* item, unsigned int event)
     }
 }
 #endif
-

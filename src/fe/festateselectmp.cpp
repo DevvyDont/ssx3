@@ -1,11 +1,73 @@
-#include "vtable.h"
 #include "common.h"
-#include "ui/uiengine.h"
+#include "fe/festatetransition.h"
+#include "fe/feinput.h"
+#include "be/beintoption.h"
+#include "sound/ssxaudio.h"
+#include "bx/appman.h"
+#include "fe/fesound.h"
 #include "fe/festateselectmp.h"
-#include "ui/uithing.h"
-#include "fe/festatempcircuit.h"
-#include "ui/uiscreen.h"
+#include "fe/fereal.h"
+#include "fe/fecustom.h"
+#include "ui/uistate.h"
+#include "ui/uiengine.h"
+#include "be/beintnewrace.h"
+#include "main/ssxapp.h"
+#include "main/loadscreens.h"
+#include "fe/festatebigradio.h"     // cFEStateRequestLine (its size: the host's holds 128 songs)
+#include "be/beintnetwork.h"
+#include "fe/festatenet.h"
+#include "fe/festatetitle.h"
+#include "util/locale.h"
 #include "bx/bxutil.h"
+#include "fe/fepopupselectmultiplayermode.h"
+#include "fe/festateaudiooptions.h"
+#include "fe/festatebonusmaterial.h"
+#include "fe/festatebuyattrib.h"
+#include "fe/festatecareerstats.h"
+#include "fe/festatecharselect.h"
+#include "fe/festatecharsetup.h"
+#include "fe/festatecredits.h"
+#include "fe/festateload.h"
+#include "fe/festatelodge.h"
+#include "fe/festatelodgeriderdetail.h"
+#include "fe/festatemainmenu.h"
+#include "fe/festatemountainroom.h"
+#include "fe/festatempcircuit.h"
+#include "fe/festatenetconfig.h"
+#include "fe/festatenetssxworld.h"
+#include "fe/festateonlinemainmenu.h"
+#include "fe/festateoptions.h"
+#include "fe/festateoptionsgame.h"
+#include "fe/festateoptionshud.h"
+#include "fe/festateoptionssound.h"
+#include "fe/festatepeakroom.h"
+#include "fe/festateprofile.h"
+#include "fe/festaterelogin.h"
+#include "fe/festaterewards.h"
+#include "fe/festaterewardsroom.h"
+#include "fe/festateriderbio.h"
+#include "fe/festateruleselect.h"
+#include "fe/festatetrophyroom.h"
+#include "fe/festateubertrick.h"
+#include "ui/uithing.h"
+#include "ui/uiscreen.h"
+
+//100%
+INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode);
+#ifdef SKIP_ASM
+/**
+ * Constructs a select-multiplayer-mode state.
+ *
+ * Runs the cUIState constructor cUIState_cUIState(owner), sets the state id (+0xC) to 22 and stores
+ * cFEStateSelectMultiplayerMode_vtbl.
+ *
+ * @param owner  the UI engine
+ */
+cFEStateSelectMultiplayerMode::cFEStateSelectMultiplayerMode(cUIEngine* owner) : cFEState(owner)
+{
+    mHashName = 22;
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_onCreateScreen);
@@ -88,20 +150,3 @@ void cFEStateSelectMultiplayerMode::onWidgetEvent(cUIThing* item, unsigned int m
     }
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/festateselectmp", cFEStateMPCircuit_cFEStateMPCircuit);
-#ifdef SKIP_ASM
-/**
- * Constructs the multiplayer circuit state (allocated as "cFEStateMPCircuit", 72 bytes).
- *
- * Runs cUIState's constructor (cUIState_cUIState) with @p engine, then stores cFEStateMPCircuit_vtbl and mHashName 23.
- *
- * @param engine  the UI engine
- */
-cFEStateMPCircuit::cFEStateMPCircuit(cUIEngine* engine) : cFEState(engine)
-{
-    mHashName = 23;
-}
-#endif
-

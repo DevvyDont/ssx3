@@ -1,23 +1,19 @@
 #include "vtable.h"
 #include "common.h"
 #include "pc_hook.h"
-#include "be/beinterface.h"
 #include "ui/uistate.h"
 #include "ui/uimenu.h"
 #include "util/locale.h"
 #include "be/beintmission.h"
-#include "ui/uitextscroll.h"
 #include "ui/uiicon.h"
 #include "bx/math3d.h"
 #include "sound/ssxaudio.h"
-#include "main/gamestate.h"
 #include "ui/uitext.h"
 #include "ui/uithing.h"
 #include "ui/uiinput.h"
 #include "fe/ovstatemap.h"
 #include "ui/uiengine.h"
 #include "be/beintnetwork.h"
-#include "online/gamecomm.h"
 #include "fe/ovstate.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
@@ -27,7 +23,6 @@
 #include "fe/feasyncmanager.h"
 #include "ui/uiscreen.h"
 #include "path/pathsys.h"
-#include "bx/bxstring.h"
 #include "placementnew.h"
 #include "be/be.h"
 #include "be/beintecon.h"
@@ -932,168 +927,3 @@ extern "C" char* formatMinutesSeconds(int secs)
     return formatMinutesSeconds_buffer;
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_onCreateScreen);
-#ifdef SKIP_ASM
-/**
- * Common overlay set-up: leaves cut-scene TV mode and tells the HUD an overlay opened.
- *
- * If the game's CutSceneTransitionMan is not in regular mode (mCurrentState), forces regular mode
- * (cCutSceneTransitionMan_ForceToRegularMode) and sets mRestoreCutSceneMode when it was in, or going to, cut-scene mode. Then calls
- * virtual slot 24 of the "hud" state with (3, 0).
- */
-void cOVState::onCreateScreen()
-{
-    mRestoreCutSceneMode = 0;
-    cGame* game = SSXApp->Game;
-    if (((char*)game) != 0) {
-        cCutSceneTransitionMan* cutSceneMan = game->CutSceneTransitionMan;
-        int mode = cutSceneMan->mCurrentState;
-        if (mode != cCutSceneTransitionMan::kRegularMode) {
-            cutSceneMan->ForceToRegularMode();
-            if (mode == cCutSceneTransitionMan::kCutSceneMode
-                || mode == cCutSceneTransitionMan::kTransitionToCutSceneMode) {
-                mRestoreCutSceneMode = 1;
-            }
-        }
-    }
-    cUIState* obj = (cUIState*)mpEngine->mStateStack.findState(GetHashValue32("hud"));
-    if (obj != 0) {
-        obj->handleEvent(3, 0);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_onDestroyScreen);
-#ifdef SKIP_ASM
-/**
- * Common overlay tear-down: restores cut-scene TV mode, tells the HUD, removes the PDA template.
- *
- * Undoes cOVState_onCreateScreen (cCutSceneTransitionMan_ForceToCutSceneMode when mRestoreCutSceneMode is set; "hud" slot 24 with (4, 0)),
- * calls cOVStateManager_removePDATemplate when mRemovePDA is set, then cUIState_onDestroyScreen.
- */
-void cOVState::onDestroyScreen()
-{
-    if (mRestoreCutSceneMode != 0) {
-        cGame* game = SSXApp->Game;
-        if (((char*)game) != 0) {
-            game->CutSceneTransitionMan->ForceToCutSceneMode();
-            mRestoreCutSceneMode = 0;
-        }
-    }
-    cUIState* obj = (cUIState*)mpEngine->mStateStack.findState(GetHashValue32("hud"));
-    if (obj != 0) {
-        obj->handleEvent(4, 0);
-    }
-    if (mRemovePDA != 0) {
-        cOVStateManager_removePDATemplate();
-    }
-    // retail calls cUIState::onDestroyScreen directly (not virtually)
-    cUIState::onDestroyScreen();
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_onUpdate_HandleIncomingChat);
-#ifdef SKIP_ASM
-extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);
-
-/**
- * Prints an incoming in-race chat message on an in-game state's screen.
- *
- * Only online (cBENetworkInterface_networkOpt.bIsNetworkGame) with a screen and a connected cGameComm. When a
- * chat packet is queued (cGameComm_getQueuedChat into mszChatBuff), hides "helptext" and "helptexts" and shows "textScrollChat"
- * with "<opponent's name>: <message>" (the network options' strOpponentName), scrolled by trimAndRestoreTextScroll from the
- * scroll's counters at +0xC4/+0xC6/+0xC8. The 0x41 size passed for the 0x40-byte buffer is not checked by
- * cGameComm_readPacket, which copies the whole payload (up to 236 bytes).
- *
- * @return 1 when a chat message was shown, else 0 (On Tour returns bool)
- */
-// PORT: the session pointer is passed through cGameComm_getQueuedChat's int parameter.
-int cOVState::onUpdate_HandleIncomingChat()
-{
-    int ret = 0;
-    SSXApp->BE->getInterface(7);
-    tBENetworkDB* net = &cBENetworkInterface_networkOpt;
-    if (net->bIsNetworkGame != 0 && mpScreen != 0) {
-        cGameComm* sess = cGameComm_mGameComm;
-        if (sess != 0 && sess->mConnected != 0) {
-            char* name = mszChatBuff;
-            if (cGameComm_getQueuedChat(sess, name, 65) != 0) {
-                cUIThing* helpText = mpScreen->getObjectByHashName(GetHashValue32("helptext"));
-                if (helpText != 0)
-                    helpText->setVisible(0);
-                cUIThing* helpTexts = mpScreen->getObjectByHashName(GetHashValue32("helptexts"));
-                if (helpTexts != 0)
-                    helpTexts->setVisible(0);
-                ret = 1;
-                cUITextScroll* obj = (cUITextScroll*)mpScreen->getObjectByHashName(GetHashValue32("textScrollChat"));
-                unsigned short origNumLines = obj->mLineSize;
-                unsigned short selectedIndex = obj->mSelectedIndex;
-                unsigned short linesOffset = obj->mLinesOffset;
-                int none = origNumLines == 0;
-                cBXString chatLine(net->strOpponentName);
-                chatLine.Concat(": ");
-                chatLine.Concat(name);
-                obj->addAsciiString(chatLine.Str);
-                trimAndRestoreTextScroll(obj, 40, 4, origNumLines, selectedIndex, linesOffset, none, 1);
-                obj->setVisible(1);
-            }
-        }
-    }
-    return ret;
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_onWidgetEvent);
-#ifdef SKIP_ASM
-/**
- * Forwards an overlay widget event to the game's current state.
- *
- * Calls virtual slot 9 of Game->mCurrentState (+0x200) with the same arguments; nothing when there is no game
- * or state.
- *
- * @param pWidget  the widget the event is for, passed through
- * @param Event  UI event code, passed through
- */
-void cOVState::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
-{
-    cGame* w = SSXApp->Game;
-    if (((char*)w) != 0) {
-        cGameState* currentState = w->mCurrentState;
-        if (((char*)currentState) != 0) {
-            currentState->onWidgetEvent(pWidget, Event);
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_triggerTextFade);
-#ifdef SKIP_ASM
-extern "C" void cUIThing_playAnimation(void* self, void* anim, int mode, int v, int a4);
-
-/**
- * Plays a named animation on a named object of the overlay's screen.
- *
- * Looks both up by hash (the animation in the engine's animation bank at +0x50) and plays it with mode 3.
- *
- * @param objName  name of the screen object
- * @param animName  name of the animation
- */
-void cOVState::triggerTextFade(char* objName, char* animName)
-{
-    void* obj = mpScreen->getObjectByHashName(GetHashValue32(objName));
-    if (obj != 0) {
-        cUIAnimationBank* bank = &mpEngine->mAnimBank;
-        void* anim = bank->getAnimationByHashName(GetHashValue32(animName));
-        if (anim != 0) {
-            cUIThing_playAnimation(obj, anim, 3, 0, 0);
-        }
-    }
-}
-#endif
-

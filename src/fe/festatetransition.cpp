@@ -1,10 +1,8 @@
 #include "common.h"
-#include "vtable.h"
 #include "sound/ssxaudio.h"
 #include "ui/uiscreen.h"
 #include "fe/festatetransition.h"
 #include "fe/festatetitle.h"
-#include "placementnew.h"
 #include "ui/uiengine.h"
 #include "bx/bxutil.h"
 #include "sound/audiointerface.h"
@@ -98,44 +96,3 @@ int cFEStateTransition::handleEvent(int which, void*)
     return 0;
 }
 #endif
-
-//100%
-INCLUDE_ASM("fe/festatetransition", cFEStateTitle_cFEStateTitle1);
-#ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
-
-/**
- * Constructs the title-screen state (allocated as "cFEStateTitle", 76 bytes).
- *
- * Runs cUIState's constructor (cUIState_cUIState; the engine argument reaches it untouched in the second argument
- * register), stores cFEStateTitle_vtbl, clears +0x48 (On Tour mNumTicksIdle) and sets mHashName to 0.
- *
- * @param engine  the UI engine (on the PS2 it reaches cUIState's constructor in its register)
- * @return @p self
- */
-void* cFEStateTitle::cFEStateTitle1(cUIEngine* engine)
-{
-#if RETAIL_VTABLES
-    cUIState_cUIState(this);
-    VPTR_OF(cListNode, this) = cFEStateTitle_vtbl;
-    mNumTicksIdle = 0;
-    mHashName = 0;
-    return ((void*)this);
-#else
-    return new (this) cFEStateTitle(engine);
-#endif /* RETAIL_VTABLES */
-}
-#endif
-#if !RETAIL_VTABLES
-/**
- * Host build: constructs the title-screen state: no idle ticks yet, state id 0.
- *
- * @param engine  the UI engine
- */
-cFEStateTitle::cFEStateTitle(cUIEngine* engine) : cFEState(engine)
-{
-    mNumTicksIdle = 0;
-    mHashName = 0;
-}
-#endif /* !RETAIL_VTABLES */
-
