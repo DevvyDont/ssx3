@@ -390,11 +390,13 @@ segments:
       - [0x1f93b0, cpp, visualfx/emittertypes0]
       - [0x1fa838, cpp, visualfx/emittertypes10]
 
-      - [0x1fbe38, cpp, seg/seg_1FBE38]
-
+      - [0x1fbe38, cpp, wscript/wscriptfunc]
+      - [0x208128, cpp, wscript/wscriptmission]
       - [0x208598, cpp, wscript/wscriptprocess]
-
-      - [0x20a4c8, cpp, wscript/wscriptman]
+      - [0x209228, cpp, wscript/wscripttask]
+      - [0x2097d0, cpp, wscript/wscriptman]
+      - [0x20d8d8, cpp, wscript/all_in_one_wscript]
+      - [0x20e4b8, cpp, wscript/wscriptman_rest]
 
       - [0x20e8b8, cpp, animation/animmodel]
 

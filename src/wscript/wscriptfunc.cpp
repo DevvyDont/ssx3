@@ -8,7 +8,6 @@
 #include "object/instancenode.h"
 #include "world/worldcache.h"
 #include "wscript/wscriptmission.h"
-#include "wscript/wscriptcache.h"
 #include "be/beintnewrace.h"
 #include "be/beintnetwork.h"
 #include "world/world.h"
@@ -24,7 +23,6 @@
 #include "ai/missionrider.h"
 #include "main/sectionman.h"
 #include "object/movenode.h"
-#include "ai/riderhandler.h"
 #include "main/gameviewman.h"
 #include "wscript/wscriptprocess.h"
 #include "ai/ridermetrix.h"
@@ -49,7 +47,6 @@
 #include "object/effectmodifier.h"
 #include "object/spring.h"
 #include "be/be.h"
-#include "be/beintecon.h"
 #include "be/beintmission.h"
 #include "camera/camera.h"
 #include "main/gamemode.h"
@@ -61,8 +58,6 @@
 #include "bx/bxutil.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
-#include "main/crowdman2d.h"
-#include "main/crowdman3d.h"
 #include "object/crowdman3d.h"
 #include "render/lightman.h"
 #include "sound/audiointerface.h"
@@ -75,13 +70,17 @@
 // tMakeDeadData::Type (makeDead): a cDeadNode, the node deleted and m_iFlags reset from the copy in their upper half,
 // or a cRestoreNode.
 enum eMakeDeadType { kMakeDead_Dead = 0, kMakeDead_ResetFlags = 1, kMakeDead_Restore = 3 };
+
 // tExpireData::Type (ExpireFunc): the node's expire(runscript) argument ([O] cInstanceNode::expire(const bool
 // runscript)).
 enum eExpireType { kExpire_Silent = 0, kExpire_RunScript = 1 };
+
 // tRailData::Cmd (RailFunc): cRailManNode_addRail's on flag.
 enum eRailCmd { kRailCmd_Off = 0, kRailCmd_On = 1 };
+
 // tNISData::Cmd (NISFunc): queue the NIS of a script hash or of a script category on list 0, or play list 0.
 enum eNISCmd { kNISCmd_QueueScript = 0, kNISCmd_QueueCategory = 1, kNISCmd_Play = 2 };
+
 // tSectionData::Cmd (SectionFunc): cSectionMan_load; nothing (1 is handled and ignored); cSectionMan_activate; game
 // state kGFSM_UserSelect with startup flag 2 and a scripted DJ line (cSSXAudio_BeginScriptedDJLine), or with flag 0; a sky swap.
 enum eSectionCmd {
@@ -92,8 +91,10 @@ enum eSectionCmd {
     kSectionCmd_UserSelect = 4,
     kSectionCmd_SkySwap = 5
 };
+
 // tRemoveModifierData::Type (RemoveModifierFunc): tModifierBlock_fadeEffectModifier or remHaloModifier.
 enum eRemoveModifierType { kRemoveModifier_Effect = 0, kRemoveModifier_Halo = 1 };
+
 // tRiderActionData::Type / tRiderMetricData::Cmd (RiderActionFunc, RiderMetricFunc): each names the eMissionQuery
 // (ai/rider.h) it is mapped to.
 enum eScriptRiderQuery {
@@ -117,8 +118,10 @@ enum eScriptRiderQuery {
     kRiderQuery_NumLastSecondLanding = 17,
     kRiderQuery_Punching = 18
 };
+
 // tCrowd3dData::Cmd (Crowd3dFunc): func_00343C60 joins the instance's crowd block, cCrowdMan3d_removeMember leaves it.
 enum eCrowd3dCmd { kCrowd3dCmd_Join = 0, kCrowd3dCmd_Leave = 1 };
+
 // tCrowd2dData::Cmd (Crowd2dFunc): cCrowdMan2d_attachBoneToCrowdPose points a bone at the shared crowd record; 1 is handled and ignored;
 // cCrowdMan2d_addQuad takes a crowd quad slot, cCrowdMan2d_removeQuad releases it.
 enum eCrowd2dCmd {
@@ -127,13 +130,12 @@ enum eCrowd2dCmd {
     kCrowd2dCmd_AddQuad = 2,
     kCrowd2dCmd_RemoveQuad = 3
 };
+
 // tIsIconEnabledData::Type (IsIconEnabledFunc): the custom race rule each tests, by the rule's name text
 // (cFEStateRuleSelect_ruleTextIDs: rule 10 kT_11Multipliers, bit 6; rule 12 kT_11PowerUps, bit 8; rule 11 kT_OVRCMNNoPtIcons, bit 7).
 enum eIconType { kIconType_Multiplier = 0, kIconType_PowerUp = 1, kIconType_Points = 2 };
 
-// The world script manager (cWScriptMan::TheWScriptMan): its constructor stores itself here.
 extern cWScriptMan* cWScriptMan_TheWScriptMan;
-
 // The instance record a world-cache data tag points at: m_bfuiMemLoc holds its address / 4 (On Tour's
 // cWorld::getInstanceResource, inlined into these functions, decodes the same packed pointer).
 static inline tInstanceRecord* instanceAtMemLoc(unsigned memLoc) {
@@ -149,8 +151,9 @@ static inline void setArgField(void* field, const luno_cLunoCArg* arg, int field
     else
         *(int*)field = arg->Arg.Data.Int;
 }
+
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", checkActiveNode);
+INCLUDE_ASM("wscript/wscriptfunc", checkActiveNode);
 #ifdef SKIP_ASM
 extern "C" void cParticleNode_cParticleNode1_AE38(void*, int, void*, void*, void*) __asm__("cParticleNode_cParticleNode1");
 extern "C" void cMeshAnimNode_cMeshAnimNode1_AE38(void*, int, void*, void*, tCollideInfo*, void*)
@@ -204,7 +207,7 @@ extern "C" int checkActiveNode(void *node, int type, void *buf) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeAnimDeltaFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeAnimDeltaFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_B060(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B060(unsigned i) { if (i == 0) return 0; return refToPtr_B060(i); }
@@ -287,7 +290,7 @@ extern "C" t3Vector MakeAnimDeltaFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeAnimComboFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeAnimComboFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_B270(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B270(unsigned i) { if (i == 0) return 0; return refToPtr_B270(i); }
@@ -375,7 +378,7 @@ extern "C" t3Vector MakeAnimComboFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeAnimTeeterFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeAnimTeeterFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_B498(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B498(unsigned i) { if (i == 0) return 0; return refToPtr_B498(i); }
@@ -459,7 +462,7 @@ extern "C" t3Vector MakeAnimTeeterFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeConveyorFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeConveyorFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_B6B8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B6B8(unsigned i) { if (i == 0) return 0; return refToPtr_B6B8(i); }
@@ -546,7 +549,7 @@ extern "C" t3Vector MakeConveyorFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeCounterFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeCounterFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_B8D0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B8D0(unsigned i) { if (i == 0) return 0; return refToPtr_B8D0(i); }
@@ -621,7 +624,7 @@ extern "C" t3Vector MakeCounterFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeFloatingFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeFloatingFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_BAB0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_BAB0(unsigned i) { if (i == 0) return 0; return refToPtr_BAB0(i); }
@@ -702,7 +705,7 @@ extern "C" t3Vector MakeFloatingFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeAnimObjectFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeAnimObjectFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_BCB8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_BCB8(unsigned i) { if (i == 0) return 0; return refToPtr_BCB8(i); }
@@ -786,7 +789,7 @@ extern "C" t3Vector MakeAnimObjectFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeBoostFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeBoostFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_BEC8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_BEC8(unsigned i) { if (i == 0) return 0; return refToPtr_BEC8(i); }
@@ -869,7 +872,7 @@ extern "C" t3Vector MakeBoostFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeObjectFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeObjectFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_C0D0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C0D0(unsigned i) { if (i == 0) return 0; return refToPtr_C0D0(i); }
@@ -960,7 +963,7 @@ extern "C" t3Vector MakeObjectFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", makeDead);
+INCLUDE_ASM("wscript/wscriptfunc", makeDead);
 #ifdef SKIP_ASM
 extern "C" void cDeadNode_cDeadNode(void*, void*);
 extern "C" void cRestoreNode_cRestoreNode(void*, void*);
@@ -1018,7 +1021,7 @@ extern "C" void makeDead(tInstanceRecord* self, const tMakeDeadData* data) {
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_1FBE38", MakeDeadFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeDeadFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_C420(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C420(unsigned i) { if (i == 0) return 0; return refToPtr_C420(i); }
@@ -1087,7 +1090,7 @@ extern "C" t3Vector MakeDeadFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeDeadFadeFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeDeadFadeFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_C5D8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C5D8(unsigned i) { if (i == 0) return 0; return refToPtr_C5D8(i); }
@@ -1162,7 +1165,7 @@ extern "C" t3Vector MakeDeadFadeFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeDebounceFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeDebounceFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_C7D0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C7D0(unsigned i) { if (i == 0) return 0; return refToPtr_C7D0(i); }
@@ -1239,7 +1242,7 @@ extern "C" t3Vector MakeDebounceFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeFlagFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeFlagFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_C9C8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C9C8(unsigned i) { if (i == 0) return 0; return refToPtr_C9C8(i); }
@@ -1343,7 +1346,7 @@ extern "C" t3Vector MakeFlagFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeFenceFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeFenceFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_CC20 __asm__("luno_gLunoNil");
 extern tMakeFenceData sFenceDefaults __asm__("D_004FB5B0");
@@ -1416,7 +1419,7 @@ extern "C" t3Vector* MakeFenceFunc(t3Vector* ret, int n, luno_cLunoCArg *params)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeFlexBridgeFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeFlexBridgeFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_CDC8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_CDC8(unsigned i) { if (i == 0) return 0; return refToPtr_CDC8(i); }
@@ -1508,7 +1511,7 @@ extern "C" t3Vector MakeFlexBridgeFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeMeshAnimFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeMeshAnimFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_CFF0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_CFF0(unsigned i) { if (i == 0) return 0; return refToPtr_CFF0(i); }
@@ -1634,7 +1637,7 @@ extern "C" t3Vector MakeMeshAnimFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddRollerFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddRollerFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_D250 __asm__("luno_gLunoNil");
 extern tAddRollerData sRollerDefaults __asm__("D_004FB628");
@@ -1696,7 +1699,7 @@ extern "C" t3Vector AddRollerFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeParticleFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeParticleFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_D420(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_D420(unsigned i) { if (i == 0) return 0; return refToPtr_D420(i); }
@@ -1852,7 +1855,7 @@ extern "C" t3Vector MakeParticleFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddRiderPositionFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddRiderPositionFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct V4_D758 { float x, y, z, w; V4_D758() {} V4_D758(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {} } __attribute__((aligned(16)));
@@ -2009,7 +2012,7 @@ extern "C" t3Vector AddRiderPositionFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddParentFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddParentFunc);
 #ifdef SKIP_ASM
 // The parent offset, built in place with its 16-byte alignment (cMoveNode::addParent's cPositionModifier copies it as
 // one quadword; see V4_DC60 below).
@@ -2131,7 +2134,7 @@ extern "C" t3Vector AddParentFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddChildFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddChildFunc);
 #ifdef SKIP_ASM
 // The child offset, built in place with its 16-byte alignment: cPositionModifier copies it as one quadword (lq on the
 // PS2, an aligned SSE load on the host, which faults on a misaligned stack slot).
@@ -2254,7 +2257,7 @@ extern "C" t3Vector AddChildFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddSplineFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddSplineFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_DED0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_DED0(unsigned i) { if (i == 0) return 0; return refToPtr_DED0(i); }
@@ -2333,7 +2336,7 @@ extern "C" t3Vector AddSplineFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddMultiSplineFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddMultiSplineFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_E0C0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_E0C0(unsigned i) { if (i == 0) return 0; return refToPtr_E0C0(i); }
@@ -2413,7 +2416,7 @@ extern "C" t3Vector AddMultiSplineFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddUVScrollFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddUVScrollFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_E2C0 __asm__("luno_gLunoNil");
 // World-script data that adds a UV-scroll modifier (On Tour tAddUVScrollData; same offsets): the block below fills it.
@@ -2522,7 +2525,7 @@ extern "C" t3Vector AddUVScrollFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddTexFlipFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddTexFlipFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_E4A8 __asm__("luno_gLunoNil");
 extern tAddTexFlipData sTexFlipDefaults __asm__("D_004FB818");
@@ -2588,7 +2591,7 @@ extern "C" t3Vector AddTexFlipFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddBoostFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddBoostFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_E668 __asm__("luno_gLunoNil");
 extern tAddBoostData sAddBoostDefaults __asm__("D_004FB830");
@@ -2661,7 +2664,7 @@ extern "C" t3Vector AddBoostFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddParticleFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddParticleFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_E840(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_E840(unsigned i) { if (i == 0) return 0; return refToPtr_E840(i); }
@@ -2827,7 +2830,7 @@ extern "C" t3Vector AddParticleFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddDynamicParticleFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddDynamicParticleFunc);
 #ifdef SKIP_ASM
 // A t4Vector built in place, with its 16-byte alignment: cDynamicParticleModifier copies the offset as one quadword
 // (lq on the PS2, an aligned SSE load on the host, which faults on a misaligned stack slot).
@@ -3095,7 +3098,7 @@ extern "C" t3Vector AddDynamicParticleFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddRailFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddRailFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_F1C8 __asm__("luno_gLunoNil");
 extern tAddRailData sRailDefaults __asm__("D_004FBA28");
@@ -3158,7 +3161,7 @@ extern "C" t3Vector AddRailFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeFloatRailFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeFloatRailFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_F390(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_F390(unsigned i) { if (i == 0) return 0; return refToPtr_F390(i); }
@@ -3263,7 +3266,7 @@ extern "C" t3Vector MakeFloatRailFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MakeSpringRailFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MakeSpringRailFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_F5E8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_F5E8(unsigned i) { if (i == 0) return 0; return refToPtr_F5E8(i); }
@@ -3370,7 +3373,7 @@ extern "C" t3Vector MakeSpringRailFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AIEventFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AIEventFunc);
 #ifdef SKIP_ASM
 // World-script data that flags a world event on a rider (On Tour tAIEventData; same offsets): the block below fills
 // it.
@@ -3436,7 +3439,7 @@ extern "C" luno_cLunoVar AIEventFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", SignalFunc);
+INCLUDE_ASM("wscript/wscriptfunc", SignalFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *look_F9A8(unsigned id) {
     if (~id == 0)
@@ -3512,7 +3515,7 @@ extern "C" t3Vector SignalFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", HideInstanceFunc);
+INCLUDE_ASM("wscript/wscriptfunc", HideInstanceFunc);
 #ifdef SKIP_ASM
 // The parameter block (On Tour tHideInstanceData; same offsets) and its static defaults.
 struct tHideInstanceData {
@@ -3594,7 +3597,7 @@ extern "C" t3Vector HideInstanceFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", ShowInstanceFunc);
+INCLUDE_ASM("wscript/wscriptfunc", ShowInstanceFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *look_FD58(unsigned id) {
     if (~id == 0)
@@ -3663,7 +3666,7 @@ extern "C" t3Vector ShowInstanceFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", PlayAudioFunc);
+INCLUDE_ASM("wscript/wscriptfunc", PlayAudioFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_FF00(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_FF00(unsigned i) { if (i == 0) return 0; return refToPtr_FF00(i); }
@@ -3743,7 +3746,7 @@ extern "C" t3Vector PlayAudioFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AttachAudioFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AttachAudioFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_00A8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_00A8(unsigned i) { if (i == 0) return 0; return refToPtr_00A8(i); }
@@ -3828,7 +3831,7 @@ extern "C" t3Vector AttachAudioFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", DetachAudioFunc);
+INCLUDE_ASM("wscript/wscriptfunc", DetachAudioFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_0260(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_0260(unsigned i) { if (i == 0) return 0; return refToPtr_0260(i); }
@@ -3913,7 +3916,7 @@ extern "C" t3Vector DetachAudioFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", ExpireFunc);
+INCLUDE_ASM("wscript/wscriptfunc", ExpireFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_0418 __asm__("luno_gLunoNil");
 // World-script data that expires an instance's node (On Tour tExpireData; same offsets): the block below fills it.
@@ -3992,7 +3995,7 @@ extern "C" t3Vector ExpireFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", LoseFocusFunc);
+INCLUDE_ASM("wscript/wscriptfunc", LoseFocusFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_05E8 __asm__("luno_gLunoNil");
 // The parameter block (On Tour tLoseFocusData; same offsets) and its static defaults.
@@ -4061,7 +4064,7 @@ extern "C" t3Vector LoseFocusFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", TransportFunc);
+INCLUDE_ASM("wscript/wscriptfunc", TransportFunc);
 #ifdef SKIP_ASM
 // The parameter block (On Tour tTransportData; same offsets) and its static defaults.
 struct tTransportData {
@@ -4143,7 +4146,7 @@ extern "C" t3Vector TransportFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", SetupMissionRiderFunc);
+INCLUDE_ASM("wscript/wscriptfunc", SetupMissionRiderFunc);
 #ifdef SKIP_ASM
 // The parameter block (tSetupMissionRiderData, names ours, shaped as the others) and its static defaults.
 struct tSetupMissionRiderData {
@@ -4225,7 +4228,7 @@ extern "C" t3Vector SetupMissionRiderFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", RailFunc);
+INCLUDE_ASM("wscript/wscriptfunc", RailFunc);
 #ifdef SKIP_ASM
 // World-script data of RailFunc (On Tour tRailData; same offsets): the block below fills it.
 struct tRailData {
@@ -4289,7 +4292,7 @@ extern "C" luno_cLunoVar RailFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", NISFunc);
+INCLUDE_ASM("wscript/wscriptfunc", NISFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_0C78 __asm__("luno_gLunoNil");
 // World-script data that queues or plays an NIS (On Tour tNISData; same offsets): the block below fills it.
@@ -4361,7 +4364,7 @@ extern "C" t3Vector NISFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", CollectPoolFunc);
+INCLUDE_ASM("wscript/wscriptfunc", CollectPoolFunc);
 #ifdef SKIP_ASM
 // World-script data of CollectPoolFunc (On Tour tCollectPoolData; same offsets): the block below fills it.
 struct tCollectPoolData {
@@ -4418,7 +4421,7 @@ extern "C" luno_cLunoVar CollectPoolFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", CollectInstFunc);
+INCLUDE_ASM("wscript/wscriptfunc", CollectInstFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_0F50 __asm__("luno_gLunoNil");
 // World-script data that fills a collect pool (On Tour tCollectInstData; same offsets): the block below fills it.
@@ -4556,7 +4559,7 @@ extern "C" t3Vector CollectInstFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", CollectFunc);
+INCLUDE_ASM("wscript/wscriptfunc", CollectFunc);
 #ifdef SKIP_ASM
 // World-script data of CollectFunc (On Tour tCollectData; same offsets): the block below fills it.
 struct tCollectData {
@@ -4637,7 +4640,7 @@ extern "C" void* CollectFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MissionFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MissionFunc);
 #ifdef SKIP_ASM
 // World-script data of MissionFunc (On Tour tMissionData; same offsets): the block below fills it.
 struct tMissionData {
@@ -4700,7 +4703,7 @@ extern "C" void* MissionFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MovieFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MovieFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -4783,7 +4786,7 @@ extern "C" cLunoValue_1440 MovieFunc(int n, sBindArg_1FBE38_1440* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", CollectCountFunc);
+INCLUDE_ASM("wscript/wscriptfunc", CollectCountFunc);
 #ifdef SKIP_ASM
 extern int CollectCountFunc_types_1560[2] __asm__("CollectCountFunc_types");
 // The parameter block (On Tour tCollectCountData; same offsets) and its static defaults.
@@ -4841,7 +4844,7 @@ extern "C" void* CollectCountFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* pa
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AnimFrameFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AnimFrameFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *look_1680(unsigned id) {
     if (~id == 0)
@@ -4918,7 +4921,7 @@ extern "C" luno_cLunoVar* AnimFrameFunc(luno_cLunoVar *ret, int n, luno_cLunoCAr
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AnimDirFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AnimDirFunc);
 #ifdef SKIP_ASM
 // The parameter block (On Tour tAnimDirData; same offsets) and its static defaults.
 struct tAnimDirData {
@@ -4997,7 +5000,7 @@ extern "C" luno_cLunoVar* AnimDirFunc(luno_cLunoVar *ret, int n, luno_cLunoCArg 
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", FrameUpdateEventFunc);
+INCLUDE_ASM("wscript/wscriptfunc", FrameUpdateEventFunc);
 #ifdef SKIP_ASM
 // World-script data that sets an instance's frame-update event (On Tour tFrameUpdateEventData; same offsets): the block
 // below fills it.
@@ -5083,7 +5086,7 @@ extern "C" luno_cLunoVar* FrameUpdateEventFunc(luno_cLunoVar *ret, int n, luno_c
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", GotoTaskFunc);
+INCLUDE_ASM("wscript/wscriptfunc", GotoTaskFunc);
 #ifdef SKIP_ASM
 // The parameter block (On Tour tGotoTaskData; same offsets) and its static defaults.
 struct tGotoTaskData {
@@ -5136,7 +5139,7 @@ extern "C" void* GotoTaskFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AdvanceToTaskFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AdvanceToTaskFunc);
 #ifdef SKIP_ASM
 // The parameter block (On Tour tAdvanceToTaskData; same offsets) and its static defaults.
 struct tAdvanceToTaskData {
@@ -5189,7 +5192,7 @@ extern "C" void* AdvanceToTaskFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* p
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", RiderInVolumeFunc);
+INCLUDE_ASM("wscript/wscriptfunc", RiderInVolumeFunc);
 #ifdef SKIP_ASM
 // The parameter block (On Tour tRiderInVolumeData; same offsets) and its static defaults.
 struct tRiderInVolumeData {
@@ -5279,7 +5282,7 @@ done:
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", SetGamePathFunc);
+INCLUDE_ASM("wscript/wscriptfunc", SetGamePathFunc);
 #ifdef SKIP_ASM
 // The parameter block (On Tour tSetGamePathData; same offsets) and its static defaults.
 struct tSetGamePathData {
@@ -5331,7 +5334,7 @@ extern "C" luno_cLunoVar SetGamePathFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", SetGameModeFunc);
+INCLUDE_ASM("wscript/wscriptfunc", SetGameModeFunc);
 #ifdef SKIP_ASM
 extern int SetGameModeFunc_sectionModeTable_2048[] __asm__("SetGameModeFunc_sectionModeTable");
 extern "C" void cWScriptMan_failActiveLocalMission_2048(cWScriptMan*, int)
@@ -5413,7 +5416,7 @@ extern "C" t3Vector SetGameModeFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", SectionFunc);
+INCLUDE_ASM("wscript/wscriptfunc", SectionFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // World-script data of SectionFunc (On Tour tSectionData; same offsets): the block below fills it.
@@ -5528,7 +5531,7 @@ extern "C" t3Vector SectionFunc(int n, luno_cLunoCArg* params)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", RemoveModifierFunc);
+INCLUDE_ASM("wscript/wscriptfunc", RemoveModifierFunc);
 #ifdef SKIP_ASM
 // World-script data of RemoveModifierFunc (On Tour tRemoveModifierData; same offsets): the block below fills it.
 struct tRemoveModifierData {
@@ -5625,7 +5628,7 @@ extern "C" t3Vector RemoveModifierFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", IsGamePathFunc);
+INCLUDE_ASM("wscript/wscriptfunc", IsGamePathFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cLunoValue {
@@ -5689,7 +5692,7 @@ extern "C" cLunoValue* IsGamePathFunc(cLunoValue* ret, int n, luno_cLunoCArg* pa
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", IsGameModeFunc);
+INCLUDE_ASM("wscript/wscriptfunc", IsGameModeFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #define BIND_UNPACK_ARGS_1FBE38(vp, rec, defaults, size, types, n, args) do { \
@@ -5748,7 +5751,7 @@ extern "C" cLunoValue* IsGameModeFunc(cLunoValue* ret, int n, luno_cLunoCArg* pa
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", IsGameEventFunc);
+INCLUDE_ASM("wscript/wscriptfunc", IsGameEventFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #define BIND_UNPACK_ARGS_1FBE38(vp, rec, defaults, size, types, n, args) do { \
@@ -5808,7 +5811,7 @@ extern "C" cLunoValue* IsGameEventFunc(cLunoValue* ret, int n, luno_cLunoCArg* p
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", SetCurrentInstanceFunc);
+INCLUDE_ASM("wscript/wscriptfunc", SetCurrentInstanceFunc);
 #ifdef SKIP_ASM
 extern luno_cLunoVar luno_gLunoNil_2968 __asm__("luno_gLunoNil");
 
@@ -5870,7 +5873,7 @@ extern "C" luno_cLunoVar SetCurrentInstanceFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", ProcessFunc);
+INCLUDE_ASM("wscript/wscriptfunc", ProcessFunc);
 #ifdef SKIP_ASM
 // World-script data of ProcessFunc (On Tour tProcessData; same offsets): the block below fills it.
 struct tProcessData {
@@ -5926,7 +5929,7 @@ extern "C" luno_cLunoVar ProcessFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", EndMissionFunc);
+INCLUDE_ASM("wscript/wscriptfunc", EndMissionFunc);
 #ifdef SKIP_ASM
 extern luno_cLunoVar luno_gLunoNil_2BD8 __asm__("luno_gLunoNil");
 
@@ -5977,7 +5980,7 @@ extern "C" luno_cLunoVar EndMissionFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", EndProcessFunc);
+INCLUDE_ASM("wscript/wscriptfunc", EndProcessFunc);
 #ifdef SKIP_ASM
 extern luno_cLunoVar luno_gLunoNil_2CE8 __asm__("luno_gLunoNil");
 
@@ -6027,7 +6030,7 @@ extern "C" luno_cLunoVar EndProcessFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", EndTaskFunc);
+INCLUDE_ASM("wscript/wscriptfunc", EndTaskFunc);
 #ifdef SKIP_ASM
 extern luno_cLunoVar luno_gLunoNil_2DF0 __asm__("luno_gLunoNil");
 
@@ -6077,7 +6080,7 @@ extern "C" luno_cLunoVar EndTaskFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", RiderActionFunc);
+INCLUDE_ASM("wscript/wscriptfunc", RiderActionFunc);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int RiderActionFunc_types_2EF8[2] __asm__("RiderActionFunc_types");
@@ -6162,7 +6165,7 @@ extern "C" void* RiderActionFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* par
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", HasActiveObjectFunc);
+INCLUDE_ASM("wscript/wscriptfunc", HasActiveObjectFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *look_3130(unsigned id) {
     if (~id == 0)
@@ -6237,7 +6240,7 @@ extern "C" luno_cLunoVar* HasActiveObjectFunc(luno_cLunoVar *ret, int n, luno_cL
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", RiderDistanceFunc);
+INCLUDE_ASM("wscript/wscriptfunc", RiderDistanceFunc);
 #ifdef SKIP_ASM
 /**
  * Script function (gLunoCFunctions[59]): returns how far the script's rider moves per frame.
@@ -6263,7 +6266,7 @@ extern "C" void* RiderDistanceFunc(luno_cLunoVar* self) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", RiderSpeedFunc);
+INCLUDE_ASM("wscript/wscriptfunc", RiderSpeedFunc);
 #ifdef SKIP_ASM
 /**
  * Script function (gLunoCFunctions[60]): returns the script's rider's speed.
@@ -6287,7 +6290,7 @@ extern "C" void* RiderSpeedFunc(luno_cLunoVar* self) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", CurrentInstanceFunc);
+INCLUDE_ASM("wscript/wscriptfunc", CurrentInstanceFunc);
 #ifdef SKIP_ASM
 // Int result setter taking the value by const reference; the by-value macro form lets jump1 hoist the -1 arm.
 static inline void setInt_3430(cLunoValue* r, const unsigned& v) {
@@ -6316,7 +6319,7 @@ extern "C" cLunoValue* CurrentInstanceFunc(cLunoValue* ret) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", CurrentTaskFunc);
+INCLUDE_ASM("wscript/wscriptfunc", CurrentTaskFunc);
 #ifdef SKIP_ASM
 /**
  * Script function (gLunoCFunctions[62]): returns the id of the running task of the current script process.
@@ -6341,7 +6344,7 @@ extern "C" void* CurrentTaskFunc(luno_cLunoVar* self) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", CurrentRailFunc);
+INCLUDE_ASM("wscript/wscriptfunc", CurrentRailFunc);
 #ifdef SKIP_ASM
 /**
  * Script function (gLunoCFunctions[63]): returns the rail the script's rider is grinding.
@@ -6370,7 +6373,7 @@ extern "C" void* CurrentRailFunc(luno_cLunoVar* self) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AIRandomFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AIRandomFunc);
 #ifdef SKIP_ASM
 // World-script data of AIRandomFunc (On Tour tAIRandomData; same offsets): the block below fills it.
 struct tAIRandomData {
@@ -6426,7 +6429,7 @@ extern "C" void* AIRandomFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", CurrentTrickFunc);
+INCLUDE_ASM("wscript/wscriptfunc", CurrentTrickFunc);
 #ifdef SKIP_ASM
 // The parameter block (On Tour tCurrentTrickData; same offsets) and its static defaults.
 struct tCurrentTrickData {
@@ -6479,7 +6482,7 @@ extern "C" void* CurrentTrickFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* pa
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", RiderMetricFunc);
+INCLUDE_ASM("wscript/wscriptfunc", RiderMetricFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // The parameter block (On Tour tRiderMetricData; same offsets) and its static defaults.
@@ -6567,7 +6570,7 @@ extern "C" void* RiderMetricFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* par
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", Crowd3dFunc);
+INCLUDE_ASM("wscript/wscriptfunc", Crowd3dFunc);
 #ifdef SKIP_ASM
 extern int TheCrowdMan3d_39F0 __asm__("TheCrowdMan3d");
 extern "C" void cCrowdMan3d_removeMember_39F0(int, int) __asm__("cCrowdMan3d_removeMember");
@@ -6646,7 +6649,7 @@ extern "C" t3Vector Crowd3dFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", Crowd2dFunc);
+INCLUDE_ASM("wscript/wscriptfunc", Crowd2dFunc);
 #ifdef SKIP_ASM
 // World-script data of Crowd2dFunc (On Tour tCrowd2dData; same offsets): the block below fills it.
 struct tCrowd2dData {
@@ -6750,7 +6753,7 @@ extern "C" void setGamePath(void) {
 }
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", isGamePath);
+INCLUDE_ASM("wscript/wscriptfunc", isGamePath);
 #ifdef SKIP_ASM
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 extern "C" int cBE_getBE_3D90(void) __asm__("cBE_getBE");
@@ -6775,7 +6778,7 @@ extern "C" bool isGamePath(unsigned i) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", isGameMode);
+INCLUDE_ASM("wscript/wscriptfunc", isGameMode);
 #ifdef SKIP_ASM
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 extern "C" int cBE_getBE_3DF8(void) __asm__("cBE_getBE");
@@ -6800,7 +6803,7 @@ extern "C" bool isGameMode(unsigned i) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", isGameEvent);
+INCLUDE_ASM("wscript/wscriptfunc", isGameEvent);
 #ifdef SKIP_ASM
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 extern "C" int cBE_getBE_3E60(void) __asm__("cBE_getBE");
@@ -6825,7 +6828,7 @@ extern "C" bool isGameEvent(unsigned i) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", RiderIsHumanFunc);
+INCLUDE_ASM("wscript/wscriptfunc", RiderIsHumanFunc);
 #ifdef SKIP_ASM
 static inline bool isIdle_3EC8(int slot) {
     if (slot != -1) {
@@ -6858,7 +6861,7 @@ extern "C" void* RiderIsHumanFunc(luno_cLunoVar* self) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", RiderInTunnelFunc);
+INCLUDE_ASM("wscript/wscriptfunc", RiderInTunnelFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_3F80 __asm__("luno_gLunoNil");
 /**
@@ -6882,7 +6885,7 @@ extern "C" t3Vector RiderInTunnelFunc(void) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", UpdateDisplayPointsFunc);
+INCLUDE_ASM("wscript/wscriptfunc", UpdateDisplayPointsFunc);
 #ifdef SKIP_ASM
 // World-script data of UpdateDisplayPointsFunc (On Tour tUpdateDisplayPointsData; same offsets): the block below fills
 // it.
@@ -6939,7 +6942,7 @@ extern "C" luno_cLunoVar UpdateDisplayPointsFunc(int n, luno_cLunoCArg* params) 
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", UpdateDisplayCountFunc);
+INCLUDE_ASM("wscript/wscriptfunc", UpdateDisplayCountFunc);
 #ifdef SKIP_ASM
 // World-script data of UpdateDisplayCountFunc (On Tour tUpdateDisplayCountData; same offsets): the block below fills
 // it.
@@ -6996,7 +6999,7 @@ extern "C" luno_cLunoVar UpdateDisplayCountFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", UpdateDisplayTicksFunc);
+INCLUDE_ASM("wscript/wscriptfunc", UpdateDisplayTicksFunc);
 #ifdef SKIP_ASM
 // World-script data of UpdateDisplayTicksFunc (On Tour tUpdateDisplayTicksData; same offsets): the block below fills
 // it.
@@ -7053,7 +7056,7 @@ extern "C" luno_cLunoVar UpdateDisplayTicksFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", UpdateDisplayHeightFunc);
+INCLUDE_ASM("wscript/wscriptfunc", UpdateDisplayHeightFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern cLunoValue luno_gLunoNil;
@@ -7150,7 +7153,7 @@ extern "C" cLunoValue UpdateDisplayHeightFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", PassthroughGateFunc);
+INCLUDE_ASM("wscript/wscriptfunc", PassthroughGateFunc);
 #ifdef SKIP_ASM
 extern luno_cLunoVar luno_gLunoNil_44A8 __asm__("luno_gLunoNil");
 
@@ -7202,7 +7205,7 @@ extern "C" luno_cLunoVar PassthroughGateFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", UpdateDisplayTrickFunc);
+INCLUDE_ASM("wscript/wscriptfunc", UpdateDisplayTrickFunc);
 #ifdef SKIP_ASM
 // PORT: 64-bit bitfield container (unsigned long is 8 bytes on the EE).
 // World-script data that names the mission's current trick (On Tour tUpdateDisplayTrickData; same offsets): the
@@ -7323,7 +7326,7 @@ extern "C" t3Vector UpdateDisplayTrickFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddFadeFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddFadeFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_4980 __asm__("luno_gLunoNil");
 extern tAddFadeData sFadeDefaults __asm__("D_004FBD10");
@@ -7386,7 +7389,7 @@ extern "C" t3Vector AddFadeFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", ReplayFunc);
+INCLUDE_ASM("wscript/wscriptfunc", ReplayFunc);
 #ifdef SKIP_ASM
 extern luno_cLunoVar luno_gLunoNil_4B38 __asm__("luno_gLunoNil");
 
@@ -7436,7 +7439,7 @@ extern "C" luno_cLunoVar ReplayFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", RiderHeightFunc);
+INCLUDE_ASM("wscript/wscriptfunc", RiderHeightFunc);
 #ifdef SKIP_ASM
 extern unsigned D_5828_4C50 __asm__("D_004A5828");
 extern WScriptNullType D_582C_4C50 __asm__("D_004A582C");
@@ -7514,7 +7517,7 @@ extern "C" void* RiderHeightFunc(luno_cLunoVar* self, int n, luno_cLunoCArg *par
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddDebounceFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddDebounceFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_4E38 __asm__("luno_gLunoNil");
 extern tAddDebounceData sAddDebounceDefaults __asm__("D_004FBD20");
@@ -7577,7 +7580,7 @@ extern "C" t3Vector AddDebounceFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", CameraFunc);
+INCLUDE_ASM("wscript/wscriptfunc", CameraFunc);
 #ifdef SKIP_ASM
 // World-script data of CameraFunc (On Tour tCameraData; same offsets): the block below fills it.
 struct tCameraData {
@@ -7632,7 +7635,7 @@ extern "C" luno_cLunoVar CameraFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", CameraShakeFunc);
+INCLUDE_ASM("wscript/wscriptfunc", CameraShakeFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // World-script data that shakes the camera (On Tour tCameraShakeData; same offsets): the block below fills it.
@@ -7771,7 +7774,7 @@ extern "C" cLunoValue CameraShakeFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddMagnetFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddMagnetFunc);
 #ifdef SKIP_ASM
 // World-script data that makes a node a magnet (On Tour tAddMagnetData; same offsets): the block below fills it.
 struct tAddMagnetData {
@@ -7853,7 +7856,7 @@ extern "C" t3Vector AddMagnetFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", LightningFunc);
+INCLUDE_ASM("wscript/wscriptfunc", LightningFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_5660 __asm__("luno_gLunoNil");
 // The parameter block (On Tour tLightningData; same offsets) and its static defaults.
@@ -7913,7 +7916,7 @@ extern "C" t3Vector LightningFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddHaloFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddHaloFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_57C0 __asm__("luno_gLunoNil");
 extern tAddHaloData sHaloDefaults __asm__("D_004FBD68");
@@ -7987,7 +7990,7 @@ extern "C" t3Vector AddHaloFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MiniAvalancheFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MiniAvalancheFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #define BIND_UNPACK_ARGS_1FBE38(vp, rec, defaults, size, types, n, args) do { \
@@ -8106,7 +8109,7 @@ extern "C" cLunoValue MiniAvalancheFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", TriggerMiniAvalancheFunc);
+INCLUDE_ASM("wscript/wscriptfunc", TriggerMiniAvalancheFunc);
 #ifdef SKIP_ASM
 extern luno_cLunoVar luno_gLunoNil_5C88 __asm__("luno_gLunoNil");
 
@@ -8158,7 +8161,7 @@ extern "C" luno_cLunoVar TriggerMiniAvalancheFunc(int n, luno_cLunoCArg* params)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", AddAvaSplineFunc);
+INCLUDE_ASM("wscript/wscriptfunc", AddAvaSplineFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_5D90(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_5D90(unsigned i) { if (i == 0) return 0; return refToPtr_5D90(i); }
@@ -8236,7 +8239,7 @@ extern "C" t3Vector AddAvaSplineFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", SetAvalancheEmitterDataFunc);
+INCLUDE_ASM("wscript/wscriptfunc", SetAvalancheEmitterDataFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_5F40 __asm__("luno_gLunoNil");
 // The block is laid out as AddParticleFunc's tAddParticleData (the particle data, then the instance at 0xD8) and gets
@@ -8354,7 +8357,7 @@ extern "C" t3Vector SetAvalancheEmitterDataFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", IsIconEnabledFunc);
+INCLUDE_ASM("wscript/wscriptfunc", IsIconEnabledFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #define BIND_UNPACK_ARGS_1FBE38(vp, rec, defaults, size, types, n, args) do { \
@@ -8443,7 +8446,7 @@ extern "C" cLunoValue* IsIconEnabledFunc(cLunoValue* ret, int n, luno_cLunoCArg 
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MessageCenterFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MessageCenterFunc);
 #ifdef SKIP_ASM
 // World-script data of MessageCenterFunc (On Tour tMessageCenterData; same offsets): the block below fills it.
 struct tMessageCenterData {
@@ -8504,7 +8507,7 @@ extern "C" luno_cLunoVar MessageCenterFunc(int n, luno_cLunoCArg* params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", DangerStartFunc);
+INCLUDE_ASM("wscript/wscriptfunc", DangerStartFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_6438 __asm__("luno_gLunoNil");
 // World-script data that starts a danger zone (On Tour tDangerStartData; same offsets): the block below fills it.
@@ -8583,7 +8586,7 @@ extern "C" t3Vector DangerStartFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", DangerEndFunc);
+INCLUDE_ASM("wscript/wscriptfunc", DangerEndFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *look_65E8(unsigned id) {
     if (~id == 0)
@@ -8650,7 +8653,7 @@ extern "C" t3Vector DangerEndFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", EnableDangerZoneFunc);
+INCLUDE_ASM("wscript/wscriptfunc", EnableDangerZoneFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_6770 __asm__("luno_gLunoNil");
 // World-script data that enables a danger zone (On Tour tEnableDangerZoneData; same offsets): the block below fills it.
@@ -8726,7 +8729,7 @@ extern "C" t3Vector EnableDangerZoneFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", DisableDangerZoneFunc);
+INCLUDE_ASM("wscript/wscriptfunc", DisableDangerZoneFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_6908 __asm__("luno_gLunoNil");
 // The parameter block (On Tour tDisableDangerZoneData; same offsets) and its static defaults.
@@ -8793,7 +8796,7 @@ extern "C" t3Vector DisableDangerZoneFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MultiParticleFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MultiParticleFunc);
 #ifdef SKIP_ASM
 // World-script data that adds a multi-particle effect (On Tour tMultiParticleData; same offsets): the block below
 // fills it.
@@ -9017,7 +9020,7 @@ extern "C" t3Vector MultiParticleFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", MultiParticleInstFunc);
+INCLUDE_ASM("wscript/wscriptfunc", MultiParticleInstFunc);
 #ifdef SKIP_ASM
 extern t3Vector luno_gLunoNil_6CB0 __asm__("luno_gLunoNil");
 // World-script data that adds or removes a multi-particle instance (On Tour tMultiParticleInstData; same offsets): the
@@ -9099,7 +9102,7 @@ extern "C" t3Vector MultiParticleInstFunc(int n, luno_cLunoCArg *params) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", CheckGateFunc);
+INCLUDE_ASM("wscript/wscriptfunc", CheckGateFunc);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_WorldSound_6E68(void*, void*, int) __asm__("cSSXAudio_WorldSound");
 static inline char *refToPtr_6E68(unsigned i) { return (char*)(i << 2); }
@@ -9184,7 +9187,7 @@ extern "C" luno_cLunoVar* CheckGateFunc(luno_cLunoVar *ret, int n, luno_cLunoCAr
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", ShowMessageIconFunc);
+INCLUDE_ASM("wscript/wscriptfunc", ShowMessageIconFunc);
 #ifdef SKIP_ASM
 // World-script data of ShowMessageIconFunc (On Tour tShowMessageIconData; same offsets): the block below fills it.
 struct tShowMessageIconData {
@@ -9238,199 +9241,5 @@ extern "C" void* ShowMessageIconFunc(luno_cLunoVar* self, int n, luno_cLunoCArg*
     self->Type = 1;
     *(int*)self->castInt() = iconShown;
     return self;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_cWScriptMission);
-#ifdef SKIP_ASM
-extern "C" char* cWScriptMan_getScriptCode_7128(cWScriptMan*, int) __asm__("cWScriptMan_getScriptCode");
-/**
- * Constructs a mission script process: the script-process base, the mission's ID and key, and its four script
- * entry points.
- *
- * @param man  the script manager (On Tour cWScriptMan* manager)
- * @param sectionId  the world section the script belongs to
- * @param data  the mission data (On Tour const tWScriptMissionData*)
- * @param key  the mission key
- */
-cWScriptMission::cWScriptMission(cWScriptMan* man, int sectionId, const tWScriptMissionData* data, int key)
-    : cWScriptProcess(man, sectionId, data)
-{
-    Scope = data->Scope;
-    SortKey = key;
-    for (int i = 0; i < 4; i++)
-        MissionScriptCode[i] = cWScriptMan_getScriptCode_7128(Manager, data->MissionScriptId[i]);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1FBE38", _$_15cWScriptMission);
-#ifdef SKIP_ASM
-/**
- * Destroys a mission script process: nothing of its own to release; the script-process base destructor runs next
- * (it gets the destructor flags, so it frees the object when asked to).
- */
-cWScriptMission::~cWScriptMission()
-{
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_processStart);
-#ifdef SKIP_ASM
-/**
- * Starts a mission: shows HUD effect 0x1A for one second on the manager's rider (cRider_flagEventMissionStart), then
- * runs the base process start.
- */
-void cWScriptMission::processStart()
-{
-    SSXApp->Game->AI->Riders[Manager->Being]->flagEventMissionStart();
-    cWScriptProcess::processStart();   // qualified: not a virtual call
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_processComplete);
-#ifdef SKIP_ASM
-extern "C" void cSSXAudio_BigChallengeComplete_7240(void*) __asm__("cSSXAudio_BigChallengeComplete");
-/**
- * Completes a mission that the script manager still lists: runs its virtuals processEnd and missionPass (slots 6 and
- * 18), then calls cSSXAudio_BigChallengeComplete on the sound system.
- */
-void cWScriptMission::processComplete()
-{
-    if (Manager->isProcessActive(this)) {
-        processEnd();
-        missionPass();
-        cSSXAudio_BigChallengeComplete_7240(cAudioInterface_bxAudio());
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_missionRestart);
-#ifdef SKIP_ASM
-/**
- * Restarts a mission script: ends it if it is running, then starts it again.
- *
- * When the State is kTaskState_Update (running) it calls the process's virtual processEnd (vtable +0x30,
- * cWScriptProcess_processEnd), then processStart (vtable +0x20, cWScriptMission_processStart).
- */
-void cWScriptMission::missionRestart()
-{
-    if (State == kTaskState_Update)
-        processEnd();
-    processStart();
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_missionPass);
-#ifdef SKIP_ASM
-extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
-extern "C" void cWScriptMan_runScriptCode(cWScriptMan*, void *, char* scriptCode);
-
-/**
- * Handles a passed mission: records it and pays the reward, unlocks the next mission and runs the pass script.
- *
- * On BE interface 0xA (missions), for the mission ID (ProcessId): if not yet completed,
- * cBEMissionInterface_setIsCompleted marks it completed and the reward is cBEEconInterface_getMissionCash (econ
- * interface 0xB) of its cBEMissionInterface_getDiffLevel level. cRider_flagEventMissionSuccess flags the success on the
- * script's rider with the BE interface 0 value from cBENewRaceInterface_getLocationPeak1 and the money. If there is a
- * next mission (cBEMissionInterface_getNextMissionID != -1) this one's icon is hidden
- * (cBEMissionInterface_setIsShowIcon), the pass script (MissionScriptCode[1]) runs through cWScriptMan_runScriptCode,
- * and a locked next mission is unlocked, made ready and shown (cBEMissionInterface_setIsLocked,
- * cBEMissionInterface_setIsReady, cBEMissionInterface_setIsShowIcon); with no next mission only the pass script runs.
- * Ends with cWScriptMan_updateWorld and cWScriptMan_processPass on the script manager (Manager), then cReplay_reset and
- * cReplay_startRace on SSXApp->Game->Replay.
- *
- * On Tour also awards leaderboard points and a medal and triggers an overlay; retail has none of that.
- */
-// Mission completed: pays the reward the first time, unlocks the follow-up mission and resets the script.
-void cWScriptMission::missionPass()
-{
-    int money = 0;
-    if (PC_HOOK_HANDLED(career_mission_end, this, 1)) // PC: an online co-op career: credited to both (pc/ctm)
-        return;
-    cBEMissionInterface* missions = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
-    if (missions->isMissionCompleted(ProcessId) == 0) {
-        missions->setIsCompleted(ProcessId, true);
-        int reward = missions->getDiffLevel(ProcessId);
-        money = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMissionCash(reward);
-    }
-    int pl = cBENewRaceInterface_getLocationPeak1(cBE::getBE()->getInterface(0));
-    cAI* ai = SSXApp->Game->AI;
-    ai->Riders[Manager->Being]->flagEventMissionSuccess(pl, money);
-    unsigned int next = missions->getNextMissionID(ProcessId);
-    if (next != kWScriptId_None) {
-        missions->setIsShowIcon(ProcessId, false);
-        if (MissionScriptCode[1] != 0) {
-            cWScriptMan_runScriptCode(Manager, this, MissionScriptCode[1]);
-        }
-        if (missions->isMissionLocked(next) != 0) {
-            missions->setIsLocked(next, false);
-            missions->setIsReady(next, true);
-            missions->setIsShowIcon(next, true);
-        }
-    } else if (MissionScriptCode[1] != 0) {
-        cWScriptMan_runScriptCode(Manager, this, MissionScriptCode[1]);
-    }
-    Manager->updateWorld();
-    Manager->processPass(this);
-    SSXApp->Game->Replay->reset();
-    SSXApp->Game->Replay->startRace();
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_missionFail);
-#ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-extern "C" int cBE_getBE_74C0(void) __asm__("cBE_getBE");
-int cBE_getInterface_Fv_74C0(int be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEMissionInterface_isMissionAvailable_74C0(int, int) __asm__("cBEMissionInterface_isMissionAvailable");
-extern "C" void cBEMissionInterface_setIsAvailable_74C0(int, int, bool) __asm__("cBEMissionInterface_setIsAvailable");
-/**
- * Handles a failed mission: makes it available again, runs the fail script and ends the process.
- *
- * If the mission (ProcessId) is not available on BE interface 0xA, cBEMissionInterface_setIsAvailable sets it
- * available. The fail script (MissionScriptCode[2]) runs through cWScriptMan_runScriptCode if there is one; otherwise
- * the virtual at vtable +0xA0 (cWScriptMission_missionUpdateWorld, missionUpdateWorld) runs. A running process (State
- * kTaskState_Update) is then ended with cWScriptProcess_end (end()).
- */
-void cWScriptMission::missionFail()
-{
-    if (PC_HOOK_HANDLED(career_mission_end, this, 0)) // PC: an online co-op career: the owner's record (pc/ctm)
-        return;
-    int iface = cBE_getInterface_Fv_74C0(cBE_getBE_74C0(), 10);
-    if (!cBEMissionInterface_isMissionAvailable_74C0(iface, ProcessId))
-        cBEMissionInterface_setIsAvailable_74C0(iface, ProcessId, true);
-    char* failScript = MissionScriptCode[2];
-    if (failScript)
-        cWScriptMan_runScriptCode(Manager, this, failScript);
-    else
-        missionUpdateWorld();
-    if (State == kTaskState_Update)
-        end();
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_missionUpdateWorld);
-#ifdef SKIP_ASM
-/**
- * Runs the mission's update-world script, if it has one.
- *
- * Calls cWScriptMan_runScriptCode(Manager, this, code) with the fourth script entry point (MissionScriptCode[3]).
- * cWScriptMission_missionFail calls it through the vtable when the mission has no fail script.
- *
- */
-void cWScriptMission::missionUpdateWorld()
-{
-    char* worldScript = MissionScriptCode[3];
-    if (worldScript != 0) {
-        cWScriptMan_runScriptCode(Manager, this, worldScript);
-    }
 }
 #endif
