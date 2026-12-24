@@ -70,7 +70,7 @@ cGameViewMan::cGameViewMan(unsigned int uiNumPlayers)
         if (i < m_uiNumPlayers) {
             PlayerCamera[i] = new ("GameCamera", 0x20000000, 0) cCamera(i);
             PlayerCamera[i]->init(0.7853982f /* 45 degrees */, 30.0f, maxFar, i);
-            PlayerCamera[i]->setCurrentController(cCamera::CAMERA_CONTROLLER_CHASE);
+            PlayerCamera[i]->setCurrentController(CAMERA_CONTROLLER_CHASE);
         } else {
             PlayerCamera[i] = 0;
         }

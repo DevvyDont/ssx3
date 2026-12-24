@@ -77,7 +77,7 @@ enum eSectionCmd {
 
 extern "C" void cRailManNode_addRail(tResourceID rid, int add);
 extern int SetGameModeFunc_sectionModeTable[8]; // the section manager's mode (eSectionManMode) for each script mode
-extern int CameraShakeFunc_shakeTypeTable[2]; // the camera's shake type for each of the script's
+extern eCamShakeType CameraShakeFunc_shakeTypeTable[2]; // the camera's shake type for each of the script's
 
 // A record's matrix (On Tour as4Matrix; retail keeps its rows as plain floats).
 static inline const t4Matrix& as4Matrix(const tf4Matrix& m) { return (const t4Matrix&)m; }

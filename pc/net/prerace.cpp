@@ -179,7 +179,7 @@ unsigned char sAlgoBuf[sizeof(cDEFAULT_3ChaseAlgorithm)] __attribute__((aligned(
 unsigned char sCtlBuf[sizeof(cChaseCameraController)] __attribute__((aligned(16)));
 unsigned char sListBuf[sizeof(cCameraAlgoList)] __attribute__((aligned(16)));
 unsigned char sCamBuf[sizeof(cCamera)] __attribute__((aligned(16)));
-cCameraAlgoListNode sNode;
+unsigned char sNodeBuf[sizeof(cCameraAlgoListNode)] __attribute__((aligned(16)));
 
 struct {
     int on;                         ///< SSX3_WAIT_CAMERA (default 1; 0: the game's own picture, N3G's), -1 unread
@@ -243,13 +243,13 @@ int WaitCamera(cGame* game, sCamFields* out)
         new (sAlgoBuf) cDEFAULT_3ChaseAlgorithm(*static_cast<cDEFAULT_3ChaseAlgorithm*>(head->Algorithm));
     algo->snapCurrent();
     algo->updateAlgorithm(false);
-    sNode = *head;
-    sNode.Algorithm = algo;
-    sNode.Weight = sNode.SmoothWeight = sNode.BlendRate = 1.0f;
-    sNode.Prev = sNode.Next = 0;
-    sNode.m_deleteAlgorithmOnDestruction = 0;
+    cCameraAlgoListNode& node = *new (sNodeBuf) cCameraAlgoListNode(*head);
+    node.Algorithm = algo;
+    node.Weight = node.SmoothWeight = node.BlendRate = 1.0f;
+    node.Prev = node.Next = 0;
+    node.m_deleteAlgorithmOnDestruction = false;
     cCameraAlgoList* list = new (sListBuf) cCameraAlgoList(*chase->AlgorithmList);
-    list->Head = &sNode;
+    list->Head = &node;
     list->Length = 1;
     cChaseCameraController* ctl = new (sCtlBuf) cChaseCameraController(*chase);
     ctl->AlgorithmList = list;

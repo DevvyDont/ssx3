@@ -542,7 +542,7 @@ void cFEStateUberTrick::onCreateScreen()
     lookAt.y = 0.0f;
     lookAt.z = z;
     lookAt.w = w;
-    realFe->mCamera.setupCamWithPosAndTarget(&camPos, &lookAt);
+    realFe->mCamera.setupCamWithPosAndTarget(camPos, lookAt);
     realFe->mCamera.View = deg2rad(25.0f);
     {
         cUIEngine* uiEngine = mpEngine;

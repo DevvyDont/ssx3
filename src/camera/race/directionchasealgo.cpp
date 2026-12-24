@@ -1,36 +1,49 @@
 #include "common.h"
-#include "vtable.h"
-#include "worldpainter/worldpainterquery.h"
 #include "ai/rider.h"
-#include "camera/cameraalgorithms.h"
-#include "camera/script/scriptcontroller.h"
-#include "camera/trigger/cameratriggeractions.h"
-#include "camera/trigger/cameratriggervolumes.h"
-#include "camera/script/scriptalgorithms.h"
-#include "fe/debugfe.h"
-#include "camera/trigger/triggeralgorithms.h"
 #include "camera/camera.h"
-#include "camera/race/allspinchasealgo.h"
+#include "camera/race/chasetuning.h"
 #include "camera/race/directionchasealgo.h"
-#include "render/ps2graphicsman.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
-#include "ai/ai.h"
-#include "ai/riderhandler.h"
-#include "be/beintnewrace.h"
 #include "util/cfm_sav.h"
-#include "bx/memnew.h"
-#include "bx/memory.h"
-#include "camera/trigger/cameratriggerfactory.h"
-#include "fe/ovstate.h"
+
+// The near camera.
+const float kStoppedDistance_DEFAULT_2 = 222.84578f;        // updateFollowDistance
+const float kDistPerSpeed_DEFAULT_2 = 5.916395f;
+const float kBackReduceSpeed_DEFAULT_2 = 76.68663f;
+const float kBoostDist_DEFAULT_2 = 5.25f;
+const float kBoostBleed_DEFAULT_2 = 1.7668397f;
+const float kDistHistoryAccel_DEFAULT_2 = 0.92397803f;
+const float kDistHistoryDecel_DEFAULT_2 = 0.907415f;
+const float kDropPerSpeed_DEFAULT_2 = 5.748742f;            // updateDropWithSpeed
+const float kDefaultSpeedDropRise_DEFAULT_2 = 27.034973f;
+const float kBoostDrop_DEFAULT_2 = 8.82035f;
+const float kCrouchDrop_DEFAULT_2 = 7.998478f;
+const float kkSpeedView_DEFAULT_2 = 0.0f;                   // updateFOVWithSpeed
+const float kDefaultViewScalar_DEFAULT_2 = 0.9651794f;
+const float kFOVBoost_DEFAULT_2 = 1.0f;
+const float kSpeedViewSticky_DEFAULT_2 = 0.95f;
+const float kHandplantRise_DEFAULT_2 = 0.0f;                // updateHandplant
+const float kTargetUpDefault_DEFAULT_2 = 57.041004f;        // updateCamTargetLate
+const float kTargetUp_DEFAULT_2 = 1.5521312f;
+const float kTargetCrouchCorrection_DEFAULT_2 = 10.378138f;
+const float kTargetBoostUp_DEFAULT_2 = 10.066483f;
+const float kTargetUpSmoothness_DEFAULT_2 = 0.9241908f;
+const float kFullScalar_DEFAULT_2 = 1.840967f;              // updateAirCam
+const float kAmplitudeScalar_DEFAULT_2 = 0.09493582f;
+const float kAirExitSmoothness_DEFAULT_2 = 0.854659f;
+const float kHalfpipeBlendOutTime_DEFAULT_2 = 1.5269116f;   // updateHalfPipeCam
+const float kRailRise_DEFAULT_2 = 120.85977f;               // updateRailCam
+const float kViewCamSide_DEFAULT_2 = 600.0f;                // updateViewCam
+const float kViewCamBack_DEFAULT_2 = 300.0f;
+const float kViewCamUp_DEFAULT_2 = 100.0f;
+const float kRestDrop_DEFAULT_2 = 61.68796f;                // getRestDrop
+const float kPitchHistoryUp_DEFAULT_2 = 0.9264263f;         // getRaceCamFinalPhaseData
+const float kPitchHistoryDown_DEFAULT_2 = 0.84256876f;
+const float kDefaultBackDist_DEFAULT_2 = 559.744f;          // snap
+const float kDefaultHeight_DEFAULT_2 = 300.0f;
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_2ChaseAlgorithm_cDEFAULT_2ChaseAlgorithm);
 #ifdef SKIP_ASM
-/**
- * Constructs the DEFAULT_2 chase camera algorithm (the near chase camera) on top of the look-at chase one:
- * AlgorithmType CAMERA_ALGORITHM_CHASE_DEFAULT_2 (0x3C).
- */
 cDEFAULT_2ChaseAlgorithm::cDEFAULT_2ChaseAlgorithm()
 {
     AlgorithmType = CAMERA_ALGORITHM_CHASE_DEFAULT_2;
@@ -40,9 +53,6 @@ cDEFAULT_2ChaseAlgorithm::cDEFAULT_2ChaseAlgorithm()
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", _$_24cDEFAULT_2ChaseAlgorithm);
 #ifdef SKIP_ASM
-/**
- * Destroys a DEFAULT_2 chase camera algorithm; the look-at chase part destroys the rest and frees it when asked.
- */
 cDEFAULT_2ChaseAlgorithm::~cDEFAULT_2ChaseAlgorithm()
 {
 }
@@ -51,107 +61,112 @@ cDEFAULT_2ChaseAlgorithm::~cDEFAULT_2ChaseAlgorithm()
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_2ChaseAlgorithm_getRestDrop);
 #ifdef SKIP_ASM
-/**
- * Returns the DEFAULT_2 chase camera's rest drop (vtable slot 13, On Tour getRestDrop): 61.688.
- *
- * @return 61.688
- */
 float cDEFAULT_2ChaseAlgorithm::getRestDrop()
 {
-    return 61.68796f;
+    return kRestDrop_DEFAULT_2;
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_2ChaseAlgorithm_getRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
-/**
- * Fills the race-camera final-phase data for the DEFAULT_2 chase camera, turning pitch blending on.
- *
- * PitchBlendingMaxAngleUp 16.14 and MaxAngleDown 6.65 (degrees), SmoothnessUp 0.926 and SmoothnessDown 0.843,
- * DoPitchBlending (+0x10) 1.
- *
- * @param out  the cRaceCamFinalPhaseData to fill (On Tour data_outArg)
- */
-void cDEFAULT_2ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
+void cDEFAULT_2ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
-    out->PitchBlendingMaxAngleDown = 6.6548877f;
-    out->PitchBlendingMaxAngleUp = 16.140757f;
-    out->PitchBlendingSmoothnessDown = 0.84256876f;
-    out->PitchBlendingSmoothnessUp = 0.9264263f;
-    out->DoPitchBlending = 1;
+    data_outArg->PitchBlendingMaxAngleDown = kMaxPitchBlendAngleDown_COMMON;
+    data_outArg->PitchBlendingMaxAngleUp = kMaxPitchBlendAngleUp_COMMON;
+    data_outArg->PitchBlendingSmoothnessDown = kPitchHistoryDown_DEFAULT_2;
+    data_outArg->PitchBlendingSmoothnessUp = kPitchHistoryUp_DEFAULT_2;
+    data_outArg->DoPitchBlending = true;
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_2ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-// PORT: the camera.cpp definition takes 7 floats; this caller passes an 8th in $f19.
-extern "C" void cLookAtChaseAlgorithm_updateHandplant(void* self, void* info, float a, float b, float c, float d, float e, float f,
-                              float g, float h);
-
-
-/**
- * Runs one frame of the DEFAULT_2 (near) chase camera through the full look-at chase pipeline.
- *
- * Runs setupChaseData (cLookAtChaseAlgorithm_setupChaseData), setupHandplantBlend, setupHalfPipeCam, updateCamTarget, setupCamDirection,
- * updateFollowDistance (222.8 stopped, 5.92 per speed, boost 5.25), updateDropWithSpeed, updateFOVWithSpeed (0.965 *
- * pi/4), updateHandplant, updateCamTargetLate (base height 57.0), updateAirCam, updateHalfPipeCam (1.53 s),
- * updateRailCam (rise 120.9), updateViewCam (600, 300, 100) and updateSlowSpeedCam (15 km/h, 1.5 s each way).
- */
 void cDEFAULT_2ChaseAlgorithm::update()
 {
-    cChaseSetup info;
-    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
-    setupHandplantBlend(info);
-    setupHalfPipeCam(info);
-    updateCamTarget(info);
-    setupCamDirection(info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), (char*)(&info), 222.84578f, 5.916395f,
-            76.68663f, 5.25f,
-                  1.7668397f, 0.92397803f, 0.907415f);
-    updateDropWithSpeed(&info, 5.748742f, 27.034973f, 8.82035f, 7.998478f, 0.97839177f);
-    updateFOVWithSpeed(info, 0.0f, 0.9651794f, 1.0f, 0.95f);
-    cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.6411f, 66.33822f,
-            162.29973f, 2.0036807f, 0.0f,
-                  0.98f, 0.96f, 0.45526078f);
-    updateCamTargetLate(info, 57.041004f, 1.5521312f, 10.378138f, 10.066483f, 0.9241908f);
-    updateAirCam(info, 1.840967f, 2.494721f, 0.09493582f, 0.854659f);
-    updateHalfPipeCam(info, 1.5269116f);
-    updateRailCam(info, 120.85977f, 0.9706982f);
-    updateViewCam(info, 600.0f, 300.0f, 100.0f, 0.98f);
-    updateSlowSpeedCam(info, 15.0f, 1.5f, 1.5f);
+    cChaseSetup setup;
+    setupChaseData(setup, knormalVelMinSmoothness_COMMON, knormalVelMaxSmoothness_COMMON, knormalVelStartSlope_COMMON,
+                   knormalVelEndSlope_COMMON, kpowderVelMinSmoothness_COMMON, kpowderVelMaxSmoothness_COMMON,
+                   kpowderVelStartSlope_COMMON, kpowderVelEndSlope_COMMON);
+    setupHandplantBlend(setup);
+    setupHalfPipeCam(setup);
+    updateCamTarget(setup);
+    setupCamDirection(setup);
+    updateFollowDistance(setup, kStoppedDistance_DEFAULT_2, kDistPerSpeed_DEFAULT_2, kBackReduceSpeed_DEFAULT_2,
+                         kBoostDist_DEFAULT_2, kBoostBleed_DEFAULT_2, kDistHistoryAccel_DEFAULT_2,
+                         kDistHistoryDecel_DEFAULT_2);
+    updateDropWithSpeed(setup, kDropPerSpeed_DEFAULT_2, kDefaultSpeedDropRise_DEFAULT_2, kBoostDrop_DEFAULT_2,
+                        kCrouchDrop_DEFAULT_2, kDropHistory_COMMON);
+    updateFOVWithSpeed(setup, kkSpeedView_DEFAULT_2, kDefaultViewScalar_DEFAULT_2, kFOVBoost_DEFAULT_2,
+                       kSpeedViewSticky_DEFAULT_2);
+    updateHandplant(setup, kSplineTangent_COMMON, kSplineOffset_COMMON, kSpeedToSpline_COMMON,
+                    kExitHandplantDelay_COMMON, kHandplantRise_DEFAULT_2, kHPRiseEnterSmoothness_COMMON,
+                    kHPRiseExitSmoothness_COMMON, kHandplantZScale_COMMON);
+    updateCamTargetLate(setup, kTargetUpDefault_DEFAULT_2, kTargetUp_DEFAULT_2, kTargetCrouchCorrection_DEFAULT_2,
+                        kTargetBoostUp_DEFAULT_2, kTargetUpSmoothness_DEFAULT_2);
+    updateAirCam(setup, kFullScalar_DEFAULT_2, kBlendTime_COMMON, kAmplitudeScalar_DEFAULT_2,
+                 kAirExitSmoothness_DEFAULT_2);
+    updateHalfPipeCam(setup, kHalfpipeBlendOutTime_DEFAULT_2);
+    updateRailCam(setup, kRailRise_DEFAULT_2, kRailSmoothness_COMMON);
+    updateViewCam(setup, kViewCamSide_DEFAULT_2, kViewCamBack_DEFAULT_2, kViewCamUp_DEFAULT_2,
+                  kViewCamSmoothness_COMMON);
+    updateSlowSpeedCam(setup, kSlowCamSlowSpeed_COMMON, kSlowCamBlendInTime_COMMON, kSlowCamBlendOutTime_COMMON);
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_2ChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-/**
- * Snaps the DEFAULT_2 chase camera when @p id is the followed rider's subject id.
- *
- * Compares @p id with the followed rider's AI index (Target->Rider->getAIIndex(), cBeing slot 7). On a match runs the
- * look-at chase snap, setupInitialCamDir(559.744, 300) and the algorithm's update (vtable slot 5).
- *
- * @param id  the subject id to snap to (On Tour subjectID); other ids are ignored
- */
-void cDEFAULT_2ChaseAlgorithm::snap(int id)
+void cDEFAULT_2ChaseAlgorithm::snap(int subjectID)
 {
-    if (id == Target->Rider->getAIIndex()) {
-        cLookAtChaseAlgorithm::snap(id);
-        setupInitialCamDir(559.744f, 300.0f);
+    if (subjectID == Target->Rider->getAIIndex()) {
+        cLookAtChaseAlgorithm::snap(subjectID);
+        setupInitialCamDir(kDefaultBackDist_DEFAULT_2, kDefaultHeight_DEFAULT_2);
         update();
     }
 }
 #endif
 
+// The normal camera.
+const float kStoppedDistance_DEFAULT_3 = 300.92493f;        // updateFollowDistance
+const float kDistPerSpeed_DEFAULT_3 = 11.549837f;
+const float kBackReduceSpeed_DEFAULT_3 = 76.68663f;
+const float kBoostDist_DEFAULT_3 = 10.755208f;
+const float kBoostBleed_DEFAULT_3 = 1.7668397f;
+const float kDistHistoryAccel_DEFAULT_3 = 0.92397803f;
+const float kDistHistoryDecel_DEFAULT_3 = 0.907415f;
+const float kDropPerSpeed_DEFAULT_3 = 11.678784f;           // updateDropWithSpeed
+const float kDefaultSpeedDropRise_DEFAULT_3 = 31.225603f;
+const float kBoostDrop_DEFAULT_3 = 11.392387f;
+const float kCrouchDrop_DEFAULT_3 = 9.33469f;
+const float kkSpeedView_DEFAULT_3 = 0.0f;                   // updateFOVWithSpeed
+const float kDefaultViewScalar_DEFAULT_3 = 0.9599078f;
+const float kFOVBoost_DEFAULT_3 = 1.0f;
+const float kSpeedViewSticky_DEFAULT_3 = 0.95f;
+const float kHandplantRise_DEFAULT_3 = 0.0f;                // updateHandplant
+const float kTargetUpDefault_DEFAULT_3 = 31.102573f;        // updateCamTargetLate
+const float kTargetUp_DEFAULT_3 = 0.37469128f;
+const float kTargetCrouchCorrection_DEFAULT_3 = 12.332657f;
+const float kTargetBoostUp_DEFAULT_3 = 10.589058f;
+const float kTargetUpSmoothness_DEFAULT_3 = 0.9241908f;
+const float kFullScalar_DEFAULT_3 = 1.8110173f;             // updateAirCam
+const float kAmplitudeScalar_DEFAULT_3 = 0.1364145f;
+const float kAirExitSmoothness_DEFAULT_3 = 0.8536683f;
+const float kHalfpipeBlendOutTime_DEFAULT_3 = 1.5269116f;   // updateHalfPipeCam
+const float kRailRise_DEFAULT_3 = 146.389f;                 // updateRailCam
+const float kViewCamSide_DEFAULT_3 = 600.0f;                // updateViewCam
+const float kViewCamBack_DEFAULT_3 = 300.0f;
+const float kViewCamUp_DEFAULT_3 = 100.0f;
+const float kRestDrop_DEFAULT_3 = 61.68796f;                // getRestDrop
+const float kPitchHistoryUp_DEFAULT_3 = 0.9264263f;         // getRaceCamFinalPhaseData
+const float kPitchHistoryDown_DEFAULT_3 = 0.84256876f;
+const float kDefaultBackDist_DEFAULT_3 = 559.744f;          // snap
+const float kDefaultHeight_DEFAULT_3 = 300.0f;
+
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm);
 #ifdef SKIP_ASM
-/**
- * Constructs the DEFAULT_3 chase camera algorithm (the default race camera; cCamera embeds one at +0xC0) on top of the
- * look-at chase one: AlgorithmType CAMERA_ALGORITHM_CHASE_DEFAULT_3 (0x3D).
- */
 cDEFAULT_3ChaseAlgorithm::cDEFAULT_3ChaseAlgorithm()
 {
     AlgorithmType = CAMERA_ALGORITHM_CHASE_DEFAULT_3;
@@ -161,131 +176,120 @@ cDEFAULT_3ChaseAlgorithm::cDEFAULT_3ChaseAlgorithm()
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", _$_24cDEFAULT_3ChaseAlgorithm);
 #ifdef SKIP_ASM
-/**
- * Destroys a DEFAULT_3 chase camera algorithm; the look-at chase part destroys the rest and frees it when asked.
- */
 cDEFAULT_3ChaseAlgorithm::~cDEFAULT_3ChaseAlgorithm()
 {
 }
 #endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
- */
-extern "C" void cDEFAULT_3ChaseAlgorithm__cDEFAULT_3ChaseAlgorithm(cDEFAULT_3ChaseAlgorithm* self, int flags)
-    __asm__("_$_24cDEFAULT_3ChaseAlgorithm");
-extern "C" void cDEFAULT_3ChaseAlgorithm__cDEFAULT_3ChaseAlgorithm(cDEFAULT_3ChaseAlgorithm* self, int flags)
-{
-    self->cDEFAULT_3ChaseAlgorithm::~cDEFAULT_3ChaseAlgorithm();
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
-}
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_3ChaseAlgorithm_getRestDrop);
 #ifdef SKIP_ASM
-/**
- * Returns the DEFAULT_3 chase camera's rest drop (vtable slot 13, On Tour getRestDrop): 61.688.
- *
- * @return 61.688
- */
 float cDEFAULT_3ChaseAlgorithm::getRestDrop()
 {
-    return 61.68796f;
+    return kRestDrop_DEFAULT_3;
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_3ChaseAlgorithm_getRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
-/**
- * Fills the race-camera final-phase data for the DEFAULT_3 chase camera, turning pitch blending on.
- *
- * PitchBlendingMaxAngleUp 16.14 and MaxAngleDown 6.65 (degrees), SmoothnessUp 0.926 and SmoothnessDown 0.843,
- * DoPitchBlending (+0x10) 1.
- *
- * @param out  the cRaceCamFinalPhaseData to fill (On Tour data_outArg)
- */
-void cDEFAULT_3ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
+void cDEFAULT_3ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
-    out->PitchBlendingMaxAngleDown = 6.6548877f;
-    out->PitchBlendingMaxAngleUp = 16.140757f;
-    out->PitchBlendingSmoothnessDown = 0.84256876f;
-    out->PitchBlendingSmoothnessUp = 0.9264263f;
-    out->DoPitchBlending = 1;
+    data_outArg->PitchBlendingMaxAngleDown = kMaxPitchBlendAngleDown_COMMON;
+    data_outArg->PitchBlendingMaxAngleUp = kMaxPitchBlendAngleUp_COMMON;
+    data_outArg->PitchBlendingSmoothnessDown = kPitchHistoryDown_DEFAULT_3;
+    data_outArg->PitchBlendingSmoothnessUp = kPitchHistoryUp_DEFAULT_3;
+    data_outArg->DoPitchBlending = true;
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_3ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-// PORT: the camera.cpp definition takes 7 floats; this caller passes an 8th in $f19.
-
-
-/**
- * Runs one frame of the DEFAULT_3 (default) chase camera through the full look-at chase pipeline.
- *
- * The same steps as cDEFAULT_2ChaseAlgorithm_update with its own tuning: updateFollowDistance (300.9 stopped, 11.55
- * per speed, boost 10.76), updateFOVWithSpeed (0.960 * pi/4), updateCamTargetLate (base height 31.1), updateAirCam
- * (amplitude 0.136) and updateRailCam (rise 146.4).
- */
 void cDEFAULT_3ChaseAlgorithm::update()
 {
-    cChaseSetup info;
-    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
-    setupHandplantBlend(info);
-    setupHalfPipeCam(info);
-    updateCamTarget(info);
-    setupCamDirection(info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), (char*)(&info), 300.92493f, 11.549837f,
-            76.68663f, 10.755208f,
-                  1.7668397f, 0.92397803f, 0.907415f);
-    updateDropWithSpeed(&info, 11.678784f, 31.225603f, 11.392387f, 9.33469f, 0.97839177f);
-    updateFOVWithSpeed(info, 0.0f, 0.9599078f, 1.0f, 0.95f);
-    cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.6411f, 66.33822f,
-            162.29973f, 2.0036807f, 0.0f,
-                  0.98f, 0.96f, 0.45526078f);
-    updateCamTargetLate(info, 31.102573f, 0.37469128f, 12.332657f, 10.589058f, 0.9241908f);
-    updateAirCam(info, 1.8110173f, 2.494721f, 0.1364145f, 0.8536683f);
-    updateHalfPipeCam(info, 1.5269116f);
-    updateRailCam(info, 146.389f, 0.9706982f);
-    updateViewCam(info, 600.0f, 300.0f, 100.0f, 0.98f);
-    updateSlowSpeedCam(info, 15.0f, 1.5f, 1.5f);
+    cChaseSetup setup;
+    setupChaseData(setup, knormalVelMinSmoothness_COMMON, knormalVelMaxSmoothness_COMMON, knormalVelStartSlope_COMMON,
+                   knormalVelEndSlope_COMMON, kpowderVelMinSmoothness_COMMON, kpowderVelMaxSmoothness_COMMON,
+                   kpowderVelStartSlope_COMMON, kpowderVelEndSlope_COMMON);
+    setupHandplantBlend(setup);
+    setupHalfPipeCam(setup);
+    updateCamTarget(setup);
+    setupCamDirection(setup);
+    updateFollowDistance(setup, kStoppedDistance_DEFAULT_3, kDistPerSpeed_DEFAULT_3, kBackReduceSpeed_DEFAULT_3,
+                         kBoostDist_DEFAULT_3, kBoostBleed_DEFAULT_3, kDistHistoryAccel_DEFAULT_3,
+                         kDistHistoryDecel_DEFAULT_3);
+    updateDropWithSpeed(setup, kDropPerSpeed_DEFAULT_3, kDefaultSpeedDropRise_DEFAULT_3, kBoostDrop_DEFAULT_3,
+                        kCrouchDrop_DEFAULT_3, kDropHistory_COMMON);
+    updateFOVWithSpeed(setup, kkSpeedView_DEFAULT_3, kDefaultViewScalar_DEFAULT_3, kFOVBoost_DEFAULT_3,
+                       kSpeedViewSticky_DEFAULT_3);
+    updateHandplant(setup, kSplineTangent_COMMON, kSplineOffset_COMMON, kSpeedToSpline_COMMON,
+                    kExitHandplantDelay_COMMON, kHandplantRise_DEFAULT_3, kHPRiseEnterSmoothness_COMMON,
+                    kHPRiseExitSmoothness_COMMON, kHandplantZScale_COMMON);
+    updateCamTargetLate(setup, kTargetUpDefault_DEFAULT_3, kTargetUp_DEFAULT_3, kTargetCrouchCorrection_DEFAULT_3,
+                        kTargetBoostUp_DEFAULT_3, kTargetUpSmoothness_DEFAULT_3);
+    updateAirCam(setup, kFullScalar_DEFAULT_3, kBlendTime_COMMON, kAmplitudeScalar_DEFAULT_3,
+                 kAirExitSmoothness_DEFAULT_3);
+    updateHalfPipeCam(setup, kHalfpipeBlendOutTime_DEFAULT_3);
+    updateRailCam(setup, kRailRise_DEFAULT_3, kRailSmoothness_COMMON);
+    updateViewCam(setup, kViewCamSide_DEFAULT_3, kViewCamBack_DEFAULT_3, kViewCamUp_DEFAULT_3,
+                  kViewCamSmoothness_COMMON);
+    updateSlowSpeedCam(setup, kSlowCamSlowSpeed_COMMON, kSlowCamBlendInTime_COMMON, kSlowCamBlendOutTime_COMMON);
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_3ChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-/**
- * Snaps the DEFAULT_3 chase camera when @p id is the followed rider's subject id.
- *
- * Compares @p id with the followed rider's AI index (Target->Rider->getAIIndex(), cBeing slot 7). On a match runs the
- * look-at chase snap, setupInitialCamDir(559.744, 300) and the algorithm's update (vtable slot 5).
- *
- * @param id  the subject id to snap to (On Tour subjectID); other ids are ignored
- */
-void cDEFAULT_3ChaseAlgorithm::snap(int id)
+void cDEFAULT_3ChaseAlgorithm::snap(int subjectID)
 {
-    if (id == Target->Rider->getAIIndex()) {
-        cLookAtChaseAlgorithm::snap(id);
-        setupInitialCamDir(559.744f, 300.0f);
+    if (subjectID == Target->Rider->getAIIndex()) {
+        cLookAtChaseAlgorithm::snap(subjectID);
+        setupInitialCamDir(kDefaultBackDist_DEFAULT_3, kDefaultHeight_DEFAULT_3);
         update();
     }
 }
 #endif
 
+// The far camera.
+const float kStoppedDistance_DEFAULT_4 = 505.79816f;        // updateFollowDistance
+const float kDistPerSpeed_DEFAULT_4 = 11.549837f;
+const float kBackReduceSpeed_DEFAULT_4 = 76.68663f;
+const float kBoostDist_DEFAULT_4 = 11.381945f;
+const float kBoostBleed_DEFAULT_4 = 1.7668397f;
+const float kDistHistoryAccel_DEFAULT_4 = 0.92397803f;
+const float kDistHistoryDecel_DEFAULT_4 = 0.907415f;
+const float kDropPerSpeed_DEFAULT_4 = 13.021197f;           // updateDropWithSpeed
+const float kDefaultSpeedDropRise_DEFAULT_4 = 98.84776f;
+const float kBoostDrop_DEFAULT_4 = 12.293619f;
+const float kCrouchDrop_DEFAULT_4 = 13.058301f;
+const float kkSpeedView_DEFAULT_4 = 0.0f;                   // updateFOVWithSpeed
+const float kDefaultViewScalar_DEFAULT_4 = 0.965348f;
+const float kFOVBoost_DEFAULT_4 = 1.0f;
+const float kSpeedViewSticky_DEFAULT_4 = 0.95f;
+const float kHandplantRise_DEFAULT_4 = 0.0f;                // updateHandplant
+const float kTargetUpDefault_DEFAULT_4 = 50.02703f;         // updateCamTargetLate
+const float kTargetUp_DEFAULT_4 = 2.5781052f;
+const float kTargetCrouchCorrection_DEFAULT_4 = 13.977444f;
+const float kTargetBoostUp_DEFAULT_4 = 10.748768f;
+const float kTargetUpSmoothness_DEFAULT_4 = 0.9241908f;
+const float kFullScalar_DEFAULT_4 = 1.8786271f;             // updateAirCam
+const float kAmplitudeScalar_DEFAULT_4 = 0.10213389f;
+const float kAirExitSmoothness_DEFAULT_4 = 0.85999113f;
+const float kHalfpipeBlendOutTime_DEFAULT_4 = 1.5269116f;   // updateHalfPipeCam
+const float kRailRise_DEFAULT_4 = 167.94658f;               // updateRailCam
+const float kViewCamSide_DEFAULT_4 = 600.0f;                // updateViewCam
+const float kViewCamBack_DEFAULT_4 = 300.0f;
+const float kViewCamUp_DEFAULT_4 = 100.0f;
+const float kRestDrop_DEFAULT_4 = 61.68796f;                // getRestDrop
+const float kPitchHistoryUp_DEFAULT_4 = 0.9264263f;         // getRaceCamFinalPhaseData
+const float kPitchHistoryDown_DEFAULT_4 = 0.84256876f;
+const float kDefaultBackDist_DEFAULT_4 = 559.744f;          // snap
+const float kDefaultHeight_DEFAULT_4 = 300.0f;
+
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_4ChaseAlgorithm_cDEFAULT_4ChaseAlgorithm);
 #ifdef SKIP_ASM
-/**
- * Constructs the DEFAULT_4 chase camera algorithm (the far chase camera) on top of the look-at chase one: AlgorithmType
- * CAMERA_ALGORITHM_CHASE_DEFAULT_4 (0x3E).
- */
 cDEFAULT_4ChaseAlgorithm::cDEFAULT_4ChaseAlgorithm()
 {
     AlgorithmType = CAMERA_ALGORITHM_CHASE_DEFAULT_4;
@@ -295,9 +299,6 @@ cDEFAULT_4ChaseAlgorithm::cDEFAULT_4ChaseAlgorithm()
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", _$_24cDEFAULT_4ChaseAlgorithm);
 #ifdef SKIP_ASM
-/**
- * Destroys a DEFAULT_4 chase camera algorithm; the look-at chase part destroys the rest and frees it when asked.
- */
 cDEFAULT_4ChaseAlgorithm::~cDEFAULT_4ChaseAlgorithm()
 {
 }
@@ -306,126 +307,131 @@ cDEFAULT_4ChaseAlgorithm::~cDEFAULT_4ChaseAlgorithm()
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_4ChaseAlgorithm_getRestDrop);
 #ifdef SKIP_ASM
-/**
- * Returns the DEFAULT_4 chase camera's rest drop (vtable slot 13, On Tour getRestDrop): 61.688.
- *
- * @return 61.688
- */
 float cDEFAULT_4ChaseAlgorithm::getRestDrop()
 {
-    return 61.68796f;
+    return kRestDrop_DEFAULT_4;
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_4ChaseAlgorithm_getRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
-/**
- * Fills the race-camera final-phase data for the DEFAULT_4 chase camera, turning pitch blending on.
- *
- * PitchBlendingMaxAngleUp 16.14 and MaxAngleDown 6.65 (degrees), SmoothnessUp 0.926 and SmoothnessDown 0.843,
- * DoPitchBlending (+0x10) 1.
- *
- * @param out  the cRaceCamFinalPhaseData to fill (On Tour data_outArg)
- */
-void cDEFAULT_4ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
+void cDEFAULT_4ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
-    out->PitchBlendingMaxAngleDown = 6.6548877f;
-    out->PitchBlendingMaxAngleUp = 16.140757f;
-    out->PitchBlendingSmoothnessDown = 0.84256876f;
-    out->PitchBlendingSmoothnessUp = 0.9264263f;
-    out->DoPitchBlending = 1;
+    data_outArg->PitchBlendingMaxAngleDown = kMaxPitchBlendAngleDown_COMMON;
+    data_outArg->PitchBlendingMaxAngleUp = kMaxPitchBlendAngleUp_COMMON;
+    data_outArg->PitchBlendingSmoothnessDown = kPitchHistoryDown_DEFAULT_4;
+    data_outArg->PitchBlendingSmoothnessUp = kPitchHistoryUp_DEFAULT_4;
+    data_outArg->DoPitchBlending = true;
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_4ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-// PORT: the camera.cpp definition takes 7 floats; this caller passes an 8th in $f19.
-
-
-/**
- * Runs one frame of the DEFAULT_4 (far) chase camera through the full look-at chase pipeline.
- *
- * The same steps as cDEFAULT_2ChaseAlgorithm_update with its own tuning: updateFollowDistance (505.8 stopped, 11.55
- * per speed, boost 11.38), updateDropWithSpeed (rise 98.8), updateFOVWithSpeed (0.965 * pi/4), updateCamTargetLate
- * (base height 50.0), updateAirCam (amplitude 0.102) and updateRailCam (rise 167.9).
- */
 void cDEFAULT_4ChaseAlgorithm::update()
 {
-    cChaseSetup info;
-    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
-    setupHandplantBlend(info);
-    setupHalfPipeCam(info);
-    updateCamTarget(info);
-    setupCamDirection(info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), (char*)(&info), 505.79816f, 11.549837f,
-            76.68663f, 11.381945f,
-                  1.7668397f, 0.92397803f, 0.907415f);
-    updateDropWithSpeed(&info, 13.021197f, 98.84776f, 12.293619f, 13.058301f, 0.97839177f);
-    updateFOVWithSpeed(info, 0.0f, 0.965348f, 1.0f, 0.95f);
-    cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.6411f, 66.33822f,
-            162.29973f, 2.0036807f, 0.0f,
-                  0.98f, 0.96f, 0.45526078f);
-    updateCamTargetLate(info, 50.02703f, 2.5781052f, 13.977444f, 10.748768f, 0.9241908f);
-    updateAirCam(info, 1.8786271f, 2.494721f, 0.10213389f, 0.85999113f);
-    updateHalfPipeCam(info, 1.5269116f);
-    updateRailCam(info, 167.94658f, 0.9706982f);
-    updateViewCam(info, 600.0f, 300.0f, 100.0f, 0.98f);
-    updateSlowSpeedCam(info, 15.0f, 1.5f, 1.5f);
+    cChaseSetup setup;
+    setupChaseData(setup, knormalVelMinSmoothness_COMMON, knormalVelMaxSmoothness_COMMON, knormalVelStartSlope_COMMON,
+                   knormalVelEndSlope_COMMON, kpowderVelMinSmoothness_COMMON, kpowderVelMaxSmoothness_COMMON,
+                   kpowderVelStartSlope_COMMON, kpowderVelEndSlope_COMMON);
+    setupHandplantBlend(setup);
+    setupHalfPipeCam(setup);
+    updateCamTarget(setup);
+    setupCamDirection(setup);
+    updateFollowDistance(setup, kStoppedDistance_DEFAULT_4, kDistPerSpeed_DEFAULT_4, kBackReduceSpeed_DEFAULT_4,
+                         kBoostDist_DEFAULT_4, kBoostBleed_DEFAULT_4, kDistHistoryAccel_DEFAULT_4,
+                         kDistHistoryDecel_DEFAULT_4);
+    updateDropWithSpeed(setup, kDropPerSpeed_DEFAULT_4, kDefaultSpeedDropRise_DEFAULT_4, kBoostDrop_DEFAULT_4,
+                        kCrouchDrop_DEFAULT_4, kDropHistory_COMMON);
+    updateFOVWithSpeed(setup, kkSpeedView_DEFAULT_4, kDefaultViewScalar_DEFAULT_4, kFOVBoost_DEFAULT_4,
+                       kSpeedViewSticky_DEFAULT_4);
+    updateHandplant(setup, kSplineTangent_COMMON, kSplineOffset_COMMON, kSpeedToSpline_COMMON,
+                    kExitHandplantDelay_COMMON, kHandplantRise_DEFAULT_4, kHPRiseEnterSmoothness_COMMON,
+                    kHPRiseExitSmoothness_COMMON, kHandplantZScale_COMMON);
+    updateCamTargetLate(setup, kTargetUpDefault_DEFAULT_4, kTargetUp_DEFAULT_4, kTargetCrouchCorrection_DEFAULT_4,
+                        kTargetBoostUp_DEFAULT_4, kTargetUpSmoothness_DEFAULT_4);
+    updateAirCam(setup, kFullScalar_DEFAULT_4, kBlendTime_COMMON, kAmplitudeScalar_DEFAULT_4,
+                 kAirExitSmoothness_DEFAULT_4);
+    updateHalfPipeCam(setup, kHalfpipeBlendOutTime_DEFAULT_4);
+    updateRailCam(setup, kRailRise_DEFAULT_4, kRailSmoothness_COMMON);
+    updateViewCam(setup, kViewCamSide_DEFAULT_4, kViewCamBack_DEFAULT_4, kViewCamUp_DEFAULT_4,
+                  kViewCamSmoothness_COMMON);
+    updateSlowSpeedCam(setup, kSlowCamSlowSpeed_COMMON, kSlowCamBlendInTime_COMMON, kSlowCamBlendOutTime_COMMON);
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_4ChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-/**
- * Snaps the DEFAULT_4 chase camera when @p id is the followed rider's subject id.
- *
- * Compares @p id with the followed rider's AI index (Target->Rider->getAIIndex(), cBeing slot 7). On a match runs the
- * look-at chase snap, setupInitialCamDir(559.744, 300) and the algorithm's update (vtable slot 5).
- *
- * @param id  the subject id to snap to (On Tour subjectID); other ids are ignored
- */
-void cDEFAULT_4ChaseAlgorithm::snap(int id)
+void cDEFAULT_4ChaseAlgorithm::snap(int subjectID)
 {
-    if (id == Target->Rider->getAIIndex()) {
-        cLookAtChaseAlgorithm::snap(id);
-        setupInitialCamDir(559.744f, 300.0f);
+    if (subjectID == Target->Rider->getAIIndex()) {
+        cLookAtChaseAlgorithm::snap(subjectID);
+        setupInitialCamDir(kDefaultBackDist_DEFAULT_4, kDefaultHeight_DEFAULT_4);
         update();
     }
 }
 #endif
 
+// The camera that looks along a compass direction. It stands at the same distance whatever the speed.
+const float kStoppedDistance_DIRECTION = 356.42517f;        // updateFollowDistance
+const float kDistPerSpeed_DIRECTION = 0.0f;
+const float kBackReduceSpeed_DIRECTION = 76.68663f;
+const float kBoostDist_DIRECTION = 0.0f;
+const float kBoostBleed_DIRECTION = 1.6834967f;
+const float kDistHistoryAccel_DIRECTION = 0.92397803f;
+const float kDistHistoryDecel_DIRECTION = 0.907415f;
+const float kDropPerSpeed_DIRECTION = 0.0f;                 // updateDropWithSpeed
+const float kDefaultSpeedDropRise_DIRECTION = -168.60406f;
+const float kBoostDrop_DIRECTION = 0.0f;
+const float kCrouchDrop_DIRECTION = 0.0f;
+const float kkSpeedView_DIRECTION = 0.0f;                   // updateFOVWithSpeed
+const float kDefaultViewScalar_DIRECTION = 0.970975f;
+const float kFOVBoost_DIRECTION = 1.0f;
+const float kSpeedViewSticky_DIRECTION = 0.95f;
+const float kTargetUpDefault_DIRECTION = -0.24752352f;      // updateCamTargetLate
+const float kTargetUp_DIRECTION = 0.00860355f;
+const float kTargetCrouchCorrection_DIRECTION = 0.12915412f;
+const float kTargetBoostUp_DIRECTION = 0.22476253f;
+const float kTargetUpSmoothness_DIRECTION = 0.9241908f;
+const float kFullScalar_DIRECTION = 1.8786271f;             // updateAirCam
+const float kAmplitudeScalar_DIRECTION = 0.19890091f;
+const float kAirExitSmoothness_DIRECTION = 0.86729145f;
+const float kHalfpipeBlendOutTime_DIRECTION = 1.5269116f;   // updateHalfPipeCam
+const float kRailRise_DIRECTION = 0.0f;                     // updateRailCam
+const float kRestDrop_DIRECTION = 0.0f;                     // getRestDrop
+const float kPitchHistoryUp_DIRECTION = 0.9264263f;         // getRaceCamFinalPhaseData
+const float kPitchHistoryDown_DIRECTION = 0.84256876f;
+const float kDefaultBackDist_DIRECTION = 559.744f;          // snap
+const float kDefaultHeight_DIRECTION = 300.0f;
+
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDirectionChaseAlgorithm_update);
 #ifdef SKIP_ASM
-/**
- * Runs one frame of a direction chase camera: a chase pose whose eye always looks along one compass heading.
- *
- * Runs setupChaseData (cLookAtChaseAlgorithm_setupChaseData), setupHandplantBlend, setupHalfPipeCam, updateCamTarget, setupCamDirection,
- * updateFollowDistance (356.4, no speed or boost terms), updateDropWithSpeed (only a constant 168.6 drop),
- * updateFOVWithSpeed (0.971 * pi/4), updateCamTargetLate, updateAirCam, updateHalfPipeCam (1.53 s) and updateRailCam
- * (rise 0), then updateRotation with Angle to put the eye on the fixed heading. There is no handplant, view or
- * slow-speed step.
- */
 void cDirectionChaseAlgorithm::update()
 {
-    cChaseSetup info;
-    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
-    setupHandplantBlend(info);
-    setupHalfPipeCam(info);
-    updateCamTarget(info);
-    setupCamDirection(info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), (char*)(&info), 356.42517f, 0.0f, 76.68663f,
-            0.0f, 1.6834967f,
-                  0.92397803f, 0.907415f);
-    updateDropWithSpeed(&info, 0.0f, -168.60406f, 0.0f, 0.0f, 0.97839177f);
-    updateFOVWithSpeed(info, 0.0f, 0.970975f, 1.0f, 0.95f);
-    updateCamTargetLate(info, -0.24752352f, 0.00860355f, 0.12915412f, 0.22476253f, 0.9241908f);
-    updateAirCam(info, 1.8786271f, 2.494721f, 0.19890091f, 0.86729145f);
-    updateHalfPipeCam(info, 1.5269116f);
-    updateRailCam(info, 0.0f, 0.9706982f);
+    cChaseSetup setup;
+    setupChaseData(setup, knormalVelMinSmoothness_COMMON, knormalVelMaxSmoothness_COMMON, knormalVelStartSlope_COMMON,
+                   knormalVelEndSlope_COMMON, kpowderVelMinSmoothness_COMMON, kpowderVelMaxSmoothness_COMMON,
+                   kpowderVelStartSlope_COMMON, kpowderVelEndSlope_COMMON);
+    setupHandplantBlend(setup);
+    setupHalfPipeCam(setup);
+    updateCamTarget(setup);
+    setupCamDirection(setup);
+    updateFollowDistance(setup, kStoppedDistance_DIRECTION, kDistPerSpeed_DIRECTION, kBackReduceSpeed_DIRECTION,
+                         kBoostDist_DIRECTION, kBoostBleed_DIRECTION, kDistHistoryAccel_DIRECTION,
+                         kDistHistoryDecel_DIRECTION);
+    updateDropWithSpeed(setup, kDropPerSpeed_DIRECTION, kDefaultSpeedDropRise_DIRECTION, kBoostDrop_DIRECTION,
+                        kCrouchDrop_DIRECTION, kDropHistory_COMMON);
+    updateFOVWithSpeed(setup, kkSpeedView_DIRECTION, kDefaultViewScalar_DIRECTION, kFOVBoost_DIRECTION,
+                       kSpeedViewSticky_DIRECTION);
+    updateCamTargetLate(setup, kTargetUpDefault_DIRECTION, kTargetUp_DIRECTION, kTargetCrouchCorrection_DIRECTION,
+                        kTargetBoostUp_DIRECTION, kTargetUpSmoothness_DIRECTION);
+    updateAirCam(setup, kFullScalar_DIRECTION, kBlendTime_COMMON, kAmplitudeScalar_DIRECTION,
+                 kAirExitSmoothness_DIRECTION);
+    updateHalfPipeCam(setup, kHalfpipeBlendOutTime_DIRECTION);
+    updateRailCam(setup, kRailRise_DIRECTION, kRailSmoothness_COMMON);
     updateRotation(Angle);
 }
 #endif
@@ -433,25 +439,16 @@ void cDirectionChaseAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDirectionChaseAlgorithm_cDirectionChaseAlgorithm);
 #ifdef SKIP_ASM
-/**
- * Constructs a direction chase camera for compass direction @p n on top of the look-at chase one: AlgorithmType
- * CAMERA_ALGORITHM_CHASE_DIRECTION_N + n and Angle = n * pi/4.
- *
- * @param n  the direction index 0..7: N, NW, W, SW, S, SE, E, NE by On Tour's enum (On Tour eCamDirection dir)
- */
-cDirectionChaseAlgorithm::cDirectionChaseAlgorithm(int n)
+cDirectionChaseAlgorithm::cDirectionChaseAlgorithm(eCamDirection dir)
 {
-    AlgorithmType = n + CAMERA_ALGORITHM_CHASE_DIRECTION_N;
-    Angle = (float)n * 0.7853982f;
+    AlgorithmType = (eCamAlgoType)(dir + CAMERA_ALGORITHM_CHASE_DIRECTION_N);
+    Angle = (float)(int)dir * 0.7853982f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", _$_24cDirectionChaseAlgorithm);
 #ifdef SKIP_ASM
-/**
- * Destroys a direction chase camera algorithm; the look-at chase part destroys the rest and frees it when asked.
- */
 cDirectionChaseAlgorithm::~cDirectionChaseAlgorithm()
 {
 }
@@ -460,54 +457,33 @@ cDirectionChaseAlgorithm::~cDirectionChaseAlgorithm()
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDirectionChaseAlgorithm_getRestDrop__FPv);
 #ifdef SKIP_ASM
-/**
- * Returns the direction chase camera's rest drop (vtable slot 13, On Tour getRestDrop): always 0.
- *
- * @return 0
- */
 float cDirectionChaseAlgorithm::getRestDrop()
 {
-    return 0.0f;
+    return kRestDrop_DIRECTION;
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDirectionChaseAlgorithm_getRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
-/**
- * Fills the race-camera final-phase data for the direction chase camera, turning pitch blending on.
- *
- * PitchBlendingMaxAngleUp 16.14 and MaxAngleDown 6.65 (degrees), SmoothnessUp 0.926 and SmoothnessDown 0.843,
- * DoPitchBlending (+0x10) 1.
- *
- * @param out  the cRaceCamFinalPhaseData to fill (On Tour data_outArg)
- */
-void cDirectionChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
+void cDirectionChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
-    out->PitchBlendingMaxAngleDown = 6.6548877f;
-    out->PitchBlendingMaxAngleUp = 16.140757f;
-    out->PitchBlendingSmoothnessDown = 0.84256876f;
-    out->PitchBlendingSmoothnessUp = 0.9264263f;
-    out->DoPitchBlending = 1;
+    data_outArg->PitchBlendingMaxAngleDown = kMaxPitchBlendAngleDown_COMMON;
+    data_outArg->PitchBlendingMaxAngleUp = kMaxPitchBlendAngleUp_COMMON;
+    data_outArg->PitchBlendingSmoothnessDown = kPitchHistoryDown_DIRECTION;
+    data_outArg->PitchBlendingSmoothnessUp = kPitchHistoryUp_DIRECTION;
+    data_outArg->DoPitchBlending = true;
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", cDirectionChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-/**
- * Snaps the direction chase camera when @p id is the followed rider's subject id.
- *
- * Compares @p id with the followed rider's AI index (Target->Rider->getAIIndex(), cBeing slot 7). On a match runs the
- * look-at chase snap, setupInitialCamDir(559.744, 300) and the algorithm's update (vtable slot 5).
- *
- * @param id  the subject id to snap to (On Tour subjectID); other ids are ignored
- */
-void cDirectionChaseAlgorithm::snap(int id)
+void cDirectionChaseAlgorithm::snap(int subjectID)
 {
-    if (id == Target->Rider->getAIIndex()) {
-        cLookAtChaseAlgorithm::snap(id);
-        setupInitialCamDir(559.744f, 300.0f);
+    if (subjectID == Target->Rider->getAIIndex()) {
+        cLookAtChaseAlgorithm::snap(subjectID);
+        setupInitialCamDir(kDefaultBackDist_DIRECTION, kDefaultHeight_DIRECTION);
         update();
     }
 }
@@ -516,15 +492,7 @@ void cDirectionChaseAlgorithm::snap(int id)
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", func_00177610);
 #ifdef SKIP_ASM
-/**
- * Returns its first argument and ignores the rest (variadic).
- *
- * The body only spills the other argument registers. Nothing in the ELF calls it or stores its address; the unit has
- * one such stub, like func_00174808 in the camera trigger unit, placed just before its static initializer
- * (func_00177650).
- *
- * @return the first argument
- */
+/** Returns its first argument; nothing calls it (a debug print that is gone). */
 extern "C" void* func_00177610(void* self, ...)
 {
     return self;
@@ -536,17 +504,7 @@ INCLUDE_ASM("camera/race/directionchasealgo", func_00177650);
 #ifdef SKIP_ASM
 CFM_SAV_DECLARE(chasecameras)
 
-
-/**
- * Runs the static constructors of this unit's globals (g++'s static initialization; there is nothing to destroy).
- *
- * Only priority 0xFFFF with @p initialize set does anything: it constructs the 56 four-float constants
- * cfm_sav_* (the colour and blend vectors every unit of this kind sets up; nothing else in the ELF reads
- * these copies). func_00177E30 calls it with (1, 0xFFFF).
- *
- * @param initialize  1 to construct; 0 does nothing
- * @param priority  the init priority; only 0xFFFF is handled
- */
+/** The file's static constructors: EA's colour table, which nothing here reads. */
 extern "C" void func_00177650(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
@@ -555,26 +513,18 @@ extern "C" void func_00177650(int initialize, int priority)
 }
 #endif
 
-
 //100%
 INCLUDE_ASM("camera/race/directionchasealgo", func_00177E28);
 #ifdef SKIP_ASM
-/**
- * Does nothing; nothing calls it or stores its address.
- */
-extern "C" void func_00177E28(void) {
-
+/** Empty; nothing calls it. */
+extern "C" void func_00177E28()
+{
 }
 #endif
 
 //99.38%
 INCLUDE_ASM("camera/race/directionchasealgo", func_00177E30__FPv);
 #ifdef SKIP_ASM
-/**
- * Runs this unit's static constructors: calls func_00177650 with (1, 0xFFFF).
- *
- * Listed in the global constructor table (word at 0x0043CE4C).
- */
 void func_00177E30(void* self)
 {
     func_00177650(1, 0xffff);

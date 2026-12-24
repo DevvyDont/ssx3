@@ -968,8 +968,6 @@ void cOVState_PAUSE_OPTIONS::onPreRender2D()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void cChaseCameraController_switchCamera_UserChange(void* a0, int a1, void* a2);
-
 struct sOptions_A238 {
     unsigned int iRadioBigVolume : 4;
     unsigned int iCharVolume : 4;
@@ -1041,13 +1039,11 @@ void cOVState_PAUSE_OPTIONS::onWidgetEvent(cUIThing* obj, unsigned int msg)
         if (IsId_A238(obj, "0lb")) {
             cBEOptionInterface_mOption_A238.iHUDDetail = ((cUIListBox*)obj)->mCurrentEntry;
         } else if (IsId_A238(obj, "1lb")) {
-            int on = ((cUIListBox*)obj)->getCurrentEntryData();
-            cCamera* camera = Camera_A238(0);
-            cChaseCameraController_switchCamera_UserChange(camera->ChaseController, on, camera);
+            eCamAlgoType type = (eCamAlgoType)((cUIListBox*)obj)->getCurrentEntryData();
+            Camera_A238(0)->ChaseController->switchCamera_UserChange(type);
         } else if (IsId_A238(obj, "2lb")) {
-            int on = ((cUIListBox*)obj)->getCurrentEntryData();
-            cCamera* camera = Camera_A238(1);
-            cChaseCameraController_switchCamera_UserChange(camera->ChaseController, on, camera);
+            eCamAlgoType type = (eCamAlgoType)((cUIListBox*)obj)->getCurrentEntryData();
+            Camera_A238(1)->ChaseController->switchCamera_UserChange(type);
         } else if (IsId_A238(obj, "4sl")) {
             SetRadioBigVolume_A238(((cUISlider*)obj)->mValue);
             cAudioInterface_bxAudio()->ApplyMusicVolume(iface->getOptions().iRadioBigVolume);

@@ -40,7 +40,6 @@
 #include "render/ps2graphicsman.h"
 #include "../../host/plat/hostlog.h"
 
-extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, t4Vector* pos, t4Vector* target);
 extern "C" void cRiderAnimBase_reset(void* anim);
 extern "C" void cRiderAnimBase_play(void* anim, int id, bool a2, float t);
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int profileIndex, int characterId);
@@ -491,7 +490,7 @@ void SetCameraAt(float x, float y, float z)
     t4Vector pos, at;
     pos.x = x, pos.y = y, pos.z = z, pos.w = 1.0f;
     at.x = x, at.y = y - kCamY, at.z = z, at.w = 1.0f;
-    cSimpleCamera_setupCamWithPosAndTarget(&fe->mCamera, &pos, &at);
+    fe->mCamera.setupCamWithPosAndTarget(pos, at);
     fe->mCamera.View = 0.4363323450088501f;
 }
 

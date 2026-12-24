@@ -23,6 +23,7 @@
 // Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "camera/camalgotype.h"
 #include "replay/frame.h"
 #include "ai/ridermetrix.h" // tRiderStats
 
@@ -266,6 +267,7 @@ struct cReplay {
     void setReplayState(int val) __asm__("cReplay_setReplayState__FPvi");
     bool isRecording() const __asm__("cReplay_isRecording");
     bool isPlayback() const { return State != kGameRecording && State < kPreRace; }
+    bool isStartOfPlayback() const { return isPlayback() && PlaybackTick == 0; }
     void update() __asm__("cReplay_update");
     void pushReplaySaveFrame() __asm__("cReplay_pushReplaySaveFrame");
     void popReplaySaveFrame() __asm__("cReplay_popReplaySaveFrame");
@@ -458,7 +460,7 @@ CHECK_OFFSET(tReplayManSaveHeader, Player, 0x1C);
 CHECK_OFFSET(tReplayManSaveHeader, PodiumActorList, 0x20);
 CHECK_SIZE(tReplayManSaveHeader, 0x28);
 
-extern int camSubset[];
+extern eCamAlgoType camSubset[];
 
 extern "C" int findPlayerId(int id);
 extern "C" sReplayFrame* cReplayFrameList_findFrame(sReplayFrameList* list, int time);

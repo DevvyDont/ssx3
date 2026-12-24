@@ -3880,7 +3880,6 @@ CHECK_SIZE(tCameraShakeData, 0x14);
 // True when the race slot (-1 = none) holds a rider that is not computer-controlled.
 // Defaults record of this camera-shake binding; keyword indexes the shake keyword table (the prototype asserts
 // dp->Index < kNumCameraShakeKeywords).
-extern int CameraShakeFunc_shakeTypeTable[2];  // shake type per camera-shake keyword
 /**
  * Script function (gLunoCFunctions[91]): shakes the cameras of local riders, scaled by their distance from a world
  * instance, or of the script's rider only.

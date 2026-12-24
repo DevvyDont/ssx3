@@ -122,7 +122,7 @@ float RidingWeight(float halfFov)
         return 0.0f;
     cCamera* cam = views->PlayerCamera[views->m_uiCurrentView];
     if (!cam || cam->View != halfFov || !cam->Controller || !cam->ChaseController ||
-        cam->Controller->Type != cCamera::CAMERA_CONTROLLER_CHASE)
+        cam->Controller->Type != CAMERA_CONTROLLER_CHASE)
         return 0.0f;
     cReplay* replay = game->Replay;
     if ((replay && replay->State >= kGamePlayback && replay->State <= kStartAutoReplay) ||

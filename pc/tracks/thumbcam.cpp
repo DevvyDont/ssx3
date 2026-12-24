@@ -194,7 +194,7 @@ extern "C" void PcThumbCamRender(struct cGame* game)
     t4Vector eye, at;
     eye.x = use.eye[0], eye.y = use.eye[1], eye.z = use.eye[2], eye.w = 1.0f;
     at.x = use.at[0], at.y = use.at[1], at.z = use.at[2], at.w = 1.0f;
-    c->setupCamWithPosAndTarget(&eye, &at);
+    c->setupCamWithPosAndTarget(eye, at);
     sFields f;
     ReadFields(c, &f);
     float fov = use.fov >= 10.0f && use.fov <= 120.0f ? use.fov : 50.0f;     // (pc/fov.cpp: not the riding lens)

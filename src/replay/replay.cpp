@@ -43,11 +43,6 @@ void cReplay::cycleReplayCameraAlgorithm()
 //100%
 INCLUDE_ASM("replay/replay", cReplay_setCurrentReplayCamera);
 #ifdef SKIP_ASM
-struct sRiderList_EDD8 {
-    int count;
-    char* riders[1];
-};
-
 /**
  * Switches every view's chase camera (rider + 0xA8) to replay camera camSubset[CurrentReplayCamIndex].
  *
@@ -55,12 +50,10 @@ struct sRiderList_EDD8 {
  */
 void cReplay::setCurrentReplayCamera()
 {
-    sRiderList_EDD8* list = (sRiderList_EDD8*)SSXApp->Game->ViewMan;
-    int n = list->count;
-    int i;
-    for (i = 0; i < n; i++) {
-        ((cCamera*)list->riders[i])->ChaseController->switchCamera_ReplayToggle(camSubset[CurrentReplayCamIndex]);
-    }
+    cGameViewMan* viewMan = SSXApp->Game->ViewMan;
+    int numPlayers = viewMan->m_uiNumPlayers;
+    for (int i = 0; i < numPlayers; i++)
+        viewMan->PlayerCamera[i]->ChaseController->switchCamera_ReplayToggle(camSubset[CurrentReplayCamIndex]);
 }
 #endif
 
@@ -101,7 +94,7 @@ void cReplay::setupGameCamerasOnExitReplay()
     for (i = 0; i < n; i++) {
         cCamera* camera = (cCamera*)list->riders[i];
         cChaseCameraController* cam = camera->ChaseController;
-        camera->setCurrentController(2);
+        camera->setCurrentController(CAMERA_CONTROLLER_CHASE);
         cam->switchCamera_EndReplay();
     }
     CurrentReplayCamIndex = 0;
@@ -135,7 +128,7 @@ INCLUDE_ASM("replay/replay", cReplay_setupGameCamerasOnExitInstantReplay);
 void cReplay::setupGameCamerasOnExitInstantReplay()
 {
     gCamTriggerMan.setInGameTriggers();
-    SSXApp->Game->ViewMan->PlayerCamera[0]->setCurrentController(2);
+    SSXApp->Game->ViewMan->PlayerCamera[0]->setCurrentController(CAMERA_CONTROLLER_CHASE);
 }
 #endif
 

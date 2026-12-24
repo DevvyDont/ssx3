@@ -2,63 +2,101 @@
 #define CAMERA_CAMERAALGORITHMS_H
 #pragma interface
 
-// The camera algorithm classes (EA: d:/ssx/code/source/camera/CameraAlgorithms.h, from the July 2003 preview's
-// assert strings). A camera algorithm computes a pose each frame; cameras blend the poses of a list of them.
-//   cCameraAlgorithm (0x14)                 View/Near/Far, AlgorithmType, vptr at 0x10
-//    +- cBasicCameraAlgorithm (0x40)        a free camera (position + pitch/heading); cManualCameraAlgorithm
-//    |                                      ("Manual Cam Algo", 0x40) and cEditorCameraAlgorithm ("Editor Cam Algo",
-//    |                                      0x40) add no fields
-//    +- cChaseAlgorithm (0x40)              follows a cRiderCameraTarget
-//        +- cLookAtChaseAlgorithm (0x390)   the race chase camera. Subclasses with no fields of their own (all
-//                                           cMemMan_alloc(0x390, ...) in camera/cameracontroller.cpp): Idle, Mid
-//                                           Right, Mid Left, Manual, Lazy, Look Back, DEFAULT_2/3/4 Chase Camera
-//                                           Algorithm. Bigger ones add fields after 0x390: Matrix/Direction/SPOKE
-//                                           (0x3A0), SUPERPIPE/POST_RACE_1 (0x3B0), Relative (0x3C0), Spline (0x3D0).
-//                                           cCamera embeds a cDEFAULT_3ChaseAlgorithm (0x390) at 0xC0.
-// Retail vtables: cCameraAlgorithm cCameraAlgorithm_vtbl, cBasicCameraAlgorithm cBasicCameraAlgorithm_vtbl, cChaseAlgorithm cChaseAlgorithm_vtbl,
-// cLookAtChaseAlgorithm cLookAtChaseAlgorithm_vtbl (stored by its ctor cLookAtChaseAlgorithm_cLookAtChaseAlgorithm and dtor cLookAtChaseAlgorithm__cLookAtChaseAlgorithm).
+// The camera algorithms: each works out one pose a tick. A camera controller keeps a list of them and blends their
+// poses, so that a change of camera is a glide. The race's cameras derive from cLookAtChaseAlgorithm:
 //
-// FLAT layouts, like main/game.h: every field at its retail offset, bases written out inline, no C++ inheritance.
-// Evidence tags:
-//   [R] retail constructors: cCameraAlgorithm's inline part (in cBasicCameraAlgorithm_cBasicCameraAlgorithm and
-//       cChaseAlgorithm_cChaseAlgorithm = cChaseAlgorithm::cChaseAlgorithm), cLookAtChaseAlgorithm_cLookAtChaseAlgorithm (cLookAtChaseAlgorithm ctor), the
-//       allocation sizes above;
-//   [P] the preview's inline accessors via tools/layout_xlate.py (shouldSnapOnUpdate lw preview 0x300 -> retail 0x2F0);
-//   [U] how retail code (camera/cameraalgorithms.cpp, 0x1622B0-0x168F60) uses the field;
-//   [O] SSX On Tour's DWARF (classes cCameraAlgorithm, cBasicCameraAlgorithm, cChaseAlgorithm, cLookAtChaseAlgorithm,
-//       cPIDFilter). cLookAtChaseAlgorithm's members are On Tour's, in On Tour's order, at On Tour's offsets up to
-//       0x2CC; On Tour's nine 1-byte bools at 0x2D0 are words in retail, so every later member sits 0x18 further on
-//       (On Tour's 0x380-byte class is 0x390 in retail). Every retail access lands on a field of its size and kind.
+//   cCameraAlgorithm            view, near and far, the type
+//    +- cBasicCameraAlgorithm   a free camera: position, pitch and heading (cManual-, cEditorCameraAlgorithm)
+//    +- cChaseAlgorithm         follows a rider
+//        +- cLookAtChaseAlgorithm   the steps the chase cameras are made of; every chase camera is a list of calls to
+//                                   them with its own numbers (camera/race/*.h)
+//
+// Where the names and offsets come from: docs/classes/camera.md.
 
 #include "layout.h"
 #include "vtable.h"
+#include "ai/motionstate.h"
 #include "bx/math3d.h"
 #include "bx/cubicspline.h"
 #include "bx/memman.h"
 #include "camera/camalgotype.h"
 
-struct cCubicSplineInterpolant;
 struct cRiderCameraTarget;
 
-
-// A PID controller (On Tour: cPIDFilter, 0x4C). Its methods are in camera/all_in_one_camera.cpp: cPIDFilter_reset =
-// reset(value)
-// (fills InputHistory/ResultHistory with value, zeroes Difference and NextFreeIndex); cPIDFilter_getDefaultProportionFactor/98/A8 return the
-// default factors.
+// A PID controller over the last five values.
 struct cPIDFilter {
-    float InputHistory[5];      // 0x00 [O]; [U] cPIDFilter_reset stores the value into each
-    float ResultHistory[5];     // 0x14 [O]; [U] cPIDFilter_reset stores the value into each
-    float Difference[5];        // 0x28 [O]; [U] cPIDFilter_reset zeroes each
-    int NextFreeIndex;          // 0x3C [O]; [U] cPIDFilter_reset zeroes it; cLookAtChaseAlgorithm_setupCamDirection indexes the histories by it
-    float ProportionFactor;     // 0x40 [O]; [R] cLookAtChaseAlgorithm ctor (+0x380)
-    float ErrorHistoryFactor;   // 0x44 [O]; [R] ditto (+0x384)
-    float DerrivativeFactor;    // 0x48 [O] (EA's spelling); [R] ditto (+0x388)
+    enum { kHistorySize = 5 };
 
-    // Methods bound to their retail symbols by asm labels.
+    float InputHistory[kHistorySize];       // 0x00
+    float ResultHistory[kHistorySize];      // 0x14
+    float Difference[kHistorySize];         // 0x28 input - result
+    int NextFreeIndex;                      // 0x3C
+    float ProportionFactor;                 // 0x40
+    float ErrorHistoryFactor;               // 0x44
+    float DerrivativeFactor;                // 0x48 (EA's spelling)
+
+    /** reset, for the start. */
+    void start(float initialValue) { reset(initialValue); }
+    cPIDFilter(float initialValue)
+    {
+        ProportionFactor = getDefaultProportionFactor();
+        ErrorHistoryFactor = getDefaultErrorHistoryFactor();
+        DerrivativeFactor = getDefaultDerrivativeFactor();
+        reset(initialValue);
+    }
+    static float getDefaultProportionFactor() __asm__("cPIDFilter_getDefaultProportionFactor");
     static float getDefaultErrorHistoryFactor() __asm__("cPIDFilter_getDefaultErrorHistoryFactor");
     static float getDefaultDerrivativeFactor() __asm__("cPIDFilter_getDefaultDerrivativeFactor");
-    void reset(float value) __asm__("cPIDFilter_reset");
-    static float getDefaultProportionFactor() __asm__("cPIDFilter_getDefaultProportionFactor");
+    void reset(float initialValue) __asm__("cPIDFilter_reset");
+
+    /** reset(0), inline. */
+    void clear()
+    {
+        NextFreeIndex = 0;
+        for (int i = 0; i < kHistorySize; i++) {
+            InputHistory[i] = 0.0f;
+            ResultHistory[i] = 0.0f;
+            Difference[i] = 0.0f;
+        }
+    }
+
+    float getErrorSum() const
+    {
+        float sum = 0.0f;
+        for (int i = 0; i < kHistorySize; i++)
+            sum += Difference[i];
+        return sum;
+    }
+
+    float getLastInput() const
+    {
+        int index = (NextFreeIndex + kHistorySize - 1) % kHistorySize;
+        return InputHistory[index];
+    }
+
+    float getLastResult() const
+    {
+        int index = (NextFreeIndex + kHistorySize - 1) % kHistorySize;
+        return ResultHistory[index];
+    }
+
+    void updateHistory(float input, float result)
+    {
+        InputHistory[NextFreeIndex] = input;
+        ResultHistory[NextFreeIndex] = result;
+        Difference[NextFreeIndex] = input - result;
+        NextFreeIndex = (NextFreeIndex + 1) % kHistorySize;
+    }
+
+    /** Takes the next input and returns the filtered value. */
+    float update(float input)
+    {
+        float D = input - getLastResult();
+        float result = getLastResult() + D * ProportionFactor + getErrorSum() * ErrorHistoryFactor +
+                       (getLastInput() - input) * DerrivativeFactor;
+        updateHistory(input, result);
+        return result;
+    }
 };
 
 CHECK_OFFSET(cPIDFilter, InputHistory, 0x00);
@@ -70,36 +108,25 @@ CHECK_OFFSET(cPIDFilter, ErrorHistoryFactor, 0x44);
 CHECK_OFFSET(cPIDFilter, DerrivativeFactor, 0x48);
 CHECK_SIZE(cPIDFilter, 0x4C);
 
-// The per-frame chase input of the look-at chase cameras (On Tour struct cChaseSetup, size 0x60; retail 0x70: its four
-// bools are words, 0x58-0x67, and the t4Vector members make it 16-byte aligned). Each chase algorithm's update builds
-// one on the stack and fills it with cLookAtChaseAlgorithm_setupChaseData (On Tour setupChaseData(cChaseSetup&
-// chaseSetup_outArg, ...)), then hands it to setupHandplantBlend / setupHalfPipeCam / updateCamTarget /
-// setupCamDirection / updateFollowDistance (On Tour: const cChaseSetup& setup). [Staged by views group A.]
-// Tags: [O] On Tour's DWARF (member names, order and types); [U] retail cLookAtChaseAlgorithm_setupChaseData and the
-// setup steps (src/camera/race/racealgorithms.cpp: the views sCamInfo_001607E0 / sCamInfo_1728 / sCamInfo, the
-// 0x68-byte
-// sCamInfo_* blobs in src/camera/trigger/cameratriggerfactory.cpp).
+// What the steps of one tick of a chase camera hand to each other: setupChaseData fills most of it from the rider.
 struct cChaseSetup {
-    t4Vector SavedPos;              // 0x00 [O]; [U] setupChaseData stores Position (the algorithm's +0x40)
-    t4Vector TPos;                  // 0x10 [O]; [U] setupChaseData stores the target's position (Target slot 1)
-    t4Vector TVel;                  // 0x20 [O]; [U] setupChaseData stores the smoothed velocity; the updates read its
-                                    //      horizontal direction (sCamInfo_001607E0::dir)
-    t4Vector CameraDirection;       // 0x30 [O]; [U] cLookAtChaseAlgorithm_setupCamDirection writes it back
-    int MotionState;                // 0x40 [O] eMotionState; [U] setupChaseData stores cRider_getMotionState
-    float TargetSpeed;              // 0x44 [O]; [U] setupChaseData stores the length of TVel
-    float HandplantBlendOut;        // 0x48 [O]; [U] cLookAtChaseAlgorithm_setupHandplantBlend stores the blend-out weight
-    float Boost;                    // 0x4C [O]; [U] setupChaseData stores the boost (Target slot 17), copied to Setup_Boost
-    float VisualBoost;              // 0x50 [O]; [U] setupChaseData: (Boost + 1) / 2 when Boost > 0, else 0; copied to
-                                    //      Setup_VisualBoost
-    float Crouch;                   // 0x54 [O]; [U] setupChaseData stores the crouch (Target slot 18)
-    int WipedOut;                   // 0x58 [O] bool (a word in retail); [U] setupChaseData: MotionState == 2 (MS_Wipeout)
-    int Handplanting;               // 0x5C [O] bool; [U] setupChaseData: MotionState == 5 (MS_Handplant); copied to
-                                    //      Setup_IsTargetHandplanting; setupHandplantBlend tests it
-    int Airborne;                   // 0x60 [O] bool; [U] setupChaseData: MotionState == 1 (MS_Air)
-    int RailSliding;                // 0x64 [O] bool; [U] setupChaseData: MotionState == 4 (MS_Railslide)
-    char unk_068[0x8];              // 0x68 padding to the 16-byte alignment (the callers reserve 0x70)
+    t4Vector SavedPos;              // 0x00 the eye before this tick
+    t4Vector TPos;                  // 0x10 the rider's position
+    t4Vector TVel;                  // 0x20 the rider's velocity, its level part smoothed
+    t4Vector CameraDirection;       // 0x30 the way the camera looks: setupCamDirection
+    eMotionState MotionState;       // 0x40
+    float TargetSpeed;              // 0x44 the length of TVel, cm/s
+    float HandplantBlendOut;        // 0x48 1 during a handplant, then down to 0: setupHandplantBlend
+    float Boost;                    // 0x4C
+    float VisualBoost;              // 0x50 0 without boost, else 0.5 to 1
+    float Crouch;                   // 0x54
+    bool WipedOut;                  // 0x58
+    bool Handplanting;              // 0x5C
+    bool Airborne;                  // 0x60
+    bool RailSliding;               // 0x64
 };
 
+HOST_OWN_LAYOUT(cChaseSetup); // lives on the stack for one update; adjacent bools
 CHECK_OFFSET(cChaseSetup, SavedPos, 0x00);
 CHECK_OFFSET(cChaseSetup, TPos, 0x10);
 CHECK_OFFSET(cChaseSetup, TVel, 0x20);
@@ -116,18 +143,13 @@ CHECK_OFFSET(cChaseSetup, Airborne, 0x60);
 CHECK_OFFSET(cChaseSetup, RailSliding, 0x64);
 CHECK_SIZE(cChaseSetup, 0x70);
 
-// The pitch-blending settings a chase algorithm gives its final phase (On Tour struct cRaceCamFinalPhaseData, 0x14).
-// cLookAtChaseAlgorithm_doRaceCamFinalPhase fills one through vtable slot 7 (getRaceCamFinalPhaseData; On Tour
-// getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)) and, when DoPitchBlending is set, passes the four
-// floats to cLookAtChaseAlgorithm_updatePitchBlending. [Staged by views group A.]
+// How far and how smoothly a chase camera may tilt in a tick (updatePitchBlending).
 struct cRaceCamFinalPhaseData {
-    float PitchBlendingMaxAngleUp;      // 0x00 [O]; [U] doRaceCamFinalPhase: updatePitchBlending's 1st float
-    float PitchBlendingMaxAngleDown;    // 0x04 [O]; [U] 2nd float
-    float PitchBlendingSmoothnessUp;    // 0x08 [O]; [U] 3rd float
-    float PitchBlendingSmoothnessDown;  // 0x0C [O]; [U] 4th float
-    int DoPitchBlending;                // 0x10 [O] bool (a word in retail); [U] doRaceCamFinalPhase tests it (lw);
-                                        //      the field-less overrides (cMatrixChaseAlgorithm_getRaceCamFinalPhaseData ...)
-                                        //      store 0 there (sw 0x10)
+    float PitchBlendingMaxAngleUp;      // 0x00 degrees
+    float PitchBlendingMaxAngleDown;    // 0x04
+    float PitchBlendingSmoothnessUp;    // 0x08
+    float PitchBlendingSmoothnessDown;  // 0x0C
+    bool DoPitchBlending;               // 0x10
 };
 
 CHECK_OFFSET(cRaceCamFinalPhaseData, PitchBlendingMaxAngleUp, 0x00);
@@ -137,20 +159,14 @@ CHECK_OFFSET(cRaceCamFinalPhaseData, PitchBlendingSmoothnessDown, 0x0C);
 CHECK_OFFSET(cRaceCamFinalPhaseData, DoPitchBlending, 0x10);
 CHECK_SIZE(cRaceCamFinalPhaseData, 0x14);
 
-// cCameraAlgorithm (On Tour: 0x14). Abstract; its defaults are cCameraAlgorithm__cCameraAlgorithm (dtor) .. cCameraAlgorithm_shouldSnapOnUpdate.
+// The base of all camera algorithms.
 struct cCameraAlgorithm {
-    float View;                 // 0x00 [O]; [R] = getDefaultView() (cCameraAlgorithm_getDefaultView) in every ctor
-    float Near;                 // 0x04 [O]; [R] 10.0f
-    float Far;                  // 0x08 [O]; [R] 30000.0f
-    int AlgorithmType;          // 0x0C [O] eCamAlgoType; [R] 0x4E, then each ctor stores its own (cBasic 0x4F,
-                                //      cChase 0x53, cLookAtChase 0x54); [U] cCameraAlgorithm_setAlgorithmType setAlgorithmType (sw),
-                                //      cCameraAlgorithm_getType getType (lw)
-    // 0x10: the vptr. [R] cCameraAlgorithm_vtbl, then each ctor's own vtable
-    // Slots: names [R] the vtables (cCameraAlgorithm_vtbl; getPose is pure there, cBasicCameraAlgorithm_getPose and
-    // cLookAtChaseAlgorithm_getPose fill it), types [O] On Tour's cCameraAlgorithm / cBasicCameraAlgorithm::getPose
-    // (retail has getPose at 2 and no renderDebugInfo; the rest keep On Tour's order).
-    // The constructor and destructor are inline: retail inlines them into the subclasses' (the destructor's
-    // out-of-line copies cCameraAlgorithm__cCameraAlgorithm / cCameraAlgorithm__cCameraAlgorithm1 stay C functions).
+    float View;                         // 0x00 the field of view, radians
+    float Near;                         // 0x04
+    float Far;                          // 0x08
+    eCamAlgoType AlgorithmType;         // 0x0C
+    // 0x10 the vtable pointer
+
     cCameraAlgorithm()
     {
         View = getDefaultView();
@@ -158,30 +174,23 @@ struct cCameraAlgorithm {
         Near = 10.0f;
         Far = 30000.0f;
     }
-    virtual ~cCameraAlgorithm() {}                                                  // 1
-    virtual tPose getPose() = 0;                                                    // 2
-    virtual void snap(int subjectID)
-        __asm__("cCameraAlgorithm_snap__FPv");                                               // 3
-    virtual void snapCurrent()
-        __asm__("cCameraAlgorithm_snapCurrent__FPv");                                                     // 4
-    virtual void update()
-        __asm__("cCameraAlgorithm_update__FPv");                                                          // 5
-    virtual t4Vector getTargetPos() __asm__("cCameraAlgorithm_getTargetPos");      // 6
+    virtual ~cCameraAlgorithm() {}                                                                  // 1
+    virtual tPose getPose() = 0;                                                                    // 2
+    virtual void snap(int subjectID) __asm__("cCameraAlgorithm_snap__FPv");                         // 3
+    virtual void snapCurrent() __asm__("cCameraAlgorithm_snapCurrent__FPv");                        // 4
+    virtual void update() __asm__("cCameraAlgorithm_update__FPv");                                  // 5
+    virtual t4Vector getTargetPos() __asm__("cCameraAlgorithm_getTargetPos");                       // 6
     virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
-        __asm__("cCameraAlgorithm_getRaceCamFinalPhaseData__FPv");     // 7
+        __asm__("cCameraAlgorithm_getRaceCamFinalPhaseData__FPv");                                  // 7
     virtual void doRaceCamFinalPhase(bool ignoreCollisions)
-        __asm__("cCameraAlgorithm_doRaceCamFinalPhase__FPv");                         // 8 (On Tour: bool)
-    virtual void updateAlgorithm(bool ignoreCollisions)
-        __asm__("cCameraAlgorithm_updateAlgorithm");                             // 9 (bool)
-    virtual void notifyMoveZ(bool didMoveZ)
-        __asm__("cCameraAlgorithm_notifyMoveZ__FPv");                                         // 10 (bool)
-    virtual bool shouldSnapOnUpdate()
-        __asm__("cCameraAlgorithm_shouldSnapOnUpdate__FPv");                                              // 11
+        __asm__("cCameraAlgorithm_doRaceCamFinalPhase__FPv");                                       // 8
+    virtual void updateAlgorithm(bool ignoreCollisions) __asm__("cCameraAlgorithm_updateAlgorithm"); // 9
+    virtual void notifyMoveZ(bool didMoveZ) __asm__("cCameraAlgorithm_notifyMoveZ__FPv");           // 10
+    virtual bool shouldSnapOnUpdate() __asm__("cCameraAlgorithm_shouldSnapOnUpdate__FPv");          // 11
 
-    // Methods bound to their retail symbols by asm labels.
     float getDefaultView() __asm__("cCameraAlgorithm_getDefaultView");
-    void setAlgorithmType(eCamAlgoType algoType) __asm__("cCameraAlgorithm_setAlgorithmType");
-    int getType() __asm__("cCameraAlgorithm_getType");
+    void setAlgorithmType(eCamAlgoType type) __asm__("cCameraAlgorithm_setAlgorithmType");
+    eCamAlgoType getType() __asm__("cCameraAlgorithm_getType");
     void func_001762F0() __asm__("func_001762F0");
 };
 
@@ -192,26 +201,18 @@ CHECK_OFFSET(cCameraAlgorithm, AlgorithmType, 0x0C);
 CHECK_SIZE(cCameraAlgorithm, 0x14);
 RETAIL_VTABLE_ALIAS("_vt$16cCameraAlgorithm", "cCameraAlgorithm_vtbl")
 
-// cBasicCameraAlgorithm (On Tour: 0x40): a camera at a position with a pitch and heading.
+// A free camera: it stands at a position and looks along a heading and a pitch.
 struct cBasicCameraAlgorithm : public cCameraAlgorithm {
-    // cCameraAlgorithm (camera/cameraalgorithms.h, 0x14): the vptr at 0x10:
-    //   [R] cBasicCameraAlgorithm_vtbl (cManual: D_0045BD10, cEditor: D_0045BCA8)
-    virtual tPose getPose() __asm__("cBasicCameraAlgorithm_getPose");   // 2 ([R] cBasicCameraAlgorithm_vtbl)
-    char unk_14[0xC];           // 0x14 alignment gap before the 16-byte-aligned t4Vector
-    // --- cBasicCameraAlgorithm
-    t4Vector Position;          // 0x20 [O]; [R] = t4vect_Origin; [U] cBasicCameraAlgorithm_setPosition setPosition (sq), cBasicCameraAlgorithm_getPosition
-                                //      getPosition (lq)
-    float Pitch;                // 0x30 [O]; [P] getPitch/setPitch (preview 0x30); [R] 0; [U] cBasicCameraAlgorithm_setPitch (swc1),
-                                //      cBasicCameraAlgorithm_getPitch (lwc1)
-    float Heading;              // 0x34 [O]; [P] getHeading/setHeading (preview 0x34); [R] 0; [U] cBasicCameraAlgorithm_setHeading,
-                                //      cBasicCameraAlgorithm_getHeading
-    char unk_38[0x8];           // 0x38 padding to the 16-byte class alignment
+    t4Vector Position;                  // 0x20
+    float Pitch;                        // 0x30 radians
+    float Heading;                      // 0x34
 
     cBasicCameraAlgorithm() __asm__("cBasicCameraAlgorithm_cBasicCameraAlgorithm");
-    // Methods bound to their retail symbols by asm labels.
-    void setPosition(const t4Vector& position) __asm__("cBasicCameraAlgorithm_setPosition");
-    void setPitch(float fparg0) __asm__("cBasicCameraAlgorithm_setPitch");
-    void setHeading(float fparg0) __asm__("cBasicCameraAlgorithm_setHeading");
+    virtual tPose getPose() __asm__("cBasicCameraAlgorithm_getPose");
+    void setPosition(const t4Vector& pos) __asm__("cBasicCameraAlgorithm_setPosition");
+    void setPitch(float pitch) __asm__("cBasicCameraAlgorithm_setPitch");
+    void setHeading(float heading) __asm__("cBasicCameraAlgorithm_setHeading");
+    t4Vector getPosition() __asm__("cBasicCameraAlgorithm_getPosition");
     float getPitch() __asm__("cBasicCameraAlgorithm_getPitch");
     float getHeading() __asm__("cBasicCameraAlgorithm_getHeading");
 };
@@ -222,49 +223,34 @@ CHECK_OFFSET(cBasicCameraAlgorithm, Heading, 0x34);
 CHECK_SIZE(cBasicCameraAlgorithm, 0x40);
 RETAIL_VTABLE_ALIAS("_vt$21cBasicCameraAlgorithm", "cBasicCameraAlgorithm_vtbl")
 
-// cManualCameraAlgorithm / cEditorCameraAlgorithm: the two free cameras a cManualCameraController owns
-// (camera/cameracontroller.h ManualAlgo / EditorAlgo). Both add no fields to cBasicCameraAlgorithm: [R]
-// cManualCameraController_cManualCameraController allocates each with cMemMan_alloc(0x40, "Manual Cam Algo" /
-// "Editor Cam Algo") and runs cManualCameraAlgorithm_cManualCameraAlgorithm /
-// cEditorCameraAlgorithm_cEditorCameraAlgorithm (vtables D_0045BD10 / D_0045BCA8); [U] the controller's dtor deletes
-// them (slot 1), snap / snapCurrent call slots 3 / 4.
+// The free camera flown with the pad: a developer's tool.
 struct cManualCameraAlgorithm : public cBasicCameraAlgorithm {
     cManualCameraAlgorithm() __asm__("cManualCameraAlgorithm_cManualCameraAlgorithm");
-    // the destructor is g++'s own symbol _$_22cManualCameraAlgorithm (g++ 2.95 takes no asm label on a destructor,
-    // so the retail label was renamed)
     virtual ~cManualCameraAlgorithm();
-    // Methods bound to their retail symbols by asm labels.
-    virtual void snap(int) __asm__("cManualCameraAlgorithm_snap__FPv");
+    virtual void snap(int subjectID) __asm__("cManualCameraAlgorithm_snap__FPv");
     virtual void update() __asm__("cManualCameraAlgorithm_update");
 };
-RETAIL_VTABLE_ALIAS("_vt$22cManualCameraAlgorithm", "cManualCameraAlgorithm_vtbl")
-
-struct cEditorCameraAlgorithm : public cBasicCameraAlgorithm {
-    cEditorCameraAlgorithm() __asm__("cEditorCameraAlgorithm_cEditorCameraAlgorithm");
-    virtual ~cEditorCameraAlgorithm();   // g++'s own symbol _$_22cEditorCameraAlgorithm (the retail label renamed)
-};
-RETAIL_VTABLE_ALIAS("_vt$22cEditorCameraAlgorithm", "cEditorCameraAlgorithm_vtbl")
 
 CHECK_SIZE(cManualCameraAlgorithm, 0x40);
-CHECK_SIZE(cEditorCameraAlgorithm, 0x40);
+RETAIL_VTABLE_ALIAS("_vt$22cManualCameraAlgorithm", "cManualCameraAlgorithm_vtbl")
 
-// cChaseAlgorithm (On Tour: 0x40): an algorithm that follows a rider.
+// The free camera of EA's level editor; nothing in the game moves it.
+struct cEditorCameraAlgorithm : public cBasicCameraAlgorithm {
+    cEditorCameraAlgorithm() __asm__("cEditorCameraAlgorithm_cEditorCameraAlgorithm");
+    virtual ~cEditorCameraAlgorithm();
+};
+
+CHECK_SIZE(cEditorCameraAlgorithm, 0x40);
+RETAIL_VTABLE_ALIAS("_vt$22cEditorCameraAlgorithm", "cEditorCameraAlgorithm_vtbl")
+
+// A camera that follows a rider.
 struct cChaseAlgorithm : public cCameraAlgorithm {
-    // cCameraAlgorithm (camera/cameraalgorithms.h, 0x14): the vptr at 0x10:
-    //   [R] cChaseAlgorithm_vtbl
-    // cChaseAlgorithm's own slots ([R] cChaseAlgorithm_vtbl; types [O] On Tour's class cChaseAlgorithm):
-    virtual void setTarget(cRiderCameraTarget* camTarget) __asm__("cChaseAlgorithm_setTarget__FPvi");   // 12
-    // cCameraAlgorithm's slot 6 overridden:
-    virtual t4Vector getTargetPos() __asm__("cChaseAlgorithm_getTargetPos");
-    char unk_14[0xC];           // 0x14 alignment gap
-    // --- cChaseAlgorithm
-    t4Vector CamTargetPos;      // 0x20 [O]; [U] cChaseAlgorithm_getTargetPos returns it (lq); the chase algorithms
-                                //      write it (sq) and read it (lqc2)
-    cRiderCameraTarget* Target; // 0x30 [O]; [P] (preview verify reads 0x30); [U] cChaseAlgorithm_setTarget setTarget (sw; cCamera_init
-                                //      passes the "RiderCameraTarget"); the algorithms call its virtuals
-    char unk_34[0xC];           // 0x34 padding to the 16-byte class alignment
+    t4Vector CamTargetPos;              // 0x20 the point the camera looks at
+    cRiderCameraTarget* Target;         // 0x30 the rider
 
     cChaseAlgorithm() __asm__("cChaseAlgorithm_cChaseAlgorithm");
+    virtual void setTarget(cRiderCameraTarget* camTarget) __asm__("cChaseAlgorithm_setTarget__FPvi");   // 12
+    virtual t4Vector getTargetPos() __asm__("cChaseAlgorithm_getTargetPos");
 };
 
 CHECK_OFFSET(cChaseAlgorithm, CamTargetPos, 0x20);
@@ -272,193 +258,198 @@ CHECK_OFFSET(cChaseAlgorithm, Target, 0x30);
 CHECK_SIZE(cChaseAlgorithm, 0x40);
 RETAIL_VTABLE_ALIAS("_vt$15cChaseAlgorithm", "cChaseAlgorithm_vtbl")
 
-// cLookAtChaseAlgorithm (retail 0x390: the 0x390-byte allocations of its field-less subclasses, and cCamera's
-// embedded cDEFAULT_3ChaseAlgorithm spanning 0xC0..0x450).
-struct t4Vector;
-
+// The race's chase camera. Position is the eye and CamTargetPos the point it looks at. A subclass's update() is a list
+// of calls: the setup steps read the rider into a cChaseSetup, then each update step moves the eye, the point or the
+// view a little (distance behind, drop, handplant, jump, half-pipe, rail ...). "Smoothness" is everywhere the share of
+// last tick's value that stays, so 1 never moves. doRaceCamFinalPhase makes the pose of the two points.
 struct cLookAtChaseAlgorithm : public cChaseAlgorithm {
-    // cChaseAlgorithm (camera/cameraalgorithms.h, 0x40): the vptr at 0x10:
-    //   [R] cLookAtChaseAlgorithm_vtbl; [U] the virtual calls (updateAlgorithm cLookAtChaseAlgorithm_updateAlgorithm
-    //       ...)
-    // --- cLookAtChaseAlgorithm
-    // cLookAtChaseAlgorithm's own slots ([R] cLookAtChaseAlgorithm_vtbl; types [O] On Tour's class cLookAtChaseAlgorithm):
-    virtual tPose getPose() __asm__("cLookAtChaseAlgorithm_getPose");       // 2 ([R] cLookAtChaseAlgorithm_vtbl)
-    virtual float getRestDrop() = 0;                                                // 13 ([R] pure here; cManualChaseAlgorithm_getRestDrop)
-    virtual void update() = 0;                                                      // 5 ([R] pure here)
-    t4Vector Position;              // 0x040 [O]; [R] = t4vect_Origin; [U] lq/sq/lqc2, .z/.w by lwc1/swc1
-    float Heading;                  // 0x050 [O]; [R] 0; [U] lwc1/swc1 (cLookAtChaseAlgorithm_calcPitchHeading, cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading)
-    float Pitch;                    // 0x054 [O]; [R] 0; [U] lwc1/swc1 (cLookAtChaseAlgorithm_updatePitchBlending, cLookAtChaseAlgorithm_calcPitchHeading)
-    float CamRoll;                  // 0x058 [O]; [R] 0
-    char unk_05C[0x4];              // 0x05C alignment gap
-    tPose CalculatedPose;           // 0x060 [O]; [U] cLookAtChaseAlgorithm_calcPose writes P and Q (sq), reads Q.x..w
-    t4Vector LastCamDir;            // 0x080 [O]; [U] sq/lqc2
-    t4Vector LastVelLookahead;      // 0x090 [O]; [R] = t4vect_Zero
-    t4Vector LastRiderPos;          // 0x0A0 [O]; [U] cLookAtChaseAlgorithm_updateHandplant
-    t4Vector LastHandplantLook;     // 0x0B0 [O]; [U] cLookAtChaseAlgorithm_updateHandplant
-    t4Vector LastRailMove;          // 0x0C0 [O]; [R] = t4vect_Zero
-    t4Vector LastHalfPipeMove;      // 0x0D0 [O]; [R] = t4vect_Zero
-    t4Vector LastHalfPipeDistCorrection; // 0x0E0 [O]; [R] = t4vect_Zero
-    t4Vector LastLookaheadSkew;     // 0x0F0 [O]; [U] cLookAtChaseAlgorithm_snap clears it
-    t4Vector LastHorizontalVel;     // 0x100 [O]; [U] lq/sq (cLookAtChaseAlgorithm_setupChaseData), .z by sw in snap
-    t4Vector HalfPipeInboundLook;   // 0x110 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam
-    t4Vector HalfPipeExitLook;      // 0x120 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam, .z lwc1/swc1
-    t4Vector HalfPipeRotator;       // 0x130 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam, .x/.y/.z lwc1
-    t4Vector HalfPipeNewLook;       // 0x140 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam
-    t4Vector HalfPipeFullOut;       // 0x150 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam
-    t4Vector HalfPipeOut;           // 0x160 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam
-    t4Vector HalfPipeBlendOutLastLook; // 0x170 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam, snap
-    t4Vector HalfPipeBlendOutLastTargetDelta; // 0x180 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam
-    t4Vector LastSlowVelocity;      // 0x190 [O]; [U] snap
-    t4Vector SlowCamEnterLook;      // 0x1A0 [O]; [U] snap
-    t4Vector LastOriginalVel;       // 0x1B0 [O]; [U] cLookAtChaseAlgorithm_setupChaseData, snap
-    t4Vector LastDirectionVel;      // 0x1C0 [O]; [U] cLookAtChaseAlgorithm_setupCamDirection, snap
-    float LastDist;                 // 0x1D0 [O]; [R] 200.0f; [U] cLookAtChaseAlgorithm_updateFollowDistance
-    float LastDrop;                 // 0x1D4 [O]; [R] 0; [U] cLookAtChaseAlgorithm_updateDropWithSpeed
-    float LastPitch;                // 0x1D8 [O]; [R] = Pitch; [U] cLookAtChaseAlgorithm_updatePitchBlending
-    float LastViewScalar;           // 0x1DC [O]; [R] 1.0f; [U] cLookAtChaseAlgorithm_updateFOVWithSpeed
-    float SecondsSinceLastHandplant; // 0x1E0 [O]; [R] 10.0f; [U] cLookAtChaseAlgorithm_updateHandplant (lwc1/swc1; one sw)
-    float LastHeight;               // 0x1E4 [O]; [R] 0; [U] cLookAtChaseAlgorithm_updateCamTargetLate
-    float ExtraBoostDist;           // 0x1E8 [O]; [U] cLookAtChaseAlgorithm_updateFollowDistance
-    float LastBoostWarp;            // 0x1EC [O]; [U] cLookAtChaseAlgorithm_updateFollowDistance
-    float LastCameraSwing;          // 0x1F0 [O]; [U] snap zeroes it (sw)
-    float AirCamTimeInAir;          // 0x1F4 [O]; [U] cLookAtChaseAlgorithm_updateAirCam
-    float AirSplineScalar;          // 0x1F8 [O]; [U] cLookAtChaseAlgorithm_updateAirCam
-    float AirTimeScalar;            // 0x1FC [O]; [U] cLookAtChaseAlgorithm_updateAirCam
-    float AirCamMaxTime;            // 0x200 [O]; [U] cLookAtChaseAlgorithm_updateAirCam
-    float LastCrouchFactor;         // 0x204 [O]; [U] cLookAtChaseAlgorithm_updateDropWithSpeed
-    float LastTargetCrouchFactor;   // 0x208 [O]; [U] cLookAtChaseAlgorithm_updateCamTargetLate
-    float LastAirTargetDelta;       // 0x20C [O]; [U] cLookAtChaseAlgorithm_updateAirCam
-    float LastAirPositionDelta;     // 0x210 [O]; [U] cLookAtChaseAlgorithm_updateAirCam
-    float ViewCamLastFactor;        // 0x214 [O]; [U] cLookAtChaseAlgorithm_updateViewCam
-    float FullAirCamTimeInAir;      // 0x218 [O]; [U] cLookAtChaseAlgorithm_updateAirCam
-    float LastFullAirTargetDelta;   // 0x21C [O]; [U] cLookAtChaseAlgorithm_updateAirCam
-    float LastFullAirPositionDelta; // 0x220 [O]; [U] cLookAtChaseAlgorithm_updateAirCam
-    float AirExitSmoothness;        // 0x224 [O]; [U] cLookAtChaseAlgorithm_updateAirCam
-    float VerticalJumpFactor;       // 0x228 [O]; [U] cLookAtChaseAlgorithm_updateAirCam
-    float HalfPipeInitWait;         // 0x22C [O]; [U] cLookAtChaseAlgorithm_setupHalfPipeCam, cLookAtChaseAlgorithm_updateHalfPipeCam
-    float HalfPipeTimeToLand;       // 0x230 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam
-    float HalfPipeTimeInAir;        // 0x234 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam
-    float HalfPipeRotatorAngle;     // 0x238 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam
-    float HalfPipeBlendOutTimeLeft; // 0x23C [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam
-    float HalfPipeCrossBlendTime;   // 0x240 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam
-    float HalfPipeCrossBlendFullTime; // 0x244 [O]; [U] cLookAtChaseAlgorithm_updateHalfPipeCam
-    float SlowCamBlend;             // 0x248 [O]; [U] cLookAtChaseAlgorithm_updateSlowSpeedCam (updateSlowSpeedCam; one sw zero)
-    float LastHorizontalMoveLen;    // 0x24C [O]; [U] snap
-    float LastEnemyPullback;        // 0x250 [O]; [U] snap
-    float ShakeNextXTime;           // 0x254 [O]; [U] cLookAtChaseAlgorithm_setupCameraShake, cLookAtChaseAlgorithm_updateCameraShake
-    float ShakeNextYTime;           // 0x258 [O]; [U] ditto
-    float ShakeNextZTime;           // 0x25C [O]; [U] ditto
-    float ShakeXTarget;             // 0x260 [O]; [U] ditto
-    float ShakeYTarget;             // 0x264 [O]; [U] ditto
-    float ShakeZTarget;             // 0x268 [O]; [U] ditto
-    float ShakeLastXTarget;         // 0x26C [O]; [U] ditto
-    float ShakeLastYTarget;         // 0x270 [O]; [U] ditto
-    float ShakeLastZTarget;         // 0x274 [O]; [U] ditto
-    float ShakeXCounter;            // 0x278 [O]; [U] ditto
-    float ShakeYCounter;            // 0x27C [O]; [U] ditto
-    float ShakeZCounter;            // 0x280 [O]; [U] ditto
-    float SecondaryShakeNextXTime;  // 0x284 [O]; [U] ditto
-    float SecondaryShakeNextYTime;  // 0x288 [O]; [U] ditto
-    float SecondaryShakeNextZTime;  // 0x28C [O]; [U] ditto
-    float SecondaryShakeXTarget;    // 0x290 [O]; [U] ditto
-    float SecondaryShakeYTarget;    // 0x294 [O]; [U] ditto
-    float SecondaryShakeZTarget;    // 0x298 [O]; [U] ditto
-    float SecondaryShakeLastXTarget; // 0x29C [O]; [U] ditto
-    float SecondaryShakeLastYTarget; // 0x2A0 [O]; [U] ditto
-    float SecondaryShakeLastZTarget; // 0x2A4 [O]; [U] ditto
-    float SecondaryShakeXCounter;   // 0x2A8 [O]; [U] ditto
-    float SecondaryShakeYCounter;   // 0x2AC [O]; [U] ditto
-    float SecondaryShakeZCounter;   // 0x2B0 [O]; [U] ditto
-    float ShakeBlendOutTime;        // 0x2B4 [O]; [U] ditto
-    float LastHandplantRise;        // 0x2B8 [O]; [U] cLookAtChaseAlgorithm_updateHandplant
-    float SteerTime;                // 0x2BC [O]; [U] snap
-    int FramesSinceHandplant;       // 0x2C0 [O]; [R] 5000; [U] cLookAtChaseAlgorithm_setupHandplantBlend
-    int AirCamSetupCountdown;       // 0x2C4 [O]; [U] cLookAtChaseAlgorithm_setupHalfPipeCam, cLookAtChaseAlgorithm_updateAirCam
-    int JiggleFrameCount;           // 0x2C8 [O]; [U] snap
-    int LastAirFrame;               // 0x2CC [O]; [U] cLookAtChaseAlgorithm_setupHalfPipeCam
-    int DoingHalfPipeCam;           // 0x2D0 [O] bool (a word in retail); [R] 0; [U] cLookAtChaseAlgorithm_setupHalfPipeCam, cLookAtChaseAlgorithm_updateAirCam,
-                                    //       cLookAtChaseAlgorithm_updateHalfPipeCam
-    int AirborneLastFrame;          // 0x2D4 [O] bool; [U] cLookAtChaseAlgorithm_setupHalfPipeCam (lw/sw)
-    int HalfPipeCamInitialized;     // 0x2D8 [O] bool; [R] 0; [U] cLookAtChaseAlgorithm_setupHalfPipeCam, cLookAtChaseAlgorithm_updateHalfPipeCam
-    int BoostingLastFrame;          // 0x2DC [O] bool; [U] snap
-    int ApplyingAirFunc;            // 0x2E0 [O] bool; [U] cLookAtChaseAlgorithm_setupHalfPipeCam, cLookAtChaseAlgorithm_updateAirCam
-    int HitGroundSinceStartingAirFunc; // 0x2E4 [O] bool; [U] cLookAtChaseAlgorithm_updateAirCam
-    int ApplyingFullAirFunc;        // 0x2E8 [O] bool; [U] cLookAtChaseAlgorithm_updateAirCam
-    int ShakingLastFrame;           // 0x2EC [O] bool; [U] cLookAtChaseAlgorithm_setupCameraShake, cLookAtChaseAlgorithm_updateCameraShake
-    bool DoSnap;                    // 0x2F0 [O]; [P] shouldSnapOnUpdate (lw); [U] updateAlgorithm
-                                    //       cLookAtChaseAlgorithm_updateAlgorithm
-                                    //       calls snapCurrent when set
-    float Setup_Boost;              // 0x2F4 [O]; [U] cLookAtChaseAlgorithm_setupChaseData (swc1)
-    float Setup_VisualBoost;        // 0x2F8 [O]; [U] cLookAtChaseAlgorithm_setupChaseData (swc1)
-    int Setup_IsTargetHandplanting; // 0x2FC [O] bool; [U] cLookAtChaseAlgorithm_setupChaseData (sw)
-    // SlowCamState values. [O] On Tour's enum eCamAttributeBlendState, names and values; [U] updateSlowSpeedCam
-    // raises SlowCamBlend to 1 in CABS_BlendingIn (then CABS_FullyIn) and lowers it to 0 in CABS_BlendingOut (then
-    // CABS_FullyOut).
     enum eCamAttributeBlendState { CABS_BlendingIn = 0, CABS_BlendingOut = 1, CABS_FullyIn = 2, CABS_FullyOut = 3 };
-    int SlowCamState;               // 0x300 [O] eCamAttributeBlendState; [U] cLookAtChaseAlgorithm_updateSlowSpeedCam (lw/sw)
-    cCubicSplineInterpolant AirTargetSpline; // 0x304 [O] cCubicSplineInterpolant (bx/cubicspline.h: bitfield word, MaxX,
-                                    //       CubicSplines); [R] constructed by cCubicSplineInterpolant::cCubicSplineInterpolant, destroyed by cCubicSplineInterpolant__cCubicSplineInterpolant
-    cCubicSplineInterpolant AirPositionSpline; // 0x310 [O] cCubicSplineInterpolant; [R] ditto; [U] cLookAtChaseAlgorithm_updateAirCam (initAsNatural / addPoint / evaluate)
-    cCubicSplineInterpolant FullAirTargetSpline; // 0x31C [O] cCubicSplineInterpolant; [R] ditto; [U] cLookAtChaseAlgorithm_updateAirCam
-    cCubicSplineInterpolant FullAirPositionSpline; // 0x328 [O] cCubicSplineInterpolant; [R] ditto; [U] cLookAtChaseAlgorithm_updateAirCam
-    cCubicSplineInterpolant HalfPipeAngleSpline; // 0x334 [O] cCubicSplineInterpolant; [R] ditto; [U] cLookAtChaseAlgorithm_updateHalfPipeCam
-    cPIDFilter TurningPIDFilter;    // 0x340 [O]; [R] the ctor sets its three factors and calls cPIDFilter_reset;
-                                    //       [U] cLookAtChaseAlgorithm_setupCamDirection runs the filter inline
-    char unk_38C[0x4];              // 0x38C padding to the 16-byte class alignment
+
+    t4Vector Position;                  // 0x040 the eye
+    float Heading;                      // 0x050
+    float Pitch;                        // 0x054
+    float CamRoll;                      // 0x058
+    tPose CalculatedPose;               // 0x060
+
+    // What the steps keep from one tick to the next.
+    t4Vector LastCamDir;                // 0x080
+    t4Vector LastVelLookahead;          // 0x090 not used
+    t4Vector LastRiderPos;              // 0x0A0 not used
+    t4Vector LastHandplantLook;         // 0x0B0
+    t4Vector LastRailMove;              // 0x0C0
+    t4Vector LastHalfPipeMove;          // 0x0D0 not used
+    t4Vector LastHalfPipeDistCorrection; // 0x0E0 not used
+    t4Vector LastLookaheadSkew;         // 0x0F0 not used
+    t4Vector LastHorizontalVel;         // 0x100
+    t4Vector HalfPipeInboundLook;       // 0x110 eye to rider at take-off
+    t4Vector HalfPipeExitLook;          // 0x120 eye to rider at landing
+    t4Vector HalfPipeRotator;           // 0x130 the axis that turns the one into the other
+    t4Vector HalfPipeNewLook;           // 0x140
+    t4Vector HalfPipeFullOut;           // 0x150 how far out from the wall the eye ends up
+    t4Vector HalfPipeOut;               // 0x160
+    t4Vector HalfPipeBlendOutLastLook;  // 0x170
+    t4Vector HalfPipeBlendOutLastTargetDelta; // 0x180
+    t4Vector LastSlowVelocity;          // 0x190 not used
+    t4Vector SlowCamEnterLook;          // 0x1A0
+    t4Vector LastOriginalVel;           // 0x1B0
+    t4Vector LastDirectionVel;          // 0x1C0
+    float LastDist;                     // 0x1D0
+    float LastDrop;                     // 0x1D4
+    float LastPitch;                    // 0x1D8
+    float LastViewScalar;               // 0x1DC
+    float SecondsSinceLastHandplant;    // 0x1E0
+    float LastHeight;                   // 0x1E4
+    float ExtraBoostDist;               // 0x1E8
+    float LastBoostWarp;                // 0x1EC
+    float LastCameraSwing;              // 0x1F0 not used
+    float AirCamTimeInAir;              // 0x1F4
+    float AirSplineScalar;              // 0x1F8
+    float AirTimeScalar;                // 0x1FC
+    float AirCamMaxTime;                // 0x200
+    float LastCrouchFactor;             // 0x204
+    float LastTargetCrouchFactor;       // 0x208
+    float LastAirTargetDelta;           // 0x20C
+    float LastAirPositionDelta;         // 0x210
+    float ViewCamLastFactor;            // 0x214
+    float FullAirCamTimeInAir;          // 0x218
+    float LastFullAirTargetDelta;       // 0x21C
+    float LastFullAirPositionDelta;     // 0x220
+    float AirExitSmoothness;            // 0x224
+    float VerticalJumpFactor;           // 0x228
+    float HalfPipeInitWait;             // 0x22C
+    float HalfPipeTimeToLand;           // 0x230
+    float HalfPipeTimeInAir;            // 0x234
+    float HalfPipeRotatorAngle;         // 0x238
+    float HalfPipeBlendOutTimeLeft;     // 0x23C
+    float HalfPipeCrossBlendTime;       // 0x240
+    float HalfPipeCrossBlendFullTime;   // 0x244
+    float SlowCamBlend;                 // 0x248
+    float LastHorizontalMoveLen;        // 0x24C not used
+    float LastEnemyPullback;            // 0x250 not used
+
+    // The shake: on each axis the camera eases from a last to a next random target; a second, smaller and faster set
+    // lies on top of the first.
+    float ShakeNextXTime;               // 0x254 seconds from one target to the next
+    float ShakeNextYTime;               // 0x258
+    float ShakeNextZTime;               // 0x25C
+    float ShakeXTarget;                 // 0x260
+    float ShakeYTarget;                 // 0x264
+    float ShakeZTarget;                 // 0x268
+    float ShakeLastXTarget;             // 0x26C
+    float ShakeLastYTarget;             // 0x270
+    float ShakeLastZTarget;             // 0x274
+    float ShakeXCounter;                // 0x278 seconds since the last target
+    float ShakeYCounter;                // 0x27C
+    float ShakeZCounter;                // 0x280
+    float SecondaryShakeNextXTime;      // 0x284
+    float SecondaryShakeNextYTime;      // 0x288
+    float SecondaryShakeNextZTime;      // 0x28C
+    float SecondaryShakeXTarget;        // 0x290
+    float SecondaryShakeYTarget;        // 0x294
+    float SecondaryShakeZTarget;        // 0x298
+    float SecondaryShakeLastXTarget;    // 0x29C
+    float SecondaryShakeLastYTarget;    // 0x2A0
+    float SecondaryShakeLastZTarget;    // 0x2A4
+    float SecondaryShakeXCounter;       // 0x2A8
+    float SecondaryShakeYCounter;       // 0x2AC
+    float SecondaryShakeZCounter;       // 0x2B0
+    float ShakeBlendOutTime;            // 0x2B4
+
+    float LastHandplantRise;            // 0x2B8
+    float SteerTime;                    // 0x2BC not used
+    int FramesSinceHandplant;           // 0x2C0
+    int AirCamSetupCountdown;           // 0x2C4 ticks until the jump's curves are built
+    int JiggleFrameCount;               // 0x2C8 not used
+    int LastAirFrame;                   // 0x2CC the AI tick
+    bool DoingHalfPipeCam;              // 0x2D0
+    bool AirborneLastFrame;             // 0x2D4
+    bool HalfPipeCamInitialized;        // 0x2D8
+    bool BoostingLastFrame;             // 0x2DC not used
+    bool ApplyingAirFunc;               // 0x2E0
+    bool HitGroundSinceStartingAirFunc; // 0x2E4
+    bool ApplyingFullAirFunc;           // 0x2E8
+    bool ShakingLastFrame;              // 0x2EC
+    bool DoSnap;                        // 0x2F0 snap at the next update
+    float Setup_Boost;                  // 0x2F4 copies from the last cChaseSetup
+    float Setup_VisualBoost;            // 0x2F8
+    bool Setup_IsTargetHandplanting;    // 0x2FC
+    eCamAttributeBlendState SlowCamState; // 0x300
+
+    // The height added to CamTargetPos and to Position through a jump: "full" for a long air, the others stretched to
+    // the predicted air time.
+    cCubicSplineInterpolant AirTargetSpline;       // 0x304
+    cCubicSplineInterpolant AirPositionSpline;     // 0x310
+    cCubicSplineInterpolant FullAirTargetSpline;   // 0x31C
+    cCubicSplineInterpolant FullAirPositionSpline; // 0x328
+    cCubicSplineInterpolant HalfPipeAngleSpline;   // 0x334
+    cPIDFilter TurningPIDFilter;        // 0x340
 
     cLookAtChaseAlgorithm() __asm__("cLookAtChaseAlgorithm_cLookAtChaseAlgorithm");
-    virtual ~cLookAtChaseAlgorithm();   // g++'s own symbol _$_21cLookAtChaseAlgorithm (the retail label renamed)
-    // Methods bound to their retail symbols by asm labels.
-    void setupHandplantBlend(cChaseSetup& obj) __asm__("cLookAtChaseAlgorithm_setupHandplantBlend");
-    void setupHalfPipeCam(cChaseSetup& trig) __asm__("cLookAtChaseAlgorithm_setupHalfPipeCam");
-    void updateHandplant(cChaseSetup* trig, float distanceAlongTangent, float distanceAboveTangent,
-                         float speedToTarget, float exitDelay, float rise, float riseEnterSmoothness,
-                         float riseExitSmoothness)
-        __asm__("cLookAtChaseAlgorithm_updateHandplant");
-    void updateSlowSpeedCam(const cChaseSetup& info, float slowSpeed, float blendInTime, float blendOutTime)
-        __asm__("cLookAtChaseAlgorithm_updateSlowSpeedCam");
-    void updateRotation(float ang) __asm__("cLookAtChaseAlgorithm_updateRotation");
-    void setupCameraShake(float base, float spread, float spatialVariance)
-        __asm__("cLookAtChaseAlgorithm_setupCameraShake");
-    void updateCameraShake(int flag, int sel, float base, float spread, float spatialVariance)
-        __asm__("cLookAtChaseAlgorithm_updateCameraShake");
-    void updatePitchBlending(float x, float y, float z, float w) __asm__("cLookAtChaseAlgorithm_updatePitchBlending");
-    void setupInitialCamDir(float backDist, float height) __asm__("cLookAtChaseAlgorithm_setupInitialCamDir");
+    virtual ~cLookAtChaseAlgorithm();
+    virtual tPose getPose() __asm__("cLookAtChaseAlgorithm_getPose");
+    virtual void snap(int subjectID) __asm__("cLookAtChaseAlgorithm_snap");
+    virtual void snapCurrent() __asm__("cLookAtChaseAlgorithm_snapCurrent");
+    virtual void update() = 0;
+    virtual void doRaceCamFinalPhase(bool ignoreCollisions) __asm__("cLookAtChaseAlgorithm_doRaceCamFinalPhase");
     virtual void updateAlgorithm(bool ignoreCollisions) __asm__("cLookAtChaseAlgorithm_updateAlgorithm");
-    void setupChaseData(cChaseSetup& out, float normalVelMinSmoothness, float normalVelMaxSmoothness,
+    virtual bool shouldSnapOnUpdate() __asm__("cLookAtChaseAlgorithm_shouldSnapOnUpdate__FPv");
+    virtual float getRestDrop() = 0;                                                                // 13
+
+    // The setup steps.
+    void setupChaseData(cChaseSetup& chaseSetup_outArg, float normalVelMinSmoothness, float normalVelMaxSmoothness,
                         float normalVelStartSlope, float normalVelEndSlope, float powderVelMinSmoothness,
                         float powderVelMaxSmoothness, float powderVelStartSlope, float powderVelEndSlope)
-                            __asm__("cLookAtChaseAlgorithm_setupChaseData");
-    void updateLateralShift(const cChaseSetup& info, float proportion, float targetProportion)
-        __asm__("cLookAtChaseAlgorithm_updateLateralShift");
-    void updateViewCam(const cChaseSetup& setup, float side, float back, float up, float ease)
-        __asm__("cLookAtChaseAlgorithm_updateViewCam");
-    void updateRailCam(const cChaseSetup& src, float rise, float smoothness)
-        __asm__("cLookAtChaseAlgorithm_updateRailCam");
-    void updateDebugCam() __asm__("cLookAtChaseAlgorithm_updateDebugCam__FPv");
-    void calcPitchHeading() __asm__("cLookAtChaseAlgorithm_calcPitchHeading");
-    void calcLookVectorFromPitchAndHeading(t4Vector* out)
-        __asm__("cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading");
-    void calcPose() __asm__("cLookAtChaseAlgorithm_calcPose");
-    void verify() __asm__("cLookAtChaseAlgorithm_verify");
-    void setupCamDirection(cChaseSetup& info) __asm__("cLookAtChaseAlgorithm_setupCamDirection");
-    void updateCamTarget(const cChaseSetup& setup) __asm__("cLookAtChaseAlgorithm_updateCamTarget");
-    void updateCamTargetLate(const cChaseSetup& src, float defaultHeight, float height, float crouchCorrection,
-                             float boostHeight, float smoothness) __asm__("cLookAtChaseAlgorithm_updateCamTargetLate");
-    void updateDropWithSpeed(cChaseSetup* src, float dropPerSpeed, float defaultRise, float boostDrop, float crouchDrop,
-                             float smoothness) __asm__("cLookAtChaseAlgorithm_updateDropWithSpeed");
-    void updateFOVWithSpeed(const cChaseSetup& obj, float fOVSpeedScalar, float defaultViewScalar, float fOVBoostScalar,
-                            float smoothness)
-        __asm__("cLookAtChaseAlgorithm_updateFOVWithSpeed");
-    void updateAirCam(const cChaseSetup& info, float fullScalar, float blendTime, float amplitude, float exitSmoothness)
-        __asm__("cLookAtChaseAlgorithm_updateAirCam");
-    void updateHalfPipeCam(const cChaseSetup& info, float blendOut) __asm__("cLookAtChaseAlgorithm_updateHalfPipeCam");
-    virtual void doRaceCamFinalPhase(bool) __asm__("cLookAtChaseAlgorithm_doRaceCamFinalPhase");
-    virtual void snapCurrent() __asm__("cLookAtChaseAlgorithm_snapCurrent");
-    virtual bool shouldSnapOnUpdate() __asm__("cLookAtChaseAlgorithm_shouldSnapOnUpdate__FPv");
-    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void snap(int subjectID) __asm__("cLookAtChaseAlgorithm_snap");
+        __asm__("cLookAtChaseAlgorithm_setupChaseData");
+    void setupHandplantBlend(cChaseSetup& chaseSetup_outArg) __asm__("cLookAtChaseAlgorithm_setupHandplantBlend");
+    void setupHalfPipeCam(cChaseSetup& setup_outArg) __asm__("cLookAtChaseAlgorithm_setupHalfPipeCam");
+    void setupCamDirection(cChaseSetup& chaseSetup_outArg) __asm__("cLookAtChaseAlgorithm_setupCamDirection");
 
+    // The steps that move the camera.
+    void updateCamTarget(const cChaseSetup& setup) __asm__("cLookAtChaseAlgorithm_updateCamTarget");
+    void updateCamTargetLate(const cChaseSetup& setup, float defaultHeight, float height, float crouchCorrection,
+                             float boostHeight, float smoothness) __asm__("cLookAtChaseAlgorithm_updateCamTargetLate");
+    void updateFollowDistance(const cChaseSetup& setup, float stoppedDist, float distPerSpeed, float reduceSpeed,
+                              float boostDist, float boostBleed, float accelSmoothness, float decelSmoothness)
+        __asm__("cLookAtChaseAlgorithm_updateFollowDistance");
+    void updateLateralShift(const cChaseSetup& setup, float proportion, float targetProportion)
+        __asm__("cLookAtChaseAlgorithm_updateLateralShift");
+    void updateDropWithSpeed(const cChaseSetup& setup, float dropPerSpeed, float defaultRise, float boostDrop,
+                             float crouchDrop, float smoothness) __asm__("cLookAtChaseAlgorithm_updateDropWithSpeed");
+    void updateFOVWithSpeed(const cChaseSetup& setup, float fOVSpeedScalar, float defaultViewScalar,
+                            float fOVBoostScalar, float smoothness)
+        __asm__("cLookAtChaseAlgorithm_updateFOVWithSpeed");
+    void updateHandplant(const cChaseSetup& setup, float distanceAlongTangent, float distanceAboveTangent,
+                         float speedToTarget, float exitDelay, float rise, float riseEnterSmoothness,
+                         float riseExitSmoothness, float zScalar) __asm__("cLookAtChaseAlgorithm_updateHandplant");
+    void updateAirCam(const cChaseSetup& setup, float fullScalar, float blendTime, float amplitude,
+                      float exitSmoothness) __asm__("cLookAtChaseAlgorithm_updateAirCam");
+    void updateRailCam(const cChaseSetup& setup, float rise, float smoothness)
+        __asm__("cLookAtChaseAlgorithm_updateRailCam");
+    void updateViewCam(const cChaseSetup& setup, float side, float back, float up, float smoothness)
+        __asm__("cLookAtChaseAlgorithm_updateViewCam");
+    void updateHalfPipeCam(const cChaseSetup& setup, float blendOutTime)
+        __asm__("cLookAtChaseAlgorithm_updateHalfPipeCam");
+    void updateSlowSpeedCam(const cChaseSetup& setup, float slowSpeed, float blendInTime, float blendOutTime)
+        __asm__("cLookAtChaseAlgorithm_updateSlowSpeedCam");
+    void updateRotation(float angle) __asm__("cLookAtChaseAlgorithm_updateRotation");
+
+    // The final phase, the shake and the rest.
+    void updatePitchBlending(float maxAngleUp, float maxAngleDown, float smoothnessUp, float smoothnessDown)
+        __asm__("cLookAtChaseAlgorithm_updatePitchBlending");
+    void updateDebugCam() __asm__("cLookAtChaseAlgorithm_updateDebugCam__FPv");
+    void calcPitchHeading(bool skipHeadingTest) __asm__("cLookAtChaseAlgorithm_calcPitchHeading");
+    void calcPose() __asm__("cLookAtChaseAlgorithm_calcPose");
+    void calcLookVectorFromPitchAndHeading(t4Vector* look_outArg)
+        __asm__("cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading");
+    void setupInitialCamDir(const float backDist, const float height)
+        __asm__("cLookAtChaseAlgorithm_setupInitialCamDir");
+    void setupCameraShake(float minTimeStep, float timeVariance, float spatialVariance)
+        __asm__("cLookAtChaseAlgorithm_setupCameraShake");
+    void updateCameraShake(bool doShake, bool dependsOnDistance, float minTimeStep, float timeVariance,
+                           float spatialVariance) __asm__("cLookAtChaseAlgorithm_updateCameraShake");
+    void verify() __asm__("cLookAtChaseAlgorithm_verify");
+
+    // The splines in use this tick, for EA's debug graphs.
     static cCubicSplineInterpolant* curAirPositionSpline __asm__("cLookAtChaseAlgorithm_curAirPositionSpline");
     static cCubicSplineInterpolant* curAirTargetSpline __asm__("cLookAtChaseAlgorithm_curAirTargetSpline");
     static cCubicSplineInterpolant* curHalfPipeAngleSpline __asm__("cLookAtChaseAlgorithm_curHalfPipeAngleSpline");
@@ -579,10 +570,5 @@ CHECK_SIZE(cLookAtChaseAlgorithm, 0x390);
 RETAIL_VTABLE_ALIAS("_vt$21cLookAtChaseAlgorithm", "cLookAtChaseAlgorithm_vtbl")
 
 extern void* cCameraAlgorithm_vtbl[];
-
-extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(char* self, char* trig, float stoppedDist,
-                                                           float distPerSpeed, float reduceSpeed, float boostDist,
-                                                           float boostBleed, float accelSmoothness,
-                                                           float decelSmoothness);
 
 #endif /* CAMERA_CAMERAALGORITHMS_H */

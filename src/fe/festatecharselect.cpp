@@ -99,7 +99,7 @@ void cFEStateCharSelect::onCreateScreen()
     lookAt.y = 0.0f;
     lookAt.z = 0.0f;
     lookAt.w = 1.0f;
-    cam->mCamera.setupCamWithPosAndTarget(&pos, &lookAt);
+    cam->mCamera.setupCamWithPosAndTarget(pos, lookAt);
     cam->mCamera.View = deg2rad(25.0f);
     SSXApp->RealFE->mRiderManager.getHuman1(mUserNum)->setVisible(0);
     mbDraw3D = 1;

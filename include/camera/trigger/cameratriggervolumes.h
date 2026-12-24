@@ -42,8 +42,6 @@ struct sBoundObjPoint;
 struct t4Vector;
 
 struct tBoundBox;           // world/worldview.h
-struct sCtmV;               // a t4Vector with constructors (camera/trigger/cameratriggervolumes)
-struct t4VectorCtor;        // likewise (camera/trigger/cameratriggervolumes)
 
 // cCTObject (On Tour: 0x28): the base of every camera-trigger shape. Never allocated on its own; 0x28 = its vptr
 // (+0x24) + 4, and every derived class's first own member is at 0x28 ([R] cCTVolume/cCTBoundObj Type; [O] cCTSpline).
@@ -205,8 +203,8 @@ struct cCTBoundObjLine : cCTBoundObj {
     virtual void limitPoint(t4Vector& point) __asm__("cCTBoundObjLine_limitPoint");
 
     // The line's end points Point[0] / Point[1] in world space (the bound object's transform applied).
-    sCtmV worldPoint1() __asm__("cCTBoundObjLine_worldPoint1");
-    sCtmV worldPoint2() __asm__("cCTBoundObjLine_worldPoint2");
+    t4Vector worldPoint1() __asm__("cCTBoundObjLine_worldPoint1");
+    t4Vector worldPoint2() __asm__("cCTBoundObjLine_worldPoint2");
 #if !RETAIL_VTABLES
     cCTBoundObjLine() __asm__("cCTBoundObjLine_cCTBoundObjLine");   // host only; the PS2 builds it through a view
 #endif /* !RETAIL_VTABLES */
@@ -238,7 +236,7 @@ struct cCTSpline : cCTObject {
     t3Vector Point[4];          // 0x28 [O]; [U] cCTSpline_worldPoint reads Point[i] (createChaseAlgorithmBlend asks for 0..3)
 
     // Point[corner] in world space (the spline's transform applied).
-    t4VectorCtor worldPoint(int corner) __asm__("cCTSpline_worldPoint");
+    t4Vector worldPoint(int corner) __asm__("cCTSpline_worldPoint");
 #if !RETAIL_VTABLES
     cCTSpline();                // host only (get_camspline builds it inline on the PS2)
 #endif /* !RETAIL_VTABLES */

@@ -309,7 +309,7 @@ void cWipeoutControl::updateGround()
         cRider* rider2 = this;
         if (rider2->mIsLocal != 0)
         {
-            SSXApp->Game->ViewMan->PlayerCamera[rider2->mViewIndex]->shakeCamera(4, shakeRatio, 0.0f);
+            SSXApp->Game->ViewMan->PlayerCamera[rider2->mViewIndex]->shakeCamera(eCST_Wipeout, shakeRatio, 0.0f);
         }
     }
     float k = chooseTumbleAnimRate();

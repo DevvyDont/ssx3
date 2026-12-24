@@ -31,7 +31,7 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_cScriptCam
 cScriptCameraController::cScriptCameraController(int viewIndex, cCamera* camera) : cCameraController(camera)
 {
     int i;
-    Type = 3;
+    Type = CAMERA_CONTROLLER_SCRIPT;
     ScriptObj = (cScriptObjCamera**)((void**)operator_new(8, "ScriptObjCamArray", 0, 0));
     for (i = 0; i < 2; i++) {
         ScriptObj[i] = new ("ScriptObjCam", 0, 0) cScriptObjCamera(viewIndex);

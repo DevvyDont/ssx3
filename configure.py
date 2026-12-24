@@ -58,6 +58,13 @@ COMMON_CFLAGS = "-O2"
 UNIT_CFLAGS = {
     "ealib/seg_2B4578": "-G0",
     "ealib/seg_2DCAE8": "-G0",
+    # Every address in a register first: with it 14 functions of the chase cameras are plain C++ (the PID filter and the
+    # quaternion helpers inline, a real cDEFAULT_3ChaseAlgorithm on the stack), and none of these four needs it off
+    # (2026-12-24).
+    "camera/camera": "-fforce-addr",
+    "camera/cameraalgorithms": "-fforce-addr",
+    "camera/race/allspinchasealgo": "-fforce-addr",
+    "camera/race/racealgorithms": "-fforce-addr",
     # Built without RTTI: retail vtable headers are {delta, 0} and every cRider-derived class shares cRider's +0x6D0
     # sub-vtable D_00459B90, which g++ 2.95 only does with -fno-rtti (func_00142A50; whole unit unchanged, 2026-11-08).
     "ai/": "-fno-rtti",  # EA compiled this folder as one unit

@@ -1036,7 +1036,7 @@ extern "C" void doTriggerAction(cCTAction* action, cRider* rider)
             rate = 1.0f;
         else
             rate = 1.0f / switchCam->BlendTime * (1.0f / 60.0f);
-        int mode;
+        eCamAlgoType mode;
         switch (switchCam->SwitchType) {
         case eCTSwitchHalfPipe: mode = CAMERA_ALGORITHM_CHASE_HALFPIPE; break;
         case eCTSwitchFirstPerson: mode = CAMERA_ALGORITHM_CHASE_FIRST_PERSON; break;
@@ -1078,7 +1078,7 @@ extern "C" void doTriggerAction(cCTAction* action, cRider* rider)
         case eCTSwitchRelativeRear:
         case eCTSwitchRelativeRearRight:
         case eCTSwitchRelativeRight:
-        case eCTSwitchRelativeFrontRight: mode = switchCam->SwitchType - 1; break;
+        case eCTSwitchRelativeFrontRight: mode = (eCamAlgoType)(switchCam->SwitchType - 1); break;
         case eCTSwitchARA1: mode = CAMERA_ALGORITHM_CHASE_ARA1; break;
         case eCTSwitchASS1: mode = CAMERA_ALGORITHM_CHASE_ASS1; break;
         case eCTSwitchABA1: mode = CAMERA_ALGORITHM_CHASE_ABA1; break;

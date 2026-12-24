@@ -201,7 +201,7 @@ void cScriptObjCamera::OnStartObjectUse(int playerID)
         cCamera* camera = SSXApp->Game->ViewMan->PlayerCamera[mViewIndex];
         camera->ScriptController->addCamera(this);
         if (camera->ScriptController->IsActive != 0) {
-            camera->setCurrentController(3);
+            camera->setCurrentController(CAMERA_CONTROLLER_SCRIPT);
         }
     }
 }
@@ -230,7 +230,7 @@ void cScriptObjCamera::OnEndObjectUse(int playerID)
         cCamera* camera = app->Game->ViewMan->PlayerCamera[mViewIndex];
         camera->ScriptController->removeCamera(this);
         if (camera->ScriptController->IsActive == 0) {
-            camera->setCurrentController(2);
+            camera->setCurrentController(CAMERA_CONTROLLER_CHASE);
             camera->ChaseController->switchCamera_Restart();
             camera->Controller->snapCurrent();
         }

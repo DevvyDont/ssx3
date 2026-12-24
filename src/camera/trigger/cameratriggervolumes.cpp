@@ -37,24 +37,6 @@ inline t3Vector operator-(const t3Vector& a)
     return t3Vector(-a.x, -a.y, -a.z);
 }
 
-struct t4VectorCtor : public t4Vector {
-    t4VectorCtor() {}
-    t4VectorCtor(const t3Vector& v, float aw)
-    {
-        x = v.x;
-        y = v.y;
-        z = v.z;
-        w = aw;
-    }
-    t4VectorCtor(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
-
 struct t4MatrixVU : public t4Matrix {
     t4MatrixVU() {}
     t4MatrixVU(const t4Matrix& s) { Mat4CopySetReorderVolatile(this, &s); }
@@ -606,12 +588,6 @@ void cCTBoundObjLine::limitPoint(t4Vector& point)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggervolumes", cCTBoundObjLine_worldPoint1);
 #ifdef SKIP_ASM
-struct sCtmV {
-    float x, y, z, w;
-    sCtmV() {}
-    sCtmV(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
 struct sCtmM {
     float m[4][4];
     sCtmM() {}
@@ -627,9 +603,6 @@ struct sCtmM {
 } __attribute__((aligned(16)));
 
 extern sCtmM t4mat_Identity_2 __asm__("t4mat_Identity");
-extern sCtmV t4vect_XAxis_2 __asm__("t4vect_XAxis");
-extern sCtmV t4vect_YAxis_2 __asm__("t4vect_YAxis");
-extern sCtmV t4vect_ZAxis_2 __asm__("t4vect_ZAxis");
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void ctmMulMtx(sCtmM* dst, const sCtmM* a, const sCtmM* b)
@@ -686,7 +659,7 @@ static inline void ctmMulMtx(sCtmM* dst, const sCtmM* a, const sCtmM* b)
 }
 
 // PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void ctmTransMtx(sCtmM* m, const sCtmV& v)
+static inline void ctmTransMtx(sCtmM* m, const t4Vector& v)
 {
 #if EE_INLINE_ASM
     __asm__ __volatile__(
@@ -714,7 +687,7 @@ static inline void ctmTransMtx(sCtmM* m, const sCtmV& v)
 }
 
 // PORT: PS2-only VU0 inline asm (scale the rows of m by v: dst.row[i] = m.row[i] * v[i]).
-static inline sCtmM ctmScaleMtx(const sCtmM* m, const sCtmV& v)
+static inline sCtmM ctmScaleMtx(const sCtmM* m, const t4Vector& v)
 {
 #if EE_INLINE_ASM
     sCtmM d;
@@ -765,10 +738,10 @@ static inline sCtmM ctmScaleMtx(const sCtmM* m, const sCtmV& v)
 }
 
 // PORT: PS2-only VU0 inline asm (out = m * v).
-static inline sCtmV ctmApplyMtx(const sCtmM* m, const sCtmV& v)
+static inline t4Vector ctmApplyMtx(const sCtmM* m, const t4Vector& v)
 {
 #if EE_INLINE_ASM
-    sCtmV out;
+    t4Vector out;
     __asm__(
         ".set noreorder\n"
         "lqc2         $vf8, %2\n"
@@ -787,7 +760,7 @@ static inline sCtmV ctmApplyMtx(const sCtmM* m, const sCtmV& v)
         : "memory");
     return out;
 #else
-    sCtmV out;
+    t4Vector out;
     out.x = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
     out.y = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
     out.z = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
@@ -796,7 +769,7 @@ static inline sCtmV ctmApplyMtx(const sCtmM* m, const sCtmV& v)
 #endif /* EE_INLINE_ASM */
 }
 
-static inline void ctmRotAxis(sCtmM* m, const sCtmV& axis, float angle)
+static inline void ctmRotAxis(sCtmM* m, const t4Vector& axis, float angle)
 {
     float s;
     float c;
@@ -842,16 +815,16 @@ static inline void ctmRotAxis(sCtmM* m, const sCtmV& axis, float angle)
  * @return the world-space point, returned by value
  */
 // World position of Point[0]: translate(Pos) * rotations(Pitch, Roll, Heading) * scale(Scale).
-sCtmV cCTBoundObjLine::worldPoint1()
+t4Vector cCTBoundObjLine::worldPoint1()
 {
     sCtmM transform(t4mat_Identity_2);
     float one = 1.0f;
-    ctmTransMtx(&transform, sCtmV(Pos.x, Pos.y, Pos.z, one));
-    ctmRotAxis(&transform, t4vect_XAxis_2, Pitch);
-    ctmRotAxis(&transform, t4vect_YAxis_2, Roll);
-    ctmRotAxis(&transform, t4vect_ZAxis_2, Heading);
-    transform = ctmScaleMtx(&transform, sCtmV(Scale.x, Scale.y, Scale.z, one));
-    return ctmApplyMtx(&transform, sCtmV(Point[0].x, Point[0].y, Point[0].z, one));
+    ctmTransMtx(&transform, t4Vector(Pos.x, Pos.y, Pos.z, one));
+    ctmRotAxis(&transform, t4vect_XAxis, Pitch);
+    ctmRotAxis(&transform, t4vect_YAxis, Roll);
+    ctmRotAxis(&transform, t4vect_ZAxis, Heading);
+    transform = ctmScaleMtx(&transform, t4Vector(Scale.x, Scale.y, Scale.z, one));
+    return ctmApplyMtx(&transform, t4Vector(Point[0].x, Point[0].y, Point[0].z, one));
 }
 #endif
 
@@ -871,16 +844,16 @@ INCLUDE_ASM("camera/trigger/cameratriggervolumes", cCTBoundObjLine_worldPoint2);
 // PORT: PS2-only VU0 inline asm (scale the rows of m by v: dst.row[i] = m.row[i] * v[i]).
 // PORT: PS2-only VU0 inline asm (out = m * v).
 // World position of Point[1]: translate(Pos) * rotations(Pitch, Roll, Heading) * scale(Scale).
-sCtmV cCTBoundObjLine::worldPoint2()
+t4Vector cCTBoundObjLine::worldPoint2()
 {
     sCtmM transform(t4mat_Identity_2);
     float one = 1.0f;
-    ctmTransMtx(&transform, sCtmV(Pos.x, Pos.y, Pos.z, one));
-    ctmRotAxis(&transform, t4vect_XAxis_2, Pitch);
-    ctmRotAxis(&transform, t4vect_YAxis_2, Roll);
-    ctmRotAxis(&transform, t4vect_ZAxis_2, Heading);
-    transform = ctmScaleMtx(&transform, sCtmV(Scale.x, Scale.y, Scale.z, one));
-    return ctmApplyMtx(&transform, sCtmV(Point[1].x, Point[1].y, Point[1].z, one));
+    ctmTransMtx(&transform, t4Vector(Pos.x, Pos.y, Pos.z, one));
+    ctmRotAxis(&transform, t4vect_XAxis, Pitch);
+    ctmRotAxis(&transform, t4vect_YAxis, Roll);
+    ctmRotAxis(&transform, t4vect_ZAxis, Heading);
+    transform = ctmScaleMtx(&transform, t4Vector(Scale.x, Scale.y, Scale.z, one));
+    return ctmApplyMtx(&transform, t4Vector(Point[1].x, Point[1].y, Point[1].z, one));
 }
 #endif
 
@@ -941,10 +914,10 @@ static inline t4MatrixVU ctmScaleMtx_0D20(const t4Matrix* m, const t4Vector& v)
 }
 
 // PORT: PS2-only VU0 inline asm (out = m * v).
-static inline t4VectorCtor ctmApplyMtx_0D20(const t4Matrix* m, const t4Vector& v)
+static inline t4Vector ctmApplyMtx_0D20(const t4Matrix* m, const t4Vector& v)
 {
 #if EE_INLINE_ASM
-    t4VectorCtor out;
+    t4Vector out;
     __asm__(
         ".set noreorder\n"
         "lqc2         $vf8, %2\n"
@@ -963,7 +936,7 @@ static inline t4VectorCtor ctmApplyMtx_0D20(const t4Matrix* m, const t4Vector& v
         : "memory");
     return out;
 #else
-    t4VectorCtor out;
+    t4Vector out;
     out.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
     out.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
     out.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
@@ -1020,16 +993,16 @@ static inline void ctmRotAxis_0D20(t4MatrixVU* m, const t4Vector& axis, float an
  * @return the world-space point, returned by value
  */
 // World position of Point[corner]: translate(Pos) * rotations(Pitch, Roll, Heading) * scale(Scale).
-t4VectorCtor cCTSpline::worldPoint(int corner)
+t4Vector cCTSpline::worldPoint(int corner)
 {
     t4MatrixVU xform(t4mat_Identity_0D20);
     float one = 1.0f;
-    xform.translate(t4VectorCtor(Pos.x, Pos.y, Pos.z, one));
+    xform.translate(t4Vector(Pos.x, Pos.y, Pos.z, one));
     ctmRotAxis_0D20(&xform, t4vect_XAxis, Pitch);
     ctmRotAxis_0D20(&xform, t4vect_YAxis, Roll);
     ctmRotAxis_0D20(&xform, t4vect_ZAxis, Heading);
-    xform = ctmScaleMtx_0D20(&xform, t4VectorCtor(Scale.x, Scale.y, Scale.z, one));
-    return ctmApplyMtx_0D20(&xform, t4VectorCtor(Point[corner], one));
+    xform = ctmScaleMtx_0D20(&xform, t4Vector(Scale.x, Scale.y, Scale.z, one));
+    return ctmApplyMtx_0D20(&xform, t4Vector(Point[corner], one));
 }
 #endif
 
