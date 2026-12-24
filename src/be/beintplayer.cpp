@@ -23,12 +23,6 @@ extern int cBELibrary_raceDB[];
 extern "C" void cBENewPlayerInterface_discard(cBENewPlayerInterface* self);
 extern "C" void cBENewPlayerInterface_defaultCtrl(cBENewPlayerInterface* self);
 
-struct cBENewPlayerInterfaceCtor {
-    char pad_0x00[8];
-    int bIsActive;          // 0x8 (cBEInterface's)
-    void* vtable;
-};
-
 //100%
 INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_cBENewPlayerInterface__FP25cBENewPlayerInterfaceCtor);
 #ifdef SKIP_ASM
@@ -46,15 +40,12 @@ cBENewPlayerInterface::cBENewPlayerInterface()
     defaultCtrl();
 }
 // getThis's view of the constructor (same symbol)
-cBENewPlayerInterfaceCtor* cBENewPlayerInterface_cBENewPlayerInterface(cBENewPlayerInterfaceCtor* self)
-    __asm__("cBENewPlayerInterface_cBENewPlayerInterface__FP25cBENewPlayerInterfaceCtor");
 #endif
 
 
 //99.24%
 INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getThis__Fv);
 #ifdef SKIP_ASM
-void* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 /**
  * Returns the player interface singleton, creating it on first use.
  *
@@ -1732,8 +1723,6 @@ void cBEStatInterface::submit()
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_discard);
 #ifdef SKIP_ASM
-struct sPlayerStatRow;
-
 /**
  * Reloads the working character stats cBEStatInterface_currentStat from the profiles (the reverse of submit).
  */

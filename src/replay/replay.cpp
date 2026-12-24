@@ -174,8 +174,6 @@ extern "C" void* cFloatRailNode_cFloatRailNode1_RO(void* self, int bucket, void*
     __asm__("cFloatRailNode_cFloatRailNode1");
 extern "C" void* cSpringRailNode_cSpringRailNode1_RO(void* self, int bucket, void* stream)
     __asm__("cSpringRailNode_cSpringRailNode1");
-extern "C" cDeadFadeNode* cDeadFadeNode_cDeadFadeNode1_RO(void* self, int bucket, void* stream)
-    __asm__("cDeadFadeNode_cDeadFadeNode1");
 
 /**
  * Recreates one recorded world object of the stream's next node type in a bucket.

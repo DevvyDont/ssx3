@@ -59,11 +59,6 @@ void cFERider::initBoneMap()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_queueLoadExtraTextures);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern void* cBoltFileIndexManager_instance;
 
 struct sBoneEntE7F0 {
@@ -222,11 +217,6 @@ void cFERider::purge()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_cancelAllFiles);
 #ifdef SKIP_ASM
-extern "C" int cBoltFileIndexManager_getModelPartFile(void* self, int a1, int a2);
-extern "C" void cBoltFileIndexManager_setModelPartFile(void* self, int bit, int a2, int val);
-extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
-
-
 /**
  * Cancels every file the front-end rider has queued for its items.
  *
@@ -977,8 +967,6 @@ void cFERider::loadTextures(cBECharProfileDB* list, int ignored, int keepLoaded)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_isDoneLoadingTextures);
 #ifdef SKIP_ASM
-extern "C" int cFEBoltFileManager_isFileLoaded(void* mgr, int bank, int i);
-extern "C" void* cFEBoltFileManager_getFileDataValue(void* mgr, int bank, int i);
 extern "C" void MEM_fill(void* dst, int c, int n);
 
 

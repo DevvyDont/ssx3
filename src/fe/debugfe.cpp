@@ -796,10 +796,6 @@ void cDebugLobbyScreen::showLobbyError(int errorCode)
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_runStateMachine);
 #ifdef SKIP_ASM
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem)
-    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
-
-
 /**
  * Advances the debug lobby screen's state machine, re-running it until the state (+0x4) stops changing.
  *
@@ -1710,8 +1706,6 @@ INCLUDE_ASM("fe/debugfe", cDebugFE_load);
 #ifdef SKIP_ASM
 extern "C" int* FILE_loadz(const char* name, int flags);
 extern "C" int* FILE_load(const char* name, int flags);
-extern "C" void* cDebugMenuScreen_cDebugMenuScreen(void* self);
-extern "C" void* cDebugLobbyScreen_cDebugLobbyScreen(cDebugLobbyScreen* self);
 
 
 /**
@@ -1862,8 +1856,6 @@ void cDebugFE::update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/debugfe", cDebugFE_render);
 #ifdef SKIP_ASM
-typedef int (*FnI_17FBF0)(void*);
-typedef void (*FnV_17FBF0)(void*);
 typedef void (*FnP_17FBF0)(void*, void*);
 typedef void (*FnView_17FBF0)(void*, int, int, float, float, float, float, float, float);
 

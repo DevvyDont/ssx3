@@ -11187,8 +11187,6 @@ t4Vector* cIrradiance::setVectors(t4Vector* dst, float fparg0, float fparg1, flo
 //100%
 INCLUDE_ASM("render/particle", cIrradiance_Clear);
 #ifdef SKIP_ASM
-extern "C" void cIrradiance_Clear(t4Vector* vecs);
-
 /**
  * Zeroes an irradiance set: all four components of its ten coefficient vectors.
  *
@@ -11242,8 +11240,6 @@ INCLUDE_ASM("render/particle", func_00389308);
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/particle", cIrradiance_addLightFromDirection);
 #ifdef SKIP_ASM
-extern "C" void cIrradiance_addLightFromDirection(void* self, const float* normal, void* dst);
-
 /**
  * Adds a light of colour @p dst arriving from direction @p normal to irradiance set @p self: calls func_00389308(self,
  * dst, 1.0, normal x, y, z).
@@ -11281,7 +11277,6 @@ extern "C" void addVec3InPlace(float* dst, float* src)
 //100%
 INCLUDE_ASM("render/particle", cIrradiance_addTinted);
 #ifdef SKIP_ASM
-extern "C" void cIrradiance_addTinted(t4Vector* dst, t4Vector* src, t4Vector* weights, float scale);
 /**
  * Adds a tinted copy of irradiance set @p src to @p dst: each of the ten vectors gains src * @p scale times the tint, x
  * by @p weights' y, y by its z, z by its w and w by its x (the tint is a, r, g, b).

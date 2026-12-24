@@ -58,9 +58,6 @@
 //100%
 INCLUDE_ASM("main/gamestate", cGFGateState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cGFGateState_runScript(cGFGateState* self, int a1);
 extern cGame* cGameState_mpGame;
 

@@ -186,7 +186,6 @@ struct cLoadIndicatorNew : cLoadIndicator {
 extern char str_load[];
 extern "C" void cSSXApp_parseCommandLine(cSSXApp* self, int argc, char** argv);
 extern "C" void* SHAPE_locate(const char* name, void* list);
-cPreStartScreen* cPreStartScreen_cPreStartScreen(void* p) __asm__("cPreStartScreen_cPreStartScreen__FPv");
 
 /**
  * Initialises the application: creates the core subsystems, parses the command line and queues the first
@@ -756,9 +755,6 @@ void cSSXApp::startGameLoad()
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_startFELoad);
 #ifdef SKIP_ASM
-extern "C" cRealFE* cRealFE_cRealFE(void* p);
-extern "C" cDebugFE* cDebugFE_cDebugFE(void* p);
-
 /**
  * Starts the front-end module: creates the real or the debug front end and queues it as the next module.
  *
@@ -793,7 +789,6 @@ void cSSXApp::startFELoad()
 INCLUDE_ASM("main/ssxapp", cSSXApp_initload);
 #ifdef SKIP_ASM
 extern "C" int FILESYS_addbigsync(const char* name, int a1, int a2, void* out);
-extern "C" void* cSSXScriptEngine_cSSXScriptEngine(void* self);
 
 
 
@@ -875,8 +870,6 @@ void cSSXApp::initload()
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_initLocale);
 #ifdef SKIP_ASM
-extern "C" void* cFELocale_cFELocale(void* self);
-
 struct sOptions_228A78 {
     unsigned int pad0 : 22;
     unsigned int language : 3;
@@ -2297,8 +2290,6 @@ void FrustumIntersector::AddAllInstancesCrossing(CellClipT* list, int count)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/ssxapp", FrustumIntersector_AddAllPatchesCrossing);
 #ifdef SKIP_ASM
-extern "C" void FrustumIntersector_crossingpatch(void* self, void* node, int frustum);
-
 /**
  * Frustum-tests the nodes of each listed source with FrustumIntersector_crossingpatch, then files the last pending one.
  *
@@ -2326,8 +2317,6 @@ void FrustumIntersector::AddAllPatchesCrossing(CellClipT* list, int count)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/ssxapp", FrustumIntersector_AddAllTypedCrossing);
 #ifdef SKIP_ASM
-extern "C" void FrustumIntersector_crossingfogvolume(void* self, cTypedSpaceNode* node, int arg);
-
 /**
  * Sorts the objects of each listed source: kSNT_FogVol (7) is frustum-tested (FrustumIntersector_crossingfogvolume),
  * kSNT_Halo (8) goes straight into lighthalosinside (count numlighthalosinside).
@@ -2998,12 +2987,6 @@ struct sViewMan_22B008 {
     tRect rects[2];             // 0x18
 };
 
-
-struct sVEView_22B008 {
-    short delta;
-    short index;
-    void (*fn)(void*, float, float, float, float, int);
-};
 
 struct sWorld_22B008 {
 #ifdef HOST

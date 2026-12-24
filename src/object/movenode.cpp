@@ -479,8 +479,6 @@ void cMoveNode::addAvaSpline()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addSpline1);
 #ifdef SKIP_ASM
-extern "C" void* cSplineModifier_cSplineModifier1(void* mem, void* desc);
-
 /**
  * Gives the node a spline path: builds a cSplineModifier from the spline data and attaches it.
  *
@@ -498,8 +496,6 @@ void cMoveNode::addSpline1(tAddSplineData* desc)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addSpline);
 #ifdef SKIP_ASM
-extern "C" void* cMultiSplineModifier_cMultiSplineModifier(void* mem, const void* desc, void* owner);
-
 /**
  * Makes a new spline-path modifier ("MultiSplineModifier") the node's root transform.
  *
@@ -543,8 +539,6 @@ void cMoveNode::addTexFlip(void* desc)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addBoost);
 #ifdef SKIP_ASM
-extern "C" void* cBoostModifier_cBoostModifier(void* mem, void* desc, void* owner);
-
 /**
  * Adds a boost modifier built from a placement record: a new "BoostModifier" (cBoostModifier_cBoostModifier, with the node's
  * instance) as the node's physics modifier.
@@ -560,8 +554,6 @@ void cMoveNode::addBoost(tAddBoostData* desc)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addParticle);
 #ifdef SKIP_ASM
-extern "C" void* cParticleModifier_cParticleModifier(void* mem, void* desc, void* owner);
-
 /**
  * Adds a particle-emitter effect ("ParticleModifier") to the node.
  *
@@ -1104,7 +1096,6 @@ void cMoveNode::renderModel(const t4Matrix* tex, int flags)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_setupOverlapSystem);
 #ifdef SKIP_ASM
-struct tModifierBlock;
 // PORT: these take the box / radius as a second argument; the symbols are mangled with one parameter.
 
 
@@ -1140,7 +1131,6 @@ INCLUDE_ASM("object/movenode", cMoveNode_restoreOverlapSystem);
 #ifdef SKIP_ASM
 #include "common.h"
 #include "replay/bxreplayframe.h"
-struct tModifierBlock;
 
 
 extern "C" void nash_Nash_movenode_67E0(void* mgr, int a, void* obj, tBoundBox* box, tBoundBox* old) __asm__("nash_Nash_movenode");

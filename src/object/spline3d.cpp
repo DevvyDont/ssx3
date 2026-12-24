@@ -126,12 +126,6 @@ struct t4VectorXYZW : t4Vector {
     t4VectorXYZW(const float& a, const float& b, const float& c, const float& d) { x = a; y = b; z = c; w = d; }
 };
 
-struct sVEnt_5638 {
-    short delta;
-    short index;
-    int (*fn)(void*, const t4Vector&, const t4Vector&, const t4Matrix&);
-};
-
 /**
  * Returns whether a spline segment's bounding box is not culled by the graphics manager's box test.
  *

@@ -386,7 +386,6 @@ extern "C" void* func_003A3F08(void* self, ...)
 //100%
 INCLUDE_ASM("ui/uivector", __sti__all_in_one_ui_cpp);
 #ifdef SKIP_ASM
-void* cUISoundInterface_cUISoundInterface(void* self) __asm__("cUISoundInterface_cUISoundInterface__FPv");
 #if RETAIL_VTABLES
 extern void* gUISoundNull;
 #else
@@ -1675,8 +1674,6 @@ void* cUIGroup::cUIGroup1()
 //100%
 INCLUDE_ASM("ui/uivector", cUIGroup_cUIGroup);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing_self(void* self) __asm__("cUIThing_cUIThing");
-
 /**
  * Constructs a UI group: the cUIThing constructor (cUIThing_cUIThing; the screen and parent pass through in $a1 / $a2),
  * cUIGroup_vtbl and its child list at +0x74 (cList::cList).

@@ -3639,21 +3639,6 @@ extern "C" void GetSSXGameEventFrame(void* pPlayer, tSSXFrameGameEvent* out)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject_cScriptDatabaseObject);
 #ifdef SKIP_ASM
-struct sScrSlot_CDD0 {
-    int a;  // 0x0
-    int b;  // 0x4
-    int c;  // 0x8
-    int d;  // 0xC
-    int e;  // 0x10
-};
-
-struct sScrEngine_CDD0 {
-    int vars[20];               // 0x0
-    sScrSlot_CDD0 slots[30];    // 0x50
-    void* vtbl;                 // 0x2A8
-};
-
-
 /**
  * Constructs the script database and makes it the current one (cScriptDatabaseObject::mpDatabaseObject): no objects,
  * and every entity record empty (no entity, object or player, relation none, not reserved).
@@ -3883,8 +3868,6 @@ bool cScriptDatabaseObject::IsEntityInUseByPlayer(int i, int val)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject_GetDatabaseObject);
 #ifdef SKIP_ASM
-extern "C" cScriptDatabaseObject* cScriptDatabaseObject_GetDatabaseObject();
-
 /**
  * Returns the current script database object, cScriptDatabaseObject::mpDatabaseObject (set by its constructor
  * cScriptDatabaseObject_cScriptDatabaseObject).

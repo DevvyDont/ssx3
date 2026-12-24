@@ -251,7 +251,6 @@ void* cBESaveInterface::generateSaveProfile(int idx)
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getSaveProfileSize);
 #ifdef SKIP_ASM
-extern "C" int cBESaveInterface_getSaveProfileSize();
 /**
  * Returns the size of a profile's memory-card save block.
  *

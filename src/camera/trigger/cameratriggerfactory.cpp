@@ -1944,8 +1944,6 @@ static inline float Atan2_1744B0(float y, float x)
     return a;
 }
 
-extern "C" void cTriggerAlgorithm_snap(void* self, int id);
-
 /**
  * Snaps a bounded trigger camera into place for the rider @p subjectId names: the trigger camera snap, then the bound object
  * limit.
@@ -3898,10 +3896,6 @@ void cSUPERPIPEChaseAlgorithm::update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-extern "C" t4Vector cSUPERPIPEChaseAlgorithm_getIdealPosition(void* self);
-extern "C" t4Vector cSUPERPIPEChaseAlgorithm_getIdealTargetPos(void* self);
-
-
 /**
  * Snaps the SUPERPIPE chase camera when @p id is the followed rider's subject id.
  *

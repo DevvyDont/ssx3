@@ -116,8 +116,6 @@ void cCameraController::clearAlgorithms()
 //100%
 INCLUDE_ASM("camera/cameracontroller", cManualCameraController_cManualCameraController);
 #ifdef SKIP_ASM
-extern "C" void* cManualCameraAlgorithm_cManualCameraAlgorithm(void* self);
-extern "C" void* cEditorCameraAlgorithm_cEditorCameraAlgorithm(void* self);
 extern "C" void cManualCameraController_setCurrentAlgorithmType(cManualCameraController* self, int msg);
 
 /**

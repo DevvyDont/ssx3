@@ -605,8 +605,6 @@ static inline void post_A1D0(LobbyMan* self, online_Event* msg)
 }
 
 
-struct sVEntryA1D0 { short delta; short index; int (*fn)(void*); };
-
 /**
  * Handles the lobby's game-start message: stores the session's players and addresses and sets up the race.
  *
@@ -996,7 +994,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" void LobbyApi_update(void* p);
 extern "C" void LobbyApi_connect(void* p, int a, int timeout, void* cb, void* user);
 extern "C" void LobbyMan_LobbyFunctor_onlobbyconnect_invoke(void* self, void* a1, int a2);
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
 extern "C" void BuddyMan_disconnect(BuddyMan* self);
 extern "C" void LobbyMan_cancelQuickMatch(LobbyMan* self);
 extern "C" void BuddyMan_update(BuddyMan* p);
@@ -4225,7 +4222,6 @@ void BuddyMan::deleteMessages()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_addMessageSendersToRoster);
 #ifdef SKIP_ASM
-extern "C" void BuddyMan_addMessageSendersToRoster();
 extern "C" int BuddyMan_getNumMessages(BuddyMan* self);
 extern "C" void* BuddyMan_getMessage(BuddyMan* self, unsigned int i);
 extern "C" int BuddyMan_findRosterEntry(BuddyMan* self, int a1);
@@ -6384,8 +6380,6 @@ void cGameConnMan::shutdown(int reason)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cGameConnMan_update);
 #ifdef SKIP_ASM
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
-    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 extern "C" void cSetupMan_createInstance(int a1, int a2, int a3);
 extern "C" void cSetupMan_update(cSetupMan* self);
 // PORT: cSetupMan_sendRank is defined with one parameter; this caller passes a second in $a1.
@@ -8771,8 +8765,6 @@ bool cUsbKeyboard::readKey(int ch, int* firstOut, int* secondOut)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cVoipMan_createInstance);
 #ifdef SKIP_ASM
-void* cVoipMan_cVoipMan(void* self) __asm__("cVoipMan_cVoipMan__FPv");
-
 /**
  * Creates the voice-chat manager singleton VoipMan.
  *

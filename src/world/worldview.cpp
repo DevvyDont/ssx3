@@ -1781,8 +1781,6 @@ INCLUDE_ASM("world/worldview", cPS2ChunkResolve_patchSubMeshChain);
 extern char D_2270[];
 extern char D_22C8[];
 
-// PORT: cPS2ChunkResolve_fixupMesh declares this symbol as returning void; bound by asm label.
-extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* self, char* obj, char* ctx, int index) __asm__("cPS2ChunkResolve_patchSubMeshChain");
 /**
  * Patches one sub-mesh's DMA chain in place so it can be sent to VU1.
  *

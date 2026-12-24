@@ -906,7 +906,6 @@ int cRiderAnimBase::isCurrentAnimEndFlag(int i) const
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_playInto);
 #ifdef SKIP_ASM
 struct cAnimSequence;
-extern "C" void cRiderAnimBase_play(void* self, int anim, bool flags, float blend);
 
 /**
  * Replaces sequence @p node with AI anim @p anim, carrying the old sequence's blend weight and fade over.

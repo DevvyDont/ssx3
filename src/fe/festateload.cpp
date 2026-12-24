@@ -110,8 +110,6 @@ void cFEStateEventSelect::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onWidgetEvent);
 #ifdef SKIP_ASM
-struct cUIScreen;
-
 static inline int IsQuick1867A8() { return cFEStateNet::fePath == 1; }
 
 static inline void PlayIntro1867A8(void* vself)

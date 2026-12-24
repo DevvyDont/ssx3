@@ -27,41 +27,6 @@
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_getGM);
 #ifdef SKIP_ASM
-struct sGMMode_4 {
-    void** vt;
-    sGMMode_4(void** v) { vt = v; }
-};
-
-struct sGMMode_8 {
-    void** vt;
-    char pad[0x4];
-    sGMMode_8(void** v) { vt = v; }
-};
-
-struct sGMMode_C {
-    void** vt;
-    char pad[0x8];
-    sGMMode_C(void** v) { vt = v; }
-};
-
-struct sGMMode_2C {
-    void** vt;
-    char pad[0x28];
-    sGMMode_2C(void** v) { vt = v; }
-};
-
-struct sGMMode_7C {
-    void** vt;
-    char pad[0x78];
-    sGMMode_7C(void** v) { vt = v; }
-};
-
-struct sGMMode_D0 {
-    void** vt;
-    char pad[0xCC];
-    sGMMode_D0(void** v) { vt = v; }
-};
-
 /**
  * Returns the game-mode manager, creating it and its game-mode handlers on first use.
  *

@@ -122,8 +122,6 @@ void cRiderAnim__cRiderAnim(void* vself, int flags)
 //100%
 INCLUDE_ASM("ai/all_in_one_ai_end", cRiderAnim_cRiderAnim);
 #ifdef SKIP_ASM
-extern "C" void* cRiderAnimBase_cRiderAnimBase(void* self);
-
 /**
  * Constructs a cRiderAnim: cRiderAnimBase_cRiderAnimBase, then +0x60 and +0x64 cleared and the cRiderAnim vtable at
  * +0x58.

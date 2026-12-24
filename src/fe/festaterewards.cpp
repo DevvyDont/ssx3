@@ -769,7 +769,6 @@ void cFEStateRewardGalleryBase::showReward(int rIndex)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_showBuyPopup);
 #ifdef SKIP_ASM
-extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
 void cBuyPopupInfo_initBuyReward_view(void* self, int type, const char* name, int cost,
                                       int money) __asm__("cBuyPopupInfo_initBuyReward");
 

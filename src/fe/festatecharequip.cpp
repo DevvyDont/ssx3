@@ -12,12 +12,6 @@
 //100%
 INCLUDE_ASM("fe/festatecharequip", cFE_cFE);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-extern "C" void* cFadeScreen_cFadeScreen(void* self);
-extern "C" void* cSimpleCamera_cSimpleCamera(void* self);
-extern "C" void* __15cFERiderManager(void* self);
-extern "C" void* __18cFEBoltFileManager(void* self);
-
 // Constructors bound to their unmangled symbols (g++ 2.95 ctors return this).
 class cFEObjK1956F8_1 {
 public:

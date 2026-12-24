@@ -1293,7 +1293,6 @@ struct sApp {
     cGameModeMan* GameModeMan;  // 0xC0 cSSXApp::GameModeMan (main/ssxapp.h)
 };
 extern sApp* SSXApp_UR __asm__("SSXApp");
-extern "C" short cComputer_updateRiderPathDifficulty(void* self, int level, int mode);
 
 static inline int ValidOr_UR(int v, int invalid, int def)
 {
@@ -1419,9 +1418,6 @@ void cComputer::initRiderDifficulty()
 //100%
 INCLUDE_ASM("ai/computer", cComputer_chooseGrabMain);
 #ifdef SKIP_ASM
-extern "C" int cComputer_shouldRiderUber(void* self);
-extern "C" int cComputer_shouldRiderTweak(void* self);
-extern "C" int cComputer_shouldRiderGrab(void* self);
 extern "C" int cComputer_chooseRandomUberGrab(cComputer* self, float t);
 extern "C" int cComputer_chooseRandomTweakGrab(cComputer* self, float t);
 extern "C" int cComputer_chooseRandomGrab(cComputer* self, float t);

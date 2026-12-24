@@ -496,7 +496,6 @@ INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" tBEUber* cBEBAGTInterface_getUberVariants(void* iface, int rider, int a, int* out);
-extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* mem, void* owner, void* state, int a3);
 
 
 // A tARGB built from its four components (A, R, G, B), as setColour takes it.

@@ -406,7 +406,6 @@ void cUIStateStack::purgeNormalStates()
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_destroyStates);
 #ifdef SKIP_ASM
 struct cList;
-struct cListNode;
 
 static inline void cUIStateStack_destroyStates_purge(cList* list)
 {
@@ -439,8 +438,6 @@ void cUIStateStack::destroyStates()
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_findState);
 #ifdef SKIP_ASM
-struct cListNode;
-
 /**
  * Finds a state by its hash name, searching the state stack and then the explicit-state list (+0x1C).
  *
@@ -475,7 +472,6 @@ void* cUIStateStack::findState(unsigned int id)
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_getCurrentState);
 #ifdef SKIP_ASM
 struct cList;
-struct cListNode;
 
 /**
  * Returns the current state: the first state on the stack whose enabled bit (bit 5 of mAttrState) is set.

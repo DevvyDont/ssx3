@@ -208,7 +208,6 @@ unsigned short cUIScreen::getFrameByLabel(unsigned int label)
 INCLUDE_ASM("ui/uiscreen", cUIScreen_getPrimaryThread);
 #ifdef SKIP_ASM
 struct cList;
-struct cListNode;
 
 /**
  * Returns the screen's primary animation thread: the first one in mThreads with mIsPrimary (bit 25 of its word
@@ -706,7 +705,6 @@ extern "C" void* cList_cList(void* self);
 extern "C" void* __9tAttrMenu(void* self);
 extern "C" void* __9tAttrPair(void* self);
 extern "C" void* cUIListBox_cUIListBox(void* mem, void* screen, int a2);
-extern "C" void* cUIText_cUIText(void* mem, void* screen, int a2);
 extern "C" void* cUITextScroll_cUITextScroll(void* mem, void* screen, int a2);
 extern "C" void* cUIVector_cUIVector(void* mem, void* screen, int a2);
 
@@ -1639,8 +1637,6 @@ void cUIState::onInputAlways(cUIInput*)
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIState_onUpdate);
 #ifdef SKIP_ASM
-struct cListNode;
-
 /**
  * Base per-frame update of a UI state: routes controller input to the state and its screens.
  *
@@ -1821,8 +1817,6 @@ void cUIState::showScreens()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uiscreen", cUIState_updateScreens);
 #ifdef SKIP_ASM
-struct cListNode;
-
 /**
  * Updates every screen of the UI state with cUIScreen_update(), in list order.
  */

@@ -559,12 +559,6 @@ INCLUDE_ASM("fe/festateloadhint", cGameLoadState_widgetCreateMultiP);
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
 extern "C" int cBENewRaceInterface_getLocationName1(void* iface);
 
-struct sVEntry_246278 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 static inline unsigned short* Loc_246278(char* key)
 {
     return SSXApp->FELocale->getStringByHash(GetHashValue32(key));
@@ -661,12 +655,6 @@ struct sOptTriple_2464E8 {
     int HeadStartSecs;
 };
 extern sOptTriple_2464E8 cBERules_mRules[];
-
-struct sVEnt_2464E8 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 
 static inline unsigned short* Loc_2464E8(char* key)
 {
@@ -1161,8 +1149,6 @@ struct cUIText;
 extern char str_pct_02_0f_pct_02_0f_d[] __attribute__((aligned(8)));
 
 static inline int wHash_7AB0(cUIThing* w) { return w->mHashName; }
-
-struct sVEnt_7AB0 { short delta; short index; void* (*fn)(void*, int); };
 
 /**
  * Fills one widget of the single-player loading screen with the human rider's stats, chosen by widget name.

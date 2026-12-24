@@ -3053,14 +3053,6 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetDeviceDisplayString);
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void cMCOverlayManager_getDeviceNumberString(cMCOverlayManager* self, void* dst, int n);
 
-struct sLocVEntry_241710 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
-
-
 static inline unsigned short* Loc_241710(char* key)
 {
     cFELocale* loc = SSXApp->FELocale;
@@ -3369,12 +3361,6 @@ void cMCOverlayManager::getDeviceNumberString(void* dst, int n)
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetMessage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-
-struct sVEntry_00241E18 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 
 static inline unsigned short* Loc_00241E18(char* key)
 {

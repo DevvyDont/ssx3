@@ -324,8 +324,6 @@ void cFEMemCard::callbackFileCorrupt()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackSaveFileCorrupt);
 #ifdef SKIP_ASM
-extern "C" void cFEMemCard_callbackSaveFileCorrupt(void);
-
 /**
  * Reports a corrupt save file before saving (popup 13), with button 1 as the default.
  *
@@ -901,11 +899,6 @@ void cFEMemCard::callbackFileChecked()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_getPopup);
 #ifdef SKIP_ASM
-extern "C" void* cFEPopupConfirm_cFEPopupConfirm_8530(void* self, void* engine, void* owner, unsigned short* text,
-    int yesOnly, int noButtons, int layerOffset, int passUpdate, int snowFlake)
-    __asm__("cFEPopupConfirm_cFEPopupConfirm");
-
-
 /**
  * Opens the memory-card screen's confirmation popup, or re-initialises the one already open.
  *

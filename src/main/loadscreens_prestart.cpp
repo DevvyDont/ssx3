@@ -478,7 +478,6 @@ cStartScreen::cStartScreen(int screenType)
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_load);
 #ifdef SKIP_ASM
 // malloc-like allocation (gcc treats operator new results as unaliased)
-extern "C" void* cFEStateMemCard_cFEStateMemCard1(void* p, void* ui);
 extern "C" void* cUIState_cUIState(void* self, void* engine);
 
 

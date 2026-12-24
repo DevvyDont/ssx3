@@ -31,8 +31,6 @@ struct sGateEntry_3DE0 {
     unsigned short id;      // 0x6
 };
 
-struct sUIVtP_3DE0 { short delta; short index; void (*fn)(void*, void*); };
-
 static inline int lookup_3DE0(char* self, char* name)
 {
     char* mgr = *(char**)(self + 0x10);

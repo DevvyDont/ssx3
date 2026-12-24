@@ -412,9 +412,6 @@ static inline void insert_CF48(char* w, void* item, const tBoundBox* box)
     ((nash_Octant*)findRoot_CF48(w, c.x, c.y, c.z))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
 }
 
-// PORT: the unit declares cCameraTriggerMan_setTriggers as returning void*; it returns nothing.
-extern "C" void cCameraTriggerMan_setTriggers_impl(void* vself, int mask) __asm__("cCameraTriggerMan_setTriggers");
-
 /**
  * Activates the camera triggers that belong to a game mode and deactivates the rest.
  *
@@ -444,8 +441,6 @@ void cCameraTriggerMan::setTriggers(int mask)
     }
 }
 #endif
-
-extern "C" void cCameraTriggerMan_setTriggers(void* self, int type);
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_setInGameTriggers__FPv);

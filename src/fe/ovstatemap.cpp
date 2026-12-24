@@ -104,9 +104,6 @@ void cOVState::MAP_onWidgetCreate()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onGainTransition);
 #ifdef SKIP_ASM
-// cUILocaleInterface_vtbl slot 4 (getStringByHash).
-typedef sVEntry<unsigned short*(void*, unsigned int)> tLocaleGetStringSlot;
-
 extern "C" int* cBENewRaceInterface_getLocation(void*);
 extern "C" void cOVState_MAP_showIndicators(cOVState_MAP* self);
 extern char kMAPCOLOR_REGULAR_view[] __asm__("kMAPCOLOR_REGULAR");
@@ -404,9 +401,6 @@ void cOVState_MAP::setupMapPic()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupPopup);
 #ifdef SKIP_ASM
-// cUILocaleInterface_vtbl slot 4 (getStringByHash).
-typedef sVEntry<unsigned short*(void*, unsigned int)> tLocaleGetStringSlot;
-
 struct cUIText;
 
 /**

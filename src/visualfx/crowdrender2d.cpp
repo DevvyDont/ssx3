@@ -57,12 +57,6 @@ struct sCrowdAnimDef_B6D0 {
     SHAPE* shapes[16];      // 0x58
     int handles[16];        // 0x98
 };
-struct sVEnt_B6D0 {
-    short delta;
-    short index;
-    void* fn;
-};
-typedef int (*tRegister_B6D0)(void*, SHAPE*, char*, int, int, int);
 
 extern sCrowdAnimDef_B6D0 cCrowdRender2D_mAnimTable_B6D0[] __asm__("cCrowdRender2D_mAnimTable");
 extern "C" int FILE_load(const char* name, int flags);

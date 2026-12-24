@@ -488,10 +488,6 @@ void cFEStateProfileLoad::displayOff()
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_updateDone);
 #ifdef SKIP_ASM
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
-    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
-
-
 /**
  * Leaves the profile load screen once its card work is done, going where +0x27C says.
  *
@@ -590,7 +586,6 @@ void cFEStateProfileLoad::startSave()
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cKeyboardPopup_cKeyboardPopup(void* mem, void* engine, void* owner, int a3, int a4);
 extern "C" void cMCOverlayManager_SetAction(void* mp, int a1);
 
 static inline unsigned short* GetText_K18FD90(char* key)

@@ -10,7 +10,6 @@
 #include "bx/memory.h"
 #include "worldpainter/worldpaintermanquery.h"
 
-extern "C" tWorldPainterQuery* cWorldPainterQuery_cWorldPainterQuery(void* self, tWorldPainterRegionType type);
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for getQuery's new-expression.
 #endif /* !RETAIL_VTABLES */

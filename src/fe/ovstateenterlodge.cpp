@@ -475,12 +475,6 @@ extern "C" void strcpy1(void* str, const unsigned short* src);
 extern "C" void sprintf1_1F7958(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern char str_pct_S_Jam[];
 
-struct sVEntry_1F7958 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 static inline unsigned short* Loc1F7958(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;

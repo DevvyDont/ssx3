@@ -340,7 +340,6 @@ cBEBoltInterface* cBEBoltInterface::getThis()
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getCharacterID);
 #ifdef SKIP_ASM
-extern "C" signed char cBEBoltInterface_getCharacterID(int rider);
 /**
  * Returns a race rider's character ID (cBELibrary_getCharacterID()).
  *
@@ -357,7 +356,6 @@ signed char cBEBoltInterface::getCharacterID(int rider)
 // callee sits at a different .text offset in our object than in the target
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getProfileIndex);
 #ifdef SKIP_ASM
-extern "C" int cBEBoltInterface_getProfileIndex(int rider);
 /**
  * Returns a race rider's profile index (cBELibrary_getProfileIndex()).
  *

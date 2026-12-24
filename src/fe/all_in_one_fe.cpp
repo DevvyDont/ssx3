@@ -72,7 +72,6 @@ cOVState::cOVState() : cUIState(0)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_cOVState);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState_ov(cUIState* state, cUIEngine* engine) __asm__("cUIState_cUIState");
 extern unsigned short str_sp_b[];
 
 /**
@@ -1742,7 +1741,6 @@ struct Tab_ED48 { Ent_ED48 e[9]; } __attribute__((aligned(4)));
 struct Str_ED48 { char c[2]; };
 extern Tab_ED48 D_0046ED40;
 extern Str_ED48 str_star_c[];
-extern "C" void cFont_text(void*, float, float, char*);
 
 // Inline copy of cOVStateHUD1P_renderGlow's body (the original helper was inlined here): colour/position/size by pointer, copied
 // locally.
@@ -1938,7 +1936,6 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderFinishMessage);
 #ifdef SKIP_ASM
 extern int cGameModeMan_uiFinalScores[];
-extern "C" void cFont_centertext(void*, float, float, char*);
 
 /**
  * Draws the finish banner ("fini") with the rider's final time or score under it, or the "timeup" banner when @p flag
@@ -3082,8 +3079,6 @@ cOVTemplate_PauseMenu::cOVTemplate_PauseMenu() : cOVState(0, kOVSTATE_NULL)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_PauseMenu_cOVTemplate_PauseMenu);
 #ifdef SKIP_ASM
-extern void *cUIState_cUIState_1558(void*) __asm__("cUIState_cUIState");
-
 /**
  * Constructs a cOVTemplate_PauseMenu for engine @p engine and overlay id @p overlayId; installs cOVTemplate_PauseMenu_vtbl and
  * clears the word at 0xC4.

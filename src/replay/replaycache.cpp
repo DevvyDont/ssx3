@@ -2560,7 +2560,6 @@ cScriptPlayerChannelBlock::~cScriptPlayerChannelBlock()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelBlock_Play);
 #ifdef SKIP_ASM
-extern "C" void* cScriptHeap_AllocMem(void* heap, int size);
 extern "C" void cScriptPlayerChannelBlock_LoadNextScriptKey(cScriptPlayerChannelBlock* self);
 
 /**
@@ -3796,8 +3795,6 @@ int cScriptPlayerEntity::GetNumVariations()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerEntity_GetNumVariations1);
 #ifdef SKIP_ASM
-extern "C" int cScriptPlayerEntity_GetNumVariations1_impl(tInSeqScriptEntityBlockHeader* blockHeader)
-    __asm__("cScriptPlayerEntity_GetNumVariations1");
 /**
  * Returns the variation count (+0x4) of an entity script data block (tInSeqScriptEntityBlockHeader).
  *
@@ -4402,8 +4399,6 @@ void* cScriptPlayerMain::GetHeader(tInSeqScriptHeader* scriptHeader)
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_GetProjectID);
 #ifdef SKIP_ASM
-extern "C" int cScriptPlayerMain_GetProjectID_impl(tInSeqScriptHeader* scriptHeader)
-    __asm__("cScriptPlayerMain_GetProjectID");
 /**
  * Returns the projectID (+0x4) of InSeq script data (tInSeqScriptHeader).
  *
@@ -4417,8 +4412,6 @@ int cScriptPlayerMain::GetProjectID_impl(tInSeqScriptHeader* scriptHeader) {
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_GetDataSize);
 #ifdef SKIP_ASM
-extern "C" int cScriptPlayerMain_GetDataSize_impl(tInSeqScriptHeader* scriptHeader)
-    __asm__("cScriptPlayerMain_GetDataSize");
 /**
  * Returns the size (+0x8) of InSeq script data (tInSeqScriptHeader).
  *
@@ -4432,8 +4425,6 @@ int cScriptPlayerMain::GetDataSize_impl(tInSeqScriptHeader* scriptHeader) {
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_GetNumEntities);
 #ifdef SKIP_ASM
-extern "C" unsigned char cScriptPlayerMain_GetNumEntities_impl(tInSeqScriptHeader* scriptHeader)
-    __asm__("cScriptPlayerMain_GetNumEntities");
 /**
  * Returns the entity count (numEntities, byte +0x1) of InSeq script data (tInSeqScriptHeader).
  *

@@ -76,8 +76,6 @@ void cReplayFramePtr::setBlock(char* data, int size)
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_purgeBlock);
 #ifdef SKIP_ASM
-extern "C" void cReplayFramePtr_purgeBlock(cReplayFramePtr* self);
-
 /**
  * Frees the frame's data block, when it has one, and resets the block and its cursors to empty (size 0).
  */
@@ -418,7 +416,6 @@ void cReplayFramePtr::putFrameBlock()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_getFrameBlock__Fv);
 #ifdef SKIP_ASM
-void cReplayFramePtr_getFrameBlock() __asm__("cReplayFramePtr_getFrameBlock__Fv");
 /**
  * Does nothing and returns nothing, despite the name: the body is empty.
  */
@@ -593,7 +590,6 @@ cReplay::~cReplay()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_init);
 #ifdef SKIP_ASM
-extern "C" void cReplayFramePtr_initBlock(cReplayFramePtr* self, unsigned int size);
 extern "C" void cReplay_reset(cReplay* self);
 
 /**

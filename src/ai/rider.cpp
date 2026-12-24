@@ -102,7 +102,6 @@ typedef int cQuad128 __attribute__((mode(TI)));
 //100%
 INCLUDE_ASM("ai/rider", cRider_cRider);
 #ifdef SKIP_ASM
-cPlayerShadow* cPlayerShadow_cPlayerShadow(void* self) __asm__("cPlayerShadow_cPlayerShadow__FPv");
 // PORT: cSSXAudio_RiderCreated is declared (void*) but takes (mgr, rider).
 void cSSXAudio_RiderCreated_impl(void* mgr, void* rider) __asm__("cSSXAudio_RiderCreated__FPv");
 // PORT: memset-like; called as void here.
@@ -314,8 +313,6 @@ void cRider::addFocusBox()
     SSXApp->Game->AI->FocusMan->addbox(box);
 }
 #endif
-
-extern "C" void* __12cRiderMetrix(void* mem);
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_addRiderMetrix__FP6cRider);
@@ -1399,8 +1396,6 @@ void cRider::putAtDropOffBC()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_putAtStartpoint);
 #ifdef SKIP_ASM
-extern "C" void cRider_putAt(void* self, t4Vector* a, t4Vector* b, float t, int n);
-
 /**
  * Puts the rider on the ground at a path start point, facing the point's direction.
  *
@@ -5306,10 +5301,6 @@ void cRider::OnStartObjectUse(int playerID)
 //100%
 INCLUDE_ASM("ai/rider", cRider_OnEndObjectUse);
 #ifdef SKIP_ASM
-extern "C" void cRider_initAlways(void* self);
-
-
-
 static inline tBEProfileBolt* lookup_123B48(cBECharProfileDB* d, int i)
 {
     short k = d->mpBoltsMap[i];

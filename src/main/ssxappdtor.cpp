@@ -2857,31 +2857,9 @@ void cFEStateProgressive::onCreateScreen()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cFEStateProgressive_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc bound as a placement operator new (gcc then treats the result as unaliased)
-extern "C" void cUIState_cUIState(void* self, void* owner);
-extern "C" void cUIStateStack_push(void* list, void* item);
-
-struct sUIObj_2452D8 {
-    int f0;
-    int f4;
-    void** vt;
-    char pad[0x3C];
-    char flag48;
-    char pad49[7];
-};
-
 static inline int isHash_2452D8(int id, char* s)
 {
     return id == GetHashValue32(s);
-}
-
-static inline sUIObj_2452D8* newUIObj_2452D8(void* owner, char flag)
-{
-    sUIObj_2452D8* o = new ("cFEStateProgressiveVerifyPS2", 0, 0) sUIObj_2452D8;
-    cUIState_cUIState(o, *(void**)((char*)owner + 0x10));
-    o->vt = cUIStateDisplayModePopup_vtbl;
-    o->flag48 = flag;
-    return o;
 }
 
 /**

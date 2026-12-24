@@ -31,8 +31,6 @@
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticle_setupMultiParticle);
 #ifdef SKIP_ASM
-extern "C" cStaticEmitter* cStaticEmitter_cStaticEmitter(void* p);
-
 // PORT: array new bound to the tagged allocator
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 

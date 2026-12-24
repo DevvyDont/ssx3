@@ -967,8 +967,6 @@ int cPS2ScratchPad::claimBuffer(unsigned int addr, int size, int flags)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/lightman", cPS2ScratchPad_claimAndLoadBuffer);
 #ifdef SKIP_ASM
-extern "C" int cPS2ScratchPad_claimBuffer(void* self, unsigned int addr, int size, int flags);
-
 /**
  * Claims the ring's next scratchpad buffer (cPS2ScratchPad_claimBuffer) and fills it from @p addr by toSPR DMA.
  *

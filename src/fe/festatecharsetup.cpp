@@ -156,9 +156,6 @@ int cFEStateCharSetup::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned 
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateOptions_cFEStateOptions1(void* self, void* engine, int reset);
-
-
 /**
  * Handles the character setup screen's widget events: next state, previous state, or the options screen.
  *

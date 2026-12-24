@@ -762,10 +762,6 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onNetEvent);
 // PORT: several callees are declared with other parameter types elsewhere; bind local views by asm label
 extern "C" int cUIListBox_getEntryByData_41B0(void* item, int key, unsigned char* out) __asm__("cUIListBox_getEntryByData");
 extern "C" int LobbyMan_getRoomName_41B0(void* self) __asm__("LobbyMan_getRoomName");
-extern "C" void* cFEStateChatRoom_cFEStateChatRoom_41B0(void* mem,
-    cUIEngine* a1) __asm__("cFEStateChatRoom_cFEStateChatRoom");
-extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu_41B0(void* mem,
-        cUIEngine* a1) __asm__("cFEStateOnlineMainMenu_cFEStateOnlineMainMenu");
 
 struct sRadioMsg_41B0 {
     char pad0[8];

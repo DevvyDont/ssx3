@@ -807,19 +807,6 @@ void tModifierBlock::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void* cSplineModifier_cSplineModifier(void* self, cReplayFramePtr* s);
-extern "C" void* cMultiSplineModifier_cMultiSplineModifier1(void* self, cReplayFramePtr* s);
-extern "C" void* cParentModifier_cParentModifier(void* self, cReplayFramePtr* s);
-extern "C" void* cPositionModifier_cPositionModifier2(void* self, cReplayFramePtr* s);
-extern "C" void* cMagnetModifier_cMagnetModifier1(void* self, cReplayFramePtr* s);
-extern "C" void* cAvaSplineModifier_cAvaSplineModifier1(void* self, cReplayFramePtr* s);
-extern "C" void* cUVScrollModifier_cUVScrollModifier1(void* self, cReplayFramePtr* s);
-extern "C" void* cTexFlipModifier_cTexFlipModifier1(void* self, cReplayFramePtr* s);
-extern "C" void* cBoostModifier_cBoostModifier1(void* self, cReplayFramePtr* s);
-extern "C" void* cParticleModifier_cParticleModifier1(void* self, cReplayFramePtr* s);
-extern "C" void* cDynamicParticleModifier_cDynamicParticleModifier(void* self, cReplayFramePtr* s);
-extern "C" void* cHaloModifier_cHaloModifier1(void* self, cReplayFramePtr* s);
-
 /**
  * Rebuilds a modifier block from a replay frame: reads the header and re-creates every modifier it lists.
  *

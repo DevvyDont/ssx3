@@ -1416,12 +1416,6 @@ void cUITemplate_MAP::setupPeakInfo()
 //100%
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_getMedalStr);
 #ifdef SKIP_ASM
-struct sVEntry00204FF0 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 static inline unsigned short* setPic00204FF0(char* name)
 {
     return SSXApp->FELocale->getStringByHash(GetHashValue32(name));
@@ -2104,12 +2098,6 @@ extern sRewardDesc_0388 kPeakRaceLocations_view[][4] __asm__("kPeakRaceLocations
 extern sRewardDesc_0388 kPeakFreestyleLocations_view[][5] __asm__("kPeakFreestyleLocations");
 extern sRewardDesc_0388 kPeakFreerideLocations_view[][8] __asm__("kPeakFreerideLocations");
 
-
-struct sLocVEntry_207430 {
-    short delta;
-    short index;
-    void* (*fn)(void*, int);
-};
 
 extern char str_pct_S_Jam_b[];
 

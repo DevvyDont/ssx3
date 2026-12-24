@@ -361,11 +361,6 @@ INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_Update);
 #ifdef SKIP_ASM
 extern "C" int SNDbankadd(int* out, void* bank);
 
-// The owner's slot 3 (OnAsyncMainMemAlloc: user handle, size, flags; returns the memory) and slot 5 (OnEndAsyncLoad:
-// user handle, bank handle, end state, file name, memory, size).
-typedef void* tAsyncMainMemAllocFn(void*, int, int, int);
-typedef void tAsyncEndLoadFn(void*, int, int, int, char*, void*, int);
-
 /**
  * Polls the sound-bank load in progress and, once it has finished, registers the bank, hands it to the owner and starts
  * the next load.

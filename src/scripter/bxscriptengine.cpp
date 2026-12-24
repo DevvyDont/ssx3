@@ -20,7 +20,6 @@
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_SetupBXEngine);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
-extern "C" void* __6cInSeqPvT1Uii(void* obj, void* buf, int size, int a3, void* out);
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for SetupBXEngine's new-expression.
 #endif /* !RETAIL_VTABLES */

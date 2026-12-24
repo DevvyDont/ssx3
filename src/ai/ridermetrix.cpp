@@ -740,8 +740,6 @@ void cRiderMetrix::update()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_updateStaticHUD);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_addHUDfx(void* self, int a, const char* b, float c, int d);
-extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
 extern "C" int cRiderMetrix_calcTrickLevel(cRiderMetrix* self, int points);
 extern char str_STALLED[];
 extern char str_OFF_AXIS[];

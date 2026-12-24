@@ -102,12 +102,6 @@ static inline sOptions_PO Cfg_PO()
 }
 
 
-struct sVE_PO {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 // Looks up a localized string by the hash of its name.
 static inline unsigned short* getString_PO(char* name)
 {
@@ -342,7 +336,6 @@ void cOVState_PAUSE_OPTIONS::onPreRender2D()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cOVState_PROFILE_cOVState_PROFILE(void* self, void* engine, unsigned char a2, int a3);
 extern "C" void cChaseCameraController_switchCamera_UserChange(void* a0, int a1, void* a2);
 
 struct sOptions_A238 {
@@ -1429,8 +1422,6 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_MULTI_PREEVENT_onCreateScreen);
 struct cUIText;
 extern unsigned short str_pct_s_Jam_b[];
 
-struct sVE_1FC878 { short delta; short index; unsigned short* (*fn)(void*, int); };
-
 static inline unsigned short* lookupString_1FC878(char* name)
 {
     cFELocale* g = SSXApp->FELocale;
@@ -1696,7 +1687,6 @@ void cOVState_MULTI_PREEVENT::onUpdate()
 INCLUDE_ASM("fe/ovstatepause", getPeakChallengeEventName);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sVEnt_1FD190 { short delta; short index; unsigned short* (*fn)(void*, int); };
 
 // Looks up a localized string by the hash of its key (SSXApp->FELocale's virtual slot 4).
 static inline unsigned short* sendHash_1FD190(char* name)
@@ -1762,8 +1752,6 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_CHALLENGE_PREEVENT_onGainTransition);
 extern "C" int cBERewardInterface_isPeakLocked(void* iface, int a1, int a2);
 extern "C" void* fptoui(float x);
 // strcpy3 returns dst (the unit declares it void)
-
-struct sVE_1FD320 { short delta; short index; unsigned short* (*fn)(void*, int); };
 
 static inline unsigned short* lookupString_1FD320(char* name)
 {
@@ -2096,12 +2084,6 @@ void cOVState_SAVEREPLAY::updateDone()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_displayStatus);
 #ifdef SKIP_ASM
-struct sVE_DF40 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsigned short* buf, int len);
 
 static inline cUIText* getObj_DF40(cUIState* self, char* name)
@@ -2493,13 +2475,6 @@ void cOVState_SAVEOPTIONS::updateDone()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_displayStatus);
 #ifdef SKIP_ASM
-struct sVE_ECA0 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
-
 static inline cUIText* getObj_ECA0(cUIState* self, char* name)
 {
     return (cUIText*)self->mpScreen->getObjectByHashName(GetHashValue32(name));
@@ -3089,8 +3064,6 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_onGainTransition);
 #ifdef SKIP_ASM
 extern char str_pct_S_Jam[];
 extern unsigned short str_pct_S_b[];
-
-struct sVE_1FFF78 { short delta; short index; unsigned short* (*fn)(void*, int); };
 
 static inline unsigned short* lookupString_1FFF78(char* name)
 {

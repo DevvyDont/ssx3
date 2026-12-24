@@ -380,8 +380,6 @@ void cUIText::setUnicodeString(const unsigned short* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uitext", cUIText_setUnicodeStringPrivate);
 #ifdef SKIP_ASM
-extern "C" int cUIText_getNumTextLines(void* self);
-
 /**
  * Stores a copy of a UCS-2 string in a text object and splits it into lines.
  *

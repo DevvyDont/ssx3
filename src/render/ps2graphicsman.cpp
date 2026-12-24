@@ -63,7 +63,6 @@ void cTextureMan::DeleteNonBindTexID(int id)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_PurgeNonBindTexIDs);
 #ifdef SKIP_ASM
-extern "C" void cTextureMan_PurgeNonBindTexIDs(void);
 /**
  * Does nothing useful: counts through the 500 non-bound texture ids with an empty loop body.
  *

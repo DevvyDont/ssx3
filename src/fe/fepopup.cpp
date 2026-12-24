@@ -2233,8 +2233,6 @@ void cScreenPopup::increaseBoxSize(t3Vector& size, tRect& item)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopup", cScreenPopup_createConfirmationPopup);
 #ifdef SKIP_ASM
-extern "C" void* cScreenPopup_cScreenPopup(cScreenPopup* mem, cUIEngine* engine, cUIState* owner);
-
 /**
  * Opens a yes/no confirmation popup for one of the popup's options.
  *
@@ -4960,9 +4958,6 @@ void cKeyboardPopup::SetNameForKey(cUIText* text, int key)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onInputBegin);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNetHelpPopup_cFEStateNetHelpPopup(void* mem, void* engine, void* owner);
-
-
 static inline int isOnK1CDB98()
 {
     return cFEStateNet::fePath == 1;

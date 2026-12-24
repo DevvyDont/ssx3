@@ -35,24 +35,6 @@ struct sCtmV : t4Vector {
 struct t4VectorCtor : t4Vector {
     t4VectorCtor() {}
 };
-extern "C" cChaseAlgorithm* cSUPERPIPEChaseAlgorithm_cSUPERPIPEChaseAlgorithm(void* mem, t4Vector* a, t4Vector* b);
-extern "C" cBoundedAlgorithm* cBoundedAlgorithm_cBoundedAlgorithm(void* mem);
-extern "C" cChaseAlgorithm* cSplineCamAlgorithm_cSplineCamAlgorithm(void* mem, t4Vector* a, t4Vector* b, t4Vector* c,
-                               t4Vector* d, float f0, float f1, float f2, float f3);
-extern "C" cChaseAlgorithm* cIdleChaseAlgorithm_cIdleChaseAlgorithm(void* mem);
-extern "C" cChaseAlgorithm* cMidRightChaseAlgorithm_cMidRightChaseAlgorithm(void* mem);
-extern "C" cChaseAlgorithm* cMidLeftChaseAlgorithm_cMidLeftChaseAlgorithm(void* mem);
-extern "C" cChaseAlgorithm* cManualChaseAlgorithm_cManualChaseAlgorithm(void* mem);
-extern "C" cChaseAlgorithm* cLazyChaseAlgorithm_cLazyChaseAlgorithm(void* mem);
-extern "C" cChaseAlgorithm* cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(void* mem, int index);
-extern "C" cChaseAlgorithm* cLookBackChaseAlgorithm_cLookBackChaseAlgorithm(void* mem);
-extern "C" cChaseAlgorithm* cMatrixChaseAlgorithm_cMatrixChaseAlgorithm(void* mem);
-extern "C" cChaseAlgorithm* cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(void* mem, float angle);
-extern "C" cChaseAlgorithm* cDEFAULT_2ChaseAlgorithm_cDEFAULT_2ChaseAlgorithm(void* mem);
-extern "C" cChaseAlgorithm* cDEFAULT_4ChaseAlgorithm_cDEFAULT_4ChaseAlgorithm(void* mem);
-extern "C" cChaseAlgorithm* cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm(void* mem);
-extern "C" cChaseAlgorithm* cSPOKEChaseAlgorithm_cSPOKEChaseAlgorithm(void* mem);
-extern "C" cChaseAlgorithm* cPOST_RACE_1ChaseAlgorithm_cPOST_RACE_1ChaseAlgorithm(void* mem, void* target);
 
 static inline int camNetActive_D0A0(int n) { return n != 0 && n < 10; }
 

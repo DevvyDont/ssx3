@@ -270,7 +270,6 @@ void cFEStateRuleSelect::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* owner, int a2);
 extern "C" void cFEStateRuleSelect_updateBE(cFEStateRuleSelect* self, int idx, int a2);
 extern "C" void cFEStateRuleSelect_checkConflictForMenu(cFEStateRuleSelect* self, cUIListBox* item);
 

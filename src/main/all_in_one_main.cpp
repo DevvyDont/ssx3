@@ -204,8 +204,6 @@ void DeletePersonaMenu::setpersonas(LobbyMan *src)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/all_in_one_main", PersonaMenu_setpersonas);
 #ifdef SKIP_ASM
-extern "C" void DeletePersonaMenu_setpersonas(void* sub, LobbyMan* src);
-
 /**
  * Fills the debug "Select Persona" menu from the lobby manager's persona list.
  *
@@ -1496,9 +1494,6 @@ void cUIInput::setKey(int key)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cDebugMenuScreen__cDebugMenuScreen);
 #ifdef SKIP_ASM
-extern "C" void cBackgroundMan__cBackgroundMan_CD00(void *, int) __asm__("_$_14cBackgroundMan");
-
-
 /**
  * Destroys a debug menu screen: tears down its id list member, then runs the cDebugScreen part.
  *
@@ -2183,8 +2178,6 @@ void cScreenKeyboard::cursorLeft()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEState_cFEState);
 #ifdef SKIP_ASM
-extern "C" void cUIState_cUIState_D6A8(void*, int) __asm__("cUIState_cUIState");
-
 /**
  * Constructs a front-end state with no UI engine: runs cUIState's constructor (cUIState_cUIState) with a null engine, then
  * stores cFEState's vtable cFEState_vtbl at +0x8.
@@ -2199,8 +2192,6 @@ extern "C" void* cFEState_cFEState(cFEState* self) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEState_cFEState1);
 #ifdef SKIP_ASM
-extern "C" void cUIState_cUIState_D6E0(void*) __asm__("cUIState_cUIState");
-
 /**
  * Constructs a front-end state for a UI engine: runs cUIState's one-argument constructor (cUIState_cUIState), then stores
  * cFEState's vtable cFEState_vtbl at +0x8.
@@ -2218,8 +2209,6 @@ extern "C" void* cFEState_cFEState1(cFEState* self, cUIEngine* engine) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEState_cFEState2);
 #ifdef SKIP_ASM
-extern "C" void cUIState_cUIState1_D718(void*) __asm__("cUIState_cUIState1");
-
 /**
  * Constructs a front-end state for a UI engine and a parent state: runs cUIState's two-argument constructor
  * (cUIState_cUIState1), then stores cFEState's vtable cFEState_vtbl at +0x8.

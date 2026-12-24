@@ -102,9 +102,6 @@
 extern "C" void cGame_load(cGame* self);
 
 // Declared again in the block below; these first declarations give the host the retail names.
-void* cBigFile_cBigFile(cBigFile* p) __asm__("cBigFile_cBigFile__FP8cBigFile");
-void* cOcclusionMan_cOcclusionMan(void* p) __asm__("cOcclusionMan_cOcclusionMan__FPv");
-void* cBXLoadIndicator_cBXLoadIndicator(void* p) __asm__("cBXLoadIndicator_cBXLoadIndicator__FPv");
 
 //100%
 INCLUDE_ASM("main/gameload", cGame_load);
@@ -113,37 +110,15 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 void cMemMan_free(void* p);
-extern "C" void* __5cFontPCci(void* p, const char* name, int a);
-void* cOcclusionMan_cOcclusionMan(void* p);
-extern "C" void* cWorld_cWorld(void* p);
-extern "C" void* cWorldLightMan_cWorldLightMan(void* p, void* a);
-extern "C" void* cWScriptMan_cWScriptMan(void* p);
-extern "C" void* __11cCrowdMan2d(void* p);
-extern "C" void* __11cCrowdMan3d(void* p);
-extern "C" void* __17cMultiParticleMan(void* p);
-extern "C" void* __12cInstanceManii(void* p, int a, int b);
-void* cBXLoadIndicator_cBXLoadIndicator(void* p);
 struct cBigFile;
-void* cBigFile_cBigFile(cBigFile* p);
 extern "C" void cGame_loadTrack(cGame* self);
-extern "C" void* __7cReplay(void* p);
 extern "C" void* cFXLoader_cFXLoader(void* p, int a);
-extern "C" void* __10cInputSyncii(void* p, int n, int m);
 int BXrand();
 extern "C" void GMsrand(int seed);
-extern "C" void* cAI_cAI(void* p);
-extern "C" void* __12cPlaybackMani(void* p, int n);
 extern "C" void cAI_setPodiumActorList(void* ai, void* p);
 extern "C" void THREAD_yieldticks(int n);
 extern "C" void* cGameViewMan_cGameViewMan(void* p, int a);
-extern "C" void* __8cMenuSys(void* p);
 extern "C" char* FILE_load(const char* name, int flags);
-extern "C" void* cTransitionMan_cTransitionMan(void* p, int a, int i);
-extern "C" void* cSplashManager_cSplashManager(void* p, int a, int i);
-extern "C" void* cCutSceneTransitionMan_cCutSceneTransitionMan(void* p, int a);
-extern "C" void* cFlagManager_cFlagManager(void* p, int a);
-extern "C" void* cSnowFall_cSnowFall(void* p, int a);
-extern "C" void* cUIEngine_cUIEngine(void* p);
 extern "C" void* cOVSound_cOVSound(void* p);
 extern "C" void* cOVStateHUD1P_cOVStateHUD1P(void* p, void* ui, int a);
 extern "C" void cUIStateStack_pushExplicit(void* stack, void* state);
@@ -164,19 +139,6 @@ extern void* cFEInput_vtbl[];
 extern void* cAIVisualEffectsObjNode_vtbl[];
 extern void* cVisualEffectsObjNode_vtbl[];
 extern void* cSSXStatsObjNode_vtbl[];
-
-struct sVEntryGL {
-    short delta;
-    short index;
-    int (*fn)(void*, ...);
-};
-
-struct sVEntryVoidGL {
-    short delta;
-    short index;
-    void (*fn)(void*, ...);
-};
-
 
 inline void* operator new(unsigned int, void* p) { return p; }
 
@@ -478,7 +440,6 @@ INCLUDE_ASM("main/gameload", cGame_loadTrack);
 #ifdef SKIP_ASM
 extern "C" char* cBENewRaceInterface_getLocation(void* iface);
 extern "C" void cWorld_load(void* a, const char* name, void* b);
-extern "C" cSectionMan* __11cSectionMani(void* p, void* game);
 extern "C" void func_002C2F18(void* p);
 extern "C" cWorldSound* __11cWorldSound(void* p, int a);
 // PORT: cCameraTriggerMan_loadTriggersIfNotStreaming__FPv also receives the path string (passed through in $5)
@@ -915,10 +876,6 @@ void cGame::loadWScriptManSection(unsigned int sectionId)
 //100%
 INCLUDE_ASM("main/gameload", cGame_exit);
 #ifdef SKIP_ASM
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
-    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
-cPreFELoadScreen* cPreFELoadScreen_cPreFELoadScreen(void* self) __asm__("cPreFELoadScreen_cPreFELoadScreen__FPv");
-
 /**
  * Leaves the in-game module and queues the next app module.
  *
@@ -2260,13 +2217,6 @@ static inline sGs_1FC0* drawStateBits(cPS2GraphicsMan* graphicsMan)
 {
     return (sGs_1FC0*)graphicsMan->m_pCurrentDrawState;
 }
-
-struct sVE_1FC0 {
-    short delta;
-    short index;
-    void (*fn)(void*, float, float, float, float, int);
-};
-
 
 /**
  * Draws the load indicator: a pulsing sprite at (599, 445) in a full-screen 2D pass.

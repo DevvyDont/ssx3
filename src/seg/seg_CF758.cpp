@@ -40,12 +40,6 @@ extern char str_Happiness_Jam[];
 extern char str_Ruthless_Jam[];
 extern char str_Throne_Jam[];
 
-struct sVEntry_CE758 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 static inline unsigned short* Loc_CE758(char* key)
 {
     cFELocale* obj = SSXApp->FELocale;

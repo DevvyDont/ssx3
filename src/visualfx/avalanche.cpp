@@ -756,7 +756,6 @@ extern "C" sAvFrameCA8 getFrameData_CA8(tActiveAvalancheNode* self, float t)
     __asm__("tActiveAvalancheNode_getFrameData");
 
 extern "C" void tActiveAvalancheNode_end(tActiveAvalancheNode* self, bool force);
-extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
 
 /**
  * Advances one avalanche chunk to a given time.
@@ -1010,8 +1009,6 @@ void tActiveAvalanche::end()
 //100%
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_SaveData);
 #ifdef SKIP_ASM
-extern "C" void cAvalanche_SaveData(void);
-
 /**
  * Saves the avalanche data through cAvalanche_SaveData1() three times, for the extensions "xav", "sav" and
  * "gav".
@@ -1029,7 +1026,6 @@ void cAvalanche::SaveData()
 //100%
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_writeData);
 #ifdef SKIP_ASM
-extern "C" int cAvalanche_writeData(int direct, int handle, int offset, char* src, int stride, int rows);
 extern "C" void FILESYS_writesync(int handle, int offset, void* data, int size, int prio);
 
 /**
@@ -1152,7 +1148,6 @@ extern "C" void cAvalanche_SaveData1(int direct, char* name)
 //100%
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_LoadData);
 #ifdef SKIP_ASM
-extern "C" void cAvalanche_LoadData(void);
 extern "C" int FILESYS_readsync(int fd, int off, void* data, int size, int prio);
 extern "C" void cAvalanche_end(void);
 extern "C" void cAvalanche_resolveDataPointers(void);

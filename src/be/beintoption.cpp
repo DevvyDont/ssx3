@@ -232,13 +232,6 @@ char* cBEOptionInterface::getQuickKeyMessage(int i)
 //100%
 INCLUDE_ASM("be/beintoption", cBEOptionInterface_resetQuickKey);
 #ifdef SKIP_ASM
-struct sVEntry_0014F6E8
-{
-    short delta;
-    short index;
-    void* (*fn)(void*, int);
-};
-
 /**
  * Restores quick-chat message @p i to its default: looks up cBEOptionInterface_getDefaultQuickKeyMessageHashValue(@p i)
  * in the front-end locale (SSXApp->FELocale's vtable slot 4) and copies the text into D_00535617[@p i] with

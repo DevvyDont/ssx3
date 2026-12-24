@@ -73,10 +73,7 @@ void cUIState::showObjSafe(char* name)
 //100%
 INCLUDE_ASM("ui/uistate", _$_13cUIStateStack);
 #ifdef SKIP_ASM
-extern "C" void cList_destroyList(void*);
-extern "C" void cListNode_destroyListNode(void* self);
 // ~cUIStateStack (g++'s symbol): kept a C function, since ~cList inlined for the member at +0x1C cannot match.
-extern "C" void cUIStateStack__cUIStateStack(cUIStateStack* self, int flags) __asm__("_$_13cUIStateStack");
 
 /**
  * Destroys a UI state stack: destroys its states (cUIStateStack_destroyStates), then its two lists.
@@ -138,8 +135,6 @@ bool cUIStateStack::enableState(char id)
 //100%
 INCLUDE_ASM("ui/uistate", cUIStateStack_checkForState);
 #ifdef SKIP_ASM
-struct cListNode;
-
 /**
  * Returns whether a state stack holds a non-explicit state of mode @p id.
  *

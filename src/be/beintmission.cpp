@@ -21,7 +21,6 @@
 //99.58%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getThis__Fv);
 #ifdef SKIP_ASM
-void* cBEMissionInterface_getThis() __asm__("cBEMissionInterface_getThis__Fv");
 /**
  * Returns the mission interface singleton, creating it on first use ("BEMissionInt").
  *

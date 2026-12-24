@@ -1755,8 +1755,6 @@ bool cFEStateNetMessenger::showBuddyDetails(int idx)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_setRowStatusIcon);
 #ifdef SKIP_ASM
-struct cUIText;
-
 /**
  * Shows one of a buddy row's status icons: kRowIconBlocked, kRowIconMessage, kRowIconChallenge; other values none.
  *
@@ -1994,8 +1992,6 @@ void cFEStateNetMessenger::redrawList()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_selectMenuItem);
 #ifdef SKIP_ASM
-struct cUIText;
-
 /**
  * Selects entry @p idx of the "playerMenu" menu (cUIMenu_setSelectedByIndex) when the screen exists.
  *
@@ -2015,9 +2011,6 @@ void cFEStateNetMessenger::selectMenuItem(int idx)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_updatePendingHints);
 #ifdef SKIP_ASM
-struct cUIText;
-
-
 static inline int Count1A6CA0(BuddyMan* s) { return s->mChallengers._M_finish - s->mChallengers._M_start; }
 
 static inline void* GetSession_001A6CA0()
@@ -2227,14 +2220,6 @@ extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const cha
 extern "C" void strcpy1(void* str, const unsigned short* src);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
 extern "C" void sprintf1_1A7390(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
-
-struct sVEntry_001A7390 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
-
 
 static inline unsigned short* Loc1A7390(char* name)
 {
@@ -2756,12 +2741,6 @@ struct cUIText;
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
 extern "C" void sprintf1_1A81F0(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
 
-struct sVEntry_001A81F0 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 static inline unsigned short* Loc1A81F0(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
@@ -2991,8 +2970,6 @@ extern "C" void f_1A85D0(cFEStateNet* self, int flags)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_setFEPath);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNet_setFEPath(int on);
-
 /**
  * Sets the "front-end path is online" flag cFEStateNet::fePath; leaving the online path logs out of the buddy server.
  *
@@ -3125,8 +3102,6 @@ void cFEStateNet::publishPresence()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNetHelpPopup_cFEStateNetHelpPopup(void* mem, void* a1, void* owner);
-
 /**
  * Default widget-event handling for the online front-end states: kONOPTION opens the help popup.
  *
@@ -3346,10 +3321,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNet_onNetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int LobbyMan_getRoomName(void* self);
-extern "C" void* cFEStateLobbyMenu_cFEStateLobbyMenu_v(void* mem,
-        cUIEngine* a1) __asm__("cFEStateLobbyMenu_cFEStateLobbyMenu");
 extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cFEStateNet* mem, cUIEngine* a1);
-extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" void cFEStateNet_showNetInterruptedAndLogOut(cFEStateNet* self);
 extern "C" void cFEStateNet_buildErrorPopup(cFEStateNet* self, void** popup, void* owner, online_ErrorEvent* data);
 
@@ -3530,8 +3502,6 @@ void cFEStateNet::openKeyboardWithLabelID(void* textObj, int staticText, char* i
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_createKeyboard);
 #ifdef SKIP_ASM
-extern "C" void* cKeyboardPopup_cKeyboardPopup(void* mem, void* engine, void* owner, int a3, unsigned char a4);
-
 /**
  * Creates and pushes the keyboard popup (mpKeyboard) for this state.
  *
@@ -4047,8 +4017,6 @@ void cFEStateNet::fillOnOffListBox(cUIListBox* box, int value)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_openMessenger);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNetMessenger_cFEStateNetMessenger(cFEStateNetMessenger* mem, cUIEngine* engine, cFEStateNet* owner);
-
 /**
  * Opens the messenger (cFEStateNetMessenger) as a popup over this state, with popup id 2099.
  *
@@ -4091,7 +4059,6 @@ void cFEStateNet::showPopup(cScreenPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_createPopup);
 #ifdef SKIP_ASM
-extern "C" void* cScreenPopup_cScreenPopup(void* mem, void* engine, void* owner);
 extern "C" void cPopupInfo_clear(cPopupInfo* self);
 
 /**
@@ -4502,8 +4469,6 @@ void cFEStateNet::buildErrorPopup(void** popup, void* owner, online_ErrorEvent* 
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_blinkPendingHints);
 #ifdef SKIP_ASM
-struct cUIText;
-
 /**
  * Blinks the challenge and message hint widgets while something is pending (cFEStateNet's vtable entry 28).
  *
@@ -4913,12 +4878,6 @@ extern "C" int func_002633C8(void* self, const char* name);
 extern "C" void cPopupInfo_clearPopupConfirmation(cPopupInfo* self, int a1);
 extern "C" void cPopupInfo_setPopupConfirmation1(cPopupInfo* self, int a1, const unsigned short* a2, int a3);
 
-struct sVEntry_001AB478 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 static inline void* GetSession_001AB478()
 {
     if (BuddyMan_mBuddyMan == 0) {
@@ -5045,10 +5004,6 @@ void cFEStateNet::fillUserPopup(cScreenPopup* popup, const char* namePtr, int fi
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_openPlayerMessages);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateReadMessagePopup_cFEStateReadMessagePopup(void* mem, cUIEngine* a1, void* owner,
-    const char* a3);
-
-
 /**
  * Reads or writes private messages with a player: opens the conversation popup or the reply keyboard.
  *
@@ -5121,8 +5076,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNet_challengePlayer);
 #ifdef SKIP_ASM
 extern "C" void* cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup(cFEStateChallengeReceivedPopup* self,
         cUIEngine* a1, cFEStateNet* a2, const char* name);
-extern void* cFEStateChallengePopup_cFEStateChallengePopup_BCD0(void* self, cUIEngine* a1,
-        cFEStateNet* a2) __asm__("cFEStateChallengePopup_cFEStateChallengePopup");
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern int cFEStateChallengePopup_raceSetup_v[2] __asm__("cFEStateChallengePopup_raceSetup");
 
@@ -6124,8 +6077,6 @@ void cFEStateSelectPersona::fillHelpPopup(cFEStateNetHelpPopup* popup)
 INCLUDE_ASM("fe/feasyncfile", cFEStateSelectPersona_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cFEStateCreateStep1_cFEStateCreateStep1_D5E8(void* mem, cUIEngine* a1,
-        int a2) __asm__("cFEStateCreateStep1_cFEStateCreateStep1");
 
 /**
  * Handles the persona-select widgets: choose, create or delete a persona, and back.
@@ -6433,13 +6384,6 @@ void cFEStateSelectPersona::handlePersonaError(void* msgPtr)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_cFEStateChallengePopup);
 #ifdef SKIP_ASM
-// The new-race interface as retail calls it: submit (slot 1) typed int (the real void call compiles differently).
-class cRace_DDD0 {
-public:
-    int pad[3];
-    virtual int submit();
-};
-
 /**
  * Constructs the "send a challenge" popup state and resets the new-race interface for it.
  *
@@ -6472,7 +6416,6 @@ cFEStateChallengePopup::cFEStateChallengePopup(cUIEngine* engine, cUIState* owne
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_onCreateScreen);
 #ifdef SKIP_ASM
-struct cUIText;
 extern "C" void cFEStateChallengePopup_fillRaceTexts(cFEStateChallengePopup* self, cBENewRaceInterface* iface, cUIScreen* screen);
 extern "C" void cFEStateChallengePopup_clearChallengeSent(cFEStateChallengePopup* self);
 // cFEStateChallengePopup_raceSetup is 8 bytes (config/symbol_addrs.txt); its second word was the separate symbol D_004A4E8C.
@@ -7246,15 +7189,6 @@ struct cUIText;
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* track);
 extern "C" const char* cBENewRaceInterface_getLocationName1(void* track);
 
-class cRaceIface_001AF728 {
-public:
-    int f0;
-    int f4;
-    int f8;
-    // vptr at 0xC; submit (slot 1) typed int as retail calls it (the real void call compiles differently)
-    virtual int submit();
-};
-
 /**
  * Fills the challenge popup's race texts: peak number, event name and course name.
  *
@@ -7351,12 +7285,6 @@ struct cUIText;
 // PORT: usprintf is a varargs formatter (buf, fmt, ...); the unit declares a 3-arg view
 extern "C" void usprintf_1AFA60(char* buf, const char* fmt, ...) __asm__("usprintf");
 // PORT: SN soft-float float->double helper called by name
-
-struct sVEntry_001AFA60 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 
 static inline unsigned short* Loc1AFA60(char* name)
 {
@@ -8364,7 +8292,6 @@ bool cFEStateOnlineCharacterSelect::onInputBegin(cUIInput* obj)
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineCharacterSelect_onNetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cFEStateBraggingRights_cFEStateBraggingRights(void* mem, cUIEngine* a1);
 
 /**
  * Handles online events on the rider-select screen (cFEStateOnlineCharacterSelect's vtable entry 31).
@@ -8452,12 +8379,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineCharacterSelect_showPlayerNamesAndRa
 struct cUIText;
 // PORT: usprintf is a varargs formatter (buf, fmt, ...); the unit declares a 3-arg view
 extern "C" void usprintf_1B1808(char* buf, const char* fmt, ...) __asm__("usprintf");
-
-struct sVEntry_001B1808 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 
 static inline unsigned short* Loc1B1808(char* name)
 {
@@ -8957,12 +8878,6 @@ void cFEStateChatRoom::refreshPlayerList(int reselect)
 //100%
 INCLUDE_ASM("fe/feasyncfile", buildRoomDisplayName);
 #ifdef SKIP_ASM
-struct sVEntry_001B25E0 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 static inline unsigned short* Loc1B25E0(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
@@ -9629,8 +9544,6 @@ bool cFEStateChatRoom::onInputBegin(cUIInput* obj)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_selectPlayerByName);
 #ifdef SKIP_ASM
-struct cUIText;
-
 /**
  * Selects the named player in the chat room's "PlayerListMenu".
  *
@@ -10152,12 +10065,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_connectWithSelectedConfig);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
 extern "C" void sprintf1_1B45E8(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
 
-struct sVEntry_001B45E8 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 static inline unsigned short* Loc1B45E8(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
@@ -10247,12 +10154,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_showCardErrorPopup);
 // PORT: sprintf1 / usprintf are varargs formatters (dst, fmt, ...); the unit declares 3-arg views
 extern "C" void sprintf1_1B4888(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
 extern "C" void usprintf_1B4888(char* buf, const char* fmt, ...) __asm__("usprintf");
-
-struct sVEntry_001B4888 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 
 static inline unsigned short* Loc1B4888(char* name)
 {
@@ -10388,7 +10289,6 @@ void cFEStateNetConfig::onCardErrorPopupEvent(cUIState* popup, unsigned int even
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_loadConfigs);
 #ifdef SKIP_ASM
-struct cUIText;
 extern "C" void cFEStateNetConfig_reportLoadResult(cFEStateNetConfig* self, int err);
 extern "C" void* cUIListBox_getFont(void* box);
 // the 'netw'/'list' reply buffer filled by cCommSystem_netConnQuery (10 entries of 0x100 bytes, count in cCommSystem_mNumNetConn)
@@ -11016,12 +10916,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_onNetEvent);
 extern "C" void USTR_copy(void* dst, const void* src);
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
 
-struct sVEntry_001B5E28 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 static inline unsigned short* Loc1B5E28(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
@@ -11145,8 +11039,6 @@ int cFEStateNetConfig::onWidgetListBox(cUIListBox* pListBox, unsigned int key)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateMainMenu_cFEStateMainMenu1(void* mem, cUIEngine* a1);
-
 static inline int IsHash1B60A8(int id, char* name) { return id == GetHashValue32(name); }
 
 /**
@@ -11275,7 +11167,6 @@ cFEStateAuthDNAS::~cFEStateAuthDNAS()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNAS_onCreateScreen);
 #ifdef SKIP_ASM
-struct cUIText;
 extern "C" void* DNASMan_DNASMan(void* mem);
 
 
@@ -11421,7 +11312,6 @@ void cFEStateAuthDNAS::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNAS_onUpdate);
 #ifdef SKIP_ASM
-struct cUIText;
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
 
 static inline int IsReady_001B6798(DNASMan* d) { return d->State >= 3; }
@@ -11838,8 +11728,6 @@ cFEStateNetAccountMem::~cFEStateNetAccountMem()
 #endif /* RETAIL_VTABLES */
 #endif
 
-extern "C" void* cFEBlankPopup_onCreateScreen(cFEStateNet* self);
-
 //99.29%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_onCreateScreen__FPv);
 #ifdef SKIP_ASM
@@ -11876,12 +11764,6 @@ extern "C" void cFEStateNetAccountMem_showErrorPopup(char* self, unsigned int ms
 void func_00265E20(void* p) __asm__("func_00265E20__FPv");
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
 extern "C" void sprintf1_1B70D0(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
-
-struct sVEntry_001B70D0 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 
 static inline unsigned short* Loc1B70D0(char* name)
 {
@@ -12154,8 +12036,6 @@ void cFEStateNetAccountMem::copyToAccountData()
     sharedlogin_setAccountPassword((char*)&mszPassword);
 }
 #endif
-
-extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateCheckCardStep__FPv);
@@ -12652,11 +12532,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_formatNotDetectedText);
 // PORT: usprintf/sprintf1 are varargs formatters; the unit declares fixed-arg views
 extern "C" void usprintf_1B8238(char* buf, const char* fmt, ...) __asm__("usprintf");
 extern "C" void sprintf1_1B8238(void* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
-struct sVEntry_001B8238 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 static inline unsigned short* Loc_001B8238(char* key)
 {
     cFELocale* obj = SSXApp->FELocale;
@@ -12703,12 +12578,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_formatFailedText);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void usprintf_1B83C0(char* buf, const char* fmt, ...) __asm__("usprintf");
 extern "C" void sprintf1_1B83C0(void* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
-
-struct sVEntry_001B83C0 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 
 static inline unsigned short* Loc_001B83C0(char* key)
 {
@@ -14154,7 +14023,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" void cUIListBox_setEntryByAsciiString(void* box, int index, const char* str, int a3);
-extern "C" void* cFEStateCreateStep1_cFEStateCreateStep1(cFEStateCreateStep1* self, cUIEngine* a1, int a2);
 extern "C" void cFEStateCreateStep2_submitAccount(cFEStateCreateStep2* self, int a1);
 
 static inline int IsHash_001BA618(int id, char* name) { return id == GetHashValue32(name); }
@@ -15872,8 +15740,6 @@ void cFEStateLobbyMenu::onWidgetCreate(cUIThing* obj)
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup_D1B8(void* mem, cUIEngine* a1,
-        void* owner) __asm__("cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup");
 
 /**
  * Handles the lobby's widget events: room selection, create room, entering a room, channel changes and back.
@@ -16626,8 +16492,6 @@ void cFEStateLobbyMenu::rebuildChannelLists()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_selectChannelRoom);
 #ifdef SKIP_ASM
-struct cUIText;
-
 /**
  * Selects the room of the channel whose pair widget matches @p id and shows its players.
  *
@@ -16690,14 +16554,6 @@ void cFEStateLobbyMenu::redrawPlayerList(int room)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_fillPlayerRows);
 #ifdef SKIP_ASM
-struct cUIText;
-
-struct sVEntry_001BE540 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 static inline unsigned short* Loc1BE540(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
@@ -17107,12 +16963,6 @@ struct cUIText;
 // PORT: usprintf is a varargs formatter (buf, fmt, ...); the unit declares a 3-arg view
 extern "C" void usprintf_1BEF60(unsigned short* buf, const char* fmt, ...) __asm__("usprintf");
 
-struct sVEntry_001BEF60 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 static inline unsigned short* Loc_001BEF60(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
@@ -17406,14 +17256,7 @@ void cFEStateLogin::onPopupEvent(cUIState* pPopup, unsigned int Event)
 INCLUDE_ASM("fe/feasyncfile", cFEStateLogin_onWidgetEvent);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
-extern "C" void* cFEUseExistingAccount_cFEUseExistingAccount(cFEUseExistingAccount* self, cUIEngine* a1);
 extern "C" void sprintf2(void* dst, const char* fmt, const unsigned short* a, const unsigned short* b);
-
-struct sVEntry_001BF758 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 
 static inline unsigned short* Loc1BF758(char* name)
 {
@@ -17642,13 +17485,6 @@ void cFEStateOnlineMainMenu::fillHelpPopup(cFEStateNetHelpPopup* popup)
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineMainMenu_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup_FE70(void* mem, cUIEngine* a1,
-        void* owner) __asm__("cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup");
-extern "C" void* cFEStateLobbyMenu_cFEStateLobbyMenu_FE70(void* mem,
-        cUIEngine* a1) __asm__("cFEStateLobbyMenu_cFEStateLobbyMenu");
-extern "C" void* cFEStateStats_cFEStateStats_FE70(void* mem, cUIEngine* a1) __asm__("cFEStateStats_cFEStateStats");
-extern "C" void* cFEStateNetSSXWorld_cFEStateNetSSXWorld_FE70(void* mem,
-        cUIEngine* a1) __asm__("cFEStateNetSSXWorld_cFEStateNetSSXWorld");
 
 /**
  * Handles the online main menu: opens the chosen online screen, or asks before logging off or disconnecting.
@@ -17836,9 +17672,6 @@ void cFEStateOnlineMainMenu::onDisconnectPopupEvent(cUIState* popup, int event)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineMainMenu_onPopupEvent);
 #ifdef SKIP_ASM
-extern "C" void cFEStateOnlineMainMenu_onLogOffPopupEvent(cFEStateNet* self, cUIState* a1, int a2);
-extern "C" void cFEStateOnlineMainMenu_onDisconnectPopupEvent(cFEStateNet* self, cUIState* a1, int a2);
-
 /**
  * Hands a popup's event on the online main menu to the handler for that popup's id.
  *
@@ -18411,8 +18244,6 @@ void cFEStateNetQuickPlayPopup::onWidgetCreate(cUIThing* obj)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickPlayPopup_showOptionsHint);
 #ifdef SKIP_ASM
-struct cUIText;
-
 /**
  * Shows or hides the quick-match popup's "Txt_Options" text and its "ps2Square" button icon.
  *
@@ -18808,7 +18639,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetSSXWorld_onWidgetEvent);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cFEStateNetNews_cFEStateNetNews(cFEStateNet* self, cUIEngine* a1);
 extern "C" void* cFEStateNetQuickMessages_cFEStateNetQuickMessages(cFEStateNetQuickMessages* self, cUIEngine* a1);
-extern "C" void* cFEStateOptions_cFEStateOptions1(void* self, cUIEngine* engine, int reset);
 
 
 
@@ -19309,9 +19139,6 @@ void cFEStateNetQuickMessages::onResetMessagesPopupEvent(cUIState* popup, int ev
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickMessages_onSaveChangesPopupEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(void* mem, cUIEngine* engine, int a2, int a3,
-        int a4);
-
 /**
  * Popup handler for the quick-messages screen's 0x83A (save changes?) popup: yes goes to the save screen, no back to
  * SSX World.
@@ -19657,7 +19484,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateStats_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cFEStateNet_onWidgetEvent_3668(void* self, void* w, int msg) __asm__("cFEStateNet_onWidgetEvent");
-extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu_3668(void* mem, void* a1) __asm__("cFEStateOnlineMainMenu_cFEStateOnlineMainMenu");
 extern "C" void cUIThing_getAbsPosition_3668(void* w, void* pos) __asm__("cUIThing_getAbsPosition");
 
 // The stats screen's widgets as retail calls them (PS2 build; the host uses cUIThing).
@@ -20065,8 +19891,6 @@ void cFEStateStats::setMode(int mode)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_showEventPickers);
 #ifdef SKIP_ASM
-struct cUIText;
-
 static inline void Show_001C4538(cUIState* self, char* name, int on)
 {
     cUIThing* o = (cUIThing*)self->mpScreen->getObjectByHashName(GetHashValue32(name));
@@ -20107,7 +19931,6 @@ void cFEStateStats::showEventPickers(int on)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_fillEventList);
 #ifdef SKIP_ASM
-struct cUIText;
 extern "C" void cFEStateStats_fillCourseList(cFEStateStats* self);
 
 /**

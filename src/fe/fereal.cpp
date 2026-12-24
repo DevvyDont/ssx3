@@ -155,50 +155,12 @@ bool cFECustom::onScreenEvent(cUIScreen* screen, unsigned int hash)
 INCLUDE_ASM("fe/fereal", cFECustom_getNextState);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" cUIState* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* self, void* owner);
-extern "C" cUIState* cFEStateCharSelect_cFEStateCharSelect(void* self, void* owner, int a);
-extern "C" cUIState* cFEStateAudioOptions_cFEStateAudioOptions(void* self, void* owner, int a, int b);
-extern "C" cUIState* cFEStateCharSetup_cFEStateCharSetup(void* self, void* owner, int a);
 extern "C" cUIState* cFEStateEventSelect_cFEStateEventSelect1(void* self, void* owner, int a);
-extern "C" cUIState* cFEStateMainMenu_cFEStateMainMenu1(void* self, void* owner);
-extern "C" cUIState* cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(void* self, void* owner);
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem)
-    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
-cPreFELoadScreen* cPreFELoadScreen_cPreFELoadScreen(void* self) __asm__("cPreFELoadScreen_cPreFELoadScreen__FPv");
-extern "C" cUIState* cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(void* self, void* owner);
 extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* self, void* owner, int a);
-extern "C" cUIState* cFEStateMountainRoom_cFEStateMountainRoom(void* self, void* owner, int a);
-extern "C" cUIState* cFEStatePeakRoom_cFEStatePeakRoom(void* self, void* owner, int a, int b);
-extern "C" cUIState* cFEStateRewardsRoom_cFEStateRewardsRoom(void* self, void* owner, int a, int b);
 extern "C" void cFEFlowState_setValue(void* flow, char a, char b);
 extern "C" cUIState* cFEStateBonusMaterial_cFEStateBonusMaterial1(void* self, void* owner);
 extern "C" cUIState* cFEStateNetConfig_cFEStateNetConfig(void* self, void* owner);
-extern "C" cUIState* cFEStateMPCircuit_cFEStateMPCircuit(void* self, void* owner);
 extern "C" cUIState* cFEStateCharEquip_cFEStateCharEquip(void* self, void* owner, int a, int b, int c);
-extern "C" cUIState* cFEStateBraggingRights_cFEStateBraggingRights(void* self, void* owner);
-extern "C" cUIState* cFEStateRuleSelect_cFEStateRuleSelect(void* self, void* owner);
-extern "C" cUIState* cFEStateOptionsGame_cFEStateOptionsGame1(void* self, void* owner);
-extern "C" cUIState* cFEStateOptionsSound_cFEStateOptionsSound1(void* self, void* owner);
-extern "C" cUIState* cFEStateOptionsHUD_cFEStateOptionsHUD1(void* self, void* owner);
-extern "C" cUIState* cFEStateOptionsController_cFEStateOptionsController1(void* self, void* owner);
-extern "C" cUIState* cFEStateCredits_cFEStateCredits1(void* self, void* owner);
-extern "C" cUIState* cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(void* self, void* owner, int a, int b,
-                                                                              int c);
-extern "C" cUIState* cFEStateProfileLoad_cFEStateProfileLoad(void* self, void* owner, int a, int b);
-extern "C" cUIState* cFEStateBuyAttrib_cFEStateBuyAttrib(void* self, void* owner);
-extern "C" cUIState* cFEStateUberTrick_cFEStateUberTrick(void* self, void* owner, int a);
-extern "C" cUIState* cFEStateCareerStats_cFEStateCareerStats(void* self, void* owner);
-extern "C" cUIState* cFEStateRiderBio_cFEStateRiderBio(void* self, void* owner, int a);
-extern "C" cUIState* cFEStateTrophyRoom_cFEStateTrophyRoom(void* self, void* owner, int a, int b, int c);
-extern "C" cUIState* cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters(void* self, void* owner, int a, int b);
-extern "C" cUIState* cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards(void* self, void* owner, int a,
-                                                                                          int b);
-extern "C" cUIState* cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts(void* self, void* owner, int a,
-                                                                                        int b);
-extern "C" cUIState* cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos(void* self, void* owner, int a, int b);
-extern "C" cUIState* cFEStateRewardGalleryToys_cFEStateRewardGalleryToys(void* self, void* owner, int a, int b);
-extern "C" cUIState* cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars(void* self, void* owner, int a,
-                                                                                      int b);
 
 static inline int isOneGNS(int x) { return x == 1; }
 
@@ -516,7 +478,6 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
 //100%
 INCLUDE_ASM("fe/fereal", cFECustom_getPrevState);
 #ifdef SKIP_ASM
-extern "C" cUIState* cFEStateOptions_cFEStateOptions1(void* mem, void* owner, int a2);
 extern "C" cUIState* cFEStateNetSSXWorld_cFEStateNetSSXWorld(void* mem, void* owner);
 extern "C" cUIState* cFEStateLodge_cFEStateLodge(void* self, void* owner);
 

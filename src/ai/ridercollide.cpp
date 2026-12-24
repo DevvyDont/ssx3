@@ -1952,8 +1952,6 @@ bool cRider::isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ridercollide", cRider_isRailLandSuccess);
 #ifdef SKIP_ASM
-extern "C" int cRider_isRailBoardIntersect(void*, t4Vector*, t4Vector*);
-
 /**
  * Tests whether the rider's board can land on a nearby rail.
  *

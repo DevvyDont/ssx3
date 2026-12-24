@@ -490,15 +490,6 @@ cBELibrary::~cBELibrary()
 //100%
 INCLUDE_ASM("be/beintstat", cBELibrary_newProfile);
 #ifdef SKIP_ASM
-struct sVEntry_149A88
-{
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, ...);
-};
-
-
-
 /**
  * Resets a player profile to a new one: clears its player entry, names it "Player n", re-initialises its character
  * records and resets the player, stat and BAGT interfaces.

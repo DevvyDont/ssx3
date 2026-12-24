@@ -25,10 +25,6 @@ extern "C" void cBEScoreInterface_cBEScoreInterface(void* self);
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_getThis__Fv);
 #ifdef SKIP_ASM
-// PORT: the unit declares cBEScoreInterface_cBEScoreInterface as returning void; the body returns self.
-void* cBEScoreInterface_cBEScoreInterface_impl(void* self) __asm__("cBEScoreInterface_cBEScoreInterface");
-
-void* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
 /**
  * Returns the back end's score interface singleton, creating it on first use.
  *
@@ -112,7 +108,6 @@ void cBEScoreInterface::discard()
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_processRiderStats);
 #ifdef SKIP_ASM
-extern "C" void cBEScoreInterface_processRiderStats(int rider, int riderStats);
 extern "C" void cBEScoreInterface_processRiderBest(int rider, int a, int b, int c);
 
 /**

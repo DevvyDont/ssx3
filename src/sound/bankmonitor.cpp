@@ -502,8 +502,6 @@ void* cMonitorInstance_cMonitorInstance(void* self) __asm__("cMonitorInstance_cM
 //100%
 INCLUDE_ASM("sound/bankmonitor", _$_16cMonitorInstance);
 #ifdef SKIP_ASM
-extern "C" void _$_16cMonitorInstance(cMonitorInstance* self, int flags);
-
 /**
  * Destroys a cMonitorInstance (g++ 2.95 destructor): nothing to clean up; frees the object when bit 0 of flags is set.
  *
@@ -2425,7 +2423,6 @@ cSpeechBank::~cSpeechBank()
 INCLUDE_ASM("sound/bankmonitor", cSpeechBank_Create);
 #ifdef SKIP_ASM
 extern "C" void* FILE_load(const char* name, int a1);
-void* cSpeechBank_cSpeechBank(void* self) __asm__("cSpeechBank_cSpeechBank__FPv");
 
 
 /**
@@ -3940,8 +3937,6 @@ cSongConfiguration::~cSongConfiguration()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_Create);
 #ifdef SKIP_ASM
-extern "C" void* cSongInstance_Create(int songName, int sectionName, int config, int playOpts, char baseVol,
-                                      int volControl, int bankIndex, int syncLoad);
 extern "C" void* cSongInstance_cSongInstance(void* mem, int a0, int a1, int a2, int a3, char a4, int a5, int a6, int a7);
 
 /**
@@ -4452,8 +4447,6 @@ int cSongInstance::GetStreamStatus(void* out)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetRequestStatus);
 #ifdef SKIP_ASM
-extern "C" void cSongInstance_GetStreamStatus(void* self, void* out);
-
 struct sBmInfo {
     int a;
     int handle;

@@ -297,7 +297,6 @@ extern sGs_EDA0 sDrawState_s_defaultDrawState_EDA0 __asm__("sDrawState_s_default
 
 // The rider's cBeing interface (rider + 0x6C0), slots in the prototype's order (as in seg/seg_1FBE38).
 struct t4Vector;
-struct t4Matrix;
 struct sTex_EDA0 {
     int handle;     // 0x00
     char pad4[8];
@@ -1596,8 +1595,6 @@ void cOVState_PRIVATEMESSAGE::openKeyboard(int textObj, char* staticText, char* 
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_createKeyboard);
 #ifdef SKIP_ASM
-extern "C" void* cKeyboardPopup_cKeyboardPopup(void* mem, void* engine, void* owner, int a3, int a4);
-
 /**
  * Creates the chat overlay's keyboard popup and pushes it on the UI state stack.
  *

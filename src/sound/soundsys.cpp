@@ -360,10 +360,6 @@ float AudioTable::evaluate(float x)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", AudioTable_evaluateByIndex);
 #ifdef SKIP_ASM
-extern "C" float AudioTable_evaluateByIndex(int i, float inputValue);
-
-extern "C" float AudioTable_evaluate(AudioTable* c, float v);
-
 /**
  * Evaluates audio curve gAudioTables[i] at a value (AudioTable_evaluate).
  *
@@ -408,8 +404,6 @@ int cSSXAudio::GetGruntVol(cRider* src)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SFX_Play2D);
 #ifdef SKIP_ASM
-extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-
 /**
  * Plays a 2D (non-positional) sound effect from a bank at the sound-effects volume.
  *
@@ -631,7 +625,6 @@ static inline int snd1438AddVoice(void* vself, int a, int b, int type)
 }
 
 extern "C" int SNDover(int id);
-extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, float v);
 
 /**
  * Plays a thunder clap, first stopping the previous one if it is still playing.
@@ -721,10 +714,7 @@ int cSSXAudio::GetBoardBank(int surfaceType)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BeginChatter);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 extern "C" int cSSXAudio_ReplayMode(void* self);
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
 /**
  * Starts a local human rider's chatter loop: board-bank patch 0, following the rider, with cSSXAudio_HandleChatter as callback.
@@ -1072,10 +1062,6 @@ void cSSXAudio::BeginAllRiderSound()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BeginRiderSound);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_BeginChatter(void* self, cRider* rider);
-extern "C" void cSSXAudio_BeginGlide(void* self, cRider* rider, int n);
-extern "C" void cSSXAudio_BeginCarve(void* self, cRider* rider, int n);
-
 /**
  * Starts a rider's board sounds: records its sound state and surface, then starts its glide and carve loops.
  *
@@ -5054,10 +5040,6 @@ static inline int sndC420AddVoice(void* vself, cMusicSys* mon, int a, int b, int
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
-
-extern "C" int cMusicSys_GetSongTag(void*);
-extern "C" void cSSXAudio_PickRandomSong(void* self);
-extern "C" void cSSXAudio_StartLocationMusic(void* self, int a1, int a2, int a3, int a4);
 
 /**
  * Plays a start-gate countdown beep and, on the first and last beeps, prepares the race music.
@@ -11070,8 +11052,6 @@ void cCrowdSys::OpenObjectOpts()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cCrowdSys_AddObject);
 #ifdef SKIP_ASM
-extern "C" int cCrowdInstance_AddObject(void* voice, void* bank, int a1);
-
 /**
  * Adds a crowd object from the current play-option level to the crowd instance of that level's viewport.
  *
@@ -11419,8 +11399,6 @@ bool FileParser::FindPartialSection(char* name)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", FileParser_GetString);
 #ifdef SKIP_ASM
-extern "C" void FileParser_SkipSpace(void*);
-
 /**
  * Reads a quoted string: skips whitespace, consumes the opening '"', copies characters into mTempStr up to the
  * closing '"' and consumes it. Neither ExpectToken result is checked, and the copy has no length or end-of-data
@@ -11477,7 +11455,6 @@ char* FileParser::GetName()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", FileParser_GetFloat);
 #ifdef SKIP_ASM
-extern "C" void FileParser_GetName(void*);
 extern "C" int sscanf(const char* s, const char* fmt, ...);
 
 /**

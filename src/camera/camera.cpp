@@ -7375,11 +7375,6 @@ void cLookBackChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* o
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/camera", cLookBackChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_setupCamDirection(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate(void* self, void* info, float a, float b, float c, float d, float e);
-
-
 /**
  * Runs one frame of the look-back camera: builds a normal chase pose, then moves the eye past the rider to look back
  * at them.
@@ -7504,8 +7499,6 @@ void cMidRightChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* o
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/camera", cMidRightChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_updateRailCam(char* self, char* p, float k, float t);
-extern "C" void cLookAtChaseAlgorithm_updateViewCam(char* self, char* p, float a, float b, float c, float d);
 // PORT: cLookAtChaseAlgorithm_updateHandplant is defined with 7 float parameters; this caller passes 8.
 void cLookAtChaseAlgorithm_updateHandplant_8(char* self, char* trig, float a, float b, float c, float d, float e, float f, float g,
                      float h) __asm__("cLookAtChaseAlgorithm_updateHandplant");

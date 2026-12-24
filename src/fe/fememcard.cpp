@@ -402,13 +402,6 @@ void cFEStateMemCard::exitScreen()
 //100%
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_callbackConfirmNoFreeBlocks);
 #ifdef SKIP_ASM
-struct sVtB_00187360 {
-    short delta;
-    short index;
-    void (*fn)(void*, int, int);
-};
-
-
 struct sLocal_00187360 {
     int v[8];
 };

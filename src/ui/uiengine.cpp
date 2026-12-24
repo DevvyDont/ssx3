@@ -588,9 +588,6 @@ void cUIFontInterface::addFontEntry(int index, char* pszFontName, unsigned int h
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uiengine", cUIFontInterface_setData);
 #ifdef SKIP_ASM
-extern "C" void cUIFontInterface_addFontEntry(void* self, unsigned int index, void* data, int type);
-
-
 /**
  * Points a font interface at a font table and adds each of its records as a font entry.
  *
@@ -711,8 +708,6 @@ cUIThing* cUIGroup::getObjectByHashName(unsigned int id)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIGroup_updateLocale);
 #ifdef SKIP_ASM
-struct cListNode;
-
 /**
  * Refreshes the localised text of every object in a UI group.
  *
@@ -796,8 +791,6 @@ void cUIGroup::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIGroup_update);
 #ifdef SKIP_ASM
-struct cListNode;
-
 /**
  * Updates every object in a UI group for a frame, then the group itself.
  *
@@ -1246,7 +1239,6 @@ int cUIListBox::getFont()
 INCLUDE_ASM("ui/uiengine", cUIListBox_onInput);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct cUIThing;
 
 
 /**

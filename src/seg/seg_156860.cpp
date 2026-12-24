@@ -2578,7 +2578,6 @@ void cGameComm::syncGame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_syncWait);
 #ifdef SKIP_ASM
-extern "C" void cGameComm_writePacket(void *, int, const void *, int);
 /**
  * Waits for the peer at the end of loading by exchanging the sync-wait command (3).
  *
@@ -2899,12 +2898,6 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_updateMessageDisplay);
 #ifdef SKIP_ASM
 extern "C" cUIState* cUIStateStack_findState(void* mgr, int hash);
 extern "C" void strcpy1(char* dst, const unsigned short* src);
-
-struct sVEntS_8CB0 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 
 // Whether no NIS cut-scene list is playing: mPlayingNISList is 2 when none is (the engine's constructor sets 2,
 // and IsNISActive tests != 2). An earlier reading of this field as "online: connected" was wrong.

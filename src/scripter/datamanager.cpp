@@ -159,10 +159,6 @@ void* cDataManager::DetachData(tDataInstanceInfo* entry)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/datamanager", cDataManager_DetachAll);
 #ifdef SKIP_ASM
-extern "C" void cDataManager_DetachData(void* self, void* entry);
-
-
-
 /**
  * Detaches every data entry of the data manager that is in use, through cDataManager_DetachData().
  */
@@ -1075,7 +1071,6 @@ int tNISList_GetLength(void* vvself)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/datamanager", tNISList_Update);
 #ifdef SKIP_ASM
-extern "C" void tNISList_Play(void* self, bool a1, bool a2);
 extern "C" void tNISList_PlayNextScript(tNISList* self);
 extern "C" void tNISList_DoTransitionToNext(void* self);
 extern "C" void cBXScriptEngine_ResumeScript(void* self, int a1);

@@ -2720,8 +2720,6 @@ int cPathSys::getNearResetPaths(const t4Vector& position, void** out, int maxOut
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPathSys_getNearAIPaths);
 #ifdef SKIP_ASM
-extern "C" float cPath_getProximity(cPath* self, float* p);
-
 /**
  * Lists the AI paths nearest to a position, those containing it first.
  *

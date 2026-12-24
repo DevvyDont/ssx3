@@ -278,9 +278,6 @@ const tVideoInfo* cBERewardInterface::getVideos()
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getRandomUnownedPeakBolt);
 #ifdef SKIP_ASM
-struct sBELibTables;
-
-
 // The character's state for a bolt definition (its mpBoltsMap slot in mBolts), or 0 when the map has none.
 static inline tBEProfileBolt* Flag_6C70(cBECharProfileDB* charRecord, tBEBoltDef* def)
 {
@@ -399,8 +396,6 @@ int cBERewardInterface::getRandomUnownedPeakBolt(int profileIndex, int character
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getRandomUnownedAwardBolt);
 #ifdef SKIP_ASM
-struct sBELibTables;
-
 // The character's state for a bolt definition (its mpBoltsMap slot in mBolts), or 0 when the map has none.
 static inline tBEProfileBolt* Flag_6EE0(cBECharProfileDB* charRecord, tBEBoltDef* def)
 {

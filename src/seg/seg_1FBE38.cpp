@@ -1700,7 +1700,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeParticleFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_D420(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_D420(unsigned i) { if (i == 0) return 0; return refToPtr_D420(i); }
-extern "C" void cParticleNode_cParticleNode1_D420(void*, int, void*, void*, int) __asm__("cParticleNode_cParticleNode1");
 extern t3Vector luno_gLunoNil_D420 __asm__("luno_gLunoNil");
 // World-script data that makes a particle node (On Tour tMakeParticleData; same offsets): the block below fills it.
 // Its first 0xD8 bytes are the effect's tParticleData (On Tour lists the same fields flat), which the particle
@@ -2666,7 +2665,6 @@ INCLUDE_ASM("seg/seg_1FBE38", AddParticleFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_E840(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_E840(unsigned i) { if (i == 0) return 0; return refToPtr_E840(i); }
-extern "C" void cParticleNode_cParticleNode1_E840(void*, int, void*, void*, int) __asm__("cParticleNode_cParticleNode1");
 static inline cAI *lvl_E840() { return SSXApp->Game->AI; }
 static inline int nearViewer_E840(const t4Vector &pos) {
     int notEdit = ScriptEngine->mPlayingNISList != 2;

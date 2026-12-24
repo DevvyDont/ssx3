@@ -302,8 +302,6 @@ float cCubicSplineInterpolant::evaluate(float time)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_SpewGraphPoints);
 #ifdef SKIP_ASM
-extern "C" float cCubicSplineInterpolant_evaluate(void* self, float t);
-
 /**
  * Steps through a spline interpolant's range in 99 steps, evaluating it at each one and discarding the values.
  *
@@ -2388,7 +2386,6 @@ void TMemContainer512::free(void** node)
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer8_validate__Fv);
 #ifdef SKIP_ASM
-void TMemContainer8_validate(void) __asm__("TMemContainer8_validate__Fv");
 /**
  * Does nothing (empty body): the 8-byte pool's check.
  *
@@ -2402,7 +2399,6 @@ void TMemContainer8::validate()
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer16_validate__Fv);
 #ifdef SKIP_ASM
-void TMemContainer16_validate(void) __asm__("TMemContainer16_validate__Fv");
 /**
  * Does nothing (empty body): the 16-byte pool's check.
  *
@@ -2416,7 +2412,6 @@ void TMemContainer16::validate()
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer32_validate__Fv);
 #ifdef SKIP_ASM
-void TMemContainer32_validate(void) __asm__("TMemContainer32_validate__Fv");
 /**
  * Does nothing (empty body): the 32-byte pool's check.
  *
@@ -2430,7 +2425,6 @@ void TMemContainer32::validate()
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer64_validate__Fv);
 #ifdef SKIP_ASM
-void TMemContainer64_validate(void) __asm__("TMemContainer64_validate__Fv");
 /**
  * Does nothing (empty body): the 64-byte pool's check.
  *
@@ -2444,7 +2438,6 @@ void TMemContainer64::validate()
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer128_validate__Fv);
 #ifdef SKIP_ASM
-void TMemContainer128_validate(void) __asm__("TMemContainer128_validate__Fv");
 /**
  * Does nothing (empty body): the 128-byte pool's check.
  *
@@ -2458,7 +2451,6 @@ void TMemContainer128::validate()
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer256_validate__Fv);
 #ifdef SKIP_ASM
-void TMemContainer256_validate(void) __asm__("TMemContainer256_validate__Fv");
 /**
  * Does nothing (empty body): the 256-byte pool's check.
  *
@@ -2472,7 +2464,6 @@ void TMemContainer256::validate()
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer512_validate__Fv);
 #ifdef SKIP_ASM
-void TMemContainer512_validate(void) __asm__("TMemContainer512_validate__Fv");
 /**
  * Does nothing (empty body): the 512-byte pool's check.
  *

@@ -117,8 +117,6 @@ void cFEStateLodge::onWidgetCreate(cUIThing* w)
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEPopupConfirm_cFEPopupConfirm(void* self, void* engine, void* owner, unsigned short* text, int a4, int a5, int a6, int a7, int a8);
-extern "C" void* cFEStateProfileLoad_cFEStateProfileLoad(void* self, void* engine, int a2, unsigned char mask);
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 
@@ -219,10 +217,6 @@ int cFEStateLodge::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onPopupEvent);
 #ifdef SKIP_ASM
-struct cUIScreen;
-
-
-
 /**
  * Runs the lodge's save and quit prompts: records yes or no, then saves, quits or carries on.
  *
@@ -495,11 +489,6 @@ int cFEStateLodgeRiderDetail::onWidgetMenu(cUIMenu* pMenu, unsigned int key, uns
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cKeyboardPopup_cKeyboardPopup(void* self, void* engine, void* owner, int a3, unsigned char a4);
-extern "C" void* cFEStateCheatCharSelect_cFEStateCheatCharSelect(void* self, void* engine, void* owner, int player, int charID);
-struct cUIScreen;
-
-
 /**
  * Acts on the rider-details options: renames the rider, picks a cheat character, opens a screen, or leaves.
  *

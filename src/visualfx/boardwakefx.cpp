@@ -4677,10 +4677,6 @@ bool cTransitionMan::StartTransition(int initiator, cTransitionObj* transitionIn
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_StartTransitionIn);
 #ifdef SKIP_ASM
-extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTransitionObj* transitionIn,
-        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, bool useScreenGrab,
-        float* externalTimePercentage);
-
 /**
  * Starts a transition with only an in-object: cTransitionMan_StartTransition with no out-object, no out time and no
  * screen grab.
@@ -5195,9 +5191,6 @@ static inline void wakeScaleMatD88(sMatD88* dst, const sMatD88* src, const t4Vec
     *dst = result;
 #endif /* EE_INLINE_ASM */
 }
-
-extern "C" void* __8cSnowBoxiiffff(cSnowBox* self, int viewNum, int snowBoxType, float boxScale, float flakeSize,
-                                   float opacity, float gravity);
 
 /**
  * Constructs one snowfall box for a view.

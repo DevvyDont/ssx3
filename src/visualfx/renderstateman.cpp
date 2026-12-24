@@ -163,8 +163,6 @@ float cRenderStateMan::SnowFluffColourB(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FogDensity);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_FogDensity(int i);
-
 /**
  * Returns the fog density for render state @p i.
  *
@@ -186,8 +184,6 @@ float cRenderStateMan::FogDensity(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FogNear);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_FogNear(int i);
-
 /**
  * Returns the fog near distance for render state @p i.
  *
@@ -209,8 +205,6 @@ float cRenderStateMan::FogNear(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FogFar);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_FogFar(int i);
-
 /**
  * Returns the fog far distance for render state @p i.
  *
@@ -232,8 +226,6 @@ float cRenderStateMan::FogFar(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FogColourR);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_FogColourR(int i);
-
 /**
  * Returns the fog colour's red for render state @p i.
  *
@@ -255,8 +247,6 @@ float cRenderStateMan::FogColourR(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FogColourG);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_FogColourG(int i);
-
 /**
  * Returns the fog colour's green for render state @p i.
  *
@@ -278,8 +268,6 @@ float cRenderStateMan::FogColourG(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FogColourB);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_FogColourB(int i);
-
 /**
  * Returns the fog colour's blue for render state @p i.
  *
@@ -301,8 +289,6 @@ float cRenderStateMan::FogColourB(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ScreenTintScaleR);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_ScreenTintScaleR(int i);
-
 /**
  * Returns the screen tint scale's red for render state @p i (1 while cRenderStateMan::m_indoor is set).
  *
@@ -328,8 +314,6 @@ float cRenderStateMan::ScreenTintScaleR(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ScreenTintScaleG);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_ScreenTintScaleG(int i);
-
 /**
  * Returns the screen tint scale's green for render state @p i (1 while cRenderStateMan::m_indoor is set).
  *
@@ -355,8 +339,6 @@ float cRenderStateMan::ScreenTintScaleG(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ScreenTintScaleB);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_ScreenTintScaleB(int i);
-
 /**
  * Returns the screen tint scale's blue for render state @p i (1 while cRenderStateMan::m_indoor is set).
  *
@@ -382,8 +364,6 @@ float cRenderStateMan::ScreenTintScaleB(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ScreenTintOffsetR);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_ScreenTintOffsetR(int i);
-
 /**
  * Returns the screen tint offset's red for render state @p i (0 while cRenderStateMan::m_indoor is set).
  *
@@ -409,8 +389,6 @@ float cRenderStateMan::ScreenTintOffsetR(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ScreenTintOffsetG);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_ScreenTintOffsetG(int i);
-
 /**
  * Returns the screen tint offset's green for render state @p i (0 while cRenderStateMan::m_indoor is set).
  *
@@ -436,8 +414,6 @@ float cRenderStateMan::ScreenTintOffsetG(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ScreenTintOffsetB);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_ScreenTintOffsetB(int i);
-
 /**
  * Returns the screen tint offset's blue for render state @p i (0 while cRenderStateMan::m_indoor is set).
  *
@@ -463,8 +439,6 @@ float cRenderStateMan::ScreenTintOffsetB(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowCutoff);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_LightGlowCutoff(int i);
-
 /**
  * Returns the light glow cutoff for render state @p i.
  *
@@ -486,8 +460,6 @@ float cRenderStateMan::LightGlowCutoff(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowCutoffScale);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_LightGlowCutoffScale(int i);
-
 /**
  * Returns the light glow cutoff scale for render state @p i.
  *
@@ -509,8 +481,6 @@ float cRenderStateMan::LightGlowCutoffScale(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowCopyIntensity);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_LightGlowCopyIntensity(int i);
-
 /**
  * Returns the light glow copy intensity for render state @p i.
  *
@@ -532,8 +502,6 @@ float cRenderStateMan::LightGlowCopyIntensity(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowSourceIntensity);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_LightGlowSourceIntensity(int i);
-
 /**
  * Returns the light glow source intensity for render state @p i.
  *
@@ -555,8 +523,6 @@ float cRenderStateMan::LightGlowSourceIntensity(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowFrameIntensity);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_LightGlowFrameIntensity(int i);
-
 /**
  * Returns the light glow frame intensity for render state @p i.
  *
@@ -578,8 +544,6 @@ float cRenderStateMan::LightGlowFrameIntensity(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowBlend2);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_LightGlowBlend2(int i);
-
 /**
  * Returns the light glow's second blend intensity for render state @p i.
  *
@@ -601,8 +565,6 @@ float cRenderStateMan::LightGlowBlend2(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowBlend3);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_LightGlowBlend3(int i);
-
 /**
  * Returns the light glow's third blend intensity for render state @p i.
  *
@@ -665,8 +627,6 @@ float cRenderStateMan::AmbientLightIntensityOffset(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SnowSparkleDensity);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_SnowSparkleDensity(int i);
-
 /**
  * Returns the snow sparkle density for render state @p i, reduced inside tunnels.
  *

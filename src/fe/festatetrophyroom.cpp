@@ -639,8 +639,6 @@ void cFEStateRelogin::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateRelogin_onNetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* mem, cUIEngine* a1);
-
 /**
  * Handles lobby events on the reconnect screen: logs in again, re-selects the persona and returns to the online main
  * menu.
@@ -705,7 +703,6 @@ void cFEStateRelogin::onPopupEvent(cUIState* popup, unsigned int event)
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateRelogin_onVerifyPopupEvent);
 #ifdef SKIP_ASM
 extern "C" void* lobbyman_getConnMan();
-extern "C" void* cFEStateNetConfig_cFEStateNetConfig(void* mem, void* owner);
 
 /**
  * Handles the reconnect screen's popup: on its first option or back it gives up and opens the network configuration.

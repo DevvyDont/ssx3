@@ -2564,12 +2564,6 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetStatus);
 #ifdef SKIP_ASM
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
-struct cPS2MemCard_GetStatus_sVEntry {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-
 /**
  * Writes a status line for a port into a 16-bit buffer.
  *
@@ -3266,12 +3260,6 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetDeviceName);
 #ifdef SKIP_ASM
 // PORT: void view of sprintf1 (defined returning int); this caller treats it as void.
 extern "C" void sprintf1_v(unsigned short* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
-
-struct cPS2MemCard_GetDeviceName_sVEntry {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 
 /**
  * Writes the display name of a memory-card port.

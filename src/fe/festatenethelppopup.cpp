@@ -535,10 +535,6 @@ AccountLoginMenu::AccountLoginMenu(cDebugLobbyScreen* const& screen, const char*
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festatenethelppopup", AccountMenu_AccountMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
-extern "C" void* AccountDetailsMenu_AccountDetailsMenu(AccountDetailsMenu* self, void* a1, void* a2);
 extern char str_Login[];
 extern char str_Login_Method[];
 

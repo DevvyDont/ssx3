@@ -477,8 +477,6 @@ cAttachedDynamicEmitter::~cAttachedDynamicEmitter()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_loadEmitterTypes);
 #ifdef SKIP_ASM
-extern "C" void cAttachedEmitterFX_loadEmitterTypes(void);
-
 /**
  * Allocates and fills the shared attached-emitter type table cAttachedEmitterFX::mEmitterDataArray.
  *
@@ -497,7 +495,6 @@ void cAttachedEmitterFX::loadEmitterTypes() {
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_freeEmitterTypes);
 #ifdef SKIP_ASM
-extern "C" void cAttachedEmitterFX_freeEmitterTypes(void);
 extern "C" void func_002F8FF8__FPv();
 extern "C" void func_002FA5F8__FPv();
 

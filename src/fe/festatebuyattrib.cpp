@@ -200,7 +200,6 @@ void cFEStateBuyAttrib::onPopupEvent(cUIState* sender, unsigned int msg)
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIScreen;
-extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* mem, void* owner, void* state, int a3);
 
 
 /**

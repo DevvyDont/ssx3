@@ -364,7 +364,6 @@ int cOVState_PROFILE::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cKeyboardPopup_cKeyboardPopup(void* mem, void* engine, void* owner, int a3, int a4);
 extern "C" void cMCOverlayManager_SetAction(void* mp, int a1);
 
 // The localised string for @p key: FELocale's getStringByHash (slot 4) by hand, its slot read before the key is hashed.
@@ -703,11 +702,6 @@ void cOVState_AUTOSAVE::updateDone()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_onDestroyScreen);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateLodge_cFEStateLodge(void* self, void* mgr);
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
-    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
-
-
 /**
  * Tears down the autosave overlay and moves on to where the save was started from.
  *

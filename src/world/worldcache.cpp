@@ -293,9 +293,6 @@ cWorldMemoryMan::~cWorldMemoryMan()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("world/worldcache", cWorldMemoryMan_activateSectionMem);
 #ifdef SKIP_ASM
-void* cSectionBlockAllocator_cSectionBlockAllocator(void* self, int section, int index)
-    __asm__("cSectionBlockAllocator_cSectionBlockAllocator__FPvii");
-
 /**
  * Gives a world section its own "Section Allocator" drawing from one of the three block allocators.
  *
@@ -1428,8 +1425,6 @@ void cWorldView::update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("world/worldcache", cWorldView_recursiveFlushPages);
 #ifdef SKIP_ASM
-extern "C" void cWorldCache_flushPage(cWorldCache* cache, unsigned short id);
-
 /**
  * Flushes every hull page under a BSP node (cWorldCache_flushPage), walking both children (+0x50, +0x54).
  *

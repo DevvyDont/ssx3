@@ -32,9 +32,6 @@ static inline int curVol_99D8(cSndPlayOpts* p) { return p->mBaseVol[p->mInst]; }
 #define MIN_99D8(a, b) ((a) < (b) ? (a) : (b))
 #define MAX_99D8(a, b) ((a) >= (b) ? (a) : (b))
 
-extern "C" cStreamInstance* __15cStreamInstanceP12cSndPlayOptsii(
-        cStreamInstance* self, cSndPlayOpts* p, int heap, int extra);
-
 /**
  * Constructs a sound stream instance from play options: applies the volume scale and opens the stream.
  *
@@ -264,7 +261,6 @@ int cStreamInstance::GetStatus(void* out)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cStreamInstance_GetRequestStatus);
 #ifdef SKIP_ASM
-extern "C" void cStreamInstance_GetStatus(void*, void*);
 int SNDSTRM_requeststatus_view(int h, int a1) __asm__("SNDSTRM_requeststatus");
 
 /**
@@ -2042,8 +2038,6 @@ void cBankMonitorInstance::RestartSound(cBankMonitor* opts)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_CheckActive);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitorInstance_RestartSound(cBankMonitorInstance* self, cBankMonitor* monitor);
-
 /**
  * Starts or stops an instance's sound as it crosses its audible distance.
  *

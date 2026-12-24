@@ -670,11 +670,6 @@ static inline int IsLoaded_7B80(tInstanceRecord* m)
     return ok ? wc->m_HullPages[m->m_SMap.m_iHullID].m_State == 3 : 0;
 }
 
-// The graphics manager's slot this caller makes by hand (its argument is a call, so the hand-made call keeps retail's
-// order of the vtable reads): ClipBoundBox (93) of render/graphicsman.h, and the grid mesh's draw (slot 7 of
-// cGridMesh's vtable).
-typedef sVEntry<int(void*, t4Vector*, t4Vector*, t4Matrix*)> tClipBoundBoxSlot;
-
 /**
  * Draws a flexible bridge: its strip mesh with the bridge's transform, or the instance model when there is no
  * strip.
@@ -852,9 +847,6 @@ void cFlexRailNode::updateSpaceHash()
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_render);
 #ifdef SKIP_ASM
-// The graphics manager's ClipBoundBox (slot 93) with the matrix by reference, as render/graphicsman.h declares it.
-typedef sVEntry<int(void*, const t4Vector*, const t4Vector*, const t4Matrix&)> tClipBoundBoxRefSlot;
-
 extern int cFlexRailNode_render_initFlag;
 extern float cFlexRailNode_render_t[8][4];
 

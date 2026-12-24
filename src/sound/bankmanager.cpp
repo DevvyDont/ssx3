@@ -1132,7 +1132,6 @@ INCLUDE_ASM("sound/bankmanager", cSSXAudio_StartLocationMusic);
 extern "C" int* cBENewRaceInterface_getLocation(void*);
 extern "C" int cSSXAudio_GetFocusRider(void* self, int which);
 extern "C" void func_0028F108(void* self, int a1);
-extern "C" int cSSXAudio_IsPeakChallengeEvent(void* self);
 
 
 
@@ -1750,14 +1749,6 @@ bool cSSXAudio::PostMusicRequest(cMonitorInstance* event)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_HandleMusicRequest);
 #ifdef SKIP_ASM
-struct sBmVtE100 {
-    short delta;
-    short index;
-    void* fn;
-};
-
-typedef void (*tBmLoadE100)(void*, void*, int, void*, int);
-
 static inline void bmLoad_E100(cSSXAudio* self, char* bank, int n)
 {
     cMusicSys& mon = *self;
@@ -1983,15 +1974,6 @@ INCLUDE_ASM("sound/bankmanager", cSSXAudio_HandleMusicEvent);
 extern "C" int cSSXAudio_IsRaceEvent(void* self);
 extern "C" void cSSXAudio_WipeoutSlideEnd(void* self, int id);
 extern "C" void cSSXAudio_WipeoutTumbleEnd(void* self, int id);
-
-struct sBmVtE8C0 {
-    short delta;
-    short index;
-    void* fn;
-};
-
-typedef void (*tBmLoadE8C0)(void*, void*, int, void*, int);
-typedef int (*tBmSetE8C0)(void*, int);
 
 /**
  * Handles a music event id: 19 and 20 end and start the transport sequence, 21-25 fade, others set the state.
@@ -2680,14 +2662,6 @@ void cSSXAudio::StopSong()
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_PlayCharSelSong);
 #ifdef SKIP_ASM
-struct sBmVtFC58 {
-    short delta;
-    short index;
-    void* fn;
-};
-
-typedef void (*tBmLoadFC58)(void*, void*, int, void*, int);
-
 /**
  * Plays the "charsel" song (cMusicSys slot 2, tagged kSONGTAG_CharSel) and restores the front-end music state
  * (mFrontEndMusicMode).

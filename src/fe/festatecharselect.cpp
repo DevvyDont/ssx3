@@ -305,8 +305,6 @@ void cFEStateCharSelect::onWidgetCreate(cUIThing* pWidget)
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* owner, int a2);
-extern "C" void* cFEStateProfileLoad_cFEStateProfileLoad(void* mem, void* owner, int a2, unsigned char a3);
 extern "C" void cFECustom_setPlayerCtrlMask(void* self, char rider, unsigned char mask);
 
 static inline char* riderSlot_17E8(cFEStateCharSelect* self)
@@ -745,9 +743,6 @@ void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_onWidgetEvent);
 #ifdef SKIP_ASM
-struct cUIText;
-
-
 /**
  * Handles the cheat-character pictures: highlight, the shown name, picking one and backing out.
  *

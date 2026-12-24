@@ -944,11 +944,6 @@ void cMenu::drawBox(const tRect& rect, const tARGB& col)
 //100%
 INCLUDE_ASM("util/menu", cMenu_drawBox1);
 #ifdef SKIP_ASM
-// cMenu's vtable entry 8: drawBox(rect, colour) (cMenu_drawBox for a cMenu). Called through the entry where the
-// colour argument is a conditional: retail keeps &entry.fn live across the branch, the virtual call keeps &entry.
-typedef void tMenuDrawBoxFn(void* self, void* rect, const tARGB* color);
-typedef sVEntry<tMenuDrawBoxFn> sMenuDrawBoxEntry;
-
 /**
  * Draws a menu box in the selected or normal colour: the virtual drawBox (cMenu_drawBox for cMenu) with @p rect and
  * kBoxSelectedColor when @p on is nonzero, else kBoxUnselectedColor.
@@ -3929,10 +3924,6 @@ void cExpandMenuItem::setTitle(cMenuItem* item)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cExpandMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" void cMenu_checkFocus(cMenu* self);
-extern "C" void cMenu_prevFocus(cMenu* self);
-
-
 /**
  * Handles input for an expandable menu item by passing it to the focused item of its embedded menu.
  *

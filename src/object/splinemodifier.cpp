@@ -1272,11 +1272,6 @@ void cMultiSplineModifier::updateIntersectInfo(tIntersectInfo& intInfo)
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_render);
 #ifdef SKIP_ASM
-// The graphics-manager slot render calls by hand: 93 ClipBoundBox (its argument is a call).
-typedef sVEntry<int(void*, t4Vector*, t4Vector*, const t4Matrix&)> tClipBoundBoxSlot;
-
-
-
 /**
  * Draws every instance copy but the first that passes the view test, then the spline path when DrawPath is
  * set.
@@ -1933,8 +1928,6 @@ struct sSmRef_BD70 {
 
 #if RETAIL_VTABLES
 // cRailLink::unlink under its C name, for the hand-written destructor below.
-struct sSplineLink;
-extern "C" void cRailLink_unlink(sSplineLink* link);
 
 /**
  * Destroys a rail modifier: takes its rail-space node out of the Nash octree, re-inserts the spline's segments and

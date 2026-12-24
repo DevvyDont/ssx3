@@ -1554,8 +1554,6 @@ bool cReplay::isRecording() const
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cVisualEffect__cVisualEffect);
 #ifdef SKIP_ASM
-extern void* cVisualEffect_vtbl_view[] __asm__("cVisualEffect_vtbl");
-
 /**
  * Destroys a visual effect: re-installs the base vtable cVisualEffect_vtbl and frees the object when bit 0 of @p flags is set.
  *

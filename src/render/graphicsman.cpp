@@ -634,10 +634,8 @@ void cPS2GraphicsMan::copyDepthFog(int idx)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/graphicsman", cPS2GraphicsMan_queueDepthFogPass);
 #ifdef SKIP_ASM
-extern "C" void cPS2GraphicsMan_copyDepthFog(void* self, int idx);
 extern "C" char* cPS2ScratchPad_claimBuffer(void* self, unsigned int addr, int size, int flags);
 extern "C" int vramHeap_allocBlock(void* self, int size, int owner, int skipB, int level, int align);
-extern "C" void cPS2GraphicsMan_writeImageUpload16x16(void* self, int x, int y, char** pp);
 extern "C" void cPS2GraphicsMan_writeZToFrameCopy(cPS2GraphicsMan* self, int idx, int a, int b, int n, char** pp);
 
 struct sGmEntry_AC00 {
@@ -1062,8 +1060,6 @@ void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int u
 //100%
 INCLUDE_ASM("render/graphicsman", cPS2GraphicsMan_queueGreySubtract);
 #ifdef SKIP_ASM
-extern "C" void cPS2GraphicsMan_queueGreySubtract(void* self, int x, int w, int y, int grey, int alpha, int* handle);
-
 /**
  * Queues a GS pass that subtracts a grey level from a frame-buffer area and scales the rest: (Cd - grey) * @p alpha /
  * 128.
@@ -1226,8 +1222,6 @@ struct sGmEntry_C740 {
     float v[7];
 };
 
-
-extern "C" void cPS2GraphicsMan_copyLightGlow(void* self, int idx);
 
 /**
  * Copies the seven cLightGlow PS2 tweak values into the graphics manager's glow entry for view @p idx.
@@ -1922,7 +1916,6 @@ cStaticEmitter::cStaticEmitter()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_setupEmitter);
 #ifdef SKIP_ASM
-extern "C" void tParticleEmitter_calcBoundBox(void* a, void* b);
 // t4Vector with On Tour's inline constructors t4Vector(), t4Vector(float, float, float, float) and t4Vector(const
 // t4vect&); the copy constructor makes the by-value returns below go through memory, as in retail.
 struct t4VectorCtor : t4Vector {
@@ -2190,8 +2183,6 @@ cStaticEmitter::~cStaticEmitter()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/graphicsman", cStaticEmitter_update);
 #ifdef SKIP_ASM
-extern "C" void tParticleEmitter_stepContinous(void* self, float val);
-
 /**
  * Advances a static particle emitter: emits while its timer runs (or forever when negative) and steps its
  * texture animation.
@@ -2248,10 +2239,6 @@ void cStaticEmitter::render(const tBoundBox& bbox, const t4Vector& pos)
 //100%
 INCLUDE_ASM("render/graphicsman", cStaticEmitter_render1);
 #ifdef SKIP_ASM
-// The graphics-manager slot render1 still calls by hand: 93 ClipBoundBox (its argument GetNetMatrix() is a call; a
-// real virtual call keeps the slot address live across it, retail reads the vtable entry directly).
-typedef sVEntry<int(void*, const t4Vector*, const t4Vector*, const t4Matrix&)> tClipBoundBoxSlot;
-
 /**
  * Draws a static emitter's particles with its texture-animation frame, unless it is culled or hidden.
  *

@@ -112,7 +112,6 @@ void cFEStateOptions::onWidgetCreate(cUIThing* item)
 INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIScreen;
-extern "C" void* cKeyboardPopup_cKeyboardPopup(void* self, void* engine, void* owner, int a3, int a4);
 extern "C" void cFEStateOptions_saveOptionPrompt(cFEStateOptions* self);
 
 
@@ -633,11 +632,6 @@ struct sVE_189980a {
     short index;
     void (*fn)(void*);
 };
-struct sVE_189980b {
-    short delta;
-    short index;
-    void (*fn)(void*, char);
-};
 
 
 static inline int Is_189980(int id, char* s)
@@ -769,11 +763,6 @@ struct sVE_189D60a {
     short delta;
     short index;
     void (*fn)(void*);
-};
-struct sVE_189D60c {
-    short delta;
-    short index;
-    void (*fn)(void*, int, int);
 };
 
 
@@ -2218,7 +2207,6 @@ void cFEStateOptionsSaveLoad::onPopupEvent(cUIState* widget, unsigned int event)
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSaveLoad_onWidgetEvent);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc bound as operator new so gcc treats it as malloc-like.
-extern "C" void* cFEPopupConfirm_cFEPopupConfirm(void* self, void* engine, void* owner, unsigned short* text, int a4, int a5, int a6, int a7, int a8);
 
 
 
@@ -2315,12 +2303,6 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptionsDeviceSelect_onCreateScreen);
 struct cUIText;
 extern char str_pct_dmemory_card[];
 
-
-struct sVE_DD60 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 
 static inline cUIText* getObj_DD60(cUIState* self, char* name)
 {

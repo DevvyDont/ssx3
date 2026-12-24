@@ -976,8 +976,6 @@ struct sIniParser5FB0 {
     char pad[0x810 - 0xC];
 };
 
-struct sSaVt5FB0 { short delta; short index; void (*fn)(void*, char*, int, void*, int); };
-
 /**
  * Loads the front-end audio: the front-end sound levels, its main bank from banks.inf and the character-select music.
  *

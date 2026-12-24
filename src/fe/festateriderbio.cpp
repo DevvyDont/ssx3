@@ -193,10 +193,6 @@ void cFEStateRiderDetail::onPopupEvent(cUIState* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateCheatCharSelect_cFEStateCheatCharSelect(void* mem, void* engine, void* owner, int rider, int cid);
-extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* engine, int a2);
-extern "C" void* cKeyboardPopup_cKeyboardPopup(void* self, void* engine, void* owner, int a3, unsigned char a4);
-
 /**
  * Handles the rider-details options: edit the name, pick a cheat character, other screens, back and options.
  *

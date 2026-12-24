@@ -1210,13 +1210,8 @@ static inline t3Vector AsT3Vector_4888(const tf3Vector& v)
 }
 
 
-typedef int (*Query_4888)(void*, void*, void*, int, int);
-typedef sWsMat_4888* (*GetMat_4888)(void*, void*);
-typedef void (*SetXf_4888)(void*, float, sWsMat_4888*);
-typedef void (*Reset_4888)(void*);
 typedef int (*Tris_4888)(void*, void*, void*, sWsHit_4888*, int);
 typedef int (*Hit_4888)(void*, void*, void*);
-typedef int (*Mesh_4888)(void*, void*, sWsHit_4888*, int);
 
 void* cWorld_getSphereTreeInfo_4888(void* self, void* a1) __asm__("cWorld_getSphereTreeInfo__FPvT0");
 void* cWorld_getPolyModelInfo_4888(void* self, void* a1) __asm__("cWorld_getPolyModelInfo__FPvT0");

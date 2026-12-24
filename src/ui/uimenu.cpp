@@ -273,8 +273,6 @@ bool cUIMenu::onInput(const cUIInput* in)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_render2D);
 #ifdef SKIP_ASM
-struct cListNode;
-
 /**
  * Draws the menu's scroll bar and its visible child widgets at the menu's position plus the given offset.
  *

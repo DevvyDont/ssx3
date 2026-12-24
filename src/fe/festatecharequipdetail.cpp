@@ -365,7 +365,6 @@ cFEStateCharEquip::~cFEStateCharEquip()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onCreateScreen);
 #ifdef SKIP_ASM
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
 extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* self);
 
 /**
@@ -2564,7 +2563,6 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_openBuyPopup);
 #ifdef SKIP_ASM
-extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
 extern "C" void cBuyPopupInfo_initBuyBolt(cBuyPopupInfo* self, const char* boltName, int cost, int money);
 
 /**

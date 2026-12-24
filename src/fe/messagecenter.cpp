@@ -169,7 +169,6 @@ extern "C" void cFEStateRequestLine_updatePlayListCounter(cFEStateRequestLine* s
 extern "C" void cFEStateRequestLine_updateHilightedSongInfo(cFEStateRequestLine* self, int idx);
 extern "C" void cFEStateRequestLine_updateHelpText(cFEStateRequestLine* self, int idx);
 extern "C" void cFEStateRequestLine_updateButtonsText(cFEStateRequestLine* self, int idx);
-extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* engine, int a, int b);
 
 static inline int isSet_7500(tSongMask m, int i)
 {
@@ -695,8 +694,6 @@ void cFEStateRequestLine::updateHelpText(int idx)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateButtonsText);
 #ifdef SKIP_ASM
-struct cUIText;
-
 // cFEStateRequestLine (fe/festatebigradio.h) under its [O] member names.
 // Release-build assert: expands to an empty do { } while (0). The empty loop still leaves loop notes in the
 // RTL, which is what keeps the done-mask copy scheduled where the target has it.
@@ -910,7 +907,6 @@ void cFEStateRequestLine::buySong(int idx)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_showBuyPopup);
 #ifdef SKIP_ASM
-extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
 extern "C" void cBuyPopupInfo_initBuySong(cBuyPopupInfo* self, void* a1, int a2, int a3);
 extern "C" void cBuyPopupInfo_initBuySongByCredit(cBuyPopupInfo* self, void* song, int credit);
 

@@ -419,7 +419,6 @@ int cExecutionMan::checkHalt(bool flag)
 //99.25%
 INCLUDE_ASM("bx/appman", cExecutionMan_timerFunction__Fv);
 #ifdef SKIP_ASM
-int cExecutionMan_timerFunction(void) __asm__("cExecutionMan_timerFunction__Fv");
 /**
  * Runs the app manager's timer step (cAppMan_timerFunction) on cAppMan_TheAppMan.
  *

@@ -93,9 +93,6 @@ void cFEStateBonusMaterial::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateVideoPlayer_cFEStateVideoPlayer(void* self, void* engine, void* owner, signed char idx);
-
-
 /**
  * Plays the selected bonus video in a cFEStateVideoPlayer popup, or on kONPREV pushes the factory's state.
  *

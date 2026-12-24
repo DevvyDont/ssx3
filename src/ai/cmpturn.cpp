@@ -248,8 +248,6 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/cmpturn", cComputer_jumpSetupCruise);
 #ifdef SKIP_ASM
-extern "C" void cComputer_followPathCruise(void*, void*);
-
 /**
  * Cruise logic 0: lines the computer rider up for the jump ahead and starts the prewind once it gets there.
  *

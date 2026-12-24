@@ -317,11 +317,7 @@ INCLUDE_ASM("main/loadscreens", cDebugMenuScreen_update);
 
 
 
-struct cAppMan;
 int cInput_getState(void* pad, int button) __asm__("cInput_getState__FPvi");
-void* cPreFELoadScreen_cPreFELoadScreen(void* self) __asm__("cPreFELoadScreen_cPreFELoadScreen__FPv");
-void* cPreGameLoadScreen_cPreGameLoadScreen(void* self) __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
-void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("cAppMan_setNextModule__FP7cAppManUi");
 extern "C" void connectDebugDirectLink(cDebugMenuScreen* self);
 extern "C" int cDebugMenuScreen_getMaxAIRiders(cDebugMenuScreen* self, int quick, int mode, int event);
 extern "C" int cTrackFileMan_getPrevWCBAMStartLocation(sLSSub_B1B0* s, int i);
@@ -346,12 +342,6 @@ struct sApp_B4E0 {
 extern sApp_B4E0* SSXApp_b4 __asm__("SSXApp");
 
 
-
-struct sGfxVE_B4E0 {
-    short delta;
-    short index;
-    void* fn;
-};
 
 static inline bool commIdle_B4E0(cCommSystem* commSystem)
 {

@@ -392,7 +392,6 @@ INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onWidgetEvent);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 extern "C" void cUIState_cUIState1(void* self, void* engine, void* owner);
-extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* engine, int a2);
 
 
 
