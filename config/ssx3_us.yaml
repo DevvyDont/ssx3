@@ -427,11 +427,13 @@ segments:
       - [0x21f1d8, cpp, bx/dlmalloc]
       - [0x220f20, cpp, bx/dynamicmem]
       - [0x221550, cpp, bx/all_in_one_bx]
-      - [0x221b68, cpp, bx/execman_rest]
-
+      - [0x221b68, cpp, input/input]
       - [0x221ca0, cpp, input/inputmap]
-
-      - [0x2227d0, cpp, input/inputparse]
+      - [0x222298, cpp, input/inputpad]
+      - [0x222428, cpp, input/inputparse]
+      - [0x227a28, cpp, input/padcache]
+      - [0x227cf0, cpp, input/ps2pad]
+      - [0x228810, cpp, input/inputparse_rest]
 
       - [0x228890, cpp, intersect/aifwddiff]
 

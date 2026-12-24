@@ -6,7 +6,7 @@
 #include "input/inputpad.h"
 
 //100%
-INCLUDE_ASM("bx/execman_rest", memlog2);
+INCLUDE_ASM("input/input", memlog2);
 #ifdef SKIP_ASM
 /**
  * Returns the base-2 logarithm of a number, rounded up.
@@ -40,7 +40,7 @@ extern "C" int memlog2(int x)
 #endif
 
 //100%
-INCLUDE_ASM("bx/execman_rest", cInput_getValue);
+INCLUDE_ASM("input/input", cInput_getValue);
 #ifdef SKIP_ASM
 /**
  * Reads the analogue value of one input state from the input's map and pad.
@@ -59,7 +59,7 @@ float cInput::getValue(int state)
 extern "C" void* cInputMap_getState(cInputMap* map, cInputPad* pad, int state);
 
 //100%
-INCLUDE_ASM("bx/execman_rest", cInput_getValue1);
+INCLUDE_ASM("input/input", cInput_getValue1);
 #ifdef SKIP_ASM
 /**
  * Reads an input state's analogue value with a button modifier and eight config values, through the input's map and
@@ -85,7 +85,7 @@ float cInput::getValue1(int state, int modifier, float config0, float config1, f
 #endif
 
 //100%
-INCLUDE_ASM("bx/execman_rest", cInput_getState__FPvi);
+INCLUDE_ASM("input/input", cInput_getState__FPvi);
 #ifdef SKIP_ASM
 /**
  * Tells whether one input state is active, using the input's map and pad.
@@ -104,7 +104,7 @@ void* cInput::getState(int state)
 
 
 //100%
-INCLUDE_ASM("bx/execman_rest", cInput_getState1);
+INCLUDE_ASM("input/input", cInput_getState1);
 #ifdef SKIP_ASM
 /**
  * Tells whether an input state is active with a button modifier and eight config values, through the input's map and
