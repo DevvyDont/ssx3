@@ -569,7 +569,7 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_flush__Fv);
 int cSSXApp::flush()
 {
     if (PadCache != 0) {
-        return ((cPadCache*)PadCache)->flush();
+        return PadCache->flush();
     }
     return 0;
 }
@@ -590,17 +590,17 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_preUpdate);
  */
 bool cSSXApp::preUpdate()
 {
-    if (PadCache != 0 && ((cPadCache*)PadCache)->nextInput() != 0) {
+    if (PadCache != 0 && PadCache->nextInput() != 0) {
         if (cCommSystem_mCommSystem != 0) {
             cCommSystem_mCommSystem->update();
         }
         if (Keyboard != 0) {
-            ((cUsbKeyboard*)Keyboard)->update();
+            Keyboard->update();
         }
         int i;
         for (i = 0; i < 2; i++) {
-            int valueCount = ((cPadCache*)PadCache)->numButtons(i);
-            void* values = ((cPadCache*)PadCache)->buttonValues(i);
+            int valueCount = PadCache->numButtons(i);
+            void* values = PadCache->buttonValues(i);
             PC_HOOK(pad_line, i, valueCount, values); // PC: the controls' filters on the line (pc/controls/state.cpp)
             InputPads[i]->update(valueCount, (float*)values);
         }
@@ -620,7 +620,7 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_timerCallback__Fv);
 void cSSXApp::timerCallback()
 {
     if (PadCache != 0) {
-        ((cPadCache*)PadCache)->cacheInput();
+        PadCache->cacheInput();
     }
 }
 #endif

@@ -560,7 +560,6 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveAirMotion);
 extern "C" float cWipeoutMotion_intersectGround(cWipeoutMotion* self, tIntersectInfo* hit, t4Vector* dir);
 // PORT: the project names these __FPv (one void* param); this caller passes more.
 void cAirPredictor_land_137860(void* ap, void* pos, void* vel) __asm__("cAirPredictor_land__FPv");
-extern "C" void cRider_moveFromCollision(void* rider, const t4Vector& v);
 
 static inline bool isHuman_137860(cRider* rider)
 {
@@ -628,14 +627,14 @@ void cWipeoutMotion::resolveAirMotion()
             float pen = Vec4Dot(Vec4Sub(mPosition, hitB.Ipos), hitB.Inorm);
             if (pen < 0.0f)
             {
-                cRider_moveFromCollision(static_cast<cRider*>(this), Vec4Scale(hitB.Inorm, -pen));
+                moveFromCollision(Vec4Scale(hitB.Inorm, -pen));
             }
             WipeoutMotionState = kWMS_Ground;
         }
         else
         {
             t4Vector push = Vec4Scale(Vec4Scale(hitA.Inorm, 1.1f), depth);
-            cRider_moveFromCollision(static_cast<cRider*>(this), push);
+            moveFromCollision(push);
             if (groundParam < 0.0f || Vec4Dot(hitB.Inorm, hitA.Inorm) < 0.9f)
             {
                 float normSpeed = Vec4Dot(hitA.Inorm, mVelocity);
@@ -854,7 +853,7 @@ void cWipeoutMotion::resolveGroundMotion()
                 }
             }
             t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.1f), depth);
-            cRider_moveFromCollision(static_cast<cRider*>(this), push);
+            moveFromCollision(push);
             t4Vector netVelocity = Vec4Sub(mVelocity, hit.Ivel);
             float dot2 = Vec4Dot(Vec4Scale(hit.Inorm, -1.0f), netVelocity);
             if (0.0f <= dot2) {

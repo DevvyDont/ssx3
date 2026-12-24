@@ -519,7 +519,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
                    ? Vec4Dot(hit->Inorm, Vec4Sub(hit->Ivel, mVelocity)) : 0.0f;
     cInstanceNode* handler = obj->m_pActiveNode;
     if (handler == 0 || handler->shouldRebound()) {
-        cRider_moveFromCollision(this, Vec4Scale(hit->Inorm, depth * 1.1f));
+        moveFromCollision(Vec4Scale(hit->Inorm, depth * 1.1f));
         if (vn < 0.0f)
             vn = 0.0f;
         bounce = vn + Clamp_57B8(grip * vn, kph2cps(2.0f), kph2cps(50.0f));
@@ -975,7 +975,6 @@ INCLUDE_ASM("ai/ridercollide", cRider_checkRailBoardCollisions);
 // Rider touches down: kill the velocity into the ground, classify the landing from the board's
 // orientation against the ground normal (state at 0x328), and start the landing reaction.
 // PORT: the project names these __FPv (one param); callers pass a state too.
-extern "C" void cRider_rotateOrientation(cRider* self, const t4Vector& axis, float angle);
 
 // The unit defines this later with its own vector type; bind it by asm label.
 
@@ -1161,14 +1160,14 @@ bool cRider::checkRailBoardCollisions()
         }
     } else if (prev != RAIL_STYLE(this)) {
         if (prev == kRSM_FS) {
-            cRider_rotateOrientation(this, GetUp_6848(this), 1.5707964f);
+            rotateOrientation(GetUp_6848(this), 1.5707964f);
             mRiderAnim->changeHeadingOffset(1.5707964f);
             float yaw = 0.0f;
             cRiderAnim* riderAnim = mRiderAnim;
             riderAnim->OrientationOffset.P = t4vect_Origin;
             riderAnim->OrientationOffset.Q = AxisAngle_6848(t4vect_ZAxis, -yaw);
         } else if (prev == kRSM_BS) {
-            cRider_rotateOrientation(this, GetUp_6848(this), -1.5707964f);
+            rotateOrientation(GetUp_6848(this), -1.5707964f);
             mRiderAnim->changeHeadingOffset(-1.5707964f);
             float yaw = 0.0f;
             cRiderAnim* riderAnim = mRiderAnim;
@@ -1278,7 +1277,7 @@ bool cRider::checkRailBodyCollisions()
     info.Reflect = off;
     float clearance = Vec4Dot(delta, off);
     if (clearance < 50.0f) {
-        cRider_moveFromCollision(this, Vec4Scale(off, 50.0f - clearance));
+        moveFromCollision(Vec4Scale(off, 50.0f - clearance));
     }
     t4Vector oldVel = mVelocity;
     float push = MaxOf(Vec4Dot(off, Vec4Sub(hit.Ivel, mVelocity)), 0.0f) + kph2cps(2.0f);
@@ -1519,7 +1518,6 @@ static inline t4Vector Scale_7888(const t4Vector& v, float s)
     return r;
 #endif /* EE_INLINE_ASM */
 }
-extern "C" void cRider_moveFromCollision_m2537(void* rider, const t4Vector& v) __asm__("cRider_moveFromCollision");
 // Rider-rider collisions: for every other active rider, push the two apart when their sphere trees touch
 // (and exchange momentum along the contact), then shove the other rider when this one runs into it.
 
@@ -1570,8 +1568,8 @@ void cRider::checkOpponentCollisions()
                     Vec4SubInPlaceSplitNoClobberNoReorder(otherPush,
                                                           Scale_7888(other->mGroundNormal,
                                                                      Vec4Dot(otherPush, other->mGroundNormal)));
-                cRider_moveFromCollision_m2537(this, selfPush);
-                cRider_moveFromCollision_m2537(other, otherPush);
+                moveFromCollision(selfPush);
+                other->moveFromCollision(otherPush);
                 if (srec->CollideTick < AITick() - 3) {
                     t4Vector n = Vec4Normalize(dir);
                     float impulse = (Vec4Dot(other->mVelocity, n) - Vec4Dot(mVelocity, n)) / (mass + omass);

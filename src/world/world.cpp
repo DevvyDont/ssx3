@@ -416,7 +416,7 @@ INCLUDE_ASM("world/world", cWorld_getSphereTreeInfo__FPvT0);
  */
 int cWorld::getSphereTreeInfo(const tInstanceRecord* instance)
 {
-    return (int)((tInstanceRecord*)instance)->m_pCollideRecord->CollideModel->m_pSphTreeList;
+    return (int)instance->m_pCollideRecord->CollideModel->m_pSphTreeList;
 }
 #endif
 
@@ -435,7 +435,7 @@ INCLUDE_ASM("world/world", cWorld_getPolyModelInfo__FPvT0);
  */
 int cWorld::getPolyModelInfo(const tInstanceRecord* instance)
 {
-    return (int)((tInstanceRecord*)instance)->m_pCollideRecord->CollideModel->m_pPolyModelList;
+    return (int)instance->m_pCollideRecord->CollideModel->m_pPolyModelList;
 }
 #endif
 

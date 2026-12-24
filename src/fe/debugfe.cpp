@@ -2574,7 +2574,7 @@ void cFEInput::update()
     if (Keyboard != 0) {
         miAsciiKey = 0;
         miVKey = 0;
-        if (((cUsbKeyboard*)Keyboard)->readKey(0, &miVKey, &miAsciiKey) != 0)
+        if (Keyboard->readKey(0, &miVKey, &miAsciiKey) != 0)
             mbKeyReady = 1;
     }
 }

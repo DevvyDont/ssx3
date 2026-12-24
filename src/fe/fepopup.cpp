@@ -4689,7 +4689,7 @@ bool cKeyboardPopup::onGainTransition(bool first)
         mbTransistionDone = 1;
         mbCapsOn = 1;
         if (Keyboard != 0) {
-            mbCapsOn = (((cUsbKeyboard*)Keyboard)->mSlots[0].mFlags >> 1) & 1;
+            mbCapsOn = (Keyboard->mSlots[0].mFlags >> 1) & 1;
         }
         mbShiftOn = false;
         if (mbSetInputText == 0) {

@@ -2614,7 +2614,6 @@ INCLUDE_ASM("ai/computer", cRider_flagEventWipeout);
 #ifdef SKIP_ASM
 extern "C" void func_0030ECD8(void* xf, void* model, void* buf, int a3);
 void cRider_verifyRailslideModeDEBUG_view(cRider* self) __asm__("cRider_verifyRailslideModeDEBUG");
-extern "C" void cRider_rotateOrientation(cRider* self, const t4Vector& axis, float angle);
 struct sCfg_EB30 { int a; int b; };
 extern sCfg_EB30 kAnimIDInvalid_ai;
 
@@ -2861,12 +2860,12 @@ void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt
     setControlState(CS_Void);
     if (RailslideMode == kRSM_FS) {
         float ang = 1.5707964f;
-        cRider_rotateOrientation(this, GetUp_EB30(this), ang);
+        rotateOrientation(GetUp_EB30(this), ang);
         mRiderAnim->changeHeadingOffset(ang);
         ResetAnimOrientation_EB30((char*)mRiderAnim, 0.0f);
     } else if (RailslideMode == kRSM_BS) {
         float ang = -1.5707964f;
-        cRider_rotateOrientation(this, GetUp_EB30(this), ang);
+        rotateOrientation(GetUp_EB30(this), ang);
         mRiderAnim->changeHeadingOffset(ang);
         ResetAnimOrientation_EB30((char*)mRiderAnim, 0.0f);
     }

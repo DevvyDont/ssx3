@@ -1311,7 +1311,7 @@ void cRealFE::loadCharAnimations()
     for (i = 0; i < 1; i++) {
         cAdfDataSource* anim = new ("AdfDataSourceFE", 0, 0) cAdfDataSource(cRealFE::charAnimFiles[i]);
         cAnimDataBase_TheAnimDataBase_K1A2B00->anims[(unsigned char)i] = anim;
-        ((cGameAnimMap*)cGameAnimMap::TheGameAnimMap)->addSource(i, anim);
+        cGameAnimMap::TheGameAnimMap->addSource(i, anim);
     }
     cGameAnimMap_testResolve_p(cGameAnimMap::TheGameAnimMap);
     FILESYS_delbigsync(handle, 100);
@@ -1337,7 +1337,7 @@ void cRealFE::purgeCharAnimations()
         unsigned char idx = i;
         cAdfDataSource* animData = cAnimDataBase_TheAnimDataBase->DataSources[idx];
         if (animData != 0) {
-            ((cGameAnimMap*)cGameAnimMap::TheGameAnimMap)->remSource(animData);
+            cGameAnimMap::TheGameAnimMap->remSource(animData);
             cAnimDataBase* tbl = cAnimDataBase_TheAnimDataBase;
             tbl->DataSources[idx] = 0;
             tbl->purgeChanCache();

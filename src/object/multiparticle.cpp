@@ -164,7 +164,6 @@ void cMultiParticle::remInst(unsigned int key)
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticle_render);
 #ifdef SKIP_ASM
-extern "C" void cStaticEmitter_render(void* desc, tBoundBox* box, const t4Vector& center);
 
 static inline void* refToPtr58260(unsigned int p)
 {
@@ -214,7 +213,7 @@ void cMultiParticle::render()
             tBoundBox bounds = BoundBox;
             Vec4AddInPlaceSplitByValue(bounds.MinPoint, instancePos58260(inst));
             Vec4AddInPlaceSplitByValue(bounds.MaxPoint, instancePos58260(inst));
-            cStaticEmitter_render(((void*)Emitter), &bounds, Vec4Add(instancePos58260(inst), Offset));
+            Emitter->render(bounds, Vec4Add(instancePos58260(inst), Offset));
         }
     }
 }

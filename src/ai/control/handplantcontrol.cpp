@@ -2339,7 +2339,6 @@ extern sCurvePt_13D818* kLowSpeedRotation;
 
 extern "C" float cGroundMotion_getSnowForce_13D818(void* self, tSurfData* e, float h, float vn, float dt) __asm__("cGroundMotion_getSnowForce");
 extern "C" float cGroundMotion_getSlipForce_13D818(void* self, tSurfData* e, float a, float b) __asm__("cGroundMotion_getSlipForce");
-extern "C" void cRider_rotateOrientation(cRider* self, const t4Vector& axis, float angle);
 
 
 
@@ -2638,7 +2637,7 @@ void cGroundMotion::step()
     float kf = curve_13D818(kLowSpeedRotation, relSpeed * 0.036f);
     yawRate -= fwd * mSlewed[0].cur * kf;
     if (yawRate != 0.0f)
-        cRider_rotateOrientation(this, mGroundNormal, yawRate);
+        rotateOrientation(mGroundNormal, yawRate);
 
     tIntersectInfo hit;
     float dist;
@@ -2680,7 +2679,7 @@ void cGroundMotion::step()
             if (0.001f < al) {
                 Vec4DivInPlaceNoClobber(axis, al);
                 float tilt = -func_0031C128(MinOf(al, 1.0f)) * (1.0f / 60.0f) * snow->TurnAdjustRate;
-                cRider_rotateOrientation(this, axis, tilt);
+                rotateOrientation(axis, tilt);
             }
         }
         int layer = mRiderAnim->getCurrentAnimCategory(2);

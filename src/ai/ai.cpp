@@ -72,6 +72,7 @@
 #include "main/ssxappdtor.h"
 #include "sound/audiointerface.h"
 #include "visualfx/cutscenetransitionman.h"
+#include "be/beintscore.h"
 
 //100%
 INCLUDE_ASM("ai/ai", cAI_cAI);
@@ -552,7 +553,6 @@ void cAI::restart(tAIState state)
 //100%
 INCLUDE_ASM("ai/ai", cAI_commonInit);
 #ifdef SKIP_ASM
-extern "C" void cBEScoreInterface_processRiderStats(int rider, tRiderStats* stats);
 
 
 /**
@@ -581,7 +581,7 @@ void* cAI::commonInit(bool flag)
         cBeing& being = *Riders[i];
         if (being.isComputer() || flag != 0)
         {
-            cBEScoreInterface_processRiderStats(i, &Riders[i]->mMetrix->Totals);
+            cBEScoreInterface::processRiderStats(i, &Riders[i]->mMetrix->Totals);
             Riders[i]->initAlways();
         }
     }
@@ -1570,7 +1570,7 @@ void cAI::shutdown()
 {
     for (int i = 0; i < NumberOfRidersAllocated; i++)
     {
-        cBEScoreInterface_processRiderStats(i, &Riders[i]->mMetrix->Totals);
+        cBEScoreInterface::processRiderStats(i, &Riders[i]->mMetrix->Totals);
     }
     for (int i = 0; i < NumberOfPlayersAllocated; i++)
     {
@@ -1602,7 +1602,7 @@ void cAI::resetRidersStatTotals()
 {
     for (int i = 0; i < NumberOfRidersAllocated; i++)
     {
-        cBEScoreInterface_processRiderStats(i, &Riders[i]->mMetrix->Totals);
+        cBEScoreInterface::processRiderStats(i, &Riders[i]->mMetrix->Totals);
         Riders[i]->mMetrix->resetTotals();
     }
 }
@@ -1628,7 +1628,7 @@ void cAI::purgeAnims()
         cAdfDataSource* bank = cAnimDataBase_TheAnimDataBase->DataSources[(unsigned char)i];
         if (bank != 0)
         {
-            ((cGameAnimMap*)cGameAnimMap::TheGameAnimMap)->remSource(bank);
+            cGameAnimMap::TheGameAnimMap->remSource(bank);
             cAnimDataBase* animTable = cAnimDataBase_TheAnimDataBase;
             animTable->DataSources[(unsigned char)i] = 0;
             animTable->purgeChanCache();
@@ -1664,7 +1664,7 @@ void cAI::loadAnims()
     {
         cAdfDataSource* bank = new ("AdfDataSource", 0, 0) cAdfDataSource(kAnimBankName[i]);
         ((sAnimTable*)cAnimDataBase_TheAnimDataBase)->anims[(unsigned char)i] = bank;
-        ((cGameAnimMap*)cGameAnimMap::TheGameAnimMap)->addSource(i, bank);
+        cGameAnimMap::TheGameAnimMap->addSource(i, bank);
     }
     cGameAnimMap_testResolve_impl(cGameAnimMap::TheGameAnimMap);
     FILESYS_delbigsync(handle, 100);

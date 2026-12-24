@@ -1396,7 +1396,7 @@ void cMenuSys::input()
     *key = cMenuSys::kNoKey;
     *chr = cMenuSys::kNoKey;
     Key = menuKey;
-    if (menuKey == cMenuSys::kNoKey && Keyboard != 0 && ((cUsbKeyboard*)Keyboard)->readKey(0, key, chr) != 0) {
+    if (menuKey == cMenuSys::kNoKey && Keyboard != 0 && Keyboard->readKey(0, key, chr) != 0) {
         if (AsciiKey < 0x20) {
             AsciiKey = menuKey;
         }

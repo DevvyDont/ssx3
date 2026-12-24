@@ -96,43 +96,24 @@
 #include "visualfx/cutscenetransitionman.h"
 #include "visualfx/splashfx.h"
 #include "visualfx/transitionman.h"
+#include "be/beintbolt.h"
+#include "be/beintsavefile.h"
 
 extern "C" void cGame_load(cGame* self);
 
 // Declared again in the block below; these first declarations give the host the retail names.
-void cReplay_initLoad(void* p) __asm__("cReplay_initLoad__FPv");
 void* cBigFile_cBigFile(cBigFile* p) __asm__("cBigFile_cBigFile__FP8cBigFile");
-void cReplay_purgeLoad(void* p) __asm__("cReplay_purgeLoad__FPv");
-void cLoadTimer_startload(void* bar, float v) __asm__("cLoadTimer_startload__FPvf");
-void cGame_setPreloadState(void* self, int val) __asm__("cGame_setPreloadState__FPvi");
-void* cStreamPause_construct() __asm__("cStreamPause_construct__Fv");
-void cReplay_setReplayPadNum(void* p, int a) __asm__("cReplay_setReplayPadNum__FPvi");
-void cLoadTimer_setnextpercent(void* bar, float v) __asm__("cLoadTimer_setnextpercent__FPvf");
 void* cOcclusionMan_cOcclusionMan(void* p) __asm__("cOcclusionMan_cOcclusionMan__FPv");
 void* cBXLoadIndicator_cBXLoadIndicator(void* p) __asm__("cBXLoadIndicator_cBXLoadIndicator__FPv");
-void cBEBoltInterface_refreshVisibleBolts(void* iface) __asm__("cBEBoltInterface_refreshVisibleBolts__FPv");
 
 //100%
 INCLUDE_ASM("main/gameload", cGame_load);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 void cMemMan_free(void* p);
-void cLoadTimer_startload(void* bar, float v);
-void cLoadTimer_setnextpercent(void* bar, float v);
-extern "C" void cFELocale_loadOV(void* p);
-extern "C" void cSSXScriptEngine_Load(void* eng);
 extern "C" void* __5cFontPCci(void* p, const char* name, int a);
-extern "C" void cGameComm_syncGame(void* comm);
-void cBEBoltInterface_refreshVisibleBolts(void* iface);
-extern "C" void cBucketMan_init(void* bm, int n);
-extern "C" void cBucketMan_setsortflag(void* bm, int a);
-extern "C" void cCameraTriggerMan_init(void* p);
-void* cStreamPause_construct();
 void* cOcclusionMan_cOcclusionMan(void* p);
 extern "C" void* cWorld_cWorld(void* p);
 extern "C" void* cWorldLightMan_cWorldLightMan(void* p, void* a);
@@ -141,7 +122,6 @@ extern "C" void* __11cCrowdMan2d(void* p);
 extern "C" void* __11cCrowdMan3d(void* p);
 extern "C" void* __17cMultiParticleMan(void* p);
 extern "C" void* __12cInstanceManii(void* p, int a, int b);
-extern "C" void cIrradianceDataBase_Load(void* p);
 void* cBXLoadIndicator_cBXLoadIndicator(void* p);
 struct cBigFile;
 void* cBigFile_cBigFile(cBigFile* p);
@@ -153,21 +133,9 @@ int BXrand();
 extern "C" void GMsrand(int seed);
 extern "C" void* cAI_cAI(void* p);
 extern "C" void* __12cPlaybackMani(void* p, int n);
-extern "C" void cReplay_init(void* p);
-extern "C" void cAI_initAIRiders(void* ai);
-extern "C" void cGameModeMan_initGameMode(void* p, int mode);
-extern "C" char* cBESaveInterface_getGameReplayBuffer(void* iface);
 extern "C" void cAI_setPodiumActorList(void* ai, void* p);
-extern "C" void cAI_initAIActors(void* ai, int a);
-extern "C" void cAI_loadRiders(void* ai);
 extern "C" void THREAD_yieldticks(int n);
-extern "C" int cAI_isAILoadedAndReady(void* ai);
-void cReplay_initLoad(void* p);
-extern "C" void cReplay_load(void* p, void* a);
-void cReplay_purgeLoad(void* p);
-extern "C" void cBESaveInterface_releaseReplayBuffer(void* iface);
 extern "C" void* cGameViewMan_cGameViewMan(void* p, int a);
-extern "C" void cCamera_switchChaseControllerTargetRider(void* p, void* a);
 extern "C" void* __8cMenuSys(void* p);
 extern "C" char* FILE_load(const char* name, int flags);
 extern "C" void* cTransitionMan_cTransitionMan(void* p, int a, int i);
@@ -175,18 +143,13 @@ extern "C" void* cSplashManager_cSplashManager(void* p, int a, int i);
 extern "C" void* cCutSceneTransitionMan_cCutSceneTransitionMan(void* p, int a);
 extern "C" void* cFlagManager_cFlagManager(void* p, int a);
 extern "C" void* cSnowFall_cSnowFall(void* p, int a);
-extern "C" void cSSXAudio_InGameLoad(void* p);
 extern "C" void* cUIEngine_cUIEngine(void* p);
-extern "C" void cUIEngine_loadFile(void* ui, char* name);
 extern "C" void* cOVSound_cOVSound(void* p);
 extern "C" void* cOVStateHUD1P_cOVStateHUD1P(void* p, void* ui, int a);
 extern "C" void cUIStateStack_pushExplicit(void* stack, void* state);
-void cReplay_setReplayPadNum(void* p, int a);
-void cGame_setPreloadState(void* self, int val);
 extern "C" void cGame_updateState(cGame* self);
 extern "C" void THREAD_yield(int a);
 extern "C" int cGame_isPreloadedStateReady(cGame* self);
-extern "C" void cGameComm_syncWait(void* comm);
 extern "C" void cGame_setState(cGame* self, int a, int b, int refresh);
 extern "C" void* cObjNode_cObjNode1(void* p, int a);
 extern "C" void* cAIVisualEffectsMan_construct();
@@ -277,31 +240,31 @@ extern "C" void cGame_load(cGame* self)
 {
     sGridGL** pGrid = (sGridGL**)&self->BXNash;
     void** worlds = ((void**)&self->TransitionMan[0]);
-    void* bm = &gBucketMan_gl;
+    cBucketMan* bm = (cBucketMan*)(&gBucketMan_gl);
     void** lights = ((void**)&self->SplashManager[0]);
-    cLoadTimer_startload(&cAppMan_TheAppMan->LoadTimer, 13.199999809265137f);
-    cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 43.5f);
-    cFELocale_loadOV(SSXApp->FELocale);
+    cAppMan_TheAppMan->LoadTimer.startload(13.199999809265137f);
+    cAppMan_TheAppMan->LoadTimer.setnextpercent(43.5f);
+    SSXApp->FELocale->loadOV();
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         ps2GraphicsMan->InitTextures(0);
     }
     self->IsStreamPaused = 0;
     self->m_bFlushStreamer = 0;
-    cSSXScriptEngine_Load(ScriptEngine);
+    ScriptEngine->Load();
     sGridGL* grid = new (cMemMan_alloc(168, "Nash", 0, 0)) sGridGL;
     *pGrid = grid;
     grid->a4 = 0;
     grid->a0 = 0;
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     self->DebugFont = new ("DebugFont", 0, 0) cFont("data/fonts/debugfnt.sfn", 0);
     if (cGameComm_mGameComm != 0)
-        cGameComm_syncGame(cGameComm_mGameComm);
-    cBEBoltInterface_refreshVisibleBolts(cBE_getInterface_Fv(cBE_getBE(), 9));
-    cBucketMan_init(bm, 9);
-    cBucketMan_setsortflag(bm, 1);
-    cCameraTriggerMan_init(((char*)&gCamTriggerMan));
-    self->StreamPause = (cStreamPause*)cStreamPause_construct();
+        cGameComm_mGameComm->syncGame();
+    ((cBEBoltInterface*)cBE::getBE()->getInterface(9))->refreshVisibleBolts();
+    bm->init(9);
+    bm->setsortflag(1);
+    gCamTriggerMan.init();
+    self->StreamPause = (cStreamPause*)cStreamPause::construct();
     self->OcclusionMan = new ("OcclusionMan", 0x20000000, 0) cOcclusionMan;
     self->World = new ("World", 0, 0) cWorld;
     self->WorldLightMan = new ("WorldLightMan", 0x20000000, 0) cWorldLightMan(self->BXNash);
@@ -311,13 +274,13 @@ extern "C" void cGame_load(cGame* self)
     self->MultiParticleMan = new ("MultiParticleMan", 0x20000000, 0) cMultiParticleMan;
     self->InstanceMan = new ("InstancesMan", 0x20000000, 0) cInstanceMan(0x80, 0x40);
     PC_HOOK(instance_pool, self); // PC: an imported track's spline copies get a bigger pool (pc/tracks/pools.cpp)
-    cIrradianceDataBase_Load(cIrradianceDataBase_TheDataBase);
+    ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Load();
     self->LoadIndicator = new ("LoadIndicator", 0x20000000, 0) cBXLoadIndicator;
     self->mpTrackBigFile = new ("BigFile", 0, 0) cBigFile;
-    cGame_loadTrack(self);
+    self->loadTrack();
     self->Replay = new ("Replay", 0, 0) cReplay;
     self->FXLoader = (cFXLoader*)cFXLoader_cFXLoader(operator new(1, "FXLoader", 0, 0), 0);
-    cBE_getInterface_Fv(SSXApp->BE, 7);
+    SSXApp->BE->getInterface(7);
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
         float dt = SSXApp->TimerPeriod;
         int n = (int)((cBENetworkInterface_networkOpt.fLatency + (float)cGameComm_mGameComm->mNumSamples * dt) / dt) + 2;
@@ -331,16 +294,16 @@ extern "C" void cGame_load(cGame* self)
         self->AI = (cAI*)ai;
         ai->init();
     }
-    cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 55.0f);
+    cAppMan_TheAppMan->LoadTimer.setnextpercent(55.0f);
     self->PlaybackMan = new ("PlaybackMan", 0x20000000, 0) cPlaybackMan(40);
-    cReplay_init(self->Replay);
-    void* race = cBE_getInterface_Fv(SSXApp->BE, 5);
+    self->Replay->init();
+    cBESaveInterface* race = (cBESaveInterface*)SSXApp->BE->getInterface(5);
     int replay = cBESaveInterface_bDoReplay;
     if (replay != 0) {
-        cAI_initAIRiders((char*)self->AI);
+        self->AI->initAIRiders();
         signed char* gs = (signed char*)&cBENewRaceInterface_newRace;
-        cGameModeMan_initGameMode(SSXApp->GameModeMan, gs[0x4A]);
-        cAI_setPodiumActorList((char*)self->AI, cBESaveInterface_getGameReplayBuffer(race) + 0x20);
+        SSXApp->GameModeMan->initGameMode(gs[0x4A]);
+        cAI_setPodiumActorList((char*)self->AI, race->getGameReplayBuffer() + 0x20);
         int mode = gs[0x48];
         int sub = gs[0x4A];
         if (mode == 4) {
@@ -350,20 +313,20 @@ extern "C" void cGame_load(cGame* self)
             cAI* ai = self->AI;
             if (ai->NumberOfComputersAllocated == 0) {
                 if (mode == 0)
-                    cAI_initAIActors(ai, 0);
+                    ai->initAIActors(0);
                 else
-                    cAI_initAIActors(ai, 2);
+                    ai->initAIActors(2);
                 self->AI->ComputerActorsActive = 0;
             }
         }
-        while (!cAI_isAILoadedAndReady((char*)self->AI)) {
-            cAI_loadRiders((char*)self->AI);
+        while (!self->AI->isAILoadedAndReady()) {
+            self->AI->loadRiders();
             THREAD_yieldticks(1);
         }
-        cReplay_initLoad(self->Replay);
-        cReplay_load(self->Replay, cBESaveInterface_getGameReplayBuffer(race));
-        cReplay_purgeLoad(self->Replay);
-        cBESaveInterface_releaseReplayBuffer(race);
+        self->Replay->initLoad();
+        self->Replay->load(race->getGameReplayBuffer());
+        self->Replay->purgeLoad();
+        race->releaseReplayBuffer();
     }
     // PC: a descriptor race has one view, as the 2003 online game (pc/net/race.cpp)
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 || PC_HOOK_HANDLED(race_views, self))
@@ -374,7 +337,7 @@ extern "C" void cGame_load(cGame* self)
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 && cBENetworkInterface_networkOpt.bIsHost == 0) {
         cPlayer* secondPlayer = self->AI->Players[1];
         cRider* cam = secondPlayer;
-        cCamera_switchChaseControllerTargetRider(self->ViewMan->PlayerCamera[0], cam);
+        self->ViewMan->PlayerCamera[0]->switchChaseControllerTargetRider(cam);
     }
     PC_HOOK(race_camera, self); // PC: the view follows the local slot's rider (pc/net/race.cpp)
     cMenuSys* hud = new ("MenuSys", 0, 0) cMenuSys;
@@ -390,7 +353,7 @@ extern "C" void cGame_load(cGame* self)
     }
     if (file != 0)
         cMemMan_free(file);
-    cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 93.0f);
+    cAppMan_TheAppMan->LoadTimer.setnextpercent(93.0f);
     for (unsigned int i = 0; i < 2; i++) {
         worlds[i] = new ("cTransitionMan", 0, 0) cTransitionMan(3, i);
         lights[i] = new ("cSplashManager", 0, 0) cSplashManager(2, i);
@@ -399,13 +362,13 @@ extern "C" void cGame_load(cGame* self)
     self->FlagManager = new ("cFlagManager", 0, 0) cFlagManager(2);
     self->SnowFall = new ("SnowFall", 0, 0) cSnowFall(2);
     self->mUpdateTick = 0;
-    cSSXAudio_InGameLoad(gSSXAudio);
-    cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 99.0f);
+    gSSXAudio->InGameLoad();
+    cAppMan_TheAppMan->LoadTimer.setnextpercent(99.0f);
     sUIGL* ui = (sUIGL*)new ("UIEngine", 0, 0) cUIEngine;
     self->UI = (cUIEngine*)ui;
     ui->p10 = (void*)SSXApp->FELocale;
     char name[] = "data/ui/ov";     // retail copies the path to the stack and never reads the copy
-    cUIEngine_loadFile((sUIGL*)self->UI, "data/ui/ov");
+    self->UI->loadFile("data/ui/ov");
 #if RETAIL_VTABLES
     sUIDataGL* data = (sUIDataGL*)operator new(0x1C, "OVUIInput", 0, 0);
     data->flag = 0;
@@ -435,7 +398,7 @@ extern "C" void cGame_load(cGame* self)
     cUIStateStack_pushExplicit(((sUIGL*)self->UI)->stack, st);
 #else
     hudState->mAttrBits.mMode = 5;
-    cUIStateStack_pushExplicit(((sUIGL*)self->UI)->stack, hudState);
+    ((cUIStateStack*)((sUIGL*)self->UI)->stack)->pushExplicit(hudState);
 #endif /* RETAIL_VTABLES */
     self->mPreloadingState = 0;
     self->mPrevState = 0;
@@ -448,20 +411,20 @@ extern "C" void cGame_load(cGame* self)
     self->mPendingStateStartupFlag = 0;
     cGameState_mpGame = (self);
     if (replay != 0) {
-        cReplay_setReplayPadNum(self->Replay, gReplayPadNum);
-        cGame_setState((self), 0x10, 0, 0);
+        self->Replay->setReplayPadNum(gReplayPadNum);
+        self->setState(0x10, 0, 0);
     } else {
-        cGame_setPreloadState((self), 10);
+        self->setPreloadState(10);
         do {
-            cGame_updateState((self));
+            self->updateState();
             THREAD_yield(0);
-        } while (!cGame_isPreloadedStateReady((self)));
+        } while (!self->isPreloadedStateReady());
         if (cGameComm_mGameComm != 0)
-            cGameComm_syncWait(cGameComm_mGameComm);
+            cGameComm_mGameComm->syncWait();
         if (cBENewRaceInterface_newRace.cGamePath == 0)
-            cGame_setState((self), 10, 0, 0);
+            self->setState(10, 0, 0);
         else
-            cGame_setState((self), 10, 0, 0);
+            self->setState(10, 0, 0);
     }
 #if RETAIL_VTABLES
     sNamedGL* objNode = (sNamedGL*)operator new(20, "AIVisualEffectsMan", 0, 0);

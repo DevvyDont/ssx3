@@ -11743,7 +11743,6 @@ int cFEStateAuthDNASError::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsign
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_cFEStateNetAccountMem);
 #ifdef SKIP_ASM
-extern "C" void cSharedLoginMan_createInstance();
 extern char AccountData_view[] __asm__("AccountData");
 
 static inline void SetNames_001B6ED0(char* buf1, char* buf2, const char* a, const char* b)
@@ -11801,14 +11800,13 @@ cFEStateNetAccountMem::cFEStateNetAccountMem(cUIEngine* pEngine, cUIState* owner
         miStartState = 19;
         break;
     }
-    cSharedLoginMan_createInstance();
+    cSharedLoginMan::createInstance();
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem__cFEStateNetAccountMem);
 #ifdef SKIP_ASM
-extern "C" void cSharedLoginMan_destroyInstance();
 // PORT: unit declares cFEStateNet__cFEStateNet with one arg; the body takes (self, flags)
 extern "C" void cFEStateNet__cFEStateNet_dtor(void* self, int flags) __asm__("_$_11cFEStateNet");
 
@@ -11824,7 +11822,7 @@ extern "C" void cFEStateNet__cFEStateNet_dtor(void* self, int flags) __asm__("_$
 extern "C" void cFEStateNetAccountMem__cFEStateNetAccountMem(cFEStateNetAccountMem* self, int flags)
 {
     VPTR_OF(cListNode, self) = cFEStateNetAccountMem_vtbl;
-    cSharedLoginMan_destroyInstance();
+    cSharedLoginMan::destroyInstance();
     VPTR_OF(cListNode, self) = cFEBlankPopup_vtbl;
     cFEStateNet__cFEStateNet_dtor(((cFEStateNet*)self), flags);
 }
@@ -11835,7 +11833,7 @@ extern "C" void cFEStateNetAccountMem__cFEStateNetAccountMem(cFEStateNetAccountM
  */
 cFEStateNetAccountMem::~cFEStateNetAccountMem()
 {
-    cSharedLoginMan_destroyInstance();
+    cSharedLoginMan::destroyInstance();
 }
 #endif /* RETAIL_VTABLES */
 #endif
@@ -11875,13 +11873,7 @@ void cFEStateNetAccountMem::clearAccount()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_setStep);
 #ifdef SKIP_ASM
 extern "C" void cFEStateNetAccountMem_showErrorPopup(char* self, unsigned int msg);
-extern "C" int cSharedLoginMan_getCardFreeSpace(void* p);
-extern "C" void cSharedLoginMan_clearCardChanged(void* p);
-void cSharedLoginMan_requestReadAccount(void* p) __asm__("cSharedLoginMan_requestReadAccount__FPv");
-void cSharedLoginMan_requestSaveAccount(void* p) __asm__("cSharedLoginMan_requestSaveAccount__FPv");
-void cSharedLoginMan_requestCreateAccount(void* p) __asm__("cSharedLoginMan_requestCreateAccount__FPv");
 void func_00265E20(void* p) __asm__("func_00265E20__FPv");
-void cSharedLoginMan_requestFormat(void* p) __asm__("cSharedLoginMan_requestFormat__FPv");
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
 extern "C" void sprintf1_1B70D0(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
 
@@ -11924,16 +11916,16 @@ void cFEStateNetAccountMem::setStep(int state)
     switch ((unsigned int)state) {
     case 1: {
         unsigned short* text = mustrText;
-        cSharedLoginMan_clearCardChanged(SharedLoginMan);
-        cSharedLoginMan_requestReadAccount(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->clearCardChanged();
+        ((cSharedLoginMan*)SharedLoginMan)->requestReadAccount();
         sprintf1_1B70D0(text, Loc1B70D0("kT_MEMFECheckingCardPS2"), buf);
         showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 6: {
         unsigned short* text = mustrText;
-        cSharedLoginMan_clearCardChanged(SharedLoginMan);
-        cSharedLoginMan_requestReadAccount(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->clearCardChanged();
+        ((cSharedLoginMan*)SharedLoginMan)->requestReadAccount();
         sprintf1_1B70D0(text, Loc1B70D0("kT_MEMFECheckingCardPS2"), buf);
         showPopup(0, 0, 0, 0, 0, text);
         break;
@@ -11942,7 +11934,7 @@ void cFEStateNetAccountMem::setStep(int state)
         unsigned short* text = mustrText;
         mbCardError = 0;
         mbCardBusy = 0;
-        cSharedLoginMan_clearCardChanged(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->clearCardChanged();
         sprintf1_1B70D0(text, Loc1B70D0("kT_MEMOVOverWriteFile"), str);
         int yesId = GetHashValue32("kT_CMNYes");
         int noId = GetHashValue32("kT_CMNNo");
@@ -11957,15 +11949,15 @@ void cFEStateNetAccountMem::setStep(int state)
             break;
         }
         unsigned short* text = mustrText;
-        cSharedLoginMan_requestSaveAccount(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->requestSaveAccount();
         sprintf1_1B70D0(text, Loc1B70D0("kT_MEMOVSaveSavingPS2NGC"), buf);
         showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 12: {
         unsigned short* text = mustrText;
-        cSharedLoginMan_clearCardChanged(SharedLoginMan);
-        cSharedLoginMan_requestReadAccount(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->clearCardChanged();
+        ((cSharedLoginMan*)SharedLoginMan)->requestReadAccount();
         sprintf1_1B70D0(text, Loc1B70D0("kT_MEMFECheckingCardPS2"), buf);
         showPopup(0, 0, 0, 0, 0, text);
         break;
@@ -11974,7 +11966,7 @@ void cFEStateNetAccountMem::setStep(int state)
         unsigned short* text = mustrText;
         mbCardBusy = 0;
         mbCardError = 0;
-        cSharedLoginMan_clearCardChanged(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->clearCardChanged();
         sprintf1_1B70D0(text, Loc1B70D0("kT_MEMFormatCardPS2"), buf);
         int yesId = GetHashValue32("kT_CMNYes");
         int noId = GetHashValue32("kT_CMNNo");
@@ -11984,14 +11976,14 @@ void cFEStateNetAccountMem::setStep(int state)
     case 14: {
         mbCardBusy = 1;
         unsigned short* text = mustrText;
-        cSharedLoginMan_requestFormat(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->requestFormat();
         sprintf1_1B70D0(text, Loc1B70D0("kT_MEMFormattingPS2"), buf);
         showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 16: {
         mbCardBusy = 0;
-        if (cSharedLoginMan_getCardFreeSpace(SharedLoginMan) < 17) {
+        if (((cSharedLoginMan*)SharedLoginMan)->getCardFreeSpace() < 17) {
             miError = 3;
             setStep(17);
             break;
@@ -11999,7 +11991,7 @@ void cFEStateNetAccountMem::setStep(int state)
         mbCardBusy = 1;
         unsigned short* text = mustrText;
         copyToAccountData();
-        cSharedLoginMan_requestCreateAccount(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->requestCreateAccount();
         sprintf1_1B70D0(text, Loc1B70D0("kT_MEMOVSaveSavingPS2NGC"), buf);
         showPopup(0, 0, 0, 0, 0, text);
         break;
@@ -12014,8 +12006,8 @@ void cFEStateNetAccountMem::setStep(int state)
         break;
     case 20: {
         unsigned short* text = mustrText;
-        cSharedLoginMan_clearCardChanged(SharedLoginMan);
-        cSharedLoginMan_requestReadAccount(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->clearCardChanged();
+        ((cSharedLoginMan*)SharedLoginMan)->requestReadAccount();
         sprintf1_1B70D0(text, Loc1B70D0("kT_MEMFECheckingCardPS2"), buf);
         showPopup(0, 0, 0, 0, 0, text);
         break;
@@ -12024,7 +12016,7 @@ void cFEStateNetAccountMem::setStep(int state)
         unsigned short* text = mustrText;
         mbCardBusy = 0;
         mbCardError = 0;
-        cSharedLoginMan_clearCardChanged(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->clearCardChanged();
         strcpy1(text, Loc1B70D0("kT_POPUPTITLEDeleteAccount"));
         int yesId = GetHashValue32("kT_CMNYes");
         int noId = GetHashValue32("kT_CMNNo");
@@ -12038,7 +12030,7 @@ void cFEStateNetAccountMem::setStep(int state)
             break;
         }
         unsigned short* text = mustrText;
-        func_00265E20(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->func_00265E20();
         strcpy1(text, Loc1B70D0("kT_MEMDeletingPS2"));
         showPopup(0, 0, 0, 0, 0, text);
         break;
@@ -12055,7 +12047,7 @@ void cFEStateNetAccountMem::setStep(int state)
         unsigned short* text = mustrText;
         mbCardBusy = 0;
         mbCardError = 0;
-        cSharedLoginMan_clearCardChanged(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->clearCardChanged();
         sprintf1_1B70D0(text, Loc1B70D0("kT_MEMOVDamagedDataPS2"), buf);
         int yesId = GetHashValue32("kT_CMNYes");
         int noId = GetHashValue32("kT_CMNNo");
@@ -12069,7 +12061,7 @@ void cFEStateNetAccountMem::setStep(int state)
             break;
         }
         unsigned short* text = mustrText;
-        func_00265E20(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->func_00265E20();
         sprintf1_1B70D0(text, Loc1B70D0("kT_MEMOVSaveSavingPS2NGC"), buf);
         showPopup(0, 0, 0, 0, 0, text);
         break;
@@ -12078,7 +12070,7 @@ void cFEStateNetAccountMem::setStep(int state)
         mbCardBusy = 1;
         unsigned short* text = mustrText;
         copyToAccountData();
-        cSharedLoginMan_requestCreateAccount(SharedLoginMan);
+        ((cSharedLoginMan*)SharedLoginMan)->requestCreateAccount();
         sprintf1_1B70D0(text, Loc1B70D0("kT_MEMOVSaveSavingPS2NGC"), buf);
         showPopup(0, 0, 0, 0, 0, text);
         break;
@@ -12208,7 +12200,6 @@ void cFEStateNetAccountMem::updateLoadReadStep()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateSaveReadStep);
 #ifdef SKIP_ASM
-extern "C" int cSharedLoginMan_isCardUnformatted(void* p);
 
 static inline bool IsMode_001B7820(int m)
 {
@@ -12227,7 +12218,7 @@ void cFEStateNetAccountMem::updateSaveReadStep()
     if (IsMode_001B7820(4)) {
         setStep(7);
     } else if (IsMode_001B7820(5)) {
-        if (miError == 2 && cSharedLoginMan_isCardUnformatted(SharedLoginMan) != 0) {
+        if (miError == 2 && ((cSharedLoginMan*)SharedLoginMan)->isCardUnformatted() != 0) {
             setStep(13);
         } else if (miError == 1) {
             setStep(0x10);
@@ -12282,7 +12273,7 @@ void cFEStateNetAccountMem::updateMode2ReadStep()
     if (IsMode_001B7938(4)) {
         setStep(7);
     } else if (IsMode_001B7938(5)) {
-        if (miError == 2 && cSharedLoginMan_isCardUnformatted(SharedLoginMan) != 0) {
+        if (miError == 2 && ((cSharedLoginMan*)SharedLoginMan)->isCardUnformatted() != 0) {
             setStep(13);
         } else if (miError == 1) {
             setStep(0x10);
@@ -12381,7 +12372,7 @@ void cFEStateNetAccountMem::updateDeleteReadStep()
         } else if (error == 6) {
             setStep(21);
         } else if (error == 2) {
-            if (cSharedLoginMan_isCardUnformatted(SharedLoginMan) != 0) {
+            if (((cSharedLoginMan*)SharedLoginMan)->isCardUnformatted() != 0) {
                 mbAccountMismatch = 1;
                 miError = 0x18;
             }
@@ -12469,8 +12460,6 @@ void cFEStateNetAccountMem::updateRecreateSaveStep()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_onUpdate);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cSharedLoginMan_hasCardChanged(void* self);
-extern "C" void cSharedLoginMan_recheckCard(void* self);
 
 /**
  * Runs one frame of the account memory-card popup: polls the card and steps the current card state.
@@ -12486,7 +12475,7 @@ void cFEStateNetAccountMem::onUpdate()
     cSharedLoginMan_update(SharedLoginMan);
     int* mc = SharedLoginMan;
     miError = mc[1];
-    if (cSharedLoginMan_hasCardChanged(mc) != 0) {
+    if (((cSharedLoginMan*)mc)->hasCardChanged() != 0) {
         mbCardError = 1;
         if (miError == 0) {
             miError = 2;
@@ -12506,7 +12495,7 @@ void cFEStateNetAccountMem::onUpdate()
     case 19: setStep(20); break;
     case 20: this->updateDeleteReadStep(); break;
     case 22: this->updateDeleteStep(); break;
-    case 7: case 13: case 21: case 25: cSharedLoginMan_recheckCard(SharedLoginMan); break;
+    case 7: case 13: case 21: case 25: ((cSharedLoginMan*)SharedLoginMan)->recheckCard(); break;
     case 26: this->updateRemoveDamagedStep(); break;
     case 27: this->updateRecreateSaveStep(); break;
     case 28: case 29: break;
@@ -12523,7 +12512,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_showErrorPopup);
 
 
 
-extern "C" int cSharedLoginMan_isCardMissing(void* p);
 
 // sprintf1 is a varargs formatter (dst, fmt, ...); the plain declaration above is a 3-arg view.
 extern "C" void sprintf1_v(void* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
@@ -12568,7 +12556,7 @@ void cFEStateNetAccountMem::showErrorPopup(unsigned int mode)
     switch (mode) {
     case 2:
         if (mbCardBusy == 0) {
-            if (cSharedLoginMan_isCardUnformatted(SharedLoginMan)) {
+            if (((cSharedLoginMan*)SharedLoginMan)->isCardUnformatted()) {
                 sprintf1_v(mustrText, Loc_B7E40("kT_MEMOVNotFormattedPS2"), buf);
             } else {
                 formatNotDetectedText();
@@ -12629,7 +12617,7 @@ void cFEStateNetAccountMem::showErrorPopup(unsigned int mode)
         break;
     case 0:
         if (IsMode_001B7E40(22)) {
-            if (cSharedLoginMan_isCardMissing(SharedLoginMan)) {
+            if (((cSharedLoginMan*)SharedLoginMan)->isCardMissing()) {
                 sprintf1_v(mustrText, Loc_B7E40("kT_MEMOVNotDetectedPS2"), buf);
             } else {
                 sprintf1_v(mustrText, Loc_B7E40("kT_MEMFEFormatFailed"), buf);
@@ -12798,7 +12786,7 @@ void cFEStateNetAccountMem::onPopupEvent(cUIState* w, unsigned int msg)
         switch (msg) {
         case cUIState::kONSCREENPOPUPOPTION0:
             cFEStateNet::onPopupEvent(w, cUIState::kONSCREENPOPUPOPTION0);
-            if (cSharedLoginMan_isCardMissing(SharedLoginMan) != 0) {
+            if (((cSharedLoginMan*)SharedLoginMan)->isCardMissing() != 0) {
                 miError = 2;
                 setStep(this->getErrorStep(miState));
             } else if (mbCardError != 0) {
