@@ -114,6 +114,7 @@ struct cPlaybackMan {
 
     // Methods bound to their retail symbols by asm labels.
     bool isRecord() const __asm__("cPlaybackMan_isRecord");
+    bool isIdle() const { return State == kIdle; }   // [O]
     void update() __asm__("cPlaybackMan_update");
     void initLocation(const char* name) __asm__("cPlaybackMan_initLocation");
     void purgeLocation() __asm__("cPlaybackMan_purgeLocation");

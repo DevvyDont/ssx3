@@ -265,6 +265,7 @@ struct cReplay {
     void purge() __asm__("cReplay_purge");
     void setReplayState(int val) __asm__("cReplay_setReplayState__FPvi");
     bool isRecording() const __asm__("cReplay_isRecording");
+    bool isPlayback() const { return State != kGameRecording && State < kPreRace; }
     void update() __asm__("cReplay_update");
     void pushReplaySaveFrame() __asm__("cReplay_pushReplaySaveFrame");
     void popReplaySaveFrame() __asm__("cReplay_popReplaySaveFrame");

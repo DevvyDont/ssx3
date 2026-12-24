@@ -74,7 +74,7 @@ public:
     bool isPathInBox(float* lo, float* hi) const __asm__("cPath_isPathInBox");
     int getNumEvents() const __asm__("cPath_getNumEvents");
     tPathEventNode* getAllEvents() __asm__("cPath_getAllEvents");
-    t4Vector getPathPos(int* inRange, float pathParam) __asm__("cPath_getPathPos");
+    t4Vector getPathPos(float pathParam, int* inRange = 0) __asm__("cPath_getPathPos");
     struct tPathHeading;  // a tPathNode (path/basepath.cpp)
     tPathHeading getPathHeading(float pathParam) __asm__("cPath_getPathHeading");
 };

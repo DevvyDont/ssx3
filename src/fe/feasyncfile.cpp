@@ -72,7 +72,6 @@
 //100%
 INCLUDE_ASM("fe/feasyncfile", __15cFEAsyncManager);
 #ifdef SKIP_ASM
-extern "C" void FILESYS_addbigsync(char* name, int a1, int a2, void* out);
 
 /**
  * Constructs the front end's async manager, opening data/ui/mapgfx.big when it exists (handle at +0x58C).
@@ -80,7 +79,7 @@ extern "C" void FILESYS_addbigsync(char* name, int a1, int a2, void* out);
 cFEAsyncManager::cFEAsyncManager()
 {
     if (BXFILE_exists("data/ui/mapgfx.big") != 0) {
-        FILESYS_addbigsync("data/ui/mapgfx.big", 0, 100, (char*)&mMapGfxBigFile);
+        FILESYS_addbigsync("data/ui/mapgfx.big", 0, 100, &mMapGfxBigFile);
     }
 }
 #endif
@@ -88,7 +87,6 @@ cFEAsyncManager::cFEAsyncManager()
 //100%
 INCLUDE_ASM("fe/feasyncfile", _$_15cFEAsyncManager);
 #ifdef SKIP_ASM
-extern "C" void FILESYS_delbigsync(void* handle, int arg);
 
 /**
  * Destroys the async manager: closes data/ui/mapgfx.big if it exists, then frees the object when asked to.
@@ -96,7 +94,7 @@ extern "C" void FILESYS_delbigsync(void* handle, int arg);
 cFEAsyncManager::~cFEAsyncManager()
 {
     if (BXFILE_exists("data/ui/mapgfx.big") != 0) {
-        FILESYS_delbigsync((void*)mMapGfxBigFile, 100);
+        FILESYS_delbigsync(mMapGfxBigFile, 100);
     }
 }
 #endif

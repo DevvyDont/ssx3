@@ -56,7 +56,6 @@ float cInput::getValue(int state)
 }
 #endif
 
-extern "C" void* cInputMap_getState(cInputMap* map, cInputPad* pad, int state);
 
 //100%
 INCLUDE_ASM("input/input", cInput_getValue1);
@@ -90,15 +89,12 @@ INCLUDE_ASM("input/input", cInput_getState__FPvi);
 /**
  * Tells whether one input state is active, using the input's map and pad.
  *
- * Calls cInputMap_getState(Map, Pad, state), which is true when the state's value is nonzero.
- *
  * @param state  input state id (On Tour eInputStates)
- * @return nonzero when the state is active (On Tour returns bool)
+ * @return whether the state is active
  */
-void* cInput::getState(int state)
+bool cInput::getState(int state)
 {
-    cInput* input = (cInput*)this;
-    return cInputMap_getState(input->Map, input->Pad, state);
+    return Map->getState(Pad, state);
 }
 #endif
 

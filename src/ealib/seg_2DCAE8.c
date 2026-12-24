@@ -2527,7 +2527,7 @@ int FILESYS_sizesync(int file, int priority) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_addbigsync);
 #ifdef SKIP_ASM
-extern int FILESYS_addbig_ED50(int, int, int, int) __asm__("FILESYS_addbig");
+extern int FILESYS_addbig_ED50(const char *, int, int, int) __asm__("FILESYS_addbig");
 
 /**
  * Adds a BIG archive and waits: returns 1 when it was added (status 1) and stores the archive handle (0 when the
@@ -2539,7 +2539,7 @@ extern int FILESYS_addbig_ED50(int, int, int, int) __asm__("FILESYS_addbig");
  * @param outResult  receives the archive handle
  * @return 1 on success, else 0
  */
-int FILESYS_addbigsync(int name, int allocFlags, int priority, int *outResult) {
+int FILESYS_addbigsync(const char *name, int allocFlags, int priority, int *outResult) {
     int ok = 0;
     int request = FILESYS_addbig_ED50(name, allocFlags, priority, 0);
     if (request != 0) {

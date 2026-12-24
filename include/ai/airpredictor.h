@@ -82,6 +82,11 @@ struct cAirPredictor {
     void updateFlightPath(float dt, t4Vector& airPos, t4Vector& airVel) __asm__("cAirPredictor_updateFlightPath");
     void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cAirPredictor_writeToReplayFrame");
 
+    // EA's inline getters ([O]).
+    bool isSimDone() const { return SimState == kSS_SimDone || SimState == kSS_SimCheckObjectsDone; }
+    float getAirTimeLeft() const { return TotalAirTime - CurAirTime; }
+    float getCurrentAirTime() const { return CurAirTime; }
+
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cAirPredictor();
     ~cAirPredictor();

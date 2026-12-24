@@ -158,7 +158,7 @@ struct cBENewRaceInterface : public cBEInterface {
     int getDefaultGameMode(eBEGameEvent gameEvent) const __asm__("cBENewRaceInterface_getDefaultGameMode");
     void setNumberHumans(int humans) __asm__("cBENewRaceInterface_setNumberHumans__FPvi");
     void setNumberMission(int mission) __asm__("cBENewRaceInterface_setNumberMission__FPvi");
-    void* assignPlayer(int iGate, int iPlayer) __asm__("cBENewRaceInterface_assignPlayer__FPvii");
+    void assignPlayer(int iGate, int iPlayer) __asm__("cBENewRaceInterface_assignPlayer__FPvii");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void discard() __asm__("cBENewRaceInterface_discard");
     virtual void submit() __asm__("cBENewRaceInterface_submit");

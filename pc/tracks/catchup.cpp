@@ -46,7 +46,7 @@
 #include "sim.h"
 #include "tracks.h"
 
-t4Vector PcTracksPathPos(void* path, int* inRange, float param) __asm__("cPath_getPathPos");
+t4Vector PcTracksPathPos(void* path, float param, int* inRange = 0) __asm__("cPath_getPathPos");
 extern "C" void* cBE_getBE();
 void* PcTracksBEInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
@@ -262,7 +262,7 @@ extern "C" int PcHook_track_warp(cRider* r)
     const int rival = u && slot >= 0 ? u->rival[slot] : -1;
     if (rival >= 0 && ai->Riders[rival] && r->AIPath) {
         cRider* h = ai->Riders[rival];
-        const t4Vector ahead = PcTracksPathPos(r->AIPath, 0, r->PathParam + kHeadingAhead);
+        const t4Vector ahead = PcTracksPathPos(r->AIPath, r->PathParam + kHeadingAhead);
         float hx = ahead.x - r->PathPos.x, hy = ahead.y - r->PathPos.y;
         if (hx == 0.0f && hy == 0.0f)
             hx = 1.0f;                  // 0x118214: the two points meet: heading 0

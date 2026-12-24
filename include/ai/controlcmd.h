@@ -16,7 +16,7 @@
 // state i into member i at these bit positions (the 4-byte Bump command writes word 0 only); its pad inputs agree
 // across the commands (input 46 is every Reset, 17 JumpPressed, 18 JumpHeld, 19 BoostPressed, 20 BoostHeld,
 // 25 Handplant). The cComputer_get*Cmd functions fill the same members for computer riders.
-// The analog fields are 6-bit signed values scaled by 1/31 (0.032258...) by the readers.
+// The analog fields are 6-bit signed values: -1 .. 1 times 31. The getters and setters are EA's ([O]).
 // No CHECK_OFFSET lines: offsetof does not apply to bit-fields; CHECK_SIZE pins each record.
 
 #include "layout.h"
@@ -35,6 +35,15 @@ struct tCruiseCmd {
     int CruiseCrouch : 6;           // w0 bits 26-31 [O]; [U] cCruiseControl_update
     int CruiseBrake : 6;            // w1 bits 0-5 [O]; [U] cCruiseControl_update "desBrake"
     int BoardPress : 6;             // w1 bits 6-11 [O]
+
+    float getCruiseTurn() const { return CruiseTurn * (1.0f / 31.0f); }
+    float getCruiseCrouch() const { return CruiseCrouch * (1.0f / 31.0f); }
+    float getCruiseBrake() const { return CruiseBrake * (1.0f / 31.0f); }
+    float getBoardPress() const { return BoardPress * (1.0f / 31.0f); }
+    void setCruiseTurn(float value) { CruiseTurn = (int)(value * 31.0f); }
+    void setCruiseCrouch(float value) { CruiseCrouch = (int)(value * 31.0f); }
+    void setCruiseBrake(float value) { CruiseBrake = (int)(value * 31.0f); }
+    void setBoardPress(float value) { BoardPress = (int)(value * 31.0f); }
 };
 
 CHECK_SIZE(tCruiseCmd, 0x8);
@@ -52,6 +61,15 @@ struct tBoardPressCmd {
     int BoardPress : 6;             // w1 bits 0-5 [O]; [U] handleIntoState / handleExitState / checkForExit / checkForPivot /
                                     //      checkForWipeout "desPress"
     int BoardPivot : 6;             // w1 bits 6-11 [O]; [U] the same functions (their second 6-bit field)
+
+    float getCruiseTurn() const { return CruiseTurn * (1.0f / 31.0f); }
+    float getRailBalance() const { return RailBalance * (1.0f / 31.0f); }
+    float getBoardPress() const { return BoardPress * (1.0f / 31.0f); }
+    float getBoardPivot() const { return BoardPivot * (1.0f / 31.0f); }
+    void setCruiseTurn(float value) { CruiseTurn = (int)(value * 31.0f); }
+    void setRailBalance(float value) { RailBalance = (int)(value * 31.0f); }
+    void setBoardPress(float value) { BoardPress = (int)(value * 31.0f); }
+    void setBoardPivot(float value) { BoardPivot = (int)(value * 31.0f); }
 };
 
 CHECK_SIZE(tBoardPressCmd, 0x8);
@@ -65,6 +83,15 @@ struct tPrewindCmd {
     int PrewindFlip : 6;            // w0 bits 21-26 [O]
     int PrewindTurn : 6;            // w1 bits 0-5 [O]; [U] cPrewindControl_update
     int RailBalance : 6;            // w1 bits 6-11 [O]; [U] cPrewindControl_update
+
+    float getPrewindSpin() const { return PrewindSpin * (1.0f / 31.0f); }
+    float getPrewindFlip() const { return PrewindFlip * (1.0f / 31.0f); }
+    float getPrewindTurn() const { return PrewindTurn * (1.0f / 31.0f); }
+    float getRailBalance() const { return RailBalance * (1.0f / 31.0f); }
+    void setPrewindSpin(float value) { PrewindSpin = (int)(value * 31.0f); }
+    void setPrewindFlip(float value) { PrewindFlip = (int)(value * 31.0f); }
+    void setPrewindTurn(float value) { PrewindTurn = (int)(value * 31.0f); }
+    void setRailBalance(float value) { RailBalance = (int)(value * 31.0f); }
 };
 
 CHECK_SIZE(tPrewindCmd, 0x8);
@@ -76,6 +103,11 @@ struct tBumpCmd {
     unsigned int BoostHeld : 1;     // bit 14 [O]
     int CruiseTurn : 6;             // bits 15-20 [O]; [U] cBumpControl_update "turn"
     int RailBalance : 6;            // bits 21-26 [O]; [U] cBumpControl_update: cRider_setupRailBalance
+
+    float getCruiseTurn() const { return CruiseTurn * (1.0f / 31.0f); }
+    float getRailBalance() const { return RailBalance * (1.0f / 31.0f); }
+    void setCruiseTurn(float value) { CruiseTurn = (int)(value * 31.0f); }
+    void setRailBalance(float value) { RailBalance = (int)(value * 31.0f); }
 };
 
 CHECK_SIZE(tBumpCmd, 0x4);
@@ -89,6 +121,11 @@ struct tNaturalAirCmd {
     int GrabID : 8;                 // w0 bits 16-23 [O]
     int CruiseTurn : 6;             // w0 bits 24-29 [O]; [U] cNaturalAirControl_update
     int CruiseCrouch : 6;           // w1 bits 0-5 [O]; [U] cNaturalAirControl_update
+
+    float getCruiseTurn() const { return CruiseTurn * (1.0f / 31.0f); }
+    float getCruiseCrouch() const { return CruiseCrouch * (1.0f / 31.0f); }
+    void setCruiseTurn(float value) { CruiseTurn = (int)(value * 31.0f); }
+    void setCruiseCrouch(float value) { CruiseCrouch = (int)(value * 31.0f); }
 };
 
 CHECK_SIZE(tNaturalAirCmd, 0x8);
@@ -105,6 +142,28 @@ struct tSpinCmd {
     int AirAdjRotFB : 6;            // w1 bits 6-11 [O]; [U] cSpinControl_update ((input[1] << 20) >> 26)
     int AirAdjRotLR : 6;            // w1 bits 12-17 [O]; [U] cSpinControl_update ((input[1] << 14) >> 26)
     int BoardPress : 2;             // w1 bits 18-19 [O]; [U] cSpinControl_update ((input[1] << 12) >> 30)
+
+    float getSpinAdjust() const { return SpinAdjust * (1.0f / 31.0f); }
+    float getFlipAdjust() const { return FlipAdjust * (1.0f / 31.0f); }
+    float getAirAdjRotFB() const { return AirAdjRotFB * (1.0f / 31.0f); }
+    float getAirAdjRotLR() const { return AirAdjRotLR * (1.0f / 31.0f); }
+    void setSpinAdjust(float value) { SpinAdjust = (int)(value * 31.0f); }
+    void setFlipAdjust(float value) { FlipAdjust = (int)(value * 31.0f); }
+    void setAirAdjRotFB(float value) { AirAdjRotFB = (int)(value * 31.0f); }
+    void setAirAdjRotLR(float value) { AirAdjRotLR = (int)(value * 31.0f); }
+    // The stick's third way: -1, 0 or 1.
+    float getBoardPress() const
+    {
+        switch (BoardPress) {
+        case 1:
+            return 1.0f;
+        default:
+            return 0.0f;
+        case -1:
+            return -1.0f;
+        }
+    }
+    void setBoardPress(float value) { BoardPress = -0.5f <= value ? 0.5f < value : -1; }
 };
 
 CHECK_SIZE(tSpinCmd, 0x8);
@@ -112,6 +171,9 @@ CHECK_SIZE(tSpinCmd, 0x8);
 struct tGateCmd {
     unsigned int Count : 12;        // bits 0-11 [O]
     int Anticipate : 6;             // bits 12-17 [O]; [U] cGateControl_doSit / cGateControl_doGateRock; [R] cComputer_getGateCmd
+
+    float getAnticipate() const { return Anticipate * (1.0f / 31.0f); }
+    void setAnticipate(float value) { Anticipate = (int)(value * 31.0f); }
 };
 
 CHECK_SIZE(tGateCmd, 0x4);
@@ -128,6 +190,13 @@ struct tRailslideCmd {
     int RailSpin : 6;               // w1 bits 0-5 [O]; [U] cRailslideControl_update,
                                     //      cRailslideControl_checkAirMotion
     int BoardPress : 6;             // w1 bits 6-11 [O]; [U] cRailslideControl_update
+
+    float getRailBalance() const { return RailBalance * (1.0f / 31.0f); }
+    float getRailSpin() const { return RailSpin * (1.0f / 31.0f); }
+    float getBoardPress() const { return BoardPress * (1.0f / 31.0f); }
+    void setRailBalance(float value) { RailBalance = (int)(value * 31.0f); }
+    void setRailSpin(float value) { RailSpin = (int)(value * 31.0f); }
+    void setBoardPress(float value) { BoardPress = (int)(value * 31.0f); }
 };
 
 CHECK_SIZE(tRailslideCmd, 0x8);
@@ -149,6 +218,9 @@ CHECK_SIZE(tResetCmd, 0x4);
 struct tFinishLineCmd {
     unsigned int Count : 12;        // bits 0-11 [O]
     int CruiseTurn : 6;             // bits 12-17 [O]
+
+    float getCruiseTurn() const { return CruiseTurn * (1.0f / 31.0f); }
+    void setCruiseTurn(float value) { CruiseTurn = (int)(value * 31.0f); }
 };
 
 CHECK_SIZE(tFinishLineCmd, 0x4);
@@ -159,6 +231,9 @@ struct tHandplantCmd {
                                     //      field as a call argument compiles differently)
     unsigned int Handplant : 1;     // bit 13 [O]; [U] cHandplantControl_update
     int HandplantBalance : 6;       // bits 14-19 [O]; [U] cHandplantControl_update "desBal"
+
+    float getHandplantBalance() const { return HandplantBalance * (1.0f / 31.0f); }
+    void setHandplantBalance(float value) { HandplantBalance = (int)(value * 31.0f); }
 };
 
 CHECK_SIZE(tHandplantCmd, 0x4);
@@ -170,6 +245,9 @@ struct tUberGrindCmd {
     unsigned int BoostHeld : 1;     // bit 14 [O]
     int UberGrindID : 8;            // bits 15-22 [O]
     int RailBalance : 6;            // bits 23-28 [O]; [U] cUberGrindControl_update: cRider_setupRailBalance
+
+    float getRailBalance() const { return RailBalance * (1.0f / 31.0f); }
+    void setRailBalance(float value) { RailBalance = (int)(value * 31.0f); }
 };
 
 CHECK_SIZE(tUberGrindCmd, 0x4);

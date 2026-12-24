@@ -71,6 +71,6 @@ extern cBEAggressionInterface* cBEAggressionInterface_instance;
 
 extern void* cBEAggressionInterface_vtbl[16];
 
-void* cBEAggressionInterface_getThis();
+cBEAggressionInterface* cBEAggressionInterface_getThis();
 
 #endif /* BE_BEINTAGGRESSION_H */

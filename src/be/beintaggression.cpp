@@ -19,7 +19,7 @@ INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_getThis__Fv);
  *
  * @return the aggression interface
  */
-void* cBEAggressionInterface_getThis()
+cBEAggressionInterface* cBEAggressionInterface_getThis()
 {
     if (cBEAggressionInterface_instance == 0) {
 #if RETAIL_VTABLES

@@ -64,7 +64,7 @@ extern "C" float cPath_intersectPath(void* path, void* pos, void* out, void* dis
 extern "C" float cPath_intersectPath1(void* path, void* pos, void* out, void* dist, void* hint, int flat);
 extern "C" float cPath_getLength(void* path);
 extern "C" t4Vector cPath_getPathHeading(void* path, float param);
-t4Vector PcTracksPathPos(void* path, int* inRange, float param) __asm__("cPath_getPathPos");
+t4Vector PcTracksPathPos(void* path, float param, int* inRange = 0) __asm__("cPath_getPathPos");
 int PcTracksNearResetPaths(void* sys, void* pos, void** out, int maxOut) __asm__("cPathSys_getNearResetPaths__FPv");
 
 namespace {
@@ -194,7 +194,7 @@ t4Vector TrickyResetPos(cAIPath* path, float* param)
             lo = e.ParamEnd > lo ? e.ParamEnd : lo;
     }
     *param = lo == at ? hi : lo;
-    return PcTracksPathPos(path, 0, *param);
+    return PcTracksPathPos(path, *param);
 }
 
 /** Tricky's placement (0x118c08, 0x196758) of rider @p r, on an AI path, @p lead cm along it (the file's note). */
@@ -205,9 +205,9 @@ void PlaceAhead(cRider* r, float lead)
     const float len = cPath_getLength(cur), to = r->PathParam + lead;
     t4Vector probe;
     if (to <= len) {
-        probe = PcTracksPathPos(cur, 0, to);
+        probe = PcTracksPathPos(cur, to);
     } else {
-        t4Vector dir = cPath_getPathHeading(cur, len), end = PcTracksPathPos(cur, 0, len);
+        t4Vector dir = cPath_getPathHeading(cur, len), end = PcTracksPathPos(cur, len);
         float over = to - len;
         probe = end;
         probe.x += dir.x * over;
@@ -224,7 +224,7 @@ void PlaceAhead(cRider* r, float lead)
         float at = cPath_intersectPath(paths[i], &probe, &near, &dist, 1);
         if (cPath_getLength(paths[i]) - kEndMargin < at)
             continue;
-        t4Vector ahead = PcTracksPathPos(paths[i], 0, at + kAhead);
+        t4Vector ahead = PcTracksPathPos(paths[i], at + kAhead);
         float d = Dist2(probe, ahead) + Dist2(probe, near);
         if (d < bestD) {
             bestD = d;
@@ -237,7 +237,7 @@ void PlaceAhead(cRider* r, float lead)
     float at = cPath_intersectPath1(r->AIPath, &probe, &r->PathPos, &r->PathDistXY, r->mAIPathHint, 1);
     r->PathParam = at;
     r->PrevPathParam = at;
-    r->IntersectPos = PcTracksPathPos(r->AIPath, 0, at + kAhead);
+    r->IntersectPos = PcTracksPathPos(r->AIPath, at + kAhead);
     r->PathPos = TrickyResetPos(r->AIPath, &r->PathParam);
 }
 
@@ -353,7 +353,7 @@ extern "C" int PcHook_track_reset_path(cRider* r)
     if (PcTracksResetOwnPath()) {
         // SSX 2000's 0x1071f0: its own path at its own path position (+692), moved by 0x19c0b0; aimed 800 cm on
         r->PrevPathParam = r->PathParam;
-        r->IntersectPos = PcTracksPathPos(cur, 0, r->PathParam + kAhead);
+        r->IntersectPos = PcTracksPathPos(cur, r->PathParam + kAhead);
         r->PathPos = TrickyResetPos(cur, &r->PathParam);
         return 1;
     }
@@ -396,7 +396,7 @@ extern "C" int PcHook_track_path_switch(cRider* r, int keep)
         float at = cPath_intersectPath(paths[i], &probe, &near, &dist, 1);
         if (cPath_getLength(paths[i]) - kEndMargin < at)
             continue;
-        t4Vector ahead = PcTracksPathPos(paths[i], 0, at + kAhead);
+        t4Vector ahead = PcTracksPathPos(paths[i], at + kAhead);
         float d = Dist2(probe, ahead) + Dist2(r->mPosition, near);
         if (computer) {
             int w = (paths[i]->PathAttributes >> kWeightShift) & 0xFF, off = w - kTargetWeight;
@@ -412,7 +412,7 @@ extern "C" int PcHook_track_path_switch(cRider* r, int keep)
         r->mAIPathHint->NodeID = -1;
         float at = cPath_intersectPath1(best, &r->mPosition, &r->PathPos, &r->PathDistXY, r->mAIPathHint, 1);
         r->PathParam = at;
-        r->IntersectPos = PcTracksPathPos(best, 0, at + kAhead);
+        r->IntersectPos = PcTracksPathPos(best, at + kAhead);
         r->PrevPathParam = at;
     }
     return 1;

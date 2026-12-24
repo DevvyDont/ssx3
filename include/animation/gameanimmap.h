@@ -80,7 +80,7 @@ struct cGameAnimMap {
     cGameAnimMap();
     ~cGameAnimMap();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    static void testResolve() __asm__("cGameAnimMap_testResolve__Fv");
+    void testResolve() __asm__("cGameAnimMap_testResolve__Fv");
 
     static cGameAnimMap* TheGameAnimMap __asm__("cGameAnimMap_TheGameAnimMap");
     static char* GameAnimNames[] __asm__("cGameAnimMap_GameAnimNames");

@@ -222,6 +222,8 @@ int FILEDEV_getsize(int handle);
 int FILEDEV_getstartsector(int handle);
 int FILEDEV_readreq(int fsHandle, int buffer, int fileOffset, int byteCount);
 int FILEDEV_write(int handle, int buffer, int offset, int size);
+int FILESYS_addbigsync(const char* name, int memflags, int priority, int* retbighandle);
+int FILESYS_delbigsync(int bighandle, int priority);
 int FILESYS_addbig(char* name, int memFlags, int priority, int userData);
 int FILESYS_close(int filehandle, int priority, void* userdata);
 int FILESYS_closesync(int filehandle, int priority);

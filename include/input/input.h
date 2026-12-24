@@ -15,6 +15,21 @@
 struct cInputPad;
 struct cInputMap;
 
+// The inputs of a rider, as the input maps name them. [O] On Tour's enum eInputStates, whose first 47 are retail's:
+// cPlayer::getControlCmd fills each command field from the input of its name. The numbers from 47 on (camera, menus,
+// replays) are not checked against retail and left out.
+enum eInputStates {
+    kIS_CruiseTurn = 0, kIS_CruiseCrouch = 1, kIS_CruiseBrake = 2, kIS_BoardPress = 3, kIS_BoardPivot = 4,
+    kIS_AttackLeft = 5, kIS_AttackRight = 6, kIS_PrewindTurn = 7, kIS_PrewindSpin = 8, kIS_PrewindFlip = 9,
+    kIS_AirAdjRotFB = 10, kIS_AirAdjRotLR = 11, kIS_LateSpin = 12, kIS_RailSpin = 13, kIS_Spin = 14, kIS_Flip = 15,
+    kIS_WipeoutRecover = 16, kIS_JumpPressed = 17, kIS_JumpHeld = 18, kIS_BoostPressed = 19, kIS_BoostHeld = 20,
+    kIS_Tweak = 21, kIS_OllieHeld = 22, kIS_RailBalance = 23, kIS_HandplantBalance = 24, kIS_Handplant = 25,
+    kIS_GateAnticipate = 26, kIS_UberGrind1 = 27, kIS_UberGrind2 = 28, kIS_UberGrind3 = 29, kIS_UberGrind4 = 30,
+    kIS_Trick1 = 31, kIS_Trick2 = 32, kIS_Trick3 = 33, kIS_Trick4 = 34, kIS_Trick5 = 35, kIS_Trick6 = 36,
+    kIS_Trick7 = 37, kIS_Trick8 = 38, kIS_Trick9 = 39, kIS_Trick10 = 40, kIS_Trick11 = 41, kIS_Trick12 = 42,
+    kIS_Trick13 = 43, kIS_Trick14 = 44, kIS_Trick15 = 45, kIS_ResetPath = 46
+};
+
 struct cInput {
     cInputPad* Pad;                 // 0x00 [O]; [U] passed as the pad to cInputMap_getState / getValue
     cInputMap* Map;                 // 0x04 [O]; [U] the map whose statements getState / getValue evaluate
@@ -31,7 +46,7 @@ struct cInput {
                    float config5, float config6, float config7) __asm__("cInput_getState1");
     void setPad(cInputPad* inputPad) __asm__("cInput_setPad__FPvi");   // [O] void setPad(cInputPad * pad)
     void setMap(cInputMap* map) __asm__("cInput_setMap__FPvi");   // [O] void setMap(cInputMap * map)
-    void* getState(int state) __asm__("cInput_getState__FPvi");
+    bool getState(int state) __asm__("cInput_getState__FPvi");
 };
 
 CHECK_OFFSET(cInput, Pad, 0x00);

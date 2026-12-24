@@ -42,6 +42,10 @@
 // Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+
+// The hubs of the back end's sections (On Tour's enum eBESectionID; cBELibrary_sectionDB has the same numbers): 0 to 16
+// are the courses, 22 and up the pieces between them, the transport and the skies.
+enum eBESectionID { kSECTION_HUB_A = 17, kSECTION_HUB_E = 21 };
 #include "bx/memory.h"
 
 struct cGame;

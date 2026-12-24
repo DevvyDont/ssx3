@@ -227,6 +227,24 @@ CHECK_SIZE(tBEMyRules, 0x8);
 struct tBERuleOptionDB {
     tBEBraggingRights Bragging[2];  // 0x00 [O] ([4] in On Tour); [U] cBERules_getPlayerStartDelaySecs(i)
     tBEMyRules MyRules;             // 0x18 [O]; [U] + 0x1C read by cBERules_getAIStartDelaySecs
+
+    // cBERules' getters ([O]).
+    bool getUnlimitedBoost() const { return MyRules.UnlimitedBoost; }
+    bool getNoUberRails() const { return MyRules.NoUberRails; }
+    bool getSuperAI() const { return MyRules.SuperAI; }
+    bool getNoBoost() const { return MyRules.NoBoost; }
+    bool getKOBoostOnly() const { return MyRules.KOBoostOnly; }
+    bool getNoKnockDowns() const { return MyRules.NoKnockDowns; }
+    bool getNoIconMultiplier() const { return MyRules.NoIconMultiplier; }
+    bool getNoIconPoints() const { return MyRules.NoIconPoints; }
+    bool getNoIconPowerUp() const { return MyRules.NoIconPowerUp; }
+    bool getNoCheckPoints() const { return MyRules.NoCheckPoints; }
+    bool getFastRecovery(int player) const { return Bragging[player].FastRecovery; }
+    bool getLevel1Character(int player) const { return Bragging[player].Level1Character; }
+    bool getHalfPoints(int player) const { return Bragging[player].HalfPoints; }
+    bool getStartFullBoost(int player) const { return Bragging[player].StartFullBoost; }
+    bool getNoUberTricks(int player) const { return Bragging[player].NoUberTricks; }
+    bool getLooseAdrenalin(int player) const { return Bragging[player].LooseAdrenalin; }
 };
 
 CHECK_OFFSET(tBERuleOptionDB, Bragging, 0x00);
@@ -238,6 +256,7 @@ extern void* cBEOptionInterface_vtbl[16];
 
 extern "C" bool cBERules_hasModifiedRules(int i);
 extern "C" int cBERules_getMaxDelaySecs();
+extern "C" int cBERules_getAIStartDelaySecs();
 extern "C" int cBERules_getPlayerStartDelaySecs(int i);
 void* cBEOptionInterface_getThis();
 

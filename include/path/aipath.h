@@ -41,6 +41,8 @@ public:
     // (cComputer::scorePath's local SpeedCheck); [U] cComputer_scorePath rejects the path above its speed limit for
     // PS_SpeedLimit and below it for PS_SpeedMinimum.
     enum tPathSpeed { PS_SpeedLimit = 0, PS_SpeedMatch = 1, PS_NoPref = 2, PS_SpeedMinimum = 3, PS_MaxNum = 4 };
+    // PathAttributes bits 7-9: that speed, in km/h ([O]).
+    enum tSpeedLimit { SL_None = 0, SL_20 = 1, SL_40 = 2, SL_60 = 3, SL_80 = 4, SL_100 = 5, SL_120 = 6, SL_MaxNum = 7 };
 
     int PathAttributes;             // 0x038 [O]; [P] getPathAttributes (lw 0x38); [U] populateDataWithDefaults = 46,
                                     //       populateData(id 100) reads a tInt32 into it; cAIPath_getPathAttributes
@@ -56,6 +58,38 @@ public:
     int getIsResetPath() const __asm__("cAIPath_getIsResetPath");
     static bool isResetPermitted(cPath* table, float x) __asm__("cAIPath_isResetPermitted");
 };
+
+// EA's two helpers for PathAttributes ([O]).
+static inline int SpeedLimitConvert(cAIPath::tSpeedLimit value)
+{
+    if (value == cAIPath::SL_20)
+        return 20;
+    if (value == cAIPath::SL_40)
+        return 40;
+    if (value == cAIPath::SL_60)
+        return 60;
+    if (value == cAIPath::SL_80)
+        return 80;
+    if (value == cAIPath::SL_100)
+        return 100;
+    if (value == cAIPath::SL_120)
+        return 120;
+    return 0;
+}
+
+static inline void decodePathAttributes(int arg, int& score, int& speedtype, int& speedlimit, bool& isEasy,
+                                        bool& isMedium, bool& isHard, bool& isShortcut)
+{
+    score = (arg >> 10) * 10;
+    speedlimit = (arg >> 7) & 7;
+    speedtype = (arg >> 4) & 7;
+    isEasy = (arg >> 3) & 1;
+    isMedium = (arg >> 2) & 1;
+    isHard = (arg >> 1) & 1;
+    isShortcut = arg & 1;
+    if (speedlimit > 8)
+        speedlimit = 0;
+}
 
 CHECK_OFFSET(cAIPath, PathAttributes, 0x038);
 CHECK_OFFSET(cAIPath, IsResetPath, 0x03C);

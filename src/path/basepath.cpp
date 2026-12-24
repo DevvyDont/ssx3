@@ -793,7 +793,7 @@ static inline t4Vector bxVu0Add(const t4Vector& a, t4Vector b)
  * @param pathParam  the distance along the path (On Tour param)
  * @return the position (w = 1)
  */
-t4Vector cPath::getPathPos(int* inRange, float pathParam)
+t4Vector cPath::getPathPos(float pathParam, int* inRange)
 {
     t4Vector pos;
     pos.x = Start[0];

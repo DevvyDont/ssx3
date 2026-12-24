@@ -89,7 +89,7 @@ extern "C" t4Vector cAIPath_getResetPos(cPath* path, float* pathParam)
         *pathParam = lo;
     else
         *pathParam = hi;
-    return path->getPathPos(0, *pathParam);
+    return path->getPathPos(*pathParam);
 }
 #endif
 

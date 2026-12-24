@@ -95,7 +95,7 @@ void cRider::initPath(bool flag)
     PC_HOOK(track_path_init, this); // PC: an imported track's laps (pc/tracks)
     res = cPath_intersectPath1(AIPath, &mPosition, &PathPos, &PathDistXY, mAIPathHint, 1);
     PrevPathParam = PathParam = res;
-    t4Vector pos2 = AIPath->getPathPos(0, res + 796.0f);
+    t4Vector pos2 = AIPath->getPathPos(res + 796.0f);
     *(&IntersectPos) = pos2;
 }
 #endif
@@ -280,7 +280,7 @@ void cRider::updateAIPath()
     else
         PathParam = cPath_intersectPath(AIPath, &mPosition, &PathPos, &PathDistXY, 0);
     float k = calculateAheadDist(nf);
-    *(&IntersectPos) = AIPath->getPathPos(0, PathParam + k);
+    *(&IntersectPos) = AIPath->getPathPos(PathParam + k);
     cRider_setAimTarget_2(((char*)this), nf);
     if (0.0f < MinDistanceLeft)
     {
@@ -345,7 +345,7 @@ void cRider::checkTrackPathSwitch(bool skipCur)
             }
         }
         nearParam += 796.0f;
-        t4Vector aheadDelta = Vec4SubNoClobber(pos, paths[i]->getPathPos(0, nearParam));
+        t4Vector aheadDelta = Vec4SubNoClobber(pos, paths[i]->getPathPos(nearParam));
         t4Vector nearDelta = Vec4SubNoClobber(*(&mPosition), out);
         float dist = Vec4Dot(nearDelta, nearDelta) + Vec4Dot(aheadDelta, aheadDelta);
         if (dist < bestD) {
@@ -400,7 +400,7 @@ void cRider::checkAIPathSwitch(bool keep)
         if (paths[i]->getLength() - 200.0f < nearParam) {
             continue;
         }
-        t4Vector aheadDelta = Vec4SubNoClobberVolatile(pos, paths[i]->getPathPos(0, nearParam + 796.0f));
+        t4Vector aheadDelta = Vec4SubNoClobberVolatile(pos, paths[i]->getPathPos(nearParam + 796.0f));
         t4Vector nearDelta = Vec4SubNoClobberVolatile(*(&mPosition), out);
         float dist = Vec4Dot(nearDelta, nearDelta) + Vec4Dot(aheadDelta, aheadDelta);
         if (isComputer() == true) {
@@ -427,7 +427,7 @@ void cRider::checkAIPathSwitch(bool keep)
         mAIPathHint->NodeID = -1;
         float pathParam = cPath_intersectPath1(AIPath, &mPosition, &PathPos, &PathDistXY, mAIPathHint, 1);
         PathParam = pathParam;
-        *(&IntersectPos) = AIPath->getPathPos(0, pathParam + 796.0f);
+        *(&IntersectPos) = AIPath->getPathPos(pathParam + 796.0f);
         PrevPathParam = PathParam;
     }
 }

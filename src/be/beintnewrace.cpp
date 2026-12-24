@@ -368,13 +368,11 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_assignPlayer__FPvii);
  *
  * @param iGate  the start gate, 0-5
  * @param iPlayer  the player, 0-5
- * @return the address of playerID[iGate] (no meaning; On Tour's method is void)
  */
-void* cBENewRaceInterface::assignPlayer(int iGate, int iPlayer)
+void cBENewRaceInterface::assignPlayer(int iGate, int iPlayer)
 {
     cBENewRaceInterface_newRace.playerID[iGate] = iPlayer;
     cBENewRaceInterface_newRace.riderID[iPlayer] = iGate;
-    return &cBENewRaceInterface_newRace.playerID[iGate];
 }
 #endif
 

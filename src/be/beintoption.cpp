@@ -289,7 +289,7 @@ INCLUDE_ASM("be/beintoption", cBERules_getAIStartDelaySecs);
  *
  * @return the delay in seconds
  */
-extern "C" int cBERules_getAIStartDelaySecs(void* self)
+extern "C" int cBERules_getAIStartDelaySecs()
 {
     return cBERules_getMaxDelaySecs() - cBERules_mRules.MyRules.AIHeadStartSecs;
 }
