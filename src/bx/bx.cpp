@@ -1,7 +1,7 @@
 #include "common.h"
 
 //100%
-INCLUDE_ASM("seg/seg_218F38", BXFILE_exists);
+INCLUDE_ASM("bx/bx", BXFILE_exists);
 #ifdef SKIP_ASM
 struct sFileInfo_7F38 {
     int size;
@@ -22,7 +22,7 @@ extern "C" int BXFILE_exists(const char *name) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_218F38", BXFILE_sizez);
+INCLUDE_ASM("bx/bx", BXFILE_sizez);
 #ifdef SKIP_ASM
 struct sFileInfo_7F60 {
     int size;
@@ -47,7 +47,7 @@ extern "C" int BXFILE_sizez(const char *name) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_218F38", BXFILE_size);
+INCLUDE_ASM("bx/bx", BXFILE_size);
 #ifdef SKIP_ASM
 struct sFileInfo_7F98 {
     int size;
@@ -81,7 +81,7 @@ extern "C" void func_00317FC0(void) {
 }
 
 //100%
-INCLUDE_ASM("seg/seg_218F38", func_00317FC8);
+INCLUDE_ASM("bx/bx", func_00317FC8);
 #ifdef SKIP_ASM
 /**
  * Calls func_00317FC0, which does nothing.

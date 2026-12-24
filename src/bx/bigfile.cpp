@@ -1,6 +1,4 @@
 #include "common.h"
-#include "bx/blockman.h"
-
 #include "bx/bigfile.h"
 
 //100%
@@ -104,40 +102,3 @@ int cBigFile::open(const char* name, int memtype)
     return Mounted;
 }
 #endif
-
-//100%
-INCLUDE_ASM("bx/bigfile", cBlockMan_cBlockMan__FPv);
-#ifdef SKIP_ASM
-/**
- * Constructs an empty block manager: no memory, size or groups, and an alignment (+0x10) of 16.
- *
- * Called on gBlockMan during static initialisation.
- */
-cBlockMan::cBlockMan()
-{
-    Memory = 0;
-    Allignment = 0x10;
-    MemorySize = 0;
-    Groups = 0;
-    NumGroups = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/bigfile", cBlockMan_allignSize);
-#ifdef SKIP_ASM
-/**
- * Rounds a size up to a multiple of the block manager's alignment (+0x10).
- *
- * cBlockMan_init uses it for the block sizes and the total memory size.
- *
- * @param size  the size in bytes
- * @return @p size rounded up
- */
-int cBlockMan::allignSize(int size)
-{
-    int align = Allignment;
-    return align * ((size + align - 1) / align);
-}
-#endif
-

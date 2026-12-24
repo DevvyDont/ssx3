@@ -7,7 +7,7 @@ int tHashName32_getHashValue(uint*, const char*) __asm__("tHashName32_getHashVal
 
 //100%
 //https://decomp.me/scratch/YWMcE
-INCLUDE_ASM("hashvalue", tHashName32_getHashValue__FPUiPc);
+INCLUDE_ASM("bx/hashname", tHashName32_getHashValue__FPUiPc);
 #ifdef SKIP_ASM
 /**
  * Hashes a string to 32 bits with a PJW/ELF-style hash.
@@ -39,7 +39,7 @@ int tHashName32_getHashValue(uint* out, const char* str) {
 
 //100%
 //https://decomp.me/scratch/VD967
-INCLUDE_ASM("hashvalue", GetHashValue32__FPc);
+INCLUDE_ASM("bx/hashname", GetHashValue32__FPc);
 #ifdef SKIP_ASM
 /**
  * Returns the 32-bit name hash of a string.
@@ -57,7 +57,7 @@ int GetHashValue32(const char* param_1) {
 
 //https://decomp.me/scratch/ZrcdK
 //100%
-INCLUDE_ASM("hashvalue", tHashName64_getHashValue__FPUlPc);
+INCLUDE_ASM("bx/hashname", tHashName64_getHashValue__FPUlPc);
 #ifdef SKIP_ASM
 struct md5_ctx {
     unsigned int lo;    // 0x0
@@ -96,7 +96,7 @@ ulong tHashName64_getHashValue(ulong* out, char* str)
 
 //100%
 //https://decomp.me/scratch/I4NLb
-INCLUDE_ASM("hashvalue", GetHashValue64__FPc);
+INCLUDE_ASM("bx/hashname", GetHashValue64__FPc);
 #ifdef SKIP_ASM
 /**
  * Returns the 64-bit (MD5-based) name hash of a string.
@@ -113,7 +113,7 @@ ulong GetHashValue64(char* str) {
 #endif
 
 //100%
-INCLUDE_ASM("hashvalue", tHashName128_getHashValue);
+INCLUDE_ASM("bx/hashname", tHashName128_getHashValue);
 #ifdef SKIP_ASM
 struct sHash128_17710 {
     ulong lo;
@@ -147,7 +147,7 @@ sHash128_17710 tHashName128_getHashValue_impl(sHash128_17710* out, char* str)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("hashvalue", GetHashValue128);
+INCLUDE_ASM("bx/hashname", GetHashValue128);
 #ifdef SKIP_ASM
 struct sHash128 {
     ulong lo;

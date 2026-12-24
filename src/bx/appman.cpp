@@ -1,12 +1,22 @@
-#include "vtable.h"
 #include "common.h"
+#include "vtable.h"
 #include "bx/appman.h"
-#include "bx/loadtimer.h"
 #include "bx/execman.h"
-#include "bx/memblockman.h"
 #include "bx/memory.h"
 #include "ealib/threads.h"
-#include "libc.h"
+
+//100%
+INCLUDE_ASM("bx/appman", func_00316CC8);
+#ifdef SKIP_ASM
+/**
+ * Does nothing.
+ *
+ * Last function of the blockman unit, after the free routine cBlockMan_free. Nothing calls it.
+ */
+extern "C" void func_00316CC8(void) {
+
+}
+#endif
 
 //100%
 INCLUDE_ASM("bx/appman", cAppMan_cAppMan);
@@ -352,193 +362,3 @@ void cAppMan::loadexecpurge()
     delete ExecutionMan;
 }
 #endif
-
-
-//100%
-INCLUDE_ASM("bx/appman", cExecutionMan_cExecutionMan__FP13cExecutionMan);
-#ifdef SKIP_ASM
-/**
- * Constructs the base execution manager with no halt callback.
- *
- * main()'s inline cPS2ExecutionMan constructor calls it before storing the PS2 vtable.
- */
-cExecutionMan::cExecutionMan()
-{
-    HaltCallback = 0;
-    HaltData = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/appman", cExecutionMan_halt);
-#ifdef SKIP_ASM
-/**
- * Installs a halt callback and its data, then calls the execution manager's virtual slot 13 (vtable +0x68).
- *
- * The callback (+0x0) and its data (+0x4) are what cExecutionMan_checkHalt() later runs; the constructor clears both.
- *
- * @param callback  the halt callback
- * @param data  the data passed to it
- */
-void cExecutionMan::halt(void (*callback)(void*), void* data)
-{
-    HaltData = data;
-    HaltCallback = callback;
-    halt();
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/appman", cExecutionMan_checkHalt__FPvi);
-#ifdef SKIP_ASM
-/**
- * Runs the execution manager's halt callback, when one is set, and optionally its virtual halt.
- *
- * Calls HaltCallback with HaltData. When @p flag is set it then calls virtual slot 14, which
- * is pure in the base class; the PS2 execution manager's version (cPS2ExecutionMan_signalHalt) wakes a thread and then idles
- * forever.
- *
- * @param flag  nonzero to also call the virtual halt (cAppMan_checkHalt() passes 1, cPS2ExecutionMan_halt() passes 0)
- * @return no meaningful value; the body sets no return value
- */
-int cExecutionMan::checkHalt(bool flag)
-{
-    void (*fn)(void*) = HaltCallback;
-    if (fn != 0) {
-        fn(HaltData);
-        if (flag != 0) {
-            signalHalt();
-        }
-    }
-#ifdef HOST
-    return 0; // retail returns no value here ($v0 holds the callback's leftover)
-#endif /* HOST */
-}
-#endif
-
-//99.25%
-INCLUDE_ASM("bx/appman", cExecutionMan_timerFunction__Fv);
-#ifdef SKIP_ASM
-/**
- * Runs the app manager's timer step (cAppMan_timerFunction) on cAppMan_TheAppMan.
- *
- * The PS2 execution manager's timer thread (cPS2ExecutionMan_runTimerThread) calls it after each semaphore wait, passing itself, which is
- * ignored.
- *
- * @return no meaningful value (cAppMan_timerFunction sets none)
- */
-int cExecutionMan::timerFunction()
-{
-    return cAppMan_timerFunction(cAppMan_TheAppMan);
-}
-#endif
-
-//99.67%
-INCLUDE_ASM("bx/appman", getTheExecutionMan__Fv);
-#ifdef SKIP_ASM
-/**
- * Returns the execution manager (+0x8 of cAppMan_TheAppMan).
- *
- * cPS2ExecutionMan_signalTimer uses it to reach the PS2 execution manager's semaphore.
- *
- * @return the execution manager
- */
-cExecutionMan* getTheExecutionMan(void)
-{
-    return cAppMan_TheAppMan->ExecutionMan;
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/appman", cLoadTimer_startload__FPvf);
-#ifdef SKIP_ASM
-/**
- * Starts a load-progress timer: stores the estimated load time (+0xC) and zeroes the percentage, target, offset, scale
- * and decay.
- *
- * The previous target (+0x4) and target tick (+0x10) are left as they were. cAppMan_mainLoop starts the app manager's
- * timer (+0x38) with 10 when a module begins loading; the game and front-end loaders restart it with their own
- * estimates.
- *
- * @param rateScale  the estimated load time; cLoadTimer_setnextpercent scales the approach rate by it
- */
-void cLoadTimer::startload(float rateScale)
-{
-    loadtime = rateScale;
-    loadpercent = 0.0f;
-    target = 0.0f;
-    offset = 0.0f;
-    scale = 0.0f;
-    decay = 0.0f;
-}
-#endif
-
-
-//99.9%
-INCLUDE_ASM("bx/appman", cLoadTimer_setnextpercent__FPvf);
-#ifdef SKIP_ASM
-/**
- * Sets the next target percentage of a load-progress timer, from which the shown percentage eases towards it.
- *
- * Moves the old target to +0x4, stores the new one as target (+0x8) and offset (+0x14), the gap from the current
- * percentage as scale (+0x18) and the app manager's Tick as the target tick (+0x10). The decay (+0x1C) is -1.5 / (load
- * time * step * 0.01), so a larger step or estimate eases more slowly. The game loader (main/gameload) steps it from
- * 13.2 to 99.
- *
- * @param newValue  the new target percentage
- */
-void cLoadTimer::setnextpercent(float newValue)
-{
-    float old8 = target;
-    float raw = loadtime;
-    float diff = newValue - old8;
-    float x0 = loadpercent;
-    float rate = raw * diff;
-    int now = cAppMan_TheAppMan->Tick;
-    x0 = x0 - newValue;
-    rate = rate * 0.01f;
-    lasttarget = old8;
-    scale = x0;
-    targettick = now;
-    float result = -1.5f / rate;
-    offset = newValue;
-    target = newValue;
-    decay = result;
-}
-#endif
-
-
-//99.96%
-INCLUDE_ASM("bx/appman", cLoadTimer_update__FPv);
-#ifdef SKIP_ASM
-/**
- * Updates a load-progress timer's shown percentage from the time since its last target was set.
- *
- * percentage (+0x0) = offset (+0x14) + scale (+0x18) * expf((Tick - target tick) * TimerPeriod * decay), using
- * the app manager's Tick (+0x1C) and TimerPeriod (+0x14); expf is the exponential. cAppMan_mainLoop calls it
- * each frame while a module is loading.
- */
-void cLoadTimer::update()
-{
-    int delta = cAppMan_TheAppMan->Tick - targettick;
-    float ret = expf((float)delta * cAppMan_TheAppMan->TimerPeriod * decay);
-    loadpercent = offset + scale * ret;
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/appman", cLoadTimer_endload__FPv);
-#ifdef SKIP_ASM
-/**
- * Ends a load-progress timer: sets the offset and the shown percentage to 100 and the scale to 0.
- *
- * cAppMan_mainLoop calls it once the loading module reports it is done.
- */
-void cLoadTimer::endload()
-{
-    offset = 100.0f;
-    scale = 0.0f;
-    loadpercent = 100.0f;
-}
-#endif
-

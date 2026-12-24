@@ -10,7 +10,7 @@ struct md5_ctx {
 };
 
 //100%
-INCLUDE_ASM("md5", md5_process);
+INCLUDE_ASM("bx/md5", md5_process);
 #ifdef SKIP_ASM
 // The reference md5.c (L. Peter Deutsch) transform, little-endian path.
 struct md5_state_process {
@@ -140,7 +140,7 @@ extern "C" void md5_process(md5_ctx* ctx, const unsigned char* data)
 #endif
 
 //100%
-INCLUDE_ASM("md5", md5_init__FP7md5_ctx);
+INCLUDE_ASM("bx/md5", md5_init__FP7md5_ctx);
 #ifdef SKIP_ASM
 /**
  * Starts an MD5 computation: loads the four standard initial chaining values and zeroes the bit count.
@@ -163,7 +163,7 @@ void md5_init(md5_ctx* ctx)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("md5", md5_append);
+INCLUDE_ASM("bx/md5", md5_append);
 #ifdef SKIP_ASM
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 extern "C" void md5_process(md5_ctx* ctx, const unsigned char* data);
@@ -228,7 +228,7 @@ extern "C" void md5_append(md5_ctx* ctx, const unsigned char* data, int nbytes)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("md5", md5_finish);
+INCLUDE_ASM("bx/md5", md5_finish);
 #ifdef SKIP_ASM
 // Same layout as md5_ctx, viewed as the reference md5.c's md5_state_t (count[2], abcd[4]).
 struct md5_state_K4 {

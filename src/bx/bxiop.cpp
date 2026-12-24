@@ -1,13 +1,8 @@
 #include "common.h"
-#include "eevarargs.h"
-#include "bx/bxstring.h"
-#include "bx/dynamicmemman.h"
 #include "bx/memman.h"
 #include "bx/memory.h"
 #include "bx/ps2main.h"
-#include "dirtysock/tags.h"
 #include "ealib/ealib.h"
-#include "ealib/threads.h"
 #include "fe/ovstate.h"
 #include "libc.h"
 #include "main/crowdman2d.h"
@@ -16,210 +11,7 @@
 #include "sce/sifdev.h"
 
 //100%
-INCLUDE_ASM("seg/seg_21A1C0", cBXString_vprintf);
-#ifdef SKIP_ASM
-extern "C" long strtol(const char* s, char** end, int base);
-
-#define MAX_91C0(a, b) (((a) > (b)) ? (a) : (b))
-#define MIN_91C0(a, b) (((a) < (b)) ? (a) : (b))
-
-/**
- * Formats text into a string, printf style, from an argument list (vsprintf into a cBXString).
- *
- * It first estimates the length: one per plain character, and per conversion its flags ('#' adds 2), width and
- * precision (also from '*' arguments), then 2 for %c, the string length (at least 1) for %s, 128 for e/f/g/G and 32 for
- * integer and pointer conversions, limited by width and precision. It reserves that much (cBXString_getBuffer), formats
- * with vsprintf (vsprintf) and lets cBXString_releaseBuffer(-1) take the length from the text.
- *
- * @param self_  the string (cBXString)
- * @param fmt  the printf format
- * @param args  the argument list
- */
-// vsprintf into a cBXString: estimates the formatted length first (the MFC CString::FormatV
-// scheme), reserves it, then formats in place.
-void cBXString::vprintf(const char* fmt, va_list args)
-{
-    cBXString* self = (cBXString*)this;
-    va_list ap;
-    va_copy(ap, args);
-    int maxLen = 1;
-    const char* fmtPos;
-    for (fmtPos = fmt; *fmtPos != 0; fmtPos++) {
-        if (*fmtPos != '%' || *++fmtPos == '%') {
-            maxLen++;
-            continue;
-        }
-        int width = 0;
-        int widthArg = 0;
-        for (; *fmtPos != 0; fmtPos++) {
-            if (*fmtPos == '#')
-                maxLen += 2;
-            else if (*fmtPos == '*') {
-                widthArg = 1;
-                width = va_arg(ap, int);
-            } else if (*fmtPos == '-' || *fmtPos == '+' || *fmtPos == '0' || *fmtPos == ' ')
-                ;
-            else
-                break;
-        }
-        if (!widthArg) {
-            char* end;
-            width = strtol(fmtPos, &end, 10);
-            fmtPos = end;
-        }
-        int precision = 0;
-        if (*fmtPos == '.') {
-            fmtPos++;
-            if (*fmtPos == '*') {
-                precision = va_arg(ap, int);
-                fmtPos++;
-            } else {
-                char* end;
-                precision = strtol(fmtPos, &end, 10);
-                fmtPos = end;
-            }
-        }
-        switch (*fmtPos) {
-        case 'h':
-        case 'l':
-        case 'F':
-        case 'N':
-        case 'L':
-            fmtPos++;
-            break;
-        }
-        int itemLen = 0;
-        switch (*fmtPos) {
-        case 'c':
-        case 'C':
-            itemLen = 2;
-            (void)va_arg(ap, int);
-            break;
-        case 's':
-        case 'S':
-            itemLen = strlen(va_arg(ap, char*));
-            itemLen = MAX_91C0(1, itemLen);
-            break;
-        }
-        if (itemLen != 0) {
-            itemLen = MAX_91C0(itemLen, width);
-            if (precision != 0)
-                itemLen = MIN_91C0(itemLen, precision);
-        } else {
-            switch (*fmtPos) {
-            case 'e':
-            case 'f':
-            case 'g':
-            case 'G':
-                (void)va_arg(ap, double);
-                itemLen = 128;
-                itemLen = MAX_91C0(itemLen, width + precision);
-                break;
-            case 'd':
-            case 'i':
-            case 'u':
-            case 'x':
-            case 'X':
-            case 'o':
-                (void)va_arg(ap, int);
-                itemLen = 32;
-                itemLen = MAX_91C0(itemLen, width + precision);
-                break;
-            case 'p':
-                (void)va_arg(ap, void*);
-                itemLen = 32;
-                itemLen = MAX_91C0(itemLen, width + precision);
-                break;
-            case 'n':
-                (void)va_arg(ap, int*);
-                break;
-            }
-        }
-        maxLen += itemLen;
-    }
-    va_end(ap);
-    self->getBuffer(maxLen);
-    vsprintf(self->Str, fmt, args);
-    self->releaseBuffer(-1);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_21A1C0", cBXString_printf);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-/**
- * Formats text into a string, printf style (sprintf into a cBXString).
- *
- * Builds the argument list from its variadic arguments and calls cBXString_vprintf.
- *
- * @param str  the string (cBXString)
- * @param fmt  the printf format, followed by its arguments
- */
-// sprintf into a cBXString.
-extern "C" void cBXString_printf(void* str, const char* fmt, ...)
-{
-    va_list ap;
-    va_start(ap, fmt);
-    ((cBXString*)str)->vprintf(fmt, ap);
-    va_end(ap);
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_21A1C0", cBXString_trimRight);
-#ifdef SKIP_ASM
-/**
- * Removes trailing white space from a string.
- *
- * Makes the text unshared (cBXString_copyBeforeWrite), finds where the last run of white space (bit 3 of the ctype
- * table _ctype_ + 1) starts, cuts the text there and sets the header's DataLength (text - 8). No retail code calls it.
- */
-// Strips trailing white space (_ctype_ + 1 is the ctype table, bit 8 = space).
-void cBXString::trimRight()
-{
-    copyBeforeWrite();
-    char* end = 0;
-    char* scanPos;
-    for (scanPos = Str; *scanPos != 0; scanPos++) {
-        if (end == 0)
-            end = scanPos;
-        if (!((_ctype_ + 1)[(int)*scanPos] & 8))
-            end = 0;
-    }
-    if (end != 0) {
-        *end = 0;
-        getData()->DataLength = end - Str;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_21A1C0", cBXString_trimLeft);
-#ifdef SKIP_ASM
-/**
- * Removes leading white space from a string.
- *
- * Makes the text unshared (cBXString_copyBeforeWrite), skips the leading white space (bit 3 of the ctype table
- * _ctype_ + 1), moves the rest (with its terminator) to the front (func_0041610C) and sets the header's DataLength (text
- * - 8). No retail code calls it.
- */
-// Strips leading white space.
-void cBXString::trimLeft()
-{
-    copyBeforeWrite();
-    char* textStart = Str;
-    while ((_ctype_ + 1)[(int)*textStart] & 8)
-        textStart++;
-    int len = getData()->DataLength - (textStart - Str);
-    func_0041610C(Str, textStart, len + 1);
-    getData()->DataLength = len;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_21A1C0", bxIop_initIop);
+INCLUDE_ASM("bx/bxiop", bxIop_initIop);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -241,7 +33,7 @@ extern "C" void bxIop_initIop(void* self)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_21A1C0", bxIop_getModuleDir);
+INCLUDE_ASM("bx/bxiop", bxIop_getModuleDir);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -260,7 +52,7 @@ extern "C" void bxIop_getModuleDir(void* self, char* out)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_21A1C0", bxIop_buildModulePath);
+INCLUDE_ASM("bx/bxiop", bxIop_buildModulePath);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -288,7 +80,7 @@ extern "C" void bxIop_buildModulePath(void* self, char* out, const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_21A1C0", bxIop_loadModule);
+INCLUDE_ASM("bx/bxiop", bxIop_loadModule);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 int sceSifLoadModule_view(const char* path, int argLen, const char* args) __asm__("sceSifLoadModule");
@@ -319,7 +111,7 @@ extern "C" int bxIop_loadModule(void* self, const char* name, int retry, int arg
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_21A1C0", bxIop_unloadModule);
+INCLUDE_ASM("bx/bxiop", bxIop_unloadModule);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -339,7 +131,7 @@ extern "C" void bxIop_unloadModule(void* self, int fd)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_21A1C0", bxIop_loadMsifrpc);
+INCLUDE_ASM("bx/bxiop", bxIop_loadMsifrpc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -356,7 +148,7 @@ extern "C" void bxIop_loadMsifrpc(void* self)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_21A1C0", func_00319800);
+INCLUDE_ASM("bx/bxiop", func_00319800);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void func_0040B1F8(void);
@@ -373,7 +165,7 @@ extern "C" void func_00319800(void* self)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_21A1C0", bxIop_rebootWithDnasImage);
+INCLUDE_ASM("bx/bxiop", bxIop_rebootWithDnasImage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -402,7 +194,7 @@ extern "C" void bxIop_rebootWithDnasImage(void* self)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_21A1C0", bxIop_powerOffThread);
+INCLUDE_ASM("bx/bxiop", bxIop_powerOffThread);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -432,7 +224,7 @@ extern "C" void bxIop_powerOffThread(int sema)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_21A1C0", bxIop_onPowerOff);
+INCLUDE_ASM("bx/bxiop", bxIop_onPowerOff);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -451,7 +243,7 @@ extern "C" void bxIop_onPowerOff(int sema)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_21A1C0", bxIop_installPowerOffHandler);
+INCLUDE_ASM("bx/bxiop", bxIop_installPowerOffHandler);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Sony EE kernel ThreadParam / SemaParam.
@@ -504,27 +296,5 @@ extern "C" void bxIop_installPowerOffHandler(void)
         StartThread(bxIop_powerOffThreadId, bxIop_powerOffSema);
         sceCdPOffCallback(bxIop_onPowerOff, bxIop_powerOffSema);
     }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_21A1C0", cMemMan_totalUnused);
-#ifdef SKIP_ASM
-/**
- * Returns the free bytes in the dynamic heap.
- *
- * Locks cMemMan_m_mutex, takes cDynamicMemMan_dlmallinfo's mallinfo of TheDynamicMemMan and returns cMemMan_m_heapSize minus its
- * uordblks (the bytes handed out), then unlocks. On Tour calls cDynamicMemMan::totalUsed, which retail inlines.
- *
- * @return the unused heap bytes
- */
-// Free heap bytes: heap size minus the bytes dlmalloc has handed out.
-extern "C" int cMemMan_totalUnused(void)
-{
-    MUTEX_lock(cMemMan_m_mutex);
-    mallinfo mi = ((cDynamicMemMan*)TheDynamicMemMan)->dlmallinfo();
-    int freeBytes = cMemMan_m_heapSize - mi.uordblks;
-    MUTEX_unlock(cMemMan_m_mutex);
-    return freeBytes;
 }
 #endif

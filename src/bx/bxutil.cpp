@@ -6,7 +6,7 @@
 #include "bx/memman.h"
 
 //100%
-INCLUDE_ASM("seg/seg_218AE8", cStatsCalc_add);
+INCLUDE_ASM("bx/bxutil", cStatsCalc_add);
 #ifdef SKIP_ASM
 /**
  * Adds a sample to running statistics: sum, sum of squares, minimum, maximum and count.
@@ -32,7 +32,7 @@ void cStatsCalc::add(float x)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_218AE8", tSemiSpace_set);
+INCLUDE_ASM("bx/bxutil", tSemiSpace_set);
 #ifdef SKIP_ASM
 // Plane through p with normal n: w = -dot(n, p).
 static inline void setPlane_7B50(t4Vector* out, const t4Vector& n, const t4Vector& p)
@@ -63,7 +63,7 @@ extern "C" void tSemiSpace_set(t4Vector* out, t4Vector* n, t4Vector* point, t4Ve
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_218AE8", tSemiSpace_isSimilar);
+INCLUDE_ASM("bx/bxutil", tSemiSpace_isSimilar);
 #ifdef SKIP_ASM
 static inline t4Vector mk_7C48(char *p)
 {
@@ -98,7 +98,7 @@ extern "C" bool tSemiSpace_isSimilar(char *planeA, char *planeB) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_218AE8", bxSetOutputChannels);
+INCLUDE_ASM("bx/bxutil", bxSetOutputChannels);
 #ifdef SKIP_ASM
 /**
  * Stores the bx output-channel mask OutputChannelMask (initially 1).
@@ -113,7 +113,7 @@ extern "C" void bxSetOutputChannels(int mask) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_218AE8", bxGetOutputChannels);
+INCLUDE_ASM("bx/bxutil", bxGetOutputChannels);
 #ifdef SKIP_ASM
 /**
  * Returns the bx output-channel mask OutputChannelMask (initially 1).

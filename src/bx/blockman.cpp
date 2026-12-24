@@ -1,6 +1,42 @@
 #include "common.h"
 #include "bx/blockman.h"
 
+//100%
+INCLUDE_ASM("bx/blockman", cBlockMan_cBlockMan__FPv);
+#ifdef SKIP_ASM
+/**
+ * Constructs an empty block manager: no memory, size or groups, and an alignment (+0x10) of 16.
+ *
+ * Called on gBlockMan during static initialisation.
+ */
+cBlockMan::cBlockMan()
+{
+    Memory = 0;
+    Allignment = 0x10;
+    MemorySize = 0;
+    Groups = 0;
+    NumGroups = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/blockman", cBlockMan_allignSize);
+#ifdef SKIP_ASM
+/**
+ * Rounds a size up to a multiple of the block manager's alignment (+0x10).
+ *
+ * cBlockMan_init uses it for the block sizes and the total memory size.
+ *
+ * @param size  the size in bytes
+ * @return @p size rounded up
+ */
+int cBlockMan::allignSize(int size)
+{
+    int align = Allignment;
+    return align * ((size + align - 1) / align);
+}
+#endif
+
 INCLUDE_ASM("bx/blockman", cBlockMan_init);
 
 
@@ -88,17 +124,5 @@ void cBlockMan::free(int* ptr)
             return;
         }
     }
-}
-#endif
-//100%
-INCLUDE_ASM("bx/blockman", func_00316CC8);
-#ifdef SKIP_ASM
-/**
- * Does nothing.
- *
- * Last function of the blockman unit, after the free routine cBlockMan_free. Nothing calls it.
- */
-extern "C" void func_00316CC8(void) {
-
 }
 #endif

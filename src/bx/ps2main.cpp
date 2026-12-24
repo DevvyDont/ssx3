@@ -1,27 +1,890 @@
 #include "common.h"
-#include "eefpu.h"
-#include "vu0.h"
+#include "pc_hook.h"
+#include "eeasm.h"
+#include "plat/eesystem.h"
 #include "bx/appman.h"
 #include "bx/execman.h"
-#include "bx/math3d.h"
-#include "bx/bxutil.h"
+#include "bx/memblockman.h"
 #include "bx/cubicspline.h"
-#include "bx/memman.h"
+#include "bx/hashname.h"
 #include "bx/memnew.h"
+#include "bx/memory.h"
 #include "bx/ps2main.h"
-#include "ealib/filesys.h"
+#include "ealib/cdvd.h"
 #include "ealib/threads.h"
-#include "ealib/timer.h"
-#include "libc.h"
-#include "main/crowdman2d.h"
 #include "sce/eekernel.h"
 #include "sce/libcdvd.h"
+#include "libc.h"
+#include "bx/bxutil.h"
+#include "bx/memman.h"
+#include "ealib/filesys.h"
+#include "ealib/timer.h"
+#include "main/crowdman2d.h"
 #include "sce/libmc.h"
 #include "sce/libpad.h"
 #include "sce/sifdev.h"
 #ifdef HOST
 #include "plat/eemem.h"
-#endif /* HOST */
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", func_0031A258);
+#ifdef SKIP_ASM
+/**
+ * Returns 0; nothing in the code or data refers to it.
+ *
+ * An unreferenced stub between cMemBlockMan_validate and vu0_restoreMacFlags, next to the empty func_0031A260.
+ *
+ * @return 0
+ */
+extern "C" int func_0031A258(void) {
+    return 0;
+}
+#endif
+//100%
+INCLUDE_ASM("bx/ps2main", func_0031A260);
+#ifdef SKIP_ASM
+/**
+ * Does nothing; nothing in the code or data refers to it.
+ *
+ * An empty stub right after func_0031A258.
+ */
+extern "C" void func_0031A260(void) {
+
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", vu0_restoreMacFlags);
+#ifdef SKIP_ASM
+/**
+ * Recreates a saved VU0 MAC flag value by running a VU0 multiply whose result raises the same flags.
+ *
+ * For each of the four components, from the low flag bits upwards (@p flags is shifted left once per component), picks
+ * a value: when neither the overflow nor the underflow bit (mask 0x8800) is set, 0.0 if the zero bit (8) is set, else
+ * 1.0; otherwise 1e-30 if the zero bit is set (underflow) or 1e30 if not (overflow). The second vector gets the same
+ * value, negated when the sign bit (0x80) is set. Then multiplies the two vectors in VF1/VF2 (vmul), keeping the old
+ * VF1 and VF2 in $8/$9 and putting them back afterwards. vu0_restoreState calls it with the MAC flags saved at +0x200 of
+ * a vu0_saveState buffer.
+ *
+ * @param flags  the MAC flag word to reproduce
+ */
+// PORT: PS2-only VU0 FPU-flag probe: builds two float4s from flag bits and multiplies them on VU0.
+extern "C" void vu0_restoreMacFlags(int flags)
+{
+    float lhs[4] __attribute__((aligned(16)));
+    float rhs[4] __attribute__((aligned(16)));
+    int i;
+    for (i = 0; i < 4; i++) {
+        float component;
+        if ((flags & 0x8800) == 0) {
+            component = 0.0f;
+            if (!(flags & 8))
+                component = 1.0f;
+        } else {
+            component = 1.0e-30f;
+            if (!(flags & 8))
+                component = 1.0e30f;
+        }
+        lhs[i] = component;
+        if (flags & 0x80)
+            component = -component;
+        rhs[i] = component;
+        flags <<= 1;
+    }
+#if EE_INLINE_ASM
+    __asm__ __volatile__(
+        "qmfc2.ni   $8, $vf1\n"
+        "qmfc2.ni   $9, $vf2\n"
+        "lqc2       $vf1, %0\n"
+        "lqc2       $vf2, %1\n"
+        "vmul.xyzw  $vf1, $vf1, $vf2\n"
+        "qmtc2.ni   $8, $vf1\n"
+        "qmtc2.ni   $9, $vf2\n"
+        "vnop\n"
+        :
+        : "m"(lhs[0]), "m"(rhs[0])
+        : "$8", "$9");
+#else
+    // The host has no VU0 MAC flags: the values above only feed the PS2's flag-setting multiply.
+#endif /* EE_INLINE_ASM */
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", vu0_saveState);
+#ifdef SKIP_ASM
+/**
+ * Saves the VU0 register state to a 0x210-byte buffer.
+ *
+ * Stores VF1-VF31 at +0x0..+0x1E0, the accumulator at +0x1F0 (read out through VF1 with vmaddx after VF1 is saved),
+ * the MAC flags ($vi17) at +0x200, the status flags ($vi16) at +0x204, Q ($vi22, after vwaitq) at +0x208 and the clip
+ * flags ($vi18) at +0x20C. vu0_restoreState restores it. cPS2ExecutionMan_init and cPS2ExecutionMan_postpause save into the PS2 execution
+ * manager's buffer at +0x14080.
+ *
+ * @param buf  the 0x210-byte, 16-byte aligned save buffer
+ */
+// PORT: PS2-only VU0 state save (VF1-VF31, MAC/status/Q/clip flags, ACC) to a 0x210-byte buffer.
+extern "C" void vu0_saveState(void* buf)
+{
+#if EE_INLINE_ASM
+    __asm__ __volatile__(
+        ".set push\n"
+        ".set noreorder\n"
+        "daddu      $8, %0, $0\n"
+        "cfc2.i     $9, $vi17\n"
+        "sqc2       $vf1, 0x0($8)\n"
+        "sqc2       $vf2, 0x10($8)\n"
+        "sw         $9, 0x200($8)\n"
+        "sqc2       $vf3, 0x20($8)\n"
+        "sqc2       $vf4, 0x30($8)\n"
+        "cfc2.ni    $9, $vi16\n"
+        "sqc2       $vf5, 0x40($8)\n"
+        "sqc2       $vf6, 0x50($8)\n"
+        "sw         $9, 0x204($8)\n"
+        "vwaitq\n"
+        "cfc2.ni    $9, $vi22\n"
+        "sw         $9, 0x208($8)\n"
+        "cfc2.ni    $9, $vi18\n"
+        "sw         $9, 0x20C($8)\n"
+        "sqc2       $vf7, 0x60($8)\n"
+        "sqc2       $vf8, 0x70($8)\n"
+        "vmaddx.xyzw $vf1, $vf0, $vf0x\n"
+        "sqc2       $vf9, 0x80($8)\n"
+        "sqc2       $vf10, 0x90($8)\n"
+        "sqc2       $vf11, 0xA0($8)\n"
+        "sqc2       $vf12, 0xB0($8)\n"
+        "sqc2       $vf13, 0xC0($8)\n"
+        "sqc2       $vf14, 0xD0($8)\n"
+        "sqc2       $vf15, 0xE0($8)\n"
+        "sqc2       $vf16, 0xF0($8)\n"
+        "sqc2       $vf17, 0x100($8)\n"
+        "sqc2       $vf18, 0x110($8)\n"
+        "sqc2       $vf19, 0x120($8)\n"
+        "sqc2       $vf20, 0x130($8)\n"
+        "sqc2       $vf21, 0x140($8)\n"
+        "sqc2       $vf22, 0x150($8)\n"
+        "sqc2       $vf23, 0x160($8)\n"
+        "sqc2       $vf24, 0x170($8)\n"
+        "sqc2       $vf25, 0x180($8)\n"
+        "sqc2       $vf26, 0x190($8)\n"
+        "sqc2       $vf27, 0x1A0($8)\n"
+        "sqc2       $vf28, 0x1B0($8)\n"
+        "sqc2       $vf29, 0x1C0($8)\n"
+        "sqc2       $vf30, 0x1D0($8)\n"
+        "sqc2       $vf31, 0x1E0($8)\n"
+        "sqc2       $vf1, 0x1F0($8)\n"
+        ".set pop\n"
+        :
+        : "r"(buf)
+        : "$8", "$9", "memory");
+#else
+    // The host has no VU0 register state to save (no interrupt context switches it).
+#endif /* EE_INLINE_ASM */
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("bx/ps2main", vu0_restoreState);
+#ifdef SKIP_ASM
+/**
+ * Restores the VU0 register state that vu0_saveState saved.
+ *
+ * Loads Q (+0x208) and the clip flags (+0x20C), the accumulator (+0x1F0, through VF1 and vaddax), VF1-VF6, then
+ * recreates the MAC flags from +0x200 with vu0_restoreMacFlags, and finally loads VF7-VF31 and the status flags (+0x204).
+ *
+ * @param buf  the 0x210-byte save buffer
+ */
+// PORT: PS2-only VU0 state restore (inverse of vu0_saveState): VF1-VF31, flags, ACC.
+extern "C" void vu0_restoreState(void* buf)
+{
+#if EE_INLINE_ASM
+    __asm__ __volatile__(
+        ".set push\n"
+        ".set noreorder\n"
+        "daddu      $8, %0, $0\n"
+        "lw         $9, 0x208($8)\n"
+        "ctc2.ni    $9, $vi22\n"
+        "lw         $9, 0x20C($8)\n"
+        "ctc2.ni    $9, $vi18\n"
+        "lqc2       $vf1, 0x1F0($8)\n"
+        "vaddax.xyzw ACC, $vf1, $vf0x\n"
+        "lqc2       $vf1, 0x0($8)\n"
+        "lqc2       $vf2, 0x10($8)\n"
+        "lqc2       $vf3, 0x20($8)\n"
+        "lqc2       $vf4, 0x30($8)\n"
+        "lqc2       $vf5, 0x40($8)\n"
+        "lqc2       $vf6, 0x50($8)\n"
+        ".set pop\n"
+        :
+        : "r"(buf)
+        : "$8", "$9", "memory");
+#else
+    // The host has no VU0 register state to restore (vu0_saveState saves none).
+#endif /* EE_INLINE_ASM */
+    vu0_restoreMacFlags(*(int*)((char*)buf + 0x200));
+#if EE_INLINE_ASM
+    __asm__ __volatile__(
+        ".set push\n"
+        ".set noreorder\n"
+        "daddu      $8, %0, $0\n"
+        "lqc2       $vf7, 0x60($8)\n"
+        "lqc2       $vf8, 0x70($8)\n"
+        "lqc2       $vf9, 0x80($8)\n"
+        "lqc2       $vf10, 0x90($8)\n"
+        "lqc2       $vf11, 0xA0($8)\n"
+        "lqc2       $vf12, 0xB0($8)\n"
+        "lw         $9, 0x204($8)\n"
+        "lqc2       $vf13, 0xC0($8)\n"
+        "lqc2       $vf14, 0xD0($8)\n"
+        "ctc2.ni    $9, $vi16\n"
+        "lqc2       $vf15, 0xE0($8)\n"
+        "lqc2       $vf16, 0xF0($8)\n"
+        "lqc2       $vf17, 0x100($8)\n"
+        "lqc2       $vf18, 0x110($8)\n"
+        "lqc2       $vf19, 0x120($8)\n"
+        "lqc2       $vf20, 0x130($8)\n"
+        "lqc2       $vf21, 0x140($8)\n"
+        "lqc2       $vf22, 0x150($8)\n"
+        "lqc2       $vf23, 0x160($8)\n"
+        "lqc2       $vf24, 0x170($8)\n"
+        "lqc2       $vf25, 0x180($8)\n"
+        "lqc2       $vf26, 0x190($8)\n"
+        "lqc2       $vf27, 0x1A0($8)\n"
+        "lqc2       $vf28, 0x1B0($8)\n"
+        "lqc2       $vf29, 0x1C0($8)\n"
+        "lqc2       $vf30, 0x1D0($8)\n"
+        "lqc2       $vf31, 0x1E0($8)\n"
+        ".set pop\n"
+        :
+        : "r"(buf)
+        : "$8", "$9", "memory");
+#else
+    // The host has no VU0 registers to restore.
+#endif /* EE_INLINE_ASM */
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", intc_callWithFpuSaved);
+#ifdef SKIP_ASM
+/**
+ * Calls an interrupt callback with all 32 FPU registers preserved, then re-enables interrupts.
+ *
+ * cPS2ExecutionMan_init installs it as the INTC 3 handler (AddIntcHandler2) with cPS2ExecutionMan_signalTimer as its argument. Saves $f0-$f31
+ * on the stack, calls @p handler with @p handlerArg, restores the registers and runs `sync; ei`.
+ *
+ * @param handlerArg  the value passed to @p handler
+ * @param handler  the callback to run
+ * @return 1
+ */
+// PORT: PS2-only handler trampoline: saves/restores all 32 FPU registers around the
+// handler call and re-enables interrupts (sync; ei). Needs a native replacement off-PS2.
+extern "C" int intc_callWithFpuSaved(int handlerArg, void (*handler)(int))
+{
+#if EE_INLINE_ASM
+    int save[32];
+    __asm__ __volatile__(
+        "mfc1 $2, $f0\n\tsw $2, %0\n\t"
+        "mfc1 $2, $f1\n\tsw $2, %1\n\t"
+        "mfc1 $2, $f2\n\tsw $2, %2\n\t"
+        "mfc1 $2, $f3\n\tsw $2, %3\n\t"
+        "mfc1 $2, $f4\n\tsw $2, %4\n\t"
+        "mfc1 $2, $f5\n\tsw $2, %5\n\t"
+        "mfc1 $2, $f6\n\tsw $2, %6\n\t"
+        "mfc1 $2, $f7\n\tsw $2, %7\n\t"
+        : "=m"(save[0]), "=m"(save[1]), "=m"(save[2]), "=m"(save[3]), "=m"(save[4]), "=m"(save[5]), "=m"(save[6]), "=m"(save[7])
+        :
+        : "$2");
+    __asm__ __volatile__(
+        "mfc1 $2, $f8\n\tsw $2, %0\n\t"
+        "mfc1 $2, $f9\n\tsw $2, %1\n\t"
+        "mfc1 $2, $f10\n\tsw $2, %2\n\t"
+        "mfc1 $2, $f11\n\tsw $2, %3\n\t"
+        "mfc1 $2, $f12\n\tsw $2, %4\n\t"
+        "mfc1 $2, $f13\n\tsw $2, %5\n\t"
+        "mfc1 $2, $f14\n\tsw $2, %6\n\t"
+        "mfc1 $2, $f15\n\tsw $2, %7\n\t"
+        : "=m"(save[8]), "=m"(save[9]), "=m"(save[10]), "=m"(save[11]), "=m"(save[12]), "=m"(save[13]), "=m"(save[14]), "=m"(save[15])
+        :
+        : "$2");
+    __asm__ __volatile__(
+        "mfc1 $2, $f16\n\tsw $2, %0\n\t"
+        "mfc1 $2, $f17\n\tsw $2, %1\n\t"
+        "mfc1 $2, $f18\n\tsw $2, %2\n\t"
+        "mfc1 $2, $f19\n\tsw $2, %3\n\t"
+        "mfc1 $2, $f20\n\tsw $2, %4\n\t"
+        "mfc1 $2, $f21\n\tsw $2, %5\n\t"
+        "mfc1 $2, $f22\n\tsw $2, %6\n\t"
+        "mfc1 $2, $f23\n\tsw $2, %7\n\t"
+        : "=m"(save[16]), "=m"(save[17]), "=m"(save[18]), "=m"(save[19]), "=m"(save[20]), "=m"(save[21]), "=m"(save[22]), "=m"(save[23])
+        :
+        : "$2");
+    __asm__ __volatile__(
+        "mfc1 $2, $f24\n\tsw $2, %0\n\t"
+        "mfc1 $2, $f25\n\tsw $2, %1\n\t"
+        "mfc1 $2, $f26\n\tsw $2, %2\n\t"
+        "mfc1 $2, $f27\n\tsw $2, %3\n\t"
+        "mfc1 $2, $f28\n\tsw $2, %4\n\t"
+        "mfc1 $2, $f29\n\tsw $2, %5\n\t"
+        "mfc1 $2, $f30\n\tsw $2, %6\n\t"
+        "mfc1 $2, $f31\n\tsw $2, %7\n\t"
+        : "=m"(save[24]), "=m"(save[25]), "=m"(save[26]), "=m"(save[27]), "=m"(save[28]), "=m"(save[29]), "=m"(save[30]), "=m"(save[31])
+        :
+        : "$2");
+    handler(handlerArg);
+    __asm__ __volatile__(
+        "lw $2, %0\n\tmtc1 $2, $f0\n\t"
+        "lw $2, %1\n\tmtc1 $2, $f1\n\t"
+        "lw $2, %2\n\tmtc1 $2, $f2\n\t"
+        "lw $2, %3\n\tmtc1 $2, $f3\n\t"
+        "lw $2, %4\n\tmtc1 $2, $f4\n\t"
+        "lw $2, %5\n\tmtc1 $2, $f5\n\t"
+        "lw $2, %6\n\tmtc1 $2, $f6\n\t"
+        "lw $2, %7\n\tmtc1 $2, $f7\n\t"
+        :
+        : "m"(save[0]), "m"(save[1]), "m"(save[2]), "m"(save[3]), "m"(save[4]), "m"(save[5]), "m"(save[6]), "m"(save[7])
+        : "$2");
+    __asm__ __volatile__(
+        "lw $2, %0\n\tmtc1 $2, $f8\n\t"
+        "lw $2, %1\n\tmtc1 $2, $f9\n\t"
+        "lw $2, %2\n\tmtc1 $2, $f10\n\t"
+        "lw $2, %3\n\tmtc1 $2, $f11\n\t"
+        "lw $2, %4\n\tmtc1 $2, $f12\n\t"
+        "lw $2, %5\n\tmtc1 $2, $f13\n\t"
+        "lw $2, %6\n\tmtc1 $2, $f14\n\t"
+        "lw $2, %7\n\tmtc1 $2, $f15\n\t"
+        :
+        : "m"(save[8]), "m"(save[9]), "m"(save[10]), "m"(save[11]), "m"(save[12]), "m"(save[13]), "m"(save[14]), "m"(save[15])
+        : "$2");
+    __asm__ __volatile__(
+        "lw $2, %0\n\tmtc1 $2, $f16\n\t"
+        "lw $2, %1\n\tmtc1 $2, $f17\n\t"
+        "lw $2, %2\n\tmtc1 $2, $f18\n\t"
+        "lw $2, %3\n\tmtc1 $2, $f19\n\t"
+        "lw $2, %4\n\tmtc1 $2, $f20\n\t"
+        "lw $2, %5\n\tmtc1 $2, $f21\n\t"
+        "lw $2, %6\n\tmtc1 $2, $f22\n\t"
+        "lw $2, %7\n\tmtc1 $2, $f23\n\t"
+        :
+        : "m"(save[16]), "m"(save[17]), "m"(save[18]), "m"(save[19]), "m"(save[20]), "m"(save[21]), "m"(save[22]), "m"(save[23])
+        : "$2");
+    __asm__ __volatile__(
+        "lw $2, %0\n\tmtc1 $2, $f24\n\t"
+        "lw $2, %1\n\tmtc1 $2, $f25\n\t"
+        "lw $2, %2\n\tmtc1 $2, $f26\n\t"
+        "lw $2, %3\n\tmtc1 $2, $f27\n\t"
+        "lw $2, %4\n\tmtc1 $2, $f28\n\t"
+        "lw $2, %5\n\tmtc1 $2, $f29\n\t"
+        "lw $2, %6\n\tmtc1 $2, $f30\n\t"
+        "lw $2, %7\n\tmtc1 $2, $f31\n\t"
+        :
+        : "m"(save[24]), "m"(save[25]), "m"(save[26]), "m"(save[27]), "m"(save[28]), "m"(save[29]), "m"(save[30]), "m"(save[31])
+        : "$2");
+    __asm__ __volatile__("sync\n\tei");
+    return 1;
+#else
+    // The host runs no handler in interrupt context: there are no FPU registers to save around it.
+    handler(handlerArg);
+    PlatSyncMemory();
+    PlatEnableInterrupts();
+    return 1;
+#endif /* EE_INLINE_ASM */
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", setLoaderThreadPriority);
+#ifdef SKIP_ASM
+/**
+ * Sets the PS2 execution manager's loader thread (cPS2ExecutionMan::loaderThreadId) to priority 101 with
+ * ChangeThreadPriority.
+ *
+ * cPS2ExecutionMan_init creates that thread at the main thread's priority + 1 and stores its id in
+ * cPS2ExecutionMan::loaderThreadId; cSSXApp_initload calls this afterwards.
+ */
+extern "C" void setLoaderThreadPriority(void)
+{
+    ChangeThreadPriority(cPS2ExecutionMan::loaderThreadId, 101);
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_init);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+// 100.00 objdiff; blocked only by the symbol name: needs 0x4A30F0 named _gp (linker symbol in SLUS_207.72.ld) instead of D_004A30F0.
+// gas never makes '_gp' gp-relative, gcc treats 'extern int _gp' as small data (one unsplit la insn -> cse'd, hoisted, no tie).
+extern "C" void cPS2ExecutionMan_signalTimer();
+extern "C" void cPS2ExecutionMan_runTimerThread();
+extern "C" void cPS2ExecutionMan_runLoaderThread();
+extern "C" int GetThreadId();
+int ReferThreadStatus_view(int id, void* st) __asm__("ReferThreadStatus");
+int CreateSema_view(void* sema) __asm__("CreateSema");
+void StartThread_view(int id, void* arg) __asm__("StartThread");
+
+// cPS2ExecutionMan (bx/execman.h) as cPS2ExecutionMan_init sees it: the same members; mQuit keeps the view's
+// qualifier (retail stores it before the vu0_saveState call).
+struct sMgr_31A6D8 {
+    char pad0[0xC];                 // 0x0 cExecutionMan
+    int mHaltSema;                  // 0xC
+    int mMainThreadId;              // 0x10
+    int mMainThreadPriority;        // 0x14
+    int mSyncSema;                  // 0x18
+    int mIsWaiting;                 // 0x1C
+    volatile int mQuit;             // 0x20
+    char pad24[0xC];
+    char mTimerThreadStack[0x4000]; // 0x30
+    int mTimerThreadId;             // 0x4030
+    int mTimerSema;                 // 0x4034
+    int mTimerHalted;               // 0x4038
+    int pad403C;
+    char mLoadThreadStack[0x10000]; // 0x4040
+    int mLoadThreadId;              // 0x14040
+    int mLoadSema;                  // 0x14044
+    int mpLoadModule;               // 0x14048
+    int pad1404C;
+    char pad14050[0x30];
+    char mVU0State[0x210];          // 0x14080
+    int mIntcHandlerId;             // 0x14290
+};
+// Sony EE kernel ThreadParam / SemaParam.
+struct sThreadParam_31A6D8 {
+    int status;
+    void (*entry)();
+    void* stack;
+    int stackSize;
+    void* gpReg;
+    int initPriority;
+    int currentPriority;
+    unsigned int attr;
+    unsigned int option;
+    int waitType;
+    int waitId;
+    int wakeupCount;
+};
+struct sSemaParam_31A6D8 {
+    int count;
+    int maxCount;
+    int initCount;
+    int numWaitThreads;
+    unsigned int attr;
+    unsigned int option;
+};
+
+/**
+ * Starts the PS2 execution manager: its semaphores, its loader and timer threads and its INTC 3 interrupt handler.
+ *
+ * Clears the quit flag (+0x20), saves the current VU0 state into the buffer at +0x14080 (vu0_saveState), records the
+ * calling (main) thread's id (+0x10) and its current priority (+0x14, from ReferThreadStatus). Creates the halt
+ * semaphore (+0xC) and the sync semaphore (+0x18, its waiting flag +0x1C cleared), and a counting semaphore (max
+ * 0x400) for loader jobs (+0x14044, pending job +0x14048 cleared). Creates and starts the loader thread
+ * (cPS2ExecutionMan_runLoaderThread, 0x10000-byte stack at +0x4040, priority main + 1; id at +0x14040 and in
+ * cPS2ExecutionMan::loaderThreadId), clears the halt-request flag (+0x4038), creates the timer counting semaphore
+ * (+0x4034, max 0x400) and starts the timer thread (cPS2ExecutionMan_runTimerThread, 0x4000-byte stack at +0x30,
+ * priority main - 1; id at +0x4030). Both threads get @p self as their
+ * argument and _gp as their $gp. Finally, between DisableIntc(3) and EnableIntc(3), installs intc_callWithFpuSaved as
+ * the INTC 3 handler with AddIntcHandler2, passing cPS2ExecutionMan_signalTimer as its argument; the handler id goes to +0x14290.
+ */
+extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
+{
+    sThreadParam_31A6D8 st;
+    sSemaParam_31A6D8 haltSemaParam;
+    sSemaParam_31A6D8 syncSemaParam;
+    sSemaParam_31A6D8 countingSemaParam;
+    sThreadParam_31A6D8 tp;
+    self->mQuit = 0;
+    vu0_saveState(self->mVU0State);
+    self->mMainThreadId = GetThreadId();
+    memset(&st, 0, 0x30);
+    ReferThreadStatus_view(self->mMainThreadId, &st);
+    self->mMainThreadPriority = st.currentPriority;
+    memset(&haltSemaParam, 0, 0x18);
+    self->mHaltSema = CreateSema_view(&haltSemaParam);
+    memset(&syncSemaParam, 0, 0x18);
+    self->mSyncSema = CreateSema_view(&syncSemaParam);
+    self->mIsWaiting = 0;
+    memset(&countingSemaParam, 0, 0x18);
+    countingSemaParam.maxCount = 0x400;
+    self->mLoadSema = CreateSema_view(&countingSemaParam);
+    self->mpLoadModule = 0;
+    memset(&tp, 0, 0x30);
+    tp.status = 0x10;
+    tp.entry = cPS2ExecutionMan_runLoaderThread;
+    tp.stack = self->mLoadThreadStack;
+    tp.stackSize = 0x10000;
+    tp.initPriority = self->mMainThreadPriority + 1;
+    tp.gpReg = &_gp;
+    tp.currentPriority = self->mMainThreadPriority + 1;
+    tp.attr = 0;
+    tp.option = 0;
+    self->mLoadThreadId = CreateThread(&tp);
+    cPS2ExecutionMan::loaderThreadId = self->mLoadThreadId;
+    StartThread_view(self->mLoadThreadId, self);
+    self->mTimerHalted = 0;
+    memset(&countingSemaParam, 0, 0x18);
+    countingSemaParam.maxCount = 0x400;
+    self->mTimerSema = CreateSema_view(&countingSemaParam);
+    memset(&tp, 0, 0x30);
+    tp.status = 0x10;
+    tp.entry = cPS2ExecutionMan_runTimerThread;
+    tp.stack = self->mTimerThreadStack;
+    tp.stackSize = 0x4000;
+    tp.gpReg = &_gp;
+    tp.initPriority = self->mMainThreadPriority - 1;
+    tp.currentPriority = self->mMainThreadPriority - 1;
+    tp.attr = 0;
+    tp.option = 0;
+    self->mTimerThreadId = CreateThread(&tp);
+    StartThread_view(self->mTimerThreadId, self);
+    DisableIntc(3);
+    self->mIntcHandlerId = AddIntcHandler2(3, (void (*)())intc_callWithFpuSaved, 0, cPS2ExecutionMan_signalTimer);
+    EnableIntc(3);
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_purge);
+#ifdef SKIP_ASM
+/**
+ * Shuts the PS2 execution manager down, undoing cPS2ExecutionMan_init.
+ *
+ * Between DisableIntc(3) and EnableIntc(3) removes the INTC 3 handler (id at +0x14290). Sets the quit flag
+ * (+0x20) and signals the loader semaphore (+0x14044) and the timer semaphore (+0x4034) so both threads see it, then
+ * sleeps twice (each thread wakes this one, the main thread, on its way out). Terminates and deletes the timer
+ * thread (+0x4030) and the loader thread (+0x14040), then deletes the timer, loader, sync (+0x18) and halt (+0xC)
+ * semaphores.
+ */
+void cPS2ExecutionMan::purge()
+{
+    DisableIntc(3);
+    RemoveIntcHandler(3, mIntcHandlerId);
+    EnableIntc(3);
+    mQuit = (int)1;
+    SignalSema(mLoadSema);
+    SignalSema(mTimerSema);
+    SleepThread();
+    SleepThread();
+    TerminateThread(mTimerThreadId);
+    DeleteThread(mTimerThreadId);
+    TerminateThread(mLoadThreadId);
+    DeleteThread(mLoadThreadId);
+    DeleteSema(mTimerSema);
+    DeleteSema(mLoadSema);
+    DeleteSema(mSyncSema);
+    DeleteSema(mHaltSema);
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_prepause);
+#ifdef SKIP_ASM
+/**
+ * Restores the VU0 state saved at +0x14080 (vu0_restoreState) when a loader job is pending (+0x14048).
+ *
+ * Slot 11 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl (cExecutionMan_prepause in the base vtable); cPS2ExecutionMan_wait
+ * calls it before it blocks on the sync semaphore.
+ */
+void cPS2ExecutionMan::prepause()
+{
+    if (mpLoadModule != 0) {
+        vu0_restoreState((char*)&mVU0State);
+    }
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_postpause);
+#ifdef SKIP_ASM
+/**
+ * Saves the VU0 state into the buffer at +0x14080 (vu0_saveState) when a loader job is pending (+0x14048).
+ *
+ * Slot 12 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl (cExecutionMan_postpause in the base vtable); cPS2ExecutionMan_wait
+ * calls it after its wait on the sync semaphore ends.
+ */
+void cPS2ExecutionMan::postpause()
+{
+    if (mpLoadModule != 0) {
+        vu0_saveState((char*)&mVU0State);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_wait);
+#ifdef SKIP_ASM
+void* WaitSema_view(int) __asm__("WaitSema");
+
+/**
+ * Blocks the calling thread until cPS2ExecutionMan_sync signals the sync semaphore, wrapped in the pause hooks.
+ *
+ * Sets the waiting flag (+0x1C), calls vtable slot 11 (cPS2ExecutionMan_prepause in this class), waits on the sync semaphore
+ * (+0x18), clears the waiting flag, drains any extra signals with PollSema (it loops while PollSema returns the
+ * semaphore id), and calls vtable slot 12 (cPS2ExecutionMan_postpause).
+ */
+void cPS2ExecutionMan::wait()
+{
+    mIsWaiting = 1;
+    prepause();
+    WaitSema_view(mSyncSema);
+    mIsWaiting = 0;
+    while (PollSema(mSyncSema) == mSyncSema)
+    {
+    }
+    postpause();
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_sync);
+#ifdef SKIP_ASM
+/**
+ * Wakes a thread blocked in cPS2ExecutionMan_wait: signals the sync semaphore (+0x18) when the waiting flag (+0x1C) is set.
+ */
+void cPS2ExecutionMan::sync()
+{
+    if (mIsWaiting != 0) {
+        SignalSema(mSyncSema);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_waitHalt__FPv);
+#ifdef SKIP_ASM
+/**
+ * Waits on the PS2 execution manager's halt semaphore (+0xC), which cPS2ExecutionMan_signalHalt signals.
+ *
+ * @return WaitSema's result
+ */
+void* cPS2ExecutionMan::waitHalt()
+{
+    return WaitSema_view(mHaltSema);
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_signalHalt);
+#ifdef SKIP_ASM
+/**
+ * Signals the halt semaphore (+0xC), releasing a thread blocked in cPS2ExecutionMan_waitHalt, then sleeps forever.
+ *
+ * Slot 14 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl; cExecutionMan_checkHalt calls it after running the halt
+ * callback when its flag is set (cAppMan_checkHalt passes 1). Never returns.
+ */
+// From peak3project's fork (github.com/peak3project/ssx3).
+void cPS2ExecutionMan::signalHalt()
+{
+    SignalSema(mHaltSema);
+    for (;;) {
+        SleepThread();
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_halt);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+/**
+ * Halts the PS2 execution manager: stops the timer wake-ups and the loader thread, then runs or waits for the halt.
+ *
+ * Slot 13 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl, called by cExecutionMan_halt once it has stored the halt
+ * callback. Sets the halt-request flag (+0x4038, which stops cPS2ExecutionMan_signalTimer waking the timer thread) and, unless it
+ * runs on the loader thread (+0x14040), suspends that thread. On the main thread (+0x10) it runs
+ * cExecutionMan_checkHalt(self, 0) directly; on any other thread it calls vtable slot 5 (cPS2ExecutionMan_sync, which wakes
+ * the main thread if it is waiting in cPS2ExecutionMan_wait) and then waits on the halt semaphore (cPS2ExecutionMan_waitHalt).
+ */
+// Halt request: on the execution thread checks the halt directly; otherwise forwards it and wakes the worker.
+void cPS2ExecutionMan::halt()
+{
+    cPS2ExecutionMan* man = (cPS2ExecutionMan*)this;
+    *(volatile int*)&man->mTimerHalted = 1;
+    int cur = GetThreadId();
+    if (cur != man->mLoadThreadId) {
+        SuspendThread(man->mLoadThreadId);
+    }
+    if (cur == man->mMainThreadId) {
+        checkHalt(false);
+        return;
+    }
+    man->sync();
+    waitHalt();
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_setTimerHz__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing (slot 7 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl).
+ */
+void cPS2ExecutionMan::setTimerHz()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_getTimerHz__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns 60 (slot 8 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl).
+ *
+ * @return 60
+ */
+int cPS2ExecutionMan::getTimerHz()
+{
+    return 0x3C;
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_signalTimer);
+#ifdef SKIP_ASM
+/**
+ * Wakes the timer thread from the INTC 3 interrupt unless a halt has been requested.
+ *
+ * Runs inside intc_callWithFpuSaved (the handler cPS2ExecutionMan_init installs). Gets the execution manager with getTheExecutionMan and,
+ * while its halt-request flag (+0x4038) is clear, signals the timer semaphore (+0x4034) with iSignalSema, releasing
+ * one pass of cPS2ExecutionMan_runTimerThread.
+ */
+void cPS2ExecutionMan::signalTimer()
+{
+    cPS2ExecutionMan* app = (cPS2ExecutionMan*)((char*)getTheExecutionMan());
+    if ((volatile int)app->mTimerHalted == 0) {
+        iSignalSema(app->mTimerSema);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_runTimerThread);
+#ifdef SKIP_ASM
+// PORT: cExecutionMan_timerFunction__Fv is called with self here; bind the 1-arg form to that symbol.
+int cExecutionMan_timerFunction_1(void* self) __asm__("cExecutionMan_timerFunction__Fv");
+
+/**
+ * Runs the PS2 execution manager's timer thread (its entry point).
+ *
+ * Each time the timer semaphore (+0x4034, signalled from the interrupt by cPS2ExecutionMan_signalTimer) is released and the quit flag
+ * (+0x20) is still clear, calls cExecutionMan_timerFunction (which runs cAppMan_timerFunction on cAppMan_TheAppMan, the per-tick update).
+ * Once the quit flag is set, wakes the main thread (+0x10) and sleeps.
+ */
+void cPS2ExecutionMan::runTimerThread()
+{
+    while (WaitSema_view(mTimerSema), (volatile int)mQuit == 0)
+    {
+        cExecutionMan_timerFunction_1(this);
+    }
+    WakeupThread(mMainThreadId);
+    SleepThread();
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_runLoaderThread);
+#ifdef SKIP_ASM
+/**
+ * Runs the PS2 execution manager's loader thread (its entry point).
+ *
+ * Each time the loader semaphore (+0x14044, signalled by cPS2ExecutionMan_load) is released and the quit flag (+0x20) is
+ * still clear, runs the pending module's load() (+0x14048) and then clears the job pointer, which
+ * cPS2ExecutionMan_isLoadDone reports as done. Once the quit flag is set, wakes the main thread (+0x10) and sleeps.
+ */
+void cPS2ExecutionMan::runLoaderThread()
+{
+    while (WaitSema_view((this)->mLoadSema), *(volatile int*)&(this)->mQuit == 0)
+    {
+        cAppModule* module = *(cAppModule* volatile*)&(this)->mpLoadModule;
+        module->load();
+        *(void*volatile*)&(this)->mpLoadModule = 0;
+    }
+    WakeupThread((this)->mMainThreadId);
+    SleepThread();
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_load);
+#ifdef SKIP_ASM
+/**
+ * Hands an object to the loader thread: stores it as the pending job (+0x14048) and signals the loader semaphore.
+ *
+ * cPS2ExecutionMan_runLoaderThread then calls the object's virtual slot 2 and clears the job; cPS2ExecutionMan_isLoadDone reports when it has.
+ *
+ * @param module  the job object
+ */
+void cPS2ExecutionMan::load(cAppModule* module)
+{
+    mpLoadModule = module;
+    SignalSema(mLoadSema);
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_isLoadDone);
+#ifdef SKIP_ASM
+/**
+ * Returns whether the loader thread has finished its job (the pending job at +0x14048 is null).
+ *
+ * @return true when no job is pending
+ */
+bool cPS2ExecutionMan::isLoadDone()
+{
+    return mpLoadModule == 0;
+}
+#endif
+
+//99.5% - single $gp-relative sw; SN's assembler doesn't support %gp_rel(),
+// so our object always carries a real relocation here while the target's
+// raw disassembly has the offset already baked in as a literal immediate.
+INCLUDE_ASM("bx/ps2main", clearDiscTrayOpened);
+#ifdef SKIP_ASM
+/**
+ * Clears the flag cd_discTrayOpenedFlag, which cd_recoverReadError sets when it finds the disc tray has been opened.
+ *
+ * cGameComm_setState calls it on entering the GameActive state.
+ */
+extern "C" void clearDiscTrayOpened()
+{
+    cd_discTrayOpenedFlag = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("bx/ps2main", cd_recoverReadError);
+#ifdef SKIP_ASM
+/**
+ * Recovers from a failed disc read and notes whether the disc tray was opened (a sync task).
+ *
+ * systemInit installs it with SYNCTASK_add in place of the CD file system's CDVD_checkFailedRead, which does the same
+ * recovery. When cd_trayCheckPendingFlag is set, clears it and calls sceCdTrayReq(2, ...) (command 2, the result is discarded).
+ * When both bits 2 and 4 (mask 6) of the CD file system flags (CDVD_state) are set, calls sceCdTrayReq(2, ...) again
+ * and sets cd_discTrayOpenedFlag when it reports a nonzero count, clears the two bits and re-runs the read with CDVD_recoverRead.
+ *
+ * @return 0
+ */
+extern "C" int cd_recoverReadError(void)
+{
+    int flags = CDVD_state[0];
+    if (cd_trayCheckPendingFlag != 0) {
+        int trayStatus;
+        cd_trayCheckPendingFlag = 0;
+        trayStatus = 0;
+        sceCdTrayReq(2, &trayStatus);
+    }
+    if ((flags & 6) == 6) {
+        int trayChanged = 0;
+        sceCdTrayReq(2, &trayChanged);
+        if (trayChanged != 0)
+            cd_discTrayOpenedFlag = 1;
+        CDVD_state[0] &= ~6;
+        CDVD_recoverRead();
+    }
+    return 0;
+}
+#endif
 
 //100%
 INCLUDE_ASM("bx/ps2main", systemInit);
@@ -29,7 +892,7 @@ INCLUDE_ASM("bx/ps2main", systemInit);
 extern "C" void cMemMan_initialize(char* heap, int size);
 extern "C" int FILESYS_getopts(void* cfg);
 extern "C" void CDVD_checkFailedRead(void);
-extern "C" void cd_recoverReadError(void);
+extern "C" void cd_recoverReadError_2(void) __asm__("cd_recoverReadError");
 void SYNCTASK_del_view(void (*fn)(void)) __asm__("SYNCTASK_del");
 void SYNCTASK_add_view(void (*fn)(void), int a, int b) __asm__("SYNCTASK_add");
 extern "C" void MEM_alloc(void);
@@ -90,7 +953,7 @@ extern "C" void systemInit(void)
     FILESYS_init(0x30, 500, 0x20);
     ASYNCFILE_init(0x10, 0);
     SYNCTASK_del_view(CDVD_checkFailedRead);
-    SYNCTASK_add_view(cd_recoverReadError, 0, 0);
+    SYNCTASK_add_view(cd_recoverReadError_2, 0, 0);
     FILESYS_setcurrentpath("cd:");
 }
 #endif
@@ -149,701 +1012,3 @@ extern "C" void shutdownAndLoadExec(int path, int argc, int argv)
     LoadExecPS2(path, argc, argv);
 }
 #endif
-
-//100%
-INCLUDE_ASM("bx/ps2main", det2x2);
-#ifdef SKIP_ASM
-/**
- * Returns the determinant of a 2x2 matrix passed row by row: first * fourth - second * third.
- *
- * @param mat00  row 0, column 0
- * @param mat01  row 0, column 1
- * @param mat10  row 1, column 0
- * @param mat11  row 1, column 1
- * @return the determinant
- */
-extern "C" float det2x2(float mat00, float mat01, float mat10, float mat11)
-{
-    return mat00 * mat11 - mat01 * mat10;
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/ps2main", det3x3);
-#ifdef SKIP_ASM
-/**
- * Returns the determinant of a 3x3 matrix passed row by row, by cofactor expansion along the first column.
- *
- * The three 2x2 minors come from det2x2. det4x4 and adjoint pass 3x3 minors of a 4x4 matrix
- * column by column; the determinant is the same either way.
- *
- * @param mat00  row 0, column 0
- * @param mat01  row 0, column 1
- * @param mat02  row 0, column 2
- * @param mat10  row 1, column 0
- * @param mat11  row 1, column 1
- * @param mat12  row 1, column 2
- * @param mat20  row 2, column 0
- * @param mat21  row 2, column 1
- * @param i  row 2, column 2
- * @return the determinant
- */
-// 3x3 determinant by cofactor expansion along the first column.
-extern "C" float det3x3(float mat00, float mat01, float mat02, float mat10, float mat11, float mat12, float mat20, float mat21, float i)
-{
-    return mat00 * det2x2(mat11, mat12, mat21, i) - mat10 * det2x2(mat01, mat02, mat21, i) + mat20 * det2x2(mat01, mat02, mat11, mat12);
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/ps2main", det4x4);
-#ifdef SKIP_ASM
-/**
- * Returns the determinant of a 4x4 matrix by cofactor expansion along the first row.
- *
- * Each cofactor is a 3x3 minor from det3x3. t4mat_invert divides the adjugate by it to invert the matrix.
- *
- * @param vm  the 4x4 float matrix (row-major, 16 floats)
- * @return the determinant
- */
-// 4x4 determinant by cofactor expansion along the first row.
-extern "C" float det4x4(void* vm)
-{
-    float (*mat)[4] = (float (*)[4])vm;
-    float ans;
-    float mat00, mat10, mat20, mat30, mat01, mat11, mat21, mat31;
-    float mat02, mat12, mat22, mat32, mat03, mat13, mat23, mat33;
-
-    mat00 = mat[0][0]; mat01 = mat[0][1];
-    mat02 = mat[0][2]; mat03 = mat[0][3];
-
-    mat10 = mat[1][0]; mat11 = mat[1][1];
-    mat12 = mat[1][2]; mat13 = mat[1][3];
-
-    mat20 = mat[2][0]; mat21 = mat[2][1];
-    mat22 = mat[2][2]; mat23 = mat[2][3];
-
-    mat30 = mat[3][0]; mat31 = mat[3][1];
-    mat32 = mat[3][2]; mat33 = mat[3][3];
-
-    ans = mat00 * det3x3(mat11, mat21, mat31, mat12, mat22, mat32, mat13, mat23, mat33)
-        - mat01 * det3x3(mat10, mat20, mat30, mat12, mat22, mat32, mat13, mat23, mat33)
-        + mat02 * det3x3(mat10, mat20, mat30, mat11, mat21, mat31, mat13, mat23, mat33)
-        - mat03 * det3x3(mat10, mat20, mat30, mat11, mat21, mat31, mat12, mat22, mat32);
-    return ans;
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/ps2main", adjoint);
-#ifdef SKIP_ASM
-/**
- * Replaces a 4x4 matrix with its adjugate (the transposed matrix of cofactors), in place.
- *
- * Copies all 16 elements first, then writes each element [r][c] as the signed 3x3 minor (det3x3) of element
- * [c][r]. t4mat_invert scales the result by 1/determinant to get the inverse.
- *
- * @param vm  the 4x4 float matrix (row-major, 16 floats)
- */
-// 4x4 adjoint (transposed cofactor matrix), in place.
-extern "C" void adjoint(void* vm)
-{
-    float (*mat)[4] = (float (*)[4])vm;
-    float mat00, mat10, mat20, mat30, mat01, mat11, mat21, mat31;
-    float mat02, mat12, mat22, mat32, mat03, mat13, mat23, mat33;
-
-    mat00 = mat[0][0]; mat01 = mat[0][1];
-    mat02 = mat[0][2]; mat03 = mat[0][3];
-
-    mat10 = mat[1][0]; mat11 = mat[1][1];
-    mat12 = mat[1][2]; mat13 = mat[1][3];
-
-    mat20 = mat[2][0]; mat21 = mat[2][1];
-    mat22 = mat[2][2]; mat23 = mat[2][3];
-
-    mat30 = mat[3][0]; mat31 = mat[3][1];
-    mat32 = mat[3][2]; mat33 = mat[3][3];
-
-    mat[0][0] =  det3x3(mat11, mat21, mat31, mat12, mat22, mat32, mat13, mat23, mat33);
-    mat[1][0] = -det3x3(mat10, mat20, mat30, mat12, mat22, mat32, mat13, mat23, mat33);
-    mat[2][0] =  det3x3(mat10, mat20, mat30, mat11, mat21, mat31, mat13, mat23, mat33);
-    mat[3][0] = -det3x3(mat10, mat20, mat30, mat11, mat21, mat31, mat12, mat22, mat32);
-
-    mat[0][1] = -det3x3(mat01, mat21, mat31, mat02, mat22, mat32, mat03, mat23, mat33);
-    mat[1][1] =  det3x3(mat00, mat20, mat30, mat02, mat22, mat32, mat03, mat23, mat33);
-    mat[2][1] = -det3x3(mat00, mat20, mat30, mat01, mat21, mat31, mat03, mat23, mat33);
-    mat[3][1] =  det3x3(mat00, mat20, mat30, mat01, mat21, mat31, mat02, mat22, mat32);
-
-    mat[0][2] =  det3x3(mat01, mat11, mat31, mat02, mat12, mat32, mat03, mat13, mat33);
-    mat[1][2] = -det3x3(mat00, mat10, mat30, mat02, mat12, mat32, mat03, mat13, mat33);
-    mat[2][2] =  det3x3(mat00, mat10, mat30, mat01, mat11, mat31, mat03, mat13, mat33);
-    mat[3][2] = -det3x3(mat00, mat10, mat30, mat01, mat11, mat31, mat02, mat12, mat32);
-
-    mat[0][3] = -det3x3(mat01, mat11, mat21, mat02, mat12, mat22, mat03, mat13, mat23);
-    mat[1][3] =  det3x3(mat00, mat10, mat20, mat02, mat12, mat22, mat03, mat13, mat23);
-    mat[2][3] = -det3x3(mat00, mat10, mat20, mat01, mat11, mat21, mat03, mat13, mat23);
-    mat[3][3] =  det3x3(mat00, mat10, mat20, mat01, mat11, mat21, mat02, mat12, mat22);
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/ps2main", t4mat_invert);
-#ifdef SKIP_ASM
-/**
- * Inverts a 4x4 matrix in place: its adjugate (adjoint) scaled by 1 / determinant (det4x4).
- *
- * The determinant is taken before the adjugate overwrites the matrix; the scale runs on VU0 (vmulx on the four rows).
- * No check for a zero determinant.
- *
- * @param mat  the 4x4 float matrix (16-byte aligned)
- */
-// Matrix inverse: adjoint (adjoint) scaled by 1/determinant (det4x4).
-// PORT: PS2-only VU0 inline asm (4x4 matrix times scalar, in place).
-extern "C" void t4mat_invert(void* mat)
-{
-    float det = det4x4(mat);
-    adjoint(mat);
-    float invDet = 1.0f / det;
-    int scratch;
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        "mfc1      %0, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "qmtc2.ni  %0, $vf3\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulx.xyzw $vf8, $vf4, $vf3x\n"
-        "vmulx.xyzw $vf9, $vf5, $vf3x\n"
-        "vmulx.xyzw $vf10, $vf6, $vf3x\n"
-        "vmulx.xyzw $vf11, $vf7, $vf3x\n"
-        "sqc2      $vf8, 0x0(%1)\n"
-        "sqc2      $vf9, 0x10(%1)\n"
-        "sqc2      $vf10, 0x20(%1)\n"
-        "sqc2      $vf11, 0x30(%1)\n"
-        : "=&r"(scratch)
-        : "r"(mat), "f"(invDet)
-        : "memory");
-#else
-    float elements[16];
-    __builtin_memcpy(elements, mat, sizeof(elements));
-    for (int k = 0; k < 16; k++) {
-        elements[k] *= invDet;
-    }
-    __builtin_memcpy(mat, elements, sizeof(elements));
-#endif /* EE_INLINE_ASM */
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/ps2main", tPose_tPose);
-#ifdef SKIP_ASM
-// A t4Vector with EA's constructors (ours has none): the pose's position, built from the matrix's row 3.
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW() {}
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-// tQuaternion_tQuaternion (below) fills the quaternion it is given and returns it.
-extern "C" t4Vector* tQuaternion_fromMatrix(t4Vector* quat, t4Matrix* mat) __asm__("tQuaternion_tQuaternion");
-
-// A pose split from a rigid transform matrix: its translation row and its rotation quaternion (EA's tPose
-// constructor from a matrix, which retail's tPose_tPose is). Returning one constructs it in the caller's result.
-struct tPoseFromMatrix : tPose {
-    tPoseFromMatrix(t4Matrix* mat)
-    {
-        P = t4VectorXYZW(mat->row[3].x, mat->row[3].y, mat->row[3].z, mat->row[3].w);
-        t4Vector quat;
-        tQuaternion_fromMatrix(&quat, mat);
-        Q = quat;
-    }
-};
-
-/**
- * Splits a rigid transform matrix into a pose: its translation row and its rotation quaternion.
- *
- * Copies row 3 (x, y, z, w) to the pose's position P and stores the quaternion of the matrix's rotation
- * (tQuaternion_tQuaternion) in Q.
- *
- * @param mat  the 4x4 transform matrix
- * @return the pose
- */
-extern "C" tPoseFromMatrix tPose_tPose(t4Matrix* mat)
-{
-    return tPoseFromMatrix(mat);
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/ps2main", tQuaternion_tQuaternion);
-#ifdef SKIP_ASM
-struct sMtx_B7A8 {
-    float m[4][4];
-};
-
-struct sQuat_B7A8 {
-    float x, y, z, w;
-};
-
-/**
- * Converts the rotation part of a 4x4 matrix to a quaternion (x, y, z, w).
- *
- * With a positive trace m00 + m11 + m22: s = sqrt(trace + 1), w = s / 2, and x, y, z are the differences
- * (m12 - m21), (m20 - m02), (m01 - m10) times 0.5 / s. Otherwise picks the largest diagonal element i (with j, k the
- * next two axes mod 3), s = sqrt(m[i][i] - m[j][j] - m[k][k] + 1), component i = s / 2, w = (m[j][k] - m[k][j])
- * times 0.5 / s, and components j and k from the sums (m[i][j] + m[j][i]) and (m[i][k] + m[k][i]); the 0.5 / s
- * scale is skipped when s is 0.
- *
- * @param qu  the quaternion to fill
- * @param mat  the matrix
- * @return @p qu
- */
-// Rotation matrix to quaternion (Shoemake): from the trace when positive, else from the largest diagonal term.
-extern "C" sQuat_B7A8* tQuaternion_tQuaternion(sQuat_B7A8* qu, sMtx_B7A8* mat)
-{
-    float tr = mat->m[0][0] + mat->m[1][1] + mat->m[2][2];
-    if (0.0f < tr) {
-        float scale = SqrtF(tr + 1.0f);
-        qu->w = scale * 0.5f;
-        scale = 0.5f / scale;
-        qu->x = (mat->m[1][2] - mat->m[2][1]) * scale;
-        qu->y = (mat->m[2][0] - mat->m[0][2]) * scale;
-        qu->z = (mat->m[0][1] - mat->m[1][0]) * scale;
-    } else {
-        float quat[4];
-        int i = 0;
-        if (mat->m[0][0] < mat->m[1][1]) {
-            i = 1;
-        }
-        if (mat->m[i][i] < mat->m[2][2]) {
-            i = 2;
-        }
-        int j = (i + 1) % 3;
-        int k = (j + 1) % 3;
-        float scale = SqrtF(mat->m[i][i] - mat->m[j][j] - mat->m[k][k] + 1.0f);
-        quat[i] = scale * 0.5f;
-        if (scale != 0.0f) {
-            scale = 0.5f / scale;
-        }
-        quat[3] = (mat->m[j][k] - mat->m[k][j]) * scale;
-        quat[j] = (mat->m[i][j] + mat->m[j][i]) * scale;
-        quat[k] = (mat->m[i][k] + mat->m[k][i]) * scale;
-        qu->x = quat[0];
-        qu->y = quat[1];
-        qu->z = quat[2];
-        qu->w = quat[3];
-    }
-    return qu;
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/ps2main", tquat_rotateto);
-#ifdef SKIP_ASM
-// w-first quaternion (the target stores w, then x, y, z).
-struct sQuat_B9B0
-{
-    float x, y, z, w;
-    sQuat_B9B0() {}
-    sQuat_B9B0(float ax, float ay, float az, float aw) { w = aw; x = ax; y = ay; z = az; }
-} __attribute__((aligned(16)));
-
-// PORT: PS2-only VU0 inline asm (v /= s, in place, via vdiv).
-static inline void DivScalar_B9B0(t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    int t;
-    __asm__(
-        "mfc1      %0, %2\n"
-        "qmtc2.ni  %0, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %1\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %1\n"
-        : "=&r"(t), "+m"(v)
-        : "f"(s)
-        : "memory");
-#else
-    float inv = 1.0f / s;
-    v.x *= inv;
-    v.y *= inv;
-    v.z *= inv;
-    v.w *= inv;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4Vector QuatMul_B9B0(const t4Vector& a, const sQuat_B9B0& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline sQuat_B9B0 AxisAngle_B9B0(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return sQuat_B9B0(s * axis.x, s * axis.y, s * axis.z, c);
-}
-
-/**
- * Post-multiplies a quaternion by the rotation that turns one direction onto another.
- *
- * The axis is the cross product @p fromVec x @p toVec; when its length is 0 nothing changes. Otherwise the axis is
- * normalised, the length is clamped to 0.99999, and the angle is func_0031C128 (an arcsine) of it, or pi minus that
- * when the dot product of the two vectors is negative. The axis-angle quaternion (half-angle sine and cosine from
- * fSinCos) is multiplied on the right: *quat = *quat * rotation. tquat_prerotateto is the same with the rotation
- * on the left. The two directions are expected to be unit length.
- *
- * @param quat  the quaternion to rotate, in place
- * @param fromVec  the starting direction
- * @param toVec  the target direction
- */
-// Rotates the quaternion *q by the shortest-arc rotation taking direction a onto b.
-extern "C" void tquat_rotateto(t4Vector* quat, t4Vector* fromVec, t4Vector* toVec)
-{
-    t4Vector axis;
-    t4Vector cr;
-    Vec3CrossOut(cr, *fromVec, *toVec);
-    axis = cr;
-    float len = Vec4Length(axis);
-    if (len == 0.0f)
-        return;
-    DivScalar_B9B0(axis, len);
-    if (len > 0.99999f)
-        len = 0.99999f;
-    float ang;
-    if (Vec4Dot(*fromVec, *toVec) < 0.0f)
-        ang = 3.1415927f - func_0031C128(len);
-    else
-        ang = func_0031C128(len);
-    *quat = QuatMul_B9B0(*quat, AxisAngle_B9B0(axis, ang));
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/ps2main", tquat_prerotateto);
-#ifdef SKIP_ASM
-// A t4Vector with EA's constructors (ours has none); the 4-float one stores w first (the rotation quaternion's
-// order in retail).
-struct t4VectorWXYZ : t4Vector {
-    t4VectorWXYZ() {}
-    t4VectorWXYZ(float ax, float ay, float az, float aw) { w = aw; x = ax; y = ay; z = az; }
-};
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4VectorWXYZ QuatMul_31BB30(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorWXYZ r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorWXYZ r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorWXYZ AxisAngle_31BB30(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return t4VectorWXYZ(s * axis.x, s * axis.y, s * axis.z, c);
-}
-
-/**
- * Pre-multiplies a quaternion by the rotation that turns one direction onto another.
- *
- * Same as tquat_rotateto (axis = @p fromVec x @p toVec, nothing when it is zero length, angle from func_0031C128 of
- * the clamped length, pi minus it for a negative dot product, half-angle sine and cosine from fSinCos), but the
- * rotation goes on the left: *quat = rotation * *quat. cRider_alignRiderAxis uses it.
- *
- * @param quat  the quaternion to rotate, in place
- * @param fromVec  the starting direction
- * @param toVec  the target direction
- */
-extern "C" void tquat_prerotateto(t4Vector* quat, const t4Vector* fromVec, const t4Vector* toVec)
-{
-    t4VectorWXYZ axis;
-    t4VectorWXYZ cr;
-    Vec3CrossOut(cr, *fromVec, *toVec);
-    axis = cr;
-    float len = Vec4Length(axis);
-    if (len == 0.0f)
-        return;
-    Vec4DivInPlace(axis, len);
-    if (len > 0.99999f)
-        len = 0.99999f;
-    float ang;
-    if (Vec4Dot(*fromVec, *toVec) < 0.0f)
-        ang = 3.1415927f - func_0031C128(len);
-    else
-        ang = func_0031C128(len);
-    *quat = QuatMul_31BB30(AxisAngle_31BB30(axis, ang), *quat);
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/ps2main", tquat_slerp);
-#ifdef SKIP_ASM
-// A tQuaternion with EA's constructors (ours has none): the result, built from its four components.
-struct tQuaternionXYZW : tQuaternion {
-    tQuaternionXYZW() {}
-    tQuaternionXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-/**
- * Returns the spherical linear interpolation between two quaternions.
- *
- * The cosine is the 4D dot product; when negative, the target and the cosine are negated so the shorter arc is
- * taken. When 1 - cosine > 0.001, omega = pi/2 - func_0031C128(cosine) (an arccosine through the arcsine) and the
- * weights are sin((1 - @p blend) * omega) / sin(omega) and sin(@p blend * omega) / sin(omega) (fSin);
- * otherwise the weights are the linear 1 - @p blend and @p blend. The result is not renormalised.
- *
- * @param fromQuat  the quaternion at blend 0
- * @param toQuat  the quaternion at blend 1
- * @param blend  the interpolation fraction, 0 to 1
- * @return the interpolated quaternion
- */
-// Quaternion slerp.
-extern "C" tQuaternionXYZW tquat_slerp(const tQuaternion* fromQuat, const tQuaternion* toQuat, float blend)
-{
-    float cosom = fromQuat->x * toQuat->x + fromQuat->y * toQuat->y + fromQuat->z * toQuat->z + fromQuat->w * toQuat->w;
-    tQuaternionXYZW to;
-    if (cosom < 0.0f) {
-        cosom = -cosom;
-        to.x = -toQuat->x;
-        to.y = -toQuat->y;
-        to.z = -toQuat->z;
-        to.w = -toQuat->w;
-    } else {
-        to.x = toQuat->x;
-        to.y = toQuat->y;
-        to.z = toQuat->z;
-        to.w = toQuat->w;
-    }
-    float fromWeight, toWeight;
-    if (1.0f - cosom > 0.001f) {
-        float omega = 1.5707964f - func_0031C128(cosom);
-        float sinom = fSin(omega);
-        fromWeight = fSin((1.0f - blend) * omega) / sinom;
-        toWeight = fSin(blend * omega) / sinom;
-    } else {
-        fromWeight = 1.0f - blend;
-        toWeight = blend;
-    }
-    tQuaternionXYZW result(fromWeight * fromQuat->x + toWeight * to.x, fromWeight * fromQuat->y + toWeight * to.y,
-                           fromWeight * fromQuat->z + toWeight * to.z, fromWeight * fromQuat->w + toWeight * to.w);
-    return result;
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/ps2main", fSinCos);
-#ifdef SKIP_ASM
-// How many quarter turns (pi/2) the reduced angle is short of x, modulo a full turn (names ours): sin and cos of
-// x = r + k * pi/2 are those of r swapped and negated by k.
-enum eQuarterTurns { kNoTurn = 0, kQuarterTurn = 1, kHalfTurn = 2, kThreeQuarterTurns = 3 };
-
-/**
- * Computes the sine and cosine of an angle.
- *
- * Reduces @p x by the nearest multiple of pi/2 (the quadrant, rounded half away from zero), takes the sine of the
- * remainder from a degree-9 odd polynomial and the cosine as sqrt(1 - sine^2), then swaps and negates them by
- * quadrant & 3.
- *
- * @param sout  receives sin(@p x)
- * @param cout  receives cos(@p x)
- * @param x  the angle in radians
- */
-// sincos(x): quadrant reduction by pi/2, sin polynomial, cos = sqrt(1 - sin^2).
-extern "C" void fSinCos(float* sout, float* cout, float x)
-{
-    float quadrantF = x * 0.63661975f;
-    if (x < 0.0f)
-        quadrantF -= 0.5f;
-    else
-        quadrantF += 0.5f;
-    int quadrant;
-    float fq;
-    quadrant = TruncFInPlace(quadrantF);
-    fq = quadrantF;
-    x = x - fq * 1.5707964f;
-    float x2 = x * x;
-    float sinPart;
-    sinPart = x2 * 2.7557323e-6f;
-    sinPart = (sinPart + -0.00019841273f) * x2;
-    sinPart = (sinPart + 1.0f / 120.0f) * x2;
-    sinPart = (sinPart + -1.0f / 6.0f) * x2;
-    sinPart = (sinPart + 1.0f) * x;
-    float cosSq = 1.0f - sinPart * sinPart;
-    float cosPart;
-    cosPart = SqrtF(cosSq);
-    switch (quadrant & 3)
-    {
-    case kNoTurn:
-        *sout = sinPart;
-        *cout = cosPart;
-        break;
-    case kQuarterTurn:
-        *sout = cosPart;
-        *cout = -sinPart;
-        break;
-    case kHalfTurn:
-        *sout = -sinPart;
-        *cout = -cosPart;
-        break;
-    case kThreeQuarterTurns:
-        *sout = -cosPart;
-        *cout = sinPart;
-        break;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/ps2main", fSin);
-#ifdef SKIP_ASM
-/**
- * Returns the sine of an angle.
- *
- * Reduces @p x by the nearest multiple of pi/2 (rounded half away from zero), evaluates the cosine polynomial for an
- * odd quadrant or the sine polynomial for an even one, and negates the result when quadrant bit 1 is set.
- *
- * @param x  the angle in radians
- * @return sin(@p x)
- */
-// sin(x): quadrant reduction by pi/2, then a cos or sin polynomial (Horner form).
-extern "C" float fSin(float x)
-{
-    float quadrantF = x * 0.63661975f;
-    if (x < 0.0f)
-        quadrantF -= 0.5f;
-    else
-        quadrantF += 0.5f;
-    int quadrant;
-    float fq;
-    quadrant = TruncFInPlace(quadrantF);
-    fq = quadrantF;
-    x = x - fq * 1.5707964f;
-    float x2 = x * x;
-    float result;
-    if (quadrant & 1)
-    {
-        result = x2 * 2.4801591e-5f;
-        result = (result + -0.001388889f) * x2;
-        result = (result + 1.0f / 24.0f) * x2;
-        result = (result + -0.5f) * x2;
-        result = result + 1.0f;
-    }
-    else
-    {
-        result = x2 * 2.7557323e-6f;
-        result = (result + -0.00019841273f) * x2;
-        result = (result + 1.0f / 120.0f) * x2;
-        result = (result + -1.0f / 6.0f) * x2;
-        result = result * x + x;
-    }
-    if (quadrant & 2)
-        result = -result;
-    return result;
-}
-#endif
-
-//100%
-INCLUDE_ASM("bx/ps2main", fCos);
-#ifdef SKIP_ASM
-/**
- * Returns the cosine of an angle.
- *
- * Same reduction as fSin, with the polynomials swapped: the sine polynomial for an odd quadrant and the cosine
- * polynomial for an even one; negated when (quadrant + 1) & 2.
- *
- * @param x  the angle in radians
- * @return cos(@p x)
- */
-// cos(x): quadrant reduction by pi/2, then a sin or cos polynomial (Horner form).
-extern "C" float fCos(float x)
-{
-    float quadrantF = x * 0.63661975f;
-    if (x < 0.0f)
-        quadrantF -= 0.5f;
-    else
-        quadrantF += 0.5f;
-    int quadrant;
-    float fq;
-    quadrant = TruncFInPlace(quadrantF);
-    fq = quadrantF;
-    x = x - fq * 1.5707964f;
-    float x2 = x * x;
-    float result;
-    if (quadrant & 1)
-    {
-        result = x2 * 2.7557323e-6f;
-        result = (result + -0.00019841273f) * x2;
-        result = (result + 1.0f / 120.0f) * x2;
-        result = (result + -1.0f / 6.0f) * x2;
-        result = result * x + x;
-    }
-    else
-    {
-        result = x2 * 2.4801591e-5f;
-        result = (result + -0.001388889f) * x2;
-        result = (result + 1.0f / 24.0f) * x2;
-        result = (result + -0.5f) * x2;
-        result = result + 1.0f;
-    }
-    if ((quadrant + 1) & 2)
-        result = -result;
-    return result;
-}
-#endif
-
-INCLUDE_ASM("bx/ps2main", func_0031C128);
-
-INCLUDE_ASM("bx/ps2main", func_0031C228);
-

@@ -407,36 +407,27 @@ segments:
       - [0x2160f8, cpp, animation/all_in_one_animation]
 
       - [0x217898, cpp, bx/bigfile]
-
-      - [0x217a48, cpp, bx/blockman]
-
-      - [0x217cd0, cpp, bx/appman]
-
-      - [0x218618, cpp, hashvalue]
-      
+      - [0x217a00, cpp, bx/blockman]
+      - [0x217cc8, cpp, bx/appman]
+      - [0x218458, cpp, bx/execman]
+      - [0x218530, cpp, bx/loadtimer]
+      - [0x218618, cpp, bx/hashname]
       - [0x2187c8, cpp, bx/bxrandom]
-      
-      - [0x218ae8, cpp, seg/seg_218AE8]
-
-      - [0x218d20, cpp, bx/memman]
-
-      - [0x218f38, cpp, seg/seg_218F38]
-
+      - [0x218ae8, cpp, bx/bxutil]
+      - [0x218d20, cpp, bx/bxnew]
+      - [0x218f38, cpp, bx/bx]
       - [0x218fe8, cpp, bx/bxstring]
-
-      - [0x21a1c0, cpp, seg/seg_21A1C0]
-
-      - [0x21aa30, cpp, bx/memblockman]
-
-      - [0x21bdb0, cpp, bx/ps2main]
-
-      - [0x21d350, cpp, md5]
-      
-      - [0x21e5a8, cpp, seg/seg_21E5A8]
-
-      - [0x21e660, cpp, bx/cubicspline]
-
-      - [0x221920, cpp, bx/execman]
+      - [0x21a610, cpp, bx/bxiop]
+      - [0x21a9d0, cpp, bx/memman]
+      - [0x21ad08, cpp, bx/memblockman]
+      - [0x21b258, cpp, bx/ps2main]
+      - [0x21c088, cpp, bx/math3d]
+      - [0x21d350, cpp, bx/md5]
+      - [0x21e5a8, cpp, bx/cubicspline]
+      - [0x21f1d8, cpp, bx/dlmalloc]
+      - [0x220f20, cpp, bx/dynamicmem]
+      - [0x221550, cpp, bx/all_in_one_bx]
+      - [0x221b68, cpp, bx/execman_rest]
 
       - [0x221ca0, cpp, input/inputmap]
 
