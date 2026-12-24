@@ -1300,7 +1300,7 @@ extern "C" int pathxSND_setVolume(int idx, int volume)
 {
     tPathPlayer* player = pathxSND_players[idx];
     int result = 0;
-    if (cAudioInterface_bxAudio()->mPathfinderCanChangeVolume == 0) return 0;
+    if (cAudioInterface::bxAudio()->mPathfinderCanChangeVolume == 0) return 0;
     if (player->mDirty != 0) {
         pathxSND_refreshAll(0);
     }

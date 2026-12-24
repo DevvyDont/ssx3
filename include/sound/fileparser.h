@@ -25,13 +25,15 @@ struct FileParser {
     char* mPtr;          // 0x008 [O]; [R] ctor = mBasePtr; [U] GetChar (FileParser_GetChar__FPv) returns *mPtr++; every scan method reads *mPtr
     char mTempStr[2048]; // 0x00C [O]; [U] FindNextSection / GetString / GetName copy the token here and return it; GetFloat/GetInt sscanf it; Assign* compare the key in it
 
+    void Reset() { mPtr = mBasePtr; }   // back to the start of the file
+
     // Methods bound to their retail symbols by asm labels.
     bool SkipComment() __asm__("FileParser_SkipComment");
     void SkipSectionNames() __asm__("FileParser_SkipSectionNames");
     bool FindEOL() __asm__("FileParser_FindEOL");
     char* FindNextSection() __asm__("FileParser_FindNextSection");
     bool FindSection(const char* name) __asm__("FileParser_FindSection");
-    bool FindPartialSection(char* name) __asm__("FileParser_FindPartialSection");
+    bool FindPartialSection(const char* name) __asm__("FileParser_FindPartialSection");
     char* GetString() __asm__("FileParser_GetString");
     float GetFloat() __asm__("FileParser_GetFloat");
     int GetInt() __asm__("FileParser_GetInt");

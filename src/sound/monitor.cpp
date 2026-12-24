@@ -180,96 +180,11 @@ void cMonitor::Tick100Hz()
 //100%
 INCLUDE_ASM("sound/monitor", cMonitor_cMonitor);
 #ifdef SKIP_ASM
-// FAKEMATCH: a per-function volatile view of fields 0x88/0x8C/0x90 orders the %hi(cMonitor_vtbl) lui after the 0x88 store; plain form 96.88%. Byte-identical and behaves like the plain form; landed marked under the 2026-11-14
-// ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
-#if RETAIL_VTABLES
-extern "C" void* cSndPlayOpts_cSndPlayOpts(void* self, int inchrg, int heap);
-extern "C" void* cSoundSys_cSoundSys(cSoundSys* self, int a);
-extern void* cMonitor_vtbl[];
-
-struct sBmVEntryD9C8 {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sBmVtblD9C8 {
-    sBmVEntryD9C8 e[4];
-} __attribute__((aligned(8)));
-extern const sBmVtblD9C8 cMonitor_cSoundSys_vtbl;
-
-struct sBmSlotD9C8 {
-    char pad_0x0[0x2C];
-};
-
-// cMonitor as its ctor builds it; member names cMonitor's (sound/bankmonitor.h).
-struct sSndPlayerD9C8 {
-    char* vbase;                // 0x0
-    char pad_0x4[0x88 - 0x4];
-    volatile int mCounter;      // 0x88
-    volatile int mLastCounter;  // 0x8C
-    volatile int mReEntryCheck; // 0x90
-    int mPaused;                // 0x94
-    sBmSlotD9C8 slots[48];      // 0x98
-    void** vtbl;                // 0x8D8
-    char vb[0x4];               // 0x8DC
-};
-
-/**
- * Constructs the sound monitor: its play-options part, 48 timed callback instances, and the global gMonitor.
- *
- * When @p inchrg is set it also constructs the cSoundSys virtual base at +0x8DC. mCounter, mLastCounter and
- * mReEntryCheck start at 0.
- *
- * @param inchrg  nonzero when this object is complete and must construct its virtual base
- * @param heap    the audio mode passed to the bases (On Tour audioMode)
- * @return self
- */
-extern "C" sSndPlayerD9C8* cMonitor_cMonitor(sSndPlayerD9C8* self, int inchrg, int heap)
+cMonitor::cMonitor(int audioMode)
+    : cSoundSys(audioMode), cSndPlayOpts(audioMode), mCounter(0), mLastCounter(0), mReEntryCheck(0)
 {
-    if (inchrg) {
-        self->vbase = self->vb;
-        cSoundSys_cSoundSys((cSoundSys*)self->vb, heap);
-    }
-    cSndPlayOpts_cSndPlayOpts(self, 0, heap);
-    *(const sBmVtblD9C8**)(self->vbase + 4) = &cMonitor_cSoundSys_vtbl;
-    if (!inchrg) {
-        // PORT: g++ 2.95 virtual-base this-adjust fix-up (copied vtable on the stack), written out by hand.
-        sBmVtblD9C8 vt = cMonitor_cSoundSys_vtbl;
-        *(sBmVtblD9C8**)(self->vbase + 4) = &vt;
-        char* base = self->vbase - 0x8DC;
-        int thisAdjust = (char*)self - base;
-        vt.e[1].delta = cMonitor_cSoundSys_vtbl.e[1].delta + thisAdjust;
-    }
-    self->mCounter = 0;
-    self->mLastCounter = 0;
-    self->vtbl = cMonitor_vtbl;
-    self->mReEntryCheck = 0;
-    {
-        sBmSlotD9C8* slot = self->slots;
-        for (int i = 47; i != -1; i--, slot++) cMonitorInstance_cMonitorInstance(slot);
-    }
-    gMonitor = (cMonitor*)((cMonitor_Tick100Hz_cObj*)self);
-    return self;
-}
-#else
-/**
- * Constructs the sound monitor: its play-options part, its 48 timed callback instances and the global gMonitor.
- *
- * In a complete cMonitor it also constructs the cSoundSys virtual base. mCounter, mLastCounter and mReEntryCheck
- * start at 0. Order: retail clears mCounter / mLastCounter before it constructs the instances; C++ constructs the
- * member array (cMonitorInstance's own constructor, 48 times) before this body. The instance constructors only set
- * their own fields, so the order changes nothing.
- *
- * @param audioMode  the audio mode passed to the bases (On Tour audioMode)
- */
-cMonitor::cMonitor(int audioMode) : cSoundSys(audioMode), cSndPlayOpts(audioMode)
-{
-    mCounter = 0;
-    mLastCounter = 0;
-    mReEntryCheck = 0;
     gMonitor = this;
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -430,7 +345,7 @@ static inline int monitorCallbackMatches(cMonitorInstance* e, tMonitorCallback k
  *
  * @param callback  the callback to cancel (8-byte pointer to member function)
  */
-void cMonitor::MONITOR_DestroyAll1(tMonitorCallback callback)
+void cMonitor::MONITOR_DestroyAll(tMonitorCallback callback)
 {
     for (int i = 0; i < 48; i++) {
         if (monitorCallbackMatches(&mMonitorInstance[i], callback)) {

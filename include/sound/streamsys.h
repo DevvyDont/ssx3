@@ -54,7 +54,7 @@ struct cStreamSys : virtual cBankManager {
 
     // Methods bound to their retail symbols by asm labels.
     void STREAM_CreateInstance(int idx, int heap, int extra) __asm__("cStreamSys_STREAM_CreateInstance");
-    void STREAM_CreateInstance1(int idx, int heap, char* mem, int size, int n, int maxChunks)
+    void STREAM_CreateInstance(int idx, int heap, char* mem, int size, int n, int maxChunks)
         __asm__("cStreamSys_STREAM_CreateInstance1");
     void STREAM_Create(int streamIndex, float* volControl, int memType,
             int buffSpace) __asm__("cStreamSys_STREAM_Create");

@@ -71,7 +71,7 @@ struct cSpeechInstance {
     int mHoldTime;                     // 0x8C8 (our name) [R] ctor 0; [U] set by cSpeechInstance_SetHoldTime (cSpeechSys
                                        //       cSpeechSys_SetHoldTime); cSpeechInstance_PlayEvent passes it to cSpeechSys's play slot
                                        //       (vtable slot 1, cSSXAudio_PlayPositional) as holdTime on an idle stream
-    int mPosition;                     // 0x8CC (our name; a t4Vector*) [R] ctor 0; [U] cSpeechSys cSpeechSys_TriggerSpeech /
+    const t4Vector* mPosition;         // 0x8CC (our name) [R] ctor 0; [U] cSpeechSys cSpeechSys_TriggerSpeech /
                                        //       cSpeechSys_ApplyRequest (the request rider's getPosition()) set it; cSpeechInstance_PlayEvent
                                        //       passes it to the play slot as position
     int mUserInfo;                     // 0x8D0 (our name) [R] ctor 0; [U] set as mPosition (tSpeechRequest::unk_14);
@@ -93,8 +93,9 @@ struct cSpeechInstance {
     // Methods bound to their retail symbols by asm labels.
     void Update(int i) __asm__("cSpeechInstance_Update");
     int StartNextSpeech(int channel) __asm__("cSpeechInstance_StartNextSpeech");
-    bool LoadEventFile(int isHeaders, char* name, int instIndex, int section) __asm__("cSpeechInstance_LoadEventFile");
-    void ReadConfig(int instanceIndex, int section, int loadLangHead) __asm__("cSpeechInstance_ReadConfig");
+    bool LoadEventFile(int isHeaders, char* name, int instIndex, const char* section)
+        __asm__("cSpeechInstance_LoadEventFile");
+    void ReadConfig(int instanceIndex, const char* section, int loadLangHead) __asm__("cSpeechInstance_ReadConfig");
     int CanTakeSpeech() __asm__("cSpeechInstance_CanTakeSpeech");
     void Purge() __asm__("cSpeechInstance_Purge");
     void AddBank(const char* bankPath, const char* shortName, void* headerData) __asm__("cSpeechInstance_AddBank");
@@ -102,12 +103,13 @@ struct cSpeechInstance {
     void SetHoldTime(int holdValue) __asm__("cSpeechInstance_SetHoldTime");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cSpeechInstance(int instanceIndex, int streamId, int section, int memType, int loadLangHead, int reserved);
+    cSpeechInstance(int instanceIndex, int streamId, const char* section, float* volControl, int loadLangHead,
+                    int reserved) __asm__("__15cSpeechInstanceiiiiii");
     ~cSpeechInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
 
     static int mNumTotalBanks __asm__("cSpeechInstance_mNumTotalBanks");
-    static void* configFilePath __asm__("cSpeechInstance_configFilePath");
+    static const char* configFilePath __asm__("cSpeechInstance_configFilePath");
 };
 
 CHECK_OFFSET(cSpeechBank, mBankId, 0x00);

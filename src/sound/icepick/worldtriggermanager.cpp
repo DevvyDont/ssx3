@@ -17,9 +17,7 @@
 #include "fe/ovstate.h"
 #include "libc.h"
 #include "sound/audiointerface.h"
-#include "sound/ssxspeech.h"
 
-extern "C" void* __20cWorldTriggerManager(cWorldTriggerManager* self);
 
 //99.88%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", WORLDTRIGGERMANAGER_Init__Fv);
@@ -39,7 +37,6 @@ void WORLDTRIGGERMANAGER_Init()
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", WORLDTRIGGERMANAGER_DeInit);
 #ifdef SKIP_ASM
-extern "C" void _$_20cWorldTriggerManager(cWorldTriggerManager* self, int flags);
 
 /**
  * Destroys the global world trigger manager, if there is one, and clears the pointer.
@@ -91,8 +88,6 @@ cWorldTriggerInstance::cWorldTriggerInstance()
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", _$_21cWorldTriggerInstance);
 #ifdef SKIP_ASM
-extern "C" void _$_21cWorldTriggerInstance(cWorldTriggerInstance* self, int flags);
-
 /**
  * Destroys a world trigger instance: nothing to release; deletes the object when bit 0 of flags is set.
  *
@@ -102,23 +97,6 @@ cWorldTriggerInstance::~cWorldTriggerInstance()
 {
 }
 #endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it
- * (cWorldTriggerManager::~cWorldTriggerManager).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
- */
-extern "C" void cWorldTriggerInstance__cWorldTriggerInstance(cWorldTriggerInstance* self, int flags)
-    __asm__("_$_21cWorldTriggerInstance");
-extern "C" void cWorldTriggerInstance__cWorldTriggerInstance(cWorldTriggerInstance* self, int flags)
-{
-    self->cWorldTriggerInstance::~cWorldTriggerInstance();
-    if (flags & 1) {
-        cWorldTriggerInstance::operator delete(self);
-    }
-}
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_SameTriggerInstance);
@@ -158,65 +136,18 @@ extern "C" int cWorldTriggerManager_SyncToAnimationTrigger(cWorldTriggerManager*
 extern "C" int cWorldTriggerManager_ObjectRefFirstFrame(cWorldTriggerManager* self, int objectRef,
     cWorldTriggerInstance* state);
 
-#define SND_4C38_MIN(a, b) ((a) < (b) ? (a) : (b))
-#define SND_4C38_MAX(a, b) ((a) > (b) ? (a) : (b))
-
-// cSndPlayOpts::OPTS_Vol, inlined: the level's base volume and its clamped play volume.
-static inline void optsVol_4C38(cBankManager& m, int v)
+// The options every sound of a trigger has: its volume, and its place when it has one.
+static inline void SetTriggerOpts(cWorldTriggerInstance* trigger)
 {
-    cBankMonitor& o = m;
-    o.mBaseVol[m.mInst] = v;
-    o.mCurrent[m.mInst].vol = SND_4C38_MAX(0, SND_4C38_MIN(o.mBaseVol[o.mInst], 0x7F));
-}
-
-// cBankSys::SFX_Begin(bank, patch), inlined: a new play-option level with the defaults, and its bank and patch.
-static inline void sfxBegin_4C38(cSSXAudio* self, int a, int b)
-{
-    cBankManager& m = *(cBankSys*)self;
-    cBankMonitor& s = m;
-    m.mInst++;
-    s.mCurrent[m.mInst] = m.mDefault;
-    m.mPosition[m.mInst] = 0;
-    s.mPosStatic[m.mInst] = 0;
-    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
-    s.mVolControl[m.mInst] = 0;
-    // a null member-function pointer: g++ 2.95 clears the 8 bytes with memset(&mCallback[mInst], 0, 8)
-    s.mCallback[m.mInst] = 0;
-    s.mPtr[m.mInst] = 0;
-    s.mViewport[m.mInst] = 0;
-    s.mVanish[m.mInst] = 0;
-    s.mRadius[m.mInst] = 0;
-    s.mDelay[m.mInst].mCount = 0;
-    s.mDelay[m.mInst].mTime = 100;
-    s.mDelay[m.mInst].mFeedback = 90;
-    s.mDelay[m.mInst].mLevel = 50;
-    s.mExternalVol[m.mInst] = 0;
-    s.mTwoPlayerPan[m.mInst] = 0;
-    s.mTwoPlayerSide[m.mInst] = 0;
-    s.mMapToMaxVol[m.mInst] = 0x7F;
-    s.mCloseOnEnd[m.mInst] = 1;
-    self->mBank[self->cBankSys::mInst] = a;
-    self->mPatch[self->cBankSys::mInst] = b;
-}
-
-// vol/target/handle set-up shared by the play paths (SFX_Play2DVol tail)
-static inline void voiceTail_4C38(cWorldTriggerInstance* t)
-{
-    cBankManager& bankManager = *cAudioInterface_bxAudio();
-    optsVol_4C38(bankManager, (int)(t->m_fVolume * 127.0f));
-    cStreamSys& pp = *cAudioInterface_bxAudio();
-    float* r = cAudioInterface_bxAudio()->GetCurrAppliedVolumePtr(5, 0);
-    pp.mVolControl[pp.mInst] = r;
-    if (t->m_bPositional != 0) {
-        cStreamSys& p1 = *cAudioInterface_bxAudio();
-        p1.mPosition[p1.mInst] = &t->m_vPosition;
-        cStreamSys& p2 = *cAudioInterface_bxAudio();
-        p2.mExternalVol[p2.mInst] = 1;
-        cStreamSys& p3 = *cAudioInterface_bxAudio();
-        p3.mCloseOnEnd[p3.mInst] = 0;
+    cAudioInterface::bxAudio()->OPTS_Vol((int)(trigger->m_fVolume * 127.0f));
+    cAudioInterface::bxAudio()->OPTS_VolControl(
+        cAudioInterface::bxAudio()->GetCurrAppliedVolumePtr(keVolumeControl_SFX, 0));
+    if (trigger->m_bPositional != 0) {
+        cAudioInterface::bxAudio()->OPTS_Position(&trigger->m_vPosition);
+        cAudioInterface::bxAudio()->OPTS_ExternalVol(true);
+        cAudioInterface::bxAudio()->OPTS_CloseOnEnd(false);
     }
-    cStreamSys& p4 = *cAudioInterface_bxAudio();
-    p4.mViewport[p4.mInst] = t->m_iViewPort;
+    cAudioInterface::bxAudio()->OPTS_Viewport(trigger->m_iViewPort);
 }
 
 /**
@@ -272,7 +203,7 @@ void cWorldTriggerInstance::Update()
         }
         swapResult = -1;
         if (rec[0] == kSwapTriggerBank) {
-            if (cAudioInterface_bxAudio()->GetFocusRider(-1)->mViewIndex != m_iViewPort) {
+            if (cAudioInterface::bxAudio()->GetFocusRider(-1)->mViewIndex != m_iViewPort) {
                 Reset();
                 return;
             }
@@ -287,7 +218,7 @@ void cWorldTriggerInstance::Update()
                     return;
                 }
             }
-            swapResult = func_0029B818(cAudioInterface_bxAudio(), m_iSwapString, rec);
+            swapResult = cAudioInterface::bxAudio()->SwapBankStart(m_iSwapString, rec[0]);
         }
         if (gWorldTriggerManager->AfterCollisionTrigger(m_eAudioTrigger) == 0
             || gWorldTriggerManager->ObjectHit(m_iObjectRef) != 0) {
@@ -300,14 +231,14 @@ void cWorldTriggerInstance::Update()
                 }
             }
             if (m_bCrowdTrigger != 0) {
-                cAudioInterface_bxAudio()->OpenObjectOpts();
-                voiceTail_4C38(this);
-                m_iAudioHandle = cAudioInterface_bxAudio()->AddObject(rec[1]);
+                cAudioInterface::bxAudio()->OpenObjectOpts();
+                SetTriggerOpts(this);
+                m_iAudioHandle = cAudioInterface::bxAudio()->AddObject(rec[1]);
                 return;
             }
-            sfxBegin_4C38(cAudioInterface_bxAudio(), rec[0], rec[1]);
-            voiceTail_4C38(this);
-            m_iAudioHandle = cAudioInterface_bxAudio()->SFX_End();
+            cAudioInterface::bxAudio()->SFX_Begin(rec[0], rec[1]);
+            SetTriggerOpts(this);
+            m_iAudioHandle = cAudioInterface::bxAudio()->SFX_End();
             return;
         }
         Reset();
@@ -316,23 +247,23 @@ void cWorldTriggerInstance::Update()
     if (gWorldTriggerManager->SyncToAnimationTrigger(m_eAudioTrigger) != 0
         && gWorldTriggerManager->ObjectRefFirstFrame(m_iObjectRef, this) != 0) {
         if (m_iAudioHandle != cWorldTriggerInstance::kAudioNone)
-            cAudioInterface_bxAudio()->BANKMONITOR_StopHandle(
+            cAudioInterface::bxAudio()->BANKMONITOR_StopHandle(
                     m_iAudioHandle, 1, 0.1f);
-        sfxBegin_4C38(cAudioInterface_bxAudio(), m_iBankReference, m_iPatchReference);
-        voiceTail_4C38(this);
-        m_iAudioHandle = cAudioInterface_bxAudio()->SFX_End();
+        cAudioInterface::bxAudio()->SFX_Begin(m_iBankReference, m_iPatchReference);
+        SetTriggerOpts(this);
+        m_iAudioHandle = cAudioInterface::bxAudio()->SFX_End();
         return;
     }
     if (m_bCrowdTrigger != 0) {
         if (m_iAudioHandle == cWorldTriggerInstance::kAudioNone)
             return;
-        cAudioInterface_bxAudio()->SetObjectLoudness(m_iAudioHandle, (int)(m_fVolume * 127.0f));
+        cAudioInterface::bxAudio()->SetObjectLoudness(m_iAudioHandle, (int)(m_fVolume * 127.0f));
         return;
     }
     if (m_iAudioHandle == cWorldTriggerInstance::kAudioNone)
         return;
     {
-        cBankMonitorInstance* bankInstance = cAudioInterface_bxAudio()->BANKMONITOR_GetHandle(m_iAudioHandle, 1);
+        cBankMonitorInstance* bankInstance = cAudioInterface::bxAudio()->BANKMONITOR_GetHandle(m_iAudioHandle, 1);
         if (bankInstance == 0)
             return;
         bankInstance->mBaseVol = (int)(m_fVolume * 127.0f);
@@ -357,10 +288,10 @@ void cWorldTriggerInstance::Stop()
 {
     if (m_bCrowdTrigger != 0) {
         if (m_iAudioHandle != kAudioNone) {
-            cAudioInterface_bxAudio()->RemoveObject(m_iAudioHandle, 0.25f);
+            cAudioInterface::bxAudio()->RemoveObject(m_iAudioHandle, 0.25f);
         }
     } else if (m_iAudioHandle != kAudioNone) {
-        cAudioInterface_bxAudio()->BANKMONITOR_StopHandle(
+        cAudioInterface::bxAudio()->BANKMONITOR_StopHandle(
                 m_iAudioHandle, 1, 0.25f);
     }
     m_iAudioHandle = kAudioNotStarted;
@@ -462,16 +393,8 @@ void cWorldTriggerInstance::Reset()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/icepick/worldtriggermanager", __20cWorldTriggerManager);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-extern "C" void* __21cWorldTriggerInstance(cWorldTriggerInstance* self);
-extern "C" void cWorldTriggerManager_LoadTriggerInfo(void* self);
-
-// The 16-byte header g++ 2.95's operator new[] keeps in front of an array of objects with a destructor: the element
-// count, then padding (the elements stay 16-byte aligned).
-struct tArrayNewCookie {
-    int count;
-    int pad[3];
-};
+// PORT: operator_new really takes (size, tag, flags, d); bound by asm label
+void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Constructs the world trigger manager: resets its state, builds 40 trigger instances and loads the trigger
@@ -486,14 +409,7 @@ cWorldTriggerManager::cWorldTriggerManager()
     mLastHitObject = -1;
     mLastHitObjectChecked = -1;
     mMonitorTriggers = 1;
-    tArrayNewCookie* cookie = (tArrayNewCookie*)operator_new(4496, "m_aWorldTriggerInstances", 0, 0);
-    cookie->count = 40;
-    cWorldTriggerInstance* arr = (cWorldTriggerInstance*)&cookie[1];
-    cWorldTriggerInstance* trigger = arr;
-    for (int i = 39; i != -1; i--, trigger++) {
-        __21cWorldTriggerInstance((cWorldTriggerInstance*)trigger);
-    }
-    m_aWorldTriggerInstances = arr;
+    m_aWorldTriggerInstances = new ("m_aWorldTriggerInstances", 0, 0) cWorldTriggerInstance[40];
     m_pcTriggerInfoFile = 0;
     LoadTriggerInfo();
 }
@@ -508,17 +424,7 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", _$_20cWorldTriggerManager);
  */
 cWorldTriggerManager::~cWorldTriggerManager()
 {
-    cWorldTriggerInstance* instances = m_aWorldTriggerInstances;
-    if (instances != 0) {
-        tArrayNewCookie* cookies = (tArrayNewCookie*)instances;
-        cWorldTriggerInstance* entry = instances + cookies[-1].count;
-        while (m_aWorldTriggerInstances != entry) {
-            entry--;
-            _$_21cWorldTriggerInstance(entry, 0);
-        }
-        tArrayNewCookie* array = (tArrayNewCookie*)m_aWorldTriggerInstances;
-        cMemMan_free(&array[-1]);
-    }
+    delete[] m_aWorldTriggerInstances;
 }
 #endif
 
@@ -708,12 +614,12 @@ static inline void swapBankStopped(cSSXAudio* audio, cWorldTriggerInstance* inst
  */
 void cWorldTriggerManager::Update()
 {
-    if (cAudioInterface_bxAudio()->mSFXPaused != 0) return;
+    if (cAudioInterface::bxAudio()->mSFXPaused != 0) return;
     for (int i = 0; i < 40; i++) {
         if (m_aWorldTriggerInstances[i].m_bInUse == true) {
             if (m_aWorldTriggerInstances[i].m_bTouch == 0) {
                 if (strcmp((&m_aWorldTriggerInstances[i])->m_iSwapString, "")) {
-                    swapBankStopped(cAudioInterface_bxAudio(), &m_aWorldTriggerInstances[i]);
+                    swapBankStopped(cAudioInterface::bxAudio(), &m_aWorldTriggerInstances[i]);
                 }
                 m_aWorldTriggerInstances[i].m_bInUse = 0;
                 m_aWorldTriggerInstances[i].Stop();
@@ -772,8 +678,6 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_HandleColl
 extern "C" int cWorldTriggerManager_HasAfterCollisionTrigger(cWorldTriggerManager* self, int inst);
 extern "C" void cWorldTriggerManager_AddHitObject(cWorldTriggerManager* self, int id);
 
-#define MIN_5F60(a, b) ((a) < (b) ? (a) : (b))
-#define MAX_5F60(a, b) ((a) < (b) ? (b) : (a))
 
 /**
  * Plays the sound of a world trigger hit by a rider (collision): returns its handle, or -1.
@@ -807,56 +711,16 @@ int cWorldTriggerManager::HandleCollision(int inst, int id, cRider* rider, int v
     int type, patch, noAudio;
     if (TriggerToPatch(id, type, patch, &noAudio, 1, eTriggerToPatchCheck_General) != 0 && noAudio == 0)
     {
-        cSSXAudio* snd = cAudioInterface_bxAudio();
-        int tp = type;
-        int ar = patch;
-        cBankManager& bankManager = *(cBankSys*)snd;
-        cBankMonitor& playOpts = bankManager;
-        bankManager.mInst++;
-        playOpts.mCurrent[bankManager.mInst] = playOpts.mDefault;
-        bankManager.mPosition[bankManager.mInst] = 0;
-        playOpts.mPosStatic[bankManager.mInst] = 0;
-        playOpts.mBaseVol[bankManager.mInst] = playOpts.mCurrent[bankManager.mInst].vol;
-        playOpts.mVolControl[bankManager.mInst] = 0;
-        // a null member-function pointer: g++ 2.95 clears the 8 bytes with memset(&mCallback[mInst], 0, 8)
-        playOpts.mCallback[bankManager.mInst] = 0;
-        playOpts.mPtr[bankManager.mInst] = 0;
-        playOpts.mViewport[bankManager.mInst] = 0;
-        playOpts.mVanish[bankManager.mInst] = 0;
-        playOpts.mRadius[bankManager.mInst] = 0;
-        playOpts.mDelay[bankManager.mInst].mCount = 0;
-        playOpts.mDelay[bankManager.mInst].mTime = 100;
-        playOpts.mDelay[bankManager.mInst].mFeedback = 90;
-        playOpts.mDelay[bankManager.mInst].mLevel = 50;
-        playOpts.mExternalVol[bankManager.mInst] = 0;
-        playOpts.mTwoPlayerPan[bankManager.mInst] = 0;
-        playOpts.mTwoPlayerSide[bankManager.mInst] = 0;
-        playOpts.mMapToMaxVol[bankManager.mInst] = 0x7F;
-        playOpts.mCloseOnEnd[bankManager.mInst] = 1;
-        snd->mBank[snd->cBankSys::mInst] = tp;
-        snd->mPatch[snd->cBankSys::mInst] = ar;
-        {
-            cBankManager& volManager = *cAudioInterface_bxAudio();
-            cBankMonitor& s2 = volManager;
-            s2.mBaseVol[volManager.mInst] = vol;
-            s2.mCurrent[volManager.mInst].vol = MAX_5F60(MIN_5F60(s2.mBaseVol[s2.mInst], 0x7F), 0);
+        cAudioInterface::bxAudio()->SFX_Begin(type, patch);
+        cAudioInterface::bxAudio()->OPTS_Vol(vol);
+        cAudioInterface::bxAudio()->OPTS_VolControl(
+            cAudioInterface::bxAudio()->GetCurrAppliedVolumePtr(keVolumeControl_Collision, 0));
+        if (rider != 0) {
+            cAudioInterface::bxAudio()->OPTS_Position(&rider->mPosition);
+            cAudioInterface::bxAudio()->OPTS_Viewport(cAudioInterface::bxAudio()->GetClosestCamera(rider));
+            cAudioInterface::bxAudio()->OPTS_StaticPos();
         }
-        {
-            cStreamSys& pt = *cAudioInterface_bxAudio();
-            float* h = cAudioInterface_bxAudio()->GetCurrAppliedVolumePtr(7, 0);
-            pt.mVolControl[pt.mInst] = h;
-        }
-        if (rider != 0)
-        {
-            cBankManager& riderManager = *cAudioInterface_bxAudio();
-            riderManager.mPosition[riderManager.mInst] = &rider->mPosition;
-            cStreamSys& pt = *cAudioInterface_bxAudio();
-            int h = cAudioInterface_bxAudio()->GetClosestCamera1(rider);
-            pt.mViewport[pt.mInst] = h;
-            cBankManager& flagManager = *cAudioInterface_bxAudio();
-            flagManager.mPosStatic[flagManager.mInst] = 1;
-        }
-        return cAudioInterface_bxAudio()->SFX_End();
+        return cAudioInterface::bxAudio()->SFX_End();
     }
     return -1;
 }
@@ -904,7 +768,7 @@ int cWorldTriggerManager::TriggerToPatch(int trigger, int& bank, int& patch, int
         patch = ((tBankedTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct)->m_iPatch;
     } else if (triggerType == eTRIGGERTYPE_Random) {
         bank = ((tRandomTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct)->m_iBank;
-        cSSXAudio* audio = cAudioInterface_bxAudio();
+        cSSXAudio* audio = cAudioInterface::bxAudio();
         cSoundSys& soundSys = *audio;
         int rnd = soundSys.SndRand();
         tRandomTrigger* randomData = (tRandomTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct;
@@ -946,7 +810,7 @@ int cWorldTriggerManager::AdvancedTriggerToPatch(int trigger, int& bank, int& pa
     *noAudio = 0;
     if (trigger == kAUDIO_TRIGGER_PA_Trigger) {
         *noAudio = 1;
-        found = cAudioInterface_bxAudio()->SpeakPAPlace(0, 1, viewPort);
+        found = cAudioInterface::bxAudio()->SpeakPAPlace(0, 1, viewPort);
     }
     return found;
 }
@@ -1071,7 +935,7 @@ bool cWorldTriggerManager::HasAfterCollisionTrigger(int inst)
     // ORIGINAL-PTR: On Tour's HasAfterCollisionTrigger(int pInst) passes the int object handle on to
     // cWorldSound::GetAudioVolumeTriggers(tInstanceRecord* pInst, ...).
     int ids[4];
-    cAudioInterface_getGame()->WorldSound->GetAudioVolumeTriggers((tInstanceRecord*)inst,
+    cAudioInterface::getGame()->WorldSound->GetAudioVolumeTriggers((tInstanceRecord*)inst,
         ids[0], ids[1], ids[2], ids[3]);
     if (AfterCollisionTrigger(ids[0])) {
         return true;
@@ -1225,7 +1089,7 @@ void cWorldTriggerManager::MonitorTriggers(int enable, int delay)
         mMonitorTriggers = enable;
         return;
     }
-    cAudioInterface_bxAudio()->DelayMonitorTriggers();
+    cAudioInterface::bxAudio()->DelayMonitorTriggers();
 }
 #endif
 

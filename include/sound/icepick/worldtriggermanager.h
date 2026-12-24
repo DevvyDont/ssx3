@@ -154,6 +154,7 @@ struct cWorldTriggerInstance {
     cWorldTriggerInstance() __asm__("__21cWorldTriggerInstance");
     ~cWorldTriggerInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void operator delete[](void* p) { cMemMan_free(p); }
 };
 
 CHECK_OFFSET(cWorldTriggerInstance, m_bInUse, 0x00);

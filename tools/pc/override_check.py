@@ -20,7 +20,7 @@ decomp's original changes, and the PC_HOOK registry must agree with its uses.
    changed hash fails with what to re-review; after the review, --update accepts (commit the file with the round).
 2. Hooks (include/pc_hook.h). The names of pc/hooks.tsv's rows, of the PC_HOOK_DECL / PC_HOOK_DECL_INT lines in
    include/pc_hook.h and of the PcHook_<name> definitions in pc/ must be one set; every PC_HOOK(name, ...) or
-   PC_HOOK_HANDLED(name, ...) in src/ or host/drafts/ must name a registered hook (and every registered hook be used,
+   PC_HOOK_HANDLED(name, ...) in src/, include/ or host/drafts/ must name a registered hook (and every registered hook be used,
    at the file its row's site names); and no hook argument may contain `++`, `--` or an assignment (the PS2 never
    evaluates them: include/pc_hook.h's contract).
 Output: one line per finding (-v also lists every override), then `override_check: N overrides, M hooks, K findings`.
@@ -256,6 +256,8 @@ def check_hooks(root: Path) -> tuple[int, list]:
     units = sources(root)
     units.update({str(p.relative_to(root)): p.read_text(encoding="latin-1")     # round FR1: a hook in a vendored
                   for p in sorted((root / "host/drafts").glob("*.cpp"))})       # draft (host/drafts/<sym>.cpp)
+    units.update({str(p.relative_to(root)): p.read_text(encoding="latin-1")     # a header's inline function
+                  for p in sorted((root / "include").rglob("*.h")) if p.name != "pc_hook.h"})
     for rel, text in units.items():
         code = uncomment(text)
         for m in re.finditer(r"\bPC_HOOK(?:_HANDLED)?\(\s*(\w+)", code):
@@ -273,7 +275,7 @@ def check_hooks(root: Path) -> tuple[int, list]:
     for n, site in rows.items():
         f = site.split(":")[0]
         if n not in used:
-            bad.append(f"HOOK {n}: registered, never used in src/")
+            bad.append(f"HOOK {n}: registered, never used in src/ or include/")
         elif f and f not in used[n]:
             bad.append(f"HOOK {n}: pc/hooks.tsv names {f}, used in {', '.join(sorted(used[n]))}")
     return len(rows), bad

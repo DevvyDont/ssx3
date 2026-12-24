@@ -69,22 +69,6 @@ cBankInstance::~cBankInstance()
     DeallocMem();
 }
 #endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it
- * (cBankManager::~cBankManager).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
- */
-extern "C" void cBankInstance__cBankInstance(cBankInstance* self, int flags) __asm__("_$_13cBankInstance");
-extern "C" void cBankInstance__cBankInstance(cBankInstance* self, int flags)
-{
-    self->cBankInstance::~cBankInstance();
-    if (flags & 1) {
-        cBankInstance::operator delete(self);
-    }
-}
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankInstance_SharedUnload);
@@ -555,34 +539,10 @@ cBankManager::cBankManager(int count, int audioMode) : cSoundSys(audioMode), cBa
 //100%
 INCLUDE_ASM("sound/bankmanager", _$_12cBankManager);
 #ifdef SKIP_ASM
-extern "C" void _$_13cBankInstance(void* self, int flags);
-
-/**
- * Destroys the bank manager: frees its bank instances and clears gpBankManager.
- *
- * Destroys the cBankInstance array mBank last-first with cBankInstance::~cBankInstance (on the PS2 its count is the
- * word 0x10 bytes before it) and frees it; g++ 2.95 then destroys the cBankMonitor and cAsyncSys bases (and the
- * cSoundSys virtual base in a complete object).
- */
 cBankManager::~cBankManager()
 {
     gpBankManager = 0;
-    if (mBank != 0) {
-#if RETAIL_VTABLES
-        // delete[] mBank as g++ 2.95 inlines it: the element count sits in the 16-byte new[] cookie before the array,
-        // and the block starts at the cookie
-        cBankInstance* bankInstance = mBank + ((int*)mBank)[-4];
-        while (mBank != bankInstance) {
-            bankInstance--;
-            _$_13cBankInstance(bankInstance, 0);
-        }
-        cMemMan_free((char*)mBank - 0x10);
-#else
-        // the constructor's new[] is clang's on the host, with clang's cookie (the count in the word before the
-        // array): delete[] reads it, destroys the instances last first and frees the block
-        delete[] mBank;
-#endif /* RETAIL_VTABLES */
-    }
+    delete[] mBank;
 }
 #endif
 
@@ -666,9 +626,9 @@ INCLUDE_ASM("sound/bankmanager", cBankManager_BANK_AllocMem);
  * @param memFlags  allocation flags
  * @return cBankInstance_AllocMem's result
  */
-void* cBankManager::BANK_AllocMem(int i, int mainMemSize, int soundMemSize, int memFlags)
+void cBankManager::BANK_AllocMem(int i, int mainMemSize, int soundMemSize, int memFlags)
 {
-    return mBank[i].AllocMem(mainMemSize, soundMemSize, memFlags);
+    mBank[i].AllocMem(mainMemSize, soundMemSize, memFlags);
 }
 #endif
 

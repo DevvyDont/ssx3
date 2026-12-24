@@ -71,62 +71,13 @@ cBankSys::~cBankSys()
 //100%
 INCLUDE_ASM("sound/banksys", cBankSys_Play2DCallback);
 #ifdef SKIP_ASM
-extern "C" int cBankSys_SFX_End(cBankSys* self);
-
-
-
-#define SND_0018_MIN(a, b) ((a) < (b) ? (a) : (b))
-#define SND_0018_MAX(a, b) ((a) > (b) ? (a) : (b))
-
-static inline void snd0018AddVoice(void* vself, int a, int b)
+// A timer's callback: the echo of a sound (SFX_End), or a sound that was given a delay (SFX_Play2D). The timer holds
+// what to play.
+int cBankSys::Play2DCallback(cMonitorInstance* timer)
 {
-    cBankSys* self = (cBankSys*)vself;
-    cBankManager& m = *self;
-    cBankMonitor& s = m;
-    m.mInst++;
-    s.mCurrent[m.mInst] = m.mDefault;
-    m.mPosition[m.mInst] = 0;
-    s.mPosStatic[m.mInst] = 0;
-    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
-    s.mVolControl[m.mInst] = 0;
-    s.mCallback[m.mInst] = 0;
-    s.mPtr[m.mInst] = 0;
-    s.mViewport[m.mInst] = 0;
-    s.mVanish[m.mInst] = 0;
-    s.mRadius[m.mInst] = 0;
-    s.mDelay[m.mInst].mCount = 0;
-    s.mDelay[m.mInst].mTime = 100;
-    s.mDelay[m.mInst].mFeedback = 90;
-    s.mDelay[m.mInst].mLevel = 50;
-    s.mExternalVol[m.mInst] = 0;
-    s.mTwoPlayerPan[m.mInst] = 0;
-    s.mTwoPlayerSide[m.mInst] = 0;
-    s.mMapToMaxVol[m.mInst] = 0x7F;
-    s.mCloseOnEnd[m.mInst] = 1;
-    self->mBank[self->mInst] = a;
-    self->mPatch[self->mInst] = b;
-}
-
-/**
- * Monitor callback that plays a delayed 2D sound effect (On Tour Play2DCallback(cMonitorInstance* Inst)).
- *
- * Works on gBankSys rather than @p self: SFX_Begin with the instance's bank and patch (mData1 / mData2), sets the
- * volume control pointer (mVolControl) from mPtr and the base volume from mData3 (the voice volume clamped to
- * 0..127), then SFX_End plays it.
- *
- * @param req  the cMonitorInstance that fired (On Tour Inst)
- * @return 1
- */
-int cBankSys::Play2DCallback(cMonitorInstance* req)
-{
-    snd0018AddVoice(gBankSys, req->mData1, req->mData2);
-    cBankManager& bankMgr = *gBankSys;
-    bankMgr.mVolControl[bankMgr.mInst] = (float*)req->mPtr;
-    cBankManager& bankMgrVol = *gBankSys;
-    cBankMonitor& playOpts = bankMgrVol;
-    playOpts.mBaseVol[bankMgrVol.mInst] = req->mData3;
-    playOpts.mCurrent[bankMgrVol.mInst].vol =
-        SND_0018_MAX(0, SND_0018_MIN(playOpts.mBaseVol[playOpts.mInst], 0x7F));
+    gBankSys->SFX_Begin(timer->mData1, timer->mData2);
+    gBankSys->OPTS_VolControl((float*)timer->mPtr);
+    gBankSys->OPTS_Vol(timer->mData3);
     gBankSys->SFX_End();
     return 1;
 }
@@ -134,61 +85,12 @@ int cBankSys::Play2DCallback(cMonitorInstance* req)
 //100%
 INCLUDE_ASM("sound/banksys", cBankSys_Play2DCallbackWithPitchMult);
 #ifdef SKIP_ASM
-#define SND_0358_MIN(a, b) ((a) < (b) ? (a) : (b))
-#define SND_0358_MAX(a, b) ((a) > (b) ? (a) : (b))
-
-static inline void snd0358AddVoice(void* vself, int a, int b)
+int cBankSys::Play2DCallbackWithPitchMult(cMonitorInstance* timer)
 {
-    cBankSys* self = (cBankSys*)vself;
-    cBankManager& m = *self;
-    cBankMonitor& s = m;
-    m.mInst++;
-    s.mCurrent[m.mInst] = m.mDefault;
-    m.mPosition[m.mInst] = 0;
-    s.mPosStatic[m.mInst] = 0;
-    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
-    s.mVolControl[m.mInst] = 0;
-    s.mCallback[m.mInst] = 0;
-    s.mPtr[m.mInst] = 0;
-    s.mViewport[m.mInst] = 0;
-    s.mVanish[m.mInst] = 0;
-    s.mRadius[m.mInst] = 0;
-    s.mDelay[m.mInst].mCount = 0;
-    s.mDelay[m.mInst].mTime = 100;
-    s.mDelay[m.mInst].mFeedback = 90;
-    s.mDelay[m.mInst].mLevel = 50;
-    s.mExternalVol[m.mInst] = 0;
-    s.mTwoPlayerPan[m.mInst] = 0;
-    s.mTwoPlayerSide[m.mInst] = 0;
-    s.mMapToMaxVol[m.mInst] = 0x7F;
-    s.mCloseOnEnd[m.mInst] = 1;
-    self->mBank[self->mInst] = a;
-    self->mPatch[self->mInst] = b;
-}
-
-/**
- * Monitor callback that plays a delayed 2D sound effect with a pitch multiplier (On Tour
- * Play2DCallbackWithPitchMult(cMonitorInstance* Inst)).
- *
- * Same as cBankSys_Play2DCallback (bank / patch from mData1 / mData2, volume control from mPtr, base volume from
- * mData3), and also stores mData4 in the current play options' pitch field (+0xC) before SFX_End. Works on gBankSys
- * rather than @p self.
- *
- * @param req  the cMonitorInstance that fired (On Tour Inst)
- * @return 1
- */
-int cBankSys::Play2DCallbackWithPitchMult(cMonitorInstance* req)
-{
-    snd0358AddVoice(gBankSys, req->mData1, req->mData2);
-    cBankManager& bankMgr = *gBankSys;
-    bankMgr.mVolControl[bankMgr.mInst] = (float*)req->mPtr;
-    cBankManager& bankMgrVol = *gBankSys;
-    cBankMonitor& playOpts = bankMgrVol;
-    playOpts.mBaseVol[bankMgrVol.mInst] = req->mData3;
-    playOpts.mCurrent[bankMgrVol.mInst].vol =
-        SND_0358_MAX(0, SND_0358_MIN(playOpts.mBaseVol[playOpts.mInst], 0x7F));
-    cBankManager& bankMgrPitch = *gBankSys;
-    bankMgrPitch.mCurrent[bankMgrPitch.mInst].pitchmult = req->mData4;
+    gBankSys->SFX_Begin(timer->mData1, timer->mData2);
+    gBankSys->OPTS_VolControl((float*)timer->mPtr);
+    gBankSys->OPTS_Vol(timer->mData3);
+    gBankSys->OPTS_PitchMult(timer->mData4);
     gBankSys->SFX_End();
     return 1;
 }
@@ -197,101 +99,51 @@ int cBankSys::Play2DCallbackWithPitchMult(cMonitorInstance* req)
 //100%
 INCLUDE_ASM("sound/banksys", cBankSys_SFX_End);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
 extern "C" int SNDBANK_play(int bank, int id, void* ch);
 
-
-#define SND_06B8_MIN(a, b) ((a) < (b) ? (a) : (b))
-#define SND_06B8_MAX(a, b) ((a) > (b) ? (a) : (b))
-#define SND_06B8_FMAX(a, b) ((a) >= (b) ? (a) : (b))
-
-// On Tour: cBankInstance::GetStatus() / Handle(), cBankManager::BANK_Used(int) / BANK_Handle(int).
-static inline int snd06B8Status(cBankInstance* e)
-{
-    return e->mBankStatus;
-}
-static inline int snd06B8InstHandle(cBankInstance* e)
-{
-    return e->mBankHandle;
-}
-static inline bool snd06B8Used(cBankManager* m, int id)
-{
-    return snd06B8Status(&m->mBank[id]) == 1;
-}
-static inline int snd06B8Handle(cBankManager* m, int id)
-{
-    if (snd06B8Used(m, id)) return snd06B8InstHandle(&m->mBank[id]);
-    return -1;
-}
-
-// On Tour: cSndPlayOpts::OPTS_GetCloseOnEnd().
-static inline int snd06B8CloseOnEnd(cBankMonitor* o)
-{
-    return o->mCloseOnEnd[o->mInst];
-}
-
-/**
- * Plays the sound effect set up since SFX_Begin and pops its play-option level (On Tour SFX_End).
- *
- * Uses the play options of the current level (mInst) in the cBankManager's cBankMonitor (mpVBankManager + 0x1D8). A
- * positioned sound (mPosition set) starts at volume 0; otherwise a volume control (mVolControl) scales mBaseVol,
- * clamped to 0..127. Plays bank mBank[mInst] / patch mPatch[mInst] (SNDBANK_play, between SNDSYS_entercritical and
- * SNDSYS_leavecritical). Unless the play failed with CloseOnEnd set, creates a bank monitor for the voice
- * (BANKMONITOR_Create, then cBankMonitorInstance_SetBank) and queues the echoes from cDelayOpts: each repeat mTime later and
- * mFeedback percent quieter (starting from mLevel percent of the base volume), until mCount runs out or the volume
- * reaches 0 (cMonitor_MONITOR_Create, MONITOR_Create). Finally decrements mInst.
- *
- * @return the voice handle, negative when the play failed
- */
+// Plays the sound that SFX_Begin began, with the options set since, and returns its handle (negative when it can't
+// play). A sound with a place starts silent, and its monitor sets the volume from the distance. Each echo is a timer
+// that plays the sound again.
 int cBankSys::SFX_End()
 {
-    cBankSys* self = this;
-    cBankManager& bankMgr = *self;
-    cBankMonitor& playOpts = bankMgr;
-    int BaseVol = playOpts.mBaseVol[playOpts.mInst];
-    if (bankMgr.mPosition[bankMgr.mInst] != 0) {
-        playOpts.mBaseVol[bankMgr.mInst] = 0;
-        playOpts.mCurrent[bankMgr.mInst].vol = SND_06B8_MAX(0,
-                SND_06B8_MIN(playOpts.mBaseVol[playOpts.mInst], 0x7F));
-    } else if (playOpts.mVolControl[playOpts.mInst] != 0) {
-        float gain = *(float*)playOpts.mVolControl[playOpts.mInst];
-        playOpts.mBaseVol[bankMgr.mInst] =
-                (int)SND_06B8_FMAX(SND_06B8_MIN((float)playOpts.mBaseVol[playOpts.mInst] * gain, 127.0f), 0.0f);
-        playOpts.mCurrent[playOpts.mInst].vol = SND_06B8_MAX(0, SND_06B8_MIN(playOpts.mBaseVol[playOpts.mInst],
-                0x7F));
+    int baseVol = OPTS_GetVol();
+    if (OPTS_GetPos() != 0) {
+        OPTS_Vol(0);
+    } else if (OPTS_GetVolControl() != 0) {
+        OPTS_ScaleVol(*OPTS_GetVolControl());
     }
-    int Inst = mInst;
+    int inst = OPTS_Instance();
     SNDSYS_entercritical();
-    int Handle = SNDBANK_play(snd06B8Handle((static_cast<cBankManager*>(this)), self->mBank[Inst]),
-            self->mPatch[Inst],
-            &mCurrent[
-                    mInst]);
+    int handle = SNDBANK_play(BANK_Handle(mBank[inst]), mPatch[inst], OPTS_Current());
     SNDSYS_leavecritical();
-    if (Handle >= 0 || !snd06B8CloseOnEnd(static_cast<cBankMonitor*>(this))) {
-        cBankMonitorInstance* Mon = BANKMONITOR_Create(Handle, BaseVol, MONITOR_BANK);
-        if (Mon != 0) {
-            Mon->SetBank(snd06B8Handle((static_cast<cBankManager*>(this)), self->mBank[Inst]), self->mPatch[Inst]);
+    if (handle >= 0 || !OPTS_GetCloseOnEnd()) {
+        cBankMonitorInstance* sound = BANKMONITOR_Create(handle, baseVol, MONITOR_BANK);
+        if (sound != 0) {
+            sound->SetBank(BANK_Handle(mBank[inst]), mPatch[inst]);
         }
-        cDelayOpts* Delay = &mDelay[
-                mInst];
-        if (Delay->mCount > 0) {
-            int DelayTime = 0;
-            int Vol = BaseVol * Delay->mLevel / 100;
-            while (Delay->mCount > 0) {
-                Delay->mCount--;
-                DelayTime += Delay->mTime;
-                Vol = Vol * Delay->mFeedback / 100;
-                if (Vol > 0x7F) Vol = 0x7F;
-                if (Vol < 0) Vol = 0;
-                if (Vol == 0) break;
-                cBankMonitor& opts = *self;
-                opts.MONITOR_Create(DelayTime, &cBankSys::Play2DCallback, opts.mVolControl[opts.mInst],
-                        self->mBank[Inst], self->mPatch[Inst], Vol, 0);
+        cDelayOpts* echo = OPTS_GetDelay();
+        if (echo->mCount > 0) {
+            int time = 0;
+            int volume = baseVol * echo->mLevel / 100;
+            while (echo->mCount > 0) {
+                echo->mCount--;
+                time += echo->mTime;
+                volume = volume * echo->mFeedback / 100;
+                if (volume > 127) {
+                    volume = 127;
+                }
+                if (volume < 0) {
+                    volume = 0;
+                }
+                if (volume == 0) {
+                    break;
+                }
+                MONITOR_Create(time, &cBankSys::Play2DCallback, OPTS_GetVolControl(), mBank[inst], mPatch[inst],
+                               volume, 0);
             }
         }
     }
-    mInst--;
-    return Handle;
+    OPTS_Close();
+    return handle;
 }
 #endif

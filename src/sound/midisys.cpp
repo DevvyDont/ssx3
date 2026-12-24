@@ -26,10 +26,8 @@
 #include "fe/ovstate.h"
 
 #ifdef SKIP_ASM
-class cBankMonitorInstance;
+// PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -76,41 +74,12 @@ cMidiSys::~cMidiSys()
 //100%
 INCLUDE_ASM("sound/midisys", cMidiSys_OpenMidiOpts);
 #ifdef SKIP_ASM
-/**
- * Opens a play-option level for a MIDI sequence: pushes a level with the defaults and records the bank and sequence.
- *
- * Same push as cCrowdSys_OpenObjectOpts (default channel, delay {100, 0, 90, 50}, mMapToMaxVol 0x7F, mCloseOnEnd 1); then
- * mMidiBanks[level] gets (@p bankIndex, @p midiData). cMidiSys_PlayMidi plays it. The crowd cheers and loops and cMidiSys_EchoCallback use it.
- *
- * @param bankIndex  the bank (cBankManager bank index)
- * @param midiData  the MIDI sequence data in that bank
- */
-void cMidiSys::OpenMidiOpts(int bankIndex, int midiData)
+// The MIDI form of cBankSys::SFX_Begin: `data` is the sequence, played with a bank's sounds.
+void cMidiSys::MIDI_Begin(int bank, void* data)
 {
-    cBankManager* bankMgr = this;
-    cBankMonitor& playOpts = *bankMgr;
-    bankMgr->mInst++;
-    playOpts.mCurrent[bankMgr->mInst] = bankMgr->mDefault;
-    bankMgr->mPosition[bankMgr->mInst] = 0;
-    playOpts.mPosStatic[bankMgr->mInst] = 0;
-    playOpts.mBaseVol[bankMgr->mInst] = playOpts.mCurrent[bankMgr->mInst].vol;
-    playOpts.mVolControl[bankMgr->mInst] = 0;
-    playOpts.mCallback[bankMgr->mInst] = 0;
-    playOpts.mPtr[bankMgr->mInst] = 0;
-    playOpts.mViewport[bankMgr->mInst] = 0;
-    playOpts.mVanish[bankMgr->mInst] = 0;
-    playOpts.mRadius[bankMgr->mInst] = 0;
-    playOpts.mDelay[bankMgr->mInst].mCount = 0;
-    playOpts.mDelay[bankMgr->mInst].mTime = 100;
-    playOpts.mDelay[bankMgr->mInst].mFeedback = 90;
-    playOpts.mDelay[bankMgr->mInst].mLevel = 50;
-    playOpts.mExternalVol[bankMgr->mInst] = 0;
-    playOpts.mTwoPlayerPan[bankMgr->mInst] = 0;
-    playOpts.mTwoPlayerSide[bankMgr->mInst] = 0;
-    playOpts.mMapToMaxVol[bankMgr->mInst] = 0x7F;
-    playOpts.mCloseOnEnd[bankMgr->mInst] = 1;
-    mMidiBanks[this->mInst].mBank = bankIndex;
-    mMidiBanks[this->mInst].mpData = (void*)midiData;
+    OPTS_Open();
+    mMidiBanks[OPTS_Instance()].mBank = bank;
+    mMidiBanks[OPTS_Instance()].mpData = data;
 }
 #endif
 
@@ -119,119 +88,64 @@ INCLUDE_ASM("sound/midisys", cMidiSys_PlayMidi);
 #ifdef SKIP_ASM
 extern "C" int SNDMIDI_play(void* ch, int id, int bank, int a3);
 
-#define SND_86B8_MIN(a, b) ((a) < (b) ? (a) : (b))
-#define SND_86B8_MAX(a, b) ((a) > (b) ? (a) : (b))
-#define SND_86B8_FMAX(a, b) ((a) >= (b) ? (a) : (b))
-
-// On Tour: cBankInstance::GetStatus() / Handle(), cBankManager::BANK_Used(int) / BANK_Handle(int).
-static inline int snd86B8Status(cBankInstance* e)
+// The MIDI form of cBankSys::SFX_End. A sound with a place starts silent, and its monitor sets the volume from the
+// distance; one with a radius starts when it is in range. Each echo is a timer that plays the sequence again.
+int cMidiSys::MIDI_End()
 {
-    return e->mBankStatus;
-}
-static inline int snd86B8InstHandle(cBankInstance* e)
-{
-    return e->mBankHandle;
-}
-static inline bool snd86B8Used(cBankManager* m, int id)
-{
-    return snd86B8Status(&m->mBank[id]) == 1;
-}
-static inline int snd86B8Handle(cBankManager* m, int id)
-{
-    if (snd86B8Used(m, id)) return snd86B8InstHandle(&m->mBank[id]);
-    return -1;
-}
-
-/**
- * Plays the MIDI sequence of the current play-option level, registers its voice and its echoes, and pops the level.
- *
- * A positioned sound starts at volume 0 (the monitor sets it); otherwise the base volume is scaled by the vol control
- * (clamped 0..127). When the level has no 3D radius (mRadius 0) and the bank is loaded, SNDMIDI_play starts the
- * sequence now (in a sound-driver critical section). The voice goes to cBankMonitor_BANKMONITOR_Create(.., type 2) and
- * cBankMonitorInstance_SetMIDI records the sequence and bank on it. Each delay echo (count, step, decay % and first-echo %) adds a
- * monitor (cMonitor_MONITOR_Create, callback cMidiSys_EchoCallback) at the accumulated delay and decayed volume, until
- * the volume reaches 0. Pops the level (cur--).
- *
- * @return the voice handle, or -1
- */
-int cMidiSys::PlayMidi()
-{
-    cBankManager* bankMgr = this;
-    cBankMonitor& playOpts = *bankMgr;
-    int BaseVol = playOpts.mBaseVol[playOpts.mInst];
-    if (bankMgr->mPosition[bankMgr->mInst] != 0) {
-        playOpts.mBaseVol[bankMgr->mInst] = 0;
-        playOpts.mCurrent[bankMgr->mInst].vol = SND_86B8_MAX(0,
-                SND_86B8_MIN(playOpts.mBaseVol[playOpts.mInst], 0x7F));
-    } else if (playOpts.mVolControl[playOpts.mInst] != 0) {
-        float gain = *(float*)playOpts.mVolControl[playOpts.mInst];
-        playOpts.mBaseVol[bankMgr->mInst] =
-                (int)SND_86B8_FMAX(SND_86B8_MIN((float)playOpts.mBaseVol[playOpts.mInst] * gain, 127.0f), 0.0f);
-        playOpts.mCurrent[playOpts.mInst].vol = SND_86B8_MAX(0, SND_86B8_MIN(playOpts.mBaseVol[playOpts.mInst],
-                0x7F));
+    int baseVol = OPTS_GetVol();
+    if (OPTS_GetPos() != 0) {
+        OPTS_Vol(0);
+    } else if (OPTS_GetVolControl() != 0) {
+        OPTS_ScaleVol(*OPTS_GetVolControl());
     }
-    int Inst = this->mInst;
-    int Handle = -1;
-    int bank = snd86B8Handle(this, mMidiBanks[Inst].mBank);
-    cBankMonitor& levelOpts = *this;
-    if (levelOpts.mRadius[levelOpts.mInst] == 0.0f && bank >= 0) {
-        int sound = (int)mMidiBanks[Inst].mpData;
+    int inst = OPTS_Instance();
+    int handle = -1;
+    int bank = BANK_Handle(mMidiBanks[inst].mBank);
+    if (OPTS_GetRadius() == 0.0f && bank >= 0) {
+        int data = (int)mMidiBanks[inst].mpData;
         SNDSYS_entercritical();
-        Handle = SNDMIDI_play(&this->mCurrent[this->mInst],
-                sound, bank, -1);
+        handle = SNDMIDI_play(OPTS_Current(), data, bank, -1);
         SNDSYS_leavecritical();
     }
-    cBankMonitor& monitor = *this;
-    cBankMonitorInstance* Mon = monitor.BANKMONITOR_Create(Handle, BaseVol, MONITOR_MIDI);
-    if (Mon != 0) {
-        Mon->SetMIDI((int)mMidiBanks[Inst].mpData, bank);
+    cBankMonitorInstance* sound = BANKMONITOR_Create(handle, baseVol, MONITOR_MIDI);
+    if (sound != 0) {
+        sound->SetMIDI((int)mMidiBanks[inst].mpData, bank);
     }
-    cDelayOpts* Delay = &this->mDelay[this->mInst];
-    if (Delay->mCount > 0) {
-        int DelayTime = 0;
-        int Vol = BaseVol * Delay->mLevel / 100;
-        while (Delay->mCount > 0) {
-            Delay->mCount--;
-            DelayTime += Delay->mTime;
-            Vol = Vol * Delay->mFeedback / 100;
-            if (Vol > 0x7F) Vol = 0x7F;
-            if (Vol < 0) Vol = 0;
-            if (Vol == 0) break;
-            cBankMonitor& opts = *this;
-            opts.MONITOR_Create(DelayTime, &cMidiSys::EchoCallback, opts.mVolControl[opts.mInst],
-                    mMidiBanks[Inst].mBank, (int)mMidiBanks[Inst].mpData, Vol, 0);
+    cDelayOpts* echo = OPTS_GetDelay();
+    if (echo->mCount > 0) {
+        int time = 0;
+        int volume = baseVol * echo->mLevel / 100;
+        while (echo->mCount > 0) {
+            echo->mCount--;
+            time += echo->mTime;
+            volume = volume * echo->mFeedback / 100;
+            if (volume > 127) {
+                volume = 127;
+            }
+            if (volume < 0) {
+                volume = 0;
+            }
+            if (volume == 0) {
+                break;
+            }
+            MONITOR_Create(time, &cMidiSys::EchoCallback, OPTS_GetVolControl(), mMidiBanks[inst].mBank,
+                           (int)mMidiBanks[inst].mpData, volume, 0);
         }
     }
-    this->mInst--;
-    return Handle;
+    OPTS_Close();
+    return handle;
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/midisys", cMidiSys_EchoCallback);
 #ifdef SKIP_ASM
-/**
- * Monitor callback for a MIDI echo: plays the monitor's sequence again at its volume through cMidiSys_instance.
- *
- * Opens a level (cMidiSys_OpenMidiOpts) with the bank (+0x1C) and sequence (+0x20) of the monitor instance, sets the vol
- * control (+0x18) and the volume (+0x24, clamped to 0x7F and 0) and plays it (cMidiSys_PlayMidi). cMidiSys_PlayMidi
- * installs it for each echo.
- *
- * @param obj  the monitor instance
- * @return 1
- */
-int cMidiSys::EchoCallback(cMonitorInstance* obj)
+int cMidiSys::EchoCallback(cMonitorInstance* echo)
 {
-    cMidiSys_instance->OpenMidiOpts(obj->mData1, obj->mData2);
-    cBankManager& ctlMgr = *cMidiSys_instance;
-    ctlMgr.mVolControl[ctlMgr.mInst] = (float*)obj->mPtr;
-    cBankManager& volMgr = *cMidiSys_instance;
-    cBankMonitor& playOpts = volMgr;
-    playOpts.mBaseVol[volMgr.mInst] = obj->mData3;
-#define SND_X (playOpts.mBaseVol[playOpts.mInst])
-#define SND_MIN127 (SND_X < 0x7F ? SND_X : 0x7F)
-    playOpts.mCurrent[volMgr.mInst].vol = SND_MIN127 < 0 ? 0 : SND_MIN127;
-    cMidiSys_instance->PlayMidi();
+    cMidiSys_instance->MIDI_Begin(echo->mData1, (void*)echo->mData2);
+    cMidiSys_instance->OPTS_VolControl((float*)echo->mPtr);
+    cMidiSys_instance->OPTS_Vol(echo->mData3);
+    cMidiSys_instance->MIDI_End();
     return 1;
 }
 #endif

@@ -133,27 +133,9 @@ INCLUDE_ASM("sound/asyncsys", cAsyncSys_cAsyncSys);
  * indices), clears the other counters and stores itself in gpAsyncSys.
  */
 cAsyncSys::cAsyncSys()
+    : mBusy(0), mFileIndex(0), mUserHandle(6), mFilenameIndex(6), mMemType(6), mMainMemFlags(6),
+      mpBuffer(0), mBufferSize(0)
 {
-    mUserHandle.ArraySize = 6;
-    mBusy = 0;
-    mFileIndex = 0;
-    mUserHandle.Head = 0;
-    mUserHandle.Tail = 0;
-    mUserHandle.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
-    mFilenameIndex.ArraySize = 6;
-    mFilenameIndex.Head = 0;
-    mFilenameIndex.Tail = 0;
-    mFilenameIndex.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
-    mMemType.ArraySize = 6;
-    mMemType.Head = 0;
-    mMemType.Tail = 0;
-    mMemType.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
-    mMainMemFlags.ArraySize = 6;
-    mMainMemFlags.Head = 0;
-    mMainMemFlags.Tail = 0;
-    mMainMemFlags.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
-    mpBuffer = 0;
-    mBufferSize = 0;
     gpAsyncSys = this;
 }
 #endif
@@ -171,18 +153,6 @@ cAsyncSys::~cAsyncSys()
 {
     ASYNCSYS_DeInit();
     gpAsyncSys = 0;
-    if (mMainMemFlags.Array != 0) {
-        cMemMan_free(mMainMemFlags.Array);
-    }
-    if (mMemType.Array != 0) {
-        cMemMan_free(mMemType.Array);
-    }
-    if (mFilenameIndex.Array != 0) {
-        cMemMan_free(mFilenameIndex.Array);
-    }
-    if (mUserHandle.Array != 0) {
-        cMemMan_free(mUserHandle.Array);
-    }
 }
 #endif
 

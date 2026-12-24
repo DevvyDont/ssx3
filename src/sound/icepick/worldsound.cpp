@@ -343,7 +343,7 @@ void cWorldSound::AddInstanceToGrid(tInstanceAudio* entry)
     t3Vector min;
     t3Vector max;
     CalcInstAudioBoundingBox(trig, min, max);
-    char* w = (char*)cAudioInterface_getGame()->BXNash;
+    char* w = (char*)cAudioInterface::getGame()->BXNash;
     trig->mSpaceNode.type = 5; // kSNT_AudioVolume
     float one = 1.0f;
     tBoundBox box;
@@ -393,7 +393,7 @@ void cWorldSound::RemoveInstanceFromGrid(tInstanceAudio* instAudio)
     t3Vector lo;
     t3Vector hi;
     CalcInstAudioBoundingBox(instAudio, lo, hi);
-    cBXNash* base = cAudioInterface_getGame()->BXNash;
+    cBXNash* base = cAudioInterface::getGame()->BXNash;
     tBoundBox box;
     box.MinPoint.x = lo.x;
     box.MinPoint.y = lo.y;

@@ -53,6 +53,9 @@
 #include "sound/soundsys.h"     // cSndPlayOpts's virtual base
 #include "bx/memory.h"
 
+#define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
+#define SND_MAX(a, b) ((a) >= (b) ? (a) : (b))
+
 class cBankMonitorInstance;
 class cController;
 struct cSoundSys;
@@ -218,7 +221,7 @@ struct cBankMonitorInstance {
     bool IsFree() __asm__("cBankMonitorInstance_IsFree");
     float DistSq(float* posA, float* posB) __asm__("cBankMonitorInstance_DistSq");
     void SetBank(int bank, int patch) __asm__("cBankMonitorInstance_SetBank__FPvii");
-    void SetStream(int streamInst, const char* name, int fileOffset) __asm__("cBankMonitorInstance_SetStream");
+    void SetStream(cStreamInstance* stream, const char* name, int fileOffset) __asm__("cBankMonitorInstance_SetStream");
     void SetMIDI(int midiData, int bank) __asm__("cBankMonitorInstance_SetMIDI__FPvii");
     void PosUpdate(int pos, int elevation) __asm__("cBankMonitorInstance_PosUpdate");
     void PitchUpdate(int vol) __asm__("cBankMonitorInstance_PitchUpdate");
@@ -358,7 +361,7 @@ struct cSndPlayOpts : virtual cSoundSys {
     void OPTS_Velocity(signed char value) __asm__("cSndPlayOpts_OPTS_Velocity");
     void OPTS_Vol(int vol) __asm__("cSndPlayOpts_OPTS_Vol");
     void OPTS_ScaleVol(float scale) __asm__("cSndPlayOpts_OPTS_ScaleVol");
-    void OPTS_ScaleVol1(int n) __asm__("cSndPlayOpts_OPTS_ScaleVol1");
+    void OPTS_ScaleVol(int scale) __asm__("cSndPlayOpts_OPTS_ScaleVol1");
     void OPTS_Bend(signed char value) __asm__("cSndPlayOpts_OPTS_Bend");
     void OPTS_PitchMult(unsigned short value) __asm__("cSndPlayOpts_OPTS_PitchMult");
     void OPTS_DelayCount(int value) __asm__("cSndPlayOpts_OPTS_DelayCount");
@@ -426,7 +429,7 @@ struct cMonitor : cSndPlayOpts {
         __asm__("cMonitor_MONITOR_Create");
     void MONITOR_Destroy(int idx) __asm__("cMonitor_MONITOR_Destroy");
     void MONITOR_DestroyAll() __asm__("cMonitor_MONITOR_DestroyAll");
-    void MONITOR_DestroyAll1(tMonitorCallback callback) __asm__("cMonitor_MONITOR_DestroyAll1");
+    void MONITOR_DestroyAll(tMonitorCallback callback) __asm__("cMonitor_MONITOR_DestroyAll1");
     void MONITOR_BeginMonitoring() __asm__("cMonitor_MONITOR_BeginMonitoring__FPv");
     static void Tick100Hz() __asm__("cMonitor_Tick100Hz");
 };
@@ -460,7 +463,7 @@ struct cBankMonitor : cMonitor {
     // The virtuals in cBankMonitor_vtbl's slot order, after cMonitor's MONITOR_Update (slot 1); slots 5 and 6 are
     // pure here ([R] __pure_virtual; cController / cSSXAudio override them).
     virtual void BANKMONITOR_DestroyAll() __asm__("cBankMonitor_BANKMONITOR_DestroyAll");                // 2
-    virtual void BANKMONITOR_DestroyAll1(tSndCallback callback) __asm__("cBankMonitor_BANKMONITOR_DestroyAll1"); // 3
+    virtual void BANKMONITOR_DestroyAll(tSndCallback callback) __asm__("cBankMonitor_BANKMONITOR_DestroyAll1"); // 3
     virtual void BANKMONITOR_DestroyAllWithPtr(void* Ptr) __asm__("cBankMonitor_BANKMONITOR_DestroyAllWithPtr");  // 4
     virtual void BANKMONITOR_Update(float time) = 0;                                                    // 5
     virtual float Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles) = 0;                  // 6
@@ -532,5 +535,146 @@ extern "C" int ExpScale(int vol, float dist, float range);
 extern "C" int func_003D25F0(int id, char* name, int a2, void* a3, int a4, int a5, void* buf, int size);
 extern "C" void func_002B07E8(cSpeechInstance* speechInstance, int value);
 extern "C" void func_003D2350(char* mpf);
+
+inline int cSndPlayOpts::OPTS_Instance() { return mInst; }
+inline SNDPLAYOPTS* cSndPlayOpts::OPTS_Current() { return &mCurrent[mInst]; }
+inline const t4Vector* cSndPlayOpts::OPTS_GetPos() { return mPosition[mInst]; }
+inline int cSndPlayOpts::OPTS_GetStaticPos() { return mPosStatic[mInst]; }
+inline int cSndPlayOpts::OPTS_GetVol() { return mBaseVol[mInst]; }
+inline float* cSndPlayOpts::OPTS_GetVolControl() { return mVolControl[mInst]; }
+inline tSndCallback cSndPlayOpts::OPTS_GetCallback() { return mCallback[mInst]; }
+inline unsigned short cSndPlayOpts::OPTS_GetAzimuth() { return mCurrent[mInst].azimuth; }
+inline short cSndPlayOpts::OPTS_GetElevation() { return mCurrent[mInst].elevation; }
+inline cDelayOpts* cSndPlayOpts::OPTS_GetDelay() { return &mDelay[mInst]; }
+inline void* cSndPlayOpts::OPTS_GetPtr() { return mPtr[mInst]; }
+inline int cSndPlayOpts::OPTS_GetViewport() { return mViewport[mInst]; }
+inline float cSndPlayOpts::OPTS_GetVanish() { return mVanish[mInst]; }
+inline float cSndPlayOpts::OPTS_GetRadius() { return mRadius[mInst]; }
+inline int cSndPlayOpts::OPTS_GetExternalVol() { return mExternalVol[mInst]; }
+inline int cSndPlayOpts::OPTS_GetMapToMaxVol() { return mMapToMaxVol[mInst]; }
+inline int cSndPlayOpts::OPTS_GetCloseOnEnd() { return mCloseOnEnd[mInst]; }
+inline int cSndPlayOpts::OPTS_GetTwoPlayerPan() { return mTwoPlayerPan[mInst]; }
+inline int cSndPlayOpts::OPTS_GetTwoPlayerSide() { return mTwoPlayerSide[mInst]; }
+inline void cSndPlayOpts::OPTS_LibDefault() { SNDplaysetdef(&mCurrent[mInst]); }
+inline void cSndPlayOpts::OPTS_SetDefault() { mDefault = mCurrent[mInst]; }
+
+inline void cSndPlayOpts::OPTS_Reset()
+{
+    mCurrent[mInst] = mDefault;
+    mPosition[mInst] = 0;
+    mPosStatic[mInst] = 0;
+    mBaseVol[mInst] = mCurrent[mInst].vol;
+    mVolControl[mInst] = 0;
+    mCallback[mInst] = 0;
+    mPtr[mInst] = 0;
+    mViewport[mInst] = 0;
+    mVanish[mInst] = 0;
+    mRadius[mInst] = 0;
+    mDelay[mInst].mCount = 0;
+    mDelay[mInst].mTime = 100;
+    mDelay[mInst].mFeedback = 90;
+    mDelay[mInst].mLevel = 50;
+    mExternalVol[mInst] = 0;
+    mTwoPlayerPan[mInst] = 0;
+    mTwoPlayerSide[mInst] = 0;
+    mMapToMaxVol[mInst] = 127;
+    mCloseOnEnd[mInst] = 1;
+}
+
+inline void cSndPlayOpts::OPTS_Open()
+{
+    mInst++;
+    mCurrent[mInst] = mDefault;
+    mPosition[mInst] = 0;
+    mPosStatic[mInst] = 0;
+    mBaseVol[mInst] = mCurrent[mInst].vol;
+    mVolControl[mInst] = 0;
+    mCallback[mInst] = 0;
+    mPtr[mInst] = 0;
+    mViewport[mInst] = 0;
+    mVanish[mInst] = 0;
+    mRadius[mInst] = 0;
+    mDelay[mInst].mCount = 0;
+    mDelay[mInst].mTime = 100;
+    mDelay[mInst].mFeedback = 90;
+    mDelay[mInst].mLevel = 50;
+    mExternalVol[mInst] = 0;
+    mTwoPlayerPan[mInst] = 0;
+    mTwoPlayerSide[mInst] = 0;
+    mMapToMaxVol[mInst] = 127;
+    mCloseOnEnd[mInst] = 1;
+}
+
+inline void cSndPlayOpts::OPTS_Close() { mInst--; }
+inline void cSndPlayOpts::OPTS_Key(signed char value) { mCurrent[mInst].keynum = value; }
+inline void cSndPlayOpts::OPTS_Velocity(signed char value) { mCurrent[mInst].velocity = value; }
+
+inline void cSndPlayOpts::OPTS_Vol(int vol)
+{
+    mBaseVol[mInst] = vol;
+    mCurrent[mInst].vol = SND_MAX(SND_MIN(mBaseVol[mInst], 127), 0);
+}
+
+inline void cSndPlayOpts::OPTS_ScaleVol(float scale)
+{
+    mBaseVol[mInst] = (int)SND_MAX(SND_MIN(mBaseVol[mInst] * scale, 127.0f), 0.0f);
+    mCurrent[mInst].vol = SND_MAX(SND_MIN(mBaseVol[mInst], 127), 0);
+}
+
+inline void cSndPlayOpts::OPTS_ScaleVol(int scale)
+{
+    mBaseVol[mInst] = SND_MAX(SND_MIN(mBaseVol[mInst] * scale / 127, 127), 0);
+    mCurrent[mInst].vol = SND_MAX(SND_MIN(mBaseVol[mInst], 127), 0);
+}
+
+inline void cSndPlayOpts::OPTS_Bend(signed char value) { mCurrent[mInst].bend = value; }
+inline void cSndPlayOpts::OPTS_PitchMult(unsigned short value) { mCurrent[mInst].pitchmult = value; }
+inline void cSndPlayOpts::OPTS_DelayCount(int value) { mDelay[mInst].mCount = value; }
+inline void cSndPlayOpts::OPTS_DelayTime(int value) { mDelay[mInst].mTime = value; }
+inline void cSndPlayOpts::OPTS_DelayFeedback(int value) { mDelay[mInst].mFeedback = value; }
+inline void cSndPlayOpts::OPTS_DelayLevel(int value) { mDelay[mInst].mLevel = value; }
+inline void cSndPlayOpts::OPTS_Azimuth(unsigned short value) { mCurrent[mInst].azimuth = value; }
+inline void cSndPlayOpts::OPTS_Elevation(short value) { mCurrent[mInst].elevation = value; }
+inline void cSndPlayOpts::OPTS_Position(const t4Vector* position) { mPosition[mInst] = position; }
+inline void cSndPlayOpts::OPTS_StaticPos() { mPosStatic[mInst] = 1; }
+inline void cSndPlayOpts::OPTS_Viewport(int viewport) { mViewport[mInst] = viewport; }
+
+inline void cSndPlayOpts::OPTS_LowPassCutOffFrequency(int value)
+{
+    mCurrent[mInst].lowpasscutoff = SND_MAX(SND_MIN(value, 0xFFFF), 0);
+}
+
+inline void cSndPlayOpts::OPTS_Ptr(void* userPtr) { mPtr[mInst] = userPtr; }
+inline void cSndPlayOpts::OPTS_VolControl(float* volControl) { mVolControl[mInst] = volControl; }
+inline void cSndPlayOpts::OPTS_Callback(tSndCallback callback) { mCallback[mInst] = callback; }
+inline void cSndPlayOpts::OPTS_ExternalVol(bool externalVol) { mExternalVol[mInst] = externalVol; }
+inline void cSndPlayOpts::OPTS_MapToMaxVol(int mapToMaxVol) { mMapToMaxVol[mInst] = mapToMaxVol; }
+inline void cSndPlayOpts::OPTS_CloseOnEnd(bool closeOnEnd) { mCloseOnEnd[mInst] = closeOnEnd; }
+inline void cSndPlayOpts::OPTS_TwoPlayerPan(bool twoPlayerPan) { mTwoPlayerPan[mInst] = twoPlayerPan; }
+inline void cSndPlayOpts::OPTS_TwoPlayerSide(int twoPlayerSide) { mTwoPlayerSide[mInst] = twoPlayerSide; }
+
+inline void cMonitor::MONITOR_Pause() { mPaused = 1; }
+inline void cMonitor::MONITOR_Resume() { mPaused = 0; }
+inline int cMonitor::MONITOR_Paused() { return mPaused; }
+inline int cMonitor::MONITOR_Counter() { return mCounter; }
+
+inline float cMonitor::MONITOR_Delta()
+{
+    int now = mCounter;
+    int elapsed = now - mLastCounter;
+    mLastCounter = now;
+    return (float)elapsed * 0.01f;
+}
+
+inline cBankMonitorInstance* cBankMonitor::BANKMONITOR_GetInstance(int instance)
+{
+    return &mBankMonitorInstance[instance];
+}
+
+inline int cBankMonitor::BANKMONITOR_Paused() { return mBankMonitorPaused; }
+inline void cBankMonitor::BANKMONITOR_SetDoppler(bool enable) { mDopplerEnable = enable; }
+inline void cBankMonitor::BANKMONITOR_SetPositional(bool enable) { mPositionalEnable = enable; }
+inline int cBankMonitor::BANKMONITOR_DopplerEnabled() { return mDopplerEnable; }
+inline int cBankMonitor::BANKMONITOR_PositionalEnabled() { return mPositionalEnable; }
 
 #endif /* SOUND_BANKMONITOR_H */

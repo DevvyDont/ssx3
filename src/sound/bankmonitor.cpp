@@ -53,7 +53,6 @@ cBankMonitorInstance::~cBankMonitorInstance()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_DonePlaying);
 #ifdef SKIP_ASM
-extern "C" int SNDover(int h);
 // PORT: the unit declares SNDSTRM_requeststatus(int, int); its second argument is a status buffer here.
 
 /**
@@ -256,13 +255,13 @@ INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_SetStream);
 /**
  * Records a monitor instance's stream: the stream instance (+0xC), the file name (+0x10) and the offset (+0x50).
  *
- * @param streamInst  the stream instance
+ * @param stream  the stream instance
  * @param name  the file name
  * @param fileOffset  the offset in the file
  */
-void cBankMonitorInstance::SetStream(int streamInst, const char* name, int fileOffset)
+void cBankMonitorInstance::SetStream(cStreamInstance* stream, const char* name, int fileOffset)
 {
-    mRestartInfo.bank.mBank = streamInst;
+    mRestartInfo.stream.mStreamID = stream;
     strcpy((char*)&mRestartInfo.bank.mPatch, name);
     mRestartInfo.stream.mOffset = fileOffset;
 }
@@ -504,97 +503,29 @@ INCLUDE_ASM("sound/bankmonitor", cBankMonitorInstance_RestartSound);
 extern "C" int SNDBANK_play(int a, int b, void* desc);
 extern "C" int SNDMIDI_play(void* desc, int a, int b, int c);
 
-
-#define C220_MIN(a, b) ((a) < (b) ? (a) : (b))
-#define C220_MAX(a, b) ((a) < (b) ? (b) : (a))
-
-
-/**
- * Restarts an instance's bank or MIDI sound with fresh play options.
- *
- * Sets mActive (+8) to 1 and mFading (+0x54) to 0. For a bank
- * sound (type 1) or MIDI sound (type 2) it pushes a play-option level on @p opts (mInst + 1): copies mDefault into
- * mCurrent[mInst] and resets that level's options (no position, not static, no callback, pointer, viewport, vanish and
- * radius 0, mDelay {100, 0, 90, 50}, external volume and two-player options off, mMapToMaxVol 127, mCloseOnEnd 1), sets
- * mVolControl to the instance's mVolControl (+0x60), mBaseVol to 0 and the level's volume to 0. Then, inside
- * SNDSYS_entercritical / SNDSYS_leavecritical, it starts the sound from the restart info and stores the handle
- * (mHandle, +4): SNDBANK_play(+0xC, +0x10, options) or SNDMIDI_play(options, +0xC, +0x10, -1). Finally pops the level.
- * Streams (type 3) are left alone. cBankMonitorInstance_CheckActive calls it when a silent sound comes back in range.
- *
- * @param opts  the cBankMonitor whose play-option stack (mDefault, mInst, mCurrent, ...) is used
- */
+// Starts a sound that went out of range again, silent: its monitor sets the volume next. A stream isn't restarted.
 void cBankMonitorInstance::RestartSound(cBankMonitor* opts)
 {
     mActive = 1;
     mFading = 0;
     switch (mMonitorType) {
     case MONITOR_BANK:
-        opts->mInst++;
-        opts->mCurrent[opts->mInst] = opts->mDefault;
-        opts->mPosition[opts->mInst] = 0;
-        opts->mPosStatic[opts->mInst] = 0;
-        opts->mBaseVol[opts->mInst] = opts->mCurrent[opts->mInst].vol;
-        opts->mVolControl[opts->mInst] = 0;
-#if RETAIL_VTABLES
-        memset((char*)opts + opts->mInst * 8 + 0x40, 0, 8);
-#else
-        memset(&opts->mCallback[opts->mInst], 0, 8);
-#endif /* RETAIL_VTABLES */
-        opts->mPtr[opts->mInst] = 0;
-        opts->mViewport[opts->mInst] = 0;
-        opts->mVanish[opts->mInst] = 0;
-        opts->mRadius[opts->mInst] = 0;
-        opts->mDelay[opts->mInst].mCount = 0;
-        opts->mDelay[opts->mInst].mTime = 100;
-        opts->mDelay[opts->mInst].mFeedback = 90;
-        opts->mDelay[opts->mInst].mLevel = 50;
-        opts->mExternalVol[opts->mInst] = 0;
-        opts->mTwoPlayerPan[opts->mInst] = 0;
-        opts->mTwoPlayerSide[opts->mInst] = 0;
-        opts->mMapToMaxVol[opts->mInst] = 127;
-        opts->mCloseOnEnd[opts->mInst] = 1;
-        opts->mVolControl[opts->mInst] = mVolControl;
-        opts->mBaseVol[opts->mInst] = 0;
-        opts->mCurrent[opts->mInst].vol = C220_MAX(C220_MIN(opts->mBaseVol[opts->mInst], 127), 0);
+        opts->OPTS_Open();
+        opts->OPTS_VolControl(mVolControl);
+        opts->OPTS_Vol(0);
         SNDSYS_entercritical();
-        mHandle = SNDBANK_play(mRestartInfo.bank.mBank, mRestartInfo.bank.mPatch,
-                                     &opts->mCurrent[opts->mInst]);
+        mHandle = SNDBANK_play(mRestartInfo.bank.mBank, mRestartInfo.bank.mPatch, opts->OPTS_Current());
         SNDSYS_leavecritical();
-        opts->mInst--;
+        opts->OPTS_Close();
         break;
     case MONITOR_MIDI:
-        opts->mInst++;
-        opts->mCurrent[opts->mInst] = opts->mDefault;
-        opts->mPosition[opts->mInst] = 0;
-        opts->mPosStatic[opts->mInst] = 0;
-        opts->mBaseVol[opts->mInst] = opts->mCurrent[opts->mInst].vol;
-        opts->mVolControl[opts->mInst] = 0;
-#if RETAIL_VTABLES
-        memset((char*)opts + opts->mInst * 8 + 0x40, 0, 8);
-#else
-        memset(&opts->mCallback[opts->mInst], 0, 8);
-#endif /* RETAIL_VTABLES */
-        opts->mPtr[opts->mInst] = 0;
-        opts->mViewport[opts->mInst] = 0;
-        opts->mVanish[opts->mInst] = 0;
-        opts->mRadius[opts->mInst] = 0;
-        opts->mDelay[opts->mInst].mCount = 0;
-        opts->mDelay[opts->mInst].mTime = 100;
-        opts->mDelay[opts->mInst].mFeedback = 90;
-        opts->mDelay[opts->mInst].mLevel = 50;
-        opts->mExternalVol[opts->mInst] = 0;
-        opts->mTwoPlayerPan[opts->mInst] = 0;
-        opts->mTwoPlayerSide[opts->mInst] = 0;
-        opts->mMapToMaxVol[opts->mInst] = 127;
-        opts->mCloseOnEnd[opts->mInst] = 1;
-        opts->mVolControl[opts->mInst] = mVolControl;
-        opts->mBaseVol[opts->mInst] = 0;
-        opts->mCurrent[opts->mInst].vol = C220_MAX(C220_MIN(opts->mBaseVol[opts->mInst], 127), 0);
+        opts->OPTS_Open();
+        opts->OPTS_VolControl(mVolControl);
+        opts->OPTS_Vol(0);
         SNDSYS_entercritical();
-        mHandle = SNDMIDI_play(&opts->mCurrent[opts->mInst], mRestartInfo.bank.mBank,
-                                     mRestartInfo.bank.mPatch, -1);
+        mHandle = SNDMIDI_play(opts->OPTS_Current(), (int)mRestartInfo.midi.mpData, mRestartInfo.midi.mBank, -1);
         SNDSYS_leavecritical();
-        opts->mInst--;
+        opts->OPTS_Close();
         break;
     case MONITOR_STREAM:
         break;
@@ -1101,7 +1032,7 @@ static inline int callbackMatches(cBankMonitorInstance* e, tSndCallback k)
  *
  * @param key  the callback to match (8-byte pointer to member function)
  */
-void cBankMonitor::BANKMONITOR_DestroyAll1(tSndCallback key)
+void cBankMonitor::BANKMONITOR_DestroyAll(tSndCallback key)
 {
     for (int i = 0; i < 64; i++) {
         if (callbackMatches(&mBankMonitorInstance[i], key)) {

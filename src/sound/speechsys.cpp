@@ -167,8 +167,8 @@ extern "C" void cSpeechInstance_ReadConfig(cSpeechInstance* self, int a, int b, 
  * @param loadLangHead  nonzero to also load the language headers ("%slanghead.big")
  * @param reserved  stored in unk_008, which nothing reads (name ours; cSpeechSys_CreateInstance's callers pass -1)
  */
-cSpeechInstance::cSpeechInstance(int instanceIndex, int streamId, int section, int memType, int loadLangHead,
-                                 int reserved)
+cSpeechInstance::cSpeechInstance(int instanceIndex, int streamId, const char* section, float* volControl,
+                                 int loadLangHead, int reserved)
 {
     cSpeechInstance* self = this;
     self->mIndex = instanceIndex;
@@ -188,7 +188,7 @@ cSpeechInstance::cSpeechInstance(int instanceIndex, int streamId, int section, i
         self->mEventFile[i].mOwned = 0;
     }
     cStreamSys& speechStreams = *cSpeechSys_instance;
-    cStreamSys_STREAM_Create(&speechStreams, self->mStreamId, memType, 0, 0x20000);
+    speechStreams.STREAM_Create(self->mStreamId, volControl, 0, 0x20000);
     self->ReadConfig(instanceIndex, section, loadLangHead);
 }
 #endif
@@ -310,7 +310,7 @@ extern "C" void* BIG_locate(void* big, char* name);
  * @param section  the speech.inf section (not used)
  * @return true when loaded, false when the events data is missing
  */
-bool cSpeechInstance::LoadEventFile(int isHeaders, char* name, int instIndex, int section)
+bool cSpeechInstance::LoadEventFile(int isHeaders, char* name, int instIndex, const char* section)
 {
     char buf[0x60];
     char path[0x60];
@@ -377,11 +377,6 @@ bool cSpeechInstance::LoadEventFile(int isHeaders, char* name, int instIndex, in
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/speechsys", cSpeechInstance_ReadConfig);
 #ifdef SKIP_ASM
-extern "C" void __10FileParserPCci(void* parser, void* src, int n);
-extern "C" void _$_10FileParser(void* parser, int flags);
-extern "C" int FileParser_FindPartialSection(void* parser, int file);
-extern "C" void cSpeechInstance_AddBank(cSpeechInstance* self, const char* bankPath, const char* shortName, void* headerData);
-
 /**
  * Reads a cSpeechInstance's speech.inf section (cSpeechInstance::configFilePath): its .big file, base paths and extra
  * banks.
@@ -396,47 +391,40 @@ extern "C" void cSpeechInstance_AddBank(cSpeechInstance* self, const char* bankP
  * @param section  the section to read
  * @param loadLangHead  nonzero to also load the language headers
  */
-void cSpeechInstance::ReadConfig(int instanceIndex, int section, int loadLangHead)
+void cSpeechInstance::ReadConfig(int instanceIndex, const char* section, int loadLangHead)
 {
-    char parser[2064];
+    FileParser parser(configFilePath, 0x100);
     char value[0x100];
     char bigFileName[0x40];
     char path[0x80];
     char name[0x60];
-    __10FileParserPCci(parser, cSpeechInstance::configFilePath, 0x100);
-    if (FileParser_FindPartialSection(parser, section) != 0)
-    {
-        ((FileParser*)parser)->SkipSectionNames();
-        while (((FileParser*)parser)->IsEOF() == 0)
-        {
-            char* key = ((FileParser*)parser)->GetName();
-            if (strcasecmp("BIGFILE", key) == 0)
-            {
-                ((FileParser*)parser)->AssignString("BIGFILE", bigFileName);
+    if (parser.FindPartialSection(section)) {
+        parser.SkipSectionNames();
+        while (!parser.IsEOF()) {
+            char* key = parser.GetName();
+            if (strcasecmp("BIGFILE", key) == 0) {
+                parser.AssignString("BIGFILE", bigFileName);
                 cSpeechSys_instance->STREAM_SetBigFile(mStreamId, bigFileName);
             }
-            if (strcasecmp("BASEPATH", key) == 0)
-            {
-                ((FileParser*)parser)->AssignString("BASEPATH", mBasePath);
+            if (strcasecmp("BASEPATH", key) == 0) {
+                parser.AssignString("BASEPATH", mBasePath);
                 sprintf(value, "%sheaders.big", mBasePath);
-                if (LoadEventFile(1, value, instanceIndex, section) == 0)
+                if (LoadEventFile(1, value, instanceIndex, section) == 0) {
                     break;
-                if (loadLangHead)
-                {
+                }
+                if (loadLangHead) {
                     sprintf(value, "%slanghead.big", mBasePath);
                     LoadEventFile(0, value, instanceIndex, section);
                 }
-                mNumEventFiles += 1;
+                mNumEventFiles++;
             }
-            if (strcasecmp("BANK", key) == 0)
-            {
-                ((FileParser*)parser)->AssignString("BANK", value);
+            if (strcasecmp("BANK", key) == 0) {
+                parser.AssignString("BANK", value);
                 sprintf(path, "%s%s", mBasePath, name);
                 AddBank(path, name, 0);
             }
         }
     }
-    _$_10FileParser(parser, 2);
 }
 #endif
 
@@ -689,131 +677,30 @@ extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, 
 extern "C" void* cStreamSys_cStreamSys(void* self, int inchrg, int banks, int count, int heap);
 extern "C" void cSpeechSys_ClearRequests(cSpeechSys* self);
 
-struct sName17_07F8 { char s[17]; };
-struct sName18_07F8 { char s[18]; } __attribute__((aligned(2)));
-extern const sName17_07F8 str_audio_speech_big;
-extern const sName18_07F8 str_audio_english_big;
-extern const sName17_07F8 str_audio_french_big;
-extern const sName17_07F8 str_audio_german_big;
-extern const sName18_07F8 str_audio_spanish_big;
-
-struct sBmonVEntry07F8 {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sBmonVtblA07F8 {
-    sBmonVEntry07F8 e[4];
-} __attribute__((aligned(8)));
-struct sBmonVtblB07F8 {
-    sBmonVEntry07F8 e[7];
-} __attribute__((aligned(8)));
-// The unit declares these vtables later with its own types; bind views by asm label.
-extern const sBmonVtblA07F8 cSpeechSys_cSoundSys_vtbl_07F8 __asm__("cSpeechSys_cSoundSys_vtbl");
-extern const sBmonVtblB07F8 cSpeechSys_cBankManager_vtbl_07F8 __asm__("cSpeechSys_cBankManager_vtbl");
-
-// The shared virtual bases of a cSpeechSys or cMusicSys as their hand-written constructors reach them (g++ 2.95's
-// layout): the virtual-base pointer to cStreamSys at +0x0, cStreamSys's to cBankManager at +0x0 of it, and the
-// cBankMonitor base's to cSoundSys at +0x1D8 of the cBankManager.
-#define SND_STREAMSYS(sys) (*(cStreamSys**)(sys))
-#define SND_BANKMANAGER(sys) (*(cBankManager**)SND_STREAMSYS(sys))
-#define SND_SOUNDSYS(sys) (*(cSoundSys**)((char*)SND_BANKMANAGER(sys) + 0x1D8))
-
-#if RETAIL_VTABLES
 /**
- * Constructs the speech system.
- *
- * When @p inchrg is set it builds the virtual bases first (the complete object): cSoundSys at +0x1C0, cBankManager at
- * +0x1C8 and cStreamSys at +0xC98. Installs the cSpeechSys vtables (cSpeechSys_vtbl at its vptr,
- * cSpeechSys_cSoundSys_vtbl / cSpeechSys_cBankManager_vtbl
- * in the virtual bases, adjusted on the stack when not in charge), sets mCallbackInstance -1, clears mpBankMem and
- * mCallback, stores itself in cSpeechSys_instance, allocates the two-entry mSpeechInstance array (both empty), clears the
- * request table (cSpeechSys_ClearRequests) and copies the five speech .big file names into mBigFileName.
- *
- * @param inchrg  g++ in-charge flag: nonzero when the virtual bases are built here (the complete object)
- * @param maxBanks  maximum number of banks (On Tour MaxBanks of the cStreamSys / cBankManager constructors)
- * @param maxStreams  maximum number of streams (On Tour MaxStreams of the cStreamSys constructor)
- * @param heap  audio mode (On Tour eSOUNDDEF_MODE audioMode), passed to the base constructors
- * @return @p self
- */
-// PORT: g++ 2.95 constructor of a class with virtual bases (stack vtable this-adjust fix-ups written out by hand).
-extern "C" char* cSpeechSys_cSpeechSys(cSpeechSys* self, int inchrg, int maxBanks, int maxStreams, int heap)
-{
-    if (inchrg) {
-        // the complete object: the shared virtual bases follow the 0x1C0-byte non-virtual part (cSoundSys, then
-        // cBankManager at +0x1C8 and cStreamSys at +0xC98), each one pointed at through a g++ 2.95 virtual-base pointer
-        char* complete = (char*)self;
-        cSoundSys* vb = (cSoundSys*)(complete + 0x1C0);
-        cStreamSys* vb2 = (cStreamSys*)(complete + 0xC98);
-        *(cBankManager**)(complete + 0xC98) = (cBankManager*)(complete + 0x1C8);
-        SND_STREAMSYS(self) = vb2;
-        *(cSoundSys**)(complete + 0x1C8 + 0x1D8) = vb;
-        cSoundSys_cSoundSys(vb, heap);
-        cBankManager_cBankManager(*(cBankManager**)(complete + 0xC98), 0, maxBanks, heap);
-        cStreamSys_cStreamSys(SND_STREAMSYS(self), 0, maxBanks, maxStreams, heap);
-    }
-    VPTR_OF(cSoundSys, SND_SOUNDSYS(self)) = (void**)&cSpeechSys_cSoundSys_vtbl_07F8;
-    VPTR_AT(SND_BANKMANAGER(self), BANKMANAGER_MONITOR_VPTR) = cBankMonitor_vtbl;
-    VPTR_AT(SND_BANKMANAGER(self), BANKMANAGER_VPTR) = (void**)&cSpeechSys_cBankManager_vtbl_07F8;
-    if (inchrg == 0) {
-        sBmonVtblA07F8 soundSysVtbl = cSpeechSys_cSoundSys_vtbl_07F8;
-        VPTR_OF(cSoundSys, SND_SOUNDSYS(self)) = (void**)&soundSysVtbl;
-        char* base1 = (char*)SND_SOUNDSYS(self) - 0x1C0;
-        int soundSysAdjust = ((char*)self) - base1;
-        soundSysVtbl.e[1].delta = cSpeechSys_cSoundSys_vtbl_07F8.e[1].delta + soundSysAdjust;
-        sBmonVtblB07F8 bankMgrVtbl = cSpeechSys_cBankManager_vtbl_07F8;
-        VPTR_AT(SND_BANKMANAGER(self), BANKMANAGER_VPTR) = (void**)&bankMgrVtbl;
-        char* base2 = (char*)SND_BANKMANAGER(self) - 0x1C8;
-        int bankMgrAdjust = ((char*)self) - base2;
-        bankMgrVtbl.e[1].delta = cSpeechSys_cBankManager_vtbl_07F8.e[1].delta + bankMgrAdjust;
-    }
-    VPTR_AT(self, SPEECHSYS_VPTR) = cSpeechSys_vtbl;
-    self->mCallbackInstance = -1;
-    self->mpBankMem = 0;
-    self->mCallback = 0;
-    cSpeechSys_instance = (cSpeechSys*)(self);
-    self->mSpeechInstance = new ("mSpeechInstance", 0, 0) cSpeechInstance*[2];
-    for (int i = 0; i < 2; i++)
-        (self->mSpeechInstance)[i] = 0;
-    self->ClearRequests();
-    *(sName17_07F8*)&self->mBigFileName[0] = str_audio_speech_big;
-    *(sName18_07F8*)&self->mBigFileName[1] = str_audio_english_big;
-    *(sName17_07F8*)&self->mBigFileName[2] = str_audio_french_big;
-    *(sName17_07F8*)&self->mBigFileName[3] = str_audio_german_big;
-    *(sName18_07F8*)&self->mBigFileName[4] = str_audio_spanish_big;
-    return ((char*)self);
-}
-#else
-/**
- * Constructs the speech system.
- *
- * In a complete cSpeechSys it first constructs the shared virtual bases (cSoundSys, cBankManager, cStreamSys). Sets
- * mCallbackInstance -1, clears mpBankMem and mCallback, stores itself in cSpeechSys_instance, allocates the two-entry
- * mSpeechInstance array (both empty), clears the request table (ClearRequests) and copies the five speech .big file
- * names into mBigFileName.
+ * Constructs the speech system: no speech instance yet, no requests, and the names of the five speech archives
+ * (the DJ's and the other languages').
  *
  * @param maxBanks  maximum number of banks (On Tour MaxBanks of the cStreamSys / cBankManager constructors)
  * @param maxStreams  maximum number of streams (On Tour MaxStreams of the cStreamSys constructor)
  * @param audioMode  audio mode (On Tour eSOUNDDEF_MODE audioMode), passed to the base constructors
  */
 cSpeechSys::cSpeechSys(int maxBanks, int maxStreams, int audioMode)
-    : cSoundSys(audioMode), cBankManager(maxBanks, audioMode), cStreamSys(maxBanks, maxStreams, audioMode)
+    : cSoundSys(audioMode), cBankManager(maxBanks, audioMode), cStreamSys(maxBanks, maxStreams, audioMode),
+      mpBankMem(0), mCallback(0), mCallbackInstance(-1)
 {
-    mCallbackInstance = -1;
-    mpBankMem = 0;
-    mCallback = 0;
     cSpeechSys_instance = this;
     mSpeechInstance = new ("mSpeechInstance", 0, 0) cSpeechInstance*[2];
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < 2; i++) {
         mSpeechInstance[i] = 0;
+    }
     ClearRequests();
-    strcpy(mBigFileName[0], str_audio_speech_big.s);
-    strcpy(mBigFileName[1], str_audio_english_big.s);
-    strcpy(mBigFileName[2], str_audio_french_big.s);
-    strcpy(mBigFileName[3], str_audio_german_big.s);
-    strcpy(mBigFileName[4], str_audio_spanish_big.s);
+    strcpy(mBigFileName[0], "audio/speech.big");
+    strcpy(mBigFileName[1], "audio/english.big");
+    strcpy(mBigFileName[2], "audio/french.big");
+    strcpy(mBigFileName[3], "audio/german.big");
+    strcpy(mBigFileName[4], "audio/spanish.big");
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -946,10 +833,11 @@ INCLUDE_ASM("sound/speechsys", cSpeechSys_CreateInstance);
  * @param loadLangHead  nonzero to load the language headers
  * @param reserved  stored in the instance's unk_008, which nothing reads (name ours; both callers pass -1)
  */
-void cSpeechSys::CreateInstance(int i, int streamId, int section, int memType, int loadLangHead, int reserved)
+void cSpeechSys::CreateInstance(int i, int streamId, const char* section, float* volControl, int loadLangHead,
+                                int reserved)
 {
     mSpeechInstance[i] =
-        new ("SpeechInstance", 0, 0) cSpeechInstance(i, streamId, section, memType, loadLangHead, reserved);
+        new ("SpeechInstance", 0, 0) cSpeechInstance(i, streamId, section, volControl, loadLangHead, reserved);
 }
 #endif
 
@@ -962,7 +850,7 @@ INCLUDE_ASM("sound/speechsys", cSpeechSys_ReloadInstanceConfig);
  * @param i  the instance index
  * @param section  the section to read
  */
-void cSpeechSys::ReloadInstanceConfig(int i, int section)
+void cSpeechSys::ReloadInstanceConfig(int i, const char* section)
 {
     cSpeechInstance* instance = mSpeechInstance[i];
     if (instance != 0) {
@@ -1049,20 +937,20 @@ INCLUDE_ASM("sound/speechsys", cSpeechSys_TriggerSpeech);
  * cSpeechSys_PlayEvent). Afterwards mCallback / mCallbackInstance and the three fields are cleared.
  *
  * @param idx  the instance index (driver channel)
- * @param playArg  mPosition for this trigger (passed to the play slot)
+ * @param position  mPosition for this trigger (passed to the play slot)
  * @param callback  function to call with the started handle, or 0
- * @param volumeArg  mUserInfo for this trigger
- * @param floatArg  mRadius for this trigger, when > 0
+ * @param userInfo  mUserInfo for this trigger
+ * @param radius  mRadius for this trigger, when > 0
  */
-void cSpeechSys::TriggerSpeech(int idx, int playArg, void (*callback)(int), int volumeArg, float floatArg)
+void cSpeechSys::TriggerSpeech(int idx, const t4Vector* position, void (*callback)(int), int userInfo, float radius)
 {
     cSpeechInstance** chans = mSpeechInstance;
     if (chans[idx] != 0) {
-        chans[idx]->mPosition = playArg;
-        if (floatArg > 0.0f) {
-            mSpeechInstance[idx]->mRadius = floatArg;
+        chans[idx]->mPosition = position;
+        if (radius > 0.0f) {
+            mSpeechInstance[idx]->mRadius = radius;
         }
-        mSpeechInstance[idx]->mUserInfo = volumeArg;
+        mSpeechInstance[idx]->mUserInfo = userInfo;
         if (callback != 0) {
             mCallback = callback;
             mCallbackInstance = idx;
@@ -1283,8 +1171,8 @@ enum { kNoFreeRequest = -1 };
  * @param requestValue  a float stored in the request
  * @return true when added or refreshed, false otherwise
  */
-bool cSpeechSys::AddRequest(int instIndex, int requestId, cRider* object, int identity, void (*callback)(int),
-                            int refresh, float requestValue)
+bool cSpeechSys::AddRequest(int instIndex, int requestId, cRider* object, int identity, float radius,
+                            void (*callback)(int), int refresh)
 {
     int freeIdx = kNoFreeRequest;
     int i;
@@ -1315,7 +1203,7 @@ bool cSpeechSys::AddRequest(int instIndex, int requestId, cRider* object, int id
     mRequest[freeIdx].id = requestId;
     mRequest[freeIdx].object = object;
     mRequest[freeIdx].userInfo = identity;
-    mRequest[freeIdx].radius = requestValue;
+    mRequest[freeIdx].radius = radius;
     mRequest[freeIdx].callback = callback;
     return true;
 }
@@ -1325,34 +1213,9 @@ bool cSpeechSys::AddRequest(int instIndex, int requestId, cRider* object, int id
 INCLUDE_ASM("sound/speechsys", cSpeechSys_ApplyRequest);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-class cBMVoice_1520 {
-public:
-    // vptr at 0; slot N at vtable offset N*8
-    virtual int v01();
-    // slots 2-8: [P] the preview's cRider vtable names (ai/rider.h kRiderVt_*)
-    virtual int getVelocity();
-    virtual int isIntersecting();
-    virtual int applyBoost();
-    virtual int getPosition();
-    virtual int getTransform();
-    virtual int getAIIndex();
-    virtual int isHuman();
-};
-
-struct sBMObj_1520 {
-    char pad[0x6C0];
-    char voice[4];          // 0x6C0, a cBMVoice_1520
-    char pad6C4[0x870 - 0x6C4];
-    int z;                  // 0x870
-};
-
 /**
- * Applies the pending speech request matching (id, key) to its speech instance; returns whether one matched.
- *
- * Reads two values from the request object's sub-object at +0x6C0 (its virtual slots 5 and 8, getPosition and
- * isHuman) and its +0x870 (mViewIndex; -1 without an object) into the instance's mPosition, mIsHuman and mViewport,
- * and copies the request's float and word into mRadius and mUserInfo. A request callback arms mCallback for that
- * instance; otherwise mCallback is cleared. Called by cSpeechInstance_PlayEvent.
+ * Gives a speech instance what the request that matches (id, key) carries: whose voice it is, the radius, the user
+ * info and the callback. Called by cSpeechInstance::PlayEvent.
  *
  * @param id  the speech instance index
  * @param key  the request id
@@ -1362,24 +1225,17 @@ bool cSpeechSys::ApplyRequest(int id, int key)
 {
     for (int j = 0; j < 10; j++) {
         if (mRequest[j].used != 0 && mRequest[j].instance == id && mRequest[j].id == key) {
-            int slotFiveValue = 0;
-            int slotEightValue = 0;
-            int z = -1;
+            const t4Vector* position = 0;
+            int isHuman = 0;
+            int viewport = -1;
             if (mRequest[j].object != 0) {
-#if RETAIL_VTABLES
-                slotFiveValue = ((cBMVoice_1520*)((sBMObj_1520*)mRequest[j].object)->voice)->getPosition();
-                slotEightValue = ((cBMVoice_1520*)((sBMObj_1520*)mRequest[j].object)->voice)->isHuman();
-                z = ((sBMObj_1520*)mRequest[j].object)->z;
-#else
-                cRider* rider = mRequest[j].object;
-                slotFiveValue = (int)rider->getPosition();
-                slotEightValue = rider->isHuman();
-                z = rider->mViewIndex;
-#endif /* RETAIL_VTABLES */
+                position = mRequest[j].object->getPosition();
+                isHuman = mRequest[j].object->isHuman();
+                viewport = mRequest[j].object->getViewIndex();
             }
-            mSpeechInstance[id]->mPosition = slotFiveValue;
-            mSpeechInstance[id]->mIsHuman = slotEightValue;
-            mSpeechInstance[id]->mViewport = z;
+            mSpeechInstance[id]->mPosition = position;
+            mSpeechInstance[id]->mIsHuman = isHuman;
+            mSpeechInstance[id]->mViewport = viewport;
             mSpeechInstance[id]->mRadius = mRequest[j].radius;
             mSpeechInstance[id]->mUserInfo = mRequest[j].userInfo;
             void (*callback)(int) = mRequest[j].callback;
@@ -1400,14 +1256,6 @@ bool cSpeechSys::ApplyRequest(int id, int key)
 //100%
 INCLUDE_ASM("sound/speechsys", cSpeechSys_RemoveRequest);
 #ifdef SKIP_ASM
-struct sSlot16A0 {
-    int active;     // 0x0
-    int pad4;
-    int idx;        // 0x8
-    int key;        // 0xC
-    char pad[0x10];
-};
-
 /**
  * Drops the pending speech request (idx, key) and clears mCallback and the instance's per-speech fields.
  *
@@ -1419,15 +1267,14 @@ struct sSlot16A0 {
  */
 void cSpeechSys::RemoveRequest(int idx, int key)
 {
-    sSlot16A0* slots = (sSlot16A0*)&mRequest;
     for (int i = 0; i < 10; i++) {
-        if (slots[i].active != 0 && slots[i].idx == idx && slots[i].key == key) {
+        if (mRequest[i].used != 0 && mRequest[i].instance == idx && mRequest[i].id == key) {
             mCallback = 0;
             mCallbackInstance = -1;
             mSpeechInstance[idx]->mRadius = 0.0f;
             mSpeechInstance[idx]->mPosition = 0;
             mSpeechInstance[idx]->mUserInfo = 0;
-            slots[i].active = 0;
+            mRequest[i].used = 0;
         }
     }
 }
@@ -1464,9 +1311,8 @@ INCLUDE_ASM("sound/speechsys", cSpeechSys_StartNextSpeech__FPvi);
  * @param channel  the instance index / driver channel
  * @return cSpeechInstance_StartNextSpeech's result
  */
-int cSpeechSys::StartNextSpeech(int channel)
+void cSpeechSys::StartNextSpeech(int channel)
 {
-    // a1 also stays in $5 as cSpeechInstance_StartNextSpeech's second argument
-    return mSpeechInstance[channel]->StartNextSpeech(channel);
+    mSpeechInstance[channel]->StartNextSpeech(channel);
 }
 #endif

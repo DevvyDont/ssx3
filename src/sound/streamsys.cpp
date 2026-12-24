@@ -23,71 +23,41 @@ extern "C" int SNDSTRM_create(void* desc, int n, int m, void* mem, int size);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
-static inline int curVol_99D8(cSndPlayOpts* p) { return p->mBaseVol[p->mInst]; }
-
-#define MIN_99D8(a, b) ((a) < (b) ? (a) : (b))
-#define MAX_99D8(a, b) ((a) >= (b) ? (a) : (b))
-
-/**
- * Constructs a sound stream instance from play options: applies the volume scale and opens the stream.
- *
- * Scales the options' current volume by their volume-scale pointer (clamped to 0-127), allocates the stream
- * buffer ("Stream": the library's size for 8 requests of 300 plus @p extra) and opens the stream into it.
- *
- * @param p  play options (On Tour cSndPlayOpts* PlayOpts)
- * @param heap  memory type for the buffer (On Tour MemType)
- * @param extra  extra buffer space in bytes (On Tour BuffSpace)
- */
-cStreamInstance::cStreamInstance(cSndPlayOpts* p, int heap, int extra)
+// A stream of up to 8 requests with a buffer of its own, `buffSpace` larger than the library needs.
+cStreamInstance::cStreamInstance(cSndPlayOpts* playOpts, int memType, int buffSpace)
 {
     mBigHeader = 0;
     mHandle = -1;
     mBigHandle = 0;
-    mMemAllocType = heap;
+    mMemAllocType = memType;
     mQueuedTimeout = 0;
-    mVolControl = p->mVolControl[p->mInst];
-    mBaseVol = curVol_99D8(p);
+    mVolControl = playOpts->OPTS_GetVolControl();
+    mBaseVol = playOpts->OPTS_GetVol();
     if (mVolControl) {
-        p->mBaseVol[p->mInst] =
-            (int)MAX_99D8(MIN_99D8((float)p->mBaseVol[p->mInst] * *mVolControl, 127.0f), 0.0f);
-        p->mCurrent[p->mInst].vol = MAX_99D8(MIN_99D8(p->mBaseVol[p->mInst], 127), 0);
+        playOpts->OPTS_ScaleVol(*mVolControl);
     }
-    int n = SNDSTRM_overhead(8, 300) + extra;
-    mBuffer = new ("Stream", heap, 0) char[n];
+    int size = SNDSTRM_overhead(8, 300) + buffSpace;
+    mBuffer = new ("Stream", memType, 0) char[size];
     mExternalBuffer = 0;
-    mHandle = SNDSTRM_create(&p->mCurrent[p->mInst], 8, 300, mBuffer, n);
+    mHandle = SNDSTRM_create(playOpts->OPTS_Current(), 8, 300, mBuffer, size);
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_cStreamInstance1);
 #ifdef SKIP_ASM
-/**
- * Constructs a sound stream instance in caller-supplied memory, from the current play-option level.
- *
- * Takes the level's volume control and volume (scaled by it and clamped to 0..127, as cStreamInstance::cStreamInstance
- * does), keeps @p mem as the buffer without owning it (+4 = 1) and opens the stream with SNDSTRM_create(.., @p n,
- * @p maxChunks, mem, size). cStreamSys_STREAM_CreateInstance1 runs it.
- *
- * @param p  the play options (the cSndPlayOpts part of cBankManager::BankMonitor)
- * @param mem  the stream buffer
- * @param size  the buffer size
- * @param n  the maximum number of requests
- * @param maxChunks  the maximum number of chunks
- * @return this
- */
-cStreamInstance* cStreamInstance::cStreamInstance1(cSndPlayOpts* p, char* mem, int size, int n, int maxChunks)
+// The constructor for a stream in the caller's memory.
+cStreamInstance* cStreamInstance::cStreamInstance1(cSndPlayOpts* playOpts, char* mem, int size, int maxRequests,
+                                                   int maxChunks)
 {
-    mVolControl = p->mVolControl[p->mInst];
-    mBaseVol = curVol_99D8(p);
+    mVolControl = playOpts->OPTS_GetVolControl();
+    mBaseVol = playOpts->OPTS_GetVol();
     if (mVolControl) {
-        p->mBaseVol[p->mInst] =
-            (int)MAX_99D8(MIN_99D8((float)p->mBaseVol[p->mInst] * *mVolControl, 127.0f), 0.0f);
-        p->mCurrent[p->mInst].vol = MAX_99D8(MIN_99D8(p->mBaseVol[p->mInst], 127), 0);
+        playOpts->OPTS_ScaleVol(*mVolControl);
     }
     mBuffer = mem;
     mExternalBuffer = 1;
-    mHandle = SNDSTRM_create(&p->mCurrent[p->mInst], n, maxChunks, mem, size);
+    mHandle = SNDSTRM_create(playOpts->OPTS_Current(), maxRequests, maxChunks, mem, size);
     return this;
 }
 #endif
@@ -212,7 +182,7 @@ INCLUDE_ASM("sound/streamsys", cStreamInstance_Update);
  */
 void cStreamInstance::Update()
 {
-    if (cAudioInterface_getTimerHz(this) * 2 < mQueuedTimeout) {
+    if (cAudioInterface::getTimerHz() * 2 < mQueuedTimeout) {
         Purge();
         mQueuedTimeout = 0;
         return;
@@ -699,7 +669,7 @@ INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_CreateInstance1);
  * @param n  the maximum number of requests
  * @param maxChunks  the maximum number of chunks
  */
-void cStreamSys::STREAM_CreateInstance1(int idx, int heap, char* mem, int size, int n, int maxChunks)
+void cStreamSys::STREAM_CreateInstance(int idx, int heap, char* mem, int size, int n, int maxChunks)
 {
     cStreamInstance** slot = (cStreamInstance**)((idx << 2) + (int)mStreamInstance);
     cStreamInstance* obj = (cStreamInstance*)cMemMan_alloc(132, "StreamBuffer", heap, 0);
@@ -711,46 +681,12 @@ void cStreamSys::STREAM_CreateInstance1(int idx, int heap, char* mem, int size, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_Create);
 #ifdef SKIP_ASM
-/**
- * Creates a stream with a volume control: pushes a play-option level with the defaults, sets its volume control,
- * creates the instance (cStreamSys_STREAM_CreateInstance) and pops the level.
- *
- * @param streamIndex  the stream index
- * @param volControl  the volume control (float*)
- * @param memType  the memory type
- * @param buffSpace  the extra buffer space
- */
 void cStreamSys::STREAM_Create(int streamIndex, float* volControl, int memType, int buffSpace)
 {
-    cBankManager* bankMgr = this;
-    cBankMonitor& st = *bankMgr;
-    bankMgr->mInst++;
-    st.mCurrent[bankMgr->mInst] = bankMgr->mDefault;
-    bankMgr->mPosition[bankMgr->mInst] = 0;
-    st.mPosStatic[bankMgr->mInst] = 0;
-    st.mBaseVol[bankMgr->mInst] = st.mCurrent[bankMgr->mInst].vol;
-    st.mVolControl[bankMgr->mInst] = 0;
-#if RETAIL_VTABLES
-    memset((char*)&st + bankMgr->mInst * 8 + 0x40, 0, 8);
-#else
-    memset(&st.mCallback[bankMgr->mInst], 0, 8);
-#endif /* RETAIL_VTABLES */
-    st.mPtr[bankMgr->mInst] = 0;
-    st.mViewport[bankMgr->mInst] = 0;
-    st.mVanish[bankMgr->mInst] = 0;
-    st.mRadius[bankMgr->mInst] = 0;
-    st.mDelay[bankMgr->mInst].mCount = 0;
-    st.mDelay[bankMgr->mInst].mTime = 100;
-    st.mDelay[bankMgr->mInst].mFeedback = 90;
-    st.mDelay[bankMgr->mInst].mLevel = 50;
-    st.mExternalVol[bankMgr->mInst] = 0;
-    st.mTwoPlayerPan[bankMgr->mInst] = 0;
-    st.mTwoPlayerSide[bankMgr->mInst] = 0;
-    st.mMapToMaxVol[bankMgr->mInst] = 127;
-    st.mCloseOnEnd[bankMgr->mInst] = 1;
-    mVolControl[mInst] = volControl;
+    OPTS_Open();
+    OPTS_VolControl(volControl);
     STREAM_CreateInstance(streamIndex, memType, buffSpace);
-    mInst--;
+    OPTS_Close();
 }
 #endif
 

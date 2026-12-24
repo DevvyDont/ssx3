@@ -52,6 +52,7 @@ struct cSongConfiguration {
     // mSongBig for a song in "audio/music.big" (name ours); [U] the cSongInstance ctor opens "audio/music2.big"
     // otherwise.
     enum { kMusicBig = 1 };
+    enum { MUSIC_MAXLOOPFILES = 1 };
     //   the vptr 0xA8 [R] cSongConfiguration_vtbl (_vt$18cSongConfiguration: slot 1 = the dtor)
 
     cSongConfiguration() __asm__("cSongConfiguration_cSongConfiguration");
@@ -60,6 +61,7 @@ struct cSongConfiguration {
 
 // cSongInstance (0xC4): the playing song (cMusicSys::mSongInstance). No vtable.
 struct cBankManager;
+struct cBankMonitor;
 struct cMusicSys;
 
 
@@ -134,10 +136,12 @@ struct cSongInstance {
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     ~cSongInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    static void* Create(int songName, int sectionName, int config, int playOpts, char baseVol, int volControl,
-                        int bankIndex, int syncLoad)
+    cSongInstance(const char* basePath, const char* sectionName, cSongConfiguration* config, cBankMonitor* playOpts,
+                  char baseVol, float* volControl, int bankIndex, int syncLoad) __asm__("cSongInstance_cSongInstance");
+    static cSongInstance* Create(const char* basePath, const char* sectionName, cSongConfiguration* config,
+                                 cBankMonitor* playOpts, char baseVol, float* volControl, int bankIndex, int syncLoad)
         __asm__("cSongInstance_Create");
-    static int GetPathStatus() __asm__("cSongInstance_GetPathStatus");
+    int GetPathStatus() __asm__("cSongInstance_GetPathStatus");
 };
 
 CHECK_OFFSET(cSongConfiguration, mPathData, 0x00);

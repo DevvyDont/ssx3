@@ -35,29 +35,10 @@ cSndPlayOpts::cSndPlayOpts(int audioMode) : cSoundSys(audioMode)
     mCloseOnEnd = (int*)operator_new(0x10, "mCloseOnEnd", 0, 0);
     mTwoPlayerPan = (int*)operator_new(0x10, "mTwoPlayerPan", 0, 0);
     mTwoPlayerSide = (int*)operator_new(0x10, "mTwoPlayerSide", 0, 0);
-    mInst++;
-    mCurrent[mInst] = mDefault;
-    mPosition[mInst] = 0;
-    mPosStatic[mInst] = 0;
-    mBaseVol[mInst] = mCurrent[mInst].vol;
-    mVolControl[mInst] = 0;
-    mCallback[mInst] = 0;   // a null member-function pointer: g++ 2.95 clears the 8 bytes with memset
-    mPtr[mInst] = 0;
-    mViewport[mInst] = 0;
-    mVanish[mInst] = 0;
-    mRadius[mInst] = 0;
-    mDelay[mInst].mCount = 0;
-    mDelay[mInst].mTime = 100;
-    mDelay[mInst].mFeedback = 90;
-    mDelay[mInst].mLevel = 50;
-    mExternalVol[mInst] = 0;
-    mTwoPlayerPan[mInst] = 0;
-    mTwoPlayerSide[mInst] = 0;
-    mMapToMaxVol[mInst] = kSNDMaxVol;
-    mCloseOnEnd[mInst] = 1;
-    SNDplaysetdef((struct SNDPLAYOPTS*)(&mCurrent[mInst]));
-    mDefault = mCurrent[mInst];
-    mInst--;
+    OPTS_Open();
+    OPTS_LibDefault();
+    OPTS_SetDefault();
+    OPTS_Close();
 }
 #endif
 

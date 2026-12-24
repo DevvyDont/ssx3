@@ -91,7 +91,7 @@ void cAudioOverlapList::update(const t4Vector& pos)
 {
     if (lastposition.w == 0.0f || Length_75D0(pos - lastposition) > 10.0f) {
         numoverlaps = 0;
-        nash_Octant* root = (nash_Octant*)cAudioInterface_getGame()->BXNash;
+        nash_Octant* root = (nash_Octant*)cAudioInterface::getGame()->BXNash;
         cAudioOverlapList* selfList[1];
         selfList[0] = (this);
         const t4Vector* posPtr = &pos;

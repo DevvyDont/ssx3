@@ -12,6 +12,7 @@
 #include "sound/musicsys.h"
 #include "sound/speechsys.h"
 
+
 //100%
 INCLUDE_ASM("sound/controller", cController_cController);
 #ifdef SKIP_ASM
@@ -38,103 +39,9 @@ cController::cController(int maxBanks, int maxStreams, int audioMode)
 //100%
 INCLUDE_ASM("sound/controller", _$_11cController);
 #ifdef SKIP_ASM
-extern "C" void cBankManager__cBankManager(void* self, int flags) __asm__("_$_12cBankManager");
-extern "C" void cCrowdSys__cCrowdSys(void* self, int flags) __asm__("_$_9cCrowdSys");
-extern "C" void cStreamSys__cStreamSys(void* self, int flags) __asm__("_$_10cStreamSys");
-extern "C" void cSoundSys__cSoundSys(void* self, int flags) __asm__("_$_9cSoundSys");
-extern "C" void cSpeechSys__cSpeechSys(char* self, int flags) __asm__("_$_10cSpeechSys");
-extern "C" void cMusicSys__cMusicSys(char* self, int flags) __asm__("_$_9cMusicSys");
-
-struct sSsVEntryB478 {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sSsVtblAB478 {
-    sSsVEntryB478 e[4];
-} __attribute__((aligned(8)));
-struct sSsVtblBB478 {
-    sSsVEntryB478 e[8];
-} __attribute__((aligned(8)));
-struct sSsVtblCB478 {
-    sSsVEntryB478 e[7];
-} __attribute__((aligned(8)));
-extern const sSsVtblAB478 cController_cSoundSys_vtbl;
-extern const sSsVtblBB478 cController_cBankMonitor_vtbl;
-extern const sSsVtblCB478 cController_cBankManager_vtbl;
-
-// cController's vtable and virtual-base pointers are implicit in the real class; the hand-written dtor reaches them at
-// their retail offsets: the cMusicSys part at +0x118 (its vptr at +0x5558), the cSpeechSys part at +0x5560 (vptr
-// +0x571C), and the shared cBankManager through the cMusicSys path (**(this + 0x118); its vptr at +0x1D4, the
-// cBankMonitor vptr at +0xAB0, the cSoundSys virtual-base pointer at +0x1D8).
-#define BM_B478 (**(char***)((char*)self + 0x118))
-#define SOUNDSYS_B478 (*(char**)(BM_B478 + 0x1D8))
-
-#if RETAIL_VTABLES
-/**
- * Destroys the sound controller and its crowd, music and speech systems (and the shared virtual bases when complete).
- *
- * PORT: hand-written g++ 2.95 virtual-base destruction: retail computes the cMusicSys and cSpeechSys sub-object
- * addresses before the vtable stores, which g++'s own ~cController() does not (it computes them at the calls). It
- * installs the cController vtables in the three vptrs and in the shared virtual bases (reached through the cMusicSys
- * path), with this-adjusted stack copies when not in charge, runs the base destructors (cSpeechSys, cMusicSys,
- * cCrowdSys, then cStreamSys, cBankManager and cSoundSys when bit 1 of @p flags is set) and deletes the object when
- * bit 0 is set.
- *
- * @param flags  g++ 2.95 destructor flags; bit 0 deletes the object, bit 1 destroys the virtual bases
- */
-extern "C" void cController_destroy(cController* self, int flags) __asm__("_$_11cController");
-extern "C" void cController_destroy(cController* self, int flags)
-{
-    char* mon = (char*)self + 0x118;
-    char* bank = (char*)self + 0x5560;
-    VPTR_AT(self, CONTROLLER_MUSICSYS_VPTR) = cMusicSys_vtbl;
-    VPTR_AT(self, CONTROLLER_SPEECHSYS_VPTR) = cSpeechSys_vtbl;
-    VPTR_AT(self, BANKSYS_VPTR) = cCrowdSys_vtbl;
-    VPTR_OF(cSoundSys, SOUNDSYS_B478) = (void**)&cController_cSoundSys_vtbl;
-    VPTR_AT(BM_B478, BANKMANAGER_MONITOR_VPTR) = (void**)&cController_cBankMonitor_vtbl;
-    VPTR_AT(BM_B478, BANKMANAGER_VPTR) = (void**)&cController_cBankManager_vtbl;
-    if (flags == 0) {
-        sSsVtblAB478 soundSysVtbl = cController_cSoundSys_vtbl;
-        VPTR_OF(cSoundSys, SOUNDSYS_B478) = (void**)&soundSysVtbl;
-        char* base1 = SOUNDSYS_B478 - 0x5728;
-        int soundSysAdjust = ((char*)self) - base1;
-        soundSysVtbl.e[1].delta = cController_cSoundSys_vtbl.e[1].delta + soundSysAdjust;
-        sSsVtblBB478 bankMonitorVtbl = cController_cBankMonitor_vtbl;
-        VPTR_AT(BM_B478, BANKMANAGER_MONITOR_VPTR) = (void**)&bankMonitorVtbl;
-        char* base2 = BM_B478 - 0x5730;
-        int bankMgrAdjust = ((char*)self) - base2;
-        bankMonitorVtbl.e[1].delta = cController_cBankMonitor_vtbl.e[1].delta + bankMgrAdjust;
-        bankMonitorVtbl.e[5].delta = cController_cBankMonitor_vtbl.e[5].delta + bankMgrAdjust;
-        sSsVtblCB478 bankMgrVtbl = cController_cBankManager_vtbl;
-        VPTR_AT(BM_B478, BANKMANAGER_VPTR) = (void**)&bankMgrVtbl;
-        bankMgrVtbl.e[1].delta = cController_cBankManager_vtbl.e[1].delta + bankMgrAdjust;
-    }
-    cSpeechSys__cSpeechSys(bank, 0);
-    cMusicSys__cMusicSys(mon, 0);
-    cCrowdSys__cCrowdSys(((char*)self), 0);
-    if (flags & 2) {
-        cStreamSys__cStreamSys(*(char**)((char*)self + 0x118), 0);
-        cBankManager__cBankManager(BM_B478, 0);
-        cSoundSys__cSoundSys(SOUNDSYS_B478, 0);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
-}
-#else
-/**
- * Destroys the sound controller: nothing of its own to free.
- *
- * C++ then destroys its speech, music and crowd systems and, in a complete object, the shared virtual bases
- * (cStreamSys, cBankManager, cSoundSys), in that order.
- */
 cController::~cController()
 {
 }
-#endif /* RETAIL_VTABLES */
-#undef SOUNDSYS_B478
-#undef BM_B478
 #endif
 
 //100%

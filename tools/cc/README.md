@@ -67,8 +67,12 @@ did. Measured on the 15,040 matched functions (2026-12-23):
 | the flag's effect on vtable pointers and on a slot's function word only (`tools/patch_vcall.py`) | 7 |
 
 `ai/dangerman` and `ai/all_in_one_ai`, plain C++ first written for the flag, match with the second build without it.
-With the second build all seven match again, in plainer code. `sound/asyncsys` is the one unit that has the whole flag:
-all its functions match as plain C++ with it, and three of them match only with it.
+With the second build all seven match again, in plainer code.
+
+`sound/` has the whole flag, and there it is what EA used: with it the inlined `cBankSys::SFX_Begin` (some 50 places),
+the constructors with virtual bases and the destructors of cController and cSSXAudio are plain C++, and none of the
+folder's functions is lost (2026-12-24; `sound/icepick/worldtrigger` is left out, a library's file).
+`scripter/scriptobjevent` has it for the same inlined call.
 
 No other option of gcc 2.95 has the effect, and none of the SN compilers at hand does it unpatched (2.95.2 builds 273a
 and 274, 2.95.3 builds 107, 114 and V1.36). Like `vec_mark`, it says EA used a build we don't have, and the patch

@@ -75,8 +75,8 @@ struct cSpeechSys : virtual cStreamSys {
 
     // The virtuals in cSpeechSys_vtbl's slot order (slots 1 and 4 are pure here; cSSXAudio_cSpeechSys_vtbl fills them
     // with cSSXAudio_PlayPositional and cSSXAudio_PlayPendingDJLine).
-    virtual int PlayPositional(int streamIndex, const char* fileName, int fileOffset, int position, int holdTime,
-                               int userInfo, float radius, int isHuman, int viewport) = 0;                 // 1
+    virtual int PlayPositional(int streamIndex, const char* fileName, int fileOffset, const t4Vector* position,
+                               int holdTime, int userInfo, float radius, int isHuman, int viewport) = 0;  // 1
     virtual int GetSpeechVolumeIdentifier(int instanceIndex, char* name)
         __asm__("cSpeechSys_GetSpeechVolumeIdentifier");                                                 // 2
     virtual float* UpdateSpeechVolume(int instanceIndex, int type, int charIndex)
@@ -88,12 +88,12 @@ struct cSpeechSys : virtual cStreamSys {
     void Update() __asm__("cSpeechSys_Update");
     void Shutdown() __asm__("cSpeechSys_Shutdown");
     int CanTakeSpeech(int i) __asm__("cSpeechSys_CanTakeSpeech");
-    void CreateInstance(int i, int streamId, int section, int memType, int loadLangHead, int reserved)
+    void CreateInstance(int i, int streamId, const char* section, float* volControl, int loadLangHead, int reserved)
         __asm__("cSpeechSys_CreateInstance");
-    void ReloadInstanceConfig(int i, int section) __asm__("cSpeechSys_ReloadInstanceConfig");
+    void ReloadInstanceConfig(int i, const char* section) __asm__("cSpeechSys_ReloadInstanceConfig");
     int PlayEvent(int playArgs) __asm__("cSpeechSys_PlayEvent");
     void SetHoldTime(int i, int holdValue) __asm__("cSpeechSys_SetHoldTime");
-    void TriggerSpeech(int idx, int playArg, void (*callback)(int), int volumeArg, float floatArg)
+    void TriggerSpeech(int idx, const t4Vector* position, void (*callback)(int), int userInfo, float radius)
         __asm__("cSpeechSys_TriggerSpeech");
     void FlushChannel(int idx) __asm__("cSpeechSys_FlushChannel");
     void PurgeInstance(int i) __asm__("cSpeechSys_PurgeInstance");
@@ -102,13 +102,13 @@ struct cSpeechSys : virtual cStreamSys {
     int ReleaseHoldCallback(cMonitorInstance* msg) __asm__("cSpeechSys_ReleaseHoldCallback");
     int ApplyVolumeCallback(cMonitorInstance* msg) __asm__("cSpeechSys_ApplyVolumeCallback");
     int PollStreamCallback(cMonitorInstance* msg) __asm__("cSpeechSys_PollStreamCallback");
-    bool AddRequest(int instIndex, int requestId, cRider* object, int identity, void (*callback)(int), int refresh,
-                    float requestValue) __asm__("cSpeechSys_AddRequest");
+    bool AddRequest(int instIndex, int requestId, cRider* object, int identity, float radius = 0.0f,
+                    void (*callback)(int) = 0, int refresh = 0) __asm__("cSpeechSys_AddRequest");
     bool ApplyRequest(int id, int key) __asm__("cSpeechSys_ApplyRequest");
     void ClearRequests() __asm__("cSpeechSys_ClearRequests");
     void RemoveRequest(int idx, int key) __asm__("cSpeechSys_RemoveRequest");
     void AgeRequests() __asm__("cSpeechSys_AgeRequests");
-    int StartNextSpeech(int channel) __asm__("cSpeechSys_StartNextSpeech__FPvi");
+    void StartNextSpeech(int channel) __asm__("cSpeechSys_StartNextSpeech__FPvi");
     void func_002B0FE8(int i, int value) __asm__("func_002B0FE8");
 
     static int flushingFlag __asm__("cSpeechSys_flushingFlag");
@@ -147,5 +147,10 @@ RETAIL_VTABLE_ALIAS("_vt$10cSpeechSys$12cBankMonitor", "cBankMonitor_vtbl")
 extern cSpeechSys* cSpeechSys_instance;
 
 extern void* cSpeechSys_vtbl[];
+
+inline int cSpeechSys::GetSpeechVolumeIdentifier(int, char*) { return -1; }
+inline float* cSpeechSys::UpdateSpeechVolume(int, int, int) { return 0; }
+
+inline char* cSpeechSys::getBigFileName(int i) { return mBigFileName[i]; }
 
 #endif /* SOUND_SPEECHSYS_H */

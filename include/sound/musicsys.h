@@ -29,6 +29,7 @@
 #include "vtable.h"
 #include "sound/streamsys.h"   // the virtual base
 #include "sound/songmask.h"    // tSongMask, kMaxSongs (64; the host: 128)
+#include "sound/songinstance.h"
 struct cSongConfiguration;
 struct cSongInstance;  // sound/songinstance.h
 
@@ -177,7 +178,7 @@ struct cMusicSys : virtual cStreamSys {
         __asm__("cMusicSys_OpenStream");
     static void PurgeStream() __asm__("cMusicSys_PurgeStream");
 
-    static void* musicInfPath __asm__("cMusicSys_musicInfPath");
+    static const char* musicInfPath __asm__("cMusicSys_musicInfPath");
 };
 
 CHECK_OFFSET(cMusicSys, mSongConfig, 0x0004);
@@ -222,5 +223,21 @@ extern cMusicSys* gMusicSys;
 extern void* cMusicSys_vtbl[];
 
 void func_002B4060(void* self);
+
+inline cSongInstance* cMusicSys::MUSIC_Current() { return mSongInstance; }
+
+inline int cMusicSys::MUSIC_GetStreamHandle() { return mSongInstance ? mSongInstance->GetStreamHandle() : -1; }
+inline int cMusicSys::MUSIC_GetNumSongs() { return mNumSongs; }
+inline int cMusicSys::MUSIC_GetNumActiveSongs() { return mNumActiveSongs; }
+inline int cMusicSys::MUSIC_GetNumFESongs() { return mNumFESongs; }
+inline char* cMusicSys::MUSIC_SongName() { return mSongName[mCurrentSongNum]; }
+inline int cMusicSys::MUSIC_GetCurrentSongNum() { return mCurrentSongNum; }
+inline void cMusicSys::MUSIC_SetDelay() { mSongInstance->ApplyDelay(this); }
+inline int cMusicSys::IsSongPlaying() { return mSongPlaying; }
+inline void cMusicSys::clearSongPlaying() { mSongPlaying = 0; }
+inline void cMusicSys::MUSIC_StoreDefaultActiveMap() { mDefaultActiveMap = mActiveMap; }
+inline tSongMaskS cMusicSys::MUSIC_GetDefaultActiveMap() { return SONG_S64(mDefaultActiveMap); }
+inline void cMusicSys::setCurrentSongNum(int songNum) { mCurrentSongNum = songNum; }
+inline int cMusicSys::getMusicState() { return mMusicState; }
 
 #endif /* SOUND_MUSICSYS_H */

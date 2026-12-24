@@ -62,4 +62,6 @@ RETAIL_VTABLE_ALIAS("_vt$9cSoundSys", "cSoundSys_vtbl")
 // [U] SndRand (cSoundSys_SndRand) is called with it.
 extern cSoundSys* SoundSys;         // [O] On Tour SoundSys; [R] cSoundSys_cSoundSys stores self, the dtor clears it
 
+inline cSoundManager* cSoundSys::GetSoundManager() { return pManager; }
+
 #endif /* SOUND_SOUNDSYS_H */

@@ -27,26 +27,11 @@
 #include "bx/memnew.h"
 #include "bx/memory.h"
 #include "fe/ovstate.h"
+#include "libc.h"
 
 #ifdef SKIP_ASM
-class cBankMonitorInstance;
+// PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" void cCrowdSys_RequestAnticipation(cCrowdSys* self, int i);
-extern "C" void cCrowdSys_CancelAnticipation(cCrowdSys* self, int i);
-extern "C" void cCrowdSys_PlayTrickCheer(cCrowdSys* self, int level, int i);
-extern "C" void cCrowdSys_PlayFallCheer(cCrowdSys* self, int a1, int i);
-// From peak3project's fork (github.com/peak3project/ssx3).
-// cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
-static inline void OPTS_Callback(cBankManager& m, tSndCallback cb)
-{
-    cBankMonitor& s = m;
-    s.mCallback[m.mInst] = cb;
-}
-
-extern "C" void* __15tCrowdEventData(tCrowdEventData* self);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 #endif
 
 //100%
@@ -112,23 +97,12 @@ bool tCrowdEventData::LoadSample(const char* name, int flags)
 //100%
 INCLUDE_ASM("sound/crowdsys", tCrowdEventData_GetRandomSample);
 #ifdef SKIP_ASM
-struct sSndRandList {
-    unsigned int count;
-    int items[1];
-};
-
-/**
- * Picks a random sample of a crowd sample list (items[BXrand() % count]), or 0 for an empty list.
- *
- * @param list  the sample list (tCrowdEventData)
- * @return the sample data, or 0
- */
-extern "C" int tCrowdEventData_GetRandomSample(sSndRandList* list)
+void* tCrowdEventData::GetRandomSample()
 {
-    if (list->count == 0) {
+    if (mNumEventData == 0) {
         return 0;
     }
-    return list->items[BXrand() % list->count];
+    return mpData[BXrand() % (unsigned int)mNumEventData];
 }
 #endif
 
@@ -154,71 +128,21 @@ void tCrowdEventData::FreeSamples()
 //100%
 INCLUDE_ASM("sound/crowdsys", cCrowdInstance_cCrowdInstance);
 #ifdef SKIP_ASM
-struct cCrowdInstance_cCrowdInstance_sTriple {
-    int a;
-    int b;
-    int c;
-};
-
-struct cCrowdInstance_cCrowdInstance_sChan {
-    int e0;
-    int e4;
-    int e8;
-    char pad[0x20 - 0xC];
-    int index;      // +0x20
-    char pad2[0x30 - 0x24];
-    cCrowdInstance_cCrowdInstance_sChan() {}
-};
-
-// The constructor's view of a cCrowdInstance (sound/crowdsys.h): the named fields carry the class's member names at
-// the same offsets (f10..f1C are the words of mCrowdPos, all ints here as the constructor stores them).
-struct cCrowdInstance_cCrowdInstance_sObj {
-    int mViewPort;
-    char pad4[0x10 - 0x4];
-    int f10;
-    int f14;
-    int f18;
-    int f1C;
-    cCrowdInstance_cCrowdInstance_sTriple triples[15];  // 0x20
-    int mNumCrowdObjects;
-    int mCrowdBank;
-    int fDC;
-    cCrowdInstance_cCrowdInstance_sChan chans[3];       // 0xE0
-    int mNumCrowdAmbience;
-    int mCheerHandle;
-    int mLoudness;
-    int mpVolControl;
-    int mCheerState;
-    int mAmbientCheerIntensity;
-    int mCheerTimeLeft;
-    int mCurrentCheer;
-    cCrowdInstance_cCrowdInstance_sObj() __asm__("cCrowdInstance_cCrowdInstance");
-};
-
-/**
- * Constructs a crowd instance: no viewport, no crowd objects or ambient loops, no cheer.
- *
- * Sets mViewPort, mCrowdBank and the cheer handle mCheerHandle to -1, mAmbientCheerIntensity to 3 (none), the averaged
- * position, mNumCrowdObjects, mNumCrowdAmbience and the cheer fields to 0, clears the 15 crowd object slots and gives
- * the 3 ambient loops their index (index) and sampleID / handle -1. cCrowdSys_Init runs it on each element of its
- * "CrowdInstances" array.
- */
-cCrowdInstance_cCrowdInstance_sObj::cCrowdInstance_cCrowdInstance_sObj()
-    : mViewPort(-1), f10(0), f14(0), f18(0), f1C(0), mNumCrowdObjects(0), mCrowdBank(-1),
-      mNumCrowdAmbience(0), mCheerHandle(-1), mLoudness(0), mpVolControl(0), mCheerState(0), mAmbientCheerIntensity(3),
-      mCheerTimeLeft(0), mCurrentCheer(0)
+cCrowdInstance::cCrowdInstance()
+    : mViewPort(-1), mCrowdPos(0.0f, 0.0f, 0.0f, 0.0f), mNumCrowdObjects(0), mCrowdBank(-1), mNumCrowdAmbience(0),
+      mCheerHandle(-1), mLoudness(0), mpVolControl(0), mCheerState(kCheer_None),
+      mAmbientCheerIntensity(keCrowdIntensity_Num), mCheerTimeLeft(0.0f), mCurrentCheer(0)
 {
-    int i;
-    for (i = 0; i < 15; i++) {
-        triples[i].a = 0;
-        triples[i].b = 0;
-        triples[i].c = 0;
+    for (int i = 0; i < 15; i++) {
+        mCrowdObjectsInfo[i].pCrowdObjectPos = 0;
+        mCrowdObjectsInfo[i].loudness = 0;
+        mCrowdObjectsInfo[i].pInfo = 0;
     }
-    for (i = 0; i < 3; i++) {
-        *(int*)((char*)this + i * 0x30 + 0x100) = i;
-        *(int*)((char*)this + i * 0x30 + 0xE0) = -1;
-        *(int*)((char*)this + i * 0x30 + 0xE4) = -1;
-        *(int*)((char*)this + i * 0x30 + 0xE8) = 0;
+    for (int i = 0; i < 3; i++) {
+        mCrowdAmbientInfo[i].index = i;
+        mCrowdAmbientInfo[i].sampleID = -1;
+        mCrowdAmbientInfo[i].handle = -1;
+        mCrowdAmbientInfo[i].numObjects = 0;
     }
 }
 #endif
@@ -246,337 +170,171 @@ cCrowdInstance::~cCrowdInstance()
 INCLUDE_ASM("sound/crowdsys", cCrowdInstance_Update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
-#define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
-#define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
-
-// cSndPlayOpts (prototype class): the play-option stack; push = cur++ and copy def into mCurrent[cur]. The
-// allocation tags of its ctor (sound/sndplayopts) name the arrays: ch = mCurrent, p34 = mPosStatic,
-// vals = mBaseVol, p3C = mVolControl, p60 = mPtr, p64 = mViewport, p68 = mVanish, p6C = mRadius, p70 = mDelay,
-// p74 = mExternalVol, p78 = mMapToMaxVol, p7C = mCloseOnEnd, p80 = mTwoPlayerPan, p84 = mTwoPlayerSide.
-// cBankManager as this unit sees it: only its cSndPlayOpts part at 0x1D8 is used here.
-// handle lists (tCrowdEventData::tCrowdEventData clears them; tCrowdEventData_GetRandomSample picks from one) and their timing floats.
-// cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
-// A crowd position vector (16-byte aligned, empty ctor, component access by index).
-struct sCrowdVec {
-    float x, y, z, w;
-    sCrowdVec() {}
-    float& operator[](int i) { return (&x)[i]; }
-} __attribute__((aligned(16)));
-
-// cBankSys::SFX_Begin as the crowd code uses it: pushes a voice (cSndPlayOpts push + the a4 / a8 values) with
-// its mCloseOnEnd value as a parameter (the target keeps that 1 in a spilled pseudo that reload rematerialises
-// after the mDelay stores; with a literal it is a fresh li).
-static inline void crowdBegin(cBankSys* self, int a, int b, int closeOnEnd)
+// EA's vector has an index for this; retail's code shows it.
+static inline float& At(t4Vector& v, int i)
 {
-    cBankManager& m = *self;
-    cBankMonitor& s = m;
-    m.mInst++;
-    s.mCurrent[m.mInst] = m.mDefault;
-    m.mPosition[m.mInst] = 0;
-    s.mPosStatic[m.mInst] = 0;
-    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
-    s.mVolControl[m.mInst] = 0;
-    s.mCallback[m.mInst] = 0;
-    s.mPtr[m.mInst] = 0;
-    s.mViewport[m.mInst] = 0;
-    s.mVanish[m.mInst] = 0;
-    s.mRadius[m.mInst] = 0;
-    s.mDelay[m.mInst].mCount = 0;
-    s.mDelay[m.mInst].mTime = 100;
-    s.mDelay[m.mInst].mFeedback = 90;
-    s.mDelay[m.mInst].mLevel = 50;
-    s.mExternalVol[m.mInst] = 0;
-    s.mTwoPlayerPan[m.mInst] = 0;
-    s.mTwoPlayerSide[m.mInst] = 0;
-    s.mMapToMaxVol[m.mInst] = 0x7F;
-    s.mCloseOnEnd[m.mInst] = closeOnEnd;
-    self->mBank[self->mInst] = a;
-    self->mPatch[self->mInst] = b;
+    return (&v.x)[i];
 }
 
-// The crowd sound object (sound/crowdsys.cpp in the prototype; member names from its asserts where known).
-struct sCrowdGrp4E88 {
-    int key;                 // 0x00
-    int handle;              // 0x04
-    int cnt;                 // 0x08
-    int pad0C;
-    sCrowdVec vec;            // 0x10
-    int idx;                 // 0x20
-    char pad24[0xC];
-};
-struct sCrowdSlot4E88 {
-    sCrowdVec* pCrowdObjectPos; // 0x00
-    int loudness;                  // 0x04
-    sCrowdGrp4E88* grp;      // 0x08
-};
-struct sCrowd4E88 {
-    int mViewPort;           // 0x000
-    char pad4[0xC];
-    sCrowdVec vec10;          // 0x010
-    sCrowdSlot4E88 slots[15]; // 0x020
-    int count;               // 0x0D4
-    int mCrowdBank;                 // 0x0D8
-    char padDC[4];
-    sCrowdGrp4E88 groups[3]; // 0x0E0
-    int mode;                // 0x170
-    int handle;              // 0x174
-    int vol;                 // 0x178
-    float* mpVolControl;                // 0x17C
-    int state;               // 0x180
-    char pad184[8];
-    int mCurrentCheer;                // 0x18C
-};
-// The voice cBankMonitor_BANKMONITOR_GetHandle hands back (only its volume is set here).
-struct sCrowdVoice {
-    char pad0[0x64];
-    int vol;                 // 0x64
-};
-
-/**
- * Updates a crowd instance each frame: its averaged position and loudness, its ambient loops and its cheer voice.
- *
- * With no crowd objects it does nothing. The objects' positions are averaged, each weighted by its loudness against the
- * loudest so far, and every quieter object adds a quarter of its loudness; with two or more ambient loops
- * (mNumCrowdAmbience) the same is done per loop. With one loop, that loop follows the overall average at the overall
- * loudness; otherwise each used loop follows its own. A loop whose voice is gone is restarted (bank mCrowdBank, its
- * sampleID, the vol control mpVolControl, viewport mViewPort, callback cCrowdSys_LoopPitchCallback); a live one just
- * gets the volume.
- * When a cheer is wanted (mCheerState), the crowd system's GetTrickPowerLevel (virtual slot 2, cSSXAudio's) gives the
- * anticipation intensity 0..2 or 3 (none); 1 and 2 are kept in mCurrentCheer, and state 1 with an intensity starts a
- * random ANTICIPATE sample of it (cMidiSys_OpenMidiOpts / cMidiSys_PlayMidi) at the averaged position, moving to state 2. A cheer
- * voice that has ended is stopped (cCrowdInstance_StopCheer) and mCurrentCheer cleared; a live one gets the loudness. The loudness
- * and position are stored in mLoudness and mCrowdPos. cCrowdSys_Update calls it for every instance.
- */
-void cCrowdInstance_Update(sCrowd4E88* self)
+// A crowd is one sound where its objects are, not one for each: it plays at the mean of their places, the louder the
+// nearer to it, at the loudest one's volume and a quarter of every other's. So do its up to three kinds of ambience
+// when it has more than one. A cheer plays on top, and while a rider builds up a trick, the crowd's anticipation.
+void cCrowdInstance::Update()
 {
-    if (self->count == 0) {
+    if (mNumCrowdObjects == 0) {
         return;
     }
-    int k = 0;
-    int bonus = 0;
-    sCrowdVec mean;
-    mean[0] = 0;
-    mean[1] = 0;
-    mean[2] = 0;
-    mean[3] = 0;
-    sCrowdVec chanPos[3];
-    int chanDist[3];
-    int chanSum[3];
+    int slot = 0;
+    int others = 0;
+    t4Vector mean;
+    At(mean, 0) = 0;
+    At(mean, 1) = 0;
+    At(mean, 2) = 0;
+    At(mean, 3) = 0;
+    t4Vector ambienceMean[3];
+    int ambienceLoudest[3];
+    int ambienceOthers[3];
     int i;
     for (i = 0; i < 3; i++) {
-        chanPos[i][0] = 0;
-        chanPos[i][1] = 0;
-        chanPos[i][2] = 0;
-        chanPos[i][3] = 0;
-        chanDist[i] = 0;
-        chanSum[i] = 0;
+        At(ambienceMean[i], 0) = 0;
+        At(ambienceMean[i], 1) = 0;
+        At(ambienceMean[i], 2) = 0;
+        At(ambienceMean[i], 3) = 0;
+        ambienceLoudest[i] = 0;
+        ambienceOthers[i] = 0;
     }
-    sCrowdSlot4E88* pCurrCrowdObjectInfo;
-    sCrowdGrp4E88* pCurrAmbientInfo;
+    tCrowdObjectInfo* object;
+    tCrowdAmbientInfo* ambience;
     do {
-        pCurrCrowdObjectInfo = &self->slots[k];
-        pCurrAmbientInfo = pCurrCrowdObjectInfo->grp;
-        k++;
-        if (pCurrCrowdObjectInfo->pCrowdObjectPos != 0) {
+        object = &mCrowdObjectsInfo[slot];
+        ambience = object->pInfo;
+        slot++;
+        if (object->pCrowdObjectPos != 0) {
             break;
         }
-    } while (k < 15);
-    mean = *pCurrCrowdObjectInfo->pCrowdObjectPos;
-    int best = pCurrCrowdObjectInfo->loudness;
-    chanPos[pCurrAmbientInfo->idx] = mean;
-    chanDist[pCurrAmbientInfo->idx] = pCurrCrowdObjectInfo->loudness;
-    for (i = 1; i < self->count; i++) {
+    } while (slot < 15);
+    mean = *object->pCrowdObjectPos;
+    int loudness = object->loudness;
+    ambienceMean[ambience->index] = mean;
+    ambienceLoudest[ambience->index] = object->loudness;
+    for (i = 1; i < mNumCrowdObjects; i++) {
         do {
-            pCurrCrowdObjectInfo = &self->slots[k];
-            pCurrAmbientInfo = pCurrCrowdObjectInfo->grp;
-            k++;
-            if (pCurrCrowdObjectInfo->pCrowdObjectPos != 0) {
+            object = &mCrowdObjectsInfo[slot];
+            ambience = object->pInfo;
+            slot++;
+            if (object->pCrowdObjectPos != 0) {
                 break;
             }
-        } while (k < 15);
-        float w = (float)pCurrCrowdObjectInfo->loudness / (float)(best + pCurrCrowdObjectInfo->loudness);
-        mean[0] += ((*pCurrCrowdObjectInfo->pCrowdObjectPos)[0] - mean[0]) * w;
-        mean[1] += ((*pCurrCrowdObjectInfo->pCrowdObjectPos)[1] - mean[1]) * w;
-        mean[2] += ((*pCurrCrowdObjectInfo->pCrowdObjectPos)[2] - mean[2]) * w;
-        if (best < pCurrCrowdObjectInfo->loudness) {
-            bonus += best >> 2;
-            best = pCurrCrowdObjectInfo->loudness;
+        } while (slot < 15);
+        float weight = (float)object->loudness / (float)(loudness + object->loudness);
+        At(mean, 0) += (object->pCrowdObjectPos->x - At(mean, 0)) * weight;
+        At(mean, 1) += (object->pCrowdObjectPos->y - At(mean, 1)) * weight;
+        At(mean, 2) += (object->pCrowdObjectPos->z - At(mean, 2)) * weight;
+        if (loudness < object->loudness) {
+            others += loudness >> 2;
+            loudness = object->loudness;
         } else {
-            bonus += pCurrCrowdObjectInfo->loudness >> 2;
+            others += object->loudness >> 2;
         }
-        if (self->mode >= 2) {
-            w = (float)pCurrCrowdObjectInfo->loudness /
-                (float)(chanDist[pCurrAmbientInfo->idx] + pCurrCrowdObjectInfo->loudness);
-            chanPos[pCurrAmbientInfo->idx][0] += ((*pCurrCrowdObjectInfo->pCrowdObjectPos)[0] - chanPos[pCurrAmbientInfo->idx][0]) * w;
-            chanPos[pCurrAmbientInfo->idx][1] += ((*pCurrCrowdObjectInfo->pCrowdObjectPos)[1] - chanPos[pCurrAmbientInfo->idx][1]) * w;
-            chanPos[pCurrAmbientInfo->idx][2] += ((*pCurrCrowdObjectInfo->pCrowdObjectPos)[2] - chanPos[pCurrAmbientInfo->idx][2]) * w;
-            if (chanDist[pCurrAmbientInfo->idx] < pCurrCrowdObjectInfo->loudness) {
-                chanSum[pCurrAmbientInfo->idx] += chanDist[pCurrAmbientInfo->idx] >> 2;
-                chanDist[pCurrAmbientInfo->idx] = pCurrCrowdObjectInfo->loudness;
+        if (mNumCrowdAmbience >= 2) {
+            weight = (float)object->loudness / (float)(ambienceLoudest[ambience->index] + object->loudness);
+            At(ambienceMean[ambience->index], 0)
+                += (object->pCrowdObjectPos->x - At(ambienceMean[ambience->index], 0)) * weight;
+            At(ambienceMean[ambience->index], 1)
+                += (object->pCrowdObjectPos->y - At(ambienceMean[ambience->index], 1)) * weight;
+            At(ambienceMean[ambience->index], 2)
+                += (object->pCrowdObjectPos->z - At(ambienceMean[ambience->index], 2)) * weight;
+            if (ambienceLoudest[ambience->index] < object->loudness) {
+                ambienceOthers[ambience->index] += ambienceLoudest[ambience->index] >> 2;
+                ambienceLoudest[ambience->index] = object->loudness;
             } else {
-                chanSum[pCurrAmbientInfo->idx] += pCurrCrowdObjectInfo->loudness >> 2;
+                ambienceOthers[ambience->index] += object->loudness >> 2;
             }
         }
     }
-    best += bonus;
-    if (self->mode == 1) {
-        if (pCurrAmbientInfo->handle >= 0) {
-            sCrowdVec* pos = &pCurrAmbientInfo->vec;
-            pCurrAmbientInfo->vec = mean;
-            sCrowdVoice* voiceInst
-                    = (sCrowdVoice*)gpCrowdSys->BANKMONITOR_GetHandle(
-                    pCurrAmbientInfo->handle, 1);
-            if (voiceInst == 0) {
-                crowdBegin(gpCrowdSys, self->mCrowdBank, pCurrAmbientInfo->key, 1);
-                {
-                    cBankManager& bankMgr = *gpCrowdSys;
-                    bankMgr.mPosition[bankMgr.mInst] = (const t4Vector*)pos;
-                }
-                {
-                    cBankManager& bankMgr = *gpCrowdSys;
-                    cBankMonitor& ss = bankMgr;
-                    ss.mBaseVol[bankMgr.mInst] = best;
-                    ss.mCurrent[bankMgr.mInst].vol = SND_MAX(0, SND_MIN(ss.mBaseVol[ss.mInst], 0x7F));
-                }
-                {
-                    cBankManager& bankMgr = *gpCrowdSys;
-                    bankMgr.mVolControl[bankMgr.mInst] = self->mpVolControl;
-                }
-                {
-                    cBankManager& bankMgr = *gpCrowdSys;
-                    bankMgr.mExternalVol[bankMgr.mInst] = 1;
-                }
-                ::OPTS_Callback(*gpCrowdSys, &cCrowdSys::LoopPitchCallback);
-                {
-                    cBankManager& bankMgr = *gpCrowdSys;
-                    bankMgr.mPtr[bankMgr.mInst] = self;
-                }
-                {
-                    cBankManager& bankMgr = *gpCrowdSys;
-                    bankMgr.mCloseOnEnd[bankMgr.mInst] = 0;
-                }
-                {
-                    cBankManager& bankMgr = *gpCrowdSys;
-                    bankMgr.mViewport[bankMgr.mInst] = self->mViewPort;
-                }
-                pCurrAmbientInfo->handle = ((cBankSys*)gpCrowdSys)->SFX_End();
+    loudness += others;
+    if (mNumCrowdAmbience == 1) {
+        if (ambience->handle >= 0) {
+            ambience->averagePos = mean;
+            cBankMonitorInstance* sound = gpCrowdSys->BANKMONITOR_GetHandle(ambience->handle, MONITOR_BANK);
+            if (sound == 0) {
+                gpCrowdSys->SFX_Begin(mCrowdBank, ambience->sampleID);
+                gpCrowdSys->OPTS_Position(&ambience->averagePos);
+                gpCrowdSys->OPTS_Vol(loudness);
+                gpCrowdSys->OPTS_VolControl(mpVolControl);
+                gpCrowdSys->OPTS_ExternalVol(true);
+                gpCrowdSys->OPTS_Callback(&cCrowdSys::LoopPitchCallback);
+                gpCrowdSys->OPTS_Ptr(this);
+                gpCrowdSys->OPTS_CloseOnEnd(false);
+                gpCrowdSys->OPTS_Viewport(mViewPort);
+                ambience->handle = gpCrowdSys->SFX_End();
             } else {
-                voiceInst->vol = best;
+                sound->mBaseVol = loudness;
             }
         }
     } else {
         for (i = 0; i < 3; i++) {
-            pCurrAmbientInfo = &self->groups[i];
-            if (pCurrAmbientInfo->cnt != 0 && pCurrAmbientInfo->handle >= 0) {
-                sCrowdVec* pos = &pCurrAmbientInfo->vec;
-                pCurrAmbientInfo->vec = chanPos[pCurrAmbientInfo->idx];
-                sCrowdVoice* voiceInst
-                        = (sCrowdVoice*)gpCrowdSys->BANKMONITOR_GetHandle(
-                        pCurrAmbientInfo->handle, 1);
-                if (voiceInst == 0) {
-                    crowdBegin(gpCrowdSys, self->mCrowdBank, pCurrAmbientInfo->key, 1);
-                    {
-                        cBankManager& bankMgr = *gpCrowdSys;
-                        bankMgr.mPosition[bankMgr.mInst] = (const t4Vector*)pos;
-                    }
-                    {
-                        cBankManager& bankMgr = *gpCrowdSys;
-                        cBankMonitor& ss = bankMgr;
-                        ss.mBaseVol[bankMgr.mInst] = chanDist[pCurrAmbientInfo->idx]
-                                + chanSum[pCurrAmbientInfo->idx];
-                        ss.mCurrent[bankMgr.mInst].vol = SND_MAX(0, SND_MIN(ss.mBaseVol[ss.mInst],
-                                0x7F));
-                    }
-                    {
-                        cBankManager& bankMgr = *gpCrowdSys;
-                        bankMgr.mVolControl[bankMgr.mInst] = self->mpVolControl;
-                    }
-                    {
-                        cBankManager& bankMgr = *gpCrowdSys;
-                        bankMgr.mExternalVol[bankMgr.mInst] = 1;
-                    }
-                    {
-                        cBankManager& bankMgr = *gpCrowdSys;
-                        bankMgr.mViewport[bankMgr.mInst] = self->mViewPort;
-                    }
-                    ::OPTS_Callback(*gpCrowdSys, &cCrowdSys::LoopPitchCallback);
-                    {
-                        cBankManager& bankMgr = *gpCrowdSys;
-                        bankMgr.mPtr[bankMgr.mInst] = self;
-                    }
-                    {
-                        cBankManager& bankMgr = *gpCrowdSys;
-                        bankMgr.mCloseOnEnd[bankMgr.mInst] = 0;
-                    }
-                    pCurrAmbientInfo->handle = ((cBankSys*)gpCrowdSys)->SFX_End();
+            ambience = &mCrowdAmbientInfo[i];
+            if (ambience->numObjects != 0 && ambience->handle >= 0) {
+                ambience->averagePos = ambienceMean[ambience->index];
+                cBankMonitorInstance* sound = gpCrowdSys->BANKMONITOR_GetHandle(ambience->handle, MONITOR_BANK);
+                if (sound == 0) {
+                    gpCrowdSys->SFX_Begin(mCrowdBank, ambience->sampleID);
+                    gpCrowdSys->OPTS_Position(&ambience->averagePos);
+                    gpCrowdSys->OPTS_Vol(ambienceLoudest[ambience->index] + ambienceOthers[ambience->index]);
+                    gpCrowdSys->OPTS_VolControl(mpVolControl);
+                    gpCrowdSys->OPTS_ExternalVol(true);
+                    gpCrowdSys->OPTS_Viewport(mViewPort);
+                    gpCrowdSys->OPTS_Callback(&cCrowdSys::LoopPitchCallback);
+                    gpCrowdSys->OPTS_Ptr(this);
+                    gpCrowdSys->OPTS_CloseOnEnd(false);
+                    ambience->handle = gpCrowdSys->SFX_End();
                 } else {
-                    voiceInst->vol = chanDist[pCurrAmbientInfo->idx] + chanSum[pCurrAmbientInfo->idx];
+                    sound->mBaseVol = ambienceLoudest[ambience->index] + ambienceOthers[ambience->index];
                 }
             }
         }
     }
-    int outA = 0x1000;
-    int outB = 0x1000;
-    if (self->state != 0) {
-        cCrowdSys* sys = gpCrowdSys;
-        int anticipateLevel = sys->GetTrickPowerLevel(self->mViewPort, &outA, &outB);
-        if (anticipateLevel == 1 || anticipateLevel == 2) {
-            self->mCurrentCheer = anticipateLevel;
+    int pitchScale = 0x1000;
+    int volumeScale = 0x1000;
+    if (mCheerState != kCheer_None) {
+        int intensity = gpCrowdSys->GetTrickPowerLevel(mViewPort, &pitchScale, &volumeScale);
+        if (intensity == 1 || intensity == 2) {
+            mCurrentCheer = intensity;
         }
-        if (self->state == 1 && anticipateLevel != 3) {
-            ((cCrowdInstance*)self)->StopCheer();
-            int cheerSample = tCrowdEventData_GetRandomSample(
-                    (sSndRandList*)&gpCrowdSys->mCrowdData[anticipateLevel].mAnticipate);
-            if (cheerSample != 0) {
-                gpCrowdSys->OpenMidiOpts(self->mCrowdBank, cheerSample);
-                {
-                    cBankManager& bankMgr = *gpCrowdSys;
-                    bankMgr.mPosition[bankMgr.mInst] = (const t4Vector*)&self->vec10;
-                }
-                {
-                    cBankManager& bankMgr = *gpCrowdSys;
-                    cBankMonitor& ss = bankMgr;
-                    ss.mBaseVol[bankMgr.mInst] = best * outB >> 12;
-                    ss.mCurrent[bankMgr.mInst].vol = SND_MAX(0, SND_MIN(ss.mBaseVol[ss.mInst], 0x7F));
-                }
-                {
-                    cBankManager& bankMgr = *gpCrowdSys;
-                    bankMgr.mVolControl[bankMgr.mInst] = self->mpVolControl;
-                }
-                {
-                    cBankManager& bankMgr = *gpCrowdSys;
-                    bankMgr.mExternalVol[bankMgr.mInst] = 1;
-                }
-                {
-                    cBankManager& bankMgr = *gpCrowdSys;
-                    bankMgr.mViewport[bankMgr.mInst] = self->mViewPort;
-                }
-                self->handle = gpCrowdSys->PlayMidi();
-                if (self->handle >= 0) {
-                    self->state = 2;
+        if (mCheerState == kCheer_Requested && intensity != keCrowdIntensity_Num) {
+            StopCheer();
+            void* sample = gpCrowdSys->mCrowdData[intensity].mAnticipate.GetRandomSample();
+            if (sample != 0) {
+                gpCrowdSys->MIDI_Begin(mCrowdBank, sample);
+                gpCrowdSys->OPTS_Position(&mCrowdPos);
+                gpCrowdSys->OPTS_Vol(loudness * volumeScale >> 12);
+                gpCrowdSys->OPTS_VolControl(mpVolControl);
+                gpCrowdSys->OPTS_ExternalVol(true);
+                gpCrowdSys->OPTS_Viewport(mViewPort);
+                mCheerHandle = gpCrowdSys->MIDI_End();
+                if (mCheerHandle >= 0) {
+                    mCheerState = kCheer_Playing;
                 }
             }
         }
     }
-    if (self->handle >= 0) {
-        sCrowdVoice* voiceInst
-                = (sCrowdVoice*)gpCrowdSys->BANKMONITOR_GetHandle(
-                self->handle, 2);
-        if (voiceInst == 0) {
-            ((cCrowdInstance*)self)->StopCheer();
-            self->mCurrentCheer = 0;
+    if (mCheerHandle >= 0) {
+        cBankMonitorInstance* sound = gpCrowdSys->BANKMONITOR_GetHandle(mCheerHandle, MONITOR_MIDI);
+        if (sound == 0) {
+            StopCheer();
+            mCurrentCheer = 0;
         } else {
-            int cheerVolume = best;
-            if (self->state == 2) {
-                ((cBankMonitorInstance*)voiceInst)->PitchUpdate(outA);
-                cheerVolume = best * outB >> 12;
+            int cheerVolume = loudness;
+            if (mCheerState == kCheer_Playing) {
+                sound->PitchUpdate(pitchScale);
+                cheerVolume = loudness * volumeScale >> 12;
             }
-            voiceInst->vol = cheerVolume;
+            sound->mBaseVol = cheerVolume;
         }
     }
-    self->vol = best;
-    self->vec10 = mean;
+    mLoudness = loudness;
+    mCrowdPos = mean;
 }
 #endif
 
@@ -604,133 +362,60 @@ void cCrowdInstance::SetObjectLoudness(int i, int newValue)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/crowdsys", cCrowdInstance_AddObject);
 #ifdef SKIP_ASM
-#define SND_5D08_MIN(a, b) ((a) < (b) ? (a) : (b))
-#define SND_5D08_MAX(a, b) ((a) > (b) ? (a) : (b))
-
-/**
- * Adds a crowd object to a crowd instance and starts or joins the ambient loop of its sample; returns its slot.
- *
- * Fails (-1) with 15 objects already or no position target in the current play-option level @p objectOpts. The object takes a
- * free slot with the level's position pointer and volume (as its loudness). It joins the ambient loop playing the same
- * sample (@p key); the first object also sets the instance's viewport, vol control and averaged position. Without a
- * matching loop it takes a free one (mNumCrowdAmbience grows), places it at the object and starts the sample from the
- * instance's bank mCrowdBank at the loop's position, with the object's loudness, the vol control, external volume, the
- * viewport and the callback cCrowdSys_LoopPitchCallback, keeping the handle. cCrowdSys_AddObject calls it.
- *
- * @param objectOpts  the current play-option level (cBankManager + 0x1D8) that describes the object
- * @param key  the ambient sample (patch) of the object
- * @return the crowd object slot, or -1
- */
-int cCrowdInstance::AddObject(cBankMonitor* objectOpts, int key)
+// Adds an object to the crowd, as the sound options describe it, with the ambience it makes. The first object gives the
+// crowd its view and volume control; the first one of an ambience starts that loop.
+int cCrowdInstance::AddObject(cBankMonitor* opts, int ambientPatch)
 {
-    int idx = -1;
-    int cnt = mNumCrowdObjects;
-    if (cnt >= 15 || objectOpts->mPosition[objectOpts->mInst] == 0) {
+    int handle = -1;
+    if (mNumCrowdObjects >= 15 || opts->OPTS_GetPos() == 0) {
         return -1;
     }
-    tCrowdObjectInfo* found = 0;
+    tCrowdObjectInfo* object = 0;
     int i;
     for (i = 0; i < 15; i++) {
-        if (found == 0 && ((t4Vector*)mCrowdObjectsInfo[i].pCrowdObjectPos) == 0) {
-            found = &mCrowdObjectsInfo[i];
-            idx = i;
+        if (object == 0 && mCrowdObjectsInfo[i].pCrowdObjectPos == 0) {
+            object = &mCrowdObjectsInfo[i];
+            handle = i;
         }
     }
     mNumCrowdObjects++;
-    found->pCrowdObjectPos = objectOpts->mPosition[objectOpts->mInst];
-    found->loudness = objectOpts->mBaseVol[objectOpts->mInst];
-    i = 0;
-    do {
-        if (mCrowdAmbientInfo[i].sampleID == key) {
+    object->pCrowdObjectPos = opts->OPTS_GetPos();
+    object->loudness = opts->OPTS_GetVol();
+    for (i = 0; i < 3; i++) {
+        if (mCrowdAmbientInfo[i].sampleID == ambientPatch) {
             mCrowdAmbientInfo[i].numObjects++;
-            found->pInfo = &mCrowdAmbientInfo[i];
+            object->pInfo = &mCrowdAmbientInfo[i];
             break;
         }
-        i++;
-    } while (i < 3);
-    if (mNumCrowdObjects == 1) {
-        mViewPort = objectOpts->mViewport[objectOpts->mInst];
-        mpVolControl = objectOpts->mVolControl[objectOpts->mInst];
-        mCrowdPos = *((t4Vector*)found->pCrowdObjectPos);
     }
-    if (found->pInfo == 0) {
-        int groupIndex = 0;
-        do {
-            if (mCrowdAmbientInfo[groupIndex].numObjects == 0) {
-                found->pInfo = &mCrowdAmbientInfo[groupIndex];
-                mCrowdAmbientInfo[groupIndex].sampleID = key;
-                mCrowdAmbientInfo[groupIndex].numObjects++;
+    if (mNumCrowdObjects == 1) {
+        mViewPort = opts->OPTS_GetViewport();
+        mpVolControl = opts->OPTS_GetVolControl();
+        mCrowdPos = *object->pCrowdObjectPos;
+    }
+    if (object->pInfo == 0) {
+        for (int free = 0; free < 3; free++) {
+            if (mCrowdAmbientInfo[free].numObjects == 0) {
+                object->pInfo = &mCrowdAmbientInfo[free];
+                mCrowdAmbientInfo[free].sampleID = ambientPatch;
+                mCrowdAmbientInfo[free].numObjects++;
                 mNumCrowdAmbience++;
                 break;
             }
-            groupIndex++;
-        } while (groupIndex < 3);
-        found->pInfo->averagePos = *((t4Vector*)found->pCrowdObjectPos);
-        cCrowdSys* sys = gpCrowdSys;
-        cBankManager& bankMgr = *sys;
-        int crowdBank = mCrowdBank;
-        cBankMonitor& playOpts = bankMgr;
-        bankMgr.mInst++;
-        playOpts.mCurrent[bankMgr.mInst] = bankMgr.mDefault;
-        bankMgr.mPosition[bankMgr.mInst] = 0;
-        playOpts.mPosStatic[bankMgr.mInst] = 0;
-        playOpts.mBaseVol[bankMgr.mInst] = playOpts.mCurrent[bankMgr.mInst].vol;
-        playOpts.mVolControl[bankMgr.mInst] = 0;
-        playOpts.mCallback[bankMgr.mInst] = 0;
-        playOpts.mPtr[bankMgr.mInst] = 0;
-        playOpts.mViewport[bankMgr.mInst] = 0;
-        playOpts.mVanish[bankMgr.mInst] = 0;
-        playOpts.mRadius[bankMgr.mInst] = 0;
-        playOpts.mDelay[bankMgr.mInst].mCount = 0;
-        playOpts.mDelay[bankMgr.mInst].mTime = 100;
-        playOpts.mDelay[bankMgr.mInst].mFeedback = 90;
-        playOpts.mDelay[bankMgr.mInst].mLevel = 50;
-        playOpts.mExternalVol[bankMgr.mInst] = 0;
-        playOpts.mTwoPlayerPan[bankMgr.mInst] = 0;
-        playOpts.mTwoPlayerSide[bankMgr.mInst] = 0;
-        playOpts.mMapToMaxVol[bankMgr.mInst] = 0x7F;
-        playOpts.mCloseOnEnd[bankMgr.mInst] = 1;
-        sys->mBank[sys->mInst] = crowdBank;
-        sys->mPatch[sys->mInst] = key;
-        {
-            cCrowdSys* crowdSys = gpCrowdSys;
-            crowdSys->mPosition[
-                    crowdSys->mInst] = &found->pInfo->averagePos;
-            cBankManager& curBankMgr = *crowdSys;
-            cBankMonitor& ss = curBankMgr;
-            ss.mBaseVol[curBankMgr.mInst] = found->loudness;
-            ss.mCurrent[curBankMgr.mInst].vol = SND_5D08_MAX(0, SND_5D08_MIN(ss.mBaseVol[ss.mInst],
-                    0x7F));
         }
-        {
-            cBankManager& curBankMgr = *gpCrowdSys;
-            curBankMgr.mVolControl[curBankMgr.mInst] = mpVolControl;
-        }
-        {
-            cBankManager& curBankMgr = *gpCrowdSys;
-            curBankMgr.mExternalVol[curBankMgr.mInst] = 1;
-        }
-        {
-            cBankManager& curBankMgr = *gpCrowdSys;
-            curBankMgr.mViewport[curBankMgr.mInst] = mViewPort;
-        }
-        {
-            cBankManager& curBankMgr = *gpCrowdSys;
-            tSndCallback k = &cCrowdSys::LoopPitchCallback;
-            cBankMonitor& callbackOpts = curBankMgr;
-            callbackOpts.mCallback[curBankMgr.mInst] = k;
-        }
-        {
-            cBankManager& curBankMgr = *gpCrowdSys;
-            curBankMgr.mPtr[curBankMgr.mInst] = this;
-        }
-        {
-            cBankManager& curBankMgr = *gpCrowdSys;
-            curBankMgr.mCloseOnEnd[curBankMgr.mInst] = 0;
-        }
-        found->pInfo->handle = ((cBankSys*)gpCrowdSys)->SFX_End();
+        object->pInfo->averagePos = *object->pCrowdObjectPos;
+        gpCrowdSys->SFX_Begin(mCrowdBank, ambientPatch);
+        gpCrowdSys->OPTS_Position(&object->pInfo->averagePos);
+        gpCrowdSys->OPTS_Vol(object->loudness);
+        gpCrowdSys->OPTS_VolControl(mpVolControl);
+        gpCrowdSys->OPTS_ExternalVol(true);
+        gpCrowdSys->OPTS_Viewport(mViewPort);
+        gpCrowdSys->OPTS_Callback(&cCrowdSys::LoopPitchCallback);
+        gpCrowdSys->OPTS_Ptr(this);
+        gpCrowdSys->OPTS_CloseOnEnd(false);
+        object->pInfo->handle = gpCrowdSys->SFX_End();
     }
-    return idx;
+    return handle;
 }
 #endif
 
@@ -802,105 +487,54 @@ void cCrowdInstance::RemoveAllObjects(float fade)
 //100%
 INCLUDE_ASM("sound/crowdsys", cCrowdInstance_PlayTrickCheer);
 #ifdef SKIP_ASM
-#define S64_MIN(a, b) ((a) < (b) ? (a) : (b))
-#define S64_MAX(a, b) ((a) >= (b) ? (a) : (b))
-
-// cSndPlayOpts::OPTS_Vol as the crowd code inlines it: the level's base volume and its mCurrent volume, clamped to
-// 0..127.
-static inline void crowdOptsSetVol64A0(cBankMonitor* o, int i, int v)
-{
-    o->mBaseVol[i] = v;
-}
-static inline void crowdOptsUpdate64A0(cBankMonitor* o, int i)
-{
-    o->mCurrent[i].vol = S64_MAX(S64_MIN(o->mBaseVol[o->mInst], 0x7F), 0);
-}
-
-/**
- * Plays a TRICK cheer of a crowd instance at an intensity: a random sample of that intensity's TRICK list.
- *
- * Stops the current cheer (cCrowdInstance_StopCheer). With crowd objects present it records the intensity in
- * mAmbientCheerIntensity, sets the cheer time mCheerTimeLeft to mAttack + mDecay and, when the list has a sample, plays
- * it from bank mCrowdBank (cMidiSys_OpenMidiOpts / cMidiSys_PlayMidi) at the instance's averaged position, loudness mLoudness, vol
- * control mpVolControl, external volume and viewport mViewPort; the handle goes to mCheerHandle and mCurrentCheer
- * becomes intensity + 1. cCrowdSys_PlayTrickCheer calls it.
- *
- * @param idx  the crowd intensity (0..2)
- */
-void cCrowdInstance::PlayTrickCheer(int idx)
+void cCrowdInstance::PlayTrickCheer(int intensity)
 {
     StopCheer();
-    if (mNumCrowdObjects == 0) return;
-    tCrowdData* crowdData = &((&gpCrowdSys->mCrowdData[0]))[idx];
-    mAmbientCheerIntensity = idx;
-    mCheerTimeLeft = crowdData->mAttack + crowdData->mDecay;
-    int cheerSample = tCrowdEventData_GetRandomSample((sSndRandList*)crowdData);
-    if (cheerSample == 0) return;
-    gpCrowdSys->OpenMidiOpts(mCrowdBank, cheerSample);
-    cBankManager& posMgr = *gpCrowdSys;
-    posMgr.mPosition[posMgr.mInst] = &mCrowdPos;
-    cBankManager& volMgr = *gpCrowdSys;
-    crowdOptsSetVol64A0(&volMgr, volMgr.mInst, mLoudness);
-    crowdOptsUpdate64A0(&volMgr, volMgr.mInst);
-    cBankManager& ctlMgr = *gpCrowdSys;
-    ctlMgr.mVolControl[ctlMgr.mInst] = mpVolControl;
-    cBankManager& extMgr = *gpCrowdSys;
-    extMgr.mExternalVol[extMgr.mInst] = 1;
-    cBankManager& viewMgr = *gpCrowdSys;
-    viewMgr.mViewport[viewMgr.mInst] = mViewPort;
-    mCheerHandle = gpCrowdSys->PlayMidi();
-    mCurrentCheer = idx + 1;
+    if (mNumCrowdObjects == 0) {
+        return;
+    }
+    tCrowdData* data = gpCrowdSys->CROWD_GetData(intensity);
+    mAmbientCheerIntensity = intensity;
+    mCheerTimeLeft = data->mAttack + data->mDecay;
+    void* sample = data->mTrick.GetRandomSample();
+    if (sample == 0) {
+        return;
+    }
+    gpCrowdSys->MIDI_Begin(mCrowdBank, sample);
+    gpCrowdSys->OPTS_Position(&mCrowdPos);
+    gpCrowdSys->OPTS_Vol(mLoudness);
+    gpCrowdSys->OPTS_VolControl(mpVolControl);
+    gpCrowdSys->OPTS_ExternalVol(true);
+    gpCrowdSys->OPTS_Viewport(mViewPort);
+    mCheerHandle = gpCrowdSys->MIDI_End();
+    mCurrentCheer = intensity + 1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/crowdsys", cCrowdInstance_PlayFallCheer);
 #ifdef SKIP_ASM
-#define S66_MIN(a, b) ((a) < (b) ? (a) : (b))
-#define S66_MAX(a, b) ((a) >= (b) ? (a) : (b))
-
-// cSndPlayOpts::OPTS_Vol as the crowd code inlines it: the level's base volume and its mCurrent volume, clamped to
-// 0..127.
-static inline void crowdOptsSetVol6648(cBankMonitor* o, int i, int v)
-{
-    o->mBaseVol[i] = v;
-}
-static inline void crowdOptsUpdate6648(cBankMonitor* o, int i)
-{
-    o->mCurrent[i].vol = S66_MAX(S66_MIN(o->mBaseVol[o->mInst], 0x7F), 0);
-}
-
-/**
- * Plays a FALL cheer of a crowd instance at an intensity: a random sample of that intensity's FALL list.
- *
- * As cCrowdInstance_PlayTrickCheer with the FALL list (tCrowdData + 0x18); mCurrentCheer becomes ~intensity (negative). cCrowdSys_PlayFallCheer
- * calls it.
- *
- * @param idx  the crowd intensity (0..2)
- */
-void cCrowdInstance::PlayFallCheer(int idx)
+void cCrowdInstance::PlayFallCheer(int intensity)
 {
     StopCheer();
-    if (mNumCrowdObjects == 0) return;
-    tCrowdData* crowdData = &((&gpCrowdSys->mCrowdData[0]))[idx];
-    mAmbientCheerIntensity = idx;
-    mCheerTimeLeft = crowdData->mAttack + crowdData->mDecay;
-    int cheerSample = tCrowdEventData_GetRandomSample((sSndRandList*)&crowdData->mFall);
-    if (cheerSample == 0) return;
-    gpCrowdSys->OpenMidiOpts(mCrowdBank, cheerSample);
-    cBankManager& posMgr = *gpCrowdSys;
-    posMgr.mPosition[posMgr.mInst] = &mCrowdPos;
-    cBankManager& volMgr = *gpCrowdSys;
-    crowdOptsSetVol6648(&volMgr, volMgr.mInst, mLoudness);
-    crowdOptsUpdate6648(&volMgr, volMgr.mInst);
-    cBankManager& ctlMgr = *gpCrowdSys;
-    ctlMgr.mVolControl[ctlMgr.mInst] = mpVolControl;
-    cBankManager& extMgr = *gpCrowdSys;
-    extMgr.mExternalVol[extMgr.mInst] = 1;
-    cBankManager& viewMgr = *gpCrowdSys;
-    viewMgr.mViewport[viewMgr.mInst] = mViewPort;
-    mCheerHandle = gpCrowdSys->PlayMidi();
-    mCurrentCheer = ~idx;
+    if (mNumCrowdObjects == 0) {
+        return;
+    }
+    tCrowdData* data = gpCrowdSys->CROWD_GetData(intensity);
+    mAmbientCheerIntensity = intensity;
+    mCheerTimeLeft = data->mAttack + data->mDecay;
+    void* sample = data->mFall.GetRandomSample();
+    if (sample == 0) {
+        return;
+    }
+    gpCrowdSys->MIDI_Begin(mCrowdBank, sample);
+    gpCrowdSys->OPTS_Position(&mCrowdPos);
+    gpCrowdSys->OPTS_Vol(mLoudness);
+    gpCrowdSys->OPTS_VolControl(mpVolControl);
+    gpCrowdSys->OPTS_ExternalVol(true);
+    gpCrowdSys->OPTS_Viewport(mViewPort);
+    mCheerHandle = gpCrowdSys->MIDI_End();
+    mCurrentCheer = ~intensity;
 }
 #endif
 
@@ -1042,13 +676,10 @@ cCrowdSys::~cCrowdSys()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/crowdsys", cCrowdSys_Update);
 #ifdef SKIP_ASM
-/**
- * Updates every crowd instance (cCrowdInstance_Update); the audio update cController_Update calls it each frame.
- */
 void cCrowdSys::Update()
 {
     for (int i = 0; i < mNumInstances; i++) {
-        cCrowdInstance_Update((sCrowd4E88*)(&mpCrowdInstances[i]));
+        mpCrowdInstances[i].Update();
     }
 }
 #endif
@@ -1329,67 +960,28 @@ void cCrowdSys::CancelAnticipation(int i)
 //100%
 INCLUDE_ASM("sound/crowdsys", cCrowdSys_OpenObjectOpts);
 #ifdef SKIP_ASM
-/**
- * Opens a play-option level for a crowd object: pushes a level of the bank manager's options with the defaults.
- *
- * Copies the default channel, clears the position, volume, callback and other options, sets the delay to {100, 0, 90,
- * 50}, mMapToMaxVol to 0x7F and mCloseOnEnd to 1 (the push of cBankSys's SFX_Begin, without a bank and patch). The
- * world trigger update cWorldTriggerInstance_Update fills it and adds the object with cCrowdSys_AddObject, which pops it.
- *
- */
+// The options that follow describe the crowd object that AddObject adds.
 void cCrowdSys::OpenObjectOpts()
 {
-    cBankManager* bankMgr = this;
-    cBankMonitor& playOpts = *bankMgr;
-    bankMgr->mInst++;
-    playOpts.mCurrent[bankMgr->mInst] = playOpts.mDefault;
-    bankMgr->mPosition[bankMgr->mInst] = 0;
-    playOpts.mPosStatic[bankMgr->mInst] = 0;
-    playOpts.mBaseVol[bankMgr->mInst] = playOpts.mCurrent[bankMgr->mInst].vol;
-    playOpts.mVolControl[bankMgr->mInst] = 0;
-    playOpts.mCallback[bankMgr->mInst] = 0;
-    playOpts.mPtr[bankMgr->mInst] = 0;
-    playOpts.mViewport[bankMgr->mInst] = 0;
-    playOpts.mVanish[bankMgr->mInst] = 0;
-    playOpts.mRadius[bankMgr->mInst] = 0;
-    playOpts.mDelay[bankMgr->mInst].mCount = 0;
-    playOpts.mDelay[bankMgr->mInst].mTime = 100;
-    playOpts.mDelay[bankMgr->mInst].mFeedback = 90;
-    playOpts.mDelay[bankMgr->mInst].mLevel = 50;
-    playOpts.mExternalVol[bankMgr->mInst] = 0;
-    playOpts.mTwoPlayerPan[bankMgr->mInst] = 0;
-    playOpts.mTwoPlayerSide[bankMgr->mInst] = 0;
-    playOpts.mMapToMaxVol[bankMgr->mInst] = 0x7F;
-    playOpts.mCloseOnEnd[bankMgr->mInst] = 1;
+    OPTS_Open();
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/crowdsys", cCrowdSys_AddObject);
 #ifdef SKIP_ASM
-/**
- * Adds a crowd object from the current play-option level to the crowd instance of that level's viewport.
- *
- * Calls cCrowdInstance_AddObject on instance mViewport[cur] with the options and @p ambientPatch, then pops the level. Returns the handle
- * (slot << 8 | viewport) or -1 (no instances, or no free slot). The world trigger update cWorldTriggerInstance_Update keeps it.
- *
- * @param ambientPatch  the ambient sample (patch) of the object
- * @return the crowd object handle, or -1
- */
+// Returns a handle for the object (its slot, and its view in the low byte), or -1 when there is no crowd or no room.
 int cCrowdSys::AddObject(int ambientPatch)
 {
-    cCrowdInstance* crowdInstance = mpCrowdInstances;
-    if (crowdInstance == 0) {
+    if (mpCrowdInstances == 0) {
         return -1;
     }
-    cBankMonitor& bankMonitor = *static_cast<cBankManager*>(this);
-    int packedId = crowdInstance[bankMonitor.mViewport[bankMonitor.mInst]].AddObject(&bankMonitor, ambientPatch);
-    if (packedId >= 0) {
-        cBankMonitor& monitor = *static_cast<cBankManager*>(this);
-        packedId = (packedId << 8) | monitor.mViewport[monitor.mInst];
+    int handle = mpCrowdInstances[OPTS_GetViewport()].AddObject(this, ambientPatch);
+    if (handle >= 0) {
+        handle = (handle << 8) | OPTS_GetViewport();
     }
-    mInst--;
-    return packedId;
+    OPTS_Close();
+    return handle;
 }
 #endif
 
@@ -1411,7 +1003,7 @@ void cCrowdSys::RemoveAllObjects()
         mpCrowdInstances[i].RemoveAllObjects(0.0f);
     }
     cBankManager* bankManager = this;
-    bankManager->BANKMONITOR_DestroyAll1(&cCrowdSys::LoopPitchCallback);
+    bankManager->BANKMONITOR_DestroyAll(&cCrowdSys::LoopPitchCallback);
 }
 #endif
 

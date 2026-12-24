@@ -56,8 +56,8 @@ struct cBankSys : virtual cBankManager {
     void SFX_Bank(int bank) __asm__("cBankSys_SFX_Bank");
     void SFX_Patch(int patch) __asm__("cBankSys_SFX_Patch");
     void SFX_Begin() __asm__("cBankSys_SFX_Begin");
-    void SFX_Begin1(int bank) __asm__("cBankSys_SFX_Begin1");
-    void SFX_Begin2(int bank, int patch) __asm__("cBankSys_SFX_Begin2");
+    void SFX_Begin(int bank) __asm__("cBankSys_SFX_Begin1");
+    void SFX_Begin(int bank, int patch) __asm__("cBankSys_SFX_Begin2");
     void SFX_Play2DVol(int bank, int patch, int volume) __asm__("cBankSys_SFX_Play2DVol");
     int Play2DCallback(cMonitorInstance* req) __asm__("cBankSys_Play2DCallback");
     int Play2DCallbackWithPitchMult(cMonitorInstance* req) __asm__("cBankSys_Play2DCallbackWithPitchMult");
@@ -78,5 +78,35 @@ RETAIL_VTABLE_ALIAS("_vt$8cBankSys$12cBankMonitor", "cBankMonitor_vtbl")
 
 // The bank SFX system: cBankSys_cBankSys stores itself here (the cBankSys base of the one cSSXAudio). EA name unknown.
 extern cBankSys* gBankSys;          // [O] On Tour gBankSys; [R] cBankSys_cBankSys stores self, the dtor clears it
+
+inline void cBankSys::SFX_Bank(int bank) { mBank[mInst] = bank; }
+inline void cBankSys::SFX_Patch(int patch) { mPatch[mInst] = patch; }
+inline void cBankSys::SFX_Begin() { OPTS_Open(); }
+
+inline void cBankSys::SFX_Begin(int bank)
+{
+    OPTS_Open();
+    SFX_Bank(bank);
+}
+
+inline void cBankSys::SFX_Begin(int bank, int patch)
+{
+    OPTS_Open();
+    SFX_Bank(bank);
+    SFX_Patch(patch);
+}
+
+inline int cBankSys::SFX_Play2D(int bank, int patch)
+{
+    SFX_Begin(bank, patch);
+    return SFX_End();
+}
+
+inline void cBankSys::SFX_Play2DVol(int bank, int patch, int volume)
+{
+    SFX_Begin(bank, patch);
+    OPTS_Vol(volume);
+    SFX_End();
+}
 
 #endif /* SOUND_BANKSYS_H */

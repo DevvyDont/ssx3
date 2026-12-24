@@ -30,8 +30,6 @@
 #include "sound/midisys.h"   // the base
 #include "bx/memory.h"
 
-struct sCrowd4E88;
-struct sSndRandList;
 
 // One crowd sample list (0x18; our name): up to 5 loaded sample banks (kCROWDSYS_MAXVARIATIONS_PER_CATEGORY), one
 // picked at random. Methods: ctor tCrowdEventData::tCrowdEventData, dtor tCrowdEventData::~tCrowdEventData, Add tCrowdEventData_LoadSample (FILE_loadz the file),
@@ -43,6 +41,7 @@ struct tCrowdEventData {
 
     // Methods bound to their retail symbols by asm labels.
     bool LoadSample(const char* name, int flags) __asm__("tCrowdEventData_LoadSample");
+    void* GetRandomSample() __asm__("tCrowdEventData_GetRandomSample");
     void FreeSamples() __asm__("tCrowdEventData_FreeSamples");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
@@ -91,11 +90,15 @@ struct tCrowdAmbientInfo {
 struct cBankMonitor;
 struct cBankMonitorInstance;
 
+// How keen the crowd is: 0, 1 or 2; EA's name for none (its assert has it).
+enum { keCrowdIntensity_Num = 3 };
+// cCrowdInstance::mCheerState (names ours): the anticipation of a trick, asked for and then playing.
+enum eCheerState { kCheer_None = 0, kCheer_Requested = 1, kCheer_Playing = 2 };
 
 struct cCrowdInstance {
     int mViewPort;                             // 0x000 [P] "mViewPort >= 0", "mViewPort == -1", "mViewPort == pOpts->OPTS_GetViewport()"; [R] ctor -1; [U] OPTS_Viewport of its sounds (cCrowdInstance_PlayTrickCheer)
     char unk_004[0xC];                         // 0x004 no access (t4Vector alignment)
-    t4Vector mCrowdPos;                 // 0x010 (name ours) [R] ctor zeroes; [U] cCrowdInstance_Update / cCrowdInstance_AddObject (sq):
+    t4Vector mCrowdPos;                 // 0x010 (name ours) [R] ctor zeroes; [U] Update / AddObject (sq):
                                         //        the crowd's averaged position; cCrowdInstance_PlayTrickCheer passes &mCrowdPos as the
                                         //        cheer's OPTS_Position
     tCrowdObjectInfo mCrowdObjectsInfo[15];    // 0x020 [P] "crowdObjectHandle < kCROWDSYS_MAXCROWDOBJECTS_PER_VIEWPORT" (15: preview slti 15); [R] ctor zeroes
@@ -125,15 +128,16 @@ struct cCrowdInstance {
                                         //        returns it
 
     // Methods bound to their retail symbols by asm labels.
-    int AddObject(cBankMonitor* objectOpts, int key) __asm__("cCrowdInstance_AddObject");
+    int AddObject(cBankMonitor* opts, int ambientPatch) __asm__("cCrowdInstance_AddObject");
     void RemoveObject(int idx, float fade) __asm__("cCrowdInstance_RemoveObject");
     void RemoveAllObjects(float fade) __asm__("cCrowdInstance_RemoveAllObjects");
     void SetObjectLoudness(int i, int newValue) __asm__("cCrowdInstance_SetObjectLoudness");
-    void PlayTrickCheer(int idx) __asm__("cCrowdInstance_PlayTrickCheer");
-    void PlayFallCheer(int idx) __asm__("cCrowdInstance_PlayFallCheer");
+    void PlayTrickCheer(int intensity) __asm__("cCrowdInstance_PlayTrickCheer");
+    void PlayFallCheer(int intensity) __asm__("cCrowdInstance_PlayFallCheer");
     void RequestAnticipation() __asm__("cCrowdInstance_RequestAnticipation");
     void CancelAnticipation() __asm__("cCrowdInstance_CancelAnticipation");
     void StopCheer() __asm__("cCrowdInstance_StopCheer");
+    void Update() __asm__("cCrowdInstance_Update");
     void UpdateLoopPitch(cBankMonitorInstance* obj, float dt) __asm__("cCrowdInstance_UpdateLoopPitch");
 
     // Constructor (defined in sound/crowdsys.cpp through the constructor's own view of the class) / destructor (g++
@@ -243,8 +247,8 @@ extern cCrowdSys* gpCrowdSys;       // [R] the cCrowdSys ctor cCrowdSys_cCrowdSy
 
 extern void* cCrowdSys_vtbl[];
 
-extern "C" int tCrowdEventData_GetRandomSample(sSndRandList* list);
-extern "C" void cCrowdInstance_Update(sCrowd4E88* self);
 int func_002A1BD0(void* self);
+
+inline tCrowdData* cCrowdSys::CROWD_GetData(int i) { return &mCrowdData[i]; }
 
 #endif /* SOUND_CROWDSYS_H */

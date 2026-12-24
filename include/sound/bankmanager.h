@@ -78,6 +78,9 @@ struct cBankInstance {
     char mBankFilename[64];     // 0x20 [O]; [R] ctor clears byte 0; [U] SyncLoad / OnEndAsyncLoad strcpy() the file
                                 //       name, IsBankLoaded compares it
 
+    int GetStatus() { return mBankStatus; }
+    int Handle() { return mBankHandle; }
+
     // Methods bound to their retail symbols by asm labels.
     void SharedUnload() __asm__("cBankInstance_SharedUnload");
     void* AllocMem(int size, int extra, int tag) __asm__("cBankInstance_AllocMem");
@@ -99,6 +102,7 @@ struct cBankInstance {
     cBankInstance();
     ~cBankInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void operator delete[](void* p) { cMemMan_free(p); }
 };
 
 struct cBankManager : cAsyncSys, cBankMonitor {
@@ -127,12 +131,12 @@ struct cBankManager : cAsyncSys, cBankMonitor {
     int BANK_Status(int bankId) __asm__("cBankManager_BANK_Status");
     bool BANK_Used(int bankId) __asm__("cBankManager_BANK_Used");
     bool BANK_Loading(int bankId) __asm__("cBankManager_BANK_Loading");
-    int BANK_InUse(int idx) __asm__("cBankManager_BANK_InUse");
+    int BANK_InUse(int bankId) __asm__("cBankManager_BANK_InUse");
     int BANK_Handle(int bankId) __asm__("cBankManager_BANK_Handle");
     void BANK_SyncLoad(int i, void* id, int mainMemFlag) __asm__("cBankManager_BANK_SyncLoad");
     void BANK_UnLoad(int i) __asm__("cBankManager_BANK_UnLoad");
     void BANK_AsyncLoad(int i, void* id, int mainMemFlag) __asm__("cBankManager_BANK_AsyncLoad");
-    void* BANK_AllocMem(int i, int mainMemSize, int soundMemSize, int memFlags) __asm__("cBankManager_BANK_AllocMem");
+    void BANK_AllocMem(int i, int mainMemSize, int soundMemSize, int memFlags) __asm__("cBankManager_BANK_AllocMem");
     void BANK_DeallocMem(int i) __asm__("cBankManager_BANK_DeallocMem");
     void BANK_ShareBank(int i, int j) __asm__("cBankManager_BANK_ShareBank");
     void BANK_UnshareBank(int i) __asm__("cBankManager_BANK_UnshareBank");
@@ -176,5 +180,30 @@ RETAIL_VTABLE_ALIAS("_vt$12cBankManager$12cBankMonitor", "cBankMonitor_vtbl")
 // The one bank manager (the cBankManager base of the one cSSXAudio): its constructor stores itself here, its
 // destructor clears it. [O] On Tour static gpBankManager.
 extern cBankManager* gpBankManager;
+
+inline int cBankManager::BANK_Status(int bankId) { return mBank[bankId].GetStatus(); }
+inline bool cBankManager::BANK_Used(int bankId) { return mBank[bankId].GetStatus() == USED; }
+inline bool cBankManager::BANK_Loading(int bankId) { return mBank[bankId].GetStatus() == LOADING; }
+
+
+// Whether the audio library still plays from the bank.
+inline int cBankManager::BANK_InUse(int bankId)
+{
+    int inUse = 0;
+    SNDSYS_entercritical();
+    if (BANK_Used(bankId)) {
+        inUse = SNDbankinuse(BANK_Handle(bankId)) == true;
+    }
+    SNDSYS_leavecritical();
+    return inUse;
+}
+
+inline int cBankManager::BANK_Handle(int bankId)
+{
+    if (BANK_Used(bankId)) {
+        return mBank[bankId].Handle();
+    }
+    return cBankInstance::kNoBankHandle;
+}
 
 #endif /* SOUND_BANKMANAGER_H */

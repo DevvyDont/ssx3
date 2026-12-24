@@ -30,6 +30,7 @@
 
 #include "layout.h"
 #include "vtable.h"
+#include "bx/memory.h"
 
 // Where a sound bank's data lives (cAsyncSys::mMemType's entries, cBankInstance::mAllocLocation). [O] On Tour's enum
 // eSoundMemLocation, names and values (ASYNCSYS_QueueLoad's memType; the preview asserts "mMemType.Peek() ==
@@ -45,6 +46,9 @@ enum eAsyncSysEndState {
     keAsyncSysEndState_Complete = 0, keAsyncSysEndState_Cancelled = 1, keAsyncSysEndState_Error = 2
 };
 
+// "CircFIFOBuff", by its symbol: g++ would emit a literal in a header's function into every unit.
+extern char str_CircFIFOBuff[];
+
 // cCircBuffer (On Tour class, 0x10): a FIFO of ints.
 struct cCircBuffer {
     int ArraySize; // 0x0 [O]; [R] cAsyncSys ctor stores 6 into each queue's, cSSXAudio ctor 200 into mPlayHistory's
@@ -52,13 +56,57 @@ struct cCircBuffer {
     int Head;      // 0x8 [O]; [U] the push index (QueueLoad writes Array[Head]); cAsyncSys ctor 0
     int Tail;      // 0xC [O]; [U] the pop / peek index (DoCancel, GetCurrOperationUserHandle read Array[Tail]); ctor 0
 
-    // [P] Peek (the preview's assert "mMemType.Peek() == ..."): the oldest entry, -1 when the queue is empty.
+    cCircBuffer(int size) : ArraySize(size), Head(0), Tail(0)
+    {
+        Array = (int*)operator_new(size * sizeof(int), str_CircFIFOBuff, 0, 0);
+    }
+    ~cCircBuffer()
+    {
+        if (Array != 0) {
+            cMemMan_free(Array);
+        }
+    }
+
+    int Empty() { return Head == Tail; }
+    int Full() { return (Head + 1) % ArraySize == Tail; }
+    int Used() { return (Head - Tail + ArraySize) % ArraySize; }
+
+    // A full buffer drops what is pushed; an empty one gives -1.
+    void Push(int value)
+    {
+        if (Full()) {
+            return;
+        }
+        Array[Head] = value;
+        if (++Head >= ArraySize) {
+            Head = 0;
+        }
+    }
+    int Pop()
+    {
+        if (Empty()) {
+            return -1;
+        }
+        int value = Array[Tail];
+        if (++Tail >= ArraySize) {
+            Tail = 0;
+        }
+        return value;
+    }
     int Peek()
     {
-        if (Head == Tail) {
+        if (Empty()) {
             return -1;
         }
         return Array[Tail];
+    }
+    // The entry `index` places behind the oldest.
+    int Peek(int index)
+    {
+        if (Empty() || index >= Used()) {
+            return -1;
+        }
+        return Array[(Tail + index) % ArraySize];
     }
 };
 
@@ -133,5 +181,10 @@ RETAIL_VTABLE_ALIAS("_vt$9cAsyncSys", "cAsyncSys_vtbl")
 
 extern char cAsyncSys_vtbl[];
 extern void* gpAsyncSys;
+
+inline int cAsyncSys::ASYNCSYS_Busy() { return mBusy; }
+inline int cAsyncSys::ASYNCSYS_GetCurrOperationUserHandle() { return mBusy ? mUserHandle.Peek() : -1; }
+inline void cAsyncSys::ASYNCSYS_CancelCurrent() { DoCancel(false); }
+inline void cAsyncSys::ASYNCSYS_CancelAll() { DoCancel(true); }
 
 #endif /* SOUND_ASYNCSYS_H */

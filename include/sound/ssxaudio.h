@@ -2,29 +2,13 @@
 #define SOUND_SSXAUDIO_H
 #pragma interface
 
-// cSSXAudio: the game's audio system (SFX, rider board/carve sounds, wind, crowd, music, speech/DJ, mixes and ducking).
-// One instance, gSSXAudio (D_004A3500), created by SSXAUDIO_Init: cMemMan_alloc(0x7780, "SSXAudioSystem", ...) +
-// cSSXAudio_cSSXAudio(mem, 1, 0x1C banks, 3 streams, audioMode). Size 0x7780 [R]. Retail vtable cSSXAudio_vtbl (0x004836B8).
-// EA's source path is unknown (the preview has no cSSXAudio assert); the methods live in sound/ssxAudio.cpp and
-// sound/soundsys.cpp (0x290B58..0x2A4B68).
+// cSSXAudio: everything one hears, on top of the sound systems it derives from: the riders' boards, the crowd and the
+// weather, the music, the DJ and the announcer, and how loud all of that is against each other. One instance,
+// gSSXAudio. Its functions stand in sound/ssxAudio.cpp, ssxSFX.cpp, ssxMusic.cpp and ssxSpeech.cpp; the volume and
+// pitch curves, the member names' evidence and the class's layout in docs/classes/ssxaudio.md.
 //
-// Hierarchy (retail; class names from the July 2003 preview's vtable/mangled names, see builds/x/v2/name_map_v2.tsv):
-//   cSSXAudio : cController
-//   cController : cCrowdSys (0x0), cMusicSys (0x118), cSpeechSys (0x5560)     (ctor cController_cController, dtor _$_11cController)
-//   cCrowdSys : cMidiSys : cBankSys : virtual cBankManager                    (ctors cCrowdSys_cCrowdSys / 0x2A8140 / 0x28FD00)
-//   cMusicSys, cSpeechSys : virtual cStreamSys : virtual cBankManager
-//   cBankManager : cAsyncSys (0x0), cBankMonitor (0x1D8), virtual cSoundSys; cBankMonitor : cMonitor : virtual cSoundSys
-// g++ 2.95 places the shared virtual bases at the end: cSoundSys 0x6C90, cBankManager 0x6C98, cStreamSys 0x7768, and
-// gives each class with virtual bases a pointer to them (*(this + 0x118) is the usual way to cBankManager: **(this +
-// 0x118) + 0x1D8 is the cBankMonitor).
-//
-// A real C++ class over cController (`#pragma interface`; equates after the class). Evidence tags:
-//   [R] retail constructors (cSSXAudio_cSSXAudio, the base ctors named above), the destructor _$_9cSSXAudio, tags;
-//   [P] the July 2003 preview's out-of-line accessors (retail keeps the same accessors at 0x2BAC30..0x2BADD0);
-//   [U] how retail code uses the field (asm of the 220 cSSXAudio methods);
-//   [O] SSX On Tour's DWARF (class cSSXAudio, 0x1D00): from mGruntCycle (0x582C) to mPlayIntroMovieWithDJ (0x6C88) retail
-//       has On Tour's member order, with retail-only radio/playlist fields after mLastWipeoutRecoverPercent and before
-//       mAudioMode. On Tour's bools are 1 byte, retail's are words. cMusicSys/cSpeechSys internals are left raw here.
+// cSSXAudio : cController : cCrowdSys (: cMidiSys : cBankSys), cMusicSys, cSpeechSys, which share one cStreamSys, one
+// cBankManager and one cSoundSys (virtual bases).
 
 #include "common.h"
 #include "layout.h"
@@ -46,64 +30,57 @@ struct cSoundSys;
 struct tInstanceRecord;
 struct tWorldPainterQuery; // worldpainter/worldpainterquery.h
 
-// AudioTable: a 5-point piecewise-linear curve (keys x, values y) for volumes and pitches. [O] On Tour struct
-// AudioTable (0x28, all_in_one_sound.cpp) with TABLE_Scale(AudioTable* table, float input) and TABLE_Scale(int
-// tableIndex, float input) over AudioTable gAudioTables[4]; [R] retail's pair has the same shapes: AudioTable_evaluate walks
-// x[0..4] and interpolates y (TABLE_Scale(AudioTable*, float)), AudioTable_evaluateByIndex(i, v) = AudioTable_evaluate(&gAudioTables[i], v)
-// (gAudioTables = 0x00445898); [U] the cSSXAudio *Program methods pass their curves (cSSXAudio_chatterVolumeCurve..cSSXAudio_wipeoutVolumeCurve) to it.
+// A curve of five points for a volume or a pitch, straight between them.
 struct AudioTable {
-    float x[5];                     // 0x00 [O]; [U] the keys, ascending
-    float y[5];                     // 0x14 [O]; [U] the value at each key
+    float x[5];  // the keys, ascending
+    float y[5];  // the value at each key
 
     // Methods bound to their retail symbols by asm labels.
     float evaluate(float x) __asm__("AudioTable_evaluate");
     static float evaluateByIndex(int i, float inputValue) __asm__("AudioTable_evaluateByIndex");
 };
 
+extern AudioTable gAudioTables[];
+
 CHECK_OFFSET(AudioTable, x, 0x00);
 CHECK_OFFSET(AudioTable, y, 0x14);
 CHECK_SIZE(AudioTable, 0x28);
 
-// On Tour's tAttachSoundStruct (0x30), a sound attached to a world instance mesh.
+// A sound attached to an object of the world.
 struct tAttachSoundStruct {
-    // mesh when the sound follows the instance's model instead of one mesh (name ours). [U] cSSXAudio_AttachSound
-    // takes the model's root transform for -1, cSSXAudio_UpdateAttachedSounds tests it the same way.
-    enum { kModelMesh = -1 };
-    int used;       // 0x00 [O] (On Tour bool); [U] == 1 tests (cSSXAudio_DetachSound)
-    tInstanceRecord* inst; // 0x04 [O]; [U] cSSXAudio_AttachSound stores it, cSSXAudio_UpdateAttachedSounds follows
-                           //      its m_pActiveNode
-    int mesh;       // 0x08 [O]
+    enum { kModelMesh = -1 };   // the object as a whole
+    int used;
+    tInstanceRecord* inst;
+    int mesh;       // which part of it moves the sound
     char unk_0C[0x4];
-    t4Vector pos;   // 0x10 [O]
-    int patch;      // 0x20 [O]
-    int handle;     // 0x24 [O]; [U] passed to cBankMonitor_BANKMONITOR_StopHandle (stop)
+    t4Vector pos;
+    int patch;
+    int handle;
     char unk_28[0x8];
 };
 
-// On Tour's tSoundVolume (0x10), one volume control.
+// One volume control: what it is set to, that times its scale, times its ducking, times its mix.
 struct tSoundVolume {
-    float setVolume;     // 0x0 [O]
-    float curVolume;     // 0x4 [O]; [U] DuckVolume reads it
-    float duckedVolume;  // 0x8 [O]; [U] = curVolume * mDuckLevel[j]
-    float appliedVolume; // 0xC [O]; [U] = duckedVolume * mMixLevel[j]
+    float setVolume;
+    float curVolume;
+    float duckedVolume;
+    float appliedVolume;
 };
 
-// On Tour's tAudioMix (0x28), one mix preset read by cSSXAudio_LoadMixes.
+// A mix: the controls' levels in percent, and the seconds it takes to get there.
 struct tAudioMix {
-    // A level that keeps the control where it is (name ours). [U] cSSXAudio_MixIntToFloat returns the control's current
-    // level for a negative value, and cSSXAudio_MixVolume fades only the controls whose level is not -1.
     enum { kKeepLevel = -1 };
 
-    int musicLevel;         // 0x00 [O]
-    int djLevel;            // 0x04 [O]
-    int paLevel;            // 0x08 [O]
-    int characterLevel;     // 0x0C [O]
-    int boardLevel;         // 0x10 [O]
-    int collisionLevel;     // 0x14 [O]
-    int ambientLevel;       // 0x18 [O]
-    int arcadeSFXLevel;     // 0x1C [O]
-    int arcadeSpeechLevel;  // 0x20 [O]
-    float time;             // 0x24 [O]
+    int musicLevel;
+    int djLevel;
+    int paLevel;
+    int characterLevel;
+    int boardLevel;
+    int collisionLevel;
+    int ambientLevel;
+    int arcadeSFXLevel;
+    int arcadeSpeechLevel;
+    float time;
 };
 
 CHECK_OFFSET(tAttachSoundStruct, pos, 0x10);
@@ -121,10 +98,7 @@ struct SNDPLAYOPTS;
 struct t4Vector;
 struct tWPInGameData;
 
-// A volume control (the index into cSSXAudio::mSoundVolume, mDuckLevel, mMixLevel). [O] On Tour's enum eVolumeControl,
-// names and values; [U] cSSXAudio_SetCurrVolume scales 1..10 by gMusicScaling, gDJSpchScaling, gPASpchScaling,
-// gCharSpchScaling, gSFXScaling, gBoardScaling, gCollisionScaling, gAmbientScaling, gArcadeSFXScaling and
-// gArcadeSpeechScaling, sets the library master volume for 0 and the per-character levels for 4.
+// The volume controls.
 enum eVolumeControl {
     keVolumeControl_All = -1, keVolumeControl_Master = 0, keVolumeControl_Music = 1, keVolumeControl_DJ = 2,
     keVolumeControl_PA = 3, keVolumeControl_Character = 4, keVolumeControl_SFX = 5, keVolumeControl_Board = 6,
@@ -132,56 +106,83 @@ enum eVolumeControl {
     keVolumeControl_ArcadeSpeech = 10, keVolumeControl_Num = 11
 };
 
-// What the audio system updates each frame (cSSXAudio::mAudioUpdateState). [O] On Tour's enum eUpdateState, names and
-// values; [U] cSSXAudio_FrontEndLoad sets 1, FrontEndPurge / InGameDeInit 0, StartEvent 6, and cSSXAudio_Update runs
-// the in-game updates only in 6.
+// Sets of volume controls, which is what cSSXAudio::DuckVolume takes (names ours, after the controls).
+enum eDuckControls {
+    kDuck_Music = 0x1, kDuck_SFX = 0x2, kDuck_Character = 0x4, kDuck_DJ = 0x8, kDuck_Ambient = 0x10, kDuck_Board = 0x20,
+    kDuck_Collision = 0x40, kDuck_PA = 0x80, kDuck_ArcadeSFX = 0x100, kDuck_ArcadeSpeech = 0x200
+};
+
+// What the audio system updates each frame. Retail uses the menus' and the event's.
 enum eUpdateState {
     DEFAULT_UPDATE = 0, FE_UPDATE = 1, MUSIC_UPDATE = 2, PREGAME_UPDATE = 3, PRERACE_UPDATE = 4, PRECOUNT_UPDATE = 5,
     INGAME_UPDATE = 6
 };
 
-// cSSXAudio::mDuckStream with no stream ducking the others (name ours). [R] ctor 3; [U] cSSXAudio_DuckToStream(3)
-// restores the ducked controls and stores 3, cSSXAudio_Update watches the stream only while it is not 3.
+// mDuckStream when no stream turns the others down.
 enum { kNoDuckStream = 3 };
 
-// cSSXAudio_GetFocusRider's two special arguments (names ours). [U] -1 picks the local human rider with the best
-// RaceRanking, -2 the first local human; any other value is a viewport.
+// GetFocusRider for the best placed player on this machine and for the first, instead of a view.
 enum { kFocusLeadingHuman = -1, kFocusFirstHuman = -2 };
 
-// The sound bank of the loading-screen loop (name ours). [U] cSSXAudio_StartLoadingLoop plays patch 0 of bank 13, and
-// cSSXAudio_InGamePurge unloads every bank below 17 except 13.
-enum { kLoadingLoopBank = 13 };
+// The sound banks, named after their entries in data/config/banks.inf (InGameLoad).
+enum eSoundBank {
+    kBANK_Main = 0,         // the front end has its own in the same place
+    kBANK_Board = 1,        // the board on hard surfaces
+    kBANK_Mountain = 2,
+    kBANK_Swap = 3,         // the one a world trigger asks for by name
+    kBANK_Transport = 4,
+    kBANK_Crowd = 5,
+    kBANK_Aux = 6,
+    kBANK_Tricky = 7,
+    kBANK_Track0 = 8,       // the two that come with the parts of the mountain
+    kBANK_Track1 = 9,
+    kBANK_Land = 10,
+    kBANK_SongLoops = 12,       // the beats laid over a song (cMusicSys)
+    kBANK_LoadingLoop = 13,
+    kBANK_PlayerGrunts = 14,
+    kBANK_AIGrunts = 15,
+    kBANK_SpuBoard = 16,    // the board on snow and ice
+    kNumBanks = 17
+};
 
-// A sound preset (cSSXAudio::mPreset; names ours, after what cSSXAudio_SetPreset does with it). [U] 0 sets every
-// control 1..10 to 10/11, 1 silences the speech controls (DJ, PA, Character, ArcadeSFX, ArcadeSpeech), 2 the music,
-// 3 keeps only the effects (SFX, Board, Collision, Ambient), 4 keeps only the music, 5 silences everything; 4 and 5
-// also turn the arcade sounds off. cSSXAudio_NextPreset / PrevPreset wrap between 0 and 5.
+// What a surface sounds like under the board (Surface). A bank has kBoardPatch_PerSurface sounds for each.
+enum eBoardSound {
+    kBoardSound_Packed = 0, kBoardSound_Powder = 1, kBoardSound_Loose = 2, kBoardSound_Ice = 3, kBoardSound_Metal = 4,
+    kBoardSound_Wood = 5, kBoardSound_Rock = 7, kBoardSound_Glass = 8,
+    kBoardSound_LeftRail = 9    // none: the next surface is a new one
+};
+enum eBoardPatch {
+    kBoardPatch_Land = 1, kBoardPatch_Lift = 2, kBoardPatch_Carve = 3, kBoardPatch_Glide = 4, kBoardPatch_AILand = 5,
+    kBoardPatch_AIGlide = 6, kBoardPatch_PerSurface = 8
+};
+
+// What the play history remembers a sound for (PlayHistoryAdd); an object of the world goes by its address.
+enum ePlayEvent {
+    kPlayEvent_Start = 0,       // the start of an event, so that the DJ opens it only once
+    kPlayEvent_TakeLead = 1, kPlayEvent_Grunt = 3, kPlayEvent_Punch = 5, kPlayEvent_WallCollision = 6,
+    kPlayEvent_RiderCollision = 7
+};
+
+// A sound's own pitch, for a pitch multiplier (4.12 fixed point).
+enum { kNoBend = 0x1000 };
+
+// Which kinds of sound are on, for the debug menu.
 enum eSoundPreset {
     kSOUNDPRESET_All = 0, kSOUNDPRESET_NoSpeech = 1, kSOUNDPRESET_NoMusic = 2, kSOUNDPRESET_EffectsOnly = 3,
     kSOUNDPRESET_MusicOnly = 4, kSOUNDPRESET_Silent = 5, kSOUNDPRESET_Num = 6
 };
 
-// What cSSXAudio_InitSoundLevels sets the level scales for. [O] On Tour's enum eGameAudioStates, names and values; [U]
-// cSSXAudio_FrontEndLoad passes 0 (all scales 1), cSSXAudio_InGameLoad 1 (the in-game balance).
 enum eGameAudioStates { eGameAudioState_FE = 0, eGameAudioState_Mountain = 1 };
 
-// A grunt's length (cSSXAudio_PlayGrunt's length). [O] On Tour's enum eCharGruntLength, names and values; [U] PlayGrunt
-// picks the character's odd patch for Long and its even one otherwise, and for character kind 14 a random patch of
-// 0-2 for Long, 3-5 for Short and the next of six (mGruntPatchCycle) for any other length.
 enum eCharGruntLength { keCharGruntLength_Short = 0, keCharGruntLength_Long = 1, keCharGruntLength_Cycle = 2 };
 
-// The animation sound tags cSSXAudio_PlayAniTag handles (names ours, after the call each makes): [U] 80
-// cSSXAudio_BindingsOff, 81 cSSXAudio_BindingsOn, 82 cSSXAudio_UndoBindings.
+// The sounds an animation asks for by tag (PlayAniTag).
 enum { kANITAG_BindingsOff = 80, kANITAG_BindingsOn = 81, kANITAG_UndoBindings = 82 };
 
-// Which glide / carve program a surface uses (cSSXAudio_GetSurfaceProgramType's result). [O] On Tour's enum
-// eSurfaceProgramType, names and values; [U] cSSXAudio_GlideProgram, AIGlideProgram and CarveProgram run their Hard*,
-// Soft* and Rail* programs for 0, 1 and 2.
+// What a surface sounds like while the board glides or carves.
 enum eSurfaceProgramType { keSurfaceProgram_Hard = 0, keSurfaceProgram_Soft = 1, keSurfaceProgram_Rail = 2 };
 
-// A menu sound cue (cSSXAudio_MenuSound's argument). [O] On Tour's enum eMenuSoundType, names and values; [U] retail's
-// cSSXAudio_MenuSound plays the same sound for each front-end cue and its in-game twin (0 / 9 .. 4 / 13), nothing for
-// 5 and 6, and its own sounds for 7, 8, 14 and 15.
+// A menu's sound: FE in the front end, IG in the game.
 enum eMenuSoundType {
     keMenuSoundType_FEForward = 0, keMenuSoundType_FEBack = 1, keMenuSoundType_FELeftRight = 2,
     keMenuSoundType_FEUpDown = 3, keMenuSoundType_FEError = 4, keMenuSoundType_FEScrollText = 5,
@@ -190,382 +191,243 @@ enum eMenuSoundType {
     keMenuSoundType_IGUpDown = 12, keMenuSoundType_IGError = 13, keMenuSoundType_IGOverlayPopup = 14,
     keMenuSoundType_SnowSwoosh = 15, keMenuSoundType_Num = 16
 };
-// cSSXAudio_MenuSound's sound id for a cue without a sound (name ours). [U] it starts at -1, keeps it for
-// keMenuSoundType_FEScrollText / FESelectText and plays nothing when it is still -1.
 enum { kNoMenuSoundID = -1 };
 
-// A pickup icon (cSSXAudio_PlayIconSound's kind). [O] On Tour's enum eIconType, names and values; [U] retail plays a
-// sound per kind 0..3 and, for 2, a trick-multiplier line by the icon's multiplier (2, 3, 5 or 10).
+// What a rider picks up (PlayIconSound).
 enum eIconType {
     keIcon_SpeedBoost = 0, keIcon_TrickBoost = 1, keIcon_TrickMultiplier = 2, keIcon_Points = 3, keIcon_Mission = 4,
     keIcon_Collectable = 5
 };
 
-// The speech language as a bit (cSSXAudio_GetSpeechLanguage's result, cSSXAudio::mSpeechLanguage; names ours). [U] cSSXAudio_OpenSpeechLanguage
-// opens data/audio/french.big for 2, german.big for 4, spanish.big for 8 and english.big otherwise; the speech hooks
-// get it as the request's language bit.
+// The language of the speech, one bit each.
 enum eSpeechLanguageBit {
     kSPEECHLANG_English = 1, kSPEECHLANG_French = 2, kSPEECHLANG_German = 4, kSPEECHLANG_Spanish = 8
 };
 
-// The options' language index (eOptionSpeechLanguage, tBEOptionDB::iLanguage) lives in be/beintoption.h.
-
-// The radio mode (cSSXAudio::mRadioModeID). [O] On Tour's enum eRadioModeID, names and values. [U] cSSXAudio_SetRadioMode plays
-// the default song map in 0, the radio playlist (mRadioPlayList) in 1 and 3, and the peak ambience in 2
-// (cSSXAudio_NeedWPAmbience tests 2); cSSXAudio_IsMusicRadioMode lets the music system pick songs in 0, 1 and 3.
+// What plays on the mountain: all songs, requests by the riders, no songs but the mountain's ambience, or the
+// player's list.
 enum eRadioModeID {
     kRADIOMODE_RADIO = 0, kRADIOMODE_REQUESTLINE = 1, kRADIOMODE_MOUNTAIN = 2, kRADIOMODE_PLAYLIST = 3,
     kRADIOMODE_NUM = 4
 };
 
-// The peak of a race location as cSSXAudio_GetLocationPeakBit returns it, one bit per peak (names ours). [U] cSSXAudio_GetLocationPeakBit maps
-// locations 0, 1, 5, 8, 11, 14, 17, 18 to 1, locations 2, 3, 6, 9, 12, 15, 19, 20 to 2, and 4, 7, 10, 13, 16, 21 to 4
-// (0 for any other id); its callers pick "Peak1" for 1, "Peak2" for 2 and "Peak3" otherwise. cSSXAudio_StartLocationMusic takes one
-// as its peak argument, or -1 to look it up from the race location.
+// A peak, one bit each. StartLocationMusic takes one, or finds it from the location.
 enum ePeakBit {
     kPEAKBIT_FromLocation = -1, kPEAKBIT_None = 0, kPEAKBIT_Peak1 = 1, kPEAKBIT_Peak2 = 2, kPEAKBIT_Peak3 = 4
 };
 
-// cSSXAudio::mMusicRampState (names ours). [U] cSSXAudio_InGameInit stores 0; cSSXAudio_UpdateMusicRamp starts a volume ramp
-// (mMusicRampCounter = 0) whenever it is not 2 and sets it to 2.
 enum eMusicRampState { kMUSICRAMP_Idle = 0, kMUSICRAMP_Ramping = 2 };
 
-// cSSXAudio::mMusicEventOwner with no owner (name ours). [U] cSSXAudio_StartLocationMusic and cSSXAudio_ReleaseRiderMusicEvent store -1;
-// cSSXAudio_StartRiderMusicEvent lets only the focus rider claim the event then, cSSXAudio_EndRiderMusicEvent treats it as nobody.
+// What PostMusicRequest asks HandleMusicRequest for (names ours).
+enum eMusicRequest {
+    kMusicRequest_PeakTheme = 0,
+    kMusicRequest_NextSong = 1,
+    kMusicRequest_Arrival = 2,          // the music of where the transport goes: a peak's theme, or a song
+    kMusicRequest_SongAtState36 = 3,    // the location's music, entered at music state 36
+    kMusicRequest_Location = 4          // the location's music in any radio mode
+};
+
+// Why the DJ breaks in when the music changes (HandleMusicChangeEvent; names ours).
+enum eDJCue {
+    kDJCue_PeakIntro = 0, kDJCue_StationAfterSong = 1, kDJCue_Station = 2, kDJCue_NextSong = 3, kDJCue_Song = 4,
+    kDJCue_SongQuiet = 5,               // no opening line
+    kDJCue_NewPeak = 7
+};
+
+// The two music events that are not plain music states (HandleMusicEvent).
+enum { kMusicEvent_TransportEnd = 19, kMusicEvent_TransportStart = 20 };
+
+// How two riders stand to each other (GetRiderRelation): 0 and 1 are the aggression interface's states.
+enum { kRelation_None = 2 };
+
+// Who speaks a line, besides the riders, who go by their eBECharacters.
+enum { kSpeaker_DJ = 10, kSpeaker_PA = 11, kSpeaker_Arcade = 12 };
+
 enum { kNoMusicEventOwner = -1 };
 
 struct cMonitorInstance;
 
 struct cSSXAudio : cController {
-    // 0x0000 .. 0x5727: cController (sound/controller.h): cCrowdSys at 0x0 (cMidiSys, cBankSys; the primary vptr at
-    //         0xC: [R] cSSXAudio_vtbl), cMusicSys at 0x118 (vptr 0x5558: cSSXAudio_cMusicSys_vtbl), cSpeechSys at
-    //         0x5560 (vptr 0x571C: cSSXAudio_cSpeechSys_vtbl), execFlag at 0x5720; [U] the inlined SFX_Begin /
-    //         SFX_Play2D path loads the cBankSys virtual-base pointer at 0x0 (39 methods)
-    // --- cSSXAudio (own fields 0x5728..0x6C90; fields from mGruntCycle on follow On Tour's cSSXAudio member order, retail-only fields before it)
-    void* mLanguageBigFile;             // 0x5728 (name ours) [R] ctor 0; dtor closes it with FILESYS_delbigsync(h,
-                                        //        100); [U] cSSXAudio_OpenSpeechLanguage opens the chosen language's speech file
-                                        //        ("data/audio/<language>.big") into it
-    int mSpeechLanguage;                // 0x572C (name ours) [R] ctor -1; [U] cSSXAudio_OpenSpeechLanguage: the language
-                                        //        (cSSXAudio_GetSpeechLanguage) whose file is open in mLanguageBigFile
-    float mFrontEndDJVolume;            // 0x5730 (name ours) [R] ctor 1.0f; [U] cSSXAudio_UpdateSpeechVolume returns
-                                        //        &it as the volume control of a front-end DJ line (class 11), so those
-                                        //        play at 1.0
-    int mGruntPatchCycle;               // 0x5734 (name ours) [R] ctor 0; [U] cSSXAudio_PlayGrunt: the patch of a
-                                        //        cycling grunt, advanced after each use and wrapped to 0 at 6
-    // mSpeechVolumeID's class for a front-end DJ line, one past the eVolumeControl values (name ours). [U]
-    // cSSXAudio_GetSpeechVolumeIdentifier stores 11 for those files; cSSXAudio_UpdateSpeechVolume answers it with
-    // mFrontEndDJVolume.
-    enum { kFrontEndDJVolumeClass = 11 };
-    int mSpeechVolumeID;                // 0x5738 (name ours) [U] cSSXAudio_GetSpeechVolumeIdentifier stores speech
-                                        //        instance 0's volume class from the file name prefix (DJ_ 2/11, PA_ 3,
-                                        //        Arcade 10, else 4: eVolumeControl, 11 past it for the front-end DJ);
-                                        //        cSSXAudio_GetLastSpeechVolumeID returns it
-    int mUsedBetweenEventsPicks;        // 0x573C (name ours) [U] cSSXAudio_SpeakDJBetweenEvents: bit mask of the between-events lines
-                                        //        (picks 0..7) already used; cleared once all are
-    int mPendingLine8422;               // 0x5740 (name ours, after the speech line) [R] ctor; [U] cSSXAudio_PlayPendingDJLine plays
-                                        //        DJ speech line 8422 (cSSXAudio_SpeakDJLine8422) while set and clears it; reset by
-                                        //        cSSXAudio_ClearPendingLines
-    int mPendingPlaceLine;              // 0x5744 (name ours) [R] ctor; [U] cSSXAudio_PlayPendingDJLine requests the place line
-                                        //        (cSSXAudio_SpeakPlace) for rider mPlaceLineRider while set and clears it;
-                                        //        reset by cSSXAudio_ClearPendingLines
-    int mPlaceLineRider;                // 0x5748 (name ours) [U] cSSXAudio_PlayPendingDJLine: the cAI Riders[] index the place line
-                                        //        is about
-    int mPendingBetweenEventsLine;      // 0x574C (name ours) [R] ctor; [U] cSSXAudio_HandleMusicChangeEvent (kinds 1, 2) and cSSXAudio_HandleMusicEvent
-                                        //        set it; cSSXAudio_PlayPendingDJLine then plays a between-events line
-                                        //        (cSSXAudio_SpeakDJBetweenEvents(0)) and clears it; reset by cSSXAudio_ClearPendingLines
-    int mPendingBetweenEventsLine2;     // 0x5750 (name ours) [R] ctor; [U] a second flag for the same line:
-                                        //        cSSXAudio_PlayPendingDJLine plays cSSXAudio_SpeakDJBetweenEvents(0) while set and clears it; reset by
-                                        //        cSSXAudio_ClearPendingLines; no setter found
-    int mPendingBonusBetweenEventsLine; // 0x5754 (name ours) [R] ctor; [U] cSSXAudio_HandleMusicEvent sets it with mBonusLineQueued;
-                                        //        cSSXAudio_PlayPendingDJLine then plays cSSXAudio_SpeakDJBetweenEvents(1) and clears it; reset by
-                                        //        cSSXAudio_ClearPendingLines
-    int mPendingLocationPartLine;       // 0x5758 (name ours) [R] ctor; [U] cSSXAudio_PlayPendingDJLine plays DJ speech line 8396
-                                        //        about mPendingLocationPart (cSSXAudio_SpeakDJCurrentLocation) while set and clears it;
-                                        //        reset by cSSXAudio_ClearPendingLines
-    int mPendingLocationPart;           // 0x575C (name ours) [U] cSSXAudio_PlayPendingDJLine passes it to cSSXAudio_SpeakDJCurrentLocation: the part of
-                                        //        a combined location (-1 = all of it)
-    int mPendingOtherLine;              // 0x5760 (name ours) [U] cSSXAudio_ClearPendingLines clears it with the pending-line flags;
-                                        //        no other access found
-    int unk_5764;                       // 0x5764 [R] ctor -1
-    int mPendingChoiceLine;             // 0x5768 (name ours) [R] ctor; [U] cSSXAudio_PlayPendingDJLine plays DJ speech line 8421 with
-                                        //        two yes/no choices (cSSXAudio_SpeakDJChoiceLine(0, 0)) while set and clears it;
-                                        //        reset by cSSXAudio_ClearPendingLines
-    int mPendingPeakLine8378;           // 0x576C (name ours, after the speech line) [R] ctor; [U] cSSXAudio_HandleMusicChangeEvent (kind
-                                        //        0) sets it; cSSXAudio_PlayPendingDJLine plays DJ speech line 8378 with the peak
-                                        //        (cSSXAudio_SpeakDJLine8378) and clears it; reset by cSSXAudio_ClearPendingLines
-    int mPendingLocationLine;           // 0x5770 (name ours) [R] ctor; [U] cSSXAudio_HandleMusicChangeEvent sets it on a first visit;
-                                        //        cSSXAudio_PlayPendingDJLine plays DJ speech line 8493 about the location
-                                        //        (cSSXAudio_SpeakDJLine8493) and clears it; reset by cSSXAudio_ClearPendingLines
-    int mSongAnnouncePending;           // 0x5774 (name ours) [R] ctor; [U] the DJ's pending song announcement: set with
-                                        //        mSongAnnounceNum by cSSXAudio_CountdownGateDrop, cSSXAudio_StartDJIntro and
-                                        //        cSSXAudio_StartEventWithNoStartGate; cSSXAudio_PlayPendingDJLine plays
-                                        //        cSSXAudio_SpeakDJSongAnnouncement(mSongAnnounceNum) and clears it; reset by cSSXAudio_ClearPendingLines
-    int mSongAnnounceNum;               // 0x5778 (name ours) [U] the song number cSSXAudio_PlayPendingDJLine passes to cSSXAudio_SpeakDJSongAnnouncement
-                                        //        (the DJ's song announcement); stored from cMusicSys_GetCurrentSongSedValue (the current
-                                        //        song) with mSongAnnouncePending
-    int mPendingLine8492;               // 0x577C (name ours, after the speech line) [R] ctor; [U] cSSXAudio_HandleMusicChangeEvent (kind
-                                        //        0, peak 1) sets it; cSSXAudio_PlayPendingDJLine plays DJ speech line 8492
-                                        //        (cSSXAudio_SpeakDJLine8492) and clears it; reset by cSSXAudio_ClearPendingLines and
-                                        //        cSSXAudio_RestartLocationMusic
-    int mLine8492Played;                // 0x5780 (name ours) [R] ctor; [U] cSSXAudio_SpeakDJLine8492 passes it with speech line
-                                        //        8492, then sets it to 1 (played before); cSSXAudio_HandleMusicChangeEvent stores 2
-    int mPendingPeakLine8491;           // 0x5784 (name ours, after the speech line) [R] ctor; [U] cSSXAudio_HandleMusicChangeEvent (kind
-                                        //        7) sets it; cSSXAudio_PlayPendingDJLine plays DJ speech line 8491 with the peak
-                                        //        (cSSXAudio_SpeakDJLine8491) and clears it; reset by cSSXAudio_ClearPendingLines
-    int mRiderRemarkPending;            // 0x5788 (name ours) [R] ctor; [U] cSSXAudio_StartEventWithNoStartGate sets it
-                                        //        in game events 4 and 5; cSSXAudio_PlayPendingDJLine then plays cSSXAudio_SpeakScriptEventType0(0, 0)
-                                        //        (speech line 8403, a rider about another) and clears it; reset by
-                                        //        cSSXAudio_ClearPendingLines
-    int mFirstTimeOnPeak;               // 0x578C (name ours, after the preview's GetFirstTimeOnPeak /
-                                        //        SetFirstTimeOnPeak accessors) [R] ctor 0; cSSXAudio_resetPeakIntro sets 1; retail
-                                        //        getter 0x2BAD48 (lw); [U] cSSXAudio_HandleMusicEvent plays the peak's first-visit
-                                        //        music while set; cSSXAudio_SpeakDJBetweenEvents, cSSXAudio_HandleMusicEvent (event 20) and
-                                        //        cSSXAudio_RestartLocationMusic clear it; cSSXAudio_ScheduleDJOpening opens the event only while 0
-    int mPeakIntroDone;                 // 0x5790 (name ours) [R] ctor 1; cSSXAudio_resetPeakIntro clears it; retail getter
-                                        //        0x2BAD50 (lw); [U] cSSXAudio_SpeakDJBetweenEvents: while 0 the next between-events call
-                                        //        plays the opening line (pick 0) and sets it
-    int mChoiceLineFirstTime;           // 0x5794 (name ours) [R] ctor 1; [U] cSSXAudio_SpeakDJChoiceLine clears it once speech line
-                                        //        8421 is queued
-    int mQueuedBetweenEventsPick;       // 0x5798 (name ours) [R] ctor -1 (none); [U] cSSXAudio_SpeakDJBetweenEvents: a pick (0..7) to
-                                        //        play next instead of a random one; it queues 3 after the opening line
-    int mFirstTimeOnTrack[23];          // 0x579C (name ours) [R] ctor zeroes 23; [U] cSSXAudio_InGameInit fills entry i
-                                        //        with cBENewPlayerInterface_isFirstTimeOnTrack(rider, i) for the 23
-                                        //        tracks; cSSXAudio_HandleMusicChangeEvent tests entries for 1 and clears them,
-                                        //        cSSXAudio_HandleMusicEvent tests [mTransportTrack] != 1
-    int mEventResultPending;            // 0x57F8 (name ours) [U] cSSXAudio_AddHeatResult sets it on the event's last heat;
-                                        //        cSSXAudio_SpeakDJEventResult clears it and plays a result line; cSSXAudio_ResetEventResult resets
-                                        //        it
-    int mEventFinished;                 // 0x57FC (name ours) [U] cSSXAudio_AddHeatResult sets it when the rider finished the
-                                        //        final heat; cSSXAudio_SpeakDJEventResult picks a result line only then; cSSXAudio_ResetEventResult
-                                        //        resets it
-    int mEventResultPlace;              // 0x5800 (name ours) [U] cSSXAudio_AddHeatResult: the rider's rank on the last heat (0 =
-                                        //        first; cSSXAudio_ResetEventResult -1 = none); cSSXAudio_SpeakDJEventResult tests for first place
-    int mEventResultFrags;              // 0x5804 (name ours) [U] cSSXAudio_AddHeatResult adds each heat's frags; cSSXAudio_SpeakDJEventResult
-                                        //        comments on 5 or more
-    int mEventResultUberTricks;         // 0x5808 (name ours) [U] cSSXAudio_AddHeatResult adds each heat's uber tricks;
-                                        //        cSSXAudio_SpeakDJEventResult compares them with 27 (24 at some locations)
-    int mLastEventResultLine;           // 0x580C (name ours) [U] cSSXAudio_SpeakDJEventResult: the result line played last time (-1 =
-                                        //        none), dropped when another one qualifies
-    int mEventResultLocation;           // 0x5810 (name ours) [U] cSSXAudio_AddHeatResult stores the current location on the last
-                                        //        heat; cSSXAudio_SpeakDJEventResult passes it to the result line; cSSXAudio_ResetEventResult -1
-    int mLastTransportTrack;            // 0x5814 (name ours) [U] cSSXAudio_HandleMusicEvent (event 20, the transport start) copies
-                                        //        mTransportTrack into it; cSSXAudio_ResetEventResult resets it to 23
-                                        //        (kMAX_LOCATIONS, none); cSSXAudio_HasTransportTrackChanged compares it with the current
-                                        //        location, cSSXAudio_SpeakDJEventResult picks a line about it
-    int mScriptedDJLine;                // 0x5818 (name ours) [R] ctor 0; [U] cSSXAudio_BeginScriptedDJLine sets it for 30 s (a scripted
-                                        //        DJ moment), cSSXAudio_EndScriptedDJLineCallback clears it, cSSXAudio_IsScriptedDJLinePlaying tests it
-    int mLastUberLevel;                 // 0x581C (name ours) [R] ctor -1; [U] cSSXAudio_UpdateLandedUber: the focus
-                                        //        rider's mUberLevel last frame (the DJ event fires when it becomes 10)
-    int mUberViewIndex;                 // 0x5820 (name ours) [R] ctor 0; [U] cSSXAudio_UpdateLandedUber: the focus
-                                        //        rider's mViewIndex; a change only records the new view
-    int mGateDropHeat;                  // 0x5824 (name ours) [U] cSSXAudio_CountdownGateDrop stores cGameModeMan
-                                        //        iHeatNum; cSSXAudio_PartialRestart compares it with iNextHeat
-    int mStopSpeechOnResume;            // 0x5828 (name ours) [R] ctor 0; [U] cSSXAudio_RestartMusicAfterMap (map-screen music restart)
-                                        //        sets it; cSSXAudio_ResumeAudio then stops speech instance 0, clears
-                                        //        the pending speech flags (cSSXAudio_ClearPendingLines) and clears it
-    int mGruntCycle;                    // 0x582C [O] first own member; [U] cSSXAudio_StartEvent/cSSXAudio_StartEventWithNoStartGate set it, cSSXAudio_SpeakOvertake reads it
-    float mWindVolume;                  // 0x5830 [O]; [U] cSSXAudio_BeginWind passes &it as the stream's volume control, cSSXAudio_EndWind and cSSXAudio_BeginAllRiderSound clear it
-    int mWindPlaying;                   // 0x5834 [O] (On Tour bool); [U] BeginWind/EndWind
-    char mUsedBank[64];                 // 0x5838 [O]; [U] cSSXAudio_InGameLoad clears [0], func_0029B818 writes it
-    int mNextUsedBank;                  // 0x5878 [O]; [U] cSSXAudio_InGameLoad zeroes it
-    char mSwapBasePath[128];            // 0x587C [O]; [U] cSSXAudio_InGameLoad builds it
-    char mAemsSysName[128];             // 0x58FC [O]; placed by order and the cCircBuffer at 0x597C
-    // A play-history record's time when it has none (name ours). [U] cSSXAudio_RestartEvent / PartialRestart add
-    // event 0 with -1 (cSSXAudio_PlayHistoryAdd), and cSSXAudio_PlayHistoryUpdate keeps such a record until its sound
-    // ends.
-    enum { kPlayHistoryNoTimeout = -1 };
-    cCircBuffer mPlayHistory;           // 0x597C [O]; [R] ctor: ArraySize 200, Array = operator new(800, "CircFIFOBuff"), Head/Tail 0; dtor frees Array; [U] cSSXAudio_PlayHistoryExists..cSSXAudio_PlayHistoryTimeout (PlayHistory*)
-    int mRailType;                      // 0x598C [O]; [P] SetRailSurface(int) (preview 0x5A68; retail accessor 0x2BAD58 sw 0x598C); [U] cSSXAudio_Surface reads it for a rider on a rail
-    float mLastCarveEdging[10];         // 0x5990 [O]; [U] cSSXAudio_HardCarveProgram/cSSXAudio_SoftCarveProgram (carve programs) index it
-    float mLastGlide[10];               // 0x59B8 [O]; [U] cSSXAudio_HardGlideProgram/cSSXAudio_SoftGlideProgram/cSSXAudio_RailGlideProgram (glide programs)
-    int mTurboHandle;                   // 0x59E0 [O]; [U] cSSXAudio_TurboOn sets it, cSSXAudio_TurboOff/cSSXAudio_StopRiderLoops/cSSXAudio_StopAllRiderSounds stop it
-    int mTurboRef;                      // 0x59E4 [O]; [U] TurboOn increments, cSSXAudio_TurboOff decrements
-    int mNeedLift[6];                   // 0x59E8 [O] (On Tour bool[6]); [U] cSSXAudio_UpdateLift, cSSXAudio_ResetLift clears 6 words
-    tAttachSoundStruct AttachedSounds[30]; // 0x5A00 [O] (On Tour's name); [R] ctor's 30-element empty-ctor loop; [U] cSSXAudio_AttachSound/cSSXAudio_DetachSound/cSSXAudio_InitAttachedSounds/cSSXAudio_ResetAttachedSounds walk 30 x 0x30 from 0x5A00
-    tWorldPainterQuery* mpAmbienceQuery[2]; // 0x5FA0 [O]; [U] cSSXAudio_InGameInit stores,
-                                        //        cSSXAudio_InGameDeInit frees,
-                                        //        cSSXAudio_UpdateAudioWorldPainter queries
-    int mPointsLastValue;               // 0x5FA8 [O]; [U] cSSXAudio_PointsEvent
-    int mPointsEventHandle;             // 0x5FAC [O]; [U] cSSXAudio_PointsEvent
-    int mSFXPaused;                     // 0x5FB0 [O] (On Tour bool); [R] ctor-time 0; [U] cSSXAudio_PauseSFX sets, cSSXAudio_ResumeSFX reads; retail accessor 0x2BAD60 (lw)
-    int mAudioPaused;                   // 0x5FB4 [O] (On Tour bool); [U] cSSXAudio_PauseAudio/cSSXAudio_ResumeAudio (Pause/ResumeAudio), cSSXAudio_Update tests it
-    int mCharLandHandle;                // 0x5FB8 [O]; [U] cSSXAudio_Land
-    int mCharLiftHandle;                // 0x5FBC [O]; [U] cSSXAudio_Lift
-    unsigned int mLastPatchRID;         // 0x5FC0 [O] tResourceID (4 bytes); [R] ctor 0xFFFFFFFF; [U] cSSXAudio_InGameInit stores byte 0 (sb), cSSXAudio_UpdateTrackBanks compares byte 0 (lbu) and stores the word
-    int mPlayingTone;                   // 0x5FC4 [O] (On Tour bool); [U] cSSXAudio_StartTone/cSSXAudio_UpdateTone/cSSXAudio_StopTone (Start/Update/StopTone)
-    int mToneHandle;                    // 0x5FC8 [O]; [R] ctor -1; [U] tone functions
-    int mThunderHandle;                 // 0x5FCC [O]; [U] cSSXAudio_PlayThunder
-    int mCurBigChallengeType;           // 0x5FD0 [O] eBEAudioType; [U] cSSXAudio_BigChallengeBegin stores it; cSSXAudio_BigChallengeComplete (the
-                                        //        completion) clears it
-    int mInBigChallenge;                // 0x5FD4 [O] (On Tour bool); [R] ctor 0; [U] cSSXAudio_BigChallengeComplete, cSSXAudio_BigChallengeFailed
-    int mBigChallengeStarting;          // 0x5FD8 [O] (On Tour bool); [R] ctor 0; [U] cSSXAudio_SetBigChallengeStarting, cSSXAudio_BigChallengeBegin
-    // mUberSpinHandle with no spin sound playing (name ours). [R] ctor -1; [U] cSSXAudio_StartUberSpin /
-    // cSSXAudio_EndUberSpin stop the sound only when it differs.
+    // 0x0000 - 0x5727: cController, that is cCrowdSys (0x0), cMusicSys (0x118) and cSpeechSys (0x5560)
+    int mLanguageBigFile;               // 0x5728  the archive of the chosen language's speech, 0 for none
+    int mSpeechLanguage;                // 0x572C  the language it is for
+    float mFrontEndDJVolume;            // 0x5730  always 1: the DJ in the menus has no control
+    int mGruntPatchCycle;               // 0x5734  the next patch of a cycling grunt
+    enum { kFrontEndDJVolumeClass = 11 };   // mSpeechVolumeID for the DJ in the menus
+    // The control the last line plays at (eVolumeControl, or kFrontEndDJVolumeClass)
+    int mSpeechVolumeID;                // 0x5738
+    int mUsedBetweenEventsPicks;        // 0x573C  a bit for each line between events that was used
+
+    // What the DJ has still to say (PlayPendingDJLine says one of them; numbers are the lines' in the speech bank).
+    int mPendingLine8422;               // 0x5740
+    int mPendingPlaceLine;              // 0x5744
+    int mPlaceLineRider;                // 0x5748  ... about this rider
+    int mPendingBetweenEventsLine;      // 0x574C
+    int mPendingBetweenEventsLine2;     // 0x5750  the same line; nothing sets it
+    int mPendingBonusBetweenEventsLine; // 0x5754
+    int mPendingLocationPartLine;       // 0x5758
+    int mPendingLocationPart;           // 0x575C  ... about this part of a location, or -1
+    int mPendingOtherLine;              // 0x5760  only cleared
+    int unk_5764;                       // 0x5764
+    int mPendingChoiceLine;             // 0x5768
+    int mPendingPeakLine8378;           // 0x576C
+    int mPendingLocationLine;           // 0x5770
+    int mSongAnnouncePending;           // 0x5774
+    int mSongAnnounceNum;               // 0x5778  ... the song's number in the speech bank
+    int mPendingLine8492;               // 0x577C
+    int mLine8492Played;                // 0x5780
+    int mPendingPeakLine8491;           // 0x5784
+    int mRiderRemarkPending;            // 0x5788  a rider's remark on a rival
+    int mFirstTimeOnPeak;               // 0x578C
+    int mPeakIntroDone;                 // 0x5790  0: the DJ opens with the introduction
+    int mChoiceLineFirstTime;           // 0x5794
+    int mQueuedBetweenEventsPick;       // 0x5798  the line between events to say next, -1 for any
+    int mFirstTimeOnTrack[23];          // 0x579C
+
+    // The last event, for the DJ's comment on it.
+    int mEventResultPending;            // 0x57F8
+    int mEventFinished;                 // 0x57FC
+    int mEventResultPlace;              // 0x5800  ... the place in its last heat, 0 the first, -1 for none
+    int mEventResultFrags;              // 0x5804  ... riders knocked down in all heats
+    int mEventResultUberTricks;         // 0x5808
+    int mLastEventResultLine;           // 0x580C  ... the subject of the last comment, -1 for none
+    int mEventResultLocation;           // 0x5810
+    int mLastTransportTrack;            // 0x5814  where the last transport left from, kMAX_LOCATIONS for none
+    int mScriptedDJLine;                // 0x5818  a script has the DJ
+    int mLastUberLevel;                 // 0x581C  the focus rider's uber level a frame ago
+    int mUberViewIndex;                 // 0x5820  ... and view
+    int mGateDropHeat;                  // 0x5824  the heat the gate dropped for
+    int mStopSpeechOnResume;            // 0x5828  the map screen ended the lines that were waiting
+
+    // From here to mPlayIntroMovieWithDJ in On Tour's order.
+    int mGruntCycle;                    // 0x582C  the tick of the event's start
+    float mWindVolume;                  // 0x5830
+    int mWindPlaying;                   // 0x5834
+    char mUsedBank[64];                 // 0x5838  the bank loaded in kBANK_Swap
+    int mNextUsedBank;                  // 0x5878
+    char mSwapBasePath[128];            // 0x587C
+    char mAemsSysName[128];             // 0x58FC
+    enum { kPlayHistoryNoTimeout = -1 };    // kept until its sound ends
+    cCircBuffer mPlayHistory;           // 0x597C  what was said or played lately, 5 words an entry (PlayHistoryAdd)
+    int mRailType;                      // 0x598C
+    float mLastCarveEdging[10];         // 0x5990  by rider, a frame ago
+    float mLastGlide[10];               // 0x59B8  by rider, a frame ago
+    int mTurboHandle;                   // 0x59E0
+    int mTurboRef;                      // 0x59E4  the riders who boost
+    int mNeedLift[6];                   // 0x59E8  by rider: a sound for leaving the ground is due
+    tAttachSoundStruct AttachedSounds[30];  // 0x5A00
+    tWorldPainterQuery* mpAmbienceQuery[2];  // 0x5FA0  by view
+    int mPointsLastValue;               // 0x5FA8
+    int mPointsEventHandle;             // 0x5FAC
+    int mSFXPaused;                     // 0x5FB0
+    int mAudioPaused;                   // 0x5FB4
+    int mCharLandHandle;                // 0x5FB8
+    int mCharLiftHandle;                // 0x5FBC
+    unsigned int mLastPatchRID;         // 0x5FC0  the part of the mountain whose banks are in
+    int mPlayingTone;                   // 0x5FC4  the big challenge's tone
+    int mToneHandle;                    // 0x5FC8
+    int mThunderHandle;                 // 0x5FCC
+    int mCurBigChallengeType;           // 0x5FD0
+    int mInBigChallenge;                // 0x5FD4
+    int mBigChallengeStarting;          // 0x5FD8
     enum { kNoUberSpinHandle = -1 };
-    int mUberSpinHandle;                // 0x5FDC [O]; [R] ctor -1; [U] cSSXAudio_StartUberSpin/cSSXAudio_EndUberSpin (Start/EndUberSpin)
-    int mBoostBarPreviousValue[2];      // 0x5FE0 [O]; [R] ctor zeroes both; [U] cSSXAudio_UpdateBoostBar (the per-frame boost-bar
-                                        //        update)
-    unsigned short mBoostBarPitchMult[2]; // 0x5FE8 [O]; [U] cSSXAudio_UpdateBoostBar
-    int mUberSecPreviousValue[2];       // 0x5FEC [O]; [R] ctor zeroes both
-    int mAvalancheLoopHandle;           // 0x5FF4 [O]; [U] cSSXAudio_Avalanche
-    char unk_5FF8[0x8];                 // 0x5FF8 padding (mAvalancheHitPositions is 16-aligned)
-    t4Vector mAvalancheHitPositions[3]; // 0x6000 [O]; [R] ctor's 3-element empty-ctor loop (t4Vector)
-    int mAvalancheHitHandles[3];        // 0x6030 [O]; [R] ctor sets 3 x -1
-    int mAvalancheHitIndex;             // 0x603C [O]; [R] ctor -1
-    int mAvalancheInstanceCount;        // 0x6040 [O]; [R] ctor 0; [U] cSSXAudio_Avalanche
-    char unk_6044[0xC];                 // 0x6044 padding (mAvalancheData is 16-aligned)
-    tAvalanchePositionalData mAvalancheData; // 0x6050 [O]; [U] cSSXAudio_Avalanche/cSSXAudio_HandleAvalanche copy it with two sq
-    int mpAvalancheRiderIndex;          // 0x6070 [O]; [U] cSSXAudio_Avalanche/cSSXAudio_HandleAvalanche
-    float mCurTrickPower[2];            // 0x6074 [O]; [U] cSSXAudio_SetCurTrickPower swc1, cSSXAudio_ResetAudioVariables reads [0] and zero-stores both
-    int mLastTime;                      // 0x607C [O]; [U] cSSXAudio_UpdateTimedEvent
-    float mLastWipeoutRecoverPercent[2]; // 0x6080 [O]; [U] cSSXAudio_ResetWipeoutRecoverHit/cSSXAudio_PlayWipeoutRecoverHit/cSSXAudio_PlayWipeoutRecoverFull (wipeout recover hits)
-    int mPausedSFXForMapScreen;         // 0x6088 [O] bool (a word in retail; On Tour's member right after
-                                        //        mLastWipeoutRecoverPercent, before mAudioMode); [U] cSSXAudio_EnterMapScreen
-                                        //        (cUITemplate_MAP's map-screen entry) clears it, then sets it to 1 when
-                                        //        it pauses the SFX (cSSXAudio_PauseSFX); cSSXAudio_LeaveMapScreen (map-screen exit)
-                                        //        resumes them (cSSXAudio_ResumeSFX) only when set, and clears it
-    int mRadioModeID;                       // 0x608C [R] ctor 0; [U] cSSXAudio_SetRadioMode sets it (switching the radio mode
-                                        //        restarts the music) and 11 methods read it (cSSXAudio_FrontEndLoad,
-                                        //        cSSXAudio_FrontEndPurge, cSSXAudio_NeedWPAmbience, cSSXAudio_StartLocationMusic,
-                                        //        ...); retail accessor 0x2BAD68; the radio mode: values 0..3 as
-                                        //        On Tour's eRadioModeID (cSSXAudio_NeedWPAmbience tests 2,
-                                        //        kRADIOMODE_MOUNTAIN); the preview's GetRadioModeID (0x6134; the paired NeedWPAmbience reads it)
-    int mFrontEndRadioModeID;           // 0x6090 (name ours) [R] ctor 0; [U] cSSXAudio_FrontEndLoad copies mRadioModeID
-                                        //        into it, cSSXAudio_FrontEndPurge stops the stream (instead of a fade)
-                                        //        when it or mRadioModeID is 2
-    char unk_6094[0x4];                 // 0x6094 no retail access seen (or padding)
-    tSongMask mRadioPlayList;           // 0x6098 [P] GetRadioPlayList (preview 0x6138, retail 0x2BAD70 ld 0x6098;
-                                        //     layout_xlate pair-seen); [R] ctor sd 0
-    float mOverlayLevel;                // 0x60A0 (name ours) [U] cSSXAudio_UpdateAirTimeVolume sets it every frame to the music volume,
-                                        //        lowered during a long jump, and hands it to the song overlay
-                                        //        (cMusicSys_SetOverlayLevel); cSSXAudio_PlayLoopBeat uses it as the volume control of the
-                                        //        loop-bank phrases
-    char mPlayListName[20][20];         // 0x60A4 [P] GetPlayListName(int) returns this + 0x60A4 + i * 20 (retail 0x2BAD80; preview 0x6144)
-    int mNumPlayLists;                  // 0x6234 [P] GetNumPlayLists (preview 0x62D4, same -0xA0 shift; retail accessor 0x2BAD78); [U] cSSXAudio_ReadPlayListNames counts them
-    int mPlayListIndex;                 // 0x6238 [P] GetPlayListIndex (preview 0x62D8; retail accessor 0x2BAD98); [U] cSSXAudio_SelectPlayList stores it
-    int mRiderMusicEvent;               // 0x623C (name ours) [U] the running rider music event: cSSXAudio_StartRiderMusicEvent starts
-                                        //        it, cSSXAudio_GetRiderMusicEvent returns it, cSSXAudio_EndRiderMusicEvent / cSSXAudio_ReleaseRiderMusicEvent end it,
-                                        //        cSSXAudio_StartLocationMusic clears it
-    int mNextRiderMusicEvent;           // 0x6240 (name ours) [U] the event to follow it: cSSXAudio_EndRiderMusicEvent records it
-    float mJumpAirTime;                 // 0x6244 (name ours) [U] cSSXAudio_UpdateAirTimeVolume: the air time, cached on the jump's
-                                        //        first frame
-    float mJumpMaxAirTime;              // 0x6248 (name ours) [U] cSSXAudio_UpdateAirTimeVolume: the largest current air time of the
-                                        //        jump
-    float mJumpVolumeAirTime;           // 0x624C (name ours) [U] cSSXAudio_UpdateAirTimeVolume: the volume scale's air time, set on the
-                                        //        jump's first frame
-    int mJumpCountdown;                 // 0x6250 (name ours) [R] ctor 0; [U] cSSXAudio_UpdateAirTimeVolume counts it down,
-                                        //        cSSXAudio_SetJumpCountdown sets it; nothing reads it otherwise
-    int mInTransport;                   // 0x6254 (name ours) [R] ctor 0; [U] set by cSSXAudio_HandleMusicEvent event 20 (the
-                                        //        transport start) and by cSSXAudio_resetPeakIntro (retail 0x2BAD30); cSSXAudio_EndTransportMusic
-                                        //        (the NIS list ended) runs event 19 and clears it; cSSXAudio_SpeakDJEventResult
-                                        //        comments on mLastTransportTrack only while set
-    int mBonusLineQueued;               // 0x6258 (name ours) [U] cSSXAudio_HandleMusicEvent sets it with
-                                        //        mPendingBonusBetweenEventsLine and clears it after events 19 / 20, as
-                                        //        does cSSXAudio_RestartLocationMusic; while set cSSXAudio_SpeakDJBetweenEvents skips the opening line and
-                                        //        the queued pick, and cSSXAudio_HandleMusicEvent holds its other DJ cues
-    tWorldPainterQuery* mpMusicTriggerQuery[2]; // 0x625C (name ours) [U] cSSXAudio_InGameInit creates two
-                                        //        kWPR_MusicTrigger queries, cSSXAudio_InGameDeInit frees them,
-                                        //        cSSXAudio_UpdateAudioWorldPainter queries them
-                                        //        (result to func_0028D988)
-    int mLastMusicTriggerType;          // 0x6264 (name ours) [U] func_0028D988 compares the music-trigger region's
-                                        //        m_Type (its query result's slot 1) with it and stores it;
-                                        //        cSSXAudio_InGameInit = -1
-    int mLastMusicTriggerValue;         // 0x6268 (name ours) [U] func_0028D988 compares the music-trigger region's
-                                        //        m_Value (its query result's slot 2) with it and stores it;
-                                        //        cSSXAudio_InGameInit = -1
-    int unk_626C;                       // 0x626C [U] cSSXAudio_InGameInit stores
-    int mMusicTriggerReady;             // 0x6270 (name ours) [U] cSSXAudio_InGameInit = 1; func_0028D988 sets it on
-                                        //        leaving a type 1 / 2 trigger region (type -1), acts on a state-11
-                                        //        trigger only while it is set, and clears it after acting
-    int mMusicRequestPending;           // 0x6274 (name ours) [U] cSSXAudio_InGameInit stores; cSSXAudio_PostMusicRequest sets 1 with
-                                        //        mMusicRequest, cSSXAudio_HandleMusicRequest acts while set and clears it (the shift
-                                        //        here is -0x94: the preview's PathfinderCanChangeVolume is
-                                        //        mPathfinderCanChangeVolume at 0x6280)
-    int mMusicRequest;                  // 0x6278 (name ours) [U] cSSXAudio_PostMusicRequest posts the request code (its event's
-                                        //        mData1), cSSXAudio_HandleMusicRequest carries it out (0 peak theme, 2 location
-                                        //        song, 4 stop, else event 36 / 0). Not the preview's
-                                        //        SetTransportTrack field: that is mTransportTrack, shift -0x94
-    int mRaceMusicOn;                   // 0x627C (name ours) [R] ctor 1; [U] cSSXAudio_InGameLoad = 1;
-                                        //        cSSXAudio_OnFinishEvent clears it when it plays the between-heats
-                                        //        track 36; cSSXAudio_CountdownBeep starts the race music only when set;
-                                        //        cSSXAudio_CountdownGateDrop sets it (music state 37) when clear;
-                                        //        cSSXAudio_HandleMusicEvent sets it on transport start, tests it on transport end
-    int mPathfinderCanChangeVolume;                       // 0x6280 [P] PathfinderCanChangeVolume__9cSSXAudio (preview 0x6314; pathxSND_setVolume = preview 0x281170); retail accessor 0x2BADA0 (lw); [U] the Pathfinder volume callback applies a volume only when set
-    int mTransportTrack;                       // 0x6284 [P] SetTransportTrack__9cSSXAudio13eBELocationID (preview 0x6318: both ctors store 23 there, kMAX_LOCATIONS); [R] ctor 23; [U] cSSXAudio_SetTransportTrack stores the map screen's location
-    int mMusicRampState;                // 0x6288 (name ours) [U] cSSXAudio_InGameInit = 0; cSSXAudio_UpdateMusicRamp starts a
-                                        //        volume ramp (mMusicRampCounter = 0) when it is not 2 and sets it to 2
-    int mMusicRampCounter;              // 0x628C (name ours) [U] cSSXAudio_UpdateMusicRamp: zeroed when a volume ramp starts
-                                        //        (mMusicRampState = 2), then counted up to the tier's 800 / 1000 / 1200
-    int mFrontEndMusicMode;             // 0x6290 (name ours) [U] cSSXAudio_SetFrontEndMusicMode switches the front-end music to a mode
-                                        //        (0-9) only when it differs from this, then stores it;
-                                        //        cSSXAudio_FrontEndLoad stores 10 (no mode, so the next switch
-                                        //        applies); cSSXAudio_PlayCharSelSong restores it
-    int mReplayMusicStarted;            // 0x6294 (name ours) [R] ctor 0; [U] cSSXAudio_BeginReplayMusic sets it when the replay
-                                        //        starts its own song (none was playing); cSSXAudio_EndReplayMusic then stops the
-                                        //        song; cSSXAudio_StartLocationMusic loads music in a replay only while set
-    int mReplaySongPlaying;             // 0x6298 (name ours) [R] ctor 0; [U] cSSXAudio_BeginReplayMusic (replay music) sets it when
-                                        //        a song is playing, cSSXAudio_EndReplayMusic then sets music state 36 and clears
-                                        //        it; cSSXAudio_CountdownGateDrop sets state 37 in a replay when set
-    int mLastMusicState;                // 0x629C (name ours) [U] cSSXAudio_SetLastMusicState stores its argument (11, 13, 18) and
-                                        //        reports whether it changed; cSSXAudio_ResetLastMusicState resets it to -1
-    int mMusicEventOwner;               // 0x62A0 (name ours) [U] the AI index (cRider virtual slot 7) of the rider
-                                        //        whose music event runs, -1 for none: cSSXAudio_StartLocationMusic resets it,
-                                        //        cSSXAudio_StartRiderMusicEvent claims it, cSSXAudio_EndRiderMusicEvent / cSSXAudio_ReleaseRiderMusicEvent test and release
-    int mLastPlaylistSong;              // 0x62A4 (name ours) [R] ctor -1; [U] cSSXAudio_StartLocationMusic stores the playlist song it
-                                        //        started (MusicSys.mCurrentSongNum); cSSXAudio_PickRandomSong avoids picking it
-                                        //        again
-    int mLoadingLoopHandle;             // 0x62A8 (name ours) [R] ctor -1; [U] the loading-screen loop's voice handle
-                                        //        (bank 13, patch 0): cSSXAudio_StartLoadingLoop starts it, cSSXAudio_StopLoadingLoop stops it
-                                        //        (-1 = none); cSSXAudio_WorldSound and cSSXAudio_AttachSound play
-                                        //        nothing while it is >= 0
-    int mSavedSongNum;                  // 0x62AC (name ours) [U] cSSXAudio_PlayCharTune saves MusicSys.mCurrentSongNum before
-                                        //        the podium tune; cSSXAudio_BeginReplayMusic (replay music) restores it
-    int mAudioMode;                     // 0x62B0 [O] eSOUNDDEF_MODE; [R] ctor stores its audioMode argument; [U] cSSXAudio_SetMode stores, cSSXAudio_Calc3DPos and cSSXAudio_GetCurrentSoundMode (GetMode) read
-    int mArcadeSFX;                     // 0x62B4 [O] (On Tour bool, after mAudioMode); [R] ctor 0; [U] cSSXAudio_SetArcadeSFX stores it (and sets volume controls 9/10); cSSXAudio_SetSFXVolume re-applies controls 9/10 only when set
-    int mDJSpeech;                      // 0x62B8 (name ours) [R] ctor 0; [U] cSSXAudio_SetDJSpeech stores 1 (DJ volume
-                                        //        control 2 on) or 0; cSSXAudio_ApplyMusicVolume re-applies control 2 only when set
-                                        //        (and the radio mode is not 2); retail accessor cSSXAudio_GetDJSpeech returns
-                                        //        it
-    tSoundVolume mSoundVolume[11];      // 0x62BC [O]; [U] cSSXAudio_DuckVolume: entry j curVolume * duck -> duckedVolume, * mMixLevel[j] -> appliedVolume
-    float mCharacterVolume[10];         // 0x636C (name ours) per-character voice level, indexed Moby .. Deiter: [U] DuckVolume/MixVolume (cSSXAudio_DuckVolume/cSSXAudio_UpdateDuck/cSSXAudio_MixVolume/cSSXAudio_UpdateMix): mSoundVolume[4].appliedVolume times constants gMobyScaling..
-    float mDuckLevel[11];               // 0x6394 [O]; [R] ctor 11 x 1.0f; [U] DuckVolume writes [j]
-    int mDucking;                       // 0x63C0 [O] (On Tour bool); [R] ctor 0; [U] DuckVolume sets it when fading
-    unsigned int mCurDuck;              // 0x63C4 [O]; [U] DuckVolume stores the mask
-    float mDuckStep;                    // 0x63C8 [O]; [U] DuckVolume
-    float mDuckFinalValue;              // 0x63CC [O]; [U] DuckVolume
-    float mDuckCurValue;                // 0x63D0 [O]; [R] ctor 1.0f; [U] DuckVolume
-    int mDuckStream;                    // 0x63D4 [O]; [R] ctor 3; [U] cSSXAudio_Update
-    float mDuckScale;                   // 0x63D8 [O]; [R] ctor 1.0f
-    int mStreamIsDucked;                // 0x63DC [O] (On Tour bool); [R] ctor 0; [U] cSSXAudio_DuckToStream
-    int mDuckedStreamHasStarted;        // 0x63E0 [O] (On Tour bool); [U] cSSXAudio_Update
-    float mMixLevel[11];                // 0x63E4 [O]; [R] ctor 11 x 1.0f; [U] DuckVolume, cSSXAudio_MixVolume
-    int mMixing;                        // 0x6410 [O] (On Tour bool); [U] cSSXAudio_MixIntToFloat, cSSXAudio_UpdateMix
-    float mMixStep[11];                 // 0x6414 [O]; [U] cSSXAudio_UpdateMix
-    float mMixFinalValue[11];           // 0x6440 [O]; placed by order
-    int mLastMix;                       // 0x646C [O]; [R] ctor -1; [U] cSSXAudio_MixVolume
-    int mPreset;                        // 0x6470 [O]; [P] GetPreset (preview 0x64DC; retail accessor 0x2BADC0 lw 0x6470); [U] cSSXAudio_SetPreset, cSSXAudio_PrevPreset/cSSXAudio_NextPreset
-    int mAudioUpdateState;              // 0x6474 [O]; [P] GetAudioUpdateState (preview 0x64E4; retail accessor 0x2BADC8); [U] cSSXAudio_SetAudioUpdateState, cSSXAudio_Update
-    int mNumAudioMixes;                 // 0x6478 [O]; [U] cSSXAudio_LoadMixes
-    tAudioMix mAudioMixes[25];          // 0x647C [O]; [U] cSSXAudio_LoadMixes fills 25 x 0x28
-    int mRMSFrameTick;                  // 0x6864 [O]; [U] cSSXAudio_ApplyRMSData
-    char mRMSData[1000];                // 0x6868 [O]; placed by order (0x6868 + 1000 = mRMSSize)
-    int mRMSSize;                       // 0x6C50 [O]; [U] cSSXAudio_ApplyRMSData
-    int mRMSDataFrameRate;              // 0x6C54 [O]; [R] ctor 60
-    int mValidRMSData;                  // 0x6C58 [O] (On Tour bool); [R] ctor 0; [U] cSSXAudio_ApplyRMSData/cSSXAudio_CancelRMSData
-    float mLastRMSDuckLevel;            // 0x6C5C [O]; [U] cSSXAudio_DuckByRMS
-    int mRMSStepFrame;                  // 0x6C60 [O]; [R] ctor 1
-    float mRMSStepValue;                // 0x6C64 [O]; [U] cSSXAudio_ApplyRMSData/cSSXAudio_CancelRMSData
-    float mRMSCurValue;                 // 0x6C68 [O]
-    float mRMSFinalValue;               // 0x6C6C [O]
-    int mTrackBankLoaded[2];            // 0x6C70 [O] (On Tour bool[2]); [R] ctor zeroes both; [U] cSSXAudio_StartTone reads [1]
-    int mTrackBankLoadedSection[2];     // 0x6C78 [O]; [R] ctor sets both -1
-    tWorldPainterQuery* mpMixQuery[2];  // 0x6C80 [O]; [U] cSSXAudio_InGameInit stores, cSSXAudio_InGameDeInit frees,
-                                        //        cSSXAudio_UpdateAudioWorldPainter queries
-    int mPlayIntroMovieWithDJ;          // 0x6C88 [O] (On Tour bool, the last member); [R] ctor 1; [U] cSSXAudio_PlayIntroMovieWithDJ
-    char unk_6C8C[0x4];                 // 0x6C8C no retail access seen (or padding)
-    // 0x6C90: the virtual bases (g++ 2.95 puts them after the non-virtual part): cSoundSys 0x6C90 (ctor
-    //         cSoundSys_cSoundSys), cBankManager 0x6C98 (cAsyncSys at 0, cBankMonitor at 0x1D8), cStreamSys 0x7768,
-    //         then tail padding (the class is 16-aligned: t4Vector members)
+    int mUberSpinHandle;                // 0x5FDC
+    int mBoostBarPreviousValue[2];      // 0x5FE0  by view
+    unsigned short mBoostBarPitchMult[2];  // 0x5FE8
+    int mUberSecPreviousValue[2];       // 0x5FEC
+    int mAvalancheLoopHandle;           // 0x5FF4
+    char unk_5FF8[0x8];                 // 0x5FF8
+    t4Vector mAvalancheHitPositions[3];  // 0x6000  the last blocks to land
+    int mAvalancheHitHandles[3];        // 0x6030
+    int mAvalancheHitIndex;             // 0x603C
+    int mAvalancheInstanceCount;        // 0x6040
+    char unk_6044[0xC];                 // 0x6044
+    tAvalanchePositionalData mAvalancheData;  // 0x6050
+    int mpAvalancheRiderIndex;          // 0x6070
+    float mCurTrickPower[2];            // 0x6074  by view, 0 to 1
+    int mLastTime;                      // 0x607C
+    float mLastWipeoutRecoverPercent[2];  // 0x6080  by view
+    int mPausedSFXForMapScreen;         // 0x6088
+    eRadioModeID mRadioModeID;          // 0x608C
+    eRadioModeID mFrontEndRadioModeID;  // 0x6090  ... when the menus started
+    char unk_6094[0x4];                 // 0x6094
+    tSongMask mRadioPlayList;           // 0x6098  a bit for each song of the player's own list
+    float mOverlayLevel;                // 0x60A0  the volume of the loops over a song
+    char mPlayListName[20][20];         // 0x60A4  data/config's playlists, for the debug menu
+    int mNumPlayLists;                  // 0x6234
+    int mPlayListIndex;                 // 0x6238
+    int mRiderMusicEvent;               // 0x623C  the song's part for what the rider does
+    int mNextRiderMusicEvent;           // 0x6240  ... and the one to follow
+    float mJumpAirTime;                 // 0x6244  the jump the music is turned down for:
+    float mJumpMaxAirTime;              // 0x6248
+    float mJumpVolumeAirTime;           // 0x624C
+    int mJumpCountdown;                 // 0x6250
+    int mInTransport;                   // 0x6254
+    int mBonusLineQueued;               // 0x6258
+    tWorldPainterQuery* mpMusicTriggerQuery[2];  // 0x625C  by view
+    int mLastMusicTriggerType;          // 0x6264  the painted trigger the rider is in, -1 for none
+    int mLastMusicTriggerValue;         // 0x6268
+    int unk_626C;                       // 0x626C
+    int mMusicTriggerReady;             // 0x6270
+    int mMusicRequestPending;           // 0x6274
+    int mMusicRequest;                  // 0x6278  an eMusicRequest
+    int mRaceMusicOn;                   // 0x627C
+    int mPathfinderCanChangeVolume;     // 0x6280
+    int mTransportTrack;                // 0x6284  where the transport goes, kMAX_LOCATIONS for none
+    int mMusicRampState;                // 0x6288  an eMusicRampState
+    int mMusicRampCounter;              // 0x628C  frames into the ramp
+    int mFrontEndMusicMode;             // 0x6290  the menu's music, 10 for none
+    int mReplayMusicStarted;            // 0x6294  the replay started its song
+    int mReplaySongPlaying;             // 0x6298  ... or kept the race's
+    int mLastMusicState;                // 0x629C
+    int mMusicEventOwner;               // 0x62A0  the rider mRiderMusicEvent is for
+    int mLastPlaylistSong;              // 0x62A4
+    int mLoadingLoopHandle;             // 0x62A8
+    int mSavedSongNum;                  // 0x62AC  the song before the podium's
+    int mAudioMode;                     // 0x62B0  an eSOUNDDEF_MODE
+    int mArcadeSFX;                     // 0x62B4
+    int mDJSpeech;                      // 0x62B8
+
+    // The volume controls, by eVolumeControl: each control's volume times its duck level and its mix level.
+    tSoundVolume mSoundVolume[11];      // 0x62BC
+    float mCharacterVolume[10];         // 0x636C  each character's voice, of keVolumeControl_Character's
+    float mDuckLevel[11];               // 0x6394
+    int mDucking;                       // 0x63C0  a fade to mDuckFinalValue is on
+    unsigned int mCurDuck;              // 0x63C4  ... of these controls (eDuckControls)
+    float mDuckStep;                    // 0x63C8
+    float mDuckFinalValue;              // 0x63CC
+    float mDuckCurValue;                // 0x63D0
+    int mDuckStream;                    // 0x63D4  the stream the others are turned down for, or kNoDuckStream
+    float mDuckScale;                   // 0x63D8
+    int mStreamIsDucked;                // 0x63DC
+    int mDuckedStreamHasStarted;        // 0x63E0
+    float mMixLevel[11];                // 0x63E4
+    int mMixing;                        // 0x6410  a fade to mMixFinalValue is on
+    float mMixStep[11];                 // 0x6414
+    float mMixFinalValue[11];           // 0x6440
+    int mLastMix;                       // 0x646C
+    int mPreset;                        // 0x6470  an eSoundPreset
+    int mAudioUpdateState;              // 0x6474  an eUpdateState
+    int mNumAudioMixes;                 // 0x6478
+    tAudioMix mAudioMixes[25];          // 0x647C
+
+    // The loudness that came with a stream, to turn the music down by.
+    int mRMSFrameTick;                  // 0x6864
+    char mRMSData[1000];                // 0x6868
+    int mRMSSize;                       // 0x6C50
+    int mRMSDataFrameRate;              // 0x6C54
+    int mValidRMSData;                  // 0x6C58  0 always: nothing fills the data in retail
+    float mLastRMSDuckLevel;            // 0x6C5C
+    int mRMSStepFrame;                  // 0x6C60
+    float mRMSStepValue;                // 0x6C64
+    float mRMSCurValue;                 // 0x6C68
+    float mRMSFinalValue;               // 0x6C6C
+    int mTrackBankLoaded[2];            // 0x6C70  kBANK_Track0 and kBANK_Track1
+    int mTrackBankLoadedSection[2];     // 0x6C78  ... the track they are of
+    tWorldPainterQuery* mpMixQuery[2];  // 0x6C80  by view
+    int mPlayIntroMovieWithDJ;          // 0x6C88
+    char unk_6C8C[0x4];                 // 0x6C8C
+    // 0x6C90: the shared bases, cSoundSys, cBankManager (0x6C98) and cStreamSys (0x7768)
 
     // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -593,13 +455,13 @@ struct cSSXAudio : cController {
     void BeginWind() __asm__("cSSXAudio_BeginWind");
     void EndWind() __asm__("cSSXAudio_EndWind");
     void HandleWind(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleWind");
-    void PlayThunder() __asm__("cSSXAudio_PlayThunder");
+    void PlayThunder(float delay) __asm__("cSSXAudio_PlayThunder");
     int GetBoardBank(int surfaceType) __asm__("cSSXAudio_GetBoardBank");
     void BeginAllRiderSound() __asm__("cSSXAudio_BeginAllRiderSound");
     void BeginRiderSound(cRider* rider) __asm__("cSSXAudio_BeginRiderSound");
     void StopRiderSound(cRider* Rider) __asm__("cSSXAudio_StopRiderSound");
     void StopAllRiderSounds() __asm__("cSSXAudio_StopAllRiderSounds");
-    // Bank monitor callbacks (tSndCallback): [O] On Tour's signatures, (cBankMonitorInstance* Inst, float Time).
+    // Bank monitor callbacks (tSndCallback).
     void HandleChatter(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleChatter");
     void HandleGlide(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleGlide");
     void HandleAIGlide(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleAIGlide");
@@ -609,11 +471,11 @@ struct cSSXAudio : cController {
     void AIGlideProgram(int id, cRider* rider, int& out, int& size) __asm__("cSSXAudio_AIGlideProgram");
     void CarveProgram(int id, cRider* rider, int& out, int& size) __asm__("cSSXAudio_CarveProgram");
     int GetSurfaceProgramType(int kind, cRider* rider) __asm__("cSSXAudio_GetSurfaceProgramType");
-    // [R] cSSXAudio_Surface: the surface sound id under @p rider (mRailType for a rider on a rail)
     int Surface(cRider* rider) __asm__("cSSXAudio_Surface");
     void HardCarveProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_HardCarveProgram");
     void SoftCarveProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_SoftCarveProgram");
     void RailCarveProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_RailCarveProgram");
+    void Lift(cRider* rider) __asm__("cSSXAudio_Lift");
     void LiftWithAirTime(cRider* rider) __asm__("cSSXAudio_LiftWithAirTime");
     void UpdateLift() __asm__("cSSXAudio_UpdateLift");
     int GetNeedLift(int i) __asm__("cSSXAudio_GetNeedLift");
@@ -624,9 +486,9 @@ struct cSSXAudio : cController {
     void MenuSound(eMenuSoundType cue) __asm__("cSSXAudio_MenuSound");
     bool PlayHistoryExists(int Ptr, int Hull) __asm__("cSSXAudio_PlayHistoryExists");
     void PlayHistoryUpdate() __asm__("cSSXAudio_PlayHistoryUpdate");
-    void PlayHistoryAdd(void* evt, int Handle, int Time, int Looping, int idx) __asm__("cSSXAudio_PlayHistoryAdd");
-    void PlayHistoryUpdateTime(int evt, int NewTime, int idx) __asm__("cSSXAudio_PlayHistoryUpdateTime");
-    void PlayHistoryTimeout(int evt) __asm__("cSSXAudio_PlayHistoryTimeout");
+    void PlayHistoryAdd(int Ptr, int Handle, int Time, int Looping, int Hull) __asm__("cSSXAudio_PlayHistoryAdd");
+    void PlayHistoryUpdateTime(int SearchPtr, int NewTime, int SearchHull) __asm__("cSSXAudio_PlayHistoryUpdateTime");
+    void PlayHistoryTimeout(int SearchPtr) __asm__("cSSXAudio_PlayHistoryTimeout");
     void CollisionSound(cRider* rider, tInstanceRecord* evt, int idx) __asm__("cSSXAudio_CollisionSound");
     void Wipeout(cRider* rider, float intensity) __asm__("cSSXAudio_Wipeout");
     void WipeoutHit(cRider* obj) __asm__("cSSXAudio_WipeoutHit");
@@ -647,7 +509,7 @@ struct cSSXAudio : cController {
     void KnockdownSFX(cRider* obj) __asm__("cSSXAudio_KnockdownSFX");
     void TurboOn(cRider* obj, bool flag) __asm__("cSSXAudio_TurboOn");
     void TurboDeny(cRider* obj) __asm__("cSSXAudio_TurboDeny");
-    int TurboUseCheck(cMonitorInstance* Inst) __asm__("cSSXAudio_TurboUseCheck");   // [O] a monitor callback
+    int TurboUseCheck(cMonitorInstance* Inst) __asm__("cSSXAudio_TurboUseCheck");
     void MaxPowerEvent(cRider* obj) __asm__("cSSXAudio_MaxPowerEvent");
     void LoseMaxPowerEvent(cRider* obj) __asm__("cSSXAudio_LoseMaxPowerEvent");
     void UberRailDeny(cRider* obj) __asm__("cSSXAudio_UberRailDeny");
@@ -677,6 +539,7 @@ struct cSSXAudio : cController {
     void UpdateTone() __asm__("cSSXAudio_UpdateTone");
     void StopTone(float FadeTime) __asm__("cSSXAudio_StopTone");
     void SetBigChallengeStarting() __asm__("cSSXAudio_SetBigChallengeStarting__FPv");
+    void BigChallengeBegin(unsigned int mission) __asm__("cSSXAudio_BigChallengeBegin");
     void BigChallengeComplete() __asm__("cSSXAudio_BigChallengeComplete");
     void BigChallengeFailed(bool keep) __asm__("cSSXAudio_BigChallengeFailed");
     void HandPlantSound(cRider* obj) __asm__("cSSXAudio_HandPlantSound");
@@ -690,8 +553,8 @@ struct cSSXAudio : cController {
     float* UpdateSpeechVolume(int instanceIndex, int type, int charIndex) __asm__("cSSXAudio_UpdateSpeechVolume");
     void PlayGrunt(cRider* vrider, eCharGruntLength length, bool allowAI) __asm__("cSSXAudio_PlayGrunt");
     int SetMode(int value) __asm__("cSSXAudio_SetMode");
-    int PlayPositional(int streamIndex, const char* fileName, int fileOffset, int position, int holdTime, int userInfo,
-                       float radius, int isHuman, int viewport)
+    int PlayPositional(int streamIndex, const char* fileName, int fileOffset, const t4Vector* position,
+                       int holdTime, int userInfo, float radius, int isHuman, int viewport)
         __asm__("cSSXAudio_PlayPositional");
     float Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles) __asm__("cSSXAudio_Calc3DPos");
     void SetAudioUpdateState(eUpdateState State) __asm__("cSSXAudio_SetAudioUpdateState");
@@ -704,8 +567,8 @@ struct cSSXAudio : cController {
     void InGameInit() __asm__("cSSXAudio_InGameInit");
     void InGameDeInit() __asm__("cSSXAudio_InGameDeInit");
     void InGamePurge() __asm__("cSSXAudio_InGamePurge");
-    void AttachAudioBank(unsigned int id, int on) __asm__("cSSXAudio_AttachAudioBank");
-    void UnAttachAudioBank(unsigned int handle) __asm__("cSSXAudio_UnAttachAudioBank");
+    void AttachAudioBank(unsigned int resourceID, char* data) __asm__("cSSXAudio_AttachAudioBank");
+    void UnAttachAudioBank(unsigned int resourceID) __asm__("cSSXAudio_UnAttachAudioBank");
     void StartEvent() __asm__("cSSXAudio_StartEvent");
     void OnFinishEvent(cRider* rider) __asm__("cSSXAudio_OnFinishEvent");
     void RestartEvent() __asm__("cSSXAudio_RestartEvent");
@@ -732,7 +595,10 @@ struct cSSXAudio : cController {
     void ChangeMixFinalAndStepValues(int i, float target, float time, bool smooth)
         __asm__("cSSXAudio_ChangeMixFinalAndStepValues");
     void UpdateMix() __asm__("cSSXAudio_UpdateMix");
-    int GetClosestCamera1(cRider* obj) __asm__("cSSXAudio_GetClosestCamera1");
+    int GetClosestCamera(const t4Vector* pos) __asm__("cSSXAudio_GetClosestCamera");
+    int GetClosestCamera(cRider* rider) __asm__("cSSXAudio_GetClosestCamera1");
+    int GetClosestCamera1(cRider* rider) __asm__("cSSXAudio_GetClosestCamera1");    // the old name, for ai/rider.cpp
+    int GetNumViews() __asm__("cSSXAudio_GetNumViews");
     bool ReplayMode() __asm__("cSSXAudio_ReplayMode");
     int CameraInRange(const t4Vector& pos, float radius) __asm__("cSSXAudio_CameraInRange");
     bool InCameraView(const t4Vector& pos, float radius) __asm__("cSSXAudio_InCameraView");
@@ -741,7 +607,7 @@ struct cSSXAudio : cController {
     void PrevPreset() __asm__("cSSXAudio_PrevPreset");
     void NextPreset() __asm__("cSSXAudio_NextPreset");
     void DelayMonitorTriggers() __asm__("cSSXAudio_DelayMonitorTriggers");
-    int HandleDelayMonitorTriggers(cMonitorInstance* Inst) __asm__("cSSXAudio_HandleDelayMonitorTriggers"); // [O]
+    int HandleDelayMonitorTriggers(cMonitorInstance* Inst) __asm__("cSSXAudio_HandleDelayMonitorTriggers");
     void ApplyRMSData() __asm__("cSSXAudio_ApplyRMSData");
     void DuckByRMS(float duckLevel) __asm__("cSSXAudio_DuckByRMS");
     void CancelRMSData() __asm__("cSSXAudio_CancelRMSData");
@@ -757,11 +623,13 @@ struct cSSXAudio : cController {
     int AudioModeToBEAudioMode(int audioMode) __asm__("cSSXAudio_AudioModeToBEAudioMode");
     int GetCurrentSoundMode() __asm__("cSSXAudio_GetCurrentSoundMode__FPv");
     int PlayIntroMovieWithDJ() __asm__("cSSXAudio_PlayIntroMovieWithDJ__FPv");
+    int SwapBankStart(char* name, int& bank) __asm__("func_0029B818");
+    void RestartMusicRamp(cRider* rider) __asm__("func_0028F108");
     void SwapBankStopped() __asm__("cSSXAudio_SwapBankStopped__FPv");
     void CountdownStart() __asm__("cSSXAudio_CountdownStart__FPv");
     void AvalancheGroundHit() __asm__("cSSXAudio_AvalancheGroundHit__FPv");
-    void* GetCameraPos(int viewport) __asm__("cSSXAudio_GetCameraPos__FPvi");
-    void HandleStreamChunk() __asm__("cSSXAudio_HandleStreamChunk__FPv");
+    const t4Vector& GetCameraPos(int view) __asm__("cSSXAudio_GetCameraPos__FPvi");
+    void HandleStreamChunk(void* msg) __asm__("cSSXAudio_HandleStreamChunk__FPv");
     void RiderCreated() __asm__("cSSXAudio_RiderCreated__FPv");
     void RiderDeleted(cRider* rider) __asm__("cSSXAudio_RiderDeleted__FPv");
     void BeginChatter(cRider* obj) __asm__("cSSXAudio_BeginChatter");
@@ -841,7 +709,7 @@ struct cSSXAudio : cController {
     static int GetCharacterSpeechBit(unsigned int idx, int flag) __asm__("cSSXAudio_GetCharacterSpeechBit");
     static int GetRiderSpeechBit(cRider* rider) __asm__("cSSXAudio_GetRiderSpeechBit");
     int GetGruntCharacter(cRider* obj) __asm__("cSSXAudio_GetGruntCharacter");
-    void LoadGruntBanks() __asm__("cSSXAudio_LoadGruntBanks");
+    void LoadGruntBanks(int) __asm__("cSSXAudio_LoadGruntBanks");
     void UnloadGruntBanks() __asm__("cSSXAudio_UnloadGruntBanks");
     int GetGruntBank(cRider* obj) __asm__("cSSXAudio_GetGruntBank");
     void SpeakBigAir(cRider* rider) __asm__("cSSXAudio_SpeakBigAir");
@@ -862,13 +730,14 @@ struct cSSXAudio : cController {
     int GetRiderRelation(cRider* firstRider, cRider* secondRider) __asm__("cSSXAudio_GetRiderRelation");
     bool PlayScriptSpeechEvent(int ev) __asm__("cSSXAudio_PlayScriptSpeechEvent");
     bool HandleRiderSpeechMessage(int msg, cRider* rider) __asm__("cSSXAudio_HandleRiderSpeechMessage");
-    bool HandleSubjectSpeechEvent(int type, int rider, int otherRider) __asm__("cSSXAudio_HandleSubjectSpeechEvent");
+    bool HandleSubjectSpeechEvent(int type, cRider* rider, cRider* subject)
+        __asm__("cSSXAudio_HandleSubjectSpeechEvent");
     int GetLocationSpeechBit(int location, int subLocation) __asm__("cSSXAudio_GetLocationSpeechBit");
     int GetRiderSubjectBit(cRider* rider) __asm__("cSSXAudio_GetRiderSubjectBit");
     int GetSubjectCharacterBit(unsigned int idx, int flag) __asm__("cSSXAudio_GetSubjectCharacterBit");
     int GetLocationPeakBit(unsigned int x) __asm__("cSSXAudio_GetLocationPeakBit");
     int GetRiderPlaceBit(cRider* obj) __asm__("cSSXAudio_GetRiderPlaceBit");
-    int GetRiderCharacterGroup(void *obj) __asm__("cSSXAudio_GetRiderCharacterGroup");
+    int GetRiderCharacterGroup(cRider* rider) __asm__("cSSXAudio_GetRiderCharacterGroup");
     void SpeakDJLine8392() __asm__("cSSXAudio_SpeakDJLine8392");
     void SpeakDJLine8393() __asm__("cSSXAudio_SpeakDJLine8393");
     void SpeakDJLine8394() __asm__("cSSXAudio_SpeakDJLine8394");
@@ -895,6 +764,7 @@ struct cSSXAudio : cController {
     void SpeakPALine8386() __asm__("cSSXAudio_SpeakPALine8386");
     void SpeakPALine8387() __asm__("cSSXAudio_SpeakPALine8387");
     bool SpeakPAPlace(cRider *rider, int flag, int which) __asm__("cSSXAudio_SpeakPAPlace");
+    void SpeakPAResult() __asm__("cSSXAudio_SpeakPAResult");
     void SpeakPARiderPlace(cRider* rider) __asm__("cSSXAudio_SpeakPARiderPlace");
     void SpeakPALine8379() __asm__("cSSXAudio_SpeakPALine8379");
     bool CheerOnStreamDoneCallback(cMonitorInstance* monitorInst) __asm__("cSSXAudio_CheerOnStreamDoneCallback");
@@ -935,7 +805,7 @@ struct cSSXAudio : cController {
     int GetSpeechVolumeSetting() __asm__("cSSXAudio_GetSpeechVolumeSetting");
     void ReadPlayListNames() __asm__("cSSXAudio_ReadPlayListNames");
     void SelectPlayList(const char* name) __asm__("cSSXAudio_SelectPlayList");
-    virtual void BANKMONITOR_DestroyAll1(tSndCallback key) __asm__("cSSXAudio_BANKMONITOR_DestroyAll1");
+    virtual void BANKMONITOR_DestroyAll(tSndCallback key) __asm__("cSSXAudio_BANKMONITOR_DestroyAll1");
     // cMusicSys's pure slot 1 (cSSXAudio_cMusicSys_vtbl)
     virtual int PlayLoopBeat(cMonitorInstance* cue) __asm__("cSSXAudio_PlayLoopBeat");
     static void WipeoutStart() __asm__("cSSXAudio_WipeoutStart");
@@ -1133,15 +1003,10 @@ CHECK_OFFSET(cSSXAudio, mpMixQuery, 0x6C80);
 CHECK_OFFSET(cSSXAudio, mPlayIntroMovieWithDJ, 0x6C88);
 CHECK_OFFSET(cSSXAudio, unk_6C8C, 0x6C8C);
 CHECK_SIZE(cSSXAudio, 0x7780);
-// The vptrs of cSSXAudio's cMusicSys (at 0x118) and cSpeechSys (at 0x5560) bases, for hand vtable calls in helpers
-// that take the audio system (reading it from the helper's cSSXAudio* folds the base offset into the load, as retail
-// does) and the hand-written ctor / dtor.
-#define SSXAUDIO_MUSICSYS_VPTR (0x118 + MUSICSYS_VPTR)
-#define SSXAUDIO_SPEECHSYS_VPTR (0x5560 + SPEECHSYS_VPTR)
 RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio", "cSSXAudio_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$9cMusicSys", "cSSXAudio_cMusicSys_vtbl")   // the cMusicSys-in-cSSXAudio vtable
-RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$10cSpeechSys", "cSSXAudio_cSpeechSys_vtbl")   // the cSpeechSys-in-cSSXAudio vtable
-RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$9cSoundSys", "cSSXAudio_cSoundSys_vtbl")   // the cSoundSys-in-cSSXAudio vtable
+RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$9cMusicSys", "cSSXAudio_cMusicSys_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$10cSpeechSys", "cSSXAudio_cSpeechSys_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$9cSoundSys", "cSSXAudio_cSoundSys_vtbl")
 // the cBankManager-in-cSSXAudio vtable
 RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$12cBankManager", "cSSXAudio_cBankManager_vtbl")
 // the cBankMonitor-in-cSSXAudio vtable
@@ -1150,7 +1015,13 @@ RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$12cBankMonitor", "cSSXAudio_cBankMonitor_vtb
 // The one audio system, created by SSXAUDIO_Init.
 extern cSSXAudio* gSSXAudio;
 
+// The sound's text files, data/config/*.inf.
+extern char* kpBanksFilename __asm__("str_H_H");
+extern char* kpCrowdFilename __asm__("str_H");
+extern char* kpPlayListFilename __asm__("str_x_H");
 extern char* kpAudioMixFilename;
+
+// The controls' scales and the voices' (InitSoundLevels).
 extern float gAerielScaling;
 extern float gAmbientScaling;
 extern float gArcadeSFXScaling;
@@ -1171,18 +1042,34 @@ extern float gPsymonScaling;
 extern float gRocoScaling;
 extern float gSFXScaling;
 extern float gZoeScaling;
-extern void* cSSXAudio_cMusicSys_vtbl[];
-extern void* cSSXAudio_cSpeechSys_vtbl[];
-extern void* cSSXAudio_vtbl[];
-
-extern "C" int cSSXAudio_GetClosestCamera(cSSXAudio* self, int id);
-extern "C" int cSSXAudio_GetNumViews();
 extern "C" int StreamToDuckVolumeControl(int duckStream);
 extern "C" void cSSXAudio_BigChallengeBegin(cSSXAudio* self, int mission);
 extern "C" void cSSXAudio_HandleUserChunk(void* msg);
 extern "C" void cSSXAudio_Lift(cSSXAudio* self, cRider* obj);
-extern "C" void cSSXAudio_SpeakPAResult(cSSXAudio* self);
 extern "C" void SSXAUDIO_DeInit();
 extern "C" void SSXAUDIO_Init(int mode);
+
+inline void cSSXAudio::resetPeakIntro()
+{
+    mPeakIntroDone = 0;
+    mFirstTimeOnPeak = 1;
+    mInTransport = 1;
+}
+
+inline int cSSXAudio::isFirstTimeOnPeak() { return mFirstTimeOnPeak; }
+inline int cSSXAudio::isPeakIntroDone() { return mPeakIntroDone; }
+inline void cSSXAudio::SetRailSurface(int railType) { mRailType = railType; }
+inline int cSSXAudio::GetSFXPaused() { return mSFXPaused; }
+inline int cSSXAudio::GetRadioModeID() { return mRadioModeID; }
+inline tSongMaskS cSSXAudio::GetRadioPlayList() { return (SONG_S64(mRadioPlayList)); }
+inline int cSSXAudio::GetNumPlayLists() { return mNumPlayLists; }
+inline char* cSSXAudio::GetPlayListName(int i) { return mPlayListName[i]; }
+inline int cSSXAudio::GetPlayListIndex() { return mPlayListIndex; }
+inline int cSSXAudio::getPathfinderCanChangeVolume() { return mPathfinderCanChangeVolume; }
+inline int cSSXAudio::GetMode() { return mAudioMode; }
+inline int cSSXAudio::GetDJSpeech() { return mDJSpeech; }
+inline int cSSXAudio::GetArcadeSFX() { return mArcadeSFX; }
+inline int cSSXAudio::GetPreset() { return mPreset; }
+inline int cSSXAudio::GetAudioUpdateState() { return mAudioUpdateState; }
 
 #endif /* SOUND_SSXAUDIO_H */

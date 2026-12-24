@@ -67,12 +67,12 @@ UNIT_CFLAGS = {
     **{f"ai/{unit}": "-fno-rtti -fforce-addr" for unit in (
         "motion/airmotion", "motion/groundmotion", "motion/handplantmotion", "motion/railslidemotion",
         "motion/wipeoutmotion")},
-    # Every address in a register first: the virtual calls that take cCircBuffer::Peek (three functions) are plain C++ only
-    # with it, and the unit's other 20 functions stay the same. Other units lose functions with it (tools/cc/README.md,
-    # "The virtual calls") (2026-12-23).
-    "sound/audiointerface": "-fforce-addr",
-    "sound/bankmanager": "-fforce-addr",
-    "sound/asyncsys": "-fforce-addr",
+    # -fforce-addr, every address in a register first: with it the virtual calls that take cCircBuffer::Peek, the inlined
+    # cBankSys::SFX_Begin (sound/banksys.h) and the destructors are plain C++. Other units lose functions with it
+    # (tools/cc/README.md, "The virtual calls"). -fno-rtti: retail's vtables have no type.
+    "sound/": "-fforce-addr -fno-rtti",
+    "sound/icepick/worldtrigger": "",  # loses cAudioOverlapList::update with the flag
+    "scripter/scriptobjevent": "-fforce-addr",  # the inlined SFX_Begin, as above
     # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
     # and never via $gp.
     "seg/seg_2F0F40": "-G0",
