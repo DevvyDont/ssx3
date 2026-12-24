@@ -89,11 +89,6 @@ extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes
 extern "C" void* malloc(unsigned long size);
 extern "C" int SNDSYS_getLargestUnusedMem(int outAddr);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
-int cSSXAudio_GetClosestCamera_view(void* self, t4Vector* pos) __asm__("cSSXAudio_GetClosestCamera");
-extern "C" int cSSXAudio_GetNumViews(void);
-extern "C" void* cSSXAudio_GetCameraPos(void* self, int view) __asm__("cSSXAudio_GetCameraPos__FPvi");
 extern "C" unsigned int BXrandom[6];    // bx/bxrandom.cpp: the presentation generator (cSoundSys_SndRand draws it)
 
 namespace {
@@ -407,44 +402,19 @@ void AddHistory(const void* key, int ticks)
 int PlayIn(cSSXAudio* self, int slot, int patch, t4Vector* pos, int vol, float radius, int viewport,
            float vanish = 0.0f, int external = 0)
 {
-    cBankManager& m = *(cBankSys*)self;
-    cBankMonitor& s = m;
-    m.mInst++;
-    s.mCurrent[m.mInst] = m.mDefault;
-    m.mPosition[m.mInst] = 0;
-    s.mPosStatic[m.mInst] = 0;
-    s.mVolControl[m.mInst] = 0;
-    s.mCallback[m.mInst] = 0;
-    s.mPtr[m.mInst] = 0;
-    s.mViewport[m.mInst] = 0;
-    s.mVanish[m.mInst] = 0;
-    s.mRadius[m.mInst] = 0;
-    s.mDelay[m.mInst].mCount = 0;
-    s.mDelay[m.mInst].mTime = 100;
-    s.mDelay[m.mInst].mFeedback = 90;
-    s.mDelay[m.mInst].mLevel = 50;
-    s.mExternalVol[m.mInst] = 0;
-    s.mTwoPlayerPan[m.mInst] = 0;
-    s.mTwoPlayerSide[m.mInst] = 0;
-    s.mMapToMaxVol[m.mInst] = 0x7F;
-    s.mCloseOnEnd[m.mInst] = 1;
-    self->mBank[self->cBankSys::mInst] = slot;
-    self->mPatch[self->cBankSys::mInst] = patch;
-    s.mBaseVol[m.mInst] = vol;
-    s.mCurrent[m.mInst].vol = vol;
-    cStreamSys& pp = *self;
-    pp.mVolControl[pp.mInst] = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, kSfxVolume, 0);
-    m.mPosition[m.mInst] = pos;
-    m.mPosStatic[m.mInst] = 1;
+    self->SFX_Begin(slot, patch);
+    self->OPTS_Vol(vol);
+    self->OPTS_VolControl(self->GetCurrAppliedVolumePtr(kSfxVolume, 0));
+    self->OPTS_Position(pos);
+    self->OPTS_StaticPos();
     if (radius > 0.0f || vanish > 0.0f)
-        cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(self), radius, vanish > 0.0f ? vanish : -1.0f);
+        self->OPTS_Radius(radius, vanish > 0.0f ? vanish : -1.0f);
     if (external) {                     // 0x22bf60's positional slot: the volume as given, the position pans
-        s.mExternalVol[m.mInst] = 1;
-        s.mCloseOnEnd[m.mInst] = 0;
+        self->OPTS_ExternalVol(true);
+        self->OPTS_CloseOnEnd(false);
     }
-    cStreamSys* ss = static_cast<cStreamSys*>(self);
-    ss->mViewport[ss->mInst] = viewport;
-    return ((cBankSys*)self)->SFX_End();
+    self->OPTS_Viewport(viewport);
+    return self->SFX_End();
 }
 
 int Play(cSSXAudio* self, int patch, t4Vector* pos, int vol, void* key, float radius, int viewport, int history,
@@ -472,7 +442,7 @@ void WorldSoundNow(cSSXAudio* audio, tInstanceRecord* inst, int patch)
     static int next;
     t4Vector& p = pos[next++ % kMaxQueue];
     p = *(t4Vector*)inst->m_fmTransform.m[3];
-    int h = Play(audio, patch, &p, 0x7F, inst, sSnd.radius, cSSXAudio_GetClosestCamera_view(audio, &p), sSnd.history,
+    int h = Play(audio, patch, &p, 0x7F, inst, sSnd.radius, audio->GetClosestCamera(&p), sSnd.history,
                  sSnd.vanish);
     if (Log())
         HostLog("tracks", "sounds: world patch %d at (%.0f, %.0f, %.0f): voice %d", patch, (double)p.x,
@@ -634,16 +604,12 @@ void CrowdObject(cSSXAudio* audio, Ambient& a)
     if (!AttachAt(audio, kCrowdSlot, sCrowdWork, sCrowdOrig, sSnd.crowdSize, "the crowd bank"))
         return;
     cs->OpenObjectOpts();
-    cBankManager& m = *audio;
-    cBankMonitor& o = m;
-    o.mBaseVol[m.mInst] = Volume(a.gain);
-    o.mCurrent[m.mInst].vol = o.mBaseVol[m.mInst];
-    cStreamSys& pp = *audio;
-    pp.mVolControl[pp.mInst] = (float*)cSSXAudio_GetCurrAppliedVolumePtr(audio, kSfxVolume, 0);
-    pp.mPosition[pp.mInst] = &a.pos;
-    pp.mExternalVol[pp.mInst] = 1;
-    pp.mCloseOnEnd[pp.mInst] = 0;
-    pp.mViewport[pp.mInst] = a.view;
+    audio->OPTS_Vol(Volume(a.gain));
+    audio->OPTS_VolControl(audio->GetCurrAppliedVolumePtr(kSfxVolume, 0));
+    audio->OPTS_Position(&a.pos);
+    audio->OPTS_ExternalVol(true);
+    audio->OPTS_CloseOnEnd(false);
+    audio->OPTS_Viewport(a.view);
     a.voice = cs->AddObject(sSnd.em[a.em].patch);
     sSnd.ambStarted++;
     if (Log())
@@ -726,11 +692,9 @@ void AmbientTick(void)
     Presentation scope;
     for (int i = 0; i < sSnd.slots; i++)
         sSnd.amb[i].touched = 0;
-    const int views = cSSXAudio_GetNumViews();
+    const int views = audio->GetNumViews();
     for (int v = 0; v < views && v < 2; v++) {
-        const t4Vector* cam = (const t4Vector*)cSSXAudio_GetCameraPos(audio, v);
-        if (!cam)
-            continue;
+        const t4Vector* cam = &audio->GetCameraPos(v);
         for (int k = 0; k < sSnd.nEm; k++) {
             Emitter& e = sSnd.em[k];
             if (v == 0)
@@ -855,7 +819,7 @@ void BoxTick(cGame* game)
                             who);
                 continue;
             }
-            int h = Play(audio, b.patch, &b.at, 0x7F, key, sSnd.radius, cSSXAudio_GetClosestCamera_view(audio, &b.at),
+            int h = Play(audio, b.patch, &b.at, 0x7F, key, sSnd.radius, audio->GetClosestCamera(&b.at),
                          sSnd.history, sSnd.vanish);
             sSnd.boxPlayed++;
             if (Log())
@@ -1140,7 +1104,7 @@ extern "C" void PcTracksSoundsAt(int patch, const float at[3])
         sSnd.skipped++;
         return;
     }
-    int h = Play(audio, patch, &p, 0x7F, (void*)key, sSnd.radius, cSSXAudio_GetClosestCamera_view(audio, &p), sSnd.history,
+    int h = Play(audio, patch, &p, 0x7F, (void*)key, sSnd.radius, audio->GetClosestCamera(&p), sSnd.history,
                  sSnd.vanish);
     sSnd.boxPlayed++;
     if (Log())
@@ -1253,7 +1217,7 @@ extern "C" void PcTracksSoundsHits(cRider* r, tIntersectInfo* hits, int n)
         const int speed = (int)__builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
         int vol = Curve(speed);
         vol = vol < 0 ? 0 : vol > 127 ? 127 : vol;
-        int h = Play(audio, (int)sSnd.hits[i].patch, &r->mPosition, vol, inst, 0.0f, audio->GetClosestCamera1(r),
+        int h = Play(audio, (int)sSnd.hits[i].patch, &r->mPosition, vol, inst, 0.0f, audio->GetClosestCamera(r),
                      sSnd.hitHistory);
         if (Log())
             HostLog("tracks", "sounds: hit patch %u, rider %d at %d cm/s -> volume %d, at (%.0f, %.0f, %.0f): voice %d",
@@ -1297,7 +1261,7 @@ extern "C" void PcTracksSoundsForce(cRider* r, int i)
     const int speed = (int)__builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
     int vol = Curve(speed);
     vol = vol < 0 ? 0 : vol > 127 ? 127 : vol;
-    int h = Play(audio, sSnd.forcePatch[i], &r->mPosition, vol, key, 0.0f, audio->GetClosestCamera1(r),
+    int h = Play(audio, sSnd.forcePatch[i], &r->mPosition, vol, key, 0.0f, audio->GetClosestCamera(r),
                  sSnd.hitHistory);
     if (Log())
         HostLog("tracks", "sounds: boost volume (force %d) patch %d, rider %d at %d cm/s -> volume %d, at (%.0f, "

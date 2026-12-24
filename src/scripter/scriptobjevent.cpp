@@ -236,8 +236,6 @@ struct sSeCmd_08E8 {
 };
 
 
-#define MIN_08E8(a, b) ((a) < (b) ? (a) : (b))
-#define MAX_08E8(a, b) ((a) < (b) ? (b) : (a))
 
 /**
  * Handles an in-sequence key event for the script event object: runs the frame's world script events, music and speech
@@ -351,52 +349,10 @@ void cScriptObjEvent::OnInSeqKeyEvent(cScriptPlayerEntity* obj, int entityType, 
             if (play) {
                 int gameSoundIndex, type;
                 ScriptSoundIDToGameSoundInfo(soundEntry->id, gameSoundIndex, type);
-                int tp = type;
-                int ar = gameSoundIndex;
-                // The inlined cBankSys::SFX_Begin(tp, ar): push a play-option level with the defaults.
-                cBankSys& bankSys = *snd;
-                cBankManager& pushManager = bankSys;
-                cBankMonitor& pushOpts = pushManager;
-                pushManager.mInst++;
-                pushOpts.mCurrent[pushManager.mInst] = pushManager.mDefault;
-                pushManager.mPosition[pushManager.mInst] = 0;
-                pushOpts.mPosStatic[pushManager.mInst] = 0;
-                pushOpts.mBaseVol[pushManager.mInst] = pushOpts.mCurrent[pushManager.mInst].vol;
-                pushOpts.mVolControl[pushManager.mInst] = 0;
-                pushOpts.mCallback[pushManager.mInst] = 0;
-                pushOpts.mPtr[pushManager.mInst] = 0;
-                pushOpts.mViewport[pushManager.mInst] = 0;
-                pushOpts.mVanish[pushManager.mInst] = 0;
-                pushOpts.mRadius[pushManager.mInst] = 0;
-                pushOpts.mDelay[pushManager.mInst].mCount = 0;
-                pushOpts.mDelay[pushManager.mInst].mTime = 100;
-                pushOpts.mDelay[pushManager.mInst].mFeedback = 90;
-                pushOpts.mDelay[pushManager.mInst].mLevel = 50;
-                pushOpts.mExternalVol[pushManager.mInst] = 0;
-                pushOpts.mTwoPlayerPan[pushManager.mInst] = 0;
-                pushOpts.mTwoPlayerSide[pushManager.mInst] = 0;
-                pushOpts.mMapToMaxVol[pushManager.mInst] = 0x7F;
-                pushOpts.mCloseOnEnd[pushManager.mInst] = 1;
-                snd->mBank[snd->cBankSys::mInst] = tp;
-                snd->mPatch[snd->cBankSys::mInst] = ar;
-                {
-                    // OPTS_Vol through cSSXAudio's cStreamSys (the same shared cBankManager).
-                    cStreamSys& volumeStream = *snd;
-                    cBankManager& volManager = volumeStream;
-                    cBankMonitor& volOpts = volManager;
-                    volOpts.mBaseVol[volManager.mInst] = *soundEntry->vol;
-                    volOpts.mCurrent[volManager.mInst].vol =
-                        MAX_08E8(MIN_08E8(volOpts.mBaseVol[volOpts.mInst], 0x7F), 0);
-                }
-                {
-                    cStreamSys& controlStream = *snd;
-                    float* volumeSetting = snd->GetCurrAppliedVolumePtr(4, 0);
-                    controlStream.mVolControl[controlStream.mInst] = volumeSetting;
-                }
-                {
-                    cStreamSys& viewportStream = *snd;
-                    viewportStream.mViewport[viewportStream.mInst] = 0;
-                }
+                snd->SFX_Begin(type, gameSoundIndex);
+                snd->OPTS_Vol(*soundEntry->vol);
+                snd->OPTS_VolControl(snd->GetCurrAppliedVolumePtr(keVolumeControl_Character, 0));
+                snd->OPTS_Viewport(0);
                 mSounds[slot].soundHandle = snd->SFX_End();
                 mSounds[slot].soundID = soundEntry->id;
                 mSounds[slot].endSound = 0;
