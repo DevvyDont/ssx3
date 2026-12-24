@@ -2438,7 +2438,7 @@ void TMemContainer8_validate(void) __asm__("TMemContainer8_validate__Fv");
  *
  * cMemBlockMan_validate calls it on cMemBlockMan_m_container8.
  */
-void TMemContainer8_validate(void)
+void TMemContainer8::validate()
 {
 }
 #endif
@@ -2452,7 +2452,7 @@ void TMemContainer16_validate(void) __asm__("TMemContainer16_validate__Fv");
  *
  * cMemBlockMan_validate calls it on cMemBlockMan_m_container16.
  */
-void TMemContainer16_validate(void)
+void TMemContainer16::validate()
 {
 }
 #endif
@@ -2466,7 +2466,7 @@ void TMemContainer32_validate(void) __asm__("TMemContainer32_validate__Fv");
  *
  * cMemBlockMan_validate calls it on cMemBlockMan_m_container32.
  */
-void TMemContainer32_validate(void)
+void TMemContainer32::validate()
 {
 }
 #endif
@@ -2480,7 +2480,7 @@ void TMemContainer64_validate(void) __asm__("TMemContainer64_validate__Fv");
  *
  * cMemBlockMan_validate calls it on cMemBlockMan_m_container64.
  */
-void TMemContainer64_validate(void)
+void TMemContainer64::validate()
 {
 }
 #endif
@@ -2494,7 +2494,7 @@ void TMemContainer128_validate(void) __asm__("TMemContainer128_validate__Fv");
  *
  * cMemBlockMan_validate calls it on cMemBlockMan_m_container128.
  */
-void TMemContainer128_validate(void)
+void TMemContainer128::validate()
 {
 }
 #endif
@@ -2508,7 +2508,7 @@ void TMemContainer256_validate(void) __asm__("TMemContainer256_validate__Fv");
  *
  * cMemBlockMan_validate calls it on cMemBlockMan_m_container256.
  */
-void TMemContainer256_validate(void)
+void TMemContainer256::validate()
 {
 }
 #endif
@@ -2522,7 +2522,7 @@ void TMemContainer512_validate(void) __asm__("TMemContainer512_validate__Fv");
  *
  * cMemBlockMan_validate calls it on cMemBlockMan_m_container512.
  */
-void TMemContainer512_validate(void)
+void TMemContainer512::validate()
 {
 }
 #endif

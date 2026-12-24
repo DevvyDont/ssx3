@@ -2553,7 +2553,7 @@ extern "C" int cScriptPlayerMain_GetProjectID(tInSeqScriptHeader* scriptHeader);
  * @param scriptData  the script data
  * @return its projectID
  */
-extern "C" int cInSeq_GetScriptDataProjectID(tInSeqScriptHeader* scriptData) {
+int cInSeq::GetScriptDataProjectID(tInSeqScriptHeader* scriptData) {
     return cScriptPlayerMain_GetProjectID(scriptData);
 }
 #endif
@@ -2569,7 +2569,7 @@ extern "C" int cScriptPlayerMain_GetDataSize(tInSeqScriptHeader* scriptHeader);
  * @param scriptData  the script data
  * @return its size in bytes
  */
-extern "C" int cInSeq_GetScriptDataSize(tInSeqScriptHeader* scriptData) {
+int cInSeq::GetScriptDataSize(tInSeqScriptHeader* scriptData) {
     return cScriptPlayerMain_GetDataSize(scriptData);
 }
 #endif
@@ -2585,7 +2585,7 @@ extern "C" unsigned char cScriptPlayerMain_GetNumEntities(tInSeqScriptHeader* sc
  * @param scriptData  the script data
  * @return its numEntities
  */
-extern "C" unsigned char cInSeq_GetScriptDataNumEntities(tInSeqScriptHeader* scriptData) {
+unsigned char cInSeq::GetScriptDataNumEntities(tInSeqScriptHeader* scriptData) {
     return cScriptPlayerMain_GetNumEntities(scriptData);
 }
 #endif
@@ -3901,7 +3901,7 @@ extern "C" int cScriptPlayerEntity_GetNumVariations1_impl(tInSeqScriptEntityBloc
  * @param blockHeader  the entity's script data block
  * @return its numVariations
  */
-extern "C" int cScriptPlayerEntity_GetNumVariations1_impl(tInSeqScriptEntityBlockHeader* blockHeader) {
+int cScriptPlayerEntity::GetNumVariations1_impl(tInSeqScriptEntityBlockHeader* blockHeader) {
     return blockHeader->numVariations;
 }
 #endif
@@ -4491,7 +4491,7 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_GetHeader);
  * @param scriptHeader  the script data (its tInSeqScriptHeader)
  * @return the data header, or 0
  */
-extern "C" void* cScriptPlayerMain_GetHeader(tInSeqScriptHeader* scriptHeader)
+void* cScriptPlayerMain::GetHeader(tInSeqScriptHeader* scriptHeader)
 {
     if (scriptHeader->headerSize >= 13) {
         return &scriptHeader->nextSectionStart;
@@ -4511,7 +4511,7 @@ extern "C" int cScriptPlayerMain_GetProjectID_impl(tInSeqScriptHeader* scriptHea
  * @param scriptHeader  the script data
  * @return its projectID
  */
-extern "C" int cScriptPlayerMain_GetProjectID_impl(tInSeqScriptHeader* scriptHeader) {
+int cScriptPlayerMain::GetProjectID_impl(tInSeqScriptHeader* scriptHeader) {
     return scriptHeader->projectID;
 }
 #endif
@@ -4526,7 +4526,7 @@ extern "C" int cScriptPlayerMain_GetDataSize_impl(tInSeqScriptHeader* scriptHead
  * @param scriptHeader  the script data
  * @return its size in bytes
  */
-extern "C" int cScriptPlayerMain_GetDataSize_impl(tInSeqScriptHeader* scriptHeader) {
+int cScriptPlayerMain::GetDataSize_impl(tInSeqScriptHeader* scriptHeader) {
     return scriptHeader->size;
 }
 #endif
@@ -4541,7 +4541,7 @@ extern "C" unsigned char cScriptPlayerMain_GetNumEntities_impl(tInSeqScriptHeade
  * @param scriptHeader  the script data
  * @return its numEntities
  */
-extern "C" unsigned char cScriptPlayerMain_GetNumEntities_impl(tInSeqScriptHeader* scriptHeader) {
+unsigned char cScriptPlayerMain::GetNumEntities_impl(tInSeqScriptHeader* scriptHeader) {
     return scriptHeader->numEntities;
 }
 #endif

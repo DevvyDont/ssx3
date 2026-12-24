@@ -165,7 +165,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationID);
  *
  * @return the location id stored in newRace.iLocationIdx
  */
-extern "C" int cBENewRaceInterface_getLocationID()
+int cBENewRaceInterface::getLocationID()
 {
     return cBENewRaceInterface_newRace.iLocationIdx;
 }
@@ -565,7 +565,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getEventName);
  *
  * @return the event name
  */
-extern "C" void* cBENewRaceInterface_getEventName()
+void* cBENewRaceInterface::getEventName()
 {
     return cBELibrary_gameEventDB[cBENewRaceInterface_newRace.cGameEvent].strEventName;
 }
@@ -596,7 +596,7 @@ extern char str_World_Circuit[]; // 0x43-byte records at an odd address
  *
  * @return the path name
  */
-extern "C" void* cBENewRaceInterface_getPathName()
+void* cBENewRaceInterface::getPathName()
 {
     return str_World_Circuit + cBENewRaceInterface_newRace.cGamePath * 67;
 }
@@ -611,7 +611,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getModeName);
  *
  * @return the mode name
  */
-extern "C" void* cBENewRaceInterface_getModeName()
+void* cBENewRaceInterface::getModeName()
 {
     return cBELibrary_gameModeDB[cBENewRaceInterface_newRace.cGameMode].strModeName;
 }

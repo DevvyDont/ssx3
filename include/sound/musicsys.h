@@ -53,6 +53,7 @@ enum { kNoSedValue = -1 };
 struct cSongInstance;
 struct cMonitorInstance;
 
+struct SNDPLAYOPTS;
 struct cMusicSys : virtual cStreamSys {
     // 0x0000: g++ 2.95's virtual-base pointer to cStreamSys (= this + 0x5F20 in a complete object; cSSXAudio + 0x7768);
     //         [U] every method reaches cBankManager as **(this) and its cBankMonitor as **(this) + 0x1D8
@@ -172,6 +173,9 @@ struct cMusicSys : virtual cStreamSys {
     void LoadMPFFile(void* name, int sync) __asm__("cMusicSys_LoadMPFFile");
     bool IsMPFLoaded(int force) __asm__("cMusicSys_IsMPFLoaded");
     ulong IsCurrentSongActive() __asm__("cMusicSys_IsCurrentSongActive");
+    static int OpenStream(SNDPLAYOPTS* entry, int n, int maxChunks, char* mem, int size)
+        __asm__("cMusicSys_OpenStream");
+    static void PurgeStream() __asm__("cMusicSys_PurgeStream");
 };
 
 CHECK_OFFSET(cMusicSys, mSongConfig, 0x0004);

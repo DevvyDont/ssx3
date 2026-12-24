@@ -13,7 +13,7 @@ extern cWorldPainterQuery* cWorldPainterQuery_m_queryListStart;
  * each query's in-game data (m_wpTravelDistance, the value every tWPInGameData constructor starts with), so the next
  * queryPosition starts over.
  */
-extern "C" void cWorldPainterQuery_reset(void)
+void cWorldPainterQuery::reset()
 {
     for (cWorldPainterQuery* query = cWorldPainterQuery_m_queryListStart; query != 0; query = query->m_next) {
         query->m_data->m_wpTravelDistance = -99999.0f;

@@ -134,6 +134,10 @@ struct cSongInstance {
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     ~cSongInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void* Create(int songName, int sectionName, int config, int playOpts, char baseVol, int volControl,
+                        int bankIndex, int syncLoad)
+        __asm__("cSongInstance_Create");
+    static int GetPathStatus() __asm__("cSongInstance_GetPathStatus");
 };
 
 CHECK_OFFSET(cSongConfiguration, mPathData, 0x00);

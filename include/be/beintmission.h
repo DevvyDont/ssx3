@@ -138,6 +138,9 @@ struct cBEMissionInterface : public cBEInterface {
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBEMissionInterface_writeToReplayFrame");
     virtual void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cBEMissionInterface_readFromReplayFrame");
     tBEPictureDB getPictureDBRecord(int id) __asm__("cBEMissionInterface_getPictureDBRecord");
+    static void purgeInterface() __asm__("cBEMissionInterface_purgeInterface");
+    static void setMissionActive(int isActive) __asm__("cBEMissionInterface_setMissionActive");
+    static void* getThis() __asm__("cBEMissionInterface_getThis__Fv");
 };
 
 extern cBEMissionInterface* cBEMissionInterface_instance;

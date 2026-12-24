@@ -142,6 +142,8 @@ struct cHUDRadar {
     void calcLayout(tRect* screenRect, tRect* area) __asm__("cHUDRadar_calcLayout");
     void renderTracker(cRider* rider) __asm__("cHUDRadar_renderTracker");
     void renderSplitTracker(cRider* rider, int right) __asm__("cHUDRadar_renderSplitTracker");
+    static void ShowRadar(int newValue) __asm__("cHUDRadar_ShowRadar");
+    static int IsRadarShown() __asm__("cHUDRadar_IsRadarShown");
 };
 
 CHECK_OFFSET(cHUDRadar, unk_000, 0x000);

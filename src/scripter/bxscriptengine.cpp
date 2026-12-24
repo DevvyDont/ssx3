@@ -585,7 +585,7 @@ extern int cBXScriptEngine_mpScriptEngine;
  *
  * @return the engine, or 0 when none exists
  */
-extern "C" int cBXScriptEngine_GetScriptEngine(void) {
+int cBXScriptEngine::GetScriptEngine() {
     return cBXScriptEngine_mpScriptEngine;
 }
 #endif

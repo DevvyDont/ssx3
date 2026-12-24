@@ -1930,7 +1930,7 @@ extern int gChanCacheLRU[];
  * Zeroes gChanCache[i] and gChanCacheLRU[i] for i 0-47: the bucket node rings gGenCacheBucket() allocates and their
  * current nodes. It takes no parameters here, though On Tour declares it as a cAnimDataBase method.
  */
-extern "C" void cAnimDataBase_initChanCache(void)
+void cAnimDataBase::initChanCache()
 {
     for (int i = 0; i < 48; i++)
     {
@@ -1966,7 +1966,7 @@ extern sAnimNode_311110* gChanCacheLRU_311110[] __asm__("gChanCacheLRU");
  * gChanCacheLRU[bank] (the bucket's current node) are zeroed. Called by cAnimDataBase::~cAnimDataBase and before animation data is
  * unloaded (scripter/scanimmgr, fe/fereal, ai/ai).
  */
-extern "C" void cAnimDataBase_purgeChanCache(void)
+void cAnimDataBase::purgeChanCache()
 {
     for (int bank = 0; bank < 48; bank++)
     {

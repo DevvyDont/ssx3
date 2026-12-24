@@ -61,6 +61,12 @@ struct cAttachedEmitterFX {
     void resumeEmitter(int emitterIndex) __asm__("cAttachedEmitterFX_resumeEmitter");
     void disableEmitter(int emitterIndex) __asm__("cAttachedEmitterFX_disableEmitter");
     void enableEmitter(int emitterIndex) __asm__("cAttachedEmitterFX_enableEmitter");
+    static void loadEmitterTypes() __asm__("cAttachedEmitterFX_loadEmitterTypes");
+    static void freeEmitterTypes() __asm__("cAttachedEmitterFX_freeEmitterTypes");
+    static void writeToReplayFrame() __asm__("cAttachedEmitterFX_writeToReplayFrame");
+    static void readFromReplayFrame() __asm__("cAttachedEmitterFX_readFromReplayFrame");
+    static void fillEmitterTypes0To9() __asm__("cAttachedEmitterFX_fillEmitterTypes0To9");
+    static void fillEmitterTypes10To19() __asm__("cAttachedEmitterFX_fillEmitterTypes10To19");
 };
 
 CHECK_OFFSET(cAttachedEmitterFX, mBonesLookedUp, 0x000);

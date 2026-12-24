@@ -1982,7 +1982,7 @@ extern "C" int cSectionMan_getWorldSectionIDFromBESectionID(void* self, int a1);
  *
  * @return the world section ID
  */
-extern "C" int cSSXScriptEngine_GetTransportWorldSectionID()
+int cSSXScriptEngine::GetTransportWorldSectionID()
 {
     return cSectionMan_getWorldSectionIDFromBESectionID(SSXApp->Game->SectionMan, 43);
 }
@@ -4121,6 +4121,7 @@ bool cScriptDatabaseObject::IsEntityInUseByPlayer(int i, int val)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject_GetDatabaseObject);
 #ifdef SKIP_ASM
+extern "C" cScriptDatabaseObject* cScriptDatabaseObject_GetDatabaseObject();
 extern cScriptDatabaseObject* cScriptDatabaseObject_mpDatabaseObject;
 
 /**
@@ -4129,7 +4130,7 @@ extern cScriptDatabaseObject* cScriptDatabaseObject_mpDatabaseObject;
  *
  * @return the database
  */
-extern "C" cScriptDatabaseObject* cScriptDatabaseObject_GetDatabaseObject()
+cScriptDatabaseObject* cScriptDatabaseObject::GetDatabaseObject()
 {
     return cScriptDatabaseObject_mpDatabaseObject;
 }

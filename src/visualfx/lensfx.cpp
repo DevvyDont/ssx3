@@ -485,7 +485,7 @@ extern int cRenderStateMan_m_initialized;
  * cRenderStateMan_m_state is destroyed through its virtual slot 1 (deleting destructor, flag 3). The flag is then
  * cleared.
  */
-extern "C" void cRenderStateMan_purge(void)
+void cRenderStateMan::purge()
 {
     if (cRenderStateMan_m_initialized != 0) {
         int i;
@@ -540,7 +540,7 @@ static inline void lensVecOneED048(sLensVec_ED048* v)
  * kWPR_ScreenTint, kWPR_SkyBox, kWPR_Sun, kWPR_Surface, kWPR_Lighting and kWPR_Weather (m_query[0..8]), clears
  * m_inTunnel and sets m_colour and m_lightMapColour to one. Then sets cRenderStateMan_m_initialized.
  */
-extern "C" void cRenderStateMan_init(void)
+void cRenderStateMan::init()
 {
     cWorldPainterMan* pm = SSXApp->Game->World->m_pWorldPainterMan;
     int i;
@@ -808,7 +808,7 @@ INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_getIrradiance);
  * @param index  the render state (view) index
  * @return pointer to the row's irradiance block
  */
-extern "C" void* cRenderStateMan_getIrradiance(int index)
+void* cRenderStateMan::getIrradiance(int index)
 {
     return cRenderStateMan_m_state[index].m_irradiance;
 }
@@ -879,7 +879,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SunPitchOffset(int i)
+float cRenderStateMan::SunPitchOffset(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
@@ -901,7 +901,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SunYawOffset(int i)
+float cRenderStateMan::SunYawOffset(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
@@ -923,7 +923,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SunColorR(int i)
+float cRenderStateMan::SunColorR(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
@@ -945,7 +945,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SunColorG(int i)
+float cRenderStateMan::SunColorG(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
@@ -967,7 +967,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SunColorB(int i)
+float cRenderStateMan::SunColorB(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
@@ -989,7 +989,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SunIntensity(int i)
+float cRenderStateMan::SunIntensity(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
@@ -1012,7 +1012,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the sun type
  */
-extern "C" int cRenderStateMan_SunType(int i)
+int cRenderStateMan::SunType(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
@@ -1034,7 +1034,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_LensIntensity(int i)
+float cRenderStateMan::LensIntensity(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
@@ -1056,7 +1056,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SunRadius(int i)
+float cRenderStateMan::SunRadius(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
@@ -1188,7 +1188,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_DrawDistance(int i)
+float cRenderStateMan::DrawDistance(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[0]->m_data;
@@ -1211,7 +1211,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SkyBoxRotation(int i)
+float cRenderStateMan::SkyBoxRotation(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[4]->m_data;
@@ -1234,7 +1234,7 @@ extern int cRenderStateMan_m_indoor;
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SnowIntensity(int i)
+float cRenderStateMan::SnowIntensity(int i)
 {
     if (cRenderStateMan_m_indoor == 0) {
         tRenderState* renderState = &cRenderStateMan_m_state[i];
@@ -1259,7 +1259,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_FlakeSize(int i)
+float cRenderStateMan::FlakeSize(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
@@ -1282,7 +1282,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_WindIntensity(int i)
+float cRenderStateMan::WindIntensity(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
@@ -1305,7 +1305,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_WindRotation(int i)
+float cRenderStateMan::WindRotation(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
@@ -1328,7 +1328,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SnowFlurries(int i)
+float cRenderStateMan::SnowFlurries(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
@@ -1351,7 +1351,7 @@ extern int cRenderStateMan_m_indoor;
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SnowFluffItensity(int i)
+float cRenderStateMan::SnowFluffItensity(int i)
 {
     if (cRenderStateMan_m_indoor == 0) {
         tRenderState* renderState = &cRenderStateMan_m_state[i];
@@ -1377,7 +1377,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SnowFluffWindIntensity(int i)
+float cRenderStateMan::SnowFluffWindIntensity(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
@@ -1400,7 +1400,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SnowGravityMultiplier(int i)
+float cRenderStateMan::SnowGravityMultiplier(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
@@ -1423,7 +1423,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_Temperature(int i)
+float cRenderStateMan::Temperature(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
@@ -1446,7 +1446,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_LightningChance(int i)
+float cRenderStateMan::LightningChance(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
@@ -1469,7 +1469,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SnowFlakeColourA(int i)
+float cRenderStateMan::SnowFlakeColourA(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;

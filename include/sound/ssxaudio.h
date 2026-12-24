@@ -56,6 +56,7 @@ struct AudioTable {
 
     // Methods bound to their retail symbols by asm labels.
     float evaluate(float x) __asm__("AudioTable_evaluate");
+    static float evaluateByIndex(int i, float inputValue) __asm__("AudioTable_evaluateByIndex");
 };
 
 CHECK_OFFSET(AudioTable, x, 0x00);
@@ -936,6 +937,14 @@ struct cSSXAudio : cController {
     virtual void BANKMONITOR_DestroyAll1(tSndCallback key) __asm__("cSSXAudio_BANKMONITOR_DestroyAll1");
     // cMusicSys's pure slot 1 (cSSXAudio_cMusicSys_vtbl)
     virtual int PlayLoopBeat(cMonitorInstance* cue) __asm__("cSSXAudio_PlayLoopBeat");
+    static void WipeoutStart() __asm__("cSSXAudio_WipeoutStart");
+    static void WipeoutEnd() __asm__("cSSXAudio_WipeoutEnd");
+    static void AvalancheObjectHit() __asm__("cSSXAudio_AvalancheObjectHit");
+    static void BonusSFX() __asm__("cSSXAudio_BonusSFX");
+    bool IsRivalEvent() __asm__("cSSXAudio_IsRivalEvent");
+    bool IsPeakChallengeEvent() __asm__("cSSXAudio_IsPeakChallengeEvent");
+    bool IsPeakTimeEvent() __asm__("cSSXAudio_IsPeakTimeEvent");
+    bool IsPeakPointsEvent() __asm__("cSSXAudio_IsPeakPointsEvent");
 };
 
 CHECK_OFFSET(cSSXAudio, mLanguageBigFile, 0x5728);

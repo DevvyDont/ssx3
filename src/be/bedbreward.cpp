@@ -237,7 +237,7 @@ INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_purgeInterface);
 /**
  * Frees the new-race interface singleton cBENewRaceInterface_instance (a plain delete) and clears it.
  */
-extern "C" void cBENewRaceInterface_purgeInterface(void)
+void cBENewRaceInterface::purgeInterface()
 {
     delete cBENewRaceInterface_instance;
     cBENewRaceInterface_instance = 0;
@@ -252,7 +252,7 @@ INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getNumberRiders);
  *
  * @return humans + mission riders + AI riders
  */
-extern "C" int cBENewRaceInterface_getNumberRiders(void) {
+int cBENewRaceInterface::getNumberRiders() {
     return cBENewRaceInterface_newRace.iNumberRiders;
 }
 #endif
@@ -265,7 +265,7 @@ INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getNumberHumans);
  *
  * @return iNumberHumans
  */
-extern "C" int cBENewRaceInterface_getNumberHumans(void) {
+int cBENewRaceInterface::getNumberHumans() {
     return cBENewRaceInterface_newRace.iNumberHumans;
 }
 #endif
@@ -278,7 +278,7 @@ INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getAIRiders_Num);
  *
  * @return iNumberAI
  */
-extern "C" int cBENewRaceInterface_getAIRiders_Num(void) {
+int cBENewRaceInterface::getAIRiders_Num() {
     return cBENewRaceInterface_newRace.iNumberAI;
 }
 #endif
@@ -291,7 +291,7 @@ INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getNumberMission);
  *
  * @return iNumberMissionRiders
  */
-extern "C" int cBENewRaceInterface_getNumberMission(void) {
+int cBENewRaceInterface::getNumberMission() {
     return cBENewRaceInterface_newRace.iNumberMissionRiders;
 }
 #endif
@@ -318,7 +318,7 @@ INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getRaceTime);
  *
  * @return the race time
  */
-extern "C" int cBENewRaceInterface_getRaceTime(void) {
+int cBENewRaceInterface::getRaceTime() {
     return cBENewRaceInterface_newRace.iRaceTime;
 }
 #endif
@@ -332,7 +332,7 @@ INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getGameMode);
  *
  * @return cGameMode, sign-extended
  */
-extern "C" int cBENewRaceInterface_getGameMode(void) {
+int cBENewRaceInterface::getGameMode() {
     return cBENewRaceInterface_newRace.cGameMode;
 }
 #endif
@@ -346,7 +346,7 @@ INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getGameEvent);
  *
  * @return cGameEvent, sign-extended
  */
-extern "C" int cBENewRaceInterface_getGameEvent(void) {
+int cBENewRaceInterface::getGameEvent() {
     return cBENewRaceInterface_newRace.cGameEvent;
 }
 #endif
@@ -360,7 +360,7 @@ INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getGamePath);
  *
  * @return cGamePath, sign-extended
  */
-extern "C" int cBENewRaceInterface_getGamePath(void) {
+int cBENewRaceInterface::getGamePath() {
     return cBENewRaceInterface_newRace.cGamePath;
 }
 #endif
@@ -408,7 +408,7 @@ extern int cBENewRaceInterface_mNextLocation;
  *
  * @return the next location
  */
-extern "C" int cBENewRaceInterface_getNextLocationID(void) {
+int cBENewRaceInterface::getNextLocationID() {
     return cBENewRaceInterface_mNextLocation;
 }
 #endif
@@ -422,7 +422,7 @@ extern int cBENewRaceInterface_bIsBamLocation;
  *
  * @return the flag
  */
-extern "C" int cBENewRaceInterface_isDebugBAMLocation(void) {
+int cBENewRaceInterface::isDebugBAMLocation() {
     return cBENewRaceInterface_bIsBamLocation;
 }
 #endif
@@ -434,7 +434,7 @@ extern int cBENewRaceInterface_bIsBamLocation;
 /**
  * Clears the flag cBENewRaceInterface_bIsBamLocation (see cBENewRaceInterface_setLocationID and cBENewRaceInterface_isDebugBAMLocation).
  */
-extern "C" void cBENewRaceInterface_setDebugNonBAMLocation(void) {
+void cBENewRaceInterface::setDebugNonBAMLocation() {
     cBENewRaceInterface_bIsBamLocation = 0;
 }
 #endif
@@ -482,7 +482,7 @@ INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_setNewRaceActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-extern "C" void cBENewRaceInterface_setNewRaceActive(int isActive) {
+void cBENewRaceInterface::setNewRaceActive(int isActive) {
     cBENewRaceInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -507,7 +507,7 @@ INCLUDE_ASM("be/bedbreward", cBENewPlayerInterface_purgeInterface);
  * Frees the new-player interface singleton cBENewPlayerInterface_instance (a plain delete)
  * and clears it.
  */
-extern "C" void cBENewPlayerInterface_purgeInterface(void)
+void cBENewPlayerInterface::purgeInterface()
 {
     delete cBENewPlayerInterface_instance;
     cBENewPlayerInterface_instance = 0;
@@ -522,7 +522,7 @@ INCLUDE_ASM("be/bedbreward", cBENewPlayerInterface_setNewPlayerActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-extern "C" void cBENewPlayerInterface_setNewPlayerActive(int isActive) {
+void cBENewPlayerInterface::setNewPlayerActive(int isActive) {
     cBENewPlayerInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -556,7 +556,7 @@ INCLUDE_ASM("be/bedbreward", cBEMissionInterface_purgeInterface);
 /**
  * Frees the mission interface singleton cBEMissionInterface_instance (a plain delete) and clears it.
  */
-extern "C" void cBEMissionInterface_purgeInterface(void)
+void cBEMissionInterface::purgeInterface()
 {
     delete cBEMissionInterface_instance;
     cBEMissionInterface_instance = 0;
@@ -598,7 +598,7 @@ INCLUDE_ASM("be/bedbreward", cBEMissionInterface_setMissionActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-extern "C" void cBEMissionInterface_setMissionActive(int isActive) {
+void cBEMissionInterface::setMissionActive(int isActive) {
     cBEMissionInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -622,7 +622,7 @@ INCLUDE_ASM("be/bedbreward", cBEOptionInterface_purgeInterface);
 /**
  * Frees the option interface singleton cBEOptionInterface_instance (a plain delete) and clears it.
  */
-extern "C" void cBEOptionInterface_purgeInterface(void)
+void cBEOptionInterface::purgeInterface()
 {
     delete cBEOptionInterface_instance;
     cBEOptionInterface_instance = 0;
@@ -745,7 +745,7 @@ INCLUDE_ASM("be/bedbreward", cBEOptionInterface_getUseAutoLoad);
  *
  * @return 0
  */
-extern "C" int cBEOptionInterface_getUseAutoLoad(void) {
+int cBEOptionInterface::getUseAutoLoad() {
     return 0;
 }
 #endif
@@ -757,7 +757,7 @@ INCLUDE_ASM("be/bedbreward", cBEOptionInterface_getLanguage);
  *
  * @return the language index, 0-7
  */
-extern "C" int cBEOptionInterface_getLanguage(void)
+int cBEOptionInterface::getLanguage()
 {
     return ((unsigned)cBEOptionInterface_mOption.v[0] >> 22) & 7;
 }
@@ -895,7 +895,7 @@ INCLUDE_ASM("be/bedbreward", cBEOptionInterface_getSoundMode);
  *
  * @return the sound output mode, 0-3
  */
-extern "C" int cBEOptionInterface_getSoundMode(void)
+int cBEOptionInterface::getSoundMode()
 {
     return ((unsigned)cBEOptionInterface_mOption.v[0] >> 12) & 3;
 }
@@ -908,7 +908,7 @@ INCLUDE_ASM("be/bedbreward", cBEOptionInterface_getAudioMix);
  *
  * @return the mix setting, 0-3
  */
-extern "C" int cBEOptionInterface_getAudioMix(void)
+int cBEOptionInterface::getAudioMix()
 {
     return ((unsigned)cBEOptionInterface_mOption.v[0] >> 14) & 3;
 }
@@ -921,7 +921,7 @@ INCLUDE_ASM("be/bedbreward", cBEOptionInterface_getRadioBigVolume);
  *
  * @return the volume, 0-15
  */
-extern "C" int cBEOptionInterface_getRadioBigVolume(void)
+int cBEOptionInterface::getRadioBigVolume()
 {
     return cBEOptionInterface_mOption.v[0] & 0xF;
 }
@@ -947,7 +947,7 @@ INCLUDE_ASM("be/bedbreward", cBEOptionInterface_getSFXVolume);
  *
  * @return the volume, 0-15
  */
-extern "C" int cBEOptionInterface_getSFXVolume(void)
+int cBEOptionInterface::getSFXVolume()
 {
     return ((unsigned)cBEOptionInterface_mOption.v[0] >> 8) & 0xF;
 }
@@ -963,7 +963,7 @@ extern char D_00535612[];
  *
  * @return 1 when enabled, else 0
  */
-extern "C" int cBEOptionInterface_getUseArcadeSFX(void)
+int cBEOptionInterface::getUseArcadeSFX()
 {
     int upperHalf = *(short*)D_00535612;
     return upperHalf & 1;
@@ -977,7 +977,7 @@ INCLUDE_ASM("be/bedbreward", cBEOptionInterface_getUseDJSpeechSFX);
  *
  * @return 1 when enabled, else 0
  */
-extern "C" int cBEOptionInterface_getUseDJSpeechSFX(void)
+int cBEOptionInterface::getUseDJSpeechSFX()
 {
     return (cBEOptionInterface_mOption.v[0] >> 17) & 1;
 }
@@ -990,7 +990,7 @@ INCLUDE_ASM("be/bedbreward", cBEOptionInterface_getUseVOIP);
  *
  * @return 1 when enabled, else 0
  */
-extern "C" int cBEOptionInterface_getUseVOIP(void)
+int cBEOptionInterface::getUseVOIP()
 {
     return (cBEOptionInterface_mOption.v[0] >> 18) & 1;
 }
@@ -1072,7 +1072,7 @@ INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setOptionActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-extern "C" void cBEOptionInterface_setOptionActive(int isActive) {
+void cBEOptionInterface::setOptionActive(int isActive) {
     cBEOptionInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -1116,7 +1116,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_purgeInterface);
 /**
  * Frees the network interface singleton cBENetworkInterface_instance (a plain delete) and clears it.
  */
-extern "C" void cBENetworkInterface_purgeInterface(void)
+void cBENetworkInterface::purgeInterface()
 {
     delete cBENetworkInterface_instance;
     cBENetworkInterface_instance = 0;
@@ -1145,7 +1145,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getIsNetworkGame);
  *
  * @return bIsNetworkGame
  */
-extern "C" int cBENetworkInterface_getIsNetworkGame(void) {
+int cBENetworkInterface::getIsNetworkGame() {
     return cBENetworkInterface_networkOpt.bIsNetworkGame;
 }
 #endif
@@ -1172,7 +1172,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getIsRankedGame);
  *
  * @return bIsRankedGame
  */
-extern "C" int cBENetworkInterface_getIsRankedGame(void) {
+int cBENetworkInterface::getIsRankedGame() {
     return cBENetworkInterface_networkOpt.bIsRankedGame;
 }
 #endif
@@ -1200,7 +1200,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getIsHost);
  *
  * @return bIsHost
  */
-extern "C" int cBENetworkInterface_getIsHost(void) {
+int cBENetworkInterface::getIsHost() {
     return cBENetworkInterface_networkOpt.bIsHost;
 }
 #endif
@@ -1227,7 +1227,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getPort);
  *
  * @return iPort
  */
-extern "C" int cBENetworkInterface_getPort(void) {
+int cBENetworkInterface::getPort() {
     return cBENetworkInterface_networkOpt.iPort;
 }
 #endif
@@ -1240,7 +1240,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setLatency);
  *
  * @param latency  the latency
  */
-extern "C" void cBENetworkInterface_setLatency(float latency) {
+void cBENetworkInterface::setLatency(float latency) {
     cBENetworkInterface_networkOpt.fLatency = latency;
 }
 #endif
@@ -1253,7 +1253,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getLatency);
  *
  * @return fLatency
  */
-extern "C" float cBENetworkInterface_getLatency(void) {
+float cBENetworkInterface::getLatency() {
     return cBENetworkInterface_networkOpt.fLatency;
 }
 #endif
@@ -1280,7 +1280,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getClientID);
  *
  * @return iClientID
  */
-extern "C" int cBENetworkInterface_getClientID(void) {
+int cBENetworkInterface::getClientID() {
     return cBENetworkInterface_networkOpt.iClientID;
 }
 #endif
@@ -1309,7 +1309,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getHostName);
  *
  * @return the host name buffer
  */
-extern "C" void* cBENetworkInterface_getHostName(void) {
+void* cBENetworkInterface::getHostName() {
     return cBENetworkInterface_networkOpt.strHostName;
 }
 #endif
@@ -1338,7 +1338,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getGameName);
  *
  * @return the game name buffer
  */
-extern "C" void* cBENetworkInterface_getGameName(void) {
+void* cBENetworkInterface::getGameName() {
     return cBENetworkInterface_networkOpt.strGameName;
 }
 #endif
@@ -1367,7 +1367,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getPassword);
  *
  * @return the password buffer
  */
-extern "C" void* cBENetworkInterface_getPassword(void) {
+void* cBENetworkInterface::getPassword() {
     return cBENetworkInterface_networkOpt.strPassword;
 }
 #endif
@@ -1380,7 +1380,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setNetworkActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-extern "C" void cBENetworkInterface_setNetworkActive(int isActive) {
+void cBENetworkInterface::setNetworkActive(int isActive) {
     cBENetworkInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -1408,7 +1408,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getMyCharacterID);
  *
  * @return this player's character id
  */
-extern "C" int cBENetworkInterface_getMyCharacterID(void) {
+int cBENetworkInterface::getMyCharacterID() {
     return cBENetworkInterface_networkOpt.MyCharacterID;
 }
 #endif
@@ -1436,7 +1436,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getOpponentCharacterID);
  *
  * @return the remote player's character id
  */
-extern "C" int cBENetworkInterface_getOpponentCharacterID(void) {
+int cBENetworkInterface::getOpponentCharacterID() {
     return cBENetworkInterface_networkOpt.OpponentCharacterID;
 }
 #endif
@@ -1464,7 +1464,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getMyStats);
  *
  * @return the stats block
  */
-extern "C" tRiderStats* cBENetworkInterface_getMyStats(void) {
+tRiderStats* cBENetworkInterface::getMyStats() {
     return (&cBENetworkInterface_networkOpt.MyStats);
 }
 #endif
@@ -1492,7 +1492,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getOpponentStats);
  *
  * @return the stats block
  */
-extern "C" tRiderStats* cBENetworkInterface_getOpponentStats(void) {
+tRiderStats* cBENetworkInterface::getOpponentStats() {
     return (&cBENetworkInterface_networkOpt.OpponentStats);
 }
 #endif
@@ -1506,7 +1506,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getOpponentName);
  *
  * @return the name buffer
  */
-extern "C" void* cBENetworkInterface_getOpponentName(void) {
+void* cBENetworkInterface::getOpponentName() {
     return cBENetworkInterface_networkOpt.strOpponentName;
 }
 #endif
@@ -1520,7 +1520,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getMyName);
  *
  * @return the name buffer
  */
-extern "C" void* cBENetworkInterface_getMyName(void) {
+void* cBENetworkInterface::getMyName() {
     return cBENetworkInterface_networkOpt.strMyName;
 }
 #endif
@@ -1547,7 +1547,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getOpponentAttributes);
  *
  * @return the attribute bytes
  */
-extern "C" unsigned char* cBENetworkInterface_getOpponentAttributes(void) {
+unsigned char* cBENetworkInterface::getOpponentAttributes() {
     return cBENetworkInterface_networkOpt.oppCharacterAttributes;
 }
 #endif
@@ -1559,7 +1559,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getRankedGameCharacterLevel);
  *
  * @return 8
  */
-extern "C" int cBENetworkInterface_getRankedGameCharacterLevel(void) {
+int cBENetworkInterface::getRankedGameCharacterLevel() {
     return 8;
 }
 #endif
@@ -1572,7 +1572,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getOverallOpponentLevel);
  *
  * @return the overall level
  */
-extern "C" int cBENetworkInterface_getOverallOpponentLevel(void)
+int cBENetworkInterface::getOverallOpponentLevel()
 {
     int sum = 0;
     for (int i = 0; i < 7; i++) {
@@ -1601,7 +1601,7 @@ INCLUDE_ASM("be/bedbreward", cBEStatInterface_purgeInterface);
 /**
  * Frees the stat interface singleton cBEStatInterface_instance (a plain delete) and clears it.
  */
-extern "C" void cBEStatInterface_purgeInterface(void)
+void cBEStatInterface::purgeInterface()
 {
     delete cBEStatInterface_instance;
     cBEStatInterface_instance = 0;
@@ -1616,7 +1616,7 @@ INCLUDE_ASM("be/bedbreward", cBEStatInterface_setStatActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-extern "C" void cBEStatInterface_setStatActive(int isActive) {
+void cBEStatInterface::setStatActive(int isActive) {
     cBEStatInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -1683,7 +1683,7 @@ INCLUDE_ASM("be/bedbreward", cBEBAGTInterface_purgeInterface);
  * Frees the BAGT (board and grab tricks) interface singleton cBEBAGTInterface_instance (a plain
  * delete) and clears it.
  */
-extern "C" void cBEBAGTInterface_purgeInterface(void)
+void cBEBAGTInterface::purgeInterface()
 {
     delete cBEBAGTInterface_instance;
     cBEBAGTInterface_instance = 0;
@@ -1698,7 +1698,7 @@ INCLUDE_ASM("be/bedbreward", cBEBAGTInterface_setBAGTActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-extern "C" void cBEBAGTInterface_setBAGTActive(int isActive) {
+void cBEBAGTInterface::setBAGTActive(int isActive) {
     cBEBAGTInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -1721,7 +1721,7 @@ INCLUDE_ASM("be/bedbreward", cBEScoreInterface_purgeInterface);
 /**
  * Frees the score interface singleton cBEScoreInterface_instance (a plain delete) and clears it.
  */
-extern "C" void cBEScoreInterface_purgeInterface(void)
+void cBEScoreInterface::purgeInterface()
 {
     delete cBEScoreInterface_instance;
     cBEScoreInterface_instance = 0;
@@ -1791,7 +1791,7 @@ INCLUDE_ASM("be/bedbreward", cBEScoreInterface_setScoreActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-extern "C" void cBEScoreInterface_setScoreActive(int isActive) {
+void cBEScoreInterface::setScoreActive(int isActive) {
     cBEScoreInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -1826,7 +1826,7 @@ INCLUDE_ASM("be/bedbreward", cBEAggressionInterface_purgeInterface);
  * Frees the aggression interface singleton cBEAggressionInterface_instance (a plain delete) and
  * clears it.
  */
-extern "C" void cBEAggressionInterface_purgeInterface(void)
+void cBEAggressionInterface::purgeInterface()
 {
     delete cBEAggressionInterface_instance;
     cBEAggressionInterface_instance = 0;
@@ -1841,7 +1841,7 @@ INCLUDE_ASM("be/bedbreward", cBEAggressionInterface_setAggressionActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-extern "C" void cBEAggressionInterface_setAggressionActive(int isActive) {
+void cBEAggressionInterface::setAggressionActive(int isActive) {
     cBEAggressionInterface_instance->bIsActive = isActive;
 }
 #endif

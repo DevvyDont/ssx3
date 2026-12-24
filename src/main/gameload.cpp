@@ -1262,7 +1262,7 @@ extern int gRenderBuckets[];
  *
  * cGame_render calls it in each of its three render paths.
  */
-extern "C" void cGame_renderBuckets(void)
+void cGame::renderBuckets()
 {
     int i;
     cBucketMan* mgr = &gBucketMan;

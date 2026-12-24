@@ -37,6 +37,7 @@
 struct tPatchRecord;        // world/patchrecord.h
 struct tLightMats;          // the preview's AddPatch argument (not laid out)
 
+struct cBezierMan;
 struct cBezierMan {
     float m_currPatchDist;           // 0x0 [O] cBezierMan::m_currPatchDist; [P] GetPatchDist (lwc1 0) / SetPatchDist
                                      //     (swc1 0); [U] cBezierMan_GetPatchDist__FPv / cBezierMan_SetPatchDist__FPvf
@@ -71,6 +72,7 @@ struct cBezierMan {
     virtual void AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip) = 0;
     virtual void AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip,
                           tLightMats* lightMats) __asm__("cBezierMan_AddPatch");    // 21, 22
+    static cBezierMan* getBezierMan() __asm__("cBezierMan_getBezierMan");
 };
 
 CHECK_OFFSET(cBezierMan, m_currPatchDist, 0x0);

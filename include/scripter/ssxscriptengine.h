@@ -764,6 +764,7 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
     void BuildCharacterBitRoleArray(int* flags, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
         __asm__("cSSXScriptEngine_BuildCharacterBitRoleArray");
     void InitOnce() __asm__("cSSXScriptEngine_InitOnce");
+    static int GetTransportWorldSectionID() __asm__("cSSXScriptEngine_GetTransportWorldSectionID");
 };
 
 CHECK_OFFSET(cSSXScriptEngine, mpMasterTableHeader, 0x52C);

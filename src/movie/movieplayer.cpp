@@ -44,7 +44,7 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_hasManager);
  *
  * @return 1 when the instance exists, else 0
  */
-extern "C" bool cMCOverlayManager_hasManager(void) {
+bool cMCOverlayManager::hasManager() {
     return cMCOverlayManager_instance != 0;
 }
 #endif
@@ -57,7 +57,7 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_purge);
  *
  * Deletes cMCOverlayManager_instance and sets it to null.
  */
-extern "C" void cMCOverlayManager_purge()
+void cMCOverlayManager::purge()
 {
     delete (cMCOverlayManager*)cMCOverlayManager_instance;
     cMCOverlayManager_instance = 0;
@@ -114,7 +114,7 @@ extern int cMCOverlayManager_mSaveInProgress;
  *
  * @return 1 while saving, else 0
  */
-extern "C" bool cMCOverlayManager_isSaveInProgress(void) {
+bool cMCOverlayManager::isSaveInProgress() {
     return cMCOverlayManager_mSaveInProgress != 0;
 }
 #endif

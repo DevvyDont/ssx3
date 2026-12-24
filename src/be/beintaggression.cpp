@@ -244,7 +244,7 @@ extern cBERaceDB cBELibrary_raceDB;
  * (cBELibrary_raceDB +0x49) is set.
  */
 // Re-clamps every player's aggression level towards the other riders to the limits of its current state.
-extern "C" void cBEAggressionInterface_regressAggression(void)
+void cBEAggressionInterface::regressAggression()
 {
     for (int i = 0; i < cBELibrary_raceDB.iNumberRiders; i++) {
         int profile = cBELibrary_getProfileIndex(i);

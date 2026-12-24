@@ -426,6 +426,7 @@ struct cMonitor : cSndPlayOpts {
     void MONITOR_DestroyAll() __asm__("cMonitor_MONITOR_DestroyAll");
     void MONITOR_DestroyAll1(tMonitorCallback callback) __asm__("cMonitor_MONITOR_DestroyAll1");
     void MONITOR_BeginMonitoring() __asm__("cMonitor_MONITOR_BeginMonitoring__FPv");
+    static void Tick100Hz() __asm__("cMonitor_Tick100Hz");
 };
 
 struct cBankMonitor : cMonitor {

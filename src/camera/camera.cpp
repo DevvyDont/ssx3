@@ -45,7 +45,7 @@ extern "C" void cChaseCameraController_switchCamera_SoftReset(cChaseCameraContro
  * m_uiNumPlayers is 2 or more (compared signed). Each reset is cChaseCameraController_switchCamera_SoftReset() on
  * that camera's ChaseController. Does nothing without a view manager.
  */
-extern "C" void cCamera_resetChaseControllerSwitches(void)
+void cCamera::resetChaseControllerSwitches()
 {
     cGame* cam = SSXApp->Game;
     cGameViewMan* viewMan = cam->ViewMan;
@@ -6404,7 +6404,7 @@ INCLUDE_ASM("camera/camera", cPIDFilter_getDefaultProportionFactor);
  *
  * @return 0.1f
  */
-extern "C" float cPIDFilter_getDefaultProportionFactor(void)
+float cPIDFilter::getDefaultProportionFactor()
 {
     return 0.1f;
 }
@@ -6951,7 +6951,7 @@ INCLUDE_ASM("camera/camera", cChaseCameraController_getPreferredChaseAlgorithm);
  *
  * @return 61
  */
-extern "C" int cChaseCameraController_getPreferredChaseAlgorithm(void) {
+int cChaseCameraController::getPreferredChaseAlgorithm() {
     return 61;
 }
 #endif

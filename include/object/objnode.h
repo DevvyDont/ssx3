@@ -153,6 +153,7 @@ struct cTypeObjNode : public cObjNode {
     virtual void update() __asm__("cTypeObjNode_update__FPv");
     virtual void render() __asm__("cTypeObjNode_render__FPv");
     virtual bool isType(int type) __asm__("cTypeObjNode_isType");
+    static int getObjNodeCount(int idx) __asm__("cTypeObjNode_getObjNodeCount");
 };
 
 CHECK_OFFSET(cTypeObjNode, ObjNodeType, 0x10);
@@ -205,6 +206,13 @@ struct cSortObjNode : public cTypeObjNode {
     virtual bool compare(const cObjNode* obj) __asm__("cSortObjNode_compare");
     virtual bool equal(const cObjNode* obj) __asm__("cSortObjNode_equal");
     virtual void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cSortObjNode_writeToReplayFrame");
+    static void init() __asm__("cSortObjNode_init");
+    static int nextSortIndex() __asm__("cSortObjNode_nextSortIndex");
+    static int nextNoSortIndex() __asm__("cSortObjNode_nextNoSortIndex");
+    static int getStaticSortIndex() __asm__("cSortObjNode_getStaticSortIndex");
+    static int getStaticNoSortIndex() __asm__("cSortObjNode_getStaticNoSortIndex");
+    static void setStaticSortIndex(int sortIndex) __asm__("cSortObjNode_setStaticSortIndex");
+    static void setStaticNoSortIndex(int noSortIndex) __asm__("cSortObjNode_setStaticNoSortIndex");
 };
 
 CHECK_OFFSET(cSortObjNode, SortIndex, 0x14);

@@ -50,6 +50,8 @@ struct cSoundSys {
     cSoundManager* GetSoundManager() __asm__("cSoundSys_GetSoundManager");
     virtual ~cSoundSys();                                           // 1 (_$_9cSoundSys)
     virtual int SetMode(int mode) __asm__("cSoundSys_SetMode");     // 2
+    static void SndAssert() __asm__("cSoundSys_SndAssert");
+    int SndRand() __asm__("cSoundSys_SndRand");
 };
 
 CHECK_OFFSET(cSoundSys, pManager, 0x0);

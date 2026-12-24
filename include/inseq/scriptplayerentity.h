@@ -106,6 +106,8 @@ struct cScriptPlayerEntity {
     // delete[] frees the array with operator_delete_array.
     static void operator delete(void* p) __asm__("operator_delete1");
     static void operator delete[](void* p) __asm__("operator_delete_array__FPv");
+    static int GetNumVariations1_impl(tInSeqScriptEntityBlockHeader* blockHeader)
+        __asm__("cScriptPlayerEntity_GetNumVariations1");
 };
 
 CHECK_OFFSET(tInSeqScriptEntityBlockHeader, blockSize, 0x0);

@@ -235,6 +235,7 @@ struct cLensFxMan {
     void ProcessLens(int idx) __asm__("cLensFxMan_ProcessLens");
     void SetNumViews(int numViews) __asm__("cLensFxMan_SetNumViews");
     void Lock(int locked) __asm__("cLensFxMan_Lock");
+    static float getHaloRadius(int type) __asm__("cLensFxMan_getHaloRadius");
 };
 
 CHECK_OFFSET(cLensFxMan, mViewInfo, 0x000);

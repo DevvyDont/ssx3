@@ -2558,7 +2558,7 @@ extern int cTypeObjNode_ObjNodeCount[];
  * @param idx  node type (tObjNodeType)
  * @return the live count for that type
  */
-extern "C" int cTypeObjNode_getObjNodeCount(int idx)
+int cTypeObjNode::getObjNodeCount(int idx)
 {
     return cTypeObjNode_ObjNodeCount[idx];
 }
@@ -2621,7 +2621,7 @@ extern int cSortObjNode_ObjNodeNoSortIndex;
 /**
  * Resets both sort-index counters (cSortObjNode_ObjNodeSortIndex, cSortObjNode_ObjNodeNoSortIndex) to 1.
  */
-extern "C" void cSortObjNode_init(void)
+void cSortObjNode::init()
 {
     cSortObjNode_ObjNodeSortIndex = 1;
     cSortObjNode_ObjNodeNoSortIndex = 1;
@@ -2637,7 +2637,7 @@ extern int cSortObjNode_ObjNodeSortIndex;
  *
  * @return the index before the increment
  */
-extern "C" int cSortObjNode_nextSortIndex(void)
+int cSortObjNode::nextSortIndex()
 {
     return cSortObjNode_ObjNodeSortIndex++;
 }
@@ -2652,7 +2652,7 @@ extern int cSortObjNode_ObjNodeNoSortIndex;
  *
  * @return the index before the increment
  */
-extern "C" int cSortObjNode_nextNoSortIndex(void)
+int cSortObjNode::nextNoSortIndex()
 {
     return cSortObjNode_ObjNodeNoSortIndex++;
 }
@@ -2667,7 +2667,7 @@ extern int cSortObjNode_ObjNodeSortIndex;
  *
  * @return cSortObjNode_ObjNodeSortIndex
  */
-extern "C" int cSortObjNode_getStaticSortIndex(void) {
+int cSortObjNode::getStaticSortIndex() {
     return cSortObjNode_ObjNodeSortIndex;
 }
 #endif
@@ -2681,7 +2681,7 @@ extern int cSortObjNode_ObjNodeNoSortIndex;
  *
  * @return cSortObjNode_ObjNodeNoSortIndex
  */
-extern "C" int cSortObjNode_getStaticNoSortIndex(void) {
+int cSortObjNode::getStaticNoSortIndex() {
     return cSortObjNode_ObjNodeNoSortIndex;
 }
 #endif
@@ -2695,7 +2695,7 @@ extern int cSortObjNode_ObjNodeSortIndex;
  *
  * @param sortIndex  new counter value
  */
-extern "C" void cSortObjNode_setStaticSortIndex(int sortIndex) {
+void cSortObjNode::setStaticSortIndex(int sortIndex) {
     cSortObjNode_ObjNodeSortIndex = sortIndex;
 }
 #endif
@@ -2709,7 +2709,7 @@ extern int cSortObjNode_ObjNodeNoSortIndex;
  *
  * @param noSortIndex  new counter value
  */
-extern "C" void cSortObjNode_setStaticNoSortIndex(int noSortIndex) {
+void cSortObjNode::setStaticNoSortIndex(int noSortIndex) {
     cSortObjNode_ObjNodeNoSortIndex = noSortIndex;
 }
 #endif
@@ -3892,7 +3892,7 @@ extern int cEffectModifier_EffectCount;
  *
  * @return cEffectModifier_EffectCount
  */
-extern "C" int cEffectModifier_getEffectCount(void) {
+int cEffectModifier::getEffectCount() {
     return cEffectModifier_EffectCount;
 }
 #endif
@@ -3938,7 +3938,7 @@ extern int cDynamicParticleModifier_DynamicParticleCount;
  *
  * @return cDynamicParticleModifier_DynamicParticleCount
  */
-extern "C" int cDynamicParticleModifier_getDynamicParticleCount(void) {
+int cDynamicParticleModifier::getDynamicParticleCount() {
     return cDynamicParticleModifier_DynamicParticleCount;
 }
 #endif

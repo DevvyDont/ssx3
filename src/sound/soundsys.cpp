@@ -349,6 +349,7 @@ float AudioTable::evaluate(float x)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", AudioTable_evaluateByIndex);
 #ifdef SKIP_ASM
+extern "C" float AudioTable_evaluateByIndex(int i, float inputValue);
 
 extern "C" float AudioTable_evaluate(AudioTable* c, float v);
 extern AudioTable gAudioTables[];
@@ -362,7 +363,7 @@ extern AudioTable gAudioTables[];
  * @param inputValue  the input value
  * @return the curve's value
  */
-extern "C" float AudioTable_evaluateByIndex(int i, float inputValue)
+float AudioTable::evaluateByIndex(int i, float inputValue)
 {
     return AudioTable_evaluate(&gAudioTables[i], inputValue);
 }
@@ -2815,7 +2816,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_WipeoutStart);
  *
  * No code references it; it sits between cSSXAudio_Wipeout and cSSXAudio_WipeoutHit.
  */
-extern "C" void cSSXAudio_WipeoutStart(void) {
+void cSSXAudio::WipeoutStart() {
 
 }
 #endif
@@ -3288,7 +3289,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_WipeoutEnd);
 /**
  * Does nothing (an empty function; the retail image has no call or data reference to it).
  */
-extern "C" void cSSXAudio_WipeoutEnd(void) {
+void cSSXAudio::WipeoutEnd() {
 
 }
 #endif
@@ -6285,7 +6286,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_AvalancheObjectHit);
 /**
  * Does nothing (an empty function; the retail image has no call or data reference to it).
  */
-extern "C" void cSSXAudio_AvalancheObjectHit(void) {
+void cSSXAudio::AvalancheObjectHit() {
 
 }
 #endif
@@ -6295,7 +6296,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_BonusSFX);
 /**
  * Does nothing (an empty function; the retail image has no call or data reference to it).
  */
-extern "C" void cSSXAudio_BonusSFX(void) {
+void cSSXAudio::BonusSFX() {
 
 }
 #endif
@@ -9888,7 +9889,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
  *
  * @return true or false
  */
-extern "C" bool cSSXAudio_IsRivalEvent(void)
+bool cSSXAudio::IsRivalEvent()
 {
     cBE_getInterface_Fv(cBE_getBE(), 0);
     switch (cBENewRaceInterface_newRace.cGameEvent) {
@@ -9937,7 +9938,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
  *
  * @return true or false
  */
-extern "C" bool cSSXAudio_IsPeakChallengeEvent(void)
+bool cSSXAudio::IsPeakChallengeEvent()
 {
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if (cBENewRaceInterface_newRace.cGameEvent >= 6) {
@@ -9962,7 +9963,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
  *
  * @return true or false
  */
-extern "C" bool cSSXAudio_IsPeakTimeEvent(void)
+bool cSSXAudio::IsPeakTimeEvent()
 {
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if (cBENewRaceInterface_newRace.cGameEvent >= 6) {
@@ -9987,7 +9988,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
  *
  * @return true or false
  */
-extern "C" bool cSSXAudio_IsPeakPointsEvent(void)
+bool cSSXAudio::IsPeakPointsEvent()
 {
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if (cBENewRaceInterface_newRace.cGameEvent >= 9) {

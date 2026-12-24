@@ -207,6 +207,8 @@ struct cTextureMan {
     void buildClutUpload(int idx, ulong** dma, ulong** gif) __asm__("cTextureMan_buildClutUpload");
     void setTextureFilter(int idx, int mmin, int mmag, int lodL, int k) __asm__("cTextureMan_setTextureFilter");
     void setTextureFunction(int idx, int tfx) __asm__("cTextureMan_setTextureFunction");
+    static void PurgeNonBindTexIDs() __asm__("cTextureMan_PurgeNonBindTexIDs");
+    static void PurgeBindTexIDs() __asm__("cTextureMan_PurgeBindTexIDs");
 };
 
 CHECK_OFFSET(tTexInfo, mMemAlloc, 0x00);

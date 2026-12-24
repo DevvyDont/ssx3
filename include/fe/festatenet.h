@@ -213,6 +213,9 @@ struct cFEStateNet : public cUIState {
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateNet_onGainFocus");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual bool onInputBegin(cUIInput* pInput) __asm__("cFEStateNet_onInputBegin");
+    static void setFEPath(int on) __asm__("cFEStateNet_setFEPath");
+    static int getFEPath() __asm__("cFEStateNet_getFEPath");
+    static bool fePathIsOnline() __asm__("cFEStateNet_fePathIsOnline");
 };
 
 CHECK_OFFSET(cFEStateNet, mHasFocus, 0x048);

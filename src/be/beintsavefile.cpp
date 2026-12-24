@@ -61,7 +61,7 @@ extern char* cBESaveInterface_replayBuffer;
  *
  * @return cBESaveInterface_replayBuffer
  */
-extern "C" char* cBESaveInterface_getReplayBuffer(void)
+char* cBESaveInterface::getReplayBuffer()
 {
     cBESaveInterface_bDoReplay = 1;
     if (cBESaveInterface_replayBuffer == 0)
@@ -84,7 +84,7 @@ extern char* cBESaveInterface_replayBuffer;
  *
  * @return the replay data
  */
-extern "C" char* cBESaveInterface_getGameReplayBuffer(void)
+char* cBESaveInterface::getGameReplayBuffer()
 {
     return cBESaveInterface_replayBuffer + cBE_getDataSize(cBE_getBE());
 }
@@ -101,7 +101,7 @@ extern void* cBESaveInterface_buffer;
  *
  * Deletes cBESaveInterface_buffer if set and sets it to null.
  */
-extern "C" void cBESaveInterface_releaseBuffer(void)
+void cBESaveInterface::releaseBuffer()
 {
     if (cBESaveInterface_buffer)
         cMemMan_free(cBESaveInterface_buffer);
@@ -120,7 +120,7 @@ extern char* cBESaveInterface_replayBuffer;
  *
  * Deletes cBESaveInterface_replayBuffer if set, then clears it and cBESaveInterface_bDoReplay.
  */
-extern "C" void cBESaveInterface_releaseReplayBuffer(void)
+void cBESaveInterface::releaseReplayBuffer()
 {
     if (cBESaveInterface_replayBuffer)
         cMemMan_free(cBESaveInterface_replayBuffer);
@@ -269,6 +269,7 @@ void* cBESaveInterface::generateSaveProfile(int idx)
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getSaveProfileSize);
 #ifdef SKIP_ASM
+extern "C" int cBESaveInterface_getSaveProfileSize();
 /**
  * Returns the size of a profile's memory-card save block.
  *
@@ -276,7 +277,7 @@ INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getSaveProfileSize);
  *
  * @return 0x9B61
  */
-extern "C" int cBESaveInterface_getSaveProfileSize()
+int cBESaveInterface::getSaveProfileSize()
 {
     return 39777;
 }
@@ -408,7 +409,7 @@ extern void* cBESaveInterface_buffer;
  *
  * Deletes cBESaveInterface_instance and clears it, then frees cBESaveInterface_buffer if set and clears it.
  */
-extern "C" void cBESaveInterface_purgeInterface(void)
+void cBESaveInterface::purgeInterface()
 {
     delete cBESaveInterface_instance;
     cBESaveInterface_instance = 0;

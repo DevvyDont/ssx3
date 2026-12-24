@@ -8,6 +8,7 @@
 #include "be/beintplayer.h"
 #include "be/beintoption.h"
 #include "pc_hook.h"
+#include "be/belibrary.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
@@ -46,7 +47,7 @@ INCLUDE_ASM("be/belibrary", cBELibrary_getCheatCharacterID);
  * @param index  race rider slot (On Tour iRider)
  * @return the cheat character ID (byte 0x12 of the record)
  */
-extern "C" signed char cBELibrary_getCheatCharacterID(int index)
+signed char cBELibrary::getCheatCharacterID(int index)
 {
     int charID = cBELibrary_raceDB[index];
     return cBELibrary_playerDB[charID].cCheatCharacterID;
@@ -112,7 +113,7 @@ INCLUDE_ASM("be/belibrary", cBELibrary_printMemory);
 /**
  * Does nothing (an empty function; nothing calls it).
  */
-extern "C" void cBELibrary_printMemory(void) {
+void cBELibrary::printMemory() {
 
 }
 #endif
@@ -248,7 +249,7 @@ extern "C" int cBELibrary_getScoreType(int a, int b);
  * @param gameEvent  the game event or stat kind
  * @return the table, or null
  */
-extern "C" void* cBELibrary_getHighScoreTable(int locationId, int gameEvent)
+void* cBELibrary::getHighScoreTable(int locationId, int gameEvent)
 {
     int type = cBELibrary_getScoreType(locationId, gameEvent);
     if (type == kNoScoreType) {
@@ -278,7 +279,7 @@ extern sScoreTypeMap cBELibrary_getScoreType_kScoreTypeMap[][2];
  * @param gameEvent  the event or stat kind
  * @return the score type index, or 26 when the pair has none
  */
-extern "C" int cBELibrary_getScoreType(int locationId, int gameEvent)
+int cBELibrary::getScoreType(int locationId, int gameEvent)
 {
     int i;
     if (locationId > 16) {
@@ -316,7 +317,7 @@ extern void* cBEInterface_vtbl[16];
  *
  * @return the interface
  */
-extern "C" cBEBoltInterface* cBEBoltInterface_getThis(void)
+cBEBoltInterface* cBEBoltInterface::getThis()
 {
     if (cBEBoltInterface_instance == 0) {
 #if RETAIL_VTABLES
@@ -338,13 +339,14 @@ extern "C" cBEBoltInterface* cBEBoltInterface_getThis(void)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getCharacterID);
 #ifdef SKIP_ASM
+extern "C" signed char cBEBoltInterface_getCharacterID(int rider);
 /**
  * Returns a race rider's character ID (cBELibrary_getCharacterID()).
  *
  * @param rider  race rider slot
  * @return the character ID
  */
-extern "C" signed char cBEBoltInterface_getCharacterID(int rider)
+signed char cBEBoltInterface::getCharacterID(int rider)
 {
     return cBELibrary_getCharacterID(rider);
 }
@@ -354,13 +356,14 @@ extern "C" signed char cBEBoltInterface_getCharacterID(int rider)
 // callee sits at a different .text offset in our object than in the target
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getProfileIndex);
 #ifdef SKIP_ASM
+extern "C" int cBEBoltInterface_getProfileIndex(int rider);
 /**
  * Returns a race rider's profile index (cBELibrary_getProfileIndex()).
  *
  * @param rider  race rider slot
  * @return the profile index
  */
-extern "C" int cBEBoltInterface_getProfileIndex(int rider)
+int cBEBoltInterface::getProfileIndex(int rider)
 {
     return cBELibrary_getProfileIndex(rider);
 }
@@ -604,7 +607,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  *
  * The reverse of cBEBoltInterface_storeVisibleFlags. The front end's load sequence (fereal) calls it on the bolt interface.
  */
-extern "C" void cBEBoltInterface_restoreVisibleFlags(void)
+void cBEBoltInterface::restoreVisibleFlags()
 {
     int profileIndex;
     int characterId;
@@ -1278,7 +1281,7 @@ extern "C" void cBEBoltDB_setBoltModelPart(cBEBoltDB* db, int groupId, int boltI
  * @param boltId  the bolt id
  * @param value  the new value
  */
-extern "C" void cBEBoltInterface_setBoltModelPart(int groupId, int boltId, int value) {
+void cBEBoltInterface::setBoltModelPart(int groupId, int boltId, int value) {
     cBELibrary_boltDB.setBoltModelPart(groupId, boltId, value);
 }
 #endif
@@ -1312,7 +1315,7 @@ extern "C" void cBEBoltDB_setBoltEquipPoints(cBEBoltDB* db, int groupId, int bol
  * @param boltId  the bolt id
  * @param value  the new value
  */
-extern "C" void cBEBoltInterface_setBoltEquipPoints(int groupId, int boltId, int value) {
+void cBEBoltInterface::setBoltEquipPoints(int groupId, int boltId, int value) {
     cBELibrary_boltDB.setBoltEquipPoints(groupId, boltId, value);
 }
 #endif

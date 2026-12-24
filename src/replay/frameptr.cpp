@@ -425,7 +425,7 @@ void cReplayFramePtr_getFrameBlock() __asm__("cReplayFramePtr_getFrameBlock__Fv"
 /**
  * Does nothing and returns nothing, despite the name: the body is empty.
  */
-void cReplayFramePtr_getFrameBlock()
+void cReplayFramePtr::getFrameBlock()
 {
 }
 #endif

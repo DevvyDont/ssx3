@@ -62,6 +62,10 @@ struct cBEBAGTInterface : public cBEInterface {
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void discard() __asm__("cBEBAGTInterface_discard");
     virtual void submit() __asm__("cBEBAGTInterface_submit");
+    static void purgeInterface() __asm__("cBEBAGTInterface_purgeInterface");
+    static void setBAGTActive(int isActive) __asm__("cBEBAGTInterface_setBAGTActive");
+    static void* getThis() __asm__("cBEBAGTInterface_getThis__Fv");
+    static void reloadProfileTricks(int i) __asm__("cBEBAGTInterface_reloadProfileTricks");
 };
 
 extern cBEBAGTInterface* cBEBAGTInterface_instance;

@@ -2151,7 +2151,7 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evDangerFail);
  *
  * @return 0.0
  */
-extern "C" float cRiderMetrix_evDangerFail(void) {
+float cRiderMetrix::evDangerFail() {
     return 0.0f;
 }
 #endif

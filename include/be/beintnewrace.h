@@ -148,6 +148,23 @@ struct cBENewRaceInterface : public cBEInterface {
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void discard() __asm__("cBENewRaceInterface_discard");
     virtual void submit() __asm__("cBENewRaceInterface_submit");
+    static void purgeInterface() __asm__("cBENewRaceInterface_purgeInterface");
+    static int getNumberRiders() __asm__("cBENewRaceInterface_getNumberRiders");
+    static int getNumberHumans() __asm__("cBENewRaceInterface_getNumberHumans");
+    static int getAIRiders_Num() __asm__("cBENewRaceInterface_getAIRiders_Num");
+    static int getNumberMission() __asm__("cBENewRaceInterface_getNumberMission");
+    static int getRaceTime() __asm__("cBENewRaceInterface_getRaceTime");
+    static int getGameMode() __asm__("cBENewRaceInterface_getGameMode");
+    static int getGameEvent() __asm__("cBENewRaceInterface_getGameEvent");
+    static int getGamePath() __asm__("cBENewRaceInterface_getGamePath");
+    static int getNextLocationID() __asm__("cBENewRaceInterface_getNextLocationID");
+    static int isDebugBAMLocation() __asm__("cBENewRaceInterface_isDebugBAMLocation");
+    static void setDebugNonBAMLocation() __asm__("cBENewRaceInterface_setDebugNonBAMLocation");
+    static void setNewRaceActive(int isActive) __asm__("cBENewRaceInterface_setNewRaceActive");
+    int getLocationID() __asm__("cBENewRaceInterface_getLocationID");
+    void* getEventName() __asm__("cBENewRaceInterface_getEventName");
+    void* getPathName() __asm__("cBENewRaceInterface_getPathName");
+    void* getModeName() __asm__("cBENewRaceInterface_getModeName");
 };
 
 CHECK_SIZE(cBENewRaceInterface, 0x10);

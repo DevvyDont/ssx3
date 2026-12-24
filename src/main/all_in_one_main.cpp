@@ -1508,7 +1508,7 @@ extern int cRealFE_mStartState;
  *
  * @param startState  the state to start the front end in
  */
-extern "C" void cRealFE_setStartState(int startState) {
+void cRealFE::setStartState(int startState) {
     cRealFE_mStartState = startState;
 }
 #endif
@@ -1523,7 +1523,7 @@ extern int cRealFE_mStartState;
  *
  * @return cRealFE_mStartState
  */
-extern "C" int cRealFE_getStartState(void) {
+int cRealFE::getStartState() {
     return cRealFE_mStartState;
 }
 #endif
@@ -1536,7 +1536,7 @@ extern int cRealFE_mMovieList;
 /**
  * Sets bit 2 (value 4) of the front end's movie flags, the static cRealFE_mMovieList.
  */
-extern "C" void cRealFE_playAttractMovie(void) {
+void cRealFE::playAttractMovie() {
     cRealFE_mMovieList |= 4;
 }
 #endif
@@ -3505,7 +3505,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isSavePressed);
  *
  * @return the save-pressed word
  */
-extern "C" int cFEMemCard_isSavePressed(void) {
+int cFEMemCard::isSavePressed() {
     return (cFEMemCard_mInstance->mIsSavePressed);
 }
 #endif
@@ -3522,7 +3522,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isLoadPressed);
  *
  * @return the load-pressed word
  */
-extern "C" int cFEMemCard_isLoadPressed(void) {
+int cFEMemCard::isLoadPressed() {
     return (cFEMemCard_mInstance->mIsLoadPressed);
 }
 #endif
@@ -3539,7 +3539,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isDeletePressed);
  *
  * @return the delete-pressed word
  */
-extern "C" int cFEMemCard_isDeletePressed(void) {
+int cFEMemCard::isDeletePressed() {
     return (cFEMemCard_mInstance->mIsDeletePressed);
 }
 #endif
@@ -3556,7 +3556,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isCancelPressed);
  *
  * @return the cancel-pressed word before it was cleared
  */
-extern "C" int cFEMemCard_isCancelPressed(void) {
+int cFEMemCard::isCancelPressed() {
     int temp_2;
 
     temp_2 = cFEMemCard_mInstance->mIsCancelPressed;
@@ -3577,7 +3577,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isOWPressed);
  *
  * @return the overwrite-pressed word
  */
-extern "C" int cFEMemCard_isOWPressed(void) {
+int cFEMemCard::isOWPressed() {
     return (cFEMemCard_mInstance->mIsOverwriteOK);
 }
 #endif
@@ -3594,7 +3594,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isDeviceSelected);
  *
  * @return the device-selected word
  */
-extern "C" int cFEMemCard_isDeviceSelected(void) {
+int cFEMemCard::isDeviceSelected() {
     return (cFEMemCard_mInstance->mIsProcessing);
 }
 #endif
@@ -3611,7 +3611,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isNextMCPressed);
  *
  * @return the next-device word before it was cleared
  */
-extern "C" int cFEMemCard_isNextMCPressed(void) {
+int cFEMemCard::isNextMCPressed() {
     int temp_2;
 
     temp_2 = cFEMemCard_mInstance->mDoNextMemCard;
@@ -3632,7 +3632,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isPrevMCPressed);
  *
  * @return the previous-device word before it was cleared
  */
-extern "C" int cFEMemCard_isPrevMCPressed(void) {
+int cFEMemCard::isPrevMCPressed() {
     int temp_2;
 
     temp_2 = cFEMemCard_mInstance->mDoPrevMemCard;
@@ -3653,7 +3653,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isFormatPressed);
  *
  * @return the format-pressed word
  */
-extern "C" int cFEMemCard_isFormatPressed(void) {
+int cFEMemCard::isFormatPressed() {
     return (cFEMemCard_mInstance->mIsFormatPressed);
 }
 #endif
@@ -3670,7 +3670,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEMemCard_callbackIsRetryPressed);
  *
  * @return the retry-pressed word before it was cleared
  */
-extern "C" int cFEMemCard_callbackIsRetryPressed(void) {
+int cFEMemCard::callbackIsRetryPressed() {
     int temp_2;
 
     temp_2 = cFEMemCard_mInstance->mIsRetryPressed;
@@ -3689,7 +3689,7 @@ extern int cFEMemCard_mInstance_DDC8 __asm__("cFEMemCard_mInstance");
  *
  * @return true when cFEMemCard_mInstance is set, otherwise false
  */
-extern "C" bool cFEMemCard_isInstance(void) {
+bool cFEMemCard::isInstance() {
     return cFEMemCard_mInstance_DDC8 != 0;
 }
 #endif
@@ -3813,7 +3813,7 @@ extern int cFEPopupConfirm_mUsePreFE;
  *
  * @param usePreFe  the new flag value
  */
-extern "C" void cFEPopupConfirm_setUsePreFE(int usePreFe) {
+void cFEPopupConfirm::setUsePreFE(int usePreFe) {
     cFEPopupConfirm_mUsePreFE = usePreFe;
 }
 #endif
@@ -4767,7 +4767,7 @@ extern int cFEStateNet_fePath;
  *
  * @return cFEStateNet_fePath
  */
-extern "C" int cFEStateNet_getFEPath(void) {
+int cFEStateNet::getFEPath() {
     return cFEStateNet_fePath;
 }
 #endif
@@ -4782,7 +4782,7 @@ extern int cFEStateNet_fePath;
  *
  * @return true when cFEStateNet_fePath is cFEStateNet::kFEPathOnline, otherwise false
  */
-extern "C" bool cFEStateNet_fePathIsOnline(void) {
+bool cFEStateNet::fePathIsOnline() {
     return cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
 }
 #endif

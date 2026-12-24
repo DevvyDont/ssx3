@@ -28,7 +28,7 @@ void* cBEMissionInterface_getThis() __asm__("cBEMissionInterface_getThis__Fv");
  *
  * @return the cBEMissionInterface instance
  */
-void* cBEMissionInterface_getThis()
+void* cBEMissionInterface::getThis()
 {
     if (cBEMissionInterface_instance == 0) {
 #if RETAIL_VTABLES

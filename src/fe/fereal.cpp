@@ -1792,7 +1792,7 @@ extern void* cGameAnimMap_TheGameAnimMap;
  * animation table cAnimDataBase_TheAnimDataBase and registers it in the map cGameAnimMap_TheGameAnimMap
  * (cGameAnimMap_addSource), resolves the map and closes the file.
  */
-extern "C" void cRealFE_loadCharAnimations(void)
+void cRealFE::loadCharAnimations()
 {
     void* handle;
     int i;

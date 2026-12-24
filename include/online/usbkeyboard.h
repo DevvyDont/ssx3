@@ -68,6 +68,8 @@ struct cUsbKeyboard {
     cUsbKeyboard();
     ~cUsbKeyboard();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void createInstance() __asm__("cUsbKeyboard_createInstance");
+    static void destroyInstance() __asm__("cUsbKeyboard_destroyInstance");
 };
 
 CHECK_OFFSET(cUsbKeyboard, mSlots, 0x000);

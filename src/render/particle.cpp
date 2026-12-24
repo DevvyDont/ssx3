@@ -11432,7 +11432,12 @@ INCLUDE_ASM("render/particle", cIrradiance_setVectors);
  * @param arg_spA8  z of vector 9
  * @return @p dst
  */
-extern "C" t4Vector* cIrradiance_setVectors(t4Vector* dst, float fparg0, float fparg1, float fparg2, float fparg3, float fparg4, float fparg5, float fparg6, float fparg7, float arg_sp0, float arg_sp8, float arg_sp10, float arg_sp18, float arg_sp20, float arg_sp28, float arg_sp30, float arg_sp38, float arg_sp40, float arg_sp48, float arg_sp50, float arg_sp58, float arg_sp60, float arg_sp68, float arg_sp70, float arg_sp78, float arg_sp80, float arg_sp88, float arg_sp90, float arg_sp98, float arg_spA0, float arg_spA8) {
+t4Vector* cIrradiance::setVectors(t4Vector* dst, float fparg0, float fparg1, float fparg2, float fparg3, float fparg4,
+                                  float fparg5, float fparg6, float fparg7, float arg_sp0, float arg_sp8,
+                                  float arg_sp10, float arg_sp18, float arg_sp20, float arg_sp28, float arg_sp30,
+                                  float arg_sp38, float arg_sp40, float arg_sp48, float arg_sp50, float arg_sp58,
+                                  float arg_sp60, float arg_sp68, float arg_sp70, float arg_sp78, float arg_sp80,
+                                  float arg_sp88, float arg_sp90, float arg_sp98, float arg_spA0, float arg_spA8) {
     dst[1].x = fparg3;
     dst[2].x = fparg6;
     dst[3].x = arg_sp8;
@@ -11480,6 +11485,7 @@ extern "C" t4Vector* cIrradiance_setVectors(t4Vector* dst, float fparg0, float f
 //100%
 INCLUDE_ASM("render/particle", cIrradiance_Clear);
 #ifdef SKIP_ASM
+extern "C" void cIrradiance_Clear(t4Vector* vecs);
 
 /**
  * Zeroes an irradiance set: all four components of its ten coefficient vectors.
@@ -11489,7 +11495,7 @@ INCLUDE_ASM("render/particle", cIrradiance_Clear);
  *
  * @param vecs  the ten vectors
  */
-extern "C" void cIrradiance_Clear(t4Vector* vecs)
+void cIrradiance::Clear(t4Vector* vecs)
 {
     for (int i = 0; i < 10; i++) {
         vecs[i].x = vecs[i].y = vecs[i].z = vecs[i].w = 0.0f;
@@ -11575,6 +11581,7 @@ extern "C" void addVec3InPlace(float* dst, float* src)
 //100%
 INCLUDE_ASM("render/particle", cIrradiance_addTinted);
 #ifdef SKIP_ASM
+extern "C" void cIrradiance_addTinted(t4Vector* dst, t4Vector* src, t4Vector* weights, float scale);
 /**
  * Adds a tinted copy of irradiance set @p src to @p dst: each of the ten vectors gains src * @p scale times the tint, x
  * by @p weights' y, y by its z, z by its w and w by its x (the tint is a, r, g, b).
@@ -11587,7 +11594,7 @@ INCLUDE_ASM("render/particle", cIrradiance_addTinted);
  * @param weights  the tint, as a, r, g, b
  * @param scale  overall factor
  */
-extern "C" void cIrradiance_addTinted(t4Vector* dst, t4Vector* src, t4Vector* weights, float scale)
+void cIrradiance::addTinted(t4Vector* dst, t4Vector* src, t4Vector* weights, float scale)
 {
     float kx = scale * weights->x;
     float ky = scale * weights->y;
@@ -11663,7 +11670,7 @@ INCLUDE_ASM("render/particle", cIrradiance_Scale);
  * @param weights  the tint, as a, r, g, b
  * @param scale  overall factor
  */
-extern "C" void cIrradiance_Scale(t4Vector* vecs, float* weights, float scale)
+void cIrradiance::Scale(t4Vector* vecs, float* weights, float scale)
 {
     for (int i = 0; i < 10; i++) {
         vecs[i].x = vecs[i].x * scale * weights[1];
@@ -12154,7 +12161,7 @@ static inline void RotateAxis_9CB8(sMat_9CB8* R, const t4Vector* axis, float ang
 // PORT: hand-written MMI 4x4 transpose (MMI_TRANSPOSE4: lq/pextlw/pextuw/pcpyld/pcpyud/sq, no gcc 2.95 pattern;
 // retail's registers differ per call site, so an operand asm) plus VU0 macro asm; a port replaces them with a plain
 // C transpose and C vector math.
-extern "C" void cIrradiance_addSunTerm(t4Vector* out, void* sunp, float scale)
+void cIrradiance::addSunTerm(t4Vector* out, void* sunp, float scale)
 {
     t4Vector* sun = (t4Vector*)sunp;
     t4Vector prm[10];

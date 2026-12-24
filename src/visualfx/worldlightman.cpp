@@ -1350,7 +1350,7 @@ INCLUDE_ASM("visualfx/worldlightman", cBoardWakeFX_writeToReplayFrame);
  * It is paired with cBoardWakeFX_readFromReplayFrame, which forwards to the cBoardWakeFX function cBoardWakeFX_reset.
  * Nothing in the retail code references it.
  */
-extern "C" void cBoardWakeFX_writeToReplayFrame(void) {
+void cBoardWakeFX::writeToReplayFrame() {
 
 }
 #endif
@@ -1377,7 +1377,7 @@ INCLUDE_ASM("visualfx/worldlightman", cBoardSparkFX_writeToReplayFrame);
  * It is paired with cBoardSparkFX_readFromReplayFrame, which forwards to the cBoardSparkFX function cBoardSparkFX_reset.
  * Nothing in the retail code references it.
  */
-extern "C" void cBoardSparkFX_writeToReplayFrame(void) {
+void cBoardSparkFX::writeToReplayFrame() {
 
 }
 #endif
@@ -1404,7 +1404,7 @@ INCLUDE_ASM("visualfx/worldlightman", cBoardTrailFX_writeToReplayFrame);
  * It is paired with cBoardTrailFX_readFromReplayFrame, which forwards to the cBoardTrailFX function cBoardTrailFX_reset. Nothing in the
  * retail code references it.
  */
-extern "C" void cBoardTrailFX_writeToReplayFrame(void) {
+void cBoardTrailFX::writeToReplayFrame() {
 
 }
 #endif
@@ -1430,7 +1430,7 @@ INCLUDE_ASM("visualfx/worldlightman", cAngerFX_writeToReplayFrame);
  * It is paired with cAngerFX_readFromReplayFrame, which forwards to the cAngerFX function cAngerFX_clearViewState. Nothing in the retail code
  * references it.
  */
-extern "C" void cAngerFX_writeToReplayFrame(void) {
+void cAngerFX::writeToReplayFrame() {
 
 }
 #endif
@@ -1457,7 +1457,7 @@ INCLUDE_ASM("visualfx/worldlightman", cPlayerIndicatorFX_writeToReplayFrame);
  * It is paired with cPlayerIndicatorFX_readFromReplayFrame, which forwards to the cPlayerIndicatorFX function
  * cPlayerIndicatorFX_reset. Nothing in the retail code references it.
  */
-extern "C" void cPlayerIndicatorFX_writeToReplayFrame(void) {
+void cPlayerIndicatorFX::writeToReplayFrame() {
 
 }
 #endif
@@ -1484,7 +1484,7 @@ INCLUDE_ASM("visualfx/worldlightman", cAirStreamerFX_writeToReplayFrame);
  * It is paired with cAirStreamerFX_readFromReplayFrame, which forwards to the cAirStreamerFX function cAirStreamerFX_reset.
  * Nothing in the retail code references it.
  */
-extern "C" void cAirStreamerFX_writeToReplayFrame(void) {
+void cAirStreamerFX::writeToReplayFrame() {
 
 }
 #endif
@@ -1511,7 +1511,7 @@ INCLUDE_ASM("visualfx/worldlightman", cPunchFX_writeToReplayFrame);
  * It is paired with cPunchFX_readFromReplayFrame, which forwards to the cPunchFX function cPunchFX_reset. Nothing in the
  * retail code references it.
  */
-extern "C" void cPunchFX_writeToReplayFrame(void) {
+void cPunchFX::writeToReplayFrame() {
 
 }
 #endif
@@ -1694,7 +1694,7 @@ extern int cAvalanche_m_Enable;
  *
  * @return pointer to cAvalanche_m_Enable
  */
-extern "C" int *cAvalanche_Enable(void) {
+int* cAvalanche::Enable() {
     return &cAvalanche_m_Enable;
 }
 #endif
@@ -1711,7 +1711,7 @@ extern int cAvalanche_m_Recalc;
  *
  * @return pointer to cAvalanche_m_Recalc
  */
-extern "C" int *cAvalanche_Recalc(void) {
+int* cAvalanche::Recalc() {
     return &cAvalanche_m_Recalc;
 }
 #endif
@@ -1728,7 +1728,7 @@ extern int cAvalanche_m_Brightness;
  *
  * @return pointer to cAvalanche_m_Brightness
  */
-extern "C" int *cAvalanche_Brightness(void) {
+int* cAvalanche::Brightness() {
     return &cAvalanche_m_Brightness;
 }
 #endif
@@ -1745,7 +1745,7 @@ extern int cAvalanche_m_UseLightMapColour;
  *
  * @return pointer to cAvalanche_m_UseLightMapColour
  */
-extern "C" int *cAvalanche_UseLightMapColour(void) {
+int* cAvalanche::UseLightMapColour() {
     return &cAvalanche_m_UseLightMapColour;
 }
 #endif
@@ -1762,7 +1762,7 @@ extern int cAvalanche_m_UseEndColour;
  *
  * @return pointer to cAvalanche_m_UseEndColour
  */
-extern "C" int *cAvalanche_UseEndColour(void) {
+int* cAvalanche::UseEndColour() {
     return &cAvalanche_m_UseEndColour;
 }
 #endif
@@ -1779,7 +1779,7 @@ extern int cAvalanche_m_SquareLerp;
  *
  * @return pointer to cAvalanche_m_SquareLerp
  */
-extern "C" int *cAvalanche_SquareLerp(void) {
+int* cAvalanche::SquareLerp() {
     return &cAvalanche_m_SquareLerp;
 }
 #endif
@@ -1796,7 +1796,7 @@ extern int cAvalanche_m_Save;
  *
  * @return pointer to cAvalanche_m_Save
  */
-extern "C" int *cAvalanche_Save(void) {
+int* cAvalanche::Save() {
     return &cAvalanche_m_Save;
 }
 #endif
@@ -1813,7 +1813,7 @@ extern int cAvalanche_m_Load;
  *
  * @return pointer to cAvalanche_m_Load
  */
-extern "C" int *cAvalanche_Load(void) {
+int* cAvalanche::Load() {
     return &cAvalanche_m_Load;
 }
 #endif
@@ -1830,7 +1830,7 @@ extern int cAvalanche_m_MinImpactVelocity;
  *
  * @return pointer to cAvalanche_m_MinImpactVelocity
  */
-extern "C" int *cAvalanche_MinImpactVelocity(void) {
+int* cAvalanche::MinImpactVelocity() {
     return &cAvalanche_m_MinImpactVelocity;
 }
 #endif
@@ -1847,7 +1847,7 @@ extern int cAvalanche_m_RenderEmitters;
  *
  * @return pointer to cAvalanche_m_RenderEmitters
  */
-extern "C" int *cAvalanche_RenderEmitters(void) {
+int* cAvalanche::RenderEmitters() {
     return &cAvalanche_m_RenderEmitters;
 }
 #endif
@@ -1864,7 +1864,7 @@ extern int cAvalanche_m_RenderLines;
  *
  * @return pointer to cAvalanche_m_RenderLines
  */
-extern "C" int *cAvalanche_RenderLines(void) {
+int* cAvalanche::RenderLines() {
     return &cAvalanche_m_RenderLines;
 }
 #endif
@@ -1881,7 +1881,7 @@ extern int cAvalanche_m_Trigger;
  *
  * @return pointer to cAvalanche_m_Trigger
  */
-extern "C" int *cAvalanche_Trigger(void) {
+int* cAvalanche::Trigger() {
     return &cAvalanche_m_Trigger;
 }
 #endif
@@ -1898,7 +1898,7 @@ extern int cAvalanche_m_Update;
  *
  * @return pointer to cAvalanche_m_Update
  */
-extern "C" int *cAvalanche_Update(void) {
+int* cAvalanche::Update() {
     return &cAvalanche_m_Update;
 }
 #endif
@@ -1915,7 +1915,7 @@ extern int cAvalanche_m_UpdateTimeStep;
  *
  * @return pointer to cAvalanche_m_UpdateTimeStep
  */
-extern "C" int *cAvalanche_UpdateTimeStep(void) {
+int* cAvalanche::UpdateTimeStep() {
     return &cAvalanche_m_UpdateTimeStep;
 }
 #endif
@@ -1932,7 +1932,7 @@ extern int cAvalanche_m_RotationalVelocityScale;
  *
  * @return pointer to cAvalanche_m_RotationalVelocityScale
  */
-extern "C" int *cAvalanche_RotationalVelocityScale(void) {
+int* cAvalanche::RotationalVelocityScale() {
     return &cAvalanche_m_RotationalVelocityScale;
 }
 #endif
@@ -1949,7 +1949,7 @@ extern int cAvalanche_m_RandomBounceChance;
  *
  * @return pointer to cAvalanche_m_RandomBounceChance
  */
-extern "C" int *cAvalanche_RandomBounceChance(void) {
+int* cAvalanche::RandomBounceChance() {
     return &cAvalanche_m_RandomBounceChance;
 }
 #endif
@@ -1966,7 +1966,7 @@ extern int cAvalanche_m_RandomBounceVelocityScaleXY;
  *
  * @return pointer to cAvalanche_m_RandomBounceVelocityScaleXY
  */
-extern "C" int *cAvalanche_RandomBounceVelocityScaleXY(void) {
+int* cAvalanche::RandomBounceVelocityScaleXY() {
     return &cAvalanche_m_RandomBounceVelocityScaleXY;
 }
 #endif
@@ -1983,7 +1983,7 @@ extern int cAvalanche_m_RandomBounceVelocityScaleZ;
  *
  * @return pointer to cAvalanche_m_RandomBounceVelocityScaleZ
  */
-extern "C" int *cAvalanche_RandomBounceVelocityScaleZ(void) {
+int* cAvalanche::RandomBounceVelocityScaleZ() {
     return &cAvalanche_m_RandomBounceVelocityScaleZ;
 }
 #endif
@@ -2000,7 +2000,7 @@ extern int cAvalanche_m_RandomBounceVelocityScale;
  *
  * @return pointer to cAvalanche_m_RandomBounceVelocityScale
  */
-extern "C" int *cAvalanche_RandomBounceVelocityScale(void) {
+int* cAvalanche::RandomBounceVelocityScale() {
     return &cAvalanche_m_RandomBounceVelocityScale;
 }
 #endif
@@ -2017,7 +2017,7 @@ extern int cAvalanche_m_AvalancheId;
  *
  * @return pointer to cAvalanche_m_AvalancheId
  */
-extern "C" int *cAvalanche_AvalancheId(void) {
+int* cAvalanche::AvalancheId() {
     return &cAvalanche_m_AvalancheId;
 }
 #endif
@@ -2034,7 +2034,7 @@ extern int cAvalanche_m_Gravity;
  *
  * @return pointer to cAvalanche_m_Gravity
  */
-extern "C" int *cAvalanche_Gravity(void) {
+int* cAvalanche::Gravity() {
     return &cAvalanche_m_Gravity;
 }
 #endif
@@ -2052,7 +2052,7 @@ extern int cAvalanche_m_VelocityDamping;
  *
  * @return pointer to cAvalanche_m_VelocityDamping
  */
-extern "C" int *cAvalanche_VelocityDamping(void) {
+int* cAvalanche::VelocityDamping() {
     return &cAvalanche_m_VelocityDamping;
 }
 #endif
@@ -2069,7 +2069,7 @@ extern int cAvalanche_m_NormalVelocityScale;
  *
  * @return pointer to cAvalanche_m_NormalVelocityScale
  */
-extern "C" int *cAvalanche_NormalVelocityScale(void) {
+int* cAvalanche::NormalVelocityScale() {
     return &cAvalanche_m_NormalVelocityScale;
 }
 #endif
@@ -2086,7 +2086,7 @@ extern int cAvalanche_m_ForwardVelocityScale;
  *
  * @return pointer to cAvalanche_m_ForwardVelocityScale
  */
-extern "C" int *cAvalanche_ForwardVelocityScale(void) {
+int* cAvalanche::ForwardVelocityScale() {
     return &cAvalanche_m_ForwardVelocityScale;
 }
 #endif
@@ -2103,7 +2103,7 @@ extern int cAvalanche_m_NormalToForwardScale;
  *
  * @return pointer to cAvalanche_m_NormalToForwardScale
  */
-extern "C" int *cAvalanche_NormalToForwardScale(void) {
+int* cAvalanche::NormalToForwardScale() {
     return &cAvalanche_m_NormalToForwardScale;
 }
 #endif
@@ -2120,7 +2120,7 @@ extern int cAvalanche_m_MaxVelocity;
  *
  * @return pointer to cAvalanche_m_MaxVelocity
  */
-extern "C" int *cAvalanche_MaxVelocity(void) {
+int* cAvalanche::MaxVelocity() {
     return &cAvalanche_m_MaxVelocity;
 }
 #endif
@@ -2137,7 +2137,7 @@ extern int cAvalanche_m_Damping;
  *
  * @return pointer to cAvalanche_m_Damping
  */
-extern "C" int *cAvalanche_Damping(void) {
+int* cAvalanche::Damping() {
     return &cAvalanche_m_Damping;
 }
 #endif
@@ -2154,7 +2154,7 @@ extern int cAvalanche_m_NumParticles;
  *
  * @return pointer to cAvalanche_m_NumParticles
  */
-extern "C" int *cAvalanche_NumParticles(void) {
+int* cAvalanche::NumParticles() {
     return &cAvalanche_m_NumParticles;
 }
 #endif
@@ -2171,7 +2171,7 @@ extern int cAvalanche_m_DefaultSize;
  *
  * @return pointer to cAvalanche_m_DefaultSize
  */
-extern "C" int *cAvalanche_DefaultSize(void) {
+int* cAvalanche::DefaultSize() {
     return &cAvalanche_m_DefaultSize;
 }
 #endif
@@ -2188,7 +2188,7 @@ extern int cAvalanche_m_PatchColourScale;
  *
  * @return pointer to cAvalanche_m_PatchColourScale
  */
-extern "C" int *cAvalanche_PatchColourScale(void) {
+int* cAvalanche::PatchColourScale() {
     return &cAvalanche_m_PatchColourScale;
 }
 #endif
@@ -2222,7 +2222,7 @@ extern int cAvalanche_m_Seed;
  *
  * @return pointer to cAvalanche_m_Seed
  */
-extern "C" int *cAvalanche_Seed(void) {
+int* cAvalanche::Seed() {
     return &cAvalanche_m_Seed;
 }
 #endif
@@ -2236,7 +2236,7 @@ extern "C" void cAvalanche_reset();
  *
  * Nothing in the retail code references it.
  */
-extern "C" void cAvalanche_unresolve(void) {
+void cAvalanche::unresolve() {
     cAvalanche_reset();
 }
 #endif
@@ -2252,7 +2252,7 @@ extern int cAvalanche_m_fileDataDeleteable;
  *
  * @return the flag
  */
-extern "C" int cAvalanche_fileDataDeleteable(void) {
+int cAvalanche::fileDataDeleteable() {
     return cAvalanche_m_fileDataDeleteable;
 }
 #endif
@@ -2268,7 +2268,7 @@ extern int cAvalanche_m_badCookie;
  *
  * @return the flag
  */
-extern "C" int cAvalanche_isBadCookie(void) {
+int cAvalanche::isBadCookie() {
     return cAvalanche_m_badCookie;
 }
 #endif
@@ -2281,7 +2281,7 @@ INCLUDE_ASM("visualfx/worldlightman", cSpeedBoostFX_writeToReplayFrame);
  * It is paired with cSpeedBoostFX_readFromReplayFrame, which forwards to the cSpeedBoostFX function cSpeedBoostFX_reset.
  * Nothing in the retail code references it.
  */
-extern "C" void cSpeedBoostFX_writeToReplayFrame(void) {
+void cSpeedBoostFX::writeToReplayFrame() {
 
 }
 #endif
@@ -2308,7 +2308,7 @@ INCLUDE_ASM("visualfx/worldlightman", cTrickBoostFX_writeToReplayFrame);
  * It is paired with cTrickBoostFX_readFromReplayFrame, which forwards to the cTrickBoostFX function cTrickBoostFX_reset__FPv.
  * Nothing in the retail code references it.
  */
-extern "C" void cTrickBoostFX_writeToReplayFrame(void) {
+void cTrickBoostFX::writeToReplayFrame() {
 
 }
 #endif
@@ -2334,7 +2334,7 @@ INCLUDE_ASM("visualfx/worldlightman", cDynamicSprayFX_writeToReplayFrame);
  *
  * Nothing in the retail code references it.
  */
-extern "C" void cDynamicSprayFX_writeToReplayFrame(void) {
+void cDynamicSprayFX::writeToReplayFrame() {
 
 }
 #endif
@@ -2346,7 +2346,7 @@ INCLUDE_ASM("visualfx/worldlightman", cDynamicSprayFX_readFromReplayFrame);
  *
  * Nothing in the retail code references it.
  */
-extern "C" void cDynamicSprayFX_readFromReplayFrame(void) {
+void cDynamicSprayFX::readFromReplayFrame() {
 
 }
 #endif
@@ -2435,7 +2435,7 @@ INCLUDE_ASM("visualfx/worldlightman", cAttachedEmitterFX_writeToReplayFrame);
  *
  * Nothing in the retail code references it.
  */
-extern "C" void cAttachedEmitterFX_writeToReplayFrame(void) {
+void cAttachedEmitterFX::writeToReplayFrame() {
 
 }
 #endif
@@ -2447,7 +2447,7 @@ INCLUDE_ASM("visualfx/worldlightman", cAttachedEmitterFX_readFromReplayFrame);
  *
  * Nothing in the retail code references it.
  */
-extern "C" void cAttachedEmitterFX_readFromReplayFrame(void) {
+void cAttachedEmitterFX::readFromReplayFrame() {
 
 }
 #endif
@@ -2942,7 +2942,7 @@ extern tAttachedEmitterTypeData* cAttachedEmitterFX_mEmitterDataArray;
  * cAttachedEmitterFX_loadEmitterTypes allocates the 20-record table (5440 bytes, "AttachedEmitterTypeData") and then calls this and
  * cAttachedEmitterFX_fillEmitterTypes10To19 (types 10 to 19). cAttachedEmitterFX_createEmitter creates attached emitters from it by kind.
  */
-extern "C" void cAttachedEmitterFX_fillEmitterTypes0To9(void)
+void cAttachedEmitterFX::fillEmitterTypes0To9()
 {
     tAttachedEmitterTypeData* emitterTypes = cAttachedEmitterFX_mEmitterDataArray;
     emitterTypes[0].particle.NumParticles = 1;
@@ -3706,7 +3706,7 @@ extern tAttachedEmitterTypeData* cAttachedEmitterFX_mEmitterDataArray;
  *
  * cAttachedEmitterFX_loadEmitterTypes calls it right after cAttachedEmitterFX_fillEmitterTypes0To9 (types 0 to 9).
  */
-extern "C" void cAttachedEmitterFX_fillEmitterTypes10To19(void)
+void cAttachedEmitterFX::fillEmitterTypes10To19()
 {
     tAttachedEmitterTypeData* emitterTypes = cAttachedEmitterFX_mEmitterDataArray;
     emitterTypes[10].particle.NumParticles = 5;

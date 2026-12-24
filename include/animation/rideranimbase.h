@@ -284,6 +284,8 @@ struct cRiderAnimBase : public cRiderAnimState {
     int playBlendIn(cAnimSequencer* sequencer, cAnimSequence* sequence, int anim) __asm__("cRiderAnimBase_playBlendIn");
     int play(int anim, int flags, float blend) __asm__("cRiderAnimBase_play");
     tAnimBlendFrame getAIAnimFrame(int anim, int animid, float startFrameTime) __asm__("cRiderAnimBase_getAIAnimFrame");
+    static void initAIAnimEventMap() __asm__("cRiderAnimBase_initAIAnimEventMap");
+    static void purgeAIAnimEventMap() __asm__("cRiderAnimBase_purgeAIAnimEventMap");
 };
 
 CHECK_OFFSET(cRiderAnimBase, CurrentAnimID, 0x00);

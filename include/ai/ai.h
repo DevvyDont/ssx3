@@ -292,6 +292,8 @@ struct cAI {
     int getPodiumActor(int index) __asm__("cAI_getPodiumActor");
     int getEndOfRaceTimer() __asm__("cAI_getEndOfRaceTimer");
     cFocusMan* getFocusMan() __asm__("cAI_getFocusMan");
+    static void isPathFileLoaded() __asm__("cAI_isPathFileLoaded");
+    static void loadAnims() __asm__("cAI_loadAnims");
 };
 
 inline cDangerMan* cAI::getDangerMan() const { return DangerMan; }

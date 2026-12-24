@@ -217,6 +217,9 @@ struct cBERewardInterface : public cBEInterface {
     int getRandomUnownedAwardBolt(int profileIndex, int characterId)
         __asm__("cBERewardInterface_getRandomUnownedAwardBolt");
     int isSongInPlayList(int profileIndex, int characterId, int bit) __asm__("cBERewardInterface_isSongInPlayList");
+    void loadRewards() __asm__("cBERewardInterface_loadRewards");
+    int isRewardsLoaded() __asm__("cBERewardInterface_isRewardsLoaded");
+    static unsigned int getAwardedCash() __asm__("cBERewardInterface_getAwardedCash");
 };
 
 CHECK_OFFSET(cBERewardInterface, mLastEventCashReward, 0x10);

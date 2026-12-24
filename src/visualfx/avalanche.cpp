@@ -1020,6 +1020,7 @@ void tActiveAvalanche::end()
 //100%
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_SaveData);
 #ifdef SKIP_ASM
+extern "C" void cAvalanche_SaveData(void);
 extern "C" void cAvalanche_SaveData1(int, char*);
 
 /**
@@ -1028,7 +1029,7 @@ extern "C" void cAvalanche_SaveData1(int, char*);
  *
  * The first argument is 1 for "xav" and "sav" and 0 for "gav".
  */
-extern "C" void cAvalanche_SaveData(void)
+void cAvalanche::SaveData()
 {
     cAvalanche_SaveData1(1, "xav");
     cAvalanche_SaveData1(1, "sav");
@@ -1039,6 +1040,7 @@ extern "C" void cAvalanche_SaveData(void)
 //100%
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_writeData);
 #ifdef SKIP_ASM
+extern "C" int cAvalanche_writeData(int direct, int handle, int offset, char* src, int stride, int rows);
 void cMemMan_free(void*);
 extern "C" void FILESYS_writesync(int handle, int offset, void* data, int size, int prio);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -1060,7 +1062,7 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
  * @param rows  number of units
  * @return the number of bytes written (@p stride * @p rows)
  */
-extern "C" int cAvalanche_writeData(int direct, int handle, int offset, char* src, int stride, int rows)
+int cAvalanche::writeData(int direct, int handle, int offset, char* src, int stride, int rows)
 {
     if (direct) {
         FILESYS_writesync(handle, offset, src, stride * rows, 100);
@@ -1178,6 +1180,7 @@ extern "C" void cAvalanche_SaveData1(int direct, char* name)
 //100%
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_LoadData);
 #ifdef SKIP_ASM
+extern "C" void cAvalanche_LoadData(void);
 extern void* cAvalanche_m_filedata;
 extern int cAvalanche_m_fileDataDeleteable;
 extern int cAvalanche_m_resolved;
@@ -1194,7 +1197,7 @@ extern "C" void cAvalanche_resolveDataPointers(void);
  * bytes are read into it (header included), so the read runs 8 bytes past the allocation. With a bad magic
  * the file is not closed. Clears cAvalanche_m_Load (On Tour m_Load) and resolves the data pointers.
  */
-extern "C" void cAvalanche_LoadData(void)
+void cAvalanche::LoadData()
 {
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
     char buf[0x100];
@@ -1645,7 +1648,7 @@ extern tAvalanche* cAvalanche_m_avalancheList;
  * @param inst  the instance record the node belongs to
  * @param params  the 0xD8-byte emitter parameters to copy
  */
-extern "C" void cAvalanche_setAvalancheNodeEmitterData(tInstanceRecord* inst, tParticleData* params)
+void cAvalanche::setAvalancheNodeEmitterData(tInstanceRecord* inst, tParticleData* params)
 {
     for (tAvalanche* group = (tAvalanche*)cAvalanche_m_avalancheList; group != 0; group = group->m_next) {
         for (tAvalancheNode* n = (group->m_nodeList); n != 0; n = n->m_next) {
@@ -1715,7 +1718,7 @@ extern tAvalanche* cAvalanche_m_avalancheList;
  * Ends the active avalanches, runs tAvalanche_calculate on each, then cAvalanche_SaveData and
  * cAvalanche_LoadData.
  */
-extern "C" void cAvalanche_calculate(void)
+void cAvalanche::calculate()
 {
     cAvalanche_end();
     for (tAvalanche* avalanche = cAvalanche_m_avalancheList; avalanche != 0; avalanche = avalanche->m_next) {
@@ -1783,7 +1786,7 @@ extern tActiveAvalanche D_slots_D97A8[] __asm__("cAvalanche_m_activeAvalanches")
  * @return the slot index (0-15), or 0x80000000 when the id is unknown, already active, or no slot or node is
  *         free
  */
-extern "C" int cAvalanche_triggerAvalanche(int id)
+int cAvalanche::triggerAvalanche(int id)
 {
     cAvalanche_resolveDataPointers();
     for (tAvalanche* avalanche = cAvalanche_m_avalancheList; avalanche != 0; avalanche = avalanche->m_next) {
@@ -1874,7 +1877,7 @@ static inline void freeSlot_9A80(tActiveAvalanche* slot)
 /**
  * Stops all active avalanches and, for loaded data, drops each node's owned frame history.
  */
-extern "C" void cAvalanche_end(void)
+void cAvalanche::end()
 {
     int i;
     for (i = 0; i < 16; i++) {
@@ -1955,7 +1958,7 @@ extern tActiveAvalancheNode cAvalanche_m_activeNodes[64];
  * @param id  the instance record to look for
  * @param out  receives the transform
  */
-extern "C" void cAvalanche_getTransform(tInstanceRecord* id, t4Matrix* out)
+void cAvalanche::getTransform(tInstanceRecord* id, t4Matrix* out)
 {
     int i;
     for (i = 0; i < 64; i++) {
@@ -1996,7 +1999,7 @@ struct cAvalanche_writeToReplayFrame_sSave {
  *
  * @param stream  the replay stream
  */
-extern "C" void cAvalanche_writeToReplayFrame(cBxReplayFrame* stream)
+void cAvalanche::writeToReplayFrame(cBxReplayFrame* stream)
 {
     cAvalanche_writeToReplayFrame_sSave state;
     for (int i = 0; i < 16; i++) {
@@ -2136,7 +2139,7 @@ extern int cAvalanche_m_resolved;
  * is freed first); each avalanche reads its collision times (instances cleared) and ground collisions. The
  * collision count is then set back to 0, so the loaded collisions are not used.
  */
-extern "C" void cAvalanche_resolveDataPointers(void)
+void cAvalanche::resolveDataPointers()
 {
     if (cAvalanche_m_avalancheList == 0)
         return;

@@ -46,6 +46,7 @@ CHECK_OFFSET(tScriptEntityRecord, relation, 0x0C);
 CHECK_OFFSET(tScriptEntityRecord, reservedPlayerID, 0x10);
 CHECK_SIZE(tScriptEntityRecord, 0x14);
 
+struct cScriptDatabaseObject;
 struct cScriptDatabaseObject {
     cScriptObject* mpObjectDatabase[20]; // 0x000 [O]
     tScriptEntityRecord mEntityDatabase[30]; // 0x050 [O] tScriptEntityRecord[30] {pEntity, objID, playerID, relation,
@@ -74,6 +75,7 @@ struct cScriptDatabaseObject {
     void MarkEntityAsUnreserved(void* entity) __asm__("cScriptDatabaseObject_MarkEntityAsUnreserved");
     int GetAvailableEntities(int key, cScriptEntity** out,
             int max) __asm__("cScriptDatabaseObject_GetAvailableEntities");
+    static cScriptDatabaseObject* GetDatabaseObject() __asm__("cScriptDatabaseObject_GetDatabaseObject");
 };
 
 CHECK_OFFSET(cScriptDatabaseObject, mpObjectDatabase, 0x000);

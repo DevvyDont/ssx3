@@ -37,6 +37,7 @@ struct tBEProfileBolt;          // be/bedbprofile.h
 
 struct tBEBoltDef;
 
+struct cBEBoltInterface;
 struct cBEBoltInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
     //   bCanSubmit, bDataChanged: no retail access seen
@@ -82,6 +83,12 @@ struct cBEBoltInterface : public cBEInterface {
     int func_0014B2F8(int characterId) __asm__("func_0014B2F8");
     int func_0014B378(int characterId, tBEBoltDef* out) __asm__("func_0014B378");
     int func_0014BC18(int profile, int ch, char* out) __asm__("func_0014BC18");
+    static cBEBoltInterface* getThis() __asm__("cBEBoltInterface_getThis");
+    static signed char getCharacterID(int rider) __asm__("cBEBoltInterface_getCharacterID");
+    static int getProfileIndex(int rider) __asm__("cBEBoltInterface_getProfileIndex");
+    void restoreVisibleFlags() __asm__("cBEBoltInterface_restoreVisibleFlags");
+    static void setBoltModelPart(int groupId, int boltId, int value) __asm__("cBEBoltInterface_setBoltModelPart");
+    static void setBoltEquipPoints(int groupId, int boltId, int value) __asm__("cBEBoltInterface_setBoltEquipPoints");
 };
 
 CHECK_SIZE(cBEBoltInterface, 0x10);

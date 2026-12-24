@@ -562,7 +562,7 @@ INCLUDE_ASM("camera/cameraalgorithms", cCamera_invalidateSafePosition);
  * Follows SSXApp->Game's view manager to the first view's camera (PlayerCamera[0]) and sets its
  * LastSafePositionInvalid flag to 1. Only the first view is touched, as in On Tour.
  */
-extern "C" void cCamera_invalidateSafePosition(void)
+void cCamera::invalidateSafePosition()
 {
     cGame* cam = SSXApp->Game;
     cGameViewMan* chase = cam->ViewMan;
@@ -581,7 +581,7 @@ INCLUDE_ASM("camera/cameraalgorithms", cCamera_snapChaseControllers);
  * For the first camera of SSXApp->Game->ViewMan, and for the second when its m_uiNumPlayers is at least 2,
  * calls the ChaseController's snapCurrent (the inherited cCameraController_snapCurrent).
  */
-extern "C" void cCamera_snapChaseControllers(void)
+void cCamera::snapChaseControllers()
 {
     cGame* cam = SSXApp->Game;
     cGameViewMan* ctx = cam->ViewMan;
@@ -608,7 +608,7 @@ extern "C" void cChaseCameraController_switchCamera_Restart(void* cam);
  * controller (ChaseController), the controller's snapCurrent and clears LastGroundMove. Only the
  * first view's LastSafePositionInvalid flag is set.
  */
-extern "C" void cCamera_onRestart(void)
+void cCamera::onRestart()
 {
     cCameraTriggerMan_initOnRestart(((char*)&gCamTriggerMan));
     gCamTriggerMan.setInGameTriggers();

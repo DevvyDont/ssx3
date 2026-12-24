@@ -50,7 +50,7 @@ INCLUDE_ASM("be/be", cBE_IsBEInitialized);
  *
  * @return true when initialised
  */
-extern "C" bool cBE_IsBEInitialized(void) {
+bool cBE::IsBEInitialized() {
     return cBE_BEInitialized != 0;
 }
 #endif
@@ -83,7 +83,7 @@ INCLUDE_ASM("be/be", cBE_purgeBE);
  * 4-byte "BE" object and clears cBE_instance and the exists flag cBE_BEInitialized, so the next cBE_getBE() builds
  * everything again. cBE_library itself is not cleared.
  */
-extern "C" void cBE_purgeBE(void)
+void cBE::purgeBE()
 {
     delete cBE_library;
     cBE_aBEState[0]->purgeState();
@@ -127,7 +127,7 @@ INCLUDE_ASM("be/be", cBE_setState);
  *
  * @param state  0 pre-race, 1 race, 2 post-race
  */
-extern "C" void cBE_setState(int state)
+void cBE::setState(int state)
 {
     if (cBE_currentState != state)
     {
@@ -146,7 +146,7 @@ extern "C" void cBELibrary_debugReloadData(cBELibrary* library);
 /**
  * Calls cBELibrary_debugReloadData with cBE_library; that function's body is empty in this build, so this does nothing.
  */
-extern "C" void cBE_reloadData(void) {
+void cBE::reloadData() {
     cBELibrary_debugReloadData(cBE_library);
 }
 #endif
@@ -211,7 +211,7 @@ INCLUDE_ASM("be/be", cBE_getDataSize);
  *
  * @return 0xBB78
  */
-extern "C" int cBE_getDataSize()
+int cBE::getDataSize()
 {
     return 47992;
 }

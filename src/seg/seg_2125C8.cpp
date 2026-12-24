@@ -148,7 +148,7 @@ extern int cRiderAnimBase_AIAnimEventMap;
  * Allocates 0x6D4 bytes ("AIAnimEventMap"), keeps the pointer in cRiderAnimBase_AIAnimEventMap and runs
  * cAIAnimEventMap_initMaps() on it.
  */
-extern "C" void cRiderAnimBase_initAIAnimEventMap(void) {
+void cRiderAnimBase::initAIAnimEventMap() {
     int temp_2;
 
     temp_2 = cMemMan_alloc(1748, "AIAnimEventMap", 0, 0);
@@ -169,7 +169,7 @@ extern int cRiderAnimBase_AIAnimEventMap;
  * Deletes cRiderAnimBase_AIAnimEventMap (operator delete) and sets it to 0; the undo of
  * cRiderAnimBase_initAIAnimEventMap.
  */
-extern "C" void cRiderAnimBase_purgeAIAnimEventMap(void) {
+void cRiderAnimBase::purgeAIAnimEventMap() {
     operator_delete__FPi(cRiderAnimBase_AIAnimEventMap);
     cRiderAnimBase_AIAnimEventMap = 0;
 }

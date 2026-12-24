@@ -96,6 +96,7 @@ struct cCameraTriggerList {
     cCameraTriggerList() __asm__("cCameraTriggerList_cCameraTriggerList__FPv");
     ~cCameraTriggerList();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static int headerSize() __asm__("cCameraTriggerList_headerSize");
 };
 
 CHECK_OFFSET(cCameraTriggerList, Triggers, 0x00);

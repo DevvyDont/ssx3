@@ -104,6 +104,11 @@ struct cScriptPlayerMain {
     cScriptPlayerMain() __asm__("cScriptPlayerMain_cScriptPlayerMain");
     ~cScriptPlayerMain();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void* GetHeader(tInSeqScriptHeader* scriptHeader) __asm__("cScriptPlayerMain_GetHeader");
+    static int GetProjectID_impl(tInSeqScriptHeader* scriptHeader) __asm__("cScriptPlayerMain_GetProjectID");
+    static int GetDataSize_impl(tInSeqScriptHeader* scriptHeader) __asm__("cScriptPlayerMain_GetDataSize");
+    static unsigned char GetNumEntities_impl(tInSeqScriptHeader* scriptHeader)
+        __asm__("cScriptPlayerMain_GetNumEntities");
 };
 
 CHECK_OFFSET(tInSeqScriptHeader, isSmallEndian, 0x0);

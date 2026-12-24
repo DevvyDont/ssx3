@@ -38,6 +38,8 @@ struct cVoipMan {
     cVoipMan() __asm__("cVoipMan_cVoipMan__FPv");
     ~cVoipMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void createInstance() __asm__("cVoipMan_createInstance");
+    static void destroyInstance() __asm__("cVoipMan_destroyInstance");
 };
 
 CHECK_OFFSET(cVoipMan, mConnected, 0x0);

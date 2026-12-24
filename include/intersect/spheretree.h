@@ -125,6 +125,8 @@ struct SphereTree {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     SphereTree() __asm__("__10SphereTree");
+    static void initCache(int nSmall, int smallDepth, int nBig, int threshold) __asm__("SphereTree_initCache");
+    static void purgeCache() __asm__("SphereTree_purgeCache");
 };
 
 CHECK_OFFSET(SphereTree, axis, 0x000);

@@ -63,7 +63,7 @@ void* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv
  *
  * @return the player interface
  */
-void* cBENewPlayerInterface_getThis()
+void* cBENewPlayerInterface::getThis()
 {
     if (cBENewPlayerInterface_instance == 0) {
         void* mem = cMemMan_alloc(0x10, "BENewPlayerInt", 0, 0);
@@ -111,7 +111,7 @@ extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
  *
  * cBENewPlayerInterface_submit runs it instead of the whole-table copy while the interface's word at +0x8 is clear.
  */
-extern "C" void cBENewPlayerInterface_ingameSubmit(void)
+void cBENewPlayerInterface::ingameSubmit()
 {
     for (int i = 0; i < 6; i++)
     {
@@ -1454,7 +1454,7 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setToMissionMan);
  *
  * @param index  the rider (On Tour iRider)
  */
-extern "C" void cBENewPlayerInterface_setToMissionMan(int index)
+void cBENewPlayerInterface::setToMissionMan(int index)
 {
     cBENewPlayerInterface_tempPlayers[cBENewPlayerInterface_getPlayerID(index)].cCharacterID = cBENewPlayerInterface_tempPlayers[0].cCharacterID;
     cBEPlayerDB* playerRec = &cBENewPlayerInterface_tempPlayers[cBENewPlayerInterface_getPlayerID(index)];
@@ -1816,7 +1816,7 @@ extern sVEntry<void(void*)> cBEStatInterface_vtbl[];
  *
  * @return the stat interface
  */
-extern "C" void* cBEStatInterface_getThis(void)
+void* cBEStatInterface::getThis()
 {
     if (cBEStatInterface_instance == 0) {
 #if RETAIL_VTABLES

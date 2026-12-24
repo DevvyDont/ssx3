@@ -386,6 +386,8 @@ struct LobbyMan {
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     LobbyMan();
     ~LobbyMan();
+    static void createInstance() __asm__("LobbyMan_createInstance");
+    static void destroyInstance() __asm__("LobbyMan_destroyInstance");
 };
 
 CHECK_OFFSET(LobbyMan, mState, 0x000);

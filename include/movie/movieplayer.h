@@ -99,6 +99,7 @@ struct cMoviePlayer {
     cMoviePlayer();
     ~cMoviePlayer();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void SetSSXREALDefaults() __asm__("cMoviePlayer_SetSSXREALDefaults");
 };
 
 CHECK_OFFSET(tMoviePlayOptions, sVideoFileName, 0x00);

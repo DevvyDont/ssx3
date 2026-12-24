@@ -33,7 +33,7 @@ void* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
  *
  * @return the score interface (cBEScoreInterface_instance)
  */
-void* cBEScoreInterface_getThis()
+void* cBEScoreInterface::getThis()
 {
     if (cBEScoreInterface_instance == 0) {
         void* mem = cMemMan_alloc(560, "BEScoreInt", 0, 0);
@@ -112,6 +112,7 @@ void cBEScoreInterface::discard()
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_processRiderStats);
 #ifdef SKIP_ASM
+extern "C" void cBEScoreInterface_processRiderStats(int rider, int riderStats);
 int cBELibrary_getProfileIndex(int);
 extern "C" void cBEScoreInterface_processRiderBest(int rider, int a, int b, int c);
 extern cBERaceDB cBELibrary_raceDB;
@@ -126,7 +127,7 @@ extern cBERaceDB cBELibrary_raceDB;
  * @param rider  race rider slot
  * @param riderStats  the rider stats block, passed as an int
  */
-extern "C" void cBEScoreInterface_processRiderStats(int rider, int riderStats)
+void cBEScoreInterface::processRiderStats(int rider, int riderStats)
 {
     int profile = cBELibrary_getProfileIndex(rider);
     if (cBELibrary_raceDB.cGamePath == 0 && profile < 2)
@@ -646,7 +647,7 @@ struct sRecord_155420 {
  * @param eventTime  the event time in seconds, or -1
  */
 // PORT: the unit declares this as (int, int, int, int) (cBEScoreInterface_processRiderStats passes the stats pointer as int).
-extern "C" void cBEScoreInterface_processRiderBest(int rider, int statsArg, int eventPoints, int eventTime)
+void cBEScoreInterface::processRiderBest(int rider, int statsArg, int eventPoints, int eventTime)
 {
     tRiderStats* stats = (tRiderStats*)statsArg;
     cBERaceDB* rs = &cBELibrary_raceDB_r155420;

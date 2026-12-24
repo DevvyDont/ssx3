@@ -80,6 +80,7 @@ struct cGameAnimMap {
     cGameAnimMap();
     ~cGameAnimMap();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void testResolve() __asm__("cGameAnimMap_testResolve__Fv");
 };
 
 CHECK_OFFSET(cGameAnimMap, GameAnimHashes, 0x000);

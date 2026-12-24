@@ -1,6 +1,7 @@
 #include "common.h"
 #include "animation/rideranimbase.h"
 #include "util/cfm_sav.h"
+#include "animation/gameanimmap.h"
 
 //100%
 INCLUDE_ASM("animation/gameanimmap", cGameAnimMap_testResolve__Fv);
@@ -9,7 +10,7 @@ void cGameAnimMap_testResolve() __asm__("cGameAnimMap_testResolve__Fv");
 /**
  * Does nothing: the animation-map resolve test has an empty body.
  */
-void cGameAnimMap_testResolve()
+void cGameAnimMap::testResolve()
 {
 }
 #endif

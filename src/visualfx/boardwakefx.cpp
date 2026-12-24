@@ -3488,7 +3488,7 @@ INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan_getHaloRadius);
  * @param type  the halo type bits (flags & 0x70)
  * @return the radius
  */
-extern "C" float cLensFxMan_getHaloRadius(int type)
+float cLensFxMan::getHaloRadius(int type)
 {
     switch (type) {
     case tHaloRecord::kHaloType_Medium:

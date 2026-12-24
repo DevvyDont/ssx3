@@ -16,6 +16,12 @@ struct cBELibrary {
     ~cBELibrary();
     void newProfile(char idx) __asm__("cBELibrary_newProfile");   // [O] signature
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void loadData() __asm__("cBELibrary_loadData");
+    void debugReloadData() __asm__("cBELibrary_debugReloadData");
+    static signed char getCheatCharacterID(int index) __asm__("cBELibrary_getCheatCharacterID");
+    static void printMemory() __asm__("cBELibrary_printMemory");
+    static void* getHighScoreTable(int locationId, int gameEvent) __asm__("cBELibrary_getHighScoreTable");
+    static int getScoreType(int locationId, int gameEvent) __asm__("cBELibrary_getScoreType");
 };
 
 CHECK_SIZE(cBELibrary, 0x1);

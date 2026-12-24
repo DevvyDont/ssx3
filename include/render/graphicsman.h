@@ -134,6 +134,7 @@ enum eGMTexLockType {
     GM_TEXTYPE_DYNAMIC = 0, GM_TEXTYPE_LOCKED = 1, GM_TEXTYPE_LOCKED8H = 2, GM_TEXTYPE_WINDOW = 3, GM_TEXTYPE_VRAM = 4
 };
 
+struct cPS2GraphicsMan;
 class cGraphicsMan {
 public:
     float m_screenOffset[2];        // 0x000 [O] t2Vector; [P] Get/SetScreenOffset (cGraphicsMan_SetScreenOffset/FD8/FF0)
@@ -455,6 +456,15 @@ public:
     int GetTextureID(const char* name) __asm__("cGraphicsMan_GetTextureID");
     void InitTextureFiles(int numFiles, int fileNames) __asm__("cGraphicsMan_InitTextureFiles__FPvii");
     void ResetBlendedMatrixHistory() __asm__("cGraphicsMan_ResetBlendedMatrixHistory");
+    static float getScreenTintScaleR(cPS2GraphicsMan* base, int idx) __asm__("cGraphicsMan_getScreenTintScaleR");
+    static float getScreenTintScaleG(cPS2GraphicsMan* base, int idx) __asm__("cGraphicsMan_getScreenTintScaleG");
+    static float getScreenTintScaleB(cPS2GraphicsMan* base, int idx) __asm__("cGraphicsMan_getScreenTintScaleB");
+    static float getScreenTintOffsetR(cPS2GraphicsMan* base, int idx) __asm__("cGraphicsMan_getScreenTintOffsetR");
+    static float getScreenTintOffsetG(cPS2GraphicsMan* base, int idx) __asm__("cGraphicsMan_getScreenTintOffsetG");
+    static float getScreenTintOffsetB(cPS2GraphicsMan* base, int idx) __asm__("cGraphicsMan_getScreenTintOffsetB");
+    static cPS2GraphicsMan* getGraphicsMan() __asm__("cGraphicsMan_getGraphicsMan");
+    static void SetCharSpecID(cPS2GraphicsMan* base, int idx, int value) __asm__("cGraphicsMan_SetCharSpecID");
+    static int GetCharSpecID(cPS2GraphicsMan* base, int idx) __asm__("cGraphicsMan_GetCharSpecID");
 };
 
 CHECK_OFFSET(cGraphicsMan, m_SpecularTextureId, 0x00C);

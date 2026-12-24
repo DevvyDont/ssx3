@@ -87,6 +87,7 @@ struct cReplayFramePtr : public cBxReplayFrame {
     virtual tInstanceRecord* readReplayInstance(cInstanceNode* node) __asm__("cReplayFramePtr_readReplayInstance1");
     virtual void writeReplayInstance(const tInstanceRecord* pInst) __asm__("cReplayFramePtr_writeReplayInstance");
     virtual void writeReplayInstance(cInstanceNode* node) __asm__("cReplayFramePtr_writeReplayInstance1");
+    static void getFrameBlock() __asm__("cReplayFramePtr_getFrameBlock__Fv");
 };
 
 

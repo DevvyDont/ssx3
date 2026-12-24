@@ -54,6 +54,7 @@ struct cPIDFilter {
     static float getDefaultErrorHistoryFactor() __asm__("cPIDFilter_getDefaultErrorHistoryFactor");
     static float getDefaultDerrivativeFactor() __asm__("cPIDFilter_getDefaultDerrivativeFactor");
     void reset(float value) __asm__("cPIDFilter_reset");
+    static float getDefaultProportionFactor() __asm__("cPIDFilter_getDefaultProportionFactor");
 };
 
 CHECK_OFFSET(cPIDFilter, InputHistory, 0x00);

@@ -264,6 +264,8 @@ struct cGameComm {
     static void operator delete(void* p) { operator_delete((int*)p); }
     void startServerPing(int serverAddr, int durationSecs) __asm__("cGameComm_startServerPing");
     void armLinkTimeout(int timeoutFrames, int forceArm) __asm__("cGameComm_armLinkTimeout");
+    static void destroy() __asm__("cGameComm_destroy");
+    void* allocPacket() __asm__("cGameComm_allocPacket");
 };
 
 CHECK_SIZE(tGameCommPacket, 0xF0);

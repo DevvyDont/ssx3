@@ -66,6 +66,7 @@ struct cFEPopupConfirm : public cScreenPopup {
             int layerOffset, int passUpdate, int bSnowFlake) __asm__("cFEPopupConfirm_cFEPopupConfirm");
     virtual ~cFEPopupConfirm();   // g++'s own symbol _$_15cFEPopupConfirm (the retail label renamed)
     cFEPopupConfirm() __asm__("cFEPopupConfirm_cFEPopupConfirm1");
+    static void setUsePreFE(int usePreFe) __asm__("cFEPopupConfirm_setUsePreFE");
 };
 
 CHECK_OFFSET(cFEPopupConfirm, mDisplayText, 0x360);

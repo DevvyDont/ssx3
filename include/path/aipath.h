@@ -28,6 +28,7 @@
 #include "vtable.h"
 #include "path/basepath.h"
 
+struct cPath;
 class cAIPath : public cPath {
 public:
     // 0x000-0x037: cPath's members and its vptr (0x034; path/basepath.h)
@@ -51,6 +52,7 @@ public:
     virtual void populateData(char* src, int fieldId, int size) __asm__("cAIPath_populateData");   // 4
     int getPathAttributes() __asm__("cAIPath_getPathAttributes");
     int getIsResetPath() __asm__("cAIPath_getIsResetPath");
+    static bool isResetPermitted(cPath* table, float x) __asm__("cAIPath_isResetPermitted");
 };
 
 CHECK_OFFSET(cAIPath, PathAttributes, 0x038);

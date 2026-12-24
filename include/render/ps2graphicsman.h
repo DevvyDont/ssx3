@@ -621,6 +621,10 @@ public:
     virtual void RenderParticleEmitter(const tParticleEmitter& emitter)
         __asm__("cPS2GraphicsMan_RenderParticleEmitter");
     virtual void TakeScreenGrab(const tScreenGrabHandle& screenGrabHandle) __asm__("cPS2GraphicsMan_TakeScreenGrab");
+    static int GS_Revision() __asm__("cPS2GraphicsMan_GS_Revision");
+    static int GS_ID() __asm__("cPS2GraphicsMan_GS_ID");
+    static int GetCurrentField() __asm__("cPS2GraphicsMan_GetCurrentField");
+    static int WaitVSync() __asm__("cPS2GraphicsMan_WaitVSync");
 };
 
 // --- layout checks

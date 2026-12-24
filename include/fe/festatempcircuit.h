@@ -33,6 +33,8 @@ struct cFEStateMPCircuit : public cFEState {
     void updateWidget() __asm__("cFEStateMPCircuit_updateWidget__FPv");
     virtual void onWidgetCreate(cUIThing*) __asm__("cFEStateMPCircuit_onWidgetCreate__FPv");
     virtual void onGainFocus(cUIState* pPreSt) __asm__("cFEStateMPCircuit_onGainFocus");
+    static int getCircuitEvent() __asm__("cFEStateMPCircuit_getCircuitEvent");
+    static unsigned int getTopUnlockedPeakNum() __asm__("cFEStateMPCircuit_getTopUnlockedPeakNum");
 };
 
 CHECK_SIZE(cFEStateMPCircuit, 0x48);

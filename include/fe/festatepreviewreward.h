@@ -48,6 +48,9 @@ struct cFEStatePreviewReward : public cFEState {
     virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStatePreviewReward_onWidgetCreate");
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
         __asm__("cFEStatePreviewReward_onWidgetMenu");
+    static int isRewardHorizontal() __asm__("cFEStatePreviewReward_isRewardHorizontal");
+    static int isRewardVertical() __asm__("cFEStatePreviewReward_isRewardVertical");
+    static int isRewardSquare() __asm__("cFEStatePreviewReward_isRewardSquare");
 };
 
 CHECK_OFFSET(cFEStatePreviewReward, mpIcon, 0x048);

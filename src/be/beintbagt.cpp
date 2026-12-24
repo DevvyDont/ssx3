@@ -25,7 +25,7 @@ void* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
  *
  * @return the BAGT interface (cBEBAGTInterface_instance)
  */
-void* cBEBAGTInterface_getThis()
+void* cBEBAGTInterface::getThis()
 {
     if (cBEBAGTInterface_instance == 0) {
 #if RETAIL_VTABLES
@@ -113,7 +113,7 @@ extern sBagtRec cBEBAGTInterface_stagedTricks[3][10];
  *
  * @param i  the profile slot, 0-2
  */
-extern "C" void cBEBAGTInterface_reloadProfileTricks(int i)
+void cBEBAGTInterface::reloadProfileTricks(int i)
 {
     for (int j = 0; j < 10; j++) {
         cBEBAGTInterface_stagedTricks[i][j] = D_004A788E[i][j].rec;

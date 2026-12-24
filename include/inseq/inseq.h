@@ -41,6 +41,7 @@ struct tScriptMainNode {
 
 void operator_delete(int* p);
 
+struct tInSeqScriptHeader;
 struct cInSeq {
     cInSeqComm* mpCommInterface;      // 0x00 [O]; [R] ctor stores its 5th argument (cBXScriptEngine + 0x2AC); [U]
                                       //      cScriptPlayerMain GetInSeqCommInterface falls back to
@@ -81,6 +82,10 @@ struct cInSeq {
         __asm__("__6cInSeqPvT1Uii");
     ~cInSeq();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static int GetScriptDataProjectID(tInSeqScriptHeader* scriptData) __asm__("cInSeq_GetScriptDataProjectID");
+    static int GetScriptDataSize(tInSeqScriptHeader* scriptData) __asm__("cInSeq_GetScriptDataSize");
+    static unsigned char GetScriptDataNumEntities(tInSeqScriptHeader* scriptData)
+        __asm__("cInSeq_GetScriptDataNumEntities");
 };
 
 CHECK_OFFSET(tScriptMainNode, unk_00, 0x00);

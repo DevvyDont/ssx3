@@ -643,7 +643,7 @@ extern int cPS2MemCard_mcResult;
  *
  * @return cPS2MemCard_mcResult
  */
-extern "C" int cPS2MemCard_GetResult(void) {
+int cPS2MemCard::GetResult() {
     return cPS2MemCard_mcResult;
 }
 #endif

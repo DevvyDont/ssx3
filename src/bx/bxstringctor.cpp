@@ -1573,7 +1573,7 @@ INCLUDE_ASM("bx/bxstringctor", cAIPath_isResetPermitted);
  * @param x  the position along the path
  * @return true when a reset is allowed
  */
-extern "C" bool cAIPath_isResetPermitted(cPath* table, float x) {
+bool cAIPath::isResetPermitted(cPath* table, float x) {
     int i;
     for (i = 0; i < table->NumEvents; i++) {
         tPathEventNode* entry = &(table->Events)[i];
@@ -1683,7 +1683,7 @@ INCLUDE_ASM("bx/bxstringctor", cTrackPath_getFinishLineParam);
  * @param table  the track path
  * @return the position along the path, or -1.0
  */
-extern "C" float cTrackPath_getFinishLineParam(cPath* table)
+float cTrackPath::getFinishLineParam(cPath* table)
 {
     int i;
     for (i = 0; i < table->NumEvents; i++) {

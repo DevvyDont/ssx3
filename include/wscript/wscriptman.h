@@ -398,6 +398,7 @@ struct cWScriptMan : public cWScriptManState {
     void* loadSection(int section) __asm__("cWScriptMan_loadSection__FPv");
     void* allocateGlobalTable(int i) __asm__("cWScriptMan_allocateGlobalTable");
     void updateMissionTrick(tTrickNameDef* src) __asm__("cWScriptMan_updateMissionTrick");
+    static int getTheWScriptMan() __asm__("cWScriptMan_getTheWScriptMan");
 };
 
 CHECK_OFFSET(cWScriptMan, World, 0x28C);

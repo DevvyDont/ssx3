@@ -45,6 +45,7 @@ struct TMemContainer8 {
     void* alloc(unsigned int align) __asm__("TMemContainer8_alloc__FPv");
     void free(void** node) __asm__("TMemContainer8_free__FPvPPv");
     TMemContainer8() __asm__("TMemContainer8_TMemContainer8__FPv");
+    static void validate() __asm__("TMemContainer8_validate__Fv");
 };
 
 CHECK_OFFSET(TMemBlock8, m_pNext, 0x0);
@@ -70,6 +71,7 @@ struct TMemContainer16 {
     void* alloc(unsigned int align) __asm__("TMemContainer16_alloc__FPv");
     void free(void** node) __asm__("TMemContainer16_free__FPvPPv");
     TMemContainer16() __asm__("TMemContainer16_TMemContainer16__FPv");
+    static void validate() __asm__("TMemContainer16_validate__Fv");
 };
 
 CHECK_OFFSET(TMemBlock16, m_pNext, 0x0);
@@ -95,6 +97,7 @@ struct TMemContainer32 {
     void* alloc(unsigned int align) __asm__("TMemContainer32_alloc__FPv");
     void free(void** node) __asm__("TMemContainer32_free__FPvPPv");
     TMemContainer32() __asm__("TMemContainer32_TMemContainer32__FPv");
+    static void validate() __asm__("TMemContainer32_validate__Fv");
 };
 
 CHECK_OFFSET(TMemBlock32, m_pNext, 0x0);
@@ -120,6 +123,7 @@ struct TMemContainer64 {
     void* alloc(unsigned int align) __asm__("TMemContainer64_alloc__FPv");
     void free(void** node) __asm__("TMemContainer64_free__FPvPPv");
     TMemContainer64() __asm__("TMemContainer64_TMemContainer64__FPv");
+    static void validate() __asm__("TMemContainer64_validate__Fv");
 };
 
 CHECK_OFFSET(TMemBlock64, m_pNext, 0x0);
@@ -145,6 +149,7 @@ struct TMemContainer128 {
     void* alloc(unsigned int align) __asm__("TMemContainer128_alloc__FPv");
     void free(void** node) __asm__("TMemContainer128_free__FPvPPv");
     TMemContainer128() __asm__("TMemContainer128_TMemContainer128__FPv");
+    static void validate() __asm__("TMemContainer128_validate__Fv");
 };
 
 CHECK_OFFSET(TMemBlock128, m_pNext, 0x0);
@@ -171,6 +176,7 @@ struct TMemContainer256 {
     void* alloc(unsigned int align) __asm__("TMemContainer256_alloc__FPv");
     void free(void** node) __asm__("TMemContainer256_free__FPvPPv");
     TMemContainer256() __asm__("TMemContainer256_TMemContainer256__FPv");
+    static void validate() __asm__("TMemContainer256_validate__Fv");
 };
 
 CHECK_OFFSET(TMemBlock256, m_pNext, 0x0);
@@ -197,6 +203,7 @@ struct TMemContainer512 {
     void* alloc(unsigned int align) __asm__("TMemContainer512_alloc__FPv");
     void free(void** node) __asm__("TMemContainer512_free__FPvPPv");
     TMemContainer512() __asm__("TMemContainer512_TMemContainer512__FPv");
+    static void validate() __asm__("TMemContainer512_validate__Fv");
 };
 
 CHECK_OFFSET(TMemBlock512, m_pNext, 0x0);

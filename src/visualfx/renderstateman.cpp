@@ -30,7 +30,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  row of cRenderStateMan_m_state (the avalanche effect passes 0)
  * @return the red component
  */
-extern "C" float cRenderStateMan_SnowFlakeColourR(int i)
+float cRenderStateMan::SnowFlakeColourR(int i)
 {
     tRenderState* entry = &cRenderStateMan_m_state[i];
     tWPInGameData* stateObj = entry->m_query[8]->m_data;
@@ -52,7 +52,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  row of cRenderStateMan_m_state (the avalanche effect passes 0)
  * @return the green component
  */
-extern "C" float cRenderStateMan_SnowFlakeColourG(int i)
+float cRenderStateMan::SnowFlakeColourG(int i)
 {
     tRenderState* entry = &cRenderStateMan_m_state[i];
     tWPInGameData* stateObj = entry->m_query[8]->m_data;
@@ -74,7 +74,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  row of cRenderStateMan_m_state (the avalanche effect passes 0)
  * @return the blue component
  */
-extern "C" float cRenderStateMan_SnowFlakeColourB(int i)
+float cRenderStateMan::SnowFlakeColourB(int i)
 {
     tRenderState* entry = &cRenderStateMan_m_state[i];
     tWPInGameData* stateObj = entry->m_query[8]->m_data;
@@ -96,7 +96,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SnowFluffColourA(int i)
+float cRenderStateMan::SnowFluffColourA(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[8]->m_data;
@@ -118,7 +118,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SnowFluffColourR(int i)
+float cRenderStateMan::SnowFluffColourR(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[8]->m_data;
@@ -140,7 +140,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SnowFluffColourG(int i)
+float cRenderStateMan::SnowFluffColourG(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[8]->m_data;
@@ -162,7 +162,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SnowFluffColourB(int i)
+float cRenderStateMan::SnowFluffColourB(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[8]->m_data;
@@ -173,6 +173,7 @@ extern "C" float cRenderStateMan_SnowFluffColourB(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FogDensity);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_FogDensity(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -185,7 +186,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_FogDensity(int i)
+float cRenderStateMan::FogDensity(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[1]->m_data;
@@ -196,6 +197,7 @@ extern "C" float cRenderStateMan_FogDensity(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FogNear);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_FogNear(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -208,7 +210,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_FogNear(int i)
+float cRenderStateMan::FogNear(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[1]->m_data;
@@ -219,6 +221,7 @@ extern "C" float cRenderStateMan_FogNear(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FogFar);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_FogFar(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -231,7 +234,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_FogFar(int i)
+float cRenderStateMan::FogFar(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[1]->m_data;
@@ -242,6 +245,7 @@ extern "C" float cRenderStateMan_FogFar(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FogColourR);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_FogColourR(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -254,7 +258,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_FogColourR(int i)
+float cRenderStateMan::FogColourR(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[1]->m_data;
@@ -265,6 +269,7 @@ extern "C" float cRenderStateMan_FogColourR(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FogColourG);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_FogColourG(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -277,7 +282,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_FogColourG(int i)
+float cRenderStateMan::FogColourG(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[1]->m_data;
@@ -288,6 +293,7 @@ extern "C" float cRenderStateMan_FogColourG(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FogColourB);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_FogColourB(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -300,7 +306,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_FogColourB(int i)
+float cRenderStateMan::FogColourB(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[1]->m_data;
@@ -311,6 +317,7 @@ extern "C" float cRenderStateMan_FogColourB(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ScreenTintScaleR);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_ScreenTintScaleR(int i);
 extern int cRenderStateMan_m_indoor;
 
 /**
@@ -324,7 +331,7 @@ extern int cRenderStateMan_m_indoor;
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_ScreenTintScaleR(int i)
+float cRenderStateMan::ScreenTintScaleR(int i)
 {
     if (cRenderStateMan_m_indoor == 0) {
         tRenderState* renderState = &cRenderStateMan_m_state[i];
@@ -338,6 +345,7 @@ extern "C" float cRenderStateMan_ScreenTintScaleR(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ScreenTintScaleG);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_ScreenTintScaleG(int i);
 extern int cRenderStateMan_m_indoor;
 
 /**
@@ -351,7 +359,7 @@ extern int cRenderStateMan_m_indoor;
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_ScreenTintScaleG(int i)
+float cRenderStateMan::ScreenTintScaleG(int i)
 {
     if (cRenderStateMan_m_indoor == 0) {
         tRenderState* renderState = &cRenderStateMan_m_state[i];
@@ -365,6 +373,7 @@ extern "C" float cRenderStateMan_ScreenTintScaleG(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ScreenTintScaleB);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_ScreenTintScaleB(int i);
 extern int cRenderStateMan_m_indoor;
 
 /**
@@ -378,7 +387,7 @@ extern int cRenderStateMan_m_indoor;
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_ScreenTintScaleB(int i)
+float cRenderStateMan::ScreenTintScaleB(int i)
 {
     if (cRenderStateMan_m_indoor == 0) {
         tRenderState* renderState = &cRenderStateMan_m_state[i];
@@ -392,6 +401,7 @@ extern "C" float cRenderStateMan_ScreenTintScaleB(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ScreenTintOffsetR);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_ScreenTintOffsetR(int i);
 extern int cRenderStateMan_m_indoor;
 
 /**
@@ -405,7 +415,7 @@ extern int cRenderStateMan_m_indoor;
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_ScreenTintOffsetR(int i)
+float cRenderStateMan::ScreenTintOffsetR(int i)
 {
     if (cRenderStateMan_m_indoor == 0) {
         tRenderState* renderState = &cRenderStateMan_m_state[i];
@@ -419,6 +429,7 @@ extern "C" float cRenderStateMan_ScreenTintOffsetR(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ScreenTintOffsetG);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_ScreenTintOffsetG(int i);
 extern int cRenderStateMan_m_indoor;
 
 /**
@@ -432,7 +443,7 @@ extern int cRenderStateMan_m_indoor;
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_ScreenTintOffsetG(int i)
+float cRenderStateMan::ScreenTintOffsetG(int i)
 {
     if (cRenderStateMan_m_indoor == 0) {
         tRenderState* renderState = &cRenderStateMan_m_state[i];
@@ -446,6 +457,7 @@ extern "C" float cRenderStateMan_ScreenTintOffsetG(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ScreenTintOffsetB);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_ScreenTintOffsetB(int i);
 extern int cRenderStateMan_m_indoor;
 
 /**
@@ -459,7 +471,7 @@ extern int cRenderStateMan_m_indoor;
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_ScreenTintOffsetB(int i)
+float cRenderStateMan::ScreenTintOffsetB(int i)
 {
     if (cRenderStateMan_m_indoor == 0) {
         tRenderState* renderState = &cRenderStateMan_m_state[i];
@@ -473,6 +485,7 @@ extern "C" float cRenderStateMan_ScreenTintOffsetB(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowCutoff);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_LightGlowCutoff(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -485,7 +498,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_LightGlowCutoff(int i)
+float cRenderStateMan::LightGlowCutoff(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[2]->m_data;
@@ -496,6 +509,7 @@ extern "C" float cRenderStateMan_LightGlowCutoff(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowCutoffScale);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_LightGlowCutoffScale(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -508,7 +522,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_LightGlowCutoffScale(int i)
+float cRenderStateMan::LightGlowCutoffScale(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[2]->m_data;
@@ -519,6 +533,7 @@ extern "C" float cRenderStateMan_LightGlowCutoffScale(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowCopyIntensity);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_LightGlowCopyIntensity(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -531,7 +546,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_LightGlowCopyIntensity(int i)
+float cRenderStateMan::LightGlowCopyIntensity(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[2]->m_data;
@@ -542,6 +557,7 @@ extern "C" float cRenderStateMan_LightGlowCopyIntensity(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowSourceIntensity);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_LightGlowSourceIntensity(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -554,7 +570,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_LightGlowSourceIntensity(int i)
+float cRenderStateMan::LightGlowSourceIntensity(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[2]->m_data;
@@ -565,6 +581,7 @@ extern "C" float cRenderStateMan_LightGlowSourceIntensity(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowFrameIntensity);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_LightGlowFrameIntensity(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -577,7 +594,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_LightGlowFrameIntensity(int i)
+float cRenderStateMan::LightGlowFrameIntensity(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[2]->m_data;
@@ -588,6 +605,7 @@ extern "C" float cRenderStateMan_LightGlowFrameIntensity(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowBlend2);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_LightGlowBlend2(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -600,7 +618,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_LightGlowBlend2(int i)
+float cRenderStateMan::LightGlowBlend2(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[2]->m_data;
@@ -611,6 +629,7 @@ extern "C" float cRenderStateMan_LightGlowBlend2(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightGlowBlend3);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_LightGlowBlend3(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -623,7 +642,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_LightGlowBlend3(int i)
+float cRenderStateMan::LightGlowBlend3(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[2]->m_data;
@@ -646,7 +665,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_RimLightIntensityOffset(int i)
+float cRenderStateMan::RimLightIntensityOffset(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[7]->m_data;
@@ -668,7 +687,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_AmbientLightIntensityOffset(int i)
+float cRenderStateMan::AmbientLightIntensityOffset(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[7]->m_data;
@@ -679,6 +698,7 @@ extern "C" float cRenderStateMan_AmbientLightIntensityOffset(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SnowSparkleDensity);
 #ifdef SKIP_ASM
+extern "C" float cRenderStateMan_SnowSparkleDensity(int i);
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -691,7 +711,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_SnowSparkleDensity(int i)
+float cRenderStateMan::SnowSparkleDensity(int i)
 {
     tRenderState* entry = &cRenderStateMan_m_state[i];
     tWPInGameData* object = entry->m_query[6]->m_data;
@@ -713,7 +733,7 @@ extern tRenderState cRenderStateMan_m_state[];
  * @param i  the render state (view) index
  * @return the value
  */
-extern "C" float cRenderStateMan_PlayerWindIntensity(int i)
+float cRenderStateMan::PlayerWindIntensity(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* stateQuery = renderState->m_query[8]->m_data;
@@ -737,7 +757,7 @@ extern int cRenderStateMan_m_customIrradiance;
  * @param i  the render state (view) index
  * @return the name field
  */
-extern "C" void* cRenderStateMan_LightIrradianceName(int i)
+void* cRenderStateMan::LightIrradianceName(int i)
 {
     if (cRenderStateMan_m_hasCustomIrradiance != 0) {
         return &cRenderStateMan_m_customIrradiance;
@@ -766,7 +786,7 @@ extern int cRenderStateMan_m_customIrradiance;
  * @param i  the render state (view) index
  * @return the name field
  */
-extern "C" void* cRenderStateMan_ShadowIrradianceName(int i)
+void* cRenderStateMan::ShadowIrradianceName(int i)
 {
     if (cRenderStateMan_m_hasCustomIrradiance != 0) {
         return &cRenderStateMan_m_customIrradiance;
@@ -795,7 +815,7 @@ extern int cRenderStateMan_m_customIrradiance;
  * @param i  the render state (view) index
  * @return the name field
  */
-extern "C" void* cRenderStateMan_TunnelIrradianceName(int i)
+void* cRenderStateMan::TunnelIrradianceName(int i)
 {
     if (cRenderStateMan_m_hasCustomIrradiance != 0) {
         return &cRenderStateMan_m_customIrradiance;
@@ -824,7 +844,7 @@ extern int cRenderStateMan_m_customIrradiance;
  * @param i  the render state (view) index
  * @return the name field
  */
-extern "C" void* cRenderStateMan_ObjectIrradianceName(int i)
+void* cRenderStateMan::ObjectIrradianceName(int i)
 {
     if (cRenderStateMan_m_hasCustomIrradiance != 0) {
         return &cRenderStateMan_m_customIrradiance;
@@ -849,7 +869,7 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_writeToReplayFrame);
  *
  * @param frame  the replay frame being written (On Tour data)
  */
-extern "C" void cRenderStateMan_writeToReplayFrame(cReplayFramePtr* frame)
+void cRenderStateMan::writeToReplayFrame(cReplayFramePtr* frame)
 {
     int i;
     for (i = 0; i < 6; i++) {
@@ -872,7 +892,7 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_readFromReplayFrame);
  *
  * @param frame  the replay frame stream to read from
  */
-extern "C" void cRenderStateMan_readFromReplayFrame(cReplayFramePtr* frame)
+void cRenderStateMan::readFromReplayFrame(cReplayFramePtr* frame)
 {
     int i;
     for (i = 0; i < 6; i++) {
@@ -896,7 +916,7 @@ extern int cPlants_m_Enable;
  *
  * @param innis  nonzero while a cut scene plays (On Tour innis)
  */
-extern "C" void cRenderStateMan_setInNIS(int innis)
+void cRenderStateMan::setInNIS(int innis)
 {
     cRenderStateMan_m_inNIS = innis;
     cPlants_m_Enable = innis != 0;

@@ -250,7 +250,7 @@ INCLUDE_ASM("main/ssxappdtor", cSSXApp_getNumInputs);
  *
  * @return 2
  */
-extern "C" int cSSXApp_getNumInputs(void) {
+int cSSXApp::getNumInputs() {
     return 2;
 }
 #endif
@@ -2844,7 +2844,7 @@ extern "C" void cGameComm_update(cGameComm* gameComm);
 /**
  * Updates online play before the frame: cGameComm_update on cGameComm_mGameComm when one exists.
  */
-extern "C" void cGame_preUpdateOnline(void) {
+void cGame::preUpdateOnline() {
     if (cGameComm_mGameComm != 0) {
         cGameComm_update(cGameComm_mGameComm);
     }
@@ -2858,7 +2858,7 @@ extern "C" void NetConnIdle();
 /**
  * Idles the network connection after the frame: NetConnIdle() when cCommSystem_mCommSystem exists.
  */
-extern "C" void cGame_postUpdateOnline(void) {
+void cGame::postUpdateOnline() {
     if (cCommSystem_mCommSystem != 0) {
         NetConnIdle();
     }

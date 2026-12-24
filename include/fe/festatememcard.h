@@ -103,6 +103,17 @@ struct cFEStateMemCard : public cFEMemCard {
     virtual void hideActionButtons(bool bHide) __asm__("cFEStateMemCard_hideActionButtons");
     virtual void onPopupEvent(cUIState* popup, unsigned int button) __asm__("cFEStateMemCard_onPopupEvent");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cFEStateMemCard_onWidgetEvent");
+    static void callbackConfirmFormat() __asm__("cFEStateMemCard_callbackConfirmFormat");
+    static void callbackConfirmNoCards() __asm__("cFEStateMemCard_callbackConfirmNoCards");
+    static bool callbackAcknowledgeCardStatusChange() __asm__("cFEStateMemCard_callbackAcknowledgeCardStatusChange");
+    static void callbackLoadReady() __asm__("cFEStateMemCard_callbackLoadReady");
+    static void callbackFileNotFound() __asm__("cFEStateMemCard_callbackFileNotFound");
+    static void callbackFileChecked() __asm__("cFEStateMemCard_callbackFileChecked");
+    static void callbackCardsChecked() __asm__("cFEStateMemCard_callbackCardsChecked");
+    static void callbackSysRecheckFile() __asm__("cFEStateMemCard_callbackSysRecheckFile");
+    static void callbackConfirmNoFreeBlocks() __asm__("cFEStateMemCard_callbackConfirmNoFreeBlocks");
+    static void startProfileRead() __asm__("cFEStateMemCard_startProfileRead");
+    static void startSettingsRead() __asm__("cFEStateMemCard_startSettingsRead");
 };
 
 CHECK_OFFSET(cFEStateMemCard, mMissingSavedFileTypeFlags, 0x22C);

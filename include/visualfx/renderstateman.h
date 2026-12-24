@@ -84,6 +84,7 @@ struct cIrradiance;
 struct tPatchRecord;
 struct tWPNameField;
 
+struct cReplayFramePtr;
 // cRenderStateMan itself: [O] class cRenderStateMan (size 1, every member static). Only the methods defined as
 // members are declared here, bound to their retail symbols by asm labels; the statics stay the C globals listed above.
 struct cRenderStateMan {
@@ -98,6 +99,68 @@ struct cRenderStateMan {
     static const cIrradiance& ShadowIrradiance(int i) __asm__("cRenderStateMan_ShadowIrradiance");
     static const cIrradiance& TunnelIrradiance(int i) __asm__("cRenderStateMan_TunnelIrradiance");
     static const cIrradiance& ObjectIrradiance(int i) __asm__("cRenderStateMan_ObjectIrradiance");
+    static void purge() __asm__("cRenderStateMan_purge");
+    static void init() __asm__("cRenderStateMan_init");
+    static void* getIrradiance(int index) __asm__("cRenderStateMan_getIrradiance");
+    static float SunPitchOffset(int i) __asm__("cRenderStateMan_SunPitchOffset");
+    static float SunYawOffset(int i) __asm__("cRenderStateMan_SunYawOffset");
+    static float SunColorR(int i) __asm__("cRenderStateMan_SunColorR");
+    static float SunColorG(int i) __asm__("cRenderStateMan_SunColorG");
+    static float SunColorB(int i) __asm__("cRenderStateMan_SunColorB");
+    static float SunIntensity(int i) __asm__("cRenderStateMan_SunIntensity");
+    static int SunType(int i) __asm__("cRenderStateMan_SunType");
+    static float LensIntensity(int i) __asm__("cRenderStateMan_LensIntensity");
+    static float SunRadius(int i) __asm__("cRenderStateMan_SunRadius");
+    static float DrawDistance(int i) __asm__("cRenderStateMan_DrawDistance");
+    static float SkyBoxRotation(int i) __asm__("cRenderStateMan_SkyBoxRotation");
+    static float SnowIntensity(int i) __asm__("cRenderStateMan_SnowIntensity");
+    static float FlakeSize(int i) __asm__("cRenderStateMan_FlakeSize");
+    static float WindIntensity(int i) __asm__("cRenderStateMan_WindIntensity");
+    static float WindRotation(int i) __asm__("cRenderStateMan_WindRotation");
+    static float SnowFlurries(int i) __asm__("cRenderStateMan_SnowFlurries");
+    static float SnowFluffItensity(int i) __asm__("cRenderStateMan_SnowFluffItensity");
+    static float SnowFluffWindIntensity(int i) __asm__("cRenderStateMan_SnowFluffWindIntensity");
+    static float SnowGravityMultiplier(int i) __asm__("cRenderStateMan_SnowGravityMultiplier");
+    static float Temperature(int i) __asm__("cRenderStateMan_Temperature");
+    static float LightningChance(int i) __asm__("cRenderStateMan_LightningChance");
+    static float SnowFlakeColourA(int i) __asm__("cRenderStateMan_SnowFlakeColourA");
+    static float SnowFlakeColourR(int i) __asm__("cRenderStateMan_SnowFlakeColourR");
+    static float SnowFlakeColourG(int i) __asm__("cRenderStateMan_SnowFlakeColourG");
+    static float SnowFlakeColourB(int i) __asm__("cRenderStateMan_SnowFlakeColourB");
+    static float SnowFluffColourA(int i) __asm__("cRenderStateMan_SnowFluffColourA");
+    static float SnowFluffColourR(int i) __asm__("cRenderStateMan_SnowFluffColourR");
+    static float SnowFluffColourG(int i) __asm__("cRenderStateMan_SnowFluffColourG");
+    static float SnowFluffColourB(int i) __asm__("cRenderStateMan_SnowFluffColourB");
+    static float FogDensity(int i) __asm__("cRenderStateMan_FogDensity");
+    static float FogNear(int i) __asm__("cRenderStateMan_FogNear");
+    static float FogFar(int i) __asm__("cRenderStateMan_FogFar");
+    static float FogColourR(int i) __asm__("cRenderStateMan_FogColourR");
+    static float FogColourG(int i) __asm__("cRenderStateMan_FogColourG");
+    static float FogColourB(int i) __asm__("cRenderStateMan_FogColourB");
+    static float ScreenTintScaleR(int i) __asm__("cRenderStateMan_ScreenTintScaleR");
+    static float ScreenTintScaleG(int i) __asm__("cRenderStateMan_ScreenTintScaleG");
+    static float ScreenTintScaleB(int i) __asm__("cRenderStateMan_ScreenTintScaleB");
+    static float ScreenTintOffsetR(int i) __asm__("cRenderStateMan_ScreenTintOffsetR");
+    static float ScreenTintOffsetG(int i) __asm__("cRenderStateMan_ScreenTintOffsetG");
+    static float ScreenTintOffsetB(int i) __asm__("cRenderStateMan_ScreenTintOffsetB");
+    static float LightGlowCutoff(int i) __asm__("cRenderStateMan_LightGlowCutoff");
+    static float LightGlowCutoffScale(int i) __asm__("cRenderStateMan_LightGlowCutoffScale");
+    static float LightGlowCopyIntensity(int i) __asm__("cRenderStateMan_LightGlowCopyIntensity");
+    static float LightGlowSourceIntensity(int i) __asm__("cRenderStateMan_LightGlowSourceIntensity");
+    static float LightGlowFrameIntensity(int i) __asm__("cRenderStateMan_LightGlowFrameIntensity");
+    static float LightGlowBlend2(int i) __asm__("cRenderStateMan_LightGlowBlend2");
+    static float LightGlowBlend3(int i) __asm__("cRenderStateMan_LightGlowBlend3");
+    static float RimLightIntensityOffset(int i) __asm__("cRenderStateMan_RimLightIntensityOffset");
+    static float AmbientLightIntensityOffset(int i) __asm__("cRenderStateMan_AmbientLightIntensityOffset");
+    static float SnowSparkleDensity(int i) __asm__("cRenderStateMan_SnowSparkleDensity");
+    static float PlayerWindIntensity(int i) __asm__("cRenderStateMan_PlayerWindIntensity");
+    static void* LightIrradianceName(int i) __asm__("cRenderStateMan_LightIrradianceName");
+    static void* ShadowIrradianceName(int i) __asm__("cRenderStateMan_ShadowIrradianceName");
+    static void* TunnelIrradianceName(int i) __asm__("cRenderStateMan_TunnelIrradianceName");
+    static void* ObjectIrradianceName(int i) __asm__("cRenderStateMan_ObjectIrradianceName");
+    static void writeToReplayFrame(cReplayFramePtr* frame) __asm__("cRenderStateMan_writeToReplayFrame");
+    static void readFromReplayFrame(cReplayFramePtr* frame) __asm__("cRenderStateMan_readFromReplayFrame");
+    static void setInNIS(int innis) __asm__("cRenderStateMan_setInNIS");
 };
 
 #endif /* VISUALFX_RENDERSTATEMAN_H */

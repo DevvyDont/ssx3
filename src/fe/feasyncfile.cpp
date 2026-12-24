@@ -3276,6 +3276,7 @@ extern "C" void f_1A85D0(cFEStateNet* self, int flags)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_setFEPath);
 #ifdef SKIP_ASM
+extern "C" void cFEStateNet_setFEPath(int on);
 extern "C" void BuddyMan_createInstance();
 extern "C" int BuddyMan_isLoggedIn(void* self);
 extern "C" void BuddyMan_reconnect(void* self);
@@ -3292,7 +3293,7 @@ extern int cFEStateNet_fePath;
  *
  * @param on  non-zero when the front end enters the online path
  */
-extern "C" void cFEStateNet_setFEPath(int on)
+void cFEStateNet::setFEPath(int on)
 {
     cFEStateNet_fePath = on;
     if (on == 0 && BuddyMan_mBuddyMan != 0 && BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) != 0) {

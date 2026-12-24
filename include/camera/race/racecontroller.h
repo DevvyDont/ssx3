@@ -99,6 +99,7 @@ struct cChaseCameraController : public cCameraController {
     int shouldDoExtraGroundTest() __asm__("cChaseCameraController_shouldDoExtraGroundTest");
     void createChaseAlgorithmCut(int type, cCTAction* action)
         __asm__("cChaseCameraController_createChaseAlgorithmCut");
+    static int getPreferredChaseAlgorithm() __asm__("cChaseCameraController_getPreferredChaseAlgorithm");
 };
 
 CHECK_OFFSET(cChaseCameraController, LatestAlgoType, 0x18);

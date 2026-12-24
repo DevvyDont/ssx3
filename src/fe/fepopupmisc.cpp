@@ -1842,7 +1842,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStatePreviewReward_isRewardHorizontal);
  *
  * @return 0
  */
-extern "C" int cFEStatePreviewReward_isRewardHorizontal(void) {
+int cFEStatePreviewReward::isRewardHorizontal() {
     return 0;
 }
 #endif
@@ -1856,7 +1856,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStatePreviewReward_isRewardVertical);
  *
  * @return 0
  */
-extern "C" int cFEStatePreviewReward_isRewardVertical(void) {
+int cFEStatePreviewReward::isRewardVertical() {
     return 0;
 }
 #endif
@@ -1870,7 +1870,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStatePreviewReward_isRewardSquare);
  *
  * @return 1
  */
-extern "C" int cFEStatePreviewReward_isRewardSquare(void) {
+int cFEStatePreviewReward::isRewardSquare() {
     return 1;
 }
 #endif

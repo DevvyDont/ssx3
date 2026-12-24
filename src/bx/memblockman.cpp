@@ -1289,7 +1289,7 @@ extern "C" void iSignalSema(int);
  * while its halt-request flag (+0x4038) is clear, signals the timer semaphore (+0x4034) with iSignalSema, releasing
  * one pass of cPS2ExecutionMan_runTimerThread.
  */
-extern "C" void cPS2ExecutionMan_signalTimer(void)
+void cPS2ExecutionMan::signalTimer()
 {
     cPS2ExecutionMan* app = (cPS2ExecutionMan*)((char*)getTheExecutionMan());
     if ((volatile int)app->mTimerHalted == 0) {

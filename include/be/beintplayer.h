@@ -110,6 +110,11 @@ struct cBENewPlayerInterface : public cBEInterface {
     void recordDifficultyLoss(int which) __asm__("cBENewPlayerInterface_recordDifficultyLoss");
     int func_00147718(int index) __asm__("func_00147718");
     void func_00147758(int index, int value) __asm__("func_00147758");
+    static void purgeInterface() __asm__("cBENewPlayerInterface_purgeInterface");
+    static void setNewPlayerActive(int isActive) __asm__("cBENewPlayerInterface_setNewPlayerActive");
+    static void* getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
+    void ingameSubmit() __asm__("cBENewPlayerInterface_ingameSubmit");
+    static void setToMissionMan(int index) __asm__("cBENewPlayerInterface_setToMissionMan");
 };
 
 extern cBENewPlayerInterface* cBENewPlayerInterface_instance;

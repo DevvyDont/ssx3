@@ -3236,7 +3236,7 @@ extern int cWScriptMan_TheWScriptMan;
  *
  * @return the manager
  */
-extern "C" int cWScriptMan_getTheWScriptMan(void) {
+int cWScriptMan::getTheWScriptMan() {
     return cWScriptMan_TheWScriptMan;
 }
 #endif

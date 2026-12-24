@@ -1172,7 +1172,7 @@ void cMemMan_free(void* p);
  * (cBESaveInterface_generateSaveProfile, cBESaveInterface_getSaveProfileSize). The first time (+0x210 and +0x208
  * clear), also shows the manager's current message through virtual slot 36 and sets +0x210.
  */
-extern "C" void cFEMemCard_writeStart(void)
+void cFEMemCard::writeStart()
 {
     char name[144];
     char title[144];
@@ -1246,7 +1246,7 @@ extern "C" void* memcpy(void*, const void*, unsigned int);
  * @param size  bytes to read next
  * @return false when the replay failed its CRC check, else true
  */
-extern "C" bool cFEMemCard_callbackReadUpdate(int size)
+bool cFEMemCard::callbackReadUpdate(int size)
 {
     cFEMemCard* memCard = cFEMemCard_mInstance;
     int mode = memCard->mType;
@@ -1300,7 +1300,7 @@ extern "C" void cMCOverlayManager_WriteData(void* self, int a, int b);
  * @param key  the size the manager asks for; cReplay_getSaveData overwrites it with the size of the produced block
  * @return true when a block was handed over, false when the replay is complete or the screen is not saving a replay
  */
-extern "C" bool cFEMemCard_callbackWriteUpdate(int key)
+bool cFEMemCard::callbackWriteUpdate(int key)
 {
     int out;
     if ((cFEMemCard_mInstance)->mType == cFEMemCard::kTYPE_REPLAY) {
@@ -1342,7 +1342,7 @@ extern "C" void cFEMemCard_createReadBuffer(cFEMemCard* self, int size);
  * in cFEMemCard_callbackReadUpdate; kTYPE_PROFILE reads a
  * profile of cBESaveInterface_getSaveProfileSize's size. Each read starts with cMCOverlayManager_readFile.
  */
-extern "C" void cFEMemCard_readStart()
+void cFEMemCard::readStart()
 {
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 5);
     cMCOverlayManager* app = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
@@ -1441,7 +1441,7 @@ static inline sSndCfg_1D5F40 Cfg_1D5F40()
  *
  * @return false when the save interface rejected the data, else true
  */
-extern "C" bool cFEMemCard_readDone()
+bool cFEMemCard::readDone()
 {
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 5);
     switch ((cFEMemCard_mInstance)->mType) {
@@ -1508,7 +1508,7 @@ extern "C" void cSSXAudio_FrontEndLoad(void* opt);
  *
  * @param mode  the output setting, kSpeakerStereo .. kSpeakerDTS (bits 12-13 of cBEOptionInterface_mOption)
  */
-extern "C" void cFEMemCard_setSoundMode(unsigned int mode)
+void cFEMemCard::setSoundMode(unsigned int mode)
 {
     int lang;
     switch (mode) {

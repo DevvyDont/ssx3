@@ -24,6 +24,8 @@ struct cAnimDataBase {
     cAnimDataBase();
     ~cAnimDataBase();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void initChanCache() __asm__("cAnimDataBase_initChanCache");
+    void purgeChanCache() __asm__("cAnimDataBase_purgeChanCache");
 };
 
 CHECK_OFFSET(cAnimDataBase, DataSources, 0x000);

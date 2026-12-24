@@ -39,7 +39,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
  * The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard_getPopup) with one button, which the
  * popup's setButtonText (slot 26) labels "kT_CMNContinue".
  */
-extern "C" void cFEMemCard_callbackSaveSuccess(void)
+void cFEMemCard::callbackSaveSuccess()
 {
     cFEMemCard_mInstance->exitSave();
     cFEMemCard* fe = cFEMemCard_mInstance;
@@ -89,7 +89,7 @@ extern "C" void cFEMemCard_SetLoadPressed(cFEMemCard*, int);
  * The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard_getPopup) with one button, which the
  * popup's setButtonText (slot 26) labels "kT_CMNContinue".
  */
-extern "C" void cFEMemCard_callbackReadSuccess(void)
+void cFEMemCard::callbackReadSuccess()
 {
     cFEMemCard_mInstance->SetLoadPressed(0);
     cFEMemCard* fe = cFEMemCard_mInstance;
@@ -143,7 +143,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  * default for popup 1. Frees the buffer. In cFEMemCard_onPopupEvent, button 0 sets screen state 3 and the overwrite word (+0x1F0)
  * that cFEMemCard_isOWPressed returns; button 1 cancels.
  */
-extern "C" void cFEMemCard_callbackConfirmOverwrite(void)
+void cFEMemCard::callbackConfirmOverwrite()
 {
     unsigned short name[40];
     unsigned short* buf = (unsigned short*)operator_new_tag(1600, "Temp String", 0x100, 0);
@@ -225,7 +225,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  * popup id 10 (+0x19C of cFEMemCard_mInstance), opens a one-button popup through getPopup (slot 36), labels the button
  * "kT_CMNContinue" (popup slot 26) and frees the buffer. Continue cancels the operation (cFEMemCard_onPopupEvent).
  */
-extern "C" void cFEMemCard_callbackConfirmLoadFailed(void)
+void cFEMemCard::callbackConfirmLoadFailed()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
@@ -281,7 +281,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  * "kT_CMNContinue" (popup slot 26) and frees the buffer. Continue clears the overwrite word (+0x1F0) and cancels
  * (cFEMemCard_onPopupEvent).
  */
-extern "C" void cFEMemCard_callbackConfirmSaveFailed(void)
+void cFEMemCard::callbackConfirmSaveFailed()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
@@ -363,7 +363,7 @@ static inline void SetLine_1D6D88(char* key, int a)
  * (the default) and button 0 "kT_BTNCancel"; otherwise a one-button popup with "kT_CMNContinue". Frees the buffer. In
  * cFEMemCard_onPopupEvent, button 0 cancels and button 1 sets the retry flag (+0x1EC).
  */
-extern "C" void cFEMemCard_callbackConfirmNoCards(void)
+void cFEMemCard::callbackConfirmNoCards()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
@@ -419,7 +419,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  * Quirk: the card's GetTitleString (slot 14) writes the title of the file at mFileCursor into a second buffer that is
  * never used.
  */
-extern "C" void cFEMemCard_callbackFileCorrupt(void)
+void cFEMemCard::callbackFileCorrupt()
 {
     unsigned short name[0x100];
     unsigned short name2[0x100];
@@ -460,6 +460,7 @@ extern "C" void cFEMemCard_callbackFileCorrupt(void)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackSaveFileCorrupt);
 #ifdef SKIP_ASM
+extern "C" void cFEMemCard_callbackSaveFileCorrupt(void);
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
@@ -473,7 +474,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  * popup through getPopup (slot 36) with passUpdate set, makes button 1 the default (popup slot 25) and frees the
  * buffer. In cFEMemCard_onPopupEvent, button 0 sets screen state 3 and the overwrite word (+0x1F0); the other buttons cancel.
  */
-extern "C" void cFEMemCard_callbackSaveFileCorrupt(void)
+void cFEMemCard::callbackSaveFileCorrupt()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
@@ -512,7 +513,7 @@ extern "C" void cMCOverlayManager_SetAction(void*, int);
  * (vtable slot 41, cFEMemCard_cancel) on cFEMemCard_mInstance, clears the cancel word (+0x1E4) that cancel just set, then
  * SetState(kMCOverlay_LoadFailed) (manager vtable slot 1) and cMCOverlayManager_SetAction(manager, 0).
  */
-extern "C" void cFEMemCard_callbackFileNotFound(void)
+void cFEMemCard::callbackFileNotFound()
 {
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->cancel();
@@ -539,7 +540,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  * button 1 the default (popup slot 25) and frees the buffer. In cFEMemCard_onPopupEvent, button 0 sets +0x1A8 and the format word
  * (+0x1E8) that cFEMemCard_isFormatPressed returns; button 1 clears it and cancels.
  */
-extern "C" void cFEMemCard_callbackConfirmFormat(void)
+void cFEMemCard::callbackConfirmFormat()
 {
     unsigned short name[0x100];
     unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
@@ -575,7 +576,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmFormatDone);
  * the popup's setButtonText (slot 26) labels "kT_CMNContinue". The result of its cSSXApp_getMCManager() call
  * is unused.
  */
-extern "C" void cFEMemCard_callbackConfirmFormatDone(void)
+void cFEMemCard::callbackConfirmFormatDone()
 {
     void* buf = operator_new_tag(2000, "Temp String", 0x100, 0);
     cSSXApp_getMCManager(SSXApp);
@@ -619,7 +620,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  * "kT_CMNContinue" (popup slot 26) and frees the buffer. Continue clears the format word (+0x1E8) and cancels
  * (cFEMemCard_onPopupEvent).
  */
-extern "C" void cFEMemCard_callbackConfirmFormatFail(void)
+void cFEMemCard::callbackConfirmFormatFail()
 {
     unsigned short name[0x100];
     unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
@@ -671,7 +672,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  * through and makes button 1 (No) the default. With no files it clears +0x1A8 and +0x1E0 when the screen
  * state (+0x1C0) is kDELETING.
  */
-extern "C" void cFEMemCard_callbackConfirmDelete(void)
+void cFEMemCard::callbackConfirmDelete()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
@@ -718,7 +719,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmInvalidCard);
  * (slot 36), labels button 0 "kT_MEMOVRetry" and button 1 "kT_BTNCancel" (popup slot 26) and frees the buffer. In
  * cFEMemCard_onPopupEvent, button 0 sets the retry flag (+0x1EC) and the other buttons cancel.
  */
-extern "C" void cFEMemCard_callbackConfirmInvalidCard(void)
+void cFEMemCard::callbackConfirmInvalidCard()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
@@ -790,7 +791,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  * "kT_CMNContinue" (popup slot 26) and frees the buffer. In cFEMemCard_onPopupEvent, button 0 clears the overwrite word (+0x1F0)
  * and cancels.
  */
-extern "C" void cFEMemCard_callbackConfirmSaveTooBig(void)
+void cFEMemCard::callbackConfirmSaveTooBig()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
@@ -844,7 +845,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  * popup as cFEMemCard_callbackConfirmSaveTooBig (id 19, kT_MEMFETooBigPS2 with the device number and the card's SpaceRequired1, slot 23; layer
  * offset 3, passUpdate set, "kT_CMNContinue"), but formatted into an 800-char stack buffer instead of a heap one.
  */
-extern "C" void cFEMemCard_callbackConfirmNoFreeBlocks(void)
+void cFEMemCard::callbackConfirmNoFreeBlocks()
 {
     unsigned short buf[800];
     unsigned short name[16];
@@ -890,7 +891,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackFileExists);
  * with one button, which the popup's setButtonText (slot 26) labels "kT_CMNContinue". Then sets the screen
  * state (+0x1C0) to 1.
  */
-extern "C" void cFEMemCard_callbackFileExists(void)
+void cFEMemCard::callbackFileExists()
 {
     cSSXApp* app = SSXApp;
     cFEMemCard* fe = cFEMemCard_mInstance;
@@ -939,7 +940,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  * "kT_CMNContinue" (popup slot 26), sets the screen state (+0x1C0) to 1 and frees the buffer. Continue cancels
  * (cFEMemCard_onPopupEvent).
  */
-extern "C" void cFEMemCard_callbackCardChanged(void)
+void cFEMemCard::callbackCardChanged()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
@@ -998,7 +999,7 @@ extern "C" void* strcpy1(void* dst, void* src);
  *
  * @return 1, always
  */
-extern "C" int cFEMemCard_callbackDeleteDone(void)
+int cFEMemCard::callbackDeleteDone()
 {
     if (cFEMemCard_mInstance->mAutoLoadOn == 0) {
         void* buf = operator_new_tag(2000, "Temp String", 0x100, 0);
@@ -1049,7 +1050,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
  *
  * @return always 0
  */
-extern "C" int cFEMemCard_callbackDeleteFailed(void)
+int cFEMemCard::callbackDeleteFailed()
 {
     unsigned short name[0x100];
     unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
@@ -1097,7 +1098,7 @@ extern "C" void cMCOverlayManager_OnHighlightNextDevice(void* mp);
  * CheckCardsWait (2), and any other screen moves the highlight to the next device with a card
  * (cMCOverlayManager_OnHighlightNextDevice). Then cMCOverlayManager_setSelectedDevice and InitFileCheckDevice (54).
  */
-extern "C" void cFEMemCard_callbackCardsChecked(void)
+void cFEMemCard::callbackCardsChecked()
 {
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     int next = mp->mSelectedDevice + 1;
@@ -1139,7 +1140,7 @@ extern "C" void cUIText_setUnicodeStringWrap(void* self, unsigned short* str);
  * localized kT_MEMNoCardsPS2 text is copied into a 2000-byte "Temp String" buffer, word-wrapped into the object
  * (cUIText_setUnicodeStringWrap) and the object is shown (slot 9 with 1).
  */
-extern "C" void cFEMemCard_callbackDisplayNoCards(void)
+void cFEMemCard::callbackDisplayNoCards()
 {
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mState = cFEMemCard::kCHECKING;
@@ -1179,7 +1180,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackDisplayNoFiles);
  * screen state (+0x1C0 of cFEMemCard_mInstance) is kSTART and the display state (+0x214) is not already
  * kDISPLAY_FILES: records kDISPLAY_FILES and calls triggerDisplayState (vtable slot 35) with it.
  */
-extern "C" void cFEMemCard_callbackDisplayNoFiles(void)
+void cFEMemCard::callbackDisplayNoFiles()
 {
     cFEMemCard* fe = cFEMemCard_mInstance;
     if (fe->mScreenStatus != cFEMemCard::kDISPLAY_FILES && fe->mState == 0) {
@@ -1221,7 +1222,7 @@ static inline void SetMode_001D83A8(char* vfe, int mode)
  * triggerDisplayState, vtable slot 35, when it changes); otherwise to display state 1 and, when the screen has a "text
  * box message" object, shows kT_MEMNoCardsPS2 in it as cFEMemCard_callbackDisplayNoCards does.
  */
-extern "C" void cFEMemCard_callbackFileChecked(void)
+void cFEMemCard::callbackFileChecked()
 {
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     cFEMemCard_mInstance->mState = cFEMemCard::kCHECKING;

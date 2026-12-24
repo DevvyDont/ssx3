@@ -29,6 +29,7 @@
 #include "vtable.h"
 #include "path/basepath.h"
 
+struct cPath;
 class cTrackPath : public cPath {
 public:
     // 0x000-0x037: cPath's members and its vptr (0x034; path/basepath.h)
@@ -45,6 +46,7 @@ public:
     virtual void populateDataWithDefaults() __asm__("cTrackPath_populateDataWithDefaults__FPv");   // 3
     virtual void populateData(char* src, int fieldId, int size) __asm__("cTrackPath_populateData");   // 4
     float getBaseDistanceLeft() __asm__("cTrackPath_getBaseDistanceLeft");
+    static float getFinishLineParam(cPath* table) __asm__("cTrackPath_getFinishLineParam");
 };
 
 CHECK_OFFSET(cTrackPath, BaseDistanceLeft, 0x038);

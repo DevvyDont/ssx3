@@ -93,6 +93,8 @@ struct cCommSystem {
     // Destructor: g++ 2.95 names its symbol itself (_$_11cCommSystem).
     ~cCommSystem();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void destroy() __asm__("cCommSystem_destroy");
+    char* getSignature() __asm__("cCommSystem_getSignature");
 };
 
 CHECK_SIZE(tCommMsgElem, 0xFC);

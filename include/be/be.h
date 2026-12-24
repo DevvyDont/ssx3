@@ -46,6 +46,11 @@ struct cBE {
     void readFromReplayFrame(cBxReplayFrame* data) __asm__("cBE_readFromReplayFrame");
     void writeToData(char* buf) __asm__("cBE_writeToData");
     void readFromData(int data) __asm__("cBE_readFromData__FPvi");
+    static bool IsBEInitialized() __asm__("cBE_IsBEInitialized");
+    void purgeBE() __asm__("cBE_purgeBE");
+    static void setState(int state) __asm__("cBE_setState");
+    static void reloadData() __asm__("cBE_reloadData");
+    int getDataSize() __asm__("cBE_getDataSize");
 };
 
 CHECK_OFFSET(cBE, BoardType, 0x0);

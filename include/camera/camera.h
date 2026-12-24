@@ -280,6 +280,10 @@ struct cCamera : public cSimpleCamera {
     int getStreamFocusID() __asm__("cCamera_getStreamFocusID");
     void updateCamMat() __asm__("cCamera_updateCamMat");
     void avoidGround() __asm__("cCamera_avoidGround");
+    static void resetChaseControllerSwitches() __asm__("cCamera_resetChaseControllerSwitches");
+    static void invalidateSafePosition() __asm__("cCamera_invalidateSafePosition");
+    static void snapChaseControllers() __asm__("cCamera_snapChaseControllers");
+    static void onRestart() __asm__("cCamera_onRestart");
 };
 
 CHECK_OFFSET(cCamera, Controller, 0x0A0);

@@ -62,6 +62,8 @@ struct tAvalanchePositionalData {
 
 CHECK_SIZE(tAvalanchePositionalData, 0x20);
 
+struct t4Matrix;
+struct tParticleData;
 struct cAvalanche : cVisualEffect {
     // Constants (names ours). [U] cAvalanche_SaveData writes kFileMagic as the .sav file's first word,
     // cAvalanche_LoadData and cAvalanche_resolve reject data without it; cAvalanche_triggerAvalanche fills at most
@@ -82,6 +84,52 @@ struct cAvalanche : cVisualEffect {
     static void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cAvalanche_readFromReplayFrame");
     static tAvalanchePositionalData getAvalancheDataByPosition(t3Vector position)
         __asm__("cAvalanche_getAvalancheDataByPosition");
+    static void SaveData() __asm__("cAvalanche_SaveData");
+    static int writeData(int direct, int handle, int offset, char* src, int stride, int rows)
+        __asm__("cAvalanche_writeData");
+    static void LoadData() __asm__("cAvalanche_LoadData");
+    static void setAvalancheNodeEmitterData(tInstanceRecord* inst, tParticleData* params)
+        __asm__("cAvalanche_setAvalancheNodeEmitterData");
+    static void calculate() __asm__("cAvalanche_calculate");
+    static int triggerAvalanche(int id) __asm__("cAvalanche_triggerAvalanche");
+    static void end() __asm__("cAvalanche_end");
+    static void getTransform(tInstanceRecord* id, t4Matrix* out) __asm__("cAvalanche_getTransform");
+    static void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cAvalanche_writeToReplayFrame");
+    static void resolveDataPointers() __asm__("cAvalanche_resolveDataPointers");
+    static int* Enable() __asm__("cAvalanche_Enable");
+    static int* Recalc() __asm__("cAvalanche_Recalc");
+    static int* Brightness() __asm__("cAvalanche_Brightness");
+    static int* UseLightMapColour() __asm__("cAvalanche_UseLightMapColour");
+    static int* UseEndColour() __asm__("cAvalanche_UseEndColour");
+    static int* SquareLerp() __asm__("cAvalanche_SquareLerp");
+    static int* Save() __asm__("cAvalanche_Save");
+    static int* Load() __asm__("cAvalanche_Load");
+    static int* MinImpactVelocity() __asm__("cAvalanche_MinImpactVelocity");
+    static int* RenderEmitters() __asm__("cAvalanche_RenderEmitters");
+    static int* RenderLines() __asm__("cAvalanche_RenderLines");
+    static int* Trigger() __asm__("cAvalanche_Trigger");
+    static int* Update() __asm__("cAvalanche_Update");
+    static int* UpdateTimeStep() __asm__("cAvalanche_UpdateTimeStep");
+    static int* RotationalVelocityScale() __asm__("cAvalanche_RotationalVelocityScale");
+    static int* RandomBounceChance() __asm__("cAvalanche_RandomBounceChance");
+    static int* RandomBounceVelocityScaleXY() __asm__("cAvalanche_RandomBounceVelocityScaleXY");
+    static int* RandomBounceVelocityScaleZ() __asm__("cAvalanche_RandomBounceVelocityScaleZ");
+    static int* RandomBounceVelocityScale() __asm__("cAvalanche_RandomBounceVelocityScale");
+    static int* AvalancheId() __asm__("cAvalanche_AvalancheId");
+    static int* Gravity() __asm__("cAvalanche_Gravity");
+    static int* VelocityDamping() __asm__("cAvalanche_VelocityDamping");
+    static int* NormalVelocityScale() __asm__("cAvalanche_NormalVelocityScale");
+    static int* ForwardVelocityScale() __asm__("cAvalanche_ForwardVelocityScale");
+    static int* NormalToForwardScale() __asm__("cAvalanche_NormalToForwardScale");
+    static int* MaxVelocity() __asm__("cAvalanche_MaxVelocity");
+    static int* Damping() __asm__("cAvalanche_Damping");
+    static int* NumParticles() __asm__("cAvalanche_NumParticles");
+    static int* DefaultSize() __asm__("cAvalanche_DefaultSize");
+    static int* PatchColourScale() __asm__("cAvalanche_PatchColourScale");
+    static int* Seed() __asm__("cAvalanche_Seed");
+    static void unresolve() __asm__("cAvalanche_unresolve");
+    static int fileDataDeleteable() __asm__("cAvalanche_fileDataDeleteable");
+    static int isBadCookie() __asm__("cAvalanche_isBadCookie");
 };
 
 CHECK_SIZE(cAvalanche, 0x004);

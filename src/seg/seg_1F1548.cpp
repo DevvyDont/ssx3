@@ -475,6 +475,7 @@ cAttachedDynamicEmitter::~cAttachedDynamicEmitter()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_loadEmitterTypes);
 #ifdef SKIP_ASM
+extern "C" void cAttachedEmitterFX_loadEmitterTypes(void);
 extern "C" void cAttachedEmitterFX_fillEmitterTypes0To9();
 extern "C" void cAttachedEmitterFX_fillEmitterTypes10To19();
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -488,7 +489,7 @@ extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter t
  * 9 (cAttachedEmitterFX_fillEmitterTypes0To9) and 10 to 19 (cAttachedEmitterFX_fillEmitterTypes10To19). cAttachedEmitterFX_init calls it when the first attached-emitter FX object is
  * set up.
  */
-extern "C" void cAttachedEmitterFX_loadEmitterTypes(void) {
+void cAttachedEmitterFX::loadEmitterTypes() {
     cAttachedEmitterFX_mEmitterDataArray = (char*)operator_new__FUi_17D0(5440, "AttachedEmitterTypeData", 0, 0);
     cAttachedEmitterFX_fillEmitterTypes0To9();
     cAttachedEmitterFX_fillEmitterTypes10To19();
@@ -498,6 +499,7 @@ extern "C" void cAttachedEmitterFX_loadEmitterTypes(void) {
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_freeEmitterTypes);
 #ifdef SKIP_ASM
+extern "C" void cAttachedEmitterFX_freeEmitterTypes(void);
 void cMemMan_free(void*);
 extern "C" void func_002F8FF8__FPv();
 extern "C" void func_002FA5F8__FPv();
@@ -509,7 +511,7 @@ extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter t
  * Calls the two empty hooks func_002F8FF8__FPv and func_002FA5F8__FPv first and frees only a non-null table.
  * _$_18cAttachedEmitterFX calls it when the last attached-emitter FX object is destroyed.
  */
-extern "C" void cAttachedEmitterFX_freeEmitterTypes(void) {
+void cAttachedEmitterFX::freeEmitterTypes() {
     func_002F8FF8__FPv();
     func_002FA5F8__FPv();
     if (cAttachedEmitterFX_mEmitterDataArray != 0) {
@@ -2505,7 +2507,7 @@ cSplashManager* cGame_getSplashManager_41A8(void *, int) __asm__("cGame_getSplas
  *
  * @param camera  the camera that snapped
  */
-extern "C" void cSplashManager_CameraSnapped(cCamera* camera) {
+void cSplashManager::CameraSnapped(cCamera* camera) {
     unsigned int i = 0;
     if (SSXApp->Game->ViewMan->m_uiNumView != 0) {
         do {

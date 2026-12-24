@@ -124,6 +124,12 @@ struct cBEScoreInterface : public cBEInterface {
     int getCurrentHighScore(int i) __asm__("cBEScoreInterface_getCurrentHighScore");
     void* getCurrentHighScoreCharacter(int i) __asm__("cBEScoreInterface_getCurrentHighScoreCharacter");
     void* getCurrentHighScoreName(int i) __asm__("cBEScoreInterface_getCurrentHighScoreName");
+    static void purgeInterface() __asm__("cBEScoreInterface_purgeInterface");
+    static void setScoreActive(int isActive) __asm__("cBEScoreInterface_setScoreActive");
+    static void* getThis() __asm__("cBEScoreInterface_getThis__Fv");
+    static void processRiderStats(int rider, int riderStats) __asm__("cBEScoreInterface_processRiderStats");
+    static void processRiderBest(int rider, int statsArg, int eventPoints, int eventTime)
+        __asm__("cBEScoreInterface_processRiderBest");
 };
 
 CHECK_OFFSET(cBEScoreInterface, bNewHighScore, 0x10);

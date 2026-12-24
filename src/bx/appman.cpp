@@ -430,7 +430,7 @@ int cExecutionMan_timerFunction(void) __asm__("cExecutionMan_timerFunction__Fv")
  *
  * @return no meaningful value (cAppMan_timerFunction sets none)
  */
-int cExecutionMan_timerFunction(void)
+int cExecutionMan::timerFunction()
 {
     return cAppMan_timerFunction(cAppMan_TheAppMan);
 }

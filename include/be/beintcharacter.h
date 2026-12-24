@@ -56,6 +56,7 @@ struct cBECharacterInterface : public cBEInterface {
     int getWeight(int riderIndex) __asm__("cBECharacterInterface_getWeight__FPvi");
     virtual void submit() __asm__("cBECharacterInterface_submit__FPv");
     virtual void discard() __asm__("cBECharacterInterface_discard__FPv");
+    static void* getThis() __asm__("cBECharacterInterface_getThis");
 };
 
 extern cBECharacterInterface* cBECharacterInterface_instance;

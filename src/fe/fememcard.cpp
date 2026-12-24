@@ -94,7 +94,7 @@ struct sLocalK186C98 {
  * state's getPopup (vtable slot 36, cFEMemCard_getPopup) with yes-only and no-buttons set. Popup 4 makes cFEStateMemCard_onPopupEvent leave
  * the screen (cFEStateMemCard_exitScreen).
  */
-extern "C" void cFEStateMemCard_callbackConfirmFormat(void)
+void cFEStateMemCard::callbackConfirmFormat()
 {
     unsigned short buf[800];
     sLocalK186C98 loc;
@@ -140,7 +140,7 @@ struct sLocal_86D60 { int v[8]; };
  * "kT_MEMOVRetry", and setDefaultButton (slot 25) picks button 1. In cFEMemCard_onPopupEvent, button 0 cancels and button 1 sets
  * the retry flag (+0x1EC).
  */
-extern "C" void cFEStateMemCard_callbackConfirmNoCards(void)
+void cFEStateMemCard::callbackConfirmNoCards()
 {
     sLocal_86D60 loc;
     unsigned short buf[800];
@@ -215,7 +215,7 @@ extern "C" bool cMCOverlayManager_hasCardStatusCriticalError(void* game);
  *
  * @return true when the stage is at least 4 and the card has a critical error, else false
  */
-extern "C" bool cFEStateMemCard_callbackAcknowledgeCardStatusChange(void)
+bool cFEStateMemCard::callbackAcknowledgeCardStatusChange()
 {
     void* game = cSSXApp_getMCManager(SSXApp);
     if (cFEStateMemCard_mStage >= 4) {
@@ -259,7 +259,7 @@ extern int cFEStateMemCard_mStage;
  *
  * PS2's GetFreeDirEntries always returns -1, so the directory-entry test never fails on this platform.
  */
-extern "C" void cFEStateMemCard_callbackLoadReady(void)
+void cFEStateMemCard::callbackLoadReady()
 {
     if (cFEStateMemCard_mInstance_86F90->mFreespaceCheckDone != 0) {
         if (cFEStateMemCard_mStage < 4)
@@ -317,7 +317,7 @@ extern cFEStateMemCard* cFEStateMemCard_mInstance_K187148 __asm__("cFEStateMemCa
  * (vtable slot 41, cFEMemCard_cancel, which leaves screen state 2) and then sets the screen state (+0x1C0 of cFEStateMemCard_mInstance) to
  * 6.
  */
-extern "C" void cFEStateMemCard_callbackFileNotFound(void)
+void cFEStateMemCard::callbackFileNotFound()
 {
     cFEStateMemCard_mInstance_K187148->cancel();
     cFEStateMemCard_mInstance_K187148->mState = 6;
@@ -337,7 +337,7 @@ extern "C" void cFEStateMemCard_updateFreeSpaceCheckState(cFEStateMemCard* self)
  * Callback for the manager's callbackFileChecked slot (0x94), installed by cFEStateMemCard_cFEStateMemCard1. Calls cFEMemCard's
  * file-checked handler cFEMemCard_callbackFileChecked, then cFEStateMemCard_updateFreeSpaceCheckState on the memory-card state cFEStateMemCard_mInstance.
  */
-extern "C" void cFEStateMemCard_callbackFileChecked(void)
+void cFEStateMemCard::callbackFileChecked()
 {
     cFEMemCard_callbackFileChecked();
     ((cFEStateMemCard*)cFEStateMemCard_mInstance)->updateFreeSpaceCheckState();
@@ -364,7 +364,7 @@ extern "C" void cMCOverlayManager_readSetFileType(void* mp, int mode);
  * (mMissingSavedFileTypeFlags of cFEStateMemCard_mInstance = -1), mFreespaceCheckDone cleared, the manager's file type
  * set to 2 (cMCOverlayManager_readSetFileType) and the screen's mType to 2.
  */
-extern "C" void cFEStateMemCard_callbackCardsChecked(void)
+void cFEStateMemCard::callbackCardsChecked()
 {
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     cMCOverlayManager_selectDevice(mp, 0);
@@ -395,7 +395,7 @@ extern "C" void cMCOverlayManager_readSetFileType(void* mp, int mode);
  * missing (mMissingSavedFileTypeFlags of cFEStateMemCard_mInstance = -1), clears mFreespaceCheckDone and sets the
  * manager's file type to 2 (cMCOverlayManager_readSetFileType).
  */
-extern "C" void cFEStateMemCard_callbackSysRecheckFile(void)
+void cFEStateMemCard::callbackSysRecheckFile()
 {
     void* mp = cSSXApp_getMCManager(SSXApp);
     cFEStateMemCard_mStage = 0;
@@ -492,7 +492,7 @@ struct sLocal_00187360 {
  * button 1 "kT_MEMOVRetry" (setButtonText, slot 26; button 0 keeps its default label) and makes it the default (slot
  * 25). cFEStateMemCard_onPopupEvent handles the answer: button 0 continues (cancel, then cFEStateMemCard_terminateFreeSpaceCheck), button 1 sets the retry flag.
  */
-extern "C" void cFEStateMemCard_callbackConfirmNoFreeBlocks(void)
+void cFEStateMemCard::callbackConfirmNoFreeBlocks()
 {
     unsigned short buf[800];
     sLocal_00187360 loc;
@@ -734,7 +734,7 @@ extern "C" void cFEMemCard_SetLoadPressed(void*, int);
  * the "exclam" object when both exist. The cBE_getInterface(cBE_getBE(), 5) result is discarded; the stage and mType
  * are stored twice.
  */
-extern "C" void cFEStateMemCard_startProfileRead(void)
+void cFEStateMemCard::startProfileRead()
 {
     unsigned short name[20];
     unsigned short desc[0x10];
@@ -793,7 +793,7 @@ extern "C" void cFEMemCard_SetLoadPressed(void*, int);
  * the "exclam" object when both exist, then cFEMemCard_SetLoadPressed(state, 1) and mIsProcessing = 1. The
  * cBE_getInterface(cBE_getBE(), 5) result is discarded.
  */
-extern "C" void cFEStateMemCard_startSettingsRead(void)
+void cFEStateMemCard::startSettingsRead()
 {
     int two = 2;
     cFEStateMemCard_mStage = 4;

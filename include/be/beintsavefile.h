@@ -48,6 +48,12 @@ struct cBESaveInterface : public cBEInterface {
     static int getSaveGameSize() __asm__("cBESaveInterface_getSaveGameSize__FPv");
     virtual void submit() __asm__("cBESaveInterface_submit__FPv");
     virtual void discard() __asm__("cBESaveInterface_discard__FPv");
+    char* getReplayBuffer() __asm__("cBESaveInterface_getReplayBuffer");
+    char* getGameReplayBuffer() __asm__("cBESaveInterface_getGameReplayBuffer");
+    void releaseBuffer() __asm__("cBESaveInterface_releaseBuffer");
+    void releaseReplayBuffer() __asm__("cBESaveInterface_releaseReplayBuffer");
+    static int getSaveProfileSize() __asm__("cBESaveInterface_getSaveProfileSize");
+    static void purgeInterface() __asm__("cBESaveInterface_purgeInterface");
 };
 
 CHECK_SIZE(cBESaveInterface, 0x10);

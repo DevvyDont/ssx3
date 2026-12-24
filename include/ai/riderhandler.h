@@ -1247,6 +1247,7 @@ public:
     cBoardWakeFX();
 #endif /* RETAIL_VTABLES */
     ~cBoardWakeFX();
+    static void writeToReplayFrame() __asm__("cBoardWakeFX_writeToReplayFrame");
 };
 
 CHECK_OFFSET(cBoardWakeFX, mNumWakeLines, 0x04);
@@ -1318,6 +1319,7 @@ public:
     cBoardSparkFX();
 #endif /* RETAIL_VTABLES */
     ~cBoardSparkFX();
+    static void writeToReplayFrame() __asm__("cBoardSparkFX_writeToReplayFrame");
 };
 
 CHECK_OFFSET(cBoardSparkFX, pad_04, 0x04);
@@ -1392,6 +1394,7 @@ public:
     cBoardTrailFX();
 #endif /* RETAIL_VTABLES */
     ~cBoardTrailFX();
+    static void writeToReplayFrame() __asm__("cBoardTrailFX_writeToReplayFrame");
 };
 
 CHECK_OFFSET(cBoardTrailFX, LeftRandWidth, 0x04);
@@ -1495,6 +1498,7 @@ public:
     cSpeedBoostFX();
 #endif /* RETAIL_VTABLES */
     ~cSpeedBoostFX();
+    static void writeToReplayFrame() __asm__("cSpeedBoostFX_writeToReplayFrame");
 };
 
 CHECK_OFFSET(cSpeedBoostFX, mTrailLength, 0x004);
@@ -1554,6 +1558,7 @@ public:
     cTrickBoostFX();
 #endif /* RETAIL_VTABLES */
     ~cTrickBoostFX();
+    static void writeToReplayFrame() __asm__("cTrickBoostFX_writeToReplayFrame");
 };
 
 CHECK_OFFSET(cTrickBoostFX, unk_004, 0x004);
@@ -1612,6 +1617,7 @@ public:
     cAirStreamerFX();
 #endif /* RETAIL_VTABLES */
     ~cAirStreamerFX();
+    static void writeToReplayFrame() __asm__("cAirStreamerFX_writeToReplayFrame");
 };
 
 CHECK_OFFSET(cAirStreamerFX, StreamBuf, 0x04);
@@ -1662,6 +1668,7 @@ public:
     cAngerFX();
 #endif /* RETAIL_VTABLES */
     ~cAngerFX();
+    static void writeToReplayFrame() __asm__("cAngerFX_writeToReplayFrame");
 };
 
 CHECK_OFFSET(cAngerFX, mSlots, 0x04);
@@ -1699,6 +1706,7 @@ public:
     cPlayerIndicatorFX();
 #endif /* RETAIL_VTABLES */
     ~cPlayerIndicatorFX();
+    static void writeToReplayFrame() __asm__("cPlayerIndicatorFX_writeToReplayFrame");
 };
 
 CHECK_OFFSET(cPlayerIndicatorFX, PulseAng, 0x04);
@@ -1840,6 +1848,8 @@ public:
     cDynamicSprayFX();
 #endif /* RETAIL_VTABLES */
     ~cDynamicSprayFX();
+    static void writeToReplayFrame() __asm__("cDynamicSprayFX_writeToReplayFrame");
+    static void readFromReplayFrame() __asm__("cDynamicSprayFX_readFromReplayFrame");
 };
 
 CHECK_OFFSET(cDynamicSprayFX, mShedAmount, 0x004);
@@ -1913,6 +1923,7 @@ public:
     cPunchFX();
 #endif /* RETAIL_VTABLES */
     ~cPunchFX();
+    static void writeToReplayFrame() __asm__("cPunchFX_writeToReplayFrame");
 };
 
 CHECK_OFFSET(cPunchFX, mSpritePos, 0x10);

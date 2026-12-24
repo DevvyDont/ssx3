@@ -1660,7 +1660,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_getScreenTintScaleR);
  * @param idx  the view / render-state query index (0-7)
  * @return the red tint scale
  */
-extern "C" float cGraphicsMan_getScreenTintScaleR(cPS2GraphicsMan* base, int idx) {
+float cGraphicsMan::getScreenTintScaleR(cPS2GraphicsMan* base, int idx) {
     return base->m_ScreenTintScaleR[idx];
 }
 #endif
@@ -1693,7 +1693,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_getScreenTintScaleG);
  * @param idx  the view / render-state query index (0-7)
  * @return the green tint scale
  */
-extern "C" float cGraphicsMan_getScreenTintScaleG(cPS2GraphicsMan* base, int idx) {
+float cGraphicsMan::getScreenTintScaleG(cPS2GraphicsMan* base, int idx) {
     return base->m_ScreenTintScaleG[idx];
 }
 #endif
@@ -1726,7 +1726,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_getScreenTintScaleB);
  * @param idx  the view / render-state query index (0-7)
  * @return the blue tint scale
  */
-extern "C" float cGraphicsMan_getScreenTintScaleB(cPS2GraphicsMan* base, int idx) {
+float cGraphicsMan::getScreenTintScaleB(cPS2GraphicsMan* base, int idx) {
     return base->m_ScreenTintScaleB[idx];
 }
 #endif
@@ -1759,7 +1759,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_getScreenTintOffsetR);
  * @param idx  the view / render-state query index (0-7)
  * @return the red tint offset
  */
-extern "C" float cGraphicsMan_getScreenTintOffsetR(cPS2GraphicsMan* base, int idx) {
+float cGraphicsMan::getScreenTintOffsetR(cPS2GraphicsMan* base, int idx) {
     return base->m_ScreenTintOffsetR[idx];
 }
 #endif
@@ -1792,7 +1792,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_getScreenTintOffsetG);
  * @param idx  the view / render-state query index (0-7)
  * @return the green tint offset
  */
-extern "C" float cGraphicsMan_getScreenTintOffsetG(cPS2GraphicsMan* base, int idx) {
+float cGraphicsMan::getScreenTintOffsetG(cPS2GraphicsMan* base, int idx) {
     return base->m_ScreenTintOffsetG[idx];
 }
 #endif
@@ -1825,7 +1825,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_getScreenTintOffsetB);
  * @param idx  the view / render-state query index (0-7)
  * @return the blue tint offset
  */
-extern "C" float cGraphicsMan_getScreenTintOffsetB(cPS2GraphicsMan* base, int idx) {
+float cGraphicsMan::getScreenTintOffsetB(cPS2GraphicsMan* base, int idx) {
     return base->m_ScreenTintOffsetB[idx];
 }
 #endif
@@ -2528,7 +2528,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_getGraphicsMan);
  *
  * @return cGraphicsMan_TheGraphicsMan
  */
-extern "C" cPS2GraphicsMan* cGraphicsMan_getGraphicsMan(void) {
+cPS2GraphicsMan* cGraphicsMan::getGraphicsMan() {
     return cGraphicsMan_TheGraphicsMan;
 }
 #endif
@@ -2570,7 +2570,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_SetCharSpecID);
  * @param idx  the character slot (0-9)
  * @param value  the texture id
  */
-extern "C" void cGraphicsMan_SetCharSpecID(cPS2GraphicsMan* base, int idx, int value) {
+void cGraphicsMan::SetCharSpecID(cPS2GraphicsMan* base, int idx, int value) {
     base->mCharSpecTexID[idx] = value;
 }
 #endif
@@ -2586,7 +2586,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_GetCharSpecID);
  * @param idx  the character slot (0-9)
  * @return the texture id
  */
-extern "C" int cGraphicsMan_GetCharSpecID(cPS2GraphicsMan* base, int idx) {
+int cGraphicsMan::GetCharSpecID(cPS2GraphicsMan* base, int idx) {
     return base->mCharSpecTexID[idx];
 }
 #endif
@@ -2947,7 +2947,7 @@ INCLUDE_ASM("render/font", cBezierMan_getBezierMan);
  *
  * @return cBezierMan_TheBezierMan
  */
-extern "C" cBezierMan* cBezierMan_getBezierMan(void) {
+cBezierMan* cBezierMan::getBezierMan() {
     return cBezierMan_TheBezierMan;
 }
 #endif
@@ -4304,7 +4304,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GS_Revision);
  * @return the revision byte
  */
 // PORT: GS CSR hardware register.
-extern "C" int cPS2GraphicsMan_GS_Revision(void)
+int cPS2GraphicsMan::GS_Revision()
 {
     return (int)((*(volatile ulong*)0x12001000 >> 16) & 0xFF);
 }
@@ -4318,7 +4318,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GS_ID);
  * @return the id byte
  */
 // PORT: GS CSR hardware register.
-extern "C" int cPS2GraphicsMan_GS_ID(void)
+int cPS2GraphicsMan::GS_ID()
 {
     return (int)((*(volatile ulong*)0x12001000 >> 24) & 0xFF);
 }
@@ -4871,7 +4871,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetCurrentField);
  * @return 0 or 1
  */
 // PORT: GS CSR hardware register.
-extern "C" int cPS2GraphicsMan_GetCurrentField(void)
+int cPS2GraphicsMan::GetCurrentField()
 {
     return (int)((*(volatile ulong*)0x12001000 >> 13) & 1);
 }
@@ -4887,7 +4887,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_WaitVSync);
  *
  * @return the field bit (0 or 1)
  */
-extern "C" int cPS2GraphicsMan_WaitVSync(void)
+int cPS2GraphicsMan::WaitVSync()
 {
     GS_CSR = 8;
     if (!(GS_CSR & 8)) {
@@ -4998,7 +4998,7 @@ INCLUDE_ASM("render/font", cVisualEffect_update_2);
  *
  * Nothing references it (no call, no vtable entry).
  */
-extern "C" void cVisualEffect_update_2(void) {
+void cVisualEffect::update_2() {
 
 }
 #endif
@@ -5010,7 +5010,7 @@ INCLUDE_ASM("render/font", cVisualEffect_render_2);
  *
  * Nothing references it (no call, no vtable entry).
  */
-extern "C" void cVisualEffect_render_2(void) {
+void cVisualEffect::render_2() {
 
 }
 #endif
@@ -5022,7 +5022,7 @@ INCLUDE_ASM("render/font", cVisualEffect_deferredRender_2);
  *
  * Nothing references it (no call, no vtable entry).
  */
-extern "C" void cVisualEffect_deferredRender_2(void) {
+void cVisualEffect::deferredRender_2() {
 
 }
 #endif
@@ -5052,7 +5052,7 @@ extern int cRenderToggles_m_AIUpdatesPerRender;
  *
  * @return &cRenderToggles_m_AIUpdatesPerRender
  */
-extern "C" int *cRenderToggles_AIUpdatesPerRender(void) {
+int* cRenderToggles::AIUpdatesPerRender() {
     return &cRenderToggles_m_AIUpdatesPerRender;
 }
 #endif
@@ -5069,7 +5069,7 @@ extern int cRenderToggles_m_DisplayRenderStats;
  *
  * @return &cRenderToggles_m_DisplayRenderStats
  */
-extern "C" int *cRenderToggles_DisplayRenderStats(void) {
+int* cRenderToggles::DisplayRenderStats() {
     return &cRenderToggles_m_DisplayRenderStats;
 }
 #endif
@@ -5085,7 +5085,7 @@ extern int cRenderToggles_m_ResetStats;
  *
  * @return &cRenderToggles_m_ResetStats
  */
-extern "C" int *cRenderToggles_ResetStats(void) {
+int* cRenderToggles::ResetStats() {
     return &cRenderToggles_m_ResetStats;
 }
 #endif
@@ -5102,7 +5102,7 @@ extern int cRenderToggles_m_UseSmallTexture0;
  *
  * @return &cRenderToggles_m_UseSmallTexture0
  */
-extern "C" int *cRenderToggles_UseSmallTexture0(void) {
+int* cRenderToggles::UseSmallTexture0() {
     return &cRenderToggles_m_UseSmallTexture0;
 }
 #endif
@@ -5119,7 +5119,7 @@ extern int cRenderToggles_m_UseSmallTexture1;
  *
  * @return &cRenderToggles_m_UseSmallTexture1
  */
-extern "C" int *cRenderToggles_UseSmallTexture1(void) {
+int* cRenderToggles::UseSmallTexture1() {
     return &cRenderToggles_m_UseSmallTexture1;
 }
 #endif
@@ -5136,7 +5136,7 @@ extern int cRenderToggles_m_DisablePatches;
  *
  * @return &cRenderToggles_m_DisablePatches
  */
-extern "C" int *cRenderToggles_DisablePatches(void) {
+int* cRenderToggles::DisablePatches() {
     return &cRenderToggles_m_DisablePatches;
 }
 #endif
@@ -5153,7 +5153,7 @@ extern int cRenderToggles_m_DisablePatchReflection;
  *
  * @return &cRenderToggles_m_DisablePatchReflection
  */
-extern "C" int *cRenderToggles_DisablePatchReflection(void) {
+int* cRenderToggles::DisablePatchReflection() {
     return &cRenderToggles_m_DisablePatchReflection;
 }
 #endif
@@ -5170,7 +5170,7 @@ extern int cRenderToggles_m_DisablePatchShadow;
  *
  * @return &cRenderToggles_m_DisablePatchShadow
  */
-extern "C" int *cRenderToggles_DisablePatchShadow(void) {
+int* cRenderToggles::DisablePatchShadow() {
     return &cRenderToggles_m_DisablePatchShadow;
 }
 #endif
@@ -5187,7 +5187,7 @@ extern int cRenderToggles_m_DisableSparkles;
  *
  * @return &cRenderToggles_m_DisableSparkles
  */
-extern "C" int *cRenderToggles_DisableSparkles(void) {
+int* cRenderToggles::DisableSparkles() {
     return &cRenderToggles_m_DisableSparkles;
 }
 #endif
@@ -5204,7 +5204,7 @@ extern int cRenderToggles_m_DisableLineStrips;
  *
  * @return &cRenderToggles_m_DisableLineStrips
  */
-extern "C" int *cRenderToggles_DisableLineStrips(void) {
+int* cRenderToggles::DisableLineStrips() {
     return &cRenderToggles_m_DisableLineStrips;
 }
 #endif
@@ -5221,7 +5221,7 @@ extern int cRenderToggles_m_DisableTriStrips;
  *
  * @return &cRenderToggles_m_DisableTriStrips
  */
-extern "C" int *cRenderToggles_DisableTriStrips(void) {
+int* cRenderToggles::DisableTriStrips() {
     return &cRenderToggles_m_DisableTriStrips;
 }
 #endif
@@ -5238,7 +5238,7 @@ extern int cRenderToggles_m_DisableTransformStrips;
  *
  * @return &cRenderToggles_m_DisableTransformStrips
  */
-extern "C" int *cRenderToggles_DisableTransformStrips(void) {
+int* cRenderToggles::DisableTransformStrips() {
     return &cRenderToggles_m_DisableTransformStrips;
 }
 #endif
@@ -5255,7 +5255,7 @@ extern int cRenderToggles_m_DisableMeshes;
  *
  * @return &cRenderToggles_m_DisableMeshes
  */
-extern "C" int *cRenderToggles_DisableMeshes(void) {
+int* cRenderToggles::DisableMeshes() {
     return &cRenderToggles_m_DisableMeshes;
 }
 #endif
@@ -5272,7 +5272,7 @@ extern int cRenderToggles_m_DisableMeshReflection;
  *
  * @return &cRenderToggles_m_DisableMeshReflection
  */
-extern "C" int *cRenderToggles_DisableMeshReflection(void) {
+int* cRenderToggles::DisableMeshReflection() {
     return &cRenderToggles_m_DisableMeshReflection;
 }
 #endif
@@ -5289,7 +5289,7 @@ extern int cRenderToggles_m_DisableStaticEmitters;
  *
  * @return &cRenderToggles_m_DisableStaticEmitters
  */
-extern "C" int *cRenderToggles_DisableStaticEmitters(void) {
+int* cRenderToggles::DisableStaticEmitters() {
     return &cRenderToggles_m_DisableStaticEmitters;
 }
 #endif
@@ -5306,7 +5306,7 @@ extern int cRenderToggles_m_DisableDynamicEmitters;
  *
  * @return &cRenderToggles_m_DisableDynamicEmitters
  */
-extern "C" int *cRenderToggles_DisableDynamicEmitters(void) {
+int* cRenderToggles::DisableDynamicEmitters() {
     return &cRenderToggles_m_DisableDynamicEmitters;
 }
 #endif
@@ -5323,7 +5323,7 @@ extern int cRenderToggles_m_DisableDynamicColourEmitters;
  *
  * @return &cRenderToggles_m_DisableDynamicColourEmitters
  */
-extern "C" int *cRenderToggles_DisableDynamicColourEmitters(void) {
+int* cRenderToggles::DisableDynamicColourEmitters() {
     return &cRenderToggles_m_DisableDynamicColourEmitters;
 }
 #endif
@@ -5340,7 +5340,7 @@ extern int cRenderToggles_m_DisableSprites;
  *
  * @return &cRenderToggles_m_DisableSprites
  */
-extern "C" int *cRenderToggles_DisableSprites(void) {
+int* cRenderToggles::DisableSprites() {
     return &cRenderToggles_m_DisableSprites;
 }
 #endif
@@ -5357,7 +5357,7 @@ extern int cRenderToggles_m_Disable3DSprites;
  *
  * @return &cRenderToggles_m_Disable3DSprites
  */
-extern "C" int *cRenderToggles_Disable3DSprites(void) {
+int* cRenderToggles::Disable3DSprites() {
     return &cRenderToggles_m_Disable3DSprites;
 }
 #endif
@@ -5374,7 +5374,7 @@ extern int cRenderToggles_m_DisableTextureRects;
  *
  * @return &cRenderToggles_m_DisableTextureRects
  */
-extern "C" int *cRenderToggles_DisableTextureRects(void) {
+int* cRenderToggles::DisableTextureRects() {
     return &cRenderToggles_m_DisableTextureRects;
 }
 #endif
@@ -5391,7 +5391,7 @@ extern int cRenderToggles_m_DisablePlayerStrips;
  *
  * @return &cRenderToggles_m_DisablePlayerStrips
  */
-extern "C" int *cRenderToggles_DisablePlayerStrips(void) {
+int* cRenderToggles::DisablePlayerStrips() {
     return &cRenderToggles_m_DisablePlayerStrips;
 }
 #endif
@@ -5408,7 +5408,7 @@ extern int cRenderToggles_m_DisableShadows;
  *
  * @return &cRenderToggles_m_DisableShadows
  */
-extern "C" int *cRenderToggles_DisableShadows(void) {
+int* cRenderToggles::DisableShadows() {
     return &cRenderToggles_m_DisableShadows;
 }
 #endif
@@ -5425,7 +5425,7 @@ extern int cRenderToggles_m_DisableBoardTrail;
  *
  * @return &cRenderToggles_m_DisableBoardTrail
  */
-extern "C" int *cRenderToggles_DisableBoardTrail(void) {
+int* cRenderToggles::DisableBoardTrail() {
     return &cRenderToggles_m_DisableBoardTrail;
 }
 #endif
@@ -5442,7 +5442,7 @@ extern int cRenderToggles_m_DisableAIBoardTrail;
  *
  * @return &cRenderToggles_m_DisableAIBoardTrail
  */
-extern "C" int *cRenderToggles_DisableAIBoardTrail(void) {
+int* cRenderToggles::DisableAIBoardTrail() {
     return &cRenderToggles_m_DisableAIBoardTrail;
 }
 #endif
@@ -5459,7 +5459,7 @@ extern int cRenderToggles_m_DisableVisibilityRects;
  *
  * @return &cRenderToggles_m_DisableVisibilityRects
  */
-extern "C" int *cRenderToggles_DisableVisibilityRects(void) {
+int* cRenderToggles::DisableVisibilityRects() {
     return &cRenderToggles_m_DisableVisibilityRects;
 }
 #endif
@@ -5476,7 +5476,7 @@ extern int cRenderToggles_m_DisableSnowFall;
  *
  * @return &cRenderToggles_m_DisableSnowFall
  */
-extern "C" int *cRenderToggles_DisableSnowFall(void) {
+int* cRenderToggles::DisableSnowFall() {
     return &cRenderToggles_m_DisableSnowFall;
 }
 #endif
@@ -5493,7 +5493,7 @@ extern int cRenderToggles_m_DisableBoardWake;
  *
  * @return &cRenderToggles_m_DisableBoardWake
  */
-extern "C" int *cRenderToggles_DisableBoardWake(void) {
+int* cRenderToggles::DisableBoardWake() {
     return &cRenderToggles_m_DisableBoardWake;
 }
 #endif
@@ -5510,7 +5510,7 @@ extern int cRenderToggles_m_DisableSkyBox;
  *
  * @return &cRenderToggles_m_DisableSkyBox
  */
-extern "C" int *cRenderToggles_DisableSkyBox(void) {
+int* cRenderToggles::DisableSkyBox() {
     return &cRenderToggles_m_DisableSkyBox;
 }
 #endif
@@ -5527,7 +5527,7 @@ extern int cRenderToggles_m_DisableCharacterSpecular;
  *
  * @return &cRenderToggles_m_DisableCharacterSpecular
  */
-extern "C" int *cRenderToggles_DisableCharacterSpecular(void) {
+int* cRenderToggles::DisableCharacterSpecular() {
     return &cRenderToggles_m_DisableCharacterSpecular;
 }
 #endif
@@ -5544,7 +5544,7 @@ extern int cRenderToggles_m_DisableAIVisualFX;
  *
  * @return &cRenderToggles_m_DisableAIVisualFX
  */
-extern "C" int *cRenderToggles_DisableAIVisualFX(void) {
+int* cRenderToggles::DisableAIVisualFX() {
     return &cRenderToggles_m_DisableAIVisualFX;
 }
 #endif
@@ -5561,7 +5561,7 @@ extern int cRenderToggles_m_DisableBoundingBoxes;
  *
  * @return &cRenderToggles_m_DisableBoundingBoxes
  */
-extern "C" int *cRenderToggles_DisableBoundingBoxes(void) {
+int* cRenderToggles::DisableBoundingBoxes() {
     return &cRenderToggles_m_DisableBoundingBoxes;
 }
 #endif
@@ -5578,7 +5578,7 @@ extern int cRenderToggles_m_UseReflectionVector;
  *
  * @return &cRenderToggles_m_UseReflectionVector
  */
-extern "C" int *cRenderToggles_UseReflectionVector(void) {
+int* cRenderToggles::UseReflectionVector() {
     return &cRenderToggles_m_UseReflectionVector;
 }
 #endif
@@ -5595,7 +5595,7 @@ extern int cRenderToggles_m_DisableHUD;
  *
  * @return &cRenderToggles_m_DisableHUD
  */
-extern "C" int *cRenderToggles_DisableHUD(void) {
+int* cRenderToggles::DisableHUD() {
     return &cRenderToggles_m_DisableHUD;
 }
 #endif
@@ -5611,7 +5611,7 @@ extern int cRenderToggles_m_TestTunnel;
  *
  * @return &cRenderToggles_m_TestTunnel
  */
-extern "C" int *cRenderToggles_TestTunnel(void) {
+int* cRenderToggles::TestTunnel() {
     return &cRenderToggles_m_TestTunnel;
 }
 #endif
@@ -5629,7 +5629,7 @@ extern int cRenderToggles_m_ParticleSizeScale;
  *
  * @return &cRenderToggles_m_ParticleSizeScale
  */
-extern "C" int *cRenderToggles_ParticleSizeScale(void) {
+int* cRenderToggles::ParticleSizeScale() {
     return &cRenderToggles_m_ParticleSizeScale;
 }
 #endif
@@ -5646,7 +5646,7 @@ extern int cRenderToggles_m_TestSurfaceTypes;
  *
  * @return &cRenderToggles_m_TestSurfaceTypes
  */
-extern "C" int *cRenderToggles_TestSurfaceTypes(void) {
+int* cRenderToggles::TestSurfaceTypes() {
     return &cRenderToggles_m_TestSurfaceTypes;
 }
 #endif
@@ -5663,7 +5663,7 @@ extern int cRenderToggles_m_SoftwareDynamicParticleSystems;
  *
  * @return &cRenderToggles_m_SoftwareDynamicParticleSystems
  */
-extern "C" int *cRenderToggles_SoftwareDynamicParticleSystems(void) {
+int* cRenderToggles::SoftwareDynamicParticleSystems() {
     return &cRenderToggles_m_SoftwareDynamicParticleSystems;
 }
 #endif
@@ -5679,7 +5679,7 @@ extern int cRenderToggles_m_TempInt;
  *
  * @return &cRenderToggles_m_TempInt
  */
-extern "C" int *cRenderToggles_TempInt(void) {
+int* cRenderToggles::TempInt() {
     return &cRenderToggles_m_TempInt;
 }
 #endif
@@ -5696,7 +5696,7 @@ extern int cRenderToggles_m_Prog2x;
  *
  * @return &cRenderToggles_m_Prog2x
  */
-extern "C" int *cRenderToggles_Prog2x(void) {
+int* cRenderToggles::Prog2x() {
     return &cRenderToggles_m_Prog2x;
 }
 #endif
@@ -5713,7 +5713,7 @@ extern int cRenderToggles_m_Prog2y;
  *
  * @return &cRenderToggles_m_Prog2y
  */
-extern "C" int *cRenderToggles_Prog2y(void) {
+int* cRenderToggles::Prog2y() {
     return &cRenderToggles_m_Prog2y;
 }
 #endif
@@ -5730,7 +5730,7 @@ extern int cRenderToggles_m_Prog2z;
  *
  * @return &cRenderToggles_m_Prog2z
  */
-extern "C" int *cRenderToggles_Prog2z(void) {
+int* cRenderToggles::Prog2z() {
     return &cRenderToggles_m_Prog2z;
 }
 #endif
@@ -5747,7 +5747,7 @@ extern int cRenderToggles_m_Prog2w;
  *
  * @return &cRenderToggles_m_Prog2w
  */
-extern "C" int *cRenderToggles_Prog2w(void) {
+int* cRenderToggles::Prog2w() {
     return &cRenderToggles_m_Prog2w;
 }
 #endif
@@ -5764,7 +5764,7 @@ extern int cRenderToggles_m_DebugInfo;
  *
  * @return &cRenderToggles_m_DebugInfo
  */
-extern "C" int *cRenderToggles_DebugInfo(void) {
+int* cRenderToggles::DebugInfo() {
     return &cRenderToggles_m_DebugInfo;
 }
 #endif
@@ -5781,7 +5781,7 @@ extern int cRenderToggles_m_DebugNISMemInfo;
  *
  * @return &cRenderToggles_m_DebugNISMemInfo
  */
-extern "C" int *cRenderToggles_DebugNISMemInfo(void) {
+int* cRenderToggles::DebugNISMemInfo() {
     return &cRenderToggles_m_DebugNISMemInfo;
 }
 #endif
@@ -5798,7 +5798,7 @@ extern int cRenderToggles_m_DebugGameModeInfo;
  *
  * @return &cRenderToggles_m_DebugGameModeInfo
  */
-extern "C" int *cRenderToggles_DebugGameModeInfo(void) {
+int* cRenderToggles::DebugGameModeInfo() {
     return &cRenderToggles_m_DebugGameModeInfo;
 }
 #endif
@@ -5815,7 +5815,7 @@ extern int cRenderToggles_m_ProfileIndividualFX;
  *
  * @return &cRenderToggles_m_ProfileIndividualFX
  */
-extern "C" int *cRenderToggles_ProfileIndividualFX(void) {
+int* cRenderToggles::ProfileIndividualFX() {
     return &cRenderToggles_m_ProfileIndividualFX;
 }
 #endif
@@ -5832,7 +5832,7 @@ extern int cRenderToggles_m_ShowSurfaceTypes;
  *
  * @return &cRenderToggles_m_ShowSurfaceTypes
  */
-extern "C" int *cRenderToggles_ShowSurfaceTypes(void) {
+int* cRenderToggles::ShowSurfaceTypes() {
     return &cRenderToggles_m_ShowSurfaceTypes;
 }
 #endif
@@ -5861,7 +5861,7 @@ extern int cPlants_m_Enable;
  *
  * @return &cPlants_m_Enable
  */
-extern "C" int *cPlants_Enable(void) {
+int* cPlants::Enable() {
     return &cPlants_m_Enable;
 }
 #endif
@@ -5878,7 +5878,7 @@ extern int cPlants_m_SwayAmplitude;
  *
  * @return &cPlants_m_SwayAmplitude
  */
-extern "C" int *cPlants_SwayAmplitude(void) {
+int* cPlants::SwayAmplitude() {
     return &cPlants_m_SwayAmplitude;
 }
 #endif
@@ -5895,7 +5895,7 @@ extern int cPlants_m_SwayOffset;
  *
  * @return &cPlants_m_SwayOffset
  */
-extern "C" int *cPlants_SwayOffset(void) {
+int* cPlants::SwayOffset() {
     return &cPlants_m_SwayOffset;
 }
 #endif
@@ -5912,7 +5912,7 @@ extern int cPlants_m_BranchAmplitude;
  *
  * @return &cPlants_m_BranchAmplitude
  */
-extern "C" int *cPlants_BranchAmplitude(void) {
+int* cPlants::BranchAmplitude() {
     return &cPlants_m_BranchAmplitude;
 }
 #endif
@@ -5929,7 +5929,7 @@ extern int cPlants_m_RotationAmplitude;
  *
  * @return &cPlants_m_RotationAmplitude
  */
-extern "C" int *cPlants_RotationAmplitude(void) {
+int* cPlants::RotationAmplitude() {
     return &cPlants_m_RotationAmplitude;
 }
 #endif
@@ -5946,7 +5946,7 @@ extern int cPlants_m_PositionScale;
  *
  * @return &cPlants_m_PositionScale
  */
-extern "C" int *cPlants_PositionScale(void) {
+int* cPlants::PositionScale() {
     return &cPlants_m_PositionScale;
 }
 #endif
@@ -5962,7 +5962,7 @@ extern int cPlants_m_SwayFrequency;
  *
  * @return &cPlants_m_SwayFrequency
  */
-extern "C" int *cPlants_SwayFrequency(void) {
+int* cPlants::SwayFrequency() {
     return &cPlants_m_SwayFrequency;
 }
 #endif
@@ -5979,7 +5979,7 @@ extern int cPlants_m_RotationFrequency;
  *
  * @return &cPlants_m_RotationFrequency
  */
-extern "C" int *cPlants_RotationFrequency(void) {
+int* cPlants::RotationFrequency() {
     return &cPlants_m_RotationFrequency;
 }
 #endif
@@ -5997,7 +5997,7 @@ extern int cPlants_m_BranchFrequency;
  *
  * @return &cPlants_m_BranchFrequency
  */
-extern "C" int *cPlants_BranchFrequency(void) {
+int* cPlants::BranchFrequency() {
     return &cPlants_m_BranchFrequency;
 }
 #endif
@@ -6032,7 +6032,7 @@ extern int cPlants_m_SwayDirection;
  *
  * @return &cPlants_m_SwayDirection
  */
-extern "C" int *cPlants_SwayDirection(void) {
+int* cPlants::SwayDirection() {
     return &cPlants_m_SwayDirection;
 }
 #endif
@@ -6049,7 +6049,7 @@ extern int cPlants_m_BranchDirection;
  *
  * @return &cPlants_m_BranchDirection
  */
-extern "C" int *cPlants_BranchDirection(void) {
+int* cPlants::BranchDirection() {
     return &cPlants_m_BranchDirection;
 }
 #endif
@@ -6428,7 +6428,7 @@ extern int cTube_m_Enable;
  *
  * @return &cTube_m_Enable
  */
-extern "C" int *cTube_Enable(void) {
+int* cTube::Enable() {
     return &cTube_m_Enable;
 }
 #endif
@@ -6445,7 +6445,7 @@ extern int cTube_m_ScaleWidth;
  *
  * @return &cTube_m_ScaleWidth
  */
-extern "C" int *cTube_ScaleWidth(void) {
+int* cTube::ScaleWidth() {
     return &cTube_m_ScaleWidth;
 }
 #endif
@@ -6462,7 +6462,7 @@ extern int cTube_m_ScaleHeight;
  *
  * @return &cTube_m_ScaleHeight
  */
-extern "C" int *cTube_ScaleHeight(void) {
+int* cTube::ScaleHeight() {
     return &cTube_m_ScaleHeight;
 }
 #endif
@@ -6478,7 +6478,7 @@ extern int cTube_m_R;
  *
  * @return &cTube_m_R
  */
-extern "C" int *cTube_R(void) {
+int* cTube::R() {
     return &cTube_m_R;
 }
 #endif
@@ -6494,7 +6494,7 @@ extern int cTube_m_G;
  *
  * @return &cTube_m_G
  */
-extern "C" int *cTube_G(void) {
+int* cTube::G() {
     return &cTube_m_G;
 }
 #endif
@@ -6510,7 +6510,7 @@ extern int cTube_m_B;
  *
  * @return &cTube_m_B
  */
-extern "C" int *cTube_B(void) {
+int* cTube::B() {
     return &cTube_m_B;
 }
 #endif
@@ -6622,7 +6622,7 @@ extern int cDetailSystem_m_Enable;
  *
  * @return &cDetailSystem_m_Enable
  */
-extern "C" int *cDetailSystem_Enable(void) {
+int* cDetailSystem::Enable() {
     return &cDetailSystem_m_Enable;
 }
 #endif
@@ -6640,7 +6640,7 @@ extern int cDetailSystem_m_SpinScale;
  *
  * @return &cDetailSystem_m_SpinScale
  */
-extern "C" int *cDetailSystem_SpinScale(void) {
+int* cDetailSystem::SpinScale() {
     return &cDetailSystem_m_SpinScale;
 }
 #endif
@@ -6658,7 +6658,7 @@ extern int cDetailSystem_m_PS2SparkleCount;
  *
  * @return &cDetailSystem_m_PS2SparkleCount
  */
-extern "C" int *cDetailSystem_PS2SparkleCount(void) {
+int* cDetailSystem::PS2SparkleCount() {
     return &cDetailSystem_m_PS2SparkleCount;
 }
 #endif
@@ -6676,7 +6676,7 @@ extern int cDetailSystem_m_PS2SparkleSize;
  *
  * @return &cDetailSystem_m_PS2SparkleSize
  */
-extern "C" int *cDetailSystem_PS2SparkleSize(void) {
+int* cDetailSystem::PS2SparkleSize() {
     return &cDetailSystem_m_PS2SparkleSize;
 }
 #endif
@@ -6694,7 +6694,7 @@ extern int cDetailSystem_m_PS2MinSparkleSize;
  *
  * @return &cDetailSystem_m_PS2MinSparkleSize
  */
-extern "C" int *cDetailSystem_PS2MinSparkleSize(void) {
+int* cDetailSystem::PS2MinSparkleSize() {
     return &cDetailSystem_m_PS2MinSparkleSize;
 }
 #endif
@@ -6712,7 +6712,7 @@ extern int cDetailSystem_m_PS2MaxSparkleSize;
  *
  * @return &cDetailSystem_m_PS2MaxSparkleSize
  */
-extern "C" int *cDetailSystem_PS2MaxSparkleSize(void) {
+int* cDetailSystem::PS2MaxSparkleSize() {
     return &cDetailSystem_m_PS2MaxSparkleSize;
 }
 #endif
@@ -6730,7 +6730,7 @@ extern int cDetailSystem_m_XBoxNumSparkles;
  *
  * @return &cDetailSystem_m_XBoxNumSparkles
  */
-extern "C" int *cDetailSystem_XBoxNumSparkles(void) {
+int* cDetailSystem::XBoxNumSparkles() {
     return &cDetailSystem_m_XBoxNumSparkles;
 }
 #endif
@@ -6748,7 +6748,7 @@ extern int cDetailSystem_m_XBoxSize;
  *
  * @return &cDetailSystem_m_XBoxSize
  */
-extern "C" int *cDetailSystem_XBoxSize(void) {
+int* cDetailSystem::XBoxSize() {
     return &cDetailSystem_m_XBoxSize;
 }
 #endif
@@ -6766,7 +6766,7 @@ extern int cDetailSystem_m_XBoxMinSize;
  *
  * @return &cDetailSystem_m_XBoxMinSize
  */
-extern "C" int *cDetailSystem_XBoxMinSize(void) {
+int* cDetailSystem::XBoxMinSize() {
     return &cDetailSystem_m_XBoxMinSize;
 }
 #endif
@@ -6784,7 +6784,7 @@ extern int cDetailSystem_m_XBoxMaxSize;
  *
  * @return &cDetailSystem_m_XBoxMaxSize
  */
-extern "C" int *cDetailSystem_XBoxMaxSize(void) {
+int* cDetailSystem::XBoxMaxSize() {
     return &cDetailSystem_m_XBoxMaxSize;
 }
 #endif
@@ -6814,7 +6814,7 @@ extern int cVisualEffectsTest_m_HUDEnable;
  *
  * @return &cVisualEffectsTest_m_HUDEnable
  */
-extern "C" int *cVisualEffectsTest_HUDEnable(void) {
+int* cVisualEffectsTest::HUDEnable() {
     return &cVisualEffectsTest_m_HUDEnable;
 }
 #endif
@@ -6831,7 +6831,7 @@ extern int cVisualEffectsTest_m_ShowCurrentElement;
  *
  * @return &cVisualEffectsTest_m_ShowCurrentElement
  */
-extern "C" int *cVisualEffectsTest_ShowCurrentElement(void) {
+int* cVisualEffectsTest::ShowCurrentElement() {
     return &cVisualEffectsTest_m_ShowCurrentElement;
 }
 #endif
@@ -6848,7 +6848,7 @@ extern int cVisualEffectsTest_m_HUDPrint;
  *
  * @return &cVisualEffectsTest_m_HUDPrint
  */
-extern "C" int *cVisualEffectsTest_HUDPrint(void) {
+int* cVisualEffectsTest::HUDPrint() {
     return &cVisualEffectsTest_m_HUDPrint;
 }
 #endif
@@ -6865,7 +6865,7 @@ extern int cVisualEffectsTest_m_CurrElement;
  *
  * @return &cVisualEffectsTest_m_CurrElement
  */
-extern "C" int *cVisualEffectsTest_CurrElement(void) {
+int* cVisualEffectsTest::CurrElement() {
     return &cVisualEffectsTest_m_CurrElement;
 }
 #endif
@@ -6882,7 +6882,7 @@ extern int cVisualEffectsTest_m_PositionX;
  *
  * @return &cVisualEffectsTest_m_PositionX
  */
-extern "C" int *cVisualEffectsTest_PositionX(void) {
+int* cVisualEffectsTest::PositionX() {
     return &cVisualEffectsTest_m_PositionX;
 }
 #endif
@@ -6899,7 +6899,7 @@ extern int cVisualEffectsTest_m_PositionY;
  *
  * @return &cVisualEffectsTest_m_PositionY
  */
-extern "C" int *cVisualEffectsTest_PositionY(void) {
+int* cVisualEffectsTest::PositionY() {
     return &cVisualEffectsTest_m_PositionY;
 }
 #endif
@@ -6916,7 +6916,7 @@ extern int cVisualEffectsTest_m_SizeX;
  *
  * @return &cVisualEffectsTest_m_SizeX
  */
-extern "C" int *cVisualEffectsTest_SizeX(void) {
+int* cVisualEffectsTest::SizeX() {
     return &cVisualEffectsTest_m_SizeX;
 }
 #endif
@@ -6933,7 +6933,7 @@ extern int cVisualEffectsTest_m_SizeY;
  *
  * @return &cVisualEffectsTest_m_SizeY
  */
-extern "C" int *cVisualEffectsTest_SizeY(void) {
+int* cVisualEffectsTest::SizeY() {
     return &cVisualEffectsTest_m_SizeY;
 }
 #endif
@@ -6950,7 +6950,7 @@ extern int cVisualEffectsTest_m_ScaleX;
  *
  * @return &cVisualEffectsTest_m_ScaleX
  */
-extern "C" int *cVisualEffectsTest_ScaleX(void) {
+int* cVisualEffectsTest::ScaleX() {
     return &cVisualEffectsTest_m_ScaleX;
 }
 #endif
@@ -6967,7 +6967,7 @@ extern int cVisualEffectsTest_m_ScaleY;
  *
  * @return &cVisualEffectsTest_m_ScaleY
  */
-extern "C" int *cVisualEffectsTest_ScaleY(void) {
+int* cVisualEffectsTest::ScaleY() {
     return &cVisualEffectsTest_m_ScaleY;
 }
 #endif
@@ -6984,7 +6984,7 @@ extern int cVisualEffectsTest_m_Alpha;
  *
  * @return &cVisualEffectsTest_m_Alpha
  */
-extern "C" int *cVisualEffectsTest_Alpha(void) {
+int* cVisualEffectsTest::Alpha() {
     return &cVisualEffectsTest_m_Alpha;
 }
 #endif
@@ -7001,7 +7001,7 @@ extern int cVisualEffectsTest_m_Red;
  *
  * @return &cVisualEffectsTest_m_Red
  */
-extern "C" int *cVisualEffectsTest_Red(void) {
+int* cVisualEffectsTest::Red() {
     return &cVisualEffectsTest_m_Red;
 }
 #endif
@@ -7018,7 +7018,7 @@ extern int cVisualEffectsTest_m_Green;
  *
  * @return &cVisualEffectsTest_m_Green
  */
-extern "C" int *cVisualEffectsTest_Green(void) {
+int* cVisualEffectsTest::Green() {
     return &cVisualEffectsTest_m_Green;
 }
 #endif
@@ -7035,7 +7035,7 @@ extern int cVisualEffectsTest_m_Blue;
  *
  * @return &cVisualEffectsTest_m_Blue
  */
-extern "C" int *cVisualEffectsTest_Blue(void) {
+int* cVisualEffectsTest::Blue() {
     return &cVisualEffectsTest_m_Blue;
 }
 #endif
@@ -7052,7 +7052,7 @@ extern int cVisualEffectsTest_m_LayerOffset;
  *
  * @return &cVisualEffectsTest_m_LayerOffset
  */
-extern "C" int *cVisualEffectsTest_LayerOffset(void) {
+int* cVisualEffectsTest::LayerOffset() {
     return &cVisualEffectsTest_m_LayerOffset;
 }
 #endif
@@ -7069,7 +7069,7 @@ extern int cVisualEffectsTest_m_Enable;
  *
  * @return &cVisualEffectsTest_m_Enable
  */
-extern "C" int *cVisualEffectsTest_Enable(void) {
+int* cVisualEffectsTest::Enable() {
     return &cVisualEffectsTest_m_Enable;
 }
 #endif
@@ -7086,7 +7086,7 @@ extern int cVisualEffectsTest_m_LayerId;
  *
  * @return &cVisualEffectsTest_m_LayerId
  */
-extern "C" int *cVisualEffectsTest_LayerId(void) {
+int* cVisualEffectsTest::LayerId() {
     return &cVisualEffectsTest_m_LayerId;
 }
 #endif
@@ -7209,7 +7209,7 @@ extern int cScreenTint_m_Enable;
  *
  * @return &cScreenTint_m_Enable
  */
-extern "C" int *cScreenTint_Enable(void) {
+int* cScreenTint::Enable() {
     return &cScreenTint_m_Enable;
 }
 #endif
@@ -7226,7 +7226,7 @@ extern int cScreenTint_m_OverrideWP;
  *
  * @return &cScreenTint_m_OverrideWP
  */
-extern "C" int *cScreenTint_OverrideWP(void) {
+int* cScreenTint::OverrideWP() {
     return &cScreenTint_m_OverrideWP;
 }
 #endif
@@ -7243,7 +7243,7 @@ extern int cScreenTint_m_DisplayValues;
  *
  * @return &cScreenTint_m_DisplayValues
  */
-extern "C" int *cScreenTint_DisplayValues(void) {
+int* cScreenTint::DisplayValues() {
     return &cScreenTint_m_DisplayValues;
 }
 #endif
@@ -7261,7 +7261,7 @@ extern int cScreenTint_m_ColourR;
  *
  * @return &cScreenTint_m_ColourR
  */
-extern "C" int *cScreenTint_ColourR(void) {
+int* cScreenTint::ColourR() {
     return &cScreenTint_m_ColourR;
 }
 #endif
@@ -7279,7 +7279,7 @@ extern int cScreenTint_m_ColourG;
  *
  * @return &cScreenTint_m_ColourG
  */
-extern "C" int *cScreenTint_ColourG(void) {
+int* cScreenTint::ColourG() {
     return &cScreenTint_m_ColourG;
 }
 #endif
@@ -7297,7 +7297,7 @@ extern int cScreenTint_m_ColourB;
  *
  * @return &cScreenTint_m_ColourB
  */
-extern "C" int *cScreenTint_ColourB(void) {
+int* cScreenTint::ColourB() {
     return &cScreenTint_m_ColourB;
 }
 #endif
@@ -7314,7 +7314,7 @@ extern float cScreenTint_m_FillR;
  *
  * @return &cScreenTint_m_FillR
  */
-extern "C" float *cScreenTint_FillR(void) {
+float* cScreenTint::FillR() {
     return &cScreenTint_m_FillR;
 }
 #endif
@@ -7332,7 +7332,7 @@ extern float cScreenTint_m_FillG;
  *
  * @return &cScreenTint_m_FillG
  */
-extern "C" float *cScreenTint_FillG(void) {
+float* cScreenTint::FillG() {
     return &cScreenTint_m_FillG;
 }
 #endif
@@ -7349,7 +7349,7 @@ extern float cScreenTint_m_FillB;
  *
  * @return &cScreenTint_m_FillB
  */
-extern "C" float *cScreenTint_FillB(void) {
+float* cScreenTint::FillB() {
     return &cScreenTint_m_FillB;
 }
 #endif
@@ -7367,7 +7367,7 @@ extern int cScreenTint_m_XNColourR;
  *
  * @return &cScreenTint_m_XNColourR
  */
-extern "C" int *cScreenTint_XNColourR(void) {
+int* cScreenTint::XNColourR() {
     return &cScreenTint_m_XNColourR;
 }
 #endif
@@ -7385,7 +7385,7 @@ extern int cScreenTint_m_XNColourG;
  *
  * @return &cScreenTint_m_XNColourG
  */
-extern "C" int *cScreenTint_XNColourG(void) {
+int* cScreenTint::XNColourG() {
     return &cScreenTint_m_XNColourG;
 }
 #endif
@@ -7403,7 +7403,7 @@ extern int cScreenTint_m_XNColourB;
  *
  * @return &cScreenTint_m_XNColourB
  */
-extern "C" int *cScreenTint_XNColourB(void) {
+int* cScreenTint::XNColourB() {
     return &cScreenTint_m_XNColourB;
 }
 #endif
@@ -7420,7 +7420,7 @@ extern int cScreenTint_m_XNLerp;
  *
  * @return &cScreenTint_m_XNLerp
  */
-extern "C" int *cScreenTint_XNLerp(void) {
+int* cScreenTint::XNLerp() {
     return &cScreenTint_m_XNLerp;
 }
 #endif
@@ -7437,7 +7437,7 @@ extern int cScreenTint_m_LightningEnable;
  *
  * @return &cScreenTint_m_LightningEnable
  */
-extern "C" int *cScreenTint_LightningEnable(void) {
+int* cScreenTint::LightningEnable() {
     return &cScreenTint_m_LightningEnable;
 }
 #endif
@@ -7453,7 +7453,7 @@ extern int cScreenTint_m_FrameId;
  *
  * @return &cScreenTint_m_FrameId
  */
-extern "C" int *cScreenTint_FrameId(void) {
+int* cScreenTint::FrameId() {
     return &cScreenTint_m_FrameId;
 }
 #endif
@@ -7471,7 +7471,7 @@ extern int cScreenTint_m_LightningChance;
  *
  * @return &cScreenTint_m_LightningChance
  */
-extern "C" int *cScreenTint_LightningChance(void) {
+int* cScreenTint::LightningChance() {
     return &cScreenTint_m_LightningChance;
 }
 #endif
@@ -7487,7 +7487,7 @@ extern int cScreenTint_m_LightningFadeIn;
  *
  * @return &cScreenTint_m_LightningFadeIn
  */
-extern "C" int *cScreenTint_LightningFadeIn(void) {
+int* cScreenTint::LightningFadeIn() {
     return &cScreenTint_m_LightningFadeIn;
 }
 #endif
@@ -7503,7 +7503,7 @@ extern int cScreenTint_m_LightningFadeOut;
  *
  * @return &cScreenTint_m_LightningFadeOut
  */
-extern "C" int *cScreenTint_LightningFadeOut(void) {
+int* cScreenTint::LightningFadeOut() {
     return &cScreenTint_m_LightningFadeOut;
 }
 #endif
@@ -7552,7 +7552,7 @@ extern int cScreenTint_m_LightningScale;
  *
  * @return &cScreenTint_m_LightningScale
  */
-extern "C" int *cScreenTint_LightningScale(void) {
+int* cScreenTint::LightningScale() {
     return &cScreenTint_m_LightningScale;
 }
 #endif
@@ -7603,7 +7603,7 @@ extern int cScreenTint_m_LightningColourR;
  *
  * @return &cScreenTint_m_LightningColourR
  */
-extern "C" int *cScreenTint_LightningColourR(void) {
+int* cScreenTint::LightningColourR() {
     return &cScreenTint_m_LightningColourR;
 }
 #endif
@@ -7620,7 +7620,7 @@ extern int cScreenTint_m_LightningColourG;
  *
  * @return &cScreenTint_m_LightningColourG
  */
-extern "C" int *cScreenTint_LightningColourG(void) {
+int* cScreenTint::LightningColourG() {
     return &cScreenTint_m_LightningColourG;
 }
 #endif
@@ -7637,7 +7637,7 @@ extern int cScreenTint_m_LightningColourB;
  *
  * @return &cScreenTint_m_LightningColourB
  */
-extern "C" int *cScreenTint_LightningColourB(void) {
+int* cScreenTint::LightningColourB() {
     return &cScreenTint_m_LightningColourB;
 }
 #endif
@@ -7654,7 +7654,7 @@ extern int cScreenTint_m_LightningColour2R;
  *
  * @return &cScreenTint_m_LightningColour2R
  */
-extern "C" int *cScreenTint_LightningColour2R(void) {
+int* cScreenTint::LightningColour2R() {
     return &cScreenTint_m_LightningColour2R;
 }
 #endif
@@ -7672,7 +7672,7 @@ extern int cScreenTint_m_LightningColour2G;
  *
  * @return &cScreenTint_m_LightningColour2G
  */
-extern "C" int *cScreenTint_LightningColour2G(void) {
+int* cScreenTint::LightningColour2G() {
     return &cScreenTint_m_LightningColour2G;
 }
 #endif
@@ -7689,7 +7689,7 @@ extern int cScreenTint_m_LightningColour2B;
  *
  * @return &cScreenTint_m_LightningColour2B
  */
-extern "C" int *cScreenTint_LightningColour2B(void) {
+int* cScreenTint::LightningColour2B() {
     return &cScreenTint_m_LightningColour2B;
 }
 #endif
@@ -7706,7 +7706,7 @@ extern int cScreenTint_m_LightningColour3R;
  *
  * @return &cScreenTint_m_LightningColour3R
  */
-extern "C" int *cScreenTint_LightningColour3R(void) {
+int* cScreenTint::LightningColour3R() {
     return &cScreenTint_m_LightningColour3R;
 }
 #endif
@@ -7724,7 +7724,7 @@ extern int cScreenTint_m_LightningColour3G;
  *
  * @return &cScreenTint_m_LightningColour3G
  */
-extern "C" int *cScreenTint_LightningColour3G(void) {
+int* cScreenTint::LightningColour3G() {
     return &cScreenTint_m_LightningColour3G;
 }
 #endif
@@ -7741,7 +7741,7 @@ extern int cScreenTint_m_LightningColour3B;
  *
  * @return &cScreenTint_m_LightningColour3B
  */
-extern "C" int *cScreenTint_LightningColour3B(void) {
+int* cScreenTint::LightningColour3B() {
     return &cScreenTint_m_LightningColour3B;
 }
 #endif
@@ -7757,7 +7757,7 @@ extern int cScreenTint_m_GammaEnable;
  *
  * @return &cScreenTint_m_GammaEnable
  */
-extern "C" int *cScreenTint_GammaEnable(void) {
+int* cScreenTint::GammaEnable() {
     return &cScreenTint_m_GammaEnable;
 }
 #endif
@@ -7774,7 +7774,7 @@ extern int cScreenTint_m_GammaPower;
  *
  * @return &cScreenTint_m_GammaPower
  */
-extern "C" int *cScreenTint_GammaPower(void) {
+int* cScreenTint::GammaPower() {
     return &cScreenTint_m_GammaPower;
 }
 #endif
@@ -7791,7 +7791,7 @@ extern int cScreenTint_m_GammaColourR;
  *
  * @return &cScreenTint_m_GammaColourR
  */
-extern "C" int *cScreenTint_GammaColourR(void) {
+int* cScreenTint::GammaColourR() {
     return &cScreenTint_m_GammaColourR;
 }
 #endif
@@ -7808,7 +7808,7 @@ extern int cScreenTint_m_GammaColourG;
  *
  * @return &cScreenTint_m_GammaColourG
  */
-extern "C" int *cScreenTint_GammaColourG(void) {
+int* cScreenTint::GammaColourG() {
     return &cScreenTint_m_GammaColourG;
 }
 #endif
@@ -7825,7 +7825,7 @@ extern int cScreenTint_m_GammaColourB;
  *
  * @return &cScreenTint_m_GammaColourB
  */
-extern "C" int *cScreenTint_GammaColourB(void) {
+int* cScreenTint::GammaColourB() {
     return &cScreenTint_m_GammaColourB;
 }
 #endif
@@ -7842,7 +7842,7 @@ extern int cScreenTint_m_GammaFillR;
  *
  * @return &cScreenTint_m_GammaFillR
  */
-extern "C" int *cScreenTint_GammaFillR(void) {
+int* cScreenTint::GammaFillR() {
     return &cScreenTint_m_GammaFillR;
 }
 #endif
@@ -7859,7 +7859,7 @@ extern int cScreenTint_m_GammaFillG;
  *
  * @return &cScreenTint_m_GammaFillG
  */
-extern "C" int *cScreenTint_GammaFillG(void) {
+int* cScreenTint::GammaFillG() {
     return &cScreenTint_m_GammaFillG;
 }
 #endif
@@ -7876,7 +7876,7 @@ extern int cScreenTint_m_GammaFillB;
  *
  * @return &cScreenTint_m_GammaFillB
  */
-extern "C" int *cScreenTint_GammaFillB(void) {
+int* cScreenTint::GammaFillB() {
     return &cScreenTint_m_GammaFillB;
 }
 #endif
@@ -7896,7 +7896,7 @@ extern float colB __asm__("cScreenTint_m_ColourB");
  *
  * @return the packed colour
  */
-extern "C" int cScreenTint_Colour(void)
+int cScreenTint::Colour()
 {
     int red = (int)(colR * 255.0f);
     int green = (int)(colG * 255.0f);
@@ -7918,7 +7918,7 @@ extern float cScreenTint_m_redColour;
  *
  * @return the product (a float)
  */
-extern "C" float cScreenTint_LightningRedColour(void) {
+float cScreenTint::LightningRedColour() {
     return cScreenTint_m_lightningBrightness * cScreenTint_m_redColour;
 }
 #endif
@@ -7936,7 +7936,7 @@ extern float cScreenTint_m_greenColour;
  *
  * @return the product (a float)
  */
-extern "C" float cScreenTint_LightningGreenColour(void) {
+float cScreenTint::LightningGreenColour() {
     return cScreenTint_m_lightningBrightness * cScreenTint_m_greenColour;
 }
 #endif
@@ -7954,7 +7954,7 @@ extern float cScreenTint_m_blueColour;
  *
  * @return the product (a float)
  */
-extern "C" float cScreenTint_LightningBlueColour(void) {
+float cScreenTint::LightningBlueColour() {
     return cScreenTint_m_lightningBrightness * cScreenTint_m_blueColour;
 }
 #endif
@@ -7968,7 +7968,7 @@ INCLUDE_ASM("render/font", cScreenTint_Fill);
  *
  * @param value  the fill level
  */
-extern "C" void cScreenTint_Fill(float value) {
+void cScreenTint::Fill(float value) {
     cScreenTint_m_FillB = value;
     cScreenTint_m_FillG = value;
     cScreenTint_m_FillR = value;
@@ -7986,7 +7986,7 @@ extern int cScreenTint_m_OldGammaEnable;
  *
  * @return &cScreenTint_m_OldGammaEnable
  */
-extern "C" int *cScreenTint_OldGammaEnable(void) {
+int* cScreenTint::OldGammaEnable() {
     return &cScreenTint_m_OldGammaEnable;
 }
 #endif
@@ -8002,7 +8002,7 @@ extern int cScreenTint_m_OldGammaPower;
  *
  * @return &cScreenTint_m_OldGammaPower
  */
-extern "C" int *cScreenTint_OldGammaPower(void) {
+int* cScreenTint::OldGammaPower() {
     return &cScreenTint_m_OldGammaPower;
 }
 #endif
@@ -8018,7 +8018,7 @@ extern int cScreenTint_m_OldGammaColourR;
  *
  * @return &cScreenTint_m_OldGammaColourR
  */
-extern "C" int *cScreenTint_OldGammaColourR(void) {
+int* cScreenTint::OldGammaColourR() {
     return &cScreenTint_m_OldGammaColourR;
 }
 #endif
@@ -8034,7 +8034,7 @@ extern int cScreenTint_m_OldGammaColourG;
  *
  * @return &cScreenTint_m_OldGammaColourG
  */
-extern "C" int *cScreenTint_OldGammaColourG(void) {
+int* cScreenTint::OldGammaColourG() {
     return &cScreenTint_m_OldGammaColourG;
 }
 #endif
@@ -8050,7 +8050,7 @@ extern int cScreenTint_m_OldGammaColourB;
  *
  * @return &cScreenTint_m_OldGammaColourB
  */
-extern "C" int *cScreenTint_OldGammaColourB(void) {
+int* cScreenTint::OldGammaColourB() {
     return &cScreenTint_m_OldGammaColourB;
 }
 #endif
@@ -8066,7 +8066,7 @@ extern int cScreenTint_m_OldGammaFillR;
  *
  * @return &cScreenTint_m_OldGammaFillR
  */
-extern "C" int *cScreenTint_OldGammaFillR(void) {
+int* cScreenTint::OldGammaFillR() {
     return &cScreenTint_m_OldGammaFillR;
 }
 #endif
@@ -8082,7 +8082,7 @@ extern int cScreenTint_m_OldGammaFillG;
  *
  * @return &cScreenTint_m_OldGammaFillG
  */
-extern "C" int *cScreenTint_OldGammaFillG(void) {
+int* cScreenTint::OldGammaFillG() {
     return &cScreenTint_m_OldGammaFillG;
 }
 #endif
@@ -8098,7 +8098,7 @@ extern int cScreenTint_m_OldGammaFillB;
  *
  * @return &cScreenTint_m_OldGammaFillB
  */
-extern "C" int *cScreenTint_OldGammaFillB(void) {
+int* cScreenTint::OldGammaFillB() {
     return &cScreenTint_m_OldGammaFillB;
 }
 #endif

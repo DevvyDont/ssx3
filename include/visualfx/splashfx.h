@@ -98,6 +98,7 @@ CHECK_SIZE(tCrystal, 0x04C);
 struct t2Vector;
 struct t4Vector;
 
+struct cCamera;
 struct cSplashManager : public cObjNode {
     // cObjNode (object/objnode.h, 0x10): the vptr at 0x0C:
     //   [R] cSplashManager_cSplashManager / __cSplashManager store cSplashManager_vtbl; [P] 0xC; [U]
@@ -128,6 +129,7 @@ struct cSplashManager : public cObjNode {
     virtual void render() __asm__("cSplashManager_render");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void update() __asm__("cSplashManager_update");
+    static void CameraSnapped(cCamera* camera) __asm__("cSplashManager_CameraSnapped");
 };
 
 CHECK_OFFSET(cSplashManager, mViewIndex, 0x010);

@@ -2612,7 +2612,7 @@ extern int SphereTree_bigBufDepth;
  */
 // Allocates the two decompression caches; each buffer holds a full octree of the given depth
 // (1 + 8 + 64 + ... nodes).
-extern "C" void SphereTree_initCache(int nSmall, int smallDepth, int nBig, int threshold)
+void SphereTree::initCache(int nSmall, int smallDepth, int nBig, int threshold)
 {
     int smallSize = 0;
     int bigSize = 0;
@@ -2673,7 +2673,7 @@ extern int SphereTree_bigBufNum;
  * Frees each buffer in SphereTree_buffers and SphereTree_bigBuffers, the arrays themselves and the id tables
  * SphereTree_bufID and SphereTree_bigBufID, clearing each pointer.
  */
-extern "C" void SphereTree_purgeCache(void)
+void SphereTree::purgeCache()
 {
     if (SphereTree_buffers != 0) {
         for (int i = 0; i < SphereTree_bufNum; i++) {

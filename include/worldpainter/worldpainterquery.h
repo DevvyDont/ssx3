@@ -1036,6 +1036,7 @@ struct cWorldPainterQuery : public tWorldPainterQuery {
         __asm__("cWorldPainterQuery_queryPosition");
     const tWPRegion* lookupRegion(cWorldPainterLayer* pWPLayer, float fx, float fy)
         __asm__("cWorldPainterQuery_lookupRegion");
+    static void reset() __asm__("cWorldPainterQuery_reset");
 };
 
 CHECK_OFFSET(cWorldPainterQuery, m_x, 0x08);

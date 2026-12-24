@@ -60,7 +60,7 @@ extern cBERewardDB cBELibrary_rewardDB;
  *
  * The rewards screen calls it when cBERewardInterface_isRewardsLoaded() reports the database not ready.
  */
-extern "C" void cBERewardInterface_loadRewards()
+void cBERewardInterface::loadRewards()
 {
     cBERewardDB_init(&cBELibrary_rewardDB, 1);
 }
@@ -79,7 +79,7 @@ extern cBERewardDB cBELibrary_rewardDB;
  *
  * @return 1 when loaded, else 0
  */
-extern "C" int cBERewardInterface_isRewardsLoaded(void)
+int cBERewardInterface::isRewardsLoaded()
 {
     int result = 0;
     if (cBELibrary_rewardDB.mRewardFileIndex == kNoBoltFile) {
@@ -2316,7 +2316,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getAwardedCash);
  *
  * @return the awarded cash
  */
-extern "C" unsigned int cBERewardInterface_getAwardedCash(void) {
+unsigned int cBERewardInterface::getAwardedCash() {
     return cBELibrary_userAwards.mAwards.iCash;
 }
 #endif

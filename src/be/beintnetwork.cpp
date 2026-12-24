@@ -345,7 +345,7 @@ struct sNetSlot_0014EB08
  * cBENetworkInterface_preInitBE swaps them before the online handshake and cBENetworkInterface_postInitBE swaps them
  * back (both pass self, which is ignored).
  */
-extern "C" void cBENetworkInterface_swapBraggingRecords(void)
+void cBENetworkInterface::swapBraggingRecords()
 {
     sNetSlot_0014EB08 firstRecord = (*(sNetSlot_0014EB08*)&cBERules_mRules.Bragging[0]);
     cBERules_mRules.Bragging[0].HeadStartSecs = cBERules_mRules.Bragging[1].HeadStartSecs;
@@ -466,7 +466,7 @@ extern void* cBECharacterInterface_vtbl[16];
  *
  * @return the character interface
  */
-extern "C" void* cBECharacterInterface_getThis(void)
+void* cBECharacterInterface::getThis()
 {
     if (cBECharacterInterface_instance == 0) {
 #if RETAIL_VTABLES

@@ -355,6 +355,7 @@ struct cPS2MemCard : cMemCard {
     void issueMakeDir() __asm__("cPS2MemCard_issueMakeDir");
     void startDeletePath(const char* name) __asm__("cPS2MemCard_startDeletePath");
     void issueDeletePath() __asm__("cPS2MemCard_issueDeletePath");
+    static int GetResult() __asm__("cPS2MemCard_GetResult");
 };
 RETAIL_VTABLE_ALIAS("_vt$11cPS2MemCard", "cPS2MemCard_vtbl")
 

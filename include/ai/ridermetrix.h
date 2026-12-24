@@ -286,6 +286,7 @@ struct cRiderMetrix {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cRiderMetrix() __asm__("__12cRiderMetrix");
+    static float evDangerFail() __asm__("cRiderMetrix_evDangerFail");
 };
 
 CHECK_OFFSET(cRiderMetrix, CurTrickPower, 0x014);

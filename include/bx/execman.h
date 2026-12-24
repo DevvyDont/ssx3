@@ -70,6 +70,7 @@ struct cExecutionMan {
     // Methods bound to their retail symbols by asm labels.
     int checkHalt(int flag) __asm__("cExecutionMan_checkHalt__FPvi");
     void halt(void (*callback)(void*), void* data) __asm__("cExecutionMan_halt");
+    static int timerFunction() __asm__("cExecutionMan_timerFunction__Fv");
 };
 
 CHECK_OFFSET(cExecutionMan, HaltCallback, 0x0);
@@ -143,6 +144,7 @@ struct cPS2ExecutionMan : cExecutionMan {
     void* waitHalt() __asm__("cPS2ExecutionMan_waitHalt__FPv");
     void runTimerThread() __asm__("cPS2ExecutionMan_runTimerThread");
     void runLoaderThread() __asm__("cPS2ExecutionMan_runLoaderThread");
+    static void signalTimer() __asm__("cPS2ExecutionMan_signalTimer");
 };
 
 CHECK_OFFSET(cPS2ExecutionMan, mHaltSema, 0x0000C);

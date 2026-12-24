@@ -167,7 +167,7 @@ INCLUDE_ASM("fe/ovstatemission", cFEStateMPCircuit_getCircuitEvent);
  *
  * @return -1
  */
-extern "C" int cFEStateMPCircuit_getCircuitEvent(void) {
+int cFEStateMPCircuit::getCircuitEvent() {
     return -1;
 }
 #endif
@@ -191,7 +191,7 @@ extern "C" int cBENewPlayerInterface_getHumanRider(void*, int);
  *
  * @return the largest per-rider count, 0-2
  */
-extern "C" unsigned int cFEStateMPCircuit_getTopUnlockedPeakNum(void)
+unsigned int cFEStateMPCircuit::getTopUnlockedPeakNum()
 {
     signed char i;
     unsigned char best = 0;

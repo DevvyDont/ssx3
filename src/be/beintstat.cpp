@@ -627,7 +627,7 @@ extern int cBELibrary_grabPointsDB[0x2A8 / 4];
  * cleared, the profiles of the 3 profile slots are initialised (cBEProfileLib_init with reload), and cBELibrary_grabPointsDB
  * is filled with the {points, points per second} pairs.
  */
-extern "C" void cBELibrary_loadData(void)
+void cBELibrary::loadData()
 {
     int i;
     void* buf;
@@ -845,7 +845,7 @@ INCLUDE_ASM("be/beintstat", cBELibrary_debugReloadData);
 /**
  * Does nothing (an empty function; cBE_reloadData calls it with cBE_library).
  */
-extern "C" void cBELibrary_debugReloadData(void) {
+void cBELibrary::debugReloadData() {
 
 }
 #endif

@@ -788,7 +788,7 @@ static inline void preRenderSetF4_2(sDrawState* state, int v) { preRenderBits(st
  * 26 (cPS2GraphicsMan_SetViewportOrthographic) with (0, 0, 0, 0, 640, 480, 0, 1) and slot 34 (cPS2GraphicsMan_SetView1) with t4mat_Identity. cMenu_render
  * calls it before drawing and cMenu_postRender undoes it.
  */
-extern "C" void cMenu_preRender()
+void cMenu::preRender()
 {
     cPS2GraphicsMan* ctx = GrMan;
     ctx->m_pCurrentDrawState[1] = ctx->m_pCurrentDrawState[0];
@@ -815,7 +815,7 @@ INCLUDE_ASM("util/menu", cMenu_postRender);
  * Calls GrMan's vtable slots 32 (cPS2GraphicsMan_PopView) and 22 (cPS2GraphicsMan_PopViewport), then moves
  * m_pCurrentDrawState back one 20-byte entry. cMenu_render calls it last.
  */
-extern "C" void cMenu_postRender()
+void cMenu::postRender()
 {
     GrMan->PopView();
     GrMan->PopViewport();

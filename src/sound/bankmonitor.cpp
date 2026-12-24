@@ -640,6 +640,7 @@ void cMonitorInstance::Disable()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMonitor_Tick100Hz);
 #ifdef SKIP_ASM
+extern "C" void cMonitor_Tick100Hz();
 // The polymorphic view cMonitor_cMonitor below casts through (cMonitor itself is real now).
 class cMonitor_Tick100Hz_cObj {
 public:
@@ -654,7 +655,7 @@ public:
  * A real virtual call through gMonitor's vptr (+0x8D8). cMonitor_MONITOR_BeginMonitoring registers it with
  * SNDSYS_add100hzclient and _$_8cMonitor removes it.
  */
-extern "C" void cMonitor_Tick100Hz()
+void cMonitor::Tick100Hz()
 {
     gMonitor->MONITOR_Update();
 }
@@ -1032,7 +1033,7 @@ INCLUDE_ASM("sound/bankmonitor", cSoundSys_SndAssert);
 /**
  * Does nothing (an empty function between cSoundSys__cSoundSys and the random-number helper; no caller found).
  */
-extern "C" void cSoundSys_SndAssert(void) {
+void cSoundSys::SndAssert() {
 
 }
 #endif
@@ -1050,7 +1051,7 @@ int BXrand();
  *
  * @return BXrand()'s result
  */
-extern "C" int cSoundSys_SndRand()
+int cSoundSys::SndRand()
 {
     return BXrand();
 }
@@ -4086,7 +4087,7 @@ extern "C" void cStreamSys_STREAM_CreateInstance1(void* self, int idx, int heap,
  * @param size  its size
  * @return cStreamSys_STREAM_GetHandle(stream system, 2)
  */
-extern "C" int cMusicSys_OpenStream(SNDPLAYOPTS* entry, int n, int maxChunks, char* mem, int size)
+int cMusicSys::OpenStream(SNDPLAYOPTS* entry, int n, int maxChunks, char* mem, int size)
 {
     cBankManager& mg = *gMusicSys;
     cBankMonitor& st = mg;
@@ -4133,7 +4134,7 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_PurgeStream);
 /**
  * Purges cStreamSys stream 2 (cStreamSys_STREAM_Purge on gMusicSys's stream system).
  */
-extern "C" void cMusicSys_PurgeStream(void) {
+void cMusicSys::PurgeStream() {
     gMusicSys->STREAM_Purge(2);
 }
 #endif
@@ -4203,6 +4204,8 @@ cSongConfiguration::~cSongConfiguration()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_Create);
 #ifdef SKIP_ASM
+extern "C" void* cSongInstance_Create(int songName, int sectionName, int config, int playOpts, char baseVol,
+                                      int volControl, int bankIndex, int syncLoad);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cSongInstance_cSongInstance(void* mem, int a0, int a1, int a2, int a3, char a4, int a5, int a6, int a7);
 
@@ -4222,7 +4225,8 @@ extern "C" void* cSongInstance_cSongInstance(void* mem, int a0, int a1, int a2, 
  * @param syncLoad  nonzero to load and open the streams at once
  * @return the new cSongInstance
  */
-extern "C" void* cSongInstance_Create(int songName, int sectionName, int config, int playOpts, char baseVol, int volControl, int bankIndex, int syncLoad)
+void* cSongInstance::Create(int songName, int sectionName, int config, int playOpts, char baseVol, int volControl,
+                            int bankIndex, int syncLoad)
 {
     return cSongInstance_cSongInstance(cMemMan_alloc(196, "SongInstance", 0, 0), songName, sectionName, config,
                                        playOpts, baseVol, volControl, bankIndex, syncLoad);
@@ -4726,7 +4730,7 @@ extern "C" void PATH_status(int, void*);
  *
  * @return the status word
  */
-extern "C" int cSongInstance_GetPathStatus(void)
+int cSongInstance::GetPathStatus()
 {
     int buf[11];  // PATH_status fills 11 words (0x2C): retail's frame has the room (ra at sp + 0x30)
     PATH_status(0x11000001, buf);

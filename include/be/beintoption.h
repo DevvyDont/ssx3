@@ -73,6 +73,17 @@ struct cBEOptionInterface : public cBEInterface {
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void discard() __asm__("cBEOptionInterface_discard");
     virtual void submit() __asm__("cBEOptionInterface_submit");
+    static void purgeInterface() __asm__("cBEOptionInterface_purgeInterface");
+    static int getUseAutoLoad() __asm__("cBEOptionInterface_getUseAutoLoad");
+    static int getLanguage() __asm__("cBEOptionInterface_getLanguage");
+    static int getSoundMode() __asm__("cBEOptionInterface_getSoundMode");
+    static int getAudioMix() __asm__("cBEOptionInterface_getAudioMix");
+    static int getRadioBigVolume() __asm__("cBEOptionInterface_getRadioBigVolume");
+    static int getSFXVolume() __asm__("cBEOptionInterface_getSFXVolume");
+    static int getUseArcadeSFX() __asm__("cBEOptionInterface_getUseArcadeSFX");
+    static int getUseDJSpeechSFX() __asm__("cBEOptionInterface_getUseDJSpeechSFX");
+    static int getUseVOIP() __asm__("cBEOptionInterface_getUseVOIP");
+    static void setOptionActive(int isActive) __asm__("cBEOptionInterface_setOptionActive");
 };
 
 extern cBEOptionInterface* cBEOptionInterface_instance;

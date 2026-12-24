@@ -133,7 +133,7 @@ extern "C" void MUTEX_destroy(void*);
  * @param id  memory class id
  * @return 1 when the class existed, else 0
  */
-extern "C" int MEMCLASS_remove(int id)
+int MEMCLASS::remove(int id)
 {
     void** slot = &memclass[id & 0x3F];
     MEMCLASS* cls = (MEMCLASS*)*slot;
@@ -164,7 +164,7 @@ extern "C" void* MEM_free(void* self);
  * @param id  memory class id
  * @return 1, or the failing MEM_free's result
  */
-extern "C" void* MEMCLASS_purge(int id)
+void* MEMCLASS::purge(int id)
 {
     MEMCLASS* cls = (MEMCLASS*)memclass[id & 0x3F];
     void* freeResult = (void*)1;
@@ -184,7 +184,7 @@ INCLUDE_ASM("mem/memstd", MEMCLASS_getfree);
  *
  * @return a free class id, or 64
  */
-extern "C" int MEMCLASS_getfree(void)
+int MEMCLASS::getfree()
 {
     int i = 2;
     while (i < 0x40 && memclass[i] != 0) {
@@ -422,7 +422,7 @@ extern void* memclass[];
  * @param size  its size in bytes
  * @return always 1
  */
-extern "C" int MEMCLASS_link(int id, char* mem, int size)
+int MEMCLASS::link(int id, char* mem, int size)
 {
     // ORIGINAL-PTR: a byte heap laid out over raw memory: the free block's data is aligned up (address & -align), the
     // top block sits at a byte offset from the end, the free block's size is the byte distance to the next block, and
@@ -2111,7 +2111,7 @@ void* cMoviePlayer_SSXFreeMemFunc(void* self) __asm__("cMoviePlayer_SSXFreeMemFu
  *
  * The decoder and video driver code allocate through this table.
  */
-extern "C" void cMoviePlayer_SetSSXREALDefaults()
+void cMoviePlayer::SetSSXREALDefaults()
 {
     RCMP_rcmp_sys.AllocMemFunc = (void* (*)(const char*, int, int, int, int))cMoviePlayer_SSXAllocMemFunc;
     RCMP_rcmp_sys.FreeMemFunc = cMoviePlayer_SSXFreeMemFunc;

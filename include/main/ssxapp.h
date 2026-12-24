@@ -123,6 +123,9 @@ struct cSSXApp : cAppMan {
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual int flush() __asm__("cSSXApp_flush__Fv");
     virtual void timerCallback() __asm__("cSSXApp_timerCallback__Fv");
+    void* getMCManager() __asm__("cSSXApp_getMCManager");
+    static void hasMCManager() __asm__("cSSXApp_hasMCManager");
+    static int getNumInputs() __asm__("cSSXApp_getNumInputs");
 };
 
 CHECK_OFFSET(cSSXApp, LoadingModule, 0x04);

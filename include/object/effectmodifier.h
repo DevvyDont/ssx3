@@ -58,6 +58,7 @@ struct cEffectModifier : public cEffectLink {
     virtual ~cEffectModifier();
     // Methods bound to their retail symbols by asm labels.
     virtual void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cEffectModifier_writeToReplayFrame");
+    static int getEffectCount() __asm__("cEffectModifier_getEffectCount");
 };
 
 CHECK_OFFSET(cEffectModifier, Instance, 0x0C);
@@ -144,6 +145,7 @@ struct cDynamicParticleModifier : public cEffectModifier {
     virtual void render() __asm__("cDynamicParticleModifier_render");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cDynamicParticleModifier_writeToReplayFrame");
     virtual int getType() __asm__("cDynamicParticleModifier_getType__FPv");
+    static int getDynamicParticleCount() __asm__("cDynamicParticleModifier_getDynamicParticleCount");
 };
 
 CHECK_OFFSET(cDynamicParticleModifier, Mesh, 0x10);

@@ -375,6 +375,9 @@ struct cMCOverlayManager {
     void readSetSize(int size) __asm__("cMCOverlayManager_readSetSize");
     void GatherDeviceInfo1(int i) __asm__("cMCOverlayManager_GatherDeviceInfo1");
     void UpdateLoad() __asm__("cMCOverlayManager_UpdateLoad");
+    static bool hasManager() __asm__("cMCOverlayManager_hasManager");
+    void purge() __asm__("cMCOverlayManager_purge");
+    static bool isSaveInProgress() __asm__("cMCOverlayManager_isSaveInProgress");
 };
 
 CHECK_OFFSET(cMCOverlayManager, callbackWriteStart, 0x0);

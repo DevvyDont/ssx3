@@ -54,6 +54,9 @@ struct cBEAggressionInterface : public cBEInterface {
     virtual void discard() __asm__("cBEAggressionInterface_discard__FPv");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBEAggressionInterface_writeToReplayFrame");
     virtual void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cBEAggressionInterface_readFromReplayFrame");
+    static void purgeInterface() __asm__("cBEAggressionInterface_purgeInterface");
+    static void setAggressionActive(int isActive) __asm__("cBEAggressionInterface_setAggressionActive");
+    void regressAggression() __asm__("cBEAggressionInterface_regressAggression");
 };
 
 CHECK_SIZE(cBEAggressionInterface, 0x10);

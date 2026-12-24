@@ -4820,7 +4820,7 @@ INCLUDE_ASM("ai/rider", cRider_getVertDangerAngleMin);
  *
  * @return 0.92508197
  */
-extern "C" float cRider_getVertDangerAngleMin(void) {
+float cRider::getVertDangerAngleMin() {
     return 0.92508197f;
 }
 #endif

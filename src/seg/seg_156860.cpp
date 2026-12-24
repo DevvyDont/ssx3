@@ -49,7 +49,7 @@ INCLUDE_ASM("seg/seg_156860", cCommSystem_destroy);
  * Deletes cCommSystem_mCommSystem (its destructor, then the free) and clears the pointer.
  * cFEStateMainMenu_onCreateScreen and the debug menu screen call it.
  */
-extern "C" void cCommSystem_destroy(void) {
+void cCommSystem::destroy() {
     if (cCommSystem_mCommSystem != 0) {
         delete cCommSystem_mCommSystem;
         cCommSystem_mCommSystem = 0;
@@ -135,7 +135,7 @@ INCLUDE_ASM("seg/seg_156860", cCommSystem_getSignature);
  *
  * @return the string "NA_R_F004" (str_NA_R_F004_b)
  */
-extern "C" char *cCommSystem_getSignature(void) {
+char* cCommSystem::getSignature() {
     return "NA_R_F004";
 }
 #endif
@@ -1379,7 +1379,7 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_destroy);
  * Deletes cGameComm_mGameComm (its destructor, then the free) and clears the pointer. The front-end
  * online screens and the lobby code call it.
  */
-extern "C" void cGameComm_destroy(void) {
+void cGameComm::destroy() {
     if (cGameComm_mGameComm != 0) {
         delete cGameComm_mGameComm;
         cGameComm_mGameComm = 0;
@@ -2407,7 +2407,7 @@ extern char str_tGameCommPacket[];
  *
  * @return the packet
  */
-extern "C" void *cGameComm_allocPacket(void) {
+void* cGameComm::allocPacket() {
     return cMemMan_alloc_8188(0xF0, str_tGameCommPacket, 0x20000000, 0);
 }
 #endif

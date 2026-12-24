@@ -58,6 +58,8 @@ struct cSharedLoginMan {
     cSharedLoginMan();
     ~cSharedLoginMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void createInstance() __asm__("cSharedLoginMan_createInstance");
+    static void destroyInstance() __asm__("cSharedLoginMan_destroyInstance");
 };
 
 CHECK_OFFSET(cSharedLoginMan, mState, 0x0);

@@ -223,6 +223,9 @@ struct cGame : public cFadeScreen {
     void updateAI() __asm__("cGame_updateAI");
     bool updateScreenFade() __asm__("cGame_updateScreenFade");
     void updateVibration() __asm__("cGame_updateVibration");
+    void renderBuckets() __asm__("cGame_renderBuckets");
+    static void preUpdateOnline() __asm__("cGame_preUpdateOnline");
+    static void postUpdateOnline() __asm__("cGame_postUpdateOnline");
 };
 
 CHECK_OFFSET(cGame, AI, 0x0C);

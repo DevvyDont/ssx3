@@ -1267,7 +1267,7 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_createInstance);
  *
  * An existing instance is overwritten without a check. The main menu and the debug menu screen call it.
  */
-extern "C" void LobbyMan_createInstance(void)
+void LobbyMan::createInstance()
 {
     LobbyMan_mLobbyMan = new ("LobbyMan", 0x20000000, 0) LobbyMan;
 }
@@ -1284,7 +1284,7 @@ extern "C" void cGameComm_destroy(void);
  * When LobbyMan_mLobbyMan exists it disconnects it (LobbyMan_disconnect), deletes it (the destructor disconnects
  * again) and clears the pointer; then destroys cGameComm_mGameComm with cGameComm_destroy() if there is one.
  */
-extern "C" void LobbyMan_destroyInstance(void)
+void LobbyMan::destroyInstance()
 {
     if (LobbyMan_mLobbyMan != 0) {
         LobbyMan_mLobbyMan->disconnect();
@@ -4298,7 +4298,7 @@ extern void* cBXString_EmptyString;
  * wrong.)
  */
 // Creates the memory-card manager singleton (BuddyMan_mBuddyMan).
-extern "C" void BuddyMan_createInstance(void)
+void BuddyMan::createInstance()
 {
     // An unused 32-byte local is needed to reproduce the 0x30-byte frame.
     int framePad[8];
@@ -4336,7 +4336,7 @@ extern "C" void BuddyMan__BuddyMan(void* self, int flags);
  * Clears the connect settings (BuddyMan_clearConnectSettings), deletes the received messages (BuddyMan_deleteMessages), disconnects
  * (BuddyMan_disconnect), then destroys and frees the object with BuddyMan__BuddyMan(.., 3).
  */
-extern "C" void BuddyMan_destroyInstance(void)
+void BuddyMan::destroyInstance()
 {
     if (BuddyMan_mBuddyMan != 0) {
         BuddyMan_mBuddyMan->clearConnectSettings();
@@ -4389,6 +4389,7 @@ void BuddyMan::deleteMessages()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_addMessageSendersToRoster);
 #ifdef SKIP_ASM
+extern "C" void BuddyMan_addMessageSendersToRoster();
 extern "C" void BuddyMan_createInstance(void);
 extern "C" int BuddyMan_isLoggedIn(void* p);
 extern "C" int BuddyMan_getNumMessages(BuddyMan* self);
@@ -4416,7 +4417,7 @@ static inline void* Mgr_2610D0()
  * it is not connected (BuddyMan_reconnect) and disconnects LobbyMan_mLobbyMan (LobbyMan_disconnect) if it is still null. The
  * roster callback BuddyMan_onrosterupdate calls it at the end of the first roster download.
  */
-extern "C" void BuddyMan_addMessageSendersToRoster()
+void BuddyMan::addMessageSendersToRoster()
 {
     for (int i = 0; i < ((BuddyMan*)Mgr_2610D0())->getNumMessages(); i++)
     {
@@ -6755,7 +6756,7 @@ extern "C" void* __9cSetupManiii(cSetupMan* self, int a1, int a2, int a3);
  * @param isHost  non-zero on the host
  * @param ranked  bIsRankedGame from the network options
  */
-extern "C" void cSetupMan_createInstance(int channel, int isHost, int ranked)
+void cSetupMan::createInstance(int channel, int isHost, int ranked)
 {
     cSetupMan_mSetupMan = new ("cSetupMan", 0x20000000, 0) cSetupMan(channel, isHost, ranked);
 }
@@ -6771,7 +6772,7 @@ extern "C" void _$_9cSetupMan(cSetupMan* self, int flags);
  * Destroys the online setup manager cSetupMan_mSetupMan, if any (cSetupMan::~cSetupMan() with flags 3), and clears the
  * pointer.
  */
-extern "C" void cSetupMan_destroyInstance(void)
+void cSetupMan::destroyInstance()
 {
     if (cSetupMan_mSetupMan != 0) {
         delete (cSetupMan*)cSetupMan_mSetupMan;
@@ -7075,7 +7076,7 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
  *
  * @return the new buffer
  */
-extern "C" void* cSetupMan_allocPacket(void)
+void* cSetupMan::allocPacket()
 {
     return cMemMan_alloc(0xF0, "tGameCommPacket", 0x20000000, 0);
 }
@@ -7807,7 +7808,7 @@ extern "C" void* __15cSharedLoginMan(cSharedLoginMan* self);
  * Allocates 8 bytes tagged "cSharedLoginMan" and runs the constructor cSharedLoginMan::cSharedLoginMan on them.
  * cFEStateNetAccountMem_cFEStateNetAccountMem calls it.
  */
-extern "C" void cSharedLoginMan_createInstance(void)
+void cSharedLoginMan::createInstance()
 {
     SharedLoginMan = new ("cSharedLoginMan", 0x20000000, 0) cSharedLoginMan;
 }
@@ -7825,7 +7826,7 @@ extern "C" void _$_15cSharedLoginMan(cSharedLoginMan* self, int flags);
  * Calls the deleting destructor cSharedLoginMan::~cSharedLoginMan with flags 3.
  * cFEStateNetAccountMem__cFEStateNetAccountMem calls it.
  */
-extern "C" void cSharedLoginMan_destroyInstance(void)
+void cSharedLoginMan::destroyInstance()
 {
     if (SharedLoginMan != 0) {
         delete (cSharedLoginMan*)SharedLoginMan;
@@ -9006,7 +9007,7 @@ extern "C" void* __12cUsbKeyboard(cUsbKeyboard* self);
  * Allocates 1124 bytes tagged "cUsbKeyboard" and runs the constructor cUsbKeyboard::cUsbKeyboard on them. initOnline
  * calls it.
  */
-extern "C" void cUsbKeyboard_createInstance(void)
+void cUsbKeyboard::createInstance()
 {
     Keyboard = new ("cUsbKeyboard", 0x20000000, 0) cUsbKeyboard;
 }
@@ -9020,7 +9021,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cUsbKeyboard_destroyInstance);
  *
  * Deletes it (cUsbKeyboard's destructor, then the free).
  */
-extern "C" void cUsbKeyboard_destroyInstance(void) {
+void cUsbKeyboard::destroyInstance() {
     if (Keyboard != 0) {
         delete Keyboard;
         Keyboard = 0;
@@ -9228,7 +9229,7 @@ void* cVoipMan_cVoipMan(void* self) __asm__("cVoipMan_cVoipMan__FPv");
  * Allocates 8 bytes tagged "cVoipMan" and runs the constructor cVoipMan_cVoipMan on them.
  * cFEStateMainMenu_onWidgetEvent and cDebugMenuScreen_cDebugMenuScreen call it.
  */
-extern "C" void cVoipMan_createInstance(void)
+void cVoipMan::createInstance()
 {
 #if RETAIL_VTABLES
     VoipMan = cVoipMan_cVoipMan(cMemMan_alloc(8, "cVoipMan", 0x20000000, 0));
@@ -9249,7 +9250,7 @@ extern "C" void _$_8cVoipMan(cVoipMan* self, int flags);
  *
  * Calls the deleting destructor cVoipMan::~cVoipMan with flags 3.
  */
-extern "C" void cVoipMan_destroyInstance(void)
+void cVoipMan::destroyInstance()
 {
     if (VoipMan != 0) {
         delete (cVoipMan*)VoipMan;

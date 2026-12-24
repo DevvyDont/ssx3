@@ -101,6 +101,8 @@ struct cGameModeMan {
     // statics ([O] On Tour; retail 10 entries)
     static unsigned int uiFinalScores[] __asm__("cGameModeMan_uiFinalScores");
     static int bDidNotFinish[] __asm__("cGameModeMan_bDidNotFinish");
+    static int* getGM() __asm__("cGameModeMan_getGM");
+    void purgeGM() __asm__("cGameModeMan_purgeGM");
 };
 
 CHECK_OFFSET(cGameModeMan, iHeatNum, 0x00);

@@ -120,7 +120,7 @@ extern int cUITemplate_MAP_mPeak;
  * and 1 leave it alone. Called when the map overlays are built (cOVStateManager_triggerOverlay, cOVStateManager_triggerPopup,
  * cOVState_TRANSPORT_cOVState_TRANSPORT_2) and by the credits and main-module code.
  */
-extern "C" void cUITemplate_MAP_init(void)
+void cUITemplate_MAP::init()
 {
     if (cUITemplate_MAP_mMapStyle >= 2) {
         cUITemplate_MAP_mPeak = ((const tBELocationDB*)cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0)))->segmentID;

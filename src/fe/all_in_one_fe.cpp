@@ -548,7 +548,7 @@ extern int cHUDRadar_showRadarFlag;
  *
  * @param newValue  the new value
  */
-extern "C" void cHUDRadar_ShowRadar(int newValue) {
+void cHUDRadar::ShowRadar(int newValue) {
     cHUDRadar_showRadarFlag = newValue;
 }
 #endif
@@ -563,7 +563,7 @@ extern int cHUDRadar_showRadarFlag;
  *
  * @return the current value of cHUDRadar_showRadarFlag
  */
-extern "C" int cHUDRadar_IsRadarShown(void) {
+int cHUDRadar::IsRadarShown() {
     return cHUDRadar_showRadarFlag;
 }
 #endif
@@ -1575,7 +1575,7 @@ INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_calcElemPosX);
  * @param z  the element's x scale
  * @return the left edge
  */
-extern "C" float cOVStateHUD1P_calcElemPosX(int hudState, int align, int flags, float x, float y, float z) {
+float cOVStateHUD1P::calcElemPosX(int hudState, int align, int flags, float x, float y, float z) {
     int effAlign = align;
     if (flags & 1) {
         x = 640.0f - x;
@@ -1607,7 +1607,7 @@ INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_calcElemPosY);
  * @param scale  the element's y scale
  * @return the top edge
  */
-extern "C" float cOVStateHUD1P_calcElemPosY(int hudState, int mode, float pos, float width, float scale) {
+float cOVStateHUD1P::calcElemPosY(int hudState, int mode, float pos, float width, float scale) {
     if (mode == 0) {
         pos -= scale * width * 0.5f;
     } else if (mode > 0) {

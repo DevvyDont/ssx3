@@ -92,6 +92,10 @@ struct MEMCLASS {
                                     //      [U] MEMCLASS_remove destroys the mutex only when set
     MUTEX mutex;                    // 0x3C [O]; [R] MUTEX_create(&mutex); [U] MEMCLASS_remove MUTEX_destroy()s it
     void* freeadr;                  // 0x4C [O]; no retail access seen
+    static int remove(int id) __asm__("MEMCLASS_remove");
+    static void* purge(int id) __asm__("MEMCLASS_purge");
+    static int getfree() __asm__("MEMCLASS_getfree");
+    static int link(int id, char* mem, int size) __asm__("MEMCLASS_link");
 };
 
 CHECK_OFFSET(MEMCLASS, name, 0x00);

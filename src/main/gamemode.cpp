@@ -78,7 +78,7 @@ struct sGMMode_D0 {
  *
  * @return the manager (cGameModeMan_instance)
  */
-extern "C" int* cGameModeMan_getGM(void)
+int* cGameModeMan::getGM()
 {
     if (cGameModeMan_instance == 0) {
         cGameModeMan_instance = (cGameModeMan*)((int*)cMemMan_alloc(160, "GameModeMan", 0, 0));
@@ -227,7 +227,7 @@ extern cGameModeHandler* cGameModeMan_aHandler[];
  *
  * Deletes each handler in cGameModeMan_aHandler (On Tour aHandler), frees cGameModeMan_instance and sets it to null.
  */
-extern "C" void cGameModeMan_purgeGM(void)
+void cGameModeMan::purgeGM()
 {
     int i;
     for (i = 0; i < 10; i++) {

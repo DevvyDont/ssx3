@@ -256,7 +256,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_headerSize);
  *
  * @return 16
  */
-extern "C" int cCameraTriggerList_headerSize(void) {
+int cCameraTriggerList::headerSize() {
     return 0x10;
 }
 #endif

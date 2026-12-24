@@ -126,6 +126,28 @@ struct cBENetworkInterface : public cBEInterface {
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void discard() __asm__("cBENetworkInterface_discard");
     virtual void submit() __asm__("cBENetworkInterface_submit");
+    static void purgeInterface() __asm__("cBENetworkInterface_purgeInterface");
+    static int getIsNetworkGame() __asm__("cBENetworkInterface_getIsNetworkGame");
+    static int getIsRankedGame() __asm__("cBENetworkInterface_getIsRankedGame");
+    static int getIsHost() __asm__("cBENetworkInterface_getIsHost");
+    static int getPort() __asm__("cBENetworkInterface_getPort");
+    static void setLatency(float latency) __asm__("cBENetworkInterface_setLatency");
+    static float getLatency() __asm__("cBENetworkInterface_getLatency");
+    static int getClientID() __asm__("cBENetworkInterface_getClientID");
+    static void* getHostName() __asm__("cBENetworkInterface_getHostName");
+    static void* getGameName() __asm__("cBENetworkInterface_getGameName");
+    static void* getPassword() __asm__("cBENetworkInterface_getPassword");
+    static void setNetworkActive(int isActive) __asm__("cBENetworkInterface_setNetworkActive");
+    static int getMyCharacterID() __asm__("cBENetworkInterface_getMyCharacterID");
+    static int getOpponentCharacterID() __asm__("cBENetworkInterface_getOpponentCharacterID");
+    static tRiderStats* getMyStats() __asm__("cBENetworkInterface_getMyStats");
+    static tRiderStats* getOpponentStats() __asm__("cBENetworkInterface_getOpponentStats");
+    static void* getOpponentName() __asm__("cBENetworkInterface_getOpponentName");
+    static void* getMyName() __asm__("cBENetworkInterface_getMyName");
+    static unsigned char* getOpponentAttributes() __asm__("cBENetworkInterface_getOpponentAttributes");
+    static int getRankedGameCharacterLevel() __asm__("cBENetworkInterface_getRankedGameCharacterLevel");
+    static int getOverallOpponentLevel() __asm__("cBENetworkInterface_getOverallOpponentLevel");
+    static void swapBraggingRecords() __asm__("cBENetworkInterface_swapBraggingRecords");
 };
 
 CHECK_OFFSET(tBENetworkDB, bIsNetworkGame, 0x000);

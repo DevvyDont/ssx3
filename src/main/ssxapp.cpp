@@ -638,7 +638,7 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_getMCManager);
  *
  * @return the result of cMCOverlayManager_getManager()
  */
-extern "C" void* cSSXApp_getMCManager()
+void* cSSXApp::getMCManager()
 {
     return cMCOverlayManager_getManager();
 }
@@ -654,7 +654,7 @@ extern "C" void cMCOverlayManager_hasManager();
  *
  * The source declares it void, but the callee's result stays in the return register.
  */
-extern "C" void cSSXApp_hasMCManager(void) {
+void cSSXApp::hasMCManager() {
     cMCOverlayManager_hasManager();
 }
 #endif

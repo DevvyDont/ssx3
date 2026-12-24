@@ -927,6 +927,7 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void updateLOD() __asm__("cRider_updateLOD");
     void renderAttachedEmitterFX() __asm__("cRider_renderAttachedEmitterFX__FPv");
     t4Vector GetNISEndPosition() __asm__("cRider_GetNISEndPosition");
+    static float getVertDangerAngleMin() __asm__("cRider_getVertDangerAngleMin");
 };
 
 CHECK_OFFSET(cRiderState, CheckID, 0xD8);

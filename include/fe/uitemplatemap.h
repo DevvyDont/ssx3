@@ -143,6 +143,7 @@ struct cUITemplate_MAP {
     // the states' onInputBegin overrides return it (with their input still in the argument register)
     bool onInputBegin(cUIInput* input) __asm__("cUITemplate_MAP_onInputBegin__FPv");
     void onInputAlways(cUIInput* menu) __asm__("cUITemplate_MAP_onInputAlways");
+    void init() __asm__("cUITemplate_MAP_init");
 };
 
 CHECK_OFFSET(cUITemplate_MAP, mShowInfo, 0x000);

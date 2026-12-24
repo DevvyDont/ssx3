@@ -99,6 +99,9 @@ struct cSetupMan {
     cSetupMan(int channel, int isHost, int ranked);
     ~cSetupMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    static void createInstance(int channel, int isHost, int ranked) __asm__("cSetupMan_createInstance");
+    static void destroyInstance() __asm__("cSetupMan_destroyInstance");
+    static void* allocPacket() __asm__("cSetupMan_allocPacket");
 };
 
 CHECK_OFFSET(cSetupMan, mState, 0x000);

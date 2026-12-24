@@ -170,6 +170,10 @@ struct cRealFE : public cFE {
     virtual bool render() __asm__("cRealFE_render");                    // 7
     virtual void loadStartState() __asm__("cRealFE_loadStartState");    // 8
     void purgeCharAnimations() __asm__("cRealFE_purgeCharAnimations");
+    void loadCharAnimations() __asm__("cRealFE_loadCharAnimations");
+    static void setStartState(int startState) __asm__("cRealFE_setStartState");
+    static int getStartState() __asm__("cRealFE_getStartState");
+    static void playAttractMovie() __asm__("cRealFE_playAttractMovie");
 };
 
 CHECK_OFFSET(cRealFE, mConnMan, 0xB5AB0);

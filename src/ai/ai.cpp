@@ -1098,7 +1098,7 @@ extern "C" void cPathSys_isPathfileLoaded(int *);
  * The C body discards the value, but cPathSys_isPathfileLoaded's result is left in v0, so callers get the flag. The flag is set to
  * 1 by cPathSys_loadPaths when the path pack loads. Nothing in the source calls it.
  */
-extern "C" void cAI_isPathFileLoaded(void) {
+void cAI::isPathFileLoaded() {
     cPathSys_isPathfileLoaded((int*)&gPaths);
 }
 #endif
@@ -1720,7 +1720,7 @@ extern char* kAnimBankName[1];
  * "AdfDataSource" kept in the anim table cAnimDataBase_TheAnimDataBase, adds its animations to the map cGameAnimMap_TheGameAnimMap as kind 0,
  * resolves the map (cGameAnimMap_testResolve) and releases the archive handle (FILESYS_delbigsync).
  */
-extern "C" void cAI_loadAnims(void)
+void cAI::loadAnims()
 {
     void* handle;
     int i;

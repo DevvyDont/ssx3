@@ -301,6 +301,10 @@ struct cOVStateHUD1P : public cUIState {
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void onRender2D() __asm__("cOVStateHUD1P_onRender2D");
     virtual void onUpdate() __asm__("cOVStateHUD1P_onUpdate");
+    static float calcElemPosX(int hudState, int align, int flags, float x, float y, float z)
+        __asm__("cOVStateHUD1P_calcElemPosX");
+    static float calcElemPosY(int hudState, int mode, float pos, float width, float scale)
+        __asm__("cOVStateHUD1P_calcElemPosY");
 };
 
 CHECK_OFFSET(cTextureElement, mSourceShape, 0x00);

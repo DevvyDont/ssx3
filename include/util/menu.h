@@ -69,6 +69,8 @@ struct cMenu {
     void sortItems(int (*cmp)(int, int)) __asm__("cMenu_sortItems");
     int getFocus() __asm__("cMenu_getFocus");
     cMenuItem* getFocusItem() __asm__("cMenu_getFocusItem");
+    static void preRender() __asm__("cMenu_preRender");
+    static void postRender() __asm__("cMenu_postRender");
 };
 
 CHECK_OFFSET(cMenu, NumItems, 0x000);

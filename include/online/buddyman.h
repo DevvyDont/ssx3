@@ -191,6 +191,9 @@ struct BuddyMan {
     void* getMessage(unsigned int i) __asm__("BuddyMan_getMessage");
     int func_00263338(int idx) __asm__("func_00263338");
     int func_002633C8(const char* name) __asm__("func_002633C8");
+    static void createInstance() __asm__("BuddyMan_createInstance");
+    static void destroyInstance() __asm__("BuddyMan_destroyInstance");
+    static void addMessageSendersToRoster() __asm__("BuddyMan_addMessageSendersToRoster");
 };
 
 CHECK_OFFSET(BuddyMan, mServerName, 0x000);
