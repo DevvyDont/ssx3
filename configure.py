@@ -61,6 +61,12 @@ UNIT_CFLAGS = {
     # Built without RTTI: retail vtable headers are {delta, 0} and every cRider-derived class shares cRider's +0x6D0
     # sub-vtable D_00459B90, which g++ 2.95 only does with -fno-rtti (func_00142A50; whole unit unchanged, 2026-11-08).
     "ai/": "-fno-rtti",  # EA compiled this folder as one unit
+    # Every address in a register first: 14 functions of these five files are plain C++ only with it (inline functions
+    # that take a pointer into an object: cSlider::RateSlide, cfmGraphEval on a surface's curve), and none of the other 46
+    # needs it off. In ai/airpredictor simStep does, so not for the whole folder (2026-12-24).
+    **{f"ai/{unit}": "-fno-rtti -fforce-addr" for unit in (
+        "motion/airmotion", "motion/groundmotion", "motion/handplantmotion", "motion/railslidemotion",
+        "motion/wipeoutmotion")},
     # Every address in a register first: the virtual calls that take cCircBuffer::Peek (three functions) are plain C++ only
     # with it, and the unit's other 20 functions stay the same. Other units lose functions with it (tools/cc/README.md,
     # "The virtual calls") (2026-12-23).
