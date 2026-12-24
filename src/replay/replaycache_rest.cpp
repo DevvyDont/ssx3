@@ -1,0 +1,3297 @@
+#include "common.h"
+#include "eefpu.h"
+#include "replay/frame.h"
+#include "ai/rider.h"
+#include "inseq/scriptplayerchannel.h"
+#include "inseq/scriptheap.h"
+#include "inseq/inseq.h"
+#include "inseq/scriptplayermain.h"
+#include "inseq/scriptplayerentity.h"
+#include "main/game.h"
+#include "main/ssxapp.h"
+#include "ai/ai.h"
+#include "ai/player.h"
+#include "camera/camera.h"
+#include "camera/race/racecontroller.h"
+#include "placementnew.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "scripter/scanimmgr.h"
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptHeap_cScriptHeap__FPvN20);
+#ifdef SKIP_ASM
+/**
+ * Constructs a script heap over a caller-supplied buffer: the whole buffer becomes one free block.
+ *
+ * Stores @p pHeap in mpHeap and mpTopFreeBlock, @p heapSize in mHeapSize, and writes the first free block's header:
+ * size @p heapSize - 8, no next block. cInSeq::cInSeq builds its heap member with it.
+ *
+ * @param pHeap  the heap buffer
+ * @param heapSize  the buffer size in bytes
+ */
+cScriptHeap::cScriptHeap(char* pHeap, int heapSize)
+{
+    tFreeBlock* first = (tFreeBlock*)pHeap;
+    mpTopFreeBlock = first;
+    mpHeap = pHeap;
+    mHeapSize = heapSize;
+    first->pNext = 0;
+    mpTopFreeBlock->size = heapSize - 0x8;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptHeap_AllocMem);
+#ifdef SKIP_ASM
+// First-fit allocation from the heap's free list (8-byte block headers); splits a block that has room to spare.
+// PORT: the unit declares it as void*(void*, int); defined under its own name bound to the symbol.
+/**
+ * Allocates a block from the script heap (first fit).
+ *
+ * Rounds @p size up to 4 bytes and walks the address-ordered free list (mpTopFreeBlock) for the first block big enough;
+ * a block more than 16 bytes larger is split, the remainder staying free. The block is unlinked and gets an 8-byte
+ * header (size, next = 0). Likely bug, shared with On Tour: when nothing fits it returns 8 (a null block plus the
+ * header size), not 0.
+ *
+ * @param size  the number of bytes wanted
+ * @return the usable memory, just past the block header
+ */
+void* cScriptHeap::AllocMem(unsigned int size)
+{
+    size = (size + 3) & ~3;
+    tFreeBlock* prev = 0;
+    tFreeBlock* block = mpTopFreeBlock;
+    tFreeBlock* found = 0;
+    unsigned int split = size + 16;
+    if (block != 0) {
+        do {
+            if (block->size >= size) {
+                if (split < block->size) {
+                    // ORIGINAL-PTR: an allocator carving a byte this: the remainder block starts size + 8 bytes in
+                    tFreeBlock* nb = (tFreeBlock*)((char*)block + (size + 8));
+                    nb->size = (block->size - size) - 8;
+                    nb->pNext = block->pNext;
+                    block->pNext = nb;
+                    block->size = size;
+                }
+                found = block;
+                if (prev == 0)
+                    (mpTopFreeBlock) = found->pNext;
+                else
+                    prev->pNext = found->pNext;
+                block->pNext = 0;
+                break;
+            }
+            prev = block;
+            block = block->pNext;
+        } while (block != 0);
+    }
+    return (char*)&found->blockStart;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptHeap_FreeMem);
+#ifdef SKIP_ASM
+struct sRcBlock {
+    int size;
+    sRcBlock* next;
+};
+
+
+/**
+ * Returns a block to the script heap, merging it with free neighbours.
+ *
+ * Does nothing for a null pointer. The block header sits 8 bytes before @p pMem. The block is inserted into the
+ * address-ordered free list (mpTopFreeBlock); a free block directly before it absorbs it, and it absorbs a free block
+ * directly after it. cScriptMemOp's operator delete (operator_delete1) and the script channel and entity Stop methods free
+ * through it.
+ *
+ * @param pMem           memory returned by cScriptHeap_AllocMem
+ */
+void cScriptHeap::FreeMem(void* pMem)
+{
+    if (pMem) {
+        // ORIGINAL-PTR: an allocator over a byte heap: headers sit 8 bytes before the memory, blocks are size + 8 long
+        sRcBlock* block = (sRcBlock*)((char*)pMem - 8);
+        if (!(sRcBlock*)mpTopFreeBlock) {
+            mpTopFreeBlock = (tFreeBlock*)block;
+            return;
+        }
+        sRcBlock* prev = 0;
+        sRcBlock* cur = (sRcBlock*)mpTopFreeBlock;
+        do {
+            if (block < cur) {
+                int size = block->size + 8;
+                if ((sRcBlock*)((char*)block + size) == cur) {
+                    block->next = cur->next;
+                    block->size = size + cur->size;
+                    if (!prev)
+                        mpTopFreeBlock = (tFreeBlock*)block;
+                    else
+                        prev->next = block;
+                    return;
+                }
+                if (!prev) {
+                    block->next = (sRcBlock*)mpTopFreeBlock;
+                    mpTopFreeBlock = (tFreeBlock*)block;
+                } else {
+                    block->next = prev->next;
+                    prev->next = block;
+                }
+                return;
+            }
+            int size = cur->size + 8;
+            if ((sRcBlock*)((char*)cur + size) == block) {
+                cur->size = size + block->size;
+                block = cur;
+                cur = block->next;
+                block->next = 0;
+                if (!prev)
+                    mpTopFreeBlock = (tFreeBlock*)cur;
+                else
+                    prev->next = cur;
+            } else {
+                prev = cur;
+                cur = cur->next;
+            }
+        } while (cur);
+        if (!prev) {
+            block->next = (sRcBlock*)mpTopFreeBlock;
+            mpTopFreeBlock = (tFreeBlock*)block;
+        } else {
+            block->next = prev->next;
+            prev->next = block;
+        }
+    }
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", operator_new3);
+#ifdef SKIP_ASM
+/**
+ * cScriptMemOp's operator new: allocates @p size bytes from script heap @p heap, with the heap pointer stored in front
+ * so the block can be freed alone.
+ *
+ * Takes size + kScriptHeapPointerSize bytes from the heap (AllocMem), stores @p heap in the first word and returns the
+ * memory after that header. cScriptMemOp's operator delete (operator_delete1) is the matching free; operator new[]
+ * (operator_new_array) forwards to it.
+ *
+ * @param size  the number of bytes wanted
+ * @param heap  the script heap to allocate from
+ * @return the usable memory, just past the stored heap pointer
+ */
+void* cScriptMemOp::operator new(unsigned int size, cScriptHeap* heap)
+{
+    char* heapBlock = (char*)heap->AllocMem(size + kScriptHeapPointerSize);
+    *(cScriptHeap**)heapBlock = heap;
+    return heapBlock + kScriptHeapPointerSize;
+}
+#endif
+
+//99.29%
+INCLUDE_ASM("replay/replaycache_rest", operator_new_array__FPv);
+#ifdef SKIP_ASM
+/**
+ * The script heap's operator new[]: allocates script heap memory through cScriptMemOp's operator new (operator_new3).
+ *
+ * cScriptPlayerMain::~cScriptPlayerMain uses it for its entity player array.
+ *
+ * @param size  the number of bytes wanted
+ * @param heap  the script heap to allocate from
+ * @return the allocated memory
+ */
+void* operator_new_array(unsigned int size, cScriptHeap* heap)
+{
+    return cScriptMemOp::operator new(size, heap);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", operator_delete1);
+#ifdef SKIP_ASM
+/**
+ * cScriptMemOp's operator delete: frees memory from its operator new (operator_new3) by stepping back over the stored
+ * heap pointer and returning the block to that script heap.
+ *
+ * Reads the cScriptHeap pointer kScriptHeapPointerSize bytes before @p userBlock and calls cScriptHeap_FreeMem on it
+ * with the block start. The script channel and entity destructors free themselves through it. (The unit also declares
+ * operator_delete1 as a C function returning void* for its forwarding helpers.)
+ *
+ * @param userBlock  the memory operator_new3 returned
+ */
+void cScriptMemOp::operator delete(void* userBlock)
+{
+    char* userBytes = (char*)userBlock;
+    char* allocBase = userBytes - kScriptHeapPointerSize;
+    (*(cScriptHeap**)allocBase)->FreeMem(allocBase);
+}
+#endif
+
+
+//99.29%
+INCLUDE_ASM("replay/replaycache_rest", operator_delete_array__FPv);
+#ifdef SKIP_ASM
+/**
+ * Frees script heap memory by forwarding to operator_delete1.
+ *
+ * cScriptPlayerMain_DeInit frees its entity player array (allocated with operator_new_array) through it.
+ */
+void operator_delete_array(void* self)
+{
+    operator_delete1(self);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", func_00272530);
+#ifdef SKIP_ASM
+/**
+ * Frees script heap memory by forwarding @p mem to operator_delete1.
+ *
+ * @param mem  the memory operator_new3 returned
+ */
+extern "C" void func_00272530(void *mem) {
+    operator_delete1(mem);
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", func_00272550);
+#ifdef SKIP_ASM
+/**
+ * Frees script heap memory by forwarding @p userBlock to operator_delete1.
+ *
+ * @param userBlock  the memory operator_new3 returned
+ */
+extern "C" void func_00272550(void *userBlock) {
+    operator_delete1(userBlock);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", GetCubicSplineValue);
+#ifdef SKIP_ASM
+/**
+ * Evaluates a cubic spline segment at a parameter value.
+ *
+ * Returns p[0] * t^3 + p[1] * t^2 + p[2] * t + p[3] by Horner's rule (just p[3] when @p paramValue is 0). The script spline
+ * channel (cScriptPlayerChannelSpline_Play, cScriptPlayerChannelSpline_Update) uses it with the frames elapsed since
+ * the current key.
+ *
+ * @param pCoefficientArray  the four coefficients, highest power first
+ * @param paramValue  the parameter value
+ * @return the spline value
+ */
+// From peak3project's fork (github.com/peak3project/ssx3).
+extern "C" float GetCubicSplineValue(float* pCoefficientArray, float paramValue)
+{
+    float result;
+    if (paramValue != 0.0f) {
+        result = pCoefficientArray[0];
+        result = result * paramValue + pCoefficientArray[1];
+        result = result * paramValue + pCoefficientArray[2];
+        result = result * paramValue + pCoefficientArray[3];
+    } else {
+        result = pCoefficientArray[3];
+    }
+    return result;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelSpline_cScriptPlayerChannelSpline);
+#ifdef SKIP_ASM
+/**
+ * Constructs a spline channel: clears the data, owner, header, current-key and next-key fields.
+ */
+cScriptPlayerChannelSpline::cScriptPlayerChannelSpline()
+{
+    mpData = 0;
+    mpOwner = 0;
+    mpHeader = 0;
+    mpCurrKey = 0;
+    mCurrKeyIndex = 0;
+    mCurrKeyValue = 0.0f;
+    mpCurrKeyCustom = 0;
+    mpNextKey = 0;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelSpline_Play);
+#ifdef SKIP_ASM
+/**
+ * Starts a spline channel of an in-game script sequence at its first key and evaluates its value at frame 0.
+ *
+ * Stores the data and owner, the header (numKeys) and the first key (keyStart), resets mCurrKeyIndex and points
+ * the next key at the first key plus its keySize when there are at least two keys. The value is
+ * GetCubicSplineValue of the key's coefficients at 0; keys larger than 0x14 bytes carry custom data
+ * (customDataStart).
+ *
+ * @param pScriptData  the channel's script data
+ * @param pOwner  the script player entity that owns the channel
+ * @param events  the sequence's event bits (unused: a spline key raises none)
+ * @return true when there is a next key to reach, otherwise false
+ */
+bool cScriptPlayerChannelSpline::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
+{
+    tInSeqSplineChannelHeader* header = (tInSeqSplineChannelHeader*)pScriptData;
+    char* body = &header->keyStart;
+    tInSeqSplineChannelKey* first = (tInSeqSplineChannelKey*)body;
+    mpData = pScriptData;
+    mpOwner = pOwner;
+    mpHeader = header;
+    mpCurrKey = first;
+    mCurrKeyIndex = 0;
+    if (header->numKeys >= 2) {
+        // ORIGINAL-PTR: keys are variable-length records; the next one starts keySize bytes on
+        mpNextKey = (tInSeqSplineChannelKey*)(body + first->keySize);
+    } else {
+        mpNextKey = 0;
+    }
+    mCurrKeyValue = GetCubicSplineValue(&mpCurrKey->splineCoef[0], 0.0f);
+    tInSeqSplineChannelKey* keyLoc = mpCurrKey;
+    if (keyLoc->keySize >= 21) {
+        mpCurrKeyCustom = &keyLoc->customDataStart;
+    } else {
+        mpCurrKeyCustom = 0;
+    }
+    return mpNextKey != 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelSpline_Stop__FPv);
+#ifdef SKIP_ASM
+/**
+ * Stops a spline channel: clears its data, owner, header, keys, key index, value and custom data (+0x8 .. +0x24).
+ */
+void cScriptPlayerChannelSpline::Stop()
+{
+    mpData = 0;
+    mpOwner = 0;
+    mpHeader = 0;
+    mpCurrKey = 0;
+    mCurrKeyIndex = 0;
+    mCurrKeyValue = 0.0f;
+    mpCurrKeyCustom = 0;
+    mpNextKey = 0;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelSpline_Update);
+#ifdef SKIP_ASM
+/**
+ * Advances a spline channel to a frame and evaluates the current key's spline there.
+ *
+ * When the next key's start frame (frameNum) has been reached it becomes the current key (with its custom data)
+ * and the index grows; at the last key the value is evaluated at the key's start and 0 is returned. Otherwise the
+ * value is GetCubicSplineValue (GetCubicSplineValue) at @p currFrameNum minus the current key's start frame.
+ *
+ * @param currFrameNum  the sequence's current frame (On Tour currFrameNum)
+ * @param frameDelta  the frames since the last update (unused)
+ * @param events  the sequence's event bits (unused)
+ * @return true while the channel runs, false once it reached its last key (or has none to reach)
+ */
+bool cScriptPlayerChannelSpline::Update(float currFrameNum, float frameDelta, int& events)
+{
+    tInSeqSplineChannelKey* n = mpNextKey;
+    if (n == 0) return false;
+    if ((float)n->frameNum <= currFrameNum) {
+        mpCurrKey = n;
+        mpCurrKeyCustom = 0;
+        (*(int*)&mCurrKeyIndex)++;
+        if (n->keySize >= 21) mpCurrKeyCustom = &n->customDataStart;
+        if (((int)mCurrKeyIndex) == mpHeader->numKeys - 1) {
+            mpNextKey = 0;
+            mCurrKeyValue = GetCubicSplineValue(&mpCurrKey->splineCoef[0], 0.0f);
+            return false;
+        }
+        // ORIGINAL-PTR: keys are variable-length records; the next one starts keySize bytes on
+        char* curr = (char*)mpCurrKey;
+        mpNextKey = (tInSeqSplineChannelKey*)(curr + mpCurrKey->keySize);
+    }
+    tInSeqSplineChannelKey* keyLoc = mpCurrKey;
+    mCurrKeyValue = GetCubicSplineValue(&keyLoc->splineCoef[0], currFrameNum - (float)keyLoc->frameNum);
+    return true;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", __6cInSeqPvT1Uii);
+#ifdef SKIP_ASM
+// PORT: array new[] with a heap argument; same symbol as the unit's operator_new_array(void*). The heap is typed:
+// clang takes operator new[](size_t, void*) for the reserved placement form and never calls it, so the host would
+// build the array over the heap object itself.
+void* operator new[](unsigned int size, cScriptHeap* heap) __asm__("operator_new_array__FPv");
+
+
+/**
+ * Constructs the in-game sequence (InSeq) manager: a heap over the caller's buffer and a pool of script
+ * players.
+ *
+ * Sets up the heap member over @p pHeap, stores @p commInterface at +0x0 and @p count at +0x4, then allocates
+ * @p count 0x58-byte script nodes from that heap (each constructs its cScriptPlayerMain), numbers them and links
+ * them all into the free list (+0x18); the active list (+0x1C) starts empty. This build's symbol
+ * __6cInSeqPvT1Uii mangles (void*, void*, unsigned int, int); the parameters carry the types the callers pass, as
+ * On Tour's (char*, unsigned int, int, cInSeqComm*) do.
+ *
+ * @param pHeap     start of the memory the manager's heap manages
+ * @param heapSize  size of that memory in bytes
+ * @param count     number of script players to create (On Tour maxScripts)
+ * @param commInterface  the comm interface (On Tour pCommInterface): cScriptPlayerMain_GetInSeqCommInterface() falls
+ *                       back to it
+ */
+cInSeq::cInSeq(char* pHeap, unsigned int heapSize, unsigned int count, cInSeqComm* commInterface)
+    : mHeap(pHeap, heapSize)
+{
+    mpCommInterface = commInterface;
+    mMaxScripts = count;
+    mpScriptHeap = 0;
+    mpScriptUnused = 0;
+    tScriptMainNode** slot = &mpScriptHeap;
+    *slot = new (&mHeap) tScriptMainNode[count];
+    for (unsigned int i = 0; i < mMaxScripts; i++) {
+        mpScriptHeap[i].index = i;
+        mpScriptHeap[i].pNext = &mpScriptHeap[i + 1];
+        mpScriptHeap[i].pPrev = &mpScriptHeap[i - 1];
+    }
+    mpScriptHeap[0].pPrev = 0;
+    mpScriptHeap[mMaxScripts - 1].pNext = 0;
+    mpScriptUsed = 0;
+    mpScriptUnused = mpScriptHeap;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", _$_6cInSeq);
+#ifdef SKIP_ASM
+/**
+ * Destroys an input sequence; the only work is freeing the object when asked to.
+ */
+cInSeq::~cInSeq()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_UpdateFrame);
+#ifdef SKIP_ASM
+extern "C" void cScriptPlayerMain_UpdateFrame(cScriptPlayerMain* p);
+
+/**
+ * Updates every playing script: cScriptPlayerMain::UpdateFrame (cScriptPlayerMain_UpdateFrame) on each node of mpScriptUsed.
+ */
+void cInSeq::UpdateFrame()
+{
+    tScriptMainNode* n = mpScriptUsed;
+    while (((char*)n) != 0) {
+        n->script.UpdateFrame();
+        n = (tScriptMainNode*)n->pNext;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_ReadyPlayer);
+#ifdef SKIP_ASM
+extern "C" void* cScriptPlayerMain_Init(void* data, void* src, void* owner, int id);
+
+
+
+/**
+ * Readies a script player for a script (On Tour ReadyPlayer(const char* pScriptData)).
+ *
+ * Pops the first node of the unused list (mpScriptUnused), initialises its cScriptPlayerMain with the script, the
+ * sequencer and the node's id (cScriptPlayerMain_Init, cScriptPlayerMain::Init) and pushes it on the used list (mpScriptUsed).
+ * There is no check for an empty unused list.
+ *
+ * @param src  the script data (On Tour pScriptData)
+ * @return the readied player's id
+ */
+int cInSeq::ReadyPlayer(const char* src)
+{
+    tScriptMainNode* n = mpScriptUnused;
+    mpScriptUnused = n->pNext;
+    n->pNext = 0;
+    if (mpScriptUnused != 0) {
+        mpScriptUnused->pPrev = 0;
+    }
+    n->script.Init((tInSeqScriptHeader*)src, (char*)this, n->index);
+    n->pNext = mpScriptUsed;
+    if (mpScriptUsed != 0) {
+        mpScriptUsed->pPrev = n;
+    }
+    mpScriptUsed = n;
+    return n->index;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_RecyclePlayer);
+#ifdef SKIP_ASM
+extern "C" void cInSeq_Stop(cInSeq* self, int a1);
+extern "C" void cScriptPlayerMain_DeInit(cScriptPlayerMain* p);
+
+/**
+ * Gives a script player back to the free pool.
+ *
+ * Calls cInSeq_Stop() on it, shuts its cScriptPlayerMain down (cScriptPlayerMain_DeInit), unlinks its 0x58-byte node from
+ * mpScriptUsed and pushes it on mpScriptUnused.
+ *
+ * @param playerID  the player id
+ */
+void cInSeq::RecyclePlayer(int playerID)
+{
+    Stop(playerID);
+    tScriptMainNode* nodes = mpScriptHeap;
+    tScriptMainNode* n = &nodes[playerID];
+    n->script.DeInit();
+    if (n->pPrev == 0) {
+        mpScriptUsed = n->pNext;
+        n->pNext = 0;
+        if (mpScriptUsed != 0) {
+            mpScriptUsed->pPrev = 0;
+        }
+    } else {
+        n->pPrev->pNext = n->pNext;
+        if (n->pNext != 0) {
+            n->pNext->pPrev = n->pPrev;
+        }
+        n->pNext = 0;
+        n->pPrev = 0;
+    }
+    n->pNext = mpScriptUnused;
+    if (mpScriptUnused != 0) {
+        mpScriptUnused->pPrev = n;
+    }
+    mpScriptUnused = n;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_RecycleAll);
+#ifdef SKIP_ASM
+/**
+ * Gives every playing script's player back to the free pool (cInSeq_RecyclePlayer, RecyclePlayer, on each used node).
+ */
+void cInSeq::RecycleAll()
+{
+    tScriptMainNode* n = mpScriptUsed;
+    while (n != 0) {
+        tScriptMainNode* next = n->pNext;
+        RecyclePlayer(n->index);
+        n = next;
+    }
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_Preview);
+#ifdef SKIP_ASM
+extern "C" void* cInSeq_GetPlayer(cInSeq* self, int a1);
+extern "C" void cScriptPlayerMain_Preview(cScriptPlayerMain* self, int flag);
+
+/**
+ * Previews one script player (cScriptPlayerMain_Preview) through @p pPreviewCommInterface.
+ *
+ * @param playerID  the script player
+ * @param pPreviewCommInterface  the comm interface to preview through ([O])
+ */
+void cInSeq::Preview(int playerID, cInSeqComm* pPreviewCommInterface)
+{
+    ((cScriptPlayerMain*)GetPlayer(playerID))->Preview(pPreviewCommInterface);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_Play);
+#ifdef SKIP_ASM
+/**
+ * Plays one script player (cScriptPlayerMain_Play1, cScriptPlayerMain::Play).
+ *
+ * @param playerID  the script player
+ * @param loopScript  nonzero to loop the script
+ */
+void cInSeq::Play(int playerID, int loopScript)
+{
+    ((cScriptPlayerMain*)GetPlayer(playerID))->Play1(loopScript);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_PlayAll);
+#ifdef SKIP_ASM
+/**
+ * Plays every script player on the used list (mpScriptUsed, linked through +0x50) with cInSeq_Play.
+ *
+ * Each node's id (+0x4) is passed with @p loopScript.
+ *
+ * @param loopScript  non-zero to loop the scripts
+ */
+void cInSeq::PlayAll(int loopScript)
+{
+    tScriptMainNode* node;
+
+    node = (tScriptMainNode*)((void*)mpScriptUsed);
+    if (((void*)node) != 0) {
+        do {
+            Play(node->index, loopScript);
+            node = (tScriptMainNode*)(((void*)node->pNext));
+        } while (((void*)node) != 0);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_Stop);
+#ifdef SKIP_ASM
+extern "C" void cScriptPlayerMain_Stop(cScriptPlayerMain* p);
+
+/**
+ * Stops one script player (cScriptPlayerMain_Stop).
+ *
+ * @param playerID  the script player
+ */
+void cInSeq::Stop(int playerID)
+{
+    ((cScriptPlayerMain*)GetPlayer(playerID))->Stop();
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_StopAll);
+#ifdef SKIP_ASM
+/**
+ * Stops every playing script player (cInSeq_Stop on each node of mpScriptUsed).
+ */
+void cInSeq::StopAll()
+{
+    tScriptMainNode* n;
+    for (n = mpScriptUsed; n != 0; n = n->pNext) {
+        Stop(n->index);
+    }
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_Pause);
+#ifdef SKIP_ASM
+extern "C" void cScriptPlayerMain_Pause(cScriptPlayerMain* self);
+
+/**
+ * Pauses one script player (cScriptPlayerMain_Pause).
+ *
+ * @param playerID  the script player
+ */
+void cInSeq::Pause(int playerID)
+{
+    ((cScriptPlayerMain*)GetPlayer(playerID))->Pause();
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_PauseAll);
+#ifdef SKIP_ASM
+/**
+ * Pauses every playing script player (cInSeq_Pause on each node of mpScriptUsed).
+ */
+void cInSeq::PauseAll()
+{
+    tScriptMainNode* n;
+    for (n = mpScriptUsed; n != 0; n = n->pNext) {
+        Pause(n->index);
+    }
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_Resume);
+#ifdef SKIP_ASM
+extern "C" void cScriptPlayerMain_Resume(cScriptPlayerMain* self);
+
+/**
+ * Resumes one script player (cScriptPlayerMain_Resume).
+ *
+ * @param playerID  the script player
+ */
+void cInSeq::Resume(int playerID)
+{
+    ((cScriptPlayerMain*)GetPlayer(playerID))->Resume();
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_ResumeAll);
+#ifdef SKIP_ASM
+/**
+ * Resumes every playing script player (cInSeq_Resume on each node of mpScriptUsed).
+ */
+void cInSeq::ResumeAll()
+{
+    tScriptMainNode* n;
+    for (n = mpScriptUsed; n != 0; n = n->pNext) {
+        Resume(n->index);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_GetPlayer);
+#ifdef SKIP_ASM
+/**
+ * Returns the script player of pool slot @p playerID (mpScriptHeap[playerID].script) when it has script data
+ * (mpData).
+ *
+ * @param playerID  the slot
+ * @return the cScriptPlayerMain, or 0 when that slot's player is not set up
+ */
+void* cInSeq::GetPlayer(int playerID)
+{
+    tScriptMainNode* nodes = mpScriptHeap;
+    tScriptMainNode* playerNode = &nodes[playerID];
+    return playerNode->script.mpData != 0 ? &playerNode->script : 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_GetScriptDataProjectID);
+#ifdef SKIP_ASM
+extern "C" int cScriptPlayerMain_GetProjectID(tInSeqScriptHeader* scriptHeader);
+
+/**
+ * Returns the project id of an InSeq script by forwarding the script data to cScriptPlayerMain_GetProjectID (header
+ * word +0x4). No retail caller was found.
+ *
+ * @param scriptData  the script data
+ * @return its projectID
+ */
+int cInSeq::GetScriptDataProjectID(tInSeqScriptHeader* scriptData) {
+    return cScriptPlayerMain::GetProjectID_impl(scriptData);
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_GetScriptDataSize);
+#ifdef SKIP_ASM
+extern "C" int cScriptPlayerMain_GetDataSize(tInSeqScriptHeader* scriptHeader);
+
+/**
+ * Returns the size of an InSeq script by forwarding the script data to cScriptPlayerMain_GetDataSize (header word
+ * +0x8). No retail caller was found.
+ *
+ * @param scriptData  the script data
+ * @return its size in bytes
+ */
+int cInSeq::GetScriptDataSize(tInSeqScriptHeader* scriptData) {
+    return cScriptPlayerMain::GetDataSize_impl(scriptData);
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_GetScriptDataNumEntities);
+#ifdef SKIP_ASM
+extern "C" unsigned char cScriptPlayerMain_GetNumEntities(tInSeqScriptHeader* scriptHeader);
+
+/**
+ * Returns the entity count of an InSeq script by forwarding the script data to cScriptPlayerMain_GetNumEntities
+ * (header byte +0x1). No retail caller was found.
+ *
+ * @param scriptData  the script data
+ * @return its numEntities
+ */
+unsigned char cInSeq::GetScriptDataNumEntities(tInSeqScriptHeader* scriptData) {
+    return cScriptPlayerMain::GetNumEntities_impl(scriptData);
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cInSeq_GetScriptDataNumEntityVariations);
+#ifdef SKIP_ASM
+extern "C" int cScriptPlayerEntity_GetNumVariations1(tInSeqScriptEntityBlockHeader* blockHeader);
+
+/**
+ * Returns the number of variations of one entity of an InSeq script.
+ *
+ * cScriptPlayerMain_GetEntityScriptData finds the entity's block; cScriptPlayerEntity_GetNumVariations1 reads its
+ * numVariations. No retail caller was found.
+ *
+ * @param scriptData  the script data
+ * @param entityIndex  the entity index
+ * @return the entity's number of variations
+ */
+extern "C" int cInSeq_GetScriptDataNumEntityVariations(char* scriptData, int entityIndex) {
+    char* entityBlock = cScriptPlayerMain_GetEntityScriptData(scriptData, entityIndex);
+    return cScriptPlayerEntity::GetNumVariations1_impl((tInSeqScriptEntityBlockHeader*)entityBlock);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelBlock_cScriptPlayerChannelBlock);
+#ifdef SKIP_ASM
+/**
+ * Constructs a block channel: clears the data, owner, header, next-key, block-array and active-block fields.
+ */
+cScriptPlayerChannelBlock::cScriptPlayerChannelBlock()
+{
+    mpData = 0;
+    mpOwner = 0;
+    mpHeader = 0;
+    mpNextKey = 0;
+    mNextKeyIndex = 0;
+    mpBlockArray = 0;
+    mpActiveBlockList = 0;
+    mNumActiveBlocks = 0;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", _$_25cScriptPlayerChannelBlock);
+#ifdef SKIP_ASM
+/**
+ * Destroys a block channel: stops it (freeing its key buffer). Its memory goes back through cScriptMemOp's operator
+ * delete (operator_delete1).
+ */
+cScriptPlayerChannelBlock::~cScriptPlayerChannelBlock()
+{
+    cScriptPlayerChannelBlock::Stop();   // qualified: not a virtual call
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelBlock_Play);
+#ifdef SKIP_ASM
+extern "C" void cScriptPlayerChannelBlock_LoadNextScriptKey(cScriptPlayerChannelBlock* self);
+
+/**
+ * Starts a block channel of an in-game script sequence and activates every key that starts at frame 0.
+ *
+ * Stores the data and owner; when the channel has keys it allocates data[1] active-key records of 0x1C bytes from
+ * the owner's script heap (cScriptHeap_AllocMem, On Tour cScriptHeap::AllocMem), resets the index and starts at the first
+ * key (data + 4). Each key whose start frame (+4) is 0 sets 0x4 in @p events and is activated
+ * (cScriptPlayerChannelBlock_AddActiveKey, LoadNextScriptKey).
+ *
+ * @param pScriptData  the channel's script data: key count, active-key count, keys
+ * @param pOwner  the script player entity that owns the channel
+ * @param events  the sequence's event bits
+ * @return true when the channel has keys, otherwise false
+ */
+bool cScriptPlayerChannelBlock::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
+{
+    tInSeqBlockChannelHeader* header = (tInSeqBlockChannelHeader*)pScriptData;
+    mpData = pScriptData;
+    mpOwner = pOwner;
+    mpHeader = header;
+    if (header->numKeys != 0) {
+        cInSeq* heap = pOwner->mpOwner->mpManager;
+        mpBlockArray = (tBlockEntry*)heap->mHeap.AllocMem(header->numTracks * 0x1C);
+        mNextKeyIndex = 0;
+        tInSeqBlockChannelHeader* base = mpHeader;
+        mpNextKey = (tInSeqBlockChannelKey*)&base->keyStart;
+        if (&base->keyStart != 0 && ((tInSeqBlockChannelKey*)&base->keyStart)->frameStart == 0) do {
+            events |= 4;
+            AddActiveKey(mpNextKey);
+            LoadNextScriptKey();
+        } while (mpNextKey != 0 &&
+               mpNextKey->frameStart == 0);
+    }
+    return mpHeader->numKeys != 0;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelBlock_Stop);
+#ifdef SKIP_ASM
+/**
+ * Stops a block channel: frees its active-key buffer to the owner's script heap and clears its state (only when it
+ * has an owner).
+ */
+void cScriptPlayerChannelBlock::Stop()
+{
+    cScriptPlayerEntity* owner = mpOwner;
+    if (((char*)owner) != 0) {
+        void* heapBlock = mpBlockArray;
+        if (heapBlock != 0) {
+            owner->mpOwner->mpManager->mHeap.FreeMem(heapBlock);
+        }
+        mpData = 0;
+        mpOwner = 0;
+        mpHeader = 0;
+        mpNextKey = 0;
+        mNextKeyIndex = 0;
+        mpBlockArray = 0;
+        mpActiveBlockList = 0;
+        mNumActiveBlocks = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelBlock_Update);
+#ifdef SKIP_ASM
+/**
+ * Advances a block channel to a frame: drops active keys that have ended and activates every key that has started.
+ *
+ * Each active key whose end frame has passed is unlinked (0x8 in @p events) and the active count drops; then every
+ * pending key whose start frame is reached sets 0x4 and is activated (AddActiveKey, LoadNextScriptKey).
+ *
+ * @param currFrameNum  the sequence's current frame
+ * @param frameDelta  the frames since the last update (unused)
+ * @param events  the sequence's event bits
+ * @return false when no key is active or pending, otherwise true
+ */
+bool cScriptPlayerChannelBlock::Update(float currFrameNum, float frameDelta, int& events)
+{
+    float zeroF;
+    tBlockEntry* prev = 0;
+    tBlockEntry* event = mpActiveBlockList;
+    while (event != 0) {
+        if ((float)event->data.scriptEndFrame <= currFrameNum) {
+            events |= 8;
+            if (prev == 0) {
+                event = mpActiveBlockList = event->pNext;
+            } else {
+                event = event->pNext;
+                prev->pNext = event;
+            }
+            mNumActiveBlocks--;
+        } else {
+            prev = event;
+            event = event->pNext;
+        }
+    }
+    zeroF = 0.0f;
+loop:
+    do {
+        if (mpNextKey != 0 && currFrameNum - (float)(mpNextKey)->frameStart >= zeroF) {
+            events |= 4;
+            AddActiveKey(mpNextKey);
+            LoadNextScriptKey();
+            goto loop;
+        }
+    } while (0);
+    if (mpActiveBlockList == 0 && mpNextKey == 0)
+        return false;
+    return true;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelBlock_GetNextKeyFrame);
+#ifdef SKIP_ASM
+struct sCacheTimeNode {
+    char pad[0xC];
+    int time;
+    char pad2[0x18 - 0x10];
+    sCacheTimeNode* next;
+};
+
+/**
+ * Returns the earliest frame at which the block channel changes: the soonest end of an active key or the next key's
+ * start.
+ *
+ * @return that frame, or -1 when the channel is not playing, has no keys or nothing is left
+ */
+int cScriptPlayerChannelBlock::GetNextKeyFrame()
+{
+    if (mpData == 0) {
+        return -1;
+    }
+    if (*(unsigned short*)mpHeader == 0) {
+        return -1;
+    }
+    int best = -1;
+    sCacheTimeNode* n = (sCacheTimeNode*)mpActiveBlockList;
+    unsigned short* cur = (unsigned short*)mpNextKey;
+    for (; n != 0; n = n->next) {
+        int keyTime = n->time;
+        if (best < 0 || keyTime < best) {
+            best = keyTime;
+        }
+    }
+    if (cur != 0) {
+        int keyTime = cur[2];
+        if (best < 0 || keyTime < best) {
+            best = keyTime;
+        }
+    }
+    return best;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelBlock_AddActiveKey);
+#ifdef SKIP_ASM
+/**
+ * Starts a block key: fills mpBlockArray[key track] from the key and pushes it on mpActiveBlockList.
+ *
+ * Copies the key's fields, points the entry's custom data at the bytes after the key's 0x10-byte header when the key
+ * is larger, and counts mNumActiveBlocks up.
+ *
+ * @param pKey  the key to start
+ * @return the entry
+ */
+tBlockEntry* cScriptPlayerChannelBlock::AddActiveKey(tInSeqBlockChannelKey* pKey)
+{
+    tBlockEntry* pNewKey = &mpBlockArray[pKey->track];
+    pNewKey->data.value = pKey->enumVal;
+    pNewKey->data.track = pKey->track;
+    pNewKey->data.overlapInFrames = pKey->numOverlapFrames;
+    pNewKey->data.scriptStartFrame = pKey->frameStart;
+    pNewKey->data.scriptEndFrame = pKey->frameEnd;
+    pNewKey->pCustom = 0;
+    if (pKey->keySize > 0x10) {
+        pNewKey->pCustom = &pKey->customDataStart;
+    }
+    pNewKey->pNext = mpActiveBlockList;
+    mpActiveBlockList = pNewKey;
+    mNumActiveBlocks++;
+    return pNewKey;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelBlock_LoadNextScriptKey);
+#ifdef SKIP_ASM
+/**
+ * Steps mpNextKey to the following key (each key starts with its size), or to 0 after the header's last key.
+ */
+void cScriptPlayerChannelBlock::LoadNextScriptKey()
+{
+    int idx = mNextKeyIndex;
+    if (idx == mpHeader->numKeys - 1) {
+        mpNextKey = 0;
+    } else {
+        // ORIGINAL-PTR: keys are variable-length records; the next one starts keySize bytes on
+        tInSeqBlockChannelKey* key = mpNextKey;
+        char* cur = (char*)key;
+        mpNextKey = (tInSeqBlockChannelKey*)(cur + key->keySize);
+        mNextKeyIndex = idx + 1;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelEvent_cScriptPlayerChannelEvent);
+#ifdef SKIP_ASM
+/**
+ * Constructs an event channel: clears the data, owner, header, next-key and event-array fields, mNumActiveEvents
+ * and mEventFrame.
+ */
+cScriptPlayerChannelEvent::cScriptPlayerChannelEvent()
+{
+    mpData = 0;
+    mpOwner = 0;
+    mpHeader = 0;
+    mpNextKey = 0;
+    mNextKeyIndex = 0;
+    mpEventArray = 0;
+    mNumActiveEvents = 0;
+    mEventFrame = 0.0f;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", _$_25cScriptPlayerChannelEvent);
+#ifdef SKIP_ASM
+/**
+ * Destroys an event channel: stops it (freeing its key buffer). Its memory goes back through cScriptMemOp's operator
+ * delete (operator_delete1).
+ */
+cScriptPlayerChannelEvent::~cScriptPlayerChannelEvent()
+{
+    cScriptPlayerChannelEvent::Stop();   // qualified: not a virtual call
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelEvent_Play);
+#ifdef SKIP_ASM
+extern "C" tEventEntry* cScriptPlayerChannelEvent_AddActiveKey(cScriptPlayerChannelEvent* self,
+                                                               tInSeqEventChannelKey* rec);
+extern "C" void cScriptPlayerChannelEvent_LoadNextScriptKey(cScriptPlayerChannelEvent* self);
+
+/**
+ * Starts an event channel of an in-game script sequence and fires every event key at frame 0.
+ *
+ * Stores the data and owner; when the channel has keys it allocates data[1] records of 8 bytes from the owner's
+ * script heap (cScriptHeap_AllocMem), resets the index and starts at the first key (data + 4). Each key whose frame (+2)
+ * is 0 sets 0x10 in @p events and is fired (AddActiveKey, LoadNextScriptKey); the last-fired frame (+0x24) is reset
+ * each time.
+ *
+ * @param pScriptData  the channel's script data: key count, buffer count, keys
+ * @param pOwner  the script player entity that owns the channel
+ * @param events  the sequence's event bits
+ * @return true while a key is still pending, otherwise false
+ */
+bool cScriptPlayerChannelEvent::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
+{
+    tInSeqEventChannelHeader* header = (tInSeqEventChannelHeader*)pScriptData;
+    mpData = pScriptData;
+    mpOwner = pOwner;
+    mpHeader = header;
+    if (header->numKeys != 0) {
+        cInSeq* heap = pOwner->mpOwner->mpManager;
+        mpEventArray = (tEventEntry*)heap->mHeap.AllocMem(header->maxSimultaneousEvents * 8);
+        mNextKeyIndex = 0;
+        tInSeqEventChannelHeader* base = mpHeader;
+        mpNextKey = (tInSeqEventChannelKey*)&base->keyStart;
+        if (&base->keyStart != 0 && ((tInSeqEventChannelKey*)&base->keyStart)->frameNum == 0) do {
+            events |= 0x10;
+            AddActiveKey(mpNextKey);
+            LoadNextScriptKey();
+            mEventFrame = 0.0f;
+        } while (mpNextKey != 0 &&
+               mpNextKey->frameNum == 0);
+    }
+    return mpNextKey != 0;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelEvent_Stop);
+#ifdef SKIP_ASM
+/**
+ * Stops an event channel: frees its key buffer to the owner's script heap and clears its state (only when it has an
+ * owner).
+ */
+void cScriptPlayerChannelEvent::Stop()
+{
+    cScriptPlayerEntity* owner = mpOwner;
+    if (((char*)owner) != 0) {
+        void* heapBlock = mpEventArray;
+        if (heapBlock != 0) {
+            owner->mpOwner->mpManager->mHeap.FreeMem(heapBlock);
+        }
+        mpData = 0;
+        mpOwner = 0;
+        mpHeader = 0;
+        mpNextKey = 0;
+        mNextKeyIndex = 0;
+        mpEventArray = 0;
+        mNumActiveEvents = 0;
+        mEventFrame = 0.0f;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelEvent_Update);
+#ifdef SKIP_ASM
+/**
+ * Advances an event channel to a frame and fires every event key that has been reached.
+ *
+ * When @p currFrameNum differs from the last fired frame (+0x24) the per-frame count (+0x20) is cleared. Each pending key
+ * whose frame is reached sets 0x10 in @p events, is fired (AddActiveKey), records its frame and loads the next key.
+ *
+ * @param currFrameNum  the sequence's current frame
+ * @param frameDelta  the frames since the last update (unused)
+ * @param events  the sequence's event bits
+ * @return true while a key is still pending, otherwise false
+ */
+bool cScriptPlayerChannelEvent::Update(float currFrameNum, float frameDelta, int& events)
+{
+    if (mEventFrame != currFrameNum) {
+        mNumActiveEvents = 0;
+    }
+    while ((char*)mpNextKey != 0) {
+        float keyFrameNum = (float)mpNextKey->frameNum;
+        if (currFrameNum < keyFrameNum) break;
+        events |= 0x10;
+        AddActiveKey(mpNextKey);
+        mEventFrame = keyFrameNum;
+        LoadNextScriptKey();
+    }
+    return (char*)mpNextKey != 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelEvent_GetNextKeyFrame);
+#ifdef SKIP_ASM
+/**
+ * Returns the frame of the event channel's next pending key.
+ *
+ * @return that frame, or -1 when the channel is not playing, has no keys or none is pending
+ */
+int cScriptPlayerChannelEvent::GetNextKeyFrame()
+{
+    if (mpData == 0) {
+        return -1;
+    }
+    if (*(unsigned short*)mpHeader == 0) {
+        return -1;
+    }
+    unsigned short* cur = (unsigned short*)mpNextKey;
+    int nextKeyFrame = -1;
+    if (cur) {
+        nextKeyFrame = cur[1];
+    }
+    return nextKeyFrame;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelEvent_AddActiveKey);
+#ifdef SKIP_ASM
+/**
+ * Fires an event key: fills mpEventArray[mNumActiveEvents] with the key's id and its payload (the bytes after the
+ * 8-byte header, when any), and counts mNumActiveEvents up.
+ *
+ * @param rec  the key (On Tour tInSeqEventChannelKey* pKey)
+ * @return the entry (On Tour tEventEntry*)
+ */
+tEventEntry* cScriptPlayerChannelEvent::AddActiveKey(tInSeqEventChannelKey* rec)
+{
+    tEventEntry* newKey = &mpEventArray[mNumActiveEvents];
+    newKey->eventID = rec->enumVal;
+    newKey->pCustom = 0;
+    if (rec->keySize > 8) {
+        newKey->pCustom = &rec->customDataStart;
+    }
+    mNumActiveEvents += 1;
+    return newKey;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelEvent_LoadNextScriptKey);
+#ifdef SKIP_ASM
+/**
+ * Steps mpNextKey to the following key (each key starts with its size), or to 0 after the header's last key.
+ */
+void cScriptPlayerChannelEvent::LoadNextScriptKey()
+{
+    int idx = mNextKeyIndex;
+    if (idx == mpHeader->numKeys - 1) {
+        mpNextKey = 0;
+    } else {
+        // ORIGINAL-PTR: keys are variable-length records; the next one starts keySize bytes on
+        tInSeqEventChannelKey* key = mpNextKey;
+        char* cur = (char*)key;
+        mpNextKey = (tInSeqEventChannelKey*)(cur + key->keySize);
+        mNextKeyIndex = idx + 1;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelObject_cScriptPlayerChannelObject);
+#ifdef SKIP_ASM
+/**
+ * Constructs an object channel: clears the data, owner, header, next-key, object-array and active-object fields.
+ */
+cScriptPlayerChannelObject::cScriptPlayerChannelObject()
+{
+    mpData = 0;
+    mpOwner = 0;
+    mpHeader = 0;
+    mpNextKey = 0;
+    mNextKeyIndex = 0;
+    mpObjectArray = 0;
+    mpActiveObjectList = 0;
+    mNumActiveObjects = 0;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", _$_26cScriptPlayerChannelObject);
+#ifdef SKIP_ASM
+/**
+ * Destroys an object channel: stops it (freeing its key buffer). Its memory goes back through cScriptMemOp's operator
+ * delete (operator_delete1).
+ */
+cScriptPlayerChannelObject::~cScriptPlayerChannelObject()
+{
+    cScriptPlayerChannelObject::Stop();   // qualified: not a virtual call
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelObject_Play);
+#ifdef SKIP_ASM
+extern "C" void cScriptPlayerChannelObject_LoadNextScriptKey(cScriptPlayerChannelObject* self);
+
+/**
+ * Starts an object channel of an in-game script sequence and activates every key that starts at frame 0.
+ *
+ * Stores the data and owner; when the channel has keys it allocates data[1] active-key records of 0x24 bytes from
+ * the owner's script heap (cScriptHeap_AllocMem; an empty loop over them follows), resets the index and starts at the
+ * first key. Each key whose start frame (+4) is 0 sets 0x1 in @p events and is activated
+ * (cScriptPlayerChannelObject_AddActiveKey, LoadNextScriptKey).
+ *
+ * @param pScriptData  the channel's script data: key count, active-key count, keys
+ * @param pOwner  the script player entity that owns the channel
+ * @param events  the sequence's event bits
+ * @return true when the channel has keys, otherwise false
+ */
+bool cScriptPlayerChannelObject::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
+{
+    tInSeqObjectChannelHeader* header = (tInSeqObjectChannelHeader*)pScriptData;
+    mpData = pScriptData;
+    mpOwner = pOwner;
+    mpHeader = header;
+    if (header->numKeys != 0) {
+        cInSeq* heap = pOwner->mpOwner->mpManager;
+        mpObjectArray = (tObjectEntry*)heap->mHeap.AllocMem(header->numTracks * 36);
+        for (int i = 0; i < mpHeader->numTracks; i++) {
+        }
+        mNextKeyIndex = 0;
+        tInSeqObjectChannelHeader* base = mpHeader;
+        mpNextKey = (tInSeqObjectChannelKey*)&base->keyStart;
+        if (&base->keyStart != 0 && ((tInSeqObjectChannelKey*)&base->keyStart)->frameStart == 0) do {
+            events |= 1;
+            AddActiveKey(mpNextKey);
+            LoadNextScriptKey();
+        } while (mpNextKey != 0 &&
+               mpNextKey->frameStart == 0);
+    }
+    return mpHeader->numKeys != 0;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelObject_Stop);
+#ifdef SKIP_ASM
+/**
+ * Stops an object channel: frees its active-key buffer to the owner's script heap and clears its state (only when
+ * it has an owner).
+ */
+void cScriptPlayerChannelObject::Stop()
+{
+    cScriptPlayerEntity* owner = mpOwner;
+    if (((char*)owner) != 0) {
+        void* heapBlock = mpObjectArray;
+        if (heapBlock != 0) {
+            owner->mpOwner->mpManager->mHeap.FreeMem(heapBlock);
+        }
+        mpData = 0;
+        mpOwner = 0;
+        mpHeader = 0;
+        mpNextKey = 0;
+        mNextKeyIndex = 0;
+        mpObjectArray = 0;
+        mpActiveObjectList = 0;
+        mNumActiveObjects = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelObject_Update);
+#ifdef SKIP_ASM
+/**
+ * Advances an object channel to a frame: moves active keys on, drops ended ones and activates every key that has
+ * started.
+ *
+ * Active keys that have ended are unlinked (0x2 in @p events); the others advance their value by speed * @p frameDelta.
+ * Each pending key whose start frame is reached sets 0x1, is activated and has its value advanced by the frames it is
+ * late (t - start) times its speed.
+ *
+ * @param currFrameNum  the sequence's current frame
+ * @param frameDelta  the frames since the last update
+ * @param events  the sequence's event bits
+ * @return false when no key is active or pending, otherwise true
+ */
+bool cScriptPlayerChannelObject::Update(float currFrameNum, float frameDelta, int& events)
+{
+    float zeroF;
+    tObjectEntry* prev = 0;
+    tObjectEntry* event = mpActiveObjectList;
+    while (event != 0) {
+        if ((float)event->data.scriptEndFrame <= currFrameNum) {
+            events |= 2;
+            if (prev == 0) {
+                event = mpActiveObjectList = event->pNext;
+            } else {
+                event = event->pNext;
+                prev->pNext = event;
+            }
+            mNumActiveObjects--;
+        } else {
+            prev = event;
+            event->data.currObjectFrame += event->data.playRate * frameDelta;
+            event = event->pNext;
+        }
+    }
+    zeroF = 0.0f;
+loop:
+    do {
+        if (mpNextKey != 0) {
+            float frameDiff = currFrameNum - (float)(mpNextKey)->frameStart;
+            if (frameDiff >= zeroF) {
+                events |= 1;
+                tObjectEntry* n = AddActiveKey(mpNextKey);
+                n->data.currObjectFrame += frameDiff * n->data.playRate;
+                LoadNextScriptKey();
+                goto loop;
+            }
+        }
+    } while (0);
+    if (mpActiveObjectList == 0 && mpNextKey == 0)
+        return false;
+    return true;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelObject_GetNextKeyFrame);
+#ifdef SKIP_ASM
+struct sCacheTimeNode2 {
+    char pad[0x8];
+    int time;
+    char pad2[0x20 - 0xC];
+    sCacheTimeNode2* next;
+};
+
+/**
+ * Returns the earliest frame at which the object channel changes: the soonest end of an active key or the next
+ * key's start.
+ *
+ * @return that frame, or -1 when the channel is not playing, has no keys or nothing is left
+ */
+int cScriptPlayerChannelObject::GetNextKeyFrame()
+{
+    if (mpData == 0) {
+        return -1;
+    }
+    if (*(unsigned short*)mpHeader == 0) {
+        return -1;
+    }
+    int best = -1;
+    sCacheTimeNode2* n = (sCacheTimeNode2*)mpActiveObjectList;
+    unsigned short* cur = (unsigned short*)mpNextKey;
+    for (; n != 0; n = n->next) {
+        int keyTime = n->time;
+        if (best < 0 || keyTime < best) {
+            best = keyTime;
+        }
+    }
+    if (cur != 0) {
+        int keyTime = cur[2];
+        if (best < 0 || keyTime < best) {
+            best = keyTime;
+        }
+    }
+    return best;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelObject_AddActiveKey);
+#ifdef SKIP_ASM
+/**
+ * Starts an object key: fills mpObjectArray[key track] from the key and pushes it on mpActiveObjectList.
+ *
+ * Copies the key's fields (the object's start frame becomes its float current frame), points the entry's custom data
+ * at the bytes after the key's 0x18-byte header when the key is larger, and counts mNumActiveObjects up.
+ *
+ * @param pKey  the key to start
+ * @return the entry
+ */
+tObjectEntry* cScriptPlayerChannelObject::AddActiveKey(tInSeqObjectChannelKey* pKey)
+{
+    tObjectEntry* pNewKey = &mpObjectArray[pKey->track];
+    pNewKey->data.objectID = pKey->objectID;
+    pNewKey->data.blendInFrames = pKey->blendInFrames;
+    pNewKey->data.currObjectFrame = pKey->objectFrameStart;
+    pNewKey->data.playRate = pKey->playRate;
+    pNewKey->data.trackIndex = pKey->track;
+    pNewKey->data.scriptStartFrame = pKey->frameStart;
+    pNewKey->data.scriptEndFrame = pKey->frameEnd;
+    pNewKey->pCustom = 0;
+    if (pKey->keySize > 0x18) {
+        pNewKey->pCustom = &pKey->customDataStart;
+    }
+    pNewKey->pNext = mpActiveObjectList;
+    mpActiveObjectList = pNewKey;
+    mNumActiveObjects++;
+    return pNewKey;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelObject_LoadNextScriptKey);
+#ifdef SKIP_ASM
+/**
+ * Steps mpNextKey to the following key (each key starts with its size), or to 0 after the header's last key.
+ */
+void cScriptPlayerChannelObject::LoadNextScriptKey()
+{
+    int idx = mNextKeyIndex;
+    if (idx == mpHeader->numKeys - 1) {
+        mpNextKey = 0;
+    } else {
+        // ORIGINAL-PTR: keys are variable-length records; the next one starts keySize bytes on
+        tInSeqObjectChannelKey* key = mpNextKey;
+        char* cur = (char*)key;
+        mpNextKey = (tInSeqObjectChannelKey*)(cur + key->keySize);
+        mNextKeyIndex = idx + 1;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_cScriptPlayerEntity);
+#ifdef SKIP_ASM
+/**
+ * Constructs an InSeq script entity player with no script, channels or entity comm interface.
+ *
+ * Zeroes mpData through mpEntityComm (+0x4 to +0x2C); unk_00 and the three setup flags (+0x30 to +0x38) are
+ * left alone.
+ */
+cScriptPlayerEntity::cScriptPlayerEntity()
+{
+    mpData = 0;
+    mpOwner = 0;
+    mpUserData = 0;
+    mpBlockHeader = 0;
+    mpVariationTable = 0;
+    mCurrVariation = 0;
+    mpSystemHeader = 0;
+    mpHeader = 0;
+    mpChannelPlayers = 0;
+    mIsPlaying = 0;
+    mpEntityComm = 0;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", _$_19cScriptPlayerEntity);
+#ifdef SKIP_ASM
+extern "C" void cScriptPlayerEntity_DeInit(cScriptPlayerEntity* self);
+
+/**
+ * Destroys an entity player: runs DeInit().
+ *
+ * A deleted one goes back to the cInSeq heap it came from (the class operator delete, operator_delete1).
+ */
+cScriptPlayerEntity::~cScriptPlayerEntity()
+{
+    DeInit();
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_Init);
+#ifdef SKIP_ASM
+/**
+ * Binds the entity player to its block of script data and selects variation 0.
+ *
+ * Stores @p data as mpData and mpBlockHeader, the owner, the variation table (data + 8) and the first
+ * variation's header (data + table[0]); mpHeader points at that variation's custom header when its headerSize
+ * is above 8, else 0.
+ *
+ * @param data  the entity's script block (a tInSeqScriptEntityBlockHeader first)
+ * @param size  despite the name, the owning cScriptPlayerMain (On Tour pOwner), stored in mpOwner
+ * @return the block's blockSize, so the caller can step to the next entity block
+ */
+int cScriptPlayerEntity::Init(tInSeqScriptEntityBlockHeader* data, int size)
+{
+    mpData = (const char*)data;
+    mpBlockHeader = (tInSeqScriptEntityBlockHeader*)data;
+    mpOwner = (cScriptPlayerMain*)size;
+    mpVariationTable = (unsigned int*)(&data->varOffsetTableStart);
+    mCurrVariation = 0;
+    // ORIGINAL-PTR: the variation offset table holds byte offsets into the entity data
+    tInSeqEntityHeader* rec = (tInSeqEntityHeader*)(((char*)data) + (int)data->varOffsetTableStart);
+    mpSystemHeader = rec;
+    if (rec->headerSize > 8) {
+        mpHeader = (const char*)(&rec->nextSectionStart);
+    } else {
+        mpHeader = 0;
+    }
+    return mpBlockHeader->blockSize;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_DeInit);
+#ifdef SKIP_ASM
+extern "C" void cScriptPlayerEntity_Stop(cScriptPlayerEntity* self);
+
+/**
+ * Unbinds the entity player from its script data, stopping it first.
+ *
+ * Only acts when mpData is set: calls cScriptPlayerEntity_Stop(), then clears the data, owner, user data,
+ * header and variation fields and the three setup flags (mSetupScriptHasKeysLeft,
+ * mSetupScriptInitialEventBits, mWaitingPlayExec).
+ */
+void cScriptPlayerEntity::DeInit()
+{
+    if (mpData != 0) {
+        Stop();
+        mpData = 0;
+        mpOwner = 0;
+        mpUserData = 0;
+        mpBlockHeader = 0;
+        mpVariationTable = 0;
+        mCurrVariation = 0;
+        mpSystemHeader = 0;
+        mpHeader = 0;
+        mSetupScriptHasKeysLeft = 0;
+        mSetupScriptInitialEventBits = 0;
+        mWaitingPlayExec = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_SetEntityVariation);
+#ifdef SKIP_ASM
+/**
+ * Selects which variation of the entity's script is played.
+ *
+ * Stores @p idx in mCurrVariation and points mpSystemHeader at mpData + mpVariationTable[idx]; mpHeader is
+ * the variation's custom header when its headerSize is above 8, else 0. The index is not range-checked.
+ *
+ * @param idx  variation index (On Tour varIndex)
+ */
+void cScriptPlayerEntity::SetEntityVariation(int idx)
+{
+    mCurrVariation = idx;
+    // ORIGINAL-PTR: the variation offset table holds byte offsets into the entity data
+    tInSeqEntityHeader* rec = (tInSeqEntityHeader*)(mpData + mpVariationTable[idx]);
+    mpSystemHeader = rec;
+    if (rec->headerSize > 8) {
+        mpHeader = (const char*)(&rec->nextSectionStart);
+    } else {
+        mpHeader = 0;
+    }
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_SetupPlay);
+#ifdef SKIP_ASM
+extern "C" int cScriptPlayerMain_GetInSeqCommInterface(cScriptPlayerMain* self);
+
+/**
+ * Creates and starts the channel players of one script entity.
+ *
+ * Clears mSetupScriptHasKeysLeft (+0x30) and the event bits (+0x34). For an entity with channels it allocates
+ * mpChannelPlayers (+0x24) from the cInSeq heap (mpOwner->mpManager + 8, cScriptHeap_AllocMem) and, per channel record
+ * (type +0x0, size +0x2), creates a spline (0x28 bytes), object (0x28), block (0x2C) or event (0x28) channel with
+ * cScriptMemOp's operator new (operator_new3), then starts it with the virtual Play, ORing in whether keys
+ * are left and its event bits. Sets mIsPlaying (+0x28), asks the comm interface
+ * (cScriptPlayerMain_GetInSeqCommInterface, slot 6) for the entity's comm object (mpEntityComm, +0x2C) and notifies it
+ * (slot 1), and sets +0x38.
+ *
+ * @return mIsPlaying (1)
+ */
+int cScriptPlayerEntity::SetupPlay()
+{
+    mSetupScriptHasKeysLeft = 0;
+    mSetupScriptInitialEventBits = 0;
+    if (mpSystemHeader->numChannels) {
+        cScriptHeap* heap = &mpOwner->mpManager->mHeap;
+        mpChannelPlayers =
+            (cScriptPlayerChannel**)heap->AllocMem(mpSystemHeader->numChannels * 4);
+        // ORIGINAL-PTR: the channel records follow the variation header (headerSize bytes) and are dataSize bytes long
+        char* channelData = (char*)(mpSystemHeader) + mpSystemHeader->headerSize;
+        for (int i = 0; i < mpSystemHeader->numChannels; i++) {
+            tInSeqEntityChannelHeader* channelHeader = (tInSeqEntityChannelHeader*)channelData;
+            channelData += 4;
+            // &mpChannelPlayers[i] in integer form below: the subscript changes retail's register allocation
+            switch (channelHeader->type) {
+            case kChannelSpline: {
+                cScriptPlayerChannel** slot = (cScriptPlayerChannel**)((i << 2) + (int)mpChannelPlayers);
+                *slot = new (heap) cScriptPlayerChannelSpline;
+                break;
+            }
+            case kChannelObject: {
+                cScriptPlayerChannel** slot = (cScriptPlayerChannel**)((i << 2) + (int)mpChannelPlayers);
+                *slot = new (heap) cScriptPlayerChannelObject;
+                break;
+            }
+            case kChannelBlock: {
+                cScriptPlayerChannel** slot = (cScriptPlayerChannel**)((i << 2) + (int)mpChannelPlayers);
+                *slot = new (heap) cScriptPlayerChannelBlock;
+                break;
+            }
+            case kChannelEvent: {
+                cScriptPlayerChannel** slot = (cScriptPlayerChannel**)((i << 2) + (int)mpChannelPlayers);
+                *slot = new (heap) cScriptPlayerChannelEvent;
+                break;
+            }
+            }
+            int flag = 0;
+            int* pd = &mSetupScriptHasKeysLeft;
+            int keysLeft = 0;
+            cScriptPlayerChannel* channel = mpChannelPlayers[i];
+            if (channel->Play(channelData, this, flag) || mSetupScriptHasKeysLeft)
+                keysLeft = 1;
+            *pd = keysLeft;
+            mSetupScriptInitialEventBits |= flag;
+            channelData += channelHeader->dataSize;
+        }
+    }
+    mIsPlaying = 1;
+    cInSeqComm* comm = mpOwner->GetInSeqCommInterface();
+    if (comm) {
+        mpEntityComm = comm->OnInSeqRequestEntityCommInterface(this, mpSystemHeader->type);
+    }
+    if (mpEntityComm) {
+        cInSeqCommEntity* entityComm = mpEntityComm;
+        entityComm->OnInSeqLock(this, mpSystemHeader->type);
+    }
+    mWaitingPlayExec = 1;
+    return mIsPlaying;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_ExecutePlay);
+#ifdef SKIP_ASM
+/**
+ * Finishes a pending play: reports the setup's initial events to the entity comm interface and clears the
+ * setup state.
+ *
+ * With an entity comm interface (mpEntityComm) it calls OnInSeqKeyEvent (slot 3) when
+ * mSetupScriptInitialEventBits is nonzero, then OnInSeqUpdate (slot 4), with the entity type and frame 0.
+ * Then clears mSetupScriptHasKeysLeft, mSetupScriptInitialEventBits and mWaitingPlayExec.
+ *
+ * @return mSetupScriptHasKeysLeft as it was: nonzero when a channel still has keys to play
+ */
+int cScriptPlayerEntity::ExecutePlay()
+{
+    cInSeqCommEntity* obj = mpEntityComm;
+    int ret = mSetupScriptHasKeysLeft;
+    if (obj != 0) {
+        int eventBits = mSetupScriptInitialEventBits;
+        if (eventBits != 0) {
+            obj->OnInSeqKeyEvent(this, mpSystemHeader->type, 0.0f, eventBits);
+        }
+        mpEntityComm->OnInSeqUpdate(this,
+            mpSystemHeader->type,
+            0.0f, 0.0f, mSetupScriptInitialEventBits);
+    }
+    mSetupScriptHasKeysLeft = 0;
+    mSetupScriptInitialEventBits = 0;
+    mWaitingPlayExec = 0;
+    return ret;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_Stop);
+#ifdef SKIP_ASM
+/**
+ * Stops the entity's playback: releases its comm interface and deletes all of its channel players.
+ *
+ * Does nothing unless mIsPlaying. Calls the comm interface's OnInSeqRelease (slot 2) and clears mpEntityComm;
+ * each channel then gets Stop (slot 2) and is deleted by type: spline channels (no destructor) straight through
+ * cScriptMemOp's operator delete (operator_delete1), the others through their virtual destructor (slot 10, flags 3).
+ * The channel array goes back to the owner's cInSeq heap (cScriptHeap_FreeMem) and mIsPlaying is cleared.
+ */
+void cScriptPlayerEntity::Stop()
+{
+    if (mIsPlaying == 0)
+        return;
+    cInSeqCommEntity* entityComm = mpEntityComm;
+    if (entityComm != 0)
+        entityComm->OnInSeqRelease(this, mpSystemHeader->type);
+    mpEntityComm = 0;
+    if (mpSystemHeader->numChannels != 0)
+    {
+        for (int i = 0; i < mpSystemHeader->numChannels; i++)
+        {
+            mpChannelPlayers[i]->Stop();
+            switch (mpChannelPlayers[i]->GetType())
+            {
+            case kChannelSpline:
+                delete (cScriptPlayerChannelSpline*)mpChannelPlayers[i];
+                break;
+            case kChannelObject:
+                delete (cScriptPlayerChannelObject*)mpChannelPlayers[i];
+                break;
+            case kChannelBlock:
+                delete (cScriptPlayerChannelBlock*)mpChannelPlayers[i];
+                break;
+            case kChannelEvent:
+                delete (cScriptPlayerChannelEvent*)mpChannelPlayers[i];
+                break;
+            }
+        }
+        mpOwner->mpManager->mHeap.FreeMem(mpChannelPlayers);
+        mpChannelPlayers = 0;
+    }
+    mIsPlaying = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_Restart);
+#ifdef SKIP_ASM
+/**
+ * Restarts every channel of a playing entity from the start of its data and reports the initial events.
+ *
+ * Walks the channel records after the variation header (4-byte record header, size at +2): each channel gets
+ * Stop (slot 2), then Play(record + 4, self, &bits) (slot 1), and the event bits are ORed. With an entity
+ * comm interface it then calls OnInSeqKeyEvent (slot 3, only when bits were raised) and OnInSeqUpdate (slot
+ * 4) at frame 0.
+ *
+ * @return nonzero when any channel's Play returned nonzero (still has keys to play); 0 when not playing
+ */
+int cScriptPlayerEntity::Restart()
+{
+    if (mIsPlaying == 0)
+        return 0;
+    tInSeqEntityHeader* hdr = mpSystemHeader;
+    int mask = 0;
+    int i = 0;
+    int changed = 0;
+    // ORIGINAL-PTR: the channel records follow the variation header (headerSize bytes) and are dataSize bytes long
+    char* channelData = (char*)hdr + hdr->headerSize;
+    if (hdr->numChannels != 0)
+    {
+        do
+        {
+            tInSeqEntityChannelHeader* rec = (tInSeqEntityChannelHeader*)channelData;
+            int ch = 0;
+            channelData += 4;
+            mpChannelPlayers[i]->Stop();
+            int channelEvents = 0;
+            if (mpChannelPlayers[i]->Play(channelData, this, channelEvents) != 0 || changed)
+                ch = 1;
+            i++;
+            channelData += rec->dataSize;
+            changed = ch;
+            mask |= channelEvents;
+        } while (i < mpSystemHeader->numChannels);
+    }
+    cInSeqCommEntity* entityComm = mpEntityComm;
+    if (entityComm == 0)
+        return changed;
+    if (mask)
+        entityComm->OnInSeqKeyEvent(this, mpSystemHeader->type, 0.0f, mask);
+    mpEntityComm->OnInSeqUpdate(this, mpSystemHeader->type, 0.0f, 0.0f, mask);
+    return changed;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_Update);
+#ifdef SKIP_ASM
+extern "C" int cScriptPlayerEntity_DoFrameUpdate(cScriptPlayerEntity* self, float t, float dt);
+
+/**
+ * Advances one script entity's channels to a new frame.
+ *
+ * Returns 1 at once when the entity is not playing (mIsPlaying). Without @p jump, a single
+ * cScriptPlayerEntity_DoFrameUpdate(@p time, @p speed). With @p jump it walks from @p prev to @p time in steps that
+ * stop at every channel key in between (each channel's next key time, vtable slot 6) and updates at each, stopping
+ * early when an update returns 0.
+ *
+ * @param prev   the previous frame number
+ * @param time   the new frame number
+ * @param speed  the frame delta
+ * @param jump   nonzero to visit every key between @p prev and @p time
+ * @return the last cScriptPlayerEntity_DoFrameUpdate result (1 when not playing)
+ */
+int cScriptPlayerEntity::Update(float prev, float time, float speed, int jump)
+{
+    cScriptPlayerEntity* self = this;
+    if (self->mIsPlaying == 0) {
+        return 1;
+    }
+    if (jump) {
+        for (;;) {
+            float next = time;
+            for (int i = 0; i < (self->mpSystemHeader)->numChannels; i++) {
+                float channelNextTime = (float)self->mpChannelPlayers[i]->GetNextKeyFrame();
+                if (channelNextTime >= 0.0f && channelNextTime < next) {
+                    next = channelNextTime;
+                }
+            }
+            if (next == time) {
+                return self->DoFrameUpdate(time, time - prev);
+            }
+            float delta = next - prev;
+            prev = next;
+            if (!self->DoFrameUpdate(prev, delta)) {
+                return 0;
+            }
+        }
+    }
+    return self->DoFrameUpdate(time, speed);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_SetUserData);
+#ifdef SKIP_ASM
+/**
+ * Replaces the entity's mpUserData with @p userData and returns the previous value.
+ *
+ * @param pUserData  the new user data
+ * @return the old mpUserData
+ */
+void* cScriptPlayerEntity::SetUserData(void* pUserData)
+{
+    void* old = mpUserData;
+    mpUserData = pUserData;
+    return old;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_SetEntityComm);
+#ifdef SKIP_ASM
+/**
+ * Replaces the entity's comm interface, releasing the old one and locking the new one.
+ *
+ * Calls OnInSeqRelease (slot 2) on the old interface and OnInSeqLock (slot 1) on the new one, each with the
+ * entity and its type (mpSystemHeader->type).
+ *
+ * @param pEntityComm  the new entity comm interface (On Tour cInSeqCommEntity*), or 0 for none
+ * @return the previous interface
+ */
+cInSeqCommEntity* cScriptPlayerEntity::SetEntityComm(cInSeqCommEntity* pEntityComm)
+{
+    cInSeqCommEntity* old = mpEntityComm;
+    if (old != 0) {
+        old->OnInSeqRelease(this, mpSystemHeader->type);
+    }
+    mpEntityComm = pEntityComm;
+    if (pEntityComm != 0) {
+        pEntityComm->OnInSeqLock(this, mpSystemHeader->type);
+    }
+    return old;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_GetChannel__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Returns one of the entity's channel players.
+ *
+ * Reads mpChannelPlayers[@p channelIndex] (+0x24, the table cScriptPlayerEntity_SetupPlay fills); no bounds check.
+ *
+ * @param channelIndex  the channel index
+ * @return the channel player
+ */
+cScriptPlayerChannel* cScriptPlayerEntity::GetChannel(int channelIndex)
+{
+    return mpChannelPlayers[channelIndex];
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_GetHeader);
+#ifdef SKIP_ASM
+/**
+ * Returns the custom header of variation @p i of the entity's script, or 0 when the variation has none.
+ *
+ * The variation's tInSeqEntityHeader is at mpData + mpVariationTable[@p i]; when its headerSize is above 8 the custom
+ * header starts at +0x8 (nextSectionStart). The script engine's per-type getters (GetSSXCameraManualHeader1 and the like) use it.
+ *
+ * @param i  the variation index
+ * @return the custom header, or 0
+ */
+void* cScriptPlayerEntity::GetHeader(int i)
+{
+    int* table = (int*)mpVariationTable;
+    const char* entityData = mpData + table[i];  // the table holds byte offsets into the entity data
+    tInSeqEntityHeader* entityHeader = (tInSeqEntityHeader*)entityData;
+    if (entityHeader->headerSize > 8) {
+        return &entityHeader->nextSectionStart;
+    }
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_GetHeader1);
+#ifdef SKIP_ASM
+/**
+ * Returns the custom header of variation @p idx of an entity's script data block, or 0 when it has none.
+ *
+ * The variation header is at @p base + the variation offset table entry (@p base + 8 + 4 * @p idx); with a headerSize
+ * above 8 the custom header starts at its +0x8. The script engine passes the block cScriptPlayerMain_GetEntityScriptData found.
+ *
+ * @param base  the entity's script data block (tInSeqScriptEntityBlockHeader)
+ * @param idx  the variation index
+ * @return the custom header, or 0
+ */
+extern "C" void* cScriptPlayerEntity_GetHeader1(char* base, int idx)
+{
+    tInSeqScriptEntityBlockHeader* block = (tInSeqScriptEntityBlockHeader*)base;
+    unsigned int* table = &block->varOffsetTableStart;
+    char* entityData = base + (int)table[idx];  // a byte offset into the block
+    tInSeqEntityHeader* entityHeader = (tInSeqEntityHeader*)entityData;
+    if (entityHeader->headerSize > 8)
+        return &entityHeader->nextSectionStart;
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_GetScriptLength__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the frame count of the entity's current variation (mpSystemHeader->numFrames).
+ *
+ * cScriptPlayerMain_GetScriptLength takes the maximum over all entities.
+ *
+ * @return the length in frames
+ */
+int cScriptPlayerEntity::GetScriptLength()
+{
+    return mpSystemHeader->numFrames;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_getVariationLength);
+#ifdef SKIP_ASM
+/**
+ * Returns the frame count of the entity's current variation, looked up through the variation table.
+ *
+ * Reads numFrames from the header at mpData + mpVariationTable[mCurrVariation]; the same value cScriptPlayerEntity_GetScriptLength reads
+ * through mpSystemHeader once a variation is set. No retail caller was found.
+ *
+ * @return the length in frames
+ */
+int cScriptPlayerEntity::getVariationLength()
+{
+    const char* base = mpData;
+    int* tab = (int*)mpVariationTable;
+    int i = mCurrVariation;
+    const char* entityData = base + tab[i];  // the table holds byte offsets into the entity data
+    return ((tInSeqEntityHeader*)entityData)->numFrames;
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_GetCurrVariation);
+#ifdef SKIP_ASM
+/**
+ * Returns the entity's current variation index (mCurrVariation).
+ *
+ * @return mCurrVariation
+ */
+int cScriptPlayerEntity::GetCurrVariation()
+{
+    return (mCurrVariation);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_GetNumVariations__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns how many variations the entity's script block has (mpBlockHeader->numVariations).
+ *
+ * cSSXScriptEngine_OnStartScript uses it to pick a variation.
+ *
+ * @return the variation count
+ */
+int cScriptPlayerEntity::GetNumVariations()
+{
+    return (int)mpBlockHeader->numVariations;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_GetNumVariations1);
+#ifdef SKIP_ASM
+/**
+ * Returns the variation count (+0x4) of an entity script data block (tInSeqScriptEntityBlockHeader).
+ *
+ * @param blockHeader  the entity's script data block
+ * @return its numVariations
+ */
+int cScriptPlayerEntity::GetNumVariations1_impl(tInSeqScriptEntityBlockHeader* blockHeader) {
+    return blockHeader->numVariations;
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_GetProjectID);
+#ifdef SKIP_ASM
+/**
+ * Returns the project id of the script this entity belongs to (mpOwner's mpSystemHeader, word +0x4).
+ *
+ * @return the script's projectID
+ */
+int cScriptPlayerEntity::GetProjectID()
+{
+    return ((int)mpOwner->mpSystemHeader->projectID);
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_GetDataSize);
+#ifdef SKIP_ASM
+/**
+ * Returns the size in bytes of the entity's script data block (mpBlockHeader->blockSize).
+ *
+ * @return the block size
+ */
+int cScriptPlayerEntity::GetDataSize()
+{
+    return *((int*)mpBlockHeader);
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_GetDataSize1);
+#ifdef SKIP_ASM
+/**
+ * Returns the size (blockSize, word +0x0) of an entity script data block.
+ *
+ * cScriptPlayerMain_GetEntityScriptData steps over entity blocks with it.
+ *
+ * @param blockHeader  the entity's script data block
+ * @return its blockSize
+ */
+extern "C" int cScriptPlayerEntity_GetDataSize1(int *blockHeader) {
+    return *blockHeader;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_GetType__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the type of the entity's current variation (mpSystemHeader->type).
+ *
+ * The script engines (cSSXScriptEngine_OnStartScript, cScriptEntityCamera_OnInSeqLock) and cScriptCameraController_addCamera switch on it
+ * to tell entity kinds apart (5 in OnStartScript; manual, target, subject and algorithmic cameras).
+ *
+ * @return the entity type
+ */
+unsigned char cScriptPlayerEntity::GetType()
+{
+    return mpSystemHeader->type;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_GetType1);
+#ifdef SKIP_ASM
+/**
+ * Returns the entity type of an entity script data block: the type byte of the variation header its first table entry
+ * (+0x8) points to.
+ *
+ * No retail caller was found.
+ *
+ * @param blockHeader  the entity's script data block
+ * @return the type byte
+ */
+extern "C" unsigned char cScriptPlayerEntity_GetType1(tInSeqScriptEntityBlockHeader* blockHeader) {
+    char* block = (char*)blockHeader;
+    char* entityData = block + (int)blockHeader->varOffsetTableStart;  // a byte offset into the block
+    return ((tInSeqEntityHeader*)entityData)->type;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerEntity_DoFrameUpdate);
+#ifdef SKIP_ASM
+/**
+ * Advances every channel of the entity to a frame and passes the resulting events to the entity comm
+ * interface.
+ *
+ * Calls each channel's Update (slot 3) with @p currFrameNum and @p dt, ORing the results and the event bits
+ * they raise. With an entity comm interface it then calls OnInSeqKeyEvent (slot 3, only when bits were
+ * raised) and OnInSeqUpdate (slot 4) with the frame, the step and the entity type.
+ *
+ * @param currFrameNum  script frame to update to
+ * @param dt            frame step since the last update (On Tour frameDelta)
+ * @return nonzero while any channel is still playing (its Update returned true)
+ */
+int cScriptPlayerEntity::DoFrameUpdate(float currFrameNum, float dt)
+{
+    cScriptPlayerEntity* self = this;
+    int flags = 0;
+    bool any = false;
+    for (int i = 0; i < (self->mpSystemHeader)->numChannels; i++) {
+        int out = 0;
+        any = self->mpChannelPlayers[i]->Update(currFrameNum, dt, out) | any;
+        flags |= out;
+    }
+    cInSeqCommEntity* entityComm = self->mpEntityComm;
+    if (entityComm != 0) {
+        if (flags != 0) {
+            entityComm->OnInSeqKeyEvent(self, self->mpSystemHeader->type, currFrameNum, flags);
+        }
+        self->mpEntityComm->OnInSeqUpdate(self, self->mpSystemHeader->type, currFrameNum, dt, flags);
+    }
+    return any;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_cScriptPlayerMain);
+#ifdef SKIP_ASM
+/**
+ * Constructs a stopped InSeq script player with no script loaded.
+ *
+ * mID, mScriptLength and mJumpFrame start at -1 and mPlaySpeed at 1.0; every other field (data, manager,
+ * entity players, play state, frame, pause count, update flags, preview interface) is 0.
+ */
+cScriptPlayerMain::cScriptPlayerMain()
+{
+    mID = -1;
+    mpData = 0;
+    mpManager = 0;
+    mpUserData = 0;
+    mpSystemHeader = 0;
+    mpDataHeader = 0;
+    mpEntityPlayers = 0;
+    mLoopScript = 0;
+    mPlayState = 0;
+    mPlaySpeed = 1.0f;
+    mCurrFrame = 0.0f;
+    mNumPaused = 0;
+    mScriptLength = -1;
+    mJumpFrame = -1;
+    mNumSteps = 0;
+    mEntityUpdateInProgress = 0;
+    mDoStopInEntityUpdate = 0;
+    mpPreviewCommInterface = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", _$_17cScriptPlayerMain);
+#ifdef SKIP_ASM
+/**
+ * Destroys a script player: shuts it down with cScriptPlayerMain_DeInit and frees the object when asked.
+ */
+cScriptPlayerMain::~cScriptPlayerMain()
+{
+    this->DeInit();
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_Init);
+#ifdef SKIP_ASM
+// PORT: array new[] with a heap argument; same symbol as the unit's operator_new_array(void*). The heap is typed:
+// clang takes operator new[](size_t, void*) for the reserved placement form and never calls it, so the host would
+// build the array over the heap object itself.
+
+
+
+
+// PORT: cScriptPlayerEntity_Init's third argument receives the owning stream pointer as an int.
+// PORT: the unit declares cScriptPlayerMain_Init as returning void*; it returns the header word.
+/**
+ * Binds a script player to its script data and creates one entity player per script entity.
+ *
+ * Stores @p playerId in mID, @p owner in mpManager and @p data in mpData and mpSystemHeader; mJumpFrame = -1, mNumSteps = 0,
+ * mLoopScript = 0; mpDataHeader = @p data + 0xC when the header is at least 0xD bytes. With entities it allocates
+ * numEntities 0x3C-byte cScriptPlayerEntity objects from the manager's heap (owner + 8, cScriptMemOp's operator new[]
+ * operator_new_array), constructs them, and calls cScriptPlayerEntity_Init on each with the data that follows the header,
+ * each consuming its block. cInSeq_ReadyPlayer calls it.
+ *
+ * @param data   the script data (On Tour pScriptData)
+ * @param owner  the owning cInSeq manager (On Tour pManager)
+ * @param playerId     the player id
+ * @return the script header's size word (+0x8)
+ */
+int cScriptPlayerMain::Init(tInSeqScriptHeader* data, char* owner, int playerId)
+{
+    mID = playerId;
+    *(char**)&mpManager = owner;
+    *(tInSeqScriptHeader**)&mpData = data;
+    mpSystemHeader = data;
+    mJumpFrame = -1;
+    mNumSteps = 0;
+    mLoopScript = 0;
+    if (data->headerSize >= 13) {
+        mpDataHeader = (char*)&data->nextSectionStart;
+    }
+    // ORIGINAL-PTR: the entity blocks follow the script header (headerSize bytes); each is blockSize bytes long
+    char* entityData = (char*)data + mpSystemHeader->headerSize;
+    if (mpSystemHeader->numEntities != 0) {
+        cScriptPlayerEntity** slot = &mpEntityPlayers;
+        *slot = new (&((cInSeq*)owner)->mHeap) cScriptPlayerEntity[mpSystemHeader->numEntities];
+        for (int i = 0; i < mpSystemHeader->numEntities; i++) {
+            entityData += mpEntityPlayers[i].Init((tInSeqScriptEntityBlockHeader*)entityData, (int)this);
+        }
+    }
+    return ((int)(mpSystemHeader)->size);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_DeInit);
+#ifdef SKIP_ASM
+/**
+ * Shuts a script player down: stops it, frees its entities and resets every field.
+ *
+ * Does nothing when no script is loaded (mpData null). Otherwise calls cScriptPlayerMain_Stop,
+ * cScriptPlayerEntity_DeInit on each of the numEntities entities, deletes the entity array (delete[]: each entity's
+ * destructor back to front, count from the 16-byte array cookie, then operator_delete_array). Then clears mID (-1),
+ * mpData, mpManager, mpUserData, the header pointers, mLoopScript, mPlayState, mCurrFrame, mNumPaused and mNumSteps,
+ * and sets mScriptLength and mJumpFrame to -1 and mPlaySpeed to 1.0. cInSeq_RecyclePlayer and the destructor
+ * cScriptPlayerMain::~cScriptPlayerMain call it.
+ *
+ */
+void cScriptPlayerMain::DeInit()
+{
+    cScriptPlayerMain* self = this;
+    if (((void*)self->mpData) == 0) {
+        return;
+    }
+    self->Stop();
+    for (int i = 0; i < (self->mpSystemHeader)->numEntities; i++) {
+        ((self->mpEntityPlayers)[i]).DeInit();
+    }
+    delete[] self->mpEntityPlayers;
+    self->mNumSteps = 0;
+    self->mID = -1;
+    self->mpData = 0;
+    self->mpManager = 0;
+    self->mpUserData = 0;
+    self->mpSystemHeader = 0;
+    self->mpDataHeader = 0;
+    self->mpEntityPlayers = 0;
+    self->mLoopScript = 0;
+    self->mPlayState = 0;
+    self->mCurrFrame = 0.0f;
+    self->mNumPaused = 0;
+    self->mScriptLength = -1;
+    self->mPlaySpeed = 1.0f;
+    self->mJumpFrame = -1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_SetPlaySpeed__FPvf);
+#ifdef SKIP_ASM
+/**
+ * Sets the script player's playback speed (mPlaySpeed).
+ *
+ * The BX script engine sets it from a play request's rate (cBXScriptEngine_SetScriptPlayRate, cBXScriptEngine_UpdatePendingRequestState).
+ *
+ * @param val  the new speed (1.0 = normal)
+ */
+void cScriptPlayerMain::SetPlaySpeed(float val)
+{
+    mPlaySpeed = val;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_Play__FPv);
+#ifdef SKIP_ASM
+/**
+ * Starts the script player with its current loop setting: calls cScriptPlayerMain_Play1 with mLoopScript.
+ *
+ * cScriptPlayerMain_UpdateFrame calls it to restart a looping script.
+ */
+void cScriptPlayerMain::Play()
+{
+    Play1(mLoopScript);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_Play1);
+#ifdef SKIP_ASM
+// the unit declares this as returning void*; the body returns nothing,
+// so bind a void body to the symbol
+
+/**
+ * Starts the script player: a stopped player becomes PlayPending (mPlayState 1) with mLoopScript set to @p loopScript.
+ *
+ * If the player is not stopped and an entity update is in progress (mEntityUpdateInProgress), a stop requested during
+ * it (mDoStopInEntityUpdate) is cancelled instead; otherwise a running player is left alone. cInSeq_Play,
+ * cInSeq_Preview and cScriptPlayerMain_Play call it.
+ *
+ * @param loopScript  non-zero to loop the script
+ */
+void cScriptPlayerMain::Play1(int loopScript)
+{
+    if (mPlayState != 0) {
+        if (mEntityUpdateInProgress != 0) {
+            mDoStopInEntityUpdate = 0;
+        }
+    } else {
+        mLoopScript = loopScript;
+        mPlayState = 1;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_SetLoop);
+#ifdef SKIP_ASM
+/**
+ * Sets whether the script player loops (mLoopScript).
+ *
+ * @param loopScript  non-zero to loop
+ */
+void cScriptPlayerMain::SetLoop(int loopScript)
+{
+    mLoopScript = loopScript;
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_Preview);
+#ifdef SKIP_ASM
+/**
+ * Runs the whole script at once through a preview comm interface, then restores the player's speed and loop
+ * setting.
+ *
+ * Sets mpPreviewCommInterface, starts playback without looping (cScriptPlayerMain_Play1, which only starts a stopped
+ * player) and calls the frame update cScriptPlayerMain_UpdateFrame at speed 1.0 until the play state is back to stopped; then
+ * restores mPlaySpeed and mLoopScript and clears the preview interface.
+ *
+ * @param pPreviewCommInterface  the comm interface to preview through ([O])
+ */
+void cScriptPlayerMain::Preview(cInSeqComm* pPreviewCommInterface)
+{
+    float savedScale = mPlaySpeed;
+    mpPreviewCommInterface = pPreviewCommInterface;
+    mPlaySpeed = 1.0f;
+    int savedIdx = mLoopScript;
+    Play1(0);
+    while (mPlayState != 0) {
+        mPlaySpeed = 1.0f;
+        UpdateFrame();
+    }
+    mPlaySpeed = savedScale;
+    mLoopScript = savedIdx;
+    mpPreviewCommInterface = 0;
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_GoToFrame);
+#ifdef SKIP_ASM
+/**
+ * Asks the script player to jump to frame @p frameNum on its next update (mJumpFrame) and clears mNumSteps.
+ *
+ * @param frameNum  the frame to jump to
+ */
+void cScriptPlayerMain::GoToFrame(int frameNum)
+{
+    mJumpFrame = frameNum;
+    mNumSteps = 0;
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_StepNextFrame);
+#ifdef SKIP_ASM
+/**
+ * Asks the script player to advance one more frame step (increments mNumSteps).
+ *
+ */
+void cScriptPlayerMain::StepNextFrame()
+{
+    mNumSteps = (int) (mNumSteps + 1);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_Stop);
+#ifdef SKIP_ASM
+/**
+ * Stops the script: stops every entity and resets the play state, frame and cached length.
+ *
+ * Does nothing when already stopped. During an entity update (mEntityUpdateInProgress) it only sets
+ * mDoStopInEntityUpdate, so the update stops afterwards. Otherwise it stops each entity
+ * (cScriptPlayerEntity_Stop), zeroes mPlayState, mCurrFrame, mNumPaused and mNumSteps, sets mScriptLength and
+ * mJumpFrame to -1 and calls the comm interface's slot 4 (OnInSeqStop by On Tour's order).
+ */
+void cScriptPlayerMain::Stop()
+{
+    if (mPlayState == 0) return;
+    if (mEntityUpdateInProgress != 0) {
+        mDoStopInEntityUpdate = 1;
+        return;
+    }
+    for (int i = 0; i < mpSystemHeader->numEntities; i++) {
+        mpEntityPlayers[i].Stop();
+    }
+    mPlayState = 0;
+    mCurrFrame = 0.0f;
+    mNumPaused = 0;
+    mNumSteps = 0;
+    mScriptLength = -1;
+    mJumpFrame = -1;
+    cInSeqComm* inSeqComm = GetInSeqCommInterface();
+    if (inSeqComm != 0) {
+        inSeqComm->OnInSeqStop(this);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_Pause);
+#ifdef SKIP_ASM
+/**
+ * Pauses a playing script by raising its pause count (mNumPaused).
+ *
+ * Pauses nest: each needs a matching cScriptPlayerMain_Resume(). Nothing happens while stopped.
+ */
+void cScriptPlayerMain::Pause()
+{
+    if (mPlayState != 0) {
+        mNumPaused += 1;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_Resume);
+#ifdef SKIP_ASM
+/**
+ * Undoes one pause of a playing script: lowers mNumPaused, not below 0.
+ *
+ * Nothing happens while stopped.
+ */
+void cScriptPlayerMain::Resume()
+{
+    if (mPlayState != 0) {
+        int numPaused = mNumPaused - 1;
+        mNumPaused = numPaused;
+        if (numPaused < 0) {
+            mNumPaused = 0;
+        }
+    }
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_UpdateFrame);
+#ifdef SKIP_ASM
+extern "C" int cScriptPlayerMain_GetScriptLength(cScriptPlayerMain* self);
+extern "C" void cScriptPlayerMain_DoUpdateFrame(void* self);
+
+
+/**
+ * Advances a script player by one frame, honouring a pending jump or single-step request.
+ *
+ * A pending mJumpFrame (wrapped by the script length when looping) is played up to with mNumPaused cleared: back to the
+ * start (Stop, Play, update) when the target is earlier, then a partial step to the next whole frame and whole-frame
+ * updates until mCurrFrame reaches it. A pending mNumSteps runs that many updates and then pauses
+ * (cScriptPlayerMain_Pause) unless already paused. Otherwise it runs one cScriptPlayerMain_DoUpdateFrame.
+ * cInSeq_UpdateFrame calls it for each player.
+ *
+ */
+void cScriptPlayerMain::UpdateFrame()
+{
+    cScriptPlayerMain* self = this;
+    int need = 1;
+    if (self->mJumpFrame >= 0)
+    {
+        int target = self->mJumpFrame;
+        self->mJumpFrame = -1;
+        int len = self->GetScriptLength();
+        int saved = self->mNumPaused;
+        self->mNumPaused = 0;
+        if (self->mLoopScript != 0)
+            target = target % len;
+        float ft = (float)target;
+        if (self->mPlayState == keScriptPlayState_PlayPending)
+            self->DoUpdateFrame();
+        if (ft != self->mCurrFrame)
+        {
+            if (ft < self->mCurrFrame)
+            {
+                self->Stop();
+                self->Play();
+                self->DoUpdateFrame();
+            }
+            float one = 1.0f;
+            float pos = self->mCurrFrame;
+            float frac = (float)((int)pos + 1) - pos;
+            float speed = self->mPlaySpeed;
+            if (frac < one)
+            {
+                self->mPlaySpeed = frac;
+                self->DoUpdateFrame();
+            }
+            self->mPlaySpeed = one;
+            while (self->mPlayState != 0 && self->mCurrFrame < ft)
+                self->DoUpdateFrame();
+            self->mPlaySpeed = speed;
+        }
+        if (self->mPlayState != 0)
+            self->mNumPaused = saved;
+        need = 0;
+    }
+    if (self->mNumSteps != 0)
+    {
+        int steps = self->mNumSteps;
+        int saved2 = self->mNumPaused;
+        self->mNumSteps = 0;
+        self->mNumPaused = 0;
+        if (self->mPlayState != 0)
+        {
+            do
+            {
+                self->DoUpdateFrame();
+                steps--;
+                if (self->mPlayState == 0)
+                    goto skip;
+            } while (steps != 0);
+            self->mNumPaused = saved2;
+        }
+    skip:
+        if (self->mNumPaused <= 0)
+            self->Pause();
+        need = 0;
+    }
+    if (need)
+        self->DoUpdateFrame();
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_SetUserData__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Replaces the script player's mpUserData with @p userData and returns the previous value.
+ *
+ * The BX script engine stores its play request there (cBXScriptEngine_RequestAnimationScript, cBXScriptEngine_UpdatePendingRequestState, cBXScriptEngine_OnInSeqRemoteScriptPlayerReady) and clears it
+ * (cBXScriptEngine_ReleaseRequest).
+ *
+ * @param pUserData  the new user data
+ * @return the old mpUserData
+ */
+void* cScriptPlayerMain::SetUserData(void* pUserData)
+{
+    void* old = mpUserData;
+    mpUserData = pUserData;
+    return old;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_GetEntity);
+#ifdef SKIP_ASM
+/**
+ * Returns one of the script's entity players: mpEntityPlayers + index * 0x3C.
+ *
+ * @param entityIndex  entity index (On Tour entityIndex)
+ * @return the entity player at that index (not range-checked)
+ */
+void* cScriptPlayerMain::GetEntity(int entityIndex)
+{
+    return (char*)&mpEntityPlayers[entityIndex];
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_GetHeader);
+#ifdef SKIP_ASM
+/**
+ * Returns the data header of InSeq script data (+0xC, nextSectionStart) when its headerSize (+0x2) is at least 13, else
+ * 0.
+ *
+ * GetSSXScriptHeader1 uses it.
+ *
+ * @param scriptHeader  the script data (its tInSeqScriptHeader)
+ * @return the data header, or 0
+ */
+void* cScriptPlayerMain::GetHeader(tInSeqScriptHeader* scriptHeader)
+{
+    if (scriptHeader->headerSize >= 13) {
+        return &scriptHeader->nextSectionStart;
+    }
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_GetProjectID);
+#ifdef SKIP_ASM
+/**
+ * Returns the projectID (+0x4) of InSeq script data (tInSeqScriptHeader).
+ *
+ * @param scriptHeader  the script data
+ * @return its projectID
+ */
+int cScriptPlayerMain::GetProjectID_impl(tInSeqScriptHeader* scriptHeader) {
+    return scriptHeader->projectID;
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_GetDataSize);
+#ifdef SKIP_ASM
+/**
+ * Returns the size (+0x8) of InSeq script data (tInSeqScriptHeader).
+ *
+ * @param scriptHeader  the script data
+ * @return its size in bytes
+ */
+int cScriptPlayerMain::GetDataSize_impl(tInSeqScriptHeader* scriptHeader) {
+    return scriptHeader->size;
+}
+#endif
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_GetNumEntities);
+#ifdef SKIP_ASM
+/**
+ * Returns the entity count (numEntities, byte +0x1) of InSeq script data (tInSeqScriptHeader).
+ *
+ * @param scriptHeader  the script data
+ * @return its numEntities
+ */
+unsigned char cScriptPlayerMain::GetNumEntities_impl(tInSeqScriptHeader* scriptHeader) {
+    return scriptHeader->numEntities;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_GetScriptLength);
+#ifdef SKIP_ASM
+/**
+ * Returns the script's length in frames: the longest numFrames among its entities' current variations.
+ *
+ * Uses mScriptLength when it is not negative; otherwise computes the maximum with cScriptPlayerEntity_GetScriptLength over the
+ * entities and caches it only while the script is playing.
+ *
+ * @return the length in frames
+ */
+int cScriptPlayerMain::GetScriptLength()
+{
+    int scriptLength = mScriptLength;
+    if (scriptLength < 0) {
+        int best = 0;
+        int i;
+        for (i = 0; i < mpSystemHeader->numEntities; i++) {
+            int entityLength = mpEntityPlayers[i].GetScriptLength();
+            if (best < entityLength) {
+                best = entityLength;
+            }
+        }
+        if (mPlayState != 0) {
+            mScriptLength = best;
+        }
+        scriptLength = best;
+    }
+    return scriptLength;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_GetNumUpdatesToEndLeft);
+#ifdef SKIP_ASM
+/**
+ * Returns how many more updates the script needs to reach its end at the current play speed.
+ *
+ * Computes (cScriptPlayerMain_GetScriptLength() - mCurrFrame) / mPlaySpeed and rounds it up.
+ *
+ * @return the number of updates left, rounded up
+ */
+int cScriptPlayerMain::GetNumUpdatesToEndLeft()
+{
+    float x = ((float)GetScriptLength() - mCurrFrame) / mPlaySpeed;
+    float ceilVal = TruncF(x);
+    if (ceilVal < x) {
+        ceilVal += 1.0f;
+    }
+    return (int)ceilVal;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_GetInSeqCommInterface);
+#ifdef SKIP_ASM
+/**
+ * Returns the comm interface the script reports to: the preview interface when set, else the manager's.
+ *
+ * The manager's interface is the first word of the cInSeq (mpManager + 0x0).
+ *
+ * @return the cInSeqComm interface, as an int
+ */
+cInSeqComm* cScriptPlayerMain::GetInSeqCommInterface()
+{
+    cInSeqComm* previewComm = mpPreviewCommInterface;
+    if (previewComm != 0) {
+        return previewComm;
+    }
+    return mpManager->mpCommInterface;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_GetEntityScriptData);
+#ifdef SKIP_ASM
+// LANDING: unit declares `extern "C" int cScriptPlayerMain_GetEntityScriptData();` at line ~1887 (cInSeq_GetScriptDataNumEntityVariations caller); alias used here.
+
+/**
+ * Returns the script data block of entity @p count of InSeq script data @p scriptData.
+ *
+ * Starts after the script header (@p scriptData + headerSize) and steps over @p count entity blocks by their blockSize
+ * (cScriptPlayerEntity_GetDataSize1). The script engine looks entity headers up in the block (cScriptPlayerEntity_GetHeader1).
+ *
+ * @param scriptData  the script data (it starts with its tInSeqScriptHeader)
+ * @param count  the entity index
+ * @return the entity's script data block
+ */
+extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int count)
+{
+    tInSeqScriptHeader* header = (tInSeqScriptHeader*)scriptData;
+    char* block = scriptData + header->headerSize;
+    while (count != 0) {
+        count--;
+        block += cScriptPlayerEntity_GetDataSize1((int*)block);
+    }
+    return block;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_DoUpdateFrame);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+// Advances playback by one step: plays tracks up to the new time, handles looping and stop/finish events.
+// Like cScriptPlayerMain_DoUpdate, it collects the tracks' "changed" results; this build never reads them.
+
+
+
+/**
+ * Runs one playback step of a script player: starts the entities on the first step, then advances them, handling the
+ * end of the script.
+ *
+ * Skipped while stopped or paused (mNumPaused > 0). State 1 becomes 2 and the comm interface hears about it (slot 1).
+ * In states 3/4 it advances by mPlaySpeed through cScriptPlayerMain_DoUpdate, clamped to the script length; otherwise
+ * it sets up and executes every entity (cScriptPlayerEntity_SetupPlay, _ExecutePlay), enters state 3 and notifies the
+ * interface (slot 2). A pending stop request (mDoStopInEntityUpdate, +0x40) or state 4 stops the player. At the end of
+ * the script a looping player restarts its entities (cScriptPlayerEntity_Restart) and replays the overshoot; otherwise
+ * the comm interface (slot 5) is consulted before stopping.
+ */
+void cScriptPlayerMain::DoUpdateFrame()
+{
+    if (mPlayState == 0 || mNumPaused > 0) {
+        return;
+    }
+    cInSeqComm* comm = GetInSeqCommInterface();
+    if (mPlayState == keScriptPlayState_PlayPending) {
+        mPlayState = keScriptPlayState_PlayExecuting;
+        if (comm != 0) {
+            comm->OnInSeqPlay(this);
+        }
+    }
+    if (mNumPaused > 0 || mPlayState == 0) {
+        return;
+    }
+    int changed = 0;
+    float scriptLength = (float)GetScriptLength();
+    int hit = 0;
+    float rem = 0.0f;
+    if (mPlayState == keScriptPlayState_PlayEnding && scriptLength <= mCurrFrame) {
+        Stop();
+        return;
+    }
+    if ((unsigned)(mPlayState - 3) < 2) {
+        float step = mPlaySpeed;
+        float currFrame = mCurrFrame;
+        float fullStep = step;
+        float lim = currFrame + step;
+        if (mPlayState == keScriptPlayState_PlayEnding) {
+            lim = scriptLength;
+        }
+        if (scriptLength <= lim) {
+            step = lim - currFrame;
+            hit = 1;
+            lim = scriptLength;
+            rem = fullStep - step;
+        }
+        mEntityUpdateInProgress = 1;
+        changed = DoUpdate(lim, currFrame, step);
+        mEntityUpdateInProgress = 0;
+    } else {
+        if (scriptLength == 0.0f) {
+            hit = 1;
+        }
+        mEntityUpdateInProgress = 1;
+        for (int i = 0; i < mpSystemHeader->numEntities; i++) {
+            mpEntityPlayers[i].SetupPlay();
+        }
+        for (int i = 0; i < mpSystemHeader->numEntities; i++) {
+            int anyChanged = 0;
+            if (mpEntityPlayers[i].ExecutePlay() != 0 || changed != 0) {
+                anyChanged = 1;
+            }
+            changed = anyChanged;
+        }
+        mEntityUpdateInProgress = 0;
+        mPlayState = 3;
+        if (comm != 0) {
+            comm->OnInSeqUpdate(this, 0.0f, 0.0f);
+        }
+    }
+    if (mDoStopInEntityUpdate != 0 || mPlayState == keScriptPlayState_PlayEnding) {
+        Stop();
+        return;
+    }
+    if (hit != 0 && mLoopScript != 0) {
+        int changed2 = 0;
+        for (int i = 0; i < mpSystemHeader->numEntities; i++) {
+            int anyChanged = 0;
+            if (mpEntityPlayers[i].Restart() != 0 || changed2 != 0) {
+                anyChanged = 1;
+            }
+            changed2 = anyChanged;
+        }
+        mCurrFrame = 0.0f;
+        while (scriptLength < rem) {
+            rem -= scriptLength;
+        }
+        if (rem != 0.0f) {
+            mEntityUpdateInProgress = 1;
+            changed2 = DoUpdate(mCurrFrame + rem, mCurrFrame, rem);
+            mEntityUpdateInProgress = 0;
+        }
+        if (mDoStopInEntityUpdate != 0) {
+            Stop();
+        }
+    } else {
+        if (scriptLength <= mCurrFrame + mPlaySpeed) {
+            int keepPlaying = mLoopScript;
+            if (keepPlaying != 0) {
+                if (comm != 0) {
+                    keepPlaying = comm->OnInSeqLoop(this);
+                }
+                if (mPlayState == 0 || keepPlaying != 0) {
+                    return;
+                }
+            }
+            mPlayState = 4;
+            if (comm != 0) {
+                comm->OnInSeqPlayStopping(this);
+            }
+        }
+    }
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerMain_DoUpdate);
+#ifdef SKIP_ASM
+/**
+ * Updates every entity of a script player to a new frame.
+ *
+ * Stores @p time in mCurrFrame and treats the step as a jump when @p speed is above 1 or the step crosses an integer
+ * frame, then calls cScriptPlayerEntity_Update on each entity (0x3C bytes apiece) and tells the comm interface
+ * (cScriptPlayerMain_GetInSeqCommInterface, slot 2) the new time and speed.
+ *
+ * @param time   the new frame number
+ * @param prev   the previous frame number
+ * @param speed  the frame delta
+ * @return nonzero when any entity reported a change
+ */
+int cScriptPlayerMain::DoUpdate(float time, float prev, float speed)
+{
+    int changed = 0;
+    int jump = 0;
+    mCurrFrame = time;
+    if (speed > 1.0f) {
+        jump = 1;
+    } else {
+        int ti = (int)time;
+        int pi = (int)prev;
+        if ((float)ti != time) {
+            jump = pi != ti;
+        }
+    }
+    for (int i = 0; i < mpSystemHeader->numEntities; i++) {
+        int anyChanged = 0;
+        if (mpEntityPlayers[i].Update(prev, mCurrFrame, speed, jump) != 0 || changed != 0) {
+            anyChanged = 1;
+        }
+        changed = anyChanged;
+    }
+    cInSeqComm* comm = GetInSeqCommInterface();
+    if (comm != 0) {
+        comm->OnInSeqUpdate(this, mCurrFrame, speed);
+    }
+    return changed;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelSpline_GetValue__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the address of the spline channel's value storage at +0x1C.
+ *
+ * @return a pointer into the channel object
+ */
+void* cScriptPlayerChannelSpline::GetValue()
+{
+    return &mCurrKeyValue;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelSpline_GetCustom__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the spline channel's custom data word at +0x20.
+ *
+ * @return the custom data
+ */
+void* cScriptPlayerChannelSpline::GetCustom()
+{
+    return (void*)mpCurrKeyCustom;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelSpline_GetNextKeyFrame__FPv);
+#ifdef SKIP_ASM
+/**
+ * Reports that a spline channel has no next key frame.
+ *
+ * @return always -1
+ */
+int cScriptPlayerChannelSpline::GetNextKeyFrame()
+{
+    return -0x1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelSpline_GetType__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the channel type id of a spline channel.
+ *
+ * @return always 0 (object channels return 1, block channels 2, event channels 3)
+ */
+eChannelType cScriptPlayerChannelSpline::GetType()
+{
+    return kChannelSpline;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelSpline_GetOwner__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the spline channel's owner, the word at +0xC.
+ *
+ * @return the owning entity
+ */
+cScriptPlayerEntity* cScriptPlayerChannelSpline::GetOwner()
+{
+    return mpOwner;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelSpline_IsPlaying__FPv);
+#ifdef SKIP_ASM
+/**
+ * Tells whether the spline channel is playing, from its word at +0x8.
+ *
+ * @return true if the word at +0x8 is nonzero, otherwise false
+ */
+bool cScriptPlayerChannelSpline::IsPlaying()
+{
+    return (mpData != 0);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelBlock_GetValue__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the address of the block channel's value storage at +0x28.
+ *
+ * @return a pointer into the channel object
+ */
+void* cScriptPlayerChannelBlock::GetValue()
+{
+    return &mNumActiveBlocks;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelBlock_GetCustom__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the block channel's custom data word at +0x24.
+ *
+ * @return the custom data
+ */
+void* cScriptPlayerChannelBlock::GetCustom()
+{
+    return (void*)mpActiveBlockList;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelBlock_GetType__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the channel type id of a block channel.
+ *
+ * @return always 2 (spline channels return 0, object channels 1, event channels 3)
+ */
+eChannelType cScriptPlayerChannelBlock::GetType()
+{
+    return kChannelBlock;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelBlock_GetOwner__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the block channel's owner, the word at +0xC.
+ *
+ * @return the owning entity
+ */
+cScriptPlayerEntity* cScriptPlayerChannelBlock::GetOwner()
+{
+    return mpOwner;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelBlock_IsPlaying__FPv);
+#ifdef SKIP_ASM
+/**
+ * Tells whether the block channel is playing, from its word at +0x8.
+ *
+ * @return true if the word at +0x8 is nonzero, otherwise false
+ */
+bool cScriptPlayerChannelBlock::IsPlaying()
+{
+    return (mpData != 0);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelEvent_GetValue__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the address of the event channel's value storage at +0x20.
+ *
+ * @return a pointer into the channel object
+ */
+void* cScriptPlayerChannelEvent::GetValue()
+{
+    return &mNumActiveEvents;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelEvent_GetCustom__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the event channel's custom data word at +0x1C.
+ *
+ * @return the custom data
+ */
+void* cScriptPlayerChannelEvent::GetCustom()
+{
+    return (void*)mpEventArray;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelEvent_GetType__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the channel type id of an event channel.
+ *
+ * @return always 3 (spline channels return 0, object channels 1, block channels 2)
+ */
+eChannelType cScriptPlayerChannelEvent::GetType()
+{
+    return kChannelEvent;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelEvent_GetOwner__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the event channel's owner, the word at +0xC.
+ *
+ * @return the owning entity
+ */
+cScriptPlayerEntity* cScriptPlayerChannelEvent::GetOwner()
+{
+    return mpOwner;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelEvent_IsPlaying__FPv);
+#ifdef SKIP_ASM
+/**
+ * Tells whether the event channel is playing, from its word at +0x8.
+ *
+ * @return true if the word at +0x8 is nonzero, otherwise false
+ */
+bool cScriptPlayerChannelEvent::IsPlaying()
+{
+    return (mpData != 0);
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelObject_GetValue__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the address of the object channel's value storage at +0x24.
+ *
+ * @return a pointer into the channel object
+ */
+void* cScriptPlayerChannelObject::GetValue()
+{
+    return &mNumActiveObjects;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelObject_GetCustom__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the object channel's custom data word at +0x20.
+ *
+ * @return the custom data
+ */
+void* cScriptPlayerChannelObject::GetCustom()
+{
+    return (void*)mpActiveObjectList;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelObject_GetType__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the channel type id of an object channel.
+ *
+ * @return always 1 (spline channels return 0, block channels 2, event channels 3)
+ */
+eChannelType cScriptPlayerChannelObject::GetType()
+{
+    return kChannelObject;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelObject_GetOwner__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the object channel's owner, the word at +0xC.
+ *
+ * @return the owning entity
+ */
+cScriptPlayerEntity* cScriptPlayerChannelObject::GetOwner()
+{
+    return mpOwner;
+}
+#endif
+
+//100%
+INCLUDE_ASM("replay/replaycache_rest", cScriptPlayerChannelObject_IsPlaying__FPv);
+#ifdef SKIP_ASM
+/**
+ * Tells whether the object channel is playing, from its word at +0x8.
+ *
+ * @return true if the word at +0x8 is nonzero, otherwise false
+ */
+bool cScriptPlayerChannelObject::IsPlaying()
+{
+    return (mpData != 0);
+}
+#endif

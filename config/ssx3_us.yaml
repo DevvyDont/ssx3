@@ -283,12 +283,13 @@ segments:
       - [0x16cae8, cpp, path/all_in_one_path]
 
       - [0x16d458, cpp, replay/playbackman]
-
-      - [0x16ebf0, cpp, replay/replay]
-
-      - [0x16f908, cpp, replay/frameptr]
-
-      - [0x171070, cpp, replay/replaycache]
+      - [0x16e0a0, cpp, replay/replaycache]
+      - [0x16e5e8, cpp, replay/frame]
+      - [0x16f6e0, cpp, replay/frameptr]
+      - [0x16fd98, cpp, replay/replay]
+      - [0x171f20, cpp, replay/replaysaveload]
+      - [0x1728e8, cpp, replay/all_in_one_replay]
+      - [0x1732e0, cpp, replay/replaycache_rest]
 
       - [0x1763b8, cpp, scripter/scanimmgr]
 
