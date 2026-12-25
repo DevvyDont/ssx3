@@ -47,7 +47,7 @@ extern "C" int cPS2ScratchPad_flushBufferTo_r(void* self, int end, int arg) __as
  *
  * Returns at once unless cScreenTint::m_Enable; refreshes the entry first (cPS2GraphicsMan_copyScreenTint) when
  * cScreenTint::m_OverrideWP is set, and skips the neutral setting colour (1, 1, 1) with fill (0, 0, 0). Otherwise it
- * claims a buffer (cPS2ScratchPad_claimBuffer), lets func_003905E8 write the pass, flushes it
+ * claims a buffer (cPS2ScratchPad_claimBuffer), lets writeScreenTint write the pass, flushes it
  * (cPS2ScratchPad_flushBufferTo, result into *@p addr) and calls
  * cTextureMan_appendFixedPacketRef(mTexMan, @p pkt). Caller: cPS2DeferManager_buildDmaChains.
  *
@@ -69,7 +69,7 @@ void cPS2GraphicsMan::queueScreenTintPass(int idx, void* pkt, int* addr)
     }
     cPS2ScratchPad* ring = (cPS2ScratchPad*)SPRMan;
     int mark = ring->claimBuffer(*addr, -1, 0);
-    func_003905E8(this, idx, &mark);
+    writeScreenTint(idx, &mark);
     *addr = cPS2ScratchPad_flushBufferTo_r(ring, mark, 4);
     mTexMan->appendFixedPacketRef((ulong**)pkt);
 }

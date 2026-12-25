@@ -505,6 +505,7 @@ public:
     void queueLightGlowPass(int idx, void* pkt2, int* handle) __asm__("cPS2GraphicsMan_queueLightGlowPass");
     void copyScreenTint(int idx) __asm__("cPS2GraphicsMan_copyScreenTint");
     void queueScreenTintPass(int idx, void* pkt, int* addr) __asm__("cPS2GraphicsMan_queueScreenTintPass");
+    void writeScreenTint(int idx, int* mark) __asm__("func_003905E8");      // (name ours)
     void setClippedScissor(float x, float y, float w, float rectHeight) __asm__("cPS2GraphicsMan_setClippedScissor");
     ulong* beginTriStripPacket(int n) __asm__("cPS2GraphicsMan_beginTriStripPacket");
     void endTriStripPacket() __asm__("cPS2GraphicsMan_endTriStripPacket");

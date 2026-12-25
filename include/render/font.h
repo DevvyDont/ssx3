@@ -142,6 +142,5 @@ extern int tex_8BitSlotTable[];
 extern int tex_reorder8BitTable[];
 extern unsigned int tex_reorder4BitTable[];
 
-extern "C" void func_003905E8(void* self, int idx, int* mark);
 
 #endif /* RENDER_FONT_H */
