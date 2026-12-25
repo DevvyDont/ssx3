@@ -75,7 +75,126 @@ void cPS2GraphicsMan::queueScreenTintPass(int idx, void* pkt, int* addr)
 }
 #endif
 
+//100%
 INCLUDE_ASM("render/screentint", func_003905E8);
+#ifdef SKIP_ASM
+/**
+ * Writes view @p idx's screen tint: the frame drawn over itself times the tint's colour, then plus its fill.
+ *
+ * Sets FRAME_1, ZBUF without writes, TEST 0x30000 (depth test ALWAYS), XYOFFSET and SCISSOR from the saved view
+ * rectangle mViewScissor[@p idx], and TEX0 to the frame itself (mCurrentFrameBufferPage << 5, MODULATE). Textured
+ * sprites 32 pixels wide (PRIM 0x116, UV coordinates half a pixel in) then redraw the view with the colour
+ * mScreenTint[@p idx][0..2] times 127.5 (0x80 is 1). With a fill, mScreenTint[@p idx][3..5], untextured sprites with
+ * ALPHA_1 0x48 (Cs * As + Cd) add it. A width remainder below 32 is not drawn. The end restores FRAME, XYOFFSET and
+ * SCISSOR from mScissor. Caller: queueScreenTintPass.
+ *
+ * @param idx  the view index
+ * @param mark  in/out: the packet write pointer
+ */
+void cPS2GraphicsMan::writeScreenTint(int idx, int* mark)
+{
+    float* tint = mScreenTint[idx];
+    int x = mViewScissor[idx][0];
+    int y = mViewScissor[idx][1];
+    int sx, u;                  // a strip's left edge on the screen, and in the texture
+    int w = mViewScissor[idx][2];
+    int height = mViewScissor[idx][3];
+    int fbp = mCurrentFrameBufferPage;
+    int zbp = mCurrentZBufferPage;
+    int fillR = (int)(tint[3] * 127.5f);
+    int fillG = (int)(tint[4] * 127.5f);
+    int offX = ((0x1000 - w) / 2 + x) << 4;
+    int offY = ((0x1000 - height) / 2 + y) << 4;
+    int fillB = (int)(tint[5] * 127.5f);
+    int cols = w / 32;
+    u = x;
+    sx = x;
+    int hasFill = 0;
+    if (fillR > 0 || fillG > 0 || fillB > 0) {
+        hasFill = 1;
+    }
+    ulong* packet = (ulong*)*mark;
+    packet += 2;
+    // The register writes of each pass (A+D).
+    int tintWrites = cols * 4 + 10;
+    int fillWrites = cols * 2 + 3;
+    packet[0] = (ulong)(tintWrites + fillWrites * hasFill) | ((ulong)0x8000 << 45);
+    packet[1] = 0xE;
+    packet[2] = (ulong)(unsigned int)fbp | ((ulong)(GetScreenWidth() >> 6) << 16);
+    packet[3] = 76;
+    packet[4] = (ulong)(unsigned int)(zbp | 0x1000000) | ((ulong)0x8000 << 17);
+    packet[5] = 78;
+    packet[6] = 0x30000;
+    packet[7] = 71;
+    packet[8] = offX | ((ulong)offY << 32);
+    packet[9] = 0x18;
+    packet[10] = x | ((ulong)(x + w - 1) << 16) | ((ulong)y << 32) | ((ulong)(y + height - 1) << 48);
+    packet[11] = 0x40;
+    packet[12] = 5;
+    packet[13] = 8;
+    packet[14] = 0;
+    packet[15] = 0x14;
+    packet[16] = (ulong)(unsigned int)(fbp << 5) | ((ulong)(GetScreenWidth() >> 6) << 14) | ((ulong)0xD500 << 19);
+    packet[17] = 6;
+    packet[18] = 0x116;
+    packet[19] = 0;
+    packet[20] = (ulong)(int)(tint[0] * 127.5f) | ((ulong)(int)(tint[1] * 127.5f) << 8)
+                 | ((ulong)(int)(tint[2] * 127.5f) << 16) | 0x3F80000080000000;
+    packet[21] = 1;
+    packet += 22;
+    for (int i = 0; i < cols; i++) {
+        packet[0] = (u * 16 + 8) | ((ulong)(y * 16 + 8) << 16);
+        packet[1] = 3;
+        packet[2] = (offX + sx * 16) | ((ulong)(offY + y * 16) << 16) | ((ulong)0xFFFF << 32);
+        packet[3] = 5;
+        packet[4] = (u * 16 + 0x208) | ((ulong)((y + height) * 16 + 8) << 16);
+        packet[5] = 3;
+        packet[6] = (offX + sx * 16 + 0x200) | ((ulong)(offY + (y + height) * 16) << 16) | ((ulong)0xFFFF << 32);
+        packet[7] = 5;
+        packet += 8;
+        u += 32;
+        sx += 32;
+    }
+    if (hasFill) {
+        packet[0] = 0x48;
+        packet[1] = 0x42;
+        packet[2] = 0x46;
+        packet[3] = 0;
+        packet[4] = fillR | ((ulong)fillG << 8) | ((ulong)fillB << 16) | 0x3F80000080000000;
+        packet[5] = 1;
+        packet += 6;
+        u = x;
+        for (int i = 0; i < cols; i++) {
+            packet[0] = (offX + u * 16) | ((ulong)(offY + y * 16) << 16) | ((ulong)0xFFFF << 32);
+            packet[1] = 5;
+            packet[2] = (offX + u * 16 + 0x200) | ((ulong)(offY + (y + height) * 16) << 16) | ((ulong)0xFFFF << 32);
+            packet[3] = 5;
+            packet += 4;
+            u += 32;
+        }
+    }
+    *(ulong*)*mark = ((packet - (ulong*)*mark) / 2 - 1) | 0x10000000;
+    ((ulong*)*mark)[1] = 0;
+    packet[0] = 0x10000004;
+    packet[1] = 0;
+    packet[2] = ((ulong)0x10000000 << 32) | 0x8003;
+    packet[3] = 0xE;
+    unsigned int fbp2 = mCurrentFrameBufferPage;
+    unsigned int fbw2 = GetScreenWidth() >> 6;
+    packet[4] = (ulong)fbp2 | ((ulong)fbw2 << 16);
+    packet[5] = 76;
+    int offX2 = ((0x1000 - GetScreenWidth()) >> 1) << 4;
+    int offY2 = ((0x1000 - GetScreenHeight()) >> 1) << 4;
+    packet[6] = offX2 | ((ulong)offY2 << 32);
+    packet[7] = 0x18;
+    packet[8] = (ulong)mScissor[0]
+                | ((ulong)(mScissor[0] + (mScissor[2] - 1)) << 16) | ((ulong)mScissor[1] << 32)
+                | ((ulong)(mScissor[1] + (mScissor[3] - 1)) << 48);
+    packet[9] = 0x40;
+    packet += 10;
+    *mark = (int)packet;
+}
+#endif
 
 //100%
 INCLUDE_ASM("render/screentint", cRenderToggles_update);
