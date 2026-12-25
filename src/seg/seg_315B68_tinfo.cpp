@@ -147,7 +147,7 @@ int __user_type_info_dcast(int *thisType, int *desired, int isPublic, int objPtr
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_315B68_tinfo", __si_type_info_dcast);
+INCLUDE_ASM("seg/seg_315B68_tinfo", dcast__C14__si_type_infoRC9type_infoiPvPC9type_infoT3);
 #ifdef SKIP_ASM
 }  // extern "C"  (a member function definition cannot have C linkage)
 
@@ -179,7 +179,7 @@ extern "C" {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_315B68_tinfo", __class_type_info_dcast);
+INCLUDE_ASM("seg/seg_315B68_tinfo", dcast__C17__class_type_infoRC9type_infoiPvPC9type_infoT3);
 #ifdef SKIP_ASM
 /* cp/tinfo.cc / cp/tinfo2.cc (GCC runtime, GPL v2+ with the runtime linking exception): needs the class
    declarations of include/seg/seg_315B68_tinfo.h (included at the top of the unit).
