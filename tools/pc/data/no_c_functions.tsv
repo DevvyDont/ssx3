@@ -24,7 +24,6 @@ func_00389840	render/irradiance	1012
 func_003D88C8	ealib/seg_2D7498	1000
 func_003D7418	ealib/seg_2D7498	728
 func_003E4648	ealib/seg_2DCAE8	656
-func_003E3758	ealib/seg_2DCAE8	528
 func_003D3658	ealib/seg_2B4578	328
 func_0029B818	sound/ssxSFX	324
 func_0037BB10	render/ps2graphicsman	304

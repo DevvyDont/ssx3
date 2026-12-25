@@ -6494,7 +6494,121 @@ int CDVD_hashname(const char *str, int seed) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("ealib/seg_2DCAE8", func_003E3758);
+#ifdef SKIP_ASM
+/* ISO 9660 directory record (byte-packed; little-endian halves of the both-endian fields) */
+struct IsoDirRec_3758 {
+    signed char len;
+    signed char ext_len;
+    unsigned int lba;
+    unsigned int lba_be;
+    unsigned int size;
+    unsigned int size_be;
+    char date[7];
+    unsigned char flags;            /* bit 1: a directory */
+    char unit_size;
+    char gap;
+    short vol;
+    short vol_be;
+    signed char name_len;
+    char name[1];
+} __attribute__((packed));
+/* An entry of the CD file table D_00450C68. */
+struct IsoEntry_3758 {
+    char path[0x100];
+    unsigned int lba;
+    unsigned int size;
+};
+/* The CDVD state's read request, CDVD_state + 0x20. */
+struct CdRead_3758 {
+    int left;
+    int rest;
+    int ofs;
+    int lba;                        /* the sector CDVD_readCurrentSector reads */
+    int count;
+    char *buf;
+};
+struct CdState_3758 {
+    int pad0[0x20 / 4];
+    struct CdRead_3758 req;
+};
+extern struct CdState_3758 CDVD_state_3758 __asm__("CDVD_state");
+extern char D_0051EC80[];           /* the path of the directory being read */
+extern char CDVD_sectorBuffer[];
+extern struct IsoEntry_3758 *D_00450C68_3758 __asm__("D_00450C68");
+extern int D_00450C6C_3758 __asm__("D_00450C6C");
+extern struct IsoDirRec_3758 *CDVD_readCurrentSector_3758(void) __asm__("CDVD_readCurrentSector");
+extern void *MEM_copy_3758(void *, void *, int) __asm__("MEM_copy");
+extern void *memcpy_3758(void *, void *, int) __asm__("func_0041605C");
+extern char *strcat_3758(char *, char *) __asm__("strcat");
+#define NEXT_RECORD_3758(rec) ((struct IsoDirRec_3758 *)((char *)(rec) + (rec)->len))
+/**
+ * Adds a directory's files to the CD file table D_00450C68, and those of the directories in it.
+ *
+ * Reads the directory sector by sector (CDVD_readCurrentSector) and walks its records behind the first two, itself and
+ * its parent. For a directory it appends the name to the current path D_0051EC80 and calls itself, keeping the sector
+ * and the path aside; a file gets an entry with its path (without the version ";1" and a last point), first sector and
+ * size.
+ *
+ * @param lba     the directory's first sector
+ * @param nsect   its sectors
+ */
+void func_003E3758(unsigned int lba, int nsect) {
+    char name[16];
+    char path[0x100];
+    char sector[0x800];
+    int savedLba;
+    struct CdRead_3758 *req;
+    struct IsoDirRec_3758 *rec;
+    struct IsoEntry_3758 *entry;
+
+    req = &CDVD_state_3758.req;
+    savedLba = req->lba;
+    req->lba = lba;
+    rec = CDVD_readCurrentSector_3758();
+    rec = NEXT_RECORD_3758(rec);
+    rec = NEXT_RECORD_3758(rec);
+    nsect--;
+    for (;;) {
+        if (rec->len == 0) {
+            if (nsect != 0) {
+                nsect--;
+                req->lba++;
+                rec = CDVD_readCurrentSector_3758();
+            } else {
+                break;
+            }
+        } else {
+            if (rec->flags & 2) {
+                memcpy_3758(name, rec->name, rec->name_len);
+                name[rec->name_len] = '/';
+                name[rec->name_len + 1] = 0;
+                strcpy(path, D_0051EC80);
+                strcat_3758(D_0051EC80, name);
+                MEM_copy_3758(sector, CDVD_sectorBuffer, 0x800);
+                func_003E3758(rec->lba, (rec->size + 0x7FF) >> 11);
+                MEM_copy_3758(CDVD_sectorBuffer, sector, 0x800);
+                strcpy(D_0051EC80, path);
+            } else {
+                MEM_copy_3758(name, rec->name, rec->name_len - 2);
+                name[rec->name_len - 2] = 0;
+                if (name[rec->name_len - 3] == '.') {
+                    name[rec->name_len - 3] = 0;
+                }
+                entry = &D_00450C68_3758[D_00450C6C_3758];
+                strcpy(entry->path, D_0051EC80);
+                strcat_3758(entry->path, name);
+                entry->lba = rec->lba;
+                entry->size = rec->size;
+                D_00450C6C_3758++;
+            }
+            rec = NEXT_RECORD_3758(rec);
+        }
+    }
+    req->lba = savedLba;
+}
+#endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", fi_cmp);
