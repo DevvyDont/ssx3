@@ -58,7 +58,7 @@
 #include "bx/bxutil.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
-#include "object/crowdman3d.h"
+#include "main/crowdman3d.h"
 #include "render/lightman.h"
 #include "sound/audiointerface.h"
 #include "wscript/wscriptfunc.h"
@@ -90,7 +90,7 @@ enum eNISCmd { kNISCmd_QueueScript = 0, kNISCmd_QueueCategory = 1, kNISCmd_Play 
 // tRemoveModifierData::Type (RemoveModifierFunc): tModifierBlock_fadeEffectModifier or remHaloModifier.
 enum eRemoveModifierType { kRemoveModifier_Effect = 0, kRemoveModifier_Halo = 1 };
 
-// tCrowd3dData::Cmd (Crowd3dFunc): func_00343C60 joins the instance's crowd block, cCrowdMan3d_removeMember leaves it.
+// tCrowd3dData::Cmd (Crowd3dFunc): cCrowdMan3d::addMember joins the crowd of the instance's model, removeMember leaves it.
 enum eCrowd3dCmd { kCrowd3dCmd_Join = 0, kCrowd3dCmd_Leave = 1 };
 
 // tCrowd2dData::Cmd (Crowd2dFunc): cCrowdMan2d_attachBoneToCrowdPose points a bone at the shared crowd record; 1 is handled and ignored;
@@ -3223,8 +3223,6 @@ extern "C" luno_cLunoVar RiderMetricFunc(int numArgs, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("wscript/wscriptfunc", Crowd3dFunc);
 #ifdef SKIP_ASM
-extern int TheCrowdMan3d_39F0 __asm__("TheCrowdMan3d");
-extern "C" void cCrowdMan3d_removeMember_39F0(int, int) __asm__("cCrowdMan3d_removeMember");
 // World-script data that joins or leaves a 3D crowd (On Tour tCrowd3dData; same offsets): the block below fills it.
 struct tCrowd3dData {
     tResourceID InstId;             // 0x00 [O] tResourceID
@@ -3255,9 +3253,9 @@ extern "C" luno_cLunoVar Crowd3dFunc(int numArgs, luno_cLunoCArg* params) {
         int crowdCmd = data->Cmd;
         int w = inst->m_RID;
         if (crowdCmd == kCrowd3dCmd_Join)
-            func_00343C60(TheCrowdMan3d_39F0, w);
+            TheCrowdMan3d->addMember(w);
         else if (crowdCmd == kCrowd3dCmd_Leave)
-            cCrowdMan3d_removeMember_39F0(TheCrowdMan3d_39F0, w);
+            TheCrowdMan3d->removeMember(w);
     }
     return luno_gLunoNil;
 }

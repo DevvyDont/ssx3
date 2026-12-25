@@ -15,15 +15,16 @@
 
 #include "layout.h"
 #include "bx/memory.h"
+#include "world/resourceid.h"
 
 struct sDebounce4730;
-struct sDebounceMgr3F38;
 struct tModelRecord;
+struct cMeshAnimFrame;
 
 
 // One crowd member slot (8 bytes).
 struct tCrowdMember3d {
-    unsigned int mInstanceId;       // 0x0 [R] the ctor and tCrowdBlock3d_reset store -1 (free); [U] cCrowdMan3d_removeMember finds the
+    tResourceID mInstanceId;        // 0x0 [R] the ctor and tCrowdBlock3d_reset store -1 (free); [U] cCrowdMan3d_removeMember finds the
                                     //     member by its instance id and frees the slot (-1)
     int mValue;                     // 0x4 [R] tCrowdBlock3d_reset zeroes it
 };
@@ -41,7 +42,7 @@ struct tCrowdBlock3d {
     enum { kFree = 0xFFFFFFFF };
     int mNumMembers;                // 0x000 [R] tCrowdBlock3d_reset zeroes it; [U] cCrowdMan3d_removeMember decrements it and empties
                                     //       the block at 0
-    unsigned int mModelId;          // 0x004 [R] the ctor and tCrowdBlock3d_reset store -1; [U] tCrowdBlock3d_setModel stores the
+    tResourceID mModelId;           // 0x004 [R] the ctor and tCrowdBlock3d_reset store -1; [U] tCrowdBlock3d_setModel stores the
                                     //       crowd model's instance id
     unsigned int mKey;              // 0x008 [R] tCrowdBlock3d_reset stores -1; [U] the block is in use while it is not -1
                                     //       (cCrowdMan3d_update, cCrowdMan3d_render); the replay functions write / read it
@@ -60,11 +61,18 @@ struct tCrowdBlock3d {
     int unk_1E4;                    // 0x1E4 [U] setModel sets it: 1 / TimerHz (updateAnimation's time step)
     void* mpAnimMats;               // 0x1E8 [R] reset clears it; [U] buildAnimation: new[] "AnimMats" (one matrix per
                                     //       mesh)
-    void* mpMeshAnims;              // 0x1EC [R] reset clears it; [U] buildAnimation: new cMeshAnimFrame[]
+    cMeshAnimFrame* mpMeshAnims;    // 0x1EC [R] reset clears it; [U] buildAnimation: new cMeshAnimFrame[]
                                     //       ("CrowdAnimMesh"), updateAnimation updates each
     tModelRecord* mpModel;          // 0x1F0 [R] reset clears it; [U] buildAnimation: the crowd instance's m_Model
 
+    tCrowdBlock3d() { reset(); }
+    ~tCrowdBlock3d() { destroy(); }
+    void addMember(tResourceID id);         // into the first free slot, if there is one
+    void removeMember(tResourceID id);
+
     // Methods bound to their retail symbols by asm labels.
+    void removeSectionMembers(unsigned int sectionId) __asm__("func_00344898");
+    void freeAnimation() __asm__("tCrowdBlock3d_freeAnimation");
     void destroy() __asm__("tCrowdBlock3d_destroy__FPv");
     void reset() __asm__("tCrowdBlock3d_reset");
     void setModel(int modelId) __asm__("tCrowdBlock3d_setModel");
@@ -97,6 +105,8 @@ struct cCrowdMan3d {
                                     //       animation data and destroys the five (tCrowdBlock3d_destroy)
 
     // Methods bound to their retail symbols by asm labels.
+    void addMember(tResourceID id) __asm__("func_00343C60");
+    void removeMember(tResourceID id) __asm__("cCrowdMan3d_removeMember");
     void removeSectionMembers(unsigned int sectionId) __asm__("cCrowdMan3d_removeSectionMembers");
     void update() __asm__("cCrowdMan3d_update");
     void render() __asm__("cCrowdMan3d_render");
@@ -115,7 +125,6 @@ CHECK_SIZE(cCrowdMan3d, 0x9C4);
 
 extern cCrowdMan3d* TheCrowdMan3d;
 
-extern "C" void cCrowdMan3d_removeMember(sDebounceMgr3F38* self, unsigned int id);
 extern "C" void tCrowdBlock3d_selectVariant(sDebounce4730* self, int index);
 extern "C" void tCrowdBlock3d_updateAnimation(void* elem);
 

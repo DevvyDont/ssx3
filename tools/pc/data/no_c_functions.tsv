@@ -35,7 +35,6 @@ func_00389840	render/irradiance	1012
 func_003EF210	seg/seg_2EEF50	1004
 func_003D88C8	ealib/seg_2D7498	1000
 func_003D7418	ealib/seg_2D7498	728
-func_00343C60	object/crowdman3d	724
 func_002C1A00	worldpainter/quadtree	724
 func_00403748	seg/seg_2FE810	680
 func_003D2350	ealib/seg_2B4578	668
@@ -47,7 +46,6 @@ func_003FF708	seg/seg_2FE810	484
 func_002EB938	visualfx/transitionobj	468
 func_00426408	seg/seg_325220	412
 cBlockMan_init	bx/blockman	404
-func_00344898	object/crowdman3d	344
 func_003D3658	ealib/seg_2B4578	328
 func_0029B818	sound/ssxSFX	324
 func_0037BB10	render/ps2graphicsman	304

@@ -258,6 +258,5 @@ RETAIL_VTABLE_ALIAS("_vt$13cHaloModifier", "cHaloModifier_vtbl")
 
 extern void* cDynamicParticleModifier_vtbl[];
 
-extern "C" void func_00344898(void* elem, unsigned int sectionId);
 
 #endif /* OBJECT_EFFECTMODIFIER_H */

@@ -16,6 +16,7 @@
 #include "util/objectinterface.h"
 #include "replay/bxreplayframe.h"
 #include "main/crowdman3d.h"
+#include "bx/bxutil.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
 #include "object/effectmodifier.h"
@@ -26,28 +27,14 @@ INCLUDE_ASM("object/crowdman3d", __11cCrowdMan3d);
 /**
  * Constructs the 3D crowd manager: five crowd blocks of 0x1F4 bytes, all empty.
  *
- * For each block it sets the crowd model id (+0x4) and all 32 member ids (+0xC, 8-byte entries) to -1 and resets the
- * block with tCrowdBlock3d_reset, stores the manager in TheCrowdMan3d (the global the world scripts and replay code use), then
+ * Each block sets its crowd model id and all 32 member ids to -1 and resets itself; then the constructor
+ * stores the manager in TheCrowdMan3d (the global the world scripts and replay code use) and
  * resets all five blocks again. cGame's loader allocates it (2500 bytes, "CrowdMan3d").
  */
 cCrowdMan3d::cCrowdMan3d()
 {
-    tCrowdBlock3d* crowdBlock = mBlocks;
-    int i;
-    for (i = 4; i != -1; i--) {
-        tCrowdBlock3d* next = crowdBlock + 1;
-        crowdBlock->mModelId = tCrowdBlock3d::kFree;
-        tCrowdMember3d* memberSlot = crowdBlock->mMembers;
-        int j;
-        for (j = 31; j != -1; j--) {
-            memberSlot->mInstanceId = tCrowdBlock3d::kFree;
-            memberSlot++;
-        }
-        crowdBlock->reset();
-        crowdBlock = next;
-    }
     TheCrowdMan3d = this;
-    for (i = 0; i < 5; i++) {
+    for (int i = 0; i < 5; i++) {
         mBlocks[i].reset();
     }
 }
@@ -56,8 +43,6 @@ cCrowdMan3d::cCrowdMan3d()
 //100%
 INCLUDE_ASM("object/crowdman3d", _$_11cCrowdMan3d);
 #ifdef SKIP_ASM
-extern int TheCrowdMan3d_view __asm__("TheCrowdMan3d");
-
 /**
  * Destroys the 3D crowd manager.
  *
@@ -67,18 +52,10 @@ extern int TheCrowdMan3d_view __asm__("TheCrowdMan3d");
  */
 cCrowdMan3d::~cCrowdMan3d()
 {
-    int i;
-    for (i = 0; i < 5; i++) {
+    for (int i = 0; i < 5; i++) {
         mBlocks[i].destroy();
     }
-    TheCrowdMan3d_view = 0;
-    if (mBlocks != 0) {
-        tCrowdBlock3d* blockIter = mBlocks + 5;
-        while (mBlocks != blockIter) {
-            blockIter--;
-            blockIter->destroy();
-        }
-    }
+    TheCrowdMan3d = 0;
 }
 #endif
 
@@ -107,7 +84,7 @@ INCLUDE_ASM("object/crowdman3d", cCrowdMan3d_removeSectionMembers);
 /**
  * Removes every crowd member that belongs to a world section from all five crowd blocks.
  *
- * Calls func_00344898 on each block; that drops the members whose instance id has the section in its low byte and frees
+ * Each block drops the members whose instance id has the section in its low byte and frees
  * a block that becomes empty. cGame_sectionUnloading calls it with the unloading section.
  *
  * @param sectionId  world section id being unloaded
@@ -116,104 +93,75 @@ void cCrowdMan3d::removeSectionMembers(unsigned int sectionId)
 {
     int i;
     for (i = 0; i < 5; i++) {
-        func_00344898(&mBlocks[i], sectionId);
+        mBlocks[i].removeSectionMembers(sectionId);
     }
 }
 #endif
 
+//100%
 INCLUDE_ASM("object/crowdman3d", func_00343C60);
+#ifdef SKIP_ASM
+inline void tCrowdBlock3d::addMember(tResourceID id)
+{
+    for (int j = 0; j < 32; j++) {
+        if (mMembers[j].mInstanceId == tResourceID::Invalid()) {
+            if (mNumMembers <= 0) {
+                setModel(id.m_uiRID);
+            }
+            tInstanceRecord* inst = cObjectInterface_getWorld()->getInstanceResource(id);
+            inst->m_iFlags = ((unsigned int)inst->m_iFlags & ~2u) | 4;
+            mMembers[j].mInstanceId = id;
+            mMembers[j].mValue = mFirstMaterialKind != 0 ? BXrand() % (unsigned int)mFirstMaterialKind : 0;
+            mNumMembers++;
+            return;
+        }
+    }
+}
+
+/**
+ * Puts one instance into the 3D crowd of its model: the block that already has the model, else the first free block.
+ * With no free block or slot it stays as it is. The member gets a random variant of the model's materials, and its record's
+ * flags become (flags & ~0x2) | 0x4. The world script handler calls it for crowd command 0.
+ *
+ * @param id  the instance
+ */
+void cCrowdMan3d::addMember(tResourceID id)
+{
+    tInstanceRecord* inst = cObjectInterface_getWorld()->getInstanceResource(id);
+    for (int i = 0; i < 5; i++) {
+        if (inst->m_Model->m_RID >> 8 == mBlocks[i].mKey) {
+            mBlocks[i].addMember(id);
+            return;
+        }
+    }
+    for (int i = 0; i < 5; i++) {
+        if (mBlocks[i].mKey == tCrowdBlock3d::kFree) {
+            mBlocks[i].mKey = inst->m_Model->m_RID >> 8;
+            mBlocks[i].addMember(id);
+            return;
+        }
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("object/crowdman3d", cCrowdMan3d_removeMember);
 #ifdef SKIP_ASM
-// FAKEMATCH: a dead two-variable cycle `dA = dB + id; dB = dA;` (dB = 0 before the loop) on release()'s not-found path, so
-// `id` is still referenced after the found arm when cse2 picks the canonical register for `ents[j].ref.id == id` (flow
-// deletes the cycle); plain form 92.09% (the earlier `id == ents[j].ref.id` spelling scores 96.46%). Byte-identical and behaves like the plain form; landed marked under
-// the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
-struct sDebounceState;
-extern "C" void tCrowdBlock3d_reset(sDebounceState* self);
-extern "C" void* tCrowdBlock3d_freeAnimation(void* self);
-
-
-static inline tInstanceRecord* refToPtr3F38(unsigned int p)
+inline void tCrowdBlock3d::removeMember(tResourceID id)
 {
-    return (tInstanceRecord*)(p << 2);
-}
-
-struct sModelSet3F38 {
-    char pad_0x0[0x1C];
-    unsigned int* refs;     // 0x1C
-
-    tInstanceRecord* lookup(unsigned int idx)
-    {
-        unsigned int p = WC_TAG_LOC(refs[idx]);
-        if (p == 0) {
-            return 0;
-        }
-        return refToPtr3F38(p);
-    }
-};
-
-struct sWorld3F38 {
-    char pad_0x0[0x8];
-    sModelSet3F38** sets;   // 0x8
-};
-
-static inline tInstanceRecord* getModel3F38(unsigned int id)
-{
-    sModelSet3F38* set = (*(sWorld3F38**)cObjectInterface_getWorld())->sets[id & 0xFF];
-    if (set == 0) {
-        return 0;
-    }
-    return set->lookup(id >> 8);
-}
-
-struct sModelRef3F38 {
-    unsigned int id;
-
-    tInstanceRecord* get()
-    {
-        return getModel3F38(id);
-    }
-};
-
-struct sEnt3F38 {
-    sModelRef3F38 ref;
-    int f4;
-};
-
-struct sBlock3F38 {
-    int count;              // 0x0
-    int f4;                 // 0x4
-    unsigned int key;       // 0x8
-    sEnt3F38 ents[32];      // 0xC
-    char pad[0x1F4 - 0x10C];
-
-    void release(unsigned int id)
-    {
-        unsigned int dA;
-        unsigned int dB = 0;
-        for (int j = 0; j < 32; j++) {
-            if (ents[j].ref.id == id) {
-                sEnt3F38* e = &ents[j];
-                tInstanceRecord* m2 = e->ref.get();
-                m2->m_iFlags = (((unsigned int)m2->m_iFlags) & 0xFFFFFFFB) | 2;
-                ents[j].ref.id = 0xFFFFFFFF;
-                if (--count <= 0) {
-                    tCrowdBlock3d_freeAnimation(this);
-                    tCrowdBlock3d_reset((sDebounceState*)this);
-                }
-                return;
+    for (int j = 0; j < 32; j++) {
+        if (mMembers[j].mInstanceId == id) {
+            tInstanceRecord* inst = cObjectInterface_getWorld()->getInstanceResource(id);
+            inst->m_iFlags = ((unsigned int)inst->m_iFlags & ~4u) | 2;
+            mMembers[j].mInstanceId.m_uiRID = tResourceID::kInvalidRID;
+            if (--mNumMembers <= 0) {
+                freeAnimation();
+                reset();
             }
-            dA = dB + id;
-            dB = dA;
+            return;
         }
     }
-};
-
-struct sDebounceMgr3F38 {
-    sBlock3F38 blocks[5];
-};
+}
 
 /**
  * Removes one instance from the 3D crowd it belongs to.
@@ -225,13 +173,12 @@ struct sDebounceMgr3F38 {
  *
  * @param id  instance id (tResourceID) of the crowd member
  */
-extern "C" void cCrowdMan3d_removeMember(sDebounceMgr3F38* self, unsigned int id)
+void cCrowdMan3d::removeMember(tResourceID id)
 {
-    tInstanceRecord* model = getModel3F38(id);
-    unsigned int* key = ((unsigned int*)model->m_Model);
+    tInstanceRecord* inst = cObjectInterface_getWorld()->getInstanceResource(id);
     for (int i = 0; i < 5; i++) {
-        if (*key >> 8 == self->blocks[i].key) {
-            self->blocks[i].release(id);
+        if (inst->m_Model->m_RID >> 8 == mBlocks[i].mKey) {
+            mBlocks[i].removeMember(id);
             return;
         }
     }
@@ -356,14 +303,14 @@ void tCrowdBlock3d::reset()
     mNumMembers = 0;
     mAnimTime = 0.0f;
     mKey = kFree;
-    mModelId = kFree;
+    mModelId.m_uiRID = kFree;
     mpAnimMats = 0;
     mpMeshAnims = 0;
     mpModel = 0;
     mFirstMaterialKind = 0;
     mNumMaterials = 0;
     for (i = 0; i < 32; i++) {
-        mMembers[i].mInstanceId = kFree;
+        mMembers[i].mInstanceId.m_uiRID = kFree;
         mMembers[i].mValue = 0;
     }
 }
@@ -378,7 +325,7 @@ INCLUDE_ASM("object/crowdman3d", tCrowdBlock3d_destroy__FPv);
  */
 void tCrowdBlock3d::destroy()
 {
-    tCrowdBlock3d_freeAnimation(this);
+    freeAnimation();
 }
 #endif
 
@@ -612,34 +559,42 @@ extern "C" void tCrowdBlock3d_selectVariant(sDebounce4730* self, int index)
 //100%
 INCLUDE_ASM("object/crowdman3d", tCrowdBlock3d_freeAnimation);
 #ifdef SKIP_ASM
-struct sDebounceOwner4800 {
-    char pad_0x0[0x1E8];
-    void* buf;                  // 0x1E8
-    cMeshAnimFrame* items;   // 0x1EC, array-new block (count at -0x10)
-};
-
-// The unit declares tCrowdBlock3d_freeAnimation as `void* (void*)`, but the body returns nothing
-// (its wrapper tCrowdBlock3d_destroy only forwards). Bound by asm label.
-void tCrowdBlock3d_freeAnimation_v(sDebounceOwner4800* self) __asm__("tCrowdBlock3d_freeAnimation");
-
 /**
  * Frees a crowd block's animation data.
  *
  * Destroys the cMeshAnimFrame array (+0x1EC; each element's destructor, vtable entry 1, in reverse, then frees the
  * array block) and frees the matrix buffer (+0x1E8); both pointers end up null.
  */
-void tCrowdBlock3d_freeAnimation_v(sDebounceOwner4800* self)
+void tCrowdBlock3d::freeAnimation()
 {
-    delete[] self->items;
-    if (self->buf != 0) {
-        cMemMan_free(self->buf);
+    delete[] mpMeshAnims;
+    if (mpAnimMats != 0) {
+        cMemMan_free(mpAnimMats);
     }
-    self->items = 0;
-    self->buf = 0;
+    mpMeshAnims = 0;
+    mpAnimMats = 0;
 }
 #endif
 
+//100%
 INCLUDE_ASM("object/crowdman3d", func_00344898);
+#ifdef SKIP_ASM
+/**
+ * Drops the members that belong to a world section.
+ *
+ * @param sectionId  the section (the low byte of an instance id)
+ */
+void tCrowdBlock3d::removeSectionMembers(unsigned int sectionId)
+{
+    for (int i = 0; i < 32; i++) {
+        if (mMembers[i].mInstanceId != tResourceID::Invalid()) {
+            if (mMembers[i].mInstanceId.m_bfRID.m_uiSectionID == sectionId) {
+                removeMember(mMembers[i].mInstanceId);
+            }
+        }
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("object/crowdman3d", tCrowdBlock3d_updateAnimation);
@@ -970,7 +925,7 @@ INCLUDE_ASM("object/crowdman3d", tCrowdBlock3d_readFromReplayFrame);
 void tCrowdBlock3d::readFromReplayFrame(cBxReplayFrame* replayStream)
 {
     replayStream->read((char*)this, 268);
-    tCrowdBlock3d_freeAnimation(this);
+    freeAnimation();
     tCrowdBlock3d_buildAnimation(this);
 }
 #endif
