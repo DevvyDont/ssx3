@@ -28,8 +28,8 @@ INCLUDE_ASM("object/animcombonode", cAnimComboNode_cAnimComboNode1);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-// PORT: same symbol as the unit's cAnimObjectNode_cAnimObjectNode1(void*, int, int, int, int); pointer-typed view.
-extern "C" void cAnimObjectNode_cAnimObjectNode1_8C80(void* self, int a, int type, void* b, const void* c) __asm__("cAnimObjectNode_cAnimObjectNode1");
+// PORT: same symbol as the unit's cAnimObjectNode::cAnimObjectNode(void*, int, int, int, int); pointer-typed view.
+extern "C" void cAnimObjectNode_cAnimObjectNode1_8C80(void* self, int a, int type, void* b, const void* c) __asm__("__15cAnimObjectNodei12tObjNodeTypeP15tInstanceRecordPC19tMakeAnimObjectBase");
 extern char cAnimComboNode_vtbl[];
 extern char str_ComboXform[];
 
@@ -49,7 +49,7 @@ union uFloat8C80 { float v; };
 /**
  * Constructs an anim combo node: an animated object that can switch to a second time range on a signal.
  *
- * Builds the cAnimObjectNode part at +0x18 (cAnimObjectNode_cAnimObjectNode1, node type 3) and installs cAnimComboNode_vtbl. From adata: the second
+ * Builds the cAnimObjectNode part at +0x18 (cAnimObjectNode::cAnimObjectNode, node type 3) and installs cAnimComboNode_vtbl. From adata: the second
  * range's start (+0x8) = FromTime2, or ToTime when FromTime2 is negative, in seconds/30; its end (+0xC) = ToTime2 / 30,
  * or the animation length when negative; step (+0x0) = Speed2 / 30 / frame rate; Stop flags (+0x16 Stop != 0, +0x17
  * Stop < 0). Allocates the "ComboXform" matrices (+0x84, one per animated mesh) and clears the active/stopped bytes and
@@ -120,7 +120,7 @@ cAnimComboNode::cAnimComboNode(int bucket, tInstanceRecord* pInstance, const tMa
 #endif
 
 //100%
-INCLUDE_ASM("object/animcombonode", cAnimComboNode_cAnimComboNode);
+INCLUDE_ASM("object/animcombonode", __14cAnimComboNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 // Element type with an empty constructor; the array new leaves only its loop counters.
 struct sParticle_8DB0 {
@@ -164,16 +164,16 @@ cAnimComboNode::~cAnimComboNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/animcombonode", cAnimComboNode_updateNode);
+INCLUDE_ASM("object/animcombonode", updateNode__14cAnimComboNode);
 #ifdef SKIP_ASM
 /**
  * Updates an anim combo node for one frame.
  *
  * Resets the frame-event times (+0x3C, +0x40) to 1e10. When stopped (+0x15) it returns true at once. When the second
- * range is not active (+0x14) it runs the normal animated-object update (cAnimObjectNode_updateNode). When active it
+ * range is not active (+0x14) it runs the normal animated-object update (cAnimObjectNode::updateNode). When active it
  * counts down the start delay (+0x24); once that is 0 it advances the time (+0x4) by the step, sets the frame events to
  * the current frame, and on reaching the end (+0xC) clamps there, ends the range and marks the node stopped if Stop is
- * set; it returns 0 when the frame-update script (cAnimNode_frameUpdate) says so. Otherwise sets RootTransformDirty
+ * set; it returns 0 when the frame-update script (cAnimNode::frameUpdate) says so. Otherwise sets RootTransformDirty
  * (+0x5A) and returns true.
  *
  * @return false when the frame-update script asks to stop updating, else true
@@ -218,12 +218,12 @@ bool cAnimComboNode::updateNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/animcombonode", cAnimComboNode_updateIntersectInfo);
+INCLUDE_ASM("object/animcombonode", updateIntersectInfo__14cAnimComboNodeR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Fills an intersection with a combo node: the plain cMoveNode result with no velocity.
  *
- * Calls cMoveNode_updateIntersectInfo() on the cMoveNode part (+0x48), then sets the info's velocity (+0x20) and
+ * Calls cMoveNode::updateIntersectInfo() on the cMoveNode part (+0x48), then sets the info's velocity (+0x20) and
  * angular velocity (+0x30) to t4vect_Zero: unlike cAnimNode's version, the animation's motion is not passed on.
  *
  * @param out  the intersection info (On Tour tIntersectInfo& intInfo)
@@ -237,7 +237,7 @@ void cAnimComboNode::updateIntersectInfo(tIntersectInfo& out)
 #endif
 
 //100%
-INCLUDE_ASM("object/animcombonode", cAnimComboNode_signal);
+INCLUDE_ASM("object/animcombonode", signal__14cAnimComboNodeif);
 #ifdef SKIP_ASM
 /**
  * Handles a signal on an anim combo node: kAnimComboSignal_Start2 starts the second time range.
@@ -265,7 +265,7 @@ void cAnimComboNode::signal(int msg, float value)
 #endif
 
 //100%
-INCLUDE_ASM("object/animcombonode", cAnimComboNode_setComboXform);
+INCLUDE_ASM("object/animcombonode", setComboXform__14cAnimComboNode);
 #ifdef SKIP_ASM
 /**
  * Copies the current matrices of the instance's animated meshes into the ComboXform buffer (+0x84).
@@ -296,12 +296,12 @@ void cAnimComboNode::setComboXform()
 #endif
 
 //100%
-INCLUDE_ASM("object/animcombonode", cAnimComboNode_loseFocus);
+INCLUDE_ASM("object/animcombonode", loseFocus__14cAnimComboNode);
 #ifdef SKIP_ASM
 /**
  * Passes loseFocus to the anim-combo node's embedded instance node unless the combo has finished.
  *
- * Calls cInstanceNode_loseFocus() on the node at offset 0x48 only while byte 0x15 is 0; the update sets that
+ * Calls cInstanceNode::loseFocus() on the node at offset 0x48 only while byte 0x15 is 0; the update sets that
  * byte when the animation reaches its end with byte 0x16 set.
  */
 void cAnimComboNode::loseFocus()
@@ -313,10 +313,10 @@ void cAnimComboNode::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("object/animcombonode", cAnimComboNode_writeToReplayFrame);
+INCLUDE_ASM("object/animcombonode", writeToReplayFrame__14cAnimComboNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
- * Writes an anim combo node to a replay frame: the animated-object part (cAnimObjectNode_writeToReplayFrame on +0x18), then its 0x18-byte
+ * Writes an anim combo node to a replay frame: the animated-object part (cAnimObjectNode::writeToReplayFrame on +0x18), then its 0x18-byte
  * combo block.
  *
  * @param obj  replay stream to write to
@@ -329,14 +329,14 @@ void cAnimComboNode::writeToReplayFrame(cBxReplayFrame* obj)
 #endif
 
 //100%
-INCLUDE_ASM("object/animcombonode", cAnimComboNode_cacheFrame);
+INCLUDE_ASM("object/animcombonode", cacheFrame__14cAnimComboNode);
 #ifdef SKIP_ASM
 /**
  * Caches a combo node's animation frame and applies its combo transforms to every animated mesh.
  *
- * Runs cAnimNode_cacheFrame on the cAnimNode part (+0x34) first. If there are frames (+0x7C) and the node is in combo mode
+ * Runs cAnimNode::cacheFrame on the cAnimNode part (+0x34) first. If there are frames (+0x7C) and the node is in combo mode
  * (+0x14 set, or both +0x17 and +0x15 set), each mesh of the instance's model (+0x60, model +0x80) that has an
- * animation (part info +0x1C) gets its frame transformed by the next ComboXform matrix (+0x84) with cMeshAnimFrame_transform.
+ * animation (part info +0x1C) gets its frame transformed by the next ComboXform matrix (+0x84) with cMeshAnimFrame::transform.
  */
 void cAnimComboNode::cacheFrame()
 {

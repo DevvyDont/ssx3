@@ -17,10 +17,10 @@
 // Bases: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), a 4-byte
 // gap (the state holds a t4Vector, so it is 16-byte aligned), then cBoostNodeState (On Tour 0x30) at 0x20; all written
 // out inline. The vptr is at 0xC.
-// Constructors: cBoostNode_cBoostNode1 (bucket, type, record, tMakeBoostData*: cInstanceNode_cInstanceNode1(this,
+// Constructors: cBoostNode::cBoostNode (bucket, type, record, tMakeBoostData*: cInstanceNode::cInstanceNode(this,
 // bucket, type, record), vtable, Type, BoostTime = (int)(data BoostTime * frame rate), Boost = normalized (BoostX, Y,
 // Z) or YAxis (Type 2) / Zero, MaxSpeed = data MaxSpeed * 27.78, Drag, Time = Type ? BoostTime : 0, Type 2 transform)
-// and cBoostNode_cBoostNode (bucket, cBxReplayFrame*: cInstanceNode_cInstanceNode, vtable, the 0x30-byte state).
+// and cBoostNode::cBoostNode (bucket, cBxReplayFrame*: cInstanceNode::cInstanceNode, vtable, the 0x30-byte state).
 // Destructor cBoostNode__cBoostNode__FPv (vtable, cInstanceNode__cInstanceNode). Vtable cBoostNode_vtbl (0x004914E0,
 // 50 slots: 1 dtor, 2 update, 12 writeToReplayFrame, 36 signal; the rest of 1..46 are cInstanceNode's /
 // cSortObjNode's / cTypeObjNode's / cObjNode's; new virtuals 47 applyBoost, 48 applyDrag, 49 boostStart, 50 boostEnd).
@@ -42,7 +42,7 @@ struct cObjNode;
 struct tInstanceRecord;
 
 // World-script data that makes a boost node (On Tour tMakeBoostData, 0x24; same offsets). [O] On Tour's
-// cBoostNode(cBucketList*, int, tInstanceRecord*, const tMakeBoostData*); [U] cBoostNode_cBoostNode1 (view
+// cBoostNode(cBucketList*, int, tInstanceRecord*, const tMakeBoostData*); [U] cBoostNode::cBoostNode (view
 // sDef_341388) stores Type, BoostTime seconds * TimerHz, MaxSpeed * 27.78 and Drag, and normalises (BoostX, BoostY,
 // BoostZ) into Boost (all zero: a default direction by Type). cBoostModifier's tAddBoostData (object/boostmodifier.h)
 // has the same layout.
@@ -86,7 +86,7 @@ struct cBoostNode : public cInstanceNode {
     //   [R] cBoostNode_vtbl (0x004914E0) in both ctors and the dtor; [P] 0xC; [U] update calls slots 49 / 47 / 48 / 50
     //       / 34
     // cBoostNode's notes on cInstanceNode's fields:
-    //   ObjNodeType: [R] the type arg (cInstanceNode_cInstanceNode1)
+    //   ObjNodeType: [R] the type arg (cInstanceNode::cInstanceNode)
     //   Instance: [R] ctor1 transforms a Type 2 Boost by its matrix (+0x10); [U] update passes it to each being's
     //       intersect test (lw)
     char unk_01C[0x4];              // 0x1C padding before the 16-byte aligned state (no access)
@@ -109,22 +109,21 @@ struct cBoostNode : public cInstanceNode {
     // Time is out. kBoostType_Local: ctor1 turns Boost by the instance's matrix and negates MaxSpeed, update skips
     // computer riders, applyBoost pushes along Boost whenever the being is not moving against it.
     enum eBoostType { kBoostType_Timed = 1, kBoostType_Local = 2 };
-    // The signal that restarts Time from BoostTime (name ours): [U] cBoostNode_signal ignores every other one.
+    // The signal that restarts Time from BoostTime (name ours): [U] cBoostNode::signal ignores every other one.
     enum { kBoostSignal_Restart = 1 };
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cBoostNode();   // g++'s own symbol _$_10cBoostNode (the retail label renamed)
-    cBoostNode(int bucket, tObjNodeType nodeType, tInstanceRecord* instance, tMakeBoostData* def)
-        __asm__("cBoostNode_cBoostNode1");
-    cBoostNode(int bucket, cBxReplayFrame* stream) __asm__("cBoostNode_cBoostNode");
+    cBoostNode(int bucket, tObjNodeType nodeType, tInstanceRecord* instance, tMakeBoostData* def);
+    cBoostNode(int bucket, cBxReplayFrame* stream) __asm__("__10cBoostNodeiP14cBxReplayFrame");
     // Its own virtuals, slots 47-50 of cBoostNode_vtbl:
-    virtual void applyBoost(cBeing* obj) __asm__("cBoostNode_applyBoost");     // 47
-    virtual void applyDrag(cBeing* obj) __asm__("cBoostNode_applyDrag");       // 48
-    virtual void boostStart() __asm__("cBoostNode_boostStart__FPv");           // 49 (empty)
-    virtual void boostEnd() __asm__("cBoostNode_boostEnd__FPv");               // 50 (empty)
-    virtual void update() __asm__("cBoostNode_update");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBoostNode_writeToReplayFrame");
-    virtual void signal(int msg, float) __asm__("cBoostNode_signal");
+    virtual void applyBoost(cBeing* obj);     // 47
+    virtual void applyDrag(cBeing* obj);       // 48
+    virtual void boostStart();           // 49 (empty)
+    virtual void boostEnd();               // 50 (empty)
+    virtual void update();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    virtual void signal(int msg, float);
 };
 
 CHECK_OFFSET(cBoostNode, unk_01C, 0x1C);
@@ -139,7 +138,7 @@ CHECK_SIZE(cBoostNode, 0x50);
 RETAIL_VTABLE_ALIAS("_vt$10cBoostNode", "cBoostNode_vtbl")
 
 // cBoostNodeState (On Tour, 0x30): the boost state cBoostNode carries at +0x20 (Boost .. Type above, written out
-// inline there); cBoostNode_applyBoost reads it as one (view sParams_341818, inside sSph_341818 at 0x20).
+// inline there); cBoostNode::applyBoost reads it as one (view sParams_341818, inside sSph_341818 at 0x20).
 struct cBoostNodeState {
     t4Vector Boost;                 // 0x00 [O]
     float MaxSpeed;                 // 0x10 [O]

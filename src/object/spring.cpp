@@ -24,7 +24,7 @@
 #include "bx/appman.h"
 
 //100%
-INCLUDE_ASM("object/spring", cSpring_cSpring__FPv);
+INCLUDE_ASM("object/spring", __7cSpring);
 #ifdef SKIP_ASM
 /**
  * Constructs a spring with no node array (Nodes, +0x24, = 0).
@@ -52,14 +52,14 @@ cSpring::~cSpring()
 #endif
 
 //100%
-INCLUDE_ASM("object/spring", cSpring_setupSpring);
+INCLUDE_ASM("object/spring", setupSpring__7cSpringP11tSpringDataf);
 #ifdef SKIP_ASM
 /**
  * Sets a spring up from its data and length: copies the parameters and lays the nodes out evenly.
  *
  * Copies the node count (data +0x1C, On Tour Width) to +0x0 and the parameters at data +0x0..+0x18 to +0x4..+0x1C;
  * the one at data +0x14 is stored scaled by 1e-6. The spacing (+0x20) is @p len / (count - 1); then
- * cSpring_setupNodes() builds the nodes. On Tour asserts Width <= kMaxSpringNodes; retail does not.
+ * cSpring::setupNodes() builds the nodes. On Tour asserts Width <= kMaxSpringNodes; retail does not.
  *
  * @param sdata    the spring data (On Tour tSpringData* sdata)
  * @param len  the spring's length (On Tour length)
@@ -82,7 +82,7 @@ void cSpring::setupSpring(tSpringData* sdata, float len)
 #endif
 
 //100%
-INCLUDE_ASM("object/spring", cSpring_cSpring1);
+INCLUDE_ASM("object/spring", __7cSpringP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a spring from a replay frame.
@@ -101,7 +101,7 @@ cSpring::cSpring(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/spring", cSpring_setupNodes);
+INCLUDE_ASM("object/spring", setupNodes__7cSpring);
 #ifdef SKIP_ASM
 struct sSpNode_53EF0 {
     t4Vector p;         // 0x00
@@ -139,7 +139,7 @@ void cSpring::setupNodes()
 #endif
 
 //100%
-INCLUDE_ASM("object/spring", cSpring_update);
+INCLUDE_ASM("object/spring", update__7cSpring);
 #ifdef SKIP_ASM
 
 /**
@@ -193,14 +193,14 @@ void cSpring::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/spring", cSpring_writeToReplayFrame);
+INCLUDE_ASM("object/spring", writeToReplayFrame__7cSpringP14cBxReplayFrame);
 #ifdef SKIP_ASM
 
 /**
  * Saves a spring into a replay frame: its parameters, then its nodes.
  *
  * Writes the first 0x24 bytes of the spring (count and parameters, On Tour cSpringState) and then the node array
- * (Nodes +0x24, count * 0x50 bytes) through the frame's virtual write (slot 1). cSpring_cSpring1 reads them back.
+ * (Nodes +0x24, count * 0x50 bytes) through the frame's virtual write (slot 1). cSpring::cSpring reads them back.
  *
  * @param stream  the replay frame to write to (On Tour data)
  */

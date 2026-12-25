@@ -9,14 +9,14 @@
 //                             Emitter") +
 //                             ctor tParticleEmitter_tParticleEmitter (empty) in cBoardSparkFX's ctor; embedded at +0x10 / +0x20 below.
 //   cStaticEmitter            a fixed emitter (cParticleModifier, cMultiParticle). Size 0x190: cMemMan_alloc(0x190,
-//                             "Emitter") + ctor cStaticEmitter_cStaticEmitter in cMultiParticle_setupMultiParticle. Vtable cStaticEmitter_vtbl.
+//                             "Emitter") + ctor cStaticEmitter_cStaticEmitter in cMultiParticle::setupMultiParticle. Vtable cStaticEmitter_vtbl.
 //   cBaseClass_DynamicEmitter an emitter that follows a moving source and keeps a ring of sub-emitter positions.
 //                             Size 0x200: embedded at cDynamicParticleModifier +0x60 with ParticleData at +0x260, and
 //                             cDynamicColourEmitter's own fields start at +0x200. Vtable cBaseClass_DynamicEmitter_vtbl
 //                             (7 slots: 1 purge, 2 reset, 3 setupEmitter, 4 dtor, 5 Allocate, 6 writeToReplayFrame,
 //                             7 readFromReplayFrame).
 //   cDynamicEmitter           : cBaseClass_DynamicEmitter, no members (size 0x200, On Tour too); vtable
-//                             cDynamicEmitter_vtbl (own dtor in slot 4); constructed inline by cDynamicParticleModifier_cDynamicParticleModifier1.
+//                             cDynamicEmitter_vtbl (own dtor in slot 4); constructed inline by cDynamicParticleModifier::cDynamicParticleModifier1.
 //   cDynamicColourEmitter     : cBaseClass_DynamicEmitter + a colour per sub-emitter. Size 0x210: cMemMan_alloc(0x210,
 //                             "mEmitter") + ctor cDynamicColourEmitter_cDynamicColourEmitter in cBoardSparkFX's ctor. Vtable
 //                             cDynamicColourEmitter_vtbl.
@@ -345,7 +345,7 @@ struct t4Vector;
 struct cStaticEmitter {
     float Duration;                 // 0x000 [O]; [R] setupEmitter (cStaticEmitter_setupEmitter); [U] update counts it down by one app
                                     //       tick (negative = endless, 0 = stopped), setTime cStaticEmitter_setTime, replay
-                                    //       record; cParticleModifier_update watches it
+                                    //       record; cParticleModifier::update watches it
     int TextureId;                  // 0x004 [O]; [R] setupEmitter (particle data +0xC4); [U] render: the effect texture
                                     //       is TheGraphicsMan->texIds[TextureId + (int)mCurrentFlipTexture]
     int BlendMode;                  // 0x008 [O]; [R] setupEmitter (data +0xC8); [U] render maps it through gBlendTable
@@ -392,7 +392,7 @@ RETAIL_VTABLE_ALIAS("_vt$14cStaticEmitter", "cStaticEmitter_vtbl")
 // The moving emitter base (On Tour class cBaseClass_DynamicEmitter, 0x200).
 struct cBaseClass_DynamicEmitter {
     float Duration;                 // 0x000 [O]; [U] setupEmitter (cBaseClass_DynamicEmitter_setupEmitter), setTime (cBaseClass_DynamicEmitter_setTime), replay
-                                    //       record; cDynamicParticleModifier_update tests it (its +0x60)
+                                    //       record; cDynamicParticleModifier::update tests it (its +0x60)
     int TextureId;                  // 0x004 [O]; [U] setupEmitter (particle data +0xC4); render: texIds[TextureId +
                                     //       (int)mCurrentFlipTexture]
     int BlendMode;                  // 0x008 [O]; [U] setupEmitter (data +0xC8); render maps it through gBlendTable
@@ -426,8 +426,8 @@ struct cBaseClass_DynamicEmitter {
     t4Vector m_currColour;          // 0x1D0 [O]; [U] setupEmitter zeroes it; cDynamicColourEmitter::update stores the
                                     //       colour argument (or uses this)
     int m_enabledCount;             // 0x1E0 [O]; [P] getEnabledCount lw 0x1E0; [R] ctor 0; [U] updateBASE +/- 1, reset
-                                    //       zeroes it, render returns at 0; cDynamicParticleModifier_update waits for 0
-                                    //       (its +0x240)
+                                    //       zeroes it, render returns at 0; cDynamicParticleModifier::update waits for
+                                    //       0 (its +0x240)
     sDrawState mDrawState;          // 0x1E4 [O] (On Tour 0x10; retail's carries 2 texture ids at +0x10,
                                     //       render/ps2graphicsman.h); [R] ctor: memset 0x10 + both ids -1; [U]
                                     //       setupEmitter copies the default state sDrawState_s_defaultDrawState and sets bit fields,

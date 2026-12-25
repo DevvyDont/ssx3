@@ -24,11 +24,11 @@
 #include "object/boostmodifier.h"
 
 #ifdef SKIP_ASM
-extern "C" void* cAvaSplineModifier_cAvaSplineModifier(cAvaSplineModifier* self, tInstanceRecord* src);
+extern "C" void* __18cAvaSplineModifierP15tInstanceRecord(cAvaSplineModifier* self, tInstanceRecord* src);
 #endif
 
 //100%
-INCLUDE_ASM("object/avasplinemodifier", cAvaSplineModifier_cAvaSplineModifier);
+INCLUDE_ASM("object/avasplinemodifier", __18cAvaSplineModifierP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Constructs an avalanche spline modifier for an instance.
@@ -46,7 +46,7 @@ cAvaSplineModifier::cAvaSplineModifier(tInstanceRecord* src)
 #endif
 
 //100%
-INCLUDE_ASM("object/avasplinemodifier", cAvaSplineModifier_cAvaSplineModifier1);
+INCLUDE_ASM("object/avasplinemodifier", __18cAvaSplineModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs an avalanche spline modifier from a replay frame.
@@ -66,7 +66,7 @@ cAvaSplineModifier::cAvaSplineModifier(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/avasplinemodifier", cAvaSplineModifier_update);
+INCLUDE_ASM("object/avasplinemodifier", update__18cAvaSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Updates the avalanche spline modifier: fills Transform (+0x40) from its instance (cObjectInterface_getAvaSplineTransform, called with two
@@ -79,7 +79,7 @@ void cAvaSplineModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/avasplinemodifier", cAvaSplineModifier_writeToReplayFrame);
+INCLUDE_ASM("object/avasplinemodifier", writeToReplayFrame__18cAvaSplineModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Saves an avalanche-spline modifier to a replay frame: Instance (writeReplayInstance, slot 5), then the 0x30 bytes

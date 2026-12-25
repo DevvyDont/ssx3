@@ -53,7 +53,7 @@
 #include "bx/math3d.h"
 
 //100%
-INCLUDE_ASM("object/rollermodifier", cRollerModifier_cRollerModifier);
+INCLUDE_ASM("object/rollermodifier", __15cRollerModifierPC14tAddRollerDataPC14tIntersectInfoPC12tCollideInfo);
 #ifdef SKIP_ASM
 
 static inline void SetBits_DA70(unsigned int* w, unsigned int mask, unsigned int bits)
@@ -67,7 +67,7 @@ static inline void SetBits_DA70(unsigned int* w, unsigned int mask, unsigned int
  * Takes the instance from the hit, copies its sphere tree, mass, elasticity, centre-of-mass offset and
  * inverse inertia (halved); starts at the instance's pose moved to the centre of mass; sets the contact
  * constants (elasticity 0.1, friction 0.4, stop speed 277.78, no drag), updates the instance's flag bits and
- * gives it its first kick with cRollerModifier_Collision().
+ * gives it its first kick with cRollerModifier::Collision().
  *
  * @param rdata  the roller data (On Tour tAddRollerData)
  * @param ii     the hit (On Tour tIntersectInfo*): its sphere tree and instance
@@ -126,7 +126,7 @@ cRollerModifier::cRollerModifier(const tAddRollerData* rdata, const tIntersectIn
 #endif
 
 //100%
-INCLUDE_ASM("object/rollermodifier", cRollerModifier_Collision);
+INCLUDE_ASM("object/rollermodifier", Collision__15cRollerModifierPC12tCollideInfoPC14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Sets a roller's motion from a collision: a push along the hit direction plus an upward kick and a spin.
@@ -151,7 +151,7 @@ void cRollerModifier::Collision(const tCollideInfo* tc, const tIntersectInfo*)
 #endif
 
 //100%
-INCLUDE_ASM("object/rollermodifier", cRollerModifier_cRollerModifier1);
+INCLUDE_ASM("object/rollermodifier", __15cRollerModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 void* cWorld_getPolyModelInfo(void* a, void* b) __asm__("cWorld_getPolyModelInfo__FPvT0");
 extern "C" void SphereTree_TransformAbs(void* self, void* m, float scale);
@@ -159,11 +159,11 @@ extern "C" void SphereTree_TransformAbs(void* self, void* m, float scale);
 /**
  * Constructs a roller modifier from a replay frame.
  *
- * Builds the bases (cTransformModifier_vtbl, then cRigidBody_cRigidBody and cRollerModifier_vtbl), constructs the
- * sphere tree, reads the rigid body (cRigidBody_readFromReplayFrame), 40 bytes of roller data and the instance through
+ * Builds the bases (cTransformModifier_vtbl, then cRigidBody::cRigidBody and cRollerModifier_vtbl), constructs the
+ * sphere tree, reads the rigid body (cRigidBody::readFromReplayFrame), 40 bytes of roller data and the instance through
  * the stream, attaches the instance's mesh sphere tree, restores the centre-of-mass offset and the halved body inertia
  * from the instance data, rebuilds Transform from the body pose, transforms the sphere tree and recomputes the inertia
- * (cRollerModifier_updateMOI, cRigidBody_updateImplicit).
+ * (cRollerModifier::updateMOI, cRigidBody::updateImplicit).
  *
  * @param stream  replay stream to read from
  */
@@ -201,7 +201,7 @@ cRollerModifier::cRollerModifier(cBxReplayFrame* stream)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/rollermodifier", cRollerModifier_writeToReplayFrame);
+INCLUDE_ASM("object/rollermodifier", writeToReplayFrame__15cRollerModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the roller modifier to a replay frame: its rigid body (+0x30), the 0x28-byte cRollerNodeState (+0x4) and
@@ -221,7 +221,7 @@ void cRollerModifier::writeToReplayFrame(cBxReplayFrame* obj)
 #endif
 
 //100%
-INCLUDE_ASM("object/rollermodifier", cRollerModifier_updateMOI);
+INCLUDE_ASM("object/rollermodifier", updateMOI__15cRollerModifier);
 #ifdef SKIP_ASM
 // The 3x3 rotation part of a 4x4 matrix.
 static inline t3Matrix Get33_E248(const t4Matrix& m)
@@ -283,7 +283,7 @@ static inline t3Matrix MulI_E248(const t3Matrix& a, const cRollerModifier* body)
  * Rotates the roller's body-space inverse inertia into world space for its rigid body.
  *
  * Turns the body's orientation quaternion (+0x40) into a rotation R and stores R * InvBodyMOI * R^T (InvBodyMOI at
- * +0x280) as the rigid body's InvMOI (+0x80), ready for cRigidBody_updateImplicit.
+ * +0x280) as the rigid body's InvMOI (+0x80), ready for cRigidBody::updateImplicit.
  */
 void cRollerModifier::updateMOI()
 {
@@ -299,7 +299,7 @@ void cRollerModifier::updateMOI()
 #endif
 
 //100%
-INCLUDE_ASM("object/rollermodifier", cRollerModifier_getBodyPose);
+INCLUDE_ASM("object/rollermodifier", getBodyPose__C15cRollerModifier);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm (dst = v rotated by quaternion q).
 static inline void vu0QuatRotToRM(t4vect& dst, const t4vect& q, const t4vect& v)
@@ -371,7 +371,7 @@ tPose cRollerModifier::getBodyPose() const
 #endif
 
 //100%
-INCLUDE_ASM("object/rollermodifier", cRollerModifier_update);
+INCLUDE_ASM("object/rollermodifier", update__15cRollerModifier);
 #ifdef SKIP_ASM
 /**
  * Runs the roller for one frame.
@@ -418,7 +418,7 @@ void cRollerModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/rollermodifier", cRollerModifier_updateRootTransform__FPv);
+INCLUDE_ASM("object/rollermodifier", updateRootTransform__15cRollerModifier);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the roller modifier's updateRootTransform has an empty body.
@@ -429,7 +429,7 @@ void cRollerModifier::updateRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/rollermodifier", cRollerModifier_translateMe);
+INCLUDE_ASM("object/rollermodifier", translateMe__15cRollerModifierRC8t4Vector);
 #ifdef SKIP_ASM
 extern "C" void SphereTree_MoveOffset(void* p, const t4Vector* d);
 
@@ -437,7 +437,7 @@ extern "C" void SphereTree_MoveOffset(void* p, const t4Vector* d);
  * Moves the roller by an offset: its rigid body's position and its collision sphere tree.
  *
  * Adds @p off to the body position (+0x30) and shifts the sphere tree (+0xE0) by the same amount with
- * SphereTree_MoveOffset. cRollerModifier_collide uses it to push the roller out of what it hit.
+ * SphereTree_MoveOffset. cRollerModifier::collideWorld uses it to push the roller out of what it hit.
  *
  * @param off  the offset (On Tour off)
  */
@@ -449,7 +449,7 @@ void cRollerModifier::translateMe(const t4Vector& off)
 #endif
 
 //100%
-INCLUDE_ASM("object/rollermodifier", cRollerModifier_collide);
+INCLUDE_ASM("object/rollermodifier", collideWorld__15cRollerModifier);
 #ifdef SKIP_ASM
 extern "C" float GetResolution__C10SphereTree(void* self);
 extern void cRigidBody_rigidImpact_EDC8(void* self, void* hit, void* normal, float a, float b) __asm__("cRigidBody_rigidImpact");
@@ -467,7 +467,7 @@ struct sHitEDC8 {
 } __attribute__((aligned(16)));
 
 /**
- * Resolves a roller's contact with the world for this frame (cRollerModifier_update calls it directly).
+ * Resolves a roller's contact with the world for this frame (cRollerModifier::update calls it directly).
  *
  * Queries the Nash grid with the roller's sphere tree. If it penetrates, it is pushed out along the normal
  * (depth + 2) and its linear and angular motion is damped to 97.5 %. If the contact point is moving into the

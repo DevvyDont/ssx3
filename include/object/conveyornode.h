@@ -15,9 +15,9 @@
 // it; getNodeState returns +0x1C), ending at 0x48; [O] On Tour 0x44 = cInstanceNode 0x18 + cConveyorNodeState 0x2C.
 // Bases: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), then
 // cConveyorNodeState (On Tour 0x2C) at 0x1C (the state written out). The vptr is at 0xC.
-// Constructors: cConveyorNode_cConveyorNode (bucket, record, tMakeConveyorData*: cInstanceNode_cInstanceNode1(this,
+// Constructors: cConveyorNode::cConveyorNode (bucket, record, tMakeConveyorData*: cInstanceNode::cInstanceNode(this,
 // bucket, 15, record), vtable, Vel, UVScroll = (UScroll, VScroll), UV = 0, Rotate[0..7] = Rotate0..7, record flags)
-// and cConveyorNode_cConveyorNode1 (bucket, cBxReplayFrame*: cInstanceNode_cInstanceNode, vtable, the 0x2C-byte
+// and cConveyorNode::cConveyorNode (bucket, cBxReplayFrame*: cInstanceNode::cInstanceNode, vtable, the 0x2C-byte
 // state). Destructor cConveyorNode__cConveyorNode__FPv (vtable, cInstanceNode__cInstanceNode). Vtable
 // cConveyorNode_vtbl (0x00490570, 46 slots: 1 dtor, 2 update, 4 render, 12 writeToReplayFrame, 19 getNodeState, 42
 // updateIntersectInfo; the rest are cInstanceNode's / cSortObjNode's / cTypeObjNode's / cObjNode's).
@@ -40,7 +40,7 @@ struct cObjNode;
 struct tInstanceRecord;
 
 // World-script data that makes a conveyor (On Tour tMakeConveyorData, 0x34; same offsets). [O] On Tour's
-// cConveyorNode(cBucketList*, tInstanceRecord*, const tMakeConveyorData*); [U] cConveyorNode_cConveyorNode (view
+// cConveyorNode(cBucketList*, tInstanceRecord*, const tMakeConveyorData*); [U] cConveyorNode::cConveyorNode (view
 // sDesc_3010) stores Vel, builds the UV scroll from (UScroll, VScroll) and copies Rotate0..7 (read as an array of 8).
 struct tMakeConveyorData {
     tResourceID InstId;             // 0x00 [O] tResourceID; [U] MakeConveyorFunc's instance lookup (-1: the script's
@@ -85,7 +85,7 @@ struct cConveyorNode : public cInstanceNode {
     //   [R] cConveyorNode_vtbl (0x00490570) in both ctors and the dtor; [P] 0xC; [U] updateIntersectInfo calls slot 24
     //       (getRootTransform)
     // cConveyorNode's notes on cInstanceNode's fields:
-    //   ObjNodeType: [R] node type 15 (cInstanceNode_cInstanceNode1)
+    //   ObjNodeType: [R] node type 15 (cInstanceNode::cInstanceNode)
     //   Instance: [R] ctor marks the record's flags (+0x8); [U] updateIntersectInfo walks its model's (+0x80) mesh
     //       hierarchy, render culls / draws it
     // --- cConveyorNodeState (On Tour 0x2C; [R] the replay ctor reads 0x2C bytes here, writeToReplayFrame writes them,
@@ -101,14 +101,13 @@ struct cConveyorNode : public cInstanceNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cConveyorNode();   // g++'s own symbol _$_13cConveyorNode (the retail label renamed)
-    cConveyorNode(int bucket, tInstanceRecord* instRecord, tMakeConveyorData* desc)
-        __asm__("cConveyorNode_cConveyorNode");
-    cConveyorNode(int bucket, cBxReplayFrame* stream) __asm__("cConveyorNode_cConveyorNode1");
-    virtual void update() __asm__("cConveyorNode_update");
-    virtual void render() __asm__("cConveyorNode_render");
-    virtual void* getNodeState() __asm__("cConveyorNode_getNodeState__FPv");
-    virtual void updateIntersectInfo(tIntersectInfo& hit) __asm__("cConveyorNode_updateIntersectInfo");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cConveyorNode_writeToReplayFrame");
+    cConveyorNode(int bucket, tInstanceRecord* instRecord, tMakeConveyorData* desc);
+    cConveyorNode(int bucket, cBxReplayFrame* stream) __asm__("__13cConveyorNodeiP14cBxReplayFrame");
+    virtual void update();
+    virtual void render();
+    virtual void* getNodeState();
+    virtual void updateIntersectInfo(tIntersectInfo& hit);
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
 };
 
 CHECK_OFFSET(cConveyorNode, Vel, 0x1C);

@@ -186,7 +186,7 @@ INCLUDE_ASM("util/objectinterface", cObjectInterface_getAIIndex);
 /**
  * Returns being @p obj's AI index (cBeing::getAIIndex, slot 7).
  *
- * cMoveNode_onCollide passes the colliding being's index to its root transform modifier's slot-9 test.
+ * cMoveNode::onCollide passes the colliding being's index to its root transform modifier's slot-9 test.
  *
  * @param obj  the being interface (a rider's +0x6C0 subobject, as cObjectInterface_getBeing returns)
  * @return the being's AI index

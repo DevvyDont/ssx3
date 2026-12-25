@@ -31,7 +31,7 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_cAnimNode);
+INCLUDE_ASM("object/animnode", __9cAnimNodei12tObjNodeTypeP15tInstanceRecordb);
 #ifdef SKIP_ASM
 struct sFlagOwner_E348;
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -46,7 +46,7 @@ struct tAnimMat : t4Matrix {
  *
  * Builds the cMoveNode part (at +0x14), then allocates one 64-byte matrix per mesh of the instance's model into
  * AnimMats ("AnimMats") and builds the mesh cache (setAnimMeshCache). The animation state starts at the first frame's
- * start time (cAnimFrame_getStartTime of AnimFrames, else 0) in CurrTime and CacheTime, with no frame event (1e10)
+ * start time (cAnimFrame::getStartTime of AnimFrames, else 0) in CurrTime and CacheTime, with no frame event (1e10)
  * and the mesh velocities stale. When forceVisible is set or the record flags have bit 0, the record flags get bit 0x4
  * and lose bit 0x2. Ends with cacheFrame.
  *
@@ -81,7 +81,7 @@ cAnimNode::cAnimNode(int bucket, tObjNodeType type, tInstanceRecord* pInstance, 
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_cAnimNode1);
+INCLUDE_ASM("object/animnode", __9cAnimNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs the animation-node base of an animated object from a replay frame.
@@ -97,7 +97,7 @@ cAnimNode::cAnimNode(int bucket, cBxReplayFrame* data) : cMoveNode(bucket, data)
     int skippedWord;
     cMoveNode* node = this;
     t4Matrix** slot = &AnimMats;
-    // The element type has an empty constructor (tAnimMat, cAnimNode_cAnimNode); the array new keeps its loop.
+    // The element type has an empty constructor (tAnimMat, cAnimNode::cAnimNode); the array new keeps its loop.
     *slot = new ("AnimMats", 0x20000000, 0) tAnimMat[node->Instance->m_Model->m_iNumMeshes];
     setAnimMeshCache();
     data->read((char*)static_cast<cAnimNodeState*>(this), sizeof(cAnimNodeState));
@@ -128,15 +128,15 @@ cAnimNode::~cAnimNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_updateRootTransform);
+INCLUDE_ASM("object/animnode", updateRootTransform__9cAnimNode);
 #ifdef SKIP_ASM
 /**
  * Rebuilds the animation matrices after the node's root transform changed.
  *
- * Calls virtual slot 52 (cAnimNode_cacheFrame, cache the frame) first, then makeAnimMats (slot 33,
- * cAnimNode_makeAnimMats) on the root transform from slot 24 (cMoveNode_getRootTransform) into AnimMats (+0x44),
+ * Calls virtual slot 52 (cAnimNode::cacheFrame, cache the frame) first, then makeAnimMats (slot 33,
+ * cAnimNode::makeAnimMats) on the root transform from slot 24 (cMoveNode::getRootTransform) into AnimMats (+0x44),
  * and clears RootTransformDirty (bit 0 of the cMoveNode part's Flags, +0x26). Overrides
- * cMoveNode_updateRootTransform (vtable slot 51).
+ * cMoveNode::updateRootTransform (vtable slot 51).
  */
 void cAnimNode::updateRootTransform()
 {
@@ -147,7 +147,7 @@ void cAnimNode::updateRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_makeAnimMats);
+INCLUDE_ASM("object/animnode", makeAnimMats__9cAnimNodePC8t4MatrixP8t4Matrix);
 #ifdef SKIP_ASM
 struct sFsMat44_DD18 {
     float m[4][4];
@@ -271,7 +271,7 @@ static inline sFsMtx_DD18 mulScaledFS(const sFsMtx_DD18& parent, const sFsMtx_DD
 struct sFsBone_DD18 {
     int parent;             // 0x0
     char pad_0x4[0x4];
-    int animated;           // 0x8: matrix comes from cAnimNode_getFrameMat
+    int animated;           // 0x8: matrix comes from cAnimNode::getFrameMat
     sFsMtx_DD18* mtx;       // 0xC
 };
 
@@ -290,7 +290,7 @@ struct sFsModel_DD18 {
 /**
  * Builds the world matrix of every bone of the node's model from the root or its parent bone.
  *
- * Animated bones take the current animation matrix (cAnimNode_getFrameMat), others their rest matrix; translations
+ * Animated bones take the current animation matrix (cAnimNode::getFrameMat), others their rest matrix; translations
  * are
  * scaled by the model's scale.
  *
@@ -327,7 +327,7 @@ void cAnimNode::makeAnimMats(const t4Matrix* vroot, t4Matrix* animMats)
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_getFrameMat);
+INCLUDE_ASM("object/animnode", getFrameMat__C9cAnimNodei);
 #ifdef SKIP_ASM
 /**
  * Returns the frame matrix of one animated mesh, or the identity matrix when there are no anim frames.
@@ -346,7 +346,7 @@ void* cAnimNode::getFrameMat(int i) const
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_cacheFrame);
+INCLUDE_ASM("object/animnode", cacheFrame__9cAnimNode);
 #ifdef SKIP_ASM
 struct sFlagOwner_E348 {
     int field_0x0;
@@ -363,7 +363,7 @@ struct sFlagOwner_E348 {
  * Brings every animated mesh's frame to the node's cache time and marks the mesh velocities stale.
  *
  * For each of NumAnimMeshes (+0x40) entries of AnimFrames (+0x48, 0xD0 bytes each) it calls the frame's virtual slot
- * 2 with CacheTime (+0x4); then sets MeshVelocityDirty (+0x10) so cAnimNode_updateMeshVelocity recomputes the velocities on demand.
+ * 2 with CacheTime (+0x4); then sets MeshVelocityDirty (+0x10) so cAnimNode::updateMeshVelocity recomputes the velocities on demand.
  * Slot 52 of cAnimNode's vtable.
  */
 void cAnimNode::cacheFrame()
@@ -385,7 +385,7 @@ void cAnimNode::cacheFrame()
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_writeToReplayFrame);
+INCLUDE_ASM("object/animnode", writeToReplayFrame__9cAnimNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the animation-node base of an animated object to a replay frame.
@@ -405,7 +405,7 @@ void cAnimNode::writeToReplayFrame(cBxReplayFrame* data)
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_setAnimMeshCache);
+INCLUDE_ASM("object/animnode", setAnimMeshCache__9cAnimNode);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
@@ -452,7 +452,7 @@ void cAnimNode::setAnimMeshCache()
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_calcPosition);
+INCLUDE_ASM("object/animnode", calcPosition__9cAnimNodeP15tInstanceRecordiR8t4Vector);
 #ifdef SKIP_ASM
 // t4Matrix with an empty constructor, as the matrix array here was declared (ctor only).
 struct t4MatrixCtor : t4Matrix {
@@ -507,7 +507,7 @@ void cAnimNode::calcPosition(tInstanceRecord* inst, int mesh, t4Vector& pos)
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_updateIntersectInfo);
+INCLUDE_ASM("object/animnode", updateIntersectInfo__9cAnimNodeR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Adds the motion of the animated mesh that was hit to an intersection's velocity and angular velocity.
@@ -541,7 +541,7 @@ void cAnimNode::updateIntersectInfo(tIntersectInfo& intInfo)
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_updateMeshVelocity);
+INCLUDE_ASM("object/animnode", updateMeshVelocity__9cAnimNode);
 #ifdef SKIP_ASM
 // The translation row of mesh @p i's animation matrix. Same-layout cast: t4Vector only adds constructors to
 // t4Vector.
@@ -556,7 +556,7 @@ static inline t4Vector boneE798Pos(cAnimNode* self, int i)
  * If the cMoveNode part's RootTransformDirty flag (Flags bit 0) is set, virtual slot 51 refreshes the root first.
  * For each mesh of the model's hierarchy (Instance->m_Model: m_iNumMeshes entries of m_MeshHeirarchy) the
  * MeshVelocity entry is zeroed; meshes with an animation (m_MeshAnim) take the next AnimFrames entry and
- * cAnimFrame_getDeriv gives its position/rotation derivatives at CacheTime. Both are scaled by the animation speed
+ * cAnimFrame::getDeriv gives its position/rotation derivatives at CacheTime. Both are scaled by the animation speed
  * (virtual slot 53) times the frame rate (cAppMan_TheAppMan->TimerHz), the rotation also by degrees-to-radians and an
  * Euler matrix built from the frame's negated angles (Vals[3..5]), then transformed by the mesh's AnimMats matrix. A
  * mesh with a parent adds the parent's velocity plus (offset x parent angular velocity) and the parent's angular
@@ -628,7 +628,7 @@ void cAnimNode::updateMeshVelocity()
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_frameUpdate);
+INCLUDE_ASM("object/animnode", frameUpdate__9cAnimNode);
 #ifdef SKIP_ASM
 extern "C" void cObjectInterface_runFrameUpdateScript(tInstanceRecord* list);
 
@@ -652,7 +652,7 @@ bool cAnimNode::frameUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("object/animnode", cAnimNode_frameUpdateEvent);
+INCLUDE_ASM("object/animnode", frameUpdateEvent__9cAnimNodef);
 #ifdef SKIP_ASM
 /**
  * Tells whether a time lies inside the range stored at offsets 8 and 0xC.

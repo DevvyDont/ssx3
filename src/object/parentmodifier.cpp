@@ -23,17 +23,17 @@
 #include "object/boostmodifier.h"
 
 #ifdef SKIP_ASM
-extern "C" void* cParentModifier_cParentModifier1(cParentModifier* self, tInstanceRecord* parentInstance, int meshIndex,
+extern "C" void* __15cParentModifierP15tInstanceRecordiPC8t4Vector(cParentModifier* self, tInstanceRecord* parentInstance, int meshIndex,
                                                   const t4Vector* pos);
 #endif
 
 //100%
-INCLUDE_ASM("object/parentmodifier", cParentModifier_cParentModifier1);
+INCLUDE_ASM("object/parentmodifier", __15cParentModifierP15tInstanceRecordiPC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Constructs a parent modifier: an offset that follows a mesh of another instance.
  *
- * Builds the position-modifier base from pos (cPositionModifier_cPositionModifier), installs cParentModifier_vtbl and stores ParentInst and
+ * Builds the position-modifier base from pos (cPositionModifier::cPositionModifier), installs cParentModifier_vtbl and stores ParentInst and
  * Mesh.
  *
  * @param parentInstance  instance record to follow
@@ -49,12 +49,12 @@ cParentModifier::cParentModifier(tInstanceRecord* parentInstance, int meshIndex,
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/parentmodifier", cParentModifier_cParentModifier);
+INCLUDE_ASM("object/parentmodifier", __15cParentModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a parent modifier from a replay frame: the position-modifier part, then Mesh and ParentInst.
  *
- * Runs cPositionModifier_cPositionModifier2 (On Tour cPositionModifier(cBxReplayFrame*)), stores cParentModifier_vtbl, reads 4 bytes into
+ * Runs cPositionModifier::cPositionModifier (On Tour cPositionModifier(cBxReplayFrame*)), stores cParentModifier_vtbl, reads 4 bytes into
  * Mesh (+0x90, frame slot 2) and ParentInst (slot 3).
  *
  * @param stream  the replay frame to read from (On Tour cBxReplayFrame* data)
@@ -67,7 +67,7 @@ cParentModifier::cParentModifier(cBxReplayFrame* stream) : cPositionModifier(str
 #endif
 
 //100%
-INCLUDE_ASM("object/parentmodifier", cParentModifier_updateRootTransform);
+INCLUDE_ASM("object/parentmodifier", updateRootTransform__15cParentModifier);
 #ifdef SKIP_ASM
 extern "C" void cInstanceNode_buildMeshMat(void* model, int bone, t4Matrix* out);
 
@@ -102,7 +102,7 @@ void cParentModifier::updateRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/parentmodifier", cParentModifier_updateIntersectInfo);
+INCLUDE_ASM("object/parentmodifier", updateIntersectInfo__15cParentModifierR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Lets the parent instance's node fill an intersection record as if it hit Mesh.
@@ -130,7 +130,7 @@ void cParentModifier::updateIntersectInfo(tIntersectInfo& obj)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/parentmodifier", cParentModifier_writeToReplayFrame);
+INCLUDE_ASM("object/parentmodifier", writeToReplayFrame__15cParentModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Saves a parent modifier to a replay frame: the position-modifier state, Mesh (+0x90) and ParentInst

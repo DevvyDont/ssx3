@@ -6,7 +6,7 @@
 // src/object/multiparticle.cpp (0x3579C8-0x357FA0), the rest in src/object/multiparticle.cpp (0x358020-0x358380). No EA
 // path in the preview (On Tour: all_in_one_object.cpp), so the header takes the retail unit name.
 //   cMultiParticle    0x50: cMemMan_alloc(0x50, "MultiParticle") + ctor cMultiParticle::cMultiParticle(pdata, maxInst) in
-//                     cMultiParticleMan::addParticle (cMultiParticleMan_addParticle) and + cMultiParticle_cMultiParticle1(replay) in its
+//                     cMultiParticleMan::addParticle (cMultiParticleMan::addParticle) and + cMultiParticle::cMultiParticle1(replay) in its
 //                     readFromReplayFrame. No vtable (the destructor ~cMultiParticle is not virtual).
 //   cMultiParticleMan 0x10: operator new(0x10, "MultiParticleMan") + ctor cMultiParticleMan::cMultiParticleMan in cGame (main/gameload.cpp;
 //                     cGame::MultiParticleMan, main/game.h +0x40). Instance cMultiParticleMan::TheMultiParticleMan =
@@ -48,13 +48,13 @@ struct cMultiParticle {
                                     //       instance's position; replay record
 
     // Methods bound to their retail symbols by asm labels.
-    cMultiParticle* cMultiParticle1(cBxReplayFrame* stream) __asm__("cMultiParticle_cMultiParticle1");
-    void setupMultiParticle() __asm__("cMultiParticle_setupMultiParticle");
-    void update() __asm__("cMultiParticle_update");
-    void unloadSection(unsigned int key) __asm__("cMultiParticle_unloadSection");
+    cMultiParticle* cMultiParticle1(cBxReplayFrame* stream);
+    void setupMultiParticle();
+    void update();
+    void unloadSection(unsigned int key);
     void remInst(unsigned int key) __asm__("cMultiParticle_remInst");
-    void render() __asm__("cMultiParticle_render");
-    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cMultiParticle_writeToReplayFrame");
+    void render();
+    void writeToReplayFrame(cBxReplayFrame* stream);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cMultiParticle(void* particleData, int maxInst);
@@ -79,15 +79,15 @@ struct cMultiParticleMan {
                                     //       update/render/replay/unloadSection loop over 4
 
     // Methods bound to their retail symbols by asm labels.
-    void addParticle(int i, tParticleData* pdata, int numInst) __asm__("cMultiParticleMan_addParticle");
+    void addParticle(int i, tParticleData* pdata, int numInst);
     void addInst(int particleIndex, int instId) __asm__("cMultiParticleMan_addInst__FPvii");
     void remInst(int particleIndex, int instId) __asm__("cMultiParticleMan_remInst__FPvii");
-    void reset() __asm__("cMultiParticleMan_reset");
+    void reset();
     void unloadSection(unsigned int sectionId) __asm__("cMultiParticleMan_unloadSection");
-    void update() __asm__("cMultiParticleMan_update");
-    void render() __asm__("cMultiParticleMan_render");
-    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cMultiParticleMan_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cMultiParticleMan_readFromReplayFrame");
+    void update();
+    void render();
+    void writeToReplayFrame(cBxReplayFrame* stream);
+    void readFromReplayFrame(cBxReplayFrame* stream);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cMultiParticleMan() __asm__("__17cMultiParticleMan");

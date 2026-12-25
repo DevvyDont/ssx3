@@ -25,14 +25,14 @@
 #include "object/effectmodifier.h"
 
 //100%
-INCLUDE_ASM("object/debouncenode", cDebounceNode_cDebounceNode1);
+INCLUDE_ASM("object/debouncenode", __13cDebounceNodeiP15tInstanceRecordP17tMakeDebounceDataPv);
 #ifdef SKIP_ASM
 /**
  * Constructs a debounce node that takes over from an instance's old node, and sets the instance's visibility.
  *
- * Runs the base constructor cMoveNode_cMoveNode1(self, @p bucket, 0, @p instance), stores cDebounceNode_vtbl at +0xC, sets the debounce
+ * Runs the base constructor cMoveNode::cMoveNode(self, @p bucket, 0, @p instance), stores cDebounceNode_vtbl at +0xC, sets the debounce
  * time (+0x2C) to Time (+0x4) seconds times the frame rate (cAppMan_TheAppMan +0x10) and +0x30 to Type (+0x8), and
- * hands over from @p oldNode with cMoveNode_transferFromOld. Visible (+0xC) then edits the instance's flags (instance record
+ * hands over from @p oldNode with cMoveNode::transferFromOld. Visible (+0xC) then edits the instance's flags (instance record
  * at +0x18, flags at +0x8): 0 clears the low four bits; 1 sets bit 0, clears bit 1 and sets bit 2; otherwise bit 1
  * becomes bit 2 only when bits 0 and 1 are both set.
  *
@@ -65,7 +65,7 @@ cDebounceNode::cDebounceNode(int bucket, tInstanceRecord* instance, tMakeDebounc
 #endif
 
 //100%
-INCLUDE_ASM("object/debouncenode", cDebounceNode_cDebounceNode);
+INCLUDE_ASM("object/debouncenode", __13cDebounceNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a debounce node from a replay frame.
@@ -84,13 +84,13 @@ cDebounceNode::cDebounceNode(int bucket, cBxReplayFrame* stream) : cMoveNode(buc
 #endif
 
 //100%
-INCLUDE_ASM("object/debouncenode", cDebounceNode_updateNode);
+INCLUDE_ASM("object/debouncenode", updateNode__13cDebounceNode);
 #ifdef SKIP_ASM
 /**
  * Counts down the debounce node's timer and expires the node when it runs out.
  *
  * When the counter at offset 0x2C is positive it is decremented; on reaching 0 the node's expire virtual
- * (slot 34, cDebounceNode_expire) is called with 1.
+ * (slot 34, cDebounceNode::expire) is called with 1.
  *
  * @return false on the tick the node expires, otherwise true
  */
@@ -110,9 +110,9 @@ bool cDebounceNode::updateNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/debouncenode", cDebounceNode_loseFocus);
+INCLUDE_ASM("object/debouncenode", loseFocus__13cDebounceNode);
 #ifdef SKIP_ASM
-extern "C" void* cDeadNode_cDeadNode(void* self, void* parent);
+extern "C" void* __9cDeadNodeP15tInstanceRecord(void* self, void* parent);
 
 /**
  * Removes a debounce node when its object loses focus, unless its countdown is negative.
@@ -125,7 +125,7 @@ void cDebounceNode::loseFocus()
         if (Type == 0) {
             void* parent = Instance;
             delete this;
-            cDeadNode_cDeadNode(cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), parent);
+            __9cDeadNodeP15tInstanceRecord(cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), parent);
         } else {
             delete this;
         }
@@ -134,10 +134,10 @@ void cDebounceNode::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("object/debouncenode", cDebounceNode_signal__FPv);
+INCLUDE_ASM("object/debouncenode", signal__13cDebounceNodeif);
 #ifdef SKIP_ASM
 /**
- * Passes a signal to the base cMoveNode_signal(), which forwards it to the node's modifier block if it has one.
+ * Passes a signal to the base cMoveNode::signal(), which forwards it to the node's modifier block if it has one.
  *
  * @param id  the signal number
  * @param value  the signal's argument
@@ -149,15 +149,15 @@ void cDebounceNode::signal(int id, float value)
 #endif
 
 //100%
-INCLUDE_ASM("object/debouncenode", cDebounceNode_expire);
+INCLUDE_ASM("object/debouncenode", expire__13cDebounceNodeb);
 #ifdef SKIP_ASM
-int cInstanceNode_runExpireScript(void* self) __asm__("cInstanceNode_runExpireScript__FPv");
-extern "C" void* cRestoreNode_cRestoreNode(void* self, void* parent);
+int cInstanceNode_runExpireScript(void* self) __asm__("runExpireScript__13cInstanceNode");
+extern "C" void* __12cRestoreNodeP15tInstanceRecord(void* self, void* parent);
 
 /**
  * Ends a debounce node and replaces it according to its expire mode.
  *
- * Does nothing when @p check is set and the instance's expire script runs instead (cInstanceNode_runExpireScript), or when
+ * Does nothing when @p check is set and the instance's expire script runs instead (cInstanceNode::runExpireScript), or when
  * the countdown is negative. Otherwise the node deletes itself and the instance gets a dead node (kExpire_Dead), a
  * restore node (kExpire_Restore, "RestoreNode") or no new node (other types).
  *
@@ -173,11 +173,11 @@ void cDebounceNode::expire(bool check)
         if (mode == cDebounceNode::kExpire_Dead) {
             void* parent = Instance;
             delete this;
-            cDeadNode_cDeadNode(cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), parent);
+            __9cDeadNodeP15tInstanceRecord(cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), parent);
         } else if (mode == cDebounceNode::kExpire_Restore) {
             void* parent = Instance;
             delete this;
-            cRestoreNode_cRestoreNode(cMemMan_alloc(0x1C, "RestoreNode", 0x20000000, 0), parent);
+            __12cRestoreNodeP15tInstanceRecord(cMemMan_alloc(0x1C, "RestoreNode", 0x20000000, 0), parent);
         } else {
             delete this;
         }
@@ -186,7 +186,7 @@ void cDebounceNode::expire(bool check)
 #endif
 
 //100%
-INCLUDE_ASM("object/debouncenode", cDebounceNode_writeToReplayFrame);
+INCLUDE_ASM("object/debouncenode", writeToReplayFrame__13cDebounceNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a debounce node's state to a replay frame.

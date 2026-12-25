@@ -22,7 +22,7 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
 #endif
 
 //100%
-INCLUDE_ASM("object/floatingnode", cFloatingNode_cFloatingNode);
+INCLUDE_ASM("object/floatingnode", __13cFloatingNodeiP15tInstanceRecordP17tMakeFloatingData);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cFloatingNode;
@@ -36,10 +36,10 @@ struct sAnimFrame_EC58 {
 /**
  * Constructs a floating node from a placed instance and its floating parameters.
  *
- * Runs the cMoveNode constructor cMoveNode_cMoveNode1 with node type 0xE, installs cFloatingNode_vtbl and copies the spring
+ * Runs the cMoveNode constructor cMoveNode::cMoveNode with node type 0xE, installs cFloatingNode_vtbl and copies the spring
  * constants from @p info: ZSpring (+0x4), ZDamp (+0x8), ASpring (+0xC), ADamp (+0x10), ForceScale (+0x14) and
  * TorqueScale (+0x18 scaled by 1e-6). Zeroes the tilt state (OX, WX, TX, OY, WY, TY), Vel, Force and Info, and sets Zo
- * and Z to the z of the instance's root translation (record + 0x40). Then calls cFloatingNode_initInfo, allocates
+ * and Z to the z of the instance's root translation (record + 0x40). Then calls cFloatingNode::initInfo, allocates
  * AnimMats ("FloatingMats", one 0x40-byte matrix per mesh of the instance's model), sets the RootTransformDirty bit in
  * Flags and, in the instance record's flags (+0x8), clears bit 1 and sets bit 2.
  *
@@ -80,7 +80,7 @@ cFloatingNode::cFloatingNode(int bucket, tInstanceRecord* instRecord, tMakeFloat
 #endif
 
 //100%
-INCLUDE_ASM("object/floatingnode", cFloatingNode_cFloatingNode1);
+INCLUDE_ASM("object/floatingnode", __13cFloatingNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 struct cFloatingNode;
 
@@ -93,8 +93,8 @@ struct sAnimFrame_ED88 {
 /**
  * Reconstructs a floating node from a replay frame.
  *
- * Runs the replay cMoveNode constructor (cMoveNode_cMoveNode), clears Info and installs cFloatingNode_vtbl. Reads a
- * 4-byte flag from @p stream (virtual slot 2, read) and calls cFloatingNode_initInfo when it is set, then reads the
+ * Runs the replay cMoveNode constructor (cMoveNode::cMoveNode), clears Info and installs cFloatingNode_vtbl. Reads a
+ * 4-byte flag from @p stream (virtual slot 2, read) and calls cFloatingNode::initInfo when it is set, then reads the
  * 0x48-byte cFloatingNodeState into +0x2C. Allocates AnimMats ("FloatingMats", one 0x40-byte matrix per mesh of the
  * instance's model) and sets the RootTransformDirty bit in Flags.
  *
@@ -133,11 +133,11 @@ cFloatingNode::~cFloatingNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/floatingnode", cFloatingNode_initInfo__FP13cFloatingNode);
+INCLUDE_ASM("object/floatingnode", initInfo__13cFloatingNode);
 #ifdef SKIP_ASM
 /**
  * Allocates a floating node's info block (0x30 bytes, "FloatingBoundBox") and fills it with the instance's
- * bounding box (+0x0) and the value cInstanceNode_getBoundBoxInfo() writes at +0x20 (the radius).
+ * bounding box (+0x0) and the value cInstanceNode::getBoundBoxInfo() writes at +0x20 (the radius).
  */
 void cFloatingNode::initInfo()
 {
@@ -148,7 +148,7 @@ void cFloatingNode::initInfo()
 #endif
 
 //100%
-INCLUDE_ASM("object/floatingnode", cFloatingNode_purgeInfo);
+INCLUDE_ASM("object/floatingnode", purgeInfo__13cFloatingNode);
 #ifdef SKIP_ASM
 /**
  * Frees the floating node's info block (+0x78) with operator delete, when there is one, and clears the pointer.
@@ -163,7 +163,7 @@ void cFloatingNode::purgeInfo()
 #endif
 
 //100%
-INCLUDE_ASM("object/floatingnode", cFloatingNode_updateOverlapSystem);
+INCLUDE_ASM("object/floatingnode", updateOverlapSystem__13cFloatingNode);
 #ifdef SKIP_ASM
 extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
 
@@ -179,7 +179,7 @@ static inline t4Vector nodePos_34EF40(char* vself)
 /**
  * Moves a floating object in the Nash space hash to a box of its radius around its current position.
  *
- * Without an info block it falls back to cMoveNode_updateOverlapSystem().
+ * Without an info block it falls back to cMoveNode::updateOverlapSystem().
  */
 void cFloatingNode::updateOverlapSystem()
 {
@@ -205,13 +205,13 @@ void cFloatingNode::updateOverlapSystem()
 #endif
 
 //100%
-INCLUDE_ASM("object/floatingnode", cFloatingNode_restoreOverlapSystem);
+INCLUDE_ASM("object/floatingnode", restoreOverlapSystem__13cFloatingNode);
 #ifdef SKIP_ASM
 /**
  * Puts a floating object back into the Nash space hash with its instance's own bounding box and frees its
  * info block.
  *
- * Without an info block it falls back to cMoveNode_restoreOverlapSystem().
+ * Without an info block it falls back to cMoveNode::restoreOverlapSystem().
  */
 void cFloatingNode::restoreOverlapSystem()
 {
@@ -241,7 +241,7 @@ void cFloatingNode::restoreOverlapSystem()
 #endif
 
 //100%
-INCLUDE_ASM("object/floatingnode", cFloatingNode_makeAnimMats);
+INCLUDE_ASM("object/floatingnode", makeAnimMats__13cFloatingNodePC8t4MatrixP8t4Matrix);
 #ifdef SKIP_ASM
 static inline t4Vector Row_F120(const t4Matrix* m, int k)
 {
@@ -291,7 +291,7 @@ void cFloatingNode::makeAnimMats(const t4Matrix* mat, t4Matrix* out)
     rot[0] = tilt->OX;
     rot[1] = tilt->OY;
     rot[2] = 0.0f;
-    // Rotation from the tilt angles (same construction as cMeshAnimFrame_update), translated by pos.
+    // Rotation from the tilt angles (same construction as cMeshAnimFrame::update), translated by pos.
     float sx, cx, sy, cy, sz, cz;
     fSinCos(rot[0], sx, cx);
     fSinCos(rot[1], sy, cy);
@@ -339,7 +339,7 @@ void cFloatingNode::makeAnimMats(const t4Matrix* mat, t4Matrix* out)
 #endif
 
 //100%
-INCLUDE_ASM("object/floatingnode", cFloatingNode_applyForce);
+INCLUDE_ASM("object/floatingnode", applyForce__13cFloatingNodeRC14tIntersectInfoRC8t4Vector);
 #ifdef SKIP_ASM
 extern t4Vector t4vect_XAxis_F600[] __asm__("t4vect_XAxis");
 extern t4Vector t4vect_YAxis_F600[] __asm__("t4vect_YAxis");
@@ -574,7 +574,7 @@ static inline sV4_F790 vu0Cross_F790(const sV4_F790& a, const sV4_F790& b)
 /**
  * Adds a floating object's motion to an intersection's velocities.
  *
- * After cMoveNode_updateIntersectInfo(), adds the bob speed (along z) plus the tilt rotation's velocity at
+ * After cMoveNode::updateIntersectInfo(), adds the bob speed (along z) plus the tilt rotation's velocity at
  * the hit point to intInfo's v[2] and the tilt angular velocity to v[3].
  *
  * @param intInfo  the hit (On Tour tIntersectInfo)
@@ -594,7 +594,7 @@ extern "C" void cFloatingNode_updateIntersectInfo(cFloatingNode* self, sV4_F790*
 #endif
 
 //100%
-INCLUDE_ASM("object/floatingnode", cFloatingNode_updateNode);
+INCLUDE_ASM("object/floatingnode", updateNode__13cFloatingNode);
 #ifdef SKIP_ASM
 /**
  * Steps a floating object's springs by one frame: the bob height and the two tilt angles.
@@ -632,7 +632,7 @@ bool cFloatingNode::updateNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/floatingnode", cFloatingNode_writeToReplayFrame);
+INCLUDE_ASM("object/floatingnode", writeToReplayFrame__13cFloatingNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a floating node's state to a replay frame: the cMoveNode part, whether it has an info block, and the

@@ -2998,13 +2998,13 @@ extern "C" int cCollectPool_collectCount(void* entry)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cCollectPool_collectInst);
 #ifdef SKIP_ASM
-extern "C" void* cDeadNode_cDeadNode(void* mem, void* obj);
+extern "C" void* __9cDeadNodeP15tInstanceRecord(void* mem, void* obj);
 
 static inline void respawn_C4A8(unsigned int id)
 {
     tInstanceRecord* obj = cWorld_m_pTheWorld->getInstanceResource(id);
     delete obj->m_pActiveNode;
-    cDeadNode_cDeadNode(cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), obj);
+    __9cDeadNodeP15tInstanceRecord(cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), obj);
 }
 
 /**

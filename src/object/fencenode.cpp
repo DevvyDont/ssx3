@@ -47,7 +47,7 @@ static inline int IsLoaded_34B9B0(tInstanceRecord* m)
 #endif
 
 //100%
-INCLUDE_ASM("object/fencenode", cFenceNode_cFenceNode1);
+INCLUDE_ASM("object/fencenode", cFenceNode1__10cFenceNodeiPvP14tMakeFenceDataP12tCollideInfo);
 #ifdef SKIP_ASM
 struct t3Vector_C8E8 {
     float x, y, z;
@@ -91,20 +91,20 @@ static inline t4Vector MulMat_C8E8(const sMat_C8E8* m, const t4Vector* v)
 #endif /* EE_INLINE_ASM */
 }
 
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, int a1, int type, void* obj);
-extern "C" void cFenceNode_setupFence(cFenceNode* self);
-extern "C" void cFenceNode_setForce(cFenceNode* self, float dt);
-extern "C" void cFenceNode_makeNeighbour(cFenceNode* self, tInstanceRecord* obj, bool flag);
+extern "C" void* __13cInstanceNodei12tObjNodeTypeP15tInstanceRecord(void* self, int a1, int type, void* obj);
+extern "C" void setupFence__10cFenceNode(cFenceNode* self);
+extern "C" void setForce__10cFenceNodef(cFenceNode* self, float dt);
+extern "C" void makeNeighbour__10cFenceNodeP15tInstanceRecordb(cFenceNode* self, tInstanceRecord* obj, bool flag);
 
 /**
  * Constructs a fence node (node type 9) for a fence instance that was hit, and sets it swinging.
  *
- * Runs the record constructor cInstanceNode_cInstanceNode1, installs cFenceNode_vtbl, constructs the 16 Verts (+0x44), copies the
+ * Runs the record constructor cInstanceNode::cInstanceNode, installs cFenceNode_vtbl, constructs the 16 Verts (+0x44), copies the
  * fence make-data into FenceData (+0x1C) with InstId set to -1, zeroes Force, ForceMax and ForceStep (+0x2C..+0x34),
- * builds the grid (cFenceNode_setupFence) and zeroes NextPropTime/PrevPropTime (+0x38, +0x3C). The starting force is
+ * builds the grid (cFenceNode::setupFence) and zeroes NextPropTime/PrevPropTime (+0x38, +0x3C). The starting force is
  * 0.001 * |info +0x30| * (direction info +0x10 dotted with the fence's normalised x axis when it has a grid mesh
- * (+0x40), or with info +0x20 otherwise); it is applied with cFenceNode_setForce and passed on to the neighbour fences
- * (NextInstance +0x104, PrevInstance +0x108) through cFenceNode_makeNeighbour.
+ * (+0x40), or with info +0x20 otherwise); it is applied with cFenceNode::setForce and passed on to the neighbour fences
+ * (NextInstance +0x104, PrevInstance +0x108) through cFenceNode::makeNeighbour.
  *
  * @param bucket  update bucket the node joins
  * @param pInst  fence instance record
@@ -116,7 +116,7 @@ cFenceNode* cFenceNode::cFenceNode1(int bucket, void* pInst, tMakeFenceData* tda
 {
 #if RETAIL_VTABLES
     float force;
-    cInstanceNode_cInstanceNode1((this), bucket, 9, pInst);
+    __13cInstanceNodei12tObjNodeTypeP15tInstanceRecord((this), bucket, 9, pInst);
     FenceData.InstId = 0xFFFFFFFF;
     VPTR_OF(cObjNode, this) = cFenceNode_vtbl;
     new (((t3Vector_C8E8*)&Verts[0])) t3Vector_C8E8[16];
@@ -197,9 +197,9 @@ INCLUDE_ASM("object/fencenode", cFenceNode_cFenceNode2);
 /**
  * Constructs a fence node for a neighbouring fence instance that a swinging fence pushes.
  *
- * Runs the record constructor cInstanceNode_cInstanceNode1 (node type 9), installs cFenceNode_vtbl, constructs the Verts, copies desc
- * into FenceData with InstId -1, zeroes Force/ForceMax/ForceStep, builds the grid (cFenceNode_setupFence), applies dt
- * (cFenceNode_setForce) and sets both NextPropTime and PrevPropTime (+0x38, +0x3C) to 4. flag is not used.
+ * Runs the record constructor cInstanceNode::cInstanceNode (node type 9), installs cFenceNode_vtbl, constructs the Verts, copies desc
+ * into FenceData with InstId -1, zeroes Force/ForceMax/ForceStep, builds the grid (cFenceNode::setupFence), applies dt
+ * (cFenceNode::setForce) and sets both NextPropTime and PrevPropTime (+0x38, +0x3C) to 4. flag is not used.
  *
  * @param bucket  update bucket the node joins
  * @param obj  fence instance record
@@ -211,7 +211,7 @@ INCLUDE_ASM("object/fencenode", cFenceNode_cFenceNode2);
 extern "C" cFenceNode* cFenceNode_cFenceNode2(cFenceNode* self, int bucket, void* obj, tMakeFenceData* desc,
                                                   int flag, float dt)
 {
-    cInstanceNode_cInstanceNode1(self, bucket, 9, obj);
+    __13cInstanceNodei12tObjNodeTypeP15tInstanceRecord(self, bucket, 9, obj);
     self->FenceData.InstId = 0xFFFFFFFF;
     VPTR_OF(cObjNode, self) = cFenceNode_vtbl;
     new ((t3Vector_C8E8*)&self->Verts[0]) t3Vector_C8E8[16];
@@ -289,7 +289,7 @@ cFenceNode::~cFenceNode()
 //100%
 INCLUDE_ASM("object/fencenode", cFenceNode_cFenceNode);
 #ifdef SKIP_ASM
-extern "C" void* cInstanceNode_cInstanceNode(void* self, void* a1, void* stream);
+extern "C" void* __13cInstanceNodeiP14cBxReplayFrame(void* self, void* a1, void* stream);
 
 struct sFlagElem_CBE8 {
     float v[4];
@@ -308,7 +308,7 @@ struct sFlagElem_CBE8 {
  */
 extern "C" void* cFenceNode_cFenceNode(cFenceNode* self, void* bucket, cBxReplayFrame* stream)
 {
-    cInstanceNode_cInstanceNode(self, bucket, stream);
+    __13cInstanceNodeiP14cBxReplayFrame(self, bucket, stream);
     self->FenceData.InstId = 0xFFFFFFFF;
     VPTR_OF(cObjNode, self) = cFenceNode_vtbl;
     new ((char*)&self->GridMesh) sFlagElem_CBE8[16];
@@ -334,16 +334,16 @@ cFenceNode::cFenceNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucke
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/fencenode", cFenceNode_makeNeighbour);
+INCLUDE_ASM("object/fencenode", makeNeighbour__10cFenceNodeP15tInstanceRecordb);
 #ifdef SKIP_ASM
-extern "C" void cFenceNode_neighbourCollide(cFenceNode* self, bool flag, float force);
+extern "C" void neighbourCollide__10cFenceNodebf(cFenceNode* self, bool flag, float force);
 
 /**
  * Passes a fence's swing on to one neighbouring fence instance.
  *
  * Does nothing without a grid mesh (+0x40) or neighbour. The force passed on is ForceMax (+0x30) * 0.4, with the sign
  * opposite to ForceStep (+0x34). If the neighbour already has a node (+0xC) that is a fence (isType(9)) and |force| is
- * at least 0.25, the node of NextInstance (+0x104) when flag is set, else of PrevInstance (+0x108), gets cFenceNode_neighbourCollide.
+ * at least 0.25, the node of NextInstance (+0x104) when flag is set, else of PrevInstance (+0x108), gets cFenceNode::neighbourCollide.
  * If the neighbour has no node and |force| is at least 0.25, a 268-byte "Fence" node is allocated and built with
  * cFenceNode_cFenceNode2 (bucket 1, this fence's FenceData).
  *
@@ -401,12 +401,12 @@ void cFenceNode::makeNeighbour(tInstanceRecord* obj, bool flag)
 #endif
 
 //100%
-INCLUDE_ASM("object/fencenode", cFenceNode_neighbourCollide);
+INCLUDE_ASM("object/fencenode", neighbourCollide__10cFenceNodebf);
 #ifdef SKIP_ASM
 /**
  * Applies a force arriving from a neighbouring fence and arms the propagation timer for that side.
  *
- * Calls cFenceNode_setForce with dt, then sets NextPropTime (+0x38) when on is set, else PrevPropTime (+0x3C), to 4 if it is
+ * Calls cFenceNode::setForce with dt, then sets NextPropTime (+0x38) when on is set, else PrevPropTime (+0x3C), to 4 if it is
  * 0.
  *
  * @param on  1 when the force came through the next neighbour, 0 for the previous
@@ -428,16 +428,16 @@ void cFenceNode::neighbourCollide(bool on, float dt)
 #endif
 
 //100%
-INCLUDE_ASM("object/fencenode", cFenceNode_update);
+INCLUDE_ASM("object/fencenode", update__10cFenceNode);
 #ifdef SKIP_ASM
-extern "C" void cFenceNode_updateGrid(cFenceNode* self);
+extern "C" void updateGrid__10cFenceNode(cFenceNode* self);
 
 
 /**
  * Swings a hit fence section back and forth with a decaying amplitude and passes the swing on to its
  * neighbours.
  *
- * Each neighbour timer that runs out pushes the next or previous fence section (cFenceNode_makeNeighbour). At each end
+ * Each neighbour timer that runs out pushes the next or previous fence section (cFenceNode::makeNeighbour). At each end
  * of a
  * swing the amplitude halves; once it and the angle are near 0 the node expires (slot 34).
  */
@@ -482,7 +482,7 @@ void cFenceNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/fencenode", cFenceNode_updateGrid);
+INCLUDE_ASM("object/fencenode", updateGrid__10cFenceNode);
 #ifdef SKIP_ASM
 extern float cFenceNode_updateGrid_bendtable[];
 
@@ -533,7 +533,7 @@ void cFenceNode::updateGrid()
 #endif
 
 //100%
-INCLUDE_ASM("object/fencenode", cFenceNode_setupFence);
+INCLUDE_ASM("object/fencenode", setupFence__10cFenceNode);
 #ifdef SKIP_ASM
 struct sFsV2_D1E8 : t2Vector {
     sFsV2_D1E8() {}
@@ -560,7 +560,7 @@ inline sFsV2_D1E8 operator*(const sFsV2_D1E8& a, float s) { return sFsV2_D1E8(a.
  * bit 2). The graphics manager (cGraphicsMan_TheGraphicsMan, vtable +0x10D8) creates an 8x2 grid mesh (slot 76, flags
  * 0x60000000) into +0x40 and returns mesh 0's quad (slot 97: 4 corners, UVs, colours). The 8 top (+0x44) and bottom
  * (+0xA4) vertices, 16 UVs and 16 colours (alpha 1.0) are interpolated in sevenths between the quad's corners, handed
- * to the grid mesh (its slot 6), and cFenceNode_updateGrid updates the grid.
+ * to the grid mesh (its slot 6), and cFenceNode::updateGrid updates the grid.
  *
  */
 void cFenceNode::setupFence()
@@ -598,7 +598,7 @@ void cFenceNode::setupFence()
 #endif
 
 //100%
-INCLUDE_ASM("object/fencenode", cFenceNode_onCollide);
+INCLUDE_ASM("object/fencenode", onCollide__10cFenceNodePC12tCollideInfoPC14tIntersectInfoP6cBeing);
 #ifdef SKIP_ASM
 /**
  * Adds a collision's push to the fence's swing, unless it is already swinging fully, and arms both neighbour
@@ -620,7 +620,7 @@ void cFenceNode::onCollide(const tCollideInfo* obj, const tIntersectInfo*, cBein
 #endif
 
 //100%
-INCLUDE_ASM("object/fencenode", cFenceNode_setForce);
+INCLUDE_ASM("object/fencenode", setForce__10cFenceNodef);
 #ifdef SKIP_ASM
 /**
  * Adds a hit force to a fence's swing.
@@ -652,7 +652,7 @@ void cFenceNode::setForce(float force)
 #endif
 
 //100%
-INCLUDE_ASM("object/fencenode", cFenceNode_render);
+INCLUDE_ASM("object/fencenode", render__10cFenceNode);
 #ifdef SKIP_ASM
 /**
  * Draws a fence section, through its swinging grid mesh when it has one, unless its model is culled or not
@@ -703,7 +703,7 @@ void cFenceNode::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/fencenode", cFenceNode_writeToReplayFrame);
+INCLUDE_ASM("object/fencenode", writeToReplayFrame__10cFenceNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a fence node to a replay frame: the instance-node part and its 0x24-byte swing state.

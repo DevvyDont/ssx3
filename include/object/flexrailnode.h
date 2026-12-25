@@ -11,13 +11,13 @@
 // retail keeps ctors .. writeToReplayFrame in object/flexrailnode (0x00347D90 .. 0x00348B40), add/remSpaceHash in
 // object/flexrailnode and the one-line virtuals in object/all_in_one_object (0x00361578 .. 0x003615D8).
 //
-// Size 0x60: [U] both subclasses store their first own fields at 0x60 (cFloatRailNode_cFloatRailNode /
-// cSpringRailNode_cSpringRailNode: swc1 0x60, 0x64, 0x68, then their node array at 0x70); the last base field (Tube)
+// Size 0x60: [U] both subclasses store their first own fields at 0x60 (cFloatRailNode::cFloatRailNode /
+// cSpringRailNode::cSpringRailNode: swc1 0x60, 0x64, 0x68, then their node array at 0x70); the last base field (Tube)
 // is at 0x58 and the class is 16-byte aligned (tBoundBox). [O] On Tour's cFlexRailNode is 0x60 with Mats / Node /
 // Tube at 0x50 / 0x54 / 0x58 and cFlexRailNodeState (0x30) at 0x20. No allocation of the abstract class itself
 // (its vtable D_004900D0 has the pure-virtual stub func_00411530 in slot 50, updateBoundBox).
 // Base: cInstanceNode (object/instancenode.h, 0x1C): the constructors
-// call cInstanceNode_cInstanceNode1 (bucket 1) / cInstanceNode_cInstanceNode (replay) directly - there is no cMoveNode
+// call cInstanceNode::cInstanceNode (bucket 1) / cInstanceNode::cInstanceNode (replay) directly - there is no cMoveNode
 // (no ModifierBlock at 0x1C). Its vptr at 0xC is the only one (_vt$13cFlexRailNode = cFlexRailNode_vtbl D_004900D0,
 // 50 slots: 1 dtor, 2 update, 4 render, 12 writeToReplayFrame, 42 updateIntersectInfo, 43 applyForce, 46 isFlexRail,
 // 47 updateNodes, 48 updateMats, 49 getMesh, 50 updateBoundBox (pure); the rest are cInstanceNode's).
@@ -41,7 +41,7 @@ struct cSimpleTube;
 // World-script data of a flexible rail (On Tour tMakeFlexRailData, 0x48; same offsets): the part common to
 // tMakeFloatRailData (object/floatrailnode.h) and the spring rail's data, which start with the same 0x48 bytes.
 // [O] On Tour's cFlexRailNode(cBucketList*, int, tInstanceRecord*, const tMakeFlexRailData*); [U]
-// cFlexRailNode_cFlexRailNode (view sFlexDef_347D90) counts the instance ids that are not -1 into NumNodes and stores
+// cFlexRailNode::cFlexRailNode (view sFlexDef_347D90) counts the instance ids that are not -1 into NumNodes and stores
 // Flags as RailFlags.
 struct tMakeFlexRailData {
     unsigned int unk_000;           // 0x00 [O] tResourceID InstId (no retail read)
@@ -81,18 +81,18 @@ struct tIntersectInfo;
 
 struct cFlexRailNode : public cInstanceNode {
     // cInstanceNode (object/instancenode.h, 0x1C): the vptr at 0x0C:
-    //   [R] cFlexRailNode_cFlexRailNode / _cFlexRailNode1 / __cFlexRailNode store cFlexRailNode_vtbl (D_004900D0); the
+    //   [R] cFlexRailNode::cFlexRailNode / _cFlexRailNode1 / __cFlexRailNode store cFlexRailNode_vtbl (D_004900D0); the
     //       subclasses then store cFloatRailNode_vtbl / cSpringRailNode_vtbl; [U] update calls slots 47 and 48,
     //       updateSpaceHash slot 50
     // cFlexRailNode's notes on cInstanceNode's fields:
     //   ObjNodeType: [R] the subclasses pass 20 / 21
     //   Instance: [U] splineIntersect reads it
-    // --- cFlexRailNode (cFlexRailNodeState, 0x30, read whole from a replay frame by cFlexRailNode_cFlexRailNode1)
+    // --- cFlexRailNode (cFlexRailNodeState, 0x30, read whole from a replay frame by cFlexRailNode::cFlexRailNode)
     // Its new slots ([R] its vtable D_004900D0 / cFloatRailNode_vtbl / cSpringRailNode_vtbl, 50 in all; names from
     // the subclasses' entries, types [O] On Tour's cFlexRailNode / cFloatRailNode definitions):
-    virtual void updateNodes() __asm__("cFlexRailNode_updateNodes__FPv");   // 47
-    virtual void updateMats() __asm__("cFlexRailNode_updateMats__FPv");                                      // 48
-    virtual int getMesh(int seg) __asm__("cFlexRailNode_getMesh__FPv");                                   // 49
+    virtual void updateNodes();   // 47
+    virtual void updateMats();                                      // 48
+    virtual int getMesh(int seg);                                   // 49
     virtual void updateBoundBox() = 0;                              // 50 pure ([R] func_00411530 in D_004900D0)
     char unk_01C[0x4];           // 0x01C alignment gap: the state is 16-byte aligned (its tBoundBox); On Tour has it
                                  //       too (its cInstanceNode ends at 0x18, the state still starts at 0x20)
@@ -119,21 +119,20 @@ struct cFlexRailNode : public cInstanceNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cFlexRailNode();   // g++'s own symbol _$_13cFlexRailNode (the retail label renamed)
-    cFlexRailNode(tObjNodeType nodeType, tInstanceRecord* instRecord, tMakeFlexRailData* def)
-        __asm__("cFlexRailNode_cFlexRailNode");
-    cFlexRailNode(int bucket, cBxReplayFrame* stream) __asm__("cFlexRailNode_cFlexRailNode1");
-    void updateSpaceHash() __asm__("cFlexRailNode_updateSpaceHash");
-    void addSpaceHash() __asm__("cFlexRailNode_addSpaceHash");
-    void remSpaceHash() __asm__("cFlexRailNode_remSpaceHash");
+    cFlexRailNode(tObjNodeType nodeType, tInstanceRecord* instRecord, tMakeFlexRailData* def);
+    cFlexRailNode(int bucket, cBxReplayFrame* stream);
+    void updateSpaceHash();
+    void addSpaceHash();
+    void remSpaceHash();
     void updateMat(t4Matrix* out, const float* ctrlPoint0, const float* ctrlPoint1, const float* ctrlPoint2,
                    const float* ctrlPoint3)
         __asm__("cFlexRailNode_updateMat");
-    virtual void update() __asm__("cFlexRailNode_update");
-    virtual void render() __asm__("cFlexRailNode_render");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cFlexRailNode_writeToReplayFrame");
-    virtual bool isFlexRail() const __asm__("cFlexRailNode_isFlexRail__FPv");
-    virtual void applyForce(const tIntersectInfo&, const t4Vector&) __asm__("cFlexRailNode_applyForce__FPv");
-    virtual void updateIntersectInfo(tIntersectInfo&) __asm__("cFlexRailNode_updateIntersectInfo__FPv");
+    virtual void update();
+    virtual void render();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    virtual bool isFlexRail() const;
+    virtual void applyForce(const tIntersectInfo&, const t4Vector&);
+    virtual void updateIntersectInfo(tIntersectInfo&);
     void splineIntersect(const t4Vector* minBpos, const t4Vector* maxBpos, const t4Vector* bpos,
                          unsigned int splineFilterMask, int* hit, float* dist, tIntersectInfo* intInfo)
         __asm__("cFlexRailNode_splineIntersect");

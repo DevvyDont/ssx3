@@ -29,7 +29,7 @@
 #include "object/boostmodifier.h"
 
 //100%
-INCLUDE_ASM("object/skybox", cSkyBox_cSkyBox__FPv);
+INCLUDE_ASM("object/skybox", __7cSkyBox);
 #ifdef SKIP_ASM
 cSkyBox::cSkyBox()
 {
@@ -51,7 +51,7 @@ cSkyBox::~cSkyBox()
 #endif
 
 //100%
-INCLUDE_ASM("object/skybox", cSkyBox_render);
+INCLUDE_ASM("object/skybox", render__7cSkyBox);
 #ifdef SKIP_ASM
 // PORT: cObjectInterface_getCurrentCameraNum is defined returning void*, but its value is the rider index passed to cObjectInterface_getCameraPosition(int).
 extern "C" int cObjectInterface_getCurrentCameraNum_i() __asm__("cObjectInterface_getCurrentCameraNum");
@@ -122,7 +122,7 @@ void cSkyBox::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/skybox", cSkyBox_setSection);
+INCLUDE_ASM("object/skybox", setSection__7cSkyBoxi);
 #ifdef SKIP_ASM
 struct sMbTrackEntry3CF0 {
     char pad_0x0[0x26];
@@ -150,7 +150,7 @@ struct sMbWorld3CF0 {
 /**
  * Points the sky box at a world section's sky instance.
  *
- * Stores id as the section (+0x10). A negative id resets the sky box (cSkyBox_reset); otherwise, when the world's
+ * Stores id as the section (+0x10). A negative id resets the sky box (cSkyBox::reset); otherwise, when the world's
  * section table has entries for it, the sky instance (+0x14) becomes record 0 of that section's resource set.
  *
  * @param id  world section id, or negative for none
@@ -170,7 +170,7 @@ void cSkyBox::setSection(int id)
 #endif
 
 //100%
-INCLUDE_ASM("object/skybox", cSkyBox_reset__FPv);
+INCLUDE_ASM("object/skybox", reset__7cSkyBox);
 #ifdef SKIP_ASM
 /**
  * Resets the sky box: section -1 (+0x10) and no sky instance (+0x14).

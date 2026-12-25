@@ -284,7 +284,7 @@ void CarDraw(cPS2GraphicsMan* gfx, Car& c, int k, const t4Matrix& root, int flag
         pt.frame = (cMeshAnimFrame*)(((unsigned long)pt.frameBuf + 15) & ~15ul);
         for (int i = 0, f = 0; i < model->m_iNumMeshes; i++)
             if (hier[i].m_MeshAnim) {
-                cMeshAnimFrame* fr = new (&pt.frame[f++]) cMeshAnimFrame();    // as cAnimNode_setAnimMeshCache
+                cMeshAnimFrame* fr = new (&pt.frame[f++]) cMeshAnimFrame();    // as cAnimNode::setAnimMeshCache
                 fr->setAnimRecord((float*)hier[i].m_MeshAnim);
             }
     }

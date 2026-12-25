@@ -5,10 +5,10 @@
 // signs). No vtable (not virtual). Size 0x50: retail cMemMan_alloc(0x50, "UVScrollModifier") in cMoveNode's addUVScroll
 // (src/object/movenode.cpp) and the replay loader (src/object/modifierblock.cpp); On Tour 0x50 (all of it is
 // cUVScrollModifierState, which the replay frame stores whole).
-// Methods (src/object/uvscrollmodifier.cpp): ctor cUVScrollModifier_cUVScrollModifier (tAddUVScrollData), replay ctor
-// cUVScrollModifier_cUVScrollModifier1, update
-// cUVScrollModifier_update (tModifierBlock preUpdate), signal cUVScrollModifier_signal, getTextureMat cUVScrollModifier_getTextureMat (cMoveNode_render/
-// renderModel), writeToReplayFrame cUVScrollModifier_writeToReplayFrame. Every On Tour offset equals retail (On: 4-byte bool).
+// Methods (src/object/uvscrollmodifier.cpp): ctor cUVScrollModifier::cUVScrollModifier (tAddUVScrollData), replay ctor
+// cUVScrollModifier::cUVScrollModifier, update
+// cUVScrollModifier::update (tModifierBlock preUpdate), signal cUVScrollModifier::signal, getTextureMat cUVScrollModifier::getTextureMat (cMoveNode::render/
+// renderModel), writeToReplayFrame cUVScrollModifier::writeToReplayFrame. Every On Tour offset equals retail (On: 4-byte bool).
 
 #include "layout.h"
 #include "bx/math3d.h"
@@ -53,23 +53,22 @@ struct cUVScrollModifier {
     int On;                         // 0x40 [O] bool; [R] ctor stores 1; [U] update, signal
     char unk_44[0xc];               // 0x44 padding to the 0x50 allocation
 
-    // The Type values update treats specially (names ours). [U] cUVScrollModifier_update reverses UVScroll every
+    // The Type values update treats specially (names ours). [U] cUVScrollModifier::update reverses UVScroll every
     // TimeOn for types 2 and 6, and type 6 also eases the offset over the on phase; other types scroll one way.
     enum { kUVScroll_PingPong = 2, kUVScroll_EasedPingPong = 6 };
-    // signal's ids (names ours). [U] cUVScrollModifier_signal: 200 / 201 set UVScroll[1] / [0], 202 / 203 TimeOn /
+    // signal's ids (names ours). [U] cUVScrollModifier::signal: 200 / 201 set UVScroll[1] / [0], 202 / 203 TimeOn /
     // TimeOff, 204 / 205 UV[0] / [1].
     enum eUVScrollSignal {
         kUVScrollSignal_VScroll = 200, kUVScrollSignal_UScroll = 201, kUVScrollSignal_TimeOn = 202,
         kUVScrollSignal_TimeOff = 203, kUVScrollSignal_U = 204, kUVScrollSignal_V = 205
     };
 
-    // Methods bound to their retail symbols by asm labels.
-    cUVScrollModifier(const tAddUVScrollData& udata) __asm__("cUVScrollModifier_cUVScrollModifier");
-    cUVScrollModifier(cBxReplayFrame* stream) __asm__("cUVScrollModifier_cUVScrollModifier1");
-    void update() __asm__("cUVScrollModifier_update");
-    void signal(int id, float value) __asm__("cUVScrollModifier_signal");
-    t4Matrix* getTextureMat(t4Matrix& mat) const __asm__("cUVScrollModifier_getTextureMat");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cUVScrollModifier_writeToReplayFrame");
+    cUVScrollModifier(const tAddUVScrollData& udata);
+    cUVScrollModifier(cBxReplayFrame* stream);
+    void update();
+    void signal(int id, float value);
+    t4Matrix* getTextureMat(t4Matrix& mat) const;
+    void writeToReplayFrame(cBxReplayFrame* obj);
 };
 
 CHECK_OFFSET(cUVScrollModifier, Type, 0x00);

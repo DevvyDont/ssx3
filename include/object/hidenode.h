@@ -13,8 +13,8 @@
 // smaller).
 // Base: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), written
 // out inline with that header's member names; the vptr is at 0xC.
-// Constructors: cHideNode_cHideNode (record: cInstanceNode_cInstanceNode1(this, 1, 16, record), vtable, record flags)
-// and cHideNode_cHideNode1 (bucket, cBxReplayFrame*: cInstanceNode_cInstanceNode, vtable). Destructor
+// Constructors: cHideNode::cHideNode (record: cInstanceNode::cInstanceNode(this, 1, 16, record), vtable, record flags)
+// and cHideNode::cHideNode (bucket, cBxReplayFrame*: cInstanceNode::cInstanceNode, vtable). Destructor
 // cHideNode__cHideNode__FPv (vtable, cInstanceNode__cInstanceNode). Vtable cHideNode_vtbl (0x00491800, 46 slots: 1
 // dtor, 12 writeToReplayFrame, 34 expire, 35 loseFocus, 36 signal, 40 onCollide; the rest are cInstanceNode's /
 // cSortObjNode's / cTypeObjNode's / cObjNode's).
@@ -37,18 +37,18 @@ struct cHideNode : public cInstanceNode {
     // cInstanceNode (object/instancenode.h, 0x1C): the vptr at 0x0C:
     //   [R] cHideNode_vtbl (0x00491800) in both ctors and the dtor; [P] 0xC
     // cHideNode's notes on cInstanceNode's fields:
-    //   ObjNodeType: [R] node type 16 (cInstanceNode_cInstanceNode1)
+    //   ObjNodeType: [R] node type 16 (cInstanceNode::cInstanceNode)
     //   Instance: [R] the ctor marks the record's flags (+0x8) through it (lw 0x18 twice)
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cHideNode();   // g++'s own symbol _$_9cHideNode (the retail label renamed)
-    cHideNode(tInstanceRecord* instRecord) __asm__("cHideNode_cHideNode");
-    cHideNode(int bucket, cBxReplayFrame* stream) __asm__("cHideNode_cHideNode1");
-    virtual void loseFocus() __asm__("cHideNode_loseFocus__FPv");
-    virtual void expire(bool) __asm__("cHideNode_expire__FPv");
-    virtual void signal(int, float) __asm__("cHideNode_signal__FPv");
-    virtual void onCollide(const tCollideInfo*, const tIntersectInfo*, cBeing*) __asm__("cHideNode_onCollide__FPv");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cHideNode_writeToReplayFrame__FPv");
+    cHideNode(tInstanceRecord* instRecord);
+    cHideNode(int bucket, cBxReplayFrame* stream) __asm__("__9cHideNodeiP14cBxReplayFrame");
+    virtual void loseFocus();
+    virtual void expire(bool);
+    virtual void signal(int, float);
+    virtual void onCollide(const tCollideInfo*, const tIntersectInfo*, cBeing*);
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
 };
 
 CHECK_SIZE(cHideNode, 0x1C);

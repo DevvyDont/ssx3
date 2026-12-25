@@ -15,8 +15,8 @@
 // 0x214 (RailInfo[128] at 0x14; its cObjNode is 4 bytes smaller).
 // Bases: cSortObjNode (0x00-0x18, object/objnode.h: cObjNode 0x00-0x10, cTypeObjNodeState 0x10, cSortObjNodeState
 // 0x14); it is not a cInstanceNode (no record). Vptr at 0xC.
-// Constructors: cRailManNode_cRailManNode1 (bucket: cSortObjNode_cSortObjNode1 type 18, vtable, every RailInfo = -1,
-// ActiveNode = this) and cRailManNode_cRailManNode (bucket, cBxReplayFrame*: reads RailInfo and disables every used
+// Constructors: cRailManNode::cRailManNode (bucket: cSortObjNode::cSortObjNode type 18, vtable, every RailInfo = -1,
+// ActiveNode = this) and cRailManNode::cRailManNode (bucket, cBxReplayFrame*: reads RailInfo and disables every used
 // slot); destructor cRailManNode__cRailManNode (enableRail on every used slot, ActiveNode = 0). Vtable
 // cRailManNode_vtbl (0x0048EDE0, 14 slots: cSortObjNode's with 1 dtor, 11 getSectionId (-1), 12 writeToReplayFrame
 // overridden).
@@ -64,12 +64,12 @@ struct cRailManNode : public cSortObjNode {
                                     //      cRailManNode_unloadSection scan it (lw 0x18 + 4i, lbu for the section byte)
 
     // Methods bound to their retail symbols by asm labels.
-    cRailManNode(int bucket) __asm__("cRailManNode_cRailManNode1");
-    cRailManNode(int bucket, cBxReplayFrame* stream) __asm__("cRailManNode_cRailManNode");
-    void disableRail(int idx) __asm__("cRailManNode_disableRail");
-    void enableRail(int idx) __asm__("cRailManNode_enableRail");
+    cRailManNode(int bucket);
+    cRailManNode(int bucket, cBxReplayFrame* stream) __asm__("__12cRailManNodeiP14cBxReplayFrame");
+    void disableRail(int idx);
+    void enableRail(int idx);
     virtual ~cRailManNode();   // g++'s own symbol _$_12cRailManNode (the retail label renamed)
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cRailManNode_writeToReplayFrame");
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual unsigned int getSectionId() __asm__("cRailManNode_getSectionId");
 };

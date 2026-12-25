@@ -3,16 +3,16 @@
 
 // cRigidBody: a rigid body's integrator state (pose, linear/angular momentum, inverse mass and inertia, the derived
 // velocities). In SSX 3 its only user is cRollerModifier, which has it as a base at +0x30 (object/rollermodifier.h);
-// the methods are in src/object/rigidbody.cpp: cRigidBody_cRigidBody (ctor, empty), cRigidBody_setW,
-// cRigidBody_updateImplicit
+// the methods are in src/object/rigidbody.cpp: cRigidBody::cRigidBody (ctor, empty), cRigidBody_setW,
+// cRigidBody::updateImplicit
 // (updateImplicit), cRigidBody_stepMotion, cRigidBody_rigidImpact, applyImpulse,
-// cRigidBody_writeToReplayFrame, cRigidBody_readFromReplayFrame. Size 0xA0: On Tour's DWARF, and in retail
+// cRigidBody::writeToReplayFrame, cRigidBody::readFromReplayFrame. Size 0xA0: On Tour's DWARF, and in retail
 // cRollerModifier's next field (m_pInstance) is at 0x30 + 0xA0. EA's header path is unknown (On Tour builds it in
 // all_in_one_object.cpp); the preview keeps the RTTI names cRigidBody and cRigidBodyState.
 //
 // A FLAT layout, like main/game.h: no C++ inheritance yet. The real chain is cRigidBodyState (0x00-0x50: what the
 // replay frame stores) -> cRigidBody. Evidence tags:
-//   [R] retail: cRigidBody_writeToReplayFrame / cRigidBody_readFromReplayFrame copy 0x50 bytes (the cRigidBodyState part);
+//   [R] retail: cRigidBody::writeToReplayFrame / cRigidBody::readFromReplayFrame copy 0x50 bytes (the cRigidBodyState part);
 //   [U] how retail code uses the field (all eight methods above, asm and C, plus cRollerModifier's methods);
 //   [O] SSX On Tour's DWARF: cRigidBodyState {Pose 0x0, P 0x20, L 0x30, InvM 0x40} (0x50) and cRigidBody
 //       {InvMOI 0x50, V 0x80, W 0x90} (0xA0); every offset equals retail.
@@ -58,12 +58,11 @@ struct cRigidBody {
     void stepMotion(const t4Vector& force, const t4Vector& torque, float dt) __asm__("cRigidBody_stepMotion");
     // An impulse at an offset from the centre of mass.
     void applyImpulse(const t4Vector& arm, const t4Vector& impulse) __asm__("func_0035D908");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRigidBody_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cRigidBody_readFromReplayFrame");
-    void updateImplicit() __asm__("cRigidBody_updateImplicit");
+    void writeToReplayFrame(cBxReplayFrame* obj);
+    void readFromReplayFrame(cBxReplayFrame* obj);
+    void updateImplicit();
 
-    // The constructor keeps its retail symbol by an asm label.
-    cRigidBody() __asm__("cRigidBody_cRigidBody__FPv");
+    cRigidBody();
 };
 
 CHECK_OFFSET(cRigidBody, Pose, 0x00);

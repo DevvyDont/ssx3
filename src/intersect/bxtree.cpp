@@ -11,14 +11,14 @@
 #include "render/lightman.h"
 
 //100%
-INCLUDE_ASM("intersect/bxtree", bxSphereTree_operatorE);
+INCLUDE_ASM("intersect/bxtree", operatorE__12bxSphereTreeP12bxSphereTree);
 #ifdef SKIP_ASM
 /**
  * Copies a sphere tree's placement and static info into this one.
  *
  * Copies the eight axis vectors (+0x0..+0x7F), the centre (+0x80) and the 0x80-byte static info (+0xC0), then points
  * the info pointer (+0x98) at this tree's own copy. The scale (+0x90), worst case (+0x94) and sort axes (+0x9C) are not
- * copied. Called by cRollerModifier_cRollerModifier, cWorldSphTree::Transform and cRollerModifier_cRollerModifier1.
+ * copied. Called by cRollerModifier::cRollerModifier, cWorldSphTree::Transform and cRollerModifier::cRollerModifier.
  *
  * @param src  the tree to copy (On Tour aTree)
  * @return @p self
@@ -175,7 +175,7 @@ int bxSphereTree::Is2SidedTriCollision(t4Vector* point1, t4Vector* point2, t4Vec
 #endif
 
 //100%
-INCLUDE_ASM("intersect/bxtree", bxSphereTree_Draw);
+INCLUDE_ASM("intersect/bxtree", Draw__12bxSphereTree);
 #ifdef SKIP_ASM
 /**
  * Debug-draws a sphere tree's occupied leaf cells.
@@ -205,7 +205,7 @@ INCLUDE_ASM("intersect/bxtree", bxSphereTree_drawLeaves);
  * centre is @p pos plus axis[i] scaled by the next level's cenOffset (the info's levels table), and its index is off +
  * (i + 1) x the level's indexOffset. At the target level it draws a box of size the level's radius x the tree's scale
  * at @p pos in colour (1, 0, 1, 0) through DrawSphere (virtual slot 87) of cGraphicsMan_TheGraphicsMan. Called by
- * bxSphereTree_Draw and itself.
+ * bxSphereTree::Draw and itself.
  *
  * @param end  the level whose cells are drawn (On Tour desLevel)
  * @param pos  this cell's centre (On Tour center)

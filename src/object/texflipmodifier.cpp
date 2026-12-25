@@ -48,7 +48,7 @@
 //100%
 INCLUDE_ASM("object/texflipmodifier", __16cTexFlipModifierPvP15tInstanceRecord);
 #ifdef SKIP_ASM
-extern "C" void cTexFlipModifier_setupTexFlip(cTexFlipModifier* self);
+extern "C" void setupTexFlip__16cTexFlipModifier(cTexFlipModifier* self);
 
 
 /**
@@ -56,7 +56,7 @@ extern "C" void cTexFlipModifier_setupTexFlip(cTexFlipModifier* self);
  *
  * Stores Instance, zeroes TexIndex, NumMaterials, NumTexFlipMaterials and Time, takes Type (+0x4) and Dir (+0xC) and
  * sets Speed and BaseSpeed to Speed (+0x10) / frame rate. A negative StartId (+0x8) picks a random start index (ceil of
- * 0..8), otherwise TexIndex = StartId. Ends with cTexFlipModifier_setupTexFlip.
+ * 0..8), otherwise TexIndex = StartId. Ends with cTexFlipModifier::setupTexFlip.
  *
  * @param def  tex-flip make-data (tAddTexFlipData)
  * @param owner  instance record
@@ -93,11 +93,11 @@ cTexFlipModifier::cTexFlipModifier(void* def, tInstanceRecord* owner)
 #endif
 
 //100%
-INCLUDE_ASM("object/texflipmodifier", cTexFlipModifier_cTexFlipModifier1);
+INCLUDE_ASM("object/texflipmodifier", __16cTexFlipModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a texture-flip modifier from a replay frame: reads the 0x18-byte state and Instance, then
- * cTexFlipModifier_setupTexFlip.
+ * cTexFlipModifier::setupTexFlip.
  *
  * @param obj  replay stream to read from
  */
@@ -110,7 +110,7 @@ cTexFlipModifier::cTexFlipModifier(cBxReplayFrame* obj)
 #endif
 
 //100%
-INCLUDE_ASM("object/texflipmodifier", cTexFlipModifier_setupTexFlip);
+INCLUDE_ASM("object/texflipmodifier", setupTexFlip__16cTexFlipModifier);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sRailItemF218 {
@@ -145,7 +145,7 @@ extern void ms_F218(void* p, int v, int n) __asm__("MEM_fill");
  *
  * NumMaterials (+0x1C) comes from the material list of the Instance (+0x18; list at +0x94); the texture count (+0x20)
  * from
- * the first material that has a flip table (+0x10). Selects the current texture with cTexFlipModifier_setTexIndex(TexIndex +0x14),
+ * the first material that has a flip table (+0x10). Selects the current texture with cTexFlipModifier::setTexIndex(TexIndex +0x14),
  * clears the material block (+0x24, 0xC4 bytes) and fills it: count, then per material a pointer (+0x28) to its own
  * record (+0x48, 0x14 bytes) holding the flip frame's value, or to the material itself when it does not flip.
  * Likely bug (kept for matching): the -1 fill of slots 1..3 always writes record 0, not the current one.
@@ -187,15 +187,15 @@ void cTexFlipModifier::setupTexFlip()
 #endif
 
 //100%
-INCLUDE_ASM("object/texflipmodifier", cTexFlipModifier_setTexIndex);
+INCLUDE_ASM("object/texflipmodifier", setTexIndex__16cTexFlipModifieri);
 #ifdef SKIP_ASM
-extern "C" void cTexFlipModifier_setupMaterialRecords(cTexFlipModifier* self);
+extern "C" void setupMaterialRecords__16cTexFlipModifier(cTexFlipModifier* self);
 
 /**
  * Selects which texture a texture-flip modifier shows.
  *
  * Clamps @p i to the last texture (count at +0x20 minus 1; no lower bound), stores it in TexIndex (+0x14) and
- * updates every flipping material's record with cTexFlipModifier_setupMaterialRecords.
+ * updates every flipping material's record with cTexFlipModifier::setupMaterialRecords.
  *
  * @param i  the texture index (On Tour texindex)
  */
@@ -211,7 +211,7 @@ void cTexFlipModifier::setTexIndex(int i)
 #endif
 
 //100%
-INCLUDE_ASM("object/texflipmodifier", cTexFlipModifier_setupMaterialRecords);
+INCLUDE_ASM("object/texflipmodifier", setupMaterialRecords__16cTexFlipModifier);
 #ifdef SKIP_ASM
 /**
  * Points every flipping material of a texture-flip modifier at the texture for TexIndex.
@@ -235,7 +235,7 @@ void cTexFlipModifier::setupMaterialRecords()
 #endif
 
 //100%
-INCLUDE_ASM("object/texflipmodifier", cTexFlipModifier_update);
+INCLUDE_ASM("object/texflipmodifier", update__16cTexFlipModifier);
 #ifdef SKIP_ASM
 /**
  * Advances the tex-flip timer and, on each whole step, shows the next (or previous) texture of the flip sequence.
@@ -244,7 +244,7 @@ INCLUDE_ASM("object/texflipmodifier", cTexFlipModifier_update);
  * decides: kTexFlip_Sequence (0) steps TexIndex forward or, with Dir set, backward, wrapping at NumTexFlipMaterials;
  * kTexFlip_RandomSlow (1) sets Speed to 10 / the frame rate (cAppMan_TheAppMan + 0x10), switches to kTexFlip_RandomFast
  * and steps forward; kTexFlip_RandomFast (2) sets Speed to BaseSpeed times a random 0.25..1.0 (BXrand mantissa trick),
- * switches to kTexFlip_RandomSlow and steps forward. Ends with cTexFlipModifier_setTexIndex (On Tour
+ * switches to kTexFlip_RandomSlow and steps forward. Ends with cTexFlipModifier::setTexIndex (On Tour
  * setTexIndex). The comment above the definition calls the timer a rail timer; it is the tex-flip one.
  */
 void cTexFlipModifier::update()
@@ -288,14 +288,14 @@ void cTexFlipModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/texflipmodifier", cTexFlipModifier_signal);
+INCLUDE_ASM("object/texflipmodifier", signal__16cTexFlipModifierif);
 #ifdef SKIP_ASM
 /**
  * Handles a script signal for the tex-flip modifier: set its speed, pick a texture or step to the next one.
  *
  * Signal kTexFlipSignal_Speed (300) sets Speed to @p value; kTexFlipSignal_SetTexture (301) with 0 <= @p value < 9 sets
- * TexIndex to @p value rounded up and applies it (cTexFlipModifier_setTexIndex, On Tour setTexIndex);
- * kTexFlipSignal_NextTexture (302) steps TexIndex forward, wrapping to 1 (not 0 as cTexFlipModifier_update does), and
+ * TexIndex to @p value rounded up and applies it (cTexFlipModifier::setTexIndex, On Tour setTexIndex);
+ * kTexFlipSignal_NextTexture (302) steps TexIndex forward, wrapping to 1 (not 0 as cTexFlipModifier::update does), and
  * applies it. Other ids are ignored.
  *
  * @param id  the signal id (On Tour signal)
@@ -330,7 +330,7 @@ void cTexFlipModifier::signal(int id, float value)
 #endif
 
 //100%
-INCLUDE_ASM("object/texflipmodifier", cTexFlipModifier_writeToReplayFrame);
+INCLUDE_ASM("object/texflipmodifier", writeToReplayFrame__16cTexFlipModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the tex-flip modifier to a replay frame: the 0x18-byte cTexFlipModifierState (Type .. TexIndex) with slot

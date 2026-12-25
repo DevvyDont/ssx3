@@ -20,12 +20,12 @@
 #include "object/effectmodifier.h"
 
 //100%
-INCLUDE_ASM("object/conveyornode", cConveyorNode_cConveyorNode);
+INCLUDE_ASM("object/conveyornode", __13cConveyorNodeiP15tInstanceRecordP17tMakeConveyorData);
 #ifdef SKIP_ASM
 /**
  * Constructs a conveyor node (node type 0xF) for a placed instance from its make-data.
  *
- * Runs the record constructor cInstanceNode_cInstanceNode1, installs the conveyor vtable cConveyorNode_vtbl, then fills the node state at
+ * Runs the record constructor cInstanceNode::cInstanceNode, installs the conveyor vtable cConveyorNode_vtbl, then fills the node state at
  * +0x1C: Vel (+0x1C) from desc +0x4, UVScroll (+0x38) from desc +0x8/+0xC, UV (+0x40/+0x44) zeroed, and the first 8
  * Rotate flags (+0x20) from desc +0x10..+0x17 (entries 8 and up are left as they are). Finally clears bit 0x2 and sets
  * bit 0x4 in the instance record's flags.
@@ -52,15 +52,15 @@ cConveyorNode::cConveyorNode(int bucket, tInstanceRecord* instRecord, tMakeConve
 #endif
 
 //100%
-INCLUDE_ASM("object/conveyornode", cConveyorNode_cConveyorNode1);
+INCLUDE_ASM("object/conveyornode", __13cConveyorNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a conveyor node from a replay frame.
  *
- * Runs the replay constructor cInstanceNode_cInstanceNode, installs the conveyor vtable cConveyorNode_vtbl and reads the
+ * Runs the replay constructor cInstanceNode::cInstanceNode, installs the conveyor vtable cConveyorNode_vtbl and reads the
  * 44-byte node state (+0x1C..+0x47: Vel, Rotate flags, UVScroll, UV) through the stream's read slot (vtable entry 2).
  *
- * @param bucket  update bucket, passed on to cInstanceNode_cInstanceNode
+ * @param bucket  update bucket, passed on to cInstanceNode::cInstanceNode
  * @param stream  replay stream to read from
  */
 cConveyorNode::cConveyorNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
@@ -70,7 +70,7 @@ cConveyorNode::cConveyorNode(int bucket, cBxReplayFrame* stream) : cInstanceNode
 #endif
 
 //100%
-INCLUDE_ASM("object/conveyornode", cConveyorNode_updateIntersectInfo);
+INCLUDE_ASM("object/conveyornode", updateIntersectInfo__13cConveyorNodeR14tIntersectInfo);
 #ifdef SKIP_ASM
 // PORT: 128-bit TImode quadword (the PC port needs a 16-byte struct).
 typedef int cQuad3130 __attribute__((mode(TI)));
@@ -229,7 +229,7 @@ void cConveyorNode::updateIntersectInfo(tIntersectInfo& hit)
 #endif
 
 //100%
-INCLUDE_ASM("object/conveyornode", cConveyorNode_update);
+INCLUDE_ASM("object/conveyornode", update__13cConveyorNode);
 #ifdef SKIP_ASM
 /**
  * Advances the conveyor's texture scroll by one frame.
@@ -254,7 +254,7 @@ void cConveyorNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/conveyornode", cConveyorNode_render);
+INCLUDE_ASM("object/conveyornode", render__13cConveyorNode);
 #ifdef SKIP_ASM
 // cGraphicsMan slot 93 (ClipBoundBox), for the hand-made call that keeps the vtable in a register across its
 // GetNetMatrix argument
@@ -335,12 +335,12 @@ void cConveyorNode::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/conveyornode", cConveyorNode_writeToReplayFrame);
+INCLUDE_ASM("object/conveyornode", writeToReplayFrame__13cConveyorNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the conveyor node to a replay frame.
  *
- * Writes the instance-node part (cInstanceNode_writeToReplayFrame), then the 44-byte node state at +0x1C (Vel, Rotate
+ * Writes the instance-node part (cInstanceNode::writeToReplayFrame), then the 44-byte node state at +0x1C (Vel, Rotate
  * flags, UVScroll, UV) through the stream's write slot (vtable entry 1).
  *
  * @param stream  replay stream to write to

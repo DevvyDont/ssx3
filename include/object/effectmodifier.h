@@ -6,16 +6,16 @@
 // effectmodifier.cpp, header ../source/object/effectmodifier.h: preview asserts; retail unit object/effectmodifier,
 // 0x345798-0x3460A0, plus the one-line virtuals in object/all_in_one_object 0x360D00-0x360D28). Chain:
 //   cEffectLink (object/effectlink.h: Next, Prev, vptr) -> cEffectModifier (+ Instance; 0x10, On Tour 0x10; ctors
-//   cEffectModifier_cEffectModifier(inst) / cEffectModifier_cEffectModifier1(replay), dtor _$_15cEffectModifier, vtable cEffectModifier_vtbl;
+//   cEffectModifier::cEffectModifier(inst) / cEffectModifier::cEffectModifier(replay), dtor _$_15cEffectModifier, vtable cEffectModifier_vtbl;
 //   live count cEffectModifier::EffectCount = cEffectModifier_EffectCount)
 //     -> cParticleModifier (0x1F0: cMemMan_alloc(0x1F0, "ParticleModifier") in cMoveNode_addParticle; ctors
-//        cParticleModifier_cParticleModifier(pdata, inst) / cParticleModifier_cParticleModifier1(replay); vtable cParticleModifier_vtbl; ParticleCount cParticleModifier_ParticleCount)
+//        cParticleModifier::cParticleModifier(pdata, inst) / cParticleModifier::cParticleModifier(replay); vtable cParticleModifier_vtbl; ParticleCount cParticleModifier_ParticleCount)
 //     -> cDynamicParticleModifier (0x270: cMemMan_alloc(0x270, "DynamicParticleModifier") in
-//        cMoveNode_addDynamicParticle; ctors cDynamicParticleModifier_cDynamicParticleModifier1(pdata, inst, mesh, offset) / cDynamicParticleModifier_cDynamicParticleModifier(replay); vtable
+//        cMoveNode::addDynamicParticle; ctors cDynamicParticleModifier::cDynamicParticleModifier1(pdata, inst, mesh, offset) / cDynamicParticleModifier_cDynamicParticleModifier(replay); vtable
 //        cDynamicParticleModifier_vtbl; DynamicParticleCount cDynamicParticleModifier_DynamicParticleCount). Its second base cDynamicParticleModifierState
 //        (On Tour, 0x50) occupies 0x10-0x60: the replay record writes/reads it as one 0x50 block at +0x10.
-//     -> cHaloModifier (0x40: cMemMan_alloc(0x40, "HaloModifier") in cMoveNode_addHalo; ctors
-//        cHaloModifier_cHaloModifier(hdata, inst) / cHaloModifier_cHaloModifier1(replay); vtable cHaloModifier_vtbl;
+//     -> cHaloModifier (0x40: cMemMan_alloc(0x40, "HaloModifier") in cMoveNode::addHalo; ctors
+//        cHaloModifier::cHaloModifier(hdata, inst) / cHaloModifier::cHaloModifier(replay); vtable cHaloModifier_vtbl;
 //        HaloCount cHaloModifier_HaloCount). Its second base cHaloModifierState (On Tour, 0x30) occupies 0x10-0x40: the replay record
 //        writes/reads it as one 0x30 block at +0x10.
 // Vtables (7 slots): 1 dtor, 2 getType, 3 fadeEffect, 4 writeToReplayFrame, 5 update, 6 render, 7 signal.
@@ -41,24 +41,24 @@ struct cEffectModifier : public cEffectLink {
     // cEffectLink (object/effectlink.h, 0xC): the vptr at 0x08:
     //   [R] each ctor/dtor stores its vtable (cEffectLink_vtbl, cEffectModifier_vtbl, ...)
     // cEffectModifier's notes on cEffectLink's fields:
-    //   Next: [R] ctors zero it; [U] cEffectLink_add, unlink (cEffectLink_unlink)
+    //   Next: [R] ctors zero it; [U] cEffectLink::add, unlink (cEffectLink::unlink)
     //   Prev: [R] ditto
     // --- cEffectModifier
     // cEffectModifier's own slots ([R] cEffectModifier_vtbl; types [O] On Tour's class cEffectModifier):
-    virtual void update() __asm__("cEffectModifier_update__FPv");   // 5
-    virtual void render() __asm__("cEffectModifier_render__FPv");                                      // 6
-    virtual void signal(int signal, float arg) __asm__("cEffectModifier_signal__FPv");                 // 7
-    tInstanceRecord* Instance;      // 0x00C [O] cEffectModifier::Instance; [R] ctor cEffectModifier_cEffectModifier stores its inst
-                                    //       argument, the replay ctor cEffectModifier_cEffectModifier1 reads it from the stream; [U]
-                                    //       cEffectModifier_writeToReplayFrame, cParticleModifier ctor (root
+    virtual void update();   // 5
+    virtual void render();                                      // 6
+    virtual void signal(int signal, float arg);                 // 7
+    tInstanceRecord* Instance;      // 0x00C [O] cEffectModifier::Instance; [R] ctor cEffectModifier::cEffectModifier stores its inst
+                                    //       argument, the replay ctor cEffectModifier::cEffectModifier reads it from the stream; [U]
+                                    //       cEffectModifier::writeToReplayFrame, cParticleModifier ctor (root
                                     //       transform), updatePosition
 
-    cEffectModifier(tInstanceRecord* inst) __asm__("cEffectModifier_cEffectModifier");
-    cEffectModifier(cBxReplayFrame* obj) __asm__("cEffectModifier_cEffectModifier1");
+    cEffectModifier(tInstanceRecord* inst) __asm__("__15cEffectModifierP15tInstanceRecord");
+    cEffectModifier(cBxReplayFrame* obj) __asm__("__15cEffectModifierP14cBxReplayFrame");
     virtual ~cEffectModifier();
     // Methods bound to their retail symbols by asm labels.
-    virtual void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cEffectModifier_writeToReplayFrame");
-    static int getEffectCount() __asm__("cEffectModifier_getEffectCount");
+    virtual void writeToReplayFrame(cBxReplayFrame* obj);
+    static int getEffectCount();
 
     static int EffectCount __asm__("cEffectModifier_EffectCount");
 };
@@ -83,15 +83,15 @@ struct cParticleModifier : public cEffectModifier {
                                     //       update sets 1 once Emitter.Duration runs out, render returns while set
     char unk_1E8[0x8];              // 0x1E8 padding to the 16-byte size
 
-    cParticleModifier(tParticleData* pdata, tInstanceRecord* inst) __asm__("cParticleModifier_cParticleModifier");
-    cParticleModifier(cBxReplayFrame* stream) __asm__("cParticleModifier_cParticleModifier1");
+    cParticleModifier(tParticleData* pdata, tInstanceRecord* inst);
+    cParticleModifier(cBxReplayFrame* stream);
     // the destructor is g++'s own symbol _$_17cParticleModifier (g++ 2.95 takes no asm label on a destructor, so the
     // retail label was renamed); declared first, as in the retail vtable's slot order
     virtual ~cParticleModifier();
-    virtual void update() __asm__("cParticleModifier_update");
-    virtual void render() __asm__("cParticleModifier_render");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cParticleModifier_writeToReplayFrame");
-    virtual int getType() __asm__("cParticleModifier_getType__FPv");
+    virtual void update();
+    virtual void render();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    virtual int getType();
 
     static int ParticleCount __asm__("cParticleModifier_ParticleCount");
 };
@@ -136,20 +136,19 @@ struct cDynamicParticleModifier : public cEffectModifier {
     cDynamicParticleModifier(cBxReplayFrame* stream) __asm__("cDynamicParticleModifier_cDynamicParticleModifier");
     // Methods bound to their retail symbols by asm labels.
     cDynamicParticleModifier* cDynamicParticleModifier1(tParticleData* particleDesc, tInstanceRecord* owner, int bone,
-                                                        t4Vector* pos)
-        __asm__("cDynamicParticleModifier_cDynamicParticleModifier1");
+                                                        t4Vector* pos);
 #if !RETAIL_VTABLES
     // Host build: the constructor; retail has only its out-of-line form cDynamicParticleModifier1.
     cDynamicParticleModifier(tParticleData* particleDesc, tInstanceRecord* owner, int bone, t4Vector* pos);
 #endif
-    void updatePosition() __asm__("cDynamicParticleModifier_updatePosition");
+    void updatePosition();
     virtual ~cDynamicParticleModifier();   // g++'s own symbol _$_24cDynamicParticleModifier (the retail label renamed)
-    virtual void update() __asm__("cDynamicParticleModifier_update");
-    virtual void fadeEffect() __asm__("cDynamicParticleModifier_fadeEffect__FPv");
-    virtual void render() __asm__("cDynamicParticleModifier_render");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cDynamicParticleModifier_writeToReplayFrame");
-    virtual int getType() __asm__("cDynamicParticleModifier_getType__FPv");
-    static int getDynamicParticleCount() __asm__("cDynamicParticleModifier_getDynamicParticleCount");
+    virtual void update();
+    virtual void fadeEffect();
+    virtual void render();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    virtual int getType();
+    static int getDynamicParticleCount();
 
     static int DynamicParticleCount __asm__("cDynamicParticleModifier_DynamicParticleCount");
 };
@@ -170,7 +169,7 @@ RETAIL_VTABLE_ALIAS("_vt$24cDynamicParticleModifier", "cDynamicParticleModifier_
 
 
 // World-script data that adds a halo modifier (On Tour tAddHaloData, 0x28; same offsets). [O] On Tour's
-// cHaloModifier(const tAddHaloData&, tInstanceRecord*); [U] cHaloModifier_cHaloModifier (view sEffSrc_6120) copies
+// cHaloModifier(const tAddHaloData&, tInstanceRecord*); [U] cHaloModifier::cHaloModifier (view sEffSrc_6120) copies
 // Type, Mesh, Radius and Speed into the members of the same names and (ColourR, ColourG, ColourB, ColourA) into Color.
 struct tAddHaloData {
     tResourceID InstId;             // 0x00 [O] tResourceID; [U] AddHaloFunc's instance lookup (-1: the script's
@@ -208,7 +207,7 @@ CHECK_SIZE(tAddHaloData, 0x28);
 
 // cHaloModifier: a light halo drawn at one mesh of the instance, spinning by Speed degrees per update
 // (cObjectInterface_renderSimpleLightHalo(P, Color, Type, Radius, Angle) with P = the mesh matrix's translation).
-// Size 0x40: [R] cMoveNode_addHalo allocates cMemMan_alloc(0x40, "HaloModifier"); the replay record is the 0x30-byte
+// Size 0x40: [R] cMoveNode::addHalo allocates cMemMan_alloc(0x40, "HaloModifier"); the replay record is the 0x30-byte
 // cHaloModifierState at +0x10 (write/readFromReplayFrame), ending at 0x40; [O] On Tour's cHaloModifier is 0x40.
 // Bases: cEffectModifier (0x00-0x10, above), then cHaloModifierState (On Tour class, 0x30: Color, Radius, Type, Mesh,
 // Speed, Angle) at 0x10. The ctor copies the fields from a tAddHaloData (On Tour 0x28: InstId, Type, Mesh, ColourA,
@@ -233,15 +232,15 @@ struct cHaloModifier : public cEffectModifier {
                                     //       to 0 past +-360; render passes it
     char unk_034[0xC];              // 0x034 padding (16-byte aligned: Color is a t4Vector)
 
-    cHaloModifier(tAddHaloData* src, tInstanceRecord* inst) __asm__("cHaloModifier_cHaloModifier");
-    cHaloModifier(cBxReplayFrame* stream) __asm__("cHaloModifier_cHaloModifier1");
+    cHaloModifier(tAddHaloData* src, tInstanceRecord* inst);
+    cHaloModifier(cBxReplayFrame* stream);
     // the destructor is g++'s own symbol _$_13cHaloModifier (g++ 2.95 takes no asm label on a destructor, so the
     // retail label was renamed); declared first, as in the retail vtable's slot order
     virtual ~cHaloModifier();
-    virtual void update() __asm__("cHaloModifier_update");
-    virtual void render() __asm__("cHaloModifier_render");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cHaloModifier_writeToReplayFrame");
-    virtual int getType() __asm__("cHaloModifier_getType__FPv");
+    virtual void update();
+    virtual void render();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    virtual int getType();
 
     static int HaloCount __asm__("cHaloModifier_HaloCount");
 };

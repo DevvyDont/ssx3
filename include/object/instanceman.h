@@ -51,9 +51,8 @@ struct cInstanceMan {
 
     // Methods bound to their retail symbols by asm labels.
     tInstanceManRecord* getInstanceRecord(unsigned int handle) __asm__("cInstanceMan_getInstanceRecord");
-    int freeInstance(tInstanceRecord* node) __asm__("cInstanceMan_freeInstance__FPvT0");
-    void copyInstance(tInstanceRecord* dst, tInstanceRecord* src)
-        __asm__("cInstanceMan_copyInstance__FPvP15sInstanceStructT0");
+    int freeInstance(tInstanceRecord* node);
+    void copyInstance(tInstanceRecord* dst, tInstanceRecord* src);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cInstanceMan(int instanceSectionId, int n) __asm__("__12cInstanceManii");

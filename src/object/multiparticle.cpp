@@ -70,7 +70,7 @@ cMultiParticleMan::~cMultiParticleMan()
 #endif
 
 //100%
-INCLUDE_ASM("object/multiparticle", cMultiParticleMan_addParticle);
+INCLUDE_ASM("object/multiparticle", addParticle__17cMultiParticleManiP13tParticleDatai);
 #ifdef SKIP_ASM
 extern "C" void* __14cMultiParticlePvi(cMultiParticle* mem, void* particleData, int maxInst);
 
@@ -128,7 +128,7 @@ void cMultiParticleMan::remInst(int particleIndex, int instId)
 #endif
 
 //100%
-INCLUDE_ASM("object/multiparticle", cMultiParticleMan_reset);
+INCLUDE_ASM("object/multiparticle", reset__17cMultiParticleMan);
 #ifdef SKIP_ASM
 /**
  * Deletes all of the multi-particle manager's particle systems.
@@ -149,12 +149,12 @@ void cMultiParticleMan::reset()
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticleMan_unloadSection);
 #ifdef SKIP_ASM
-extern "C" void cMultiParticle_unloadSection(void* p, unsigned int sectionId);
+extern "C" void unloadSection__14cMultiParticleUi(void* p, unsigned int sectionId);
 
 /**
  * Drops a world section's instances from all four multi-particle systems.
  *
- * Calls cMultiParticle_unloadSection on each system in Particles that exists. cGame::sectionUnloading calls it.
+ * Calls cMultiParticle::unloadSection on each system in Particles that exists. cGame::sectionUnloading calls it.
  *
  * @param sectionId  world section being unloaded
  */
@@ -163,19 +163,19 @@ void cMultiParticleMan::unloadSection(unsigned int sectionId)
     int i;
     for (i = 0; i < 4; i++) {
         if (Particles[i] != 0) {
-            cMultiParticle_unloadSection(Particles[i], sectionId);
+            unloadSection__14cMultiParticleUi(Particles[i], sectionId);
         }
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("object/multiparticle", cMultiParticleMan_update);
+INCLUDE_ASM("object/multiparticle", update__17cMultiParticleMan);
 #ifdef SKIP_ASM
 /**
  * Updates every multi-particle system the manager holds.
  *
- * Calls cMultiParticle_update() on each non-null slot of Particles (+0x0..+0xC, 4 slots). Run every game frame by
+ * Calls cMultiParticle::update() on each non-null slot of Particles (+0x0..+0xC, 4 slots). Run every game frame by
  * cGame::update.
  */
 void cMultiParticleMan::update()
@@ -190,7 +190,7 @@ void cMultiParticleMan::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/multiparticle", cMultiParticleMan_render);
+INCLUDE_ASM("object/multiparticle", render__17cMultiParticleMan);
 #ifdef SKIP_ASM
 /**
  * Renders each of the manager's four multi-particle slots that holds an object.
@@ -207,7 +207,7 @@ void cMultiParticleMan::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/multiparticle", cMultiParticleMan_writeToReplayFrame);
+INCLUDE_ASM("object/multiparticle", writeToReplayFrame__17cMultiParticleManP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the multi-particle manager's four slots to a replay frame, each as a present flag and then its data.
@@ -228,16 +228,16 @@ void cMultiParticleMan::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/multiparticle", cMultiParticleMan_readFromReplayFrame);
+INCLUDE_ASM("object/multiparticle", readFromReplayFrame__17cMultiParticleManP14cBxReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void* cMultiParticle_cMultiParticle1(cMultiParticle* mem, cBxReplayFrame* stream);
+extern "C" void* cMultiParticle1__14cMultiParticleP14cBxReplayFrame(cMultiParticle* mem, cBxReplayFrame* stream);
 
 /**
  * Restores the multi-particle systems from a replay frame.
  *
  * Deletes the current systems (reset()), then for each of the 4 slots reads a 4-byte used flag through the
  * frame's virtual read (slot 2); a used slot gets a new cMultiParticle (0x50 bytes, "MultiParticle") built from the
- * frame by cMultiParticle_cMultiParticle1, an unused one is left null. The counterpart of cMultiParticleMan_writeToReplayFrame.
+ * frame by cMultiParticle::cMultiParticle1, an unused one is left null. The counterpart of cMultiParticleMan::writeToReplayFrame.
  *
  * @param stream  the replay frame to read from (On Tour data)
  */
@@ -281,8 +281,8 @@ struct sQuad_7DD8 {
  * Constructs a multi-particle system for up to a given number of instances.
  *
  * Sets MaxInst to the given maximum and NumInst to 0, copies the 216-byte particle data into a new "Particle" block,
- * sets up the emitter and id list (cMultiParticle_setupMultiParticle), then copies BoundBox from the emitter and Offset
- * from the emitter position with w = 0.
+ * sets up the emitter and id list (cMultiParticle::setupMultiParticle), then copies BoundBox from the emitter and
+ * Offset from the emitter position with w = 0.
  *
  * @param particleData  particle data (tParticleData, 216 bytes)
  * @param maxInst  maximum instance count
@@ -304,7 +304,7 @@ cMultiParticle::cMultiParticle(void* particleData, int maxInst)
 #endif
 
 //100%
-INCLUDE_ASM("object/multiparticle", cMultiParticle_cMultiParticle1);
+INCLUDE_ASM("object/multiparticle", cMultiParticle1__14cMultiParticleP14cBxReplayFrame);
 #ifdef SKIP_ASM
 static inline void read_357E80(cBxReplayFrame* stream, void* dst, int n)
 {
@@ -314,7 +314,7 @@ static inline void read_357E80(cBxReplayFrame* stream, void* dst, int n)
 /**
  * Constructs a multi-particle system from a replay frame.
  *
- * Reads MaxInst and NumInst, a new 216-byte "Particle" block, sets up the emitter (cMultiParticle_setupMultiParticle)
+ * Reads MaxInst and NumInst, a new 216-byte "Particle" block, sets up the emitter (cMultiParticle::setupMultiParticle)
  * and lets it read its state (cStaticEmitter_readFromReplayFrame), then reads Offset, BoundBox and NumInst instance
  * ids.
  *
@@ -360,7 +360,7 @@ cMultiParticle::~cMultiParticle()
 #endif
 
 //100%
-INCLUDE_ASM("object/multiparticle", cMultiParticle_setupMultiParticle);
+INCLUDE_ASM("object/multiparticle", setupMultiParticle__14cMultiParticle);
 #ifdef SKIP_ASM
 // PORT: array new bound to the tagged allocator
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -391,7 +391,7 @@ void cMultiParticle::setupMultiParticle()
 #endif
 
 //100%
-INCLUDE_ASM("object/multiparticle", cMultiParticle_update);
+INCLUDE_ASM("object/multiparticle", update__14cMultiParticle);
 #ifdef SKIP_ASM
 /**
  * Advances the multi-particle's static emitter by one 1/60-second frame.
@@ -405,7 +405,7 @@ void cMultiParticle::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/multiparticle", cMultiParticle_unloadSection);
+INCLUDE_ASM("object/multiparticle", unloadSection__14cMultiParticleUi);
 #ifdef SKIP_ASM
 /**
  * Drops a world section's instances from a multi-particle system.
@@ -491,7 +491,7 @@ void cMultiParticle::remInst(unsigned int key)
 #endif
 
 //100%
-INCLUDE_ASM("object/multiparticle", cMultiParticle_render);
+INCLUDE_ASM("object/multiparticle", render__14cMultiParticle);
 #ifdef SKIP_ASM
 
 // The instance's position: the last row of its world transform (16-byte aligned in the record).
@@ -523,7 +523,7 @@ void cMultiParticle::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/multiparticle", cMultiParticle_writeToReplayFrame);
+INCLUDE_ASM("object/multiparticle", writeToReplayFrame__14cMultiParticleP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a multi-particle effect to a replay frame: its counts, particle data, emitter, offset, bound box and

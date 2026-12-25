@@ -18,7 +18,7 @@
 // object) at 0x1C.
 //
 // Its own members follow the two bases (every field at its retail offset). Evidence tags:
-//   [R] retail constructor cTransitionMan_cTransitionMan (with cObjNode_cObjNode1 and
+//   [R] retail constructor cTransitionMan_cTransitionMan (with cObjNode::cObjNode and
 //       cScriptObjTransition_cScriptObjTransition / cScriptObject_cScriptObject__FPvi on +0x10), the destructor
 //       _$_14cTransitionMan and the 0x84 allocation;
 //   [P] the July 2003 preview's inline accessors via tools/layout_xlate.py (preview == retail for every offset seen):

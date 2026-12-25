@@ -17,11 +17,11 @@
 // it); [O] On Tour 0x38 (Data 0x18 .. AnimMats 0x34: its cInstanceNode is 4 bytes smaller); [P] preview == retail.
 // Base: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), written
 // out inline with that header's member names; the vptr is at 0xC. On Tour lists no state class for it.
-// Constructors: cDeadFadeNode_cDeadFadeNode (bucket, record, tMakeDeadFadeData*, cInstanceNode* old:
-// cInstanceNode_cInstanceNode1(this, bucket, 22, record), vtable, Data = the first 12 bytes of the fade data (after
+// Constructors: cDeadFadeNode::cDeadFadeNode (bucket, record, tMakeDeadFadeData*, cInstanceNode* old:
+// cInstanceNode::cInstanceNode(this, bucket, 22, record), vtable, Data = the first 12 bytes of the fade data (after
 // InstId = -1), FadeRate = update time / FadeTime, DistRate = ZVel * update time, Dist = 0, Fade = 1, AnimMats = new
-// t4Matrix[mesh count] ("DeadFadeAnimMats"), delete old, record flags) and cDeadFadeNode_cDeadFadeNode1 (bucket,
-// cBxReplayFrame*: cInstanceNode_cInstanceNode, vtable, Data.InstId = -1, AnimMats = 0; reads no state). Destructor
+// t4Matrix[mesh count] ("DeadFadeAnimMats"), delete old, record flags) and cDeadFadeNode::cDeadFadeNode (bucket,
+// cBxReplayFrame*: cInstanceNode::cInstanceNode, vtable, Data.InstId = -1, AnimMats = 0; reads no state). Destructor
 // cDeadFadeNode__cDeadFadeNode (vtable, frees AnimMats, cInstanceNode__cInstanceNode). Vtable cDeadFadeNode_vtbl
 // (0x00491980, 46 slots: 1 dtor, 2 update, 4 render, 12 writeToReplayFrame, 35 loseFocus, 36 signal; the rest are
 // cInstanceNode's / cSortObjNode's / cTypeObjNode's / cObjNode's).
@@ -65,7 +65,7 @@ CHECK_SIZE(tMakeDeadData, 0xC);
 
 // World-script data that makes a dead-fade node (On Tour tMakeDeadFadeData, 0x14; same offsets). [O] On Tour's
 // cDeadFadeNode(cBucketList*, tInstanceRecord*, const tMakeDeadFadeData*, cInstanceNode* pOldNode); [U]
-// cDeadFadeNode_cDeadFadeNode (view sDfDesc_0750) copies the first 12 bytes over Data (as a tMakeDeadData), then
+// cDeadFadeNode::cDeadFadeNode (view sDfDesc_0750) copies the first 12 bytes over Data (as a tMakeDeadData), then
 // FadeRate = update time / FadeTime and DistRate = ZVel * update time.
 struct tMakeDeadFadeData {
     tResourceID InstId;             // 0x00 [O] tResourceID; [U] copied with Type into Data (12-byte copy)
@@ -93,7 +93,7 @@ struct cDeadFadeNode : public cInstanceNode {
     // cInstanceNode (object/instancenode.h, 0x1C): the vptr at 0x0C:
     //   [R] cDeadFadeNode_vtbl (0x00491980) in both ctors and the dtor; [P] 0xC
     // cDeadFadeNode's notes on cInstanceNode's fields:
-    //   ObjNodeType: [R] node type 22 (cInstanceNode_cInstanceNode1)
+    //   ObjNodeType: [R] node type 22 (cInstanceNode::cInstanceNode)
     //   Instance: [R] ctor reads its model (+0x80), matrix (+0x10) and scale (+0x84), marks its flags; [U] update /
     //       loseFocus pass it to makeDead, render culls and draws it (lw)
     // --- cDeadFadeNode (On Tour 0x18..0x38, + 4 here)
@@ -110,16 +110,14 @@ struct cDeadFadeNode : public cInstanceNode {
                                     //      "DeadFadeAnimMats"), filled per mesh; replay ctor 0; dtor frees it; [U]
                                     //      render passes it as the mesh matrices
 
-    // Methods bound to their retail symbols by asm labels.
-    cDeadFadeNode(int bucket, tInstanceRecord* obj, tMakeDeadFadeData* desc, cInstanceNode* other)
-        __asm__("cDeadFadeNode_cDeadFadeNode");
-    cDeadFadeNode(int bucket, cBxReplayFrame* stream) __asm__("cDeadFadeNode_cDeadFadeNode1");
+    cDeadFadeNode(int bucket, tInstanceRecord* obj, tMakeDeadFadeData* desc, cInstanceNode* other);
+    cDeadFadeNode(int bucket, cBxReplayFrame* stream);
     virtual ~cDeadFadeNode();   // g++'s own symbol _$_13cDeadFadeNode (the retail label renamed)
-    virtual void update() __asm__("cDeadFadeNode_update");
-    virtual void loseFocus() __asm__("cDeadFadeNode_loseFocus");
-    virtual void render() __asm__("cDeadFadeNode_render");
-    virtual void signal(int, float) __asm__("cDeadFadeNode_signal__FPv");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cDeadFadeNode_writeToReplayFrame__FPv");
+    virtual void update();
+    virtual void loseFocus();
+    virtual void render();
+    virtual void signal(int, float);
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
 };
 
 CHECK_OFFSET(cDeadFadeNode, Data, 0x1C);

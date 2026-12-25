@@ -22,14 +22,14 @@
 #include "object/boostmodifier.h"
 
 #ifdef SKIP_ASM
-extern "C" void* cPositionModifier_cPositionModifier(cPositionModifier* self, const t4Vector* pos);
-extern "C" void* cPositionModifier_cPositionModifier1(cPositionModifier* mem, t4Matrix* desc);
+extern "C" void* __17cPositionModifierPC8t4Vector(cPositionModifier* self, const t4Vector* pos);
+extern "C" void* __17cPositionModifierPC8t4Matrix(cPositionModifier* mem, t4Matrix* desc);
 struct sMoveQuad;
 extern sMoveQuad t4mat_Identity[];
 #endif
 
 //100%
-INCLUDE_ASM("object/positionmodifier", cPositionModifier_cPositionModifier);
+INCLUDE_ASM("object/positionmodifier", __17cPositionModifierPC8t4Vector);
 #ifdef SKIP_ASM
 struct sMoveQuad {
     float v[4];
@@ -53,7 +53,7 @@ cPositionModifier::cPositionModifier(const t4Vector* pos)
 #endif
 
 //100%
-INCLUDE_ASM("object/positionmodifier", cPositionModifier_cPositionModifier1);
+INCLUDE_ASM("object/positionmodifier", __17cPositionModifierPC8t4Matrix);
 #ifdef SKIP_ASM
 /**
  * Constructs a position modifier from a matrix.
@@ -73,7 +73,7 @@ cPositionModifier::cPositionModifier(const t4Matrix* src)
 #endif
 
 //100%
-INCLUDE_ASM("object/positionmodifier", cPositionModifier_cPositionModifier2);
+INCLUDE_ASM("object/positionmodifier", __17cPositionModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a position modifier from a replay frame.
@@ -94,7 +94,7 @@ cPositionModifier::cPositionModifier(cBxReplayFrame* stream)
 typedef int cQuad128 __attribute__((mode(TI)));
 
 //100%
-INCLUDE_ASM("object/positionmodifier", cPositionModifier_updateRootTransform);
+INCLUDE_ASM("object/positionmodifier", updateRootTransform__17cPositionModifier);
 #ifdef SKIP_ASM
 /**
  * Rebuilds the position modifier's transform: Offset goes into the matrix's row 3 (translation) and the dirty flag
@@ -109,7 +109,7 @@ void cPositionModifier::updateRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/positionmodifier", cPositionModifier_writeToReplayFrame);
+INCLUDE_ASM("object/positionmodifier", writeToReplayFrame__17cPositionModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Saves a position modifier to a replay frame: the 0x40 bytes from +0x10 (BoundBox, Offset, Radius,

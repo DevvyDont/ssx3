@@ -24,14 +24,14 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 #endif
 
 //100%
-INCLUDE_ASM("object/railmannode", cRailManNode_cRailManNode1);
+INCLUDE_ASM("object/railmannode", __12cRailManNodei);
 #ifdef SKIP_ASM
 extern void* cRailManNode_ActiveNode;
 
 /**
  * Constructs the rail manager node (node type 18) and makes it the active one.
  *
- * Runs the sort-node constructor cSortObjNode_cSortObjNode1, installs cRailManNode_vtbl, sets all 128 rail slots (+0x18) to -1,
+ * Runs the sort-node constructor cSortObjNode::cSortObjNode, installs cRailManNode_vtbl, sets all 128 rail slots (+0x18) to -1,
  * stores itself in cRailManNode_ActiveNode (the active rail manager) and clears the slots again.
  *
  * @param bucket  update bucket
@@ -47,15 +47,15 @@ cRailManNode::cRailManNode(int bucket) : cSortObjNode(bucket, ATYPE_RAILMAN)
 #endif
 
 //100%
-INCLUDE_ASM("object/railmannode", cRailManNode_cRailManNode);
+INCLUDE_ASM("object/railmannode", __12cRailManNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Rebuilds the rail manager node from a replay frame and disables again every rail it had disabled.
  *
  * After the cSortObjNode replay constructor and its vtable, the 128 rail slots (+0x18, On Tour RailInfo) are
  * set to -1, the node becomes the active one (cRailManNode_ActiveNode, On Tour ActiveNode) and the 0x200 bytes of slots
- * are read from the frame. cRailManNode_disableRail (On Tour disableRail) takes each used slot's spline segments out of
- * the Nash rail-space octree.
+ * are read from the frame. cRailManNode::disableRail (On Tour disableRail) takes each used slot's spline segments out
+ * of the Nash rail-space octree.
  *
  * @param bucket  bucket index, passed on to the cSortObjNode constructor
  * @param stream  replay frame to read from (On Tour cBxReplayFrame*)
@@ -76,7 +76,7 @@ cRailManNode::cRailManNode(int bucket, cBxReplayFrame* stream) : cSortObjNode(bu
 //100%
 INCLUDE_ASM("object/railmannode", _$_12cRailManNode);
 #ifdef SKIP_ASM
-extern "C" void cRailManNode_enableRail(cRailManNode* self, int idx);
+extern "C" void enableRail__12cRailManNodei(cRailManNode* self, int idx);
 
 /**
  * Destroys the rail manager node: re-enables every rail it disabled and clears the active-node pointer; the
@@ -119,7 +119,7 @@ extern cRailManNode* cRailManNode_ActiveNode_8700 __asm__("cRailManNode_ActiveNo
 /**
  * Re-enables every disabled rail of a world section and frees its slot.
  *
- * With an active rail manager (cRailManNode_ActiveNode), each used slot whose id has this section calls cRailManNode_enableRail.
+ * With an active rail manager (cRailManNode_ActiveNode), each used slot whose id has this section calls cRailManNode::enableRail.
  * cGame::sectionUnloading calls it with the unloading section.
  *
  * @param kind  world section id
@@ -148,7 +148,7 @@ extern "C" void cRailManNode_unloadSection(int kind)
 #endif
 
 //100%
-INCLUDE_ASM("object/railmannode", cRailManNode_disableRail);
+INCLUDE_ASM("object/railmannode", disableRail__12cRailManNodei);
 #ifdef SKIP_ASM
 struct sMpCell_8780 {
     int level;
@@ -230,7 +230,7 @@ void cRailManNode::disableRail(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("object/railmannode", cRailManNode_enableRail);
+INCLUDE_ASM("object/railmannode", enableRail__12cRailManNodei);
 #ifdef SKIP_ASM
 struct sMpCell_8998 {
     int level;
@@ -298,7 +298,7 @@ extern cRailManNode* cRailManNode_ActiveNode_mgr8B28 __asm__("cRailManNode_Activ
  *
  * Creates the manager if cRailManNode_ActiveNode is 0 (536 bytes "RailMan", bucket 1). Finds the slot holding key, or else the first
  * free one. Switching off a rail that is already off, or on a rail that is not off, does nothing; otherwise the slot
- * takes key and cRailManNode_enableRail (on) or cRailManNode_disableRail (off) runs. Nothing happens when all 128 slots are used.
+ * takes key and cRailManNode::enableRail (on) or cRailManNode::disableRail (off) runs. Nothing happens when all 128 slots are used.
  *
  * @param key  spline id of the rail
  * @param add  nonzero to switch the rail back on, 0 to switch it off
@@ -341,12 +341,12 @@ found:
 #endif
 
 //100%
-INCLUDE_ASM("object/railmannode", cRailManNode_writeToReplayFrame);
+INCLUDE_ASM("object/railmannode", writeToReplayFrame__12cRailManNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a rail-manager node's state to a replay frame.
  *
- * Writes the sort-object part with cSortObjNode_writeToReplayFrame(), then the 0x200 bytes at offset 0x18
+ * Writes the sort-object part with cSortObjNode::writeToReplayFrame(), then the 0x200 bytes at offset 0x18
  * through the stream's write virtual (slot 1).
  *
  * @param stream  replay stream to write to

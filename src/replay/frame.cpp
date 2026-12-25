@@ -373,7 +373,7 @@ INCLUDE_ASM("replay/frame", cReplay_restoreFrame);
 class cStreamRB;
 class cStreamRDB;
 struct cReplayFramePtr;
-extern "C" void cBucketMan_mergeBucket(void* mgr, int bucket);
+extern "C" void mergeBucket__10cBucketMani(void* mgr, int bucket);
 extern "C" void cReplay_restoreDeadBucket(cReplay* self, cBxReplayFrame* stream);
 extern "C" void cReplay_applyBucket(cReplay* self, int a);
 extern void* cWScriptMan_TheWScriptMan;
@@ -453,7 +453,7 @@ void cReplay::restoreBucket(int bucket, cReplayFramePtr* stream)
     for (i = 0; i < hdr.count; i++) {
         restoreObject(bucket, stream);
     }
-    cBucketMan_mergeBucket(&gBucketMan, bucket);
+    mergeBucket__10cBucketMani(&gBucketMan, bucket);
 }
 #endif
 
@@ -461,9 +461,9 @@ void cReplay::restoreBucket(int bucket, cReplayFramePtr* stream)
 INCLUDE_ASM("replay/frame", cReplay_applyBucket);
 #ifdef SKIP_ASM
 struct cBucketMan;
-void* cBucketMan_first(cBucketMan* self, int index) __asm__("cBucketMan_first__FP10cBucketMani");
+void* cBucketMan_first(cBucketMan* self, int index) __asm__("first__10cBucketMani");
 /**
- * Calls slot 3 (cMoveNode_apply for move nodes) on every node in one bucket of the global bucket manager.
+ * Calls slot 3 (cMoveNode::apply for move nodes) on every node in one bucket of the global bucket manager.
  *
  * @param bucket  the bucket (On Tour const int bucket)
  */
@@ -484,30 +484,30 @@ INCLUDE_ASM("replay/frame", cReplay_restoreObject);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cDebounceNode_cDebounceNode_RO(void* self, int bucket, void* stream)
-    __asm__("cDebounceNode_cDebounceNode");
+    __asm__("__13cDebounceNodeiP14cBxReplayFrame");
 extern "C" void* cFlexBridgeNode_cFlexBridgeNode1_RO(void* self, int bucket, void* stream)
-    __asm__("cFlexBridgeNode_cFlexBridgeNode1");
+    __asm__("__15cFlexBridgeNodeiP14cBxReplayFrame");
 extern "C" void* cCounterNode_cCounterNode_RO(void* self, int bucket, void* stream)
-    __asm__("cCounterNode_cCounterNode");
-extern "C" void* cBoostNode_cBoostNode_RO(void* self, int bucket, void* stream) __asm__("cBoostNode_cBoostNode");
+    __asm__("__12cCounterNodeiP14cBxReplayFrame");
+extern "C" void* cBoostNode_cBoostNode_RO(void* self, int bucket, void* stream) __asm__("__10cBoostNodeiP14cBxReplayFrame");
 extern "C" void* cFenceNode_cFenceNode_RO(void* self, int bucket, void* stream) __asm__("cFenceNode_cFenceNode");
-extern "C" void* cFlagNode_cFlagNode_RO(void* self, int bucket, void* stream) __asm__("cFlagNode_cFlagNode");
+extern "C" void* cFlagNode_cFlagNode_RO(void* self, int bucket, void* stream) __asm__("__9cFlagNodeiP14cBxReplayFrame");
 extern "C" void* cParticleNode_cParticleNode_RO(void* self, int bucket, void* stream)
-    __asm__("cParticleNode_cParticleNode");
+    __asm__("__13cParticleNodeiP14cBxReplayFrame");
 extern "C" void* cRailManNode_cRailManNode_RO(void* self, int bucket, void* stream)
-    __asm__("cRailManNode_cRailManNode");
+    __asm__("__12cRailManNodeiP14cBxReplayFrame");
 extern "C" void* cRestoreNode_cRestoreNode1_RO(void* self, int bucket, void* stream)
-    __asm__("cRestoreNode_cRestoreNode1");
+    __asm__("__12cRestoreNodeiP14cBxReplayFrame");
 extern "C" void* cFloatingNode_cFloatingNode1_RO(void* self, int bucket, void* stream)
-    __asm__("cFloatingNode_cFloatingNode1");
+    __asm__("__13cFloatingNodeiP14cBxReplayFrame");
 extern "C" void* cConveyorNode_cConveyorNode1_RO(void* self, int bucket, void* stream)
-    __asm__("cConveyorNode_cConveyorNode1");
-extern "C" void* cHideNode_cHideNode1_RO(void* self, int bucket, void* stream) __asm__("cHideNode_cHideNode1");
-extern "C" void* cObjectNode_cObjectNode1_RO(void* self, int bucket, void* stream) __asm__("cObjectNode_cObjectNode1");
+    __asm__("__13cConveyorNodeiP14cBxReplayFrame");
+extern "C" void* cHideNode_cHideNode1_RO(void* self, int bucket, void* stream) __asm__("__9cHideNodeiP14cBxReplayFrame");
+extern "C" void* cObjectNode_cObjectNode1_RO(void* self, int bucket, void* stream) __asm__("__11cObjectNodeiP14cBxReplayFrame");
 extern "C" void* cFloatRailNode_cFloatRailNode1_RO(void* self, int bucket, void* stream)
-    __asm__("cFloatRailNode_cFloatRailNode1");
+    __asm__("__14cFloatRailNodeiP14cBxReplayFrame");
 extern "C" void* cSpringRailNode_cSpringRailNode1_RO(void* self, int bucket, void* stream)
-    __asm__("cSpringRailNode_cSpringRailNode1");
+    __asm__("__15cSpringRailNodeiP14cBxReplayFrame");
 
 /**
  * Recreates one recorded world object of the stream's next node type in a bucket.
@@ -601,13 +601,13 @@ public:
     virtual void read(void* buf, int size);
 };
 
-extern "C" void* cDeadNode_cDeadNode(void* self, void* model);
+extern "C" void* __9cDeadNodeP15tInstanceRecord(void* self, void* model);
 
 /**
  * Recreates the dead (removed) objects recorded in a replay stream.
  *
  * Reads an 8-byte header with the count, then for each a 4-byte world cache reference (low byte model set,
- * upper bits index); allocates a 0x1C-byte "Dead Object" and builds a cDeadNode (cDeadNode_cDeadNode) for the
+ * upper bits index); allocates a 0x1C-byte "Dead Object" and builds a cDeadNode (cDeadNode::cDeadNode) for the
  * referenced instance.
  *
  * @param stream  the replay stream to read from
@@ -623,7 +623,7 @@ void cReplay::restoreDeadBucket(cReplayFramePtr* stream)
     for (int i = 0; i < hdr.count; i++) {
         stream->read((char*)&ref, 4);
         void* mem = cMemMan_alloc(0x1C, "Dead Object", 0x20000000, 0);
-        cDeadNode_cDeadNode(mem, cWorld_m_pTheWorld->getInstanceResource(ref));
+        __9cDeadNodeP15tInstanceRecord(mem, cWorld_m_pTheWorld->getInstanceResource(ref));
     }
 }
 #endif

@@ -5,8 +5,8 @@
 // cBoostModifier: the physics modifier of a boost pad / speed zone (cMoveNode::addBoost): pushes a rider along Boost up
 // to MaxSpeed while it touches the instance. Size 0x50: retail cMemMan_alloc(0x50, "BoostModifier") in cMoveNode's addBoost
 // (src/object/movenode.cpp) and the replay loader; On Tour 0x50.
-// Constructors cBoostModifier_cBoostModifier (tAddBoostData, instance) and cBoostModifier_cBoostModifier1 (replay frame), update cBoostModifier_update,
-// signal cBoostModifier_signal and three vtable slots cBoostModifier_applyDrag/cBoostModifier_applyBoost/cBoostModifier_writeToReplayFrame (all in the
+// Constructors cBoostModifier_cBoostModifier (tAddBoostData, instance) and cBoostModifier::cBoostModifier (replay frame), update cBoostModifier::update,
+// signal cBoostModifier::signal and three vtable slots cBoostModifier::applyDrag/cBoostModifier::applyBoost/cBoostModifier::writeToReplayFrame (all in the
 // object/boostmodifier splat unit, 0x342768..0x342C08); destructor and the one-line getPhysicsType/boostStart/boostEnd
 // in src/object/railmodifier.cpp; vtable cBoostModifier_vtbl (0x00490898, 10 slots). EA's source file is unknown.
 // A FLAT layout: cPhysicsModifier (0x0-0x8, object/physicsmodifier.h) + cBoostModifierState (0x10-0x34) + Instance;
@@ -65,15 +65,15 @@ struct cBoostModifier : public cPhysicsModifier {
     // cPhysicsModifier (object/physicsmodifier.h, 0x8): the vptr at 0x04:
     //   [R] cPhysicsModifier_vtbl (0x004913B8); cBoostModifier ctors store cBoostModifier_vtbl (0x00490898)
     // cBoostModifier's own slots ([R] cBoostModifier_vtbl; types [O] On Tour's class cBoostModifier):
-    virtual void applyBoost(cBeing* pBeing) __asm__("cBoostModifier_applyBoost");   // 7
-    virtual void applyDrag(cBeing* pBeing) __asm__("cBoostModifier_applyDrag");                     // 8
-    virtual void boostStart() __asm__("cBoostModifier_boostStart__FPv");                                  // 9
-    virtual void boostEnd() __asm__("cBoostModifier_boostEnd__FPv");                                    // 10
+    virtual void applyBoost(cBeing* pBeing);   // 7
+    virtual void applyDrag(cBeing* pBeing);                     // 8
+    virtual void boostStart();                                  // 9
+    virtual void boostEnd();                                    // 10
     char unk_08[0x8];               // 0x08 padding (the state is 16-byte aligned)
     // --- cBoostModifierState
-    t4Vector Boost;                 // 0x10 [O]; [R] ctor (sq 0x10); [U] cBoostModifier_applyBoost (lqc2 0x10)
-    float MaxSpeed;                 // 0x20 [O]; [R] ctor; [U] cBoostModifier_applyBoost
-    float Drag;                     // 0x24 [O]; [R] ctor; [U] update, cBoostModifier_applyDrag
+    t4Vector Boost;                 // 0x10 [O]; [R] ctor (sq 0x10); [U] cBoostModifier::applyBoost (lqc2 0x10)
+    float MaxSpeed;                 // 0x20 [O]; [R] ctor; [U] cBoostModifier::applyBoost
+    float Drag;                     // 0x24 [O]; [R] ctor; [U] update, cBoostModifier::applyDrag
     int BoostTime;                  // 0x28 [O]; [R] ctor; [U] signal
     int Time;                       // 0x2C [O]; [R] ctor; [U] update counts it, signal resets it
     int Type;                       // 0x30 [O]; [R] ctor; [U] update
@@ -85,17 +85,17 @@ struct cBoostModifier : public cPhysicsModifier {
     // The timed Type (name ours): [R] the ctor starts Time at BoostTime only for it; [U] update boosts it every frame,
     // the other types only once Time is out.
     enum { kBoostModType_Timed = 1 };
-    // The signal that restarts Time from BoostTime (name ours): [U] cBoostModifier_signal ignores every other one.
+    // The signal that restarts Time from BoostTime (name ours): [U] cBoostModifier::signal ignores every other one.
     enum { kBoostModSignal_Restart = 600 };
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cBoostModifier();   // g++'s own symbol _$_14cBoostModifier (the retail label renamed)
     cBoostModifier(tAddBoostData* def, tInstanceRecord* instRecord) __asm__("cBoostModifier_cBoostModifier");
-    cBoostModifier(cBxReplayFrame* stream) __asm__("cBoostModifier_cBoostModifier1");
-    virtual void update() __asm__("cBoostModifier_update");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBoostModifier_writeToReplayFrame");
-    virtual int getPhysicsType() __asm__("cBoostModifier_getPhysicsType__FPv");
-    virtual void signal(int msg, float) __asm__("cBoostModifier_signal");
+    cBoostModifier(cBxReplayFrame* stream);
+    virtual void update();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    virtual int getPhysicsType();
+    virtual void signal(int msg, float);
 };
 
 CHECK_OFFSET(cBoostModifier, unk_08, 0x08);

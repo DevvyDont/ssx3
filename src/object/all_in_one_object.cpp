@@ -109,7 +109,7 @@ struct sMat_FE10 {
     void* operator new(unsigned int, void* p) { return p; }
 };
 
-void* cBucketMan_cBucketMan(void* self) __asm__("cBucketMan_cBucketMan__FPv");
+void* cBucketMan_cBucketMan(void* self) __asm__("__10cBucketMan");
 
 CFM_SAV_DECLARE(object)
 extern sMat_FE10 CatmullRom_m __asm__("CatmullRom");
@@ -123,7 +123,7 @@ extern tARGB D_004FFB10_v __asm__("D_004FFB10");
  *
  * Only for priority DEFAULT_INIT_PRIORITY with initialize set. Constructs the colour/parameter vectors
  * cfm_sav_*, the Catmull-Rom basis CatmullRom used for rail segment matrices, D_004FFB00/D_004FFB10, and
- * gBucketMan (cBucketMan_cBucketMan).
+ * gBucketMan (cBucketMan::cBucketMan).
  *
  * @param initialize  nonzero for construction
  * @param priority  init priority; only DEFAULT_INIT_PRIORITY does anything
@@ -146,7 +146,7 @@ extern "C" void __sti__all_in_one_object_cpp(int initialize, int priority)
 HEADER_INCLUDE_ASM("object/all_in_one_object", cObjNode_cObjNode2);
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_update__FPv);
+INCLUDE_ASM("object/all_in_one_object", update__8cObjNode);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cObjNode's update has an empty body.
@@ -157,7 +157,7 @@ void cObjNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_apply__FPv);
+INCLUDE_ASM("object/all_in_one_object", apply__8cObjNode);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cObjNode's apply has an empty body.
@@ -168,7 +168,7 @@ void cObjNode::apply()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_render__FPv);
+INCLUDE_ASM("object/all_in_one_object", render__8cObjNode);
 #ifdef SKIP_ASM
 /**
  * Draws nothing: cObjNode's render has an empty body.
@@ -179,7 +179,7 @@ void cObjNode::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_renderModel__FPv);
+INCLUDE_ASM("object/all_in_one_object", renderModel__8cObjNodePC8t4Matrixi);
 #ifdef SKIP_ASM
 /**
  * Draws nothing: cObjNode's renderModel has an empty body.
@@ -190,7 +190,7 @@ void cObjNode::renderModel(const t4Matrix*, int)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_compare__FPv);
+INCLUDE_ASM("object/all_in_one_object", compare__C8cObjNodeP8cObjNode);
 #ifdef SKIP_ASM
 /**
  * Reports that a plain object node never sorts before another one.
@@ -204,7 +204,7 @@ bool cObjNode::compare(cObjNode*) const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_equal__FPv);
+INCLUDE_ASM("object/all_in_one_object", equal__C8cObjNodeP8cObjNode);
 #ifdef SKIP_ASM
 /**
  * Reports that a plain object node never equals another one in sort order.
@@ -218,7 +218,7 @@ bool cObjNode::equal(cObjNode*) const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_getSortIndex__FPv);
+INCLUDE_ASM("object/all_in_one_object", getSortIndex__C8cObjNode);
 #ifdef SKIP_ASM
 /**
  * Returns a plain object node's sort index, which is always 0.
@@ -232,7 +232,7 @@ unsigned int cObjNode::getSortIndex() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_hasParent__FPv);
+INCLUDE_ASM("object/all_in_one_object", hasParent__C8cObjNode);
 #ifdef SKIP_ASM
 /**
  * Reports that the object node has no parent.
@@ -246,7 +246,7 @@ bool cObjNode::hasParent() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_isType__FPv);
+INCLUDE_ASM("object/all_in_one_object", isType__C8cObjNodei);
 #ifdef SKIP_ASM
 /**
  * Reports that the object node is not of the queried type.
@@ -260,7 +260,7 @@ bool cObjNode::isType(int) const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_getSectionId);
+INCLUDE_ASM("object/all_in_one_object", getSectionId__8cObjNode);
 #ifdef SKIP_ASM
 /**
  * Returns the world section of a plain object node, which has none.
@@ -274,7 +274,7 @@ unsigned int cObjNode::getSectionId()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_writeToReplayFrame__FPv);
+INCLUDE_ASM("object/all_in_one_object", writeToReplayFrame__8cObjNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes nothing to the replay frame: cObjNode's writeToReplayFrame has an empty body.
@@ -285,7 +285,7 @@ void cObjNode::writeToReplayFrame(cBxReplayFrame*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_readFromReplayFrame__FPv);
+INCLUDE_ASM("object/all_in_one_object", readFromReplayFrame__8cObjNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Reads nothing from the replay frame: cObjNode's readFromReplayFrame has an empty body.
@@ -296,7 +296,7 @@ void cObjNode::readFromReplayFrame(cBxReplayFrame*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTypeObjNode_update__FPv);
+INCLUDE_ASM("object/all_in_one_object", update__12cTypeObjNode);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cTypeObjNode's update has an empty body.
@@ -307,7 +307,7 @@ void cTypeObjNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTypeObjNode_render__FPv);
+INCLUDE_ASM("object/all_in_one_object", render__12cTypeObjNode);
 #ifdef SKIP_ASM
 /**
  * Draws nothing: cTypeObjNode's render has an empty body.
@@ -318,7 +318,7 @@ void cTypeObjNode::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTypeObjNode_shouldRebound__FPv);
+INCLUDE_ASM("object/all_in_one_object", shouldRebound__12cTypeObjNode);
 #ifdef SKIP_ASM
 /**
  * Reports that a typed object node should rebound.
@@ -332,7 +332,7 @@ bool cTypeObjNode::shouldRebound()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTypeObjNode_isType);
+INCLUDE_ASM("object/all_in_one_object", isType__C12cTypeObjNodei);
 #ifdef SKIP_ASM
 /**
  * Tells whether an object node has a given type (the short at +0x10).
@@ -347,7 +347,7 @@ bool cTypeObjNode::isType(int type) const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTypeObjNode_getType);
+INCLUDE_ASM("object/all_in_one_object", getType__C12cTypeObjNode);
 #ifdef SKIP_ASM
 /**
  * Returns a typed object node's ObjNodeType (+0x10, tObjNodeType).
@@ -360,7 +360,7 @@ short cTypeObjNode::getType() const
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTypeObjNode_setRootTransformDirty);
+INCLUDE_ASM("object/all_in_one_object", setRootTransformDirty__12cTypeObjNode);
 #ifdef SKIP_ASM
 /**
  * Sets the RootTransformDirty bit (bit 0 of Flags, +0x12) of a typed object node.
@@ -372,7 +372,7 @@ void cTypeObjNode::setRootTransformDirty()
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTypeObjNode_isRootTransformDirty);
+INCLUDE_ASM("object/all_in_one_object", isRootTransformDirty__C12cTypeObjNode);
 #ifdef SKIP_ASM
 /**
  * Tests the RootTransformDirty bit (bit 0 of Flags, +0x12) of a typed object node.
@@ -385,7 +385,7 @@ int cTypeObjNode::isRootTransformDirty() const
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTypeObjNode_resetRootTransformDirty);
+INCLUDE_ASM("object/all_in_one_object", resetRootTransformDirty__12cTypeObjNode);
 #ifdef SKIP_ASM
 /**
  * Clears the RootTransformDirty bit (bit 0 of Flags, +0x12) of a typed object node.
@@ -397,7 +397,7 @@ void cTypeObjNode::resetRootTransformDirty()
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTypeObjNode_getObjNodeCount);
+INCLUDE_ASM("object/all_in_one_object", getObjNodeCount__12cTypeObjNode12tObjNodeType);
 #ifdef SKIP_ASM
 /**
  * Returns how many object nodes of a type are alive (cTypeObjNode::ObjNodeCount[idx]).
@@ -415,7 +415,7 @@ int cTypeObjNode::getObjNodeCount(tObjNodeType idx)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSortObjNode_compare);
+INCLUDE_ASM("object/all_in_one_object", compare__C12cSortObjNodeP8cObjNode);
 #ifdef SKIP_ASM
 /**
  * Orders two sort nodes: tells whether @p obj sorts at or after this node.
@@ -432,7 +432,7 @@ bool cSortObjNode::compare(cObjNode* obj) const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSortObjNode_equal);
+INCLUDE_ASM("object/all_in_one_object", equal__C12cSortObjNodeP8cObjNode);
 #ifdef SKIP_ASM
 /**
  * Tells whether another node has the same sort index as this one.
@@ -449,7 +449,7 @@ bool cSortObjNode::equal(cObjNode* obj) const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSortObjNode_getSortIndex__FPv);
+INCLUDE_ASM("object/all_in_one_object", getSortIndex__C12cSortObjNode);
 #ifdef SKIP_ASM
 /**
  * Returns the node's sort index, the word at +0x14 (cSortObjNodeState::SortIndex).
@@ -463,7 +463,7 @@ unsigned int cSortObjNode::getSortIndex() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSortObjNode_init);
+INCLUDE_ASM("object/all_in_one_object", init__12cSortObjNode);
 #ifdef SKIP_ASM
 /**
  * Resets both sort-index counters (cSortObjNode::ObjNodeSortIndex, cSortObjNode::ObjNodeNoSortIndex) to 1.
@@ -475,7 +475,7 @@ void cSortObjNode::init()
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSortObjNode_nextSortIndex);
+INCLUDE_ASM("object/all_in_one_object", nextSortIndex__12cSortObjNode);
 #ifdef SKIP_ASM
 /**
  * Hands out the next sort index (cSortObjNode::ObjNodeSortIndex, post-increment).
@@ -488,7 +488,7 @@ int cSortObjNode::nextSortIndex()
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSortObjNode_nextNoSortIndex);
+INCLUDE_ASM("object/all_in_one_object", nextNoSortIndex__12cSortObjNode);
 #ifdef SKIP_ASM
 /**
  * Hands out the next no-sort index (cSortObjNode::ObjNodeNoSortIndex, post-increment).
@@ -501,7 +501,7 @@ int cSortObjNode::nextNoSortIndex()
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSortObjNode_getStaticSortIndex);
+INCLUDE_ASM("object/all_in_one_object", getStaticSortIndex__12cSortObjNode);
 #ifdef SKIP_ASM
 /**
  * Returns the current sort-index counter, cSortObjNode::ObjNodeSortIndex.
@@ -513,7 +513,7 @@ int cSortObjNode::getStaticSortIndex() {
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSortObjNode_getStaticNoSortIndex);
+INCLUDE_ASM("object/all_in_one_object", getStaticNoSortIndex__12cSortObjNode);
 #ifdef SKIP_ASM
 /**
  * Returns the current no-sort-index counter, cSortObjNode::ObjNodeNoSortIndex.
@@ -525,7 +525,7 @@ int cSortObjNode::getStaticNoSortIndex() {
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSortObjNode_setStaticSortIndex);
+INCLUDE_ASM("object/all_in_one_object", setStaticSortIndex__12cSortObjNodei);
 #ifdef SKIP_ASM
 /**
  * Sets the sort-index counter, cSortObjNode::ObjNodeSortIndex.
@@ -537,7 +537,7 @@ void cSortObjNode::setStaticSortIndex(int sortIndex) {
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSortObjNode_setStaticNoSortIndex);
+INCLUDE_ASM("object/all_in_one_object", setStaticNoSortIndex__12cSortObjNodei);
 #ifdef SKIP_ASM
 /**
  * Sets the no-sort-index counter, cSortObjNode::ObjNodeNoSortIndex.
@@ -550,7 +550,7 @@ void cSortObjNode::setStaticNoSortIndex(int noSortIndex) {
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_update);
+INCLUDE_ASM("object/all_in_one_object", update__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Updates an instance node by calling its virtual updateNode() (vtable slot 15).
@@ -562,7 +562,7 @@ void cInstanceNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_updateNode__FPv);
+INCLUDE_ASM("object/all_in_one_object", updateNode__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Does no per-node update and reports success.
@@ -576,7 +576,7 @@ bool cInstanceNode::updateNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_isMoveNode__FPv);
+INCLUDE_ASM("object/all_in_one_object", isMoveNode__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Reports that an instance node is not a move node.
@@ -590,7 +590,7 @@ bool cInstanceNode::isMoveNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_getSectionId__FPv);
+INCLUDE_ASM("object/all_in_one_object", getSectionId__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Returns the world section of an instance node: the low byte of its instance's id (Instance +0x78).
@@ -604,7 +604,7 @@ unsigned int cInstanceNode::getSectionId()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_isComplete__FPv);
+INCLUDE_ASM("object/all_in_one_object", isComplete__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Reports an instance node as complete.
@@ -618,7 +618,7 @@ bool cInstanceNode::isComplete()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_throwMe__FPv);
+INCLUDE_ASM("object/all_in_one_object", throwMe__13cInstanceNodeRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cInstanceNode's throwMe has an empty body.
@@ -629,7 +629,7 @@ void cInstanceNode::throwMe(const t4Vector&)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_getNodeState__FPv);
+INCLUDE_ASM("object/all_in_one_object", getNodeState__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Reports that an instance node has no node state.
@@ -643,7 +643,7 @@ void* cInstanceNode::getNodeState()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_hasFocusCount__FPv);
+INCLUDE_ASM("object/all_in_one_object", hasFocusCount__C13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Reports that an instance node keeps no focus count.
@@ -657,7 +657,7 @@ bool cInstanceNode::hasFocusCount() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_incFocusCount__FPv);
+INCLUDE_ASM("object/all_in_one_object", incFocusCount__13cInstanceNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Does not change any focus count; an instance node keeps none.
@@ -671,7 +671,7 @@ int cInstanceNode::incFocusCount(tInstanceRecord*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_decFocusCount__FPv);
+INCLUDE_ASM("object/all_in_one_object", decFocusCount__13cInstanceNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Does not change any focus count; an instance node keeps none.
@@ -685,7 +685,7 @@ int cInstanceNode::decFocusCount(tInstanceRecord*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_getFocusCount__FPv);
+INCLUDE_ASM("object/all_in_one_object", getFocusCount__C13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Returns a focus count of zero; an instance node keeps none.
@@ -699,7 +699,7 @@ int cInstanceNode::getFocusCount() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_getInstance);
+INCLUDE_ASM("object/all_in_one_object", getInstance__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Returns an instance node's Instance (+0x18).
@@ -713,7 +713,7 @@ tInstanceRecord* cInstanceNode::getInstance()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_getRootTransform__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRootTransform__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Returns an instance node's root transform: the matrix at Instance +0x10.
@@ -727,7 +727,7 @@ const t4Matrix* cInstanceNode::getRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_getRootTransform1__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRootTransform1__13cInstanceNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns an instance node's root transform for an instance: always the matrix at its own Instance +0x10.
@@ -743,7 +743,7 @@ const t4Matrix* cInstanceNode::getRootTransform1(tInstanceRecord*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_hasAnimMats__FPv);
+INCLUDE_ASM("object/all_in_one_object", hasAnimMats__C13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Reports that an instance node has no animation matrices.
@@ -757,7 +757,7 @@ bool cInstanceNode::hasAnimMats() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_getAnimMats__FPv);
+INCLUDE_ASM("object/all_in_one_object", getAnimMats__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Returns an instance node's animation matrices: none.
@@ -771,7 +771,7 @@ const t4Matrix* cInstanceNode::getAnimMats()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_getInstAnimMats__FPv);
+INCLUDE_ASM("object/all_in_one_object", getInstAnimMats__13cInstanceNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns an instance node's animation matrices for an instance: none.
@@ -785,7 +785,7 @@ const t4Matrix* cInstanceNode::getInstAnimMats(tInstanceRecord*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_getAnimMat__FPv);
+INCLUDE_ASM("object/all_in_one_object", getAnimMat__13cInstanceNodei);
 #ifdef SKIP_ASM
 /**
  * Returns one animation matrix of an instance node: none.
@@ -799,7 +799,7 @@ const t4Matrix* cInstanceNode::getAnimMat(int)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_getAnimFrame__FPv);
+INCLUDE_ASM("object/all_in_one_object", getAnimFrame__C13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Returns animation frame zero; an instance node is not animated.
@@ -813,7 +813,7 @@ float cInstanceNode::getAnimFrame() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_getAnimDir__FPv);
+INCLUDE_ASM("object/all_in_one_object", getAnimDir__C13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Returns an animation direction of zero for an instance node.
@@ -827,7 +827,7 @@ int cInstanceNode::getAnimDir() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_frameUpdateEvent__FPv);
+INCLUDE_ASM("object/all_in_one_object", frameUpdateEvent__13cInstanceNodef);
 #ifdef SKIP_ASM
 /**
  * Handles no frame-update event and reports nothing done.
@@ -841,7 +841,7 @@ int cInstanceNode::frameUpdateEvent(float)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_signal__FPv);
+INCLUDE_ASM("object/all_in_one_object", signal__13cInstanceNodeif);
 #ifdef SKIP_ASM
 /**
  * Ignores the signal: cInstanceNode's signal has an empty body.
@@ -852,7 +852,7 @@ void cInstanceNode::signal(int, float)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_makeActive__FPv);
+INCLUDE_ASM("object/all_in_one_object", makeActive__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cInstanceNode's makeActive has an empty body.
@@ -863,7 +863,7 @@ void cInstanceNode::makeActive()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_hasIntersect__FPv);
+INCLUDE_ASM("object/all_in_one_object", hasIntersect__C13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Reports that an instance node has no intersection geometry.
@@ -877,7 +877,7 @@ bool cInstanceNode::hasIntersect() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_intersect__FPv);
+INCLUDE_ASM("object/all_in_one_object", intersect__13cInstanceNodeR19cWorldIntersectTypeP14tIntersectInfoii);
 #ifdef SKIP_ASM
 /**
  * Reports no intersection for an instance node.
@@ -891,7 +891,7 @@ int cInstanceNode::intersect(cWorldIntersectType&, tIntersectInfo*, int, int)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_onCollide__FPv);
+INCLUDE_ASM("object/all_in_one_object", onCollide__13cInstanceNodePC12tCollideInfoPC14tIntersectInfoP6cBeing);
 #ifdef SKIP_ASM
 /**
  * Ignores collisions: cInstanceNode's onCollide has an empty body.
@@ -902,7 +902,7 @@ void cInstanceNode::onCollide(const tCollideInfo*, const tIntersectInfo*, cBeing
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_setDebounce__FPv);
+INCLUDE_ASM("object/all_in_one_object", setDebounce__13cInstanceNodef);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cInstanceNode's setDebounce has an empty body.
@@ -913,7 +913,7 @@ void cInstanceNode::setDebounce(float)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_updateIntersectInfo__FPv);
+INCLUDE_ASM("object/all_in_one_object", updateIntersectInfo__13cInstanceNodeR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cInstanceNode's updateIntersectInfo has an empty body.
@@ -924,7 +924,7 @@ void cInstanceNode::updateIntersectInfo(tIntersectInfo&)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_applyForce__FPv);
+INCLUDE_ASM("object/all_in_one_object", applyForce__13cInstanceNodeRC14tIntersectInfoRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Ignores the force: cInstanceNode's applyForce has an empty body.
@@ -935,7 +935,7 @@ void cInstanceNode::applyForce(const tIntersectInfo&, const t4Vector&)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_hasBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", hasBoundBox__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Reports that an instance node has no bounding box.
@@ -949,7 +949,7 @@ bool cInstanceNode::hasBoundBox()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_getBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", getBoundBox__C13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Returns an instance node's bound box: none.
@@ -963,7 +963,7 @@ const tBoundBox* cInstanceNode::getBoundBox() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cInstanceNode_isFlexRail__FPv);
+INCLUDE_ASM("object/all_in_one_object", isFlexRail__C13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Reports that an instance node is not a flex rail.
@@ -988,7 +988,7 @@ cDeadNode::~cDeadNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cDeadNode_expire__FPv);
+INCLUDE_ASM("object/all_in_one_object", expire__9cDeadNodeb);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cDeadNode's expire has an empty body.
@@ -999,7 +999,7 @@ void cDeadNode::expire(bool)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cDeadNode_loseFocus__FPv);
+INCLUDE_ASM("object/all_in_one_object", loseFocus__9cDeadNode);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cDeadNode's loseFocus has an empty body.
@@ -1010,7 +1010,7 @@ void cDeadNode::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cDeadNode_signal__FPv);
+INCLUDE_ASM("object/all_in_one_object", signal__9cDeadNodeif);
 #ifdef SKIP_ASM
 /**
  * Ignores the signal: cDeadNode's signal has an empty body.
@@ -1021,7 +1021,7 @@ void cDeadNode::signal(int, float)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cDeadFadeNode_signal__FPv);
+INCLUDE_ASM("object/all_in_one_object", signal__13cDeadFadeNodeif);
 #ifdef SKIP_ASM
 /**
  * Ignores signals: cDeadFadeNode's signal has an empty body.
@@ -1043,7 +1043,7 @@ cHideNode::~cHideNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cHideNode_expire__FPv);
+INCLUDE_ASM("object/all_in_one_object", expire__9cHideNodeb);
 #ifdef SKIP_ASM
 /**
  * Does nothing when a hide node expires.
@@ -1054,7 +1054,7 @@ void cHideNode::expire(bool)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cHideNode_loseFocus__FPv);
+INCLUDE_ASM("object/all_in_one_object", loseFocus__9cHideNode);
 #ifdef SKIP_ASM
 /**
  * Does nothing when a hide node loses focus.
@@ -1065,7 +1065,7 @@ void cHideNode::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cHideNode_signal__FPv);
+INCLUDE_ASM("object/all_in_one_object", signal__9cHideNodeif);
 #ifdef SKIP_ASM
 /**
  * Ignores signals sent to a hide node.
@@ -1076,7 +1076,7 @@ void cHideNode::signal(int, float)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cHideNode_onCollide__FPv);
+INCLUDE_ASM("object/all_in_one_object", onCollide__9cHideNodePC12tCollideInfoPC14tIntersectInfoP6cBeing);
 #ifdef SKIP_ASM
 /**
  * Ignores collisions with a hide node.
@@ -1098,7 +1098,7 @@ cRestoreNode::~cRestoreNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRestoreNode_expire__FPv);
+INCLUDE_ASM("object/all_in_one_object", expire__12cRestoreNodeb);
 #ifdef SKIP_ASM
 /**
  * Does nothing when a restore node expires.
@@ -1109,7 +1109,7 @@ void cRestoreNode::expire(bool)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRestoreNode_signal__FPv);
+INCLUDE_ASM("object/all_in_one_object", signal__12cRestoreNodeif);
 #ifdef SKIP_ASM
 /**
  * Ignores signals sent to a restore node.
@@ -1120,7 +1120,7 @@ void cRestoreNode::signal(int, float)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cBoostNode_boostStart__FPv);
+INCLUDE_ASM("object/all_in_one_object", boostStart__10cBoostNode);
 #ifdef SKIP_ASM
 /**
  * Hook called when a boost starts: does nothing.
@@ -1131,7 +1131,7 @@ void cBoostNode::boostStart()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cBoostNode_boostEnd__FPv);
+INCLUDE_ASM("object/all_in_one_object", boostEnd__10cBoostNode);
 #ifdef SKIP_ASM
 /**
  * Hook called when a boost ends: does nothing.
@@ -1160,7 +1160,7 @@ extern "C" void cTransformModifier__cTransformModifier(cTransformModifier* self,
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_update__FPv);
+INCLUDE_ASM("object/all_in_one_object", update__18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Base cTransformModifier::update: does nothing.
@@ -1171,7 +1171,7 @@ void cTransformModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_updateRootTransform__FPv);
+INCLUDE_ASM("object/all_in_one_object", updateRootTransform__18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Does nothing: a transform modifier's root-transform update hook.
@@ -1182,7 +1182,7 @@ void cTransformModifier::updateRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_postUpdate__FPv);
+INCLUDE_ASM("object/all_in_one_object", postUpdate__18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cTransformModifier's postUpdate has an empty body.
@@ -1193,7 +1193,7 @@ void cTransformModifier::postUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_signal__FPv);
+INCLUDE_ASM("object/all_in_one_object", signal__18cTransformModifierif);
 #ifdef SKIP_ASM
 /**
  * Ignores the signal: cTransformModifier's signal has an empty body.
@@ -1204,7 +1204,7 @@ void cTransformModifier::signal(int, float)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_isComplete__FPv);
+INCLUDE_ASM("object/all_in_one_object", isComplete__18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Reports a transform modifier as not complete.
@@ -1218,7 +1218,7 @@ bool cTransformModifier::isComplete()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_clearComplete__FPv);
+INCLUDE_ASM("object/all_in_one_object", clearComplete__18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cTransformModifier's clearComplete has an empty body.
@@ -1229,7 +1229,7 @@ void cTransformModifier::clearComplete()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_shouldRebound__FPv);
+INCLUDE_ASM("object/all_in_one_object", shouldRebound__18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Reports that a transform modifier should rebound.
@@ -1243,7 +1243,7 @@ bool cTransformModifier::shouldRebound()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_runCollide__FPv);
+INCLUDE_ASM("object/all_in_one_object", runCollide__18cTransformModifieri);
 #ifdef SKIP_ASM
 /**
  * Reports that collision should run for a transform modifier.
@@ -1257,7 +1257,7 @@ bool cTransformModifier::runCollide(int)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_collide__FPv);
+INCLUDE_ASM("object/all_in_one_object", collide__18cTransformModifierPC12tCollideInfoPC14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cTransformModifier's collide has an empty body.
@@ -1268,7 +1268,7 @@ void cTransformModifier::collide(const tCollideInfo*, const tIntersectInfo*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_render__FPv);
+INCLUDE_ASM("object/all_in_one_object", render__18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Draws nothing: cTransformModifier's render has an empty body.
@@ -1279,7 +1279,7 @@ void cTransformModifier::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_getBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", getBoundBox__C18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Base cTransformModifier::getBoundBox: no bound box.
@@ -1293,7 +1293,7 @@ const tBoundBox* cTransformModifier::getBoundBox() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_setBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", setBoundBox__18cTransformModifierRC9tBoundBox);
 #ifdef SKIP_ASM
 /**
  * Base cTransformModifier::setBoundBox: does nothing (On Tour takes const tBoundBox& boundbox, not declared here).
@@ -1304,7 +1304,7 @@ void cTransformModifier::setBoundBox(const tBoundBox&)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_getRadius__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRadius__C18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Base cTransformModifier::getRadius: no radius.
@@ -1318,7 +1318,7 @@ float cTransformModifier::getRadius() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_setRadius__FPv);
+INCLUDE_ASM("object/all_in_one_object", setRadius__18cTransformModifierf);
 #ifdef SKIP_ASM
 /**
  * Base cTransformModifier::setRadius: does nothing (On Tour takes float radius, not declared here).
@@ -1329,7 +1329,7 @@ void cTransformModifier::setRadius(float)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_getMesh__FPv);
+INCLUDE_ASM("object/all_in_one_object", getMesh__C18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Reports that a transform modifier has no mesh.
@@ -1343,7 +1343,7 @@ int cTransformModifier::getMesh() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_isRootTransformDirty__FPv);
+INCLUDE_ASM("object/all_in_one_object", isRootTransformDirty__C18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Reports the transform modifier's root transform as clean.
@@ -1357,7 +1357,7 @@ bool cTransformModifier::isRootTransformDirty() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_getRootTransform__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRootTransform__18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Returns 0: a plain transform modifier has no root transform of its own.
@@ -1371,7 +1371,7 @@ const t4Matrix* cTransformModifier::getRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_getRootTransform1__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRootTransform1__18cTransformModifierP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Reports that a transform modifier has no root transform.
@@ -1385,7 +1385,7 @@ const t4Matrix* cTransformModifier::getRootTransform1(tInstanceRecord*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_hasIntersect__FPv);
+INCLUDE_ASM("object/all_in_one_object", hasIntersect__C18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Reports that a transform modifier has no intersection geometry.
@@ -1399,7 +1399,7 @@ bool cTransformModifier::hasIntersect() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_intersect__FPv);
+INCLUDE_ASM("object/all_in_one_object", intersect__18cTransformModifierR19cWorldIntersectTypeP14tIntersectInfoii);
 #ifdef SKIP_ASM
 /**
  * Reports no intersection for a transform modifier.
@@ -1413,7 +1413,7 @@ int cTransformModifier::intersect(cWorldIntersectType&, tIntersectInfo*, int, in
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_updateIntersectInfo__FPv);
+INCLUDE_ASM("object/all_in_one_object", updateIntersectInfo__18cTransformModifierR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cTransformModifier's updateIntersectInfo has an empty body.
@@ -1424,7 +1424,7 @@ void cTransformModifier::updateIntersectInfo(tIntersectInfo&)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_getAnimMats__FPv);
+INCLUDE_ASM("object/all_in_one_object", getAnimMats__18cTransformModifierP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Reports that a transform modifier has no animation matrices.
@@ -1438,7 +1438,7 @@ const t4Matrix* cTransformModifier::getAnimMats(tInstanceRecord*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_updateOverlapSystem__FPv);
+INCLUDE_ASM("object/all_in_one_object", updateOverlapSystem__18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cTransformModifier's updateOverlapSystem has an empty body.
@@ -1449,7 +1449,7 @@ void cTransformModifier::updateOverlapSystem()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_getParent__FPv);
+INCLUDE_ASM("object/all_in_one_object", getParent__C18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Reports that a transform modifier has no parent.
@@ -1463,7 +1463,7 @@ cMoveNode* cTransformModifier::getParent() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_getTransformType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getTransformType__C18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the transform-modifier type id of cTransformModifier: kTransform_None (0).
@@ -1479,12 +1479,13 @@ int cTransformModifier::getTransformType() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cTransformModifier_writeToReplayFrame__FPv);
+INCLUDE_ASM("object/all_in_one_object", writeToReplayFrame__18cTransformModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Base-class default for saving a transform modifier into a replay frame: writes nothing.
  *
- * Subclasses with state override slot 27 (cPositionModifier_writeToReplayFrame, cAvaSplineModifier_writeToReplayFrame).
+ * Subclasses with state override slot 27 (cPositionModifier::writeToReplayFrame,
+ * cAvaSplineModifier::writeToReplayFrame).
  */
 void cTransformModifier::writeToReplayFrame(cBxReplayFrame*)
 {
@@ -1492,7 +1493,7 @@ void cTransformModifier::writeToReplayFrame(cBxReplayFrame*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPhysicsModifier_cPhysicsModifier1);
+INCLUDE_ASM("object/all_in_one_object", cPhysicsModifier1__16cPhysicsModifier);
 #ifdef SKIP_ASM
 /**
  * Constructs a physics modifier: installs cPhysicsModifier_vtbl and sets Active to 1.
@@ -1523,7 +1524,7 @@ extern "C" void cPhysicsModifier__cPhysicsModifier(cPhysicsModifier* self, int f
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPhysicsModifier_update__FPv);
+INCLUDE_ASM("object/all_in_one_object", update__16cPhysicsModifier);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cPhysicsModifier's update has an empty body.
@@ -1534,7 +1535,7 @@ void cPhysicsModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPhysicsModifier_signal__FPv);
+INCLUDE_ASM("object/all_in_one_object", signal__16cPhysicsModifierif);
 #ifdef SKIP_ASM
 /**
  * Ignores the signal: cPhysicsModifier's signal has an empty body.
@@ -1545,7 +1546,7 @@ void cPhysicsModifier::signal(int, float)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPhysicsModifier_isActive__FPv);
+INCLUDE_ASM("object/all_in_one_object", isActive__16cPhysicsModifier);
 #ifdef SKIP_ASM
 /**
  * Tells whether the physics modifier is active: returns its first word (+0x0).
@@ -1559,7 +1560,7 @@ int cPhysicsModifier::isActive()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPhysicsModifier_getPhysicsType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getPhysicsType__16cPhysicsModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the base physics modifier's physics type id.
@@ -1598,7 +1599,7 @@ INCLUDE_ASM("object/all_in_one_object", cEffectLink__cEffectLink);
 /**
  * Destroys an effect link: restores its vtable at +0x8, unlinks it from its list, then frees it when asked to.
  *
- * cEffectLink_unlink() joins the link's neighbours and clears its next/prev pointers.
+ * cEffectLink::unlink() joins the link's neighbours and clears its next/prev pointers.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
@@ -1612,12 +1613,12 @@ extern "C" void cEffectLink__cEffectLink(cEffectLink* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cEffectLink_getType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getType__11cEffectLink);
 #ifdef SKIP_ASM
 /**
  * Returns the type of a plain effect link, 1.
  *
- * tModifierBlock_remHaloModifier compares this slot's result with 3 (the halo modifier) to find halo links.
+ * tModifierBlock::remHaloModifier compares this slot's result with 3 (the halo modifier) to find halo links.
  *
  * @return 1
  */
@@ -1628,7 +1629,7 @@ int cEffectLink::getType()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cEffectLink_fadeEffect__FPv);
+INCLUDE_ASM("object/all_in_one_object", fadeEffect__11cEffectLink);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cEffectLink's fadeEffect has an empty body.
@@ -1639,7 +1640,7 @@ void cEffectLink::fadeEffect()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cEffectLink_writeToReplayFrame__FPv);
+INCLUDE_ASM("object/all_in_one_object", writeToReplayFrame__11cEffectLinkP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes nothing to the replay frame: cEffectLink's writeToReplayFrame has an empty body.
@@ -1650,7 +1651,7 @@ void cEffectLink::writeToReplayFrame(cBxReplayFrame*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cEffectModifier_update__FPv);
+INCLUDE_ASM("object/all_in_one_object", update__15cEffectModifier);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cEffectModifier's update has an empty body.
@@ -1661,7 +1662,7 @@ void cEffectModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cEffectModifier_render__FPv);
+INCLUDE_ASM("object/all_in_one_object", render__15cEffectModifier);
 #ifdef SKIP_ASM
 /**
  * Draws nothing: cEffectModifier's render has an empty body.
@@ -1672,7 +1673,7 @@ void cEffectModifier::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cEffectModifier_signal__FPv);
+INCLUDE_ASM("object/all_in_one_object", signal__15cEffectModifierif);
 #ifdef SKIP_ASM
 /**
  * Ignores the signal: cEffectModifier's signal has an empty body.
@@ -1683,7 +1684,7 @@ void cEffectModifier::signal(int, float)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cEffectModifier_getEffectCount);
+INCLUDE_ASM("object/all_in_one_object", getEffectCount__15cEffectModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the number of live effect modifiers, cEffectModifier::EffectCount.
@@ -1699,7 +1700,7 @@ int cEffectModifier::getEffectCount() {
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cParticleModifier_getType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getType__17cParticleModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the effect type id of a particle modifier.
@@ -1714,7 +1715,7 @@ int cParticleModifier::getType()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cDynamicParticleModifier_getType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getType__24cDynamicParticleModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the effect type id of a dynamic particle modifier.
@@ -1728,7 +1729,7 @@ int cDynamicParticleModifier::getType()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cDynamicParticleModifier_getDynamicParticleCount);
+INCLUDE_ASM("object/all_in_one_object", getDynamicParticleCount__24cDynamicParticleModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the number of live dynamic particle modifiers, cDynamicParticleModifier::DynamicParticleCount.
@@ -1744,7 +1745,7 @@ int cDynamicParticleModifier::getDynamicParticleCount() {
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cHaloModifier_getType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getType__13cHaloModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the effect type id of a halo modifier.
@@ -1765,7 +1766,7 @@ INCLUDE_ASM("object/all_in_one_object", cRailLink__cRailLink);
 /**
  * Destroys a rail link: restores its vtable at +0x8, unlinks it from its list, then frees it when asked to.
  *
- * cRailLink_unlink() joins the link's neighbours and clears its next/prev pointers.
+ * cRailLink::unlink() joins the link's neighbours and clears its next/prev pointers.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
@@ -1789,7 +1790,7 @@ cRailLink::~cRailLink()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRailLink_writeToReplayFrame__FPv);
+INCLUDE_ASM("object/all_in_one_object", writeToReplayFrame__9cRailLinkP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes nothing to the replay frame: cRailLink's writeToReplayFrame has an empty body.
@@ -1800,7 +1801,7 @@ void cRailLink::writeToReplayFrame(cBxReplayFrame*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRailModifier_getSplineId);
+INCLUDE_ASM("object/all_in_one_object", getSplineId__13cRailModifier);
 #ifdef SKIP_ASM
 /**
  * Returns a rail modifier's SplineId (+0x30).
@@ -1814,7 +1815,7 @@ int cRailModifier::getSplineId()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_apply);
+INCLUDE_ASM("object/all_in_one_object", apply__9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Applies a move node by calling its virtual updateOverlapSystem() (vtable slot 50).
@@ -1826,7 +1827,7 @@ void cMoveNode::apply()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_updateAnimState__FPv);
+INCLUDE_ASM("object/all_in_one_object", updateAnimState__9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cMoveNode's updateAnimState has an empty body.
@@ -1837,7 +1838,7 @@ void cMoveNode::updateAnimState()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_isMoveNode__FPv);
+INCLUDE_ASM("object/all_in_one_object", isMoveNode__9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Reports that this node is a move node.
@@ -1851,7 +1852,7 @@ bool cMoveNode::isMoveNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_updateRootTransform);
+INCLUDE_ASM("object/all_in_one_object", updateRootTransform__9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Marks a move node's root transform as up to date by clearing bit 0 of its flags (+0x12).
@@ -1864,12 +1865,12 @@ void cMoveNode::updateRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_getParentMesh);
+INCLUDE_ASM("object/all_in_one_object", getParentMesh__C9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Returns the mesh a move node's transform modifier follows, or 0.
  *
- * Calls the getMesh slot (vtable word 33, cTransformModifier_getMesh by default) of the transform modifier at
+ * Calls the getMesh slot (vtable word 33, cTransformModifier::getMesh by default) of the transform modifier at
  * ModifierBlock +0x0; returns 0 when there is no modifier block or no transform modifier.
  *
  * @return the modifier's mesh index, or 0
@@ -1887,7 +1888,7 @@ int cMoveNode::getParentMesh() const
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_getTransformModifier);
+INCLUDE_ASM("object/all_in_one_object", getTransformModifier__C9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Returns the node's transform modifier: the first word of its modifier block.
@@ -1904,12 +1905,12 @@ int cMoveNode::getTransformModifier() const
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_hasTextureMat);
+INCLUDE_ASM("object/all_in_one_object", hasTextureMat__C9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Tells whether a move node has a UV-scroll modifier (the source of its texture matrix).
  *
- * True when ModifierBlock exists and its UV-scroll slot (+0x4) is set; cMoveNode_getTextureMat reads the matrix from
+ * True when ModifierBlock exists and its UV-scroll slot (+0x4) is set; cMoveNode::getTextureMat reads the matrix from
  * that modifier.
  *
  * @return 1 if it has one, else 0
@@ -1928,7 +1929,7 @@ int cMoveNode::hasTextureMat() const
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_hasMaterialBlock);
+INCLUDE_ASM("object/all_in_one_object", hasMaterialBlock__C9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Tells whether a move node has a texture-flip modifier (the source of its material block).
@@ -1951,7 +1952,7 @@ int cMoveNode::hasMaterialBlock() const
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_getMaterialBlock);
+INCLUDE_ASM("object/all_in_one_object", getMaterialBlock__C9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Returns the node's material block: the texture-flip modifier's MaterialBlock (+0x24) when it has one, else its
@@ -1979,10 +1980,10 @@ const tMaterialBlockRecord* cMoveNode::getMaterialBlock() const
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_getTextureMat);
+INCLUDE_ASM("object/all_in_one_object", getTextureMat__C9cMoveNodeR8t4Matrix);
 #ifdef SKIP_ASM
 /**
- * Returns the node's texture matrix from its UV-scroll modifier (cUVScrollModifier_getTextureMat), when it has one.
+ * Returns the node's texture matrix from its UV-scroll modifier (cUVScrollModifier::getTextureMat), when it has one.
  *
  * @param mat  where the matrix goes
  * @return the matrix, or 0 when the node has no UV-scroll modifier
@@ -2004,10 +2005,10 @@ t4Matrix* cMoveNode::getTextureMat(t4Matrix& mat) const
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_remTransformModifier);
+INCLUDE_ASM("object/all_in_one_object", remTransformModifier__9cMoveNode);
 #ifdef SKIP_ASM
 /**
- * Removes a move node's transform modifier (tModifierBlock_remTransformModifier), if it has a modifier block.
+ * Removes a move node's transform modifier (tModifierBlock::remTransformModifier), if it has a modifier block.
  *
  */
 void cMoveNode::remTransformModifier()
@@ -2019,10 +2020,10 @@ void cMoveNode::remTransformModifier()
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_remUVScrollModifier);
+INCLUDE_ASM("object/all_in_one_object", remUVScrollModifier__9cMoveNode);
 #ifdef SKIP_ASM
 /**
- * Removes a move node's UV-scroll modifier (tModifierBlock_remUVScrollModifier), if it has a modifier block.
+ * Removes a move node's UV-scroll modifier (tModifierBlock::remUVScrollModifier), if it has a modifier block.
  *
  */
 void cMoveNode::remUVScrollModifier()
@@ -2034,10 +2035,10 @@ void cMoveNode::remUVScrollModifier()
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_remTexFlipModifier);
+INCLUDE_ASM("object/all_in_one_object", remTexFlipModifier__9cMoveNode);
 #ifdef SKIP_ASM
 /**
- * Removes a move node's texture-flip modifier (tModifierBlock_remTexFlipModifier), if it has a modifier block.
+ * Removes a move node's texture-flip modifier (tModifierBlock::remTexFlipModifier), if it has a modifier block.
  *
  */
 void cMoveNode::remTexFlipModifier()
@@ -2049,10 +2050,10 @@ void cMoveNode::remTexFlipModifier()
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_remPhysicsModifier);
+INCLUDE_ASM("object/all_in_one_object", remPhysicsModifier__9cMoveNode);
 #ifdef SKIP_ASM
 /**
- * Removes a move node's physics modifier (tModifierBlock_remPhysicsModifier), if it has a modifier block.
+ * Removes a move node's physics modifier (tModifierBlock::remPhysicsModifier), if it has a modifier block.
  *
  */
 void cMoveNode::remPhysicsModifier()
@@ -2064,10 +2065,10 @@ void cMoveNode::remPhysicsModifier()
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_remHaloModifier);
+INCLUDE_ASM("object/all_in_one_object", remHaloModifier__9cMoveNode);
 #ifdef SKIP_ASM
 /**
- * Removes a move node's halo effects (tModifierBlock_remHaloModifier), if it has a modifier block.
+ * Removes a move node's halo effects (tModifierBlock::remHaloModifier), if it has a modifier block.
  *
  */
 void cMoveNode::remHaloModifier()
@@ -2079,10 +2080,10 @@ void cMoveNode::remHaloModifier()
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_remEffectModifier);
+INCLUDE_ASM("object/all_in_one_object", remEffectModifier__9cMoveNode);
 #ifdef SKIP_ASM
 /**
- * Removes a move node's effect modifiers (tModifierBlock_remEffectModifier), if it has a modifier block.
+ * Removes a move node's effect modifiers (tModifierBlock::remEffectModifier), if it has a modifier block.
  *
  */
 void cMoveNode::remEffectModifier()
@@ -2094,10 +2095,10 @@ void cMoveNode::remEffectModifier()
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMoveNode_fadeEffectModifier);
+INCLUDE_ASM("object/all_in_one_object", fadeEffectModifier__9cMoveNode);
 #ifdef SKIP_ASM
 /**
- * Fades out a move node's effects (tModifierBlock_fadeEffectModifier), if it has a modifier block.
+ * Fades out a move node's effects (tModifierBlock::fadeEffectModifier), if it has a modifier block.
  *
  */
 void cMoveNode::fadeEffectModifier()
@@ -2121,7 +2122,7 @@ cObjectNode::~cObjectNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimNode_updateNode__FPv);
+INCLUDE_ASM("object/all_in_one_object", updateNode__9cAnimNode);
 #ifdef SKIP_ASM
 /**
  * Reports that an animated node's per-frame update keeps the node alive.
@@ -2135,7 +2136,7 @@ bool cAnimNode::updateNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimNode_getAnimFrame);
+INCLUDE_ASM("object/all_in_one_object", getAnimFrame__C9cAnimNode);
 #ifdef SKIP_ASM
 /**
  * Returns the animation position in frames: the float at +0x0 times 30.
@@ -2152,7 +2153,7 @@ float cAnimNode::getAnimFrame() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimNode_getAnimSpeed__FPv);
+INCLUDE_ASM("object/all_in_one_object", getAnimSpeed__9cAnimNode);
 #ifdef SKIP_ASM
 /**
  * Returns an animated node's animation speed, which is 0 for the base class.
@@ -2166,7 +2167,7 @@ float cAnimNode::getAnimSpeed()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimNode_hasAnimMats__FPv);
+INCLUDE_ASM("object/all_in_one_object", hasAnimMats__C9cAnimNode);
 #ifdef SKIP_ASM
 /**
  * Reports that an animated node has animation matrices.
@@ -2180,7 +2181,7 @@ bool cAnimNode::hasAnimMats() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimNode_getAnimMats);
+INCLUDE_ASM("object/all_in_one_object", getAnimMats__9cAnimNode);
 #ifdef SKIP_ASM
 /**
  * Returns the animation matrix array, first refreshing the root transform when it is dirty.
@@ -2200,12 +2201,12 @@ const t4Matrix* cAnimNode::getAnimMats()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimNode_getAnimMat);
+INCLUDE_ASM("object/all_in_one_object", getAnimMat__9cAnimNodei);
 #ifdef SKIP_ASM
 /**
  * Returns one animation matrix, first refreshing the root transform when it is dirty.
  *
- * The refresh is the same as cAnimNode_getAnimMats(): virtual slot 51 of the embedded node at +0x14 when bit 0
+ * The refresh is the same as cAnimNode::getAnimMats(): virtual slot 51 of the embedded node at +0x14 when bit 0
  * of its Flags (+0x26) is set.
  *
  * @param i  index of the matrix in the array at +0x44 (0x40-byte matrices)
@@ -2222,12 +2223,12 @@ const t4Matrix* cAnimNode::getAnimMat(int i)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimNode_clearFrameEvent);
+INCLUDE_ASM("object/all_in_one_object", clearFrameEvent__9cAnimNode);
 #ifdef SKIP_ASM
 /**
  * Clears an animated node's two frame-event times (+0x8, +0xC) by setting them to 1e10.
  *
- * The animated-node update functions (cAnimComboNode_updateNode, cAnimDeltaNode_updateNode) store the same 1e10 into these fields of their
+ * The animated-node update functions (cAnimComboNode::updateNode, cAnimDeltaNode::updateNode) store the same 1e10 into these fields of their
  * embedded animated node.
  *
  */
@@ -2239,7 +2240,7 @@ void cAnimNode::clearFrameEvent()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimObjectNode_getNodeState__FPv);
+INCLUDE_ASM("object/all_in_one_object", getNodeState__15cAnimObjectNode);
 #ifdef SKIP_ASM
 /**
  * Returns an animated object node's state block, which is the node itself.
@@ -2253,7 +2254,7 @@ void* cAnimObjectNode::getNodeState()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimObjectNode_getAnimSpeed);
+INCLUDE_ASM("object/all_in_one_object", getAnimSpeed__15cAnimObjectNode);
 #ifdef SKIP_ASM
 /**
  * Returns an animated object node's speed (+0x10), or 0 once it is complete (+0x8 set).
@@ -2267,7 +2268,7 @@ float cAnimObjectNode::getAnimSpeed()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimObjectNode_getAnimDir);
+INCLUDE_ASM("object/all_in_one_object", getAnimDir__C15cAnimObjectNode);
 #ifdef SKIP_ASM
 /**
  * Returns an animated object node's play direction: 1 when its speed (+0x10) is >= 0, else -1.
@@ -2285,7 +2286,7 @@ int cAnimObjectNode::getAnimDir() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimObjectNode_isComplete__FPv);
+INCLUDE_ASM("object/all_in_one_object", isComplete__15cAnimObjectNode);
 #ifdef SKIP_ASM
 /**
  * Tells whether the animated object node has finished: returns the word at +0x8 of the object it is called on.
@@ -2299,10 +2300,10 @@ bool cAnimObjectNode::isComplete()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimFrame_cAnimFrame1);
+INCLUDE_ASM("object/all_in_one_object", cAnimFrame1__10cAnimFrame);
 #ifdef SKIP_ASM
 /**
- * Constructs an empty animation frame: installs cAnimFrame_vtbl (+0x84) and resets it with cAnimFrame_init.
+ * Constructs an empty animation frame: installs cAnimFrame_vtbl (+0x84) and resets it with cAnimFrame::init.
  *
  * @return self
  */
@@ -2330,7 +2331,7 @@ extern "C" void cAnimFrame__cAnimFrame(cAnimFrame* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimFrame_getAngles);
+INCLUDE_ASM("object/all_in_one_object", getAngles__C10cAnimFrameR8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Returns an animation frame's angles: the values at +0x50..+0x58 negated, with w = 0.
@@ -2348,15 +2349,15 @@ void cAnimFrame::getAngles(t4Vector& out) const
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMeshAnimFrame_cMeshAnimFrame1);
+INCLUDE_ASM("object/all_in_one_object", cMeshAnimFrame1__14cMeshAnimFrame);
 #ifdef SKIP_ASM
-extern "C" void cMeshAnimFrame_init(cMeshAnimFrame*);
+extern "C" void init__14cMeshAnimFrame(cMeshAnimFrame*);
 
 /**
  * Constructs an empty mesh animation frame.
  *
- * Builds the cAnimFrame part (cAnimFrame_vtbl, cAnimFrame_init), installs cMeshAnimFrame_vtbl and sets FrameMatrix
- * (+0x90) to identity with cMeshAnimFrame_init.
+ * Builds the cAnimFrame part (cAnimFrame_vtbl, cAnimFrame::init), installs cMeshAnimFrame_vtbl and sets FrameMatrix
+ * (+0x90) to identity with cMeshAnimFrame::init.
  *
  * @return self
  */
@@ -2379,7 +2380,7 @@ cMeshAnimFrame::~cMeshAnimFrame()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMeshAnimFrame_init);
+INCLUDE_ASM("object/all_in_one_object", init__14cMeshAnimFrame);
 #ifdef SKIP_ASM
 /**
  * Resets a mesh animation frame's FrameMatrix (+0x90) to t4mat_Identity.
@@ -2404,10 +2405,10 @@ extern "C" int cMeshAnimFrame_getFrameMatrix(int frame) {
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cCamAnimFrame_cCamAnimFrame1);
+INCLUDE_ASM("object/all_in_one_object", cCamAnimFrame1__13cCamAnimFrame);
 #ifdef SKIP_ASM
 /**
- * Constructs an empty camera animation frame: the cAnimFrame part (cAnimFrame_vtbl, cAnimFrame_init), then cCamAnimFrame_vtbl.
+ * Constructs an empty camera animation frame: the cAnimFrame part (cAnimFrame_vtbl, cAnimFrame::init), then cCamAnimFrame_vtbl.
  *
  * @return self
  */
@@ -2429,7 +2430,7 @@ cCamAnimFrame::~cCamAnimFrame()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cCamAnimFrame_setAnimRecord);
+INCLUDE_ASM("object/all_in_one_object", setAnimRecord__13cCamAnimFramePC11tAnimRecord);
 #ifdef SKIP_ASM
 /**
  * Sets a camera animation frame's animation record (+0x40).
@@ -2442,7 +2443,7 @@ void cCamAnimFrame::setAnimRecord(const tAnimRecord* source)
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cCamAnimFrame_getPosition);
+INCLUDE_ASM("object/all_in_one_object", getPosition__C13cCamAnimFrameR8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Returns a camera animation frame's position: the values at +0x44..+0x4C with w = 1.
@@ -2460,7 +2461,7 @@ void cCamAnimFrame::getPosition(t4Vector& out) const
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cCamAnimFrame_getAngles);
+INCLUDE_ASM("object/all_in_one_object", getAngles__C13cCamAnimFrameR8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Returns a camera animation frame's angles: the three values at +0x50..+0x58.
@@ -2477,7 +2478,7 @@ void cCamAnimFrame::getAngles(t3Vector& out) const
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cCamAnimFrame_getFocalLength);
+INCLUDE_ASM("object/all_in_one_object", getFocalLength__C13cCamAnimFrameRf);
 #ifdef SKIP_ASM
 /**
  * Returns a camera animation frame's focal length (+0x70) through out.
@@ -2503,7 +2504,7 @@ cAnimTeeterNode::~cAnimTeeterNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimTeeterNode_getNodeState__FPv);
+INCLUDE_ASM("object/all_in_one_object", getNodeState__15cAnimTeeterNode);
 #ifdef SKIP_ASM
 /**
  * Returns a teeter animation node's state block, which is the node itself.
@@ -2517,7 +2518,7 @@ void* cAnimTeeterNode::getNodeState()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimTeeterNode_getAnimDir);
+INCLUDE_ASM("object/all_in_one_object", getAnimDir__C15cAnimTeeterNode);
 #ifdef SKIP_ASM
 /**
  * Returns a teeter animation node's play direction: 1 when the value at +0x4 is >= 0, else -1.
@@ -2547,7 +2548,7 @@ cBoostModifier::~cBoostModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cBoostModifier_getPhysicsType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getPhysicsType__14cBoostModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the boost modifier's physics type id.
@@ -2561,7 +2562,7 @@ int cBoostModifier::getPhysicsType()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cBoostModifier_boostStart__FPv);
+INCLUDE_ASM("object/all_in_one_object", boostStart__14cBoostModifier);
 #ifdef SKIP_ASM
 /**
  * Does nothing when a boost starts; the body is empty.
@@ -2572,7 +2573,7 @@ void cBoostModifier::boostStart()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cBoostModifier_boostEnd__FPv);
+INCLUDE_ASM("object/all_in_one_object", boostEnd__14cBoostModifier);
 #ifdef SKIP_ASM
 /**
  * Does nothing when a boost ends; the body is empty.
@@ -2594,7 +2595,7 @@ cDebounceNode::~cDebounceNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cDebounceNode_onCollide__FPv);
+INCLUDE_ASM("object/all_in_one_object", onCollide__13cDebounceNodePC12tCollideInfoPC14tIntersectInfoP6cBeing);
 #ifdef SKIP_ASM
 /**
  * Ignores collisions: cDebounceNode's onCollide has an empty body.
@@ -2617,7 +2618,7 @@ cConveyorNode::~cConveyorNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cConveyorNode_getNodeState__FPv);
+INCLUDE_ASM("object/all_in_one_object", getNodeState__13cConveyorNode);
 #ifdef SKIP_ASM
 /**
  * Returns a conveyor node's state block (this + 0x1C).
@@ -2643,7 +2644,7 @@ cCounterNode::~cCounterNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlexBridgeNode_getNodeState__FPv);
+INCLUDE_ASM("object/all_in_one_object", getNodeState__15cFlexBridgeNode);
 #ifdef SKIP_ASM
 /**
  * Returns the flex bridge node itself as its node state.
@@ -2657,7 +2658,7 @@ void* cFlexBridgeNode::getNodeState()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlexBridgeNode_hasIntersect__FPv);
+INCLUDE_ASM("object/all_in_one_object", hasIntersect__C15cFlexBridgeNode);
 #ifdef SKIP_ASM
 /**
  * Reports that a flex bridge node has intersection geometry.
@@ -2671,7 +2672,7 @@ bool cFlexBridgeNode::hasIntersect() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlexBridgeNode_hasBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", hasBoundBox__15cFlexBridgeNode);
 #ifdef SKIP_ASM
 /**
  * Reports that a flex bridge node has a bounding box.
@@ -2685,7 +2686,7 @@ bool cFlexBridgeNode::hasBoundBox()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlexBridgeNode_getBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", getBoundBox__C15cFlexBridgeNode);
 #ifdef SKIP_ASM
 /**
  * Returns the flex bridge's bounding box, stored at +0x90.
@@ -2699,7 +2700,7 @@ const tBoundBox* cFlexBridgeNode::getBoundBox() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlexRailNode_updateNodes__FPv);
+INCLUDE_ASM("object/all_in_one_object", updateNodes__13cFlexRailNode);
 #ifdef SKIP_ASM
 /**
  * Does nothing: a flex rail's per-frame node update.
@@ -2710,7 +2711,7 @@ void cFlexRailNode::updateNodes()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlexRailNode_updateMats__FPv);
+INCLUDE_ASM("object/all_in_one_object", updateMats__13cFlexRailNode);
 #ifdef SKIP_ASM
 /**
  * Does nothing: a flex rail's segment-matrix update.
@@ -2721,7 +2722,7 @@ void cFlexRailNode::updateMats()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlexRailNode_applyForce__FPv);
+INCLUDE_ASM("object/all_in_one_object", applyForce__13cFlexRailNodeRC14tIntersectInfoRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Ignores forces applied to a flex rail.
@@ -2732,7 +2733,7 @@ void cFlexRailNode::applyForce(const tIntersectInfo&, const t4Vector&)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlexRailNode_updateIntersectInfo__FPv);
+INCLUDE_ASM("object/all_in_one_object", updateIntersectInfo__13cFlexRailNodeR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Does nothing: a flex rail's intersect-info update.
@@ -2743,7 +2744,7 @@ void cFlexRailNode::updateIntersectInfo(tIntersectInfo&)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlexRailNode_getMesh__FPv);
+INCLUDE_ASM("object/all_in_one_object", getMesh__13cFlexRailNodei);
 #ifdef SKIP_ASM
 /**
  * Returns the mesh of a flex rail segment: always 0.
@@ -2757,7 +2758,7 @@ int cFlexRailNode::getMesh(int)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlexRailNode_isFlexRail__FPv);
+INCLUDE_ASM("object/all_in_one_object", isFlexRail__C13cFlexRailNode);
 #ifdef SKIP_ASM
 /**
  * Reports that the node is a flex rail.
@@ -2771,7 +2772,7 @@ bool cFlexRailNode::isFlexRail() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFloatRailNode_getMesh);
+INCLUDE_ASM("object/all_in_one_object", getMesh__14cFloatRailNodei);
 #ifdef SKIP_ASM
 /**
  * Returns the mesh of a float rail segment: the int at +0x44 of that segment's entry in the 0x50-byte node array
@@ -2788,7 +2789,7 @@ int cFloatRailNode::getMesh(int segIndex)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSpringRailNode_getMesh);
+INCLUDE_ASM("object/all_in_one_object", getMesh__15cSpringRailNodei);
 #ifdef SKIP_ASM
 /**
  * Returns the mesh of a spring rail segment: the int at +0x54 of that segment's entry in the 0x60-byte node array
@@ -2889,7 +2890,7 @@ void cFlexRailNode::updateMat(t4Matrix* out, const float* ctrlPoint0, const floa
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlagSet_Empty);
+INCLUDE_ASM("object/all_in_one_object", Empty__8cFlagSet);
 #ifdef SKIP_ASM
 /**
  * Tells whether a flag set holds no flags: its flag count (+0x5C) is 0.
@@ -2902,7 +2903,7 @@ bool cFlagSet::Empty()
 }
 #endif
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFlagManager_GetWindFactor);
+INCLUDE_ASM("object/all_in_one_object", GetWindFactor__12cFlagManager);
 #ifdef SKIP_ASM
 /**
  * Returns a flag manager's current wind factor (+0x10).
@@ -2916,7 +2917,7 @@ float cFlagManager::GetWindFactor()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFloatingNode_getNodeState__FPv);
+INCLUDE_ASM("object/all_in_one_object", getNodeState__13cFloatingNode);
 #ifdef SKIP_ASM
 /**
  * Returns the floating node's state block, which starts at +0x2C.
@@ -2930,7 +2931,7 @@ void* cFloatingNode::getNodeState()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFloatingNode_hasBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", hasBoundBox__13cFloatingNode);
 #ifdef SKIP_ASM
 /**
  * Reports that a floating node has a bounding box.
@@ -2944,7 +2945,7 @@ bool cFloatingNode::hasBoundBox()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFloatingNode_getBoundBox);
+INCLUDE_ASM("object/all_in_one_object", getBoundBox__C13cFloatingNode);
 #ifdef SKIP_ASM
 /**
  * Returns a floating node's bounding box: its modifier block's when it has one (+0x1C), otherwise its info
@@ -2963,7 +2964,7 @@ const tBoundBox* cFloatingNode::getBoundBox() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFloatingNode_hasAnimMats__FPv);
+INCLUDE_ASM("object/all_in_one_object", hasAnimMats__C13cFloatingNode);
 #ifdef SKIP_ASM
 /**
  * Reports that a floating node has animation matrices.
@@ -2977,13 +2978,13 @@ bool cFloatingNode::hasAnimMats() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFloatingNode_getAnimMats);
+INCLUDE_ASM("object/all_in_one_object", getAnimMats__13cFloatingNode);
 #ifdef SKIP_ASM
 /**
  * Returns the floating node's animation matrices, first refreshing the root transform when it is dirty.
  *
  * When bit 0 (RootTransformDirty) of Flags (+0x12) is set, calls the virtual updateRootTransform() (slot 51,
- * cFloatingNode_updateRootTransform).
+ * cFloatingNode::updateRootTransform).
  *
  * @return the matrix array pointer stored at +0x74
  */
@@ -2997,12 +2998,12 @@ const t4Matrix* cFloatingNode::getAnimMats()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFloatingNode_getAnimMat);
+INCLUDE_ASM("object/all_in_one_object", getAnimMat__13cFloatingNodei);
 #ifdef SKIP_ASM
 /**
  * Returns one of the floating node's animation matrices, first refreshing the root transform when it is dirty.
  *
- * The refresh is the same as cFloatingNode_getAnimMats(): updateRootTransform() (slot 51) when Flags bit 0 is
+ * The refresh is the same as cFloatingNode::getAnimMats(): updateRootTransform() (slot 51) when Flags bit 0 is
  * set.
  *
  * @param i  index of the matrix in the array at +0x74 (0x40-byte matrices)
@@ -3018,7 +3019,7 @@ const t4Matrix* cFloatingNode::getAnimMat(int i)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cFloatingNode_updateRootTransform);
+INCLUDE_ASM("object/all_in_one_object", updateRootTransform__13cFloatingNode);
 #ifdef SKIP_ASM
 /**
  * Rebuilds a floating node's part matrices and clears its dirty bit.
@@ -3051,7 +3052,7 @@ extern "C" void cPositionModifier__cPositionModifier(cPositionModifier* self, in
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPositionModifier_update__FPv);
+INCLUDE_ASM("object/all_in_one_object", update__17cPositionModifier);
 #ifdef SKIP_ASM
 /**
  * The position modifier's update virtual: an empty stub (a fixed position needs no per-frame work).
@@ -3062,7 +3063,7 @@ void cPositionModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPositionModifier_isRootTransformDirty__FPv);
+INCLUDE_ASM("object/all_in_one_object", isRootTransformDirty__C17cPositionModifier);
 #ifdef SKIP_ASM
 /**
  * Returns a position modifier's RootTransformDirty (+0x44).
@@ -3076,7 +3077,7 @@ bool cPositionModifier::isRootTransformDirty() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPositionModifier_getTransformType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getTransformType__C17cPositionModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the transform-modifier type id of cPositionModifier: kTransform_Position (3).
@@ -3092,7 +3093,7 @@ int cPositionModifier::getTransformType() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPositionModifier_getBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", getBoundBox__C17cPositionModifier);
 #ifdef SKIP_ASM
 /**
  * Returns a position modifier's BoundBox (this + 0x10).
@@ -3106,7 +3107,7 @@ const tBoundBox* cPositionModifier::getBoundBox() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPositionModifier_setBoundBox);
+INCLUDE_ASM("object/all_in_one_object", setBoundBox__17cPositionModifierRC9tBoundBox);
 #ifdef SKIP_ASM
 /**
  * Copies a bound box (minimum and maximum points) into the position modifier's BoundBox.
@@ -3121,7 +3122,7 @@ void cPositionModifier::setBoundBox(const tBoundBox& boundbox)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPositionModifier_getRadius__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRadius__C17cPositionModifier);
 #ifdef SKIP_ASM
 /**
  * Returns a position modifier's Radius (+0x40).
@@ -3135,7 +3136,7 @@ float cPositionModifier::getRadius() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPositionModifier_setRadius__FPvf);
+INCLUDE_ASM("object/all_in_one_object", setRadius__17cPositionModifierf);
 #ifdef SKIP_ASM
 /**
  * Sets a position modifier's Radius (+0x40).
@@ -3149,7 +3150,7 @@ void cPositionModifier::setRadius(float val)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cPositionModifier_getRootTransform);
+INCLUDE_ASM("object/all_in_one_object", getRootTransform__17cPositionModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the position modifier's root transform (Transform, +0x50), first rebuilding it (slot 3,
@@ -3179,7 +3180,7 @@ cParentModifier::~cParentModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cParentModifier_update__FPv);
+INCLUDE_ASM("object/all_in_one_object", update__15cParentModifier);
 #ifdef SKIP_ASM
 /**
  * The parent modifier's update virtual: marks the root transform dirty (+0x44) so it follows the parent every
@@ -3192,7 +3193,7 @@ void cParentModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cParentModifier_getMesh__FPv);
+INCLUDE_ASM("object/all_in_one_object", getMesh__C15cParentModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the parent mesh index the modifier follows (Mesh, +0x90).
@@ -3206,7 +3207,7 @@ int cParentModifier::getMesh() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cParentModifier_getTransformType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getTransformType__C15cParentModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the transform-modifier type id of cParentModifier: kTransform_Parent (4).
@@ -3222,7 +3223,7 @@ int cParentModifier::getTransformType() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cParentModifier_setParent);
+INCLUDE_ASM("object/all_in_one_object", setParent__15cParentModifierP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Sets a parent modifier's ParentInst (+0xA0). Nothing in retail calls it.
@@ -3248,7 +3249,7 @@ cMagnetModifier::~cMagnetModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMagnetModifier_isRootTransformDirty__FPv);
+INCLUDE_ASM("object/all_in_one_object", isRootTransformDirty__C15cMagnetModifier);
 #ifdef SKIP_ASM
 /**
  * Tells whether the magnet's transform changed since it was last rebuilt (RootTransformDirty, +0x50).
@@ -3262,7 +3263,7 @@ bool cMagnetModifier::isRootTransformDirty() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMagnetModifier_hasIntersect__FPv);
+INCLUDE_ASM("object/all_in_one_object", hasIntersect__C15cMagnetModifier);
 #ifdef SKIP_ASM
 /**
  * The magnet modifier's hasIntersect virtual: always 1 (the magnet object takes part in rider intersection).
@@ -3276,7 +3277,7 @@ bool cMagnetModifier::hasIntersect() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMagnetModifier_getBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", getBoundBox__C15cMagnetModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the magnet modifier's bound box (BoundBox, +0x20).
@@ -3290,7 +3291,7 @@ const tBoundBox* cMagnetModifier::getBoundBox() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMagnetModifier_setBoundBox);
+INCLUDE_ASM("object/all_in_one_object", setBoundBox__15cMagnetModifierRC9tBoundBox);
 #ifdef SKIP_ASM
 /**
  * Copies a bound box (min and max, two quadwords) into the magnet modifier's BoundBox.
@@ -3305,7 +3306,7 @@ void cMagnetModifier::setBoundBox(const tBoundBox& boundbox)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMagnetModifier_getRadius__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRadius__C15cMagnetModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the magnet modifier's radius (Radius, +0x40).
@@ -3319,7 +3320,7 @@ float cMagnetModifier::getRadius() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMagnetModifier_setRadius__FPv);
+INCLUDE_ASM("object/all_in_one_object", setRadius__15cMagnetModifierf);
 #ifdef SKIP_ASM
 /**
  * The magnet modifier's setRadius virtual: an empty stub, so the radius set by the constructor never changes (On
@@ -3331,7 +3332,7 @@ void cMagnetModifier::setRadius(float)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMagnetModifier_getTransformType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getTransformType__C15cMagnetModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the transform-modifier type id of cMagnetModifier: kTransform_Magnet (6).
@@ -3347,7 +3348,7 @@ int cMagnetModifier::getTransformType() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMagnetModifier_getRootTransform);
+INCLUDE_ASM("object/all_in_one_object", getRootTransform__15cMagnetModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the magnet modifier's root transform (Transform, +0x60), first rebuilding it (slot 3, updateRootTransform)
@@ -3377,7 +3378,7 @@ cAvaSplineModifier::~cAvaSplineModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAvaSplineModifier_getBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", getBoundBox__C18cAvaSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the avalanche spline modifier's bound box (BoundBox, +0x10).
@@ -3391,7 +3392,7 @@ const tBoundBox* cAvaSplineModifier::getBoundBox() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAvaSplineModifier_setBoundBox);
+INCLUDE_ASM("object/all_in_one_object", setBoundBox__18cAvaSplineModifierRC9tBoundBox);
 #ifdef SKIP_ASM
 /**
  * Copies a bound box (min and max, two quadwords) into the avalanche spline modifier's BoundBox.
@@ -3406,7 +3407,7 @@ void cAvaSplineModifier::setBoundBox(const tBoundBox& boundbox)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAvaSplineModifier_getRadius__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRadius__C18cAvaSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the avalanche spline modifier's radius (Radius, +0x30).
@@ -3420,7 +3421,7 @@ float cAvaSplineModifier::getRadius() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAvaSplineModifier_setRadius__FPvf);
+INCLUDE_ASM("object/all_in_one_object", setRadius__18cAvaSplineModifierf);
 #ifdef SKIP_ASM
 /**
  * Sets the avalanche spline modifier's radius (Radius, +0x30).
@@ -3434,7 +3435,7 @@ void cAvaSplineModifier::setRadius(float val)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAvaSplineModifier_getTransformType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getTransformType__C18cAvaSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the transform-modifier type id of cAvaSplineModifier: kTransform_AvaSpline (7).
@@ -3450,7 +3451,7 @@ int cAvaSplineModifier::getTransformType() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAvaSplineModifier_getRootTransform__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRootTransform__18cAvaSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the modifier's Transform matrix (+0x40).
@@ -3476,7 +3477,7 @@ cSplineModifier::~cSplineModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSplineModifier_isComplete__FPv);
+INCLUDE_ASM("object/all_in_one_object", isComplete__15cSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Tells whether the spline modifier has completed: returns the flag at +0x50.
@@ -3490,7 +3491,7 @@ bool cSplineModifier::isComplete()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSplineModifier_clearComplete__FPv);
+INCLUDE_ASM("object/all_in_one_object", clearComplete__15cSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Clears the spline modifier's completion flag at +0x50.
@@ -3502,7 +3503,7 @@ void cSplineModifier::clearComplete()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSplineModifier_getBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", getBoundBox__C15cSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the spline modifier's bounding box, stored at +0x10.
@@ -3516,7 +3517,7 @@ const tBoundBox* cSplineModifier::getBoundBox() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSplineModifier_setBoundBox);
+INCLUDE_ASM("object/all_in_one_object", setBoundBox__15cSplineModifierRC9tBoundBox);
 #ifdef SKIP_ASM
 /**
  * Sets a spline modifier's bounding box (+0x10 min, +0x20 max).
@@ -3531,7 +3532,7 @@ void cSplineModifier::setBoundBox(const tBoundBox& boundbox)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSplineModifier_getRadius__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRadius__C15cSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the spline modifier's radius, the float at +0x4C.
@@ -3545,7 +3546,7 @@ float cSplineModifier::getRadius() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSplineModifier_setRadius__FPvf);
+INCLUDE_ASM("object/all_in_one_object", setRadius__15cSplineModifierf);
 #ifdef SKIP_ASM
 /**
  * Sets the spline modifier's radius, the float at +0x4C.
@@ -3559,7 +3560,7 @@ void cSplineModifier::setRadius(float val)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSplineModifier_isRootTransformDirty__FPv);
+INCLUDE_ASM("object/all_in_one_object", isRootTransformDirty__C15cSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Tells whether the spline modifier's root transform needs rebuilding: returns the flag at +0x58.
@@ -3573,7 +3574,7 @@ bool cSplineModifier::isRootTransformDirty() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSplineModifier_getRootTransform);
+INCLUDE_ASM("object/all_in_one_object", getRootTransform__15cSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the spline modifier's root transform, rebuilding it first when it is dirty.
@@ -3592,7 +3593,7 @@ const t4Matrix* cSplineModifier::getRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cSplineModifier_getTransformType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getTransformType__C15cSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the transform type id of a spline modifier.
@@ -3607,13 +3608,13 @@ int cSplineModifier::getTransformType() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMultiSplineModifier_getBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", getBoundBox__C20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the multi-spline modifier's bounding box, held 0x30 bytes into its first spline segment.
  *
  * The segment array (0x60-byte elements) is the pointer at +0x3C, allocated by
- * cMultiSplineModifier_allocNodes().
+ * cMultiSplineModifier::allocNodes().
  *
  * @return the address of the bound box (On Tour const tBoundBox*)
  */
@@ -3624,7 +3625,7 @@ const tBoundBox* cMultiSplineModifier::getBoundBox() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMultiSplineModifier_setBoundBox);
+INCLUDE_ASM("object/all_in_one_object", setBoundBox__20cMultiSplineModifierRC9tBoundBox);
 #ifdef SKIP_ASM
 /**
  * Sets a multi-spline modifier's bounding box, stored in the record at +0x3C (+0x30 min, +0x40 max).
@@ -3640,7 +3641,7 @@ void cMultiSplineModifier::setBoundBox(const tBoundBox& boundbox)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMultiSplineModifier_getFocusCount);
+INCLUDE_ASM("object/all_in_one_object", getFocusCount__C20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns a multi-spline modifier's FocusCount.
@@ -3654,7 +3655,7 @@ int cMultiSplineModifier::getFocusCount() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMultiSplineModifier_getRadius__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRadius__C20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the multi-spline modifier's radius, the float at +0x18.
@@ -3668,7 +3669,7 @@ float cMultiSplineModifier::getRadius() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMultiSplineModifier_setRadius__FPvf);
+INCLUDE_ASM("object/all_in_one_object", setRadius__20cMultiSplineModifierf);
 #ifdef SKIP_ASM
 /**
  * Sets the multi-spline modifier's radius, the float at +0x18.
@@ -3682,7 +3683,7 @@ void cMultiSplineModifier::setRadius(float val)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMultiSplineModifier_getRootTransform1);
+INCLUDE_ASM("object/all_in_one_object", getRootTransform__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the root transform of the modifier's first instance, rebuilding the transforms first when dirty.
@@ -3702,7 +3703,7 @@ const t4Matrix* cMultiSplineModifier::getRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cMultiSplineModifier_getTransformType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getTransformType__C20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the transform type id of a multi-spline modifier.
@@ -3729,7 +3730,7 @@ cRollerModifier::~cRollerModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRollerModifier_shouldRebound__FPv);
+INCLUDE_ASM("object/all_in_one_object", shouldRebound__15cRollerModifier);
 #ifdef SKIP_ASM
 /**
  * Reports that a roller modifier should not rebound.
@@ -3743,7 +3744,7 @@ bool cRollerModifier::shouldRebound()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRollerModifier_isComplete);
+INCLUDE_ASM("object/all_in_one_object", isComplete__15cRollerModifier);
 #ifdef SKIP_ASM
 /**
  * Tells whether the rolling object has reached the end of its life.
@@ -3759,11 +3760,11 @@ bool cRollerModifier::isComplete()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRollerModifier_collide1__FPv);
+INCLUDE_ASM("object/all_in_one_object", collide__15cRollerModifierPC12tCollideInfoPC14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Handles a new collision on a roller (cTransformModifier's collide, vtable slot 10): resets its Life (+0x20) to 0
- * and runs cRollerModifier_Collision() with the collision info.
+ * and runs cRollerModifier::Collision() with the collision info.
  *
  * @param tc  the collision info
  * @param ti  what was hit
@@ -3776,7 +3777,7 @@ void cRollerModifier::collide(const tCollideInfo* tc, const tIntersectInfo* ti)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRollerModifier_runCollide__FPv);
+INCLUDE_ASM("object/all_in_one_object", runCollide__15cRollerModifieri);
 #ifdef SKIP_ASM
 /**
  * Reports that collision should not run for a roller modifier.
@@ -3790,7 +3791,7 @@ bool cRollerModifier::runCollide(int)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRollerModifier_setBoundBox);
+INCLUDE_ASM("object/all_in_one_object", setBoundBox__15cRollerModifierRC9tBoundBox);
 #ifdef SKIP_ASM
 /**
  * Sets a roller modifier's bounding box.
@@ -3805,7 +3806,7 @@ void cRollerModifier::setBoundBox(const tBoundBox& bb)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRollerModifier_getBoundBox__FPv);
+INCLUDE_ASM("object/all_in_one_object", getBoundBox__C15cRollerModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the roller's bounding box, boundbox at +0x220.
@@ -3819,7 +3820,7 @@ const tBoundBox* cRollerModifier::getBoundBox() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRollerModifier_getRadius__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRadius__C15cRollerModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the roller's radius, Radius at +0x24.
@@ -3833,7 +3834,7 @@ float cRollerModifier::getRadius() const
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRollerModifier_setRadius__FPvf);
+INCLUDE_ASM("object/all_in_one_object", setRadius__15cRollerModifierf);
 #ifdef SKIP_ASM
 /**
  * Sets the roller's radius, Radius at +0x24.
@@ -3847,7 +3848,7 @@ void cRollerModifier::setRadius(float val)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRollerModifier_getRootTransform__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRootTransform__15cRollerModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the roller's root transform, the matrix Transform at +0x240.
@@ -3861,7 +3862,7 @@ const t4Matrix* cRollerModifier::getRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRollerModifier_getRootTransform1__FPv);
+INCLUDE_ASM("object/all_in_one_object", getRootTransform1__15cRollerModifierP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns the roller's root transform for an instance; every instance gets the same matrix, Transform at
@@ -3878,7 +3879,7 @@ const t4Matrix* cRollerModifier::getRootTransform1(tInstanceRecord*)
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cRollerModifier_getTransformType__FPv);
+INCLUDE_ASM("object/all_in_one_object", getTransformType__C15cRollerModifier);
 #ifdef SKIP_ASM
 /**
  * Returns the transform type id of a roller modifier.
@@ -3932,7 +3933,7 @@ extern "C" unsigned int cRailManNode_getSectionId()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimComboNode_getNodeState__FPv);
+INCLUDE_ASM("object/all_in_one_object", getNodeState__14cAnimComboNode);
 #ifdef SKIP_ASM
 /**
  * Returns an anim combo node's state block, which is the node itself.
@@ -3946,7 +3947,7 @@ void* cAnimComboNode::getNodeState()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimComboNode_getAnimDir);
+INCLUDE_ASM("object/all_in_one_object", getAnimDir__C14cAnimComboNode);
 #ifdef SKIP_ASM
 /**
  * Returns an anim combo node's play direction from its active speed.
@@ -3987,7 +3988,7 @@ cAnimDeltaNode::~cAnimDeltaNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/all_in_one_object", cAnimDeltaNode_getNodeState__FPv);
+INCLUDE_ASM("object/all_in_one_object", getNodeState__14cAnimDeltaNode);
 #ifdef SKIP_ASM
 /**
  * Returns an anim delta node's state block, which is the node itself.

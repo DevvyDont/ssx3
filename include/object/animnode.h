@@ -9,7 +9,7 @@
 // 0x0034EBE0), object/animnode (ctors, dtor, cacheFrame, makeAnimMats, ... 0x0034D9B0..0x0034E3D8) and the one-liners
 // in object/all_in_one_object (0x00361060..0x00361140).
 // Size 0x50: [R] cAnimObjectNode (cMemMan_alloc(0x6C, "AnimObject") in cReplay_restoreObject) is its 0x1C-byte state
-// block + cAnimNode at +0x1C (cAnimObjectNode_cAnimObjectNode1 runs cAnimNode_cAnimNode on +0x1C); cAnimNode's last
+// block + cAnimNode at +0x1C (cAnimObjectNode::cAnimObjectNode runs cAnimNode::cAnimNode on +0x1C); cAnimNode's last
 // member MeshVelocity is at 0x4C (setAnimMeshCache sw 0x4C; dtor frees it); [O] On Tour 0x50 (its members are 4 bytes
 // earlier and end at 0x4C; it pads to 0x50). No allocation of the class itself.
 // Bases (EA lists the state first, like every node class): cAnimNodeState (On Tour 0x14) at 0x00, then cMoveNode
@@ -44,8 +44,8 @@ struct tModifierBlock;
 struct cMeshAnimFrame;
 
 // One mesh's velocity (On Tour struct tMeshVelocity, 0x20: t4Vector Vel, AngVel; a user-declared empty constructor
-// tMeshVelocity()). [R] cAnimNode_setAnimMeshCache new[]s m_iNumMeshes of them ("MeshVelocity", element ctor empty:
-// view sMeshRef_E448) into MeshVelocity; [U] cAnimNode_updateMeshVelocity / updateIntersectInfo read [bone].Vel and
+// tMeshVelocity()). [R] cAnimNode::setAnimMeshCache new[]s m_iNumMeshes of them ("MeshVelocity", element ctor empty:
+// view sMeshRef_E448) into MeshVelocity; [U] cAnimNode::updateMeshVelocity / updateIntersectInfo read [bone].Vel and
 // .AngVel (views sDelta_E698 / sDelta_E798: pos, rot).
 struct tMeshVelocity {
     t4Vector Vel;                   // 0x00 [O]; [U] the mesh's linear velocity (added to the body's)
@@ -97,34 +97,33 @@ struct cAnimNode : public cAnimNodeState, public cMoveNode {
                                     //      it
     cMeshAnimFrame* AnimFrames;     // 0x48 [O]; [U] setAnimMeshCache: new cMeshAnimFrame[NumAnimMeshes] (0xD0 each,
                                     //      tag "IntersectInfo") or 0; the dtor deletes the array; cacheFrame,
-                                    //      getFrameMat, the ctor (cAnimFrame_getStartTime) read it
+                                    //      getFrameMat, the ctor (cAnimFrame::getStartTime) read it
     tMeshVelocity* MeshVelocity;    // 0x4C [O]; [U] setAnimMeshCache: new 0x20-byte entries[model mesh count]
                                     //      ("MeshVelocity"); updateMeshVelocity fills it, updateIntersectInfo reads it;
                                     //      the dtor frees it
 
     // Methods bound to their retail symbols by asm labels; overrides take the base virtuals' signatures.
-    cAnimNode(int bucket, tObjNodeType type, tInstanceRecord* pInstance, bool forceVisible)
-        __asm__("cAnimNode_cAnimNode");
-    cAnimNode(int bucket, cBxReplayFrame* data) __asm__("cAnimNode_cAnimNode1");
+    cAnimNode(int bucket, tObjNodeType type, tInstanceRecord* pInstance, bool forceVisible);
+    cAnimNode(int bucket, cBxReplayFrame* data);
     virtual ~cAnimNode();   // 1; g++'s own symbol _$_9cAnimNode (the retail label renamed)
-    virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cAnimNode_writeToReplayFrame");          // 12
-    virtual bool updateNode() __asm__("cAnimNode_updateNode__FPv");                                        // 15
-    virtual bool hasAnimMats() const __asm__("cAnimNode_hasAnimMats__FPv");                                // 26
-    virtual const t4Matrix* getAnimMats() __asm__("cAnimNode_getAnimMats");                                // 27
-    virtual const t4Matrix* getAnimMat(int i) __asm__("cAnimNode_getAnimMat");                             // 29
-    virtual float getAnimFrame() const __asm__("cAnimNode_getAnimFrame");                                  // 30
-    virtual int frameUpdateEvent(float frame) __asm__("cAnimNode_frameUpdateEvent");                       // 32
-    virtual void makeAnimMats(const t4Matrix* root, t4Matrix* animMats) __asm__("cAnimNode_makeAnimMats");  // 33
-    virtual void updateIntersectInfo(tIntersectInfo& intInfo) __asm__("cAnimNode_updateIntersectInfo");    // 42
-    virtual void updateRootTransform() __asm__("cAnimNode_updateRootTransform");                           // 51
-    virtual void cacheFrame() __asm__("cAnimNode_cacheFrame");                                             // 52
-    virtual float getAnimSpeed() __asm__("cAnimNode_getAnimSpeed__FPv");                                   // 53
-    void setAnimMeshCache() __asm__("cAnimNode_setAnimMeshCache");
-    void calcPosition(tInstanceRecord* inst, int mesh, t4Vector& pos) __asm__("cAnimNode_calcPosition");
-    void updateMeshVelocity() __asm__("cAnimNode_updateMeshVelocity");
-    bool frameUpdate() __asm__("cAnimNode_frameUpdate");
-    void* getFrameMat(int i) const __asm__("cAnimNode_getFrameMat");
-    void clearFrameEvent() __asm__("cAnimNode_clearFrameEvent");
+    virtual void writeToReplayFrame(cBxReplayFrame* data);          // 12
+    virtual bool updateNode();                                        // 15
+    virtual bool hasAnimMats() const;                                // 26
+    virtual const t4Matrix* getAnimMats();                                // 27
+    virtual const t4Matrix* getAnimMat(int i);                             // 29
+    virtual float getAnimFrame() const;                                  // 30
+    virtual int frameUpdateEvent(float frame);                       // 32
+    virtual void makeAnimMats(const t4Matrix* root, t4Matrix* animMats);  // 33
+    virtual void updateIntersectInfo(tIntersectInfo& intInfo);    // 42
+    virtual void updateRootTransform();                           // 51
+    virtual void cacheFrame();                                             // 52
+    virtual float getAnimSpeed();                                   // 53
+    void setAnimMeshCache();
+    void calcPosition(tInstanceRecord* inst, int mesh, t4Vector& pos);
+    void updateMeshVelocity();
+    bool frameUpdate();
+    void* getFrameMat(int i) const;
+    void clearFrameEvent();
 };
 
 CHECK_OFFSET(cAnimNode, NumAnimMeshes, 0x40);

@@ -86,11 +86,11 @@ tModifierBlock* tModifierBlock_tModifierBlock(tModifierBlock* self)
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock__tModifierBlock);
 #ifdef SKIP_ASM
-extern "C" void tModifierBlock_remTransformModifier(tModifierBlock* self);
-extern "C" void tModifierBlock_remUVScrollModifier(tModifierBlock* self);
-extern "C" void tModifierBlock_remTexFlipModifier(tModifierBlock* self);
-extern "C" void tModifierBlock_remPhysicsModifier(tModifierBlock* self);
-extern "C" void tModifierBlock_remEffectModifier(tModifierBlock* self);
+extern "C" void remTransformModifier__14tModifierBlock(tModifierBlock* self);
+extern "C" void remUVScrollModifier__14tModifierBlock(tModifierBlock* self);
+extern "C" void remTexFlipModifier__14tModifierBlock(tModifierBlock* self);
+extern "C" void remPhysicsModifier__14tModifierBlock(tModifierBlock* self);
+extern "C" void remEffectModifier__14tModifierBlock(tModifierBlock* self);
 extern "C" void tModifierBlock_remRailModifier(tModifierBlock* self, unsigned int mask);
 
 #if RETAIL_VTABLES
@@ -152,7 +152,7 @@ extern "C" void tModifierBlock__tModifierBlock(tModifierBlock* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_getBoundBox);
+INCLUDE_ASM("object/modifierblock", getBoundBox__C14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Returns the bounding box of the modifier block's node.
@@ -172,7 +172,7 @@ const tBoundBox* tModifierBlock::getBoundBox() const
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_setBoundBox__FP14tModifierBlock);
+INCLUDE_ASM("object/modifierblock", setBoundBox__14tModifierBlockRC9tBoundBox);
 #ifdef SKIP_ASM
 // PORT: the symbol's mangling says one parameter, but the body passes $5 through
 // to the virtual call untouched, so the real function takes a second argument.
@@ -194,7 +194,7 @@ void tModifierBlock::setBoundBox(const tBoundBox& box)
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_getRadius);
+INCLUDE_ASM("object/modifierblock", getRadius__C14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Returns the block's bounding radius from its transform modifier (slot 14), or 0 without one.
@@ -212,7 +212,7 @@ float tModifierBlock::getRadius() const
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_setRadius__FP14tModifierBlock);
+INCLUDE_ASM("object/modifierblock", setRadius__14tModifierBlockf);
 #ifdef SKIP_ASM
 /**
  * Passes a radius to the modifier block's root transform modifier through its virtual setRadius (slot 15).
@@ -232,14 +232,14 @@ void tModifierBlock::setRadius(float radius)
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_preUpdate);
+INCLUDE_ASM("object/modifierblock", preUpdate__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Updates every modifier in the block before the instance moves, dropping a physics modifier that has gone
  * inactive.
  *
- * Runs RootTransform's update (slot 2), cUVScrollModifier_update and cTexFlipModifier_update, then Physics' update
- * (slot 2); when Physics' isActive (slot 4) is 0 afterwards it is removed (tModifierBlock_remPhysicsModifier).
+ * Runs RootTransform's update (slot 2), cUVScrollModifier::update and cTexFlipModifier::update, then Physics' update
+ * (slot 2); when Physics' isActive (slot 4) is 0 afterwards it is removed (tModifierBlock::remPhysicsModifier).
  */
 void tModifierBlock::preUpdate()
 {
@@ -265,7 +265,7 @@ void tModifierBlock::preUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_postUpdate);
+INCLUDE_ASM("object/modifierblock", postUpdate__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Runs a modifier block's post-update pass: updates its effects and rails, then its root transform modifier.
@@ -302,7 +302,7 @@ void tModifierBlock::postUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_render);
+INCLUDE_ASM("object/modifierblock", render__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Renders a modifier block: slot 6 of each effect link in the list at +0x10, then slot 11 of the transform modifier.
@@ -326,7 +326,7 @@ void tModifierBlock::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_isRootTransformDirty);
+INCLUDE_ASM("object/modifierblock", isRootTransformDirty__C14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Tells whether the block's transform modifier reports a changed transform (slot 17).
@@ -346,7 +346,7 @@ bool tModifierBlock::isRootTransformDirty() const
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_updateRootTransform);
+INCLUDE_ASM("object/modifierblock", updateRootTransform__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Updates the block's root transform: slot 3 of its transform modifier (+0x0), when it has one.
@@ -361,7 +361,7 @@ void tModifierBlock::updateRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_isComplete);
+INCLUDE_ASM("object/modifierblock", isComplete__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Asks the modifier block's node whether it is complete.
@@ -381,7 +381,7 @@ int tModifierBlock::isComplete()
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_clearComplete);
+INCLUDE_ASM("object/modifierblock", clearComplete__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Clears the modifier block node's complete state.
@@ -398,7 +398,7 @@ void tModifierBlock::clearComplete()
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_signal);
+INCLUDE_ASM("object/modifierblock", signal__14tModifierBlockif);
 #ifdef SKIP_ASM
 /**
  * Passes a script signal to every modifier in the block and to each linked effect.
@@ -438,7 +438,7 @@ void tModifierBlock::signal(int id, float value)
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_applyForce);
+INCLUDE_ASM("object/modifierblock", applyForce__14tModifierBlockRC14tIntersectInfoRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Passes a force on to the move node that owns the modifier block's root transform modifier.
@@ -465,7 +465,7 @@ void tModifierBlock::applyForce(const tIntersectInfo& intInfo, const t4Vector& f
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_updateIntersectInfo);
+INCLUDE_ASM("object/modifierblock", updateIntersectInfo__14tModifierBlockR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Lets the modifier block's root transform modifier add its motion to an intersect info.
@@ -485,7 +485,7 @@ void tModifierBlock::updateIntersectInfo(tIntersectInfo& intInfo)
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_remTransformModifier);
+INCLUDE_ASM("object/modifierblock", remTransformModifier__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Deletes the block's transform modifier through its destructor virtual (slot 1, flags 3) and clears the slot.
@@ -501,7 +501,7 @@ void tModifierBlock::remTransformModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_remUVScrollModifier);
+INCLUDE_ASM("object/modifierblock", remUVScrollModifier__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Frees the block's UV-scroll modifier (operator_delete only, no destructor runs) and clears the slot.
@@ -516,7 +516,7 @@ void tModifierBlock::remUVScrollModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_remTexFlipModifier);
+INCLUDE_ASM("object/modifierblock", remTexFlipModifier__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Frees the block's tex-flip modifier (operator_delete only, no destructor runs) and clears the slot.
@@ -531,7 +531,7 @@ void tModifierBlock::remTexFlipModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_remPhysicsModifier);
+INCLUDE_ASM("object/modifierblock", remPhysicsModifier__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Deletes the block's physics modifier through its destructor virtual (vtable at +0x4, slot 1, flags 3) and clears
@@ -548,7 +548,7 @@ void tModifierBlock::remPhysicsModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_remEffectModifier);
+INCLUDE_ASM("object/modifierblock", remEffectModifier__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Removes and deletes all of a modifier block's effect modifiers.
@@ -571,7 +571,7 @@ void tModifierBlock::remEffectModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_fadeEffectModifier);
+INCLUDE_ASM("object/modifierblock", fadeEffectModifier__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Tells every effect on a modifier block to fade out.
@@ -594,7 +594,7 @@ void tModifierBlock::fadeEffectModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_remHaloModifier);
+INCLUDE_ASM("object/modifierblock", remHaloModifier__14tModifierBlock);
 #ifdef SKIP_ASM
 /**
  * Removes every halo effect from a modifier block.
@@ -658,13 +658,13 @@ void tModifierBlock::remRailModifier(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_transferEffectModifier);
+INCLUDE_ASM("object/modifierblock", transferEffectModifier__14tModifierBlockR11cEffectLink);
 #ifdef SKIP_ASM
 /**
  * Takes over the effect modifiers of another effect list (another node's modifier block).
  *
  * For each effect of @p list (read next first) it calls the effect's virtual slot 3, then appends it to this block's
- * Effect list (+0x10) with cEffectLink_append; finally the source list's Next and Prev are cleared.
+ * Effect list (+0x10) with cEffectLink::append; finally the source list's Next and Prev are cleared.
  *
  * @param list  the effect list head to empty (On Tour link): another modifier block's +0x10
  */
@@ -707,7 +707,7 @@ bool tModifierBlock::findRail(int id)
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_writeToReplayFrame);
+INCLUDE_ASM("object/modifierblock", writeToReplayFrame__14tModifierBlockP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a modifier block to a replay frame: a header saying which modifiers it has, then each modifier.
@@ -789,7 +789,7 @@ void tModifierBlock::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/modifierblock", tModifierBlock_readFromReplayFrame);
+INCLUDE_ASM("object/modifierblock", readFromReplayFrame__14tModifierBlockP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Rebuilds a modifier block from a replay frame: reads the header and re-creates every modifier it lists.
@@ -797,7 +797,7 @@ INCLUDE_ASM("object/modifierblock", tModifierBlock_readFromReplayFrame);
  * The root transform is built by its cTransformModifier::eTransformType (kTransform_Spline ... kTransform_AvaSpline);
  * UV scroll, tex flip and (physics type kPhysics_Boost) boost modifiers follow their flags. Effects are rebuilt by
  * their cEffectLink::eEffectType (kEffect_Particle, kEffect_DynamicParticle, kEffect_Halo) and appended to Effect
- * (+0x10), rails to Rail (+0x1C). An unknown effect type appends a null pointer, which cEffectLink_append writes
+ * (+0x10), rails to Rail (+0x1C). An unknown effect type appends a null pointer, which cEffectLink::append writes
  * through.
  *
  * @param stream  replay frame to read from (On Tour cBxReplayFrame*)

@@ -43,13 +43,13 @@
 #include "bx/math3d.h"
 
 //100%
-INCLUDE_ASM("object/rigidbody", cRigidBody_cRigidBody__FPv);
+INCLUDE_ASM("object/rigidbody", __10cRigidBody);
 #ifdef SKIP_ASM
 /**
  * Constructs a rigid body: there is nothing to initialise.
  *
- * Run on a roller modifier's body (+0x30) by cRollerModifier_cRollerModifier and the replay constructor
- * cRollerModifier_cRollerModifier1.
+ * Run on a roller modifier's body (+0x30) by cRollerModifier::cRollerModifier and the replay constructor
+ * cRollerModifier::cRollerModifier.
  */
 cRigidBody::cRigidBody()
 {
@@ -124,7 +124,7 @@ void cRigidBody::setW(const t4Vector& newW)
 #endif
 
 //100%
-INCLUDE_ASM("object/rigidbody", cRigidBody_updateImplicit);
+INCLUDE_ASM("object/rigidbody", updateImplicit__10cRigidBody);
 #ifdef SKIP_ASM
 // InvMOI * L, keeping L's w.
 static inline t4Vector xformRM(cRigidBody* b)
@@ -145,7 +145,7 @@ static inline t4Vector xformRM(cRigidBody* b)
  *
  * V (+0x80) = linear momentum (+0x20) times the inverse mass (+0x40); W (+0x90) = the world inverse inertia matrix
  * (InvMOI, 3x3 at +0x50) applied to the angular momentum (+0x30), keeping its w. Called after the inertia changes
- * (cRollerModifier_updateMOI) and after each simulation step.
+ * (cRollerModifier::updateMOI) and after each simulation step.
  */
 void cRigidBody::updateImplicit()
 {
@@ -318,7 +318,7 @@ void cRigidBody::applyImpulse(const t4Vector& arm, const t4Vector& impulse)
 #endif
 
 //100%
-INCLUDE_ASM("object/rigidbody", cRigidBody_writeToReplayFrame);
+INCLUDE_ASM("object/rigidbody", writeToReplayFrame__10cRigidBodyP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a rigid body's state (its first 0x50 bytes: pose, momentum, inverse mass) to a replay frame.
@@ -332,13 +332,13 @@ void cRigidBody::writeToReplayFrame(cBxReplayFrame* obj)
 #endif
 
 //100%
-INCLUDE_ASM("object/rigidbody", cRigidBody_readFromReplayFrame);
+INCLUDE_ASM("object/rigidbody", readFromReplayFrame__10cRigidBodyP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Restores a rigid body's state from a replay frame.
  *
  * Reads 0x50 bytes (the momenta, pose and mass fields) straight into the body through the frame's virtual read
- * (slot 2). The counterpart of cRigidBody_writeToReplayFrame.
+ * (slot 2). The counterpart of cRigidBody::writeToReplayFrame.
  *
  * @param obj  the replay frame to read from (On Tour data)
  */

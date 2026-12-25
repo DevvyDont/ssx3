@@ -3,7 +3,7 @@
 #pragma interface
 
 // cDebounceNode: a temporary node the world script puts on an instance (MakeDebounceFunc, tMakeDebounceData) to make
-// it ignore further hits for a while: it takes over the old node's modifiers (cMoveNode_transferFromOld), counts Life
+// it ignore further hits for a while: it takes over the old node's modifiers (cMoveNode::transferFromOld), counts Life
 // frames down in updateNode and then expires; expire / loseFocus replace it by a cDeadNode (Type 0), a cRestoreNode
 // (Type 3, expire only) or nothing. The data's Visible word sets the record's visibility flags. Node type 0. Also
 // made by checkActiveNode and the replay loader. No EA source path in the preview asserts; retail methods: the ctor in
@@ -14,9 +14,9 @@
 // bytes smaller); [P] the preview's paired methods have Life/Type at 0x28/0x2C (+ 4 in retail, tools/layout_xlate.py).
 // Base: cMoveNode (0x00-0x2C, object/movenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode/cMoveNode), written
 // out inline with that header's member names; the vptr is at 0xC.
-// Constructors: cDebounceNode_cDebounceNode1 (bucket, record, tMakeDebounceData*, cInstanceNode* old:
-// cMoveNode_cMoveNode1 type 0, vtable, Life = (int)(Time * frame rate), Type, transferFromOld(old), record flags from
-// Visible) and cDebounceNode_cDebounceNode (bucket, cBxReplayFrame*: cMoveNode_cMoveNode, then Life and Type, 4 bytes
+// Constructors: cDebounceNode::cDebounceNode (bucket, record, tMakeDebounceData*, cInstanceNode* old:
+// cMoveNode::cMoveNode type 0, vtable, Life = (int)(Time * frame rate), Type, transferFromOld(old), record flags from
+// Visible) and cDebounceNode::cDebounceNode (bucket, cBxReplayFrame*: cMoveNode::cMoveNode, then Life and Type, 4 bytes
 // each). Destructor cDebounceNode__cDebounceNode__FPv (vtable, cMoveNode__cMoveNode). Vtable cDebounceNode_vtbl
 // (0x004906F0, 51 slots: 1 dtor, 12 writeToReplayFrame, 15 updateNode, 34 expire, 35 loseFocus, 36 signal, 40 onCollide
 // (empty: no hits while debouncing); the rest are cMoveNode's / cInstanceNode's).
@@ -39,7 +39,7 @@ struct tModifierBlock;
 
 // World-script data that makes a debounce node (On Tour tMakeDebounceData, 0x14; same offsets). [O] On Tour's
 // cDebounceNode(cBucketList*, tInstanceRecord*, const tMakeDebounceData*, cInstanceNode* pOldNode);
-// [U] cDebounceNode_cDebounceNode1 (view sDef_342C08): Time seconds * TimerHz -> Life (+0x2C), Type -> +0x30, and
+// [U] cDebounceNode::cDebounceNode (view sDef_342C08): Time seconds * TimerHz -> Life (+0x2C), Type -> +0x30, and
 // Visible (0 / 1 / other) edits the instance record's visibility flags.
 struct tMakeDebounceData {
     tResourceID InstId;             // 0x00 [O] tResourceID; [U] MakeDebounceFunc's instance lookup (-1: the script's
@@ -74,10 +74,10 @@ struct cDebounceNode : public cMoveNode {
     //   [R] cDebounceNode_vtbl (0x004906F0) in both ctors and the dtor; [P]; [U] updateNode calls slot 34 (expire),
     //       expire / loseFocus slot 1 (delete)
     // cDebounceNode's notes on cMoveNode's fields:
-    //   ObjNodeType: [R] node type 0 (cMoveNode_cMoveNode1)
+    //   ObjNodeType: [R] node type 0 (cMoveNode::cMoveNode)
     //   Instance: [R] ctor1 sets the record's flags (+0x8) from the data's Visible word; [U] expire / loseFocus hand
     //       it to the cDeadNode / cRestoreNode that replaces this node
-    //   ModifierBlock: [R] taken over from the old node (cMoveNode_transferFromOld)
+    //   ModifierBlock: [R] taken over from the old node (cMoveNode::transferFromOld)
     // --- cDebounceNode (On Tour 0x28 / 0x2C, + 4 here)
     int Life;                       // 0x2C [O]; [P] preview 0x28; [R] ctor1 (int)(data Time * frame rate) (cvt.w.s +
                                     //      swc1: an int through the FPU); the replay ctor reads 4 bytes; [U] updateNode
@@ -92,17 +92,15 @@ struct cDebounceNode : public cMoveNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cDebounceNode();   // g++'s own symbol _$_13cDebounceNode (the retail label renamed)
-    cDebounceNode(int bucket, tInstanceRecord* instance, tMakeDebounceData* def, void* oldNode)
-        __asm__("cDebounceNode_cDebounceNode1");
-    cDebounceNode(int bucket, cBxReplayFrame* stream) __asm__("cDebounceNode_cDebounceNode");
+    cDebounceNode(int bucket, tInstanceRecord* instance, tMakeDebounceData* def, void* oldNode);
+    cDebounceNode(int bucket, cBxReplayFrame* stream) __asm__("__13cDebounceNodeiP14cBxReplayFrame");
 
-    // Methods bound to their retail symbols by asm labels.
-    virtual bool updateNode() __asm__("cDebounceNode_updateNode");
-    virtual void loseFocus() __asm__("cDebounceNode_loseFocus");
-    virtual void expire(bool check) __asm__("cDebounceNode_expire");
-    virtual void onCollide(const tCollideInfo*, const tIntersectInfo*, cBeing*) __asm__("cDebounceNode_onCollide__FPv");
-    virtual void signal(int id, float value) __asm__("cDebounceNode_signal__FPv");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cDebounceNode_writeToReplayFrame");
+    virtual bool updateNode();
+    virtual void loseFocus();
+    virtual void expire(bool check);
+    virtual void onCollide(const tCollideInfo*, const tIntersectInfo*, cBeing*);
+    virtual void signal(int id, float value);
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
 };
 
 CHECK_OFFSET(cDebounceNode, Life, 0x2C);

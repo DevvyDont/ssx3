@@ -17,7 +17,7 @@
 // retail keeps their methods in splat unit main/all_in_one_main (0x00244410 .. 0x00244A18), hence main/.
 //
 // Size 0x14 each: [R] cGame::load does operator new(20, "AIVisualEffectsMan" / "VisualEffectsMan" / "SSXStatsMan"),
-// cObjNode_cObjNode1(node, bucket), stores the vtable at 0xC and the new manager at 0x10 (the ctors are inlined there:
+// cObjNode::cObjNode(node, bucket), stores the vtable at 0xC and the new manager at 0x10 (the ctors are inlined there:
 // src/main/gameload.cpp, view sNamedGL). On Tour: 0x10 (its cObjNode is 0xC, 4 bytes smaller; the pointer is at 0xC).
 // Base cObjNode (object/objnode.h; retail 0x10: unk_00, Next, Prev, vptr).
 // Vtables (13 cObjNode slots: 1 dtor, 2 update, 4 render; the rest cObjNode's defaults):

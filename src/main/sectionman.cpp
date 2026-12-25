@@ -799,7 +799,7 @@ void cSectionMan::skyLoadComplete(int SectionID)
 //100%
 INCLUDE_ASM("main/sectionman", skySwap__11cSectionMan);
 #ifdef SKIP_ASM
-void cSkyBox_reset(void* self) __asm__("cSkyBox_reset__FPv");
+void cSkyBox_reset(void* self) __asm__("reset__7cSkyBox");
 
 /**
  * Swaps to the pending sky once triggered: unloads the other sky sections and switches the sky object's

@@ -15,10 +15,10 @@
 #include "bx/memory.h"
 #include "util/objectinterface.h"
 
-extern "C" void* cEffectModifier_cEffectModifier1(cEffectModifier* p, cBxReplayFrame* obj);
+extern "C" void* __15cEffectModifierP14cBxReplayFrame(cEffectModifier* p, cBxReplayFrame* obj);
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cEffectModifier_cEffectModifier);
+INCLUDE_ASM("object/effectmodifier", __15cEffectModifierP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Constructs a cEffectModifier for an instance (On Tour cEffectModifier(tInstanceRecord* inst)).
@@ -35,13 +35,13 @@ cEffectModifier::cEffectModifier(tInstanceRecord* inst) : Instance(inst)
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cEffectModifier_cEffectModifier1);
+INCLUDE_ASM("object/effectmodifier", __15cEffectModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs an effect modifier from a replay frame.
  *
  * The cEffectLink part starts unlinked; reads Instance through the stream's vtable entry 3 (instance-pointer read)
- * and increments the live effect count cEffectModifier::EffectCount (read by cEffectModifier_getEffectCount). The
+ * and increments the live effect count cEffectModifier::EffectCount (read by cEffectModifier::getEffectCount). The
  * particle and halo replay constructors start with it.
  *
  * @param obj  replay stream to read from
@@ -67,7 +67,7 @@ cEffectModifier::~cEffectModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cEffectModifier_writeToReplayFrame);
+INCLUDE_ASM("object/effectmodifier", writeToReplayFrame__15cEffectModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes an effect modifier's value (offset 0xC) to a replay frame.
@@ -83,7 +83,7 @@ void cEffectModifier::writeToReplayFrame(cBxReplayFrame* obj)
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cParticleModifier_cParticleModifier);
+INCLUDE_ASM("object/effectmodifier", __17cParticleModifierP13tParticleDataP15tInstanceRecord);
 #ifdef SKIP_ASM
 extern "C" void cStaticEmitter_setupEmitter(void* self, void* mat, int a2);
 
@@ -143,7 +143,7 @@ cParticleModifier::cParticleModifier(tParticleData* pdata, tInstanceRecord* inst
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cParticleModifier_cParticleModifier1);
+INCLUDE_ASM("object/effectmodifier", __17cParticleModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a particle modifier from a replay frame.
@@ -191,7 +191,7 @@ cParticleModifier::~cParticleModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cParticleModifier_update);
+INCLUDE_ASM("object/effectmodifier", update__17cParticleModifier);
 #ifdef SKIP_ASM
 /**
  * Advances a particle modifier's static emitter by one 1/60 s step until the effect has finished.
@@ -216,13 +216,13 @@ void cParticleModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cParticleModifier_render);
+INCLUDE_ASM("object/effectmodifier", render__17cParticleModifier);
 #ifdef SKIP_ASM
 /**
  * Renders the particle modifier's static emitter unless the effect has finished.
  *
  * Calls cStaticEmitter_render1() on the emitter embedded at offset 0x50 while the finished flag (offset 0x1E4,
- * set by cParticleModifier_update when the emitter's time runs out) is clear.
+ * set by cParticleModifier::update when the emitter's time runs out) is clear.
  */
 void cParticleModifier::render()
 {
@@ -233,7 +233,7 @@ void cParticleModifier::render()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/effectmodifier", cParticleModifier_writeToReplayFrame);
+INCLUDE_ASM("object/effectmodifier", writeToReplayFrame__17cParticleModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a particle modifier's state to a replay frame.
@@ -256,18 +256,18 @@ void cParticleModifier::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier_cDynamicParticleModifier1);
+INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier1__24cDynamicParticleModifierP13tParticleDataP15tInstanceRecordiP8t4Vector);
 #ifdef SKIP_ASM
-extern "C" void* cEffectModifier_cEffectModifier(cEffectModifier* self, tInstanceRecord* inst);
+extern "C" void* __15cEffectModifierP15tInstanceRecord(cEffectModifier* self, tInstanceRecord* inst);
 extern "C" void* cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(void* self);
 
 /**
  * Constructs a dynamic particle modifier attached to mesh @p bone of @p owner.
  *
- * Runs cEffectModifier_cEffectModifier(self, owner), installs cDynamicParticleModifier_vtbl, constructs the embedded
+ * Runs cEffectModifier::cEffectModifier(self, owner), installs cDynamicParticleModifier_vtbl, constructs the embedded
  * Emitter (cDynamicEmitter_vtbl), stores ParticleData = @p particleDesc, Mesh = @p bone and Offset = *@p pos, copies the data's
  * velocity (+0x48..+0x50) into InitVel and then zeroes it in @p particleDesc itself, clears Fade, sets up the emitter
- * (cBaseClass_DynamicEmitter_setupEmitter with -1), places it (cDynamicParticleModifier_updatePosition), counts it in
+ * (cBaseClass_DynamicEmitter_setupEmitter with -1), places it (cDynamicParticleModifier::updatePosition), counts it in
  * cDynamicParticleModifier::DynamicParticleCount and clears Complete. cMoveNode_addEffectModifier's caller allocates
  * it (624 bytes, "DynamicParticleModifier").
  *
@@ -282,7 +282,7 @@ cDynamicParticleModifier* cDynamicParticleModifier::cDynamicParticleModifier1(tP
                                                                               t4Vector* pos)
 {
 #if RETAIL_VTABLES
-    cEffectModifier_cEffectModifier((cEffectModifier*)this, owner);
+    __15cEffectModifierP15tInstanceRecord((cEffectModifier*)this, owner);
     VPTR_OF(cEffectLink, this) = cDynamicParticleModifier_vtbl;
     cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(((char*)&Emitter));
     VPTR_AT(&Emitter, cBaseClass_DynamicEmitter::kVptrOffset) = cDynamicEmitter_vtbl;
@@ -346,7 +346,7 @@ INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier_cDynamicParticleMo
  * Rebuilds a dynamic (moving) particle effect from a replay frame (On Tour cDynamicParticleModifier(cBxReplayFrame*
  * data)).
  *
- * Runs the cEffectModifier replay constructor (cEffectModifier_cEffectModifier1), stores cDynamicParticleModifier_vtbl, constructs the
+ * Runs the cEffectModifier replay constructor (cEffectModifier::cEffectModifier), stores cDynamicParticleModifier_vtbl, constructs the
  * embedded emitter (cBaseClass_DynamicEmitter constructor, then cDynamicEmitter_vtbl) and reads the 0x50-byte state
  * block starting at Mesh through the stream's read (slot 2). If the effect is not Complete it allocates a 0xD8-byte
  * tParticleData with operator_new1, reads it from the stream, sets the emitter up from it with a random seed
@@ -360,7 +360,7 @@ INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier_cDynamicParticleMo
 extern "C" cDynamicParticleModifier* cDynamicParticleModifier_cDynamicParticleModifier(cDynamicParticleModifier* self,
                                                                                          cBxReplayFrame* stream)
 {
-    cEffectModifier_cEffectModifier1((cEffectModifier*)self, stream);
+    __15cEffectModifierP14cBxReplayFrame((cEffectModifier*)self, stream);
     VPTR_OF(cEffectLink, self) = cDynamicParticleModifier_vtbl;
     void* data = &self->Mesh;
     cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(((char*)&self->Emitter));
@@ -424,7 +424,7 @@ cDynamicParticleModifier::~cDynamicParticleModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier_updatePosition);
+INCLUDE_ASM("object/effectmodifier", updatePosition__24cDynamicParticleModifier);
 #ifdef SKIP_ASM
 struct sEffMtx_5EF8 {
     t4vect r[4];
@@ -448,12 +448,12 @@ void cDynamicParticleModifier::updatePosition()
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier_update);
+INCLUDE_ASM("object/effectmodifier", update__24cDynamicParticleModifier);
 #ifdef SKIP_ASM
 /**
  * Advances a dynamic particle effect by one 1/60 s step and marks it finished when it is done.
  *
- * Follows its link first (cDynamicParticleModifier_updatePosition), then updates the emitter at +0x60 with the positions at
+ * Follows its link first (cDynamicParticleModifier::updatePosition), then updates the emitter at +0x60 with the positions at
  * +0x30/+0x40. While fading (+0x14) it stops emitting and finishes once no particles are left (+0x240);
  * otherwise it keeps emitting and finishes when a non-negative life (+0x60) runs out. Does nothing once
  * finished (+0x18).
@@ -486,12 +486,12 @@ void cDynamicParticleModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier_fadeEffect__FPv);
+INCLUDE_ASM("object/effectmodifier", fadeEffect__24cDynamicParticleModifier);
 #ifdef SKIP_ASM
 /**
  * Makes a dynamic particle effect fade out instead of stopping at once.
  *
- * Sets the fade flag (offset 0x14). cDynamicParticleModifier_update then stops emitting and marks the effect
+ * Sets the fade flag (offset 0x14). cDynamicParticleModifier::update then stops emitting and marks the effect
  * finished once the emitter's count at offset 0x240 (probably its live particles) reaches 0.
  */
 void cDynamicParticleModifier::fadeEffect()
@@ -501,7 +501,7 @@ void cDynamicParticleModifier::fadeEffect()
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier_render);
+INCLUDE_ASM("object/effectmodifier", render__24cDynamicParticleModifier);
 #ifdef SKIP_ASM
 /**
  * Renders the dynamic particle modifier's emitter unless the effect has finished.
@@ -518,7 +518,7 @@ void cDynamicParticleModifier::render()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier_writeToReplayFrame);
+INCLUDE_ASM("object/effectmodifier", writeToReplayFrame__24cDynamicParticleModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a dynamic particle modifier's state to a replay frame.
@@ -540,7 +540,7 @@ void cDynamicParticleModifier::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cHaloModifier_cHaloModifier);
+INCLUDE_ASM("object/effectmodifier", __13cHaloModifierP12tAddHaloDataP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Constructs a halo modifier for an instance from halo make-data.
@@ -565,7 +565,7 @@ cHaloModifier::cHaloModifier(tAddHaloData* src, tInstanceRecord* inst) : cEffect
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cHaloModifier_cHaloModifier1);
+INCLUDE_ASM("object/effectmodifier", __13cHaloModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a halo modifier from a replay frame.
@@ -595,7 +595,7 @@ cHaloModifier::~cHaloModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cHaloModifier_update);
+INCLUDE_ASM("object/effectmodifier", update__13cHaloModifier);
 #ifdef SKIP_ASM
 /**
  * Spins a halo: adds the integer step (+0x2C) to its angle in degrees (+0x30), resetting it to 0 at +/-360.
@@ -611,7 +611,7 @@ void cHaloModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/effectmodifier", cHaloModifier_render);
+INCLUDE_ASM("object/effectmodifier", render__13cHaloModifier);
 #ifdef SKIP_ASM
 /**
  * Draws a halo at the position of its instance's mesh.
@@ -631,12 +631,12 @@ void cHaloModifier::render()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/effectmodifier", cHaloModifier_writeToReplayFrame);
+INCLUDE_ASM("object/effectmodifier", writeToReplayFrame__13cHaloModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a halo modifier's state to a replay frame.
  *
- * Writes the effect-modifier part with cEffectModifier_writeToReplayFrame(), then the 0x30 bytes at offset 0x10
+ * Writes the effect-modifier part with cEffectModifier::writeToReplayFrame(), then the 0x30 bytes at offset 0x10
  * through the stream's write virtual (slot 1).
  *
  * @param stream  replay stream to write to

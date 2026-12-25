@@ -21,7 +21,7 @@
 #include "bx/bxutil.h"
 
 //100%
-INCLUDE_ASM("object/animobject", cAnimObjectNode_cAnimObjectNode1);
+INCLUDE_ASM("object/animobject", __15cAnimObjectNodei12tObjNodeTypeP15tInstanceRecordPC19tMakeAnimObjectBase);
 #ifdef SKIP_ASM
 static inline void setRate_1AA0(float* dst, float v, float dflt)
 {
@@ -51,7 +51,7 @@ static inline void setRateMax_1AA0(float* dst, float v, char* vinfo)
  *
  * Builds the animation-node base (at +0x1C) with @p bucket, @p nodeType, @p obj and ForceVisible != 0. From @p def
  * (On Tour tMakeAnimObjectData, times in 30 fps frames converted to seconds) it sets AnimType from Type; FromTime from
- * FromTime, or the animation's start time (cAnimFrame_getStartTime on AnimFrames) when negative; ToTime from ToTime,
+ * FromTime, or the animation's start time (cAnimFrame::getStartTime on AnimFrames) when negative; ToTime from ToTime,
  * or the animation length (the instance model's m_fAnimTime) when negative; and CurrTime from StartTime (negative
  * means FromTime), clamped to [FromTime, ToTime] or replaced by AIrandf(FromTime, ToTime) when RandomStart is set.
  *
@@ -111,7 +111,7 @@ cAnimObjectNode::cAnimObjectNode(int bucket, tObjNodeType nodeType, tInstanceRec
 #endif
 
 //100%
-INCLUDE_ASM("object/animobject", cAnimObjectNode_cAnimObjectNode);
+INCLUDE_ASM("object/animobject", __15cAnimObjectNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs an animated object node from a replay frame.
@@ -142,7 +142,7 @@ cAnimObjectNode::~cAnimObjectNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/animobject", cAnimObjectNode_updateNode);
+INCLUDE_ASM("object/animobject", updateNode__15cAnimObjectNode);
 #ifdef SKIP_ASM
 struct sWrapFloat_1E48;
 struct sBounceFloat_1EC0;
@@ -155,11 +155,11 @@ struct sClampFloat_1F38;
  * Resets +0x24 and +0x28 (the stepped-from and stepped-to frames) to 1e10. When atLimit (+0x8) is already set it
  * returns true at once. While active (+0x4) and the start delay (+0xC) is not negative, it counts the delay down, or
  * once it is 0 records the frame (+0x1C) in +0x24 and steps it by the play type (+0x0): kAnimType_Oscillate
- * cAnimObjectNode_updateOscillate (bounce), kAnimType_Cycle cAnimObjectNode_updateCycle (wrap), otherwise
- * cAnimObjectNode_updateOnce (clamp), returning false if cAnimNode_frameUpdate on the animation part fails.
+ * cAnimObjectNode::updateOscillate (bounce), kAnimType_Cycle cAnimObjectNode::updateCycle (wrap), otherwise
+ * cAnimObjectNode::updateOnce (clamp), returning false if cAnimNode::frameUpdate on the animation part fails.
  *
  * It then sets the dirty flag (bit 0 of +0x42) and copies the frame to +0x20. When the step set atLimit it calls the
- * node's slot 34 (cAnimObjectNode_expire) with 1 and returns false; otherwise it returns true. Slot 15 of
+ * node's slot 34 (cAnimObjectNode::expire) with 1 and returns false; otherwise it returns true. Slot 15 of
  * cAnimObjectNode_vtbl.
  *
  * @return false after a failed frame update or once the node expired, else true
@@ -204,7 +204,7 @@ bool cAnimObjectNode::updateNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/animobject", cAnimObjectNode_updateCycle);
+INCLUDE_ASM("object/animobject", updateCycle__15cAnimObjectNode);
 #ifdef SKIP_ASM
 struct sWrapFloat_1E48 {
     char pad_0x00[0x10];
@@ -242,7 +242,7 @@ void cAnimObjectNode::updateCycle()
 #endif
 
 //100%
-INCLUDE_ASM("object/animobject", cAnimObjectNode_updateOscillate);
+INCLUDE_ASM("object/animobject", updateOscillate__15cAnimObjectNode);
 #ifdef SKIP_ASM
 struct sBounceFloat_1EC0 {
     char pad_0x00[0x10];
@@ -282,7 +282,7 @@ void cAnimObjectNode::updateOscillate()
 #endif
 
 //100%
-INCLUDE_ASM("object/animobject", cAnimObjectNode_updateOnce);
+INCLUDE_ASM("object/animobject", updateOnce__15cAnimObjectNode);
 #ifdef SKIP_ASM
 struct sClampFloat_1F38 {
     char pad_0x00[0x8];
@@ -329,13 +329,14 @@ void cAnimObjectNode::updateOnce()
 
 
 //100%
-INCLUDE_ASM("object/animobject", cAnimObjectNode_expire);
+INCLUDE_ASM("object/animobject", expire__15cAnimObjectNodeb);
 #ifdef SKIP_ASM
 /**
  * Expires an animated object node: when asked, runs its instance's expire script and does nothing else.
  *
- * Calls cInstanceNode_runExpireScript() on the node part at +0x30 (probably the on-expire script, world script type 4).
- * Unlike cInstanceNode_expire() it neither marks the instance dead nor deletes the node.
+ * Calls cInstanceNode::runExpireScript() on the node part at +0x30 (probably the on-expire script, world script type
+ * 4).
+ * Unlike cInstanceNode::expire() it neither marks the instance dead nor deletes the node.
  *
  * @param runscript  nonzero to run the script
  */
@@ -348,7 +349,7 @@ void cAnimObjectNode::expire(bool runscript)
 #endif
 
 //100%
-INCLUDE_ASM("object/animobject", cAnimObjectNode_signal);
+INCLUDE_ASM("object/animobject", signal__15cAnimObjectNodeif);
 #ifdef SKIP_ASM
 /**
  * Handles a signal sent to an animated object node: delay, frame, speed, range and play-type changes.
@@ -357,8 +358,8 @@ INCLUDE_ASM("object/animobject", cAnimObjectNode_signal);
  * frame rate; 101 sets the frame (+0x1C) when the new value lies within [min, max]; 102 sets the per-frame speed
  * (+0x10, divided by the frame rate); 103 sets max (+0x18) and 104 min (+0x14), each limited to [0, the animation
  * length] (the instance at +0x48, its info at +0x80, +0x14) and pulling the frame inside; 105 sets the play type (+0x0)
- * to 0 (play once). Any other signal goes to cMoveNode_signal on the move-node part (+0x30). Slot 36 of cAnimObjectNode_vtbl,
- * where the teeter vtable has cMoveNode_signal.
+ * to 0 (play once). Any other signal goes to cMoveNode::signal on the move-node part (+0x30). Slot 36 of cAnimObjectNode_vtbl,
+ * where the teeter vtable has cMoveNode::signal.
  *
  * @param msg  the signal number
  * @param msgValue  its argument
@@ -410,12 +411,12 @@ void cAnimObjectNode::signal(int msg, float msgValue)
 #endif
 
 //100%
-INCLUDE_ASM("object/animobject", cAnimObjectNode_writeToReplayFrame);
+INCLUDE_ASM("object/animobject", writeToReplayFrame__15cAnimObjectNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes an animated object node to a replay frame.
  *
- * Writes the animation-node part (+0x1C) with cAnimNode_writeToReplayFrame, then the 0x1C-byte object state at +0x0 (play type, flags,
+ * Writes the animation-node part (+0x1C) with cAnimNode::writeToReplayFrame, then the 0x1C-byte object state at +0x0 (play type, flags,
  * delay, speed, range, frame) with the frame's write virtual (slot 1). Slot 12 of cAnimObjectNode_vtbl.
  *
  * @param stream  the replay frame to write to (On Tour cBxReplayFrame* data)

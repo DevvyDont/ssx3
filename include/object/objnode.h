@@ -8,23 +8,23 @@
 // cInstanceNode / cRailManNode) and of the manager nodes cGame::load creates (cTransitionMan, cSnowFall,
 // cSplashManager, cFlagManager, cSkyBox, cVisualEffectsObjNode, ...). EA's source:
 // d:/ssx/code/source/object/objnode.cpp and objnode.h (preview assert paths; objnode.cpp also holds cTypeObjNode,
-// cSortObjNode, which follow below). Retail methods: object/objnode (cObjNode_cObjNode1),
+// cSortObjNode, which follow below). Retail methods: object/objnode (cObjNode::cObjNode),
 // object/objnode (replay ctor, dtor) and the one-line virtuals in object/all_in_one_object (0x00360700..0x00360780).
-// Size 0x10: [R] cBucketMan_init allocates 0x44-byte buckets = a Flags word + four cObjNode sentinels at +0x4, +0x14,
-// +0x24, +0x34, each given cObjNode_vtbl at its +0xC (cBucketMan_purge runs cObjNode__cObjNode on the same four);
-// [U] the first derived member sits at 0x10 (cTypeObjNode_cTypeObjNode1 sh 0x10; cTransitionMan's cScriptObject).
+// Size 0x10: [R] cBucketMan::init allocates 0x44-byte buckets = a Flags word + four cObjNode sentinels at +0x4, +0x14,
+// +0x24, +0x34, each given cObjNode_vtbl at its +0xC (cBucketMan::purge runs cObjNode__cObjNode on the same four);
+// [U] the first derived member sits at 0x10 (cTypeObjNode::cTypeObjNode sh 0x10; cTransitionMan's cScriptObject).
 // On Tour's cObjNode is 0xC (Next 0, Prev 4, vptr 8): retail has one extra leading word that no ctor writes.
 // Base classes: none. It declares the first virtuals, so the vptr follows its data (g++ 2.95): the vptr at 0xC.
-// Constructors: cObjNode_cObjNode1 (bucket: stores cObjNode_vtbl, cBucketMan_add(&gBucketMan, this, bucket)),
-// cObjNode_cObjNode__FP8cObjNodePv (bucket, cBxReplayFrame*: the same, the frame unused), cObjNode_cObjNode2
+// Constructors: cObjNode::cObjNode (bucket: stores cObjNode_vtbl, cBucketMan::add(&gBucketMan, this, bucket)),
+// cObjNode::cObjNode (bucket, cBxReplayFrame*: the same, the frame unused), cObjNode_cObjNode2
 // (cObjNode(): Next = Prev = 0 and the vtable, no bucket; an unreferenced inline copy). Destructor cObjNode__cObjNode
-// (cBucketMan_remove). Vtable cObjNode_vtbl (0x00491F00, 13 slots; slot 1 dtor .. 13 readFromReplayFrame).
+// (cBucketMan::remove). Vtable cObjNode_vtbl (0x00491F00, 13 slots; slot 1 dtor .. 13 readFromReplayFrame).
 //
 // A real polymorphic class (its data FLAT, every field at its retail offset), like cTypeObjNode and cSortObjNode
 // below, which derive from it. Evidence tags:
-//   [R] retail ctors/dtor (above) and cBucketMan_init / cBucketMan_purge (src/object/objnode.cpp);
+//   [R] retail ctors/dtor (above) and cBucketMan::init / cBucketMan::purge (src/object/objnode.cpp);
 //   [P] the July 2003 preview: cObjNode() zeroes 0x4/0x8; tools/layout_xlate.py pairs 9 methods, vptr 0xC == 0xC;
-//   [U] how retail code uses the field (bucketman: cBucketMan_add/remove/unlink/first/next/prev/last);
+//   [U] how retail code uses the field (bucketman: cBucketMan::add/remove/unlink/first/next/prev/last);
 //   [O] SSX On Tour's DWARF (cObjNode: Next, Prev).
 
 #include "layout.h"
@@ -35,34 +35,33 @@ struct t4Matrix;
 struct cBxReplayFrame;
 
 struct cObjNode {
-    int unk_00;                     // 0x00 no ctor writes it (retail cObjNode_cObjNode1/2, the replay ctor, the
+    int unk_00;                     // 0x00 no ctor writes it (retail cObjNode::cObjNode/2, the replay ctor, the
                                     //      preview's cObjNode()); no On Tour twin; inside every bucket sentinel too
     cObjNode* Next;                 // 0x04 [O] cObjNode::Next; [R] cObjNode_cObjNode2 zeroes it (sw $0 0x4); [P]; [U]
-                                    //      the forward link: cBucketMan_first/next read +0x4 and stop at the bucket's
-                                    //      Tail sentinel (+0x14); cBucketMan_unlink zeroes it
+                                    //      the forward link: cBucketMan::first/next read +0x4 and stop at the bucket's
+                                    //      Tail sentinel (+0x14); cBucketMan::unlink zeroes it
     cObjNode* Prev;                 // 0x08 [O] cObjNode::Prev; [R] cObjNode_cObjNode2 zeroes it (sw $0 0x8); [P]; [U]
-                                    //      the back link: cBucketMan_last/prev read +0x8, cBucketMan_add links it
+                                    //      the back link: cBucketMan::last/prev read +0x8, cBucketMan::add links it
     // 0x0C: the vptr. [R] cObjNode_vtbl (0x00491F00) in every ctor and the dtor; each derived ctor stores its own;
-    // [P] 0xC; [U] cSortObjNode_compare/equal call slot 8 (lw 0xC, then 0x40/0x44 of the table). Slots [R]
+    // [P] 0xC; [U] cSortObjNode::compare/equal call slot 8 (lw 0xC, then 0x40/0x44 of the table). Slots [R]
     // cObjNode_vtbl (13; names from its entries cObjNode_*), types [O] (On Tour's cObjNode definitions):
     virtual ~cObjNode();   // 1; g++'s own symbol _$_8cObjNode (the retail label renamed)
-    virtual void update() __asm__("cObjNode_update__FPv");                                          // 2
-    virtual void apply() __asm__("cObjNode_apply__FPv");                                           // 3
-    virtual void render() __asm__("cObjNode_render__FPv");                                          // 4
-    virtual void renderModel(const t4Matrix* mat, int flags) __asm__("cObjNode_renderModel__FPv");       // 5
-    virtual bool compare(cObjNode* p) const __asm__("cObjNode_compare__FPv");                        // 6
-    virtual bool equal(cObjNode* p) const __asm__("cObjNode_equal__FPv");                          // 7
-    virtual unsigned int getSortIndex() const __asm__("cObjNode_getSortIndex__FPv");                      // 8
-    virtual bool hasParent() const __asm__("cObjNode_hasParent__FPv");                                 // 9
-    virtual bool isType(int type) const __asm__("cObjNode_isType__FPv");                                  // 10
-    virtual unsigned int getSectionId() __asm__("cObjNode_getSectionId");                          // 11
-    virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cObjNode_writeToReplayFrame__FPv");          // 12
-    virtual void readFromReplayFrame(cBxReplayFrame* data) __asm__("cObjNode_readFromReplayFrame__FPv");         // 13
+    virtual void update();                                          // 2
+    virtual void apply();                                           // 3
+    virtual void render();                                          // 4
+    virtual void renderModel(const t4Matrix* mat, int flags);       // 5
+    virtual bool compare(cObjNode* p) const;                        // 6
+    virtual bool equal(cObjNode* p) const;                          // 7
+    virtual unsigned int getSortIndex() const;                      // 8
+    virtual bool hasParent() const;                                 // 9
+    virtual bool isType(int type) const;                                  // 10
+    virtual unsigned int getSectionId();                          // 11
+    virtual void writeToReplayFrame(cBxReplayFrame* data);          // 12
+    virtual void readFromReplayFrame(cBxReplayFrame* data);         // 13
 
-    // Methods bound to their retail symbols by asm labels.
     cObjNode() RETAIL_CTOR_NAME("cObjNode_cObjNode2");
-    cObjNode(int bucket) __asm__("cObjNode_cObjNode1");
-    cObjNode(int bucket, cBxReplayFrame* frame) __asm__("cObjNode_cObjNode__FP8cObjNodePv");
+    cObjNode(int bucket);
+    cObjNode(int bucket, cBxReplayFrame* frame);
 };
 
 // A node of no bucket.
@@ -86,12 +85,12 @@ RETAIL_VTABLE_ALIAS("_vt$8cObjNode", "cObjNode_vtbl")
 // d:/ssx/code/source/object/objnode.cpp (preview assert path; EA declares it in objnode.h with cObjNode/cSortObjNode -
 // all three are in this file). Retail methods: object/objnode (ctors, dtor,
 // writeToReplayFrame; 0x00354720..0x00354948) and the one-liners in object/all_in_one_object (0x00360788..0x003607E8).
-// Size 0x14: [R] the replay ctor cTypeObjNode_cTypeObjNode reads exactly 4 bytes (cTypeObjNodeState) into +0x10 and
-// writeToReplayFrame writes the same 4; cSortObjNode_cSortObjNode1 stores the next member at 0x14; [O] On Tour 0x10
+// Size 0x14: [R] the replay ctor cTypeObjNode::cTypeObjNode reads exactly 4 bytes (cTypeObjNodeState) into +0x10 and
+// writeToReplayFrame writes the same 4; cSortObjNode::cSortObjNode stores the next member at 0x14; [O] On Tour 0x10
 // (its cObjNode is 4 bytes smaller). No allocation of the class itself.
 // Bases: cObjNode (0x00-0x10, above), then cTypeObjNodeState (On Tour, 4 bytes) at 0x10 (its two fields written out).
-// Constructors: cTypeObjNode_cTypeObjNode1 (bucket, type: cObjNode_cObjNode1, stores the type, Flags = 0,
-// ObjNodeCount[type]++), cTypeObjNode_cTypeObjNode (bucket, cBxReplayFrame*); destructor cTypeObjNode__cTypeObjNode
+// Constructors: cTypeObjNode::cTypeObjNode (bucket, type: cObjNode::cObjNode, stores the type, Flags = 0,
+// ObjNodeCount[type]++), cTypeObjNode::cTypeObjNode (bucket, cBxReplayFrame*); destructor cTypeObjNode__cTypeObjNode
 // (ObjNodeCount[type]--). Vtable cTypeObjNode_vtbl (0x00491E80, 14 slots: cObjNode's 13 with 1 dtor, 2 update,
 // 4 render, 10 isType, 12 writeToReplayFrame overridden, and the new slot 14 shouldRebound).
 //
@@ -99,7 +98,7 @@ RETAIL_VTABLE_ALIAS("_vt$8cObjNode", "cObjNode_vtbl")
 //   [R] retail ctors/dtor (src/object/objnode.cpp);
 //   [P] the July 2003 preview's inline accessors via tools/layout_xlate.py (preview == retail): getType lh 0x10, and
 //       is/set/resetRootTransformDirty lhu/sh 0x12 bit 0 (retail keeps them out of line in object/all_in_one_object);
-//   [U] how retail code uses the field (cTypeObjNode_isType / getType / *RootTransformDirty, cMoveNode, cAnimNode);
+//   [U] how retail code uses the field (cTypeObjNode::isType / getType / *RootTransformDirty, cMoveNode, cAnimNode);
 //   [O] SSX On Tour's DWARF (cObjNode, cTypeObjNodeState { short ObjNodeType; short Flags; }).
 
 
@@ -140,28 +139,28 @@ enum tObjNodeType {
 struct cTypeObjNode : public cObjNode {
     // cObjNode (above, 0x10): the vptr at 0x0C holds [R] cTypeObjNode_vtbl (0x00491E80) in both ctors and the dtor.
     // Its one new slot ([R] cTypeObjNode_vtbl, [O] cTypeObjNode::shouldRebound):
-    virtual bool shouldRebound() __asm__("cTypeObjNode_shouldRebound__FPv");   // 14
+    virtual bool shouldRebound();   // 14
     // --- cTypeObjNodeState (On Tour 4 bytes; [R] the replay ctor / writeToReplayFrame move these 4 bytes)
     short ObjNodeType;              // 0x10 [O] cTypeObjNodeState::ObjNodeType (tObjNodeType); [R] cTypeObjNode1 sh the
                                     //      type arg, then lh it to index ObjNodeCount; the dtor lh it to decrement;
-                                    //      [P] getType (lh 0x10); [U] cTypeObjNode_isType / getType (lh 0x10)
+                                    //      [P] getType (lh 0x10); [U] cTypeObjNode::isType / getType (lh 0x10)
     unsigned short Flags;           // 0x12 [O] cTypeObjNodeState::Flags (short); [R] cTypeObjNode1 zeroes it (sh $0);
                                     //      [P] bit 0 = RootTransformDirty; [U] set/is/resetRootTransformDirty (lhu/sh,
                                     //      | 1, & 1, & 0xFFFE)
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cTypeObjNode();   // g++'s own symbol _$_12cTypeObjNode (the retail label renamed)
-    cTypeObjNode(int bucket, tObjNodeType type) __asm__("cTypeObjNode_cTypeObjNode1");
-    cTypeObjNode(int bucket, cBxReplayFrame* stream) __asm__("cTypeObjNode_cTypeObjNode");
-    short getType() const __asm__("cTypeObjNode_getType");
-    void setRootTransformDirty() __asm__("cTypeObjNode_setRootTransformDirty");
-    int isRootTransformDirty() const __asm__("cTypeObjNode_isRootTransformDirty");
-    void resetRootTransformDirty() __asm__("cTypeObjNode_resetRootTransformDirty");
-    virtual void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cTypeObjNode_writeToReplayFrame");
-    virtual void update() __asm__("cTypeObjNode_update__FPv");
-    virtual void render() __asm__("cTypeObjNode_render__FPv");
-    virtual bool isType(int type) const __asm__("cTypeObjNode_isType");
-    static int getObjNodeCount(tObjNodeType idx) __asm__("cTypeObjNode_getObjNodeCount");
+    cTypeObjNode(int bucket, tObjNodeType type);
+    cTypeObjNode(int bucket, cBxReplayFrame* stream);
+    short getType() const;
+    void setRootTransformDirty();
+    int isRootTransformDirty() const;
+    void resetRootTransformDirty();
+    virtual void writeToReplayFrame(cBxReplayFrame* obj);
+    virtual void update();
+    virtual void render();
+    virtual bool isType(int type) const;
+    static int getObjNodeCount(tObjNodeType idx);
 
     static int ObjNodeCount[] __asm__("cTypeObjNode_ObjNodeCount");
 };
@@ -174,26 +173,27 @@ RETAIL_VTABLE_ALIAS("_vt$12cTypeObjNode", "cTypeObjNode_vtbl")
 // ---- cSortObjNode ----
 
 // cSortObjNode: a typed scene node with a creation-order sort index, so the bucket manager can keep a bucket sorted
-// (cBucketMan_mergeBucket calls compare/equal, virtual slots 6/7). The index comes from two static counters
+// (cBucketMan::mergeBucket calls compare/equal, virtual slots 6/7). The index comes from two static counters
 // (cSortObjNode_ObjNodeSortIndex 0x004A5B78, cSortObjNode_ObjNodeNoSortIndex 0x004A5B7C; type 6 nodes draw from the
 // second); init/nextSortIndex/nextNoSortIndex/get-/setStatic*SortIndex are static functions (no `this`). Base of
 // cInstanceNode and cRailManNode. EA's source: d:/ssx/code/source/object/objnode.cpp (preview assert path; declared
 // in objnode.h with cObjNode/cTypeObjNode). Retail methods: object/objnode (ctors, dtor, writeToReplayFrame;
 // 0x00354850..0x00354980) and object/all_in_one_object (0x00360800..0x003608E0).
-// Size 0x18: [R] the replay ctor cSortObjNode_cSortObjNode reads exactly 4 bytes (cSortObjNodeState) into +0x14 after
-// the cTypeObjNode part; cInstanceNode_cInstanceNode1 stores its own first member (Instance) at 0x18; cRailManNode's
+// Size 0x18: [R] the replay ctor cSortObjNode::cSortObjNode reads exactly 4 bytes (cSortObjNodeState) into +0x14 after
+// the cTypeObjNode part; cInstanceNode::cInstanceNode stores its own first member (Instance) at 0x18; cRailManNode's
 // state starts at 0x18; [O] On Tour 0x14 (its cObjNode is 4 bytes smaller). No allocation of the class itself.
 // Bases: cTypeObjNode (0x00-0x14, above; itself cObjNode 0x00-0x10 + cTypeObjNodeState), then
 // cSortObjNodeState (On Tour, 4 bytes) at 0x14 (its field written out).
-// Constructors: cSortObjNode_cSortObjNode1 (bucket, type: SortIndex = ObjNodeNoSortIndex++ for type 6, else
-// ObjNodeSortIndex++), cSortObjNode_cSortObjNode (bucket, cBxReplayFrame*); destructor cSortObjNode__cSortObjNode__FPv.
+// Constructors: cSortObjNode::cSortObjNode (bucket, type: SortIndex = ObjNodeNoSortIndex++ for type 6, else
+// ObjNodeSortIndex++), cSortObjNode::cSortObjNode (bucket, cBxReplayFrame*); destructor
+// cSortObjNode__cSortObjNode__FPv.
 // Vtable cSortObjNode_vtbl (0x00491E00, 14 slots: cTypeObjNode's with 1 dtor, 6 compare, 7 equal, 8 getSortIndex,
 // 12 writeToReplayFrame overridden).
 //
 // Derives from cTypeObjNode (above); its own members FLAT. Evidence tags:
 //   [R] retail ctors/dtor (src/object/objnode.cpp);
 //   [P] the July 2003 preview's inline accessor getSortIndex (lw 0x14) via tools/layout_xlate.py (preview == retail);
-//   [U] how retail code uses the field (cSortObjNode_compare / equal / getSortIndex);
+//   [U] how retail code uses the field (cSortObjNode::compare / equal / getSortIndex);
 //   [O] SSX On Tour's DWARF (cObjNode, cTypeObjNodeState, cSortObjNodeState { unsigned int SortIndex; }).
 
 
@@ -210,19 +210,19 @@ struct cSortObjNode : public cTypeObjNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cSortObjNode();   // g++'s own symbol _$_12cSortObjNode (the retail label renamed)
-    cSortObjNode(int bucket, tObjNodeType type) __asm__("cSortObjNode_cSortObjNode1");
-    cSortObjNode(int bucket, cBxReplayFrame* stream) __asm__("cSortObjNode_cSortObjNode");
-    virtual unsigned int getSortIndex() const __asm__("cSortObjNode_getSortIndex__FPv");
-    virtual bool compare(cObjNode* obj) const __asm__("cSortObjNode_compare");
-    virtual bool equal(cObjNode* obj) const __asm__("cSortObjNode_equal");
-    virtual void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cSortObjNode_writeToReplayFrame");
-    static void init() __asm__("cSortObjNode_init");
-    static int nextSortIndex() __asm__("cSortObjNode_nextSortIndex");
-    static int nextNoSortIndex() __asm__("cSortObjNode_nextNoSortIndex");
-    static int getStaticSortIndex() __asm__("cSortObjNode_getStaticSortIndex");
-    static int getStaticNoSortIndex() __asm__("cSortObjNode_getStaticNoSortIndex");
-    static void setStaticSortIndex(int sortIndex) __asm__("cSortObjNode_setStaticSortIndex");
-    static void setStaticNoSortIndex(int noSortIndex) __asm__("cSortObjNode_setStaticNoSortIndex");
+    cSortObjNode(int bucket, tObjNodeType type);
+    cSortObjNode(int bucket, cBxReplayFrame* stream);
+    virtual unsigned int getSortIndex() const;
+    virtual bool compare(cObjNode* obj) const;
+    virtual bool equal(cObjNode* obj) const;
+    virtual void writeToReplayFrame(cBxReplayFrame* obj);
+    static void init();
+    static int nextSortIndex();
+    static int nextNoSortIndex();
+    static int getStaticSortIndex();
+    static int getStaticNoSortIndex();
+    static void setStaticSortIndex(int sortIndex);
+    static void setStaticNoSortIndex(int noSortIndex);
 
     static int ObjNodeNoSortIndex __asm__("cSortObjNode_ObjNodeNoSortIndex");
     static int ObjNodeSortIndex __asm__("cSortObjNode_ObjNodeSortIndex");

@@ -7,7 +7,7 @@
 // Size 0x58: retail cMemMan_alloc(0x58, "MultiSplineModifier") in cMoveNode's addSpline (multi) and 0x58 in the replay
 // loader; On Tour is 0x70 (its state is 16-byte aligned at +0x10, retail's packs at +0x4).
 // EA's source: in d:/ssx/code/source/object/splinemodifier.cpp (its methods sit in that unit). Constructors
-// cMultiSplineModifier_cMultiSplineModifier (tAddMultiSplineData) and _cMultiSplineModifier1 (replay frame: reads 0x34
+// cMultiSplineModifier::cMultiSplineModifier (tAddMultiSplineData) and _cMultiSplineModifier1 (replay frame: reads 0x34
 // bytes into +0x4, the cSpline, the Instance pointer, then NumModels instance ids); destructor
 // _$_20cMultiSplineModifier (frees AnimMats/Nodes, releases NodeInst[i]); vtable 0x0048F168 (27 slots).
 // A FLAT layout: cTransformModifier (0x0: vptr) + cMultiSplineModifierState (0x4-0x38, the replay block) + own fields.
@@ -27,7 +27,7 @@
 struct tInstanceRecord;
 struct tMultiNode;
 
-// One node of a multi-spline modifier (On Tour struct tMultiNode, 0x60). [R] cMultiSplineModifier_allocNodes
+// One node of a multi-spline modifier (On Tour struct tMultiNode, 0x60). [R] cMultiSplineModifier::allocNodes
 // allocates the Nodes array 0x60 apart (element type tMultiNodeElem: this with an empty element ctor) next to the
 // 0x40-byte AnimMats (tAnimMat: t4Matrix with one).
 struct tMultiNode {
@@ -50,13 +50,13 @@ CHECK_SIZE(tMultiNode, 0x60);
 
 // World-script data that adds a multi-spline modifier (On Tour tAddMultiSplineData, 0x34; same layout). [O] On Tour's
 // cMultiSplineModifier(const tAddMultiSplineData& sdata, tInstanceRecord* inst); [U]
-// cMultiSplineModifier_cMultiSplineModifier (src/object/splinemodifier.cpp) reads every member from SplineId to NumModels at these offsets and widths.
+// cMultiSplineModifier::cMultiSplineModifier (src/object/splinemodifier.cpp) reads every member from SplineId to NumModels at these offsets and widths.
 struct tAddMultiSplineData {
     tResourceID InstId;             // 0x00 [O] tResourceID; [U] AddMultiSplineFunc's instance lookup (-1: the script's
                                     //      current instance)
     tResourceID SplineId;           // 0x04 [O] tResourceID; [U] cSpline_init(&Spline, SplineId)
     int Orient;                     // 0x08 [O]; [U] -> OrientType
-    float Speed;                    // 0x0C [O]; [U] cMultiSplineModifier_setSpeed; its sign picks the direction
+    float Speed;                    // 0x0C [O]; [U] cMultiSplineModifier::setSpeed; its sign picks the direction
     float Heading;                  // 0x10 [O]; [U] degrees -> HeadTweak (radians)
     float StartDistance;            // 0x14 [O]; [U] -> OffsetDistance when non-zero
     float ColourA;                  // 0x18 [O]; [U] Colour's first component
@@ -125,14 +125,14 @@ struct cMultiSplineModifier : public cTransformModifier {
     int OrientType;                 // 0x08 [O]; [R] ctor; [U] updateNodes
     float HeadTweak;                // 0x0C [O]; [R] ctor; [U] updateNodes
     float OffsetDistance;           // 0x10 [O]; [R] ctor; [U] updateNodes advances it
-    float Velocity;                 // 0x14 [O]; [U] cMultiSplineModifier_setSpeed stores it, updateIntersectInfo reads it
+    float Velocity;                 // 0x14 [O]; [U] cMultiSplineModifier::setSpeed stores it, updateIntersectInfo reads it
     float Radius;                   // 0x18 [O]; [P]/[U] getRadius/setRadius (lwc1/swc1 0x18), updateOverlapSystem; [R]
                                     //      ctor zeroes it (sw)
     int DrawPath;                   // 0x1C [O] bool; [R] ctor; [U] render tests it
     tARGB Colour;                   // 0x20 [O]; [R] ctor copies it with ldl/ldr + sdl/sdr pairs (4-byte aligned)
     int RootTransformDirty;         // 0x30 [O] bool; [R] ctors store 1; [U] getRootTransform/getRootTransform1, render,
                                     //      updateNodes
-    int FocusCount;                 // 0x34 [O]; [R] ctor; [U] cMultiSplineModifier_getFocusCount (get), cMultiSplineModifier_incFocusCount/cMultiSplineModifier_decFocusCount (inc/dec)
+    int FocusCount;                 // 0x34 [O]; [R] ctor; [U] cMultiSplineModifier::getFocusCount (get), cMultiSplineModifier::incFocusCount/cMultiSplineModifier::decFocusCount (inc/dec)
     // --- cMultiSplineModifier
     t4Matrix* AnimMats;             // 0x38 [O]; [R] allocNodes: new[] of 0x40-byte matrices (one per anim mesh of the
                                     //      owner model), tag "MultiAnimMats"; [U] getAnimMats/render pass it to the model;
@@ -147,38 +147,36 @@ struct cMultiSplineModifier : public cTransformModifier {
     cSpline Spline;                 // 0x48 [O]; [R] ctors: SplineId -1, SegIndex 0, Seg 0, Length 0; replay ctor reads
                                     //      it
 
-    // Methods bound to their retail symbols by asm labels.
-    cMultiSplineModifier(const tAddMultiSplineData* desc, tInstanceRecord* model)
-        __asm__("cMultiSplineModifier_cMultiSplineModifier");
-    int getFocusCount() const __asm__("cMultiSplineModifier_getFocusCount");
-    cMultiSplineModifier(cBxReplayFrame* stream) __asm__("cMultiSplineModifier_cMultiSplineModifier1");
-    void allocNodes() __asm__("cMultiSplineModifier_allocNodes");
-    void allocInstances() __asm__("cMultiSplineModifier_allocInstances");
-    void setupNodes() __asm__("cMultiSplineModifier_setupNodes");
-    void setSpeed(float speed) __asm__("cMultiSplineModifier_setSpeed");
-    void setupOverlapSystem() __asm__("cMultiSplineModifier_setupOverlapSystem");
-    void restoreOverlapSystem() __asm__("cMultiSplineModifier_restoreOverlapSystem");
-    int incFocusCount() __asm__("cMultiSplineModifier_incFocusCount__FPv");
-    int decFocusCount() __asm__("cMultiSplineModifier_decFocusCount__FPv");
-    void* updateNodes() __asm__("cMultiSplineModifier_updateNodes");
+    cMultiSplineModifier(const tAddMultiSplineData* desc, tInstanceRecord* model);
+    int getFocusCount() const;
+    cMultiSplineModifier(cBxReplayFrame* stream);
+    void allocNodes();
+    void allocInstances();
+    void setupNodes();
+    void setSpeed(float speed);
+    void setupOverlapSystem();
+    void restoreOverlapSystem();
+    int incFocusCount();
+    int decFocusCount();
+    void* updateNodes();
     virtual ~cMultiSplineModifier();   // g++'s own symbol _$_20cMultiSplineModifier (the retail label renamed)
-    virtual void update() __asm__("cMultiSplineModifier_update");
-    virtual void updateOverlapSystem() __asm__("cMultiSplineModifier_updateOverlapSystem");
-    virtual void render() __asm__("cMultiSplineModifier_render");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cMultiSplineModifier_writeToReplayFrame");
-    virtual float getRadius() const __asm__("cMultiSplineModifier_getRadius__FPv");
-    virtual void setRadius(float val) __asm__("cMultiSplineModifier_setRadius__FPvf");
-    virtual int getTransformType() const __asm__("cMultiSplineModifier_getTransformType__FPv");
-    virtual void updateRootTransform() __asm__("cMultiSplineModifier_updateRootTransform__FPv");
-    virtual void postUpdate() __asm__("cMultiSplineModifier_postUpdate");
-    virtual const tBoundBox* getBoundBox() const __asm__("cMultiSplineModifier_getBoundBox__FPv");
-    virtual void setBoundBox(const tBoundBox& boundbox) __asm__("cMultiSplineModifier_setBoundBox");
-    virtual const t4Matrix* getAnimMats(tInstanceRecord* item) __asm__("cMultiSplineModifier_getAnimMats");
+    virtual void update();
+    virtual void updateOverlapSystem();
+    virtual void render();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    virtual float getRadius() const;
+    virtual void setRadius(float val);
+    virtual int getTransformType() const;
+    virtual void updateRootTransform();
+    virtual void postUpdate();
+    virtual const tBoundBox* getBoundBox() const;
+    virtual void setBoundBox(const tBoundBox& boundbox);
+    virtual const t4Matrix* getAnimMats(tInstanceRecord* item);
     // Slots 18 and 19 ([R] the vtable): retail's labels are swapped against the base's names.
-    virtual const t4Matrix* getRootTransform() __asm__("cMultiSplineModifier_getRootTransform1");
-    virtual const t4Matrix* getRootTransform1(tInstanceRecord* item) __asm__("cMultiSplineModifier_getRootTransform");
+    virtual const t4Matrix* getRootTransform();
+    virtual const t4Matrix* getRootTransform1(tInstanceRecord* item);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void updateIntersectInfo(tIntersectInfo& intInfo) __asm__("cMultiSplineModifier_updateIntersectInfo");
+    virtual void updateIntersectInfo(tIntersectInfo& intInfo);
 };
 
 CHECK_OFFSET(cMultiSplineModifier, NumModels, 0x04);

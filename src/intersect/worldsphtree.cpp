@@ -142,12 +142,12 @@ float cWorldSphTree::GetIdealParam() const
 //100%
 INCLUDE_ASM("intersect/worldsphtree", Transform__13cWorldSphTreeRC8t4Matrixf);
 #ifdef SKIP_ASM
-extern "C" void* bxSphereTree_operatorE(void* self, void* src);
+extern "C" void* operatorE__12bxSphereTreeP12bxSphereTree(void* self, void* src);
 
 /**
  * Transforms the sphere tree into a model's space using its working copy.
  *
- * Copies the current tree into the working copy localTree (bxSphereTree_operatorE, On Tour bxSphereTree::operator=),
+ * Copies the current tree into the working copy localTree (bxSphereTree::operatorE, On Tour bxSphereTree::operator=),
  * makes the copy current, applies @p mat and @p scale (SphereTree_TransformRel) and sets the transformed flag.
  *
  * @param mat  the transform (On Tour const t4Matrix& mat)
@@ -155,7 +155,7 @@ extern "C" void* bxSphereTree_operatorE(void* self, void* src);
  */
 void cWorldSphTree::Transform(const t4Matrix& mat, float scale)
 {
-    bxSphereTree_operatorE(localTree, st);
+    operatorE__12bxSphereTreeP12bxSphereTree(localTree, st);
     st = localTree;
     ((SphereTree*)st)->TransformRel(mat, scale);
     isTransformed = 1;

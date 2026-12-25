@@ -46,7 +46,7 @@ struct tMeshVelocity;
 
 // World-script data that makes an animated teeter (On Tour tMakeAnimTeeterData, 0x2C; same layout). [O] On Tour's
 // cAnimTeeterNode(bucket, tInstanceRecord* pInstance, const tMakeAnimTeeterData* adata); [U]
-// cAnimTeeterNode_cAnimTeeterNode1 (src/object/animteeternode.cpp) reads every member from TorqueScale to ToTime into
+// cAnimTeeterNode::cAnimTeeterNode (src/object/animteeternode.cpp) reads every member from TorqueScale to ToTime into
 // the node members of the same
 // names (MaxSpeed into MaxAnimSpeed).
 struct tMakeAnimTeeterData {
@@ -138,20 +138,18 @@ struct cAnimTeeterNode : public cAnimTeeterNodeState, public cAnimNode {
     //   ObjNodeType: [R] node type 4 (cAnimNode's ctor)
     //   Flags: [P] 0x56 bit 0 = RootTransformDirty; [R] both ctors set bit 0; [U] updateNode sets bit 0 (lhu/sh)
     //   Instance: [U] applyForce reads its model's (+0x80) mesh table
-    //   AnimFrames: [U] ctor1 tests it and reads the first frame's start time (cAnimFrame_getStartTime, lw 0x78)
+    //   AnimFrames: [U] ctor1 tests it and reads the first frame's start time (cAnimFrame::getStartTime, lw 0x78)
 
     // Methods bound to their retail symbols by asm labels; overrides take the base virtuals' signatures.
-    cAnimTeeterNode(int bucket, tInstanceRecord* pInstance, const tMakeAnimTeeterData* adata)
-        __asm__("cAnimTeeterNode_cAnimTeeterNode1");
-    cAnimTeeterNode(int bucket, cBxReplayFrame* data) __asm__("cAnimTeeterNode_cAnimTeeterNode");
+    cAnimTeeterNode(int bucket, tInstanceRecord* pInstance, const tMakeAnimTeeterData* adata);
+    cAnimTeeterNode(int bucket, cBxReplayFrame* data);
     virtual ~cAnimTeeterNode();   // 1; g++'s own symbol _$_15cAnimTeeterNode (the retail label renamed)
-    virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cAnimTeeterNode_writeToReplayFrame");    // 12
-    virtual bool updateNode() __asm__("cAnimTeeterNode_updateNode");                                       // 15
-    virtual void* getNodeState() __asm__("cAnimTeeterNode_getNodeState__FPv");                             // 19
-    virtual int getAnimDir() const __asm__("cAnimTeeterNode_getAnimDir");                                  // 31
-    virtual void applyForce(const tIntersectInfo& intInfo, const t4Vector& force)
-        __asm__("cAnimTeeterNode_applyForce");                                                             // 43
-    virtual float getAnimSpeed() __asm__("cAnimTeeterNode_getAnimSpeed");                                  // 53
+    virtual void writeToReplayFrame(cBxReplayFrame* data);    // 12
+    virtual bool updateNode();                                       // 15
+    virtual void* getNodeState();                             // 19
+    virtual int getAnimDir() const;                                  // 31
+    virtual void applyForce(const tIntersectInfo& intInfo, const t4Vector& force);  // 43
+    virtual float getAnimSpeed();                                  // 53
 };
 
 CHECK_SIZE(cAnimTeeterNode, 0x80);

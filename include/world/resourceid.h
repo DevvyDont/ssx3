@@ -15,8 +15,8 @@
 // (src/object/instanceman.cpp) views read m_uiSectionID as the low byte. EA's header for it is not known; it sits here
 // because the world cache resolves it (flattened: the base's union is inline).
 // operator== / != compare the whole word ([U] cWorldLightMan's overlap-node search: one word compare against -1, the
-// view tResourceID_5A70); the word member's name is not known (m_uiRID is ours; [U] cMultiParticle_render and
-// cRailManNode_disableRail / enableRail split one loaded word into section (& 0xFF) and index (>> 8)).
+// view tResourceID_5A70); the word member's name is not known (m_uiRID is ours; [U] cMultiParticle::render and
+// cRailManNode::disableRail / enableRail split one loaded word into section (& 0xFF) and index (>> 8)).
 struct tResourceID {
     union {
         struct {

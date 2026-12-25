@@ -26,7 +26,7 @@ struct t4Vector;
 #endif
 
 //100%
-INCLUDE_ASM("object/animteeternode", cAnimTeeterNode_cAnimTeeterNode1);
+INCLUDE_ASM("object/animteeternode", __15cAnimTeeterNodeiP15tInstanceRecordPC19tMakeAnimTeeterData);
 #ifdef SKIP_ASM
 struct sFloat_003421A0 {
     float v;
@@ -57,7 +57,7 @@ static inline void setRateMax_003421A0(sFloat_003421A0* dst, float v, char* vinf
 
 /**
  * Constructs an animated teeter node from its script data (the record counterpart of the replay constructor
- * cAnimTeeterNode_cAnimTeeterNode).
+ * cAnimTeeterNode::cAnimTeeterNode).
  *
  * Builds the animation-node base (at +0x30) with @p bucket, ATYPE_ANIMTEETER, @p obj and no forced visibility. From
  * @p def (On Tour tMakeAnimTeeterData) it sets min (+0x10) from FromTime (+0x20, a 30 fps
@@ -98,7 +98,7 @@ cAnimTeeterNode::cAnimTeeterNode(int bucket, tInstanceRecord* obj, const tMakeAn
 #endif
 
 //100%
-INCLUDE_ASM("object/animteeternode", cAnimTeeterNode_cAnimTeeterNode);
+INCLUDE_ASM("object/animteeternode", __15cAnimTeeterNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs an animated teeter node from a replay frame.
@@ -117,7 +117,7 @@ cAnimTeeterNode::cAnimTeeterNode(int bucket, cBxReplayFrame* stream) : cAnimNode
 #endif
 
 //100%
-INCLUDE_ASM("object/animteeternode", cAnimTeeterNode_updateNode);
+INCLUDE_ASM("object/animteeternode", updateNode__15cAnimTeeterNode);
 #ifdef SKIP_ASM
 /**
  * Advances a teeter by one step: a damped spring that turns the accumulated torque into animation-frame motion.
@@ -128,10 +128,10 @@ INCLUDE_ASM("object/animteeternode", cAnimTeeterNode_updateNode);
  * velocity by acceleration * dt. Past min (+0x10) or max (+0x14) the frame is clamped and the velocity multiplied by
  * BounceFactor (+0xC), or step and velocity zeroed when |velocity| <= 0.1.
  *
- * It then clears the torque, copies the frame to +0x34 and runs cAnimNode_frameUpdate on the animation part; on success it sets
+ * It then clears the torque, copies the frame to +0x34 and runs cAnimNode::frameUpdate on the animation part; on success it sets
  * the dirty flag (bit 0 of +0x56). Slot 15 of cAnimTeeterNode_vtbl.
  *
- * @return cAnimNode_frameUpdate's result: true after a successful frame update, else false
+ * @return cAnimNode::frameUpdate's result: true after a successful frame update, else false
  */
 bool cAnimTeeterNode::updateNode()
 {
@@ -188,13 +188,13 @@ bool cAnimTeeterNode::updateNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/animteeternode", cAnimTeeterNode_getAnimSpeed);
+INCLUDE_ASM("object/animteeternode", getAnimSpeed__15cAnimTeeterNode);
 #ifdef SKIP_ASM
 /**
  * Returns the teeter's animation speed: its current step, or 0 while it rests against an end of its range.
  *
  * Returns 0 when the frame (+0x30) is at or below min (+0x10) with a negative step (+0x4), or at or above max (+0x14)
- * with a positive one. Last slot of cAnimTeeterNode_vtbl, where cAnimObjectNode_vtbl has cAnimObjectNode_getAnimSpeed.
+ * with a positive one. Last slot of cAnimTeeterNode_vtbl, where cAnimObjectNode_vtbl has cAnimObjectNode::getAnimSpeed.
  *
  * @return the step per update, or 0
  */
@@ -211,7 +211,7 @@ float cAnimTeeterNode::getAnimSpeed()
 #endif
 
 //100%
-INCLUDE_ASM("object/animteeternode", cAnimTeeterNode_applyForce);
+INCLUDE_ASM("object/animteeternode", applyForce__15cAnimTeeterNodeRC14tIntersectInfoRC8t4Vector);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // ---- Shared declarations: one type per real thing, used by the functions below ----
@@ -254,12 +254,12 @@ static inline void vu0Xform_342538(t4Vector& r, const t4Vector& v, const t4Matri
  *
  * Only for a hit on a mesh (@p intInfo +0x5C >= 0) whose entry in the instance model's m_MeshHeirarchy has a non-zero
  * m_MeshAnim, and only when |@p force| > 100. It fetches the mesh's animation matrix (slot 29
- * of the move-node part at +0x44, cAnimNode_getAnimMat), takes the lever arm from the matrix's translation (row[3]) to
+ * of the move-node part at +0x44, cAnimNode::getAnimMat), takes the lever arm from the matrix's translation (row[3]) to
  * the hit position (@p intInfo +0x0), negates it when TorqueScale (+0x8) is negative and again when the mesh's bit in
  * AnimSign (+0x2C) is set, and adds dot(matrix * Y axis, cross(arm, force)) to the torque (+0x0).
  *
- * cAnimTeeterNode's update (cAnimTeeterNode_updateNode) consumes the torque. Slot of cAnimTeeterNode_vtbl where cAnimObjectNode_vtbl has
- * cMoveNode_applyForce.
+ * cAnimTeeterNode's update (cAnimTeeterNode::updateNode) consumes the torque. Slot of cAnimTeeterNode_vtbl where cAnimObjectNode_vtbl has
+ * cMoveNode::applyForce.
  *
  * @param intInfo  the hit (On Tour tIntersectInfo: position at +0x0, mesh index at +0x5C)
  * @param force  the force vector
@@ -303,12 +303,12 @@ void cAnimTeeterNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& 
 #endif
 
 //100%
-INCLUDE_ASM("object/animteeternode", cAnimTeeterNode_writeToReplayFrame);
+INCLUDE_ASM("object/animteeternode", writeToReplayFrame__15cAnimTeeterNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes an animated teeter node to a replay frame.
  *
- * Writes the animation-node part (+0x30) with cAnimNode_writeToReplayFrame, then the 0x30-byte teeter state at +0x0 with the frame's
+ * Writes the animation-node part (+0x30) with cAnimNode::writeToReplayFrame, then the 0x30-byte teeter state at +0x0 with the frame's
  * write virtual (slot 1). Slot 12 of cAnimTeeterNode_vtbl.
  *
  * @param stream  the replay frame to write to (On Tour cBxReplayFrame* data)

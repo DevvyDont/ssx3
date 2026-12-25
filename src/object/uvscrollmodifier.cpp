@@ -42,7 +42,7 @@
 #include "bx/math3d.h"
 
 //100%
-INCLUDE_ASM("object/uvscrollmodifier", cUVScrollModifier_cUVScrollModifier);
+INCLUDE_ASM("object/uvscrollmodifier", __17cUVScrollModifierRC16tAddUVScrollData);
 #ifdef SKIP_ASM
 /**
  * Constructs a UV-scroll modifier from UV-scroll make-data.
@@ -75,7 +75,7 @@ cUVScrollModifier::cUVScrollModifier(const tAddUVScrollData& udata)
 #endif
 
 //100%
-INCLUDE_ASM("object/uvscrollmodifier", cUVScrollModifier_cUVScrollModifier1);
+INCLUDE_ASM("object/uvscrollmodifier", __17cUVScrollModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a UV-scroll modifier from a replay frame by reading the whole 80-byte object.
@@ -89,7 +89,7 @@ cUVScrollModifier::cUVScrollModifier(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/uvscrollmodifier", cUVScrollModifier_update);
+INCLUDE_ASM("object/uvscrollmodifier", update__17cUVScrollModifier);
 #ifdef SKIP_ASM
 // t2Vector arithmetic as update uses it (EA's t2Vector operators; the math header declares none).
 static inline t2Vector operator-(const t2Vector& v)
@@ -187,7 +187,7 @@ void cUVScrollModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/uvscrollmodifier", cUVScrollModifier_signal);
+INCLUDE_ASM("object/uvscrollmodifier", signal__17cUVScrollModifierif);
 #ifdef SKIP_ASM
 /**
  * Handles a script signal for the UV-scroll modifier: scroll speeds, on / off times or the UV offset.
@@ -231,7 +231,7 @@ void cUVScrollModifier::signal(int id, float value)
 #endif
 
 //100%
-INCLUDE_ASM("object/uvscrollmodifier", cUVScrollModifier_getTextureMat);
+INCLUDE_ASM("object/uvscrollmodifier", getTextureMat__C17cUVScrollModifierR8t4Matrix);
 #ifdef SKIP_ASM
 extern t4Matrix t4mat_Identity_35FC20[] __asm__("t4mat_Identity");
 
@@ -283,7 +283,7 @@ t4Matrix* cUVScrollModifier::getTextureMat(t4Matrix& mat) const
 #endif
 
 //100%
-INCLUDE_ASM("object/uvscrollmodifier", cUVScrollModifier_writeToReplayFrame);
+INCLUDE_ASM("object/uvscrollmodifier", writeToReplayFrame__17cUVScrollModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the whole UV-scroll modifier (0x50 bytes, all cUVScrollModifierState) through the replay frame's write

@@ -17,7 +17,7 @@
 // FindTVParameters / update reach 0x44 (mCutSceneTVFormat.mfYAspectAdjust). On Tour: 0x44 (its cObjNode is 0xC, 4
 // bytes smaller; every member here is On Tour + 4).
 // Base cObjNode (object/objnode.h; retail 0x10: unk_00, Next, Prev, vptr);
-// the ctor runs cObjNode_cObjNode1(self, bucket) and stores cCutSceneTransitionMan_vtbl
+// the ctor runs cObjNode::cObjNode(self, bucket) and stores cCutSceneTransitionMan_vtbl
 // (0x00487F30, 13 cObjNode slots: 1 dtor cCutSceneTransitionMan__cCutSceneTransitionMan__FPv, 2 update; 3-13 cObjNode's).
 //
 // Derives from cObjNode; its own members FLAT, like main/game.h. Evidence tags:

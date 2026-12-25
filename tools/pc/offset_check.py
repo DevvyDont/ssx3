@@ -1248,7 +1248,7 @@ SELFTEST = (   # (rev, file, function, class, offset, expected): `wrong`, or the
      "tPatchRecord::m_fvMin"),
     ("4038e359", "src/worldpainter/worldpaintermanquery.cpp", "cQuadTree_resolve", "cQuadTree", 0x28, "<tail>"),
     ("4038e359", "src/bx/cubicspline.cpp", "initAsNatural", "cCubicSplineInterpolant", 0, "<head>"),
-    ("4038e359", "src/object/spring.cpp", "cSpring_update", "tSpringNode", -0x50, "<array>"),
+    ("4038e359", "src/object/spring.cpp", "update__7cSpring", "tSpringNode", -0x50, "<array>"),
     # a draft (rev "draft": a workspace file spliced in place of its symbol's draft): the transport map's Yes wrote
     # cGameState::mOverlayDone through SSXApp -> Game (+0x84) -> mCurrentState (+0x200, no CHECK_OFFSET: inferred)
     ("draft", "tools/.harness/results_host/cUITemplate_MAP_onWidgetEvent.cpp.s0g.orig", "onWidgetEvent",

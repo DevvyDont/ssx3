@@ -14,9 +14,9 @@
 // it); [O] On Tour 0x20 = cInstanceNode 0x18 + cCounterNodeState 0x8 (state after the base, as here).
 // Bases: cInstanceNode (0x00-0x1C, object/instancenode.h: cObjNode/cTypeObjNode/cSortObjNode/cInstanceNode), then
 // cCounterNodeState (On Tour 0x8) at 0x1C (the state written out). The vptr is at 0xC.
-// Constructors: cCounterNode_cCounterNode1 (bucket, record, tMakeCounterData*: cInstanceNode_cInstanceNode1(this,
-// bucket, 7, record), vtable, Count = data StartCount, Counted = 0) and cCounterNode_cCounterNode (bucket,
-// cBxReplayFrame*: cInstanceNode_cInstanceNode, vtable, the 8-byte state). Destructor cCounterNode__cCounterNode__FPv
+// Constructors: cCounterNode::cCounterNode (bucket, record, tMakeCounterData*: cInstanceNode::cInstanceNode(this,
+// bucket, 7, record), vtable, Count = data StartCount, Counted = 0) and cCounterNode::cCounterNode (bucket,
+// cBxReplayFrame*: cInstanceNode::cInstanceNode, vtable, the 8-byte state). Destructor cCounterNode__cCounterNode__FPv
 // (vtable, cInstanceNode__cInstanceNode). Vtable cCounterNode_vtbl (0x004903F0, 46 slots: 1 dtor, 2 update, 12
 // writeToReplayFrame, 36 signal; the rest are cInstanceNode's / cSortObjNode's / cTypeObjNode's / cObjNode's).
 //
@@ -36,7 +36,7 @@ struct cObjNode;
 struct tInstanceRecord;
 
 // World-script data that makes a counter (On Tour tMakeCounterData, 0xC). [O] On Tour's cCounterNode(bucket,
-// tInstanceRecord* pInst, tMakeCounterData* cdata); [U] cCounterNode_cCounterNode1 (src/object/counternode.cpp):
+// tInstanceRecord* pInst, tMakeCounterData* cdata); [U] cCounterNode::cCounterNode (src/object/counternode.cpp):
 // Count = StartCount as a short (lh +0x4; On Tour and the script defaults, MakeCounterFunc's sw 3, make it an int).
 struct tMakeCounterData {
     tResourceID InstId;             // 0x00 [O] tResourceID; [U] MakeCounterFunc's instance lookup (-1: the script's
@@ -57,7 +57,7 @@ CHECK_OFFSET(tMakeCounterData, null, 0x8);
 CHECK_SIZE(tMakeCounterData, 0xC);
 
 struct cCounterNode : public cInstanceNode {
-    // The signals a counter counts (names ours): [U] cCounterNode_signal counts kCounterSignal_Level once per level
+    // The signals a counter counts (names ours): [U] cCounterNode::signal counts kCounterSignal_Level once per level
     // 1..10, kCounterSignal_LevelInOrder once per level and only in order, and kCounterSignal_Count every time; it
     // ignores any other signal.
     enum eCounterSignal {
@@ -66,7 +66,7 @@ struct cCounterNode : public cInstanceNode {
     // cInstanceNode (object/instancenode.h, 0x1C): the vptr at 0x0C:
     //   [R] cCounterNode_vtbl (0x004903F0) in both ctors and the dtor; [P] 0xC; [U] update calls slot 34 (expire)
     // cCounterNode's notes on cInstanceNode's fields:
-    //   ObjNodeType: [R] node type 7 (cInstanceNode_cInstanceNode1)
+    //   ObjNodeType: [R] node type 7 (cInstanceNode::cInstanceNode)
     // --- cCounterNodeState (On Tour 0x8; [R] the replay ctor reads 8 bytes here, writeToReplayFrame writes them)
     int Count;                      // 0x1C [O]; [P] preview 0x1C; [R] ctor1 = data StartCount (lh data +0x4, sw); [U]
                                     //      update: 0 -> -1 and expire; signal decrements it while > 0 (lw/sw)
@@ -75,12 +75,11 @@ struct cCounterNode : public cInstanceNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cCounterNode();   // g++'s own symbol _$_12cCounterNode (the retail label renamed)
-    cCounterNode(int bucket, tInstanceRecord* inst, tMakeCounterData* counterData)
-        __asm__("cCounterNode_cCounterNode1");
-    cCounterNode(int bucket, cBxReplayFrame* stream) __asm__("cCounterNode_cCounterNode");
-    virtual void update() __asm__("cCounterNode_update");
-    virtual void signal(int msg, float level) __asm__("cCounterNode_signal");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cCounterNode_writeToReplayFrame");
+    cCounterNode(int bucket, tInstanceRecord* inst, tMakeCounterData* counterData);
+    cCounterNode(int bucket, cBxReplayFrame* stream) __asm__("__12cCounterNodeiP14cBxReplayFrame");
+    virtual void update();
+    virtual void signal(int msg, float level);
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
 };
 
 CHECK_OFFSET(cCounterNode, Count, 0x1C);

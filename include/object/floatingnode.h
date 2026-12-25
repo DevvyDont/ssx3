@@ -5,7 +5,7 @@
 // cFloatingNode: a cMoveNode that bobs and tilts on a spring (floating props on water: buoys, logs); its state is a
 // damped vertical spring (Z*) plus two tilt springs (O*/W*/T* about X and Y). EA's source:
 // d:/ssx/code/source/object/floatingnode.cpp. Size 0x7C: retail cMemMan_alloc(0x7C, "Floating") for both constructors
-// (cFloatingNode_cFloatingNode from the world script loader src/seg/seg_1FBE38.cpp, cFloatingNode_cFloatingNode1 from the replay loader
+// (cFloatingNode::cFloatingNode from the world script loader src/seg/seg_1FBE38.cpp, cFloatingNode::cFloatingNode from the replay loader
 // src/replay/replay.cpp); On Tour 0x78 (its cMoveNode is 4 bytes smaller). Destructor cFloatingNode__cFloatingNode;
 // vtable cFloatingNode_vtbl (0x0048F858, 51 slots). Methods: src/object/floatingnode.cpp, ctors/dtor in the
 // object/floatingnode splat unit, the one-liners in src/object/railmodifier.cpp (methods.txt).
@@ -27,7 +27,7 @@ struct tFloatBoundBoxInfo;
 struct cBxReplayFrame;
 
 // World-script data that makes a floating node (On Tour tMakeFloatingData, 0x20; same offsets): MakeFloatingFunc
-// (src/wscript/wscriptfunc.cpp) fills it, the cFloatingNode constructor (cFloatingNode_cFloatingNode) reads it.
+// (src/wscript/wscriptfunc.cpp) fills it, the cFloatingNode constructor (cFloatingNode::cFloatingNode) reads it.
 struct tMakeFloatingData {
     tResourceID InstId;             // 0x00 [O] tResourceID
     float LSpring;                  // 0x04 [O]
@@ -59,52 +59,69 @@ CHECK_SIZE(tMakeFloatingData, 0x20);
 
 struct cFloatingNode : public cMoveNode {
     // cMoveNode (object/movenode.h, 0x2C): the vptr at 0x0C:
-    //   [R] each ctor stores its vtable; [U] every virtual call (cMoveNode_apply, update, render, ...)
+    //   [R] each ctor stores its vtable; [U] every virtual call (cMoveNode::apply, update, render, ...)
     // --- cFloatingNodeState (0x48; getNodeState returns +0x2C)
-    float ZSpring;                  // 0x2C [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float ZDamp;                    // 0x30 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float ForceScale;               // 0x34 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float ASpring;                  // 0x38 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float ADamp;                    // 0x3C [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float TorqueScale;              // 0x40 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float Force;                    // 0x44 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float Vel;                      // 0x48 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float Zo;                       // 0x4C [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float Z;                        // 0x50 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float OX;                       // 0x54 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float OoX;                      // 0x58 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float WX;                       // 0x5C [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float TX;                       // 0x60 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float OY;                       // 0x64 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float OoY;                      // 0x68 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float WY;                       // 0x6C [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
-    float TY;                       // 0x70 [O] cFloatingNodeState; [R] ctor cFloatingNode_cFloatingNode; [U] updateNode
+    float ZSpring;                  // 0x2C [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float ZDamp;                    // 0x30 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float ForceScale;               // 0x34 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float ASpring;                  // 0x38 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float ADamp;                    // 0x3C [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float TorqueScale;              // 0x40 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float Force;                    // 0x44 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float Vel;                      // 0x48 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float Zo;                       // 0x4C [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float Z;                        // 0x50 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float OX;                       // 0x54 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float OoX;                      // 0x58 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float WX;                       // 0x5C [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float TX;                       // 0x60 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float OY;                       // 0x64 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float OoY;                      // 0x68 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float WY;                       // 0x6C [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
+    float TY;                       // 0x70 [O] cFloatingNodeState; [R] ctor cFloatingNode::cFloatingNode; [U]
+                                    //       updateNode
     // --- cFloatingNode
     t4Matrix* AnimMats;             // 0x74 [O]; [U] getAnimMats/getAnimMat/updateRootTransform (railmodifier.cpp), the
                                     //      dtor
-    tFloatBoundBoxInfo* Info;       // 0x78 [O]; [R] cFloatingNode_initInfo: cMemMan_alloc(0x30, "FloatingBoundBox"); [U]
+    tFloatBoundBoxInfo* Info;       // 0x78 [O]; [R] cFloatingNode::initInfo: cMemMan_alloc(0x30, "FloatingBoundBox"); [U]
                                     //      getBoundBox, purgeInfo, update/restoreOverlapSystem
 
     // Methods bound to their retail symbols by asm labels.
-    cFloatingNode(int bucket, tInstanceRecord* instRecord, tMakeFloatingData* info)
-        __asm__("cFloatingNode_cFloatingNode");
-    cFloatingNode(int bucket, cBxReplayFrame* stream) __asm__("cFloatingNode_cFloatingNode1");
-    void initInfo() __asm__("cFloatingNode_initInfo__FP13cFloatingNode");
-    void purgeInfo() __asm__("cFloatingNode_purgeInfo");
+    cFloatingNode(int bucket, tInstanceRecord* instRecord, tMakeFloatingData* info);
+    cFloatingNode(int bucket, cBxReplayFrame* stream) __asm__("__13cFloatingNodeiP14cBxReplayFrame");
+    void initInfo();
+    void purgeInfo();
     virtual ~cFloatingNode();   // g++'s own symbol _$_13cFloatingNode (the retail label renamed)
-    virtual void updateOverlapSystem() __asm__("cFloatingNode_updateOverlapSystem");
-    virtual void restoreOverlapSystem() __asm__("cFloatingNode_restoreOverlapSystem");
-    virtual bool updateNode() __asm__("cFloatingNode_updateNode");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cFloatingNode_writeToReplayFrame");
-    virtual void* getNodeState() __asm__("cFloatingNode_getNodeState__FPv");
-    virtual const tBoundBox* getBoundBox() const __asm__("cFloatingNode_getBoundBox");
-    virtual bool hasAnimMats() const __asm__("cFloatingNode_hasAnimMats__FPv");
-    virtual const t4Matrix* getAnimMats() __asm__("cFloatingNode_getAnimMats");
-    virtual const t4Matrix* getAnimMat(int i) __asm__("cFloatingNode_getAnimMat");
-    virtual void updateRootTransform() __asm__("cFloatingNode_updateRootTransform");
-    virtual void makeAnimMats(const t4Matrix* mat, t4Matrix* out) __asm__("cFloatingNode_makeAnimMats");
-    virtual bool hasBoundBox() __asm__("cFloatingNode_hasBoundBox__FPv");
-    virtual void applyForce(const tIntersectInfo& intInfo, const t4Vector& force) __asm__("cFloatingNode_applyForce");
+    virtual void updateOverlapSystem();
+    virtual void restoreOverlapSystem();
+    virtual bool updateNode();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    virtual void* getNodeState();
+    virtual const tBoundBox* getBoundBox() const;
+    virtual bool hasAnimMats() const;
+    virtual const t4Matrix* getAnimMats();
+    virtual const t4Matrix* getAnimMat(int i);
+    virtual void updateRootTransform();
+    virtual void makeAnimMats(const t4Matrix* mat, t4Matrix* out);
+    virtual bool hasBoundBox();
+    virtual void applyForce(const tIntersectInfo& intInfo, const t4Vector& force);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void updateIntersectInfo(tIntersectInfo&) __asm__("cFloatingNode_updateIntersectInfo");
 };

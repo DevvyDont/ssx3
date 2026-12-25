@@ -2725,11 +2725,11 @@ kernel	Exit	seg/seg_325220	tlbPatch_programTlb	seg/seg_325220.c:7858	sdk-interna
 kernel	Exit	seg/seg_325220	tlbPatch_programTlb	seg/seg_325220.c:7869	sdk-internal
 ea-ps2	PS2_SONY_FRAME_PS2_SONY_FRAME_x	seg/seg_32F020	PS2_SONY_CODEC_INTERNAL_CreateFrame	seg/seg_32F020.c:31	boundary
 ea-timer	TIMER_gettick	seg/seg_32F020	RCMP_AV_MS_TIMER_Update	seg/seg_32F020.c:542	boundary
-ea-mem	MEM_copy	object/instancenode	cDeadFadeNode_cDeadFadeNode	object/instancenode.cpp	boundary
+ea-mem	MEM_copy	object/instancenode	__13cDeadFadeNodeiP15tInstanceRecordP17tMakeDeadFadeDataP13cInstanceNode	object/instancenode.cpp	boundary
 ea-mem	MEM_fill	object/crowdman3d	tCrowdBlock3d_buildAnimation	object/crowdman3d.cpp	boundary
-ea-mem	MEM_copy	object/instancenode	cInstanceMan_copyInstance__FPvP15sInstanceStructT0	object/instancenode.cpp	boundary
-ea-mem	MEM_fill	object/meshanimnode	cAnimFrame_init	object/meshanimnode.cpp	boundary
-ea-mem	MEM_fill	object/meshanimnode	cAnimFrame_init	object/meshanimnode.cpp	boundary
+ea-mem	MEM_copy	object/instancenode	copyInstance__12cInstanceManP15tInstanceRecordT1	object/instancenode.cpp	boundary
+ea-mem	MEM_fill	object/meshanimnode	init__10cAnimFrame	object/meshanimnode.cpp	boundary
+ea-mem	MEM_fill	object/meshanimnode	init__10cAnimFrame	object/meshanimnode.cpp	boundary
 ea-mem	MEM_copy	object/multiparticle	__14cMultiParticlePvi	object/multiparticle.cpp	boundary
 kernel	DisableIntc	render/bxps2intc	tIntcHandlerTable_addIntcHandler	render/bxps2intc.cpp	boundary
 kernel	AddIntcHandler	render/bxps2intc	tIntcHandlerTable_addIntcHandler	render/bxps2intc.cpp	boundary
@@ -2745,4 +2745,4 @@ ea-mem	MEM_fill	render/bxps2deferman	cPS2DeferManager_resetFrame	render/bxps2def
 ea-mem	MEM_fill	render/bxps2deferman	cPS2DeferManager_sortItems	render/bxps2deferman.cpp	boundary
 ea-mem	MEM_copy	render/bxps2tex	cTextureMan_rearrangeMipLevels	render/bxps2tex.cpp	boundary
 ea-mem	MEM_fill	render/bxps2tex	cTextureMan_InitTexInfo	render/bxps2tex.cpp	boundary
-ea-mem	MEM_copy	object/splinemodifier	cMultiSplineModifier_setupNodes	object/splinemodifier.cpp	boundary
+ea-mem	MEM_copy	object/splinemodifier	setupNodes__20cMultiSplineModifier	object/splinemodifier.cpp	boundary

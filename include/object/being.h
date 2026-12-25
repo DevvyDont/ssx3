@@ -35,25 +35,19 @@ public:
     // 0x000: the vptr (in a cRider: 0x6C0). Slots:
     virtual ~cBeing();                                       // 1  _$_6cRider (deleting dtor)
     virtual t4Vector* getVelocity() __asm__("cBeing_getVelocity__FPv");                         // 2  cRider_getVelocity
-    virtual bool isIntersecting(tInstanceRecord* inst) const
-        __asm__("cBeing_isIntersecting__FPv");      // 3  cRider::isIntersecting
-    virtual void applyBoost(const t4Vector& v) __asm__("cBeing_applyBoost__FPv");  // 4  cRider::applyBoost
+    virtual bool isIntersecting(tInstanceRecord* inst) const;      // 3  cRider::isIntersecting
+    virtual void applyBoost(const t4Vector& v);  // 4  cRider::applyBoost
     virtual t4Vector* getPosition() __asm__("cBeing_getPosition__FPv");                         // 5  cRider_getPosition
-    virtual t4Matrix* getTransform() const
-        __asm__("cBeing_getTransform__FPv");                        // 6  cBeing_getTransform
-    virtual int getAIIndex() const __asm__("cBeing_getAIIndex__FPv");  // 7  cRider::getAIIndex
-    virtual bool isHuman() const __asm__("cBeing_isHuman__FPv");                                  // 8  cRider::isHuman
-    virtual bool isComputer() const __asm__("cBeing_isComputer__FPv");  // 9  cRider::isComputer
-    virtual void transport(const t4Matrix& mat) __asm__("cBeing_transport__FPv");  // 10 cRider::transport
-    virtual void resetToPath() __asm__("cBeing_resetToPath__FPv");                              // 11 cBeing_resetToPath
-    virtual void initForMission(const t4Matrix& mat)
-        __asm__("cBeing_initForMission__FPv");              // 12 cRider::initForMission
-    virtual void flagEventSpeedBoost(float sec)
-        __asm__("cBeing_flagEventSpeedBoost__FPv");             // 13 cRider::flagEventSpeedBoost
-    virtual void flagEventTrickBoost(float sec)
-        __asm__("cBeing_flagEventTrickBoost__FPv");             // 14 cRider::flagEventTrickBoost
-    virtual void flagEventTrickMultiplier(float mult)
-        __asm__("cBeing_flagEventTrickMultiplier__FPv");       // 15 cRider::flagEventTrickMultiplier
+    virtual t4Matrix* getTransform() const;                        // 6  cBeing::getTransform
+    virtual int getAIIndex() const;  // 7  cRider::getAIIndex
+    virtual bool isHuman() const;                                  // 8  cRider::isHuman
+    virtual bool isComputer() const;  // 9  cRider::isComputer
+    virtual void transport(const t4Matrix& mat);  // 10 cRider::transport
+    virtual void resetToPath();                              // 11 cBeing::resetToPath
+    virtual void initForMission(const t4Matrix& mat);              // 12 cRider::initForMission
+    virtual void flagEventSpeedBoost(float sec);             // 13 cRider::flagEventSpeedBoost
+    virtual void flagEventTrickBoost(float sec);             // 14 cRider::flagEventTrickBoost
+    virtual void flagEventTrickMultiplier(float mult);       // 15 cRider::flagEventTrickMultiplier
 };
 
 CHECK_SIZE(cBeing, 0x4);

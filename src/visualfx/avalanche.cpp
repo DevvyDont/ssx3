@@ -1095,7 +1095,7 @@ struct sAvData_7EF8 {
 struct sAvEnd_7EF8 {};  // empty trailing member of the defaults record; its value-init copies a byte through a stack temp
 
 extern int tActiveAvalanche_update_initFlag;
-// Defaults record of an animated-float spawn (read by cAnimObjectNode_cAnimObjectNode1 as a tMakeAnimObjectData,
+// Defaults record of an animated-float spawn (read by cAnimObjectNode::cAnimObjectNode as a tMakeAnimObjectData,
 // object/animobject.h).
 // The original keeps it as a function-local static; the ctor's float parameters are what lets loop.c hoist -1.0f/30.0f.
 struct sAvFloatDef_7EF8 {
@@ -1114,7 +1114,7 @@ struct sAvFloatDef_7EF8 {
 };
 
 extern sAvFloatDef_7EF8 tActiveAvalanche_update_data;
-extern "C" void* cAnimObjectNode_cAnimObjectNode1(void* self, int a, int type, void* b, void* c);
+extern "C" void* __15cAnimObjectNodei12tObjNodeTypeP15tInstanceRecordPC19tMakeAnimObjectBase(void* self, int a, int type, void* b, void* c);
 void cSSXAudio_AvalancheGroundHit_7EF8(void* snd, const t4Vector& pos) __asm__("cSSXAudio_AvalancheGroundHit__FPv");
 
 static inline unsigned short soundFrame_7EF8(const tActiveAvalanche* a)
@@ -1162,7 +1162,7 @@ void tActiveAvalanche::update()
                 new (&tActiveAvalanche_update_data) sAvFloatDef_7EF8();
                 tActiveAvalanche_update_initFlag = 1;
             }
-            cAnimObjectNode_cAnimObjectNode1(cMemMan_alloc(108, "AnimObject", 0x20000000, 0), 1, 1,
+            __15cAnimObjectNodei12tObjNodeTypeP15tInstanceRecordPC19tMakeAnimObjectBase(cMemMan_alloc(108, "AnimObject", 0x20000000, 0), 1, 1,
                     ((sAvData_7EF8*)m_avalanche)->events[m_nextCollision].obj, &tActiveAvalanche_update_data);
         }
         cSSXAudio_AvalancheGroundHit_7EF8(cAudioInterface::bxAudio(),

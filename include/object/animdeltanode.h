@@ -47,7 +47,7 @@ struct cBxReplayFrame;
 // object/animobject.h). [R] MakeAnimDeltaFunc (wscript/wscriptfunc) builds its static defaults (InstId -1, Type 1,
 // FromTime
 // -1, ToTime -1, Speed 30, StartTime -1) and copies them into the block the script arguments fill; [U]
-// cAnimDeltaNode_cAnimDeltaNode1 passes it to cAnimObjectNode_cAnimObjectNode1.
+// cAnimDeltaNode::cAnimDeltaNode passes it to cAnimObjectNode::cAnimObjectNode.
 struct tMakeAnimDeltaData {
     tResourceID InstId;             // 0x00 [O] tResourceID; [R] -1 = the script's current instance
     int Type;                       // 0x04 [O]
@@ -94,21 +94,20 @@ struct cAnimDeltaNode : public cAnimObjectNode {
     //   FrameStart / FrameEnd: [P] 0x24 / 0x28; [U] updateNode 1e10 (swc1)
     //   Flags: [P] 0x42 bit 0 = RootTransformDirty; [U] updateNode sets bit 0 (lhu/sh)
     // The signal that adds to Delta (name ours): [U] signal adds its argument / 30 to Delta and passes any other signal
-    // to cAnimObjectNode_signal.
+    // to cAnimObjectNode::signal.
     enum { kAnimDeltaSignal_AddDelta = 140 };
     // --- cAnimDeltaNode (On Tour 0x68, + 4 here)
     float Delta;                    // 0x6C [O]; [P] preview 0x68; [R] ctor1 0 (sw $0); the replay ctor reads 4 bytes;
                                     //      [U] updateNode spends it (lwc1/swc1, clamps at 0), signal 140 adds arg / 30
 
     // Methods bound to their retail symbols by asm labels; overrides take the base virtuals' signatures.
-    cAnimDeltaNode(int bucket, tInstanceRecord* pInstance, const tMakeAnimDeltaData* adata)
-        __asm__("cAnimDeltaNode_cAnimDeltaNode1");
-    cAnimDeltaNode(int bucket, cBxReplayFrame* data) __asm__("cAnimDeltaNode_cAnimDeltaNode");
+    cAnimDeltaNode(int bucket, tInstanceRecord* pInstance, const tMakeAnimDeltaData* adata);
+    cAnimDeltaNode(int bucket, cBxReplayFrame* data);
     virtual ~cAnimDeltaNode();   // 1; g++'s own symbol _$_14cAnimDeltaNode (the retail label renamed)
-    virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cAnimDeltaNode_writeToReplayFrame");     // 12
-    virtual bool updateNode() __asm__("cAnimDeltaNode_updateNode");                                        // 15
-    virtual void* getNodeState() __asm__("cAnimDeltaNode_getNodeState__FPv");                              // 19
-    virtual void signal(int id, float signalArg) __asm__("cAnimDeltaNode_signal");                         // 36
+    virtual void writeToReplayFrame(cBxReplayFrame* data);     // 12
+    virtual bool updateNode();                                        // 15
+    virtual void* getNodeState();                              // 19
+    virtual void signal(int id, float signalArg);                         // 36
 };
 
 CHECK_OFFSET(cAnimDeltaNode, Delta, 0x6C);

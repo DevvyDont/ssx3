@@ -254,7 +254,7 @@ t4Vector* cBeing::getVelocity()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_isIntersecting__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isIntersecting__C6cBeingP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Tells whether the being intersects an instance: a plain cBeing never does.
@@ -271,7 +271,7 @@ bool cBeing::isIntersecting(tInstanceRecord*) const
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_applyBoost__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", applyBoost__6cBeingRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Applies no boost: cBeing's applyBoost has an empty body.
@@ -299,7 +299,7 @@ t4Vector* cBeing::getPosition()
 
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_getTransform__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getTransform__C6cBeing);
 #ifdef SKIP_ASM
 /**
  * Returns a cBeing's transform: the identity matrix for the base class.
@@ -316,7 +316,7 @@ t4Matrix* cBeing::getTransform() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_getAIIndex__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getAIIndex__C6cBeing);
 #ifdef SKIP_ASM
 /**
  * Returns the being's AI index: 0 for a plain cBeing.
@@ -332,7 +332,7 @@ int cBeing::getAIIndex() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_isHuman__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isHuman__C6cBeing);
 #ifdef SKIP_ASM
 /**
  * Tells whether the being is a human-controlled rider: never, for a plain cBeing.
@@ -346,7 +346,7 @@ bool cBeing::isHuman() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_isComputer__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isComputer__C6cBeing);
 #ifdef SKIP_ASM
 /**
  * Tells whether the being is a computer-controlled rider: never, for a plain cBeing.
@@ -360,7 +360,7 @@ bool cBeing::isComputer() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_transport__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", transport__6cBeingRC8t4Matrix);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cBeing's transport has an empty body.
@@ -371,7 +371,7 @@ void cBeing::transport(const t4Matrix&)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_resetToPath__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", resetToPath__6cBeing);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cBeing's resetToPath has an empty body.
@@ -382,7 +382,7 @@ void cBeing::resetToPath()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_initForMission__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", initForMission__6cBeingRC8t4Matrix);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cBeing's initForMission has an empty body.
@@ -393,7 +393,7 @@ void cBeing::initForMission(const t4Matrix&)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_flagEventSpeedBoost__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", flagEventSpeedBoost__6cBeingf);
 #ifdef SKIP_ASM
 /**
  * Ignores a speed-boost event: cBeing's flagEventSpeedBoost has an empty body.
@@ -404,7 +404,7 @@ void cBeing::flagEventSpeedBoost(float)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_flagEventTrickBoost__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", flagEventTrickBoost__6cBeingf);
 #ifdef SKIP_ASM
 /**
  * Ignores a trick-boost event: cBeing's flagEventTrickBoost has an empty body.
@@ -415,7 +415,7 @@ void cBeing::flagEventTrickBoost(float)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_flagEventTrickMultiplier__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", flagEventTrickMultiplier__6cBeingf);
 #ifdef SKIP_ASM
 /**
  * Ignores a trick-multiplier event: cBeing's flagEventTrickMultiplier has an empty body.

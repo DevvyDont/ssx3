@@ -40,7 +40,7 @@ INCLUDE_ASM("object/splinemodifier", cSplineModifier_cSplineModifier1);
  * Builds a spline modifier from script data: sets up its spline, speed, start distance and orientation.
  *
  * Sequence, Orient, Heading (degrees, stored in radians), Force (* 100) and ForceTime go to +0x30 to +0x44;
- * the spline is set up from SplineId and the speed through cSplineModifier_setSpeed(). The start distance is
+ * the spline is set up from SplineId and the speed through cSplineModifier::setSpeed(). The start distance is
  * 0 (Length for a negative Speed) or a nonzero StartDistance, plus AIrandf(-1, 1) * RandomDistance, reset to
  * 0 when outside [0, Length].
  *
@@ -87,14 +87,14 @@ cSplineModifier::cSplineModifier(tAddSplineData* desc)
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cSplineModifier_cSplineModifier);
+INCLUDE_ASM("object/splinemodifier", __15cSplineModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Rebuilds a spline modifier from a replay frame: reads its 0x50-byte state and its spline, then resets the
  * cached path values.
  *
  * Stores cSplineModifier's vtable, clears the spline (id -1), reads cSplineModifierState into +0x10 and the
- * spline with cSpline_readFromReplayFrame() (+0xD8), zeroes Dir (+0xB0), DDir (+0xC0), X2 and Y2
+ * spline with cSpline::readFromReplayFrame() (+0xD8), zeroes Dir (+0xB0), DDir (+0xC0), X2 and Y2
  * (+0xD0/+0xD4) and sets RootTransformDirty (+0x58) so the transform is rebuilt.
  *
  * @param stream  replay frame to read from (On Tour cBxReplayFrame*)
@@ -117,7 +117,7 @@ cSplineModifier::cSplineModifier(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cSplineModifier_setSpeed);
+INCLUDE_ASM("object/splinemodifier", setSpeed__15cSplineModifierf);
 #ifdef SKIP_ASM
 /**
  * Sets the spline modifier's speed: Velocity (+0x48) = speed * 27.7778.
@@ -133,7 +133,7 @@ void cSplineModifier::setSpeed(float speed)
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cSplineModifier_update);
+INCLUDE_ASM("object/splinemodifier", update__15cSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Advances a spline modifier along its spline and handles reaching either end by its sequence type.
@@ -204,7 +204,7 @@ void cSplineModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cSplineModifier_updateRootTransform);
+INCLUDE_ASM("object/splinemodifier", updateRootTransform__15cSplineModifier);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -319,7 +319,7 @@ void cSplineModifier::updateRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cSplineModifier_updateIntersectInfo);
+INCLUDE_ASM("object/splinemodifier", updateIntersectInfo__15cSplineModifierR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Adds the spline modifier's motion to an intersect info: the velocity at the hit point and the angular
@@ -367,14 +367,14 @@ void cSplineModifier::updateIntersectInfo(tIntersectInfo& body)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/splinemodifier", cSplineModifier_signal);
+INCLUDE_ASM("object/splinemodifier", signal__15cSplineModifierif);
 #ifdef SKIP_ASM
 /**
  * Handles a script signal: kSplineSignal_SetSpeed sets the speed and starts, kSplineSignal_Start starts,
  * kSplineSignal_Reverse reverses and starts.
  *
  * Starting clears Complete (+0x50) and sets Start (+0x54); kSplineSignal_Reverse negates Velocity (+0x48). For
- * kSplineSignal_SetSpeed @p value is the speed (cSplineModifier_setSpeed()). Other signals are ignored.
+ * kSplineSignal_SetSpeed @p value is the speed (cSplineModifier::setSpeed()). Other signals are ignored.
  *
  * @param msg  signal id (On Tour signal)
  * @param value  the signal's value: the speed for kSplineSignal_SetSpeed
@@ -397,7 +397,7 @@ void cSplineModifier::signal(int msg, float value)
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cSplineModifier_writeToReplayFrame);
+INCLUDE_ASM("object/splinemodifier", writeToReplayFrame__15cSplineModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a spline modifier to a replay frame: its 0x50-byte state (+0x10), then its spline (+0xD8).
@@ -412,24 +412,24 @@ void cSplineModifier::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_cMultiSplineModifier);
+INCLUDE_ASM("object/splinemodifier", __20cMultiSplineModifierPC19tAddMultiSplineDataP15tInstanceRecord);
 #ifdef SKIP_ASM
 // tARGB with a 4-float constructor.
 struct tARGBInit : tARGB {
     tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
 };
-extern "C" void cMultiSplineModifier_setSpeed(cMultiSplineModifier* self, float v);
-extern "C" void cMultiSplineModifier_allocInstances(cMultiSplineModifier* self);
-extern "C" void cMultiSplineModifier_allocNodes(cMultiSplineModifier* self);
-extern "C" void cMultiSplineModifier_setupNodes(cMultiSplineModifier* self);
-extern "C" void cMultiSplineModifier_setupOverlapSystem(cMultiSplineModifier* self);
+extern "C" void setSpeed__20cMultiSplineModifierf(cMultiSplineModifier* self, float v);
+extern "C" void allocInstances__20cMultiSplineModifier(cMultiSplineModifier* self);
+extern "C" void allocNodes__20cMultiSplineModifier(cMultiSplineModifier* self);
+extern "C" void setupNodes__20cMultiSplineModifier(cMultiSplineModifier* self);
+extern "C" void setupOverlapSystem__20cMultiSplineModifier(cMultiSplineModifier* self);
 
 /**
  * Builds a multi-spline modifier from script data: NumModels copies of an instance spaced along a looping
  * spline.
  *
  * Takes NumModels, Orient, Heading (degrees, stored in radians), DrawSpline and the ARGB colour from @p desc,
- * initialises the spline from SplineId, sets the speed (cMultiSplineModifier_setSpeed, On Tour setSpeed) and starts at 0
+ * initialises the spline from SplineId, sets the speed (cMultiSplineModifier::setSpeed, On Tour setSpeed) and starts at 0
  * (Length for a negative Speed) or at a nonzero StartDistance, reset to 0 when outside [0, Length].
  *
  * Then allocates the node arrays and instance copies, copies @p model into them, places them, adds them to
@@ -479,7 +479,7 @@ cMultiSplineModifier::cMultiSplineModifier(const tAddMultiSplineData* desc, tIns
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_cMultiSplineModifier1);
+INCLUDE_ASM("object/splinemodifier", __20cMultiSplineModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 cInstanceMan* cObjectInterface_getInstanceMan();
 
@@ -518,15 +518,15 @@ cMultiSplineModifier::cMultiSplineModifier(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/splinemodifier", _$_20cMultiSplineModifier);
 #ifdef SKIP_ASM
-void cInstanceMan_freeInstance(void* man, void* inst) __asm__("cInstanceMan_freeInstance__FPvT0");
+void cInstanceMan_freeInstance(void* man, void* inst) __asm__("freeInstance__12cInstanceManP15tInstanceRecord");
 
 /**
  * Destroys a multi-spline modifier: takes its copies out of the overlap octree and frees its arrays and instance
  * records.
  *
  * restoreOverlapSystem removes copies 1 to n-1 from the Nash octree; AnimMats and Nodes are freed, each copy's record
- * goes back on the instance manager's free list (cInstanceMan_freeInstance, probably On Tour freeInstance) and NodeInst
- * is freed; the cTransformModifier part does the rest and frees it when asked.
+ * goes back on the instance manager's free list (cInstanceMan::freeInstance, probably On Tour freeInstance) and
+ * NodeInst is freed; the cTransformModifier part does the rest and frees it when asked.
  */
 cMultiSplineModifier::~cMultiSplineModifier()
 {
@@ -547,7 +547,7 @@ cMultiSplineModifier::~cMultiSplineModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_allocNodes);
+INCLUDE_ASM("object/splinemodifier", allocNodes__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi is the game's tagged allocator (size, tag, flags, d); bound by asm label
 // as operator new[] so the array new-expressions below match.
@@ -584,7 +584,7 @@ void cMultiSplineModifier::allocNodes()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_allocInstances);
+INCLUDE_ASM("object/splinemodifier", allocInstances__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Allocates one instance record from the instance manager for each node of a multi-spline modifier.
@@ -602,13 +602,13 @@ void cMultiSplineModifier::allocInstances()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_setupNodes);
+INCLUDE_ASM("object/splinemodifier", setupNodes__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Fills a multi-spline modifier's instance copies with the data of its model instance.
  *
  * Copy 0 gets the model record's first 0xA0 bytes but keeps its own word at +0x78; the other copies go
- * through cInstanceMan_copyInstance() and then have flag 0x40 cleared, 0x20 set and 0x100 cleared.
+ * through cInstanceMan::copyInstance() and then have flag 0x40 cleared, 0x20 set and 0x100 cleared.
  *
  */
 void cMultiSplineModifier::setupNodes()
@@ -627,7 +627,7 @@ void cMultiSplineModifier::setupNodes()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_setSpeed);
+INCLUDE_ASM("object/splinemodifier", setSpeed__20cMultiSplineModifierf);
 #ifdef SKIP_ASM
 /**
  * Sets the multi-spline's Velocity to @p speed * 27.7777786 (1000 / 36, as from km/h).
@@ -641,7 +641,7 @@ void cMultiSplineModifier::setSpeed(float speed)
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_update);
+INCLUDE_ASM("object/splinemodifier", update__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Advances a multi-spline modifier's distance along its looping spline and marks its transforms dirty.
@@ -662,10 +662,10 @@ void cMultiSplineModifier::update()
 }
 #endif
 
-extern "C" void* cMultiSplineModifier_updateNodes(cMultiSplineModifier* self);
+extern "C" void* updateNodes__20cMultiSplineModifier(cMultiSplineModifier* self);
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_updateRootTransform__FPv);
+INCLUDE_ASM("object/splinemodifier", updateRootTransform__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Updates the multi-spline modifier's root transform by updating its nodes.
@@ -677,7 +677,7 @@ void cMultiSplineModifier::updateRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_setupOverlapSystem);
+INCLUDE_ASM("object/splinemodifier", setupOverlapSystem__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -766,7 +766,7 @@ static inline void insert_A5F8(char* w, void* item, const void* box)
 /**
  * Puts every instance copy but the first into the Nash overlap octree, boxed by the model's radius.
  *
- * Gets the model's bound radius from its node (cInstanceNode_getBoundBoxInfo, kept in Radius +0x18; the box
+ * Gets the model's bound radius from its node (cInstanceNode::getBoundBoxInfo, kept in Radius +0x18; the box
  * itself is discarded), then gives each copy i >= 1 a box of its position (record +0x40) +/- Radius in
  * Nodes[i] (+0x30) and inserts the copy's record into octree list 0 under it.
  *
@@ -798,7 +798,7 @@ void cMultiSplineModifier::setupOverlapSystem()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_restoreOverlapSystem);
+INCLUDE_ASM("object/splinemodifier", restoreOverlapSystem__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 extern "C" void nash_Nash_findkey_A780(nash_CellKey* out, void* box) __asm__("nash_Nash_findkey");
 
@@ -824,7 +824,7 @@ static inline int octEmpty_A780(nash_Cell* o)
  * the removal in the Nash's word at +0xA0, finds the box's key with nash_Nash_findkey, picks one of the eight root
  * octants by the signs of the key's x, y and z and removes the node from that cell with nash_Cell::remnode. A cell left
  * with no children and empty lists is freed and cleared. Copy 0 is not touched. The destructor
- * cMultiSplineModifier__cMultiSplineModifier calls it first; it undoes cMultiSplineModifier_setupOverlapSystem.
+ * cMultiSplineModifier__cMultiSplineModifier calls it first; it undoes cMultiSplineModifier::setupOverlapSystem.
  *
  * @param vself  the multi-spline modifier
  */
@@ -854,7 +854,7 @@ void cMultiSplineModifier::restoreOverlapSystem()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_updateOverlapSystem);
+INCLUDE_ASM("object/splinemodifier", updateOverlapSystem__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
 
@@ -910,12 +910,12 @@ void cMultiSplineModifier::updateOverlapSystem()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_incFocusCount__FPv);
+INCLUDE_ASM("object/splinemodifier", incFocusCount__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Increments the modifier's FocusCount and returns the new count.
  *
- * cMoveNode_incFocusCount calls it (passing an instance record the body ignores); cMultiSplineModifier_decFocusCount is the reverse.
+ * cMoveNode::incFocusCount calls it (passing an instance record the body ignores); cMultiSplineModifier::decFocusCount is the reverse.
  *
  * @return the new FocusCount
  */
@@ -928,12 +928,12 @@ int cMultiSplineModifier::incFocusCount()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_decFocusCount__FPv);
+INCLUDE_ASM("object/splinemodifier", decFocusCount__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Decrements the modifier's FocusCount and returns the new count (no check against going below zero).
  *
- * cMoveNode_decFocusCount calls it (passing an instance record the body ignores); cMultiSplineModifier_incFocusCount is the reverse.
+ * cMoveNode::decFocusCount calls it (passing an instance record the body ignores); cMultiSplineModifier::incFocusCount is the reverse.
  *
  * @return the new FocusCount
  */
@@ -946,7 +946,7 @@ int cMultiSplineModifier::decFocusCount()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_getRootTransform);
+INCLUDE_ASM("object/splinemodifier", getRootTransform1__20cMultiSplineModifierP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns the transform matrix of an instance moved by the multi-spline modifier.
@@ -972,7 +972,7 @@ const t4Matrix* cMultiSplineModifier::getRootTransform1(tInstanceRecord* item)
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_getAnimMats);
+INCLUDE_ASM("object/splinemodifier", getAnimMats__20cMultiSplineModifierP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns the animation matrices to draw an instance with: the model's own, or ones built for a copy.
@@ -1002,7 +1002,7 @@ const t4Matrix* cMultiSplineModifier::getAnimMats(tInstanceRecord* item)
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_postUpdate);
+INCLUDE_ASM("object/splinemodifier", postUpdate__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Lets the model instance's node refresh its root transform after the update.
@@ -1019,7 +1019,7 @@ void cMultiSplineModifier::postUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_updateNodes);
+INCLUDE_ASM("object/splinemodifier", updateNodes__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 struct sSmMat_AC20 {
     t4vect r[4];
@@ -1252,7 +1252,7 @@ void* cMultiSplineModifier::updateNodes()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_updateIntersectInfo);
+INCLUDE_ASM("object/splinemodifier", updateIntersectInfo__20cMultiSplineModifierR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Adds a car's motion to an intersect info: the velocity at the hit point and the angular velocity.
@@ -1307,7 +1307,7 @@ void cMultiSplineModifier::updateIntersectInfo(tIntersectInfo& intInfo)
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_render);
+INCLUDE_ASM("object/splinemodifier", render__20cMultiSplineModifier);
 #ifdef SKIP_ASM
 /**
  * Draws every instance copy but the first that passes the view test, then the spline path when DrawPath is
@@ -1317,7 +1317,7 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_render);
  * manager's ClipBoundBox (slot 93, with GetNetMatrix's matrix): GM_CLIPCODE_OUTSIDE (culled) is skipped; otherwise the
  * model's node builds the copy's matrices (makeAnimMats, slot 33, into AnimMats +0x38) and draws them (slot 5) with
  * flags 0x420 when the box needs clipping (GM_CLIPCODE_CROSSING) or 0x400 when inside (GM_CLIPCODE_INSIDE). DrawPath
- * (+0x1C) draws the spline in Colour (+0x20) through cSpline_draw.
+ * (+0x1C) draws the spline in Colour (+0x20) through cSpline::draw.
  */
 void cMultiSplineModifier::render()
 {
@@ -1346,7 +1346,7 @@ void cMultiSplineModifier::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_writeToReplayFrame);
+INCLUDE_ASM("object/splinemodifier", writeToReplayFrame__20cMultiSplineModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a multi-spline modifier to a replay frame: its state, spline, model instance and each copy's id.

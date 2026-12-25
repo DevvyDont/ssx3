@@ -16,7 +16,7 @@
 // 0xC, but t4Vector's 16-byte alignment puts mLastCameraPosition at 0x40 in both builds; mSnowBoxes is On Tour 0xC,
 // retail 0x10).
 // Base cObjNode (object/objnode.h; retail 0x10: unk_00, Next, Prev, vptr);
-// the ctor runs cObjNode_cObjNode1(self, bucket) and stores cSnowFall_vtbl (0x00487FD8, 13 cObjNode
+// the ctor runs cObjNode::cObjNode(self, bucket) and stores cSnowFall_vtbl (0x00487FD8, 13 cObjNode
 // slots: 1 dtor cSnowFall__cSnowFall, 2 update, 4 render, 12 writeToReplayFrame__FPv, 13 readFromReplayFrame; the rest
 // are cObjNode's defaults). cGame's serialize / load call slots 12 / 13 through the vptr at 0xC.
 //

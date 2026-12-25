@@ -84,15 +84,15 @@ struct cAnimObjectNode : public cAnimObjectNodeState, public cAnimNode {
     //   ObjNodeType: [R] the type arg passed to cAnimNode's ctor (1; 3 from cAnimComboNode)
     //   Flags: [R] ctor1 sets bit 0 (lhu/sh); [U] updateNode sets bit 0
     //   Instance: [U] signal 103/104 clamp to its model's (+0x80) animation length (+0x14)
-    //   AnimFrames: [U] ctor1 tests it and reads the first frame's start time (cAnimFrame_getStartTime)
+    //   AnimFrames: [U] ctor1 tests it and reads the first frame's start time (cAnimFrame::getStartTime)
 
     // AnimType values (names ours): [U] updateNode steps kAnimType_Cycle with updateCycle (wraps at the limits),
     // kAnimType_Oscillate with updateOscillate (bounces) and anything else with updateOnce (clamps and completes);
     // signal kAnimSignal_PlayOnce sets kAnimType_Once.
     enum eAnimType { kAnimType_Once = 0, kAnimType_Cycle = 1, kAnimType_Oscillate = 2 };
-    // The world-script signals signal handles (names ours): [U] cAnimObjectNode_signal sets the start delay (seconds),
+    // The world-script signals signal handles (names ours): [U] cAnimObjectNode::signal sets the start delay (seconds),
     // the frame (kept inside FromTime..ToTime), the speed, ToTime, FromTime, and the play type kAnimType_Once; it
-    // passes any other signal to cMoveNode_signal.
+    // passes any other signal to cMoveNode::signal.
     enum eAnimSignal {
         kAnimSignal_SetDelay = 100, kAnimSignal_SetTime = 101, kAnimSignal_SetSpeed = 102, kAnimSignal_SetToTime = 103,
         kAnimSignal_SetFromTime = 104, kAnimSignal_PlayOnce = 105
@@ -100,20 +100,20 @@ struct cAnimObjectNode : public cAnimObjectNodeState, public cAnimNode {
 
     // Methods bound to their retail symbols by asm labels; overrides take the base virtuals' signatures.
     cAnimObjectNode(int bucket, tObjNodeType type, tInstanceRecord* pInstance, const tMakeAnimObjectBase* adata)
-        __asm__("cAnimObjectNode_cAnimObjectNode1");
-    cAnimObjectNode(int bucket, cBxReplayFrame* data) __asm__("cAnimObjectNode_cAnimObjectNode");
+        __asm__("__15cAnimObjectNodei12tObjNodeTypeP15tInstanceRecordPC19tMakeAnimObjectBase");
+    cAnimObjectNode(int bucket, cBxReplayFrame* data);
     virtual ~cAnimObjectNode();   // 1; g++'s own symbol _$_15cAnimObjectNode (the retail label renamed)
-    virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cAnimObjectNode_writeToReplayFrame");    // 12
-    virtual bool updateNode() __asm__("cAnimObjectNode_updateNode");                                       // 15
-    virtual bool isComplete() __asm__("cAnimObjectNode_isComplete__FPv");                                  // 17
-    virtual void* getNodeState() __asm__("cAnimObjectNode_getNodeState__FPv");                             // 19
-    virtual int getAnimDir() const __asm__("cAnimObjectNode_getAnimDir");                                  // 31
-    virtual void expire(bool runscript) __asm__("cAnimObjectNode_expire");                                  // 34
-    virtual void signal(int msg, float msgValue) __asm__("cAnimObjectNode_signal");                        // 36
-    virtual float getAnimSpeed() __asm__("cAnimObjectNode_getAnimSpeed");                                  // 53
-    void updateCycle() __asm__("cAnimObjectNode_updateCycle");
-    void updateOscillate() __asm__("cAnimObjectNode_updateOscillate");
-    void updateOnce() __asm__("cAnimObjectNode_updateOnce");
+    virtual void writeToReplayFrame(cBxReplayFrame* data);    // 12
+    virtual bool updateNode();                                       // 15
+    virtual bool isComplete();                                  // 17
+    virtual void* getNodeState();                             // 19
+    virtual int getAnimDir() const;                                  // 31
+    virtual void expire(bool runscript);                                  // 34
+    virtual void signal(int msg, float msgValue);                        // 36
+    virtual float getAnimSpeed();                                  // 53
+    void updateCycle();
+    void updateOscillate();
+    void updateOnce();
 };
 
 CHECK_SIZE(cAnimObjectNode, 0x6C);
@@ -122,7 +122,7 @@ RETAIL_VTABLE_ALIAS("_vt$15cAnimObjectNode", "cAnimObjectNode_vtbl")
 
 // The fields the animated-object make-data records share, at the same offsets (name ours: On Tour repeats them in
 // tMakeAnimObjectData and tMakeAnimComboData, object/animcombonode.h, with the same names): what the cAnimObjectNode
-// constructor reads. [U] cAnimObjectNode_cAnimObjectNode1 reads Type .. ForceVisible.
+// constructor reads. [U] cAnimObjectNode::cAnimObjectNode reads Type .. ForceVisible.
 struct tMakeAnimObjectBase {
     tResourceID InstId;             // 0x00 [O] tResourceID; [U] MakeAnimObjectFunc's instance lookup (-1: the script's
                                     //      current instance)
@@ -134,7 +134,7 @@ struct tMakeAnimObjectBase {
     float SpeedRange;               // 0x18 [O]; [U] cAnimObjectNode ctor: AnimSpeed's random range
     float StartTime;                // 0x1C [O]; [U] cAnimObjectNode ctor: CurrTime
     int RandomStart;                // 0x20 [O]; [U] cAnimObjectNode ctor: CurrTime = AIrandf(From, To)
-    int ForceVisible;               // 0x24 [O]; [U] cAnimObjectNode ctor: passed to cAnimNode_cAnimNode
+    int ForceVisible;               // 0x24 [O]; [U] cAnimObjectNode ctor: passed to cAnimNode::cAnimNode
 
     // The Dir that plays backwards (name ours): [U] the cAnimObjectNode ctor negates AnimSpeed for it.
     enum { kDir_Reverse = 1 };

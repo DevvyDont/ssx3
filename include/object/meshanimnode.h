@@ -19,9 +19,9 @@
 // cMeshAnimNodeState (On Tour 0xC) at 0x1C - after the base: the replay ctor reads the 0xC-byte state into +0x1C and
 // writeToReplayFrame writes it from there (the state written out). The vptr is at 0xC.
 // Constructors: cMeshAnimNode_cMeshAnimNode1 (bucket, record, tMakeMeshAnimData*, tCollideInfo*, cInstanceNode* old:
-// cInstanceNode_cInstanceNode1(this, bucket, 11, record), vtable, Type / Life / FadeTime / Drag / AngVel from the data,
+// cInstanceNode::cInstanceNode(this, bucket, 11, record), vtable, Type / Life / FadeTime / Drag / AngVel from the data,
 // per-mesh poses, delete old, Disperse, InitVel (+ the collision's velocity * VelScale), record flags, init) and
-// cMeshAnimNode_cMeshAnimNode (bucket, cBxReplayFrame*: cInstanceNode_cInstanceNode, vtable, the 0xC-byte state, then
+// cMeshAnimNode::cMeshAnimNode (bucket, cBxReplayFrame*: cInstanceNode::cInstanceNode, vtable, the 0xC-byte state, then
 // Life = -1: a replayed node never draws). Destructor cMeshAnimNode__cMeshAnimNode__FPv (vtable,
 // cInstanceNode__cInstanceNode). Vtable cMeshAnimNode_vtbl (0x0048F6D8, 46 slots: 1 dtor, 2 update, 4 render, 12
 // writeToReplayFrame, 34 expire, 35 loseFocus; the rest are cInstanceNode's / cSortObjNode's / cTypeObjNode's /
@@ -48,7 +48,7 @@ struct cMeshAnimNode : public cInstanceNode {
     //   [R] cMeshAnimNode_vtbl (0x0048F6D8) in both ctors and the dtor; [P] 0xC; [U] update calls slot 34 (expire),
     //       expire / loseFocus slot 1 (delete)
     // cMeshAnimNode's notes on cInstanceNode's fields:
-    //   ObjNodeType: [R] node type 11 (cInstanceNode_cInstanceNode1)
+    //   ObjNodeType: [R] node type 11 (cInstanceNode::cInstanceNode)
     //   Instance: [R] ctor1 reads its model (+0x80), matrix (+0x10) and scale (+0x84), marks its flags; [U] init /
     //       update / render read the model's mesh count, loseFocus resets its flags (lw)
     // --- cMeshAnimNodeState (On Tour 0xC; [R] the replay ctor reads 0xC bytes here, writeToReplayFrame writes them)
@@ -86,18 +86,18 @@ struct cMeshAnimNode : public cInstanceNode {
     char unk_6B8[0x8];              // 0x6B8 tail padding to the 16-byte alignment (no access)
 
     // Methods bound to their retail symbols by asm labels.
-    cMeshAnimNode(int bucket, cBxReplayFrame* stream) __asm__("cMeshAnimNode_cMeshAnimNode");
+    cMeshAnimNode(int bucket, cBxReplayFrame* stream);
     // retail's copy: the C function of that name (object/meshanimnode)
     cMeshAnimNode(int bucket, tInstanceRecord* record, struct tMakeMeshAnimData* data, struct tCollideInfo* hit,
                   cInstanceNode* old)
         __asm__("cMeshAnimNode_cMeshAnimNode1");
     virtual ~cMeshAnimNode();   // g++'s own symbol _$_13cMeshAnimNode (the retail label renamed)
-    void init() __asm__("cMeshAnimNode_init");
-    virtual void update() __asm__("cMeshAnimNode_update");
-    virtual void expire(bool check) __asm__("cMeshAnimNode_expire");
-    virtual void loseFocus() __asm__("cMeshAnimNode_loseFocus");
-    virtual void render() __asm__("cMeshAnimNode_render");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cMeshAnimNode_writeToReplayFrame");
+    void init();
+    virtual void update();
+    virtual void expire(bool check);
+    virtual void loseFocus();
+    virtual void render();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
 };
 
 CHECK_OFFSET(cMeshAnimNode, Life, 0x01C);

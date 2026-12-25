@@ -26,7 +26,7 @@
 #endif
 
 //100%
-INCLUDE_ASM("object/spline3d", cSplineSegment_getPos);
+INCLUDE_ASM("object/spline3d", getPos__C14cSplineSegmentfR8t4VectorN22);
 #ifdef SKIP_ASM
 /**
  * Evaluates one spline segment at a distance along the spline: position, direction and the direction's change.
@@ -76,7 +76,7 @@ struct cSpline;
 /**
  * Points a spline at a spline record and measures it.
  *
- * Sets SplineId to id, Seg to the record's first segment (+0x24), SegIndex to 0 and Length to cSpline_calcLength().
+ * Sets SplineId to id, Seg to the record's first segment (+0x24), SegIndex to 0 and Length to cSpline::calcLength().
  *
  * @param id  resource id of the spline (low 8 bits: resource set, >> 8: index)
  */
@@ -91,7 +91,7 @@ void cSpline::init(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("object/spline3d", cSpline_getPos);
+INCLUDE_ASM("object/spline3d", getPos__7cSplinefR8t4VectorN22);
 #ifdef SKIP_ASM
 /**
  * Evaluates the spline at a distance: position, direction and the direction's change, wrapping around its length.
@@ -99,7 +99,7 @@ INCLUDE_ASM("object/spline3d", cSpline_getPos);
  * The distance is wrapped into [0, Length) (Length +0xC; the floor uses an FPU truncate, then one step down for
  * negatives). The current segment (Seg +0x8, its index +0x4) is stepped back through prev (+0x60) while the distance
  * is before its start (+0x84), then forward through next (+0x64) while the next one starts at or before it; the
- * found segment stays current for the next call. The result comes from cSplineSegment_getPos on that segment.
+ * found segment stays current for the next call. The result comes from cSplineSegment::getPos on that segment.
  *
  * @param distance    the distance along the spline (On Tour distance)
  * @param pos  receives the position
@@ -132,7 +132,7 @@ void cSpline::getPos(float distance, t4Vector& pos, t4Vector& vel, t4Vector& acc
 #endif
 
 //100%
-INCLUDE_ASM("object/spline3d", cSpline_isVisible);
+INCLUDE_ASM("object/spline3d", isVisible__7cSpline);
 #ifdef SKIP_ASM
 /**
  * Returns whether a spline's bounding box survives view culling.
@@ -161,7 +161,7 @@ bool cSpline::isVisible()
 #endif
 
 //100%
-INCLUDE_ASM("object/spline3d", cSpline_draw);
+INCLUDE_ASM("object/spline3d", draw__7cSplineRC5tARGB);
 #ifdef SKIP_ASM
 // A spline segment's basis matrix (plain floats in the record) as the t4Matrix RenderSpline takes.
 static inline t4Matrix AsT4Matrix(const tf4Matrix& f)
@@ -261,7 +261,7 @@ public:
  *
  * Sets the current draw state's texture id to none and the mode bits (2-6 of word 1) to 1, then walks the segment
  * list of Seg's spline (+0x68: count +0x20, first +0x24, next +0x64) and, for each segment that
- * cSplineSegment_isVisible reports visible, draws it with the graphics manager's RenderSpline (slot 75): the segment's
+ * cSplineSegment::isVisible reports visible, draws it with the graphics manager's RenderSpline (slot 75): the segment's
  * basis matrix (+0x10), the colour and 10 points.
  *
  * @param lineColour  address of the colour to draw with (cSplineModifier passes its +0x20)
@@ -304,7 +304,7 @@ struct sSplineHeader {
 };
 
 //100%
-INCLUDE_ASM("object/spline3d", cSpline_calcLength__FP7cSpline);
+INCLUDE_ASM("object/spline3d", calcLength__7cSpline);
 #ifdef SKIP_ASM
 /**
  * Returns the spline's total length, read from its last segment.
@@ -326,7 +326,7 @@ float cSpline::calcLength()
 #endif
 
 //100%
-INCLUDE_ASM("object/spline3d", cSpline_writeToReplayFrame);
+INCLUDE_ASM("object/spline3d", writeToReplayFrame__7cSplineP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the spline's first 8 bytes to a replay frame through the stream's write virtual (slot 1).
@@ -340,7 +340,7 @@ void cSpline::writeToReplayFrame(cBxReplayFrame* obj)
 #endif
 
 //100%
-INCLUDE_ASM("object/spline3d", cSpline_readFromReplayFrame);
+INCLUDE_ASM("object/spline3d", readFromReplayFrame__7cSplineP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Restores a spline follower from a replay frame: re-finds its current node by index and recomputes its
@@ -360,7 +360,7 @@ void cSpline::readFromReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/spline3d", cSplineSegment_isVisible);
+INCLUDE_ASM("object/spline3d", isVisible__C14cSplineSegment);
 #ifdef SKIP_ASM
 // A t4Vector built from its four components.
 struct t4VectorXYZW : t4Vector {
@@ -373,7 +373,7 @@ struct t4VectorXYZW : t4Vector {
  * Builds the box corners (x, y, z, 1) from the segment's m_fvMin (+0x6C) and m_fvMax (+0x78), gets the current view
  * matrix from the graphics manager's GetNetMatrix (slot 43) and passes all three to its ClipBoundBox (slot 93). The
  * result is true unless that test returns GM_CLIPCODE_OUTSIDE (the box is outside the view), the same test as
- * cSpline_isVisible. cSpline_draw draws only the segments for which this returns true.
+ * cSpline::isVisible. cSpline::draw draws only the segments for which this returns true.
  *
  * @return true when the box is (at least partly) in view, false when the test culls it
  */

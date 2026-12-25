@@ -3,14 +3,14 @@
 #pragma interface
 
 // cParentModifier: a cPositionModifier that follows another instance's mesh (cMoveNode::addParent: attach an object to a
-// parent instance's bone). Unnamed in retail: vtable cParentModifier_vtbl (27 slots; shares the position slots cPositionModifier_isRootTransformDirty..
-// cPositionModifier_getRootTransform), identified by the "ParentModifier" tag and On Tour's layout. EA's source:
+// parent instance's bone). Unnamed in retail: vtable cParentModifier_vtbl (27 slots; shares the position slots cPositionModifier::isRootTransformDirty..
+// cPositionModifier::getRootTransform), identified by the "ParentModifier" tag and On Tour's layout. EA's source:
 // d:/ssx/code/source/object/parentmodifier.cpp (preview assert).
 // Size 0xB0: retail cMemMan_alloc(0xB0, "ParentModifier") in cMoveNode's addParent and the replay loader (type 3); On
-// Tour 0xA0 (ParentInst at 0x94 there; retail puts it at 0xA0: cParentModifier_cParentModifier1 sw 0xA0, the replay ctor cParentModifier_cParentModifier
+// Tour 0xA0 (ParentInst at 0x94 there; retail puts it at 0xA0: cParentModifier::cParentModifier sw 0xA0, the replay ctor cParentModifier::cParentModifier
 // reads 4 bytes into +0x90 and the pointer into +0xA0).
-// Constructors cParentModifier_cParentModifier1 (parent inst, mesh, offset: calls the cPositionModifier ctor cPositionModifier_cPositionModifier) and cParentModifier_cParentModifier
-// (replay; calls cPositionModifier_cPositionModifier2); destructor cParentModifier__cParentModifier.
+// Constructors cParentModifier::cParentModifier (parent inst, mesh, offset: calls the cPositionModifier ctor cPositionModifier::cPositionModifier) and cParentModifier::cParentModifier
+// (replay; calls cPositionModifier::cPositionModifier); destructor cParentModifier__cParentModifier.
 // A FLAT layout: cPositionModifier (0x00-0x90, object/positionmodifier.h) + cParentModifierState (Mesh) + ParentInst.
 
 #include "layout.h"
@@ -29,24 +29,25 @@ struct cParentModifier : public cPositionModifier {
     //       cPositionModifier__cPositionModifier
     // --- cParentModifierState / cParentModifier
     int Mesh;                       // 0x90 [O] cParentModifierState::Mesh; [R] ctor stores the mesh arg, replay ctor
-                                    //      reads 4 bytes here; [U] getMesh cParentModifier_getMesh, updateRootTransform
+                                    //      reads 4 bytes here; [U] getMesh cParentModifier::getMesh,
+                                    //      updateRootTransform
     char unk_94[0xc];               // 0x94 padding (no access)
-    tInstanceRecord* ParentInst;    // 0xA0 [O]; [R] ctors; [U] updateRootTransform cParentModifier_updateRootTransform, updateIntersectInfo
-                                    //      cParentModifier_updateIntersectInfo; cParentModifier_setParent (unreferenced setter) stores it
+    tInstanceRecord* ParentInst;    // 0xA0 [O]; [R] ctors; [U] updateRootTransform cParentModifier::updateRootTransform, updateIntersectInfo
+                                    //      cParentModifier::updateIntersectInfo; cParentModifier::setParent (unreferenced setter) stores it
     char unk_A4[0xc];               // 0xA4 padding to the 0xB0 allocation
 
     // Methods bound to their retail symbols by asm labels.
-    cParentModifier(cBxReplayFrame* stream) __asm__("cParentModifier_cParentModifier");
-    void setParent(tInstanceRecord* parentInst) __asm__("cParentModifier_setParent");
+    cParentModifier(cBxReplayFrame* stream);
+    void setParent(tInstanceRecord* parentInst);
     virtual ~cParentModifier();   // g++'s own symbol _$_15cParentModifier (the retail label renamed)
-    virtual void updateRootTransform() __asm__("cParentModifier_updateRootTransform");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cParentModifier_writeToReplayFrame");
+    virtual void updateRootTransform();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
     cParentModifier(tInstanceRecord* parentInstance, int meshIndex, const t4Vector* pos)
-        __asm__("cParentModifier_cParentModifier1");
-    virtual void update() __asm__("cParentModifier_update__FPv");
-    virtual int getMesh() const __asm__("cParentModifier_getMesh__FPv");
-    virtual int getTransformType() const __asm__("cParentModifier_getTransformType__FPv");
-    virtual void updateIntersectInfo(tIntersectInfo& obj) __asm__("cParentModifier_updateIntersectInfo");
+        __asm__("__15cParentModifierP15tInstanceRecordiPC8t4Vector");
+    virtual void update();
+    virtual int getMesh() const;
+    virtual int getTransformType() const;
+    virtual void updateIntersectInfo(tIntersectInfo& obj);
 };
 
 CHECK_OFFSET(cParentModifier, Mesh, 0x90);

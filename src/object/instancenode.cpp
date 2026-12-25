@@ -28,16 +28,16 @@
 #include "placementnew.h"
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_cInstanceNode1);
+INCLUDE_ASM("object/instancenode", __13cInstanceNodei12tObjNodeTypeP15tInstanceRecord);
 #ifdef SKIP_ASM
 extern "C" void cObjectInterface_addToFocusBox(void* node);
 
 /**
  * Constructs the instance-node base of a node for a placed instance.
  *
- * Runs the sort-node constructor cSortObjNode_cSortObjNode1, stores the record in Instance, installs cInstanceNode_vtbl
- * and makes this node the record's active node (cInstanceNode_setActiveNode). Unless the record flags have bit 0x100 or
- * the type is ATYPE_DEAD, ATYPE_HIDE or ATYPE_DEADFADE, it also passes the record to cObjectInterface_addToFocusBox.
+ * Runs the sort-node constructor cSortObjNode::cSortObjNode, stores the record in Instance, installs cInstanceNode_vtbl
+ * and makes this node the record's active node (cInstanceNode::setActiveNode). Unless the record flags have bit 0x100
+ * or the type is ATYPE_DEAD, ATYPE_HIDE or ATYPE_DEADFADE, it also passes the record to cObjectInterface_addToFocusBox.
  *
  * @param bucket  update bucket
  * @param type  node type (tObjNodeType)
@@ -56,7 +56,7 @@ cInstanceNode::cInstanceNode(int bucket, tObjNodeType type, tInstanceRecord* nod
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_cInstanceNode);
+INCLUDE_ASM("object/instancenode", __13cInstanceNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Rebuilds an instance node from a replay frame: the cSortObjNode part, its vtable and its instance record.
@@ -75,7 +75,7 @@ cInstanceNode::cInstanceNode(int bucket, cBxReplayFrame* stream) : cSortObjNode(
 //100%
 INCLUDE_ASM("object/instancenode", _$_13cInstanceNode);
 #ifdef SKIP_ASM
-extern "C" void cInstanceNode_clearActiveNode(cInstanceNode* self, tInstanceRecord* inst);
+extern "C" void clearActiveNode__13cInstanceNodeP15tInstanceRecord(cInstanceNode* self, tInstanceRecord* inst);
 
 /**
  * Destroys an instance node: detaches it from its instance record and resets the record's flags; the cSortObjNode part
@@ -98,7 +98,7 @@ cInstanceNode::~cInstanceNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_setActiveNode);
+INCLUDE_ASM("object/instancenode", setActiveNode__13cInstanceNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Makes this node the active node of an instance record (m_pActiveNode, record +0xC).
@@ -112,7 +112,7 @@ void cInstanceNode::setActiveNode(tInstanceRecord* inst)
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_clearActiveNode);
+INCLUDE_ASM("object/instancenode", clearActiveNode__13cInstanceNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Clears an instance record's active node if it is this node.
@@ -132,7 +132,7 @@ void cInstanceNode::clearActiveNode(tInstanceRecord* inst)
 extern "C" void* cObjectInterface_runExpireScript(tInstanceRecord* inst);
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_runInitScript);
+INCLUDE_ASM("object/instancenode", runInitScript__13cInstanceNode);
 #ifdef SKIP_ASM
 extern "C" void cObjectInterface_runInitScript(tInstanceRecord* inst);
 
@@ -147,7 +147,7 @@ void cInstanceNode::runInitScript()
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_runExpireScript__FPv);
+INCLUDE_ASM("object/instancenode", runExpireScript__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Runs the expire world script (type 4) of the node's instance through cObjectInterface_runExpireScript.
@@ -163,7 +163,7 @@ void* cInstanceNode::runExpireScript()
 extern "C" void* cObjectInterface_runOnLoseFocusScript(tInstanceRecord* inst);
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_runOnLoseFocusScript__FPv);
+INCLUDE_ASM("object/instancenode", runOnLoseFocusScript__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Runs the lose-focus script of the node's instance through cObjectInterface_runOnLoseFocusScript().
@@ -179,13 +179,13 @@ void* cInstanceNode::runOnLoseFocusScript()
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_expire);
+INCLUDE_ASM("object/instancenode", expire__13cInstanceNodeb);
 #ifdef SKIP_ASM
 /**
  * Expires an instance node: unless an expire script takes over, resets the record's flags and deletes the
  * node.
  *
- * With @p runscript set, cInstanceNode_runExpireScript (On Tour runExpireScript) looks for the instance's expire script; when
+ * With @p runscript set, cInstanceNode::runExpireScript (On Tour runExpireScript) looks for the instance's expire script; when
  * one runs, the node is left alone. Otherwise the record's flags (+0x8) are reset as in the destructor and
  * the node deletes itself through its virtual destructor (slot 1, flags 3).
  *
@@ -208,12 +208,12 @@ void cInstanceNode::expire(bool runscript)
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_loseFocus);
+INCLUDE_ASM("object/instancenode", loseFocus__13cInstanceNode);
 #ifdef SKIP_ASM
 /**
  * Drops an instance node that has lost focus: resets the record's flags and deletes the node.
  *
- * Like cInstanceNode_expire() without the script check, except that bits 8-9 of the record's flags (+0x8) are
+ * Like cInstanceNode::expire() without the script check, except that bits 8-9 of the record's flags (+0x8) are
  * cleared too (mask 0xFFFF0000) before the upper half is ORed into the lower half and bit 1 is set.
  */
 void cInstanceNode::loseFocus()
@@ -249,27 +249,27 @@ void cInstanceNode::runCollideScript(int collideInfo, int intersectInfo, int pBe
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_makeThisDead);
+INCLUDE_ASM("object/instancenode", makeThisDead__13cInstanceNode);
 #ifdef SKIP_ASM
-extern "C" void* cDeadNode_cDeadNode(cDeadNode* mem, tInstanceRecord* inst);
+extern "C" void* __9cDeadNodeP15tInstanceRecord(cDeadNode* mem, tInstanceRecord* inst);
 
 /**
  * Replaces an instance node by a dead node: deletes this node and creates a cDeadNode for the same record.
  *
  * The node deletes itself through its virtual destructor (slot 1, flags 3), then a 0x1C-byte block
- * ("DeadNode") is constructed as a cDeadNode for the saved instance record by cDeadNode_cDeadNode. The record's
+ * ("DeadNode") is constructed as a cDeadNode for the saved instance record by cDeadNode::cDeadNode. The record's
  * flags are not touched.
  */
 void cInstanceNode::makeThisDead()
 {
     tInstanceRecord* instance = Instance;
     delete this;
-    cDeadNode_cDeadNode((cDeadNode*)cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), instance);
+    __9cDeadNodeP15tInstanceRecord((cDeadNode*)cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), instance);
 }
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_writeToReplayFrame);
+INCLUDE_ASM("object/instancenode", writeToReplayFrame__13cInstanceNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes an instance node to a replay frame: the cSortObjNode data, then the node through the stream's slot 6.
@@ -457,7 +457,7 @@ extern "C" void cInstanceNode_buildMeshMat(tInstanceRecord* self, int mesh, sInM
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_makeAnimMats);
+INCLUDE_ASM("object/instancenode", makeAnimMats__13cInstanceNodePC8t4MatrixP8t4Matrix);
 #ifdef SKIP_ASM
 static inline void buildBone_0288(t4Matrix* d, const t4Matrix* parent, const t4Matrix* m, const t4Vector& scale)
 {
@@ -517,7 +517,7 @@ void cInstanceNode::makeAnimMats(const t4Matrix*parent, t4Matrix*out)
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceNode_getBoundBoxInfo);
+INCLUDE_ASM("object/instancenode", getBoundBoxInfo__C13cInstanceNodeR9tBoundBoxRf);
 #ifdef SKIP_ASM
 /**
  * Reports the instance's bound box and the radius around the instance's position that holds all of it.
@@ -589,14 +589,14 @@ extern "C" bool hasAnimationChannels(tInstanceRecord* self)
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cDeadNode_cDeadNode);
+INCLUDE_ASM("object/instancenode", __9cDeadNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Constructs a dead node: the placeholder that keeps an expired or collected instance out of the world.
  *
- * Runs the cInstanceNode constructor (cInstanceNode_cInstanceNode1) for bucket 8 with node type 6 and the record, stores
+ * Runs the cInstanceNode constructor (cInstanceNode::cInstanceNode) for bucket 8 with node type 6 and the record, stores
  * cDeadNode_vtbl, then edits the record's flags (+0x8): clears bits 5-6, clears bit 1 and sets bit 2. Allocated as
- * 0x1C bytes ("DeadNode") by cInstanceNode_makeThisDead, the debounce node and the world scripts.
+ * 0x1C bytes ("DeadNode") by cInstanceNode::makeThisDead, the debounce node and the world scripts.
  *
  * @param pInst  the instance record (On Tour pInst)
  */
@@ -610,7 +610,7 @@ cDeadNode::cDeadNode(tInstanceRecord* pInst) : cInstanceNode(8, ATYPE_DEAD, pIns
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cDeadFadeNode_cDeadFadeNode);
+INCLUDE_ASM("object/instancenode", __13cDeadFadeNodeiP15tInstanceRecordP17tMakeDeadFadeDataP13cInstanceNode);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -790,12 +790,12 @@ cDeadFadeNode::cDeadFadeNode(int bucket, tInstanceRecord* obj, tMakeDeadFadeData
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cDeadFadeNode_cDeadFadeNode1);
+INCLUDE_ASM("object/instancenode", __13cDeadFadeNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Reconstructs a dead-fade node from a replay frame.
  *
- * Runs the replay cInstanceNode constructor (cInstanceNode_cInstanceNode), installs cDeadFadeNode_vtbl, sets the word
+ * Runs the replay cInstanceNode constructor (cInstanceNode::cInstanceNode), installs cDeadFadeNode_vtbl, sets the word
  * at +0x1C to -1 and clears the word at +0x38. The replay loader calls it for node type 22 on a cMemMan_alloc(0x3C,
  * "DeadFade") block and deletes the node again at once.
  *
@@ -826,7 +826,7 @@ cDeadFadeNode::~cDeadFadeNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cDeadFadeNode_update);
+INCLUDE_ASM("object/instancenode", update__13cDeadFadeNode);
 #ifdef SKIP_ASM
 /**
  * Advances a dead-fade node by one frame: sinks it further and fades it out.
@@ -849,7 +849,7 @@ void cDeadFadeNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cDeadFadeNode_loseFocus);
+INCLUDE_ASM("object/instancenode", loseFocus__13cDeadFadeNode);
 #ifdef SKIP_ASM
 /**
  * Applies the dead fade node's stored instance event (+0x1C) to its instance record (+0x18) when it loses
@@ -866,7 +866,7 @@ void cDeadFadeNode::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cDeadFadeNode_render);
+INCLUDE_ASM("object/instancenode", render__13cDeadFadeNode);
 #ifdef SKIP_ASM
 
 struct sDfSlot_350CB8 {
@@ -994,7 +994,7 @@ void cDeadFadeNode::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cDeadFadeNode_writeToReplayFrame__FPv);
+INCLUDE_ASM("object/instancenode", writeToReplayFrame__13cDeadFadeNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the dead-fade node's replay data using the base cInstanceNode::writeToReplayFrame().
@@ -1008,12 +1008,12 @@ void cDeadFadeNode::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cHideNode_cHideNode);
+INCLUDE_ASM("object/instancenode", __9cHideNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Constructs a hide node for an instance record (node type 16, bucket 1).
  *
- * Runs the cInstanceNode constructor cInstanceNode_cInstanceNode1 with bucket 1, type 0x10 and the instance record, installs the
+ * Runs the cInstanceNode constructor cInstanceNode::cInstanceNode with bucket 1, type 0x10 and the instance record, installs the
  * vtable cHideNode_vtbl, then in the record's flags (+0x8) clears bits 5 and 6 (0x60) and bit 1 and sets bit 2. The world
  * script code (src/seg/seg_1FBE38.cpp) calls it on a cMemMan_alloc(0x1C) block.
  *
@@ -1029,12 +1029,12 @@ cHideNode::cHideNode(tInstanceRecord* instRecord) : cInstanceNode(1, ATYPE_HIDE,
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cHideNode_cHideNode1);
+INCLUDE_ASM("object/instancenode", __9cHideNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Reconstructs a hide node from a replay frame.
  *
- * Runs the replay cInstanceNode constructor (cInstanceNode_cInstanceNode) and installs the hide node vtable cHideNode_vtbl.
+ * Runs the replay cInstanceNode constructor (cInstanceNode::cInstanceNode) and installs the hide node vtable cHideNode_vtbl.
  * The replay loader calls it for node type 16 on a cMemMan_alloc(0x1C, "Hide") block.
  *
  * @param bucket  update bucket
@@ -1046,7 +1046,7 @@ cHideNode::cHideNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket,
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cHideNode_writeToReplayFrame__FPv);
+INCLUDE_ASM("object/instancenode", writeToReplayFrame__9cHideNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the node to a replay frame by forwarding to cInstanceNode::writeToReplayFrame.
@@ -1062,12 +1062,12 @@ void cHideNode::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cRestoreNode_cRestoreNode);
+INCLUDE_ASM("object/instancenode", __12cRestoreNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Constructs a restore node for an instance record (node type 19, bucket 1).
  *
- * Runs the cInstanceNode constructor cInstanceNode_cInstanceNode1 with bucket 1, type 19 and the instance record, installs the vtable
+ * Runs the cInstanceNode constructor cInstanceNode::cInstanceNode with bucket 1, type 19 and the instance record, installs the vtable
  * cRestoreNode_vtbl, then in the record's flags (+0x8) clears bits 5 and 6 (0x60) and bit 1 and sets bit 2. World script code
  * and the debounce node code call it on a cMemMan_alloc(0x1C, "RestoreNode") block.
  *
@@ -1083,12 +1083,12 @@ cRestoreNode::cRestoreNode(tInstanceRecord* instRecord) : cInstanceNode(1, ATYPE
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cRestoreNode_cRestoreNode1);
+INCLUDE_ASM("object/instancenode", __12cRestoreNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Reconstructs a restore node from a replay frame.
  *
- * Runs the replay cInstanceNode constructor (cInstanceNode_cInstanceNode) and installs the restore node vtable
+ * Runs the replay cInstanceNode constructor (cInstanceNode::cInstanceNode) and installs the restore node vtable
  * cRestoreNode_vtbl. The replay loader calls it for node type 19 on a cMemMan_alloc(0x1C, "Restore") block.
  *
  * @param bucket  update bucket
@@ -1100,7 +1100,7 @@ cRestoreNode::cRestoreNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(b
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cRestoreNode_writeToReplayFrame__FPv);
+INCLUDE_ASM("object/instancenode", writeToReplayFrame__12cRestoreNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the node to a replay frame by forwarding to cInstanceNode::writeToReplayFrame.
@@ -1241,7 +1241,7 @@ extern "C" sWSNode* cInstanceMan_allocInstance(cInstanceMan* self, unsigned int 
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceMan_freeInstance__FPvT0);
+INCLUDE_ASM("object/instancenode", freeInstance__12cInstanceManP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Puts an instance record back on the instance manager's free list (+0x8): the record's first word links to the old
@@ -1260,7 +1260,7 @@ int cInstanceMan::freeInstance(tInstanceRecord* node)
 #endif
 
 //100%
-INCLUDE_ASM("object/instancenode", cInstanceMan_copyInstance__FPvP15sInstanceStructT0);
+INCLUDE_ASM("object/instancenode", copyInstance__12cInstanceManP15tInstanceRecordT1);
 #ifdef SKIP_ASM
 /**
  * Copies one instance record over another, keeping the destination's own id (m_RID) and setting its flag

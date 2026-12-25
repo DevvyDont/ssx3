@@ -6,9 +6,9 @@
 // On Tour 0xA8 (its tTexFlipMaterialBlockRecord is smaller; the members before it keep On Tour's offsets).
 // EA's source: d:/ssx/code/source/object/texflipmodifier.cpp (preview assert).
 // Methods (src/object/texflipmodifier.cpp): ctor cTexFlipModifier::cTexFlipModifier (tAddTexFlipData, instance),
-// replay ctor cTexFlipModifier_cTexFlipModifier1,
-// setup cTexFlipModifier_setupTexFlip (counts materials, fills MaterialBlock), update cTexFlipModifier_update, signal cTexFlipModifier_signal,
-// writeToReplayFrame cTexFlipModifier_writeToReplayFrame.
+// replay ctor cTexFlipModifier::cTexFlipModifier,
+// setup cTexFlipModifier::setupTexFlip (counts materials, fills MaterialBlock), update cTexFlipModifier::update, signal cTexFlipModifier::signal,
+// writeToReplayFrame cTexFlipModifier::writeToReplayFrame.
 
 #include "layout.h"
 #include "wscript/wscriptnull.h"
@@ -47,8 +47,8 @@ CHECK_SIZE(tAddTexFlipData, 0x18);
 
 // The modifier's private material block (On Tour struct tTexFlipMaterialBlockRecord : tMaterialBlockRecord, 0x84
 // there; retail 0xC4 because its tMaterialRecord is 0x14). The base's count written out inline. [O]; [U]
-// cTexFlipModifier_setupTexFlip (view sRailSelF218) MEM_fills it, copies the model's material records into
-// MaterialRecords, points Materials[i] at them and stores the count; cMoveNode_getMaterialBlock returns it (+0x24) in
+// cTexFlipModifier::setupTexFlip (view sRailSelF218) MEM_fills it, copies the model's material records into
+// MaterialRecords, points Materials[i] at them and stores the count; cMoveNode::getMaterialBlock returns it (+0x24) in
 // place of the model's tMaterialBlockRecord, which it extends.
 struct tTexFlipMaterialBlockRecord {
     int m_iNumMaterials;            // 0x00 [O] tMaterialBlockRecord::m_iNumMaterials; [U] setupTexFlip
@@ -78,26 +78,25 @@ struct cTexFlipModifier {
     int NumMaterials;               // 0x1C [O]; [R] ctor zeroes it; [U] setup
     int NumTexFlipMaterials;        // 0x20 [O]; [R] ctor zeroes it; [U] setup, update
     tTexFlipMaterialBlockRecord MaterialBlock; // 0x24 [O] (On Tour 0x84; retail 0xC4); [U] setup MEM_fills and
-                                    //      fills it; passed to cTexFlipModifier_setTexIndex
+                                    //      fills it; passed to cTexFlipModifier::setTexIndex
 
-    // Type: how the flip advances (names ours). [U] cTexFlipModifier_update steps a kTexFlip_Sequence one texture per
+    // Type: how the flip advances (names ours). [U] cTexFlipModifier::update steps a kTexFlip_Sequence one texture per
     // Speed tick (backward with Dir set); a random flicker alternates kTexFlip_RandomSlow (a random 0.25..1.0 of
     // BaseSpeed) and kTexFlip_RandomFast (10 steps a second), switching on every step.
     enum eTexFlipType { kTexFlip_Sequence = 0, kTexFlip_RandomSlow = 1, kTexFlip_RandomFast = 2 };
-    // signal's ids (names ours). [U] cTexFlipModifier_signal: 300 sets Speed, 301 picks a texture, 302 steps to the
+    // signal's ids (names ours). [U] cTexFlipModifier::signal: 300 sets Speed, 301 picks a texture, 302 steps to the
     // next one.
     enum eTexFlipSignal {
         kTexFlipSignal_Speed = 300, kTexFlipSignal_SetTexture = 301, kTexFlipSignal_NextTexture = 302
     };
 
-    // Methods bound to their retail symbols by asm labels.
-    cTexFlipModifier(cBxReplayFrame* obj) __asm__("cTexFlipModifier_cTexFlipModifier1");
-    void setupTexFlip() __asm__("cTexFlipModifier_setupTexFlip");
-    void setTexIndex(int i) __asm__("cTexFlipModifier_setTexIndex");
-    void setupMaterialRecords() __asm__("cTexFlipModifier_setupMaterialRecords");
-    void signal(int id, float value) __asm__("cTexFlipModifier_signal");
-    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cTexFlipModifier_writeToReplayFrame");
-    void update() __asm__("cTexFlipModifier_update");
+    cTexFlipModifier(cBxReplayFrame* obj);
+    void setupTexFlip();
+    void setTexIndex(int i);
+    void setupMaterialRecords();
+    void signal(int id, float value);
+    void writeToReplayFrame(cBxReplayFrame* stream);
+    void update();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cTexFlipModifier(void* def, tInstanceRecord* owner);

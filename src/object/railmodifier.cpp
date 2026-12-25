@@ -65,7 +65,7 @@ extern "C" void nash_Nash_findkey(void* out, const void* box);
 #endif
 
 //100%
-INCLUDE_ASM("object/railmodifier", cRailLink_add);
+INCLUDE_ASM("object/railmodifier", add__9cRailLinkP9cRailLink);
 #ifdef SKIP_ASM
 /**
  * Links a rail link into the list right after this one.
@@ -88,7 +88,7 @@ void cRailLink::add(cRailLink* node)
 #endif
 
 //100%
-INCLUDE_ASM("object/railmodifier", cRailLink_append);
+INCLUDE_ASM("object/railmodifier", append__9cRailLinkP9cRailLink);
 #ifdef SKIP_ASM
 /**
  * Appends a rail link to the end of the chain this link belongs to.
@@ -110,13 +110,13 @@ void cRailLink::append(cRailLink* other)
 #endif
 
 //100%
-INCLUDE_ASM("object/railmodifier", cRailLink_unlink);
+INCLUDE_ASM("object/railmodifier", unlink__9cRailLink);
 #ifdef SKIP_ASM
 /**
  * Removes this link from its rail list.
  *
  * Points the next link's Prev at this link's Prev and the previous link's Next at this link's Next (each only when
- * present), then clears both of this link's pointers. The twin of cEffectLink_unlink for effect links.
+ * present), then clears both of this link's pointers. The twin of cEffectLink::unlink for effect links.
  */
 void cRailLink::unlink()
 {
@@ -134,7 +134,7 @@ void cRailLink::unlink()
 //100%
 INCLUDE_ASM("object/railmodifier", cRailModifier_cRailModifier);
 #ifdef SKIP_ASM
-extern "C" void cRailModifier_updateBoundBox(cRailModifier* self);
+extern "C" void updateBoundBox__13cRailModifier(cRailModifier* self);
 
 struct sSmCell_B708 {
     int level;
@@ -213,8 +213,8 @@ static inline void setBox_B708(char* self, tBoundBox b)
  * the spline's segments.
  *
  * Takes SplineId and Mesh from @p desc. When the instance's node has no bound box (slot 44, hasBoundBox),
- * BoundBox is the record's box (+0x60 to +0x74) grown by 100. cRailModifier_buildXform() makes the transform
- * and space node, cRailModifier_updateBoundBox() refreshes the box and Node is inserted into octree list 2,
+ * BoundBox is the record's box (+0x60 to +0x74) grown by 100. cRailModifier::buildXform() makes the transform
+ * and space node, cRailModifier::updateBoundBox() refreshes the box and Node is inserted into octree list 2,
  * from which every segment of the spline is then removed.
  *
  * @param desc   the rail data (On Tour const tAddRailData&: SplineId +0x4, Mesh +0x8)
@@ -340,7 +340,7 @@ extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* 
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("object/railmodifier", cRailModifier_cRailModifier1);
+INCLUDE_ASM("object/railmodifier", cRailModifier1__13cRailModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 struct sSmBox_BA88 {
     t4Vector min;
@@ -415,7 +415,7 @@ static inline void insert_BA88(char* w, void* item, const sSmBox_BA88* box)
  * spline's segments.
  *
  * Reads the 0x30-byte state (BoundBox, SplineId, Mesh at +0x10) and the instance (readReplayInstance),
- * rebuilds the transform and space node with cRailModifier_buildXform(), inserts Node under the stored
+ * rebuilds the transform and space node with cRailModifier::buildXform(), inserts Node under the stored
  * BoundBox (octree list 2) and removes the spline's segments from that list. The box is not recomputed.
  *
  * @param src  replay frame to read from (On Tour cBxReplayFrame*)
@@ -569,7 +569,7 @@ static inline void insert_BD70(char* w, void* item, const sSmBox_BD70* box)
  *
  * Removes Node from Nash with the rail's bound box (+0x10) and frees it, then inserts every segment of the rail's
  * spline (the reference at +0x30) back into Nash with its own segment box (w = 1.0). Restores the cRailLink_vtbl
- * base, unlinks the rail from its list (cRailLink_unlink, On Tour cRailLink::unlink) and frees the object when bit 0
+ * base, unlinks the rail from its list (cRailLink::unlink, On Tour cRailLink::unlink) and frees the object when bit 0
  * of @p flags is set.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
@@ -632,7 +632,7 @@ cRailModifier::~cRailModifier()
 #endif
 
 //100%
-INCLUDE_ASM("object/railmodifier", cRailModifier_updateBoundBox);
+INCLUDE_ASM("object/railmodifier", updateBoundBox__13cRailModifier);
 #ifdef SKIP_ASM
 /**
  * Refreshes a rail modifier's bound box from its instance node's box, grown by 100 on each side.
@@ -660,7 +660,7 @@ void cRailModifier::updateBoundBox()
 #endif
 
 //100%
-INCLUDE_ASM("object/railmodifier", cRailModifier_buildXform);
+INCLUDE_ASM("object/railmodifier", buildXform__13cRailModifier);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -792,7 +792,7 @@ void cRailModifier::buildXform()
 #endif
 
 //100%
-INCLUDE_ASM("object/railmodifier", cRailModifier_update);
+INCLUDE_ASM("object/railmodifier", update__13cRailModifier);
 #ifdef SKIP_ASM
 extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox* box, tBoundBox* old);
 
@@ -800,7 +800,7 @@ extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox*
  * Recomputes the rail's world bound box and moves its rail-space node in the Nash octree from the old box to the
  * new one.
  *
- * Calls cRailModifier_updateBoundBox, then nash_Nash_movenode(Nash, 2 (the rail space), Node, new box, old box).
+ * Calls cRailModifier::updateBoundBox, then nash_Nash_movenode(Nash, 2 (the rail space), Node, new box, old box).
  */
 void cRailModifier::update()
 {
@@ -812,7 +812,7 @@ void cRailModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/railmodifier", cRailModifier_writeToReplayFrame);
+INCLUDE_ASM("object/railmodifier", writeToReplayFrame__13cRailModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the rail modifier to a replay frame: the 0x30-byte cRailModifierState (+0x10: BoundBox, SplineId, Mesh)
@@ -828,7 +828,7 @@ void cRailModifier::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/railmodifier", cRailModifier_getInvMat);
+INCLUDE_ASM("object/railmodifier", getInvMat__13cRailModifierR8t4Matrix);
 #ifdef SKIP_ASM
 extern "C" void cInstanceNode_buildMeshMat(void* model, int bone, t4Matrix* out);
 
@@ -1046,7 +1046,7 @@ static inline void resetHit_C698(tIntersectInfo* h)
  * Finds the point of the rail's spline nearest to a position and records it as a hit when it beats the best so far.
  *
  * Skipped when the spline (SplineId, looked up in the world) shares no bit with @p mask. Each segment's cubic is
- * taken into world space with cRailModifier_getInvMat, sampled at t = 0, 0.25 .. 1 (distance to the nearest point on
+ * taken into world space with cRailModifier::getInvMat, sampled at t = 0, 0.25 .. 1 (distance to the nearest point on
  * each chord), and the bracket round the best sample (D_0048E7D8 / D_0048E7F0) is narrowed by up to 24 golden-section
  * steps (until it is within 0.0005). When nothing was found yet or the distance is below
  * @p bestDist, sets @p found and @p bestDist and fills @p out: position, tangent direction (normalised), spline id,
@@ -1162,7 +1162,7 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
 #endif
 
 //100%
-INCLUDE_ASM("object/railmodifier", cRailModifier_render__FPv);
+INCLUDE_ASM("object/railmodifier", render__13cRailModifier);
 #ifdef SKIP_ASM
 /**
  * The rail modifier's render virtual (cRailModifier_vtbl slot 3): an empty stub; rails draw nothing themselves.

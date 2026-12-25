@@ -34,7 +34,7 @@ INCLUDE_ASM("object/boostmodifier", cBoostModifier_cBoostModifier);
  * and from @p def (On Tour tAddBoostData) takes Type (+0x4, read as a short), BoostTime (+0x8 seconds times the
  * frame rate at cAppMan_TheAppMan +0x10, in frames), Boost (BoostX/Y/Z at +0x14, w = 0, not normalised), MaxSpeed
  * (+0x10 times 100) and Drag (+0xC). Time starts at BoostTime for type 1, else 0. Unlike the boost node
- * (cBoostNode_cBoostNode1), which converts MaxSpeed from km/h, it scales by 100.
+ * (cBoostNode::cBoostNode), which converts MaxSpeed from km/h, it scales by 100.
  *
  * Called by cMoveNode_addBoost.
  *
@@ -61,14 +61,14 @@ cBoostModifier::cBoostModifier(tAddBoostData* def, tInstanceRecord* instRecord)
 #endif
 
 //100%
-INCLUDE_ASM("object/boostmodifier", cBoostModifier_cBoostModifier1);
+INCLUDE_ASM("object/boostmodifier", __14cBoostModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a boost modifier from a replay frame.
  *
  * Sets Active (the inline cPhysicsModifier ctor), g++ stores cBoostModifier_vtbl; reads the 0x30-byte boost state
  * (Boost .. Type) with the frame's read virtual (slot 2) and Instance with readReplayInstance (slot 3). Called by
- * tModifierBlock_readFromReplayFrame.
+ * tModifierBlock::readFromReplayFrame.
  *
  * @param stream  the replay frame to read from (On Tour cBxReplayFrame* data)
  */
@@ -80,14 +80,14 @@ cBoostModifier::cBoostModifier(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/boostmodifier", cBoostModifier_update);
+INCLUDE_ASM("object/boostmodifier", update__14cBoostModifier);
 #ifdef SKIP_ASM
 /**
  * Applies the boost modifier to every being touching it and updates its active flag (+0x0).
  *
  * The flag starts as type == 0; the timer (+0x2C) counts down and keeps it set while running. For type 1, or
  * once the timer is out, each being whose slot 3 test accepts the instance at +0x40 sets the flag and is
- * slowed (slot 8, cBoostModifier_applyDrag) when the factor (+0x24) is negative, else pushed (slot 7, cBoostModifier_applyBoost).
+ * slowed (slot 8, cBoostModifier::applyDrag) when the factor (+0x24) is negative, else pushed (slot 7, cBoostModifier::applyBoost).
  * boostStart (slot 9) and boostEnd (slot 10) bracket the loop.
  */
 void cBoostModifier::update()
@@ -123,7 +123,7 @@ void cBoostModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/boostmodifier", cBoostModifier_applyDrag);
+INCLUDE_ASM("object/boostmodifier", applyDrag__14cBoostModifierP6cBeing);
 #ifdef SKIP_ASM
 /**
  * Applies the boost zone's drag to a rider: an impulse of velocity * (Drag + 1) * the frame time.
@@ -141,7 +141,7 @@ void cBoostModifier::applyDrag(cBeing*obj)
 #endif
 
 //100%
-INCLUDE_ASM("object/boostmodifier", cBoostModifier_applyBoost);
+INCLUDE_ASM("object/boostmodifier", applyBoost__14cBoostModifierP6cBeing);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -181,7 +181,7 @@ void cBoostModifier::applyBoost(cBeing* pBeing)
 #endif
 
 //100%
-INCLUDE_ASM("object/boostmodifier", cBoostModifier_signal);
+INCLUDE_ASM("object/boostmodifier", signal__14cBoostModifierif);
 #ifdef SKIP_ASM
 /**
  * Handles a signal sent to the boost modifier: kBoostModSignal_Restart (600) restarts its timer.
@@ -199,13 +199,13 @@ void cBoostModifier::signal(int msg, float)
 #endif
 
 //100%
-INCLUDE_ASM("object/boostmodifier", cBoostModifier_writeToReplayFrame);
+INCLUDE_ASM("object/boostmodifier", writeToReplayFrame__14cBoostModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the boost modifier to a replay frame: the physics-modifier part, the 0x30-byte boost state and the
  * instance.
  *
- * After cPhysicsModifier_writeToReplayFrame it writes Boost .. Type (+0x10, 0x30 bytes) with the frame's write
+ * After cPhysicsModifier::writeToReplayFrame it writes Boost .. Type (+0x10, 0x30 bytes) with the frame's write
  * virtual (slot 1) and the Instance pointer with slot 5.
  *
  * @param stream  the replay frame to write to (On Tour cBxReplayFrame* data)

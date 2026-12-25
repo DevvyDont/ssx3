@@ -15,10 +15,10 @@
 // Bases: cFlexRailNode (0x00-0x60, object/flexrailnode.h: cInstanceNode 0x00-0x1C + cFlexRailNodeState at 0x20 + Mats,
 // Node, Tube; a real base), then cSpringRailNodeState (On Tour 0xC) at 0x60. Its
 // vptr is cInstanceNode's at 0xC.
-// Constructors: cSpringRailNode_cSpringRailNode (record, tMakeSpringRailData*: cFlexRailNode_cFlexRailNode(type 21),
+// Constructors: cSpringRailNode::cSpringRailNode (record, tMakeSpringRailData*: cFlexRailNode::cFlexRailNode(type 21),
 // vtable, the state from data +0x48/+0x4C/+0x50, Nodes = new [NumNodes] ("SpringRailNodes", 0x60 each) with InstId/Mesh
 // from the data's 8 instance ids (+0x4) and meshes (+0x24), getPosition per node, updateMats, updateBoundBox,
-// addSpaceHash) and cSpringRailNode_cSpringRailNode1 (bucket, cBxReplayFrame*: cFlexRailNode_cFlexRailNode1, 0xC bytes
+// addSpaceHash) and cSpringRailNode::cSpringRailNode (bucket, cBxReplayFrame*: cFlexRailNode::cFlexRailNode, 0xC bytes
 // of state at +0x60, NumNodes * 0x60 bytes of Nodes). Destructor cSpringRailNode__cSpringRailNode (remSpaceHash, frees
 // Nodes). Vtable cSpringRailNode_vtbl (50 slots: 1 dtor, 12 writeToReplayFrame, 42 updateIntersectInfo, 43 applyForce,
 // 47 updateNodes, 48 updateMats, 49 getMesh, 50 updateBoundBox; 2 update, 4 render, 46 isFlexRail are cFlexRailNode's,
@@ -47,7 +47,7 @@ struct cSimpleTube;
 struct tSpringRailNode;
 
 // One node of a spring rail (On Tour struct tSpringRailNode, 0x60). [R] the ctors allocate NumNodes x 0x60 with the
-// element ctor setting InstId = -1 (view sFlexRailElem_349DB0: link at 0x50); [U] cSpringRailNode_getPosition reads
+// element ctor setting InstId = -1 (view sFlexRailElem_349DB0: link at 0x50); [U] cSpringRailNode::getPosition reads
 // P / InstId / Mesh (view sFrNodeA028), applyForce / updateIntersectInfo read P / V / O / W / T (views sFrElem_A568,
 // sFrE_A838).
 struct tSpringRailNode {
@@ -71,7 +71,7 @@ CHECK_OFFSET(tSpringRailNode, Mesh, 0x54);
 CHECK_SIZE(tSpringRailNode, 0x60);
 
 // World-script data that makes a spring rail (On Tour tMakeSpringRailData, 0x58; same layout). [O] On Tour's
-// cSpringRailNode(tInstanceRecord* pInst, const tMakeSpringRailData* data); [U] cSpringRailNode_cSpringRailNode
+// cSpringRailNode(tInstanceRecord* pInst, const tMakeSpringRailData* data); [U] cSpringRailNode::cSpringRailNode
 // (src/object/flexrailnode.cpp) reads the 8 instance ids and the 8 meshes and stores ASpring / ADamp / TorqueScale into
 // the members of the same names; the cFlexRailNode base ctor (src/object/flexbridgenode.cpp, view sFlexDef_347D90)
 // counts the ids that are not -1 and stores Flags as RailFlags.
@@ -94,7 +94,7 @@ struct tMakeSpringRailData {
     int Mesh6;                      // 0x38 [O]
     int Mesh7;                      // 0x3C [O]
     int Mesh8;                      // 0x40 [O]
-    int Flags;                      // 0x44 [O]; [U] cFlexRailNode_cFlexRailNode: RailFlags = Flags
+    int Flags;                      // 0x44 [O]; [U] cFlexRailNode::cFlexRailNode: RailFlags = Flags
     float ASpring;                  // 0x48 [O]; [U] -> ASpring
     float ADamp;                    // 0x4C [O]; [U] -> ADamp
     float TorqueScale;              // 0x50 [O]; [U] -> TorqueScale
@@ -132,7 +132,7 @@ struct cSpringRailNode : public cFlexRailNode {
     // cFlexRailNode (object/flexrailnode.h, 0x60): the vptr at 0x0C:
     //   [R] cSpringRailNode_vtbl in both ctors and the dtor (after cFlexRailNode's own); [P]
     // cSpringRailNode's notes on cInstanceNode's fields:
-    //   ObjNodeType: [R] node type 21 (passed to cFlexRailNode_cFlexRailNode)
+    //   ObjNodeType: [R] node type 21 (passed to cFlexRailNode::cFlexRailNode)
     // cSpringRailNode's notes on cFlexRailNode's fields:
     //   NumNodes: [U] the ctors size Nodes by it, every update/getMesh/updateBoundBox loop (lw 0x20)
     //   BoundBox: [U] updateBoundBox recomputes it from the node positions (lwc1/swc1 0x30-0x38,
@@ -152,17 +152,17 @@ struct cSpringRailNode : public cFlexRailNode {
     char unk_074[0xC];              // 0x074 tail padding to the 16-byte-aligned size 0x80 (never accessed)
 
     // Methods bound to their retail symbols by asm labels.
-    cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailData* desc) __asm__("cSpringRailNode_cSpringRailNode");
-    cSpringRailNode(int bucket, cBxReplayFrame* stream) __asm__("cSpringRailNode_cSpringRailNode1");
-    void getPosition(tSpringRailNode& node) const __asm__("cSpringRailNode_getPosition");
+    cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailData* desc);
+    cSpringRailNode(int bucket, cBxReplayFrame* stream) __asm__("__15cSpringRailNodeiP14cBxReplayFrame");
+    void getPosition(tSpringRailNode& node) const;
     virtual ~cSpringRailNode();   // g++'s own symbol _$_15cSpringRailNode (the retail label renamed)
-    virtual void updateBoundBox() __asm__("cSpringRailNode_updateBoundBox");
-    virtual void updateMats() __asm__("cSpringRailNode_updateMats");
-    virtual void updateNodes() __asm__("cSpringRailNode_updateNodes");
-    virtual int getMesh(int segIndex) __asm__("cSpringRailNode_getMesh");
-    virtual void applyForce(const tIntersectInfo& node, const t4Vector& dir) __asm__("cSpringRailNode_applyForce");
-    virtual void updateIntersectInfo(tIntersectInfo& node) __asm__("cSpringRailNode_updateIntersectInfo");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cSpringRailNode_writeToReplayFrame");
+    virtual void updateBoundBox();
+    virtual void updateMats();
+    virtual void updateNodes();
+    virtual int getMesh(int segIndex);
+    virtual void applyForce(const tIntersectInfo& node, const t4Vector& dir);
+    virtual void updateIntersectInfo(tIntersectInfo& node);
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
 };
 
 CHECK_OFFSET(cSpringRailNode, ASpring, 0x060);

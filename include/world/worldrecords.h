@@ -37,12 +37,12 @@ struct t4Vector;                    // bx/math3d.h
 struct tMeshHeirarchyRecord {
     enum { kNoParent = -1 };        // a root mesh's m_iParentID (name ours; [U] the conveyor's parent walk ends on it,
                                     //      and the crowd and anim-node bone builders use the root matrix for it)
-    int m_iParentID;                // 0x0 [O]; [U] cConveyorNode_updateIntersectInfo walks the parents to kNoParent
+    int m_iParentID;                // 0x0 [O]; [U] cConveyorNode::updateIntersectInfo walks the parents to kNoParent
                                     //      (view sBone3130 parent)
     struct tMeshRecord* m_Mesh;     // 0x4 [O] tMeshID; [U] resolveModelHeirarchy fixes it up and resolves the mesh;
                                     //      worldsphtree func_4888 reads the mesh box (view sWsBone_4888.mesh)
     tAnimRecord* m_MeshAnim;        // 0x8 [O] tMeshAnimID; [U] resolveModelHeirarchy fixes it up and resolves the
-                                    //      animation; cAnimTeeterNode_applyForce tests it (the mesh is animated)
+                                    //      animation; cAnimTeeterNode::applyForce tests it (the mesh is animated)
     tf4Matrix* m_pMeshMatrix;       // 0xC [O]; [U] resolveModelHeirarchy: -1 -> t4mat_Identity, else fixed up;
                                     //      the conveyor bone walk reads the matrix (view sBone3130 mat)
 };
@@ -94,7 +94,7 @@ CHECK_SIZE(tTextureFlipID, 0x4);
 // One material (On Tour tMaterialRecord, 0xC there; retail 0x14: the texture flip sits at 0x10 and its data follows
 // the record, resolveMaterial points it at this + 0x14).
 struct tMaterialRecord {
-    short m_sTexture;               // 0x00 [O]; [U] cMeshAnimNode_render checks the texture's resource is cached
+    short m_sTexture;               // 0x00 [O]; [U] cMeshAnimNode::render checks the texture's resource is cached
     char unk_002[0xE];              // 0x02 [O] m_sPad, m_iFlags (retail layout of 0x2..0xF not confirmed; +0xC is
                                     //      copied into the tex-flip slots by tCrowdBlock3d_buildAnimation)
     tTextureFlipID m_TextureFlip;   // 0x10 [O] (0x8 there); [P] assert above; [U] resolveMaterial = this + 0x14 or 0;
@@ -108,9 +108,9 @@ CHECK_SIZE(tMaterialRecord, 0x14);
 
 // A model's material list (On Tour tMaterialBlockRecord, 4 bytes): the count, then that many tMaterialRecord pointers.
 struct tMaterialBlockRecord {
-    int m_iNumMaterials;            // 0x0 [O]; [U] cMeshAnimNode_render's loop bound (model->m_MaterialBlock)
+    int m_iNumMaterials;            // 0x0 [O]; [U] cMeshAnimNode::render's loop bound (model->m_MaterialBlock)
     // [O] GetMaterialRecordList(): the pointer list right after the count ([U] resolveModel fills it; texflip and
-    // cMeshAnimNode_render read list[i]).
+    // cMeshAnimNode::render read list[i]).
     tMaterialRecord** GetMaterialRecordList() const { return (tMaterialRecord**)(this + 1); }
 };
 
@@ -121,18 +121,18 @@ CHECK_SIZE(tMaterialBlockRecord, 0x4);
 // at 0x4 (On Tour 0x8), so every later member sits 4 bytes lower; retail has one word (0x10) where On Tour has
 // m_ModelBuffer and m_iFlags. Laid out through the last word retail reads (0x24).
 struct tModelRecord {
-    unsigned int m_RID;             // 0x00 [O] tResourceID (first member); [U] cFlagSet_SameKind / AddFlag compare and
+    unsigned int m_RID;             // 0x00 [O] tResourceID (first member); [U] cFlagSet::SameKind / AddFlag compare and
                                     //      store it as the flag set's mModelID
     int m_iNumMeshes;               // 0x04 [O]; [U] resolveModelHeirarchy's count; cMeshAnimNode init/update/render,
-                                    //      cAnimNode ctors (AnimMats new[]), cMultiSplineModifier_allocNodes
+                                    //      cAnimNode ctors (AnimMats new[]), cMultiSplineModifier::allocNodes
     tMeshHeirarchyRecord* m_MeshHeirarchy; // 0x08 [O] tMeshHeirarchyID; [U] resolveModelHeirarchy walks it; the bone
                                     //      walks (conveyor, teeter, updateMeshVelocity) index it
     tMaterialBlockRecord* m_MaterialBlock; // 0x0C [O] tMaterialBlockID; [U] cPS2ChunkResolve_resolveModel resolves it;
                                     //      resolveInstance copies it to tInstanceRecord::m_MaterialBlock;
-                                    //      cSkyBox_render and cMeshAnimNode_render pass / read it
+                                    //      cSkyBox::render and cMeshAnimNode::render pass / read it
     int unk_010;                    // 0x10 [O] m_ModelBuffer or m_iFlags (not placed)
-    float m_fAnimTime;              // 0x14 [O]; [U] cAnimObjectNode_signal / the anim-node ctors (setRateMax) use it as
-                                    //      the default end time
+    float m_fAnimTime;              // 0x14 [O]; [U] cAnimObjectNode::signal / the anim-node ctors (setRateMax) use it
+                                    //      as the default end time
     char unk_018[0xC];              // 0x18 [O] m_fvVertexScale (not placed)
     void* m_pDmaData;               // 0x24 (name ours) [U] the model's DMA data: cPS2ChunkResolve_patchSubMeshChain
                                     //      / patchInstanceChain add it to the model's REF tag addresses
@@ -150,10 +150,10 @@ CHECK_SIZE(tModelRecord, 0x28);
 
 // One animation segment (On Tour tSegmentRecord, 0x18; same layout).
 struct tSegmentRecord {
-    tf4Vector m_fvInv;              // 0x00 [O]; [U] cAnimFrame_update (view sImSeg_351538) evaluates
+    tf4Vector m_fvInv;              // 0x00 [O]; [U] cAnimFrame::update (view sImSeg_351538) evaluates
                                     //      ((m[0] * t + m[1]) * t + m[2]) * t + m[3]
-    float m_fStart;                 // 0x10 [O]; [U] cAnimFrame_getStartTime reads channel->m_Segments->m_fStart
-    float m_fEnd;                   // 0x14 [O]; [U] cAnimFrame_update keeps the segment while m_fStart <= t < m_fEnd
+    float m_fStart;                 // 0x10 [O]; [U] cAnimFrame::getStartTime reads channel->m_Segments->m_fStart
+    float m_fEnd;                   // 0x14 [O]; [U] cAnimFrame::update keeps the segment while m_fStart <= t < m_fEnd
 };
 
 CHECK_OFFSET(tSegmentRecord, m_fvInv, 0x00);
@@ -164,7 +164,7 @@ CHECK_SIZE(tSegmentRecord, 0x18);
 // One animation channel (On Tour tChannelRecord, 8 bytes; same layout).
 struct tChannelRecord {
     int m_NumSegments;              // 0x0 [O]; [U] resolveChannel's count
-    tSegmentRecord* m_Segments;     // 0x4 [O] tSegmentID; [U] resolveChannel fixes it up; cAnimFrame_getStartTime
+    tSegmentRecord* m_Segments;     // 0x4 [O] tSegmentID; [U] resolveChannel fixes it up; cAnimFrame::getStartTime
 };
 
 CHECK_OFFSET(tChannelRecord, m_NumSegments, 0x0);
@@ -174,10 +174,10 @@ CHECK_SIZE(tChannelRecord, 0x8);
 // A mesh animation (On Tour tAnimRecord, 0x24; same layout). cAnimFrame::AnimRecord (object/animframe.h) points here.
 struct tAnimRecord {
     char unk_000[0x18];             // 0x00 [O] tf3Vector m_fvTranslation, m_fvRotation (no retail read seen)
-    int m_ChannelMask;              // 0x18 [O]; [U] cAnimFrame_update / getDeriv test channel bits
+    int m_ChannelMask;              // 0x18 [O]; [U] cAnimFrame::update / getDeriv test channel bits
     int m_NumChannels;              // 0x1C [O]; [U] resolveAnimation's count
     tChannelRecord** m_pChannels;   // 0x20 [O] tChannelID*; [U] resolveAnimation fixes up the table;
-                                    //      cAnimFrame_getStartTime / update / getDeriv read m_pChannels[i]
+                                    //      cAnimFrame::getStartTime / update / getDeriv read m_pChannels[i]
 };
 
 CHECK_OFFSET(tAnimRecord, unk_000, 0x00);
@@ -192,21 +192,21 @@ CHECK_SIZE(tAnimRecord, 0x24);
 struct tSplineSegmentRecord {
     int m_iIntersect[3];            // 0x00 [O]; [U] nash next / prev, +0x8 the type word (cPS2ChunkResolve_resolve /
                                     //      unresolve set it to 1); the overlap queries switch on it
-    float m_fLength;                // 0x0C [O] m_fLength; [U] cSpline_calcLength returns the last segment's
+    float m_fLength;                // 0x0C [O] m_fLength; [U] cSpline::calcLength returns the last segment's
                                     //      m_fDistance + m_fLength (the spline's length, stored in cSpline::Length);
                                     //      view sSplinePoint field_0xC. [Renamed from unk_00C by lstruct L2.]
-    tf4Matrix m_fmBasisMat;         // 0x10 [O]; [U] cSpline_draw evaluates the segment with it
+    tf4Matrix m_fmBasisMat;         // 0x10 [O]; [U] cSpline::draw evaluates the segment with it
     tf4Vector m_fvInv;              // 0x50 [O]; [U] cSplineSegment::getPos maps the distance to the curve
                                     //      parameter by this cubic (as tSegmentRecord::m_fvInv)
     tSplineSegmentRecord* m_PrevSeg; // 0x60 [O] tSplineSegmentID; [U] resolveSpline links it
-    tSplineSegmentRecord* m_NextSeg; // 0x64 [O]; [U] resolveSpline links it; cSpline_draw, cRailManNode_enable/
+    tSplineSegmentRecord* m_NextSeg; // 0x64 [O]; [U] resolveSpline links it; cSpline::draw, cRailManNode_enable/
                                     //      disableRail, cPS2ChunkResolve_resolve / unresolve walk it
     tSplineRecord* m_Parent;        // 0x68 [O] tSplineID; [U] resolveSpline stores the owner; the spline queries read
                                     //      m_Parent->m_iFlags / m_eSurfaceType
     tf3Vector m_fvMin;              // 0x6C [O]; [U] the segment box filed in the nash (box offset 108) and moved by
-                                    //      cRailManNode_enable/disableRail, cSplineSegment_isVisible
+                                    //      cRailManNode_enable/disableRail, cSplineSegment::isVisible
     tf3Vector m_fvMax;              // 0x78 [O]; [U] ditto
-    float m_fDistance;              // 0x84 [O]; [U] cSpline_getPos steps to the next segment while the distance
+    float m_fDistance;              // 0x84 [O]; [U] cSpline::getPos steps to the next segment while the distance
                                     //      is past it (view sDebKey5248 t0)
     char unk_088[0x8];              // 0x88 [O] m_PadBytes (tSplineSegmentRecord_PSP); [R] stride 0x90
 };
@@ -228,11 +228,11 @@ CHECK_SIZE(tSplineSegmentRecord, 0x90);
 // cChunkResolve_resolveSpline's first segment is this + 0x30).
 struct tSplineRecord {
     unsigned int m_RID;             // 0x00 [O] tResourceID; [U] cRailslideMotion::step stores it as the rail's SplineID
-    tf3Vector m_fvMin;              // 0x04 [O]; [U] cSpline_isVisible culls the box m_fvMin .. m_fvMax (w = 1)
+    tf3Vector m_fvMin;              // 0x04 [O]; [U] cSpline::isVisible culls the box m_fvMin .. m_fvMax (w = 1)
     tf3Vector m_fvMax;              // 0x10 [O]; [U] ditto
     int m_iFlags;                   // 0x1C [O]; [U] cWScriptCacheEntry_resolve stores it (tSplineData::Flags); the
                                     //      spline queries test m_Parent->m_iFlags
-    int m_iNumSegments;             // 0x20 [O]; [U] resolveSpline, cSpline_draw, cPS2ChunkResolve_resolve / unresolve
+    int m_iNumSegments;             // 0x20 [O]; [U] resolveSpline, cSpline::draw, cPS2ChunkResolve_resolve / unresolve
     tSplineSegmentRecord* m_HeaderSeg; // 0x24 [O] tSplineSegmentID; [U] resolveSpline fixes it up; the same walks
     int m_eSurfaceType;             // 0x28 [O]; [U] cWScriptCacheEntry_resolve stores it (tSplineData::SurfaceType);
                                     //      intersect_staticSplineSegmentIntersect reads owner +0x28
@@ -337,7 +337,7 @@ CHECK_OFFSET(tSphTreeList, NumMesh, 0x4);
 CHECK_SIZE(tSphTreeList, 0x8);
 
 // One collision mesh (On Tour struct tPolyModelMesh, 0x14). [O] tPolyModelList::MeshPolyModel /
-// tCollideModelRecord::m_pPolyMesh point at them; [U] cFlexBridgeNode_intersect (src/object/flexbridgenode.cpp, view
+// tCollideModelRecord::m_pPolyMesh point at them; [U] cFlexBridgeNode::intersect (src/object/flexbridgenode.cpp, view
 // sFMesh_7268) builds one on the stack from its own grid (faces, boxes, vertices, normals) for
 // cWorldIntersectType::IsMeshInt.
 // One face-group box of a poly-model mesh (tPolyModelMesh::Boxes, one per 10 faces). [O] struct tPolyBoundBox (0x18;
@@ -414,7 +414,7 @@ CHECK_SIZE(tCollideModelRecord, 0x10);
 
 // One entry of the per-mesh table that follows a tCollideRecord (tCollideRecord::Surfaces; the struct and its names are
 // ours, On Tour has no type for it). Size 0xC: [U] every reader steps it by 12 per mesh (cRider_doObjectCollision,
-// cRider::objectIntersect, cFlexBridgeNode_intersect, the instance part walk in intersect/worldsphtree).
+// cRider::objectIntersect, cFlexBridgeNode::intersect, the instance part walk in intersect/worldsphtree).
 struct tCollideSurface {
     float Bounce;                   // 0x0 (name ours) [U] cRider_doObjectCollision: 0 = the rider only bumps
                                     //     (cRider::doBump), else the rebound strength
@@ -423,8 +423,8 @@ struct tCollideSurface {
     unsigned short Flags;           // 0x8 (name ours) [U] cRider::objectIntersect: bit 0 with a nonzero Bounce makes
                                     //     the hit a wall, preferred over other hits
     short Stype;                    // 0xA (name ours, as tIntersectInfo::Stype) [U] the mesh's surface type:
-                                    //     cFlexBridgeNode_intersect copies it into tIntersectInfo::Stype; -1 for a part
-                                    //     without one (worldsphtree's part walk)
+                                    //     cFlexBridgeNode::intersect copies it into tIntersectInfo::Stype; -1 for a
+                                    //     part without one (worldsphtree's part walk)
 };
 
 CHECK_OFFSET(tCollideSurface, Bounce, 0x0);
@@ -457,7 +457,7 @@ struct tCollideRecord {
         unsigned int CollideModelRID; // 0xC [O]; [U] the model's resource id before the fix-up (resolved with type 100)
     };
     tCollideSurface Surfaces[0];    // 0x10 (name ours) [U] one per mesh of the instance's model, indexed by
-                                    //      tIntersectInfo::Mesh (cRider_doObjectCollision, cFlexBridgeNode_intersect)
+                                    //      tIntersectInfo::Mesh (cRider_doObjectCollision, cFlexBridgeNode::intersect)
 };
 
 CHECK_OFFSET(tCollideRecord, Method, 0x0);

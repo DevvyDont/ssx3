@@ -87,7 +87,7 @@ enum eExpireType { kExpire_Silent = 0, kExpire_RunScript = 1 };
 // tNISData::Cmd (NISFunc): queue the NIS of a script hash or of a script category on list 0, or play list 0.
 enum eNISCmd { kNISCmd_QueueScript = 0, kNISCmd_QueueCategory = 1, kNISCmd_Play = 2 };
 
-// tRemoveModifierData::Type (RemoveModifierFunc): tModifierBlock_fadeEffectModifier or remHaloModifier.
+// tRemoveModifierData::Type (RemoveModifierFunc): tModifierBlock::fadeEffectModifier or remHaloModifier.
 enum eRemoveModifierType { kRemoveModifier_Effect = 0, kRemoveModifier_Halo = 1 };
 
 // tCrowd3dData::Cmd (Crowd3dFunc): cCrowdMan3d::addMember joins the instance's crowd, removeMember leaves it.
@@ -412,7 +412,7 @@ extern "C" luno_cLunoVar MakeBoostFunc(int numArgs, luno_cLunoCArg* params) {
 INCLUDE_ASM("wscript/wscriptfunc", MakeObjectFunc);
 #ifdef SKIP_ASM
 // World-script data that makes an object node (On Tour tMakeObjectData, 0x10; same offsets): the block below fills
-// it and passes Solid and ForceVisible to cObjectNode_cObjectNode.
+// it and passes Solid and ForceVisible to cObjectNode::cObjectNode.
 struct tMakeObjectData {
     tResourceID InstId;             // 0x00 [O] tResourceID
     int Solid;                      // 0x04 [O]
@@ -454,8 +454,8 @@ extern "C" luno_cLunoVar MakeObjectFunc(int numArgs, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("wscript/wscriptfunc", makeDead);
 #ifdef SKIP_ASM
-extern "C" void cDeadNode_cDeadNode(void*, void*);
-extern "C" void cRestoreNode_cRestoreNode(void*, void*);
+extern "C" void __9cDeadNodeP15tInstanceRecord(void*, void*);
+extern "C" void __12cRestoreNodeP15tInstanceRecord(void*, void*);
 
 /**
  * Applies a dead/restore request to a world instance by the request's Type.
@@ -4140,7 +4140,7 @@ extern "C" luno_cLunoVar TriggerMiniAvalancheFunc(int numArgs, luno_cLunoCArg* p
 //100%
 INCLUDE_ASM("wscript/wscriptfunc", AddAvaSplineFunc);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_addAvaSpline_5D90(void*, void*) __asm__("cMoveNode_addAvaSpline");
+extern "C" void cMoveNode_addAvaSpline_5D90(void*, void*) __asm__("addAvaSpline__9cMoveNode");
 // The parameter block (tAddAvaSplineData, names ours, shaped as the others) and its static defaults.
 struct tAddAvaSplineData {
     tResourceID InstId;             // 0x00 (name ours) tResourceID, as the others

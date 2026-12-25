@@ -44,7 +44,7 @@ struct cWorldSphTree : cWorldIntersectType {
                                     //       to origSt
     bxSphereTree* origSt;           // 0x064 [O]; [R] ctor = ast; [U] UnTransform restores st from it
     bxSphereTree* localTree;        // 0x068 [O]; [R] ctor: cMemMan_alloc(0x140, "SphereTree") + SphereTree::SphereTree;
-                                    //       dtor deletes it; [U] Transform copies st into it (bxSphereTree_operatorE)
+                                    //       dtor deletes it; [U] Transform copies st into it (bxSphereTree::operatorE)
     char unk_06C[0x4];              // 0x06C padding (16-byte aligned class)
 
     cWorldSphTree(bxSphereTree* ast, bool isLow);

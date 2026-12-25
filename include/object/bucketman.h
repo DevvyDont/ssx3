@@ -7,13 +7,13 @@
 // buckets in order (updateBucket, applyBucket, renderBucket); cObjNode's ctor adds itself to a bucket and its dtor
 // removes it. One instance: the global gBucketMan (0x004A5988). EA's source file is not known (no preview assert
 // path; On Tour: object/all_in_one_object.cpp); retail: splat unit object/objnode (init 0x003549E0 .. setsortflag
-// 0x00355260) plus the ctor cBucketMan_cBucketMan__FPv at the end of object/objnode (0x003549D0).
+// 0x00355260) plus the ctor cBucketMan::cBucketMan at the end of object/objnode (0x003549D0).
 //
-// Size 0x8: [O] On Tour class cBucketMan is 0x8 (NumBuckets, Buckets); [R] cBucketMan_cBucketMan zeroes exactly the
+// Size 0x8: [O] On Tour class cBucketMan is 0x8 (NumBuckets, Buckets); [R] cBucketMan::cBucketMan zeroes exactly the
 // words at 0x0 and 0x4; [U] every method reads only 0x0 / 0x4. No vtable, no bases.
-// tBucketHeader (0x44): [R] cBucketMan_init: operator new[](n * 0x44, "Buckets") (the array cookie at -0x10; purge
+// tBucketHeader (0x44): [R] cBucketMan::init: operator new[](n * 0x44, "Buckets") (the array cookie at -0x10; purge
 // frees Buckets - 0x10), each element a Flags word and four cObjNode sentinels whose ctor stores cObjNode_vtbl at
-// their +0xC (+0x10, +0x20, +0x30, +0x40 of the bucket); cBucketMan_purge runs cObjNode__cObjNode(…, 2) on +0x34, +0x24,
+// their +0xC (+0x10, +0x20, +0x30, +0x40 of the bucket); cBucketMan::purge runs cObjNode__cObjNode(…, 2) on +0x34, +0x24,
 // +0x14, +0x4. [O] On Tour struct tBucketHeader is 0x34 (its cObjNode is 0xC; retail's is 0x10).
 //
 // A FLAT layout, like main/game.h. Tags: [R] retail ctor / init / purge; [U] how retail code uses the field
@@ -52,27 +52,27 @@ struct cBucketMan {
                                     //       destroys and frees it; [U] every bucket method indexes it (index * 0x44)
 
     // Methods bound to their retail symbols by asm labels.
-    void init(int n) __asm__("cBucketMan_init");
-    void purge() __asm__("cBucketMan_purge");
-    void mergeBucket(int index) __asm__("cBucketMan_mergeBucket");
-    void* first(int index) __asm__("cBucketMan_first__FP10cBucketMani");
-    void* last(int index) __asm__("cBucketMan_last");
-    void* prev(cObjNode* node, int index) __asm__("cBucketMan_prev");
-    void* addfirst(int index) __asm__("cBucketMan_addfirst__FP10cBucketMani");
-    void* addnext(cObjNode* node, int index) __asm__("cBucketMan_addnext");
-    void updateBucket(int index) __asm__("cBucketMan_updateBucket");
-    void applyBucket(int index) __asm__("cBucketMan_applyBucket");
-    void renderBucket(int index) __asm__("cBucketMan_renderBucket");
-    void purgeBucket(int index) __asm__("cBucketMan_purgeBucket");
-    void purgeBucket1(int index, unsigned int key) __asm__("cBucketMan_purgeBucket1");
-    void setsortflag(int bucket) __asm__("cBucketMan_setsortflag");
-    void* next(cObjNode* vnode, int index) __asm__("cBucketMan_next__FP10cBucketManPvi");
-    void add(cObjNode* node, int index) __asm__("cBucketMan_add");
-    void remove(cObjNode* node) __asm__("cBucketMan_remove");
-    void unlink(cObjNode* node) __asm__("cBucketMan_unlink");
+    void init(int n);
+    void purge();
+    void mergeBucket(int index);
+    void* first(int index);
+    void* last(int index);
+    void* prev(cObjNode* node, int index);
+    void* addfirst(int index);
+    void* addnext(cObjNode* node, int index);
+    void updateBucket(int index);
+    void applyBucket(int index);
+    void renderBucket(int index);
+    void purgeBucket(int index);
+    void purgeBucket1(int index, unsigned int key);
+    void setsortflag(int bucket);
+    void* next(cObjNode* vnode, int index);
+    void add(cObjNode* node, int index);
+    void remove(cObjNode* node);
+    void unlink(cObjNode* node);
 
     // The constructor keeps its retail symbol by an asm label.
-    cBucketMan() __asm__("cBucketMan_cBucketMan__FPv");
+    cBucketMan() __asm__("__10cBucketMan");
 };
 
 // The scene's buckets (names ours, after what the game puts in them; 0, 5, 7 and 8 have no user we know).

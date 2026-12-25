@@ -14,12 +14,12 @@
 // by the 16-byte alignment of cFlexBridgeNodeState); [P] the preview's paired methods use the same offsets (0xC ..
 // 0xA0).
 // Base: cInstanceNode (0x00-0x1C, object/instancenode.h): the ctors call
-// cInstanceNode_cInstanceNode1 (bucket, type 5, record) / cInstanceNode_cInstanceNode directly - no cMoveNode (nothing
+// cInstanceNode::cInstanceNode (bucket, type 5, record) / cInstanceNode::cInstanceNode directly - no cMoveNode (nothing
 // at 0x1C). The state block cFlexBridgeNodeState (On Tour 0x30) follows at 0x20; its vptr is cInstanceNode's at 0xC.
-// Constructors: cFlexBridgeNode_cFlexBridgeNode (bucket, record, tMakeFlexBridgeData*: RailHeight 100, TextureId 12,
-// cSpring_setupSpring(Mesh, data, the record's bound-box diagonal), setupGrid, initSpringNodes, updateGrid; the
-// record's flags move bit 1 -> bit 2 and bit 5 -> bit 6) and cFlexBridgeNode_cFlexBridgeNode1 (bucket, cBxReplayFrame*:
-// cSpring_cSpring1 on +0x50, setupGrid, reads the 0x30-byte state into +0x20, updateGrid). Destructor
+// Constructors: cFlexBridgeNode::cFlexBridgeNode (bucket, record, tMakeFlexBridgeData*: RailHeight 100, TextureId 12,
+// cSpring::setupSpring(Mesh, data, the record's bound-box diagonal), setupGrid, initSpringNodes, updateGrid; the
+// record's flags move bit 1 -> bit 2 and bit 5 -> bit 6) and cFlexBridgeNode::cFlexBridgeNode (bucket, cBxReplayFrame*:
+// cSpring::cSpring on +0x50, setupGrid, reads the 0x30-byte state into +0x20, updateGrid). Destructor
 // cFlexBridgeNode__cFlexBridgeNode. Vtable cFlexBridgeNode_vtbl (0x00490270, 46 slots: 1 dtor, 2 update, 4 render, 12
 // writeToReplayFrame, 19 getNodeState, 38 hasIntersect, 39 intersect, 42 updateIntersectInfo, 43 applyForce, 44
 // hasBoundBox, 45 getBoundBox; the rest are cInstanceNode's).
@@ -51,7 +51,7 @@ struct cFlexBridgeNode : public cInstanceNode {
     //   [R] cFlexBridgeNode_vtbl (0x00490270) in both ctors and the dtor; [P]; [U] updateGrid / intersect / applyForce
     //       call slot 24 (getRootTransform)
     // cFlexBridgeNode's notes on cInstanceNode's fields:
-    //   ObjNodeType: [R] node type 5 (cInstanceNode_cInstanceNode1)
+    //   ObjNodeType: [R] node type 5 (cInstanceNode::cInstanceNode)
     //   Instance: [R] the record arg; the ctor sets its flags (+0x8) and reads its bound box (graphics slot 97); [U]
     //       setupGrid / render read the model, the dtor / setupGrid / updateGrid pass it to the Nash hash as id
     // --- cFlexBridgeNodeState (On Tour 0x30, 16-byte aligned; [R] the replay ctor reads 0x30 bytes at +0x20,
@@ -65,11 +65,11 @@ struct cFlexBridgeNode : public cInstanceNode {
     int TextureId;                  // 0x044 [O]; [R] ctor 12 (sw)
     char unk_048[0x8];              // 0x048 the state's tail padding (On Tour state 0x28..0x30; never accessed)
     // --- cFlexBridgeNode
-    cSpring Mesh;                   // 0x050 [O] cSpring (0x28); [R] ctors cSpring_cSpring__FPv / cSpring_cSpring1 on
+    cSpring Mesh;                   // 0x050 [O] cSpring (0x28); [R] ctors cSpring::cSpring / cSpring::cSpring on
                                     //      +0x50, setupSpring; dtor cSpring::~cSpring(+0x50, 2); [U] update
-                                    //      cSpring_update(+0x50), writeToReplayFrame cSpring_writeToReplayFrame(+0x50);
-                                    //      Width (0x50) / ForceScale (0x64) / TorqueScale (0x68) / Nodes (0x74) read
-                                    //      directly
+                                    //      cSpring::update(+0x50), writeToReplayFrame
+                                    //      cSpring::writeToReplayFrame(+0x50); Width (0x50) / ForceScale (0x64) /
+                                    //      TorqueScale (0x68) / Nodes (0x74) read directly
     cGridMesh* GridMesh;            // 0x078 [O]; [P]; [U] setupGrid: graphics slot 76 (Width, 2); the dtor frees it
                                     //      (slot 77); updateGrid (its slot 3) and render draw it
     t4Vector* Verts;                // 0x07C [O]; [P]; [U] setupGrid: new t4Vector[Width * 2] ("BridgeVerts");
@@ -85,23 +85,22 @@ struct cFlexBridgeNode : public cInstanceNode {
                                     //      removes it
 
     // Methods bound to their retail symbols by asm labels.
-    cFlexBridgeNode(int bucket, tInstanceRecord* pInst, tSpringData* tdata) __asm__("cFlexBridgeNode_cFlexBridgeNode");
-    cFlexBridgeNode(int bucket, cBxReplayFrame* stream) __asm__("cFlexBridgeNode_cFlexBridgeNode1");
-    void setupGrid() __asm__("cFlexBridgeNode_setupGrid");                     // [O] signature
-    void initSpringNodes() __asm__("cFlexBridgeNode_initSpringNodes");         // [O] signature
-    void updateGrid() __asm__("cFlexBridgeNode_updateGrid");
+    cFlexBridgeNode(int bucket, tInstanceRecord* pInst, tSpringData* tdata);
+    cFlexBridgeNode(int bucket, cBxReplayFrame* stream) __asm__("__15cFlexBridgeNodeiP14cBxReplayFrame");
+    void setupGrid();                     // [O] signature
+    void initSpringNodes();         // [O] signature
+    void updateGrid();
     virtual ~cFlexBridgeNode();   // g++'s own symbol _$_15cFlexBridgeNode (the retail label renamed)
-    virtual void update() __asm__("cFlexBridgeNode_update");
-    virtual void render() __asm__("cFlexBridgeNode_render");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cFlexBridgeNode_writeToReplayFrame");
-    virtual void* getNodeState() __asm__("cFlexBridgeNode_getNodeState__FPv");
-    virtual bool hasIntersect() const __asm__("cFlexBridgeNode_hasIntersect__FPv");
-    virtual bool hasBoundBox() __asm__("cFlexBridgeNode_hasBoundBox__FPv");
-    virtual void applyForce(const tIntersectInfo& intInfo, const t4Vector& force) __asm__("cFlexBridgeNode_applyForce");
-    virtual void updateIntersectInfo(tIntersectInfo& intInfo) __asm__("cFlexBridgeNode_updateIntersectInfo");
-    virtual int intersect(cWorldIntersectType& tester, tIntersectInfo* out, int cap, int flags)
-        __asm__("cFlexBridgeNode_intersect");
-    virtual const tBoundBox* getBoundBox() const __asm__("cFlexBridgeNode_getBoundBox__FPv");
+    virtual void update();
+    virtual void render();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    virtual void* getNodeState();
+    virtual bool hasIntersect() const;
+    virtual bool hasBoundBox();
+    virtual void applyForce(const tIntersectInfo& intInfo, const t4Vector& force);
+    virtual void updateIntersectInfo(tIntersectInfo& intInfo);
+    virtual int intersect(cWorldIntersectType& tester, tIntersectInfo* out, int cap, int flags);
+    virtual const tBoundBox* getBoundBox() const;
 };
 
 CHECK_OFFSET(cFlexBridgeNode, unk_01C, 0x01C);

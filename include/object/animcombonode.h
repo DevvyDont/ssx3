@@ -27,7 +27,7 @@
 // placed by [R]/[U] evidence.
 // Evidence tags:
 //   [R] retail ctors cAnimComboNode_cAnimComboNode1 (bucket, record, tMakeAnimComboData*; it stays C, a FAKEMATCH) and
-//       cAnimComboNode_cAnimComboNode (replay), destructor _$_14cAnimComboNode (the retail label renamed), the 0x88
+//       cAnimComboNode::cAnimComboNode (replay), destructor _$_14cAnimComboNode (the retail label renamed), the 0x88
 //       allocation;
 //   [P] preview offsets via tools/layout_xlate.py: preview == retail up to 0x5A, preview 0x78/0x80 -> retail 0x7C/0x84
 //       (no accessors);
@@ -50,7 +50,7 @@ struct tMeshVelocity;
 // World-script data that makes an animation combo node (On Tour tMakeAnimComboData, 0x3C; same offsets): the shared
 // tMakeAnimObjectBase fields (0x00..0x27, which On Tour repeats) followed by the second phase. [O] On Tour's
 // cAnimComboNode(cBucketList*, tInstanceRecord*, const tMakeAnimComboData*); [U] cAnimComboNode_cAnimComboNode1 (view
-// sMPDesc8C80) passes it to cAnimObjectNode_cAnimObjectNode1, which reads Type .. ForceVisible (object/animobject.h),
+// sMPDesc8C80) passes it to cAnimObjectNode::cAnimObjectNode, which reads Type .. ForceVisible (object/animobject.h),
 // then sets FromTime2 / ToTime2 / AnimSpeed2 / Stop / StopInPlace from the second-phase fields.
 struct tMakeAnimComboData : public tMakeAnimObjectBase {
     float FromTime2;                // 0x28 [O]; [U] / 30 -> FromTime2 (< 0: ToTime / 30)
@@ -128,27 +128,27 @@ struct cAnimComboNode : public cAnimComboNodeState, public cAnimObjectNode {
     //   AnimFrames: [U] cacheFrame tests it and transforms each frame (0xD0 each); setComboXform copies each frame's
     //       matrix (+0x90)
     // The signal that starts the second time range (name ours): [U] signal handles it and passes any other signal to
-    // cAnimObjectNode_signal.
+    // cAnimObjectNode::signal.
     enum { kAnimComboSignal_Start2 = 130 };
     // --- cAnimComboNode
     t4Matrix* ComboXform;           // 0x84 [O]; [R] ctors: operator new(NumAnimMeshes * 0x40, "ComboXform"); dtor frees
                                     //       it; [U] setComboXform fills it, cacheFrame applies it
-                                    //       (cMeshAnimFrame_transform)
+                                    //       (cMeshAnimFrame::transform)
 
     // Methods bound to their retail symbols by asm labels; overrides take the base virtuals' signatures.
     cAnimComboNode(int bucket, tInstanceRecord* pInstance, const tMakeAnimComboData* adata)
         __asm__("cAnimComboNode_cAnimComboNode1");   // the PS2 build keeps its C copy (object/animcombonode.cpp)
-    cAnimComboNode(int bucket, cBxReplayFrame* data) __asm__("cAnimComboNode_cAnimComboNode");
+    cAnimComboNode(int bucket, cBxReplayFrame* data);
     virtual ~cAnimComboNode();   // 1; g++'s own symbol _$_14cAnimComboNode (the retail label renamed)
-    virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cAnimComboNode_writeToReplayFrame");     // 12
-    virtual bool updateNode() __asm__("cAnimComboNode_updateNode");                                        // 15
-    virtual void* getNodeState() __asm__("cAnimComboNode_getNodeState__FPv");                              // 19
-    virtual int getAnimDir() const __asm__("cAnimComboNode_getAnimDir");                                   // 31
-    virtual void loseFocus() __asm__("cAnimComboNode_loseFocus");                                          // 35
-    virtual void signal(int msg, float value) __asm__("cAnimComboNode_signal");                            // 36
-    virtual void updateIntersectInfo(tIntersectInfo& intInfo) __asm__("cAnimComboNode_updateIntersectInfo");  // 42
-    virtual void cacheFrame() __asm__("cAnimComboNode_cacheFrame");                                        // 52
-    void setComboXform() __asm__("cAnimComboNode_setComboXform");
+    virtual void writeToReplayFrame(cBxReplayFrame* data);     // 12
+    virtual bool updateNode();                                        // 15
+    virtual void* getNodeState();                              // 19
+    virtual int getAnimDir() const;                                   // 31
+    virtual void loseFocus();                                          // 35
+    virtual void signal(int msg, float value);                            // 36
+    virtual void updateIntersectInfo(tIntersectInfo& intInfo);  // 42
+    virtual void cacheFrame();                                        // 52
+    void setComboXform();
 };
 
 CHECK_OFFSET(cAnimComboNode, ComboXform, 0x84);

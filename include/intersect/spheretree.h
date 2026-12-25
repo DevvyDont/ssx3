@@ -7,7 +7,7 @@
 // at 0xC0; cWorldSphTree (intersect/worldsphtree.h) wraps one for world queries, cRollerModifier embeds one.
 // No EA source path in the preview's asserts (On Tour: intersect/all_in_one_intersect.cpp); the methods are in the
 // retail intersect/riderspheretree splat unit (0x32C508..0x32E100).
-// Size 0xC0: bxSphereTree's own member starts at 0xC0 ([R] bxSphereTree_operatorE copies 0xC0-0x140,
+// Size 0xC0: bxSphereTree's own member starts at 0xC0 ([R] bxSphereTree::operatorE copies 0xC0-0x140,
 // bxSphereTree_Load stores staticInfo words at 0xC0/0xC4/0xD0; cMemMan_alloc(0x140, "SphereTree") in
 // cWorldSphTree::cWorldSphTree), and On Tour's SphereTree is 0xC0. No vtable, no base class.
 //

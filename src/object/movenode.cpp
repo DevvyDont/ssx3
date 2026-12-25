@@ -40,12 +40,12 @@
 #include "object/boostmodifier.h"
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_cMoveNode1);
+INCLUDE_ASM("object/movenode", __9cMoveNodei12tObjNodeTypeP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Constructs a cMoveNode for a placed instance.
  *
- * Runs the cInstanceNode constructor cInstanceNode_cInstanceNode1, installs cMoveNode_vtbl, sets Fade to 1.0, sets the
+ * Runs the cInstanceNode constructor cInstanceNode::cInstanceNode, installs cMoveNode_vtbl, sets Fade to 1.0, sets the
  * RootTransformDirty bit in Flags and zeroes ModifierBlock, Debounce and TransferHack. Subclass constructors call it as
  * their base with their node type: cFloatingNode (0xE), cParticleNode (0xD), the object node (17).
  *
@@ -65,12 +65,12 @@ cMoveNode::cMoveNode(int bucket, tObjNodeType type, tInstanceRecord* instRecord)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_cMoveNode);
+INCLUDE_ASM("object/movenode", __9cMoveNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 struct cMoveNode;
 
-// PORT: the unit declares cMoveNode_cMoveNode(void*) (1 arg) for its callers; the body reads a1/a2
-// (forwarded to cInstanceNode_cInstanceNode), so the 3-arg body is bound by asm label.
+// PORT: the unit declares cMoveNode::cMoveNode(void*) (1 arg) for its callers; the body reads a1/a2
+// (forwarded to cInstanceNode::cInstanceNode), so the 3-arg body is bound by asm label.
 
 /**
  * Recreates a moving world object from a replay frame: the instance-node part, debounce, fade and transfer
@@ -103,7 +103,7 @@ cMoveNode::cMoveNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket,
 //100%
 INCLUDE_ASM("object/movenode", _$_9cMoveNode);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_restoreOverlapSystem(cMoveNode* self);
+extern "C" void restoreOverlapSystem__9cMoveNode(cMoveNode* self);
 
 /**
  * Destroys a moving node: restores its overlap system (cMoveNode::restoreOverlapSystem) and deletes its modifier block
@@ -120,7 +120,7 @@ cMoveNode::~cMoveNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_shouldRebound);
+INCLUDE_ASM("object/movenode", shouldRebound__9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Tells whether a rider should rebound off this node, asking its transform modifier when it has one.
@@ -146,7 +146,7 @@ struct tModifierBlock;
 
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_addModifierBlock__FP9cMoveNode);
+INCLUDE_ASM("object/movenode", addModifierBlock__9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Gives the node a new, empty modifier block ("ModifierBlock").
@@ -159,7 +159,7 @@ void cMoveNode::addModifierBlock()
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_addTransformModifier);
+INCLUDE_ASM("object/movenode", addTransformModifier__9cMoveNodeP18cTransformModifier);
 #ifdef SKIP_ASM
 /**
  * Makes a transform modifier the node's root transform, replacing (deleting) any earlier one.
@@ -186,13 +186,13 @@ void cMoveNode::addTransformModifier(cTransformModifier* mod)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_addUVScrollModifier);
+INCLUDE_ASM("object/movenode", addUVScrollModifier__9cMoveNodeP17cUVScrollModifier);
 #ifdef SKIP_ASM
 /**
  * Gives the node a UV-scroll modifier, replacing any it had.
  *
- * Creates the modifier block when the node has none (cMoveNode_addModifierBlock), else removes the old UV-scroll
- * modifier (tModifierBlock_remUVScrollModifier), then stores @p modifier at block + 0x4.
+ * Creates the modifier block when the node has none (cMoveNode::addModifierBlock), else removes the old UV-scroll
+ * modifier (tModifierBlock::remUVScrollModifier), then stores @p modifier at block + 0x4.
  *
  * @param modifier  the new modifier (On Tour cUVScrollModifier* modifier)
  */
@@ -208,12 +208,12 @@ void cMoveNode::addUVScrollModifier(cUVScrollModifier* modifier)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_addTexFlipModifier);
+INCLUDE_ASM("object/movenode", addTexFlipModifier__9cMoveNodeP16cTexFlipModifier);
 #ifdef SKIP_ASM
 /**
  * Gives the node a texture-flip modifier, replacing any it had.
  *
- * Creates the modifier block when the node has none, else removes the old one (tModifierBlock_remTexFlipModifier),
+ * Creates the modifier block when the node has none, else removes the old one (tModifierBlock::remTexFlipModifier),
  * then stores @p modifier at block + 0x8.
  *
  * @param modifier  the new modifier (On Tour cTexFlipModifier* modifier)
@@ -230,12 +230,12 @@ void cMoveNode::addTexFlipModifier(cTexFlipModifier* modifier)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_addPhysicsModifier);
+INCLUDE_ASM("object/movenode", addPhysicsModifier__9cMoveNodeP16cPhysicsModifier);
 #ifdef SKIP_ASM
 /**
  * Gives the node a physics modifier, replacing any it had.
  *
- * Creates the modifier block when the node has none, else removes the old one (tModifierBlock_remPhysicsModifier),
+ * Creates the modifier block when the node has none, else removes the old one (tModifierBlock::remPhysicsModifier),
  * then stores @p modifier at block + 0xC.
  *
  * @param modifier  the new modifier (On Tour cPhysicsModifier* modifier)
@@ -272,7 +272,7 @@ void cMoveNode::addEffectModifier(void* effect)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_addRailModifier);
+INCLUDE_ASM("object/movenode", addRailModifier__9cMoveNodeP13cRailModifier);
 #ifdef SKIP_ASM
 /**
  * Adds a rail modifier to the node's rail list, creating the modifier block if needed.
@@ -289,7 +289,7 @@ void cMoveNode::addRailModifier(cRailModifier* item)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_preUpdateModifierBlock);
+INCLUDE_ASM("object/movenode", preUpdateModifierBlock__9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Runs the modifier block's pre-update and marks the node for update when its root transform asks for it.
@@ -306,10 +306,10 @@ void cMoveNode::preUpdateModifierBlock()
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_postUpdateModifierBlock);
+INCLUDE_ASM("object/movenode", postUpdateModifierBlock__9cMoveNode);
 #ifdef SKIP_ASM
 /**
- * Runs tModifierBlock_postUpdate() on the node's modifier block (+0x1C), when it has one.
+ * Runs tModifierBlock::postUpdate() on the node's modifier block (+0x1C), when it has one.
  */
 void cMoveNode::postUpdateModifierBlock()
 {
@@ -320,7 +320,7 @@ void cMoveNode::postUpdateModifierBlock()
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_onCollide);
+INCLUDE_ASM("object/movenode", onCollide__9cMoveNodePC12tCollideInfoPC14tIntersectInfoP6cBeing);
 #ifdef SKIP_ASM
 /**
  * Handles a collision with the node: the root transform reacts first, then the collision is passed on at most
@@ -356,7 +356,7 @@ void cMoveNode::onCollide(const tCollideInfo* tc, const tIntersectInfo* ti, cBei
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_setDebounce);
+INCLUDE_ASM("object/movenode", setDebounce__9cMoveNodef);
 #ifdef SKIP_ASM
 /**
  * Sets the node's collision debounce, in seconds, as a count of app timer ticks.
@@ -388,7 +388,7 @@ float cMoveNode::addFade(void* vfadeData)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_addDebounce);
+INCLUDE_ASM("object/movenode", addDebounce__9cMoveNodeRC16tAddDebounceData);
 #ifdef SKIP_ASM
 /**
  * Sets the node's debounce time from a placement record: setDebounce (slot 41) with the record's float at +0x4.
@@ -402,13 +402,13 @@ void cMoveNode::addDebounce(const tAddDebounceData& data)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/movenode", cMoveNode_addPosition);
+INCLUDE_ASM("object/movenode", addPosition__9cMoveNodeRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Gives a move node a fixed position offset.
  *
- * Allocates a 144-byte "PositionModifier", builds it from pos (cPositionModifier_cPositionModifier) and installs it with
- * cMoveNode_addTransformModifier.
+ * Allocates a 144-byte "PositionModifier", builds it from pos (cPositionModifier::cPositionModifier) and installs it with
+ * cMoveNode::addTransformModifier.
  *
  * @param pos  offset to apply
  */
@@ -419,13 +419,13 @@ void cMoveNode::addPosition(const t4Vector& pos)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/movenode", cMoveNode_addPosition1);
+INCLUDE_ASM("object/movenode", addPosition1__9cMoveNodeRC8t4Matrix);
 #ifdef SKIP_ASM
 /**
  * Gives a move node a fixed transform taken from a matrix.
  *
- * Allocates a 144-byte "PositionModifier", builds it from the matrix (cPositionModifier_cPositionModifier1) and installs it with
- * cMoveNode_addTransformModifier.
+ * Allocates a 144-byte "PositionModifier", builds it from the matrix (cPositionModifier::cPositionModifier) and installs it with
+ * cMoveNode::addTransformModifier.
  *
  * @param desc  matrix (t4Matrix) to use
  */
@@ -436,10 +436,10 @@ void cMoveNode::addPosition1(const t4Matrix& desc)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/movenode", cMoveNode_addParent);
+INCLUDE_ASM("object/movenode", addParent__9cMoveNodeP15tInstanceRecordiRC8t4Vector);
 #ifdef SKIP_ASM
 /**
- * Attaches the node to a parent instance: a new cParentModifier ("ParentModifier", cParentModifier_cParentModifier1) as its transform
+ * Attaches the node to a parent instance: a new cParentModifier ("ParentModifier", cParentModifier::cParentModifier) as its transform
  * modifier.
  *
  * @param parentinst  the parent instance (On Tour tInstanceRecord* parentinst)
@@ -453,10 +453,10 @@ void cMoveNode::addParent(tInstanceRecord* parentinst, int mesh, const t4Vector&
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/movenode", cMoveNode_addMagnet);
+INCLUDE_ASM("object/movenode", addMagnet__9cMoveNodeRC8t4Matrixff);
 #ifdef SKIP_ASM
 /**
- * Makes the node a magnet: a new cMagnetModifier ("MagnetModifier", cMagnetModifier_cMagnetModifier) on its instance as its transform
+ * Makes the node a magnet: a new cMagnetModifier ("MagnetModifier", cMagnetModifier::cMagnetModifier) on its instance as its transform
  * modifier.
  *
  * @param mat  the magnet's matrix (On Tour const t4Matrix& mat)
@@ -470,13 +470,13 @@ void cMoveNode::addMagnet(const t4Matrix& mat, float radius, float magnetSpeed)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_addAvaSpline);
+INCLUDE_ASM("object/movenode", addAvaSpline__9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Puts a move node on the avalanche spline, unless the avalanche cookie check failed.
  *
  * When cAvalanche::m_badCookie is 0, allocates a 144-byte "AvaSplineModifier" for Instance
- * (cAvaSplineModifier_cAvaSplineModifier) and installs it with cMoveNode_addTransformModifier. Its caller in
+ * (cAvaSplineModifier::cAvaSplineModifier) and installs it with cMoveNode::addTransformModifier. Its caller in
  * seg_1FBE38 passes the instance record as a second argument, which this body never reads.
  */
 void cMoveNode::addAvaSpline()
@@ -494,7 +494,7 @@ INCLUDE_ASM("object/movenode", cMoveNode_addSpline1);
  * Gives the node a spline path: builds a cSplineModifier from the spline data and attaches it.
  *
  * Allocates 0xF0 bytes tagged "SplineModifier", runs cSplineModifier_cSplineModifier1() on them, and passes the
- * result to cMoveNode_addTransformModifier().
+ * result to cMoveNode::addTransformModifier().
  *
  * @param desc  the spline setup data (On Tour const tAddSplineData&)
  */
@@ -505,7 +505,7 @@ void cMoveNode::addSpline1(tAddSplineData* desc)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/movenode", cMoveNode_addSpline);
+INCLUDE_ASM("object/movenode", addSpline__9cMoveNodeRC19tAddMultiSplineData);
 #ifdef SKIP_ASM
 /**
  * Makes a new spline-path modifier ("MultiSplineModifier") the node's root transform.
@@ -519,7 +519,7 @@ void cMoveNode::addSpline(const tAddMultiSplineData& desc)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/movenode", cMoveNode_addUVScroll);
+INCLUDE_ASM("object/movenode", addUVScroll__9cMoveNodeRC16tAddUVScrollData);
 #ifdef SKIP_ASM
 /**
  * Adds a UV-scroll modifier built from a placement record: a new "UVScrollModifier" on the node.
@@ -577,7 +577,7 @@ void cMoveNode::addParticle(tParticleData* desc)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/movenode", cMoveNode_addDynamicParticle);
+INCLUDE_ASM("object/movenode", addDynamicParticle__9cMoveNodePviP8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Adds a particle effect tied to one of the node's meshes ("DynamicParticleModifier"); a bad mesh index frees
@@ -639,7 +639,7 @@ void cMoveNode::addRail(tAddRailData* desc)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/movenode", cMoveNode_addHalo);
+INCLUDE_ASM("object/movenode", addHalo__9cMoveNodeRC12tAddHaloData);
 #ifdef SKIP_ASM
 /**
  * Adds a halo effect ("HaloModifier") to the node.
@@ -653,18 +653,18 @@ void cMoveNode::addHalo(const tAddHaloData& desc)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_transferFromOld);
+INCLUDE_ASM("object/movenode", transferFromOld__9cMoveNodeP13cInstanceNode);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_transferEffectModifier(cMoveNode* self, cMoveNode* other);
+extern "C" void transferEffectModifier__9cMoveNodeP9cMoveNode(cMoveNode* self, cMoveNode* other);
 
 
 
 /**
  * Takes over an old instance node's effects and transform, then deletes the old node.
  *
- * When the old node has effects (slot 16) they move over (cMoveNode_transferEffectModifier). If its transform (slot
+ * When the old node has effects (slot 16) they move over (cMoveNode::transferEffectModifier). If its transform (slot
  * 24) is this node's own instance matrix (Instance + 0x10) the old node is just deleted; otherwise the matrix is
- * copied, the old node deleted (keeping Instance's word +0x8), the copy applied with cMoveNode_addPosition1, TransferHack
+ * copied, the old node deleted (keeping Instance's word +0x8), the copy applied with cMoveNode::addPosition1, TransferHack
  * set and virtual slot 50 called.
  *
  * @param srcv  the node being replaced (On Tour cInstanceNode* pOldNode); null is ignored
@@ -694,12 +694,12 @@ void cMoveNode::transferFromOld(cInstanceNode* srcv)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_transferEffectModifier);
+INCLUDE_ASM("object/movenode", transferEffectModifier__9cMoveNodeP9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Moves another node's effect links into this node's modifier block, creating the block when needed.
  *
- * Uses tModifierBlock_transferEffectModifier (On Tour tModifierBlock::transferEffectModifier) on the other block's effect link (+0x10).
+ * Uses tModifierBlock::transferEffectModifier (On Tour tModifierBlock::transferEffectModifier) on the other block's effect link (+0x10).
  *
  * @param other  the node giving up its effects (On Tour oldNode)
  */
@@ -715,7 +715,7 @@ void cMoveNode::transferEffectModifier(cMoveNode* other)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_getRootTransform);
+INCLUDE_ASM("object/movenode", getRootTransform__9cMoveNode);
 #ifdef SKIP_ASM
 // The root transform modifier's getRootTransform (slot 18); taking the modifier by reference matches the register
 // allocation (as a direct call g++ keeps the block pointer in $2, retail $3).
@@ -739,10 +739,10 @@ const t4Matrix* cMoveNode::getRootTransform()
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_getInstAnimMats);
+INCLUDE_ASM("object/movenode", getInstAnimMats__9cMoveNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
 // The root transform modifier's getAnimMats (slot 23); taking the modifier by reference matches the target's register
-// allocation (see cMoveNode_getRootTransform).
+// allocation (see cMoveNode::getRootTransform).
 static inline const t4Matrix* animMats_60C0(cTransformModifier*& m, tInstanceRecord* inst)
 {
     return m->getAnimMats(inst);
@@ -768,7 +768,7 @@ const t4Matrix* cMoveNode::getInstAnimMats(tInstanceRecord* inst)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_getRootTransform1);
+INCLUDE_ASM("object/movenode", getRootTransform1__9cMoveNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
 struct sMnVEntryP_6128 {
     short delta;
@@ -808,9 +808,9 @@ const t4Matrix* cMoveNode::getRootTransform1(tInstanceRecord* inst)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_update);
+INCLUDE_ASM("object/movenode", update__9cMoveNode);
 #ifdef SKIP_ASM
-int cInstanceNode_runOnLoseFocusScript(void* self) __asm__("cInstanceNode_runOnLoseFocusScript__FPv");
+int cInstanceNode_runOnLoseFocusScript(void* self) __asm__("runOnLoseFocusScript__13cInstanceNode");
 
 
 /**
@@ -845,7 +845,7 @@ void cMoveNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_render);
+INCLUDE_ASM("object/movenode", render__9cMoveNode);
 #ifdef SKIP_ASM
 struct sMoveQuad;
 extern sMoveQuad t4mat_Identity[];
@@ -1069,19 +1069,19 @@ void cMoveNode::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_renderModel);
+INCLUDE_ASM("object/movenode", renderModel__9cMoveNodePC8t4Matrixi);
 #ifdef SKIP_ASM
 /**
  * Draws the node's model with caller-supplied animation matrices and draw flags.
  *
- * Returns early when the same world-cache visibility test as cMoveNode_render() fails. Otherwise draws through
+ * Returns early when the same world-cache visibility test as cMoveNode::render() fails. Otherwise draws through
  * the graphics manager's virtual slot 95 with an identity root transform, the modifier block's texture matrix
  * (adding flag 2) and light override when present, and the node's Fade (+0x24).
  *
  * @param tex    the animation matrices to draw with (On Tour renderModel's animMats)
  * @param flags  draw flags passed on to the graphics manager
  */
-// Draws the node with a caller-supplied texture and flags (visibility, rotation and light as in cMoveNode_render).
+// Draws the node with a caller-supplied texture and flags (visibility, rotation and light as in cMoveNode::render).
 void cMoveNode::renderModel(const t4Matrix* tex, int flags)
 {
     sMnCam_6298* cam = (sMnCam_6298*)cWorld_m_pTheWorld->m_pWorldCache;
@@ -1103,7 +1103,7 @@ void cMoveNode::renderModel(const t4Matrix* tex, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_setupOverlapSystem);
+INCLUDE_ASM("object/movenode", setupOverlapSystem__9cMoveNode);
 #ifdef SKIP_ASM
 // PORT: these take the box / radius as a second argument; the symbols are mangled with one parameter.
 
@@ -1112,7 +1112,7 @@ INCLUDE_ASM("object/movenode", cMoveNode_setupOverlapSystem);
  * Copies the instance's bounding box and radius into the node's modifier block.
  *
  * Does nothing unless the node has a modifier block that holds a transform modifier. The box and radius come
- * from cInstanceNode_getBoundBoxInfo().
+ * from cInstanceNode::getBoundBoxInfo().
  *
  * @param self_  the move node
  */
@@ -1136,7 +1136,7 @@ void cMoveNode::setupOverlapSystem()
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_restoreOverlapSystem);
+INCLUDE_ASM("object/movenode", restoreOverlapSystem__9cMoveNode);
 #ifdef SKIP_ASM
 #include "common.h"
 #include "replay/bxreplayframe.h"
@@ -1154,7 +1154,7 @@ void cMoveNode::restoreOverlapSystem()
 {
     char** modBlock = (char**)ModifierBlock;
     char* blk = modBlock ? *modBlock : 0;
-    // Binding a reference to the object matches the target register allocation (see cMoveNode_getRootTransform).
+    // Binding a reference to the object matches the target register allocation (see cMoveNode::getRootTransform).
     char*& transformModifier = blk;
     if (transformModifier == 0)
         return;
@@ -1178,7 +1178,7 @@ void cMoveNode::restoreOverlapSystem()
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_updateOverlapSystem);
+INCLUDE_ASM("object/movenode", updateOverlapSystem__9cMoveNode);
 #ifdef SKIP_ASM
 extern "C" void nash_Nash_movenode(void* mgr, int a, void* obj, tBoundBox* box, tBoundBox* old);
 
@@ -1189,7 +1189,7 @@ static inline t4Vector pos_68B0(cMoveNode* node)
 }
 
 // The root transform modifier's updateOverlapSystem (slot 24), the modifier taken by reference (see
-// cMoveNode_getRootTransform).
+// cMoveNode::getRootTransform).
 static inline void updateOverlap_68B0(cTransformModifier*& m)
 {
     m->updateOverlapSystem();
@@ -1227,12 +1227,12 @@ void cMoveNode::updateOverlapSystem()
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_hasBoundBox);
+INCLUDE_ASM("object/movenode", hasBoundBox__9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Tells whether the node's modifier block provides a bounding box.
  *
- * @return true when the node has a modifier block whose tModifierBlock_getBoundBox() is non-null
+ * @return true when the node has a modifier block whose tModifierBlock::getBoundBox() is non-null
  */
 bool cMoveNode::hasBoundBox()
 {
@@ -1244,12 +1244,12 @@ bool cMoveNode::hasBoundBox()
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_getBoundBox);
+INCLUDE_ASM("object/movenode", getBoundBox__C9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Returns the bounding box of the node's modifier block.
  *
- * @return tModifierBlock_getBoundBox() of the block at +0x1C, or 0 when the node has no modifier block
+ * @return tModifierBlock::getBoundBox() of the block at +0x1C, or 0 when the node has no modifier block
  */
 const tBoundBox* cMoveNode::getBoundBox() const
 {
@@ -1261,7 +1261,7 @@ const tBoundBox* cMoveNode::getBoundBox() const
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_hasIntersect);
+INCLUDE_ASM("object/movenode", hasIntersect__C9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Tells whether the node can be intersected, asking its transform modifier.
@@ -1284,7 +1284,7 @@ bool cMoveNode::hasIntersect() const
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_intersect);
+INCLUDE_ASM("object/movenode", intersect__9cMoveNodeR19cWorldIntersectTypeP14tIntersectInfoii);
 #ifdef SKIP_ASM
 /**
  * Intersects against the node's root transform modifier (slot 21), if it has one.
@@ -1310,7 +1310,7 @@ int cMoveNode::intersect(cWorldIntersectType& w, tIntersectInfo* intInfo, int nu
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_applyForce);
+INCLUDE_ASM("object/movenode", applyForce__9cMoveNodeRC14tIntersectInfoRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Passes a force to the node's modifier block (tModifierBlock::applyForce), when it has one.
@@ -1327,10 +1327,10 @@ void cMoveNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& force)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_updateIntersectInfo);
+INCLUDE_ASM("object/movenode", updateIntersectInfo__9cMoveNodeR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
- * Lets the node's modifier block fill in intersect info through tModifierBlock_updateIntersectInfo().
+ * Lets the node's modifier block fill in intersect info through tModifierBlock::updateIntersectInfo().
  *
  * Does nothing without a modifier block.
  *
@@ -1345,10 +1345,10 @@ void cMoveNode::updateIntersectInfo(tIntersectInfo& intInfo)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_signal);
+INCLUDE_ASM("object/movenode", signal__9cMoveNodeif);
 #ifdef SKIP_ASM
 /**
- * Passes a signal to the node's modifier block (tModifierBlock_signal, On Tour tModifierBlock::signal), when it has
+ * Passes a signal to the node's modifier block (tModifierBlock::signal, On Tour tModifierBlock::signal), when it has
  * one.
  *
  * @param id  the signal number
@@ -1363,7 +1363,7 @@ void cMoveNode::signal(int id, float value)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_writeToReplayFrame);
+INCLUDE_ASM("object/movenode", writeToReplayFrame__9cMoveNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a moving node to a replay frame: the instance-node part, debounce, fade, transfer flag and its
@@ -1387,7 +1387,7 @@ void cMoveNode::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_hasFocusCount);
+INCLUDE_ASM("object/movenode", hasFocusCount__C9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Tells whether the node keeps a focus count, which only a kTransform_MultiSpline root transform modifier does.
@@ -1407,11 +1407,11 @@ bool cMoveNode::hasFocusCount() const
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_incFocusCount);
+INCLUDE_ASM("object/movenode", incFocusCount__9cMoveNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
-// PORT: cMultiSplineModifier_incFocusCount takes one argument, but this caller passes a second ($5 = a1);
+// PORT: cMultiSplineModifier::incFocusCount takes one argument, but this caller passes a second ($5 = a1);
 // the original declaration it was compiled against must have had two parameters.
-int cMultiSplineModifier_incFocusCount_2(void* self, void* a1) __asm__("cMultiSplineModifier_incFocusCount__FPv");
+int cMultiSplineModifier_incFocusCount_2(void* self, void* a1) __asm__("incFocusCount__20cMultiSplineModifier");
 
 /**
  * Increments the focus count of a kTransform_MultiSpline root transform modifier.
@@ -1436,11 +1436,11 @@ int cMoveNode::incFocusCount(tInstanceRecord* pInst)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_decFocusCount);
+INCLUDE_ASM("object/movenode", decFocusCount__9cMoveNodeP15tInstanceRecord);
 #ifdef SKIP_ASM
-// PORT: cMultiSplineModifier_decFocusCount takes one argument, but this caller passes a second ($5 = a1);
+// PORT: cMultiSplineModifier::decFocusCount takes one argument, but this caller passes a second ($5 = a1);
 // the original declaration it was compiled against must have had two parameters.
-int cMultiSplineModifier_decFocusCount_2(void* self, void* a1) __asm__("cMultiSplineModifier_decFocusCount__FPv");
+int cMultiSplineModifier_decFocusCount_2(void* self, void* a1) __asm__("decFocusCount__20cMultiSplineModifier");
 
 /**
  * Decrements the focus count of a kTransform_MultiSpline root transform modifier.
@@ -1465,7 +1465,7 @@ int cMoveNode::decFocusCount(tInstanceRecord* pInst)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMoveNode_getFocusCount);
+INCLUDE_ASM("object/movenode", getFocusCount__C9cMoveNode);
 #ifdef SKIP_ASM
 /**
  * Returns the focus count of a node driven by a multi-spline modifier.

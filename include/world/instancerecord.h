@@ -47,8 +47,8 @@ CHECK_SIZE(tf4Matrix, 0x40);
 // An instance's streaming map (On Tour tStreamMap, 4 bytes).
 struct tStreamMap {
     unsigned char m_uiLocked;       // 0x0 [O]
-    unsigned char m_uiSectionID;    // 0x1 [O]; [U] cMoveNode_render reads record +0x7D (0xFF = shared)
-    short m_iHullID;                // 0x2 [O]; [U] cMoveNode_render reads record +0x7E
+    unsigned char m_uiSectionID;    // 0x1 [O]; [U] cMoveNode::render reads record +0x7D (0xFF = shared)
+    short m_iHullID;                // 0x2 [O]; [U] cMoveNode::render reads record +0x7E
 };
 
 CHECK_OFFSET(tStreamMap, m_uiLocked, 0x0);
@@ -62,21 +62,21 @@ struct tInstanceRecord {
                                     //      sNode_334458)
     int m_iFlags;                   // 0x08 [O]; [U] tested by the queries and the instance nodes
     cInstanceNode* m_pActiveNode;   // 0x0C [P] asserts "!pInst->m_pActiveNode", "Instance->m_pActiveNode";
-                                    //      [R] cInstanceNode_setActiveNode stores the node here, clearActiveNode clears it
+                                    //      [R] cInstanceNode::setActiveNode stores the node here, clearActiveNode clears it
     tf4Matrix m_fmTransform;        // 0x10 [O] (same offset); [U] the instance's world transform
-    tf4Vector m_fvBSphere;          // 0x50 [O]; [U] cMoveNode_render passes it to isSphereOccluded
-    tf3Vector m_fvMin;              // 0x60 [O]; [U] the instance's bound box (cMoveNode_render)
+    tf4Vector m_fvBSphere;          // 0x50 [O]; [U] cMoveNode::render passes it to isSphereOccluded
+    tf3Vector m_fvMin;              // 0x60 [O]; [U] the instance's bound box (cMoveNode::render)
     tf3Vector m_fvMax;              // 0x6C [O]; [U] ditto
     union {
         unsigned int m_RID;         // 0x78 [O] tResourceID (by order); [U] cInstanceMan_allocInstance writes the
-                                    //      section byte at +0x78; view sFrRider_B168 id (cFlagSet_RemoveFlag)
+                                    //      section byte at +0x78; view sFrRider_B168 id (cFlagSet::RemoveFlag)
         struct {
             unsigned int m_uiSectionID : 8; // the low byte, as tResourceID (world/worldcache.h)
             unsigned int m_uiUID : 24;      // the record index
         } m_bfRID;                  // 0x78 tResourceID's bit-fields ([P] "instId.m_bfRID.m_uiUID"); [U]
                                     //      cInstanceMan_getInstanceRecord stores both
     };
-    tStreamMap m_SMap;              // 0x7C [O]; [U] section +0x7D, hull +0x7E (cMoveNode_render)
+    tStreamMap m_SMap;              // 0x7C [O]; [U] section +0x7D, hull +0x7E (cMoveNode::render)
     tModelRecord* m_Model;          // 0x80 [O] (by order; tModelID); [U] the model {m_RID, m_iNumMeshes +4,
                                     //      m_MeshHeirarchy +8, m_MaterialBlock +0xC} (views sWsInst_4888,
                                     //      sFrRider_B168 track); resolveInstance resolves it
@@ -90,8 +90,9 @@ struct tInstanceRecord {
                                     //      ORs in (node index << 8) | 2; cAvalanche_getColour reads the index back
                                     //      (>> 8) (src/visualfx/avalanche.cpp)
     tMaterialBlockRecord* m_MaterialBlock; // 0x94 [O] (by order: the last member; tMaterialBlockID); [U]
-                                    //      resolveInstance copies the model's m_MaterialBlock here; cMoveNode_render,
-                                    //      cMoveNode_getMaterialBlock, cMeshAnimNode_render, the tex-flip setup read it
+                                    //      resolveInstance copies the model's m_MaterialBlock here; cMoveNode::render,
+                                    //      cMoveNode::getMaterialBlock, cMeshAnimNode::render, the tex-flip setup read
+                                    //      it
     char unk_098[0x14];             // 0x98
 };
 

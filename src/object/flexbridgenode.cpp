@@ -27,7 +27,7 @@
 #include "bx/ps2main.h"
 
 //100%
-INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_cFlexBridgeNode);
+INCLUDE_ASM("object/flexbridgenode", __15cFlexBridgeNodeiP15tInstanceRecordP11tSpringData);
 #ifdef SKIP_ASM
 struct tARGBCtor : tARGB {
     tARGBCtor() {}
@@ -71,7 +71,7 @@ cFlexBridgeNode::cFlexBridgeNode(int bucket, tInstanceRecord* pInst, tSpringData
 #endif
 
 //100%
-INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_cFlexBridgeNode1);
+INCLUDE_ASM("object/flexbridgenode", __15cFlexBridgeNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a flexible bridge node from a replay frame.
@@ -132,7 +132,7 @@ cFlexBridgeNode::~cFlexBridgeNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_setupGrid);
+INCLUDE_ASM("object/flexbridgenode", setupGrid__15cFlexBridgeNode);
 #ifdef SKIP_ASM
 extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox* box, tBoundBox* old);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -289,7 +289,7 @@ void cFlexBridgeNode::setupGrid()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_initSpringNodes);
+INCLUDE_ASM("object/flexbridgenode", initSpringNodes__15cFlexBridgeNode);
 #ifdef SKIP_ASM
 /**
  * Places the flex bridge's spring segments and records its end offsets.
@@ -312,7 +312,7 @@ void cFlexBridgeNode::initSpringNodes()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_applyForce);
+INCLUDE_ASM("object/flexbridgenode", applyForce__15cFlexBridgeNodeRC14tIntersectInfoRC8t4Vector);
 #ifdef SKIP_ASM
 static inline t4Vector Pos_6E38(const t4Matrix* m)
 {
@@ -364,7 +364,7 @@ void cFlexBridgeNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& 
 #endif
 
 //100%
-INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_updateIntersectInfo);
+INCLUDE_ASM("object/flexbridgenode", updateIntersectInfo__15cFlexBridgeNodeR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Adds the motion of the bridge segment that was hit to an intersection's velocities.
@@ -392,7 +392,7 @@ void cFlexBridgeNode::updateIntersectInfo(tIntersectInfo& intInfo)
 #endif
 
 //100%
-INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_intersect);
+INCLUDE_ASM("object/flexbridgenode", intersect__15cFlexBridgeNodeR19cWorldIntersectTypeP14tIntersectInfoii);
 #ifdef SKIP_ASM
 
 
@@ -496,14 +496,14 @@ int cFlexBridgeNode::intersect(cWorldIntersectType& tester, tIntersectInfo* out,
 #endif
 
 //100%
-INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_update);
+INCLUDE_ASM("object/flexbridgenode", update__15cFlexBridgeNode);
 #ifdef SKIP_ASM
-extern "C" void cFlexBridgeNode_updateGrid(cFlexBridgeNode*);
+extern "C" void updateGrid__15cFlexBridgeNode(cFlexBridgeNode*);
 
 /**
  * Updates a flexible bridge for one frame: steps its spring mesh (Mesh, +0x50), then rebuilds its grid.
  *
- * Calls cSpring_update() and then cFlexBridgeNode_updateGrid().
+ * Calls cSpring::update() and then cFlexBridgeNode::updateGrid().
  */
 void cFlexBridgeNode::update()
 {
@@ -513,7 +513,7 @@ void cFlexBridgeNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_updateGrid);
+INCLUDE_ASM("object/flexbridgenode", updateGrid__15cFlexBridgeNode);
 #ifdef SKIP_ASM
 // PORT: the unit declares nash_Nash_movenode with sBox00348058 (defined later); bound by asm label.
 extern "C" void nash_Nash_movenode_75D8(void* world, int type, void* node, void* box, void* old)
@@ -609,7 +609,7 @@ void cFlexBridgeNode::updateGrid()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_render);
+INCLUDE_ASM("object/flexbridgenode", render__15cFlexBridgeNode);
 #ifdef SKIP_ASM
 static inline int IsLoaded_7B80(tInstanceRecord* m)
 {
@@ -656,13 +656,13 @@ void cFlexBridgeNode::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_writeToReplayFrame);
+INCLUDE_ASM("object/flexbridgenode", writeToReplayFrame__15cFlexBridgeNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a flexible bridge to a replay frame: the cInstanceNode data, its spring mesh, then 0x30 bytes from
  * +0x20.
  *
- * The spring (+0x50) is written by cSpring_writeToReplayFrame (On Tour cSpring::writeToReplayFrame); the last block goes
+ * The spring (+0x50) is written by cSpring::writeToReplayFrame (On Tour cSpring::writeToReplayFrame); the last block goes
  * through the stream's virtual write (slot 1).
  *
  * @param stream  the replay frame stream to write to (On Tour cBxReplayFrame*)

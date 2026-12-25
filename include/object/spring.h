@@ -13,7 +13,7 @@ struct cBxReplayFrame;
 
 // A spring's parameters (On Tour struct tSpringData, 0x20; same offsets): the head of the world script's
 // tMakeFlexBridgeData (seg_1FBE38 derives it from this). [O] On Tour's cSpring::setupSpring(const tSpringData& sdata,
-// float len); [U] cSpring_setupSpring (view sSpringDesc_3E08) copies LSpring .. ForceScale into cSpring's members of
+// float len); [U] cSpring::setupSpring (view sSpringDesc_3E08) copies LSpring .. ForceScale into cSpring's members of
 // the same names, TorqueScale * 1e-6 into TorqueScale, LengthScale into Length and Width into Width.
 struct tSpringData {
     float LSpring;                  // 0x00 [O]; [U] -> LSpring
@@ -45,12 +45,12 @@ CHECK_OFFSET(tSpringData, Width, 0x1C);
 CHECK_SIZE(tSpringData, 0x20);
 
 // A chain of damped linear + angular springs (On Tour cSpring = cSpringState 0x24 + Nodes; no vptr). EA's
-// object/spring.cpp (src/object/spring.cpp: cSpring_cSpring__FPv, cSpring_cSpring1 (replay), cSpring::~cSpring,
-// cSpring_setupSpring, cSpring_setupNodes, cSpring_update, cSpring_writeToReplayFrame). [U] cSpring_setupSpring
+// object/spring.cpp (src/object/spring.cpp: cSpring::cSpring, cSpring::cSpring (replay), cSpring::~cSpring,
+// cSpring::setupSpring, cSpring::setupNodes, cSpring::update, cSpring::writeToReplayFrame). [U] cSpring::setupSpring
 // stores 0x0..0x24; writeToReplayFrame writes the 0x24-byte state, then Width * 0x50 bytes of Nodes.
 // One node of a cSpring (On Tour struct tSpringNode, 0x50). [R] cSpring's setupSpring allocates Width x 0x50
-// ("SpringNodes"); [U] cFlexBridgeNode_applyForce adds into F / T (view sSeg_6E38: force 0x30, torque 0x40),
-// cFlexBridgeNode_updateGrid reads P / O (view sFlexNode_75D8: pos 0x00, angle 0x20).
+// ("SpringNodes"); [U] cFlexBridgeNode::applyForce adds into F / T (view sSeg_6E38: force 0x30, torque 0x40),
+// cFlexBridgeNode::updateGrid reads P / O (view sFlexNode_75D8: pos 0x00, angle 0x20).
 struct tSpringNode {
     t4Vector P;                     // 0x00 [O]
     t4Vector V;                     // 0x10 [O]
@@ -78,20 +78,19 @@ struct cSpring {
     float LDamp;                    // 0x08 [O]; [U] setupSpring, update
     float ASpring;                  // 0x0C [O]; [U] setupSpring, update
     float ADamp;                    // 0x10 [O]; [U] setupSpring, update
-    float ForceScale;               // 0x14 [O]; [U] setupSpring; cFlexBridgeNode_applyForce (lwc1 0x64)
-    float TorqueScale;              // 0x18 [O]; [U] setupSpring; cFlexBridgeNode_applyForce (lwc1 0x68)
+    float ForceScale;               // 0x14 [O]; [U] setupSpring; cFlexBridgeNode::applyForce (lwc1 0x64)
+    float TorqueScale;              // 0x18 [O]; [U] setupSpring; cFlexBridgeNode::applyForce (lwc1 0x68)
     float Length;                   // 0x1C [O]; [U] setupSpring, update
     float SegLen;                   // 0x20 [O]; [U] setupSpring, update
     tSpringNode* Nodes;             // 0x24 [O]; [U] setupSpring allocates Width 0x50-byte nodes ("SpringNodes"),
                                     //      setupNodes / update walk them; the cFlexBridgeNode methods read +0x74
 
-    // Methods bound to their retail symbols by asm labels.
-    cSpring() __asm__("cSpring_cSpring__FPv");
-    cSpring(cBxReplayFrame* stream) __asm__("cSpring_cSpring1");
-    void setupSpring(tSpringData* sdata, float len) __asm__("cSpring_setupSpring");
-    void setupNodes() __asm__("cSpring_setupNodes");
-    void update() __asm__("cSpring_update");
-    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cSpring_writeToReplayFrame");
+    cSpring();
+    cSpring(cBxReplayFrame* stream);
+    void setupSpring(tSpringData* sdata, float len);
+    void setupNodes();
+    void update();
+    void writeToReplayFrame(cBxReplayFrame* stream);
 
     // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
     ~cSpring();

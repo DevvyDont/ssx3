@@ -27,13 +27,13 @@ struct cMoveNode;
 struct tModifierBlock;
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/particlenode", cParticleNode_cParticleNode1);
+INCLUDE_ASM("object/particlenode", __13cParticleNodeiP15tInstanceRecordP13tParticleDataPv);
 #ifdef SKIP_ASM
 /**
  * Constructs a particle node (node type 13) for an instance that takes over from its old node.
  *
- * Runs the cMoveNode record constructor cMoveNode_cMoveNode1, installs cParticleNode_vtbl, takes the old node's modifiers
- * (cMoveNode_transferFromOld) and adds the particle effect (cMoveNode_addParticle).
+ * Runs the cMoveNode record constructor cMoveNode::cMoveNode, installs cParticleNode_vtbl, takes the old node's modifiers
+ * (cMoveNode::transferFromOld) and adds the particle effect (cMoveNode_addParticle).
  *
  * @param bucket  update bucket
  * @param instRecord  instance record
@@ -49,13 +49,13 @@ cParticleNode::cParticleNode(int bucket, tInstanceRecord* instRecord, tParticleD
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/particlenode", cParticleNode_cParticleNode);
+INCLUDE_ASM("object/particlenode", __13cParticleNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a particle node: runs the cMoveNode constructor, then stores cParticleNode's vtable at +0xC.
  *
  * On Tour's version takes a bucket and a replay frame; they pass through in their registers to
- * cMoveNode_cMoveNode().
+ * cMoveNode::cMoveNode().
  *
  * @param bucket  update bucket
  * @param stream  the replay frame, passed on to the cMoveNode replay constructor
@@ -66,12 +66,12 @@ cParticleNode::cParticleNode(int bucket, cBxReplayFrame* stream) : cMoveNode(buc
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/particlenode", cParticleNode_update);
+INCLUDE_ASM("object/particlenode", update__13cParticleNode);
 #ifdef SKIP_ASM
 /**
  * Updates a particle node and deletes it once nothing keeps it alive.
  *
- * After cMoveNode_update(), returns when the modifier block's word at +0x10 is set (probably the head of its
+ * After cMoveNode::update(), returns when the modifier block's word at +0x10 is set (probably the head of its
  * effect link list, so an effect is still attached); otherwise calls the virtual destructor with flags 3.
  */
 void cParticleNode::update()
@@ -86,7 +86,7 @@ void cParticleNode::update()
 #endif
 
 //99.29%
-INCLUDE_ASM("object/particlenode", cParticleNode_writeToReplayFrame__FPv);
+INCLUDE_ASM("object/particlenode", writeToReplayFrame__13cParticleNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the particle node to the replay frame using the cMoveNode implementation.

@@ -7,7 +7,7 @@
 // (src/object/movenode.cpp) and the replay loader (src/object/modifierblock.cpp); On Tour 0xF0.
 // EA's source: d:/ssx/code/source/object/splinemodifier.cpp (preview assert).
 // Constructors cSplineModifier_cSplineModifier1 (tAddSplineData; 0x359460, src/object/splinemodifier.cpp) and
-// cSplineModifier_cSplineModifier (replay frame; reads 0x50 bytes into +0x10, then the cSpline); destructor
+// cSplineModifier::cSplineModifier (replay frame; reads 0x50 bytes into +0x10, then the cSpline); destructor
 // cSplineModifier__cSplineModifier; vtable cSplineModifier_vtbl (0x0048F250, 27 slots).
 // A FLAT layout: cTransformModifier (0x0: vptr) + cSplineModifierState (0x10-0x60, the replay block) + own fields.
 // On Tour's state members are in the same order; its three bools are 1 byte, retail's are 4 (lw/sw), so Complete/Start/
@@ -23,18 +23,18 @@
 #include "object/spline3d.h"
 
 // How a spline modifier turns its instance along the spline (OrientType; names ours). [U]
-// cSplineModifier_updateRootTransform and cMultiSplineModifier_updateNodes add the heading (atan2 of the direction's
+// cSplineModifier::updateRootTransform and cMultiSplineModifier::updateNodes add the heading (atan2 of the direction's
 // y and x, about z) for kSplineOrient_Heading and kSplineOrient_HeadingPitch, and the pitch (atan2 of z over the
 // horizontal length, about y) for kSplineOrient_Pitch and kSplineOrient_HeadingPitch.
 enum eSplineOrientType {
     kSplineOrient_None = 0, kSplineOrient_Pitch = 1, kSplineOrient_Heading = 2, kSplineOrient_HeadingPitch = 3
 };
 
-// The SequenceType that bounces between the spline's ends (name ours): [U] cSplineModifier_update reverses the
+// The SequenceType that bounces between the spline's ends (name ours): [U] cSplineModifier::update reverses the
 // velocity at either end for it; 0 and 4 stop there, any other type wraps around.
 enum { kSplineSeq_PingPong = 2 };
 
-// The script signals a spline modifier handles (names ours): [U] cSplineModifier_signal sets the speed and starts for
+// The script signals a spline modifier handles (names ours): [U] cSplineModifier::signal sets the speed and starts for
 // kSplineSignal_SetSpeed, starts for kSplineSignal_Start and reverses and starts for kSplineSignal_Reverse.
 enum eSplineSignal { kSplineSignal_SetSpeed = 400, kSplineSignal_Start = 401, kSplineSignal_Reverse = 402 };
 
@@ -47,7 +47,7 @@ struct tAddSplineData {
     tResourceID SplineId;           // 0x04 [O] tResourceID; [U] cSpline_init(&Spline, SplineId)
     int Sequence;                   // 0x08 [O]; [U] -> SequenceType
     int Orient;                     // 0x0C [O]; [U] -> OrientType
-    float Speed;                    // 0x10 [O]; [U] cSplineModifier_setSpeed; its sign picks the direction
+    float Speed;                    // 0x10 [O]; [U] cSplineModifier::setSpeed; its sign picks the direction
     float Heading;                  // 0x14 [O]; [U] degrees -> HeadTweak (radians)
     float StartDistance;            // 0x18 [O]; [U] -> OffsetDistance when non-zero
     float RandomDistance;           // 0x1C [O]; [U] OffsetDistance += AIrandf(-1, 1) * RandomDistance
@@ -84,7 +84,7 @@ CHECK_SIZE(tAddSplineData, 0x30);
 // The replayed state of a spline modifier (On Tour cSplineModifierState, 0x50). cSplineModifier holds these members
 // inline at 0x10 (the FLAT layout below). [O] member order; retail's three bools are words (see above);
 // [R] the replay ctor reads 0x50 bytes into +0x10 and writeToReplayFrame writes them; [U]
-// cSplineModifier_updateRootTransform reads HeadTweak through this part (+0x10, then +0x28).
+// cSplineModifier::updateRootTransform reads HeadTweak through this part (+0x10, then +0x28).
 struct cSplineModifierState {
     tBoundBox BoundBox;             // 0x00 [O]
     int SequenceType;               // 0x20 [O]
@@ -128,7 +128,7 @@ struct cSplineModifier : public cTransformModifier {
     float OffsetDistance;           // 0x3C [O]; [R] ctor1; [U] update advances it, updateRootTransform reads it
     float Force;                    // 0x40 [O]; [R] ctor1; [U] update
     float ForceTime;                // 0x44 [O]; [R] ctor1; [U] update counts it down
-    float Velocity;                 // 0x48 [O]; [U] cSplineModifier_setSpeed (speed * 27.78), signal, update,
+    float Velocity;                 // 0x48 [O]; [U] cSplineModifier::setSpeed (speed * 27.78), signal, update,
                                     //      updateIntersectInfo
     float Radius;                   // 0x4C [O]; [P]/[U] getRadius/setRadius (lwc1/swc1 0x4C); [R] ctor1 zeroes it
     bool Complete;                  // 0x50 [O] bool (4 bytes in retail); [U] isComplete/clearComplete, update, signal
@@ -144,28 +144,28 @@ struct cSplineModifier : public cTransformModifier {
     float X2;                       // 0xD0 [O]; [R] ctors zero it; [U] updateRootTransform, updateIntersectInfo
     float Y2;                       // 0xD4 [O]; [R] ctors zero it; [U] updateRootTransform, updateIntersectInfo
     cSpline Spline;                 // 0xD8 [O]; [R] ctors: SplineId -1, SegIndex 0, Seg 0, Length 0; the replay ctor
-                                    //      calls cSpline_readFromReplayFrame(+0xD8)
+                                    //      calls cSpline::readFromReplayFrame(+0xD8)
     char unk_E8[0x8];               // 0xE8 padding to the 0xF0 allocation
 
     // Methods bound to their retail symbols by asm labels.
-    cSplineModifier(cBxReplayFrame* stream) __asm__("cSplineModifier_cSplineModifier");
+    cSplineModifier(cBxReplayFrame* stream);
     cSplineModifier(tAddSplineData* desc) __asm__("cSplineModifier_cSplineModifier1");
     virtual ~cSplineModifier();   // g++'s own symbol _$_15cSplineModifier (the retail label renamed)
-    virtual void update() __asm__("cSplineModifier_update");
-    virtual void updateRootTransform() __asm__("cSplineModifier_updateRootTransform");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cSplineModifier_writeToReplayFrame");
-    void setSpeed(float speed) __asm__("cSplineModifier_setSpeed");
-    virtual void clearComplete() __asm__("cSplineModifier_clearComplete__FPv");
-    virtual const tBoundBox* getBoundBox() const __asm__("cSplineModifier_getBoundBox__FPv");
-    virtual float getRadius() const __asm__("cSplineModifier_getRadius__FPv");
-    virtual void setRadius(float val) __asm__("cSplineModifier_setRadius__FPvf");
-    virtual int getTransformType() const __asm__("cSplineModifier_getTransformType__FPv");
-    virtual void signal(int msg, float value) __asm__("cSplineModifier_signal");
-    virtual void setBoundBox(const tBoundBox& boundbox) __asm__("cSplineModifier_setBoundBox");
-    virtual const t4Matrix* getRootTransform() __asm__("cSplineModifier_getRootTransform");
-    virtual void updateIntersectInfo(tIntersectInfo& body) __asm__("cSplineModifier_updateIntersectInfo");
-    virtual bool isComplete() __asm__("cSplineModifier_isComplete__FPv");
-    virtual bool isRootTransformDirty() const __asm__("cSplineModifier_isRootTransformDirty__FPv");
+    virtual void update();
+    virtual void updateRootTransform();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    void setSpeed(float speed);
+    virtual void clearComplete();
+    virtual const tBoundBox* getBoundBox() const;
+    virtual float getRadius() const;
+    virtual void setRadius(float val);
+    virtual int getTransformType() const;
+    virtual void signal(int msg, float value);
+    virtual void setBoundBox(const tBoundBox& boundbox);
+    virtual const t4Matrix* getRootTransform();
+    virtual void updateIntersectInfo(tIntersectInfo& body);
+    virtual bool isComplete();
+    virtual bool isRootTransformDirty() const;
 };
 
 CHECK_OFFSET(cSplineModifier, unk_04, 0x04);

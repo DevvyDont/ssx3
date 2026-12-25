@@ -10,19 +10,19 @@
 // "SameKind(tData,pInst)", "mFlagVertsHorizontal < kMaxVerticiesHorizontal",
 // "mInstances[i]->m_Model.m_pModel->m_RID == mModelID" follow that path); EA's header is likely flagnode.h - this one
 // is named after the splat unit (the cFlagNode staging already uses object/flagnode.h; merge if wanted).
-// Retail: splat units object/flagnode (tFlagState_tFlagState 0x0034AC88 .. cFlagSet_RemoveFlag 0x0034B168),
+// Retail: splat units object/flagnode (tFlagState_tFlagState 0x0034AC88 .. cFlagSet::RemoveFlag 0x0034B168),
 // object/flagnode (CreateMesh 0x0034B228 .. readFromReplayFrame 0x0034C378, then cFlagManager) and the inline
-// cFlagSet_Empty in object/all_in_one_object (0x00361750).
+// cFlagSet::Empty in object/all_in_one_object (0x00361750).
 //
-// Size 0x188: [R] cFlagManager_cFlagManager constructs 15 cFlagSet from +0x20 with stride 0x188; [O] On Tour's
+// Size 0x188: [R] cFlagManager::cFlagManager constructs 15 cFlagSet from +0x20 with stride 0x188; [O] On Tour's
 // cFlagSet is 0x188 with the same member offsets (no bools; t3Vector is 12 bytes in both).
-// Base: tFlagSetState (0x60, On Tour struct; the ctor runs tFlagSetState_tFlagSetState(this) first); it holds the
+// Base: tFlagSetState (0x60, On Tour struct; the ctor runs tFlagSetState::tFlagSetState(this) first); it holds the
 // set's tFlagState (0x58) and model id. cFlagSet declares the first virtual (~cFlagSet), so its vptr follows its own
 // data: 0x184 = cFlagSet_vtbl (0x0048FBF8, 1 slot: the dtor; `_vt$8cFlagSet` is bound to it).
 // tFlagState (0x58) is also built on the stack by cFlagNode's ctor and copied into a set by AddFlag.
 //
-// Real C++ classes (cFlagSet : tFlagSetState, cFlagManager : cObjNode). Tags: [R] retail ctors (cFlagSet_cFlagSet,
-// tFlagSetState_tFlagSetState, tFlagState_tFlagState), the dtor, the allocations; [P] member names in the preview's
+// Real C++ classes (cFlagSet : tFlagSetState, cFlagManager : cObjNode). Tags: [R] retail ctors (cFlagSet::cFlagSet,
+// tFlagSetState::tFlagSetState, tFlagState_tFlagState), the dtor, the allocations; [P] member names in the preview's
 // assert strings (above) and the out-of-line inline Empty__8cFlagSet; [U] how retail code uses the field; [O] SSX On
 // Tour's DWARF (tFlagState, tFlagSetState, cFlagSet, cFlagManager: member names, order and the same offsets). t3Vector
 // members are float[3].
@@ -71,7 +71,7 @@ CHECK_SIZE(tFlagState, 0x058);
 
 // World-script data that makes a flag node (On Tour tMakeFlagData, 0x6C; same offsets): MakeFlagFunc
 // (wscript/wscriptfunc)
-// fills it, cFlagNode_cFlagNode reads it and tFlagState_tFlagState converts it.
+// fills it, cFlagNode::cFlagNode reads it and tFlagState_tFlagState converts it.
 struct tMakeFlagData {
     tResourceID InstId;             // 0x00 [O] tResourceID
     int BaseSideHeld;               // 0x04 [O]
@@ -150,7 +150,7 @@ CHECK_SIZE(tMakeFlagData, 0x6C);
 
 struct cBxReplayFrame;
 
-// tFlagSetState: [O] cFlagSet's base (0x60). [R] its out-of-line ctor tFlagSetState_tFlagSetState.
+// tFlagSetState: [O] cFlagSet's base (0x60). [R] its out-of-line ctor tFlagSetState::tFlagSetState.
 struct tFlagSetState {
     tFlagState mFlagData;           // 0x000 [O]; [U] AddFlag copies the caller's tFlagState into it (ldl/ldr, 0x58
                                     //       bytes); SameKind compares it; update / render / updateGrid / CreateMesh read it
@@ -159,7 +159,7 @@ struct tFlagSetState {
     int mCurrentNumInstances;       // 0x05C [O]; [R] tFlagSetState ctor: 0; [P] Empty__8cFlagSet; [U] Empty, AddFlag,
                                     //       RemoveFlag, update, render, write/readFromReplayFrame
 
-    tFlagSetState() __asm__("tFlagSetState_tFlagSetState");
+    tFlagSetState();
 };
 
 CHECK_OFFSET(tFlagSetState, mFlagData, 0x000);
@@ -184,22 +184,22 @@ struct cFlagSet : public tFlagSetState {
                                     //       cycles 0..1)
     tInstanceRecord* mInstances[60]; // 0x094 [O]; [P] assert "mInstances[i]->m_Model..."; [R] ctor zeroes 60 words
                                     //       (0x180 down to 0x94); [U] AddFlag / RemoveFlag / render / replay
-    //   the vptr 0x184 [R] cFlagSet_cFlagSet and the dtor store cFlagSet_vtbl
+    //   the vptr 0x184 [R] cFlagSet::cFlagSet and the dtor store cFlagSet_vtbl
 
     // Methods bound to their retail symbols by asm labels.
-    cFlagSet() __asm__("cFlagSet_cFlagSet");
+    cFlagSet();
     virtual ~cFlagSet();            // 1 (_$_8cFlagSet)
-    void CreateMesh(tInstanceRecord* item) __asm__("cFlagSet_CreateMesh");
-    void PurgeMesh() __asm__("cFlagSet_PurgeMesh");
-    void update() __asm__("cFlagSet_update");
-    void render() __asm__("cFlagSet_render");
-    void updateGrid(t3Vector* vout) __asm__("cFlagSet_updateGrid");
-    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cFlagSet_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cFlagSet_readFromReplayFrame");
-    bool SameKind(tFlagState* data, tInstanceRecord* ctx) __asm__("cFlagSet_SameKind");
-    void AddFlag(tFlagState* def, tInstanceRecord* mesh) __asm__("cFlagSet_AddFlag");
-    bool Empty() __asm__("cFlagSet_Empty");
-    bool RemoveFlag(tInstanceRecord* rider) __asm__("cFlagSet_RemoveFlag");
+    void CreateMesh(tInstanceRecord* item);
+    void PurgeMesh();
+    void update();
+    void render();
+    void updateGrid(t3Vector* vout);
+    void writeToReplayFrame(cBxReplayFrame* stream);
+    void readFromReplayFrame(cBxReplayFrame* stream);
+    bool SameKind(tFlagState* data, tInstanceRecord* ctx);
+    void AddFlag(tFlagState* def, tInstanceRecord* mesh);
+    bool Empty();
+    bool RemoveFlag(tInstanceRecord* rider);
 
     static int mgFrameToUpdateGridCounter __asm__("cFlagSet_mgFrameToUpdateGridCounter");
 };
@@ -229,8 +229,8 @@ RETAIL_VTABLE_ALIAS("_vt$8cFlagSet", "cFlagSet_vtbl")
 // object/all_in_one_object (0x00361760). Vtable cFlagManager_vtbl (0x0048FB80, 13 slots: cObjNode's with 1 dtor, 2
 // update,
 // 4 render, 12 writeToReplayFrame, 13 readFromReplayFrame overridden).
-// Size 0x1718: [R] cGame::load allocates operator new(5912 = 0x1718, "cFlagManager") + cFlagManager_cFlagManager(p, 2),
-// and the ctor builds 15 cFlagSet at +0x20 with stride 0x188 (0x20 + 15 * 0x188 = 0x1718); the dtor's array cleanup
+// Size 0x1718: [R] cGame::load allocates operator new(5912 = 0x1718, "cFlagManager") + cFlagManager::cFlagManager(p,
+// 2), and the ctor builds 15 cFlagSet at +0x20 with stride 0x188 (0x20 + 15 * 0x188 = 0x1718); the dtor's array cleanup
 // walks back from +0x1718. [O] On Tour's cFlagManager is 0x1714 with mFlagSets at 0x1C: its cObjNode is 0xC, retail's
 // 0x10 (object/objnode.h), so every member sits 4 bytes later in retail.
 // Base: cObjNode (0x00-0x10, object/objnode.h), written out inline. cObjNode declares the virtuals, so the vptr is
@@ -247,26 +247,25 @@ struct cFlagManager : public cObjNode {
     //   [R] cFlagManager_vtbl (0x0048FB80) in the ctor and the dtor
     // --- cFlagManager
     float mCurrentWindFactor;       // 0x010 [O]; [P] GetWindFactor (lwc1 0x10); [R] ctor 0 (sw $0); [U] update stores
-                                    //       mWindBase + mWindDelta * mWindTime; cFlagManager_GetWindFactor returns it
+                                    //       mWindBase + mWindDelta * mWindTime; cFlagManager::GetWindFactor returns it
     float mWindBase;                // 0x014 [O]; [R] ctor 0.5; [U] update adds mWindDelta once a second
     float mWindDelta;               // 0x018 [O]; [R] ctor 0.25; [U] update re-rolls it in [-amp, amp), clamped so
                                     //       base + delta stays in [0, 1]
     float mWindTime;                // 0x01C [O]; [R] ctor 0 (sw $0); [U] update adds 1 / frame rate and wraps at 1
-    cFlagSet mFlagSets[15];         // 0x020 [O] kNumFlagSets = 15; [R] ctor: cFlagSet_cFlagSet on each (stride 0x188);
+    cFlagSet mFlagSets[15];         // 0x020 [O] kNumFlagSets = 15; [R] ctor: cFlagSet::cFlagSet on each (stride 0x188);
                                     //       dtor: each set's virtual dtor (slot 1, vptr at +0x184) in reverse;
                                     //       [U] AddFlag / RemoveFlag / update / render test mCurrentNumInstances (+0x5C);
                                     //       write/readFromReplayFrame call the sets' replay methods
 
-    // Methods bound to their retail symbols by asm labels.
-    cFlagManager(int bucket) __asm__("cFlagManager_cFlagManager");
-    void AddFlag(tInstanceRecord* node, tFlagState* desc) __asm__("cFlagManager_AddFlag");
-    void RemoveFlag(tInstanceRecord* instRecord) __asm__("cFlagManager_RemoveFlag");
-    float GetWindFactor() __asm__("cFlagManager_GetWindFactor");
+    cFlagManager(int bucket);
+    void AddFlag(tInstanceRecord* node, tFlagState* desc);
+    void RemoveFlag(tInstanceRecord* instRecord);
+    float GetWindFactor();
     virtual ~cFlagManager();   // g++'s own symbol _$_12cFlagManager (the retail label renamed)
-    virtual void update() __asm__("cFlagManager_update");
-    virtual void render() __asm__("cFlagManager_render");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cFlagManager_writeToReplayFrame");
-    virtual void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cFlagManager_readFromReplayFrame");
+    virtual void update();
+    virtual void render();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    virtual void readFromReplayFrame(cBxReplayFrame* stream);
 };
 
 CHECK_OFFSET(cFlagManager, mCurrentWindFactor, 0x010);

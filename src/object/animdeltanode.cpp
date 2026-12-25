@@ -12,7 +12,7 @@
 #include "render/particle.h"
 
 //100%
-INCLUDE_ASM("object/animdeltanode", cAnimDeltaNode_cAnimDeltaNode1);
+INCLUDE_ASM("object/animdeltanode", __14cAnimDeltaNodeiP15tInstanceRecordPC18tMakeAnimDeltaData);
 #ifdef SKIP_ASM
 /**
  * Constructs an anim delta node (node type ATYPE_ANIMDELTA): an animated object that plays while a delta budget lasts.
@@ -33,7 +33,7 @@ cAnimDeltaNode::cAnimDeltaNode(int bucket, tInstanceRecord* instRecord, const tM
 #endif
 
 //100%
-INCLUDE_ASM("object/animdeltanode", cAnimDeltaNode_cAnimDeltaNode);
+INCLUDE_ASM("object/animdeltanode", __14cAnimDeltaNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Rebuilds an animation delta node from a replay frame: the cAnimObjectNode part, then its 4-byte Delta (On Tour
@@ -49,13 +49,13 @@ cAnimDeltaNode::cAnimDeltaNode(int bucket, cBxReplayFrame* stream) : cAnimObject
 #endif
 
 //100%
-INCLUDE_ASM("object/animdeltanode", cAnimDeltaNode_updateNode);
+INCLUDE_ASM("object/animdeltanode", updateNode__14cAnimDeltaNode);
 #ifdef SKIP_ASM
 /**
  * Updates an anim delta node: the animation runs while Delta is positive and Delta drains by the speed.
  *
  * Resets the frame-event times (+0x24, +0x28). Unless the node is complete (+0x8): with Delta (+0x6C) above 0 and the
- * delay (+0xC) at 0, Delta drops by |speed| (+0x10) down to 0; the base update (cAnimObjectNode_updateNode) runs and +0x4 records
+ * delay (+0xC) at 0, Delta drops by |speed| (+0x10) down to 0; the base update (cAnimObjectNode::updateNode) runs and +0x4 records
  * whether Delta is still positive. With Delta at 0 the delay counts down. RootTransformDirty (+0x42) is set unless the
  * animated branch returned early.
  *
@@ -104,11 +104,11 @@ bool cAnimDeltaNode::updateNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/animdeltanode", cAnimDeltaNode_signal);
+INCLUDE_ASM("object/animdeltanode", signal__14cAnimDeltaNodeif);
 #ifdef SKIP_ASM
 /**
  * Handles a signal on an anim delta node: kAnimDeltaSignal_AddDelta adds arg / 30 to Delta (+0x6C); others go to
- * cAnimObjectNode_signal.
+ * cAnimObjectNode::signal.
  *
  * @param id  signal id
  * @param signalArg  signal argument
@@ -124,10 +124,10 @@ void cAnimDeltaNode::signal(int id, float signalArg)
 #endif
 
 //100%
-INCLUDE_ASM("object/animdeltanode", cAnimDeltaNode_writeToReplayFrame);
+INCLUDE_ASM("object/animdeltanode", writeToReplayFrame__14cAnimDeltaNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
- * Writes an anim delta node to a replay frame: the animated-object part (cAnimObjectNode_writeToReplayFrame), then Delta (+0x6C).
+ * Writes an anim delta node to a replay frame: the animated-object part (cAnimObjectNode::writeToReplayFrame), then Delta (+0x6C).
  *
  * @param stream  replay stream to write to
  */

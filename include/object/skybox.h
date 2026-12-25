@@ -9,14 +9,14 @@
 // EA's source path is not in the preview's assert strings; On Tour compiles it in object/all_in_one_object.cpp, and
 // retail keeps its methods in splat unit object/skybox (0x00353AC0 ctor .. 0x00353D98 reset), hence object/.
 //
-// Size 0x18: [R] cGame::load does cMemMan_alloc(0x18, "SkyBox") + cSkyBox_cSkyBox (src/main/game.cpp); the ctor
+// Size 0x18: [R] cGame::load does cMemMan_alloc(0x18, "SkyBox") + cSkyBox::cSkyBox (src/main/game.cpp); the ctor
 // writes 0x4-0x14. On Tour: 0x14 (its cObjNode is 0xC, 4 bytes smaller; m_iSectionID 0xC, m_pInstanceSky 0x10).
 // Base cObjNode (object/objnode.h; retail 0x10: unk_00, Next, Prev, vptr).
 // The ctor inlines cObjNode() (zeroes Next/Prev) and stores cSkyBox_vtbl (0x0048F008, 13 cObjNode
-// slots: 1 dtor cSkyBox__cSkyBox__FPv, 4 render cSkyBox_render; 2, 3 and 5-13 are cObjNode's defaults).
+// slots: 1 dtor cSkyBox__cSkyBox__FPv, 4 render cSkyBox::render; 2, 3 and 5-13 are cObjNode's defaults).
 //
 // Derives from cObjNode; its own members FLAT, like main/game.h. Evidence tags:
-//   [R] retail ctor cSkyBox_cSkyBox__FPv, dtor cSkyBox__cSkyBox__FPv and the 0x18 allocation;
+//   [R] retail ctor cSkyBox::cSkyBox, dtor cSkyBox__cSkyBox__FPv and the 0x18 allocation;
 //   [P] the July 2003 preview's inline getSection__7cSkyBox (lw 0x10); tools/layout_xlate.py sees preview == retail
 //       at 0xC (the dtor's vptr store) and nothing else to measure; retail inlines getSection in cSectionMan::skySwap
 //       (lw 0x10);
@@ -43,11 +43,11 @@ struct cSkyBox : public cObjNode {
                                         //      resource set, reset 0; render skips when 0, sets bit 2 / clears bit 1 of
                                         //      the record's +0x8 flags and draws it (graphics slot 95, model +0x80)
 
-    cSkyBox() __asm__("cSkyBox_cSkyBox__FPv");
+    cSkyBox();
     virtual ~cSkyBox();   // g++'s own symbol _$_7cSkyBox (the retail label renamed)
-    void setSection(int id) __asm__("cSkyBox_setSection");
-    int reset() __asm__("cSkyBox_reset__FPv");
-    virtual void render() __asm__("cSkyBox_render");
+    void setSection(int id);
+    int reset();
+    virtual void render();
 };
 
 CHECK_OFFSET(cSkyBox, m_iSectionID, 0x10);

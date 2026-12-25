@@ -11,12 +11,12 @@
 #include "placementnew.h"
 
 //100%
-INCLUDE_ASM("object/objnode", cObjNode_cObjNode1);
+INCLUDE_ASM("object/objnode", __8cObjNodei);
 #ifdef SKIP_ASM
 /**
  * Constructs an object node and adds it to a render bucket.
  *
- * Stores cObjNode's vtable and calls cBucketMan_add(&gBucketMan, self, param2), which appends the node to one
+ * Stores cObjNode's vtable and calls cBucketMan::add(&gBucketMan, self, param2), which appends the node to one
  * of that bucket's two lists depending on the bucket's flags.
  *
  * @param bucket  bucket index (callers pass 3, 4, 6 and others)
@@ -28,7 +28,7 @@ cObjNode::cObjNode(int bucket)
 #endif
 
 //99.94%
-INCLUDE_ASM("object/objnode", cObjNode_cObjNode__FP8cObjNodePv);
+INCLUDE_ASM("object/objnode", __8cObjNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a scene object node and adds it to a bucket of the global bucket manager (gBucketMan).
@@ -72,12 +72,12 @@ extern "C" void cObjNode__cObjNode(cObjNode* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("object/objnode", cTypeObjNode_cTypeObjNode1);
+INCLUDE_ASM("object/objnode", __12cTypeObjNodei12tObjNodeType);
 #ifdef SKIP_ASM
 /**
  * Constructs the typed object-node base of a node.
  *
- * Runs cObjNode_cObjNode1 with the bucket, installs cTypeObjNode_vtbl, stores type at +0x10, clears the flags (+0x12)
+ * Runs cObjNode::cObjNode with the bucket, installs cTypeObjNode_vtbl, stores type at +0x10, clears the flags (+0x12)
  * and increments the live count for that type (cTypeObjNode::ObjNodeCount[type]).
  *
  * @param bucket  update bucket
@@ -92,7 +92,7 @@ cTypeObjNode::cTypeObjNode(int bucket, tObjNodeType type) : cObjNode(bucket)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cTypeObjNode_cTypeObjNode);
+INCLUDE_ASM("object/objnode", __12cTypeObjNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Recreates a typed object node from a replay frame and counts it in the per-type live counts
@@ -122,7 +122,7 @@ cTypeObjNode::~cTypeObjNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cSortObjNode_cSortObjNode1);
+INCLUDE_ASM("object/objnode", __12cSortObjNodei12tObjNodeType);
 #ifdef SKIP_ASM
 static inline int objNextId_4850(int* c)
 {
@@ -132,7 +132,7 @@ static inline int objNextId_4850(int* c)
 /**
  * Constructs the sorted object-node base of a node.
  *
- * Runs cTypeObjNode_cTypeObjNode1, installs cSortObjNode_vtbl and takes SortIndex (+0x14) from
+ * Runs cTypeObjNode::cTypeObjNode, installs cSortObjNode_vtbl and takes SortIndex (+0x14) from
  * cSortObjNode::ObjNodeNoSortIndex for ATYPE_DEAD or cSortObjNode::ObjNodeSortIndex otherwise, post-incrementing the
  * counter.
  *
@@ -152,7 +152,7 @@ cSortObjNode::cSortObjNode(int bucket, tObjNodeType type) : cTypeObjNode(bucket,
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/objnode", cSortObjNode_cSortObjNode);
+INCLUDE_ASM("object/objnode", __12cSortObjNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Recreates a sorted object node from a replay frame: the typed-node part and its sort index.
@@ -179,7 +179,7 @@ cSortObjNode::~cSortObjNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cTypeObjNode_writeToReplayFrame);
+INCLUDE_ASM("object/objnode", writeToReplayFrame__12cTypeObjNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a typed object node's type and flags to a replay frame.
@@ -193,7 +193,7 @@ void cTypeObjNode::writeToReplayFrame(cBxReplayFrame* obj)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/objnode", cSortObjNode_writeToReplayFrame);
+INCLUDE_ASM("object/objnode", writeToReplayFrame__12cSortObjNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a sorted object node to a replay frame: its type and flags, then its sort index.
@@ -208,7 +208,7 @@ void cSortObjNode::writeToReplayFrame(cBxReplayFrame* obj)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_cBucketMan__FPv);
+INCLUDE_ASM("object/objnode", __10cBucketMan);
 #ifdef SKIP_ASM
 /**
  * Constructs the bucket manager by zeroing its first two words.
@@ -221,7 +221,7 @@ cBucketMan::cBucketMan()
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_init);
+INCLUDE_ASM("object/objnode", init__10cBucketMani);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
@@ -289,15 +289,15 @@ void cBucketMan::init(int n)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_purge);
+INCLUDE_ASM("object/objnode", purge__10cBucketMan);
 #ifdef SKIP_ASM
-extern "C" void cBucketMan_purgeBucket(cBucketMan* self, int index);
+extern "C" void purgeBucket__10cBucketMani(cBucketMan* self, int index);
 extern "C" void cObjNode__cObjNode_2(void* self, int flags) __asm__("_$_8cObjNode");
 
 /**
  * Empties every bucket and frees the bucket array.
  *
- * Purges buckets 0 .. count - 1 (cBucketMan_purgeBucket), then destroys the 0x44-byte buckets in reverse (their four
+ * Purges buckets 0 .. count - 1 (cBucketMan::purgeBucket), then destroys the 0x44-byte buckets in reverse (their four
  * cObjNode list heads), frees the array (with its new[] header) and clears mBuckets and the count.
  */
 void cBucketMan::purge()
@@ -335,7 +335,7 @@ void cBucketMan::purge()
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_add);
+INCLUDE_ASM("object/objnode", add__10cBucketManP8cObjNodei);
 #ifdef SKIP_ASM
 /**
  * Links a scene node into one of a bucket's two node lists, right after the list's head sentinel.
@@ -364,11 +364,11 @@ void cBucketMan::add(cObjNode* node, int index)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_mergeBucket);
+INCLUDE_ASM("object/objnode", mergeBucket__10cBucketMani);
 #ifdef SKIP_ASM
-extern "C" void* cBucketMan_last(cBucketMan* self, int index);
-extern "C" void* cBucketMan_prev(cBucketMan* self, cObjNode* node, int index);
-extern "C" void* cBucketMan_addnext(cBucketMan* self, cObjNode* node, int index);
+extern "C" void* last__10cBucketMani(cBucketMan* self, int index);
+extern "C" void* prev__10cBucketManP8cObjNodei(cBucketMan* self, cObjNode* node, int index);
+extern "C" void* addnext__10cBucketManP8cObjNodei(cBucketMan* self, cObjNode* node, int index);
 
 
 
@@ -425,7 +425,7 @@ void cBucketMan::mergeBucket(int index)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_remove);
+INCLUDE_ASM("object/objnode", remove__10cBucketManP8cObjNode);
 #ifdef SKIP_ASM
 /**
  * Unlinks a node from its bucket list.
@@ -445,7 +445,7 @@ void cBucketMan::remove(cObjNode* node)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_unlink);
+INCLUDE_ASM("object/objnode", unlink__10cBucketManP8cObjNode);
 #ifdef SKIP_ASM
 /**
  * Removes @p node from its bucket with remove() and then clears the node's Next and Prev links.
@@ -461,7 +461,7 @@ void cBucketMan::unlink(cObjNode* node)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_first__FP10cBucketMani);
+INCLUDE_ASM("object/objnode", first__10cBucketMani);
 #ifdef SKIP_ASM
 /**
  * Returns the first node of a bucket's main list, or 0 when the list is empty.
@@ -479,7 +479,7 @@ void* cBucketMan::first(int index)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_last);
+INCLUDE_ASM("object/objnode", last__10cBucketMani);
 #ifdef SKIP_ASM
 /**
  * Returns the last node of one bucket's list, or 0 when the bucket is empty.
@@ -498,7 +498,7 @@ void* cBucketMan::last(int index)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_next__FP10cBucketManPvi);
+INCLUDE_ASM("object/objnode", next__10cBucketManP8cObjNodei);
 #ifdef SKIP_ASM
 /**
  * Returns the node after @p node in a bucket's main list, or 0 at the end of the list.
@@ -519,7 +519,7 @@ void* cBucketMan::next(cObjNode* vnode, int index)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_prev);
+INCLUDE_ASM("object/objnode", prev__10cBucketManP8cObjNodei);
 #ifdef SKIP_ASM
 /**
  * Returns the node before @p node in a bucket's list, or 0 at the start.
@@ -536,7 +536,7 @@ void* cBucketMan::prev(cObjNode* node, int index)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_addfirst__FP10cBucketMani);
+INCLUDE_ASM("object/objnode", addfirst__10cBucketMani);
 #ifdef SKIP_ASM
 /**
  * Returns the first node of a bucket's pending-add list, or 0 when that list is empty.
@@ -554,7 +554,7 @@ void* cBucketMan::addfirst(int index)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_addnext);
+INCLUDE_ASM("object/objnode", addnext__10cBucketManP8cObjNodei);
 #ifdef SKIP_ASM
 /**
  * Returns the node after @p node in a bucket's pending-add list, or 0 at its end.
@@ -571,13 +571,13 @@ void* cBucketMan::addnext(cObjNode* node, int index)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/objnode", cBucketMan_updateBucket);
+INCLUDE_ASM("object/objnode", updateBucket__10cBucketMani);
 #ifdef SKIP_ASM
 /**
  * Runs the update virtual (slot 2) of every node in one bucket, reading each node's successor first so a node may
  * unlink itself.
  *
- * A final cBucketMan_first() call's result is unused.
+ * A final cBucketMan::first() call's result is unused.
  *
  * @param index  the bucket (On Tour bucket)
  */
@@ -595,7 +595,7 @@ void cBucketMan::updateBucket(int index)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/objnode", cBucketMan_applyBucket);
+INCLUDE_ASM("object/objnode", applyBucket__10cBucketMani);
 #ifdef SKIP_ASM
 /**
  * Runs the apply virtual (slot 3) of every node in one bucket, in list order.
@@ -613,10 +613,10 @@ void cBucketMan::applyBucket(int index)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/objnode", cBucketMan_renderBucket);
+INCLUDE_ASM("object/objnode", renderBucket__10cBucketMani);
 #ifdef SKIP_ASM
 /**
- * Renders every node in one bucket: calls slot 4 (render) of each node from cBucketMan_first / cBucketMan_next.
+ * Renders every node in one bucket: calls slot 4 (render) of each node from cBucketMan::first / cBucketMan::next.
  *
  * @param index  the bucket (On Tour const int bucket)
  */
@@ -631,7 +631,7 @@ void cBucketMan::renderBucket(int index)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/objnode", cBucketMan_purgeBucket);
+INCLUDE_ASM("object/objnode", purgeBucket__10cBucketMani);
 #ifdef SKIP_ASM
 /**
  * Deletes every node in a bucket through each node's virtual destructor (flags 3).
@@ -650,12 +650,12 @@ void cBucketMan::purgeBucket(int index)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/objnode", cBucketMan_purgeBucket1);
+INCLUDE_ASM("object/objnode", purgeBucket1__10cBucketManiUi);
 #ifdef SKIP_ASM
 /**
  * Deletes every node in bucket @p index whose section id equals @p key.
  *
- * Walks the bucket with cBucketMan_first / cBucketMan_next (fetching the next node before acting), calls each node's
+ * Walks the bucket with cBucketMan::first / cBucketMan::next (fetching the next node before acting), calls each node's
  * virtual slot 11 (getSectionId; cObjNode_vtbl word 23) and, on a match, calls virtual slot 1 (the destructor) with
  * flags 3 to destroy and free the node. The game loader purges buckets 1 and 8 this way when a world section is
  * unloaded.
@@ -677,13 +677,13 @@ void cBucketMan::purgeBucket1(int index, unsigned int key)
 #endif
 
 //100%
-INCLUDE_ASM("object/objnode", cBucketMan_setsortflag);
+INCLUDE_ASM("object/objnode", setsortflag__10cBucketMani);
 #ifdef SKIP_ASM
 /**
  * Sets one bucket's sort flag: bit 0 of its header's flags.
  *
  * The bucket headers are the array at +0x4 (On Tour Buckets); cGame::load sets the flag on bucket 1 right after
- * cBucketMan_init(). On Tour asserts the index is in range; retail does not check it.
+ * cBucketMan::init(). On Tour asserts the index is in range; retail does not check it.
  *
  * @param bucket  the bucket index
  */

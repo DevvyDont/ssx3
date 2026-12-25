@@ -3,11 +3,11 @@
 
 // cRailSpaceNode: the Nash (intersect/nash.cpp) space-partition node that puts one cRailModifier's bound box into the
 // world octree, so rail queries (worldsphtree's spline callback -> cRailModifier splineIntersect cRailModifier_splineIntersect) find it.
-// Size 0x10: retail cMemMan_alloc(0x10, "RailNode", ...) in cRailModifier_buildXform; On Tour 0x10.
+// Size 0x10: retail cMemMan_alloc(0x10, "RailNode", ...) in cRailModifier::buildXform; On Tour 0x10.
 // Bases (On Tour DWARF): nash Node {next 0x0, prev 0x4} (0x8) -> cTypedSpaceNode {type 0x8, eSpaceNodeType} (0xC) ->
 // cRailSpaceNode {Rail 0xC}. No vptr. The constructor is inline in buildXform: type = 2 (kSNT_Rail), Rail = the modifier.
 // cFlexRailSpaceNode ("FlexRailSpaceNode", type 3, FlexNode at 0xC) has the same shape. EA's header is unknown.
-// Users: cRailModifier_buildXform (alloc + init), cRailModifier_update (nash_Nash_movenode), the destructor cRailModifier__cRailModifier
+// Users: cRailModifier::buildXform (alloc + init), cRailModifier::update (nash_Nash_movenode), the destructor cRailModifier__cRailModifier
 // (remove + operator delete); the octree code links next/prev.
 
 #include "layout.h"
@@ -29,7 +29,7 @@ CHECK_OFFSET(cRailSpaceNode, Rail, 0x0C);
 CHECK_SIZE(cRailSpaceNode, 0x10);
 
 // cFlexRailSpaceNode: the same node for a flex rail (cFlexRailNode): [O] On Tour cFlexRailSpaceNode : cTypedSpaceNode
-// {FlexNode at 0xC}, size 0x10; [R] cFlexRailNode_addSpaceHash: cMemMan_alloc(0x10, "FlexRailSpaceNode"), type 3;
+// {FlexNode at 0xC}, size 0x10; [R] cFlexRailNode::addSpaceHash: cMemMan_alloc(0x10, "FlexRailSpaceNode"), type 3;
 // [U] view sHashNode_8B90 (object/flexrailnode).
 struct cFlexRailNode;
 

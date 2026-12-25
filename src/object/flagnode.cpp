@@ -93,14 +93,14 @@ extern "C" tFlagState* tFlagState_tFlagState(tFlagState* out, void* src)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/flagnode", cFlagNode_cFlagNode1);
+INCLUDE_ASM("object/flagnode", __9cFlagNodeiP15tInstanceRecordPv);
 #ifdef SKIP_ASM
 /**
  * Constructs a flag node (node type 10) and registers the flag with the flag manager.
  *
- * Runs the record constructor cInstanceNode_cInstanceNode1, installs cFlagNode_vtbl, sets the record's m_iFlags to
+ * Runs the record constructor cInstanceNode::cInstanceNode, installs cFlagNode_vtbl, sets the record's m_iFlags to
  * (m_iFlags & ~0x2) | 0x4,
- * converts src (tFlagState_tFlagState) and adds the instance to the flag manager (cFlagManager_AddFlag on cObjectInterface_getFlagManager()).
+ * converts src (tFlagState_tFlagState) and adds the instance to the flag manager (cFlagManager::AddFlag on cObjectInterface_getFlagManager()).
  *
  * @param bucket  update bucket
  * @param node  flag instance record
@@ -116,12 +116,12 @@ cFlagNode::cFlagNode(int bucket, tInstanceRecord* node, void* src) : cInstanceNo
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagNode_cFlagNode);
+INCLUDE_ASM("object/flagnode", __9cFlagNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a flag node on top of the instance-node constructor.
  *
- * Runs the cInstanceNode replay constructor (cInstanceNode_cInstanceNode) with the bucket and frame, then stores
+ * Runs the cInstanceNode replay constructor (cInstanceNode::cInstanceNode) with the bucket and frame, then stores
  * cFlagNode's vtable.
  *
  * @param bucket  update bucket
@@ -136,7 +136,7 @@ cFlagNode::cFlagNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket,
 INCLUDE_ASM("object/flagnode", _$_9cFlagNode);
 #ifdef SKIP_ASM
 /**
- * Destroys a flag node: removes its flag from the flag manager (cFlagManager_RemoveFlag); the cInstanceNode part does
+ * Destroys a flag node: removes its flag from the flag manager (cFlagManager::RemoveFlag); the cInstanceNode part does
  * the rest and frees it when asked.
  */
 cFlagNode::~cFlagNode()
@@ -146,7 +146,7 @@ cFlagNode::~cFlagNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagNode_writeToReplayFrame__FPv);
+INCLUDE_ASM("object/flagnode", writeToReplayFrame__9cFlagNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the flag node's replay data using the base cInstanceNode::writeToReplayFrame().
@@ -160,7 +160,7 @@ void cFlagNode::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagNode_render__FPv);
+INCLUDE_ASM("object/flagnode", render__9cFlagNode);
 #ifdef SKIP_ASM
 /**
  * Draws nothing: the flag node's render has an empty body.
@@ -171,7 +171,7 @@ void cFlagNode::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", tFlagSetState_tFlagSetState);
+INCLUDE_ASM("object/flagnode", __13tFlagSetState);
 #ifdef SKIP_ASM
 /**
  * Constructs a flag-set state: no instances, model id -1.
@@ -186,7 +186,7 @@ tFlagSetState::tFlagSetState()
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagSet_cFlagSet);
+INCLUDE_ASM("object/flagnode", __8cFlagSet);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty flag set.
@@ -222,7 +222,7 @@ cFlagSet::~cFlagSet()
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagSet_SameKind);
+INCLUDE_ASM("object/flagnode", SameKind__8cFlagSetP10tFlagStateP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns whether a flag set in use already holds flags of the same kind as a new one.
@@ -247,13 +247,13 @@ bool cFlagSet::SameKind(tFlagState* data, tInstanceRecord* ctx)
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagSet_AddFlag);
+INCLUDE_ASM("object/flagnode", AddFlag__8cFlagSetP10tFlagStateP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Adds a flag instance to a flag set, creating the set's cloth mesh for the first one.
  *
  * For an empty set it copies the flag data (mFlagData), stores the instance's model id (mModelID) and builds the mesh
- * (cFlagSet_CreateMesh). The instance is appended to mInstances and mCurrentNumInstances incremented; nothing checks
+ * (cFlagSet::CreateMesh). The instance is appended to mInstances and mCurrentNumInstances incremented; nothing checks
  * the 60-entry limit.
  *
  * @param def  converted flag data
@@ -272,14 +272,14 @@ void cFlagSet::AddFlag(tFlagState* def, tInstanceRecord* mesh)
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagSet_RemoveFlag);
+INCLUDE_ASM("object/flagnode", RemoveFlag__8cFlagSetP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Removes a flag instance from a flag set, purging the mesh when the set empties.
  *
  * Fails when the set is empty or its model id (+0x58) differs from the instance's. Otherwise finds the instance by id
  * (+0x78), moves the last instance into its place, clears the last slot and decrements the count; an empty set frees
- * its mesh (cFlagSet_PurgeMesh).
+ * its mesh (cFlagSet::PurgeMesh).
  *
  * @param rider  instance record of the flag to remove
  * @return true if the instance was removed
@@ -307,9 +307,9 @@ bool cFlagSet::RemoveFlag(tInstanceRecord* rider)
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagSet_CreateMesh);
+INCLUDE_ASM("object/flagnode", CreateMesh__8cFlagSetP15tInstanceRecord);
 #ifdef SKIP_ASM
-extern "C" void cFlagSet_updateGrid(cFlagSet* self, t3Vector* verts);
+extern "C" void updateGrid__8cFlagSetP8t3Vector(cFlagSet* self, t3Vector* verts);
 
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
@@ -407,7 +407,7 @@ void cFlagSet::CreateMesh(tInstanceRecord* item)
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagSet_PurgeMesh);
+INCLUDE_ASM("object/flagnode", PurgeMesh__8cFlagSet);
 #ifdef SKIP_ASM
 /**
  * Frees a flag set's grid mesh and vertex buffer.
@@ -431,7 +431,7 @@ void cFlagSet::PurgeMesh()
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagSet_update);
+INCLUDE_ASM("object/flagnode", update__8cFlagSet);
 #ifdef SKIP_ASM
 cFlagManager* cObjectInterface_getFlagManager_view() __asm__("cObjectInterface_getFlagManager");
 extern "C" int cObjectInterface_getAITick();
@@ -447,7 +447,7 @@ extern "C" int cObjectInterface_getAITick();
  * The wind blend is mMinWindFactor (+0x4C) + the flag manager's wind factor (cObjectInterface_getFlagManager() +0x10)
  * * (1 - mMinWindFactor); each of the 4 clocks mFlagTime (+0x78) advances by mSpeed[i] (+0x4) times that and wraps at
  * 1. On frames whose parity (cObjectInterface_getAITick() % 2) equals mFrameToUpdateGrid (+0x90) it builds up to 50
- * vertices with cFlagSet_updateGrid and hands them to the mesh's vtable entry 3. When either scroll rate (+0x50,
+ * vertices with cFlagSet::updateGrid and hands them to the mesh's vtable entry 3. When either scroll rate (+0x50,
  * +0x54) exceeds 0.001 it adds them to mScrollU/V (+0x88, +0x8C), wrapping at 1.
  *
  */
@@ -492,7 +492,7 @@ void cFlagSet::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagSet_render);
+INCLUDE_ASM("object/flagnode", render__8cFlagSet);
 #ifdef SKIP_ASM
 // PORT: 128-bit integer mode for VU0 asm memory operands
 typedef int cQuad128_34B9B0 __attribute__((mode(TI)));
@@ -597,7 +597,7 @@ void cFlagSet::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagSet_updateGrid);
+INCLUDE_ASM("object/flagnode", updateGrid__8cFlagSetP8t3Vector);
 #ifdef SKIP_ASM
 // Element i of v (x, y, z).
 inline float& elem_BCA0(t3Vector& v, int i) { return (&v.x)[i]; }
@@ -737,7 +737,7 @@ void cFlagSet::updateGrid(t3Vector* vout)
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagSet_writeToReplayFrame);
+INCLUDE_ASM("object/flagnode", writeToReplayFrame__8cFlagSetP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a flag set to a replay frame.
@@ -761,14 +761,14 @@ void cFlagSet::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/flagnode", cFlagSet_readFromReplayFrame);
+INCLUDE_ASM("object/flagnode", readFromReplayFrame__8cFlagSetP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Reads a flag set back from a replay frame.
  *
  * Reads the 0x60 bytes of the tFlagSetState base back through the stream's read slot (vtable entry 2), then each
  * instance pointer through vtable entry 3 into mInstances (+0x94), and rebuilds the cloth mesh from the first instance
- * (cFlagSet_CreateMesh) when the set is not empty.
+ * (cFlagSet::CreateMesh) when the set is not empty.
  *
  * @param stream  replay stream to read from
  */
@@ -787,7 +787,7 @@ void cFlagSet::readFromReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagManager_cFlagManager);
+INCLUDE_ASM("object/flagnode", __12cFlagManageri);
 #ifdef SKIP_ASM
 /**
  * Constructs the flag manager object node with 15 empty flag sets (the member array mFlagSets) and its wind at base
@@ -817,13 +817,13 @@ cFlagManager::~cFlagManager()
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagManager_AddFlag);
+INCLUDE_ASM("object/flagnode", AddFlag__12cFlagManagerP15tInstanceRecordP10tFlagState);
 #ifdef SKIP_ASM
 /**
  * Adds a flag instance to the flag manager, grouping it with flags of the same kind.
  *
- * First looks for a set in use (+0x5C) among the 15 sets at +0x20 (0x188 bytes each) whose cFlagSet_SameKind says it
- * matches, and adds the flag there (cFlagSet_AddFlag); otherwise adds it to the first unused set. Quirk: when all 15 sets
+ * First looks for a set in use (+0x5C) among the 15 sets at +0x20 (0x188 bytes each) whose cFlagSet::SameKind says it
+ * matches, and adds the flag there (cFlagSet::AddFlag); otherwise adds it to the first unused set. Quirk: when all 15 sets
  * are in use and none matches, the flag is silently dropped.
  *
  * @param node  instance record of the flag
@@ -850,12 +850,12 @@ void cFlagManager::AddFlag(tInstanceRecord* node, tFlagState* desc)
 #endif
 
 //100%
-INCLUDE_ASM("object/flagnode", cFlagManager_RemoveFlag);
+INCLUDE_ASM("object/flagnode", RemoveFlag__12cFlagManagerP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Removes a flag instance from whichever flag-manager set holds it.
  *
- * Walks the 15 sets at +0x20 and stops at the first set in use whose cFlagSet_RemoveFlag removes the instance.
+ * Walks the 15 sets at +0x20 and stops at the first set in use whose cFlagSet::RemoveFlag removes the instance.
  *
  * @param instRecord  instance record of the flag
  */
@@ -872,7 +872,7 @@ void cFlagManager::RemoveFlag(tInstanceRecord* instRecord)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/flagnode", cFlagManager_update);
+INCLUDE_ASM("object/flagnode", update__12cFlagManager);
 #ifdef SKIP_ASM
 // Uniform float in [0, 1) built from the random mantissa bits.
 static inline float randf_34C668()
@@ -930,12 +930,12 @@ void cFlagManager::update()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/flagnode", cFlagManager_render);
+INCLUDE_ASM("object/flagnode", render__12cFlagManager);
 #ifdef SKIP_ASM
 /**
  * Renders every active flag set held by the flag manager.
  *
- * Walks the 15 flag sets (mFlagSets) and calls cFlagSet_render() on each that holds instances (mCurrentNumInstances).
+ * Walks the 15 flag sets (mFlagSets) and calls cFlagSet::render() on each that holds instances (mCurrentNumInstances).
  */
 void cFlagManager::render()
 {
@@ -950,12 +950,12 @@ void cFlagManager::render()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/flagnode", cFlagManager_writeToReplayFrame);
+INCLUDE_ASM("object/flagnode", writeToReplayFrame__12cFlagManagerP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Saves the flag manager's flags into a replay frame.
  *
- * Calls cFlagSet_writeToReplayFrame on each of its 15 flag records with @p stream; cFlagManager_readFromReplayFrame() reads them
+ * Calls cFlagSet::writeToReplayFrame on each of its 15 flag records with @p stream; cFlagManager::readFromReplayFrame() reads them
  * back.
  *
  * @param stream  the replay frame
@@ -970,12 +970,12 @@ void cFlagManager::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/flagnode", cFlagManager_readFromReplayFrame);
+INCLUDE_ASM("object/flagnode", readFromReplayFrame__12cFlagManagerP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Restores the flag manager's flags from a replay frame.
  *
- * Calls cFlagSet_readFromReplayFrame on each of its 15 flag records with @p stream, the inverse of cFlagManager_writeToReplayFrame().
+ * Calls cFlagSet::readFromReplayFrame on each of its 15 flag records with @p stream, the inverse of cFlagManager::writeToReplayFrame().
  *
  * @param stream  the replay frame
  */

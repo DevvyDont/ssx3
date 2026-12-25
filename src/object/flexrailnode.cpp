@@ -50,7 +50,7 @@ struct t4VectorCtor : public t4Vector {
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFlexRailNode_cFlexRailNode);
+INCLUDE_ASM("object/flexrailnode", __13cFlexRailNode12tObjNodeTypeP15tInstanceRecordP17tMakeFlexRailData);
 #ifdef SKIP_ASM
 // EA's placement form of operator new (bx/bxnew: the tagged cMemMan allocation).
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -65,7 +65,7 @@ struct tFlexNodeMat : public t4Matrix {
 /**
  * Constructs the flex-rail base of a float or spring rail (bucket 1) for a placed rail instance.
  *
- * Runs the record constructor cInstanceNode_cInstanceNode1, installs the flex-rail vtable cFlexRailNode_vtbl, sets RailFlags (+0x24) from def
+ * Runs the record constructor cInstanceNode::cInstanceNode, installs the flex-rail vtable cFlexRailNode_vtbl, sets RailFlags (+0x24) from def
  * +0x44 and NumNodes (+0x20) to the number of the 8 instance ids (def +0x4..+0x20) that are not -1. Allocates NumNodes
  * - 1 segment matrices ("FlexNodeMats", +0x50) and a "Tube" cSimpleTube (+0x58) with NumNodes * 8 - 9 segments.
  *
@@ -91,14 +91,14 @@ cFlexRailNode::cFlexRailNode(tObjNodeType nodeType, tInstanceRecord* instRecord,
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFlexRailNode_cFlexRailNode1);
+INCLUDE_ASM("object/flexrailnode", __13cFlexRailNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs the flex-rail base of a float or spring rail from a replay frame.
  *
- * Runs the replay constructor cInstanceNode_cInstanceNode, installs cFlexRailNode_vtbl, reads the 0x30-byte rail state at +0x20
+ * Runs the replay constructor cInstanceNode::cInstanceNode, installs cFlexRailNode_vtbl, reads the 0x30-byte rail state at +0x20
  * (NumNodes, RailFlags, BoundBox) through the stream's read slot (vtable entry 2) and allocates Mats and Tube as
- * cFlexRailNode_cFlexRailNode does.
+ * cFlexRailNode::cFlexRailNode does.
  *
  * @param bucket  update bucket
  * @param stream  replay stream to read from
@@ -130,9 +130,9 @@ cFlexRailNode::~cFlexRailNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFlexRailNode_update);
+INCLUDE_ASM("object/flexrailnode", update__13cFlexRailNode);
 #ifdef SKIP_ASM
-extern "C" void cFlexRailNode_updateSpaceHash(cFlexRailNode* self);
+extern "C" void updateSpaceHash__13cFlexRailNode(cFlexRailNode* self);
 
 /**
  * Updates a flexible rail for one frame: calls its virtual slots 47 and 48, then updates its space hash.
@@ -149,12 +149,12 @@ void cFlexRailNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFlexRailNode_updateSpaceHash);
+INCLUDE_ASM("object/flexrailnode", updateSpaceHash__13cFlexRailNode);
 #ifdef SKIP_ASM
 /**
  * Recomputes a flexible rail's bounding box and moves it in the Nash space hash.
  *
- * The box comes from virtual slot 50 (cSpringRailNode_updateBoundBox: the rail elements' box, padded by 200); the node moves
+ * The box comes from virtual slot 50 (cSpringRailNode::updateBoundBox: the rail elements' box, padded by 200); the node moves
  * from its old box to the new one as type 2.
  *
  */
@@ -169,7 +169,7 @@ void cFlexRailNode::updateSpaceHash()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFlexRailNode_render);
+INCLUDE_ASM("object/flexrailnode", render__13cFlexRailNode);
 #ifdef SKIP_ASM
 extern int cFlexRailNode_render_initFlag;
 extern float cFlexRailNode_render_t[8][4];
@@ -502,12 +502,12 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFlexRailNode_writeToReplayFrame);
+INCLUDE_ASM("object/flexrailnode", writeToReplayFrame__13cFlexRailNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the flex-rail base of a float or spring rail to a replay frame.
  *
- * Writes the instance-node part (cInstanceNode_writeToReplayFrame), then the 0x30-byte rail state at +0x20 (NumNodes,
+ * Writes the instance-node part (cInstanceNode::writeToReplayFrame), then the 0x30-byte rail state at +0x20 (NumNodes,
  * RailFlags, BoundBox) through the stream's write slot (vtable entry 1).
  *
  * @param stream  replay stream to write to
@@ -520,7 +520,7 @@ void cFlexRailNode::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFlexRailNode_addSpaceHash);
+INCLUDE_ASM("object/flexrailnode", addSpaceHash__13cFlexRailNode);
 #ifdef SKIP_ASM
 extern "C" void nash_Nash_findkey(nash_CellKey* out, void* box);
 
@@ -548,7 +548,7 @@ void cFlexRailNode::addSpaceHash()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFlexRailNode_remSpaceHash);
+INCLUDE_ASM("object/flexrailnode", remSpaceHash__13cFlexRailNode);
 #ifdef SKIP_ASM
 static inline int octEmpty_8C48(nash_Cell* o)
 {
@@ -595,7 +595,7 @@ void cFlexRailNode::remSpaceHash()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFloatRailNode_cFloatRailNode);
+INCLUDE_ASM("object/flexrailnode", __14cFloatRailNodeP15tInstanceRecordP18tMakeFloatRailData);
 #ifdef SKIP_ASM
 struct sFrBoxRail;
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -605,11 +605,11 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
 /**
  * Constructs a float rail (node type 20) for a placed rail instance.
  *
- * Runs the flex-rail constructor cFlexRailNode_cFlexRailNode, installs cFloatRailNode_vtbl and copies LSpring, LDamp
+ * Runs the flex-rail constructor cFlexRailNode::cFlexRailNode, installs cFloatRailNode_vtbl and copies LSpring, LDamp
  * and ForceScale from the make data. Allocates NumNodes 0x50-byte nodes (Nodes, "FloatRailNodes"); each gets the next
  * valid instance id (InstId1..8) and mesh (Mesh1..8), zero Vel and Force, and its Pos and OPos from the mesh position
- * (cFloatRailNode_getPosition). Then builds the segment matrices (cFloatRailNode_updateMats), BoundBox
- * (cFloatRailNode_updateBoundBox) and the space hash entry (cFlexRailNode_addSpaceHash).
+ * (cFloatRailNode::getPosition). Then builds the segment matrices (cFloatRailNode::updateMats), BoundBox
+ * (cFloatRailNode::updateBoundBox) and the space hash entry (cFlexRailNode::addSpaceHash).
  *
  * @param instRecord  rail instance record
  * @param desc  float rail make-data
@@ -649,7 +649,7 @@ cFloatRailNode::cFloatRailNode(tInstanceRecord* instRecord, tMakeFloatRailData* 
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFloatRailNode_cFloatRailNode1);
+INCLUDE_ASM("object/flexrailnode", __14cFloatRailNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 
@@ -658,10 +658,10 @@ INCLUDE_ASM("object/flexrailnode", cFloatRailNode_cFloatRailNode1);
 /**
  * Constructs a float rail from a replay frame.
  *
- * Runs cFlexRailNode_cFlexRailNode1, installs cFloatRailNode_vtbl, reads LSpring/LDamp/ForceScale (0xC bytes) and
+ * Runs cFlexRailNode::cFlexRailNode, installs cFloatRailNode_vtbl, reads LSpring/LDamp/ForceScale (0xC bytes) and
  * the NumNodes * 0x50 node array (Nodes, allocated as "FloatRailNodes"), then rebuilds the matrices
- * (cFloatRailNode_updateMats), BoundBox (cFloatRailNode_updateBoundBox) and space hash entry
- * (cFlexRailNode_addSpaceHash).
+ * (cFloatRailNode::updateMats), BoundBox (cFloatRailNode::updateBoundBox) and space hash entry
+ * (cFlexRailNode::addSpaceHash).
  *
  * @param bucket  update bucket
  * @param stream  replay stream to read from
@@ -696,7 +696,7 @@ cFloatRailNode::~cFloatRailNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateBoundBox);
+INCLUDE_ASM("object/flexrailnode", updateBoundBox__14cFloatRailNode);
 #ifdef SKIP_ASM
 struct sFrBoxElem {
     char pad_0x00[0x20];
@@ -755,7 +755,7 @@ void cFloatRailNode::updateBoundBox()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFloatRailNode_getPosition);
+INCLUDE_ASM("object/flexrailnode", getPosition__C14cFloatRailNodeR14tFloatRailNode);
 #ifdef SKIP_ASM
 struct sFrNodeMtx {
     t4vect r[4];
@@ -787,7 +787,7 @@ void cFloatRailNode::getPosition(tFloatRailNode& node) const
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateMats);
+INCLUDE_ASM("object/flexrailnode", updateMats__14cFloatRailNode);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -900,7 +900,7 @@ void cFloatRailNode::updateMats()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFloatRailNode_applyForce);
+INCLUDE_ASM("object/flexrailnode", applyForce__14cFloatRailNodeRC14tIntersectInfoRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Adds a force at a hit point to the two float rail nodes around it.
@@ -921,7 +921,7 @@ void cFloatRailNode::applyForce(const tIntersectInfo& node, const t4Vector& offs
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateIntersectInfo);
+INCLUDE_ASM("object/flexrailnode", updateIntersectInfo__14cFloatRailNodeR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Adds the float rail's velocity at the hit point to an intersect info.
@@ -929,7 +929,7 @@ INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateIntersectInfo);
  * Does nothing when the hit segment (Seg) is negative. Otherwise adds Vel[Seg] * T + Vel[Seg + 1] * (1 - T) to the
  * info's Ivel.
  *
- * Likely bug: the weights are the reverse of cFloatRailNode_applyForce, which gives node seg the (1 - t) share.
+ * Likely bug: the weights are the reverse of cFloatRailNode::applyForce, which gives node seg the (1 - t) share.
  *
  * @param node  intersect info of the hit
  */
@@ -943,16 +943,16 @@ void cFloatRailNode::updateIntersectInfo(tIntersectInfo& node)
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateNodes);
+INCLUDE_ASM("object/flexrailnode", updateNodes__14cFloatRailNode);
 #ifdef SKIP_ASM
-// View (cFloatRailNode_cFloatRailNode earlier in this unit declares it with its own type).
+// View (cFloatRailNode::cFloatRailNode earlier in this unit declares it with its own type).
 
 /**
  * Steps the float rail's spring simulation by one update.
  *
- * For each node: snaps Pos and OPos back to the mesh (cFloatRailNode_getPosition) while the instance has an active node
- * (m_pActiveNode); accel = -(Pos - OPos) * LSpring + Force * ForceScale - Vel * LDamp; Pos += Vel * dt; Vel += accel *
- * dt (dt from cObjectInterface_getUpdateTime); Force is cleared.
+ * For each node: snaps Pos and OPos back to the mesh (cFloatRailNode::getPosition) while the instance has an active
+ * node (m_pActiveNode); accel = -(Pos - OPos) * LSpring + Force * ForceScale - Vel * LDamp; Pos += Vel * dt; Vel +=
+ * accel * dt (dt from cObjectInterface_getUpdateTime); Force is cleared.
  */
 void cFloatRailNode::updateNodes()
 {
@@ -975,12 +975,12 @@ void cFloatRailNode::updateNodes()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFloatRailNode_writeToReplayFrame);
+INCLUDE_ASM("object/flexrailnode", writeToReplayFrame__14cFloatRailNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a float rail to a replay frame.
  *
- * Writes the flex-rail base (cFlexRailNode_writeToReplayFrame), LSpring/LDamp/ForceScale (+0x60, 0xC bytes) and the NumNodes * 0x50 node
+ * Writes the flex-rail base (cFlexRailNode::writeToReplayFrame), LSpring/LDamp/ForceScale (+0x60, 0xC bytes) and the NumNodes * 0x50 node
  * array (+0x70).
  *
  * @param stream  replay stream to write to
@@ -994,7 +994,7 @@ void cFloatRailNode::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cSpringRailNode_cSpringRailNode);
+INCLUDE_ASM("object/flexrailnode", __15cSpringRailNodeP15tInstanceRecordP19tMakeSpringRailData);
 #ifdef SKIP_ASM
 struct sFrBoxRail60;
 
@@ -1002,11 +1002,11 @@ struct sFrBoxRail60;
 /**
  * Constructs a spring rail (node type 21) for a placed rail instance.
  *
- * Runs the flex-rail constructor cFlexRailNode_cFlexRailNode, installs cSpringRailNode_vtbl and copies ASpring, ADamp
+ * Runs the flex-rail constructor cFlexRailNode::cFlexRailNode, installs cSpringRailNode_vtbl and copies ASpring, ADamp
  * and TorqueScale from the make data. Allocates NumNodes 0x60-byte nodes (Nodes, "SpringRailNodes"); each gets the
- * next valid instance id and mesh, zero V/O/W/T and its P from the mesh position (cSpringRailNode_getPosition). V of
- * each node becomes the vector to the next node's P. Then builds the segment matrices (cSpringRailNode_updateMats),
- * BoundBox (cSpringRailNode_updateBoundBox) and the space hash entry (cFlexRailNode_addSpaceHash).
+ * next valid instance id and mesh, zero V/O/W/T and its P from the mesh position (cSpringRailNode::getPosition). V of
+ * each node becomes the vector to the next node's P. Then builds the segment matrices (cSpringRailNode::updateMats),
+ * BoundBox (cSpringRailNode::updateBoundBox) and the space hash entry (cFlexRailNode::addSpaceHash).
  *
  * @param instRecord  rail instance record
  * @param desc  spring rail make-data
@@ -1050,7 +1050,7 @@ cSpringRailNode::cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailDat
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cSpringRailNode_cSpringRailNode1);
+INCLUDE_ASM("object/flexrailnode", __15cSpringRailNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 
@@ -1059,8 +1059,8 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_cSpringRailNode1);
 /**
  * Constructs a spring rail from a replay frame.
  *
- * Runs cFlexRailNode_cFlexRailNode1, installs cSpringRailNode_vtbl, reads ASpring/ADamp/TorqueScale (0xC bytes) and
- * the NumNodes * 0x60 node array (Nodes, "SpringRailNodes"), then rebuilds the matrices (cSpringRailNode_updateMats)
+ * Runs cFlexRailNode::cFlexRailNode, installs cSpringRailNode_vtbl, reads ASpring/ADamp/TorqueScale (0xC bytes) and
+ * the NumNodes * 0x60 node array (Nodes, "SpringRailNodes"), then rebuilds the matrices (cSpringRailNode::updateMats)
  * and the space hash entry. Unlike the float rail's replay ctor it does not recompute BoundBox (it comes back from the
  * replay state).
  *
@@ -1096,7 +1096,7 @@ cSpringRailNode::~cSpringRailNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cSpringRailNode_updateBoundBox);
+INCLUDE_ASM("object/flexrailnode", updateBoundBox__15cSpringRailNode);
 #ifdef SKIP_ASM
 struct sFrBoxElem60 {
     t4Vector pos; // 0x00
@@ -1156,7 +1156,7 @@ void cSpringRailNode::updateBoundBox()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cSpringRailNode_getPosition);
+INCLUDE_ASM("object/flexrailnode", getPosition__C15cSpringRailNodeR15tSpringRailNode);
 #ifdef SKIP_ASM
 /**
  * Sets a spring rail node's P to the current position of its mesh (cInstanceNode_buildMeshMat translation).
@@ -1173,7 +1173,7 @@ void cSpringRailNode::getPosition(tSpringRailNode& node) const
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cSpringRailNode_updateMats);
+INCLUDE_ASM("object/flexrailnode", updateMats__15cSpringRailNode);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1227,7 +1227,7 @@ static inline void updateMatEnd_A0B0(t4Matrix& out, const t4Vector& a, const tSp
 /**
  * Rebuilds a spring rail's segment matrices from its node positions.
  *
- * Same scheme as cFloatRailNode_updateMats: each segment cubic comes from the surrounding four P values with basis CatmullRom,
+ * Same scheme as cFloatRailNode::updateMats: each segment cubic comes from the surrounding four P values with basis CatmullRom,
  * repeating the end node for the first and last segments.
  *
  * @param selfv  the spring rail
@@ -1248,7 +1248,7 @@ void cSpringRailNode::updateMats()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cSpringRailNode_applyForce);
+INCLUDE_ASM("object/flexrailnode", applyForce__15cSpringRailNodeRC14tIntersectInfoRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Turns a force at a hit point into torque on the spring rail's segments up to the hit.
@@ -1291,7 +1291,7 @@ void cSpringRailNode::applyForce(const tIntersectInfo& node, const t4Vector& dir
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cSpringRailNode_updateIntersectInfo);
+INCLUDE_ASM("object/flexrailnode", updateIntersectInfo__15cSpringRailNodeR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Adds the spring rail's rotational motion at the hit point to an intersect info.
@@ -1315,7 +1315,7 @@ void cSpringRailNode::updateIntersectInfo(tIntersectInfo& node)
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cSpringRailNode_updateNodes);
+INCLUDE_ASM("object/flexrailnode", updateNodes__15cSpringRailNode);
 #ifdef SKIP_ASM
 struct sV4Slot_A8C8 {
     t4Vector v;
@@ -1364,12 +1364,12 @@ void cSpringRailNode::updateNodes()
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cSpringRailNode_writeToReplayFrame);
+INCLUDE_ASM("object/flexrailnode", writeToReplayFrame__15cSpringRailNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a spring rail to a replay frame.
  *
- * Writes the flex-rail base (cFlexRailNode_writeToReplayFrame), ASpring/ADamp/TorqueScale (+0x60, 0xC bytes) and the NumNodes * 0x60 node
+ * Writes the flex-rail base (cFlexRailNode::writeToReplayFrame), ASpring/ADamp/TorqueScale (+0x60, 0xC bytes) and the NumNodes * 0x60 node
  * array (+0x70).
  *
  * @param stream  replay stream to write to

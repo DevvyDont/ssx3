@@ -7,8 +7,8 @@
 // after a short delay. EA's source: d:/ssx/code/source/object/fencenode.cpp (preview asserts); retail methods are in
 // the object/fencenode splat unit (0x34C8E8..0x34D9AC).
 // Size 0x10C: retail cMemMan_alloc(0x10C, "Fence") in cReplay_restoreObject (src/replay/frame.cpp) and the
-// neighbour fences made by cFenceNode_makeNeighbour; On Tour 0x108 (its cInstanceNode is 4 bytes smaller).
-// Constructors: cFenceNode_cFenceNode1 (hit: bucket, record, tMakeFenceData*, tIntersectInfo*), cFenceNode_cFenceNode2
+// neighbour fences made by cFenceNode::makeNeighbour; On Tour 0x108 (its cInstanceNode is 4 bytes smaller).
+// Constructors: cFenceNode::cFenceNode1 (hit: bucket, record, tMakeFenceData*, tIntersectInfo*), cFenceNode_cFenceNode2
 // (a
 // pushed neighbour: bucket, record, tMakeFenceData*, bNext, force) and cFenceNode_cFenceNode (replay: reads the
 // 0x24-byte
@@ -62,7 +62,7 @@ CHECK_SIZE(tMakeFenceData, 0x10);
 
 // The replayed state of a fence (On Tour cFenceNodeState, 0x24). cFenceNode holds these members inline at 0x1C (the
 // FLAT layout below); [R] the replay ctor reads 0x24 bytes into +0x1C and writeToReplayFrame writes them;
-// [U] cFenceNode_update re-reads Force through this part (+0x1C, then +0x10).
+// [U] cFenceNode::update re-reads Force through this part (+0x1C, then +0x10).
 struct cFenceNodeState {
     tMakeFenceData FenceData;       // 0x00 [O]
     float Force;                    // 0x10 [O]
@@ -87,7 +87,7 @@ struct cFenceNode : public cInstanceNode {
     //   [R] cFenceNode_vtbl (every ctor and the dtor); [U] update calls slot 34 (expire)
     // cFenceNode's notes on cInstanceNode's fields:
     //   ObjNodeType: [R] node type 9
-    //   Instance: [U] setupFence marks the record (flags +0x8), cFenceNode_cFenceNode1 reads its matrix (+0x10),
+    //   Instance: [U] setupFence marks the record (flags +0x8), cFenceNode::cFenceNode1 reads its matrix (+0x10),
     //       render
     // --- cFenceNodeState (On Tour 0x24; [R] the replay ctor reads 0x24 bytes into +0x1C, writeToReplayFrame writes
     //       them)
@@ -116,8 +116,7 @@ struct cFenceNode : public cInstanceNode {
     tInstanceRecord* PrevInstance;  // 0x108 [O]; [U] as NextInstance
 
     // Methods bound to their retail symbols by asm labels.
-    cFenceNode* cFenceNode1(int bucket, void* pInst, tMakeFenceData* tdata, tCollideInfo* info)
-        __asm__("cFenceNode_cFenceNode1");
+    cFenceNode* cFenceNode1(int bucket, void* pInst, tMakeFenceData* tdata, tCollideInfo* info);
     // The replay constructor; its definition is still the C function cFenceNode_cFenceNode (FenceData.InstId = -1
     // is stored at member-init time, before the vptr, which a constructor body cannot reproduce)
     cFenceNode(int bucket, cBxReplayFrame* stream) __asm__("cFenceNode_cFenceNode");
@@ -127,16 +126,16 @@ struct cFenceNode : public cInstanceNode {
     cFenceNode(int bucket, void* pInst, tMakeFenceData* tdata, tCollideInfo* info);
     cFenceNode(int bucket, void* obj, tMakeFenceData* desc, int flag, float dt);
 #endif
-    void makeNeighbour(tInstanceRecord* obj, bool flag) __asm__("cFenceNode_makeNeighbour");
-    void neighbourCollide(bool on, float dt) __asm__("cFenceNode_neighbourCollide");
-    void updateGrid() __asm__("cFenceNode_updateGrid");
-    void setupFence() __asm__("cFenceNode_setupFence");
-    void setForce(float force) __asm__("cFenceNode_setForce");
+    void makeNeighbour(tInstanceRecord* obj, bool flag);
+    void neighbourCollide(bool on, float dt);
+    void updateGrid();
+    void setupFence();
+    void setForce(float force);
     virtual ~cFenceNode();   // g++'s own symbol _$_10cFenceNode (the retail label renamed)
-    virtual void render() __asm__("cFenceNode_render");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cFenceNode_writeToReplayFrame");
-    virtual void onCollide(const tCollideInfo* obj, const tIntersectInfo*, cBeing*) __asm__("cFenceNode_onCollide");
-    virtual void update() __asm__("cFenceNode_update");
+    virtual void render();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    virtual void onCollide(const tCollideInfo* obj, const tIntersectInfo*, cBeing*);
+    virtual void update();
 };
 
 CHECK_OFFSET(cFenceNode, FenceData, 0x01C);

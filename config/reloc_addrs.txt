@@ -46,9 +46,9 @@ rom:0x99B40 reloc:MIPS_HI16 symbol:getDollarString_FinalString
 rom:0x99B44 reloc:MIPS_HI16 symbol:str_pct_d_b
 // object/railmodifier cRailModifier__cRailModifier (tools/gen/reloc_from_diff.py)
 rom:0x25CE9C reloc:MIPS_HI16 symbol:cRailLink_vtbl
-// object/flexrailnode cFlexRailNode_render (tools/gen/reloc_from_diff.py)
+// object/flexrailnode render__13cFlexRailNode (tools/gen/reloc_from_diff.py)
 rom:0x24917C reloc:MIPS_LO16 symbol:cFlexRailNode_render_t
-// object/floatingnode cFloatingNode_cFloatingNode (tools/gen/reloc_from_diff.py)
+// object/floatingnode __13cFloatingNodeiP15tInstanceRecordP17tMakeFloatingData (tools/gen/reloc_from_diff.py)
 rom:0x24FC84 reloc:MIPS_HI16 symbol:cFloatingNode_vtbl
 rom:0x24FC8C reloc:MIPS_LO16 symbol:cFloatingNode_vtbl
 // camera/camera InitCamShakeValuesTable (tools/gen/reloc_from_diff.py)

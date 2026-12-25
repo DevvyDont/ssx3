@@ -12,12 +12,12 @@
 #include "object/effectmodifier.h"
 
 //100%
-INCLUDE_ASM("object/counternode", cCounterNode_cCounterNode1);
+INCLUDE_ASM("object/counternode", __12cCounterNodeiP15tInstanceRecordP16tMakeCounterData);
 #ifdef SKIP_ASM
 /**
  * Constructs a counter node (node type 7) for a placed instance.
  *
- * Runs the record constructor cInstanceNode_cInstanceNode1, installs cCounterNode_vtbl, sets the count (+0x1C) to the short StartCount
+ * Runs the record constructor cInstanceNode::cInstanceNode, installs cCounterNode_vtbl, sets the count (+0x1C) to the short StartCount
  * at counterData +0x4 and the counted value (+0x20) to 0.
  *
  * @param bucket  update bucket the node joins
@@ -33,7 +33,7 @@ cCounterNode::cCounterNode(int bucket, tInstanceRecord* inst, tMakeCounterData* 
 #endif
 
 //100%
-INCLUDE_ASM("object/counternode", cCounterNode_cCounterNode);
+INCLUDE_ASM("object/counternode", __12cCounterNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a counter node from a replay frame.
@@ -51,13 +51,13 @@ cCounterNode::cCounterNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(b
 #endif
 
 //100%
-INCLUDE_ASM("object/counternode", cCounterNode_update);
+INCLUDE_ASM("object/counternode", update__12cCounterNode);
 #ifdef SKIP_ASM
 /**
  * Expires the counter node once its count has reached zero.
  *
- * When the count (offset 0x1C, decremented by cCounterNode_signal) is 0, sets it to -1 so this happens once, and
- * calls the node's expire virtual (slot 34, cInstanceNode_expire) with 1.
+ * When the count (offset 0x1C, decremented by cCounterNode::signal) is 0, sets it to -1 so this happens once, and
+ * calls the node's expire virtual (slot 34, cInstanceNode::expire) with 1.
  */
 void cCounterNode::update()
 {
@@ -69,7 +69,7 @@ void cCounterNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/counternode", cCounterNode_signal);
+INCLUDE_ASM("object/counternode", signal__12cCounterNodeif);
 #ifdef SKIP_ASM
 /**
  * Counts a signal towards a counter node's target; each counted signal decrements the count (+0x1C) while
@@ -146,12 +146,12 @@ void cCounterNode::signal(int msg, float level)
 #endif
 
 //100%
-INCLUDE_ASM("object/counternode", cCounterNode_writeToReplayFrame);
+INCLUDE_ASM("object/counternode", writeToReplayFrame__12cCounterNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a counter node's state to a replay frame.
  *
- * Writes the instance-node part with cInstanceNode_writeToReplayFrame(), then the 8 bytes at offset 0x1C (the
+ * Writes the instance-node part with cInstanceNode::writeToReplayFrame(), then the 8 bytes at offset 0x1C (the
  * count and the signal-level bits) through the stream's write virtual (slot 1).
  *
  * @param stream  replay stream to write to

@@ -22,13 +22,13 @@
 #include "bx/math3d.h"
 
 //100%
-INCLUDE_ASM("object/boostnode", cBoostNode_cBoostNode1);
+INCLUDE_ASM("object/boostnode", __10cBoostNodei12tObjNodeTypeP15tInstanceRecordP14tMakeBoostData);
 #ifdef SKIP_ASM
 /**
  * Constructs a boost node from its script data (the record counterpart of the replay constructor
- * cBoostNode_cBoostNode).
+ * cBoostNode::cBoostNode).
  *
- * Runs the base constructor cInstanceNode_cInstanceNode1(self, @p bucket, @p nodeType, @p instance) and stores
+ * Runs the base constructor cInstanceNode::cInstanceNode(self, @p bucket, @p nodeType, @p instance) and stores
  * cBoostNode_vtbl as the vptr. From @p def (On Tour tMakeBoostData) it takes the Type (read as a short); the duration
  * BoostTime times the frame rate (cAppMan_TheAppMan->TimerHz) into BoostTime as a frame count; the direction
  * BoostX/Y/Z normalised into Boost, or when it is zero the Y axis (t4vect_YAxis) for type 2 and the zero vector
@@ -70,17 +70,17 @@ cBoostNode::cBoostNode(int bucket, tObjNodeType nodeType, tInstanceRecord* insta
 #endif
 
 //100%
-INCLUDE_ASM("object/boostnode", cBoostNode_cBoostNode);
+INCLUDE_ASM("object/boostnode", __10cBoostNodeiP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a boost node from a replay frame (the replay counterpart of the record constructor
- * cBoostNode_cBoostNode1).
+ * cBoostNode::cBoostNode).
  *
  * Runs the cInstanceNode replay constructor, stores cBoostNode's vtable at +0xC, then reads the node's
  * 0x30-byte boost state (direction, speed, factor, duration, timer, type: +0x20 to +0x4F) from @p stream
  * through its read virtual (slot 2).
  *
- * @param bucket  bucket list the node joins, passed to cInstanceNode_cInstanceNode()
+ * @param bucket  bucket list the node joins, passed to cInstanceNode::cInstanceNode()
  * @param stream  the replay frame to read from (On Tour cBxReplayFrame* data)
  */
 cBoostNode::cBoostNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
@@ -102,7 +102,7 @@ cBoostNode::~cBoostNode()
 #endif
 
 //100%
-INCLUDE_ASM("object/boostnode", cBoostNode_update);
+INCLUDE_ASM("object/boostnode", update__10cBoostNode);
 #ifdef SKIP_ASM
 extern "C" int cObjectInterface_getNumBeings();
 
@@ -156,7 +156,7 @@ void cBoostNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/boostnode", cBoostNode_applyDrag);
+INCLUDE_ASM("object/boostnode", applyDrag__10cBoostNodeP6cBeing);
 #ifdef SKIP_ASM
 /**
  * Applies the node's drag to a rider.
@@ -174,7 +174,7 @@ void cBoostNode::applyDrag(cBeing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("object/boostnode", cBoostNode_applyBoost);
+INCLUDE_ASM("object/boostnode", applyBoost__10cBoostNodeP6cBeing);
 #ifdef SKIP_ASM
 /**
  * Applies the boost to a rider passing through the node.
@@ -209,7 +209,7 @@ void cBoostNode::applyBoost(cBeing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("object/boostnode", cBoostNode_signal);
+INCLUDE_ASM("object/boostnode", signal__10cBoostNodeif);
 #ifdef SKIP_ASM
 /**
  * Handles a signal sent to the boost node: kBoostSignal_Restart (1) restarts its timer.
@@ -228,12 +228,12 @@ void cBoostNode::signal(int msg, float)
 #endif
 
 //100%
-INCLUDE_ASM("object/boostnode", cBoostNode_writeToReplayFrame);
+INCLUDE_ASM("object/boostnode", writeToReplayFrame__10cBoostNodeP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes a boost node's state to a replay frame.
  *
- * Writes the instance-node part with cInstanceNode_writeToReplayFrame(), then the 0x30 bytes at offset 0x20
+ * Writes the instance-node part with cInstanceNode::writeToReplayFrame(), then the 0x30 bytes at offset 0x20
  * through the stream's write virtual (slot 1). The stream constructor reads the same block back.
  *
  * @param stream  replay stream to write to

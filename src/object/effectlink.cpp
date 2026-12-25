@@ -7,7 +7,7 @@
 #include "ui/uithing.h"
 
 //100%
-INCLUDE_ASM("object/effectlink", cEffectLink_add__FP11cEffectLinkT0);
+INCLUDE_ASM("object/effectlink", add__11cEffectLinkP11cEffectLink);
 #ifdef SKIP_ASM
 /**
  * Inserts an effect link into the chain directly after another.
@@ -26,7 +26,7 @@ void cEffectLink::add(cEffectLink* other)
 #endif
 
 //100%
-INCLUDE_ASM("object/effectlink", cEffectLink_append);
+INCLUDE_ASM("object/effectlink", append__11cEffectLinkP11cEffectLink);
 #ifdef SKIP_ASM
 /**
  * Appends a link at the end of an effect list.
@@ -49,7 +49,7 @@ void cEffectLink::append(cEffectLink* other)
 #endif
 
 //100%
-INCLUDE_ASM("object/effectlink", cEffectLink_unlink);
+INCLUDE_ASM("object/effectlink", unlink__11cEffectLink);
 #ifdef SKIP_ASM
 /**
  * Removes a link from its effect list.

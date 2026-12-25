@@ -109,7 +109,7 @@ struct sWRMWorld {
  *
  * For each loaded section of the world view, looks up each of its instances by handle (object index << 8 | section
  * index) and rewrites the instance's m_iFlags: the low half is replaced by the high half, probably the initial
- * state, and bit 1 (value 2) is set. cInstanceNode_loseFocus applies the same change to one instance.
+ * state, and bit 1 (value 2) is set. cInstanceNode::loseFocus applies the same change to one instance.
  *
  */
 void cWorld::resetMap()
@@ -404,7 +404,7 @@ INCLUDE_ASM("world/world", cWorld_getPolyModelInfo__FPvT0);
  * Returns a world instance's poly-model list: m_pPolyModelList of the collide model (CollideModel) that the
  * instance's m_pCollideRecord links (cWScriptCacheEntry_resolve puts the model there).
  *
- * No null checks. The body is identical to cWorld_getSphereTreeInfo's; cRollerModifier_cRollerModifier1 (railmodifier) passes its result to
+ * No null checks. The body is identical to cWorld_getSphereTreeInfo's; cRollerModifier::cRollerModifier (railmodifier) passes its result to
  * tSphTreeList_getMeshTree.
  *
  * @param instance  the tInstanceRecord

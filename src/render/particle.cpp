@@ -812,7 +812,7 @@ struct sGmSer12 {
 /**
  * Writes a static emitter's replay state as one 12-byte record.
  *
- * Packs the float at offset 0 (the emitter's remaining time, which cParticleModifier_update watches), the float
+ * Packs the float at offset 0 (the emitter's remaining time, which cParticleModifier::update watches), the float
  * at 0x18 and the int at 0xC, and writes them through the stream's write virtual (slot 1).
  *
  * @param out  replay stream to write to
@@ -1092,7 +1092,7 @@ static inline float randUnit10D0()
  * m_subEmitterId then steps down, wrapping to m_numSubEmitters - 1, and mCurrentFlipTexture advances by
  * mFlipTextureRate * @p dt, back to 0 at mNumFlipTextures.
  *
- * Callers: cDynamicColourEmitter_update, cDynamicParticleModifier_update and cAttachedEmitterFX_update.
+ * Callers: cDynamicColourEmitter_update, cDynamicParticleModifier::update and cAttachedEmitterFX_update.
  *
  * @param pos  the new position, or null to reuse m_currPosition
  * @param vel  the new velocity, or null to reuse m_currVelocity

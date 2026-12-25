@@ -6,7 +6,7 @@
 // and props a rider knocks loose; transform type 5). Size 0x2D0: retail cMemMan_alloc(0x2D0, "RollerModifier")
 // (cMoveNode's add-roller path, src/object/movenode.cpp, and the replay loader, src/object/modifierblock.cpp
 // type 5), On Tour 0x2D0 too. EA's source path: d:/ssx/code/source/object/rollermodifier.cpp (preview assert).
-// Constructors: cRollerModifier_cRollerModifier (tAddRollerData, tIntersectInfo*, tCollideInfo*) and cRollerModifier_cRollerModifier1
+// Constructors: cRollerModifier::cRollerModifier (tAddRollerData, tIntersectInfo*, tCollideInfo*) and cRollerModifier::cRollerModifier
 // (from a replay frame); destructor cRollerModifier__cRollerModifier; vtable cRollerModifier_vtbl (0x0048F080, 27
 // slots; the cTransformModifier base vtable is cTransformModifier_vtbl). Methods are in src/object/rollermodifier.cpp.
 //
@@ -14,13 +14,13 @@
 //   cTransformModifier (0x000: vptr only) + cRollerNodeState (0x004-0x02C) + cRigidBody (0x030-0x0D0, see
 //   object/rigidbody.h, itself cRigidBodyState 0x00-0x50 + cRigidBody), then cRollerModifier's own fields.
 // On Tour's DWARF lists only cRollerModifier's own members (from 0xD0); its writeToReplayFrame writes cRigidBody at
-// +0x30 and then 0x28 bytes from +0x4, as retail's cRollerModifier_writeToReplayFrame does, so the 0x28-byte block at +0x4 is the
+// +0x30 and then 0x28 bytes from +0x4, as retail's cRollerModifier::writeToReplayFrame does, so the 0x28-byte block at +0x4 is the
 // cRollerNodeState (On Tour: 0x28 bytes, the 10 floats below in this order).
 // Evidence tags:
-//   [R] retail constructors cRollerModifier_cRollerModifier / cRollerModifier_cRollerModifier1, the destructor, the 0x2D0 allocation;
+//   [R] retail constructors cRollerModifier::cRollerModifier / cRollerModifier::cRollerModifier, the destructor, the 0x2D0 allocation;
 //   [P] the July 2003 preview's inline accessors (getRadius/setRadius lwc1/swc1 0x24); tools/layout_xlate.py finds
 //       preview == retail for this class (0x4..0xD0, 0x220, 0x230 all shift 0);
-//   [U] how retail code uses the field (C bodies and the asm of cRollerModifier_update, _collide, _Collision);
+//   [U] how retail code uses the field (C bodies and the asm of cRollerModifier::update, _collide, _Collision);
 //   [O] SSX On Tour's DWARF (cRollerNodeState, cRigidBodyState, cRigidBody, cRollerModifier, bxSphereTree,
 //       SphereTree); On Tour's offsets equal retail's for every field here.
 // t3Matrix (On Tour 0x24 bytes) is written as float[3][3]; tPose comes from animation/rideranimbase.h and tBoundBox
@@ -41,7 +41,7 @@ struct tSphTreeInfo;
 // EA's sphere tree of one mesh, placed in world space (On Tour: bxSphereTree 0x140 = SphereTree 0xC0 + staticInfo).
 // Retail methods in src/intersect/tree.cpp: SphereTree::SphereTree (ctor), SphereTree::init (reset),
 // SphereTree::GetResolution
-// (radius), SphereTree_MoveOffset (translate), SphereTree_TransformAbs (set transform); bxSphereTree_operatorE is operator=.
+// (radius), SphereTree_MoveOffset (translate), SphereTree_TransformAbs (set transform); bxSphereTree::operatorE is operator=.
 struct cRiderSphereTree;
 struct t4Vector;
 
@@ -49,14 +49,14 @@ struct bxSphereTree : public SphereTree {
     tSphTreeInfo staticInfo; // 0x0C0 [O] tSphTreeInfo staticInfo (intersect/spheretree.h); [U] operator= copies 0xC0-0x140
 
     // Methods bound to their retail symbols by asm labels.
-    bxSphereTree* operatorE(bxSphereTree* src) __asm__("bxSphereTree_operatorE");
+    bxSphereTree* operatorE(bxSphereTree* src);
     int Load(char* buf, int aTreeID) __asm__("bxSphereTree_Load");
     bool IsRiderTreeCollision(const cRiderSphereTree* shape, int outPush, int outContact)
         __asm__("bxSphereTree_IsRiderTreeCollision");
     int Is2SidedTriCollision(t4Vector* point1, t4Vector* point2, t4Vector* point3, t4Vector* dir, t4Vector& overlap,
                              t4Vector& loc)
         __asm__("bxSphereTree_Is2SidedTriCollision");
-    void Draw() __asm__("bxSphereTree_Draw");
+    void Draw();
     void drawLeaves(int end, t4Vector* pos, int level, int off) __asm__("bxSphereTree_drawLeaves");
 };
 
@@ -64,7 +64,7 @@ CHECK_OFFSET(bxSphereTree, staticInfo, 0x0C0);
 CHECK_SIZE(bxSphereTree, 0x140);
 
 // World-script data that adds a roller modifier (On Tour tAddRollerData, 0x14; same layout). [O] On Tour's
-// cRollerModifier(const tAddRollerData& rdata, ...); [U] cRollerModifier_cRollerModifier
+// cRollerModifier(const tAddRollerData& rdata, ...); [U] cRollerModifier::cRollerModifier
 // (src/object/rollermodifier.cpp)
 // stores Mass and Elast into mMass / mElast.
 struct tAddRollerData {
@@ -94,7 +94,7 @@ struct cBxReplayFrame;
 
 // What the replay keeps of a roller besides its rigid body ([O] cRollerNodeState, 0x28; at +0x04 in cRollerModifier).
 struct cRollerNodeState {
-    float mKineticEnergy;         // 0x00 [O]; [U] cRollerModifier_Collision stores V.P + W.L; update reads/writes it
+    float mKineticEnergy;         // 0x00 [O]; [U] cRollerModifier::Collision stores V.P + W.L; update reads/writes it
     float mMass;                  // 0x04 [O]; [R] ctor: rdata + 0x4, InvM = 1 / mMass; [U] Collision: 5000 / mMass
     float mElast;                 // 0x08 [O]; [R] ctor: rdata + 0x8
     float ViscousDrag;            // 0x0C [O]; [R] ctor stores 0 (sw $0)
@@ -114,13 +114,13 @@ struct cRollerModifier : public cTransformModifier, public cRollerNodeState, pub
     // cTransformModifier (object/transformmodifier.h, 0x4): the vptr at 0x00:
     //   [R] ctors store cTransformModifier_vtbl (cTransformModifier) then cRollerModifier_vtbl; the destructor stores
     //       cTransformModifier_vtbl back
-    // cRollerNodeState at 0x04; [R] cRollerModifier_writeToReplayFrame writes these 0x28 bytes to the replay frame
-    // cRigidBody at 0x30; [R] the ctors call cRigidBody_cRigidBody(self + 0x30), writeToReplayFrame passes self + 0x30
+    // cRollerNodeState at 0x04; [R] cRollerModifier::writeToReplayFrame writes these 0x28 bytes to the replay frame
+    // cRigidBody at 0x30; [R] the ctors call cRigidBody::cRigidBody(self + 0x30), writeToReplayFrame passes self + 0x30
     // --- cRollerModifier
     tInstanceRecord* m_pInstance; // 0x0D0 [O]; [R] ctor: the intersect info's instance (ii + 0x50), then sets flag bits
-                                  //       in its word +0x8; cRollerModifier_cRollerModifier1 reads it from the frame; [U] writeToReplayFrame
+                                  //       in its word +0x8; cRollerModifier::cRollerModifier reads it from the frame; [U] writeToReplayFrame
     char unk_0D4[0xC];            // 0x0D4 padding (SphTree is 16-byte aligned)
-    bxSphereTree SphTree;         // 0x0E0 [O]; [R] ctor SphereTree::SphereTree(self + 0xE0), then operator= (bxSphereTree_operatorE) from
+    bxSphereTree SphTree;         // 0x0E0 [O]; [R] ctor SphereTree::SphereTree(self + 0xE0), then operator= (bxSphereTree::operatorE) from
                                   //       ii + 0x48; ctors read SphTree.treeInfo (lw 0x178); [U] collide, translateMe
     tBoundBox boundbox;           // 0x220 [O]; [U] setBoundBox (sq 0x220, 0x230), getBoundBox returns its address
     t4Matrix Transform;           // 0x240 [O]; [U] ctors/update build it from the body pose (sqc2 0x240-0x270);
@@ -132,31 +132,29 @@ struct cRollerModifier : public cTransformModifier, public cRollerNodeState, pub
     char RollerHint[0x10];        // 0x2C0 [O] tIntHint RollerHint (not laid out); [U] collide passes its address to
                                   //       the world intersect query (cBXNash::terrainIntersect1)
 
-    // Methods bound to their retail symbols by asm labels.
-    cRollerModifier(const tAddRollerData* rdata, const tIntersectInfo* ii, const tCollideInfo* ci)
-        __asm__("cRollerModifier_cRollerModifier");
-    cRollerModifier(cBxReplayFrame* stream) __asm__("cRollerModifier_cRollerModifier1");
-    void updateMOI() __asm__("cRollerModifier_updateMOI");
-    void translateMe(const t4Vector& off) __asm__("cRollerModifier_translateMe");
-    void collideWorld() __asm__("cRollerModifier_collide");
-    void Collision(const tCollideInfo* tc, const tIntersectInfo* ti) __asm__("cRollerModifier_Collision");
+    cRollerModifier(const tAddRollerData* rdata, const tIntersectInfo* ii, const tCollideInfo* ci);
+    cRollerModifier(cBxReplayFrame* stream);
+    void updateMOI();
+    void translateMe(const t4Vector& off);
+    void collideWorld();
+    void Collision(const tCollideInfo* tc, const tIntersectInfo* ti);
     virtual ~cRollerModifier();   // g++'s own symbol _$_15cRollerModifier (the retail label renamed)
-    virtual void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRollerModifier_writeToReplayFrame");
-    virtual void updateRootTransform() __asm__("cRollerModifier_updateRootTransform__FPv");
-    virtual bool shouldRebound() __asm__("cRollerModifier_shouldRebound__FPv");
-    virtual bool isComplete() __asm__("cRollerModifier_isComplete");
-    virtual const tBoundBox* getBoundBox() const __asm__("cRollerModifier_getBoundBox__FPv");
-    virtual float getRadius() const __asm__("cRollerModifier_getRadius__FPv");
-    virtual void setRadius(float val) __asm__("cRollerModifier_setRadius__FPvf");
-    virtual const t4Matrix* getRootTransform() __asm__("cRollerModifier_getRootTransform__FPv");
-    virtual int getTransformType() const __asm__("cRollerModifier_getTransformType__FPv");
-    virtual void collide(const tCollideInfo* tc, const tIntersectInfo* ti) __asm__("cRollerModifier_collide1__FPv");
-    virtual bool runCollide(int) __asm__("cRollerModifier_runCollide__FPv");
-    virtual const t4Matrix* getRootTransform1(tInstanceRecord*) __asm__("cRollerModifier_getRootTransform1__FPv");
-    virtual void setBoundBox(const tBoundBox& bb) __asm__("cRollerModifier_setBoundBox");
-    tPose getBodyPose() const __asm__("cRollerModifier_getBodyPose");
+    virtual void writeToReplayFrame(cBxReplayFrame* obj);
+    virtual void updateRootTransform();
+    virtual bool shouldRebound();
+    virtual bool isComplete();
+    virtual const tBoundBox* getBoundBox() const;
+    virtual float getRadius() const;
+    virtual void setRadius(float val);
+    virtual const t4Matrix* getRootTransform();
+    virtual int getTransformType() const;
+    virtual void collide(const tCollideInfo* tc, const tIntersectInfo* ti);
+    virtual bool runCollide(int);
+    virtual const t4Matrix* getRootTransform1(tInstanceRecord*);
+    virtual void setBoundBox(const tBoundBox& bb);
+    tPose getBodyPose() const;
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void update() __asm__("cRollerModifier_update");
+    virtual void update();
 };
 
 CHECK_OFFSET(cRollerModifier, m_pInstance, 0x0D0);

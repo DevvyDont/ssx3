@@ -11,7 +11,7 @@
 #include "render/particle.h"
 
 //100%
-INCLUDE_ASM("object/physicsmodifier", cPhysicsModifier_cPhysicsModifier);
+INCLUDE_ASM("object/physicsmodifier", __16cPhysicsModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 // Same stream-like class as cPhysicsModifier_writeToReplayFrame_cObj; v01 sits at vtable offset 8, v02 at 0x10.
 
@@ -27,7 +27,7 @@ cPhysicsModifier::cPhysicsModifier(cBxReplayFrame* obj)
 #endif
 
 //100%
-INCLUDE_ASM("object/physicsmodifier", cPhysicsModifier_writeToReplayFrame);
+INCLUDE_ASM("object/physicsmodifier", writeToReplayFrame__16cPhysicsModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the physics modifier's Active word (4 bytes at +0x0) through the replay frame's write virtual (slot 1).

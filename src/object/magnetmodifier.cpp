@@ -27,13 +27,13 @@
 #include "object/boostmodifier.h"
 
 #ifdef SKIP_ASM
-extern "C" void* cMagnetModifier_cMagnetModifier(cMagnetModifier* self, tInstanceRecord* owner, const t4Matrix* a2,
+extern "C" void* __15cMagnetModifierP15tInstanceRecordPC8t4Matrixff(cMagnetModifier* self, tInstanceRecord* owner, const t4Matrix* a2,
                                                  float f0, float f1);
 #endif
 typedef int cQuad128 __attribute__((mode(TI)));
 
 //100%
-INCLUDE_ASM("object/magnetmodifier", cMagnetModifier_cMagnetModifier);
+INCLUDE_ASM("object/magnetmodifier", __15cMagnetModifierP15tInstanceRecordPC8t4Matrixff);
 #ifdef SKIP_ASM
 /**
  * Constructs a magnet modifier that pulls riders toward a point.
@@ -62,7 +62,7 @@ cMagnetModifier::cMagnetModifier(tInstanceRecord* inst, const t4Matrix* mat, flo
 #endif
 
 //100%
-INCLUDE_ASM("object/magnetmodifier", cMagnetModifier_cMagnetModifier1);
+INCLUDE_ASM("object/magnetmodifier", __15cMagnetModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Constructs a magnet modifier from a replay frame.
@@ -83,7 +83,7 @@ cMagnetModifier::cMagnetModifier(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/magnetmodifier", cMagnetModifier_update);
+INCLUDE_ASM("object/magnetmodifier", update__15cMagnetModifier);
 #ifdef SKIP_ASM
 /**
  * Pulls the magnet's object toward the rider it has caught, faster the longer it chases.
@@ -115,7 +115,7 @@ void cMagnetModifier::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/magnetmodifier", cMagnetModifier_updateRootTransform);
+INCLUDE_ASM("object/magnetmodifier", updateRootTransform__15cMagnetModifier);
 #ifdef SKIP_ASM
 /**
  * Rebuilds the magnet's transform: Offset goes into the matrix's row 3 (translation) and the dirty flag is cleared.
@@ -131,7 +131,7 @@ void cMagnetModifier::updateRootTransform()
 INCLUDE_ASM("object/magnetmodifier", cMagnetModifier_intersect);
 
 //100%
-INCLUDE_ASM("object/magnetmodifier", cMagnetModifier_runCollide);
+INCLUDE_ASM("object/magnetmodifier", runCollide__15cMagnetModifieri);
 #ifdef SKIP_ASM
 /**
  * Decides whether the magnet object collides with a rider, catching the first human rider that touches it.
@@ -163,7 +163,7 @@ bool cMagnetModifier::runCollide(int id)
 #endif
 
 //100%
-INCLUDE_ASM("object/magnetmodifier", cMagnetModifier_writeToReplayFrame);
+INCLUDE_ASM("object/magnetmodifier", writeToReplayFrame__15cMagnetModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Saves a magnet modifier to a replay frame: Instance (writeReplayInstance, slot 5), the 0x50 bytes from +0x10
