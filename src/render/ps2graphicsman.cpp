@@ -8415,7 +8415,133 @@ void cPS2GraphicsMan::sendWakeRibbon(tBxVertex** strips, int start, int ring, in
  *
  * @return the colour, through the hidden result pointer
  */
+//100%
 INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_GetTexel);
+#ifdef SKIP_ASM
+// The texture's size in texels (the preview's Tex.Width() / Tex.Height()).
+// PORT: 64-bit `ulong` bitfield (GS TEX0 register layout)
+static inline int TexWidth_89F0(const tTexInfo* tex) { return 1 << tex->mTEX0Bits.TW; }
+static inline int TexHeight_89F0(const tTexInfo* tex) { return 1 << tex->mTEX0Bits.TH; }
+
+static inline int ClampTexel_89F0(int c, int size) { return c < 0 ? 0 : (size < c ? size : c); }
+
+/** Splits a colour word into B, G, R, A, 0 to 255. */
+static inline void UnpackTexel_89F0(t4vect& texel, int colour)
+{
+    texel.w = (float)((colour >> 24) & 0xFF);
+    texel.x = (float)((colour >> 16) & 0xFF);
+    texel.y = (float)((colour >> 8) & 0xFF);
+    texel.z = (float)(colour & 0xFF);
+}
+
+/**
+ * Reads the colour of a texture at a texture coordinate, bilinearly filtered.
+ *
+ * Looks the texture up in the texture manager's table (mTexMan); a missing texture gives the colour 1, 1, 0, 1. Otherwise
+ * the fractional parts of @p u and @p v are scaled by the texture's width and height, the 2x2 footprint around that
+ * point is clamped to 0 .. width / height and its four texels are read: ARGB8888 textures directly, INDEX8S / INDEX4S
+ * ones, whose texels lie in the order of a 32-bit upload (GS User's Manual, the block layouts), through their CLUT. Other
+ * formats read no texel. The four colours are blended with the bilinear weights and returned as A, R, G, B in 0..1. The
+ * filter isn't used.
+ *
+ * @param textureId  the texture's index
+ * @param u  the horizontal texture coordinate; it repeats
+ * @param v  the vertical one
+ * @return the colour
+ */
+tARGB cPS2GraphicsMan::GetTexel(unsigned int textureId, float u, float v, int)
+{
+    tTexInfo* tex = mTexMan->m_pTexInfo[textureId].pTexInfo;
+    if (tex == 0) {
+        return tARGB(1.0f, 1.0f, 0.0f, 1.0f);
+    }
+    u -= (float)(int)u;
+    v -= (float)(int)v;
+    u *= (float)TexWidth_89F0(tex);
+    v *= (float)TexHeight_89F0(tex);
+    unsigned char* texels = (unsigned char*)tex->mpTexels;
+    float u0 = u - 0.5f;
+    float u1 = u + 0.5f;
+    float v0 = v - 0.5f;
+    float v1 = v + 0.5f;
+    if (u0 < 0.0f) {
+        u0 = 0.0f;
+    } else if ((float)TexWidth_89F0(tex) < u0) {
+        u0 = (float)TexWidth_89F0(tex);
+    }
+    if (u1 < 0.0f) {
+        u1 = 0.0f;
+    } else if ((float)TexWidth_89F0(tex) < u1) {
+        u1 = (float)TexWidth_89F0(tex);
+    }
+    if (v0 < 0.0f) {
+        v0 = 0.0f;
+    } else if ((float)TexHeight_89F0(tex) < v0) {
+        v0 = (float)TexHeight_89F0(tex);
+    }
+    if (v1 < 0.0f) {
+        v1 = 0.0f;
+    } else if ((float)TexHeight_89F0(tex) < v1) {
+        v1 = (float)TexHeight_89F0(tex);
+    }
+
+    // The footprint's columns, then its rows.
+    int coord[4];
+    coord[0] = ClampTexel_89F0((int)u0, TexWidth_89F0(tex));
+    coord[1] = ClampTexel_89F0((int)u1, TexWidth_89F0(tex));
+    coord[2] = ClampTexel_89F0((int)v0, TexHeight_89F0(tex));
+    coord[3] = ClampTexel_89F0((int)v1, TexHeight_89F0(tex));
+
+    int colour = 0x7FFFFFFF;
+    t4Vector texel[4];
+    for (int i = 0; i < 4; i++) {
+        int bit;
+        int x = coord[i >> 1];
+        int y = coord[(i & 1) + 2];
+        int format = tex->mFormat;
+        if (format == GM_TEXEL_ARGB8888) {
+            colour = *(int*)(texels + (y * TexWidth_89F0(tex) + x) * 4);
+        } else if (format == GM_TEXEL_INDEX8S) {
+            int column = ((x >> 7) << 6) + (((x & 0x70) >> 1) + ((x & 7) ^ ((y & 2) << 1) ^ (y & 4)));
+            int row = ((y >> 6) << 5) + (((y & 0x3C) >> 1) + (y & 1));
+            int low = ((x & 8) << 1) + ((y & 2) << 2);
+            y = row;
+            x = column;
+            bit = (((y * TexWidth_89F0(tex)) / 2 + x) << 5) + low;
+            unsigned int entry = texels[bit >> 3];
+            // The CLUT's entries have bits 3 and 4 of their numbers swapped.
+            int index = (entry & 7) | ((entry & 8) << 1) | ((entry & 0x10) >> 1) | (entry & 0xE0);
+            colour = *(int*)((char*)tex->mCLUTData + index * 4);
+        } else if (format == GM_TEXEL_INDEX4S) {
+            int column = ((x >> 7) << 6) + (((y & 0x70) >> 1) + ((x & 7) ^ ((y & 2) << 1) ^ (y & 4)));
+            int row = ((y >> 7) << 5) + ((((x & 0x60) >> 2) + ((y & 0xC) >> 1)) + (y & 1));
+            int low = (x & 0x18) + ((y & 2) << 1);
+            y = row;
+            x = column;
+            bit = (((y * TexWidth_89F0(tex)) / 2 + x) << 5) + low;
+            unsigned int index = texels[bit >> 3];
+            if (bit & 4) {
+                index >>= 4;
+            } else {
+                index &= 0xF;
+            }
+            colour = *(int*)((char*)tex->mCLUTData + index * 4);
+        }
+        UnpackTexel_89F0(texel[i], colour);
+    }
+
+    // The bilinear weights: where the point is between the texels.
+    float fu = u0 - (float)(int)u0;
+    float fv = v0 - (float)(int)v0;
+    texel[0] = Vec4Add(Vec4Add(Vec4Add(Vec4Scale(texel[0], (1.0f - fu) * (1.0f - fv)),
+                                       Vec4Scale(texel[1], (1.0f - fu) * fv)),
+                               Vec4Scale(texel[2], fu * (1.0f - fv))),
+                       Vec4Scale(texel[3], fu * fv));
+    float scale = 1.0f / 255.0f;
+    tARGB result(texel[0].w * scale, texel[0].z * scale, texel[0].y * scale, texel[0].x * scale);
+    return result;
+}
+#endif
 
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_SetScreenClearColour);
