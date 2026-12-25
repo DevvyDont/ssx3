@@ -1259,7 +1259,156 @@ int LobbyUtil_getTimeZoneOffset(void) {
 
 #endif
 
+//100%
 INCLUDE_ASM("seg/seg_2EEF50", func_003EF210);
+#ifdef SKIP_ASM
+/* memcpy with its own return type: this unit's declaration returns void, which changes the code. */
+extern void *sortMemcpy(void *, const void *, int) __asm__("func_0041605C");
+#define SORT_LOCAL_ITEMS 512
+#define SORT_LOCAL_ITEM_SIZE 1024
+/**
+ * Sorts an array of items: a natural merge sort over pointers, then the items are moved into place.
+ *
+ * First pass: the lengths of the runs that are in order already. Then pairs of runs are merged from one of two pointer
+ * arrays into the other until one run is left; equal items keep their order. At the end each cycle of the permutation is
+ * walked once with one item held in a buffer. Up to 511 items of 1024 bytes work on the stack, more allocate their
+ * arrays. SortList_update calls it.
+ *
+ * @param list      passed to the compare function
+ * @param items     the array (of SortListNodeT pointers here; the size decides)
+ * @param n         the number of items
+ * @param size      the size of an item in bytes
+ * @param compare   compares two items by address: above 0 when the first goes behind the second
+ */
+void func_003EF210(struct SortListT *list, union SortListNodeT **items, int n, int size,
+                   int (*compare)(struct SortListT *, union SortListNodeT **, union SortListNodeT **)) {
+    int localRuns[SORT_LOCAL_ITEMS];
+    char **order[2];
+    char *localOrder0[SORT_LOCAL_ITEMS];
+    char *localOrder1[SORT_LOCAL_ITEMS];
+    char localItem[SORT_LOCAL_ITEM_SIZE];
+    char *base = (char *)items;
+    int *runs;
+    char *heldItem;
+    char **from;
+    char *cur;
+    char *end;
+    int *out;               /* the merged runs' lengths, written over runs */
+    int *in;
+    char **to;
+    int leftLen;
+    int rightLen;
+    char **left;
+    char **leftEnd;
+    char **right;
+    char **rightEnd;
+    int i;
+    int j;
+    int k;
+    int pass;
+
+    if (n < 2) {
+        return;
+    }
+    if (n < SORT_LOCAL_ITEMS) {
+        runs = localRuns;
+        order[0] = localOrder0;
+        order[1] = localOrder1;
+    } else {
+        runs = (int *)lobbyman_alloc(n * sizeof(int));
+        order[0] = (char **)lobbyman_alloc(n * sizeof(char *));
+        order[1] = (char **)lobbyman_alloc(n * sizeof(char *));
+    }
+    if (size <= SORT_LOCAL_ITEM_SIZE) {
+        heldItem = localItem;
+    } else {
+        heldItem = (char *)lobbyman_alloc(size);
+    }
+
+    from = order[0];
+    cur = base + size;
+    *from = base;
+    end = base + n * size;
+    out = runs;
+    *out = 1;
+    while (cur != end) {
+        if (compare(list, (union SortListNodeT **)*from, (union SortListNodeT **)cur) <= 0) {
+            (*out)++;
+        } else {
+            *++out = 1;
+        }
+        *++from = cur;
+        cur += size;
+    }
+    out++;
+    out[0] = 0;
+    out[1] = 0;
+
+    pass = 0;
+    while (runs[1] != 0) {
+        from = order[pass & 1];
+        to = order[(pass & 1) ^ 1];
+        out = runs;
+        in = runs;
+        for (;;) {
+            leftLen = *in++;
+            rightLen = *in++;
+            left = from;
+            right = from + leftLen;
+            leftEnd = right;
+            rightEnd = right + rightLen;
+            if (leftLen == 0) {
+                break;
+            }
+            for (;;) {
+                if (left == leftEnd) {
+                    if (right == rightEnd) {
+                        break;
+                    }
+                    *to++ = *right++;
+                } else if (right == rightEnd) {
+                    *to++ = *left++;
+                } else if (compare(list, (union SortListNodeT **)*left, (union SortListNodeT **)*right) <= 0) {
+                    *to++ = *left++;
+                } else {
+                    *to++ = *right++;
+                }
+            }
+            *out++ = leftLen + rightLen;
+            from = rightEnd;
+        }
+        pass++;
+        *out++ = 0;
+        *out = 0;
+    }
+
+    if (pass != 0) {
+        from = order[pass & 1];
+        for (i = 0; i < n; i++) {
+            if (from[i]) {
+                sortMemcpy(heldItem, from[i], size);
+                k = i;
+                while ((j = (from[k] - base) / size) != i) {
+                    sortMemcpy(from[k], from[j], size);
+                    from[k] = 0;
+                    k = j;
+                }
+                sortMemcpy(from[k], heldItem, size);
+                from[k] = 0;
+            }
+        }
+    }
+
+    if (runs != localRuns) {
+        lobbyman_free(runs);
+        lobbyman_free(order[0]);
+        lobbyman_free(order[1]);
+    }
+    if (heldItem != localItem) {
+        lobbyman_free(heldItem);
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("seg/seg_2EEF50", Utf8_getLeadLength);
