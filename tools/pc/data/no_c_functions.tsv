@@ -26,7 +26,6 @@ func_0036A428	render/ps2glow	1592
 cMCOverlayManager_SetState	main/memcard	1592
 func_0030ECD8	animation/animmodel	1496
 func_003C38E0	ealib/seg_2B4578	1476
-cRollerModifier_update	object/rollermodifier	1336
 func_00386128	render/ps2graphicsman	1196
 func_0036B158	render/ps2glow	1168
 func_003D25F0	ealib/seg_2B4578	1144

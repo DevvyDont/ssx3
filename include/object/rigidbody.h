@@ -42,9 +42,20 @@ struct cRigidBody {
                            //      rigidImpact read it
     t4Vector W;            // 0x90 [O] angular velocity; [U] setW stores its argument (sq 0x90), updateImplicit writes it
 
+    // Each momentum with the velocity it gives ([O] these names).
+    void setP(const t4Vector& p) { P = p; V = p * InvM; }
+    void setL(const t4Vector& l) { L = l; W = InvMOI * L; }
+    void setV(const t4Vector& v) { P = v / InvM; V = v; }
+    float getM() const { return InvM != 0.0f ? 1.0f / InvM : -1.0f; }   // -1: it cannot be moved
+    void setM(float m) { InvM = 1.0f / m; }
+    float getInvM() const { return InvM; }
+    const t4Vector& getP() const { return P; }
+    const t4Vector& getL() const { return L; }
+    float getKineticEnergy() const { return Vec4Dot(V, P) + Vec4Dot(W, L); }    // twice the energy
+
     // Methods bound to their retail symbols by asm labels.
-    void setW(const t4Vector* newPos) __asm__("cRigidBody_setW");
-    void stepMotion(const t4Vector* force, const t4Vector* torque, float dt) __asm__("cRigidBody_stepMotion");
+    void setW(const t4Vector& newW) __asm__("cRigidBody_setW");
+    void stepMotion(const t4Vector& force, const t4Vector& torque, float dt) __asm__("cRigidBody_stepMotion");
     // An impulse at an offset from the centre of mass.
     void applyImpulse(const t4Vector& arm, const t4Vector& impulse) __asm__("func_0035D908");
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRigidBody_writeToReplayFrame");

@@ -21,6 +21,7 @@
 #include "object/physicsmodifier.h"
 #include "object/texflipmodifier.h"
 #include "object/uvscrollmodifier.h"
+#include "object/rollermodifier.h"
 #include "object/transformmodifier.h"
 #include "bx/math3d.h"
 #include "object/particlenode.h"
@@ -601,8 +602,6 @@ void cMoveNode::addDynamicParticle(void* desc, int index, t4Vector* offset)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addRoller);
 #ifdef SKIP_ASM
-extern "C" void* cRollerModifier_cRollerModifier(void* mem, void* a1, void* a2, void* a3);
-
 /**
  * Makes a new roller modifier ("RollerModifier") the node's root transform.
  *
@@ -612,8 +611,8 @@ extern "C" void* cRollerModifier_cRollerModifier(void* mem, void* a1, void* a2, 
  */
 void cMoveNode::addRoller(void* rdata, void* ii, void* ci)
 {
-    addTransformModifier((cTransformModifier*)cRollerModifier_cRollerModifier(cMemMan_alloc(720, "RollerModifier",
-            0x20000000, 0), rdata, ii, ci));
+    addTransformModifier(new ("RollerModifier", 0x20000000, 0) cRollerModifier((const tAddRollerData*)rdata,
+            (const tIntersectInfo*)ii, (const tCollideInfo*)ci));
 }
 #endif
 

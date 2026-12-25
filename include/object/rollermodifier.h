@@ -31,6 +31,7 @@
 #include "wscript/wscriptnull.h"
 #include "object/transformmodifier.h"
 #include "intersect/spheretree.h"
+#include "object/rigidbody.h"
 #include "bx/math3d.h"
 #include "world/worldview.h"
 
@@ -44,17 +45,7 @@ struct tSphTreeInfo;
 struct cRiderSphereTree;
 struct t4Vector;
 
-struct bxSphereTree {
-    // --- SphereTree (On Tour 0xC0)
-    t4Vector axis[8];      // 0x000 [O]; [U] SphereTree_init fills 8 qwords from gSphTreeAlignAxis, operator= copies them
-    t4Vector transCenter;  // 0x080 [O]; [U] SphereTree_MoveOffset adds the offset (lqc2/sqc2 0x80); reset stores t4vect_Origin
-    float scale;           // 0x090 [O]; [U] SphereTree_init stores 1.0f, SphereTree_GetResolution multiplies the radius by it
-    float worstCase;       // 0x094 [O]; [U] the riderspheretree.cpp queries keep the deepest penetration here
-    tSphTreeInfo* treeInfo; // 0x098 [O]; [R] SphereTree::SphereTree zeroes it; [U] cRollerModifier's ctors read the centre
-                           //       (+0x2C) and body inertia (+0x5C) from it; SphereTree_GetResolution reads it
-    int sortAxis[8];       // 0x09C [O]; [U] riderspheretree.cpp's views ("order[8]", child visiting order)
-    char unk_0BC[0x4];     // 0x0BC padding
-    // --- bxSphereTree
+struct bxSphereTree : public SphereTree {
     tSphTreeInfo staticInfo; // 0x0C0 [O] tSphTreeInfo staticInfo (intersect/spheretree.h); [U] operator= copies 0xC0-0x140
 
     // Methods bound to their retail symbols by asm labels.
@@ -69,13 +60,6 @@ struct bxSphereTree {
     void drawLeaves(int end, t4Vector* pos, int level, int off) __asm__("bxSphereTree_drawLeaves");
 };
 
-CHECK_OFFSET(bxSphereTree, axis, 0x000);
-CHECK_OFFSET(bxSphereTree, transCenter, 0x080);
-CHECK_OFFSET(bxSphereTree, scale, 0x090);
-CHECK_OFFSET(bxSphereTree, worstCase, 0x094);
-CHECK_OFFSET(bxSphereTree, treeInfo, 0x098);
-CHECK_OFFSET(bxSphereTree, sortAxis, 0x09C);
-CHECK_OFFSET(bxSphereTree, unk_0BC, 0x0BC);
 CHECK_OFFSET(bxSphereTree, staticInfo, 0x0C0);
 CHECK_SIZE(bxSphereTree, 0x140);
 
@@ -108,37 +92,30 @@ CHECK_SIZE(tAddRollerData, 0x14);
 
 struct cBxReplayFrame;
 
-struct cRollerModifier : public cTransformModifier {
+// What the replay keeps of a roller besides its rigid body ([O] cRollerNodeState, 0x28; at +0x04 in cRollerModifier).
+struct cRollerNodeState {
+    float mKineticEnergy;         // 0x00 [O]; [U] cRollerModifier_Collision stores V.P + W.L; update reads/writes it
+    float mMass;                  // 0x04 [O]; [R] ctor: rdata + 0x4, InvM = 1 / mMass; [U] Collision: 5000 / mMass
+    float mElast;                 // 0x08 [O]; [R] ctor: rdata + 0x8
+    float ViscousDrag;            // 0x0C [O]; [R] ctor stores 0 (sw $0)
+    float ContactElastic;         // 0x10 [O]; [R] ctor 0.1f; [U] collide: rigidImpact's elasticity argument
+    float ContactFriction;        // 0x14 [O]; [R] ctor 0.4f; [U] collide: rigidImpact's friction argument
+    float StopContactSpeed;       // 0x18 [O]; [R] ctor 277.78f; [U] collide: below this speed (|V|) the hit is inelastic
+    float Life;                   // 0x1C [O]; [R] ctor 0 (sw $0); [U] isComplete: Life >= 17.0f (On Tour compares
+                                  //       kMaxRollerDeath); collide clamps it to 10 above 5; collide1 resets it (sw $0)
+    float Radius;                 // 0x20 [O]; [P] getRadius/setRadius (lwc1/swc1 0x24, preview == retail)
+    float HitFrequency;           // 0x24 [O]; [U] Collision zeroes it (sw $0), collide adds 1/60, update reads/writes it
+};
+
+CHECK_OFFSET(cRollerNodeState, HitFrequency, 0x24);
+CHECK_SIZE(cRollerNodeState, 0x28);
+
+struct cRollerModifier : public cTransformModifier, public cRollerNodeState, public cRigidBody {
     // cTransformModifier (object/transformmodifier.h, 0x4): the vptr at 0x00:
     //   [R] ctors store cTransformModifier_vtbl (cTransformModifier) then cRollerModifier_vtbl; the destructor stores
     //       cTransformModifier_vtbl back
-    // --- cRollerNodeState (On Tour 0x28; [R] cRollerModifier_writeToReplayFrame writes these 0x28 bytes to the replay frame)
-    float mKineticEnergy;         // 0x004 [O]; [U] cRollerModifier_Collision stores V.P + W.L; update reads/writes it
-    float mMass;                  // 0x008 [O]; [R] ctor: rdata + 0x4, InvM = 1 / mMass; [U] Collision: 5000 / mMass
-    float mElast;                 // 0x00C [O]; [R] ctor: rdata + 0x8
-    float ViscousDrag;            // 0x010 [O]; [R] ctor stores 0 (sw $0)
-    float ContactElastic;         // 0x014 [O]; [R] ctor 0.1f; [U] collide: rigidImpact's elasticity argument
-    float ContactFriction;        // 0x018 [O]; [R] ctor 0.4f; [U] collide: rigidImpact's friction argument
-    float StopContactSpeed;       // 0x01C [O]; [R] ctor 277.78f; [U] collide: below this speed (|V|) the hit is inelastic
-    float Life;                   // 0x020 [O]; [R] ctor 0 (sw $0); [U] isComplete: Life >= 17.0f (On Tour compares
-                                  //       kMaxRollerDeath); collide clamps it to 10 above 5; collide1 resets it (sw $0)
-    float Radius;                 // 0x024 [O]; [P] getRadius/setRadius (lwc1/swc1 0x24, preview == retail)
-    float HitFrequency;           // 0x028 [O]; [U] Collision zeroes it (sw $0), collide adds 1/60, update reads/writes it
-    char unk_02C[0x4];            // 0x02C padding (cRigidBody is 16-byte aligned)
-    // --- cRigidBody (object/rigidbody.h; [R] ctor cRigidBody_cRigidBody(self + 0x30), writeToReplayFrame passes self + 0x30)
-    tPose Pose;                   // 0x030 [O] cRigidBodyState::Pose; [R] ctor stores the start pose (sq 0x30/0x40);
-                                  //       [U] getBodyPose (cRollerModifier_getBodyPose) reads it, translateMe (cRollerModifier_translateMe) adds to
-                                  //       Pose.P, updateMOI reads Pose.Q (lqc2 0x40)
-    t4Vector P;                   // 0x050 [O] linear momentum; [U] Collision/collide/update (lqc2/sq 0x50)
-    t4Vector L;                   // 0x060 [O] angular momentum; [U] update/collide (lqc2/sq 0x60, lwc1 0x60-0x6C)
-    float InvM;                   // 0x070 [O]; [R] ctor: 1.0f / mMass; [U] Collision, update, collide (lwc1 0x70)
-    char unk_074[0xC];            // 0x074 padding (cRigidBodyState ends at 0x80)
-    t3Matrix InvMOI;              // 0x080 [O] t3Matrix; [U] updateMOI (cRollerModifier_updateMOI) writes the
-                                  //       world-space inverse inertia (sdl/sdr 0x80-0x9F + sw 0xA0); update/collide
-                                  //       read 0x80-0xA0
-    char unk_0A4[0xC];            // 0x0A4 padding
-    t4Vector V;                   // 0x0B0 [O] velocity; [U] Collision/update/collide (lqc2/sq 0xB0)
-    t4Vector W;                   // 0x0C0 [O] angular velocity; [U] Collision/update/collide (lqc2/sq 0xC0)
+    // cRollerNodeState at 0x04; [R] cRollerModifier_writeToReplayFrame writes these 0x28 bytes to the replay frame
+    // cRigidBody at 0x30; [R] the ctors call cRigidBody_cRigidBody(self + 0x30), writeToReplayFrame passes self + 0x30
     // --- cRollerModifier
     tInstanceRecord* m_pInstance; // 0x0D0 [O]; [R] ctor: the intersect info's instance (ii + 0x50), then sets flag bits
                                   //       in its word +0x8; cRollerModifier_cRollerModifier1 reads it from the frame; [U] writeToReplayFrame
@@ -156,17 +133,13 @@ struct cRollerModifier : public cTransformModifier {
                                   //       the world intersect query (cBXNash_terrainIntersect1)
 
     // Methods bound to their retail symbols by asm labels.
-    cRollerModifier* cRollerModifier1(cBxReplayFrame* stream) __asm__("cRollerModifier_cRollerModifier1");
-#if !RETAIL_VTABLES
-    // Host build: the constructors retail has only as the C function cRollerModifier_cRollerModifier and as the
-    // out-of-line form cRollerModifier1.
-    cRollerModifier(tAddRollerData* rdata, tIntersectInfo* ii, tCollideInfo* ci);
-    cRollerModifier(cBxReplayFrame* stream);
-#endif
+    cRollerModifier(const tAddRollerData* rdata, const tIntersectInfo* ii, const tCollideInfo* ci)
+        __asm__("cRollerModifier_cRollerModifier");
+    cRollerModifier(cBxReplayFrame* stream) __asm__("cRollerModifier_cRollerModifier1");
     void updateMOI() __asm__("cRollerModifier_updateMOI");
     void translateMe(const t4Vector& off) __asm__("cRollerModifier_translateMe");
     void collideWorld() __asm__("cRollerModifier_collide");
-    void Collision(const tCollideInfo* tc) __asm__("cRollerModifier_Collision");
+    void Collision(const tCollideInfo* tc, const tIntersectInfo* ti) __asm__("cRollerModifier_Collision");
     virtual ~cRollerModifier();   // g++'s own symbol _$_15cRollerModifier (the retail label renamed)
     virtual void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRollerModifier_writeToReplayFrame");
     virtual void updateRootTransform() __asm__("cRollerModifier_updateRootTransform__FPv");
@@ -186,26 +159,6 @@ struct cRollerModifier : public cTransformModifier {
     virtual void update() __asm__("cRollerModifier_update");
 };
 
-CHECK_OFFSET(cRollerModifier, mKineticEnergy, 0x004);
-CHECK_OFFSET(cRollerModifier, mMass, 0x008);
-CHECK_OFFSET(cRollerModifier, mElast, 0x00C);
-CHECK_OFFSET(cRollerModifier, ViscousDrag, 0x010);
-CHECK_OFFSET(cRollerModifier, ContactElastic, 0x014);
-CHECK_OFFSET(cRollerModifier, ContactFriction, 0x018);
-CHECK_OFFSET(cRollerModifier, StopContactSpeed, 0x01C);
-CHECK_OFFSET(cRollerModifier, Life, 0x020);
-CHECK_OFFSET(cRollerModifier, Radius, 0x024);
-CHECK_OFFSET(cRollerModifier, HitFrequency, 0x028);
-CHECK_OFFSET(cRollerModifier, unk_02C, 0x02C);
-CHECK_OFFSET(cRollerModifier, Pose, 0x030);
-CHECK_OFFSET(cRollerModifier, P, 0x050);
-CHECK_OFFSET(cRollerModifier, L, 0x060);
-CHECK_OFFSET(cRollerModifier, InvM, 0x070);
-CHECK_OFFSET(cRollerModifier, unk_074, 0x074);
-CHECK_OFFSET(cRollerModifier, InvMOI, 0x080);
-CHECK_OFFSET(cRollerModifier, unk_0A4, 0x0A4);
-CHECK_OFFSET(cRollerModifier, V, 0x0B0);
-CHECK_OFFSET(cRollerModifier, W, 0x0C0);
 CHECK_OFFSET(cRollerModifier, m_pInstance, 0x0D0);
 CHECK_OFFSET(cRollerModifier, unk_0D4, 0x0D4);
 CHECK_OFFSET(cRollerModifier, SphTree, 0x0E0);

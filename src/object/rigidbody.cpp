@@ -109,14 +109,14 @@ static inline t4Vector xformCFF0(const t3Matrix& m, cRigidBody* b)
 /**
  * Sets a rigid body's angular velocity and recomputes its angular momentum to match.
  *
- * Stores newPos as W, inverts the inverse inertia InvMOI (3x3, by adjugate over determinant) and sets the angular
+ * Stores newW as W, inverts the inverse inertia InvMOI (3x3, by adjugate over determinant) and sets the angular
  * momentum L to that inertia times W.
  *
- * @param newPos  new angular velocity W
+ * @param newW  new angular velocity W
  */
-void cRigidBody::setW(const t4Vector* newPos)
+void cRigidBody::setW(const t4Vector& newW)
 {
-    W = *newPos;
+    W = newW;
     t3Matrix invRot = InvMOI;
     invertCFF0(invRot);
     L = xformCFF0(invRot, this);
@@ -205,7 +205,7 @@ static inline void QuatDerivD340(t4vect& out, const t4vect& q, const t4vect& w)
  * @param torque  torque applied over the step
  * @param dt  time step
  */
-void cRigidBody::stepMotion(const t4Vector* force, const t4Vector* torque, float dt)
+void cRigidBody::stepMotion(const t4Vector& force, const t4Vector& torque, float dt)
 {
     t4Vector step;
     Vec4ScaleOutCopy(step, V, dt);
@@ -220,9 +220,9 @@ void cRigidBody::stepMotion(const t4Vector* force, const t4Vector* torque, float
     Pose.Q.z += step.z;
     Pose.Q.w += step.w;
     Vec4NormalizeInPlace(Pose.Q);
-    Vec4ScaleOutCopy(step, *force, dt);
+    Vec4ScaleOutCopy(step, force, dt);
     P += step;
-    Vec4ScaleOutCopy(step, *torque, dt);
+    Vec4ScaleOutCopy(step, torque, dt);
     L += step;
 }
 #endif

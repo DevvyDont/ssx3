@@ -823,8 +823,7 @@ void tModifierBlock::readFromReplayFrame(cBxReplayFrame* stream)
         } else if (hdr.TransformType == cTransformModifier::kTransform_Position) {
             RootTransform = new ("PositionModifier", 0x20000000, 0) cPositionModifier(stream);
         } else if (hdr.TransformType == cTransformModifier::kTransform_Roller) {
-            RootTransform = (cTransformModifier*)((cRollerModifier*)cMemMan_alloc(720,
-                    "RollerModifier", 0x20000000, 0))->cRollerModifier1(stream);
+            RootTransform = new ("RollerModifier", 0x20000000, 0) cRollerModifier(stream);
         } else if (hdr.TransformType == cTransformModifier::kTransform_Magnet) {
             RootTransform = new ("MagnetModifier", 0x20000000, 0) cMagnetModifier(stream);
         } else if (hdr.TransformType == cTransformModifier::kTransform_AvaSpline) {

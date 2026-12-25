@@ -113,8 +113,23 @@ struct t4Matrix {
 };
 
 struct t3Matrix {
-    float m[9];
+    float m[9];     // by rows: m[3 * row + column]
+
+    t4Vector operator*(const t4vect& v) const;      // keeps v's w
 };
+
+inline t4Vector t3Matrix::operator*(const t4vect& v) const
+{
+    t4Vector r;
+    float x = v.x;
+    float y = v.y;
+    float z = v.z;
+    r.x = m[0] * x + m[3] * y + m[6] * z;
+    r.y = m[1] * x + m[4] * y + m[7] * z;
+    r.z = m[2] * x + m[5] * y + m[8] * z;
+    r.w = v.w;
+    return r;
+}
 
 // Where something is and how it is turned.
 struct tPose {

@@ -3767,10 +3767,10 @@ INCLUDE_ASM("object/all_in_one_object", cRollerModifier_collide1__FPv);
  *
  * @param tc  the collision info
  */
-void cRollerModifier::collide(const tCollideInfo* tc, const tIntersectInfo*)
+void cRollerModifier::collide(const tCollideInfo* tc, const tIntersectInfo* ti)
 {
     Life = 0.0f;
-    Collision(tc);
+    Collision(tc, ti);
 }
 #endif
 
