@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="840" height="218" viewBox="0 0 840 218" role="img" aria-labelledby="t d">
 <title id="t">SSX 3 decompilation progress</title>
-<desc id="d">15,040 of 15,107 functions match (99.6%); 93.4% of code bytes (2026-12-23).</desc>
+<desc id="d">15,085 of 15,107 functions match (99.9%); 95.3% of code bytes (2026-12-25).</desc>
 <style>
   .surface { fill: #fcfcfb; } text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; fill: #0b0b0b; }
   .ink2 { fill: #52514e; } .muted { fill: #898781; } .track { fill: #c3c2b7; } .num { font-variant-numeric: tabular-nums; }
@@ -11,22 +11,22 @@
 </style>
 <rect class="surface" width="840" height="218" rx="8"/>
 <text x="20" y="34" font-size="14" font-weight="600">Functions</text>
-<text x="124" y="34" font-size="14" font-weight="600">99.6% matched</text>
-<text x="820" y="34" font-size="13" class="ink2 num" text-anchor="end">15,040 / 15,107 functions</text>
-<clipPath id="clip20_44_800"><rect x="20" y="44" width="800" height="20" rx="4"/></clipPath><g clip-path="url(#clip20_44_800)"><rect class="matched" x="20.00" y="44" width="790.48" height="20"><title>Functions · Matched (100%): 15,040 functions (99.6%)</title></rect><rect class="asm" x="812.48" y="44" width="0.05" height="20"><title>Functions · Hand-written asm: 1 functions (0.0%)</title></rect><rect class="close" x="814.53" y="44" width="2.52" height="20"><title>Functions · Close (90-99%): 48 functions (0.3%)</title></rect><rect class="partial" x="819.05" y="44" width="0.95" height="20"><title>Functions · Partial (&lt;90%): 18 functions (0.1%)</title></rect></g>
+<text x="124" y="34" font-size="14" font-weight="600">99.9% matched</text>
+<text x="820" y="34" font-size="13" class="ink2 num" text-anchor="end">15,085 / 15,107 functions</text>
+<clipPath id="clip20_44_800"><rect x="20" y="44" width="800" height="20" rx="4"/></clipPath><g clip-path="url(#clip20_44_800)"><rect class="matched" x="20.00" y="44" width="792.84" height="20"><title>Functions · Matched (100%): 15,085 functions (99.9%)</title></rect><rect class="asm" x="814.84" y="44" width="0.05" height="20"><title>Functions · Hand-written asm: 1 functions (0.0%)</title></rect><rect class="close" x="816.90" y="44" width="0.74" height="20"><title>Functions · Close (90-99%): 14 functions (0.1%)</title></rect><rect class="partial" x="819.63" y="44" width="0.37" height="20"><title>Functions · Partial (&lt;90%): 7 functions (0.0%)</title></rect></g>
 <text x="20" y="96" font-size="14" font-weight="600">Code bytes</text>
-<text x="124" y="96" font-size="14" font-weight="600">93.4% matched</text>
-<text x="820" y="96" font-size="13" class="ink2 num" text-anchor="end">3.14 / 3.37 MB of code</text>
-<clipPath id="clip20_106_800"><rect x="20" y="106" width="800" height="20" rx="4"/></clipPath><g clip-path="url(#clip20_106_800)"><rect class="matched" x="20.00" y="106" width="741.23" height="20"><title>Code bytes · Matched (100%): 3,143,760 bytes (93.4%)</title></rect><rect class="asm" x="763.23" y="106" width="14.03" height="20"><title>Code bytes · Hand-written asm: 59,504 bytes (1.8%)</title></rect><rect class="close" x="779.26" y="106" width="22.55" height="20"><title>Code bytes · Close (90-99%): 95,656 bytes (2.8%)</title></rect><rect class="partial" x="803.82" y="106" width="16.18" height="20"><title>Code bytes · Partial (&lt;90%): 68,636 bytes (2.0%)</title></rect></g>
+<text x="124" y="96" font-size="14" font-weight="600">95.3% matched</text>
+<text x="820" y="96" font-size="13" class="ink2 num" text-anchor="end">3.21 / 3.37 MB of code</text>
+<clipPath id="clip20_106_800"><rect x="20" y="106" width="800" height="20" rx="4"/></clipPath><g clip-path="url(#clip20_106_800)"><rect class="matched" x="20.00" y="106" width="756.95" height="20"><title>Code bytes · Matched (100%): 3,210,436 bytes (95.3%)</title></rect><rect class="asm" x="778.95" y="106" width="14.03" height="20"><title>Code bytes · Hand-written asm: 59,504 bytes (1.8%)</title></rect><rect class="close" x="794.98" y="106" width="9.72" height="20"><title>Code bytes · Close (90-99%): 41,244 bytes (1.2%)</title></rect><rect class="partial" x="806.71" y="106" width="13.29" height="20"><title>Code bytes · Partial (&lt;90%): 56,372 bytes (1.7%)</title></rect></g>
 <rect class="matched" x="20" y="162" width="12" height="12" rx="3"/>
-<text x="38" y="172" font-size="12"><tspan>Matched (100%)</tspan><tspan class="muted num"> · 15,040</tspan></text>
+<text x="38" y="172" font-size="12"><tspan>Matched (100%)</tspan><tspan class="muted num"> · 15,085</tspan></text>
 <rect class="asm" x="220" y="162" width="12" height="12" rx="3"/>
 <text x="238" y="172" font-size="12"><tspan>Hand-written asm</tspan><tspan class="muted num"> · 1</tspan></text>
 <rect class="close" x="397" y="162" width="12" height="12" rx="3"/>
-<text x="415" y="172" font-size="12"><tspan>Close (90-99%)</tspan><tspan class="muted num"> · 48</tspan></text>
+<text x="415" y="172" font-size="12"><tspan>Close (90-99%)</tspan><tspan class="muted num"> · 14</tspan></text>
 <rect class="partial" x="566" y="162" width="12" height="12" rx="3"/>
-<text x="584" y="172" font-size="12"><tspan>Partial (&lt;90%)</tspan><tspan class="muted num"> · 18</tspan></text>
+<text x="584" y="172" font-size="12"><tspan>Partial (&lt;90%)</tspan><tspan class="muted num"> · 7</tspan></text>
 <rect class="track" x="20" y="184" width="12" height="12" rx="3"/>
 <text x="38" y="194" font-size="12"><tspan>Not attempted</tspan><tspan class="muted num"> · 0</tspan></text>
-<text x="820" y="212" font-size="10" class="muted" text-anchor="end">updated 2026-12-23</text>
+<text x="820" y="212" font-size="10" class="muted" text-anchor="end">updated 2026-12-25</text>
 </svg>

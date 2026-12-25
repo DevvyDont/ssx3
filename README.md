@@ -7,11 +7,11 @@ The main goal of this project is to decompile the game code to matching source c
 ## Roadmap
 
 - [x] **1. Matching decompilation.** All game code as C that compiles back into a byte-identical `SLUS_207.72`.
-  *Status (2026-12-23): the full executable rebuilds byte-identical; 15,040 of 15,107 functions are matching C (99.6 %,
-  93.4 % of the code bytes); the last 67 are still assembly ([progress](#progress)).*
+  *Status (2026-12-25): the full executable rebuilds byte-identical; 15,085 of 15,107 functions are matching C (99.9 %,
+  95.3 % of the code bytes); the last 22 are still assembly ([progress](#progress)).*
 - [x] **2. Readability pass.** Real types and classes instead of `void*` access and pointer arithmetic, meaningful
   function names, an object-oriented structure.
-  *Status: a mean of 4.77 of 5 points per function ([readability](#readability)).*
+  *Status: the first pass is done; the second is at 69 of 100, from 52 ([readability](#readability)).*
 - [x] **3. Native PC port.** A Direct3D 11 renderer, keyboard and controller support, modern graphics settings, the
   whole game playable on Windows.
   *Status: menus, races, the trick events and Conquer the Mountain, with sound, movies, saves and a Graphics Options
@@ -224,17 +224,18 @@ Every function is in one of four states: **green** matches the original byte-for
 
 ### Readability
 
-![Readability: every function scored 0 to 5](docs/readability.svg)
+![Readability, pass 2: the source's score out of 100](docs/readability2.svg)
 
-Matching proves the C is *correct*; this bar tracks whether a person can *read* it. Every function earns one point per criterion it meets:
+Matching proves the C is *correct*; this bar tracks how close it reads to what a C++ game team wrote in 2003. The first
+pass gave everything names, types and comments (it ended at 4.77 of 5 points). The second pass judges harder, and a large
+function counts for more than a small one:
 
-1. **Documented:** a doc comment that says what the function does, describes each parameter and says what it returns.
-2. **Named variables:** parameters, locals, struct fields and globals have real names (not `arg0`, `tmp`, `unk_1C` or `D_004A28A8`).
-3. **Named function:** a name that says what it does, not `func_0011D660`.
-4. **Real types:** fields are reached through real structs and classes, not pointer arithmetic like `*(int*)((char*)self + 0x86C)` or one-off struct views.
-5. **Natural constants:** numbers are written the way a person would: `30`, not `0x1E`; `1.0f`, not `0x3F800000`. Masks, flags and addresses stay in hex.
+- **Functions:** methods are called as methods, each thing is declared once, real types and names in place of casts and
+  offsets, plain code with named constants, and comments that say why.
+- **Files:** the original's file names, one subject each, nothing declared that belongs to another file.
+- **Classes:** their members and methods are complete, and nothing still calls them the C way.
 
-Darker blue is more readable (brighter in dark mode); gray is 0, which includes every function that doesn't match yet. Like the progress bars, the image is regenerated as the code improves.
+Most methods carry the symbol names the original compiler made (`update__3cAI` for `cAI::update()`), not labels of ours.
 
 Non-matching functions live under `asm/nonmatchings/`; anything not in that
 directory has already been decompiled and matches the original binary
