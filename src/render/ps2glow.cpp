@@ -56,7 +56,146 @@ extern "C" int morton_interleaveBytes(unsigned short evenValue, unsigned short o
 }
 #endif
 
+//100%
 INCLUDE_ASM("render/ps2glow", func_0036A428);
+#ifdef SKIP_ASM
+// A view's depth-fog settings, an entry of cPS2GraphicsMan::mDepthFogEntries (copyDepthFog fills it).
+struct sDepthFog_A428 {
+    float nearPlane;    // 0x0
+    float farPlane;     // 0x4
+    int exponent;       // 0x8: an eFogCurve_A428
+    float density;      // 0xC
+    float alpha;        // 0x10
+    float r, g, b;      // 0x14
+};
+
+enum eFogCurve_A428 { kFogLinear = 0, kFogExp = 1, kFogExp2 = 2 };
+
+// What each view's table was last built from, so that it is only rebuilt when something changed (names ours).
+extern int sFogTableBuilt_A428[2] __asm__("D_004A41A8");
+extern int sFogNearZ_A428[2] __asm__("D_004A5A28");
+extern int sFogFarZ_A428[2] __asm__("D_004A5A30");
+extern int sFogColour_A428[2] __asm__("D_004A5A38");
+extern int sFogExponent_A428[2] __asm__("D_004A5A40");
+extern float sFogDensity_A428[2] __asm__("D_004A5A48");
+
+static inline int ClampLow_A428(int v, int lo, int hi)
+{
+    return v < lo ? lo : MinOf(v, hi);
+}
+
+static inline int ClampHigh_A428(int v, int lo, int hi)
+{
+    if (v >= lo) {
+        return MinOf(v, hi);
+    }
+    return lo;
+}
+
+static inline float ClampF_A428(float v, float lo, float hi)
+{
+    return v >= lo ? MinOf(v, hi) : lo;
+}
+
+/** e to the power @p x for a small x, by its Taylor series up to x^7. */
+static inline float ExpTaylor_A428(float x)
+{
+    float sum = x * 0.00019841273f;
+    sum = (sum + 0.001388889f) * x;
+    sum = (sum + 1.0f / 120.0f) * x;
+    sum = (sum + 1.0f / 24.0f) * x;
+    sum = (sum + 1.0f / 6.0f) * x;
+    sum = (sum + 0.5f) * x;
+    sum = (sum + 1.0f) * x;
+    return sum + 1.0f;
+}
+
+/**
+ * Fills view @p idx's fog table: for each of the 256 values of a depth's high byte, the fog's colour, and as alpha how
+ * much of the picture shows through it (0 to 0x80).
+ *
+ * The near and the far plane go through the view's matrix to a depth byte each. Depths grow towards the viewer: at the
+ * near plane and beyond, nothing is fogged. From there to the far plane the alpha follows the entry's curve: linear,
+ * exp(-d) or exp(-d * d). The table is a CLUT, whose entries the GS wants with bits 3 and 4 of the index swapped. Does
+ * nothing when the view's table was already built from the same settings.
+ *
+ * @param vself  the cPS2GraphicsMan
+ * @param table  the table, 0x400 bytes, written through the scratchpad's DMA
+ * @param idx  the view
+ */
+// FAKEMATCH: the dead `alpha = 0x80` in the last loop. It makes `alpha` live past the first loop, so that cse keeps the
+// quotient's copy there; without it 99.02% (registers and that copy).
+extern "C" void func_0036A428(void* vself, void* table, int idx)
+{
+    cPS2GraphicsMan* self = (cPS2GraphicsMan*)vself;
+    sDepthFog_A428* fog = &((sDepthFog_A428*)self->mDepthFogEntries)[idx];
+    t4Vector nearPos = Mat4MulVec(&self->mViewScreenMatrix[idx], t4Vector(0.0f, 0.0f, fog->nearPlane, 1.0f));
+    t4Vector farPos = Mat4MulVec(&self->mViewScreenMatrix[idx], t4Vector(0.0f, 0.0f, fog->farPlane, 1.0f));
+    Vec4ScaleInPlaceSplit(nearPos, 1.0f / nearPos.w);
+    Vec4ScaleInPlaceSplit(farPos, 1.0f / farPos.w);
+    int nearZ = ClampLow_A428((int)nearPos.z >> 8, 0, 0xFF);
+    int farZ = ClampLow_A428((int)farPos.z >> 8, 0, 0xFF);
+    int range = nearZ - farZ + 1;
+    if (range <= 0) {
+        range = 1;
+    }
+    int colour = (int)(fog->r * 255.0f) | ((int)(fog->g * 255.0f) << 8) | ((int)(fog->b * 255.0f) << 16);
+    float invRange = 1.0f / (float)range;
+    if (sFogTableBuilt_A428[idx] != 0 && nearZ == sFogNearZ_A428[idx] && farZ == sFogFarZ_A428[idx]
+        && colour == sFogColour_A428[idx] && fog->exponent == sFogExponent_A428[idx]
+        && fog->density == sFogDensity_A428[idx]) {
+        return;
+    }
+    sFogTableBuilt_A428[idx] = 1;
+    sFogNearZ_A428[idx] = nearZ;
+    sFogFarZ_A428[idx] = farZ;
+    sFogColour_A428[idx] = colour;
+    cPS2ScratchPad* spr = (cPS2ScratchPad*)SPRMan;
+    sFogExponent_A428[idx] = fog->exponent;
+    sFogDensity_A428[idx] = fog->density;
+    int* clut = (int*)spr->claimBuffer((unsigned int)table, 0x400, 0);
+    int alpha;
+    switch (fog->exponent) {
+    case kFogLinear:
+        for (int z = 0; z < nearZ; z++) {
+            int entry = z & ~0x18;
+            entry |= (z & 8) << 1;
+            entry |= (z & 0x10) >> 1;
+            alpha = (((z > farZ ? z : farZ) - farZ) << 7) / range;
+            clut[entry] = colour | (ClampHigh_A428(alpha, 0, 0x80) << 24);
+        }
+        break;
+    case kFogExp:
+        for (int z = 0; z < nearZ; z++) {
+            int entry = z & ~0x18;
+            entry |= (z & 8) << 1;
+            entry |= (z & 0x10) >> 1;
+            float depth = -(fog->density * 0.1f * (float)(nearZ - (z > farZ ? z : farZ) + 1) * invRange);
+            float clear = ExpTaylor_A428(depth);
+            clut[entry] = colour | ((int)(ClampF_A428(clear, 0.0f, 1.0f) * 128.0f) << 24);
+        }
+        break;
+    case kFogExp2:
+        for (int z = 0; z < nearZ; z++) {
+            int entry = z & ~0x18;
+            entry |= (z & 8) << 1;
+            entry |= (z & 0x10) >> 1;
+            float depth = fog->density * 0.1f * (float)(nearZ - (z > farZ ? z : farZ) + 1) * invRange;
+            float clear = ExpTaylor_A428(-(depth * depth));
+            clut[entry] = colour | ((int)(ClampF_A428(clear, 0.0f, 1.0f) * 128.0f) << 24);
+        }
+        break;
+    }
+    for (int z = nearZ; z < 0x100; z++) {
+        alpha = 0x80;
+        int entry = z & ~0x18;
+        entry |= (z & 8) << 1;
+        entry |= (z & 0x10) >> 1;
+        clut[entry] = colour | (0x80 << 24);
+    }
+    spr->flushBuffer(0x400, 4);
+}
+#endif
 
 //100%
 INCLUDE_ASM("render/ps2glow", cPS2GraphicsMan_writeImageUpload16x16);
