@@ -35,7 +35,7 @@ struct cVidEngine {
                                 //      [U] cVidEngine_PlayVideo sets 1, IsVideoEnginePlaying returns it,
                                 //      ResetVideoEngine clears it
     int mFrameUpdated;          // 0x08 [O] (a 1-byte bool at 0x5 in On Tour); [U] cVidEngine_UpdateVideo sets 1,
-                                //      cVidEngine_RenderVideo passes !it to cMoviePlayer_asyncRender and clears it
+                                //      cVidEngine_RenderVideo passes !it to cMoviePlayer::asyncRender and clears it
     int mNumPause;              // 0x0C [O]; [U] cVidEngine_PauseVideo counts it up / down; UpdateVideo runs only at 0
     int mSavedDisplayFormat;    // 0x10 [U] cVidEngine_PlayVideo saves GrMan's TV display format here (vtable slot 42,
                                 //       cPS2GraphicsMan_GetTVDisplayFormat, first word mDisplayFormat) before setting

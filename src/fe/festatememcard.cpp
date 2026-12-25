@@ -149,7 +149,7 @@ INCLUDE_ASM("fe/festatememcard", onUpdate__15cFEStateMemCard);
  * Runs the memory-card screen's per-frame update, then clears its busy markers once the card work is over.
  *
  * Calls the cFEMemCard update cFEMemCard::onUpdate first. When the memory-card overlay manager (cSSXApp::getMCManager)
- * is done (cMCOverlayManager_isManagerDone) or mState is kDONE, it deletes the animation of the "!"
+ * is done (cMCOverlayManager::isManagerDone) or mState is kDONE, it deletes the animation of the "!"
  * object, when there is one, and hides "mc messages" (slot 9 with 0). "mc messages" is used without a null check.
  */
 void cFEStateMemCard::onUpdate()
@@ -276,7 +276,7 @@ INCLUDE_ASM("fe/festatememcard", callbackAcknowledgeCardStatusChange__15cFEState
  *
  * Callback for the manager's callbackAcknowledgeCardStatusChange slot (0xB0), installed by cFEStateMemCard::cFEStateMemCard. True only
  * when the stage cFEStateMemCard::mStage is 4 or more (reading the settings file or the profile) and
- * cMCOverlayManager_hasCardStatusCriticalError reports a critical error.
+ * cMCOverlayManager::hasCardStatusCriticalError reports a critical error.
  *
  * @return true when the stage is at least 4 and the card has a critical error, else false
  */
@@ -306,10 +306,10 @@ extern cFEStateMemCard* cFEStateMemCard_mInstance_86F90 __asm__("cFEStateMemCard
  * Callback for the manager's callbackLoadReady slot (0xA4), installed by cFEStateMemCard::cFEStateMemCard; works on the memory-card state
  * cFEStateMemCard_mInstance. When the free-space check is already done (mFreespaceCheckDone set) it only acts from
  * stage 4 on (cFEStateMemCard::mStage >= 4): the card's GetTitleString (slot 14) writes the title of the file at
- * mFileCursor into mLastLoadFileName. Otherwise, unless cMCOverlayManager_hasCardStatusCriticalError reports an error,
+ * mFileCursor into mLastLoadFileName. Otherwise, unless cMCOverlayManager::hasCardStatusCriticalError reports an error,
  * it totals the space needed into mTotalSpaceRequired: when the profile is missing (bit 0 of
  * mMissingSavedFileTypeFlags) that is the card's SpaceRequired (slot 22) of cBESaveInterface::getSaveProfileSize(), and
- * one directory entry. If the selected device's free space (cMCOverlayManager_GetFreeSpace, mDevices[].iFreeSpace) is
+ * one directory entry. If the selected device's free space (cMCOverlayManager::GetFreeSpace, mDevices[].iFreeSpace) is
  * smaller, or the card's free directory entries (slot 25, read twice) are known (not -1) and fewer than needed, it sets
  * mFreespaceCheckDone and moves the manager to NoFreeBlocks (23, SetState through vtable slot 1). In all other cases
  * cFEStateMemCard::terminateFreeSpaceCheck ends the check.
@@ -396,17 +396,17 @@ INCLUDE_ASM("fe/festatememcard", callbackCardsChecked__15cFEStateMemCard);
 #ifdef SKIP_ASM
 // cFEStateMemCard_mInstance, typed (other functions in this unit declare it as void*).
 extern cFEStateMemCard* cFEStateMemCard_mInstance_K1871A8 __asm__("cFEStateMemCard_mInstance");
-void cMCOverlayManager_selectDevice(void* mp, int a) __asm__("cMCOverlayManager_selectDevice__FPvi");
-extern "C" void cMCOverlayManager_setSelectedDevice(void* mp);
+void cMCOverlayManager_selectDevice(void* mp, int a) __asm__("selectDevice__17cMCOverlayManageri");
+extern "C" void setSelectedDevice__17cMCOverlayManager(void* mp);
 
 /**
  * Starts the memory-card state's file checks on the first device once the cards are checked.
  *
  * Callback for the manager's callbackCardsChecked slot (0x90), installed by cFEStateMemCard::cFEStateMemCard. Selects device 0
- * (cMCOverlayManager_selectDevice, then cMCOverlayManager_setSelectedDevice) and moves the manager to InitFileCheckDevice (54, SetState
+ * (cMCOverlayManager::selectDevice, then cMCOverlayManager::setSelectedDevice) and moves the manager to InitFileCheckDevice (54, SetState
  * through vtable slot 1). Then restarts the check: stage cFEStateMemCard::mStage = 0, every file marked missing
  * (mMissingSavedFileTypeFlags of cFEStateMemCard_mInstance = -1), mFreespaceCheckDone cleared, the manager's file type
- * set to 2 (cMCOverlayManager_readSetFileType) and the screen's mType to 2.
+ * set to 2 (cMCOverlayManager::readSetFileType) and the screen's mType to 2.
  */
 void cFEStateMemCard::callbackCardsChecked()
 {
@@ -431,10 +431,10 @@ extern cFEStateMemCard* cFEStateMemCard_mInstance_K187230 __asm__("cFEStateMemCa
 /**
  * Restarts the memory-card state's free-space check when the manager rechecks the files.
  *
- * Callback for the manager's callbackSysRecheckFile slot (0xAC; cMCOverlayManager_InitiateFileCheck calls it),
+ * Callback for the manager's callbackSysRecheckFile slot (0xAC; cMCOverlayManager::InitiateFileCheck calls it),
  * installed by cFEStateMemCard::cFEStateMemCard. Resets the stage cFEStateMemCard::mStage to 0, marks every file
  * missing (mMissingSavedFileTypeFlags of cFEStateMemCard_mInstance = -1), clears mFreespaceCheckDone and sets the
- * manager's file type to 2 (cMCOverlayManager_readSetFileType).
+ * manager's file type to 2 (cMCOverlayManager::readSetFileType).
  */
 void cFEStateMemCard::callbackSysRecheckFile()
 {
@@ -458,7 +458,7 @@ extern "C" void startSettingsRead__15cFEStateMemCard(void);
  * screen.
  *
  * Sets +0x234 (check done). The missing-file flags saved for the first card (+0x238) decide: settings file present (bit
- * 1 clear) selects device 0 (cMCOverlayManager_selectDevice, cMCOverlayManager_setSelectedDevice) and runs cFEStateMemCard::startSettingsRead; else profile
+ * 1 clear) selects device 0 (cMCOverlayManager::selectDevice, cMCOverlayManager::setSelectedDevice) and runs cFEStateMemCard::startSettingsRead; else profile
  * present (bit 0 clear) selects device 0 and runs cFEStateMemCard::startProfileRead; else cFEStateMemCard::exitScreen leaves the screen.
  */
 void cFEStateMemCard::terminateFreeSpaceCheck()
@@ -553,7 +553,7 @@ static inline int moviePlaying_K1874E8(void* vvmp)
  * nothing once the done flag (+0x1AC) is set or while the manager has an unacknowledged card state change
  * (mCurrDeviceStateAck clear and mCurrDeviceStateLast set). When the stage cFEStateMemCard::mStage is 4 (settings file
  * read) and the first card has a profile (bit 0 of +0x238 clear), it returns the manager to device selection
- * (cMCOverlayManager_ReturnToDevSelectScreen) and starts the profile read (cFEStateMemCard::startProfileRead); otherwise cFEStateMemCard::exitScreen
+ * (cMCOverlayManager::ReturnToDevSelectScreen) and starts the profile read (cFEStateMemCard::startProfileRead); otherwise cFEStateMemCard::exitScreen
  * leaves the screen.
  */
 void cFEStateMemCard::updateDone()
@@ -585,17 +585,17 @@ INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_onPopupEvent);
 
 
 extern "C" void onPopupEvent__10cFEMemCardP8cUIStateUi(void *self, void *a1, int key);
-extern "C" void cMCOverlayManager_update(void *mp);
+extern "C" void update__17cMCOverlayManager(void *mp);
 /**
  * Handles a popup answer on the memory-card state: runs cFEMemCard's handler, then the state's own popups.
  *
  * The memory-card state's override of vtable slot +0x8C. Calls cFEMemCard::onPopupEvent first, then switches on the popup id
  * (+0x19C):
- * - 21: selects device 0 (cMCOverlayManager_selectDevice, cMCOverlayManager_setSelectedDevice) and reads the settings file
+ * - 21: selects device 0 (cMCOverlayManager::selectDevice, cMCOverlayManager::setSelectedDevice) and reads the settings file
  *   (cFEStateMemCard::startSettingsRead) or the profile (cFEStateMemCard::startProfileRead) of the first card as in cFEStateMemCard::terminateFreeSpaceCheck, or leaves the screen
  *   (cFEStateMemCard::exitScreen).
  * - 10 with @p key 0xF (button 0), or 4: leaves the screen (cFEStateMemCard::exitScreen).
- * - 20 (no space): button 0 (0xF) cancels (vtable slot 41), updates the manager (cMCOverlayManager_update) and ends the
+ * - 20 (no space): button 0 (0xF) cancels (vtable slot 41), updates the manager (cMCOverlayManager::update) and ends the
  *   free-space check (cFEStateMemCard::terminateFreeSpaceCheck); button 1 (0x10) sets the retry flag (+0x1EC).
  *
  * @param popup  the popup state that sent the event (passed on to cFEMemCard::onPopupEvent)
@@ -609,7 +609,7 @@ extern "C" void cFEStateMemCard_onPopupEvent(cFEStateMemCard* self, cUIState* po
   {
     void *mp = getMCManager__7cSSXApp(SSXApp);
     cMCOverlayManager_selectDevice(mp, 0);
-    cMCOverlayManager_setSelectedDevice(mp);
+    setSelectedDevice__17cMCOverlayManager(mp);
     int flags = self->mCard1MissingSavedFileTypeFlags;
     if (!(flags & 2))
     {
@@ -640,7 +640,7 @@ extern "C" void cFEStateMemCard_onPopupEvent(cFEStateMemCard* self, cUIState* po
     if (!cancel)
     {
       self->cancel();
-      cMCOverlayManager_update(getMCManager__7cSSXApp(SSXApp));
+      update__17cMCOverlayManager(getMCManager__7cSSXApp(SSXApp));
       terminateFreeSpaceCheck__15cFEStateMemCard(self);
     }
     else
@@ -655,7 +655,7 @@ extern "C" void cFEStateMemCard_onPopupEvent(cFEStateMemCard* self, cUIState* po
 //100%
 INCLUDE_ASM("fe/festatememcard", displayStatus__15cFEStateMemCard);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
+extern "C" void GetMessage__17cMCOverlayManagerPv(void*, unsigned short*, int);
 
 
 /**
@@ -663,7 +663,7 @@ extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
  *
  * The memory-card state's override of vtable slot +0xD4 (cFEMemCard::displayStatus in the base vtable). When the
  * manager's mState is a load state (kMCOverlay_LoadStart..LoadDoneWait) or a check state (kMCOverlay_CheckCardsWait,
- * CheckCards, ReadingCard, InitCardsCheck..InitFileCheckDevice), it fetches the message (cMCOverlayManager_GetMessage,
+ * CheckCards, ReadingCard, InitCardsCheck..InitFileCheckDevice), it fetches the message (cMCOverlayManager::GetMessage,
  * 800 chars), word-wraps it into the object (cUIText_setUnicodeStringWrap) and shows it (slot 9 with 1); otherwise it
  * hides the object (slot 9 with 0). The object is used without a null check.
  */
@@ -681,7 +681,7 @@ void cFEStateMemCard::displayStatus()
         || managerState == kMCOverlay_CheckCardsWait || managerState == kMCOverlay_CheckCards
         || managerState == kMCOverlay_ReadingCard) {
         unsigned short buf[800];
-        cMCOverlayManager_GetMessage(mp, buf, 800);
+        GetMessage__17cMCOverlayManagerPv(mp, buf, 800);
         obj->setUnicodeStringWrap(buf);
         obj->setVisible(1);
     } else {
@@ -694,7 +694,7 @@ void cFEStateMemCard::displayStatus()
 INCLUDE_ASM("fe/festatememcard", startProfileRead__15cFEStateMemCard);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
-extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
+extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("getFileName__17cMCOverlayManageriPvi");
 extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int c);
 
 
@@ -703,10 +703,10 @@ extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int 
  *
  * Sets the stage cFEStateMemCard::mStage to 5 and the screen state (mState of cFEStateMemCard_mInstance) to 5
  * (loading), the screen's file type (mType) to 0, the manager's read size to cBESaveInterface::getSaveProfileSize()
- * (cMCOverlayManager_readSetSize) and its file type to 1 (cMCOverlayManager_readSetFileType). The profile file slot
+ * (cMCOverlayManager::readSetSize) and its file type to 1 (cMCOverlayManager::readSetFileType). The profile file slot
  * cFEStateMemCard::mProfileFile goes into the manager's mFileCursor and the screen's mSlot, and the manager moves to
  * InitFileCheckWait (53). mFileName becomes the wildcard "%s-%s*" of the product code
- * (cMCOverlayManager_getProductCode) and the profile file name (cMCOverlayManager_getFileName with type 1). Then
+ * (cMCOverlayManager::getProductCode) and the profile file name (cMCOverlayManager::getFileName with type 1). Then
  * cFEMemCard::SetLoadPressed(state, 1), mIsProcessing = 1, and "@loadanim" (from the engine's animation bank) plays on
  * the "exclam" object when both exist. The cBE_getInterface(cBE_getBE(), 5) result is discarded; the stage and mType
  * are stored twice.
@@ -756,8 +756,8 @@ INCLUDE_ASM("fe/festatememcard", startSettingsRead__15cFEStateMemCard);
  *
  * Sets the stage cFEStateMemCard::mStage to 4, the screen state (mState of cFEStateMemCard_mInstance) to 5 (loading),
  * the screen's file type (mType) to 2 and its mSlot to 0, the manager's read size to the save-game size
- * (cBESaveInterface::getSaveGameSize, cMCOverlayManager_readSetSize) and its file type to 2
- * (cMCOverlayManager_readSetFileType), and moves the manager to InitFileCheckWait (53, SetState). Plays "@loadanim" on
+ * (cBESaveInterface::getSaveGameSize, cMCOverlayManager::readSetSize) and its file type to 2
+ * (cMCOverlayManager::readSetFileType), and moves the manager to InitFileCheckWait (53, SetState). Plays "@loadanim" on
  * the "exclam" object when both exist, then cFEMemCard::SetLoadPressed(state, 1) and mIsProcessing = 1. The
  * cBE_getInterface(cBE_getBE(), 5) result is discarded.
  */
@@ -803,9 +803,9 @@ struct sMcFlags_87A38 {
 /**
  * Advances the memory-card state's free-space check by one file type.
  *
- * Sets the stage cFEStateMemCard::mStage to 3 when cMCOverlayManager_hasCardStatusCriticalError reports an error, then
+ * Sets the stage cFEStateMemCard::mStage to 3 when cMCOverlayManager::hasCardStatusCriticalError reports an error, then
  * switches on it; "present" means the card's GetNumFiles (slot 13) is not 0:
- * - 0: settings file present clears bit 1 of the missing-file flags (+0x22C); file type 1 is next (cMCOverlayManager_readSetFileType), the
+ * - 0: settings file present clears bit 1 of the missing-file flags (+0x22C); file type 1 is next (cMCOverlayManager::readSetFileType), the
  *   manager goes to InitFileCheck (51), stage 1, screen file type (+0x1BC) 0.
  * - 1: profile present clears bit 0; on device 0 the profile file slot cFEStateMemCard::mProfileFile becomes the
  * card's GetLastSavedFile

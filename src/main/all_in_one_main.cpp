@@ -1391,7 +1391,7 @@ extern "C" void cGMDebugHandler__cGMDebugHandler(int* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_getMemCard);
+INCLUDE_ASM("main/all_in_one_main", getMemCard__C17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns the memory-card overlay manager's card interface (mpMemCard).
@@ -1404,7 +1404,7 @@ cMemCard* cMCOverlayManager::getMemCard() const
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_GetState);
+INCLUDE_ASM("main/all_in_one_main", GetState__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns the memory-card overlay manager's current state (mState).
@@ -1417,7 +1417,7 @@ int cMCOverlayManager::GetState()
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_isInSaveOperation);
+INCLUDE_ASM("main/all_in_one_main", isInSaveOperation__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns whether the overlay manager is running a save (mSave).
@@ -1430,7 +1430,7 @@ int cMCOverlayManager::isInSaveOperation()
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_isInDeleteOperation);
+INCLUDE_ASM("main/all_in_one_main", isInDeleteOperation__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns whether the overlay manager is running a delete (mDelete).
@@ -1443,7 +1443,7 @@ int cMCOverlayManager::isInDeleteOperation()
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_isInLoadOperation);
+INCLUDE_ASM("main/all_in_one_main", isInLoadOperation__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Calls the overlay manager's callbackIsLoadPressed (+0x78).
@@ -1457,7 +1457,7 @@ void cMCOverlayManager::isInLoadOperation()
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_isCardStatusErrorUnacknowledged);
+INCLUDE_ASM("main/all_in_one_main", isCardStatusErrorUnacknowledged__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns whether a card status error is pending acknowledgement.
@@ -1476,7 +1476,7 @@ int cMCOverlayManager::isCardStatusErrorUnacknowledged()
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_hasCardStatusError);
+INCLUDE_ASM("main/all_in_one_main", hasCardStatusError__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns whether the last card status is an error (mCurrDeviceStateLast is non-zero).
@@ -1489,7 +1489,7 @@ bool cMCOverlayManager::hasCardStatusError()
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_getCardLastState);
+INCLUDE_ASM("main/all_in_one_main", getCardLastState__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns the last card status word (mCurrDeviceStateLast; bits: 4 full, 8 no card, 0x10 unformatted).
@@ -1502,7 +1502,7 @@ int cMCOverlayManager::getCardLastState()
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_forceCardStatusAck);
+INCLUDE_ASM("main/all_in_one_main", forceCardStatusAck__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Acknowledges the current card status: sets mCurrDeviceStateAck (+0x440) to 1.
@@ -1514,7 +1514,7 @@ void cMCOverlayManager::forceCardStatusAck()
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_getFirstCorruptFile);
+INCLUDE_ASM("main/all_in_one_main", getFirstCorruptFile__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns the first corrupt file's index, from bits 5..8 of mCurrDeviceStateLast (+0x43C), minus 1.
@@ -1568,7 +1568,7 @@ extern "C" int cMCOverlayManager_getNewFileName(int overlayManager) {
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_PollForFullCard);
+INCLUDE_ASM("main/all_in_one_main", PollForFullCard__17cMCOverlayManagerb);
 #ifdef SKIP_ASM
 /**
  * Sets whether the overlay manager polls for a full card (mPollForFullCard, +0x11C).
@@ -1581,7 +1581,7 @@ void cMCOverlayManager::PollForFullCard(bool pollFullCard)
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_PollForUnformatted);
+INCLUDE_ASM("main/all_in_one_main", PollForUnformatted__17cMCOverlayManageri);
 #ifdef SKIP_ASM
 /**
  * Sets whether the overlay manager polls for an unformatted card (mPollForUnformatted, +0x120).
@@ -1594,7 +1594,7 @@ void cMCOverlayManager::PollForUnformatted(int pollUnformatted)
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_PollForNoCard);
+INCLUDE_ASM("main/all_in_one_main", PollForNoCard__17cMCOverlayManageri);
 #ifdef SKIP_ASM
 /**
  * Sets whether the overlay manager polls for a missing card (mPollForNoCard, +0x124).
@@ -1607,7 +1607,7 @@ void cMCOverlayManager::PollForNoCard(int pollNoCard)
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_ShowCardChangeNotify);
+INCLUDE_ASM("main/all_in_one_main", ShowCardChangeNotify__17cMCOverlayManageri);
 #ifdef SKIP_ASM
 /**
  * Sets whether the overlay manager shows the card-changed notice (mShowCardChangeNotify, +0x128).
@@ -1620,7 +1620,7 @@ void cMCOverlayManager::ShowCardChangeNotify(int showCardChange)
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_RetryToInit);
+INCLUDE_ASM("main/all_in_one_main", RetryToInit__17cMCOverlayManageri);
 #ifdef SKIP_ASM
 /**
  * Sets the overlay manager's retry-to-init flag (mRetryToInit, +0x12C).
@@ -1634,7 +1634,7 @@ void cMCOverlayManager::RetryToInit(int retryToInit)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_CallbackMemcard__FPv);
+INCLUDE_ASM("main/all_in_one_main", CallbackMemcard__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the default for the overlay manager's void callbacks.
@@ -1647,7 +1647,7 @@ void cMCOverlayManager::CallbackMemcard()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_CallbackFalse__FPv);
+INCLUDE_ASM("main/all_in_one_main", CallbackFalse__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns 0: a default for the overlay manager's bool callbacks.
@@ -1663,7 +1663,7 @@ int cMCOverlayManager::CallbackFalse()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_CallbackTrue__FPv);
+INCLUDE_ASM("main/all_in_one_main", CallbackTrue__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns 1: a default for the overlay manager's bool callbacks.
@@ -1679,7 +1679,7 @@ int cMCOverlayManager::CallbackTrue()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cMCOverlayManager_Callbackpdate__FPv);
+INCLUDE_ASM("main/all_in_one_main", Callbackpdate__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns 0: the default for the overlay manager's progress callbacks (callbackWriteUpdate, callbackReadUpdate).

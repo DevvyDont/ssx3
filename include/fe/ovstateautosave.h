@@ -4,8 +4,8 @@
 
 // cOVState_AUTOSAVE: the in-game autosave overlay (screen "122Autosave": a pulsing "exclam" icon and the
 // "kT_MEMAutosaving" text while the profile is written). It saves at once (onUpdate starts
-// cMCOverlayManager_writeSetFileType in card state 1), then onDestroyScreen moves on to where the save was started from
-// (mParentScreen).
+// cMCOverlayManager::writeSetFileType in card state 1), then onDestroyScreen moves on to where the save was started
+// from (mParentScreen).
 // Retail code: cOVState_AUTOSAVE_* in fe/ovstateautosave (0x00212138 ... 0x00212508) and fe/all_in_one_fe (destructor
 // 0x00222280, the empty onWidgetEvent / hideActionButtons overrides, the engine-less ctor copy cOVState_AUTOSAVE::cOVState_AUTOSAVE). On Tour
 // defines it in fe/all_in_one_fe.cpp (no EA path for it in the preview's asserts).

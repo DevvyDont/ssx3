@@ -5,7 +5,7 @@
 // (syncPlay) or a frame at a time from the caller's loop (asyncPlay / asyncUpdate / asyncRender / asyncPause /
 // asyncResume). EA source d:/ssx/code/source/movie/movieplayer.cpp (the July 2003 preview's assert strings
 // "mpCurrFrame" and "((int(pMem)+headersize)&63)==0", probably the allocator callback's alignment check); retail
-// methods tMoviePlayOptions_SetDefaults (0x253390) and cMoviePlayer::cMoviePlayer .. cMoviePlayer_SSXFreeMemFunc
+// methods tMoviePlayOptions::SetDefaults (0x253390) and cMoviePlayer::cMoviePlayer .. cMoviePlayer::SSXFreeMemFunc
 // (0x2533C8..0x253B18), which splat put in the unit movie/movieplayer. No vtable, no base.
 //
 // Size 0x44 [R]: cVidEngine_ReadyVideo = cMoviePlayer::cMoviePlayer(cMemMan_alloc(68, "VidEnginePlayer", 0x100, 0));
@@ -16,7 +16,7 @@
 // startPlay increments it, purge decrements it when it deletes the video driver.
 //
 // A FLAT layout, like main/game.h. Evidence tags:
-//   [R] retail constructors cMoviePlayer::cMoviePlayer / tMoviePlayOptions_SetDefaults and the allocations above;
+//   [R] retail constructors cMoviePlayer::cMoviePlayer / tMoviePlayOptions::SetDefaults and the allocations above;
 //   [O] SSX On Tour's DWARF (class cMoviePlayer, struct tMoviePlayOptions): member order and names;
 //   [U] how the retail methods (and their callers) use the field.
 
@@ -31,18 +31,19 @@ struct RCMP_AV_PLAYER;    // ealib/avplayer.h
 
 struct cMoviePlayer;
 
-// tMoviePlayOptions (0x24 [R] tMoviePlayOptions_SetDefaults writes 0x0..0x20; callers keep it on the stack; [O] On Tour
-// 0x18 with byte bools).
+// tMoviePlayOptions (0x24 [R] tMoviePlayOptions::SetDefaults writes 0x0..0x20; callers keep it on the stack; [O] On
+// Tour 0x18 with byte bools).
 struct tMoviePlayOptions {
     const char* sVideoFileName; // 0x00 [O]; [R] SetDefaults 0; [U] callers store the movie file (cVidEngine_ReadyVideo,
-                                //       cRealFE::update); cMoviePlayer_init passes it to the decoder
+                                //       cRealFE::update); cMoviePlayer::init passes it to the decoder
     const char* sAudioFileName; // 0x04 [O]; [R] SetDefaults 0; [U] cRealFE::update sets it for the intro movie;
-                                //       cMoviePlayer_init builds an audio decoder when it is non-empty
-    int bSoundOn;               // 0x08 [O] (On Tour bool); [R] SetDefaults 0; [U] callers set 1; cMoviePlayer_init
+                                //       cMoviePlayer::init builds an audio decoder when it is non-empty
+    int bSoundOn;               // 0x08 [O] (On Tour bool); [R] SetDefaults 0; [U] callers set 1; cMoviePlayer::init
                                 //       passes !bSoundOn to the decoder
     int bFullScreen;            // 0x0C [O] (On Tour bool); [R] SetDefaults 0; [U] cVidEngine_ReadyVideo 0; no retail
                                 //       read seen
-    int bPreLoad;               // 0x10 [O] (On Tour bool); [R] SetDefaults 0; [U] cMoviePlayer_init passes (bPreLoad !=
+    int bPreLoad;               // 0x10 [O] (On Tour bool); [R] SetDefaults 0; [U] cMoviePlayer::init passes (bPreLoad
+                                //       !=
                                 //       0) to the decoder
     int bSoftware;              // 0x14 [O] (On Tour bool); [R] SetDefaults 0; no retail read seen
     int iMemType;               // 0x18 [O]; [R] SetDefaults 0; [U] cVidEngine_ReadyVideo 0x100; no retail read seen
@@ -51,7 +52,7 @@ struct tMoviePlayOptions {
     float fPlaySpeed;           // 0x20 [O]; [R] SetDefaults 1.0f; [U] the ctor and init copy it to m_fSpeed
 
     // Method bound to its retail symbol by an asm label.
-    void SetDefaults() __asm__("tMoviePlayOptions_SetDefaults");
+    void SetDefaults();
 };
 
 
@@ -67,12 +68,13 @@ struct cMoviePlayer {
     void* mpCurrFrame;          // 0x0C [O] FRAME*; [R] ctor 0; [U] startPlay / asyncUpdate / syncPlay store the
                                 //       decoder's frame (RCMP_AV_PLAYER::GetFirstFrame / RCMP_AV_PLAYER::GetFrame), asyncRender draws it, purge
                                 //       releases it (RCMP::DECODER::ReleaseFrame); preview assert "mpCurrFrame"
-    float m_fSpeed;             // 0x10 [O]; [R] ctor = m_PlayOp.fPlaySpeed; [U] cMoviePlayer_init copies it again
-    tMoviePlayOptions m_PlayOp; // 0x14 [O]; [R] ctor tMoviePlayOptions_SetDefaults(this + 0x14); [U] cMoviePlayer_init
-                                //       copies the caller's options (0x24 bytes) and reads +0x14 / +0x18 / +0x1C /
+    float m_fSpeed;             // 0x10 [O]; [R] ctor = m_PlayOp.fPlaySpeed; [U] cMoviePlayer::init copies it again
+    tMoviePlayOptions m_PlayOp; // 0x14 [O]; [R] ctor tMoviePlayOptions::SetDefaults(this + 0x14); [U]
+                                //       cMoviePlayer::init copies the caller's options (0x24 bytes) and reads +0x14 /
+                                //       +0x18 / +0x1C /
                                 //       +0x24; startPlay +0x30 (iDrawLayer); ctor / init +0x34 (fPlaySpeed)
     RCMP_AV_PLAYER* m_pPlayer;  // 0x38 [O] (On Tour PspAvPlayer*; on PS2 the AV player); [R] ctor 0; [U]
-                                //       cMoviePlayer_init creates it (0x78 bytes from the movie allocator,
+                                //       cMoviePlayer::init creates it (0x78 bytes from the movie allocator,
                                 //       RCMP_AV_PLAYER::AV_PLAYER1 / RCMP_AV_PLAYER_AV_PLAYER), purge deletes it (RCMP_AV_PLAYER__AV_PLAYER(p, 3)); every
                                 //       method tests it first
     RCMP_VIDEO_DRIVER* m_pVd;   // 0x3C [O] VIDEO_DRIVER*; [R] ctor 0; [U] startPlay = SSX_VD_create(...); asyncRender /
@@ -83,23 +85,23 @@ struct cMoviePlayer {
                                 //       only while it is set
 
     // Methods bound to their retail symbols by asm labels.
-    void init1(const char* videoFile) __asm__("cMoviePlayer_init1");
-    void purge() __asm__("cMoviePlayer_purge");
-    void startPlay() __asm__("cMoviePlayer_startPlay");
-    void syncPlay() __asm__("cMoviePlayer_syncPlay");
-    bool asyncPlay() __asm__("cMoviePlayer_asyncPlay");
-    void asyncRender(int force) __asm__("cMoviePlayer_asyncRender");
-    void asyncUpdate() __asm__("cMoviePlayer_asyncUpdate");
-    void asyncPause() __asm__("cMoviePlayer_asyncPause");
-    void asyncResume() __asm__("cMoviePlayer_asyncResume");
-    void* SSXFreeMemFunc() __asm__("cMoviePlayer_SSXFreeMemFunc__FPv");
-    int init(tMoviePlayOptions& cfg) __asm__("cMoviePlayer_init");
+    void init1(const char* videoFile);
+    void purge();
+    void startPlay();
+    void syncPlay();
+    bool asyncPlay();
+    void asyncRender(int force);
+    void asyncUpdate();
+    void asyncPause();
+    void asyncResume();
+    void* SSXFreeMemFunc();
+    int init(tMoviePlayOptions& cfg);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cMoviePlayer();
     ~cMoviePlayer();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    static void SetSSXREALDefaults() __asm__("cMoviePlayer_SetSSXREALDefaults");
+    static void SetSSXREALDefaults();
 
     static int m_isPlaying __asm__("cMoviePlayer_m_isPlaying");
 };

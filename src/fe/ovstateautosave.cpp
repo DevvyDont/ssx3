@@ -72,7 +72,7 @@ INCLUDE_ASM("fe/ovstateautosave", onUpdate__17cOVState_AUTOSAVE);
  * Per-frame update of the autosave overlay: starts the save and watches the memory card while it runs.
  *
  * In state kCHECKING (mState, +0x1C0) with nothing in progress (mIsProcessing, +0x1A8) it starts the save on the
- * memory-card overlay manager (cMCOverlayManager_writeSetFileType(pMC, 1, 0)), sets mIsProcessing, mIsSavePressed
+ * memory-card overlay manager (cMCOverlayManager::writeSetFileType(pMC, 1, 0)), sets mIsProcessing, mIsSavePressed
  * (+0x1DC) and mIsOverwriteOK (+0x1F0) and moves to state kSAVING. In state kSAVING, if the selected card is no longer
  * plugged in, valid and formatted, it clears mIsSavePressed, sets mIsCancelPressed (+0x1E4), clears mIsProcessing and
  * moves to state kDONE. It always finishes with the memory-card base update cFEMemCard::onUpdate.
@@ -151,8 +151,8 @@ struct cUIText;
  * Updates the autosave icon and text when the processing flag changes.
  *
  * Compares the processing flag (mIsProcessing) with its last shown value (mLastProcessState). While processing, with
- * cMCOverlayManager_isManagerDone(memory card manager) 0 and state not 6, it pulses "exclam" ("@pulsingicon") and shows
- * kT_MEMAutosaving; otherwise it stops the animation and hides the text.
+ * cMCOverlayManager::isManagerDone(memory card manager) 0 and state not 6, it pulses "exclam" ("@pulsingicon") and
+ * shows kT_MEMAutosaving; otherwise it stops the animation and hides the text.
  */
 void cOVState_AUTOSAVE::displayOn()
 {

@@ -2647,7 +2647,7 @@ int cFEStateOptionsDeviceSelect::onWidgetMenu(cUIMenu* widget, unsigned int msg,
 //100%
 INCLUDE_ASM("fe/festateoptions", onWidgetEvent__27cFEStateOptionsDeviceSelectP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_SetAction(void* app, int a1);
+extern "C" void SetAction__17cMCOverlayManager23tMCOverlayManagerAction(void* app, int a1);
 
 
 /**
@@ -2656,18 +2656,18 @@ extern "C" void cMCOverlayManager_SetAction(void* app, int a1);
  * kONNEXT (a slot widget): does nothing without a widget or while busy (mIsProcessing); sets mbChoseToSave, then acts
  * only when the display state mScreenStatus is 3 and the main button is active (mMainButtonActive). It takes the slot
  * from the widget (mMiscData) into mSlot and the card manager's mFileCursor. In mode 2 on a save screen
- * (mIsSaveScreen) it starts a save of file type 2 (cMCOverlayManager_writeSetFileType with profile -1), sets
+ * (mIsSaveScreen) it starts a save of file type 2 (cMCOverlayManager::writeSetFileType with profile -1), sets
  * mIsSavePressed, busy and state 3 and calls displayStatusPopup (virtual slot 47: the status popup with the
  * manager's message). Otherwise a slot holding a file (cPS2MemCard_HasFileName through mpMemCard) starts a load
- * (cMCOverlayManager_readSetFileType, file type 0 in mode 1, else 2) and calls confirmLoad (slot 44); an empty slot
+ * (cMCOverlayManager::readSetFileType, file type 0 in mode 1, else 2) and calls confirmLoad (slot 44); an empty slot
  * calls displayStatusPopup.
  *
  * kONPREV (back): clears mbChoseToSave; unless busy is 1 or state is already kDONE, sets mIsCancelPressed, resets the
- * manager (cMCOverlayManager_SetState, state 0) when state is kSTART, kCHECKING or kSKIP, and sets state kDONE.
+ * manager (cMCOverlayManager::SetState, state 0) when state is kSTART, kCHECKING or kSKIP, and sets state kDONE.
  *
  * kONOPTION: on a save screen, not busy and not in state kDONE, with the selected device passing the card's slot-54
  * check (cPS2MemCard_IsActionable), takes the widget's slot as for kONNEXT; in state kCHECKING with a file in that slot
- * it sets busy and state kDELETING, cMCOverlayManager_SetAction(0) and the manager state 0x18.
+ * it sets busy and state kDELETING, cMCOverlayManager::SetAction(0) and the manager state 0x18.
  *
  * @param widget  the widget that sent the event (its mMiscData is the slot index)
  * @param event  the widget event
@@ -2748,7 +2748,7 @@ void cFEStateOptionsDeviceSelect::onWidgetEvent(cUIThing* widget, unsigned int e
         if (mcManager->mpMemCard->HasFileName(mSlot)) {
             mIsProcessing = currentState;
             mState = cFEMemCard::kDELETING;
-            cMCOverlayManager_SetAction(mcManager, 0);
+            SetAction__17cMCOverlayManager23tMCOverlayManagerAction(mcManager, 0);
             mcManager->SetState(0x18);
         }
         break;
@@ -2878,7 +2878,7 @@ void cFEStateOptionsDeviceSelect::updateDone()
 //100%
 INCLUDE_ASM("fe/festateoptions", displayStatus__27cFEStateOptionsDeviceSelect);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mgr, int dev, unsigned short* buf, int n);
+extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPc(void* mgr, int dev, unsigned short* buf, int n);
 
 
 /**
@@ -2888,7 +2888,7 @@ extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mgr, int dev, uns
  * cPS2MemCard_IsAvailable1) it shows the no-cards message (cFEMemCard::callbackDisplayNoCards), otherwise it switches
  * the display state to 3 (slot 35, cFEMemCard::triggerDisplayState) unless mScreenStatus is 3 already. If slot 42
  * still passes it highlights a menu entry (slot 43, cFEMemCard::setMenuHighlight), puts the label of the card
- * manager's mSelectedDevice (cMCOverlayManager_GetDeviceDisplayString) in "Memory card text", stores that device in
+ * manager's mSelectedDevice (cMCOverlayManager::GetDeviceDisplayString) in "Memory card text", stores that device in
  * mLastSelectedDevice and hides "1percentage".
  *
  * Then for entries 1 to 4 (only entry 1 unless mType is 1) it sets the "%dmemory card" text to the card's title
@@ -2917,7 +2917,7 @@ void cFEStateOptionsDeviceSelect::displayStatus()
         cUIText* pText;
         int bIsNewSet;
         setMenuHighlight();
-        cMCOverlayManager_GetDeviceDisplayString(pMC, pMC->mSelectedDevice, ustrDisplay, 800);
+        GetDeviceDisplayString__17cMCOverlayManageriPc(pMC, pMC->mSelectedDevice, ustrDisplay, 800);
         ((cUIText*)mpScreen->getObjectByHashName(
                 GetHashValue32("Memory card text")))->setUnicodeStringWrap(ustrDisplay);
         mLastSelectedDevice = pMC->mSelectedDevice;

@@ -37,7 +37,7 @@ void* cMCOverlayManager_getManager()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_hasManager);
+INCLUDE_ASM("main/memcard", hasManager__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Tells whether the memory-card overlay manager has been created (cMCOverlayManager::instance is set).
@@ -50,7 +50,7 @@ bool cMCOverlayManager::hasManager() {
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_purge);
+INCLUDE_ASM("main/memcard", purge__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Destroys the memory card overlay manager singleton.
@@ -65,7 +65,7 @@ void cMCOverlayManager::purge()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_isManagerDone);
+INCLUDE_ASM("main/memcard", isManagerDone__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Tells whether the memory card manager has finished its operation: mState (+0x130) is 1 (On Tour kMCOverlay_Done).
@@ -79,7 +79,7 @@ bool cMCOverlayManager::isManagerDone()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_isManagerLoaded);
+INCLUDE_ASM("main/memcard", isManagerLoaded__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Tells whether the manager's load has finished: mState is 35 (On Tour's kMCOverlay_LoadDone).
@@ -92,7 +92,7 @@ bool cMCOverlayManager::isManagerLoaded()
 }
 #endif
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_isManagerSaved);
+INCLUDE_ASM("main/memcard", isManagerSaved__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns mSaved, set when the manager's last save completed.
@@ -105,7 +105,7 @@ int cMCOverlayManager::isManagerSaved()
 }
 #endif
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_isSaveInProgress);
+INCLUDE_ASM("main/memcard", isSaveInProgress__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Tells whether a memory-card write is in progress (cMCOverlayManager::mSaveInProgress is set).
@@ -118,7 +118,7 @@ bool cMCOverlayManager::isSaveInProgress() {
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_hasCardStatusCriticalError);
+INCLUDE_ASM("main/memcard", hasCardStatusCriticalError__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Tells whether the last card state has an error other than the non-critical ones.
@@ -139,7 +139,7 @@ bool cMCOverlayManager::hasCardStatusCriticalError()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_readSetFileType);
+INCLUDE_ASM("main/memcard", readSetFileType__17cMCOverlayManager11tMCFileType);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
@@ -151,7 +151,7 @@ extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
  * Stores mFileType, switches to the device-select action (kMCOVAction_DeviceSelect), sets mSaveProfileID to -1
  * and mSave to 0, sets mMaxFiles (4 replays, 6 profiles, 1 settings file) and the card's data size (mpMemCard slot 19:
  * 0x80000 for replays, else cBESaveInterface::getSaveProfileSize / cBESaveInterface::getSaveGameSize), then writes the
- * search pattern "<product code>-<type>*" (cMCOverlayManager_getProductCode, cMCOverlayManager_getFileName) into mMatch.
+ * search pattern "<product code>-<type>*" (cMCOverlayManager::getProductCode, cMCOverlayManager::getFileName) into mMatch.
  *
  * @param mode  the file type
  */
@@ -210,7 +210,7 @@ void cMCOverlayManager::readFile(int file, int data, int size)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_readClose);
+INCLUDE_ASM("main/memcard", readClose__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Closes the current card read: calls mpMemCard's vtable slot 32 (On Tour's cMemCard::SetReadClose by declaration
@@ -224,9 +224,9 @@ void cMCOverlayManager::readClose()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_readSetSize);
+INCLUDE_ASM("main/memcard", readSetSize__17cMCOverlayManageri);
 #ifdef SKIP_ASM
-// PORT: the unit declares cMCOverlayManager_readSetSize(void* self), but the body takes a
+// PORT: the unit declares cMCOverlayManager::readSetSize(void* self), but the body takes a
 // second argument (callers pass it in $5); the real body is bound by asm label.
 
 /**
@@ -244,7 +244,7 @@ void cMCOverlayManager::readSetSize(int size)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_writeSetFileType);
+INCLUDE_ASM("main/memcard", writeSetFileType__17cMCOverlayManager11tMCFileTypei);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
 
@@ -252,7 +252,7 @@ INCLUDE_ASM("main/memcard", cMCOverlayManager_writeSetFileType);
 /**
  * Prepares a memory-card write of file type @p mode for profile @p profileId.
  *
- * As cMCOverlayManager_readSetFileType, but sets mSave to 1 and mSaveProfileID to @p profileId: stores mFileType, switches to the
+ * As cMCOverlayManager::readSetFileType, but sets mSave to 1 and mSaveProfileID to @p profileId: stores mFileType, switches to the
  * device-select action, sets mMaxFiles and the card's data size by type and builds mMatch.
  *
  * @param mode  the file type (tMCFileType)
@@ -293,7 +293,7 @@ void cMCOverlayManager::writeSetFileType(tMCFileType mode, int profileId)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_writeClose);
+INCLUDE_ASM("main/memcard", writeClose__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Closes the current card write when one was started (mWriteInProgress): calls mpMemCard's slot 43 (SetWriteClose by On
@@ -309,10 +309,10 @@ void cMCOverlayManager::writeClose()
 #endif
 
 //99.29%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_writeSetSize__FPv);
+INCLUDE_ASM("main/memcard", writeSetSize__17cMCOverlayManageri);
 #ifdef SKIP_ASM
 /**
- * Sets the size of the file to write: forwards to cMCOverlayManager_readSetSize.
+ * Sets the size of the file to write: forwards to cMCOverlayManager::readSetSize.
  *
  * @param size  the file size in bytes
  */
@@ -333,7 +333,7 @@ extern "C" void* strcpy1(void* dst, void* src);
  * Writes the title of file slot @p n, as a 16-bit string, into @p dst.
  *
  * For replays (kMCFileType_Replay) and profiles (kMCFileType_Profile) prints "<type name> <n + 1>" (str_pct_spct_d_b
- * widened, the type name from cMCOverlayManager_getFileName); for settings (kMCFileType_Settings) copies the localised
+ * widened, the type name from cMCOverlayManager::getFileName); for settings (kMCFileType_Settings) copies the localised
  * "kT_OVGameOptions" text (FELocale slot 4 with its hash).
  *
  * @param n  the file slot
@@ -364,7 +364,7 @@ void cMCOverlayManager::GetTitleString(int n, char* dst)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_setTitleString);
+INCLUDE_ASM("main/memcard", setTitleString__17cMCOverlayManageri);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
 extern char str_SSX_3_pct_s[];
@@ -416,7 +416,7 @@ void cMCOverlayManager::setTitleString(int n)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_SetState);
+INCLUDE_ASM("main/memcard", SetState__17cMCOverlayManageri);
 #ifdef SKIP_ASM
 /**
  * Enters a memory-card overlay state: stores it in mState and runs the state's set-up.
@@ -659,12 +659,13 @@ void cMCOverlayManager::SetState(int state)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_SetAction);
+INCLUDE_ASM("main/memcard", SetAction__17cMCOverlayManager23tMCOverlayManagerAction);
 #ifdef SKIP_ASM
 /**
  * Switches the memory-card manager to another action, starting the display timers for kMCOVAction_DeviceSelect.
  *
- * Stores @p mode in mAction, which cMCOverlayManager_update() switches on. kMCOVAction_DeviceSelect also sets mFlash to
+ * Stores @p mode in mAction, which cMCOverlayManager::update() switches on. kMCOVAction_DeviceSelect also sets mFlash
+ * to
  * 1.0, mFlashStep to 1/60 and mDisplayWaitTicks to 60; any other value only stores mAction.
  *
  * @param mode  new action (tMCOverlayManagerAction): kMCOVAction_LoadSave runs the load/save state machine,
@@ -687,7 +688,7 @@ void cMCOverlayManager::SetAction(tMCOverlayManagerAction mode)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_ManagerGainState);
+INCLUDE_ASM("main/memcard", ManagerGainState__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Creates the manager's memory card (cMemCard::CreateInstance into mpMemCard), zeroes mStackDepth and sets mFlash to
@@ -706,7 +707,7 @@ void cMCOverlayManager::ManagerGainState()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_ManagerLoseState);
+INCLUDE_ASM("main/memcard", ManagerLoseState__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Releases the memory card object when the memory card screen goes away.
@@ -721,16 +722,16 @@ void cMCOverlayManager::ManagerLoseState()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_update);
+INCLUDE_ASM("main/memcard", update__17cMCOverlayManager);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_ManagerLoadSaveUpdate(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_managerDeviceSelectUpdate(cMCOverlayManager* self);
+extern "C" void managerDeviceSelectUpdate__17cMCOverlayManager(cMCOverlayManager* self);
 
 /**
  * Runs one update of the memory-card manager for its current action.
  *
  * kMCOVAction_LoadSave calls cMCOverlayManager_ManagerLoadSaveUpdate(); kMCOVAction_DeviceSelect calls
- * cMCOverlayManager_managerDeviceSelectUpdate(), which drives the initial card and file checks (UpdateInitCardsCheck,
+ * cMCOverlayManager::managerDeviceSelectUpdate(), which drives the initial card and file checks (UpdateInitCardsCheck,
  * UpdateInitFileCheck, UpdateInitFileCheckDevice) and can switch back to kMCOVAction_LoadSave. Other actions do
  * nothing.
  */
@@ -748,12 +749,12 @@ void cMCOverlayManager::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_managerDeviceSelectUpdate);
+INCLUDE_ASM("main/memcard", managerDeviceSelectUpdate__17cMCOverlayManager);
 #ifdef SKIP_ASM
-extern "C" int cMCOverlayManager_getMaxDevicesSupported(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateInitCardsCheck(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateInitFileCheckDevice(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateInitFileCheck(cMCOverlayManager* self);
+extern "C" int getMaxDevicesSupported__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateInitCardsCheck__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateInitFileCheckDevice__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateInitFileCheck__17cMCOverlayManager(cMCOverlayManager* self);
 
 
 static inline bool isState_23D660(cMCOverlayManager* manager, int state)
@@ -762,16 +763,16 @@ static inline bool isState_23D660(cMCOverlayManager* manager, int state)
 }
 
 /**
- * Runs the manager's device-select action for one frame (cMCOverlayManager_update calls it for
+ * Runs the manager's device-select action for one frame (cMCOverlayManager::update calls it for
  * kMCOVAction_DeviceSelect).
  *
  * Updates the card (mpMemCard slot 3); while mCheckCard is set it waits for the card to go idle (slot 11) and then
- * clears it. Fills mMaxDevices on first use (cMCOverlayManager_getMaxDevicesSupported). Once the card is idle it
+ * clears it. Fills mMaxDevices on first use (cMCOverlayManager::getMaxDevicesSupported). Once the card is idle it
  * switches back to the load/save action (kMCOVAction_LoadSave) and, unless mState is one of the init checks
  * (kMCOverlay_InitCardsCheck .. kMCOverlay_InitFileCheckDone, kMCOverlay_InitFileCheckDevice), sets
- * kMCOverlay_CheckCards through vtable slot 1 (cMCOverlayManager_SetState). Then runs the init state handlers:
- * cMCOverlayManager_UpdateInitCardsCheck, cMCOverlayManager_UpdateInitFileCheck or
- * cMCOverlayManager_UpdateInitFileCheckDevice, for the states of the same names.
+ * kMCOverlay_CheckCards through vtable slot 1 (cMCOverlayManager::SetState). Then runs the init state handlers:
+ * cMCOverlayManager::UpdateInitCardsCheck, cMCOverlayManager::UpdateInitFileCheck or
+ * cMCOverlayManager::UpdateInitFileCheckDevice, for the states of the same names.
  */
 void cMCOverlayManager::managerDeviceSelectUpdate()
 {
@@ -811,7 +812,7 @@ void cMCOverlayManager::managerDeviceSelectUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_isLoadCardStatusErrorUnacknowledged);
+INCLUDE_ASM("main/memcard", isLoadCardStatusErrorUnacknowledged__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Tells whether a card status error that matters to a load is unacknowledged: mCurrDeviceStateAck is clear and
@@ -828,26 +829,26 @@ bool cMCOverlayManager::isLoadCardStatusErrorUnacknowledged()
 }
 #endif
 
-extern "C" void cMCOverlayManager_OnHighlightNextDevice(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateCardDamaged(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateDeleteFailed(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateFormatConfirm(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateInitDeleteConfirm(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateLoadCorrupt(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateLoadDoneWait(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateNoCardsError(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateNoFreeBlocks(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSave(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSaveClosing(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSaveCorrupt(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSaveFailed(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSaveProgress(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSaveTooBig(cMCOverlayManager* self);
+extern "C" void OnHighlightNextDevice__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateCardDamaged__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateDeleteFailed__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateFormatConfirm__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateInitDeleteConfirm__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateLoadCorrupt__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateLoadDoneWait__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateNoCardsError__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateNoFreeBlocks__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSave__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSaveClosing__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSaveCorrupt__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSaveFailed__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSaveProgress__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSaveTooBig__17cMCOverlayManager(cMCOverlayManager* self);
 
 // Declared again in the block below; these first declarations give the host the retail names.
-void cMCOverlayManager_UpdateCardUnusable(void* self) __asm__("cMCOverlayManager_UpdateCardUnusable__FPv");
-void cMCOverlayManager_UpdateInitFileCheckDone(void* self) __asm__("cMCOverlayManager_UpdateInitFileCheckDone__FPv");
-void cMCOverlayManager_UpdateInitCardsCheckDone(void* self) __asm__("cMCOverlayManager_UpdateInitCardsCheckDone__FPv");
+void cMCOverlayManager_UpdateCardUnusable(void* self) __asm__("UpdateCardUnusable__17cMCOverlayManager");
+void cMCOverlayManager_UpdateInitFileCheckDone(void* self) __asm__("UpdateInitFileCheckDone__17cMCOverlayManager");
+void cMCOverlayManager_UpdateInitCardsCheckDone(void* self) __asm__("UpdateInitCardsCheckDone__17cMCOverlayManager");
 
 //100%
 INCLUDE_ASM("main/memcard", cMCOverlayManager_ManagerLoadSaveUpdate);
@@ -859,64 +860,64 @@ INCLUDE_ASM("main/memcard", cMCOverlayManager_ManagerLoadSaveUpdate);
 
 
 
-// PORT: the unit declares cMCOverlayManager_GatherDeviceInfo1 as returning void*, but it returns nothing; bind the void body by asm label.
-extern "C" void cMCOverlayManager_GatherDeviceInfo1_v(void* self, int i) __asm__("cMCOverlayManager_GatherDeviceInfo1");
+// PORT: the unit declares cMCOverlayManager::GatherDeviceInfo1 as returning void*, but it returns nothing; bind the void body by asm label.
+extern "C" void cMCOverlayManager_GatherDeviceInfo1_v(void* self, int i) __asm__("GatherDeviceInfo1__17cMCOverlayManageri");
 extern "C" void MEM_fill(void* p, int c, int n);
-extern "C" void cMCOverlayManager_InitiateFileCheck(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_checkDevice(cMCOverlayManager* self, int v);
-extern "C" void cMCOverlayManager_UpdateInitFileCheckWait(cMCOverlayManager* self);
+extern "C" void InitiateFileCheck__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void checkDevice__17cMCOverlayManageri(cMCOverlayManager* self, int v);
+extern "C" void UpdateInitFileCheckWait__17cMCOverlayManager(cMCOverlayManager* self);
 void cMCOverlayManager_UpdateInitCardsCheckDone(void* self);
 void cMCOverlayManager_UpdateInitFileCheckDone(void* self);
-extern "C" void cMCOverlayManager_UpdateCheckCardsWait(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateCheckCards(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateNoCardsError(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateCardInvalid(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateReadingCard(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateFormatConfirm(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateFormatProgress(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateFormatFailed(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSaveCorrupt(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSaveDone(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSaveFailed(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSaveTooBig(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateNoFreeBlocks(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdatePreSaveFile(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdatePreSaveFileDelete(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateCreateFile(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSaveFile(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSaveProgress(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSave(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateSaveClosing(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateLoadDoneWait(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateLoadDone(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateLoadFailed(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateLoadCorrupt(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateLoadConfirm(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateLoadStart(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateLoadProgress(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateLoad(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateLoadClosing(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateLoadFileNotFound(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateDeleteConfirm(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateDeleteProgress(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateDeleteDoneWait(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateDeleteDone(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateDeleteFailed(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateOverwriteConfirm(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateInitFormatConfirm(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateInitFormatProgress(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateInitFormatFailed(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateInitFormatDone(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateInitDeleteConfirm(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateInitDeleteProgress(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateInitDeleteFailed(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateInitDeleteDone(cMCOverlayManager* self);
+extern "C" void UpdateCheckCardsWait__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateCheckCards__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateNoCardsError__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateCardInvalid__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateReadingCard__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateFormatConfirm__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateFormatProgress__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateFormatFailed__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSaveCorrupt__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSaveDone__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSaveFailed__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSaveTooBig__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateNoFreeBlocks__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdatePreSaveFile__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdatePreSaveFileDelete__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateCreateFile__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSaveFile__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSaveProgress__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSave__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateSaveClosing__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateLoadDoneWait__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateLoadDone__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateLoadFailed__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateLoadCorrupt__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateLoadConfirm__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateLoadStart__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateLoadProgress__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateLoad__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateLoadClosing__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateLoadFileNotFound__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateDeleteConfirm__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateDeleteProgress__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateDeleteDoneWait__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateDeleteDone__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateDeleteFailed__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateOverwriteConfirm__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateInitFormatConfirm__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateInitFormatProgress__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateInitFormatFailed__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateInitFormatDone__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateInitDeleteConfirm__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateInitDeleteProgress__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateInitDeleteFailed__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateInitDeleteDone__17cMCOverlayManager(cMCOverlayManager* self);
 void cMCOverlayManager_UpdateCardUnusable(void* self);
-extern "C" void cMCOverlayManager_UpdateCardDamaged(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateFileExists(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_UpdateCardChanged(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_OnHighlightNextDevice(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_OnHighlightPrevDevice(cMCOverlayManager* self);
+extern "C" void UpdateCardDamaged__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateFileExists__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void UpdateCardChanged__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void OnHighlightNextDevice__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void OnHighlightPrevDevice__17cMCOverlayManager(cMCOverlayManager* self);
 
 // The player's decoder at 0x434, called through its vtable slots by hand (re-read for every call).
 
@@ -1001,7 +1002,7 @@ extern "C" void cMCOverlayManager_ManagerLoadSaveUpdate(cMCOverlayManager* self)
                         && !(self->callbackIsSavePressed)() && !(self->callbackIsLoadPressed)() && !(self->callbackIsDeletePressed)()
                         && !(self->callbackIsFormatPressed)() && self->mSave == 0 && self->mDelete == 0
                         && !(self->callbackIsLoadPressed)())
-                        cMCOverlayManager_OnHighlightNextDevice(self);
+                        OnHighlightNextDevice__17cMCOverlayManager(self);
                 }
             } else {
                 if (!self->mpMemCard->IsAvailable(idx))
@@ -1020,14 +1021,14 @@ extern "C" void cMCOverlayManager_ManagerLoadSaveUpdate(cMCOverlayManager* self)
         if (st == 7 || st == 29) {
             if ((self->callbackIsNextDevicePressed)()) {
                 int old = self->mSelectedDevice;
-                cMCOverlayManager_OnHighlightNextDevice(self);
+                OnHighlightNextDevice__17cMCOverlayManager(self);
                 if (old != self->mSelectedDevice)
-                    cMCOverlayManager_InitiateFileCheck(self);
+                    InitiateFileCheck__17cMCOverlayManager(self);
             } else if ((self->callbackIsPrevDevicePressed)()) {
                 int old = self->mSelectedDevice;
-                cMCOverlayManager_OnHighlightPrevDevice(self);
+                OnHighlightPrevDevice__17cMCOverlayManager(self);
                 if (old != self->mSelectedDevice)
-                    cMCOverlayManager_InitiateFileCheck(self);
+                    InitiateFileCheck__17cMCOverlayManager(self);
             }
         }
     }
@@ -1040,9 +1041,9 @@ extern "C" void cMCOverlayManager_ManagerLoadSaveUpdate(cMCOverlayManager* self)
     }
     if (go) {
         bool changed = false;
-        for (int i = 0; i < cMCOverlayManager_getMaxDevicesSupported(self); i++) {
+        for (int i = 0; i < getMaxDevicesSupported__17cMCOverlayManager(self); i++) {
             if (self->mpMemCard->IsDeviceChanged(i)) {
-                if (self->mLastCheckDevice < i || self->mLastCheckDevice == cMCOverlayManager_getMaxDevicesSupported(self) - 1) {
+                if (self->mLastCheckDevice < i || self->mLastCheckDevice == getMaxDevicesSupported__17cMCOverlayManager(self) - 1) {
                     self->mCurrCheckDevice = i;
                     self->mLastCheckDevice = i;
                     if (i != self->mSelectedDevice) changed = true; else changed = false;
@@ -1054,177 +1055,177 @@ extern "C" void cMCOverlayManager_ManagerLoadSaveUpdate(cMCOverlayManager* self)
             }
         }
         if (changed)
-            cMCOverlayManager_checkDevice(self, self->mSelectedDevice);
+            checkDevice__17cMCOverlayManageri(self, self->mSelectedDevice);
     }
     switch (self->mState) {
     case 49:
-        cMCOverlayManager_UpdateInitCardsCheck(self);
+        UpdateInitCardsCheck__17cMCOverlayManager(self);
         break;
     case 50:
         cMCOverlayManager_UpdateInitCardsCheckDone(self);
         break;
     case 53:
-        cMCOverlayManager_UpdateInitFileCheckWait(self);
+        UpdateInitFileCheckWait__17cMCOverlayManager(self);
         break;
     case 54:
-        cMCOverlayManager_UpdateInitFileCheckDevice(self);
+        UpdateInitFileCheckDevice__17cMCOverlayManager(self);
         break;
     case 51:
-        cMCOverlayManager_UpdateInitFileCheck(self);
+        UpdateInitFileCheck__17cMCOverlayManager(self);
         break;
     case 52:
         cMCOverlayManager_UpdateInitFileCheckDone(self);
         break;
     case 2:
-        cMCOverlayManager_UpdateCheckCardsWait(self);
+        UpdateCheckCardsWait__17cMCOverlayManager(self);
         break;
     case 3:
-        cMCOverlayManager_UpdateCheckCards(self);
+        UpdateCheckCards__17cMCOverlayManager(self);
         break;
     case 4:
-        cMCOverlayManager_UpdateNoCardsError(self);
+        UpdateNoCardsError__17cMCOverlayManager(self);
         break;
     case 5:
-        cMCOverlayManager_UpdateCardInvalid(self);
+        UpdateCardInvalid__17cMCOverlayManager(self);
         break;
     case 6:
-        cMCOverlayManager_UpdateReadingCard(self);
+        UpdateReadingCard__17cMCOverlayManager(self);
         break;
     case 10:
-        cMCOverlayManager_UpdateFormatConfirm(self);
+        UpdateFormatConfirm__17cMCOverlayManager(self);
         break;
     case 11:
-        cMCOverlayManager_UpdateFormatProgress(self);
+        UpdateFormatProgress__17cMCOverlayManager(self);
         break;
     case 12:
-        cMCOverlayManager_UpdateFormatFailed(self);
+        UpdateFormatFailed__17cMCOverlayManager(self);
         break;
     case 22:
-        cMCOverlayManager_UpdateSaveCorrupt(self);
+        UpdateSaveCorrupt__17cMCOverlayManager(self);
         break;
     case 19:
-        cMCOverlayManager_UpdateSaveDone(self);
+        UpdateSaveDone__17cMCOverlayManager(self);
         break;
     case 20:
-        cMCOverlayManager_UpdateSaveFailed(self);
+        UpdateSaveFailed__17cMCOverlayManager(self);
         break;
     case 21:
-        cMCOverlayManager_UpdateSaveTooBig(self);
+        UpdateSaveTooBig__17cMCOverlayManager(self);
         break;
     case 23:
-        cMCOverlayManager_UpdateNoFreeBlocks(self);
+        UpdateNoFreeBlocks__17cMCOverlayManager(self);
         break;
     case 13:
-        cMCOverlayManager_UpdatePreSaveFile(self);
+        UpdatePreSaveFile__17cMCOverlayManager(self);
         break;
     case 14:
-        cMCOverlayManager_UpdatePreSaveFileDelete(self);
+        UpdatePreSaveFileDelete__17cMCOverlayManager(self);
         break;
     case 15:
-        cMCOverlayManager_UpdateCreateFile(self);
+        UpdateCreateFile__17cMCOverlayManager(self);
         break;
     case 16:
-        cMCOverlayManager_UpdateSaveFile(self);
+        UpdateSaveFile__17cMCOverlayManager(self);
         break;
     case 17:
-        cMCOverlayManager_UpdateSaveProgress(self);
+        UpdateSaveProgress__17cMCOverlayManager(self);
         break;
     case 7:
-        cMCOverlayManager_UpdateSave(self);
+        UpdateSave__17cMCOverlayManager(self);
         break;
     case 18:
-        cMCOverlayManager_UpdateSaveClosing(self);
+        UpdateSaveClosing__17cMCOverlayManager(self);
         break;
     case 34:
-        cMCOverlayManager_UpdateLoadDoneWait(self);
+        UpdateLoadDoneWait__17cMCOverlayManager(self);
         break;
     case 35:
-        cMCOverlayManager_UpdateLoadDone(self);
+        UpdateLoadDone__17cMCOverlayManager(self);
         break;
     case 36:
-        cMCOverlayManager_UpdateLoadFailed(self);
+        UpdateLoadFailed__17cMCOverlayManager(self);
         break;
     case 37:
-        cMCOverlayManager_UpdateLoadCorrupt(self);
+        UpdateLoadCorrupt__17cMCOverlayManager(self);
         break;
     case 30:
-        cMCOverlayManager_UpdateLoadConfirm(self);
+        UpdateLoadConfirm__17cMCOverlayManager(self);
         break;
     case 31:
-        cMCOverlayManager_UpdateLoadStart(self);
+        UpdateLoadStart__17cMCOverlayManager(self);
         break;
     case 32:
-        cMCOverlayManager_UpdateLoadProgress(self);
+        UpdateLoadProgress__17cMCOverlayManager(self);
         break;
     case 29:
-        cMCOverlayManager_UpdateLoad(self);
+        UpdateLoad__17cMCOverlayManager(self);
         break;
     case 33:
-        cMCOverlayManager_UpdateLoadClosing(self);
+        UpdateLoadClosing__17cMCOverlayManager(self);
         break;
     case 38:
-        cMCOverlayManager_UpdateLoadFileNotFound(self);
+        UpdateLoadFileNotFound__17cMCOverlayManager(self);
         break;
     case 24:
-        cMCOverlayManager_UpdateDeleteConfirm(self);
+        UpdateDeleteConfirm__17cMCOverlayManager(self);
         break;
     case 25:
-        cMCOverlayManager_UpdateDeleteProgress(self);
+        UpdateDeleteProgress__17cMCOverlayManager(self);
         break;
     case 26:
-        cMCOverlayManager_UpdateDeleteDoneWait(self);
+        UpdateDeleteDoneWait__17cMCOverlayManager(self);
         break;
     case 27:
-        cMCOverlayManager_UpdateDeleteDone(self);
+        UpdateDeleteDone__17cMCOverlayManager(self);
         break;
     case 28:
-        cMCOverlayManager_UpdateDeleteFailed(self);
+        UpdateDeleteFailed__17cMCOverlayManager(self);
         break;
     case 9:
-        cMCOverlayManager_UpdateOverwriteConfirm(self);
+        UpdateOverwriteConfirm__17cMCOverlayManager(self);
         break;
     case 39:
-        cMCOverlayManager_UpdateInitFormatConfirm(self);
+        UpdateInitFormatConfirm__17cMCOverlayManager(self);
         break;
     case 40:
-        cMCOverlayManager_UpdateInitFormatProgress(self);
+        UpdateInitFormatProgress__17cMCOverlayManager(self);
         break;
     case 41:
-        cMCOverlayManager_UpdateInitFormatFailed(self);
+        UpdateInitFormatFailed__17cMCOverlayManager(self);
         break;
     case 42:
-        cMCOverlayManager_UpdateInitFormatDone(self);
+        UpdateInitFormatDone__17cMCOverlayManager(self);
         break;
     case 43:
-        cMCOverlayManager_UpdateInitDeleteConfirm(self);
+        UpdateInitDeleteConfirm__17cMCOverlayManager(self);
         break;
     case 44:
-        cMCOverlayManager_UpdateInitDeleteProgress(self);
+        UpdateInitDeleteProgress__17cMCOverlayManager(self);
         break;
     case 45:
-        cMCOverlayManager_UpdateInitDeleteFailed(self);
+        UpdateInitDeleteFailed__17cMCOverlayManager(self);
         break;
     case 46:
-        cMCOverlayManager_UpdateInitDeleteDone(self);
+        UpdateInitDeleteDone__17cMCOverlayManager(self);
         break;
     case 47:
         cMCOverlayManager_UpdateCardUnusable(self);
         break;
     case 48:
-        cMCOverlayManager_UpdateCardDamaged(self);
+        UpdateCardDamaged__17cMCOverlayManager(self);
         break;
     case 55:
-        cMCOverlayManager_UpdateFileExists(self);
+        UpdateFileExists__17cMCOverlayManager(self);
         break;
     case 56:
-        cMCOverlayManager_UpdateCardChanged(self);
+        UpdateCardChanged__17cMCOverlayManager(self);
         break;
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitCardsCheck);
+INCLUDE_ASM("main/memcard", UpdateInitCardsCheck__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits for the initial card check to finish, then moves to InitCardsCheckDone (state 50).
@@ -1243,7 +1244,7 @@ void cMCOverlayManager::UpdateInitCardsCheck()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitCardsCheckDone__FPv);
+INCLUDE_ASM("main/memcard", UpdateInitCardsCheckDone__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the memory-card overlay's init-cards-check-done update has an empty body.
@@ -1254,7 +1255,7 @@ void cMCOverlayManager::UpdateInitCardsCheckDone()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitFileCheckWait);
+INCLUDE_ASM("main/memcard", UpdateInitFileCheckWait__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits for the card to go idle, then moves to InitFileCheck (state 51).
@@ -1269,7 +1270,7 @@ void cMCOverlayManager::UpdateInitFileCheckWait()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitFileCheckDevice);
+INCLUDE_ASM("main/memcard", UpdateInitFileCheckDevice__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Once the card is idle, starts the file check on the selected device or reports that no card is present.
@@ -1294,7 +1295,7 @@ void cMCOverlayManager::UpdateInitFileCheckDevice()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateFileExists);
+INCLUDE_ASM("main/memcard", UpdateFileExists__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits on the "file exists" message: once the card is idle, cancelling returns to CheckCards (state 3).
@@ -1311,10 +1312,10 @@ void cMCOverlayManager::UpdateFileExists()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateCardChanged);
+INCLUDE_ASM("main/memcard", UpdateCardChanged__17cMCOverlayManager);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, bool v);
-extern "C" void cMCOverlayManager_RecheckCard(cMCOverlayManager* self);
+extern "C" void CancelCardOp__17cMCOverlayManagerb(cMCOverlayManager* self, bool v);
+extern "C" void RecheckCard__17cMCOverlayManager(cMCOverlayManager* self);
 
 /**
  * Waits on the "card changed" message: once the card is idle, cancelling aborts the operation and rechecks
@@ -1336,7 +1337,7 @@ void cMCOverlayManager::UpdateCardChanged()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitFileCheck);
+INCLUDE_ASM("main/memcard", UpdateInitFileCheck__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits for the initial file check to finish, then moves to InitFileCheckDone (state 52).
@@ -1351,7 +1352,7 @@ void cMCOverlayManager::UpdateInitFileCheck()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitFileCheckDone__FPv);
+INCLUDE_ASM("main/memcard", UpdateInitFileCheckDone__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the memory-card overlay's init-file-check-done update has an empty body.
@@ -1362,13 +1363,13 @@ void cMCOverlayManager::UpdateInitFileCheckDone()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateCheckCardsWait);
+INCLUDE_ASM("main/memcard", UpdateCheckCardsWait__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits out the memory-card check display delay, then moves on with state code 3.
  *
  * Decrements mDisplayWaitTicks (SetAction(1) sets it to 60); once it was already 0 or less, passes code 3 to
- * the manager's virtual state handler (vtable slot 1, cMCOverlayManager_SetState).
+ * the manager's virtual state handler (vtable slot 1, cMCOverlayManager::SetState).
  */
 void cMCOverlayManager::UpdateCheckCardsWait()
 {
@@ -1379,10 +1380,10 @@ void cMCOverlayManager::UpdateCheckCardsWait()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateCheckCards);
+INCLUDE_ASM("main/memcard", UpdateCheckCards__17cMCOverlayManager);
 #ifdef SKIP_ASM
-extern "C" int cMCOverlayManager_updateDeviceStateMonitor(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_TriggerPollNoCardError(cMCOverlayManager* self);
+extern "C" int updateDeviceStateMonitor__17cMCOverlayManager(cMCOverlayManager* self);
+extern "C" void TriggerPollNoCardError__17cMCOverlayManager(cMCOverlayManager* self);
 
 #define S_E540 ((char*)self)
 
@@ -1456,9 +1457,9 @@ void cMCOverlayManager::UpdateCheckCards()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateNoCardsError);
+INCLUDE_ASM("main/memcard", UpdateNoCardsError__17cMCOverlayManager);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_RetryCardOp(cMCOverlayManager* self);
+extern "C" void RetryCardOp__17cMCOverlayManager(cMCOverlayManager* self);
 
 /**
  * Handles the "no memory card" error: once the card is idle, cancel aborts the operation and retry retries
@@ -1478,11 +1479,11 @@ void cMCOverlayManager::UpdateNoCardsError()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_CheckForCard);
+INCLUDE_ASM("main/memcard", CheckForCard__17cMCOverlayManageri);
 #ifdef SKIP_ASM
 /**
  * Checks the selected card and moves the manager to the matching state through vtable slot 1
- * (cMCOverlayManager_SetState).
+ * (cMCOverlayManager::SetState).
  *
  * Uses mpMemCard's status slots (by On Tour's cMemCard order: 53 IsAvailable, 49 IsInvalid, 51 IsDamaged, 59
  * IsWrongDevice, 55 IsFormatted, 58 IsEncodingCorrect). With no usable card: kMCOverlay_CardInvalid when it is
@@ -1520,9 +1521,9 @@ void cMCOverlayManager::CheckForCard(int flag)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_CancelCardOp);
+INCLUDE_ASM("main/memcard", CancelCardOp__17cMCOverlayManagerb);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_WriteFailed(cMCOverlayManager* self, bool a1);
+extern "C" void WriteFailed__17cMCOverlayManagerb(cMCOverlayManager* self, bool a1);
 
 /**
  * Abandons the current memory-card operation and returns the manager to Done (state 1).
@@ -1549,9 +1550,9 @@ void cMCOverlayManager::CancelCardOp(bool showFailMessage)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_RetryCardOp);
+INCLUDE_ASM("main/memcard", RetryCardOp__17cMCOverlayManager);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_setSelectedDevice(cMCOverlayManager* self);
+extern "C" void setSelectedDevice__17cMCOverlayManager(cMCOverlayManager* self);
 
 /**
  * Retries the operation that failed: a save restarts from CheckCardsWait, anything else rechecks the card.
@@ -1560,7 +1561,7 @@ extern "C" void cMCOverlayManager_setSelectedDevice(cMCOverlayManager* self);
  * set it
  * reselects device 0 and returns to InitCardsCheck (49); else it restarts the file check when the device
  * state
- * shows no problem besides a full card (cMCOverlayManager_hasCardStatusCriticalError()), or rechecks the card.
+ * shows no problem besides a full card (cMCOverlayManager::hasCardStatusCriticalError()), or rechecks the card.
  */
 void cMCOverlayManager::RetryCardOp()
 {
@@ -1588,7 +1589,7 @@ void cMCOverlayManager::RetryCardOp()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_TriggerPollNoCardError);
+INCLUDE_ASM("main/memcard", TriggerPollNoCardError__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Reports a missing memory card by passing code 4 to the manager's virtual state handler (vtable slot 1).
@@ -1600,7 +1601,7 @@ void cMCOverlayManager::TriggerPollNoCardError()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateCardInvalid);
+INCLUDE_ASM("main/memcard", UpdateCardInvalid__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the "invalid card" error: once the card is idle, cancel aborts (with the fail message) and retry
@@ -1620,9 +1621,9 @@ void cMCOverlayManager::UpdateCardInvalid()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateReadingCard);
+INCLUDE_ASM("main/memcard", UpdateReadingCard__17cMCOverlayManager);
 #ifdef SKIP_ASM
-// PORT: the target calls cMCOverlayManager_GatherDeviceInfo as a void function here (the unit defines it returning void*).
+// PORT: the target calls cMCOverlayManager::GatherDeviceInfo as a void function here (the unit defines it returning void*).
 
 /**
  * Waits while the card is being read, then picks the next state from the device status and the pending
@@ -1703,7 +1704,7 @@ void cMCOverlayManager::UpdateReadingCard()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateFormatConfirm);
+INCLUDE_ASM("main/memcard", UpdateFormatConfirm__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the format-card confirmation: starts the format once confirmed, or reports a missing or failed
@@ -1742,7 +1743,7 @@ void cMCOverlayManager::UpdateFormatConfirm()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateFormatProgress);
+INCLUDE_ASM("main/memcard", UpdateFormatProgress__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits for a card format to finish, then moves to FormatFailed (12) on error or PreSaveFile (13) on success.
@@ -1763,13 +1764,13 @@ void cMCOverlayManager::UpdateFormatProgress()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateFormatFailed);
+INCLUDE_ASM("main/memcard", UpdateFormatFailed__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the format-failed card state: once cancel is pressed, abandons the operation and rechecks the card.
  *
- * When callbackIsCancelPressed() returns nonzero: cMCOverlayManager_CancelCardOp(self, 0),
- * cMCOverlayManager_checkDevice() on mSelectedDevice, and mCheckCard = 1. Otherwise it keeps waiting.
+ * When callbackIsCancelPressed() returns nonzero: cMCOverlayManager::CancelCardOp(self, 0),
+ * cMCOverlayManager::checkDevice() on mSelectedDevice, and mCheckCard = 1. Otherwise it keeps waiting.
  */
 void cMCOverlayManager::UpdateFormatFailed()
 {
@@ -1782,7 +1783,7 @@ void cMCOverlayManager::UpdateFormatFailed()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateSaveFailed);
+INCLUDE_ASM("main/memcard", UpdateSaveFailed__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the "save failed" message: once the card is idle, cancel aborts and retry restarts the save.
@@ -1803,7 +1804,7 @@ void cMCOverlayManager::UpdateSaveFailed()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateSaveTooBig);
+INCLUDE_ASM("main/memcard", UpdateSaveTooBig__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the "not enough space" message: once the card is idle, cancel aborts and retry retries the
@@ -1823,7 +1824,7 @@ void cMCOverlayManager::UpdateSaveTooBig()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateNoFreeBlocks);
+INCLUDE_ASM("main/memcard", UpdateNoFreeBlocks__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the "no free blocks" message: once the card is idle, retry retries and cancel aborts.
@@ -1842,7 +1843,7 @@ void cMCOverlayManager::UpdateNoFreeBlocks()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateSaveDone);
+INCLUDE_ASM("main/memcard", UpdateSaveDone__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Finishes a completed save by passing code 1 to the manager's virtual state handler (vtable slot 1).
@@ -1854,7 +1855,7 @@ void cMCOverlayManager::UpdateSaveDone()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdatePreSaveFile);
+INCLUDE_ASM("main/memcard", UpdatePreSaveFile__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Decides whether a save must first delete the existing file in the chosen slot.
@@ -1878,7 +1879,7 @@ void cMCOverlayManager::UpdatePreSaveFile()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdatePreSaveFileDelete);
+INCLUDE_ASM("main/memcard", UpdatePreSaveFileDelete__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits for the old save file to be deleted, then moves to CreateFile (15), or SaveFailed (20) on a card
@@ -1899,7 +1900,7 @@ void cMCOverlayManager::UpdatePreSaveFileDelete()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateCreateFile);
+INCLUDE_ASM("main/memcard", UpdateCreateFile__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits for the save file to be created, then moves to SaveFile (16), or reports the error.
@@ -1923,7 +1924,7 @@ void cMCOverlayManager::UpdateCreateFile()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateSaveFile);
+INCLUDE_ASM("main/memcard", UpdateSaveFile__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Updates the save progress and moves to SaveProgress (17), or fails the write when the card reports an
@@ -1943,7 +1944,7 @@ void cMCOverlayManager::UpdateSaveFile()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateSaveProgress);
+INCLUDE_ASM("main/memcard", UpdateSaveProgress__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Feeds the save data to the card until it is all written, then finishes the write and moves to SaveClosing
@@ -1982,7 +1983,7 @@ void cMCOverlayManager::UpdateSaveProgress()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateSave);
+INCLUDE_ASM("main/memcard", UpdateSave__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Runs the save screen (state Save, 7): reacts to card status changes and starts a save, overwrite or delete.
@@ -2083,13 +2084,13 @@ void cMCOverlayManager::UpdateSave()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_setSelectedDevice);
+INCLUDE_ASM("main/memcard", setSelectedDevice__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Makes the highlighted memory card device the selected one and checks it.
  *
  * When the device index (+0x428) differs from the last selected one (+0x444), stores it there and clears the
- * card status words (+0x43C, +0x440); then calls cMCOverlayManager_checkDevice for it.
+ * card status words (+0x43C, +0x440); then calls cMCOverlayManager::checkDevice for it.
  */
 void cMCOverlayManager::setSelectedDevice()
 {
@@ -2104,7 +2105,7 @@ void cMCOverlayManager::setSelectedDevice()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_selectDevice__FPvi);
+INCLUDE_ASM("main/memcard", selectDevice__17cMCOverlayManageri);
 #ifdef SKIP_ASM
 /**
  * Sets mSelectedDevice to @p val.
@@ -2118,7 +2119,7 @@ void cMCOverlayManager::selectDevice(int val)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_checkDevice);
+INCLUDE_ASM("main/memcard", checkDevice__17cMCOverlayManageri);
 #ifdef SKIP_ASM
 /**
  * Starts a status check of one memory-card device: records it in mCurrCheckDevice and asks the card to check
@@ -2135,13 +2136,13 @@ void cMCOverlayManager::checkDevice(int iSlot)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_ReturnToDevSelectScreen);
+INCLUDE_ASM("main/memcard", ReturnToDevSelectScreen__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns the memory-card screens to device selection, dropping any pending save, delete or format.
  *
  * Resets mLastCheckDevice to -1 and mCurrCheckDevice to 0, clears mSave, mDelete and mFormatPressedBuffered,
- * passes code 0 to the virtual state handler (vtable slot 1), then calls cMCOverlayManager_SetAction(self, 1).
+ * passes code 0 to the virtual state handler (vtable slot 1), then calls cMCOverlayManager::SetAction(self, 1).
  */
 void cMCOverlayManager::ReturnToDevSelectScreen()
 {
@@ -2156,7 +2157,7 @@ void cMCOverlayManager::ReturnToDevSelectScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateSaveClosing);
+INCLUDE_ASM("main/memcard", UpdateSaveClosing__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits for the save file to close: on success calls callbackSaveSuccess and moves to SaveDone (19).
@@ -2180,7 +2181,7 @@ void cMCOverlayManager::UpdateSaveClosing()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateLoadFailed);
+INCLUDE_ASM("main/memcard", UpdateLoadFailed__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the "load failed" message: once the card is idle, cancel goes to CheckCards (3), retry to
@@ -2200,12 +2201,12 @@ void cMCOverlayManager::UpdateLoadFailed()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateLoadFileNotFound);
+INCLUDE_ASM("main/memcard", UpdateLoadFileNotFound__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the load-file-not-found card state: cancels the card operation and notifies the front end.
  *
- * Calls cMCOverlayManager_CancelCardOp(self, 1), then the callbackFileNotFound handler.
+ * Calls cMCOverlayManager::CancelCardOp(self, 1), then the callbackFileNotFound handler.
  */
 void cMCOverlayManager::UpdateLoadFileNotFound()
 {
@@ -2215,7 +2216,7 @@ void cMCOverlayManager::UpdateLoadFileNotFound()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateSaveCorrupt);
+INCLUDE_ASM("main/memcard", UpdateSaveCorrupt__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles a corrupt save file found while saving: offers cancel, retry, delete of the file, or overwrite.
@@ -2253,7 +2254,7 @@ void cMCOverlayManager::UpdateSaveCorrupt()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateLoadCorrupt);
+INCLUDE_ASM("main/memcard", UpdateLoadCorrupt__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles a corrupt save file found while loading: cancel aborts with the fail message, retry retries.
@@ -2276,7 +2277,7 @@ void cMCOverlayManager::UpdateLoadCorrupt()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateLoadDoneWait);
+INCLUDE_ASM("main/memcard", UpdateLoadDoneWait__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits out the display delay after a load, then reports the result to the front end.
@@ -2305,7 +2306,7 @@ void cMCOverlayManager::UpdateLoadDoneWait()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateLoadDone);
+INCLUDE_ASM("main/memcard", UpdateLoadDone__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Finishes a completed load by passing code 1 to the manager's virtual state handler (vtable slot 1).
@@ -2317,7 +2318,7 @@ void cMCOverlayManager::UpdateLoadDone()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateLoadConfirm);
+INCLUDE_ASM("main/memcard", UpdateLoadConfirm__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the load confirmation: load starts the read (LoadStart, 31) and cancel returns to Load (29).
@@ -2343,7 +2344,7 @@ void cMCOverlayManager::UpdateLoadConfirm()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateLoadStart);
+INCLUDE_ASM("main/memcard", UpdateLoadStart__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Starts the load: moves to LoadProgress (32), or to LoadFailed (36) with callbackReadFailed on a card error.
@@ -2361,9 +2362,9 @@ void cMCOverlayManager::UpdateLoadStart()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateLoadProgress);
+INCLUDE_ASM("main/memcard", UpdateLoadProgress__17cMCOverlayManager);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_ReadFailed(cMCOverlayManager* self);
+extern "C" void ReadFailed__17cMCOverlayManager(cMCOverlayManager* self);
 
 /**
  * Tracks a save-file read and passes the data to the front end until the whole file is loaded.
@@ -2371,7 +2372,7 @@ extern "C" void cMCOverlayManager_ReadFailed(cMCOverlayManager* self);
  * mProgress is the card's byte count (card slot 18) over mSize. When the card's read completes, the front end
  * gets
  * callbackReadUpdate with the remaining size, then callbackReadEnd; a 0 from either fails the load through
- * cMCOverlayManager_ReadFailed(), otherwise the manager moves to LoadClosing (33). A card error goes to LoadFailed (36).
+ * cMCOverlayManager::ReadFailed(), otherwise the manager moves to LoadClosing (33). A card error goes to LoadFailed (36).
  */
 void cMCOverlayManager::UpdateLoadProgress()
 {
@@ -2406,7 +2407,7 @@ void cMCOverlayManager::UpdateLoadProgress()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateLoad);
+INCLUDE_ASM("main/memcard", UpdateLoad__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Runs the load screen (state Load, 29): reacts to card status changes and starts a load or a delete.
@@ -2502,7 +2503,7 @@ void cMCOverlayManager::UpdateLoad()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateLoadClosing);
+INCLUDE_ASM("main/memcard", UpdateLoadClosing__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits for the loaded file to close, then moves to LoadDoneWait (34), or to LoadFailed (36) on a card error.
@@ -2524,7 +2525,7 @@ void cMCOverlayManager::UpdateLoadClosing()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateDeleteConfirm);
+INCLUDE_ASM("main/memcard", UpdateDeleteConfirm__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the delete confirmation: delete moves to DeleteProgress (25) and cancel aborts with the fail
@@ -2555,7 +2556,7 @@ void cMCOverlayManager::UpdateDeleteConfirm()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateDeleteProgress);
+INCLUDE_ASM("main/memcard", UpdateDeleteProgress__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits for a file delete to finish, then moves to DeleteDoneWait (26), or DeleteFailed (28) on a card error.
@@ -2575,7 +2576,7 @@ void cMCOverlayManager::UpdateDeleteProgress()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateDeleteFailed);
+INCLUDE_ASM("main/memcard", UpdateDeleteFailed__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the "delete failed" message: once the card is idle, cancel aborts the operation.
@@ -2592,7 +2593,7 @@ void cMCOverlayManager::UpdateDeleteFailed()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateDeleteDoneWait);
+INCLUDE_ASM("main/memcard", UpdateDeleteDoneWait__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits out the display delay after a delete, then moves to DeleteDone (27), or DeleteFailed (28) on a card
@@ -2626,7 +2627,7 @@ void cMCOverlayManager::UpdateDeleteDoneWait()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateDeleteDone);
+INCLUDE_ASM("main/memcard", UpdateDeleteDone__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Finishes a delete: once the card is idle and callbackDeleteDone accepts, rereads the card (ReadingCard, 6).
@@ -2643,7 +2644,7 @@ void cMCOverlayManager::UpdateDeleteDone()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateOverwriteConfirm);
+INCLUDE_ASM("main/memcard", UpdateOverwriteConfirm__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the overwrite confirmation: overwrite goes to PreSaveFile (13) and cancel to Done (1).
@@ -2673,7 +2674,7 @@ void cMCOverlayManager::UpdateOverwriteConfirm()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitFormatConfirm);
+INCLUDE_ASM("main/memcard", UpdateInitFormatConfirm__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the format prompt for an unformatted card: format starts it (InitFormatProgress, 40).
@@ -2704,7 +2705,7 @@ void cMCOverlayManager::UpdateInitFormatConfirm()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitFormatProgress);
+INCLUDE_ASM("main/memcard", UpdateInitFormatProgress__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Waits for the card format to finish, then moves to InitFormatFailed (41) or InitFormatDone (42).
@@ -2725,13 +2726,13 @@ void cMCOverlayManager::UpdateInitFormatProgress()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitFormatFailed);
+INCLUDE_ASM("main/memcard", UpdateInitFormatFailed__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles a failed format during the initial card check: once cancel is pressed, rechecks the selected card.
  *
  * When callbackIsCancelPressed() returns nonzero: passes code 1 to the virtual state handler (vtable slot 1),
- * calls cMCOverlayManager_checkDevice() on mSelectedDevice and sets mCheckCard. Otherwise it keeps waiting.
+ * calls cMCOverlayManager::checkDevice() on mSelectedDevice and sets mCheckCard. Otherwise it keeps waiting.
  */
 void cMCOverlayManager::UpdateInitFormatFailed()
 {
@@ -2744,7 +2745,7 @@ void cMCOverlayManager::UpdateInitFormatFailed()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitFormatDone);
+INCLUDE_ASM("main/memcard", UpdateInitFormatDone__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Finishes a format during the initial card check by passing code 6 to the virtual state handler (vtable slot
@@ -2757,7 +2758,7 @@ void cMCOverlayManager::UpdateInitFormatDone()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitDeleteConfirm);
+INCLUDE_ASM("main/memcard", UpdateInitDeleteConfirm__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the prompt to delete the card's files: delete starts it (InitDeleteProgress, 44), cancel rereads
@@ -2788,7 +2789,7 @@ void cMCOverlayManager::UpdateInitDeleteConfirm()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitDeleteProgress);
+INCLUDE_ASM("main/memcard", UpdateInitDeleteProgress__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Deletes the card's files one per frame, then moves to InitDeleteDone (46), or InitDeleteFailed (45) on an
@@ -2823,7 +2824,7 @@ void cMCOverlayManager::UpdateInitDeleteProgress()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitDeleteFailed);
+INCLUDE_ASM("main/memcard", UpdateInitDeleteFailed__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles a failed delete during the initial check by passing code 1 to the virtual state handler (vtable slot
@@ -2836,7 +2837,7 @@ void cMCOverlayManager::UpdateInitDeleteFailed()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateInitDeleteDone);
+INCLUDE_ASM("main/memcard", UpdateInitDeleteDone__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Finishes a delete during the initial check by passing code 6 to the virtual state handler (vtable slot 1).
@@ -2848,7 +2849,7 @@ void cMCOverlayManager::UpdateInitDeleteDone()
 #endif
 
 //99.29%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateCardUnusable__FPv);
+INCLUDE_ASM("main/memcard", UpdateCardUnusable__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles an unusable memory card by returning to the device-select screen.
@@ -2860,7 +2861,7 @@ void cMCOverlayManager::UpdateCardUnusable()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateCardDamaged);
+INCLUDE_ASM("main/memcard", UpdateCardDamaged__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Handles the "damaged card" message: once the card is idle, retry retries and cancel aborts with the fail
@@ -2880,7 +2881,7 @@ void cMCOverlayManager::UpdateCardDamaged()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_WriteFile1);
+INCLUDE_ASM("main/memcard", WriteFile1__17cMCOverlayManagerPCcii);
 #ifdef SKIP_ASM
 /**
  * Starts writing a file to the card: sets cMCOverlayManager::mSaveInProgress, calls mpMemCard's slot 36 (the first of
@@ -2922,7 +2923,7 @@ void cMCOverlayManager::WriteFile(unsigned short* filename, int data, int size)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_WriteFile2);
+INCLUDE_ASM("main/memcard", WriteFile2__17cMCOverlayManageriii);
 #ifdef SKIP_ASM
 /**
  * Starts writing a file to the card: sets cMCOverlayManager::mSaveInProgress, calls mpMemCard's slot 38 (the third
@@ -2942,7 +2943,7 @@ void cMCOverlayManager::WriteFile2(int file, int data, int size)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_cleanUp);
+INCLUDE_ASM("main/memcard", cleanUp__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Tells the memory card object (+0x434) to clean up, through its virtual slot 12.
@@ -2955,7 +2956,7 @@ void cMCOverlayManager::cleanUp()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_GetMaxFiles);
+INCLUDE_ASM("main/memcard", GetMaxFiles__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns the number of file slots: mMaxFiles, capped at the card's own limit (mpMemCard slot 68, GetMaxFiles by On
@@ -2995,9 +2996,9 @@ void cMCOverlayManager::WriteData(int data, int size)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_WriteFailed);
+INCLUDE_ASM("main/memcard", WriteFailed__17cMCOverlayManagerb);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_SetAction_v(void* self, int v) __asm__("cMCOverlayManager_SetAction");
+extern "C" void cMCOverlayManager_SetAction_v(void* self, int v) __asm__("SetAction__17cMCOverlayManager23tMCOverlayManagerAction");
 
 
 
@@ -3044,11 +3045,11 @@ void cMCOverlayManager::ReadData(int data, int n)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_ReadFailed);
+INCLUDE_ASM("main/memcard", ReadFailed__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Fails the current read: tells the card (mpMemCard slot 33, SetReadFailed by On Tour's cMemCard order), sets state 36
- * through vtable slot 1 (cMCOverlayManager_SetState) and calls callbackReadFailed.
+ * through vtable slot 1 (cMCOverlayManager::SetState) and calls callbackReadFailed.
  */
 void cMCOverlayManager::ReadFailed()
 {
@@ -3060,7 +3061,7 @@ void cMCOverlayManager::ReadFailed()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_SettingsWriteStart);
+INCLUDE_ASM("main/memcard", SettingsWriteStart__17cMCOverlayManager);
 #ifdef SKIP_ASM
 extern "C" int generateSaveGame__16cBESaveInterface(void* iface);
 // PORT: callers pass more args than the unit's declarations of these take.
@@ -3088,13 +3089,13 @@ void cMCOverlayManager::SettingsWriteStart()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_ManagerStart);
+INCLUDE_ASM("main/memcard", ManagerStart__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Starts the manager's card check.
  *
  * Sets mCheckAllowed, clears mSaved, mCurrCheckDevice and mFileCursor, sets mLastCheckDevice, mSaveProfileID and
- * mLastMountedDevice to -1, selects device 0 (cMCOverlayManager_selectDevice, cMCOverlayManager_setSelectedDevice), sets mCheckCard,
+ * mLastMountedDevice to -1, selects device 0 (cMCOverlayManager::selectDevice, cMCOverlayManager::setSelectedDevice), sets mCheckCard,
  * puts mState to 2 (On Tour's kMCOverlay_CheckCardsWait) and updates the card (mpMemCard slot 3).
  */
 void cMCOverlayManager::ManagerStart()
@@ -3118,7 +3119,7 @@ void cMCOverlayManager::ManagerStart()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_OnHighlightNextDevice);
+INCLUDE_ASM("main/memcard", OnHighlightNextDevice__17cMCOverlayManager);
 #ifdef SKIP_ASM
 static inline int nextChapter_241400(cMCOverlayManager* manager, int i)
 {
@@ -3136,8 +3137,8 @@ static inline int nextChapter_241400(cMCOverlayManager* manager, int i)
  *
  * Does nothing when no device count is known (+0x424 == kMaxDevicesUnknown). Steps from the current device (+0x428) to
  * the next one the memory card object (+0x434) reports present, stopping at the last device unless wrapping is allowed
- * (+0x100); falls back to the current device or device 0. A new device is selected with cMCOverlayManager_selectDevice
- * and cMCOverlayManager_setSelectedDevice; +0xE0 is cleared. (The C's helper type names,
+ * (+0x100); falls back to the current device or device 0. A new device is selected with cMCOverlayManager::selectDevice
+ * and cMCOverlayManager::setSelectedDevice; +0xE0 is cleared. (The C's helper type names,
  * cMovieDecoder_241400/hasChapter, are leftovers: this is the memory card device list.)
  */
 void cMCOverlayManager::OnHighlightNextDevice()
@@ -3171,7 +3172,7 @@ void cMCOverlayManager::OnHighlightNextDevice()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_OnHighlightPrevDevice);
+INCLUDE_ASM("main/memcard", OnHighlightPrevDevice__17cMCOverlayManager);
 #ifdef SKIP_ASM
 static inline int prevChapter_241540(cMCOverlayManager* manager, int i)
 {
@@ -3190,7 +3191,7 @@ static inline int prevChapter_241540(cMCOverlayManager* manager, int i)
  * Does nothing while mMaxDevices is kMaxDevicesUnknown. Steps mSelectedDevice down, wrapping to mMaxDevices - 1 when
  * mWrapItems is set, until the card object's virtual slot 52 accepts the device or the search gives up. Without
  * wrapping, an unavailable device 0 keeps the current device (or 0 if that one is unavailable too). A new selection
- * goes through cMCOverlayManager_selectDevice() and cMCOverlayManager_setSelectedDevice(), which resets the device
+ * goes through cMCOverlayManager::selectDevice() and cMCOverlayManager::setSelectedDevice(), which resets the device
  * state monitor. Always clears mGetDir.
  */
 void cMCOverlayManager::OnHighlightPrevDevice()
@@ -3224,10 +3225,10 @@ void cMCOverlayManager::OnHighlightPrevDevice()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_OnHighlightPrevFile);
+INCLUDE_ASM("main/memcard", OnHighlightPrevFile__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
- * Moves the file cursor (mFileCursor) back one slot; at slot 0 it wraps to the last slot (cMCOverlayManager_GetMaxFiles - 1) when
+ * Moves the file cursor (mFileCursor) back one slot; at slot 0 it wraps to the last slot (cMCOverlayManager::GetMaxFiles - 1) when
  * mWrapItems is set.
  */
 void cMCOverlayManager::OnHighlightPrevFile()
@@ -3241,10 +3242,10 @@ void cMCOverlayManager::OnHighlightPrevFile()
 }
 #endif
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_OnHighlightNextFile);
+INCLUDE_ASM("main/memcard", OnHighlightNextFile__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
- * Moves the file cursor (mFileCursor) forward one slot; at the last slot (cMCOverlayManager_GetMaxFiles - 1) it wraps to 0 when
+ * Moves the file cursor (mFileCursor) forward one slot; at the last slot (cMCOverlayManager::GetMaxFiles - 1) it wraps to 0 when
  * mWrapItems is set.
  */
 void cMCOverlayManager::OnHighlightNextFile()
@@ -3260,7 +3261,7 @@ void cMCOverlayManager::OnHighlightNextFile()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_GetDeviceDisplayString);
+INCLUDE_ASM("main/memcard", GetDeviceDisplayString__17cMCOverlayManageriPc);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void cMCOverlayManager_getDeviceNumberString(cMCOverlayManager* self, void* dst, int n);
@@ -3317,7 +3318,7 @@ void cMCOverlayManager::GetDeviceDisplayString(int idx, char* dst)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_GetDeviceFreeString);
+INCLUDE_ASM("main/memcard", GetDeviceFreeString__17cMCOverlayManageriPv);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -3342,7 +3343,7 @@ void cMCOverlayManager::GetDeviceFreeString(int i, void* out)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_GetFreeSpace);
+INCLUDE_ASM("main/memcard", GetFreeSpace__17cMCOverlayManageri);
 #ifdef SKIP_ASM
 /**
  * Returns mDevices[@p device].iFreeSpace.
@@ -3357,7 +3358,7 @@ int cMCOverlayManager::GetFreeSpace(int device)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_GetDeviceTotalString);
+INCLUDE_ASM("main/memcard", GetDeviceTotalString__17cMCOverlayManageriPUs);
 #ifdef SKIP_ASM
 /**
  * Writes a device's total space as "<total> Total" into a 16-bit string, when the device is usable.
@@ -3385,7 +3386,7 @@ struct sPad16 { char x; int pad[3]; };
 extern sPad16 str_BASLUS_20772;
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_getProductCode);
+INCLUDE_ASM("main/memcard", getProductCode__17cMCOverlayManagerPci);
 #ifdef SKIP_ASM
 /**
  * Writes the game's product code "BASLUS-20772" (str_BASLUS_20772), widened to 16 bits (strcpy3), into @p buffer.
@@ -3400,7 +3401,7 @@ void cMCOverlayManager::getProductCode(char* buffer, int size)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_getMaxDevicesSupported);
+INCLUDE_ASM("main/memcard", getMaxDevicesSupported__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Returns how many memory-card devices the manager uses, asking the card once and caching the answer.
@@ -3471,7 +3472,7 @@ extern "C" sMovieFlags_1B20 cMCOverlayManager_getDeviceState_s(void* vself)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("main/memcard", cMCOverlayManager_updateDeviceStateMonitor);
+INCLUDE_ASM("main/memcard", updateDeviceStateMonitor__17cMCOverlayManager);
 #ifdef SKIP_ASM
 extern "C" int cMCOverlayManager_getDeviceState(void* self);
 
@@ -3510,7 +3511,7 @@ int cMCOverlayManager::updateDeviceStateMonitor()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_getFileName);
+INCLUDE_ASM("main/memcard", getFileName__17cMCOverlayManageriPvi);
 #ifdef SKIP_ASM
 extern char str_REP[];
 
@@ -3570,7 +3571,7 @@ void cMCOverlayManager::getDeviceNumberString(void* dst, int n)
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_GetMessage);
+INCLUDE_ASM("main/memcard", GetMessage__17cMCOverlayManagerPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -3631,10 +3632,10 @@ void cMCOverlayManager::GetMessage(void* out)
 }
 #endif
 
-extern "C" void cMCOverlayManager_GatherDeviceInfo1(void*, int);
+extern "C" void GatherDeviceInfo1__17cMCOverlayManageri(void*, int);
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_GatherDeviceInfo__FPv);
+INCLUDE_ASM("main/memcard", GatherDeviceInfo__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Refreshes the info record of the device being checked (mCurrCheckDevice) through GatherDeviceInfo1().
@@ -3646,7 +3647,7 @@ void cMCOverlayManager::GatherDeviceInfo()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_InitiateFileCheck);
+INCLUDE_ASM("main/memcard", InitiateFileCheck__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Starts looking for the game's files on the card: calls callbackSysRecheckFile and moves to a file-check
@@ -3668,7 +3669,7 @@ void cMCOverlayManager::InitiateFileCheck()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_RecheckCard);
+INCLUDE_ASM("main/memcard", RecheckCard__17cMCOverlayManager);
 #ifdef SKIP_ASM
 /**
  * Starts a fresh card check: clears mCheckCard and moves to CheckCardsWait (2), or CheckCards (3) if the card
@@ -3688,7 +3689,7 @@ void cMCOverlayManager::RecheckCard()
 #endif
 
 //100%
-INCLUDE_ASM("main/memcard", cMCOverlayManager_GatherDeviceInfo1);
+INCLUDE_ASM("main/memcard", GatherDeviceInfo1__17cMCOverlayManageri);
 #ifdef SKIP_ASM
 /**
  * Refreshes the record for one memory-card device from the card.
@@ -3737,10 +3738,10 @@ void cMCOverlayManager::GatherDeviceInfo1(int i)
 INCLUDE_ASM("main/memcard", cMCOverlayManager_cMCOverlayManager);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void cMCOverlayManager_CallbackMemcard(void*) __asm__("cMCOverlayManager_CallbackMemcard__FPv");
-void cMCOverlayManager_CallbackFalse(void*) __asm__("cMCOverlayManager_CallbackFalse__FPv");
-void cMCOverlayManager_CallbackTrue(void*) __asm__("cMCOverlayManager_CallbackTrue__FPv");
-void cMCOverlayManager_Callbackpdate(void*) __asm__("cMCOverlayManager_Callbackpdate__FPv");
+void cMCOverlayManager_CallbackMemcard(void*) __asm__("CallbackMemcard__17cMCOverlayManager");
+void cMCOverlayManager_CallbackFalse(void*) __asm__("CallbackFalse__17cMCOverlayManager");
+void cMCOverlayManager_CallbackTrue(void*) __asm__("CallbackTrue__17cMCOverlayManager");
+void cMCOverlayManager_Callbackpdate(void*) __asm__("Callbackpdate__17cMCOverlayManager");
 
 #if RETAIL_VTABLES
 /**
@@ -3857,11 +3858,11 @@ extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
 // The default callback stubs (main/all_in_one_main) under the types of the slots they fill: a void slot's, a bool
 // slot's
 // and an int-argument slot's.
-void cMCOverlayManager_noAction() __asm__("cMCOverlayManager_CallbackMemcard__FPv");
-int cMCOverlayManager_returnFalse() __asm__("cMCOverlayManager_CallbackFalse__FPv");
-int cMCOverlayManager_returnTrue() __asm__("cMCOverlayManager_CallbackTrue__FPv");
-int cMCOverlayManager_returnFalseFor(int) __asm__("cMCOverlayManager_CallbackFalse__FPv");
-int cMCOverlayManager_noProgress(int) __asm__("cMCOverlayManager_Callbackpdate__FPv");
+void cMCOverlayManager_noAction() __asm__("CallbackMemcard__17cMCOverlayManager");
+int cMCOverlayManager_returnFalse() __asm__("CallbackFalse__17cMCOverlayManager");
+int cMCOverlayManager_returnTrue() __asm__("CallbackTrue__17cMCOverlayManager");
+int cMCOverlayManager_returnFalseFor(int) __asm__("CallbackFalse__17cMCOverlayManager");
+int cMCOverlayManager_noProgress(int) __asm__("Callbackpdate__17cMCOverlayManager");
 
 /**
  * Constructs the memory-card overlay manager: resets every state field and installs the default callbacks.

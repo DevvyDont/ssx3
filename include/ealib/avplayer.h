@@ -8,7 +8,7 @@
 // RCMP_AV_PLAYER::IsTimeForDecode). The library's strings say AV ("AV_VideoStreamBuffer"; RCMP_AV_MS_TIMER, RCMP_AV_SUBTITLE_ARRAY),
 // hence the name.
 //
-// Size 0x78 [R]: cMoviePlayer_init allocates 0x78 bytes for it from RCMP_rcmp_sys. A FLAT layout; only members with a
+// Size 0x78 [R]: cMoviePlayer::init allocates 0x78 bytes for it from RCMP_rcmp_sys. A FLAT layout; only members with a
 // clear retail use are named. Evidence tags: [R] the constructor RCMP_AV_PLAYER::Init / destructor RCMP_AV_PLAYER__AV_PLAYER; [U] how
 // retail code uses the field.
 
@@ -93,7 +93,8 @@ struct RCMP_AV_PLAYER {
     unsigned int mCurrentFrameNumber; // 0x44 [O] (mCurFrame, unsigned int); [R] ctor 0; [U] RCMP_AV_PLAYER::GetFrame =
                                     //      RCMP::DECODER::GetCurrentFrameNumber()
     float mGoalFrame;               // 0x48 [U] RCMP_AV_PLAYER::IsTimeForDecode = the frame due now; RCMP_AV_PLAYER::GetFrame stores its goal;
-                                    //      cMoviePlayer_syncPlay / asyncUpdate pass it back to RCMP_AV_PLAYER::GetFrame
+                                    //      cMoviePlayer::syncPlay / asyncUpdate pass it back to
+                                    //      RCMP_AV_PLAYER::GetFrame
     unsigned int mStartTimeMs;      // 0x4C [U] RCMP_AV_PLAYER::GetFirstFrame: the timer's start time in ms; RCMP_AV_PLAYER::SyncedAudioTime moves it
                                     //      to follow the audio. [O] On Tour's PspAvPlayer has this (mRefMS) and the
                                     //      next three members, in another order
@@ -106,8 +107,8 @@ struct RCMP_AV_PLAYER {
     RCMP_STREAMER mStreamer;        // 0x60 [R] ctors 0; [U] RCMP_AV_PLAYER::GetFirstFrame = this, handed to the CODEC_IDATA, which
                                     //      passes it back to the get / release functions
     RCMP_DECODER* mpDecoder;        // 0x64 [R] ctor 0; [U] RCMP_AV_PLAYER::GetFirstFrame = RCMP::DECODER::DECODER(0x1C bytes); dtor
-                                    //      deletes it (slot 1); cMoviePlayer_startPlay hands it to SSX_VD_create,
-                                    //      cMoviePlayer_purge to RCMP::DECODER::ReleaseFrame
+                                    //      deletes it (slot 1); cMoviePlayer::startPlay hands it to SSX_VD_create,
+                                    //      cMoviePlayer::purge to RCMP::DECODER::ReleaseFrame
     char pad68[0x70 - 0x68];
     RCMP_AV_SUBTITLE_ARRAY* mSubtitles; // 0x70 [R] ctor 0; [U] RCMP_AV_PLAYER::GetSubtitle searches it
                                     //      (RCMP_AV_SUBTITLE_ARRAY::FindSubtitle)

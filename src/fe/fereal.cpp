@@ -398,7 +398,7 @@ static inline sFeGs* feDrawState(cPS2GraphicsMan* graphicsMan) { return (sFeGs*)
  *
  * Returns false when the graphics manager's slot 17 (IsRenderReady) says no. Counts +0xB5ADC down. If
  * cFadeScreen::drawFade (the base fade) returns non-zero, or a movie player exists (+0xB5AD4; drawn with
- * cMoviePlayer_asyncRender), it flips the frame (slot 20) and returns true. While cRealFE::mMovieList is non-zero it
+ * cMoviePlayer::asyncRender), it flips the frame (slot 20) and returns true. While cRealFE::mMovieList is non-zero it
  * draws a full-screen black quad in an orthographic viewport (slot 26) as a 4-vertex tri strip (slot 71). Otherwise it
  * sets the perspective from the camera (+0x10, +0x14, +0x18 to slot 25) and the view matrix (+0x50 to slot 34), draws
  * the scene with a fixed draw state (cUIEngine_render3D on the UI engine at +0xC, cFERiderManager::render on the rider
@@ -531,7 +531,7 @@ extern unsigned int cBEOptionInterface_mOption[];
  * cFadeScreen::update(). If there is no movie player (+0xB5AD4) and cRealFE::mMovieList has a bit set, it creates one
  * ("MoviePlayer", 68 bytes) and starts the movie of the lowest set bit (1, 2 or 4; for 4 the file depends on the BE
  * option bits and cSSXAudio_PlayIntroMovieWithDJ), clearing that bit and recording it in cRealFE::currentMovie; bit 4
- * also makes the movie skippable (+0xB5AD8). While a movie plays it runs cMoviePlayer_asyncUpdate() and, when
+ * also makes the movie skippable (+0xB5AD8). While a movie plays it runs cMoviePlayer::asyncUpdate() and, when
  * skippable, ends it on a press of input 0x70 or 122 on either pad; when it ends the player is destroyed, +0xB5ADC is
  * set to 1 and, if no movie is left, cMusicSys_ResumeSong is called on the audio object (+0x118). Without a movie it
  * updates the UI engine (+0xC, cUIEngine_update; or sets +0x8 when SSXApp +0x4 is set), the camera at +0x10 (its

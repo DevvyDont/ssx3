@@ -98,9 +98,9 @@ INCLUDE_ASM("scripter/videngine", cVidEngine_ReadyVideo);
  * Creates the video player and prepares a video for playback, unless a player already exists.
  *
  * Allocates and constructs the 0x44-byte "VidEnginePlayer" (mpPlayer), fills a parameter block from the defaults
- * (tMoviePlayOptions_SetDefaults), sets @p pVideoFileName, bSoundOn = 1, iMemType = 0x100 and iDrawLayer = 9 in it
- * and hands it to cMoviePlayer_init. Its failure branch (destroy the player, return false) is dead:
- * cMoviePlayer_init always returns 1.
+ * (tMoviePlayOptions::SetDefaults), sets @p pVideoFileName, bSoundOn = 1, iMemType = 0x100 and iDrawLayer = 9 in it
+ * and hands it to cMoviePlayer::init. Its failure branch (destroy the player, return false) is dead:
+ * cMoviePlayer::init always returns 1.
  *
  * @param pVideoFileName  the video to play (On Tour pVideoFileName)
  * @return true when the player was created, false when one already existed
@@ -140,7 +140,7 @@ struct sVidOwner { char pad0[0x64]; sVidObj* obj; };
  * Starts the readied video: pauses the game for it, saves part of the render state and pauses the sound effects.
  *
  * Returns false without a movie player (+0x0, On Tour mpPlayer) and true when already playing (+0x4, mIsPlaying).
- * Otherwise starts the player with cMoviePlayer_asyncPlay (On Tour cMoviePlayer::asyncPlay), marks it playing and
+ * Otherwise starts the player with cMoviePlayer::asyncPlay (On Tour cMoviePlayer::asyncPlay), marks it playing and
  * pushes pause state 10: cPauseState_Stack[++cPauseState_StackIdx] = 10 and cPauseState_Flags =
  * cPauseState_FlagsTable[10]. On Tour asserts the pause stack has room; retail does not. It then records in +0x14
  * whether the state (+0x10) of the game's +0x64 object (the cCutSceneTransitionMan) is neither kRegularMode nor
@@ -187,7 +187,7 @@ INCLUDE_ASM("scripter/videngine", cVidEngine_UpdateVideo);
  * Advances the playing video by one step unless it is paused.
  *
  * With a movie player (+0x0) that is playing (+0x4) and no pause count (+0xC, On Tour mNumPause) it calls
- * cMoviePlayer_asyncUpdate (On Tour cMoviePlayer::asyncUpdate) and sets the frame-updated flag (+0x8, On Tour
+ * cMoviePlayer::asyncUpdate (On Tour cMoviePlayer::asyncUpdate) and sets the frame-updated flag (+0x8, On Tour
  * mFrameUpdated). cSSXScriptEngine_Update calls it every frame on the engine's video engine (+0x500).
  */
 void cVidEngine::UpdateVideo()
@@ -207,8 +207,8 @@ INCLUDE_ASM("scripter/videngine", cVidEngine_RenderVideo);
  * Renders the video for this frame, holding the movie paused on frames the engine did not update.
  *
  * Only with a movie player (mpPlayer) that is playing (mIsPlaying): when mFrameUpdated is set the player is resumed if
- * paused (cMoviePlayer_asyncResume), otherwise it is paused if running (cMoviePlayer_asyncPause); then
- * cMoviePlayer_asyncRender(mpPlayer, !mFrameUpdated) and mFrameUpdated is cleared.
+ * paused (cMoviePlayer::asyncResume), otherwise it is paused if running (cMoviePlayer::asyncPause); then
+ * cMoviePlayer::asyncRender(mpPlayer, !mFrameUpdated) and mFrameUpdated is cleared.
  */
 void cVidEngine::RenderVideo()
 {

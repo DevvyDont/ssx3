@@ -620,7 +620,7 @@ void* cSSXApp::getMCManager()
 INCLUDE_ASM("main/ssxapp", hasMCManager__7cSSXApp);
 #ifdef SKIP_ASM
 /**
- * Asks whether the memory card overlay manager exists: calls cMCOverlayManager_hasManager, which tests cMCOverlayManager_instance.
+ * Asks whether the memory card overlay manager exists: calls cMCOverlayManager::hasManager, which tests cMCOverlayManager_instance.
  *
  * The source declares it void, but the callee's result stays in the return register.
  */

@@ -32,7 +32,7 @@ extern "C" void Init__14RCMP_AV_PLAYERPciiT1iiii(RCMP_AV_PLAYER* self, char* vid
  * Constructs a movie player that plays video only, with the source type given.
  *
  * Clears +0x60 and calls RCMP_AV_PLAYER::Init with the missing sizes as 0. Passes no audio source, so the player uses one
- * interleaved stream. Its caller cMoviePlayer_init uses it when the movie has no separate audio file.
+ * interleaved stream. Its caller cMoviePlayer::init uses it when the movie has no separate audio file.
  *
  * The player object is 0x78 bytes: +0x0 audio object, +0x4/+0x8 video/audio stream buffers, +0xC/+0x10 video/audio
  * sources, +0x14 separate-audio flag, +0x18 source type, +0x1C no-audio flag, +0x30/+0x34 video/audio STREAMs,
@@ -60,7 +60,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", AV_PLAYER1__14RCMP_AV_PLAYERPciT1iii);
  * Constructs a movie player with separate video and audio sources.
  *
  * Clears +0x60 and calls RCMP_AV_PLAYER::Init with the missing sizes as 0. The data sizes (used only for in-memory sources)
- * are passed as 0. Its caller cMoviePlayer_init uses it when the movie has a separate audio file.
+ * are passed as 0. Its caller cMoviePlayer::init uses it when the movie has a separate audio file.
  *
  * The player object is 0x78 bytes: +0x0 audio object, +0x4/+0x8 video/audio stream buffers, +0xC/+0x10 video/audio
  * sources, +0x14 separate-audio flag, +0x18 source type, +0x1C no-audio flag, +0x30/+0x34 video/audio STREAMs,
@@ -389,7 +389,7 @@ static inline bool wsCanAlloc_AE450(RCMP_RCMP_SYSTEM* a)
  * and the offset (+0x40), clears +0x50 and +0x58, starts the audio (RCMP_AV_AUDIO::StartSound) and sets normal speed (RCMP_AV_PLAYER::SetSpeed
  * with 0x1000).
  *
- * The game calls it as RCMP_AV_PLAYER::GetFirstFrame(player, 1, 33) in cMoviePlayer_startPlay.
+ * The game calls it as RCMP_AV_PLAYER::GetFirstFrame(player, 1, 33) in cMoviePlayer::startPlay.
  *
  * @param framesToBuffer  number of frames the decoder keeps (the CODEC_IDATA frame count)
  * @param timeOffsetMs  milliseconds added to the playback time when choosing the frame (+0x40)
@@ -582,7 +582,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", Pause__14RCMP_AV_PLAYER);
 /**
  * Pauses the movie player (speed 0).
  *
- * Calls RCMP_AV_PLAYER::SetSpeed(self, 0). The game's movie code calls it from cMoviePlayer_startPlay and cMoviePlayer_asyncPause.
+ * Calls RCMP_AV_PLAYER::SetSpeed(self, 0). The game's movie code calls it from cMoviePlayer::startPlay and cMoviePlayer::asyncPause.
  *
  * @return RCMP_AV_PLAYER::SetSpeed's result (0)
  */
@@ -598,7 +598,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", UnPause__14RCMP_AV_PLAYER);
 /**
  * Resumes the movie player at normal speed (0x1000).
  *
- * Calls RCMP_AV_PLAYER::SetSpeed(self, 0x1000). The game's movie code calls it from cMoviePlayer_startPlay and cMoviePlayer_asyncResume.
+ * Calls RCMP_AV_PLAYER::SetSpeed(self, 0x1000). The game's movie code calls it from cMoviePlayer::startPlay and cMoviePlayer::asyncResume.
  *
  * @return RCMP_AV_PLAYER::SetSpeed's result (0)
  */
@@ -1867,7 +1867,7 @@ void* RCMP_RCMP_SYSTEM_RCMP_SYSTEM(void* vself)
 #else
 /**
  * Constructs the RCMP system object with no allocator functions (the memory flags are left as they are). The static
- * initialiser __sti__rcmpbase_cpp builds the global RCMP_rcmp_sys with it; cMoviePlayer_SetSSXREALDefaults then
+ * initialiser __sti__rcmpbase_cpp builds the global RCMP_rcmp_sys with it; cMoviePlayer::SetSSXREALDefaults then
  * installs the movie player's allocator.
  */
 RCMP::RCMP_SYSTEM::RCMP_SYSTEM()
@@ -2030,9 +2030,9 @@ INCLUDE_ASM("ealib/seg_2AEDC0", ReleaseFrame__Q24RCMP7DECODERP10RCMP_FRAME);
 /**
  * Gives a frame back to the decoder's codec.
  *
- * Calls the codec's ReleaseFrame without checking that a codec exists. The game's movie code (cMoviePlayer_purge,
+ * Calls the codec's ReleaseFrame without checking that a codec exists. The game's movie code (cMoviePlayer::purge,
  * _$_25SSX_VD_PS2_SINGLE_BUFFERD,
- * SSX_VD_PS2_SINGLE_BUFFERD_CompleteDraw) calls it on frames it got from RCMP_AV_PLAYER::GetFrame.
+ * SSX_VD_PS2_SINGLE_BUFFERD::CompleteDraw) calls it on frames it got from RCMP_AV_PLAYER::GetFrame.
  *
  * @param frame  the frame
  */

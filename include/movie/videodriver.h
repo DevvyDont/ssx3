@@ -4,8 +4,8 @@
 
 // RCMP::VIDEO_DRIVER (abstract: draws decoded RCMP frames) and SSX_VD_PS2_SINGLE_BUFFERD, SSX 3's PS2 driver: it cuts
 // the movie frame into 16-pixel-wide columns of power-of-two-high strips, keeps one graphics-manager texture per tile
-// and draws them as screen quads. cMoviePlayer_startPlay creates it with SSX_VD_create (84 bytes from the RCMP
-// allocator, constructor SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD) and calls its slots 4-6 (Draw / ReDraw / CompleteDraw); cMoviePlayer_purge
+// and draws them as screen quads. cMoviePlayer::startPlay creates it with SSX_VD_create (84 bytes from the RCMP
+// allocator, constructor SSX_VD_PS2_SINGLE_BUFFERD::SSX_VD_PS2_SINGLE_BUFFERD) and calls its slots 4-6 (Draw / ReDraw / CompleteDraw); cMoviePlayer::purge
 // deletes it (its virtual destructor). Retail code: unit movie/ps2/ps2videodriver, SSX_VD_create ..
 // VIDEO_DRIVER__VIDEO_DRIVER
 // (0x254368..0x2552A0), next to cMoviePlayer's methods. EA source: the July 2003 preview keeps this code with
@@ -22,12 +22,12 @@
 // position / scale sit 4 bytes earlier (0x3C..0x4C: one word less somewhere in 0x24..0x3C).
 //
 // Vtables: RCMP_VIDEO_DRIVER_vtbl RCMP::VIDEO_DRIVER (slot 1 VIDEO_DRIVER__VIDEO_DRIVER, 2-5 pure virtual, 6
-// VIDEO_DRIVER_CompleteDraw__FPv); SSX_VD_PS2_SINGLE_BUFFERD_vtbl SSX_VD_PS2_SINGLE_BUFFERD (1 _$_25SSX_VD_PS2_SINGLE_BUFFERD dtor, 2 SSX_VD_PS2_SINGLE_BUFFERD_SetPosition
-// SetPosition, 3 SSX_VD_PS2_SINGLE_BUFFERD_SetScale__FPvff SetScale, 4 SSX_VD_PS2_SINGLE_BUFFERD_Draw Draw, 5 SSX_VD_PS2_SINGLE_BUFFERD_ReDraw__FPv ReDraw, 6 SSX_VD_PS2_SINGLE_BUFFERD_CompleteDraw
+// VIDEO_DRIVER_CompleteDraw__FPv); SSX_VD_PS2_SINGLE_BUFFERD_vtbl SSX_VD_PS2_SINGLE_BUFFERD (1 _$_25SSX_VD_PS2_SINGLE_BUFFERD dtor, 2 SSX_VD_PS2_SINGLE_BUFFERD::SetPosition
+// SetPosition, 3 SSX_VD_PS2_SINGLE_BUFFERD::SetScale SetScale, 4 SSX_VD_PS2_SINGLE_BUFFERD::Draw Draw, 5 SSX_VD_PS2_SINGLE_BUFFERD::ReDraw ReDraw, 6 SSX_VD_PS2_SINGLE_BUFFERD::CompleteDraw
 // CompleteDraw) - On Tour's VIDEO_DRIVER method order (SetPosition, SetScale, Draw, ReDraw, CompleteDraw).
 //
 // Real C++ classes (`#pragma interface`: no unit emits their vtables; the equates bind g++'s names to the retail
-// tables). Evidence tags: [R] the constructor SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD, the destructors and SSX_VD_create's 84-byte
+// tables). Evidence tags: [R] the constructor SSX_VD_PS2_SINGLE_BUFFERD::SSX_VD_PS2_SINGLE_BUFFERD, the destructors and SSX_VD_create's 84-byte
 // allocation; [P] the preview's SSX_VD_PS2_SINGLE_BUFFERD methods; [O] On Tour's DWARF; [U] retail use.
 
 #include "layout.h"
@@ -85,10 +85,10 @@ struct SSX_VD_PS2_SINGLE_BUFFERD : public RCMP::VIDEO_DRIVER {
     int mRowHeights[6];                 // 0x24 [R] ctor: the power-of-two strip heights (SSX_VD_floorLog2); [U] Draw /
                                         //      SSX_VD_PS2_SINGLE_BUFFERD_drawTiles step by them
     int mDrawLayer;                     // 0x3C [R] ctor: its DrawLayer argument; [U] SSX_VD_PS2_SINGLE_BUFFERD_drawTiles
-    float mPosX;                        // 0x40 [R] ctor centres the frame (SSX_VD_PS2_SINGLE_BUFFERD_SetPosition); [U] SetPosition; SSX_VD_PS2_SINGLE_BUFFERD_drawTiles
+    float mPosX;                        // 0x40 [R] ctor centres the frame (SSX_VD_PS2_SINGLE_BUFFERD::SetPosition); [U] SetPosition; SSX_VD_PS2_SINGLE_BUFFERD_drawTiles
     float mPosY;                        // 0x44 [R]; [U] SetPosition; SSX_VD_PS2_SINGLE_BUFFERD_drawTiles
     float mPosZ;                        // 0x48 [R] ctor D_004A2EB0; [U] SetPosition; SSX_VD_PS2_SINGLE_BUFFERD_drawTiles
-    float mScaleX;                      // 0x4C [R] ctor 1.0f (SSX_VD_PS2_SINGLE_BUFFERD_SetScale); [U] SetScale; SSX_VD_PS2_SINGLE_BUFFERD_drawTiles
+    float mScaleX;                      // 0x4C [R] ctor 1.0f (SSX_VD_PS2_SINGLE_BUFFERD::SetScale); [U] SetScale; SSX_VD_PS2_SINGLE_BUFFERD_drawTiles
     float mScaleY;                      // 0x50 [R] ctor 1.0f; [U] SetScale; SSX_VD_PS2_SINGLE_BUFFERD_drawTiles
 
     // [O] class allocators (SSX_VD_PSP_ONE_TEXTURE's operator new / delete set); [R] SSX_VD_create allocates
@@ -100,19 +100,18 @@ struct SSX_VD_PS2_SINGLE_BUFFERD : public RCMP::VIDEO_DRIVER {
     }
     static void operator delete(void* p) { RCMP_rcmp_sys.FreeMemFunc(p); }
 
-    // Methods bound to their retail symbols by asm labels.
     SSX_VD_PS2_SINGLE_BUFFERD(RCMP_DECODER* framesDecoder, RCMP_FRAME* firstFrame, cPS2GraphicsMan* graphicsMan,
-                              int drawLayer) __asm__("SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD");
+                              int drawLayer);
     virtual ~SSX_VD_PS2_SINGLE_BUFFERD();                                                         // 1
-    virtual void SetPosition(float posX, float posY, float posZ) __asm__("SSX_VD_PS2_SINGLE_BUFFERD_SetPosition");
-    virtual void SetScale(float scaleX, float scaleY) __asm__("SSX_VD_PS2_SINGLE_BUFFERD_SetScale__FPvff");   // 3
-    virtual void Draw(RCMP_FRAME* frame) __asm__("SSX_VD_PS2_SINGLE_BUFFERD_Draw");                // 4
-    virtual void ReDraw() __asm__("SSX_VD_PS2_SINGLE_BUFFERD_ReDraw__FPv");                       // 5
-    virtual void CompleteDraw() __asm__("SSX_VD_PS2_SINGLE_BUFFERD_CompleteDraw");                // 6
-    void operator_delete1() __asm__("SSX_VD_PS2_SINGLE_BUFFERD_operator_delete1");
-    void operator_delete_array1() __asm__("SSX_VD_PS2_SINGLE_BUFFERD_operator_delete_array1");
-    int operator_new(int value) __asm__("SSX_VD_PS2_SINGLE_BUFFERD_operator_new");
-    int operator_new_array(int value) __asm__("SSX_VD_PS2_SINGLE_BUFFERD_operator_new_array");
+    virtual void SetPosition(float posX, float posY, float posZ);
+    virtual void SetScale(float scaleX, float scaleY);   // 3
+    virtual void Draw(RCMP_FRAME* frame);                // 4
+    virtual void ReDraw();                       // 5
+    virtual void CompleteDraw();                // 6
+    void operator_delete1();
+    void operator_delete_array1();
+    int operator_new(int value);
+    int operator_new_array(int value);
 };
 
 CHECK_OFFSET(RCMP_VIDEO_DRIVER, m_pdecoder, 0x0);

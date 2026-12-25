@@ -59,7 +59,7 @@ extern "C" RCMP_VIDEO_DRIVER* SSX_VD_create(RCMP_DECODER* framesDecoder, RCMP_FR
 #endif
 
 //100%
-INCLUDE_ASM("movie/ps2/ps2videodriver", SSX_VD_PS2_SINGLE_BUFFERD_SetPosition);
+INCLUDE_ASM("movie/ps2/ps2videodriver", SetPosition__25SSX_VD_PS2_SINGLE_BUFFERDfff);
 #ifdef SKIP_ASM
 /**
  * Sets the video driver's screen position: +0x40, +0x44, +0x48 = @p posX, @p posY, @p posZ.
@@ -77,7 +77,7 @@ void SSX_VD_PS2_SINGLE_BUFFERD::SetPosition(float posX, float posY, float posZ)
 #endif
 
 //100%
-INCLUDE_ASM("movie/ps2/ps2videodriver", SSX_VD_PS2_SINGLE_BUFFERD_SetScale__FPvff);
+INCLUDE_ASM("movie/ps2/ps2videodriver", SetScale__25SSX_VD_PS2_SINGLE_BUFFERDff);
 #ifdef SKIP_ASM
 /**
  * Sets the video driver's scale: +0x4C (width) and +0x50 (height) = @p scaleX, @p scaleY.
@@ -93,7 +93,7 @@ void SSX_VD_PS2_SINGLE_BUFFERD::SetScale(float scaleX, float scaleY)
 #endif
 
 //100%
-INCLUDE_ASM("movie/ps2/ps2videodriver", SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD);
+INCLUDE_ASM("movie/ps2/ps2videodriver", __25SSX_VD_PS2_SINGLE_BUFFERDPQ24RCMP7DECODERP10RCMP_FRAMEP15cPS2GraphicsMani);
 #ifdef SKIP_ASM
 // PORT: the unit's sMemAllocFuncs declares alloc as `void* (*)(int)`; it really
 // takes (tag, size, align, d, flags); view bound by asm label.
@@ -132,8 +132,8 @@ struct sTile_4410 {
  * the shape is referenced). The image is cut into 16-pixel
  * columns (+0x1C) and power-of-two row heights (+0x24, count +0x20, SSX_VD_floorLog2); each tile (12 bytes from the movie
  * allocator) gets a texture from graphics manager slot 47 (cPS2GraphicsMan_AddTexture1) and cPS2GraphicsMan_setTextureFilter. The tile table (+0x14,
- * name "VD: VD_TEXTURE_POINTER") holds +0x18 entries. Centres the image on the screen (SSX_VD_PS2_SINGLE_BUFFERD_SetPosition with the screen
- * width and height from slots 10/11, depth D_004A2EB0), sets the scale to 1 (SSX_VD_PS2_SINGLE_BUFFERD_SetScale) and stores the draw layer
+ * name "VD: VD_TEXTURE_POINTER") holds +0x18 entries. Centres the image on the screen (SSX_VD_PS2_SINGLE_BUFFERD::SetPosition with the screen
+ * width and height from slots 10/11, depth D_004A2EB0), sets the scale to 1 (SSX_VD_PS2_SINGLE_BUFFERD::SetScale) and stores the draw layer
  * (+0x3C).
  *
  * @param framesDecoder  the decoder
@@ -346,11 +346,11 @@ extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_drawTiles(void* videoDriver)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("movie/ps2/ps2videodriver", SSX_VD_PS2_SINGLE_BUFFERD_Draw);
+INCLUDE_ASM("movie/ps2/ps2videodriver", Draw__25SSX_VD_PS2_SINGLE_BUFFERDP10RCMP_FRAME);
 #ifdef SKIP_ASM
 /**
  * Draws a new movie frame: uploads the frame's pixels (its SHAPE, data as in
- * SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD) into each tile's texture (graphics manager slot 49,
+ * SSX_VD_PS2_SINGLE_BUFFERD::SSX_VD_PS2_SINGLE_BUFFERD) into each tile's texture (graphics manager slot 49,
  * cPS2GraphicsMan_SetNewTextureData1) and draws the tiles (SSX_VD_PS2_SINGLE_BUFFERD_drawTiles).
  *
  * Remembers @p frame in mpCurrentFrame when it is non-null, though it then reads it unconditionally. Vtable slot 4 of
@@ -390,7 +390,7 @@ void SSX_VD_PS2_SINGLE_BUFFERD::Draw(RCMP_FRAME* frame)
 
 
 //99.29%
-INCLUDE_ASM("movie/ps2/ps2videodriver", SSX_VD_PS2_SINGLE_BUFFERD_ReDraw__FPv);
+INCLUDE_ASM("movie/ps2/ps2videodriver", ReDraw__25SSX_VD_PS2_SINGLE_BUFFERD);
 #ifdef SKIP_ASM
 /**
  * Redraws the last frame's tiles (SSX_VD_PS2_SINGLE_BUFFERD_drawTiles). Vtable slot 5 of SSX_VD_PS2_SINGLE_BUFFERD_vtbl.
@@ -404,7 +404,7 @@ void SSX_VD_PS2_SINGLE_BUFFERD::ReDraw()
 #endif
 
 //100%
-INCLUDE_ASM("movie/ps2/ps2videodriver", SSX_VD_PS2_SINGLE_BUFFERD_CompleteDraw);
+INCLUDE_ASM("movie/ps2/ps2videodriver", CompleteDraw__25SSX_VD_PS2_SINGLE_BUFFERD);
 #ifdef SKIP_ASM
 /**
  * Finishes the frame: waits until the renderer is idle (graphics manager slot 18, cPS2GraphicsMan_IsRenderIdle), then
@@ -559,7 +559,7 @@ extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_operator_new_array1(int size, void* ta
 }
 #endif
 //100%
-INCLUDE_ASM("movie/ps2/ps2videodriver", SSX_VD_PS2_SINGLE_BUFFERD_operator_delete1);
+INCLUDE_ASM("movie/ps2/ps2videodriver", operator_delete1__25SSX_VD_PS2_SINGLE_BUFFERD);
 #ifdef SKIP_ASM
 /**
  * Frees @p self through the movie free hook (RCMP_rcmp_sys.FreeMemFunc); the video driver's operator delete.
@@ -570,7 +570,7 @@ void SSX_VD_PS2_SINGLE_BUFFERD::operator_delete1()
 }
 #endif
 //100%
-INCLUDE_ASM("movie/ps2/ps2videodriver", SSX_VD_PS2_SINGLE_BUFFERD_operator_delete_array1);
+INCLUDE_ASM("movie/ps2/ps2videodriver", operator_delete_array1__25SSX_VD_PS2_SINGLE_BUFFERD);
 #ifdef SKIP_ASM
 /**
  * Frees @p self through the movie free hook (RCMP_rcmp_sys.FreeMemFunc); the video driver's array operator delete.
@@ -581,7 +581,7 @@ void SSX_VD_PS2_SINGLE_BUFFERD::operator_delete_array1()
 }
 #endif
 //100%
-INCLUDE_ASM("movie/ps2/ps2videodriver", SSX_VD_PS2_SINGLE_BUFFERD_operator_new);
+INCLUDE_ASM("movie/ps2/ps2videodriver", operator_new__25SSX_VD_PS2_SINGLE_BUFFERDi);
 #ifdef SKIP_ASM
 /**
  * Returns @p value: the placement form of operator new (the size in @p self is ignored).
@@ -605,7 +605,7 @@ extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_operator_delete(void) {
 }
 #endif
 //100%
-INCLUDE_ASM("movie/ps2/ps2videodriver", SSX_VD_PS2_SINGLE_BUFFERD_operator_new_array);
+INCLUDE_ASM("movie/ps2/ps2videodriver", operator_new_array__25SSX_VD_PS2_SINGLE_BUFFERDi);
 #ifdef SKIP_ASM
 /**
  * Returns @p value: the array placement form of operator new.

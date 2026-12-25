@@ -2571,7 +2571,7 @@ INCLUDE_ASM("fe/festaterewards", __19cFEStateVideoPlayerP9cUIEngineP8cUIStateSc)
  *
  * Runs the cUIState constructor cUIState_cUIState1(), sets mUserNum, empties the video (+0x48) and audio (+0x148) file
  * names, clears the movie player (+0x248) and the updated, rendered and stop-request flags (+0x274, +0x278, +0x27C),
- * enables input (+0x270 = 1), sets mHashName to 6, initialises the movie settings block at +0x24C (tMoviePlayOptions_SetDefaults) and
+ * enables input (+0x270 = 1), sets mHashName to 6, initialises the movie settings block at +0x24C (tMoviePlayOptions::SetDefaults) and
  * points its first two words at the two file-name buffers. cFEStateRewardGalleryBase::showReward and
  * cFEStateBonusMaterial::onWidgetEvent allocate it (640 bytes) under the tag "cFEStateVideoPlayer".
  *
@@ -2652,7 +2652,7 @@ INCLUDE_ASM("fe/festaterewards", onRender2D__19cFEStateVideoPlayer);
 #ifdef SKIP_ASM
 /**
  * Draws the playing movie: with a movie player (+0x248), sets the rendered flag (+0x278) and calls
- * cMoviePlayer_asyncRender(player, 0); then runs cUIState_onRender2D().
+ * cMoviePlayer::asyncRender(player, 0); then runs cUIState_onRender2D().
  *
  * Vtable slot 15 of cFEStateVideoPlayer_vtbl.
  */
@@ -2676,7 +2676,7 @@ extern "C" void Stop__19cFEStateVideoPlayer(cFEStateVideoPlayer* self);
  * Steps the movie each frame and stops the player once the movie ends or a requested stop has been drawn.
  *
  * Vtable slot 12 of cFEStateVideoPlayer_vtbl. With a movie player (+0x248): sets the updated flag (+0x274), runs
- * cMoviePlayer_asyncUpdate(), and calls cFEStateVideoPlayer::Stop() when a stop was requested (+0x27C) and a frame has been drawn
+ * cMoviePlayer::asyncUpdate(), and calls cFEStateVideoPlayer::Stop() when a stop was requested (+0x27C) and a frame has been drawn
  * since playback started (+0x278), or when the player's first word (its status) is nonzero. Then runs
  * cUIState_onUpdate().
  */
@@ -2750,8 +2750,8 @@ INCLUDE_ASM("fe/festaterewards", Start__19cFEStateVideoPlayer);
  * Starts the movie: turns the current song down, then opens and starts the movie player with the source files.
  *
  * Calls cMusicSys_PauseSong() on cAudioInterface_bxAudio() + 0x118 (it sets the current song's level to 0), sets the word at +0x254 of
- * the settings block to 1, opens the movie with cMoviePlayer_init() and the settings block (+0x24C), starts it with
- * cMoviePlayer_asyncPlay(), and clears the rendered (+0x278) and updated (+0x274) flags. Called by cFEStateVideoPlayer::onCreateScreen.
+ * the settings block to 1, opens the movie with cMoviePlayer::init() and the settings block (+0x24C), starts it with
+ * cMoviePlayer::asyncPlay(), and clears the rendered (+0x278) and updated (+0x274) flags. Called by cFEStateVideoPlayer::onCreateScreen.
  */
 void cFEStateVideoPlayer::Start()
 {

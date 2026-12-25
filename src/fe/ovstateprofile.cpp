@@ -170,7 +170,7 @@ void cOVState_PROFILE::displayOff()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", displayOn__16cOVState_PROFILE);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsigned short* buf, int len);
+extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPc(void* mp, int dev, unsigned short* buf, int len);
 
 
 static inline cUIText* getObj_1380(cOVState_PROFILE* self, char* name)
@@ -186,7 +186,7 @@ static inline cUIText* getObj_1380(cOVState_PROFILE* self, char* name)
  * but the card (mpMemCard slot 53) is missing, it shows the no-card message (cFEMemCard::callbackDisplayNoCards, the front end's
  * callbackDisplayNoCards) and falls back to cOVState_PROFILE::displayOff; otherwise it switches to display state 3
  * (cFEMemCard::triggerDisplayState, virtual slot 35) if not there yet. Then, still allowed: writes the device name of
- * mSelectedDevice (cMCOverlayManager_GetDeviceDisplayString) into "Memory card text", stores mSelectedDevice in
+ * mSelectedDevice (cMCOverlayManager::GetDeviceDisplayString) into "Memory card text", stores mSelectedDevice in
  * mLastSelectedDevice, runs cFEMemCard::setMenuHighlight (slot 43), colours "1percentage" with gStaticColour,
  * fills it from card slot 64 and hides it (slot 9). Each "player%d" button 1-6 gets the name of card file i - 1 (card
  * slot 14, through the 16-bit buffer mTitle), and its state from the card: when slots 67 and 66 both say no for that
@@ -215,7 +215,7 @@ void cOVState_PROFILE::displayOn()
             self->triggerDisplayState(3);
     }
     if (self->displayFileOK()) {
-        cMCOverlayManager_GetDeviceDisplayString(mp, mp->mSelectedDevice, buf, 800);
+        GetDeviceDisplayString__17cMCOverlayManageriPc(mp, mp->mSelectedDevice, buf, 800);
         int first = 0;
         getObj_1380(self, "Memory card text")->setUnicodeStringWrap(buf);
         self->mLastSelectedDevice = mp->mSelectedDevice;
@@ -419,7 +419,7 @@ int cOVState_PROFILE::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int
 //100%
 INCLUDE_ASM("fe/ovstateprofile", onWidgetEvent__16cOVState_PROFILEP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_SetAction(void* mp, int a1);
+extern "C" void SetAction__17cMCOverlayManager23tMCOverlayManagerAction(void* mp, int a1);
 
 // The localised string for @p key: FELocale's getStringByHash (slot 4) by hand, its slot read before the key is hashed.
 static inline unsigned short* GetText_K211BC8(char* key)
@@ -436,7 +436,7 @@ static inline unsigned short* GetText_K211BC8(char* key)
  * manager's mNewFileName, gives the profile mPlayerIdx that name through cBENewPlayerInterface::setPlayerName on the
  * player interface (back-end interface 1), or, for an empty name, the localised "kT_MEMPlayerName" format with the
  * profile number; then calls the interface's submit, starts the save with
- * cMCOverlayManager_writeSetFileType(manager, 1, profile), and sets mIsProcessing, mIsSavePressed and the card state
+ * cMCOverlayManager::writeSetFileType(manager, 1, profile), and sets mIsProcessing, mIsSavePressed and the card state
  * mState = kSAVING.
  *
  * kONNEXT (select) on an item, when not processing and in display state kDISPLAY_ON (mScreenStatus): the item's misc
@@ -450,7 +450,7 @@ static inline unsigned short* GetText_K211BC8(char* key)
  * kMCOverlay_Idle through its SetState (slot 1) when the card state is kSTART, kCHECKING or kSKIP, and sets card state
  * kDONE. kONOPTION, under the same condition and when mpMemCard slot 54 accepts mSelectedDevice: takes the item's slot
  * like kONNEXT and, in card state kCHECKING when slot 67 accepts that slot, sets processing, card state kDELETING,
- * cMCOverlayManager_SetAction(manager, 0) and manager state kMCOverlay_DeleteConfirm. kONKEYBOARDCANCEL and others do
+ * cMCOverlayManager::SetAction(manager, 0) and manager state kMCOverlay_DeleteConfirm. kONKEYBOARDCANCEL and others do
  * nothing.
  *
  * @param item  the widget; its misc data (mMiscData) is the profile slot
@@ -542,7 +542,7 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
                     if (mp->mpMemCard->HasFileName(self->mSlot) != 0) {
                         self->mIsProcessing = 1;
                         self->mState = cFEMemCard::kDELETING;
-                        cMCOverlayManager_SetAction(mp, 0);
+                        SetAction__17cMCOverlayManager23tMCOverlayManagerAction(mp, 0);
                         mp->SetState(kMCOverlay_DeleteConfirm);
                     }
                 }

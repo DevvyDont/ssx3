@@ -68,7 +68,7 @@ struct cFEStateProfileLoad : public cFEMemCard {
     //   mSlot: [U] onWidgetEvent stores the picked row
     //   mPlayerIdx: 0x1CC [O]; [R] the ctor clears it, then stores the player (0/1) using the opening controller and
     //       copies its low byte (lb) to mUserNum; [U] cFEStateProfileLoad::startSave passes it to
-    //       cMCOverlayManager_writeSetFileType
+    //       cMCOverlayManager::writeSetFileType
     //   mIsSavePressed: 0x1DC [O] (bool); [U] cFEStateProfileLoad::startSave sets it with the save
     //   mIsCancelPressed: [U] onWidgetEvent sets it (back)
     //   mAutoLoadOn: 0x204 [O] (bool); [U] cFEStateProfileLoad::startSave skips the status popup when set

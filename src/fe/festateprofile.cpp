@@ -376,7 +376,7 @@ void cFEStateProfileLoad::displayStatus()
 //100%
 INCLUDE_ASM("fe/festateprofile", displayOn__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsigned short* buf, int len);
+extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPc(void* mp, int dev, unsigned short* buf, int len);
 
 
 static inline cUIText* getText_F2B8(cFEStateProfileLoad* self, char* name)
@@ -411,7 +411,7 @@ void cFEStateProfileLoad::displayOn()
     }
     if (displayFileOK()) {
         int sel = 0;
-        cMCOverlayManager_GetDeviceDisplayString(mp, mp->mSelectedDevice, buf, 800);
+        GetDeviceDisplayString__17cMCOverlayManageriPc(mp, mp->mSelectedDevice, buf, 800);
         getText_F2B8(this, "Memory card text")->setUnicodeStringWrap(buf);
         mLastSelectedDevice = mp->mSelectedDevice;
         setMenuHighlight();
@@ -581,15 +581,15 @@ void cFEStateProfileLoad::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festateprofile", startSave__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
+extern "C" void GetMessage__17cMCOverlayManagerPv(void*, unsigned short*, int);
 
 /**
  * Starts saving the profile to the selected card slot when the save button is active.
  *
  * Only with the main button active (mMainButtonActive): starts a save of file type 1 for the player (mPlayerIdx)
- * with cMCOverlayManager_writeSetFileType, sets mState to 3 (saving), mIsProcessing and mIsSavePressed. Unless the
+ * with cMCOverlayManager::writeSetFileType, sets mState to 3 (saving), mIsProcessing and mIsSavePressed. Unless the
  * status popup is already up (mIsStatusPopupOn) or mAutoLoadOn is set, it sets mPopupType to 22, fetches the card
- * manager's message (cMCOverlayManager_GetMessage, 800 characters into a 1600-byte "Temp String" buffer), shows it in
+ * manager's message (cMCOverlayManager::GetMessage, 800 characters into a 1600-byte "Temp String" buffer), shows it in
  * the status popup (getPopup, with 1, 1, 0, 0, 1), sets mIsStatusPopupOn and frees the buffer. Called by
  * cFEStateProfileLoad::onWidgetEvent once a profile name has been entered.
  */
@@ -603,7 +603,7 @@ void cFEStateProfileLoad::startSave()
         if (mIsStatusPopupOn == 0 && mAutoLoadOn == 0) {
             mPopupType = 22;
             unsigned short* buf = (unsigned short*)operator_new(1600, "Temp String", 0x100, 0);
-            cMCOverlayManager_GetMessage(SSXApp->getMCManager(), buf, 800);
+            GetMessage__17cMCOverlayManagerPv(SSXApp->getMCManager(), buf, 800);
             getPopup(buf, true, true, 0, false, true);
             mIsStatusPopupOn = 1;
             if (buf != 0) {
@@ -617,7 +617,7 @@ void cFEStateProfileLoad::startSave()
 //100%
 INCLUDE_ASM("fe/festateprofile", onWidgetEvent__19cFEStateProfileLoadP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_SetAction(void* mp, int a1);
+extern "C" void SetAction__17cMCOverlayManager23tMCOverlayManagerAction(void* mp, int a1);
 
 static inline unsigned short* GetText_K18FD90(char* key)
 {
@@ -637,7 +637,7 @@ static inline unsigned short* GetText_K18FD90(char* key)
  * from the alternate set (cKeyboardPopup::setDisableShiftNumbers) and keys 14, 25, 26, 39, 40, 52, 53, 64, 65 and 66
  * from both; each time it sets the "kT_KEYUserName" label, mbClearOnFirst and the player's current name, pushes it as
  * a popup on the engine's state stack (cUIStateStack_pushPopup) and sets +0x1A0 and clears +0x19C. On the load screen
- * (kScreenActionLoad) with the main button active it starts a load of file type 1 (cMCOverlayManager_readSetFileType)
+ * (kScreenActionLoad) with the main button active it starts a load of file type 1 (cMCOverlayManager::readSetFileType)
  * and calls this state's vtable slot 44 (cFEMemCard::confirmLoad).
  *
  * kONKEYBOARDEND (the keyboard is done): stores the entered name (mszEditString) as the player's name
@@ -645,12 +645,13 @@ static inline unsigned short* GetText_K18FD90(char* key)
  * "kT_MEMPlayerName" formatted with the player number when it is empty; submits the player interface (vtable slot 1,
  * cBENewPlayerInterface::submit) and starts the save (cFEStateProfileLoad::startSave).
  *
- * kONPREV (back): unless busy is 1 or state is kDONE, sets +0x1E4, resets the manager (cMCOverlayManager_SetState,
+ * kONPREV (back): unless busy is 1 or state is kDONE, sets +0x1E4, resets the manager (cMCOverlayManager::SetState,
  * kMCOverlay_Idle) when state is kSTART, kCHECKING or kSKIP, and sets state kDONE. kONOPTION: unless busy, in state
  * kDONE, on the load screen or with the delete
  * button inactive (+0x220), and only when the selected device passes the card's slot-54 check (cPS2MemCard_IsActionable): takes
  * the widget's slot as for kONNEXT; in state kCHECKING with a file in it (cPS2MemCard_HasFileName) sets busy and state
- * kDELETING, cMCOverlayManager_SetAction(0) and manager state kMCOverlay_DeleteConfirm. kONKEYBOARDCANCEL does nothing.
+ * kDELETING, cMCOverlayManager::SetAction(0) and manager state kMCOverlay_DeleteConfirm. kONKEYBOARDCANCEL does
+ * nothing.
  * Fills slot +0x9C (onWidgetEvent) of cFEStateProfileLoad_vtbl.
  *
  * @param item  the widget that sent the event (its +0x18 word is the slot index)
@@ -753,7 +754,7 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
                     if (mp->mpMemCard->HasFileName(self->mSlot) != 0) {
                         self->mIsProcessing = 1;
                         self->mState = cFEMemCard::kDELETING;
-                        cMCOverlayManager_SetAction(mp, 0);
+                        SetAction__17cMCOverlayManager23tMCOverlayManagerAction(mp, 0);
                         mp->SetState(kMCOverlay_DeleteConfirm);
                     }
                 }

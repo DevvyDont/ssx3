@@ -40,7 +40,7 @@ namespace RCMP {
 
 // RCMP::RCMP_SYSTEM (0x10 [O]; [R] RCMP_RCMP_SYSTEM_RCMP_SYSTEM clears +0x0 / +0x4 and stores the vtable RCMP_RCMP_SYSTEM_vtbl at
 // +0xC). The one instance is the global RCMP_rcmp_sys (constructed by the static initialiser __sti__rcmpbase_cpp at priority
-// 0xFFFF; cMoviePlayer_SetSSXREALDefaults installs cMoviePlayer_SSXAllocMemFunc / SSXFreeMemFunc). Every RCMP and AV
+// 0xFFFF; cMoviePlayer::SetSSXREALDefaults installs cMoviePlayer_SSXAllocMemFunc / SSXFreeMemFunc). Every RCMP and AV
 // allocation goes through it: AllocMemFunc(tag, size, 0, 0, m_DefaultMemDir), FreeMemFunc(p).
 // A real class in namespace RCMP (g++ names its vtable _vt$Q24RCMP11RCMP_SYSTEM, as retail's type_info is named); the
 // typedef RCMP_RCMP_SYSTEM keeps the flat spelling. Retail's ctor stays a C copy on the PS2 (the host gets the real
@@ -166,7 +166,7 @@ struct RCMP_FRAME {
                                         //     FRAME_PSP_SONY 3); [R] PS2_SONY_FRAME_PS2_SONY_FRAME stores 2
     SHAPE* m_Shp;                       // 0x4 [O]; [R] PS2_SONY_FRAME_PS2_SONY_FRAME = SHAPE_create(w, h, 32 bpp, ...); [U] freed by
                                         //     PS2_SONY_FRAME__PS2_SONY_FRAME (SHAPE_destroy); the codec decodes into its pixels;
-                                        //     SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD (video driver) reads its header
+                                        //     SSX_VD_PS2_SINGLE_BUFFERD::SSX_VD_PS2_SINGLE_BUFFERD (video driver) reads its header
 };
 
 namespace RCMP {

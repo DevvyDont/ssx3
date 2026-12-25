@@ -90,7 +90,7 @@ struct cFEMemCard : public cOVState {
                                     //       write
                                     //       the selected file's title here, SetLoadPressed(0) clears it
     unsigned short mFileName[64];   // 0x11C [O] ([32] in On Tour); [R] initFEMemCard sprintf1s the "<product>-<type>*"
-                                    //       file pattern into it (cMCOverlayManager_getFileName, "%s-%s*")
+                                    //       file pattern into it (cMCOverlayManager::getFileName, "%s-%s*")
     int mPopupType;                 // 0x19C [O] (unsigned int in On Tour); [R] initFEMemCard sets 25; [U] the popup id:
                                     //       each callback sets it before getPopup, onPopupEvent switches on it
     int mProcessingKeyboard;        // 0x1A0 [O] (bool); [U] cFEStateProfileLoad::onWidgetEvent sets it when it pushes
@@ -101,7 +101,7 @@ struct cFEMemCard : public cOVState {
                                     //       cancel, exitSave, exitDelete, callbackReadSuccess; tested by onInputBegin
     int mIsDone;                    // 0x1AC [O] (bool); [U] the subclasses' updateDone / exitScreen test and set it
     int mIsLoadWait;                // 0x1B0 [O] (bool); [U] readStart sets 1; onUpdate: busy while 1 and
-                                    //       cMCOverlayManager_isManagerDone is false
+                                    //       cMCOverlayManager::isManagerDone is false
     int mIsLoadDoneOK;              // 0x1B4 [O] (bool); [U] readStart clears it, callbackReadSuccess sets it;
                                     //       onDestroyScreen tests it
     int mIsInvalidConfirmed;        // 0x1B8 [O] (bool); [R] initFEMemCard clears it (no other retail use found)

@@ -56,11 +56,11 @@ struct cFEStateVideoPlayer : public cFEState {
     cMoviePlayer* mpMoviePlayer;    // 0x248 [O][P] (preview 0x144); [R] 0; the dtor deletes it; [U] onCreateScreen:
                                     //       cMoviePlayer::cMoviePlayer(cMemMan_alloc(68, "MoviePlayer")); Start /
                                     //       onUpdate / onRender2D drive it, onDestroyScreen deletes it and clears it
-    tMoviePlayOptions mOptions;     // 0x24C [O] (On Tour 0x18, retail 0x24); [R] tMoviePlayOptions_SetDefaults, then
+    tMoviePlayOptions mOptions;     // 0x24C [O] (On Tour 0x18, retail 0x24); [R] tMoviePlayOptions::SetDefaults, then
                                     //       the two file-name pointers; [U] setOptions copies a whole block in (0x24
                                     //       bytes, ldl/sdl); setSound (+0x8 = 0x254) and setFullScreen (+0xC = 0x258)
                                     //       store one option; Start sets bSoundOn and passes &mOptions to
-                                    //       cMoviePlayer_init
+                                    //       cMoviePlayer::init
     int mInterruptible;             // 0x270 [O][P] (bool; preview 0x164); [R] 1; [U] setInterruptible stores it,
                                     //       onInputBegin stops the movie on accept / back only while it is set
     int mUpdatedOnce;               // 0x274 [O][P] (bool; preview 0x168); [R] 0; [U] Start clears it, onUpdate sets it

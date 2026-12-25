@@ -41,8 +41,8 @@
 #ifdef SKIP_ASM
 struct cUIScreen;
 extern char str_pct_dmemory_card_b[];
-extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsigned short* buf, int len);
-extern "C" void cMCOverlayManager_SetAction_v(void* self, int mode) __asm__("cMCOverlayManager_SetAction");
+extern "C" void GetDeviceDisplayString__17cMCOverlayManageriPc(void* mp, int dev, unsigned short* buf, int len);
+extern "C" void cMCOverlayManager_SetAction_v(void* self, int mode) __asm__("SetAction__17cMCOverlayManager23tMCOverlayManagerAction");
 #endif
 
 //100%
@@ -186,7 +186,7 @@ void cOVState_SAVEOPTIONS::displayStatus()
     }
     if (displayFileOK()) {
         setMenuHighlight();
-        cMCOverlayManager_GetDeviceDisplayString(mp, mp->mSelectedDevice, buf, 800);
+        GetDeviceDisplayString__17cMCOverlayManageriPc(mp, mp->mSelectedDevice, buf, 800);
         getObj_ECA0(this, "Memory card info")->setUnicodeStringWrap(buf);
         cUIText* widget = getObj_ECA0(this, "1percentage");
         mp->mpMemCard->GetStatus(buf);
@@ -308,12 +308,12 @@ INCLUDE_ASM("fe/ovstatesaveoptions", onWidgetEvent__20cOVState_SAVEOPTIONSP8cUIT
  * mIsProcessing). kONNEXT (select), when mState (+0x1C0) is not kDONE and the display state (+0x214) is kDISPLAY_ON:
  * stores the
  * widget's slot (miMiscData) in +0x1C4 (mSlot) and the manager's mFileCursor, starts the save with
- * cMCOverlayManager_writeSetFileType(manager, 2, -1) (On Tour writeSetFileType, file type 2 = settings) and sets mIsProcessing,
+ * cMCOverlayManager::writeSetFileType(manager, 2, -1) (On Tour writeSetFileType, file type 2 = settings) and sets mIsProcessing,
  * mIsSavePressed (+0x1DC) and mState 3 (kSAVING). kONPREV (back) sets mIsCancelPressed (+0x1E4), resets the manager
- * to state 0 (vtable slot 1, cMCOverlayManager_SetState) when mState is kSTART, kCHECKING or kSKIP, and sets mState
+ * to state 0 (vtable slot 1, cMCOverlayManager::SetState) when mState is kSTART, kCHECKING or kSKIP, and sets mState
  * kDONE. kONOPTION, on a usable device (mpMemCard slot 54) in mState kCHECKING for a slot holding a save
  * (cPS2MemCard_HasFileName): mIsProcessing, mState kDELETING,
- * cMCOverlayManager_SetAction(0) and manager state 0x18 (On Tour kMCOverlay_DeleteConfirm).
+ * cMCOverlayManager::SetAction(0) and manager state 0x18 (On Tour kMCOverlay_DeleteConfirm).
  *
  * @param msg  the widget the event is for (its mMiscData is the file slot)
  * @param type  the widget event: kONNEXT select, kONPREV back, kONOPTION delete

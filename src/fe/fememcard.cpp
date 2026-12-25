@@ -126,7 +126,7 @@ int cFEMemCard::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
 //100%
 INCLUDE_ASM("fe/fememcard", initFEMemCard__10cFEMemCardi);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_getFileName(void* app, int a, char* buf, int n);
+extern "C" void getFileName__17cMCOverlayManageriPvi(void* app, int a, char* buf, int n);
 extern "C" void sprintf1(void* dst, char* a, char* b, char* c);
 // PORT: callback function addresses taken through asm-label views (their real prototypes vary).
 extern char cFEMemCard_writeStart_a5488[] __asm__("writeStart__10cFEMemCard");
@@ -184,12 +184,12 @@ extern char cFEMemCard_callbackCardChanged_a5488[] __asm__("callbackCardChanged_
  * callbackAcknowledgeCardStatusChange keep their defaults.
  *
  * Then stores @p mode at +0x1BC and 25 at +0x19C, zeroes the state words from +0x1A0 to +0x228 and the short at +0x9C,
- * and calls cMCOverlayManager_ManagerGainState (On Tour cMCOverlayManager::ManagerGainState). By mode it sets the manager's write size, read
- * size and file type (cMCOverlayManager_writeSetSize, cMCOverlayManager_readSetSize,
- * cMCOverlayManager_readSetFileType): kTYPE_GAMEOPTIONS = settings, cBESaveInterface::getSaveGameSize bytes, file
+ * and calls cMCOverlayManager::ManagerGainState (On Tour cMCOverlayManager::ManagerGainState). By mode it sets the manager's write size, read
+ * size and file type (cMCOverlayManager::writeSetSize, cMCOverlayManager::readSetSize,
+ * cMCOverlayManager::readSetFileType): kTYPE_GAMEOPTIONS = settings, cBESaveInterface::getSaveGameSize bytes, file
  * type 2 ("SET"); kTYPE_REPLAY = replay, 0x80000 bytes, file type 0 ("REP"); anything else = profile,
  * cBESaveInterface::getSaveProfileSize bytes, file type 1 ("GAM"). Last it builds the 16-bit file-name wildcard
- * "<product code>-<type>*" ("%s-%s*" with cMCOverlayManager_getProductCode and cMCOverlayManager_getFileName for mFileType) at +0x11C.
+ * "<product code>-<type>*" ("%s-%s*" with cMCOverlayManager::getProductCode and cMCOverlayManager::getFileName for mFileType) at +0x11C.
  *
  * @param mode  the save kind: kTYPE_PROFILE, kTYPE_REPLAY or kTYPE_GAMEOPTIONS (On Tour iType)
  */
@@ -300,7 +300,7 @@ void cFEMemCard::initFEMemCard(int mode)
     char saveType[0x200];
     char productCode[0x200];
     char format[0x200];
-    cMCOverlayManager_getFileName(app, app->mFileType, saveType, 0x100);
+    getFileName__17cMCOverlayManageriPvi(app, app->mFileType, saveType, 0x100);
     strcpy3((unsigned short*)format, "%s-%s*");
     cMCOverlayManager::getProductCode(productCode, 0x100);
     sprintf1(&mFileName[0], format, productCode, saveType);
@@ -316,8 +316,8 @@ INCLUDE_ASM("fe/fememcard", onDestroyScreen__10cFEMemCard);
  * In replay mode (+0x1BC == kTYPE_REPLAY) with an external replay buffer (+0x228 == keBufferState_ReplayExternal) that
  * was not kept (+0x1B4 == 0), releases the save interface's replay buffer (cBESaveInterface::releaseReplayBuffer) and
  * forgets it; always releases its general buffer (cBESaveInterface::releaseBuffer). If the memory card manager is
- * active (+0x434), cleans it up (cMCOverlayManager_cleanUp, cMCOverlayManager_ManagerLoseState,
- * cMCOverlayManager_purge). A buffer this screen allocated (+0x228 == keBufferState_Valid) is freed. Ends with
+ * active (+0x434), cleans it up (cMCOverlayManager::cleanUp, cMCOverlayManager::ManagerLoseState,
+ * cMCOverlayManager::purge). A buffer this screen allocated (+0x228 == keBufferState_Valid) is freed. Ends with
  * cOVState::onDestroyScreen.
  */
 void cFEMemCard::onDestroyScreen()
@@ -355,13 +355,13 @@ INCLUDE_ASM("fe/fememcard", writeStart__10cFEMemCard);
 extern "C" int generateSaveProfile__16cBESaveInterfacei(void* iface, int a);
 // PORT: the unit declares strcpy3 as void; it returns dst (bound by asm label so the call is a call_value).
 extern "C" void sprintf1_59A0(char* dst, char* fmt, char* a, char* b, int n) __asm__("sprintf1");
-extern "C" void cMCOverlayManager_GetMessage(void* app, char* buf, int n);
+extern "C" void GetMessage__17cMCOverlayManagerPv(void* app, char* buf, int n);
 
 
 /**
  * Memory card callback: starts writing the current save (settings, replay or profile).
  *
- * kTYPE_GAMEOPTIONS (cFEMemCard_mInstance +0x1BC) writes settings (cMCOverlayManager_SettingsWriteStart). kTYPE_REPLAY
+ * kTYPE_GAMEOPTIONS (cFEMemCard_mInstance +0x1BC) writes settings (cMCOverlayManager::SettingsWriteStart). kTYPE_REPLAY
  * saves the replay: cReplay_initSave,
  * a read buffer of the back end's data size filled by cBE_writeToData, then cMCOverlayManager_WriteFile under a title built from
  * the file name and "%s %s%04d". kTYPE_PROFILE saves the profile from the save interface
@@ -386,7 +386,7 @@ void cFEMemCard::writeStart()
         int size = cBE::getBE()->getDataSize();
         cFEMemCard_mInstance->createReadBuffer(size);
         cBE::getBE()->writeToData(cFEMemCard_mInstance->mpStartReadBuffer);
-        cMCOverlayManager_getFileName(app, 0, name, 65);
+        getFileName__17cMCOverlayManageriPvi(app, 0, name, 65);
         strcpy3((unsigned short*)fmt1, "%s-%s%04d");
         cMCOverlayManager::getProductCode(slot, 0x100);
         sprintf1_59A0(title, fmt1, slot, name, app->mFileCursor + 1);
@@ -396,7 +396,7 @@ void cFEMemCard::writeStart()
         void* iface = cBE::getBE()->getInterface(5);
         int profileData = generateSaveProfile__16cBESaveInterfacei(iface, cFEMemCard_mInstance->mPlayerIdx);
         int profileSize = cBESaveInterface::getSaveProfileSize();
-        cMCOverlayManager_getFileName(app2, 1, name, 65);
+        getFileName__17cMCOverlayManageriPvi(app2, 1, name, 65);
         strcpy3((unsigned short*)fmt2, "%s-%s%04d");
         cMCOverlayManager::getProductCode(slot, 0x100);
         sprintf1_59A0(title, fmt2, slot, name, app2->mFileCursor + 1);
@@ -406,7 +406,7 @@ void cFEMemCard::writeStart()
     if (fe->mIsStatusPopupOn == 0 && fe->mAutoSaveOn == 0) {
         fe->mPopupType = 22;
         char* buf = (char*)operator_new(1600, "Temp String", 0x100, 0);
-        cMCOverlayManager_GetMessage(app, buf, 800);
+        GetMessage__17cMCOverlayManagerPv(app, buf, 800);
         cFEMemCard_mInstance->getPopup((unsigned short*)buf, true, true, 0, false, true);
         cFEMemCard_mInstance->mIsStatusPopupOn = 1;
         if (buf != 0) {
@@ -1040,7 +1040,7 @@ INCLUDE_ASM("fe/fememcard", callbackFileNotFound__10cFEMemCard);
  *
  * Callback for the manager's callbackFileNotFound slot (0x38), installed by cFEMemCard::initFEMemCard. Calls the screen's cancel
  * (vtable slot 41, cFEMemCard::cancel) on cFEMemCard_mInstance, clears the cancel word (+0x1E4) that cancel just set, then
- * SetState(kMCOverlay_LoadFailed) (manager vtable slot 1) and cMCOverlayManager_SetAction(manager, 0).
+ * SetState(kMCOverlay_LoadFailed) (manager vtable slot 1) and cMCOverlayManager::SetAction(manager, 0).
  */
 void cFEMemCard::callbackFileNotFound()
 {
@@ -1436,11 +1436,11 @@ INCLUDE_ASM("fe/fememcard", callbackCardsChecked__10cFEMemCard);
  * Moves the card check to the next device, or picks the device to use once every device is checked.
  *
  * Callback for the memory-card manager's callbackCardsChecked slot (0x90), installed by cFEMemCard::initFEMemCard.
- * While mSelectedDevice + 1 is below mMaxDevices it selects that device (cMCOverlayManager_selectDevice) and goes to
+ * While mSelectedDevice + 1 is below mMaxDevices it selects that device (cMCOverlayManager::selectDevice) and goes to
  * InitCardsCheck (49, SetState through vtable slot 1). Otherwise it selects device 0; when the card's IsAvailable (slot
  * 52) says device 0 has no card, an auto-save screen (+0x208 of cFEMemCard_mInstance set) gets screen state 6 and the
  * manager CheckCardsWait (2), and any other screen moves the highlight to the next device with a card
- * (cMCOverlayManager_OnHighlightNextDevice). Then cMCOverlayManager_setSelectedDevice and InitFileCheckDevice (54).
+ * (cMCOverlayManager::OnHighlightNextDevice). Then cMCOverlayManager::setSelectedDevice and InitFileCheckDevice (54).
  */
 void cFEMemCard::callbackCardsChecked()
 {
@@ -1966,12 +1966,12 @@ bool cFEMemCard::onInputBegin(cUIInput* input)
 //100%
 INCLUDE_ASM("fe/fememcard", displayStatusPopup__10cFEMemCard);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_GetMessage_2(void*, unsigned short*, int) __asm__("cMCOverlayManager_GetMessage");
+extern "C" void cMCOverlayManager_GetMessage_2(void*, unsigned short*, int) __asm__("GetMessage__17cMCOverlayManagerPv");
 
 /**
  * Opens the memory-card status popup (popup 22) with the manager's current message and no buttons.
  *
- * Sets popup id 22 (+0x19C), fills an 800-char buffer with cMCOverlayManager_GetMessage and opens it through getPopup
+ * Sets popup id 22 (+0x19C), fills an 800-char buffer with cMCOverlayManager::GetMessage and opens it through getPopup
  * (vtable slot 36) with yes-only, no-buttons and snowflake set, then sets the status-popup flag (+0x210); cFEMemCard::onUpdate
  * refreshes the text every frame while that flag is set.
  */
@@ -1990,10 +1990,10 @@ void cFEMemCard::displayStatusPopup()
 INCLUDE_ASM("fe/fememcard", onUpdate__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-extern "C" bool cMCOverlayManager_isManagerDone(void*);
+extern "C" bool isManagerDone__17cMCOverlayManager(void*);
 
 // The card work is still running: a load waiting on the manager, or the card itself busy.
-#define MEMCARD_BUSY(self, mp) (((self)->mIsLoadWait == 1 && cMCOverlayManager_isManagerDone(mp) == 0) \
+#define MEMCARD_BUSY(self, mp) (((self)->mIsLoadWait == 1 && isManagerDone__17cMCOverlayManager(mp) == 0) \
         || ((self)->mIsLoadWait == 0 && (mp)->mpMemCard->IsBusy() != 0))
 
 /**
@@ -2002,17 +2002,17 @@ extern "C" bool cMCOverlayManager_isManagerDone(void*);
  *
  * Without a popup (mStatusPopup) and with no keyboard (mpKeyboard) it runs the base update: cOVState::onUpdate in game
  * (SSXApp->Game set), cUIState_onUpdate otherwise. The first time (mIsManagerStarted clear) it starts the manager
- * (cMCOverlayManager_ManagerStart), sets mIsManagerStarted, display state kDISPLAY_OFF (mScreenStatus and
- * triggerDisplayState) and the manager's kMCOverlay_InitCardsCheck. cMCOverlayManager_update runs unless mState is
+ * (cMCOverlayManager::ManagerStart), sets mIsManagerStarted, display state kDISPLAY_OFF (mScreenStatus and
+ * triggerDisplayState) and the manager's kMCOverlay_InitCardsCheck. cMCOverlayManager::update runs unless mState is
  * kDONE and the card work is over;
- * busy means mIsLoadWait is 1 and cMCOverlayManager_isManagerDone is false, or mIsLoadWait is 0 and the card's IsBusy
+ * busy means mIsLoadWait is 1 and cMCOverlayManager::isManagerDone is false, or mIsLoadWait is 0 and the card's IsBusy
  * is true. mState picks the handler: kSTART updateStart, kCHECKING updateChecking, kSKIP updateSkip, kSAVING
  * updateSaving, kDELETING updateDeleting, kLOADING updateLoading, kDONE updateDone (only when not busy). With no status
  * popup (mIsStatusPopupOn) and neither auto-load nor auto-save set, a manager mState in a format, save, load or delete
  * progress state (kMCOverlay_FormatProgress, kMCOverlay_InitFormatProgress, kMCOverlay_CreateFile ..
  * kMCOverlay_SaveClosing, kMCOverlay_DeleteProgress, kMCOverlay_DeleteDoneWait, kMCOverlay_InitDeleteProgress,
  * kMCOverlay_LoadStart .. kMCOverlay_LoadDoneWait) opens the status popup (displayStatusPopup); while it is open its
- * text is refreshed (cMCOverlayManager_GetMessage, then the popup's setMessage). Then displayStatus. Without a popup
+ * text is refreshed (cMCOverlayManager::GetMessage, then the popup's setMessage). Then displayStatus. Without a popup
  * and when the card's IsFileInfoValid (the last operation's outcome) is set, the selected slot (the "onmenu" menu's
  * mScrollItemCurrent, else mSlot) decides hideDeleteButton and hideMainButton: no file in the slot (the card's
  * HasFileName) or no card (IsAvailable1).

@@ -3582,7 +3582,7 @@ INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_setTextureFilter__FPv);
  *
  * cPS2GraphicsMan_AddTexture calls it with MMIN 5, MMAG 1, L 0 and a K it computes; the tile constructor in
  * movie/ps2/ps2videodriver
- * (SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD) calls it with zeros.
+ * (SSX_VD_PS2_SINGLE_BUFFERD::SSX_VD_PS2_SINGLE_BUFFERD) calls it with zeros.
  *
  * @param idx  the texture id
  * @param mmin  the minifying filter (MMIN)

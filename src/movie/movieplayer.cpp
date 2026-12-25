@@ -20,13 +20,14 @@ void* MEM_allocalign(void* name, int size, int alignment, int hdrSize, int memTy
 #endif
 
 //100%
-INCLUDE_ASM("movie/movieplayer", tMoviePlayOptions_SetDefaults);
+INCLUDE_ASM("movie/movieplayer", SetDefaults__17tMoviePlayOptions);
 #ifdef SKIP_ASM
 /**
  * Fills a movie play-options block with its defaults: play speed (+0x20) 1.0, draw layer (+0x1C) 31, and every other
  * word (video file +0x0, audio file +0x4, flags +0x8..+0x14, memory type +0x18) 0.
  *
- * Callers (cVidEngine_ReadyVideo, cRealFE's movie start, the rewards video player) fill it in before cMoviePlayer_init.
+ * Callers (cVidEngine_ReadyVideo, cRealFE's movie start, the rewards video player) fill it in before
+ * cMoviePlayer::init.
  */
 void tMoviePlayOptions::SetDefaults()
 {
@@ -45,11 +46,11 @@ void tMoviePlayOptions::SetDefaults()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("movie/movieplayer", __12cMoviePlayer);
 #ifdef SKIP_ASM
-extern "C" void cMoviePlayer_SetSSXREALDefaults();
+extern "C" void SetSSXREALDefaults__12cMoviePlayer();
 
 /**
- * Constructs a movie player (0x44 bytes): installs the movie memory callbacks (cMoviePlayer_SetSSXREALDefaults), sets the play options
- * (+0x14) to their defaults (tMoviePlayOptions_SetDefaults), copies the default play speed (+0x34) to the speed (+0x10) and clears the
+ * Constructs a movie player (0x44 bytes): installs the movie memory callbacks (cMoviePlayer::SetSSXREALDefaults), sets the play options
+ * (+0x14) to their defaults (tMoviePlayOptions::SetDefaults), copies the default play speed (+0x34) to the speed (+0x10) and clears the
  * finished (+0x0), paused (+0x8) and frame (+0xC) words, the decoder (+0x38), the video driver (+0x3C) and the
  * new-frame flag (+0x40).
  */
@@ -69,10 +70,10 @@ cMoviePlayer::cMoviePlayer()
 //100%
 INCLUDE_ASM("movie/movieplayer", _$_12cMoviePlayer);
 #ifdef SKIP_ASM
-extern "C" void cMoviePlayer_purge(cMoviePlayer* self);
+extern "C" void purge__12cMoviePlayer(cMoviePlayer* self);
 
 /**
- * Destroys a movie player: releases everything (cMoviePlayer_purge) and frees the object when g++'s delete flag bit 0
+ * Destroys a movie player: releases everything (cMoviePlayer::purge) and frees the object when g++'s delete flag bit 0
  * is set.
  */
 cMoviePlayer::~cMoviePlayer()
@@ -82,13 +83,13 @@ cMoviePlayer::~cMoviePlayer()
 #endif
 
 //100%
-INCLUDE_ASM("movie/movieplayer", cMoviePlayer_init1);
+INCLUDE_ASM("movie/movieplayer", init1__12cMoviePlayerPCc);
 #ifdef SKIP_ASM
-extern "C" void cMoviePlayer_init(void* self, void* info);
+extern "C" void init__12cMoviePlayerR17tMoviePlayOptions(void* self, void* info);
 
 /**
- * Opens the movie @p videoFile with default play options: purges the player (cMoviePlayer_purge), fills a play-options block with
- * defaults (tMoviePlayOptions_SetDefaults), sets its video file to @p videoFile and opens it (cMoviePlayer_init).
+ * Opens the movie @p videoFile with default play options: purges the player (cMoviePlayer::purge), fills a play-options block with
+ * defaults (tMoviePlayOptions::SetDefaults), sets its video file to @p videoFile and opens it (cMoviePlayer::init).
  *
  * @param videoFile  the video file name
  */
@@ -103,21 +104,21 @@ void cMoviePlayer::init1(const char* videoFile)
 #endif
 
 //100%
-INCLUDE_ASM("movie/movieplayer", cMoviePlayer_init);
+INCLUDE_ASM("movie/movieplayer", init__12cMoviePlayerR17tMoviePlayOptions);
 #ifdef SKIP_ASM
 extern "C" void* RCMP_AV_PLAYER_AV_PLAYER(void* mem, const char* videoFile, int a2, int a3, int a4);
 
 
 /**
- * Opens a movie: purges the player (cMoviePlayer_purge), copies the 0x24-byte play options @p cfg to +0x14 and creates the
+ * Opens a movie: purges the player (cMoviePlayer::purge), copies the 0x24-byte play options @p cfg to +0x14 and creates the
  * REAL decoder (+0x38).
  *
  * Copies the options' play speed (+0x34) to the speed (+0x10). The decoder memory (0x78 bytes) comes from the movie
  * allocator table RCMP_rcmp_sys. With an audio file name (+0x18, non-empty) it builds the decoder with RCMP_AV_PLAYER::AV_PLAYER1
  * (video +0x14, 0x60000, audio file, 0x20000), else with RCMP_AV_PLAYER_AV_PLAYER (video, 0x80000); both also get whether the
- * options word +0x24 is set and whether the word +0x1C is clear. Callers then start it with cMoviePlayer_asyncPlay.
+ * options word +0x24 is set and whether the word +0x1C is clear. Callers then start it with cMoviePlayer::asyncPlay.
  *
- * @param cfg  the play options (filled from tMoviePlayOptions_SetDefaults's defaults)
+ * @param cfg  the play options (filled from tMoviePlayOptions::SetDefaults's defaults)
  * @return 1 (always)
  */
 int cMoviePlayer::init(tMoviePlayOptions& cfg)
@@ -148,7 +149,7 @@ int cMoviePlayer::init(tMoviePlayOptions& cfg)
 #endif
 
 //100%
-INCLUDE_ASM("movie/movieplayer", cMoviePlayer_purge);
+INCLUDE_ASM("movie/movieplayer", purge__12cMoviePlayer);
 #ifdef SKIP_ASM
 /**
  * Releases the player's movie resources and resets its state.
@@ -188,7 +189,7 @@ void cMoviePlayer::purge()
 #endif
 
 //100%
-INCLUDE_ASM("movie/movieplayer", cMoviePlayer_startPlay);
+INCLUDE_ASM("movie/movieplayer", startPlay__12cMoviePlayer);
 #ifdef SKIP_ASM
 /**
  * Starts playback: fetches the first frame (RCMP_AV_PLAYER::GetFirstFrame(decoder, 1, 33)) into +0xC and sets the new-frame flag
@@ -214,12 +215,12 @@ void cMoviePlayer::startPlay()
 #endif
 
 //100%
-INCLUDE_ASM("movie/movieplayer", cMoviePlayer_syncPlay);
+INCLUDE_ASM("movie/movieplayer", syncPlay__12cMoviePlayer);
 #ifdef SKIP_ASM
 /**
  * Plays the whole movie before returning, when a decoder (+0x38) exists.
  *
- * Starts playback (cMoviePlayer_startPlay), then until finished (+0x0): draws the frame (driver slot 5 when redraw +0x4 is set,
+ * Starts playback (cMoviePlayer::startPlay), then until finished (+0x0): draws the frame (driver slot 5 when redraw +0x4 is set,
  * else slot 4 with the frame +0xC), shows it (graphics manager slot 20, cPS2GraphicsMan_DrawFrame), runs
  * SYNCTASK_run(0) and THREAD_yield(0), and when the decoder is due (RCMP_AV_PLAYER::IsTimeForDecode) completes the draw (driver slot 6)
  * and fetches the next frame for the decoder's time (+0x48, RCMP_AV_PLAYER::GetFrame). Without a frame it asks RCMP_AV_PLAYER::IsAudioFinished
@@ -257,10 +258,10 @@ void cMoviePlayer::syncPlay()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("movie/movieplayer", cMoviePlayer_asyncPlay);
+INCLUDE_ASM("movie/movieplayer", asyncPlay__12cMoviePlayer);
 #ifdef SKIP_ASM
 /**
- * Starts asynchronous playback: when a decoder (+0x38) exists, starts it (cMoviePlayer_startPlay).
+ * Starts asynchronous playback: when a decoder (+0x38) exists, starts it (cMoviePlayer::startPlay).
  *
  * @return true when started, false without a decoder
  */
@@ -275,7 +276,7 @@ bool cMoviePlayer::asyncPlay()
 #endif
 
 //100%
-INCLUDE_ASM("movie/movieplayer", cMoviePlayer_asyncRender);
+INCLUDE_ASM("movie/movieplayer", asyncRender__12cMoviePlayeri);
 #ifdef SKIP_ASM
 /**
  * Draws the movie for this frame, when a decoder (+0x38) and a video driver (+0x3C) exist.
@@ -307,7 +308,7 @@ void cMoviePlayer::asyncRender(int force)
 #endif
 
 //100%
-INCLUDE_ASM("movie/movieplayer", cMoviePlayer_asyncUpdate);
+INCLUDE_ASM("movie/movieplayer", asyncUpdate__12cMoviePlayer);
 #ifdef SKIP_ASM
 /**
  * Movie player step: decodes the next frame when it is due and notices when the movie has finished.
@@ -337,7 +338,7 @@ void cMoviePlayer::asyncUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("movie/movieplayer", cMoviePlayer_asyncPause);
+INCLUDE_ASM("movie/movieplayer", asyncPause__12cMoviePlayer);
 #ifdef SKIP_ASM
 /**
  * Pauses the movie: when a decoder (+0x38) and a driver (+0x3C) exist and it is neither finished (+0x0) nor already
@@ -355,7 +356,7 @@ void cMoviePlayer::asyncPause()
 #endif
 
 //100%
-INCLUDE_ASM("movie/movieplayer", cMoviePlayer_asyncResume);
+INCLUDE_ASM("movie/movieplayer", asyncResume__12cMoviePlayer);
 #ifdef SKIP_ASM
 /**
  * Resumes a paused movie: when a decoder (+0x38) and a driver (+0x3C) exist, it has not finished (+0x0) and it is
@@ -373,12 +374,12 @@ void cMoviePlayer::asyncResume()
 #endif
 
 //100%
-INCLUDE_ASM("movie/movieplayer", cMoviePlayer_SetSSXREALDefaults);
+INCLUDE_ASM("movie/movieplayer", SetSSXREALDefaults__12cMoviePlayer);
 #ifdef SKIP_ASM
-void* cMoviePlayer_SSXFreeMemFunc(void* self) __asm__("cMoviePlayer_SSXFreeMemFunc__FPv");
+void* cMoviePlayer_SSXFreeMemFunc(void* self) __asm__("SSXFreeMemFunc__12cMoviePlayer");
 
 /**
- * Installs the movie memory callbacks in RCMP_rcmp_sys: allocate cMoviePlayer_SSXAllocMemFunc, free cMoviePlayer_SSXFreeMemFunc, memory type 0x400.
+ * Installs the movie memory callbacks in RCMP_rcmp_sys: allocate cMoviePlayer_SSXAllocMemFunc, free cMoviePlayer::SSXFreeMemFunc, memory type 0x400.
  *
  * The decoder and video driver code allocate through this table.
  */
@@ -417,7 +418,7 @@ void* cMoviePlayer_SSXAllocMemFunc(void* blockName, int byteCount, int align, in
 
 
 //99.29%
-INCLUDE_ASM("movie/movieplayer", cMoviePlayer_SSXFreeMemFunc__FPv);
+INCLUDE_ASM("movie/movieplayer", SSXFreeMemFunc__12cMoviePlayer);
 #ifdef SKIP_ASM
 /**
  * Movie free callback: releases the block @p self through MEM_free.
