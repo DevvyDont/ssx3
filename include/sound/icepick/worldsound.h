@@ -112,7 +112,7 @@ CHECK_SIZE(tAudioVolumeAmbient, 0x18);
 
 // One placed instance's audio (On Tour struct tInstanceAudio, 0x18), filed in the world's nash as a typed space node.
 // On Tour declares the members inside two anonymous unions (at 0x0 and 0x10) whose members its dump does not list:
-// the names below are ours. [U] func_002B6B50 (the world audio file's resolve) walks the file's array of them (count
+// the names below are ours. [U] ResolveAudioFile (the world audio file's resolve) walks the file's array of them (count
 // at +0xC, the array at +0x10, 0x18 each): it turns mpAudioData from a file offset into a pointer and mpInstance from
 // a resource id into the instance record (0 when it is not loaded), and points the record's m_pInstanceAudio back here.
 struct tInstanceAudio {
@@ -192,6 +192,7 @@ struct cWorldSound {
 
     // Methods bound to their retail symbols by asm labels.
     int InitWorldAudioFile(int icePickData) __asm__("cWorldSound_InitWorldAudioFile");
+    int ResolveAudioFile(char* pIcePickData) __asm__("func_002B6B50");   // [O] name
     void PurgeWorldAudioFile(char* icePickData) __asm__("cWorldSound_PurgeWorldAudioFile");
     int CreateAudioGrid(char* icePickData, tInstanceAudio* entries, int n) __asm__("cWorldSound_CreateAudioGrid");
     void CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector& lo, t3Vector& hi)
@@ -221,6 +222,5 @@ CHECK_OFFSET(cWorldSound, m_AudioRenderHull, 0x244);
 CHECK_OFFSET(cWorldSound, unk_248, 0x248);
 CHECK_SIZE(cWorldSound, 0x250);
 
-extern "C" void func_002B6B50(void* self, int icePickData);
 
 #endif /* SOUND_ICEPICK_WORLDSOUND_H */

@@ -58,7 +58,6 @@ cMagnetModifier_intersect	object/magnetmodifier	292
 func_0041610C	seg/seg_316FB8	260
 func_0031C128	bx/math3d	256
 func_0035D908	object/rigidbody	248
-func_002B6B50	sound/icepick/worldsound	208
 func_0040B130	seg/seg_2FE810	196
 func_0041605C	seg/seg_316FB8	176
 func_003B43C0	ealib/seg_2B4578	136

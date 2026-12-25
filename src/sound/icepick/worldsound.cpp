@@ -8,6 +8,7 @@
 #include "sound/icepick/worldsound.h"
 #include "ai/rider.h"
 #include "object/instancenode.h"
+#include "world/world.h"
 #include "world/worldview.h"
 #include "bx/mathconst.h"
 #include "bx/memnew.h"
@@ -51,7 +52,7 @@ cWorldSound::~cWorldSound()
 INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_InitWorldAudioFile);
 #ifdef SKIP_ASM
 /**
- * Registers a loaded world audio file: passes it to func_002B6B50 when @p icePickData is set; returns 1.
+ * Registers a loaded world audio file: passes it to ResolveAudioFile when @p icePickData is set; returns 1.
  *
  * The world view calls it with the file data and its resource id when a world audio file loads.
  *
@@ -61,7 +62,7 @@ INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_InitWorldAudioFile);
 int cWorldSound::InitWorldAudioFile(int icePickData)
 {
     if (icePickData != 0) {
-        func_002B6B50(this, icePickData);
+        ResolveAudioFile((char*)icePickData);
     }
     return 1;
 }
@@ -85,19 +86,57 @@ void cWorldSound::PurgeWorldAudioFile(char* icePickData)
 }
 #endif
 
+#ifdef SKIP_ASM
+// The head of a world audio (IcePick) file (name ours): On Tour's CreateAudioGrid takes the same list and count.
+struct sIcePickData {
+    signed char mWrongEndian;       // 0x00 [O] On Tour logs "World Audio Data File is the wrong endian!" when set
+    char unk_001[0xB];              // 0x01 not read here
+    int mNumInstAudio;              // 0x0C [U] the count of the records
+    tInstanceAudio mInstAudio[1];   // 0x10 [U] the records
+};
+#endif
+
+//100%
 INCLUDE_ASM("sound/icepick/worldsound", func_002B6B50);
+#ifdef SKIP_ASM
+/**
+ * Resolves a loaded world audio file: each record's data offset becomes a pointer and its resource id the instance (0
+ * when that is not loaded), which points back at the record; then files the records in the grid (CreateAudioGrid).
+ *
+ * @param pIcePickData  the world audio file data
+ * @return CreateAudioGrid's 1, or 0 when there is no data or it is of the wrong endian
+ */
+int cWorldSound::ResolveAudioFile(char* pIcePickData)
+{
+    if (pIcePickData == 0) {
+        return 0;
+    }
+    sIcePickData* file = (sIcePickData*)pIcePickData;
+    if (file->mWrongEndian != 0) {
+        return 0;
+    }
+    int n = file->mNumInstAudio;
+    tInstanceAudio* list = file->mInstAudio;
+    tInstanceAudio* e = list;
+    for (int i = 0; i < n; i++, e++) {
+        e->mpAudioData = (tAudioData*)(pIcePickData + (int)e->mpAudioData);
+        tResourceID rid((unsigned int)e->mpInstance);    // PORT: the file holds an id where the pointer goes
+        if (rid != tResourceID::Invalid()) {
+            e->mpInstance = cWorld::getTheWorld()->getInstanceResource(rid);
+        } else {
+            e->mpInstance = 0;
+        }
+        if (e->mpInstance != 0) {
+            e->mpInstance->m_pInstanceAudio = e;
+        }
+    }
+    return CreateAudioGrid(pIcePickData, list, n);
+}
+#endif
 
 //100%
 INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_DesolveAudioFile);
 #ifdef SKIP_ASM
-// The head of a world audio (IcePick) file as DesolveAudioFile reads it (name ours): the instance-audio count at
-// +0xC and the tInstanceAudio records from +0x10 (On Tour's CreateAudioGrid takes the same list and count).
-struct sIcePickData {
-    char unk_000[0xC];              // 0x00 not read here
-    int mNumInstAudio;              // 0x0C [U] DesolveAudioFile's loop bound
-    tInstanceAudio mInstAudio[1];   // 0x10 [U] the records it walks (0x18 bytes each)
-};
-
 /**
  * Removes every active audio instance of a world audio file from the audio grid (RemoveInstanceFromGrid).
  *
