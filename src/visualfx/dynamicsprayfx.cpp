@@ -1071,39 +1071,6 @@ void cDynamicSprayFX::update()
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_updateCarveSpray);
 #ifdef SKIP_ASM
-// FAKEMATCH: identical if/else arms `if (self) { m = k; } else { m = k; }` inside the `k < 1.0f` arm of the m clamp
-// (the extra branch changes
-// cse1's path, so the clamps' 1.0 keeps its own copy instead of being folded into fs0); plain form 99.53%.
-// Byte-identical and behaves like the plain form; landed marked under
-// the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
-extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
-
-// Member names cDynamicSprayFX's (ai/riderhandler.h).
-struct sWakeFxFE88 {
-    char* obj;                  // 0x00
-    char pad4[0x24];            // 0x04
-    char* mEmitters;            // 0x28
-    char* mSprayData;           // 0x2C
-    t4Vector mBoardUp;          // 0x30
-    char pad40[0x10];           // 0x40
-    t4Vector mBoardForward;     // 0x50
-    char pad60[0x30];           // 0x60
-    t4Vector mColour;           // 0x90
-    t4Vector mBoardPos;         // 0xA0
-    int mbSprayOn;              // 0xB0
-    float mEdgeLean;            // 0xB4
-    float mSpeed;               // 0xB8
-    float mAbsSpeed;            // 0xBC
-    t4Vector mVelocityDir;      // 0xC0
-    char* mpSurfData;           // 0xD0
-};
-
-struct sWakeVtFE88 {
-    short delta;
-    short index;
-    t4Vector* (*fn)(void*);
-};
-
 // PORT: g++ minimum operator (<?).
 static inline float wakeClampFE88(float v, float lo, float hi)
 {
@@ -1120,63 +1087,12 @@ static inline float wakeClampFE88(float v, float lo, float hi)
     return r;
 }
 
-#if RETAIL_VTABLES
-/**
- * Updates spray emitter 3 (+0x28 + 0x630): a side spray thrown off the board edge while carving.
- *
- * Runs only while spraying (+0xB0) and when a random number is below the surface record's chance (+0xD0, +0x6C). The
- * emission point is 15 units ahead of the board (+0xA0 plus +0x30 * 15), scattered by cDynamicSprayFX_scatterEmitPosition. The emit chance
- * combines the rider's lean (|mSlewed[3].cur|), the carve value +0xB4 and how far the board faces across its velocity
- * (rider +0x3B0 against +0xC0), scaled down below a speed of about 555. The velocity mixes the rider velocity,
- * mGroundNormal and the board's side direction with settings set 3 (+0x2C, +0x390..+0x39C), the last two scaled by the
- * speed (+0xBC). Otherwise the emitter is updated with nothing to emit. Steps are 1/60 s
- * (cDynamicColourEmitter_update).
- */
-extern "C" void cDynamicSprayFX_updateCarveSpray(sWakeFxFE88* self)
+static inline float Cap(const float& v, const float& hi)
 {
-    void* em = self->mEmitters + 0x630;
-    if (self->mbSprayOn != 0) {
-        float lim = *(float*)(self->mpSurfData + 0x6C);
-        if (wakeRandE398() < lim) {
-        t4Vector pos = self->mBoardPos + self->mBoardUp * 15.0f;
-        cDynamicSprayFX_scatterEmitPosition((cDynamicSprayFX*)self, &pos);
-        float k = wakeAbsE398(Vec4Dot(*(t4Vector*)(self->obj + 0x3B0), self->mVelocityDir)) * 1.5f;
-        float faceFactor;
-        if (k < 1.0f) {
-            if (self) {
-                faceFactor = k;
-            } else {
-                faceFactor = k;
-            }
-        } else {
-            faceFactor = 1.0f;
-        }
-        float leanFactor = (wakeAbsE398(*(float*)(self->obj + 0x214)) - 0.2f) * 3.0f;
-        float carveFactor = (wakeAbsE398(self->mEdgeLean) - -0.2f) * 0.8f + faceFactor;
-        float leanChance = wakeClampFE88(leanFactor, 0.0f, 1.0f) * 0.3f;
-        float w = leanChance < wakeClampFE88(carveFactor, 0.0f, 1.0f) ? wakeClampFE88(carveFactor, 0.0f, 1.0f) : leanChance;
-        float dt = 0.01666666753590107f;
-        w *= wakeClampFE88((self->mSpeed * 0.035999998450279236f - 20.0f) * dt, 0.0f, 1.0f);
-        int alive = wakeRandE398() < w;
-        t4Vector side = Vec3Cross(self->mBoardForward, *(t4Vector*)(self->obj + 0x370));
-        if (self->mEdgeLean < 0.0f) {
-            t4Vector n = side * -1.0f;
-            side = n;
-        }
-        char* sub = self->obj + 0x6C0;
-        sWakeVtFE88* vt = *(sWakeVtFE88**)sub;
-        t4Vector* riderVel = vt[2].fn(sub + vt[2].delta);
-        t4Vector vel = *riderVel * *(float*)(self->mSprayData + 0x390)
-                + *(t4Vector*)(self->obj + 0x370) * *(float*)(self->mSprayData + 0x394)
-                + *(t4Vector*)(self->obj + 0x370) * *(float*)(self->mSprayData + 0x398) * self->mAbsSpeed
-                + side * *(float*)(self->mSprayData + 0x39C) * self->mAbsSpeed;
-        cDynamicColourEmitter_update(em, &pos, &vel, &self->mColour, alive, dt);
-        return;
-        }
-    }
-    cDynamicColourEmitter_update(em, &self->mBoardPos, 0, 0, 0, 0.01666666753590107f);
+    if (v < hi) return v;
+    return hi;
 }
-#else
+
 /**
  * Updates spray emitter 3: a side spray thrown off the board edge while carving.
  *
@@ -1185,7 +1101,7 @@ extern "C" void cDynamicSprayFX_updateCarveSpray(sWakeFxFE88* self)
  * rider's lean (|mSlewed[3].cur|), the carve value mEdgeLean and how far the board faces across its motion (mGroundSide
  * against mVelocityDir), scaled down below a speed of about 555. The velocity mixes the rider's velocity, mGroundNormal
  * and the board's side direction with spray settings 3, the last two scaled by mAbsSpeed. Otherwise the emitter is
- * updated with nothing to emit. Steps are 1/60 s (cDynamicColourEmitter_update).
+ * updated with nothing to emit.
  */
 void cDynamicSprayFX::updateCarveSpray()
 {
@@ -1194,16 +1110,15 @@ void cDynamicSprayFX::updateCarveSpray()
         if (wakeRandE398() < mpSurfData->RockSprayChance) {
             t4Vector pos = mBoardPos + mBoardUp * 15.0f;
             scatterEmitPosition(&pos);
-            float k = wakeAbsE398(Vec4Dot(mGroundSide, mVelocityDir)) * 1.5f;
-            float faceFactor = k < 1.0f ? k : 1.0f;
+            float across = wakeAbsE398(Vec4Dot(mGroundSide, mVelocityDir)) * 1.5f;
+            float faceFactor = Cap(across, 1.0f);
             float leanFactor = (wakeAbsE398(mSlewed[3].cur) - 0.2f) * 3.0f;
             float carveFactor = (wakeAbsE398(mEdgeLean) - -0.2f) * 0.8f + faceFactor;
             float leanChance = wakeClampFE88(leanFactor, 0.0f, 1.0f) * 0.3f;
-            float carveChance = wakeClampFE88(carveFactor, 0.0f, 1.0f);
-            float w = leanChance < carveChance ? carveChance : leanChance;
-            float dt = 0.01666666753590107f;
-            w *= wakeClampFE88((mSpeed * 0.035999998450279236f - 20.0f) * dt, 0.0f, 1.0f);
-            int alive = wakeRandE398() < w;
+            float chance = leanChance < wakeClampFE88(carveFactor, 0.0f, 1.0f) ? wakeClampFE88(carveFactor, 0.0f, 1.0f)
+                                                                              : leanChance;
+            chance *= wakeClampFE88((mSpeed * 0.036f - 20.0f) * (1.0f / 60.0f), 0.0f, 1.0f);
+            bool alive = wakeRandE398() < chance;
             t4Vector side = Vec3Cross(mBoardForward, mGroundNormal);
             if (mEdgeLean < 0.0f) {
                 t4Vector n = side * -1.0f;
@@ -1211,16 +1126,15 @@ void cDynamicSprayFX::updateCarveSpray()
             }
             cBeing& being = *this;
             t4Vector* riderVel = being.getVelocity();
-            const sSprayParams& carve = mSprayData[3];
-            t4Vector vel = *riderVel * carve.velocityScale + mGroundNormal * carve.normalScale
-                    + mGroundNormal * carve.normalSpeedScale * mAbsSpeed + side * carve.sideSpeedScale * mAbsSpeed;
-            cDynamicColourEmitter_update(em, &pos, &vel, &mColour, alive, dt);
+            t4Vector vel = *riderVel * mSprayData[3].velocityScale + mGroundNormal * mSprayData[3].normalScale
+                + mGroundNormal * mSprayData[3].normalSpeedScale * mAbsSpeed
+                + side * mSprayData[3].sideSpeedScale * mAbsSpeed;
+            em->update(&pos, &vel, &mColour, alive, 1.0f / 60.0f);
             return;
         }
     }
-    cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 0.01666666753590107f);
+    em->update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -1275,7 +1189,8 @@ struct tRandomBurst : t4Vector {
  * Otherwise, on a surface that has chunks, they emit by chance while the board sprays: the surface's share for the size
  * times the stronger of the carve (the edge's lean and how far the board faces across its motion) and the lean, each
  * growing with the speed. A carve throws the chunks with the wake where the surface says so and there is one, else by
- * the emitter's settings; a lean throws them up at random. With no spray both emitters are updated with nothing to emit.
+ * the emitter's settings; a lean throws them up at random. With no spray both emitters are updated with nothing to
+ * emit.
  */
 void cDynamicSprayFX::updateChunkSpray()
 {
