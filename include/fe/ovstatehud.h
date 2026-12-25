@@ -6,11 +6,11 @@
 // wipeout meter, "Now Playing" big-radio popup, slope-style places, countdown, message and skip lines.
 // EA's source is fe/ovstatehud.cpp (the July 2003 preview's strings; On Tour's asserts name ovstatehud.cpp too).
 // Retail code: fe/ovstatehud (ctor 0x001E9A30 ... cOVStateHUD1P_renderMultiText1 0x001F2DB0) and the out-of-line
-// helpers in fe/all_in_one_fe (cOVStateHUD1P_cOVStateHUD1P1, the destructor, cOVStateHUD1P_renderWipeoutMeter 0x0021D9A0 ...
+// helpers in fe/all_in_one_fe (cOVStateHUD1P::cOVStateHUD1P, the destructor, cOVStateHUD1P_renderWipeoutMeter 0x0021D9A0 ...
 // cOVStateHUD1P_renderNISSkipMessage 0x00220AD0).
 //
 // Size 0xC98:
-//   [R] operator new(3224, "cOVStateHUD1P") + cOVStateHUD1P_cOVStateHUD1P(mem, engine, 0) in main/gameload; the last field the code
+//   [R] operator new(3224, "cOVStateHUD1P") + cOVStateHUD1P::cOVStateHUD1P(mem, engine, 0) in main/gameload; the last field the code
 //       touches is the float at 0xC94 (onCreateScreen, onUpdate, onRender2D).
 //   [O] On Tour's class is 0xCC0: its tail from mTextUberIndexLast to mNISSkipMessageFrame sits 0x20 higher
 //       (0x57C ... 0xCB4) and its rider infos are 0x60 instead of retail's 0x8C (no course-progress tracker).
@@ -27,7 +27,7 @@
 // string (mpTimeDivider), the "switch" texture (0x470), 26 gen textures, 5x3 boost textures, the "Sphere" texture
 // and two extra bar configs.
 // Evidence tags:
-//   [R] retail's constructors (cOVStateHUD1P_cOVStateHUD1P, cOVStateHUD1P_cOVStateHUD1P1), destructor and allocation size;
+//   [R] retail's constructors (cOVStateHUD1P::cOVStateHUD1P, cOVStateHUD1P::cOVStateHUD1P), destructor and allocation size;
 //   [U] how retail code uses the field (C bodies in src/fe/ovstatehud.cpp and src/fe/all_in_one_fe.cpp; the asm of
 //       onUpdate / onRender2D / func_002204A0);
 //   [O] SSX On Tour's DWARF (class cOVStateHUD1P, tHUDRiderInfo, tBigRadioText, tSSPlaceInfo, tBarConfig,
@@ -64,12 +64,10 @@ struct cTextureElement {
     float mBottom;                  // 0x18 [O]; [R] 1.0
     unsigned int mHashID;           // 0x1C [O]
 
-    // Methods bound to their retail symbols by asm labels.
-    void render(tRect rect, tARGB colour, int flags) __asm__("cTextureElement_render");
-    void render2(tRect rect, tARGB colour, int flags, float fillFraction) __asm__("cTextureElement_render2");
-    void renderTiled(tRect destRect, tARGB colour, int flags, float tx, float ty)
-        __asm__("cTextureElement_renderTiled");
-    void renderRot(tRect destRect, t3Matrix transform, tARGB colour, int flags) __asm__("cTextureElement_renderRot");
+    void render(tRect rect, tARGB colour, int flags);
+    void render2(tRect rect, tARGB colour, int flags, float fillFraction);
+    void renderTiled(tRect destRect, tARGB colour, int flags, float tx, float ty);
+    void renderRot(tRect destRect, t3Matrix transform, tARGB colour, int flags);
 };
 
 // One player's HUD state (On Tour tHUDRiderInfo, 0x60; retail 0x8C with the tracker at 0x8). Placed by the two
@@ -79,9 +77,9 @@ struct tHUDRiderInfo {
     int rider;                      // 0x00 [O]; [U] onCreateScreen: the local rider's cBeing getAIIndex() (On Tour stores
                                     //       the same call's result here)
     int playerID;                   // 0x04 [O]; [U] onCreateScreen: the rider's index in the race (On Tour: player index)
-    cHUDRadar radar;                // 0x08 (name ours) [R] course-progress tracker (cHUDRadar_cHUDRadar constructs
+    cHUDRadar radar;                // 0x08 (name ours) [R] course-progress tracker (cHUDRadar::cHUDRadar constructs
                                     //       it, vptr cHUDRadar_vtbl at its 0x38; _$_9cHUDRadar destroys it;
-                                    //       cHUDRadar_init lays it out); retail only
+                                    //       cHUDRadar::init lays it out); retail only
     int currRank;                   // 0x44 [O]; [U] -1
     float rankAnimFrame;            // 0x48 [O]; [U] 1.0
     float rankGlowFrame;            // 0x4C [O]; [U] -1.0
@@ -122,7 +120,7 @@ struct tBarConfig {
 // One HUD element's layout (On Tour struct tHUDDef, 0x24): the const tables in .rodata the HUD renderers take a
 // pointer into (D_00477000 ...; renderTime1 / renderText index them by 0x24). [O] tHUDDef (same members and offsets);
 // [P] the preview mangles the type (renderTrickLevel__13cOVStateHUD1PPC7tHUDDef ...); [R] retail's out-of-line
-// accessors tHUDDef_getPos / tHUDDef_getSize / tHUDDef_getScale / tHUDDef_getColour. Replaces ovstatehud.cpp's
+// accessors tHUDDef_getPos / tHUDDef_getSize / tHUDDef_getScale / tHUDDef::getColour. Replaces ovstatehud.cpp's
 // sHudElem_9AD0 / sHudElemDef_001F16C0 and cOVStateHUDElem views (same layout).
 struct tARGB;
 struct t4Vector;
@@ -134,7 +132,7 @@ struct tHUDDef {
     short sy;                       // 0x06 [O]; [U] tHUDDef_getSize: the height
     float xx;                       // 0x08 [O]; [U] tHUDDef_getScale: the x scale
     float xy;                       // 0x0C [O]; [U] tHUDDef_getScale: the y scale
-    float a;                        // 0x10 [O]; [U] tHUDDef_getColour copies a, r, g, b into a tARGB
+    float a;                        // 0x10 [O]; [U] tHUDDef::getColour copies a, r, g, b into a tARGB
     float r;                        // 0x14 [O]
     float g;                        // 0x18 [O]
     float b;                        // 0x1C [O]
@@ -146,8 +144,8 @@ struct tHUDDef {
     // Methods bound to their retail symbols by asm labels.
     void getPos(void* outPos) __asm__("tHUDDef_getPos");
     void getSize(void* outVec, void* fallback) __asm__("tHUDDef_getSize");
-    void getColour(tARGB& clr) const __asm__("tHUDDef_getColour__FPvT0");        // [O]
-    void getColour(t4Vector& clr) const __asm__("tHUDDef_getColour1__FPvT0");    // [O]
+    void getColour(tARGB& clr) const;        // [O]
+    void getColour(t4Vector& clr) const;    // [O]
     void getScale(void* outRange) __asm__("tHUDDef_getScale__FPvT0");
 };
 
@@ -270,12 +268,11 @@ struct cOVStateHUD1P : public cUIState {
     float mNISSkipMessageFrame;     // 0xC94 [O]; [U] -1.0 (onCreateScreen); onUpdate / onRender2D
 
     // Methods bound to their retail symbols by asm labels.
-    cOVStateHUD1P() __asm__("cOVStateHUD1P_cOVStateHUD1P1");
-    cOVStateHUD1P(cUIEngine* engine, int unused) __asm__("cOVStateHUD1P_cOVStateHUD1P");
-    void renderRank(char* obj, int* rider, int x) __asm__("cOVStateHUD1P_renderRank");
-    void renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2Vector* scale, float alpha)
-        __asm__("cOVStateHUD1P_renderTrickLevel");
-    void renderFinishMessage(int elems, int* rider, int x, int flag) __asm__("cOVStateHUD1P_renderFinishMessage");
+    cOVStateHUD1P();
+    cOVStateHUD1P(cUIEngine* engine, int unused);
+    void renderRank(char* obj, int* rider, int x);
+    void renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2Vector* scale, float alpha);
+    void renderFinishMessage(int elems, int* rider, int x, int flag);
     void renderSpeed(const tHUDDef* obj, cRider* rider, int x) __asm__("cOVStateHUD1P_renderSpeed");
     void func_002204A0(tHUDDef* defs, int slideX) __asm__("func_002204A0");
     void renderNISSkipMessage(char* obj, float progress) __asm__("cOVStateHUD1P_renderNISSkipMessage");
@@ -296,30 +293,26 @@ struct cOVStateHUD1P : public cUIState {
                     tARGB* color, float* rect, int align, int flags)
         __asm__("cOVStateHUD1P_renderText");
     void renderText1(float blend, cFont* font, tHUDDef* defs, int idx1, int idx2, const char* str, int reflect,
-                     float* scaleMul, float* posOff, tARGB* color, float* rect, int align, int flags)
-                         __asm__("cOVStateHUD1P_renderText1");
+                     float* scaleMul, float* posOff, tARGB* color, float* rect, int align, int flags);
     void renderText2(cFont* font, tHUDDef* defs, int idx, const unsigned short* str, int reflect, float* scaleMul,
                      float* posOff, tARGB* color, float* rect, int align, int flags)
                          __asm__("cOVStateHUD1P_renderText2");
     void renderText3(float blend, cFont* font, tHUDDef* defs, int idx1, int idx2, const unsigned short* str,
-                     int reflect, float* scaleMul, float* posOff, tARGB* color, float* rect, int align, int flags)
-                         __asm__("cOVStateHUD1P_renderText3");
+                     int reflect, float* scaleMul, float* posOff, tARGB* color, float* rect, int align, int flags);
     void renderMultiText(cFont* font, tHUDDef* defs, int idx, const char* str, int flags, float* rect)
         __asm__("cOVStateHUD1P_renderMultiText");
     void renderMultiText1(cFont* font, tHUDDef* defs, int idx, const unsigned short* str, int flags, float* rect)
         __asm__("cOVStateHUD1P_renderMultiText1");
     virtual ~cOVStateHUD1P();   // g++'s own symbol _$_13cOVStateHUD1P (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cOVStateHUD1P_onCreateScreen");
-    void renderCollectibles(char* obj, cRider* rider, int x, float animFrame)
-        __asm__("cOVStateHUD1P_renderCollectibles");
-    virtual int handleEvent(int msg, void* pParam) __asm__("cOVStateHUD1P_handleEvent");
+    virtual void onCreateScreen();
+    void renderCollectibles(char* obj, cRider* rider, int x, float animFrame);
+    virtual int handleEvent(int msg, void* pParam);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void onRender2D() __asm__("cOVStateHUD1P_onRender2D");
-    virtual void onUpdate() __asm__("cOVStateHUD1P_onUpdate");
+    virtual void onUpdate();
     static float calcElemPosX(int hudState, int align, int flags, float x, float y, float z)
         __asm__("cOVStateHUD1P_calcElemPosX");
-    static float calcElemPosY(int hudState, int mode, float pos, float width, float scale)
-        __asm__("cOVStateHUD1P_calcElemPosY");
+    static float calcElemPosY(int hudState, int mode, float pos, float width, float scale);
 
     static char rankHUDDefs[] __asm__("cOVStateHUD1P_rankHUDDefs");
     static char* uberLetters __asm__("cOVStateHUD1P_uberLetters");
@@ -449,15 +442,15 @@ RETAIL_VTABLE_ALIAS("_vt$13cOVStateHUD1P", "cOVStateHUD1P_vtbl")
 // whether there are scores): picking the entry with misc data 1 (event 5) asks the custom interface (the engine's first
 // word, slot 4) for the next state and pushes it.
 // EA's source: d:/ssx/code/source/fe/ovstatehud.cpp (preview assert strings; the unit is fe/ovstatehud). Retail code:
-// onCreateScreen / onWidgetEvent in fe/ovstatehud (0x001E8FF0, 0x001E9130); the ctors cOVStateHiScoreList_cOVStateHiScoreList1 (engine 0) /
-// cOVStateHiScoreList_cOVStateHiScoreList (pEngine, id) and the dtor in fe/all_in_one_fe (0x0021D070 ... 0x0021D138).
+// onCreateScreen / onWidgetEvent in fe/ovstatehud (0x001E8FF0, 0x001E9130); the ctors cOVStateHiScoreList::cOVStateHiScoreList (engine 0) /
+// cOVStateHiScoreList::cOVStateHiScoreList (pEngine, id) and the dtor in fe/all_in_one_fe (0x0021D070 ... 0x0021D138).
 //
 // Size 0x9C: [O] On Tour's class is 0x90 = On Tour's cOVState (no members of its own); retail's cOVState is 0x9C
 // (fe/ovstate.h) and the ctors write nothing past mOVID (0x98). Retail never calls the ctors (no allocation site).
 // Base: cOVState (fe/ovstate.h, 0x9C) : cUIState : cListNode (vptr at 0x8). Both ctors (engine 0 / (pEngine, id)) run
 // cUIState_cUIState, the inlined cOVState ctor (mOVID, the three bools, cOVState_vtbl, mszChatBuff = " ") and store
 // cOVStateHiScoreList_vtbl (0x00473B78, 25 slots: 1 dtor, 4 onCreateScreen, 19 onWidgetEvent,
-// 25 cOVState_allowPauseMenu); the dtor stores cOVState_vtbl and runs cUIState__cUIState.
+// 25 cOVState::allowPauseMenu); the dtor stores cOVState_vtbl and runs cUIState__cUIState.
 // Derives from cOVState (fe/ovstate.h); its own members at their retail offsets. fe/ovstate.h has the inherited fields'
 // full evidence. Evidence tags: [R] retail's ctors / dtor; [P] the July 2003 preview (fe/ovstate.h); [U] how retail
 // code uses the field; [O] SSX On Tour's DWARF (builds/x/ontour_kor/dwarf/types.h): names, types and order.
@@ -471,12 +464,11 @@ struct cOVStateHiScoreList : public cOVState {
     //   mpScreen: [U] onCreateScreen stores the screen; cUIState_showObjSafe / hideObjSafe(this, ...) use it
     // cOVState (fe/ovstate.h, 0x9C)
 
-    // Methods bound to their retail symbols by asm labels.
-    cOVStateHiScoreList() __asm__("cOVStateHiScoreList_cOVStateHiScoreList1");
-    cOVStateHiScoreList(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVStateHiScoreList_cOVStateHiScoreList");
+    cOVStateHiScoreList();
+    cOVStateHiScoreList(cUIEngine* engine, tOVStateEnum overlayId);
     virtual ~cOVStateHiScoreList();   // g++'s own symbol _$_19cOVStateHiScoreList (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cOVStateHiScoreList_onCreateScreen");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int Event) __asm__("cOVStateHiScoreList_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual void onWidgetEvent(cUIThing* item, unsigned int Event);
 };
 
 CHECK_SIZE(cOVStateHiScoreList, 0x9C);

@@ -36,7 +36,7 @@ struct cBEBAGTInterface : public cBEInterface {
     //   bIsActive: [R] getThis sets 0; [P] setBAGTActive; [U] cBEBAGTInterface::setBAGTActive (static:
     //       instance->bIsActive = arg); cBEPreRaceState::onEnter/onExit, cBEPostRaceState::onEnter/onExit set 0/1
     //   the vptr (0x0C): [R] getThis and cBEBAGTInterface::cBEBAGTInterface store cBEBAGTInterface_vtbl; [P]
-    //       __16cBEBAGTInterface; [U] cFEStateUberTrick_onWidgetEvent / onPopupEvent call slot 1 (submit) through it;
+    //       __16cBEBAGTInterface; [U] cFEStateUberTrick::onWidgetEvent / onPopupEvent call slot 1 (submit) through it;
     //       getThis, cBELibrary::newProfile, cBELibrary_readFromData, cBENetworkInterface::restoreCharProfile /
     //       setSyncData, cBESaveInterface::generateSaveProfile / loadSaveProfile call slot 2 (discard)
 
@@ -77,7 +77,7 @@ RETAIL_VTABLE_ALIAS("_vt$16cBEBAGTInterface", "cBEBAGTInterface_vtbl")
 
 // One uber-trick variant of a grab (On Tour struct tBEUber, 0x8: four unsigned shorts). [O] On Tour's
 // cBEBAGTInterface::getUber* family; [U] cBEBAGTInterface::getUberVariants returns a grab's table of them from kGrabDB (pointer +0x10,
-// count +0xC); cFEStateUberTrick_updateTrickMenuEntry (view sWSMEntry4520) shows the selected entry's cost (lhu +0x6)
+// count +0xC); cFEStateUberTrick::updateTrickMenuEntry (view sWSMEntry4520) shows the selected entry's cost (lhu +0x6)
 // with getDollarString in "cost_num".
 struct tBEUber {
     unsigned short anim;            // 0x0 [O]; [U] the uber-trick screen plays it when the trick is previewed
@@ -122,7 +122,7 @@ extern const tBEGrabDB kGrabDB[];
 
 // A kGrabDB index by the shoulder buttons that do the grab (names ours, only the grabs with uber variants). [R]
 // kGrabDB's records 0-4 and 9 are the ones with ubers (numUbers 6, 6, 6, 6, 11, 11); [U] the store's uber-trick
-// menu (cFEStateUberTrick_updateTrickMenu) shows the button icons bsl2, bsl1, bsr1, bsr2, bsl2 + bsl1 and
+// menu (cFEStateUberTrick::updateTrickMenu) shows the button icons bsl2, bsl1, bsr1, bsr2, bsl2 + bsl1 and
 // bsr1 + bsr2 for them.
 enum eGrabButtons {
     kGrabButtons_L2 = 0,

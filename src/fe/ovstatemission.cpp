@@ -28,7 +28,7 @@
 #include "util/bxps2memcard.h"
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_ENTERLODGE_onCreateScreen);
+INCLUDE_ASM("fe/ovstatemission", onCreateScreen__19cOVState_ENTERLODGE);
 #ifdef SKIP_ASM
 /**
  * Builds the Enter Lodge prompt ("98enterlodge"), adds the PDA template and runs the base overlay set-up.
@@ -47,7 +47,7 @@ void cOVState_ENTERLODGE::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_ENTERLODGE_onGainFocus);
+INCLUDE_ASM("fe/ovstatemission", onGainFocus__19cOVState_ENTERLODGEP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Tags the Yes / No items with their choice ids, then runs the base focus handling.
@@ -72,10 +72,10 @@ void cOVState_ENTERLODGE::onGainFocus(cUIState* pPrevState)
 
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_ENTERLODGE_onDestroyScreen__FPv);
+INCLUDE_ASM("fe/ovstatemission", onDestroyScreen__19cOVState_ENTERLODGE);
 #ifdef SKIP_ASM
 /**
- * Destroys the enter-lodge overlay's screens: clears the word at +0x50, then runs cOVState_onDestroyScreen().
+ * Destroys the enter-lodge overlay's screens: clears the word at +0x50, then runs cOVState::onDestroyScreen().
  */
 void cOVState_ENTERLODGE::onDestroyScreen()
 {
@@ -85,7 +85,7 @@ void cOVState_ENTERLODGE::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_ENTERLODGE_onWidgetMenu);
+INCLUDE_ASM("fe/ovstatemission", onWidgetMenu__19cOVState_ENTERLODGEP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Picks the Enter Lodge menu's button feedback: Square and Circle animate silently.
@@ -110,13 +110,13 @@ int cOVState_ENTERLODGE::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_ENTERLODGE_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatemission", onWidgetEvent__19cOVState_ENTERLODGEP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Handles the Enter Lodge prompt: Yes leaves the race for the lodge, No or Triangle closes the prompt.
  *
  * Cross and Triangle first set word +0x8 of Game->mCurrentState (flag->active here) to 1. Yes (choice 0) sets
- * the front-end start state cRealFE::mStartState to 0x27, which cRealFE_loadStartState turns into the lodge state, and
+ * the front-end start state cRealFE::mStartState to 0x27, which cRealFE::loadStartState turns into the lodge state, and
  * exits the game (cGame_exit). No (1) and Triangle set mRemovePDA (+0x54, called done here) and close the
  * state.
  *
@@ -154,7 +154,7 @@ void cOVState_ENTERLODGE::onWidgetEvent(cUIThing* widget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_BIGCHALLENGE_START_onCreateScreen);
+INCLUDE_ASM("fe/ovstatemission", onCreateScreen__27cOVState_BIGCHALLENGE_START);
 #ifdef SKIP_ASM
 /**
  * Builds the Big Challenge offer screen ("63bc_start") and runs the base overlay set-up.
@@ -172,7 +172,7 @@ void cOVState_BIGCHALLENGE_START::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_BIGCHALLENGE_START_onGainTransition);
+INCLUDE_ASM("fe/ovstatemission", onGainTransition__27cOVState_BIGCHALLENGE_STARTb);
 #ifdef SKIP_ASM
 /**
  * On the first call, fills in the offered Big Challenge's name and long description.
@@ -201,7 +201,7 @@ bool cOVState_BIGCHALLENGE_START::onGainTransition(bool gained)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_BIGCHALLENGE_START_onWidgetCreate);
+INCLUDE_ASM("fe/ovstatemission", onWidgetCreate__27cOVState_BIGCHALLENGE_STARTP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Tags the offer's Yes / No items with their choice ids ("yes" 0, "no" 1).
@@ -223,7 +223,7 @@ void cOVState_BIGCHALLENGE_START::onWidgetCreate(cUIThing* item)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_BIGCHALLENGE_START_getChallengeData);
+INCLUDE_ASM("fe/ovstatemission", getChallengeData__27cOVState_BIGCHALLENGE_START);
 #ifdef SKIP_ASM
 extern void* cWScriptMan_TheWScriptMan;
 
@@ -246,7 +246,7 @@ void cOVState_BIGCHALLENGE_START::getChallengeData()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_BIGCHALLENGE_START_onWidgetMenu);
+INCLUDE_ASM("fe/ovstatemission", onWidgetMenu__27cOVState_BIGCHALLENGE_STARTP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Picks the offer menu's button feedback: only Cross animates and plays a sound.
@@ -262,7 +262,7 @@ int cOVState_BIGCHALLENGE_START::onWidgetMenu(cUIMenu* pMenu, unsigned int Event
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_BIGCHALLENGE_START_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatemission", onWidgetEvent__27cOVState_BIGCHALLENGE_STARTP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Answers the Big Challenge offer: Yes starts the challenge, No or Triangle declines it, and the overlay
@@ -310,14 +310,14 @@ void cOVState_BIGCHALLENGE_START::onWidgetEvent(cUIThing* item, unsigned int msg
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_BIGCHALLENGE_FAIL_onCreateScreen);
+INCLUDE_ASM("fe/ovstatemission", onCreateScreen__26cOVState_BIGCHALLENGE_FAIL);
 #ifdef SKIP_ASM
 /**
  * Creates the Big Challenge failed overlay's screen ("90bc_fail") and starts its animation.
  *
  * Sets mHashName to the hash of "90bc_fail", adds that screen to mpEngine for this state
  * (cUIEngine_addScreenByHashName) into mpScreen, plays it from frame 0 when it exists, then runs
- * cOVState_onCreateScreen. It is the onCreateScreen slot of this overlay's vtable cOVState_BIGCHALLENGE_FAIL_vtbl.
+ * cOVState::onCreateScreen. It is the onCreateScreen slot of this overlay's vtable cOVState_BIGCHALLENGE_FAIL_vtbl.
  */
 void cOVState_BIGCHALLENGE_FAIL::onCreateScreen()
 {
@@ -335,13 +335,13 @@ void cOVState_BIGCHALLENGE_FAIL::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_BIGCHALLENGE_FAIL_getChallengeData);
+INCLUDE_ASM("fe/ovstatemission", getChallengeData__26cOVState_BIGCHALLENGE_FAIL);
 #ifdef SKIP_ASM
 /**
  * Takes the Big Challenge failed overlay's mission: the next entry of the mission menu queue.
  *
  * Stores the first word of tMissionMenuQueue_getNextEntry(&cWScriptMan_TheWScriptMan->MissionMenuQueue, 0x1C4) as the
- * mission id (+0x9C). Unlike cOVState_BIGCHALLENGE_START_getChallengeData it does not check for an empty queue (likely
+ * mission id (+0x9C). Unlike cOVState_BIGCHALLENGE_START::getChallengeData it does not check for an empty queue (likely
  * bug if the queue can be empty: a null dereference).
  */
 void cOVState_BIGCHALLENGE_FAIL::getChallengeData()
@@ -351,13 +351,13 @@ void cOVState_BIGCHALLENGE_FAIL::getChallengeData()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_BIGCHALLENGE_FAIL_onWidgetCreate);
+INCLUDE_ASM("fe/ovstatemission", onWidgetCreate__26cOVState_BIGCHALLENGE_FAILP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Tags the Big Challenge failed overlay's buttons as they are created: "yes_b" gets misc data 0, "no_b" 1 and "info" 2.
  *
  * Compares the widget's hash name (+0x38) with the hashes of the three names and stores the index in its misc data
- * (+0x18), which cOVState_BIGCHALLENGE_FAIL_onWidgetEvent switches on.
+ * (+0x18), which cOVState_BIGCHALLENGE_FAIL::onWidgetEvent switches on.
  *
  * @param item  the widget being created
  */
@@ -381,7 +381,7 @@ void cOVState_BIGCHALLENGE_FAIL::onWidgetCreate(cUIThing* item)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_BIGCHALLENGE_FAIL_onWidgetMenu);
+INCLUDE_ASM("fe/ovstatemission", onWidgetMenu__26cOVState_BIGCHALLENGE_FAILP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Menu-event filter of the Big Challenge failed overlay: kONNEXT gets 0x101 (animation and sound), every other
@@ -398,7 +398,7 @@ int cOVState_BIGCHALLENGE_FAIL::onWidgetMenu(cUIMenu* menu, unsigned int event, 
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemission", cOVState_BIGCHALLENGE_FAIL_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatemission", onWidgetEvent__26cOVState_BIGCHALLENGE_FAILP8cUIThingUi);
 #ifdef SKIP_ASM
 struct cUIScreen;
 
@@ -414,7 +414,7 @@ struct cUIScreen;
  * other widget, then cancel the challenge (cWScriptMan_cancelLocalMission), pop the state and restore cPauseState_Flags
  * the same way. Other events do nothing.
  *
- * @param item  the widget; its misc data (+0x18) is set by cOVState_BIGCHALLENGE_FAIL_onWidgetCreate
+ * @param item  the widget; its misc data (+0x18) is set by cOVState_BIGCHALLENGE_FAIL::onWidgetCreate
  * @param msg  the widget event: 5 select, 6 back
  */
 void cOVState_BIGCHALLENGE_FAIL::onWidgetEvent(cUIThing* item, unsigned int msg)

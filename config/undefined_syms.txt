@@ -13,7 +13,7 @@ cfm_sav_FE_HUD_Trick_kTrickColourLevel3_scripter = 0x4D3AC8;
 /* Static-init table targets named only by config/reloc_addrs.txt (__sti__all_in_one_object_cpp, batch b12 round 2). */
 cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverFillColour_object = 0x4FFAB0;
 D_004FFB00 = 0x4FFB00;
-/* Named only by config/reloc_addrs.txt (2026-10-24): cOVState_REWARDS_updateMenu's str_up / str_down and __sti__all_in_one_camera_cpp's
+/* Named only by config/reloc_addrs.txt (2026-10-24): updateMenu__16cOVState_REWARDSi's str_up / str_down and __sti__all_in_one_camera_cpp's
    cfm_sav_Render_VisualFX_RenderState_kDefaultLightMapColour_camera. */
 str_up = 0x4A2570;
 str_down = 0x4A2578;

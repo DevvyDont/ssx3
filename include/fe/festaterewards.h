@@ -58,48 +58,28 @@ struct cFEStateRewardGalleryBase : public cFEState {
     }
     // cFEStateRewardGalleryBase's own slots ([R] cFEStateRewardGalleryBase_vtbl; types and order [O] On Tour's class,
     // whose extra getIconID(const char*) is retail's non-virtual cFEStateRewardGalleryBase_getIconID):
-    virtual const char* getIconsFileName() __asm__("cFEStateRewardGalleryBase_getIconsFileName__FPv");   // 25
-    virtual int getIconID(int index) __asm__("cFEStateRewardGalleryBase_getIconID1__FPv");   // 26
-    virtual const cTextureElement* getTextureElement(int index)
-        __asm__("cFEStateRewardGalleryBase_getTextureElement__FPv");                    // 27
-    virtual void allocRewards()
-        __asm__("cFEStateRewardGalleryBase_allocRewards__FPv");                                                    // 28
-    virtual void purgeRewards()
-        __asm__("cFEStateRewardGalleryBase_purgeRewards__FPv");                                                    // 29
-    virtual void buyReward(int rIndex)
-        __asm__("cFEStateRewardGalleryBase_buyReward");                                             // 30
-    virtual void showReward(int rIndex)
-        __asm__("cFEStateRewardGalleryBase_showReward");                                            // 31
-    virtual void showBuyPopup(int rIndex)
-        __asm__("cFEStateRewardGalleryBase_showBuyPopup");                                          // 32
-    virtual void updateHelpText(int rIndex)
-        __asm__("cFEStateRewardGalleryBase_updateHelpText");                                        // 33
-    virtual const void* getReward(int index)
-        __asm__("cFEStateRewardGalleryBase_getReward__FPv");                                       // 34
-    virtual int getRewardCost(const void* pReward)
-        __asm__("cFEStateRewardGalleryBase_getRewardCost__FPv");                                 // 35
-    virtual int getRewardStoreNum(const void* pReward)
-        __asm__("cFEStateRewardGalleryBase_getRewardStoreNum__FPv");                             // 36
-    virtual const char* getRewardName(const void* pReward)
-        __asm__("cFEStateRewardGalleryBase_getRewardName__FPv");                         // 37
-    virtual bool isRewardOwned(int rIndex)
-        __asm__("cFEStateRewardGalleryBase_isRewardOwned");                                         // 38
-    virtual void updateRow(int rowNum)
-        __asm__("cFEStateRewardGalleryBase_updateRow");                                             // 39
-    virtual void updateList()
-        __asm__("cFEStateRewardGalleryBase_updateList");                                                      // 40
-    virtual void updatePageNumber()
-        __asm__("cFEStateRewardGalleryBase_updatePageNumber");                                                // 41
-    virtual void updateRewardInfo()
-        __asm__("cFEStateRewardGalleryBase_updateRewardInfo");                                                // 42
-    virtual void updateAvailableCash()
-        __asm__("cFEStateRewardGalleryBase_updateAvailableCash");                                             // 43
-    virtual void updateCounter()
-        __asm__("cFEStateRewardGalleryBase_updateCounter");                                                   // 44
-    virtual void updateHighlither()
-        __asm__("cFEStateRewardGalleryBase_updateHighlither");                                                // 45
-    virtual void updateArrows()
-        __asm__("cFEStateRewardGalleryBase_updateArrows");                                                    // 46
+    virtual const char* getIconsFileName();   // 25
+    virtual int getIconID(int index);   // 26
+    virtual const cTextureElement* getTextureElement(int index);                    // 27
+    virtual void allocRewards();                                                    // 28
+    virtual void purgeRewards();                                                    // 29
+    virtual void buyReward(int rIndex);                                             // 30
+    virtual void showReward(int rIndex);                                            // 31
+    virtual void showBuyPopup(int rIndex);                                          // 32
+    virtual void updateHelpText(int rIndex);                                        // 33
+    virtual const void* getReward(int index);                                       // 34
+    virtual int getRewardCost(const void* pReward);                                 // 35
+    virtual int getRewardStoreNum(const void* pReward);                             // 36
+    virtual const char* getRewardName(const void* pReward);                         // 37
+    virtual bool isRewardOwned(int rIndex);                                         // 38
+    virtual void updateRow(int rowNum);                                             // 39
+    virtual void updateList();                                                      // 40
+    virtual void updatePageNumber();                                                // 41
+    virtual void updateRewardInfo();                                                // 42
+    virtual void updateAvailableCash();                                             // 43
+    virtual void updateCounter();                                                   // 44
+    virtual void updateHighlither();                                                // 45
+    virtual void updateArrows();                                                    // 46
     int mLoadingState;              // 0x048 [O]
     int mRewardType;                // 0x04C [O]
     int mCharID;                    // 0x050 [O]
@@ -129,30 +109,29 @@ struct cFEStateRewardGalleryBase : public cFEState {
     cUIIcon* mpArrowUp;             // 0x91C [O]
     cUIIcon* mpArrowDown;           // 0x920 [O]
     cUIIcon* mpIcons[4][8];         // 0x924 [O] ([8][4] in On Tour); [U] retail indexes [row][col] with a 0x20 row stride
-                                    //       (cFEStateRewardGalleryBase_updateRow: sll row, 5; onWidgetCreate fills [row][col])
+                                    //       (cFEStateRewardGalleryBase::updateRow: sll row, 5; onWidgetCreate fills [row][col])
     cUIThing* mpIconBacks[4][8];    // 0x9A4 [O] ([8][4] in On Tour); [U] [row][col], 0x20 row stride (as mpIcons)
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateRewardGalleryBase() __asm__("cFEStateRewardGalleryBase_cFEStateRewardGalleryBase1");
-    cFEStateRewardGalleryBase(cUIEngine* engine, signed char player, int inStore, int rewardType)
-        __asm__("cFEStateRewardGalleryBase_cFEStateRewardGalleryBase");
+    cFEStateRewardGalleryBase();
+    cFEStateRewardGalleryBase(cUIEngine* engine, signed char player, int inStore, int rewardType);
     int getIconID(const char* name) __asm__("cFEStateRewardGalleryBase_getIconID");
-    int getStoreNum() const __asm__("cFEStateRewardGalleryBase_getStoreNum");
-    unsigned int isInStore() const __asm__("cFEStateRewardGalleryBase_isInStore");
-    int isIconsLoaded() __asm__("cFEStateRewardGalleryBase_isIconsLoaded");
-    int isRewardsLoaded() __asm__("cFEStateRewardGalleryBase_isRewardsLoaded");
-    void loadIcons() __asm__("cFEStateRewardGalleryBase_loadIcons");
-    void updateIconsLoad() __asm__("cFEStateRewardGalleryBase_updateIconsLoad");
-    void allocIcons(SHAPEFILE* data) __asm__("cFEStateRewardGalleryBase_allocIcons");
-    void purgeIcons() __asm__("cFEStateRewardGalleryBase_purgeIcons");
-    void loadRewards() __asm__("cFEStateRewardGalleryBase_loadRewards");
-    void updateRewardsLoad() __asm__("cFEStateRewardGalleryBase_updateRewardsLoad");
-    virtual void onCreateScreen() __asm__("cFEStateRewardGalleryBase_onCreateScreen");
-    virtual void onUpdate() __asm__("cFEStateRewardGalleryBase_onUpdate");
-    virtual bool onInputBegin(cUIInput* in) __asm__("cFEStateRewardGalleryBase_onInputBegin");
-    virtual void onGainFocus(cUIState*) __asm__("cFEStateRewardGalleryBase_onGainFocus");
-    virtual void onPopupEvent(cUIState* widget, unsigned int msg) __asm__("cFEStateRewardGalleryBase_onPopupEvent");
-    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateRewardGalleryBase_onWidgetCreate");
+    int getStoreNum() const;
+    unsigned int isInStore() const;
+    int isIconsLoaded();
+    int isRewardsLoaded();
+    void loadIcons();
+    void updateIconsLoad();
+    void allocIcons(SHAPEFILE* data);
+    void purgeIcons();
+    void loadRewards();
+    void updateRewardsLoad();
+    virtual void onCreateScreen();
+    virtual void onUpdate();
+    virtual bool onInputBegin(cUIInput* in);
+    virtual void onGainFocus(cUIState*);
+    virtual void onPopupEvent(cUIState* widget, unsigned int msg);
+    virtual void onWidgetCreate(cUIThing* pWidget);
 
     static char* iconBackWidgetNameTable[][8] __asm__("cFEStateRewardGalleryBase_iconBackWidgetNameTable");
     static char* iconWidgetNameTable[][8] __asm__("cFEStateRewardGalleryBase_iconWidgetNameTable");
@@ -202,11 +181,12 @@ RETAIL_VTABLE_ALIAS("_vt$25cFEStateRewardGalleryBase", "cFEStateRewardGalleryBas
 //
 // Sizes (each [R] = [O]; On Tour's gallery classes have exactly retail's sizes):
 //   [R] cFECustom_getNextState (fe/fecustom) allocates each with cMemMan_alloc(size, "<class>") and runs
-//       <class>_<class>(mem, pEngine, userNum, inStore), which runs cFEStateRewardGalleryBase_cFEStateRewardGalleryBase
-//       (.., rewardType), stores the gallery's vtable, zeroes mNumTotalRewards (0x68) and the database pointer (0xA24)
-//       and clears the list from its last element down (the last element's offset is in brackets):
-//       Posters 2772 = 0xAD4 (0xAD0: 43 entries), TradingCards 3064 = 0xBF8 (0xBF4: 116), ConceptArts 3000 = 0xBB8
-//       (0xBB4: 100), Videos 2608 = 0xA30 (0xA2C: 2), Toys 2712 = 0xA98 (0xA94: 28), CheatChars 2712 = 0xA98 (0xA94: 28).
+//       <class>_<class>(mem, pEngine, userNum, inStore), which runs
+//       cFEStateRewardGalleryBase::cFEStateRewardGalleryBase (.., rewardType), stores the gallery's vtable, zeroes
+//       mNumTotalRewards (0x68) and the database pointer (0xA24) and clears the list from its last element down (the
+//       last element's offset is in brackets): Posters 2772 = 0xAD4 (0xAD0: 43 entries), TradingCards 3064 = 0xBF8
+//       (0xBF4: 116), ConceptArts 3000 = 0xBB8 (0xBB4: 100), Videos 2608 = 0xA30 (0xA2C: 2), Toys 2712 = 0xA98 (0xA94:
+//       28), CheatChars 2712 = 0xA98 (0xA94: 28).
 //   [O] On Tour: mpDB<Rewards> at 0xA24, mp<Rewards>[N] at 0xA28 with the same N.
 // [U] allocRewards stores the database array (cBERewardInterface::getDB() + a per-type offset) at 0xA24 and fills
 // mNumTotalRewards entries of the list (database + i * entry size); purgeRewards clears all three again; getIconID /
@@ -237,24 +217,22 @@ struct cFEStateRewardGalleryPosters : public cFEStateRewardGalleryBase {
                                     //       (database + i * entry size), purgeRewards clears them, getReward
                                     //       returns one, getIconID reads its icon name
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateRewardGalleryPosters(cUIEngine* engine, signed char idx, int inStore)
-        __asm__("cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters");
+    cFEStateRewardGalleryPosters(cUIEngine* engine, signed char idx, int inStore);
 #if !RETAIL_VTABLES
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryPosters1.
     cFEStateRewardGalleryPosters() {}
 #endif
-    void* cFEStateRewardGalleryPosters1() __asm__("cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters1");
+    void* cFEStateRewardGalleryPosters1();
     // g++'s own symbol _$_28cFEStateRewardGalleryPosters (the retail label renamed)
     virtual ~cFEStateRewardGalleryPosters();
-    virtual void allocRewards() __asm__("cFEStateRewardGalleryPosters_allocRewards");
-    virtual void purgeRewards() __asm__("cFEStateRewardGalleryPosters_purgeRewards");
-    virtual const void* getReward(int i) __asm__("cFEStateRewardGalleryPosters_getReward__FPvi");
-    virtual int getRewardStoreNum(const void* other) __asm__("cFEStateRewardGalleryPosters_getRewardStoreNum__FPvT0");
-    virtual const char* getRewardName(const void* other) __asm__("cFEStateRewardGalleryPosters_getRewardName__FPvT0");
-    virtual const char* getIconsFileName() __asm__("cFEStateRewardGalleryPosters_getIconsFileName__FPv");
-    virtual int getIconID(int i) __asm__("cFEStateRewardGalleryPosters_getIconID");
-    virtual int getRewardCost(const void* pReward) __asm__("cFEStateRewardGalleryPosters_getRewardCost");
+    virtual void allocRewards();
+    virtual void purgeRewards();
+    virtual const void* getReward(int i);
+    virtual int getRewardStoreNum(const void* other);
+    virtual const char* getRewardName(const void* other);
+    virtual const char* getIconsFileName();
+    virtual int getIconID(int i);
+    virtual int getRewardCost(const void* pReward);
 };
 
 CHECK_OFFSET(cFEStateRewardGalleryPosters, mpDBPosters, 0xA24);
@@ -277,29 +255,23 @@ struct cFEStateRewardGalleryTradingCards : public cFEStateRewardGalleryBase {
                                     //       (database + i * entry size), purgeRewards clears them, getReward
                                     //       returns one, getIconID reads its icon name
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateRewardGalleryTradingCards(cUIEngine* engine, signed char idx, int inStore)
-        __asm__("cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards");
+    cFEStateRewardGalleryTradingCards(cUIEngine* engine, signed char idx, int inStore);
 #if !RETAIL_VTABLES
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryTradingCards1.
     cFEStateRewardGalleryTradingCards() {}
 #endif
-    void* cFEStateRewardGalleryTradingCards1()
-        __asm__("cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards1");
+    void* cFEStateRewardGalleryTradingCards1();
 
-    // Methods bound to their retail symbols by asm labels.
     // g++'s own symbol _$_33cFEStateRewardGalleryTradingCards (the retail label renamed)
     virtual ~cFEStateRewardGalleryTradingCards();
-    virtual void allocRewards() __asm__("cFEStateRewardGalleryTradingCards_allocRewards");
-    virtual void purgeRewards() __asm__("cFEStateRewardGalleryTradingCards_purgeRewards");
-    virtual const void* getReward(int i) __asm__("cFEStateRewardGalleryTradingCards_getReward__FPvi");
-    virtual int getRewardStoreNum(const void* other)
-        __asm__("cFEStateRewardGalleryTradingCards_getRewardStoreNum__FPvT0");
-    virtual const char* getRewardName(const void* other)
-        __asm__("cFEStateRewardGalleryTradingCards_getRewardName__FPvT0");
-    virtual const char* getIconsFileName() __asm__("cFEStateRewardGalleryTradingCards_getIconsFileName__FPv");
-    virtual int getIconID(int i) __asm__("cFEStateRewardGalleryTradingCards_getIconID");
-    virtual int getRewardCost(const void* pReward) __asm__("cFEStateRewardGalleryTradingCards_getRewardCost");
+    virtual void allocRewards();
+    virtual void purgeRewards();
+    virtual const void* getReward(int i);
+    virtual int getRewardStoreNum(const void* other);
+    virtual const char* getRewardName(const void* other);
+    virtual const char* getIconsFileName();
+    virtual int getIconID(int i);
+    virtual int getRewardCost(const void* pReward);
 };
 
 CHECK_OFFSET(cFEStateRewardGalleryTradingCards, mpDBTradingCards, 0xA24);
@@ -323,29 +295,23 @@ struct cFEStateRewardGalleryConceptArts : public cFEStateRewardGalleryBase {
                                     //       (database + i * entry size), purgeRewards clears them, getReward
                                     //       returns one, getIconID reads its icon name
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateRewardGalleryConceptArts(cUIEngine* engine, signed char idx, int inStore)
-        __asm__("cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts");
+    cFEStateRewardGalleryConceptArts(cUIEngine* engine, signed char idx, int inStore);
 #if !RETAIL_VTABLES
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryConceptArts1.
     cFEStateRewardGalleryConceptArts() {}
 #endif
-    void* cFEStateRewardGalleryConceptArts1()
-        __asm__("cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts1");
+    void* cFEStateRewardGalleryConceptArts1();
 
-    // Methods bound to their retail symbols by asm labels.
     // g++'s own symbol _$_32cFEStateRewardGalleryConceptArts (the retail label renamed)
     virtual ~cFEStateRewardGalleryConceptArts();
-    virtual void allocRewards() __asm__("cFEStateRewardGalleryConceptArts_allocRewards");
-    virtual void purgeRewards() __asm__("cFEStateRewardGalleryConceptArts_purgeRewards");
-    virtual const void* getReward(int i) __asm__("cFEStateRewardGalleryConceptArts_getReward__FPvi");
-    virtual int getRewardStoreNum(const void* other)
-        __asm__("cFEStateRewardGalleryConceptArts_getRewardStoreNum__FPvT0");
-    virtual const char* getRewardName(const void* other)
-        __asm__("cFEStateRewardGalleryConceptArts_getRewardName__FPvT0");
-    virtual const char* getIconsFileName() __asm__("cFEStateRewardGalleryConceptArts_getIconsFileName__FPv");
-    virtual int getIconID(int i) __asm__("cFEStateRewardGalleryConceptArts_getIconID");
-    virtual int getRewardCost(const void* pReward) __asm__("cFEStateRewardGalleryConceptArts_getRewardCost");
+    virtual void allocRewards();
+    virtual void purgeRewards();
+    virtual const void* getReward(int i);
+    virtual int getRewardStoreNum(const void* other);
+    virtual const char* getRewardName(const void* other);
+    virtual const char* getIconsFileName();
+    virtual int getIconID(int i);
+    virtual int getRewardCost(const void* pReward);
 };
 
 CHECK_OFFSET(cFEStateRewardGalleryConceptArts, mpDBConceptArts, 0xA24);
@@ -369,24 +335,22 @@ struct cFEStateRewardGalleryVideos : public cFEStateRewardGalleryBase {
                                     //       (database + i * entry size), purgeRewards clears them, getReward
                                     //       returns one, getIconID reads its icon name
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateRewardGalleryVideos(cUIEngine* engine, signed char idx, int inStore)
-        __asm__("cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos");
+    cFEStateRewardGalleryVideos(cUIEngine* engine, signed char idx, int inStore);
 #if !RETAIL_VTABLES
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryVideos1.
     cFEStateRewardGalleryVideos() {}
 #endif
-    void* cFEStateRewardGalleryVideos1() __asm__("cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos1");
+    void* cFEStateRewardGalleryVideos1();
     // g++'s own symbol _$_27cFEStateRewardGalleryVideos (the retail label renamed)
     virtual ~cFEStateRewardGalleryVideos();
-    virtual void allocRewards() __asm__("cFEStateRewardGalleryVideos_allocRewards");
-    virtual void purgeRewards() __asm__("cFEStateRewardGalleryVideos_purgeRewards");
-    virtual const void* getReward(int i) __asm__("cFEStateRewardGalleryVideos_getReward__FPvi");
-    virtual int getRewardStoreNum(const void* other) __asm__("cFEStateRewardGalleryVideos_getRewardStoreNum__FPvT0");
-    virtual const char* getRewardName(const void* other) __asm__("cFEStateRewardGalleryVideos_getRewardName__FPvT0");
-    virtual const char* getIconsFileName() __asm__("cFEStateRewardGalleryVideos_getIconsFileName__FPv");
-    virtual int getIconID(int i) __asm__("cFEStateRewardGalleryVideos_getIconID");
-    virtual int getRewardCost(const void* pReward) __asm__("cFEStateRewardGalleryVideos_getRewardCost");
+    virtual void allocRewards();
+    virtual void purgeRewards();
+    virtual const void* getReward(int i);
+    virtual int getRewardStoreNum(const void* other);
+    virtual const char* getRewardName(const void* other);
+    virtual const char* getIconsFileName();
+    virtual int getIconID(int i);
+    virtual int getRewardCost(const void* pReward);
 };
 
 CHECK_OFFSET(cFEStateRewardGalleryVideos, mpDBVideos, 0xA24);
@@ -409,24 +373,22 @@ struct cFEStateRewardGalleryToys : public cFEStateRewardGalleryBase {
                                     //       (database + i * entry size), purgeRewards clears them, getReward
                                     //       returns one, getIconID reads its icon name
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateRewardGalleryToys(cUIEngine* engine, signed char idx, int inStore)
-        __asm__("cFEStateRewardGalleryToys_cFEStateRewardGalleryToys");
+    cFEStateRewardGalleryToys(cUIEngine* engine, signed char idx, int inStore);
 #if !RETAIL_VTABLES
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryToys1.
     cFEStateRewardGalleryToys() {}
 #endif
-    void* cFEStateRewardGalleryToys1() __asm__("cFEStateRewardGalleryToys_cFEStateRewardGalleryToys1");
+    void* cFEStateRewardGalleryToys1();
     // g++'s own symbol _$_25cFEStateRewardGalleryToys (the retail label renamed)
     virtual ~cFEStateRewardGalleryToys();
-    virtual void allocRewards() __asm__("cFEStateRewardGalleryToys_allocRewards");
-    virtual void purgeRewards() __asm__("cFEStateRewardGalleryToys_purgeRewards");
-    virtual const void* getReward(int i) __asm__("cFEStateRewardGalleryToys_getReward__FPvi");
-    virtual int getRewardStoreNum(const void* other) __asm__("cFEStateRewardGalleryToys_getRewardStoreNum__FPvT0");
-    virtual const char* getRewardName(const void* other) __asm__("cFEStateRewardGalleryToys_getRewardName__FPvT0");
-    virtual const char* getIconsFileName() __asm__("cFEStateRewardGalleryToys_getIconsFileName__FPv");
-    virtual int getIconID(int i) __asm__("cFEStateRewardGalleryToys_getIconID");
-    virtual int getRewardCost(const void* pReward) __asm__("cFEStateRewardGalleryToys_getRewardCost");
+    virtual void allocRewards();
+    virtual void purgeRewards();
+    virtual const void* getReward(int i);
+    virtual int getRewardStoreNum(const void* other);
+    virtual const char* getRewardName(const void* other);
+    virtual const char* getIconsFileName();
+    virtual int getIconID(int i);
+    virtual int getRewardCost(const void* pReward);
 };
 
 CHECK_OFFSET(cFEStateRewardGalleryToys, mpDBToys, 0xA24);
@@ -449,29 +411,22 @@ struct cFEStateRewardGalleryCheatChars : public cFEStateRewardGalleryBase {
                                     //       (database + i * entry size), purgeRewards clears them, getReward
                                     //       returns one; getTextureElement looks up its texture
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateRewardGalleryCheatChars(cUIEngine* engine, signed char idx, int inStore)
-        __asm__("cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars");
+    cFEStateRewardGalleryCheatChars(cUIEngine* engine, signed char idx, int inStore);
 #if !RETAIL_VTABLES
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryCheatChars1.
     cFEStateRewardGalleryCheatChars() {}
 #endif
-    void* cFEStateRewardGalleryCheatChars1()
-        __asm__("cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars1");
+    void* cFEStateRewardGalleryCheatChars1();
 
-    // Methods bound to their retail symbols by asm labels.
     // g++'s own symbol _$_31cFEStateRewardGalleryCheatChars (the retail label renamed)
     virtual ~cFEStateRewardGalleryCheatChars();
-    virtual const cTextureElement* getTextureElement(int i)
-        __asm__("cFEStateRewardGalleryCheatChars_getTextureElement");
-    virtual void allocRewards() __asm__("cFEStateRewardGalleryCheatChars_allocRewards");
-    virtual void purgeRewards() __asm__("cFEStateRewardGalleryCheatChars_purgeRewards");
-    virtual const void* getReward(int i) __asm__("cFEStateRewardGalleryCheatChars_getReward__FPvi");
-    virtual int getRewardStoreNum(const void* other)
-        __asm__("cFEStateRewardGalleryCheatChars_getRewardStoreNum__FPvT0");
-    virtual const char* getRewardName(const void* other)
-        __asm__("cFEStateRewardGalleryCheatChars_getRewardName__FPvT0");
-    virtual int getRewardCost(const void* pReward) __asm__("cFEStateRewardGalleryCheatChars_getRewardCost");
+    virtual const cTextureElement* getTextureElement(int i);
+    virtual void allocRewards();
+    virtual void purgeRewards();
+    virtual const void* getReward(int i);
+    virtual int getRewardStoreNum(const void* other);
+    virtual const char* getRewardName(const void* other);
+    virtual int getRewardCost(const void* pReward);
 };
 
 CHECK_OFFSET(cFEStateRewardGalleryCheatChars, mpDBCheatChars, 0xA24);

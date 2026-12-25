@@ -25,7 +25,7 @@
 #endif
 
 //100%
-INCLUDE_ASM("fe/bxloadindicator", cBXLoadIndicator_cBXLoadIndicator__FPv);
+INCLUDE_ASM("fe/bxloadindicator", __16cBXLoadIndicator);
 #ifdef SKIP_ASM
 /**
  * Constructs the loading indicator with everything cleared: no text, no indicator bits, animation frame 0, no font.
@@ -40,7 +40,7 @@ cBXLoadIndicator::cBXLoadIndicator()
 #endif
 
 //100%
-INCLUDE_ASM("fe/bxloadindicator", cBXLoadIndicator_Init);
+INCLUDE_ASM("fe/bxloadindicator", Init__16cBXLoadIndicator);
 #ifdef SKIP_ASM
 /**
  * Loads the loading indicator's text and font and clears its state.
@@ -61,7 +61,7 @@ void cBXLoadIndicator::Init()
 #endif
 
 //100%
-INCLUDE_ASM("fe/bxloadindicator", cBXLoadIndicator_DeInit__FPv);
+INCLUDE_ASM("fe/bxloadindicator", DeInit__16cBXLoadIndicator);
 #ifdef SKIP_ASM
 /**
  * Releases the loading indicator's resources: forgets its text and font and clears its state.
@@ -78,7 +78,7 @@ void cBXLoadIndicator::DeInit()
 #endif
 
 //100%
-INCLUDE_ASM("fe/bxloadindicator", cBXLoadIndicator_Update);
+INCLUDE_ASM("fe/bxloadindicator", Update__16cBXLoadIndicator);
 #ifdef SKIP_ASM
 /**
  * Advances the loading indicator's animation while it is shown.
@@ -100,7 +100,7 @@ void cBXLoadIndicator::Update()
 #endif
 
 //100%
-INCLUDE_ASM("fe/bxloadindicator", cBXLoadIndicator_Render);
+INCLUDE_ASM("fe/bxloadindicator", Render__16cBXLoadIndicator);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // g++ 2.95 vtable slot: this-pointer adjustment, index, function (F is the slot's function type;
@@ -283,12 +283,12 @@ void cBXLoadIndicator::Render()
 #endif
 
 //100%
-INCLUDE_ASM("fe/bxloadindicator", cBXLoadIndicator_Show);
+INCLUDE_ASM("fe/bxloadindicator", Show__16cBXLoadIndicatori);
 #ifdef SKIP_ASM
 /**
  * Shows the loading indicator for one more reason.
  *
- * Sets bit @p bit in the indicator mask (+0x4, On Tour mLoadIndicators); cBXLoadIndicator_Hide clears it.
+ * Sets bit @p bit in the indicator mask (+0x4, On Tour mLoadIndicators); cBXLoadIndicator::Hide clears it.
  *
  * @param bit  the reason (On Tour eLoadIndicator)
  */
@@ -299,7 +299,7 @@ void cBXLoadIndicator::Show(int bit)
 #endif
 
 //100%
-INCLUDE_ASM("fe/bxloadindicator", cBXLoadIndicator_Hide);
+INCLUDE_ASM("fe/bxloadindicator", Hide__16cBXLoadIndicatori);
 #ifdef SKIP_ASM
 /**
  * Hides one reason for showing the loading indicator, and restarts its animation once none are left.

@@ -38,14 +38,14 @@
 #include "fe/festateprofile.h"
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_cFEStateCharSelect);
+INCLUDE_ASM("fe/festatecharselect", __18cFEStateCharSelectP9cUIEngineSc);
 #ifdef SKIP_ASM
 /**
  * Constructs the character-select state for one rider slot: base cUIState, cFEStateCharSelect_vtbl, state id 9.
  *
  * Runs the cUIState constructor cUIState_cUIState(), stores cFEStateCharSelect_vtbl and mHashName 9, sets +0x54 to 1,
  * mUserNum (+0x44) to @p count and clears +0x48 and +0x4C. mCtrlBits (+0x15) starts at 0xFF with the controller mask of
- * every earlier rider slot (0 .. @p count - 1, cFECustom_getPlayerCtrlMask() on the engine's FE custom object) removed, so a
+ * every earlier rider slot (0 .. @p count - 1, cFECustom::getPlayerCtrlMask() on the engine's FE custom object) removed, so a
  * controller that already picked a character cannot drive this one. cFECustom_getNextState() and cFECustom_getPrevState()
  * allocate it (144 bytes, "cFEStateCharSelect").
  *
@@ -71,13 +71,13 @@ cFEStateCharSelect::cFEStateCharSelect(cUIEngine* owner, signed char count) : cF
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onCreateScreen);
+INCLUDE_ASM("fe/festatecharselect", onCreateScreen__18cFEStateCharSelect);
 #ifdef SKIP_ASM
 /**
  * Creates the character-select screen "08sel_char" and sets up the front-end camera and rider view.
  *
  * The camera (cFE::mCamera) gets (0, 200, 0) and the origin, probably position and target (cSimpleCamera::setupCamWithPosAndTarget),
- * and a field of view of 0.436 (25 degrees). Calls cFERider_setVisible with 0 on the user's front-end rider, sets
+ * and a field of view of 0.436 (25 degrees). Calls cFERider::setVisible with 0 on the user's front-end rider, sets
  * +0x80 to 1, +0x5C to -1 and +0x58 and +0x60 to 0.
  */
 void cFEStateCharSelect::onCreateScreen()
@@ -110,12 +110,12 @@ void cFEStateCharSelect::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onDestroyScreen);
+INCLUDE_ASM("fe/festatecharselect", onDestroyScreen__18cFEStateCharSelect);
 #ifdef SKIP_ASM
 /**
  * Destroys the character-select screen; off game path 0 it first resets the user's front-end rider.
  *
- * The rider (cFE::mRiderManager slot for mUserNum) gets cFERider_setVisible with 0, then cUIState_onDestroyScreen()
+ * The rider (cFE::mRiderManager slot for mUserNum) gets cFERider::setVisible with 0, then cUIState_onDestroyScreen()
  * runs.
  */
 void cFEStateCharSelect::onDestroyScreen()
@@ -131,15 +131,15 @@ void cFEStateCharSelect::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onGainTransition);
+INCLUDE_ASM("fe/festatecharselect", onGainTransition__18cFEStateCharSelectb);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharSelect_updateWidget(void* self, int index, signed char charID);
+extern "C" void updateWidget__18cFEStateCharSelectScSc(void* self, int index, signed char charID);
 
 /**
  * Shows the stats of the player's current character when the character-select gain transition starts.
  *
  * When @p on is nonzero, reads the character id for mUserNum from the new-player interface and passes both to
- * cFEStateCharSelect_updateWidget(), which fills the seven stat texts and bars and the overall average.
+ * cFEStateCharSelect::updateWidget(), which fills the seven stat texts and bars and the overall average.
  *
  * @param on  the state's first-time flag as passed by the state stack; nonzero on the transition's first call
  * @return always 0
@@ -155,16 +155,16 @@ bool cFEStateCharSelect::onGainTransition(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onGainFocus);
+INCLUDE_ASM("fe/festatecharselect", onGainFocus__18cFEStateCharSelectP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharSelect_updateCharacter3DPos(cFEStateCharSelect* self);
+extern "C" void updateCharacter3DPos__18cFEStateCharSelect(cFEStateCharSelect* self);
 
 /**
  * Gives the character-select screen the focus: selects the player's character in "Menu" and shows the rider.
  *
  * Finds the player's character among the 10 selectable ones (cFEStateCharSelect::characterOrder) and selects its
  * entry. The front-end rider is then set to cFEStateCharSelect::characterOrder[0] (not the player's character), its
- * +0xCCC cleared, and cFEStateCharSelect_updateCharacter3DPos places it before cUIState_onGainFocus() runs.
+ * +0xCCC cleared, and cFEStateCharSelect::updateCharacter3DPos places it before cUIState_onGainFocus() runs.
  *
  * @param pPrevState  the state that had focus before, passed on
  */
@@ -190,7 +190,7 @@ void cFEStateCharSelect::onGainFocus(cUIState* pPrevState)
 
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onRender2D__FPv);
+INCLUDE_ASM("fe/festatecharselect", onRender2D__18cFEStateCharSelect);
 #ifdef SKIP_ASM
 /**
  * Renders the character-select state's 2D layer with the shared UI-state render routine cUIState_onRender2D().
@@ -203,12 +203,12 @@ void cFEStateCharSelect::onRender2D()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onUpdate);
+INCLUDE_ASM("fe/festatecharselect", onUpdate__18cFEStateCharSelect);
 #ifdef SKIP_ASM
 /**
  * Updates the character-select state: poses the front-end rider model, then runs the base UI-state update.
  *
- * cFEStateCharSelect_updateCharacter3DPos() places and turns the rider model once it is loaded and restarts its animation when the state
+ * cFEStateCharSelect::updateCharacter3DPos() places and turns the rider model once it is loaded and restarts its animation when the state
  * asks for it. cUIState_onUpdate() is the base UI-state update, which dispatches controller input to the state and
  * its screens.
  */
@@ -220,7 +220,7 @@ void cFEStateCharSelect::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onInputBegin);
+INCLUDE_ASM("fe/festatecharselect", onInputBegin__18cFEStateCharSelectP8cUIInput);
 #ifdef SKIP_ASM
 static inline float clamp_1450(float v, float lo, float hi)
 {
@@ -274,7 +274,7 @@ bool cFEStateCharSelect::onInputBegin(cUIInput* pInput)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onWidgetCreate);
+INCLUDE_ASM("fe/festatecharselect", onWidgetCreate__18cFEStateCharSelectP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 struct sCharKey_1620 { char c[2]; };
@@ -334,10 +334,10 @@ void cFEStateCharSelect::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onWidgetEvent);
+INCLUDE_ASM("fe/festatecharselect", onWidgetEvent__18cFEStateCharSelectP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cFECustom_setPlayerCtrlMask(void* self, char rider, unsigned char mask);
+extern "C" void setPlayerCtrlMask__9cFECustomcUc(void* self, char rider, unsigned char mask);
 
 static inline char* riderSlot_17E8(cFEStateCharSelect* self)
 {
@@ -349,8 +349,8 @@ static inline char* riderSlot_17E8(cFEStateCharSelect* self)
  * Handles character-select events: picking or highlighting a character, back, options and profile load.
  *
  * kONNEXT sets +0xC20 (clearing +0xC1C) on the user's front-end rider, stores the controller, the character and +0x4C
- * in the player table, commits it, records the controller mask (cFECustom_setPlayerCtrlMask) and pushes the custom
- * interface's next state. kONGAINFOCUS shows the highlighted name and its stats (cFEStateCharSelect_updateWidget) and
+ * in the player table, commits it, records the controller mask (cFECustom::setPlayerCtrlMask) and pushes the custom
+ * interface's next state. kONGAINFOCUS shows the highlighted name and its stats (cFEStateCharSelect::updateWidget) and
  * stores the choice; kONLOSEFOCUS hides the name. kONPREV pushes the previous state; kONOPTION opens "FEOptions"
  * (state bits 0x100); kONMISC opens "cFEStateProfileLoad" for this controller.
  *
@@ -381,7 +381,7 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         iface->setPlayerCheatCharID(rider, board);
         iface->submit();
         unsigned char mask = on << mCurrentCtrl;
-        cFECustom_setPlayerCtrlMask(*(void**)(char*)mpEngine, mUserNum, mask);
+        setPlayerCtrlMask__9cFECustomcUc(*(void**)(char*)mpEngine, mUserNum, mask);
         cUIState* st = mpEngine->mpCustom->getNextState(this, widget->mMiscData);
         if (((void*)st) != 0)
             mpEngine->mStateStack.push(st);
@@ -447,7 +447,7 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_updateWidget);
+INCLUDE_ASM("fe/festatecharselect", updateWidget__18cFEStateCharSelectScSc);
 #ifdef SKIP_ASM
 struct cUIText;
 extern char str_pct_1f;
@@ -456,7 +456,7 @@ struct sStr4_181BD0 { char c[4]; };
 extern sStr9_181BD0 str_NumAttr0;
 extern char str_0pb[];
 
-// PORT: the unit declares cFEStateCharSelect_updateWidget with an int index; the body sign-extends both id arguments.
+// PORT: the unit declares cFEStateCharSelect::updateWidget with an int index; the body sign-extends both id arguments.
 
 /**
  * Fills the character-select stats widgets for a character and puts it on the user's front-end rider.
@@ -466,7 +466,7 @@ extern char str_0pb[];
  * "NumAttr<i>" and the bar "<i>pb" on the screen (+0x40); when both exist it shows the text with rating * 0.2 ("%.1f"),
  * sets the bar's style (+0x80) to 55 and its value to the rating (at least 0). The total, rounded down to a multiple of
  * 5, gives "NumAttrOver" (total / 35, "%.1f") and the "overall" bar (total / 7); neither of these two lookups is
- * null-checked. Finally sets the user's rider to the character (cFERiderManager_setHumanCharacter on the front end's rider manager at
+ * null-checked. Finally sets the user's rider to the character (cFERiderManager::setHumanCharacter on the front end's rider manager at
  * +0xB0, flag 0).
  *
  * @param rider  the user (controller) index
@@ -520,7 +520,7 @@ void cFEStateCharSelect::updateWidget(signed char rider, signed char charID)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_updateCharacter3DPos);
+INCLUDE_ASM("fe/festatecharselect", updateCharacter3DPos__18cFEStateCharSelect);
 #ifdef SKIP_ASM
 
 
@@ -560,11 +560,11 @@ static inline tQuaternion QuatMul_181EF0(const tQuaternion& a, const tQuaternion
 /**
  * Places the user's front-end rider on the character-select screen and shows it once its model is loaded.
  *
- * Gets the rider for the user (+0x44) from the rider manager (cFERiderManager_getHuman1). When it has a valid character loaded (id
- * below 10, +0xCB8 and +0xCB4 set) and the state's +0x80 flag is set: sets the rider pose (cFERider_setPose) to position
+ * Gets the rider for the user (+0x44) from the rider manager (cFERiderManager::getHuman1). When it has a valid character loaded (id
+ * below 10, +0xCB8 and +0xCB4 set) and the state's +0x80 flag is set: sets the rider pose (cFERider::setPose) to position
  * (136, -250, -82) turned about Z by the model angle (+0x60, degrees) + 100; when +0x54 is set, resets the rider
  * animation (+0xC) and plays animation 434, clears the rider's +0xCCC and +0x54; moves the board out of view to (0,
- * 10000, 0) (cFERider_setBoardPose) and makes the rider visible (cFERider_setVisible).
+ * 10000, 0) (cFERider::setBoardPose) and makes the rider visible (cFERider::setVisible).
  *
  */
 void cFEStateCharSelect::updateCharacter3DPos()
@@ -621,7 +621,7 @@ void cFEStateCharSelect::updateCharacter3DPos()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_cFEStateCheatCharSelect);
+INCLUDE_ASM("fe/festatecharselect", __23cFEStateCheatCharSelectP9cUIEngineP8cUIStateSci);
 #ifdef SKIP_ASM
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 
@@ -633,7 +633,7 @@ extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
  * up in the engine's texture bank) and its name (cBECharacterInterface::getShortNameByCharacter on interface 2). Then
  * every reward-database character (cBERewardInterface::getDB) that cBERewardInterface::isCheatCharOwned reports as
  * owned by the user for @p slot is appended with its id, picture and name (30 entries at most). Clears mCheatCharID,
- * the six picture widgets and mDone, and stores cFECustom_getPlayerCtrlMask's value for the user in mCtrlBits.
+ * the six picture widgets and mDone, and stores cFECustom::getPlayerCtrlMask's value for the user in mCtrlBits.
  *
  * @param engine  the UI engine
  * @param owner   the parent state
@@ -677,7 +677,7 @@ cFEStateCheatCharSelect::cFEStateCheatCharSelect(cUIEngine* engine, cUIState* ow
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_onCreateScreen);
+INCLUDE_ASM("fe/festatecharselect", onCreateScreen__23cFEStateCheatCharSelect);
 #ifdef SKIP_ASM
 /**
  * Creates the cheat-character select screen "131cheat_char" and plays its first frame.
@@ -694,7 +694,7 @@ void cFEStateCheatCharSelect::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_onWidgetCreate);
+INCLUDE_ASM("fe/festatecharselect", onWidgetCreate__23cFEStateCheatCharSelectP8cUIThing);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -756,7 +756,7 @@ void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_onWidgetEvent);
+INCLUDE_ASM("fe/festatecharselect", onWidgetEvent__23cFEStateCheatCharSelectP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Handles the cheat-character pictures: highlight, the shown name, picking one and backing out.
@@ -805,9 +805,9 @@ void cFEStateCheatCharSelect::onWidgetEvent(cUIThing* menu, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_onWidgetMenu);
+INCLUDE_ASM("fe/festatecharselect", onWidgetMenu__23cFEStateCheatCharSelectP7cUIMenuUiUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCheatCharSelect_updateCharWidgets(cFEStateCheatCharSelect* self);
+extern "C" void updateCharWidgets__23cFEStateCheatCharSelect(cFEStateCheatCharSelect* self);
 
 /**
  * Handles the cheat-character menu's events: entry checks, picture refresh and which events pass on.
@@ -836,14 +836,14 @@ int cFEStateCheatCharSelect::onWidgetMenu(cUIMenu* pMenu, unsigned int msg, unsi
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_updateCharWidgets);
+INCLUDE_ASM("fe/festatecharselect", updateCharWidgets__23cFEStateCheatCharSelect);
 #ifdef SKIP_ASM
 /**
  * Refreshes the cheat-character select's six picture slots from the menu's scroll position.
  *
  * Reads the first visible entry from the menu (+0x6C, byte +0x98) and gives each existing picture widget (+0x54) the
- * texture element of entry first + i (+0xF4) at +0x7C, with +0x78 set to -1. cFEStateCheatCharSelect_onWidgetMenu calls
- * it for menu event 5.
+ * texture element of entry first + i (+0xF4) at +0x7C, with +0x78 set to -1. cFEStateCheatCharSelect::onWidgetMenu
+ * calls it for menu event 5.
  */
 void cFEStateCheatCharSelect::updateCharWidgets()
 {

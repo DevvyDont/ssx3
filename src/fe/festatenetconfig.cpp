@@ -84,18 +84,18 @@ extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 extern "C" void strcpy1(void* str, const unsigned short* src);
 struct cUIScreen;
 extern "C" int* lobbyman_getConnMan();
-extern "C" void* cFEStateNetConfig_cFEStateNetConfig(cFEStateNetConfig* mem, cUIEngine* a1);
-extern "C" void* cFEStateNetAccountMem_cFEStateNetAccountMem(cFEStateNetAccountMem* mem, cUIEngine* a1, void* owner,
+extern "C" void* __17cFEStateNetConfigP9cUIEngine(cFEStateNetConfig* mem, cUIEngine* a1);
+extern "C" void* __21cFEStateNetAccountMemP9cUIEngineP8cUIStateiPCcT4(cFEStateNetAccountMem* mem, cUIEngine* a1, void* owner,
         int a3, const char* a4, const char* a5);
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_cFEStateNetConfig);
+INCLUDE_ASM("fe/festatenetconfig", __17cFEStateNetConfigP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the network-configuration screen state ("200net_config") and creates the network configuration object.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet, no parent state), zeroes the selection, setting count, list
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet, no parent state), zeroes the selection, setting count, list
  * boxes, menu, widgets, popup text, auth-error texts and state, clears mNeedsLobby, stores cFEStateNetConfig_vtbl and
  * mHashName 0x31, then stores cMemCard::CreateInstance()'s card in cFEStateNetConfig::memCard (the card the connect
  * state machine drives; cMemCard::DeleteInstance deletes it) and initialises it (Init). miWaitFrames starts at -1.
@@ -130,7 +130,7 @@ cFEStateNetConfig::cFEStateNetConfig(cUIEngine* pEngine) : cFEStateNet(pEngine, 
 //100%
 INCLUDE_ASM("fe/festatenetconfig", _$_17cFEStateNetConfig);
 #ifdef SKIP_ASM
-// cFEStateNetConfig::memCard is declared earlier in the unit (a cMemCard*, see cFEStateNetConfig_cFEStateNetConfig)
+// cFEStateNetConfig::memCard is declared earlier in the unit (a cMemCard*, see cFEStateNetConfig::cFEStateNetConfig)
 
 /**
  * Destroys the network configuration state: frees its three authentication error texts and its popup text, and deletes
@@ -163,15 +163,15 @@ cFEStateNetConfig::~cFEStateNetConfig()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onCreateScreen);
+INCLUDE_ASM("fe/festatenetconfig", onCreateScreen__17cFEStateNetConfig);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetConfig_rescanConfigs(cFEStateNetConfig* self, int a1);
+extern "C" void rescanConfigs__17cFEStateNetConfigi(cFEStateNetConfig* self, int a1);
 
 /**
  * Opens the "200net_config" screen, shuts down any game comm session and resets the configuration menu.
  *
  * Adds the screen by hash (cUIEngine_addScreenByHashName) into mpScreen and plays its frame 0; calls cGameComm_destroy
- * (cGameComm destroy) when cGameComm_mGameComm is set; cFEStateNetConfig_rescanConfigs selects menu row 0, clears
+ * (cGameComm destroy) when cGameComm_mGameComm is set; cFEStateNetConfig::rescanConfigs selects menu row 0, clears
  * cFEStateNetConfig::cardDevice and calls cSSXAudio_PlayCharSelSong(gSSXAudio); finally cSSXAudio_StopSong(gSSXAudio).
  */
 void cFEStateNetConfig::onCreateScreen()
@@ -191,7 +191,7 @@ void cFEStateNetConfig::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onDestroyScreen);
+INCLUDE_ASM("fe/festatenetconfig", onDestroyScreen__17cFEStateNetConfig);
 #ifdef SKIP_ASM
 /**
  * Closes the network-configuration screen: the cUIState handler, then cSSXAudio_PlayCharSelSong(gSSXAudio) (an audio bank
@@ -206,12 +206,12 @@ void cFEStateNetConfig::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_startConnect__FPv);
+INCLUDE_ASM("fe/festatenetconfig", startConnect__17cFEStateNetConfig);
 #ifdef SKIP_ASM
 /**
  * Starts the connect sequence of the network-configuration screen: sets miState to 6.
  *
- * cFEStateNetConfig_onUpdate then re-checks the memory card (states 6-8) and connects in cFEStateNetConfig_connectWithSelectedConfig.
+ * cFEStateNetConfig::onUpdate then re-checks the memory card (states 6-8) and connects in cFEStateNetConfig::connectWithSelectedConfig.
  */
 void cFEStateNetConfig::startConnect()
 {
@@ -220,14 +220,14 @@ void cFEStateNetConfig::startConnect()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onUpdate);
+INCLUDE_ASM("fe/festatenetconfig", onUpdate__17cFEStateNetConfig);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cFEStateNetConfig_showCardErrorPopup(cFEStateNetConfig* self, int a1, int a2, int a3);
-extern "C" void cFEStateNetConfig_showConfigLists(cFEStateNetConfig* self, int a1);
-extern "C" void cFEStateNetConfig_checkCardAndLoadConfigs(cFEStateNetConfig* self);
-extern "C" void cFEStateNetConfig_checkCardSlot(cFEStateNetConfig* self);
-extern "C" void cFEStateNetConfig_connectWithSelectedConfig(cFEStateNetConfig* self);
+extern "C" void showCardErrorPopup__17cFEStateNetConfigiii(cFEStateNetConfig* self, int a1, int a2, int a3);
+extern "C" void showConfigLists__17cFEStateNetConfigi(cFEStateNetConfig* self, int a1);
+extern "C" void checkCardAndLoadConfigs__17cFEStateNetConfig(cFEStateNetConfig* self);
+extern "C" void checkCardSlot__17cFEStateNetConfig(cFEStateNetConfig* self);
+extern "C" void connectWithSelectedConfig__17cFEStateNetConfig(cFEStateNetConfig* self);
 void cPS2MemCard_selectDevice(void* self, int a1) __asm__("cPS2MemCard_selectDevice__FPvi");
 
 
@@ -238,13 +238,13 @@ void cPS2MemCard_selectDevice(void* self, int a1) __asm__("cPS2MemCard_selectDev
  *
  * Updates the memory card cFEStateNetConfig::memCard (cMemCard::Update) each frame, then by miState: 1 -> 2; 2 (card
  * not busy, cMemCard::IsBusy) cPS2MemCard_selectDevice(card, cFEStateNetConfig::cardDevice), -> 3; 3 (idle)
- * cFEStateNetConfig_checkCardSlot; 4 cFEStateNetConfig_checkCardAndLoadConfigs; 5 counts miWaitFrames down and, when it
- * runs out, either reports error popup 0x842 (no card, IsAvailable1: cFEStateNetConfig_showConfigLists(self, -1),
- * cFEStateNetConfig_showCardErrorPopup(self, 0x842, 0x18, cFEStateNetConfig::cardDevice)) or
+ * cFEStateNetConfig::checkCardSlot; 4 cFEStateNetConfig::checkCardAndLoadConfigs; 5 counts miWaitFrames down and, when
+ * it runs out, either reports error popup 0x842 (no card, IsAvailable1: cFEStateNetConfig::showConfigLists(self, -1),
+ * cFEStateNetConfig::showCardErrorPopup(self, 0x842, 0x18, cFEStateNetConfig::cardDevice)) or
  * pops the state stack (cUIStateStack_popToState on mpEngine + 0x18), then returns to 0; while still waiting it falls through
  * to state 0, which (idle) checks the device cFEStateNetConfig::cardDevice (CheckDevice). States 6 -> 7, 7 (idle)
  * cPS2MemCard_selectDevice, -> 8,
- * 8 (idle) cFEStateNetConfig_connectWithSelectedConfig (connect with the chosen setting). Ends with the cFEStateNet update (cFEStateNet_onUpdate).
+ * 8 (idle) cFEStateNetConfig::connectWithSelectedConfig (connect with the chosen setting). Ends with the cFEStateNet update (cFEStateNet::onUpdate).
  */
 void cFEStateNetConfig::onUpdate()
 {
@@ -305,10 +305,10 @@ void cFEStateNetConfig::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_checkCardAndLoadConfigs);
+INCLUDE_ASM("fe/festatenetconfig", checkCardAndLoadConfigs__17cFEStateNetConfig);
 #ifdef SKIP_ASM
-// cFEStateNetConfig::memCard is declared earlier in the unit (a cMemCard*, see cFEStateNetConfig_cFEStateNetConfig)
-extern "C" void cFEStateNetConfig_loadConfigs(cFEStateNetConfig* self);
+// cFEStateNetConfig::memCard is declared earlier in the unit (a cMemCard*, see cFEStateNetConfig::cFEStateNetConfig)
+extern "C" void loadConfigs__17cFEStateNetConfig(cFEStateNetConfig* self);
 
 
 /**
@@ -316,9 +316,9 @@ extern "C" void cFEStateNetConfig_loadConfigs(cFEStateNetConfig* self);
  *
  * Asks the memory card cFEStateNetConfig::memCard (cMemCard::CreateInstance) whether the card is formatted
  * (IsFormatted) and available (IsAvailable1). Unformatted: miState 0, the no-configuration view
- * (cFEStateNetConfig_showConfigLists(.., -1))
- * and popup 2112 "not formatted" (cFEStateNetConfig_showCardErrorPopup with error 20 and slot -1, so the text shows slot "0"; likely bug).
- * Available: loads the configurations (cFEStateNetConfig_loadConfigs). Otherwise miState 0, the no-configuration view and popup 2112
+ * (cFEStateNetConfig::showConfigLists(.., -1))
+ * and popup 2112 "not formatted" (cFEStateNetConfig::showCardErrorPopup with error 20 and slot -1, so the text shows slot "0"; likely bug).
+ * Available: loads the configurations (cFEStateNetConfig::loadConfigs). Otherwise miState 0, the no-configuration view and popup 2112
  * "not detected" (error 2).
  */
 void cFEStateNetConfig::checkCardAndLoadConfigs()
@@ -339,7 +339,7 @@ void cFEStateNetConfig::checkCardAndLoadConfigs()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_checkCardSlot);
+INCLUDE_ASM("fe/festatenetconfig", checkCardSlot__17cFEStateNetConfig);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -352,8 +352,8 @@ INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_checkCardSlot);
  * cFEStateNetConfig::cardDevice is the memory-card slot (0 or 1). When the card (the memory card object
  * cFEStateNetConfig::memCard (cMemCard_CreateInstance, cMemCard::CreateInstance)) is not available or not formatted on
  * slot 1 the check moves to slot 2 (cFEStateNetConfig::cardDevice = 1, the
- * "checking" popup cFEStateNetConfig_showCheckingCardPopup(.., 2), miState 2; an unformatted card also sets miResult to -200). When slot 2 fails
- * as well miState becomes 0 and, unless miResult is 1, the slot goes back to 0 and cFEStateNetConfig_reportLoadResult reports miResult; with
+ * "checking" popup cFEStateNetConfig::showCheckingCardPopup(.., 2), miState 2; an unformatted card also sets miResult to -200). When slot 2 fails
+ * as well miState becomes 0 and, unless miResult is 1, the slot goes back to 0 and cFEStateNetConfig::reportLoadResult reports miResult; with
  * miResult 1 it shows popup 2112 "not detected" (missing card) or 2113 "not formatted" for slot 2. A usable card sets
  * miState 4.
  *
@@ -406,7 +406,7 @@ void cFEStateNetConfig::checkCardSlot()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_connectWithSelectedConfig);
+INCLUDE_ASM("fe/festatenetconfig", connectWithSelectedConfig__17cFEStateNetConfig);
 #ifdef SKIP_ASM
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
 extern "C" void sprintf1_1B45E8(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
@@ -423,7 +423,7 @@ static inline unsigned short* Loc1B45E8(char* name)
  * card.
  *
  * No card available (the memory card cFEStateNetConfig::memCard's IsAvailable1, cMemCard::CreateInstance's card):
- * miState 0, the no-configuration view (cFEStateNetConfig_showConfigLists(.., -1)) and a one-option popup ("kT_CMNContinue", id 2115, no
+ * miState 0, the no-configuration view (cFEStateNetConfig::showConfigLists(.., -1)) and a one-option popup ("kT_CMNContinue", id 2115, no
  * back) with "kT_MEMFENotDetectedFile" for slot cFEStateNetConfig::cardDevice + 1. Otherwise shows
  * "kT_POPUP200ConnectingISP" with Cancel (id 2062), starts the connection with configuration miSelectedSetting
  * (cConnMan_connect on lobbyman_getConnMan()) and sets miState 0.
@@ -460,7 +460,7 @@ void cFEStateNetConfig::connectWithSelectedConfig()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_showCheckingCardPopup);
+INCLUDE_ASM("fe/festatenetconfig", showCheckingCardPopup__17cFEStateNetConfigi);
 #ifdef SKIP_ASM
 extern "C" void usprintf(char* buf, const char* fmt, int a2);
 
@@ -495,7 +495,7 @@ void cFEStateNetConfig::showCheckingCardPopup(int cardSlot)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_showCardErrorPopup);
+INCLUDE_ASM("fe/festatenetconfig", showCardErrorPopup__17cFEStateNetConfigiii);
 #ifdef SKIP_ASM
 // PORT: sprintf1 / usprintf are varargs formatters (dst, fmt, ...); the unit declares 3-arg views
 extern "C" void sprintf1_1B4888(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
@@ -513,7 +513,7 @@ static inline unsigned short* Loc1B4888(char* name)
  * The text goes to mustrPopupText. @p cardError 2: "kT_MEMFENotDetectedFile" ("kT_POPUPCMNYourNetwork", slot @p
  * cardSlot + 1, or 1 when it is -1; a given slot makes the second option Cancel); 20 "kT_MEMOVNotFormattedPS2" (slot +
  * 1); 24 "kT_MEMFECorruptPS2"; 6 "kT_POPUP200DifferentPS2". Other codes leave the message unset. No back; the events go
- * to cFEStateNetConfig_onCardErrorPopupEvent (ids 2112-2114).
+ * to cFEStateNetConfig::onCardErrorPopupEvent (ids 2112-2114).
  *
  * @param popupId  popup id (2112-2114)
  * @param cardError  error kind (2, 6, 20 or 24)
@@ -579,7 +579,7 @@ void cFEStateNetConfig::showCardErrorPopup(int popupId, int cardError, int cardS
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onNoConfigPopupEvent);
+INCLUDE_ASM("fe/festatenetconfig", onNoConfigPopupEvent__17cFEStateNetConfigP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles the "no network configuration" popup (id 2115): passes every event to cFEStateNet::onPopupEvent.
@@ -600,14 +600,14 @@ void cFEStateNetConfig::onNoConfigPopupEvent(cUIState* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onCardErrorPopupEvent);
+INCLUDE_ASM("fe/festatenetconfig", onCardErrorPopupEvent__17cFEStateNetConfigP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Handles the memory-card error popups (ids 2112-2114): Retry restarts the card check from slot 1.
  *
  * On kONSCREENPOPUPOPTION0 sets cFEStateNetConfig::cardDevice to 0 and miResult to 1, shows the "checking" popup for
- * slot 1 (cFEStateNetConfig_showCheckingCardPopup) and sets miState 1. Other events, including Continue / Cancel
- * (kONSCREENPOPUPOPTION1) and back, go to cFEStateNet_onPopupEvent.
+ * slot 1 (cFEStateNetConfig::showCheckingCardPopup) and sets miState 1. Other events, including Continue / Cancel
+ * (kONSCREENPOPUPOPTION1) and back, go to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -633,9 +633,9 @@ void cFEStateNetConfig::onCardErrorPopupEvent(cUIState* popup, unsigned int even
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_loadConfigs);
+INCLUDE_ASM("fe/festatenetconfig", loadConfigs__17cFEStateNetConfig);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetConfig_reportLoadResult(cFEStateNetConfig* self, int err);
+extern "C" void reportLoadResult__17cFEStateNetConfigi(cFEStateNetConfig* self, int err);
 extern "C" void* cUIListBox_getFont(void* box);
 // the 'netw'/'list' reply buffer filled by cCommSystem_netConnQuery (10 entries of 0x100 bytes, count in cCommSystem_mNumNetConn)
 struct sNetEntry_4CD8 { int f0; char name4[0x3E]; char name42[0xBE]; };
@@ -649,10 +649,10 @@ extern sNetEntry_4CD8 cCommSystem_mNetConns[10];
  * Reads "mc0:" or "mc1:" (cFEStateNetConfig::cardDeviceNames[cFEStateNetConfig::cardDevice]) with
  * cCommSystem_netConnQuery into cCommSystem_mNetConns; miNumSettings is the
  * count, at most 4. None or an error on slot 1: tries slot 2 ("checking" popup, miState 1, miResult = the count). On
- * slot 2 an error goes to cFEStateNetConfig_reportLoadResult (miState 0), or, when slot 1 found none (miResult 0), the slot is reset to 0.
+ * slot 2 an error goes to cFEStateNetConfig::reportLoadResult (miState 0), or, when slot 1 found none (miResult 0), the slot is reset to 0.
  * With configurations each one gets a row in mpLBSettings ("%d: " plus its name fitted to the box width when there are
  * 2 or more; data 20 + i) and its device name in mpLBAdapters (data 30 + i; both branches of the "SCE/Ethernet (Network
- * Adaptor)" test add it the same way), then cFEStateNetConfig_showConfigLists shows the lists. Ends in miState 5 with miWaitFrames 15.
+ * Adaptor)" test add it the same way), then cFEStateNetConfig::showConfigLists shows the lists. Ends in miState 5 with miWaitFrames 15.
  */
 void cFEStateNetConfig::loadConfigs()
 {
@@ -724,14 +724,14 @@ void cFEStateNetConfig::loadConfigs()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_reportLoadResult);
+INCLUDE_ASM("fe/festatenetconfig", reportLoadResult__17cFEStateNetConfigi);
 #ifdef SKIP_ASM
 /**
  * Reports the result of loading the network configurations, then shows the no-configuration view.
  *
  * 0 closes the popups on the state stack (cUIStateStack_popToState); -21..-16 and -14..-1 show popup 2114 "corrupt" (error 24) for
  * slot cFEStateNetConfig::cardDevice; -15 popup 2113 "different PS2" (error 6); -200 popup 2113 "not formatted" (error
- * 20, slot 1). Always ends with cFEStateNetConfig_showConfigLists(.., -1).
+ * 20, slot 1). Always ends with cFEStateNetConfig::showConfigLists(.., -1).
  *
  * @param err  the load result
  */
@@ -758,7 +758,7 @@ void cFEStateNetConfig::reportLoadResult(int err)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_showConfigLists);
+INCLUDE_ASM("fe/festatenetconfig", showConfigLists__17cFEStateNetConfigi);
 #ifdef SKIP_ASM
 /**
  * Switches the network-configuration screen between the configuration lists and "NoConfiguration".
@@ -797,14 +797,14 @@ void cFEStateNetConfig::showConfigLists(int configCount)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_rescanConfigs);
+INCLUDE_ASM("fe/festatenetconfig", rescanConfigs__17cFEStateNetConfigi);
 #ifdef SKIP_ASM
 /**
  * Restarts the network-configuration scan: clears the lists and checks the card in slot 1 again.
  *
  * Selects row 0 of mpMenuConfig, sets cFEStateNetConfig::cardDevice to 0 and miResult to 1, clears mpLBAdapters and
  * mpLBSettings (cUIListBox_deleteAllEntries), shows the "checking" popup for slot 1
- * (cFEStateNetConfig_showCheckingCardPopup) and sets miState 1.
+ * (cFEStateNetConfig::showCheckingCardPopup) and sets miState 1.
  *
  * @param ignored  unused
  */
@@ -822,7 +822,7 @@ void cFEStateNetConfig::rescanConfigs(int ignored)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetconfig", onWidgetCreate__17cFEStateNetConfigP8cUIThing);
 #ifdef SKIP_ASM
 static inline int IsHash1B52C8(int id, char* name) { return id == GetHashValue32(name); }
 
@@ -880,7 +880,7 @@ void cFEStateNetConfig::onWidgetCreate(cUIThing* item)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_fillHelpPopup);
+INCLUDE_ASM("fe/festatenetconfig", fillHelpPopup__17cFEStateNetConfigP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the network-configuration screen's help popup (cFEStateNetConfig's vtable entry 25).
@@ -904,9 +904,9 @@ void cFEStateNetConfig::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onConnectingPopupEvent);
+INCLUDE_ASM("fe/festatenetconfig", onConnectingPopupEvent__17cFEStateNetConfigP8cUIStateUi);
 #ifdef SKIP_ASM
-extern "C" cFEStateAuthDNAS* cFEStateAuthDNAS_cFEStateAuthDNAS(cFEStateAuthDNAS* self, cUIEngine* a1, cFEStateNet* a2);
+extern "C" cFEStateAuthDNAS* __16cFEStateAuthDNASP9cUIEngineP11cFEStateNet(cFEStateAuthDNAS* self, cUIEngine* a1, cFEStateNet* a2);
 
 static inline void* GetSession_001B55B0()
 {
@@ -929,7 +929,7 @@ static inline void* GetSession_001B55B0()
  * BuddyMan (BuddyMan_disconnect), the lobby (LobbyMan_disconnect) and the whole online session (cConnMan_disconnect(lobbyman_getConnMan(), 0))
  * and closes the popup. kONPOPUPDESTROY: unless it was cancelled (mbCancelled), pushes a cFEStateAuthDNAS popup (tag
  * "NetConfigAuthPopup", id 2074) on the screen's state stack; then clears mbCancelled. Every other event goes to
- * cFEStateNet_onPopupEvent.
+ * cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param kind  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -965,7 +965,7 @@ void cFEStateNetConfig::onConnectingPopupEvent(cUIState* popup, unsigned int kin
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onDNASErrorPopupEvent);
+INCLUDE_ASM("fe/festatenetconfig", onDNASErrorPopupEvent__17cFEStateNetConfigP8cUIStatei);
 #ifdef SKIP_ASM
 static inline void* GetSession_001B5740()
 {
@@ -986,7 +986,7 @@ static inline void* GetSession_001B5740()
  *
  * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV disconnects BuddyMan (BuddyMan_disconnect), the lobby (LobbyMan_disconnect) and
  * the whole online session (cConnMan_disconnect(lobbyman_getConnMan(), 0)) and clears mpPairSettings' static flag; every event goes
- * to cFEStateNet_onPopupEvent.
+ * to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -1006,10 +1006,10 @@ void cFEStateNetConfig::onDNASErrorPopupEvent(cUIState* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onDNASAuthPopupEvent);
+INCLUDE_ASM("fe/festatenetconfig", onDNASAuthPopupEvent__17cFEStateNetConfigP8cUIStateUi);
 #ifdef SKIP_ASM
-// PORT: cFEStateAuthDNASError_cFEStateAuthDNASError is declared later in the unit with an int owner parameter
-extern "C" void* cFEStateAuthDNASError_cFEStateAuthDNASError(cFEStateAuthDNASError* mem, cUIEngine* a1,
+// PORT: cFEStateAuthDNASError::cFEStateAuthDNASError is declared later in the unit with an int owner parameter
+extern "C" void* __21cFEStateAuthDNASErrorP9cUIEngineP11cFEStateNetPUsN23(cFEStateAuthDNASError* mem, cUIEngine* a1,
         cFEStateNet* a2, unsigned short* a3, unsigned short* a4, unsigned short* a5);
 
 static inline void* GetSession_001B5830()
@@ -1034,7 +1034,7 @@ static inline void* GetSession_001B5830()
  * BuddyMan (BuddyMan_disconnect), the lobby (LobbyMan_disconnect) and the whole online session (cConnMan_disconnect(lobbyman_getConnMan(), 0)),
  * sets mbCancelled and clears mpPairSettings' static flag. On kONPOPUPDESTROY it pushes a cFEStateAuthDNASError
  * (mpustrAuthError [1], [2], [0]; id 2075) when mbAuthFailed is set, else, unless cancelled, a cFEStateNetAccountMem
- * popup (mode 0, id 2092); both flags are then cleared. Every event also goes to cFEStateNet_onPopupEvent.
+ * popup (mode 0, id 2092); both flags are then cleared. Every event also goes to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param kind  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -1081,7 +1081,7 @@ void cFEStateNetConfig::onDNASAuthPopupEvent(cUIState* popup, unsigned int kind)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onAccountMemPopupEvent);
+INCLUDE_ASM("fe/festatenetconfig", onAccountMemPopupEvent__17cFEStateNetConfigP8cUIStatei);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1093,7 +1093,7 @@ INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onAccountMemPopupEvent);
  * kONSCREENPOPUPOPTION0 sets mbPushLogin and kONPOPUPCREATE clears it. OPTION1 or kONSCREENPOPUPPREV disconnect
  * BuddyMan (BuddyMan_disconnect), the lobby (LobbyMan_disconnect) and the whole online session (cConnMan_disconnect(lobbyman_getConnMan(), 0))
  * and clear mpPairSettings' static flag. On kONPOPUPDESTROY, when mbPushLogin is set, pushes a new cFEStateLogin. Every
- * event also goes to cFEStateNet_onPopupEvent. The existing comment ("restarts the memory-card task") does not match
+ * event also goes to cFEStateNet::onPopupEvent. The existing comment ("restarts the memory-card task") does not match
  * the body.
  *
  * @param popup  the popup state
@@ -1142,7 +1142,7 @@ void cFEStateNetConfig::onAccountMemPopupEvent(cUIState* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onCreateConfigPopupEvent);
+INCLUDE_ASM("fe/festatenetconfig", onCreateConfigPopupEvent__17cFEStateNetConfigP8cUIStateUi);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1151,7 +1151,7 @@ struct cUIText;
  *
  * On kONSCREENPOPUPOPTION0 closes the popup, purges the front end's audio (cSSXAudio_FrontEndPurge), runs netConfig_launchGui
  * (cdrom0:\NETGUI\NTGUI.ELF), disables "TextCreateConfig" (vtable entry 6) and greys it, and sets its own state-stack
- * mode (bits 8-13 of mAttrState) to 7, as cUIStateStack_popToState does to the popups it closes. Other events go to cFEStateNet_onPopupEvent.
+ * mode (bits 8-13 of mAttrState) to 7, as cUIStateStack_popToState does to the popups it closes. Other events go to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param kind  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -1183,12 +1183,12 @@ void cFEStateNetConfig::onCreateConfigPopupEvent(cUIState* popup, unsigned int k
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onConnectionWarningPopupEvent);
+INCLUDE_ASM("fe/festatenetconfig", onConnectionWarningPopupEvent__17cFEStateNetConfigP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles the connection-warning popup (id 2076): once it is gone, re-enables "PairSettings".
  *
- * Every event goes to cFEStateNet_onPopupEvent; on kONPOPUPDESTROY it then clears mpPairSettings' static flag (vtable
+ * Every event goes to cFEStateNet::onPopupEvent; on kONPOPUPDESTROY it then clears mpPairSettings' static flag (vtable
  * entry 8).
  *
  * @param popup  the popup state
@@ -1206,15 +1206,15 @@ void cFEStateNetConfig::onConnectionWarningPopupEvent(cUIState* popup, int event
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onPopupEvent);
+INCLUDE_ASM("fe/festatenetconfig", onPopupEvent__17cFEStateNetConfigP8cUIStateUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
  * Hands a popup's event to the handler for that popup's message id, else to the cFEStateNet handler.
  *
- * The id is the popup's miMiscData (+0x18): 0x81C cFEStateNetConfig_onConnectionWarningPopupEvent, 0x80E cFEStateNetConfig_onConnectingPopupEvent, 0x81B cFEStateNetConfig_onDNASErrorPopupEvent, 0x81A
- * cFEStateNetConfig_onDNASAuthPopupEvent, 0x82C cFEStateNetConfig_onAccountMemPopupEvent, 0x840-0x842 (the connect error popups) cFEStateNetConfig_onCardErrorPopupEvent, 0x843 cFEStateNetConfig_onNoConfigPopupEvent,
- * 0x844 (the create/edit question) cFEStateNetConfig_onCreateConfigPopupEvent; any other cFEStateNet_onPopupEvent.
+ * The id is the popup's miMiscData (+0x18): 0x81C cFEStateNetConfig::onConnectionWarningPopupEvent, 0x80E cFEStateNetConfig::onConnectingPopupEvent, 0x81B cFEStateNetConfig::onDNASErrorPopupEvent, 0x81A
+ * cFEStateNetConfig::onDNASAuthPopupEvent, 0x82C cFEStateNetConfig::onAccountMemPopupEvent, 0x840-0x842 (the connect error popups) cFEStateNetConfig::onCardErrorPopupEvent, 0x843 cFEStateNetConfig::onNoConfigPopupEvent,
+ * 0x844 (the create/edit question) cFEStateNetConfig::onCreateConfigPopupEvent; any other cFEStateNet::onPopupEvent.
  *
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
  * @param Event  the popup event (On Tour Event; 0xF + i option i chosen, 0x14 back, 0x16 closed)
@@ -1254,7 +1254,7 @@ void cFEStateNetConfig::onPopupEvent(cUIState* pPopup, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onNetEvent);
+INCLUDE_ASM("fe/festatenetconfig", onNetEvent__17cFEStateNetConfigiPv);
 #ifdef SKIP_ASM
 extern "C" void USTR_copy(void* dst, const void* src);
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
@@ -1270,13 +1270,13 @@ static inline unsigned short* Loc1B5E28(char* name)
  *
  * 261 pops the top state (cUIStateStack_pop(mpEngine + 0x18, 1)) when bit 1 or 2 of mAttrState is set. 277 and 278
  * (connection errors) with a non-zero code (+0x8) show an OK popup (id 2076) whose text is a new heap copy in
- * mpustrPopupText (the old one is freed): cFEStateNet_getNetErrorText's text for the code, or, when it has none,
+ * mpustrPopupText (the old one is freed): cFEStateNet::getNetErrorText's text for the code, or, when it has none,
  * "kT_POPUP200WarningProblemISP". The "kT_POPUP200WarningCommProblem" chosen for '-dev', '-ath', '-cfg', '-ini', '-dif'
- * and '-ton' is never shown, since cFEStateNet_getNetErrorText knows all of those codes. Other events go to cFEStateNet_onNetEvent.
+ * and '-ton' is never shown, since cFEStateNet::getNetErrorText knows all of those codes. Other events go to cFEStateNet::onNetEvent.
  *
  * @param id  event type
  * @param msgPtr  the event
- * @return 0, or cFEStateNet_onNetEvent's result
+ * @return 0, or cFEStateNet::onNetEvent's result
  */
 int cFEStateNetConfig::onNetEvent(int id, void* msgPtr)
 {
@@ -1341,7 +1341,7 @@ int cFEStateNetConfig::onNetEvent(int id, void* msgPtr)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onWidgetPair__FPv);
+INCLUDE_ASM("fe/festatenetconfig", onWidgetPair__17cFEStateNetConfigP7cUIPairUi);
 #ifdef SKIP_ASM
 /**
  * Answers a pair widget's event on the network-configuration screen: always 0x101 (the default result).
@@ -1355,7 +1355,7 @@ int cFEStateNetConfig::onWidgetPair(cUIPair*, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onWidgetListBox);
+INCLUDE_ASM("fe/festatenetconfig", onWidgetListBox__17cFEStateNetConfigP10cUIListBoxUi);
 #ifdef SKIP_ASM
 /**
  * Answers a list box event on the network-configuration screen: blocks scrolling with fewer than 2 settings.
@@ -1380,7 +1380,7 @@ int cFEStateNetConfig::onWidgetListBox(cUIListBox* pListBox, unsigned int key)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetconfig", onWidgetEvent__17cFEStateNetConfigP8cUIThingUi);
 #ifdef SKIP_ASM
 static inline int IsHash1B60A8(int id, char* name) { return id == GetHashValue32(name); }
 
@@ -1388,11 +1388,11 @@ static inline int IsHash1B60A8(int id, char* name) { return id == GetHashValue32
  * Handles a widget event on the network-configuration screen: connect, create/edit, pick a setting, refresh or
  * back.
  *
- * kONNEXT (pressed) by widget id (+0x18): 0 enables mpPairSettings (slot 8) and starts the connect (cFEStateNetConfig_startConnect,
+ * kONNEXT (pressed) by widget id (+0x18): 0 enables mpPairSettings (slot 8) and starts the connect (cFEStateNetConfig::startConnect,
  * miState 6); 1 ("TextCreateConfig") opens a Yes/No popup "kT_POPUP200CreateEdit" (id 0x844, default option 1).
  * kONCHANGE on "LBSettings" stores its row (mCurrentEntry) in miSelectedSetting and selects it in mpLBAdapters; kONMISC
- * calls cFEStateNetConfig_rescanConfigs (menu row 0); kONPREV sets the FE path offline (cFEStateNet_setFEPath(0)) and switches to a new
- * cFEStateMainMenu (cFEStateMainMenu_cFEStateMainMenu1). Others go to the cFEStateNet handler (cFEStateNet_onWidgetEvent). A null widget is ignored.
+ * calls cFEStateNetConfig::rescanConfigs (menu row 0); kONPREV sets the FE path offline (cFEStateNet::setFEPath(0)) and switches to a new
+ * cFEStateMainMenu (cFEStateMainMenu::cFEStateMainMenu). Others go to the cFEStateNet handler (cFEStateNet::onWidgetEvent). A null widget is ignored.
  *
  * @param pWidget  the widget (On Tour pWidget)
  * @param msg  the widget event (On Tour Event)
@@ -1448,16 +1448,16 @@ void cFEStateNetConfig::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNAS_cFEStateAuthDNAS);
+INCLUDE_ASM("fe/festatenetconfig", __16cFEStateAuthDNASP9cUIEngineP11cFEStateNet);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 
 
 /**
  * Constructs the DNAS authentication state.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet) with the engine and parent, sets unk_6F4 2, unk_6F8 0x1E,
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with the engine and parent, sets unk_6F4 2, unk_6F8 0x1E,
  * cFEStateAuthDNAS_vtbl and mHashName 0x44, clears mpAuth, mpTextAuth, miState and mpustrText, then allocates
  * mpustrText (tag "cFEStateAuthDNAS") with room for the localised "kT_205Authenticating" text plus 5 characters, and
  * clears mNeedsLobby (net messages are not filtered here).
@@ -1508,7 +1508,7 @@ cFEStateAuthDNAS::~cFEStateAuthDNAS()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNAS_onCreateScreen);
+INCLUDE_ASM("fe/festatenetconfig", onCreateScreen__16cFEStateAuthDNAS);
 #ifdef SKIP_ASM
 extern "C" void* DNASMan_DNASMan(void* mem);
 
@@ -1559,7 +1559,7 @@ void cFEStateAuthDNAS::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNAS_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetconfig", onWidgetCreate__16cFEStateAuthDNASP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1592,7 +1592,7 @@ void cFEStateAuthDNAS::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNAS_onInputBegin);
+INCLUDE_ASM("fe/festatenetconfig", onInputBegin__16cFEStateAuthDNASP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Swallows all input on the DNAS screen; while authenticating (miState 2), "next" or "previous" cancels.
@@ -1615,13 +1615,13 @@ bool cFEStateAuthDNAS::onInputBegin(cUIInput* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNAS_handleEvent);
+INCLUDE_ASM("fe/festatenetconfig", handleEvent__16cFEStateAuthDNASiPv);
 #ifdef SKIP_ASM
 /**
  * Passes an event on to the DNAS popup's parent state instead of handling it.
  *
- * Calls handleEvent (vtable slot 24) on mpParentState, the cFEStateNetConfig that pushed the popup (cFEStateNetConfig_onConnectingPopupEvent),
- * with both arguments unchanged, the same body as cScreenPopup_handleEvent. The cFEStateNet handler cFEStateNet_handleEvent,
+ * Calls handleEvent (vtable slot 24) on mpParentState, the cFEStateNetConfig that pushed the popup (cFEStateNetConfig::onConnectingPopupEvent),
+ * with both arguments unchanged, the same body as cScreenPopup::handleEvent. The cFEStateNet handler cFEStateNet::handleEvent,
  * which the other online states keep in this slot, never runs for the popup.
  *
  * @param msg  event message (On Tour: msg)
@@ -1636,7 +1636,7 @@ int cFEStateAuthDNAS::handleEvent(int msg, void* pParam)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNAS_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetconfig", onWidgetEvent__16cFEStateAuthDNASP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Passes the DNAS screen's widget events to the cFEStateNet handler, except kONKEYBOARDEND, which is ignored.
@@ -1653,7 +1653,7 @@ void cFEStateAuthDNAS::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNAS_onUpdate);
+INCLUDE_ASM("fe/festatenetconfig", onUpdate__16cFEStateAuthDNAS);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
 
@@ -1742,7 +1742,7 @@ void cFEStateAuthDNAS::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNAS_onWidgetMenu);
+INCLUDE_ASM("fe/festatenetconfig", onWidgetMenu__16cFEStateAuthDNASP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Menu events on the DNAS screen: reports kONOPTION and kONMISC as handled (0x100), every other as not (0x101).
@@ -1766,14 +1766,14 @@ int cFEStateAuthDNAS::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned in
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNASError_cFEStateAuthDNASError);
+INCLUDE_ASM("fe/festatenetconfig", __21cFEStateAuthDNASErrorP9cUIEngineP11cFEStateNetPUsN23);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 /**
  * Constructs the DNAS error popup with its three texts.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet) with the engine and parent, keeps the body, footer and title
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with the engine and parent, keeps the body, footer and title
  * strings, and stores cFEStateAuthDNASError_vtbl and mHashName 0x45.
  *
  * @param pEngine  the UI engine (On Tour cUIState's pEngine)
@@ -1806,7 +1806,7 @@ cFEStateAuthDNASError::~cFEStateAuthDNASError()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNASError_onCreateScreen);
+INCLUDE_ASM("fe/festatenetconfig", onCreateScreen__21cFEStateAuthDNASError);
 #ifdef SKIP_ASM
 /**
  * Creates and plays the "207DNASerror" screen.
@@ -1823,7 +1823,7 @@ void cFEStateAuthDNASError::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNASError_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetconfig", onWidgetCreate__21cFEStateAuthDNASErrorP8cUIThing);
 #ifdef SKIP_ASM
 static inline int IsHash1B6BB8(int id, char* name) { return id == GetHashValue32(name); }
 
@@ -1851,7 +1851,7 @@ void cFEStateAuthDNASError::onWidgetCreate(cUIThing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNASError_onGainTransition);
+INCLUDE_ASM("fe/festatenetconfig", onGainTransition__21cFEStateAuthDNASErrorb);
 #ifdef SKIP_ASM
 struct cUIScreen;
 
@@ -1901,14 +1901,14 @@ bool cFEStateAuthDNASError::onGainTransition(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNASError_handleEvent);
+INCLUDE_ASM("fe/festatenetconfig", handleEvent__21cFEStateAuthDNASErroriPv);
 #ifdef SKIP_ASM
 /**
  * Passes an event on to the DNAS error popup's parent state instead of handling it.
  *
  * Calls handleEvent (vtable slot 24) on mpParentState, the cFEStateNetConfig that pushed the popup when
- * authentication failed (cFEStateNetConfig_onDNASAuthPopupEvent), with both arguments unchanged, the same body as cScreenPopup_handleEvent and
- * cFEStateAuthDNAS_handleEvent; the cFEStateNet handler cFEStateNet_handleEvent never runs for the popup.
+ * authentication failed (cFEStateNetConfig::onDNASAuthPopupEvent), with both arguments unchanged, the same body as cScreenPopup::handleEvent and
+ * cFEStateAuthDNAS::handleEvent; the cFEStateNet handler cFEStateNet::handleEvent never runs for the popup.
  *
  * @param msg  event message (On Tour: msg)
  * @param pParam  event parameter (On Tour: pParam)
@@ -1922,12 +1922,12 @@ int cFEStateAuthDNASError::handleEvent(int msg, void* pParam)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNASError_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetconfig", onWidgetEvent__21cFEStateAuthDNASErrorP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Closes the DNAS error popup on select or back: tells the parent state (slot 17, onPopupEvent) kONSCREENPOPUPOPTION0.
  *
- * kONOPTION and kONMISC are ignored; the rest go to the cFEStateNet handler (cFEStateNet_onWidgetEvent).
+ * kONOPTION and kONMISC are ignored; the rest go to the cFEStateNet handler (cFEStateNet::onWidgetEvent).
  *
  * @param pWidget  the widget (On Tour pWidget)
  * @param msg  the widget event (On Tour Event)
@@ -1950,7 +1950,7 @@ void cFEStateAuthDNASError::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateAuthDNASError_onWidgetMenu);
+INCLUDE_ASM("fe/festatenetconfig", onWidgetMenu__21cFEStateAuthDNASErrorP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Menu events on the DNAS error popup: reports kONOPTION and kONMISC as handled (0x100), every other as not (0x101).
@@ -1974,7 +1974,7 @@ int cFEStateAuthDNASError::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsign
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_cFEStateNetAccountMem);
+INCLUDE_ASM("fe/festatenetconfig", __21cFEStateNetAccountMemP9cUIEngineP8cUIStateiPCcT4);
 #ifdef SKIP_ASM
 extern char AccountData_view[] __asm__("AccountData");
 
@@ -1992,7 +1992,7 @@ static inline void SetNames_001B6ED0(char* buf1, char* buf2, const char* a, cons
  * Constructs the online-account memory-card popup state and picks its first card step from the mode.
  *
  * Runs the cFEBlankPopup constructor, stores cFEStateNetAccountMem_vtbl, clears the name, password, errors and flags,
- * copies @p name and @p name2 into mszUserName / mszPassword, and starts cFEStateNetAccountMem_setStep at the
+ * copies @p name and @p name2 into mszUserName / mszPassword, and starts cFEStateNetAccountMem::setStep at the
  * mode's step: 0 -> 0, 1 -> 5, 2 -> 0xB, 3 -> 0x13 (mode 3 copies the names from AccountData instead), stored in
  * miStartState. Finally creates the card object SharedLoginMan (cSharedLoginMan_createInstance).
  *
@@ -2072,10 +2072,10 @@ cFEStateNetAccountMem::~cFEStateNetAccountMem()
 #endif
 
 //99.29%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_onCreateScreen__FPv);
+INCLUDE_ASM("fe/festatenetconfig", onCreateScreen__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 /**
- * Creates the account popup's screen: the cFEBlankPopup handler (cFEBlankPopup_onCreateScreen) adds and plays its blank screen.
+ * Creates the account popup's screen: the cFEBlankPopup handler (cFEBlankPopup::onCreateScreen) adds and plays its blank screen.
  */
 void cFEStateNetAccountMem::onCreateScreen()
 {
@@ -2084,12 +2084,12 @@ void cFEStateNetAccountMem::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_clearAccount__FPv);
+INCLUDE_ASM("fe/festatenetconfig", clearAccount__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 /**
  * Clears mszUserName and mszPassword and copies the empty names into the saved-account buffer.
  *
- * Runs after the account was deleted from the card (cFEStateNetAccountMem_updateDeleteStep); the copy is cFEStateNetAccountMem_copyToAccountData.
+ * Runs after the account was deleted from the card (cFEStateNetAccountMem::updateDeleteStep); the copy is cFEStateNetAccountMem::copyToAccountData.
  */
 void cFEStateNetAccountMem::clearAccount()
 {
@@ -2101,9 +2101,9 @@ void cFEStateNetAccountMem::clearAccount()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_setStep);
+INCLUDE_ASM("fe/festatenetconfig", setStep__21cFEStateNetAccountMemi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetAccountMem_showErrorPopup(char* self, unsigned int msg);
+extern "C" void showErrorPopup__21cFEStateNetAccountMemUi(char* self, unsigned int msg);
 void func_00265E20(void* p) __asm__("func_00265E20__FPv");
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
 extern "C" void sprintf1_1B70D0(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
@@ -2119,13 +2119,13 @@ static inline unsigned short* Loc1B70D0(char* name)
  * Moves the account memory-card popup to a new step (miState) and starts that step's card request and popup.
  *
  * Card requests go to the shared-login manager SharedLoginMan (its state word, driven by cSharedLoginMan_update); texts are
- * formatted into mustrText and shown with cFEStateNetAccountMem_showPopup (slot "1"). 1, 6, 12, 20: "kT_MEMFECheckingCardPS2" and a read
- * (cSharedLoginMan_requestReadAccount). 7: "kT_MEMOVOverWriteFile" Yes/No (popup id 8). 8: copies the names (cFEStateNetAccountMem_copyToAccountData) and saves
+ * formatted into mustrText and shown with cFEStateNetAccountMem::showPopup (slot "1"). 1, 6, 12, 20: "kT_MEMFECheckingCardPS2" and a read
+ * (cSharedLoginMan_requestReadAccount). 7: "kT_MEMOVOverWriteFile" Yes/No (popup id 8). 8: copies the names (cFEStateNetAccountMem::copyToAccountData) and saves
  * (cSharedLoginMan_requestSaveAccount, "kT_MEMOVSaveSavingPS2NGC"). 13: "kT_MEMFormatCardPS2" Yes/No (id 14). 14: formats (cSharedLoginMan_requestFormat).
  * 16: below 17 KB free (cSharedLoginMan_getCardFreeSpace) sets miError 3 and goes to 17, else creates the save (cSharedLoginMan_requestCreateAccount). 21:
  * "kT_POPUPTITLEDeleteAccount" Yes/No (id 22). 22: deletes (func_00265E20, "kT_MEMDeletingPS2"). 25:
  * "kT_MEMOVDamagedDataPS2" Yes/No (id 26). 26: func_00265E20 with the saving text. 27: like 16 without the space check.
- * 3, 9, 15, 17, 23 (after copying the names) and 28 show the result popup cFEStateNetAccountMem_showErrorPopup for miError. 4, 10, 18, 24, 29
+ * 3, 9, 15, 17, 23 (after copying the names) and 28 show the result popup cFEStateNetAccountMem::showErrorPopup for miError. 4, 10, 18, 24, 29
  * pop this popup (cUIStateStack_pop). 8, 22 and 26 jump to 9, 23 and 28 when mbCardError is set; mbCardBusy is 1 while
  * a request runs. 0, 5, 11 and 19 clear mbCardError and mbCardBusy, 2 only mbCardBusy. The Yes/No popups' ids are the
  * next step (default option 1).
@@ -2315,7 +2315,7 @@ void cFEStateNetAccountMem::setStep(int state)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_showPopup);
+INCLUDE_ASM("fe/festatenetconfig", showPopup__21cFEStateNetAccountMemiiiiPCUsT5);
 #ifdef SKIP_ASM
 /**
  * Shows a popup for the account memory-card popup: 0, 1 or 2 buttons, optional title and unicode body text.
@@ -2368,7 +2368,7 @@ void cFEStateNetAccountMem::showPopup(int popupId, int defaultSel, int firstButt
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_copyToAccountData);
+INCLUDE_ASM("fe/festatenetconfig", copyToAccountData__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 /**
  * Copies mszUserName and mszPassword into the saved-account buffer AccountData (sharedlogin_setAccountName, sharedlogin_setAccountPassword).
@@ -2381,10 +2381,10 @@ void cFEStateNetAccountMem::copyToAccountData()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_updateCheckCardStep__FPv);
+INCLUDE_ASM("fe/festatenetconfig", updateCheckCardStep__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 /**
- * Moves the account memory-card popup to step 2 (wait for the card read): cFEStateNetAccountMem_setStep(self, 2).
+ * Moves the account memory-card popup to step 2 (wait for the card read): cFEStateNetAccountMem::setStep(self, 2).
  */
 void cFEStateNetAccountMem::updateCheckCardStep()
 {
@@ -2393,7 +2393,7 @@ void cFEStateNetAccountMem::updateCheckCardStep()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_updateLoadReadStep);
+INCLUDE_ASM("fe/festatenetconfig", updateLoadReadStep__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 static inline bool IsMode_001B77C8(int m)
 {
@@ -2421,7 +2421,7 @@ void cFEStateNetAccountMem::updateLoadReadStep()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_updateSaveReadStep);
+INCLUDE_ASM("fe/festatenetconfig", updateSaveReadStep__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 
 static inline bool IsMode_001B7820(int m)
@@ -2457,7 +2457,7 @@ void cFEStateNetAccountMem::updateSaveReadStep()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_updateSaveStep);
+INCLUDE_ASM("fe/festatenetconfig", updateSaveStep__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 static inline bool IsMode_001B78F0(int m)
 {
@@ -2478,7 +2478,7 @@ void cFEStateNetAccountMem::updateSaveStep()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_updateMode2ReadStep);
+INCLUDE_ASM("fe/festatenetconfig", updateMode2ReadStep__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 static inline bool IsMode_001B7938(int m)
 {
@@ -2486,10 +2486,10 @@ static inline bool IsMode_001B7938(int m)
 }
 
 /**
- * Runs step 12 of the account memory-card popup: picks the next step from the card read, like cFEStateNetAccountMem_updateSaveReadStep.
+ * Runs step 12 of the account memory-card popup: picks the next step from the card read, like cFEStateNetAccountMem::updateSaveReadStep.
  *
  * Read succeeded: step 7. Failed: miError 2 on an available, unformatted card goes to 13, 1 to 16, 5 or 6 to 25,
- * anything else to 17 (where cFEStateNetAccountMem_updateSaveReadStep uses 9).
+ * anything else to 17 (where cFEStateNetAccountMem::updateSaveReadStep uses 9).
  */
 void cFEStateNetAccountMem::updateMode2ReadStep()
 {
@@ -2512,7 +2512,7 @@ void cFEStateNetAccountMem::updateMode2ReadStep()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_updateFormatStep);
+INCLUDE_ASM("fe/festatenetconfig", updateFormatStep__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 static inline bool IsMode_001B7A08(int m)
 {
@@ -2534,7 +2534,7 @@ void cFEStateNetAccountMem::updateFormatStep()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_updateCreateSaveStep);
+INCLUDE_ASM("fe/festatenetconfig", updateCreateSaveStep__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 static inline bool IsMode_001B7A50(int m)
 {
@@ -2555,7 +2555,7 @@ void cFEStateNetAccountMem::updateCreateSaveStep()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_updateDeleteReadStep);
+INCLUDE_ASM("fe/festatenetconfig", updateDeleteReadStep__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 static inline bool IsMode_001B7A98(int m)
 {
@@ -2568,7 +2568,7 @@ static inline bool IsMode_001B7A98(int m)
  * Read succeeded: when the card's account (AccountData name / AccountData + 0x11 password) differs from mszUserName /
  * mszPassword it sets miError 24, mbAccountMismatch and mbCardError and goes to 23 (error popup), else to 21 (ask to
  * delete). Read failed: miError 1 is treated like a mismatch; 5 or 6 go to 21; 2 sets miError 24 and mbAccountMismatch
- * when the card is available but unformatted, then calls cFEStateNetAccountMem_setStep(self, 23) twice (the branch falls into the
+ * when the card is available but unformatted, then calls cFEStateNetAccountMem::setStep(self, 23) twice (the branch falls into the
  * default one; likely bug); anything else goes to 23.
  */
 void cFEStateNetAccountMem::updateDeleteReadStep()
@@ -2610,7 +2610,7 @@ void cFEStateNetAccountMem::updateDeleteReadStep()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_updateDeleteStep);
+INCLUDE_ASM("fe/festatenetconfig", updateDeleteStep__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 static inline bool IsMode_001B7BC0(int m)
 {
@@ -2618,7 +2618,7 @@ static inline bool IsMode_001B7BC0(int m)
 }
 
 /**
- * Runs step 22 of the account memory-card popup: after the delete clears the names (cFEStateNetAccountMem_clearAccount) and goes to 24, or
+ * Runs step 22 of the account memory-card popup: after the delete clears the names (cFEStateNetAccountMem::clearAccount) and goes to 24, or
  * to 23 on failure.
  *
  * Manager state 16 is success, 17 failure.
@@ -2635,7 +2635,7 @@ void cFEStateNetAccountMem::updateDeleteStep()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_updateRemoveDamagedStep);
+INCLUDE_ASM("fe/festatenetconfig", updateRemoveDamagedStep__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 static inline bool IsMode_001B7C28(int m)
 {
@@ -2659,7 +2659,7 @@ void cFEStateNetAccountMem::updateRemoveDamagedStep()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_updateRecreateSaveStep);
+INCLUDE_ASM("fe/festatenetconfig", updateRecreateSaveStep__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 static inline bool IsMode_001B7C70(int m)
 {
@@ -2680,7 +2680,7 @@ void cFEStateNetAccountMem::updateRecreateSaveStep()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_onUpdate);
+INCLUDE_ASM("fe/festatenetconfig", onUpdate__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -2689,8 +2689,8 @@ INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_onUpdate);
  *
  * Updates the card object SharedLoginMan (cSharedLoginMan_update) and copies its status word into miError; when cSharedLoginMan_hasCardChanged
  * reports a card change it sets mbCardError (and error 2 if none). Then by miState: the start steps 0, 5, 11 and 19
- * advance to 1, 6, 12 and 20 with cFEStateNetAccountMem_setStep; 1, 2, 6, 8, 12, 14, 16, 20, 22, 26 and 27 run their step helpers
- * (cFEStateNetAccountMem_updateCheckCardStep .. cFEStateNetAccountMem_updateRecreateSaveStep); the popup-wait states 7, 13, 21 and 25 call cSharedLoginMan_recheckCard on the card; 28 and
+ * advance to 1, 6, 12 and 20 with cFEStateNetAccountMem::setStep; 1, 2, 6, 8, 12, 14, 16, 20, 22, 26 and 27 run their step helpers
+ * (cFEStateNetAccountMem::updateCheckCardStep .. cFEStateNetAccountMem::updateRecreateSaveStep); the popup-wait states 7, 13, 21 and 25 call cSharedLoginMan_recheckCard on the card; 28 and
  * 29 do nothing.
  */
 void cFEStateNetAccountMem::onUpdate()
@@ -2727,7 +2727,7 @@ void cFEStateNetAccountMem::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_showErrorPopup);
+INCLUDE_ASM("fe/festatenetconfig", showErrorPopup__21cFEStateNetAccountMemUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -2759,12 +2759,12 @@ static inline bool IsMode_001B7E40(int m)
  * Shows the result popup of a failed account memory-card step, chosen by the card error.
  *
  * Default: one OK option and no text. 2: when no card request ran (mbCardBusy 0) "kT_MEMOVNotFormattedPS2" for an
- * available, unformatted card (cSharedLoginMan_isCardUnformatted), else cFEStateNetAccountMem_formatNotDetectedText's not-detected text; when one ran, cFEStateNetAccountMem_formatFailedText's
- * failure text. 3: "kT_MEMOnlineTooBigPS2" (17 KB needed). 5: in step 3 "kT_MEMOnlineCorruptPS2", else cFEStateNetAccountMem_formatFailedText.
- * 1, 4 and 6-24: cFEStateNetAccountMem_formatFailedText. 0: only when the format failed (manager state 22): "kT_MEMOVNotDetectedPS2" with no
+ * available, unformatted card (cSharedLoginMan_isCardUnformatted), else cFEStateNetAccountMem::formatNotDetectedText's not-detected text; when one ran, cFEStateNetAccountMem::formatFailedText's
+ * failure text. 3: "kT_MEMOnlineTooBigPS2" (17 KB needed). 5: in step 3 "kT_MEMOnlineCorruptPS2", else cFEStateNetAccountMem::formatFailedText.
+ * 1, 4 and 6-24: cFEStateNetAccountMem::formatFailedText. 0: only when the format failed (manager state 22): "kT_MEMOVNotDetectedPS2" with no
  * card (cSharedLoginMan_isCardMissing), else "kT_MEMFEFormatFailed". Those get Retry / Continue. Except for 2, 3 and 5-in-step-3,
  * mbCardError replaces the text with "kT_POPUPCMNCardRemoved" (Retry / Continue). In step 23 the options
- * become a single Continue. Shown with cFEStateNetAccountMem_showPopup (id -1 with two options, 0 with one; slot "1").
+ * become a single Continue. Shown with cFEStateNetAccountMem::showPopup (id -1 with two options, 0 with one; slot "1").
  *
  * @param mode  the card error (miError)
  */
@@ -2869,7 +2869,7 @@ void cFEStateNetAccountMem::showErrorPopup(unsigned int mode)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_formatNotDetectedText);
+INCLUDE_ASM("fe/festatenetconfig", formatNotDetectedText__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: usprintf/sprintf1 are varargs formatters; the unit declares fixed-arg views
@@ -2916,7 +2916,7 @@ void cFEStateNetAccountMem::formatNotDetectedText()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_formatFailedText);
+INCLUDE_ASM("fe/festatenetconfig", formatFailedText__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void usprintf_1B83C0(char* buf, const char* fmt, ...) __asm__("usprintf");
@@ -2965,9 +2965,9 @@ void cFEStateNetAccountMem::formatFailedText()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_onPopupEvent);
+INCLUDE_ASM("fe/festatenetconfig", onPopupEvent__21cFEStateNetAccountMemP8cUIStateUi);
 #ifdef SKIP_ASM
-extern "C" int cFEStateNetAccountMem_getErrorStep(cFEStateNetAccountMem* self, int state);
+extern "C" int getErrorStep__21cFEStateNetAccountMemi(cFEStateNetAccountMem* self, int state);
 
 
 /**
@@ -2975,13 +2975,13 @@ extern "C" int cFEStateNetAccountMem_getErrorStep(cFEStateNetAccountMem* self, i
  *
  * Results are reported to mpParentState's slot 17 on kONPOPUPDESTROY (closed); a result is itself a popup event (0xF
  * option 0, 0x10 option 1, 0x11 option 2). States 7/13/21/25 (card prompts): kONSCREENPOPUPOPTION0 goes to
- * cFEStateNetAccountMem_getErrorStep's follow-up step for the state when the card changed (cSharedLoginMan_isCardMissing; error 2) or mbCardError is set
+ * cFEStateNetAccountMem::getErrorStep's follow-up step for the state when the card changed (cSharedLoginMan_isCardMissing; error 2) or mbCardError is set
  * (error 6), else to the popup's next state (+0x18) when nonzero; kONSCREENPOPUPOPTION1 / kONSCREENPOPUPPREV set
  * miResult 0x11 (in 7/13/25) or 0x10; kONPOPUPDESTROY reports miResult. State 3: OPTION0 restarts from miStartState
  * when miMiscData is set (else result 0x10), OPTION1 / PREV result 0xF. States 9/15/17/28: OPTION0 result 0x11,
  * OPTION1 / PREV result 0xF. State 23: OPTION0 restarts from step 0 when mbAccountMismatch is set, else result 0x10.
  * States 4/10/18/24/29 report 0xF on close. Every event also goes to the cFEStateNet handler
- * (cFEStateNet_onPopupEvent).
+ * (cFEStateNet::onPopupEvent).
  *
  * @param w  the popup state that sent the event (On Tour pPopup); its miMiscData names the next state
  * @param msg  the popup event (On Tour Event; kONSCREENPOPUPOPTION0 + i option i, kONSCREENPOPUPPREV back,
@@ -3134,14 +3134,14 @@ void cFEStateNetAccountMem::onPopupEvent(cUIState* w, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_handleEvent);
+INCLUDE_ASM("fe/festatenetconfig", handleEvent__21cFEStateNetAccountMemiPv);
 #ifdef SKIP_ASM
 /**
  * Passes an event on to the account memory-card popup's parent state instead of handling it.
  *
  * Calls handleEvent (vtable slot 24) on mpParentState, the state that pushed the popup (cFEStateLogin,
  * cFEStateNetConfig, cFEStateCreateStep1 ...), with both arguments unchanged, the same body as
- * cScreenPopup_handleEvent; the cFEStateNet handler cFEStateNet_handleEvent never runs for the popup.
+ * cScreenPopup::handleEvent; the cFEStateNet handler cFEStateNet::handleEvent never runs for the popup.
  *
  * @param msg  event message (On Tour: msg)
  * @param pParam  event parameter (On Tour: pParam)
@@ -3156,12 +3156,12 @@ int cFEStateNetAccountMem::handleEvent(int msg, void* pParam)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetconfig", cFEStateNetAccountMem_getErrorStep);
+INCLUDE_ASM("fe/festatenetconfig", getErrorStep__21cFEStateNetAccountMemi);
 #ifdef SKIP_ASM
 /**
  * Returns the error step for a question step of the account memory-card popup.
  *
- * Used by cFEStateNetAccountMem_onPopupEvent when Yes is chosen but the card is gone or reported an error: 7
+ * Used by cFEStateNetAccountMem::onPopupEvent when Yes is chosen but the card is gone or reported an error: 7
  * (overwrite) -> 9, 13 (format) -> 15, 21 (delete) -> 23, 25 (damaged data) and anything else -> 28.
  *
  * @param id  the question step (miState)

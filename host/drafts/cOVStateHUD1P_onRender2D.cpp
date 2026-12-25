@@ -9,8 +9,8 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 #include "pc_hook.h"
 // Declared in the unit when this draft was scored (renamed since; bound below).
 extern "C" float func_00391FB0(void* self, const char* str, void* out, int n, float sx, float sy) __asm__("cFont_textExtent");
-void func_001E91A8(void* self, void* a1) __asm__("tHUDDef_getColour__FPvT0");
-void func_001E91D0(void* self, void* a1) __asm__("tHUDDef_getColour1__FPvT0");
+void func_001E91A8(void* self, void* a1) __asm__("getColour__C7tHUDDefR5tARGB");
+void func_001E91D0(void* self, void* a1) __asm__("getColour__C7tHUDDefR8t4Vector");
 
 // HUD font (cFont): line height, shadow offset, base/current scale, colour and shadow colour.
 struct sFont_C3F8 {
@@ -146,17 +146,17 @@ extern "C" char* func_00392430(void* f, const char* str, char* dst, int max, flo
 extern "C" void func_00392908(void* font, float x, float y, const char* str) __asm__("cFont_centertext");
 extern "C" float func_00309BA8(void* mission) __asm__("cWScriptMan_getHeightCurr");
 extern "C" float func_0021E750(void* self, int align, int flags, float pos, float size, float scale) __asm__("cOVStateHUD1P_calcElemPosX");
-extern "C" float func_0021E7A8(void* self, int align, float pos, float size, float scale) __asm__("cOVStateHUD1P_calcElemPosY");
-extern "C" void func_0020EDA0(void* trophy, void* rider) __asm__("cHUDRadar_renderTracker");
-extern "C" void func_0020FB40(void* trophy, void* rider, int second) __asm__("cHUDRadar_renderSplitTracker");
+extern "C" float func_0021E7A8(void* self, int align, float pos, float size, float scale) __asm__("calcElemPosY__13cOVStateHUD1Piifff");
+extern "C" void func_0020EDA0(void* trophy, void* rider) __asm__("renderTracker__9cHUDRadarP6cRider");
+extern "C" void func_0020FB40(void* trophy, void* rider, int second) __asm__("renderSplitTracker__9cHUDRadarP6cRideri");
 // In the definition's parameter order (fe/all_in_one_fe.cpp: fill, sx, sy first): the EABI passes floats and ints in
 // separate registers, so the PS2 call is the same either way; i386 passes them all on one stack in order.
 extern "C" void func_0021D1A0(float fill, float sx, float sy, void* self, const sHudElem_9AD0* defs, int sel, int idx, tBarConfig* bar, tARGB_9AD0* col, int riderIndex, tRect_9AD0* rect) __asm__("cOVStateHUD1P_renderBoostPart");
 extern "C" void func_0021D9A0(float fill, float alpha, void* self, const sHudElem_9AD0* defs, tBarConfig* bar, int riderIndex, int icon, t2Vector* scale) __asm__("cOVStateHUD1P_renderWipeoutMeter");
-extern "C" void func_0021E1B0(void* self, const sHudElem_9AD0* defs, sRiderPanel* info, int riderIndex) __asm__("cOVStateHUD1P_renderRank");
-extern "C" void func_0021F338(void* self, const sHudElem_9AD0* defs, int n, int riderIndex, t2Vector* pos, t2Vector* scale, float alpha) __asm__("cOVStateHUD1P_renderTrickLevel");
-extern "C" void func_0021F660(void* self, const sHudElem_9AD0* defs, sRiderPanel* info, int riderIndex, int flag) __asm__("cOVStateHUD1P_renderFinishMessage");
-extern "C" void func_0021F9B0(void* self, const sHudElem_9AD0* defs, cRider* rider, int riderIndex, float t) __asm__("cOVStateHUD1P_renderCollectibles");
+extern "C" void func_0021E1B0(void* self, const sHudElem_9AD0* defs, sRiderPanel* info, int riderIndex) __asm__("renderRank__13cOVStateHUD1PPcPii");
+extern "C" void func_0021F338(void* self, const sHudElem_9AD0* defs, int n, int riderIndex, t2Vector* pos, t2Vector* scale, float alpha) __asm__("renderTrickLevel__13cOVStateHUD1PPciiP8t2VectorT4f");
+extern "C" void func_0021F660(void* self, const sHudElem_9AD0* defs, sRiderPanel* info, int riderIndex, int flag) __asm__("renderFinishMessage__13cOVStateHUD1PiPiii");
+extern "C" void func_0021F9B0(void* self, const sHudElem_9AD0* defs, cRider* rider, int riderIndex, float t) __asm__("renderCollectibles__13cOVStateHUD1PPcP6cRiderif");
 extern "C" void func_0021FD38(void* self, const sHudElem_9AD0* defs) __asm__("cOVStateHUD1P_renderMissionIndicator");
 extern "C" void func_002200C0(void* self, const sHudElem_9AD0* defs, cRider* rider, int riderIndex) __asm__("cOVStateHUD1P_renderSpeed");
 extern "C" void func_002204A0(void* self, const sHudElem_9AD0* defs, int single);
@@ -175,7 +175,7 @@ void renderTimeElem_C3F8(void* self, int a1, int a2, int a3, int a4, int a5, con
 void renderTime_C3F8(void* self, int hour, int min, int sec, int a4, int a5, t2Vector* pos, t2Vector* scale, const tARGB_9AD0* col, int align, int flags, int a11) __asm__("cOVStateHUD1P_renderTime");
 void renderText_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx, const char* str, char a5, const t2Vector* scaleMul, const t2Vector* posOff, const tARGB_9AD0* col, tRect_9AD0* rect, int align, int flags) __asm__("cOVStateHUD1P_renderText");
 // In the definition's parameter order (cOVStateHUD1P::renderText1: the blend float first).
-void renderTextLerp_C3F8(void* self, float t, void* font, const sHudElem_9AD0* defs, int idx1, int idx2, const char* str, int a5, const t2Vector* scaleMul, const t2Vector* posOff, const tARGB_9AD0* col, tRect_9AD0* rect, int align, int flags) __asm__("cOVStateHUD1P_renderText1");
+void renderTextLerp_C3F8(void* self, float t, void* font, const sHudElem_9AD0* defs, int idx1, int idx2, const char* str, int a5, const t2Vector* scaleMul, const t2Vector* posOff, const tARGB_9AD0* col, tRect_9AD0* rect, int align, int flags) __asm__("renderText1__13cOVStateHUD1PfP5cFontP7tHUDDefiiPCciPfT8P5tARGBT8ii");
 void renderTextW_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx, const unsigned short* str, int a5, const t2Vector* scaleMul, const t2Vector* posOff, const tARGB_9AD0* col, tRect_9AD0* rect, int align, int flags) __asm__("cOVStateHUD1P_renderText2");
 void renderMultiText_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx, const char* str, int a5, tRect_9AD0* rect) __asm__("cOVStateHUD1P_renderMultiText");
 void renderMultiTextW_C3F8(void* self, void* font, const sHudElem_9AD0* defs, int idx, const unsigned short* str, int a5, tRect_9AD0* rect) __asm__("cOVStateHUD1P_renderMultiText1");

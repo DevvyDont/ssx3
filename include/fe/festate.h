@@ -6,7 +6,7 @@
 // cFEStateSelectMultiplayerMode, ...): a cUIState that keeps each menu's selected entry in the front end's flow state
 // (onGainFocus restores the "Menu" widget's selection from cFEFlowState entry (signed char)mHashName, onLoseFocus saves
 // it) and sets the controller filter / mask through the front end's custom interface. It adds no data.
-// EA's source file is not known (On Tour: fe/all_in_one_fe). Retail code: cFEState_onGainFocus / cFEState_onLoseFocus
+// EA's source file is not known (On Tour: fe/all_in_one_fe). Retail code: cFEState::onGainFocus / cFEState::onLoseFocus
 // in fe/festatestore (0x00186518, 0x001865A8); the ctors cFEState_cFEState (engine 0), cFEState_cFEState1 (pEngine) and
 // cFEState_cFEState2 (pEngine, pParent: cUIState_cUIState1), the dtor cFEState__cFEState and setControllerFilter /
 // setControllerMask in fe/all_in_one_festate (0x001DD6A8 ... 0x001DD800).
@@ -51,14 +51,13 @@ struct cFEState : public cUIState {
     cFEState(cUIEngine* engine) : cUIState(engine) {}
     cFEState(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent) {}
 
-    // Methods bound to their retail symbols by asm labels.
-    void setControllerFilter(signed char n) __asm__("cFEState_setControllerFilter");
-    void setControllerMask(signed char userNum, signed char controllerNum) __asm__("cFEState_setControllerMask");
+    void setControllerFilter(signed char n);
+    void setControllerMask(signed char userNum, signed char controllerNum);
     // inline and empty: every front-end state's destructor inlines it; retail's out-of-line copy cFEState__cFEState
     // stays a C function
     virtual ~cFEState() {}
-    virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEState_onGainFocus");
-    virtual void onLoseFocus(cUIState*) __asm__("cFEState_onLoseFocus");
+    virtual void onGainFocus(cUIState* pPrevState);
+    virtual void onLoseFocus(cUIState*);
 };
 
 CHECK_SIZE(cFEState, 0x48);

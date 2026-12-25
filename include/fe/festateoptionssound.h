@@ -24,25 +24,23 @@ struct cFEStateOptionsSound : public cFEState {
     // --- cFEStateOptionsSound
 
     // The speaker choices: the "1lb" list's entry data and setSoundMode's argument (names ours). [U]
-    // cFEStateOptionsSound_updateWidget adds kT_20SpeakerStereo 0, kT_20SpeakerSurround 1, kT_20SpeakerMono 2 and
+    // cFEStateOptionsSound::updateWidget adds kT_20SpeakerStereo 0, kT_20SpeakerSurround 1, kT_20SpeakerMono 2 and
     // kT_20SpeakerDTS 3; cSSXAudio_AudioModeToBEAudioMode maps the driver modes to the same values.
     enum { kSpeakerStereo = 0, kSpeakerSurround = 1, kSpeakerMono = 2, kSpeakerDTS = 3 };
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateOptionsSound() __asm__("cFEStateOptionsSound_cFEStateOptionsSound");
-    cFEStateOptionsSound(cUIEngine* engine) __asm__("cFEStateOptionsSound_cFEStateOptionsSound1");
-    void updateWidget() __asm__("cFEStateOptionsSound_updateWidget");
-    void setSoundMode(unsigned int mode) __asm__("cFEStateOptionsSound_setSoundMode");
+    cFEStateOptionsSound();
+    cFEStateOptionsSound(cUIEngine* engine);
+    void updateWidget();
+    void setSoundMode(unsigned int mode);
     virtual ~cFEStateOptionsSound();   // g++'s own symbol _$_20cFEStateOptionsSound (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateOptionsSound_onCreateScreen");
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int event) __asm__("cFEStateOptionsSound_onWidgetEvent");
-    virtual void onPopupEvent(cUIState* popup, unsigned int event) __asm__("cFEStateOptionsSound_onPopupEvent");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
-        __asm__("cFEStateOptionsSound_onWidgetMenu");
-    virtual int onWidgetPair(cUIPair* pair, unsigned int event) __asm__("cFEStateOptionsSound_onWidgetPair");
-    virtual void onGainFocus(cUIState*) __asm__("cFEStateOptionsSound_onGainFocus__FPv");
+    virtual void onCreateScreen();
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
+    virtual void onPopupEvent(cUIState* popup, unsigned int event);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int);
+    virtual int onWidgetPair(cUIPair* pair, unsigned int event);
+    virtual void onGainFocus(cUIState*);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onLoseFocus(cUIState*) __asm__("cFEStateOptionsSound_onLoseFocus");
+    virtual void onLoseFocus(cUIState*);
 };
 
 CHECK_SIZE(cFEStateOptionsSound, 0x48);

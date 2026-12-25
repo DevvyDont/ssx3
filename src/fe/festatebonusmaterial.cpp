@@ -25,7 +25,7 @@
 #include "fe/festatevideoplayer.h"
 
 //100%
-INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_cFEStateBonusMaterial1);
+INCLUDE_ASM("fe/festatebonusmaterial", __21cFEStateBonusMaterialP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the front end's bonus material state: the cUIState constructor (cUIState_cUIState) with @p engine, the
@@ -40,7 +40,7 @@ cFEStateBonusMaterial::cFEStateBonusMaterial(cUIEngine* engine) : cFEState(engin
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onCreateScreen);
+INCLUDE_ASM("fe/festatebonusmaterial", onCreateScreen__21cFEStateBonusMaterial);
 #ifdef SKIP_ASM
 /**
  * Creates the bonus material screen ("146Bonusmat") and plays its first frame.
@@ -57,7 +57,7 @@ void cFEStateBonusMaterial::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onWidgetCreate);
+INCLUDE_ASM("fe/festatebonusmaterial", onWidgetCreate__21cFEStateBonusMaterialP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Numbers the bonus material entries "1", "2" and "3" as 0-2.
@@ -82,7 +82,7 @@ void cFEStateBonusMaterial::onWidgetCreate(cUIThing* menu)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onWidgetMenu);
+INCLUDE_ASM("fe/festatebonusmaterial", onWidgetMenu__21cFEStateBonusMaterialP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Swallows menu events 8 and 9 on the bonus material screen.
@@ -107,7 +107,7 @@ int cFEStateBonusMaterial::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigne
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onGainFocus__FPv);
+INCLUDE_ASM("fe/festatebonusmaterial", onGainFocus__21cFEStateBonusMaterialP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Gives the bonus-material state focus using the base cUIState_onGainFocus().
@@ -121,7 +121,7 @@ void cFEStateBonusMaterial::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onWidgetEvent);
+INCLUDE_ASM("fe/festatebonusmaterial", onWidgetEvent__21cFEStateBonusMaterialP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Plays the selected bonus video in a cFEStateVideoPlayer popup, or on kONPREV pushes the factory's state.

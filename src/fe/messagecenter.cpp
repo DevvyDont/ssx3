@@ -1277,7 +1277,7 @@ INCLUDE_ASM("fe/messagecenter", getMessagePositionInCategory);
  * group holding @p idx, its offset within the group.
  *
  * @param idx  the message index
- * @return the position (the variant number cOVState_ViewPopup_getSubjectVariant and cOVState_MESSAGECENTER_getFAQSubjectVariant derive the subject from)
+ * @return the position (the variant number cOVState_ViewPopup::getSubjectVariant and cOVState_MESSAGECENTER::getFAQSubjectVariant derive the subject from)
  */
 extern "C" int getMessagePositionInCategory(int idx)
 {
@@ -1875,7 +1875,7 @@ INCLUDE_ASM("fe/messagecenter", vibratePad);
  *
  * Uses PadCache's pad device @p idx. With x' = max(0, 0.91333 x - 18.5185) and y scaled by 0.99167,
  * when the device has 2 actuators (numActuators) sets actuator 0 to max((y - 0.5) / 100, (x' - 2) / 972.22, 0) and
- * actuator 1 to max((y - 70) / 160, (x' - 100) / 5000, 0). Same body as cFEStateOptionsController_vibratePad in
+ * actuator 1 to max((y - 70) / 160, (x' - 100) / 5000, 0). Same body as cFEStateOptionsController::vibratePad in
  * fe/festateoptions without its unused state argument. Likely bug: with PadCache null the device stays null and is
  * still called.
  *
@@ -1906,7 +1906,7 @@ extern "C" void vibratePad(int idx, float x, float y)
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_cOVState_MESSAGECENTER);
+INCLUDE_ASM("fe/messagecenter", __22cOVState_MESSAGECENTERP9cUIEngine12tOVStateEnum);
 #ifdef SKIP_ASM
 /**
  * Constructs the in-game message center overlay: clears its widget tables and looks up its folder icons.
@@ -1969,23 +1969,23 @@ cOVState_MESSAGECENTER::cOVState_MESSAGECENTER(cUIEngine* engine, tOVStateEnum i
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_onCreateScreen);
+INCLUDE_ASM("fe/messagecenter", onCreateScreen__22cOVState_MESSAGECENTER);
 #ifdef SKIP_ASM
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
-extern "C" void cOVState_MESSAGECENTER_fillRows(cOVState_MESSAGECENTER*);
-extern "C" void cOVState_MESSAGECENTER_showMessageCounts(cOVState_MESSAGECENTER*);
-extern "C" void cOVState_MESSAGECENTER_updateButtons(cOVState_MESSAGECENTER*);
-extern "C" void cOVState_MESSAGECENTER_updateScrollArrows(cOVState_MESSAGECENTER*);
+extern "C" void fillRows__22cOVState_MESSAGECENTER(cOVState_MESSAGECENTER*);
+extern "C" void showMessageCounts__22cOVState_MESSAGECENTER(cOVState_MESSAGECENTER*);
+extern "C" void updateButtons__22cOVState_MESSAGECENTER(cOVState_MESSAGECENTER*);
+extern "C" void updateScrollArrows__22cOVState_MESSAGECENTER(cOVState_MESSAGECENTER*);
 
 /**
  * Creates the message center's screen and fills it (vtable entry 4, onCreateScreen).
  *
  * Adds the "112messagecenter" screen (cUIEngine_addScreenByHashName), keeps it in mpMessageScreen and plays its first
- * frame, runs cOVState_onCreateScreen, adds the PDA template in opening modes 0 and 1 (miMiscData), zeroes
+ * frame, runs cOVState::onCreateScreen, adds the PDA template in opening modes 0 and 1 (miMiscData), zeroes
  * mScrollOffset, sizes the menu to the queued messages plus every FAQ row (cUIMenu_setScrollableMenu), refreshes the
- * rows, labels, buttons and arrows (cOVState_MESSAGECENTER_fillRows, cOVState_MESSAGECENTER_showMessageCounts,
- * cOVState_MESSAGECENTER_updateButtons, cOVState_MESSAGECENTER_updateScrollArrows) and sets
+ * rows, labels, buttons and arrows (cOVState_MESSAGECENTER::fillRows, cOVState_MESSAGECENTER::showMessageCounts,
+ * cOVState_MESSAGECENTER::updateButtons, cOVState_MESSAGECENTER::updateScrollArrows) and sets
  * cOVState_MESSAGECENTER::openFlag (message center open).
  */
 void cOVState_MESSAGECENTER::onCreateScreen()
@@ -2018,14 +2018,14 @@ void cOVState_MESSAGECENTER::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_onDestroyScreen);
+INCLUDE_ASM("fe/messagecenter", onDestroyScreen__22cOVState_MESSAGECENTER);
 #ifdef SKIP_ASM
 /**
  * Closes the message center's screen (vtable entry 5, onDestroyScreen).
  *
  * In opening modes 0 and 1 (miMiscData) sets message flag 7 (mode 0) or clears it (mode 1), removes the PDA template
  * and restores cPauseState_Flags from the saved pause-state stack (cPauseState_Stack, cPauseState_StackIdx, cPauseState_FlagsTable); then runs
- * cOVState_onDestroyScreen.
+ * cOVState::onDestroyScreen.
  */
 void cOVState_MESSAGECENTER::onDestroyScreen()
 {
@@ -2044,7 +2044,7 @@ void cOVState_MESSAGECENTER::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_onWidgetCreate);
+INCLUDE_ASM("fe/messagecenter", onWidgetCreate__22cOVState_MESSAGECENTERP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Binds the message center's widgets by their hashed names as the screen creates them (vtable entry 18,
@@ -2133,16 +2133,16 @@ void cOVState_MESSAGECENTER::onWidgetCreate(cUIThing* w)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_onGainFocus);
+INCLUDE_ASM("fe/messagecenter", onGainFocus__22cOVState_MESSAGECENTERP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void cOVState_MESSAGECENTER_openViewPopup(cOVState_MESSAGECENTER* self, int a1, int a2);
+extern "C" void openViewPopup__22cOVState_MESSAGECENTERii(cOVState_MESSAGECENTER* self, int a1, int a2);
 
 
 /**
  * Focuses the message center's menu and, when it opened by itself, shows message 37 (vtable entry 6, onGainFocus).
  *
  * In opening modes 0 and 1 (miMiscData) selects the row of message 37 (getMessageRow), focuses the menu (setFocus(1),
- * vtable entry 7) and opens the view popup for message 37 with number -1 (cOVState_MESSAGECENTER_openViewPopup); otherwise only focuses the
+ * vtable entry 7) and opens the view popup for message 37 with number -1 (cOVState_MESSAGECENTER::openViewPopup); otherwise only focuses the
  * menu.
  */
 void cOVState_MESSAGECENTER::onGainFocus(cUIState*)
@@ -2165,21 +2165,21 @@ void cOVState_MESSAGECENTER::onGainFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_onWidgetEvent);
+INCLUDE_ASM("fe/messagecenter", onWidgetEvent__22cOVState_MESSAGECENTERP8cUIThingUi);
 #ifdef SKIP_ASM
 struct cUIScreen;
 
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
-extern "C" void cOVState_MESSAGECENTER_deleteMessage(cOVState_MESSAGECENTER* self, int idx);
+extern "C" void deleteMessage__22cOVState_MESSAGECENTERi(cOVState_MESSAGECENTER* self, int idx);
 
 /**
  * Handles the message center's widget events (vtable entry 19, onWidgetEvent).
  *
- * kONNEXT (select): on a queued-message row marks it read and opens the view popup with its row number (cOVState_MESSAGECENTER_openViewPopup);
+ * kONNEXT (select): on a queued-message row marks it read and opens the view popup with its row number (cOVState_MESSAGECENTER::openViewPopup);
  * on a FAQ row either toggles the folder (when the row is a folder's first message: flips the group's message flag and
  * refreshes rows, arrows and buttons) or opens the view popup. kONOPTION: clears mbMessageDeleted and, on a queued row,
- * deletes that message (cOVState_MESSAGECENTER_deleteMessage) and sets mbMessageDeleted, then refreshes the buttons. kONPREV: plays the
+ * deletes that message (cOVState_MESSAGECENTER::deleteMessage) and sets mbMessageDeleted, then refreshes the buttons. kONPREV: plays the
  * screen's "TransitionOut" frame, calls cUIStateStack_pop(mpEngine + 0x18, 1) and clears
  * cOVState_MESSAGECENTER::openFlag. kONGAINFOCUS: calls setCached(0) on the eight subject texts. Ignores a null @p
  * widget.
@@ -2251,12 +2251,12 @@ void cOVState_MESSAGECENTER::onWidgetEvent(cUIThing* widget, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_updateButtons);
+INCLUDE_ASM("fe/messagecenter", updateButtons__22cOVState_MESSAGECENTER);
 #ifdef SKIP_ASM
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
-extern "C" void cOVState_MESSAGECENTER_hideWidget(cOVState_MESSAGECENTER* self, cUIThing* obj);
-extern "C" void cOVState_MESSAGECENTER_showWidget(cOVState_MESSAGECENTER* self, cUIThing* obj);
+extern "C" void hideWidget__22cOVState_MESSAGECENTERP8cUIThing(cOVState_MESSAGECENTER* self, cUIThing* obj);
+extern "C" void showWidget__22cOVState_MESSAGECENTERP8cUIThing(cOVState_MESSAGECENTER* self, cUIThing* obj);
 
 
 /**
@@ -2297,7 +2297,7 @@ void cOVState_MESSAGECENTER::updateButtons()
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_onWidgetMenu);
+INCLUDE_ASM("fe/messagecenter", onWidgetMenu__22cOVState_MESSAGECENTERP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -2336,12 +2336,12 @@ int cOVState_MESSAGECENTER::onWidgetMenu(cUIMenu* widget, unsigned int event, un
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_onPopupEvent);
+INCLUDE_ASM("fe/messagecenter", onPopupEvent__22cOVState_MESSAGECENTERP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Refreshes the message center when its view popup closes (vtable entry 17, onPopupEvent).
  *
- * On kONSCREENPOPUPPREV (sent by the view popup) refreshes the rows and the count labels (cOVState_MESSAGECENTER_fillRows, cOVState_MESSAGECENTER_showMessageCounts)
+ * On kONSCREENPOPUPPREV (sent by the view popup) refreshes the rows and the count labels (cOVState_MESSAGECENTER::fillRows, cOVState_MESSAGECENTER::showMessageCounts)
  * and calls cUIStateStack_pop(mpEngine + 0x18, 1).
  *
  * @param popup  the popup
@@ -2358,7 +2358,7 @@ void cOVState_MESSAGECENTER::onPopupEvent(cUIState* popup, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_updateScrollArrows);
+INCLUDE_ASM("fe/messagecenter", updateScrollArrows__22cOVState_MESSAGECENTER);
 #ifdef SKIP_ASM
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
@@ -2398,7 +2398,7 @@ void cOVState_MESSAGECENTER::updateScrollArrows()
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_showMessageCounts);
+INCLUDE_ASM("fe/messagecenter", showMessageCounts__22cOVState_MESSAGECENTER);
 #ifdef SKIP_ASM
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
@@ -2431,7 +2431,7 @@ void cOVState_MESSAGECENTER::showMessageCounts()
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_hideWidget);
+INCLUDE_ASM("fe/messagecenter", hideWidget__22cOVState_MESSAGECENTERP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Hides a widget (vtable entry 9, setVisible, with 0); does nothing for null.
@@ -2447,7 +2447,7 @@ void cOVState_MESSAGECENTER::hideWidget(cUIThing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_showWidget);
+INCLUDE_ASM("fe/messagecenter", showWidget__22cOVState_MESSAGECENTERP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Shows a widget (vtable entry 9, setVisible, with 1); does nothing for null.
@@ -2463,7 +2463,7 @@ void cOVState_MESSAGECENTER::showWidget(cUIThing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_fillRows);
+INCLUDE_ASM("fe/messagecenter", fillRows__22cOVState_MESSAGECENTER);
 #ifdef SKIP_ASM
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
@@ -2473,8 +2473,8 @@ unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
  *
  * With no rows hides the "MessageNumbers", "MessageFroms", "MessageSubjects", "UnreadMailBitmaps" and
  * "MessageHighlights" groups, shows "NoMessages" and hides the buttons. Otherwise shows them and fills the rows from
- * mScrollOffset: queued messages newest first (cOVState_MESSAGECENTER_fillRow with the list position and the entry's variant), then FAQ
- * rows (cOVState_MESSAGECENTER_fillRow with -1 and cOVState_MESSAGECENTER_getFAQSubjectVariant's variant), hiding a row's widgets past the end. Finally resets the
+ * mScrollOffset: queued messages newest first (cOVState_MESSAGECENTER::fillRow with the list position and the entry's variant), then FAQ
+ * rows (cOVState_MESSAGECENTER::fillRow with -1 and cOVState_MESSAGECENTER::getFAQSubjectVariant's variant), hiding a row's widgets past the end. Finally resets the
  * menu's item count (cUIMenu_setScrollableMenu) while keeping its selected row (+0x95) and stores the scroll offset's
  * low byte in the menu's +0x98.
  *
@@ -2544,13 +2544,13 @@ void cOVState_MESSAGECENTER::fillRows()
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_getFAQSubjectVariant);
+INCLUDE_ASM("fe/messagecenter", getFAQSubjectVariant__22cOVState_MESSAGECENTERi);
 #ifdef SKIP_ASM
 /**
  * Returns the subject variant of a FAQ-row message when cOVState_MESSAGECENTER::expandFoldersFlag is set.
  *
  * For a message of kind 1 (+0x8) takes its position in its category (getMessagePositionInCategory) and reduces it by the group's
- * category: 3 gives (position / 2) mod 10, 5 mod 11, 4 mod 10, 8 mod 4, others 0. Same rule as cOVState_ViewPopup_getSubjectVariant.
+ * category: 3 gives (position / 2) mod 10, 5 mod 11, 4 mod 10, 8 mod 4, others 0. Same rule as cOVState_ViewPopup::getSubjectVariant.
  *
  * @param idx  the message index
  * @return the variant, or 0xFF when cOVState_MESSAGECENTER::expandFoldersFlag is clear or the message is not of kind 1
@@ -2588,9 +2588,9 @@ int cOVState_MESSAGECENTER::getFAQSubjectVariant(int idx)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_fillRow);
+INCLUDE_ASM("fe/messagecenter", fillRow__22cOVState_MESSAGECENTERiiiUc);
 #ifdef SKIP_ASM
-extern "C" void cOVState_MESSAGECENTER_setRowSubject(cOVState_MESSAGECENTER* self, int slot, int id, unsigned char sub);
+extern "C" void setRowSubject__22cOVState_MESSAGECENTERiiUc(cOVState_MESSAGECENTER* self, int slot, int id, unsigned char sub);
 
 
 
@@ -2607,7 +2607,7 @@ static inline void setTexture_4C78(cUIIcon* icon, const cTextureElement* elem, i
  * (mpFolderElem), an open folder (mpMinusFolderElem, folder flag set) or a question mark (mpQuestionMarkElem, not a
  * folder's first message); for a queued message shows the unread icon while its read bit (+0xC8) is clear and hides the
  * FAQ icon. The number reads "+", "-" or " >" on folder rows, else "%d." with mScrollOffset + @p slot + 1. From gets
- * the sender's name (getMessageSenderName) and keeps @p id at +0x18. The subject is cOVState_MESSAGECENTER_setRowSubject's variant text for messages
+ * the sender's name (getMessageSenderName) and keeps @p id at +0x18. The subject is cOVState_MESSAGECENTER::setRowSubject's variant text for messages
  * of kind 1, else the message's subject id (+0x10).
  *
  * @param idx    the message-list position, or -1 for a FAQ row
@@ -2675,11 +2675,11 @@ void cOVState_MESSAGECENTER::fillRow(int idx, int slot, int id, unsigned char su
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_setRowSubject);
+INCLUDE_ASM("fe/messagecenter", setRowSubject__22cOVState_MESSAGECENTERiiUc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
-extern "C" unsigned char cOVState_ViewPopup_getSubjectVariant(cOVState_ViewPopup* self, int idx);
+extern "C" unsigned char getSubjectVariant__18cOVState_ViewPopupi(cOVState_ViewPopup* self, int idx);
 
 
 
@@ -2724,16 +2724,16 @@ void cOVState_MESSAGECENTER::setRowSubject(int slot, int id, unsigned char lvl)
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_openViewPopup);
+INCLUDE_ASM("fe/messagecenter", openViewPopup__22cOVState_MESSAGECENTERii);
 #ifdef SKIP_ASM
-extern "C" void* cOVState_ViewPopup_cOVState_ViewPopup(cOVState_ViewPopup* self, cUIEngine* a1, cOVState_MESSAGECENTER* owner, int a3, int a4);
+extern "C" void* __18cOVState_ViewPopupP9cUIEngineP22cOVState_MESSAGECENTERii(cOVState_ViewPopup* self, cUIEngine* a1, cOVState_MESSAGECENTER* owner, int a3, int a4);
 
 /**
  * Opens the view popup for a message.
  *
- * Allocates a cOVState_ViewPopup (0x70 bytes, cMemMan_alloc), constructs it (cOVState_ViewPopup_cOVState_ViewPopup with
- * mpEngine, this, @p messageIndex, @p messageNumber) and pushes it (cUIStateStack_pushPopup) on the state stack of the
- * engine of mpMessageScreen's state.
+ * Allocates a cOVState_ViewPopup (0x70 bytes, cMemMan_alloc), constructs it (cOVState_ViewPopup::cOVState_ViewPopup
+ * with mpEngine, this, @p messageIndex, @p messageNumber) and pushes it (cUIStateStack_pushPopup) on the state stack of
+ * the engine of mpMessageScreen's state.
  *
  * @param messageIndex  the message index (the popup's miMessage)
  * @param messageNumber  the number to show (miNumber; -1 from onGainFocus)
@@ -2746,7 +2746,7 @@ void cOVState_MESSAGECENTER::openViewPopup(int messageIndex, int messageNumber)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/messagecenter", cOVState_MESSAGECENTER_deleteMessage);
+INCLUDE_ASM("fe/messagecenter", deleteMessage__22cOVState_MESSAGECENTERi);
 #ifdef SKIP_ASM
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
@@ -2776,7 +2776,7 @@ void cOVState_MESSAGECENTER::deleteMessage(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_cOVState_ViewPopup);
+INCLUDE_ASM("fe/messagecenter", __18cOVState_ViewPopupP9cUIEngineP22cOVState_MESSAGECENTERii);
 #ifdef SKIP_ASM
 /**
  * Constructs the popup that shows one saved message (screen "113ViewMessage").
@@ -2806,7 +2806,7 @@ cOVState_ViewPopup::cOVState_ViewPopup(cUIEngine* engine, cOVState_MESSAGECENTER
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_onCreateScreen);
+INCLUDE_ASM("fe/messagecenter", onCreateScreen__18cOVState_ViewPopup);
 #ifdef SKIP_ASM
 /**
  * Opens the message view popup's "113ViewMessage" screen into mpScreen and plays its frame 0.
@@ -2836,12 +2836,12 @@ void cOVState::ViewPopup_onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_onGainTransition);
+INCLUDE_ASM("fe/messagecenter", onGainTransition__18cOVState_ViewPopupb);
 #ifdef SKIP_ASM
-extern "C" void cOVState_ViewPopup_fillMessage(cOVState_ViewPopup* self);
+extern "C" void fillMessage__18cOVState_ViewPopup(cOVState_ViewPopup* self);
 
 /**
- * Fills the message view the first time it gains focus (cOVState_ViewPopup_fillMessage: number, sender, subject, body and buttons).
+ * Fills the message view the first time it gains focus (cOVState_ViewPopup::fillMessage: number, sender, subject, body and buttons).
  *
  * @param on  nonzero on the first transition (On Tour bFirstTime)
  * @return always 0
@@ -2856,7 +2856,7 @@ bool cOVState_ViewPopup::onGainTransition(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_onWidgetCreate);
+INCLUDE_ASM("fe/messagecenter", onWidgetCreate__18cOVState_ViewPopupP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Shows each of the message view's widgets as it is created and binds the ones it fills.
@@ -2894,18 +2894,18 @@ void cOVState_ViewPopup::onWidgetCreate(cUIThing* widget)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_fillMessage);
+INCLUDE_ASM("fe/messagecenter", fillMessage__18cOVState_ViewPopup);
 #ifdef SKIP_ASM
-extern "C" void cOVState_ViewPopup_setSubject(cOVState_ViewPopup* self, int idx);
-extern "C" void cOVState_ViewPopup_setBody(cOVState_ViewPopup* self, int idx);
+extern "C" void setSubject__18cOVState_ViewPopupi(cOVState_ViewPopup* self, int idx);
+extern "C" void setBody__18cOVState_ViewPopupi(cOVState_ViewPopup* self, int idx);
 
 /**
  * Fills the view popup with its message (miMessage).
  *
  * For a FAQ message (group type 4) hides the square button and mpDeleteMessage and sets mpKeepMessage to kT_BTNKeepMsg.
  * mpNumber shows kT_MSGFAQNumber with the message's position in its category (getMessagePositionInCategory) for FAQ messages, else
- * miNumber ("%d"). mpFrom gets the sender's name (getMessageSenderName); then the subject (cOVState_ViewPopup_setSubject) and the body
- * (cOVState_ViewPopup_setBody) are set.
+ * miNumber ("%d"). mpFrom gets the sender's name (getMessageSenderName); then the subject (cOVState_ViewPopup::setSubject) and the body
+ * (cOVState_ViewPopup::setBody) are set.
  */
 void cOVState_ViewPopup::fillMessage()
 {
@@ -2946,13 +2946,13 @@ void cOVState_ViewPopup::fillMessage()
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_setSubject);
+INCLUDE_ASM("fe/messagecenter", setSubject__18cOVState_ViewPopupi);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cOVState_ViewPopup_setVariantSubject(cOVState_ViewPopup* self, int idx);
+extern "C" void setVariantSubject__18cOVState_ViewPopupi(cOVState_ViewPopup* self, int idx);
 
 /**
- * Sets the view popup's subject: the variant text (cOVState_ViewPopup_setVariantSubject) for messages of kind 1, else the subject id (+0x10).
+ * Sets the view popup's subject: the variant text (cOVState_ViewPopup::setVariantSubject) for messages of kind 1, else the subject id (+0x10).
  *
  * @param idx  the message index
  */
@@ -2971,16 +2971,16 @@ void cOVState_ViewPopup::setSubject(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_setVariantSubject);
+INCLUDE_ASM("fe/messagecenter", setVariantSubject__18cOVState_ViewPopupi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
  * Sets the view popup's subject to the text for a message's variant.
  *
- * The variant is cOVState_ViewPopup_getSubjectVariant's when cOVState_MESSAGECENTER::expandFoldersFlag is set, else
+ * The variant is cOVState_ViewPopup::getSubjectVariant's when cOVState_MESSAGECENTER::expandFoldersFlag is set, else
  * the one stored with the queued message (getListMessageVariant of
- * its list position). The string id is built as in cOVState_MESSAGECENTER_setRowSubject (BCFinishLoss / Win, Aggression, Foreshadow,
+ * its list position). The string id is built as in cOVState_MESSAGECENTER::setRowSubject (BCFinishLoss / Win, Aggression, Foreshadow,
  * BeatThePeak) and set on mpSubject.
  *
  * @param id  the message index
@@ -3017,7 +3017,7 @@ void cOVState_ViewPopup::setVariantSubject(int id)
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_setBody);
+INCLUDE_ASM("fe/messagecenter", setBody__18cOVState_ViewPopupi);
 #ifdef SKIP_ASM
 /**
  * Sets and shows the view popup's body text for messages of kind 0 or 1.
@@ -3043,7 +3043,7 @@ void cOVState_ViewPopup::setBody(int idx)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_onWidgetEvent);
+INCLUDE_ASM("fe/messagecenter", onWidgetEvent__18cOVState_ViewPopupP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Handles the message view's widget events: delete the message, or close the popup.
@@ -3082,7 +3082,7 @@ void cOVState_ViewPopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_showNextMessage);
+INCLUDE_ASM("fe/messagecenter", showNextMessage__18cOVState_ViewPopup);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // PORT: getMessageCount is declared (void*) but called with no argument here
@@ -3126,7 +3126,7 @@ void cOVState_ViewPopup::showNextMessage()
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_onWidgetMenu);
+INCLUDE_ASM("fe/messagecenter", onWidgetMenu__18cOVState_ViewPopupP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the message view's menu events; kONOPTION asks whether the shown message can be deleted.
@@ -3155,7 +3155,7 @@ int cOVState_ViewPopup::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigne
 #endif
 
 //100%
-INCLUDE_ASM("fe/messagecenter", cOVState_ViewPopup_getSubjectVariant);
+INCLUDE_ASM("fe/messagecenter", getSubjectVariant__18cOVState_ViewPopupi);
 #ifdef SKIP_ASM
 /**
  * Returns a message's subject variant from its position in its category, when

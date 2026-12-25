@@ -69,14 +69,14 @@ struct cUIScreen;
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetcreateroompopup", cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup);
+INCLUDE_ASM("fe/festatenetcreateroompopup", __26cFEStateNetCreateRoomPopupP9cUIEngineP11cFEStateNet);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 /**
  * Constructs the create-room popup state.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet) with the engine and parent, stores the vtable, starts mszRoomName,
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with the engine and parent, stores the vtable, starts mszRoomName,
  * mszChannelName and mszPassword as the empty string (cBXString_EmptyString) and sets mHashName 0x47.
  *
  * @param pEngine  the UI engine (On Tour cUIState's pEngine)
@@ -90,7 +90,7 @@ cFEStateNetCreateRoomPopup::cFEStateNetCreateRoomPopup(cUIEngine* pEngine, cFESt
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetcreateroompopup", cFEStateNetCreateRoomPopup_onCreateScreen);
+INCLUDE_ASM("fe/festatenetcreateroompopup", onCreateScreen__26cFEStateNetCreateRoomPopup);
 #ifdef SKIP_ASM
 /**
  * Creates and plays the "232CreateRoomPopup" screen.
@@ -107,10 +107,10 @@ void cFEStateNetCreateRoomPopup::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetcreateroompopup", cFEStateNetCreateRoomPopup_onUpdate__FPv);
+INCLUDE_ASM("fe/festatenetcreateroompopup", onUpdate__26cFEStateNetCreateRoomPopup);
 #ifdef SKIP_ASM
 /**
- * Updates the create-room popup: just the cFEStateNet update (cFEStateNet_onUpdate).
+ * Updates the create-room popup: just the cFEStateNet update (cFEStateNet::onUpdate).
  */
 void cFEStateNetCreateRoomPopup::onUpdate()
 {
@@ -119,7 +119,7 @@ void cFEStateNetCreateRoomPopup::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetcreateroompopup", cFEStateNetCreateRoomPopup_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetcreateroompopup", onWidgetCreate__26cFEStateNetCreateRoomPopupP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -162,7 +162,7 @@ void cFEStateNetCreateRoomPopup::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetcreateroompopup", cFEStateNetCreateRoomPopup_onWidgetPair__FPv);
+INCLUDE_ASM("fe/festatenetcreateroompopup", onWidgetPair__26cFEStateNetCreateRoomPopupP7cUIPairUi);
 #ifdef SKIP_ASM
 /**
  * Pair-widget events on the create-room popup: none are handled.
@@ -176,15 +176,15 @@ int cFEStateNetCreateRoomPopup::onWidgetPair(cUIPair*, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetcreateroompopup", cFEStateNetCreateRoomPopup_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetcreateroompopup", onWidgetEvent__26cFEStateNetCreateRoomPopupP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" bool cFEStateNetCreateRoomPopup_checkRoomName(cFEStateNetCreateRoomPopup* self);
+extern "C" bool checkRoomName__26cFEStateNetCreateRoomPopup(cFEStateNetCreateRoomPopup* self);
 
 /**
  * Handles the create-room widgets: name and password entry, channel choice, done and back.
  *
  * kONNEXT by id: 1 opens the keyboard on the room name ("kT_POPUP231NewRoom", keyboard id 1, 8 characters), 2 on the
- * password ("kT_POPUP231AddPassword", id 2, 8 characters), 3 (done) tells the parent 0xF (slot 17) once cFEStateNetCreateRoomPopup_checkRoomName
+ * password ("kT_POPUP231AddPassword", id 2, 8 characters), 3 (done) tells the parent 0xF (slot 17) once cFEStateNetCreateRoomPopup::checkRoomName
  * accepts the form. kONPREV tells the parent kONSCREENPOPUPPREV. kONCHANGE on mpLBChannelName sets mszChannelName from
  * the entry id: 0 "Elite", 1 "Advanced", 2 "Beginner", 3 "Intermediate" (the entry labelled Voice). kONKEYBOARDEND
  * (keyboard done) stores the typed text in mszRoomName or mszPassword by the keyboard's id and shows it, then falls
@@ -258,7 +258,7 @@ void cFEStateNetCreateRoomPopup::onWidgetEvent(cUIThing* pWidget, unsigned int m
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetcreateroompopup", cFEStateNetCreateRoomPopup_checkRoomName);
+INCLUDE_ASM("fe/festatenetcreateroompopup", checkRoomName__26cFEStateNetCreateRoomPopup);
 #ifdef SKIP_ASM
 /**
  * Checks that the create-room popup has a room name, showing an error popup when it is empty.
@@ -287,7 +287,7 @@ bool cFEStateNetCreateRoomPopup::checkRoomName()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetcreateroompopup", cFEStateNetCreateRoomPopup_onNetEvent);
+INCLUDE_ASM("fe/festatenetcreateroompopup", onNetEvent__26cFEStateNetCreateRoomPopupiPv);
 #ifdef SKIP_ASM
 /**
  * Forwards a net event to the parent state: its handleEvent (slot 24) with both arguments.
@@ -305,14 +305,14 @@ int cFEStateNetCreateRoomPopup::onNetEvent(int netEvent, void* eventData)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetcreateroompopup", cFEStateNetCreateRoomPopup_fillHelpPopup);
+INCLUDE_ASM("fe/festatenetcreateroompopup", fillHelpPopup__26cFEStateNetCreateRoomPopupP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the help popup for the create-room popup (cFEStateNetCreateRoomPopup's vtable slot 25).
  *
- * Sets 4 help options (cFEStateNetHelpPopup_setNumHelpOptions__FPvi), the title "kT_HELP232CreateRoom" (popup + 0x54), the description
+ * Sets 4 help options (cFEStateNetHelpPopup::setNumHelpOptions), the title "kT_HELP232CreateRoom" (popup + 0x54), the description
  * "kT_HELP232CreateRoomMessage" and the options "Change", "Toggle", "Select highlight" and "Previous" with icons 3, 4,
- * 0, 1 (cFEStateNetHelpPopup_setOption__FPviii).
+ * 0, 1 (cFEStateNetHelpPopup::setOption).
  *
  * @param popup  the help popup to fill
  */

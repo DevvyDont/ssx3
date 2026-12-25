@@ -20,7 +20,7 @@
 #include "fe/messagecenter.h"
 
 //100%
-INCLUDE_ASM("fe/ovstatetrophy", cOVStateTrophy_onCreateScreen);
+INCLUDE_ASM("fe/ovstatetrophy", onCreateScreen__14cOVStateTrophy);
 #ifdef SKIP_ASM
 /**
  * Builds the trophy screen ("34trophy") and plays its first frame.
@@ -37,7 +37,7 @@ void cOVStateTrophy::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatetrophy", cOVStateTrophy_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatetrophy", onWidgetEvent__14cOVStateTrophyP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Handles the trophy screen's buttons: Cross recolours the item and pushes the next state, Triangle goes

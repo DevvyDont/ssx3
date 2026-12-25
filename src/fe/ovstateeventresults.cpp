@@ -89,7 +89,7 @@ struct cUIText;
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_HEAT_STANDINGS_onCreateScreen);
+INCLUDE_ASM("fe/ovstateeventresults", onCreateScreen__23cOVState_HEAT_STANDINGS);
 #ifdef SKIP_ASM
 extern void* cBENewRaceInterface_getLocationName1_5B80(void* iface) __asm__("cBENewRaceInterface_getLocationName1");
 extern void sprintf2_5B80(unsigned short* dst, const unsigned short* fmt, ...) __asm__("sprintf2");
@@ -101,7 +101,7 @@ extern unsigned short str_pct_s_pct_s_k_5B80[] __asm__("str_pct_s_pct_s_k");
 /**
  * Builds the freestyle heat standings overlay (overlay 10, vtable cOVState_HEAT_STANDINGS_vtbl, entry 4 onCreateScreen).
  *
- * Adds the "42freestyle_standings" screen (kept at +0x40) over "OV_darkblue", runs cOVState_onCreateScreen and fills
+ * Adds the "42freestyle_standings" screen (kept at +0x40) over "OV_darkblue", runs cOVState::onCreateScreen and fills
  * it: "track_event" reads "<location> - <Slope|Big Air|Pipe>" by the new race's cGameMode; the title is
  * kT_OVRCMNQFHeat1Stand (hiding "total") or kT_OVRCMNQFHeat2Stand by the game mode manager's heat; "heat1" reads
  * kT_OVRCMNScoreColon off the career path. Each standing row (cGameModeMan::iCharRank order) gets the rider's name
@@ -290,10 +290,10 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
 
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_HEAT_STANDINGS_onUpdate__FPv);
+INCLUDE_ASM("fe/ovstateeventresults", onUpdate__23cOVState_HEAT_STANDINGS);
 #ifdef SKIP_ASM
 /**
- * Updates the freestyle standings overlay: runs cOVState_onUpdate (vtable entry 12).
+ * Updates the freestyle standings overlay: runs cOVState::onUpdate (vtable entry 12).
  */
 void cOVState_HEAT_STANDINGS::onUpdate()
 {
@@ -302,7 +302,7 @@ void cOVState_HEAT_STANDINGS::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_HEAT_STANDINGS_onGainFocus);
+INCLUDE_ASM("fe/ovstateeventresults", onGainFocus__23cOVState_HEAT_STANDINGSP8cUIState);
 #ifdef SKIP_ASM
 // cUIState_onGainFocus returns nothing (ends in a void vcall); the unit's later void* declaration is a guess.
 void cUIState_onGainFocus_v(void* self) __asm__("cUIState_onGainFocus");
@@ -311,8 +311,8 @@ void cUIState_onGainFocus_v(void* self) __asm__("cUIState_onGainFocus");
  * Pulses the player's standings row when the freestyle standings overlay gains focus (vtable entry 6, onGainFocus).
  *
  * Runs cUIState_onGainFocus, fades the human rider's "rider_%d" row and the "run_%d_%d" entry (heat from the game mode
- * manager's first word) with "@TextPulseWhiteOrange" (cOVState_triggerTextFade; place capped at 6) and plays menu sound
- * 0xE.
+ * manager's first word) with "@TextPulseWhiteOrange" (cOVState::triggerTextFade; place capped at 6) and plays menu
+ * sound 0xE.
  */
 void cOVState_HEAT_STANDINGS::onGainFocus(cUIState*)
 {
@@ -337,7 +337,7 @@ void cOVState_HEAT_STANDINGS::onGainFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_HEAT_STANDINGS_onInputBegin);
+INCLUDE_ASM("fe/ovstateeventresults", onInputBegin__23cOVState_HEAT_STANDINGSP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Notes the input's pad in the replay while the standings menu has its third button highlighted (vtable entry 8).
@@ -361,7 +361,7 @@ bool cOVState_HEAT_STANDINGS::onInputBegin(cUIInput* input)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_HEAT_STANDINGS_onWidgetMenu);
+INCLUDE_ASM("fe/ovstateeventresults", onWidgetMenu__23cOVState_HEAT_STANDINGSP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the freestyle standings menu's events (vtable entry 20, onWidgetMenu): 257 for kONNEXT, else 0.
@@ -377,7 +377,7 @@ int cOVState_HEAT_STANDINGS::onWidgetMenu(cUIMenu* widget, unsigned int event, u
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_HEAT_STANDINGS_onWidgetEvent);
+INCLUDE_ASM("fe/ovstateeventresults", onWidgetEvent__23cOVState_HEAT_STANDINGSP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Passes the chosen option of the freestyle standings overlay to the overlay manager (vtable entry 19, onWidgetEvent).
@@ -399,12 +399,12 @@ void cOVState_HEAT_STANDINGS::onWidgetEvent(cUIThing* popup, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_FINAL_STANDINGS_onCreateScreen);
+INCLUDE_ASM("fe/ovstateeventresults", onCreateScreen__24cOVState_FINAL_STANDINGS);
 #ifdef SKIP_ASM
 /**
  * Creates the final standings overlay's screens (overlay 11, vtable cOVState_FINAL_STANDINGS_vtbl, entry 4 onCreateScreen).
  *
- * Adds "43final_standings" (kept at +0x40) over "OV_darkblue", runs cOVState_onCreateScreen and sets +0x9C so the next
+ * Adds "43final_standings" (kept at +0x40) over "OV_darkblue", runs cOVState::onCreateScreen and sets +0x9C so the next
  * onGainTransition fills the screen.
  */
 void cOVState_FINAL_STANDINGS::onCreateScreen()
@@ -426,7 +426,7 @@ void cOVState_FINAL_STANDINGS::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_FINAL_STANDINGS_onGainTransition);
+INCLUDE_ASM("fe/ovstateeventresults", onGainTransition__24cOVState_FINAL_STANDINGSb);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -770,7 +770,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_FINAL_STANDINGS_onWidgetCreate);
+INCLUDE_ASM("fe/ovstateeventresults", onWidgetCreate__24cOVState_FINAL_STANDINGSP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Preselects the second button of the final standings menu on the quick-play path (vtable entry 18, onWidgetCreate).
@@ -793,7 +793,7 @@ void cOVState_FINAL_STANDINGS::onWidgetCreate(cUIThing* menu)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_FINAL_STANDINGS_onGainFocus);
+INCLUDE_ASM("fe/ovstateeventresults", onGainFocus__24cOVState_FINAL_STANDINGSP8cUIState);
 #ifdef SKIP_ASM
 // cUIState_onGainFocus returns nothing (ends in a void vcall); the unit's later void* declaration is a guess.
 
@@ -863,7 +863,7 @@ void cOVState_FINAL_STANDINGS::onGainFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_FINAL_STANDINGS_onLoseFocus__FPv);
+INCLUDE_ASM("fe/ovstateeventresults", onLoseFocus__24cOVState_FINAL_STANDINGSP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Does nothing when the final standings overlay loses focus (vtable entry 11, onLoseFocus).
@@ -874,12 +874,12 @@ void cOVState_FINAL_STANDINGS::onLoseFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_FINAL_STANDINGS_onUpdate);
+INCLUDE_ASM("fe/ovstateeventresults", onUpdate__24cOVState_FINAL_STANDINGS);
 #ifdef SKIP_ASM
 /**
  * Updates the final standings overlay and its online chat (vtable entry 12, onUpdate).
  *
- * Runs cOVState_onUpdate. With a game connection: when incoming chat arrives (cOVState_onUpdate_HandleIncomingChat)
+ * Runs cOVState::onUpdate. With a game connection: when incoming chat arrives (cOVState::onUpdate_HandleIncomingChat)
  * hides "helptext" and "helptexts"; every 30 frames while disconnected hides "ChatGroup" and resets "chatText"; when
  * cGameComm's mOverlayTimeout reaches 0 sets it to -1 and chooses option 8 (cOVStateManager_mMiscData 8, mStatus 1).
  */
@@ -919,7 +919,7 @@ void cOVState_FINAL_STANDINGS::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_FINAL_STANDINGS_onInputBegin);
+INCLUDE_ASM("fe/ovstateeventresults", onInputBegin__24cOVState_FINAL_STANDINGSP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Handles input on the final standings overlay (vtable entry 8, onInputBegin).
@@ -949,7 +949,7 @@ bool cOVState_FINAL_STANDINGS::onInputBegin(cUIInput* input)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_FINAL_STANDINGS_onWidgetMenu);
+INCLUDE_ASM("fe/ovstateeventresults", onWidgetMenu__24cOVState_FINAL_STANDINGSP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the final standings menu's events (vtable entry 20, onWidgetMenu): 257 for kONNEXT, else 0.
@@ -965,7 +965,7 @@ int cOVState_FINAL_STANDINGS::onWidgetMenu(cUIMenu* widget, unsigned int event, 
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_FINAL_STANDINGS_onWidgetEvent);
+INCLUDE_ASM("fe/ovstateeventresults", onWidgetEvent__24cOVState_FINAL_STANDINGSP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Passes the chosen option of the final standings overlay to the overlay manager (vtable entry 19, onWidgetEvent).
@@ -986,14 +986,14 @@ void cOVState_FINAL_STANDINGS::onWidgetEvent(cUIThing* popup, unsigned int event
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_RACE_FINISHOV_onCreateScreen);
+INCLUDE_ASM("fe/ovstateeventresults", onCreateScreen__22cOVState_RACE_FINISHOV);
 #ifdef SKIP_ASM
 struct cUIText;
 
 /**
  * Builds the race finish overlay (overlay 12, vtable cOVState_RACE_FINISHOV_vtbl, entry 4 onCreateScreen).
  *
- * Adds the "finishov" screen (kept at +0x40), runs cOVState_onCreateScreen, zeroes the timer (mElapsedTime), sets flag
+ * Adds the "finishov" screen (kept at +0x40), runs cOVState::onCreateScreen, zeroes the timer (mElapsedTime), sets flag
  * 8 in "Menu0000"'s +0x90, hides the run labels, shows the human rider's time in "pointstotal" (frames / 60) and only
  * their "place%d". Shows the platinum, gold, silver or bronze icon by the reward interface's mLastEventMedal
  * (kMEDAL_PLATINUM .. kMEDAL_BRONZE) in a final (heat 3) or kGAMEEVENT_RIVALTIME, setting cOVState::platinumMedalFlag
@@ -1091,12 +1091,12 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_RACE_FINISHOV_onUpdate);
+INCLUDE_ASM("fe/ovstateeventresults", onUpdate__22cOVState_RACE_FINISHOV);
 #ifdef SKIP_ASM
 /**
  * Moves the race finish overlay on after a delay (vtable entry 12, onUpdate).
  *
- * Runs cOVState_onUpdate and adds 1/60 to the timer (mElapsedTime); when mCanContinue is set and the timer reaches 3
+ * Runs cOVState::onUpdate and adds 1/60 to the timer (mElapsedTime); when mCanContinue is set and the timer reaches 3
  * seconds (1 second when the human rider's mDidNotFinish is set) purges the normal states and calls
  * cGame_doNextState.
  */
@@ -1118,7 +1118,7 @@ void cOVState_RACE_FINISHOV::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_RACE_FINISHOV_onWidgetEvent);
+INCLUDE_ASM("fe/ovstateeventresults", onWidgetEvent__22cOVState_RACE_FINISHOVP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Moves the race finish overlay on when its button is pressed while mCanContinue is set (vtable entry 19,
@@ -1169,7 +1169,7 @@ int cOVState_RACE_FINISHOV::onWidgetMenu(cUIMenu* widget, unsigned int key, unsi
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_RACE_FINISHOV_handleEvent);
+INCLUDE_ASM("fe/ovstateeventresults", handleEvent__22cOVState_RACE_FINISHOViPv);
 #ifdef SKIP_ASM
 /**
  * Sets the race finish overlay's may-continue flag (mCanContinue) from a message (vtable entry 24, handleEvent).
@@ -1194,7 +1194,7 @@ int cOVState_RACE_FINISHOV::handleEvent(int message, void*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_BASSSP_QUAL_FINISHOV_onCreateScreen);
+INCLUDE_ASM("fe/ovstateeventresults", onCreateScreen__29cOVState_BASSSP_QUAL_FINISHOV);
 #ifdef SKIP_ASM
 // Wide-string copy; returns dst.
 extern "C" unsigned short* strcpy1(unsigned short* dst, const unsigned short* src);
@@ -1326,12 +1326,12 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_BASSSP_QUAL_FINISHOV_onUpdate);
+INCLUDE_ASM("fe/ovstateeventresults", onUpdate__29cOVState_BASSSP_QUAL_FINISHOV);
 #ifdef SKIP_ASM
 /**
  * Moves the event finish overlay on after a delay (vtable entry 12, onUpdate).
  *
- * Runs cOVState_onUpdate and adds 1/60 to the timer (mElapsedTime); when mCanContinue is set and the timer reaches 3
+ * Runs cOVState::onUpdate and adds 1/60 to the timer (mElapsedTime); when mCanContinue is set and the timer reaches 3
  * seconds (1 second when the human rider's mDidNotFinish is set) purges the normal states and calls
  * cGame_doNextState.
  */
@@ -1353,7 +1353,7 @@ void cOVState_BASSSP_QUAL_FINISHOV::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_BASSSP_QUAL_FINISHOV_onWidgetEvent);
+INCLUDE_ASM("fe/ovstateeventresults", onWidgetEvent__29cOVState_BASSSP_QUAL_FINISHOVP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Moves the event finish overlay on when its button is pressed while mCanContinue is set (vtable entry 19,
@@ -1377,7 +1377,7 @@ void cOVState_BASSSP_QUAL_FINISHOV::onWidgetEvent(cUIThing* popup, unsigned int 
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_BASSSP_QUAL_FINISHOV_onWidgetMenu);
+INCLUDE_ASM("fe/ovstateeventresults", onWidgetMenu__29cOVState_BASSSP_QUAL_FINISHOVP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the event finish menu's events (vtable entry 20): 257 for kONNEXT while mCanContinue is set, else 0.
@@ -1401,7 +1401,7 @@ int cOVState_BASSSP_QUAL_FINISHOV::onWidgetMenu(cUIMenu* widget, unsigned int ke
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_BASSSP_QUAL_FINISHOV_handleEvent);
+INCLUDE_ASM("fe/ovstateeventresults", handleEvent__29cOVState_BASSSP_QUAL_FINISHOViPv);
 #ifdef SKIP_ASM
 /**
  * Sets the event finish overlay's may-continue flag (mCanContinue) from a message (vtable entry 24, handleEvent).
@@ -1426,14 +1426,14 @@ int cOVState_BASSSP_QUAL_FINISHOV::handleEvent(int message, void*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_PEAKCHAL_RESULTS_onCreateScreen);
+INCLUDE_ASM("fe/ovstateeventresults", onCreateScreen__25cOVState_PEAKCHAL_RESULTS);
 #ifdef SKIP_ASM
 struct cUIText;
 
 /**
  * Builds the peak challenge results overlay (overlay 22, vtable cOVState_PEAKCHAL_RESULTS_vtbl, entry 4 onCreateScreen).
  *
- * Adds "70peakchal_results" (kept at +0x40) over "OV_darkblue" and runs cOVState_onCreateScreen. "title1" reads
+ * Adds "70peakchal_results" (kept at +0x40) over "OV_darkblue" and runs cOVState::onCreateScreen. "title1" reads
  * kT_TITLERivalChallenge and "title2" getPeakChallengeEventName's name for game events 6-11. For events 6-8 the labels read
  * kT_OVRCMNTimeToBeatColon / kT_OVRCMNYourTimeColon with the target time (mode data +0x78) and the rider's time or DNF;
  * otherwise kT_OVRCMNScoreToBeatColon / kT_CMNYourScore with the target score (+0x7C). The help text is
@@ -1538,10 +1538,10 @@ done:
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_PEAKCHAL_RESULTS_onUpdate__FPv);
+INCLUDE_ASM("fe/ovstateeventresults", onUpdate__25cOVState_PEAKCHAL_RESULTS);
 #ifdef SKIP_ASM
 /**
- * Updates the peak challenge results overlay: runs cOVState_onUpdate (vtable entry 12).
+ * Updates the peak challenge results overlay: runs cOVState::onUpdate (vtable entry 12).
  */
 void cOVState_PEAKCHAL_RESULTS::onUpdate()
 {
@@ -1550,7 +1550,7 @@ void cOVState_PEAKCHAL_RESULTS::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_PEAKCHAL_RESULTS_onInputBegin__FPv);
+INCLUDE_ASM("fe/ovstateeventresults", onInputBegin__25cOVState_PEAKCHAL_RESULTSP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Ignores input on the peak challenge results overlay (vtable entry 8, onInputBegin).
@@ -1564,7 +1564,7 @@ bool cOVState_PEAKCHAL_RESULTS::onInputBegin(cUIInput*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_PEAKCHAL_RESULTS_onWidgetMenu);
+INCLUDE_ASM("fe/ovstateeventresults", onWidgetMenu__25cOVState_PEAKCHAL_RESULTSP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the peak challenge results menu's events (vtable entry 20, onWidgetMenu): 257 for kONNEXT, else 0.
@@ -1580,7 +1580,7 @@ int cOVState_PEAKCHAL_RESULTS::onWidgetMenu(cUIMenu* widget, unsigned int event,
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_PEAKCHAL_RESULTS_onWidgetEvent);
+INCLUDE_ASM("fe/ovstateeventresults", onWidgetEvent__25cOVState_PEAKCHAL_RESULTSP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Passes the chosen option of the peak challenge results overlay to the overlay manager (vtable entry 19).
@@ -1601,7 +1601,7 @@ void cOVState_PEAKCHAL_RESULTS::onWidgetEvent(cUIThing* popup, unsigned int even
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_PEAKCHAL_RESULTS_onGainFocus);
+INCLUDE_ASM("fe/ovstateeventresults", onGainFocus__25cOVState_PEAKCHAL_RESULTSP8cUIState);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_onGainFocus(void* self);
 
@@ -1617,13 +1617,13 @@ void cOVState_PEAKCHAL_RESULTS::onGainFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_TOURNAMENT_STANDINGS_onCreateScreen);
+INCLUDE_ASM("fe/ovstateeventresults", onCreateScreen__29cOVState_TOURNAMENT_STANDINGS);
 #ifdef SKIP_ASM
 /**
  * Creates the multiplayer standings overlay's screens (overlay 35, vtable cOVState_TOURNAMENT_STANDINGS_vtbl, entry 4 onCreateScreen).
  *
  * Adds "109MultiplayerStandings" (kept at +0x40) over "OV_darkblue", calls the empty func_001E8FC0, runs
- * cOVState_onCreateScreen and plays menu sound 0xE.
+ * cOVState::onCreateScreen and plays menu sound 0xE.
  */
 void cOVState_TOURNAMENT_STANDINGS::onCreateScreen()
 {
@@ -1656,7 +1656,7 @@ void func_001E8FC0(void* self)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateeventresults", cOVState_TOURNAMENT_STANDINGS_onWidgetEvent);
+INCLUDE_ASM("fe/ovstateeventresults", onWidgetEvent__29cOVState_TOURNAMENT_STANDINGSP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Passes the chosen option of the multiplayer standings overlay to the overlay manager (vtable entry 19).

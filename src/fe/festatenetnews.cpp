@@ -71,11 +71,11 @@ extern "C" int BuddyMan_isLoggedIn(void* self);
 struct cUIScreen;
 extern char str_top_arrow[];
 extern char str_bot_arrow[];
-extern "C" void* cFEStateNetNews_cFEStateNetNews(cFEStateNet* self, cUIEngine* a1);
+extern "C" void* __15cFEStateNetNewsP9cUIEngine(cFEStateNet* self, cUIEngine* a1);
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetnews", cFEStateNetNews_cFEStateNetNews);
+INCLUDE_ASM("fe/festatenetnews", __15cFEStateNetNewsP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the server-news state: cFEStateNet constructor with no parent, mHashName 0x43 and its vtable.
@@ -91,7 +91,7 @@ cFEStateNetNews::cFEStateNetNews(cUIEngine* pEngine) : cFEStateNet(pEngine, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetnews", cFEStateNetNews_cFEStateNetNews1);
+INCLUDE_ASM("fe/festatenetnews", __15cFEStateNetNews);
 #ifdef SKIP_ASM
 /**
  * Constructs a cFEStateNetNews without an engine or owner: the cFEStateNet constructor with (0, 0), then its vtable.
@@ -102,7 +102,7 @@ cFEStateNetNews::cFEStateNetNews() : cFEStateNet(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetnews", cFEStateNetNews_onCreateScreen);
+INCLUDE_ASM("fe/festatenetnews", onCreateScreen__15cFEStateNetNews);
 #ifdef SKIP_ASM
 /**
  * Creates the "252News" screen; when it exists, plays it and asks LobbyMan for the news (LobbyMan_requestNews(.., 1)).
@@ -120,12 +120,12 @@ void cFEStateNetNews::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetnews", cFEStateNetNews_publishPresence);
+INCLUDE_ASM("fe/festatenetnews", publishPresence__15cFEStateNetNews);
 #ifdef SKIP_ASM
 /**
  * Makes sure BuddyMan exists and is started, then sets the player's buddy presence for this screen.
  *
- * Same as cFEStateLobbyMenu_publishPresence but with LOCID 4: BuddyMan_setPresence(BuddyMan, 1, 4, 0, 0, 0). Referenced only from a vtable.
+ * Same as cFEStateLobbyMenu::publishPresence but with LOCID 4: BuddyMan_setPresence(BuddyMan, 1, 4, 0, 0, 0). Referenced only from a vtable.
  */
 void cFEStateNetNews::publishPresence()
 {
@@ -143,7 +143,7 @@ void cFEStateNetNews::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetnews", cFEStateNetNews_onUpdate__FPv);
+INCLUDE_ASM("fe/festatenetnews", onUpdate__15cFEStateNetNews);
 #ifdef SKIP_ASM
 /**
  * Updates the state: just the cFEStateNet update.
@@ -155,7 +155,7 @@ void cFEStateNetNews::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetnews", cFEStateNetNews_onGainTransition);
+INCLUDE_ASM("fe/festatenetnews", onGainTransition__15cFEStateNetNewsb);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -204,7 +204,7 @@ bool cFEStateNetNews::onGainTransition(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetnews", cFEStateNetNews_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetnews", onWidgetCreate__15cFEStateNetNewsP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Gives "NewsMenu" the focus (slot 7, setFocus(1)) as the screen creates it.
@@ -221,12 +221,12 @@ void cFEStateNetNews::onWidgetCreate(cUIThing* item)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenetnews", cFEStateNetNews_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetnews", onWidgetEvent__15cFEStateNetNewsP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Handles the news screen: back returns to a new cFEStateNetSSXWorld; select (kONNEXT) is ignored.
  *
- * A null widget is ignored. kONMISC calls cFEStateNet_openMessenger unless mAttrState bits 1-2 are set; the rest go to the
+ * A null widget is ignored. kONMISC calls cFEStateNet::openMessenger unless mAttrState bits 1-2 are set; the rest go to the
  * cFEStateNet handler.
  *
  * @param pWidget  the widget (On Tour pWidget); null is ignored
@@ -255,7 +255,7 @@ void cFEStateNetNews::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetnews", cFEStateNetNews_onWidgetMenu);
+INCLUDE_ASM("fe/festatenetnews", onWidgetMenu__15cFEStateNetNewsP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Menu events on the news screen: kSCROLLUPDATE (scrolled) returns 0, any other 0x101.
@@ -271,10 +271,10 @@ int cFEStateNetNews::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned i
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetnews", cFEStateNetNews_onNetEvent);
+INCLUDE_ASM("fe/festatenetnews", onNetEvent__15cFEStateNetNewsiPv);
 #ifdef SKIP_ASM
 struct cBXString;
-// PORT: unit declares cFEStateNet_onNetEvent with one arg; the handler passes (self, a1, a2) through
+// PORT: unit declares cFEStateNet::onNetEvent with one arg; the handler passes (self, a1, a2) through
 
 
 /**
@@ -282,11 +282,12 @@ struct cBXString;
  *
  * For kNetEvent_News, when the "TextScroll_News" widget exists, copies the message text (online_NewsEvent mText) into a
  * cBXString and, working from the last newline back, turns each "\n\n" pair into "\r\r" and every other single '\n'
- * into a space, then appends it to the scroller (cUITextScroll_addAsciiString). Other ids go to cFEStateNet_onNetEvent.
+ * into a space, then appends it to the scroller (cUITextScroll_addAsciiString). Other ids go to
+ * cFEStateNet::onNetEvent.
  *
  * @param msg  the net event id
  * @param data  the event's message (an online_NewsEvent for kNetEvent_News)
- * @return 0 for kNetEvent_News, else cFEStateNet_onNetEvent's result
+ * @return 0 for kNetEvent_News, else cFEStateNet::onNetEvent's result
  */
 int cFEStateNetNews::onNetEvent(int msg, void* data)
 {
@@ -316,14 +317,14 @@ int cFEStateNetNews::onNetEvent(int msg, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetnews", cFEStateNetNews_fillHelpPopup);
+INCLUDE_ASM("fe/festatenetnews", fillHelpPopup__15cFEStateNetNewsP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the help popup for the server-news screen (a cFEStateNet vtable's slot 25).
  *
- * Sets 3 help options (cFEStateNetHelpPopup_setNumHelpOptions__FPvi), the title "kT_HELP252ServerNews" (popup + 0x54), the description
+ * Sets 3 help options (cFEStateNetHelpPopup::setNumHelpOptions), the title "kT_HELP252ServerNews" (popup + 0x54), the description
  * "kT_HELP252ServerNewsMessage" and the options "kT_HELP252ScrollNews" (icon 3), "kT_HELPCmnPrevious" (1) and
- * "kT_BTNEAMessenger" (2) via cFEStateNetHelpPopup_setOption__FPviii.
+ * "kT_BTNEAMessenger" (2) via cFEStateNetHelpPopup::setOption.
  *
  * @param popup  the help popup to fill
  */

@@ -22,13 +22,12 @@ struct cBackgroundMan {
 
     int miActiveImage;              // 0x008 [O]; kNoImage or an index below miNumImage
 
-    // Methods bound to their retail symbols by asm labels.
-    int setActiveImage(int i) __asm__("cBackgroundMan_setActiveImage");
-    bool loadImages() __asm__("cBackgroundMan_loadImages");
-    void renderImage() __asm__("cBackgroundMan_renderImage");
+    int setActiveImage(int i);
+    bool loadImages();
+    void renderImage();
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cBackgroundMan() __asm__("cBackgroundMan_cBackgroundMan__FPv");
+    cBackgroundMan();
     ~cBackgroundMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

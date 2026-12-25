@@ -5,12 +5,12 @@
 // cKeyboardPopup: the front end's on-screen keyboard (84 keys in 6 rows of 14, screen "Fullkeyboard"), opened by a
 // cScreenPopup's text box and by the profile/lodge/trophy screens. A cUIState; its methods are in fe/fepopup.cpp.
 // Retail vtable _vt$14cKeyboardPopup = cKeyboardPopup_vtbl. Created with cMemMan_alloc(0x444, "cKeyboardPopup", ...) +
-// cKeyboardPopup(cUIEngine*, cUIState* parent, bool Password, unsigned char CtrlBits) = cKeyboardPopup_cKeyboardPopup; destroyed by
+// cKeyboardPopup(cUIEngine*, cUIState* parent, bool Password, unsigned char CtrlBits) = cKeyboardPopup::cKeyboardPopup; destroyed by
 // cKeyboardPopup__cKeyboardPopup.
 //
 // Derives from cUIState (ui/uistate.h); its own members at their retail offsets. Evidence tags:
 //   [R] retail's constructors: cUIState(cUIEngine*, cUIState*) = cUIState_cUIState1 (ui/uistate.cpp),
-//   cKeyboardPopup_cKeyboardPopup,
+//   cKeyboardPopup::cKeyboardPopup,
 //       the destructor, and the allocation size (0x444 at every site: fepopup, feasyncfile, festateriderbio, ...);
 //   [P] the July 2003 preview's inline accessors, carried to retail by tools/layout_xlate.py;
 //   [U] how matched retail code uses the field (UI object names are strings read from the retail ELF);
@@ -36,7 +36,7 @@ struct cUIVector;
 struct cUIText;
 
 // EA's keyboard enums (On Tour, names and values). [O] enum eScreenFullKeyboard: the 84 keys of "Fullkeyboard" in 6
-// rows of 14 (cKeyboardPopup::miCurrentKey, setIncludeKey's key). [U] retail fits: cKeyboardPopup_getObjName names
+// rows of 14 (cKeyboardPopup::miCurrentKey, setIncludeKey's key). [U] retail fits: cKeyboardPopup::getObjName names
 // the widgets "back" (27), "caps" (42), "Lshift" (56), "clear" (70), "arrLeft" (76), "arrRight" (83), "tab" (28),
 // "enter" (55), "arrUp" (69), "arrDown" (79) and "space" (75); keys 4..13 are the quick-message keys (Q1..Q10) and
 // key 0x1D the constructor's first key (eKeyboard_Q).
@@ -63,9 +63,9 @@ enum eScreenFullKeyboard {
     eKeyboard_Count = 84
 };
 
-// [O] enum eKeyboardType (cKeyboardPopup::meType); [U] cKeyboardPopup_onGainTransition shows mpBackRegular,
+// [O] enum eKeyboardType (cKeyboardPopup::meType); [U] cKeyboardPopup::onGainTransition shows mpBackRegular,
 // mpBackCompact or mpBackExpand and plays the "regular", "compact" or "expanded" label by it; the compact keyboard
-// hides the ESC and quick-message keys (cKeyboardPopup_SetNameForKey, cKeyboardPopup_redrawScreen).
+// hides the ESC and quick-message keys (cKeyboardPopup::SetNameForKey, cKeyboardPopup::redrawScreen).
 enum eKeyboardType {
     eKeyboardType_Regular = 0,
     eKeyboardType_Compact = 1,
@@ -91,31 +91,31 @@ enum eMovementDirection {
 
 struct cKeyboardPopup : public cUIState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] _vt$14cKeyboardPopup cKeyboardPopup_vtbl (cKeyboardPopup_cKeyboardPopup, destructor)
+    //   [R] _vt$14cKeyboardPopup cKeyboardPopup_vtbl (cKeyboardPopup::cKeyboardPopup, destructor)
     // cKeyboardPopup's notes on cUIState's fields:
     //   mpEngine: [U] state stack at mpEngine + 0x18
-    //   mCtrlBits: [R] cKeyboardPopup_cKeyboardPopup stores its CtrlBits argument (sb)
+    //   mCtrlBits: [R] cKeyboardPopup::cKeyboardPopup stores its CtrlBits argument (sb)
     //   mpParentState: [U] receives onWidgetEvent (slot 19), handleEvent (slot 24) and onUpdate (slot 12) calls
-    //   mpScreen: [R] ctor zeroes it; [U] cKeyboardPopup_onCreateScreen stores "Fullkeyboard"
+    //   mpScreen: [R] ctor zeroes it; [U] cKeyboardPopup::onCreateScreen stores "Fullkeyboard"
     // --- cKeyboardPopup
     cUIVector* mpBackCompact;       // 0x048 [O]; [R] ctor zeroes; [U] widget "back_com", shown for keyboard type 1 ("compact")
     cUIVector* mpBackRegular;       // 0x04C [O]; [R] ctor zeroes; [U] widget "back_reg", shown for type 0 ("regular")
     cUIVector* mpBackExpand;        // 0x050 [O]; [R] ctor zeroes; [U] widget "back_exp", shown for type 2 ("expanded")
-    int mbClearOnFirst;             // 0x054 [O]; [R] ctor zeroes; [U] cKeyboardPopup_pressKey presses "clear" (key 70)
+    int mbClearOnFirst;             // 0x054 [O]; [R] ctor zeroes; [U] cKeyboardPopup::pressKey presses "clear" (key 70)
                                     //       before the first key, then resets it
     int mbDisableForFirst;          // 0x058 [O]; [R] ctor zeroes; [U] when set the space key (75) is enabled only once
-                                    //       the text is non-empty (setInputText, pressKey, cKeyboardPopup_fillSelectableKeys)
+                                    //       the text is non-empty (setInputText, pressKey, cKeyboardPopup::fillSelectableKeys)
     int mbAcceptText;               // 0x05C [O]; [R] ctor zeroes; [U] pressKey sets it on the accept key (55)
     int miMaxCharacters;            // 0x060 [P] getMaxCharacters (preview 0x44, seen); [R] ctor 0x3F; [U] setMaxCharacters
-                                    //       (cKeyboardPopup_setMaxCharacters) clamps to 0..0x3F
-    int miMinCharacters;            // 0x064 [O]; [R] ctor zeroes; [U] setMinCharacters (cKeyboardPopup_setMinCharacters); the accept key is
+                                    //       (cKeyboardPopup::setMaxCharacters) clamps to 0..0x3F
+    int miMinCharacters;            // 0x064 [O]; [R] ctor zeroes; [U] setMinCharacters (cKeyboardPopup::setMinCharacters); the accept key is
                                     //       disabled while the text is shorter
     int mbCapsOn;                   // 0x068 [O]; [R] ctor 1 (or bit 1 of Keyboard + 0x88); [U] key 42 toggles it
     bool mbShiftOn;                 // 0x06C [O] bool; [R] ctor zeroes; [U] key 56 toggles it, other keys clear it
     int mbPassword;                 // 0x070 [O]; [R] the ctor's Password argument; [U] updateEdit shows mszPasswordString
     char mszEditString[64];         // 0x074 [O]; [R] ctor stores 0 in byte 0; [U] setInputText strcpy, key 70 clears 0x40
-    char mszViewableString[64];     // 0x0B4 [O]; [U] cKeyboardPopup_updateViewable strncpy's the visible part into it
-    char mszPasswordString[64];     // 0x0F4 [O]; [U] cKeyboardPopup_setPasswordText fills it with '*'
+    char mszViewableString[64];     // 0x0B4 [O]; [U] cKeyboardPopup::updateViewable strncpy's the visible part into it
+    char mszPasswordString[64];     // 0x0F4 [O]; [U] cKeyboardPopup::setPasswordText fills it with '*'
     int miCursorPos;                // 0x134 [P] cursorRight (preview 0x128 -> retail 0x134, seen); [U] setInputText = strlen
     int miViewableStartIndex;       // 0x138 [O]; [U] updateViewable
     int miViewableEndIndex;         // 0x13C [O]; [U] updateViewable
@@ -135,92 +135,92 @@ struct cKeyboardPopup : public cUIState {
                                     //       setInputText calls updateEdit only when set
     int mbPopOnEnd;                 // 0x420 [O]; [R] ctor 1; [U] pressKey's accept key pops the state stack when set
     cBXString mszStatic;            // 0x424 [O]; [R] ctor stores the empty-string rep cBXString_EmptyString then
-                                    //       cBXString::Reset, the dtor destroys it; [U] setStatic(const char*) (cKeyboardPopup_setStatic2)
-    unsigned short* mpustrStatic;   // 0x428 [O]; [R] ctor zeroes, the dtor frees it; [U] cKeyboardPopup_setStatic copies
+                                    //       cBXString::Reset, the dtor destroys it; [U] setStatic(const char*) (cKeyboardPopup::setStatic2)
+    unsigned short* mpustrStatic;   // 0x428 [O]; [R] ctor zeroes, the dtor frees it; [U] cKeyboardPopup::setStatic copies
                                     //       the unicode string into it before the screen exists
-    unsigned int muiStatic;         // 0x42C [O]; [R] ctor zeroes; [U] cKeyboardPopup_setStatic1 stores the string id
+    unsigned int muiStatic;         // 0x42C [O]; [R] ctor zeroes; [U] cKeyboardPopup::setStatic1 stores the string id
     int meLastDirection;            // 0x430 [O] eMovementDirection; [U] the kbMove* functions store 0..3
     int miLastKey;                  // 0x434 [O]; [R] ctor 0x2B; [U] the kbMove* functions save miCurrentKey into it
-    int mbReferEventsToParent;      // 0x438 [O]; [R] ctor zeroes; [U] handleEvent (cKeyboardPopup_handleEvent) forwards to the parent
+    int mbReferEventsToParent;      // 0x438 [O]; [R] ctor zeroes; [U] handleEvent (cKeyboardPopup::handleEvent) forwards to the parent
     int meType;                     // 0x43C [O] eKeyboardType; [R] ctor 1; [U] onGainTransition: 0 "regular", 1 "compact",
                                     //       2 "expanded"
-    int mbCallParentsUpdate;        // 0x440 [O]; [R] ctor zeroes; [U] onUpdate (cKeyboardPopup_onUpdate) calls the parent's onUpdate
+    int mbCallParentsUpdate;        // 0x440 [O]; [R] ctor zeroes; [U] onUpdate (cKeyboardPopup::onUpdate) calls the parent's onUpdate
 
-    // skipRowToBottom's start for "four rows below the cursor" (names ours). [U] cKeyboardPopup_skipRowToBottom starts
+    // skipRowToBottom's start for "four rows below the cursor" (names ours). [U] cKeyboardPopup::skipRowToBottom starts
     // the search at miCurrentKey + 56 for it; the handleMovementUpFrom* functions pass it.
     enum { kSearchFromCursor = -1 };
 
     // Methods bound to their retail symbols by asm labels.
     cKeyboardPopup(cUIEngine* engine, cUIState* owner, int Password, unsigned char CtrlBits)
-        __asm__("cKeyboardPopup_cKeyboardPopup");
-    void setInputText(const char* str) __asm__("cKeyboardPopup_setInputText");
-    void kbMoveLeft(bool bControllerInput) __asm__("cKeyboardPopup_kbMoveLeft");
-    void kbMoveRight(bool bControllerInput) __asm__("cKeyboardPopup_kbMoveRight");
-    void kbMoveUp(bool bControllerInput) __asm__("cKeyboardPopup_kbMoveUp");
-    void kbMoveDown(bool bControllerInput) __asm__("cKeyboardPopup_kbMoveDown");
-    bool handleMovementUpFromQuickKeyRow(int bUseReg) __asm__("cKeyboardPopup_handleMovementUpFromQuickKeyRow");
-    bool handleMovementDownFromQuickKeyRow(int bUseReg) __asm__("cKeyboardPopup_handleMovementDownFromQuickKeyRow");
-    bool handleMovementDownFromLast(int bUseReg) __asm__("cKeyboardPopup_handleMovementDownFromLast");
-    bool handleMovementUpFromNumberRow(int bUseReg) __asm__("cKeyboardPopup_handleMovementUpFromNumberRow");
-    bool handleMovementUpFromLast(int bUseReg) __asm__("cKeyboardPopup_handleMovementUpFromLast");
-    bool handleMovementDownToLast(int bUseReg) __asm__("cKeyboardPopup_handleMovementDownToLast");
-    void skipRowToTop() __asm__("cKeyboardPopup_skipRowToTop");
-    void skipRowToBottom(int start) __asm__("cKeyboardPopup_skipRowToBottom");
-    void moveUpRows() __asm__("cKeyboardPopup_moveUpRows");
-    void moveDownRows() __asm__("cKeyboardPopup_moveDownRows");
-    void pressKey(bool flag) __asm__("cKeyboardPopup_pressKey");
-    void AddAsciiEdit(char value) __asm__("cKeyboardPopup_AddAsciiEdit");
-    bool updateToAscii(int value) __asm__("cKeyboardPopup_updateToAscii");
-    void AddCharacterEdit() __asm__("cKeyboardPopup_AddCharacterEdit");
-    void updateEdit(bool bDropFromRight) __asm__("cKeyboardPopup_updateEdit");
-    void updateViewable(bool bDropFromRight) __asm__("cKeyboardPopup_updateViewable");
-    void updateCursor() __asm__("cKeyboardPopup_updateCursor");
-    void setPasswordText(char* str) __asm__("cKeyboardPopup_setPasswordText");
-    void setStatic2(const char* str) __asm__("cKeyboardPopup_setStatic2");
-    void setStatic(const unsigned short* str) __asm__("cKeyboardPopup_setStatic");
-    void setStatic1(unsigned int id) __asm__("cKeyboardPopup_setStatic1");
-    void setMaxCharacters(int iMaxCharacters) __asm__("cKeyboardPopup_setMaxCharacters");
-    void setMinCharacters(int iMinCharacters) __asm__("cKeyboardPopup_setMinCharacters");
-    bool getObjName(int key, char* out, bool shifted) __asm__("cKeyboardPopup_getObjName");
-    void redrawScreen() __asm__("cKeyboardPopup_redrawScreen");
-    void SetNameForKey(cUIText* text, int key) __asm__("cKeyboardPopup_SetNameForKey");
-    void fillSelectableKeys() __asm__("cKeyboardPopup_fillSelectableKeys");
+        __asm__("__14cKeyboardPopupP9cUIEngineP8cUIStateiUc");
+    void setInputText(const char* str);
+    void kbMoveLeft(bool bControllerInput);
+    void kbMoveRight(bool bControllerInput);
+    void kbMoveUp(bool bControllerInput);
+    void kbMoveDown(bool bControllerInput);
+    bool handleMovementUpFromQuickKeyRow(int bUseReg);
+    bool handleMovementDownFromQuickKeyRow(int bUseReg);
+    bool handleMovementDownFromLast(int bUseReg);
+    bool handleMovementUpFromNumberRow(int bUseReg);
+    bool handleMovementUpFromLast(int bUseReg);
+    bool handleMovementDownToLast(int bUseReg);
+    void skipRowToTop();
+    void skipRowToBottom(int start);
+    void moveUpRows();
+    void moveDownRows();
+    void pressKey(bool flag);
+    void AddAsciiEdit(char value);
+    bool updateToAscii(int value);
+    void AddCharacterEdit();
+    void updateEdit(bool bDropFromRight);
+    void updateViewable(bool bDropFromRight);
+    void updateCursor();
+    void setPasswordText(char* str);
+    void setStatic2(const char* str);
+    void setStatic(const unsigned short* str);
+    void setStatic1(unsigned int id);
+    void setMaxCharacters(int iMaxCharacters);
+    void setMinCharacters(int iMinCharacters);
+    bool getObjName(int key, char* out, bool shifted);
+    void redrawScreen();
+    void SetNameForKey(cUIText* text, int key);
+    void fillSelectableKeys();
     void setIncludeKey(int i, int bIncludeKey, eKeyStateType mode) __asm__("cKeyboardPopup_setIncludeKey");
-    void setDisableShiftNumbers(bool on) __asm__("cKeyboardPopup_setDisableShiftNumbers");
-    void setIncludeQuickKeyRow(bool included) __asm__("cKeyboardPopup_setIncludeQuickKeyRow");
-    void setScale(cUIText* obj) __asm__("cKeyboardPopup_setScale");
-    void checkAndFixConflict() __asm__("cKeyboardPopup_checkAndFixConflict");
+    void setDisableShiftNumbers(bool on);
+    void setIncludeQuickKeyRow(bool included);
+    void setScale(cUIText* obj);
+    void checkAndFixConflict();
     int allowSelection(int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
-    void handleQuickKeyPress(int key) __asm__("cKeyboardPopup_handleQuickKeyPress");
-    cKeyboardPopup() __asm__("cKeyboardPopup_cKeyboardPopup1");
-    int getCurrentKey() __asm__("cKeyboardPopup_getCurrentKey");
-    void setCurrentKey(eScreenFullKeyboard currentKey) __asm__("cKeyboardPopup_setCurrentKey");
-    void setKeyboardType(int keyboardType) __asm__("cKeyboardPopup_setKeyboardType");
-    int getKeyboardType() __asm__("cKeyboardPopup_getKeyboardType");
-    int getPopOnEnd() __asm__("cKeyboardPopup_getPopOnEnd");
-    void setPopOnEnd(bool popOnEnd) __asm__("cKeyboardPopup_setPopOnEnd");
-    void setPassword(bool password) __asm__("cKeyboardPopup_setPassword");
-    void setClearOnFirstCharacter(bool clearOnFirst) __asm__("cKeyboardPopup_setClearOnFirstCharacter");
-    void setDisableSpaceForFirst(bool disableForFirst) __asm__("cKeyboardPopup_setDisableSpaceForFirst");
-    int getMinCharacters() __asm__("cKeyboardPopup_getMinCharacters");
-    int getMaxCharacters() __asm__("cKeyboardPopup_getMaxCharacters");
-    void setReferEventsToParent(int referEvents) __asm__("cKeyboardPopup_setReferEventsToParent");
-    int getReferEventsToParent() __asm__("cKeyboardPopup_getReferEventsToParent");
-    void setCallParentsUpdate(int callParentUpdate) __asm__("cKeyboardPopup_setCallParentsUpdate");
-    int isAcceptText() __asm__("cKeyboardPopup_isAcceptText");
-    void cursorRight() __asm__("cKeyboardPopup_cursorRight");
-    void cursorLeft() __asm__("cKeyboardPopup_cursorLeft");
+    void handleQuickKeyPress(int key);
+    cKeyboardPopup();
+    int getCurrentKey();
+    void setCurrentKey(eScreenFullKeyboard currentKey);
+    void setKeyboardType(int keyboardType);
+    int getKeyboardType();
+    int getPopOnEnd();
+    void setPopOnEnd(bool popOnEnd);
+    void setPassword(bool password);
+    void setClearOnFirstCharacter(bool clearOnFirst);
+    void setDisableSpaceForFirst(bool disableForFirst);
+    int getMinCharacters();
+    int getMaxCharacters();
+    void setReferEventsToParent(int referEvents);
+    int getReferEventsToParent();
+    void setCallParentsUpdate(int callParentUpdate);
+    int isAcceptText();
+    void cursorRight();
+    void cursorLeft();
     virtual ~cKeyboardPopup();   // g++'s own symbol _$_14cKeyboardPopup (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cKeyboardPopup_onCreateScreen");
-    virtual void onUpdate() __asm__("cKeyboardPopup_onUpdate");
-    virtual void onWidgetCreate(cUIThing* widget) __asm__("cKeyboardPopup_onWidgetCreate");
-    virtual bool onGainTransition(bool first) __asm__("cKeyboardPopup_onGainTransition");
-    virtual bool onInputBegin(cUIInput* ev) __asm__("cKeyboardPopup_onInputBegin");
-    virtual int handleEvent(int msg, void* pParam) __asm__("cKeyboardPopup_handleEvent");
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cKeyboardPopup_onWidgetEvent");
-    virtual void onGainFocus(cUIState* pPrevState) __asm__("cKeyboardPopup_onGainFocus");
+    virtual void onCreateScreen();
+    virtual void onUpdate();
+    virtual void onWidgetCreate(cUIThing* widget);
+    virtual bool onGainTransition(bool first);
+    virtual bool onInputBegin(cUIInput* ev);
+    virtual int handleEvent(int msg, void* pParam);
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
+    virtual void onGainFocus(cUIState* pPrevState);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual bool onLoseTransition() __asm__("cKeyboardPopup_onLoseTransition");
+    virtual bool onLoseTransition();
 
     static signed char m_AltValues[] __asm__("cKeyboardPopup_m_AltValues");
     static signed char m_KeyValues[] __asm__("cKeyboardPopup_m_KeyValues");

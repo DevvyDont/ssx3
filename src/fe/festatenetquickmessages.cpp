@@ -71,13 +71,13 @@
 #ifdef SKIP_ASM
 struct cBXString;
 struct cUIScreen;
-extern "C" void* cFEStateNetQuickMessages_cFEStateNetQuickMessages(cFEStateNetQuickMessages* self, cUIEngine* a1);
+extern "C" void* __24cFEStateNetQuickMessagesP9cUIEngine(cFEStateNetQuickMessages* self, cUIEngine* a1);
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_cFEStateNetQuickMessages);
+INCLUDE_ASM("fe/festatenetquickmessages", __24cFEStateNetQuickMessagesP9cUIEngine);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 /**
  * Constructs the quick-messages editor state: cFEStateNet constructor with no parent, mHashName 0x4B, its vtable.
@@ -91,7 +91,7 @@ cFEStateNetQuickMessages::cFEStateNetQuickMessages(cUIEngine* pEngine) : cFEStat
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_onCreateScreen);
+INCLUDE_ASM("fe/festatenetquickmessages", onCreateScreen__24cFEStateNetQuickMessages);
 #ifdef SKIP_ASM
 /**
  * Creates and plays the "206QuickMessages" screen and clears mbChanged.
@@ -109,10 +109,10 @@ void cFEStateNetQuickMessages::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_onUpdate__FPv);
+INCLUDE_ASM("fe/festatenetquickmessages", onUpdate__24cFEStateNetQuickMessages);
 #ifdef SKIP_ASM
 /**
- * Updates the quick-messages editor: just the cFEStateNet update (cFEStateNet_onUpdate).
+ * Updates the quick-messages editor: just the cFEStateNet update (cFEStateNet::onUpdate).
  */
 void cFEStateNetQuickMessages::onUpdate()
 {
@@ -121,14 +121,14 @@ void cFEStateNetQuickMessages::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_fillHelpPopup);
+INCLUDE_ASM("fe/festatenetquickmessages", fillHelpPopup__24cFEStateNetQuickMessagesP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the help popup for the quick-messages screen (cFEStateNetQuickMessages's vtable slot 25).
  *
- * Sets 4 help options (cFEStateNetHelpPopup_setNumHelpOptions__FPvi), the title "kT_HELP206QuickMessages" (popup + 0x54), the description
+ * Sets 4 help options (cFEStateNetHelpPopup::setNumHelpOptions), the title "kT_HELP206QuickMessages" (popup + 0x54), the description
  * "kT_HELP206QuickMessagesMessage" and the options "kT_HELPCmnChangeHighlight" (icon 3), "kT_HELP206EnterMessage" (0),
- * "kT_HELPCmnPrevious" (1) and "kT_206ResetMessages" (7) via cFEStateNetHelpPopup_setOption__FPviii.
+ * "kT_HELPCmnPrevious" (1) and "kT_206ResetMessages" (7) via cFEStateNetHelpPopup::setOption.
  *
  * @param popup  the help popup to fill
  */
@@ -145,7 +145,7 @@ void cFEStateNetQuickMessages::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetquickmessages", onWidgetCreate__24cFEStateNetQuickMessagesP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -184,14 +184,14 @@ void cFEStateNetQuickMessages::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_onGainTransition);
+INCLUDE_ASM("fe/festatenetquickmessages", onGainTransition__24cFEStateNetQuickMessagesb);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetQuickMessages_showAllMessageRows(cFEStateNetQuickMessages* self);
+extern "C" void showAllMessageRows__24cFEStateNetQuickMessages(cFEStateNetQuickMessages* self);
 
 /**
  * Prepares the quick-messages editor as it opens: calls its slot 32 and, the first time, fills the messages.
  *
- * The fill is cFEStateNetQuickMessages_showAllMessageRows.
+ * The fill is cFEStateNetQuickMessages::showAllMessageRows.
  *
  * @param bFirstTime  nonzero the first time the state opens (On Tour bFirstTime)
  * @return 0
@@ -207,12 +207,12 @@ bool cFEStateNetQuickMessages::onGainTransition(bool bFirstTime)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_showAllMessageRows);
+INCLUDE_ASM("fe/festatenetquickmessages", showAllMessageRows__24cFEStateNetQuickMessages);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetQuickMessages_showMessageRow(cFEStateNetQuickMessages* self, int i);
+extern "C" void showMessageRow__24cFEStateNetQuickMessagesi(cFEStateNetQuickMessages* self, int i);
 
 /**
- * Refreshes all ten quick-message rows: cFEStateNetQuickMessages_showMessageRow for 0..9.
+ * Refreshes all ten quick-message rows: cFEStateNetQuickMessages::showMessageRow for 0..9.
  */
 void cFEStateNetQuickMessages::showAllMessageRows()
 {
@@ -224,9 +224,9 @@ void cFEStateNetQuickMessages::showAllMessageRows()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_showMessageRow);
+INCLUDE_ASM("fe/festatenetquickmessages", showMessageRow__24cFEStateNetQuickMessagesi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetQuickMessages_setFittedText(cFEStateNetQuickMessages* self, cUIText* text, char* str);
+extern "C" void setFittedText__24cFEStateNetQuickMessagesP7cUITextPc(cFEStateNetQuickMessages* self, cUIText* text, char* str);
 
 
 
@@ -236,7 +236,7 @@ extern "C" void cFEStateNetQuickMessages_setFittedText(cFEStateNetQuickMessages*
  * Builds a cBXString from "Q%d" with idx + 1 and appends the player's custom message from the option interface
  * (cBE_getInterface kind 4, cBEOptionInterface::getQuickKeyMessage) or, when that slot is empty, the localised default
  * (cBEOptionInterface::getDefaultQuickKeyMessageHashValue looked up through SSXApp->FELocale's slot 4, copied with
- * USTR_strcpyW). The result goes to mpMessage[idx] through cFEStateNetQuickMessages_setFittedText.
+ * USTR_strcpyW). The result goes to mpMessage[idx] through cFEStateNetQuickMessages::setFittedText.
  *
  * @param idx  the message index, 0..9
  */
@@ -261,7 +261,7 @@ void cFEStateNetQuickMessages::showMessageRow(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_setFittedText);
+INCLUDE_ASM("fe/festatenetquickmessages", setFittedText__24cFEStateNetQuickMessagesP7cUITextPc);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -320,9 +320,9 @@ void cFEStateNetQuickMessages::setFittedText(cUIText* vtext, char* str)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetquickmessages", onWidgetEvent__24cFEStateNetQuickMessagesP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetQuickMessages_handleKeyboardText(cFEStateNetQuickMessages* self);
+extern "C" void handleKeyboardText__24cFEStateNetQuickMessages(cFEStateNetQuickMessages* self);
 
 /**
  * Handles the quick-messages editor: edit a message, reset them all, save on back.
@@ -331,8 +331,8 @@ extern "C" void cFEStateNetQuickMessages_handleKeyboardText(cFEStateNetQuickMess
  * characters, key 0x4B included) with the player's message i (cBEOptionInterface::getQuickKeyMessage on the option interface) or, when unset,
  * its localised default. kONPREV asks "kT_POPUP206SaveQuickMessage" (yes / no, default yes, id 0x83A) when mbChanged
  * is set, else switches back to a new cFEStateNetSSXWorld. kONSELECT asks "kT_POPUP206CheckResetMessages" (yes / no,
- * default no, id 0x83B). kONMISC calls cFEStateNet_openMessenger unless mAttrState bits 1-2 are set; kONKEYBOARDEND (keyboard done)
- * stores the edit (cFEStateNetQuickMessages_handleKeyboardText); the rest go to the cFEStateNet handler.
+ * default no, id 0x83B). kONMISC calls cFEStateNet::openMessenger unless mAttrState bits 1-2 are set; kONKEYBOARDEND (keyboard done)
+ * stores the edit (cFEStateNetQuickMessages::handleKeyboardText); the rest go to the cFEStateNet handler.
  *
  * @param w  the widget (On Tour pWidget)
  * @param msg  the widget event (On Tour Event)
@@ -405,7 +405,7 @@ void cFEStateNetQuickMessages::onWidgetEvent(cUIThing* w, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_handleKeyboardText);
+INCLUDE_ASM("fe/festatenetquickmessages", handleKeyboardText__24cFEStateNetQuickMessages);
 #ifdef SKIP_ASM
 /**
  * Stores the quick message the player just typed into the slot being edited.
@@ -415,7 +415,7 @@ INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_handleKeyboar
  * on the slot; otherwise the typed text (mpKeyboard + 0x74) is copied into the 64-byte slot
  * cBEOptionInterface::mOption.szQuickMessage[idx] with strcpy. Either way it sets mbChanged, calls the option
  * interface's (cBE_getInterface kind 4) virtual slot 1 through its vtable at +0xC and redraws the row
- * (cFEStateNetQuickMessages_showMessageRow).
+ * (cFEStateNetQuickMessages::showMessageRow).
  */
 void cFEStateNetQuickMessages::handleKeyboardText()
 {
@@ -446,15 +446,15 @@ void cFEStateNetQuickMessages::handleKeyboardText()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_onPopupEvent);
+INCLUDE_ASM("fe/festatenetquickmessages", onPopupEvent__24cFEStateNetQuickMessagesP8cUIStateUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetQuickMessages_onSaveChangesPopupEvent(cFEStateNetQuickMessages* self, cUIState* a1, int a2);
-extern "C" void cFEStateNetQuickMessages_onResetMessagesPopupEvent(cFEStateNetQuickMessages* self, cUIState* a1, int a2);
+extern "C" void onSaveChangesPopupEvent__24cFEStateNetQuickMessagesP8cUIStatei(cFEStateNetQuickMessages* self, cUIState* a1, int a2);
+extern "C" void onResetMessagesPopupEvent__24cFEStateNetQuickMessagesP8cUIStatei(cFEStateNetQuickMessages* self, cUIState* a1, int a2);
 
 /**
  * Hands a popup's event in the quick-messages editor to the handler for that popup's id.
  *
- * 0x83A (save) cFEStateNetQuickMessages_onSaveChangesPopupEvent, 0x83B (reset) cFEStateNetQuickMessages_onResetMessagesPopupEvent, any other the cFEStateNet handler (cFEStateNet_onPopupEvent).
+ * 0x83A (save) cFEStateNetQuickMessages::onSaveChangesPopupEvent, 0x83B (reset) cFEStateNetQuickMessages::onResetMessagesPopupEvent, any other the cFEStateNet handler (cFEStateNet::onPopupEvent).
  *
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
  * @param Event  the popup event (On Tour Event)
@@ -476,14 +476,14 @@ void cFEStateNetQuickMessages::onPopupEvent(cUIState*pPopup, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_onResetMessagesPopupEvent);
+INCLUDE_ASM("fe/festatenetquickmessages", onResetMessagesPopupEvent__24cFEStateNetQuickMessagesP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Popup handler for the quick-messages screen's 0x83B (reset messages) popup: yes restores the default messages.
  *
  * On kONSCREENPOPUPOPTION0 it restores the defaults in the option interface (cBEOptionInterface::resetAllQuickKeys on
- * cBE_getInterface kind 4), sets mbChanged, calls the interface's virtual slot 1, redraws all rows (cFEStateNetQuickMessages_showAllMessageRows) and
- * then runs cFEStateNet_onPopupEvent. Other events only run cFEStateNet_onPopupEvent.
+ * cBE_getInterface kind 4), sets mbChanged, calls the interface's virtual slot 1, redraws all rows (cFEStateNetQuickMessages::showAllMessageRows) and
+ * then runs cFEStateNet::onPopupEvent. Other events only run cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param event  the popup event
@@ -504,16 +504,16 @@ void cFEStateNetQuickMessages::onResetMessagesPopupEvent(cUIState* popup, int ev
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_onSaveChangesPopupEvent);
+INCLUDE_ASM("fe/festatenetquickmessages", onSaveChangesPopupEvent__24cFEStateNetQuickMessagesP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Popup handler for the quick-messages screen's 0x83A (save changes?) popup: yes goes to the save screen, no back to
  * SSX World.
  *
- * kONSCREENPOPUPOPTION0 runs cFEStateNet_onPopupEvent and switches to a new cFEStateOptionsDeviceSelect (cMemMan_alloc
- * 0x23C, cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1 with 2, 1, 1); kONSCREENPOPUPOPTION1 runs
- * cFEStateNet_onPopupEvent and switches to a new cFEStateNetSSXWorld (0x6D0). Both switches go through cFEStateNet_pushState.
- * Other events only run cFEStateNet_onPopupEvent.
+ * kONSCREENPOPUPOPTION0 runs cFEStateNet::onPopupEvent and switches to a new cFEStateOptionsDeviceSelect (cMemMan_alloc
+ * 0x23C, cFEStateOptionsDeviceSelect::cFEStateOptionsDeviceSelect with 2, 1, 1); kONSCREENPOPUPOPTION1 runs
+ * cFEStateNet::onPopupEvent and switches to a new cFEStateNetSSXWorld (0x6D0). Both switches go through cFEStateNet::pushState.
+ * Other events only run cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param event  the popup event

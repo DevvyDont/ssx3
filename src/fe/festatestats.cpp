@@ -76,15 +76,15 @@ struct cUIScreen;
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_cFEStateStats);
+INCLUDE_ASM("fe/festatestats", __13cFEStateStatsP9cUIEngine);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 
 /**
  * Constructs the online stats screen state ("249Stats"): overall mode, first result 0, no menus bound yet.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet, no parent), stores cFEStateStats_vtbl, mbShowTime 1 and
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet, no parent), stores cFEStateStats_vtbl, mbShowTime 1 and
  * mHashName 0x42, and zeroes miMode, miFocusMenu, miFirstResult and mpMenus[4].
  *
  * @param pEngine  the UI engine (On Tour cUIState ctor pEngine)
@@ -104,10 +104,10 @@ cFEStateStats::cFEStateStats(cUIEngine* pEngine) : cFEStateNet(pEngine, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_cFEStateStats1);
+INCLUDE_ASM("fe/festatestats", __13cFEStateStats);
 #ifdef SKIP_ASM
 /**
- * Constructs the online stats state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then clears
+ * Constructs the online stats state without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then clears
  * miMode, miFocusMenu and miFirstResult and the four words at +0x6D0, and installs cFEStateStats_vtbl.
  */
 cFEStateStats::cFEStateStats() : cFEStateNet(0, 0)
@@ -121,12 +121,12 @@ cFEStateStats::cFEStateStats() : cFEStateNet(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_onCreateScreen);
+INCLUDE_ASM("fe/festatestats", onCreateScreen__13cFEStateStats);
 #ifdef SKIP_ASM
-extern "C" void cFEStateStats_fillResultRows(cFEStateStats* self);
+extern "C" void fillResultRows__13cFEStateStats(cFEStateStats* self);
 
 /**
- * Opens the "249Stats" screen and, once it exists, fills the result rows (cFEStateStats_fillResultRows).
+ * Opens the "249Stats" screen and, once it exists, fills the result rows (cFEStateStats::fillResultRows).
  */
 void cFEStateStats::onCreateScreen()
 {
@@ -141,13 +141,13 @@ void cFEStateStats::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_publishPresence);
+INCLUDE_ASM("fe/festatestats", publishPresence__13cFEStateStats);
 #ifdef SKIP_ASM
 /**
  * Makes sure BuddyMan exists and is started, then sets the player's buddy presence for the stats screen.
  *
- * Same as cFEStateLobbyMenu_publishPresence but with LOCID 5: BuddyMan_setPresence(BuddyMan, 1, 5, 0, 0, 0). cFEStateStats's virtual slot 32,
- * called from cFEStateStats_onGainTransition.
+ * Same as cFEStateLobbyMenu::publishPresence but with LOCID 5: BuddyMan_setPresence(BuddyMan, 1, 5, 0, 0, 0). cFEStateStats's virtual slot 32,
+ * called from cFEStateStats::onGainTransition.
  */
 void cFEStateStats::publishPresence()
 {
@@ -165,10 +165,10 @@ void cFEStateStats::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_onUpdate__FPv);
+INCLUDE_ASM("fe/festatestats", onUpdate__13cFEStateStats);
 #ifdef SKIP_ASM
 /**
- * Runs one frame of the stats screen: only the cFEStateNet update (cFEStateNet_onUpdate).
+ * Runs one frame of the stats screen: only the cFEStateNet update (cFEStateNet::onUpdate).
  */
 void cFEStateStats::onUpdate()
 {
@@ -177,7 +177,7 @@ void cFEStateStats::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_onWidgetCreate);
+INCLUDE_ASM("fe/festatestats", onWidgetCreate__13cFEStateStatsP8cUIThing);
 #ifdef SKIP_ASM
 static inline int IsHash_001C2F00(int id, char* name) { return id == GetHashValue32(name); }
 
@@ -259,12 +259,12 @@ void cFEStateStats::onWidgetCreate(cUIThing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_onGainTransition);
+INCLUDE_ASM("fe/festatestats", onGainTransition__13cFEStateStatsb);
 #ifdef SKIP_ASM
 /**
- * Prepares the stats screen when it gains focus: virtual slot 32 (cFEStateStats_publishPresence), then mode 0 the first time.
+ * Prepares the stats screen when it gains focus: virtual slot 32 (cFEStateStats::publishPresence), then mode 0 the first time.
  *
- * @param bFirstTime  nonzero on the first transition (On Tour bFirstTime); selects the overall mode (cFEStateStats_setMode(self,
+ * @param bFirstTime  nonzero on the first transition (On Tour bFirstTime); selects the overall mode (cFEStateStats::setMode(self,
  *            0))
  * @return always 1
  */
@@ -279,11 +279,11 @@ bool cFEStateStats::onGainTransition(bool bFirstTime)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_fillResultRows);
+INCLUDE_ASM("fe/festatestats", fillResultRows__13cFEStateStats);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
-extern "C" void cFEStateStats_formatTime(cFEStateStats* self, char* buf, int v);
+extern "C" void formatTime__13cFEStateStatsPci(cFEStateStats* self, char* buf, int v);
 extern char str_sp_s __asm__("str_sp");
 
 /**
@@ -293,7 +293,7 @@ extern char str_sp_s __asm__("str_sp");
  * (cUIMenu_setScrollableMenu; 1 when empty) when it changed, and starts at miFirstResult, pulled back so the last page
  * is full when there are more than 10. For each row it fills "personaItem0%i" with the name (entry + 8),
  * "resultsItem0%i" with entry + 4 printed by "%3d" and "pointsItem0%i" with the score printed as a time by
- * cFEStateStats_formatTime when mbShowTime is set, else by "%d" (entry and score from LobbyMan_getRankRow). Rows past the end get
+ * cFEStateStats::formatTime when mbShowTime is set, else by "%d" (entry and score from LobbyMan_getRankRow). Rows past the end get
  * str_sp in all three texts, which are then set without the null checks used for filled rows.
  *
  */
@@ -360,14 +360,14 @@ void cFEStateStats::fillResultRows()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_fillHelpPopup);
+INCLUDE_ASM("fe/festatestats", fillHelpPopup__13cFEStateStatsP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the help popup for the high-score screen (cFEStateStats's vtable slot 25).
  *
- * Sets 5 help options (cFEStateNetHelpPopup_setNumHelpOptions__FPvi), the title "kT_HELP249HighScore" (muiScreenName), the description
+ * Sets 5 help options (cFEStateNetHelpPopup::setNumHelpOptions), the title "kT_HELP249HighScore" (muiScreenName), the description
  * "kT_HELP249HighScoreMessages" and the options "Change highlight" (icon 3), "Toggle highlight" (4),
- * "kT_BTNEAMessenger" (2), "kT_HELP249ScrollScore" (8) and "kT_HELPCmnPrevious" (1) via cFEStateNetHelpPopup_setOption__FPviii.
+ * "kT_BTNEAMessenger" (2), "kT_HELP249ScrollScore" (8) and "kT_HELPCmnPrevious" (1) via cFEStateNetHelpPopup::setOption.
  *
  * @param popup  the help popup to fill
  */
@@ -385,10 +385,10 @@ void cFEStateStats::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_onWidgetEvent);
+INCLUDE_ASM("fe/festatestats", onWidgetEvent__13cFEStateStatsP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cFEStateNet_onWidgetEvent_3668(void* self, void* w, int msg) __asm__("cFEStateNet_onWidgetEvent");
+extern "C" void cFEStateNet_onWidgetEvent_3668(void* self, void* w, int msg) __asm__("onWidgetEvent__11cFEStateNetP8cUIThingUi");
 extern "C" void cUIThing_getAbsPosition_3668(void* w, void* pos) __asm__("cUIThing_getAbsPosition");
 
 // The stats screen's widgets as retail calls them (PS2 build; the host uses cUIThing).
@@ -448,14 +448,14 @@ static inline int isButton_3668(cUIThing* w, char* name)
 /**
  * Handles the stats screen's widget events: the event and course lists, the mode headings and the result rows.
  *
- * kONPREV returns to cFEStateOnlineMainMenu. kONCHANGE on "EventList" calls cFEStateStats_fillCourseList, on "CourseList" picks the
- * course (cFEStateStats_requestResults with the selected id) and refills the rows; it then falls through into kONGAINFOCUS.
- * kONGAINFOCUS on "Txt_Overal" / "Txt_Race" / "Txt_FreeStyle" selects mode 0 / 1 / 2 (cFEStateStats_setMode); on "EventList" /
+ * kONPREV returns to cFEStateOnlineMainMenu. kONCHANGE on "EventList" calls cFEStateStats::fillCourseList, on "CourseList" picks the
+ * course (cFEStateStats::requestResults with the selected id) and refills the rows; it then falls through into kONGAINFOCUS.
+ * kONGAINFOCUS on "Txt_Overal" / "Txt_Race" / "Txt_FreeStyle" selects mode 0 / 1 / 2 (cFEStateStats::setMode); on "EventList" /
  * "CourseList" whitens the list and shows its arrows and highlight ("event_hl" / "course_hl"); on "resultsItem0%d" row
  * i moves "rankhl" next to the row (x - 40, y - height + 14), shows it and shows result i + miFirstResult
- * (cFEStateStats_placeScrollSlider). kONLOSEFOCUS restores white on the current mode's heading and, on the lists, sets colour (1, 0, 0,
- * 0) and hides the arrows and highlight. kONMISC calls cFEStateNet_openMessenger unless mAttrState bits 1-2 are set; kONNEXT is
- * ignored. Events 9, 1, 2 and any other also go to the cFEStateNet handler (cFEStateNet_onWidgetEvent).
+ * (cFEStateStats::placeScrollSlider). kONLOSEFOCUS restores white on the current mode's heading and, on the lists, sets colour (1, 0, 0,
+ * 0) and hides the arrows and highlight. kONMISC calls cFEStateNet::openMessenger unless mAttrState bits 1-2 are set; kONNEXT is
+ * ignored. Events 9, 1, 2 and any other also go to the cFEStateNet handler (cFEStateNet::onWidgetEvent).
  *
  * @param pWidget  the widget (On Tour pWidget); null is ignored
  * @param msg  the widget event (On Tour Event)
@@ -606,7 +606,7 @@ other:
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_placeScrollSlider);
+INCLUDE_ASM("fe/festatestats", placeScrollSlider__13cFEStateStatsii);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -647,12 +647,12 @@ void cFEStateStats::placeScrollSlider(int pos, int count)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_setMode);
+INCLUDE_ASM("fe/festatestats", setMode__13cFEStateStatsi);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cFEStateStats_showEventPickers(cFEStateStats* self, int on);
-extern "C" void cFEStateStats_fillEventList(cFEStateStats* self);
-extern "C" void cFEStateStats_requestResults(cFEStateStats* self, int idx);
+extern "C" void showEventPickers__13cFEStateStatsi(cFEStateStats* self, int on);
+extern "C" void fillEventList__13cFEStateStats(cFEStateStats* self);
+extern "C" void requestResults__13cFEStateStatsi(cFEStateStats* self, int idx);
 
 static inline cUIText* Find_001C3EE8(cUIState* self, char* name)
 {
@@ -666,8 +666,8 @@ static inline cUIText* Find_001C3EE8(cUIState* self, char* name)
  * and "Txt_FreeStyle" to white (virtual slot 11; all three get the same colour in every mode), shows only the matching
  * highlight ("Overal_hl", "Race_hl", "Freestyle_hl") and sets "Txt_TimePoints" to "kT_OVRCMNTime" for race or
  * "kT_OVRCMNPoints" otherwise. mbShowTime becomes 1 for race and 0 otherwise. Race and freestyle show the event and
- * course widgets (cFEStateStats_showEventPickers with 1) and refill the event list (cFEStateStats_fillEventList) when the mode changed; overall hides
- * them and calls cFEStateStats_requestResults(self, 0).
+ * course widgets (cFEStateStats::showEventPickers with 1) and refill the event list (cFEStateStats::fillEventList) when the mode changed; overall hides
+ * them and calls cFEStateStats::requestResults(self, 0).
  *
  * @param mode  0 overall, 1 race, 2 freestyle
  */
@@ -794,7 +794,7 @@ void cFEStateStats::setMode(int mode)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_showEventPickers);
+INCLUDE_ASM("fe/festatestats", showEventPickers__13cFEStateStatsi);
 #ifdef SKIP_ASM
 static inline void Show_001C4538(cUIState* self, char* name, int on)
 {
@@ -834,9 +834,9 @@ void cFEStateStats::showEventPickers(int on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_fillEventList);
+INCLUDE_ASM("fe/festatestats", fillEventList__13cFEStateStats);
 #ifdef SKIP_ASM
-extern "C" void cFEStateStats_fillCourseList(cFEStateStats* self);
+extern "C" void fillCourseList__13cFEStateStats(cFEStateStats* self);
 
 /**
  * Refills the high-score screen's "EventList" box with the events of the current mode.
@@ -845,7 +845,7 @@ extern "C" void cFEStateStats_fillCourseList(cFEStateStats* self);
  * calls slot 8 with 0 and adds the 2 event ids of cFEStateStats::raceEventIds; mode 2 does the same with the 4 ids of
  * cFEStateStats::freestyleEventIds. Id 4 is added as "kT_CMNBackCountry" by string id, the others by the name
  * cBENewRaceInterface::getModeName1 returns from cBE_getInterface kind
- * 0; each entry's data is its id. Modes 1 and 2 then call cFEStateStats_fillCourseList.
+ * 0; each entry's data is its id. Modes 1 and 2 then call cFEStateStats::fillCourseList.
  */
 void cFEStateStats::fillEventList()
 {
@@ -890,7 +890,7 @@ void cFEStateStats::fillEventList()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_fillCourseList);
+INCLUDE_ASM("fe/festatestats", fillCourseList__13cFEStateStats);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -902,8 +902,8 @@ struct cUIText;
  * Reads the selected "EventList" entry's data (the event key), clears "CourseList" (cUIListBox_deleteAllEntries) and
  * walks the 29 entries of cFEStateStats_courseTable: each with that miEvent and miMode is added with its location name
  * (cBENewRaceInterface::getLocationName on cBE_getInterface kind 0) and its miRankSlot. When the first match's
- * miRankSlot is in 0..28 it requests those results (cFEStateStats_requestResults), selects course 0 and row 0 of
- * "ResultsMenu". Finally redraws the rows (cFEStateStats_fillResultRows). Likely bug: with no matching entry the
+ * miRankSlot is in 0..28 it requests those results (cFEStateStats::requestResults), selects course 0 and row 0 of
+ * "ResultsMenu". Finally redraws the rows (cFEStateStats::fillResultRows). Likely bug: with no matching entry the
  * first-match copy is never written, so the range test reads an uninitialised local. Returns early when either list box
  * is missing.
  */
@@ -946,7 +946,7 @@ void cFEStateStats::fillCourseList()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_requestResults);
+INCLUDE_ASM("fe/festatestats", requestResults__13cFEStateStatsi);
 #ifdef SKIP_ASM
 /**
  * Resets the results scroll offset (miFirstResult = 0) and asks LobbyMan for the results of @p slot (LobbyMan_selectRankList).
@@ -961,12 +961,12 @@ void cFEStateStats::requestResults(int slot)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_onWidgetMenu);
+INCLUDE_ASM("fe/festatestats", onWidgetMenu__13cFEStateStatsP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Handles a menu event on the stats screen: scrolling the results refills the rows.
  *
- * kSCROLLUPDATE stores @p index in miFirstResult and refills the rows (cFEStateStats_fillResultRows); kONNEXT is refused.
+ * kSCROLLUPDATE stores @p index in miFirstResult and refills the rows (cFEStateStats::fillResultRows); kONNEXT is refused.
  *
  * @param pMenu  the menu (On Tour pMenu); not used
  * @param Event  the menu event (On Tour Event)
@@ -988,10 +988,10 @@ int cFEStateStats::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_onInputAlways);
+INCLUDE_ASM("fe/festatestats", onInputAlways__13cFEStateStatsP8cUIInput);
 #ifdef SKIP_ASM
-extern "C" void cFEStateStats_focusNextMenu(cFEStateStats* self);
-extern "C" void cFEStateStats_focusPrevMenu(cFEStateStats* self);
+extern "C" void focusNextMenu__13cFEStateStats(cFEStateStats* self);
+extern "C" void focusPrevMenu__13cFEStateStats(cFEStateStats* self);
 
 /**
  * Handles raw input on the stats screen: up and down move the focus between its menus.
@@ -1016,12 +1016,12 @@ void cFEStateStats::onInputAlways(cUIInput* pInput)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_onNetEvent);
+INCLUDE_ASM("fe/festatestats", onNetEvent__13cFEStateStatsiPv);
 #ifdef SKIP_ASM
 /**
  * Handles net events for the high-score screen (cFEStateStats's vtable slot 31): 0xE1 (results arrived) redraws.
  *
- * On kNetEvent_RankListUpdate it refills the rows (cFEStateStats_fillResultRows) and selects row 0 of mpMenus[3] ("ResultsMenu");
+ * On kNetEvent_RankListUpdate it refills the rows (cFEStateStats::fillResultRows) and selects row 0 of mpMenus[3] ("ResultsMenu");
  * anything else goes to cFEStateNet::onNetEvent.
  *
  * @param msg   the net event id
@@ -1040,7 +1040,7 @@ int cFEStateStats::onNetEvent(int msg, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_focusNextMenu);
+INCLUDE_ASM("fe/festatestats", focusNextMenu__13cFEStateStats);
 #ifdef SKIP_ASM
 /**
  * Moves the high-score screen's focus to the next menu (down), skipping menus that cannot take it.
@@ -1080,12 +1080,12 @@ void cFEStateStats::focusNextMenu()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_focusPrevMenu);
+INCLUDE_ASM("fe/festatestats", focusPrevMenu__13cFEStateStats);
 #ifdef SKIP_ASM
 /**
  * Moves the high-score screen's focus to the previous menu (up), skipping menus that cannot take it.
  *
- * The mirror of cFEStateStats_focusNextMenu: miFocusMenu steps back, wrapping from 0 (unsigned underflow) to 3; menu 3 is shown and
+ * The mirror of cFEStateStats::focusNextMenu: miFocusMenu steps back, wrapping from 0 (unsigned underflow) to 3; menu 3 is shown and
  * skipped, menus 0-2 need bit 6 of their flags word, otherwise it recurses.
  */
 void cFEStateStats::focusPrevMenu()
@@ -1117,7 +1117,7 @@ void cFEStateStats::focusPrevMenu()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestats", cFEStateStats_formatTime);
+INCLUDE_ASM("fe/festatestats", formatTime__13cFEStateStatsPci);
 #ifdef SKIP_ASM
 /**
  * Formats a frame count (60 per second) as a time.

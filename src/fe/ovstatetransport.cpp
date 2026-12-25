@@ -25,16 +25,16 @@
 #include "util/bxps2memcard.h"
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/ovstatetransport", cOVState_TRANSPORT_onCreateScreen);
+INCLUDE_ASM("fe/ovstatetransport", onCreateScreen__18cOVState_TRANSPORT);
 #ifdef SKIP_ASM
 /**
  * Builds the transport overlay's screen: adds the "Map" screen, plays its frame 0, then runs the overlay and
  * map-template screen setup.
  *
  * Adds the screen with cUIEngine_addScreenByHashName on mpEngine and keeps it in mpScreen, plays frame 0 when it
- * exists, calls cOVState_onCreateScreen and then cUITemplate_MAP_onCreateScreen for the template embedded at +0x9C with
- * mpScreen and this state. It is the onCreateScreen slot (+0x24) of cOVState_TRANSPORT_vtbl, the vtable of overlay 33
- * (cOVStateManager_triggerOverlay), whose template cUITemplate_MAP_init initialises.
+ * exists, calls cOVState::onCreateScreen and then cUITemplate_MAP_onCreateScreen for the template embedded at +0x9C
+ * with mpScreen and this state. It is the onCreateScreen slot (+0x24) of cOVState_TRANSPORT_vtbl, the vtable of overlay
+ * 33 (cOVStateManager_triggerOverlay), whose template cUITemplate_MAP::init initialises.
  */
 void cOVState_TRANSPORT::onCreateScreen()
 {
@@ -50,10 +50,10 @@ void cOVState_TRANSPORT::onCreateScreen()
 #endif
 
 //99.29%
-INCLUDE_ASM("fe/ovstatetransport", cOVState_TRANSPORT_onWidgetCreate__FPv);
+INCLUDE_ASM("fe/ovstatetransport", onWidgetCreate__18cOVState_TRANSPORTP8cUIThing);
 #ifdef SKIP_ASM
 /**
- * Transport overlay's widget-create hook: forwards to the embedded map template (cUITemplate_MAP_onWidgetCreate on +0x9C).
+ * Transport overlay's widget-create hook: forwards to the embedded map template (cUITemplate_MAP::onWidgetCreate on +0x9C).
  *
  * @param widget  the widget being created
  */
@@ -64,10 +64,10 @@ void cOVState_TRANSPORT::onWidgetCreate(cUIThing* widget)
 #endif
 
 //99.29%
-INCLUDE_ASM("fe/ovstatetransport", cOVState_TRANSPORT_onGainTransition__FPv);
+INCLUDE_ASM("fe/ovstatetransport", onGainTransition__18cOVState_TRANSPORTb);
 #ifdef SKIP_ASM
 /**
- * Transport overlay's gain-transition hook: forwards to the embedded map template (cUITemplate_MAP_onGainTransition on
+ * Transport overlay's gain-transition hook: forwards to the embedded map template (cUITemplate_MAP::onGainTransition on
  * +0x9C).
  *
  * @param on  the first-time flag, passed on
@@ -80,12 +80,12 @@ bool cOVState_TRANSPORT::onGainTransition(bool on)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/ovstatetransport", cOVState_TRANSPORT_onGainFocus);
+INCLUDE_ASM("fe/ovstatetransport", onGainFocus__18cOVState_TRANSPORTP8cUIState);
 #ifdef SKIP_ASM
 extern "C" void cUIState_onGainFocus(void* self);
 
 /**
- * Transport overlay's gain-focus hook: runs cUIState_onGainFocus, then cUITemplate_MAP_onGainFocus for the template at
+ * Transport overlay's gain-focus hook: runs cUIState_onGainFocus, then cUITemplate_MAP::onGainFocus for the template at
  * +0x9C.
  */
 void cOVState_TRANSPORT::onGainFocus(cUIState*)
@@ -96,11 +96,11 @@ void cOVState_TRANSPORT::onGainFocus(cUIState*)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/ovstatetransport", cOVState_TRANSPORT_onDestroyScreen);
+INCLUDE_ASM("fe/ovstatetransport", onDestroyScreen__18cOVState_TRANSPORT);
 #ifdef SKIP_ASM
 /**
- * Transport overlay's screen teardown: tears down the map template at +0x9C (cUITemplate_MAP_onDestroyScreen), then runs
- * cOVState_onDestroyScreen.
+ * Transport overlay's screen teardown: tears down the map template at +0x9C (cUITemplate_MAP::onDestroyScreen), then runs
+ * cOVState::onDestroyScreen.
  */
 void cOVState_TRANSPORT::onDestroyScreen()
 {
@@ -110,7 +110,7 @@ void cOVState_TRANSPORT::onDestroyScreen()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/ovstatetransport", cOVState_TRANSPORT_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatetransport", onWidgetEvent__18cOVState_TRANSPORTP8cUIThingUi);
 #ifdef SKIP_ASM
 // PORT: returns int (value unused here); the int return type keeps the target's register choice after the call.
 
@@ -135,10 +135,10 @@ void cOVState_TRANSPORT::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/ovstatetransport", cOVState_TRANSPORT_onWidgetMenu);
+INCLUDE_ASM("fe/ovstatetransport", onWidgetMenu__18cOVState_TRANSPORTP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
- * Transport overlay's menu-event filter: forwards to the map template's filter (cUITemplate_MAP_onWidgetMenu) and returns 0x101 when
+ * Transport overlay's menu-event filter: forwards to the map template's filter (cUITemplate_MAP::onWidgetMenu) and returns 0x101 when
  * that one returns nonzero, else 0.
  *
  * @param menu  the menu, passed on
@@ -156,10 +156,10 @@ int cOVState_TRANSPORT::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned
 
 //99.29% - identical instructions; jal addend differs only because the
 // callee sits at a different .text offset in our object than in the target
-INCLUDE_ASM("fe/ovstatetransport", cOVState_TRANSPORT_onInputBegin);
+INCLUDE_ASM("fe/ovstatetransport", onInputBegin__18cOVState_TRANSPORTP8cUIInput);
 #ifdef SKIP_ASM
 /**
- * Transport overlay's input hook: returns the map template's (cUITemplate_MAP_onInputBegin on mMap).
+ * Transport overlay's input hook: returns the map template's (cUITemplate_MAP::onInputBegin on mMap).
  *
  * @param input  the input, passed on to the template
  * @return the template's result
@@ -171,10 +171,10 @@ bool cOVState_TRANSPORT::onInputBegin(cUIInput* input)
 #endif
 
 //99.29%
-INCLUDE_ASM("fe/ovstatetransport", cOVState_TRANSPORT_onInputAlways__FPv);
+INCLUDE_ASM("fe/ovstatetransport", onInputAlways__18cOVState_TRANSPORTP8cUIInput);
 #ifdef SKIP_ASM
 /**
- * Transport overlay's every-frame input hook: forwards to cUITemplate_MAP_onInputAlways for the template at +0x9C.
+ * Transport overlay's every-frame input hook: forwards to cUITemplate_MAP::onInputAlways for the template at +0x9C.
  *
  * @param input  the frame's input
  */
@@ -185,10 +185,10 @@ void cOVState_TRANSPORT::onInputAlways(cUIInput* input)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/ovstatetransport", cOVState_TRANSPORT_onUpdate);
+INCLUDE_ASM("fe/ovstatetransport", onUpdate__18cOVState_TRANSPORT);
 #ifdef SKIP_ASM
 /**
- * Transport overlay's update: runs cOVState_onUpdate, then cUITemplate_MAP_onUpdate for the template at +0x9C.
+ * Transport overlay's update: runs cOVState::onUpdate, then cUITemplate_MAP::onUpdate for the template at +0x9C.
  */
 void cOVState_TRANSPORT::onUpdate()
 {

@@ -22,7 +22,7 @@
 // Base: cUIScreen (ui/uiscreen.h, 0xD4) : cListNode (vptr at 0x8). Both ctors build the cUIScreen part inline (links,
 // cUIScreen_vtbl, tAttrScreen_tAttrScreen at 0x14, the thread cList at 0x18, cUIThing_cUIThing + cUIGroup_vtbl at 0x40,
 // its cList at 0xB4, mpState at 0xD0) and then store cScreenKeyboard_vtbl (0x0046D1A0: 1 dtor
-// cScreenKeyboard__cScreenKeyboard, 2-3 cListNode, 4 onInput cScreenKeyboard_onInput); the dtor runs
+// cScreenKeyboard__cScreenKeyboard, 2-3 cListNode, 4 onInput cScreenKeyboard::onInput); the dtor runs
 // cUIScreen__cUIScreen.
 //
 // A real class: cScreenKeyboard : cUIScreen, its own members at their retail offsets from 0xD4. bools are ints (ee-gcc
@@ -86,25 +86,24 @@ struct cScreenKeyboard : public cUIScreen {
     cScreenKeyboard() __asm__("cScreenKeyboard_cScreenKeyboard");
 #endif /* !RETAIL_VTABLES */
 
-    // Methods bound to their retail symbols by asm labels.
-    void setInputText(const char* text) __asm__("cScreenKeyboard_setInputText");
-    void kbMoveLeft() __asm__("cScreenKeyboard_kbMoveLeft");
-    void kbMoveRight() __asm__("cScreenKeyboard_kbMoveRight");
-    void kbMoveUp() __asm__("cScreenKeyboard_kbMoveUp");
-    void kbMoveDown() __asm__("cScreenKeyboard_kbMoveDown");
-    int toggleShift() __asm__("cScreenKeyboard_toggleShift");
-    char* getPasswordText() __asm__("cScreenKeyboard_getPasswordText");
-    void getKeyObjName(int keyIndex, char* dst) __asm__("cScreenKeyboard_getKeyObjName");
-    void getCursorObjName(int keyIndex, char* dst) __asm__("cScreenKeyboard_getCursorObjName");
-    void initScreenKeyboard(cUIScreen* screen) __asm__("cScreenKeyboard_initScreenKeyboard");
-    int getCurrentKey() __asm__("cScreenKeyboard_getCurrentKey");
-    void setIncludeNumbers(bool includeNumbers) __asm__("cScreenKeyboard_setIncludeNumbers");
-    void setIncludeShift(bool includeShift) __asm__("cScreenKeyboard_setIncludeShift");
-    void setIncludeSpace(bool includeSpace) __asm__("cScreenKeyboard_setIncludeSpace");
-    void cursorRight() __asm__("cScreenKeyboard_cursorRight");
-    void cursorLeft() __asm__("cScreenKeyboard_cursorLeft");
-    void pressKey() __asm__("cScreenKeyboard_pressKey");
-    virtual bool onInput(const cUIInput* pInput) __asm__("cScreenKeyboard_onInput");   // 4 (cUIScreen's)
+    void setInputText(const char* text);
+    void kbMoveLeft();
+    void kbMoveRight();
+    void kbMoveUp();
+    void kbMoveDown();
+    int toggleShift();
+    char* getPasswordText();
+    void getKeyObjName(int keyIndex, char* dst);
+    void getCursorObjName(int keyIndex, char* dst);
+    void initScreenKeyboard(cUIScreen* screen);
+    int getCurrentKey();
+    void setIncludeNumbers(bool includeNumbers);
+    void setIncludeShift(bool includeShift);
+    void setIncludeSpace(bool includeSpace);
+    void cursorRight();
+    void cursorLeft();
+    void pressKey();
+    virtual bool onInput(const cUIInput* pInput);   // 4 (cUIScreen's)
 };
 
 CHECK_OFFSET(cScreenKeyboard, mMaxChars, 0x0D4);

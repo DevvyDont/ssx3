@@ -4,8 +4,8 @@
 
 // cConnMan / cGameConnMan: the front end's two online connection state machines, both embedded in cRealFE
 // (fe/fereal.h; the preview's getConnMan__7cRealFE / getGameConnMan__7cRealFE, retail lobbyman_getConnMan / lobbyman_getGameConnMan,
-// return this + 0xB5AB0 / + 0xB5ABC; cRealFE_cRealFE constructs both, cRealFE__cRealFE destroys both with flags 2,
-// cRealFE_update ticks both).
+// return this + 0xB5AB0 / + 0xB5ABC; cRealFE::cRealFE constructs both, cRealFE__cRealFE destroys both with flags 2,
+// cRealFE::update ticks both).
 //   cConnMan: the network (ISP / DNAS) connection: cConnMan_connect starts cCommSystem::netConnConnect with a timeout,
 //     cConnMan_update watches mNetConnState (posts online event 261 on success), cConnMan_disconnect logs out and disconnects.
 //   cGameConnMan: the peer-to-peer race connection to the opponent: cGameConnMan_connect opens the DirtySock channel,
@@ -16,7 +16,7 @@
 // next to BuddyMan's, and both classes belong to the online front end, so the header goes under online/.
 // Neither class exists in SSX On Tour (no [O] evidence); member names are from retail use, except the preview's getState.
 //
-// Sizes: cConnMan 0xC, cGameConnMan 0x18 - [R] cRealFE_cRealFE builds them at 0xB5AB0 and 0xB5ABC and zeroes the next
+// Sizes: cConnMan 0xC, cGameConnMan 0x18 - [R] cRealFE::cRealFE builds them at 0xB5AB0 and 0xB5ABC and zeroes the next
 // word at 0xB5AD4, and each class's vptr is its last word (cConnMan 0x8, cGameConnMan 0x14). No base classes: each
 // declares its own virtual destructor (1-slot vtables cConnMan_vtbl 0x004810C8, cGameConnMan_vtbl 0x004810B0), so the
 // vptr follows the data (g++ 2.95).

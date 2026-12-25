@@ -52,8 +52,8 @@ struct tLobbyAccount {
     cBXString mName;        // 0x00 [U] "NAME" (createaccount, editaccount); onauthentication copies mUserName
     cBXString mPassword;    // 0x04 [U] "PASS" (createaccount); editaccount sends it as "CHNG" (the new password)
     cBXString mConfirmPassword; // 0x08 (name ours) [U] onauthentication copies mPassword into it;
-                            //      the account form keeps the "StaticConfirmPassword" entry in it (cFEStateCreateStep1_handleKeyboardText, keyboard id 12),
-                            //      cFEStateCreateStep1_checkPassword compares it with mPassword, cFEStateCreateStep1_isFormFilled tests it is non-empty
+                            //      the account form keeps the "StaticConfirmPassword" entry in it (cFEStateCreateStep1::handleKeyboardText, keyboard id 12),
+                            //      cFEStateCreateStep1::checkPassword compares it with mPassword, cFEStateCreateStep1::isFormFilled tests it is non-empty
     cBXString mMail;        // 0x0C [U] "MAIL" (createaccount, editaccount); onauthentication stores the server's
     cBXString mParentMail;  // 0x10 [U] "PMAIL" (createaccount, sent when non-empty)
     cBXString mNameOptions[4]; // 0x14 [U] "OPTS": LobbyMan_readNameOptions splits the server's comma list of
@@ -65,8 +65,8 @@ struct tLobbyAccount {
     int mGender;            // 0x34 [U] "GEND": non-zero 'F', else 'M'; [R] LobbyMan_resetNewAccount sets 0
     int mSpam[2];           // 0x38 [U] "SPAM" "%c%c" ('Y'/'N' each); [R] LobbyMan_resetNewAccount sets 1, 1;
                             //      onauthentication stores the server's two flags (0x2E8 / 0x2EC)
-    int mLegalAccepted;     // 0x40 (name ours) [R] LobbyMan_resetNewAccount sets 0; [U] cFEStateCreateStep2_onWidgetEvent
-                            //      stores "LBLegalYesNo" == 1; cFEStateCreateStep2_checkLegalAccepted shows "kT_POPUP211AcceptLegal" when 0
+    int mLegalAccepted;     // 0x40 (name ours) [R] LobbyMan_resetNewAccount sets 0; [U] cFEStateCreateStep2::onWidgetEvent
+                            //      stores "LBLegalYesNo" == 1; cFEStateCreateStep2::checkLegalAccepted shows "kT_POPUP211AcceptLegal" when 0
     int mChangePassword;    // 0x44 [U] editaccount sends "PASS"/"CHNG" only when set
     int mChangeSpam;        // 0x48 [U] editaccount sends "SPAM" only when set
     int mChangeMail;        // 0x4C [U] editaccount sends "MAIL" only when set
@@ -93,7 +93,7 @@ CHECK_OFFSET(tLobbyAccount, mChangeSpam, 0x48);
 CHECK_OFFSET(tLobbyAccount, mChangeMail, 0x4C);
 CHECK_SIZE(tLobbyAccount, 0x50);
 
-// A player's lobby stats (0x14 bytes, copied as a whole: cFEStateChallengeReceivedPopup_onCreateScreen / the setup manager cSetupMan_update store
+// A player's lobby stats (0x14 bytes, copied as a whole: cFEStateChallengeReceivedPopup::onCreateScreen / the setup manager cSetupMan_update store
 // the opponent's into mOpponentStats with one block copy). Filled from the "onln" reply (LobbyMan_handleStatsReply).
 struct tLobbyStats {
     int mRank;              // 0x00 [U] tag "R"; the setup manager sends it to the opponent (cSetupMan_sendRank)
@@ -102,7 +102,7 @@ struct tLobbyStats {
     int mGamesPlayed;       // 0x08 (name ours) [U] "STAT" fields 2 + 3 + 4; [R] showOpponentStats: "kT_CMNGamesPlayed"
     int mDisconnects;       // 0x0C (name ours) [U] "STAT" field 6; [R] showOpponentStats: "kT_CMNDisconnects"
     int mPing;              // 0x10 (name ours) [U] LobbyMan_getUserInfo: a room user's "P" text as a number, which
-                            //      cFEStateChatRoom_updateQualityIcons draws as the connection-quality meter; LobbyMan_handleStatsReply stores -1
+                            //      cFEStateChatRoom::updateQualityIcons draws as the connection-quality meter; LobbyMan_handleStatsReply stores -1
 };
 
 CHECK_OFFSET(tLobbyStats, mRank, 0x00);
@@ -129,7 +129,7 @@ struct LobbyMan;
 // LobbyMan::mMatch. [R] sub-object (retail destroys the four strings from one base), name ours (no evidence).
 struct sMatchStrings {
     cBXString mGameName;            // 0x0 [U] onplaymsg: "NAME" of the game session
-    cBXString mChallengeMessage;    // 0x4 [U] cFEStateChallengeReceivedPopup_onCreateScreen copies the received
+    cBXString mChallengeMessage;    // 0x4 [U] cFEStateChallengeReceivedPopup::onCreateScreen copies the received
                                     //     challenge's chat message (cChallenger::mMessage) into it; cGameConnMan_update
                                     //     hands the word to the setup manager (name ours)
     cBXString mHostName;            // 0x8 [U] onplaymsg: "HOST"
@@ -211,7 +211,7 @@ struct LobbyMan {
     int mSeed;                      // 0x0B0 [U] onplaymsg: "SEED"
     int mIsHost;                    // 0x0B4 [U] onplaymsg: "SELF" == "HOST"; challenge sets 1
     tLobbyStats mStats;             // 0x0B8 [U] "onln" reply (LobbyMan_handleStatsReply); challenge sends them
-    tLobbyStats mOpponentStats;     // 0x0CC [U] block-copied in by cFEStateChallengeReceivedPopup_onCreateScreen / cSetupMan_update
+    tLobbyStats mOpponentStats;     // 0x0CC [U] block-copied in by cFEStateChallengeReceivedPopup::onCreateScreen / cSetupMan_update
     float mTimeout;                 // 0x0E0 [U] LobbyMan_sendRequest stores the request timeout (20.0), connect 30.0;
                                     //       update subtracts the frame time and gives up when it goes negative
     float mCountdown;               // 0x0E4 (name ours) [U] update subtracts the frame time (no other writer seen)

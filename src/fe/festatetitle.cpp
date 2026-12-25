@@ -31,7 +31,7 @@
 #include "fe/festateoptions.h"
 
 //100%
-INCLUDE_ASM("fe/festatetitle", cFEStateTitle_cFEStateTitle1);
+INCLUDE_ASM("fe/festatetitle", cFEStateTitle1__13cFEStateTitleP9cUIEngine);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_cUIState(void* self);
 
@@ -71,7 +71,7 @@ cFEStateTitle::cFEStateTitle(cUIEngine* engine) : cFEState(engine)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("fe/festatetitle", cFEStateTitle_onCreateScreen);
+INCLUDE_ASM("fe/festatetitle", onCreateScreen__13cFEStateTitle);
 #ifdef SKIP_ASM
 /**
  * Builds the title screen ("06title"), plays its first frame, clears its idle timer and sets the front-end
@@ -93,7 +93,7 @@ void cFEStateTitle::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatetitle", cFEStateTitle_onGainTransition);
+INCLUDE_ASM("fe/festatetitle", onGainTransition__13cFEStateTitleb);
 #ifdef SKIP_ASM
 /**
  * Holds the title's first appearance for 300 calls, then focuses its menu and shows "tReal".
@@ -121,7 +121,7 @@ bool cFEStateTitle::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatetitle", cFEStateTitle_onUpdate);
+INCLUDE_ASM("fe/festatetitle", onUpdate__13cFEStateTitle);
 #ifdef SKIP_ASM
 static inline int isActive_1948A8(cInputPad* l, int j)
 {
@@ -136,7 +136,7 @@ static inline int isActive_1948A8(cInputPad* l, int j)
  *
  * After the UI update (cUIState_onUpdate), a held button on either controller's pad (SSXApp->Inputs[i]->Pad) resets
  * the timer (mNumTicksIdle). Past 1800 frames (30 s at 60 Hz) the timer restarts and bit 0x4 of cRealFE::mMovieList
- * is set, which cRealFE_update plays as a skippable movie. The PC port's hook title_update (pc/title.cpp) lets any
+ * is set, which cRealFE::update plays as a skippable movie. The PC port's hook title_update (pc/title.cpp) lets any
  * key, gamepad button or left click continue; the PS2 has none.
  */
 void cFEStateTitle::onUpdate()
@@ -171,7 +171,7 @@ void cFEStateTitle::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatetitle", cFEStateTitle_onPopupEvent__FPv);
+INCLUDE_ASM("fe/festatetitle", onPopupEvent__13cFEStateTitleP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Ignores popup events: the title state's onPopupEvent has an empty body.
@@ -182,7 +182,7 @@ void cFEStateTitle::onPopupEvent(cUIState*, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatetitle", cFEStateTitle_onWidgetCreate);
+INCLUDE_ASM("fe/festatetitle", onWidgetCreate__13cFEStateTitleP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Gives the title's "tReal" item choice id 0 and silences its error sound (mSound[0] = 0).
@@ -200,7 +200,7 @@ void cFEStateTitle::onWidgetCreate(cUIThing* item)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatetitle", cFEStateTitle_onWidgetEvent);
+INCLUDE_ASM("fe/festatetitle", onWidgetEvent__13cFEStateTitleP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * On Cross / Start, asks the front end for the next state and pushes it.
@@ -224,7 +224,7 @@ void cFEStateTitle::onWidgetEvent(cUIThing* msg, unsigned int type)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatetitle", cFEStateTitle_onWidgetMenu);
+INCLUDE_ASM("fe/festatetitle", onWidgetMenu__13cFEStateTitleP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Picks the title menu's button feedback: only Cross plays a sound.

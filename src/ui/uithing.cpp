@@ -542,7 +542,7 @@ INCLUDE_ASM("ui/uithing", cUIThing_getAbsPosition);
  * Writes the UI thing's absolute position, its mPosition plus the mPosition of every ancestor up the mpParent chain, to
  * @p out.
  *
- * The reward galleries (cFEStateRewardGalleryBase_onGainFocus, cFEStateRewardGalleryBase_updateHighlither), the
+ * The reward galleries (cFEStateRewardGalleryBase::onGainFocus, cFEStateRewardGalleryBase::updateHighlither), the
  * uber-trick menu and the async-file screens use it to place a highlight or another widget over a nested widget.
  *
  * @param out  receives the summed position (x, y, z)
@@ -584,7 +584,7 @@ INCLUDE_ASM("ui/uithing", cUIThing_setSound);
  * Stores @p sound as the UI thing's sound number @p soundIndex (mSound[soundIndex]; the index is taken as a signed
  * char).
  *
- * cFEStateTitle_onWidgetCreate uses it to set a menu item's first sound to 0.
+ * cFEStateTitle::onWidgetCreate uses it to set a menu item's first sound to 0.
  *
  * @param soundIndex  which of the two sounds (0 or 1)
  * @param sound  the sound id to store

@@ -10,7 +10,7 @@
 // fe/all_in_one_festate (0x001E01D8, 0x001E0210).
 //
 // Size 0xA0:
-//   [R] cMemMan_alloc(0xA0, "cFEStateTrophyRoom") + cFEStateTrophyRoom_cFEStateTrophyRoom(mem, engine, userNum,
+//   [R] cMemMan_alloc(0xA0, "cFEStateTrophyRoom") + cFEStateTrophyRoom::cFEStateTrophyRoom(mem, engine, userNum,
 //       peakNum, trophyType) in cFECustom_getNextState; the ctor writes up to mCurSelection (0x9C).
 //   [O] On Tour's class is 0x98: its mTextureIDs and mTextureFileIndex have 4 entries; retail's have 5 (the ctor sets
 //       5 + 5 to -1 from 0x60 and 0x74; updateTexturesLoad loops over 5 slots; loadTextures fills [0] and [1..4]),
@@ -48,7 +48,7 @@ struct cFEStateTrophyRoom : public cFEState {
     // cFEStateTrophyRoom's notes on cUIState's fields:
     //   mpEngine: [U] onCreateScreen adds "127trophyroom"; onWidgetEvent asks the engine's cFECustom for the previous
     //       state
-    //   mCtrlBits: [R] cFECustom_getPlayerCtrlMask(.., userNum)
+    //   mCtrlBits: [R] cFECustom::getPlayerCtrlMask(.., userNum)
     //   mpScreen: [U] onCreateScreen stores the screen
     //   mUserNum: [U] the reward / challenge queries
     // cFEState (fe/festate.h, 0x48)
@@ -72,22 +72,20 @@ struct cFEStateTrophyRoom : public cFEState {
                                     //       row's misc data; updateTexturesLoad redraws it
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateTrophyRoom(cUIEngine* engine, signed char userNum, int peakNum, int trophyType)
-        __asm__("cFEStateTrophyRoom_cFEStateTrophyRoom");
-    cFEStateTrophyRoom() __asm__("cFEStateTrophyRoom_cFEStateTrophyRoom1");
-    void updateBigArt(int index) __asm__("cFEStateTrophyRoom_updateBigArt");
-    void updateStats(int index) __asm__("cFEStateTrophyRoom_updateStats");
-    void loadTextures() __asm__("cFEStateTrophyRoom_loadTextures");
-    void updateTexturesLoad() __asm__("cFEStateTrophyRoom_updateTexturesLoad");
-    void purgeTextures() __asm__("cFEStateTrophyRoom_purgeTextures");
+    cFEStateTrophyRoom(cUIEngine* engine, signed char userNum, int peakNum, int trophyType);
+    cFEStateTrophyRoom();
+    void updateBigArt(int index);
+    void updateStats(int index);
+    void loadTextures();
+    void updateTexturesLoad();
+    void purgeTextures();
     virtual ~cFEStateTrophyRoom();   // g++'s own symbol _$_18cFEStateTrophyRoom (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateTrophyRoom_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* w) __asm__("cFEStateTrophyRoom_onWidgetCreate");
-    virtual void onUpdate() __asm__("cFEStateTrophyRoom_onUpdate");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int)
-        __asm__("cFEStateTrophyRoom_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cFEStateTrophyRoom_onWidgetEvent");
-    virtual void onGainFocus(cUIState*) __asm__("cFEStateTrophyRoom_onGainFocus__FPv");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* w);
+    virtual void onUpdate();
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
+    virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
+    virtual void onGainFocus(cUIState*);
 
     static char* eventWidgetNameTable[] __asm__("cFEStateTrophyRoom_eventWidgetNameTable");
     static char* textBlockWidgetNameTable[] __asm__("cFEStateTrophyRoom_textBlockWidgetNameTable");

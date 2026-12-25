@@ -118,7 +118,7 @@ extern "C" int func_001DA5E8(const char* first1, const char* last1, const char* 
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", AccountDetailsMenu_AccountDetailsMenu);
+INCLUDE_ASM("fe/debuglobbymenus", __18AccountDetailsMenuRCP17cDebugLobbyScreenPCc);
 #ifdef SKIP_ASM
 struct cNullMenuItem;
 struct cSpaceMenuItem;
@@ -181,13 +181,13 @@ static inline void copyName_1DA7E8(char* dst, const char* src)
 
 #if RETAIL_VTABLES
 /**
- * Constructs the debug "Login" menu: the same items as AccountDetailsMenu_AccountDetailsMenu ("Create Account" title, "Login Name", "Password",
+ * Constructs the debug "Login" menu: the same items as AccountDetailsMenu::AccountDetailsMenu ("Create Account" title, "Login Name", "Password",
  * an action item, "Cancel") with the Login vtable.
  *
- * Runs cMenu_cMenu(), stores vtable AccountDetailsMenu1_vtbl (onCommand AccountDetailsMenu_onCommand1, which logs in with the typed name and
+ * Runs cMenu_cMenu(), stores vtable AccountDetailsMenu1_vtbl (onCommand AccountLoginMenu::onCommand, which logs in with the typed name and
  * password) and the owner from @p vinfo at +0x130, builds and adds the six items, and pre-fills the name and password
  * entries (+0x180, +0x1AC) with up to 15 characters of SSXApp's UserName and Password. The title is "Create Account"
- * here too (likely a copy-paste slip; AccountMenu_AccountMenu labels the sub-menu "Login").
+ * here too (likely a copy-paste slip; AccountMenu::AccountMenu labels the sub-menu "Login").
  *
  * @param vinfo  a holder whose first word (the debug front end) is stored at +0x130
  * @param actionLabel  the action item's label
@@ -231,7 +231,7 @@ AccountLoginMenu::AccountLoginMenu(cDebugLobbyScreen* const& screen, const char*
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/debuglobbymenus", AccountMenu_AccountMenu);
+INCLUDE_ASM("fe/debuglobbymenus", __11AccountMenuRCP17cDebugLobbyScreenT1);
 #ifdef SKIP_ASM
 extern char str_Login[];
 extern char str_Login_Method[];
@@ -257,7 +257,7 @@ AccountMenu::AccountMenu(cDebugLobbyScreen* const& createScreen, cDebugLobbyScre
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", CreatePersonaMenu_CreatePersonaMenu);
+INCLUDE_ASM("fe/debuglobbymenus", __17CreatePersonaMenuRCP17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 extern char str_Create_Persona[];
 extern char str_Persona_Name[];
@@ -266,7 +266,7 @@ extern char str_Create[];
 /**
  * Constructs the debug "Create Persona" menu: a title, a spacer, a "Persona Name" entry and a "Create" item.
  *
- * Keeps the screen from @p screen (onCommand, CreatePersonaMenu_onCommand, creates the persona through it), builds the
+ * Keeps the screen from @p screen (onCommand, CreatePersonaMenu::onCommand, creates the persona through it), builds the
  * "Create Persona" title, a spacer of 14, a text entry labelled "Persona Name" and a "Create" action item, and adds
  * them in that order.
  *
@@ -284,16 +284,16 @@ CreatePersonaMenu::CreatePersonaMenu(cDebugLobbyScreen* const& screen)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", DeletePersonaMenu_DeletePersonaMenu);
+INCLUDE_ASM("fe/debuglobbymenus", __17DeletePersonaMenuRCP17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 extern char str_Delete_Persona[];
 
 /**
  * Constructs the debug "Delete Persona" menu: a title, a spacer and four blank persona lines.
  *
- * Keeps the screen from @p screen (onCommand, DeletePersonaMenu_onCommand, deletes the chosen persona through it),
+ * Keeps the screen from @p screen (onCommand, DeletePersonaMenu::onCommand, deletes the chosen persona through it),
  * builds the "Delete Persona" title and a spacer of 14 (the four command items are default-constructed) and adds all
- * six. DeletePersonaMenu_setpersonas later fills in the persona lines.
+ * six. DeletePersonaMenu::setpersonas later fills in the persona lines.
  *
  * @param screen  the preview's OnDeletePersona functor (one word: the owning screen), by reference
  */
@@ -310,7 +310,7 @@ DeletePersonaMenu::DeletePersonaMenu(cDebugLobbyScreen* const& screen)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", PersonaMenu_PersonaMenu);
+INCLUDE_ASM("fe/debuglobbymenus", __11PersonaMenuRCP17cDebugLobbyScreenN21);
 #ifdef SKIP_ASM
 extern char str_Select_Persona[];
 
@@ -318,9 +318,9 @@ extern char str_Select_Persona[];
  * Constructs the debug "Select Persona" menu with four persona lines and "Create Persona" / "Delete Persona" sub-menus.
  *
  * Builds the Create Persona and Delete Persona menus with their functors, keeps the screen from @p selectScreen
- * (onCommand, PersonaMenu_onCommand, selects the chosen persona through it), then builds the "Select Persona" title, a
+ * (onCommand, PersonaMenu::onCommand, selects the chosen persona through it), then builds the "Select Persona" title, a
  * spacer of 14, four empty command items and cSubMenuItems for the two sub-menus, adding them in that order.
- * PersonaMenu_setpersonas fills in the persona lines; cDebugLobbyScreen's constructor builds it at +0x74C.
+ * PersonaMenu::setpersonas fills in the persona lines; cDebugLobbyScreen's constructor builds it at +0x74C.
  *
  * @param selectScreen  the preview's OnSelectPersona functor (one word: the owning screen), by reference
  * @param createScreen  the OnCreatePersona functor, passed to the Create Persona menu
@@ -344,16 +344,16 @@ PersonaMenu::PersonaMenu(cDebugLobbyScreen* const& selectScreen, cDebugLobbyScre
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", LobbyMenu_LobbyMenu);
+INCLUDE_ASM("fe/debuglobbymenus", __9LobbyMenuRCP17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 extern char str_Select_Room[];
 
 /**
  * Constructs the debug "Select Room" menu: a title, a spacer and twelve blank room lines.
  *
- * Keeps the screen from @p screen (onCommand, LobbyMenu_onCommand, joins the chosen room through it), builds the
+ * Keeps the screen from @p screen (onCommand, LobbyMenu::onCommand, joins the chosen room through it), builds the
  * "Select Room" title and a spacer of 14 (the twelve command items are default-constructed) and adds all fourteen.
- * LobbyMenu_updaterooms fills in the room names.
+ * LobbyMenu::updaterooms fills in the room names.
  *
  * @param screen  the preview's OnSelectRoom functor (one word: the owning screen), by reference
  */
@@ -369,7 +369,7 @@ LobbyMenu::LobbyMenu(cDebugLobbyScreen* const& screen) : mScreen(screen), mTitle
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", RoomMenu_RoomMenu);
+INCLUDE_ASM("fe/debuglobbymenus", __8RoomMenuRCP17cDebugLobbyScreenT1);
 #ifdef SKIP_ASM
 extern char str_Room_Occupants[];
 extern char str_Chat[];
@@ -378,8 +378,8 @@ extern char str_Chat[];
  * Constructs the debug "Room Occupants" menu: a title, a spacer, 24 blank occupant lines and a "Chat" item.
  *
  * Keeps the screens from @p selectUserScreen (used for an occupant) and @p chatScreen (used by "Chat"; onCommand is
- * RoomMenu_onCommand), builds the "Room Occupants" title, a spacer of 14, 24 empty command items and a "Chat" action
- * item with ID kItem_Chat, and adds them in that order. RoomMenu_updateusers fills in the occupants.
+ * RoomMenu::onCommand), builds the "Room Occupants" title, a spacer of 14, 24 empty command items and a "Chat" action
+ * item with ID kItem_Chat, and adds them in that order. RoomMenu::updateusers fills in the occupants.
  *
  * @param selectUserScreen  the preview's OnSelectUser functor (one word: the owning screen), by reference
  * @param chatScreen  the OnChat functor, by reference
@@ -399,7 +399,7 @@ RoomMenu::RoomMenu(cDebugLobbyScreen* const& selectUserScreen, cDebugLobbyScreen
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", ChatMenu_ChatMenu);
+INCLUDE_ASM("fe/debuglobbymenus", __8ChatMenuRCP17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 extern char str_Chat_Menu[];
 extern char str_Enter_Chat[];
@@ -407,7 +407,7 @@ extern char str_Enter_Chat[];
 /**
  * Constructs the debug "Chat Menu": a title, a spacer, an "Enter Chat" entry and fourteen canned chat lines.
  *
- * Keeps the screen from @p screen (onCommand, ChatMenu_onCommand, sends the chosen line as a lobby chat message
+ * Keeps the screen from @p screen (onCommand, ChatMenu::onCommand, sends the chosen line as a lobby chat message
  * through it), builds the "Chat Menu" title, a spacer of 14 and a text entry labelled "Enter Chat", then gives the
  * fourteen command items ID j and the label ChatMenu::cannedLines[j] (canned lines such as "Assassins!"). Adds the
  * title, the spacer and the fourteen lines; likely bug: the "Enter Chat" entry is built but never added to the menu.
@@ -456,7 +456,7 @@ extern const char str_Decline[];
  * initializer.
  *
  * The items are "You've been Challenged!", "by", an empty line, a spacer and the Accept and Decline items.
- * Accept and Decline later call cDebugLobbyScreen_acceptChallenge / cDebugLobbyScreen_declineChallenge with the owner stored at +0x130 / +0x134.
+ * Accept and Decline later call cDebugLobbyScreen::acceptChallenge / cDebugLobbyScreen::declineChallenge with the owner stored at +0x130 / +0x134.
  *
  * @param acceptOwner  the Accept functor (one word: the owning screen), copied to mAcceptScreen (+0x130)
  * @param declineOwner  the Decline functor (one word: the owning screen), copied to mDeclineScreen (+0x134)
@@ -495,7 +495,7 @@ extern "C" char* ChallengeResponseMenu_ChallengeResponseMenu(ChallengeResponseMe
  * Constructs the debug front end's "You've been Challenged!" menu.
  *
  * The items are "You've been Challenged!", "by", an empty line, a spacer and the Accept and Decline items.
- * Accept and Decline later call cDebugLobbyScreen_acceptChallenge / cDebugLobbyScreen_declineChallenge with
+ * Accept and Decline later call cDebugLobbyScreen::acceptChallenge / cDebugLobbyScreen::declineChallenge with
  * mAcceptScreen / mDeclineScreen.
  *
  * @param acceptScreen  the Accept functor (one word: the owning screen)
@@ -518,7 +518,7 @@ ChallengeResponseMenu::ChallengeResponseMenu(cDebugLobbyScreen* const& acceptScr
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", AbortMenu_AbortMenu);
+INCLUDE_ASM("fe/debuglobbymenus", __9AbortMenuRCP17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 extern int str_Abort[];
 
@@ -526,7 +526,7 @@ extern int str_Abort[];
  * Constructs the debug online front end's "Abort" menu: a cMenu with one command item.
  *
  * Keeps the screen from @p screen and adds a command item with ID 0 and caption "Abort"; selecting it runs
- * AbortMenu_onCommand. cDebugLobbyScreen's constructor builds it at +0x1AAC.
+ * AbortMenu::onCommand. cDebugLobbyScreen's constructor builds it at +0x1AAC.
  *
  * @param screen  the preview's OnAbortChallenge functor (one word: the owning debug lobby screen), by reference
  */
@@ -537,7 +537,7 @@ AbortMenu::AbortMenu(cDebugLobbyScreen* const& screen) : mScreen(screen), mAbort
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", DeletePersonaMenu_setpersonas);
+INCLUDE_ASM("fe/debuglobbymenus", setpersonas__17DeletePersonaMenuP8LobbyMan);
 #ifdef SKIP_ASM
 // Separate inline accessor: its own `i * 0x24` (not CSE'd with the call's address).
 static inline void setPersonaCaption(cCommandMenuItem* item, const char* name)
@@ -552,7 +552,7 @@ static inline void setPersonaCaption(cCommandMenuItem* item, const char* name)
  * from +0x168): the item's Caption becomes mPersonas[i], the item is activated (cMenuItem_activate with 1) and its ID
  * is set to i. The remaining items up to 4 are deactivated. Persona 0 is never offered for deletion.
  *
- * The object is the Delete Persona menu (built by DeletePersonaMenu_DeletePersonaMenu).
+ * The object is the Delete Persona menu (built by DeletePersonaMenu::DeletePersonaMenu).
  *
  * @param src  the lobby manager (LobbyMan): mNumPersonas at +0x6C, mPersonas at +0x70
  */
@@ -575,17 +575,17 @@ void DeletePersonaMenu::setpersonas(LobbyMan *src)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/debuglobbymenus", PersonaMenu_setpersonas);
+INCLUDE_ASM("fe/debuglobbymenus", setpersonas__11PersonaMenuP8LobbyMan);
 #ifdef SKIP_ASM
 /**
  * Fills the debug "Select Persona" menu from the lobby manager's persona list.
  *
  * For each of LobbyMan::mNumPersonas personas, the command item at +0x518 + i * 0x24 gets the persona name as its
  * caption, is activated (cMenuItem_activate) and gets ID i; the remaining items up to 4 are deactivated. It then refreshes
- * the Delete Persona submenu at +0x2E8 (DeletePersonaMenu_setpersonas), enables the "Delete Persona" item (+0x5C4) only when there are
+ * the Delete Persona submenu at +0x2E8 (DeletePersonaMenu::setpersonas), enables the "Delete Persona" item (+0x5C4) only when there are
  * at least 2 personas, and the "Create Persona" item (+0x5A8) only while there are fewer than 4.
  *
- * The object is the Select Persona menu (built by PersonaMenu_PersonaMenu).
+ * The object is the Select Persona menu (built by PersonaMenu::PersonaMenu).
  *
  * @param src  the lobby manager (LobbyMan): mNumPersonas at +0x6C, mPersonas at +0x70
  */
@@ -609,7 +609,7 @@ void PersonaMenu::setpersonas(LobbyMan* src)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", LobbyMenu_updaterooms);
+INCLUDE_ASM("fe/debuglobbymenus", updaterooms__9LobbyMenuP8LobbyMan);
 #ifdef SKIP_ASM
 extern char str_Receiving_Room_List[];
 
@@ -618,9 +618,10 @@ extern char str_Receiving_Room_List[];
  *
  * Asks LobbyMan_getnumrooms for the room count and gives command item i (12 items of 0x24 bytes from +0x168) the name from
  * LobbyMan_getRoomNameAt(src, i), activates it and sets its ID to i. With no rooms yet, the first item shows "Receiving Room
- * List" with ID -1 (which the menu's command handler LobbyMenu_onCommand ignores). The remaining items are deactivated.
+ * List" with ID -1 (which the menu's command handler LobbyMenu::onCommand ignores). The remaining items are
+ * deactivated.
  *
- * The object is the Select Room menu (built by LobbyMenu_LobbyMenu).
+ * The object is the Select Room menu (built by LobbyMenu::LobbyMenu).
  *
  * @param src  the lobby manager (LobbyMan)
  */
@@ -647,7 +648,7 @@ void LobbyMenu::updaterooms(LobbyMan* src)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", RoomMenu_updateusers);
+INCLUDE_ASM("fe/debuglobbymenus", updateusers__8RoomMenuP8LobbyMan);
 #ifdef SKIP_ASM
 extern char str_No_users_in_room[];
 
@@ -656,9 +657,9 @@ extern char str_No_users_in_room[];
  *
  * Asks LobbyMan_getNumUsers for the user count and gives command item i (24 items of 0x24 bytes from +0x16C) the name from
  * LobbyMan_getUserName(src, i, 0), activates it and sets its ID to i. An empty room shows "No users in room" with ID
- * kItem_NoUsers (which the command handler RoomMenu_onCommand ignores). The remaining items are deactivated.
+ * kItem_NoUsers (which the command handler RoomMenu::onCommand ignores). The remaining items are deactivated.
  *
- * The object is the Room Occupants menu (built by RoomMenu_RoomMenu).
+ * The object is the Room Occupants menu (built by RoomMenu::RoomMenu).
  *
  * @param src  the lobby manager (LobbyMan)
  */
@@ -708,7 +709,7 @@ void sEventList::clear()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", tFEStringPtrVector_insertAux);
+INCLUDE_ASM("fe/debuglobbymenus", insertAux__18tFEStringPtrVectorPP9cBXStringRCP9cBXString);
 #ifdef SKIP_ASM
 static inline cBXString** sPtrVecDB778_allocate(unsigned int n)
 {
@@ -792,7 +793,7 @@ void tFEStringPtrVector::insertAux(cBXString** pos, cBXString* const& x)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", tFEPrivateMessageVector_insertAux);
+INCLUDE_ASM("fe/debuglobbymenus", insertAux__23tFEPrivateMessageVectorPP15cPrivateMessageRCP15cPrivateMessage);
 #ifdef SKIP_ASM
 static inline cPrivateMessage** sPtrVecDB918_allocate(unsigned int n)
 {
@@ -841,7 +842,7 @@ static inline cPrivateMessage** sPtrVecDB918_copy_backward(cPrivateMessage** fir
 /**
  * Inserts a pointer into a vector of cPrivateMessage pointers at a position, growing the storage when it is full.
  *
- * The same EA STL vector insert helper as tFEStringPtrVector_insertAux, instantiated for the read-message popup's
+ * The same EA STL vector insert helper as tFEStringPtrVector::insertAux, instantiated for the read-message popup's
  * tFEPrivateMessageVector: with spare capacity it shifts [pos, finish) up by one (func_0041610C) and stores the value;
  * when full it allocates twice the old size (1 when empty) from "StlBlock", copies both halves around the new value,
  * frees the old block and updates start, finish and end of storage.
@@ -878,12 +879,12 @@ void tFEPrivateMessageVector::insertAux(cPrivateMessage** pos, cPrivateMessage* 
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", AbortMenu_onCommand);
+INCLUDE_ASM("fe/debuglobbymenus", onCommand__9AbortMenuP9cMenuItemi);
 #ifdef SKIP_ASM
 /**
- * Handles the debug "Abort" menu's command: hands control back to the debug front end via cDebugLobbyScreen_abortChallenge.
+ * Handles the debug "Abort" menu's command: hands control back to the debug front end via cDebugLobbyScreen::abortChallenge.
  *
- * It is the onCommand slot of the Abort menu's vtable AbortMenu_vtbl. cDebugLobbyScreen_abortChallenge pushes the Room Occupants menu, sets
+ * It is the onCommand slot of the Abort menu's vtable AbortMenu_vtbl. cDebugLobbyScreen::abortChallenge pushes the Room Occupants menu, sets
  * the debug front end's state to 0xC and calls LobbyMan_cancelChallenge on the lobby manager.
  *
  * @return 0
@@ -896,14 +897,14 @@ int AbortMenu::onCommand(cMenuItem*, int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", ChallengeResponseMenu_onCommand);
+INCLUDE_ASM("fe/debuglobbymenus", onCommand__21ChallengeResponseMenuP9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Handles the debug challenge menu's commands: Accept or Decline.
  *
  * It is the onCommand slot of the challenge menu's vtable ChallengeResponseMenu_vtbl (built by
- * ChallengeResponseMenu_ChallengeResponseMenu). Item ID kItem_Accept calls cDebugLobbyScreen_acceptChallenge with the owner at +0x130,
- * which answers the challenge through LobbyMan_lockChallenge; ID kItem_Decline calls cDebugLobbyScreen_declineChallenge with the owner at +0x134,
+ * ChallengeResponseMenu_ChallengeResponseMenu). Item ID kItem_Accept calls cDebugLobbyScreen::acceptChallenge with the owner at +0x130,
+ * which answers the challenge through LobbyMan_lockChallenge; ID kItem_Decline calls cDebugLobbyScreen::declineChallenge with the owner at +0x134,
  * which declines through LobbyMan_sendDecline.
  *
  * @param item  the chosen item; its ID is at +0x8
@@ -924,15 +925,15 @@ int ChallengeResponseMenu::onCommand(cMenuItem* item, int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", ChatMenu_onCommand);
+INCLUDE_ASM("fe/debuglobbymenus", onCommand__8ChatMenuP9cMenuItemi);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_sendChatLine(cDebugLobbyScreen* screen, const char* messageText);
+extern "C" void sendChatLine__17cDebugLobbyScreeni(cDebugLobbyScreen* screen, const char* messageText);
 
 /**
  * Handles the debug "Chat Menu" command: sends the chosen line as a lobby chat message.
  *
- * It is the onCommand slot of the chat menu's vtable ChatMenu_vtbl (built by ChatMenu_ChatMenu). It passes the item's caption
- * (+0x14, one of the canned lines in ChatMenu_cannedLines) to cDebugLobbyScreen_sendChatLine with the debug front end at +0x130, which returns to
+ * It is the onCommand slot of the chat menu's vtable ChatMenu_vtbl (built by ChatMenu::ChatMenu). It passes the item's caption
+ * (+0x14, one of the canned lines in ChatMenu_cannedLines) to cDebugLobbyScreen::sendChatLine with the debug front end at +0x130, which returns to
  * the Room Occupants menu and sends the text with LobbyMan_sendChatMessage ("mesg").
  *
  * @param item  the chosen command item
@@ -940,21 +941,21 @@ extern "C" void cDebugLobbyScreen_sendChatLine(cDebugLobbyScreen* screen, const 
  */
 int ChatMenu::onCommand(cMenuItem* item, int)
 {
-    cDebugLobbyScreen_sendChatLine(mScreen, ((cCommandMenuItem*)item)->Caption);
+    sendChatLine__17cDebugLobbyScreeni(mScreen, ((cCommandMenuItem*)item)->Caption);
     return 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", RoomMenu_onCommand);
+INCLUDE_ASM("fe/debuglobbymenus", onCommand__8RoomMenuP9cMenuItemi);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_selectOccupant_BB48(cDebugLobbyScreen* screen, int user) __asm__("cDebugLobbyScreen_selectOccupant");
+extern "C" void cDebugLobbyScreen_selectOccupant_BB48(cDebugLobbyScreen* screen, int user) __asm__("selectOccupant__17cDebugLobbyScreen");
 
 /**
  * Handles the debug "Room Occupants" menu's commands.
  *
- * It is the onCommand slot of vtable RoomMenu_vtbl (built by RoomMenu_RoomMenu). The "Chat" item (ID kItem_Chat) calls
- * cDebugLobbyScreen_openChatMenu with the owner at +0x134, which opens the chat menu; an occupant (ID 0 and up) calls cDebugLobbyScreen_selectOccupant with
+ * It is the onCommand slot of vtable RoomMenu_vtbl (built by RoomMenu::RoomMenu). The "Chat" item (ID kItem_Chat) calls
+ * cDebugLobbyScreen::openChatMenu with the owner at +0x134, which opens the chat menu; an occupant (ID 0 and up) calls cDebugLobbyScreen::selectOccupant with
  * the owner at +0x130 and the occupant's index; the placeholder line (ID kItem_NoUsers) does nothing.
  *
  * @param item  the chosen item; its ID is at +0x8
@@ -973,13 +974,13 @@ int RoomMenu::onCommand(cMenuItem* item, int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", LobbyMenu_onCommand);
+INCLUDE_ASM("fe/debuglobbymenus", onCommand__9LobbyMenuP9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Handles the debug "Select Room" menu's command: joins the chosen room.
  *
- * It is the onCommand slot of vtable LobbyMenu_vtbl (built by LobbyMenu_LobbyMenu). For an item ID of 0 or more it calls
- * cDebugLobbyScreen_joinRoom with the debug front end at +0x130 and the room index (state 11, then LobbyMan_joinRoomAt on the lobby
+ * It is the onCommand slot of vtable LobbyMenu_vtbl (built by LobbyMenu::LobbyMenu). For an item ID of 0 or more it calls
+ * cDebugLobbyScreen::joinRoom with the debug front end at +0x130 and the room index (state 11, then LobbyMan_joinRoomAt on the lobby
  * manager); the "Receiving Room List" placeholder (ID -1) is ignored.
  *
  * @param item  the chosen item; its ID is at +0x8
@@ -998,12 +999,12 @@ int LobbyMenu::onCommand(cMenuItem* item, int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", PersonaMenu_onCommand);
+INCLUDE_ASM("fe/debuglobbymenus", onCommand__11PersonaMenuP9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Handles the debug "Select Persona" menu's command: selects the chosen persona.
  *
- * It is the onCommand slot of vtable PersonaMenu_vtbl (built by PersonaMenu_PersonaMenu). It calls cDebugLobbyScreen_selectPersona with the debug front
+ * It is the onCommand slot of vtable PersonaMenu_vtbl (built by PersonaMenu::PersonaMenu). It calls cDebugLobbyScreen::selectPersona with the debug front
  * end stored at +0x4E0 and the item's ID (the persona index), which sets state 7 and calls LobbyMan_selectPersonaAt on the lobby
  * manager.
  *
@@ -1018,14 +1019,14 @@ int PersonaMenu::onCommand(cMenuItem* item, int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", CreatePersonaMenu_onCommand);
+INCLUDE_ASM("fe/debuglobbymenus", onCommand__17CreatePersonaMenuP9cMenuItemi);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_createPersona_BBE8(cDebugLobbyScreen* screen, void *name) __asm__("cDebugLobbyScreen_createPersona");
+extern "C" void cDebugLobbyScreen_createPersona_BBE8(cDebugLobbyScreen* screen, void *name) __asm__("createPersona__17cDebugLobbyScreeni");
 
 /**
  * Handles the debug "Create Persona" menu's command: creates a persona with the typed name.
  *
- * It is the onCommand slot of vtable CreatePersonaMenu_vtbl (built by CreatePersonaMenu_CreatePersonaMenu). It calls cDebugLobbyScreen_createPersona with the debug front
+ * It is the onCommand slot of vtable CreatePersonaMenu_vtbl (built by CreatePersonaMenu::CreatePersonaMenu). It calls cDebugLobbyScreen::createPersona with the debug front
  * end at +0x130 and the persona name buffer at +0x180 (the text-entry item at +0x168), which sets state 8 and calls
  * LobbyMan_createPersona on the lobby manager. It ignores which item was chosen.
  *
@@ -1039,13 +1040,13 @@ int CreatePersonaMenu::onCommand(cMenuItem*, int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", DeletePersonaMenu_onCommand);
+INCLUDE_ASM("fe/debuglobbymenus", onCommand__17DeletePersonaMenuP9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Handles the debug "Delete Persona" menu's command: deletes the chosen persona.
  *
- * It is the onCommand slot of vtable DeletePersonaMenu_vtbl (built by DeletePersonaMenu_DeletePersonaMenu). It calls cDebugLobbyScreen_deletePersona with the debug front
- * end at +0x130 and the item's ID (the persona index set by DeletePersonaMenu_setpersonas), which sets state 9 and calls LobbyMan_deletePersona
+ * It is the onCommand slot of vtable DeletePersonaMenu_vtbl (built by DeletePersonaMenu::DeletePersonaMenu). It calls cDebugLobbyScreen::deletePersona with the debug front
+ * end at +0x130 and the item's ID (the persona index set by DeletePersonaMenu::setpersonas), which sets state 9 and calls LobbyMan_deletePersona
  * on the lobby manager.
  *
  * @param item  the chosen item; its ID is at +0x8
@@ -1059,12 +1060,12 @@ int DeletePersonaMenu::onCommand(cMenuItem* item, int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", AccountDetailsMenu_onCommand);
+INCLUDE_ASM("fe/debuglobbymenus", onCommand__18AccountDetailsMenuP9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Handles the debug "Create Account" menu's command: creates an account with the typed name and password.
  *
- * It is the onCommand slot of vtable AccountDetailsMenu_vtbl (built by AccountDetailsMenu_AccountDetailsMenu). It calls cDebugLobbyScreen_createAccount with the debug front
+ * It is the onCommand slot of vtable AccountDetailsMenu_vtbl (built by AccountDetailsMenu::AccountDetailsMenu). It calls cDebugLobbyScreen::createAccount with the debug front
  * end at +0x130, the login-name buffer at +0x180 and the password buffer at +0x1AC; that fills the lobby manager's
  * mNewAccount form and sends it with LobbyMan_createAccount. It ignores which item was chosen.
  *
@@ -1080,12 +1081,12 @@ int AccountDetailsMenu::onCommand(cMenuItem*, int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", AccountDetailsMenu_onCommand1);
+INCLUDE_ASM("fe/debuglobbymenus", onCommand__16AccountLoginMenuP9cMenuItemi);
 #ifdef SKIP_ASM
 /**
  * Handles the debug "Login" menu's command: logs in with the typed name and password.
  *
- * It is the onCommand slot of vtable AccountDetailsMenu1_vtbl (built by AccountDetailsMenu_AccountDetailsMenu1). It calls cDebugLobbyScreen_login with the debug front
+ * It is the onCommand slot of vtable AccountDetailsMenu1_vtbl (built by AccountDetailsMenu_AccountDetailsMenu1). It calls cDebugLobbyScreen::login with the debug front
  * end at +0x130, the login-name buffer at +0x180 and the password buffer at +0x1AC; that copies them into the lobby
  * manager's mUserName / mPassword and calls LobbyMan_authenticate. It ignores which item was chosen.
  *

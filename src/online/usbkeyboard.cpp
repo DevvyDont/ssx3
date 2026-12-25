@@ -205,7 +205,7 @@ INCLUDE_ASM("online/usbkeyboard", cUsbKeyboard_readKey);
  * Takes the next key pair from a USB keyboard slot's ring.
  *
  * Both outputs start at -1 and a zero byte leaves its output at -1. Does nothing when the reader is disabled or @p ch
- * is not below the connect count (kbReader_getMaxKeyboards). cFEInput_update and cMenuSys_input call it.
+ * is not below the connect count (kbReader_getMaxKeyboards). cFEInput::update and cMenuSys_input call it.
  *
  * @param ch         the keyboard slot
  * @param firstOut   receives the pair's first byte, or -1

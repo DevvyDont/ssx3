@@ -76,22 +76,22 @@ extern "C" void trimAndRestoreTextScroll(cUITextScroll* list, int keep, unsigned
         int trim);
 struct cUIScreen;
 extern "C" int LobbyMan_getRoomName(void* self);
-extern "C" cFEStateChatRoom* cFEStateChatRoom_cFEStateChatRoom(cFEStateChatRoom* mem, cUIEngine* a1);
+extern "C" cFEStateChatRoom* __16cFEStateChatRoomP9cUIEngine(cFEStateChatRoom* mem, cUIEngine* a1);
 struct cBXString;
 extern "C" void showQualityMeter(void* screen, int slot, int ping);
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_cFEStateChatRoom);
+INCLUDE_ASM("fe/festatechatroom", __16cFEStateChatRoomP9cUIEngine);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 
 
 /**
  * Constructs the chat-room state.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet) with no parent, stores cFEStateChatRoom_vtbl and mHashName 0x3D,
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with no parent, stores cFEStateChatRoom_vtbl and mHashName 0x3D,
  * clears mbExiting, both mpMenu and miMenuScroll entries, mpSlider1, mpTextScrollChat and mpSlider2, sets mChatColour
  * to white and copies LobbyMan's mPersona into mszPlayerName.
  *
@@ -131,11 +131,11 @@ cFEStateChatRoom::~cFEStateChatRoom()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onCreateScreen);
+INCLUDE_ASM("fe/festatechatroom", onCreateScreen__16cFEStateChatRoom);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cFEStateChatRoom_refreshPlayerList(cFEStateChatRoom* self, int a1);
-extern "C" void cFEStateChatRoom_selectPlayerByName(cFEStateChatRoom* self, void* a1);
+extern "C" void refreshPlayerList__16cFEStateChatRoomi(cFEStateChatRoom* self, int a1);
+extern "C" void selectPlayerByName__16cFEStateChatRoomPv(cFEStateChatRoom* self, void* a1);
 extern char str_235chat_room[];
 extern char str_ChatUpArrow[];
 extern char str_ChatDownArrow[];
@@ -149,8 +149,8 @@ extern char str_slideroutline1[];
 /**
  * Creates the "235chat_room" screen, fills the player list and wires the two scroll bars.
  *
- * Returns when the screen cannot be added. Otherwise plays it, fills the player list (cFEStateChatRoom_refreshPlayerList(this, 1)), shows
- * the player's own info (cFEStateChatRoom_selectPlayerByName with LobbyMan's mPersona), and gives mpTextScrollChat bit 0 of +0x74,
+ * Returns when the screen cannot be added. Otherwise plays it, fills the player list (cFEStateChatRoom::refreshPlayerList(this, 1)), shows
+ * the player's own info (cFEStateChatRoom::selectPlayerByName with LobbyMan's mPersona), and gives mpTextScrollChat bit 0 of +0x74,
  * cUITextScroll_setInputMap(1), mChatColour (+0xA8) and mpSlider2 (+0xB8). mpSlider2 gets "ChatUpArrow", "ChatDownArrow",
  * "slideroutline2", the highlight names "hlu2" / "hld2" (+0x8C / +0xA5, copied when at most 24 characters) and mode
  * 2; mpSlider1 gets "UpArrow", "DownArrow", "slideroutline1" and mode 2.
@@ -205,7 +205,7 @@ void cFEStateChatRoom::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_publishPresence);
+INCLUDE_ASM("fe/festatechatroom", publishPresence__16cFEStateChatRoom);
 #ifdef SKIP_ASM
 static inline void* GetSession_001B22A0()
 {
@@ -234,14 +234,14 @@ void cFEStateChatRoom::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onUpdate);
+INCLUDE_ASM("fe/festatechatroom", onUpdate__16cFEStateChatRoom);
 #ifdef SKIP_ASM
-extern "C" void cFEStateChatRoom_updateQualityIcons(cFEStateChatRoom* self);
+extern "C" void updateQualityIcons__16cFEStateChatRoom(cFEStateChatRoom* self);
 
 /**
- * Updates the chat room: refreshes the players' connection-quality icons (cFEStateChatRoom_updateQualityIcons) every 10000th frame.
+ * Updates the chat room: refreshes the players' connection-quality icons (cFEStateChatRoom::updateQualityIcons) every 10000th frame.
  *
- * The frame counter is cAppMan_TheAppMan's word at +0x18; then the cFEStateNet update (cFEStateNet_onUpdate) runs.
+ * The frame counter is cAppMan_TheAppMan's word at +0x18; then the cFEStateNet update (cFEStateNet::onUpdate) runs.
  */
 void cFEStateChatRoom::onUpdate()
 {
@@ -253,21 +253,21 @@ void cFEStateChatRoom::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_refreshPlayerList);
+INCLUDE_ASM("fe/festatechatroom", refreshPlayerList__16cFEStateChatRoomi);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cFEStateChatRoom_highlightRow(cFEStateChatRoom* self, int idx, int on);
+extern "C" void highlightRow__16cFEStateChatRoomii(cFEStateChatRoom* self, int idx, int on);
 
 /**
  * Refreshes the chat room's player list: 6 visible rows from the room's player list, plus the room name.
  *
- * Only with a screen. Takes the player count (LobbyMan_getNumUsers), resets the stats panel (cFEStateChatRoom_highlightRow(.., -1, 0)),
+ * Only with a screen. Takes the player count (LobbyMan_getNumUsers), resets the stats panel (cFEStateChatRoom::highlightRow(.., -1, 0)),
  * re-sizes "PlayerListMenu" (cUIMenu_setScrollableMenu) when the count changed and clears miMenuScroll[0] below 7
  * players. Each row "PlayerListItem%02d" gets its colour reset, the player's name (LobbyMan_getUserName) or " ", and the
  * player index in miMiscData. A row whose player has the user-list flag (bit 21) set also writes the room's display
  * name (buildRoomDisplayName) to mpTextRoomName. When not in a room (LobbyMan_getRoomName is 0) it also pushes a cFEStateLobbyMenu,
  * and buildRoomDisplayName, given a null name, leaves the buffer unset, which is still shown (likely bug). With @p reselect
- * re-selects mszPlayerName (cFEStateChatRoom_selectPlayerByName); then updates the quality icons (cFEStateChatRoom_updateQualityIcons). Each row constructs a new
+ * re-selects mszPlayerName (cFEStateChatRoom::selectPlayerByName); then updates the quality icons (cFEStateChatRoom::updateQualityIcons). Each row constructs a new
  * cBXString over the last one, and only the final one is destroyed (likely leak).
  *
  * @param reselect  non-zero to re-select the previously selected player
@@ -373,7 +373,7 @@ extern "C" void buildRoomDisplayName(const char* src, void* out)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_showSelectedPlayer);
+INCLUDE_ASM("fe/festatechatroom", showSelectedPlayer__16cFEStateChatRoomi);
 #ifdef SKIP_ASM
 struct cUIText;
 // PORT: sprintf2 is a varargs formatter (buf, fmt, ...); the unit declares a 4-arg view later
@@ -486,7 +486,7 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_addChatLine);
+INCLUDE_ASM("fe/festatechatroom", addChatLine__16cFEStateChatRoomPQ26online9ChatEvent);
 #ifdef SKIP_ASM
 struct cBXString;
 
@@ -524,7 +524,7 @@ void cFEStateChatRoom::addChatLine(online_ChatEvent* info)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_fillHelpPopup);
+INCLUDE_ASM("fe/festatechatroom", fillHelpPopup__16cFEStateChatRoomP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the chat room's help popup (cFEStateChatRoom's vtable entry 25).
@@ -549,7 +549,7 @@ void cFEStateChatRoom::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onWidgetCreate);
+INCLUDE_ASM("fe/festatechatroom", onWidgetCreate__16cFEStateChatRoomP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -622,20 +622,20 @@ void cFEStateChatRoom::onWidgetCreate(cUIThing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onWidgetEvent);
+INCLUDE_ASM("fe/festatechatroom", onWidgetEvent__16cFEStateChatRoomP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cFEStateChatRoom_handleKeyboardText(cFEStateChatRoom* self);
+extern "C" void handleKeyboardText__16cFEStateChatRoom(cFEStateChatRoom* self);
 
 /**
  * Handles the chat-room widgets: picking a player, scrolling the list, leaving the room and sending chat.
  *
  * kONNEXT on a player row (id = the row's player) does nothing for LobbyMan_getUserFlag's players; otherwise makes that
- * player's name the selected user (cFEStateNet_setTargetUser) and opens their options (cFEStateNet_openUserPopup(.., 1)). kONGAINFOCUS /
- * kONLOSEFOCUS on a "PlayerListItem%02d" row scroll the list (cFEStateChatRoom_highlightRow with 1 / 0). kONPREV sets mbExiting, shows
+ * player's name the selected user (cFEStateNet::setTargetUser) and opens their options (cFEStateNet::openUserPopup(.., 1)). kONGAINFOCUS /
+ * kONLOSEFOCUS on a "PlayerListItem%02d" row scroll the list (cFEStateChatRoom::highlightRow with 1 / 0). kONPREV sets mbExiting, shows
  * "kT_POPUP231ExitingRoom" (no buttons, id 0x802) and leaves the room (LobbyMan_joinRoomAt(-1, 0)). kONMISC calls
- * cFEStateNet_openMessenger unless mAttrState bits 1-2 are set; kONKEYBOARDEND (keyboard done) sends the typed chat
- * (cFEStateChatRoom_handleKeyboardText); the rest go to the cFEStateNet handler. The parameter names are off: @p msg is the widget and @p ev
+ * cFEStateNet::openMessenger unless mAttrState bits 1-2 are set; kONKEYBOARDEND (keyboard done) sends the typed chat
+ * (cFEStateChatRoom::handleKeyboardText); the rest go to the cFEStateNet handler. The parameter names are off: @p msg is the widget and @p ev
  * the event.
  *
  * @param msg  the widget (On Tour pWidget)
@@ -704,7 +704,7 @@ void cFEStateChatRoom::onWidgetEvent(cUIThing* msg, unsigned int ev)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_handleKeyboardText);
+INCLUDE_ASM("fe/festatechatroom", handleKeyboardText__16cFEStateChatRoom);
 #ifdef SKIP_ASM
 static inline void* GetSession_001B33D8()
 {
@@ -723,7 +723,7 @@ static inline void* GetSession_001B33D8()
 /**
  * Sends what was typed in the chat room's keyboard: a chat line (keyboard id 4) or a private message (id 2).
  *
- * 4: LobbyMan_sendChatMessage(LobbyMan, the keyboard's mszEditString). 2: BuddyMan_sendMessage(BuddyMan, the name from cFEStateNet_getTargetUser
+ * 4: LobbyMan_sendChatMessage(LobbyMan, the keyboard's mszEditString). 2: BuddyMan_sendMessage(BuddyMan, the name from cFEStateNet::getTargetUser
  * (mszTargetUser), the text), BuddyMan created or reconnected on demand.
  */
 void cFEStateChatRoom::handleKeyboardText()
@@ -741,12 +741,12 @@ void cFEStateChatRoom::handleKeyboardText()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onGainTransition);
+INCLUDE_ASM("fe/festatechatroom", onGainTransition__16cFEStateChatRoomb);
 #ifdef SKIP_ASM
 /**
  * Prepares the chat room the first time it opens: hides both scroll bars, focuses both menus, shows own info.
  *
- * The info is cFEStateChatRoom_selectPlayerByName with LobbyMan's mPersona.
+ * The info is cFEStateChatRoom::selectPlayerByName with LobbyMan's mPersona.
  *
  * @param bFirstTime  nonzero the first time the state opens (On Tour bFirstTime)
  * @return 0
@@ -769,10 +769,10 @@ bool cFEStateChatRoom::onGainTransition(bool bFirstTime)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onGainFocus);
+INCLUDE_ASM("fe/festatechatroom", onGainFocus__16cFEStateChatRoomP8cUIState);
 #ifdef SKIP_ASM
 /**
- * Refreshes the connection-quality icons (cFEStateChatRoom_updateQualityIcons), then runs the cFEStateNet onGainFocus (cFEStateNet_onGainFocus).
+ * Refreshes the connection-quality icons (cFEStateChatRoom::updateQualityIcons), then runs the cFEStateNet onGainFocus (cFEStateNet::onGainFocus).
  *
  * @param pPrevState  the state that had focus before (On Tour pPrevState)
  */
@@ -784,12 +784,12 @@ void cFEStateChatRoom::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onWidgetMenu);
+INCLUDE_ASM("fe/festatechatroom", onWidgetMenu__16cFEStateChatRoomP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Tracks the chat room's menu scrolling: kSCROLLUPDATE stores the new first row of the player list or the chat menu.
  *
- * For mpMenu[0] the value goes to miMenuScroll[0] and the player list is refilled (cFEStateChatRoom_refreshPlayerList(this, 0)); for
+ * For mpMenu[0] the value goes to miMenuScroll[0] and the player list is refilled (cFEStateChatRoom::refreshPlayerList(this, 0)); for
  * mpMenu[1] it goes to miMenuScroll[1].
  *
  * @param sender  the menu (On Tour pMenu)
@@ -814,19 +814,19 @@ int cFEStateChatRoom::onWidgetMenu(cUIMenu* sender, unsigned int event, unsigned
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onUserActionsPopupEvent);
+INCLUDE_ASM("fe/festatechatroom", onUserActionsPopupEvent__16cFEStateChatRoomP8cUIStatei);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
  * Handles the chat room's 5-option user-actions popup (id 2059): challenge, message, messenger, block, report.
  *
- * The player is mszTargetUser (cFEStateNet_getTargetUser). kONSCREENPOPUPOPTION0 challenges him (cFEStateNet_challengePlayer); OPTION1 closes
- * the popup and reads or sends messages (cFEStateNet_openPlayerMessages); OPTION2 adds/removes him in the messenger (cFEStateNet_toggleBuddy)
- * and OPTION3 blocks/unblocks (cFEStateNet_toggleBlockPlayer), both showing "MaxBuddiesExceeded" (cFEStateNet_showMaxBuddiesPopup) on
+ * The player is mszTargetUser (cFEStateNet::getTargetUser). kONSCREENPOPUPOPTION0 challenges him (cFEStateNet::challengePlayer); OPTION1 closes
+ * the popup and reads or sends messages (cFEStateNet::openPlayerMessages); OPTION2 adds/removes him in the messenger (cFEStateNet::toggleBuddy)
+ * and OPTION3 blocks/unblocks (cFEStateNet::toggleBlockPlayer), both showing "MaxBuddiesExceeded" (cFEStateNet::showMaxBuddiesPopup) on
  * kBuddyRosterFull, else closing the popup; OPTION4 clears mUserPopupOpen, reports him for abuse (LobbyMan_reportAbuse) and
  * shows the button-less "kT_POPUP235SubmittingAbuse" popup (id 2053, no back), then also reaches
- * cFEStateNet_onPopupEvent. The existing comment calls this a memory-card result
+ * cFEStateNet::onPopupEvent. The existing comment calls this a memory-card result
  * handler.
  *
  * @param popup  the popup state
@@ -880,14 +880,14 @@ void cFEStateChatRoom::onUserActionsPopupEvent(cUIState* popup, int kind)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onChallengeSetupPopupEvent);
+INCLUDE_ASM("fe/festatechatroom", onChallengeSetupPopupEvent__16cFEStateChatRoomP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles events from the challenge setup popup (id 2048) in the chat room: kONSCREENPOPUPOPTION0 opens rider select.
  *
  * On kONSCREENPOPUPOPTION0 marks the popups on the engine's state stack for removal (cUIStateStack_popToFloor, stopping
  * at a state with bit 15 of mAttrState set) and pushes a new cFEStateOnlineCharacterSelect; other events go to
- * cFEStateNet_onPopupEvent. cFEStateChatRoom_onChallengeReceivedPopupEvent has the same body.
+ * cFEStateNet::onPopupEvent. cFEStateChatRoom::onChallengeReceivedPopupEvent has the same body.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -904,14 +904,14 @@ void cFEStateChatRoom::onChallengeSetupPopupEvent(cUIState* popup, int event)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onChallengeReceivedPopupEvent);
+INCLUDE_ASM("fe/festatechatroom", onChallengeReceivedPopupEvent__16cFEStateChatRoomP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles events from the received-challenge popup (id 2049) in the chat room: kONSCREENPOPUPOPTION0 opens rider
  * select.
  *
- * Same body as cFEStateChatRoom_onChallengeSetupPopupEvent: on kONSCREENPOPUPOPTION0 cUIStateStack_popToFloor on the engine's state stack and a new
- * cFEStateOnlineCharacterSelect; other events go to cFEStateNet_onPopupEvent.
+ * Same body as cFEStateChatRoom::onChallengeSetupPopupEvent: on kONSCREENPOPUPOPTION0 cUIStateStack_popToFloor on the engine's state stack and a new
+ * cFEStateOnlineCharacterSelect; other events go to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -928,12 +928,12 @@ void cFEStateChatRoom::onChallengeReceivedPopupEvent(cUIState* popup, int event)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onPopupEvent);
+INCLUDE_ASM("fe/festatechatroom", onPopupEvent__16cFEStateChatRoomP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Hands a popup's event in the chat room to the handler for that popup's id.
  *
- * 0x80B cFEStateChatRoom_onUserActionsPopupEvent, 0x800 cFEStateChatRoom_onChallengeSetupPopupEvent, 0x801 cFEStateChatRoom_onChallengeReceivedPopupEvent, any other the cFEStateNet handler (cFEStateNet_onPopupEvent).
+ * 0x80B cFEStateChatRoom::onUserActionsPopupEvent, 0x800 cFEStateChatRoom::onChallengeSetupPopupEvent, 0x801 cFEStateChatRoom::onChallengeReceivedPopupEvent, any other the cFEStateNet handler (cFEStateNet::onPopupEvent).
  *
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
  * @param Event  the popup event (On Tour Event)
@@ -958,12 +958,12 @@ void cFEStateChatRoom::onPopupEvent(cUIState* pPopup, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onInputBegin);
+INCLUDE_ASM("fe/festatechatroom", onInputBegin__16cFEStateChatRoomP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Opens the chat keyboard when L1 is pressed in the chat room.
  *
- * When the input's slot 27 (isLShift1) is set, opens the keyboard (cFEStateNet_openKeyboardWithLabelID) titled "kT_POPUP235Chat", empty, at
+ * When the input's slot 27 (isLShift1) is set, opens the keyboard (cFEStateNet::openKeyboardWithLabelID) titled "kT_POPUP235Chat", empty, at
  * most 63 characters, as a regular keyboard (meType 0) with key 0x4B included and mbReferEventsToParent set.
  *
  * @param obj  the input (On Tour cUIInput* pInput)
@@ -984,7 +984,7 @@ bool cFEStateChatRoom::onInputBegin(cUIInput* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_selectPlayerByName);
+INCLUDE_ASM("fe/festatechatroom", selectPlayerByName__16cFEStateChatRoomPv);
 #ifdef SKIP_ASM
 /**
  * Selects the named player in the chat room's "PlayerListMenu".
@@ -1014,7 +1014,7 @@ void cFEStateChatRoom::selectPlayerByName(void* name)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onNetEvent);
+INCLUDE_ASM("fe/festatechatroom", onNetEvent__16cFEStateChatRoomiPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1022,15 +1022,15 @@ INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_onNetEvent);
  * Handles online events in the chat room (cFEStateChatRoom's vtable entry 31).
  *
  * 224 (player list changed) and kNetEvent_RankListUpdate rebuild the player list and re-select mszPlayerName
- * (cFEStateChatRoom_refreshPlayerList(.., 1); 224 selects a saved copy again with cFEStateChatRoom_selectPlayerByName). kNetEvent_RoomSelected pushes a
+ * (cFEStateChatRoom::refreshPlayerList(.., 1); 224 selects a saved copy again with cFEStateChatRoom::selectPlayerByName). kNetEvent_RoomSelected pushes a
  * cFEStateLobbyMenu when not in a room (LobbyMan_getRoomName), else rebuilds the list. 232 shows "kT_POPUP235Abuse" (OK, id
- * 2052). kNetEvent_Chat adds a chat line (cFEStateChatRoom_addChatLine) unless mbExiting. 234-240, kNetEvent_BuddyRosterUpdate,
- * kNetEvent_BuddyAdd and kNetEvent_BuddyDelete refresh the user-actions popup (cFEStateNet_refreshUserPopup(.., mszTargetUser, 1));
- * anything else does that and goes to cFEStateNet_onNetEvent.
+ * 2052). kNetEvent_Chat adds a chat line (cFEStateChatRoom::addChatLine) unless mbExiting. 234-240, kNetEvent_BuddyRosterUpdate,
+ * kNetEvent_BuddyAdd and kNetEvent_BuddyDelete refresh the user-actions popup (cFEStateNet::refreshUserPopup(.., mszTargetUser, 1));
+ * anything else does that and goes to cFEStateNet::onNetEvent.
  *
  * @param msgId  event type
  * @param data  the event
- * @return 0, or cFEStateNet_onNetEvent's result
+ * @return 0, or cFEStateNet::onNetEvent's result
  */
 int cFEStateChatRoom::onNetEvent(int msgId, void* data)
 {
@@ -1081,7 +1081,7 @@ int cFEStateChatRoom::onNetEvent(int msgId, void* data)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_updateQualityIcons);
+INCLUDE_ASM("fe/festatechatroom", updateQualityIcons__16cFEStateChatRoom);
 #ifdef SKIP_ASM
 // tLobbyStats (online/lobbyman.h) with room to spare: its member names.
 /**
@@ -1119,7 +1119,7 @@ void cFEStateChatRoom::updateQualityIcons()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_highlightRow);
+INCLUDE_ASM("fe/festatechatroom", highlightRow__16cFEStateChatRoomii);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1134,7 +1134,7 @@ static inline cUIText* Get1B3D20(cUIState* self, char* name)
  * Only with a screen. First updates the list's scroll bar (cUIScrollBar_setValues on mpSlider1 with miMenuScroll[0], 6
  * rows and the player count). Returns when row "PlayerListItem%02d" is missing for an index 0-5. Otherwise colours the
  * 6 rows black (vtable entry 11, setColour) and, when "hl" exists, hides it (@p on 0) or moves it to row
- * "whitebar%02d"'s absolute position plus (2, 3) (cUIThing_getAbsPosition), shows it, shows the row's player (cFEStateChatRoom_showSelectedPlayer with
+ * "whitebar%02d"'s absolute position plus (2, 3) (cUIThing_getAbsPosition), shows it, shows the row's player (cFEStateChatRoom::showSelectedPlayer with
  * the row's miMiscData) and colours the row white.
  *
  * @param idx  the visible row (0-5; -1 for none)

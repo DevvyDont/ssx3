@@ -23,8 +23,8 @@ struct cFEPopupVideoCalibration : public cUIState {
     char mImage;                    // 0x048 [O]
     char unk_049[0x3];              // 0x049 padding
 
-    // Its state id (mHashName). [R] cFEStateOptionsGame_onWidgetEvent stores 27 after constructing it;
-    // [U] cFEStateOptionsGame_onPopupEvent recognises the popup by it.
+    // Its state id (mHashName). [R] cFEStateOptionsGame::onWidgetEvent stores 27 after constructing it;
+    // [U] cFEStateOptionsGame::onPopupEvent recognises the popup by it.
     enum { kStateID = 27 };
 
     // Methods bound to their retail symbols by asm labels.
@@ -36,11 +36,11 @@ struct cFEPopupVideoCalibration : public cUIState {
     }
 #endif
     virtual ~cFEPopupVideoCalibration();   // g++'s own symbol _$_24cFEPopupVideoCalibration (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEPopupVideoCalibration_onCreateScreen");
-    virtual bool onInputBegin(cUIInput* in) __asm__("cFEPopupVideoCalibration_onInputBegin");
+    virtual void onCreateScreen();
+    virtual bool onInputBegin(cUIInput* in);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEPopupVideoCalibration_onGainTransition");
-    virtual bool onLoseTransition() __asm__("cFEPopupVideoCalibration_onLoseTransition");
+    virtual bool onGainTransition(bool bFirstTime);
+    virtual bool onLoseTransition();
 
     static char* widgetNames __asm__("cFEPopupVideoCalibration_widgetNames");
 };

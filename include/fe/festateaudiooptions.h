@@ -14,14 +14,14 @@
 // (0x001E0510 ... 0x001E0570).
 //
 // Size 0x80:
-//   [R] cMemMan_alloc(0x80, "cFEStateAudioOptions") + cFEStateAudioOptions_cFEStateAudioOptions(mem, engine, userNum,
+//   [R] cMemMan_alloc(0x80, "cFEStateAudioOptions") + cFEStateAudioOptions::cFEStateAudioOptions(mem, engine, userNum,
 //       inStore) in fe/fereal (three sites), fe/messagecenter and fe/ovstatepause; the ctor writes up to 0x7C.
 //   [O] On Tour's class is 0x80 too, with the same members at the same offsets (its two bools are followed by a word,
 //       so 4-byte bools move nothing).
 // Base: cFEState (On Tour 0x48, no data; vtable cFEState_vtbl) : cUIState (ui/uistate.h, 0x48) : cListNode (vptr at
 // 0x8). The ctor runs cUIState_cUIState(this, pEngine) and stores mHashName 0x10 and cFEStateAudioOptions_vtbl
 // (0x00469448, 24 slots: 1 dtor, 4 onCreateScreen, 5 onDestroyScreen, 6 onGainFocus, 7 onGainTransition, 11
-// cFEState_onLoseFocus, 18 onWidgetCreate, 19 onWidgetEvent, 20 onWidgetMenu; the rest cUIState_* / cListNode_*); the
+// cFEState::onLoseFocus, 18 onWidgetCreate, 19 onWidgetEvent, 20 onWidgetMenu; the rest cUIState_* / cListNode_*); the
 // destructor stores cFEState_vtbl and runs cUIState__cUIState.
 //
 // Derives from cFEState (fe/festate.h); its own members at their retail offsets. bools are ints (ee-gcc 2.95's bool is
@@ -51,7 +51,7 @@ struct cFEStateAudioOptions : public cFEState {
     //   [R] cFEStateAudioOptions_vtbl (both ctors), cFEState_vtbl (dtor)
     // cFEStateAudioOptions's notes on cUIState's fields:
     //   mpEngine: [U] onCreateScreen / onDestroyScreen / onWidgetEvent
-    //   mCtrlBits: [R] cFECustom_getPlayerCtrlMask(.., userNum)
+    //   mCtrlBits: [R] cFECustom::getPlayerCtrlMask(.., userNum)
     //   mpScreen: [U] onCreateScreen stores the screen; onWidgetEvent looks objects up on it
     //   mUserNum: [U] the BE calls take it (lb)
     // cFEState (fe/festate.h, 0x48)
@@ -80,20 +80,17 @@ struct cFEStateAudioOptions : public cFEState {
     // whose help text is kT_HELPAUDIOEditReq.
     enum { kRowEditRequests = 4 };
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateAudioOptions(cUIEngine* engine, signed char idx, int inStore)
-        __asm__("cFEStateAudioOptions_cFEStateAudioOptions");
-    cFEStateAudioOptions() __asm__("cFEStateAudioOptions_cFEStateAudioOptions1");
-    int isInStore() __asm__("cFEStateAudioOptions_isInStore");
+    cFEStateAudioOptions(cUIEngine* engine, signed char idx, int inStore);
+    cFEStateAudioOptions();
+    int isInStore();
     virtual ~cFEStateAudioOptions();   // g++'s own symbol _$_20cFEStateAudioOptions (the retail label renamed)
-    virtual void onWidgetCreate(cUIThing* w) __asm__("cFEStateAudioOptions_onWidgetCreate");
-    virtual void onWidgetEvent(cUIThing* w, unsigned int event) __asm__("cFEStateAudioOptions_onWidgetEvent");
-    virtual void onCreateScreen() __asm__("cFEStateAudioOptions_onCreateScreen");
-    virtual void onDestroyScreen() __asm__("cFEStateAudioOptions_onDestroyScreen");
-    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEStateAudioOptions_onGainTransition");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
-        __asm__("cFEStateAudioOptions_onWidgetMenu");
-    virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateAudioOptions_onGainFocus");
+    virtual void onWidgetCreate(cUIThing* w);
+    virtual void onWidgetEvent(cUIThing* w, unsigned int event);
+    virtual void onCreateScreen();
+    virtual void onDestroyScreen();
+    virtual bool onGainTransition(bool bFirstTime);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index);
+    virtual void onGainFocus(cUIState* pPrevState);
 };
 
 CHECK_OFFSET(cFEStateAudioOptions, mpHelpText, 0x048);

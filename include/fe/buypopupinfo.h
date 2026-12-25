@@ -8,15 +8,15 @@
 // Size 0x24: SSX On Tour's DWARF (class cBuyPopupInfo, size 0x24: mCost, mMoney, mCreditsLeft and three
 // tPopupElements, no virtuals), and cUIStateBuyPopup's next member (mAccept) sits at 0x6C = 0x48 + 0x24. EA's source:
 // all_in_one_fe.cpp in On Tour; retail keeps the methods in fe/fepopup (0x1CA8A0-0x1CAB10).
-// Methods: cBuyPopupInfo_clear clear() (On Tour's first method; the constructor is inlined into cUIStateBuyPopup's),
+// Methods: cBuyPopupInfo::clear clear() (On Tour's first method; the constructor is inlined into cUIStateBuyPopup's),
 // cBuyPopupInfo_initBuySongByCredit (songName, creditsLeft), cBuyPopupInfo_initBuySong (songName, cost, money),
-// cBuyPopupInfo_initBuyReward initBuyReward (rewardType, rewardName, cost, money), cBuyPopupInfo_initBuyBolt (boltName, cost,
+// cBuyPopupInfo_initBuyReward initBuyReward (rewardType, rewardName, cost, money), cBuyPopupInfo::initBuyBolt (boltName, cost,
 // money). The setters (setCost, setCash, setItemName ...) are inlined at every call site.
 //
 // A FLAT layout. Member names, order and types are EA's (On Tour), every offset checked against retail. Evidence tags:
 //   [O] On Tour's DWARF;
-//   [R] retail clear (cBuyPopupInfo_clear): MEM_fill(0xC/0x14/0x1C, 0, 8), 0 to 0x0/0x4/0x8;
-//   [U] how retail code uses the field (the init* methods, cUIStateBuyPopup_onWidgetCreate).
+//   [R] retail clear (cBuyPopupInfo::clear): MEM_fill(0xC/0x14/0x1C, 0, 8), 0 to 0x0/0x4/0x8;
+//   [U] how retail code uses the field (the init* methods, cUIStateBuyPopup::onWidgetCreate).
 
 #include "layout.h"
 #include "fe/popupinfo.h"
@@ -38,10 +38,10 @@ struct cBuyPopupInfo {
                                     //      "kT_OVRCMNBuySongCredit" / "kT_OVRCMNBuyItem"; widget "question"
 
     // Methods bound to their retail symbols by asm labels.
-    void clear() __asm__("cBuyPopupInfo_clear");
+    void clear();
     void initBuySongByCredit(int song, int credit) __asm__("cBuyPopupInfo_initBuySongByCredit");
     void initBuySong(int songName, int cost, int money) __asm__("cBuyPopupInfo_initBuySong");
-    void initBuyBolt(int boltName, int cost, int money) __asm__("cBuyPopupInfo_initBuyBolt");
+    void initBuyBolt(int boltName, int cost, int money);
 };
 
 CHECK_OFFSET(cBuyPopupInfo, mCost, 0x00);

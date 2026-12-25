@@ -21,9 +21,9 @@ extern "C" void* strcpy1(void* dst, void* src);
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopupconfirm", cFEPopupConfirm_cFEPopupConfirm);
+INCLUDE_ASM("fe/fepopupconfirm", __15cFEPopupConfirmP9cUIEngineP8cUIStatePviiiii);
 #ifdef SKIP_ASM
-extern "C" void cFEPopupConfirm_initPopup(cFEPopupConfirm* self, void* a1, int a2, int a3, int a4, int a5, int a6);
+extern "C" void initPopup__15cFEPopupConfirmPUsiiiii(cFEPopupConfirm* self, void* a1, int a2, int a3, int a4, int a5, int a6);
 
 /**
  * Constructs a confirmation popup: builds the cScreenPopup base, picks its background, then runs initPopup().
@@ -56,7 +56,7 @@ cFEPopupConfirm::cFEPopupConfirm(cUIEngine* engine, cUIState* owner, void* ustrD
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopupconfirm", cFEPopupConfirm_initPopup);
+INCLUDE_ASM("fe/fepopupconfirm", initPopup__15cFEPopupConfirmPUsiiiii);
 #ifdef SKIP_ASM
 /**
  * Sets up a confirmation popup's info: Yes/No options, message, button count and layer, then redraws it.
@@ -119,9 +119,9 @@ void cFEPopupConfirm::initPopup(unsigned short* ustrDisplay, int bYesOnly, int b
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopupconfirm", cFEPopupConfirm_setButtonText);
+INCLUDE_ASM("fe/fepopupconfirm", setButtonText__15cFEPopupConfirmPUsUi);
 #ifdef SKIP_ASM
-void cPopupInfo_setPopupOptionNames1(void* slots, int idx, int data) __asm__("cPopupInfo_setPopupOptionNames1__FPvii");
+void cPopupInfo_setPopupOptionNames1(void* slots, int idx, int data) __asm__("setPopupOptionNames1__10cPopupInfoiPCUs");
 
 /**
  * Sets the label of one of a confirmation popup's buttons, then redraws the popup if it has a screen.
@@ -160,13 +160,13 @@ void cFEPopupConfirm::setButtonText(unsigned short*src, unsigned int mode)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopupconfirm", cFEPopupConfirm_setMessage);
+INCLUDE_ASM("fe/fepopupconfirm", setMessage__15cFEPopupConfirmPUs);
 #ifdef SKIP_ASM
 /**
  * Sets the confirm popup's message text, redrawing the popup when it is already up.
  *
  * Copies the 16-bit string into the popup's own buffer (+0x360, On Tour mDisplayText), points the popup info's
- * text (+0xC4) at it and sets +0xC0 to 1; when +0x40 is set, calls cScreenPopup_redrawPopup(). A null or empty
+ * text (+0xC4) at it and sets +0xC0 to 1; when +0x40 is set, calls cScreenPopup::redrawPopup(). A null or empty
  * string changes nothing.
  *
  * @param src  the new 16-bit message
@@ -186,15 +186,15 @@ void cFEPopupConfirm::setMessage(unsigned short*src)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopupconfirm", cFEPopupConfirm_setDefaultButton);
+INCLUDE_ASM("fe/fepopupconfirm", setDefaultButton__15cFEPopupConfirmUi);
 #ifdef SKIP_ASM
-extern "C" void cScreenPopup_redrawPopup(void*, int);
+extern "C" void redrawPopup__12cScreenPopup(void*, int);
 
 /**
  * Sets a confirmation popup's default button, then redraws the popup if it has a screen.
  *
  * Stores @p uiButton in the popup info's miDefaultOption (+0x168). The redraw is declared with a second
- * argument that cScreenPopup_redrawPopup does not take.
+ * argument that cScreenPopup::redrawPopup does not take.
  *
  * @param uiButton  index of the default button
  */
@@ -202,7 +202,7 @@ void cFEPopupConfirm::setDefaultButton(unsigned int uiButton)
 {
     info.miDefaultOption = uiButton;
     if ((int)mpScreen != 0) {
-        cScreenPopup_redrawPopup(this, uiButton);
+        redrawPopup__12cScreenPopup(this, uiButton);
     }
 }
 #endif

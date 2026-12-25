@@ -25,7 +25,7 @@ INCLUDE_ASM("ui/uifontinterface", cUIFontInterface_getFontByHashName);
  * Returns the font of the font-interface entry with hash name @p hashname, or 0.
  *
  * Searches the up to 4 entries (0xC bytes from +0x4; count at +0x34) for hash @p hashname and returns its font
- * (+0x8). The HUD (cOVStateHUD1P_onCreateScreen) and trophy screens fetch the "fefont" font with it.
+ * (+0x8). The HUD (cOVStateHUD1P::onCreateScreen) and trophy screens fetch the "fefont" font with it.
  *
  * @param hashname  the font hash name
  * @return the font, or 0 when not found

@@ -74,16 +74,16 @@
 
 #ifdef SKIP_ASM
 extern "C" void* cUIState_cUIState(void* self, void* owner);
-extern "C" cUIState* cFEStateLodge_cFEStateLodge(void* self, void* owner);
+extern "C" cUIState* __13cFEStateLodgeP9cUIEngine(void* self, void* owner);
 #endif
 
 //100%
-INCLUDE_ASM("fe/fereal", cRealFE_cRealFE);
+INCLUDE_ASM("fe/fereal", __7cRealFE);
 #ifdef SKIP_ASM
 /**
  * Constructs the front-end module.
  *
- * Runs cFE_cFE, stores cRealFE_vtbl, constructs the connection managers mConnMan and mGameConnMan (their constructors,
+ * Runs cFE::cFE, stores cRealFE_vtbl, constructs the connection managers mConnMan and mGameConnMan (their constructors,
  * as members) and clears the movie player, its skippable flag and the render wait count.
  */
 cRealFE::cRealFE()
@@ -112,11 +112,11 @@ cRealFE::~cRealFE()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fereal", cRealFE_gainFocus);
+INCLUDE_ASM("fe/fereal", gainFocus__7cRealFE);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" void* MEM_fill(void* p, int c, int n);
-extern "C" void cFEFlowState_setNumStates(void* flow, int n);
+extern "C" void setNumStates__12cFEFlowStatei(void* flow, int n);
 
 // A tRGB built from its three components (the clear colour passed to SetScreenClearColour).
 struct tRGBInit : tRGB {
@@ -132,7 +132,7 @@ typedef void tClearColourFn(void*, const tRGB&);
  * (cBE::setState()), uploads the textures (cGraphicsMan_UploadTextures()), calls cFELocale_unloadOV on the front-end
  * locale, turns off depth fog, screen tint and light glow, sets the graphics manager's clear colour to black
  * (SetScreenClearColour, slot 15, with (0, 0, 0)), gives the front-end flow state gFlowState 86 states and finally
- * calls its own virtual slot 8 (cRealFE_loadStartState()).
+ * calls its own virtual slot 8 (cRealFE::loadStartState()).
  */
 void cRealFE::gainFocus()
 {
@@ -165,16 +165,16 @@ void cRealFE::gainFocus()
 #else
     GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
 #endif /* RETAIL_VTABLES */
-    cFEFlowState_setNumStates(&gFlowState, 86);
+    setNumStates__12cFEFlowStatei(&gFlowState, 86);
     loadStartState();
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/fereal", cRealFE_load);
+INCLUDE_ASM("fe/fereal", load__7cRealFE);
 #ifdef SKIP_ASM
-extern "C" void* cFECustom_cFECustom(cFECustom* self, cUIEngine* owner);
-extern "C" void* cFESound_cFESound(cFESound* self);
+extern "C" void* __9cFECustomP9cUIEngine(cFECustom* self, cUIEngine* owner);
+extern "C" void* __8cFESound(cFESound* self);
 extern char str_data_ui_fe[];
 extern char str_FEUIInput[];
 extern char str_FEUICustom[];
@@ -206,8 +206,8 @@ static inline void progress_1E80(float t)
  *
  * Advances the loading bar (20, 50, 75, 99) as it goes. It calls cBEBoltInterface::loadBoltDB and cBEBoltInterface::restoreVisibleFlags on BE
  * interface 9 and cFELocale_loadFE on the front-end locale, calls the graphics manager's slot 44 with 0, loads
- * "data/ui/fe" into the UI engine and the character animations, and calls cFEBoltFileManager_init on +0x1A70 and
- * cFERiderManager_init on the rider manager (+0xB0). The camera gets (0, 0, -195) and (0, 1, 0) and is updated. The
+ * "data/ui/fe" into the UI engine and the character animations, and calls cFEBoltFileManager::init on +0x1A70 and
+ * cFERiderManager::init on the rider manager (+0xB0). The camera gets (0, 0, -195) and (0, 1, 0) and is updated. The
  * engine gets a cFEInput ("FEUIInput"), a cFECustom ("FEUICustom"), a sound object ("FEUISound"), the app's
  * fonts and locale; finally it loads the irradiance database and calls cSSXAudio_FrontEndLoad(cAudioInterface_bxAudio()).
  */
@@ -269,13 +269,13 @@ void cRealFE::load()
     ui2->input = in;
 #endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
-    ((sUI_1E80*)mpUI)->custom = cFECustom_cFECustom((cFECustom*)cMemMan_alloc(20, str_FEUICustom, 0, 0),
+    ((sUI_1E80*)mpUI)->custom = __9cFECustomP9cUIEngine((cFECustom*)cMemMan_alloc(20, str_FEUICustom, 0, 0),
             (cUIEngine*)((sUI_1E80*)mpUI));
 #else
     ((sUI_1E80*)mpUI)->custom = new (str_FEUICustom, 0, 0) cFECustom((cUIEngine*)((sUI_1E80*)mpUI));
 #endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
-    ((sUI_1E80*)mpUI)->sound = cFESound_cFESound((cFESound*)cMemMan_alloc(8, str_FEUISound, 0, 0));
+    ((sUI_1E80*)mpUI)->sound = __8cFESound((cFESound*)cMemMan_alloc(8, str_FEUISound, 0, 0));
 #else
     ((sUI_1E80*)mpUI)->sound = new (str_FEUISound, 0, 0) cFESound;
 #endif /* RETAIL_VTABLES */
@@ -290,17 +290,17 @@ void cRealFE::load()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fereal", cRealFE_loseFocus);
+INCLUDE_ASM("fe/fereal", loseFocus__7cRealFE);
 #ifdef SKIP_ASM
 extern "C" void* cFadeScreen_loseFocus(void* self);
-extern "C" void cFEFlowState_purge(void* flow);
+extern "C" void purge__12cFEFlowState(void* flow);
 
 /**
  * Lets the front end lose focus once the base fade allows it, stopping any movie that is playing.
  *
  * Returns false while cFadeScreen_loseFocus() still refuses. Otherwise it destroys the movie player at +0xB5AD4 (On
  * Tour mpMoviePlayer; cMoviePlayer::~cMoviePlayer with flags 3) and clears it, clears +0xB5AD8, cRealFE::mMovieList and
- * +0xB5ADC, calls cFEFlowState_purge on the front-end flow state gFlowState and returns true.
+ * +0xB5ADC, calls cFEFlowState::purge on the front-end flow state gFlowState and returns true.
  *
  * @return true when focus may move on, false to keep it
  */
@@ -317,22 +317,22 @@ bool cRealFE::loseFocus()
     mMovieSkippable = 0;
     cRealFE::mMovieList = 0;
     mWaitRenderNum = 0;
-    cFEFlowState_purge(&gFlowState);
+    purge__12cFEFlowState(&gFlowState);
     return true;
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/fereal", cRealFE_purge);
+INCLUDE_ASM("fe/fereal", purge__7cRealFE);
 #ifdef SKIP_ASM
-extern "C" void cRealFE_purgeCharAnimations(cRealFE* self);
+extern "C" void purgeCharAnimations__7cRealFE(cRealFE* self);
 
 /**
  * Unloads the front end: flushes the renderer, then frees the character animations, front-end data and audio.
  *
- * Calls the graphics manager's slot 19 (cGraphicsMan_FlushRenderer) first, then cRealFE_purgeCharAnimations (releases the animation
- * data sources that cRealFE_loadCharAnimations() registered), cFERiderManager_purge on the rider manager (+0xB0),
- * cFEBoltFileManager_purge on +0x1A70 and cIrradianceDataBase_Purge on cIrradianceDataBase_TheDataBase, clears the app's words at +0x7C and +0x80 and finally
+ * Calls the graphics manager's slot 19 (cGraphicsMan_FlushRenderer) first, then cRealFE::purgeCharAnimations (releases the animation
+ * data sources that cRealFE::loadCharAnimations() registered), cFERiderManager::purge on the rider manager (+0xB0),
+ * cFEBoltFileManager::purge on +0x1A70 and cIrradianceDataBase_Purge on cIrradianceDataBase_TheDataBase, clears the app's words at +0x7C and +0x80 and finally
  * calls cSSXAudio_FrontEndPurge() on the audio object.
  */
 void cRealFE::purge()
@@ -351,7 +351,7 @@ void cRealFE::purge()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fereal", cRealFE_render);
+INCLUDE_ASM("fe/fereal", render__7cRealFE);
 #ifdef SKIP_ASM
 struct sFeGs {
     int w0;                         // 0x0
@@ -401,7 +401,7 @@ static inline sFeGs* feDrawState(cPS2GraphicsMan* graphicsMan) { return (sFeGs*)
  * cMoviePlayer_asyncRender), it flips the frame (slot 20) and returns true. While cRealFE::mMovieList is non-zero it
  * draws a full-screen black quad in an orthographic viewport (slot 26) as a 4-vertex tri strip (slot 71). Otherwise it
  * sets the perspective from the camera (+0x10, +0x14, +0x18 to slot 25) and the view matrix (+0x50 to slot 34), draws
- * the scene with a fixed draw state (cUIEngine_render3D on the UI engine at +0xC, cFERiderManager_render on the rider
+ * the scene with a fixed draw state (cUIEngine_render3D on the UI engine at +0xC, cFERiderManager::render on the rider
  * manager at +0xB0), then the UI (cUIEngine_render2D), flips the frame and calls cSSXAudio_Update on the audio object
  * with 0.02.
  *
@@ -519,7 +519,7 @@ bool cRealFE::render()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fereal", cRealFE_update);
+INCLUDE_ASM("fe/fereal", update__7cRealFE);
 #ifdef SKIP_ASM
 extern unsigned int cBEOptionInterface_mOption[];
 
@@ -527,7 +527,7 @@ extern unsigned int cBEOptionInterface_mOption[];
 /**
  * Per-frame update of the front end: plays a queued movie, else updates the UI, camera, riders and online managers.
  *
- * Does nothing while +0xB5ADC (a frame counter that cRealFE_render() counts down) is set; then calls
+ * Does nothing while +0xB5ADC (a frame counter that cRealFE::render() counts down) is set; then calls
  * cFadeScreen_update(). If there is no movie player (+0xB5AD4) and cRealFE::mMovieList has a bit set, it creates one
  * ("MoviePlayer", 68 bytes) and starts the movie of the lowest set bit (1, 2 or 4; for 4 the file depends on the BE
  * option bits and cSSXAudio_PlayIntroMovieWithDJ), clearing that bit and recording it in cRealFE::currentMovie; bit 4
@@ -535,7 +535,7 @@ extern unsigned int cBEOptionInterface_mOption[];
  * skippable, ends it on a press of input 0x70 or 122 on either pad; when it ends the player is destroyed, +0xB5ADC is
  * set to 1 and, if no movie is left, cMusicSys_ResumeSong is called on the audio object (+0x118). Without a movie it
  * updates the UI engine (+0xC, cUIEngine_update; or sets +0x8 when SSXApp +0x4 is set), the camera at +0x10 (its
- * virtual slot 3), cFEBoltFileManager_update on +0x1A70, the rider manager (+0xB0, cFERiderManager_update) and the
+ * virtual slot 3), cFEBoltFileManager::update on +0x1A70, the rider manager (+0xB0, cFERiderManager::update) and the
  * async file manager, and, when EnableOnline is set, the online members at +0xB5AB0 and +0xB5ABC and the lobby manager.
  */
 void cRealFE::update()
@@ -630,7 +630,7 @@ noh:
 #endif
 
 //100%
-INCLUDE_ASM("fe/fereal", cRealFE_loadCharAnimations);
+INCLUDE_ASM("fe/fereal", loadCharAnimations__7cRealFE);
 #ifdef SKIP_ASM
 extern "C" void FILESYS_addbigsync(char* name, int a1, int a2, void* out);
 extern "C" void FILESYS_delbigsync(void* handle, int arg);
@@ -664,12 +664,12 @@ void cRealFE::loadCharAnimations()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fereal", cRealFE_purgeCharAnimations);
+INCLUDE_ASM("fe/fereal", purgeCharAnimations__7cRealFE);
 #ifdef SKIP_ASM
 extern "C" void _$_14cAdfDataSource(void* a, int b);
 
 /**
- * Releases the front end's character animation data loaded by cRealFE_loadCharAnimations.
+ * Releases the front end's character animation data loaded by cRealFE::loadCharAnimations.
  *
  * For its one animation slot: when cAnimDataBase_TheAnimDataBase holds data, removes it from
  * cGameAnimMap::TheGameAnimMap (cGameAnimMap::remSource), clears the slot, calls cAnimDataBase::purgeChanCache on the
@@ -693,9 +693,9 @@ void cRealFE::purgeCharAnimations()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fereal", cRealFE_loadStartState);
+INCLUDE_ASM("fe/fereal", loadStartState__7cRealFE);
 #ifdef SKIP_ASM
-extern "C" cUIState* cFEStateRelogin_cFEStateRelogin(void* self, void* owner);
+extern "C" cUIState* __15cFEStateReloginP9cUIEngine(void* self, void* owner);
 
 /**
  * Pushes the front end's first states: the background, then the title, lodge or online relogin screen.
@@ -731,7 +731,7 @@ void cRealFE::loadStartState()
     case 39: {
         gInLodge = 1;
 #if RETAIL_VTABLES
-        void* st = cFEStateLodge_cFEStateLodge(cMemMan_alloc(88, "cFEStateLodge", 0, 0), (char*)mpUI);
+        void* st = __13cFEStateLodgeP9cUIEngine(cMemMan_alloc(88, "cFEStateLodge", 0, 0), (char*)mpUI);
 #else
         void* st = new ("cFEStateLodge", 0, 0) cFEStateLodge(mpUI);
 #endif /* RETAIL_VTABLES */
@@ -742,7 +742,7 @@ void cRealFE::loadStartState()
     case 52: {
         gInLodge = 0;
 #if RETAIL_VTABLES
-        void* st = cFEStateRelogin_cFEStateRelogin(cMemMan_alloc(1748, "cFEStateRelogin", 0, 0), (char*)mpUI);
+        void* st = __15cFEStateReloginP9cUIEngine(cMemMan_alloc(1748, "cFEStateRelogin", 0, 0), (char*)mpUI);
 #else
         void* st = new ("cFEStateRelogin", 0, 0) cFEStateRelogin(mpUI);
 #endif /* RETAIL_VTABLES */

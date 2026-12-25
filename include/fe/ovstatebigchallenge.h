@@ -8,13 +8,13 @@
 // Both derive from cOVState (fe/ovstate.h, 0x9C).
 //
 // cOVState_BIGCHALLENGE_START: the challenge intro (overlay id 29). Allocated 0xA0 by cOVStateManager_triggerOverlay /
-// triggerPopup, which then call cOVState_BIGCHALLENGE_START_getChallengeData. Vtable
-// cOVState_BIGCHALLENGE_START_vtbl (0x473688); constructors cOVState_BIGCHALLENGE_START_cOVState_BIGCHALLENGE_START
-// (engine, id; calls getChallengeData) and cOVState_BIGCHALLENGE_START_cOVState_BIGCHALLENGE_START1 (no engine); destructor
+// triggerPopup, which then call cOVState_BIGCHALLENGE_START::getChallengeData. Vtable
+// cOVState_BIGCHALLENGE_START_vtbl (0x473688); constructors cOVState_BIGCHALLENGE_START::cOVState_BIGCHALLENGE_START
+// (engine, id; calls getChallengeData) and cOVState_BIGCHALLENGE_START::cOVState_BIGCHALLENGE_START (no engine); destructor
 // cOVState_BIGCHALLENGE_START__cOVState_BIGCHALLENGE_START. On Tour: size 0x94, one member.
 //
 // cOVState_BIGCHALLENGE_FAIL: the challenge-failed screen (overlay id 30). Allocated 0xA4 (+ getChallengeData).
-// Vtable cOVState_BIGCHALLENGE_FAIL_vtbl; constructors cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL_2 (engine, id; calls getChallengeData) and cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL (no engine);
+// Vtable cOVState_BIGCHALLENGE_FAIL_vtbl; constructors cOVState_BIGCHALLENGE_FAIL::cOVState_BIGCHALLENGE_FAIL (engine, id; calls getChallengeData) and cOVState_BIGCHALLENGE_FAIL::cOVState_BIGCHALLENGE_FAIL (no engine);
 // destructor cOVState_BIGCHALLENGE_FAIL__cOVState_BIGCHALLENGE_FAIL. On Tour: size 0x98, mMissionId + mRider.
 //
 // cOVState_BIGCHALLENGE_PASS is On Tour only: retail has no vtable, constructor or overlay id for it (the preview
@@ -51,19 +51,16 @@ struct cOVState_BIGCHALLENGE_START : public cOVState {
                                     //       mission-queue entry's id (or cWScriptMan's current mission, +0x2A0);
                                     //       onGainTransition / onWidgetEvent read it
 
-    // Methods bound to their retail symbols by asm labels.
-    cOVState_BIGCHALLENGE_START() __asm__("cOVState_BIGCHALLENGE_START_cOVState_BIGCHALLENGE_START1");
-    cOVState_BIGCHALLENGE_START(cUIEngine* engine, tOVStateEnum overlayId)
-        __asm__("cOVState_BIGCHALLENGE_START_cOVState_BIGCHALLENGE_START");
-    void getChallengeData() __asm__("cOVState_BIGCHALLENGE_START_getChallengeData");
+    cOVState_BIGCHALLENGE_START();
+    cOVState_BIGCHALLENGE_START(cUIEngine* engine, tOVStateEnum overlayId);
+    void getChallengeData();
     // g++'s own symbol _$_27cOVState_BIGCHALLENGE_START (the retail label renamed)
     virtual ~cOVState_BIGCHALLENGE_START();
-    virtual void onCreateScreen() __asm__("cOVState_BIGCHALLENGE_START_onCreateScreen");
-    virtual bool onGainTransition(bool gained) __asm__("cOVState_BIGCHALLENGE_START_onGainTransition");
-    virtual void onWidgetCreate(cUIThing* item) __asm__("cOVState_BIGCHALLENGE_START_onWidgetCreate");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int)
-        __asm__("cOVState_BIGCHALLENGE_START_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cOVState_BIGCHALLENGE_START_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual bool onGainTransition(bool gained);
+    virtual void onWidgetCreate(cUIThing* item);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
+    virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
 };
 
 CHECK_OFFSET(cOVState_BIGCHALLENGE_START, mMissionId, 0x9C);
@@ -84,18 +81,15 @@ struct cOVState_BIGCHALLENGE_FAIL : public cOVState {
     int mRider;                     // 0x0A0 [O]; [R] placed by the allocation size (0xA4) and On Tour's order only:
                                     //       no retail code reads or writes it
 
-    // Methods bound to their retail symbols by asm labels.
-    cOVState_BIGCHALLENGE_FAIL() __asm__("cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL");
-    cOVState_BIGCHALLENGE_FAIL(cUIEngine* engine, tOVStateEnum overlayId)
-        __asm__("cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL_2");
-    void getChallengeData() __asm__("cOVState_BIGCHALLENGE_FAIL_getChallengeData");
+    cOVState_BIGCHALLENGE_FAIL();
+    cOVState_BIGCHALLENGE_FAIL(cUIEngine* engine, tOVStateEnum overlayId);
+    void getChallengeData();
     // g++'s own symbol _$_26cOVState_BIGCHALLENGE_FAIL (the retail label renamed)
     virtual ~cOVState_BIGCHALLENGE_FAIL();
-    virtual void onCreateScreen() __asm__("cOVState_BIGCHALLENGE_FAIL_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* item) __asm__("cOVState_BIGCHALLENGE_FAIL_onWidgetCreate");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
-        __asm__("cOVState_BIGCHALLENGE_FAIL_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cOVState_BIGCHALLENGE_FAIL_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* item);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int);
+    virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
 };
 
 CHECK_OFFSET(cOVState_BIGCHALLENGE_FAIL, mMissionId, 0x9C);

@@ -16,20 +16,20 @@
 
 struct cFEStateNetNews : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
-    cFEStateNetNews(cUIEngine* pEngine) __asm__("cFEStateNetNews_cFEStateNetNews");
-    cFEStateNetNews() __asm__("cFEStateNetNews_cFEStateNetNews1");
+    cFEStateNetNews(cUIEngine* pEngine) __asm__("__15cFEStateNetNewsP9cUIEngine");
+    cFEStateNetNews();
     virtual ~cFEStateNetNews();   // g++'s own symbol _$_15cFEStateNetNews (the retail label renamed)
-    virtual void onUpdate() __asm__("cFEStateNetNews_onUpdate__FPv");
-    virtual bool onLoseTransition() __asm__("cFEStateNetNews_onLoseTransition__FPv");
-    virtual void onCreateScreen() __asm__("cFEStateNetNews_onCreateScreen");
-    virtual bool onGainTransition(bool on) __asm__("cFEStateNetNews_onGainTransition");
-    virtual void onWidgetCreate(cUIThing* item) __asm__("cFEStateNetNews_onWidgetCreate");
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cFEStateNetNews_onWidgetEvent");
-    virtual int onNetEvent(int msg, void* data) __asm__("cFEStateNetNews_onNetEvent");
-    virtual void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateNetNews_fillHelpPopup");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int) __asm__("cFEStateNetNews_onWidgetMenu");
+    virtual void onUpdate();
+    virtual bool onLoseTransition();
+    virtual void onCreateScreen();
+    virtual bool onGainTransition(bool on);
+    virtual void onWidgetCreate(cUIThing* item);
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
+    virtual int onNetEvent(int msg, void* data);
+    virtual void fillHelpPopup(cFEStateNetHelpPopup* popup);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void publishPresence() __asm__("cFEStateNetNews_publishPresence");
+    virtual void publishPresence();
 };
 
 CHECK_SIZE(cFEStateNetNews, 0x6D0);

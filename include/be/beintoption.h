@@ -40,7 +40,7 @@ struct cBEOptionInterface : public cBEInterface {
     //   bIsActive: [R] getThis sets 0; [U] cBEOptionInterface::setOptionActive (static: instance->bIsActive = arg);
     //       cBEPreRaceState::onEnter/onExit, cBEPostRaceState::onEnter/onExit, cBERaceState::onEnter/onExit set 0/1
     //   the vptr (0x0C): [R] getThis and cBEOptionInterface::cBEOptionInterface store cBEOptionInterface_vtbl; [P]
-    //       __18cBEOptionInterface; [U] defaultSound/defaultGame/defaultHUD/defaultCtrl and cFEStateNetQuickMessages_onResetMessagesPopupEvent call slot 1
+    //       __18cBEOptionInterface; [U] defaultSound/defaultGame/defaultHUD/defaultCtrl and cFEStateNetQuickMessages::onResetMessagesPopupEvent call slot 1
     //       (submit) through it, cBESaveInterface::loadSaveGame slot 2 (discard)
 
     // Methods bound to their retail symbols by asm labels.
@@ -129,8 +129,9 @@ struct tBEOptionDB {
     char szQuickMessage[10][64];        // 0x7 [O]; [R] setQuickKeyMessage / resetQuickKey: 64-byte entries from +7
 };
 
-// tBEOptionDB::iUseWidescreen's settings (names ours). [U] the game options screen (cFEStateOptionsGame_onCreateScreen)
-// lists kT_CMNOff, kT_19Widescreen169 and kT_19WidescreenAnimorphic in this order and selects iUseWidescreen.
+// tBEOptionDB::iUseWidescreen's settings (names ours). [U] the game options screen
+// (cFEStateOptionsGame::onCreateScreen) lists kT_CMNOff, kT_19Widescreen169 and kT_19WidescreenAnimorphic in this order
+// and selects iUseWidescreen.
 enum eWidescreenSetting {
     kWidescreen_Off = 0,
     kWidescreen_16x9 = 1,
@@ -167,7 +168,7 @@ struct tBEBraggingRights {
         unsigned int Flags;         // 0x0 [O] the whole word (DWARF union @5e7b8 in ssxd_dvd.prx); [U]
                                     //     cAI::applyPlayerRulesCustom tests bits 0..5 with exactly the effects below.
                                     //     [Renamed from unk_00 by lstruct L2.]
-        struct {                    // [O] the bits, LSB first; [U] cFEStateBraggingRights_updateBE / getBEData write
+        struct {                    // [O] the bits, LSB first; [U] cFEStateBraggingRights::updateBE / getBEData write
                                     //     and read them per rule (kBRAGRIGHTS_GIVEFASTRECOVERY .. TAKELEAKYAD)
             unsigned int FastRecovery : 1;     // bit 0 [O]
             unsigned int Level1Character : 1;  // bit 1 [O]
@@ -194,12 +195,12 @@ struct tBEMyRules {
         int Flags;                  // 0x0 [O] the whole word; [U] the ai/ai OptBit helpers test its bits (view
                                     //     sOptView_12B498 f18). [Renamed from unk_00 by lstruct L2.] int, not On
                                     //     Tour's unsigned int: [P] retail reads the word signed, shifting it with
-                                    //     sra before the & 1 (cFEStateRuleSelect_getBEData,
+                                    //     sra before the & 1 (cFEStateRuleSelect::getBEData,
                                     //     cComputer::updateRiderDifficulty, cRider::updateFinishTest,
-                                    //     cHUDRadar_renderTracker ...), where Bragging[0].Flags gets srl (getBEData).
+                                    //     cHUDRadar::renderTracker ...), where Bragging[0].Flags gets srl (getBEData).
         struct {                    // [O] the bits; [U] the challenge popups set bits 6-8 (cFEStateChallengePopup_
                                     //     applyRaceOptions / onWidgetEvent from the list boxes,
-                                    //     cFEStateChallengeReceivedPopup_onCreateScreen from cChallenger mbMultipliers
+                                    //     cFEStateChallengeReceivedPopup::onCreateScreen from cChallenger mbMultipliers
                                     //     / mbPointIcons / mbPowerUps)
             unsigned int UnlimitedBoost : 1;   // bit 0 [O]
             unsigned int NoUberRails : 1;      // bit 1 [O]

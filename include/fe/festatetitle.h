@@ -24,21 +24,20 @@ struct cFEStateTitle : public cFEState {
     // --- cFEStateTitle
     int mNumTicksIdle;              // 0x048 [O]
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateTitle() __asm__("cFEStateTitle_cFEStateTitle");
-    void* cFEStateTitle1(cUIEngine* engine) __asm__("cFEStateTitle_cFEStateTitle1");
+    cFEStateTitle();
+    void* cFEStateTitle1(cUIEngine* engine);
 #if !RETAIL_VTABLES
-    // Host build: the constructor; the PS2 build keeps retail's cFEStateTitle_cFEStateTitle1 as a C function.
+    // Host build: the constructor; the PS2 build keeps retail's cFEStateTitle::cFEStateTitle1 as a C function.
     cFEStateTitle(cUIEngine* engine);
 #endif
     virtual ~cFEStateTitle();   // g++'s own symbol _$_13cFEStateTitle (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateTitle_onCreateScreen");
-    virtual void onUpdate() __asm__("cFEStateTitle_onUpdate");
-    virtual void onWidgetCreate(cUIThing* item) __asm__("cFEStateTitle_onWidgetCreate");
-    virtual bool onGainTransition(bool) __asm__("cFEStateTitle_onGainTransition");
-    virtual void onPopupEvent(cUIState*, unsigned int) __asm__("cFEStateTitle_onPopupEvent__FPv");
-    virtual void onWidgetEvent(cUIThing* msg, unsigned int type) __asm__("cFEStateTitle_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int) __asm__("cFEStateTitle_onWidgetMenu");
+    virtual void onCreateScreen();
+    virtual void onUpdate();
+    virtual void onWidgetCreate(cUIThing* item);
+    virtual bool onGainTransition(bool);
+    virtual void onPopupEvent(cUIState*, unsigned int);
+    virtual void onWidgetEvent(cUIThing* msg, unsigned int type);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
 };
 
 CHECK_OFFSET(cFEStateTitle, mNumTicksIdle, 0x048);

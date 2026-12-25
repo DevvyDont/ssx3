@@ -43,7 +43,7 @@
 #include "wscript/wscriptman.h"
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHiScoreList_onCreateScreen);
+INCLUDE_ASM("fe/ovstatehud", onCreateScreen__19cOVStateHiScoreList);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -90,7 +90,7 @@ void cOVStateHiScoreList::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHiScoreList_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatehud", onWidgetEvent__19cOVStateHiScoreListP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * On Cross, pushes the front end's next state for the item with choice 1.
@@ -114,7 +114,7 @@ void cOVStateHiScoreList::onWidgetEvent(cUIThing* item, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", tHUDDef_getColour__FPvT0);
+INCLUDE_ASM("fe/ovstatehud", getColour__C7tHUDDefR5tARGB);
 #ifdef SKIP_ASM
 /**
  * Copies a HUD element definition's colour into @p clr in alpha, red, green, blue order.
@@ -135,13 +135,13 @@ void tHUDDef::getColour(tARGB& clr) const
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", tHUDDef_getColour1__FPvT0);
+INCLUDE_ASM("fe/ovstatehud", getColour__C7tHUDDefR8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Copies a HUD element definition's colour into @p clr as an (r, g, b, a) vector.
  *
  * The alpha at +0x10 goes to the fourth float and red, green, blue (+0x14..+0x1C) to the first three. The blending text
- * renderers cOVStateHUD1P_renderText1 and cOVStateHUD1P_renderText3 use it to interpolate two elements' colours with VU0 vector maths.
+ * renderers cOVStateHUD1P::renderText1 and cOVStateHUD1P::renderText3 use it to interpolate two elements' colours with VU0 vector maths.
  *
  * @param clr  receives the colour as an (r, g, b, a) 4-vector
  */
@@ -335,7 +335,7 @@ struct sVec2f { float x, y; };
  * Sets a HUD text line from an 8-bit string and lays it out.
  *
  * Widens @p str into the line's 16-bit text (+0x4C) with strcpy3, stores @p font (+0x8) and @p scale (+0x10),
- * then runs splitTextPictLine. cOVStateHUD1P_onCreateScreen fills three of its message lines this way with the HUD's
+ * then runs splitTextPictLine. cOVStateHUD1P::onCreateScreen fills three of its message lines this way with the HUD's
  * mpFEFont font.
  *
  * @param str  the text; "@name" embeds a picture from gTextPictDB
@@ -359,7 +359,7 @@ extern "C" unsigned short* strcpy1(unsigned short* dst, unsigned short* src);
  * Sets a HUD text line from a 16-bit string and lays it out.
  *
  * Copies @p str into the line's text (+0x4C) with strcpy1, stores @p font (+0x8) and @p scale (+0x10), then runs
- * splitTextPictLine. cOVStateHUD1P_onCreateScreen uses it for a line built with USTR_sprintf.
+ * splitTextPictLine. cOVStateHUD1P::onCreateScreen uses it for a line built with USTR_sprintf.
  *
  * @param str  the 16-bit text; "@name" embeds a picture from gTextPictDB
  * @param font  the font (a cFont*) to measure and draw with
@@ -506,7 +506,7 @@ extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, 
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_cOVStateHUD1P);
+INCLUDE_ASM("fe/ovstatehud", __13cOVStateHUD1PP9cUIEnginei);
 #ifdef SKIP_ASM
 /**
  * Constructs the one-player HUD overlay state.
@@ -533,7 +533,7 @@ cOVStateHUD1P::cOVStateHUD1P(cUIEngine* engine, int) : cUIState(engine)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_onCreateScreen);
+INCLUDE_ASM("fe/ovstatehud", onCreateScreen__13cOVStateHUD1P);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -996,7 +996,7 @@ void cOVStateHUD1P::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_onUpdate);
+INCLUDE_ASM("fe/ovstatehud", onUpdate__13cOVStateHUD1P);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void updateRadarRiders(void);
@@ -1578,7 +1578,7 @@ void cOVStateHUD1P::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_handleEvent);
+INCLUDE_ASM("fe/ovstatehud", handleEvent__13cOVStateHUD1PiPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1586,7 +1586,7 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_handleEvent);
  * Handles a notification sent to the HUD (virtual slot 24): sets its flags, counters and message texts.
  *
  * 0 / 1 set and clear +0x3D4 (sent by the script data manager); 2 / 3 / 4 reset, raise and lower the
- * open-overlay count +0x3D8 (cOVState_onCreateScreen / onDestroyScreen send 3 / 4); 5 rechecks the current
+ * open-overlay count +0x3D8 (cOVState::onCreateScreen / onDestroyScreen send 3 / 4); 5 rechecks the current
  * song and restarts the Now Playing popup on a new title; 6 start gate opened; 7 restart reset; 8 / 9 start
  * and stop the flashing icon (mbFlashIcon; gen texture 4, likely the new-mail icon); 12 / 13 and 14 / 15 set
  * and clear the message texts at +0x944 and +0xA48 (flags 0x20000 / 0x40000).
@@ -1686,14 +1686,14 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_onRender2D);
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_calcElemPos);
 #ifdef SKIP_ASM
 extern "C" float cOVStateHUD1P_calcElemPosX(void* self, int align, int flags, float pos, float size, float scale);
-extern "C" float cOVStateHUD1P_calcElemPosY(void* self, int align, float pos, float size, float scale);
+extern "C" float calcElemPosY__13cOVStateHUD1Piifff(void* self, int align, float pos, float size, float scale);
 
 /**
  * Computes the screen position of a HUD element's top-left corner from its anchor, size, scale and pivots.
  *
  * out.x = cOVStateHUD1P_calcElemPosX: with bit 0 of @p flags it mirrors x about 640 and, unless bit 1 is also set, flips the
  * horizontal pivot; pivot 0 then subtracts half the scaled width, a positive pivot the whole scaled width. out.y =
- * cOVStateHUD1P_calcElemPosY: the same for the vertical pivot, without mirroring.
+ * cOVStateHUD1P::calcElemPosY: the same for the vertical pivot, without mirroring.
  *
  * @param out  receives the corner (x, y)
  * @param pos  the element's anchor position
@@ -1706,7 +1706,7 @@ extern "C" float cOVStateHUD1P_calcElemPosY(void* self, int align, float pos, fl
 void cOVStateHUD1P::calcElemPos(float* out, float* pos, float* size, float* scale, int alignX, int alignY, int flags)
 {
     out[0] = cOVStateHUD1P_calcElemPosX(this, alignX, flags, pos[0], size[0], scale[0]);
-    out[1] = cOVStateHUD1P_calcElemPosY(this, alignY, pos[1], size[1], scale[1]);
+    out[1] = calcElemPosY__13cOVStateHUD1Piifff(this, alignY, pos[1], size[1], scale[1]);
 }
 #endif
 
@@ -1929,8 +1929,8 @@ extern "C" void cOVStateHUD1P_renderTime(cOVStateHUD1P* self, int a1, int a2, in
  * Draws a clock time placed, scaled and coloured by a HUD element definition.
  *
  * Takes element @p idx of @p defs: its position (tHUDDef_getPos) plus @p posOff when given, its scale (tHUDDef_getScale)
- * times @p scaleMul when given, and its colour (tHUDDef_getColour) unless @p color overrides it, then passes these, the
- * element's pivots (+0x20, +0x21) and @p reflect to cOVStateHUD1P_renderTime.
+ * times @p scaleMul when given, and its colour (tHUDDef::getColour) unless @p color overrides it, then passes these,
+ * the element's pivots (+0x20, +0x21) and @p reflect to cOVStateHUD1P_renderTime.
  *
  * @param hour  the first field (hours)
  * @param minute  the second field (minutes)
@@ -2066,7 +2066,7 @@ struct tARGBInit : tARGB {
  * when given). The font's Scale becomes BaseScale times that scale and the text is measured with cFont_textExtent. The
  * pivots are the element's (+0x20, +0x21) unless @p align / @p flags give one (kPivotFromDef means "use the
  * element's"); cOVStateHUD1P_calcElemPos places the measured box with reflect bits @p reflect, @p posOff is added and
- * @p rect receives the box. The colour is the element's (tHUDDef_getColour) or @p color. The element's layer byte
+ * @p rect receives the box. The colour is the element's (tHUDDef::getColour) or @p color. The element's layer byte
  *         (+0x22, On Tour tHUDDef::layer) goes
  * into bits 5-9 of the current draw state's word 2, the font's Color is set and its ShadowColor becomes (colour alpha,
  * 0, 0, 0); cFont_text draws the text. Afterwards ShadowColor is reset to (1, 0, 0, 0) and Scale to BaseScale.
@@ -2138,13 +2138,13 @@ void cOVStateHUD1P::renderText(cFont* font, tHUDDef* defs, int idx, const char* 
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText1);
+INCLUDE_ASM("fe/ovstatehud", renderText1__13cOVStateHUD1PfP5cFontP7tHUDDefiiPCciPfT8P5tARGBT8ii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// NOTE w1 2026-10-21: cOVStateHUD1P_renderText1 best 99.94 (not committed). Only residual: 4 insns at the start of the
+// NOTE w1 2026-10-21: cOVStateHUD1P::renderText1 best 99.94 (not committed). Only residual: 4 insns at the start of the
 // last block before the jal cFont_text: $f0..$f3 numbering of the font->f38/f3C = f30/f34 * resEsc[] loads
 // is swapped (local alloc; sx regs reports nothing). Tried operand order / statement order / locals (99.78-99.94).
-// Sibling cOVStateHUD1P_renderText3 is identical except: cFont_textExtent1 instead of cFont_textExtent (str is const unsigned
+// Sibling cOVStateHUD1P::renderText3 is identical except: cFont_textExtent1 instead of cFont_textExtent (str is const unsigned
 // short*),
 // cFont_text1 instead of cFont_text. Needs sColor_001F16C0, sHudElemDef_001F16C0 from cOVStateHUD1P_renderTime1's
 // block.
@@ -2163,7 +2163,7 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText1);
  * and @p idx2 (both times @p scaleMul when given), places each scaled box with cOVStateHUD1P_calcElemPos (pivots as in
  * cOVStateHUD1P_renderText, kPivotFromDef = the element's; reflect bits @p reflect) and interpolates position and scale
  * linearly by @p blend; then @p posOff is added and @p rect filled. Without @p color the two element colours
- * (tHUDDef_getColour1, as r, g, b, a vectors) are interpolated with VU0 vector maths, the end colour's alpha forced to
+ * (tHUDDef::getColour, as r, g, b, a vectors) are interpolated with VU0 vector maths, the end colour's alpha forced to
  * 0 so the text fades out toward @p blend = 1; with @p color its alpha is multiplied by 1 - @p blend. The draw state's
  * layer bits (5-9 of word 2) come from element 26's layer byte whatever the indices. Draws with cFont_text at the
  * blended scale and resets Scale to BaseScale; unlike cOVStateHUD1P_renderText it leaves ShadowColor alone.
@@ -2361,12 +2361,12 @@ void cOVStateHUD1P::renderText2(cFont* font, tHUDDef* defs, int idx, const unsig
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText3);
+INCLUDE_ASM("fe/ovstatehud", renderText3__13cOVStateHUD1PfP5cFontP7tHUDDefiiPCUsiPfT8P5tARGBT8ii);
 #ifdef SKIP_ASM
 /**
  * Draws a 16-bit string blended between two HUD element definitions, interpolating position, scale and colour by @p blend.
  *
- * The same as cOVStateHUD1P_renderText1 except that the text is measured with cFont_textExtent1 and drawn with cFont_text1: both
+ * The same as cOVStateHUD1P::renderText1 except that the text is measured with cFont_textExtent1 and drawn with cFont_text1: both
  * elements' positions and scales (times @p scaleMul), boxes placed by cOVStateHUD1P_calcElemPos with reflect bits @p reflect, linear
  * interpolation by @p blend, @p posOff and @p rect, colours blended with VU0 maths toward an end alpha of 0 (or @p color
  * with its alpha times 1 - @p blend), and the layer bits taken from element 26 whatever the indices. Nothing in retail

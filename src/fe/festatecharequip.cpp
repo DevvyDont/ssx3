@@ -164,7 +164,7 @@ static inline cTextureElement* Find_8DB8(cUIEngine* mgr, int hash)
  * Sets state id 0xE, the two preview positions (mCharPos, mBoardPos), the user's controller bits, the character
  * (mCharID), the mode (mEquipMode), money (mMoneyAvailable) and equip points (mCurrentPolyCount,
  * cBEBoltInterface::getUsedEquipPoints); clears the widget pointers and the category stack (root -1), finds the dollar
- * and checkbox texture elements and sets the user's FE rider to the character (cFERiderManager_setHumanCharacter).
+ * and checkbox texture elements and sets the user's FE rider to the character (cFERiderManager::setHumanCharacter).
  *
  * With a store or a mode switch, mStoreNum is the last hub's peak (2 for kLOCATION_HUB_C / _D, 3 for
  * kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (cFEStateCharEquip_buildItemList) and loads the
@@ -295,7 +295,7 @@ extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUI
  * Sets the two preview positions (mCharPos, mBoardPos), state id 0xE, the user's controller bits, the character
  * (mCharID), the mode (mEquipMode), money (mMoneyAvailable) and equip points (mCurrentPolyCount,
  * cBEBoltInterface::getUsedEquipPoints); clears the widget pointers and the category stack (root -1), finds the dollar
- * and checkbox texture elements and sets the user's FE rider to the character (cFERiderManager_setHumanCharacter).
+ * and checkbox texture elements and sets the user's FE rider to the character (cFERiderManager::setHumanCharacter).
  *
  * With a store or a mode switch, mStoreNum is the last hub's peak (2 for kLOCATION_HUB_C / _D, 3 for
  * kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (cFEStateCharEquip_buildItemList) and loads the
@@ -424,7 +424,7 @@ extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUI
 //100%
 INCLUDE_ASM("fe/festatecharequip", _$_17cFEStateCharEquip);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharEquip_cancelLargePreviewLoad(cFEStateCharEquip* self);
+extern "C" void cancelLargePreviewLoad__17cFEStateCharEquip(cFEStateCharEquip* self);
 
 
 static inline void releaseK199148(int id)
@@ -459,7 +459,7 @@ cFEStateCharEquip::~cFEStateCharEquip()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_onCreateScreen);
+INCLUDE_ASM("fe/festatecharequip", onCreateScreen__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* self);
 
@@ -498,7 +498,7 @@ void cFEStateCharEquip::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_onDestroyScreen);
+INCLUDE_ASM("fe/festatecharequip", onDestroyScreen__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Takes the user's FE rider off the draw layers (mDrawLayer = -1), then destroys the screens like the base state.
@@ -518,23 +518,23 @@ void cFEStateCharEquip::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_onGainFocus);
+INCLUDE_ASM("fe/festatecharequip", onGainFocus__17cFEStateCharEquipP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharEquip_initStorePreview(cFEStateCharEquip* self);
-extern "C" void cFEStateCharEquip_initInventoryPreview(cFEStateCharEquip* self);
-extern "C" void cFEStateCharEquip_updatePolyBar(cFEStateCharEquip* self);
-extern "C" void cFEStateCharEquip_updatePolyEquipPreviewBar(cFEStateCharEquip* self, int a1);
-extern "C" void cFEStateCharEquip_redrawRows(cFEStateCharEquip* self, int a1, int a2);
+extern "C" void initStorePreview__17cFEStateCharEquip(cFEStateCharEquip* self);
+extern "C" void initInventoryPreview__17cFEStateCharEquip(cFEStateCharEquip* self);
+extern "C" void updatePolyBar__17cFEStateCharEquip(cFEStateCharEquip* self);
+extern "C" void updatePolyEquipPreviewBar__17cFEStateCharEquipi(cFEStateCharEquip* self, int a1);
+extern "C" void redrawRows__17cFEStateCharEquipii(cFEStateCharEquip* self, int a1, int a2);
 
 /**
  * Gives the equip-gear state focus: sets up its mode's widgets, the points bars and the item rows.
  *
- * Runs cFEStateCharEquip_initStorePreview() in store mode (0xC8 set; probably On Tour initStorePreview) or cFEStateCharEquip_initInventoryPreview()
- * otherwise (initInventoryPreview), then the points bar (cFEStateCharEquip_updatePolyBar) and the equip preview bar with no
- * extra cost (cFEStateCharEquip_updatePolyEquipPreviewBar), redraws the rows with a scroll reset (cFEStateCharEquip_redrawRows) and runs
- * cFEState_onGainFocus().
+ * Runs cFEStateCharEquip::initStorePreview() in store mode (0xC8 set; probably On Tour initStorePreview) or cFEStateCharEquip::initInventoryPreview()
+ * otherwise (initInventoryPreview), then the points bar (cFEStateCharEquip::updatePolyBar) and the equip preview bar with no
+ * extra cost (cFEStateCharEquip::updatePolyEquipPreviewBar), redraws the rows with a scroll reset (cFEStateCharEquip::redrawRows) and runs
+ * cFEState::onGainFocus().
  *
- * @param pPrevState  the state that had focus before, passed on to cFEState_onGainFocus()
+ * @param pPrevState  the state that had focus before, passed on to cFEState::onGainFocus()
  */
 void cFEStateCharEquip::onGainFocus(cUIState* pPrevState)
 {
@@ -552,13 +552,13 @@ void cFEStateCharEquip::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_onLoseFocus);
+INCLUDE_ASM("fe/festatecharequip", onLoseFocus__17cFEStateCharEquipP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Clears two flags of the front-end rider record this equip screen works on when the screen loses focus.
  *
  * The record is entry +0x44 (a signed char rider index) of the 0xCE0-byte records at SSXApp->RealFE +
- * 0xB0 (cFERiderManager_getHuman1); cFERider_setVisible(record, 0) zeroes its words at +0xCC4 and +0xCC8.
+ * 0xB0 (cFERiderManager::getHuman1); cFERider::setVisible(record, 0) zeroes its words at +0xCC4 and +0xCC8.
  */
 void cFEStateCharEquip::onLoseFocus(cUIState*)
 {
@@ -567,7 +567,7 @@ void cFEStateCharEquip::onLoseFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_onWidgetCreate);
+INCLUDE_ASM("fe/festatecharequip", onWidgetCreate__17cFEStateCharEquipP8cUIThing);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "vtable.h"
@@ -704,10 +704,10 @@ void cFEStateCharEquip::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_onPopupEvent);
+INCLUDE_ASM("fe/festatecharequip", onPopupEvent__17cFEStateCharEquipP8cUIStateUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharEquip_buySelectedItem(cFEStateCharEquip* self);
-extern "C" void cFEStateCharEquip_updateBankWidget(cFEStateCharEquip* self);
+extern "C" void buySelectedItem__17cFEStateCharEquip(cFEStateCharEquip* self);
+extern "C" void updateBankWidget__17cFEStateCharEquip(cFEStateCharEquip* self);
 
 /**
  * Hides the equip-gear state behind popups and buys the selected item when the buy popup closes with a yes.
@@ -715,8 +715,8 @@ extern "C" void cFEStateCharEquip_updateBankWidget(cFEStateCharEquip* self);
  * kONPOPUPCREATE (a popup opened) clears this state's visible bit (mAttrState bit 3) unless the popup is the buy
  * popup (state id cUIStateBuyPopup::kStateID). kONPOPUPDESTROY (popped) sets it again and, for the buy popup with
  * its result (+0x6C) set,
- * buys the item (cFEStateCharEquip_buySelectedItem), shows the new bank and redraws the rows when the item leaves the list
- * (cFEStateCharEquip_removeItem).
+ * buys the item (cFEStateCharEquip::buySelectedItem), shows the new bank and redraws the rows when the item leaves the list
+ * (cFEStateCharEquip::removeItem).
  *
  * @param widget  the popup state that sent the event
  * @param msg  the popup event (kONPOPUPCREATE opened, kONPOPUPDESTROY closed)
@@ -746,19 +746,19 @@ void cFEStateCharEquip::onPopupEvent(cUIState* widget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_onUpdate);
+INCLUDE_ASM("fe/festatecharequip", onUpdate__17cFEStateCharEquip);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharEquip_updatePreview(cFEStateCharEquip* self);
-extern "C" void cFEStateCharEquip_updatePreviewLoad(cFEStateCharEquip* self);
+extern "C" void updatePreview__17cFEStateCharEquip(cFEStateCharEquip* self);
+extern "C" void updatePreviewLoad__17cFEStateCharEquip(cFEStateCharEquip* self);
 
 
 /**
  * Updates the equip-gear state each frame: the icon file's arrival, the "loading text" and the preview loads.
  *
  * Runs the base update cUIState_onUpdate(); once the icon file (0xA64) is ready in the FE file cache, marks it
- * (0xA60) and refreshes the selected item's preview (cFEStateCharEquip_updatePreview). "loading text" shows in store mode while
+ * (0xA60) and refreshes the selected item's preview (cFEStateCharEquip::updatePreview). "loading text" shows in store mode while
  * a large preview is pending (0xA6C, 0x95C), otherwise until the FE rider's model is shown (+0xCC8). Then
- * cFEStateCharEquip_updatePreviewLoad() advances the preview load and cFEStateCharEquip_update3DPositions() places the camera and models.
+ * cFEStateCharEquip::updatePreviewLoad() advances the preview load and cFEStateCharEquip_update3DPositions() places the camera and models.
  */
 void cFEStateCharEquip::onUpdate()
 {
@@ -790,7 +790,7 @@ void cFEStateCharEquip::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_onInputBegin);
+INCLUDE_ASM("fe/festatecharequip", onInputBegin__17cFEStateCharEquipP8cUIInput);
 #ifdef SKIP_ASM
 static inline int isMode1_9A38(cFEStateCharEquip* self)
 {
@@ -843,13 +843,13 @@ bool cFEStateCharEquip::onInputBegin(cUIInput* in)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_onWidgetEvent);
+INCLUDE_ASM("fe/festatecharequip", onWidgetEvent__17cFEStateCharEquipP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharEquip_updateHeading(cFEStateCharEquip* self, int id);
-extern "C" void cFEStateCharEquip_startLargePreviewLoad(cFEStateCharEquip* self, int a1);
-extern "C" void cFEStateCharEquip_updateCharacterModel(cFEStateCharEquip* self);
-extern "C" bool cFEStateCharEquip_toggleSelectedItem(cFEStateCharEquip* self);
-extern "C" void cFEStateCharEquip_openBuyPopup(cFEStateCharEquip* self, tBEBoltDef* item);
+extern "C" void updateHeading__17cFEStateCharEquipi(cFEStateCharEquip* self, int id);
+extern "C" void startLargePreviewLoad__17cFEStateCharEquipi(cFEStateCharEquip* self, int a1);
+extern "C" void updateCharacterModel__17cFEStateCharEquip(cFEStateCharEquip* self);
+extern "C" bool toggleSelectedItem__17cFEStateCharEquip(cFEStateCharEquip* self);
+extern "C" void openBuyPopup__17cFEStateCharEquipP10tBEBoltDef(cFEStateCharEquip* self, tBEBoltDef* item);
 
 static inline int isMode1_9C28(cFEStateCharEquip* self)
 {
@@ -862,7 +862,7 @@ static inline int isMode1_9C28(cFEStateCharEquip* self)
  * kONNEXT (accept) on row top + misc data: a category (flag 0x20) is pushed on the stack (0xD0, depth 0x120)
  * and listed, the boards category (3) easing the camera to the board (0xAE0 = kCameraToBoard); an item (flag 4) opens
  * the buy popup in store mode when the money covers its price x 10, or in the inventory is equipped or taken off
- * (cFEStateCharEquip_toggleSelectedItem) when the row's points fit the 3392 budget, then the bars and rider model are refreshed.
+ * (cFEStateCharEquip::toggleSelectedItem) when the row's points fit the 3392 budget, then the bars and rider model are refreshed.
  *
  * kONPREV (back) lists the parent category (leaving boards eases back, 0xAE0 = kCameraToRider) or, at the root, sets
  * the FE rider's Customize speech request (mCustomized) and pushes getPrevState's state. kONGAINFOCUS (row focused)
@@ -944,10 +944,10 @@ void cFEStateCharEquip::onWidgetEvent(cUIThing* w, unsigned int ev)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_onWidgetMenu);
+INCLUDE_ASM("fe/festatecharequip", onWidgetMenu__17cFEStateCharEquipP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cFEStateCharEquip_switchEquipMode(cFEStateCharEquip* self);
+extern "C" void switchEquipMode__17cFEStateCharEquip(cFEStateCharEquip* self);
 
 static inline bool isMode_9F20(int m, int v)
 {
@@ -966,7 +966,7 @@ static inline bool hasFlag_9F20(tBEBoltDef* item, int f)
  * kSCROLLDOWN redraw the rows and give 1. kONNEXT gives 0x101 for a category, any store item (its price test gives
  * 0x101 either way) or an inventory item whose points fit (row cost at 0xA78 plus 0xC4 at most 3392), else 0x110 (the
  * item's mSound[0]). kONPREVIOUS (back) steps the category depth (0x120) down and gives 1; kONOPTION switches the
- * mode (cFEStateCharEquip_switchEquipMode) when allowed (0xAE4) and gives 0x101, else 0x100; kONMISC gives 0x100.
+ * mode (cFEStateCharEquip::switchEquipMode) when allowed (0xAE4) and gives 0x101, else 0x100; kONMISC gives 0x100.
  *
  * @param pMenu  the menu that sent the event (unused)
  * @param kind  the menu event (tUIMenuEvent)
@@ -1029,14 +1029,14 @@ int cFEStateCharEquip::onWidgetMenu(cUIMenu* pMenu, unsigned int kind, unsigned 
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_getIconID);
+INCLUDE_ASM("fe/festatecharequip", getIconID__17cFEStateCharEquipPCc);
 #ifdef SKIP_ASM
 extern "C" void SHAPE_name(void* pkg, int i, char* name);
 
 /**
  * Finds an icon in the character's loaded icon package and returns its texture.
  *
- * Needs the icon package loaded (+0xA60) and present in the file manager (cFEBoltFileManager_getFileDataValue with the character's bank +0xBC
+ * Needs the icon package loaded (+0xA60) and present in the file manager (cFEBoltFileManager::getFileDataValue with the character's bank +0xBC
  * and file +0xA64). Compares each image's name, cut to 4 characters, with @p name; on a match creates the icon texture
  * (graphics manager vtable entry 46, kind "icon") into +0xA68 the first time, or reloads that texture with the image
  * (entry 48). All icons share that one texture.
@@ -1078,13 +1078,13 @@ int cFEStateCharEquip::getIconID(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updateIconTexturesLoad);
+INCLUDE_ASM("fe/festatecharequip", updateIconTexturesLoad__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Marks the icon package loaded once its file is ready and refreshes the item preview.
  *
- * When +0xA60 is clear and the file manager reports the icon file ready (cFEBoltFileManager_isFileLoaded on +0xBC, +0xA64), sets +0xA60
- * and calls cFEStateCharEquip_updatePreview. No call site was found in the asm.
+ * When +0xA60 is clear and the file manager reports the icon file ready (cFEBoltFileManager::isFileLoaded on +0xBC, +0xA64), sets +0xA60
+ * and calls cFEStateCharEquip::updatePreview. No call site was found in the asm.
  */
 void cFEStateCharEquip::updateIconTexturesLoad()
 {
@@ -1098,13 +1098,13 @@ void cFEStateCharEquip::updateIconTexturesLoad()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_initInventoryPreview);
+INCLUDE_ASM("fe/festatecharequip", initInventoryPreview__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Sets the equip screen up for the inventory.
  *
  * Titles it kT_CMNEquipGear (+0x48), hides the money group (+0x60) and the large preview (+0x88), shows the small icon
- * preview group (+0x80), shows the user's front-end rider (cFERider_setVisible with 1) and sets the camera state (+0xAE0) to
+ * preview group (+0x80), shows the user's front-end rider (cFERider::setVisible with 1) and sets the camera state (+0xAE0) to
  * 1.
  */
 void cFEStateCharEquip::initInventoryPreview()
@@ -1130,7 +1130,7 @@ void cFEStateCharEquip::initInventoryPreview()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_initStorePreview);
+INCLUDE_ASM("fe/festatecharequip", initStorePreview__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Sets the equip screen up for the store.
@@ -1160,7 +1160,7 @@ void cFEStateCharEquip::initStorePreview()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_switchEquipMode);
+INCLUDE_ASM("fe/festatecharequip", switchEquipMode__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 static inline int isDetailK19A3D0(cFEStateCharEquip* self)
 {
@@ -1170,10 +1170,10 @@ static inline int isDetailK19A3D0(cFEStateCharEquip* self)
 /**
  * Switches the equip screen between the inventory (mode 0) and the store (mode 1) and lists the root category again.
  *
- * Flips +0xC8, sets the screen up for the new mode (cFEStateCharEquip_initInventoryPreview or cFEStateCharEquip_initStorePreview) and labels the button help (+0x50)
+ * Flips +0xC8, sets the screen up for the new mode (cFEStateCharEquip::initInventoryPreview or cFEStateCharEquip::initStorePreview) and labels the button help (+0x50)
  * with the other mode (kT_CMNBuyGear in the inventory, kT_CMNEquipGear in the store). Then empties the category stack
  * (depth +0x120 = 0, the 80 bytes at +0xD0 filled with kBolt_None), updates the heading and rebuilds and redraws the
- * list (cFEStateCharEquip_buildItemList, cFEStateCharEquip_redrawRows with 1, 1).
+ * list (cFEStateCharEquip_buildItemList, cFEStateCharEquip::redrawRows with 1, 1).
  */
 void cFEStateCharEquip::switchEquipMode()
 {
@@ -1199,12 +1199,12 @@ void cFEStateCharEquip::switchEquipMode()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_cancelLargePreviewLoad);
+INCLUDE_ASM("fe/festatecharequip", cancelLargePreviewLoad__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Cancels the pending large-preview load.
  *
- * Releases the queued preview file (+0xA6C, cFEBoltFileManager_releaseFile) if any, clears the file name (+0x960) and sets +0xA6C and
+ * Releases the queued preview file (+0xA6C, cFEBoltFileManager::releaseFile) if any, clears the file name (+0x960) and sets +0xA6C and
  * the delay (+0x95C) to -1.
  */
 void cFEStateCharEquip::cancelLargePreviewLoad()
@@ -1220,12 +1220,12 @@ void cFEStateCharEquip::cancelLargePreviewLoad()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_startLargePreviewLoad);
+INCLUDE_ASM("fe/festatecharequip", startLargePreviewLoad__17cFEStateCharEquipi);
 #ifdef SKIP_ASM
 /**
  * Starts loading the large preview of the selected item after a delay.
  *
- * Cancels the previous load (cFEStateCharEquip_cancelLargePreviewLoad), releases the old preview texture (+0xA74) and moves the current one
+ * Cancels the previous load (cFEStateCharEquip::cancelLargePreviewLoad), releases the old preview texture (+0xA74) and moves the current one
  * (+0xA70) there. For a selected row with a name (+0x30) sets the delay (+0x95C: 20 frames when @p flag is set, else 1)
  * and builds the file name at +0x960 as "%s_%s%s": the character's file name (cBEBoltInterface::getBigIconFileName) without the character
  * before its '.', the item name from its first digit, and the extension. The name buffer is both the destination and
@@ -1269,14 +1269,14 @@ void cFEStateCharEquip::startLargePreviewLoad(int flag)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updatePreviewLoad);
+INCLUDE_ASM("fe/festatecharequip", updatePreviewLoad__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Advances the store's large-preview load (store mode only).
  *
  * Counts the delay (+0x95C) down and, when it reaches 0, queues the preview file (cFEBoltFileManager_requestFile kind 9 into +0xA6C).
  * Once the queued file is ready, makes its texture (graphics manager vtable entry 46, kind "preview") into +0xA70, or
- * -1 when the file is empty, releases the file and refreshes the item preview (cFEStateCharEquip_updatePreview).
+ * -1 when the file is empty, releases the file and refreshes the item preview (cFEStateCharEquip::updatePreview).
  */
 void cFEStateCharEquip::updatePreviewLoad()
 {
@@ -1311,10 +1311,10 @@ void cFEStateCharEquip::updatePreviewLoad()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_cancelPreviewLoad);
+INCLUDE_ASM("fe/festatecharequip", cancelPreviewLoad__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
- * Cancels the user's front-end rider's texture loads (cFERider_releasePartTextures with no item list) when the front end exists.
+ * Cancels the user's front-end rider's texture loads (cFERider::releasePartTextures with no item list) when the front end exists.
  *
  * No call site was found in the asm.
  */
@@ -1328,7 +1328,7 @@ void cFEStateCharEquip::cancelPreviewLoad()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updateHelpText);
+INCLUDE_ASM("fe/festatecharequip", updateHelpText__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 extern "C" void* getCharProfile__16cBEBoltInterfaceii(void* self, int a1, int a2);
 
@@ -1409,14 +1409,14 @@ void cFEStateCharEquip::updateHelpText()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updatePreview);
+INCLUDE_ASM("fe/festatecharequip", updatePreview__17cFEStateCharEquip);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharEquip_updateStorePreview(cFEStateCharEquip* self);
-extern "C" void cFEStateCharEquip_updateInventoryPreview(cFEStateCharEquip* self);
+extern "C" void updateStorePreview__17cFEStateCharEquip(cFEStateCharEquip* self);
+extern "C" void updateInventoryPreview__17cFEStateCharEquip(cFEStateCharEquip* self);
 
 /**
- * Refreshes the equip screen's item preview for the current mode (cFEStateCharEquip_updateStorePreview in the store, cFEStateCharEquip_updateInventoryPreview in the
- * inventory) and then its help text (cFEStateCharEquip_updateHelpText).
+ * Refreshes the equip screen's item preview for the current mode (cFEStateCharEquip::updateStorePreview in the store, cFEStateCharEquip::updateInventoryPreview in the
+ * inventory) and then its help text (cFEStateCharEquip::updateHelpText).
  */
 void cFEStateCharEquip::updatePreview()
 {
@@ -1431,14 +1431,14 @@ void cFEStateCharEquip::updatePreview()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updateInventoryPreview);
+INCLUDE_ASM("fe/festatecharequip", updateInventoryPreview__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Refreshes the inventory preview for the selected row.
  *
  * Hides the points group (+0x6C), the small bolt icon (+0x84) and the points cost (+0x7C). For an item (flag 4, not a
  * category) shows the points group, takes the row's points (+0xA78) and, when the icons are loaded and the item has a
- * name, shows the icon with its texture (cFEStateCharEquip_getIconID). Finally updates the points preview bar (cFEStateCharEquip_updatePolyEquipPreviewBar) with
+ * name, shows the icon with its texture (cFEStateCharEquip::getIconID). Finally updates the points preview bar (cFEStateCharEquip::updatePolyEquipPreviewBar) with
  * the row's points, or 0.
  */
 void cFEStateCharEquip::updateInventoryPreview()
@@ -1480,7 +1480,7 @@ void cFEStateCharEquip::updateInventoryPreview()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updateStorePreview);
+INCLUDE_ASM("fe/festatecharequip", updateStorePreview__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 // getDollarString formats a dollar amount (its definition in fe/festatecharequip takes the amount as a void*).
 
@@ -1523,12 +1523,12 @@ void cFEStateCharEquip::updateStorePreview()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updateCharacterModel);
+INCLUDE_ASM("fe/festatecharequip", updateCharacterModel__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
- * Requeues the user's front-end rider's textures for the character's current items (cFERider_loadTextures with 0, 1).
+ * Requeues the user's front-end rider's textures for the character's current items (cFERider::loadTextures with 0, 1).
  *
- * cFEStateCharEquip_onWidgetEvent calls it after equipping or removing an item.
+ * cFEStateCharEquip::onWidgetEvent calls it after equipping or removing an item.
  */
 void cFEStateCharEquip::updateCharacterModel()
 {
@@ -1540,12 +1540,12 @@ void cFEStateCharEquip::updateCharacterModel()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_scrollRows);
+INCLUDE_ASM("fe/festatecharequip", scrollRows__17cFEStateCharEquipi);
 #ifdef SKIP_ASM
-extern "C" int cFEStateCharEquip_drawInventoryRows(cFEStateCharEquip* self);
-extern "C" int cFEStateCharEquip_drawStoreRows(cFEStateCharEquip* self);
-extern "C" void cFEStateCharEquip_drawInventoryRow(cFEStateCharEquip* self, int idx);
-extern "C" void cFEStateCharEquip_drawStoreRow(cFEStateCharEquip* self, int idx);
+extern "C" int drawInventoryRows__17cFEStateCharEquip(cFEStateCharEquip* self);
+extern "C" int drawStoreRows__17cFEStateCharEquip(cFEStateCharEquip* self);
+extern "C" void drawInventoryRow__17cFEStateCharEquipi(cFEStateCharEquip* self, int idx);
+extern "C" void drawStoreRow__17cFEStateCharEquipi(cFEStateCharEquip* self, int idx);
 
 static inline int isMode1_19AD18(cFEStateCharEquip* self)
 {
@@ -1564,7 +1564,7 @@ static inline void copyRow_19AD18(cFEStateCharEquip* self, int dst, int src)
 /**
  * Scrolls the equip screen's six item rows by @p n.
  *
- * Beyond six rows either way redraws all rows (cFEStateCharEquip_drawStoreRows in the store, cFEStateCharEquip_drawInventoryRows in the inventory). Otherwise
+ * Beyond six rows either way redraws all rows (cFEStateCharEquip::drawStoreRows in the store, cFEStateCharEquip::drawInventoryRows in the inventory). Otherwise
  * copies each kept row from the row @p n away (the source text's mColour passed to setColour, its string, and the
  * icon's visibility from bit 6 (mVisible) of the source icon's mAttr) and redraws the rows that came into view. No
  * call site was found in the asm.
@@ -1621,7 +1621,7 @@ void cFEStateCharEquip::scrollRows(int n)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_hasInventoryItemInCategory);
+INCLUDE_ASM("fe/festatecharequip", hasInventoryItemInCategory__17cFEStateCharEquipiP16cBECharProfileDBi);
 #ifdef SKIP_ASM
 struct sEquipEntry_AFD0 {
     unsigned short f0;
@@ -1644,7 +1644,7 @@ static inline sEquipEntry_AFD0* getEntry_AFD0(cBECharProfileDB* db, int id)
     return 0;
 }
 
-extern "C" bool cFEStateCharEquip_hasInventoryItemInCategory(cFEStateCharEquip* self, int library,
+extern "C" bool hasInventoryItemInCategory__17cFEStateCharEquipiP16cBECharProfileDBi(cFEStateCharEquip* self, int library,
                                                              cBECharProfileDB* db, int itemId);
 
 /**
@@ -1678,7 +1678,7 @@ bool cFEStateCharEquip::hasInventoryItemInCategory(int library, cBECharProfileDB
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_isStoreCategoryEmpty);
+INCLUDE_ASM("fe/festatecharequip", isStoreCategoryEmpty__17cFEStateCharEquipiP16cBECharProfileDBi);
 #ifdef SKIP_ASM
 static inline tBEProfileBolt* getEntry_B098(cBECharProfileDB* db, int id)
 {
@@ -1689,7 +1689,7 @@ static inline tBEProfileBolt* getEntry_B098(cBECharProfileDB* db, int id)
     return 0;
 }
 
-extern "C" bool cFEStateCharEquip_isStoreCategoryEmpty(
+extern "C" bool isStoreCategoryEmpty__17cFEStateCharEquipiP16cBECharProfileDBi(
         cFEStateCharEquip* self, int library, cBECharProfileDB* db, int itemId);
 
 /**
@@ -1773,8 +1773,8 @@ extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat) __asm_
  *
  * Lists the category's items (cBEBoltDB::collectCategoryBolts) into the list at +0x124 (count +0x958, cleared first), keeping only named
  * items and categories. In the store (mode 1): items whose character entry lacks flag 2 and whose store number matches
- * +0xCC (or +0xCC is -1), and categories with something to buy (cFEStateCharEquip_isStoreCategoryEmpty). In the inventory: items whose entry has
- * flag 2 and categories holding one (cFEStateCharEquip_hasInventoryItemInCategory). Sorts the list (qsort with compareEquipItems).
+ * +0xCC (or +0xCC is -1), and categories with something to buy (cFEStateCharEquip::isStoreCategoryEmpty). In the inventory: items whose entry has
+ * flag 2 and categories holding one (cFEStateCharEquip::hasInventoryItemInCategory). Sorts the list (qsort with compareEquipItems).
  *
  * @param selfv  the equip state
  * @param cat  the category
@@ -1805,7 +1805,7 @@ extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat)
                     continue;
             }
             tBEProfileBolt* entry = getEntry_B180(db, it->id);
-            if ((it->flags & 0x20) && cFEStateCharEquip_isStoreCategoryEmpty((cFEStateCharEquip*)self, lib, (cBECharProfileDB*)db, it->id) == 0) {
+            if ((it->flags & 0x20) && isStoreCategoryEmpty__17cFEStateCharEquipiP16cBECharProfileDBi((cFEStateCharEquip*)self, lib, (cBECharProfileDB*)db, it->id) == 0) {
                 self->items[self->count] = it;
                 self->count++;
             } else if (!(it->flags & 0x20) && !(entry->flags & 2)
@@ -1830,7 +1830,7 @@ extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat)
             }
             tBEProfileBolt* entry = getEntry_B180(db, it->id);
             if ((!(it->flags & 0x20) && (entry->flags & 2))
-                || ((it->flags & 0x20) && cFEStateCharEquip_hasInventoryItemInCategory((cFEStateCharEquip*)self, lib, db, it->id) != 0)) {
+                || ((it->flags & 0x20) && hasInventoryItemInCategory__17cFEStateCharEquipiP16cBECharProfileDBi((cFEStateCharEquip*)self, lib, db, it->id) != 0)) {
                 self->items[self->count] = it;
                 self->count++;
             }
@@ -1892,7 +1892,7 @@ extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_removeItem);
+INCLUDE_ASM("fe/festatecharequip", removeItem__17cFEStateCharEquipi);
 #ifdef SKIP_ASM
 /**
  * Removes entry @p idx from the equip screen's item list and keeps the menu's top row and selection in range.
@@ -1935,10 +1935,10 @@ bool cFEStateCharEquip::removeItem(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_drawInventoryRows);
+INCLUDE_ASM("fe/festatecharequip", drawInventoryRows__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
- * Draws the inventory rows from the menu's top row (cFEStateCharEquip_drawInventoryRow), up to six or the end of the list.
+ * Draws the inventory rows from the menu's top row (cFEStateCharEquip::drawInventoryRow), up to six or the end of the list.
  *
  * @return the number of rows drawn
  */
@@ -1956,10 +1956,10 @@ int cFEStateCharEquip::drawInventoryRows()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_drawStoreRows);
+INCLUDE_ASM("fe/festatecharequip", drawStoreRows__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
- * Draws the store rows from the menu's top row (cFEStateCharEquip_drawStoreRow), up to six or the end of the list.
+ * Draws the store rows from the menu's top row (cFEStateCharEquip::drawStoreRow), up to six or the end of the list.
  *
  * @return the number of rows drawn
  */
@@ -1977,7 +1977,7 @@ int cFEStateCharEquip::drawStoreRows()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_redrawRows);
+INCLUDE_ASM("fe/festatecharequip", redrawRows__17cFEStateCharEquipii);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -2045,7 +2045,7 @@ void cFEStateCharEquip::redrawRows(int reset, int select)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_drawInventoryRow);
+INCLUDE_ASM("fe/festatecharequip", drawInventoryRow__17cFEStateCharEquipi);
 #ifdef SKIP_ASM
 static inline tBEProfileBolt* getEntry_19B7E0(cBECharProfileDB* p, int idx)
 {
@@ -2118,7 +2118,7 @@ void cFEStateCharEquip::drawInventoryRow(int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_drawStoreRow);
+INCLUDE_ASM("fe/festatecharequip", drawStoreRow__17cFEStateCharEquipi);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -2171,7 +2171,7 @@ void cFEStateCharEquip::drawStoreRow(int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updateBankWidget);
+INCLUDE_ASM("fe/festatecharequip", updateBankWidget__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Shows the money (+0xC0) in the bank text (+0x64) through getDollarString.
@@ -2185,7 +2185,7 @@ void cFEStateCharEquip::updateBankWidget()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updateHeading);
+INCLUDE_ASM("fe/festatecharequip", updateHeading__17cFEStateCharEquipi);
 #ifdef SKIP_ASM
 static inline tBEBoltDef* findEntryK19BBE0(cBEBoltDB* t, int g, int key)
 {
@@ -2219,7 +2219,7 @@ void cFEStateCharEquip::updateHeading(int id)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updatePolyBar);
+INCLUDE_ASM("fe/festatecharequip", updatePolyBar__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Shows the equip points bar (+0x70) scaled to the current points (+0xC4).
@@ -2246,7 +2246,7 @@ void cFEStateCharEquip::updatePolyBar()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updatePolyEquipPreviewBar);
+INCLUDE_ASM("fe/festatecharequip", updatePolyEquipPreviewBar__17cFEStateCharEquipi);
 #ifdef SKIP_ASM
 /**
  * Shows the equip points preview bar (+0x74) for the current points plus @p delta.
@@ -2286,13 +2286,13 @@ void cFEStateCharEquip::updatePolyEquipPreviewBar(int delta)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_buySelectedItem);
+INCLUDE_ASM("fe/festatecharequip", buySelectedItem__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Buys the selected item: stores the result of cBEBoltInterface::buyBolt (BE interface 9, the user, the character, the item's id,
  * 1) as the money (+0xC0).
  *
- * cFEStateCharEquip_onPopupEvent calls it when the buy popup closes with a yes.
+ * cFEStateCharEquip::onPopupEvent calls it when the buy popup closes with a yes.
  */
 void cFEStateCharEquip::buySelectedItem()
 {
@@ -2303,7 +2303,7 @@ void cFEStateCharEquip::buySelectedItem()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_toggleSelectedItem);
+INCLUDE_ASM("fe/festatecharequip", toggleSelectedItem__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 static inline tBEProfileBolt* getItemK19BEE8(cBECharProfileDB* l, int id)
 {
@@ -2358,7 +2358,7 @@ INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_update3DPositions);
 // reload; before that they lengthen yaw's live range from 166 to 169 insns, so global-alloc ranks the 0.0174533 constant above yaw and
 // they take retail's fs3/fs4); plain form 99.95%. Byte-identical and behaves like the plain form; landed marked under
 // the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
+extern "C" cFERider* getHuman1__15cFERiderManageri(void* self, int a1);
 
 struct sXform_BFE8
 {
@@ -2366,8 +2366,8 @@ struct sXform_BFE8
     tQuaternion rot;
 };
 
-extern "C" void cFERider_setPose(void* rider, sXform_BFE8* xf);
-extern "C" void cFERider_setBoardPose(void* rider, sXform_BFE8* xf);
+extern "C" void setPose__8cFERiderRC5tPose(void* rider, sXform_BFE8* xf);
+extern "C" void setBoardPose__8cFERiderRC5tPose(void* rider, sXform_BFE8* xf);
 extern "C" void setupCamWithPosAndTarget__13cSimpleCameraRC8t4VectorT1(void* cam, tQuaternion* a, tQuaternion* b);
 
 // PORT: PS2-only VU0 macro-mode asm (vector difference a - b).
@@ -2445,15 +2445,15 @@ static inline void VecAdd_BFE8(tQuaternion& dst, const tQuaternion& a, const tQu
  * (-105, -100 + zoom x 320, -80 + pan x zoom x 65) (zoom +0xAA4, pan +0xAA8) and the board at (265.75, -1073.5, -232);
  * state 2 puts the rider at (-250, -650, -215) and the board at (-100, 45, 15); states 3 and 4 ease (0.2 of the gap per
  * call) toward the state-2 and state-1 positions and switch to that state when close. The rider (+0xAC0) is turned
- * +0xAAC + 80 degrees about Z (cFERider_setPose); the board (+0xAD0) is turned 245 degrees about Z, 320 about Y and its
- * spin angle (+0xAB0, one degree more per call) + 90 about X (cFERider_setBoardPose). Always places the camera (RealFE + 0x10,
+ * +0xAAC + 80 degrees about Z (cFERider::setPose); the board (+0xAD0) is turned 245 degrees about Z, 320 about Y and its
+ * spin angle (+0xAB0, one degree more per call) + 90 about X (cFERider::setBoardPose). Always places the camera (RealFE + 0x10,
  * cSimpleCamera::setupCamWithPosAndTarget) at (-110, 394, 0) looking at (-35, 0, 0) and stores 0.43633 (25 degrees) in its first word.
  *
  * @param vself  the equip state
  */
 extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
 {
-    cFERider* rider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, vself->mUserNum);
+    cFERider* rider = getHuman1__15cFERiderManageri(&SSXApp->RealFE->mRiderManager, vself->mUserNum);
     int ok = 0;
     if (*(unsigned int*)rider < 10 && rider->mDoneLoadingTextures != 0) {
         ok = rider->mCompiledModel != 0;
@@ -2539,7 +2539,7 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
         xf.rot = xf.rot * AxisAngle(t4vect_XAxis, zero);
         xf.rot = xf.rot * AxisAngle(t4vect_YAxis, zero);
         xf.rot = xf.rot * AxisAngle(t4vect_ZAxis, (yaw + 80.0f) * 0.01745329424738884f);
-        cFERider_setPose(rider, &xf);
+        setPose__8cFERiderRC5tPose(rider, &xf);
         xf.pos = *(tQuaternion*)&vself->mBoardPos;
         xf.rot.w = 1.0f;
         xf.rot.x = zero;
@@ -2552,7 +2552,7 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
         xf.rot = xf.rot * AxisAngle(t4vect_ZAxis, 245.0f * 0.01745329424738884f);
         xf.rot = xf.rot * AxisAngle(t4vect_YAxis, 320.0f * 0.01745329424738884f);
         xf.rot = xf.rot * AxisAngle(t4vect_XAxis, (vself->mBoardRotation + 90.0f) * 0.01745329424738884f);
-        cFERider_setBoardPose(rider, &xf);
+        setBoardPose__8cFERiderRC5tPose(rider, &xf);
     }
     cRealFE* cam = (cRealFE*)SSXApp->RealFE;
     tQuaternion pos;
@@ -2571,14 +2571,14 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_openBuyPopup);
+INCLUDE_ASM("fe/festatecharequip", openBuyPopup__17cFEStateCharEquipP10tBEBoltDef);
 #ifdef SKIP_ASM
-extern "C" void cBuyPopupInfo_initBuyBolt(cBuyPopupInfo* self, const char* boltName, int cost, int money);
+extern "C" void initBuyBolt__13cBuyPopupInfoiii(cBuyPopupInfo* self, const char* boltName, int cost, int money);
 
 /**
  * Opens the buy popup for an item.
  *
- * Constructs a cUIStateBuyPopup (0x70 bytes) for the user, sets it up for the item (cBuyPopupInfo_initBuyBolt with the
+ * Constructs a cUIStateBuyPopup (0x70 bytes) for the user, sets it up for the item (cBuyPopupInfo::initBuyBolt with the
  * item's name, its price x 10 and the money mMoneyAvailable) and pushes it on the state stack.
  *
  * @param item  the item
@@ -2591,7 +2591,7 @@ void cFEStateCharEquip::openBuyPopup(tBEBoltDef* item)
     if (price > 0) {
         price *= 10;
     }
-    cBuyPopupInfo_initBuyBolt(&popup->mInfo, name, price, mMoneyAvailable);
+    initBuyBolt__13cBuyPopupInfoiii(&popup->mInfo, name, price, mMoneyAvailable);
     mpEngine->mStateStack.pushPopup(popup);
 }
 #endif

@@ -4,9 +4,9 @@
 #include "libc.h"
 
 //100%
-INCLUDE_ASM("fe/feflowstate", cFEFlowState_setNumStates);
+INCLUDE_ASM("fe/feflowstate", setNumStates__12cFEFlowStatei);
 #ifdef SKIP_ASM
-extern "C" void cFEFlowState_purge(cFEFlowState* self);
+extern "C" void purge__12cFEFlowState(cFEFlowState* self);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
 /**
@@ -27,12 +27,12 @@ void cFEFlowState::setNumStates(int NumStates)
 #endif
 
 //100%
-INCLUDE_ASM("fe/feflowstate", cFEFlowState_purge);
+INCLUDE_ASM("fe/feflowstate", purge__12cFEFlowState);
 #ifdef SKIP_ASM
 /**
  * Frees the flow state's value array (+0x4, cMemMan_free) when there is one and sets the state count (+0x0) to 0.
  *
- * cFEFlowState_setNumStates calls it before allocating a new array; cRealFE_loseFocus calls it on the front-end flow
+ * cFEFlowState::setNumStates calls it before allocating a new array; cRealFE::loseFocus calls it on the front-end flow
  * state gFlowState.
  */
 void cFEFlowState::purge()
@@ -47,7 +47,7 @@ void cFEFlowState::purge()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feflowstate", cFEFlowState_getValue);
+INCLUDE_ASM("fe/feflowstate", getValue__12cFEFlowStatec);
 #ifdef SKIP_ASM
 /**
  * Returns the flow state's saved value for one state: the signed byte at index @p index of the array at +0x4.
@@ -64,7 +64,7 @@ signed char cFEFlowState::getValue(char index)
 #endif
 
 //100%
-INCLUDE_ASM("fe/feflowstate", cFEFlowState_setValue);
+INCLUDE_ASM("fe/feflowstate", setValue__12cFEFlowStatecc);
 #ifdef SKIP_ASM
 /**
  * Stores the flow state's value for one state: writes @p value as a byte at index @p index of the array at +0x4.

@@ -68,21 +68,21 @@
 extern "C" int BuddyMan_isLoggedIn(void* self);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
-extern "C" cFEStateLobbyMenu* cFEStateLobbyMenu_cFEStateLobbyMenu(cFEStateLobbyMenu* self, cUIEngine* a1);
+extern "C" cFEStateLobbyMenu* __17cFEStateLobbyMenuP9cUIEngine(cFEStateLobbyMenu* self, cUIEngine* a1);
 struct cBXString;
 struct cUIScreen;
 extern "C" void sprintf1_v(void* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_cFEStateLobbyMenu);
+INCLUDE_ASM("fe/festatenetlobby", __17cFEStateLobbyMenuP9cUIEngine);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 /**
  * Constructs the online lobby screen state ("231lobby_menu"): empty names and no widgets bound yet.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet, no parent), stores cFEStateLobbyMenu_vtbl and mHashName 0x3C,
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet, no parent), stores cFEStateLobbyMenu_vtbl and mHashName 0x3C,
  * points mszRoomName and mszChannelName at the empty string cBXString_EmptyString, and zeroes miFirstPlayer, both menus, the
  * ten player texts, mpText3InRoom, the four channel lists, pairs, arrows, locks and rows, and the player up / down
  * arrows.
@@ -112,7 +112,7 @@ cFEStateLobbyMenu::cFEStateLobbyMenu(cUIEngine* pEngine) : cFEStateNet(pEngine, 
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_onCreateScreen);
+INCLUDE_ASM("fe/festatenetlobby", onCreateScreen__17cFEStateLobbyMenu);
 #ifdef SKIP_ASM
 /**
  * Opens the "231lobby_menu" screen and, once it exists, calls the state's virtual slot 28.
@@ -130,7 +130,7 @@ void cFEStateLobbyMenu::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_publishPresence);
+INCLUDE_ASM("fe/festatenetlobby", publishPresence__17cFEStateLobbyMenu);
 #ifdef SKIP_ASM
 /**
  * Makes sure BuddyMan exists and is started, then sets the player's buddy presence for the lobby.
@@ -156,20 +156,20 @@ void cFEStateLobbyMenu::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_onGainTransition);
+INCLUDE_ASM("fe/festatenetlobby", onGainTransition__17cFEStateLobbyMenub);
 #ifdef SKIP_ASM
-extern "C" void cFEStateLobbyMenu_rebuildChannelLists(cFEStateLobbyMenu* self);
-extern "C" void cFEStateLobbyMenu_selectChannelRoom(cFEStateLobbyMenu* self, cUIThing* id);
-extern "C" void cFEStateLobbyMenu_updatePlayerScrollArrows(cFEStateLobbyMenu*);
+extern "C" void rebuildChannelLists__17cFEStateLobbyMenu(cFEStateLobbyMenu* self);
+extern "C" void selectChannelRoom__17cFEStateLobbyMenuP8cUIThing(cFEStateLobbyMenu* self, cUIThing* id);
+extern "C" void updatePlayerScrollArrows__17cFEStateLobbyMenu(cFEStateLobbyMenu*);
 
 
 /**
  * Refreshes the lobby's channel lists and player list when the screen gains focus.
  *
- * On the first time it calls virtual slot 32 (cFEStateLobbyMenu_publishPresence), clears mbRoomChanged and refreshes the channel lists
- * (cFEStateLobbyMenu_rebuildChannelLists), the player arrows (cFEStateLobbyMenu_updatePlayerScrollArrows) and channel 0's pair (cFEStateLobbyMenu_selectChannelRoom). Otherwise, after a room
+ * On the first time it calls virtual slot 32 (cFEStateLobbyMenu::publishPresence), clears mbRoomChanged and refreshes the channel lists
+ * (cFEStateLobbyMenu::rebuildChannelLists), the player arrows (cFEStateLobbyMenu::updatePlayerScrollArrows) and channel 0's pair (cFEStateLobbyMenu::selectChannelRoom). Otherwise, after a room
  * change, it refreshes the lists, clamps miSelectedRoom to the selected channel's row count, reselects it, the
- * channel in MenuRoomMenus and its pair, and the player list (cFEStateLobbyMenu_showChannelArrow).
+ * channel in MenuRoomMenus and its pair, and the player list (cFEStateLobbyMenu::showChannelArrow).
  *
  * @param reset  nonzero on the first transition (On Tour bFirstTime)
  * @return always 0
@@ -203,10 +203,10 @@ bool cFEStateLobbyMenu::onGainTransition(bool reset)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_onUpdate__FPv);
+INCLUDE_ASM("fe/festatenetlobby", onUpdate__17cFEStateLobbyMenu);
 #ifdef SKIP_ASM
 /**
- * Runs one frame of the lobby screen: only the cFEStateNet update (cFEStateNet_onUpdate).
+ * Runs one frame of the lobby screen: only the cFEStateNet update (cFEStateNet::onUpdate).
  */
 void cFEStateLobbyMenu::onUpdate()
 {
@@ -215,7 +215,7 @@ void cFEStateLobbyMenu::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetlobby", onWidgetCreate__17cFEStateLobbyMenuP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -322,7 +322,7 @@ void cFEStateLobbyMenu::onWidgetCreate(cUIThing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetlobby", onWidgetEvent__17cFEStateLobbyMenuP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -332,9 +332,9 @@ INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_onWidgetEvent);
  * kONCHANGE on channel list i stores its row in miChannelRow[i], resets miFirstPlayer, makes the row's id miRoomId,
  * shows lock i from LobbyMan_isRoomLocked(LobbyMan, id) and asks LobbyMan for the room (LobbyMan_peekRoom). kONNEXT on
  * "TextCreateRoom" pushes a cFEStateNetCreateRoomPopup (id 0x823); on channel pair i it enters that list's selected
- * room (cFEStateLobbyMenu_joinRoomById) when its id is not -1. kONPREV returns to cFEStateOnlineMainMenu; kONOPTION sets mbRoomChanged
- * with the RoomMenus channel (its selected item's mMiscData) and that channel list's row; kONMISC calls cFEStateNet_openMessenger
- * unless mAttrState bits 1-2 are set; kONKEYBOARDEND cFEStateLobbyMenu_handleKeyboardText; the rest go to the cFEStateNet handler.
+ * room (cFEStateLobbyMenu::joinRoomById) when its id is not -1. kONPREV returns to cFEStateOnlineMainMenu; kONOPTION sets mbRoomChanged
+ * with the RoomMenus channel (its selected item's mMiscData) and that channel list's row; kONMISC calls cFEStateNet::openMessenger
+ * unless mAttrState bits 1-2 are set; kONKEYBOARDEND cFEStateLobbyMenu::handleKeyboardText; the rest go to the cFEStateNet handler.
  *
  * @param pWidget  the widget (On Tour pWidget)
  * @param msg  the widget event (On Tour Event)
@@ -409,15 +409,15 @@ void cFEStateLobbyMenu::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_handleKeyboardText);
+INCLUDE_ASM("fe/festatenetlobby", handleKeyboardText__17cFEStateLobbyMenu);
 #ifdef SKIP_ASM
-extern "C" void cFEStateLobbyMenu_joinRoomByName(cFEStateLobbyMenu* self, const char* a1, void* a2);
+extern "C" void joinRoomByName__17cFEStateLobbyMenuPCcPv(cFEStateLobbyMenu* self, const char* a1, void* a2);
 
 /**
  * Enters the pending password-protected room once the password keyboard closes.
  *
- * Acts only when the keyboard popup's miMiscData (mpKeyboard + 0x18) is 8, the id cFEStateLobbyMenu_onRoomPasswordPopupEvent opens it with: then
- * calls cFEStateLobbyMenu_joinRoomByName with mszRoomName and the typed text (mpKeyboard + 0x74). cFEStateLobbyMenu_onWidgetEvent calls it
+ * Acts only when the keyboard popup's miMiscData (mpKeyboard + 0x18) is 8, the id cFEStateLobbyMenu::onRoomPasswordPopupEvent opens it with: then
+ * calls cFEStateLobbyMenu::joinRoomByName with mszRoomName and the typed text (mpKeyboard + 0x74). cFEStateLobbyMenu::onWidgetEvent calls it
  * on event 13 (keyboard done).
  */
 void cFEStateLobbyMenu::handleKeyboardText()
@@ -430,7 +430,7 @@ void cFEStateLobbyMenu::handleKeyboardText()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_joinRoomById);
+INCLUDE_ASM("fe/festatenetlobby", joinRoomById__17cFEStateLobbyMenuiPCc);
 #ifdef SKIP_ASM
 /**
  * Shows the "entering room" popup and asks the lobby server to join a room by id.
@@ -464,12 +464,12 @@ void cFEStateLobbyMenu::joinRoomById(int roomId, const char* str)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_joinRoomByName);
+INCLUDE_ASM("fe/festatenetlobby", joinRoomByName__17cFEStateLobbyMenuPCcPv);
 #ifdef SKIP_ASM
 /**
  * Shows the "entering room" popup and asks the lobby server to join a room by name.
  *
- * Like cFEStateLobbyMenu_joinRoomById, but the room is given by name: LobbyMan_joinRoom(LobbyMan, name, password or 0), with
+ * Like cFEStateLobbyMenu::joinRoomById, but the room is given by name: LobbyMan_joinRoom(LobbyMan, name, password or 0), with
  * mbRoomHasPassword set when a non-empty password is passed. mszRoomName is set to the name.
  *
  * @param roomName  the room's name
@@ -496,7 +496,7 @@ void cFEStateLobbyMenu::joinRoomByName(const char* roomName, void* password)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_createRoom);
+INCLUDE_ASM("fe/festatenetlobby", createRoom__17cFEStateLobbyMenuPCcPcT1);
 #ifdef SKIP_ASM
 extern "C" void LobbyMan_createRoom(void* self, char* a1, const char* a2, const char* a3);
 
@@ -505,7 +505,7 @@ extern "C" void LobbyMan_createRoom(void* self, char* a1, const char* a2, const 
  *
  * An empty name shows "kT_POPUP231UniqueRoom" with one "kT_BTNOK" option (miMiscData 0x824). Otherwise a buttonless
  * "kT_POPUP231SubmittingCreateRoom" popup (miMiscData 0x828, mbReceivePrev 0) is shown and LobbyMan_createRoom sends the
- * 'room' request with the channel name, the room name and the password (0 when empty). Called by cFEStateLobbyMenu_onCreateRoomPopupEvent with the
+ * 'room' request with the channel name, the room name and the password (0 when empty). Called by cFEStateLobbyMenu::onCreateRoomPopupEvent with the
  * create-room popup's mszRoomName, mszChannelName and mszPassword.
  *
  * @param namePtr  the room name
@@ -540,23 +540,23 @@ void cFEStateLobbyMenu::createRoom(const char* namePtr, char* channelName, const
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_onNetEvent);
+INCLUDE_ASM("fe/festatenetlobby", onNetEvent__17cFEStateLobbyMenuiPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" const char* cUIListBox_getCurrentAsciiText(void* a);
-extern "C" void cFEStateLobbyMenu_handleErrorEvent(cFEStateLobbyMenu* self, int a1, void* a2);
+extern "C" void handleErrorEvent__17cFEStateLobbyMenuiPv(cFEStateLobbyMenu* self, int a1, void* a2);
 
 /**
  * Handles the lobby events of the lobby menu (cFEStateLobbyMenu's vtable slot 31).
  *
- * 0xE0 calls cFEStateLobbyMenu_redrawPlayerList with miRoomId. 0xDF sets miSelectedChannel from the selected row of mpMenuRoomMenus and, for
+ * 0xE0 calls cFEStateLobbyMenu::redrawPlayerList with miRoomId. 0xDF sets miSelectedChannel from the selected row of mpMenuRoomMenus and, for
  * a channel below 4, copies that channel list's current text into mszChannelName, then refreshes the lists
- * (cFEStateLobbyMenu_rebuildChannelLists, cFEStateLobbyMenu_restoreChannelSelections). 0xDC and 0xE4 switch to a new cFEStateChatRoom (cMemMan_alloc 0x73C, cFEStateNet_pushState).
- * kNetEvent_Error (a lobby error reply) goes to cFEStateLobbyMenu_handleErrorEvent. Any other id returns cFEStateNet_onNetEvent's result.
+ * (cFEStateLobbyMenu::rebuildChannelLists, cFEStateLobbyMenu::restoreChannelSelections). 0xDC and 0xE4 switch to a new cFEStateChatRoom (cMemMan_alloc 0x73C, cFEStateNet::pushState).
+ * kNetEvent_Error (a lobby error reply) goes to cFEStateLobbyMenu::handleErrorEvent. Any other id returns cFEStateNet::onNetEvent's result.
  *
  * @param msgId  the net event id
  * @param data  the event's message
- * @return 0 for the handled ids, else cFEStateNet_onNetEvent's result
+ * @return 0 for the handled ids, else cFEStateNet::onNetEvent's result
  */
 int cFEStateLobbyMenu::onNetEvent(int msgId, void* data)
 {
@@ -588,16 +588,16 @@ int cFEStateLobbyMenu::onNetEvent(int msgId, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_handleErrorEvent);
+INCLUDE_ASM("fe/festatenetlobby", handleErrorEvent__17cFEStateLobbyMenuiPv);
 #ifdef SKIP_ASM
-extern "C" void cFEStateLobbyMenu_handleCreateRoomError(cFEStateLobbyMenu* self, void* a2);
-extern "C" void cFEStateLobbyMenu_handleJoinRoomError(cFEStateLobbyMenu* self, void* a2);
+extern "C" void handleCreateRoomError__17cFEStateLobbyMenuPv(cFEStateLobbyMenu* self, void* a2);
+extern "C" void handleJoinRoomError__17cFEStateLobbyMenuPv(cFEStateLobbyMenu* self, void* a2);
 
 /**
  * Routes a lobby error reply (event 258) by the popup that is waiting for it.
  *
- * When mAttrState has bit 1 or 2 set and the open popup's miMiscData is 0x828 (creating a room) it calls cFEStateLobbyMenu_handleCreateRoomError;
- * for 0x829 (entering a room) cFEStateLobbyMenu_handleJoinRoomError. In every other case the event goes to cFEStateNet_onNetEvent.
+ * When mAttrState has bit 1 or 2 set and the open popup's miMiscData is 0x828 (creating a room) it calls cFEStateLobbyMenu::handleCreateRoomError;
+ * for 0x829 (entering a room) cFEStateLobbyMenu::handleJoinRoomError. In every other case the event goes to cFEStateNet::onNetEvent.
  *
  * @param msgId  the net event id (258)
  * @param data  the error message
@@ -623,7 +623,7 @@ void cFEStateLobbyMenu::handleErrorEvent(int msgId, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_handleJoinRoomError);
+INCLUDE_ASM("fe/festatenetlobby", handleJoinRoomError__17cFEStateLobbyMenuPv);
 #ifdef SKIP_ASM
 /**
  * Handles the lobby's refusal to let the player into a room.
@@ -632,7 +632,7 @@ INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_handleJoinRoomError);
  * (a password is needed), when none was given (mbRoomHasPassword 0), formats the localised "kT_POPUP231RoomPassword"
  * with mszRoomName into mustrPopupText (sprintf1; the string comes from SSXApp->FELocale's virtual slot 4) and shows it
  * as a unicode message with the options "kT_POPUP231EnterPassword" and "kT_BTNCancel" (miMiscData 0x82A). Every other
- * case, including a wrong password, goes to cFEStateNet_onNetEvent.
+ * case, including a wrong password, goes to cFEStateNet::onNetEvent.
  *
  * @param msgPtr  the error event (an online_ErrorEvent)
  */
@@ -679,13 +679,13 @@ void cFEStateLobbyMenu::handleJoinRoomError(void* msgPtr)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_handleCreateRoomError);
+INCLUDE_ASM("fe/festatenetlobby", handleCreateRoomError__17cFEStateLobbyMenuPv);
 #ifdef SKIP_ASM
 /**
  * Handles the lobby's refusal to create a room.
  *
  * Status 'full' shows "kT_POPUP231MaxRooms" (miMiscData 0x825), 'dupl' "kT_POPUP231AlreadyExists" (0x826) and 'filt'
- * "kT_POPUPCMNProfanityRoom" (0x827), each with one "kT_BTNOK" option. Other codes go to cFEStateNet_onNetEvent.
+ * "kT_POPUPCMNProfanityRoom" (0x827), each with one "kT_BTNOK" option. Other codes go to cFEStateNet::onNetEvent.
  *
  * @param msgPtr  the error message (status code at +8)
  */
@@ -737,14 +737,14 @@ void cFEStateLobbyMenu::handleCreateRoomError(void* msgPtr)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_onWidgetMenu);
+INCLUDE_ASM("fe/festatenetlobby", onWidgetMenu__17cFEStateLobbyMenuP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Handles the lobby's menu events: a channel change in MenuRoomMenus and scrolling in MenuPlayers.
  *
- * kSCROLLCHANGE on MenuRoomMenus refreshes the player list and pair for its selected item (+0xA0) (cFEStateLobbyMenu_showChannelArrow,
- * cFEStateLobbyMenu_selectChannelRoom); kSCROLLUPDATE on MenuPlayers stores @p index as miFirstPlayer and redraws the players of miRoomId
- * (cFEStateLobbyMenu_redrawPlayerList).
+ * kSCROLLCHANGE on MenuRoomMenus refreshes the player list and pair for its selected item (+0xA0) (cFEStateLobbyMenu::showChannelArrow,
+ * cFEStateLobbyMenu::selectChannelRoom); kSCROLLUPDATE on MenuPlayers stores @p index as miFirstPlayer and redraws the players of miRoomId
+ * (cFEStateLobbyMenu::redrawPlayerList).
  *
  * @param obj  the menu (On Tour pMenu)
  * @param msg  the menu event (On Tour Event)
@@ -832,12 +832,12 @@ extern "C" int cFEStateLobbyMenu_onWidgetPair(cFEStateLobbyMenu* self_, int id, 
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_onCreateRoomPopupEvent);
+INCLUDE_ASM("fe/festatenetlobby", onCreateRoomPopupEvent__17cFEStateLobbyMenuP26cFEStateNetCreateRoomPopupi);
 #ifdef SKIP_ASM
 /**
  * Popup handler for the 0x823 popup (cFEStateNetCreateRoomPopup): on done, creates the room it describes.
  *
- * Always runs the default handler cFEStateNet_onPopupEvent; on kONSCREENPOPUPOPTION0 it then calls cFEStateLobbyMenu_createRoom with
+ * Always runs the default handler cFEStateNet::onPopupEvent; on kONSCREENPOPUPOPTION0 it then calls cFEStateLobbyMenu::createRoom with
  * the popup's mszRoomName, mszChannelName and mszPassword (+0x6DC, +0x6E0, +0x6E4).
  *
  * @param popup  the create-room popup
@@ -855,15 +855,15 @@ void cFEStateLobbyMenu::onCreateRoomPopupEvent(cFEStateNetCreateRoomPopup* popup
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_onRoomPasswordPopupEvent);
+INCLUDE_ASM("fe/festatenetlobby", onRoomPasswordPopupEvent__17cFEStateLobbyMenuP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Popup handler for the 0x82A popup (room needs a password): on "enter password" opens the keyboard for it.
  *
- * On kONSCREENPOPUPOPTION0 it runs cFEStateNet_onPopupEvent and opens the keyboard (cFEStateNet_openKeyboardWithLabelID) titled
+ * On kONSCREENPOPUPOPTION0 it runs cFEStateNet::onPopupEvent and opens the keyboard (cFEStateNet::openKeyboardWithLabelID) titled
  * "kT_POPUP231EnterPassword", starting empty, keyboard id 8, at most 63 characters, with key 53 excluded from both key
- * sets (cKeyboardPopup_setIncludeKey). cFEStateLobbyMenu_handleKeyboardText picks up the result. Other events only run
- * cFEStateNet_onPopupEvent.
+ * sets (cKeyboardPopup_setIncludeKey). cFEStateLobbyMenu::handleKeyboardText picks up the result. Other events only run
+ * cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param event  the popup event
@@ -881,13 +881,13 @@ void cFEStateLobbyMenu::onRoomPasswordPopupEvent(cUIState* popup, int event)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_onPopupEvent);
+INCLUDE_ASM("fe/festatenetlobby", onPopupEvent__17cFEStateLobbyMenuP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Hands a popup's event on the lobby screen to the handler for that popup's message id.
  *
- * The id is the popup's miMiscData (+0x18): 0x823 (the create-room popup) cFEStateLobbyMenu_onCreateRoomPopupEvent, 0x82A cFEStateLobbyMenu_onRoomPasswordPopupEvent; any
- * other the cFEStateNet handler (cFEStateNet_onPopupEvent).
+ * The id is the popup's miMiscData (+0x18): 0x823 (the create-room popup) cFEStateLobbyMenu::onCreateRoomPopupEvent, 0x82A cFEStateLobbyMenu::onRoomPasswordPopupEvent; any
+ * other the cFEStateNet handler (cFEStateNet::onPopupEvent).
  *
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
  * @param Event  the popup event (On Tour Event)
@@ -909,15 +909,15 @@ void cFEStateLobbyMenu::onPopupEvent(cUIState*pPopup, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_fillHelpPopup);
+INCLUDE_ASM("fe/festatenetlobby", fillHelpPopup__17cFEStateLobbyMenuP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the help popup for the lobby screen (cFEStateLobbyMenu's vtable slot 25).
  *
- * Sets 6 help options (cFEStateNetHelpPopup_setNumHelpOptions__FPvi), the title "kT_HELP231MainLobby" (muiScreenName), one description line
- * "kT_HELP231LobbyMessage" (cFEStateNetHelpPopup_setDescription__FPvii) and the options "kT_HELPCmnChangeHighlight" (icon 3),
+ * Sets 6 help options (cFEStateNetHelpPopup::setNumHelpOptions), the title "kT_HELP231MainLobby" (muiScreenName), one description line
+ * "kT_HELP231LobbyMessage" (cFEStateNetHelpPopup::setDescription) and the options "kT_HELPCmnChangeHighlight" (icon 3),
  * "kT_HELPCmnToggleHighlight" (4), "kT_HELP231ScrollUserList" (8), "kT_HELP231EnterRoom" (0), "kT_BTNEAMessenger" (2)
- * and "kT_HELPCmnPrevious" (1) via cFEStateNetHelpPopup_setOption__FPviii.
+ * and "kT_HELPCmnPrevious" (1) via cFEStateNetHelpPopup::setOption.
  *
  * @param popup  the help popup to fill
  */
@@ -936,14 +936,14 @@ void cFEStateLobbyMenu::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_showChannelArrow);
+INCLUDE_ASM("fe/festatenetlobby", showChannelArrow__17cFEStateLobbyMenuP8cUIThing);
 #ifdef SKIP_ASM
-extern "C" void cFEStateLobbyMenu_hideChannelArrows(cFEStateLobbyMenu* self);
+extern "C" void hideChannelArrows__17cFEStateLobbyMenu(cFEStateLobbyMenu* self);
 
 /**
  * Shows the arrow of the channel whose pair widget matches @p id, after hiding all four.
  *
- * Calls cFEStateLobbyMenu_hideChannelArrows to hide the arrows, then finds @p id among the four channel pair widgets (mpChannelPair, +0x718)
+ * Calls cFEStateLobbyMenu::hideChannelArrows to hide the arrows, then finds @p id among the four channel pair widgets (mpChannelPair, +0x718)
  * and calls that channel's arrow (mpChannelArrow, +0x730) virtual slot 9 with 1.
  *
  * @param pair  a channel pair widget, as stored in mpChannelPair
@@ -961,7 +961,7 @@ void cFEStateLobbyMenu::showChannelArrow(cUIThing* pair)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_hideChannelArrows);
+INCLUDE_ASM("fe/festatenetlobby", hideChannelArrows__17cFEStateLobbyMenu);
 #ifdef SKIP_ASM
 /**
  * Hides the four channel arrows: calls setVisible (virtual slot 9) with 0 on each mpChannelArrow widget.
@@ -976,7 +976,7 @@ void cFEStateLobbyMenu::hideChannelArrows()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_restoreChannelSelections);
+INCLUDE_ASM("fe/festatenetlobby", restoreChannelSelections__17cFEStateLobbyMenu);
 #ifdef SKIP_ASM
 /**
  * Re-applies each channel list's remembered selection, clamped to the list's length.
@@ -999,7 +999,7 @@ void cFEStateLobbyMenu::restoreChannelSelections()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_rebuildChannelLists);
+INCLUDE_ASM("fe/festatenetlobby", rebuildChannelLists__17cFEStateLobbyMenu);
 #ifdef SKIP_ASM
 // PORT: the data argument is an unsigned/handle value here (-1 as 0xFFFFFFFF)
 extern "C" int cUIListBox_addEntryByStringID_u(void* box, int id, unsigned int a2) __asm__("cUIListBox_addEntryByStringID");
@@ -1013,7 +1013,7 @@ extern "C" int cUIListBox_addEntryByStringID_u(void* box, int id, unsigned int a
  * voice), cFEStateLobbyMenu::advancedChannelName (2, advanced) and cFEStateLobbyMenu::eliteChannelName (3, expert);
  * rooms matching none are skipped. The part after the dot is added to that list with the room index as data, and the
  * list's virtual slot 8 is called with 0. A channel with no rooms gets one "kT_231NoAvailableRooms" entry (data -1)
- * and slot 8 with 1. Finally cFEStateLobbyMenu_restoreChannelSelections restores the selections. Likely bug (retail
+ * and slot 8 with 1. Finally cFEStateLobbyMenu::restoreChannelSelections restores the selections. Likely bug (retail
  * too): the per-channel counters are never initialised, and the "first room of the channel" test that sets the
  * channel's lock icon (mpChannelLock slot 9 with LobbyMan_isRoomLocked's result) runs after the increment, so both it
  * and the "no rooms" test depend on stack garbage.
@@ -1075,7 +1075,7 @@ void cFEStateLobbyMenu::rebuildChannelLists()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_selectChannelRoom);
+INCLUDE_ASM("fe/festatenetlobby", selectChannelRoom__17cFEStateLobbyMenuP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Selects the room of the channel whose pair widget matches @p id and shows its players.
@@ -1083,7 +1083,7 @@ INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_selectChannelRoom);
  * For the matching channel with a non-empty list it reads the current entry's data (the room index), calls the
  * channel's lock icon (mpChannelLock) setVisible (slot 9) with LobbyMan_isRoomLocked for that room; every other channel's lock
  * icon gets setVisible(0). With a room found it stores it in miRoomId, zeroes miFirstPlayer, redraws the player list
- * (cFEStateLobbyMenu_redrawPlayerList) and selects the room in LobbyMan (LobbyMan_peekRoom). Without one it writes the localised
+ * (cFEStateLobbyMenu::redrawPlayerList) and selects the room in LobbyMan (LobbyMan_peekRoom). Without one it writes the localised
  * "kT_231PlayersInRoom" (formatted with 0) into mpText3InRoom and passes -1 to both.
  *
  * @param id  a channel pair widget, as stored in mpChannelPair
@@ -1121,11 +1121,11 @@ void cFEStateLobbyMenu::selectChannelRoom(cUIThing* id)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_redrawPlayerList);
+INCLUDE_ASM("fe/festatenetlobby", redrawPlayerList__17cFEStateLobbyMenui);
 #ifdef SKIP_ASM
 /**
- * Redraws the lobby's player list and its scroll arrows: cFEStateLobbyMenu_fillPlayerRows then
- * cFEStateLobbyMenu_updatePlayerScrollArrows.
+ * Redraws the lobby's player list and its scroll arrows: cFEStateLobbyMenu::fillPlayerRows then
+ * cFEStateLobbyMenu::updatePlayerScrollArrows.
  *
  * @param room  the room index, or -1 for none
  */
@@ -1137,7 +1137,7 @@ void cFEStateLobbyMenu::redrawPlayerList(int room)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_fillPlayerRows);
+INCLUDE_ASM("fe/festatenetlobby", fillPlayerRows__17cFEStateLobbyMenui);
 #ifdef SKIP_ASM
 static inline unsigned short* Loc1BE540(char* name)
 {
@@ -1149,7 +1149,7 @@ static inline unsigned short* Loc1BE540(char* name)
 /**
  * Fills the ten player rows of the lobby with the players of the selected room, from miFirstPlayer on.
  *
- * The real signature is (self, page) (cFEStateLobbyMenu_redrawPlayerList passes the room index through a1). With page != -1 it stores
+ * The real signature is (self, page) (cFEStateLobbyMenu::redrawPlayerList passes the room index through a1). With page != -1 it stores
  * LobbyMan's player count (LobbyMan_getNumUsers) in miNumPlayers, prints the localised "kT_231PlayersInRoom" with it into
  * mpText3InRoom, stores the count in mpMenuPlayers->mScrollItemNum and, for each row i, shows player miFirstPlayer + i
  * (name from LobbyMan_getUserName, the index in the text's mMiscData, setVisible(1), setStatic(0)) or hides the row
@@ -1191,7 +1191,7 @@ void cFEStateLobbyMenu::fillPlayerRows(int page)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetlobby", cFEStateLobbyMenu_updatePlayerScrollArrows);
+INCLUDE_ASM("fe/festatenetlobby", updatePlayerScrollArrows__17cFEStateLobbyMenu);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the lobby player list's scroll arrows.

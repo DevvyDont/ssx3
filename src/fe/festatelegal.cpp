@@ -16,7 +16,7 @@
 #include "fe/festatecharequip.h"
 
 //100%
-INCLUDE_ASM("fe/festatelegal", cFEStateLegal_cFEStateLegal1);
+INCLUDE_ASM("fe/festatelegal", __13cFEStateLegalP9cUIEngineP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Constructs a legal-screen state: runs the cUIState constructor, clears +0x48 and stores cFEStateLegal_vtbl at +0x8.
@@ -33,7 +33,7 @@ cFEStateLegal::cFEStateLegal(cUIEngine* engine, cUIState* parent) : cUIState(eng
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelegal", cFEStateLegal_onCreateScreen);
+INCLUDE_ASM("fe/festatelegal", onCreateScreen__13cFEStateLegal);
 #ifdef SKIP_ASM
 /**
  * Creates the autosave notice screen ("122bAutosave") and resets its frame counter.
@@ -51,7 +51,7 @@ void cFEStateLegal::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelegal", cFEStateLegal_onUpdate);
+INCLUDE_ASM("fe/festatelegal", onUpdate__13cFEStateLegal);
 #ifdef SKIP_ASM
 struct cUIScreen;
 

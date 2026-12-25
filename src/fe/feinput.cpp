@@ -18,7 +18,7 @@
 #include "visualfx/visualeffectsman.h"
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_getState);
+INCLUDE_ASM("fe/feinput", getState__C8cFEInputc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 bool cInput_getState(cInput*, int) __asm__("cInput_getState__FPvi");
@@ -52,7 +52,7 @@ bool cFEInput::getState(char k) const
 // bool); these thunks pass an int handle.
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isStart__FPv);
+INCLUDE_ASM("fe/feinput", isStart__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's start state is active: cInput_getState(mpInput, 0x70).
@@ -66,7 +66,7 @@ bool cFEInput::isStart() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isSelect__FPv);
+INCLUDE_ASM("fe/feinput", isSelect__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's select state is active: cInput_getState(mpInput, 0x71).
@@ -80,7 +80,7 @@ bool cFEInput::isSelect() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isNext__FPv);
+INCLUDE_ASM("fe/feinput", isNext__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's next state is active: cInput_getState(mpInput, 0x7A).
@@ -94,7 +94,7 @@ bool cFEInput::isNext() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isPrevious__FPv);
+INCLUDE_ASM("fe/feinput", isPrevious__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's previous state is active: cInput_getState(mpInput, 0x7B).
@@ -108,7 +108,7 @@ bool cFEInput::isPrevious() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isOption__FPv);
+INCLUDE_ASM("fe/feinput", isOption__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's option state is active: cInput_getState(mpInput, 0x7C).
@@ -122,7 +122,7 @@ bool cFEInput::isOption() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isMisc__FPv);
+INCLUDE_ASM("fe/feinput", isMisc__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's misc state is active: cInput_getState(mpInput, 0x7D).
@@ -136,7 +136,7 @@ bool cFEInput::isMisc() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isNextHeld__FPv);
+INCLUDE_ASM("fe/feinput", isNextHeld__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the "next" button is held on the front-end input: cInput_getState(mpInput, 0x97).
@@ -150,7 +150,7 @@ bool cFEInput::isNextHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isPreviousHeld__FPv);
+INCLUDE_ASM("fe/feinput", isPreviousHeld__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the "previous" button is held on the front-end input: cInput_getState(mpInput, 0x98).
@@ -164,7 +164,7 @@ bool cFEInput::isPreviousHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isOptionHeld__FPv);
+INCLUDE_ASM("fe/feinput", isOptionHeld__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the "option" button is held on the front-end input: cInput_getState(mpInput, 0x99).
@@ -178,7 +178,7 @@ bool cFEInput::isOptionHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isMiscHeld__FPv);
+INCLUDE_ASM("fe/feinput", isMiscHeld__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the "misc" button is held on the front-end input: cInput_getState(mpInput, 0x9A).
@@ -192,7 +192,7 @@ bool cFEInput::isMiscHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isNextReleased__FPv);
+INCLUDE_ASM("fe/feinput", isNextReleased__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the "next" button was just released on the front-end input: cInput_getState(mpInput, 0x9B).
@@ -206,7 +206,7 @@ bool cFEInput::isNextReleased() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isPreviousReleased__FPv);
+INCLUDE_ASM("fe/feinput", isPreviousReleased__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the "previous" button was just released on the front-end input: cInput_getState(mpInput, 0x9C).
@@ -220,7 +220,7 @@ bool cFEInput::isPreviousReleased() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isOptionReleased__FPv);
+INCLUDE_ASM("fe/feinput", isOptionReleased__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the "option" button was just released on the front-end input: cInput_getState(mpInput, 0x9D).
@@ -234,7 +234,7 @@ bool cFEInput::isOptionReleased() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isMiscReleased__FPv);
+INCLUDE_ASM("fe/feinput", isMiscReleased__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the "misc" button was just released on the front-end input: cInput_getState(mpInput, 0x9E).
@@ -248,7 +248,7 @@ bool cFEInput::isMiscReleased() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isUp__FPv);
+INCLUDE_ASM("fe/feinput", isUp__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's up state is active: cInput_getState(mpInput, 0x72).
@@ -262,7 +262,7 @@ bool cFEInput::isUp() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isDown__FPv);
+INCLUDE_ASM("fe/feinput", isDown__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's down state is active: cInput_getState(mpInput, 0x73).
@@ -276,7 +276,7 @@ bool cFEInput::isDown() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isLeft__FPv);
+INCLUDE_ASM("fe/feinput", isLeft__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's left state is active: cInput_getState(mpInput, 0x74).
@@ -290,7 +290,7 @@ bool cFEInput::isLeft() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isRight__FPv);
+INCLUDE_ASM("fe/feinput", isRight__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether right was pressed on the front-end input: cInput_getState(mpInput, 0x75), getState's index 3.
@@ -304,7 +304,7 @@ bool cFEInput::isRight() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isUpHeld__FPv);
+INCLUDE_ASM("fe/feinput", isUpHeld__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether up is held on the front-end input: cInput_getState(mpInput, 0x93).
@@ -318,7 +318,7 @@ bool cFEInput::isUpHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isDownHeld__FPv);
+INCLUDE_ASM("fe/feinput", isDownHeld__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether down is held on the front-end input: cInput_getState(mpInput, 0x94).
@@ -332,7 +332,7 @@ bool cFEInput::isDownHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isLeftHeld__FPv);
+INCLUDE_ASM("fe/feinput", isLeftHeld__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether left is held on the front-end input: cInput_getState(mpInput, 0x95).
@@ -346,7 +346,7 @@ bool cFEInput::isLeftHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isRightHeld__FPv);
+INCLUDE_ASM("fe/feinput", isRightHeld__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether right is held on the front-end input: cInput_getState(mpInput, 0x96).
@@ -360,7 +360,7 @@ bool cFEInput::isRightHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isRShift1__FPv);
+INCLUDE_ASM("fe/feinput", isRShift1__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's R1 state is active: cInput_getState(mpInput, 0x7E).
@@ -374,7 +374,7 @@ bool cFEInput::isRShift1() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isRShift2__FPv);
+INCLUDE_ASM("fe/feinput", isRShift2__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's R2 state is active: cInput_getState(mpInput, 0x7F).
@@ -388,7 +388,7 @@ bool cFEInput::isRShift2() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isLShift1__FPv);
+INCLUDE_ASM("fe/feinput", isLShift1__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's L1 state is active: cInput_getState(mpInput, 0x80).
@@ -402,7 +402,7 @@ bool cFEInput::isLShift1() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isLShift2__FPv);
+INCLUDE_ASM("fe/feinput", isLShift2__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input's L2 state is active: cInput_getState(mpInput, 0x81).
@@ -416,7 +416,7 @@ bool cFEInput::isLShift2() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isRShift1Held__FPv);
+INCLUDE_ASM("fe/feinput", isRShift1Held__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether R1 is held on the front-end input: cInput_getState(mpInput, 0x82).
@@ -430,7 +430,7 @@ bool cFEInput::isRShift1Held() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isRShift2Held__FPv);
+INCLUDE_ASM("fe/feinput", isRShift2Held__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether R2 is held on the front-end input: cInput_getState(mpInput, 0x83).
@@ -444,7 +444,7 @@ bool cFEInput::isRShift2Held() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isLShift1Held__FPv);
+INCLUDE_ASM("fe/feinput", isLShift1Held__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether L1 is held on the front-end input: cInput_getState(mpInput, 0x84).
@@ -458,7 +458,7 @@ bool cFEInput::isLShift1Held() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isLShift2Held__FPv);
+INCLUDE_ASM("fe/feinput", isLShift2Held__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether L2 is held on the front-end input: cInput_getState(mpInput, 0x85).
@@ -472,7 +472,7 @@ bool cFEInput::isLShift2Held() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isCamZoom__FPv);
+INCLUDE_ASM("fe/feinput", isCamZoom__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the camera-zoom control is active on the front-end input: cInput_getState(mpInput, 0x90).
@@ -486,7 +486,7 @@ bool cFEInput::isCamZoom() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isCamPan__FPv);
+INCLUDE_ASM("fe/feinput", isCamPan__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the camera-pan control is active on the front-end input: cInput_getState(mpInput, 0x92).
@@ -500,7 +500,7 @@ bool cFEInput::isCamPan() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isCamRotate__FPv);
+INCLUDE_ASM("fe/feinput", isCamRotate__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the camera-rotate control is active on the front-end input: cInput_getState(mpInput, 0x91).
@@ -515,7 +515,7 @@ bool cFEInput::isCamRotate() const
 
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_getCamZoom__FPv);
+INCLUDE_ASM("fe/feinput", getCamZoom__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Returns the camera-zoom control's analogue value: cInput_getValue(mpInput, 0x90).
@@ -529,7 +529,7 @@ float cFEInput::getCamZoom() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_getCamPan__FPv);
+INCLUDE_ASM("fe/feinput", getCamPan__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Returns the camera-pan control's analogue value: cInput_getValue(mpInput, 0x92).
@@ -543,7 +543,7 @@ float cFEInput::getCamPan() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_getCamRotate__FPv);
+INCLUDE_ASM("fe/feinput", getCamRotate__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Returns the camera-rotate control's analogue value: cInput_getValue(mpInput, 0x91).
@@ -557,7 +557,7 @@ float cFEInput::getCamRotate() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_keyPressed);
+INCLUDE_ASM("fe/feinput", keyPressed__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether any front-end button is down on this input's pad.
@@ -583,7 +583,7 @@ bool cFEInput::keyPressed() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_setPadNum);
+INCLUDE_ASM("fe/feinput", setPadNum__8cFEInputUc);
 #ifdef SKIP_ASM
 /**
  * Binds this front-end input to a controller pad.
@@ -601,7 +601,7 @@ void cFEInput::setPadNum(unsigned char idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_isActive);
+INCLUDE_ASM("fe/feinput", isActive__8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front-end input has a controller that is connected.
@@ -619,15 +619,15 @@ bool cFEInput::isActive()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feinput", cFEInput_update);
+INCLUDE_ASM("fe/feinput", update__8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Polls the USB keyboard for the front-end input, once per update.
  *
  * Clears the key-ready word (+0xC, On Tour mbKeyReady). When a keyboard is connected (Keyboard), zeroes the virtual
  * key (+0x10, miVKey) and the ASCII key (+0x14, miAsciiKey) and asks cUsbKeyboard_readKey(keyboard, 0, &vkey, &ascii) for a
- * key press; when it returns one, key-ready becomes 1. cFEInput_getKeyReady, cFEInput_getVKey and cFEInput_getAsciiKey
- * return the results. The last virtual of cFEInput; On Tour's PSP version is empty.
+ * key press; when it returns one, key-ready becomes 1. cFEInput_getKeyReady, cFEInput::getVKey and
+ * cFEInput::getAsciiKey return the results. The last virtual of cFEInput; On Tour's PSP version is empty.
  */
 void cFEInput::update()
 {

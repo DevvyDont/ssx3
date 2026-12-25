@@ -35,7 +35,7 @@ struct cBEEconInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
     //   bIsActive: [R] getThis sets 0; [U] cBEPreRaceState::onEnter/onExit, cBEPostRaceState::onEnter/onExit,
     //       cBERaceState::onEnter/onExit set 0/1
-    //   the vptr (0x0C): [R] getThis stores cBEEconInterface_vtbl; [U] cFEStateBuyAttrib_buyExperience calls slot 1
+    //   the vptr (0x0C): [R] getThis stores cBEEconInterface_vtbl; [U] cFEStateBuyAttrib::buyExperience calls slot 1
     //       (submit) through it
 
     // Methods bound to their retail symbols by asm labels.

@@ -55,7 +55,7 @@
 #include "fe/festateubertrick.h"
 
 //100%
-INCLUDE_ASM("fe/fecustom", cFECustom_cFECustom);
+INCLUDE_ASM("fe/fecustom", __9cFECustomP9cUIEngine);
 #ifdef SKIP_ASM
 struct sVE0720 {
     short delta;
@@ -101,7 +101,7 @@ cFECustom::cFECustom(cUIEngine* owner)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fecustom", cFECustom_onScreenEvent);
+INCLUDE_ASM("fe/fecustom", onScreenEvent__9cFECustomP9cUIScreenUi);
 #ifdef SKIP_ASM
 /**
  * Handles the front end's screen events: answers the "whitefade" event (cFECustom_vtbl entry 3, onScreenEvent).
@@ -130,11 +130,11 @@ bool cFECustom::onScreenEvent(cUIScreen* screen, unsigned int hash)
 INCLUDE_ASM("fe/fecustom", cFECustom_getNextState);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" cUIState* cFEStateEventSelect_cFEStateEventSelect1(void* self, void* owner, int a);
+extern "C" cUIState* __19cFEStateEventSelectP9cUIEngine(void* self, void* owner, int a);
 extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* self, void* owner, int a);
-extern "C" void cFEFlowState_setValue(void* flow, char a, char b);
-extern "C" cUIState* cFEStateBonusMaterial_cFEStateBonusMaterial1(void* self, void* owner);
-extern "C" cUIState* cFEStateNetConfig_cFEStateNetConfig(void* self, void* owner);
+extern "C" void setValue__12cFEFlowStatecc(void* flow, char a, char b);
+extern "C" cUIState* __21cFEStateBonusMaterialP9cUIEngine(void* self, void* owner);
+extern "C" cUIState* __17cFEStateNetConfigP9cUIEngine(void* self, void* owner);
 extern "C" cUIState* cFEStateCharEquip_cFEStateCharEquip(void* self, void* owner, int a, int b, int c);
 
 static inline int isOneGNS(int x) { return x == 1; }
@@ -176,7 +176,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             return 0;
         }
     case 1:
-        cFEFlowState_setValue(&gFlowState, 2, 0);
+        setValue__12cFEFlowStatecc(&gFlowState, 2, 0);
         return new ("cFEStateMainMenu", 0, 0) cFEStateMainMenu(mpEngine);
     case 59:
         cFEStateNet::setFEPath(1);
@@ -194,7 +194,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, 0);
         case 5:
 #if RETAIL_VTABLES
-            return cFEStateBonusMaterial_cFEStateBonusMaterial1(cMemMan_alloc(72, "cFEStateBonusMaterial", 0, 0),
+            return __21cFEStateBonusMaterialP9cUIEngine(cMemMan_alloc(72, "cFEStateBonusMaterial", 0, 0),
                                                                 mpEngine);
 #else
             return new ("cFEStateBonusMaterial", 0, 0) cFEStateBonusMaterial(mpEngine);
@@ -202,7 +202,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
         case 49:
             cFEStateNet::setFEPath(1);
 #if RETAIL_VTABLES
-            return cFEStateNetConfig_cFEStateNetConfig(cMemMan_alloc(2332, "cFEStateNetConfig", 0, 0), mpEngine);
+            return __17cFEStateNetConfigP9cUIEngine(cMemMan_alloc(2332, "cFEStateNetConfig", 0, 0), mpEngine);
 #else
             return new ("cFEStateNetConfig", 0, 0) cFEStateNetConfig(mpEngine);
 #endif /* RETAIL_VTABLES */
@@ -262,7 +262,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
                 cUITemplate_MAP::mMapStyle = 0;
                 cUITemplate_MAP::mMapFEStart = 0;
 #if RETAIL_VTABLES
-                cUIState* eventSelect = cFEStateEventSelect_cFEStateEventSelect1(
+                cUIState* eventSelect = __19cFEStateEventSelectP9cUIEngine(
                         cMemMan_alloc(828, "cFEStateEventSelect", 0, 0), mpEngine, 0);
 #else
                 cUIState* eventSelect = new ("cFEStateEventSelect", 0, 0) cFEStateEventSelect(mpEngine);
@@ -279,7 +279,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
                 cUITemplate_MAP::mMapStyle = 0;
                 cUITemplate_MAP::mMapFEStart = 0;
 #if RETAIL_VTABLES
-                return cFEStateEventSelect_cFEStateEventSelect1(cMemMan_alloc(828, "cFEStateEventSelect", 0, 0),
+                return __19cFEStateEventSelectP9cUIEngine(cMemMan_alloc(828, "cFEStateEventSelect", 0, 0),
                                                                 mpEngine, 0);
 #else
                 return new ("cFEStateEventSelect", 0, 0) cFEStateEventSelect(mpEngine);
@@ -453,7 +453,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
 //100%
 INCLUDE_ASM("fe/fecustom", cFECustom_getPrevState);
 #ifdef SKIP_ASM
-extern "C" cUIState* cFEStateNetSSXWorld_cFEStateNetSSXWorld(void* mem, void* owner);
+extern "C" cUIState* __19cFEStateNetSSXWorldP9cUIEngine(void* mem, void* owner);
 
 static inline bool IsMode1_1A16C0()
 {
@@ -527,7 +527,7 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
         cUITemplate_MAP::mMapFEStart = 1;
         cUITemplate_MAP::mMapStyle = 0;
 #if RETAIL_VTABLES
-        char* eventSelect = (char*)cFEStateEventSelect_cFEStateEventSelect1(
+        char* eventSelect = (char*)__19cFEStateEventSelectP9cUIEngine(
             cMemMan_alloc(828, "cFEStateEventSelect", 0, 0), mpEngine, 0);
 #else
         char* eventSelect = (char*)new ("cFEStateEventSelect", 0, 0) cFEStateEventSelect(mpEngine);
@@ -539,7 +539,7 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
         cUITemplate_MAP::mMapFEStart = 1;
         cUITemplate_MAP::mMapStyle = 0;
 #if RETAIL_VTABLES
-        return cFEStateEventSelect_cFEStateEventSelect1(cMemMan_alloc(828, "cFEStateEventSelect", 0, 0), mpEngine, 0);
+        return __19cFEStateEventSelectP9cUIEngine(cMemMan_alloc(828, "cFEStateEventSelect", 0, 0), mpEngine, 0);
 #else
         return new ("cFEStateEventSelect", 0, 0) cFEStateEventSelect(mpEngine);
 #endif /* RETAIL_VTABLES */
@@ -593,7 +593,7 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
         case 2:
             if (IsMode1_1A16C0()) {
 #if RETAIL_VTABLES
-                return cFEStateNetSSXWorld_cFEStateNetSSXWorld(cMemMan_alloc(1744, "cFEStateNetSSXWorld", 0, 0),
+                return __19cFEStateNetSSXWorldP9cUIEngine(cMemMan_alloc(1744, "cFEStateNetSSXWorld", 0, 0),
                                                                mpEngine);
 #else
                 return new ("cFEStateNetSSXWorld", 0, 0) cFEStateNetSSXWorld(mpEngine);
@@ -633,7 +633,7 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fecustom", cFECustom_setPlayerCtrlMask);
+INCLUDE_ASM("fe/fecustom", setPlayerCtrlMask__9cFECustomcUc);
 #ifdef SKIP_ASM
 /**
  * Stores the control mask byte of player @p index (+0x8 + index of the front end's custom interface).
@@ -648,7 +648,7 @@ void cFECustom::setPlayerCtrlMask(char index, unsigned char val)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fecustom", cFECustom_getPlayerCtrlMask);
+INCLUDE_ASM("fe/fecustom", getPlayerCtrlMask__C9cFECustomc);
 #ifdef SKIP_ASM
 /**
  * Returns the control mask byte of player @p index (+0x8 + index of the front end's custom interface).

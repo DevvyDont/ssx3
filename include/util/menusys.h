@@ -18,7 +18,7 @@ struct cMenu;
 
 // A menu key (cMenuSys::Key, and the value cInput_getValue reports for the menu-key input state 61, On Tour
 // kIS_MenuKey). [O] On Tour's enum tMenuKeys, names and values; [R] cMenuSys_init stores kMenuKeyNull (11); [U]
-// cDebugMenuScreen_update moves its cursor with kMenuKeyUp / kMenuKeyDown, changes a row with kMenuKeyLeft /
+// cDebugMenuScreen::update moves its cursor with kMenuKeyUp / kMenuKeyDown, changes a row with kMenuKeyLeft /
 // kMenuKeyRight and runs the network and lobby rows on kMenuKeySelect.
 enum tMenuKeys {
     kMenuKeyUp = 0,

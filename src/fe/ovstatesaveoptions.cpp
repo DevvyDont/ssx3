@@ -46,12 +46,12 @@ extern "C" void cMCOverlayManager_SetAction_v(void* self, int mode) __asm__("cMC
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesaveoptions", cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS);
+INCLUDE_ASM("fe/ovstatesaveoptions", __20cOVState_SAVEOPTIONSP9cUIEngine12tOVStateEnum);
 #ifdef SKIP_ASM
 /**
  * Constructs the save-records memory-card overlay.
  *
- * Runs the 4-argument cFEMemCard constructor cFEMemCard_cFEMemCard with iType 2 (settings), installs this class's vtable
+ * Runs the 4-argument cFEMemCard constructor cFEMemCard::cFEMemCard with iType 2 (settings), installs this class's vtable
  * cOVState_SAVEOPTIONS_vtbl and clears +0x22C (mIsHidden in On Tour). The overlay factory (cOVStateManager_triggerOverlay,
  * cOVStateManager_triggerPopup) builds it in 628 bytes for overlay type 19.
  *
@@ -65,7 +65,7 @@ cOVState_SAVEOPTIONS::cOVState_SAVEOPTIONS(cUIEngine* engine, tOVStateEnum ovSta
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesaveoptions", cOVState_SAVEOPTIONS_onCreateScreen);
+INCLUDE_ASM("fe/ovstatesaveoptions", onCreateScreen__20cOVState_SAVEOPTIONS);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -81,7 +81,7 @@ static inline cUIEngine* engine_1FE9A8(cUIState* self)
  * Adds the shared "119Save_Replay" screen (kept in mpScreen); when it exists, plays frame 0, clears "1percentage_b" and
  * "Memory_card_info", hides "title_Save_Replay" and shows "title_Save_Records" and "helptext01". Slot "1memory_card_b"
  * gets mMiscData 0; "2memory_card_b".."4memory_card_b" are made static and hidden, as are their number labels
- * "2".."4". Adds the "OV_darkblue" backdrop and runs cOVState_onCreateScreen.
+ * "2".."4". Adds the "OV_darkblue" backdrop and runs cOVState::onCreateScreen.
  */
 void cOVState_SAVEOPTIONS::onCreateScreen()
 {
@@ -125,7 +125,7 @@ void cOVState_SAVEOPTIONS::onCreateScreen()
 INCLUDE_ASM("fe/ovstatesaveoptions", cOVState_SAVEOPTIONS_onDestroyScreen__FPv);
 #ifdef SKIP_ASM
 /**
- * Tears down the save-records overlay: runs cFEMemCard_onDestroyScreen.
+ * Tears down the save-records overlay: runs cFEMemCard::onDestroyScreen.
  */
 void cOVState::SAVEOPTIONS_onDestroyScreen()
 {
@@ -134,7 +134,7 @@ void cOVState::SAVEOPTIONS_onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesaveoptions", cOVState_SAVEOPTIONS_updateDone);
+INCLUDE_ASM("fe/ovstatesaveoptions", updateDone__20cOVState_SAVEOPTIONS);
 #ifdef SKIP_ASM
 /**
  * Finishes the save-records overlay once: pops the UI state stack down to it.
@@ -152,7 +152,7 @@ void cOVState_SAVEOPTIONS::updateDone()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesaveoptions", cOVState_SAVEOPTIONS_displayStatus);
+INCLUDE_ASM("fe/ovstatesaveoptions", displayStatus__20cOVState_SAVEOPTIONS);
 #ifdef SKIP_ASM
 static inline cUIText* getObj_ECA0(cUIState* self, char* name)
 {
@@ -162,14 +162,14 @@ static inline cUIText* getObj_ECA0(cUIState* self, char* name)
 /**
  * Refreshes the save-records overlay's device panel: card name, free space, its one save slot and the device arrows.
  *
- * The single-slot form of cOVState_SAVEREPLAY_displayStatus. When cFEMemCard_displayFileOK (vtable slot 42) reports the card can be shown, a missing
- * card (mpMemCard slot 53) shows the no-cards message (cFEMemCard_callbackDisplayNoCards), else the screen moves to display state 3
- * (cFEMemCard_triggerDisplayState) unless already there. When slot 42 still holds, it re-highlights the menu
- * (cFEMemCard_setMenuHighlight), writes the selected device's label into "Memory_card_info" and the free-space text
+ * The single-slot form of cOVState_SAVEREPLAY::displayStatus. When cFEMemCard::displayFileOK (vtable slot 42) reports the card can be shown, a missing
+ * card (mpMemCard slot 53) shows the no-cards message (cFEMemCard::callbackDisplayNoCards), else the screen moves to display state 3
+ * (cFEMemCard::triggerDisplayState) unless already there. When slot 42 still holds, it re-highlights the menu
+ * (cFEMemCard::setMenuHighlight), writes the selected device's label into "Memory_card_info" and the free-space text
  * into "1percentage_b" (then hidden), and looks up kT_MEMEmpty_b without using it. "1memory_card_b" gets file slot 0's
  * title (cPS2MemCard_GetTitleString, through +0x230) and is live when empty on a formatted card, or when it holds a
  * save on a usable device and is not disabled; otherwise static (setStatic(1), slot 25 cUIText_setUseStaticColour 1).
- * The device arrows follow cFEMemCard_checkNextAvailableDevice. Outside display state 3 (+0x214) the slot ends up
+ * The device arrows follow cFEMemCard::checkNextAvailableDevice. Outside display state 3 (+0x214) the slot ends up
  * static with the normal colour.
  */
 void cOVState_SAVEOPTIONS::displayStatus()
@@ -235,7 +235,7 @@ void cOVState_SAVEOPTIONS::displayStatus()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesaveoptions", cOVState_SAVEOPTIONS_hideActionButtons);
+INCLUDE_ASM("fe/ovstatesaveoptions", hideActionButtons__20cOVState_SAVEOPTIONSb);
 #ifdef SKIP_ASM
 /**
  * Hides or shows all four action buttons of the save-records overlay.
@@ -259,7 +259,7 @@ void cOVState_SAVEOPTIONS::hideActionButtons(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesaveoptions", cOVState_SAVEOPTIONS_hideDeleteButton);
+INCLUDE_ASM("fe/ovstatesaveoptions", hideDeleteButton__20cOVState_SAVEOPTIONSb);
 #ifdef SKIP_ASM
 /**
  * Hides or shows the save-records overlay's delete button.
@@ -278,7 +278,7 @@ void cOVState_SAVEOPTIONS::hideDeleteButton(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesaveoptions", cOVState_SAVEOPTIONS_hideMainButton);
+INCLUDE_ASM("fe/ovstatesaveoptions", hideMainButton__20cOVState_SAVEOPTIONSbT1);
 #ifdef SKIP_ASM
 /**
  * Hides or shows the save-records overlay's save button.
@@ -299,12 +299,12 @@ void cOVState_SAVEOPTIONS::hideMainButton(bool loadBlocked, bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesaveoptions", cOVState_SAVEOPTIONS_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatesaveoptions", onWidgetEvent__20cOVState_SAVEOPTIONSP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Handles the save-records overlay's file-slot buttons: save the settings, back out, or ask to delete a save.
  *
- * Same as cOVState_SAVEREPLAY_onWidgetEvent without the replay buffer. Ignores events without a widget or while busy (+0x1A8,
+ * Same as cOVState_SAVEREPLAY::onWidgetEvent without the replay buffer. Ignores events without a widget or while busy (+0x1A8,
  * mIsProcessing). kONNEXT (select), when mState (+0x1C0) is not kDONE and the display state (+0x214) is kDISPLAY_ON:
  * stores the
  * widget's slot (miMiscData) in +0x1C4 (mSlot) and the manager's mFileCursor, starts the save with

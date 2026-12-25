@@ -118,7 +118,7 @@ struct cBENewRaceInterface : public cBEInterface {
     //   the vptr (0x0C): [R] getThis and cBENewRaceInterface::cBENewRaceInterface store cBENewRaceInterface_vtbl; [P]
     //       the preview's __19cBENewRaceInterface stores its vtable at 0xC; [U] slot 1 (submit) is called through it
     //       by ~18 functions (cAI::initComputerRiders, cGFTrackStartState_preloadUpdate, cSectionMan_preLoadMode,
-    //       cOVTemplate_Dialog_onWidgetEvent, ...), slot 2 (discard) by cBELibrary_readFromData and
+    //       cOVTemplate_Dialog::onWidgetEvent, ...), slot 2 (discard) by cBELibrary_readFromData and
     //       cBENetworkInterface::setSyncData
 
     // Methods bound to their retail symbols by asm labels.

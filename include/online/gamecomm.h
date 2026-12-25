@@ -106,7 +106,7 @@ struct cGameComm {
     // mCheating's reasons (names ours). [U] cGameComm_checkActive sets kCheatDiscTrayOpened when the disc tray was
     // opened (cd_discTrayOpenedFlag); checkErrors sets kCheatTooManyPauses (6+ pauses) and kCheatTooManyUnplugs (3+ controller
     // unplugs); displayError sets kCheatControllerUnplugged for an unplugged controller mid-race. The online error
-    // overlay (cOVState_PAUSE_ONLINE_ERROR_onCreateScreen) reads them.
+    // overlay (cOVState_PAUSE_ONLINE_ERROR::onCreateScreen) reads them.
     enum {
         kCheatNone = 0,
         kCheatDiscTrayOpened = 1,
@@ -142,7 +142,7 @@ struct cGameComm {
                                  //       the link; cleared when an input packet arrives (readPacket channel 0)
     int mWaitingTimer;                 // 0x060 [R] 30; [U] frames without a packet (cGameComm_checkActive); at 60 mWaitingMessage is set
                                  //       (On Tour has mWaitingTimer[4] in this area)
-    int mOverlayTimeout;         // 0x064 [O]; [R] -1; [U] the pause overlays start it (0x4B0, cOVState_MULTI_PREEVENT_onGainFocus; 0x8CA0 in
+    int mOverlayTimeout;         // 0x064 [O]; [R] -1; [U] the pause overlays start it (0x4B0, cOVState_MULTI_PREEVENT::onGainFocus; 0x8CA0 in
                                  //       ovtemplatedialog), stop it (-1) and test == 0; counted down by cGameComm_updateTimeout
     int mPauseTimeout;           // 0x068 [O]; [R] -1; [U] counted down by cGameComm_updateTimeout, tested and reset to -1 by the pause
                                  //       menu; never armed in retail
@@ -166,7 +166,7 @@ struct cGameComm {
                                  //       (1800/3600/3660), checkErrors counts it down (0 = timed out, mLinkTimedOut)
     int mMessageDisplay;         // 0x098 [O]; [U] updateMessageDisplay's popup state (0 none, 1 peer paused, 2 waiting)
     int mPingResult;             // 0x09C (name ours) [R] 1; [U] ping result: cleared by the online-error overlay
-                                 //       (cOVState_PAUSE_ONLINE_ERROR_onUpdate) when the ping times out; "PINGRSLT"
+                                 //       (cOVState_PAUSE_ONLINE_ERROR::onUpdate) when the ping times out; "PINGRSLT"
     int mLocalFinishedRace;      // 0x0A0 [O]; [U] "FINISH0/1"; bit 0 of the flags
     int mRemoteFinishedRace;     // 0x0A4 [O]; [U] "FINISH0/1"; bit 1
     int mStallThreshold;         // 0x0A8 [O] (On Tour [4], same place: before mLoading); [U] frames since the last input

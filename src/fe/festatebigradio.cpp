@@ -48,12 +48,12 @@ static inline cTextureElement* Find_196B90(cUIEngine* mgr, int hash)
  *
  * Runs the cUIState constructor cUIState_cUIState (the engine reaches it in the second argument register), sets the state
  * id (mHashName) to 17, stores cFEStateRequestLine_vtbl and the user (mUserNum), and copies the user's control mask
- * from the custom interface (cFECustom_getPlayerCtrlMask) into mCtrlBits when there is one. Zeroes mSongOrder and the
+ * from the custom interface (cFECustom::getPlayerCtrlMask) into mCtrlBits when there is one. Zeroes mSongOrder and the
  * widget pointers, keeps @p inStore in mInStore, finds the "checkbox", "empty_box" and "yell_dollar_sign" texture
  * elements (mpCheckBox, mpEmptyBox, mpDollarSign), reads the user's character (mCharID,
  * cBENewPlayerInterface::getPlayerCharID), money (mMoney, cBEEconInterface_getMoney) and the two 64-bit song masks of
  * BE interface 13 (cBERewardInterface::getOwnedSongList into mOwnedSong, cBERewardInterface::getPlayList into
- * mPlaylist), copies the audio object's mNumFESongs into mNumSongs and runs cFEStateRequestLine_generatePlayList.
+ * mPlaylist), copies the audio object's mNumFESongs into mNumSongs and runs cFEStateRequestLine::generatePlayList.
  *
  * @param requestLine    the state's memory (528 bytes)
  * @param uiEngine   the UI engine (not read here; see above)
@@ -127,7 +127,7 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
  * Constructs a request-line (playlist) state for a user.
  *
  * Sets the state id (mHashName) to 17 and the user (mUserNum), and copies the user's control mask from the custom
- * interface (cFECustom_getPlayerCtrlMask) into mCtrlBits when there is one. Zeroes mSongOrder and the widget
+ * interface (cFECustom::getPlayerCtrlMask) into mCtrlBits when there is one. Zeroes mSongOrder and the widget
  * pointers, keeps @p inStore in mInStore, finds the "checkbox", "empty_box" and "yell_dollar_sign" texture elements
  * (mpCheckBox, mpEmptyBox, mpDollarSign), reads the user's character (mCharID), money (mMoney) and the two 64-bit song
  * masks of BE interface 13 (mOwnedSong, mPlaylist), copies the audio object's mNumFESongs into mNumSongs and
@@ -205,7 +205,7 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_onCreateScreen);
+INCLUDE_ASM("fe/festatebigradio", onCreateScreen__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Creates the request-line screen: "16radio" in the front end, or "143radio_pda" in game with the HUD told to
@@ -234,7 +234,7 @@ void cFEStateRequestLine::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_onDestroyScreen);
+INCLUDE_ASM("fe/festatebigradio", onDestroyScreen__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Destroys the request-line screen, first telling the in-game HUD to come back (4) when a game is running.
@@ -253,13 +253,13 @@ void cFEStateRequestLine::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_onGainFocus);
+INCLUDE_ASM("fe/festatebigradio", onGainFocus__19cFEStateRequestLineP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Gives the request-line state focus and redraws its play list from the top.
  *
  * Runs the base cFEState::onGainFocus(), resets the list's first visible song (0x150) to 0, then refreshes the
- * play list, the now-playing title and artist texts (cFEStateRequestLine_updateCurrentlyPlaying()), the button texts and the help text.
+ * play list, the now-playing title and artist texts (cFEStateRequestLine::updateCurrentlyPlaying()), the button texts and the help text.
  *
  * @param pPrevState  the state that had focus before, passed on to cFEState::onGainFocus()
  */
@@ -275,7 +275,7 @@ void cFEStateRequestLine::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_onGainTransition);
+INCLUDE_ASM("fe/festatebigradio", onGainTransition__19cFEStateRequestLineb);
 #ifdef SKIP_ASM
 /**
  * Refreshes the request line's list arrows, button texts and help text when its gain transition starts.
@@ -297,7 +297,7 @@ bool cFEStateRequestLine::onGainTransition(bool bFirstTime)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_onWidgetCreate);
+INCLUDE_ASM("fe/festatebigradio", onWidgetCreate__19cFEStateRequestLineP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
@@ -432,13 +432,13 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_onWidgetEvent);
+INCLUDE_ASM("fe/festatebigradio", onWidgetEvent__19cFEStateRequestLineP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateRequestLine_updatePlayListCheckMarks(cFEStateRequestLine* self);
-extern "C" void cFEStateRequestLine_updatePlayListCounter(cFEStateRequestLine* self);
-extern "C" void cFEStateRequestLine_updateHilightedSongInfo(cFEStateRequestLine* self, int idx);
-extern "C" void cFEStateRequestLine_updateHelpText(cFEStateRequestLine* self, int idx);
-extern "C" void cFEStateRequestLine_updateButtonsText(cFEStateRequestLine* self, int idx);
+extern "C" void updatePlayListCheckMarks__19cFEStateRequestLine(cFEStateRequestLine* self);
+extern "C" void updatePlayListCounter__19cFEStateRequestLine(cFEStateRequestLine* self);
+extern "C" void updateHilightedSongInfo__19cFEStateRequestLinei(cFEStateRequestLine* self, int idx);
+extern "C" void updateHelpText__19cFEStateRequestLinei(cFEStateRequestLine* self, int idx);
+extern "C" void updateButtonsText__19cFEStateRequestLinei(cFEStateRequestLine* self, int idx);
 
 static inline int isSet_7500(tSongMask m, int i)
 {
@@ -544,7 +544,7 @@ void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_onWidgetMenu);
+INCLUDE_ASM("fe/festatebigradio", onWidgetMenu__19cFEStateRequestLineP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -621,12 +621,12 @@ int cFEStateRequestLine::onWidgetMenu(cUIMenu* item, unsigned int msg, unsigned 
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_onPopupEvent);
+INCLUDE_ASM("fe/festatebigradio", onPopupEvent__19cFEStateRequestLineP8cUIStateUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateRequestLine_buySong(cFEStateRequestLine* self, int idx);
-extern "C" void cFEStateRequestLine_updatePlayList(cFEStateRequestLine* self);
-extern "C" void cFEStateRequestLine_updateCash(cFEStateRequestLine* self);
-extern "C" void cFEStateRequestLine_updateFreeSongMarkers(cFEStateRequestLine* self);
+extern "C" void buySong__19cFEStateRequestLinei(cFEStateRequestLine* self, int idx);
+extern "C" void updatePlayList__19cFEStateRequestLine(cFEStateRequestLine* self);
+extern "C" void updateCash__19cFEStateRequestLine(cFEStateRequestLine* self);
+extern "C" void updateFreeSongMarkers__19cFEStateRequestLine(cFEStateRequestLine* self);
 
 
 /**
@@ -634,7 +634,7 @@ extern "C" void cFEStateRequestLine_updateFreeSongMarkers(cFEStateRequestLine* s
  *
  * kONPOPUPCREATE clears the visible bit (bit 3 of mAttrState) unless the popup's id (+0xC) is
  * cUIStateBuyPopup::kStateID (the buy popup); kONPOPUPDESTROY sets it again and, for a confirmed buy popup (+0x6C),
- * buys the selected song (cFEStateRequestLine_buySong, probably buySong) and refreshes the list, song info, cash, free
+ * buys the selected song (cFEStateRequestLine::buySong, probably buySong) and refreshes the list, song info, cash, free
  * markers, buttons and help.
  *
  * @param item  the popup state
@@ -668,7 +668,7 @@ void cFEStateRequestLine::onPopupEvent(cUIState* item, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_generatePlayList);
+INCLUDE_ASM("fe/festatebigradio", generatePlayList__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Builds the request line's song order: the owned songs first, then the rest, each group in index order.
@@ -696,10 +696,10 @@ void cFEStateRequestLine::generatePlayList()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_updatePlayList);
+INCLUDE_ASM("fe/festatebigradio", updatePlayList__19cFEStateRequestLine);
 #ifdef SKIP_ASM
-extern "C" void cFEStateRequestLine_updatePlayListSongTitles(cFEStateRequestLine* self);
-extern "C" void cFEStateRequestLine_updatePlayListArrows(cFEStateRequestLine* self);
+extern "C" void updatePlayListSongTitles__19cFEStateRequestLine(cFEStateRequestLine* self);
+extern "C" void updatePlayListArrows__19cFEStateRequestLine(cFEStateRequestLine* self);
 
 /**
  * Refreshes the request-line play list: song titles, check marks, arrows and counter, in that order.
@@ -714,9 +714,9 @@ void cFEStateRequestLine::updatePlayList()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_updatePlayListSongTitles);
+INCLUDE_ASM("fe/festatebigradio", updatePlayListSongTitles__19cFEStateRequestLine);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateRequestLine_getSongTitle(cFEStateRequestLine* self, int i);
+extern "C" void* getSongTitle__19cFEStateRequestLinei(cFEStateRequestLine* self, int i);
 
 /**
  * Writes the song titles into the 8 visible playlist rows.
@@ -741,7 +741,7 @@ void cFEStateRequestLine::updatePlayListSongTitles()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_updatePlayListCheckMarks);
+INCLUDE_ASM("fe/festatebigradio", updatePlayListCheckMarks__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 // cUIIcon::setElement, inline: the texture id goes to -1 and the element is stored.
 static inline void setElement_97CA0(cUIIcon* icon, const cTextureElement* elem)
@@ -794,7 +794,7 @@ void cFEStateRequestLine::updatePlayListCheckMarks()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_updatePlayListArrows);
+INCLUDE_ASM("fe/festatebigradio", updatePlayListArrows__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the play list's scroll arrows.
@@ -818,7 +818,7 @@ void cFEStateRequestLine::updatePlayListArrows()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_updateCurrentlyPlaying);
+INCLUDE_ASM("fe/festatebigradio", updateCurrentlyPlaying__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Shows the title and artist of the song now playing on the request line.
@@ -880,7 +880,7 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_updatePlayListCounter);
+INCLUDE_ASM("fe/festatebigradio", updatePlayListCounter__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Shows how many songs are in the playlist (kT_OVRCMNSongsInList).
@@ -909,7 +909,7 @@ void cFEStateRequestLine::updatePlayListCounter()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_updateHelpText);
+INCLUDE_ASM("fe/festatebigradio", updateHelpText__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 static inline int countSel_001981F8(cFEStateRequestLine* self)
 {
@@ -962,7 +962,7 @@ void cFEStateRequestLine::updateHelpText(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_updateButtonsText);
+INCLUDE_ASM("fe/festatebigradio", updateButtonsText__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 // cFEStateRequestLine (fe/festatebigradio.h) under its [O] member names.
 // Release-build assert: expands to an empty do { } while (0). The empty loop still leaves loop notes in the
@@ -1041,7 +1041,7 @@ void cFEStateRequestLine::updateButtonsText(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_updateCash);
+INCLUDE_ASM("fe/festatebigradio", updateCash__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Shows the player's cash (+0x168) in the cash text (+0x1E0) through getDollarString(), when the text exists.
@@ -1055,7 +1055,7 @@ void cFEStateRequestLine::updateCash()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_updateFreeSongMarkers);
+INCLUDE_ASM("fe/festatebigradio", updateFreeSongMarkers__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Shows one marker per free song still to pick.
@@ -1084,15 +1084,15 @@ void cFEStateRequestLine::updateFreeSongMarkers()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_updateHilightedSongInfo);
+INCLUDE_ASM("fe/festatebigradio", updateHilightedSongInfo__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateRequestLine_getSongArtist(cFEStateRequestLine* self, int i);
+extern "C" void* getSongArtist__19cFEStateRequestLinei(cFEStateRequestLine* self, int i);
 
 /**
  * Shows the highlighted song's artist line and its price.
  *
- * "song by" gets kT_OVRCMNSongBy with the artist (cFEStateRequestLine_getSongArtist). The cost text is empty for an owned song,
- * kT_OVRCMNFree while fewer than 6 are owned, else the price (cFEStateRequestLine_getSongCost, always $5000); the cost icon
+ * "song by" gets kT_OVRCMNSongBy with the artist (cFEStateRequestLine::getSongArtist). The cost text is empty for an owned song,
+ * kT_OVRCMNFree while fewer than 6 are owned, else the price (cFEStateRequestLine::getSongCost, always $5000); the cost icon
  * shows only in the store.
  *
  * @param idx  song index
@@ -1143,7 +1143,7 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_buySong);
+INCLUDE_ASM("fe/festatebigradio", buySong__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 /**
  * Buys a song on the request line: marks it owned for the character, charges for it unless it is one of the free six,
@@ -1175,7 +1175,7 @@ void cFEStateRequestLine::buySong(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_showBuyPopup);
+INCLUDE_ASM("fe/festatebigradio", showBuyPopup__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 extern "C" void cBuyPopupInfo_initBuySong(cBuyPopupInfo* self, void* a1, int a2, int a3);
 extern "C" void cBuyPopupInfo_initBuySongByCredit(cBuyPopupInfo* self, void* song, int credit);
@@ -1183,8 +1183,8 @@ extern "C" void cBuyPopupInfo_initBuySongByCredit(cBuyPopupInfo* self, void* son
 /**
  * Opens the buy popup (cUIStateBuyPopup) for a song.
  *
- * With 6 or more songs owned it is a cash purchase (price from cFEStateRequestLine_getSongCost, cash mMoney); otherwise
- * it uses one of the remaining free credits (6 - owned).
+ * With 6 or more songs owned it is a cash purchase (price from cFEStateRequestLine::getSongCost, cash mMoney);
+ * otherwise it uses one of the remaining free credits (6 - owned).
  *
  * @param idx  song index
  */
@@ -1207,7 +1207,7 @@ void cFEStateRequestLine::showBuyPopup(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_getSongTitle);
+INCLUDE_ASM("fe/festatebigradio", getSongTitle__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 /**
  * Returns a song title from the audio object's music list (gSSXAudio + 0x118) through cMusicSys_GetSongTitle().
@@ -1222,7 +1222,7 @@ void* cFEStateRequestLine::getSongTitle(int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_getSongArtist);
+INCLUDE_ASM("fe/festatebigradio", getSongArtist__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 /**
  * Returns the artist of a request-line song from the audio object's music list (cAudioInterface_bxAudio + 0x118) through
@@ -1238,7 +1238,7 @@ void* cFEStateRequestLine::getSongArtist(int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_getSongCost__FPv);
+INCLUDE_ASM("fe/festatebigradio", getSongCost__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 /**
  * Returns the price of a request-line song: always 5000 points.

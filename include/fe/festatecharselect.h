@@ -37,19 +37,19 @@ struct cFEStateCharSelect : public cFEState {
     char unk_084[0xC];              // 0x084 padding
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateCharSelect(cUIEngine* owner, signed char count) __asm__("cFEStateCharSelect_cFEStateCharSelect");
-    void updateCharacter3DPos() __asm__("cFEStateCharSelect_updateCharacter3DPos");
+    cFEStateCharSelect(cUIEngine* owner, signed char count);
+    void updateCharacter3DPos();
     virtual ~cFEStateCharSelect();   // g++'s own symbol _$_18cFEStateCharSelect (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateCharSelect_onCreateScreen");
-    virtual void onDestroyScreen() __asm__("cFEStateCharSelect_onDestroyScreen");
-    virtual bool onGainTransition(bool on) __asm__("cFEStateCharSelect_onGainTransition");
-    virtual void onUpdate() __asm__("cFEStateCharSelect_onUpdate");
-    virtual bool onInputBegin(cUIInput* pInput) __asm__("cFEStateCharSelect_onInputBegin");
-    void updateWidget(signed char rider, signed char charID) __asm__("cFEStateCharSelect_updateWidget");
-    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateCharSelect_onWidgetCreate");
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int event) __asm__("cFEStateCharSelect_onWidgetEvent");
-    virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateCharSelect_onGainFocus");
-    virtual void onRender2D() __asm__("cFEStateCharSelect_onRender2D__FPv");
+    virtual void onCreateScreen();
+    virtual void onDestroyScreen();
+    virtual bool onGainTransition(bool on);
+    virtual void onUpdate();
+    virtual bool onInputBegin(cUIInput* pInput);
+    void updateWidget(signed char rider, signed char charID);
+    virtual void onWidgetCreate(cUIThing* pWidget);
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int event);
+    virtual void onGainFocus(cUIState* pPrevState);
+    virtual void onRender2D();
 
     static signed char characterOrder[] __asm__("cFEStateCharSelect_characterOrder");
 };
@@ -72,7 +72,7 @@ RETAIL_VTABLE_ALIAS("_vt$18cFEStateCharSelect", "cFEStateCharSelect_vtbl")
 // retail code sits in the fe/festatecharselect unit, 0x00182220 ... 0x00182870; the dtor and the isDone /
 // getCheatCharID inlines in fe/all_in_one_festate, 0x001DD868 ... 0x001DD898).
 //
-// Size 0x1E4: [R] cMemMan_alloc(0x1E4, "cFEStateCheatCharSelect") + cFEStateCheatCharSelect_cFEStateCheatCharSelect
+// Size 0x1E4: [R] cMemMan_alloc(0x1E4, "cFEStateCheatCharSelect") + cFEStateCheatCharSelect::cFEStateCheatCharSelect
 // (src/fe/festateriderbio.cpp); the ctor fills the three 30-entry tables up to mpCharNames[29] at 0x1E0.
 // [O] On Tour's class is 0x454: the same members in the same order with 82-entry tables (retail 30).
 // Base: cFEState (no data; vtable cFEState_vtbl) : cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8). The ctor
@@ -95,7 +95,7 @@ struct cFEStateCheatCharSelect : public cFEState {
     // cFEStateCheatCharSelect's notes on cUIState's fields:
     //   mpEngine: [U] onCreateScreen adds "131cheat_char" through it; onWidgetEvent pops the engine's state stack
     //       (+0x18); the ctor looks the pictures up in its texture bank (+0x58)
-    //   mCtrlBits: [R] the ctor stores cFECustom_getPlayerCtrlMask(user)
+    //   mCtrlBits: [R] the ctor stores cFECustom::getPlayerCtrlMask(user)
     //   mpScreen: [U] onCreateScreen stores the screen
     //   mUserNum: [U] onWidgetEvent sets that player's cheat character
     // cFEState (fe/festate.h, 0x48)
@@ -119,17 +119,15 @@ struct cFEStateCheatCharSelect : public cFEState {
                                     //       reward entry's name; [U] onWidgetEvent shows it
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateCheatCharSelect(cUIEngine* engine, cUIState* owner, signed char player, int slot)
-        __asm__("cFEStateCheatCharSelect_cFEStateCheatCharSelect");
-    void updateCharWidgets() __asm__("cFEStateCheatCharSelect_updateCharWidgets");
-    int isDone() __asm__("cFEStateCheatCharSelect_isDone");
-    int getCheatCharID() __asm__("cFEStateCheatCharSelect_getCheatCharID");
+    cFEStateCheatCharSelect(cUIEngine* engine, cUIState* owner, signed char player, int slot);
+    void updateCharWidgets();
+    int isDone();
+    int getCheatCharID();
     virtual ~cFEStateCheatCharSelect();   // g++'s own symbol _$_23cFEStateCheatCharSelect (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateCheatCharSelect_onCreateScreen");
-    virtual void onWidgetEvent(cUIThing* menu, unsigned int msg) __asm__("cFEStateCheatCharSelect_onWidgetEvent");
-    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateCheatCharSelect_onWidgetCreate");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int msg, unsigned int value)
-        __asm__("cFEStateCheatCharSelect_onWidgetMenu");
+    virtual void onCreateScreen();
+    virtual void onWidgetEvent(cUIThing* menu, unsigned int msg);
+    virtual void onWidgetCreate(cUIThing* pWidget);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int msg, unsigned int value);
 
     static char* facePicTable[] __asm__("cFEStateCheatCharSelect_facePicTable");
     static char* picWidgetNameTable[] __asm__("cFEStateCheatCharSelect_picWidgetNameTable");

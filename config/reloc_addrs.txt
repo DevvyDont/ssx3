@@ -34,7 +34,7 @@ rom:0x14783C reloc:MIPS_LO16 symbol:cBENewRaceInterface_newRace
 rom:0x14785C reloc:MIPS_LO16 symbol:cBENewRaceInterface_newRace
 rom:0x14787C reloc:MIPS_LO16 symbol:cBENewRaceInterface_newRace
 rom:0x14789C reloc:MIPS_LO16 symbol:cBENewRaceInterface_newRace
-// fe/ovstatepreevent cOVState_CHALLENGE_PREEVENT_onGainTransition: the bnel delay slot holds reorg's copy of the
+// fe/ovstatepreevent onGainTransition__27cOVState_CHALLENGE_PREEVENTb: the bnel delay slot holds reorg's copy of the
 // target's `lui $4, %hi(str_kT_HELPBeatPostedTimePass)` (its %lo is at rom 0xFEA14).
 rom:0xFEA00 reloc:MIPS_HI16 symbol:str_kT_HELPBeatPostedTimePass
 
@@ -297,7 +297,7 @@ rom:0x2A547C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Mission_kMissionStatusComplet
 rom:0x2A567C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_ui
 rom:0x2A56EC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_ui
 rom:0x2A56F8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickMultAnimColour_ui
-// fe/festatecareerstats cFEStateCareerStats_setupRidersBest (tools/gen/reloc_from_diff.py)
+// fe/festatecareerstats setupRidersBest__19cFEStateCareerStats (tools/gen/reloc_from_diff.py)
 rom:0xF791C reloc:MIPS_HI16 symbol:str_handplants
 rom:0xF7920 reloc:MIPS_HI16 symbol:str_handplants_event
 rom:0xF7924 reloc:MIPS_HI16 symbol:str_ubers
@@ -313,7 +313,7 @@ rom:0x16D1A4 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kLandRepeatTrickPointCo
 rom:0x16D25C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel4_path
 rom:0x16D28C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel4_path
 rom:0x16D324 reloc:MIPS_LO16 symbol:D_004D3378
-// fe/ovstatepause cOVState_PAUSE_OPTIONS_onWidgetEvent (tools/gen/reloc_from_diff.py)
+// fe/ovstatepause onWidgetEvent__22cOVState_PAUSE_OPTIONSP8cUIThingUi (tools/gen/reloc_from_diff.py)
 rom:0xFB3A8 reloc:MIPS_HI16 symbol:cBENetworkInterface_networkOpt
 rom:0xFB458 reloc:MIPS_HI16 symbol:cBENetworkInterface_networkOpt
 rom:0xFB55C reloc:MIPS_HI16 symbol:cBENetworkInterface_networkOpt
@@ -408,7 +408,7 @@ rom:0x28C008 reloc:MIPS_HI16 symbol:cPS2BezierMan_shineBaseMatrix addend:0x40
 rom:0x28C010 reloc:MIPS_LO16 symbol:cPS2BezierMan_shineBaseMatrix addend:0x40
 rom:0x28C078 reloc:MIPS_HI16 symbol:cPS2BezierMan_shineBaseMatrix addend:0x1C0
 rom:0x28C080 reloc:MIPS_LO16 symbol:cPS2BezierMan_shineBaseMatrix addend:0x1C0
-// fe/ovstaterewards cOVState_REWARDS_updateMenu (tools/gen/reloc_from_diff.py)
+// fe/ovstaterewards updateMenu__16cOVState_REWARDSi (tools/gen/reloc_from_diff.py)
 rom:0x100D38 reloc:MIPS_HI16 symbol:str_up
 rom:0x100D40 reloc:MIPS_HI16 symbol:str_down
 rom:0x100E4C reloc:MIPS_LO16 symbol:str_up
@@ -707,8 +707,8 @@ rom:0x5CA60 reloc:MIPS_HI16 symbol:cBELibrary_profileLib addend:0x1D1F0
 rom:0x5CA64 reloc:MIPS_LO16 symbol:cBELibrary_profileLib addend:0x1D1F0
 
 // cBERules::mRules.MyRules.Flags in cOVStateHUD1P::onUpdate: the row's data symbol D_005308D0 is this member.
-rom:0xEC514 reloc:MIPS_HI16 symbol:cBERules_mRules addend:0x18 // cOVStateHUD1P_onUpdate
-rom:0xEC51C reloc:MIPS_LO16 symbol:cBERules_mRules addend:0x18 // cOVStateHUD1P_onUpdate
+rom:0xEC514 reloc:MIPS_HI16 symbol:cBERules_mRules addend:0x18 // onUpdate__13cOVStateHUD1P
+rom:0xEC51C reloc:MIPS_LO16 symbol:cBERules_mRules addend:0x18 // onUpdate__13cOVStateHUD1P
 // visualfx/dynamicsprayfx func_002E02B8: the emitter table's address, whose halves splat left unpaired.
 rom:0x1E12BC reloc:MIPS_HI16 symbol:D_004A3B10
 rom:0x1E1320 reloc:MIPS_LO16 symbol:D_004A3B10

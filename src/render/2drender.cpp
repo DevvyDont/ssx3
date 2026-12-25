@@ -42,7 +42,7 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRect);
  * Fills the four vertex positions of a quad from @p rect {x, y, w, h} and draws it.
  *
  * Corners in strip order: top-left, top-right, bottom-left, bottom-right, at z 0, w 1; the caller sets colours and UVs.
- * @p self is unused. Callers: cTextureElement_render and cTextureElement_render2.
+ * @p self is unused. Callers: cTextureElement::render and cTextureElement::render2.
  *
  * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
  *
@@ -68,7 +68,7 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRotRect);
  * Fills the four vertex positions of a quad from @p rect with the corners turned a quarter turn, and draws it.
  *
  * Vertex 0 gets the bottom-left corner, 1 the top-left, 2 the bottom-right and 3 the top-right, so colours and UVs the
- * caller set per vertex appear rotated by 90 degrees. Callers: cTextureElement_render and cTextureElement_render2.
+ * caller set per vertex appear rotated by 90 degrees. Callers: cTextureElement::render and cTextureElement::render2.
  *
  * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
  *
@@ -95,7 +95,7 @@ extern "C" t4Vector transformPoint2D(float* p, float* m);
 /**
  * Fills the four vertex positions of a quad from @p rect, transforms them by @p mat, and draws it.
  *
- * Same corner order as c2DRender_drawRect; each corner goes through transformPoint2D. Caller: cTextureElement_renderRot.
+ * Same corner order as c2DRender_drawRect; each corner goes through transformPoint2D. Caller: cTextureElement::renderRot.
  *
  * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
  *
@@ -131,7 +131,7 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRotRect1);
  * Fills the four vertex positions of a quad from @p rect with the corners turned a quarter turn, transforms them by @p
  * mat, and draws it.
  *
- * Same corner order as c2DRender_drawRotRect; each corner goes through transformPoint2D. Caller: cTextureElement_renderRot.
+ * Same corner order as c2DRender_drawRotRect; each corner goes through transformPoint2D. Caller: cTextureElement::renderRot.
  *
  * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
  *
@@ -166,7 +166,7 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRect2);
  * Fills the four vertex positions from @p rect and their UVs from @p uv, and draws the quad.
  *
  * Corners top-left, top-right, bottom-left, bottom-right, with the matching corners of the UV rectangle. Caller:
- * cTextureElement_renderTiled.
+ * cTextureElement::renderTiled.
  *
  * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
  *
@@ -201,7 +201,7 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRotRect2);
  * Fills the four vertex positions from @p rect and their UVs from @p uv turned a quarter turn, and draws the quad.
  *
  * Positions as in c2DRender_drawRect2; the UVs go top-left (u + w, v), top-right (u + w, v + h), bottom-left (u, v),
- * bottom-right (u, v + h), so the texture appears rotated by 90 degrees. Caller: cTextureElement_renderTiled.
+ * bottom-right (u, v + h), so the texture appears rotated by 90 degrees. Caller: cTextureElement::renderTiled.
  *
  * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
  *
@@ -328,7 +328,7 @@ struct sLmQuadVtx {
  * Draws a solid-colour rectangle from @p topLeft to @p bottomRight at depth @p z.
  *
  * Builds four vertices with colour R, G, B = col[1..3] * 255 and A = col[0] * 128, UVs (0, 0) to (1, 1) and Q = 1, and
- * submits them through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip). Callers: cHeartBeat_draw and
+ * submits them through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip). Callers: cHeartBeat::draw and
  * cFadeScreen_drawFade.
  *
  * @param topLeft  the top-left corner {x, y}

@@ -35,7 +35,7 @@
 #include "fe/ovstatemap.h"
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_cFEStateBuyAttrib);
+INCLUDE_ASM("fe/festatebuyattrib", __17cFEStateBuyAttribP9cUIEngine);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
 
@@ -45,7 +45,7 @@ extern "C" void MEM_fill(void* dst, int c, int n);
  * rider's seven attribute values.
  *
  * Runs the cUIState constructor cUIState_cUIState() on @p engine, stores mHashName 41 and the vtable, sets mUserNum (+0x44) to
- * 0 and mCtrlBits (+0x15) to rider slot 0's controller mask (cFECustom_getPlayerCtrlMask()), and clears the 0x1C bytes at +0x84. For
+ * 0 and mCtrlBits (+0x15) to rider slot 0's controller mask (cFECustom::getPlayerCtrlMask()), and clears the 0x1C bytes at +0x84. For
  * each of the seven attributes listed in cFEStateBuyAttrib::attributeOrder it stores
  * cBEStatInterface::getStatFromProfile() (player interface, rider 0) at +0x4C[i]
  * and that value / 5 (the level) at +0x68[i]. cFECustom_getNextState() creates it.
@@ -67,13 +67,13 @@ cFEStateBuyAttrib::cFEStateBuyAttrib(cUIEngine* engine) : cFEState(engine)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onCreateScreen);
+INCLUDE_ASM("fe/festatebuyattrib", onCreateScreen__17cFEStateBuyAttrib);
 #ifdef SKIP_ASM
-extern "C" void cFEStateBuyAttrib_updateTotalCost(cFEStateBuyAttrib* self);
-extern "C" void cFEStateBuyAttrib_updateLevels(cFEStateBuyAttrib* self);
-extern "C" void cFEStateBuyAttrib_updateCostPerLevel(cFEStateBuyAttrib* self);
-extern "C" void cFEStateBuyAttrib_updateExperienceDisplay(cFEStateBuyAttrib* self);
-extern "C" void cFEStateBuyAttrib_updateBank(cFEStateBuyAttrib* self);
+extern "C" void updateTotalCost__17cFEStateBuyAttrib(cFEStateBuyAttrib* self);
+extern "C" void updateLevels__17cFEStateBuyAttrib(cFEStateBuyAttrib* self);
+extern "C" void updateCostPerLevel__17cFEStateBuyAttrib(cFEStateBuyAttrib* self);
+extern "C" void updateExperienceDisplay__17cFEStateBuyAttrib(cFEStateBuyAttrib* self);
+extern "C" void updateBank__17cFEStateBuyAttrib(cFEStateBuyAttrib* self);
 
 /**
  * Opens the buy-attributes screen ("33buyattribs") and fills in its cost, level, bar and bank displays.
@@ -105,7 +105,7 @@ void cFEStateBuyAttrib::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onWidgetCreate);
+INCLUDE_ASM("fe/festatebuyattrib", onWidgetCreate__17cFEStateBuyAttribP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -134,12 +134,12 @@ void cFEStateBuyAttrib::onWidgetCreate(cUIThing* widget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onGainTransition);
+INCLUDE_ASM("fe/festatebuyattrib", onGainTransition__17cFEStateBuyAttribb);
 #ifdef SKIP_ASM
 /**
  * Refreshes the experience display when the buy-attribute state's gain transition starts.
  *
- * Calls cFEStateBuyAttrib_updateExperienceDisplay() only when @p on is nonzero, and returns 0 like the base
+ * Calls cFEStateBuyAttrib::updateExperienceDisplay() only when @p on is nonzero, and returns 0 like the base
  * cUIState_onGainTransition().
  *
  * @param on  the state's first-time flag as passed by the state stack; nonzero on the transition's first call
@@ -155,13 +155,13 @@ bool cFEStateBuyAttrib::onGainTransition(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onGainFocus);
+INCLUDE_ASM("fe/festatebuyattrib", onGainFocus__17cFEStateBuyAttribP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Gives the buy-attribute state focus, then focuses its "AttribMenu" widget.
  *
  * Runs the base cFEState::onGainFocus() and calls setFocus(1) (vtable slot 7) on the widget that
- * cFEStateBuyAttrib_onWidgetCreate() stored at 0xAC, without a null check.
+ * cFEStateBuyAttrib::onWidgetCreate() stored at 0xAC, without a null check.
  *
  * @param pPrevState  the state that had focus before, passed on to cFEState::onGainFocus()
  */
@@ -174,7 +174,7 @@ void cFEStateBuyAttrib::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onWidgetMenu);
+INCLUDE_ASM("fe/festatebuyattrib", onWidgetMenu__17cFEStateBuyAttribP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the attribute menu's events: 0x100 for the option and misc buttons (8 and 9), 0x101 for the rest.
@@ -203,15 +203,15 @@ int cFEStateBuyAttrib::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned i
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onPopupEvent);
+INCLUDE_ASM("fe/festatebuyattrib", onPopupEvent__17cFEStateBuyAttribP8cUIStateUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateBuyAttrib_buyExperience(cFEStateBuyAttrib* self);
+extern "C" void buyExperience__17cFEStateBuyAttrib(cFEStateBuyAttrib* self);
 
 /**
  * Buys the chosen attribute points when the buy popup closes with a yes.
  *
  * On kONPOPUPDESTROY (a popup was popped) with the popup's result word (+0x6C) set, calls
- * cFEStateBuyAttrib_buyExperience() (On Tour buyExperience), which pays the total cost and records the points with the
+ * cFEStateBuyAttrib::buyExperience() (On Tour buyExperience), which pays the total cost and records the points with the
  * economy interface.
  *
  * @param sender  the popup that closed (the cUIStateBuyPopup)
@@ -228,7 +228,7 @@ void cFEStateBuyAttrib::onPopupEvent(cUIState* sender, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onWidgetEvent);
+INCLUDE_ASM("fe/festatebuyattrib", onWidgetEvent__17cFEStateBuyAttribP8cUIThingUi);
 #ifdef SKIP_ASM
 struct cUIScreen;
 
@@ -237,7 +237,7 @@ struct cUIScreen;
  * Handles accept and back on the buy-attributes screen: opens the buy popup, closes the prompt, or leaves.
  *
  * kONNEXT (accept): when the bank (0xA4) covers a positive total cost (0xA0), pushes a 0x70-byte "UITRICKBUY"
- * cUIStateBuyPopup (cUIStateBuyPopup_cUIStateBuyPopup, given the cost and bank by cUIStateBuyPopup_initBuyAttributes) as a popup; otherwise plays UI
+ * cUIStateBuyPopup (cUIStateBuyPopup::cUIStateBuyPopup, given the cost and bank by cUIStateBuyPopup::initBuyAttributes) as a popup; otherwise plays UI
  * sound 4 through the engine's sound interface (+0x14).
  *
  * kONPREV (back): with the prompt flag (0xA8) set, clears it, hides "PopupGroup" and refocuses the attribute
@@ -287,7 +287,7 @@ void cFEStateBuyAttrib::onWidgetEvent(cUIThing* obj, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onInputAlways);
+INCLUDE_ASM("fe/festatebuyattrib", onInputAlways__17cFEStateBuyAttribP8cUIInput);
 #ifdef SKIP_ASM
 static inline void defaultMsg_4C30(cFEStateBuyAttrib* s, int msg)
 {
@@ -366,7 +366,7 @@ void cFEStateBuyAttrib::onInputAlways(cUIInput* w)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateLevels);
+INCLUDE_ASM("fe/festatebuyattrib", updateLevels__17cFEStateBuyAttrib);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -400,7 +400,7 @@ void cFEStateBuyAttrib::updateLevels()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateCostPerLevel);
+INCLUDE_ASM("fe/festatebuyattrib", updateCostPerLevel__17cFEStateBuyAttrib);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -430,7 +430,7 @@ void cFEStateBuyAttrib::updateCostPerLevel()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateExperienceDisplay);
+INCLUDE_ASM("fe/festatebuyattrib", updateExperienceDisplay__17cFEStateBuyAttrib);
 #ifdef SKIP_ASM
 /**
  * Sizes the seven attributes' bars: "Vector%d" for the points owned and "under%d" for owned plus bought.
@@ -470,7 +470,7 @@ void cFEStateBuyAttrib::updateExperienceDisplay()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateTotalCost);
+INCLUDE_ASM("fe/festatebuyattrib", updateTotalCost__17cFEStateBuyAttrib);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -487,7 +487,7 @@ void cFEStateBuyAttrib::updateTotalCost()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateBank);
+INCLUDE_ASM("fe/festatebuyattrib", updateBank__17cFEStateBuyAttrib);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -504,17 +504,17 @@ void cFEStateBuyAttrib::updateBank()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_buyExperience);
+INCLUDE_ASM("fe/festatebuyattrib", buyExperience__17cFEStateBuyAttrib);
 #ifdef SKIP_ASM
 /**
  * Buys the attribute points the player has added: pays for them, records them with the economy and resets the counters.
  *
- * Takes the total cost (+0xA0) from the bank (+0xA4) and zeroes it (cFEStateBuyAttrib_updateTotalCost), clears the
+ * Takes the total cost (+0xA0) from the bank (+0xA4) and zeroes it (cFEStateBuyAttrib::updateTotalCost), clears the
  * prompt flag (+0xA8), hides "PopupGroup" and focuses the attribute menu (+0xAC, vtable entry 7 with 1). For each of
  * the seven attributes it calls cBEEconInterface::buyAttribute(BE interface 11, 0, character,
  * cFEStateBuyAttrib::attributeOrder[i]) once per point bought (+0x84), then calls that interface's vtable entry 1;
  * adds the bought points to the experience (+0x4C) and zeroes them, and refreshes the levels, cost per level,
- * experience display and bank. cFEStateBuyAttrib_onPopupEvent calls it
+ * experience display and bank. cFEStateBuyAttrib::onPopupEvent calls it
  * when the confirm popup closes with a yes.
  *
  */

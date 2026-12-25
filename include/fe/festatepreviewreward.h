@@ -36,21 +36,20 @@ struct cFEStatePreviewReward : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStatePreviewReward(cUIEngine* engine, cUIState* owner, signed char player)
-        __asm__("cFEStatePreviewReward_cFEStatePreviewReward");
-    cFEStatePreviewReward() __asm__("cFEStatePreviewReward_cFEStatePreviewReward1");
-    void setReward(int kind, void* data) __asm__("cFEStatePreviewReward_setReward");
-    void loadTexture(const char* fileName) __asm__("cFEStatePreviewReward_loadTexture");
-    void updateTextureLoad() __asm__("cFEStatePreviewReward_updateTextureLoad");
+        __asm__("__21cFEStatePreviewRewardP9cUIEngineP8cUIStateSc");
+    cFEStatePreviewReward();
+    void setReward(int kind, void* data);
+    void loadTexture(const char* fileName);
+    void updateTextureLoad();
     virtual ~cFEStatePreviewReward();   // g++'s own symbol _$_21cFEStatePreviewReward (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStatePreviewReward_onCreateScreen");
-    virtual void onUpdate() __asm__("cFEStatePreviewReward_onUpdate");
-    virtual bool onInputBegin(cUIInput* obj) __asm__("cFEStatePreviewReward_onInputBegin");
-    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStatePreviewReward_onWidgetCreate");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
-        __asm__("cFEStatePreviewReward_onWidgetMenu");
-    static int isRewardHorizontal() __asm__("cFEStatePreviewReward_isRewardHorizontal");
-    static int isRewardVertical() __asm__("cFEStatePreviewReward_isRewardVertical");
-    static int isRewardSquare() __asm__("cFEStatePreviewReward_isRewardSquare");
+    virtual void onCreateScreen();
+    virtual void onUpdate();
+    virtual bool onInputBegin(cUIInput* obj);
+    virtual void onWidgetCreate(cUIThing* pWidget);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int);
+    static int isRewardHorizontal();
+    static int isRewardVertical();
+    static int isRewardSquare();
 };
 
 CHECK_OFFSET(cFEStatePreviewReward, mpIcon, 0x048);

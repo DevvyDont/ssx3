@@ -21,14 +21,14 @@
 #include "fe/uitemplatemap.h"
 
 //100%
-INCLUDE_ASM("fe/festateload", cFEStateEventSelect_cFEStateEventSelect1);
+INCLUDE_ASM("fe/festateload", __19cFEStateEventSelectP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the event-select state with an engine, as built by the state factory (cFECustom_getNextState).
  *
  * Builds the UI state (cUIState_cUIState with @p engine), sets state id 19 and the cFEStateEventSelect_vtbl vtable, and
- * calls cUITemplate_MAP_init on +0x48 (its definition takes no argument and, for map styles 2 and up, sets
- * cUITemplate_MAP_mPeak to the current race location's peak). cFEStateEventSelect_cFEStateEventSelect is the
+ * calls cUITemplate_MAP::init on +0x48 (its definition takes no argument and, for map styles 2 and up, sets
+ * cUITemplate_MAP_mPeak to the current race location's peak). cFEStateEventSelect::cFEStateEventSelect is the
  * null-engine variant of this constructor, which does not set the state id.
  *
  * @param engine  the UI engine
@@ -41,7 +41,7 @@ cFEStateEventSelect::cFEStateEventSelect(cUIEngine* engine) : cFEState(engine)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onCreateScreen);
+INCLUDE_ASM("fe/festateload", onCreateScreen__19cFEStateEventSelect);
 #ifdef SKIP_ASM
 /**
  * Creates the event-select screens "Map" and "femap_template" and sets up the map template.
@@ -69,12 +69,12 @@ void cFEStateEventSelect::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onWidgetCreate__FPv);
+INCLUDE_ASM("fe/festateload", onWidgetCreate__19cFEStateEventSelectP8cUIThing);
 #ifdef SKIP_ASM
 /**
- * Forwards widget creation to the embedded map template at +0x48 (cUITemplate_MAP_onWidgetCreate()).
+ * Forwards widget creation to the embedded map template at +0x48 (cUITemplate_MAP::onWidgetCreate()).
  *
- * Sits in the onWidgetCreate slot of cFEStateEventSelect_vtbl; cUITemplate_MAP_onWidgetCreate() selects the peak in
+ * Sits in the onWidgetCreate slot of cFEStateEventSelect_vtbl; cUITemplate_MAP::onWidgetCreate() selects the peak in
  * the "SP_PeakList" menu.
  *
  * @param widget  the widget being created
@@ -86,13 +86,13 @@ void cFEStateEventSelect::onWidgetCreate(cUIThing* widget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onGainTransition__FPv);
+INCLUDE_ASM("fe/festateload", onGainTransition__19cFEStateEventSelectb);
 #ifdef SKIP_ASM
 /**
  * Forwards the gain-transition event to the event select state's map template (+0x48).
  *
  * @param on  the first-time flag, passed on
- * @return cUITemplate_MAP_onGainTransition()'s result
+ * @return cUITemplate_MAP::onGainTransition()'s result
  */
 bool cFEStateEventSelect::onGainTransition(bool on)
 {
@@ -101,7 +101,7 @@ bool cFEStateEventSelect::onGainTransition(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onGainFocus);
+INCLUDE_ASM("fe/festateload", onGainFocus__19cFEStateEventSelectP8cUIState);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_onGainFocus(void* self);
 
@@ -116,12 +116,12 @@ void cFEStateEventSelect::onGainFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onDestroyScreen);
+INCLUDE_ASM("fe/festateload", onDestroyScreen__19cFEStateEventSelect);
 #ifdef SKIP_ASM
 /**
  * Destroys the event select state's screens, then tears down its map template (+0x48).
  *
- * After cUIState_onDestroyScreen(), cUITemplate_MAP_onDestroyScreen() unloads the template's async file, removes the PDA template
+ * After cUIState_onDestroyScreen(), cUITemplate_MAP::onDestroyScreen() unloads the template's async file, removes the PDA template
  * in map states 1, 3 and 4, and calls cSSXAudio_LeaveMapScreen() on the audio object with 0.
  */
 void cFEStateEventSelect::onDestroyScreen()
@@ -133,7 +133,7 @@ void cFEStateEventSelect::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onWidgetEvent);
+INCLUDE_ASM("fe/festateload", onWidgetEvent__19cFEStateEventSelectP8cUIThingUi);
 #ifdef SKIP_ASM
 static inline int IsQuick1867A8() { return cFEStateNet::fePath == 1; }
 
@@ -204,16 +204,16 @@ void cFEStateEventSelect::onWidgetEvent(cUIThing* obj, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onWidgetMenu);
+INCLUDE_ASM("fe/festateload", onWidgetMenu__19cFEStateEventSelectP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers a menu event for the event-select screen with 257 when the map template accepts it, else 0.
  *
- * The map template's filter (mMap.onWidgetMenu(), cUITemplate_MAP_onWidgetMenu) rejects events 6, 8 and 9.
+ * The map template's filter (mMap.onWidgetMenu(), cUITemplate_MAP::onWidgetMenu) rejects events 6, 8 and 9.
  *
  * @param menu  the menu
  * @param event  the menu event
- * @return 257 (0x101) when cUITemplate_MAP_onWidgetMenu() returns non-zero, else 0
+ * @return 257 (0x101) when cUITemplate_MAP::onWidgetMenu() returns non-zero, else 0
  */
 int cFEStateEventSelect::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
 {
@@ -225,10 +225,10 @@ int cFEStateEventSelect::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigne
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onInputBegin);
+INCLUDE_ASM("fe/festateload", onInputBegin__19cFEStateEventSelectP8cUIInput);
 #ifdef SKIP_ASM
 /**
- * Passes the start of input handling to the map template (mMap) through cUITemplate_MAP_onInputBegin(), which returns
+ * Passes the start of input handling to the map template (mMap) through cUITemplate_MAP::onInputBegin(), which returns
  * false.
  *
  * @param input  the input, passed on to the template
@@ -241,7 +241,7 @@ bool cFEStateEventSelect::onInputBegin(cUIInput* input)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onInputAlways);
+INCLUDE_ASM("fe/festateload", onInputAlways__19cFEStateEventSelectP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Passes the always-on input to the map template (+0x48), then to cUIState's handler.
@@ -256,12 +256,12 @@ void cFEStateEventSelect::onInputAlways(cUIInput* pInput)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onUpdate);
+INCLUDE_ASM("fe/festateload", onUpdate__19cFEStateEventSelect);
 #ifdef SKIP_ASM
 /**
  * Per-frame update of the event select screen: the base UI state update, then the map template's.
  *
- * Calls cUIState_onUpdate() and then cUITemplate_MAP_onUpdate() on the template embedded at +0x48.
+ * Calls cUIState_onUpdate() and then cUITemplate_MAP::onUpdate() on the template embedded at +0x48.
  */
 void cFEStateEventSelect::onUpdate()
 {

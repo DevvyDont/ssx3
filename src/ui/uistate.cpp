@@ -34,7 +34,7 @@ INCLUDE_ASM("ui/uistate", cUISoundInterface_cUISoundInterface__FPv);
 /**
  * Constructs a UI sound interface: installs the base sound-interface vtable cUISoundInterface_vtbl.
  *
- * cFESound_cFESound runs it as its base constructor, and the static gUISoundNull is built with it.
+ * cFESound::cFESound runs it as its base constructor, and the static gUISoundNull is built with it.
  */
 cUISoundInterface::cUISoundInterface()
 {

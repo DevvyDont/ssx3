@@ -39,12 +39,12 @@
 #include "sound/audiointerface.h"
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onCreateScreen);
+INCLUDE_ASM("fe/ovstatemap", onCreateScreen__12cOVState_MAP);
 #ifdef SKIP_ASM
 /**
  * Creates the session map overlay screen ("38session") and builds its pieces.
  *
- * After cOVState::onCreateScreen it stores cFEAsyncManager_GetFreeAsyncFile(FE async manager) in
+ * After cOVState::onCreateScreen it stores cFEAsyncManager::GetFreeAsyncFile(FE async manager) in
  * mFEAsyncMapFileIndex, clears mScreenExiting and closes the popup, sets the indicator size 1.0 and its step 0.16,
  * hides "MapPic" (kept in mpMap), clears the icon arrays, then runs setupMapPic, setupPopup, setupPlayerIndicator and
  * setupLocalSessionList.
@@ -97,10 +97,10 @@ void cOVState::MAP_onWidgetCreate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onGainTransition);
+INCLUDE_ASM("fe/ovstatemap", onGainTransition__12cOVState_MAPb);
 #ifdef SKIP_ASM
 extern "C" int* getLocation__C19cBENewRaceInterface(void*);
-extern "C" void cOVState_MAP_showIndicators(cOVState_MAP* self);
+extern "C" void showIndicators__12cOVState_MAP(cOVState_MAP* self);
 extern char kMAPCOLOR_REGULAR_view[] __asm__("kMAPCOLOR_REGULAR");
 struct cUIText;
 extern "C" void sprintf2(void* buf, const char* fmt, void* str, int n);
@@ -189,7 +189,7 @@ bool cOVState_MAP::onGainTransition(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onGainFocus);
+INCLUDE_ASM("fe/ovstatemap", onGainFocus__12cOVState_MAPP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Runs the base gain-focus handling, then resets the "ConfirmMenu" object.
@@ -211,15 +211,15 @@ void cOVState_MAP::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onDestroyScreen);
+INCLUDE_ASM("fe/ovstatemap", onDestroyScreen__12cOVState_MAP);
 #ifdef SKIP_ASM
-extern "C" void cOVState_MAP_cleanupIndicators(cOVState_MAP* self);
+extern "C" void cleanupIndicators__12cOVState_MAP(cOVState_MAP* self);
 
 /**
  * Tears down the map overlay: unloads its map picture, deletes its marker widgets, then runs the base teardown.
  *
- * Unloads the async file slot kept at 0xC4, deletes the cursor and the two sets of 8 widgets (cOVState_MAP_cleanupIndicators()),
- * then calls cOVState_onDestroyScreen().
+ * Unloads the async file slot kept at 0xC4, deletes the cursor and the two sets of 8 widgets (cOVState_MAP::cleanupIndicators()),
+ * then calls cOVState::onDestroyScreen().
  */
 void cOVState_MAP::onDestroyScreen()
 {
@@ -230,7 +230,7 @@ void cOVState_MAP::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupScreenExit);
+INCLUDE_ASM("fe/ovstatemap", setupScreenExit__12cOVState_MAP);
 #ifdef SKIP_ASM
 /**
  * Starts leaving the map overlay: flags the exit and hides its two pop-up widgets.
@@ -255,11 +255,11 @@ void cOVState_MAP::setupScreenExit()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatemap", onWidgetEvent__12cOVState_MAPP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cOVState_MAP_setWidgetHiliteColor(cOVState_MAP* self, cUIText* obj, bool on);
-extern "C" void cOVState_MAP_setWidgetUnHiliteColor(cOVState_MAP* self, cUIText* obj, bool on);
+extern "C" void setWidgetHiliteColor__12cOVState_MAPP7cUITextb(cOVState_MAP* self, cUIText* obj, bool on);
+extern "C" void setWidgetUnHiliteColor__12cOVState_MAPP7cUITextb(cOVState_MAP* self, cUIText* obj, bool on);
 
 // tARGB with its (A, R, G, B) constructor.
 struct tMapColour : tARGB {
@@ -272,7 +272,7 @@ struct tMapColour : tARGB {
  * kONNEXT with the popup closed opens it for the picked session (misc data into mSelectedSessionPoint). With it open,
  * "No" closes it; "Yes" stores the session in the mission interface's nextSessionID, sets cOVStateManager_mStatus = 3,
  * pops the pause-mode stack (cPauseState_Stack/cPauseState_StackIdx into cPauseState_Flags), calls cGame_setState(game,
- * 0xF, 0, 0) and closes the overlay (cOVState_MAP_cleanupIndicators, cOVState_MAP_setupScreenExit).
+ * 0xF, 0, 0) and closes the overlay (cOVState_MAP::cleanupIndicators, cOVState_MAP::setupScreenExit).
  *
  * kONPREV closes the popup, or else closes the overlay, pops the state stack and marks this state pending
  * delete with mode 7. kONGAINFOCUS and kONLOSEFOCUS (highlight on/off) recolour the popup's Yes/No buttons.
@@ -355,7 +355,7 @@ void cOVState_MAP::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onWidgetMenu);
+INCLUDE_ASM("fe/ovstatemap", onWidgetMenu__12cOVState_MAPP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Map overlay's menu-event filter: events 8 and 9 get 0, every other event 0x101 (animation and sound).
@@ -373,7 +373,7 @@ int cOVState_MAP::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupMapPic);
+INCLUDE_ASM("fe/ovstatemap", setupMapPic__12cOVState_MAP);
 #ifdef SKIP_ASM
 /**
  * Starts loading the map picture for the current race location.
@@ -393,7 +393,7 @@ void cOVState_MAP::setupMapPic()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupPopup);
+INCLUDE_ASM("fe/ovstatemap", setupPopup__12cOVState_MAP);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -475,7 +475,7 @@ void cOVState_MAP::setupPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onInputAlways);
+INCLUDE_ASM("fe/ovstatemap", onInputAlways__12cOVState_MAPP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Refreshes the map indicators when either of two input checks fires.
@@ -493,7 +493,7 @@ void cOVState_MAP::onInputAlways(cUIInput* pInput)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onUpdate);
+INCLUDE_ASM("fe/ovstatemap", onUpdate__12cOVState_MAP);
 #ifdef SKIP_ASM
 // t3Vector with its (x, y, z) constructor (On Tour t3Vector(float, float, float)).
 struct tMapVector3 : t3Vector {
@@ -508,7 +508,7 @@ struct cFEAsyncManager;
  * Per-frame update of the mountain map overlay: fades the map picture in once it has loaded and pulses the player
  * indicators.
  *
- * Calls cOVState_onUpdate() first and stops there while mScreenExiting is set. Once the picture is loaded
+ * Calls cOVState::onUpdate() first and stops there while mScreenExiting is set. Once the picture is loaded
  * (mMapTextureSet) its alpha (mMapPicAlpha) rises by 0.1 per frame up to 1.0 and the picture object (mpMap) is shown;
  * until then the alpha is 0 and the object hidden. When the async file manager reports file mFEAsyncMapFileIndex with
  * status kFileLoaded and the picture is not yet loaded, the file's texture is attached to the picture object and it is
@@ -571,7 +571,7 @@ void cOVState_MAP::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setWidgetHiliteColor);
+INCLUDE_ASM("fe/ovstatemap", setWidgetHiliteColor__12cOVState_MAPP7cUITextb);
 #ifdef SKIP_ASM
 extern char kMAPCOLOR_HIGHLIGHTED_view[] __asm__("kMAPCOLOR_HIGHLIGHTED");
 extern char kMAPCOLOR_HIGHLIGHTED_LOCKED_view[] __asm__("kMAPCOLOR_HIGHLIGHTED_LOCKED");
@@ -596,7 +596,7 @@ void cOVState_MAP::setWidgetHiliteColor(cUIText* obj, bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setWidgetUnHiliteColor);
+INCLUDE_ASM("fe/ovstatemap", setWidgetUnHiliteColor__12cOVState_MAPP7cUITextb);
 #ifdef SKIP_ASM
 extern char kMAPCOLOR_REGULAR_LOCKED_view[] __asm__("kMAPCOLOR_REGULAR_LOCKED");
 
@@ -619,7 +619,7 @@ void cOVState_MAP::setWidgetUnHiliteColor(cUIText* obj, bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupPlayerIndicator);
+INCLUDE_ASM("fe/ovstatemap", setupPlayerIndicator__12cOVState_MAP);
 #ifdef SKIP_ASM
 struct cListNode;
 extern "C" void* cUIThing_cUIThing(void* self, void* parent, int a2);
@@ -682,7 +682,7 @@ void cOVState_MAP::setupPlayerIndicator()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupLocalSessionList);
+INCLUDE_ASM("fe/ovstatemap", setupLocalSessionList__12cOVState_MAP);
 #ifdef SKIP_ASM
 extern "C" tPathStartpoint* cPathSys_getStartpoint(void* tbl, int kind, int idx);
 
@@ -779,7 +779,7 @@ void cOVState_MAP::setupLocalSessionList()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_showIndicators);
+INCLUDE_ASM("fe/ovstatemap", showIndicators__12cOVState_MAP);
 #ifdef SKIP_ASM
 /**
  * Shows the player icon and highlights the selected session point on the map.
@@ -822,14 +822,14 @@ void cOVState_MAP::showIndicators()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_hideIndicators);
+INCLUDE_ASM("fe/ovstatemap", hideIndicators__12cOVState_MAP);
 #ifdef SKIP_ASM
 /**
  * Hides the map overlay's indicators without deleting them: mpPlayerIcon and, for each of the mSessionPointsOnPic
  * session points, its icon (mpSessionIcons) and highlight (mpSessionHighlights).
  *
- * Each present widget gets setVisible(0) (virtual slot 9). cOVState_MAP_showIndicators shows the same widgets and
- * cOVState_MAP_cleanupIndicators deletes them; nothing in the program calls this one.
+ * Each present widget gets setVisible(0) (virtual slot 9). cOVState_MAP::showIndicators shows the same widgets and
+ * cOVState_MAP::cleanupIndicators deletes them; nothing in the program calls this one.
  *
  */
 void cOVState_MAP::hideIndicators()
@@ -850,7 +850,7 @@ void cOVState_MAP::hideIndicators()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_cleanupIndicators);
+INCLUDE_ASM("fe/ovstatemap", cleanupIndicators__12cOVState_MAP);
 #ifdef SKIP_ASM
 /**
  * Removes the map overlay's indicators: hides and deletes every indicator widget.

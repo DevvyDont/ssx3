@@ -10,24 +10,24 @@
 // (0x001D66B0 ... 0x001D9948) and fe/all_in_one_festate (the is*Pressed accessors 0x001DDD28 ... 0x001DDE18).
 //
 // Size 0x22C:
-//   [R] every subclass constructor runs cFEMemCard_cFEMemCard2 and then writes its own fields from 0x22C on
+//   [R] every subclass constructor runs cFEMemCard::cFEMemCard and then writes its own fields from 0x22C on
 //       (cFEStateOptionsDeviceSelect 0x22C-0x238, cFEStateMemCard 0x22C-0x244 (alloc 584 = 0x248), cFEStateProfileLoad
-//       0x22C/0x230/0x234/0x27C), and cFEMemCard_initFEMemCard clears the last base word, 0x228.
+//       0x22C/0x230/0x234/0x27C), and cFEMemCard::initFEMemCard clears the last base word, 0x228.
 //   On Tour's DWARF says 0x164: its cOVState is 0x90 (retail 0x9C), its two file names are unsigned short[32] (retail
 //   [64]) and its 22 bools are 1 byte (retail: words). With those three changes On Tour's 36 members after the file
 //   names fill retail's 0x19C-0x22C exactly, in On Tour's order, and every one is confirmed by retail use below.
 //
 // Base: cOVState (fe/ovstate.h, 0x9C) : cUIState (0x48) : cListNode (vptr at 0x8). There are two constructors:
-// cFEMemCard_cFEMemCard2(engine, iType) (cOVState inlined, mOVID = 0) and cFEMemCard_cFEMemCard(engine, iType, eOVState)
+// cFEMemCard::cFEMemCard(engine, iType) (cOVState inlined, mOVID = 0) and cFEMemCard::cFEMemCard(engine, iType, eOVState)
 // (mOVID = eOVState; used by cOVState_SAVEREPLAY & co. via ovstatepause.cpp), plus the default one
-// cFEMemCard_cFEMemCard1. All three store cOVState_vtbl, then cFEMemCard_vtbl (_vt$10cFEMemCard, 47 slots) at 0x8.
+// cFEMemCard::cFEMemCard. All three store cOVState_vtbl, then cFEMemCard_vtbl (_vt$10cFEMemCard, 47 slots) at 0x8.
 // The one live screen is the class static cFEMemCard::mInstance = cFEMemCard_mInstance (D_004A2028), set by
-// cFEMemCard_initFEMemCard; the static callbacks (cFEMemCard_callback*, confirmLoad, exitDelete, readStart, readDone,
+// cFEMemCard::initFEMemCard; the static callbacks (cFEMemCard_callback*, confirmLoad, exitDelete, readStart, readDone,
 // writeStart, callbackRead/WriteUpdate, is*Pressed) work through it instead of `this`.
 //
 // Derives from cOVState (fe/ovstate.h); its own members at their retail offsets.
 // Evidence tags:
-//   [R] retail's constructors and cFEMemCard_initFEMemCard (which sets every own word: 0x19C = 25, 0x1BC = iType,
+//   [R] retail's constructors and cFEMemCard::initFEMemCard (which sets every own word: 0x19C = 25, 0x1BC = iType,
 //       the rest 0; the short at 0x9C = 0; the file-name pattern into 0x11C);
 //   [U] how retail code uses the field (cFEMemCard_* asm and C bodies, and the subclasses' methods);
 //   [O] SSX On Tour's DWARF (class cFEMemCard): member names, types and order.
@@ -52,66 +52,52 @@ struct cFEMemCard : public cOVState {
     //   [R] cFEMemCard_vtbl (_vt$10cFEMemCard), stored over cOVState_vtbl by the ctors; [U] the screen's virtual calls
     //       (getPopup, cancel, triggerDisplayState ...)
     // cFEMemCard's notes on cUIState's fields:
-    //   mpEngine: [R] the ctor's engine argument; [U] cFEMemCard_getPopup passes it to cFEPopupConfirm and pushes the
+    //   mpEngine: [R] the ctor's engine argument; [U] cFEMemCard::getPopup passes it to cFEPopupConfirm and pushes the
     //       popup on its state stack (+0x18)
     //   mpScreen: [U] cUIScreen_getObjectByHashName(mpScreen, "onmenu" ...) (onGainFocus, setMenuHighlight,
     //       triggerDisplayState, triggerArrowPulse, onUpdate)
     //   mUserNum: [U] cFEStateProfileLoad's ctor sets it from mPlayerIdx
     // cOVState (fe/ovstate.h, 0x9C)
     // cFEMemCard's notes on cOVState's fields:
-    //   mOVID: [O] tOVStateEnum; [R] 0, or cFEMemCard_cFEMemCard's eOVState argument
+    //   mOVID: [O] tOVStateEnum; [R] 0, or cFEMemCard::cFEMemCard's eOVState argument
     // --- cFEMemCard
     // cFEMemCard's own slots ([R] cFEMemCard_vtbl; types [O] On Tour's class cFEMemCard):
-    virtual void displayStatus() __asm__("cFEMemCard_displayStatus");                // 26
-    virtual void updateChecking()
-        __asm__("cFEMemCard_updateChecking__FPv");                                                  // 27
-    virtual void updateSaving()
-        __asm__("cFEMemCard_updateSaving__FPv");                                                    // 28
-    virtual void updateLoading()
-        __asm__("cFEMemCard_updateLoading__FPv");                                                   // 29
-    virtual void updateDeleting()
-        __asm__("cFEMemCard_updateDeleting__FPv");                                                  // 30
-    virtual void updateStart()
-        __asm__("cFEMemCard_updateStart");                                                     // 31
-    virtual void updateSkip()
-        __asm__("cFEMemCard_updateSkip__FPv");                                                      // 32
-    virtual void updateDone() __asm__("cFEMemCard_updateDone");                      // 33
-    virtual void triggerArrowPulse(const char* strArrowName, const char* strAnimName)
-        __asm__("cFEMemCard_triggerArrowPulse"); // 34
-    virtual void triggerDisplayState(int gotoScreenState)
-        __asm__("cFEMemCard_triggerDisplayState");                          // 35
+    virtual void displayStatus();                // 26
+    virtual void updateChecking();                                                  // 27
+    virtual void updateSaving();                                                    // 28
+    virtual void updateLoading();                                                   // 29
+    virtual void updateDeleting();                                                  // 30
+    virtual void updateStart();                                                     // 31
+    virtual void updateSkip();                                                      // 32
+    virtual void updateDone();                      // 33
+    virtual void triggerArrowPulse(const char* strArrowName, const char* strAnimName); // 34
+    virtual void triggerDisplayState(int gotoScreenState);                          // 35
     virtual void getPopup(unsigned short* ustrDisplay, bool bYesOnly, bool bNoButtons, int layerOffset, bool passUpdate,
-                          bool bSnowFlake)
-        __asm__("cFEMemCard_getPopup");                                          // 36 (On Tour: the flags are bool)
-    virtual void hideActionButtons(bool bHide) __asm__("cFEMemCard_hideActionButtons"); // 37
-    virtual void hideDeleteButton(bool bHide) __asm__("cFEMemCard_hideDeleteButton"); // 38
-    virtual void hideMainButton(bool bLoadHide, bool bSaveHide) __asm__("cFEMemCard_hideMainButton"); // 39
-    virtual void exit()
-        __asm__("cFEMemCard_exit__FPv");                                                            // 40
-    virtual void cancel() __asm__("cFEMemCard_cancel");                                                          // 41
-    virtual bool displayFileOK()
-        __asm__("cFEMemCard_displayFileOK");                                                   // 42
-    virtual void setMenuHighlight()
-        __asm__("cFEMemCard_setMenuHighlight");                                                // 43
-    virtual void confirmLoad() __asm__("cFEMemCard_confirmLoad");                    // 44
-    virtual void startLoad()
-        __asm__("cFEMemCard_startLoad");                                                       // 45
-    virtual void exitDelete() __asm__("cFEMemCard_exitDelete");                      // 46
-    virtual void displayStatusPopup()
-        __asm__("cFEMemCard_displayStatusPopup");                                              // 47
+                          bool bSnowFlake);                                          // 36 (On Tour: the flags are bool)
+    virtual void hideActionButtons(bool bHide); // 37
+    virtual void hideDeleteButton(bool bHide); // 38
+    virtual void hideMainButton(bool bLoadHide, bool bSaveHide); // 39
+    virtual void exit();                                                            // 40
+    virtual void cancel();                                                          // 41
+    virtual bool displayFileOK();                                                   // 42
+    virtual void setMenuHighlight();                                                // 43
+    virtual void confirmLoad();                    // 44
+    virtual void startLoad();                                                       // 45
+    virtual void exitDelete();                      // 46
+    virtual void displayStatusPopup();                                              // 47
     unsigned short mLastLoadFileName[64]; // 0x09C [O] ([32] in On Tour); [R] initFEMemCard clears the first char (sh);
-                                    //       [U] cFEMemCard_SetLoadPressed(1) has the card (manager +0x434, slot 14)
+                                    //       [U] cFEMemCard::SetLoadPressed(1) has the card (manager +0x434, slot 14)
                                     //       write
                                     //       the selected file's title here, SetLoadPressed(0) clears it
     unsigned short mFileName[64];   // 0x11C [O] ([32] in On Tour); [R] initFEMemCard sprintf1s the "<product>-<type>*"
                                     //       file pattern into it (cMCOverlayManager_getFileName, "%s-%s*")
     int mPopupType;                 // 0x19C [O] (unsigned int in On Tour); [R] initFEMemCard sets 25; [U] the popup id:
                                     //       each callback sets it before getPopup, onPopupEvent switches on it
-    int mProcessingKeyboard;        // 0x1A0 [O] (bool); [U] cFEStateProfileLoad_onWidgetEvent sets it when it pushes
+    int mProcessingKeyboard;        // 0x1A0 [O] (bool); [U] cFEStateProfileLoad::onWidgetEvent sets it when it pushes
                                     //       the name keyboard; onPopupEvent (event 22) clears it and mpKeyboard
-    cKeyboardPopup* mpKeyboard;     // 0x1A4 [O]; [U] cFEStateProfileLoad_onWidgetEvent's keyboard popup; onUpdate skips
-                                    //       the base update while it is set
-    int mIsProcessing;              // 0x1A8 [O] (bool); [U] returned by cFEMemCard_isDeviceSelected; cleared by
+    cKeyboardPopup* mpKeyboard;     // 0x1A4 [O]; [U] cFEStateProfileLoad::onWidgetEvent's keyboard popup; onUpdate
+                                    //       skips the base update while it is set
+    int mIsProcessing;              // 0x1A8 [O] (bool); [U] returned by cFEMemCard::isDeviceSelected; cleared by
                                     //       cancel, exitSave, exitDelete, callbackReadSuccess; tested by onInputBegin
     int mIsDone;                    // 0x1AC [O] (bool); [U] the subclasses' updateDone / exitScreen test and set it
     int mIsLoadWait;                // 0x1B0 [O] (bool); [U] readStart sets 1; onUpdate: busy while 1 and
@@ -128,7 +114,7 @@ struct cFEMemCard : public cOVState {
                                     //       hands
                                     //       it to the manager (+0xF8) and to cMCOverlayManager_readFile
     int mIsReplayAlloc;             // 0x1C8 [O] (bool); [U] writeStart sets it for a replay save;
-                                    //       cOVState_SAVEREPLAY_onDestroyScreen / onPopupEvent test and clear it
+                                    //       cOVState_SAVEREPLAY::onDestroyScreen / onPopupEvent test and clear it
     int mPlayerIdx;                 // 0x1CC [O] (unsigned int in On Tour); [U] the profile slot for
                                     //       cBESaveInterface::generateSaveProfile (writeStart) / loadSaveProfile
                                     //       (readDone);
@@ -138,18 +124,18 @@ struct cFEMemCard : public cOVState {
     char* mpStartReadBuffer;        // 0x1D4 [O]; [U] the block itself: createReadBuffer / readDone / onDestroyScreen
                                     //       free it when mBufferState is 1; writeStart writes the replay from it
     int mIsManagerStarted;          // 0x1D8 [O] (bool); [U] onUpdate starts the manager (ManagerStart) once and sets it
-    int mIsSavePressed;             // 0x1DC [O] (bool); [U] returned by cFEMemCard_isSavePressed
-    int mIsDeletePressed;           // 0x1E0 [O] (bool); [U] returned by cFEMemCard_isDeletePressed; exitDelete clears
+    int mIsSavePressed;             // 0x1DC [O] (bool); [U] returned by cFEMemCard::isSavePressed
+    int mIsDeletePressed;           // 0x1E0 [O] (bool); [U] returned by cFEMemCard::isDeletePressed; exitDelete clears
                                     //       it
-    int mIsCancelPressed;           // 0x1E4 [O] (bool); [U] returned and cleared by cFEMemCard_isCancelPressed
-    int mIsFormatPressed;           // 0x1E8 [O] (bool); [U] returned by cFEMemCard_isFormatPressed
-    int mIsRetryPressed;            // 0x1EC [O] (bool); [U] returned and cleared by cFEMemCard_callbackIsRetryPressed
-    int mIsOverwriteOK;             // 0x1F0 [O] (bool); [U] returned by cFEMemCard_isOWPressed; onPopupEvent sets it
-    int mIsLoadPressed;             // 0x1F4 [O] (bool); [U] returned by cFEMemCard_isLoadPressed; SetLoadPressed stores
-                                    //       it
-    int mDoNextMemCard;             // 0x1F8 [O] (bool); [U] returned and cleared by cFEMemCard_isNextMCPressed;
+    int mIsCancelPressed;           // 0x1E4 [O] (bool); [U] returned and cleared by cFEMemCard::isCancelPressed
+    int mIsFormatPressed;           // 0x1E8 [O] (bool); [U] returned by cFEMemCard::isFormatPressed
+    int mIsRetryPressed;            // 0x1EC [O] (bool); [U] returned and cleared by cFEMemCard::callbackIsRetryPressed
+    int mIsOverwriteOK;             // 0x1F0 [O] (bool); [U] returned by cFEMemCard::isOWPressed; onPopupEvent sets it
+    int mIsLoadPressed;             // 0x1F4 [O] (bool); [U] returned by cFEMemCard::isLoadPressed; SetLoadPressed
+                                    //       stores it
+    int mDoNextMemCard;             // 0x1F8 [O] (bool); [U] returned and cleared by cFEMemCard::isNextMCPressed;
                                     //       onInputBegin sets it
-    int mDoPrevMemCard;             // 0x1FC [O] (bool); [U] returned and cleared by cFEMemCard_isPrevMCPressed;
+    int mDoPrevMemCard;             // 0x1FC [O] (bool); [U] returned and cleared by cFEMemCard::isPrevMCPressed;
                                     //       onInputBegin sets it
     int mLoadBEData;                // 0x200 [O] (bool); [U] readStart sets it for a replay read; callbackReadUpdate
                                     //       CRC-checks and loads the back end once, then clears it
@@ -168,9 +154,9 @@ struct cFEMemCard : public cOVState {
                                     //       re-inits it; callbacks label its buttons (popup slot 26)
     int mLastSelectedDevice;        // 0x21C [O]; [R] initFEMemCard clears it; [U] the subclasses' displayStatus /
                                     //       displayOn store the device they show
-    int mDeleteButtonActive;        // 0x220 [O] (bool); [U] cFEStateProfileLoad_hideDeleteButton and the init*Screen
+    int mDeleteButtonActive;        // 0x220 [O] (bool); [U] cFEStateProfileLoad::hideDeleteButton and the init*Screen
                                     //       functions store it
-    int mMainButtonActive;          // 0x224 [O] (bool); [U] cFEStateProfileLoad_hideMainButton and the init*Screen
+    int mMainButtonActive;          // 0x224 [O] (bool); [U] cFEStateProfileLoad::hideMainButton and the init*Screen
                                     //       functions store it
     int mBufferState;               // 0x228 [O] eBufferState; [U] 1 = mpStartReadBuffer was allocated by
                                     //       createReadBuffer
@@ -218,72 +204,70 @@ struct cFEMemCard : public cOVState {
     // valid and -1 at either end of the device list; the save screens hide the left / right arrow on -1.
     enum { kNoNextDevice = -1, kNextDevice = 1 };
 
-    // Methods bound to their retail symbols by asm labels.
     virtual ~cFEMemCard();   // g++'s own symbol _$_10cFEMemCard (the retail label renamed)
-    void exitSave() __asm__("cFEMemCard_exitSave__FPv");
-    void SetLoadPressed(bool on) __asm__("cFEMemCard_SetLoadPressed");
-    int checkNextAvailableDevice(cMCOverlayManager* list, int idx, bool back)
-        __asm__("cFEMemCard_checkNextAvailableDevice");
-    void createReadBuffer(int size) __asm__("cFEMemCard_createReadBuffer");
+    void exitSave();
+    void SetLoadPressed(bool on);
+    int checkNextAvailableDevice(cMCOverlayManager* list, int idx, bool back);
+    void createReadBuffer(int size);
     // The constructors run cOVState's inline one; the default one is retail's uncalled engine-less copy.
-    cFEMemCard() __asm__("cFEMemCard_cFEMemCard1");
-    cFEMemCard(cUIEngine* engine, int iType) __asm__("cFEMemCard_cFEMemCard2");
-    cFEMemCard(cUIEngine* engine, int iType, tOVStateEnum eOVState) __asm__("cFEMemCard_cFEMemCard");
-    void initFEMemCard(int mode) __asm__("cFEMemCard_initFEMemCard");
-    virtual bool onInputBegin(cUIInput* input) __asm__("cFEMemCard_onInputBegin");
-    virtual void onUpdate() __asm__("cFEMemCard_onUpdate");
-    virtual bool onLoseTransition() __asm__("cFEMemCard_onLoseTransition");
-    virtual void onDestroyScreen() __asm__("cFEMemCard_onDestroyScreen");
-    void writeDone() __asm__("cFEMemCard_writeDone__FPv");
-    virtual void onPopupEvent(cUIState* popup, unsigned int button) __asm__("cFEMemCard_onPopupEvent");
-    virtual void onGainFocus(cUIState*) __asm__("cFEMemCard_onGainFocus");
-    virtual void onLoseFocus(cUIState*) __asm__("cFEMemCard_onLoseFocus__FPv");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int) __asm__("cFEMemCard_onWidgetMenu");
+    cFEMemCard();
+    cFEMemCard(cUIEngine* engine, int iType);
+    cFEMemCard(cUIEngine* engine, int iType, tOVStateEnum eOVState);
+    void initFEMemCard(int mode);
+    virtual bool onInputBegin(cUIInput* input);
+    virtual void onUpdate();
+    virtual bool onLoseTransition();
+    virtual void onDestroyScreen();
+    void writeDone();
+    virtual void onPopupEvent(cUIState* popup, unsigned int button);
+    virtual void onGainFocus(cUIState*);
+    virtual void onLoseFocus(cUIState*);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onMenuGainFocus(cUIGroup* pRootGroup) __asm__("cFEMemCard_onMenuGainFocus");
-    virtual void onCreateScreen() __asm__("cFEMemCard_onCreateScreen");
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cFEMemCard_onWidgetEvent");
-    static void callbackSaveSuccess() __asm__("cFEMemCard_callbackSaveSuccess");
-    static void callbackReadSuccess() __asm__("cFEMemCard_callbackReadSuccess");
-    static void callbackConfirmOverwrite() __asm__("cFEMemCard_callbackConfirmOverwrite");
-    static void callbackConfirmLoadFailed() __asm__("cFEMemCard_callbackConfirmLoadFailed");
-    static void callbackConfirmSaveFailed() __asm__("cFEMemCard_callbackConfirmSaveFailed");
-    static void callbackConfirmNoCards() __asm__("cFEMemCard_callbackConfirmNoCards");
-    static void callbackFileCorrupt() __asm__("cFEMemCard_callbackFileCorrupt");
-    static void callbackSaveFileCorrupt() __asm__("cFEMemCard_callbackSaveFileCorrupt");
-    static void callbackFileNotFound() __asm__("cFEMemCard_callbackFileNotFound");
-    static void callbackConfirmFormat() __asm__("cFEMemCard_callbackConfirmFormat");
-    static void callbackConfirmFormatDone() __asm__("cFEMemCard_callbackConfirmFormatDone");
-    static void callbackConfirmFormatFail() __asm__("cFEMemCard_callbackConfirmFormatFail");
-    static void callbackConfirmDelete() __asm__("cFEMemCard_callbackConfirmDelete");
-    static void callbackConfirmInvalidCard() __asm__("cFEMemCard_callbackConfirmInvalidCard");
-    static void callbackConfirmSaveTooBig() __asm__("cFEMemCard_callbackConfirmSaveTooBig");
-    static void callbackConfirmNoFreeBlocks() __asm__("cFEMemCard_callbackConfirmNoFreeBlocks");
-    static void callbackFileExists() __asm__("cFEMemCard_callbackFileExists");
-    static void callbackCardChanged() __asm__("cFEMemCard_callbackCardChanged");
-    static int callbackDeleteDone() __asm__("cFEMemCard_callbackDeleteDone");
-    static int callbackDeleteFailed() __asm__("cFEMemCard_callbackDeleteFailed");
-    static void callbackCardsChecked() __asm__("cFEMemCard_callbackCardsChecked");
-    static void callbackDisplayNoCards() __asm__("cFEMemCard_callbackDisplayNoCards");
-    static void callbackDisplayNoFiles() __asm__("cFEMemCard_callbackDisplayNoFiles");
-    static void callbackFileChecked() __asm__("cFEMemCard_callbackFileChecked");
-    static void writeStart() __asm__("cFEMemCard_writeStart");
-    static bool callbackReadUpdate(int size) __asm__("cFEMemCard_callbackReadUpdate");
-    static bool callbackWriteUpdate(int key) __asm__("cFEMemCard_callbackWriteUpdate");
-    static void readStart() __asm__("cFEMemCard_readStart");
-    static bool readDone() __asm__("cFEMemCard_readDone");
-    static void setSoundMode(unsigned int mode) __asm__("cFEMemCard_setSoundMode");
-    static int isSavePressed() __asm__("cFEMemCard_isSavePressed");
-    static int isLoadPressed() __asm__("cFEMemCard_isLoadPressed");
-    static int isDeletePressed() __asm__("cFEMemCard_isDeletePressed");
-    static int isCancelPressed() __asm__("cFEMemCard_isCancelPressed");
-    static int isOWPressed() __asm__("cFEMemCard_isOWPressed");
-    static int isDeviceSelected() __asm__("cFEMemCard_isDeviceSelected");
-    static int isNextMCPressed() __asm__("cFEMemCard_isNextMCPressed");
-    static int isPrevMCPressed() __asm__("cFEMemCard_isPrevMCPressed");
-    static int isFormatPressed() __asm__("cFEMemCard_isFormatPressed");
-    static int callbackIsRetryPressed() __asm__("cFEMemCard_callbackIsRetryPressed");
-    static bool isInstance() __asm__("cFEMemCard_isInstance");
+    virtual void onMenuGainFocus(cUIGroup* pRootGroup);
+    virtual void onCreateScreen();
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
+    static void callbackSaveSuccess();
+    static void callbackReadSuccess();
+    static void callbackConfirmOverwrite();
+    static void callbackConfirmLoadFailed();
+    static void callbackConfirmSaveFailed();
+    static void callbackConfirmNoCards();
+    static void callbackFileCorrupt();
+    static void callbackSaveFileCorrupt();
+    static void callbackFileNotFound();
+    static void callbackConfirmFormat();
+    static void callbackConfirmFormatDone();
+    static void callbackConfirmFormatFail();
+    static void callbackConfirmDelete();
+    static void callbackConfirmInvalidCard();
+    static void callbackConfirmSaveTooBig();
+    static void callbackConfirmNoFreeBlocks();
+    static void callbackFileExists();
+    static void callbackCardChanged();
+    static int callbackDeleteDone();
+    static int callbackDeleteFailed();
+    static void callbackCardsChecked();
+    static void callbackDisplayNoCards();
+    static void callbackDisplayNoFiles();
+    static void callbackFileChecked();
+    static void writeStart();
+    static bool callbackReadUpdate(int size);
+    static bool callbackWriteUpdate(int key);
+    static void readStart();
+    static bool readDone();
+    static void setSoundMode(unsigned int mode);
+    static int isSavePressed();
+    static int isLoadPressed();
+    static int isDeletePressed();
+    static int isCancelPressed();
+    static int isOWPressed();
+    static int isDeviceSelected();
+    static int isNextMCPressed();
+    static int isPrevMCPressed();
+    static int isFormatPressed();
+    static int callbackIsRetryPressed();
+    static bool isInstance();
 };
 
 CHECK_OFFSET(cFEMemCard, mLastLoadFileName, 0x9C);
@@ -328,7 +312,7 @@ CHECK_SIZE(cFEMemCard, 0x22C);
 RETAIL_VTABLE_ALIAS("_vt$10cFEMemCard", "cFEMemCard_vtbl")
 
 // cFEMemCard::mInstance (D_004A2028), the live memory-card screen ([O] static cFEMemCard* mInstance), set by
-// cFEMemCard_initFEMemCard
+// cFEMemCard::initFEMemCard
 extern cFEMemCard* cFEMemCard_mInstance;
 
 #endif /* FE_FEMEMCARD_H */

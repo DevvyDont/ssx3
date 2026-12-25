@@ -6,7 +6,7 @@
 // memory-card screens. One instance, made on demand by cMCOverlayManager_getManager__Fv
 // (cMemMan_alloc(0x74C, "MCManager"), pointer in cMCOverlayManager_instance; cSSXApp_getMCManager returns it). Its methods live in
 // src/movie/movieplayer.cpp (the unit mixes them with movie-player code; some local views there call the card
-// object a "decoder"). The front end (cFEMemCard, fe/fememcard.cpp cFEMemCard_initFEMemCard) plugs its handlers into
+// object a "decoder"). The front end (cFEMemCard, fe/fememcard.cpp cFEMemCard::initFEMemCard) plugs its handlers into
 // the 45 callback slots at 0x000-0x0B0.
 //
 // A real polymorphic class with no base, its data members FLAT (every field at its retail offset); g++ 2.95 puts
@@ -56,7 +56,7 @@ CHECK_SIZE(cMCOverlayManager_sdevice, 0xE0);
 // retail fits: the init handlers cMCOverlayManager_UpdateInitCardsCheck / InitFileCheck / InitFileCheckDevice are
 // states 49 / 51 / 54, the save path goes kMCOverlay_Save .. kMCOverlay_SaveDone / kMCOverlay_SaveFailed (7, 16, 19,
 // 20), the load path kMCOverlay_Load / kMCOverlay_LoadDone / kMCOverlay_LoadFailed (29, 35, 36), and
-// cFEMemCard_onUpdate shows its status popup in exactly the progress and closing states.
+// cFEMemCard::onUpdate shows its status popup in exactly the progress and closing states.
 enum tMCOverlayManagerState {
     kMCOverlay_Idle = 0, kMCOverlay_Done = 1, kMCOverlay_CheckCardsWait = 2, kMCOverlay_CheckCards = 3,
     kMCOverlay_NoCardsError = 4, kMCOverlay_CardInvalid = 5, kMCOverlay_ReadingCard = 6, kMCOverlay_Save = 7,
@@ -103,21 +103,21 @@ struct cMCOverlayManager {
     // --- 45 front-end callbacks. [R] the ctor fills all 45 words with default stubs whose kind matches On Tour's
     // return type slot for slot: void slots get cMCOverlayManager_CallbackMemcard (returns nothing), bool slots cMCOverlayManager_CallbackFalse /
     // cMCOverlayManager_CallbackTrue / cMCOverlayManager_Callbackpdate (return 0 / 1 / 0). [U]
-    // cFEMemCard_initFEMemCard (fe/fememcard.cpp) stores
+    // cFEMemCard::initFEMemCard (fe/fememcard.cpp) stores
     // cFEMemCard_callback<Name> into the slots of the same name at 0x0C, 0x28, 0x30, 0x50, 0x54 and 0xA0.
     void (*callbackWriteStart)();                  // 0x000 [O][R]
     int (*callbackWriteUpdate)(int);               // 0x004 [O][R]; [U] UpdateSaveProgress calls it with an arg
     void (*callbackWriteEnd)();                    // 0x008 [O][R]; [U] UpdateSaveProgress
-    void (*callbackSaveSuccess)();                 // 0x00C [O][R]; [U] = cFEMemCard_callbackSaveSuccess; UpdateSaveClosing
+    void (*callbackSaveSuccess)();                 // 0x00C [O][R]; [U] = cFEMemCard::callbackSaveSuccess; UpdateSaveClosing
     void (*callbackConfirmSaveFailed)();           // 0x010 [O][R]
     void (*callbackLoadStart)();                   // 0x014 [O][R]
     void (*callbackReadStart)();                   // 0x018 [O][R]
     int (*callbackReadUpdate)(int);                // 0x01C [O][R]; [U] UpdateLoadProgress calls it with an arg
     int (*callbackReadEnd)();                      // 0x020 [O][R]; [U] UpdateLoadProgress
     void (*callbackConfirmLoadFailed)();           // 0x024 [O][R]
-    void (*callbackReadSuccess)();                 // 0x028 [O][R]; [U] = cFEMemCard_callbackReadSuccess; UpdateLoadDoneWait
+    void (*callbackReadSuccess)();                 // 0x028 [O][R]; [U] = cFEMemCard::callbackReadSuccess; UpdateLoadDoneWait
     void (*callbackReadFailed)();                  // 0x02C [O][R]; [U] UpdateLoadStart/Progress/DoneWait/Closing
-    int (*callbackDeleteDone)();                   // 0x030 [O][R]; [U] = cFEMemCard_callbackDeleteDone; UpdateDeleteDone
+    int (*callbackDeleteDone)();                   // 0x030 [O][R]; [U] = cFEMemCard::callbackDeleteDone; UpdateDeleteDone
     int (*callbackDeleteFailed)();                 // 0x034 [O][R]
     void (*callbackFileNotFound)();                // 0x038 [O][R]; [U] UpdateLoadFileNotFound
     void (*callbackConfirmNoCards)();              // 0x03C [O][R]
@@ -125,8 +125,8 @@ struct cMCOverlayManager {
     void (*callbackConfirmOverwrite)();            // 0x044 [O][R]
     void (*callbackConfirmFormat)();               // 0x048 [O][R]
     void (*callbackConfirmFormatFail)();           // 0x04C [O][R]
-    void (*callbackConfirmFormatDone)();           // 0x050 [O][R]; [U] = cFEMemCard_callbackConfirmFormatDone
-    void (*callbackConfirmDelete)();               // 0x054 [O][R]; [U] = cFEMemCard_callbackConfirmDelete; the state
+    void (*callbackConfirmFormatDone)();           // 0x050 [O][R]; [U] = cFEMemCard::callbackConfirmFormatDone
+    void (*callbackConfirmDelete)();               // 0x054 [O][R]; [U] = cFEMemCard::callbackConfirmDelete; the state
                                                    //       handler (vtable slot 1) sets mDelete, then calls it
     void (*callbackConfirmInvalidCard)();          // 0x058 [O][R]
     void (*callbackConfirmNoFreeBlocks)();         // 0x05C [O][R]
@@ -146,7 +146,7 @@ struct cMCOverlayManager {
     void (*callbackFileChecked)();                 // 0x094 [O][R]
     void (*callbackDisplayNoFiles)();              // 0x098 [O][R]; [U] UpdateInitFileCheckDevice
     void (*callbackDisplayNoCards)();              // 0x09C [O][R]; [U] UpdateInitFileCheckDevice
-    void (*callbackFileExists)();                  // 0x0A0 [O][R]; [U] = cFEMemCard_callbackFileExists
+    void (*callbackFileExists)();                  // 0x0A0 [O][R]; [U] = cFEMemCard::callbackFileExists
     void (*callbackLoadReady)();                   // 0x0A4 [O][R]; [U] UpdateLoad
     void (*callbackCardChanged)();                 // 0x0A8 [O][R]
     void (*callbackSysRecheckFile)();              // 0x0AC [O][R]; [U] InitiateFileCheck

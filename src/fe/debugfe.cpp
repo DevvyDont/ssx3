@@ -84,7 +84,7 @@ bool cTrackFileMan::testWCBAMStartLocation(int id)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cTrackFileMan_getNextWCBAMStartLocation);
+INCLUDE_ASM("fe/debugfe", getNextWCBAMStartLocation__13cTrackFileMani);
 #ifdef SKIP_ASM
 /**
  * Finds the next location after @p i that is a WC BAM start location, wrapping around.
@@ -110,7 +110,7 @@ int cTrackFileMan::getNextWCBAMStartLocation(int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cTrackFileMan_getPrevWCBAMStartLocation);
+INCLUDE_ASM("fe/debugfe", getPrevWCBAMStartLocation__13cTrackFileMani);
 #ifdef SKIP_ASM
 /**
  * Finds the previous location before @p i that is a WC BAM start location, wrapping around.
@@ -135,7 +135,7 @@ int cTrackFileMan::getPrevWCBAMStartLocation(int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cTrackFileMan_legalTrackMode);
+INCLUDE_ASM("fe/debugfe", legalTrackMode__13cTrackFileMani11eBEGameMode);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -184,24 +184,24 @@ bool cTrackFileMan::legalTrackMode(int idx, eBEGameMode kind)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/debugfe", cTrackFileMan_getNextLocation);
 #ifdef SKIP_ASM
-extern "C" bool cTrackFileMan_legalTrackMode(int* self, int i, void* key);
+extern "C" bool legalTrackMode__13cTrackFileMani11eBEGameMode(int* self, int i, void* key);
 
 /**
  * Finds the next location after @p start that is legal for a game mode, wrapping around.
  *
- * Tries each index once, starting at (@p start + 1) mod NumLocations, with cTrackFileMan_legalTrackMode.
+ * Tries each index once, starting at (@p start + 1) mod NumLocations, with cTrackFileMan::legalTrackMode.
  *
  * @param start  the current location index
  * @param key    the game mode (On Tour eBEGameMode)
  * @return the next legal location index, or -1 when none is legal
  */
-// Circular search: first index after `start` for which cTrackFileMan_legalTrackMode matches.
+// Circular search: first index after `start` for which cTrackFileMan::legalTrackMode matches.
 int cTrackFileMan::getNextLocation(int start, void* key)
 {
     int n;
     int i = (start + 1) % (this)->NumLocations;
     for (n = 0; n < (this)->NumLocations; n++) {
-        if (cTrackFileMan_legalTrackMode(((int*)this), i, key))
+        if (legalTrackMode__13cTrackFileMani11eBEGameMode(((int*)this), i, key))
             return i;
         i = (i + 1) % (this)->NumLocations;
     }
@@ -215,19 +215,20 @@ INCLUDE_ASM("fe/debugfe", cTrackFileMan_getPrevLocation);
 /**
  * Finds the previous location before @p start that is legal for a game mode, wrapping around.
  *
- * Tries each index once, starting at (@p start + NumLocations - 1) mod NumLocations, with cTrackFileMan_legalTrackMode.
+ * Tries each index once, starting at (@p start + NumLocations - 1) mod NumLocations, with
+ * cTrackFileMan::legalTrackMode.
  *
  * @param start  the current location index
  * @param key    the game mode (On Tour eBEGameMode)
  * @return the previous legal location index, or -1 when none is legal
  */
-// Circular search backwards: first index before `start` for which cTrackFileMan_legalTrackMode matches.
+// Circular search backwards: first index before `start` for which cTrackFileMan::legalTrackMode matches.
 int cTrackFileMan::getPrevLocation(int start, void* key)
 {
     int n;
     int i = (start + (this)->NumLocations - 1) % (this)->NumLocations;
     for (n = 0; n < (this)->NumLocations; n++) {
-        if (cTrackFileMan_legalTrackMode(((int*)this), i, key))
+        if (legalTrackMode__13cTrackFileMani11eBEGameMode(((int*)this), i, key))
             return i;
         i = (i + (this)->NumLocations - 1) % (this)->NumLocations;
     }
@@ -236,7 +237,7 @@ int cTrackFileMan::getPrevLocation(int start, void* key)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cTrackFileMan_scanTrackIndex);
+INCLUDE_ASM("fe/debugfe", scanTrackIndex__13cTrackFileManPCc);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" void* FILE_loadsizez(const char* name, int* size, int align);
@@ -250,7 +251,7 @@ extern "C" void* FILE_loadsizez(const char* name, int* size, int align);
  * Loads @p file whole (FILE_loadsizez, 0x100 alignment) and splits it into names: whitespace separates them, a leading
  * quote and a trailing quote are skipped, a name runs over letters, digits and "_.-/", a "\" or ":" restarts it
  * (dropping any path), and everything from the first "." on is dropped. For each non-empty name, made into a cBXString
- * (cBXString_cBXString3), cTrackFileMan_checkLocation is asked with the name as both location file and big file; when it says yes the name
+ * (cBXString_cBXString3), cTrackFileMan::checkLocation is asked with the name as both location file and big file; when it says yes the name
  * is copied into the next entry's File (+0x0) and BigFile (+0x40) fields (0x8C-byte entries from +0x4), the entry's
  * location id (+0x80) is set to 22 (one past the built-in locations) and its BAM flag (+0x84) to 0, and the count
  * (+0x0) grows. There is no check against the 256-entry limit. The buffer is freed with MEM_free.
@@ -326,7 +327,7 @@ void cTrackFileMan::scanTrackIndex(const char* file)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cTrackFileMan_scanLocations);
+INCLUDE_ASM("fe/debugfe", scanLocations__13cTrackFileMan);
 #ifdef SKIP_ASM
 // One name looked up in the bigfile by isValidMap (found flag written back).
 struct sCamName {
@@ -341,7 +342,7 @@ extern char* str_BAM_b[];
  * Builds the debug menu's location table from the race locations present on disc.
  *
  * Zeroes NumLocations (+0x0), the BAM and WC-BAM-start counts and the 256-entry table (0x8C bytes each), asks
- * cTrackFileMan_checkLocation1 (On Tour checkLocation) which of the 0x16 location files (cBENewRaceInterface::getLocationFile)
+ * cTrackFileMan::checkLocation1 (On Tour checkLocation) which of the 0x16 location files (cBENewRaceInterface::getLocationFile)
  * exist, and for each one found copies its file name, records its location id, marks it a BAM location and,
  * when cTrackFileMan_testWCBAMStartLocation says so, a WC BAM start. On Tour's second pass for separate "%sBAM" files is not here.
  */
@@ -379,7 +380,7 @@ void cTrackFileMan::scanLocations()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cTrackFileMan_checkLocation);
+INCLUDE_ASM("fe/debugfe", checkLocation__13cTrackFileManPCcT1);
 #ifdef SKIP_ASM
 struct cBXString;
 
@@ -392,7 +393,7 @@ struct cBXString;
  * isValidMap whether section @p name exists in "data/worlds/<tag>"; the big file and the strings are destroyed again
  * before returning.
  *
- * Called by cTrackFileMan_scanTrackIndex.
+ * Called by cTrackFileMan::scanTrackIndex.
  *
  * @param name  the location (section) file name (On Tour sLocationFile)
  * @param tag  the big file name (On Tour sBigFile)
@@ -417,7 +418,7 @@ int cTrackFileMan::checkLocation(const char* name, const char* tag)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cTrackFileMan_checkLocation1);
+INCLUDE_ASM("fe/debugfe", checkLocation1__13cTrackFileManiPvPc);
 #ifdef SKIP_ASM
 struct cBXString;
 
@@ -428,7 +429,7 @@ struct cBXString;
  * If every one of the @p n names is already listed with BigFile == @p tag (strcasecmp), returns 0 without touching the
  * disc. Otherwise opens "data/worlds/<tag>.big" (cBigFile flags 0x100) and lets isValidMap set each name's found
  * flag from the "data/worlds/<tag>" section table; when none is found it returns 0. Names that are found but already
- * listed get their flag cleared again. Called by cTrackFileMan_scanLocations with the 22 built-in location files and
+ * listed get their flag cleared again. Called by cTrackFileMan::scanLocations with the 22 built-in location files and
  * the big file "BAM".
  *
  * Quirk: it still returns 1 when every found name was already listed (all flags cleared).
@@ -484,7 +485,7 @@ int cTrackFileMan::checkLocation1(int n, void* namesp, char* tag)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cBackgroundMan_cBackgroundMan__FPv);
+INCLUDE_ASM("fe/debugfe", __14cBackgroundMan);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty background-image manager.
@@ -529,7 +530,7 @@ cBackgroundMan::~cBackgroundMan()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cBackgroundMan_setActiveImage);
+INCLUDE_ASM("fe/debugfe", setActiveImage__14cBackgroundMani);
 #ifdef SKIP_ASM
 /**
  * Selects which background image to show.
@@ -554,7 +555,7 @@ int cBackgroundMan::setActiveImage(int i)
 extern "C" int* FILE_loadz(const char* name, int flags);
 
 //100%
-INCLUDE_ASM("fe/debugfe", cBackgroundMan_loadImages);
+INCLUDE_ASM("fe/debugfe", loadImages__14cBackgroundMan);
 #ifdef SKIP_ASM
 extern "C" void* SHAPE_unpack(void* shape);
 
@@ -605,7 +606,7 @@ bool cBackgroundMan::loadImages()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cBackgroundMan_renderImage);
+INCLUDE_ASM("fe/debugfe", renderImage__14cBackgroundMan);
 #ifdef SKIP_ASM
 struct sRS_AE00 {
     int f0;                     // 0x00
@@ -715,15 +716,15 @@ void cBackgroundMan::renderImage()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugMenuScreen_cDebugMenuScreen);
+INCLUDE_ASM("fe/debugfe", __16cDebugMenuScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cTrackFileMan_scanLocations(void*);
+extern "C" void scanLocations__13cTrackFileMan(void*);
 extern "C" void cCommSystem_netConnQuery_ls(int a, const char* b) __asm__("cCommSystem_netConnQuery");
-extern "C" int cTrackFileMan_getNextWCBAMStartLocation_ls(void* self, int i) __asm__("cTrackFileMan_getNextWCBAMStartLocation");
+extern "C" int cTrackFileMan_getNextWCBAMStartLocation_ls(void* self, int i) __asm__("getNextWCBAMStartLocation__13cTrackFileMani");
 
 
-// Load-screen entry table (see cTrackFileMan_getNextWCBAMStartLocation: `count` at 0, entries' `active` flag).
+// Load-screen entry table (see cTrackFileMan::getNextWCBAMStartLocation: `count` at 0, entries' `active` flag).
 // cTrackFileMan's tLocationInfo (fe/debugfe.h) as this unit reads it; bIsBAM and the two counts carry the [O] names.
 struct sLSEntry_B1B0 {
     char name[0x80];
@@ -763,7 +764,7 @@ static inline char* lsEntryName_B1B0(sLSSub_B1B0* s, int i)
 // Load-screen constructor: sets up the race/player interfaces, picks the active entry and the sound entry.
 cDebugMenuScreen::cDebugMenuScreen()
 {
-    cTrackFileMan_scanLocations(&(*(sLSSub_B1B0*)&TrackFileMan));
+    scanLocations__13cTrackFileMan(&(*(sLSSub_B1B0*)&TrackFileMan));
     BackgroundMan.loadImages();
     cBENewRaceInterface* iface0 = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     cBEInterface* iface7 = SSXApp->BE->getInterface(7);
@@ -830,7 +831,7 @@ cDebugMenuScreen::cDebugMenuScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugMenuScreen_update);
+INCLUDE_ASM("fe/debugfe", update__16cDebugMenuScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -844,16 +845,16 @@ INCLUDE_ASM("fe/debugfe", cDebugMenuScreen_update);
 
 int cInput_getState(void* pad, int button) __asm__("cInput_getState__FPvi");
 extern "C" void connectDebugDirectLink_2(cDebugMenuScreen* self) __asm__("connectDebugDirectLink");
-extern "C" int cDebugMenuScreen_getMaxAIRiders(cDebugMenuScreen* self, int quick, int mode, int event);
-extern "C" int cTrackFileMan_getPrevWCBAMStartLocation(sLSSub_B1B0* s, int i);
-extern "C" int cTrackFileMan_legalTrackMode_2(sLSSub_B1B0* s, int i, int mode) __asm__("cTrackFileMan_legalTrackMode");
+extern "C" int getMaxAIRiders__16cDebugMenuScreenii(cDebugMenuScreen* self, int quick, int mode, int event);
+extern "C" int getPrevWCBAMStartLocation__13cTrackFileMani(sLSSub_B1B0* s, int i);
+extern "C" int cTrackFileMan_legalTrackMode_2(sLSSub_B1B0* s, int i, int mode) __asm__("legalTrackMode__13cTrackFileMani11eBEGameMode");
 extern "C" int cTrackFileMan_getNextLocation(sLSSub_B1B0* s, int i, int mode);
 extern "C" int cTrackFileMan_getPrevLocation(sLSSub_B1B0* s, int i, int mode);
-extern "C" int cTrackFileMan_getNextWCBAMStartLocation_b4(sLSSub_B1B0* s, int i) __asm__("cTrackFileMan_getNextWCBAMStartLocation");
+extern "C" int cTrackFileMan_getNextWCBAMStartLocation_b4(sLSSub_B1B0* s, int i) __asm__("getNextWCBAMStartLocation__13cTrackFileMani");
 extern "C" void cBENewPlayerInterface_setFirstTimeOnTrack(void* self, int a1, int a2, int a3);
 
 
-// cSSXApp (main/ssxapp.h) as cDebugMenuScreen_update reads it.
+// cSSXApp (main/ssxapp.h) as cDebugMenuScreen::update reads it.
 struct sApp_B4E0 {
     char pad[0x60];
     int UseRealFE;               // 0x60 cSSXApp::UseRealFE
@@ -1022,7 +1023,7 @@ void cDebugMenuScreen::update()
             race->submit();
         }
         int numAI = cBENewRaceInterface_newRace.iNumberAI;
-        int maxAI = cDebugMenuScreen_getMaxAIRiders(this, cBENewRaceInterface_newRace.cGamePath,
+        int maxAI = getMaxAIRiders__16cDebugMenuScreenii(this, cBENewRaceInterface_newRace.cGamePath,
                 cBENewRaceInterface_newRace.cGameMode, cBENewRaceInterface_newRace.cGameEvent);
         if (maxAI < numAI) {
             race->setNumberAI(maxAI);
@@ -1079,7 +1080,7 @@ void cDebugMenuScreen::update()
             race->submit();
         }
         int numAI = cBENewRaceInterface_newRace.iNumberAI;
-        int maxAI = cDebugMenuScreen_getMaxAIRiders(this, cBENewRaceInterface_newRace.cGamePath,
+        int maxAI = getMaxAIRiders__16cDebugMenuScreenii(this, cBENewRaceInterface_newRace.cGamePath,
                 cBENewRaceInterface_newRace.cGameMode, cBENewRaceInterface_newRace.cGameEvent);
         if (maxAI < numAI) {
             race->setNumberAI(maxAI);
@@ -1105,7 +1106,7 @@ void cDebugMenuScreen::update()
         }
         race->submit();
         int numAI = cBENewRaceInterface_newRace.iNumberAI;
-        int maxAI = cDebugMenuScreen_getMaxAIRiders(this, cBENewRaceInterface_newRace.cGamePath,
+        int maxAI = getMaxAIRiders__16cDebugMenuScreenii(this, cBENewRaceInterface_newRace.cGamePath,
                 cBENewRaceInterface_newRace.cGameMode, cBENewRaceInterface_newRace.cGameEvent);
         if (maxAI < numAI) {
             race->setNumberAI(maxAI);
@@ -1144,7 +1145,7 @@ void cDebugMenuScreen::update()
                 currentLocation = cTrackFileMan_getNextWCBAMStartLocation_b4(&(*(sLSSub_B1B0*)&TrackFileMan),
                         currentLocation);
             } else if (dir == kMenuKeyLeft) {
-                currentLocation = cTrackFileMan_getPrevWCBAMStartLocation(&(*(sLSSub_B1B0*)&TrackFileMan),
+                currentLocation = getPrevWCBAMStartLocation__13cTrackFileMani(&(*(sLSSub_B1B0*)&TrackFileMan),
                         currentLocation);
             }
         } else {
@@ -1210,7 +1211,7 @@ void cDebugMenuScreen::update()
     case kNumAIRidersItem: {
         cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
         int numAI = cBENewRaceInterface_newRace.iNumberAI;
-        int maxAI = cDebugMenuScreen_getMaxAIRiders(this, cBENewRaceInterface_newRace.cGamePath,
+        int maxAI = getMaxAIRiders__16cDebugMenuScreenii(this, cBENewRaceInterface_newRace.cGamePath,
                 cBENewRaceInterface_newRace.cGameMode, cBENewRaceInterface_newRace.cGameEvent);
         if (maxAI < numAI) {
             numAI = maxAI;
@@ -1380,7 +1381,7 @@ extern "C" char* getModeName__C19cBENewRaceInterface(void* iface);
 extern "C" int isFirstTimeWC__C21cBENewPlayerInterfacei(void* iface, int i);
 extern "C" int getControllerMapping__C21cBENewPlayerInterfacei(void* iface, int i);
 extern "C" char* getName__21cBECharacterInterfacei(void* iface, int i);
-extern "C" void cBackgroundMan_renderImage(void* self);
+extern "C" void renderImage__14cBackgroundMan(void* self);
 extern "C" void cFont_textf(void* self, float x, float y, const char* fmt, ...);
 extern "C" void cFont_textf1(void* self, float x, float y, float sx, float sy, const char* str, int n);
 extern "C" void cFont_centertextf(void* self, float x, float y, const char* fmt, ...);
@@ -1431,7 +1432,7 @@ extern "C" void cDebugMenuScreen_draw(cDebugMenuScreen* self)
 {
     cBackgroundMan* popup = &self->BackgroundMan;
     if (popup->miActiveImage >= 0) {
-        cBackgroundMan_renderImage(popup);
+        renderImage__14cBackgroundMan(popup);
         return;
     }
     cFont_Dbg* font = (cFont_Dbg*)SSXApp->DebugFE->Font;
@@ -1543,7 +1544,7 @@ extern "C" void cDebugMenuScreen_draw(cDebugMenuScreen* self)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugMenuScreen_setGamePath);
+INCLUDE_ASM("fe/debugfe", setGamePath__16cDebugMenuScreeni);
 #ifdef SKIP_ASM
 /**
  * Debug menu: switches the new race to another game path, keeping a remembered game mode per path.
@@ -1586,7 +1587,7 @@ extern sNetCfg_D0A8 cBENetworkInterface_networkOpt_D0A8 __asm__("cBENetworkInter
  * DirtySock channel with cCommSystem_openDSockChannel on networkOpt.iPort, as host or client by bIsHost, and spins
  * until the channel reports connected (cCommSystem_isChannelConnected), running the comm update cCommSystem_update, SYNCTASK_run(0) and
  * THREAD_yieldticks(1) on each pass. Then creates the game comm (cGameComm_construct with the channel and bIsHost) and
- * connects and enables voice chat on VoipMan (cVoipMan_connect, cVoipMan_turnVoiceOn). cDebugMenuScreen_update calls it when
+ * connects and enables voice chat on VoipMan (cVoipMan_connect, cVoipMan_turnVoiceOn). cDebugMenuScreen::update calls it when
  * the debug start menu starts a game.
  *
  * Likely bug: voice chat is given this console's own address (from cCommSystem_netConnLocalAddr), not the partner's; cGameConnMan_connect
@@ -1624,7 +1625,7 @@ extern "C" void connectDebugDirectLink(void)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugMenuScreen_getMaxAIRiders);
+INCLUDE_ASM("fe/debugfe", getMaxAIRiders__16cDebugMenuScreenii);
 #ifdef SKIP_ASM
 /**
  * Debug menu: the most AI riders a race may have for a game path and mode.
@@ -1654,7 +1655,7 @@ int cDebugMenuScreen::getMaxAIRiders(int path, int mode)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", ContinueMenu_ContinueMenu);
+INCLUDE_ASM("fe/debugfe", __12ContinueMenu);
 #ifdef SKIP_ASM
 extern char str_Continue[];
 
@@ -1673,15 +1674,15 @@ ContinueMenu::ContinueMenu() : mContinueItem(str_Continue)
 //100%
 INCLUDE_ASM("fe/debugfe", dispatchLobbyEvent);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_handleLobbyEvent(cDebugLobbyScreen* self, online_Event* ev);
+extern "C" void handleLobbyEvent__17cDebugLobbyScreenPQ26online5Event(cDebugLobbyScreen* self, online_Event* ev);
 
 /**
  * Passes one lobby event to the debug lobby screen, when one exists, and then to the real front end.
  *
  * The lobby manager's update (LobbyMan_update) calls it for every event it pops from mEventList, with itself as @p self
  * (unused here). When the debug lobby screen pointer cDebugLobbyScreen::instance is set
- * (cDebugLobbyScreen_cDebugLobbyScreen sets it, cDebugLobbyScreen__cDebugLobbyScreen clears it)
- * the event goes to cDebugLobbyScreen_handleLobbyEvent; lobbyman_postEventToTopScreen then hands it to the real front end's top UI state.
+ * (cDebugLobbyScreen::cDebugLobbyScreen sets it, cDebugLobbyScreen__cDebugLobbyScreen clears it)
+ * the event goes to cDebugLobbyScreen::handleLobbyEvent; lobbyman_postEventToTopScreen then hands it to the real front end's top UI state.
  *
  * @param ev  the event (its type at +0x0)
  */
@@ -1694,7 +1695,7 @@ extern "C" void dispatchLobbyEvent(LobbyMan* self, void* ev)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_cDebugLobbyScreen);
+INCLUDE_ASM("fe/debugfe", __17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 /**
  * Constructs the debug front end's lobby screen (cDebugLobbyScreen in the July 2003 preview) with its eight menus.
@@ -1707,7 +1708,7 @@ INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_cDebugLobbyScreen);
  * cBXStrings at +0x1C04 (typed user name), +0x1C08 (typed password) and +0x1C0C (challenger's name) start empty. The
  * menu system's font, input and box texture are taken from the debug front end's font, SSXApp->Inputs[0] and its box
  * texture. Finally the screen registers itself in cDebugLobbyScreen::instance, which dispatchLobbyEvent uses to deliver
- * lobby events. cDebugFE_load allocates it (7192 bytes, "LobbyMenu") as its second screen.
+ * lobby events. cDebugFE::load allocates it (7192 bytes, "LobbyMenu") as its second screen.
  */
 cDebugLobbyScreen::cDebugLobbyScreen()
     : mState(0), mLoginMenu(this, this), mPersonaMenu(this, this, this), mRoomMenu(this), mOccupantsMenu(this, this),
@@ -1841,9 +1842,9 @@ cDebugLobbyScreen::~cDebugLobbyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_update);
+INCLUDE_ASM("fe/debugfe", update__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_runStateMachine(cDebugLobbyScreen* self);
+extern "C" void runStateMachine__17cDebugLobbyScreen(cDebugLobbyScreen* self);
 
 // The menu on top of the menu system's stack, or 0 when no menu is open.
 static inline cMenu* menuSysTop(cMenuSys* menuSys)
@@ -1857,8 +1858,8 @@ static inline cMenu* menuSysTop(cMenuSys* menuSys)
  * Runs one frame of the debug lobby screen: the network and lobby updates, menu input and the screen's state machine.
  *
  * Calls the comm system update cCommSystem_update (cCommSystem_mCommSystem) and the lobby manager update LobbyMan_update
- * (LobbyMan_mLobbyMan), which delivers queued lobby events to cDebugLobbyScreen_handleLobbyEvent through dispatchLobbyEvent. When the menu system
- * mMenuSys has a menu open it runs its input (cMenuSys_input), then cDebugLobbyScreen_runStateMachine advances the state. cDebugFE_update
+ * (LobbyMan_mLobbyMan), which delivers queued lobby events to cDebugLobbyScreen::handleLobbyEvent through dispatchLobbyEvent. When the menu system
+ * mMenuSys has a menu open it runs its input (cMenuSys_input), then cDebugLobbyScreen::runStateMachine advances the state. cDebugFE::update
  * calls it through the active screen's virtual slot 2.
  */
 void cDebugLobbyScreen::update()
@@ -1872,12 +1873,12 @@ void cDebugLobbyScreen::update()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_handleLobbyEvent);
+INCLUDE_ASM("fe/debugfe", handleLobbyEvent__17cDebugLobbyScreenPQ26online5Event);
 #ifdef SKIP_ASM
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
-extern "C" void cDebugLobbyScreen_showLobbyError(cDebugLobbyScreen* self, int a1);
-extern "C" void cDebugLobbyScreen_startOnlineRace(cDebugLobbyScreen* self);
+extern "C" void showLobbyError__17cDebugLobbyScreeni(cDebugLobbyScreen* self, int a1);
+extern "C" void startOnlineRace__17cDebugLobbyScreen(cDebugLobbyScreen* self);
 void LobbyMan_sendDecline(void* a, int b) __asm__("LobbyMan_sendDecline__FPvi");
 
 
@@ -1889,19 +1890,19 @@ void LobbyMan_sendDecline(void* a, int b) __asm__("LobbyMan_sendDecline__FPvi");
  * menus. By type:
  * - 277 (disconnected): closes all menus (cMenuSys_popMenu until the stack is empty); automatic mode restarts at state 0,
  *   otherwise state 19 with the Continue menu (+0x604).
- * - 258 (error): cDebugLobbyScreen_showLobbyError with the error code.
+ * - 258 (error): cDebugLobbyScreen::showLobbyError with the error code.
  * - 201 (connected to the lobby server): automatic mode copies SSXApp->UserName and Password into LobbyMan's mUserName
  *   and mPassword, logs in (LobbyMan_authenticate) and sets state 5; otherwise state 3 and the Login Method menu (+0x70).
  * - 203 (account created): state 5 and a login with the typed user name and password (+0x1C04, +0x1C08).
  * - 212 (logged in): automatic mode selects persona 0 (LobbyMan_selectPersonaAt, state 7); otherwise fills Select Persona (+0x74C)
- *   from the lobby (PersonaMenu_setpersonas), opens it and sets state 6.
+ *   from the lobby (PersonaMenu::setpersonas), opens it and sets state 6.
  * - 218 (persona selected): automatic mode joins every room named "A.West" (LobbyMan_getnumrooms, LobbyMan_getRoomNameAt,
  *   strcmp, then LobbyMan_joinRoomAt, state 11); otherwise state 10 with Select Room (+0xD2C).
  * - 214, 216 (persona created or deleted): refills and opens Select Persona, state 6.
  * - 220 (room joined): Room Occupants (+0x1044) and state 12 when LobbyMan_isInRoom reports a current room, else Select
  *   Room and state 10.
  * - 237, 240, 241 (challenge declined, ignored, ...): state 17, closes all menus and opens Continue.
- * - 239 (game ready): cDebugLobbyScreen_startOnlineRace sets up the race and opens the game channel; state 16.
+ * - 239 (game ready): cDebugLobbyScreen::startOnlineRace sets up the race and opens the game channel; state 16.
  * - 236 (challenge received): in state 12 it closes all menus, sets state 15, copies the challenger's name (the event's
  *   cBXString at +0x8) into +0x1C0C, shows it as the third line of the challenge menu (+0x1A44) and opens that menu
  *   (+0x18C0); in any other state it declines at once (LobbyMan_sendDecline with the name).
@@ -2021,7 +2022,7 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_showLobbyError);
+INCLUDE_ASM("fe/debugfe", showLobbyError__17cDebugLobbyScreeni);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 static inline void SetMode0017DA30(void* vself, int mode)
@@ -2033,12 +2034,12 @@ static inline void SetMode0017DA30(void* vself, int mode)
 /**
  * Shows the error screen that fits the debug lobby screen's current step after a lobby error event.
  *
- * Stores @p errorCode at +0x1C14 (cDebugLobbyScreen_draw prints its text through LobbyMan_getErrorText) and, by the state at +0x4, moves to the
+ * Stores @p errorCode at +0x1C14 (cDebugLobbyScreen::draw prints its text through LobbyMan_getErrorText) and, by the state at +0x4, moves to the
  * matching error state and opens the Continue menu (+0x604): 2 (connecting) goes to 18, 4 (creating account) to 20, 7,
  * 8 and 9 (persona steps) to 22, 11 (joining a room) to 23 and 13 (waiting on a challenge) to 24. In state 5
  * (authenticating) it goes to 21 unless SSXApp->unk_74 (automatic login) is set; then it copies SSXApp->UserName and
  * Password into LobbyMan again and resends the login (LobbyMan_authenticate), staying in state 5. Other states only keep the
- * code. cDebugLobbyScreen_handleLobbyEvent calls it for event 258.
+ * code. cDebugLobbyScreen::handleLobbyEvent calls it for event 258.
  *
  * Likely bug: with automatic login a rejected login is retried at once with the same credentials, with no limit and no
  * error shown.
@@ -2084,7 +2085,7 @@ void cDebugLobbyScreen::showLobbyError(int errorCode)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_runStateMachine);
+INCLUDE_ASM("fe/debugfe", runStateMachine__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 /**
  * Advances the debug lobby screen's state machine, re-running it until the state (+0x4) stops changing.
@@ -2093,9 +2094,9 @@ INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_runStateMachine);
  *   state 1.
  * - 1: once mNetConnState is neither 3 nor 4, starts connecting to the lobby server (LobbyMan_connect) and sets state 2.
  * - 3, 6, 10, 15: reopens Login Method (+0x70), Select Persona (+0x74C), Select Room (+0xD2C) or the challenge menu
- *   (+0x18C0) when no menu is open (cMenuSys_pushMenu); state 10 also refreshes the room list (LobbyMenu_updaterooms) every pass.
+ *   (+0x18C0) when no menu is open (cMenuSys_pushMenu); state 10 also refreshes the room list (LobbyMenu::updaterooms) every pass.
  * - 12: with no menu open it joins the empty-named room (LobbyMan_joinRoomAt with index -1) and sets state 11; otherwise it
- *   refreshes the occupant list (RoomMenu_updateusers).
+ *   refreshes the occupant list (RoomMenu::updateusers).
  * - 13: opens the Abort menu (+0x1AAC) when the menu system is inactive (cMenuSys_isActive).
  * - 14: with no menu open, state 12 and Room Occupants (+0x1044).
  * - After the Continue menu closes: 17 and 24 return to Room Occupants (state 12), 20 and 21 to Login Method (state 3),
@@ -2242,7 +2243,7 @@ void cDebugLobbyScreen::runStateMachine()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_startOnlineRace);
+INCLUDE_ASM("fe/debugfe", startOnlineRace__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 struct sNetCfg_17DE70 {
     int active;
@@ -2263,7 +2264,7 @@ extern sNetCfg_17DE70 cBENetworkInterface_networkOpt_cfg __asm__("cBENetworkInte
  * bIsNetworkGame 1 and bIsHost from LobbyMan's mIsHost (network interface, kind 7, applied). The address to dial is
  * mOppoAddr when hosting and mHostAddr otherwise; it is formatted as dotted decimal and passed to
  * cCommSystem_openDSockChannel with networkOpt.iPort and bIsHost. Stores the channel at +0x1C10 and sets state 16,
- * where cDebugLobbyScreen_runStateMachine waits for the connection. cDebugLobbyScreen_handleLobbyEvent calls it for event 239 (game ready).
+ * where cDebugLobbyScreen::runStateMachine waits for the connection. cDebugLobbyScreen::handleLobbyEvent calls it for event 239 (game ready).
  */
 void cDebugLobbyScreen::startOnlineRace()
 {
@@ -2301,7 +2302,7 @@ void cDebugLobbyScreen::startOnlineRace()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_createAccount);
+INCLUDE_ASM("fe/debugfe", createAccount__17cDebugLobbyScreenPCcT1);
 #ifdef SKIP_ASM
 extern char str_pleaseat_get_lost[];
 
@@ -2314,8 +2315,8 @@ extern char str_pleaseat_get_lost[];
  * strings at +0x1C04 and +0x1C08 and sets state 4 ("Creating account"). Fills LobbyMan's mNewAccount form: mName @p
  * userName, mPassword and mConfirmPassword @p password, mMail "please@get.lost", born 1950-01-01 (mBornYear,
  * mBornMonth, mBornDay), mGender 1 (sent as 'F'), both mSpam flags 0, and sends it with LobbyMan_createAccount. On event 203
- * cDebugLobbyScreen_handleLobbyEvent then logs in with the same name and password. Called by the Create Account menu's command handler
- * AccountDetailsMenu_onCommand.
+ * cDebugLobbyScreen::handleLobbyEvent then logs in with the same name and password. Called by the Create Account menu's command handler
+ * AccountDetailsMenu::onCommand.
  *
  * @param userName  account name
  * @param password  password
@@ -2345,14 +2346,14 @@ void cDebugLobbyScreen::createAccount(const char* userName, const char* password
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_login);
+INCLUDE_ASM("fe/debugfe", login__17cDebugLobbyScreenPCcT1);
 #ifdef SKIP_ASM
 /**
  * Logs in from the debug "Login" menu: keeps the typed name and password and sends the lobby login.
  *
  * Closes all menus, copies @p userName and @p password into the screen's strings at +0x1C04 and +0x1C08, sets state 5
  * ("Authenticating account"), copies both into LobbyMan's mUserName and mPassword and sends the login (LobbyMan_authenticate).
- * Called by the Login menu's command handler AccountDetailsMenu_onCommand1.
+ * Called by the Login menu's command handler AccountLoginMenu::onCommand.
  *
  * @param userName  account name
  * @param password  password
@@ -2373,7 +2374,7 @@ void cDebugLobbyScreen::login(const char* userName, const char* password)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_createPersona);
+INCLUDE_ASM("fe/debugfe", createPersona__17cDebugLobbyScreeni);
 #ifdef SKIP_ASM
 extern "C" void LobbyMan_createPersona(void* a, int b);
 
@@ -2381,7 +2382,7 @@ extern "C" void LobbyMan_createPersona(void* a, int b);
  * Creates a persona from the debug "Create Persona" menu.
  *
  * Closes all menus, sets state 8 ("Creating Persona") and sends the create-persona request (LobbyMan_createPersona). The menu's
- * command handler CreatePersonaMenu_onCommand passes the typed name buffer, although the parameter is declared int.
+ * command handler CreatePersonaMenu::onCommand passes the typed name buffer, although the parameter is declared int.
  *
  * @param persona  the new persona's name (a char pointer)
  */
@@ -2397,13 +2398,13 @@ void cDebugLobbyScreen::createPersona(int persona)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_deletePersona);
+INCLUDE_ASM("fe/debugfe", deletePersona__17cDebugLobbyScreeni);
 #ifdef SKIP_ASM
 /**
  * Deletes a persona chosen in the debug "Delete Persona" menu.
  *
  * Closes all menus, sets state 9 ("Deleting Persona") and sends the delete-persona request for that index
- * (LobbyMan_deletePersona). Called by the menu's command handler DeletePersonaMenu_onCommand.
+ * (LobbyMan_deletePersona). Called by the menu's command handler DeletePersonaMenu::onCommand.
  *
  * @param persona  index of the persona in LobbyMan's list
  */
@@ -2419,13 +2420,13 @@ void cDebugLobbyScreen::deletePersona(int persona)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_selectPersona);
+INCLUDE_ASM("fe/debugfe", selectPersona__17cDebugLobbyScreeni);
 #ifdef SKIP_ASM
 /**
  * Selects the persona chosen in the debug "Select Persona" menu.
  *
  * Closes all menus, sets state 7 ("Selecting Persona") and selects the persona with LobbyMan_selectPersonaAt. Called by the menu's
- * command handler PersonaMenu_onCommand.
+ * command handler PersonaMenu::onCommand.
  *
  * @param persona  index of the persona in LobbyMan's list
  */
@@ -2441,13 +2442,13 @@ void cDebugLobbyScreen::selectPersona(int persona)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_joinRoom);
+INCLUDE_ASM("fe/debugfe", joinRoom__17cDebugLobbyScreeni);
 #ifdef SKIP_ASM
 /**
  * Joins the room chosen in the debug "Select Room" menu.
  *
  * Closes all menus, sets state 11 ("Selecting Room") and joins the room without a password (LobbyMan_joinRoomAt). Called by
- * the menu's command handler LobbyMenu_onCommand.
+ * the menu's command handler LobbyMenu::onCommand.
  *
  * @param room  index in the lobby's room list
  */
@@ -2463,15 +2464,15 @@ void cDebugLobbyScreen::joinRoom(int room)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_selectOccupant);
+INCLUDE_ASM("fe/debugfe", selectOccupant__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 /**
  * Handles picking a user in the debug "Room Occupants" menu: closes all menus and sets state 13 ("Waiting for
  * reponse").
  *
- * Likely bug: the menu's command handler RoomMenu_onCommand passes the chosen occupant's index as a second argument, but
+ * Likely bug: the menu's command handler RoomMenu::onCommand passes the chosen occupant's index as a second argument, but
  * this function ignores it and sends no challenge, so the screen waits for a reply that is never requested (the Abort
- * menu, cDebugLobbyScreen_abortChallenge, gets it out).
+ * menu, cDebugLobbyScreen::abortChallenge, gets it out).
  */
 void cDebugLobbyScreen::selectOccupant()
 {
@@ -2484,7 +2485,7 @@ void cDebugLobbyScreen::selectOccupant()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_openChatMenu);
+INCLUDE_ASM("fe/debugfe", openChatMenu__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 /**
  * Opens the debug chat menu from "Room Occupants": closes all menus, sets state 14 and pushes the chat menu (+0x1534).
@@ -2501,7 +2502,7 @@ void cDebugLobbyScreen::openChatMenu()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_sendChatLine);
+INCLUDE_ASM("fe/debugfe", sendChatLine__17cDebugLobbyScreeni);
 #ifdef SKIP_ASM
 extern "C" void LobbyMan_sendChatMessage(void* a, int b);
 
@@ -2509,7 +2510,7 @@ extern "C" void LobbyMan_sendChatMessage(void* a, int b);
  * Sends a chat line chosen in the debug chat menu and returns to "Room Occupants".
  *
  * Closes all menus, pushes Room Occupants (+0x1044), sets state 12 and sends @p messageText as a lobby message with
- * LobbyMan_sendChatMessage ('mesg'). The chat menu's command handler ChatMenu_onCommand passes the item's caption.
+ * LobbyMan_sendChatMessage ('mesg'). The chat menu's command handler ChatMenu::onCommand passes the item's caption.
  *
  * @param messageText  the line to send (a char pointer, declared int)
  */
@@ -2526,14 +2527,14 @@ void cDebugLobbyScreen::sendChatLine(int messageText)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_acceptChallenge);
+INCLUDE_ASM("fe/debugfe", acceptChallenge__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 /**
  * Accepts a challenge from the debug "You've been Challenged!" menu.
  *
  * Closes all menus, sets state 13 ("Waiting for reponse") and locks the challenge with the challenger named in +0x1C0C
- * (LobbyMan_lockChallenge, match type 0). cDebugLobbyScreen_runStateMachine then shows the Abort menu. Called by the challenge menu's command
- * handler ChallengeResponseMenu_onCommand.
+ * (LobbyMan_lockChallenge, match type 0). cDebugLobbyScreen::runStateMachine then shows the Abort menu. Called by the challenge menu's command
+ * handler ChallengeResponseMenu::onCommand.
  */
 void cDebugLobbyScreen::acceptChallenge()
 {
@@ -2547,13 +2548,13 @@ void cDebugLobbyScreen::acceptChallenge()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_declineChallenge);
+INCLUDE_ASM("fe/debugfe", declineChallenge__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 /**
  * Declines a challenge from the debug "You've been Challenged!" menu and returns to "Room Occupants".
  *
  * Closes all menus, pushes Room Occupants (+0x1044), sets state 12 and sends "decline" to the challenger named in
- * +0x1C0C (LobbyMan_sendDecline). Called by the challenge menu's command handler ChallengeResponseMenu_onCommand.
+ * +0x1C0C (LobbyMan_sendDecline). Called by the challenge menu's command handler ChallengeResponseMenu::onCommand.
  */
 void cDebugLobbyScreen::declineChallenge()
 {
@@ -2568,14 +2569,14 @@ void cDebugLobbyScreen::declineChallenge()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_abortChallenge);
+INCLUDE_ASM("fe/debugfe", abortChallenge__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 /**
  * Aborts the pending challenge from the debug "Abort" menu and returns to "Room Occupants".
  *
  * Closes all menus, pushes Room Occupants (+0x1044), sets state 12 and cancels the challenge with LobbyMan_cancelChallenge(..., 1,
  * 0): a type-238 event is posted and no "abortChal" is sent to the opponent. Called by the Abort menu's command handler
- * AbortMenu_onCommand.
+ * AbortMenu::onCommand.
  */
 void cDebugLobbyScreen::abortChallenge()
 {
@@ -2590,7 +2591,7 @@ void cDebugLobbyScreen::abortChallenge()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_draw);
+INCLUDE_ASM("fe/debugfe", draw__17cDebugLobbyScreen);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern char str_Connecting_to_network[];
@@ -2657,7 +2658,7 @@ static inline int isEq17E5C8(int a, int b) { return a == b; }
  * (mOpponent), Host/Client ("Host" or "Client" by mIsHost), Host Address (mHostAddr) and Client Address (mOppoAddr) in
  * dotted form, and Seed (mSeed). Then, at scale 0.9, the menu system renders its top menu (cMenuSys_render) when one is
  * open, and while the comm system is connected (mNetConnState 5) this console's address (cCommSystem_netConnLocalAddr) is centred in
- * yellow at (320, 420), scale 0.8. cDebugFE_render calls it through the active screen's virtual slot 3.
+ * yellow at (320, 420), scale 0.8. cDebugFE::render calls it through the active screen's virtual slot 3.
  */
 void cDebugLobbyScreen::draw()
 {
@@ -2822,7 +2823,7 @@ void cDebugLobbyScreen::draw()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cHeartBeat_update);
+INCLUDE_ASM("fe/debugfe", update__10cHeartBeat);
 #ifdef SKIP_ASM
 struct sVec2_17F2D0 {
     float x, y;
@@ -2890,7 +2891,7 @@ void cHeartBeat::update()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cHeartBeat_draw);
+INCLUDE_ASM("fe/debugfe", draw__10cHeartBeati);
 #ifdef SKIP_ASM
 static inline t2Vector operator*(const t2Vector& a, float s) { return t2Vector(a.x * s, a.y * s); }
 static inline t2Vector operator-(const sVec2_17F2D0& a, const t2Vector& b);
@@ -2917,11 +2918,11 @@ static inline void set1_17F500(cPS2GraphicsMan* m, unsigned int mask, int shift,
  * Draws the debug front end's heartbeat doodle: its trail of 64 points as small quads, then a larger quad on the newest
  * point.
  *
- * Sets the same draw-state bits on GrMan's current draw state (+0xE84) as cDebugFE_render does and makes @p tex its
+ * Sets the same draw-state bits on GrMan's current draw state (+0xE84) as cDebugFE::render does and makes @p tex its
  * texture 0. For i = 1..63 it takes trail point (head + i) mod 64 (the History array at +0x10, head index at +0x210),
  * so the oldest point comes first, and with f = i/64 draws a 6x6 quad centred on it through the 2D renderer G2D
  * (c2DRender_drawRect4, z 0) in colour (0.15 f^2, 0.5, 0.3 + 0.2 f, 0.5 f^2) in the code's a, r, g, b order. The head point
- * gets a 12x12 quad in (0.5, 0.25, 0.25, 0.5). cDebugFE_render calls it on the heartbeat at +0x24 with the particle
+ * gets a 12x12 quad in (0.5, 0.25, 0.25, 0.5). cDebugFE::render calls it on the heartbeat at +0x24 with the particle
  * texture (+0x1C).
  *
  * @param tex  texture id to draw with
@@ -2950,7 +2951,7 @@ void cHeartBeat::draw(int tex)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugFE_cDebugFE);
+INCLUDE_ASM("fe/debugfe", __8cDebugFE);
 #ifdef SKIP_ASM
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -2960,7 +2961,7 @@ inline void* operator new[](unsigned int, void* p) { return p; }
  *
  * After the base constructor (cFadeScreen) and the vtable cDebugFE_vtbl, zeroes the heartbeat (its two vectors, the
  * 64-point trail through MEM_fill and the head index). The screens, font and textures are set later by
- * cDebugFE_load. cSSXApp_startFELoad builds the 0x238-byte DebugFE with it.
+ * cDebugFE::load. cSSXApp_startFELoad builds the 0x238-byte DebugFE with it.
  */
 cDebugFE::cDebugFE()
 {
@@ -2981,7 +2982,7 @@ INCLUDE_ASM("fe/debugfe", _$_8cDebugFE);
 /**
  * Destroys the debug front end: nothing of its own (the inline base destructors store cAppModule's vtable).
  *
- * It does not free the screens, font or textures; cDebugFE_purge does that.
+ * It does not free the screens, font or textures; cDebugFE::purge does that.
  */
 cDebugFE::~cDebugFE()
 {
@@ -2989,7 +2990,7 @@ cDebugFE::~cDebugFE()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugFE_load);
+INCLUDE_ASM("fe/debugfe", load__8cDebugFE);
 #ifdef SKIP_ASM
 extern "C" int* FILE_loadz(const char* name, int flags);
 extern "C" int* FILE_load(const char* name, int flags);
@@ -3040,7 +3041,7 @@ void cDebugFE::load()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugFE_gainFocus);
+INCLUDE_ASM("fe/debugfe", gainFocus__8cDebugFE);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // A tRGB with a constructor (ours has none): the clear colour is passed as a temporary.
@@ -3075,7 +3076,7 @@ void cDebugFE::gainFocus()
 extern "C" void* cFadeScreen_loseFocus(void* self);
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugFE_loseFocus__FPv);
+INCLUDE_ASM("fe/debugfe", loseFocus__8cDebugFE);
 #ifdef SKIP_ASM
 /**
  * Takes focus from the debug front end: the fade screen's loseFocus result as a bool.
@@ -3089,13 +3090,13 @@ bool cDebugFE::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("fe/debugfe", cDebugFE_purge);
+INCLUDE_ASM("fe/debugfe", purge__8cDebugFE);
 #ifdef SKIP_ASM
 /**
  * Releases the debug front end's screens, textures and font, and unregisters both front ends from the app.
  *
  * Deletes the two screens (Screens: debug menu and lobby menu) through their virtual destructors, zeroes
- * SSXApp->RealFE and SSXApp->DebugFE, frees the two texture ids loaded by cDebugFE_load (+0x20, +0x1C, when >= 0)
+ * SSXApp->RealFE and SSXApp->DebugFE, frees the two texture ids loaded by cDebugFE::load (+0x20, +0x1C, when >= 0)
  * through GrMan slot 50, and deletes the font (+0x18) with cFont::~cFont(font, 3). The local view calls
  * the texture ids snd1C/snd20; they are On Tour's ParticleTID and BoxTID.
  */
@@ -3123,13 +3124,13 @@ void cDebugFE::purge()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/debugfe", cDebugFE_update);
+INCLUDE_ASM("fe/debugfe", update__8cDebugFE);
 #ifdef SKIP_ASM
 /**
  * Runs one frame of the debug front end: the fade, the active screen and the heartbeat.
  *
  * Runs the fade (cFadeScreen::update); while the app has no module loading it updates the active screen (its
- * virtual update); then cHeartBeat_update (On Tour cHeartBeat::update) on the heartbeat.
+ * virtual update); then cHeartBeat::update (On Tour cHeartBeat::update) on the heartbeat.
  */
 void cDebugFE::update()
 {
@@ -3141,7 +3142,7 @@ void cDebugFE::update()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/debugfe", cDebugFE_render);
+INCLUDE_ASM("fe/debugfe", render__8cDebugFE);
 #ifdef SKIP_ASM
 typedef void (*FnP_17FBF0)(void*, void*);
 typedef void (*FnView_17FBF0)(void*, int, int, float, float, float, float, float, float);
@@ -3180,7 +3181,7 @@ static inline void setC5_17FBF0(sRS_17FBF0* r, int v) { r->c5 = v; }
  *
  * Returns 0 at once when GrMan's slot 17 returns 0. Draws the fade overlay with cFadeScreen_drawFade (cFadeScreen's
  * render); unless that reports the screen fully faded it sets a black clear colour (slot 15), the 640x480 viewport
- * (slot 26), the identity matrix (slot 34) and the render-state bits, draws the heartbeat (cHeartBeat_draw on +0x24
+ * (slot 26), the identity matrix (slot 34) and the render-state bits, draws the heartbeat (cHeartBeat::draw on +0x24
  * with the texture at +0x1C) and calls the active screen's render virtual (+0x14, slot 3). Always ends with GrMan
  * slot 20.
  *

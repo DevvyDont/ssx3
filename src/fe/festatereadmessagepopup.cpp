@@ -70,12 +70,12 @@ extern "C" int BuddyMan_isLoggedIn(void* self);
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_cFEStateReadMessagePopup);
+INCLUDE_ASM("fe/festatereadmessagepopup", __24cFEStateReadMessagePopupP9cUIEngineP11cFEStateNetPCc);
 #ifdef SKIP_ASM
 /**
  * Constructs the private-message conversation popup for one sender.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet) with the engine and parent, stores cFEStateReadMessagePopup_vtbl,
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with the engine and parent, stores cFEStateReadMessagePopup_vtbl,
  * builds mszSender from @p name, sets mbResetScroll 1, mHashName 0x49, mScrollIndex 0, empties mMessages and sets
  * mTextColour to white (1, 1, 1, 1).
  *
@@ -140,7 +140,7 @@ cFEStateReadMessagePopup::~cFEStateReadMessagePopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_onCreateScreen);
+INCLUDE_ASM("fe/festatereadmessagepopup", onCreateScreen__24cFEStateReadMessagePopup);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -186,10 +186,10 @@ void cFEStateReadMessagePopup::onCreateScreen()
 
 
 //100%
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_onUpdate__FPv);
+INCLUDE_ASM("fe/festatereadmessagepopup", onUpdate__24cFEStateReadMessagePopup);
 #ifdef SKIP_ASM
 /**
- * Updates the private-message popup: just the cFEStateNet update (cFEStateNet_onUpdate).
+ * Updates the private-message popup: just the cFEStateNet update (cFEStateNet::onUpdate).
  */
 void cFEStateReadMessagePopup::onUpdate()
 {
@@ -198,12 +198,12 @@ void cFEStateReadMessagePopup::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_publishPresence);
+INCLUDE_ASM("fe/festatereadmessagepopup", publishPresence__24cFEStateReadMessagePopup);
 #ifdef SKIP_ASM
 /**
  * Publishes the player's buddy presence as "in the messenger" (cFEStateReadMessagePopup's vtable entry 32).
  *
- * Same body as cFEStateNetMessenger_publishPresence: takes the buddy manager (BuddyMan_mBuddyMan, created with BuddyMan_createInstance when missing and
+ * Same body as cFEStateNetMessenger::publishPresence: takes the buddy manager (BuddyMan_mBuddyMan, created with BuddyMan_createInstance when missing and
  * reconnected with BuddyMan_reconnect when BuddyMan_isLoggedIn says it is not connected) and calls BuddyMan_setPresence(.., 1, 10, 0, 0,
  * 0).
  */
@@ -223,7 +223,7 @@ void cFEStateReadMessagePopup::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_onWidgetCreate__FPv);
+INCLUDE_ASM("fe/festatereadmessagepopup", onWidgetCreate__24cFEStateReadMessagePopupP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Widget-creation hook of the private-message popup: empty, the widgets are found in onCreateScreen instead.
@@ -234,21 +234,21 @@ void cFEStateReadMessagePopup::onWidgetCreate(cUIThing*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_onWidgetEvent);
+INCLUDE_ASM("fe/festatereadmessagepopup", onWidgetEvent__24cFEStateReadMessagePopupP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateReadMessagePopup_redrawConversation(cFEStateReadMessagePopup* self);
-extern "C" void cFEStateReadMessagePopup_addOwnReply(cFEStateReadMessagePopup* self, const char* name);
+extern "C" void redrawConversation__24cFEStateReadMessagePopup(cFEStateReadMessagePopup* self);
+extern "C" void addOwnReply__24cFEStateReadMessagePopupPCc(cFEStateReadMessagePopup* self, const char* name);
 
 /**
  * Handles the private-message popup's widget events: back, reply with the keyboard, and sending the typed reply.
  *
  * kONPREV tells the parent state (slot 17, onPopupEvent) the popup was backed out of (kONSCREENPOPUPPREV). kONNEXT
  * opens the
- * keyboard (cFEStateNet_openKeyboardWithAsciiLabel) titled with mszSender, empty, at most 63 characters, as a regular keyboard (meType 0) with
+ * keyboard (cFEStateNet::openKeyboardWithAsciiLabel) titled with mszSender, empty, at most 63 characters, as a regular keyboard (meType 0) with
  * key 0x4B included and mbReferEventsToParent set. kONKEYBOARDEND (the keyboard finished) adds the typed text to the
- * conversation (cFEStateReadMessagePopup_addOwnReply), makes sure BuddyMan exists and is connected, sends the text to mszSender
- * (BuddyMan_sendMessage) and refreshes the list (cFEStateReadMessagePopup_redrawConversation). kONOPTION is ignored; the rest go to the cFEStateNet handler
- * (cFEStateNet_onWidgetEvent).
+ * conversation (cFEStateReadMessagePopup::addOwnReply), makes sure BuddyMan exists and is connected, sends the text to mszSender
+ * (BuddyMan_sendMessage) and refreshes the list (cFEStateReadMessagePopup::redrawConversation). kONOPTION is ignored; the rest go to the cFEStateNet handler
+ * (cFEStateNet::onWidgetEvent).
  *
  * @param pWidget  the widget (On Tour pWidget)
  * @param msg  the widget event (On Tour Event)
@@ -290,13 +290,13 @@ void cFEStateReadMessagePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_onWidgetMenu);
+INCLUDE_ASM("fe/festatereadmessagepopup", onWidgetMenu__24cFEStateReadMessagePopupP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Handles menu events on the private-message popup: kSCROLLUPDATE (the text scroller moved) stores the index and
  * refreshes.
  *
- * The index goes to mScrollIndex and cFEStateReadMessagePopup_redrawConversation rebuilds the conversation.
+ * The index goes to mScrollIndex and cFEStateReadMessagePopup::redrawConversation rebuilds the conversation.
  *
  * @param pMenu  the menu (On Tour pMenu); unused
  * @param Event  the menu event (On Tour Event)
@@ -315,14 +315,14 @@ int cFEStateReadMessagePopup::onWidgetMenu(cUIMenu*pMenu, unsigned int Event, un
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_onNetEvent);
+INCLUDE_ASM("fe/festatereadmessagepopup", onNetEvent__24cFEStateReadMessagePopupiPv);
 #ifdef SKIP_ASM
-extern "C" void cFEStateReadMessagePopup_collectSenderMessages(cFEStateReadMessagePopup* self);
+extern "C" void collectSenderMessages__24cFEStateReadMessagePopup(cFEStateReadMessagePopup* self);
 /**
  * Handles online events in the read-message popup (cFEStateReadMessagePopup's vtable entry 31).
  *
- * Event 265 (new private messages) moves the sender's messages in (cFEStateReadMessagePopup_collectSenderMessages) and redraws the conversation
- * (cFEStateReadMessagePopup_redrawConversation); others go to cFEStateNet::onNetEvent.
+ * Event 265 (new private messages) moves the sender's messages in (cFEStateReadMessagePopup::collectSenderMessages) and redraws the conversation
+ * (cFEStateReadMessagePopup::redrawConversation); others go to cFEStateNet::onNetEvent.
  *
  * @param msg   event type
  * @param data  the event's data, passed on to cFEStateNet::onNetEvent
@@ -340,13 +340,13 @@ int cFEStateReadMessagePopup::onNetEvent(int msg, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_onGainTransition);
+INCLUDE_ASM("fe/festatereadmessagepopup", onGainTransition__24cFEStateReadMessagePopupb);
 #ifdef SKIP_ASM
 /**
  * Prepares the private-message popup as it opens: refreshes BuddyMan, takes the sender's messages and lists them.
  *
- * Calls its slot 32 (cFEStateReadMessagePopup_publishPresence: BuddyMan get-or-create, reconnect, then BuddyMan_setPresence(1, 10)), moves BuddyMan's
- * messages from mszSender into mMessages (cFEStateReadMessagePopup_collectSenderMessages) and refreshes the list (cFEStateReadMessagePopup_redrawConversation).
+ * Calls its slot 32 (cFEStateReadMessagePopup::publishPresence: BuddyMan get-or-create, reconnect, then BuddyMan_setPresence(1, 10)), moves BuddyMan's
+ * messages from mszSender into mMessages (cFEStateReadMessagePopup::collectSenderMessages) and refreshes the list (cFEStateReadMessagePopup::redrawConversation).
  *
  * @return 1 (the transition is done)
  */
@@ -360,9 +360,9 @@ bool cFEStateReadMessagePopup::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_addMessage);
+INCLUDE_ASM("fe/festatereadmessagepopup", addMessage__24cFEStateReadMessagePopupPv);
 #ifdef SKIP_ASM
-extern "C" void tFEPrivateMessageVector_insertAux(tFEPrivateMessageVector* vec, cPrivateMessage** pos, cPrivateMessage* const* x);
+extern "C" void insertAux__23tFEPrivateMessageVectorPP15cPrivateMessageRCP15cPrivateMessage(tFEPrivateMessageVector* vec, cPrivateMessage** pos, cPrivateMessage* const* x);
 
 static inline cPrivateMessage** Copy1A7DD8(cPrivateMessage** first, cPrivateMessage** last, cPrivateMessage** result)
 {
@@ -374,7 +374,7 @@ static inline cPrivateMessage** Copy1A7DD8(cPrivateMessage** first, cPrivateMess
 /**
  * Appends a cPrivateMessage to mMessages, first deleting the oldest messages while 31 or more are kept.
  *
- * The oldest ones are deleted through their vtable entry 1 (destructor, flags 3). Grows the vector with tFEPrivateMessageVector_insertAux
+ * The oldest ones are deleted through their vtable entry 1 (destructor, flags 3). Grows the vector with tFEPrivateMessageVector::insertAux
  * when it is full.
  *
  * @param item  the cPrivateMessage to add
@@ -402,19 +402,19 @@ void cFEStateReadMessagePopup::addMessage(void* item)
         if (slot) *slot = x;
         self->mMessages.mpFinish++;
     } else {
-        tFEPrivateMessageVector_insertAux(messageVec, self->mMessages.mpFinish, &x);
+        insertAux__23tFEPrivateMessageVectorPP15cPrivateMessageRCP15cPrivateMessage(messageVec, self->mMessages.mpFinish, &x);
     }
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_addOwnReply);
+INCLUDE_ASM("fe/festatereadmessagepopup", addOwnReply__24cFEStateReadMessagePopupPCc);
 #ifdef SKIP_ASM
 /**
  * Adds the player's own reply to the conversation: a new cPrivateMessage (own persona, @p name, "").
  *
  * Allocates it (cMemMan_alloc(0x10, "cPrivateMessage")) from LobbyMan_mLobbyMan->mPersona, the text and an empty
- * string, and appends it with cFEStateReadMessagePopup_addMessage.
+ * string, and appends it with cFEStateReadMessagePopup::addMessage.
  *
  * @param name  the message text the player typed (the keyboard's mszEditString), not a name
  */
@@ -426,7 +426,7 @@ void cFEStateReadMessagePopup::addOwnReply(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_collectSenderMessages);
+INCLUDE_ASM("fe/festatereadmessagepopup", collectSenderMessages__24cFEStateReadMessagePopup);
 #ifdef SKIP_ASM
 static inline void* GetSession_001A7F78()
 {
@@ -446,7 +446,8 @@ static inline void* GetSession_001A7F78()
  * Moves BuddyMan's received messages from mszSender into the conversation.
  *
  * Copies each matching message (sender compared case-insensitively) into a new cPrivateMessage appended with
- * cFEStateReadMessagePopup_addMessage, then erases those messages from BuddyMan (BuddyMan_removeMessageAt), last first.
+ * cFEStateReadMessagePopup::addMessage, then erases those messages from BuddyMan (BuddyMan_removeMessageAt), last
+ * first.
  */
 void cFEStateReadMessagePopup::collectSenderMessages()
 {
@@ -466,7 +467,7 @@ void cFEStateReadMessagePopup::collectSenderMessages()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_redrawConversation);
+INCLUDE_ASM("fe/festatereadmessagepopup", redrawConversation__24cFEStateReadMessagePopup);
 #ifdef SKIP_ASM
 struct cUIText;
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view

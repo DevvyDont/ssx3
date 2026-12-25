@@ -65,7 +65,7 @@ extern "C" tMapLocation getPeakMapLocation(int peak, int goalIndex, int kind)
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_init);
+INCLUDE_ASM("fe/uitemplatemap", init__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 extern "C" void* getLocation__C19cBENewRaceInterface(void* iface);
 
@@ -74,7 +74,7 @@ extern "C" void* getLocation__C19cBENewRaceInterface(void* iface);
  *
  * Then cUITemplate_MAP::mPeak = the word at +0x54 of cBENewRaceInterface::getLocation (back-end interface 0); styles 0
  * and 1 leave it alone. Called when the map overlays are built (cOVStateManager_triggerOverlay, cOVStateManager_triggerPopup,
- * cOVState_TRANSPORT_cOVState_TRANSPORT_2) and by the credits and main-module code.
+ * cOVState_TRANSPORT::cOVState_TRANSPORT) and by the credits and main-module code.
  */
 void cUITemplate_MAP::init()
 {
@@ -89,12 +89,12 @@ void cUITemplate_MAP::init()
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onCreateScreen);
 #ifdef SKIP_ASM
 extern "C" void cUITemplate_MAP_setShowInfo(cUITemplate_MAP* self, int show);
-extern "C" void cUITemplate_MAP_setupPeakUnlock(cUITemplate_MAP* self);
+extern "C" void setupPeakUnlock__15cUITemplate_MAP(cUITemplate_MAP* self);
 struct cUITemplate_MAP;
-extern "C" void cUITemplate_MAP_setupLayout(cUITemplate_MAP* self);
-extern "C" void cUITemplate_MAP_setupMapPic(cUITemplate_MAP* self);
-extern "C" void cUITemplate_MAP_setupPopup(cUITemplate_MAP* self);
-extern "C" void cUITemplate_MAP_setupPeakInfo(cUITemplate_MAP* self);
+extern "C" void setupLayout__15cUITemplate_MAP(cUITemplate_MAP* self);
+extern "C" void setupMapPic__15cUITemplate_MAP(cUITemplate_MAP* self);
+extern "C" void setupPopup__15cUITemplate_MAP(cUITemplate_MAP* self);
+extern "C" void setupPeakInfo__15cUITemplate_MAP(cUITemplate_MAP* self);
 
 struct sMapTmpl_200700 {
     char pad0[0x2CC];
@@ -190,7 +190,7 @@ void cUITemplate_MAP::onCreateScreen(void* screen, cUIState* owner)
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onWidgetCreate);
+INCLUDE_ASM("fe/uitemplatemap", onWidgetCreate__15cUITemplate_MAPP8cUIThing);
 #ifdef SKIP_ASM
 extern "C" void* getLocation__C19cBENewRaceInterface(void* iface);
 extern char str_SP_PeakList[];
@@ -225,17 +225,17 @@ void cUITemplate_MAP::onWidgetCreate(cUIThing* menu)
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onGainTransition);
+INCLUDE_ASM("fe/uitemplatemap", onGainTransition__15cUITemplate_MAPb);
 #ifdef SKIP_ASM
-extern "C" void cUITemplate_MAP_setupMenuFocus(cUITemplate_MAP* self, int focus);
-extern "C" void cUITemplate_MAP_setupMenus(cUITemplate_MAP* self);
-extern "C" void cUITemplate_MAP_setupLocationInfo(void* self);
+extern "C" void setupMenuFocus__15cUITemplate_MAPi(cUITemplate_MAP* self, int focus);
+extern "C" void setupMenus__15cUITemplate_MAP(cUITemplate_MAP* self);
+extern "C" void setupLocationInfo__15cUITemplate_MAP(void* self);
 
 /**
  * Sets up the map screen's menus when its gain transition starts.
  *
  * When @p on is nonzero: sets the menu focus for cUITemplate_MAP::mMapState, builds the menus, calls
- * cUITemplate_MAP_setupLocationInfo() and passes the object's first word to cUITemplate_MAP_setShowInfo(). Does nothing otherwise.
+ * cUITemplate_MAP::setupLocationInfo() and passes the object's first word to cUITemplate_MAP_setShowInfo(). Does nothing otherwise.
  *
  * @param on  nonzero to run the setup
  * @return always false
@@ -253,12 +253,12 @@ bool cUITemplate_MAP::onGainTransition(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onGainFocus);
+INCLUDE_ASM("fe/uitemplatemap", onGainFocus__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 /**
  * Restores the map screen's menu focus for the current map state when it gains focus.
  *
- * Calls cUITemplate_MAP_setupMenuFocus() for cUITemplate_MAP::mMapState, then cSSXAudio_EnterMapScreen() on the game
+ * Calls cUITemplate_MAP::setupMenuFocus() for cUITemplate_MAP::mMapState, then cSSXAudio_EnterMapScreen() on the game
  * audio object returned by cAudioInterface_bxAudio().
  */
 void cUITemplate_MAP::onGainFocus()
@@ -269,16 +269,16 @@ void cUITemplate_MAP::onGainFocus()
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onDestroyScreen);
+INCLUDE_ASM("fe/uitemplatemap", onDestroyScreen__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 /**
  * Tears down the map template's screen: unloads its map picture and, for map styles kMAPSTYLE_BE_SELECTPEAKEVENT,
  * kMAPSTYLE_TRANSPORT and kMAPSTYLE_EOE_TRANSPORT, removes the PDA template.
  *
  * Unloads the FE async file whose index is at +0x2D8 (On Tour mFEAsyncMapFileIndex) through SSXApp->mFEAsyncManager
- * (cFEAsyncManager_UnloadFEAsyncFile), calls cOVStateManager_removePDATemplate for cUITemplate_MAP::mMapStyle 1, 3 or
+ * (cFEAsyncManager::UnloadFEAsyncFile), calls cOVStateManager_removePDATemplate for cUITemplate_MAP::mMapStyle 1, 3 or
  * 4, and finally calls cSSXAudio_LeaveMapScreen(cAudioInterface_bxAudio(), 0) on the game audio.
- * cOVState_TRANSPORT_onDestroyScreen and cFEStateEventSelect_onDestroyScreen call it for their embedded template.
+ * cOVState_TRANSPORT::onDestroyScreen and cFEStateEventSelect::onDestroyScreen call it for their embedded template.
  */
 void cUITemplate_MAP::onDestroyScreen()
 {
@@ -377,7 +377,7 @@ int cUITemplate_MAP::isMapEventLocked(int kind, int x)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupMenus);
+INCLUDE_ASM("fe/uitemplatemap", setupMenus__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -533,7 +533,7 @@ void cUITemplate_MAP::setupMenus()
 
 
 //99.9%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupEventUnlock__FP15cUITemplate_MAP);
+INCLUDE_ASM("fe/uitemplatemap", setupEventUnlock__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 /**
  * Sets which map events are unlocked, probably On Tour's mbEventUnlocked[4] (+0x10 to +0x1C).
@@ -555,7 +555,7 @@ void cUITemplate_MAP::setupEventUnlock()
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupPeakUnlock);
+INCLUDE_ASM("fe/uitemplatemap", setupPeakUnlock__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 /**
  * Marks peaks 2 and 3 locked when the rider's character (either player's in a two-player game) has not
@@ -596,7 +596,7 @@ void cUITemplate_MAP::setupPeakUnlock()
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupScreenExit);
+INCLUDE_ASM("fe/uitemplatemap", setupScreenExit__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 /**
  * Prepares the map template for leaving the screen: marks it exiting, forgets the map texture and hides the map
@@ -619,12 +619,12 @@ void cUITemplate_MAP::setupScreenExit()
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onWidgetEvent);
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onWidgetMenu);
+INCLUDE_ASM("fe/uitemplatemap", onWidgetMenu__15cUITemplate_MAPP7cUIMenuUi);
 #ifdef SKIP_ASM
 /**
  * Map template's menu-event filter: kONNEXT, kONOPTION and kONMISC get 0, every other event 0x101.
  *
- * cOVState_TRANSPORT_onWidgetMenu and cFEStateEventSelect_onWidgetMenu forward their menu events to it.
+ * cOVState_TRANSPORT::onWidgetMenu and cFEStateEventSelect::onWidgetMenu forward their menu events to it.
  *
  * @param pMenu  the menu (unused)
  * @param event  the menu event
@@ -640,7 +640,7 @@ int cUITemplate_MAP::onWidgetMenu(cUIMenu* pMenu, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onInputBegin__FPv);
+INCLUDE_ASM("fe/uitemplatemap", onInputBegin__15cUITemplate_MAPP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Map template's input hook: lets the input through unhandled.
@@ -655,9 +655,9 @@ bool cUITemplate_MAP::onInputBegin(cUIInput* input)
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onInputAlways);
+INCLUDE_ASM("fe/uitemplatemap", onInputAlways__15cUITemplate_MAPP8cUIInput);
 #ifdef SKIP_ASM
-extern "C" void cUITemplate_MAP_setupPeakGoals(cUITemplate_MAP* self);
+extern "C" void setupPeakGoals__15cUITemplate_MAP(cUITemplate_MAP* self);
 
 
 
@@ -665,7 +665,7 @@ extern "C" void cUITemplate_MAP_setupPeakGoals(cUITemplate_MAP* self);
  * Refreshes the map's info for the current map state when the input is up or down (isUp / isDown).
  *
  * Select peak refreshes the peak info, select goal the peak goals (both with the layout), select location
- * cUITemplate_MAP_setupLocationInfo().
+ * cUITemplate_MAP::setupLocationInfo().
  *
  * @param menu  the input (On Tour cUIInput* pInput)
  */
@@ -691,7 +691,7 @@ void cUITemplate_MAP::onInputAlways(cUIInput* menu)
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onUpdate);
+INCLUDE_ASM("fe/uitemplatemap", onUpdate__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 extern char str_Ppct_dyou_are_here[];
 
@@ -760,7 +760,7 @@ void cUITemplate_MAP::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupLayout);
+INCLUDE_ASM("fe/uitemplatemap", setupLayout__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -769,7 +769,7 @@ struct cUIText;
  *
  * Select peak, select goal (the peak's goal list and its completion icon) and select location (the event
  * type's
- * title and cUITemplate_MAP_setupLocationInfo()); the bottom tabs are hidden while the list's fourth entry (the mountain) is
+ * title and cUITemplate_MAP::setupLocationInfo()); the bottom tabs are hidden while the list's fourth entry (the mountain) is
  * selected.
  *
  */
@@ -902,7 +902,7 @@ void cUITemplate_MAP::setupLayout()
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupMenuFocus);
+INCLUDE_ASM("fe/uitemplatemap", setupMenuFocus__15cUITemplate_MAPi);
 #ifdef SKIP_ASM
 static inline cUIThing* getObj_2030A0(cUITemplate_MAP* self, char* name)
 {
@@ -1031,7 +1031,7 @@ void cUITemplate_MAP::setupMenuFocus(int focus)
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupMapPic);
+INCLUDE_ASM("fe/uitemplatemap", setupMapPic__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 /**
  * Requests the map picture for the current state: the three-peak picture on the peak list, else the current
@@ -1064,7 +1064,7 @@ void cUITemplate_MAP::setupMapPic()
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupPopup);
+INCLUDE_ASM("fe/uitemplatemap", setupPopup__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1147,7 +1147,7 @@ void cUITemplate_MAP::setShowInfo(int show)
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupPeakInfo);
+INCLUDE_ASM("fe/uitemplatemap", setupPeakInfo__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1456,7 +1456,7 @@ void cUITemplate_MAP::setupPeakInfo()
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_getMedalStr);
+INCLUDE_ASM("fe/uitemplatemap", getMedalStr__15cUITemplate_MAPi);
 #ifdef SKIP_ASM
 static inline unsigned short* setPic00204FF0(char* name)
 {
@@ -1489,7 +1489,7 @@ unsigned short* cUITemplate_MAP::getMedalStr(int peak)
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupPeakGoals);
+INCLUDE_ASM("fe/uitemplatemap", setupPeakGoals__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // g++ 2.95 vtable slot: this-pointer adjustment, index, function (F is the slot's function type;
@@ -1517,7 +1517,7 @@ struct cUIText;
 
 
 // (prototype from their definition at line 1392)
-extern "C" int cUITemplate_MAP_getMedalStr_oals(void* self, int peak) __asm__("cUITemplate_MAP_getMedalStr");
+extern "C" int cUITemplate_MAP_getMedalStr_oals(void* self, int peak) __asm__("getMedalStr__15cUITemplate_MAPi");
 
 extern "C" unsigned short* strcpy1_oals(unsigned short* dst, const unsigned short* src) __asm__("strcpy1");
 extern "C" void sprintf2(unsigned short* dst, const char* fmt, ...);
@@ -1838,7 +1838,7 @@ void cUITemplate_MAP::setupPeakGoals()
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_showEventPath);
+INCLUDE_ASM("fe/uitemplatemap", showEventPath__15cUITemplate_MAPPc);
 #ifdef SKIP_ASM
 extern char* D_004713A8[];
 extern char* D_00471420[];
@@ -2120,7 +2120,7 @@ void cUITemplate_MAP::showEventPath(char* name)
 #endif
 
 //100%
-INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupLocationInfo);
+INCLUDE_ASM("fe/uitemplatemap", setupLocationInfo__15cUITemplate_MAP);
 #ifdef SKIP_ASM
 extern "C" void strcpy1(void* dst, void* src);
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
@@ -2162,11 +2162,11 @@ static inline void* getObj_207430(cUITemplate_MAP* self, char* name)
  * location name (the second with the "%S Jam" format) through the FE locale. Event type kGAMEEVENT_FREERIDE is resolved
  * with cBENewRaceInterface::getLocationDefaultGameEvent. "SE_Event" and "PEAKno" then name the event type (race,
  * slopestyle, superpipe, big air, rival challenge, kT_MAPChal10 / kT_MAPChal9 with "Rival", freeride). In map state
- * kMAPSTATE_SELECTLOCATION the path named at +0x55 of the entry is shown (cUITemplate_MAP_showEventPath).
+ * kMAPSTATE_SELECTLOCATION the path named at +0x55 of the entry is shown (cUITemplate_MAP::showEventPath).
  *
  * For freeride the two data rows show collectibles found / total (cBEMissionInterface_getCurrentCollectForSection, cBEMissionInterface_getTotalCollectForSection) and big challenges done
  * / total (cBEMissionInterface::getNumberCompletedMissionsOnTrack, cBEMissionInterface_getNumberMissionsOnTrack, "N/A" when there are none); otherwise the medal
- * (cBERewardInterface::getTrackMedal through cUITemplate_MAP_getMedalStr, or kT_CMNNoMedal) and the top time (races,
+ * (cBERewardInterface::getTrackMedal through cUITemplate_MAP::getMedalStr, or kT_CMNNoMedal) and the top time (races,
  * formatted by formatMinutesSeconds) or top score (cBEScoreInterface::getHighScore), with str_dash for no result.
  */
 void cUITemplate_MAP::setupLocationInfo()

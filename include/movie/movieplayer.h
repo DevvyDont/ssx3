@@ -9,7 +9,7 @@
 // (0x2533C8..0x253B18), which splat put in the unit movie/movieplayer. No vtable, no base.
 //
 // Size 0x44 [R]: cVidEngine_ReadyVideo = cMoviePlayer::cMoviePlayer(cMemMan_alloc(68, "VidEnginePlayer", 0x100, 0));
-// cRealFE_update the same with "MoviePlayer"; cFEStateVideoPlayer keeps one too. On Tour's cMoviePlayer (0x30) is the
+// cRealFE::update the same with "MoviePlayer"; cFEStateVideoPlayer keeps one too. On Tour's cMoviePlayer (0x30) is the
 // PSP one (PspAvPlayer, byte bools, a 0x18-byte tMoviePlayOptions): retail has its member order with 4-byte bools,
 // which places every retail access exactly. cMoviePlayer::m_isPlaying [O] (On Tour static int) is
 // cMoviePlayer_m_isPlaying (retail 0x4A2E9C):
@@ -35,8 +35,8 @@ struct cMoviePlayer;
 // 0x18 with byte bools).
 struct tMoviePlayOptions {
     const char* sVideoFileName; // 0x00 [O]; [R] SetDefaults 0; [U] callers store the movie file (cVidEngine_ReadyVideo,
-                                //       cRealFE_update); cMoviePlayer_init passes it to the decoder
-    const char* sAudioFileName; // 0x04 [O]; [R] SetDefaults 0; [U] cRealFE_update sets it for the intro movie;
+                                //       cRealFE::update); cMoviePlayer_init passes it to the decoder
+    const char* sAudioFileName; // 0x04 [O]; [R] SetDefaults 0; [U] cRealFE::update sets it for the intro movie;
                                 //       cMoviePlayer_init builds an audio decoder when it is non-empty
     int bSoundOn;               // 0x08 [O] (On Tour bool); [R] SetDefaults 0; [U] callers set 1; cMoviePlayer_init
                                 //       passes !bSoundOn to the decoder
@@ -58,7 +58,7 @@ struct tMoviePlayOptions {
 struct cMoviePlayer {
     int mbMovieFinished;        // 0x00 [O] (On Tour bool); [U] startPlay / purge 0; syncPlay / asyncUpdate store
                                 //       RCMP_AV_PLAYER::IsAudioFinished's "finished"; asyncRender / asyncPause / asyncResume test it;
-                                //       cRealFE_update reads it (isMovieFinished)
+                                //       cRealFE::update reads it (isMovieFinished)
     int mbReDraw;               // 0x04 [O] (On Tour bool); [U] startPlay / purge 0; asyncUpdate / syncPlay set it when
                                 //       no new frame was decoded; asyncRender / syncPlay redraw (driver slot 5) when
                                 //       set

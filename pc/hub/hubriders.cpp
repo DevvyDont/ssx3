@@ -51,17 +51,19 @@ extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int rider, in
 extern "C" void cBENewPlayerInterface_setPlayerCharID(void* iface, int rider, int id)
     __asm__("setPlayerCharID__21cBENewPlayerInterfaceii");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("getPlayerCharID__C21cBENewPlayerInterfacei");
-extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
-extern "C" void cFECustom_setPlayerCtrlMask(void* self, char rider, unsigned char mask);
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, char a1);
+extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3)
+    __asm__("setHumanCharacter__15cFERiderManageriii");
+extern "C" void cFECustom_setPlayerCtrlMask(void* self, char rider, unsigned char mask)
+    __asm__("setPlayerCtrlMask__9cFECustomcUc");
+extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, char a1) __asm__("getPlayerCtrlMask__C9cFECustomc");
 extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* iface, int rider)
     __asm__("getPlayerCtrlID__C21cBENewPlayerInterfacei");
 extern "C" signed char cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int rider)
     __asm__("getPlayerCheatCharID__C21cBENewPlayerInterfacei");
 extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id)
     __asm__("setPlayerCheatCharID__21cBENewPlayerInterfaceii");
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
-extern "C" void cFERider_setVisible(void* self, int a1);
+extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1) __asm__("getHuman1__15cFERiderManageri");
+extern "C" void cFERider_setVisible(void* self, int a1) __asm__("setVisible__8cFERideri");
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern signed char cFEStateCharSelect_characterOrder[];

@@ -4,14 +4,14 @@
 // cFERider: one front-end rider model (the character shown in the FE screens: character select, equip gear, lodge):
 // its cAnimModel and cRiderAnim, the textures and model parts of its equipped items (loaded through the FE file
 // cache at RealFE + 0x1A70), the rider and board poses, and the load / show state machine. cFERiderManager
-// (fe/feridermanager) holds two of them (cFERiderManager_getHuman / _getHuman1); the FE states reach them through it.
+// (fe/feridermanager) holds two of them (cFERiderManager::getHuman / _getHuman1); the FE states reach them through it.
 // EA's source is fe/ferider.cpp (the July 2003 preview's assert strings; builds/x/v2 file_hints for retail
-// cFERider_initBoneMap and cFERider_update). Retail code: fe/ferider (0x0019E3D0 ... 0x0019E588) and
+// cFERider::initBoneMap and cFERider::update). Retail code: fe/ferider (0x0019E3D0 ... 0x0019E588) and
 // fe/ferider (0x0019E680 ... 0x001A0358).
 //
 // Size 0xCE0:
-//   [R] cFERiderManager::cFERiderManager constructs two in place, 0xCE0 apart (cFERider_cFERider(this + i * 0xCE0));
-//       the last field written is the word at 0xCD8 (cFERider_init) and the tPoses make the class 16-byte aligned,
+//   [R] cFERiderManager::cFERiderManager constructs two in place, 0xCE0 apart (cFERider::cFERider(this + i * 0xCE0));
+//       the last field written is the word at 0xCD8 (cFERider::init) and the tPoses make the class 16-byte aligned,
 //       so 0xCDC-0xCE0 is tail padding.
 //   On Tour's DWARF says 0xCC0: retail's bools are words, it has two FX pointers On Tour does not (0xC70, 0xC74), and
 //   its mAnimFilter is one word (sw), not On Tour's unsigned long long. With those, On Tour's members fall on every
@@ -20,7 +20,7 @@
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. bools are ints (ee-gcc 2.95's bool is 4 bytes).
 // Evidence tags:
-//   [R] retail's constructor cFERider_cFERider, destructor _$_8cFERider, cFERider_init and cFERider_purge;
+//   [R] retail's constructor cFERider::cFERider, destructor _$_8cFERider, cFERider::init and cFERider::purge;
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (class cFERider): names, types and order.
 // (No preview evidence: layout_xlate finds no paired cFERider methods.)
@@ -71,9 +71,9 @@ struct cFERider {
                                     //       ctor and purge, no other retail access
     int mBoneMap[14];               // 0xC7C [O]; [U] initBoneMap fills it; getBonePosition & co. index it;
                                     //       updateModelPose resets bones [12] and [13] (0xCAC, 0xCB0, the board)
-    int mCompiledModel;             // 0xCB4 [O] (bool); [R] 0; [U] compileModel sets it, cFERider_loadModels clears it
-    int mDoneLoadingTextures;       // 0xCB8 [O] (bool); [R] 0; [U] cFERider_isDoneLoadingTextures / cFERider_releasePartTextures set it,
-                                    //       queueLoadExtraTextures / cFERider_loadTextures clear it
+    int mCompiledModel;             // 0xCB4 [O] (bool); [R] 0; [U] compileModel sets it, cFERider::loadModels clears it
+    int mDoneLoadingTextures;       // 0xCB8 [O] (bool); [R] 0; [U] cFERider::isDoneLoadingTextures / cFERider::releasePartTextures set it,
+                                    //       queueLoadExtraTextures / cFERider::loadTextures clear it
     int mDoneLoadingModels;         // 0xCBC [O] (bool); [R] 0; [U] update sets it once cFERider_isDoneLoadingModels succeeds
     int mDoneUpdatingModelParts;    // 0xCC0 [O] (bool); [R] 0; [U] update runs updateAnimModelParts once and sets it
     int mSetVisible;                // 0xCC4 [O] (bool); [R] 0; [U] setVisible's deferred show, folded into mVisible
@@ -86,40 +86,38 @@ struct cFERider {
                                     //       character (1, 4, 0x20, 2, ...)
     char unk_CDC[0x4];              // 0xCDC tail padding (16-byte class alignment)
 
-    // Methods bound to their retail symbols by asm labels.
-    cFERider() __asm__("cFERider_cFERider");
-    void initBoneMap() __asm__("cFERider_initBoneMap");
-    void queueLoadExtraTextures() __asm__("cFERider_queueLoadExtraTextures");
-    bool init(int profileIndex, int charID, int loadAll) __asm__("cFERider_init");   // [O] (loadAll a bool)
-    void purge() __asm__("cFERider_purge");
-    void cancelAllFiles() __asm__("cFERider_cancelAllFiles");
-    void compileModel() __asm__("cFERider_compileModel");
-    void render() __asm__("cFERider_render");
-    void update() __asm__("cFERider_update");
-    void updateModelPose() __asm__("cFERider_updateModelPose");
-    void setPose(const tPose& pose) __asm__("cFERider_setPose");
-    void setBoardPose(const tPose& pose) __asm__("cFERider_setBoardPose");
-    void setBonePosition(int boneID, const t4Vector& position) __asm__("cFERider_setBonePosition");
-    void setBoneQuaternion(int boneID, const t4Vector& rotation) __asm__("cFERider_setBoneQuaternion");
-    void translate(t4Vector* delta) __asm__("cFERider_translate");
-    void rotate(t4Vector* axis, float angle) __asm__("cFERider_rotate");
-    void translateBoard(t4Vector* delta) __asm__("cFERider_translateBoard");
-    void rotateBoard(t4Vector* axis, float angle) __asm__("cFERider_rotateBoard");
-    int getBonePosition(int index) __asm__("cFERider_getBonePosition");
-    int getTextureID(const char* name) __asm__("cFERider_getTextureID");
-    void addTextureFile(SHAPEFILE* pkg, int replace) __asm__("cFERider_addTextureFile");
-    void loadTextures(cBECharProfileDB* list, int ignored, int keepLoaded) __asm__("cFERider_loadTextures");
-    int isDoneLoadingTextures() __asm__("cFERider_isDoneLoadingTextures");
-    void loadModels(cBECharProfileDB* list, tBEProfileBolt* prev, int force, int keepLoaded)
-        __asm__("cFERider_loadModels");
-    void speak() __asm__("cFERider_speak");
-    void setVisible(int enable) __asm__("cFERider_setVisible");
-    void setCharID(unsigned int item, int flag) __asm__("cFERider_setCharID");
-    void updateAnimModelParts() __asm__("cFERider_updateAnimModelParts");
-    int getBoneQuaternion(int index) __asm__("cFERider_getBoneQuaternion");
-    void getAnimID() __asm__("cFERider_getAnimID");
-    void getAnimPercent() __asm__("cFERider_getAnimPercent");
-    void releasePartTextures(cBECharProfileDB* list) __asm__("cFERider_releasePartTextures");
+    cFERider();
+    void initBoneMap();
+    void queueLoadExtraTextures();
+    bool init(int profileIndex, int charID, int loadAll);   // [O] (loadAll a bool)
+    void purge();
+    void cancelAllFiles();
+    void compileModel();
+    void render();
+    void update();
+    void updateModelPose();
+    void setPose(const tPose& pose);
+    void setBoardPose(const tPose& pose);
+    void setBonePosition(int boneID, const t4Vector& position);
+    void setBoneQuaternion(int boneID, const t4Vector& rotation);
+    void translate(t4Vector* delta);
+    void rotate(t4Vector* axis, float angle);
+    void translateBoard(t4Vector* delta);
+    void rotateBoard(t4Vector* axis, float angle);
+    int getBonePosition(int index);
+    int getTextureID(const char* name);
+    void addTextureFile(SHAPEFILE* pkg, int replace);
+    void loadTextures(cBECharProfileDB* list, int ignored, int keepLoaded);
+    int isDoneLoadingTextures();
+    void loadModels(cBECharProfileDB* list, tBEProfileBolt* prev, int force, int keepLoaded);
+    void speak();
+    void setVisible(int enable);
+    void setCharID(unsigned int item, int flag);
+    void updateAnimModelParts();
+    int getBoneQuaternion(int index);
+    void getAnimID();
+    void getAnimPercent();
+    void releasePartTextures(cBECharProfileDB* list);
 
     // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
     ~cFERider();

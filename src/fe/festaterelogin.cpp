@@ -33,7 +33,7 @@
 #include "fe/festateonlinemainmenu.h"
 
 //100%
-INCLUDE_ASM("fe/festaterelogin", cFEStateRelogin_cFEStateRelogin);
+INCLUDE_ASM("fe/festaterelogin", __15cFEStateReloginP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the relogin state: the cFEStateLogin constructor, cFEStateRelogin_vtbl and mHashName 52.
@@ -47,7 +47,7 @@ cFEStateRelogin::cFEStateRelogin(cUIEngine* pEngine) : cFEStateLogin(pEngine)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festaterelogin", cFEStateRelogin_onCreateScreen);
+INCLUDE_ASM("fe/festaterelogin", onCreateScreen__15cFEStateRelogin);
 #ifdef SKIP_ASM
 /**
  * Creates the relogin screen: adds the "248lobby_reconnect" screen to the engine (+0x10) with
@@ -65,7 +65,7 @@ void cFEStateRelogin::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festaterelogin", cFEStateRelogin_onWidgetCreate);
+INCLUDE_ASM("fe/festaterelogin", onWidgetCreate__15cFEStateReloginP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -86,7 +86,7 @@ void cFEStateRelogin::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festaterelogin", cFEStateRelogin_onNetEvent);
+INCLUDE_ASM("fe/festaterelogin", onNetEvent__15cFEStateReloginiPv);
 #ifdef SKIP_ASM
 /**
  * Handles lobby events on the reconnect screen: logs in again, re-selects the persona and returns to the online main
@@ -94,13 +94,13 @@ INCLUDE_ASM("fe/festaterelogin", cFEStateRelogin_onNetEvent);
  *
  * kNetEvent_LobbyConnect sends the login request (LobbyMan_authenticate on LobbyMan_mLobbyMan); kNetEvent_Authentication
  * selects the current persona again (LobbyMan_selectPersona with mPersona); 257 pushes a new cFEStateOnlineMainMenu (1744 bytes)
- * through cFEStateNet_pushState; 273 calls LobbyMan_reportRaceResult with fields of cBENetworkInterface_networkOpt (+0x4, whether +0x8 is
+ * through cFEStateNet::pushState; 273 calls LobbyMan_reportRaceResult with fields of cBENetworkInterface_networkOpt (+0x4, whether +0x8 is
  * 0, whether it is not, and the strings at +0x330 and +0x3DC). Other events go to cFEStateLogin's handler
- * cFEStateLogin_onNetEvent. Lobby event slot (+0xFC) of cFEStateRelogin_vtbl.
+ * cFEStateLogin::onNetEvent. Lobby event slot (+0xFC) of cFEStateRelogin_vtbl.
  *
  * @param msg  the lobby event id
  * @param data  the event's data, passed on to cFEStateLogin's handler
- * @return 0 for the handled events, else cFEStateLogin_onNetEvent's result
+ * @return 0 for the handled events, else cFEStateLogin::onNetEvent's result
  */
 int cFEStateRelogin::onNetEvent(int msg, void* data)
 {
@@ -129,11 +129,11 @@ int cFEStateRelogin::onNetEvent(int msg, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festaterelogin", cFEStateRelogin_onPopupEvent);
+INCLUDE_ASM("fe/festaterelogin", onPopupEvent__15cFEStateReloginP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
- * Handles a popup event: popup id 258 (+0x18) goes to cFEStateNet_onDisconnectedPopupEvent (close the popups and push a new login), every
- * other popup to the login state's handler (cFEStateLogin_onPopupEvent).
+ * Handles a popup event: popup id 258 (+0x18) goes to cFEStateNet::onDisconnectedPopupEvent (close the popups and push a new login), every
+ * other popup to the login state's handler (cFEStateLogin::onPopupEvent).
  *
  * @param popup  the popup state
  * @param event  the popup event
@@ -149,17 +149,17 @@ void cFEStateRelogin::onPopupEvent(cUIState* popup, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festaterelogin", cFEStateRelogin_onVerifyPopupEvent);
+INCLUDE_ASM("fe/festaterelogin", onVerifyPopupEvent__15cFEStateReloginPvi);
 #ifdef SKIP_ASM
 extern "C" void* lobbyman_getConnMan();
 
 /**
  * Handles the reconnect screen's popup: on its first option or back it gives up and opens the network configuration.
  *
- * Every event goes to cFEStateNet_onPopupEvent first. On 0xF (first option) or 20 (back) it then runs cUIStateStack_popToState on
+ * Every event goes to cFEStateNet::onPopupEvent first. On 0xF (first option) or 20 (back) it then runs cUIStateStack_popToState on
  * the state stack (mpEngine + 0x18), sets bit 0x80 in the current state's mAttrState (+0x1C,
  * cUIStateStack_getCurrentState), logs out of the online services (cConnMan_disconnect on lobbyman_getConnMan(), no error) and
- * pushes a new cFEStateNetConfig (2332 bytes) through cFEStateNet_pushState. Popup handler slot (+0x10C) of
+ * pushes a new cFEStateNetConfig (2332 bytes) through cFEStateNet::pushState. Popup handler slot (+0x10C) of
  * cFEStateRelogin_vtbl.
  *
  * @param item  the popup that sent the event

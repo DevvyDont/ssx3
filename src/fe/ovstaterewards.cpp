@@ -55,7 +55,7 @@ struct cUIText;
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstaterewards", cOVState_REWARDS_onCreateScreen);
+INCLUDE_ASM("fe/ovstaterewards", onCreateScreen__16cOVState_REWARDS);
 #ifdef SKIP_ASM
 extern char str_up[];
 extern char str_down[];
@@ -63,7 +63,7 @@ extern char str_down[];
 /**
  * Builds the rewards list overlay ("62reward_list" over "OV_darkblue") and sizes its menu to the rewards.
  *
- * Zeroes the reward count (mItemSize) and runs cOVState_REWARDS_checkRewardList(this, 0, -1), which probably counts
+ * Zeroes the reward count (mItemSize) and runs cOVState_REWARDS::checkRewardList(this, 0, -1), which probably counts
  * them into it. "Menu0000" loses its wrap flag (mAttr bit 0x80) and becomes scrollable when it has fewer rows than
  * rewards, else gets mDisableDirSound; the "up" / "down" arrows start hidden.
  */
@@ -99,14 +99,14 @@ void cOVState_REWARDS::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstaterewards", cOVState_REWARDS_onGainFocus);
+INCLUDE_ASM("fe/ovstaterewards", onGainFocus__16cOVState_REWARDSP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void cOVState_REWARDS_updateMenu(cOVState_REWARDS* self, int a1);
+extern "C" void updateMenu__16cOVState_REWARDSi(cOVState_REWARDS* self, int a1);
 
 /**
  * Runs the base UI-state focus handling, then refreshes the rewards menu.
  *
- * Calls cUIState_onGainFocus() and then cOVState_REWARDS_updateMenu(this, 0).
+ * Calls cUIState_onGainFocus() and then cOVState_REWARDS::updateMenu(this, 0).
  */
 void cOVState_REWARDS::onGainFocus(cUIState*)
 {
@@ -116,7 +116,7 @@ void cOVState_REWARDS::onGainFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstaterewards", cOVState_REWARDS_onWidgetEvent);
+INCLUDE_ASM("fe/ovstaterewards", onWidgetEvent__16cOVState_REWARDSP8cUIThingUi);
 #ifdef SKIP_ASM
 extern "C" void clearUserAwards__C18cBERewardInterface(void* iface);
 
@@ -142,14 +142,14 @@ void cOVState_REWARDS::onWidgetEvent(cUIThing* pWidget, unsigned int key)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstaterewards", cOVState_REWARDS_onWidgetMenu);
+INCLUDE_ASM("fe/ovstaterewards", onWidgetMenu__16cOVState_REWARDSP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
  * Handles the rewards menu's notifications: refills the rows on a scroll and picks the button feedback.
  *
- * kSCROLLUPDATE (scroll offset changed) refills the rows from @p index (cOVState_REWARDS_updateMenu). Triangle,
+ * kSCROLLUPDATE (scroll offset changed) refills the rows from @p index (cOVState_REWARDS::updateMenu). Triangle,
  * Square and Circle (kONPREVIOUS, kONOPTION, kONMISC) give 0; kSCROLLUP / kSCROLLDOWN give 0 with fewer than 10
  * rewards (+0x9C).
  *
@@ -180,7 +180,7 @@ int cOVState_REWARDS::onWidgetMenu(cUIMenu* id, unsigned int event, unsigned int
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstaterewards", cOVState_REWARDS_checkRewardList);
+INCLUDE_ASM("fe/ovstaterewards", checkRewardList__16cOVState_REWARDSPUsi);
 #ifdef SKIP_ASM
 #include "be/beintreward.h"
 #include "be/beuserawards.h"
@@ -340,7 +340,7 @@ void cOVState_REWARDS::checkRewardList(unsigned short* pText, int index)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstaterewards", cOVState_REWARDS_updateMenu);
+INCLUDE_ASM("fe/ovstaterewards", updateMenu__16cOVState_REWARDSi);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -352,7 +352,7 @@ extern char str_0_b[];
 /**
  * Fills the nine visible reward rows starting at reward @p base and shows the scroll arrows that apply.
  *
- * Rows "0".."8" get the text of reward base + i (cOVState_REWARDS_checkRewardList). With fewer than 10
+ * Rows "0".."8" get the text of reward base + i (cOVState_REWARDS::checkRewardList). With fewer than 10
  * rewards (mItemSize) every row is drawn in a fixed static colour (mStaticColour, slot 25) and made static (slot 8),
  * without a null check on the row. "up" is shown when @p base is not 0, "down" while rewards remain past base
  * + 9.
@@ -408,7 +408,7 @@ void cOVState_REWARDS::updateMenu(int base)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstaterewards", cOVState_REWARDS_onGainTransition);
+INCLUDE_ASM("fe/ovstaterewards", onGainTransition__16cOVState_REWARDSb);
 #ifdef SKIP_ASM
 extern char str_pct_S_Jam[];
 extern unsigned short str_pct_S_b[];

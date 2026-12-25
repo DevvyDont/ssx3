@@ -32,14 +32,14 @@ struct cUIScreen;
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_cFEStateCareerStats);
+INCLUDE_ASM("fe/festatecareerstats", __19cFEStateCareerStatsP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs a career-stats state.
  *
  * Runs the cUIState constructor cUIState_cUIState with @p engine, stores cFEStateCareerStats_vtbl, sets the state id
  * (+0xC) to 42 and the user (+0x44) to 0, and copies player 0's control mask from the custom interface
- * (cFECustom_getPlayerCtrlMask) into +0x15, without checking that the interface exists.
+ * (cFECustom::getPlayerCtrlMask) into +0x15, without checking that the interface exists.
  *
  * @param engine  the UI engine
  */
@@ -52,16 +52,16 @@ cFEStateCareerStats::cFEStateCareerStats(cUIEngine* engine) : cFEState(engine)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_onCreateScreen);
+INCLUDE_ASM("fe/festatecareerstats", onCreateScreen__19cFEStateCareerStats);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCareerStats_initTotalEventMedal(cFEStateCareerStats* self);
-extern "C" void cFEStateCareerStats_setupLayout(cFEStateCareerStats* self);
+extern "C" void initTotalEventMedal__19cFEStateCareerStats(cFEStateCareerStats* self);
+extern "C" void setupLayout__19cFEStateCareerStats(cFEStateCareerStats* self);
 
 /**
  * Opens the career-stats screen ("35car_stat") on its highlights page and counts the event medals.
  *
  * Keeps the screen at 0x40, clears the scroll positions, event totals and medal bit masks (0x4C to 0x74) and
- * the page (0x48), then runs cFEStateCareerStats_initTotalEventMedal() (probably On Tour initTotalEventMedal), cFEStateCareerStats_setupLayout() (shows
+ * the page (0x48), then runs cFEStateCareerStats::initTotalEventMedal() (probably On Tour initTotalEventMedal), cFEStateCareerStats::setupLayout() (shows
  * the page's group, probably setupLayout) and switches the front-end sound-bank mode to 8.
  */
 void cFEStateCareerStats::onCreateScreen()
@@ -91,14 +91,14 @@ void cFEStateCareerStats::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_onGainTransition);
+INCLUDE_ASM("fe/festatecareerstats", onGainTransition__19cFEStateCareerStatsb);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCareerStats_setupHighlightsList(cFEStateCareerStats* self);
+extern "C" void setupHighlightsList__19cFEStateCareerStats(cFEStateCareerStats* self);
 
 /**
  * Builds the highlights list when the career-stats state's gain transition starts.
  *
- * Calls cFEStateCareerStats_setupHighlightsList() only when @p on is nonzero, and returns 0 like the base
+ * Calls cFEStateCareerStats::setupHighlightsList() only when @p on is nonzero, and returns 0 like the base
  * cUIState_onGainTransition().
  *
  * @param on  the state's first-time flag as passed by the state stack; nonzero on the transition's first call
@@ -114,14 +114,14 @@ bool cFEStateCareerStats::onGainTransition(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_onGainFocus);
+INCLUDE_ASM("fe/festatecareerstats", onGainFocus__19cFEStateCareerStatsP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCareerStats_setupMenuFocus(cFEStateCareerStats* self, int focus);
+extern "C" void setupMenuFocus__19cFEStateCareerStatsi(cFEStateCareerStats* self, int focus);
 
 /**
  * Gives the career-stats state focus and re-applies the focus of its current menu.
  *
- * Runs the base cFEState::onGainFocus(), then cFEStateCareerStats_setupMenuFocus() with the menu index kept at
+ * Runs the base cFEState::onGainFocus(), then cFEStateCareerStats::setupMenuFocus() with the menu index kept at
  * 0x48.
  *
  * @param pPrevState  the state that had focus before, passed on to cFEState::onGainFocus()
@@ -134,7 +134,7 @@ void cFEStateCareerStats::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_onWidgetMenu);
+INCLUDE_ASM("fe/festatecareerstats", onWidgetMenu__19cFEStateCareerStatsP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the career-stats menu's events: 0x100 for next, option and misc (6, 8, 9), 0x101 for the rest.
@@ -160,7 +160,7 @@ int cFEStateCareerStats::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsign
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_onWidgetEvent);
+INCLUDE_ASM("fe/festatecareerstats", onWidgetEvent__19cFEStateCareerStatsP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Leaves the career-stats screen on back, pushing the state the engine's custom interface gives.
@@ -192,10 +192,10 @@ void cFEStateCareerStats::onWidgetEvent(cUIThing* item, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_onInputBegin);
+INCLUDE_ASM("fe/festatecareerstats", onInputBegin__19cFEStateCareerStatsP8cUIInput);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCareerStats_setupRacePlatinumMedalsList(cFEStateCareerStats* self);
-extern "C" void cFEStateCareerStats_setupFSPlatinumMedalsList(cFEStateCareerStats* self);
+extern "C" void setupRacePlatinumMedalsList__19cFEStateCareerStats(cFEStateCareerStats* self);
+extern "C" void setupFSPlatinumMedalsList__19cFEStateCareerStats(cFEStateCareerStats* self);
 
 static inline void playFrame_56C8(cFEStateCareerStats* s, char* name)
 {
@@ -316,7 +316,7 @@ bool cFEStateCareerStats::onInputBegin(cUIInput* w)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_setupLayout);
+INCLUDE_ASM("fe/festatecareerstats", setupLayout__19cFEStateCareerStats);
 #ifdef SKIP_ASM
 /**
  * Shows the career-stats page chosen by the page index (+0x48).
@@ -359,16 +359,16 @@ void cFEStateCareerStats::setupLayout()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_setupMenuFocus);
+INCLUDE_ASM("fe/festatecareerstats", setupMenuFocus__19cFEStateCareerStatsi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCareerStats_setupRidersBest(cFEStateCareerStats* self);
+extern "C" void setupRidersBest__19cFEStateCareerStats(cFEStateCareerStats* self);
 
 /**
  * Switches the career stats to a page: focuses that page's dummy menu and fills its list.
  *
  * Stores @p menu at 0x48 (On Tour mStatsState), unfocuses "highlightsMenu", "race_platinumdummyMenu",
  * "fs_platinumdummyMenu" and "ridersbestDummyMenu" (setFocus, vtable slot 7), then focuses the page's one
- * without a null check and runs setupHighlightsList(), cFEStateCareerStats_setupRacePlatinumMedalsList() or cFEStateCareerStats_setupFSPlatinumMedalsList() (probably the race
+ * without a null check and runs setupHighlightsList(), cFEStateCareerStats::setupRacePlatinumMedalsList() or cFEStateCareerStats::setupFSPlatinumMedalsList() (probably the race
  * and freestyle platinum-medal lists) or setupRidersBest().
  *
  * @param menu  the page: kCareerStats_Highlights, _Race_PlatMedals, _FS_PlatMedals or _RidersBest
@@ -410,7 +410,7 @@ void cFEStateCareerStats::setupMenuFocus(int menu)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_setupHighlightsList);
+INCLUDE_ASM("fe/festatecareerstats", setupHighlightsList__19cFEStateCareerStats);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" void MEM_fill(void* dst, int c, int n);
@@ -502,7 +502,7 @@ void cFEStateCareerStats::setupHighlightsList()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_setupRacePlatinumMedalsList);
+INCLUDE_ASM("fe/festatecareerstats", setupRacePlatinumMedalsList__19cFEStateCareerStats);
 #ifdef SKIP_ASM
 struct cUIText;
 extern char str_pct_s_Race[];
@@ -589,7 +589,7 @@ void cFEStateCareerStats::setupRacePlatinumMedalsList()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_setupFSPlatinumMedalsList);
+INCLUDE_ASM("fe/festatecareerstats", setupFSPlatinumMedalsList__19cFEStateCareerStats);
 #ifdef SKIP_ASM
 struct cUIText;
 extern char str_pct_s_Jam[];
@@ -681,7 +681,7 @@ void cFEStateCareerStats::setupFSPlatinumMedalsList()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_setTextSafe);
+INCLUDE_ASM("fe/festatecareerstats", setTextSafe__19cFEStateCareerStatsPcPCc);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -701,7 +701,7 @@ void cFEStateCareerStats::setTextSafe(char* name, const char* str)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_setupRidersBest);
+INCLUDE_ASM("fe/festatecareerstats", setupRidersBest__19cFEStateCareerStats);
 #ifdef SKIP_ASM
 struct cUIText;
 extern char str_pct_d_sec[];
@@ -722,7 +722,7 @@ struct sBestEntry_6890 {
  * ubers and uber grinds show as "%d", handplants and airtime as "%d sec.", the longest rail as "%0.1f m."
  * (value / 100), each with "[location]" from the race interface; a record of 0 or less shows "-" and "- - -".
  * "favoriteEvent" shows the best combo (record 4) under the label kT_ovrcmnBestCombo, whose text widget is
- * not null-checked. Texts are set through cFEStateCareerStats_setTextSafe() (On Tour setTextSafe).
+ * not null-checked. Texts are set through cFEStateCareerStats::setTextSafe() (On Tour setTextSafe).
  *
  */
 void cFEStateCareerStats::setupRidersBest()
@@ -839,7 +839,7 @@ void cFEStateCareerStats::setupRidersBest()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_getOwnedMedalByith);
+INCLUDE_ASM("fe/festatecareerstats", getOwnedMedalByith__19cFEStateCareerStatsUiii);
 #ifdef SKIP_ASM
 /**
  * Returns the bit number of the @p n-th set bit (counting from 0) among the low @p count bits of @p mask.
@@ -864,7 +864,7 @@ int cFEStateCareerStats::getOwnedMedalByith(unsigned int mask, int n, int count)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_initTotalEventMedal);
+INCLUDE_ASM("fe/festatecareerstats", initTotalEventMedal__19cFEStateCareerStats);
 #ifdef SKIP_ASM
 int cBENewPlayerInterface_getRiderCharID(void* self, int idx) __asm__("getRiderCharID__C21cBENewPlayerInterfacei");
 int cBERewardInterface_getTrackMedal(void* self, int a, int charID, int mode, int track)

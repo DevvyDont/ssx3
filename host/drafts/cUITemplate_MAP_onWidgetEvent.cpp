@@ -6,13 +6,13 @@ extern "C" void cUIState_showObjSafe(void* self, char* name);
 #include "pc_hook.h"
 // Declarations the unit gave this draft when it was scored (retyped or renamed since), bound by asm labels.
 extern "C" void cUITemplate_MAP_setShowInfo_raw(void* self, int show) __asm__("cUITemplate_MAP_setShowInfo");
-extern "C" void cUITemplate_MAP_setupLayout_raw(void* self) __asm__("cUITemplate_MAP_setupLayout");
-extern "C" void cUITemplate_MAP_setupMapPic_raw(void* self) __asm__("cUITemplate_MAP_setupMapPic");
-extern "C" void cUITemplate_MAP_setupMenuFocus_raw(void* self, int focus) __asm__("cUITemplate_MAP_setupMenuFocus");
-extern "C" void cUITemplate_MAP_setupPeakInfo_raw(void* self) __asm__("cUITemplate_MAP_setupPeakInfo");
-extern "C" void cUITemplate_MAP_setupPopup_raw(char* self) __asm__("cUITemplate_MAP_setupPopup");
+extern "C" void cUITemplate_MAP_setupLayout_raw(void* self) __asm__("setupLayout__15cUITemplate_MAP");
+extern "C" void cUITemplate_MAP_setupMapPic_raw(void* self) __asm__("setupMapPic__15cUITemplate_MAP");
+extern "C" void cUITemplate_MAP_setupMenuFocus_raw(void* self, int focus) __asm__("setupMenuFocus__15cUITemplate_MAPi");
+extern "C" void cUITemplate_MAP_setupPeakInfo_raw(void* self) __asm__("setupPeakInfo__15cUITemplate_MAP");
+extern "C" void cUITemplate_MAP_setupPopup_raw(char* self) __asm__("setupPopup__15cUITemplate_MAP");
 extern char cBENewRaceInterface_newRace_raw[] __asm__("cBENewRaceInterface_newRace");
-extern "C" void func_00201868(void* self) __asm__("cUITemplate_MAP_setupScreenExit");
+extern "C" void func_00201868(void* self) __asm__("setupScreenExit__15cUITemplate_MAP");
 extern "C" void* func_0028B180(void) __asm__("cAudioInterface_bxAudio");
 extern "C" void func_0028F678(void* mgr, int a) __asm__("cSSXAudio_LeaveMapScreen");
 

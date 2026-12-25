@@ -9,13 +9,13 @@
 // (D_004A25A0), mPeak (D_004A25A4) and On Tour's mMapFEStart (by position cUITemplate_MAP_mMapFEStart, which the FE state factories
 // set next to mMapStyle).
 // EA's source file is not known (no assert of its own); retail code: fe/uitemplatemap (0x00200700 ... 0x00208438) and
-// cUITemplate_MAP_init in fe/uitemplatemap (0x002006B8, statics only).
+// cUITemplate_MAP::init in fe/uitemplatemap (0x002006B8, statics only).
 //
 // Size 0x2F4:
 //   [R] cOVState_TRANSPORT is 0x390 (operator new(912, "cOVStateOverlay") in cOVStateManager_triggerOverlay) with the
 //       template at 0x9C and nothing after it (On Tour: cOVState 0x90 + cUITemplate_MAP), so 0x390 - 0x9C = 0x2F4;
 //       cFEStateEventSelect, the template at 0x48 and nothing after it, is cMemMan_alloc(0x33C, "cFEStateEventSelect")
-//       (cFECustom_getNextState / getPrevState, cFEStateChallengePopup_onWidgetEvent): 0x33C - 0x48 = 0x2F4.
+//       (cFECustom_getNextState / getPrevState, cFEStateChallengePopup::onWidgetEvent): 0x33C - 0x48 = 0x2F4.
 //   [O] On Tour's DWARF says 0x124: its 3 + 4 + 72 + 72 + 4 bools are 1 byte (retail: words) and its tMapLocation is
 //       0x64 (retail 0x6C, two word bools). With those, On Tour's members fill retail's 0x2F4 exactly, in On Tour's
 //       order, and every retail access lands on one (the highest is the word mScreenExiting at 0x2F0).
@@ -116,34 +116,34 @@ struct cUITemplate_MAP {
 
     // Methods bound to their retail symbols by asm labels.
     void onCreateScreen(void* screen, cUIState* owner) __asm__("cUITemplate_MAP_onCreateScreen");
-    void onGainFocus() __asm__("cUITemplate_MAP_onGainFocus");
-    void onDestroyScreen() __asm__("cUITemplate_MAP_onDestroyScreen");
+    void onGainFocus();
+    void onDestroyScreen();
     int isMapEventLocked(int kind, int x) __asm__("cUITemplate_MAP_isMapEventLocked");
-    void setupMenus() __asm__("cUITemplate_MAP_setupMenus");
-    void setupEventUnlock() __asm__("cUITemplate_MAP_setupEventUnlock__FP15cUITemplate_MAP");
-    void setupPeakUnlock() __asm__("cUITemplate_MAP_setupPeakUnlock");
-    void setupScreenExit() __asm__("cUITemplate_MAP_setupScreenExit");
-    int onWidgetMenu(cUIMenu* pMenu, unsigned int event) __asm__("cUITemplate_MAP_onWidgetMenu");
-    void onUpdate() __asm__("cUITemplate_MAP_onUpdate");
-    void setupLayout() __asm__("cUITemplate_MAP_setupLayout");
-    void setupMenuFocus(int focus) __asm__("cUITemplate_MAP_setupMenuFocus");
-    void setupMapPic() __asm__("cUITemplate_MAP_setupMapPic");
-    void setupPopup() __asm__("cUITemplate_MAP_setupPopup");
-    void setupPeakInfo() __asm__("cUITemplate_MAP_setupPeakInfo");
-    unsigned short* getMedalStr(int peak) __asm__("cUITemplate_MAP_getMedalStr");
-    void setupPeakGoals() __asm__("cUITemplate_MAP_setupPeakGoals");
-    void showEventPath(char* name) __asm__("cUITemplate_MAP_showEventPath");
+    void setupMenus();
+    void setupEventUnlock();
+    void setupPeakUnlock();
+    void setupScreenExit();
+    int onWidgetMenu(cUIMenu* pMenu, unsigned int event);
+    void onUpdate();
+    void setupLayout();
+    void setupMenuFocus(int focus);
+    void setupMapPic();
+    void setupPopup();
+    void setupPeakInfo();
+    unsigned short* getMedalStr(int peak);
+    void setupPeakGoals();
+    void showEventPath(char* name);
     void setWidgetHiliteColor(cUIText* obj, int on) __asm__("cUITemplate_MAP_setWidgetHiliteColor");
     void setWidgetUnHiliteColor(cUIText* obj, int on) __asm__("cUITemplate_MAP_setWidgetUnHiliteColor");
-    void setupLocationInfo() __asm__("cUITemplate_MAP_setupLocationInfo");
+    void setupLocationInfo();
     void setShowInfo(int show) __asm__("cUITemplate_MAP_setShowInfo");
-    void onWidgetCreate(cUIThing* menu) __asm__("cUITemplate_MAP_onWidgetCreate");
-    bool onGainTransition(bool on) __asm__("cUITemplate_MAP_onGainTransition");
+    void onWidgetCreate(cUIThing* menu);
+    bool onGainTransition(bool on);
     bool isMapEventCompleted(tMapLocation ev, int peak) __asm__("cUITemplate_MAP_isMapEventCompleted");
     // the states' onInputBegin overrides return it (with their input still in the argument register)
-    bool onInputBegin(cUIInput* input) __asm__("cUITemplate_MAP_onInputBegin__FPv");
-    void onInputAlways(cUIInput* menu) __asm__("cUITemplate_MAP_onInputAlways");
-    void init() __asm__("cUITemplate_MAP_init");
+    bool onInputBegin(cUIInput* input);
+    void onInputAlways(cUIInput* menu);
+    void init();
 
     static int mMapFEStart __asm__("cUITemplate_MAP_mMapFEStart");
     static int mMapState __asm__("cUITemplate_MAP_mMapState");

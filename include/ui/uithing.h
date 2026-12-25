@@ -51,7 +51,7 @@ struct tAttrThing {
     unsigned int mVisible : 1;       // bit 6 [O]; [P] isVisible / setVisible (slot 9)
     unsigned int mWrap : 1;          // bit 7 [O]; [P] isWrap
     unsigned int mLayer : 5;         // bits 8-12 [O]; [P] getDrawLayer / setDrawLayer
-    unsigned int mPivot : 6;         // bits 13-18 [O]; [P] getPivot / setPivot; [U] cScreenPopup_changePivot and
+    unsigned int mPivot : 6;         // bits 13-18 [O]; [P] getPivot / setPivot; [U] cScreenPopup::changePivot and
                                      //       cUIVector_setChannelDataKCP channel 12 write bits 13-18
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
@@ -75,7 +75,7 @@ struct t3Vector;
 // The bits of tAttrThing::mPivot, the anchor a thing's position refers to (names ours). [U] cUIThing_applyPivot:
 // with kPivotTop set it leaves y alone, with kPivotBottom it subtracts the height, otherwise (kPivotMiddle) half of it;
 // with kPivotLeft it leaves x alone, with kPivotRight it subtracts the width, otherwise (kPivotCenter) half of it.
-// [R] tAttrThing::tAttrThing sets kPivotTopLeft (9); [U] cScreenPopup_changePivot moves x by half a width between the
+// [R] tAttrThing::tAttrThing sets kPivotTopLeft (9); [U] cScreenPopup::changePivot moves x by half a width between the
 // left and centre anchors.
 enum tUIPivot {
     kPivotTop = 1,
@@ -132,7 +132,7 @@ struct cUIThing : public cListNode {
     // EA's inline accessor ([P] the preview's setMiscData, sw 0x18; retail's out-of-line copy cUIThing_setMiscData).
     void setMiscData(int data) { mMiscData = data; }
     // EA's inline draw-layer accessors, bits 8-12 of mAttr ([P] the preview's getDrawLayer / setDrawLayer; retail's
-    // out-of-line copies cUIThing_getDrawLayer / cUIThing_setDrawLayer; inlined in cScreenPopup_adjustLayer).
+    // out-of-line copies cUIThing_getDrawLayer / cUIThing_setDrawLayer; inlined in cScreenPopup::adjustLayer).
     int getDrawLayer() { return mAttr.mLayer; }
     void setDrawLayer(int layer) { mAttr.mLayer = layer; }
 

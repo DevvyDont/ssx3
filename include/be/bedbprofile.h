@@ -70,7 +70,7 @@ struct tBEBoltDef {
                                     //      to it; func_0014C590 sets it; func_0014B2F8 / func_0014B378 take the
                                     //      definitions where it is 0
     signed char storeNum;           // 0x02 [U] the store that sells it: cFEStateCharEquip's store lists an item only
-                                    //      when this equals its mStoreNum (cFEStateCharEquip_isStoreCategoryEmpty, cFEStateCharEquip_buildItemList)
+                                    //      when this equals its mStoreNum (cFEStateCharEquip::isStoreCategoryEmpty, cFEStateCharEquip_buildItemList)
     signed char modelGroup;         // 0x03 (ours) [U] cBEBoltInterface::buildBoltModelFileName builds no file name
                                     //      for kNoBoltGroup and fills '$' wildcards from the same group's bolts
     short id;                       // 0x04 [U] the item id: the index into cBECharProfileDB::mpBoltsMap (cRider::collectWornParts,
@@ -98,7 +98,7 @@ struct tBEBoltDef {
     char* modelFileName;            // 0x2C (ours) [U] cBEBoltInterface::buildBoltModelFileName fills its '$'
                                     //      wildcards; cBEBoltInterface::getVisibleModelFiles skips bolts without one;
                                     //      the bolts file loader relocates it
-    char* pictureName;              // 0x30 [U] the item's picture: cFEStateCharEquip_getIconID looks its icon up by it
+    char* pictureName;              // 0x30 [U] the item's picture: cFEStateCharEquip::getIconID looks its icon up by it
                                     //      and startLargePreviewLoad builds the preview file name from it
     enum { kFlag_HiddenInNIS = 0x40 };
     int flags;                      // 0x34 [U] kFlag_HiddenInNIS (cRider::OnStartObjectUse / OnEndObjectUse);
@@ -233,7 +233,7 @@ CHECK_SIZE(tBEStatDefault, 0xF);
 
 // [O] struct tRiderBest (0x54): a character's best results, the record cBEScoreInterface::getPlayerBestStats(int
 // iProfileIndex, eBECharacters iChar) returns by const reference. [R] cBECharProfileDB::mRiderBest (0xDE4, 0x54 bytes,
-// cleared by init) is what retail's getter cBEScoreInterface::getPlayerBestStats returns; [U] cFEStateCareerStats_setupRidersBest copies
+// cleared by init) is what retail's getter cBEScoreInterface::getPlayerBestStats returns; [U] cFEStateCareerStats::setupRidersBest copies
 // the whole record and reads eventStat[k] as {best value, location id} pairs (knockouts 0, handplants 5, ...).
 // On Tour's element type is an 8-byte tStat variant whose member names are not in the dump (its 0x10-byte tStat
 // {m_num, m_total, m_max, m_numUpdates} is a different variant), so the pair is kept as two words.

@@ -12,13 +12,13 @@
 #include "bx/bxutil.h"
 
 #ifdef SKIP_ASM
-extern "C" void cFEState_onGainFocus(cFEState* self, cUIState* a1);
+extern "C" void onGainFocus__8cFEStateP8cUIState(cFEState* self, cUIState* a1);
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestore", cFEState_onGainFocus);
+INCLUDE_ASM("fe/festatestore", onGainFocus__8cFEStateP8cUIState);
 #ifdef SKIP_ASM
-extern "C" signed char cFEFlowState_getValue(void* self, char a1);
+extern "C" signed char getValue__12cFEFlowStatec(void* self, char a1);
 // NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
 struct sFlowState_865A8 {
     signed char count;
@@ -29,7 +29,7 @@ extern sFlowState_865A8 gFlowState;
 /**
  * Gives an FE state focus and restores the selection of its first screen's "Menu" from the FE flow state.
  *
- * The index saved for the state's id (mHashName, 0xC) is read from the flow state (gFlowState, cFEFlowState_getValue)
+ * The index saved for the state's id (mHashName, 0xC) is read from the flow state (gFlowState, cFEFlowState::getValue)
  * and set with cUIMenu_setSelectedByIndex(); then cUIState_onGainFocus() runs.
  *
  * @param pPrevState  the state that had focus before, passed on to cUIState_onGainFocus()
@@ -40,7 +40,7 @@ void cFEState::onGainFocus(cUIState* pPrevState)
     if (screen != 0) {
         cUIMenu* menu = (cUIMenu*)screen->getObjectByHashName(GetHashValue32("Menu"));
         if (menu != 0) {
-            menu->setSelectedByIndex(cFEFlowState_getValue(&gFlowState, *(signed char*)&mHashName));
+            menu->setSelectedByIndex(getValue__12cFEFlowStatec(&gFlowState, *(signed char*)&mHashName));
         }
     }
     cUIState::onGainFocus(pPrevState);
@@ -48,15 +48,15 @@ void cFEState::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatestore", cFEState_onLoseFocus);
+INCLUDE_ASM("fe/festatestore", onLoseFocus__8cFEStateP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void cFEFlowState_setValue(void* self, char a1, char a2);
+extern "C" void setValue__12cFEFlowStatecc(void* self, char a1, char a2);
 // NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
 
 /**
  * Front-end state losing focus: remembers which menu entry was selected, so it can be restored later.
  *
- * Finds the "Menu" object on the state's first screen and calls cFEFlowState_setValue (On Tour cFEFlowState::setValue)
+ * Finds the "Menu" object on the state's first screen and calls cFEFlowState::setValue (On Tour cFEFlowState::setValue)
  * on the flow state gFlowState with this state's id (+0xC) and the menu's selected index (+0x95).
  */
 void cFEState::onLoseFocus(cUIState*)
@@ -65,7 +65,7 @@ void cFEState::onLoseFocus(cUIState*)
     if (screen != 0) {
         cUIMenu* obj = (cUIMenu*)screen->getObjectByHashName(GetHashValue32("Menu"));
         if (((void*)obj) != 0) {
-            cFEFlowState_setValue(&gFlowState, *(signed char*)&mHashName, (signed char)obj->mScrollItemCurrent);
+            setValue__12cFEFlowStatecc(&gFlowState, *(signed char*)&mHashName, (signed char)obj->mScrollItemCurrent);
         }
     }
 }

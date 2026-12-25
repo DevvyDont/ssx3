@@ -53,7 +53,7 @@
 #include "ui/uiscreen.h"
 
 //100%
-INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode);
+INCLUDE_ASM("fe/festateselectmp", __29cFEStateSelectMultiplayerModeP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs a select-multiplayer-mode state.
@@ -70,7 +70,7 @@ cFEStateSelectMultiplayerMode::cFEStateSelectMultiplayerMode(cUIEngine* owner) :
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_onCreateScreen);
+INCLUDE_ASM("fe/festateselectmp", onCreateScreen__29cFEStateSelectMultiplayerMode);
 #ifdef SKIP_ASM
 /**
  * Builds the select-multiplayer-mode screen: adds "86sel_multi" to the state and plays its frame 0.
@@ -89,7 +89,7 @@ void cFEStateSelectMultiplayerMode::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_onWidgetCreate);
+INCLUDE_ASM("fe/festateselectmp", onWidgetCreate__29cFEStateSelectMultiplayerModeP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Tags the multiplayer-mode choices as they are created: the widget named "1" gets misc data 0, "2" gets 1.
@@ -113,7 +113,7 @@ void cFEStateSelectMultiplayerMode::onWidgetCreate(cUIThing* item)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_onWidgetEvent);
+INCLUDE_ASM("fe/festateselectmp", onWidgetEvent__29cFEStateSelectMultiplayerModeP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Handles the select-multiplayer-mode screen's widget events by moving to the next or previous state.

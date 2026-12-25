@@ -24,17 +24,15 @@ struct cFEStateLodgeRiderDetail : public cFEState {
     // --- cFEStateLodgeRiderDetail
     int mbCheatCharEnable;          // 0x048 [O] bool
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateLodgeRiderDetail(cUIEngine* engine) __asm__("cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail");
-    cFEStateLodgeRiderDetail() __asm__("cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail1");
+    cFEStateLodgeRiderDetail(cUIEngine* engine);
+    cFEStateLodgeRiderDetail();
     virtual ~cFEStateLodgeRiderDetail();   // g++'s own symbol _$_24cFEStateLodgeRiderDetail (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateLodgeRiderDetail_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* w) __asm__("cFEStateLodgeRiderDetail_onWidgetCreate");
-    virtual void onPreRender2D() __asm__("cFEStateLodgeRiderDetail_onPreRender2D");
-    virtual void onPopupEvent(cUIState* popup, unsigned int event) __asm__("cFEStateLodgeRiderDetail_onPopupEvent");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)
-        __asm__("cFEStateLodgeRiderDetail_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* w, unsigned int event) __asm__("cFEStateLodgeRiderDetail_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* w);
+    virtual void onPreRender2D();
+    virtual void onPopupEvent(cUIState* popup, unsigned int event);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int);
+    virtual void onWidgetEvent(cUIThing* w, unsigned int event);
 };
 
 CHECK_OFFSET(cFEStateLodgeRiderDetail, mbCheatCharEnable, 0x048);

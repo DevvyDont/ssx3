@@ -72,7 +72,7 @@ HOST_CODE_WORDS = {("__CTOR_LIST__", 0x001001D8): "crt0_registerEhFrames"}
 # fields: cOVStateHUD1P_rankHUDDefs entry 6 (the place suffix) holds sx 40, sy 22 = 0x00160028
 # (cCameraJitterer::updatePositionalJitter), so the host drew "6" without "TH" and the "/6" 87 pixels low; element 10
 # of the one- and two-rider layouts holds pivotX 0, pivotY 1, layer 26 = 0x001A0100 (cFERider_isDoneLoadingModels).
-# D_00456650 is a table of bit masks; its 0x00180000 is cFEInput_isOptionReleased__FPv (its 0x00100000 is NUMBERS').
+# D_00456650 is a table of bit masks; its 0x00180000 is cFEInput::isOptionReleased (its 0x00100000 is NUMBERS').
 NUMBER_WORDS = {("cOVStateHUD1P_rankHUDDefs", 0x0047800C), ("D_00477120", 0x00477188), ("D_00477B88", 0x00477CC8),
                 ("D_00456650", 0x00456674)}
 # .word lines splat wrote as label + offset that are text or code (label, retail address): their 32 bits lie inside a

@@ -8,11 +8,12 @@
 // cMemMan_alloc(0x9C, "cOVStateOverlay") for overlay id 8; On Tour size 0x90. Its vtable cOVState_HEAT_PREEVENT_vtbl
 // reuses cOVTemplate_Simple_onWidgetEvent / onWidgetMenu (slots 18/19), so it derives from cOVTemplate_Simple (vtable
 // 0x474D30), which adds no members either (On Tour 0x90; its constructor func_0021C730 stores nothing past 0x98).
-// Constructor cOVState_HEAT_PREEVENT_cOVState_HEAT_PREEVENT, destructor cOVState_HEAT_PREEVENT__cOVState_HEAT_PREEVENT.
+// Constructor cOVState_HEAT_PREEVENT::cOVState_HEAT_PREEVENT, destructor
+// cOVState_HEAT_PREEVENT__cOVState_HEAT_PREEVENT.
 // On Tour's other heat overlay, cOVState_HEAT_STANDINGS, has no retail counterpart identified (the overlays next to
-// this one in the unit, ids 9 / 21 / 20: cOVState_FREESTYLE_PREEVENT_onCreateScreen "41freestyle_pre",
-// cOVState_MULTI_PREEVENT_onCreateScreen "50multifs_pre", cOVState_CHALLENGE_PREEVENT_onCreateScreen "68rival_pre", are
-// other pre-event screens without names). Derives from cOVState (fe/ovstate.h, 0x9C).
+// this one in the unit, ids 9 / 21 / 20: cOVState_FREESTYLE_PREEVENT::onCreateScreen "41freestyle_pre",
+// cOVState_MULTI_PREEVENT::onCreateScreen "50multifs_pre", cOVState_CHALLENGE_PREEVENT::onCreateScreen "68rival_pre",
+// are other pre-event screens without names). Derives from cOVState (fe/ovstate.h, 0x9C).
 //
 // Its own members are at their retail offsets. Evidence tags:
 //   [R] retail's constructors (the cOVState part is inlined: mOVID, mDoneTransition, mAllowPauseMenu, mRemovePDA,
@@ -43,17 +44,16 @@ struct cOVState_HEAT_PREEVENT : public cOVState {
     // --- cOVTemplate_Simple (vtable 0x474D30; On Tour 0x90): no members
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_HEAT_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId)
-        __asm__("cOVState_HEAT_PREEVENT_cOVState_HEAT_PREEVENT");
+    cOVState_HEAT_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId);
     virtual ~cOVState_HEAT_PREEVENT();   // g++'s own symbol _$_22cOVState_HEAT_PREEVENT (the retail label renamed)
-    virtual void onUpdate() __asm__("cOVState_HEAT_PREEVENT_onUpdate");
-    virtual void onGainFocus(cUIState*) __asm__("cOVState_HEAT_PREEVENT_onGainFocus");
-    virtual void onCreateScreen() __asm__("cOVState_HEAT_PREEVENT_onCreateScreen");
+    virtual void onUpdate();
+    virtual void onGainFocus(cUIState*);
+    virtual void onCreateScreen();
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVTemplate_Simple_onWidgetEvent");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
         __asm__("cOVTemplate_Simple_onWidgetMenu");
-    virtual void onLoseFocus(cUIState* pNextState) __asm__("cOVState_HEAT_PREEVENT_onLoseFocus");
+    virtual void onLoseFocus(cUIState* pNextState);
 };
 
 CHECK_SIZE(cOVState_HEAT_PREEVENT, 0x9C);

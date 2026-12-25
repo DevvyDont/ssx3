@@ -4,15 +4,15 @@
 
 // cScreenPopup: the front end's generic message/confirmation popup (title, message, up to 5 options, an optional
 // text-entry box that opens a cKeyboardPopup). A cUIState; its methods are in fe/fepopup.cpp. Retail vtable
-// cScreenPopup_vtbl (stored by cScreenPopup_cScreenPopup and the default ctor cScreenPopup_cScreenPopup1). Created with
-// cMemMan_alloc(0x360, "Confirmation Popup") + cScreenPopup_cScreenPopup (cScreenPopup_createConfirmationPopup,
+// cScreenPopup_vtbl (stored by cScreenPopup::cScreenPopup and the default ctor cScreenPopup::cScreenPopup). Created
+// with cMemMan_alloc(0x360, "Confirmation Popup") + cScreenPopup::cScreenPopup (cScreenPopup::createConfirmationPopup,
 // feasyncfile.cpp); cFEPopupConfirm (fememcardcallbacks.cpp) derives from it.
 //
 // Derives from cUIState (ui/uistate.h); its own members at their retail offsets. Evidence tags:
 //   [R] retail's constructors: cUIState(cUIEngine*, cUIState*) = cUIState_cUIState1 (ui/uistate.cpp),
-//       cScreenPopup_cScreenPopup, the destructor cScreenPopup__cScreenPopup, and the allocation size above;
+//       cScreenPopup::cScreenPopup, the destructor cScreenPopup__cScreenPopup, and the allocation size above;
 //   [P] the July 2003 preview's inline accessors, carried to retail by tools/layout_xlate.py ("seen" pairs);
-//   [U] how matched retail code uses the field; widget fields name the UI object cScreenPopup_FillObjectPointers
+//   [U] how matched retail code uses the field; widget fields name the UI object cScreenPopup::FillObjectPointers
 //       binds to them (strings read from the retail ELF);
 //   [O] SSX On Tour's DWARF (class cListNode / cUIState / cScreenPopup): same member order; On Tour's bools are
 //       1 byte (retail's are words) and its tARGBs are 16-aligned, so its offsets drift by 0..0x14. Used only where
@@ -52,10 +52,10 @@ struct cScreenPopup : public cUIState {
     //   [R] cScreenPopup vtable cScreenPopup_vtbl
     // cScreenPopup's notes on cUIState's fields:
     //   mpEngine: [U] cUIEngine_addScreenByHashName
-    //   miMiscData: [P] cUIState::getMiscData lw/sw (ui/uistate.h); [U] cScreenPopup_initScreenPopup copies the popup
+    //   miMiscData: [P] cUIState::getMiscData lw/sw (ui/uistate.h); [U] cScreenPopup::initScreenPopup copies the popup
     //       info's miMiscData
     //   mpParentState: [U] receives onPopupEvent (slot 17)
-    //   mpScreen: [R] ctor zeroes it; [U] cScreenPopup_onCreateScreen stores the "popup" screen
+    //   mpScreen: [R] ctor zeroes it; [U] cScreenPopup::onCreateScreen stores the "popup" screen
     // --- cScreenPopup
     cUIVector* mpBackGroundWhite;   // 0x048 [O]; [R] ctor zeroes; [U] widget "whitefg"
     cUIVector* mpBackGroundRed;     // 0x04C [O]; [U] widget "redbg"
@@ -68,10 +68,10 @@ struct cScreenPopup : public cUIState {
     cUIVector* mpBackGroundBlack;   // 0x068 [O]; [U] widget "black bg"
     cUIMenu* mpMenu;                // 0x06C [O]; [U] widget "Menu0000"; cUIMenu_setSelectedByIndex in setPrivateDefaultOption
     cUIGroup* mpButtonGroup;        // 0x070 [O]; [U] widget "buttons"
-    cUIText* mpMessageText;         // 0x074 [O]; [U] widget "popupText"; cScreenPopup_setPopupMessage
-    cUIText* mpPostText;            // 0x078 [O]; [U] widget "popupPost"; cScreenPopup_handlePostPending
-    cUIText* mpTitleText;           // 0x07C [O]; [U] widget "popupTitle"; cScreenPopup_createTitleBar
-    cUIText* mpEnterBox;            // 0x080 [O]; [U] widget "EnterTextBox"; cScreenPopup_handleEntryBox
+    cUIText* mpMessageText;         // 0x074 [O]; [U] widget "popupText"; cScreenPopup::setPopupMessage
+    cUIText* mpPostText;            // 0x078 [O]; [U] widget "popupPost"; cScreenPopup::handlePostPending
+    cUIText* mpTitleText;           // 0x07C [O]; [U] widget "popupTitle"; cScreenPopup::createTitleBar
+    cUIText* mpEnterBox;            // 0x080 [O]; [U] widget "EnterTextBox"; cScreenPopup::handleEntryBox
     cUIText* mpStaticBox;           // 0x084 [O]; [U] widget "StaticTextBoxLabel"
     cUIPair* mpTextBoxPair;         // 0x088 [O]; [U] widget "TextBoxPair"; selecting it opens the keyboard
     cUIVector* mpEnterBoxBackground; // 0x08C [O]; [U] widget "EnterBackground"
@@ -79,9 +79,9 @@ struct cScreenPopup : public cUIState {
     int miGainTransistionCount;     // 0x0A4 [O]; [U] onGainTransition counts it from 1 up to miStartFrame
     int miStartFrame;               // 0x0A8 [O]; [U] onGainTransition: frame of a label, else 25
     t3Vector mvAnimateIncrement;    // 0x0AC [O]; [U] onGainTransition: per-frame scale step (x at 0xAC, y at 0xB0)
-    int mbNoEntryOnNext;            // 0x0B8 [O] (On Tour: bool); [U] cScreenPopup_onWidgetEvent sets/clears it,
-                                    //       cScreenPopup_onWidgetMenu (case 6) tests it
-    cPopupInfo info;                // 0x0BC [O] cPopupInfo info; [R] constructed by cPopupInfo_cPopupInfo(self + 0xBC), destroyed by
+    int mbNoEntryOnNext;            // 0x0B8 [O] (On Tour: bool); [U] cScreenPopup::onWidgetEvent sets/clears it,
+                                    //       cScreenPopup::onWidgetMenu (case 6) tests it
+    cPopupInfo info;                // 0x0BC [O] cPopupInfo info; [R] constructed by cPopupInfo::cPopupInfo(self + 0xBC), destroyed by
                                     //       _$_10cPopupInfo; getPopupInfo (cScreenPopup_getPopupInfo) returns self + 0xBC; retail cPopupInfo
                                     //       is 0xCC bytes (data to 0xC4, vptr cPopupInfo_vtbl at 0xC8)
     t3Vector mvPosBackWhite;        // 0x188 [O]; [U] FillObjectPointers: "whitefg" position
@@ -102,12 +102,12 @@ struct cScreenPopup : public cUIState {
     t3Vector mvPosBackSmall;        // 0x23C [O]; [U] "Small shape" position
     t3Vector mvPosBackSmallOutline; // 0x248 [O]; [U] "Small outline" position
     t3Vector mvPosBackShadow;       // 0x254 [O]; [U] "Shadow" position
-    t3Vector mvCurSize;             // 0x260 [O]; [U] grown by every text line (cScreenPopup_increaseBoxSize calls)
+    t3Vector mvCurSize;             // 0x260 [O]; [U] grown by every text line (cScreenPopup::increaseBoxSize calls)
     t3Vector mvOffset;              // 0x26C [O]; [U] copied from the popup info's mvOffset (info + 0x9C)
     t3Vector mvCurrentScale;        // 0x278 [O]; [R] ctor sets (1, 1, 1); [U] passed to scaleBackground
     t3Vector mvMenuSize;            // 0x284 [O]; [U] setPopupMessage copies mvCurSize into it
-    t3Vector mvButtonOffset;        // 0x290 [O]; [U] cScreenPopup_adjustMenuPosition writes it,
-                                    //       cScreenPopup_adjustButtonPosition adds it to mvPosButtons
+    t3Vector mvButtonOffset;        // 0x290 [O]; [U] cScreenPopup::adjustMenuPosition writes it,
+                                    //       cScreenPopup::adjustButtonPosition adds it to mvPosButtons
     t3Vector mvLargestOption;       // 0x29C [O]; [U] FillOptions keeps the widest option width in x
     cKeyboardPopup* mpKeyboard;     // 0x2A8 [O]; [R] ctor zeroes; [U] onWidgetEvent allocates the cKeyboardPopup into it
     cScreenPopup* mpConfirmPopup;   // 0x2AC [O]; [U] createConfirmationPopup stores the "Confirmation Popup" there
@@ -119,12 +119,12 @@ struct cScreenPopup : public cUIState {
     int mbPassUpdate;               // 0x2C0 [P] getPassUpdate/setPassUpdate (preview 0x178, seen); [U] onUpdate calls
                                     //       the parent's onUpdate when set
     int miDefaultOption;            // 0x2C4 [O]; [R] ctor -1; [U] from the popup info (info + 0xAC)
-    int mbCenterOptions;            // 0x2C8 [O]; [U] from info + 0xB8; cScreenPopup_adjustMenuPosition centres the options when set
+    int mbCenterOptions;            // 0x2C8 [O]; [U] from info + 0xB8; cScreenPopup::adjustMenuPosition centres the options when set
     int mbCenterText;               // 0x2CC [O]; [U] from info + 0xBC
     tConfirmElement mtConfirmation[5]; // 0x2D0 [O]; [R] ctor clears 5 x 12 bytes; [U] onWidgetEvent, createConfirmationPopup
     int meType;                     // 0x30C [O] ePopupType; [U] from info + 0x0; -1 = text entry
     int mbReceivePrev;              // 0x310 [O]; [R] ctor 1; [U] from info + 0xA8; onWidgetMenu case 7
-    int miLayerOffset;              // 0x314 [O]; [U] from info + 0x90; cScreenPopup_adjustLayer shifts the widgets' layers by it
+    int miLayerOffset;              // 0x314 [O]; [U] from info + 0x90; cScreenPopup::adjustLayer shifts the widgets' layers by it
     float mfMinSize;                // 0x318 [O]; [U] from info + 0xB0 (minimum width)
     int meBackgroundType;           // 0x31C [O] ePopupBackground; [U] from info + 0xC0; switch 0/1/2 in scaleBackground
     int miConfimationReturnCode;    // 0x320 [O] (EA's spelling); [U] onPopupEvent sets it and reports it to the parent
@@ -135,84 +135,76 @@ struct cScreenPopup : public cUIState {
     tARGB mtIndicatorColor;         // 0x34C [O]; no retail access seen (placed by the 0x360 size)
     float mfIndicatorAlpha;         // 0x35C [O]; no retail access seen (placed by the 0x360 size)
 
-    // miConfimationReturnCode when the confirmation popup was refused (names ours). [U] cScreenPopup_onPopupEvent
+    // miConfimationReturnCode when the confirmation popup was refused (names ours). [U] cScreenPopup::onPopupEvent
     // stores it for the confirmation's second option or back, and does not report it to the parent.
     enum { kNoConfirmationResult = -1 };
 
     // Methods bound to their retail symbols by asm labels.
-    cScreenPopup(cUIEngine* engine, cUIState* owner) __asm__("cScreenPopup_cScreenPopup");
-    cScreenPopup() __asm__("cScreenPopup_cScreenPopup1");
-    void redrawPopup() __asm__("cScreenPopup_redrawPopup");
-    void SetTextObjectsVisibility(int visible) __asm__("cScreenPopup_SetTextObjectsVisibility");
-    void SetTextObjectsAlpha(float fAlpha) __asm__("cScreenPopup_SetTextObjectsAlpha");
-    void FillObjectPointers() __asm__("cScreenPopup_FillObjectPointers");
-    void initScreenPopup(cPopupInfo* info) __asm__("cScreenPopup_initScreenPopup");
-    bool handleEntryBox(cPopupInfo* infop) __asm__("cScreenPopup_handleEntryBox");
-    void handlePostPending(cPopupInfo* pInfo) __asm__("cScreenPopup_handlePostPending");
-    void setTextObjectSize(t3Vector& vp) __asm__("cScreenPopup_setTextObjectSize");
-    void setPopupMessage(cPopupInfo* pInfo) __asm__("cScreenPopup_setPopupMessage");
-    void FillOptions(cPopupInfo* infop) __asm__("cScreenPopup_FillOptions");
+    cScreenPopup(cUIEngine* engine, cUIState* owner);
+    cScreenPopup();
+    void redrawPopup();
+    void SetTextObjectsVisibility(int visible);
+    void SetTextObjectsAlpha(float fAlpha);
+    void FillObjectPointers();
+    void initScreenPopup(cPopupInfo* info);
+    bool handleEntryBox(cPopupInfo* infop);
+    void handlePostPending(cPopupInfo* pInfo);
+    void setTextObjectSize(t3Vector& vp);
+    void setPopupMessage(cPopupInfo* pInfo);
+    void FillOptions(cPopupInfo* infop);
     void setPrivateDefaultOption(cUIMenu* menu, int idx, int max) __asm__("cScreenPopup_setPrivateDefaultOption");
     void scaleBackground(t3Vector* color) __asm__("cScreenPopup_scaleBackground");
-    float centerOffset() __asm__("cScreenPopup_centerOffset");
-    void centerPopup() __asm__("cScreenPopup_centerPopup");
-    void FillTextEntryBox() __asm__("cScreenPopup_FillTextEntryBox");
-    void setTextString2(cUIText* text, const tPopupElement* info) __asm__("cScreenPopup_setTextString2");
-    void setTextString1(cBXString& dst, const tPopupElement* info) __asm__("cScreenPopup_setTextString1");
-    void setTextString(cBXString& dst, cUIText* text) __asm__("cScreenPopup_setTextString");
-    void getStringSize(cUIText* text, const tPopupElement* info, tRect* out) __asm__("cScreenPopup_getStringSize");
-    void getStringSize1(cUIText* text, const char* str, tRect* out) __asm__("cScreenPopup_getStringSize1");
-    void getStringSize2(cUIText* text, const char* str, tRect* out) __asm__("cScreenPopup_getStringSize2");
-    void getStringSize3(cUIText* obj, tRect* out) __asm__("cScreenPopup_getStringSize3");
-    void createTitleBar(cPopupInfo* pInfo) __asm__("cScreenPopup_createTitleBar");
-    void adjustMenuPosition() __asm__("cScreenPopup_adjustMenuPosition");
-    void adjustButtonPosition() __asm__("cScreenPopup_adjustButtonPosition");
-    void changePivot(cUIText* obj, unsigned char state, float fOffset) __asm__("cScreenPopup_changePivot");
-    void restoreElements() __asm__("cScreenPopup_restoreElements");
-    void getTextBoxSize(const tPopupElement* item, t3Vector* size, int flag, float extra)
-        __asm__("cScreenPopup_getTextBoxSize");
-    void getTextBoxSize1(cUIText* text, const unsigned short* str, t3Vector& size)
-        __asm__("cScreenPopup_getTextBoxSize1");
-    void getTextBoxSize2(cUIText* text, const char* str, t3Vector& size) __asm__("cScreenPopup_getTextBoxSize2");
-    void getMessageLineWrapSize1(tPopupElement* msg, t3Vector& out)
-        __asm__("cScreenPopup_getMessageLineWrapSize1");
-    void getMessageLineWrapSize2(cUIText* text, const unsigned short* strp, t3Vector& outp)
-        __asm__("cScreenPopup_getMessageLineWrapSize2");
-    void getMessageLineWrapSize(cUIText* pText, const char* pString, t3Vector& pvSize)
-        __asm__("cScreenPopup_getMessageLineWrapSize");
-    void getTextBoxWrapSize(tPopupElement* ptElement, t3Vector& vSize, float bMessage, bool which)
-        __asm__("cScreenPopup_getTextBoxWrapSize");
-    void getTextBoxWrapSize1(cUIText* text, const unsigned short* str, t3Vector& out)
-        __asm__("cScreenPopup_getTextBoxWrapSize1");
-    void getTextBoxWrapSize2(cUIText* text, const char* str, t3Vector& size)
-        __asm__("cScreenPopup_getTextBoxWrapSize2");
-    void increaseBoxSize(t3Vector& size, tRect& item) __asm__("cScreenPopup_increaseBoxSize");
-    void createConfirmationPopup(int idx) __asm__("cScreenPopup_createConfirmationPopup");
-    void adjustLayer(int layerOffset) __asm__("cScreenPopup_adjustLayer");
-    void setStatic(int idx, int bStatic) __asm__("cScreenPopup_setStatic");
-    int getCurrentlySelected() __asm__("cScreenPopup_getCurrentlySelected");
-    void hideWidgetSafe(cUIThing* obj) __asm__("cScreenPopup_hideWidgetSafe");
-    void showWidgetSafe(cUIThing* obj) __asm__("cScreenPopup_showWidgetSafe");
-    void checkAndFixTextEntry(cUIText* text, const char* str) __asm__("cScreenPopup_checkAndFixTextEntry");
-    void setPassUpdate(bool passUpdate) __asm__("cScreenPopup_setPassUpdate");
-    int getPassUpdate() __asm__("cScreenPopup_getPassUpdate");
-    char* getEntryBoxText() __asm__("cScreenPopup_getEntryBoxText");
-    int isShowing() __asm__("cScreenPopup_isShowing");
+    float centerOffset();
+    void centerPopup();
+    void FillTextEntryBox();
+    void setTextString2(cUIText* text, const tPopupElement* info);
+    void setTextString1(cBXString& dst, const tPopupElement* info);
+    void setTextString(cBXString& dst, cUIText* text);
+    void getStringSize(cUIText* text, const tPopupElement* info, tRect* out);
+    void getStringSize1(cUIText* text, const char* str, tRect* out);
+    void getStringSize2(cUIText* text, const char* str, tRect* out);
+    void getStringSize3(cUIText* obj, tRect* out);
+    void createTitleBar(cPopupInfo* pInfo);
+    void adjustMenuPosition();
+    void adjustButtonPosition();
+    void changePivot(cUIText* obj, unsigned char state, float fOffset);
+    void restoreElements();
+    void getTextBoxSize(const tPopupElement* item, t3Vector* size, int flag, float extra);
+    void getTextBoxSize1(cUIText* text, const unsigned short* str, t3Vector& size);
+    void getTextBoxSize2(cUIText* text, const char* str, t3Vector& size);
+    void getMessageLineWrapSize1(tPopupElement* msg, t3Vector& out);
+    void getMessageLineWrapSize2(cUIText* text, const unsigned short* strp, t3Vector& outp);
+    void getMessageLineWrapSize(cUIText* pText, const char* pString, t3Vector& pvSize);
+    void getTextBoxWrapSize(tPopupElement* ptElement, t3Vector& vSize, float bMessage, bool which);
+    void getTextBoxWrapSize1(cUIText* text, const unsigned short* str, t3Vector& out);
+    void getTextBoxWrapSize2(cUIText* text, const char* str, t3Vector& size);
+    void increaseBoxSize(t3Vector& size, tRect& item);
+    void createConfirmationPopup(int idx);
+    void adjustLayer(int layerOffset);
+    void setStatic(int idx, int bStatic);
+    int getCurrentlySelected();
+    void hideWidgetSafe(cUIThing* obj);
+    void showWidgetSafe(cUIThing* obj);
+    void checkAndFixTextEntry(cUIText* text, const char* str);
+    void setPassUpdate(bool passUpdate);
+    int getPassUpdate();
+    char* getEntryBoxText();
+    int isShowing();
     virtual ~cScreenPopup();   // g++'s own symbol _$_12cScreenPopup (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cScreenPopup_onCreateScreen");
-    virtual bool onGainTransition(bool first) __asm__("cScreenPopup_onGainTransition");
-    virtual void onUpdate() __asm__("cScreenPopup_onUpdate");
-    virtual bool onLoseTransition() __asm__("cScreenPopup_onLoseTransition__FPv");
-    virtual void onGainFocus(cUIState*) __asm__("cScreenPopup_onGainFocus");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int msg, unsigned int) __asm__("cScreenPopup_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* id, unsigned int ev) __asm__("cScreenPopup_onWidgetEvent");
-    virtual void onPopupEvent(cUIState* child, unsigned int msg) __asm__("cScreenPopup_onPopupEvent");
-    void setupBackgroundType() __asm__("cScreenPopup_setupBackgroundType");
-    virtual void onDestroyScreen() __asm__("cScreenPopup_onDestroyScreen__FPv");
-    virtual int handleEvent(int msg, void* pParam) __asm__("cScreenPopup_handleEvent");
-    virtual void onRender2D() __asm__("cScreenPopup_onRender2D__FPv");
-    void determineAndSetScaling(t3Vector pos) __asm__("cScreenPopup_determineAndSetScaling");
-    void resizeBackground(t3Vector vSize, float fXOffset, float fYOffset) __asm__("cScreenPopup_resizeBackground");
+    virtual void onCreateScreen();
+    virtual bool onGainTransition(bool first);
+    virtual void onUpdate();
+    virtual bool onLoseTransition();
+    virtual void onGainFocus(cUIState*);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int msg, unsigned int);
+    virtual void onWidgetEvent(cUIThing* id, unsigned int ev);
+    virtual void onPopupEvent(cUIState* child, unsigned int msg);
+    void setupBackgroundType();
+    virtual void onDestroyScreen();
+    virtual int handleEvent(int msg, void* pParam);
+    virtual void onRender2D();
+    void determineAndSetScaling(t3Vector pos);
+    void resizeBackground(t3Vector vSize, float fXOffset, float fYOffset);
 };
 
 CHECK_OFFSET(cScreenPopup, mpBackGroundWhite, 0x48);

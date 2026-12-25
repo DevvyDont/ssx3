@@ -52,7 +52,7 @@ INCLUDE_ASM("online/connman", cConnMan_cConnMan__FPv);
 /**
  * Constructs the front end's connection manager: clears its state word (idle).
  *
- * cRealFE's constructor (cRealFE_cRealFE) builds it at +0xB5AB0; cConnMan_connect() starts a connection and
+ * cRealFE's constructor (cRealFE::cRealFE) builds it at +0xB5AB0; cConnMan_connect() starts a connection and
  * cConnMan_update() updates it.
  */
 cConnMan::cConnMan()
@@ -84,7 +84,7 @@ INCLUDE_ASM("online/connman", cConnMan_connect);
  * seconds on broadband (mBroadBand set) or 180.0 otherwise, and the state at +0x0 to 1; cConnMan_update() then watches
  * mNetConnState.
  *
- * @param configIndex  the network configuration (cFEStateNetConfig_connectWithSelectedConfig's choice)
+ * @param configIndex  the network configuration (cFEStateNetConfig::connectWithSelectedConfig's choice)
  */
 void cConnMan::connect(int configIndex)
 {
@@ -163,7 +163,7 @@ static inline void post_3828(LobbyMan* self, online_Event* msg)
 
 
 /**
- * Updates the connection manager started by cConnMan_connect(), once per front-end frame (cRealFE_update).
+ * Updates the connection manager started by cConnMan_connect(), once per front-end frame (cRealFE::update).
  *
  * State 1 (connecting): when mNetConnState reaches 5 it moves to state 2 and posts an online::Event of type 261 to
  * LobbyMan's mEventList; at 6 (failed) it calls cConnMan_disconnect() with mNetConnError; otherwise it counts the timeout at
@@ -206,7 +206,7 @@ INCLUDE_ASM("online/connman", cGameConnMan_cGameConnMan__FPv);
 /**
  * Constructs the front end's game-connection manager: clears its state word (idle).
  *
- * cRealFE's constructor (cRealFE_cRealFE) builds it at +0xB5ABC; cGameConnMan_connect() starts it,
+ * cRealFE's constructor (cRealFE::cRealFE) builds it at +0xB5ABC; cGameConnMan_connect() starts it,
  * cGameConnMan_update() updates it and cGameConnMan_shutdown() shuts it down.
  */
 cGameConnMan::cGameConnMan()
@@ -359,8 +359,8 @@ static inline void* Mgr_263CF0()
 }
 
 /**
- * Updates the game-connection manager once per front-end frame (cRealFE_update) and starts the race when both sides are
- * set up.
+ * Updates the game-connection manager once per front-end frame (cRealFE::update) and starts the race when both sides
+ * are set up.
  *
  * State 1 (connecting): once the channel is connected (cCommSystem_isChannelConnected) it either shuts down with reason
  * 1 (cancel flag +0xC set) or creates the setup manager (cSetupMan_createInstance() with the channel, host flag and

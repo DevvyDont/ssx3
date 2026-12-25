@@ -24,32 +24,32 @@
 #include "util/bxps2memcard.h"
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_cFEStateMemCard1);
+INCLUDE_ASM("fe/festatememcard", __15cFEStateMemCardP9cUIEngine);
 #ifdef SKIP_ASM
 // cFEStateMemCard_mInstance holds the active load state (the unit declares it as int elsewhere).
 extern void* cFEStateMemCard_mInstance_K186A08 __asm__("cFEStateMemCard_mInstance");
-extern "C" void cFEStateMemCard_callbackLoadReady();
-extern "C" void cFEStateMemCard_callbackFileNotFound();
-extern "C" void cFEStateMemCard_callbackFileChecked();
-extern "C" void cFEStateMemCard_callbackSysRecheckFile();
-extern "C" void cFEStateMemCard_callbackCardsChecked();
-extern "C" void cFEStateMemCard_callbackConfirmFormat();
-extern "C" void cFEStateMemCard_callbackConfirmNoCards();
-extern "C" void cFEStateMemCard_callbackAcknowledgeCardStatusChange();
-extern "C" void cFEStateMemCard_callbackConfirmNoFreeBlocks();
+extern "C" void callbackLoadReady__15cFEStateMemCard();
+extern "C" void callbackFileNotFound__15cFEStateMemCard();
+extern "C" void callbackFileChecked__15cFEStateMemCard();
+extern "C" void callbackSysRecheckFile__15cFEStateMemCard();
+extern "C" void callbackCardsChecked__15cFEStateMemCard();
+extern "C" void callbackConfirmFormat__15cFEStateMemCard();
+extern "C" void callbackConfirmNoCards__15cFEStateMemCard();
+extern "C" void callbackAcknowledgeCardStatusChange__15cFEStateMemCard();
+extern "C" void callbackConfirmNoFreeBlocks__15cFEStateMemCard();
 
 
 
 /**
  * Constructs the memory-card load state and points the memory-card manager's callbacks at the load handlers.
  *
- * Runs cFEMemCard_cFEMemCard2() with type 2, stores cFEStateMemCard_vtbl, makes itself the active load state
+ * Runs cFEMemCard::cFEMemCard() with type 2, stores cFEStateMemCard_vtbl, makes itself the active load state
  * (cFEStateMemCard_mInstance) and clears cFEStateMemCard::mProfileFile and cFEStateMemCard::mStage. Sets mHashName
  * (+0xC), +0x204 and +0x23C to 1, +0x230, +0x234, +0x240 and +0x244 to 0, +0x19C to 26 and +0x22C and +0x238 to -1. On
  * cSSXApp_getMCManager()'s manager it sets +0x120, +0x124 and +0x12C to 1, +0x11C and +0x128 to 0, and installs nine
- * callbacks from fememcard (cFEStateMemCard_callbackLoadReady,
- * cFEStateMemCard_callbackFileNotFound, cFEStateMemCard_callbackFileChecked, cFEStateMemCard_callbackSysRecheckFile, cFEStateMemCard_callbackCardsChecked, cFEStateMemCard_callbackConfirmFormat, cFEStateMemCard_callbackConfirmNoCards, cFEStateMemCard_callbackAcknowledgeCardStatusChange,
- * cFEStateMemCard_callbackConfirmNoFreeBlocks). Callers allocate 584 bytes ("cFEStateMemCard").
+ * callbacks from fememcard (cFEStateMemCard::callbackLoadReady,
+ * cFEStateMemCard::callbackFileNotFound, cFEStateMemCard::callbackFileChecked, cFEStateMemCard::callbackSysRecheckFile, cFEStateMemCard::callbackCardsChecked, cFEStateMemCard::callbackConfirmFormat, cFEStateMemCard::callbackConfirmNoCards, cFEStateMemCard::callbackAcknowledgeCardStatusChange,
+ * cFEStateMemCard::callbackConfirmNoFreeBlocks). Callers allocate 584 bytes ("cFEStateMemCard").
  *
  * @param engine  the UI engine
  */
@@ -73,16 +73,16 @@ cFEStateMemCard::cFEStateMemCard(cUIEngine* engine) : cFEMemCard(engine, 2)
     mc->mRetryToInit = one;
     mc->mPollForNoCard = one;
     mc->mPollForUnformatted = one;
-    mc->callbackLoadReady = (void (*)())((void*)cFEStateMemCard_callbackLoadReady);
-    mc->callbackFileNotFound = (void (*)())((void*)cFEStateMemCard_callbackFileNotFound);
-    mc->callbackFileChecked = (void (*)())((void*)cFEStateMemCard_callbackFileChecked);
-    mc->callbackSysRecheckFile = (void (*)())((void*)cFEStateMemCard_callbackSysRecheckFile);
-    mc->callbackCardsChecked = (void (*)())((void*)cFEStateMemCard_callbackCardsChecked);
-    mc->callbackConfirmFormat = (void (*)())((void*)cFEStateMemCard_callbackConfirmFormat);
-    mc->callbackConfirmNoCards = (void (*)())((void*)cFEStateMemCard_callbackConfirmNoCards);
+    mc->callbackLoadReady = (void (*)())((void*)callbackLoadReady__15cFEStateMemCard);
+    mc->callbackFileNotFound = (void (*)())((void*)callbackFileNotFound__15cFEStateMemCard);
+    mc->callbackFileChecked = (void (*)())((void*)callbackFileChecked__15cFEStateMemCard);
+    mc->callbackSysRecheckFile = (void (*)())((void*)callbackSysRecheckFile__15cFEStateMemCard);
+    mc->callbackCardsChecked = (void (*)())((void*)callbackCardsChecked__15cFEStateMemCard);
+    mc->callbackConfirmFormat = (void (*)())((void*)callbackConfirmFormat__15cFEStateMemCard);
+    mc->callbackConfirmNoCards = (void (*)())((void*)callbackConfirmNoCards__15cFEStateMemCard);
     mc->callbackAcknowledgeCardStatusChange =
-        (int (*)(int))((void*)cFEStateMemCard_callbackAcknowledgeCardStatusChange);
-    mc->callbackConfirmNoFreeBlocks = (void (*)())((void*)cFEStateMemCard_callbackConfirmNoFreeBlocks);
+        (int (*)(int))((void*)callbackAcknowledgeCardStatusChange__15cFEStateMemCard);
+    mc->callbackConfirmNoFreeBlocks = (void (*)())((void*)callbackConfirmNoFreeBlocks__15cFEStateMemCard);
     mc->mShowCardChangeNotify = 0;
     mc->mPollForFullCard = 0;
 }
@@ -104,7 +104,7 @@ cFEStateMemCard::~cFEStateMemCard()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_onWidgetMenu__FPv);
+INCLUDE_ASM("fe/festatememcard", onWidgetMenu__15cFEStateMemCardP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Returns 0x100 for every menu event (the onWidgetMenu slot of cFEStateMemCard_vtbl).
@@ -118,7 +118,7 @@ int cFEStateMemCard::onWidgetMenu(cUIMenu*, unsigned int, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_onCreateScreen);
+INCLUDE_ASM("fe/festatememcard", onCreateScreen__15cFEStateMemCard);
 #ifdef SKIP_ASM
 extern "C" void* cSSXApp_getMCManager(void* p);
 
@@ -143,13 +143,13 @@ void cFEStateMemCard::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_onUpdate);
+INCLUDE_ASM("fe/festatememcard", onUpdate__15cFEStateMemCard);
 #ifdef SKIP_ASM
 /**
  * Runs the memory-card screen's per-frame update, then clears its busy markers once the card work is over.
  *
- * Calls the cFEMemCard update cFEMemCard_onUpdate first. When the memory-card overlay manager (cSSXApp_getMCManager) is
- * done (cMCOverlayManager_isManagerDone) or mState is kDONE, it deletes the animation of the "!"
+ * Calls the cFEMemCard update cFEMemCard::onUpdate first. When the memory-card overlay manager (cSSXApp_getMCManager)
+ * is done (cMCOverlayManager_isManagerDone) or mState is kDONE, it deletes the animation of the "!"
  * object, when there is one, and hides "mc messages" (slot 9 with 0). "mc messages" is used without a null check.
  */
 void cFEStateMemCard::onUpdate()
@@ -166,7 +166,7 @@ void cFEStateMemCard::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_callbackConfirmFormat);
+INCLUDE_ASM("fe/festatememcard", callbackConfirmFormat__15cFEStateMemCard);
 #ifdef SKIP_ASM
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
@@ -180,12 +180,12 @@ struct sLocalK186C98 {
 /**
  * Shows the memory-card state's "card not formatted" popup, with no buttons.
  *
- * Callback that the cFEStateMemCard constructor cFEStateMemCard_cFEStateMemCard1 plugs into the memory-card manager's
+ * Callback that the cFEStateMemCard constructor cFEStateMemCard::cFEStateMemCard plugs into the memory-card manager's
  * callbackConfirmFormat slot (0x48). It writes the selected device's number (cMCOverlayManager_getDeviceNumberString
  * with mSelectedDevice) into the localized kT_MEMOVNotFormattedPS2 text (FELocale slot 4, then sprintf1 into an
  * 800-char buffer), sets the popup id (+0x19C) of the memory-card state cFEStateMemCard_mInstance to 4 and opens it through the
- * state's getPopup (vtable slot 36, cFEMemCard_getPopup) with yes-only and no-buttons set. Popup 4 makes cFEStateMemCard_onPopupEvent leave
- * the screen (cFEStateMemCard_exitScreen).
+ * state's getPopup (vtable slot 36, cFEMemCard::getPopup) with yes-only and no-buttons set. Popup 4 makes cFEStateMemCard_onPopupEvent leave
+ * the screen (cFEStateMemCard::exitScreen).
  */
 void cFEStateMemCard::callbackConfirmFormat()
 {
@@ -203,7 +203,7 @@ void cFEStateMemCard::callbackConfirmFormat()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_callbackConfirmNoCards);
+INCLUDE_ASM("fe/festatememcard", callbackConfirmNoCards__15cFEStateMemCard);
 #ifdef SKIP_ASM
 // Typed view of cFEStateMemCard_mInstance (other functions in this unit declare it as void*).
 extern char* cFEStateMemCard_mInstance_86D60 __asm__("cFEStateMemCard_mInstance");
@@ -214,12 +214,12 @@ struct sLocal_86D60 { int v[8]; };
 /**
  * Shows the memory-card state's "no card detected" popup with Yes and Retry buttons.
  *
- * Callback that the cFEStateMemCard constructor cFEStateMemCard_cFEStateMemCard1 plugs into the manager's callbackConfirmNoCards slot
+ * Callback that the cFEStateMemCard constructor cFEStateMemCard::cFEStateMemCard plugs into the manager's callbackConfirmNoCards slot
  * (0x3C). The localized kT_MEMFENotDetectedStartUpPS2 text gets the selected device's number and the card space a
  * profile needs (the card's SpaceRequired, slot 22, of cBESaveInterface::getSaveProfileSize()); the
  * cBE_getInterface(cBE_getBE(), 5) result is discarded. Sets popup id 9 (+0x19C of cFEStateMemCard_mInstance) and opens a two-button
  * popup through getPopup (slot 36); the popup's setButtonText (slot 26) labels button 0 "kT_CMNYes" and button 1
- * "kT_MEMOVRetry", and setDefaultButton (slot 25) picks button 1. In cFEMemCard_onPopupEvent, button 0 cancels and button 1 sets
+ * "kT_MEMOVRetry", and setDefaultButton (slot 25) picks button 1. In cFEMemCard::onPopupEvent, button 0 cancels and button 1 sets
  * the retry flag (+0x1EC).
  */
 void cFEStateMemCard::callbackConfirmNoCards()
@@ -269,12 +269,12 @@ void cFEStateMemCard::callbackConfirmNoCards()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_callbackAcknowledgeCardStatusChange);
+INCLUDE_ASM("fe/festatememcard", callbackAcknowledgeCardStatusChange__15cFEStateMemCard);
 #ifdef SKIP_ASM
 /**
  * Tells the memory-card manager whether a card status change needs acknowledging during the start-up reads.
  *
- * Callback for the manager's callbackAcknowledgeCardStatusChange slot (0xB0), installed by cFEStateMemCard_cFEStateMemCard1. True only
+ * Callback for the manager's callbackAcknowledgeCardStatusChange slot (0xB0), installed by cFEStateMemCard::cFEStateMemCard. True only
  * when the stage cFEStateMemCard::mStage is 4 or more (reading the settings file or the profile) and
  * cMCOverlayManager_hasCardStatusCriticalError reports a critical error.
  *
@@ -293,9 +293,9 @@ bool cFEStateMemCard::callbackAcknowledgeCardStatusChange()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_callbackLoadReady);
+INCLUDE_ASM("fe/festatememcard", callbackLoadReady__15cFEStateMemCard);
 #ifdef SKIP_ASM
-extern "C" void cFEStateMemCard_terminateFreeSpaceCheck(cFEStateMemCard* self);
+extern "C" void terminateFreeSpaceCheck__15cFEStateMemCard(cFEStateMemCard* self);
 // cFEStateMemCard_mInstance, typed (other functions in this unit declare it as void*).
 extern cFEStateMemCard* cFEStateMemCard_mInstance_86F90 __asm__("cFEStateMemCard_mInstance");
 
@@ -303,7 +303,7 @@ extern cFEStateMemCard* cFEStateMemCard_mInstance_86F90 __asm__("cFEStateMemCard
 /**
  * Checks that the selected card has room for the missing profile, or ends the free-space check and starts the reads.
  *
- * Callback for the manager's callbackLoadReady slot (0xA4), installed by cFEStateMemCard_cFEStateMemCard1; works on the memory-card state
+ * Callback for the manager's callbackLoadReady slot (0xA4), installed by cFEStateMemCard::cFEStateMemCard; works on the memory-card state
  * cFEStateMemCard_mInstance. When the free-space check is already done (mFreespaceCheckDone set) it only acts from
  * stage 4 on (cFEStateMemCard::mStage >= 4): the card's GetTitleString (slot 14) writes the title of the file at
  * mFileCursor into mLastLoadFileName. Otherwise, unless cMCOverlayManager_hasCardStatusCriticalError reports an error,
@@ -312,7 +312,7 @@ extern cFEStateMemCard* cFEStateMemCard_mInstance_86F90 __asm__("cFEStateMemCard
  * one directory entry. If the selected device's free space (cMCOverlayManager_GetFreeSpace, mDevices[].iFreeSpace) is
  * smaller, or the card's free directory entries (slot 25, read twice) are known (not -1) and fewer than needed, it sets
  * mFreespaceCheckDone and moves the manager to NoFreeBlocks (23, SetState through vtable slot 1). In all other cases
- * cFEStateMemCard_terminateFreeSpaceCheck ends the check.
+ * cFEStateMemCard::terminateFreeSpaceCheck ends the check.
  *
  * PS2's GetFreeDirEntries always returns -1, so the directory-entry test never fails on this platform.
  */
@@ -353,7 +353,7 @@ void cFEStateMemCard::callbackLoadReady()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_callbackFileNotFound);
+INCLUDE_ASM("fe/festatememcard", callbackFileNotFound__15cFEStateMemCard);
 #ifdef SKIP_ASM
 // cFEStateMemCard_mInstance typed (other functions in this unit declare it as void*).
 extern cFEStateMemCard* cFEStateMemCard_mInstance_K187148 __asm__("cFEStateMemCard_mInstance");
@@ -361,8 +361,8 @@ extern cFEStateMemCard* cFEStateMemCard_mInstance_K187148 __asm__("cFEStateMemCa
 /**
  * Handles a missing file on the memory-card state: cancels the card operation and marks the screen done.
  *
- * Callback for the manager's callbackFileNotFound slot (0x38), installed by cFEStateMemCard_cFEStateMemCard1. Calls the state's cancel
- * (vtable slot 41, cFEMemCard_cancel, which leaves screen state 2) and then sets the screen state (+0x1C0 of cFEStateMemCard_mInstance) to
+ * Callback for the manager's callbackFileNotFound slot (0x38), installed by cFEStateMemCard::cFEStateMemCard. Calls the state's cancel
+ * (vtable slot 41, cFEMemCard::cancel, which leaves screen state 2) and then sets the screen state (+0x1C0 of cFEStateMemCard_mInstance) to
  * 6.
  */
 void cFEStateMemCard::callbackFileNotFound()
@@ -373,16 +373,16 @@ void cFEStateMemCard::callbackFileNotFound()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_callbackFileChecked);
+INCLUDE_ASM("fe/festatememcard", callbackFileChecked__15cFEStateMemCard);
 #ifdef SKIP_ASM
 extern void* cFEStateMemCard_mInstance_2 __asm__("cFEStateMemCard_mInstance");
-extern "C" void cFEStateMemCard_updateFreeSpaceCheckState(cFEStateMemCard* self);
+extern "C" void updateFreeSpaceCheckState__15cFEStateMemCard(cFEStateMemCard* self);
 
 /**
  * Handles a finished file check on the memory-card state: runs the base handler, then advances the free-space check.
  *
- * Callback for the manager's callbackFileChecked slot (0x94), installed by cFEStateMemCard_cFEStateMemCard1. Calls cFEMemCard's
- * file-checked handler cFEMemCard_callbackFileChecked, then cFEStateMemCard_updateFreeSpaceCheckState on the memory-card state cFEStateMemCard_mInstance.
+ * Callback for the manager's callbackFileChecked slot (0x94), installed by cFEStateMemCard::cFEStateMemCard. Calls cFEMemCard's
+ * file-checked handler cFEMemCard::callbackFileChecked, then cFEStateMemCard::updateFreeSpaceCheckState on the memory-card state cFEStateMemCard_mInstance.
  */
 void cFEStateMemCard::callbackFileChecked()
 {
@@ -392,7 +392,7 @@ void cFEStateMemCard::callbackFileChecked()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_callbackCardsChecked);
+INCLUDE_ASM("fe/festatememcard", callbackCardsChecked__15cFEStateMemCard);
 #ifdef SKIP_ASM
 // cFEStateMemCard_mInstance, typed (other functions in this unit declare it as void*).
 extern cFEStateMemCard* cFEStateMemCard_mInstance_K1871A8 __asm__("cFEStateMemCard_mInstance");
@@ -402,7 +402,7 @@ extern "C" void cMCOverlayManager_setSelectedDevice(void* mp);
 /**
  * Starts the memory-card state's file checks on the first device once the cards are checked.
  *
- * Callback for the manager's callbackCardsChecked slot (0x90), installed by cFEStateMemCard_cFEStateMemCard1. Selects device 0
+ * Callback for the manager's callbackCardsChecked slot (0x90), installed by cFEStateMemCard::cFEStateMemCard. Selects device 0
  * (cMCOverlayManager_selectDevice, then cMCOverlayManager_setSelectedDevice) and moves the manager to InitFileCheckDevice (54, SetState
  * through vtable slot 1). Then restarts the check: stage cFEStateMemCard::mStage = 0, every file marked missing
  * (mMissingSavedFileTypeFlags of cFEStateMemCard_mInstance = -1), mFreespaceCheckDone cleared, the manager's file type
@@ -423,7 +423,7 @@ void cFEStateMemCard::callbackCardsChecked()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_callbackSysRecheckFile);
+INCLUDE_ASM("fe/festatememcard", callbackSysRecheckFile__15cFEStateMemCard);
 #ifdef SKIP_ASM
 // cFEStateMemCard_mInstance, typed (other functions in this unit declare it as void*).
 extern cFEStateMemCard* cFEStateMemCard_mInstance_K187230 __asm__("cFEStateMemCard_mInstance");
@@ -432,7 +432,7 @@ extern cFEStateMemCard* cFEStateMemCard_mInstance_K187230 __asm__("cFEStateMemCa
  * Restarts the memory-card state's free-space check when the manager rechecks the files.
  *
  * Callback for the manager's callbackSysRecheckFile slot (0xAC; cMCOverlayManager_InitiateFileCheck calls it),
- * installed by cFEStateMemCard_cFEStateMemCard1. Resets the stage cFEStateMemCard::mStage to 0, marks every file
+ * installed by cFEStateMemCard::cFEStateMemCard. Resets the stage cFEStateMemCard::mStage to 0, marks every file
  * missing (mMissingSavedFileTypeFlags of cFEStateMemCard_mInstance = -1), clears mFreespaceCheckDone and sets the
  * manager's file type to 2 (cMCOverlayManager_readSetFileType).
  */
@@ -447,19 +447,19 @@ void cFEStateMemCard::callbackSysRecheckFile()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_terminateFreeSpaceCheck);
+INCLUDE_ASM("fe/festatememcard", terminateFreeSpaceCheck__15cFEStateMemCard);
 #ifdef SKIP_ASM
-extern "C" void cFEStateMemCard_exitScreen(cFEStateMemCard* self);
-extern "C" void cFEStateMemCard_startProfileRead(void);
-extern "C" void cFEStateMemCard_startSettingsRead(void);
+extern "C" void exitScreen__15cFEStateMemCard(cFEStateMemCard* self);
+extern "C" void startProfileRead__15cFEStateMemCard(void);
+extern "C" void startSettingsRead__15cFEStateMemCard(void);
 
 /**
  * Ends the free-space check and starts reading the settings file or the profile from the first card, or leaves the
  * screen.
  *
  * Sets +0x234 (check done). The missing-file flags saved for the first card (+0x238) decide: settings file present (bit
- * 1 clear) selects device 0 (cMCOverlayManager_selectDevice, cMCOverlayManager_setSelectedDevice) and runs cFEStateMemCard_startSettingsRead; else profile
- * present (bit 0 clear) selects device 0 and runs cFEStateMemCard_startProfileRead; else cFEStateMemCard_exitScreen leaves the screen.
+ * 1 clear) selects device 0 (cMCOverlayManager_selectDevice, cMCOverlayManager_setSelectedDevice) and runs cFEStateMemCard::startSettingsRead; else profile
+ * present (bit 0 clear) selects device 0 and runs cFEStateMemCard::startProfileRead; else cFEStateMemCard::exitScreen leaves the screen.
  */
 void cFEStateMemCard::terminateFreeSpaceCheck()
 {
@@ -481,7 +481,7 @@ void cFEStateMemCard::terminateFreeSpaceCheck()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_exitScreen);
+INCLUDE_ASM("fe/festatememcard", exitScreen__15cFEStateMemCard);
 #ifdef SKIP_ASM
 /**
  * Leaves the memory-card state: sets the screen state (+0x1C0) to 6 and starts the front-end load once.
@@ -498,7 +498,7 @@ void cFEStateMemCard::exitScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_callbackConfirmNoFreeBlocks);
+INCLUDE_ASM("fe/festatememcard", callbackConfirmNoFreeBlocks__15cFEStateMemCard);
 #ifdef SKIP_ASM
 struct sLocal_00187360 {
     int v[8];
@@ -507,12 +507,12 @@ struct sLocal_00187360 {
 /**
  * Shows the memory-card state's "not enough space" popup, with a Retry button.
  *
- * Callback for the manager's callbackConfirmNoFreeBlocks slot (0x5C), installed by cFEStateMemCard_cFEStateMemCard1. Sets popup id 20
+ * Callback for the manager's callbackConfirmNoFreeBlocks slot (0x5C), installed by cFEStateMemCard::cFEStateMemCard. Sets popup id 20
  * (+0x19C of cFEStateMemCard_mInstance) and writes the selected device's number and the profile's needed space (the card's
  * SpaceRequired, slot 22, of cBESaveInterface::getSaveProfileSize()) into the localized kT_MEMNoSpaceStartPS2 text; the
  * cBE_getInterface(cBE_getBE(), 5) result is discarded. Opens a two-button popup through getPopup (slot 36), labels
  * button 1 "kT_MEMOVRetry" (setButtonText, slot 26; button 0 keeps its default label) and makes it the default (slot
- * 25). cFEStateMemCard_onPopupEvent handles the answer: button 0 continues (cancel, then cFEStateMemCard_terminateFreeSpaceCheck), button 1 sets the retry flag.
+ * 25). cFEStateMemCard_onPopupEvent handles the answer: button 0 continues (cancel, then cFEStateMemCard::terminateFreeSpaceCheck), button 1 sets the retry flag.
  */
 void cFEStateMemCard::callbackConfirmNoFreeBlocks()
 {
@@ -534,7 +534,7 @@ void cFEStateMemCard::callbackConfirmNoFreeBlocks()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_updateDone);
+INCLUDE_ASM("fe/festatememcard", updateDone__15cFEStateMemCard);
 #ifdef SKIP_ASM
 static inline int moviePlaying_K1874E8(void* vvmp)
 {
@@ -549,11 +549,11 @@ static inline int moviePlaying_K1874E8(void* vvmp)
 /**
  * Finishes the memory-card state's work: chains into the profile read after the settings read, or leaves the screen.
  *
- * The memory-card state's override of vtable slot +0x10C (cFEMemCard_updateDone in the base vtable cFEMemCard_vtbl). Does
+ * The memory-card state's override of vtable slot +0x10C (cFEMemCard::updateDone in the base vtable cFEMemCard_vtbl). Does
  * nothing once the done flag (+0x1AC) is set or while the manager has an unacknowledged card state change
  * (mCurrDeviceStateAck clear and mCurrDeviceStateLast set). When the stage cFEStateMemCard::mStage is 4 (settings file
  * read) and the first card has a profile (bit 0 of +0x238 clear), it returns the manager to device selection
- * (cMCOverlayManager_ReturnToDevSelectScreen) and starts the profile read (cFEStateMemCard_startProfileRead); otherwise cFEStateMemCard_exitScreen
+ * (cMCOverlayManager_ReturnToDevSelectScreen) and starts the profile read (cFEStateMemCard::startProfileRead); otherwise cFEStateMemCard::exitScreen
  * leaves the screen.
  */
 void cFEStateMemCard::updateDone()
@@ -584,26 +584,26 @@ INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_onPopupEvent);
 
 
 
-extern "C" void cFEMemCard_onPopupEvent(void *self, void *a1, int key);
+extern "C" void onPopupEvent__10cFEMemCardP8cUIStateUi(void *self, void *a1, int key);
 extern "C" void cMCOverlayManager_update(void *mp);
 /**
  * Handles a popup answer on the memory-card state: runs cFEMemCard's handler, then the state's own popups.
  *
- * The memory-card state's override of vtable slot +0x8C. Calls cFEMemCard_onPopupEvent first, then switches on the popup id
+ * The memory-card state's override of vtable slot +0x8C. Calls cFEMemCard::onPopupEvent first, then switches on the popup id
  * (+0x19C):
  * - 21: selects device 0 (cMCOverlayManager_selectDevice, cMCOverlayManager_setSelectedDevice) and reads the settings file
- *   (cFEStateMemCard_startSettingsRead) or the profile (cFEStateMemCard_startProfileRead) of the first card as in cFEStateMemCard_terminateFreeSpaceCheck, or leaves the screen
- *   (cFEStateMemCard_exitScreen).
- * - 10 with @p key 0xF (button 0), or 4: leaves the screen (cFEStateMemCard_exitScreen).
+ *   (cFEStateMemCard::startSettingsRead) or the profile (cFEStateMemCard::startProfileRead) of the first card as in cFEStateMemCard::terminateFreeSpaceCheck, or leaves the screen
+ *   (cFEStateMemCard::exitScreen).
+ * - 10 with @p key 0xF (button 0), or 4: leaves the screen (cFEStateMemCard::exitScreen).
  * - 20 (no space): button 0 (0xF) cancels (vtable slot 41), updates the manager (cMCOverlayManager_update) and ends the
- *   free-space check (cFEStateMemCard_terminateFreeSpaceCheck); button 1 (0x10) sets the retry flag (+0x1EC).
+ *   free-space check (cFEStateMemCard::terminateFreeSpaceCheck); button 1 (0x10) sets the retry flag (+0x1EC).
  *
- * @param popup  the popup state that sent the event (passed on to cFEMemCard_onPopupEvent)
+ * @param popup  the popup state that sent the event (passed on to cFEMemCard::onPopupEvent)
  * @param key  the popup event: 0xF / 0x10 / 0x11 for buttons 0-2, 0x16 when the popup closes
  */
 extern "C" void cFEStateMemCard_onPopupEvent(cFEStateMemCard* self, cUIState* popup, int key)
 {
-  cFEMemCard_onPopupEvent(self, popup, key);
+  onPopupEvent__10cFEMemCardP8cUIStateUi(self, popup, key);
   int st = self->mPopupType;
   if (st == 21)
   {
@@ -613,25 +613,25 @@ extern "C" void cFEStateMemCard_onPopupEvent(cFEStateMemCard* self, cUIState* po
     int flags = self->mCard1MissingSavedFileTypeFlags;
     if (!(flags & 2))
     {
-      cFEStateMemCard_startSettingsRead();
+      startSettingsRead__15cFEStateMemCard();
       return;
     }
     if (!(flags & 1))
     {
-      cFEStateMemCard_startProfileRead();
+      startProfileRead__15cFEStateMemCard();
       return;
     }
-    cFEStateMemCard_exitScreen(self);
+    exitScreen__15cFEStateMemCard(self);
     return;
   }
   if ((st == 10) && (key == 0xF))
   {
-    cFEStateMemCard_exitScreen(self);
+    exitScreen__15cFEStateMemCard(self);
     return;
   }
   if ((self->mPopupType) == 4)
   {
-    cFEStateMemCard_exitScreen(self);
+    exitScreen__15cFEStateMemCard(self);
     return;
   }
   if (((key == 0xF) || (key == 0x10)) && ((self->mPopupType) == 20))
@@ -641,7 +641,7 @@ extern "C" void cFEStateMemCard_onPopupEvent(cFEStateMemCard* self, cUIState* po
     {
       self->cancel();
       cMCOverlayManager_update(cSSXApp_getMCManager(SSXApp));
-      cFEStateMemCard_terminateFreeSpaceCheck(self);
+      terminateFreeSpaceCheck__15cFEStateMemCard(self);
     }
     else
     {
@@ -653,7 +653,7 @@ extern "C" void cFEStateMemCard_onPopupEvent(cFEStateMemCard* self, cUIState* po
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_displayStatus);
+INCLUDE_ASM("fe/festatememcard", displayStatus__15cFEStateMemCard);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
 
@@ -661,7 +661,7 @@ extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
 /**
  * Shows the memory-card manager's status message in the screen's "mc messages" text while a load or a card check runs.
  *
- * The memory-card state's override of vtable slot +0xD4 (cFEMemCard_displayStatus in the base vtable). When the
+ * The memory-card state's override of vtable slot +0xD4 (cFEMemCard::displayStatus in the base vtable). When the
  * manager's mState is a load state (kMCOverlay_LoadStart..LoadDoneWait) or a check state (kMCOverlay_CheckCardsWait,
  * CheckCards, ReadingCard, InitCardsCheck..InitFileCheckDevice), it fetches the message (cMCOverlayManager_GetMessage,
  * 800 chars), word-wraps it into the object (cUIText_setUnicodeStringWrap) and shows it (slot 9 with 1); otherwise it
@@ -691,7 +691,7 @@ void cFEStateMemCard::displayStatus()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_startProfileRead);
+INCLUDE_ASM("fe/festatememcard", startProfileRead__15cFEStateMemCard);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
@@ -707,7 +707,7 @@ extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int 
  * cFEStateMemCard::mProfileFile goes into the manager's mFileCursor and the screen's mSlot, and the manager moves to
  * InitFileCheckWait (53). mFileName becomes the wildcard "%s-%s*" of the product code
  * (cMCOverlayManager_getProductCode) and the profile file name (cMCOverlayManager_getFileName with type 1). Then
- * cFEMemCard_SetLoadPressed(state, 1), mIsProcessing = 1, and "@loadanim" (from the engine's animation bank) plays on
+ * cFEMemCard::SetLoadPressed(state, 1), mIsProcessing = 1, and "@loadanim" (from the engine's animation bank) plays on
  * the "exclam" object when both exist. The cBE_getInterface(cBE_getBE(), 5) result is discarded; the stage and mType
  * are stored twice.
  */
@@ -749,7 +749,7 @@ void cFEStateMemCard::startProfileRead()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_startSettingsRead);
+INCLUDE_ASM("fe/festatememcard", startSettingsRead__15cFEStateMemCard);
 #ifdef SKIP_ASM
 /**
  * Starts reading the settings file from the memory card (stage 4).
@@ -758,7 +758,7 @@ INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_startSettingsRead);
  * the screen's file type (mType) to 2 and its mSlot to 0, the manager's read size to the save-game size
  * (cBESaveInterface::getSaveGameSize, cMCOverlayManager_readSetSize) and its file type to 2
  * (cMCOverlayManager_readSetFileType), and moves the manager to InitFileCheckWait (53, SetState). Plays "@loadanim" on
- * the "exclam" object when both exist, then cFEMemCard_SetLoadPressed(state, 1) and mIsProcessing = 1. The
+ * the "exclam" object when both exist, then cFEMemCard::SetLoadPressed(state, 1) and mIsProcessing = 1. The
  * cBE_getInterface(cBE_getBE(), 5) result is discarded.
  */
 void cFEStateMemCard::startSettingsRead()
@@ -789,7 +789,7 @@ void cFEStateMemCard::startSettingsRead()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_updateFreeSpaceCheckState);
+INCLUDE_ASM("fe/festatememcard", updateFreeSpaceCheckState__15cFEStateMemCard);
 #ifdef SKIP_ASM
 // The missing-file bits of mMissingSavedFileTypeFlags (names ours: each bit is cleared when the card holds files of
 // the type just read: stage 0 kMCFileType_Settings, stage 1 kMCFileType_Profile, stage 2 kMCFileType_Replay).
@@ -858,7 +858,7 @@ void cFEStateMemCard::updateFreeSpaceCheckState()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_onInputBegin__FPv);
+INCLUDE_ASM("fe/festatememcard", onInputBegin__15cFEStateMemCardP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Leaves controller input to the memory-card state's screens.

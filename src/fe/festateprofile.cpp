@@ -45,7 +45,7 @@
 #include "util/bxps2memcard.h"
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileSelect_cFEStateProfileSelect1);
+INCLUDE_ASM("fe/festateprofile", __21cFEStateProfileSelectP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the profile select state on the engine the caller passes.
@@ -62,7 +62,7 @@ cFEStateProfileSelect::cFEStateProfileSelect(cUIEngine* engine) : cFEState(engin
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileSelect_onCreateScreen);
+INCLUDE_ASM("fe/festateprofile", onCreateScreen__21cFEStateProfileSelect);
 #ifdef SKIP_ASM
 /**
  * Creates the profile select screen ("05sel_prof") and shows its first frame.
@@ -79,7 +79,7 @@ void cFEStateProfileSelect::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileSelect_onWidgetEvent);
+INCLUDE_ASM("fe/festateprofile", onWidgetEvent__21cFEStateProfileSelectP8cUIThingUi);
 #ifdef SKIP_ASM
 // A tARGB with EA's (A, R, G, B) constructor (ours has none).
 struct tARGBInit : tARGB {
@@ -128,12 +128,12 @@ void cFEStateProfileSelect::onWidgetEvent(cUIThing* menu, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_cFEStateProfileLoad);
+INCLUDE_ASM("fe/festateprofile", __19cFEStateProfileLoadP9cUIEngineiUc);
 #ifdef SKIP_ASM
 /**
  * Constructs the profile load screen for the controller that asked for it.
  *
- * Runs cFEMemCard_cFEMemCard2 (the memory card screen base, with 0), sets the state id (+0xC) to 0x23 and the vtable,
+ * Runs cFEMemCard::cFEMemCard (the memory card screen base, with 0), sets the state id (+0xC) to 0x23 and the vtable,
  * stores @p iType in cFEStateProfileLoad::mScreenAction, clears the work fields, turns the lowest set bit of
  * @p flags (of the first three) into a controller index (+0x22C) and finds which player (one, or two in a
  * two-player race) uses that controller (cBENewPlayerInterface::getPlayerCtrlID), storing it at +0x1CC and +0x44.
@@ -177,18 +177,18 @@ cFEStateProfileLoad::cFEStateProfileLoad(cUIEngine* pEngine, int iType, unsigned
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_onCreateScreen);
+INCLUDE_ASM("fe/festateprofile", onCreateScreen__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
-extern "C" void cFEStateProfileLoad_initGeneral(cFEStateProfileLoad* self);
-extern "C" void cFEStateProfileLoad_initCreateScreen(cFEStateProfileLoad* self);
-extern "C" void cFEStateProfileLoad_initLoadScreen(cFEStateProfileLoad* self);
-extern "C" void cFEStateProfileLoad_initSaveScreen(cFEStateProfileLoad* self);
+extern "C" void initGeneral__19cFEStateProfileLoad(cFEStateProfileLoad* self);
+extern "C" void initCreateScreen__19cFEStateProfileLoad(cFEStateProfileLoad* self);
+extern "C" void initLoadScreen__19cFEStateProfileLoad(cFEStateProfileLoad* self);
+extern "C" void initSaveScreen__19cFEStateProfileLoad(cFEStateProfileLoad* self);
 
 /**
  * Creates the profile load/save screen ("93profile_load") and sets it up for the current mode.
  *
  * After initGeneral, mode cFEStateProfileLoad::mScreenAction picks initCreateScreen (kScreenActionCreate),
- * cFEStateProfileLoad_initLoadScreen (kScreenActionLoad) or cFEStateProfileLoad_initSaveScreen (kScreenActionSave),
+ * cFEStateProfileLoad::initLoadScreen (kScreenActionLoad) or cFEStateProfileLoad::initSaveScreen (kScreenActionSave),
  * probably On Tour's initLoadScreen and initSaveScreen.
  */
 void cFEStateProfileLoad::onCreateScreen()
@@ -216,7 +216,7 @@ void cFEStateProfileLoad::onCreateScreen()
 
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_onRender2D__FPv);
+INCLUDE_ASM("fe/festateprofile", onRender2D__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
 /**
  * Draws the profile load screen by running cUIState_onRender2D.
@@ -230,7 +230,7 @@ void cFEStateProfileLoad::onRender2D()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_onWidgetMenu);
+INCLUDE_ASM("fe/festateprofile", onWidgetMenu__19cFEStateProfileLoadP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the profile load screen's menu events: refuses events the current screen cannot take.
@@ -267,7 +267,7 @@ int cFEStateProfileLoad::onWidgetMenu(cUIMenu* widget, unsigned int msg, unsigne
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_hideActionButtons);
+INCLUDE_ASM("fe/festateprofile", hideActionButtons__19cFEStateProfileLoadb);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the profile load screen's action buttons.
@@ -275,7 +275,7 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_hideActionButtons);
  * Does nothing when +0x234 already equals @p on. Otherwise sets "ps2x" visible when @p on is 0 and hidden when 1, and
  * likewise "btext3", "btext5" and "ps2sq" unless this is the load screen (cFEStateProfileLoad::mScreenAction
  * kScreenActionLoad), where it is "btext3a"; then stores @p on in +0x234. Fills slot +0x12C of cFEStateProfileLoad_vtbl
- * (cFEMemCard_hideActionButtons's slot).
+ * (cFEMemCard::hideActionButtons's slot).
  *
  * @param on  true to hide the buttons, false to show them
  */
@@ -297,14 +297,14 @@ void cFEStateProfileLoad::hideActionButtons(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_hideDeleteButton);
+INCLUDE_ASM("fe/festateprofile", hideDeleteButton__19cFEStateProfileLoadb);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the profile load screen's delete button.
  *
  * Except on the load screen (cFEStateProfileLoad::mScreenAction kScreenActionLoad) sets "btext5" and "ps2sq" visible
- * when @p on is false (cUIThing_setVisible); always stores !@p on in +0x220, which cFEStateProfileLoad_onWidgetMenu
- * tests for kONOPTION. Fills slot +0x134 of cFEStateProfileLoad_vtbl (cFEMemCard_hideDeleteButton's slot).
+ * when @p on is false (cUIThing_setVisible); always stores !@p on in +0x220, which cFEStateProfileLoad::onWidgetMenu
+ * tests for kONOPTION. Fills slot +0x134 of cFEStateProfileLoad_vtbl (cFEMemCard::hideDeleteButton's slot).
  *
  * @param on  true to hide the button
  */
@@ -320,15 +320,16 @@ void cFEStateProfileLoad::hideDeleteButton(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_hideMainButton);
+INCLUDE_ASM("fe/festateprofile", hideMainButton__19cFEStateProfileLoadbT1);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the profile load screen's main (accept) button.
  *
  * Except on the load screen (cFEStateProfileLoad::mScreenAction kScreenActionLoad) shows "btext3" and "ps2x" only when
  * @p saveBlocked is false; on the load screen shows "btext3a" and "ps2x" only when @p loadBlocked is false. The shown
- * state is also stored in mMainButtonActive, which cFEStateProfileLoad_onWidgetEvent and cFEStateProfileLoad_startSave
- * require. Fills slot +0x13C of cFEStateProfileLoad_vtbl (cFEMemCard_hideMainButton's slot).
+ * state is also stored in mMainButtonActive, which cFEStateProfileLoad::onWidgetEvent and
+ * cFEStateProfileLoad::startSave require. Fills slot +0x13C of cFEStateProfileLoad_vtbl (cFEMemCard::hideMainButton's
+ * slot).
  *
  * @param loadBlocked  true to hide the button on the load screen
  * @param saveBlocked  true to hide the button on the other screens
@@ -351,16 +352,16 @@ void cFEStateProfileLoad::hideMainButton(bool loadBlocked, bool saveBlocked)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_displayStatus);
+INCLUDE_ASM("fe/festateprofile", displayStatus__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
-extern "C" void cFEStateProfileLoad_displayOn(cFEStateProfileLoad* self);
-extern "C" void cFEStateProfileLoad_displayOff(cFEStateProfileLoad* self);
+extern "C" void displayOn__19cFEStateProfileLoad(cFEStateProfileLoad* self);
+extern "C" void displayOff__19cFEStateProfileLoad(cFEStateProfileLoad* self);
 
 /**
  * Redraws the profile load screen's card panel for the current display state.
  *
- * Runs cFEStateProfileLoad_displayOn when the display state (+0x214) is 3, otherwise cFEStateProfileLoad_displayOff. Fills slot +0xD4 of
- * cFEStateProfileLoad_vtbl (cFEMemCard_displayStatus's slot).
+ * Runs cFEStateProfileLoad::displayOn when the display state (+0x214) is 3, otherwise cFEStateProfileLoad::displayOff. Fills slot +0xD4 of
+ * cFEStateProfileLoad_vtbl (cFEMemCard::displayStatus's slot).
  */
 void cFEStateProfileLoad::displayStatus()
 {
@@ -373,7 +374,7 @@ void cFEStateProfileLoad::displayStatus()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_displayOn);
+INCLUDE_ASM("fe/festateprofile", displayOn__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsigned short* buf, int len);
 
@@ -387,7 +388,7 @@ static inline cUIText* getText_F2B8(cFEStateProfileLoad* self, char* name)
  * Refreshes the memory card panel and the six profile slot rows.
  *
  * Does nothing unless this state's virtual slot 42 returns true (probably: a card is ready). If the memory
- * card manager's profile object (+0x434) then fails its slot 53, calls cFEMemCard_callbackDisplayNoCards and cFEStateProfileLoad_displayOff and
+ * card manager's profile object (+0x434) then fails its slot 53, calls cFEMemCard::callbackDisplayNoCards and cFEStateProfileLoad::displayOff and
  * returns; otherwise it moves to state 3 (slot 35) if needed, shows the device name, fills
  * "player1".."player6" with the slot names (plus the "date%d"/"time%d" lines for used slots) and shows the
  * left/right device arrows when another device is available.
@@ -484,16 +485,16 @@ void cFEStateProfileLoad::displayOn()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_displayOff);
+INCLUDE_ASM("fe/festateprofile", displayOff__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
 /**
- * Resets the profile rows when no card is ready, or hands over to cFEStateProfileLoad_displayOn when one is.
+ * Resets the profile rows when no card is ready, or hands over to cFEStateProfileLoad::displayOn when one is.
  *
- * When this state's vtable slot 42 (cFEMemCard_displayFileOK) passes and the memory card (the card manager's mpMemCard) passes its
- * slot-53 check (cPS2MemCard_IsAvailable1), it switches the display state to 3 (slot 35, cFEMemCard_triggerDisplayState) and runs
- * cFEStateProfileLoad_displayOn. Otherwise it resets the six rows "player1" to "player6": slot 25
- * (cUIText_setUseStaticColour for a text) with 0 and setStatic(1). Called by cFEStateProfileLoad_displayStatus and by
- * cFEStateProfileLoad_displayOn when no card is found.
+ * When this state's vtable slot 42 (cFEMemCard::displayFileOK) passes and the memory card (the card manager's mpMemCard) passes its
+ * slot-53 check (cPS2MemCard_IsAvailable1), it switches the display state to 3 (slot 35, cFEMemCard::triggerDisplayState) and runs
+ * cFEStateProfileLoad::displayOn. Otherwise it resets the six rows "player1" to "player6": slot 25
+ * (cUIText_setUseStaticColour for a text) with 0 and setStatic(1). Called by cFEStateProfileLoad::displayStatus and by
+ * cFEStateProfileLoad::displayOn when no card is found.
  */
 void cFEStateProfileLoad::displayOff()
 {
@@ -516,7 +517,7 @@ void cFEStateProfileLoad::displayOff()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_updateDone);
+INCLUDE_ASM("fe/festateprofile", updateDone__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
 /**
  * Leaves the profile load screen once its card work is done, going where +0x27C says.
@@ -527,8 +528,8 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_updateDone);
  * a race on the new-race interface (game mode 4, event 0xC), sets cBENewRaceInterface::bIsBamLocation to 1 and the
  * location (cBENewRaceInterface_newRace.iLocationIdx) to the player's last hub (cBENewPlayerInterface::getLastHub),
  * submits it (the interface's vtable slot 1, cBENewRaceInterface::submit) and makes a new cPreGameLoadScreen the next
- * app module. kQuitToTitle clears gInLodge and pushes a new title state (cFEStateTitle_cFEStateTitle1,
- * "cFEStateTitle"). Sets +0x1AC afterwards. Fills slot +0x10C of cFEStateProfileLoad_vtbl (cFEMemCard_updateDone's
+ * app module. kQuitToTitle clears gInLodge and pushes a new title state (cFEStateTitle::cFEStateTitle1,
+ * "cFEStateTitle"). Sets +0x1AC afterwards. Fills slot +0x10C of cFEStateProfileLoad_vtbl (cFEMemCard::updateDone's
  * slot).
  */
 void cFEStateProfileLoad::updateDone()
@@ -562,12 +563,12 @@ void cFEStateProfileLoad::updateDone()
 
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_onDestroyScreen__FPv);
+INCLUDE_ASM("fe/festateprofile", onDestroyScreen__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
 /**
  * Destroys the profile-load screen: runs the shared profile screen teardown, then clears the word at +0x1A4.
  *
- * The teardown, cFEMemCard_onDestroyScreen(), calls helpers of back-end interface 5, runs three memory card manager calls
+ * The teardown, cFEMemCard::onDestroyScreen(), calls helpers of back-end interface 5, runs three memory card manager calls
  * when its word at +0x434 is set, and frees the buffer at +0x1D4 when one is held.
  */
 void cFEStateProfileLoad::onDestroyScreen()
@@ -578,7 +579,7 @@ void cFEStateProfileLoad::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_startSave);
+INCLUDE_ASM("fe/festateprofile", startSave__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
 
@@ -590,7 +591,7 @@ extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
  * status popup is already up (mIsStatusPopupOn) or mAutoLoadOn is set, it sets mPopupType to 22, fetches the card
  * manager's message (cMCOverlayManager_GetMessage, 800 characters into a 1600-byte "Temp String" buffer), shows it in
  * the status popup (getPopup, with 1, 1, 0, 0, 1), sets mIsStatusPopupOn and frees the buffer. Called by
- * cFEStateProfileLoad_onWidgetEvent once a profile name has been entered.
+ * cFEStateProfileLoad::onWidgetEvent once a profile name has been entered.
  */
 void cFEStateProfileLoad::startSave()
 {
@@ -614,7 +615,7 @@ void cFEStateProfileLoad::startSave()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_onWidgetEvent);
+INCLUDE_ASM("fe/festateprofile", onWidgetEvent__19cFEStateProfileLoadP8cUIThingUi);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_SetAction(void* mp, int a1);
 
@@ -633,16 +634,16 @@ static inline unsigned short* GetText_K18FD90(char* key)
  * kScreenActionCreate or kScreenActionSave), in state kCHECKING with the main button active (+0x224), it opens the
  * name keyboard: the first time it builds a cKeyboardPopup ("Keyboard", 1092 bytes) with miCurrentKey 55, at most 8
  * and at least 1 character, key 75 (space) included in both key sets, mbDisableForFirst set, keys 0xF-0x18 excluded
- * from the alternate set (cKeyboardPopup_setDisableShiftNumbers) and keys 14, 25, 26, 39, 40, 52, 53, 64, 65 and 66
+ * from the alternate set (cKeyboardPopup::setDisableShiftNumbers) and keys 14, 25, 26, 39, 40, 52, 53, 64, 65 and 66
  * from both; each time it sets the "kT_KEYUserName" label, mbClearOnFirst and the player's current name, pushes it as
  * a popup on the engine's state stack (cUIStateStack_pushPopup) and sets +0x1A0 and clears +0x19C. On the load screen
  * (kScreenActionLoad) with the main button active it starts a load of file type 1 (cMCOverlayManager_readSetFileType)
- * and calls this state's vtable slot 44 (cFEMemCard_confirmLoad).
+ * and calls this state's vtable slot 44 (cFEMemCard::confirmLoad).
  *
  * kONKEYBOARDEND (the keyboard is done): stores the entered name (mszEditString) as the player's name
  * (cBENewPlayerInterface::setPlayerName, for the player at +0x1CC) and in the manager's mNewFileName, or
  * "kT_MEMPlayerName" formatted with the player number when it is empty; submits the player interface (vtable slot 1,
- * cBENewPlayerInterface::submit) and starts the save (cFEStateProfileLoad_startSave).
+ * cBENewPlayerInterface::submit) and starts the save (cFEStateProfileLoad::startSave).
  *
  * kONPREV (back): unless busy is 1 or state is kDONE, sets +0x1E4, resets the manager (cMCOverlayManager_SetState,
  * kMCOverlay_Idle) when state is kSTART, kCHECKING or kSKIP, and sets state kDONE. kONOPTION: unless busy, in state
@@ -766,7 +767,7 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initGeneral);
+INCLUDE_ASM("fe/festateprofile", initGeneral__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -816,7 +817,7 @@ void cFEStateProfileLoad::initGeneral()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initCreateScreen);
+INCLUDE_ASM("fe/festateprofile", initCreateScreen__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -842,14 +843,14 @@ void cFEStateProfileLoad::initCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initLoadScreen);
+INCLUDE_ASM("fe/festateprofile", initLoadScreen__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
 /**
  * Sets up the profile screen as the load screen.
  *
  * Shows "Title_LoadProfile", "helptext_load" and "btext3a", hides "ps2sq" (cUIThing_setVisible), clears
  * mDeleteButtonActive, sets mMainButtonActive and clears the card manager's mPollForFullCard.
- * cFEStateProfileLoad_onCreateScreen runs it when cFEStateProfileLoad::mScreenAction is kScreenActionLoad.
+ * cFEStateProfileLoad::onCreateScreen runs it when cFEStateProfileLoad::mScreenAction is kScreenActionLoad.
  */
 void cFEStateProfileLoad::initLoadScreen()
 {
@@ -864,13 +865,13 @@ void cFEStateProfileLoad::initLoadScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initSaveScreen);
+INCLUDE_ASM("fe/festateprofile", initSaveScreen__19cFEStateProfileLoad);
 #ifdef SKIP_ASM
 /**
  * Sets up the profile screen as the save screen.
  *
  * Shows "Title_SaveProfile", "helptext_save", "btext3" and "btext5" (cUIThing_setVisible) and sets
- * mDeleteButtonActive and mMainButtonActive. cFEStateProfileLoad_onCreateScreen
+ * mDeleteButtonActive and mMainButtonActive. cFEStateProfileLoad::onCreateScreen
  * runs it when cFEStateProfileLoad::mScreenAction is kScreenActionSave.
  */
 void cFEStateProfileLoad::initSaveScreen()

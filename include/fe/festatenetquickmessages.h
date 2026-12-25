@@ -7,14 +7,14 @@
 // cFEStateNet state (fe/festatenet.h, 0x6D0). EA's name: the allocation tag only (the preview keeps no inline of it).
 // EA's source file is not known (its code follows cFEStateNetSSXWorld's and precedes cFEStateStats', in both builds).
 //
-// Size 0x6FC: cMemMan_alloc(0x6FC, "cFEStateNetQuickMessages") + cFEStateNetQuickMessages_cFEStateNetQuickMessages(mem, pEngine) (cFEStateNetSSXWorld_onWidgetEvent, the only
-// site); mpMessage[9] ends at 0x6FC. Constructors cFEStateNetQuickMessages_cFEStateNetQuickMessages (cFEStateNet(pEngine, 0), vtable cFEStateNetQuickMessages_vtbl,
+// Size 0x6FC: cMemMan_alloc(0x6FC, "cFEStateNetQuickMessages") + cFEStateNetQuickMessages::cFEStateNetQuickMessages(mem, pEngine) (cFEStateNetSSXWorld::onWidgetEvent, the only
+// site); mpMessage[9] ends at 0x6FC. Constructors cFEStateNetQuickMessages::cFEStateNetQuickMessages (cFEStateNet(pEngine, 0), vtable cFEStateNetQuickMessages_vtbl,
 // mHashName
-// 0x4B) and the default cFEStateNetQuickMessages_cFEStateNetQuickMessages1 (fe/all_in_one_festate); destructor
+// 0x4B) and the default cFEStateNetQuickMessages::cFEStateNetQuickMessages (fe/all_in_one_festate); destructor
 // cFEStateNetQuickMessages__cFEStateNetQuickMessages (fe/all_in_one_festate; slot 1). Retail
-// vtable cFEStateNetQuickMessages_vtbl (32 slots: 4 onCreateScreen cFEStateNetQuickMessages_onCreateScreen, 7 cFEStateNetQuickMessages_onGainTransition, 12 onUpdate cFEStateNetQuickMessages_onUpdate, 17
-// onPopupEvent cFEStateNetQuickMessages_onPopupEvent, 18 onWidgetCreate cFEStateNetQuickMessages_onWidgetCreate, 19 onWidgetEvent cFEStateNetQuickMessages_onWidgetEvent, 25 cFEStateNetQuickMessages_fillHelpPopup
-// (help), 31 cFEStateNet's cFEStateNet_onNetEvent). Methods: fe/festatenetquickmessages 0x1C20F8-0x1C2C50.
+// vtable cFEStateNetQuickMessages_vtbl (32 slots: 4 onCreateScreen cFEStateNetQuickMessages::onCreateScreen, 7 cFEStateNetQuickMessages::onGainTransition, 12 onUpdate cFEStateNetQuickMessages::onUpdate, 17
+// onPopupEvent cFEStateNetQuickMessages::onPopupEvent, 18 onWidgetCreate cFEStateNetQuickMessages::onWidgetCreate, 19 onWidgetEvent cFEStateNetQuickMessages::onWidgetEvent, 25 cFEStateNetQuickMessages::fillHelpPopup
+// (help), 31 cFEStateNet's cFEStateNet::onNetEvent). Methods: fe/festatenetquickmessages 0x1C20F8-0x1C2C50.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
 // these classes (On Tour has no online FE), so the own fields are named from their retail use unless noted.
@@ -39,48 +39,46 @@ struct cUIText;
 struct cFEStateNetQuickMessages : public cFEStateNet {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cFEStateNetQuickMessages_vtbl (vtables.tsv; 32 slots), stored by
-    //       cFEStateNetQuickMessages_cFEStateNetQuickMessages / cFEStateNetQuickMessages_cFEStateNetQuickMessages1
+    //       cFEStateNetQuickMessages::cFEStateNetQuickMessages / cFEStateNetQuickMessages::cFEStateNetQuickMessages
     //       after the cFEStateNet ctor and by the destructor cFEStateNetQuickMessages__cFEStateNetQuickMessages
     // cFEStateNetQuickMessages's notes on cUIState's fields:
-    //   mHashName: [P] cUIState::getHashName (ui/uistate.h); [R] cFEStateNetQuickMessages_cFEStateNetQuickMessages
+    //   mHashName: [P] cUIState::getHashName (ui/uistate.h); [R] cFEStateNetQuickMessages::cFEStateNetQuickMessages
     //       stores 0x4B
     //   mpEngine: [R] the ctor's engine argument; [U] passed to every child state's ctor (cMemMan_alloc(..) +
     //       ctor(mem, mpEngine)); mpEngine + 0x18 = the state stack
-    //   mpParentState: [U] cFEStateNet_onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
+    //   mpParentState: [U] cFEStateNet::onNestedChallengePopupEvent calls its slot 17 (onPopupEvent)
     //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
     //       cUIScreen_getObjectByHashName(mpScreen, ...) everywhere
-    //   mUserNum: [R] cUIState ctor -1, then cFEStateNet_cFEStateNet stores 0 (sb)
+    //   mUserNum: [R] cUIState ctor -1, then cFEStateNet::cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateNetQuickMessages
-    int mbChanged;                  // 0x6D0 [U] onCreateScreen cFEStateNetQuickMessages_onCreateScreen clears it; cFEStateNetQuickMessages_handleKeyboardText (a message
-                                    //       edited) and cFEStateNetQuickMessages_onResetMessagesPopupEvent (popup 0xF: defaults restored, cBEOptionInterface::resetAllQuickKeys)
-                                    //       set 1; onWidgetEvent cFEStateNetQuickMessages_onWidgetEvent on "back" asks
+    int mbChanged;                  // 0x6D0 [U] onCreateScreen cFEStateNetQuickMessages::onCreateScreen clears it; cFEStateNetQuickMessages::handleKeyboardText (a message
+                                    //       edited) and cFEStateNetQuickMessages::onResetMessagesPopupEvent (popup 0xF: defaults restored, cBEOptionInterface::resetAllQuickKeys)
+                                    //       set 1; onWidgetEvent cFEStateNetQuickMessages::onWidgetEvent on "back" asks
                                     //       "kT_POPUP206SaveQuickMessage" when set, else returns to
                                     //       cFEStateNetSSXWorld
-    cUIText* mpMessage[10];         // 0x6D4 [U] onWidgetCreate cFEStateNetQuickMessages_onWidgetCreate: widgets "message00".."message09"
-                                    //       (miMiscData = i); cFEStateNetQuickMessages_showMessageRow writes "Q<i+1>: " + message i into
-                                    //       mpMessage[i] (cFEStateNetQuickMessages_setFittedText)
+    cUIText* mpMessage[10];         // 0x6D4 [U] onWidgetCreate cFEStateNetQuickMessages::onWidgetCreate: widgets "message00".."message09"
+                                    //       (miMiscData = i); cFEStateNetQuickMessages::showMessageRow writes "Q<i+1>: " + message i into
+                                    //       mpMessage[i] (cFEStateNetQuickMessages::setFittedText)
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateNetQuickMessages(cUIEngine* pEngine) __asm__("cFEStateNetQuickMessages_cFEStateNetQuickMessages");
-    cFEStateNetQuickMessages() __asm__("cFEStateNetQuickMessages_cFEStateNetQuickMessages1");
+    cFEStateNetQuickMessages(cUIEngine* pEngine) __asm__("__24cFEStateNetQuickMessagesP9cUIEngine");
+    cFEStateNetQuickMessages();
     virtual ~cFEStateNetQuickMessages();   // g++'s own symbol _$_24cFEStateNetQuickMessages (the retail label renamed)
-    virtual void onPopupEvent(cUIState*pPopup, unsigned int Event) __asm__("cFEStateNetQuickMessages_onPopupEvent");
-    virtual void onCreateScreen() __asm__("cFEStateNetQuickMessages_onCreateScreen");
-    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEStateNetQuickMessages_onGainTransition");
-    virtual void onUpdate() __asm__("cFEStateNetQuickMessages_onUpdate__FPv");
-    virtual void onWidgetEvent(cUIThing* w, unsigned int msg) __asm__("cFEStateNetQuickMessages_onWidgetEvent");
-    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateNetQuickMessages_onWidgetCreate");
-    void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateNetQuickMessages_fillHelpPopup");
-    void showAllMessageRows() __asm__("cFEStateNetQuickMessages_showAllMessageRows");
-    void setFittedText(cUIText* vtext, char* str) __asm__("cFEStateNetQuickMessages_setFittedText");
-    void handleKeyboardText() __asm__("cFEStateNetQuickMessages_handleKeyboardText");
-    void onResetMessagesPopupEvent(cUIState* popup, int event)
-        __asm__("cFEStateNetQuickMessages_onResetMessagesPopupEvent");
-    void onSaveChangesPopupEvent(cUIState* popup, int event)
-        __asm__("cFEStateNetQuickMessages_onSaveChangesPopupEvent");
-    int isChanged() __asm__("cFEStateNetQuickMessages_isChanged");
-    void showMessageRow(int idx) __asm__("cFEStateNetQuickMessages_showMessageRow");
+    virtual void onPopupEvent(cUIState*pPopup, unsigned int Event);
+    virtual void onCreateScreen();
+    virtual bool onGainTransition(bool bFirstTime);
+    virtual void onUpdate();
+    virtual void onWidgetEvent(cUIThing* w, unsigned int msg);
+    virtual void onWidgetCreate(cUIThing* pWidget);
+    void fillHelpPopup(cFEStateNetHelpPopup* popup);
+    void showAllMessageRows();
+    void setFittedText(cUIText* vtext, char* str);
+    void handleKeyboardText();
+    void onResetMessagesPopupEvent(cUIState* popup, int event);
+    void onSaveChangesPopupEvent(cUIState* popup, int event);
+    int isChanged();
+    void showMessageRow(int idx);
 };
 
 CHECK_OFFSET(cFEStateNetQuickMessages, mbChanged, 0x6D0);

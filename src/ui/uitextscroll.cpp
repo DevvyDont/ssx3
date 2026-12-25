@@ -660,7 +660,7 @@ INCLUDE_ASM("ui/uitextscroll", cUITextScroll_getStringByIndex);
 /**
  * Returns entry @p i of a text scroller's line table (+0xBC), or 0 when there is no table or @p i is out of range.
  *
- * The count is the unsigned short at +0xC8. cFEStateCredits_onRender2D uses it.
+ * The count is the unsigned short at +0xC8. cFEStateCredits::onRender2D uses it.
  *
  * @param i  the line index
  * @return the line, or 0

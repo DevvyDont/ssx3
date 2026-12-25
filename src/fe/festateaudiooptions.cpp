@@ -23,7 +23,7 @@
 #include "ui/uimenu.h"
 
 //100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_cFEStateAudioOptions);
+INCLUDE_ASM("fe/festateaudiooptions", __20cFEStateAudioOptionsP9cUIEngineSci);
 #ifdef SKIP_ASM
 /**
  * Constructs the audio options state for one player.
@@ -68,7 +68,7 @@ cFEStateAudioOptions::cFEStateAudioOptions(cUIEngine* engine, signed char idx, i
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onCreateScreen);
+INCLUDE_ASM("fe/festateaudiooptions", onCreateScreen__20cFEStateAudioOptions);
 #ifdef SKIP_ASM
 /**
  * Opens the audio options screen: the PDA version ("142audio_pda") in game, otherwise "140audio".
@@ -100,7 +100,7 @@ void cFEStateAudioOptions::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onDestroyScreen);
+INCLUDE_ASM("fe/festateaudiooptions", onDestroyScreen__20cFEStateAudioOptions);
 #ifdef SKIP_ASM
 /**
  * Closes the audio options screen; in game it first tells the "hud" state handleEvent(4, 0).
@@ -119,7 +119,7 @@ void cFEStateAudioOptions::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onGainTransition);
+INCLUDE_ASM("fe/festateaudiooptions", onGainTransition__20cFEStateAudioOptionsb);
 #ifdef SKIP_ASM
 /**
  * On the first transition with an empty playlist, hides the options that need songs.
@@ -146,14 +146,14 @@ bool cFEStateAudioOptions::onGainTransition(bool bFirstTime)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onGainFocus);
+INCLUDE_ASM("fe/festateaudiooptions", onGainFocus__20cFEStateAudioOptionsP8cUIState);
 #ifdef SKIP_ASM
 /**
  * When the playlist is empty, shows the song options but greyed out and disabled.
  *
  * "request line", "playlist" and (unless in the store) "edit req" are made visible, switched to the disabled
  * colour and disabled; the "2box" and "3box" ticks are made visible and coloured with gDisableColour. Then
- * runs cFEState_onGainFocus().
+ * runs cFEState::onGainFocus().
  *
  * @param pPrevState  the state that had focus before (On Tour cUIState*)
  */
@@ -181,7 +181,7 @@ void cFEStateAudioOptions::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onWidgetCreate);
+INCLUDE_ASM("fe/festateaudiooptions", onWidgetCreate__20cFEStateAudioOptionsP8cUIThing);
 #ifdef SKIP_ASM
 static inline void SetText_6540(void* vw, int text)
 {
@@ -270,7 +270,7 @@ void cFEStateAudioOptions::onWidgetCreate(cUIThing* w)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onWidgetEvent);
+INCLUDE_ASM("fe/festateaudiooptions", onWidgetEvent__20cFEStateAudioOptionsP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
@@ -418,7 +418,7 @@ void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onWidgetMenu);
+INCLUDE_ASM("fe/festateaudiooptions", onWidgetMenu__20cFEStateAudioOptionsP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Refuses kONNEXT on the request-line, big-mountain or edit entries when they are unavailable, and blocks

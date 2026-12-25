@@ -33,9 +33,9 @@ struct cReplayFramePtr;
 
 struct cBE {
     int BoardType;                   // 0x0 [O] cBE::BoardType, the first member (tBoardTypes: kBoard_Board 0,
-                                     //     kBoard_Skis 1; an enum, a word); [U] cDebugMenuScreen_cDebugMenuScreen
+                                     //     kBoard_Skis 1; an enum, a word); [U] cDebugMenuScreen::cDebugMenuScreen
                                      //     stores its CurrentBoard ([O] tBoardTypes, fe/debugfe.h) here
-                                     //     (`*(int*)cBE_getBE() =`), cDebugMenuScreen_update stores it after cycling
+                                     //     (`*(int*)cBE_getBE() =`), cDebugMenuScreen::update stores it after cycling
                                      //     (sw 0x0 via SSXApp->BE) and reloads it after a game (lw 0x0); no other
                                      //     retail access
 

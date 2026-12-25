@@ -1676,7 +1676,7 @@ INCLUDE_ASM("seg/seg_2EEF50", _Utf8DecodeStringToUCS2);
  * Decodes a UTF-8 string into UCS-2.
  *
  * Decodes with Utf8_decodeChar while fewer than @p size - 1 characters are written; sequences longer than three bytes are
- * skipped. cFEStateNet_showBuddyPresence and cFEStateNetConfig_loadConfigs call it.
+ * skipped. cFEStateNet::showBuddyPresence and cFEStateNetConfig::loadConfigs call it.
  *
  * @param dst  the UCS-2 output
  * @param size  the output size in characters

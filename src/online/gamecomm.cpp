@@ -1036,7 +1036,7 @@ extern "C" int cGameComm_readPacket_8160(int, int, int, int) __asm__("cGameComm_
 /**
  * Reads a text message from the peer (a packet of type 1, cGameComm_readPacket).
  *
- * The chat screens (cOVState_onUpdate_HandleIncomingChat and the trophy screen) call it with a 65-byte buffer.
+ * The chat screens (cOVState::onUpdate_HandleIncomingChat and the trophy screen) call it with a 65-byte buffer.
  *
  * @param gameComm  the game link
  * @param data  the buffer

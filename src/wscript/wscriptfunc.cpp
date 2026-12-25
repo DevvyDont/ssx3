@@ -4217,7 +4217,7 @@ CHECK_SIZE(tIsIconEnabledData, 0x8);
  *
  * Type kScriptIcon_Multiplier, kScriptIcon_PowerUp and kScriptIcon_Points test bits 6,
          8 and 7 of the rule word D_005308D0
- * (rules 10, 12 and 11 of cFEStateRuleSelect_updateBE): the int result in @p ret is 1 when the bit is clear, else 0.
+ * (rules 10, 12 and 11 of cFEStateRuleSelect::updateBE): the int result in @p ret is 1 when the bit is clear, else 0.
  * Other types give 1.
  *
  * @param numArgs  the number of script arguments

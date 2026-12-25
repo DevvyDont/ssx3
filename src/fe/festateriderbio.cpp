@@ -28,13 +28,13 @@
 #include "ui/uitextscroll.h"
 
 //100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_cFEStateRiderBio);
+INCLUDE_ASM("fe/festateriderbio", __16cFEStateRiderBioP9cUIEngineSc);
 #ifdef SKIP_ASM
 /**
  * Constructs the rider bio state (state id 0xF) for a user.
  *
  * Runs the cUIState constructor (cUIState_cUIState) on @p engine, installs cFEStateRiderBio_vtbl, stores @p userNum (as a
- * signed char) at +0x44 and the user's controller bits at +0x15 (cFECustom_getPlayerCtrlMask on the engine's owner).
+ * signed char) at +0x44 and the user's controller bits at +0x15 (cFECustom::getPlayerCtrlMask on the engine's owner).
  * cFECustom_getNextState allocates it as "cFEStateRiderBio" (80 bytes) with the current state's user number.
  *
  * @param engine  the UI engine
@@ -50,10 +50,10 @@ cFEStateRiderBio::cFEStateRiderBio(cUIEngine* engine, signed char userNum) : cFE
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_onCreateScreen);
+INCLUDE_ASM("fe/festateriderbio", onCreateScreen__16cFEStateRiderBio);
 #ifdef SKIP_ASM
-extern "C" void cFEStateRiderBio_setupBioScreen(cFEStateRiderBio* self);
-extern "C" void cFEStateRiderBio_setupCharPics(cFEStateRiderBio* self);
+extern "C" void setupBioScreen__16cFEStateRiderBio(cFEStateRiderBio* self);
+extern "C" void setupCharPics__16cFEStateRiderBio(cFEStateRiderBio* self);
 
 
 /**
@@ -61,7 +61,7 @@ extern "C" void cFEStateRiderBio_setupCharPics(cFEStateRiderBio* self);
  *
  * Adds "kT_14Heading1" to "kT_14Heading4" to "ListBox0000", stores the character ID of player mUserNum
  * (+0x44) at +0x48 (then discards the player interface, its vtable slot 2), selects page 0 (+0x4C), shows
- * that page (cFEStateRiderBio_setupBioScreen) and shows only this rider's "<name>" and "<name>_s" objects (cFEStateRiderBio_setupCharPics).
+ * that page (cFEStateRiderBio::setupBioScreen) and shows only this rider's "<name>" and "<name>_s" objects (cFEStateRiderBio::setupCharPics).
  */
 void cFEStateRiderBio::onCreateScreen()
 {
@@ -88,19 +88,19 @@ void cFEStateRiderBio::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_setupBioScreen);
+INCLUDE_ASM("fe/festateriderbio", setupBioScreen__16cFEStateRiderBio);
 #ifdef SKIP_ASM
-extern "C" void cFEStateRiderBio_fillDNAInfo(cFEStateRiderBio* self);
-extern "C" void cFEStateRiderBio_fillFavesInfo(cFEStateRiderBio* self);
-extern "C" void cFEStateRiderBio_fillQnAInfo(cFEStateRiderBio* self);
-extern "C" void cFEStateRiderBio_fillBioInfo(cFEStateRiderBio* self);
+extern "C" void fillDNAInfo__16cFEStateRiderBio(cFEStateRiderBio* self);
+extern "C" void fillFavesInfo__16cFEStateRiderBio(cFEStateRiderBio* self);
+extern "C" void fillQnAInfo__16cFEStateRiderBio(cFEStateRiderBio* self);
+extern "C" void fillBioInfo__16cFEStateRiderBio(cFEStateRiderBio* self);
 
 /**
  * Shows the rider-bio page selected by +0x4C (On Tour mScreen) and fills it.
  *
- * Page 0 is DNA ("DNALabels", "DNAText", cFEStateRiderBio_fillDNAInfo), 1 favourites ("FavesLabels", "FavesText",
- * cFEStateRiderBio_fillFavesInfo), 2 Q&A ("QNALabels", "QNAText", cFEStateRiderBio_fillQnAInfo) and 3 the bio
- * ("BIOAutoScrollText", cFEStateRiderBio_fillBioInfo). The page's objects are shown and the other pages' hidden
+ * Page 0 is DNA ("DNALabels", "DNAText", cFEStateRiderBio::fillDNAInfo), 1 favourites ("FavesLabels", "FavesText",
+ * cFEStateRiderBio::fillFavesInfo), 2 Q&A ("QNALabels", "QNAText", cFEStateRiderBio::fillQnAInfo) and 3 the bio
+ * ("BIOAutoScrollText", cFEStateRiderBio::fillBioInfo). The page's objects are shown and the other pages' hidden
  * (cUIState_showObjSafe, cUIState_hideObjSafe); "vertical_dash" and "horizontal_dash" are shown on pages 0-1 and hidden
  * on 2-3. Any other value does nothing.
  */
@@ -160,7 +160,7 @@ void cFEStateRiderBio::setupBioScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_setupCharPics);
+INCLUDE_ASM("fe/festateriderbio", setupCharPics__16cFEStateRiderBio);
 #ifdef SKIP_ASM
 struct sNames_0CD8 {
     char* name[10];
@@ -192,7 +192,7 @@ void cFEStateRiderBio::setupCharPics()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_fillDNAInfo);
+INCLUDE_ASM("fe/festateriderbio", fillDNAInfo__16cFEStateRiderBio);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -222,7 +222,7 @@ void cFEStateRiderBio::fillDNAInfo()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_fillFavesInfo);
+INCLUDE_ASM("fe/festateriderbio", fillFavesInfo__16cFEStateRiderBio);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -252,7 +252,7 @@ void cFEStateRiderBio::fillFavesInfo()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_fillQnAInfo);
+INCLUDE_ASM("fe/festateriderbio", fillQnAInfo__16cFEStateRiderBio);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -282,7 +282,7 @@ void cFEStateRiderBio::fillQnAInfo()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_fillBioInfo);
+INCLUDE_ASM("fe/festateriderbio", fillBioInfo__16cFEStateRiderBio);
 #ifdef SKIP_ASM
 /**
  * Fills the biography page: puts "kT_FULLBIO1" + the rider's name into the "BIOAutoScrollText" scroller.
@@ -305,14 +305,15 @@ void cFEStateRiderBio::fillBioInfo()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_onWidgetEvent);
+INCLUDE_ASM("fe/festateriderbio", onWidgetEvent__16cFEStateRiderBioP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Handles the rider bio screen's widget events: probably going back, and switching the page shown.
  *
  * kONPREV asks the engine's custom interface (vtable slot 5, probably getPrevState) for the state to go to,
  * passing the widget's misc data, and pushes it when there is one. kONCHANGE takes the widget's current
- * list-box entry (+0x319) as the page (+0x4C) and shows it (cFEStateRiderBio_setupBioScreen). A null widget is ignored.
+ * list-box entry (+0x319) as the page (+0x4C) and shows it (cFEStateRiderBio::setupBioScreen). A null widget is
+ * ignored.
  *
  * @param item  the widget (On Tour pWidget)
  * @param msg  the event (On Tour Event)

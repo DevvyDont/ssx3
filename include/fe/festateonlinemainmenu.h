@@ -16,18 +16,18 @@
 
 struct cFEStateOnlineMainMenu : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
-    cFEStateOnlineMainMenu(cUIEngine* pEngine) __asm__("cFEStateOnlineMainMenu_cFEStateOnlineMainMenu");
-    cFEStateOnlineMainMenu() __asm__("cFEStateOnlineMainMenu_cFEStateOnlineMainMenu1");
+    cFEStateOnlineMainMenu(cUIEngine* pEngine) __asm__("__22cFEStateOnlineMainMenuP9cUIEngine");
+    cFEStateOnlineMainMenu();
     virtual ~cFEStateOnlineMainMenu();   // g++'s own symbol _$_22cFEStateOnlineMainMenu (the retail label renamed)
-    virtual void onUpdate() __asm__("cFEStateOnlineMainMenu_onUpdate__FPv");
-    virtual void onCreateScreen() __asm__("cFEStateOnlineMainMenu_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* obj) __asm__("cFEStateOnlineMainMenu_onWidgetCreate");
-    virtual void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateOnlineMainMenu_fillHelpPopup");
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cFEStateOnlineMainMenu_onWidgetEvent");
-    void onLogOffPopupEvent(cUIState* popup, int event) __asm__("cFEStateOnlineMainMenu_onLogOffPopupEvent");
-    void onDisconnectPopupEvent(cUIState* popup, int event) __asm__("cFEStateOnlineMainMenu_onDisconnectPopupEvent");
-    virtual int onNetEvent(int msgId, void* data) __asm__("cFEStateOnlineMainMenu_onNetEvent");
-    virtual void onPopupEvent(cUIState* pPopup, unsigned int Event) __asm__("cFEStateOnlineMainMenu_onPopupEvent");
+    virtual void onUpdate();
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* obj);
+    virtual void fillHelpPopup(cFEStateNetHelpPopup* popup);
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
+    void onLogOffPopupEvent(cUIState* popup, int event);
+    void onDisconnectPopupEvent(cUIState* popup, int event);
+    virtual int onNetEvent(int msgId, void* data);
+    virtual void onPopupEvent(cUIState* pPopup, unsigned int Event);
 };
 
 CHECK_SIZE(cFEStateOnlineMainMenu, 0x6D0);

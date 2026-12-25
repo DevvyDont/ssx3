@@ -47,7 +47,7 @@ struct cUIScreen;
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onCreateScreen);
+INCLUDE_ASM("fe/ovstatereplay", onCreateScreen__15cOVState_REPLAY);
 #ifdef SKIP_ASM
 /**
  * Creates the replay overlay ("64replay"): hides the popup and help, shows the timeline toggle and sets the
@@ -102,7 +102,7 @@ void cOVState_REPLAY::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onWidgetCreate);
+INCLUDE_ASM("fe/ovstatereplay", onWidgetCreate__15cOVState_REPLAYP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Tags the replay menu's items with their choice ids and hides Save Replay for a loaded replay.
@@ -144,7 +144,7 @@ INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onWidgetMenu);
 /**
  * Gives the replay menu's notifications 2-5 the 0x101 feedback while the menu is open; buttons get none.
  *
- * Cross and Triangle are handled in cOVState_REPLAY_onInputBegin instead.
+ * Cross and Triangle are handled in cOVState_REPLAY::onInputBegin instead.
  *
  * @param pMenu  the menu (On Tour pMenu); unused
  * @param key  the menu event
@@ -165,7 +165,7 @@ extern "C" int cOVState_REPLAY_onWidgetMenu(cOVState_REPLAY* self, int pMenu, un
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onInputBegin);
+INCLUDE_ASM("fe/ovstatereplay", onInputBegin__15cOVState_REPLAYP8cUIInput);
 #ifdef SKIP_ASM
 class cUIScreen;
 int cInput_getState(void* self, int button) __asm__("cInput_getState__FPvi");
@@ -305,11 +305,11 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onUpdate);
+INCLUDE_ASM("fe/ovstatereplay", onUpdate__15cOVState_REPLAY);
 #ifdef SKIP_ASM
-extern "C" void cOVState_onUpdate(cOVState* self);
-extern "C" void cOVState_REPLAY_setupCameraName(cOVState_REPLAY* self);
-extern "C" void cOVState_REPLAY_setupTicker(cOVState_REPLAY* self);
+extern "C" void onUpdate__8cOVState(cOVState* self);
+extern "C" void setupCameraName__15cOVState_REPLAY(cOVState_REPLAY* self);
+extern "C" void setupTicker__15cOVState_REPLAY(cOVState_REPLAY* self);
 
 
 
@@ -317,7 +317,7 @@ extern "C" void cOVState_REPLAY_setupTicker(cOVState_REPLAY* self);
  * Updates the replay overlay: slides the help panel, shows the matching hints, and refreshes the camera name
  * and the progress ticker.
  *
- * After cOVState_onUpdate() the panel position (+0xA4) moves by the speed and stops at its ends (+0xAC /
+ * After cOVState::onUpdate() the panel position (+0xA4) moves by the speed and stops at its ends (+0xAC /
  * +0xB0); "hidehelp" shows at the start, "showhelp" at the end, and "bottom" takes the position as its y.
  * "ReplayMenuPopup" shows while the menu is open, else the replay advances (cReplay_updateCameraSelect).
  *
@@ -362,7 +362,7 @@ void cOVState_REPLAY::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_setupCameraName);
+INCLUDE_ASM("fe/ovstatereplay", setupCameraName__15cOVState_REPLAY);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -407,7 +407,7 @@ void cOVState_REPLAY::setupCameraName()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_setupTicker);
+INCLUDE_ASM("fe/ovstatereplay", setupTicker__15cOVState_REPLAY);
 #ifdef SKIP_ASM
 /**
  * Moves the "percentcomplete" marker along the timeline to the playback position.
@@ -435,7 +435,7 @@ void cOVState_REPLAY::setupTicker()
 
 
 //100%
-INCLUDE_ASM("fe/ovstatereplay", cOVState_onRender2D__FPv);
+INCLUDE_ASM("fe/ovstatereplay", onRender2D__8cOVState);
 #ifdef SKIP_ASM
 /**
  * Renders the overlay state's 2D layer with the shared UI-screen render routine cUIState_onRender2D().
@@ -447,7 +447,7 @@ void cOVState::onRender2D()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatereplay", cOVState_onUpdate);
+INCLUDE_ASM("fe/ovstatereplay", onUpdate__8cOVState);
 #ifdef SKIP_ASM
 extern "C" void cGame_activatePauseMenu(void* game, int a);
 

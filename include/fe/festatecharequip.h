@@ -7,7 +7,7 @@
 // shows the money / equip-point bars, an icon or a large preview of the selected item, and poses the user's FE rider
 // and board (cFERider, fe/ferider.h) with a zoom / pan / turn camera.
 // EA's source is fe/festatecharequip.cpp (the July 2003 preview's assert strings, builds/x/v2 file_hints: retail
-// cFEStateCharEquip_onLoseFocus / _onInputBegin). Retail code: fe/festatecharequip 0x00198DB8 ... 0x0019C7E8 and
+// cFEStateCharEquip::onLoseFocus / _onInputBegin). Retail code: fe/festatecharequip 0x00198DB8 ... 0x0019C7E8 and
 // the out-of-line accessors in fe/all_in_one_festate (0x001DF9B0 ... 0x001DF9D0).
 //
 // Size 0xAF0:
@@ -55,7 +55,7 @@ struct cFEStateCharEquip : public cFEState {
     //   [R] cFEStateCharEquip_vtbl (ctor; dtor first), cFEState_vtbl (dtor)
     // cFEStateCharEquip's notes on cUIState's fields:
     //   mpEngine: [U] the state stack (+0x18) and texture bank (+0x58) are reached through it
-    //   mCtrlBits: [R] the ctor stores cFECustom_getPlayerCtrlMask(engine, userNum)
+    //   mCtrlBits: [R] the ctor stores cFECustom::getPlayerCtrlMask(engine, userNum)
     //   mAttrState: [U] onPopupEvent clears / sets bit 3 (mVisible) while its buy popup is up (lw/sw)
     //   mScreens: [U] onUpdate: cList_first(&mScreens)
     //   mUserNum: [U] passed to the BE player / economy / shop interfaces and cFERiderManager everywhere
@@ -98,27 +98,28 @@ struct cFEStateCharEquip : public cFEState {
                                     //       definitions, be/bedbprofile.h) built by cFEStateCharEquip_buildItemList (MEM_fill(mpItems,
                                     //       0, 2100))
     int mNumItems;                  // 0x958 [R] 0; [U] the count of mpItems (cFEStateCharEquip_buildItemList clears and appends,
-                                    //       cFEStateCharEquip_removeItem removes one); cFEStateCharEquip_redrawRows passes its low byte (lbu) to
+                                    //       cFEStateCharEquip::removeItem removes one); cFEStateCharEquip::redrawRows passes its low byte (lbu) to
                                     //       cUIMenu_setScrollableMenu
     int mLargePreviewDelay;         // 0x95C [O]; [R] -1; [U] startLargePreviewLoad sets 20 or 1, updatePreviewLoad
                                     //       counts it down, cancelLargePreviewLoad sets -1
     char mLargePreviewFileName[255]; // 0x960 [O]; [R] [0] = 0; [U] startLargePreviewLoad builds the file name here
     char unk_A5F[0x1];              // 0xA5F padding
-    int mIconsLoaded;               // 0xA60 [O] (bool); [R] 0; [U] the out-of-line isIconsLoaded cFEStateCharEquip_isIconsLoaded (lw);
-                                    //       onUpdate sets it once the icon file is in (cFEBoltFileManager_isFileLoaded)
+    int mIconsLoaded;               // 0xA60 [O] (bool); [R] 0; [U] the out-of-line isIconsLoaded cFEStateCharEquip::isIconsLoaded (lw);
+                                    //       onUpdate sets it once the icon file is in
+                                    //       (cFEBoltFileManager::isFileLoaded)
     int mIconsFileIndex;            // 0xA64 [O]; [R] -1, then cFEBoltFileManager_requestFile(RealFE + 0x1A70, mCharID, name, 9, 1, 0);
-                                    //       [R] the dtor releases it (cFEBoltFileManager_releaseFile) and sets -1
+                                    //       [R] the dtor releases it (cFEBoltFileManager::releaseFile) and sets -1
     int mIconTextureID;             // 0xA68 [O]; [R] -1; [U] the dtor releases it (graphics manager slot 50)
     int mPreviewTextureFileIndex;   // 0xA6C [O]; [R] -1; [U] updatePreviewLoad queues the large preview file here
     int mPreviewTextureID;          // 0xA70 [O]; [R] -1; the dtor releases it
     int mOldPreviewTextureID;       // 0xA74 [O]; [R] -1; the dtor releases it
-    int mRowPoints[6];              // 0xA78 [U] (no On Tour member) [R] -99999 x6; cFEStateCharEquip_drawInventoryRow stores each inventory
-                                    //       row's change in equip points, cFEStateCharEquip_updateInventoryPreview / onWidgetMenu read it
+    int mRowPoints[6];              // 0xA78 [U] (no On Tour member) [R] -99999 x6; cFEStateCharEquip::drawInventoryRow stores each inventory
+                                    //       row's change in equip points, cFEStateCharEquip::updateInventoryPreview / onWidgetMenu read it
     cTextureElement* mpGreenDollarSignElem; // 0xA90 [O]; [R] the texture bank's "dollargreen" element
     cTextureElement* mpRedDollarSignElem;   // 0xA94 [O]; [R] "dollarred"
     cTextureElement* mpCheckMarkElem;       // 0xA98 [O]; [R] "checkbox"
     cTextureElement* mpEmptyBoxElem;        // 0xA9C [O]; [R] "empty_box"
-    cTextureElement* mpPlusElem;            // 0xAA0 [O]; [R] 0; [U] cFEStateCharEquip_drawStoreRow shows it for a store category
+    cTextureElement* mpPlusElem;            // 0xAA0 [O]; [R] 0; [U] cFEStateCharEquip::drawStoreRow shows it for a store category
     float mZoom;                    // 0xAA4 [O]; [P] preview 0x3A34; [U] onCreateScreen 0, onInputBegin clamps 0..1,
                                     //       update3DPositions
     float mPan;                     // 0xAA8 [O]; [P] 0x3A38; [U] onCreateScreen -1, onInputBegin clamps -1..1
@@ -131,12 +132,12 @@ struct cFEStateCharEquip : public cFEState {
     int mCameraState;               // 0xAE0 [O]; [R] 1; [U] 1-4: onInputBegin works in 1 and 4, onWidgetEvent eases to
                                     //       the board (3) and back (4), initInventoryPreview sets 1
     int mCanSwitchMode;             // 0xAE4 [O] (bool); [R] the ctor's canSwitchMode; [U] canSwitchEquipMode (lw) and
-                                    //       setCanSwitchEquipMode cFEStateCharEquip_setCanSwitchEquipMode (sw); onWidgetCreate hides the button
+                                    //       setCanSwitchEquipMode cFEStateCharEquip::setCanSwitchEquipMode (sw); onWidgetCreate hides the button
                                     //       when 0
     char unk_AE8[0x8];              // 0xAE8 tail padding (16-byte class alignment)
 
     // mEquipMode's values (names ours). [R] cFEStateCharEquip_cFEStateCharEquip stores kEquipModeStore when opened
-    // from a store, kEquipModeInventory otherwise; [U] cFEStateCharEquip_switchEquipMode flips it.
+    // from a store, kEquipModeInventory otherwise; [U] cFEStateCharEquip::switchEquipMode flips it.
     enum { kEquipModeInventory = 0, kEquipModeStore = 1 };
 
     // mCameraState's values (names ours). [R] the constructor stores kCameraRider; [U] update3DPositions poses the
@@ -154,59 +155,56 @@ struct cFEStateCharEquip : public cFEState {
     enum { kAnyStore = -1 };
 
     // Methods bound to their retail symbols by asm labels.
-    bool isInStore() __asm__("cFEStateCharEquip_isInStore");
-    int isIconsLoaded() const __asm__("cFEStateCharEquip_isIconsLoaded");
-    void setCanSwitchEquipMode(int value) __asm__("cFEStateCharEquip_setCanSwitchEquipMode");
-    int canSwitchEquipMode() __asm__("cFEStateCharEquip_canSwitchEquipMode");
-    int getIconID(const char* name) __asm__("cFEStateCharEquip_getIconID");
-    void updateIconTexturesLoad() __asm__("cFEStateCharEquip_updateIconTexturesLoad");
-    void initInventoryPreview() __asm__("cFEStateCharEquip_initInventoryPreview");
-    void initStorePreview() __asm__("cFEStateCharEquip_initStorePreview");
-    void switchEquipMode() __asm__("cFEStateCharEquip_switchEquipMode");
-    bool removeItem(int idx) __asm__("cFEStateCharEquip_removeItem");
-    void cancelLargePreviewLoad() __asm__("cFEStateCharEquip_cancelLargePreviewLoad");
-    void startLargePreviewLoad(int flag) __asm__("cFEStateCharEquip_startLargePreviewLoad");
-    void cancelPreviewLoad() __asm__("cFEStateCharEquip_cancelPreviewLoad");
-    void updateHelpText() __asm__("cFEStateCharEquip_updateHelpText");
-    void updateCharacterModel() __asm__("cFEStateCharEquip_updateCharacterModel");
-    void updateBankWidget() __asm__("cFEStateCharEquip_updateBankWidget");
-    void updateHeading(int id) __asm__("cFEStateCharEquip_updateHeading");
-    void updatePolyBar() __asm__("cFEStateCharEquip_updatePolyBar");
-    void updatePolyEquipPreviewBar(int delta) __asm__("cFEStateCharEquip_updatePolyEquipPreviewBar");
+    bool isInStore();
+    int isIconsLoaded() const;
+    void setCanSwitchEquipMode(int value);
+    int canSwitchEquipMode();
+    int getIconID(const char* name);
+    void updateIconTexturesLoad();
+    void initInventoryPreview();
+    void initStorePreview();
+    void switchEquipMode();
+    bool removeItem(int idx);
+    void cancelLargePreviewLoad();
+    void startLargePreviewLoad(int flag);
+    void cancelPreviewLoad();
+    void updateHelpText();
+    void updateCharacterModel();
+    void updateBankWidget();
+    void updateHeading(int id);
+    void updatePolyBar();
+    void updatePolyEquipPreviewBar(int delta);
     void update3DPositions() __asm__("cFEStateCharEquip_update3DPositions");
 #if !RETAIL_VTABLES
     // Host build: the constructor; the PS2 build keeps retail's cFEStateCharEquip_cFEStateCharEquip as a C function.
     cFEStateCharEquip(cUIEngine* owner, signed char team, int inStore, int canSwitchMode);
 #endif
     virtual ~cFEStateCharEquip();   // g++'s own symbol _$_17cFEStateCharEquip (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateCharEquip_onCreateScreen");
-    virtual void onDestroyScreen() __asm__("cFEStateCharEquip_onDestroyScreen");
-    virtual void onUpdate() __asm__("cFEStateCharEquip_onUpdate");
-    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateCharEquip_onWidgetCreate");
-    virtual void onWidgetEvent(cUIThing* w, unsigned int ev) __asm__("cFEStateCharEquip_onWidgetEvent");
-    virtual bool onInputBegin(cUIInput* in) __asm__("cFEStateCharEquip_onInputBegin");
-    virtual void onPopupEvent(cUIState* widget, unsigned int msg) __asm__("cFEStateCharEquip_onPopupEvent");
-    void updatePreviewLoad() __asm__("cFEStateCharEquip_updatePreviewLoad");
-    void updatePreview() __asm__("cFEStateCharEquip_updatePreview");
-    void updateInventoryPreview() __asm__("cFEStateCharEquip_updateInventoryPreview");
-    void updateStorePreview() __asm__("cFEStateCharEquip_updateStorePreview");
-    void scrollRows(int n) __asm__("cFEStateCharEquip_scrollRows");
-    bool hasInventoryItemInCategory(int library, cBECharProfileDB* db, int itemId)
-        __asm__("cFEStateCharEquip_hasInventoryItemInCategory");
-    bool isStoreCategoryEmpty(int library, cBECharProfileDB* db, int itemId)
-        __asm__("cFEStateCharEquip_isStoreCategoryEmpty");
-    int drawInventoryRows() __asm__("cFEStateCharEquip_drawInventoryRows");
-    int drawStoreRows() __asm__("cFEStateCharEquip_drawStoreRows");
-    void redrawRows(int reset, int select) __asm__("cFEStateCharEquip_redrawRows");
-    void drawInventoryRow(int i) __asm__("cFEStateCharEquip_drawInventoryRow");
-    void drawStoreRow(int i) __asm__("cFEStateCharEquip_drawStoreRow");
-    void buySelectedItem() __asm__("cFEStateCharEquip_buySelectedItem");
-    bool toggleSelectedItem() __asm__("cFEStateCharEquip_toggleSelectedItem");
-    void openBuyPopup(tBEBoltDef* item) __asm__("cFEStateCharEquip_openBuyPopup");
-    virtual void onLoseFocus(cUIState*) __asm__("cFEStateCharEquip_onLoseFocus");
-    virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateCharEquip_onGainFocus");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int kind, unsigned int idx)
-        __asm__("cFEStateCharEquip_onWidgetMenu");
+    virtual void onCreateScreen();
+    virtual void onDestroyScreen();
+    virtual void onUpdate();
+    virtual void onWidgetCreate(cUIThing* pWidget);
+    virtual void onWidgetEvent(cUIThing* w, unsigned int ev);
+    virtual bool onInputBegin(cUIInput* in);
+    virtual void onPopupEvent(cUIState* widget, unsigned int msg);
+    void updatePreviewLoad();
+    void updatePreview();
+    void updateInventoryPreview();
+    void updateStorePreview();
+    void scrollRows(int n);
+    bool hasInventoryItemInCategory(int library, cBECharProfileDB* db, int itemId);
+    bool isStoreCategoryEmpty(int library, cBECharProfileDB* db, int itemId);
+    int drawInventoryRows();
+    int drawStoreRows();
+    void redrawRows(int reset, int select);
+    void drawInventoryRow(int i);
+    void drawStoreRow(int i);
+    void buySelectedItem();
+    bool toggleSelectedItem();
+    void openBuyPopup(tBEBoltDef* item);
+    virtual void onLoseFocus(cUIState*);
+    virtual void onGainFocus(cUIState* pPrevState);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int kind, unsigned int idx);
 
     static char* checkWidgetNameTable[] __asm__("cFEStateCharEquip_checkWidgetNameTable");
     static char* slotWidgetNameTable[] __asm__("cFEStateCharEquip_slotWidgetNameTable");

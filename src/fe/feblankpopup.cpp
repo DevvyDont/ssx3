@@ -64,7 +64,7 @@ struct cUIScreen;
 #endif
 
 //100%
-INCLUDE_ASM("fe/feblankpopup", cFEBlankPopup_cFEBlankPopup);
+INCLUDE_ASM("fe/feblankpopup", __13cFEBlankPopupP9cUIEngineP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Constructs a blank popup state: the cFEStateNet constructor, then cFEBlankPopup_vtbl.
@@ -78,7 +78,7 @@ cFEBlankPopup::cFEBlankPopup(cUIEngine* pEngine, cUIState* owner) : cFEStateNet(
 #endif
 
 //100%
-INCLUDE_ASM("fe/feblankpopup", cFEBlankPopup_onCreateScreen);
+INCLUDE_ASM("fe/feblankpopup", onCreateScreen__13cFEBlankPopup);
 #ifdef SKIP_ASM
 /**
  * Creates the popup's screen: adds the "Blank" screen (cUIEngine_addScreenByHashName with its hash) to mpEngine, stores

@@ -80,18 +80,18 @@ extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
 struct cBXString;
 extern "C" void showQualityMeter(void* screen, int slot, int ping);
-extern "C" void* cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup(cFEStateChallengeReceivedPopup* self,
+extern "C" void* __30cFEStateChallengeReceivedPopupP9cUIEngineP11cFEStateNetPCc(cFEStateChallengeReceivedPopup* self,
         cUIEngine* a1, cFEStateNet* a2, const char* name);
 extern "C" void MEM_fill(void* dst, int c, int n);
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_cFEStateChallengePopup);
+INCLUDE_ASM("fe/festatenetchallenge", __22cFEStateChallengePopupP9cUIEngineP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Constructs the "send a challenge" popup state and resets the new-race interface for it.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet) with @p engine and @p owner, stores cFEStateChallengePopup_vtbl,
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with @p engine and @p owner, stores cFEStateChallengePopup_vtbl,
  * points mpEventOptions at cFEStateChallengePopup::defaultEventOptions, sets mHashName 0x3F, clears mbChallengeSent,
  * mpLBRankedGame and cFEStateChallengePopup_raceSetup. On the new-race interface (cBE interface 0) it sets
  * cBENewRaceInterface::bIsBamLocation to 1, clears cBENewRaceInterface_newRace.iLocationIdx, sets game mode 0 and event
@@ -118,10 +118,10 @@ cFEStateChallengePopup::cFEStateChallengePopup(cUIEngine* engine, cUIState* owne
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_onCreateScreen);
+INCLUDE_ASM("fe/festatenetchallenge", onCreateScreen__22cFEStateChallengePopup);
 #ifdef SKIP_ASM
-extern "C" void cFEStateChallengePopup_fillRaceTexts(cFEStateChallengePopup* self, cBENewRaceInterface* iface, cUIScreen* screen);
-extern "C" void cFEStateChallengePopup_clearChallengeSent(cFEStateChallengePopup* self);
+extern "C" void fillRaceTexts__22cFEStateChallengePopupP19cBENewRaceInterfaceP9cUIScreen(cFEStateChallengePopup* self, cBENewRaceInterface* iface, cUIScreen* screen);
+extern "C" void clearChallengeSent__22cFEStateChallengePopup(cFEStateChallengePopup* self);
 // cFEStateChallengePopup_raceSetup is 8 bytes (config/symbol_addrs.txt); its second word was the separate symbol D_004A4E8C.
 extern int cFEStateChallengePopup_raceSetup_w[2] __asm__("cFEStateChallengePopup_raceSetup");
 
@@ -130,11 +130,11 @@ extern int cFEStateChallengePopup_raceSetup_w[2] __asm__("cFEStateChallengePopup
 /**
  * Creates the "240challenge_popup" screen and fills it from the current race setup.
  *
- * Calls its slot 32 (cFEStateChallengePopup_publishPresence) first. When the screen is created: plays it, sets the new-race interface's AI
- * count to cFEStateChallengePopup_raceSetup's second word and calls that interface's slot 1, fills the race texts (cFEStateChallengePopup_fillRaceTexts), resets
- * the challenge state (cFEStateChallengePopup_clearChallengeSent), asks LobbyMan about mOpponent (LobbyMan_findPlayer) and runs clearOpponentStats on the
+ * Calls its slot 32 (cFEStateChallengePopup::publishPresence) first. When the screen is created: plays it, sets the new-race interface's AI
+ * count to cFEStateChallengePopup_raceSetup's second word and calls that interface's slot 1, fills the race texts (cFEStateChallengePopup::fillRaceTexts), resets
+ * the challenge state (cFEStateChallengePopup::clearChallengeSent), asks LobbyMan about mOpponent (LobbyMan_findPlayer) and runs clearOpponentStats on the
  * screen. Re-selects "MenuChallenge" row 6 except on the first creation (mbFirstCreate, then cleared). Opens the
- * disconnected popup (cFEStateNet_showDisconnectPopup) when LobbyMan's mState is 0.
+ * disconnected popup (cFEStateNet::showDisconnectPopup) when LobbyMan's mState is 0.
  */
 void cFEStateChallengePopup::onCreateScreen()
 {
@@ -164,10 +164,10 @@ void cFEStateChallengePopup::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_onGainTransition);
+INCLUDE_ASM("fe/festatenetchallenge", onGainTransition__22cFEStateChallengePopupb);
 #ifdef SKIP_ASM
 /**
- * Prepares the challenge popup as it opens: calls its slot 32 (cFEStateChallengePopup_publishPresence).
+ * Prepares the challenge popup as it opens: calls its slot 32 (cFEStateChallengePopup::publishPresence).
  *
  * @return 1 (the transition is done)
  */
@@ -179,23 +179,23 @@ bool cFEStateChallengePopup::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_onGainFocus);
+INCLUDE_ASM("fe/festatenetchallenge", onGainFocus__22cFEStateChallengePopupP8cUIState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cFEStateChallengePopup_setOptionListBoxes(cFEStateChallengePopup* self, int a1);
-extern "C" void cFEStateChallengePopup_setOptionsLocked(cFEStateChallengePopup* self, int a1);
+extern "C" void setOptionListBoxes__22cFEStateChallengePopupi(cFEStateChallengePopup* self, int a1);
+extern "C" void setOptionsLocked__22cFEStateChallengePopupi(cFEStateChallengePopup* self, int a1);
 
 /**
  * Refreshes the challenge options when the popup regains focus.
  *
- * Runs the cFEStateNet onGainFocus (cFEStateNet_onGainFocus), shows the network interface's bIsRankedGame in
+ * Runs the cFEStateNet onGainFocus (cFEStateNet::onGainFocus), shows the network interface's bIsRankedGame in
  * "ListBoxRankedGame" (row ranked ^ 1), picks the event's allowed-options table for mpEventOptions by the event kind
  * newRace.cGameEvent (1 cFEStateChallengePopup::slopestyleEventOptions, 2
  * cFEStateChallengePopup::superpipeEventOptions, 3 cFEStateChallengePopup::bigAirEventOptions, 4
  * cFEStateChallengePopup::rivalTimeEventOptions, 5 cFEStateChallengePopup::rivalPointsEventOptions, else
  * cFEStateChallengePopup::defaultEventOptions), then updates the option widgets for ranked play
- * (cFEStateChallengePopup_setOptionListBoxes) and locks them while mbChallengeSent
- * (cFEStateChallengePopup_setOptionsLocked). The comment above it ("picks the mode title") does not match the code.
+ * (cFEStateChallengePopup::setOptionListBoxes) and locks them while mbChallengeSent
+ * (cFEStateChallengePopup::setOptionsLocked). The comment above it ("picks the mode title") does not match the code.
  *
  * @param pPrevState  the state that had focus before (On Tour pPrevState)
  */
@@ -232,10 +232,10 @@ void cFEStateChallengePopup::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_onUpdate__FPv);
+INCLUDE_ASM("fe/festatenetchallenge", onUpdate__22cFEStateChallengePopup);
 #ifdef SKIP_ASM
 /**
- * Updates the challenge popup: just the cFEStateNet update (cFEStateNet_onUpdate).
+ * Updates the challenge popup: just the cFEStateNet update (cFEStateNet::onUpdate).
  */
 void cFEStateChallengePopup::onUpdate()
 {
@@ -244,7 +244,7 @@ void cFEStateChallengePopup::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_onWidgetMenu);
+INCLUDE_ASM("fe/festatenetchallenge", onWidgetMenu__22cFEStateChallengePopupP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Menu events on the challenge popup: reports kONOPTION and kONMISC as handled (0x100), every other as not (0x101).
@@ -268,7 +268,7 @@ int cFEStateChallengePopup::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsig
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetchallenge", onWidgetCreate__22cFEStateChallengePopupP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* self, const char* text, int data);
@@ -363,7 +363,7 @@ void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_applyRaceOptions);
+INCLUDE_ASM("fe/festatenetchallenge", applyRaceOptions__22cFEStateChallengePopup);
 #ifdef SKIP_ASM
 // The race-option word 6 of cBERules_mRules: bits 6-8 are the challenge's "no icon" rules (the popup's yes/no lists
 // store 0 for yes). Names ours, after On Tour's cBERules accessors [O] getNoIconMultiplier / getNoIconPoints /
@@ -374,7 +374,8 @@ INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_applyRaceOptions);
  * Only with a screen. mpLBRankedGame's value (non-zero) goes to the network interface's ranked flag (cBENetworkInterface_networkOpt.bIsRankedGame,
  * bIsRankedGame), followed by that interface's vtable entry 1. mpLBMultipliers, mpLBPointIcons and mpLBPowerUps go to
  * bits 6, 7 and 8 of the race-option word at cBERules_mRules + 0x18; mpLBCPURiders becomes the new-race interface's AI count
- * (cBENewRaceInterface::setNumberAI), followed by its vtable entry 1. Called from cFEStateChallengePopup_onWidgetEvent.
+ * (cBENewRaceInterface::setNumberAI), followed by its vtable entry 1. Called from
+ * cFEStateChallengePopup::onWidgetEvent.
  */
 void cFEStateChallengePopup::applyRaceOptions()
 {
@@ -395,11 +396,11 @@ void cFEStateChallengePopup::applyRaceOptions()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetchallenge", onWidgetEvent__22cFEStateChallengePopupP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cFEStateEventSelect_cFEStateEventSelect1_E7A0(void* mem, cUIEngine* a1,
-        int a2) __asm__("cFEStateEventSelect_cFEStateEventSelect1");
+        int a2) __asm__("__19cFEStateEventSelectP9cUIEngine");
 
 
 
@@ -407,14 +408,14 @@ extern "C" void* cFEStateEventSelect_cFEStateEventSelect1_E7A0(void* mem, cUIEng
 /**
  * Handles the challenge popup's widgets: event selection, sending or cancelling the challenge and the option boxes.
  *
- * A null widget is ignored. kONNEXT by id: 7 saves the options (cFEStateChallengePopup_applyRaceOptions), sets
+ * A null widget is ignored. kONNEXT by id: 7 saves the options (cFEStateChallengePopup::applyRaceOptions), sets
  * cUITemplate_MAP::mPeak, clears cUITemplate_MAP::mMapStyle / cUITemplate_MAP::mMapFEStart and pushes a
  * cFEStateEventSelect (mode 1); 9 (submit), unless mbChallengeSent, saves the
- * options, marks the challenge sent (cFEStateChallengePopup_setChallengeSent), stores the ranked flag in the network options, sets the race
+ * options, marks the challenge sent (cFEStateChallengePopup::setChallengeSent), stores the ranked flag in the network options, sets the race
  * options (all on with no AI riders when ranked, else from the multiplier, power-up, point-icon and CPU-rider boxes)
  * and sends the challenge to mOpponent (LobbyMan_challengePlayer); 10 cancels a sent challenge (LobbyMan_cancelChallenge(0, 1)) and pops
  * the popup (cUIStateStack_popToFloor). kONPREV cancels (LobbyMan_cancelChallenge(0, mbChallengeSent)) and pops. kONCHANGE (a list
- * box changed) applies that box's value at once; kONGAINFOCUS and kONLOSEFOCUS call cFEStateChallengePopup_showListBoxArrows with 1 / 0; kONOPTION
+ * box changed) applies that box's value at once; kONGAINFOCUS and kONLOSEFOCUS call cFEStateChallengePopup::showListBoxArrows with 1 / 0; kONOPTION
  * is ignored; the rest go to the cFEStateNet handler.
  *
  * @param pWidget  the widget (On Tour pWidget); null is ignored
@@ -518,7 +519,7 @@ void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_publishPresence);
+INCLUDE_ASM("fe/festatenetchallenge", publishPresence__22cFEStateChallengePopup);
 #ifdef SKIP_ASM
 /**
  * Sets the player's EA Messenger presence to "Challenging" LobbyMan's mOpponent.
@@ -542,7 +543,7 @@ void cFEStateChallengePopup::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_setOptionsLocked);
+INCLUDE_ASM("fe/festatenetchallenge", setOptionsLocked__22cFEStateChallengePopupi);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -631,7 +632,7 @@ void cFEStateChallengePopup::setOptionsLocked(int on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_setOptionListBoxes);
+INCLUDE_ASM("fe/festatenetchallenge", setOptionListBoxes__22cFEStateChallengePopupi);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // cFEStateChallengePopup_raceSetup is 8 bytes; the byte read is its second word's low byte (+4).
@@ -685,7 +686,7 @@ void cFEStateChallengePopup::setOptionListBoxes(int all)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_showListBoxArrows);
+INCLUDE_ASM("fe/festatenetchallenge", showListBoxArrows__22cFEStateChallengePopupP7cUITexti);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -738,15 +739,15 @@ void cFEStateChallengePopup::showListBoxArrows(cUIText* item, int on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_onErrorPopupEvent);
+INCLUDE_ASM("fe/festatenetchallenge", onErrorPopupEvent__22cFEStateChallengePopupPvi);
 #ifdef SKIP_ASM
 /**
  * Handles the challenge popup's error popup (id 2101): OK or back closes every popup on the state stack.
  *
- * cFEStateChallengePopup's own virtual, slot 33 (cFEStateChallengePopup_onPopupEvent sends it popup 2101,
- * cFEStateNet_showChallengeErrorPopup's error popup). On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it calls
+ * cFEStateChallengePopup's own virtual, slot 33 (cFEStateChallengePopup::onPopupEvent sends it popup 2101,
+ * cFEStateNet::showChallengeErrorPopup's error popup). On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it calls
  * cUIStateStack_popToState on the engine's state stack, which marks the stack's popups for removal (this state
- * included); other events go to cFEStateNet_onPopupEvent.
+ * included); other events go to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -762,12 +763,12 @@ void cFEStateChallengePopup::onErrorPopupEvent(void* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_onPopupEvent);
+INCLUDE_ASM("fe/festatenetchallenge", onPopupEvent__22cFEStateChallengePopupP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
- * Hands a popup's event on the challenge popup to its slot 33 (cFEStateChallengePopup_onErrorPopupEvent) for popup id 0x835.
+ * Hands a popup's event on the challenge popup to its slot 33 (cFEStateChallengePopup::onErrorPopupEvent) for popup id 0x835.
  *
- * Any other popup goes to the cFEStateNet handler (cFEStateNet_onPopupEvent).
+ * Any other popup goes to the cFEStateNet handler (cFEStateNet::onPopupEvent).
  *
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
  * @param Event  the popup event (On Tour Event)
@@ -783,7 +784,7 @@ void cFEStateChallengePopup::onPopupEvent(cUIState*pPopup, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_onNetEvent);
+INCLUDE_ASM("fe/festatenetchallenge", onNetEvent__22cFEStateChallengePopupiPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -791,13 +792,13 @@ INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_onNetEvent);
  * Handles online events on the challenge popup (cFEStateChallengePopup's vtable entry 31).
  *
  * 243 (challenge accepted) pushes a new cFEStateOnlineCharacterSelect. 237, 238, 240, 241, 242, 268, 274 and 275 unlock
- * the options (cFEStateChallengePopup_clearChallengeSent) and show the error popup cFEStateNet_showChallengeErrorPopup. 272 shows the wait-for-player popup
- * (cFEStateNet_showWaitPlayerPopup). 227 fills the opponent's stats (showOpponentStats) and kNetEvent_Ping the connection meter
- * (showOpponentConnection). 239 is ignored; anything else goes to cFEStateNet_onNetEvent.
+ * the options (cFEStateChallengePopup::clearChallengeSent) and show the error popup cFEStateNet::showChallengeErrorPopup. 272 shows the wait-for-player popup
+ * (cFEStateNet::showWaitPlayerPopup). 227 fills the opponent's stats (showOpponentStats) and kNetEvent_Ping the connection meter
+ * (showOpponentConnection). 239 is ignored; anything else goes to cFEStateNet::onNetEvent.
  *
  * @param msgId  event type
  * @param data  the event
- * @return 0, or cFEStateNet_onNetEvent's result
+ * @return 0, or cFEStateNet::onNetEvent's result
  */
 int cFEStateChallengePopup::onNetEvent(int msgId, void* data)
 {
@@ -828,7 +829,7 @@ int cFEStateChallengePopup::onNetEvent(int msgId, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_setChallengeSent);
+INCLUDE_ASM("fe/festatenetchallenge", setChallengeSent__22cFEStateChallengePopup);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -860,7 +861,7 @@ void cFEStateChallengePopup::setChallengeSent()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_clearChallengeSent);
+INCLUDE_ASM("fe/festatenetchallenge", clearChallengeSent__22cFEStateChallengePopup);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -868,7 +869,7 @@ struct cUIText;
  * Resets the challenge to not sent: clears mbChallengeSent, restores the prompt and unlocks the options.
  *
  * When "staticTextSetchallenge" exists: shows "kT_241SetChallengeOptions" in it, clears "TextSubmit"'s static flag (not
- * null-checked) and unlocks the options (cFEStateChallengePopup_setOptionsLocked(self, 0)).
+ * null-checked) and unlocks the options (cFEStateChallengePopup::setOptionsLocked(self, 0)).
  */
 void cFEStateChallengePopup::clearChallengeSent()
 {
@@ -883,7 +884,7 @@ void cFEStateChallengePopup::clearChallengeSent()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_fillRaceTexts);
+INCLUDE_ASM("fe/festatenetchallenge", fillRaceTexts__22cFEStateChallengePopupP19cBENewRaceInterfaceP9cUIScreen);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* track);
@@ -1076,14 +1077,14 @@ extern "C" void showOpponentConnection(cUIScreen* self, online_PingEvent* msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup);
+INCLUDE_ASM("fe/festatenetchallenge", __30cFEStateChallengeReceivedPopupP9cUIEngineP11cFEStateNetPCc);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 /**
  * Constructs the "challenge received" popup state for one challenger.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet) with the engine and parent, stores
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with the engine and parent, stores
  * cFEStateChallengeReceivedPopup_vtbl, builds mszChallenger from @p name, clears mbAccepted, sets mHashName 0x40 and
  * clears cFEStateChallengePopup_raceSetup.
  *
@@ -1102,9 +1103,9 @@ cFEStateChallengeReceivedPopup::cFEStateChallengeReceivedPopup(cUIEngine* pEngin
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_onCreateScreen);
+INCLUDE_ASM("fe/festatenetchallenge", onCreateScreen__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
-extern "C" void cFEStateChallengeReceivedPopup_fillRaceTexts(cFEStateChallengeReceivedPopup* self, void* iface, cUIScreen* screen);
+extern "C" void fillRaceTexts__30cFEStateChallengeReceivedPopupPvP9cUIScreen(cFEStateChallengeReceivedPopup* self, void* iface, cUIScreen* screen);
 
 
 // The new-race interface's submit (slot 1) called through an int-returning slot type: as the real void virtual call
@@ -1123,7 +1124,7 @@ static inline void submit_FE68(cBEInterface* iface)
  * challenge is read through a null pointer. Then copies the record's name to LobbyMan (+0x8C), rebuilds the race-option
  * bits (cBERules_mRules, cleared first), the race flag cBENewRaceInterface_newRace.iLocationIdx, game mode, event and
  * AI count on the new-race interface and the ranked flag on the network interface (committing both), and fills the
- * screen (cFEStateChallengeReceivedPopup_fillRaceTexts, LobbyMan_findPlayer, clearOpponentStats). The comment above it
+ * screen (cFEStateChallengeReceivedPopup::fillRaceTexts, LobbyMan_findPlayer, clearOpponentStats). The comment above it
  * ("race-setup screen") is loose.
  */
 void cFEStateChallengeReceivedPopup::onCreateScreen()
@@ -1169,7 +1170,7 @@ void cFEStateChallengeReceivedPopup::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_publishPresence);
+INCLUDE_ASM("fe/festatenetchallenge", publishPresence__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
 /**
  * Sets the player's EA Messenger presence to "Being challenged" by mszChallenger.
@@ -1193,10 +1194,10 @@ void cFEStateChallengeReceivedPopup::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_onUpdate__FPv);
+INCLUDE_ASM("fe/festatenetchallenge", onUpdate__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
 /**
- * Updates the challenge-received popup: just the cFEStateNet update (cFEStateNet_onUpdate).
+ * Updates the challenge-received popup: just the cFEStateNet update (cFEStateNet::onUpdate).
  */
 void cFEStateChallengeReceivedPopup::onUpdate()
 {
@@ -1205,7 +1206,7 @@ void cFEStateChallengeReceivedPopup::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetchallenge", onWidgetCreate__30cFEStateChallengeReceivedPopupP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1301,16 +1302,16 @@ void cFEStateChallengeReceivedPopup::onWidgetCreate(cUIThing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetchallenge", onWidgetEvent__30cFEStateChallengeReceivedPopupP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateChallengeReceivedPopup_setAccepted(cFEStateChallengeReceivedPopup* self);
-extern "C" void cFEStateChallengeReceivedPopup_declineChallenge(cFEStateChallengeReceivedPopup* self);
+extern "C" void setAccepted__30cFEStateChallengeReceivedPopup(cFEStateChallengeReceivedPopup* self);
+extern "C" void declineChallenge__30cFEStateChallengeReceivedPopup(cFEStateChallengeReceivedPopup* self);
 
 /**
  * Handles the challenge-received widgets: accept or decline the challenge.
  *
- * A null widget is ignored. kONNEXT on id 0xB, while mbAccepted is 0, accepts (cFEStateChallengeReceivedPopup_setAccepted) and tells LobbyMan
- * (LobbyMan_lockChallenge with mOpponent and mCurrentCtrl); on id 0xC declines (cFEStateChallengeReceivedPopup_declineChallenge). kONOPTION is ignored; the rest
+ * A null widget is ignored. kONNEXT on id 0xB, while mbAccepted is 0, accepts (cFEStateChallengeReceivedPopup::setAccepted) and tells LobbyMan
+ * (LobbyMan_lockChallenge with mOpponent and mCurrentCtrl); on id 0xC declines (cFEStateChallengeReceivedPopup::declineChallenge). kONOPTION is ignored; the rest
  * go to the cFEStateNet handler.
  *
  * @param obj  the widget (On Tour pWidget); null is ignored
@@ -1345,12 +1346,12 @@ void cFEStateChallengeReceivedPopup::onWidgetEvent(cUIThing* obj, unsigned int m
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_onPopupEvent);
+INCLUDE_ASM("fe/festatenetchallenge", onPopupEvent__30cFEStateChallengeReceivedPopupP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Hands a popup's event on the challenge-received popup to its slot 33 for popup id 0x835.
  *
- * Any other popup goes to the cFEStateNet handler (cFEStateNet_onPopupEvent).
+ * Any other popup goes to the cFEStateNet handler (cFEStateNet::onPopupEvent).
  *
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
  * @param Event  the popup event (On Tour Event)
@@ -1366,14 +1367,14 @@ void cFEStateChallengeReceivedPopup::onPopupEvent(cUIState* pPopup, unsigned int
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_onErrorPopupEvent);
+INCLUDE_ASM("fe/festatenetchallenge", onErrorPopupEvent__30cFEStateChallengeReceivedPopupPvi);
 #ifdef SKIP_ASM
 /**
  * Handles the received-challenge popup's error popup (id 2101): OK or back closes every popup on the stack.
  *
- * cFEStateChallengeReceivedPopup's own virtual, slot 33, the same body as cFEStateChallengePopup_onErrorPopupEvent:
+ * cFEStateChallengeReceivedPopup's own virtual, slot 33, the same body as cFEStateChallengePopup::onErrorPopupEvent:
  * on kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it calls cUIStateStack_popToState on the engine's state stack,
- * otherwise cFEStateNet_onPopupEvent.
+ * otherwise cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -1389,12 +1390,12 @@ void cFEStateChallengeReceivedPopup::onErrorPopupEvent(void* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_onGainTransition);
+INCLUDE_ASM("fe/festatenetchallenge", onGainTransition__30cFEStateChallengeReceivedPopupb);
 #ifdef SKIP_ASM
 /**
  * Prepares the challenge-received popup as it opens: calls its slot 32 and, the first time, fills the screen.
  *
- * The fill is cFEStateChallengeReceivedPopup_fillRaceTexts with the new-race interface and mpScreen.
+ * The fill is cFEStateChallengeReceivedPopup::fillRaceTexts with the new-race interface and mpScreen.
  *
  * @param bFirstTime  nonzero the first time the state opens (On Tour bFirstTime)
  * @return 1 (the transition is done)
@@ -1410,7 +1411,7 @@ bool cFEStateChallengeReceivedPopup::onGainTransition(bool bFirstTime)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_onWidgetMenu);
+INCLUDE_ASM("fe/festatenetchallenge", onWidgetMenu__30cFEStateChallengeReceivedPopupP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Menu events on the challenge-received popup: reports kONOPTION and kONMISC as handled (0x100), every other as not
@@ -1435,7 +1436,7 @@ int cFEStateChallengeReceivedPopup::onWidgetMenu(cUIMenu* pMenu, unsigned int ke
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_onNetEvent);
+INCLUDE_ASM("fe/festatenetchallenge", onNetEvent__30cFEStateChallengeReceivedPopupiPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1443,14 +1444,14 @@ INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_onNetEvent)
  * Handles online events on the received-challenge popup (cFEStateChallengeReceivedPopup's vtable entry 31).
  *
  * 239 removes mszChallenger's challenge from BuddyMan (BuddyMan_declineChallenge). 272 shows the wait-for-player popup
- * (cFEStateNet_showWaitPlayerPopup). 243 pushes a new cFEStateOnlineCharacterSelect. 227 / kNetEvent_Ping fill the challenger's stats
- * (showOpponentStats) and connection meter (showOpponentConnection). 237, 238, 240, 241, 268, 274 and 275 call cFEStateChallengeReceivedPopup_setAccepted, which
- * puts the screen in the accepted / waiting state (where the challenge popup's handler resets with cFEStateChallengePopup_clearChallengeSent), and
- * show the error popup cFEStateNet_showChallengeErrorPopup. Anything else goes to cFEStateNet_onNetEvent.
+ * (cFEStateNet::showWaitPlayerPopup). 243 pushes a new cFEStateOnlineCharacterSelect. 227 / kNetEvent_Ping fill the challenger's stats
+ * (showOpponentStats) and connection meter (showOpponentConnection). 237, 238, 240, 241, 268, 274 and 275 call cFEStateChallengeReceivedPopup::setAccepted, which
+ * puts the screen in the accepted / waiting state (where the challenge popup's handler resets with cFEStateChallengePopup::clearChallengeSent), and
+ * show the error popup cFEStateNet::showChallengeErrorPopup. Anything else goes to cFEStateNet::onNetEvent.
  *
  * @param msgId  event type
  * @param data  the event
- * @return 0, or cFEStateNet_onNetEvent's result
+ * @return 0, or cFEStateNet::onNetEvent's result
  */
 int cFEStateChallengeReceivedPopup::onNetEvent(int msgId, void* data)
 {
@@ -1491,7 +1492,7 @@ int cFEStateChallengeReceivedPopup::onNetEvent(int msgId, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_fillRaceTexts);
+INCLUDE_ASM("fe/festatenetchallenge", fillRaceTexts__30cFEStateChallengeReceivedPopupPvP9cUIScreen);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1597,7 +1598,7 @@ void cFEStateChallengeReceivedPopup::fillRaceTexts(void* iface, cUIScreen* scree
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_setAccepted);
+INCLUDE_ASM("fe/festatenetchallenge", setAccepted__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1633,7 +1634,7 @@ void cFEStateChallengeReceivedPopup::setAccepted()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_clearAccepted);
+INCLUDE_ASM("fe/festatenetchallenge", clearAccepted__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
 /**
  * Puts the received-challenge screen back in the undecided state: clears mbAccepted.
@@ -1662,7 +1663,7 @@ void cFEStateChallengeReceivedPopup::clearAccepted()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengeReceivedPopup_declineChallenge);
+INCLUDE_ASM("fe/festatenetchallenge", declineChallenge__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
 extern "C" void* lobbyman_getGameConnMan();
 
@@ -1684,7 +1685,7 @@ static inline void* GetSession_001B0E10()
 /**
  * Declines (or withdraws from) the received challenge and tells the parent state the popup is done (event 20).
  *
- * Calls cFEStateChallengeReceivedPopup_setAccepted first, which sets mbAccepted, so the test that follows is always true (likely bug; the else
+ * Calls cFEStateChallengeReceivedPopup::setAccepted first, which sets mbAccepted, so the test that follows is always true (likely bug; the else
  * branch is dead): it cancels the accepted game (LobbyMan_leaveGame(LobbyMan, 0)), removes LobbyMan's mOpponent's challenge
  * from BuddyMan (BuddyMan_declineChallenge) and calls cGameConnMan_shutdown(lobbyman_getGameConnMan(), 2). Then calls mpParentState's onPopupEvent
  * (vtable entry 17) with this state and 20.

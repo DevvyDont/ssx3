@@ -38,7 +38,7 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatemainmenu", cFEStateMainMenu_cFEStateMainMenu1);
+INCLUDE_ASM("fe/festatemainmenu", __16cFEStateMainMenuP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the front end's main menu state.
@@ -57,7 +57,7 @@ cFEStateMainMenu::cFEStateMainMenu(cUIEngine* engine) : cFEState(engine)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatemainmenu", cFEStateMainMenu_onCreateScreen);
+INCLUDE_ASM("fe/festatemainmenu", onCreateScreen__16cFEStateMainMenu);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* p, int v, int n);
 
@@ -103,7 +103,7 @@ void cFEStateMainMenu::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatemainmenu", cFEStateMainMenu_onPreRender2D);
+INCLUDE_ASM("fe/festatemainmenu", onPreRender2D__16cFEStateMainMenu);
 #ifdef SKIP_ASM
 extern "C" void DisableTextWidget(void* obj);
 
@@ -144,7 +144,7 @@ void cFEStateMainMenu::onPreRender2D()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatemainmenu", cFEStateMainMenu_onWidgetCreate);
+INCLUDE_ASM("fe/festatemainmenu", onWidgetCreate__16cFEStateMainMenuP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Tags the main-menu items with the choice ids that the event handler and the front end switch on.
@@ -184,7 +184,7 @@ void cFEStateMainMenu::onWidgetCreate(cUIThing* item)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatemainmenu", cFEStateMainMenu_onUpdate);
+INCLUDE_ASM("fe/festatemainmenu", onUpdate__16cFEStateMainMenu);
 #ifdef SKIP_ASM
 /**
  * Recounts the connected controllers and moves the selection off Multi Play when fewer than two remain.
@@ -217,7 +217,7 @@ void cFEStateMainMenu::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatemainmenu", cFEStateMainMenu_onWidgetEvent);
+INCLUDE_ASM("fe/festatemainmenu", onWidgetEvent__16cFEStateMainMenuP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
@@ -245,12 +245,12 @@ static inline void setWidgetVisible_194EB0(char* self, char* name)
 /**
  * Handles a main-menu choice: sets the game path for the chosen mode and pushes the next front-end state.
  *
- * Cross (kONNEXT): cFEStateNet_setFEPath(0), then by the item's miscData: 11 Conquer kGAMEPATH_WORLDCIRCUIT, 9 Quick Play
+ * Cross (kONNEXT): cFEStateNet::setFEPath(0), then by the item's miscData: 11 Conquer kGAMEPATH_WORLDCIRCUIT, 9 Quick Play
  * kGAMEPATH_SINGLEEVENT, 22 Multi Play kGAMEPATH_MULTIPLAYER, 49 Online kGAMEPATH_MULTIPLAYER plus the online
  * singletons (cCommSystem_construct ...), 5 Bonus Material; each sets the choice flag (+0x48). After the race
  * interface's slot 1 it pushes the custom interface's getNextState(miscData). The Select Multiplayer Mode popup branch
  * needs +0x48 clear for item 22, which case 22 has just set, so it never runs. Triangle (kONPREV) pushes
- * getPrevState(); Square (kONOPTION) pushes a new "FEOptions" state (cFEStateOptions_cFEStateOptions1); each Circle (kONMISC) counts in
+ * getPrevState(); Square (kONOPTION) pushes a new "FEOptions" state (cFEStateOptions::cFEStateOptions); each Circle (kONMISC) counts in
  * +0x54 and from the 7th on clears the static flag of "2quick play", "3multi play" and "4online".
  *
  * @param item_  the item (On Tour pWidget); ignored when null
@@ -349,7 +349,7 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatemainmenu", cFEStateMainMenu_onWidgetMenu);
+INCLUDE_ASM("fe/festatemainmenu", onWidgetMenu__16cFEStateMainMenuP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Picks the main menu's button feedback: Cross skips the animation until a choice is made, Circle animates
@@ -373,7 +373,7 @@ int cFEStateMainMenu::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned 
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatemainmenu", cFEStateMainMenu_onPopupEvent);
+INCLUDE_ASM("fe/festatemainmenu", onPopupEvent__16cFEStateMainMenuP8cUIStateUi);
 #ifdef SKIP_ASM
 static inline void Show195328(void* self, char* name)
 {

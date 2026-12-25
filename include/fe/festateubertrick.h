@@ -32,27 +32,26 @@ struct cFEStateUberTrick : public cFEState {
     cTextureElement* mpCheckbox;    // 0x058 [O]
     cTextureElement* mpDollarSign;  // 0x05C [O]
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateUberTrick(cUIEngine* engine, signed char userNum) __asm__("cFEStateUberTrick_cFEStateUberTrick");
-    void activateMainMenu() __asm__("cFEStateUberTrick_activateMainMenu");
-    void activateTrickMenu() __asm__("cFEStateUberTrick_activateTrickMenu");
-    void costVisible(int on) __asm__("cFEStateUberTrick_costVisible");
-    void previewVisible(int on) __asm__("cFEStateUberTrick_previewVisible");
-    void trickVisible(int on) __asm__("cFEStateUberTrick_trickVisible");
-    void updateTrickMenu() __asm__("cFEStateUberTrick_updateTrickMenu");
-    void updateTrickMenuEntry() __asm__("cFEStateUberTrick_updateTrickMenuEntry");
+    cFEStateUberTrick(cUIEngine* engine, signed char userNum);
+    void activateMainMenu();
+    void activateTrickMenu();
+    void costVisible(int on);
+    void previewVisible(int on);
+    void trickVisible(int on);
+    void updateTrickMenu();
+    void updateTrickMenuEntry();
     virtual ~cFEStateUberTrick();   // g++'s own symbol _$_17cFEStateUberTrick (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateUberTrick_onCreateScreen");
-    virtual void onDestroyScreen() __asm__("cFEStateUberTrick_onDestroyScreen");
-    virtual bool onGainTransition(bool on) __asm__("cFEStateUberTrick_onGainTransition");
-    virtual void onUpdate() __asm__("cFEStateUberTrick_onUpdate");
-    virtual void onWidgetCreate(cUIThing* widget) __asm__("cFEStateUberTrick_onWidgetCreate");
-    virtual void onPopupEvent(cUIState* item, unsigned int msg) __asm__("cFEStateUberTrick_onPopupEvent");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cFEStateUberTrick_onWidgetEvent");
-    virtual void onGainFocus(cUIState* prevState) __asm__("cFEStateUberTrick_onGainFocus");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int) __asm__("cFEStateUberTrick_onWidgetMenu");
+    virtual void onCreateScreen();
+    virtual void onDestroyScreen();
+    virtual bool onGainTransition(bool on);
+    virtual void onUpdate();
+    virtual void onWidgetCreate(cUIThing* widget);
+    virtual void onPopupEvent(cUIState* item, unsigned int msg);
+    virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
+    virtual void onGainFocus(cUIState* prevState);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onMenuGainFocus(cUIGroup* pRootGroup) __asm__("cFEStateUberTrick_onMenuGainFocus");
+    virtual void onMenuGainFocus(cUIGroup* pRootGroup);
 };
 
 CHECK_OFFSET(cFEStateUberTrick, mbModelVisible, 0x048);

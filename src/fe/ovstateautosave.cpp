@@ -26,12 +26,12 @@
 #include "fe/festatelodge.h"
 
 //100%
-INCLUDE_ASM("fe/ovstateautosave", cOVState_AUTOSAVE_cOVState_AUTOSAVE);
+INCLUDE_ASM("fe/ovstateautosave", __17cOVState_AUTOSAVEP9cUIEnginei);
 #ifdef SKIP_ASM
 /**
  * Constructs the autosave overlay.
  *
- * Runs cFEMemCard_cFEMemCard2 (the memory card screen base, type 0), installs cOVState_AUTOSAVE_vtbl, sets the state id
+ * Runs cFEMemCard::cFEMemCard (the memory card screen base, type 0), installs cOVState_AUTOSAVE_vtbl, sets the state id
  * (+0xC) to 0x25 and +0x208 to 1, stores @p iParent at +0x22C and clears +0x1C4 and +0x230.
  *
  * @param pEngine  the UI engine
@@ -48,7 +48,7 @@ cOVState_AUTOSAVE::cOVState_AUTOSAVE(cUIEngine* pEngine, int iParent) : cFEMemCa
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateautosave", cOVState_AUTOSAVE_onCreateScreen);
+INCLUDE_ASM("fe/ovstateautosave", onCreateScreen__17cOVState_AUTOSAVE);
 #ifdef SKIP_ASM
 /**
  * Creates the autosave overlay screen ("122Autosave") and runs the common overlay set-up.
@@ -66,7 +66,7 @@ void cOVState_AUTOSAVE::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateautosave", cOVState_AUTOSAVE_onUpdate);
+INCLUDE_ASM("fe/ovstateautosave", onUpdate__17cOVState_AUTOSAVE);
 #ifdef SKIP_ASM
 /**
  * Per-frame update of the autosave overlay: starts the save and watches the memory card while it runs.
@@ -75,7 +75,7 @@ INCLUDE_ASM("fe/ovstateautosave", cOVState_AUTOSAVE_onUpdate);
  * memory-card overlay manager (cMCOverlayManager_writeSetFileType(pMC, 1, 0)), sets mIsProcessing, mIsSavePressed
  * (+0x1DC) and mIsOverwriteOK (+0x1F0) and moves to state kSAVING. In state kSAVING, if the selected card is no longer
  * plugged in, valid and formatted, it clears mIsSavePressed, sets mIsCancelPressed (+0x1E4), clears mIsProcessing and
- * moves to state kDONE. It always finishes with the memory-card base update cFEMemCard_onUpdate.
+ * moves to state kDONE. It always finishes with the memory-card base update cFEMemCard::onUpdate.
  */
 // cOVState_AUTOSAVE::onUpdate (On Tour name); cFEMemCard fields: 0x1A8 mIsProcessing, 0x1C0 mState,
 // 0x1DC mIsSavePressed, 0x1E4 mIsCancelPressed, 0x1F0 mIsOverwriteOK.
@@ -102,7 +102,7 @@ void cOVState_AUTOSAVE::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateautosave", cOVState_AUTOSAVE_onInputBegin__FPv);
+INCLUDE_ASM("fe/ovstateautosave", onInputBegin__17cOVState_AUTOSAVEP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Leaves controller input to the autosave overlay's screens.
@@ -118,9 +118,9 @@ bool cOVState_AUTOSAVE::onInputBegin(cUIInput*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateautosave", cOVState_AUTOSAVE_displayStatus);
+INCLUDE_ASM("fe/ovstateautosave", displayStatus__17cOVState_AUTOSAVE);
 #ifdef SKIP_ASM
-extern "C" void cOVState_AUTOSAVE_displayOn(cOVState_AUTOSAVE* self);
+extern "C" void displayOn__17cOVState_AUTOSAVE(cOVState_AUTOSAVE* self);
 
 /**
  * Shows the autosave indicator while a memory card operation is running.
@@ -141,7 +141,7 @@ void cOVState_AUTOSAVE::displayStatus()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateautosave", cOVState_AUTOSAVE_displayOn);
+INCLUDE_ASM("fe/ovstateautosave", displayOn__17cOVState_AUTOSAVE);
 #ifdef SKIP_ASM
 extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a2, int a3, int a4);
 struct cUIText;
@@ -183,7 +183,7 @@ void cOVState_AUTOSAVE::displayOn()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateautosave", cOVState_AUTOSAVE_updateDone);
+INCLUDE_ASM("fe/ovstateautosave", updateDone__17cOVState_AUTOSAVE);
 #ifdef SKIP_ASM
 /**
  * Leaves the autosave overlay once its memory-card work is done: pops the UI state stack the first time.
@@ -201,12 +201,12 @@ void cOVState_AUTOSAVE::updateDone()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateautosave", cOVState_AUTOSAVE_onDestroyScreen);
+INCLUDE_ASM("fe/ovstateautosave", onDestroyScreen__17cOVState_AUTOSAVE);
 #ifdef SKIP_ASM
 /**
  * Tears down the autosave overlay and moves on to where the save was started from.
  *
- * After cFEMemCard_onDestroyScreen (the shared memory card teardown) it switches on +0x22C (the constructor's parent
+ * After cFEMemCard::onDestroyScreen (the shared memory card teardown) it switches on +0x22C (the constructor's parent
  * code): 1 exits the game, 6 pushes cFEStateTitle, 7 pushes cFEStateLodge, 0 sets up a new race (game mode 4,
  * event 0xC, the last hub into newRace.iLocationIdx, cBENewRaceInterface::bIsBamLocation = 1) and makes
  * cPreGameLoadScreen the next module.

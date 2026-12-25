@@ -53,7 +53,7 @@ INCLUDE_ASM("online/voipman", cVoipMan_createInstance);
  * Creates the voice-chat manager singleton VoipMan.
  *
  * Allocates 8 bytes tagged "cVoipMan" and runs the constructor cVoipMan_cVoipMan on them.
- * cFEStateMainMenu_onWidgetEvent and cDebugMenuScreen_cDebugMenuScreen call it.
+ * cFEStateMainMenu::onWidgetEvent and cDebugMenuScreen::cDebugMenuScreen call it.
  */
 void cVoipMan::createInstance()
 {
@@ -245,7 +245,7 @@ INCLUDE_ASM("online/voipman", cVoipMan_setVoiceLevel);
  * Sets the voice level: sends @p level and @p maxLevel to the voice module (voipRpc_setVoiceLevel) when connected, and always
  * stores @p a1 in cVoipMan::voiceLevel.
  *
- * cOVState_PAUSE_OPTIONS_onWidgetEvent passes the voice slider value times 10 and the maximum cVoipMan_getVoiceLevel read.
+ * cOVState_PAUSE_OPTIONS::onWidgetEvent passes the voice slider value times 10 and the maximum cVoipMan_getVoiceLevel read.
  *
  * @param level  the voice level (below 10 counts as off)
  * @param maxLevel  the second value for the module (the maximum level)

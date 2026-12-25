@@ -31,7 +31,7 @@ struct cUIScreen;
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatetoptimes", cOVState_TOPTIMES_onCreateScreen);
+INCLUDE_ASM("fe/ovstatetoptimes", onCreateScreen__17cOVState_TOPTIMES);
 #ifdef SKIP_ASM
 struct cUIText;
 // PORT: bound with an int return by asm label; the unit declares it void
@@ -160,7 +160,7 @@ void cOVState_TOPTIMES::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatetoptimes", cOVState_TOPTIMES_onWidgetCreate);
+INCLUDE_ASM("fe/ovstatetoptimes", onWidgetCreate__17cOVState_TOPTIMESP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -194,7 +194,7 @@ void cOVState_TOPTIMES::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatetoptimes", cOVState_TOPTIMES_onGainFocus);
+INCLUDE_ASM("fe/ovstatetoptimes", onGainFocus__17cOVState_TOPTIMESP8cUIState);
 #ifdef SKIP_ASM
 extern char D_004A2440[];
 
@@ -215,7 +215,7 @@ static inline void LoadRider1F7F08(void* self, int n)
  * Runs the base focus handling, then pulses the rows of the players' new top-five entries.
  *
  * For the new record rank at score interface (8) +0x18, and at +0x1C when cGamePath is 2, plays
- * "@TextPulseWhiteOrange" (cOVState_triggerTextFade) on that row's 0N, name0N, with0N and time0N texts; a
+ * "@TextPulseWhiteOrange" (cOVState::triggerTextFade) on that row's 0N, name0N, with0N and time0N texts; a
  * negative rank means no new record.
  *
  * @param pPrevState  the state that had the focus before (passed on)
@@ -239,7 +239,7 @@ void cOVState_TOPTIMES::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatetoptimes", cOVState_TOPTIMES_onWidgetMenu);
+INCLUDE_ASM("fe/ovstatetoptimes", onWidgetMenu__17cOVState_TOPTIMESP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Picks the top-times menu's button feedback: only Cross animates and plays a sound.
@@ -255,13 +255,13 @@ int cOVState_TOPTIMES::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatetoptimes", cOVState_TOPTIMES_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatetoptimes", onWidgetEvent__17cOVState_TOPTIMESP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
- * On Cross, passes the chosen button to the panel's virtual slot 26 (cOVState_TOPTIMES_handleNext: continue or save
+ * On Cross, passes the chosen button to the panel's virtual slot 26 (cOVState_TOPTIMES::handleNext: continue or save
  * records).
  *
- * The call passes only this object, while cOVState_TOPTIMES_handleNext takes the item as its second argument: it gets
+ * The call passes only this object, while cOVState_TOPTIMES::handleNext takes the item as its second argument: it gets
  * @p pWidget only because the argument register still holds it, so a port must pass it explicitly.
  *
  * @param pWidget  the chosen item; ignored when null
@@ -278,14 +278,14 @@ void cOVState_TOPTIMES::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatetoptimes", cOVState_TOPTIMES_handleNext);
+INCLUDE_ASM("fe/ovstatetoptimes", handleNext__17cOVState_TOPTIMESP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Acts on the button chosen on the top-times panel: continue, or save the records.
  *
  * Only acts once (+0xA0 still 0). The chosen item's index (@p pWidget +0x18) 0 sets +0xA0 and cOVStateManager_mStatus
  * to kOVSTATUS_GOTONEXT (continue); 1 sets +0xA0 and opens kOVSTATE_SAVEOPTIONS with cOVStateManager_triggerOverlay()
- * (save). It is virtual slot 26, called by cOVState_TOPTIMES_onWidgetEvent() on Cross.
+ * (save). It is virtual slot 26, called by cOVState_TOPTIMES::onWidgetEvent() on Cross.
  *
  * @param pWidget  the chosen item (On Tour: cUIThing *pWidget)
  */

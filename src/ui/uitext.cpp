@@ -578,7 +578,7 @@ INCLUDE_ASM("ui/uitext", cUIText_getTextExtent);
  *
  * Refreshes the text first (virtual slot 16) when it has no string (+0xB4) or bit 2 of +0x14 is clear; then measures
  * the string with cFont_textExtent1 using cUIText_getFont and mScale and returns the measured tRect's W and H as x and
- * y. Without a string or font it returns t3vect_Zero. cFEStateUberTrick_updateTrickMenu uses it to size
+ * y. Without a string or font it returns t3vect_Zero. cFEStateUberTrick::updateTrickMenu uses it to size
  * the trick menu.
  *
  * @param out  receives the size (x, y)

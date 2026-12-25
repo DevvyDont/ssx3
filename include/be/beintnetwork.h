@@ -54,7 +54,7 @@ struct tBENetworkDB {
                                      //       [U] cGameComm_syncGame / syncWait / gameExit, setSyncData (cBENetworkInterface::setSyncData),
                                      //       preInitBE (cBENetworkInterface::preInitBE) and the results report pick the host side by it
     int iPort;                       // 0x00C [O]; [P] get/setPort; [R] cBENetworkInterface::setPort / cBENetworkInterface::getPort (D_00534B3C);
-                                     //       [U] debugfe (connectDebugDirectLink, cDebugLobbyScreen_startOnlineRace) and tagsunk cGameConnMan_connect read
+                                     //       [U] debugfe (connectDebugDirectLink, cDebugLobbyScreen::startOnlineRace) and tagsunk cGameConnMan_connect read
                                      //       it as an unsigned short (lhu) for openDSockChannel
     float fLatency;                  // 0x010 [O]; [P] get/setLatency (float); [R] cBENetworkInterface::setLatency / cBENetworkInterface::getLatency
                                      //       (D_00534B40); [U] cGameComm_syncGame stores cGameComm::mLatency, cGame_load
@@ -78,11 +78,11 @@ struct tBENetworkDB {
     tRiderStats OpponentStats;       // 0x3DC [P] get/setOpponentStats; [R] cBENetworkInterface::setOpponentStats / cBENetworkInterface::getOpponentStats (D_00534F0C)
     char strMyName[0x10];            // 0x488 (name ours, after MyStats) [R] cBENetworkInterface::setMyName (strcpy) / cBENetworkInterface::getMyName
                                      //       (D_00534FB8); [U] this player's name (from the lobby session +0x80,
-                                     //       lobbyman_startRaceConnection); prefixes our own chat lines (ovstatetrophy cOVState_PRIVATEMESSAGE_addChatLine)
+                                     //       lobbyman_startRaceConnection); prefixes our own chat lines (ovstatetrophy cOVState_PRIVATEMESSAGE::addChatLine)
     char strOpponentName[0x10];      // 0x498 (name ours, after OpponentStats) [R] cBENetworkInterface::setOpponentName / cBENetworkInterface::getOpponentName
                                      //       (D_00534FC8); [U] the opponent's name (lobby session +0x98); prefixes
-                                     //       received chat (cOVState_onUpdate_HandleIncomingChat), shown by
-                                     //       cOVState_PRIVATEMESSAGE_onCreateScreen
+                                     //       received chat (cOVState::onUpdate_HandleIncomingChat), shown by
+                                     //       cOVState_PRIVATEMESSAGE::onCreateScreen
     unsigned char oppCharacterAttributes[7]; // 0x4A8 [O] (On Tour 0x326); [R] setOpponentAttributes cBENetworkInterface::setOpponentAttributes
                                      //       copies 7 bytes, getOpponentAttributes cBENetworkInterface::getOpponentAttributes, getOverallOpponentLevel
                                      //       cBENetworkInterface::getOverallOpponentLevel sums them / 35 (D_00534FD8)

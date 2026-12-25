@@ -10,8 +10,8 @@
 // (0x001E0020 ... 0x001E0048).
 //
 // Size 0x280:
-//   [R] cMemMan_alloc(0x280, "cFEStateVideoPlayer") + cFEStateVideoPlayer_cFEStateVideoPlayer(mem, engine, parent,
-//       userNum) in cFEStateRewardGalleryBase_showReward and cFEStateBonusMaterial_onWidgetEvent; the ctor writes up
+//   [R] cMemMan_alloc(0x280, "cFEStateVideoPlayer") + cFEStateVideoPlayer::cFEStateVideoPlayer(mem, engine, parent,
+//       userNum) in cFEStateRewardGalleryBase::showReward and cFEStateBonusMaterial::onWidgetEvent; the ctor writes up
 //       to 0x27C (mStopPending), so nothing follows it.
 //   [O] On Tour 0x268 = cFEState 0x48 + two char[256] + a pointer + tMoviePlayOptions (0x18) + four bools; retail's
 //       tMoviePlayOptions is 0x24 (movie/movieplayer.h: 4-byte bools) and its four bools are words: 0x268 + 0xC + 0xC
@@ -71,23 +71,22 @@ struct cFEStateVideoPlayer : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateVideoPlayer(cUIEngine* engine, cUIState* owner, signed char player)
-        __asm__("cFEStateVideoPlayer_cFEStateVideoPlayer");
-    void setInterruptible(bool value) __asm__("cFEStateVideoPlayer_setInterruptible");
-    void setFullScreen(bool value) __asm__("cFEStateVideoPlayer_setFullScreen");
-    void setSound(bool value) __asm__("cFEStateVideoPlayer_setSound");
-    void setOptions(tMoviePlayOptions* src) __asm__("cFEStateVideoPlayer_setOptions");
-    void setVideoSourceFiles(const char* videoFile, const char* audioFile)
-        __asm__("cFEStateVideoPlayer_setVideoSourceFiles");
-    void Start() __asm__("cFEStateVideoPlayer_Start");
-    void Stop() __asm__("cFEStateVideoPlayer_Stop");
+        __asm__("__19cFEStateVideoPlayerP9cUIEngineP8cUIStateSc");
+    void setInterruptible(bool value);
+    void setFullScreen(bool value);
+    void setSound(bool value);
+    void setOptions(tMoviePlayOptions* src);
+    void setVideoSourceFiles(const char* videoFile, const char* audioFile);
+    void Start();
+    void Stop();
     virtual ~cFEStateVideoPlayer();   // g++'s own symbol _$_19cFEStateVideoPlayer (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateVideoPlayer_onCreateScreen");
-    virtual void onDestroyScreen() __asm__("cFEStateVideoPlayer_onDestroyScreen");
-    virtual void onRender2D() __asm__("cFEStateVideoPlayer_onRender2D");
-    virtual void onUpdate() __asm__("cFEStateVideoPlayer_onUpdate");
-    virtual bool onInputBegin(cUIInput* obj) __asm__("cFEStateVideoPlayer_onInputBegin");
-    virtual bool onLoseTransition() __asm__("cFEStateVideoPlayer_onLoseTransition__FPv");
-    virtual bool onGainTransition(bool) __asm__("cFEStateVideoPlayer_onGainTransition__FPv");
+    virtual void onCreateScreen();
+    virtual void onDestroyScreen();
+    virtual void onRender2D();
+    virtual void onUpdate();
+    virtual bool onInputBegin(cUIInput* obj);
+    virtual bool onLoseTransition();
+    virtual bool onGainTransition(bool);
 };
 
 CHECK_OFFSET(cFEStateVideoPlayer, mVideoFileName, 0x048);

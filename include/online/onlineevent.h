@@ -94,7 +94,7 @@ enum tLobbyMsgCode {
 // The four-character error codes of online::ErrorEvent::mError (the lobby's replies) and online::NetErrorEvent::mError
 // (the disconnect reasons, '-' first), written as EA's multi-character constants: the comment gives the ASCII of the
 // value's bytes from the most significant down. Names ours, after the ASCII. [U] the front end's error handlers
-// (cFEStateNet_buildErrorPopup, cFEStateNet_getNetErrorText, cFEStateNetMessenger_showFindUserError, cFEStateSelectPersona_handlePersonaError, cFEStateCreateStep2_handleAccountError, cFEStateLobbyMenu_handleJoinRoomError, cFEStateLobbyMenu_handleCreateRoomError, ...) pick
+// (cFEStateNet::buildErrorPopup, cFEStateNet::getNetErrorText, cFEStateNetMessenger::showFindUserError, cFEStateSelectPersona::handlePersonaError, cFEStateCreateStep2::handleAccountError, cFEStateLobbyMenu::handleJoinRoomError, cFEStateLobbyMenu::handleCreateRoomError, ...) pick
 // a popup text per code.
 enum tOnlineErrorCode {
     kLobbyErr_ajoi = 0x616A6F69,        // 'ajoi'

@@ -19,7 +19,7 @@
 // returns nothing for 9; cBEUserAwards::setAward logs 9 as the bolt item (iCharBoltID); cBuyPopupInfo_initBuyReward
 // labels 3 ..
 // 8 "kT_OVRCMNPosterColon", "kT_OVRCMNCardColon", "kT_OVRCMNArtColon", "kT_OVRCMNVideoColon", "kT_OVRCMNToyColon" and
-// "kT_OVRCMNCheatCharColon"; cFEStateRewardGalleryBase_showReward plays a kRewardVideo in a cFEStateVideoPlayer.
+// "kT_OVRCMNCheatCharColon"; cFEStateRewardGalleryBase::showReward plays a kRewardVideo in a cFEStateVideoPlayer.
 enum tRewardType {
     kRewardTrophy = 0,
     kRewardMedal = 1,
@@ -35,7 +35,7 @@ enum tRewardType {
 };
 
 // One cheat character's reward record (cBERewardDB::mpCheatChars[mNumCheatChars]). [O] struct tCheatCharInfo (0x10);
-// [U] cFEStateCheatCharSelect_cFEStateCheatCharSelect walks mpCheatChars with a 0x10 stride: mCheatCharID (the byte at
+// [U] cFEStateCheatCharSelect::cFEStateCheatCharSelect walks mpCheatChars with a 0x10 stride: mCheatCharID (the byte at
 // 0xF) goes to cBERewardInterface::isCheatCharOwned and mCharIDs, mpIconName is hashed into the texture bank,
 // mNameStringID becomes the entry's name (fe/festatecharselect's view sCharEnt_2220).
 struct tCheatCharInfo {
@@ -203,7 +203,7 @@ CHECK_SIZE(tToyInfo, 0x10);
 // stride (getRewardName returns the first word, the name).
 struct tPeakPassInfo {
     char* mNameStringID;            // 0x0 [O]; [U] cBERewardDB::getRewardName (type 2) returns it
-    char* mpTextureFileName;        // 0x4 [O]; [U] cFEStateMountainRoom_loadPeakPass loads this file (cFEBoltFileManager_requestFile's
+    char* mpTextureFileName;        // 0x4 [O]; [U] cFEStateMountainRoom::loadPeakPass loads this file (cFEBoltFileManager_requestFile's
                                     //     file name) for cFEStateMountainRoom::mpPeakPassInfo
 };
 
@@ -216,9 +216,9 @@ CHECK_SIZE(tPeakPassInfo, 0x8);
 // cBERewardInterface::buyVideo index the table with a 0x10 stride.
 struct tVideoInfo {
     char* mNameStringID;            // 0x0 [O]; [U] cBERewardDB::getRewardName (type 6) returns it
-    char* mpVideoFileName;          // 0x4 [O]; [U] cFEStateRewardGalleryBase_showReward hands it to
-                                    //     cFEStateVideoPlayer_setVideoSourceFiles
-    char* mpIconName;               // 0x8 [O]; [U] cFEStateRewardGalleryVideos_getIconID copies its first 4 chars
+    char* mpVideoFileName;          // 0x4 [O]; [U] cFEStateRewardGalleryBase::showReward hands it to
+                                    //     cFEStateVideoPlayer::setVideoSourceFiles
+    char* mpIconName;               // 0x8 [O]; [U] cFEStateRewardGalleryVideos::getIconID copies its first 4 chars
     short mCost;                    // 0xC [O]; [U] cBERewardInterface::buyVideo charges it (lh 0xC)
     char mStoreNum;                 // 0xE [O]
     char _mPad;                     // 0xF [O]

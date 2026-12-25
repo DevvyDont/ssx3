@@ -32,14 +32,12 @@ struct cFEPopupSelectMultiplayerMode : public cUIState {
     }
 #endif
     virtual ~cFEPopupSelectMultiplayerMode();
-    virtual void onCreateScreen() __asm__("cFEPopupSelectMultiplayerMode_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* item) __asm__("cFEPopupSelectMultiplayerMode_onWidgetCreate");
-    virtual bool onLoseTransition() __asm__("cFEPopupSelectMultiplayerMode_onLoseTransition__FPv");
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event)
-        __asm__("cFEPopupSelectMultiplayerMode_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int idx)
-        __asm__("cFEPopupSelectMultiplayerMode_onWidgetMenu");
-    virtual bool onGainTransition(bool) __asm__("cFEPopupSelectMultiplayerMode_onGainTransition__FPv");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* item);
+    virtual bool onLoseTransition();
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int idx);
+    virtual bool onGainTransition(bool);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void* getData(int msg) __asm__("cFEPopupSelectMultiplayerMode_getData__FPv");
 

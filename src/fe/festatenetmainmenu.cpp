@@ -67,14 +67,14 @@
 
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_isLoggedIn(void* self);
-extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cFEStateNet* mem, cUIEngine* a1);
+extern "C" void* __22cFEStateOnlineMainMenuP9cUIEngine(cFEStateNet* mem, cUIEngine* a1);
 extern "C" int* lobbyman_getConnMan();
 extern int cFEStateChallengePopup_raceSetup;
 struct cUIScreen;
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmainmenu", cFEStateOnlineMainMenu_cFEStateOnlineMainMenu);
+INCLUDE_ASM("fe/festatenetmainmenu", __22cFEStateOnlineMainMenuP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the online main-menu state: the cFEStateNet constructor with no parent, mHashName 0x3B and its vtable.
@@ -88,12 +88,12 @@ cFEStateOnlineMainMenu::cFEStateOnlineMainMenu(cUIEngine* pEngine) : cFEStateNet
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmainmenu", cFEStateOnlineMainMenu_onCreateScreen);
+INCLUDE_ASM("fe/festatenetmainmenu", onCreateScreen__22cFEStateOnlineMainMenu);
 #ifdef SKIP_ASM
 /**
  * Creates the "230online_main_menu" screen and tidies up any previous online session.
  *
- * Adds and plays the screen, opens the disconnected popup (cFEStateNet_showDisconnectPopup) when LobbyMan's mState is 0, calls
+ * Adds and plays the screen, opens the disconnected popup (cFEStateNet::showDisconnectPopup) when LobbyMan's mState is 0, calls
  * cGameComm_destroy when a cGameComm exists, and calls cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 1).
  */
 void cFEStateOnlineMainMenu::onCreateScreen()
@@ -115,7 +115,7 @@ void cFEStateOnlineMainMenu::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmainmenu", cFEStateOnlineMainMenu_onUpdate__FPv);
+INCLUDE_ASM("fe/festatenetmainmenu", onUpdate__22cFEStateOnlineMainMenu);
 #ifdef SKIP_ASM
 /**
  * Updates the state: just the cFEStateNet update.
@@ -127,7 +127,7 @@ void cFEStateOnlineMainMenu::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmainmenu", cFEStateOnlineMainMenu_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetmainmenu", onWidgetCreate__22cFEStateOnlineMainMenuP8cUIThing);
 #ifdef SKIP_ASM
 static inline int IsHash1BFCC0(int id, char* name) { return id == GetHashValue32(name); }
 
@@ -158,14 +158,14 @@ void cFEStateOnlineMainMenu::onWidgetCreate(cUIThing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmainmenu", cFEStateOnlineMainMenu_fillHelpPopup);
+INCLUDE_ASM("fe/festatenetmainmenu", fillHelpPopup__22cFEStateOnlineMainMenuP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the help popup for the online main menu (a cFEStateNet vtable's slot 25).
  *
- * Sets 4 help options (cFEStateNetHelpPopup_setNumHelpOptions__FPvi), the title "kT_HELP230OnlineMainMenu" (popup + 0x54), the description
+ * Sets 4 help options (cFEStateNetHelpPopup::setNumHelpOptions), the title "kT_HELP230OnlineMainMenu" (popup + 0x54), the description
  * "kT_HELP230OnlineMainMenuMessage" and the options "Change highlight" (icon 3), "Select highlight" (0),
- * "kT_BTNEAMessenger" (2) and "kT_HELP230ReturnToMainMenu" (1) via cFEStateNetHelpPopup_setOption__FPviii.
+ * "kT_BTNEAMessenger" (2) and "kT_HELP230ReturnToMainMenu" (1) via cFEStateNetHelpPopup::setOption.
  *
  * @param popup  the help popup to fill
  */
@@ -182,7 +182,7 @@ void cFEStateOnlineMainMenu::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmainmenu", cFEStateOnlineMainMenu_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetmainmenu", onWidgetEvent__22cFEStateOnlineMainMenuP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -190,11 +190,11 @@ INCLUDE_ASM("fe/festatenetmainmenu", cFEStateOnlineMainMenu_onWidgetEvent);
  * Handles the online main menu: opens the chosen online screen, or asks before logging off or disconnecting.
  *
  * A null widget is ignored. kONNEXT by id: 1 sets cFEStateChallengePopup_raceSetup and pushes a cFEStateNetQuickPlayPopup (miMiscData
- * 0x82E); 2, 3 and 4 switch (cFEStateNet_pushState) to a new cFEStateLobbyMenu, cFEStateStats or cFEStateNetSSXWorld (the
+ * 0x82E); 2, 3 and 4 switch (cFEStateNet::pushState) to a new cFEStateLobbyMenu, cFEStateStats or cFEStateNetSSXWorld (the
  * last from "TextOnlineAgreement"); 0 switches to the state the engine's custom interface gives as the next one
  * (getNextState with 0), when any; 5 asks
  * "kT_POPUP230WarningLeaving" (OK / Cancel, id 0x82D). kONPREV asks "kT_POPUPCMNDisconnectServer" (yes / no, id
- * 0x846). kONMISC calls cFEStateNet_openMessenger unless mAttrState bits 1-2 are set; the rest go to the cFEStateNet handler. The
+ * 0x846). kONMISC calls cFEStateNet::openMessenger unless mAttrState bits 1-2 are set; the rest go to the cFEStateNet handler. The
  * comment above it ("memory-card async state") is stale.
  *
  * @param pWidget  the widget (On Tour pWidget); null is ignored
@@ -272,7 +272,7 @@ void cFEStateOnlineMainMenu::onWidgetEvent(cUIThing* pWidget, unsigned int Event
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmainmenu", cFEStateOnlineMainMenu_onLogOffPopupEvent);
+INCLUDE_ASM("fe/festatenetmainmenu", onLogOffPopupEvent__22cFEStateOnlineMainMenuP8cUIStatei);
 #ifdef SKIP_ASM
 static inline void* GetSession_001C0138()
 {
@@ -292,10 +292,11 @@ static inline void* GetSession_001C0138()
  * Popup handler for the online main menu's 0x82D (log off) popup: option 1 returns to the offline main menu and logs
  * off.
  *
- * On kONSCREENPOPUPOPTION0 it runs cFEStateNet_onPopupEvent, sets mLeavingOnline and switches to a new cFEStateMainMenu
- * (cMemMan_alloc(0x58) + cFEStateMainMenu_cFEStateMainMenu1, handed to cFEStateNet_pushState); when the switch is accepted it
- * makes sure BuddyMan exists and is started, logs it out (BuddyMan_disconnect), disconnects the lobby (LobbyMan_disconnect) and
- * calls cConnMan_disconnect(lobbyman_getConnMan(), 0). Other events only run cFEStateNet_onPopupEvent.
+ * On kONSCREENPOPUPOPTION0 it runs cFEStateNet::onPopupEvent, sets mLeavingOnline and switches to a new
+ * cFEStateMainMenu (cMemMan_alloc(0x58) + cFEStateMainMenu::cFEStateMainMenu, handed to cFEStateNet::pushState); when
+ * the switch is accepted it makes sure BuddyMan exists and is started, logs it out (BuddyMan_disconnect), disconnects
+ * the lobby (LobbyMan_disconnect) and calls cConnMan_disconnect(lobbyman_getConnMan(), 0). Other events only run
+ * cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param event  the popup event
@@ -317,11 +318,11 @@ void cFEStateOnlineMainMenu::onLogOffPopupEvent(cUIState* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmainmenu", cFEStateNet_swallowFirstOptionPopupEvent);
+INCLUDE_ASM("fe/festatenetmainmenu", swallowFirstOptionPopupEvent__11cFEStateNetPvi);
 #ifdef SKIP_ASM
 /**
  * Popup handler that swallows kONSCREENPOPUPOPTION0 (first option) and passes every other event to
- * cFEStateNet_onPopupEvent.
+ * cFEStateNet::onPopupEvent.
  *
  * Nothing in the source calls it directly.
  *
@@ -337,16 +338,16 @@ void cFEStateNet::swallowFirstOptionPopupEvent(void* popup, int kind)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmainmenu", cFEStateOnlineMainMenu_onDisconnectPopupEvent);
+INCLUDE_ASM("fe/festatenetmainmenu", onDisconnectPopupEvent__22cFEStateOnlineMainMenuP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Popup handler for the online main menu's 0x846 (disconnect) popup: option 1 shuts the online services down and opens
  * the account memory-card popup.
  *
- * On kONSCREENPOPUPOPTION0 it runs cFEStateNet_onPopupEvent, logs BuddyMan out (BuddyMan_disconnect), then calls
+ * On kONSCREENPOPUPOPTION0 it runs cFEStateNet::onPopupEvent, logs BuddyMan out (BuddyMan_disconnect), then calls
  * BuddyMan_deleteMessages and BuddyMan_clearConnectSettings on it, disconnects the lobby (LobbyMan_disconnect) and pushes a new cFEStateNetAccountMem
  * (mode 0, miMiscData 0x832) as a popup (cUIStateStack_pushPopup). BuddyMan is used without the null check other
- * handlers do. Other events only run cFEStateNet_onPopupEvent.
+ * handlers do. Other events only run cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param event  the popup event
@@ -370,12 +371,12 @@ void cFEStateOnlineMainMenu::onDisconnectPopupEvent(cUIState* popup, int event)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenetmainmenu", cFEStateOnlineMainMenu_onPopupEvent);
+INCLUDE_ASM("fe/festatenetmainmenu", onPopupEvent__22cFEStateOnlineMainMenuP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Hands a popup's event on the online main menu to the handler for that popup's id.
  *
- * 0x82D (log off) cFEStateOnlineMainMenu_onLogOffPopupEvent, 0x846 (disconnect) cFEStateOnlineMainMenu_onDisconnectPopupEvent, any other the cFEStateNet handler (cFEStateNet_onPopupEvent).
+ * 0x82D (log off) cFEStateOnlineMainMenu::onLogOffPopupEvent, 0x846 (disconnect) cFEStateOnlineMainMenu::onDisconnectPopupEvent, any other the cFEStateNet handler (cFEStateNet::onPopupEvent).
  *
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
  * @param Event  the popup event (On Tour Event)
@@ -397,19 +398,19 @@ void cFEStateOnlineMainMenu::onPopupEvent(cUIState* pPopup, unsigned int Event)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenetmainmenu", cFEStateOnlineMainMenu_onNetEvent);
+INCLUDE_ASM("fe/festatenetmainmenu", onNetEvent__22cFEStateOnlineMainMenuiPv);
 #ifdef SKIP_ASM
-// PORT: unit declares cFEStateNet_onNetEvent with one arg; the handler passes (self, a1, a2) through
+// PORT: unit declares cFEStateNet::onNetEvent with one arg; the handler passes (self, a1, a2) through
 
 /**
  * Handles net events for a cFEStateNet vtable (slot 31): event 243 switches to the online character select.
  *
- * 243 switches to a new cFEStateOnlineCharacterSelect (cMemMan_alloc 0x6E4, cFEStateNet_pushState); 239 is ignored; anything
- * else returns cFEStateNet_onNetEvent's result.
+ * 243 switches to a new cFEStateOnlineCharacterSelect (cMemMan_alloc 0x6E4, cFEStateNet::pushState); 239 is ignored; anything
+ * else returns cFEStateNet::onNetEvent's result.
  *
  * @param msgId  the net event id
  * @param data  the event's data
- * @return 0 for 243 and 239, else cFEStateNet_onNetEvent's result
+ * @return 0 for 243 and 239, else cFEStateNet::onNetEvent's result
  */
 int cFEStateOnlineMainMenu::onNetEvent(int msgId, void* data)
 {

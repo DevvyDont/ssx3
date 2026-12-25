@@ -37,13 +37,13 @@
 #include "fe/festatelodge.h"
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_cOVState_PROFILE);
+INCLUDE_ASM("fe/ovstateprofile", __16cOVState_PROFILEP9cUIEngineUci);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
  * Constructs the in-game profile (load/save) overlay for the controller that opened it.
  *
- * Runs cFEMemCard_cFEMemCard2 (the memory card screen base, type 0), sets the state id (+0xC) to 0x24, installs
+ * Runs cFEMemCard::cFEMemCard (the memory card screen base, type 0), sets the state id (+0xC) to 0x24, installs
  * cOVState_PROFILE_vtbl, stores @p parentOverlay (the overlay to return to) at +0x278 and clears +0x1CC, +0x22C and +0x230.
  * Then turns @p ucActiveControl into a controller index and stores at +0x1CC which player (one, or two in a two-player race)
  * uses that controller (cBENewPlayerInterface::getPlayerCtrlID).
@@ -86,14 +86,14 @@ cOVState_PROFILE::cOVState_PROFILE(cUIEngine* pEngine, unsigned char ucActiveCon
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onCreateScreen);
+INCLUDE_ASM("fe/ovstateprofile", onCreateScreen__16cOVState_PROFILE);
 #ifdef SKIP_ASM
-extern "C" void cOVState_PROFILE_initGeneral(cOVState_PROFILE* self);
+extern "C" void initGeneral__16cOVState_PROFILE(cOVState_PROFILE* self);
 
 /**
  * Creates the in-game profile save overlay screen ("121Profilesave_pda").
  *
- * Adds the PDA template, numbers the slots (initGeneral) and runs cOVState_onCreateScreen.
+ * Adds the PDA template, numbers the slots (initGeneral) and runs cOVState::onCreateScreen.
  */
 void cOVState_PROFILE::onCreateScreen()
 {
@@ -110,18 +110,18 @@ void cOVState_PROFILE::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_displayStatus);
+INCLUDE_ASM("fe/ovstateprofile", displayStatus__16cOVState_PROFILE);
 #ifdef SKIP_ASM
-extern "C" void cOVState_PROFILE_displayOn(cOVState_PROFILE* self);
-extern "C" void cOVState_PROFILE_displayOff(cOVState_PROFILE* self);
+extern "C" void displayOn__16cOVState_PROFILE(cOVState_PROFILE* self);
+extern "C" void displayOff__16cOVState_PROFILE(cOVState_PROFILE* self);
 
 /**
  * Refreshes the profile overlay's memory-card display: the file list when the screen is in display state kDISPLAY_ON,
  * the empty layout otherwise.
  *
- * When the card state +0x1C0 (On Tour mState) is nonzero it first sets +0x22C, the flag that lets cOVState_PROFILE_hideActionButtons show
- * the action buttons. Display state +0x214 (On Tour mScreenStatus, set by cFEMemCard_triggerDisplayState) 3 runs
- * cOVState_PROFILE_displayOn, any other cOVState_PROFILE_displayOff. It is the displayStatus slot (+0xD4) of cOVState_PROFILE_vtbl.
+ * When the card state +0x1C0 (On Tour mState) is nonzero it first sets +0x22C, the flag that lets cOVState_PROFILE::hideActionButtons show
+ * the action buttons. Display state +0x214 (On Tour mScreenStatus, set by cFEMemCard::triggerDisplayState) 3 runs
+ * cOVState_PROFILE::displayOn, any other cOVState_PROFILE::displayOff. It is the displayStatus slot (+0xD4) of cOVState_PROFILE_vtbl.
  */
 void cOVState_PROFILE::displayStatus()
 {
@@ -137,14 +137,14 @@ void cOVState_PROFILE::displayStatus()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_displayOff);
+INCLUDE_ASM("fe/ovstateprofile", displayOff__16cOVState_PROFILE);
 #ifdef SKIP_ASM
 /**
  * Shows the profile overlay's empty layout, or switches to the file list as soon as a card is in.
  *
- * When cFEMemCard_displayFileOK (virtual slot 42) allows the file display and the memory card (mpMemCard of
+ * When cFEMemCard::displayFileOK (virtual slot 42) allows the file display and the memory card (mpMemCard of
  * cSSXApp_getMCManager, IsAvailable1, slot 53) says the card is present, moves to display state 3 through
- * cFEMemCard_triggerDisplayState (virtual slot 35) and runs cOVState_PROFILE_displayOn. Otherwise resets the six
+ * cFEMemCard::triggerDisplayState (virtual slot 35) and runs cOVState_PROFILE::displayOn. Otherwise resets the six
  * profile buttons "player1" ... "player6" of mpScreen: setUseStaticColour(0) (slot 25) and setStatic(1) (slot 8).
  *
  */
@@ -168,7 +168,7 @@ void cOVState_PROFILE::displayOff()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_displayOn);
+INCLUDE_ASM("fe/ovstateprofile", displayOn__16cOVState_PROFILE);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsigned short* buf, int len);
 
@@ -182,19 +182,19 @@ static inline cUIText* getObj_1380(cOVState_PROFILE* self, char* name)
  * Shows the profile overlay's file list for the selected memory card: the card's name, the six profile slots and the
  * device arrows.
  *
- * With the memory-card manager (cSSXApp_getMCManager) mp: when cFEMemCard_displayFileOK (virtual slot 42) allows the file display
- * but the card (mpMemCard slot 53) is missing, it shows the no-card message (cFEMemCard_callbackDisplayNoCards, the front end's
- * callbackDisplayNoCards) and falls back to cOVState_PROFILE_displayOff; otherwise it switches to display state 3
- * (cFEMemCard_triggerDisplayState, virtual slot 35) if not there yet. Then, still allowed: writes the device name of
+ * With the memory-card manager (cSSXApp_getMCManager) mp: when cFEMemCard::displayFileOK (virtual slot 42) allows the file display
+ * but the card (mpMemCard slot 53) is missing, it shows the no-card message (cFEMemCard::callbackDisplayNoCards, the front end's
+ * callbackDisplayNoCards) and falls back to cOVState_PROFILE::displayOff; otherwise it switches to display state 3
+ * (cFEMemCard::triggerDisplayState, virtual slot 35) if not there yet. Then, still allowed: writes the device name of
  * mSelectedDevice (cMCOverlayManager_GetDeviceDisplayString) into "Memory card text", stores mSelectedDevice in
- * mLastSelectedDevice, runs cFEMemCard_setMenuHighlight (slot 43), colours "1percentage" with gStaticColour,
+ * mLastSelectedDevice, runs cFEMemCard::setMenuHighlight (slot 43), colours "1percentage" with gStaticColour,
  * fills it from card slot 64 and hides it (slot 9). Each "player%d" button 1-6 gets the name of card file i - 1 (card
  * slot 14, through the 16-bit buffer mTitle), and its state from the card: when slots 67 and 66 both say no for that
  * file and slot 55 says yes, the first such button is made selectable (setStatic(0), slot 8) and later ones static
  * and greyed (setUseStaticColour(1), slot 25, and setStatic(1)); otherwise, when slot 54 accepts mSelectedDevice, a
  * button is static and greyed exactly when slot 66 says yes for its file (else selectable and normally coloured); with
  * no usable device every button is static and greyed. Finally
- * "arrowleft" / "arrowright" are shown only when cFEMemCard_checkNextAvailableDevice finds a device in that direction.
+ * "arrowleft" / "arrowright" are shown only when cFEMemCard::checkNextAvailableDevice finds a device in that direction.
  *
  * @param profileState  the profile overlay state (this)
  */
@@ -265,13 +265,13 @@ void cOVState_PROFILE::displayOn()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_hideActionButtons);
+INCLUDE_ASM("fe/ovstateprofile", hideActionButtons__16cOVState_PROFILEb);
 #ifdef SKIP_ASM
 /**
  * Hides or shows the profile overlay's action buttons ("ps2x_b", "x_save", "delete text", "ps2sq_b"), skipping the work
  * when nothing changes.
  *
- * The buttons stay hidden while mIsOn is clear; once it is set (cOVState_PROFILE_displayStatus sets it when the card
+ * The buttons stay hidden while mIsOn is clear; once it is set (cOVState_PROFILE::displayStatus sets it when the card
  * state mState is nonzero), @p show decides. The new hidden state is compared with the one cached in mIsHidden; on a
  * change every button
  * gets setVisible(!hidden) (slot 9; the two button icons are null-checked, the texts are not) and the cache is updated.
@@ -303,7 +303,7 @@ void cOVState_PROFILE::hideActionButtons(bool show)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_hideDeleteButton);
+INCLUDE_ASM("fe/ovstateprofile", hideDeleteButton__16cOVState_PROFILEb);
 #ifdef SKIP_ASM
 /**
  * Hides or shows the profile overlay's delete button ("delete text" and "ps2sq_b") and records whether delete is
@@ -323,7 +323,7 @@ void cOVState_PROFILE::hideDeleteButton(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_hideMainButton);
+INCLUDE_ASM("fe/ovstateprofile", hideMainButton__16cOVState_PROFILEbT1);
 #ifdef SKIP_ASM
 /**
  * Hides or shows the profile overlay's main (save) button ("ps2x_b" and "x_save") and records whether it is available.
@@ -345,7 +345,7 @@ void cOVState_PROFILE::hideMainButton(bool loadBlocked, bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_updateDone);
+INCLUDE_ASM("fe/ovstateprofile", updateDone__16cOVState_PROFILE);
 #ifdef SKIP_ASM
 /**
  * Leaves the profile overlay once its memory-card work is done: quits the game when it was opened for kOVSTATE_QUIT,
@@ -371,13 +371,13 @@ void cOVState_PROFILE::updateDone()
 
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onDestroyScreen__FPv);
+INCLUDE_ASM("fe/ovstateprofile", onDestroyScreen__16cOVState_PROFILE);
 #ifdef SKIP_ASM
 /**
  * Destroys the profile overlay's screens: runs the shared profile screen teardown, then clears the word at
  * +0x1A4.
  *
- * The teardown, cFEMemCard_onDestroyScreen(), calls helpers of back-end interface 5, runs three memory card manager calls
+ * The teardown, cFEMemCard::onDestroyScreen(), calls helpers of back-end interface 5, runs three memory card manager calls
  * when its word at +0x434 is set, and frees the buffer at +0x1D4 when one is held.
  */
 void cOVState_PROFILE::onDestroyScreen()
@@ -388,7 +388,7 @@ void cOVState_PROFILE::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onWidgetMenu);
+INCLUDE_ASM("fe/ovstateprofile", onWidgetMenu__16cOVState_PROFILEP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Profile overlay's menu-event filter: kONNEXT and kONOPTION get 0x100 when the selected memory card is not usable,
@@ -417,7 +417,7 @@ int cOVState_PROFILE::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onWidgetEvent);
+INCLUDE_ASM("fe/ovstateprofile", onWidgetEvent__16cOVState_PROFILEP8cUIThingUi);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_SetAction(void* mp, int a1);
 
@@ -556,7 +556,7 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_initGeneral);
+INCLUDE_ASM("fe/ovstateprofile", initGeneral__16cOVState_PROFILE);
 #ifdef SKIP_ASM
 struct cUIText;
 

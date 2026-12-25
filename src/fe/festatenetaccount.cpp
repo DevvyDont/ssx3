@@ -71,14 +71,14 @@ struct cUIScreen;
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_cFEUseExistingAccount);
+INCLUDE_ASM("fe/festatenetaccount", __21cFEUseExistingAccountP9cUIEngine);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 /**
  * Constructs the "use existing account" screen state.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet) with no parent, stores cFEUseExistingAccount_vtbl and
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with no parent, stores cFEUseExistingAccount_vtbl and
  * mHashName 0x35, starts mszEmail as the empty string (cBXString_EmptyString), and clears unk_6D0, mpTextForgotPassword
  * and mNeedsLobby (so net messages are not filtered on this screen).
  *
@@ -106,12 +106,12 @@ cFEUseExistingAccount::~cFEUseExistingAccount()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onCreateScreen);
+INCLUDE_ASM("fe/festatenetaccount", onCreateScreen__21cFEUseExistingAccount);
 #ifdef SKIP_ASM
 /**
  * Creates the "204use_existing_account" screen and clears LobbyMan's two login strings (+0x48 and +0x4C).
  *
- * Adds and plays the screen, assigns "" to both LobbyMan strings and runs the cFEStateNet hook (cFEStateNet_onCreateScreen).
+ * Adds and plays the screen, assigns "" to both LobbyMan strings and runs the cFEStateNet hook (cFEStateNet::onCreateScreen).
  */
 void cFEUseExistingAccount::onCreateScreen()
 {
@@ -128,10 +128,10 @@ void cFEUseExistingAccount::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onUpdate__FPv);
+INCLUDE_ASM("fe/festatenetaccount", onUpdate__21cFEUseExistingAccount);
 #ifdef SKIP_ASM
 /**
- * Updates the "use existing account" state: just the cFEStateNet update (cFEStateNet_onUpdate).
+ * Updates the "use existing account" state: just the cFEStateNet update (cFEStateNet::onUpdate).
  */
 void cFEUseExistingAccount::onUpdate()
 {
@@ -140,7 +140,7 @@ void cFEUseExistingAccount::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetaccount", onWidgetCreate__21cFEUseExistingAccountP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -179,7 +179,7 @@ void cFEUseExistingAccount::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_checkPasswordEntered);
+INCLUDE_ASM("fe/festatenetaccount", checkPasswordEntered__21cFEUseExistingAccount);
 #ifdef SKIP_ASM
 /**
  * Checks that a password was entered; if not, shows "kT_POPUP210PasswordMissing" (one OK, id 2061).
@@ -206,7 +206,7 @@ bool cFEUseExistingAccount::checkPasswordEntered()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_checkAccountNameEntered);
+INCLUDE_ASM("fe/festatenetaccount", checkAccountNameEntered__21cFEUseExistingAccount);
 #ifdef SKIP_ASM
 /**
  * Checks that an account name was entered; if not, shows "kT_POPUP210AccountNameMissing" (one OK, id 2061).
@@ -233,10 +233,10 @@ bool cFEUseExistingAccount::checkAccountNameEntered()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_checkLoginFields);
+INCLUDE_ASM("fe/festatenetaccount", checkLoginFields__21cFEUseExistingAccount);
 #ifdef SKIP_ASM
 /**
- * Checks the login form: account name first (cFEUseExistingAccount_checkAccountNameEntered), then password (cFEUseExistingAccount_checkPasswordEntered).
+ * Checks the login form: account name first (cFEUseExistingAccount::checkAccountNameEntered), then password (cFEUseExistingAccount::checkPasswordEntered).
  *
  * Stops at the first missing field, so only one popup is shown.
  *
@@ -252,7 +252,7 @@ int cFEUseExistingAccount::checkLoginFields()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_checkEmailEntered);
+INCLUDE_ASM("fe/festatenetaccount", checkEmailEntered__21cFEUseExistingAccount);
 #ifdef SKIP_ASM
 /**
  * Checks that mszEmail is not empty; if it is, shows "kT_POPUP210EmailMissing" (one OK, id 2061).
@@ -279,7 +279,7 @@ bool cFEUseExistingAccount::checkEmailEntered()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_fillHelpPopup);
+INCLUDE_ASM("fe/festatenetaccount", fillHelpPopup__21cFEUseExistingAccountP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the help popup of the "use existing account" screen (cFEUseExistingAccount's vtable entry 25).
@@ -301,7 +301,7 @@ void cFEUseExistingAccount::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onWidgetMenu);
+INCLUDE_ASM("fe/festatenetaccount", onWidgetMenu__21cFEUseExistingAccountP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Menu events on the "use existing account" screen: reports kONMISC as handled (0x100), any other as not (0x101).
@@ -317,7 +317,7 @@ int cFEUseExistingAccount::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsi
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetaccount", onWidgetEvent__21cFEUseExistingAccountP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -325,13 +325,13 @@ INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onWidgetEvent);
 /**
  * Handles the "use existing account" widgets: name and password entry, verify, forgotten password or account, back.
  *
- * kONNEXT by widget id: 4 ("TextOK", once cFEUseExistingAccount_checkLoginFields accepts) shows a "kT_POPUP201Verify" popup with a cancel
- * option (id 0x80E), sets miRequest 4 and connects LobbyMan (LobbyMan_connect); 2 (forgot password, once cFEUseExistingAccount_checkAccountNameEntered
+ * kONNEXT by widget id: 4 ("TextOK", once cFEUseExistingAccount::checkLoginFields accepts) shows a "kT_POPUP201Verify" popup with a cancel
+ * option (id 0x80E), sets miRequest 4 and connects LobbyMan (LobbyMan_connect); 2 (forgot password, once cFEUseExistingAccount::checkAccountNameEntered
  * accepts) shows "kT_POPUP204RequestPassword" (id 0x812), sets miRequest 2 and connects; 3 (forgot account) shows an
  * e-mail entry popup "kT_POPUP204CheckAccount" ("kT_210EmailAddress", at most 50 characters, OK; id 0x80F); 0 and 1
- * open the keyboard (cFEStateNet_openKeyboardWithLabelID) on "EnterAccountName" / "EnterPassword" with LobbyMan's mUserName / mPassword, at
+ * open the keyboard (cFEStateNet::openKeyboardWithLabelID) on "EnterAccountName" / "EnterPassword" with LobbyMan's mUserName / mPassword, at
  * most 16 characters. kONPREV pushes a cFEStateNetAccountMem popup (miMiscData 0x832); kONKEYBOARDEND (keyboard done)
- * calls cFEUseExistingAccount_handleKeyboardText; the rest go to the cFEStateNet handler. The comment above it ("the network-config menu") is
+ * calls cFEUseExistingAccount::handleKeyboardText; the rest go to the cFEStateNet handler. The comment above it ("the network-config menu") is
  * stale.
  *
  * @param pWidget  the widget (On Tour pWidget)
@@ -429,19 +429,19 @@ void cFEUseExistingAccount::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onPopupEvent);
+INCLUDE_ASM("fe/festatenetaccount", onPopupEvent__21cFEUseExistingAccountP8cUIStateUi);
 #ifdef SKIP_ASM
-extern "C" void cFEUseExistingAccount_onEmailEntryPopupEvent(cFEUseExistingAccount* self, cScreenPopup* a1, int a2);
-extern "C" void cFEUseExistingAccount_onVerifyingPopupEvent(cFEUseExistingAccount* self, cUIState* a1, int a2);
-extern "C" void cFEUseExistingAccount_onAccountMemPopupEvent(cFEUseExistingAccount* self, cUIState* a1, int a2);
-extern "C" void cFEUseExistingAccount_onSaveAccountPopupEvent(cFEUseExistingAccount* self, cUIState* a1, int a2);
+extern "C" void onEmailEntryPopupEvent__21cFEUseExistingAccountP12cScreenPopupi(cFEUseExistingAccount* self, cScreenPopup* a1, int a2);
+extern "C" void onVerifyingPopupEvent__21cFEUseExistingAccountP8cUIStatei(cFEUseExistingAccount* self, cUIState* a1, int a2);
+extern "C" void onAccountMemPopupEvent__21cFEUseExistingAccountP8cUIStatei(cFEUseExistingAccount* self, cUIState* a1, int a2);
+extern "C" void onSaveAccountPopupEvent__21cFEUseExistingAccountP8cUIStatei(cFEUseExistingAccount* self, cUIState* a1, int a2);
 
 /**
  * Hands a popup's event on the "use existing account" screen to the handler for that popup's id.
  *
- * By the popup's miMiscData (+0x18): 0x80E (verify) cFEUseExistingAccount_onVerifyingPopupEvent, 0x80F (forgot account) cFEUseExistingAccount_onEmailEntryPopupEvent, 0x82C (the
- * account memory-card popup) cFEUseExistingAccount_onAccountMemPopupEvent, 0x81E (save account) cFEUseExistingAccount_onSaveAccountPopupEvent, any other the cFEStateNet handler
- * (cFEStateNet_onPopupEvent).
+ * By the popup's miMiscData (+0x18): 0x80E (verify) cFEUseExistingAccount::onVerifyingPopupEvent, 0x80F (forgot account) cFEUseExistingAccount::onEmailEntryPopupEvent, 0x82C (the
+ * account memory-card popup) cFEUseExistingAccount::onAccountMemPopupEvent, 0x81E (save account) cFEUseExistingAccount::onSaveAccountPopupEvent, any other the cFEStateNet handler
+ * (cFEStateNet::onPopupEvent).
  *
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
  * @param Event  the popup event (On Tour Event)
@@ -469,15 +469,15 @@ void cFEUseExistingAccount::onPopupEvent(cUIState* pPopup, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onEmailEntryPopupEvent);
+INCLUDE_ASM("fe/festatenetaccount", onEmailEntryPopupEvent__21cFEUseExistingAccountP12cScreenPopupi);
 #ifdef SKIP_ASM
 /**
  * Handles the "check account" e-mail entry popup (id 2063): OK asks the server to mail the account name.
  *
  * On kONSCREENPOPUPOPTION0 it closes the popup, copies the typed address (the popup's mszInputText, +0x2B0) into
  * mszEmail, shows the button-less "kT_POPUP204RequestAccount" popup (id 2064, no back) and, when the address is not
- * empty (cFEUseExistingAccount_checkEmailEntered, which otherwise replaces that popup), sets miRequest to 3 and connects to the lobby
- * (LobbyMan_connect(.., 0)); cFEUseExistingAccount_onNetEvent sends the request once connected. Other events go to cFEStateNet_onPopupEvent.
+ * empty (cFEUseExistingAccount::checkEmailEntered, which otherwise replaces that popup), sets miRequest to 3 and connects to the lobby
+ * (LobbyMan_connect(.., 0)); cFEUseExistingAccount::onNetEvent sends the request once connected. Other events go to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -506,7 +506,7 @@ void cFEUseExistingAccount::onEmailEntryPopupEvent(cScreenPopup* popup, int even
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onVerifyingPopupEvent);
+INCLUDE_ASM("fe/festatenetaccount", onVerifyingPopupEvent__21cFEUseExistingAccountP8cUIStatei);
 #ifdef SKIP_ASM
 static inline void* GetSession_001ACA88()
 {
@@ -526,7 +526,7 @@ static inline void* GetSession_001ACA88()
  * Handles the "verifying" popup (id 2062): Cancel or back disconnects from the buddy and lobby servers.
  *
  * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it calls BuddyMan_disconnect on BuddyMan (created or reconnected on demand)
- * and LobbyMan_disconnect on LobbyMan_mLobbyMan; every event then goes to cFEStateNet_onPopupEvent.
+ * and LobbyMan_disconnect on LobbyMan_mLobbyMan; every event then goes to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -544,17 +544,17 @@ void cFEUseExistingAccount::onVerifyingPopupEvent(cUIState* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onAccountMemPopupEvent);
+INCLUDE_ASM("fe/festatenetaccount", onAccountMemPopupEvent__21cFEUseExistingAccountP8cUIStatei);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateSelectPersona_cFEStateSelectPersona(cFEStateSelectPersona* self, cUIEngine* a1);
+extern "C" void* __21cFEStateSelectPersonaP9cUIEngine(cFEStateSelectPersona* self, cUIEngine* a1);
 
 /**
  * Handles the account memory-card popup (id 2092): continue to persona select, or ask to save the account.
  *
  * Options 0 and 1 (kONSCREENPOPUPOPTION0/1) clear mbAskSave, close the popup and push a new cFEStateSelectPersona
- * (cFEStateNet_pushState). kONSCREENPOPUPOPTION2 sets mbAskSave. On kONPOPUPDESTROY, when mbAskSave is set, shows the
+ * (cFEStateNet::pushState). kONSCREENPOPUPOPTION2 sets mbAskSave. On kONPOPUPDESTROY, when mbAskSave is set, shows the
  * "kT_POPUP204SaveAccount" Yes/No popup (id 2078, default option 0, no back); mbAskSave is then cleared. Everything
- * also reaches cFEStateNet_onPopupEvent.
+ * also reaches cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param kind  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -597,15 +597,15 @@ void cFEUseExistingAccount::onAccountMemPopupEvent(cUIState* popup, int kind)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onSaveAccountPopupEvent);
+INCLUDE_ASM("fe/festatenetaccount", onSaveAccountPopupEvent__21cFEUseExistingAccountP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles the "save account?" popup (id 2078): Yes opens the memory-card save, No or back goes to persona select.
  *
  * Yes (kONSCREENPOPUPOPTION0) closes it and pushes a cFEStateNetAccountMem popup (mode 1, LobbyMan's mUserName and
- * mPassword) with id 2092 (handled by cFEUseExistingAccount_onAccountMemPopupEvent). No (kONSCREENPOPUPOPTION1) or back (kONSCREENPOPUPPREV)
- * pushes a new cFEStateSelectPersona through cFEStateNet_pushState without
- * closing the popup here. Other events go to cFEStateNet_onPopupEvent.
+ * mPassword) with id 2092 (handled by cFEUseExistingAccount::onAccountMemPopupEvent). No (kONSCREENPOPUPOPTION1) or back (kONSCREENPOPUPPREV)
+ * pushes a new cFEStateSelectPersona through cFEStateNet::pushState without
+ * closing the popup here. Other events go to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param kind  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -633,7 +633,7 @@ void cFEUseExistingAccount::onSaveAccountPopupEvent(cUIState* popup, int kind)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_handleKeyboardText);
+INCLUDE_ASM("fe/festatenetaccount", handleKeyboardText__21cFEUseExistingAccount);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -642,7 +642,7 @@ struct cUIText;
  *
  * 6: shows it in "EnterAccountName", makes "TextForgotPassword" selectable only once a name is entered (its vtable
  * entry 8, setStatic, with 0 / 1) and stores it in LobbyMan_mLobbyMan->mUserName. 7: when "EnterPassword" exists, masks
- * it (cFEStateNet_setMaskedText) into mpKeyboardText, and stores it in mPassword. Both stores construct over the old cBXString
+ * it (cFEStateNet::setMaskedText) into mpKeyboardText, and stores it in mPassword. Both stores construct over the old cBXString
  * (cBXString_operatorE1).
  */
 void cFEUseExistingAccount::handleKeyboardText()
@@ -677,7 +677,7 @@ void cFEUseExistingAccount::handleKeyboardText()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onNetEvent);
+INCLUDE_ASM("fe/festatenetaccount", onNetEvent__21cFEUseExistingAccountiPv);
 #ifdef SKIP_ASM
 /**
  * Handles online events on the "use existing account" screen (cFEUseExistingAccount's vtable entry 31).
@@ -686,11 +686,11 @@ INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onNetEvent);
  * (LobbyMan_requestLostPassword), 3 lost account name for mszEmail (LobbyMan_requestLostAccount), 4 the login (LobbyMan_authenticate).
  * kNetEvent_LostAccountRequestSent and kNetEvent_LostPasswordRequestSent show the "kT_POPUP204MailAccount" (id 2065) /
  * "MailPassword" (2067) OK popups. kNetEvent_Authentication (authenticated) asks "kT_POPUP204SaveAccount" Yes/No (id
- * 2078, default 0, no back). Others go to cFEStateNet_onNetEvent.
+ * 2078, default 0, no back). Others go to cFEStateNet::onNetEvent.
  *
  * @param id  event type
  * @param data  the event
- * @return 0, or cFEStateNet_onNetEvent's result
+ * @return 0, or cFEStateNet::onNetEvent's result
  */
 int cFEUseExistingAccount::onNetEvent(int id, void* data)
 {
@@ -752,14 +752,14 @@ int cFEUseExistingAccount::onNetEvent(int id, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_cFEStateSelectPersona);
+INCLUDE_ASM("fe/festatenetaccount", __21cFEStateSelectPersonaP9cUIEngine);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 /**
  * Constructs the persona-select screen state.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet) with no parent, stores mHashName 0x38 and
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with no parent, stores mHashName 0x38 and
  * cFEStateSelectPersona_vtbl, and clears mbExistingPersona.
  *
  * @param pEngine  the UI engine (On Tour cUIState's pEngine)
@@ -772,10 +772,10 @@ cFEStateSelectPersona::cFEStateSelectPersona(cUIEngine* pEngine) : cFEStateNet(p
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_onCreateScreen);
+INCLUDE_ASM("fe/festatenetaccount", onCreateScreen__21cFEStateSelectPersona);
 #ifdef SKIP_ASM
 /**
- * Creates and plays the "220select_persona" screen, then runs the cFEStateNet hook (cFEStateNet_onCreateScreen).
+ * Creates and plays the "220select_persona" screen, then runs the cFEStateNet hook (cFEStateNet::onCreateScreen).
  */
 void cFEStateSelectPersona::onCreateScreen()
 {
@@ -790,10 +790,10 @@ void cFEStateSelectPersona::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_onUpdate__FPv);
+INCLUDE_ASM("fe/festatenetaccount", onUpdate__21cFEStateSelectPersona);
 #ifdef SKIP_ASM
 /**
- * Updates the persona-select state: just the cFEStateNet update (cFEStateNet_onUpdate).
+ * Updates the persona-select state: just the cFEStateNet update (cFEStateNet::onUpdate).
  */
 void cFEStateSelectPersona::onUpdate()
 {
@@ -802,7 +802,7 @@ void cFEStateSelectPersona::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_createPersona);
+INCLUDE_ASM("fe/festatenetaccount", createPersona__21cFEStateSelectPersonaPCc);
 #ifdef SKIP_ASM
 /**
  * Creates a persona with a typed name, or rejects a name shorter than 3 characters.
@@ -837,17 +837,17 @@ void cFEStateSelectPersona::createPersona(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetaccount", onWidgetCreate__21cFEStateSelectPersonaP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cFEStateSelectPersona_fillPersonaMenu(cFEStateSelectPersona* self, cUIText* text);
+extern "C" void fillPersonaMenu__21cFEStateSelectPersonaP7cUIText(cFEStateSelectPersona* self, cUIText* text);
 
 static inline int IsHash1AD308(int id, char* name) { return id == GetHashValue32(name); }
 
 /**
  * Sets up the persona-select widgets as the screen creates them.
  *
- * "PersonaMenu" is filled by cFEStateSelectPersona_fillPersonaMenu, "EditAccount" gets id -1, "TextAccountName" shows LobbyMan's mUserName
+ * "PersonaMenu" is filled by cFEStateSelectPersona::fillPersonaMenu, "EditAccount" gets id -1, "TextAccountName" shows LobbyMan's mUserName
  * and "TextESRBNotice" the "kT_220ESRBNotice" text.
  *
  * @param pWidget  the widget being created (On Tour pWidget)
@@ -869,7 +869,7 @@ void cFEStateSelectPersona::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_fillPersonaMenu);
+INCLUDE_ASM("fe/festatenetaccount", fillPersonaMenu__21cFEStateSelectPersonaP7cUIText);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" cUIText* cList_getByIndex(void* list, int i);
@@ -902,7 +902,7 @@ void cFEStateSelectPersona::fillPersonaMenu(cUIText* text)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_fillHelpPopup);
+INCLUDE_ASM("fe/festatenetaccount", fillHelpPopup__21cFEStateSelectPersonaP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the persona screen's help popup (cFEStateSelectPersona's vtable entry 25).
@@ -926,20 +926,20 @@ void cFEStateSelectPersona::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetaccount", onWidgetEvent__21cFEStateSelectPersonaP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
  * Handles the persona-select widgets: choose, create or delete a persona, and back.
  *
- * kONNEXT by the row's id: -1 ("EditAccount") switches to a new cFEStateCreateStep1 (cFEStateNet_pushState); a row past
- * LobbyMan's mNumPersonas opens the keyboard titled "kT_220CreateNewPersona" (at most 12 characters) and clears
+ * kONNEXT by the row's id: -1 ("EditAccount") switches to a new cFEStateCreateStep1 (cFEStateNet::pushState); a row
+ * past LobbyMan's mNumPersonas opens the keyboard titled "kT_220CreateNewPersona" (at most 12 characters) and clears
  * mbExistingPersona; an existing row selects that persona (LobbyMan_selectPersonaAt) and sets mbExistingPersona. kONPREV
  * disconnects BuddyMan (BuddyMan_disconnect) and LobbyMan (LobbyMan_disconnect) and pushes a cFEStateNetAccountMem popup (0x832).
  * kONMISC on an existing row stores it in miDeletePersona and asks "kT_POPUP220DeleteInitial" (Delete / Cancel,
  * Delete confirmed by "kT_POPUP220DeleteFinal"; id 0x816). kONKEYBOARDEND (keyboard done) creates the persona from the
- * typed name (cFEStateSelectPersona_createPersona); kONKEYBOARDCANCEL is ignored; the rest go to the cFEStateNet handler.
+ * typed name (cFEStateSelectPersona::createPersona); kONKEYBOARDCANCEL is ignored; the rest go to the cFEStateNet handler.
  *
  * @param pWidget  the widget (On Tour pWidget)
  * @param Event  the widget event (On Tour Event)
@@ -1017,15 +1017,15 @@ void cFEStateSelectPersona::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_onPopupEvent);
+INCLUDE_ASM("fe/festatenetaccount", onPopupEvent__21cFEStateSelectPersonaP8cUIStateUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateSelectPersona_onMessengerErrorPopupEvent(cFEStateSelectPersona* self, void* a1, int a2);
+extern "C" void onMessengerErrorPopupEvent__21cFEStateSelectPersonaPvi(cFEStateSelectPersona* self, void* a1, int a2);
 
 /**
  * Hands a popup's event on the persona-select screen to the handler for that popup's id.
  *
- * By the popup's miMiscData (+0x18): 0x816 (delete persona) goes to its slot 33 (cFEStateSelectPersona_onDeletePersonaPopupEvent), 0x819 to
- * cFEStateSelectPersona_onMessengerErrorPopupEvent, any other to the cFEStateNet handler (cFEStateNet_onPopupEvent).
+ * By the popup's miMiscData (+0x18): 0x816 (delete persona) goes to its slot 33 (cFEStateSelectPersona::onDeletePersonaPopupEvent), 0x819 to
+ * cFEStateSelectPersona::onMessengerErrorPopupEvent, any other to the cFEStateNet handler (cFEStateNet::onPopupEvent).
  *
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
  * @param Event  the popup event (On Tour Event)
@@ -1049,13 +1049,13 @@ void cFEStateSelectPersona::onPopupEvent(cUIState* pPopup, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_onMessengerErrorPopupEvent);
+INCLUDE_ASM("fe/festatenetaccount", onMessengerErrorPopupEvent__21cFEStateSelectPersonaPvi);
 #ifdef SKIP_ASM
 /**
  * Handles the EA Messenger error popup (id 2073): OK opens the account memory-card popup.
  *
  * On kONSCREENPOPUPOPTION0 it closes the popup and pushes a cFEStateNetAccountMem popup (mode 0) with id 2098, whose
- * closing opens the login screen (cFEStateNet_onAccountMemPopupEvent). Other events go to cFEStateNet_onPopupEvent.
+ * closing opens the login screen (cFEStateNet::onAccountMemPopupEvent). Other events go to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -1075,13 +1075,13 @@ void cFEStateSelectPersona::onMessengerErrorPopupEvent(void* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_onDeletePersonaPopupEvent);
+INCLUDE_ASM("fe/festatenetaccount", onDeletePersonaPopupEvent__21cFEStateSelectPersonaPvi);
 #ifdef SKIP_ASM
 /**
  * Handles the delete-persona confirmation (id 2070): OK deletes persona miDeletePersona.
  *
  * cFEStateSelectPersona's vtable entry 33. On kONSCREENPOPUPOPTION0 it sends LobbyMan_deletePersona(LobbyMan_mLobbyMan,
- * miDeletePersona) (read as a pointer) before closing; every event goes to cFEStateNet_onPopupEvent.
+ * miDeletePersona) (read as a pointer) before closing; every event goes to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -1098,11 +1098,11 @@ void cFEStateSelectPersona::onDeletePersonaPopupEvent(void* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_onNetEvent);
+INCLUDE_ASM("fe/festatenetaccount", onNetEvent__21cFEStateSelectPersonaiPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
-extern "C" void cFEStateSelectPersona_handlePersonaError(cFEStateSelectPersona* self, void* a2);
+extern "C" void handlePersonaError__21cFEStateSelectPersonaPv(cFEStateSelectPersona* self, void* a2);
 
 
 /**
@@ -1111,12 +1111,12 @@ extern "C" void cFEStateSelectPersona_handlePersonaError(cFEStateSelectPersona* 
  * 217 shows the button-less "kT_POPUP220SelectingPersona" popup (id 2071). kNetEvent_BuddyConnect disconnects BuddyMan
  * and the lobby and shows "kT_POPUPCMNErrorEAMessenger" (OK, id 2073), then falls through (likely missing break) into
  * kNetEvent_PersonaCreated, which pops the top state (cUIStateStack_pop), and kNetEvent_PersonaDeleted, which re-runs
- * onWidgetCreate (vtable entry 18) on "PersonaMenu". kNetEvent_Error errors go to cFEStateSelectPersona_handlePersonaError, 273 pushes
- * cFEStateOnlineMainMenu, kNetEvent_RankListUpdate is ignored; anything else goes to cFEStateNet_onNetEvent.
+ * onWidgetCreate (vtable entry 18) on "PersonaMenu". kNetEvent_Error errors go to cFEStateSelectPersona::handlePersonaError, 273 pushes
+ * cFEStateOnlineMainMenu, kNetEvent_RankListUpdate is ignored; anything else goes to cFEStateNet::onNetEvent.
  *
  * @param msgId  event type
  * @param data  the event
- * @return -1 when handled here, else cFEStateNet_onNetEvent's result
+ * @return -1 when handled here, else cFEStateNet::onNetEvent's result
  */
 int cFEStateSelectPersona::onNetEvent(int msgId, void* data)
 {
@@ -1176,14 +1176,14 @@ int cFEStateSelectPersona::onNetEvent(int msgId, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_handlePersonaError);
+INCLUDE_ASM("fe/festatenetaccount", handlePersonaError__21cFEStateSelectPersonaPv);
 #ifdef SKIP_ASM
 /**
  * Handles a persona error event: name taken, bad length or profanity.
  *
  * 'dupl' pushes a cFEStateCreateDuplicate (third argument 0); 'inam' shows "kT_POPUP220PersonaNameLength" (id 2072);
  * 'filt' shows "kT_POPUPCMNProfanityPersona" (id 2072) for a new persona or "kT_POPUPCMNProfanity" (id 2109, back to
- * the login screen) when mbExistingPersona is set. Other codes go to cFEStateNet_onNetEvent.
+ * the login screen) when mbExistingPersona is set. Other codes go to cFEStateNet::onNetEvent.
  *
  * @param msgPtr  the error event (code at +0x8)
  */

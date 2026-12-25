@@ -66,11 +66,11 @@
 
 #ifdef SKIP_ASM
 struct cUIScreen;
-extern "C" void* cFEStateOnlineAgreement_cFEStateOnlineAgreement(cFEStateOnlineAgreement* self, cUIEngine* a1);
+extern "C" void* __23cFEStateOnlineAgreementP9cUIEngine(cFEStateOnlineAgreement* self, cUIEngine* a1);
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_cFEStateOnlineAgreement1);
+INCLUDE_ASM("fe/festateonlineagreement", __23cFEStateOnlineAgreementP9cUIEngineP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Constructs the online agreement (terms of service) state: runs the cFEStateNet constructor with @p engine and
@@ -88,7 +88,7 @@ cFEStateOnlineAgreement::cFEStateOnlineAgreement(cUIEngine* engine, cUIState* pa
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_cFEStateOnlineAgreement);
+INCLUDE_ASM("fe/festateonlineagreement", __23cFEStateOnlineAgreementP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the online terms-of-service state: cFEStateNet constructor with no parent, mHashName 0x43, its vtable.
@@ -106,10 +106,10 @@ cFEStateOnlineAgreement::cFEStateOnlineAgreement(cUIEngine* pEngine) : cFEStateN
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_cFEStateOnlineAgreement2);
+INCLUDE_ASM("fe/festateonlineagreement", __23cFEStateOnlineAgreement);
 #ifdef SKIP_ASM
 /**
- * Constructs the online agreement state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then clears
+ * Constructs the online agreement state without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then clears
  * mpTOSLines and miNextTOSLine and installs cFEStateOnlineAgreement_vtbl (mHashName is not set).
  */
 cFEStateOnlineAgreement::cFEStateOnlineAgreement() : cFEStateNet(0, 0)
@@ -120,15 +120,16 @@ cFEStateOnlineAgreement::cFEStateOnlineAgreement() : cFEStateNet(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_onCreateScreen);
+INCLUDE_ASM("fe/festateonlineagreement", onCreateScreen__23cFEStateOnlineAgreement);
 #ifdef SKIP_ASM
-extern "C" void cFEStateOnlineAgreement_buildTOSLines(cFEStateOnlineAgreement* self);
+extern "C" void buildTOSLines__23cFEStateOnlineAgreement(cFEStateOnlineAgreement* self);
 
 /**
  * Creates the "259Online_Agreement" screen and builds the terms-of-service line list.
  *
- * Adds the screen and, when it exists, plays it and fills mpTOSLines (cFEStateOnlineAgreement_buildTOSLines). Then sets
- * "AgreementMenu"'s mAttrMenu.mDisableDirSound; that lookup runs on mpScreen even when the screen could not be added.
+ * Adds the screen and, when it exists, plays it and fills mpTOSLines (cFEStateOnlineAgreement::buildTOSLines). Then
+ * sets "AgreementMenu"'s mAttrMenu.mDisableDirSound; that lookup runs on mpScreen even when the screen could not be
+ * added.
  */
 void cFEStateOnlineAgreement::onCreateScreen()
 {
@@ -147,7 +148,7 @@ void cFEStateOnlineAgreement::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_buildTOSLines);
+INCLUDE_ASM("fe/festateonlineagreement", buildTOSLines__23cFEStateOnlineAgreement);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
 
@@ -159,7 +160,7 @@ INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_buildTOSLines);
  * and 131..153 and 158..165, interleaved with the lettered extras "kT_TOS115a", "kT_TOS117a".."117e", "kT_TOS124a",
  * "kT_TOS125"/"125a"/"125b", "kT_TOS128a".."128e", "kT_TOS129", "kT_TOS130".."130d", "kT_TOS153a"/"153b". Numbers
  * 118-121 and 154-157 are never used; "kT_TOS125", "kT_TOS129" and "kT_TOS130" are added by name instead of by the
- * loop. Called from cFEStateOnlineAgreement_onCreateScreen.
+ * loop. Called from cFEStateOnlineAgreement::onCreateScreen.
  */
 void cFEStateOnlineAgreement::buildTOSLines()
 {
@@ -242,7 +243,7 @@ cFEStateOnlineAgreement::~cFEStateOnlineAgreement()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_onUpdate);
+INCLUDE_ASM("fe/festateonlineagreement", onUpdate__23cFEStateOnlineAgreement);
 #ifdef SKIP_ASM
 /**
  * Adds one terms-of-service line per frame to "AgTextScroll" until all miNumTOSLines are in.
@@ -263,7 +264,7 @@ void cFEStateOnlineAgreement::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_onWidgetMenu);
+INCLUDE_ASM("fe/festateonlineagreement", onWidgetMenu__23cFEStateOnlineAgreementP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Menu events on the terms-of-service screen: reports kONMISC as handled (0x100), any other as not (0x101).
@@ -279,7 +280,7 @@ int cFEStateOnlineAgreement::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, un
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_onGainTransition);
+INCLUDE_ASM("fe/festateonlineagreement", onGainTransition__23cFEStateOnlineAgreementb);
 #ifdef SKIP_ASM
 struct cUIText;
 extern char str_top_arrow[];
@@ -334,7 +335,7 @@ bool cFEStateOnlineAgreement::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_onWidgetCreate);
+INCLUDE_ASM("fe/festateonlineagreement", onWidgetCreate__23cFEStateOnlineAgreementP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets attribute bit 0 of "AgreementSlider" as the screen creates it.
@@ -351,7 +352,7 @@ void cFEStateOnlineAgreement::onWidgetCreate(cUIThing* item)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_onWidgetEvent);
+INCLUDE_ASM("fe/festateonlineagreement", onWidgetEvent__23cFEStateOnlineAgreementP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -359,7 +360,7 @@ INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_onWidgetEvent);
  * Leaves the terms-of-service screen on select or back, for the screen chosen by its miMiscData.
  *
  * 0x12 a new cFEStateLogin, 0x14 a cFEStateCreateStep1 (flag 1), 0x15 a cFEStateCreateStep1 (flag 0), 0x16 a
- * cFEStateCreateStep2, 0x13 or anything else a cFEStateNetSSXWorld; the switch is cFEStateNet_pushState. A null widget is
+ * cFEStateCreateStep2, 0x13 or anything else a cFEStateNetSSXWorld; the switch is cFEStateNet::pushState. A null widget is
  * ignored; other events go to the cFEStateNet handler.
  *
  * @param pWidget  the widget (On Tour pWidget); null is ignored
@@ -402,7 +403,7 @@ void cFEStateOnlineAgreement::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_onNetEvent__FPv);
+INCLUDE_ASM("fe/festateonlineagreement", onNetEvent__23cFEStateOnlineAgreementiPv);
 #ifdef SKIP_ASM
 /**
  * cFEStateOnlineAgreement's net-event handler (vtable slot 31): just calls cFEStateNet::onNetEvent.
@@ -418,14 +419,14 @@ int cFEStateOnlineAgreement::onNetEvent(int msg, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_fillHelpPopup);
+INCLUDE_ASM("fe/festateonlineagreement", fillHelpPopup__23cFEStateOnlineAgreementP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the help popup for the membership agreement screen (cFEStateOnlineAgreement's vtable slot 25).
  *
- * Sets 2 help options (cFEStateNetHelpPopup_setNumHelpOptions__FPvi), the title "kT_HELP259MembershipAgreement" (popup + 0x54), the description
+ * Sets 2 help options (cFEStateNetHelpPopup::setNumHelpOptions), the title "kT_HELP259MembershipAgreement" (popup + 0x54), the description
  * "kT_HELP259MembershipAgreementMessage" and the options "kT_HELP259ScrollAgreement" (icon 8) and "kT_HELPCmnPrevious"
- * (icon 1) via cFEStateNetHelpPopup_setOption__FPviii.
+ * (icon 1) via cFEStateNetHelpPopup::setOption.
  *
  * @param popup  the help popup to fill
  */

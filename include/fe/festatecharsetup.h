@@ -10,7 +10,7 @@
 // destructor in fe/all_in_one_festate (0x001DD8A0).
 //
 // Size 0x50:
-//   [R] cMemMan_alloc(0x50, "cFEStateCharSetup") + cFEStateCharSetup_cFEStateCharSetup(mem, engine, userNum) in
+//   [R] cMemMan_alloc(0x50, "cFEStateCharSetup") + cFEStateCharSetup::cFEStateCharSetup(mem, engine, userNum) in
 //       cFECustom_getNextState (twice) and cFECustom_getPrevState (three times); the methods reach the word at 0x4C.
 //   [O] On Tour's class is 0x4C: cFEState 0x48 + two 1-byte bools; retail's bools are words (0x48, 0x4C). The derived
 //       cFEStateRiderDetail agrees: On Tour puts its mbCheatCharEnable at 0x4C, retail allocates it 0x54.
@@ -42,7 +42,7 @@ struct cFEStateCharSetup : public cFEState {
     //   [R] cFEStateCharSetup_vtbl (ctor), cFEState_vtbl (dtor)
     // cFEStateCharSetup's notes on cUIState's fields:
     //   mpEngine: [U] onCreateScreen adds "09set_char" through it; the ctor reads the engine's cFECustom (*mpEngine)
-    //   mCtrlBits: [R] cFECustom_getPlayerCtrlMask(.., userNum)
+    //   mCtrlBits: [R] cFECustom::getPlayerCtrlMask(.., userNum)
     //   mpScreen: [U] onCreateScreen stores the screen; the option widgets are found on it
     //   mUserNum: [U] picks the user's front-end rider and character
     // cFEState (fe/festate.h, 0x48)
@@ -53,15 +53,15 @@ struct cFEStateCharSetup : public cFEState {
                                     //       updateCharacter3DPos poses the rider only while it is set
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateCharSetup(cUIEngine* engine, signed char idx) __asm__("cFEStateCharSetup_cFEStateCharSetup");
-    void updateWidget() __asm__("cFEStateCharSetup_updateWidget");
-    void updateCharacter3DPos() __asm__("cFEStateCharSetup_updateCharacter3DPos");
-    void show3DCharacter(int on) __asm__("cFEStateCharSetup_show3DCharacter");
+    cFEStateCharSetup(cUIEngine* engine, signed char idx) __asm__("__17cFEStateCharSetupP9cUIEngineSc");
+    void updateWidget();
+    void updateCharacter3DPos();
+    void show3DCharacter(int on);
     virtual ~cFEStateCharSetup();   // g++'s own symbol _$_17cFEStateCharSetup (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateCharSetup_onCreateScreen");
+    virtual void onCreateScreen();
     virtual void onDestroyScreen() __asm__("cFEStateCharSetup_onDestroyScreen");
-    virtual void onUpdate() __asm__("cFEStateCharSetup_onUpdate");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int event) __asm__("cFEStateCharSetup_onWidgetEvent");
+    virtual void onUpdate();
+    virtual void onWidgetEvent(cUIThing* item, unsigned int event);
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int) __asm__("cFEStateCharSetup_onWidgetMenu");
 };
 

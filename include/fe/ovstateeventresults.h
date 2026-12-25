@@ -9,11 +9,11 @@
 // slot functions in fe/ovstateeventresults, the out-of-line constructors / destructors in fe/all_in_one_fe.
 //
 //   type  class                          size  vtable      screen                      ctor          dtor (slot 1)
-//   10    cOVState_HEAT_STANDINGS        0x9C  cOVState_HEAT_STANDINGS_vtbl  "42freestyle_standings"     cOVState_HEAT_STANDINGS_cOVState_HEAT_STANDINGS cOVState_HEAT_STANDINGS__cOVState_HEAT_STANDINGS
-//   11    cOVState_FINAL_STANDINGS       0xA0  cOVState_FINAL_STANDINGS_vtbl  "43final_standings"         cOVState_FINAL_STANDINGS_cOVState_FINAL_STANDINGS cOVState_FINAL_STANDINGS__cOVState_FINAL_STANDINGS
-//   12    cOVState_RACE_FINISHOV         0xA4  cOVState_RACE_FINISHOV_vtbl  "finishov" (mHashName)      cOVState_RACE_FINISHOV_cOVState_RACE_FINISHOV cOVState_RACE_FINISHOV__cOVState_RACE_FINISHOV
-//   13    cOVState_BASSSP_QUAL_FINISHOV  0xA4  cOVState_BASSSP_QUAL_FINISHOV_vtbl  "finishov" (mHashName)      cOVState_BASSSP_QUAL_FINISHOV_cOVState_BASSSP_QUAL_FINISHOV cOVState_BASSSP_QUAL_FINISHOV__cOVState_BASSSP_QUAL_FINISHOV
-//   35    cOVState_TOURNAMENT_STANDINGS  0x9C  cOVState_TOURNAMENT_STANDINGS_vtbl  "109MultiplayerStandings"   cOVState_TOURNAMENT_STANDINGS_cOVState_TOURNAMENT_STANDINGS cOVState_TOURNAMENT_STANDINGS__cOVState_TOURNAMENT_STANDINGS
+//   10    cOVState_HEAT_STANDINGS        0x9C  cOVState_HEAT_STANDINGS_vtbl  "42freestyle_standings"     cOVState_HEAT_STANDINGS::cOVState_HEAT_STANDINGS cOVState_HEAT_STANDINGS__cOVState_HEAT_STANDINGS
+//   11    cOVState_FINAL_STANDINGS       0xA0  cOVState_FINAL_STANDINGS_vtbl  "43final_standings"         cOVState_FINAL_STANDINGS::cOVState_FINAL_STANDINGS cOVState_FINAL_STANDINGS__cOVState_FINAL_STANDINGS
+//   12    cOVState_RACE_FINISHOV         0xA4  cOVState_RACE_FINISHOV_vtbl  "finishov" (mHashName)      cOVState_RACE_FINISHOV::cOVState_RACE_FINISHOV cOVState_RACE_FINISHOV__cOVState_RACE_FINISHOV
+//   13    cOVState_BASSSP_QUAL_FINISHOV  0xA4  cOVState_BASSSP_QUAL_FINISHOV_vtbl  "finishov" (mHashName)      cOVState_BASSSP_QUAL_FINISHOV::cOVState_BASSSP_QUAL_FINISHOV cOVState_BASSSP_QUAL_FINISHOV__cOVState_BASSSP_QUAL_FINISHOV
+//   35    cOVState_TOURNAMENT_STANDINGS  0x9C  cOVState_TOURNAMENT_STANDINGS_vtbl  "109MultiplayerStandings"   cOVState_TOURNAMENT_STANDINGS::cOVState_TOURNAMENT_STANDINGS cOVState_TOURNAMENT_STANDINGS__cOVState_TOURNAMENT_STANDINGS
 //
 // Names (two signals each): HEAT_STANDINGS and FINAL_STANDINGS - On Tour's DWARF has both classes with exactly the
 // retail override sets (6 and 9 slots) and sizes base+0 / base+4 (doInit), and the retail screens / texts say
@@ -41,62 +41,57 @@ struct tARGB;
 
 
 // cOVState_HEAT_STANDINGS (0x9C, no own members; On Tour likewise has none: size 0x90 = its cOVState). Slots: 4
-// onCreateScreen cOVState_HEAT_STANDINGS_onCreateScreen, 6 onGainFocus cOVState_HEAT_STANDINGS_onGainFocus, 8 onInputBegin cOVState_HEAT_STANDINGS_onInputBegin, 12 onUpdate cOVState_HEAT_STANDINGS_onUpdate,
-// 19 onWidgetEvent cOVState_HEAT_STANDINGS_onWidgetEvent, 20 onWidgetMenu cOVState_HEAT_STANDINGS_onWidgetMenu.
+// onCreateScreen cOVState_HEAT_STANDINGS::onCreateScreen, 6 onGainFocus cOVState_HEAT_STANDINGS::onGainFocus, 8 onInputBegin cOVState_HEAT_STANDINGS::onInputBegin, 12 onUpdate cOVState_HEAT_STANDINGS::onUpdate,
+// 19 onWidgetEvent cOVState_HEAT_STANDINGS::onWidgetEvent, 20 onWidgetMenu cOVState_HEAT_STANDINGS::onWidgetMenu.
 
 struct cOVState_HEAT_STANDINGS : public cOVState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] cOVState_HEAT_STANDINGS_cOVState_HEAT_STANDINGS stores cOVState_HEAT_STANDINGS_vtbl after cOVState_vtbl
+    //   [R] cOVState_HEAT_STANDINGS::cOVState_HEAT_STANDINGS stores cOVState_HEAT_STANDINGS_vtbl after cOVState_vtbl
     // cOVState_HEAT_STANDINGS's notes on cUIState's fields:
     //   mpScreen: [U] onCreateScreen stores the new screen
     // cOVState (fe/ovstate.h, 0x9C)
 
-    // Methods bound to their retail symbols by asm labels.
-    cOVState_HEAT_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId)
-        __asm__("cOVState_HEAT_STANDINGS_cOVState_HEAT_STANDINGS");
+    cOVState_HEAT_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId);
     virtual ~cOVState_HEAT_STANDINGS();   // g++'s own symbol _$_23cOVState_HEAT_STANDINGS (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cOVState_HEAT_STANDINGS_onCreateScreen");
-    virtual bool onInputBegin(cUIInput* input) __asm__("cOVState_HEAT_STANDINGS_onInputBegin");
-    virtual void onGainFocus(cUIState*) __asm__("cOVState_HEAT_STANDINGS_onGainFocus");
-    virtual int onWidgetMenu(cUIMenu* widget, unsigned int event, unsigned int)
-        __asm__("cOVState_HEAT_STANDINGS_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* popup, unsigned int event) __asm__("cOVState_HEAT_STANDINGS_onWidgetEvent");
-    virtual void onUpdate() __asm__("cOVState_HEAT_STANDINGS_onUpdate__FPv");
+    virtual void onCreateScreen();
+    virtual bool onInputBegin(cUIInput* input);
+    virtual void onGainFocus(cUIState*);
+    virtual int onWidgetMenu(cUIMenu* widget, unsigned int event, unsigned int);
+    virtual void onWidgetEvent(cUIThing* popup, unsigned int event);
+    virtual void onUpdate();
 };
 
 CHECK_SIZE(cOVState_HEAT_STANDINGS, 0x9C);
 RETAIL_VTABLE_ALIAS("_vt$23cOVState_HEAT_STANDINGS", "cOVState_HEAT_STANDINGS_vtbl")
 
-// cOVState_FINAL_STANDINGS (0xA0: cMemMan size for type 11). Slots: 4 onCreateScreen cOVState_FINAL_STANDINGS_onCreateScreen, 6 onGainFocus
-// cOVState_FINAL_STANDINGS_onGainFocus, 7 onGainTransition cOVState_FINAL_STANDINGS_onGainTransition, 8 onInputBegin cOVState_FINAL_STANDINGS_onInputBegin, 11 onLoseFocus cOVState_FINAL_STANDINGS_onLoseFocus, 12
+// cOVState_FINAL_STANDINGS (0xA0: cMemMan size for type 11). Slots: 4 onCreateScreen cOVState_FINAL_STANDINGS::onCreateScreen, 6 onGainFocus
+// cOVState_FINAL_STANDINGS::onGainFocus, 7 onGainTransition cOVState_FINAL_STANDINGS::onGainTransition, 8 onInputBegin cOVState_FINAL_STANDINGS::onInputBegin, 11 onLoseFocus cOVState_FINAL_STANDINGS::onLoseFocus, 12
 // onUpdate
-// cOVState_FINAL_STANDINGS_onUpdate, 18 onWidgetCreate cOVState_FINAL_STANDINGS_onWidgetCreate, 19 onWidgetEvent cOVState_FINAL_STANDINGS_onWidgetEvent, 20 onWidgetMenu cOVState_FINAL_STANDINGS_onWidgetMenu.
+// cOVState_FINAL_STANDINGS::onUpdate, 18 onWidgetCreate cOVState_FINAL_STANDINGS::onWidgetCreate, 19 onWidgetEvent cOVState_FINAL_STANDINGS::onWidgetEvent, 20 onWidgetMenu cOVState_FINAL_STANDINGS::onWidgetMenu.
 
 struct cOVState_FINAL_STANDINGS : public cOVState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] cOVState_FINAL_STANDINGS_cOVState_FINAL_STANDINGS stores cOVState_FINAL_STANDINGS_vtbl after cOVState_vtbl
+    //   [R] cOVState_FINAL_STANDINGS::cOVState_FINAL_STANDINGS stores cOVState_FINAL_STANDINGS_vtbl after cOVState_vtbl
     // cOVState_FINAL_STANDINGS's notes on cUIState's fields:
     //   mpScreen: [U] onCreateScreen stores the new screen
     // cOVState (fe/ovstate.h, 0x9C)
     // --- cOVState_FINAL_STANDINGS
     int doInit;                      // 0x09C [O] bool doInit (On Tour 0x90, its only member); [U] onCreateScreen
-                                     //       cOVState_FINAL_STANDINGS_onCreateScreen sets it, onGainTransition cOVState_FINAL_STANDINGS_onGainTransition tests and clears it
+                                     //       cOVState_FINAL_STANDINGS::onCreateScreen sets it, onGainTransition cOVState_FINAL_STANDINGS::onGainTransition tests and clears it
                                      //       (lw/sw: a word, as retail bools are)
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_FINAL_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId)
-        __asm__("cOVState_FINAL_STANDINGS_cOVState_FINAL_STANDINGS");
+    cOVState_FINAL_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId);
     virtual ~cOVState_FINAL_STANDINGS();   // g++'s own symbol _$_24cOVState_FINAL_STANDINGS (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cOVState_FINAL_STANDINGS_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* menu) __asm__("cOVState_FINAL_STANDINGS_onWidgetCreate");
-    virtual void onUpdate() __asm__("cOVState_FINAL_STANDINGS_onUpdate");
-    virtual bool onInputBegin(cUIInput* input) __asm__("cOVState_FINAL_STANDINGS_onInputBegin");
-    virtual bool onGainTransition(bool) __asm__("cOVState_FINAL_STANDINGS_onGainTransition");
-    virtual void onGainFocus(cUIState*) __asm__("cOVState_FINAL_STANDINGS_onGainFocus");
-    virtual void onLoseFocus(cUIState*) __asm__("cOVState_FINAL_STANDINGS_onLoseFocus__FPv");
-    virtual int onWidgetMenu(cUIMenu* widget, unsigned int event, unsigned int)
-        __asm__("cOVState_FINAL_STANDINGS_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* popup, unsigned int event) __asm__("cOVState_FINAL_STANDINGS_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* menu);
+    virtual void onUpdate();
+    virtual bool onInputBegin(cUIInput* input);
+    virtual bool onGainTransition(bool);
+    virtual void onGainFocus(cUIState*);
+    virtual void onLoseFocus(cUIState*);
+    virtual int onWidgetMenu(cUIMenu* widget, unsigned int event, unsigned int);
+    virtual void onWidgetEvent(cUIThing* popup, unsigned int event);
 
     static tARGB chatSelectedColour __asm__("cOVState_FINAL_STANDINGS_chatSelectedColour");
 };
@@ -106,13 +101,13 @@ CHECK_SIZE(cOVState_FINAL_STANDINGS, 0xA0);
 RETAIL_VTABLE_ALIAS("_vt$24cOVState_FINAL_STANDINGS", "cOVState_FINAL_STANDINGS_vtbl")
 
 // cOVState_RACE_FINISHOV (0xA4: cMemMan size for type 12). The ctor also sets mHashName = GetHashValue32("finishov").
-// Slots: 4 onCreateScreen cOVState_RACE_FINISHOV_onCreateScreen, 12 onUpdate cOVState_RACE_FINISHOV_onUpdate, 19 onWidgetEvent cOVState_RACE_FINISHOV_onWidgetEvent, 20 onWidgetMenu
-// cOVState_RACE_FINISHOV_onWidgetMenu, 24 handleEvent cOVState_RACE_FINISHOV_handleEvent. Preview: _vt$22cOVState_RACE_FINISHOV (overrides 4 / 13 / 19 / 22 in
+// Slots: 4 onCreateScreen cOVState_RACE_FINISHOV::onCreateScreen, 12 onUpdate cOVState_RACE_FINISHOV::onUpdate, 19 onWidgetEvent cOVState_RACE_FINISHOV::onWidgetEvent, 20 onWidgetMenu
+// cOVState_RACE_FINISHOV_onWidgetMenu, 24 handleEvent cOVState_RACE_FINISHOV::handleEvent. Preview: _vt$22cOVState_RACE_FINISHOV (overrides 4 / 13 / 19 / 22 in
 // its 23-slot layout = retail 4 / 12 / 19 / 24).
 
 struct cOVState_RACE_FINISHOV : public cOVState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] cOVState_RACE_FINISHOV_cOVState_RACE_FINISHOV stores cOVState_RACE_FINISHOV_vtbl after cOVState_vtbl
+    //   [R] cOVState_RACE_FINISHOV::cOVState_RACE_FINISHOV stores cOVState_RACE_FINISHOV_vtbl after cOVState_vtbl
     // cOVState_RACE_FINISHOV's notes on cUIState's fields:
     //   mpScreen: [U] onCreateScreen stores the new screen
     // cOVState (fe/ovstate.h, 0x9C)
@@ -125,15 +120,14 @@ struct cOVState_RACE_FINISHOV : public cOVState {
                                      //       same store of 1 in its ctor and the same handleEvent
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_RACE_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId)
-        __asm__("cOVState_RACE_FINISHOV_cOVState_RACE_FINISHOV");
+    cOVState_RACE_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId);
     virtual ~cOVState_RACE_FINISHOV();   // g++'s own symbol _$_22cOVState_RACE_FINISHOV (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cOVState_RACE_FINISHOV_onCreateScreen");
-    virtual void onUpdate() __asm__("cOVState_RACE_FINISHOV_onUpdate");
-    virtual void onWidgetEvent(cUIThing* popup, unsigned int event) __asm__("cOVState_RACE_FINISHOV_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual void onUpdate();
+    virtual void onWidgetEvent(cUIThing* popup, unsigned int event);
     virtual int onWidgetMenu(cUIMenu* widget, unsigned int key, unsigned int)
         __asm__("cOVState_RACE_FINISHOV_onWidgetMenu");
-    virtual int handleEvent(int message, void*) __asm__("cOVState_RACE_FINISHOV_handleEvent");
+    virtual int handleEvent(int message, void*);
 };
 
 CHECK_OFFSET(cOVState_RACE_FINISHOV, mElapsedTime, 0x09C);
@@ -142,13 +136,13 @@ CHECK_SIZE(cOVState_RACE_FINISHOV, 0xA4);
 RETAIL_VTABLE_ALIAS("_vt$22cOVState_RACE_FINISHOV", "cOVState_RACE_FINISHOV_vtbl")
 
 // cOVState_BASSSP_QUAL_FINISHOV (0xA4: cMemMan size for type 13; same members as RACE_FINISHOV, both written by the
-// same ctor pattern). Slots: 4 onCreateScreen cOVState_BASSSP_QUAL_FINISHOV_onCreateScreen, 12 onUpdate cOVState_BASSSP_QUAL_FINISHOV_onUpdate, 19 onWidgetEvent cOVState_BASSSP_QUAL_FINISHOV_onWidgetEvent,
-// 20 onWidgetMenu cOVState_BASSSP_QUAL_FINISHOV_onWidgetMenu, 24 handleEvent cOVState_BASSSP_QUAL_FINISHOV_handleEvent. Preview: _vt$29cOVState_BASSSP_QUAL_FINISHOV (same
+// same ctor pattern). Slots: 4 onCreateScreen cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen, 12 onUpdate cOVState_BASSSP_QUAL_FINISHOV::onUpdate, 19 onWidgetEvent cOVState_BASSSP_QUAL_FINISHOV::onWidgetEvent,
+// 20 onWidgetMenu cOVState_BASSSP_QUAL_FINISHOV::onWidgetMenu, 24 handleEvent cOVState_BASSSP_QUAL_FINISHOV::handleEvent. Preview: _vt$29cOVState_BASSSP_QUAL_FINISHOV (same
 // override set as RACE_FINISHOV; its onCreateScreen labels the runs by heat).
 
 struct cOVState_BASSSP_QUAL_FINISHOV : public cOVState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] cOVState_BASSSP_QUAL_FINISHOV_cOVState_BASSSP_QUAL_FINISHOV stores cOVState_BASSSP_QUAL_FINISHOV_vtbl
+    //   [R] cOVState_BASSSP_QUAL_FINISHOV::cOVState_BASSSP_QUAL_FINISHOV stores cOVState_BASSSP_QUAL_FINISHOV_vtbl
     //       after cOVState_vtbl
     // cOVState_BASSSP_QUAL_FINISHOV's notes on cUIState's fields:
     //   mpScreen: [U] onCreateScreen stores the new screen
@@ -161,18 +155,14 @@ struct cOVState_BASSSP_QUAL_FINISHOV : public cOVState {
                                      //       onWidgetMenu (slots 19 / 20) move on only while it is set. Preview: the
                                      //       same store of 1 in its ctor and the same handleEvent
 
-    // Methods bound to their retail symbols by asm labels.
-    cOVState_BASSSP_QUAL_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId)
-        __asm__("cOVState_BASSSP_QUAL_FINISHOV_cOVState_BASSSP_QUAL_FINISHOV");
+    cOVState_BASSSP_QUAL_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId);
     // g++'s own symbol _$_29cOVState_BASSSP_QUAL_FINISHOV (the retail label renamed)
     virtual ~cOVState_BASSSP_QUAL_FINISHOV();
-    virtual void onCreateScreen() __asm__("cOVState_BASSSP_QUAL_FINISHOV_onCreateScreen");
-    virtual void onUpdate() __asm__("cOVState_BASSSP_QUAL_FINISHOV_onUpdate");
-    virtual void onWidgetEvent(cUIThing* popup, unsigned int event)
-        __asm__("cOVState_BASSSP_QUAL_FINISHOV_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* widget, unsigned int key, unsigned int)
-        __asm__("cOVState_BASSSP_QUAL_FINISHOV_onWidgetMenu");
-    virtual int handleEvent(int message, void*) __asm__("cOVState_BASSSP_QUAL_FINISHOV_handleEvent");
+    virtual void onCreateScreen();
+    virtual void onUpdate();
+    virtual void onWidgetEvent(cUIThing* popup, unsigned int event);
+    virtual int onWidgetMenu(cUIMenu* widget, unsigned int key, unsigned int);
+    virtual int handleEvent(int message, void*);
 };
 
 CHECK_OFFSET(cOVState_BASSSP_QUAL_FINISHOV, mElapsedTime, 0x09C);
@@ -181,25 +171,22 @@ CHECK_SIZE(cOVState_BASSSP_QUAL_FINISHOV, 0xA4);
 // g++'s name for the retail vtable
 RETAIL_VTABLE_ALIAS("_vt$29cOVState_BASSSP_QUAL_FINISHOV", "cOVState_BASSSP_QUAL_FINISHOV_vtbl")
 
-// cOVState_TOURNAMENT_STANDINGS (0x9C, no own members). Slots: 4 onCreateScreen cOVState_TOURNAMENT_STANDINGS_onCreateScreen, 19 onWidgetEvent
-// cOVState_TOURNAMENT_STANDINGS_onWidgetEvent. Preview: _vt$29cOVState_TOURNAMENT_STANDINGS overrides the same two slots, screen
+// cOVState_TOURNAMENT_STANDINGS (0x9C, no own members). Slots: 4 onCreateScreen cOVState_TOURNAMENT_STANDINGS::onCreateScreen, 19 onWidgetEvent
+// cOVState_TOURNAMENT_STANDINGS::onWidgetEvent. Preview: _vt$29cOVState_TOURNAMENT_STANDINGS overrides the same two slots, screen
 // "109MultiplayerStandings".
 
 struct cOVState_TOURNAMENT_STANDINGS : public cOVState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] cOVState_TOURNAMENT_STANDINGS_cOVState_TOURNAMENT_STANDINGS stores cOVState_TOURNAMENT_STANDINGS_vtbl after cOVState_vtbl
+    //   [R] cOVState_TOURNAMENT_STANDINGS::cOVState_TOURNAMENT_STANDINGS stores cOVState_TOURNAMENT_STANDINGS_vtbl after cOVState_vtbl
     // cOVState_TOURNAMENT_STANDINGS's notes on cUIState's fields:
     //   mpScreen: [U] onCreateScreen stores the new screen
     // cOVState (fe/ovstate.h, 0x9C)
 
-    // Methods bound to their retail symbols by asm labels.
-    cOVState_TOURNAMENT_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId)
-        __asm__("cOVState_TOURNAMENT_STANDINGS_cOVState_TOURNAMENT_STANDINGS");
+    cOVState_TOURNAMENT_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId);
     // g++'s own symbol _$_29cOVState_TOURNAMENT_STANDINGS (the retail label renamed)
     virtual ~cOVState_TOURNAMENT_STANDINGS();
-    virtual void onCreateScreen() __asm__("cOVState_TOURNAMENT_STANDINGS_onCreateScreen");
-    virtual void onWidgetEvent(cUIThing* popup, unsigned int event)
-        __asm__("cOVState_TOURNAMENT_STANDINGS_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual void onWidgetEvent(cUIThing* popup, unsigned int event);
 };
 
 CHECK_SIZE(cOVState_TOURNAMENT_STANDINGS, 0x9C);

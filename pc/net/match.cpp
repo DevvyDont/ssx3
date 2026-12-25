@@ -132,7 +132,8 @@ extern "C" void cOVStateManager_triggerOverlay(int state);                // fe/
 extern "C" void cUIEngine_update(void* engine);                           // ui/uiengine: the UI's frame
 extern "C" void cUIState_hideObjSafe(void* state, char* name);
 extern "C" void cUIState_showObjSafe(void* state, char* name);
-extern "C" void cOVState_triggerTextFade(void* state, char* objName, char* animName);
+extern "C" void cOVState_triggerTextFade(void* state, char* objName, char* animName)
+    __asm__("triggerTextFade__8cOVStatePcT1");
 extern "C" void* cAudioInterface_bxAudio(void);
 extern "C" void cSSXAudio_MenuSound(void* audio, int sound);
 extern "C" const char* cBENewRaceInterface_getLocationName1(void* iface);

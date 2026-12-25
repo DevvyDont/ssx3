@@ -23,18 +23,17 @@ struct cFEStateMPCircuit : public cFEState {
     // cUIState (ui/uistate.h, 0x48)
     // --- cFEStateMPCircuit
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateMPCircuit(cUIEngine* engine) __asm__("cFEStateMPCircuit_cFEStateMPCircuit");
-    cFEStateMPCircuit() __asm__("cFEStateMPCircuit_cFEStateMPCircuit1");
+    cFEStateMPCircuit(cUIEngine* engine);
+    cFEStateMPCircuit();
     virtual ~cFEStateMPCircuit();   // g++'s own symbol _$_17cFEStateMPCircuit (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateMPCircuit_onCreateScreen");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cFEStateMPCircuit_onWidgetEvent");
-    void initCircuitList() __asm__("cFEStateMPCircuit_initCircuitList__FPv");
-    void updateWidget() __asm__("cFEStateMPCircuit_updateWidget__FPv");
-    virtual void onWidgetCreate(cUIThing*) __asm__("cFEStateMPCircuit_onWidgetCreate__FPv");
-    virtual void onGainFocus(cUIState* pPreSt) __asm__("cFEStateMPCircuit_onGainFocus");
-    static int getCircuitEvent() __asm__("cFEStateMPCircuit_getCircuitEvent");
-    static unsigned int getTopUnlockedPeakNum() __asm__("cFEStateMPCircuit_getTopUnlockedPeakNum");
+    virtual void onCreateScreen();
+    virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
+    void initCircuitList();
+    void updateWidget();
+    virtual void onWidgetCreate(cUIThing*);
+    virtual void onGainFocus(cUIState* pPreSt);
+    static int getCircuitEvent();
+    static unsigned int getTopUnlockedPeakNum();
 };
 
 CHECK_SIZE(cFEStateMPCircuit, 0x48);

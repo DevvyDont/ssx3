@@ -228,7 +228,7 @@ INCLUDE_ASM("main/gamestate", cGFFinishlineState_gainFocus);
  *
  * Calls cReplay_endReplay() on the game's Replay, cUIStateStack_purgeNormalStates() on the game UI's state stack and
  * cSSXScriptEngine_ResetNISList() for list 0, sets the sub-state (+0x10) to 0 and the delay (+0x14) to 180, shows load
- * indicator bit 4 (cBXLoadIndicator_Show()) and, with a cGameComm_mGameComm, calls cGameComm_stopSyncInput() on it and sets its
+ * indicator bit 4 (cBXLoadIndicator::Show()) and, with a cGameComm_mGameComm, calls cGameComm_stopSyncInput() on it and sets its
  * mAtFinishLine to 1. gainFocus slot of vtable cGFFinishlineState_vtbl.
  */
 void cGFFinishlineState::gainFocus(int)
@@ -1089,7 +1089,7 @@ struct sGame {
     char pad_0x7C[0x8];
     void* cameras;              // 0x84
     char pad_0x88[0xC];
-    void* f94;                  // 0x94 (the HUD for func_001F36D8 / cBXLoadIndicator_Show)
+    void* f94;                  // 0x94 (the HUD for func_001F36D8 / cBXLoadIndicator::Show)
 };
 
 extern sGame* cGameState_mpGame_date __asm__("cGameState_mpGame");
@@ -1630,7 +1630,7 @@ INCLUDE_ASM("main/gamestate", cGFNextHeatState_loseFocus);
 /**
  * Hides the game's load indicator when the next-heat state loses focus.
  *
- * Calls cBXLoadIndicator_Hide(SSXApp->Game->LoadIndicator, 3).
+ * Calls cBXLoadIndicator::Hide(SSXApp->Game->LoadIndicator, 3).
  */
 void cGFNextHeatState::loseFocus()
 {

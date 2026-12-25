@@ -69,7 +69,7 @@
 #ifdef SKIP_ASM
 struct cUIScreen;
 extern "C" int LobbyMan_getRoomName(void* self);
-extern "C" void* cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect(cFEStateOnlineCharacterSelect* self,
+extern "C" void* __29cFEStateOnlineCharacterSelectP9cUIEngine(cFEStateOnlineCharacterSelect* self,
         cUIEngine* a1);
 void func_001A94D8(void* self);
 extern int cFEStateChallengePopup_raceSetup;
@@ -84,7 +84,7 @@ INCLUDE_ASM("fe/festateonlinecharacterselect", findOnlineCharacterRow);
  * Returns the row of a character id in the online rider list (the 10-entry table cFEStateCharSelect::characterOrder).
  *
  * cFEStateCharSelect::characterOrder holds the character ids in list order: 4, 0, 8, 5, 9, 6, 7, 3, 2, 1.
- * cFEStateOnlineCharacterSelect_onWidgetCreate uses it to select the player's rider in "LBChallengerSelect".
+ * cFEStateOnlineCharacterSelect::onWidgetCreate uses it to select the player's rider in "LBChallengerSelect".
  *
  * @param characterId  the character id
  * @return the row, or -1 when the id is not in the table
@@ -102,14 +102,14 @@ extern "C" int findOnlineCharacterRow(int characterId)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect);
+INCLUDE_ASM("fe/festateonlinecharacterselect", __29cFEStateOnlineCharacterSelectP9cUIEngine);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 /**
  * Constructs the online rider-select state.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet) with no parent, stores cFEStateOnlineCharacterSelect_vtbl, sets
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with no parent, stores cFEStateOnlineCharacterSelect_vtbl, sets
  * mbConfirmed (input blocked until the screen opens), mHashName 0x41 and clears miConfirmCtrl.
  *
  * @param pEngine  the UI engine (On Tour cUIState's pEngine)
@@ -123,14 +123,14 @@ cFEStateOnlineCharacterSelect::cFEStateOnlineCharacterSelect(cUIEngine* pEngine)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_onCreateScreen);
+INCLUDE_ASM("fe/festateonlinecharacterselect", onCreateScreen__29cFEStateOnlineCharacterSelect);
 #ifdef SKIP_ASM
-extern "C" void cFEStateOnlineCharacterSelect_setRiderStatsPanel(cFEStateOnlineCharacterSelect* self, int index, int a2, int a3);
+extern "C" void setRiderStatsPanel__29cFEStateOnlineCharacterSelectiii(cFEStateOnlineCharacterSelect* self, int index, int a2, int a3);
 
 /**
  * Creates the "245online_char_select" screen: clears miCharID, adds and plays the screen and resets all 30 rows.
  *
- * Each row i is reset with cFEStateOnlineCharacterSelect_setRiderStatsPanel(self, i, 1, 0).
+ * Each row i is reset with cFEStateOnlineCharacterSelect::setRiderStatsPanel(self, i, 1, 0).
  */
 void cFEStateOnlineCharacterSelect::onCreateScreen()
 {
@@ -149,10 +149,10 @@ void cFEStateOnlineCharacterSelect::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_onUpdate__FPv);
+INCLUDE_ASM("fe/festateonlinecharacterselect", onUpdate__29cFEStateOnlineCharacterSelect);
 #ifdef SKIP_ASM
 /**
- * Updates the online rider-select state: just the cFEStateNet update (cFEStateNet_onUpdate).
+ * Updates the online rider-select state: just the cFEStateNet update (cFEStateNet::onUpdate).
  */
 void cFEStateOnlineCharacterSelect::onUpdate()
 {
@@ -161,17 +161,17 @@ void cFEStateOnlineCharacterSelect::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_onGainTransition);
+INCLUDE_ASM("fe/festateonlinecharacterselect", onGainTransition__29cFEStateOnlineCharacterSelectb);
 #ifdef SKIP_ASM
-extern "C" void cFEStateOnlineCharacterSelect_showOnlyRiderStats(cFEStateOnlineCharacterSelect* self, int sel, int flag);
-extern "C" void cFEStateOnlineCharacterSelect_showOpponentRiderName(cFEStateOnlineCharacterSelect* self, int index);
-extern "C" void cFEStateOnlineCharacterSelect_showPlayerNamesAndRanks(cFEStateOnlineCharacterSelect* self);
+extern "C" void showOnlyRiderStats__29cFEStateOnlineCharacterSelectii(cFEStateOnlineCharacterSelect* self, int sel, int flag);
+extern "C" void showOpponentRiderName__29cFEStateOnlineCharacterSelecti(cFEStateOnlineCharacterSelect* self, int index);
+extern "C" void showPlayerNamesAndRanks__29cFEStateOnlineCharacterSelect(cFEStateOnlineCharacterSelect* self);
 
 /**
  * Prepares the rider-select screen the first time it opens: shows the current pick and unlocks input.
  *
- * Shows the rider picked in "LBChallengerSelect" (cFEStateOnlineCharacterSelect_showOnlyRiderStats(.., 0)); when the network options' word at +0x32C is
- * not negative, also applies and shows that rider (cFEStateOnlineCharacterSelect_showOpponentRiderName, cFEStateOnlineCharacterSelect_showOnlyRiderStats(.., 1)); then cFEStateOnlineCharacterSelect_showPlayerNamesAndRanks and
+ * Shows the rider picked in "LBChallengerSelect" (cFEStateOnlineCharacterSelect::showOnlyRiderStats(.., 0)); when the network options' word at +0x32C is
+ * not negative, also applies and shows that rider (cFEStateOnlineCharacterSelect::showOpponentRiderName, cFEStateOnlineCharacterSelect::showOnlyRiderStats(.., 1)); then cFEStateOnlineCharacterSelect::showPlayerNamesAndRanks and
  * clears mbConfirmed.
  *
  * @param bFirstTime  nonzero the first time the state opens (On Tour bFirstTime)
@@ -195,7 +195,7 @@ bool cFEStateOnlineCharacterSelect::onGainTransition(bool bFirstTime)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_onWidgetCreate);
+INCLUDE_ASM("fe/festateonlinecharacterselect", onWidgetCreate__29cFEStateOnlineCharacterSelectP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -239,9 +239,9 @@ void cFEStateOnlineCharacterSelect::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_onWidgetEvent);
+INCLUDE_ASM("fe/festateonlinecharacterselect", onWidgetEvent__29cFEStateOnlineCharacterSelectP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateOnlineCharacterSelect_moveFrameLayer(cFEStateOnlineCharacterSelect* self, int on, int a2);
+extern "C" void moveFrameLayer__29cFEStateOnlineCharacterSelectii(cFEStateOnlineCharacterSelect* self, int on, int a2);
 
 
 static inline int IsHash1B1280(int id, char* name) { return id == GetHashValue32(name); }
@@ -252,9 +252,9 @@ static inline int IsHash1B1280(int id, char* name) { return id == GetHashValue32
  * A null widget is ignored. kONNEXT, unless already confirmed or without the online game cSetupMan::mSetupMan: resets
  * the player interface (cBENewPlayerInterface::setPlayerCheatCharID, then its slot 1) when the pick differs from
  * miCharID, sends the pick (cSetupMan_confirmCharacter), records mCurrentCtrl in miConfirmCtrl, makes the widget static, locks the
- * screen (cFEStateOnlineCharacterSelect_moveFrameLayer(1, 0)) and sets mbConfirmed. kONPREV asks "kT_POPUPCMNCancelChallenge" (yes / no, id 0x838)
+ * screen (cFEStateOnlineCharacterSelect::moveFrameLayer(1, 0)) and sets mbConfirmed. kONPREV asks "kT_POPUPCMNCancelChallenge" (yes / no, id 0x838)
  * before a pick is confirmed, else withdraws it (cSetupMan_unconfirmCharacter), unlocks and clears mbConfirmed. kONCHANGE on
- * "LBChallengerSelect" previews the pick (cSetupMan_highlightCharacter, cFEStateOnlineCharacterSelect_showOnlyRiderStats) and then also falls through to the cFEStateNet
+ * "LBChallengerSelect" previews the pick (cSetupMan_highlightCharacter, cFEStateOnlineCharacterSelect::showOnlyRiderStats) and then also falls through to the cFEStateNet
  * handler like every other event.
  *
  * @param pWidget  the widget (On Tour pWidget); null is ignored
@@ -321,7 +321,7 @@ void cFEStateOnlineCharacterSelect::onWidgetEvent(cUIThing* pWidget, unsigned in
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_fillHelpPopup);
+INCLUDE_ASM("fe/festateonlinecharacterselect", fillHelpPopup__29cFEStateOnlineCharacterSelectP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the online rider-select screen's help popup (cFEStateOnlineCharacterSelect's vtable entry 25).
@@ -343,7 +343,7 @@ void cFEStateOnlineCharacterSelect::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_onInputBegin);
+INCLUDE_ASM("fe/festateonlinecharacterselect", onInputBegin__29cFEStateOnlineCharacterSelectP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Filters input on the rider-select screen: once the pick is confirmed (or with no online game) only "previous"
@@ -362,7 +362,7 @@ bool cFEStateOnlineCharacterSelect::onInputBegin(cUIInput* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_onNetEvent);
+INCLUDE_ASM("fe/festateonlinecharacterselect", onNetEvent__29cFEStateOnlineCharacterSelectiPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -370,15 +370,15 @@ INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_onN
  * Handles online events on the rider-select screen (cFEStateOnlineCharacterSelect's vtable entry 31).
  *
  * 243: when the opponent's rider is known (cBENetworkInterface_networkOpt.OpponentCharacterID >= 0) shows its name
- * (cFEStateOnlineCharacterSelect_showOpponentRiderName) and stats panel (cFEStateOnlineCharacterSelect_showOnlyRiderStats(.., 1)). 245 raises and 247 lowers the challenger's frame
- * (cFEStateOnlineCharacterSelect_moveFrameLayer(.., 1 / 0, 1)). 238, 241, 248, 250, 274 and 275 show cFEStateNet_showChallengeLostPopup's error popup. 246 pushes a new
- * cFEStateBraggingRights (cFEStateBraggingRights_cFEStateBraggingRights). 268 pushes a new cFEStateChatRoom when in a room (LobbyMan_getRoomName) and
- * cFEStateChallengePopup_raceSetup is 0, else a cFEStateOnlineMainMenu. 224 is ignored; anything else goes to cFEStateNet_onNetEvent. The existing
+ * (cFEStateOnlineCharacterSelect::showOpponentRiderName) and stats panel (cFEStateOnlineCharacterSelect::showOnlyRiderStats(.., 1)). 245 raises and 247 lowers the challenger's frame
+ * (cFEStateOnlineCharacterSelect::moveFrameLayer(.., 1 / 0, 1)). 238, 241, 248, 250, 274 and 275 show cFEStateNet::showChallengeLostPopup's error popup. 246 pushes a new
+ * cFEStateBraggingRights (cFEStateBraggingRights::cFEStateBraggingRights). 268 pushes a new cFEStateChatRoom when in a room (LobbyMan_getRoomName) and
+ * cFEStateChallengePopup_raceSetup is 0, else a cFEStateOnlineMainMenu. 224 is ignored; anything else goes to cFEStateNet::onNetEvent. The existing
  * comment's "profile list" does not match the body.
  *
  * @param eventType  event type
  * @param eventData  the event
- * @return 0, or cFEStateNet_onNetEvent's result
+ * @return 0, or cFEStateNet::onNetEvent's result
  */
 int cFEStateOnlineCharacterSelect::onNetEvent(int eventType, void* eventData)
 {
@@ -422,7 +422,7 @@ int cFEStateOnlineCharacterSelect::onNetEvent(int eventType, void* eventData)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_showOpponentRiderName);
+INCLUDE_ASM("fe/festateonlinecharacterselect", showOpponentRiderName__29cFEStateOnlineCharacterSelecti);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -447,7 +447,7 @@ void cFEStateOnlineCharacterSelect::showOpponentRiderName(int player)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_showPlayerNamesAndRanks);
+INCLUDE_ASM("fe/festateonlinecharacterselect", showPlayerNamesAndRanks__29cFEStateOnlineCharacterSelect);
 #ifdef SKIP_ASM
 struct cUIText;
 // PORT: usprintf is a varargs formatter (buf, fmt, ...); the unit declares a 3-arg view
@@ -502,7 +502,7 @@ void cFEStateOnlineCharacterSelect::showPlayerNamesAndRanks()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_moveFrameLayer);
+INCLUDE_ASM("fe/festateonlinecharacterselect", moveFrameLayer__29cFEStateOnlineCharacterSelectii);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -541,13 +541,13 @@ void cFEStateOnlineCharacterSelect::moveFrameLayer(int up, int highlight)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_showOnlyRiderStats);
+INCLUDE_ASM("fe/festateonlinecharacterselect", showOnlyRiderStats__29cFEStateOnlineCharacterSelectii);
 #ifdef SKIP_ASM
 /**
  * Shows the stats panel of one rider on one side and hides the other 29 riders' panels there.
  *
- * Calls cFEStateOnlineCharacterSelect_setRiderStatsPanel for rider ids 0..29 with "visible" only for @p sel; with @p flag (the opponent's side) it also
- * shows that rider's name (cFEStateOnlineCharacterSelect_showOpponentRiderName).
+ * Calls cFEStateOnlineCharacterSelect::setRiderStatsPanel for rider ids 0..29 with "visible" only for @p sel; with @p flag (the opponent's side) it also
+ * shows that rider's name (cFEStateOnlineCharacterSelect::showOpponentRiderName).
  *
  * @param sel  the rider id to show
  * @param flag  1 for the opponent's (right) side, 0 for the player's (left)
@@ -565,7 +565,7 @@ void cFEStateOnlineCharacterSelect::showOnlyRiderStats(int sel, int flag)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_setRiderStatsPanel);
+INCLUDE_ASM("fe/festateonlinecharacterselect", setRiderStatsPanel__29cFEStateOnlineCharacterSelectiii);
 #ifdef SKIP_ASM
 struct cUIText;
 extern char str_0LeftValue[];
@@ -657,15 +657,15 @@ void cFEStateOnlineCharacterSelect::setRiderStatsPanel(int index, int opponentSi
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_onPopupEvent);
+INCLUDE_ASM("fe/festateonlinecharacterselect", onPopupEvent__29cFEStateOnlineCharacterSelectP8cUIStateUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateOnlineCharacterSelect_onCancelChallengePopupEvent(cFEStateOnlineCharacterSelect* self, cUIState* a1, int a2);
+extern "C" void onCancelChallengePopupEvent__29cFEStateOnlineCharacterSelectP8cUIStatei(cFEStateOnlineCharacterSelect* self, cUIState* a1, int a2);
 
 /**
  * Hands a popup's event on the rider-select screen to the handler for that popup's id.
  *
- * 0x838 (cancel challenge) goes to cFEStateOnlineCharacterSelect_onCancelChallengePopupEvent, 0x835 to func_001A94D8, any other to the cFEStateNet handler
- * (cFEStateNet_onPopupEvent).
+ * 0x838 (cancel challenge) goes to cFEStateOnlineCharacterSelect::onCancelChallengePopupEvent, 0x835 to func_001A94D8, any other to the cFEStateNet handler
+ * (cFEStateNet::onPopupEvent).
  *
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
  * @param Event  the popup event (On Tour Event)
@@ -687,13 +687,14 @@ void cFEStateOnlineCharacterSelect::onPopupEvent(cUIState*pPopup, unsigned int E
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateonlinecharacterselect", cFEStateOnlineCharacterSelect_onCancelChallengePopupEvent);
+INCLUDE_ASM("fe/festateonlinecharacterselect", onCancelChallengePopupEvent__29cFEStateOnlineCharacterSelectP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles the "kT_POPUPCMNCancelChallenge" popup (id 2104): Yes quits the online game.
  *
  * On kONSCREENPOPUPOPTION0 tells the online game object cSetupMan::mSetupMan (when there is one) to quit with
- * cSetupMan_cancelSetup(.., 249), which posts event 268 to LobbyMan; every event then goes to cFEStateNet_onPopupEvent.
+ * cSetupMan_cancelSetup(.., 249), which posts event 268 to LobbyMan; every event then goes to
+ * cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)

@@ -30,7 +30,7 @@
 #include "libc.h"
 
 //100%
-INCLUDE_ASM("fe/festatecredits", cFEStateCredits_cFEStateCredits1);
+INCLUDE_ASM("fe/festatecredits", __15cFEStateCreditsP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the credits state (allocated as "cFEOptionsCredits", 104 bytes).
@@ -65,7 +65,7 @@ cFEStateCredits::~cFEStateCredits()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onCreateScreen);
+INCLUDE_ASM("fe/festatecredits", onCreateScreen__15cFEStateCredits);
 #ifdef SKIP_ASM
 /**
  * Opens the credits screen ("26credits") and hides its two bitmaps, keeping the second as the Dolby icon.
@@ -98,16 +98,16 @@ void cFEStateCredits::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onGainFocus);
+INCLUDE_ASM("fe/festatecredits", onGainFocus__15cFEStateCreditsP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Loads the credits text into the "TextScroll" widget, then gives the state focus.
  *
  * Keeps the widget at 0x5C (On Tour mpTextScroll), sets its width to 600, hides it (onRender2D() draws the
  * lines) and adds kT_CREDITS000 to kT_CREDITS167 by string ID (cUITextScroll_addUnicodeStringByID) with 006a, 006b and 074a,
- * leaving out 047-048, 081-086, 089, 146 and 149. Ends with cFEState_onGainFocus().
+ * leaving out 047-048, 081-086, 089, 146 and 149. Ends with cFEState::onGainFocus().
  *
- * @param pPrevState  the state that had focus before, passed on to cFEState_onGainFocus()
+ * @param pPrevState  the state that had focus before, passed on to cFEState::onGainFocus()
  */
 void cFEStateCredits::onGainFocus(cUIState* pPrevState)
 {
@@ -175,7 +175,7 @@ void cFEStateCredits::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onRender2D);
+INCLUDE_ASM("fe/festatecredits", onRender2D__15cFEStateCredits);
 #ifdef SKIP_ASM
 extern "C" unsigned short* cUITextScroll_getStringByIndex(void* self, int idx);
 
@@ -302,7 +302,7 @@ void cFEStateCredits::onRender2D()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onUpdate);
+INCLUDE_ASM("fe/festatecredits", onUpdate__15cFEStateCredits);
 #ifdef SKIP_ASM
 /**
  * Scrolls the credits by one step, then runs the base UI state update.
@@ -318,7 +318,7 @@ void cFEStateCredits::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onInputBegin);
+INCLUDE_ASM("fe/festatecredits", onInputBegin__15cFEStateCreditsP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Changes the credits scroll speed with up and down.
@@ -348,7 +348,7 @@ bool cFEStateCredits::onInputBegin(cUIInput* pInput)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onWidgetMenu);
+INCLUDE_ASM("fe/festatecredits", onWidgetMenu__15cFEStateCreditsP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the credits menu's events: 0x100 for next, option and misc (6, 8, 9), 0x101 for the rest.
@@ -374,7 +374,7 @@ int cFEStateCredits::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned i
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onWidgetEvent);
+INCLUDE_ASM("fe/festatecredits", onWidgetEvent__15cFEStateCreditsP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Leaves the credits on back, pushing the custom interface's getPrevState state for data 0x24.

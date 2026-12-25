@@ -30,7 +30,7 @@
 #include "libc.h"
 
 //100%
-INCLUDE_ASM("fe/hudradar", cHUDRadar_cHUDRadar);
+INCLUDE_ASM("fe/hudradar", __9cHUDRadar);
 #ifdef SKIP_ASM
 /**
  * Constructs a course-progress tracker, the 0x3C-byte object at +0x8 of each cOVStateHUD1P panel.
@@ -57,7 +57,7 @@ INCLUDE_ASM("fe/hudradar", _$_9cHUDRadar);
 /**
  * Destroys a course-progress tracker: drops the instance count cHUDRadar::instanceCount.
  *
- * When the last tracker goes, cHUDRadar::texturesLoadedFlag is cleared so the next layout (cHUDRadar_init) looks the
+ * When the last tracker goes, cHUDRadar::texturesLoadedFlag is cleared so the next layout (cHUDRadar::init) looks the
  * icon textures and the font up again. It is the only slot of cHUDRadar_vtbl (+0xC); cOVStateHUD1P's destructor runs
  * it for the panels' trackers.
  */
@@ -72,9 +72,9 @@ cHUDRadar::~cHUDRadar()
 #endif
 
 //100%
-INCLUDE_ASM("fe/hudradar", cHUDRadar_init);
+INCLUDE_ASM("fe/hudradar", init__9cHUDRadarP5tRectT1);
 #ifdef SKIP_ASM
-extern "C" void cHUDRadar_calcLayout(cHUDRadar* self, tRect* a, tRect* r);
+extern "C" void calcLayout__9cHUDRadarP5tRectT1(cHUDRadar* self, tRect* a, tRect* r);
 extern "C" int cUITextureBank_getElementByHashname(void* bank, int name);
 extern cFont* cHUDRadar_font;
 struct sTex_20EB50 {
@@ -92,7 +92,7 @@ extern sTex_20EB50 cHUDRadar_textureTable[];
  * records of cHUDRadar_textureTable (name hash, width, height, texture) in the UI texture bank (SSXApp->Game->UI +
  * 0x58, cUITextureBank_getElementByHashname) and the "fefont" font in the UI's font bank
  * (cUIFontInterface_getFontByHashName on UI + 0x8) into cHUDRadar_font, and sets cHUDRadar::texturesLoadedFlag. Then
- * cHUDRadar_calcLayout does the layout. cOVStateHUD1P_onCreateScreen calls it for both
+ * cHUDRadar::calcLayout does the layout. cOVStateHUD1P::onCreateScreen calls it for both
  * panels' trackers.
  *
  * @param screenRect  the screen bounds (the HUD passes 0, 0, 640, 480); not used beyond being passed on
@@ -115,7 +115,7 @@ void cHUDRadar::init(tRect* screenRect, tRect* area)
 #endif
 
 //100%
-INCLUDE_ASM("fe/hudradar", cHUDRadar_calcLayout);
+INCLUDE_ASM("fe/hudradar", calcLayout__9cHUDRadarP5tRectT1);
 #ifdef SKIP_ASM
 // cHUDRadar_textureTable is the 11-entry texture table (size 0xB0); this float sits at +0x48 inside it.
 extern float cHUDRadar_textureTable_f[] __asm__("cHUDRadar_textureTable");
@@ -165,7 +165,7 @@ INCLUDE_ASM("fe/hudradar", updateRadarRiders);
  * When course data is loaded (cHUDRadar_mpRadarHeader) it runs updateRadarRider for each rider of the race
  * (SSXApp->Game->AI, NumberOfRidersAllocated), clears that rider's mReset in cHUDRadar_riderSlots and finally clears
  * cHUDRadar::ridersResetFlag so the trackers may draw.
- * cOVStateHUD1P_onUpdate calls it.
+ * cOVStateHUD1P::onUpdate calls it.
  */
 extern "C" void updateRadarRiders(void)
 {
@@ -182,7 +182,7 @@ extern "C" void updateRadarRiders(void)
 #endif
 
 //100%
-INCLUDE_ASM("fe/hudradar", cHUDRadar_renderTracker);
+INCLUDE_ASM("fe/hudradar", renderTracker__9cHUDRadarP6cRider);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // The render device's 2D state block (as in fe/ovstatehud and render/lightman).
@@ -233,7 +233,7 @@ struct sTex_EDA0 {
     float u1;       // 0x14
     float v1;       // 0x18
 };
-// Trophy-room icon table (cHUDRadar_init loads the textures): name hash, icon size, texture.
+// Trophy-room icon table (cHUDRadar::init loads the textures): name hash, icon size, texture.
 struct sIcon_EDA0 {
     int name;
     float w;
@@ -297,7 +297,7 @@ static inline float limitStep_EDA0(float v, float prev, float lim)
  * around the rider, with every racer, the course markers and the percentage done.
  *
  * It draws nothing until the progress table has been updated (cHUDRadar::ridersResetFlag clear), while the tracker is
- * off (cHUDRadar::showRadarFlag, cHUDRadar_ShowRadar), without a rider or without course data. The viewer is the
+ * off (cHUDRadar::showRadarFlag, cHUDRadar::ShowRadar), without a rider or without course data. The viewer is the
  * rider's AI index (the cBeing at rider + 0x6C0). First each racer's lateral offset from the viewer (its slot position
  * minus the viewer's, clamped to +-2000) is smoothed into the slot (+0x10), moving at most 46.3 per frame unless the
  * slot is invalid, and all slots are invalidated when the viewer changed since the last draw (+0x34). The drawing runs
@@ -681,7 +681,7 @@ void cHUDRadar::renderTracker(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("fe/hudradar", cHUDRadar_renderSplitTracker);
+INCLUDE_ASM("fe/hudradar", renderSplitTracker__9cHUDRadarP6cRideri);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // The render device's 2D state block (as in fe/ovstatehud and render/lightman).
@@ -735,7 +735,7 @@ struct sTex_FB40 {
     float u1;       // 0x14
     float v1;       // 0x18
 };
-// Trophy-room icon table (cHUDRadar_init loads the textures): name hash, icon size, texture.
+// Trophy-room icon table (cHUDRadar::init loads the textures): name hash, icon size, texture.
 struct sIcon_FB40 {
     int name;
     float w;
@@ -766,11 +766,11 @@ static inline float limitStep_FB40(float v, float prev, float lim)
  * Draws the split-screen course-progress tracker for @p rider: a thin vertical line along one side of the panel with
  * racer and marker icons beside it.
  *
- * It has cHUDRadar_renderTracker's early-outs and lateral-offset smoothing (the offsets are updated but not used here). The line
+ * It has cHUDRadar::renderTracker's early-outs and lateral-offset smoothing (the offsets are updated but not used here). The line
  * (icon 0, 5.5 px wide) runs down the left edge of the tracker rectangle (+0x20..+0x2C) when @p right is set and down
  * its right edge otherwise, covering the 10000-unit window centred on the viewer at +0x30 pixels per unit. Each racer
  * inside the window is drawn beside the line at its distance (the viewer icon 8, humans icon 10, AI racers icon 9;
- * layers 12, 13, 14), and so are the course markers (half of icon 5 + type, with cHUDRadar_renderTracker's type-1 rule). Icons
+ * layers 12, 13, 14), and so are the course markers (half of icon 5 + type, with cHUDRadar::renderTracker's type-1 rule). Icons
  * point away from the line (uvs mirrored on the left side), are skipped when they reach either end and fade out over
  * the 60 px nearest the ends. The viewer is kept in +0x34. cOVStateHUD1P_onRender2D calls it for each panel in
  * two-player games, with @p right = (panel index != 0).

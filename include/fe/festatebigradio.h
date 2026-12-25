@@ -13,7 +13,7 @@
 //
 // Size 0x210:
 //   [R] cMemMan_alloc(528, "cFEStateRequestLine") + cFEStateRequestLine_cFEStateRequestLine(mem, engine, userNum,
-//       inStore) in cFECustom_getNextState (fe/fecustom) and cFEStateAudioOptions_onWidgetEvent
+//       inStore) in cFECustom_getNextState (fe/fecustom) and cFEStateAudioOptions::onWidgetEvent
 //       (fe/festateaudiooptions);
 //   [O] On Tour's DWARF says 0x210 too, and its members fall on every retail use at the same offsets (its one bool,
 //       mInStore at 0x16C, is followed by a pointer, so a 4-byte bool moves nothing).
@@ -21,7 +21,7 @@
 // 0x8). Constructors cFEStateRequestLine_cFEStateRequestLine (cUIState_cUIState, mHashName 17,
 // cFEStateRequestLine_vtbl = D_00469378, 24 slots: 1 dtor, 4 onCreateScreen, 5 onDestroyScreen, 6 onGainFocus, 7
 // onGainTransition, 17 onPopupEvent, 18 onWidgetCreate, 19 onWidgetEvent, 20 onWidgetMenu) and the default
-// cFEStateRequestLine_cFEStateRequestLine1; destructor cFEStateRequestLine__cFEStateRequestLine__FPv (cFEState_vtbl,
+// cFEStateRequestLine::cFEStateRequestLine; destructor cFEStateRequestLine__cFEStateRequestLine__FPv (cFEState_vtbl,
 // cUIState__cUIState).
 //
 // Derives from cFEState (fe/festate.h); its own members at their retail offsets. Note that ee-gcc's `long` is 64-bit:
@@ -54,7 +54,7 @@ struct cFEStateRequestLine : public cFEState {
     //   [R] cFEStateRequestLine_vtbl (both ctors), cFEState_vtbl (dtor)
     // cFEStateRequestLine's notes on cUIState's fields:
     //   mpEngine: [U] cFECustom at *mpEngine, the texture bank at +0x58, the state stack at +0x18
-    //   mCtrlBits: [R] cFECustom_getPlayerCtrlMask(.., userNum) when there is a cFECustom
+    //   mCtrlBits: [R] cFECustom::getPlayerCtrlMask(.., userNum) when there is a cFECustom
     //   mAttrState: [U] onPopupEvent's flag word
     //   mUserNum: [U] the BE interfaces' user index
     // cFEState (fe/festate.h, 0x48)
@@ -98,51 +98,50 @@ struct cFEStateRequestLine : public cFEState {
     cTextureElement* mpDollarSign;  // 0x20C [O]; [R] "yell_dollar_sign"
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateRequestLine() __asm__("cFEStateRequestLine_cFEStateRequestLine1");
+    cFEStateRequestLine();
 #if !RETAIL_VTABLES
     // Host build: the constructor; the PS2 build keeps retail's cFEStateRequestLine_cFEStateRequestLine as a C
     // function.
     cFEStateRequestLine(cUIEngine* engine, signed char userNum, int inStore);
 #endif
-    int isInStore() __asm__("cFEStateRequestLine_isInStore");
-    int countBits(tSongMask bits) __asm__("cFEStateRequestLine_countBits");
-    void selectSong(int bit) __asm__("cFEStateRequestLine_selectSong");
-    void unselectSong(int bit) __asm__("cFEStateRequestLine_unselectSong");
-    bool isEmptyPlaylist() __asm__("cFEStateRequestLine_isEmptyPlaylist");
-    bool isOnlySongInPlaylist(int bit) __asm__("cFEStateRequestLine_isOnlySongInPlaylist");
-    int isSongSelected(int bit) __asm__("cFEStateRequestLine_isSongSelected");
-    int getNumSongsInPlaylist() __asm__("cFEStateRequestLine_getNumSongsInPlaylist");
-    int isSongOwned(int bit) __asm__("cFEStateRequestLine_isSongOwned");
-    void ownSong(int bit) __asm__("cFEStateRequestLine_ownSong");
-    int getNumOwnedSongs() __asm__("cFEStateRequestLine_getNumOwnedSongs");
-    void generatePlayList() __asm__("cFEStateRequestLine_generatePlayList");
-    void updatePlayList() __asm__("cFEStateRequestLine_updatePlayList");
-    void updatePlayListSongTitles() __asm__("cFEStateRequestLine_updatePlayListSongTitles");
-    void updatePlayListCheckMarks() __asm__("cFEStateRequestLine_updatePlayListCheckMarks");
-    void updatePlayListArrows() __asm__("cFEStateRequestLine_updatePlayListArrows");
-    void updateCurrentlyPlaying() __asm__("cFEStateRequestLine_updateCurrentlyPlaying");
-    void updatePlayListCounter() __asm__("cFEStateRequestLine_updatePlayListCounter");
-    void updateHelpText(int idx) __asm__("cFEStateRequestLine_updateHelpText");
-    void updateButtonsText(int idx) __asm__("cFEStateRequestLine_updateButtonsText");
-    void updateCash() __asm__("cFEStateRequestLine_updateCash");
-    void updateFreeSongMarkers() __asm__("cFEStateRequestLine_updateFreeSongMarkers");
-    void updateHilightedSongInfo(int idx) __asm__("cFEStateRequestLine_updateHilightedSongInfo");
-    void buySong(int idx) __asm__("cFEStateRequestLine_buySong");
-    void showBuyPopup(int idx) __asm__("cFEStateRequestLine_showBuyPopup");
-    void* getSongTitle(int i) __asm__("cFEStateRequestLine_getSongTitle");
-    void* getSongArtist(int i) __asm__("cFEStateRequestLine_getSongArtist");
-    int getSongCost(int songIndex) __asm__("cFEStateRequestLine_getSongCost__FPv");
+    int isInStore();
+    int countBits(tSongMask bits);
+    void selectSong(int bit);
+    void unselectSong(int bit);
+    bool isEmptyPlaylist();
+    bool isOnlySongInPlaylist(int bit);
+    int isSongSelected(int bit);
+    int getNumSongsInPlaylist();
+    int isSongOwned(int bit);
+    void ownSong(int bit);
+    int getNumOwnedSongs();
+    void generatePlayList();
+    void updatePlayList();
+    void updatePlayListSongTitles();
+    void updatePlayListCheckMarks();
+    void updatePlayListArrows();
+    void updateCurrentlyPlaying();
+    void updatePlayListCounter();
+    void updateHelpText(int idx);
+    void updateButtonsText(int idx);
+    void updateCash();
+    void updateFreeSongMarkers();
+    void updateHilightedSongInfo(int idx);
+    void buySong(int idx);
+    void showBuyPopup(int idx);
+    void* getSongTitle(int i);
+    void* getSongArtist(int i);
+    int getSongCost(int songIndex);
     virtual ~cFEStateRequestLine();   // g++'s own symbol _$_19cFEStateRequestLine (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateRequestLine_onCreateScreen");
-    virtual void onDestroyScreen() __asm__("cFEStateRequestLine_onDestroyScreen");
-    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEStateRequestLine_onGainTransition");
-    virtual void onPopupEvent(cUIState* item, unsigned int msg) __asm__("cFEStateRequestLine_onPopupEvent");
-    virtual void onGainFocus(cUIState*) __asm__("cFEStateRequestLine_onGainFocus");
-    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateRequestLine_onWidgetCreate");
+    virtual void onCreateScreen();
+    virtual void onDestroyScreen();
+    virtual bool onGainTransition(bool bFirstTime);
+    virtual void onPopupEvent(cUIState* item, unsigned int msg);
+    virtual void onGainFocus(cUIState*);
+    virtual void onWidgetCreate(cUIThing* pWidget);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cFEStateRequestLine_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
-        __asm__("cFEStateRequestLine_onWidgetMenu");
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index);
 
     static char* checkMarkWidgetNameTable[] __asm__("cFEStateRequestLine_checkMarkWidgetNameTable");
     static char* freeSongWidgetNameTable[] __asm__("cFEStateRequestLine_freeSongWidgetNameTable");

@@ -644,8 +644,8 @@ INCLUDE_ASM("online/setupman", cSetupMan_highlightCharacter);
  * Sends this player's highlighted character to the peer during online character select.
  *
  * Ignored in state 12. The host moves state 1 to 2, applies the pick (cSetupMan_applyMyCharacter()) and sends message 0; a client
- * only sends message 1. cFEStateOnlineCharacterSelect_onWidgetEvent calls it, and cSetupMan_update when the peer's rank
- * arrives.
+ * only sends message 1. cFEStateOnlineCharacterSelect::onWidgetEvent calls it, and cSetupMan_update when the peer's
+ * rank arrives.
  *
  * @param rider  the character id
  */
@@ -675,7 +675,7 @@ INCLUDE_ASM("online/setupman", cSetupMan_confirmCharacter);
  *
  * The host advances its state (1..2 to 4, 3 to 5), applies the pick (cSetupMan_applyMyCharacter()), sends message 2 with the new
  * state and posts an online::Event of type 244 to LobbyMan's mEventList; a client sends message 3 with its state.
- * cFEStateOnlineCharacterSelect_onWidgetEvent calls it.
+ * cFEStateOnlineCharacterSelect::onWidgetEvent calls it.
  *
  * @param rider  the chosen character
  */
@@ -837,7 +837,7 @@ struct sTagMsg5458 {
  * Does nothing in state 12. On the host (+0x124 set, cSetupMan::cSetupMan's isHost) the state word moves from 5 or 6 to
  * 7 and the message type is 6; a client sends type 7. The {type, id, state} message goes out through
  * cSetupMan_sendMessage, and an online::SetupRowEvent (kind 251, tag "cSetupMan::Update", flag 0) carrying @p id is
- * pushed onto LobbyMan's mEventList. cFEStateBraggingRights_onWidgetMenu calls it with the menu's current row.
+ * pushed onto LobbyMan's mEventList. cFEStateBraggingRights::onWidgetMenu calls it with the menu's current row.
  *
  * @param id  the highlighted row (the menu's byte at +0x95)
  */
@@ -882,7 +882,7 @@ struct sTagMsg5568 {
  * Does nothing in state 12. On the host (+0x124 set) the state word moves from 5 or 6 to 7 and the message type is 8; a
  * client sends type 9. The {type, a, b} message goes out through cSetupMan_sendMessage, and an online::SetupRuleEvent
  * (kind 252, tag "cSetupMan::Update", flag 0) carrying both values is pushed onto LobbyMan's mEventList.
- * cFEStateBraggingRights_onWidgetEvent calls it with the rule slot and the list box's new value.
+ * cFEStateBraggingRights::onWidgetEvent calls it with the rule slot and the list box's new value.
  *
  * @param ruleSlot  the rule slot
  * @param newValue  the new value
@@ -929,7 +929,7 @@ struct sMsg_5688 {
  *
  * On the host (+0x124 set) the message code is 10 and the state word moves from 5..7 to 9, or from 8 to 10; a client
  * sends code 11 and keeps its state. The {code, state, -1} message goes out through cSetupMan_sendMessage.
- * cFEStateBraggingRights_onWidgetEvent calls it when panel 0 is locked online.
+ * cFEStateBraggingRights::onWidgetEvent calls it when panel 0 is locked online.
  */
 // Advances the connection state (5..7 -> 9, 8 -> 10) and posts a status message.
 void cSetupMan::lockBragging()
@@ -974,7 +974,7 @@ struct sTagMsg265700 {
  * Tells the peer that the local bragging-rights panel was unlocked again.
  *
  * Does nothing in state 12. On the host (+0x124 set) the state word moves from 9 back to 7 and the message type is 12;
- * a client sends type 13. The {type, state, -1} message goes out through cSetupMan_sendMessage. cFEStateBraggingRights_onUpdate
+ * a client sends type 13. The {type, state, -1} message goes out through cSetupMan_sendMessage. cFEStateBraggingRights::onUpdate
  * calls it when Back unlocks a locked panel online.
  */
 void cSetupMan::unlockBragging()
@@ -1014,7 +1014,7 @@ struct sTagMsg5768 {
  * Does nothing in state 10. Event 249 is sent to the peer as code 0xF8 and also pushes an online event of kind 268 onto
  * LobbyMan's mEventList; any other @p ev is sent unchanged. The {code, -1, 0} message goes out through cSetupMan_sendMessage,
  * then LobbyMan_leaveGame(LobbyMan_mLobbyMan, @p ev) leaves the game and posts @p ev. cSetupMan_update treats codes 0xF8 and
- * 250 from the peer as the same cancel. The bragging-rights screen (cFEStateBraggingRights_onCancelChallengePopupEvent) and cFEStateOnlineCharacterSelect_onCancelChallengePopupEvent call it with 249.
+ * 250 from the peer as the same cancel. The bragging-rights screen (cFEStateBraggingRights::onCancelChallengePopupEvent) and cFEStateOnlineCharacterSelect::onCancelChallengePopupEvent call it with 249.
  *
  * @param ev  the cancel reason (249 when the player cancels)
  */

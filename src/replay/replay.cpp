@@ -1839,7 +1839,7 @@ INCLUDE_ASM("replay/replay", cReplay_purgeSave__FPv);
 /**
  * Releases the replay save buffers by calling cReplay_purgeSaveSpace.
  *
- * The replay save screen (cOVState_SAVEREPLAY_onDestroyScreen, _onWidgetEvent, _onPopupEvent) calls it when it drops a
+ * The replay save screen (cOVState_SAVEREPLAY::onDestroyScreen, _onWidgetEvent, _onPopupEvent) calls it when it drops a
  * held save buffer.
  *
  * @return cReplay_purgeSaveSpace's (meaningless) result

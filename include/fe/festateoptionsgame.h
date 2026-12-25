@@ -28,19 +28,18 @@ struct cFEStateOptionsGame : public cFEState {
     char unk_04B[0x1];              // 0x04B padding
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateOptionsGame() __asm__("cFEStateOptionsGame_cFEStateOptionsGame");
-    cFEStateOptionsGame(cUIEngine* engine) __asm__("cFEStateOptionsGame_cFEStateOptionsGame1");
-    void updateWidget() __asm__("cFEStateOptionsGame_updateWidget");
+    cFEStateOptionsGame();
+    cFEStateOptionsGame(cUIEngine* engine);
+    void updateWidget();
     virtual ~cFEStateOptionsGame();   // g++'s own symbol _$_19cFEStateOptionsGame (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateOptionsGame_onCreateScreen");
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int event) __asm__("cFEStateOptionsGame_onWidgetEvent");
-    virtual void onPopupEvent(cUIState* popup, unsigned int event) __asm__("cFEStateOptionsGame_onPopupEvent");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
-        __asm__("cFEStateOptionsGame_onWidgetMenu");
-    virtual int onWidgetPair(cUIPair* pair, unsigned int event) __asm__("cFEStateOptionsGame_onWidgetPair");
-    virtual void onGainFocus(cUIState*) __asm__("cFEStateOptionsGame_onGainFocus__FPv");
+    virtual void onCreateScreen();
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
+    virtual void onPopupEvent(cUIState* popup, unsigned int event);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int);
+    virtual int onWidgetPair(cUIPair* pair, unsigned int event);
+    virtual void onGainFocus(cUIState*);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onLoseFocus(cUIState*) __asm__("cFEStateOptionsGame_onLoseFocus");
+    virtual void onLoseFocus(cUIState*);
 
     static char* helpTextIdTable[] __asm__("cFEStateOptionsGame_helpTextIdTable");
     static char* helpWidgetNameTable[] __asm__("cFEStateOptionsGame_helpWidgetNameTable");

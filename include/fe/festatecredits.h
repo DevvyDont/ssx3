@@ -36,18 +36,17 @@ struct cFEStateCredits : public cFEState {
     int mPixelOffset;               // 0x060 [O]
     int mPixelDelta;                // 0x064 [O]
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateCredits() __asm__("cFEStateCredits_cFEStateCredits");
-    cFEStateCredits(cUIEngine* engine) __asm__("cFEStateCredits_cFEStateCredits1");
-    // onCreateScreen stays a C function (cFEStateCredits_onCreateScreen): declared first, it is the vtable's key
+    cFEStateCredits();
+    cFEStateCredits(cUIEngine* engine);
+    // onCreateScreen stays a C function (cFEStateCredits::onCreateScreen): declared first, it is the vtable's key
     // function, which keeps the vtable out of the units defining the other overrides
-    virtual void onCreateScreen() __asm__("cFEStateCredits_onCreateScreen");
-    virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateCredits_onGainFocus");
-    virtual void onRender2D() __asm__("cFEStateCredits_onRender2D");
-    virtual void onUpdate() __asm__("cFEStateCredits_onUpdate");
-    virtual bool onInputBegin(cUIInput* pInput) __asm__("cFEStateCredits_onInputBegin");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int) __asm__("cFEStateCredits_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cFEStateCredits_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual void onGainFocus(cUIState* pPrevState);
+    virtual void onRender2D();
+    virtual void onUpdate();
+    virtual bool onInputBegin(cUIInput* pInput);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
+    virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
     virtual ~cFEStateCredits();   // g++'s own symbol _$_15cFEStateCredits (the retail label renamed)
 };
 

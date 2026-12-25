@@ -33,13 +33,13 @@
 #include "fe/festateonlinemainmenu.h"
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_cFEStateRuleSelect);
+INCLUDE_ASM("fe/festateruleselect", __18cFEStateRuleSelectP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the custom race rules state (allocated as "cFEStateRuleSelect", 156 bytes).
  *
  * Runs cUIState's constructor (cUIState_cUIState) with @p engine, stores cFEStateRuleSelect_vtbl, clears +0x48 (On Tour
- * mpGameEventMapping), sets mUserNum to 0 and mCtrlBits to user 0's controller bits (cFECustom_getPlayerCtrlMask on
+ * mpGameEventMapping), sets mUserNum to 0 and mCtrlBits to user 0's controller bits (cFECustom::getPlayerCtrlMask on
  * the engine's front end) and mHashName to 20. It lives in the rider-bio unit.
  *
  * @param engine  the UI engine
@@ -54,7 +54,7 @@ cFEStateRuleSelect::cFEStateRuleSelect(cUIEngine* engine) : cFEState(engine)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_setupMenu);
+INCLUDE_ASM("fe/festateruleselect", setupMenu__18cFEStateRuleSelectSc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIScreen;
@@ -62,8 +62,8 @@ struct cUIText;
 extern "C" unsigned char cUIListBox_addEntryByStringID(void* box, int id, int idx);
 // The entry data is unsigned here: the negative time steps are passed as 0xFFFFFFFD etc.
 extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* box, const char* str, unsigned int data);
-extern "C" int cFEStateRuleSelect_getBEData(cFEStateRuleSelect* self, int rule);
-extern "C" void cFEStateRuleSelect_updateMenuColor(cFEStateRuleSelect* self);
+extern "C" int getBEData__18cFEStateRuleSelecti(cFEStateRuleSelect* self, int rule);
+extern "C" void updateMenuColor__18cFEStateRuleSelect(cFEStateRuleSelect* self);
 extern char str_0b[];
 extern char str_0t[];
 
@@ -81,8 +81,8 @@ static inline cUIThing* find_1388(cFEStateRuleSelect* self, char* name)
  *
  * Each rule's kind picks its options: off/on, no/yes, off or 90-60%, +10s to -10s, 0-5, or skill levels 1-3;
  * the
- * list box selects the rule's current setting (cFEStateRuleSelect_getBEData) and rule 0 has none. Plays the "normal" or
- * "greyedout" frame for the selected row, then updates the row colours.
+ * list box selects the rule's current setting (cFEStateRuleSelect::getBEData) and rule 0 has none. Plays the "normal"
+ * or "greyedout" frame for the selected row, then updates the row colours.
  *
  * @param self_  the rule select state
  * @param first  first rule shown (On Tour MenuOffset)
@@ -187,7 +187,7 @@ void cFEStateRuleSelect::setupMenu(signed char first)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onCreateScreen);
+INCLUDE_ASM("fe/festateruleselect", onCreateScreen__18cFEStateRuleSelect);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
@@ -289,7 +289,7 @@ void cFEStateRuleSelect::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onGainFocus__FPv);
+INCLUDE_ASM("fe/festateruleselect", onGainFocus__18cFEStateRuleSelectP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Gives the rule-select state focus using the base cUIState_onGainFocus().
@@ -303,10 +303,10 @@ void cFEStateRuleSelect::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onWidgetEvent);
+INCLUDE_ASM("fe/festateruleselect", onWidgetEvent__18cFEStateRuleSelectP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateRuleSelect_updateBE(cFEStateRuleSelect* self, int idx, int a2);
-extern "C" void cFEStateRuleSelect_checkConflictForMenu(cFEStateRuleSelect* self, cUIListBox* item);
+extern "C" void updateBE__18cFEStateRuleSelectii(cFEStateRuleSelect* self, int idx, int a2);
+extern "C" void checkConflictForMenu__18cFEStateRuleSelectP10cUIListBox(cFEStateRuleSelect* self, cUIListBox* item);
 
 
 /**
@@ -362,7 +362,7 @@ void cFEStateRuleSelect::onWidgetEvent(cUIThing* msg, unsigned int type)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onWidgetPair);
+INCLUDE_ASM("fe/festateruleselect", onWidgetPair__18cFEStateRuleSelectP7cUIPairUi);
 #ifdef SKIP_ASM
 /**
  * Decides a widget pair event on the rule screen by the pair's name.
@@ -378,7 +378,7 @@ int cFEStateRuleSelect::onWidgetPair(cUIPair* msg, unsigned int)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onWidgetMenu);
+INCLUDE_ASM("fe/festateruleselect", onWidgetMenu__18cFEStateRuleSelectP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 struct cUIScreen;
 struct cUIText;
@@ -440,7 +440,7 @@ int cFEStateRuleSelect::onWidgetMenu(cUIMenu* pMenu, unsigned int type, unsigned
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_updateBE);
+INCLUDE_ASM("fe/festateruleselect", updateBE__18cFEStateRuleSelectii);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int cBERules_mRules_2088[] __asm__("cBERules_mRules");
@@ -451,7 +451,7 @@ extern int cBERules_mRules_2088[] __asm__("cBERules_mRules");
  * Rule 2 stores @p ruleValue whole in cBERules_mRules.MyRules.AIHeadStartSecs. The others store bit 0 of @p ruleValue
  * as one flag: rules 3, 7 and 14 in word 0 of cBERules_mRules (bits 3, 4 and 5); rules 4, 8, 1, 5, 6 and 9-13 in word 6
  * (MyRules.Flags; bits 0, 1, 2, 3, 4 and 5-9). Unknown rules change nothing and @p self is not used.
- * cFEStateRuleSelect_getBEData reads the same bits back.
+ * cFEStateRuleSelect::getBEData reads the same bits back.
  *
  * @param idx  the rule id (1-14)
  * @param ruleValue  the new value: the list box's entry data
@@ -506,7 +506,7 @@ void cFEStateRuleSelect::updateBE(int idx, int ruleValue)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_getBEData);
+INCLUDE_ASM("fe/festateruleselect", getBEData__18cFEStateRuleSelecti);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned int cBERules_mRules_192240[] __asm__("cBERules_mRules");
@@ -516,7 +516,7 @@ extern unsigned int cBERules_mRules_192240[] __asm__("cBERules_mRules");
  *
  * Rule 2 returns cBERules_mRules.MyRules.AIHeadStartSecs whole. Rules 3, 7 and 14 return bits 3, 4 and 5 of
  * cBERules_mRules's word 0; rules 4, 8, 1, 5, 6 and 9-13 return bits 0, 1, 2, 3, 4 and 5-9 of MyRules.Flags (word 6):
- * the bits cFEStateRuleSelect_updateBE writes. @p self is not used.
+ * the bits cFEStateRuleSelect::updateBE writes. @p self is not used.
  *
  * @param rule  the rule id (1-14)
  * @return the rule's flag (0 or 1) or rule 2's value, or -1 for an unknown rule
@@ -560,7 +560,7 @@ int cFEStateRuleSelect::getBEData(int rule)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_checkConflictForMenu);
+INCLUDE_ASM("fe/festateruleselect", checkConflictForMenu__18cFEStateRuleSelectP10cUIListBox);
 #ifdef SKIP_ASM
 /**
  * Updates the rule conflict counters after a rule's list box changed, and turns conflicting rules off.
@@ -568,8 +568,8 @@ INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_checkConflictForMenu);
  * The rule is the list box's mMiscData; cFEStateRuleSelect::ruleCompatMasks[rule] << 1 has a bit for each rule (1-14)
  * that may stay on with it, so every rule whose bit is clear conflicts. When the list box's current entry data
  * (cUIListBox_getCurrentEntryData) is 0 each conflicting rule's counter in mcRuleConflictRefTable is decremented, not
- * below 0; otherwise each is incremented and that rule's setting is cleared (cFEStateRuleSelect_updateBE with 0).
- * Then the menu is recoloured (cFEStateRuleSelect_updateMenuColor).
+ * below 0; otherwise each is incremented and that rule's setting is cleared (cFEStateRuleSelect::updateBE with 0).
+ * Then the menu is recoloured (cFEStateRuleSelect::updateMenuColor).
  *
  * @param item  the rule's list box that changed
  */
@@ -601,7 +601,7 @@ void cFEStateRuleSelect::checkConflictForMenu(cUIListBox* item)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_updateMenuColor);
+INCLUDE_ASM("fe/festateruleselect", updateMenuColor__18cFEStateRuleSelect);
 #ifdef SKIP_ASM
 // PORT: the names are built with the builtin block move (the original likely used
 // strcpy on string literals); the two strings live at these symbols.
@@ -647,7 +647,7 @@ void cFEStateRuleSelect::updateMenuColor()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cBraggingRightsMenu_cBraggingRightsMenu);
+INCLUDE_ASM("fe/festateruleselect", __19cBraggingRightsMenu);
 #ifdef SKIP_ASM
 /**
  * Constructs one bragging-rights choice panel (0x34 bytes; the bragging-rights state holds two at +0x6D0).
@@ -669,14 +669,14 @@ cBraggingRightsMenu::cBraggingRightsMenu()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cBraggingRightsMenu_setConfirmed);
+INCLUDE_ASM("fe/festateruleselect", setConfirmed__19cBraggingRightsMenui);
 #ifdef SKIP_ASM
 /**
  * Sets a bragging-rights panel's confirmed flag (+0x28) and locks or unlocks its list boxes with it.
  *
  * Each of the eight list boxes (+0x8) that exists gets setStatic(@p enabled) (vtable slot 8).
- * cFEStateBraggingRights_onWidgetEvent passes 1 when a row is accepted; cFEStateBraggingRights_onCreateScreen and
- * cFEStateBraggingRights_onNetEvent pass 0.
+ * cFEStateBraggingRights::onWidgetEvent passes 1 when a row is accepted; cFEStateBraggingRights::onCreateScreen and
+ * cFEStateBraggingRights::onNetEvent pass 0.
  *
  * @param enabled  the new flag: 1 confirms (locks), 0 unlocks
  */
@@ -694,9 +694,9 @@ void cBraggingRightsMenu::setConfirmed(int enabled)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cBraggingRightsMenu_setMenuItemColor);
+INCLUDE_ASM("fe/festateruleselect", setMenuItemColor__19cBraggingRightsMenu);
 #ifdef SKIP_ASM
-extern "C" bool cBraggingRightsMenu_isItemEnable(cBraggingRightsMenu* self, int idx);
+extern "C" bool isItemEnable__19cBraggingRightsMenui(cBraggingRightsMenu* self, int idx);
 
 // A tARGB built from its four components (A, R, G, B), as setColour takes it.
 struct tARGBInit : tARGB {
@@ -707,7 +707,7 @@ struct tARGBInit : tARGB {
  * Colours a bragging-rights panel's rows: the selected row white, the others by their current value.
  *
  * Does nothing without a menu (mpPlayerMenu). Skips missing list boxes and rows not enabled
- * (cBraggingRightsMenu_isItemEnable). The row equal to the menu's mScrollItemCurrent gets (A, R, G, B) = (1, 1, 1, 1);
+ * (cBraggingRightsMenu::isItemEnable). The row equal to the menu's mScrollItemCurrent gets (A, R, G, B) = (1, 1, 1, 1);
  * a row whose current entry data (cUIListBox_getCurrentEntryData) is non-zero gets (1, 0.592, 0.043, 0) and the rest
  * (1, 0.145, 0.027, 0.020), through setColour (vtable slot 11).
  */
@@ -740,7 +740,7 @@ void cBraggingRightsMenu::setMenuItemColor()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cBraggingRightsMenu_findListBoxP);
+INCLUDE_ASM("fe/festateruleselect", findListBoxP__19cBraggingRightsMenuP10cUIListBox);
 #ifdef SKIP_ASM
 /**
  * Returns the row index (0-7) of a list box in a bragging-rights panel's eight list boxes (mpListBox), or -1.
@@ -761,7 +761,7 @@ int cBraggingRightsMenu::findListBoxP(cUIListBox* val)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cBraggingRightsMenu_isItemEnable);
+INCLUDE_ASM("fe/festateruleselect", isItemEnable__19cBraggingRightsMenui);
 #ifdef SKIP_ASM
 /**
  * Tells whether a bragging-rights panel's row is enabled in its enable mask (+0x2C).
@@ -780,12 +780,12 @@ bool cBraggingRightsMenu::isItemEnable(int itemIndex)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cBraggingRightsMenu_setEnableFlag__FPvi);
+INCLUDE_ASM("fe/festateruleselect", setEnableFlag__19cBraggingRightsMenui);
 #ifdef SKIP_ASM
 /**
  * Stores a bragging-rights panel's row enable mask (+0x2C).
  *
- * cFEStateBraggingRights_onCreateScreen passes a bit for each rule row of the current event.
+ * cFEStateBraggingRights::onCreateScreen passes a bit for each rule row of the current event.
  *
  * @param val  the mask, bit i for row i
  */
@@ -796,7 +796,7 @@ void cBraggingRightsMenu::setEnableFlag(int val)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cBraggingRightsMenu_setEnableItem);
+INCLUDE_ASM("fe/festateruleselect", setEnableItem__19cBraggingRightsMenuP9cUIScreen);
 #ifdef SKIP_ASM
 struct sName11_00192970 { char c[11]; };
 struct sName12_00192970 { char c[12]; };
@@ -870,7 +870,7 @@ void cBraggingRightsMenu::setEnableItem(cUIScreen* screen)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_cFEStateBraggingRights);
+INCLUDE_ASM("fe/festateruleselect", __22cFEStateBraggingRightsP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the bragging-rights state (allocated as "cFEStateBraggingRights", 1852 bytes).
@@ -888,12 +888,12 @@ cFEStateBraggingRights::cFEStateBraggingRights(cUIEngine* engine) : cFEStateNet(
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_onCreateScreen);
+INCLUDE_ASM("fe/festateruleselect", onCreateScreen__22cFEStateBraggingRights);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
 // PORT: several callees are declared with other parameter types elsewhere; bind local views by asm label
-extern "C" int cFEStateBraggingRights_getBEData(cFEStateBraggingRights* self, int player, int which);
+extern "C" int getBEData__22cFEStateBraggingRightsii(cFEStateBraggingRights* self, int player, int which);
 extern "C" unsigned char cUIListBox_addEntryByStringID_2DB0(void* box, int id, int idx) __asm__("cUIListBox_addEntryByStringID");
 extern char str_1_c[];
 
@@ -917,7 +917,7 @@ static inline bool isNet_2DB0()
  * count (5-7) from the game event. Each row's label gets the rule's text id (cFEStateBraggingRights::ruleTextIdTable),
  * and each panel's list gets No/Yes for kBRAGRIGHTS_GIVEFULLBOOST .. kBRAGRIGHTS_TAKEHALFPOINTS, Off/5s-20s for
  * kBRAGRIGHTS_GIVEHEADSTART and Off/3000-15000 for kBRAGRIGHTS_STARTINHOLE, with the current value
- * (cFEStateBraggingRights_getBEData) selected. Online (cFEStateNet::fePath == cFEStateNet::kFEPathOnline) shows
+ * (cFEStateBraggingRights::getBEData) selected. Online (cFEStateNet::fePath == cFEStateNet::kFEPathOnline) shows
  * "ongroup" and hides the second player's widgets.
  */
 // Bragging rights screen: builds the rule rows of both player panels for the current mode.
@@ -1041,7 +1041,7 @@ void cFEStateBraggingRights::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_onGainTransition__FPv);
+INCLUDE_ASM("fe/festateruleselect", onGainTransition__22cFEStateBraggingRightsb);
 #ifdef SKIP_ASM
 /**
  * Does no gain-transition work for the bragging-rights state.
@@ -1058,7 +1058,7 @@ bool cFEStateBraggingRights::onGainTransition(bool)
 
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_onRender2D__FPv);
+INCLUDE_ASM("fe/festateruleselect", onRender2D__22cFEStateBraggingRights);
 #ifdef SKIP_ASM
 /**
  * Renders the bragging-rights state's 2D layer with the shared UI-state render routine cUIState_onRender2D().
@@ -1070,7 +1070,7 @@ void cFEStateBraggingRights::onRender2D()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_onUpdate);
+INCLUDE_ASM("fe/festateruleselect", onUpdate__22cFEStateBraggingRights);
 #ifdef SKIP_ASM
 struct cUIScreen;
 // From peak3project's fork (github.com/peak3project/ssx3).
@@ -1164,7 +1164,7 @@ void cFEStateBraggingRights::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_onGainFocus);
+INCLUDE_ASM("fe/festateruleselect", onGainFocus__22cFEStateBraggingRightsP8cUIState);
 #ifdef SKIP_ASM
 struct cUIScreen;
 // cUIState_onGainFocus returns nothing (ends in a void vcall).
@@ -1185,9 +1185,9 @@ static inline int isFirstConfirmed_3568(cFEStateBraggingRights* self)
 /**
  * Gives the bragging-rights screen the focus: plays a "wait" label and recolours the panels.
  *
- * Online it runs the online states' handler (cFEStateNet_onGainFocus) instead. Otherwise cUIState's handler runs, "wait
- * 1" or "wait 2" plays when exactly one panel is locked (+0x6F8, +0x72C), and both panels are recoloured
- * (cBraggingRightsMenu_setMenuItemColor).
+ * Online it runs the online states' handler (cFEStateNet::onGainFocus) instead. Otherwise cUIState's handler runs,
+ * "wait 1" or "wait 2" plays when exactly one panel is locked (+0x6F8, +0x72C), and both panels are recoloured
+ * (cBraggingRightsMenu::setMenuItemColor).
  *
  * @param pPrevState  the state that had focus before (passed on online only)
  */
@@ -1215,7 +1215,7 @@ void cFEStateBraggingRights::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_onWidgetCreate);
+INCLUDE_ASM("fe/festateruleselect", onWidgetCreate__22cFEStateBraggingRightsP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1277,11 +1277,11 @@ void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_onWidgetEvent);
+INCLUDE_ASM("fe/festateruleselect", onWidgetEvent__22cFEStateBraggingRightsP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cFEStateBraggingRights_updateConfirmedState(cFEStateBraggingRights* self);
-extern "C" void cFEStateBraggingRights_updateBE(cFEStateBraggingRights* self, int player, int which, int value);
+extern "C" void updateConfirmedState__22cFEStateBraggingRights(cFEStateBraggingRights* self);
+extern "C" void updateBE__22cFEStateBraggingRightsiii(cFEStateBraggingRights* self, int player, int which, int value);
 extern "C" void MEM_fill(void* dst, int c, int n);
 
 static inline int isOn_38F8()
@@ -1292,11 +1292,11 @@ static inline int isOn_38F8()
 /**
  * Handles the bragging-rights widgets: locking a panel, leaving, highlighting and changing a rule's value.
  *
- * kONNEXT on a row locks its panel (cBraggingRightsMenu_setConfirmed) and plays the wait labels; offline, once both
+ * kONNEXT on a row locks its panel (cBraggingRightsMenu::setConfirmed) and plays the wait labels; offline, once both
  * panels are locked, the custom interface's next state is pushed. kONPREV online asks "kT_POPUPCMNCancelChallenge"
  * (popup id kCancelChallengePopup), offline pushes the previous state and clears the rule records cBERules_mRules.
- * kONGAINFOCUS and kONLOSEFOCUS recolour the panel; kONCHANGE stores the new value with cFEStateBraggingRights_updateBE
- * (online it is sent to the peer instead).
+ * kONGAINFOCUS and kONLOSEFOCUS recolour the panel; kONCHANGE stores the new value with
+ * cFEStateBraggingRights::updateBE (online it is sent to the peer instead).
  *
  * @param w  the widget
  * @param event  the widget event
@@ -1376,7 +1376,7 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_fillHelpPopup);
+INCLUDE_ASM("fe/festateruleselect", fillHelpPopup__22cFEStateBraggingRightsP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the bragging-rights help popup (vtable word 51, the cFEStateNet help-popup entry).
@@ -1401,7 +1401,7 @@ void cFEStateBraggingRights::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_onWidgetMenu);
+INCLUDE_ASM("fe/festateruleselect", onWidgetMenu__22cFEStateBraggingRightsP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 static inline int isOn00193CF8()
@@ -1452,7 +1452,7 @@ int cFEStateBraggingRights::onWidgetMenu(cUIMenu* ctrl, unsigned int msg, unsign
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_updateBE);
+INCLUDE_ASM("fe/festateruleselect", updateBE__22cFEStateBraggingRightsiii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 static inline int other_193DE0(int p)
@@ -1467,7 +1467,7 @@ static inline int other_193DE0(int p)
  * (FastRecovery) and kBRAGRIGHTS_STARTINHOLE (StartingPoints) go into the other player's record;
  * kBRAGRIGHTS_TAKENOUBER (NoUberTricks), kBRAGRIGHTS_TAKELEAKYAD (LooseAdrenalin), kBRAGRIGHTS_TAKELV1CHAR
  * (Level1Character) and kBRAGRIGHTS_TAKEHALFPOINTS (HalfPoints) into the player's own. Other rules are ignored.
- * The bragging-rights widget handler calls it when a choice changes, and cFEStateBraggingRights_onNetEvent when the
+ * The bragging-rights widget handler calls it when a choice changes, and cFEStateBraggingRights::onNetEvent when the
  * online peer reports one.
  *
  * @param player  the player whose panel set the rule (0 or 1)
@@ -1490,14 +1490,14 @@ void cFEStateBraggingRights::updateBE(int player, int which, int value)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_getBEData);
+INCLUDE_ASM("fe/festateruleselect", getBEData__22cFEStateBraggingRightsii);
 #ifdef SKIP_ASM
 static inline int other_3F38(int c) { return c == 0; }
 
 /**
  * Returns the value of one bragging-rights rule for a player from the rule records cBERules_mRules.Bragging.
  *
- * Reads the same fields cFEStateBraggingRights_updateBE writes: the GIVE rules and kBRAGRIGHTS_STARTINHOLE from the
+ * Reads the same fields cFEStateBraggingRights::updateBE writes: the GIVE rules and kBRAGRIGHTS_STARTINHOLE from the
  * other player's record, the TAKE rules from the player's own.
  *
  * @param chan  the player (0 or 1)
@@ -1530,7 +1530,7 @@ int cFEStateBraggingRights::getBEData(int chan, int kind)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_updateConfirmedState);
+INCLUDE_ASM("fe/festateruleselect", updateConfirmedState__22cFEStateBraggingRights);
 #ifdef SKIP_ASM
 struct cUIScreen;
 
@@ -1559,7 +1559,7 @@ void cFEStateBraggingRights::updateConfirmedState()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_handleEvent);
+INCLUDE_ASM("fe/festateruleselect", handleEvent__22cFEStateBraggingRightsiPv);
 #ifdef SKIP_ASM
 static inline int isOn00194138()
 {
@@ -1569,7 +1569,7 @@ static inline int isOn00194138()
 /**
  * Passes an event on to the online states' shared handler while the game is online.
  *
- * When cFEStateNet::fePath is 1 it returns cFEStateNet_handleEvent(this, @p msgId, @p data), the slot-24 handler that
+ * When cFEStateNet::fePath is 1 it returns cFEStateNet::handleEvent(this, @p msgId, @p data), the slot-24 handler that
  * every cFEStateNet-derived state uses; otherwise it ignores the event and returns 0.
  *
  * @param msgId  the event id (On Tour: int msg)
@@ -1586,9 +1586,9 @@ int cFEStateBraggingRights::handleEvent(int msgId, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_onPopupEvent);
+INCLUDE_ASM("fe/festateruleselect", onPopupEvent__22cFEStateBraggingRightsP8cUIStateUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateBraggingRights_onCancelChallengePopupEvent(cFEStateBraggingRights* self, cUIState* a1, int a2);
+extern "C" void onCancelChallengePopupEvent__22cFEStateBraggingRightsP8cUIStatei(cFEStateBraggingRights* self, cUIState* a1, int a2);
 
 static inline int isOn00194168()
 {
@@ -1596,7 +1596,7 @@ static inline int isOn00194168()
 }
 
 /**
- * Handles popup events online: the cancel-challenge popup (id 0x838) separately, others with cFEStateNet_onPopupEvent.
+ * Handles popup events online: the cancel-challenge popup (id 0x838) separately, others with cFEStateNet::onPopupEvent.
  *
  * Does nothing offline.
  *
@@ -1616,7 +1616,7 @@ void cFEStateBraggingRights::onPopupEvent(cUIState* pPopup, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_onNetEvent);
+INCLUDE_ASM("fe/festateruleselect", onNetEvent__22cFEStateBraggingRightsiPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: several callees are declared with other parameter types elsewhere; bind local views by asm label
@@ -1634,16 +1634,16 @@ struct sRadioMsg_41B0 {
  * Handles the online messages of the bragging-rights screen (vtable word 63, cFEStateNet entry 31).
  *
  * 251 selects the data's row idx in the given panel's menu. 252 finds the list entry whose data is the message's key in
- * the given panel's list idx, selects it and stores the value for the row's rule (+0x738 table; cFEStateBraggingRights_updateBE) unless
- * the rule is kNoRule. 253 locks the panel (cBraggingRightsMenu_setConfirmed with 1) and refreshes the wait labels
- * (cFEStateBraggingRights_updateConfirmedState). 254 unlocks it, recolours it (cBraggingRightsMenu_setEnableItem),
- * selects its row 0 and plays label "11" (panel 0) or "21". 238, 241, 248, 250, 274 and 275 call cFEStateNet_showChallengeLostPopup. 268
- * hands cFEStateNet_pushState a new chat room (cFEStateChatRoom, 1852 bytes) when LobbyMan_getRoomName(LobbyMan_mLobbyMan) is true,
- * else a new online main menu (1744 bytes). Others go to cFEStateNet_onNetEvent.
+ * the given panel's list idx, selects it and stores the value for the row's rule (+0x738 table; cFEStateBraggingRights::updateBE) unless
+ * the rule is kNoRule. 253 locks the panel (cBraggingRightsMenu::setConfirmed with 1) and refreshes the wait labels
+ * (cFEStateBraggingRights::updateConfirmedState). 254 unlocks it, recolours it (cBraggingRightsMenu::setEnableItem),
+ * selects its row 0 and plays label "11" (panel 0) or "21". 238, 241, 248, 250, 274 and 275 call cFEStateNet::showChallengeLostPopup. 268
+ * hands cFEStateNet::pushState a new chat room (cFEStateChatRoom, 1852 bytes) when LobbyMan_getRoomName(LobbyMan_mLobbyMan) is true,
+ * else a new online main menu (1744 bytes). Others go to cFEStateNet::onNetEvent.
  *
  * @param msg   the message
  * @param baseData  the message data (+0x8 panel, +0xC row or list index, +0x10 key)
- * @return 0, or cFEStateNet_onNetEvent's result for other messages
+ * @return 0, or cFEStateNet::onNetEvent's result for other messages
  */
 int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
 {
@@ -1702,14 +1702,14 @@ int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_onCancelChallengePopupEvent);
+INCLUDE_ASM("fe/festateruleselect", onCancelChallengePopupEvent__22cFEStateBraggingRightsP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles an event of the bragging-rights screen's cancel-challenge popup (id kCancelChallengePopup).
  *
  * kONSCREENPOPUPOPTION0 (confirmed) cancels the online race setup (cSetupMan_cancelSetup(cSetupMan::mSetupMan, 249)
- * when cSetupMan::mSetupMan is set) and calls the empty func_001A94D8; other events go to cFEStateNet_onPopupEvent.
- * cFEStateBraggingRights_onPopupEvent calls it online for that popup.
+ * when cSetupMan::mSetupMan is set) and calls the empty func_001A94D8; other events go to cFEStateNet::onPopupEvent.
+ * cFEStateBraggingRights::onPopupEvent calls it online for that popup.
  *
  * @param popup  the popup
  * @param popupEvent  the popup event

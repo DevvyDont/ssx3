@@ -24,15 +24,14 @@ struct cFEStateBonusMaterial : public cFEState {
     // --- cFEStateBonusMaterial
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateBonusMaterial() __asm__("cFEStateBonusMaterial_cFEStateBonusMaterial");
-    cFEStateBonusMaterial(cUIEngine* engine) __asm__("cFEStateBonusMaterial_cFEStateBonusMaterial1");
+    cFEStateBonusMaterial();
+    cFEStateBonusMaterial(cUIEngine* engine) __asm__("__21cFEStateBonusMaterialP9cUIEngine");
     virtual ~cFEStateBonusMaterial();   // g++'s own symbol _$_21cFEStateBonusMaterial (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateBonusMaterial_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* menu) __asm__("cFEStateBonusMaterial_onWidgetCreate");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int event) __asm__("cFEStateBonusMaterial_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
-        __asm__("cFEStateBonusMaterial_onWidgetMenu");
-    virtual void onGainFocus(cUIState*) __asm__("cFEStateBonusMaterial_onGainFocus__FPv");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* menu);
+    virtual void onWidgetEvent(cUIThing* item, unsigned int event);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
+    virtual void onGainFocus(cUIState*);
 
     static const char* videoFiles[] __asm__("cFEStateBonusMaterial_videoFiles");
 };

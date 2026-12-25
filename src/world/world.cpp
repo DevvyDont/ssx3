@@ -168,7 +168,7 @@ extern "C" void* FILE_loadz(const char* name, int flags);
  * tStreamDataHeader::kCookie (0x3800), each name is upper-cased and compared (strcmp) with the m_uiNumSections section
  * records (tBxSection, after the 0x50-byte tStreamDataHeader); a found name gets its flag set (names[i].bFound = 1,
  * else 0). The file is freed afterwards. When the file is missing or has the wrong cookie the flags are left untouched.
- * Called by cTrackFileMan_scanLocations' helpers (cTrackFileMan_checkLocation, cTrackFileMan_checkLocation1).
+ * Called by cTrackFileMan::scanLocations' helpers (cTrackFileMan::checkLocation, cTrackFileMan::checkLocation1).
  *
  * @param path  the track's base name
  * @param n  how many names to check

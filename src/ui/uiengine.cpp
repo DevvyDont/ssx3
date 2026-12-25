@@ -45,7 +45,7 @@ INCLUDE_ASM("ui/uiengine", cUIEngine_cUIEngine);
  * Constructs a UI engine: clears its interface pointers and builds its state stack, animation bank and texture bank.
  *
  * Zeroes the six interface pointers, constructs the state stack (its two lists) and the empty texture bank, and points
- * the animation and texture banks back at the engine. cFE_cFE and the load-screen loaders build their UI with it.
+ * the animation and texture banks back at the engine. cFE::cFE and the load-screen loaders build their UI with it.
  */
 cUIEngine::cUIEngine()
     : mpCustom(0), mpData(0), mpFontInterface(0), mpInput(0), mpLocaleInterface(0), mpSound(0)
@@ -270,7 +270,7 @@ static inline void setF4_2_7DF8(sUIRS_7DF8* rs, int v) { rs->f4_2 = v; }
  *
  * Pushes a copy of the draw state and resets it to sDrawState_s_defaultDrawState, sets a 0..640 x 0..480 view (z -1..1)
  * and the identity matrix t4mat_Identity through GrMan virtuals, sets the 2D draw-state bits, then renders the state
- * stack (+0x18) with cUIStateStack_render2D and pops the draw state. cRealFE_render, the load screens and the game and app
+ * stack (+0x18) with cUIStateStack_render2D and pops the draw state. cRealFE::render, the load screens and the game and app
  * render code call it each frame.
  */
 void cUIEngine::render2D()
@@ -303,7 +303,7 @@ INCLUDE_ASM("ui/uiengine", cUIEngine_render3D);
 /**
  * Draws a UI engine's 3D layer: calls cUIStateStack_render3D__FPv (empty) on the state stack (+0x18).
  *
- * cRealFE_render calls it just before cUIEngine_render2D.
+ * cRealFE::render calls it just before cUIEngine_render2D.
  */
 void cUIEngine::render3D()
 {
@@ -318,7 +318,7 @@ INCLUDE_ASM("ui/uiengine", cUIEngine_update);
  * Updates a UI engine: polls its input object (+0xC, virtual slot 46), then updates the state stack (cUIStateStack_update on
  * +0x18).
  *
- * cRealFE_update, cFELoadScreen_update, the game loader and the app's UI loops call it.
+ * cRealFE::update, cFELoadScreen_update, the game loader and the app's UI loops call it.
  */
 void cUIEngine::update()
 {

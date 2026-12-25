@@ -127,7 +127,7 @@ public:
         kMenuSelect = 6
     };
     // 0x000: the vptr only ([O] On Tour size 0x4). [R] cUISoundInterface_vtbl (cUISoundInterface_cUISoundInterface;
-    // the cFESound / cOVSound dtors restore it); cFESound_cFESound stores cFESound_vtbl. Slots [R], names [O]:
+    // the cFESound / cOVSound dtors restore it); cFESound::cFESound stores cFESound_vtbl. Slots [R], names [O]:
     // slot 1; inline and empty: cFESound's and cOVSound's destructors inline it (retail's out-of-line copy
     // cUISoundInterface__cUISoundInterface stays a C function)
     virtual ~cUISoundInterface() {}

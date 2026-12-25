@@ -58,19 +58,19 @@ extern "C" void cOVStateManager_addPDATemplate(void);
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Simple_onCreateScreen);
+INCLUDE_ASM("fe/ovtemplatedialog", onCreateScreen__18cOVTemplate_Simple);
 #ifdef SKIP_ASM
 struct cUIText;
 
 /**
  * Builds the screen of a simple overlay: the base overlay screen plus a menu with one visible option.
  *
- * Runs cOVState_onCreateScreen, sets flag 8 in the "overlayMenu" widget's word at +0x90, then walks "overlayOpt0" ...
+ * Runs cOVState::onCreateScreen, sets flag 8 in the "overlayMenu" widget's word at +0x90, then walks "overlayOpt0" ...
  * "overlayOpt4" of mpScreen: option 0 gets the localised string named
  * cOVState::overlayOptionTextIDs[cOVTemplate_Simple::optionLabelTable[0]] and that index as its
  * misc data (+0x18); options 1-4 are hidden (setVisible(0), slot 9) and made static (setStatic(1), slot 8). It fills the
- * onCreateScreen slot (+0x24) of cOVTemplate_Simple_vtbl, the vtable that also holds cOVTemplate_Simple_onWidgetMenu and cOVTemplate_Simple_onWidgetEvent; cOVState_FREESTYLE_PREEVENT_onCreateScreen
- * and cOVState_HEAT_PREEVENT_onCreateScreen call it as their base.
+ * onCreateScreen slot (+0x24) of cOVTemplate_Simple_vtbl, the vtable that also holds cOVTemplate_Simple_onWidgetMenu and cOVTemplate_Simple_onWidgetEvent; cOVState_FREESTYLE_PREEVENT::onCreateScreen
+ * and cOVState_HEAT_PREEVENT::onCreateScreen call it as their base.
  */
 void cOVTemplate_Simple::onCreateScreen()
 {
@@ -137,7 +137,7 @@ void cOVTemplate_Simple::onWidgetEvent(cUIThing* widget, unsigned int key)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Dialog_onCreateScreen);
+INCLUDE_ASM("fe/ovtemplatedialog", onCreateScreen__18cOVTemplate_Dialog);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -197,14 +197,14 @@ void cOVTemplate_Dialog::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Dialog_onWidgetCreate);
+INCLUDE_ASM("fe/ovtemplatedialog", onWidgetCreate__18cOVTemplate_DialogP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Preselects the dialog's "Menu0000" menu when it is created: entry 0 for dialog type 6, entry 1 for every other type.
  *
  * The dialog type is the word at +0x9C, the value cOVStateManager_triggerOverlay stores per dialog overlay (0-6; On
  * Tour mDialogType). It fills the onWidgetCreate slot (+0x94) of the dialog vtables (cOVState_SAVEPROMPT_vtbl ... cOVTemplate_Dialog_vtbl) whose
- * onCreateScreen and onWidgetEvent are cOVTemplate_Dialog_onCreateScreen and cOVTemplate_Dialog_onWidgetEvent.
+ * onCreateScreen and onWidgetEvent are cOVTemplate_Dialog::onCreateScreen and cOVTemplate_Dialog::onWidgetEvent.
  *
  * @param item  the widget being created; only the one whose hash name (+0x38) is "Menu0000" is touched
  */
@@ -222,7 +222,7 @@ void cOVTemplate_Dialog::onWidgetCreate(cUIThing* item)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Dialog_onWidgetMenu);
+INCLUDE_ASM("fe/ovtemplatedialog", onWidgetMenu__18cOVTemplate_DialogP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Dialog's menu-event filter: events 8 and 9 get 0x100, every other event 0x101.
@@ -248,7 +248,7 @@ int cOVTemplate_Dialog::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned i
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Dialog_onWidgetEvent);
+INCLUDE_ASM("fe/ovtemplatedialog", onWidgetEvent__18cOVTemplate_DialogP8cUIThingUi);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct cUIScreen;
@@ -429,7 +429,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovtemplatedialog", cOVState_QUIT_onUpdate);
+INCLUDE_ASM("fe/ovtemplatedialog", onUpdate__13cOVState_QUIT);
 #ifdef SKIP_ASM
 struct cUIScreen;
 
@@ -437,7 +437,7 @@ struct cUIScreen;
  * Updates the online quit dialog: once the network pause or overlay timer has run out, plays the screen's
  * "TransitionOut" frame and pops the state.
  *
- * After cOVState_onUpdate, when cGameComm_mGameComm exists and its mPauseTimeout or mOverlayTimeout is 0: plays the
+ * After cOVState::onUpdate, when cGameComm_mGameComm exists and its mPauseTimeout or mOverlayTimeout is 0: plays the
  * "TransitionOut" label of mpScreen (cUIScreen_getFrameByLabel, cUIScreen_playFrame) when it exists, and pops one state
  * from mpEngine's state stack (cUIStateStack_pop, On Tour cUIStateStack::pop). It is the onUpdate slot (+0x64) of
  * cOVState_QUIT_vtbl, the dialog type 1 overlay (cOVStateManager_triggerOverlay type 0x18).

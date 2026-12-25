@@ -33,9 +33,9 @@ struct cFEPopupScreenPos : public cUIState {
     }
 #endif
     virtual ~cFEPopupScreenPos();   // g++'s own symbol _$_17cFEPopupScreenPos (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEPopupScreenPos_onCreateScreen");
-    virtual void onUpdate() __asm__("cFEPopupScreenPos_onUpdate");
-    virtual bool onLoseTransition() __asm__("cFEPopupScreenPos_onLoseTransition__FPv");
+    virtual void onCreateScreen();
+    virtual void onUpdate();
+    virtual bool onLoseTransition();
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void* getData(int msg) __asm__("cFEPopupScreenPos_getData");
 };

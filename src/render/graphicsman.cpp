@@ -283,7 +283,7 @@ INCLUDE_ASM("render/graphicsman", cGraphicsMan_SetTextureRefs);
  * Replaces the named-texture reference table: stores @p count in mNumTexRefs and copies @p count tTextureRefs (0xC
  * bytes each) from @p src into mTexRefs.
  *
- * cFERider_compileModel calls it on the graphics manager after clearing the texture file list (cGraphicsMan_InitTextureFiles).
+ * cFERider::compileModel calls it on the graphics manager after clearing the texture file list (cGraphicsMan_InitTextureFiles).
  *
  * @param count  number of references
  * @param src  the tTextureRef array to copy
@@ -351,7 +351,7 @@ INCLUDE_ASM("render/graphicsman", cGraphicsMan_InitTextureFiles__FPvii);
  * Sets the list of texture files that cGraphicsMan_GetTextureID searches and clears the cached references.
  *
  * Stores @p fileNames in mTextureFiles and @p numFiles in mNumTextureFiles, and sets mNumTexRefs to 0.
- * cFERider_compileModel calls it with an empty list.
+ * cFERider::compileModel calls it with an empty list.
  *
  * @param numFiles  number of texture file names
  * @param fileNames  the array of file names (const char**, held as an int)

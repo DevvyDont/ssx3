@@ -9,13 +9,13 @@
 // columns, unread-mail and FAQ icons, a scrollable "MenuFroms" menu). EA's name from the preview's linkonce sections
 // (__22cOVState_MESSAGECENTERP9cUIEngine12tOVStateEnum, _$_22cOVState_MESSAGECENTER). Size 0x180: the overlay
 // factory (cOVStateManager_triggerOverlay, fe/ovstates.cpp) does operator new(0x180, "cOVStateOverlay") and
-// calls the out-of-line constructor cOVState_MESSAGECENTER_cOVState_MESSAGECENTER(this, pEngine, 0x22). Derives from
+// calls the out-of-line constructor cOVState_MESSAGECENTER::cOVState_MESSAGECENTER(this, pEngine, 0x22). Derives from
 // cOVState (fe/ovstate.h, 0x9C). Retail vtable cOVState_MESSAGECENTER_vtbl (stored by
-// cOVState_MESSAGECENTER_cOVState_MESSAGECENTER after cOVState's cOVState_vtbl; destructor
+// cOVState_MESSAGECENTER::cOVState_MESSAGECENTER after cOVState's cOVState_vtbl; destructor
 // cOVState_MESSAGECENTER__cOVState_MESSAGECENTER in fe/all_in_one_fe).
 //
 // cOVState_ViewPopup: the popup that shows one message (screen "113ViewMessage"), pushed by
-// cOVState_MESSAGECENTER (cOVState_MESSAGECENTER_openViewPopup: cMemMan_alloc(0x70, "cOVState_ViewPopup") + constructor cOVState_ViewPopup_cOVState_ViewPopup(this,
+// cOVState_MESSAGECENTER (cOVState_MESSAGECENTER::openViewPopup: cMemMan_alloc(0x70, "cOVState_ViewPopup") + constructor cOVState_ViewPopup::cOVState_ViewPopup(this,
 // pEngine, pParent, message, number)). Size 0x70. Base cUIState (ui/uistate.h, 0x48) (it is not a cOVState: the
 // constructor is cUIState(cUIEngine*, cUIState*) cUIState_cUIState1 and nothing stores 0x48..0x9C as cOVState does).
 // Retail vtable cOVState_ViewPopup_vtbl (destructor cOVState_ViewPopup__cOVState_ViewPopup in fe/all_in_one_fe).
@@ -25,7 +25,7 @@
 // evidence only; widget pointers are named after the UI object onWidgetCreate binds to them (names read from the
 // retail ELF). Evidence tags:
 //   [R] retail's constructors: cUIState(cUIEngine*) cUIState_cUIState / cUIState(cUIEngine*, cUIState*) cUIState_cUIState1,
-//       cOVState(cUIEngine*, tOVStateEnum) (inlined in cOVState_MESSAGECENTER_cOVState_MESSAGECENTER), cOVState_MESSAGECENTER_cOVState_MESSAGECENTER, cOVState_ViewPopup_cOVState_ViewPopup, and the
+//       cOVState(cUIEngine*, tOVStateEnum) (inlined in cOVState_MESSAGECENTER::cOVState_MESSAGECENTER), cOVState_MESSAGECENTER::cOVState_MESSAGECENTER, cOVState_ViewPopup::cOVState_ViewPopup, and the
 //       allocation sizes above;
 //   [P] the July 2003 preview's inline accessors (inherited cUIState/cOVState fields only; see ui/uistate.h);
 //   [U] how retail code uses the field;
@@ -49,7 +49,7 @@ struct cUIThing;
 
 // The message group type (+0x0 of a messageCenter_groupTable group) of the FAQ folders (names ours). [U] the message center counts
 // the FAQ rows with countMessageRows / getMessageForRow for it, cOVState_ViewPopup never deletes such a message, and its
-// next-message step (cOVState_ViewPopup_showNextMessage) walks the folder instead of the queue.
+// next-message step (cOVState_ViewPopup::showNextMessage) walks the folder instead of the queue.
 enum { kMessageGroupFAQ = 4 };
 
 // The message center's data (fe/messagecenter): the static tables messageCenter_groupTable (61 groups) and
@@ -65,7 +65,7 @@ struct sMessageGroup {
                     //      counts into it; the queue*Message functions queue start + n
     int count;      // 0x08 [U] its message count (initMessageGroups); pickForeshadowMessage picks from start .. +count
     int category;   // 0x0C [U] isMessageInCategory / isMessageGroupInCategory compare it
-    int isFolder;   // 0x10 [U] getMessageForRow and cOVState_MESSAGECENTER_fillRow: a folder row (+ / - / > marks)
+    int isFolder;   // 0x10 [U] getMessageForRow and cOVState_MESSAGECENTER::fillRow: a folder row (+ / - / > marks)
 };
 CHECK_OFFSET(sMessageGroup, type, 0x00);
 CHECK_OFFSET(sMessageGroup, start, 0x04);
@@ -79,11 +79,11 @@ struct sMessage {
     char unk_00[0x4];   // 0x00 no access seen
     int groupIndex;     // 0x04 [U] its group in messageCenter_groupTable (removeGroupMessages, the row and popup code)
     int kind;           // 0x08 [U] 1: the subject has a variant (queueMessage picks one, setSubject / fillRow print
-                        //      it); cOVState_ViewPopup_setBody shows the body for 0 and 1
+                        //      it); cOVState_ViewPopup::setBody shows the body for 0 and 1
     int sender;         // 0x0C [U] the sender: pickForeshadowMessage tests it with isSameCharacterId, fillRow /
                         //      fillMessage show getMessageSenderName(sender)
     int subject;        // 0x10 [U] the subject's text id (cUIText_setUnicodeStringByID in setSubject / fillRow)
-    int body;           // 0x14 [U] the body's text id (cOVState_ViewPopup_setBody)
+    int body;           // 0x14 [U] the body's text id (cOVState_ViewPopup::setBody)
 };
 CHECK_OFFSET(sMessage, groupIndex, 0x04);
 CHECK_OFFSET(sMessage, kind, 0x08);
@@ -116,85 +116,84 @@ CHECK_OFFSET(sMessageList, count, 0xCC);
 
 extern sMessageGroup messageCenter_groupTable[];
 extern sMessage messageCenter_messageTable[];
-// getMessageList takes a parameter it never reads: callers pass one (cOVState_MESSAGECENTER_fillRow its this) or none.
+// getMessageList takes a parameter it never reads: callers pass one (cOVState_MESSAGECENTER::fillRow its this) or none.
 sMessageList* getMessageList() __asm__("getMessageList");
 sMessageList* getMessageList(void*) __asm__("getMessageList");
 
 struct cOVState_MESSAGECENTER : public cOVState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] cOVState_MESSAGECENTER_vtbl, stored by cOVState_MESSAGECENTER_cOVState_MESSAGECENTER (after cOVState's
+    //   [R] cOVState_MESSAGECENTER_vtbl, stored by cOVState_MESSAGECENTER::cOVState_MESSAGECENTER (after cOVState's
     //       cOVState_vtbl)
     // cOVState_MESSAGECENTER's notes on cUIState's fields:
     //   mpEngine: [R] the ctor's engine argument; [U] cUIEngine_addScreenByHashName
-    //       (cOVState_MESSAGECENTER_onCreateScreen), cUITextureBank_getElementByHashname(mpEngine + 0x58, hash) in the
+    //       (cOVState_MESSAGECENTER::onCreateScreen), cUITextureBank_getElementByHashname(mpEngine + 0x58, hash) in the
     //       ctor
     //   miMiscData: [U] here the opening mode: the ctor stores 0/1 (hint 7 not yet / already seen, isMessageFlagSet(7))
     //       or 2 (cOVState_MESSAGECENTER_openRequest set); onCreateScreen/onDestroyScreen/onGainFocus switch on it
     // cOVState (fe/ovstate.h, 0x9C)
     // --- cOVState_MESSAGECENTER
-    cUIThing* mpUnreadMail[8];      // 0x09C [R] ctor zeroes 8; [U] onWidgetCreate (cOVState_MESSAGECENTER_onWidgetCreate): widgets "UnreadMail%d";
-                                    //       cOVState_MESSAGECENTER_fillRows/cOVState_MESSAGECENTER_fillRow show/hide row i's
-    cUIThing* mpFAQIcon[8];         // 0x0BC [R] zeroed; [U] widgets "FAQIcon%d"; cOVState_MESSAGECENTER_fillRow sets them to the folder /
+    cUIThing* mpUnreadMail[8];      // 0x09C [R] ctor zeroes 8; [U] onWidgetCreate (cOVState_MESSAGECENTER::onWidgetCreate): widgets "UnreadMail%d";
+                                    //       cOVState_MESSAGECENTER::fillRows/cOVState_MESSAGECENTER::fillRow show/hide row i's
+    cUIThing* mpFAQIcon[8];         // 0x0BC [R] zeroed; [U] widgets "FAQIcon%d"; cOVState_MESSAGECENTER::fillRow sets them to the folder /
                                     //       minus-folder / question-mark texture (mpFolderElem ...)
-    cUIText* mpFrom[8];             // 0x0DC [R] zeroed; [U] widgets "From%d"; cOVState_MESSAGECENTER_fillRow cUIText_setUnicodeStringByID and
+    cUIText* mpFrom[8];             // 0x0DC [R] zeroed; [U] widgets "From%d"; cOVState_MESSAGECENTER::fillRow cUIText_setUnicodeStringByID and
                                     //       stores the message id in the widget's word at 0x18
     cUIText* mpSubject[8];          // 0x0FC [R] zeroed; [U] widgets "Subject%d" (vt slot 27 called with 1 on creation);
-                                    //       cOVState_MESSAGECENTER_fillRow / cOVState_MESSAGECENTER_setRowSubject set the subject text
-    cUIText* mpNumber[8];           // 0x11C [R] zeroed; [U] widgets "Number%d"; cOVState_MESSAGECENTER_fillRow cUIText_setAsciiString("%d.")
-    cUIText* mpTotalMessagesLabel;  // 0x13C [R] zeroed; [U] widget "TotalMessagesLabel"; cOVState_MESSAGECENTER_showMessageCounts prints the count
+                                    //       cOVState_MESSAGECENTER::fillRow / cOVState_MESSAGECENTER::setRowSubject set the subject text
+    cUIText* mpNumber[8];           // 0x11C [R] zeroed; [U] widgets "Number%d"; cOVState_MESSAGECENTER::fillRow cUIText_setAsciiString("%d.")
+    cUIText* mpTotalMessagesLabel;  // 0x13C [R] zeroed; [U] widget "TotalMessagesLabel"; cOVState_MESSAGECENTER::showMessageCounts prints the count
                                     //       (kT_OVRCMNTotalMsg)
-    cUIText* mpUnreadMessagesLabel; // 0x140 [R] zeroed; [U] widget "UnreadMessagesLabel"; cOVState_MESSAGECENTER_showMessageCounts (kT_OVRCMNUnread)
-    cUIMenu* mpMenu;                // 0x144 [R] zeroed; [U] widget "MenuFroms"; cUIMenu_setScrollableMenu (cOVState_MESSAGECENTER_onCreateScreen,
-                                    //       cOVState_MESSAGECENTER_fillRows), cUIMenu_setSelectedByIndex (cOVState_MESSAGECENTER_onGainFocus); its byte 0x95 is
-                                    //       read/written as the selected row (cOVState_MESSAGECENTER_updateButtons, cOVState_MESSAGECENTER_deleteMessage, cOVState_MESSAGECENTER_onWidgetEvent)
+    cUIText* mpUnreadMessagesLabel; // 0x140 [R] zeroed; [U] widget "UnreadMessagesLabel"; cOVState_MESSAGECENTER::showMessageCounts (kT_OVRCMNUnread)
+    cUIMenu* mpMenu;                // 0x144 [R] zeroed; [U] widget "MenuFroms"; cUIMenu_setScrollableMenu (cOVState_MESSAGECENTER::onCreateScreen,
+                                    //       cOVState_MESSAGECENTER::fillRows), cUIMenu_setSelectedByIndex (cOVState_MESSAGECENTER::onGainFocus); its byte 0x95 is
+                                    //       read/written as the selected row (cOVState_MESSAGECENTER::updateButtons, cOVState_MESSAGECENTER::deleteMessage, cOVState_MESSAGECENTER::onWidgetEvent)
     cUIThing* mpNoMessage;          // 0x148 [U] widget "NoMessage" (hidden on creation, vt slot 9); not zeroed by the ctor
-    cUIThing* mpButtonSquare;       // 0x14C [R] zeroed; [U] widget named by cOVState_MESSAGECENTER_squareButtonName ("ps2sq"); cOVState_MESSAGECENTER_updateButtons /
-                                    //       cOVState_MESSAGECENTER_fillRows show or hide it
+    cUIThing* mpButtonSquare;       // 0x14C [R] zeroed; [U] widget named by cOVState_MESSAGECENTER_squareButtonName ("ps2sq"); cOVState_MESSAGECENTER::updateButtons /
+                                    //       cOVState_MESSAGECENTER::fillRows show or hide it
     cUIThing* mpButtonText3;        // 0x150 [R] zeroed; [U] widget "btext3"; shown/hidden with mpButtonSquare
-    cUIThing* mpButtonCross;        // 0x154 [R] zeroed; [U] widget named by cOVState_MESSAGECENTER_crossButtonWidgetName ("ps2x"); cOVState_MESSAGECENTER_fillRows
-    cUIText* mpButtonText1;         // 0x158 [R] zeroed; [U] widget "btext1"; cOVState_MESSAGECENTER_updateButtons sets kT_BTNView / Expand /
+    cUIThing* mpButtonCross;        // 0x154 [R] zeroed; [U] widget named by cOVState_MESSAGECENTER_crossButtonWidgetName ("ps2x"); cOVState_MESSAGECENTER::fillRows
+    cUIText* mpButtonText1;         // 0x158 [R] zeroed; [U] widget "btext1"; cOVState_MESSAGECENTER::updateButtons sets kT_BTNView / Expand /
                                     //       Collapse
-    cUIThing* mpArrowUp;            // 0x15C [R] zeroed; [U] widget "arr_up"; cOVState_MESSAGECENTER_updateScrollArrows shows it when mScrollOffset != 0
-    cUIThing* mpArrowDown;          // 0x160 [R] zeroed; [U] widget "arr_down"; cOVState_MESSAGECENTER_updateScrollArrows shows it while rows remain below
+    cUIThing* mpArrowUp;            // 0x15C [R] zeroed; [U] widget "arr_up"; cOVState_MESSAGECENTER::updateScrollArrows shows it when mScrollOffset != 0
+    cUIThing* mpArrowDown;          // 0x160 [R] zeroed; [U] widget "arr_down"; cOVState_MESSAGECENTER::updateScrollArrows shows it while rows remain below
     const cTextureElement* mpFolderElem;       // 0x164 [R] = the texture bank's "folder" element; [U] fillRow
     const cTextureElement* mpMinusFolderElem;  // 0x168 [R] = the texture bank's "minus folder" element; [U] fillRow
     const cTextureElement* mpQuestionMarkElem; // 0x16C [R] = the texture bank's "questmark" element; [U] fillRow
-    int mbMessageDeleted;           // 0x170 [U] onWidgetEvent (cOVState_MESSAGECENTER_onWidgetEvent) event 7 stores 0, then 1 once cOVState_MESSAGECENTER_deleteMessage
-                                    //       has removed the selected message (removeMessageAt); onWidgetMenu (cOVState_MESSAGECENTER_onWidgetMenu)
+    int mbMessageDeleted;           // 0x170 [U] onWidgetEvent (cOVState_MESSAGECENTER::onWidgetEvent) event 7 stores 0, then 1 once cOVState_MESSAGECENTER::deleteMessage
+                                    //       has removed the selected message (removeMessageAt); onWidgetMenu (cOVState_MESSAGECENTER::onWidgetMenu)
                                     //       event 8 returns it != 0; not set by the ctor (name is a guess from that use)
     int mScrollOffset;              // 0x174 [U] onCreateScreen zeroes it; onWidgetMenu event 4 stores the menu's value;
-                                    //       cOVState_MESSAGECENTER_fillRows / cOVState_MESSAGECENTER_updateScrollArrows / cOVState_MESSAGECENTER_fillRow offset the rows by it (lw;
-                                    //       cOVState_MESSAGECENTER_fillRows also reads its low byte with lbu for the menu's byte 0x98)
+                                    //       cOVState_MESSAGECENTER::fillRows / cOVState_MESSAGECENTER::updateScrollArrows / cOVState_MESSAGECENTER::fillRow offset the rows by it (lw;
+                                    //       cOVState_MESSAGECENTER::fillRows also reads its low byte with lbu for the menu's byte 0x98)
     int unk_178;                    // 0x178 no access seen (placed by the 0x180 size)
-    cUIScreen* mpMessageScreen;     // 0x17C [U] onCreateScreen (cOVState_MESSAGECENTER_onCreateScreen) stores the "112messagecenter" screen
+    cUIScreen* mpMessageScreen;     // 0x17C [U] onCreateScreen (cOVState_MESSAGECENTER::onCreateScreen) stores the "112messagecenter" screen
                                     //       (cUIEngine_addScreenByHashName, then cUIScreen_playFrame);
-                                    //       cOVState_MESSAGECENTER_openViewPopup pushes onto its mpState's engine's
+                                    //       cOVState_MESSAGECENTER::openViewPopup pushes onto its mpState's engine's
                                     //       state stack; onWidgetEvent
                                     //       plays its "TransitionOut" frame
 
     // Methods bound to their retail symbols by asm labels.
     cOVState_MESSAGECENTER(cUIEngine* engine, tOVStateEnum id)
-        __asm__("cOVState_MESSAGECENTER_cOVState_MESSAGECENTER");
+        __asm__("__22cOVState_MESSAGECENTERP9cUIEngine12tOVStateEnum");
     virtual ~cOVState_MESSAGECENTER();   // g++'s own symbol _$_22cOVState_MESSAGECENTER (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cOVState_MESSAGECENTER_onCreateScreen");
-    virtual void onDestroyScreen() __asm__("cOVState_MESSAGECENTER_onDestroyScreen");
-    virtual void onWidgetCreate(cUIThing* w) __asm__("cOVState_MESSAGECENTER_onWidgetCreate");
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int event) __asm__("cOVState_MESSAGECENTER_onWidgetEvent");
-    virtual void onGainFocus(cUIState*) __asm__("cOVState_MESSAGECENTER_onGainFocus");
-    virtual int onWidgetMenu(cUIMenu* widget, unsigned int event, unsigned int value)
-        __asm__("cOVState_MESSAGECENTER_onWidgetMenu");
-    virtual void onPopupEvent(cUIState* popup, unsigned int event) __asm__("cOVState_MESSAGECENTER_onPopupEvent");
-    void updateButtons() __asm__("cOVState_MESSAGECENTER_updateButtons");
-    void updateScrollArrows() __asm__("cOVState_MESSAGECENTER_updateScrollArrows");
-    void showMessageCounts() __asm__("cOVState_MESSAGECENTER_showMessageCounts");
-    void hideWidget(cUIThing* obj) __asm__("cOVState_MESSAGECENTER_hideWidget");
-    void showWidget(cUIThing* obj) __asm__("cOVState_MESSAGECENTER_showWidget");
-    void fillRows() __asm__("cOVState_MESSAGECENTER_fillRows");
-    int getFAQSubjectVariant(int idx) __asm__("cOVState_MESSAGECENTER_getFAQSubjectVariant");
-    void fillRow(int idx, int slot, int id, unsigned char sub) __asm__("cOVState_MESSAGECENTER_fillRow");
-    void setRowSubject(int slot, int id, unsigned char lvl) __asm__("cOVState_MESSAGECENTER_setRowSubject");
-    void openViewPopup(int messageIndex, int messageNumber) __asm__("cOVState_MESSAGECENTER_openViewPopup");
-    void deleteMessage(int idx) __asm__("cOVState_MESSAGECENTER_deleteMessage");
+    virtual void onCreateScreen();
+    virtual void onDestroyScreen();
+    virtual void onWidgetCreate(cUIThing* w);
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
+    virtual void onGainFocus(cUIState*);
+    virtual int onWidgetMenu(cUIMenu* widget, unsigned int event, unsigned int value);
+    virtual void onPopupEvent(cUIState* popup, unsigned int event);
+    void updateButtons();
+    void updateScrollArrows();
+    void showMessageCounts();
+    void hideWidget(cUIThing* obj);
+    void showWidget(cUIThing* obj);
+    void fillRows();
+    int getFAQSubjectVariant(int idx);
+    void fillRow(int idx, int slot, int id, unsigned char sub);
+    void setRowSubject(int slot, int id, unsigned char lvl);
+    void openViewPopup(int messageIndex, int messageNumber);
+    void deleteMessage(int idx);
 
     static char* crossButtonWidgetName __asm__("cOVState_MESSAGECENTER_crossButtonWidgetName");
     static char* squareButtonName __asm__("cOVState_MESSAGECENTER_squareButtonName");
@@ -233,47 +232,46 @@ RETAIL_VTABLE_ALIAS("_vt$22cOVState_MESSAGECENTER", "cOVState_MESSAGECENTER_vtbl
 
 struct cOVState_ViewPopup : public cUIState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] cOVState_ViewPopup_vtbl, stored by cOVState_ViewPopup_cOVState_ViewPopup and the destructor
+    //   [R] cOVState_ViewPopup_vtbl, stored by cOVState_ViewPopup::cOVState_ViewPopup and the destructor
     //       cOVState_ViewPopup__cOVState_ViewPopup
     // cOVState_ViewPopup's notes on cUIState's fields:
     //   mpEngine: [R] the ctor's engine argument (the message center's mpEngine); [U] cUIEngine_addScreenByHashName
-    //       (cOVState_ViewPopup_onCreateScreen)
+    //       (cOVState_ViewPopup::onCreateScreen)
     //   mpParentState: [R] the ctor's parent argument (the cOVState_MESSAGECENTER); [U]
-    //       cOVState_ViewPopup_onWidgetEvent / cOVState_ViewPopup_showNextMessage send it onPopupEvent(this, 0x14)
-    //   mpScreen: [U] onCreateScreen (cOVState_ViewPopup_onCreateScreen) stores the "113ViewMessage" screen
+    //       cOVState_ViewPopup::onWidgetEvent / cOVState_ViewPopup::showNextMessage send it onPopupEvent(this, 0x14)
+    //   mpScreen: [U] onCreateScreen (cOVState_ViewPopup::onCreateScreen) stores the "113ViewMessage" screen
     // --- cOVState_ViewPopup
-    cUIText* mpNumberLabel;         // 0x048 [R] cOVState_ViewPopup_cOVState_ViewPopup zeroes it; [U] onWidgetCreate (cOVState_ViewPopup_onWidgetCreate): widget "NumberLabel"
-    cUIText* mpNumber;              // 0x04C [R] zeroed; [U] widget "Number"; cOVState_ViewPopup_fillMessage prints the message number
-    cUIText* mpFrom;                // 0x050 [R] zeroed; [U] widget "From"; cOVState_ViewPopup_fillMessage cUIText_setUnicodeStringByID
-    cUIText* mpSubject;             // 0x054 [R] zeroed; [U] widget "Subject"; cOVState_ViewPopup_setSubject / cOVState_ViewPopup_setVariantSubject set it
-    cUIText* mpMessageLine0;        // 0x058 [R] zeroed; [U] widget "MessageLine0"; cOVState_ViewPopup_setBody sets the body text
-    cUIThing* mpButtonSquare;       // 0x05C [R] zeroed; [U] widget named by cOVState_MESSAGECENTER_squareButtonName ("ps2sq"); cOVState_ViewPopup_fillMessage shows/hides it
-    cUIThing* mpDeleteMessage;      // 0x060 [R] zeroed; [U] widget "MV_DeleteMessage"; cOVState_ViewPopup_fillMessage shows/hides it
-    cUIText* mpKeepMessage;         // 0x064 [R] zeroed; [U] widget "MV_KeepMessage"; cOVState_ViewPopup_fillMessage sets kT_BTNKeepMsg
+    cUIText* mpNumberLabel;         // 0x048 [R] cOVState_ViewPopup::cOVState_ViewPopup zeroes it; [U] onWidgetCreate (cOVState_ViewPopup::onWidgetCreate): widget "NumberLabel"
+    cUIText* mpNumber;              // 0x04C [R] zeroed; [U] widget "Number"; cOVState_ViewPopup::fillMessage prints the message number
+    cUIText* mpFrom;                // 0x050 [R] zeroed; [U] widget "From"; cOVState_ViewPopup::fillMessage cUIText_setUnicodeStringByID
+    cUIText* mpSubject;             // 0x054 [R] zeroed; [U] widget "Subject"; cOVState_ViewPopup::setSubject / cOVState_ViewPopup::setVariantSubject set it
+    cUIText* mpMessageLine0;        // 0x058 [R] zeroed; [U] widget "MessageLine0"; cOVState_ViewPopup::setBody sets the body text
+    cUIThing* mpButtonSquare;       // 0x05C [R] zeroed; [U] widget named by cOVState_MESSAGECENTER_squareButtonName ("ps2sq"); cOVState_ViewPopup::fillMessage shows/hides it
+    cUIThing* mpDeleteMessage;      // 0x060 [R] zeroed; [U] widget "MV_DeleteMessage"; cOVState_ViewPopup::fillMessage shows/hides it
+    cUIText* mpKeepMessage;         // 0x064 [R] zeroed; [U] widget "MV_KeepMessage"; cOVState_ViewPopup::fillMessage sets kT_BTNKeepMsg
     int miMessage;                  // 0x068 [R] the ctor's 4th argument; [U] index into the message list messageCenter_messageTable
-                                    //       (cOVState_ViewPopup_fillMessage, cOVState_ViewPopup_onWidgetMenu); cOVState_ViewPopup_showNextMessage steps it to the next message
-    int miNumber;                   // 0x06C [R] the ctor's 5th argument; [U] cOVState_ViewPopup_fillMessage prints it with "%d"
-                                    //       (str_pct_d_j); cOVState_ViewPopup_showNextMessage increments / recomputes it
+                                    //       (cOVState_ViewPopup::fillMessage, cOVState_ViewPopup::onWidgetMenu); cOVState_ViewPopup::showNextMessage steps it to the next message
+    int miNumber;                   // 0x06C [R] the ctor's 5th argument; [U] cOVState_ViewPopup::fillMessage prints it with "%d"
+                                    //       (str_pct_d_j); cOVState_ViewPopup::showNextMessage increments / recomputes it
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_ViewPopup() __asm__("cOVState_ViewPopup_cOVState_ViewPopup1");
+    cOVState_ViewPopup();
     cOVState_ViewPopup(cUIEngine* engine, cOVState_MESSAGECENTER* owner, int message, int number)
-        __asm__("cOVState_ViewPopup_cOVState_ViewPopup");
+        __asm__("__18cOVState_ViewPopupP9cUIEngineP22cOVState_MESSAGECENTERii");
     virtual ~cOVState_ViewPopup();   // g++'s own symbol _$_18cOVState_ViewPopup (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cOVState_ViewPopup_onCreateScreen");
-    virtual bool onGainTransition(bool on) __asm__("cOVState_ViewPopup_onGainTransition");
-    virtual void onWidgetCreate(cUIThing* widget) __asm__("cOVState_ViewPopup_onWidgetCreate");
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cOVState_ViewPopup_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int)
-        __asm__("cOVState_ViewPopup_onWidgetMenu");
-    void fillMessage() __asm__("cOVState_ViewPopup_fillMessage");
-    void setSubject(int idx) __asm__("cOVState_ViewPopup_setSubject");
-    void setVariantSubject(int id) __asm__("cOVState_ViewPopup_setVariantSubject");
-    void setBody(int idx) __asm__("cOVState_ViewPopup_setBody");
-    void showNextMessage() __asm__("cOVState_ViewPopup_showNextMessage");
-    unsigned char getSubjectVariant(int idx) __asm__("cOVState_ViewPopup_getSubjectVariant");
+    virtual void onCreateScreen();
+    virtual bool onGainTransition(bool on);
+    virtual void onWidgetCreate(cUIThing* widget);
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
+    void fillMessage();
+    void setSubject(int idx);
+    void setVariantSubject(int id);
+    void setBody(int idx);
+    void showNextMessage();
+    unsigned char getSubjectVariant(int idx);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual bool onLoseTransition() __asm__("cOVState_ViewPopup_onLoseTransition");
+    virtual bool onLoseTransition();
     virtual void onUpdate() __asm__("cOVState_ViewPopup_onUpdate__FPv");
 };
 

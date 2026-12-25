@@ -57,7 +57,7 @@ struct cOVState_MAP : public cOVState {
                                     //       confirm popup through it; setupPopup tests it
     int mSessionPointsOnPic;        // 0x0C0 [O]; [U] onCreateScreen clears it; setupLocalSessionList counts the
                                     //       session points into it; showIndicators / hideIndicators loop over it
-    int mFEAsyncMapFileIndex;       // 0x0C4 [O]; [U] onCreateScreen stores cFEAsyncManager_GetFreeAsyncFile;
+    int mFEAsyncMapFileIndex;       // 0x0C4 [O]; [U] onCreateScreen stores cFEAsyncManager::GetFreeAsyncFile;
                                     //       setupMapPic loads the map picture into it; onUpdate polls it;
                                     //       onDestroyScreen frees it
     int mMapTextureSet;             // 0x0C8 [O] (bool); [U] setupMapPic / setupScreenExit clear it; onUpdate sets it
@@ -90,16 +90,16 @@ struct cOVState_MAP : public cOVState {
     float mIndicatorSizeDiff;       // 0x1D0 [O]; [U] onCreateScreen sets 0.16; onUpdate flips its sign at the limits
 
     // Methods bound to their retail symbols by asm labels.
-    void setupScreenExit() __asm__("cOVState_MAP_setupScreenExit");
-    void setupMapPic() __asm__("cOVState_MAP_setupMapPic");
-    void setupPopup() __asm__("cOVState_MAP_setupPopup");
-    void setWidgetHiliteColor(cUIText* obj, bool on) __asm__("cOVState_MAP_setWidgetHiliteColor");
-    void setWidgetUnHiliteColor(cUIText* obj, bool on) __asm__("cOVState_MAP_setWidgetUnHiliteColor");
-    void setupPlayerIndicator() __asm__("cOVState_MAP_setupPlayerIndicator");
-    void setupLocalSessionList() __asm__("cOVState_MAP_setupLocalSessionList");
-    void showIndicators() __asm__("cOVState_MAP_showIndicators");
-    void hideIndicators() __asm__("cOVState_MAP_hideIndicators");
-    void cleanupIndicators() __asm__("cOVState_MAP_cleanupIndicators");
+    void setupScreenExit();
+    void setupMapPic();
+    void setupPopup();
+    void setWidgetHiliteColor(cUIText* obj, bool on);
+    void setWidgetUnHiliteColor(cUIText* obj, bool on);
+    void setupPlayerIndicator();
+    void setupLocalSessionList();
+    void showIndicators();
+    void hideIndicators();
+    void cleanupIndicators();
 #if !RETAIL_VTABLES
     // Host build: the constructors retail has only as out-of-line copies: cOVState_MAP_cOVState_MAP
     // (engine, id) and cOVState_MAP_cOVState_MAP1 (no engine, id 0).
@@ -107,16 +107,16 @@ struct cOVState_MAP : public cOVState {
     cOVState_MAP() : cOVState(0, kOVSTATE_NULL) {}
 #endif
     virtual ~cOVState_MAP();   // g++'s own symbol _$_12cOVState_MAP (the retail label renamed)
-    virtual bool onGainTransition(bool on) __asm__("cOVState_MAP_onGainTransition");
-    virtual void onCreateScreen() __asm__("cOVState_MAP_onCreateScreen");
-    virtual void onDestroyScreen() __asm__("cOVState_MAP_onDestroyScreen");
-    virtual void onUpdate() __asm__("cOVState_MAP_onUpdate");
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVState_MAP_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int) __asm__("cOVState_MAP_onWidgetMenu");
-    virtual void onInputAlways(cUIInput* pInput) __asm__("cOVState_MAP_onInputAlways");
-    virtual void onGainFocus(cUIState* pPrevState) __asm__("cOVState_MAP_onGainFocus");
+    virtual bool onGainTransition(bool on);
+    virtual void onCreateScreen();
+    virtual void onDestroyScreen();
+    virtual void onUpdate();
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int);
+    virtual void onInputAlways(cUIInput* pInput);
+    virtual void onGainFocus(cUIState* pPrevState);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onMenuGainFocus(cUIGroup* pRootGroup) __asm__("cOVState_MAP_onMenuGainFocus");
+    virtual void onMenuGainFocus(cUIGroup* pRootGroup);
     virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cOVState_MAP_onWidgetCreate__FPv");
 };
 

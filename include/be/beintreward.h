@@ -41,14 +41,14 @@ struct tVideoInfo;
 
 // A medal (cBERewardInterface::mLastEventMedal). Names [O] from On Tour's enum eBEMedalID (kMEDAL_NONE -1,
 // kMEDAL_GOLD 0, kMEDAL_SILVER 1, kMEDAL_BRONZE 2); retail ranks a platinum medal first (name ours), so the others
-// are one higher: [U] cOVState_RACE_FINISHOV_onCreateScreen / cOVState_BASSSP_QUAL_FINISHOV_onCreateScreen show
+// are one higher: [U] cOVState_RACE_FINISHOV::onCreateScreen / cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen show
 // "platinum", "gold", "silver" and "bronze" for 0..3, and clearUserAwards stores kMEDAL_NONE.
 enum eBEMedalID {
     kMEDAL_NONE = -1, kMEDAL_PLATINUM = 0, kMEDAL_GOLD = 1, kMEDAL_SILVER = 2, kMEDAL_BRONZE = 3
 };
 
 // A trophy, one of a peak's four (cFEStateTrophyRoom::mTrophyType, the trophy index of gMedalsInfo). [O] On Tour's
-// enum eBETrophyID, names and values; [U] cFEStateTrophyRoom_onWidgetCreate titles them kT_TITLERaceTrophy,
+// enum eBETrophyID, names and values; [U] cFEStateTrophyRoom::onWidgetCreate titles them kT_TITLERaceTrophy,
 // kT_TITLEFSTrophy, kT_TITLEExploreTrophy and kT_TITLEEarningsTrophy; cBERewardInterface::isTrophyOwned gives trophy 2
 // for the collectibles and big challenges and trophy 3 for the earnings.
 enum eBETrophyID {
@@ -95,8 +95,8 @@ struct cBERewardInterface : public cBEInterface {
                                      //       zeroes it; cOVStateManager_gotoOverlay/cOVStateManager_gotoNextOverlay test it != 0
     int mLastEventMedal;             // 0x014 [O] eBEMedalID (On Tour 0x00C); [U] cBERewardInterface::calculateUserTrackMedalRewards stores the event's medal;
                                      //       clearUserAwards sets -1 (no medal, as in isBetterMedal); compared with
-                                     //       0..3 by cOVState_RACE_FINISHOV_onCreateScreen/cOVState_BASSSP_QUAL_FINISHOV_onCreateScreen, ==0 by cSSXAudio_SpeakPAResult, read by
-                                     //       cOVState_REWARDS_checkRewardList
+                                     //       0..3 by cOVState_RACE_FINISHOV::onCreateScreen/cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen, ==0 by cSSXAudio_SpeakPAResult, read by
+                                     //       cOVState_REWARDS::checkRewardList
 
     // Methods bound to their retail symbols by asm labels.
     void awardUser(int profile, int iCharacterID, int bit) __asm__("cBERewardInterface_awardUser");

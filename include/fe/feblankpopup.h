@@ -17,10 +17,10 @@
 
 struct cFEBlankPopup : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
-    cFEBlankPopup(cUIEngine* pEngine, cUIState* owner) __asm__("cFEBlankPopup_cFEBlankPopup");
-    cFEBlankPopup() __asm__("cFEBlankPopup_cFEBlankPopup1");
+    cFEBlankPopup(cUIEngine* pEngine, cUIState* owner);
+    cFEBlankPopup();
     virtual ~cFEBlankPopup();   // g++'s own symbol _$_13cFEBlankPopup (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEBlankPopup_onCreateScreen");
+    virtual void onCreateScreen();
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual int isOnlineState() __asm__("func_001DE908");
     virtual void publishPresence() __asm__("func_001DE910");

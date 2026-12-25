@@ -6,11 +6,11 @@
 // cFEMemCard with mType 1 (replay). Retail code: cOVState_SAVEREPLAY_* in fe/ovstatesavereplay (EA's
 // d:/ssx/code/source/fe/ovstatepause.cpp; the class is probably declared in its ovstatepause.h, which the preview's
 // asserts also name) and fe/all_in_one_fe (destructor cOVState_SAVEREPLAY__cOVState_SAVEREPLAY, the engine-less ctor
-// copy cOVState_SAVEREPLAY_cOVState_SAVEREPLAY1).
+// copy cOVState_SAVEREPLAY::cOVState_SAVEREPLAY).
 //
 // Size 0x274:
 //   [R] cOVStateManager_triggerOverlay / triggerPopup: operator new(628, "cOVStateOverlay") for overlay 18, then
-//       cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(this, engine, 18), which runs func_001D5330(this, engine, 1, eOVState)
+//       cOVState_SAVEREPLAY::cOVState_SAVEREPLAY(this, engine, 18), which runs func_001D5330(this, engine, 1, eOVState)
 //       and clears 0x22C.
 //   [O] On Tour 0x1A8 = cFEMemCard 0x164 + bool mIsHidden + unsigned short mTitle[32]; retail: 0x22C + a word + 33
 //       chars (0x42) + 2 bytes of padding = 0x274.
@@ -40,7 +40,7 @@ struct cFEPopupConfirm;
 
 struct cOVState_SAVEREPLAY : public cFEMemCard {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] cOVState_SAVEREPLAY_vtbl (0x00472440, 47 slots), stored by cOVState_SAVEREPLAY_cOVState_SAVEREPLAY over
+    //   [R] cOVState_SAVEREPLAY_vtbl (0x00472440, 47 slots), stored by cOVState_SAVEREPLAY::cOVState_SAVEREPLAY over
     //       cFEMemCard_vtbl
     // cOVState_SAVEREPLAY's notes on cUIState's fields:
     //   mpEngine: [U] onCreateScreen adds the screens; updateDone pops its state stack (+0x18)
@@ -73,18 +73,18 @@ struct cOVState_SAVEREPLAY : public cFEMemCard {
     char unk_272[0x2];              // 0x272 padding to the 4-byte size
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_SAVEREPLAY() __asm__("cOVState_SAVEREPLAY_cOVState_SAVEREPLAY1");
-    cOVState_SAVEREPLAY(cUIEngine* engine, tOVStateEnum ovStateId) __asm__("cOVState_SAVEREPLAY_cOVState_SAVEREPLAY");
+    cOVState_SAVEREPLAY();
+    cOVState_SAVEREPLAY(cUIEngine* engine, tOVStateEnum ovStateId) __asm__("__19cOVState_SAVEREPLAYP9cUIEngine12tOVStateEnum");
     virtual ~cOVState_SAVEREPLAY();   // g++'s own symbol _$_19cOVState_SAVEREPLAY (the retail label renamed)
-    virtual void updateDone() __asm__("cOVState_SAVEREPLAY_updateDone");
-    virtual void displayStatus() __asm__("cOVState_SAVEREPLAY_displayStatus");
-    virtual void onWidgetEvent(cUIThing* msg, unsigned int type) __asm__("cOVState_SAVEREPLAY_onWidgetEvent");
-    virtual void onPopupEvent(cUIState* popup, unsigned int key) __asm__("cOVState_SAVEREPLAY_onPopupEvent");
-    virtual void hideActionButtons(bool on) __asm__("cOVState_SAVEREPLAY_hideActionButtons");
-    virtual void hideDeleteButton(bool on) __asm__("cOVState_SAVEREPLAY_hideDeleteButton");
-    virtual void hideMainButton(bool loadBlocked, bool on) __asm__("cOVState_SAVEREPLAY_hideMainButton");
-    virtual void onCreateScreen() __asm__("cOVState_SAVEREPLAY_onCreateScreen");
-    virtual void onDestroyScreen() __asm__("cOVState_SAVEREPLAY_onDestroyScreen");
+    virtual void updateDone();
+    virtual void displayStatus();
+    virtual void onWidgetEvent(cUIThing* msg, unsigned int type);
+    virtual void onPopupEvent(cUIState* popup, unsigned int key);
+    virtual void hideActionButtons(bool on);
+    virtual void hideDeleteButton(bool on);
+    virtual void hideMainButton(bool loadBlocked, bool on);
+    virtual void onCreateScreen();
+    virtual void onDestroyScreen();
 };
 
 CHECK_OFFSET(cOVState_SAVEREPLAY, mIsHidden, 0x22C);

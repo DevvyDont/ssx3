@@ -1193,7 +1193,7 @@ static inline void closeConn_AC50(LobbyMan* self)
  * Outside mState 25 it also shuts down an active game connection (cGameConnMan_shutdown(..., 0)) or else closes comm channel 0
  * if open. When mLoggedIn it refreshes the room and user lists (SortList_update), and it counts mTimeout and mCountdown
  * down by the frame time. Always: updates BuddyMan (BuddyMan_update), then pops every mEventList event, hands it to
- * dispatchLobbyEvent() and deletes it through its virtual destructor (slot 1, flags 3). cRealFE_update calls it.
+ * dispatchLobbyEvent() and deletes it through its virtual destructor (slot 1, flags 3). cRealFE::update calls it.
  */
 void LobbyMan::update()
 {
@@ -2745,7 +2745,7 @@ extern "C" void LobbyMan_LobbyFunctor_onNewsRetrieved_invoke(void* self, void* a
  *
  * Does nothing when mState is 0. LobbyMan_sendRequest() sends it with mState 14 and a 20 s timeout; the reply goes through
  * LobbyMan_LobbyFunctor_onNewsRetrieved_invoke to LobbyMan_onNewsRetrieved(). LobbyMan_handleStatsReply() asks for item 0 after login, the news screen
- * (cFEStateNetNews_onCreateScreen) for others.
+ * (cFEStateNetNews::onCreateScreen) for others.
  *
  * @param value  the news item number
  */
@@ -4196,7 +4196,7 @@ extern char str_Unknown_Error_Code_pct_08x_pct_cpct_cpct[];
  *
  * 'dupl' gives "Duplicate", 'time' gives "Timeout"; any other code is formatted with cBXString_printf as "Unknown Error
  * Code %08x '%c%c%c%c'\n" (str_Unknown_Error_Code_pct_08x_pct_cpct_cpct) from the code and its four bytes. Used by the
- * debug front end (cDebugLobbyScreen_draw).
+ * debug front end (cDebugLobbyScreen::draw).
  *
  * @param tag   the error code
  * @return the error text
@@ -5963,7 +5963,7 @@ INCLUDE_ASM("online/lobbyman", BuddyMan_getChallengeFrom);
 /**
  * Returns the pending cChallenger from a given player.
  *
- * Compares each cChallenger's name with strcmp (strcmp). cFEStateChallengeReceivedPopup_onCreateScreen uses it
+ * Compares each cChallenger's name with strcmp (strcmp). cFEStateChallengeReceivedPopup::onCreateScreen uses it
  * to show the challenge's settings.
  *
  * @param name  the challenger's name

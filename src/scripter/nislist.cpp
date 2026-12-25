@@ -1089,7 +1089,7 @@ INCLUDE_ASM("scripter/nislist", tNISList_IsPausedPendingNextScript);
  * Says whether the playing NIS list is waiting for its next script to finish loading.
  *
  * True while playing (+0xA4 == 3) with the paused-on-loading flag (+0xA8, On Tour mPausedOnNextScriptLoading) set.
- * cSSXScriptEngine_Update shows the load indicator (cBXLoadIndicator_Show) while it is, if the "hud" UI state is up.
+ * cSSXScriptEngine_Update shows the load indicator (cBXLoadIndicator::Show) while it is, if the "hud" UI state is up.
  *
  * @return 1 if paused pending the next script, else 0
  */

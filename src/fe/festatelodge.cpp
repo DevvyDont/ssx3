@@ -34,7 +34,7 @@
 #include "placementnew.h"
 
 //100%
-INCLUDE_ASM("fe/festatelodge", cFEStateLodge_cFEStateLodge);
+INCLUDE_ASM("fe/festatelodge", __13cFEStateLodgeP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the lodge front-end state.
@@ -42,7 +42,7 @@ INCLUDE_ASM("fe/festatelodge", cFEStateLodge_cFEStateLodge);
  * Runs the cUIState constructor cUIState_cUIState with @p engine, sets mHashName to 39 and mVtbl to cFEStateLodge_vtbl
  * and sets mUserNum to 0. When the engine's first word (an object) is set, the state is limited to player 0's
  * controller: mCtrlBits = 1 << cBENewPlayerInterface::getPlayerCtrlID(player 0), and the same mask is stored in that
- * object's byte at +0x8 (cFECustom_setPlayerCtrlMask, index 0). The callers allocate 88 bytes tagged "cFEStateLodge".
+ * object's byte at +0x8 (cFECustom::setPlayerCtrlMask, index 0). The callers allocate 88 bytes tagged "cFEStateLodge".
  *
  * @param engine  the UI engine
  */
@@ -61,7 +61,7 @@ cFEStateLodge::cFEStateLodge(cUIEngine* engine) : cFEState(engine)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onCreateScreen);
+INCLUDE_ASM("fe/festatelodge", onCreateScreen__13cFEStateLodge);
 #ifdef SKIP_ASM
 /**
  * Opens the lodge screen ("28lodge"), reads the user's cheat character and disables lodge option 7.
@@ -89,7 +89,7 @@ void cFEStateLodge::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onWidgetCreate);
+INCLUDE_ASM("fe/festatelodge", onWidgetCreate__13cFEStateLodgeP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -145,7 +145,7 @@ void cFEStateLodge::onWidgetCreate(cUIThing* w)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onWidgetEvent);
+INCLUDE_ASM("fe/festatelodge", onWidgetEvent__13cFEStateLodgeP8cUIThingUi);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
@@ -159,7 +159,7 @@ int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_ge
  * option 6 push a cFEPopupConfirm asking kT_CMNSaveProgress or kT_OVRCMNQuitTitlePrompt (path kPathSaveProgress or
  * kPathQuit at 0x50).
  * Option 8 sets the cFECustom's mProfileLaunchScreen to 0x27 and pushes a cFEStateProfileLoad
- * (cFEStateProfileLoad_cFEStateProfileLoad, mode 3); any other plays "TransitionOut" and pushes the custom interface's
+ * (cFEStateProfileLoad::cFEStateProfileLoad, mode 3); any other plays "TransitionOut" and pushes the custom interface's
  * getNextState for the option. BE interface 4 is fetched first and its result ignored.
  *
  * @param w  the option widget that sent the event; nothing happens when null
@@ -216,7 +216,7 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onWidgetMenu);
+INCLUDE_ASM("fe/festatelodge", onWidgetMenu__13cFEStateLodgeP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the lodge menu's events: 0x100 for previous, option and misc (7, 8, 9), 0x101 for the rest.
@@ -245,7 +245,7 @@ int cFEStateLodge::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onPopupEvent);
+INCLUDE_ASM("fe/festatelodge", onPopupEvent__13cFEStateLodgeP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Runs the lodge's save and quit prompts: records yes or no, then saves, quits or carries on.

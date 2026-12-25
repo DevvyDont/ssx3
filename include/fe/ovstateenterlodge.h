@@ -6,7 +6,7 @@
 // Retail code in the decomp's unit fe/ovstateenterlodge.cpp, constructor/destructor in fe/all_in_one_fe.cpp; EA's
 // source file is not known (preview linkonce: __19cOVState_ENTERLODGEP9cUIEngine12tOVStateEnum). No members of
 // its own: cMemMan_alloc(0x9C, "cOVStateOverlay") for overlay id 31; On Tour size 0x90 (= its cOVState). Vtable
-// cOVState_ENTERLODGE_vtbl (0x473760); constructor cOVState_ENTERLODGE_cOVState_ENTERLODGE, destructor
+// cOVState_ENTERLODGE_vtbl (0x473760); constructor cOVState_ENTERLODGE::cOVState_ENTERLODGE, destructor
 // cOVState_ENTERLODGE__cOVState_ENTERLODGE. Derives from cOVState (fe/ovstate.h, 0x9C).
 //
 // Its own members are at their retail offsets. Evidence tags:
@@ -36,18 +36,16 @@ struct cOVState_ENTERLODGE : public cOVState {
     //   mpScreen: [U] onCreateScreen stores the screen; onGainFocus looks widgets up through it
     // cOVState (fe/ovstate.h, 0x9C)
     // cOVState_ENTERLODGE's notes on cOVState's fields:
-    //   mRestoreCutSceneMode: [U] cOVState_onCreateScreen; onDestroyScreen clears it before cOVState_onDestroyScreen
+    //   mRestoreCutSceneMode: [U] cOVState::onCreateScreen; onDestroyScreen clears it before cOVState::onDestroyScreen
     //   mRemovePDA: [U] onWidgetEvent sets it on No / Triangle
 
-    // Methods bound to their retail symbols by asm labels.
-    cOVState_ENTERLODGE(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVState_ENTERLODGE_cOVState_ENTERLODGE");
+    cOVState_ENTERLODGE(cUIEngine* engine, tOVStateEnum overlayId);
     virtual ~cOVState_ENTERLODGE();   // g++'s own symbol _$_19cOVState_ENTERLODGE (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cOVState_ENTERLODGE_onCreateScreen");
-    virtual void onGainFocus(cUIState* pPrevState) __asm__("cOVState_ENTERLODGE_onGainFocus");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)
-        __asm__("cOVState_ENTERLODGE_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int msg) __asm__("cOVState_ENTERLODGE_onWidgetEvent");
-    virtual void onDestroyScreen() __asm__("cOVState_ENTERLODGE_onDestroyScreen__FPv");
+    virtual void onCreateScreen();
+    virtual void onGainFocus(cUIState* pPrevState);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int);
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int msg);
+    virtual void onDestroyScreen();
 };
 
 CHECK_SIZE(cOVState_ENTERLODGE, 0x9C);

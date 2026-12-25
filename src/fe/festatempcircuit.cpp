@@ -9,7 +9,7 @@
 #include "be/beintplayer.h"
 
 //100%
-INCLUDE_ASM("fe/festatempcircuit", cFEStateMPCircuit_cFEStateMPCircuit);
+INCLUDE_ASM("fe/festatempcircuit", __17cFEStateMPCircuitP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the multiplayer circuit state (allocated as "cFEStateMPCircuit", 72 bytes).
@@ -25,15 +25,15 @@ cFEStateMPCircuit::cFEStateMPCircuit(cUIEngine* engine) : cFEState(engine)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatempcircuit", cFEStateMPCircuit_onCreateScreen);
+INCLUDE_ASM("fe/festatempcircuit", onCreateScreen__17cFEStateMPCircuit);
 #ifdef SKIP_ASM
-// PORT: cFEStateMPCircuit_initCircuitList__FPv is called with (self, obj) here; bind the 2-arg form to that symbol.
-void cFEStateMPCircuit_initCircuitList_2(void* self, void* obj) __asm__("cFEStateMPCircuit_initCircuitList__FPv");
+// PORT: cFEStateMPCircuit::initCircuitList is called with (self, obj) here; bind the 2-arg form to that symbol.
+void cFEStateMPCircuit_initCircuitList_2(void* self, void* obj) __asm__("initCircuitList__17cFEStateMPCircuit");
 
 /**
  * Creates the multiplayer circuit select screen ("108cct_select") and sets up its "ListBox".
  *
- * Sets the list box's flag 0x80, clears flag 1, and fills it with cFEStateMPCircuit_initCircuitList().
+ * Sets the list box's flag 0x80, clears flag 1, and fills it with cFEStateMPCircuit::initCircuitList().
  */
 void cFEStateMPCircuit::onCreateScreen()
 {
@@ -53,7 +53,7 @@ void cFEStateMPCircuit::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatempcircuit", cFEStateMPCircuit_onWidgetCreate__FPv);
+INCLUDE_ASM("fe/festatempcircuit", onWidgetCreate__17cFEStateMPCircuitP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the multiplayer-circuit state's onWidgetCreate has an empty body.
@@ -64,7 +64,7 @@ void cFEStateMPCircuit::onWidgetCreate(cUIThing*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatempcircuit", cFEStateMPCircuit_onGainFocus);
+INCLUDE_ASM("fe/festatempcircuit", onGainFocus__17cFEStateMPCircuitP8cUIState);
 #ifdef SKIP_ASM
 struct cUIScreen;
 extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
@@ -72,7 +72,7 @@ extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
 /**
  * Plays the screen frame named after the list box's current entry, then gives the state focus.
  *
- * cFEStateMPCircuit_updateWidget() is empty in this build.
+ * cFEStateMPCircuit::updateWidget() is empty in this build.
  *
  * @param pPreSt  the state that had focus before (On Tour pPreSt), passed on to cUIState_onGainFocus()
  */
@@ -91,7 +91,7 @@ void cFEStateMPCircuit::onGainFocus(cUIState* pPreSt)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatempcircuit", cFEStateMPCircuit_onWidgetEvent);
+INCLUDE_ASM("fe/festatempcircuit", onWidgetEvent__17cFEStateMPCircuitP8cUIThingUi);
 #ifdef SKIP_ASM
 struct cUIScreen;
 
@@ -138,12 +138,12 @@ void cFEStateMPCircuit::onWidgetEvent(cUIThing* item, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatempcircuit", cFEStateMPCircuit_initCircuitList__FPv);
+INCLUDE_ASM("fe/festatempcircuit", initCircuitList__17cFEStateMPCircuit);
 #ifdef SKIP_ASM
 /**
  * Fills the multiplayer circuit select's list box; empty in this build.
  *
- * cFEStateMPCircuit_onCreateScreen calls it with the screen's "ListBox" widget as a second argument, which this
+ * cFEStateMPCircuit::onCreateScreen calls it with the screen's "ListBox" widget as a second argument, which this
  * definition does not declare.
  */
 void cFEStateMPCircuit::initCircuitList()
@@ -152,12 +152,12 @@ void cFEStateMPCircuit::initCircuitList()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatempcircuit", cFEStateMPCircuit_updateWidget__FPv);
+INCLUDE_ASM("fe/festatempcircuit", updateWidget__17cFEStateMPCircuit);
 #ifdef SKIP_ASM
 /**
  * Refreshes the multiplayer circuit select after its selection changes; empty in this build.
  *
- * Called by cFEStateMPCircuit_onGainFocus and by cFEStateMPCircuit_onWidgetEvent for a list change (event 9), each
+ * Called by cFEStateMPCircuit::onGainFocus and by cFEStateMPCircuit::onWidgetEvent for a list change (event 9), each
  * after playing the frame of the current entry.
  */
 void cFEStateMPCircuit::updateWidget()
@@ -166,7 +166,7 @@ void cFEStateMPCircuit::updateWidget()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatempcircuit", cFEStateMPCircuit_getCircuitEvent);
+INCLUDE_ASM("fe/festatempcircuit", getCircuitEvent__17cFEStateMPCircuit);
 #ifdef SKIP_ASM
 /**
  * Stub that always returns -1; nothing in the program calls it.
@@ -178,7 +178,7 @@ int cFEStateMPCircuit::getCircuitEvent() {
 }
 #endif
 //100%
-INCLUDE_ASM("fe/festatempcircuit", cFEStateMPCircuit_getTopUnlockedPeakNum);
+INCLUDE_ASM("fe/festatempcircuit", getTopUnlockedPeakNum__17cFEStateMPCircuit);
 #ifdef SKIP_ASM
 /**
  * Returns the highest count, over the two human riders, of peaks 1 and 2 that carry the peak flag

@@ -66,9 +66,11 @@ extern "C" void cBENewPlayerInterface_setPlayerName(void* self, int a1, const ch
     __asm__("setPlayerName__21cBENewPlayerInterfaceiPCc");
 extern "C" char* cBENewPlayerInterface_getPlayerName(void* self, int a1)
     __asm__("getPlayerName__C21cBENewPlayerInterfacei");
-extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
-extern "C" void cFECustom_setPlayerCtrlMask(void* self, char rider, unsigned char mask);
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, char a1);
+extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3)
+    __asm__("setHumanCharacter__15cFERiderManageriii");
+extern "C" void cFECustom_setPlayerCtrlMask(void* self, char rider, unsigned char mask)
+    __asm__("setPlayerCtrlMask__9cFECustomcUc");
+extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, char a1) __asm__("getPlayerCtrlMask__C9cFECustomc");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 extern tBEStatDB cBEStatInterface_currentStat[][10];

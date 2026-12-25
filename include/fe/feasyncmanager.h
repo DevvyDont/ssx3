@@ -23,7 +23,7 @@ enum tFEAsyncFileStatus {
     kFileLoaded = 3
 };
 
-// One file slot (On Tour tFEAsyncFile, 0x11C); [U] cFEAsyncManager_Init clears every field of each slot.
+// One file slot (On Tour tFEAsyncFile, 0x11C); [U] cFEAsyncManager::Init clears every field of each slot.
 struct tFEAsyncFile {
     char fileName[256];             // 0x000 [O]
     void* dataPtr;                  // 0x100 [O]
@@ -44,18 +44,18 @@ struct cFEAsyncManager {
     int mMapGfxBigFile;             // 0x58C [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void Load3PeakPic(int slot, bool useAsync) __asm__("cFEAsyncManager_Load3PeakPic");
-    void Load1PeakPic(int pic, int slot, bool useAsync) __asm__("cFEAsyncManager_Load1PeakPic");
+    void Load3PeakPic(int slot, bool useAsync);
+    void Load1PeakPic(int pic, int slot, bool useAsync);
     void LoadLocationPic(int id, int slot, bool useAsync) __asm__("cFEAsyncManager_LoadLocationPic");
-    void UnloadFEAsyncFile(int idx) __asm__("cFEAsyncManager_UnloadFEAsyncFile");
-    int GetFileStatus(int index) __asm__("cFEAsyncManager_GetFileStatus__FP15cFEAsyncManageri");
-    void SetFileStatus(int index, int status) __asm__("cFEAsyncManager_SetFileStatus__FP15cFEAsyncManagerii");
-    void Update() __asm__("cFEAsyncManager_Update");
-    int GetFreeAsyncFile() __asm__("cFEAsyncManager_GetFreeAsyncFile");
-    void FlushFEAsyncTextures() __asm__("cFEAsyncManager_FlushFEAsyncTextures");
-    void LoadDataFile(int idx) __asm__("cFEAsyncManager_LoadDataFile");
-    void Init() __asm__("cFEAsyncManager_Init");
-    void UnloadAll() __asm__("cFEAsyncManager_UnloadAll");
+    void UnloadFEAsyncFile(int idx);
+    int GetFileStatus(int index);
+    void SetFileStatus(int index, int status);
+    void Update();
+    int GetFreeAsyncFile();
+    void FlushFEAsyncTextures();
+    void LoadDataFile(int idx);
+    void Init();
+    void UnloadAll();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cFEAsyncManager();

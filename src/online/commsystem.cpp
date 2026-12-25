@@ -43,7 +43,7 @@ INCLUDE_ASM("online/commsystem", cCommSystem_destroy);
  * Destroys the online connection manager, if there is one.
  *
  * Deletes cCommSystem_mCommSystem (its destructor, then the free) and clears the pointer.
- * cFEStateMainMenu_onCreateScreen and the debug menu screen call it.
+ * cFEStateMainMenu::onCreateScreen and the debug menu screen call it.
  */
 void cCommSystem::destroy() {
     if (cCommSystem_mCommSystem != 0) {
@@ -251,7 +251,7 @@ INCLUDE_ASM("online/commsystem", cCommSystem_closeChannel);
  * Closes and deletes one of the connection manager's channels.
  *
  * When the channel is open (mChannelOpen nonzero) it calls its virtual disconnect (cDSockChannel_vtbl slot 2), then
- * its virtual destructor with flags 3, and clears the slot. cRealFE_loadStartState and the game-connection code call
+ * its virtual destructor with flags 3, and clears the slot. cRealFE::loadStartState and the game-connection code call
  * it.
  *
  * @param channelIndex  the channel slot
@@ -435,7 +435,7 @@ extern "C" int NetConnQuery_5F20(int, void *, int) __asm__("NetConnQuery");
  * Reads the list of network configurations into cCommSystem::mNetConns.
  *
  * Asks for up to 10 entries (NetConnQuery with @p listParam and the 0x100-byte records of cCommSystem::mNetConns) and
- * stores the count in cCommSystem_mNumNetConn. The debug menu screen and cFEStateNetConfig_loadConfigs call it.
+ * stores the count in cCommSystem_mNumNetConn. The debug menu screen and cFEStateNetConfig::loadConfigs call it.
  *
  * @param commSystem  the connection manager (not used)
  * @param listParam  passed to NetConnQuery first

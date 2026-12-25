@@ -40,16 +40,16 @@ struct cFEStatePeakRoom : public cFEState {
     int mPeakNum;                        // 0x0E0 [O]
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStatePeakRoom() __asm__("cFEStatePeakRoom_cFEStatePeakRoom1");
-    cFEStatePeakRoom(cUIEngine* engine, signed char userNum, int peakNum) __asm__("cFEStatePeakRoom_cFEStatePeakRoom");
-    void updateHelpText(int index) __asm__("cFEStatePeakRoom_updateHelpText");
-    void updateMedalsList(int peak) __asm__("cFEStatePeakRoom_updateMedalsList");
+    cFEStatePeakRoom();
+    cFEStatePeakRoom(cUIEngine* engine, signed char userNum, int peakNum);
+    void updateHelpText(int index);
+    void updateMedalsList(int peak);
     virtual ~cFEStatePeakRoom();   // g++'s own symbol _$_16cFEStatePeakRoom (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStatePeakRoom_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStatePeakRoom_onWidgetCreate");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int key) __asm__("cFEStatePeakRoom_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* item, unsigned int key, unsigned int id) __asm__("cFEStatePeakRoom_onWidgetMenu");
-    virtual void onGainFocus(cUIState*) __asm__("cFEStatePeakRoom_onGainFocus__FPv");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* pWidget);
+    virtual void onWidgetEvent(cUIThing* item, unsigned int key);
+    virtual int onWidgetMenu(cUIMenu* item, unsigned int key, unsigned int id);
+    virtual void onGainFocus(cUIState*);
 
     static char* categoryWidgetNameTable[] __asm__("cFEStatePeakRoom_categoryWidgetNameTable");
     static char* checkWidgetNameTable[] __asm__("cFEStatePeakRoom_checkWidgetNameTable");

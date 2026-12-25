@@ -279,7 +279,7 @@ INCLUDE_ASM("render/irradiance", cIrradiance_addTinted);
  * by @p weights' y, y by its z, z by its w and w by its x (the tint is a, r, g, b).
  *
  * cIrradiance_buildDefault adds the irradiance database's default entry with it, and the front-end rider lighting
- * (cFERider_render) adds the entry for the rider's name, both tinted by cIrradiance::kv4White.
+ * (cFERider::render) adds the entry for the rider's name, both tinted by cIrradiance::kv4White.
  *
  * @param dst  the set to add to
  * @param src  the set to add
@@ -1055,7 +1055,7 @@ extern "C" int cIrradianceDataBase_GetIDByName(cIrradianceDataBase* self, const 
  * Returns the irradiance entry named @p name: cIrradianceDataBase_Get with the index from cIrradianceDataBase_GetIDByName (entry
  * 0 when the name is unknown).
  *
- * The front-end rider lighting (cFERider_render) looks up each rider's entry by name with it.
+ * The front-end rider lighting (cFERider::render) looks up each rider's entry by name with it.
  *
  * @param name  the entry name
  * @return the entry
@@ -1131,7 +1131,7 @@ INCLUDE_ASM("render/irradiance", cIrradianceDataBase_Purge);
  * Frees the irradiance database's loaded arrays when it holds any items.
  *
  * When the word at +0x4 is non-zero it frees the blocks at +0xC and +0x8 with cMemMan_free, then zeroes +0xC, +0x8 and
- * +0x4. Callers: cRealFE_purge and cGame_purge.
+ * +0x4. Callers: cRealFE::purge and cGame_purge.
  */
 void cIrradianceDataBase::Purge()
 {

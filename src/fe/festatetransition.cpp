@@ -8,7 +8,7 @@
 #include "sound/audiointerface.h"
 
 //100%
-INCLUDE_ASM("fe/festatetransition", cFEStateBackground_onCreateScreen);
+INCLUDE_ASM("fe/festatetransition", onCreateScreen__18cFEStateBackground);
 #ifdef SKIP_ASM
 /**
  * Creates the front end's background screen ("snowanim") and plays its first frame.
@@ -24,7 +24,7 @@ void cFEStateBackground::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatetransition", cFEStateTransition_onCreateScreen);
+INCLUDE_ASM("fe/festatetransition", onCreateScreen__18cFEStateTransition);
 #ifdef SKIP_ASM
 /**
  * Creates the transition state's two screens, "transition" and "whitefade".
@@ -40,7 +40,7 @@ void cFEStateTransition::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatetransition", cFEStateTransition_onScreenEvent);
+INCLUDE_ASM("fe/festatetransition", onScreenEvent__18cFEStateTransitionP9cUIScreenUi);
 #ifdef SKIP_ASM
 /**
  * Tracks a transition animation: "start" sets the state's busy flag (8) and the screen's 0x40 flag, "end"
@@ -66,7 +66,7 @@ bool cFEStateTransition::onScreenEvent(cUIScreen* screen, unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatetransition", cFEStateTransition_handleEvent);
+INCLUDE_ASM("fe/festatetransition", handleEvent__18cFEStateTransitioniPv);
 #ifdef SKIP_ASM
 /**
  * Starts one of the two transition animations on request.

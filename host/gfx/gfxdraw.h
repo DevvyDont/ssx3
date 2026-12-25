@@ -433,7 +433,7 @@ const char* GfxSubFrameSuffix(const sGfxDrawList& list);
 int GfxOverlayState(int log);
 
 /**
- * Round Q1: a HUD flyout's draws (text flying from one HUD element to another: cOVStateHUD1P_renderText1) carry its
+ * Round Q1: a HUD flyout's draws (text flying from one HUD element to another: cOVStateHUD1P::renderText1) carry its
  * flight in their tag: mThing is the flight's key (the draws form one group), mMotion 1, mBlend the game's progress
  * (0: at the start element, 1: at the end one) and (mDx, mDy) the way from start to end in the 640 x 448 layout.
  */

@@ -17,14 +17,14 @@
 
 struct cFEStateNetSSXWorld : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
-    cFEStateNetSSXWorld(cUIEngine* pEngine) __asm__("cFEStateNetSSXWorld_cFEStateNetSSXWorld");
-    cFEStateNetSSXWorld() __asm__("cFEStateNetSSXWorld_cFEStateNetSSXWorld1");
+    cFEStateNetSSXWorld(cUIEngine* pEngine) __asm__("__19cFEStateNetSSXWorldP9cUIEngine");
+    cFEStateNetSSXWorld();
     virtual ~cFEStateNetSSXWorld();   // g++'s own symbol _$_19cFEStateNetSSXWorld (the retail label renamed)
-    virtual void onUpdate() __asm__("cFEStateNetSSXWorld_onUpdate__FPv");
-    virtual void onCreateScreen() __asm__("cFEStateNetSSXWorld_onCreateScreen");
-    virtual void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateNetSSXWorld_fillHelpPopup");
-    virtual void onWidgetCreate(cUIThing* obj) __asm__("cFEStateNetSSXWorld_onWidgetCreate");
-    virtual void onWidgetEvent(cUIThing* msg, unsigned int ev) __asm__("cFEStateNetSSXWorld_onWidgetEvent");
+    virtual void onUpdate();
+    virtual void onCreateScreen();
+    virtual void fillHelpPopup(cFEStateNetHelpPopup* popup);
+    virtual void onWidgetCreate(cUIThing* obj);
+    virtual void onWidgetEvent(cUIThing* msg, unsigned int ev);
 };
 
 CHECK_SIZE(cFEStateNetSSXWorld, 0x6D0);

@@ -1327,7 +1327,7 @@ INCLUDE_ASM("ai/rideranim", linkToFERider__10cRiderAnimP8cFERider);
  * Links the rider animation object to a front-end rider instead of a game rider.
  *
  * Stores @p feRider at +0x64, clears the rider pointer +0x60 and copies the word at +8 of @p feRider into +0x54.
- * cFERider_compileModel calls it; cRiderAnim_onExpireBLENDTO_AIR tests +0x64.
+ * cFERider::compileModel calls it; cRiderAnim_onExpireBLENDTO_AIR tests +0x64.
  *
  * @param feRider  the front-end rider
  */

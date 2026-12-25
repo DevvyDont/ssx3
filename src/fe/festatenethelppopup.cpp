@@ -27,7 +27,7 @@
 #include "libc.h"
 
 //100%
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_cFEStateNetHelpPopup);
+INCLUDE_ASM("fe/festatenethelppopup", __20cFEStateNetHelpPopupP9cUIEngineP8cUIState);
 #ifdef SKIP_ASM
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -41,8 +41,8 @@ struct sMcSlot9D48 {
  *
  * Runs the cUIState constructor cUIState_cUIState1(engine, owner), stores cFEStateNetHelpPopup_vtbl, runs the empty
  * constructor of a 7-element array at +0x54 (8-byte elements), clears +0x4C and +0x50 (the flag that makes
- * cFEStateNetHelpPopup_handleEvent forward events to the owner), sets mHashName (+0xC) to 76 and clears the popup's
- * texts and options with cFEStateNetHelpPopup_clear().
+ * cFEStateNetHelpPopup::handleEvent forward events to the owner), sets mHashName (+0xC) to 76 and clears the popup's
+ * texts and options with cFEStateNetHelpPopup::clear().
  *
  * @param engine  the UI engine
  * @param owner   the parent state (mpParentState)
@@ -58,7 +58,7 @@ cFEStateNetHelpPopup::cFEStateNetHelpPopup(cUIEngine* engine, cUIState* owner) :
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onCreateScreen);
+INCLUDE_ASM("fe/festatenethelppopup", onCreateScreen__20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Creates the online help popup's screen ("help_popup") and plays its first frame.
@@ -75,7 +75,7 @@ void cFEStateNetHelpPopup::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_handleEvent);
+INCLUDE_ASM("fe/festatenethelppopup", handleEvent__20cFEStateNetHelpPopupiPv);
 #ifdef SKIP_ASM
 /**
  * Forwards an event to the state that opened the help popup.
@@ -100,7 +100,7 @@ int cFEStateNetHelpPopup::handleEvent(int msg, void* msgParam)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onUpdate);
+INCLUDE_ASM("fe/festatenethelppopup", onUpdate__20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Closes the help popup once neither controller holds input 0x99, probably the help button that opened it.
@@ -123,7 +123,7 @@ void cFEStateNetHelpPopup::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onInputBegin__FPv);
+INCLUDE_ASM("fe/festatenethelppopup", onInputBegin__20cFEStateNetHelpPopupP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Consumes all controller input for the network help popup before its screens see it.
@@ -140,7 +140,7 @@ bool cFEStateNetHelpPopup::onInputBegin(cUIInput*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onWidgetCreate);
+INCLUDE_ASM("fe/festatenethelppopup", onWidgetCreate__20cFEStateNetHelpPopupP8cUIThing);
 #ifdef SKIP_ASM
 static inline int IsHash_1D9F38(int id, char* s) { return id == GetHashValue32(s); }
 
@@ -194,7 +194,7 @@ void cFEStateNetHelpPopup::onWidgetCreate(cUIThing* w)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_createAndSetDescriptionString);
+INCLUDE_ASM("fe/festatenethelppopup", createAndSetDescriptionString__20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
@@ -207,7 +207,7 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
  * Looks up each non-zero description id at +0x58 (stopping at the first 0) through SSXApp's FELocale (slot 4),
  * allocates one buffer of the total length (tag "cFEStateNetHelpPopup"), appends the strings with strcat1(),
  * hands it to cUIText_setUnicodeStringWrap() on the text at +0xAC and frees it again. With no description the text gets
- * a null string. cFEStateNetHelpPopup_onGainTransition() calls it.
+ * a null string. cFEStateNetHelpPopup::onGainTransition() calls it.
  *
  */
 void cFEStateNetHelpPopup::createAndSetDescriptionString()
@@ -243,7 +243,7 @@ void cFEStateNetHelpPopup::createAndSetDescriptionString()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onGainTransition);
+INCLUDE_ASM("fe/festatenethelppopup", onGainTransition__20cFEStateNetHelpPopupb);
 #ifdef SKIP_ASM
 /**
  * Fills the help popup on its first transition: title, body, bottom note and one row per option with its
@@ -299,7 +299,7 @@ bool cFEStateNetHelpPopup::onGainTransition(bool bFirstTime)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onWidgetEvent);
+INCLUDE_ASM("fe/festatenethelppopup", onWidgetEvent__20cFEStateNetHelpPopupP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Closes the help popup on widget event kONPREV.
@@ -316,14 +316,15 @@ void cFEStateNetHelpPopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_clear);
+INCLUDE_ASM("fe/festatenethelppopup", clear__20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Clears the help popup's contents: no options, no descriptions, every option's text 0 and icon -1.
  *
- * Sets the option count (+0x48, see cFEStateNetHelpPopup_setNumHelpOptions()), +0x54, the three description ids (+0x58)
- * and +0x64 to 0, and the seven option text ids (+0x68) to 0 and icons (+0x84) to -1 (see
- * cFEStateNetHelpPopup_setOption()). The help popup's constructor cFEStateNetHelpPopup_cFEStateNetHelpPopup() calls it.
+ * Sets the option count (+0x48, see cFEStateNetHelpPopup::setNumHelpOptions()), +0x54, the three description ids
+ * (+0x58) and +0x64 to 0, and the seven option text ids (+0x68) to 0 and icons (+0x84) to -1 (see
+ * cFEStateNetHelpPopup::setOption()). The help popup's constructor cFEStateNetHelpPopup::cFEStateNetHelpPopup() calls
+ * it.
  */
 void cFEStateNetHelpPopup::clear()
 {
@@ -343,7 +344,7 @@ void cFEStateNetHelpPopup::clear()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_setOption__FPviii);
+INCLUDE_ASM("fe/festatenethelppopup", setOption__20cFEStateNetHelpPopupiii);
 #ifdef SKIP_ASM
 /**
  * Sets option row @p optionNum of the help popup: its text id (table at +0x68) and its button icon (table at +0x84).
@@ -360,12 +361,12 @@ void cFEStateNetHelpPopup::setOption(int optionNum, int textId, int iconIndex)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_setNumHelpOptions__FPvi);
+INCLUDE_ASM("fe/festatenethelppopup", setNumHelpOptions__20cFEStateNetHelpPopupi);
 #ifdef SKIP_ASM
 /**
  * Sets how many option rows the help popup shows (+0x48).
  *
- * @param numOptions  the number of rows set with cFEStateNetHelpPopup_setOption (up to 7)
+ * @param numOptions  the number of rows set with cFEStateNetHelpPopup::setOption (up to 7)
  */
 void cFEStateNetHelpPopup::setNumHelpOptions(int numOptions)
 {
@@ -374,7 +375,7 @@ void cFEStateNetHelpPopup::setNumHelpOptions(int numOptions)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_setDescription__FPvii);
+INCLUDE_ASM("fe/festatenethelppopup", setDescription__20cFEStateNetHelpPopupii);
 #ifdef SKIP_ASM
 /**
  * Sets description line @p descriptionNum of the help popup (the text-id table at +0x58, three entries) to

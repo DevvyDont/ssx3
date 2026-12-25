@@ -27,18 +27,15 @@ struct cFEStateRewardsRoom : public cFEState {
     int mCharID;                    // 0x048 [O]
     int mInStore;                   // 0x04C [O] bool
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateRewardsRoom(cUIEngine* engine, signed char idx, int inStore)
-        __asm__("cFEStateRewardsRoom_cFEStateRewardsRoom");
-    cFEStateRewardsRoom() __asm__("cFEStateRewardsRoom_cFEStateRewardsRoom1");
-    int isInStore() __asm__("cFEStateRewardsRoom_isInStore");
-    void setRewardsWidgetText(int index, cUIText* text) __asm__("cFEStateRewardsRoom_setRewardsWidgetText");
+    cFEStateRewardsRoom(cUIEngine* engine, signed char idx, int inStore);
+    cFEStateRewardsRoom();
+    int isInStore();
+    void setRewardsWidgetText(int index, cUIText* text);
     virtual ~cFEStateRewardsRoom();   // g++'s own symbol _$_19cFEStateRewardsRoom (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateRewardsRoom_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* w) __asm__("cFEStateRewardsRoom_onWidgetCreate");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cFEStateRewardsRoom_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)
-        __asm__("cFEStateRewardsRoom_onWidgetMenu");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* w);
+    virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int);
 };
 
 CHECK_OFFSET(cFEStateRewardsRoom, mCharID, 0x048);

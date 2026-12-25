@@ -15,11 +15,10 @@ struct cFEFlowState {
     char unk_001[0x3];              // 0x001 padding
     char* mpValues;                 // 0x004 [O]
 
-    // Methods bound to their retail symbols by asm labels.
-    signed char getValue(char index) __asm__("cFEFlowState_getValue");
-    void setValue(char index, char value) __asm__("cFEFlowState_setValue");
-    void setNumStates(int NumStates) __asm__("cFEFlowState_setNumStates");
-    void purge() __asm__("cFEFlowState_purge");
+    signed char getValue(char index);
+    void setValue(char index, char value);
+    void setNumStates(int NumStates);
+    void purge();
 };
 
 CHECK_OFFSET(cFEFlowState, mNumStates, 0x000);

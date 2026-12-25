@@ -246,7 +246,7 @@ INCLUDE_ASM("be/bedbreward", purge__11cBERewardDB);
  * Releases the reward database: cancels its pending file request, frees the loaded rewards file and clears the fields.
  *
  * A request id at +0x0 that is not negative is dropped on the front end's loader (SSXApp->RealFE + 0x1A70) with
- * cFEBoltFileManager_releaseFile and cFEBoltFileManager_freeFile. The file buffer (+0x4) is freed with cMemMan_free. Then +0x0 becomes -1 and the
+ * cFEBoltFileManager::releaseFile and cFEBoltFileManager::freeFile. The file buffer (+0x4) is freed with cMemMan_free. Then +0x0 becomes -1 and the
  * other words up to +0x4C become 0, except +0x28, which is left as it was (likely an oversight).
  */
 void cBERewardDB::purge()
@@ -290,8 +290,8 @@ INCLUDE_ASM("be/bedbreward", update__11cBERewardDB);
  * Finishes an asynchronous rewards-file load once the file has arrived.
  *
  * When the request id at +0x0 is not negative and the front end's loader (SSXApp->RealFE + 0x1A70) reports it done
- * (cFEBoltFileManager_isFileLoaded), parses the loaded data (initRewards with the buffer from
- * cFEBoltFileManager_detachFileData), releases the request (cFEBoltFileManager_releaseFile) and sets +0x0 to -1.
+ * (cFEBoltFileManager::isFileLoaded), parses the loaded data (initRewards with the buffer from
+ * cFEBoltFileManager::detachFileData), releases the request (cFEBoltFileManager::releaseFile) and sets +0x0 to -1.
  * cBERewardDB::init starts such a load when called with async set.
  */
 void cBERewardDB::update()

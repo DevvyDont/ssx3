@@ -9,7 +9,7 @@
 #include "visualfx/fxloader.h"
 
 //100%
-INCLUDE_ASM("fe/fe", cFE_cFE);
+INCLUDE_ASM("fe/fe", __3cFE);
 #ifdef SKIP_ASM
 /**
  * Constructs the front end: its camera, rider manager, asynchronous files, UI engine and effects loader.

@@ -4,19 +4,19 @@
 
 // cOVState_PROFILE: the in-game profile save overlay (screen "121Profilesave_pda" on the PDA template; six "player%d"
 // slots, the name keyboard, save / delete), a cFEMemCard with mType 0. Retail code: the ctor
-// cOVState_PROFILE_cOVState_PROFILE in fe/ovstateprofile (0x00211088), cOVState_PROFILE_* in fe/ovstateprofile
+// cOVState_PROFILE::cOVState_PROFILE in fe/ovstateprofile (0x00211088), cOVState_PROFILE_* in fe/ovstateprofile
 // (0x002111A0 ... 0x00212080), the destructor cOVState_PROFILE__cOVState_PROFILE and the engine-less ctor copy
-// cOVState_PROFILE_cOVState_PROFILE1 in fe/all_in_one_fe. On Tour defines it in fe/all_in_one_fe.cpp.
+// cOVState_PROFILE::cOVState_PROFILE in fe/all_in_one_fe. On Tour defines it in fe/all_in_one_fe.cpp.
 //
 // Size 0x27C:
 //   [R] operator new(636, "cOVStateOverlay") for overlay 36 (cOVStateManager_triggerOverlay / triggerPopup) and
-//       cMemMan_alloc(636, "Save Profile") in cOVState_PAUSE_OPTIONS_onWidgetEvent / cOVTemplate_Dialog_onWidgetEvent;
-//       the ctor writes 0x22C, 0x230 and 0x278 (its last word).
+//       cMemMan_alloc(636, "Save Profile") in cOVState_PAUSE_OPTIONS::onWidgetEvent /
+//       cOVTemplate_Dialog::onWidgetEvent; the ctor writes 0x22C, 0x230 and 0x278 (its last word).
 //   [O] On Tour 0x1AC = cFEMemCard 0x164 + bool mIsOn, bool mIsHidden, unsigned short mTitle[32] and tOVStateEnum
 //       mParentOV; retail: 0x22C + two words + 33 chars (0x42) + 2 bytes of padding + a word = 0x27C.
 // Base: cFEMemCard (fe/fememcard.h, 0x22C) : cOVState (fe/ovstate.h, 0x9C) : cUIState : cListNode (vptr at 0x8).
 // The ctor cOVState_PROFILE(cUIEngine*, unsigned char ucActiveControl, tOVStateEnum ov) runs
-// cFEMemCard_cFEMemCard(this, pEngine, 0).
+// cFEMemCard::cFEMemCard(this, pEngine, 0).
 //
 // Derives from cFEMemCard (fe/fememcard.h); its own members at their retail offsets. fe/fememcard.h has the inherited
 // fields' evidence; only this class's own uses are noted here.
@@ -42,17 +42,17 @@ struct cFEPopupConfirm;
 
 struct cOVState_PROFILE : public cFEMemCard {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
-    //   [R] cOVState_PROFILE_vtbl (0x00472928, 47 slots), stored by cOVState_PROFILE_cOVState_PROFILE over
+    //   [R] cOVState_PROFILE_vtbl (0x00472928, 47 slots), stored by cOVState_PROFILE::cOVState_PROFILE over
     //       cFEMemCard_vtbl
     // cOVState_PROFILE's notes on cUIState's fields:
     //   mpEngine: [U] onCreateScreen adds "121Profilesave_pda"; onWidgetEvent builds the cKeyboardPopup for it
     //   mCtrlBits: [U] onWidgetEvent passes it to the cKeyboardPopup ctor
-    //   mAttrState: tAttrState (EA: 2 bytes; lw/sw the word); [U] cOVState_PAUSE_OPTIONS_onWidgetEvent sets mode 1
+    //   mAttrState: tAttrState (EA: 2 bytes; lw/sw the word); [U] cOVState_PAUSE_OPTIONS::onWidgetEvent sets mode 1
     //       (bits 8-13) after constructing it
     //   mpScreen: [U] onCreateScreen keeps the "121Profilesave_pda" screen here; every widget lookup
     // cOVState (fe/ovstate.h, 0x9C)
     // cOVState_PROFILE's notes on cOVState's fields:
-    //   mOVID: [O] tOVStateEnum; [R] 0 (cFEMemCard_cFEMemCard)
+    //   mOVID: [O] tOVStateEnum; [R] 0 (cFEMemCard::cFEMemCard)
     // cFEMemCard (fe/fememcard.h, 0x22C)
     // cOVState_PROFILE's notes on cFEMemCard's fields:
     //   mPopupType: [U] onWidgetEvent clears it when it opens the name keyboard
@@ -81,26 +81,26 @@ struct cOVState_PROFILE : public cFEMemCard {
                                     //       here and shows it
     char unk_276[0x2];              // 0x276 padding
     int mParentOV;                  // 0x278 [O] tOVStateEnum; [R] the ctor's last argument (42 from
-                                    //       cOVStateManager_triggerOverlay and cOVState_PAUSE_OPTIONS_onWidgetEvent,
-                                    //       0x18 from cOVTemplate_Dialog_onWidgetEvent); [U] updateDone tests 0x18
+                                    //       cOVStateManager_triggerOverlay and cOVState_PAUSE_OPTIONS::onWidgetEvent,
+                                    //       0x18 from cOVTemplate_Dialog::onWidgetEvent); [U] updateDone tests 0x18
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_PROFILE() __asm__("cOVState_PROFILE_cOVState_PROFILE1");
+    cOVState_PROFILE();
     cOVState_PROFILE(cUIEngine* pEngine, unsigned char ucActiveControl, int parentOverlay)
-        __asm__("cOVState_PROFILE_cOVState_PROFILE");
-    void displayOff() __asm__("cOVState_PROFILE_displayOff");
-    void displayOn() __asm__("cOVState_PROFILE_displayOn");
-    void initGeneral() __asm__("cOVState_PROFILE_initGeneral");
+        __asm__("__16cOVState_PROFILEP9cUIEngineUci");
+    void displayOff();
+    void displayOn();
+    void initGeneral();
     virtual ~cOVState_PROFILE();   // g++'s own symbol _$_16cOVState_PROFILE (the retail label renamed)
-    virtual void displayStatus() __asm__("cOVState_PROFILE_displayStatus");
-    virtual void updateDone() __asm__("cOVState_PROFILE_updateDone");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int event) __asm__("cOVState_PROFILE_onWidgetEvent");
-    virtual void hideActionButtons(bool show) __asm__("cOVState_PROFILE_hideActionButtons");
-    virtual void hideDeleteButton(bool on) __asm__("cOVState_PROFILE_hideDeleteButton");
-    virtual void hideMainButton(bool loadBlocked, bool on) __asm__("cOVState_PROFILE_hideMainButton");
-    virtual void onCreateScreen() __asm__("cOVState_PROFILE_onCreateScreen");
-    virtual void onDestroyScreen() __asm__("cOVState_PROFILE_onDestroyScreen__FPv");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int) __asm__("cOVState_PROFILE_onWidgetMenu");
+    virtual void displayStatus();
+    virtual void updateDone();
+    virtual void onWidgetEvent(cUIThing* item, unsigned int event);
+    virtual void hideActionButtons(bool show);
+    virtual void hideDeleteButton(bool on);
+    virtual void hideMainButton(bool loadBlocked, bool on);
+    virtual void onCreateScreen();
+    virtual void onDestroyScreen();
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
 };
 
 CHECK_OFFSET(cOVState_PROFILE, mIsOn, 0x22C);

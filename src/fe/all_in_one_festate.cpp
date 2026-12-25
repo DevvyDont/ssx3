@@ -131,7 +131,7 @@ static inline void sE_init(sE* self, int n) { self->id = n; self->val = n; }
 WPR_DECLARE(festates)
 extern sE D_004A4E78;
 extern int D_004A4E84;
-extern "C" void cFEFlowState_purge(void*);
+extern "C" void purge__12cFEFlowState(void*);
 CFM_SAV_DECLARE(festates)
 extern float gSmallSize_view[3] __asm__("gSmallSize");
 extern float gBigSize_view[3] __asm__("gBigSize");
@@ -157,7 +157,7 @@ extern float D_004C6838[4];
  * gPopupBlack = {1, 0, 0, 0}), two three-float vectors (gSmallSize = {100, 128, 0}, gBigSize = {130, 166, 0}),
  * fifteen packed id/value pairs kWPR_* .. D_004A4E78 (0 to 13, then -1), and zeroes kNullNameField_festates,
  * kNullNameField_festates_word1 and the front-end flow state words gFlowState .. D_004A4E8C. On the destroy pass it
- * calls cFEFlowState_purge on gFlowState. The first colour values are the same as the ones func_003AD290 writes in
+ * calls cFEFlowState::purge on gFlowState. The first colour values are the same as the ones func_003AD290 writes in
  * world/all_in_one_world, so they come from a shared header.
  *
  * @param init  1 to construct, 0 to destroy
@@ -280,7 +280,7 @@ void func_001DBC98(int init, int prio)
             D_004C6838[2] = 1.0f;
             D_004C6838[3] = 1.0f;
         } else {
-            cFEFlowState_purge(&gFlowState);
+            purge__12cFEFlowState(&gFlowState);
         }
     }
 }
@@ -339,7 +339,7 @@ extern "C" void cDebugScreen__cDebugScreen(cDebugScreen* self, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cDebugFE_getFont);
+INCLUDE_ASM("fe/all_in_one_festate", getFont__8cDebugFE);
 #ifdef SKIP_ASM
 /**
  * Returns the debug front end's font (Font, +0x18), the one cDebugMenuScreen_draw reads from SSXApp's DebugFE.
@@ -353,10 +353,10 @@ cFont* cDebugFE::getFont()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cDebugFE_getBoxTID);
+INCLUDE_ASM("fe/all_in_one_festate", getBoxTID__8cDebugFE);
 #ifdef SKIP_ASM
 /**
- * Returns the word at +0x20 of the debug front end, 8 bytes after its font word (cDebugFE_getFont).
+ * Returns the word at +0x20 of the debug front end, 8 bytes after its font word (cDebugFE::getFont).
  *
  * @return the word at +0x20
  */
@@ -367,7 +367,7 @@ int cDebugFE::getBoxTID()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cDebugFE_startlobby);
+INCLUDE_ASM("fe/all_in_one_festate", startlobby__8cDebugFE);
 #ifdef SKIP_ASM
 /**
  * Makes the lobby screen (Screens[1], +0x10) the debug front end's active screen (ActiveScreen, +0x14).
@@ -479,7 +479,7 @@ INCLUDE_ASM("fe/all_in_one_festate", cFECamera__cFECamera);
 /**
  * Destroys the front end's camera: stores cSimpleCamera's vtable at +0x90, then frees the object when asked to.
  *
- * It is slot 1 of cFECamera_vtbl, the vtable cFE_cFE stores at +0x90 of the camera it builds at +0x10 of the front end; the
+ * It is slot 1 of cFECamera_vtbl, the vtable cFE::cFE stores at +0x90 of the camera it builds at +0x10 of the front end; the
  * derived class adds nothing to destroy, so only the base vtable store is left.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
@@ -533,12 +533,12 @@ extern "C" int cFE_getCamera1(int realFe) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFE_getHuman);
+INCLUDE_ASM("fe/all_in_one_festate", getHuman__3cFEi);
 #ifdef SKIP_ASM
 /**
  * Returns one human rider of the front end's rider manager.
  *
- * Calls cFERiderManager_getHuman on the rider manager at +0xB0 (it returns manager + index * 0xCE0).
+ * Calls cFERiderManager::getHuman on the rider manager at +0xB0 (it returns manager + index * 0xCE0).
  *
  * @param index  the rider
  * @return the rider
@@ -550,12 +550,12 @@ void* cFE::getHuman(int index)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFE_getHuman1);
+INCLUDE_ASM("fe/all_in_one_festate", getHuman1__3cFEi);
 #ifdef SKIP_ASM
 /**
  * Returns one human rider of the front end's rider manager (the second of an identical pair of out-of-line copies).
  *
- * Calls cFERiderManager_getHuman1 on the rider manager at +0xB0.
+ * Calls cFERiderManager::getHuman1 on the rider manager at +0xB0.
  *
  * @param index  the rider
  * @return the rider
@@ -598,7 +598,7 @@ extern "C" int cFE_getRiderManager1(int realFe) {
 INCLUDE_ASM("fe/all_in_one_festate", cFE_getBoltFileManager);
 #ifdef SKIP_ASM
 /**
- * Returns the front end's member at +0x1A70 (the object cFE_cFE builds with cFEBoltFileManager::cFEBoltFileManager).
+ * Returns the front end's member at +0x1A70 (the object cFE::cFE builds with cFEBoltFileManager::cFEBoltFileManager).
  *
  * @param realFe  the front end (cRealFE / cFE)
  * @return @p realFe + 0x1A70
@@ -631,12 +631,12 @@ extern "C" int cFE_getBoltFileManager1(int realFe) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFE_getUI);
+INCLUDE_ASM("fe/all_in_one_festate", getUI__3cFE);
 #ifdef SKIP_ASM
 /**
  * Returns the front end's UI engine, the pointer at +0xC.
  *
- * @return the UI engine pointer cFE_cFE allocates ("UIEngine") and stores at +0xC
+ * @return the UI engine pointer cFE::cFE allocates ("UIEngine") and stores at +0xC
  */
 cUIEngine* cFE::getUI()
 {
@@ -731,7 +731,7 @@ unsigned short* cUILocaleInterface::getStringByHash(unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFECustom_cFECustom1);
+INCLUDE_ASM("fe/all_in_one_festate", cFECustom1__9cFECustom);
 #ifdef SKIP_ASM
 /**
  * Constructs an object with cFECustom's vtable: zeroes the word at +0x0 and stores cFECustom_vtbl at +0x4.
@@ -781,7 +781,7 @@ void cFECustom::onUpdate() {
 }
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFECustom_setProfileLaunchScreen);
+INCLUDE_ASM("fe/all_in_one_festate", setProfileLaunchScreen__9cFECustomUi);
 #ifdef SKIP_ASM
 /**
  * Stores a value in the word at +0xC of an object.
@@ -797,7 +797,7 @@ void cFECustom::setProfileLaunchScreen(unsigned int launchScreen)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cRealFE_setStartState);
+INCLUDE_ASM("fe/all_in_one_festate", setStartState__7cRealFEi);
 #ifdef SKIP_ASM
 /**
  * Sets the front end's start state, the static cRealFE::mStartState.
@@ -810,7 +810,7 @@ void cRealFE::setStartState(int startState) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cRealFE_getStartState);
+INCLUDE_ASM("fe/all_in_one_festate", getStartState__7cRealFE);
 #ifdef SKIP_ASM
 /**
  * Returns the front end's start state, the static cRealFE::mStartState.
@@ -823,7 +823,7 @@ int cRealFE::getStartState() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cRealFE_playAttractMovie);
+INCLUDE_ASM("fe/all_in_one_festate", playAttractMovie__7cRealFE);
 #ifdef SKIP_ASM
 /**
  * Sets bit 2 (value 4) of the front end's movie flags, the static cRealFE::mMovieList.
@@ -837,7 +837,7 @@ void cRealFE::playAttractMovie() {
 INCLUDE_ASM("fe/all_in_one_festate", cRealFE_getConnMan);
 #ifdef SKIP_ASM
 /**
- * Returns the front end's connection manager at +0xB5AB0 (the one cRealFE_cRealFE builds with cConnMan_cConnMan__FPv).
+ * Returns the front end's connection manager at +0xB5AB0 (the one cRealFE::cRealFE builds with cConnMan_cConnMan__FPv).
  *
  * @param realFe  the front end (cRealFE)
  * @return @p realFe + 0xB5AB0
@@ -855,7 +855,7 @@ extern "C" int cRealFE_getConnMan(int realFe) {
 INCLUDE_ASM("fe/all_in_one_festate", cRealFE_getGameConnMan);
 #ifdef SKIP_ASM
 /**
- * Returns the front end's game connection manager at +0xB5ABC (the one cRealFE_cRealFE builds with
+ * Returns the front end's game connection manager at +0xB5ABC (the one cRealFE::cRealFE builds with
  * cGameConnMan_cGameConnMan__FPv).
  *
  * @param realFe  the front end (cRealFE)
@@ -913,7 +913,7 @@ extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuIt
 extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
 
 /**
- * Destroys the debug lobby's "Continue" menu (vtable ContinueMenu_vtbl, built by ContinueMenu_ContinueMenu): its one item, then the menu.
+ * Destroys the debug lobby's "Continue" menu (vtable ContinueMenu_vtbl, built by ContinueMenu::ContinueMenu): its one item, then the menu.
  *
  * Destroys the item at +0x130 with cMenuItem__cMenuItem (flags 2: no free), then runs cMenu__cMenu with the caller's
  * flags. The July 2003 preview calls this class ContinueMenu.
@@ -957,7 +957,7 @@ extern "C" void AccountDetailsMenu__AccountDetailsMenu1(void* object, int flags)
 INCLUDE_ASM("fe/all_in_one_festate", AccountDetailsMenu__AccountDetailsMenu);
 #ifdef SKIP_ASM
 /**
- * Destroys the debug lobby's "Create Account" menu (vtable AccountDetailsMenu_vtbl, built by AccountDetailsMenu_AccountDetailsMenu).
+ * Destroys the debug lobby's "Create Account" menu (vtable AccountDetailsMenu_vtbl, built by AccountDetailsMenu::AccountDetailsMenu).
  *
  * Same layout as the Login menu: destroys the six items from +0x1E4 down to +0x134 with cMenuItem__cMenuItem (flags 2),
  * then runs cMenu__cMenu with the caller's flags. The preview calls this class
@@ -994,7 +994,7 @@ static inline void destroyAccountDetailsMenu(AccountDetailsMenu* m)
 }
 
 /**
- * Destroys the debug lobby's "Login Method" menu (vtable AccountMenu_vtbl, built by AccountMenu_AccountMenu) with its two submenus.
+ * Destroys the debug lobby's "Login Method" menu (vtable AccountMenu_vtbl, built by AccountMenu::AccountMenu) with its two submenus.
  *
  * Tears down, innermost first, the menu's four items (+0x578, +0x55C, +0x544, +0x528), the embedded Login menu at
  * +0x32C (its items and cMenu base) and the Create Account menu at +0x130 (its items and cMenu base), all with flags 2,
@@ -1021,7 +1021,7 @@ INCLUDE_ASM("fe/all_in_one_festate", DeletePersonaMenu__DeletePersonaMenu);
 struct VEnt { short delta; short idx; void (*fn)(void*, int); };
 
 /**
- * Destroys the debug lobby's "Delete Persona" menu (vtable DeletePersonaMenu_vtbl, built by DeletePersonaMenu_DeletePersonaMenu).
+ * Destroys the debug lobby's "Delete Persona" menu (vtable DeletePersonaMenu_vtbl, built by DeletePersonaMenu::DeletePersonaMenu).
  *
  * Destroys the four command items at +0x168 (0x24 bytes each) in reverse order through each item's virtual destructor
  * (the vtable at +0x10 of the item, with the entry's this adjustment), then the spacer (+0x150) and the title (+0x134)
@@ -1053,7 +1053,7 @@ extern "C" void DeletePersonaMenu__DeletePersonaMenu(DeletePersonaMenu* self, in
 INCLUDE_ASM("fe/all_in_one_festate", CreatePersonaMenu__CreatePersonaMenu);
 #ifdef SKIP_ASM
 /**
- * Destroys the debug lobby's "Create Persona" menu (vtable CreatePersonaMenu_vtbl, built by CreatePersonaMenu_CreatePersonaMenu).
+ * Destroys the debug lobby's "Create Persona" menu (vtable CreatePersonaMenu_vtbl, built by CreatePersonaMenu::CreatePersonaMenu).
  *
  * Destroys its four items (+0x194 Create, +0x168 persona name, +0x150 spacer, +0x134 title) with cMenuItem__cMenuItem
  * (flags 2), then runs cMenu__cMenu with the caller's flags. The preview calls this class
@@ -1126,7 +1126,7 @@ struct cPersonaMenu_DD0C8 : cMenuBase_DD0C8 {
 };
 
 /**
- * Destroys the debug lobby's "Select Persona" menu (vtable PersonaMenu_vtbl, built by PersonaMenu_PersonaMenu) with its two submenus.
+ * Destroys the debug lobby's "Select Persona" menu (vtable PersonaMenu_vtbl, built by PersonaMenu::PersonaMenu) with its two submenus.
  *
  * A compiler-generated destructor: it destroys the menu's own items (the Create/Delete Persona submenu items at +0x5C4
  * and +0x5A8, the four persona items at +0x518 through their virtual destructors, the spacer and the title), then the
@@ -1158,7 +1158,7 @@ PersonaMenu::~PersonaMenu()
 INCLUDE_ASM("fe/all_in_one_festate", LobbyMenu__LobbyMenu);
 #ifdef SKIP_ASM
 /**
- * Destroys the debug lobby's "Select Room" menu (vtable LobbyMenu_vtbl, built by LobbyMenu_LobbyMenu).
+ * Destroys the debug lobby's "Select Room" menu (vtable LobbyMenu_vtbl, built by LobbyMenu::LobbyMenu).
  *
  * Destroys the twelve room items at +0x168 in reverse order through their virtual destructors, then the spacer (+0x150)
  * and the title (+0x134) with cMenuItem__cMenuItem, and finally cMenu__cMenu with the caller's flags. The preview calls
@@ -1189,7 +1189,7 @@ extern "C" void LobbyMenu__LobbyMenu(LobbyMenu* self, int flags) {
 INCLUDE_ASM("fe/all_in_one_festate", RoomMenu__RoomMenu);
 #ifdef SKIP_ASM
 /**
- * Destroys the debug lobby's "Room Occupants" menu (vtable RoomMenu_vtbl, built by RoomMenu_RoomMenu).
+ * Destroys the debug lobby's "Room Occupants" menu (vtable RoomMenu_vtbl, built by RoomMenu::RoomMenu).
  *
  * Destroys the "Chat" item (+0x4CC), the 24 occupant items at +0x16C in reverse order through their virtual
  * destructors, the spacer (+0x154) and the title (+0x138), then runs cMenu__cMenu with the caller's flags. The preview
@@ -1220,7 +1220,7 @@ extern "C" void RoomMenu__RoomMenu(RoomMenu* self, int flags) {
 INCLUDE_ASM("fe/all_in_one_festate", ChatMenu__ChatMenu);
 #ifdef SKIP_ASM
 /**
- * Destroys the debug lobby's "Chat Menu" (vtable ChatMenu_vtbl, built by ChatMenu_ChatMenu).
+ * Destroys the debug lobby's "Chat Menu" (vtable ChatMenu_vtbl, built by ChatMenu::ChatMenu).
  *
  * Destroys the 14 canned-message items at +0x194 in reverse order through their virtual destructors, then the chat
  * text-entry item (+0x168), the spacer (+0x150) and the title (+0x134) with cMenuItem__cMenuItem, and finally
@@ -1276,7 +1276,7 @@ extern "C" void ChallengeResponseMenu__ChallengeResponseMenu(void* object, int f
 INCLUDE_ASM("fe/all_in_one_festate", AbortMenu__AbortMenu);
 #ifdef SKIP_ASM
 /**
- * Destroys the debug lobby's "Abort" menu (vtable AbortMenu_vtbl, built by AbortMenu_AbortMenu): its one item, then the menu.
+ * Destroys the debug lobby's "Abort" menu (vtable AbortMenu_vtbl, built by AbortMenu::AbortMenu): its one item, then the menu.
  *
  * Destroys the command item at +0x134 with cMenuItem__cMenuItem (flags 2), then runs cMenu__cMenu with the caller's
  * flags. The preview calls this class AbortMenu<cDebugLobbyScreen::OnAbortChallenge>.
@@ -1320,7 +1320,7 @@ extern "C" int cFEInput_getKeyReady(cFEInput* input) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEInput_getVKey);
+INCLUDE_ASM("fe/all_in_one_festate", getVKey__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Returns the virtual key code of the last typed key: +0x10 (On Tour miVKey).
@@ -1334,7 +1334,7 @@ int cFEInput::getVKey() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEInput_getAsciiKey);
+INCLUDE_ASM("fe/all_in_one_festate", getAsciiKey__C8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Returns the character code of the last typed key: +0x14 (On Tour miAsciiKey).
@@ -1348,7 +1348,7 @@ int cFEInput::getAsciiKey() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEInput_getInput);
+INCLUDE_ASM("fe/all_in_one_festate", getInput__8cFEInput);
 #ifdef SKIP_ASM
 /**
  * Returns the front-end input's input device, mpInput (+0x18), which cFEInput_cFEInput clears.
@@ -1457,7 +1457,7 @@ extern "C" int cScreenKeyboard_getInputText(int screen) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cScreenKeyboard_getCurrentKey);
+INCLUDE_ASM("fe/all_in_one_festate", getCurrentKey__15cScreenKeyboard);
 #ifdef SKIP_ASM
 /**
  * Returns the on-screen keyboard's current key, the word at +0x170 (cScreenKeyboard_cScreenKeyboard1 starts it at 10).
@@ -1471,7 +1471,7 @@ int cScreenKeyboard::getCurrentKey()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cScreenKeyboard_setIncludeNumbers);
+INCLUDE_ASM("fe/all_in_one_festate", setIncludeNumbers__15cScreenKeyboardb);
 #ifdef SKIP_ASM
 /**
  * Sets the on-screen keyboard's word at +0xD8 (cScreenKeyboard_cScreenKeyboard1 starts it at 0).
@@ -1485,7 +1485,7 @@ void cScreenKeyboard::setIncludeNumbers(bool includeNumbers)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cScreenKeyboard_setIncludeShift);
+INCLUDE_ASM("fe/all_in_one_festate", setIncludeShift__15cScreenKeyboardb);
 #ifdef SKIP_ASM
 /**
  * Sets the on-screen keyboard's word at +0xDC (cScreenKeyboard_cScreenKeyboard1 starts it at 0).
@@ -1499,7 +1499,7 @@ void cScreenKeyboard::setIncludeShift(bool includeShift)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cScreenKeyboard_setIncludeSpace);
+INCLUDE_ASM("fe/all_in_one_festate", setIncludeSpace__15cScreenKeyboardb);
 #ifdef SKIP_ASM
 /**
  * Sets the on-screen keyboard's word at +0xE0 (cScreenKeyboard_cScreenKeyboard1 starts it at 0).
@@ -1513,7 +1513,7 @@ void cScreenKeyboard::setIncludeSpace(bool includeSpace)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cScreenKeyboard_cursorRight);
+INCLUDE_ASM("fe/all_in_one_festate", cursorRight__15cScreenKeyboard);
 #ifdef SKIP_ASM
 /**
  * Moves the on-screen keyboard's text cursor one place right, unless that would reach the length limit.
@@ -1534,7 +1534,7 @@ void cScreenKeyboard::cursorRight()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cScreenKeyboard_cursorLeft);
+INCLUDE_ASM("fe/all_in_one_festate", cursorLeft__15cScreenKeyboard);
 #ifdef SKIP_ASM
 /**
  * Moves the on-screen keyboard's text cursor one place left, unless it is already at 0.
@@ -1625,15 +1625,15 @@ extern "C" void cFEState__cFEState(cFEState* self) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEState_setControllerFilter);
+INCLUDE_ASM("fe/all_in_one_festate", setControllerFilter__8cFEStateSc);
 #ifdef SKIP_ASM
-extern "C" int cFECustom_getPlayerCtrlMask(int, char);
+extern "C" int getPlayerCtrlMask__C9cFECustomc(int, char);
 
 /**
  * Narrows a front-end state's controller filter to the controllers no user claims.
  *
  * Starts from 0xFF and, for each user 0 .. @p n - 1, clears the bits of that user's controller mask, read with
- * cFECustom_getPlayerCtrlMask from the front-end handler (the first word of the UI engine at +0x10); stores the result in mCtrlBits
+ * cFECustom::getPlayerCtrlMask from the front-end handler (the first word of the UI engine at +0x10); stores the result in mCtrlBits
  * (+0x15).
  *
  * @param n  number of users whose masks to remove
@@ -1645,7 +1645,7 @@ void cFEState::setControllerFilter(signed char n)
     int realFe = *(int*)mpEngine;
     if (n > 0) {
         do {
-            mask &= ~cFECustom_getPlayerCtrlMask(realFe, i);
+            mask &= ~getPlayerCtrlMask__C9cFECustomc(realFe, i);
             i++;
         } while (i < n);
     }
@@ -1654,14 +1654,14 @@ void cFEState::setControllerFilter(signed char n)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEState_setControllerMask);
+INCLUDE_ASM("fe/all_in_one_festate", setControllerMask__8cFEStateScSc);
 #ifdef SKIP_ASM
-extern "C" void cFECustom_setPlayerCtrlMask(int, char, unsigned char);
+extern "C" void setPlayerCtrlMask__9cFECustomcUc(int, char, unsigned char);
 
 /**
  * Gives one user one controller: sets the user's controller mask to the single bit for @p controllerNum.
  *
- * Calls cFECustom_setPlayerCtrlMask on the front-end handler (the first word of the UI engine at +0x10) with @p userNum and 1
+ * Calls cFECustom::setPlayerCtrlMask on the front-end handler (the first word of the UI engine at +0x10) with @p userNum and 1
  * << @p controllerNum.
  *
  * @param userNum  the user
@@ -1669,7 +1669,7 @@ extern "C" void cFECustom_setPlayerCtrlMask(int, char, unsigned char);
  */
 void cFEState::setControllerMask(signed char userNum, signed char controllerNum)
 {
-    cFECustom_setPlayerCtrlMask(*((int*)mpEngine), userNum, (1 << controllerNum) & 0xFF);
+    setPlayerCtrlMask__9cFECustomcUc(*((int*)mpEngine), userNum, (1 << controllerNum) & 0xFF);
 }
 #endif
 
@@ -1698,7 +1698,7 @@ cFEStateCheatCharSelect::~cFEStateCheatCharSelect()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCheatCharSelect_isDone);
+INCLUDE_ASM("fe/all_in_one_festate", isDone__23cFEStateCheatCharSelect);
 #ifdef SKIP_ASM
 /**
  * Tells whether the cheat character select has finished: returns the word at +0x74 (On Tour's mDone).
@@ -1712,7 +1712,7 @@ int cFEStateCheatCharSelect::isDone()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCheatCharSelect_getCheatCharID);
+INCLUDE_ASM("fe/all_in_one_festate", getCheatCharID__23cFEStateCheatCharSelect);
 #ifdef SKIP_ASM
 /**
  * Returns the cheat character select's chosen character, the word at +0x70 (On Tour's mCheatCharID).
@@ -1768,7 +1768,7 @@ void cFEStateUberTrick::onMenuGainFocus(cUIGroup*) {
 }
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupType);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupType__10cPopupInfo10ePopupType);
 #ifdef SKIP_ASM
 /**
  * Sets a popup description's type, meType (+0x0).
@@ -1782,7 +1782,7 @@ void cPopupInfo::setPopupType(ePopupType popupType)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_getPopupType);
+INCLUDE_ASM("fe/all_in_one_festate", getPopupType__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Returns a popup description's type, meType (+0x0).
@@ -1796,7 +1796,7 @@ int cPopupInfo::getPopupType()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setMiscData);
+INCLUDE_ASM("fe/all_in_one_festate", setMiscData__10cPopupInfoi);
 #ifdef SKIP_ASM
 /**
  * Sets the id a popup reports back to its owner, miMiscData (+0x94).
@@ -1810,7 +1810,7 @@ void cPopupInfo::setMiscData(int miscData)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_getMiscData);
+INCLUDE_ASM("fe/all_in_one_festate", getMiscData__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Returns the id a popup reports back to its owner, miMiscData (+0x94).
@@ -1824,7 +1824,7 @@ int cPopupInfo::getMiscData()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPassUpdate);
+INCLUDE_ASM("fe/all_in_one_festate", setPassUpdate__10cPopupInfob);
 #ifdef SKIP_ASM
 /**
  * Sets whether the popup lets the state below it keep updating, mbPassUpdate (+0x98).
@@ -1838,7 +1838,7 @@ void cPopupInfo::setPassUpdate(bool passUpdate)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_getPassUpdate);
+INCLUDE_ASM("fe/all_in_one_festate", getPassUpdate__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Returns whether the popup lets the state below it keep updating, mbPassUpdate (+0x98).
@@ -1852,7 +1852,7 @@ int cPopupInfo::getPassUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setOffset);
+INCLUDE_ASM("fe/all_in_one_festate", setOffset__10cPopupInfoG8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Sets a popup description's screen offset, mvOffset (+0x9C), from a vector passed by value.
@@ -1884,7 +1884,7 @@ extern "C" t3Vector* cPopupInfo_getOffset(t3Vector* dst, cPopupInfo* src) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setDefaultOption);
+INCLUDE_ASM("fe/all_in_one_festate", setDefaultOption__10cPopupInfoi);
 #ifdef SKIP_ASM
 /**
  * Sets the option a popup starts on, miDefaultOption (+0xAC).
@@ -1898,7 +1898,7 @@ void cPopupInfo::setDefaultOption(int defaultOption)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_getDefaultOption);
+INCLUDE_ASM("fe/all_in_one_festate", getDefaultOption__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Returns the option a popup starts on, miDefaultOption (+0xAC).
@@ -1912,7 +1912,7 @@ int cPopupInfo::getDefaultOption()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setReceivePrevCommand);
+INCLUDE_ASM("fe/all_in_one_festate", setReceivePrevCommand__10cPopupInfob);
 #ifdef SKIP_ASM
 /**
  * Sets whether the popup reacts to the back command, mbReceivePrev (+0xA8).
@@ -1926,7 +1926,7 @@ void cPopupInfo::setReceivePrevCommand(bool receivePrev)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_getReceivePrevCommand);
+INCLUDE_ASM("fe/all_in_one_festate", getReceivePrevCommand__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Returns whether the popup reacts to the back command, mbReceivePrev (+0xA8).
@@ -1940,7 +1940,7 @@ int cPopupInfo::getReceivePrevCommand()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setLayerOffset);
+INCLUDE_ASM("fe/all_in_one_festate", setLayerOffset__10cPopupInfoi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's draw-layer offset, miLayerOffset (+0x90).
@@ -1954,7 +1954,7 @@ void cPopupInfo::setLayerOffset(int layerOffset)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_getLayerOffset);
+INCLUDE_ASM("fe/all_in_one_festate", getLayerOffset__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Returns a popup's draw-layer offset, miLayerOffset (+0x90).
@@ -1968,7 +1968,7 @@ int cPopupInfo::getLayerOffset()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setBackgroundType);
+INCLUDE_ASM("fe/all_in_one_festate", setBackgroundType__10cPopupInfo16ePopupBackground);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's background style, meBackgroundType (+0xC0).
@@ -1982,7 +1982,7 @@ void cPopupInfo::setBackgroundType(ePopupBackground backgroundType)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_getBackgroundType);
+INCLUDE_ASM("fe/all_in_one_festate", getBackgroundType__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Returns a popup's background style, meBackgroundType (+0xC0).
@@ -1996,7 +1996,7 @@ int cPopupInfo::getBackgroundType()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setMaxCharacters);
+INCLUDE_ASM("fe/all_in_one_festate", setMaxCharacters__10cPopupInfoi);
 #ifdef SKIP_ASM
 /**
  * Sets the most characters a popup's entry box takes, miMaxChars (+0xC4).
@@ -2010,7 +2010,7 @@ void cPopupInfo::setMaxCharacters(int maxChars)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_getMaxCharacters);
+INCLUDE_ASM("fe/all_in_one_festate", getMaxCharacters__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Returns the most characters a popup's entry box takes, miMaxChars (+0xC4).
@@ -2024,7 +2024,7 @@ int cPopupInfo::getMaxCharacters()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setMinBackgroundSize);
+INCLUDE_ASM("fe/all_in_one_festate", setMinBackgroundSize__10cPopupInfof);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's minimum background size, mfMinSize (+0xB0).
@@ -2038,7 +2038,7 @@ void cPopupInfo::setMinBackgroundSize(float fparg0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_getMinBackgroundSize);
+INCLUDE_ASM("fe/all_in_one_festate", getMinBackgroundSize__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Returns a popup's minimum background size, mfMinSize (+0xB0).
@@ -2052,7 +2052,7 @@ float cPopupInfo::getMinBackgroundSize()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setUseCenterAlignedOptions);
+INCLUDE_ASM("fe/all_in_one_festate", setUseCenterAlignedOptions__10cPopupInfoi);
 #ifdef SKIP_ASM
 /**
  * Sets whether a popup centres its options, mbCenterOptions (+0xB8).
@@ -2066,7 +2066,7 @@ void cPopupInfo::setUseCenterAlignedOptions(int centerOptions)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_getUseCenterAlignedOptions);
+INCLUDE_ASM("fe/all_in_one_festate", getUseCenterAlignedOptions__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Returns whether a popup centres its options, mbCenterOptions (+0xB8).
@@ -2080,7 +2080,7 @@ int cPopupInfo::getUseCenterAlignedOptions()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setUseCenterAlignedText);
+INCLUDE_ASM("fe/all_in_one_festate", setUseCenterAlignedText__10cPopupInfoi);
 #ifdef SKIP_ASM
 /**
  * Sets whether a popup centres its text, mbCenterText (+0xBC).
@@ -2094,7 +2094,7 @@ void cPopupInfo::setUseCenterAlignedText(int centerText)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_getUseCenterAlignedText);
+INCLUDE_ASM("fe/all_in_one_festate", getUseCenterAlignedText__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Returns whether a popup centres its text, mbCenterText (+0xBC).
@@ -2108,7 +2108,7 @@ int cPopupInfo::getUseCenterAlignedText()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupMessage);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupMessage__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's message to an ASCII string: mtMessage (+0x4) becomes type 2 with the string pointer at +0x8.
@@ -2123,7 +2123,7 @@ void cPopupInfo::setPopupMessage(unsigned int message)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupMessage1);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupMessage1__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's message to a Unicode string: mtMessage (+0x4) becomes type 1 with the string pointer at +0x8.
@@ -2138,7 +2138,7 @@ void cPopupInfo::setPopupMessage1(unsigned int message)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupMessage2);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupMessage2__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's message to a localised text id: mtMessage (+0x4) becomes type 3 with the id at +0x8.
@@ -2153,7 +2153,7 @@ void cPopupInfo::setPopupMessage2(unsigned int messageId)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupMessage3);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupMessage3__10cPopupInfoPC13tPopupElement);
 #ifdef SKIP_ASM
 /**
  * Copies a whole popup element (type and value, 8 bytes) into a popup's message, mtMessage (+0x4).
@@ -2181,7 +2181,7 @@ extern "C" int cPopupInfo_getPopupMessage(int popupInfo) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupTitle);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupTitle__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's title to an ASCII string: mtTitle (+0xC) becomes type 2 with the string pointer at +0x10.
@@ -2196,7 +2196,7 @@ void cPopupInfo::setPopupTitle(unsigned int title)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupTitle1);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupTitle1__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's title to a Unicode string: mtTitle (+0xC) becomes type 1 with the string pointer at +0x10.
@@ -2211,7 +2211,7 @@ void cPopupInfo::setPopupTitle1(unsigned int title)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupTitle2);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupTitle2__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's title to a localised text id: mtTitle (+0xC) becomes type 3 with the id at +0x10.
@@ -2226,7 +2226,7 @@ void cPopupInfo::setPopupTitle2(unsigned int titleId)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupTitle3);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupTitle3__10cPopupInfoPC13tPopupElement);
 #ifdef SKIP_ASM
 /**
  * Copies a whole popup element (type and value) into a popup's title, mtTitle (+0xC).
@@ -2254,7 +2254,7 @@ extern "C" int cPopupInfo_getPopupTitle(int popupInfo) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupEntryBoxTitle);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupEntryBoxTitle__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's entry-box title to an ASCII string: mtEntryBoxTitle (+0x14) becomes type 2 with the pointer at +0x18.
@@ -2269,7 +2269,7 @@ void cPopupInfo::setPopupEntryBoxTitle(unsigned int entryBoxTitle)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupEntryBoxTitle1);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupEntryBoxTitle1__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's entry-box title to a Unicode string: mtEntryBoxTitle (+0x14) becomes type 1 with the pointer at +0x18.
@@ -2284,7 +2284,7 @@ void cPopupInfo::setPopupEntryBoxTitle1(unsigned int entryBoxTitle)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupEntryBoxTitle2);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupEntryBoxTitle2__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's entry-box title to a localised text id: mtEntryBoxTitle (+0x14) becomes type 3 with the id at +0x18.
@@ -2299,7 +2299,7 @@ void cPopupInfo::setPopupEntryBoxTitle2(unsigned int entryBoxTitleId)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupEntryBoxTitle3);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupEntryBoxTitle3__10cPopupInfoPC13tPopupElement);
 #ifdef SKIP_ASM
 /**
  * Copies a whole popup element (type and value) into a popup's entry-box title, mtEntryBoxTitle (+0x14).
@@ -2327,7 +2327,7 @@ extern "C" int cPopupInfo_getPopupEntryBoxTitle(int popupInfo) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupEntryBoxInitial);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupEntryBoxInitial__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets the text a popup's entry box starts with to an ASCII string: mtEntryBoxInitial (+0x1C) becomes type 2 with the
@@ -2343,7 +2343,7 @@ void cPopupInfo::setPopupEntryBoxInitial(unsigned int entryBoxInitial)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupEntryBoxInitial1);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupEntryBoxInitial1__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets the text a popup's entry box starts with to a Unicode string: mtEntryBoxInitial (+0x1C) becomes type 1 with the
@@ -2359,7 +2359,7 @@ void cPopupInfo::setPopupEntryBoxInitial1(unsigned int entryBoxInitial)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupEntryBoxInitial2);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupEntryBoxInitial2__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets the text a popup's entry box starts with to a localised text id: mtEntryBoxInitial (+0x1C) becomes type 3 with
@@ -2375,7 +2375,7 @@ void cPopupInfo::setPopupEntryBoxInitial2(unsigned int entryBoxInitialId)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupEntryBoxInitial3);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupEntryBoxInitial3__10cPopupInfoPC13tPopupElement);
 #ifdef SKIP_ASM
 /**
  * Copies a whole popup element (type and value) into the text a popup's entry box starts with, mtEntryBoxInitial
@@ -2404,7 +2404,7 @@ extern "C" int cPopupInfo_getPopupEntryBoxInitial(int popupInfo) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupPostPending);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupPostPending__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's "post pending" text to an ASCII string: mtPostPending (+0x4C) becomes type 2 with the pointer at
@@ -2420,7 +2420,7 @@ void cPopupInfo::setPopupPostPending(unsigned int postPending)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupPostPending1);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupPostPending1__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's "post pending" text to a Unicode string: mtPostPending (+0x4C) becomes type 1 with the pointer at
@@ -2436,7 +2436,7 @@ void cPopupInfo::setPopupPostPending1(unsigned int postPending)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupPostPending2);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupPostPending2__10cPopupInfoUi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup's "post pending" text to a localised text id: mtPostPending (+0x4C) becomes type 3 with the id at +0x50.
@@ -2451,7 +2451,7 @@ void cPopupInfo::setPopupPostPending2(unsigned int postPendingId)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setPopupPostPending3);
+INCLUDE_ASM("fe/all_in_one_festate", setPopupPostPending3__10cPopupInfoPC13tPopupElement);
 #ifdef SKIP_ASM
 /**
  * Copies a whole popup element (type and value) into a popup's "post pending" text, mtPostPending (+0x4C).
@@ -2479,7 +2479,7 @@ extern "C" int cPopupInfo_getPopupPostPending(int popupInfo) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_setDeferEventsFlag);
+INCLUDE_ASM("fe/all_in_one_festate", setDeferEventsFlag__10cPopupInfoi);
 #ifdef SKIP_ASM
 /**
  * Sets a popup description's mbDeferEventsFlag (+0xB4); the online states set it to 1.
@@ -2493,7 +2493,7 @@ void cPopupInfo::setDeferEventsFlag(int deferEvents)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cPopupInfo_getDeferEventsFlag);
+INCLUDE_ASM("fe/all_in_one_festate", getDeferEventsFlag__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Returns a popup description's mbDeferEventsFlag (+0xB4).
@@ -2507,7 +2507,7 @@ int cPopupInfo::getDeferEventsFlag()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cScreenPopup_cScreenPopup1);
+INCLUDE_ASM("fe/all_in_one_festate", __12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Constructs a screen popup with no engine and no parent (the default constructor).
@@ -2536,7 +2536,7 @@ extern "C" int cScreenPopup_getPopupInfo(int screenPopup) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cScreenPopup_setPassUpdate);
+INCLUDE_ASM("fe/all_in_one_festate", setPassUpdate__12cScreenPopupb);
 #ifdef SKIP_ASM
 /**
  * Sets whether a screen popup lets the state below it keep updating, mbPassUpdate (+0x2C0).
@@ -2550,7 +2550,7 @@ void cScreenPopup::setPassUpdate(bool passUpdate)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cScreenPopup_getPassUpdate);
+INCLUDE_ASM("fe/all_in_one_festate", getPassUpdate__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Returns whether a screen popup lets the state below it keep updating, mbPassUpdate (+0x2C0).
@@ -2564,7 +2564,7 @@ int cScreenPopup::getPassUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cScreenPopup_getEntryBoxText);
+INCLUDE_ASM("fe/all_in_one_festate", getEntryBoxText__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Returns the text typed into a screen popup's entry box, the string mszInputText (+0x2B0).
@@ -2578,7 +2578,7 @@ char* cScreenPopup::getEntryBoxText()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cScreenPopup_isShowing);
+INCLUDE_ASM("fe/all_in_one_festate", isShowing__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Tells whether a screen popup is on screen: returns mbShowing (+0x2B8), which onCreateScreen sets and onDestroyScreen
@@ -2593,13 +2593,13 @@ int cScreenPopup::isShowing()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIStateBuyPopup_cUIStateBuyPopup1);
+INCLUDE_ASM("fe/all_in_one_festate", __16cUIStateBuyPopup);
 #ifdef SKIP_ASM
 /**
  * Constructs a buy popup with no engine and no parent (the default constructor).
  *
  * Runs cUIState's two-argument constructor (cUIState_cUIState1) with null engine and parent, stores cUIStateBuyPopup_vtbl
- * and clears the purchase description at +0x48 with cBuyPopupInfo_clear.
+ * and clears the purchase description at +0x48 with cBuyPopupInfo::clear.
  */
 cUIStateBuyPopup::cUIStateBuyPopup() : cFEState(0, 0)
 {
@@ -2634,7 +2634,7 @@ extern "C" int cUIStateBuyPopup_getPopupInfo(int buyPopup) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cUIStateBuyPopup_isAccept);
+INCLUDE_ASM("fe/all_in_one_festate", isAccept__16cUIStateBuyPopup);
 #ifdef SKIP_ASM
 /**
  * Tells whether the player accepted the purchase: returns mbAccept.
@@ -2698,13 +2698,13 @@ void cUIStateBuyPopup::initBuyReward(int kind, int rewardName, int cost, int mon
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEMemCard_isSavePressed);
+INCLUDE_ASM("fe/all_in_one_festate", isSavePressed__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports whether Save was pressed on the current memory-card screen: returns the word at +0x1DC of
  * cFEMemCard_mInstance.
  *
- * cFEMemCard_initFEMemCard installs it as the memory-card manager's callbackIsSavePressed (+0x64).
+ * cFEMemCard::initFEMemCard installs it as the memory-card manager's callbackIsSavePressed (+0x64).
  *
  * @return the save-pressed word
  */
@@ -2714,13 +2714,13 @@ int cFEMemCard::isSavePressed() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEMemCard_isLoadPressed);
+INCLUDE_ASM("fe/all_in_one_festate", isLoadPressed__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports whether Load was pressed on the current memory-card screen: returns the word at +0x1F4 of
  * cFEMemCard_mInstance.
  *
- * cFEMemCard_initFEMemCard installs it as the memory-card manager's callbackIsLoadPressed (+0x78).
+ * cFEMemCard::initFEMemCard installs it as the memory-card manager's callbackIsLoadPressed (+0x78).
  *
  * @return the load-pressed word
  */
@@ -2730,13 +2730,13 @@ int cFEMemCard::isLoadPressed() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEMemCard_isDeletePressed);
+INCLUDE_ASM("fe/all_in_one_festate", isDeletePressed__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports whether Delete was pressed on the current memory-card screen: returns the word at +0x1E0 of
  * cFEMemCard_mInstance.
  *
- * cFEMemCard_initFEMemCard installs it as the memory-card manager's callbackIsDeletePressed (+0x68).
+ * cFEMemCard::initFEMemCard installs it as the memory-card manager's callbackIsDeletePressed (+0x68).
  *
  * @return the delete-pressed word
  */
@@ -2746,12 +2746,12 @@ int cFEMemCard::isDeletePressed() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEMemCard_isCancelPressed);
+INCLUDE_ASM("fe/all_in_one_festate", isCancelPressed__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports whether Cancel was pressed on the current memory-card screen, and consumes it.
  *
- * Returns the word at +0x1E4 of cFEMemCard_mInstance and clears it. cFEMemCard_initFEMemCard installs it as the memory-card
+ * Returns the word at +0x1E4 of cFEMemCard_mInstance and clears it. cFEMemCard::initFEMemCard installs it as the memory-card
  * manager's callbackIsCancelPressed (+0x6C).
  *
  * @return the cancel-pressed word before it was cleared
@@ -2766,13 +2766,13 @@ int cFEMemCard::isCancelPressed() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEMemCard_isOWPressed);
+INCLUDE_ASM("fe/all_in_one_festate", isOWPressed__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports whether Overwrite was confirmed on the current memory-card screen: returns the word at +0x1F0 of
  * cFEMemCard_mInstance.
  *
- * cFEMemCard_initFEMemCard installs it as the memory-card manager's callbackIsOverwritePressed (+0x70).
+ * cFEMemCard::initFEMemCard installs it as the memory-card manager's callbackIsOverwritePressed (+0x70).
  *
  * @return the overwrite-pressed word
  */
@@ -2782,13 +2782,13 @@ int cFEMemCard::isOWPressed() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEMemCard_isDeviceSelected);
+INCLUDE_ASM("fe/all_in_one_festate", isDeviceSelected__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports whether a memory-card device is selected: returns the word at +0x1A8 of cFEMemCard_mInstance.
  *
- * cFEMemCard_initFEMemCard installs it as the memory-card manager's callbackIsDeviceSelected (+0x74). The same word is the "busy"
- * flag that makes cFEMemCard_onInputBegin ignore input.
+ * cFEMemCard::initFEMemCard installs it as the memory-card manager's callbackIsDeviceSelected (+0x74). The same word is the "busy"
+ * flag that makes cFEMemCard::onInputBegin ignore input.
  *
  * @return the device-selected word
  */
@@ -2798,13 +2798,13 @@ int cFEMemCard::isDeviceSelected() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEMemCard_isNextMCPressed);
+INCLUDE_ASM("fe/all_in_one_festate", isNextMCPressed__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports whether the next memory card was requested, and consumes it.
  *
- * Returns the word at +0x1F8 of cFEMemCard_mInstance and clears it; cFEMemCard_onInputBegin sets the word when right is
- * pressed. cFEMemCard_initFEMemCard installs it as the memory-card manager's callbackIsNextDevicePressed (+0x7C).
+ * Returns the word at +0x1F8 of cFEMemCard_mInstance and clears it; cFEMemCard::onInputBegin sets the word when right
+ * is pressed. cFEMemCard::initFEMemCard installs it as the memory-card manager's callbackIsNextDevicePressed (+0x7C).
  *
  * @return the next-device word before it was cleared
  */
@@ -2818,13 +2818,13 @@ int cFEMemCard::isNextMCPressed() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEMemCard_isPrevMCPressed);
+INCLUDE_ASM("fe/all_in_one_festate", isPrevMCPressed__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports whether the previous memory card was requested, and consumes it.
  *
- * Returns the word at +0x1FC of cFEMemCard_mInstance and clears it; cFEMemCard_onInputBegin sets the word when left is
- * pressed. cFEMemCard_initFEMemCard installs it as the memory-card manager's callbackIsPrevDevicePressed (+0x80).
+ * Returns the word at +0x1FC of cFEMemCard_mInstance and clears it; cFEMemCard::onInputBegin sets the word when left is
+ * pressed. cFEMemCard::initFEMemCard installs it as the memory-card manager's callbackIsPrevDevicePressed (+0x80).
  *
  * @return the previous-device word before it was cleared
  */
@@ -2838,13 +2838,13 @@ int cFEMemCard::isPrevMCPressed() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEMemCard_isFormatPressed);
+INCLUDE_ASM("fe/all_in_one_festate", isFormatPressed__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports whether Format was confirmed on the current memory-card screen: returns the word at +0x1E8 of
  * cFEMemCard_mInstance.
  *
- * cFEMemCard_initFEMemCard installs it as the memory-card manager's callbackIsFormatPressed (+0x88).
+ * cFEMemCard::initFEMemCard installs it as the memory-card manager's callbackIsFormatPressed (+0x88).
  *
  * @return the format-pressed word
  */
@@ -2854,12 +2854,12 @@ int cFEMemCard::isFormatPressed() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEMemCard_callbackIsRetryPressed);
+INCLUDE_ASM("fe/all_in_one_festate", callbackIsRetryPressed__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports whether Retry was pressed on the current memory-card screen, and consumes it.
  *
- * Returns the word at +0x1EC of cFEMemCard_mInstance and clears it. cFEMemCard_initFEMemCard installs it as the memory-card
+ * Returns the word at +0x1EC of cFEMemCard_mInstance and clears it. cFEMemCard::initFEMemCard installs it as the memory-card
  * manager's callbackIsRetryPressed (+0x84).
  *
  * @return the retry-pressed word before it was cleared
@@ -2874,7 +2874,7 @@ int cFEMemCard::callbackIsRetryPressed() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEMemCard_isInstance);
+INCLUDE_ASM("fe/all_in_one_festate", isInstance__10cFEMemCard);
 #ifdef SKIP_ASM
 extern int cFEMemCard_mInstance_DDC8 __asm__("cFEMemCard_mInstance");
 
@@ -2897,7 +2897,7 @@ void cFEMemCard::onCreateScreen() {
 /**
  * Does nothing: the memory-card screens' onMenuGainFocus (slot +0x6C).
  *
- * It sits in cFEMemCard_vtbl (the cFEMemCard_cFEMemCard2 vtable) and is inherited unchanged by cFEStateMemCard,
+ * It sits in cFEMemCard_vtbl (the cFEMemCard::cFEMemCard vtable) and is inherited unchanged by cFEStateMemCard,
  * cFEStateProfileLoad, cFEStateOptionsDeviceSelect, cOVState_AUTOSAVE, cOVState_PROFILE and two more vtables
  * (cOVState_SAVEOPTIONS_vtbl, cOVState_SAVEREPLAY_vtbl).
  */
@@ -2912,7 +2912,7 @@ void cFEMemCard::onWidgetEvent(cUIThing*, unsigned int) {
 
 /**
  * Does nothing: the memory-card screen base's slot +0xD4 of cFEMemCard_vtbl, which cOVState_AUTOSAVE fills with
- * cOVState_AUTOSAVE_displayStatus.
+ * cOVState_AUTOSAVE::displayStatus.
  */
 void cFEMemCard::displayStatus()
 {
@@ -2920,7 +2920,7 @@ void cFEMemCard::displayStatus()
 
 /**
  * Does nothing: the memory-card screen base's slot +0x10C of cFEMemCard_vtbl, which cFEStateProfileLoad overrides with
- * cFEStateProfileLoad_updateDone and cFEStateOptionsDeviceSelect with cFEStateOptionsDeviceSelect_updateDone.
+ * cFEStateProfileLoad::updateDone and cFEStateOptionsDeviceSelect with cFEStateOptionsDeviceSelect::updateDone.
  */
 void cFEMemCard::updateDone()
 {
@@ -2929,7 +2929,7 @@ void cFEMemCard::updateDone()
 /**
  * Does nothing: the memory-card screen base's slot +0x12C of cFEMemCard_vtbl.
  *
- * cFEStateProfileLoad (cFEStateProfileLoad_hideActionButtons), cFEStateOptionsDeviceSelect (cFEStateOptionsDeviceSelect_hideActionButtons), cOVState_PROFILE and
+ * cFEStateProfileLoad (cFEStateProfileLoad::hideActionButtons), cFEStateOptionsDeviceSelect (cFEStateOptionsDeviceSelect::hideActionButtons), cOVState_PROFILE and
  * cFEStateMemCard override it with functions taking one flag.
  */
 void cFEMemCard::hideActionButtons(bool)
@@ -2940,7 +2940,7 @@ void cFEMemCard::hideActionButtons(bool)
  * Does nothing: the memory-card screen base's slot +0x134 of cFEMemCard_vtbl (kept by cFEStateMemCard and
  * cOVState_AUTOSAVE).
  *
- * cFEStateProfileLoad (cFEStateProfileLoad_hideDeleteButton) and cFEStateOptionsDeviceSelect (cFEStateOptionsDeviceSelect_hideDeleteButton) override it with functions taking
+ * cFEStateProfileLoad (cFEStateProfileLoad::hideDeleteButton) and cFEStateOptionsDeviceSelect (cFEStateOptionsDeviceSelect::hideDeleteButton) override it with functions taking
  * one flag.
  */
 void cFEMemCard::hideDeleteButton(bool)
@@ -2951,7 +2951,7 @@ void cFEMemCard::hideDeleteButton(bool)
  * Does nothing: the memory-card screen base's slot +0x13C of cFEMemCard_vtbl (kept by cFEStateMemCard and
  * cOVState_AUTOSAVE).
  *
- * cFEStateProfileLoad (cFEStateProfileLoad_hideMainButton) and cFEStateOptionsDeviceSelect (cFEStateOptionsDeviceSelect_hideMainButton) override it with functions taking
+ * cFEStateProfileLoad (cFEStateProfileLoad::hideMainButton) and cFEStateOptionsDeviceSelect (cFEStateOptionsDeviceSelect::hideMainButton) override it with functions taking
  * a load flag and a save flag.
  */
 void cFEMemCard::hideMainButton(bool, bool)
@@ -2959,7 +2959,7 @@ void cFEMemCard::hideMainButton(bool, bool)
 }
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEMemCard_cFEMemCard1);
+INCLUDE_ASM("fe/all_in_one_festate", __10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Constructs a memory-card screen base with no engine (the default constructor).
@@ -2974,12 +2974,12 @@ cFEMemCard::cFEMemCard() : cOVState(0, kOVSTATE_NULL)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupConfirm_cFEPopupConfirm1);
+INCLUDE_ASM("fe/all_in_one_festate", __15cFEPopupConfirm);
 #ifdef SKIP_ASM
 /**
  * Constructs a confirmation popup with no engine and no parent (the default constructor).
  *
- * Runs cScreenPopup_cScreenPopup with null engine and parent, then stores cFEPopupConfirm_vtbl at +0x8.
+ * Runs cScreenPopup::cScreenPopup with null engine and parent, then stores cFEPopupConfirm_vtbl at +0x8.
  */
 cFEPopupConfirm::cFEPopupConfirm() : cScreenPopup(0, 0)
 {
@@ -2998,7 +2998,7 @@ cFEPopupConfirm::~cFEPopupConfirm()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupConfirm_setUsePreFE);
+INCLUDE_ASM("fe/all_in_one_festate", setUsePreFE__15cFEPopupConfirmb);
 #ifdef SKIP_ASM
 /**
  * Sets the static cFEPopupConfirm::mUsePreFE flag.
@@ -3011,7 +3011,7 @@ void cFEPopupConfirm::setUsePreFE(bool usePreFe) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateOptions_cFEStateOptions);
+INCLUDE_ASM("fe/all_in_one_festate", __15cFEStateOptions);
 #ifdef SKIP_ASM
 /**
  * Constructs the options menu state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
@@ -3035,7 +3035,7 @@ cFEStateOptions::~cFEStateOptions()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateOptionsGame_cFEStateOptionsGame);
+INCLUDE_ASM("fe/all_in_one_festate", __19cFEStateOptionsGame);
 #ifdef SKIP_ASM
 /**
  * Constructs the game options state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
@@ -3065,7 +3065,7 @@ void cFEStateOptionsGame::onLoseFocus(cUIState*) {
 }
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateOptionsSound_cFEStateOptionsSound);
+INCLUDE_ASM("fe/all_in_one_festate", __20cFEStateOptionsSound);
 #ifdef SKIP_ASM
 /**
  * Constructs the sound options state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
@@ -3095,13 +3095,13 @@ void cFEStateOptionsSound::onLoseFocus(cUIState*) {
 }
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateOptionsHUD_cFEStateOptionsHUD);
+INCLUDE_ASM("fe/all_in_one_festate", __18cFEStateOptionsHUD);
 #ifdef SKIP_ASM
 /**
  * Constructs the HUD options state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine, then
  * stores its vtable cFEStateOptionsHUD_vtbl at +0x8.
  *
- * cFEStateOptionsHUD_vtbl is the vtable cFEStateOptionsHUD_cFEStateOptionsHUD1 stores in the state fereal.cpp allocates as "cFEStateOptionsHUD".
+ * cFEStateOptionsHUD_vtbl is the vtable cFEStateOptionsHUD::cFEStateOptionsHUD stores in the state fereal.cpp allocates as "cFEStateOptionsHUD".
  */
 cFEStateOptionsHUD::cFEStateOptionsHUD() : cFEState(0)
 {
@@ -3127,7 +3127,7 @@ void cFEStateOptionsHUD::onLoseFocus(cUIState*) {
 }
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateOptionsController_cFEStateOptionsController);
+INCLUDE_ASM("fe/all_in_one_festate", __25cFEStateOptionsController);
 #ifdef SKIP_ASM
 /**
  * Constructs the controller options state with no engine.
@@ -3160,7 +3160,7 @@ void cFEStateOptionsController::onLoseFocus(cUIState*) {
 }
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad);
+INCLUDE_ASM("fe/all_in_one_festate", __23cFEStateOptionsSaveLoad);
 #ifdef SKIP_ASM
 /**
  * Constructs the save/load options state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null
@@ -3196,10 +3196,10 @@ cFEStateOptionsDeviceSelect::~cFEStateOptionsDeviceSelect()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect);
+INCLUDE_ASM("fe/all_in_one_festate", __27cFEStateOptionsDeviceSelect);
 #ifdef SKIP_ASM
 /**
- * Constructs the memory-card device select state with no engine: runs cFEMemCard_cFEMemCard2 with null engine and type
+ * Constructs the memory-card device select state with no engine: runs cFEMemCard::cFEMemCard with null engine and type
  * 0, then stores cFEStateOptionsDeviceSelect_vtbl at +0x8.
  */
 cFEStateOptionsDeviceSelect::cFEStateOptionsDeviceSelect() : cFEMemCard(0, 0)
@@ -3208,7 +3208,7 @@ cFEStateOptionsDeviceSelect::cFEStateOptionsDeviceSelect() : cFEMemCard(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateProfileSelect_cFEStateProfileSelect);
+INCLUDE_ASM("fe/all_in_one_festate", __21cFEStateProfileSelect);
 #ifdef SKIP_ASM
 /**
  * Constructs the profile select state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
@@ -3244,13 +3244,13 @@ cFEStateProfileLoad::~cFEStateProfileLoad()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateProfileLoad_cFEStateProfileLoad1);
+INCLUDE_ASM("fe/all_in_one_festate", __19cFEStateProfileLoad);
 #ifdef SKIP_ASM
 /**
- * Constructs the profile load/save state with no engine: runs cFEMemCard_cFEMemCard2 with null engine and type 0, then
+ * Constructs the profile load/save state with no engine: runs cFEMemCard::cFEMemCard with null engine and type 0, then
  * stores cFEStateProfileLoad_vtbl at +0x8.
  *
- * Unlike cFEStateProfileLoad_cFEStateProfileLoad it sets none of the state's own fields.
+ * Unlike cFEStateProfileLoad::cFEStateProfileLoad it sets none of the state's own fields.
  */
 cFEStateProfileLoad::cFEStateProfileLoad() : cFEMemCard(0, 0)
 {
@@ -3258,12 +3258,12 @@ cFEStateProfileLoad::cFEStateProfileLoad() : cFEMemCard(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateProfileLoad_setQuitPath);
+INCLUDE_ASM("fe/all_in_one_festate", setQuitPath__19cFEStateProfileLoadi);
 #ifdef SKIP_ASM
 /**
  * Sets what a profile load/save state does when it finishes, the last word of the object (+0x27C).
  *
- * cFEStateProfileLoad_updateDone (the state's slot +0x10C) reads it: 0 pushes the state the parent's factory returns, 1 starts a
+ * cFEStateProfileLoad::updateDone (the state's slot +0x10C) reads it: 0 pushes the state the parent's factory returns, 1 starts a
  * pre-game load (cPreGameLoadScreen), 2 returns to the title screen. The constructor clears it; cFEStateLodge's callers
  * set 1 or 2 directly.
  *
@@ -3276,7 +3276,7 @@ void cFEStateProfileLoad::setQuitPath(int action)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_cKeyboardPopup1);
+INCLUDE_ASM("fe/all_in_one_festate", __14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Constructs an on-screen keyboard popup with no engine and no parent (the default constructor).
@@ -3290,7 +3290,7 @@ cKeyboardPopup::cKeyboardPopup() : cUIState(0, 0), miMaxCharacters(0x3F)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_onLoseTransition);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Handles the keyboard popup's lose transition by reporting it finished immediately.
@@ -3333,7 +3333,7 @@ extern "C" void cKeyboardPopup_getInputTextLength(int keyboard) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_getCurrentKey);
+INCLUDE_ASM("fe/all_in_one_festate", getCurrentKey__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Returns the keyboard popup's selected key, miCurrentKey (+0x140; 0..83).
@@ -3347,7 +3347,7 @@ int cKeyboardPopup::getCurrentKey()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setCurrentKey);
+INCLUDE_ASM("fe/all_in_one_festate", setCurrentKey__14cKeyboardPopup19eScreenFullKeyboard);
 #ifdef SKIP_ASM
 /**
  * Sets the keyboard popup's selected key, miCurrentKey (+0x140).
@@ -3361,7 +3361,7 @@ void cKeyboardPopup::setCurrentKey(eScreenFullKeyboard currentKey)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setKeyboardType);
+INCLUDE_ASM("fe/all_in_one_festate", setKeyboardType__14cKeyboardPopupi);
 #ifdef SKIP_ASM
 /**
  * Sets the keyboard popup's layout, meType (+0x43C): 0 regular, 1 compact, 2 expanded.
@@ -3375,7 +3375,7 @@ void cKeyboardPopup::setKeyboardType(int keyboardType)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_getKeyboardType);
+INCLUDE_ASM("fe/all_in_one_festate", getKeyboardType__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Returns the keyboard popup's layout, meType (+0x43C).
@@ -3389,7 +3389,7 @@ int cKeyboardPopup::getKeyboardType()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_getPopOnEnd);
+INCLUDE_ASM("fe/all_in_one_festate", getPopOnEnd__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Returns whether accepting the text pops the keyboard popup, mbPopOnEnd (+0x420).
@@ -3403,7 +3403,7 @@ int cKeyboardPopup::getPopOnEnd()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setPopOnEnd);
+INCLUDE_ASM("fe/all_in_one_festate", setPopOnEnd__14cKeyboardPopupb);
 #ifdef SKIP_ASM
 /**
  * Sets whether accepting the text pops the keyboard popup, mbPopOnEnd (+0x420).
@@ -3417,7 +3417,7 @@ void cKeyboardPopup::setPopOnEnd(bool popOnEnd)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setPassword);
+INCLUDE_ASM("fe/all_in_one_festate", setPassword__14cKeyboardPopupb);
 #ifdef SKIP_ASM
 /**
  * Sets whether the keyboard popup masks its text, mbPassword (+0x70).
@@ -3431,7 +3431,7 @@ void cKeyboardPopup::setPassword(bool password)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setClearOnFirstCharacter);
+INCLUDE_ASM("fe/all_in_one_festate", setClearOnFirstCharacter__14cKeyboardPopupb);
 #ifdef SKIP_ASM
 /**
  * Sets whether the first key press clears the text, mbClearOnFirst (+0x54).
@@ -3445,7 +3445,7 @@ void cKeyboardPopup::setClearOnFirstCharacter(bool clearOnFirst)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setDisableSpaceForFirst);
+INCLUDE_ASM("fe/all_in_one_festate", setDisableSpaceForFirst__14cKeyboardPopupb);
 #ifdef SKIP_ASM
 /**
  * Sets whether the space key stays disabled while the text is empty, mbDisableForFirst (+0x58).
@@ -3558,7 +3558,7 @@ extern "C" void cKeyboardPopup_setIncludeQuestionMark(int keyboard, int includeK
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_getMinCharacters);
+INCLUDE_ASM("fe/all_in_one_festate", getMinCharacters__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Returns the keyboard popup's minimum text length, miMinCharacters (+0x64).
@@ -3572,7 +3572,7 @@ int cKeyboardPopup::getMinCharacters()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_getMaxCharacters);
+INCLUDE_ASM("fe/all_in_one_festate", getMaxCharacters__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Returns the keyboard popup's maximum text length, miMaxCharacters (+0x60).
@@ -3586,12 +3586,12 @@ int cKeyboardPopup::getMaxCharacters()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setReferEventsToParent);
+INCLUDE_ASM("fe/all_in_one_festate", setReferEventsToParent__14cKeyboardPopupi);
 #ifdef SKIP_ASM
 /**
  * Sets whether the keyboard popup forwards its events to the parent state, mbReferEventsToParent (+0x438).
  *
- * @param referEvents  non-zero to forward events (cKeyboardPopup_handleEvent)
+ * @param referEvents  non-zero to forward events (cKeyboardPopup::handleEvent)
  */
 void cKeyboardPopup::setReferEventsToParent(int referEvents)
 {
@@ -3600,7 +3600,7 @@ void cKeyboardPopup::setReferEventsToParent(int referEvents)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_getReferEventsToParent);
+INCLUDE_ASM("fe/all_in_one_festate", getReferEventsToParent__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Returns whether the keyboard popup forwards its events to the parent state, mbReferEventsToParent (+0x438).
@@ -3614,12 +3614,12 @@ int cKeyboardPopup::getReferEventsToParent()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_setCallParentsUpdate);
+INCLUDE_ASM("fe/all_in_one_festate", setCallParentsUpdate__14cKeyboardPopupi);
 #ifdef SKIP_ASM
 /**
  * Sets whether the keyboard popup runs its parent's onUpdate each frame, mbCallParentsUpdate (+0x440).
  *
- * @param callParentUpdate  non-zero to update the parent too (cKeyboardPopup_onUpdate)
+ * @param callParentUpdate  non-zero to update the parent too (cKeyboardPopup::onUpdate)
  */
 void cKeyboardPopup::setCallParentsUpdate(int callParentUpdate)
 {
@@ -3628,7 +3628,7 @@ void cKeyboardPopup::setCallParentsUpdate(int callParentUpdate)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_isAcceptText);
+INCLUDE_ASM("fe/all_in_one_festate", isAcceptText__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Tells whether the player accepted the keyboard popup's text: returns mbAcceptText (+0x5C), which the accept key sets.
@@ -3642,7 +3642,7 @@ int cKeyboardPopup::isAcceptText()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_cursorRight);
+INCLUDE_ASM("fe/all_in_one_festate", cursorRight__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Moves the keyboard popup's text cursor one place right, while it stays below miMaxCharacters - 1.
@@ -3662,7 +3662,7 @@ void cKeyboardPopup::cursorRight()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cKeyboardPopup_cursorLeft);
+INCLUDE_ASM("fe/all_in_one_festate", cursorLeft__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Moves the keyboard popup's text cursor one place left, unless it is already at 0.
@@ -3682,7 +3682,7 @@ void cKeyboardPopup::cursorLeft()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCredits_cFEStateCredits);
+INCLUDE_ASM("fe/all_in_one_festate", __15cFEStateCredits);
 #ifdef SKIP_ASM
 /**
  * Constructs the credits state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine, then
@@ -3694,13 +3694,13 @@ cFEStateCredits::cFEStateCredits() : cFEState(0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateEventSelect_cFEStateEventSelect);
+INCLUDE_ASM("fe/all_in_one_festate", __19cFEStateEventSelect);
 #ifdef SKIP_ASM
 /**
  * Constructs the event select state with no engine.
  *
  * Runs cUIState's constructor (cUIState_cUIState) with a null engine, stores cFEStateEventSelect_vtbl at +0x8 and
- * constructs the member at +0x48 with cUITemplate_MAP_init (On Tour keeps its cUITemplate_MAP mMap there).
+ * constructs the member at +0x48 with cUITemplate_MAP::init (On Tour keeps its cUITemplate_MAP mMap there).
  */
 cFEStateEventSelect::cFEStateEventSelect() : cFEState(0)
 {
@@ -3727,7 +3727,7 @@ void cFEStateEventSelect::onMenuGainFocus(cUIGroup*) {
 }
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateBackground_cFEStateBackground1);
+INCLUDE_ASM("fe/all_in_one_festate", __18cFEStateBackground);
 #ifdef SKIP_ASM
 /**
  * Constructs the front-end background state with no engine (the default constructor): runs cUIState's constructor
@@ -3739,7 +3739,7 @@ cFEStateBackground::cFEStateBackground() : cUIState(0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateBackground_cFEStateBackground);
+INCLUDE_ASM("fe/all_in_one_festate", __18cFEStateBackgroundP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the front-end background state for a UI engine: runs cUIState's constructor (cUIState_cUIState) with the
@@ -3765,13 +3765,13 @@ cFEStateBackground::~cFEStateBackground()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateTransition_cFEStateTransition1);
+INCLUDE_ASM("fe/all_in_one_festate", __18cFEStateTransition);
 #ifdef SKIP_ASM
 /**
  * Constructs the screen transition state with no engine (the default constructor): runs cUIState's constructor
  * (cUIState_cUIState) with a null engine, then stores cFEStateTransition_vtbl at +0x8.
  *
- * Unlike cFEStateTransition_cFEStateTransition it leaves the two screen pointers (+0x48, +0x4C) unset.
+ * Unlike cFEStateTransition::cFEStateTransition it leaves the two screen pointers (+0x48, +0x4C) unset.
  */
 cFEStateTransition::cFEStateTransition() : cUIState(0)
 {
@@ -3779,7 +3779,7 @@ cFEStateTransition::cFEStateTransition() : cUIState(0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateTransition_cFEStateTransition);
+INCLUDE_ASM("fe/all_in_one_festate", __18cFEStateTransitionP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the screen transition state for a UI engine.
@@ -3809,7 +3809,7 @@ cFEStateTransition::~cFEStateTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateTitle_cFEStateTitle);
+INCLUDE_ASM("fe/all_in_one_festate", __13cFEStateTitle);
 #ifdef SKIP_ASM
 /**
  * Constructs the title screen state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
@@ -3833,7 +3833,7 @@ cFEStateTitle::~cFEStateTitle()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateMainMenu_cFEStateMainMenu);
+INCLUDE_ASM("fe/all_in_one_festate", __16cFEStateMainMenu);
 #ifdef SKIP_ASM
 /**
  * Constructs the main menu state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine, then
@@ -3857,7 +3857,7 @@ cFEStateMainMenu::~cFEStateMainMenu()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateBonusMaterial_cFEStateBonusMaterial);
+INCLUDE_ASM("fe/all_in_one_festate", __21cFEStateBonusMaterial);
 #ifdef SKIP_ASM
 /**
  * Constructs the bonus material state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
@@ -3881,7 +3881,7 @@ cFEStateBonusMaterial::~cFEStateBonusMaterial()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNet_cFEStateNet1);
+INCLUDE_ASM("fe/all_in_one_festate", __11cFEStateNet);
 #ifdef SKIP_ASM
 extern char str_sp_E7B0[] __asm__("str_sp");
 
@@ -3913,7 +3913,7 @@ INCLUDE_ASM("fe/all_in_one_festate", cFEStateNet_onInputBegin);
 /**
  * Returns an online state's mBlockInput as its onInputBegin result (slot +0x44 of the online states' vtables).
  *
- * cFEStateNet_onDisconnectedPopupEvent and cFEStateNet_onNetInterruptedPopupEvent set the word to 1 before pushing the login state.
+ * cFEStateNet::onDisconnectedPopupEvent and cFEStateNet::onNetInterruptedPopupEvent set the word to 1 before pushing the login state.
  *
  * @param feStateNet  the online state (cFEStateNet)
  * @return mBlockInput
@@ -3946,7 +3946,7 @@ extern "C" int func_001DE870(void) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNet_getFEPath);
+INCLUDE_ASM("fe/all_in_one_festate", getFEPath__11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Returns the front end's path, the global cFEStateNet::fePath.
@@ -3959,7 +3959,7 @@ int cFEStateNet::getFEPath() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNet_fePathIsOnline);
+INCLUDE_ASM("fe/all_in_one_festate", fePathIsOnline__11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Tells whether the front end is on the online path: returns cFEStateNet::fePath == cFEStateNet::kFEPathOnline.
@@ -3972,12 +3972,12 @@ bool cFEStateNet::fePathIsOnline() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNet_setLeavingOnline);
+INCLUDE_ASM("fe/all_in_one_festate", setLeavingOnline__11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Sets an online state's mLeavingOnline to 1.
  *
- * cFEStateLogin_onNetConfigPopupEvent and cFEStateOnlineMainMenu_onLogOffPopupEvent set the same word; no read of it is known.
+ * cFEStateLogin::onNetConfigPopupEvent and cFEStateOnlineMainMenu::onLogOffPopupEvent set the same word; no read of it is known.
  *
  */
 void cFEStateNet::setLeavingOnline()
@@ -3987,10 +3987,10 @@ void cFEStateNet::setLeavingOnline()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNet_setUserPopupOpen);
+INCLUDE_ASM("fe/all_in_one_festate", setUserPopupOpen__11cFEStateNeti);
 #ifdef SKIP_ASM
 /**
- * Sets an online state's mUserPopupOpen; cFEStateNet_openPlayerMessages opens the status popup only when it and mpPopup are set.
+ * Sets an online state's mUserPopupOpen; cFEStateNet::openPlayerMessages opens the status popup only when it and mpPopup are set.
  *
  * @param value  the new value
  */
@@ -4001,12 +4001,12 @@ void cFEStateNet::setUserPopupOpen(int value)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNet_isProcessingEvents);
+INCLUDE_ASM("fe/all_in_one_festate", isProcessingEvents__C11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Tells whether an online state handles net events: its screen (+0x40) exists and mHasFocus (+0x48) is set.
  *
- * Slot +0xF4 of the cFEStateNet vtable cFEStateNet_vtbl and of most online states' vtables; cFEStateNet_onGainFocus calls it,
+ * Slot +0xF4 of the cFEStateNet vtable cFEStateNet_vtbl and of most online states' vtables; cFEStateNet::onGainFocus calls it,
  * and sets mHasFocus to 1.
  *
  * @return 1 when both are set, otherwise 0
@@ -4024,7 +4024,7 @@ int cFEStateNet::isProcessingEvents() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEBlankPopup_cFEBlankPopup1);
+INCLUDE_ASM("fe/all_in_one_festate", __13cFEBlankPopup);
 #ifdef SKIP_ASM
 /**
  * Constructs a blank online popup with no engine and no parent (the default constructor): the cFEStateNet
@@ -4051,7 +4051,7 @@ extern "C" int func_001DE908(void) {
 
 /**
  * Does nothing: slot +0x104 of cFEBlankPopup_vtbl and cFEStateNetAccountMem_vtbl, where the cFEStateNet vtable has
- * cFEStateNet_publishPresence.
+ * cFEStateNet::publishPresence.
  */
 extern "C" void func_001DE910(void) {
 }
@@ -4074,17 +4074,17 @@ void cFEStateMemCard::onWidgetEvent(cUIThing*, unsigned int) {
 }
 
 /**
- * Does nothing: slot +0x12C of cFEStateMemCard_vtbl, the slot cFEMemCard_hideActionButtons fills in the memory-card base vtable
+ * Does nothing: slot +0x12C of cFEStateMemCard_vtbl, the slot cFEMemCard::hideActionButtons fills in the memory-card base vtable
  * cFEMemCard_vtbl.
  */
 void cFEStateMemCard::hideActionButtons(bool) {
 }
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateMemCard_cFEStateMemCard);
+INCLUDE_ASM("fe/all_in_one_festate", __15cFEStateMemCard);
 #ifdef SKIP_ASM
 /**
- * Constructs the memory-card state with no engine: runs cFEMemCard_cFEMemCard2 with null engine and type 0, then stores
+ * Constructs the memory-card state with no engine: runs cFEMemCard::cFEMemCard with null engine and type 0, then stores
  * cFEStateMemCard_vtbl at +0x8.
  */
 cFEStateMemCard::cFEStateMemCard() : cFEMemCard(0, 0)
@@ -4093,7 +4093,7 @@ cFEStateMemCard::cFEStateMemCard() : cFEMemCard(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateLegal_cFEStateLegal);
+INCLUDE_ASM("fe/all_in_one_festate", __13cFEStateLegal);
 #ifdef SKIP_ASM
 /**
  * Constructs the legal screen state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
@@ -4117,7 +4117,7 @@ cFEStateLegal::~cFEStateLegal()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateLegal_onGainTransition);
+INCLUDE_ASM("fe/all_in_one_festate", onGainTransition__13cFEStateLegalb);
 #ifdef SKIP_ASM
 /**
  * Ends the legal screen's gain transition at once.
@@ -4145,7 +4145,7 @@ cFEPopupOptionReset::~cFEPopupOptionReset()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupOptionReset_onCreateScreen);
+INCLUDE_ASM("fe/all_in_one_festate", onCreateScreen__19cFEPopupOptionReset);
 #ifdef SKIP_ASM
 /**
  * Opens the options-reset popup's screen: looks up the screen "111resetopts" and starts it from frame 0.
@@ -4166,7 +4166,7 @@ void cFEPopupOptionReset::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupOptionReset_onWidgetMenu);
+INCLUDE_ASM("fe/all_in_one_festate", onWidgetMenu__19cFEPopupOptionResetP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Filters the options-reset popup's menu: returns 0x100 for @p key 7, 8 or 9 and 0x101 for any other value.
@@ -4192,7 +4192,7 @@ int cFEPopupOptionReset::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned 
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupOptionReset_onWidgetEvent);
+INCLUDE_ASM("fe/all_in_one_festate", onWidgetEvent__19cFEPopupOptionResetP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Handles a button press on the options-reset popup: "yes" accepts, "no" declines, and either closes the popup.
@@ -4251,7 +4251,7 @@ cFEPopupVideoCalibration::~cFEPopupVideoCalibration()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupVideoCalibration_onGainTransition);
+INCLUDE_ASM("fe/all_in_one_festate", onGainTransition__24cFEPopupVideoCalibrationb);
 #ifdef SKIP_ASM
 /**
  * Ends the video-calibration popup's gain transition at once.
@@ -4267,7 +4267,7 @@ bool cFEPopupVideoCalibration::onGainTransition(bool) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupVideoCalibration_onLoseTransition);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__24cFEPopupVideoCalibration);
 #ifdef SKIP_ASM
 /**
  * Ends the video-calibration popup's lose transition at once.
@@ -4283,7 +4283,7 @@ bool cFEPopupVideoCalibration::onLoseTransition() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupVideoCalibration_onCreateScreen);
+INCLUDE_ASM("fe/all_in_one_festate", onCreateScreen__24cFEPopupVideoCalibration);
 #ifdef SKIP_ASM
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -4314,7 +4314,7 @@ void cFEPopupVideoCalibration::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupVideoCalibration_onInputBegin);
+INCLUDE_ASM("fe/all_in_one_festate", onInputBegin__24cFEPopupVideoCalibrationP8cUIInput);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // cFEPopupVideoCalibration::widgetNames is an 8-byte string table; this reads its second entry.
@@ -4379,7 +4379,7 @@ cFEPopupScreenPos::~cFEPopupScreenPos()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupScreenPos_onCreateScreen);
+INCLUDE_ASM("fe/all_in_one_festate", onCreateScreen__17cFEPopupScreenPos);
 #ifdef SKIP_ASM
 struct sOptions_EE10 {
     unsigned int flags;
@@ -4445,7 +4445,7 @@ extern "C" int cFEPopupScreenPos_getData(cFEPopupScreenPos* self, int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupScreenPos_onUpdate);
+INCLUDE_ASM("fe/all_in_one_festate", onUpdate__17cFEPopupScreenPos);
 #ifdef SKIP_ASM
 struct cUIScreen;
 // PORT: the unit declares cUIScreen_getFrameByLabel as returning int; the frame id is an unsigned short.
@@ -4536,7 +4536,7 @@ void cFEPopupScreenPos::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupScreenPos_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__17cFEPopupScreenPos);
 #ifdef SKIP_ASM
 /**
  * Ends the screen-position popup's lose transition at once.
@@ -4553,13 +4553,13 @@ bool cFEPopupScreenPos::onLoseTransition()
 
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRiderBio_cFEStateRiderBio1);
+INCLUDE_ASM("fe/all_in_one_festate", __16cFEStateRiderBio);
 #ifdef SKIP_ASM
 /**
  * Constructs a rider-bio state with no engine (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateRiderBio_vtbl; nothing else is set (the full
- * constructor cFEStateRiderBio_cFEStateRiderBio also stores the user number and controller bits).
+ * constructor cFEStateRiderBio::cFEStateRiderBio also stores the user number and controller bits).
  */
 cFEStateRiderBio::cFEStateRiderBio() : cFEState(0)
 {
@@ -4579,13 +4579,13 @@ cFEStateRiderBio::~cFEStateRiderBio()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRuleSelect_cFEStateRuleSelect1);
+INCLUDE_ASM("fe/all_in_one_festate", __18cFEStateRuleSelect);
 #ifdef SKIP_ASM
 /**
  * Constructs a rule-select state with no engine (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateRuleSelect_vtbl; nothing else is set (the
- * full constructor is cFEStateRuleSelect_cFEStateRuleSelect).
+ * full constructor is cFEStateRuleSelect::cFEStateRuleSelect).
  */
 cFEStateRuleSelect::cFEStateRuleSelect() : cFEState(0)
 {
@@ -4617,7 +4617,7 @@ cBraggingRightsMenu::~cBraggingRightsMenu()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateBraggingRights_cFEStateBraggingRights1);
+INCLUDE_ASM("fe/all_in_one_festate", __22cFEStateBraggingRights);
 #ifdef SKIP_ASM
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -4625,7 +4625,7 @@ inline void* operator new[](unsigned int, void* p) { return p; }
  * Constructs a bragging-rights state with no engine (the default-constructor copy).
  *
  * The cFEStateNet part gets no engine and no owner; then the two rule-select columns mMenuCtrl are built. The full
- * constructor cFEStateBraggingRights_cFEStateBraggingRights also sets mHashName and clears mpGameEventMapping.
+ * constructor cFEStateBraggingRights::cFEStateBraggingRights also sets mHashName and clears mpGameEventMapping.
  */
 cFEStateBraggingRights::cFEStateBraggingRights() : cFEStateNet(0, 0)
 {
@@ -4645,7 +4645,7 @@ cFEStateBraggingRights::~cFEStateBraggingRights()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateBraggingRights_onMenuGainFocus__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onMenuGainFocus__22cFEStateBraggingRightsP8cUIGroup);
 #ifdef SKIP_ASM
 /**
  * Does nothing when a menu of this state gains the focus (an empty onMenuGainFocus override).
@@ -4658,12 +4658,12 @@ void cFEStateBraggingRights::onMenuGainFocus(cUIGroup*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateChatRoom_cFEStateChatRoom1);
+INCLUDE_ASM("fe/all_in_one_festate", __16cFEStateChatRoom);
 #ifdef SKIP_ASM
 /**
  * Constructs a chat-room state with no engine (the default-constructor copy).
  *
- * Runs cFEStateNet_cFEStateNet(0, 0), clears +0x6F8 and stores cFEStateChatRoom_vtbl.
+ * Runs cFEStateNet::cFEStateNet(0, 0), clears +0x6F8 and stores cFEStateChatRoom_vtbl.
  */
 cFEStateChatRoom::cFEStateChatRoom() : cFEStateNet(0, 0)
 {
@@ -4672,7 +4672,7 @@ cFEStateChatRoom::cFEStateChatRoom() : cFEStateNet(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateChatRoom_onMenuGainFocus__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onMenuGainFocus__16cFEStateChatRoomP8cUIGroup);
 #ifdef SKIP_ASM
 /**
  * Does nothing when a menu of this state gains the focus (an empty onMenuGainFocus override).
@@ -4685,7 +4685,7 @@ void cFEStateChatRoom::onMenuGainFocus(cUIGroup*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateOnlineMainMenu_cFEStateOnlineMainMenu1);
+INCLUDE_ASM("fe/all_in_one_festate", __22cFEStateOnlineMainMenu);
 #ifdef SKIP_ASM
 /**
  * Constructs a cFEStateOnlineMainMenu without an engine or owner: the cFEStateNet constructor with (0, 0), then its vtable.
@@ -4707,7 +4707,7 @@ cFEStateOnlineMainMenu::~cFEStateOnlineMainMenu()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateOnlineAgreement_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__23cFEStateOnlineAgreement);
 #ifdef SKIP_ASM
 /**
  * Leaving transition of the terms-of-service state: nothing to animate, so it reports the transition done at once.
@@ -4721,10 +4721,10 @@ bool cFEStateOnlineAgreement::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup1);
+INCLUDE_ASM("fe/all_in_one_festate", __25cFEStateNetQuickPlayPopup);
 #ifdef SKIP_ASM
 /**
- * Constructs the quick-play popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then clears
+ * Constructs the quick-play popup without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then clears
  * mbSearching and installs cFEStateNetQuickPlayPopup_vtbl.
  */
 cFEStateNetQuickPlayPopup::cFEStateNetQuickPlayPopup() : cFEStateNet(0, 0)
@@ -4746,7 +4746,7 @@ cFEStateNetQuickPlayPopup::~cFEStateNetQuickPlayPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetQuickPlayPopup_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__25cFEStateNetQuickPlayPopup);
 #ifdef SKIP_ASM
 /**
  * Leaving transition of the quick-match popup: nothing to animate, so it reports the transition done at once.
@@ -4760,7 +4760,7 @@ bool cFEStateNetQuickPlayPopup::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetSSXWorld_cFEStateNetSSXWorld1);
+INCLUDE_ASM("fe/all_in_one_festate", __19cFEStateNetSSXWorld);
 #ifdef SKIP_ASM
 /**
  * Constructs a cFEStateNetSSXWorld without an engine or owner: the cFEStateNet constructor with (0, 0), then its vtable.
@@ -4782,10 +4782,10 @@ cFEStateNetSSXWorld::~cFEStateNetSSXWorld()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetQuickMessages_cFEStateNetQuickMessages1);
+INCLUDE_ASM("fe/all_in_one_festate", __24cFEStateNetQuickMessages);
 #ifdef SKIP_ASM
 /**
- * Constructs the quick-messages state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
+ * Constructs the quick-messages state without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then installs
  * cFEStateNetQuickMessages_vtbl.
  */
 cFEStateNetQuickMessages::cFEStateNetQuickMessages() : cFEStateNet(0, 0)
@@ -4806,7 +4806,7 @@ cFEStateNetQuickMessages::~cFEStateNetQuickMessages()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetQuickMessages_isChanged);
+INCLUDE_ASM("fe/all_in_one_festate", isChanged__24cFEStateNetQuickMessages);
 #ifdef SKIP_ASM
 /**
  * Returns the int at +0x6D0 of an online state.
@@ -4822,10 +4822,10 @@ int cFEStateNetQuickMessages::isChanged()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateLobbyMenu_cFEStateLobbyMenu1);
+INCLUDE_ASM("fe/all_in_one_festate", __17cFEStateLobbyMenu);
 #ifdef SKIP_ASM
 /**
- * Constructs the lobby menu without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
+ * Constructs the lobby menu without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then installs
  * cFEStateLobbyMenu_vtbl and sets mszChannelName and mszRoomName to cBXString_EmptyString.
  */
 cFEStateLobbyMenu::cFEStateLobbyMenu() : cFEStateNet(0, 0)
@@ -4846,10 +4846,10 @@ cFEStateLobbyMenu::~cFEStateLobbyMenu()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup1);
+INCLUDE_ASM("fe/all_in_one_festate", __26cFEStateNetCreateRoomPopup);
 #ifdef SKIP_ASM
 /**
- * Constructs the create-room popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
+ * Constructs the create-room popup without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then installs
  * cFEStateNetCreateRoomPopup_vtbl and sets mszRoomName, mszChannelName and mszPassword to cBXString_EmptyString.
  */
 cFEStateNetCreateRoomPopup::cFEStateNetCreateRoomPopup() : cFEStateNet(0, 0)
@@ -4870,7 +4870,7 @@ cFEStateNetCreateRoomPopup::~cFEStateNetCreateRoomPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetCreateRoomPopup_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__26cFEStateNetCreateRoomPopup);
 #ifdef SKIP_ASM
 /**
  * Leaving transition of the create-room popup: nothing to animate, so it reports the transition done at once.
@@ -4884,7 +4884,7 @@ bool cFEStateNetCreateRoomPopup::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetCreateRoomPopup_getRoomName);
+INCLUDE_ASM("fe/all_in_one_festate", getRoomName__26cFEStateNetCreateRoomPopup);
 #ifdef SKIP_ASM
 /**
  * Returns the room name entered in the popup, mszRoomName (+0x6DC).
@@ -4897,7 +4897,7 @@ char* cFEStateNetCreateRoomPopup::getRoomName()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetCreateRoomPopup_getChannelName);
+INCLUDE_ASM("fe/all_in_one_festate", getChannelName__26cFEStateNetCreateRoomPopup);
 #ifdef SKIP_ASM
 /**
  * Returns the popup's channel name, mszChannelName (+0x6E0).
@@ -4910,7 +4910,7 @@ char* cFEStateNetCreateRoomPopup::getChannelName()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetCreateRoomPopup_getPassword);
+INCLUDE_ASM("fe/all_in_one_festate", getPassword__26cFEStateNetCreateRoomPopup);
 #ifdef SKIP_ASM
 /**
  * Returns the password entered in the popup, mszPassword (+0x6E4).
@@ -4923,7 +4923,7 @@ char* cFEStateNetCreateRoomPopup::getPassword()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetHelpPopup_cFEStateNetHelpPopup1);
+INCLUDE_ASM("fe/all_in_one_festate", __20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 // Element type of an inline-constructed array; its empty constructor leaves only the loop counters.
 struct sSlot_F900 {
@@ -4935,7 +4935,7 @@ struct sSlot_F900 {
  * Constructs a network help popup with no engine or parent (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(0), stores cFEStateNetHelpPopup_vtbl and runs the empty constructor
- * of a 7-element array at +0x20 (only the loop is left). The full constructor is cFEStateNetHelpPopup_cFEStateNetHelpPopup.
+ * of a 7-element array at +0x20 (only the loop is left). The full constructor is cFEStateNetHelpPopup::cFEStateNetHelpPopup.
  */
 cFEStateNetHelpPopup::cFEStateNetHelpPopup() : cUIState(0)
 {
@@ -4956,7 +4956,7 @@ cFEStateNetHelpPopup::~cFEStateNetHelpPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetHelpPopup_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Ends the network help popup's lose transition at once.
@@ -4972,12 +4972,12 @@ bool cFEStateNetHelpPopup::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetHelpPopup_setScreenName);
+INCLUDE_ASM("fe/all_in_one_festate", setScreenName__20cFEStateNetHelpPopupi);
 #ifdef SKIP_ASM
 /**
  * Stores @p value at +0x54 of a network help popup: its title text id.
  *
- * cFEStateNetHelpPopup_onGainTransition shows the title from this id (an empty title when 0). An out-of-line inline
+ * cFEStateNetHelpPopup::onGainTransition shows the title from this id (an empty title when 0). An out-of-line inline
  * setter with no caller.
  *
  * @param value  the title's text id
@@ -4988,13 +4988,13 @@ void cFEStateNetHelpPopup::setScreenName(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetHelpPopup_setBottomText);
+INCLUDE_ASM("fe/all_in_one_festate", setBottomText__20cFEStateNetHelpPopupi);
 #ifdef SKIP_ASM
 /**
  * Stores @p value at +0x64 of a network help popup: the text id of its bottom note.
  *
- * cFEStateNetHelpPopup_onGainTransition shows it in the third text widget (+0xB0). An out-of-line inline setter with no
- * caller.
+ * cFEStateNetHelpPopup::onGainTransition shows it in the third text widget (+0xB0). An out-of-line inline setter with
+ * no caller.
  *
  * @param value  the bottom note's text id
  */
@@ -5004,12 +5004,12 @@ void cFEStateNetHelpPopup::setBottomText(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetHelpPopup_setReferEventsToParent);
+INCLUDE_ASM("fe/all_in_one_festate", setReferEventsToParent__20cFEStateNetHelpPopupi);
 #ifdef SKIP_ASM
 /**
  * Stores @p value at +0x50 of a network help popup: whether it passes events to its parent state.
  *
- * When it is nonzero, cFEStateNetHelpPopup_handleEvent forwards events to mpParentState. An out-of-line inline setter
+ * When it is nonzero, cFEStateNetHelpPopup::handleEvent forwards events to mpParentState. An out-of-line inline setter
  * with no caller.
  *
  * @param value  nonzero to forward events to the parent
@@ -5020,12 +5020,12 @@ void cFEStateNetHelpPopup::setReferEventsToParent(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetHelpPopup_getReferEventsToParent);
+INCLUDE_ASM("fe/all_in_one_festate", getReferEventsToParent__20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Returns +0x50 of a network help popup: whether it passes events to its parent state.
  *
- * An out-of-line inline getter with no caller (see cFEStateNetHelpPopup_setReferEventsToParent).
+ * An out-of-line inline getter with no caller (see cFEStateNetHelpPopup::setReferEventsToParent).
  *
  * @return the forwarding flag
  */
@@ -5035,7 +5035,7 @@ int cFEStateNetHelpPopup::getReferEventsToParent()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCharEquip_isInStore);
+INCLUDE_ASM("fe/all_in_one_festate", isInStore__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Reports whether the equip-gear state is in store (buying) mode: its mode at +0xC8 is kEquipModeStore.
@@ -5051,12 +5051,12 @@ bool cFEStateCharEquip::isInStore()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCharEquip_isIconsLoaded);
+INCLUDE_ASM("fe/all_in_one_festate", isIconsLoaded__C17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Returns the equip-gear state's icons-loaded flag (+0xA60).
  *
- * cFEStateCharEquip_onUpdate sets it to 1 once the character's icon file has arrived in the FE file cache. An
+ * cFEStateCharEquip::onUpdate sets it to 1 once the character's icon file has arrived in the FE file cache. An
  * out-of-line inline getter with no caller.
  *
  * @return nonzero once the icons are loaded
@@ -5067,7 +5067,7 @@ int cFEStateCharEquip::isIconsLoaded() const
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCharEquip_setCanSwitchEquipMode);
+INCLUDE_ASM("fe/all_in_one_festate", setCanSwitchEquipMode__17cFEStateCharEquipi);
 #ifdef SKIP_ASM
 /**
  * Stores whether the equip-gear state may switch between store and inventory mode (+0xAE4).
@@ -5083,7 +5083,7 @@ void cFEStateCharEquip::setCanSwitchEquipMode(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCharEquip_canSwitchEquipMode);
+INCLUDE_ASM("fe/all_in_one_festate", canSwitchEquipMode__17cFEStateCharEquip);
 #ifdef SKIP_ASM
 /**
  * Returns whether the equip-gear state may switch between store and inventory mode (+0xAE4).
@@ -5098,7 +5098,7 @@ int cFEStateCharEquip::canSwitchEquipMode()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_cFEStateRewardGalleryBase1);
+INCLUDE_ASM("fe/all_in_one_festate", __25cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 /**
  * Constructs a reward-gallery base state with no engine (the default-constructor copy).
@@ -5120,8 +5120,8 @@ extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIS
 /**
  * Destroys a reward-gallery state through the base classes.
  *
- * Stores the gallery base vtable cFEStateRewardGalleryBase_vtbl, runs the base's purgeRewards (cFEStateRewardGalleryBase_purgeRewards, empty) and releases the icon
- * textures (cFEStateRewardGalleryBase_purgeIcons), then stores the cFEState vtable cFEState_vtbl and calls the cUIState destructor cUIState__cUIState
+ * Stores the gallery base vtable cFEStateRewardGalleryBase_vtbl, runs the base's purgeRewards (cFEStateRewardGalleryBase::purgeRewards, empty) and releases the icon
+ * textures (cFEStateRewardGalleryBase::purgeIcons), then stores the cFEState vtable cFEState_vtbl and calls the cUIState destructor cUIState__cUIState
  * with @p flags.
  *
  * @param flags  g++ destructor flags; bit 0 frees the object
@@ -5144,7 +5144,7 @@ extern "C" void cFEStateRewardGalleryBase__cFEStateRewardGalleryBase(cFEStateRew
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_getStoreNum);
+INCLUDE_ASM("fe/all_in_one_festate", getStoreNum__C25cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 /**
  * Returns a reward gallery's store number (+0x8F0); negative when the gallery is not a store.
@@ -5159,7 +5159,7 @@ int cFEStateRewardGalleryBase::getStoreNum() const
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_isInStore);
+INCLUDE_ASM("fe/all_in_one_festate", isInStore__C25cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 /**
  * Reports whether a reward gallery is a store: its store number (+0x8F0) is not negative.
@@ -5175,12 +5175,12 @@ unsigned int cFEStateRewardGalleryBase::isInStore() const
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_getIconsFileName__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getIconsFileName__25cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 /**
  * Returns 0: the reward-gallery base has no icon file name (vtable entry 25, +0xCC).
  *
- * The gallery classes override it with their icon file's name (posters: cFEStateRewardGalleryPosters_getIconsFileName__FPv); the cheat-character gallery
+ * The gallery classes override it with their icon file's name (posters: cFEStateRewardGalleryPosters::getIconsFileName); the cheat-character gallery
  * keeps this one.
  *
  * @return 0
@@ -5192,12 +5192,12 @@ const char* cFEStateRewardGalleryBase::getIconsFileName()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_isIconsLoaded);
+INCLUDE_ASM("fe/all_in_one_festate", isIconsLoaded__25cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 /**
  * Reports whether a reward gallery's icon file has finished loading (bit 3 of the flags at +0x48).
  *
- * cFEStateRewardGalleryBase_updateIconsLoad sets the bit when the icon file has arrived; cFEStateRewardGalleryBase_loadIcons sets it right away when there is no icon
+ * cFEStateRewardGalleryBase::updateIconsLoad sets the bit when the icon file has arrived; cFEStateRewardGalleryBase::loadIcons sets it right away when there is no icon
  * file. An out-of-line inline accessor with no caller.
  *
  * @return 1 when the icons are loaded, else 0
@@ -5209,12 +5209,12 @@ int cFEStateRewardGalleryBase::isIconsLoaded()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_getIconID1__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getIconID__25cFEStateRewardGalleryBasei);
 #ifdef SKIP_ASM
 /**
  * Returns -1: the reward-gallery base finds no icon for a reward (vtable entry 26, +0xD4).
  *
- * The poster-style galleries override it with a lookup by the reward's icon name (cFEStateRewardGalleryPosters_getIconID).
+ * The poster-style galleries override it with a lookup by the reward's icon name (cFEStateRewardGalleryPosters::getIconID).
  *
  * @return -1
  */
@@ -5225,12 +5225,12 @@ int cFEStateRewardGalleryBase::getIconID(int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_getTextureElement__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getTextureElement__25cFEStateRewardGalleryBasei);
 #ifdef SKIP_ASM
 /**
  * Returns 0: the reward-gallery base has no texture element for a reward (vtable entry 27, +0xDC).
  *
- * The cheat-character gallery overrides it (cFEStateRewardGalleryCheatChars_getTextureElement looks the reward's texture up in the engine's texture bank).
+ * The cheat-character gallery overrides it (cFEStateRewardGalleryCheatChars::getTextureElement looks the reward's texture up in the engine's texture bank).
  *
  * @return 0 (no texture element)
  */
@@ -5241,7 +5241,7 @@ const cTextureElement* cFEStateRewardGalleryBase::getTextureElement(int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_isRewardsLoaded);
+INCLUDE_ASM("fe/all_in_one_festate", isRewardsLoaded__25cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 /**
  * Reports whether a reward gallery's reward list has been built (bit 1 of the flags at +0x48).
@@ -5258,12 +5258,12 @@ int cFEStateRewardGalleryBase::isRewardsLoaded()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_allocRewards__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", allocRewards__25cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the reward-gallery base builds no reward list (vtable entry 28, +0xE4).
  *
- * Each gallery class overrides it with the code that fills its reward array at +0xA28 (posters: cFEStateRewardGalleryPosters_allocRewards).
+ * Each gallery class overrides it with the code that fills its reward array at +0xA28 (posters: cFEStateRewardGalleryPosters::allocRewards).
  */
 void cFEStateRewardGalleryBase::allocRewards()
 {
@@ -5271,12 +5271,12 @@ void cFEStateRewardGalleryBase::allocRewards()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_purgeRewards__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", purgeRewards__25cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the reward-gallery base has no reward list to free (vtable entry 29, +0xEC).
  *
- * The gallery classes override it (posters: cFEStateRewardGalleryPosters_purgeRewards clears the list); the destructors call this base version
+ * The gallery classes override it (posters: cFEStateRewardGalleryPosters::purgeRewards clears the list); the destructors call this base version
  * directly.
  */
 void cFEStateRewardGalleryBase::purgeRewards()
@@ -5285,7 +5285,7 @@ void cFEStateRewardGalleryBase::purgeRewards()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_getReward__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getReward__25cFEStateRewardGalleryBasei);
 #ifdef SKIP_ASM
 /**
  * Returns 0: the reward-gallery base has no reward to return (vtable entry 34, +0x114).
@@ -5299,7 +5299,7 @@ const void* cFEStateRewardGalleryBase::getReward(int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_getRewardCost__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardCost__25cFEStateRewardGalleryBasePCv);
 #ifdef SKIP_ASM
 /**
  * Returns 0: the reward-gallery base gives no reward a price (vtable entry 35, +0x11C).
@@ -5313,7 +5313,7 @@ int cFEStateRewardGalleryBase::getRewardCost(const void*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_getRewardStoreNum__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardStoreNum__25cFEStateRewardGalleryBasePCv);
 #ifdef SKIP_ASM
 /**
  * Returns 0: the reward-gallery base puts every reward in store 0 (vtable entry 36, +0x124).
@@ -5327,7 +5327,7 @@ int cFEStateRewardGalleryBase::getRewardStoreNum(const void*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryBase_getRewardName__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardName__25cFEStateRewardGalleryBasePCv);
 #ifdef SKIP_ASM
 /**
  * Returns 0: the reward-gallery base has no reward names (vtable entry 37, +0x12C).
@@ -5341,7 +5341,7 @@ const char* cFEStateRewardGalleryBase::getRewardName(const void*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters1);
+INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryPosters1__28cFEStateRewardGalleryPosters);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_cUIState(void* self, void* engine);
 
@@ -5349,7 +5349,7 @@ extern "C" void* cUIState_cUIState(void* self, void* engine);
  * Constructs the posters gallery state with no engine (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores the posters gallery's vtable cFEStateRewardGalleryPosters_vtbl; the full
- * constructor (cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters, reward kind 3) also builds the gallery base and clears the reward list.
+ * constructor (cFEStateRewardGalleryPosters::cFEStateRewardGalleryPosters, reward kind 3) also builds the gallery base and clears the reward list.
  *
  * @return @p self
  */
@@ -5378,7 +5378,7 @@ cFEStateRewardGalleryPosters::~cFEStateRewardGalleryPosters()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryPosters_getReward__FPvi);
+INCLUDE_ASM("fe/all_in_one_festate", getReward__28cFEStateRewardGalleryPostersi);
 #ifdef SKIP_ASM
 /**
  * Returns the posters gallery's reward @p i: entry @p i of its reward array at +0xA28.
@@ -5395,7 +5395,7 @@ const void* cFEStateRewardGalleryPosters::getReward(int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryPosters_getRewardCost);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardCost__28cFEStateRewardGalleryPostersPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the price of a posters gallery reward: its mCost, times 10 when positive.
@@ -5415,7 +5415,7 @@ int cFEStateRewardGalleryPosters::getRewardCost(const void* pReward)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryPosters_getRewardStoreNum__FPvT0);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardStoreNum__28cFEStateRewardGalleryPostersPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the store number of a posters gallery reward: its tPosterInfo's mStoreNum (a signed byte).
@@ -5433,7 +5433,7 @@ int cFEStateRewardGalleryPosters::getRewardStoreNum(const void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryPosters_getRewardName__FPvT0);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardName__28cFEStateRewardGalleryPostersPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the name of a posters gallery reward: its tPosterInfo's mNameStringID.
@@ -5451,13 +5451,13 @@ const char* cFEStateRewardGalleryPosters::getRewardName(const void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards1);
+INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryTradingCards1__33cFEStateRewardGalleryTradingCards);
 #ifdef SKIP_ASM
 /**
  * Constructs the trading-card gallery state with no engine (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores the trading-card gallery's vtable cFEStateRewardGalleryTradingCards_vtbl; the
- * full constructor (cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards, reward kind 4) also builds the gallery base and clears the reward list.
+ * full constructor (cFEStateRewardGalleryTradingCards::cFEStateRewardGalleryTradingCards, reward kind 4) also builds the gallery base and clears the reward list.
  *
  * @return @p self
  */
@@ -5486,7 +5486,7 @@ cFEStateRewardGalleryTradingCards::~cFEStateRewardGalleryTradingCards()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryTradingCards_getReward__FPvi);
+INCLUDE_ASM("fe/all_in_one_festate", getReward__33cFEStateRewardGalleryTradingCardsi);
 #ifdef SKIP_ASM
 /**
  * Returns the trading-card gallery's reward @p i: entry @p i of its reward array at +0xA28.
@@ -5503,7 +5503,7 @@ const void* cFEStateRewardGalleryTradingCards::getReward(int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryTradingCards_getRewardCost);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardCost__33cFEStateRewardGalleryTradingCardsPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the price of a trading-card gallery reward: its mCost, times 10 when positive.
@@ -5523,7 +5523,7 @@ int cFEStateRewardGalleryTradingCards::getRewardCost(const void* pReward)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryTradingCards_getRewardStoreNum__FPvT0);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardStoreNum__33cFEStateRewardGalleryTradingCardsPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the store number of a trading-card gallery reward: its tTradingCardInfo's mStoreNum (a signed byte).
@@ -5541,7 +5541,7 @@ int cFEStateRewardGalleryTradingCards::getRewardStoreNum(const void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryTradingCards_getRewardName__FPvT0);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardName__33cFEStateRewardGalleryTradingCardsPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the name of a trading-card gallery reward: its tTradingCardInfo's mNameStringID.
@@ -5559,13 +5559,13 @@ const char* cFEStateRewardGalleryTradingCards::getRewardName(const void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts1);
+INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryConceptArts1__32cFEStateRewardGalleryConceptArts);
 #ifdef SKIP_ASM
 /**
  * Constructs the concept-art gallery state with no engine (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores the concept-art gallery's vtable cFEStateRewardGalleryConceptArts_vtbl; the full
- * constructor (cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts, reward kind 5) also builds the gallery base and clears the reward list.
+ * constructor (cFEStateRewardGalleryConceptArts::cFEStateRewardGalleryConceptArts, reward kind 5) also builds the gallery base and clears the reward list.
  *
  * @return @p self
  */
@@ -5594,7 +5594,7 @@ cFEStateRewardGalleryConceptArts::~cFEStateRewardGalleryConceptArts()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryConceptArts_getReward__FPvi);
+INCLUDE_ASM("fe/all_in_one_festate", getReward__32cFEStateRewardGalleryConceptArtsi);
 #ifdef SKIP_ASM
 /**
  * Returns the concept-art gallery's reward @p i: entry @p i of its reward array at +0xA28.
@@ -5611,7 +5611,7 @@ const void* cFEStateRewardGalleryConceptArts::getReward(int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryConceptArts_getRewardCost);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardCost__32cFEStateRewardGalleryConceptArtsPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the price of a concept-art gallery reward: its mCost, times 10 when positive.
@@ -5631,7 +5631,7 @@ int cFEStateRewardGalleryConceptArts::getRewardCost(const void* pReward)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryConceptArts_getRewardStoreNum__FPvT0);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardStoreNum__32cFEStateRewardGalleryConceptArtsPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the store number of a concept-art gallery reward: its tConceptArtInfo's mStoreNum (a signed byte).
@@ -5649,7 +5649,7 @@ int cFEStateRewardGalleryConceptArts::getRewardStoreNum(const void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryConceptArts_getRewardName__FPvT0);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardName__32cFEStateRewardGalleryConceptArtsPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the name of a concept-art gallery reward: its tConceptArtInfo's mNameStringID.
@@ -5667,13 +5667,13 @@ const char* cFEStateRewardGalleryConceptArts::getRewardName(const void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos1);
+INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryVideos1__27cFEStateRewardGalleryVideos);
 #ifdef SKIP_ASM
 /**
  * Constructs the video gallery state with no engine (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores the video gallery's vtable cFEStateRewardGalleryVideos_vtbl; the full
- * constructor (cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos, reward kind 6) also builds the gallery base and clears the reward list.
+ * constructor (cFEStateRewardGalleryVideos::cFEStateRewardGalleryVideos, reward kind 6) also builds the gallery base and clears the reward list.
  *
  * @return @p self
  */
@@ -5702,7 +5702,7 @@ cFEStateRewardGalleryVideos::~cFEStateRewardGalleryVideos()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryVideos_getReward__FPvi);
+INCLUDE_ASM("fe/all_in_one_festate", getReward__27cFEStateRewardGalleryVideosi);
 #ifdef SKIP_ASM
 /**
  * Returns the video gallery's reward @p i: entry @p i of its reward array at +0xA28.
@@ -5719,7 +5719,7 @@ const void* cFEStateRewardGalleryVideos::getReward(int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryVideos_getRewardCost);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardCost__27cFEStateRewardGalleryVideosPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the price of a video gallery reward: its mCost, times 10 when positive.
@@ -5739,7 +5739,7 @@ int cFEStateRewardGalleryVideos::getRewardCost(const void* pReward)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryVideos_getRewardStoreNum__FPvT0);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardStoreNum__27cFEStateRewardGalleryVideosPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the store number of a video gallery reward: its tVideoInfo's mStoreNum (a signed byte).
@@ -5757,7 +5757,7 @@ int cFEStateRewardGalleryVideos::getRewardStoreNum(const void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryVideos_getRewardName__FPvT0);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardName__27cFEStateRewardGalleryVideosPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the name of a video gallery reward: its tVideoInfo's mNameStringID.
@@ -5775,13 +5775,13 @@ const char* cFEStateRewardGalleryVideos::getRewardName(const void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryToys_cFEStateRewardGalleryToys1);
+INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryToys1__25cFEStateRewardGalleryToys);
 #ifdef SKIP_ASM
 /**
  * Constructs the toy gallery state with no engine (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores the toy gallery's vtable cFEStateRewardGalleryToys_vtbl; the full
- * constructor (cFEStateRewardGalleryToys_cFEStateRewardGalleryToys, reward kind 7) also builds the gallery base and clears the reward list.
+ * constructor (cFEStateRewardGalleryToys::cFEStateRewardGalleryToys, reward kind 7) also builds the gallery base and clears the reward list.
  *
  * @return @p self
  */
@@ -5810,7 +5810,7 @@ cFEStateRewardGalleryToys::~cFEStateRewardGalleryToys()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryToys_getReward__FPvi);
+INCLUDE_ASM("fe/all_in_one_festate", getReward__25cFEStateRewardGalleryToysi);
 #ifdef SKIP_ASM
 /**
  * Returns the toy gallery's reward @p i: entry @p i of its reward array at +0xA28.
@@ -5827,7 +5827,7 @@ const void* cFEStateRewardGalleryToys::getReward(int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryToys_getRewardCost);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardCost__25cFEStateRewardGalleryToysPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the price of a toy gallery reward: its mCost, times 10 when positive.
@@ -5847,7 +5847,7 @@ int cFEStateRewardGalleryToys::getRewardCost(const void* pReward)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryToys_getRewardStoreNum__FPvT0);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardStoreNum__25cFEStateRewardGalleryToysPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the store number of a toy gallery reward: its tToyInfo's mStoreNum (a signed byte).
@@ -5865,7 +5865,7 @@ int cFEStateRewardGalleryToys::getRewardStoreNum(const void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryToys_getRewardName__FPvT0);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardName__25cFEStateRewardGalleryToysPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the name of a toy gallery reward: its tToyInfo's mNameStringID.
@@ -5883,13 +5883,13 @@ const char* cFEStateRewardGalleryToys::getRewardName(const void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars1);
+INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryCheatChars1__31cFEStateRewardGalleryCheatChars);
 #ifdef SKIP_ASM
 /**
  * Constructs the cheat-character gallery state with no engine (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores the cheat-character gallery's vtable cFEStateRewardGalleryCheatChars_vtbl; the
- * full constructor (cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars, reward kind 8) also builds the gallery base and clears the reward list.
+ * full constructor (cFEStateRewardGalleryCheatChars::cFEStateRewardGalleryCheatChars, reward kind 8) also builds the gallery base and clears the reward list.
  *
  * @return @p self
  */
@@ -5918,7 +5918,7 @@ cFEStateRewardGalleryCheatChars::~cFEStateRewardGalleryCheatChars()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryCheatChars_getReward__FPvi);
+INCLUDE_ASM("fe/all_in_one_festate", getReward__31cFEStateRewardGalleryCheatCharsi);
 #ifdef SKIP_ASM
 /**
  * Returns the cheat-character gallery's reward @p i: entry @p i of its reward array at +0xA28.
@@ -5935,7 +5935,7 @@ const void* cFEStateRewardGalleryCheatChars::getReward(int i)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryCheatChars_getRewardCost);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardCost__31cFEStateRewardGalleryCheatCharsPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the price of a cheat-character gallery reward: its mCost, times 10 when positive.
@@ -5955,7 +5955,7 @@ int cFEStateRewardGalleryCheatChars::getRewardCost(const void* pReward)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryCheatChars_getRewardStoreNum__FPvT0);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardStoreNum__31cFEStateRewardGalleryCheatCharsPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the store number of a cheat-character gallery reward: its tCheatCharInfo's mStoreNum (a signed byte).
@@ -5973,7 +5973,7 @@ int cFEStateRewardGalleryCheatChars::getRewardStoreNum(const void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardGalleryCheatChars_getRewardName__FPvT0);
+INCLUDE_ASM("fe/all_in_one_festate", getRewardName__31cFEStateRewardGalleryCheatCharsPCv);
 #ifdef SKIP_ASM
 /**
  * Returns the name of a cheat-character gallery reward: its tCheatCharInfo's mNameStringID.
@@ -5991,20 +5991,20 @@ const char* cFEStateRewardGalleryCheatChars::getRewardName(const void* other)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStatePreviewReward_cFEStatePreviewReward1);
+INCLUDE_ASM("fe/all_in_one_festate", __21cFEStatePreviewReward);
 #ifdef SKIP_ASM
 /**
  * Constructs a reward-preview state with no engine (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStatePreviewReward_vtbl. The full constructor is
- * cFEStatePreviewReward_cFEStatePreviewReward.
+ * cFEStatePreviewReward::cFEStatePreviewReward.
  */
 cFEStatePreviewReward::cFEStatePreviewReward() : cFEState(0)
 {
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStatePreviewReward_isRewardHorizontal);
+INCLUDE_ASM("fe/all_in_one_festate", isRewardHorizontal__21cFEStatePreviewReward);
 #ifdef SKIP_ASM
 /**
  * Returns 0.
@@ -6018,7 +6018,7 @@ int cFEStatePreviewReward::isRewardHorizontal() {
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStatePreviewReward_isRewardVertical);
+INCLUDE_ASM("fe/all_in_one_festate", isRewardVertical__21cFEStatePreviewReward);
 #ifdef SKIP_ASM
 /**
  * Returns 0.
@@ -6032,7 +6032,7 @@ int cFEStatePreviewReward::isRewardVertical() {
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStatePreviewReward_isRewardSquare);
+INCLUDE_ASM("fe/all_in_one_festate", isRewardSquare__21cFEStatePreviewReward);
 #ifdef SKIP_ASM
 /**
  * Returns 1.
@@ -6047,12 +6047,12 @@ int cFEStatePreviewReward::isRewardSquare() {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateVideoPlayer_onGainTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onGainTransition__19cFEStateVideoPlayerb);
 #ifdef SKIP_ASM
 /**
  * Lets the video-player state's gaining transition finish at once (vtable entry 7, onGainTransition).
  *
- * Entry 7 of cFEStateVideoPlayer_vtbl, the vtable cFEStateVideoPlayer_cFEStateVideoPlayer stores for the video-player state (video and audio file names at
+ * Entry 7 of cFEStateVideoPlayer_vtbl, the vtable cFEStateVideoPlayer::cFEStateVideoPlayer stores for the video-player state (video and audio file names at
  * +0x48 and +0x148, movie player at +0x248).
  *
  * @return true (transition done)
@@ -6064,7 +6064,7 @@ bool cFEStateVideoPlayer::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateVideoPlayer_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__19cFEStateVideoPlayer);
 #ifdef SKIP_ASM
 /**
  * Lets the video-player state's leaving transition finish at once (vtable entry 10, onLoseTransition).
@@ -6080,12 +6080,12 @@ bool cFEStateVideoPlayer::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateVideoPlayer_setInterruptible);
+INCLUDE_ASM("fe/all_in_one_festate", setInterruptible__19cFEStateVideoPlayerb);
 #ifdef SKIP_ASM
 /**
  * Stores whether the video-player state's movie may be interrupted (+0x270).
  *
- * The constructor cFEStateVideoPlayer_cFEStateVideoPlayer sets it to 1; while it is set, the input handler cFEStateVideoPlayer_onInputBegin stops the movie when the
+ * The constructor cFEStateVideoPlayer::cFEStateVideoPlayer sets it to 1; while it is set, the input handler cFEStateVideoPlayer::onInputBegin stops the movie when the
  * input's entry 5 or 6 answers nonzero. An out-of-line inline setter with no caller.
  *
  * @param value  nonzero to let input stop the movie
@@ -6096,7 +6096,7 @@ void cFEStateVideoPlayer::setInterruptible(bool value)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateVideoPlayer_setFullScreen);
+INCLUDE_ASM("fe/all_in_one_festate", setFullScreen__19cFEStateVideoPlayerb);
 #ifdef SKIP_ASM
 /**
  * Stores the full-screen option of the video-player state's movie (+0x258, in the play options at +0x24C).
@@ -6111,12 +6111,12 @@ void cFEStateVideoPlayer::setFullScreen(bool value)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateVideoPlayer_setSound);
+INCLUDE_ASM("fe/all_in_one_festate", setSound__19cFEStateVideoPlayerb);
 #ifdef SKIP_ASM
 /**
  * Stores the sound option of the video-player state's movie (+0x254, in the play options at +0x24C).
  *
- * An out-of-line inline setter with no caller. The start routine cFEStateVideoPlayer_Start also sets the word to 1.
+ * An out-of-line inline setter with no caller. The start routine cFEStateVideoPlayer::Start also sets the word to 1.
  *
  * @param value  nonzero to play the movie's sound
  */
@@ -6126,12 +6126,12 @@ void cFEStateVideoPlayer::setSound(bool value)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateVideoPlayer_setOptions);
+INCLUDE_ASM("fe/all_in_one_festate", setOptions__19cFEStateVideoPlayerP17tMoviePlayOptions);
 #ifdef SKIP_ASM
 /**
  * Copies a whole set of movie play options (0x24 bytes) into the video-player state at +0x24C.
  *
- * cFEStateVideoPlayer_Start hands that block to the movie player when the video starts. An out-of-line inline setter with no
+ * cFEStateVideoPlayer::Start hands that block to the movie player when the video starts. An out-of-line inline setter with no
  * caller.
  *
  * @param src  the options to copy (nine words)
@@ -6142,26 +6142,26 @@ void cFEStateVideoPlayer::setOptions(tMoviePlayOptions* src)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateMountainRoom_cFEStateMountainRoom1);
+INCLUDE_ASM("fe/all_in_one_festate", __20cFEStateMountainRoom);
 #ifdef SKIP_ASM
 /**
  * Constructs a mountain-room state with no engine (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateMountainRoom_vtbl; the full constructor is
- * cFEStateMountainRoom_cFEStateMountainRoom.
+ * cFEStateMountainRoom::cFEStateMountainRoom.
  */
 cFEStateMountainRoom::cFEStateMountainRoom() : cFEState(0)
 {
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateMountainRoom_isPeakPassLoaded);
+INCLUDE_ASM("fe/all_in_one_festate", isPeakPassLoaded__20cFEStateMountainRoom);
 #ifdef SKIP_ASM
 /**
  * Reports whether the mountain room has no peak-pass load outstanding: its load slot (+0xBC) is -1.
  *
  * The room starts the pass image load in its constructor and resets the slot to -1 once the image is taken
- * (cFEStateMountainRoom_updateTextureLoad). An out-of-line inline accessor with no caller.
+ * (cFEStateMountainRoom::updateTextureLoad). An out-of-line inline accessor with no caller.
  *
  * @return true when the slot is -1, else false
  */
@@ -6171,13 +6171,13 @@ bool cFEStateMountainRoom::isPeakPassLoaded()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateMountainRoom_hidePass);
+INCLUDE_ASM("fe/all_in_one_festate", hidePass__20cFEStateMountainRoom);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
  * Hides the mountain room's peak-pass group (the widget at +0x48).
  *
- * Calls its setVisible with 0, as cFEStateMountainRoom_onInputBegin does to close the pass view. No null check.
+ * Calls its setVisible with 0, as cFEStateMountainRoom::onInputBegin does to close the pass view. No null check.
  */
 void cFEStateMountainRoom::hidePass()
 {
@@ -6185,7 +6185,7 @@ void cFEStateMountainRoom::hidePass()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateMountainRoom_isPassVisible);
+INCLUDE_ASM("fe/all_in_one_festate", isPassVisible__20cFEStateMountainRoom);
 #ifdef SKIP_ASM
 /**
  * Reports whether the mountain room's peak-pass group (mpPassGroup) is visible.
@@ -6209,14 +6209,14 @@ int cFEStateMountainRoom::isPassVisible()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateMountainRoom_isPassFrontVisible);
+INCLUDE_ASM("fe/all_in_one_festate", isPassFrontVisible__20cFEStateMountainRoom);
 #ifdef SKIP_ASM
 /**
  * Reports whether both the mountain room's peak-pass group (mpPassGroup) and its pass picture (mpPassFrontGroup) are
  * visible.
  *
  * Each check reads the widget's mVisible bit (bit 6 of mAttr) and is 0 for a missing widget.
- * cFEStateMountainRoom_updateTextureLoad makes the same test before showing the pass. An out-of-line inline accessor
+ * cFEStateMountainRoom::updateTextureLoad makes the same test before showing the pass. An out-of-line inline accessor
  * with no caller.
  *
  * @return 1 when both are shown, else 0
@@ -6245,7 +6245,7 @@ int cFEStateMountainRoom::isPassFrontVisible()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStatePeakRoom_cFEStatePeakRoom1);
+INCLUDE_ASM("fe/all_in_one_festate", __16cFEStatePeakRoom);
 #ifdef SKIP_ASM
 /**
  * Constructs a peak-room state with no engine (the default-constructor copy).
@@ -6270,7 +6270,7 @@ cFEStatePeakRoom::~cFEStatePeakRoom()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateTrophyRoom_cFEStateTrophyRoom1);
+INCLUDE_ASM("fe/all_in_one_festate", __18cFEStateTrophyRoom);
 #ifdef SKIP_ASM
 /**
  * Constructs a trophy-room state with no engine (the default-constructor copy).
@@ -6296,13 +6296,13 @@ cFEStateTrophyRoom::~cFEStateTrophyRoom()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardsRoom_cFEStateRewardsRoom1);
+INCLUDE_ASM("fe/all_in_one_festate", __19cFEStateRewardsRoom);
 #ifdef SKIP_ASM
 /**
  * Constructs a rewards-room state with no engine (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateRewardsRoom_vtbl. The full constructor is
- * cFEStateRewardsRoom_cFEStateRewardsRoom.
+ * cFEStateRewardsRoom::cFEStateRewardsRoom.
  */
 cFEStateRewardsRoom::cFEStateRewardsRoom() : cFEState(0)
 {
@@ -6322,12 +6322,12 @@ cFEStateRewardsRoom::~cFEStateRewardsRoom()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRewardsRoom_isInStore);
+INCLUDE_ASM("fe/all_in_one_festate", isInStore__19cFEStateRewardsRoom);
 #ifdef SKIP_ASM
 /**
  * Reports whether the rewards room was opened as a store: its flag at +0x4C.
  *
- * The constructor cFEStateRewardsRoom_cFEStateRewardsRoom stores its inStore argument there. An out-of-line inline accessor with no caller.
+ * The constructor cFEStateRewardsRoom::cFEStateRewardsRoom stores its inStore argument there. An out-of-line inline accessor with no caller.
  *
  * @return the in-store flag
  */
@@ -6350,7 +6350,7 @@ cFEPopupSelectMultiplayerMode::~cFEPopupSelectMultiplayerMode()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupSelectMultiplayerMode_onCreateScreen);
+INCLUDE_ASM("fe/all_in_one_festate", onCreateScreen__29cFEPopupSelectMultiplayerMode);
 #ifdef SKIP_ASM
 /**
  * Opens the multiplayer-mode popup ("86multiplayermode").
@@ -6368,7 +6368,7 @@ void cFEPopupSelectMultiplayerMode::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupSelectMultiplayerMode_onWidgetCreate);
+INCLUDE_ASM("fe/all_in_one_festate", onWidgetCreate__29cFEPopupSelectMultiplayerModeP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Sets up the multiplayer-mode popup's widgets: menu0000 becomes a wrapping two-item menu (mAttr bits 0 and 7),
@@ -6398,7 +6398,7 @@ void cFEPopupSelectMultiplayerMode::onWidgetCreate(cUIThing* item)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupSelectMultiplayerMode_onWidgetEvent);
+INCLUDE_ASM("fe/all_in_one_festate", onWidgetEvent__29cFEPopupSelectMultiplayerModeP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Closes the multiplayer-mode popup: select (kONNEXT) records the chosen mode, back (kONPREV) cancels.
@@ -6430,7 +6430,7 @@ void cFEPopupSelectMultiplayerMode::onWidgetEvent(cUIThing* pWidget, unsigned in
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupSelectMultiplayerMode_onWidgetMenu);
+INCLUDE_ASM("fe/all_in_one_festate", onWidgetMenu__29cFEPopupSelectMultiplayerModeP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Handles the multiplayer-mode popup's menu events by moving the selection on scroll events.
@@ -6485,7 +6485,7 @@ signed char cFEPopupSelectMultiplayerMode_getData(void* vself)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupSelectMultiplayerMode_onGainTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onGainTransition__29cFEPopupSelectMultiplayerModeb);
 #ifdef SKIP_ASM
 /**
  * Ends the multiplayer-mode selection popup's gain transition at once.
@@ -6501,7 +6501,7 @@ bool cFEPopupSelectMultiplayerMode::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEPopupSelectMultiplayerMode_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__29cFEPopupSelectMultiplayerMode);
 #ifdef SKIP_ASM
 /**
  * Ends the multiplayer-mode selection popup's lose transition at once.
@@ -6517,13 +6517,13 @@ bool cFEPopupSelectMultiplayerMode::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateAudioOptions_cFEStateAudioOptions1);
+INCLUDE_ASM("fe/all_in_one_festate", __20cFEStateAudioOptions);
 #ifdef SKIP_ASM
 /**
  * Constructs an audio-options state with no engine (the default-constructor copy).
  *
  * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateAudioOptions_vtbl; the full constructor is
- * cFEStateAudioOptions_cFEStateAudioOptions.
+ * cFEStateAudioOptions::cFEStateAudioOptions.
  */
 cFEStateAudioOptions::cFEStateAudioOptions() : cFEState(0)
 {
@@ -6543,7 +6543,7 @@ cFEStateAudioOptions::~cFEStateAudioOptions()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateAudioOptions_isInStore);
+INCLUDE_ASM("fe/all_in_one_festate", isInStore__20cFEStateAudioOptions);
 #ifdef SKIP_ASM
 /**
  * Reports whether the audio options were opened from a store: the flag at +0x74.
@@ -6558,7 +6558,7 @@ int cFEStateAudioOptions::isInStore()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRequestLine_cFEStateRequestLine1);
+INCLUDE_ASM("fe/all_in_one_festate", __19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Constructs a request-line (radio playlist) state with no engine (the default-constructor copy).
@@ -6583,7 +6583,7 @@ cFEStateRequestLine::~cFEStateRequestLine()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRequestLine_isInStore);
+INCLUDE_ASM("fe/all_in_one_festate", isInStore__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Reports whether the request line was opened as a store: the flag at +0x16C.
@@ -6598,7 +6598,7 @@ int cFEStateRequestLine::isInStore()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRequestLine_countBits);
+INCLUDE_ASM("fe/all_in_one_festate", countBits__19cFEStateRequestLineUl);
 #ifdef SKIP_ASM
 /**
  * Counts the set bits of a 64-bit mask.
@@ -6624,7 +6624,7 @@ int cFEStateRequestLine::countBits(tSongMask bits)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRequestLine_selectSong);
+INCLUDE_ASM("fe/all_in_one_festate", selectSong__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 /**
  * Adds song @p bit to the request line's playlist: sets that bit of the 64-bit mask at +0x158.
@@ -6637,7 +6637,7 @@ void cFEStateRequestLine::selectSong(int bit)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRequestLine_unselectSong);
+INCLUDE_ASM("fe/all_in_one_festate", unselectSong__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 /**
  * Removes song @p bit from the request line's playlist: clears that bit of the 64-bit mask at +0x158.
@@ -6650,7 +6650,7 @@ void cFEStateRequestLine::unselectSong(int bit)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRequestLine_isEmptyPlaylist);
+INCLUDE_ASM("fe/all_in_one_festate", isEmptyPlaylist__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Reports whether the request line's playlist (the 64-bit mask at +0x158) is empty.
@@ -6664,7 +6664,7 @@ bool cFEStateRequestLine::isEmptyPlaylist()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRequestLine_isOnlySongInPlaylist);
+INCLUDE_ASM("fe/all_in_one_festate", isOnlySongInPlaylist__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 /**
  * Reports whether song @p bit is the only song the playlist could hold: no other bit of the mask at +0x158 is set.
@@ -6680,7 +6680,7 @@ bool cFEStateRequestLine::isOnlySongInPlaylist(int bit)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRequestLine_isSongSelected);
+INCLUDE_ASM("fe/all_in_one_festate", isSongSelected__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 /**
  * Reports whether song @p bit is in the request line's playlist (bit @p bit of the mask at +0x158).
@@ -6694,7 +6694,7 @@ int cFEStateRequestLine::isSongSelected(int bit)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRequestLine_getNumSongsInPlaylist);
+INCLUDE_ASM("fe/all_in_one_festate", getNumSongsInPlaylist__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Counts the songs in the request line's playlist (the set bits of the 64-bit mask at +0x158).
@@ -6719,7 +6719,7 @@ int cFEStateRequestLine::getNumSongsInPlaylist()
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRequestLine_isSongOwned);
+INCLUDE_ASM("fe/all_in_one_festate", isSongOwned__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 /**
  * Reports whether song @p bit is owned (bit @p bit of the 64-bit mask at +0x160).
@@ -6733,7 +6733,7 @@ int cFEStateRequestLine::isSongOwned(int bit)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRequestLine_ownSong);
+INCLUDE_ASM("fe/all_in_one_festate", ownSong__19cFEStateRequestLinei);
 #ifdef SKIP_ASM
 /**
  * Marks song @p bit as owned: sets that bit of the 64-bit mask at +0x160.
@@ -6746,7 +6746,7 @@ void cFEStateRequestLine::ownSong(int bit)
 }
 #endif
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRequestLine_getNumOwnedSongs);
+INCLUDE_ASM("fe/all_in_one_festate", getNumOwnedSongs__19cFEStateRequestLine);
 #ifdef SKIP_ASM
 /**
  * Counts the owned songs (the set bits of the 64-bit mask at +0x160): the store's count (SONG_STORE: on the host, SSX
@@ -6777,7 +6777,7 @@ INCLUDE_ASM("fe/all_in_one_festate", _$_8cFESound);
 #ifdef SKIP_ASM
 /**
  * Destroys the front end's sound interface; it owns nothing of its own, so its cUISoundInterface part does the work and
- * g++ frees it when asked. cFESound_cFESound (fe/fesound) builds it; its play routine is cFESound_playSound.
+ * g++ frees it when asked. cFESound::cFESound (fe/fesound) builds it; its play routine is cFESound::playSound.
  */
 cFESound::~cFESound()
 {
@@ -6785,7 +6785,7 @@ cFESound::~cFESound()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFESound_soundInitialize__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", soundInitialize__8cFESound);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the front end's sound interface needs no set-up (entry 3 of cFESound_vtbl).
@@ -6796,7 +6796,7 @@ void cFESound::soundInitialize()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFESound_soundShutdown__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", soundShutdown__8cFESound);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the front end's sound interface has nothing to shut down (entry 4 of cFESound_vtbl).
@@ -6819,13 +6819,13 @@ cOVSound::~cOVSound()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cOVSound_soundInitialize__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", soundInitialize__8cOVSound);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the overlay sound interface needs no set-up.
  *
- * Empty, like On Tour's cOVSound::soundInitialize. Vtable slot 3 of cOVSound_vtbl, after cOVSound_playSound (slot 2, which
- * plays the menu sounds) and before cOVSound_soundShutdown.
+ * Empty, like On Tour's cOVSound::soundInitialize. Vtable slot 3 of cOVSound_vtbl, after cOVSound::playSound (slot 2, which
+ * plays the menu sounds) and before cOVSound::soundShutdown.
  */
 void cOVSound::soundInitialize()
 {
@@ -6833,7 +6833,7 @@ void cOVSound::soundInitialize()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cOVSound_soundShutdown__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", soundShutdown__8cOVSound);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the overlay sound interface has nothing to shut down.
@@ -6846,7 +6846,7 @@ void cOVSound::soundShutdown()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode1);
+INCLUDE_ASM("fe/all_in_one_festate", __29cFEStateSelectMultiplayerMode);
 #ifdef SKIP_ASM
 /**
  * Constructs a select-multiplayer-mode state with no engine (the default-constructor copy).
@@ -6871,7 +6871,7 @@ cFEStateSelectMultiplayerMode::~cFEStateSelectMultiplayerMode()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateMPCircuit_cFEStateMPCircuit1);
+INCLUDE_ASM("fe/all_in_one_festate", __17cFEStateMPCircuit);
 #ifdef SKIP_ASM
 /**
  * Constructs a multiplayer-circuit state with no engine (the default-constructor copy).
@@ -6896,10 +6896,10 @@ cFEStateMPCircuit::~cFEStateMPCircuit()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEUseExistingAccount_cFEUseExistingAccount1);
+INCLUDE_ASM("fe/all_in_one_festate", __21cFEUseExistingAccount);
 #ifdef SKIP_ASM
 /**
- * Constructs the use-existing-account state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
+ * Constructs the use-existing-account state without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then
  * installs cFEUseExistingAccount_vtbl, sets mszEmail to cBXString_EmptyString and clears unk_6D0 and
  * mpTextForgotPassword.
  */
@@ -6911,12 +6911,12 @@ cFEUseExistingAccount::cFEUseExistingAccount() : cFEStateNet(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEUseExistingAccount_isOnlineState__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isOnlineState__21cFEUseExistingAccount);
 #ifdef SKIP_ASM
 /**
  * Returns 0, so the use-existing-account state publishes the player's buddy presence as offline.
  *
- * Entry 29 (+0xEC) of cFEUseExistingAccount_vtbl; cFEStateNet's cFEStateNet_publishPresence asks this entry (func_001DE870, 1, by
+ * Entry 29 (+0xEC) of cFEUseExistingAccount_vtbl; cFEStateNet's cFEStateNet::publishPresence asks this entry (func_001DE870, 1, by
  * default) whether to show the player online.
  *
  * @return 0
@@ -6928,10 +6928,10 @@ int cFEUseExistingAccount::isOnlineState()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateSelectPersona_cFEStateSelectPersona1);
+INCLUDE_ASM("fe/all_in_one_festate", __21cFEStateSelectPersona);
 #ifdef SKIP_ASM
 /**
- * Constructs the persona selection state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
+ * Constructs the persona selection state without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then installs
  * cFEStateSelectPersona_vtbl.
  */
 cFEStateSelectPersona::cFEStateSelectPersona() : cFEStateNet(0, 0)
@@ -6952,12 +6952,12 @@ cFEStateSelectPersona::~cFEStateSelectPersona()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateSelectPersona_isOnlineState__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isOnlineState__21cFEStateSelectPersona);
 #ifdef SKIP_ASM
 /**
  * Returns 0, so the select-persona state publishes the player's buddy presence as offline.
  *
- * Entry 29 (+0xEC) of cFEStateSelectPersona_vtbl; cFEStateNet's cFEStateNet_publishPresence asks this entry (func_001DE870, 1, by
+ * Entry 29 (+0xEC) of cFEStateSelectPersona_vtbl; cFEStateNet's cFEStateNet::publishPresence asks this entry (func_001DE870, 1, by
  * default) whether to show the player online.
  *
  * @return 0
@@ -6969,12 +6969,12 @@ int cFEStateSelectPersona::isOnlineState()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateSelectPersona_publishPresence__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", publishPresence__21cFEStateSelectPersona);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the select-persona state does not publish the player's buddy presence when it gains focus.
  *
- * Entry 32 (+0x104) of cFEStateSelectPersona_vtbl, replacing cFEStateNet's cFEStateNet_publishPresence, which cFEStateNet_onGainFocus
+ * Entry 32 (+0x104) of cFEStateSelectPersona_vtbl, replacing cFEStateNet's cFEStateNet::publishPresence, which cFEStateNet::onGainFocus
  * calls.
  */
 void cFEStateSelectPersona::publishPresence()
@@ -6983,10 +6983,10 @@ void cFEStateSelectPersona::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateChallengePopup_cFEStateChallengePopup1);
+INCLUDE_ASM("fe/all_in_one_festate", __22cFEStateChallengePopup);
 #ifdef SKIP_ASM
 /**
- * Constructs the challenge popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
+ * Constructs the challenge popup without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then installs
  * cFEStateChallengePopup_vtbl, points mpEventOptions at the default table cFEStateChallengePopup::defaultEventOptions
  * and clears mbChallengeSent.
  */
@@ -7012,7 +7012,7 @@ cFEStateChallengePopup::~cFEStateChallengePopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateChallengePopup_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__22cFEStateChallengePopup);
 #ifdef SKIP_ASM
 /**
  * Leaving transition of the challenge popup: nothing to animate, so it reports the transition done at once.
@@ -7026,10 +7026,10 @@ bool cFEStateChallengePopup::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup1);
+INCLUDE_ASM("fe/all_in_one_festate", __30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
 /**
- * Constructs the challenge-received popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
+ * Constructs the challenge-received popup without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then
  * installs cFEStateChallengeReceivedPopup_vtbl and sets mszChallenger to cBXString_EmptyString.
  */
 cFEStateChallengeReceivedPopup::cFEStateChallengeReceivedPopup() : cFEStateNet(0, 0)
@@ -7052,7 +7052,7 @@ cFEStateChallengeReceivedPopup::~cFEStateChallengeReceivedPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateChallengeReceivedPopup_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
 /**
  * Leaving transition of the challenge-received popup: nothing to animate, so it reports the transition done at once.
@@ -7066,10 +7066,10 @@ bool cFEStateChallengeReceivedPopup::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect1);
+INCLUDE_ASM("fe/all_in_one_festate", __29cFEStateOnlineCharacterSelect);
 #ifdef SKIP_ASM
 /**
- * Constructs the online character select without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then clears
+ * Constructs the online character select without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then clears
  * mbConfirmed and installs cFEStateOnlineCharacterSelect_vtbl.
  */
 cFEStateOnlineCharacterSelect::cFEStateOnlineCharacterSelect() : cFEStateNet(0, 0)
@@ -7091,10 +7091,10 @@ cFEStateOnlineCharacterSelect::~cFEStateOnlineCharacterSelect()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetConfig_cFEStateNetConfig1);
+INCLUDE_ASM("fe/all_in_one_festate", __17cFEStateNetConfig);
 #ifdef SKIP_ASM
 /**
- * Constructs the network configuration state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
+ * Constructs the network configuration state without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then
  * installs cFEStateNetConfig_vtbl and clears its fields: miSelectedSetting, miNumSettings, mbCancelled, mbPushLogin,
  * mpLBAdapters, mpLBSettings, unk_6F0, mpMenuConfig, mpConfigRectangle, mpNoConfiguration, mbAuthFailed,
  * mpustrPopupText and the three mpustrAuthError entries.
@@ -7120,12 +7120,12 @@ cFEStateNetConfig::cFEStateNetConfig() : cFEStateNet(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetConfig_publishPresence__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", publishPresence__17cFEStateNetConfig);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the network-configuration state does not publish the player's buddy presence when it gains focus.
  *
- * Entry 32 (+0x104) of cFEStateNetConfig_vtbl, replacing cFEStateNet's cFEStateNet_publishPresence, which cFEStateNet_onGainFocus
+ * Entry 32 (+0x104) of cFEStateNetConfig_vtbl, replacing cFEStateNet's cFEStateNet::publishPresence, which cFEStateNet::onGainFocus
  * calls.
  */
 void cFEStateNetConfig::publishPresence()
@@ -7134,7 +7134,7 @@ void cFEStateNetConfig::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetConfig_isOnlineState__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isOnlineState__17cFEStateNetConfig);
 #ifdef SKIP_ASM
 /**
  * Returns 0, so the network-configuration state counts the player as offline for buddy presence.
@@ -7150,10 +7150,10 @@ int cFEStateNetConfig::isOnlineState()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateAuthDNAS_cFEStateAuthDNAS1);
+INCLUDE_ASM("fe/all_in_one_festate", __16cFEStateAuthDNAS);
 #ifdef SKIP_ASM
 /**
- * Constructs the DNAS authentication state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
+ * Constructs the DNAS authentication state without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then
  * installs cFEStateAuthDNAS_vtbl, clears mpAuth, mpTextAuth, miState and mpustrText, and sets unk_6F4 to 2 and unk_6F8
  * to 30.
  */
@@ -7169,7 +7169,7 @@ cFEStateAuthDNAS::cFEStateAuthDNAS() : cFEStateNet(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateAuthDNAS_onGainTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onGainTransition__16cFEStateAuthDNASb);
 #ifdef SKIP_ASM
 /**
  * Opening transition of the DNAS authentication state: nothing to animate, so it reports the transition done at once.
@@ -7183,7 +7183,7 @@ bool cFEStateAuthDNAS::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateAuthDNAS_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__16cFEStateAuthDNAS);
 #ifdef SKIP_ASM
 /**
  * Leaving transition of the DNAS authentication state: nothing to animate, so it reports the transition done at once.
@@ -7197,12 +7197,12 @@ bool cFEStateAuthDNAS::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateAuthDNAS_publishPresence__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", publishPresence__16cFEStateAuthDNAS);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the DNAS authentication state does not publish the player's buddy presence when it gains focus.
  *
- * Entry 32 (+0x104) of cFEStateAuthDNAS_vtbl, replacing cFEStateNet's cFEStateNet_publishPresence, which cFEStateNet_onGainFocus
+ * Entry 32 (+0x104) of cFEStateAuthDNAS_vtbl, replacing cFEStateNet's cFEStateNet::publishPresence, which cFEStateNet::onGainFocus
  * calls.
  */
 void cFEStateAuthDNAS::publishPresence()
@@ -7211,7 +7211,7 @@ void cFEStateAuthDNAS::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateAuthDNAS_isOnlineState__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isOnlineState__16cFEStateAuthDNAS);
 #ifdef SKIP_ASM
 /**
  * Returns 0, so the DNAS authentication state counts the player as offline for buddy presence.
@@ -7227,10 +7227,10 @@ int cFEStateAuthDNAS::isOnlineState()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateAuthDNASError_cFEStateAuthDNASError1);
+INCLUDE_ASM("fe/all_in_one_festate", __21cFEStateAuthDNASError);
 #ifdef SKIP_ASM
 /**
- * Constructs the DNAS authentication error popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
+ * Constructs the DNAS authentication error popup without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then
  * installs cFEStateAuthDNASError_vtbl and clears mpustrTitle, mpustrBody and mpustrFooter.
  */
 cFEStateAuthDNASError::cFEStateAuthDNASError() : cFEStateNet(0, 0)
@@ -7242,7 +7242,7 @@ cFEStateAuthDNASError::cFEStateAuthDNASError() : cFEStateNet(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateAuthDNASError_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__21cFEStateAuthDNASError);
 #ifdef SKIP_ASM
 /**
  * Leaving transition of the DNAS error state: nothing to animate, so it reports the transition done at once.
@@ -7256,12 +7256,12 @@ bool cFEStateAuthDNASError::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateAuthDNASError_publishPresence__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", publishPresence__21cFEStateAuthDNASError);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the DNAS error state does not publish the player's buddy presence when it gains focus.
  *
- * Entry 32 (+0x104) of cFEStateAuthDNASError_vtbl, replacing cFEStateNet's cFEStateNet_publishPresence, which cFEStateNet_onGainFocus
+ * Entry 32 (+0x104) of cFEStateAuthDNASError_vtbl, replacing cFEStateNet's cFEStateNet::publishPresence, which cFEStateNet::onGainFocus
  * calls.
  */
 void cFEStateAuthDNASError::publishPresence()
@@ -7270,7 +7270,7 @@ void cFEStateAuthDNASError::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateAuthDNASError_isOnlineState__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isOnlineState__21cFEStateAuthDNASError);
 #ifdef SKIP_ASM
 /**
  * Returns 0, so the DNAS error state counts the player as offline for buddy presence.
@@ -7286,7 +7286,7 @@ int cFEStateAuthDNASError::isOnlineState()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetAccountMem_onGainTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onGainTransition__21cFEStateNetAccountMemb);
 #ifdef SKIP_ASM
 /**
  * Ends the account memory-card popup's gain-focus transition at once.
@@ -7300,7 +7300,7 @@ bool cFEStateNetAccountMem::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetAccountMem_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__21cFEStateNetAccountMem);
 #ifdef SKIP_ASM
 /**
  * Ends the account memory-card popup's lose-focus transition at once.
@@ -7314,12 +7314,12 @@ bool cFEStateNetAccountMem::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCreateStep1_cFEStateCreateStep11);
+INCLUDE_ASM("fe/all_in_one_festate", __19cFEStateCreateStep1);
 #ifdef SKIP_ASM
 /**
  * Constructs an account-creation step-1 state with no engine (the default-constructor copy).
  *
- * Runs cFEStateNet_cFEStateNet(0, 0), stores cFEStateCreateStep1_vtbl, points mszSavedPassword, mszSavedConfirm
+ * Runs cFEStateNet::cFEStateNet(0, 0), stores cFEStateCreateStep1_vtbl, points mszSavedPassword, mszSavedConfirm
  * and mszSavedMail at the empty cBXString rep, sets mbEditAccount to 1 and clears mpStaticContinue.
  */
 cFEStateCreateStep1::cFEStateCreateStep1() : cFEStateNet(0, 0)
@@ -7342,7 +7342,7 @@ cFEStateCreateStep1::~cFEStateCreateStep1()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCreateStep1_isOnlineState__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isOnlineState__19cFEStateCreateStep1);
 #ifdef SKIP_ASM
 /**
  * Returns 0, so the account-creation step-1 state counts the player as offline for buddy presence.
@@ -7358,12 +7358,12 @@ int cFEStateCreateStep1::isOnlineState()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCreateStep2_cFEStateCreateStep21);
+INCLUDE_ASM("fe/all_in_one_festate", __19cFEStateCreateStep2);
 #ifdef SKIP_ASM
 /**
  * Constructs an account-creation step-2 state with no engine (the default-constructor copy).
  *
- * Runs cFEStateNet_cFEStateNet(0, 0) and stores cFEStateCreateStep2_vtbl.
+ * Runs cFEStateNet::cFEStateNet(0, 0) and stores cFEStateCreateStep2_vtbl.
  */
 cFEStateCreateStep2::cFEStateCreateStep2() : cFEStateNet(0, 0)
 {
@@ -7383,7 +7383,7 @@ cFEStateCreateStep2::~cFEStateCreateStep2()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCreateStep2_isOnlineState__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isOnlineState__19cFEStateCreateStep2);
 #ifdef SKIP_ASM
 /**
  * Returns 0, so the account-creation step-2 state counts the player as offline for buddy presence.
@@ -7399,10 +7399,10 @@ int cFEStateCreateStep2::isOnlineState()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCreateDuplicate_cFEStateCreateDuplicate1);
+INCLUDE_ASM("fe/all_in_one_festate", __23cFEStateCreateDuplicate);
 #ifdef SKIP_ASM
 /**
- * Constructs the duplicate-account popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
+ * Constructs the duplicate-account popup without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then installs
  * cFEStateCreateDuplicate_vtbl.
  */
 cFEStateCreateDuplicate::cFEStateCreateDuplicate() : cFEStateNet(0, 0)
@@ -7423,7 +7423,7 @@ cFEStateCreateDuplicate::~cFEStateCreateDuplicate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateCreateDuplicate_isOnlineState__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isOnlineState__23cFEStateCreateDuplicate);
 #ifdef SKIP_ASM
 /**
  * Returns 0, so the duplicate-account state counts the player as offline for buddy presence.
@@ -7439,10 +7439,10 @@ int cFEStateCreateDuplicate::isOnlineState()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateLogin_cFEStateLogin1);
+INCLUDE_ASM("fe/all_in_one_festate", __13cFEStateLogin);
 #ifdef SKIP_ASM
 /**
- * Constructs the login state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then clears
+ * Constructs the login state without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then clears
  * mpustrDisconnect and installs cFEStateLogin_vtbl.
  */
 cFEStateLogin::cFEStateLogin() : cFEStateNet(0, 0)
@@ -7452,13 +7452,13 @@ cFEStateLogin::cFEStateLogin() : cFEStateNet(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateLogin_publishPresence__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", publishPresence__13cFEStateLogin);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the login and re-login states do not publish the player's buddy presence when they gain focus.
  *
- * Entry 32 (+0x104) of cFEStateLogin_vtbl and cFEStateRelogin_vtbl, replacing cFEStateNet's cFEStateNet_publishPresence, which
- * cFEStateNet_onGainFocus calls.
+ * Entry 32 (+0x104) of cFEStateLogin_vtbl and cFEStateRelogin_vtbl, replacing cFEStateNet's cFEStateNet::publishPresence, which
+ * cFEStateNet::onGainFocus calls.
  */
 void cFEStateLogin::publishPresence()
 {
@@ -7466,7 +7466,7 @@ void cFEStateLogin::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateLogin_isOnlineState__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", isOnlineState__13cFEStateLogin);
 #ifdef SKIP_ASM
 /**
  * Returns 0, so the login and re-login states count the player as offline for buddy presence.
@@ -7494,7 +7494,7 @@ cFEStateStats::~cFEStateStats()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateStats_onMenuGainFocus__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onMenuGainFocus__13cFEStateStatsP8cUIGroup);
 #ifdef SKIP_ASM
 /**
  * Does nothing when a menu of this state gains the focus (an empty onMenuGainFocus override).
@@ -7518,7 +7518,7 @@ cFEStateNetNews::~cFEStateNetNews()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetNews_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__15cFEStateNetNews);
 #ifdef SKIP_ASM
 /**
  * Leaving transition of the server-news state: nothing to animate, so it reports the transition done at once.
@@ -7532,7 +7532,7 @@ bool cFEStateNetNews::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRelogin_cFEStateRelogin1);
+INCLUDE_ASM("fe/all_in_one_festate", __15cFEStateRelogin);
 #ifdef SKIP_ASM
 /**
  * Constructs the relogin state without an engine: the cFEStateLogin constructor with 0, then cFEStateRelogin_vtbl.
@@ -7554,7 +7554,7 @@ cFEStateRelogin::~cFEStateRelogin()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateRelogin_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__15cFEStateRelogin);
 #ifdef SKIP_ASM
 /**
  * Lets the transition away from the relogin state proceed at once.
@@ -7568,7 +7568,7 @@ bool cFEStateRelogin::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetMessenger_cFEStateNetMessenger1);
+INCLUDE_ASM("fe/all_in_one_festate", __20cFEStateNetMessenger);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -7589,7 +7589,7 @@ static inline void InitVec_E0F60(void* vvself, const sAlloc_E0F60& a = sAlloc_E0
 }
 
 /**
- * Constructs the messenger state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs its
+ * Constructs the messenger state without an engine or owner: cFEStateNet::cFEStateNet(0, 0), then installs its
  * vtable cFEStateNetMessenger_vtbl, sets mszFoundName, mszSearchName and mszShownName to cBXString_EmptyString and
  * clears the three words at +0x6E8 (a vector's begin, end and capacity).
  */
@@ -7600,7 +7600,7 @@ cFEStateNetMessenger::cFEStateNetMessenger() : cFEStateNet(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetMessenger_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
 /**
  * Lets the transition away from the messenger proceed at once.
@@ -7614,24 +7614,24 @@ bool cFEStateNetMessenger::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateNetMessenger_onGainTransition);
+INCLUDE_ASM("fe/all_in_one_festate", onGainTransition__20cFEStateNetMessengerb);
 #ifdef SKIP_ASM
 /**
- * Publishes the messenger presence through its own vtable slot 32 (cFEStateNetMessenger_publishPresence, which reports the player as "in the
+ * Publishes the messenger presence through its own vtable slot 32 (cFEStateNetMessenger::publishPresence, which reports the player as "in the
  * messenger") and lets the transition proceed.
  *
  * @return 1
  */
 bool cFEStateNetMessenger::onGainTransition(bool)
 {
-    // cFEStateNetMessenger_vtbl entry 32: cFEStateNetMessenger_publishPresence (publish the presence)
+    // cFEStateNetMessenger_vtbl entry 32: cFEStateNetMessenger::publishPresence (publish the presence)
     publishPresence();
     return true;
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateReadMessagePopup_cFEStateReadMessagePopup1);
+INCLUDE_ASM("fe/all_in_one_festate", __24cFEStateReadMessagePopup);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -7652,7 +7652,7 @@ static inline void InitVec_E0FF0(cFEStateReadMessagePopup* self, const sAlloc_E0
 /**
  * Constructs a read-message popup with no engine (the default-constructor copy).
  *
- * Runs cFEStateNet_cFEStateNet(0, 0), stores cFEStateReadMessagePopup_vtbl, points mszSender at the empty
+ * Runs cFEStateNet::cFEStateNet(0, 0), stores cFEStateReadMessagePopup_vtbl, points mszSender at the empty
  * cBXString rep and zeroes the message vector mMessages (mpStart, mpFinish, mpEndOfStorage).
  */
 cFEStateReadMessagePopup::cFEStateReadMessagePopup() : cFEStateNet(0, 0)
@@ -7662,7 +7662,7 @@ cFEStateReadMessagePopup::cFEStateReadMessagePopup() : cFEStateNet(0, 0)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEStateReadMessagePopup_onLoseTransition__FPv);
+INCLUDE_ASM("fe/all_in_one_festate", onLoseTransition__24cFEStateReadMessagePopup);
 #ifdef SKIP_ASM
 /**
  * Leaving transition of the read-message popup: nothing to animate, so it reports the transition done at once.

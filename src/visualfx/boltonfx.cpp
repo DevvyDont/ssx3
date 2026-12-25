@@ -55,7 +55,7 @@ INCLUDE_ASM("visualfx/boltonfx", cBoltOnFXInterface_cBoltOnFXInterface1);
  * Constructs a front-end character's bolt-on effect set ("cBoltOnFXInterface"), keyed by a character id instead of a
  * rider.
  *
- * Same as the rider constructor except that it keeps a pointer to the character id and no rider. cFERider_init
+ * Same as the rider constructor except that it keeps a pointer to the character id and no rider. cFERider::init
  * builds it on 200 bytes.
  *
  * @param charIdPtr  pointer to the character id
@@ -274,7 +274,7 @@ INCLUDE_ASM("visualfx/boltonfx", cBoltOnFXInterface_updateIfDirty);
 /**
  * Rebuilds a bolt-on effect set (cBoltOnFXInterface_rebuild) when it is marked dirty (+0x0).
  *
- * cRider::updateSplitMiscFX and cFERider_update call it each frame.
+ * cRider::updateSplitMiscFX and cFERider::update call it each frame.
  */
 void cBoltOnFXInterface::updateIfDirty()
 {

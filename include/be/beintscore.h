@@ -90,7 +90,7 @@ struct cBEScoreInterface : public cBEInterface {
                                      //       processEventRiderStats stores the profile's place in the event's top-5
                                      //       table (-1 none) and moves the other profile's down; isNewTrackHighScore
                                      //       ([0] >= 0 || [1] >= 0), GetRiderNewTrackHighScoreIndex ([i]);
-                                     //       cOVStateHiScoreList_onCreateScreen, cOVState_TOPTIMES_onGainFocus and
+                                     //       cOVStateHiScoreList::onCreateScreen, cOVState_TOPTIMES::onGainFocus and
                                      //       cOVStateManager_gotoOverlay read both
     tLastEventRiderStats LastEventStats[3]; // 0x020 [O] (On Tour [4] at 0x018); [R] discard zeroes [0] and [1] (0x160
                                      //       bytes) and sets their ranks to -1; [U] processEventRiderStats /

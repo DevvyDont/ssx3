@@ -34,7 +34,7 @@ extern "C" void* cUIThing_cUIThing(void* self, int a1, int a2);
 #endif
 
 //100%
-INCLUDE_ASM("ui/uivector", cTextureElement_render);
+INCLUDE_ASM("ui/uivector", render__15cTextureElementG5tRectG5tARGBi);
 #ifdef SKIP_ASM
 // The unit declares GrMan as char*; typed view by asm label.
 extern int G2D_20A0 __asm__("G2D");
@@ -96,7 +96,7 @@ void cTextureElement::render(tRect rect, tARGB colour, int flags)
 }
 #endif
 //100%
-INCLUDE_ASM("ui/uivector", cTextureElement_render2);
+INCLUDE_ASM("ui/uivector", render2__15cTextureElementG5tRectG5tARGBif);
 #ifdef SKIP_ASM
 // The unit declares GrMan as char*; typed views by asm label.
 extern int G2D_2220 __asm__("G2D");
@@ -107,7 +107,7 @@ extern void c2DRender_drawRotRect_2220(int ctx, tBxVertex* v, tRect* r) __asm__(
  * Draws the bottom @p fillFraction part of a texture element as a screen quad, like a fill gauge.
  *
  * The rectangle and the top v are moved down by (1 - @p fillFraction) of their height, so only the bottom part shows. Unlike
- * cTextureElement_render it draws even a negative texture, ignores the flip flags and scales r, g, b by 255 (alpha by 128). Flag
+ * cTextureElement::render it draws even a negative texture, ignores the flip flags and scales r, g, b by 255 (alpha by 128). Flag
  * 4 selects c2DRender_drawRotRect over c2DRender_drawRect. Nothing in the retail code references it.
  *
  * @param rect  the screen rectangle (x, y, w, h)
@@ -152,7 +152,7 @@ void cTextureElement::render2(tRect rect, tARGB colour, int flags, float fillFra
 }
 #endif
 //100%
-INCLUDE_ASM("ui/uivector", cTextureElement_renderTiled);
+INCLUDE_ASM("ui/uivector", renderTiled__15cTextureElementG5tRectG5tARGBiff);
 #ifdef SKIP_ASM
 // A tRect with EA's constructors (ours has none).
 struct tRectInit : tRect {
@@ -174,7 +174,7 @@ extern "C" void c2DRender_drawRotRect2(int ctx, tBxVertex* v, tRect* dst, tRect*
  * through c2DRender_drawRect2, or c2DRender_drawRotRect2 (texture turned 90 degrees, so the fractions crop the other axis) when flag
  * bit 2 is set. Flag bit 0 swaps the left and right texture coordinates (u0/u1), bit 1 the top and bottom ones (v0/v1).
  *
- * The four vertices get alpha = c.a * 128 and red/green/blue = c * 255; cTextureElement_render scales all four by 128, so the
+ * The four vertices get alpha = c.a * 128 and red/green/blue = c * 255; cTextureElement::render scales all four by 128, so the
  * colour here is twice as strong. No caller in retail references it.
  *
  * @param destRect  the screen rectangle to fill (x, y, w, h)
@@ -290,7 +290,7 @@ void cTextureElement::renderTiled(tRect destRect, tARGB colour, int flags, float
 }
 #endif
 //100%
-INCLUDE_ASM("ui/uivector", cTextureElement_renderRot);
+INCLUDE_ASM("ui/uivector", renderRot__15cTextureElementG5tRectG8t3MatrixG5tARGBi);
 #ifdef SKIP_ASM
 extern int G2D_2A00 __asm__("G2D");
 extern "C" void c2DRender_drawRect1(int ctx, tBxVertex* v, tRect* r, t3Matrix* m);
@@ -301,7 +301,7 @@ extern "C" void c2DRender_drawRotRect1(int ctx, tBxVertex* v, tRect* r, t3Matrix
  *
  * Selects the element's texture (tex) as texture 0 of GrMan's current draw state, sets the four vertices' texture
  * coordinates to the element's rectangle (u0/u1 swapped when flag bit 0 is set, v0/v1 when bit 1 is set) and their
- * colour to alpha = c.a * 128, red/green/blue = c * 255 (cTextureElement_render scales all four by 128), then hands the quad to
+ * colour to alpha = c.a * 128, red/green/blue = c * 255 (cTextureElement::render scales all four by 128), then hands the quad to
  * the 2D renderer G2D through c2DRender_drawRect1, or c2DRender_drawRotRect1 (corners in the order that turns the texture 90
  * degrees) when bit 2 is set; both transform each corner by @p transform (transformPoint2D) before submitting. No caller in retail
  * references it.
@@ -385,7 +385,7 @@ struct sSprite_2BC8 {
 };
 
 /**
- * Draws the texture element @p element tiled @p tx times across and @p ty times down the rectangle @p destRect, like cTextureElement_renderTiled,
+ * Draws the texture element @p element tiled @p tx times across and @p ty times down the rectangle @p destRect, like cTextureElement::renderTiled,
  * with every tile's corners transformed by the 3x3 matrix @p transform.
  *
  * Selects the element's texture (tex) as texture 0 of GrMan's current draw state and returns if @p tx or @p ty is not
@@ -393,7 +393,7 @@ struct sSprite_2BC8 {
  * tx has a fraction and a cropped last row when @p ty has one (texture ranges cut by the same fractions). Each quad
  * goes to the 2D renderer G2D through c2DRender_drawRect3, or c2DRender_drawRotRect3 (texture turned 90 degrees) when flag bit
  * 2 is set; both transform the corners by @p transform. Flag bit 0 swaps the left and right texture coordinates, bit 1 the top
- * and bottom ones. Vertex colour: alpha = c.a * 128, red/green/blue = c * 255 (cTextureElement_render uses 128 for all four). No
+ * and bottom ones. Vertex colour: alpha = c.a * 128, red/green/blue = c * 255 (cTextureElement::render uses 128 for all four). No
  * caller in retail references it.
  *
  * @param element  the texture element: texture id (tex) and its texture rectangle (v0 top, u0 left, u1 right, v1 bottom)

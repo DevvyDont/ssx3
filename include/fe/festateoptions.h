@@ -8,16 +8,16 @@
 // cFEStateOptionsController: the front end's controller options screen ("22control"): per-pad vibration on/off and
 // default/pro button layout lists, with a short test buzz when vibration is switched on.
 // EA's source: d:/ssx/code/source/fe/festateoptions.cpp (preview strings); retail code: fe/festateoptions
-// (cFEStateOptionsController_cFEStateOptionsController1 ... 0x0018D108) and the default-ctor copy, the destructor and the empty onLoseFocus in
+// (cFEStateOptionsController::cFEStateOptionsController ... 0x0018D108) and the default-ctor copy, the destructor and the empty onLoseFocus in
 // fe/all_in_one_festate (0x001DE080 ... 0x001DE0E8).
 //
 // Size 0x54:
-//   [R] cMemMan_alloc(0x54, "cFEStateOptionsController") + cFEStateOptionsController_cFEStateOptionsController1(mem, engine) in cFECustom_getNextState
+//   [R] cMemMan_alloc(0x54, "cFEStateOptionsController") + cFEStateOptionsController::cFEStateOptionsController(mem, engine) in cFECustom_getNextState
 //       (state 31); the ctors write up to the byte at 0x50.
 //   [O] On Tour's class is 0x54 too, with the same members at the same offsets.
 // Base: cFEState (no data; vtable cFEState_vtbl) : cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8). The ctor
-// cFEStateOptionsController_cFEStateOptionsController1 runs cUIState_cUIState(this, pEngine), stores cFEStateOptionsController_vtbl (0x0046C480, 24 slots: 1
-// dtor, 4 onCreateScreen, 5 onDestroyScreen, 11 onLoseFocus cFEStateOptionsController_onLoseFocus, 12 onUpdate, 17 onPopupEvent, 19
+// cFEStateOptionsController::cFEStateOptionsController runs cUIState_cUIState(this, pEngine), stores cFEStateOptionsController_vtbl (0x0046C480, 24 slots: 1
+// dtor, 4 onCreateScreen, 5 onDestroyScreen, 11 onLoseFocus cFEStateOptionsController::onLoseFocus, 12 onUpdate, 17 onPopupEvent, 19
 // onWidgetEvent, 20 onWidgetMenu, 21 onWidgetPair; vtables.tsv stops at slot 10), mHashName 0x1F and mVibrateOn 0;
 // the destructor stores cFEState_vtbl and runs cUIState__cUIState.
 //
@@ -57,23 +57,22 @@ struct cFEStateOptionsController : public cFEState {
     char unk_051[0x3];              // 0x051 padding
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateOptionsController() __asm__("cFEStateOptionsController_cFEStateOptionsController");
-    cFEStateOptionsController(cUIEngine* engine) __asm__("cFEStateOptionsController_cFEStateOptionsController1");
-    void updateWidget() __asm__("cFEStateOptionsController_updateWidget");
-    void displayPadConfig(int on) __asm__("cFEStateOptionsController_displayPadConfig");
-    void vibratePad(int idx, float x, float y) __asm__("cFEStateOptionsController_vibratePad");
+    cFEStateOptionsController();
+    cFEStateOptionsController(cUIEngine* engine);
+    void updateWidget();
+    void displayPadConfig(int on);
+    void vibratePad(int idx, float x, float y);
     // g++'s own symbol _$_25cFEStateOptionsController (the retail label renamed)
     virtual ~cFEStateOptionsController();
-    virtual void onCreateScreen() __asm__("cFEStateOptionsController_onCreateScreen");
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int event) __asm__("cFEStateOptionsController_onWidgetEvent");
-    virtual void onUpdate() __asm__("cFEStateOptionsController_onUpdate");
-    virtual void onPopupEvent(cUIState* obj, unsigned int msg) __asm__("cFEStateOptionsController_onPopupEvent");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
-        __asm__("cFEStateOptionsController_onWidgetMenu");
-    virtual int onWidgetPair(cUIPair* pair, unsigned int event) __asm__("cFEStateOptionsController_onWidgetPair");
-    virtual void onDestroyScreen() __asm__("cFEStateOptionsController_onDestroyScreen");
+    virtual void onCreateScreen();
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
+    virtual void onUpdate();
+    virtual void onPopupEvent(cUIState* obj, unsigned int msg);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
+    virtual int onWidgetPair(cUIPair* pair, unsigned int event);
+    virtual void onDestroyScreen();
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onLoseFocus(cUIState*) __asm__("cFEStateOptionsController_onLoseFocus");
+    virtual void onLoseFocus(cUIState*);
 
     static char* defaultPadPicName __asm__("cFEStateOptionsController_defaultPadPicName");
     static char* proPadPicName __asm__("cFEStateOptionsController_proPadPicName");
@@ -89,18 +88,18 @@ RETAIL_VTABLE_ALIAS("_vt$25cFEStateOptionsController", "cFEStateOptionsControlle
 // cFEStateOptionsDeviceSelect: the memory-card device select screen (state id 33) for loading or saving the options /
 // profile from the front end (and the online quick-messages popup): a cFEMemCard with its own save / online flags.
 // EA's source is fe/festateoptions.cpp (the July 2003 preview's assert strings; builds/x/v2 file_hints for retail
-// cFEStateOptionsDeviceSelect_onCreateScreen, lines 1878 ... 1903). Retail code: fe/festateoptions (the ctor
-// cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1 0x0018D7F0 ... displayStatus 0x0018E510) and the destructor /
+// cFEStateOptionsDeviceSelect::onCreateScreen, lines 1878 ... 1903). Retail code: fe/festateoptions (the ctor
+// cFEStateOptionsDeviceSelect::cFEStateOptionsDeviceSelect 0x0018D7F0 ... displayStatus 0x0018E510) and the destructor /
 // engine-less ctor copy in fe/all_in_one_festate (0x001DE150, 0x001DE178).
 //
 // Size 0x23C:
-//   [R] cMemMan_alloc(572, "cFEStateOptionsDeviceSelect") + cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(mem,
+//   [R] cMemMan_alloc(572, "cFEStateOptionsDeviceSelect") + cFEStateOptionsDeviceSelect::cFEStateOptionsDeviceSelect(mem,
 //       engine, cardMode, isSave, isOnline) in cFECustom_getNextState (fe/fecustom, four sites) and the quick-messages
 //       popup (fe/feasyncfile); the ctor writes 0x22C ... 0x238.
 //   [O] On Tour 0x168 = cFEMemCard 0x164 + four bools (mIsSaveScreen, mbOnline, mIsHidden, mbChoseToSave); retail's
 //       bools are words: 0x22C ... 0x23C, in On Tour's order.
 // Base: cFEMemCard (fe/fememcard.h, 0x22C) : cOVState (fe/ovstate.h, 0x9C) : cUIState : cListNode (vptr at 0x8). The
-// ctor runs cFEMemCard_cFEMemCard2(this, pEngine, cardMode), then stores cFEStateOptionsDeviceSelect_vtbl (0x0046C228,
+// ctor runs cFEMemCard::cFEMemCard(this, pEngine, cardMode), then stores cFEStateOptionsDeviceSelect_vtbl (0x0046C228,
 // 47 slots: 1 dtor, 4 onCreateScreen, 19 onWidgetEvent, 20 onWidgetMenu, 26 displayStatus, 33 updateDone, 37
 // hideActionButtons, 38 hideDeleteButton, 39 hideMainButton; the rest cFEMemCard's / cOVState's / cUIState's) and
 // mHashName 33. fe/fememcard.h has the inherited fields' evidence; only this class's own uses are noted here. Evidence
@@ -121,7 +120,7 @@ struct cFEStateOptionsDeviceSelect : public cFEMemCard {
     //   mpScreen: [U] onCreateScreen / displayStatus / the hide* functions look widgets up
     // cOVState (fe/ovstate.h, 0x9C)
     // cFEStateOptionsDeviceSelect's notes on cOVState's fields:
-    //   mOVID: [O] tOVStateEnum; [R] 0 (cFEMemCard_cFEMemCard2)
+    //   mOVID: [O] tOVStateEnum; [R] 0 (cFEMemCard::cFEMemCard)
     // cFEMemCard (fe/fememcard.h, 0x22C)
     // cFEStateOptionsDeviceSelect's notes on cFEMemCard's fields:
     //   mIsProcessing: [U] onWidgetEvent tests it (busy) and sets it with a save / delete
@@ -145,25 +144,19 @@ struct cFEStateOptionsDeviceSelect : public cFEMemCard {
     int mbChoseToSave;              // 0x238 [O] (bool); [R] 0; [U] onWidgetEvent sets it on a slot pick (event 5),
                                     //       clears it on back (event 6)
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateOptionsDeviceSelect() __asm__("cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect");
-    cFEStateOptionsDeviceSelect(cUIEngine* engine, int cardMode, int isSave, int isOnline)
-        __asm__("cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1");
+    cFEStateOptionsDeviceSelect();
+    cFEStateOptionsDeviceSelect(cUIEngine* engine, int cardMode, int isSave, int isOnline);
 
-    // Methods bound to their retail symbols by asm labels.
     // g++'s own symbol _$_27cFEStateOptionsDeviceSelect (the retail label renamed)
     virtual ~cFEStateOptionsDeviceSelect();
-    virtual void onCreateScreen() __asm__("cFEStateOptionsDeviceSelect_onCreateScreen");
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int event)
-        __asm__("cFEStateOptionsDeviceSelect_onWidgetEvent");
-    virtual void hideActionButtons(bool on) __asm__("cFEStateOptionsDeviceSelect_hideActionButtons");
-    virtual void updateDone() __asm__("cFEStateOptionsDeviceSelect_updateDone");
-    virtual void displayStatus() __asm__("cFEStateOptionsDeviceSelect_displayStatus");
-    virtual int onWidgetMenu(cUIMenu* widget, unsigned int msg, unsigned int)
-        __asm__("cFEStateOptionsDeviceSelect_onWidgetMenu");
-    virtual void hideDeleteButton(bool on) __asm__("cFEStateOptionsDeviceSelect_hideDeleteButton");
-    virtual void hideMainButton(bool loadBlocked, bool saveBlocked)
-        __asm__("cFEStateOptionsDeviceSelect_hideMainButton");
+    virtual void onCreateScreen();
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
+    virtual void hideActionButtons(bool on);
+    virtual void updateDone();
+    virtual void displayStatus();
+    virtual int onWidgetMenu(cUIMenu* widget, unsigned int msg, unsigned int);
+    virtual void hideDeleteButton(bool on);
+    virtual void hideMainButton(bool loadBlocked, bool saveBlocked);
 };
 
 CHECK_OFFSET(cFEStateOptionsDeviceSelect, mIsSaveScreen, 0x22C);
@@ -177,17 +170,17 @@ RETAIL_VTABLE_ALIAS("_vt$27cFEStateOptionsDeviceSelect", "cFEStateOptionsDeviceS
 // cFEStateOptions: the front end's options menu ("18options", state id 0x18): entries "1" ... "8" open the game, sound,
 // HUD, controller, save/load, network-name keyboard and device-select states; leaving with unsaved changes first asks
 // "save options?" (saveOptionPrompt pushes a cFEPopupOptionReset). EA's source: fe/festateoptions.cpp (see above).
-// Retail code: the engine ctor cFEStateOptions_cFEStateOptions1 (splat puts it at the end of fe/festateoptions),
-// cFEStateOptions_onCreateScreen ... cFEStateOptions_saveOptionPrompt in fe/festateoptions (0x00188800 ...
+// Retail code: the engine ctor cFEStateOptions::cFEStateOptions (splat puts it at the end of fe/festateoptions),
+// cFEStateOptions::onCreateScreen ... cFEStateOptions::saveOptionPrompt in fe/festateoptions (0x00188800 ...
 // 0x00188E58), and the engine-less ctor and the dtor in fe/all_in_one_festate (0x001DDEE8, 0x001DDF20).
 //
 // Size 0x54:
-//   [R] cMemMan_alloc(84, "cFEStateOptions" / "FEOptions") + cFEStateOptions_cFEStateOptions1(mem, engine, reset) in
+//   [R] cMemMan_alloc(84, "cFEStateOptions" / "FEOptions") + cFEStateOptions::cFEStateOptions(mem, engine, reset) in
 //       cFECustom_getNextState (fe/fecustom), fe/festatecharsetup and fe/ovstates; the last member is the pointer at
 //       0x50.
 //   [O] On Tour's class is 0x50: two bools (0x48, 0x49) then mpKeyboard (0x4C); retail's bools are words.
 // Base: cFEState (no data; vtable cFEState_vtbl) : cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8). The ctor
-// cFEStateOptions_cFEStateOptions1 runs cUIState_cUIState(this, pEngine), stores mHashName 0x18 and cFEStateOptions_vtbl (0x0046C7C0,
+// cFEStateOptions::cFEStateOptions runs cUIState_cUIState(this, pEngine), stores mHashName 0x18 and cFEStateOptions_vtbl (0x0046C7C0,
 // 24 slots: 1 dtor, 4 onCreateScreen, 8 onInputBegin, 17 onPopupEvent, 18 onWidgetCreate, 19 onWidgetEvent,
 // 20 onWidgetMenu; the rest cFEState's / cUIState's) and, when reset is set, clears flow-state entry 0x18; the dtor
 // stores cFEState_vtbl and runs cUIState__cUIState.
@@ -219,17 +212,16 @@ struct cFEStateOptions : public cFEState {
                                     //       event 13 (keyboard done) reads its text (+0x74) and clears it
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateOptions() __asm__("cFEStateOptions_cFEStateOptions");
-    cFEStateOptions(cUIEngine* engine, int reset) __asm__("cFEStateOptions_cFEStateOptions1");
-    void saveOptionPrompt() __asm__("cFEStateOptions_saveOptionPrompt");
+    cFEStateOptions();
+    cFEStateOptions(cUIEngine* engine, int reset);
+    void saveOptionPrompt();
     virtual ~cFEStateOptions();   // g++'s own symbol _$_15cFEStateOptions (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateOptions_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* item) __asm__("cFEStateOptions_onWidgetCreate");
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int event) __asm__("cFEStateOptions_onWidgetEvent");
-    virtual bool onInputBegin(cUIInput* pInput) __asm__("cFEStateOptions_onInputBegin");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int index)
-        __asm__("cFEStateOptions_onWidgetMenu");
-    virtual void onPopupEvent(cUIState* popup, unsigned int event) __asm__("cFEStateOptions_onPopupEvent");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* item);
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
+    virtual bool onInputBegin(cUIInput* pInput);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int index);
+    virtual void onPopupEvent(cUIState* popup, unsigned int event);
 
     static int controllerChangedFlag __asm__("cFEStateOptions_controllerChangedFlag");
     static int gameChangedFlag __asm__("cFEStateOptions_gameChangedFlag");
@@ -248,11 +240,11 @@ RETAIL_VTABLE_ALIAS("_vt$15cFEStateOptions", "cFEStateOptions_vtbl")
 // cFEStateOptionsSaveLoad: the options' save/load menu ("25saveload", state id 0x20): save options, load options, load
 // replay, and "new game" (a cFEPopupConfirm, kT_HELPCreateNewFilePrompt; yes resets the profile and both front-end
 // riders). EA's source: fe/festateoptions.cpp (see above). Retail code: fe/festateoptions (the engine ctor
-// cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1 0x0018D240 ... cFEStateOptionsSaveLoad_onWidgetEvent 0x0018D648) and
-// the engine-less ctor and the dtor in fe/all_in_one_festate (0x001DE0F0, 0x001DE128).
+// cFEStateOptionsSaveLoad::cFEStateOptionsSaveLoad 0x0018D240 ... cFEStateOptionsSaveLoad::onWidgetEvent 0x0018D648)
+// and the engine-less ctor and the dtor in fe/all_in_one_festate (0x001DE0F0, 0x001DE128).
 //
 // Size 0x4C:
-//   [R] cMemMan_alloc(76, "cFEStateOptionsSaveLoad") + cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(mem, engine) in
+//   [R] cMemMan_alloc(76, "cFEStateOptionsSaveLoad") + cFEStateOptionsSaveLoad::cFEStateOptionsSaveLoad(mem, engine) in
 //       cFECustom_getNextState / cFECustom_getPrevState (fe/fecustom, three sites); the ctor's last store is the byte
 //       at 0x48.
 //   [O] On Tour's class is 0x4C too, with its one member (char mCurrentCtrl) at 0x48.
@@ -280,17 +272,15 @@ struct cFEStateOptionsSaveLoad : public cFEState {
                                     //       popup; onPopupEvent's yes pushes the state for (1 << it) | 0x100 (lb)
     char unk_049[0x3];              // 0x049 padding
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateOptionsSaveLoad() __asm__("cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad");
-    cFEStateOptionsSaveLoad(cUIEngine* engine) __asm__("cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1");
+    cFEStateOptionsSaveLoad();
+    cFEStateOptionsSaveLoad(cUIEngine* engine);
     virtual ~cFEStateOptionsSaveLoad();   // g++'s own symbol _$_23cFEStateOptionsSaveLoad (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateOptionsSaveLoad_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* widget) __asm__("cFEStateOptionsSaveLoad_onWidgetCreate");
-    virtual void onPreRender2D() __asm__("cFEStateOptionsSaveLoad_onPreRender2D");
-    virtual void onPopupEvent(cUIState* widget, unsigned int event) __asm__("cFEStateOptionsSaveLoad_onPopupEvent");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
-        __asm__("cFEStateOptionsSaveLoad_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int event) __asm__("cFEStateOptionsSaveLoad_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* widget);
+    virtual void onPreRender2D();
+    virtual void onPopupEvent(cUIState* widget, unsigned int event);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
 };
 
 CHECK_OFFSET(cFEStateOptionsSaveLoad, mSaveLoadCurrentCtrl, 0x048);

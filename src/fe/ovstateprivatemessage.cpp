@@ -28,7 +28,7 @@
 #include "ui/uistatestack.h"
 
 //100%
-INCLUDE_ASM("fe/ovstateprivatemessage", cOVState_PRIVATEMESSAGE_onCreateScreen);
+INCLUDE_ASM("fe/ovstateprivatemessage", onCreateScreen__23cOVState_PRIVATEMESSAGE);
 #ifdef SKIP_ASM
 /**
  * Builds the in-race private-message screen ("282ReadPrivateMessage") of the online chat overlay (overlay id 40).
@@ -39,7 +39,7 @@ INCLUDE_ASM("fe/ovstateprivatemessage", cOVState_PRIVATEMESSAGE_onCreateScreen);
  * "textScrollChat" gets bit 0 of mAttrTextScroll and input map 1 (cUITextScroll_setInputMap), is shown, gets the wrap
  * bit (mAttr 0x80), the colour (1, 0, 0, 0) through its virtual slot 11, mSelectedColour
  * cOVState_PRIVATEMESSAGE::chatSelectedColour and the scroll bar
- * as mpScrollBar. Ends with cOVState_onCreateScreen; returns early when the screen cannot be added. "AgreementSlider"
+ * as mpScrollBar. Ends with cOVState::onCreateScreen; returns early when the screen cannot be added. "AgreementSlider"
  * is used without a null check.
  */
 void cOVState_PRIVATEMESSAGE::onCreateScreen()
@@ -83,7 +83,7 @@ void cOVState_PRIVATEMESSAGE::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprivatemessage", cOVState_PRIVATEMESSAGE_onGainTransition);
+INCLUDE_ASM("fe/ovstateprivatemessage", onGainTransition__23cOVState_PRIVATEMESSAGEb);
 #ifdef SKIP_ASM
 extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);
 
@@ -115,7 +115,7 @@ bool cOVState_PRIVATEMESSAGE::onGainTransition(bool bFirstTime)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprivatemessage", cOVState_PRIVATEMESSAGE_addChatLine);
+INCLUDE_ASM("fe/ovstateprivatemessage", addChatLine__23cOVState_PRIVATEMESSAGEPci);
 #ifdef SKIP_ASM
 /**
  * Appends a chat line "<name>: <text>" to the chat overlay's scroller.
@@ -155,12 +155,12 @@ void cOVState_PRIVATEMESSAGE::addChatLine(char* text, int ownMessage)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprivatemessage", cOVState_PRIVATEMESSAGE_onUpdate);
+INCLUDE_ASM("fe/ovstateprivatemessage", onUpdate__23cOVState_PRIVATEMESSAGE);
 #ifdef SKIP_ASM
 /**
  * Updates the chat overlay each frame: closes it when the online pause runs out and shows incoming messages.
  *
- * After cOVState_onUpdate, if cGameComm_mGameComm exists and its mPauseTimeout or mOverlayTimeout has reached 0, it
+ * After cOVState::onUpdate, if cGameComm_mGameComm exists and its mPauseTimeout or mOverlayTimeout has reached 0, it
  * closes the engine's popups (cUIStateStack_popToState on the state stack) and sets this state's mAttrState to mode 7 with
  * mPendingDelete. While the screen exists it then reads an incoming chat packet into mszMessage
  * (cGameComm_getQueuedChat, up to 65 bytes) and appends it as the opponent's line (addChatLine).
@@ -186,7 +186,7 @@ void cOVState_PRIVATEMESSAGE::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprivatemessage", cOVState_PRIVATEMESSAGE_onPopupEvent);
+INCLUDE_ASM("fe/ovstateprivatemessage", onPopupEvent__23cOVState_PRIVATEMESSAGEP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Forgets the chat overlay's keyboard popup (mpKeyboard) when that popup reports kONPOPUPDESTROY.
@@ -205,7 +205,7 @@ void cOVState_PRIVATEMESSAGE::onPopupEvent(cUIState* pPopup, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprivatemessage", cOVState_PRIVATEMESSAGE_onWidgetEvent);
+INCLUDE_ASM("fe/ovstateprivatemessage", onWidgetEvent__23cOVState_PRIVATEMESSAGEP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Handles the chat overlay's widget events: closing it, opening the keyboard and sending the typed message.
@@ -215,9 +215,9 @@ INCLUDE_ASM("fe/ovstateprivatemessage", cOVState_PRIVATEMESSAGE_onWidgetEvent);
  * keyboard (openKeyboard, empty texts, 61 characters) and calls setIncludeKey(75, 1, 2) on it. kONKEYBOARDEND first
  * shows any incoming message (cGameComm_getQueuedChat, addChatLine), then sends the keyboard's mszEditString when it
  * is not empty (cGameComm_sendChat on cGameComm_mGameComm) and appends it as our own line. Other events go to
- * cOVState_onWidgetEvent. kONKEYBOARDEND reads mpKeyboard without checking that one is open.
+ * cOVState::onWidgetEvent. kONKEYBOARDEND reads mpKeyboard without checking that one is open.
  *
- * @param pWidget  the widget (passed on to cOVState_onWidgetEvent)
+ * @param pWidget  the widget (passed on to cOVState::onWidgetEvent)
  * @param Event  the event id
  */
 void cOVState_PRIVATEMESSAGE::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
@@ -258,7 +258,7 @@ void cOVState_PRIVATEMESSAGE::onWidgetEvent(cUIThing* pWidget, unsigned int Even
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprivatemessage", cOVState_PRIVATEMESSAGE_openKeyboard);
+INCLUDE_ASM("fe/ovstateprivatemessage", openKeyboard__23cOVState_PRIVATEMESSAGEiPcT2iii);
 #ifdef SKIP_ASM
 /**
  * Opens the chat overlay's keyboard with a prompt and a starting text.
@@ -283,7 +283,7 @@ void cOVState_PRIVATEMESSAGE::openKeyboard(int textObj, char* staticText, char* 
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstateprivatemessage", cOVState_PRIVATEMESSAGE_createKeyboard);
+INCLUDE_ASM("fe/ovstateprivatemessage", createKeyboard__23cOVState_PRIVATEMESSAGEiiii);
 #ifdef SKIP_ASM
 /**
  * Creates the chat overlay's keyboard popup and pushes it on the UI state stack.

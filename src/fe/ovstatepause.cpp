@@ -54,7 +54,7 @@
 #include "fe/ovstateprofile.h"
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepause", onCreateScreen__21cOVTemplate_PauseMenu);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "vtable.h"
@@ -154,7 +154,7 @@ void cOVTemplate_PauseMenu::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onGainTransition);
+INCLUDE_ASM("fe/ovstatepause", onGainTransition__21cOVTemplate_PauseMenub);
 #ifdef SKIP_ASM
 extern char str_pct_s_group[];
 
@@ -196,7 +196,7 @@ bool cOVTemplate_PauseMenu::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onGainFocus);
+INCLUDE_ASM("fe/ovstatepause", onGainFocus__21cOVTemplate_PauseMenuP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Recolours the pause menu rows for focus (selected or not, enabled or disabled), then gives the state focus.
@@ -236,7 +236,7 @@ void cOVTemplate_PauseMenu::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onLoseFocus__FPv);
+INCLUDE_ASM("fe/ovstatepause", onLoseFocus__21cOVTemplate_PauseMenuP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Does nothing when the pause menu loses focus; the body is empty.
@@ -247,7 +247,7 @@ void cOVTemplate_PauseMenu::onLoseFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onUpdate);
+INCLUDE_ASM("fe/ovstatepause", onUpdate__21cOVTemplate_PauseMenu);
 #ifdef SKIP_ASM
 class cUIScreen;
 
@@ -308,11 +308,11 @@ void cOVTemplate_PauseMenu::onUpdate()
 
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onDestroyScreen__FPv);
+INCLUDE_ASM("fe/ovstatepause", onDestroyScreen__21cOVTemplate_PauseMenu);
 #ifdef SKIP_ASM
 /**
  * Destroys the pause menu's screens: forgets its playing screen animation (+0xC4), then runs
- * cOVState_onDestroyScreen().
+ * cOVState::onDestroyScreen().
  *
  * The pointer at +0xC4 holds the result of cUIScreen_playFrame() while a frame animation plays.
  */
@@ -324,7 +324,7 @@ void cOVTemplate_PauseMenu::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onWidgetMenu);
+INCLUDE_ASM("fe/ovstatepause", onWidgetMenu__21cOVTemplate_PauseMenuP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Swallows menu kONOPTION and kONMISC and refuses kONNEXT in the pause menu.
@@ -347,11 +347,11 @@ int cOVTemplate_PauseMenu::onWidgetMenu(cUIMenu* menu, unsigned int event, unsig
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatepause", onWidgetEvent__21cOVTemplate_PauseMenuP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
-extern "C" void cOVTemplate_PauseMenu_setPDAIconColor(cOVTemplate_PauseMenu* self, int idx, bool on);
+extern "C" void setPDAIconColor__21cOVTemplate_PauseMenuib(cOVTemplate_PauseMenu* self, int idx, bool on);
 extern char* str_H_J_b[];
 
 
@@ -494,7 +494,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_onInputBegin__FPv);
+INCLUDE_ASM("fe/ovstatepause", onInputBegin__21cOVTemplate_PauseMenuP8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Does no input handling for the pause menu and reports the input as not handled.
@@ -508,7 +508,7 @@ bool cOVTemplate_PauseMenu::onInputBegin(cUIInput*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVTemplate_PauseMenu_setPDAIconColor);
+INCLUDE_ASM("fe/ovstatepause", setPDAIconColor__21cOVTemplate_PauseMenuib);
 #ifdef SKIP_ASM
 struct cUIScreen;
 
@@ -541,7 +541,7 @@ void cOVTemplate_PauseMenu::setPDAIconColor(int idx, bool on)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_COMPETE_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepause", onCreateScreen__22cOVState_PAUSE_COMPETE);
 #ifdef SKIP_ASM
 /**
  * Builds pause overlay 1's screen: sets its 6 menu options from gPauseCompeteMenu, then runs the shared pause-menu screen
@@ -549,7 +549,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_COMPETE_onCreateScreen);
  *
  * Sets +0xBC (On Tour mPauseMenuNumOptions) to 6, copies that many option ids from gPauseCompeteMenu into the array at +0x9C
  * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 1 and calls
- * cOVTemplate_PauseMenu_onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_COMPETE_vtbl, the vtable
+ * cOVTemplate_PauseMenu::onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_COMPETE_vtbl, the vtable
  * cOVStateManager_triggerOverlay gives overlay 1 (the career (game path 0) event pause that cOVStateManager_triggerPauseMenu opens).
  */
 void cOVState_PAUSE_COMPETE::onCreateScreen()
@@ -565,7 +565,7 @@ void cOVState_PAUSE_COMPETE::onCreateScreen()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_BIGCHAL_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepause", onCreateScreen__22cOVState_PAUSE_BIGCHAL);
 #ifdef SKIP_ASM
 /**
  * Builds pause overlay 2's screen: sets its 6 menu options from gPauseBigChallengeMenu, then runs the shared pause-menu screen
@@ -573,7 +573,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_BIGCHAL_onCreateScreen);
  *
  * Sets +0xBC (On Tour mPauseMenuNumOptions) to 6, copies that many option ids from gPauseBigChallengeMenu into the array at +0x9C
  * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 2 and calls
- * cOVTemplate_PauseMenu_onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_BIGCHAL_vtbl, the vtable
+ * cOVTemplate_PauseMenu::onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_BIGCHAL_vtbl, the vtable
  * cOVStateManager_triggerOverlay gives overlay 2 (the local-mission pause that cOVStateManager_triggerPauseMenu opens).
  */
 void cOVState_PAUSE_BIGCHAL::onCreateScreen()
@@ -589,7 +589,7 @@ void cOVState_PAUSE_BIGCHAL::onCreateScreen()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_FREERIDE_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepause", onCreateScreen__23cOVState_PAUSE_FREERIDE);
 #ifdef SKIP_ASM
 /**
  * Builds pause overlay 3's screen: sets its 7 menu options from gPauseFreerideMenu, then runs the shared pause-menu screen
@@ -597,7 +597,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_FREERIDE_onCreateScreen);
  *
  * Sets +0xBC (On Tour mPauseMenuNumOptions) to 7, copies that many option ids from gPauseFreerideMenu into the array at +0x9C
  * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 3 and calls
- * cOVTemplate_PauseMenu_onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_FREERIDE_vtbl, the vtable
+ * cOVTemplate_PauseMenu::onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_FREERIDE_vtbl, the vtable
  * cOVStateManager_triggerOverlay gives overlay 3 (the freeride (cGameMode 4) pause that cOVStateManager_triggerPauseMenu opens).
  */
 void cOVState_PAUSE_FREERIDE::onCreateScreen()
@@ -613,7 +613,7 @@ void cOVState_PAUSE_FREERIDE::onCreateScreen()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_SPOKE_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepause", onCreateScreen__20cOVState_PAUSE_SPOKE);
 #ifdef SKIP_ASM
 /**
  * Builds pause overlay 4's screen: sets its 5 menu options from gPauseSpokeMenu, then runs the shared pause-menu screen
@@ -621,7 +621,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_SPOKE_onCreateScreen);
  *
  * Sets +0xBC (On Tour mPauseMenuNumOptions) to 5, copies that many option ids from gPauseSpokeMenu into the array at +0x9C
  * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 4 and calls
- * cOVTemplate_PauseMenu_onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_SPOKE_vtbl, the vtable
+ * cOVTemplate_PauseMenu::onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_SPOKE_vtbl, the vtable
  * cOVStateManager_triggerOverlay gives overlay 4 (the game-state-11 pause that cOVStateManager_triggerPauseMenu opens).
  */
 void cOVState_PAUSE_SPOKE::onCreateScreen()
@@ -637,7 +637,7 @@ void cOVState_PAUSE_SPOKE::onCreateScreen()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_QUICKPLAY_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepause", onCreateScreen__24cOVState_PAUSE_QUICKPLAY);
 #ifdef SKIP_ASM
 /**
  * Builds pause overlay 5's screen: sets its 5 menu options from gQuickPlayMenu, then runs the shared pause-menu screen
@@ -645,7 +645,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_QUICKPLAY_onCreateScreen);
  *
  * Sets +0xBC (On Tour mPauseMenuNumOptions) to 5, copies that many option ids from gQuickPlayMenu into the array at +0x9C
  * (On Tour mPauseMenuOptions), sets the menu type +0x110 (On Tour mPauseMenuType) to 5 and calls
- * cOVTemplate_PauseMenu_onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_QUICKPLAY_vtbl, the vtable
+ * cOVTemplate_PauseMenu::onCreateScreen. It is the onCreateScreen slot (+0x24) of cOVState_PAUSE_QUICKPLAY_vtbl, the vtable
  * cOVStateManager_triggerOverlay gives overlay 5 (the fallback pause that cOVStateManager_triggerPauseMenu opens).
  */
 void cOVState_PAUSE_QUICKPLAY::onCreateScreen()
@@ -661,14 +661,14 @@ void cOVState_PAUSE_QUICKPLAY::onCreateScreen()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepause", onCreateScreen__21cOVState_PAUSE_ONLINE);
 #ifdef SKIP_ASM
 /**
  * Online pause overlay: fills in its menu items before the pause menu screen is built.
  *
  * Uses the three items of gOnlinePauseMenu (On Tour gOnlinePauseMenu), or the two of gSystemInitiatedPauseMenu (gSystemInitiatedPauseMenu)
  * when cGame_canUserActivatePauseMenu (On Tour cGame::canUserActivatePauseMenu) returns 0; copies them to +0x9C with the count at
- * +0xBC, sets +0x110 to 6 and runs cOVTemplate_PauseMenu_onCreateScreen.
+ * +0xBC, sets +0x110 to 6 and runs cOVTemplate_PauseMenu::onCreateScreen.
  */
 void cOVState_PAUSE_ONLINE::onCreateScreen()
 {
@@ -688,12 +688,12 @@ void cOVState_PAUSE_ONLINE::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepause", onCreateScreen__22cOVState_PAUSE_OPTIONS);
 #ifdef SKIP_ASM
 extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int idx);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
 
-// The pause-options settings word (same layout as cOVState_PAUSE_OPTIONS_onWidgetEvent's view). Member names are
+// The pause-options settings word (same layout as cOVState_PAUSE_OPTIONS::onWidgetEvent's view). Member names are
 // tBEOptionDB's (be/beintoption.h, [O]); a view because the two flag bits are read signed here.
 struct sOptions_PO {
     unsigned int iRadioBigVolume : 4;
@@ -922,7 +922,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onPreRender2D);
+INCLUDE_ASM("fe/ovstatepause", onPreRender2D__22cOVState_PAUSE_OPTIONS);
 #ifdef SKIP_ASM
 extern "C" void DisableTextWidget(void* obj);
 
@@ -966,7 +966,7 @@ void cOVState_PAUSE_OPTIONS::onPreRender2D()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatepause", onWidgetEvent__22cOVState_PAUSE_OPTIONSP8cUIThingUi);
 #ifdef SKIP_ASM
 struct sOptions_A238 {
     unsigned int iRadioBigVolume : 4;
@@ -1006,8 +1006,8 @@ static inline cCamera* Camera_A238(int view)
  * Handles the in-game options widgets: Save opens the profile save, Triangle closes the screen, and a changed
  * value is stored and applied at once.
  *
- * Cross (kONNEXT) on "save" pushes a new 0x27C-byte "Save Profile" state (cOVState_PROFILE_cOVState_PROFILE, kind 0x2A)
- * as a special state; Triangle (kONPREV) closes this state (cUIStateStack_pop).
+ * Cross (kONNEXT) on "save" pushes a new 0x27C-byte "Save Profile" state (cOVState_PROFILE::cOVState_PROFILE, kind
+ * 0x2A) as a special state; Triangle (kONPREV) closes this state (cUIStateStack_pop).
  * A value change (kONCHANGE) writes the widget's value into the settings word cBEOptionInterface_mOption and applies
  * it: HUD mode, player 1 / 2 camera (cChaseCameraController_switchCamera_UserChange on game view 1 / 2), music /
  * effects / speech volume, DJ and arcade audio; in a network game EATalksl sets the voice level (value x 10). The
@@ -1080,14 +1080,14 @@ void cOVState_PAUSE_OPTIONS::onWidgetEvent(cUIThing* obj, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onUpdate);
+INCLUDE_ASM("fe/ovstatepause", onUpdate__22cOVState_PAUSE_OPTIONS);
 #ifdef SKIP_ASM
 struct cUIScreen;
 
 /**
  * Closes the in-game options when an online pause or overlay timeout runs out.
  *
- * After cOVState_onUpdate(), if a cGameComm exists and its mPauseTimeout or mOverlayTimeout is 0, plays the
+ * After cOVState::onUpdate(), if a cGameComm exists and its mPauseTimeout or mOverlayTimeout is 0, plays the
  * screen's "TransitionOut" frame and closes the state (cUIStateStack_pop).
  */
 void cOVState_PAUSE_OPTIONS::onUpdate()
@@ -1108,7 +1108,7 @@ void cOVState_PAUSE_OPTIONS::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onWidgetMenu);
+INCLUDE_ASM("fe/ovstatepause", onWidgetMenu__22cOVState_PAUSE_OPTIONSP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Tells the options menu how to react to a button: the press animation alone, or with the item's sound.
@@ -1141,7 +1141,7 @@ int cOVState_PAUSE_OPTIONS::onWidgetMenu(cUIMenu* menu, unsigned int key, unsign
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onWidgetListBox);
+INCLUDE_ASM("fe/ovstatepause", onWidgetListBox__22cOVState_PAUSE_OPTIONSP10cUIListBoxUi);
 #ifdef SKIP_ASM
 /**
  * Tells a list box how to react to input: Triangle animates silently, moves also play a sound.
@@ -1157,7 +1157,7 @@ int cOVState_PAUSE_OPTIONS::onWidgetListBox(cUIListBox* pListBox, unsigned int E
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onWidgetPair);
+INCLUDE_ASM("fe/ovstatepause", onWidgetPair__22cOVState_PAUSE_OPTIONSP7cUIPairUi);
 #ifdef SKIP_ASM
 /**
  * Tells a pair widget how to react to input: Cross animates silently, Triangle also plays a sound.
@@ -1173,11 +1173,11 @@ int cOVState_PAUSE_OPTIONS::onWidgetPair(cUIPair* pPair, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepause", onCreateScreen__27cOVState_PAUSE_ONLINE_ERROR);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cOVState_PAUSE_ONLINE_ERROR_enableCancelButton(cOVState_PAUSE_ONLINE_ERROR* self, bool on);
-extern "C" void cOVState_PAUSE_ONLINE_ERROR_setContinueOptionVisible(cOVState_PAUSE_ONLINE_ERROR* self, int visible);
+extern "C" void enableCancelButton__27cOVState_PAUSE_ONLINE_ERRORb(cOVState_PAUSE_ONLINE_ERROR* self, bool on);
+extern "C" void setContinueOptionVisible__27cOVState_PAUSE_ONLINE_ERRORi(cOVState_PAUSE_ONLINE_ERROR* self, int visible);
 
 /**
  * Builds the online-error pause screen ("265InGameError"), picks the error text and starts checking the
@@ -1189,7 +1189,7 @@ extern "C" void cOVState_PAUSE_ONLINE_ERROR_setContinueOptionVisible(cOVState_PA
  * mbShouldDisplayAuxInfo, the flag that gates the ping texts. TextError's attribute bit 0x80 (mAttr) is set.
  * Text_CancelGame reads kT_BTNOK after the local finish, else kT_OVRCancelEvent (choice 0); it, the four button
  * graphics and the continue option start hidden. With a cGameComm it pings the lobby server for 3 s (cGameComm_startServerPing),
- * stores the start time in miStartPingTick, hides Cancel (cOVState_PAUSE_ONLINE_ERROR_enableCancelButton) and shows
+ * stores the start time in miStartPingTick, hides Cancel (cOVState_PAUSE_ONLINE_ERROR::enableCancelButton) and shows
  * kT_PauseErrorCheckingServer; without one it shows Cancel. The TextError branch reads cGameComm_mGameComm before that
  * null check.
  */
@@ -1288,7 +1288,7 @@ void cOVState_PAUSE_ONLINE_ERROR::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_onGainTransition__FPv);
+INCLUDE_ASM("fe/ovstatepause", onGainTransition__27cOVState_PAUSE_ONLINE_ERRORb);
 #ifdef SKIP_ASM
 /**
  * Ends the online-error pause overlay's gain transition at once.
@@ -1304,19 +1304,19 @@ bool cOVState_PAUSE_ONLINE_ERROR::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_onUpdate);
+INCLUDE_ASM("fe/ovstatepause", onUpdate__27cOVState_PAUSE_ONLINE_ERROR);
 #ifdef SKIP_ASM
-extern "C" void cOVState_PAUSE_ONLINE_ERROR_displayPingTimedOut(cOVState_PAUSE_ONLINE_ERROR* self);
-extern "C" void cOVState_PAUSE_ONLINE_ERROR_displayPingReceived(cOVState_PAUSE_ONLINE_ERROR* self);
+extern "C" void displayPingTimedOut__27cOVState_PAUSE_ONLINE_ERROR(cOVState_PAUSE_ONLINE_ERROR* self);
+extern "C" void displayPingReceived__27cOVState_PAUSE_ONLINE_ERROR(cOVState_PAUSE_ONLINE_ERROR* self);
 
 /**
  * Per-frame update of the online error overlay: reports the result of the connection ping once it is known.
  *
- * Calls cOVState_onUpdate(). While a ping is pending (+0x9C) and cGameComm_mGameComm exists: if its timer (mPingTimer)
+ * Calls cOVState::onUpdate(). While a ping is pending (+0x9C) and cGameComm_mGameComm exists: if its timer (mPingTimer)
  * has run out with no reply (mPingReceived == 0), it clears the comm's mPingResult and shows the timed-out message
- * (cOVState_PAUSE_ONLINE_ERROR_displayPingTimedOut()). If a reply came, it shows the received message
- * (cOVState_PAUSE_ONLINE_ERROR_displayPingReceived()) when a race is in progress, the local rider has not finished and
- * mCheating[0] is clear, else it hides the "TextInfo" object. In both cases it then calls cOVState_PAUSE_ONLINE_ERROR_enableCancelButton(self, 1)
+ * (cOVState_PAUSE_ONLINE_ERROR::displayPingTimedOut()). If a reply came, it shows the received message
+ * (cOVState_PAUSE_ONLINE_ERROR::displayPingReceived()) when a race is in progress, the local rider has not finished and
+ * mCheating[0] is clear, else it hides the "TextInfo" object. In both cases it then calls cOVState_PAUSE_ONLINE_ERROR::enableCancelButton(self, 1)
  * and clears +0x9C; with no reply and time left it waits.
  */
 void cOVState_PAUSE_ONLINE_ERROR::onUpdate()
@@ -1346,14 +1346,14 @@ void cOVState_PAUSE_ONLINE_ERROR::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_enableCancelButton);
+INCLUDE_ASM("fe/ovstatepause", enableCancelButton__27cOVState_PAUSE_ONLINE_ERRORb);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the online-error overlay's "Cancel game" option.
  *
  * Sets the "Text_CancelGame" text visible and live (setVisible(@p on), setStatic(!@p on)). When showing it, also gives
  * the "Menu_b" menu the focus (setFocus(1)) and selects its entry 1 (cUIMenu_setSelectedByIndex). The online-error
- * overlay's cOVState_PAUSE_ONLINE_ERROR_onCreateScreen and cOVState_PAUSE_ONLINE_ERROR_onUpdate call it.
+ * overlay's cOVState_PAUSE_ONLINE_ERROR::onCreateScreen and cOVState_PAUSE_ONLINE_ERROR::onUpdate call it.
  *
  * @param on  true to show and select the option, false to hide it and make it static
  */
@@ -1371,19 +1371,19 @@ void cOVState_PAUSE_ONLINE_ERROR::enableCancelButton(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatepause", onWidgetEvent__27cOVState_PAUSE_ONLINE_ERRORP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void cOVState_PAUSE_ONLINE_ERROR_doContinueCancel(cOVState_PAUSE_ONLINE_ERROR* self, cUIThing* item,
+extern "C" void doContinueCancel__27cOVState_PAUSE_ONLINE_ERRORP8cUIThingUi(cOVState_PAUSE_ONLINE_ERROR* self, cUIThing* item,
                                                              int msg);
-extern "C" void cOVState_PAUSE_ONLINE_ERROR_setContinueHighLight(cOVState_PAUSE_ONLINE_ERROR* self, bool on);
-extern "C" void cOVState_PAUSE_ONLINE_ERROR_setCancelHighLight(cOVState_PAUSE_ONLINE_ERROR* self, bool on);
+extern "C" void setContinueHighLight__27cOVState_PAUSE_ONLINE_ERRORb(cOVState_PAUSE_ONLINE_ERROR* self, bool on);
+extern "C" void setCancelHighLight__27cOVState_PAUSE_ONLINE_ERRORb(cOVState_PAUSE_ONLINE_ERROR* self, bool on);
 
 /**
  * Online pause error overlay: handles its Continue/Cancel widgets.
  *
- * Ignores a null widget. kONNEXT (select) runs cOVState_PAUSE_ONLINE_ERROR_doContinueCancel; kONGAINFOCUS (focus)
+ * Ignores a null widget. kONNEXT (select) runs cOVState_PAUSE_ONLINE_ERROR::doContinueCancel; kONGAINFOCUS (focus)
  * highlights the widget gaining focus (Text_CancelGame or Text_ContinueGame) and unhighlights the other with
- * cOVState_PAUSE_ONLINE_ERROR_setCancelHighLight/cOVState_PAUSE_ONLINE_ERROR_setContinueHighLight.
+ * cOVState_PAUSE_ONLINE_ERROR::setCancelHighLight/cOVState_PAUSE_ONLINE_ERROR::setContinueHighLight.
  *
  * @param item  the widget
  * @param msg   the event (tUIStateEvent)
@@ -1416,14 +1416,14 @@ void cOVState_PAUSE_ONLINE_ERROR::onWidgetEvent(cUIThing* item, unsigned int msg
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_displayPingTimedOut);
+INCLUDE_ASM("fe/ovstatepause", displayPingTimedOut__27cOVState_PAUSE_ONLINE_ERROR);
 #ifdef SKIP_ASM
 struct cUIText;
 
 /**
  * Reports that the server check timed out: TextInfo gets kT_PauseErrorServerCheckTimedOut.
  *
- * Called by the overlay update (cOVState_PAUSE_ONLINE_ERROR_onUpdate) when the ping runs out with no reply. The text is set only
+ * Called by the overlay update (cOVState_PAUSE_ONLINE_ERROR::onUpdate) when the ping runs out with no reply. The text is set only
  * while +0xA0 is set, and TextInfo's visibility is set to +0xA0 without a null check on the object.
  */
 void cOVState_PAUSE_ONLINE_ERROR::displayPingTimedOut()
@@ -1439,7 +1439,7 @@ void cOVState_PAUSE_ONLINE_ERROR::displayPingTimedOut()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_displayPingReceived);
+INCLUDE_ASM("fe/ovstatepause", displayPingReceived__27cOVState_PAUSE_ONLINE_ERROR);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1447,7 +1447,7 @@ struct cUIText;
  * Reports that the server answered, so the opponent dropped: shows kT_PauseErrorOpponentDisconnected and the
  * continue option.
  *
- * Called by cOVState_PAUSE_ONLINE_ERROR_onUpdate when a reply came while the race runs, the local rider has not finished and this
+ * Called by cOVState_PAUSE_ONLINE_ERROR::onUpdate when a reply came while the race runs, the local rider has not finished and this
  * machine is not flagged. The text is set only while +0xA0 is set; TextInfo's visibility becomes +0xA0 (no
  * null check), then setContinueOptionVisible(self, 1).
  */
@@ -1465,7 +1465,7 @@ void cOVState_PAUSE_ONLINE_ERROR::displayPingReceived()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_doContinueCancel);
+INCLUDE_ASM("fe/ovstatepause", doContinueCancel__27cOVState_PAUSE_ONLINE_ERRORP8cUIThingUi);
 #ifdef SKIP_ASM
 extern "C" void finishRemotePlayer__3cAI(void* p);
 
@@ -1497,13 +1497,13 @@ void cOVState_PAUSE_ONLINE_ERROR::doContinueCancel(cUIThing* item, unsigned int 
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_setContinueOptionVisible);
+INCLUDE_ASM("fe/ovstatepause", setContinueOptionVisible__27cOVState_PAUSE_ONLINE_ERRORi);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the "continue racing" choice of the online-error screen.
  *
  * Text_ContinueGame gets kT_OVRContinueRacing, is static while hidden (slot 8, setStatic), takes
- * visibility @p visible and choice 4, which cOVState_PAUSE_ONLINE_ERROR_doContinueCancel answers with cAI::finishRemotePlayer. When shown,
+ * visibility @p visible and choice 4, which cOVState_PAUSE_ONLINE_ERROR::doContinueCancel answers with cAI::finishRemotePlayer. When shown,
  * "Menu" selects row 0.
  *
  * @param visible  nonzero to show the option (On Tour bVisible)
@@ -1525,7 +1525,7 @@ void cOVState_PAUSE_ONLINE_ERROR::setContinueOptionVisible(int visible)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_setContinueHighLight);
+INCLUDE_ASM("fe/ovstatepause", setContinueHighLight__27cOVState_PAUSE_ONLINE_ERRORb);
 #ifdef SKIP_ASM
 // A tARGB with EA's (A, R, G, B) constructor (ours has none).
 struct tARGBInit : tARGB {
@@ -1556,7 +1556,7 @@ void cOVState_PAUSE_ONLINE_ERROR::setContinueHighLight(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_setCancelHighLight);
+INCLUDE_ASM("fe/ovstatepause", setCancelHighLight__27cOVState_PAUSE_ONLINE_ERRORb);
 #ifdef SKIP_ASM
 /**
  * Highlights or unhighlights the Cancel option of the online pause error overlay.

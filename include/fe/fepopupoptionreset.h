@@ -11,7 +11,7 @@
 //
 // Size 0x4C:
 //   [R] cMemMan_alloc(76, "cFEPopupOptionReset") + cUIState_cUIState1(mem, mpEngine, this state), vtable, byte 0x48 = 0
-//       in cFEStateOptions_saveOptionPrompt and cFEStateOptionsGame / HUD / Sound / Controller_onWidgetEvent;
+//       in cFEStateOptions::saveOptionPrompt and cFEStateOptionsGame / HUD / Sound / Controller_onWidgetEvent;
 //   [O] On Tour's class is 0x4C: char mAccept at 0x48.
 // Base: cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8); not a cFEState (slot 6 is cUIState_onGainFocus; the
 // dtor stores cFEPopupOptionReset_vtbl and runs cUIState__cUIState). Vtable cFEPopupOptionReset_vtbl (0x0046B3D0,
@@ -49,9 +49,9 @@ struct cFEPopupOptionReset : public cUIState {
     cFEPopupOptionReset(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent), mAccept(0) {}
 #endif
     virtual ~cFEPopupOptionReset();   // g++'s own symbol _$_19cFEPopupOptionReset (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEPopupOptionReset_onCreateScreen");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int) __asm__("cFEPopupOptionReset_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int event) __asm__("cFEPopupOptionReset_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void* getData(int msg) __asm__("cFEPopupOptionReset_getData");
 };

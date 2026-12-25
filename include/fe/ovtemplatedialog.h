@@ -9,14 +9,14 @@
 //
 // cOVTemplate_Dialog: vtable cOVTemplate_Dialog_vtbl; constructor cOVTemplate_Dialog_cOVTemplate_Dialog (out of
 // line, no callers), destructor cOVTemplate_Dialog__cOVTemplate_Dialog. On Tour size 0x94 = 0x90 + mDialogType. Its
-// methods are cOVTemplate_Dialog_onCreateScreen / onWidgetCreate / onWidgetEvent / onWidgetMenu / onUpdate.
+// methods are cOVTemplate_Dialog::onCreateScreen / onWidgetCreate / onWidgetEvent / onWidgetMenu / onUpdate.
 //
 // The dialog overlays add no members: each is cMemMan_alloc(0xA0, "cOVStateOverlay") with its own vtable (all
 // slots but the destructor are the template's, except cOVState_QUIT's onUpdate) and mDialogType set by the
 // factory (cOVStateManager_triggerOverlay / triggerPopup):
 //   id 23 kind 0 cOVState_RESTART_vtbl            "kT_OVRCMNRestartEvent"
-//   id 24 kind 1 cOVState_QUIT_vtbl               "kT_OVRCMNQuitGame" (constructor cOVState_QUIT_cOVState_QUIT, own
-//                                                 method cOVState_QUIT_onUpdate)
+//   id 24 kind 1 cOVState_QUIT_vtbl               "kT_OVRCMNQuitGame" (constructor cOVState_QUIT::cOVState_QUIT, own
+//                                                 method cOVState_QUIT::onUpdate)
 //   id 25 kind 2 cOVState_RESTARTCHALLENGE_vtbl   "kT_OVRCMNRestartChal"
 //   id 26 kind 3 cOVState_QUITCHALLENGE_vtbl      "kT_OVRCMNQuitChal"
 //   id 27 kind 4 cOVState_QUITCOMPETITION_vtbl    "kT_CMNQuitEventQues"
@@ -27,7 +27,7 @@
 // in On Tour's tOVStateEnum order (RESTART, QUIT, RESTARTCHALLENGE, QUITCHALLENGE, QUITCOMPETITION, GIVEUP; SAVEPROMPT
 // after AUTOSAVE, retail id 37), and each kind's title text above (onCreateScreen) fits its name. On Tour's
 // QUITCHALLENGE / QUITCOMPETITION / RESTART / RESTARTCHALLENGE / GIVEUP / SAVEPROMPT are all 0x94 = the
-// template's size. So cOVState_QUIT_onUpdate and the template's methods take a cOVTemplate_Dialog*.
+// template's size. So cOVState_QUIT::onUpdate and the template's methods take a cOVTemplate_Dialog*.
 //
 // Derives from cOVState (fe/ovstate.h, 0x9C); its own members at their retail offsets. Evidence tags:
 //   [R] retail's constructors (the cOVState part is inlined: mOVID, mDoneTransition, mAllowPauseMenu, mRemovePDA,
@@ -58,7 +58,7 @@ struct cOVTemplate_Dialog : public cOVState {
     // cOVTemplate_Dialog's notes on cOVState's fields:
     //   mRemovePDA: [U] onWidgetEvent sets it
     // --- cOVTemplate_Dialog (On Tour: size 0x94)
-    int mDialogType;                // 0x09C [O]; [R] the factory and cOVState_QUIT_cOVState_QUIT store the dialog kind (0-6, see
+    int mDialogType;                // 0x09C [O]; [R] the factory and cOVState_QUIT::cOVState_QUIT store the dialog kind (0-6, see
                                     //       above); [U] onCreateScreen / onWidgetCreate / onWidgetEvent switch on it
 
     // The dialog kinds (mDialogType; names ours, after the overlay that stores each): [R]
@@ -75,16 +75,15 @@ struct cOVTemplate_Dialog : public cOVState {
     // cOVTemplate_Dialog_cOVTemplate_Dialog stays a C function
     cOVTemplate_Dialog(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
 
-    // Methods bound to their retail symbols by asm labels.
     // inline and empty: the seven dialogs' destructors inline it; retail's out-of-line copy
     // cOVTemplate_Dialog__cOVTemplate_Dialog stays a C function
     virtual ~cOVTemplate_Dialog() {}
-    virtual void onWidgetCreate(cUIThing* item) __asm__("cOVTemplate_Dialog_onWidgetCreate");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int) __asm__("cOVTemplate_Dialog_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* w, unsigned int ev) __asm__("cOVTemplate_Dialog_onWidgetEvent");
-    virtual void onCreateScreen() __asm__("cOVTemplate_Dialog_onCreateScreen");
+    virtual void onWidgetCreate(cUIThing* item);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
+    virtual void onWidgetEvent(cUIThing* w, unsigned int ev);
+    virtual void onCreateScreen();
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onUpdate() __asm__("cOVTemplate_Dialog_onUpdate");
+    virtual void onUpdate();
 };
 
 CHECK_OFFSET(cOVTemplate_Dialog, mDialogType, 0x9C);
@@ -95,9 +94,9 @@ RETAIL_VTABLE_ALIAS("_vt$18cOVTemplate_Dialog", "cOVTemplate_Dialog_vtbl")
 // 0xA0); its only own slot is onUpdate. Constructor and destructor in fe/all_in_one_fe.cpp.
 struct cOVState_QUIT : public cOVTemplate_Dialog {
     // the vptr: [R] cOVState_QUIT_vtbl (0x004748F8)
-    cOVState_QUIT(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVState_QUIT_cOVState_QUIT");
+    cOVState_QUIT(cUIEngine* engine, tOVStateEnum overlayId);
     virtual ~cOVState_QUIT();   // g++'s own symbol _$_13cOVState_QUIT (the retail label renamed)
-    virtual void onUpdate() __asm__("cOVState_QUIT_onUpdate");
+    virtual void onUpdate();
 };
 
 CHECK_SIZE(cOVState_QUIT, 0xA0);
@@ -186,7 +185,7 @@ RETAIL_VTABLE_ALIAS("_vt$19cOVState_SAVEPROMPT", "cOVState_SAVEPROMPT_vtbl")
 // overlay manager in cOVStateManager_mpPDATemplate (cOVStateManager_addPDATemplate pushes it as an explicit state,
 // cOVStateManager_removePDATemplate takes it down). A plain cUIState, not a cOVState.
 // EA's source file is not known. Retail code: onCreateScreen in fe/ovstates (0x0020A778); the dtor
-// cPDATemplate__cPDATemplate and the ctor cPDATemplate_cPDATemplate in fe/all_in_one_fe (0x0021CA88, 0x0021CAA8).
+// cPDATemplate__cPDATemplate and the ctor cPDATemplate::cPDATemplate in fe/all_in_one_fe (0x0021CA88, 0x0021CAA8).
 //
 // Size 0x48: [R] cMemMan_alloc(0x48, "PDATemplate") + cUIState_cUIState(mem, pEngine) + vtable in
 // cOVStateManager_addPDATemplate; [O] On Tour's class is 0x48 (no members).
@@ -204,13 +203,12 @@ struct cPDATemplate : public cUIState {
     //   mpEngine: [U] onCreateScreen adds "PDATemplate" and "bganim1" through it
     //   mpScreen: [U] onCreateScreen stores the "PDATemplate" screen and looks "temperature" up on it
 
-    // Methods bound to their retail symbols by asm labels.
-    cPDATemplate(cUIEngine* engine) __asm__("cPDATemplate_cPDATemplate");
+    cPDATemplate(cUIEngine* engine);
     // retail's destructor cPDATemplate__cPDATemplate stays a C function: it stores no vptr (an implicit destructor's
     // codegen), and g++ 2.95's `cPDATemplate::~cPDATemplate() {}` stores cPDATemplate_vtbl first; declared first, it
     // keeps the vtable out of the units defining the overrides
     virtual ~cPDATemplate();
-    virtual void onCreateScreen() __asm__("cPDATemplate_onCreateScreen");
+    virtual void onCreateScreen();
 };
 
 CHECK_SIZE(cPDATemplate, 0x48);
@@ -231,7 +229,7 @@ RETAIL_VTABLE_ALIAS("_vt$12cPDATemplate", "cPDATemplate_vtbl")
 // (fe/ovstate.h) and the ctor writes nothing past mOVID (0x98). Retail never calls the out-of-line ctor.
 // Base: cOVState (fe/ovstate.h, 0x9C) : cUIState : cListNode (vptr at 0x8). The ctor runs cUIState_cUIState, the
 // inlined cOVState ctor (mOVID, the three bools, cOVState_vtbl, mszChatBuff = " "), then stores cOVTemplate_Simple_vtbl
-// (cOVTemplate_Simple_vtbl, 25 slots: 1 dtor, 4 onCreateScreen, 19 onWidgetEvent, 20 onWidgetMenu, 25 cOVState_allowPauseMenu); the
+// (cOVTemplate_Simple_vtbl, 25 slots: 1 dtor, 4 onCreateScreen, 19 onWidgetEvent, 20 onWidgetMenu, 25 cOVState::allowPauseMenu); the
 // dtor stores cOVState_vtbl and runs cUIState__cUIState.
 // Derives from cOVState (fe/ovstate.h); its own members at their retail offsets. fe/ovstate.h has the inherited fields'
 // full evidence. Evidence tags: [R] retail's ctors / dtor; [P] the July 2003 preview (fe/ovstate.h); [U] how retail
@@ -253,7 +251,7 @@ struct cOVTemplate_Simple : public cOVState {
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
         __asm__("cOVTemplate_Simple_onWidgetMenu");
     virtual void onWidgetEvent(cUIThing* widget, unsigned int key) __asm__("cOVTemplate_Simple_onWidgetEvent");
-    virtual void onCreateScreen() __asm__("cOVTemplate_Simple_onCreateScreen");
+    virtual void onCreateScreen();
 
     static int optionLabelTable[2] __asm__("cOVTemplate_Simple_optionLabelTable");
 };

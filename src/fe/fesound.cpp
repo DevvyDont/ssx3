@@ -49,11 +49,11 @@
 #include "fe/festateubertrick.h"
 
 #ifdef SKIP_ASM
-extern "C" void* cFESound_cFESound(cFESound* self);
+extern "C" void* __8cFESound(cFESound* self);
 #endif
 
 //100%
-INCLUDE_ASM("fe/fesound", cFESound_cFESound);
+INCLUDE_ASM("fe/fesound", __8cFESound);
 #ifdef SKIP_ASM
 /**
  * Constructs the front end's sound interface.
@@ -67,7 +67,7 @@ cFESound::cFESound()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fesound", cFESound_playSound);
+INCLUDE_ASM("fe/fesound", playSound__8cFESoundi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -105,7 +105,7 @@ void cFESound::playSound(int sel)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fesound", cOVSound_cOVSound);
+INCLUDE_ASM("fe/fesound", __8cOVSound);
 #ifdef SKIP_ASM
 /**
  * Constructs the overlay sound interface.
@@ -119,7 +119,7 @@ cOVSound::cOVSound()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fesound", cOVSound_playSound);
+INCLUDE_ASM("fe/fesound", playSound__8cOVSoundi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**

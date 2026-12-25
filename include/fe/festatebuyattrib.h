@@ -33,23 +33,23 @@ struct cFEStateBuyAttrib : public cFEState {
     cUIMenu* pAttribMenu;           // 0x0AC [O]
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateBuyAttrib(cUIEngine* engine) __asm__("cFEStateBuyAttrib_cFEStateBuyAttrib");
-    cFEStateBuyAttrib() __asm__("cFEStateBuyAttrib_cFEStateBuyAttrib1");
-    void updateLevels() __asm__("cFEStateBuyAttrib_updateLevels");
-    void updateCostPerLevel() __asm__("cFEStateBuyAttrib_updateCostPerLevel");
-    void updateExperienceDisplay() __asm__("cFEStateBuyAttrib_updateExperienceDisplay");
-    void updateTotalCost() __asm__("cFEStateBuyAttrib_updateTotalCost");
-    void updateBank() __asm__("cFEStateBuyAttrib_updateBank");
-    void buyExperience() __asm__("cFEStateBuyAttrib_buyExperience");
+    cFEStateBuyAttrib(cUIEngine* engine);
+    cFEStateBuyAttrib();
+    void updateLevels();
+    void updateCostPerLevel();
+    void updateExperienceDisplay();
+    void updateTotalCost();
+    void updateBank();
+    void buyExperience();
     virtual ~cFEStateBuyAttrib();   // g++'s own symbol _$_17cFEStateBuyAttrib (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateBuyAttrib_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* widget) __asm__("cFEStateBuyAttrib_onWidgetCreate");
-    virtual bool onGainTransition(bool on) __asm__("cFEStateBuyAttrib_onGainTransition");
-    virtual void onInputAlways(cUIInput* w) __asm__("cFEStateBuyAttrib_onInputAlways");
-    virtual void onGainFocus(cUIState*) __asm__("cFEStateBuyAttrib_onGainFocus");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int) __asm__("cFEStateBuyAttrib_onWidgetMenu");
-    virtual void onPopupEvent(cUIState* sender, unsigned int msg) __asm__("cFEStateBuyAttrib_onPopupEvent");
-    virtual void onWidgetEvent(cUIThing* obj, unsigned int msg) __asm__("cFEStateBuyAttrib_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* widget);
+    virtual bool onGainTransition(bool on);
+    virtual void onInputAlways(cUIInput* w);
+    virtual void onGainFocus(cUIState*);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int);
+    virtual void onPopupEvent(cUIState* sender, unsigned int msg);
+    virtual void onWidgetEvent(cUIThing* obj, unsigned int msg);
 
     static const int attributeOrder[] __asm__("cFEStateBuyAttrib_attributeOrder");
 };

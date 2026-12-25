@@ -16,7 +16,7 @@
 INCLUDE_ASM("fe/feridermanager", __15cFERiderManager);
 #ifdef SKIP_ASM
 /**
- * Constructs the front end's rider manager: constructs its two riders (cFERider_cFERider, 0xCE0 bytes each).
+ * Constructs the front end's rider manager: constructs its two riders (cFERider::cFERider, 0xCE0 bytes each).
  */
 cFERiderManager::cFERiderManager()
 {
@@ -39,12 +39,12 @@ cFERiderManager::~cFERiderManager()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feridermanager", cFERiderManager_init);
+INCLUDE_ASM("fe/feridermanager", init__15cFERiderManager);
 #ifdef SKIP_ASM
 /**
  * Numbers the front end's two riders: sets each one's profile index (+0x4) to its slot (0, 1).
  *
- * cRealFE_load calls it on the rider manager.
+ * cRealFE::load calls it on the rider manager.
  */
 void cFERiderManager::init()
 {
@@ -58,12 +58,12 @@ void cFERiderManager::init()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feridermanager", cFERiderManager_purge);
+INCLUDE_ASM("fe/feridermanager", purge__15cFERiderManager);
 #ifdef SKIP_ASM
 /**
- * Purges both of the front end's riders (cFERider purge, cFERider_purge).
+ * Purges both of the front end's riders (cFERider purge, cFERider::purge).
  *
- * cRealFE_purge calls it on the rider manager.
+ * cRealFE::purge calls it on the rider manager.
  */
 void cFERiderManager::purge()
 {
@@ -75,10 +75,10 @@ void cFERiderManager::purge()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feridermanager", cFERiderManager_setHumanCharacter);
+INCLUDE_ASM("fe/feridermanager", setHumanCharacter__15cFERiderManageriii);
 #ifdef SKIP_ASM
 /**
- * Sets the character of front-end rider @p idx (cFERider_setCharID on that rider).
+ * Sets the character of front-end rider @p idx (cFERider::setCharID on that rider).
  *
  * @param idx  the rider (human index)
  * @param charId   the character id
@@ -91,7 +91,7 @@ void cFERiderManager::setHumanCharacter(int idx, int charId, int loadAll)
 #endif
 
 //100%
-INCLUDE_ASM("fe/feridermanager", cFERiderManager_getHuman);
+INCLUDE_ASM("fe/feridermanager", getHuman__15cFERiderManageri);
 #ifdef SKIP_ASM
 /**
  * Returns front-end rider @p index (the manager plus 0xCE0 x index).
@@ -106,7 +106,7 @@ void* cFERiderManager::getHuman(int index)
 #endif
 
 //100%
-INCLUDE_ASM("fe/feridermanager", cFERiderManager_getHuman1);
+INCLUDE_ASM("fe/feridermanager", getHuman1__15cFERiderManageri);
 #ifdef SKIP_ASM
 /**
  * Returns front-end rider @p index (the manager plus 0xCE0 x index).
@@ -121,7 +121,7 @@ cFERider* cFERiderManager::getHuman1(int index)
 #endif
 
 //100%
-INCLUDE_ASM("fe/feridermanager", cFERiderManager_isHumanVisible);
+INCLUDE_ASM("fe/feridermanager", isHumanVisible__15cFERiderManageri);
 #ifdef SKIP_ASM
 /**
  * Reports whether front-end rider @p index is shown (its +0xCC8).
@@ -136,10 +136,10 @@ int cFERiderManager::isHumanVisible(int index)
 #endif
 
 //100%
-INCLUDE_ASM("fe/feridermanager", cFERiderManager_setHumanVisible);
+INCLUDE_ASM("fe/feridermanager", setHumanVisible__15cFERiderManagerii);
 #ifdef SKIP_ASM
 /**
- * Shows or hides front-end rider @p i (cFERider_setVisible on that rider).
+ * Shows or hides front-end rider @p i (cFERider::setVisible on that rider).
  *
  * @param i  the rider
  * @param visible  nonzero to show it
@@ -151,14 +151,14 @@ void cFERiderManager::setHumanVisible(int i, int visible)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/feridermanager", cFERiderManager_render);
+INCLUDE_ASM("fe/feridermanager", render__15cFERiderManager);
 #ifdef SKIP_ASM
 /**
  * Renders the front end's shown riders.
  *
  * Sets the graphics manager's front-end textures (cGraphicsMan members: viewport 6's specular texture id to 46 and
  * rim texture id to 47, the specular texture mSpecTexID to effect texture 46), then renders each rider whose
- * mVisible is set (cFERider_render).
+ * mVisible is set (cFERider::render).
  */
 void cFERiderManager::render()
 {
@@ -189,10 +189,10 @@ void cFERiderManager::render()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feridermanager", cFERiderManager_update);
+INCLUDE_ASM("fe/feridermanager", update__15cFERiderManager);
 #ifdef SKIP_ASM
 /**
- * Updates both front-end riders (cFERider_update).
+ * Updates both front-end riders (cFERider::update).
  */
 void cFERiderManager::update()
 {

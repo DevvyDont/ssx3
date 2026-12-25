@@ -12,7 +12,7 @@
 //
 // Size 0xC:
 //   [R] the ctor writes 0x0, 0x4 and 0x8; every derived class starts its own members at 0xC (cGame's AI, cLoadScreen's
-//       mpUI, cFE's mpUI; cFE_cFE builds its camera at 0x10).
+//       mpUI, cFE's mpUI; cFE::cFE builds its camera at 0x10).
 //   [O] On Tour's class is 0xC too: cAppModule's vptr, float FadeTimer, bool IsEnding (1 byte there; a word in retail:
 //       the methods use lw/sw).
 // Base: cAppModule (On Tour size 0x4: no data, only the vptr at 0x0). Vtable cFadeScreen_vtbl (0x0047D980, 7 slots, On

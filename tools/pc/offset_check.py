@@ -1233,7 +1233,7 @@ def resolve(rets, hops=3):
 SELFTEST = (   # (rev, file, function, class, offset, expected): `wrong`, or the member column of a `same` site
     # the pre-fix sources of the crashes the first version missed
     ("d7c5c7f9^", "src/fe/fememcardcallbacks.cpp", "notifyK1D8700", "cMCOverlayManager", 0x440, "wrong"),   # CA_01
-    ("d7c5c7f9^", "src/fe/fememcard.cpp", "cFEStateMemCard_callbackConfirmFormat", "cMCOverlayManager", 0x428,
+    ("d7c5c7f9^", "src/fe/fememcard.cpp", "callbackConfirmFormat__15cFEStateMemCard", "cMCOverlayManager", 0x428,
      "wrong"),
     ("ece85b04^", "src/fe/ovtemplatedialog.cpp", "Rider_D5A8", "cAI", 0x40, "wrong"),   # GP_01
     ("ece85b04", "src/sound/soundsys.cpp", "cSSXAudio_SpeakPAResult", "cAI", 0x28, "wrong"),   # PA_01
@@ -1242,7 +1242,7 @@ SELFTEST = (   # (rev, file, function, class, offset, expected): `wrong`, or the
     # data after a header, the head of a plain class below its first probed member, an earlier array element
     ("4038e359", "src/fe/all_in_one_fe.cpp", "renderWipeoutMeter", "cOVStateHUD1P", 0x4D4, "mpGenTexElem+0x40"),
     ("4038e359", "src/fe/festatecharselect.cpp", "updateWidget", "cUIProgress", 0x80, "mNumValues"),
-    ("4038e359", "src/fe/festateoptions.cpp", "cFEStateOptionsSound_updateWidget", "cUIThing", 0x78,
+    ("4038e359", "src/fe/festateoptions.cpp", "updateWidget__20cFEStateOptionsSound", "cUIThing", 0x78,
      "{11 derived}"),
     ("4038e359", "src/intersect/worldsphtree.cpp", "overlapObj_33A3D8", "nash_Node", 0x158,
      "tPatchRecord::m_fvMin"),

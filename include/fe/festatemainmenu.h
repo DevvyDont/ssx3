@@ -30,17 +30,16 @@ struct cFEStateMainMenu : public cFEState {
     char mNumOfCtrl;                   // 0x055 [O]
     char unk_056[0x2];                 // 0x056 padding
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateMainMenu() __asm__("cFEStateMainMenu_cFEStateMainMenu");
-    cFEStateMainMenu(cUIEngine* engine) __asm__("cFEStateMainMenu_cFEStateMainMenu1");
+    cFEStateMainMenu();
+    cFEStateMainMenu(cUIEngine* engine);
     virtual ~cFEStateMainMenu();   // g++'s own symbol _$_16cFEStateMainMenu (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateMainMenu_onCreateScreen");
-    virtual void onPreRender2D() __asm__("cFEStateMainMenu_onPreRender2D");
-    virtual void onWidgetCreate(cUIThing* item) __asm__("cFEStateMainMenu_onWidgetCreate");
-    virtual void onUpdate() __asm__("cFEStateMainMenu_onUpdate");
-    virtual void onWidgetEvent(cUIThing* item_, unsigned int type) __asm__("cFEStateMainMenu_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int) __asm__("cFEStateMainMenu_onWidgetMenu");
-    virtual void onPopupEvent(cUIState* obj, unsigned int msg) __asm__("cFEStateMainMenu_onPopupEvent");
+    virtual void onCreateScreen();
+    virtual void onPreRender2D();
+    virtual void onWidgetCreate(cUIThing* item);
+    virtual void onUpdate();
+    virtual void onWidgetEvent(cUIThing* item_, unsigned int type);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
+    virtual void onPopupEvent(cUIState* obj, unsigned int msg);
 };
 
 CHECK_OFFSET(cFEStateMainMenu, mGoToNextState, 0x048);

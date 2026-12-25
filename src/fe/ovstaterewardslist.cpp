@@ -7,10 +7,10 @@
 #include "bx/bxutil.h"
 
 //100%
-INCLUDE_ASM("fe/ovstaterewardslist", cOVStateRewardsList_onCreateScreen);
+INCLUDE_ASM("fe/ovstaterewardslist", onCreateScreen__19cOVStateRewardsList);
 #ifdef SKIP_ASM
 /**
- * Creates the overlay rewards-list screen "rewardslist", then runs cOVState_onCreateScreen().
+ * Creates the overlay rewards-list screen "rewardslist", then runs cOVState::onCreateScreen().
  */
 void cOVStateRewardsList::onCreateScreen()
 {
@@ -25,7 +25,7 @@ void cOVStateRewardsList::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstaterewardslist", cOVStateRewardsList_onWidgetEvent);
+INCLUDE_ASM("fe/ovstaterewardslist", onWidgetEvent__19cOVStateRewardsListP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Handles the rewards list's select and back events by pushing the state the custom interface returns.

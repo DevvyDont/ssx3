@@ -163,7 +163,7 @@ INCLUDE_ASM("main/loadscreens", cFadeScreen_cFadeScreen);
 /**
  * Constructs a screen fade: vtable cFadeScreen_vtbl, fade timer (+0x4) 0.2, ending flag (+0x8) 0.
  *
- * cGame_cGame, cFE_cFE, the debug front end and the load-screen constructors call it for their fade base.
+ * cGame_cGame, cFE::cFE, the debug front end and the load-screen constructors call it for their fade base.
  */
 cFadeScreen::cFadeScreen()
 {
@@ -229,7 +229,7 @@ static inline float Clamp231D60(float v, float lo, float hi)
  * Does nothing and returns false while the timer (+0x4) is 0 or less. Otherwise pushes a copy of the draw state, resets
  * it to sDrawState::s_defaultDrawState, sets the full-screen viewport and the identity matrix and the blend bits, draws
  * a quad from (-1, -1) to (1, 1) with colour {alpha, 0, 0, 0} through c2DRender_drawRect4 (G2D), and pops the draw
- * state. cGame_render, cRealFE_render, cDebugFE_render and cFELoadScreen_render call it.
+ * state. cGame_render, cRealFE::render, cDebugFE::render and cFELoadScreen_render call it.
  *
  * @return true once the fade is fully opaque (alpha >= 1)
  */
@@ -602,7 +602,7 @@ INCLUDE_ASM("main/loadscreens", cPreFELoadScreen_cPreFELoadScreen__FPv);
 /**
  * Constructs the pre-front-end load screen: clears the ending flag (+0x4) and stores the vtable cPreFELoadScreen_vtbl.
  *
- * cFECustom_getNextState, cGame_exit and cDebugMenuScreen_update build it when they go back to the front end.
+ * cFECustom_getNextState, cGame_exit and cDebugMenuScreen::update build it when they go back to the front end.
  */
 cPreFELoadScreen::cPreFELoadScreen()
 {
@@ -836,7 +836,7 @@ extern "C" void* cUIState_cUIState(void* self, void* engine);
  * Calls GrMan's InitTextures (slot 44) with 0x100, builds a 0x70-byte UI engine (tag "UIEngine") into mpUI, loads
  * "data/ui/su" (cUIEngine_loadFile), gives it SSXApp's FELocale (mpLocaleInterface) and Fonts (mpFontInterface) and a
  * new 0x1C-byte cFEInput (tag "GLUIInput", vtable cFEInput_vtbl, fields cleared) as its mpInput. Type
- * (meStartScreen_type) eStartScreen_Legal pushes a cFEStateMemCard (584 bytes, cFEStateMemCard_cFEStateMemCard1);
+ * (meStartScreen_type) eStartScreen_Legal pushes a cFEStateMemCard (584 bytes, cFEStateMemCard::cFEStateMemCard);
  * eStartScreen_Progressive pushes a 72-byte "cFEStateProgressive" (cUIState base cUIState_cUIState, vtable
  * cFEStateProgressive_vtbl); any other type pushes nothing. Load slot (+0x14) of cStartScreen_vtbl.
  */

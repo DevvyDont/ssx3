@@ -33,14 +33,14 @@ struct cFEStateLodge : public cFEState {
     enum { kPathQuit = 6, kPathSaveProgress = 0x10, kPathSaveBeforeQuit = 0x11 };
 
     // Methods bound to their retail symbols by asm labels.
-    cFEStateLodge(cUIEngine* engine) __asm__("cFEStateLodge_cFEStateLodge");
-    cFEStateLodge() __asm__("cFEStateLodge_cFEStateLodge1");
+    cFEStateLodge(cUIEngine* engine) __asm__("__13cFEStateLodgeP9cUIEngine");
+    cFEStateLodge();
     virtual ~cFEStateLodge();   // g++'s own symbol _$_13cFEStateLodge (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateLodge_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* w) __asm__("cFEStateLodge_onWidgetCreate");
-    virtual void onPopupEvent(cUIState* msg, unsigned int id) __asm__("cFEStateLodge_onPopupEvent");
-    virtual void onWidgetEvent(cUIThing* w, unsigned int event) __asm__("cFEStateLodge_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int) __asm__("cFEStateLodge_onWidgetMenu");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* w);
+    virtual void onPopupEvent(cUIState* msg, unsigned int id);
+    virtual void onWidgetEvent(cUIThing* w, unsigned int event);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int);
 };
 
 CHECK_OFFSET(cFEStateLodge, mCheatCharID, 0x048);

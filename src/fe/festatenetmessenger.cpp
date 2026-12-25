@@ -70,15 +70,15 @@
 #include "fe/festateruleselect.h"
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_cFEStateNetMessenger);
+INCLUDE_ASM("fe/festatenetmessenger", __20cFEStateNetMessengerP9cUIEngineP11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Constructs the online messenger (buddy list) screen state.
  *
- * Runs the cFEStateNet constructor cFEStateNet_cFEStateNet with @p pEngine and @p pParentState, then stores the
+ * Runs the cFEStateNet constructor cFEStateNet::cFEStateNet with @p pEngine and @p pParentState, then stores the
  * messenger vtable cFEStateNetMessenger_vtbl and sets mHashName to 70 (0x46). The cBXString members mszFoundName,
  * mszSearchName and mszShownName start as the shared empty string (cBXString_EmptyString), miSelectedIndex is -1, and
- * mLastRefreshFrame, the mNames vector's three pointers and miScrollOffset are zeroed. Its only caller, cFEStateNet_openMessenger,
+ * mLastRefreshFrame, the mNames vector's three pointers and miScrollOffset are zeroed. Its only caller, cFEStateNet::openMessenger,
  * allocates the object with cMemMan_alloc(0x6FC, "cFEStateNetMessenger").
  *
  * @param pEngine  the UI engine (stored in mpEngine by the base constructor)
@@ -100,18 +100,18 @@ cFEStateNetMessenger::cFEStateNetMessenger(cUIEngine* pEngine, cFEStateNet* pPar
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_publishPresence);
+INCLUDE_ASM("fe/festatenetmessenger", publishPresence__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_isLoggedIn(void* self);
 
 /**
  * Publishes the player's buddy presence as "in the messenger" (cFEStateNetMessenger's vtable entry 32).
  *
- * Overrides cFEStateNet's cFEStateNet_publishPresence, which cFEStateNet_onGainFocus calls. Takes the buddy manager
+ * Overrides cFEStateNet's cFEStateNet::publishPresence, which cFEStateNet::onGainFocus calls. Takes the buddy manager
  * (BuddyMan_mBuddyMan, created with BuddyMan_createInstance when missing and reconnected with BuddyMan_reconnect when BuddyMan_isLoggedIn
  * says it is not connected; disconnects the lobby with LobbyMan_disconnect if it is still missing) and calls
  * BuddyMan_setPresence(.., 1, 10, 0, 0, 0): show state 1, LOCID 10, which other players' messengers print as
- * "kT_279PresenceMessenger" (cFEStateNet_showBuddyPresence). Declared without parameters although the vtable passes the state.
+ * "kT_279PresenceMessenger" (cFEStateNet::showBuddyPresence). Declared without parameters although the vtable passes the state.
  */
 void cFEStateNetMessenger::publishPresence()
 {
@@ -131,7 +131,7 @@ void cFEStateNetMessenger::publishPresence()
 //100%
 INCLUDE_ASM("fe/festatenetmessenger", _$_20cFEStateNetMessenger);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetMessenger_clearNames(cFEStateNetMessenger* self);
+extern "C" void clearNames__20cFEStateNetMessenger(cFEStateNetMessenger* self);
 
 static inline void Dealloc1A3EA0(void** p, int n)
 {
@@ -160,17 +160,17 @@ cFEStateNetMessenger::~cFEStateNetMessenger()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onCreateScreen);
+INCLUDE_ASM("fe/festatenetmessenger", onCreateScreen__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetMessenger_rebuildNameList(cFEStateNetMessenger* self);
-extern "C" void cFEStateNetMessenger_redrawList(cFEStateNetMessenger* self);
+extern "C" void rebuildNameList__20cFEStateNetMessenger(cFEStateNetMessenger* self);
+extern "C" void redrawList__20cFEStateNetMessenger(cFEStateNetMessenger* self);
 
 /**
  * Creates the messenger's UI screen and fills it.
  *
  * Adds the screen "279EAMessenger" (GetHashValue32 of str_279EAMessenger) through cUIEngine_addScreenByHashName with
- * this state as owner and stores it in mpScreen. When it exists, plays frame 0, loads the buddy names (cFEStateNetMessenger_rebuildNameList)
- * and draws the list (cFEStateNetMessenger_redrawList).
+ * this state as owner and stores it in mpScreen. When it exists, plays frame 0, loads the buddy names (cFEStateNetMessenger::rebuildNameList)
+ * and draws the list (cFEStateNetMessenger::redrawList).
  */
 void cFEStateNetMessenger::onCreateScreen()
 {
@@ -186,14 +186,14 @@ void cFEStateNetMessenger::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onUpdate);
+INCLUDE_ASM("fe/festatenetmessenger", onUpdate__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
 /**
  * Per-frame update of the messenger screen; redraws the buddy list about once a second.
  *
  * Reads the frame counter (cAppMan_TheAppMan + 0x18). When 1 to 59 frames have passed since mLastRefreshFrame it only
- * runs cFEStateNet's update (cFEStateNet_onUpdate); otherwise it stores the frame in mLastRefreshFrame, redraws the list
- * (cFEStateNetMessenger_redrawList) and then runs cFEStateNet_onUpdate.
+ * runs cFEStateNet's update (cFEStateNet::onUpdate); otherwise it stores the frame in mLastRefreshFrame, redraws the list
+ * (cFEStateNetMessenger::redrawList) and then runs cFEStateNet::onUpdate.
  */
 void cFEStateNetMessenger::onUpdate()
 {
@@ -210,15 +210,15 @@ void cFEStateNetMessenger::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_fillHelpPopup);
+INCLUDE_ASM("fe/festatenetmessenger", fillHelpPopup__20cFEStateNetMessengerP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the messenger's help popup: its title, three description lines and five button hints.
  *
- * cFEStateNetMessenger's vtable entry 25, called by cFEStateNet_onWidgetEvent (widget event 7) on the new
- * cFEStateNetHelpPopup before it is pushed. Sets 5 options (cFEStateNetHelpPopup_setNumHelpOptions__FPvi), the title id (muiScreenName)
- * ("kT_BTNEAMessenger"), the descriptions kT_HELP279BuddiesOnline / ReadMessages / StoreBuddies (cFEStateNetHelpPopup_setDescription__FPvii) and the
- * options (cFEStateNetHelpPopup_setOption__FPviii, text and icon): ChangeHighlight 3, SelectBuddy 0, FindUser 2, Previous 1,
+ * cFEStateNetMessenger's vtable entry 25, called by cFEStateNet::onWidgetEvent (widget event 7) on the new
+ * cFEStateNetHelpPopup before it is pushed. Sets 5 options (cFEStateNetHelpPopup::setNumHelpOptions), the title id (muiScreenName)
+ * ("kT_BTNEAMessenger"), the descriptions kT_HELP279BuddiesOnline / ReadMessages / StoreBuddies (cFEStateNetHelpPopup::setDescription) and the
+ * options (cFEStateNetHelpPopup::setOption, text and icon): ChangeHighlight 3, SelectBuddy 0, FindUser 2, Previous 1,
  * kT_POPUPCMNNextChallenge 6.
  *
  * @param popup  the cFEStateNetHelpPopup to fill
@@ -239,16 +239,16 @@ void cFEStateNetMessenger::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onInputBegin);
+INCLUDE_ASM("fe/festatenetmessenger", onInputBegin__20cFEStateNetMessengerP8cUIInput);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetMessenger_selectMenuItem(cFEStateNetMessenger* self, int a1);
+extern "C" void selectMenuItem__20cFEStateNetMessengeri(cFEStateNetMessenger* self, int a1);
 
 /**
  * Handles the start of an input on the messenger screen: L1 jumps to the buddy with something pending.
  *
- * Calls @p obj's virtual at vtable entry 27 (cFEInput_isLShift1 for a cFEInput). When it is set, selects entry
- * miSelectedIndex (set by cFEStateNetMessenger_selectPendingBuddy to the buddy whose challenge or message waits first) in the "playerMenu" menu
- * (cFEStateNetMessenger_selectMenuItem) and reports the input handled.
+ * Calls @p obj's virtual at vtable entry 27 (cFEInput::isLShift1 for a cFEInput). When it is set, selects entry
+ * miSelectedIndex (set by cFEStateNetMessenger::selectPendingBuddy to the buddy whose challenge or message waits first) in the "playerMenu" menu
+ * (cFEStateNetMessenger::selectMenuItem) and reports the input handled.
  *
  * @param obj  the input (On Tour: cUIInput* pInput)
  * @return 1 when L1 was pressed, otherwise 0
@@ -267,7 +267,7 @@ bool cFEStateNetMessenger::onInputBegin(cUIInput* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetmessenger", onWidgetCreate__20cFEStateNetMessengerP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -304,12 +304,12 @@ void cFEStateNetMessenger::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onWidgetMenu);
+INCLUDE_ASM("fe/festatenetmessenger", onWidgetMenu__20cFEStateNetMessengerP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Tracks the buddy list's scrolling: a menu scroll event stores the new top row and redraws the list.
  *
- * On @p event kSCROLLUPDATE, stores @p value in miScrollOffset, redraws the list (cFEStateNetMessenger_redrawList) and returns 0. Any
+ * On @p event kSCROLLUPDATE, stores @p value in miScrollOffset, redraws the list (cFEStateNetMessenger::redrawList) and returns 0. Any
  * other event returns 257 (0x101, kDODEFAULT) and changes nothing.
  *
  * @param pMenu  the menu widget (unused)
@@ -329,7 +329,7 @@ int cFEStateNetMessenger::onWidgetMenu(cUIMenu* pMenu, unsigned int event, unsig
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetmessenger", onWidgetEvent__20cFEStateNetMessengerP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -342,18 +342,19 @@ INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onWidgetEvent);
  *
  * By @p msg:
  * - kONGAINFOCUS: for the row "persona%02d" i (0..14) that @p pWidget is, selects buddy i + miScrollOffset
- *   (cFEStateNetMessenger_showBuddyDetails, cFEStateNetMessenger_showRowSelectIcon, cFEStateNetMessenger_placeScrollThumb) and highlights the row (cFEStateNetMessenger_colourRow(.., i, 1)), then runs
- *   cFEStateNet's handler cFEStateNet_onWidgetEvent.
+ *   (cFEStateNetMessenger::showBuddyDetails, cFEStateNetMessenger::showRowSelectIcon, cFEStateNetMessenger::placeScrollThumb) and highlights the row (cFEStateNetMessenger::colourRow(.., i, 1)), then runs
+ *   cFEStateNet's handler cFEStateNet::onWidgetEvent.
  * - kONLOSEFOCUS: hides that row's "ps2X%02d" icon, sets @p pWidget's colour (virtual setColour) to (1, 0, 0, 0) and
- *   recolours the row by the buddy's state (cFEStateNetMessenger_colourRow(.., i, 0)), then cFEStateNet_onWidgetEvent.
+ *   recolours the row by the buddy's state (cFEStateNetMessenger::colourRow(.., i, 0)), then
+ *   cFEStateNet::onWidgetEvent.
  * - kONNEXT (a row picked): takes the buddy at index @p pWidget's mMiscData from the BuddyMan session (created and
- *   connected on demand), makes that name the current user (cFEStateNet_setTargetUser) and opens the user popup (cFEStateNet_openUserPopup).
+ *   connected on demand), makes that name the current user (cFEStateNet::setTargetUser) and opens the user popup (cFEStateNet::openUserPopup).
  * - kONPREV: reports kONSCREENPOPUPPREV to the parent state (its onPopupEvent, vtable entry 17).
- * - kONMISC: opens the keyboard popup (cFEStateNet_openKeyboardWithLabelID: title kT_231FindPlayer, id kKeyboardFindUser, at most 16
+ * - kONMISC: opens the keyboard popup (cFEStateNet::openKeyboardWithLabelID: title kT_231FindPlayer, id kKeyboardFindUser, at most 16
  *   characters), sets its words +0x438 and +0x58 to 1 and changes two keys (cKeyboardPopup_setIncludeKey 75 on, 53
  *   off).
- * - kONKEYBOARDEND: cFEStateNetMessenger_handleKeyboardText (find the typed user, or send to the current one).
- * - anything else: cFEStateNet_onWidgetEvent.
+ * - kONKEYBOARDEND: cFEStateNetMessenger::handleKeyboardText (find the typed user, or send to the current one).
+ * - anything else: cFEStateNet::onWidgetEvent.
  *
  * @param pWidget  the widget (On Tour: cUIThing* pWidget)
  * @param msg  the widget event
@@ -440,7 +441,7 @@ void cFEStateNetMessenger::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_getBuddyStatus);
+INCLUDE_ASM("fe/festatenetmessenger", getBuddyStatus__20cFEStateNetMessengeri);
 #ifdef SKIP_ASM
 extern "C" int func_00263338(void* self, int a1);
 
@@ -462,7 +463,7 @@ static inline void* GetSession_001A4670()
  * Classifies a roster entry for the buddy list's row colour: flagged, online or offline.
  *
  * Returns kBuddyFlagged when the BuddyMan roster entry has flag 0x100000 (BuddyMan_isTempEntry), kBuddyOnline when
- * func_00263338 reports it online, else kBuddyOffline. cFEStateNetMessenger_colourRow colours them light blue, grey and dark blue.
+ * func_00263338 reports it online, else kBuddyOffline. cFEStateNetMessenger::colourRow colours them light blue, grey and dark blue.
  *
  * @param idx  BuddyMan roster index
  * @return kBuddyFlagged, kBuddyOffline or kBuddyOnline as above
@@ -480,7 +481,7 @@ int cFEStateNetMessenger::getBuddyStatus(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_getNameIndexForRow);
+INCLUDE_ASM("fe/festatenetmessenger", getNameIndexForRow__20cFEStateNetMessengeri);
 #ifdef SKIP_ASM
 /**
  * Returns the mNames index shown in a visible buddy-list row: miScrollOffset + @p row.
@@ -495,9 +496,9 @@ int cFEStateNetMessenger::getNameIndexForRow(int row)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_handleKeyboardText);
+INCLUDE_ASM("fe/festatenetmessenger", handleKeyboardText__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetMessenger_startFindUser(cFEStateNetMessenger* self, void* a1);
+extern "C" void startFindUser__20cFEStateNetMessengerPv(cFEStateNetMessenger* self, void* a1);
 
 static inline void* GetSession_001A4750()
 {
@@ -516,9 +517,9 @@ static inline void* GetSession_001A4750()
 /**
  * Handles the text typed in the messenger's keyboard popup, by the keyboard's id (its miMiscData).
  *
- * kKeyboardFindUser (find user, opened by cFEStateNetMessenger_onWidgetEvent): cFEStateNetMessenger_startFindUser with the keyboard's
- * mszEditString (+0x74). kKeyboardMessage (opened by cFEStateNet_openPlayerMessages): sends the text as a private message to the current
- * user (BuddyMan_sendMessage with cFEStateNet_getTargetUser's name). Other ids are ignored.
+ * kKeyboardFindUser (find user, opened by cFEStateNetMessenger::onWidgetEvent): cFEStateNetMessenger::startFindUser with the keyboard's
+ * mszEditString (+0x74). kKeyboardMessage (opened by cFEStateNet::openPlayerMessages): sends the text as a private message to the current
+ * user (BuddyMan_sendMessage with cFEStateNet::getTargetUser's name). Other ids are ignored.
  */
 void cFEStateNetMessenger::handleKeyboardText()
 {
@@ -535,17 +536,17 @@ void cFEStateNetMessenger::handleKeyboardText()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_startFindUser);
+INCLUDE_ASM("fe/festatenetmessenger", startFindUser__20cFEStateNetMessengerPv);
 #ifdef SKIP_ASM
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 
 /**
  * Starts a find-user search for a typed name, or rejects a name shorter than 3 characters.
  *
- * Short names get a one-button popup (cFEStateNet_createPopup (createPopup)): "kT_POPUP220PersonaNameLength", OK, layer 3, id
+ * Short names get a one-button popup (cFEStateNet::createPopup (createPopup)): "kT_POPUP220PersonaNameLength", OK, layer 3, id
  * 2054. Otherwise it shows a button-less "kT_POPUP231SubmittingFind" popup (id 2055, mbReceivePrev 0), stores the name
  * in mszSearchName (cBXString_operatorE1) and sends the lobby's find request LobbyMan_findPlayer(LobbyMan_mLobbyMan, name);
- * the reply arrives as event 227 (cFEStateNetMessenger_showUserFoundPopup) or an error 258 (cFEStateNetMessenger_handleErrorEvent).
+ * the reply arrives as event 227 (cFEStateNetMessenger::showUserFoundPopup) or an error 258 (cFEStateNetMessenger::handleErrorEvent).
  *
  * @param text  the typed name (C string)
  */
@@ -579,16 +580,16 @@ void cFEStateNetMessenger::startFindUser(void* text)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onFoundUserPopupEvent);
+INCLUDE_ASM("fe/festatenetmessenger", onFoundUserPopupEvent__20cFEStateNetMessengerPvi);
 #ifdef SKIP_ASM
 /**
  * Handles the "user found" popup (id 2057): the first option opens the user-actions popup for the found player.
  *
- * cFEStateNetMessenger's vtable entry 33 (cFEStateNetMessenger_onPopupEvent routes popup 2057 here). On
+ * cFEStateNetMessenger's vtable entry 33 (cFEStateNetMessenger::onPopupEvent routes popup 2057 here). On
  * kONSCREENPOPUPOPTION0, unless mszFoundName is the player's own persona (strcasecmp with
- * LobbyMan_mLobbyMan->mPersona), it makes that name the current user (cFEStateNet_setTargetUser) and opens the user popup
- * cFEStateNet_openUserPopup. Other events go to cFEStateNet's popup handler cFEStateNet_onPopupEvent. kONSCREENPOPUPOPTION0 is not
- * passed to cFEStateNet_onPopupEvent.
+ * LobbyMan_mLobbyMan->mPersona), it makes that name the current user (cFEStateNet::setTargetUser) and opens the user popup
+ * cFEStateNet::openUserPopup. Other events go to cFEStateNet's popup handler cFEStateNet::onPopupEvent. kONSCREENPOPUPOPTION0 is not
+ * passed to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param event  popup event (kONSCREENPOPUPOPTION0 + option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY closed)
@@ -607,17 +608,17 @@ void cFEStateNetMessenger::onFoundUserPopupEvent(void* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onUserActionsPopupEvent);
+INCLUDE_ASM("fe/festatenetmessenger", onUserActionsPopupEvent__20cFEStateNetMessengerPvUi);
 #ifdef SKIP_ASM
 /**
  * Handles the 4/5-option user-actions popup (id 2059) for the current user: challenge, message, messenger, block.
  *
- * cFEStateNetMessenger's vtable entry 34. Option events: kONSCREENPOPUPOPTION0 challenge (cFEStateNet_challengePlayer(.., 1));
- * OPTION1 closes the popup and reads or sends a message (cFEStateNet_openPlayerMessages); OPTION2 adds or removes the user from the
- * messenger (cFEStateNet_toggleBuddy: kBuddyRosterFull shows "MaxBuddiesExceeded" via cFEStateNet_showMaxBuddiesPopup, else the popup is closed),
- * then rebuilds (cFEStateNetMessenger_rebuildNameList) and redraws (cFEStateNetMessenger_redrawList) the list; OPTION3 blocks or unblocks (cFEStateNet_toggleBlockPlayer, same
- * error check), then rebuilds the list without redrawing. Anything else goes to cFEStateNet_onPopupEvent. The current
- * user is cFEStateNet_getTargetUser's name.
+ * cFEStateNetMessenger's vtable entry 34. Option events: kONSCREENPOPUPOPTION0 challenge (cFEStateNet::challengePlayer(.., 1));
+ * OPTION1 closes the popup and reads or sends a message (cFEStateNet::openPlayerMessages); OPTION2 adds or removes the user from the
+ * messenger (cFEStateNet::toggleBuddy: kBuddyRosterFull shows "MaxBuddiesExceeded" via cFEStateNet::showMaxBuddiesPopup, else the popup is closed),
+ * then rebuilds (cFEStateNetMessenger::rebuildNameList) and redraws (cFEStateNetMessenger::redrawList) the list; OPTION3 blocks or unblocks (cFEStateNet::toggleBlockPlayer, same
+ * error check), then rebuilds the list without redrawing. Anything else goes to cFEStateNet::onPopupEvent. The current
+ * user is cFEStateNet::getTargetUser's name.
  *
  * @param popup  the popup that sent the event
  * @param kind  popup event
@@ -661,15 +662,15 @@ void cFEStateNetMessenger::onUserActionsPopupEvent(void* popup, unsigned int kin
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onOfflineUserActionsPopupEvent);
+INCLUDE_ASM("fe/festatenetmessenger", onOfflineUserActionsPopupEvent__20cFEStateNetMessengerPvUi);
 #ifdef SKIP_ASM
 /**
  * Handles the 3-option user-actions popup (id 2060, offline users): message, messenger add/remove, block.
  *
  * cFEStateNetMessenger's vtable entry 35. kONSCREENPOPUPOPTION0 closes the popup and reads or sends a message
- * (cFEStateNet_openPlayerMessages); OPTION1 adds or removes the messenger entry (cFEStateNet_toggleBuddy) and OPTION2 blocks or unblocks
- * (cFEStateNet_toggleBlockPlayer); both show "MaxBuddiesExceeded" (cFEStateNet_showMaxBuddiesPopup) on kBuddyRosterFull, else close the popup, then
- * rebuild and redraw the list (cFEStateNetMessenger_rebuildNameList, cFEStateNetMessenger_redrawList). Anything else goes to cFEStateNet_onPopupEvent.
+ * (cFEStateNet::openPlayerMessages); OPTION1 adds or removes the messenger entry (cFEStateNet::toggleBuddy) and OPTION2 blocks or unblocks
+ * (cFEStateNet::toggleBlockPlayer); both show "MaxBuddiesExceeded" (cFEStateNet::showMaxBuddiesPopup) on kBuddyRosterFull, else close the popup, then
+ * rebuild and redraw the list (cFEStateNetMessenger::rebuildNameList, cFEStateNetMessenger::redrawList). Anything else goes to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param kind  popup event
@@ -711,14 +712,14 @@ void cFEStateNetMessenger::onOfflineUserActionsPopupEvent(void* popup, unsigned 
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onPopupEvent);
+INCLUDE_ASM("fe/festatenetmessenger", onPopupEvent__20cFEStateNetMessengerP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Routes an event from one of the messenger's popups to the handler for that popup.
  *
  * Switches on the popup's miMiscData (the id its creator gave it): 2057 goes to the messenger's own
- * virtual at vtable entry 33 (cFEStateNetMessenger_onFoundUserPopupEvent), 2059 to entry 34 (cFEStateNetMessenger_onUserActionsPopupEvent) and 2060 to entry 35 (cFEStateNetMessenger_onOfflineUserActionsPopupEvent),
- * each with (@p pPopup, @p popupEvent); any other popup goes to cFEStateNet's handler cFEStateNet_onPopupEvent.
+ * virtual at vtable entry 33 (cFEStateNetMessenger::onFoundUserPopupEvent), 2059 to entry 34 (cFEStateNetMessenger::onUserActionsPopupEvent) and 2060 to entry 35 (cFEStateNetMessenger::onOfflineUserActionsPopupEvent),
+ * each with (@p pPopup, @p popupEvent); any other popup goes to cFEStateNet's handler cFEStateNet::onPopupEvent.
  *
  * @param pPopup  the popup (On Tour: cUIState* pPopup)
  * @param popupEvent  the popup event
@@ -749,7 +750,7 @@ void cFEStateNetMessenger::onPopupEvent(cUIState* pPopup, unsigned int popupEven
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_showUserFoundPopup);
+INCLUDE_ASM("fe/festatenetmessenger", showUserFoundPopup__20cFEStateNetMessengerPQ26online15FindPlayerEvent);
 #ifdef SKIP_ASM
 extern "C" void* cBXString_operatorE(void* self, void* other);
 
@@ -758,7 +759,7 @@ extern "C" void* cBXString_operatorE(void* self, void* other);
  *
  * Copies the event's persona name (+0x8) into mszFoundName and its online flag (+0x10) into mbFoundOnline, then shows a
  * one-option popup titled "kT_POPUP279UserFound" whose option is the found name (layer 3, id 2057, handled by
- * cFEStateNetMessenger_onFoundUserPopupEvent).
+ * cFEStateNetMessenger::onFoundUserPopupEvent).
  *
  * @param src  the find-player event
  */
@@ -780,12 +781,12 @@ void cFEStateNetMessenger::showUserFoundPopup(online_FindPlayerEvent* src)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_showLookingForSelfPopup);
+INCLUDE_ASM("fe/festatenetmessenger", showLookingForSelfPopup__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
 /**
  * Shows the "you are looking for yourself" popup ("kT_279LookingForSelf", one OK button, id 2056).
  *
- * Called by the messenger's message handler cFEStateNetMessenger_onNetEvent on event 270. The text goes in the popup's title slot
+ * Called by the messenger's message handler cFEStateNetMessenger::onNetEvent on event 270. The text goes in the popup's title slot
  * (mtTitle), not the message.
  */
 void cFEStateNetMessenger::showLookingForSelfPopup()
@@ -802,7 +803,7 @@ void cFEStateNetMessenger::showLookingForSelfPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_showFindUserError);
+INCLUDE_ASM("fe/festatenetmessenger", showFindUserError__20cFEStateNetMessengerPQ26online10ErrorEvent);
 #ifdef SKIP_ASM
 extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 
@@ -812,7 +813,7 @@ extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
  *
  * 'iper' (0x69706572): prints mszSearchName into "kT_POPUP279InvalidName" (sprintf1 into mustrMessage) and shows it as
  * a unicode message titled "kT_POPUP279UserNotFound" with OK (id 2058). 'inam' (0x696E616D): the
- * "kT_POPUP220PersonaNameLength" popup (id 2054). Other codes go to cFEStateNet's message handler cFEStateNet_onNetEvent with
+ * "kT_POPUP220PersonaNameLength" popup (id 2054). Other codes go to cFEStateNet's message handler cFEStateNet::onNetEvent with
  * the event's type.
  *
  * @param msg  the error event (type 258)
@@ -861,13 +862,13 @@ void cFEStateNetMessenger::showFindUserError(online_ErrorEvent* msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_handleErrorEvent);
+INCLUDE_ASM("fe/festatenetmessenger", handleErrorEvent__20cFEStateNetMessengeriPv);
 #ifdef SKIP_ASM
 /**
- * Routes an error event to cFEStateNetMessenger_showFindUserError while the find-user popup (id 2055) is up, else to cFEStateNet's handler.
+ * Routes an error event to cFEStateNetMessenger::showFindUserError while the find-user popup (id 2055) is up, else to cFEStateNet's handler.
  *
  * Checks that the state shows a popup (mAttrState & 6) and that mpPopup's miMiscData is 2055; otherwise calls
- * cFEStateNet_onNetEvent.
+ * cFEStateNet::onNetEvent.
  *
  * @param msgId  event type
  * @param data  the event
@@ -887,25 +888,25 @@ void cFEStateNetMessenger::handleErrorEvent(int msgId, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onNetEvent);
+INCLUDE_ASM("fe/festatenetmessenger", onNetEvent__20cFEStateNetMessengeriPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cFEStateNetMessenger_appendFlaggedNames(cFEStateNetMessenger* self);
-extern "C" void cFEStateNetMessenger_selectPendingBuddy(cFEStateNetMessenger* self);
+extern "C" void appendFlaggedNames__20cFEStateNetMessenger(cFEStateNetMessenger* self);
+extern "C" void selectPendingBuddy__20cFEStateNetMessenger(cFEStateNetMessenger* self);
 
 /**
  * Handles the online events delivered to the messenger (cFEStateNetMessenger's vtable entry 31).
  *
- * 263 rebuilds the name list (cFEStateNetMessenger_rebuildNameList) and then, like
+ * 263 rebuilds the name list (cFEStateNetMessenger::rebuildNameList) and then, like
  * 234/236/237/239/241/kNetEvent_BuddyRosterUpdate/265/kNetEvent_BuddyAdd/kNetEvent_BuddyDelete/274/275, unless the
- * disconnect popup is up (mDisconnectPopupOpen), adds new roster names (cFEStateNetMessenger_appendFlaggedNames), re-picks the pending buddy
- * (cFEStateNetMessenger_selectPendingBuddy), redraws the list (cFEStateNetMessenger_redrawList) and refreshes the open user popup (cFEStateNet_refreshUserPopup). 270 shows
- * cFEStateNetMessenger_showLookingForSelfPopup, 227 the find result (cFEStateNetMessenger_showUserFoundPopup), kNetEvent_Error errors go to cFEStateNetMessenger_handleErrorEvent. Anything else
- * refreshes the user popup and goes to cFEStateNet's handler cFEStateNet_onNetEvent, whose result is returned.
+ * disconnect popup is up (mDisconnectPopupOpen), adds new roster names (cFEStateNetMessenger::appendFlaggedNames), re-picks the pending buddy
+ * (cFEStateNetMessenger::selectPendingBuddy), redraws the list (cFEStateNetMessenger::redrawList) and refreshes the open user popup (cFEStateNet::refreshUserPopup). 270 shows
+ * cFEStateNetMessenger::showLookingForSelfPopup, 227 the find result (cFEStateNetMessenger::showUserFoundPopup), kNetEvent_Error errors go to cFEStateNetMessenger::handleErrorEvent. Anything else
+ * refreshes the user popup and goes to cFEStateNet's handler cFEStateNet::onNetEvent, whose result is returned.
  *
  * @param eventType  event type
  * @param eventData  the event
- * @return 0, or cFEStateNet_onNetEvent's result for unhandled events
+ * @return 0, or cFEStateNet::onNetEvent's result for unhandled events
  */
 int cFEStateNetMessenger::onNetEvent(int eventType, void* eventData)
 {
@@ -940,7 +941,7 @@ int cFEStateNetMessenger::onNetEvent(int eventType, void* eventData)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_placeScrollThumb);
+INCLUDE_ASM("fe/festatenetmessenger", placeScrollThumb__20cFEStateNetMessengerii);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -981,9 +982,9 @@ void cFEStateNetMessenger::placeScrollThumb(int pos, int count)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_selectPendingBuddy);
+INCLUDE_ASM("fe/festatenetmessenger", selectPendingBuddy__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
-extern "C" int cFEStateNetMessenger_findNameIndexByString(cFEStateNetMessenger* self, char** name);
+extern "C" int findNameIndexByString__20cFEStateNetMessengerPPc(cFEStateNetMessenger* self, char** name);
 
 
 static inline int Count1A52B0(BuddyMan* s) { return s->mChallengers._M_finish - s->mChallengers._M_start; }
@@ -1007,7 +1008,7 @@ static inline void* GetSession_001A52B0()
  * Sets miSelectedIndex to the list index of the first player with a pending challenge, else of the first message.
  *
  * Takes the first BuddyMan challenger (BuddyMan_getChallenge(.., 0)) when there is one, otherwise the first private message
- * (BuddyMan_getMessage) when BuddyMan_getNumMessages counts any; looks the name up in mNames (cFEStateNetMessenger_findNameIndexByString). -1 when there is neither.
+ * (BuddyMan_getMessage) when BuddyMan_getNumMessages counts any; looks the name up in mNames (cFEStateNetMessenger::findNameIndexByString). -1 when there is neither.
  */
 void cFEStateNetMessenger::selectPendingBuddy()
 {
@@ -1025,7 +1026,7 @@ void cFEStateNetMessenger::selectPendingBuddy()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_clearNames);
+INCLUDE_ASM("fe/festatenetmessenger", clearNames__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
 /**
  * Empties mNames: deletes every cBXString in it.
@@ -1050,10 +1051,10 @@ void cFEStateNetMessenger::clearNames()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_appendFlaggedNames);
+INCLUDE_ASM("fe/festatenetmessenger", appendFlaggedNames__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
-extern "C" bool cFEStateNetMessenger_hasName(cFEStateNetMessenger* self, const char* name);
-extern "C" void tFEStringPtrVector_insertAux(void* vec, void** pos, void* const* val);
+extern "C" bool hasName__20cFEStateNetMessengerPCc(cFEStateNetMessenger* self, const char* name);
+extern "C" void insertAux__18tFEStringPtrVectorPP9cBXStringRCP9cBXString(void* vec, void** pos, void* const* val);
 
 static inline BuddyMan* GetSession_001A54D8()
 {
@@ -1086,7 +1087,7 @@ static inline void PushBack1A54D8(cFEStateNetMessenger* feStateNetMessenger, voi
         Construct1A54D8(((sElem1A54D8*)feStringPtrVector->mpFinish), x);
         ++(*(sElem1A54D8**)&(*(&feStateNetMessenger->mNames)).mpFinish);
     } else {
-        tFEStringPtrVector_insertAux(feStringPtrVector, (void**)((sElem1A54D8*)(*(&feStateNetMessenger->mNames)).mpFinish), &x);
+        insertAux__18tFEStringPtrVectorPP9cBXStringRCP9cBXString(feStringPtrVector, (void**)((sElem1A54D8*)(*(&feStateNetMessenger->mNames)).mpFinish), &x);
     }
 }
 
@@ -1094,7 +1095,7 @@ static inline void PushBack1A54D8(cFEStateNetMessenger* feStateNetMessenger, voi
  * Appends to mNames every roster name with flag 0x100000 (BuddyMan_isTempEntryByName) that is not listed yet.
  *
  * Only once the roster is complete (BuddyMan mbRosterDone, +0xE8). New names are heap cBXStrings (cMemMan_alloc(4,
- * "cBXString")); cFEStateNetMessenger_hasName skips names already present.
+ * "cBXString")); cFEStateNetMessenger::hasName skips names already present.
  */
 void cFEStateNetMessenger::appendFlaggedNames()
 {
@@ -1112,7 +1113,7 @@ void cFEStateNetMessenger::appendFlaggedNames()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_hasName);
+INCLUDE_ASM("fe/festatenetmessenger", hasName__20cFEStateNetMessengerPCc);
 #ifdef SKIP_ASM
 static inline unsigned int Count1A56D0(cFEStateNetMessenger* feStateNetMessenger)
 {
@@ -1140,7 +1141,7 @@ bool cFEStateNetMessenger::hasName(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_findNameIndex);
+INCLUDE_ASM("fe/festatenetmessenger", findNameIndex__20cFEStateNetMessengerPCc);
 #ifdef SKIP_ASM
 static inline unsigned int Count1A5768(cFEStateNetMessenger* feStateNetMessenger)
 {
@@ -1168,7 +1169,7 @@ int cFEStateNetMessenger::findNameIndex(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_findNameIndexByString);
+INCLUDE_ASM("fe/festatenetmessenger", findNameIndexByString__20cFEStateNetMessengerPPc);
 #ifdef SKIP_ASM
 static inline unsigned int Count1A5800(cFEStateNetMessenger* feStateNetMessenger)
 {
@@ -1178,7 +1179,7 @@ static inline unsigned int Count1A5800(cFEStateNetMessenger* feStateNetMessenger
 /**
  * Returns the index in mNames of the name a cBXString holds (case-insensitive), or -1.
  *
- * Same as cFEStateNetMessenger_findNameIndex, but takes a cBXString (pointer to its char pointer).
+ * Same as cFEStateNetMessenger::findNameIndex, but takes a cBXString (pointer to its char pointer).
  *
  * @param name  the cBXString to look for
  * @return the index, or -1 when absent
@@ -1198,7 +1199,7 @@ int cFEStateNetMessenger::findNameIndexByString(char** name)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_rebuildNameList);
+INCLUDE_ASM("fe/festatenetmessenger", rebuildNameList__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
 static inline void* GetSession_001A5898()
 {
@@ -1235,14 +1236,14 @@ static inline void PushBack1A5898(cFEStateNetMessenger* feStateNetMessenger, voi
         Construct1A5898(((sElem1A5898*)feStringPtrVector->mpFinish), x);
         ++(*(sElem1A5898**)&(*(&feStateNetMessenger->mNames)).mpFinish);
     } else {
-        tFEStringPtrVector_insertAux(feStringPtrVector, (void**)((sElem1A5898*)(*(&feStateNetMessenger->mNames)).mpFinish), px);
+        insertAux__18tFEStringPtrVectorPP9cBXStringRCP9cBXString(feStringPtrVector, (void**)((sElem1A5898*)(*(&feStateNetMessenger->mNames)).mpFinish), px);
     }
 }
 
 /**
  * Rebuilds mNames from the BuddyMan roster in display order: challengers, online, flagged, then offline buddies.
  *
- * Only once the roster is complete (mbRosterDone). After emptying the list (cFEStateNetMessenger_clearNames) it appends copies of: each
+ * Only once the roster is complete (mbRosterDone). After emptying the list (cFEStateNetMessenger::clearNames) it appends copies of: each
  * pending challenger's name that is in the roster (BuddyMan_getChallenge, BuddyMan_findRosterEntry); the roster names with no challenge
  * (BuddyMan_hasChallengeFrom) and no flag 0x100000 (BuddyMan_isTempEntry) whose byte +0xA7 is non-zero; those with flag 0x100000; and the
  * rest with byte +0xA7 zero. Finally resizes "playerMenu" (cUIMenu_setScrollableMenu) when its item count (+0x96)
@@ -1300,16 +1301,16 @@ void cFEStateNetMessenger::rebuildNameList()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_showRowSelectIcon);
+INCLUDE_ASM("fe/festatenetmessenger", showRowSelectIcon__20cFEStateNetMessengeri);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cFEStateNetMessenger_colourRow(cFEStateNetMessenger* self, unsigned int index, int flag);
+extern "C" void colourRow__20cFEStateNetMessengerUii(cFEStateNetMessenger* self, unsigned int index, int flag);
 
 /**
  * Shows the "ps2X%02d" button icon on the selected buddy row only and repaints all 15 rows.
  *
  * For each row 0..14 it sets the icon's visibility (vtable entry 9, setVisible) to row == @p sel and calls
- * cFEStateNetMessenger_colourRow(self, sel, row == sel). Likely bug: it passes @p sel, not the loop's row, to cFEStateNetMessenger_colourRow, so only the
+ * cFEStateNetMessenger::colourRow(self, sel, row == sel). Likely bug: it passes @p sel, not the loop's row, to cFEStateNetMessenger::colourRow, so only the
  * selected row is repainted (15 times, ending highlighted only for row 14); the callers re-highlight it afterwards.
  *
  * @param sel  selected visible row, or -1 for none
@@ -1330,10 +1331,10 @@ void cFEStateNetMessenger::showRowSelectIcon(int sel)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_showBuddyDetails);
+INCLUDE_ASM("fe/festatenetmessenger", showBuddyDetails__20cFEStateNetMessengeri);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cFEStateNet_showBuddyPresence(cFEStateNet* self, const char* str, int a2);
+extern "C" void showBuddyPresence__11cFEStateNetPCci(cFEStateNet* self, const char* str, int a2);
 
 static inline BuddyMan* GetSession_001A6070()
 {
@@ -1354,7 +1355,7 @@ static inline BuddyMan* GetSession_001A6070()
  *
  * With an empty mNames it blanks the name and shows "kT_279NoBuddies" (roster complete) or "kT_CMNUpdateEAMsgr".
  * Otherwise it finds entry @p idx in the roster (BuddyMan_findRosterEntryNoCase), copies the name into mszShownName, shows it, and shows
- * the location (cFEStateNet_showBuddyPresence) when the buddy is online (func_00263338), else "kT_279PresenceOffline".
+ * the location (cFEStateNet::showBuddyPresence) when the buddy is online (func_00263338), else "kT_279PresenceOffline".
  *
  * @param idx  index into mNames
  * @return true when a buddy was shown, false otherwise
@@ -1405,7 +1406,7 @@ bool cFEStateNetMessenger::showBuddyDetails(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_setRowStatusIcon);
+INCLUDE_ASM("fe/festatenetmessenger", setRowStatusIcon__20cFEStateNetMessengerUii);
 #ifdef SKIP_ASM
 /**
  * Shows one of a buddy row's status icons: kRowIconBlocked, kRowIconMessage, kRowIconChallenge; other values none.
@@ -1457,14 +1458,14 @@ void cFEStateNetMessenger::setRowStatusIcon(unsigned int index, int state)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_setRowName);
+INCLUDE_ASM("fe/festatenetmessenger", setRowName__20cFEStateNetMessengerUiPCci);
 #ifdef SKIP_ASM
 struct cUIText;
 
 /**
  * Writes a name into buddy row @p index ("persona%02d") and stores @p rosterIndex in the text's miMiscData.
  *
- * cFEStateNetMessenger_onWidgetEvent reads that word back (+0x18) as the roster index when the row is picked.
+ * cFEStateNetMessenger::onWidgetEvent reads that word back (+0x18) as the roster index when the row is picked.
  *
  * @param index  visible row (0..14)
  * @param str  the name to show
@@ -1485,7 +1486,7 @@ void cFEStateNetMessenger::setRowName(unsigned int index, const char* str, int r
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_colourRow);
+INCLUDE_ASM("fe/festatenetmessenger", colourRow__20cFEStateNetMessengerUii);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1507,7 +1508,7 @@ static inline void* GetSession_001A66A8()
  * Colours a buddy row: orange when highlighted, otherwise by the buddy's status.
  *
  * Highlighted (@p flag): "overlay%02d" (1, 0.61, 0.24, 0) and "persona%02d" white. Otherwise rows past the list get a
- * cleared overlay; listed rows get a white name and an overlay by cFEStateNetMessenger_getBuddyStatus: kBuddyOnline light blue, kBuddyFlagged
+ * cleared overlay; listed rows get a white name and an overlay by cFEStateNetMessenger::getBuddyStatus: kBuddyOnline light blue, kBuddyFlagged
  * grey, kBuddyOffline dark blue (vtable entry 11, setColour).
  *
  * @param index  visible row (0..14)
@@ -1550,11 +1551,11 @@ void cFEStateNetMessenger::colourRow(unsigned int index, int flag)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_redrawList);
+INCLUDE_ASM("fe/festatenetmessenger", redrawList__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetMessenger_updatePendingHints(cFEStateNetMessenger* self);
-extern "C" void cFEStateNetMessenger_removeStaleNames(cFEStateNetMessenger* self);
-extern "C" void cFEStateNetMessenger_fillRow(cFEStateNetMessenger* self, unsigned int index, const char* name, int a3);
+extern "C" void updatePendingHints__20cFEStateNetMessenger(cFEStateNetMessenger* self);
+extern "C" void removeStaleNames__20cFEStateNetMessenger(cFEStateNetMessenger* self);
+extern "C" void fillRow__20cFEStateNetMessengerUiPCci(cFEStateNetMessenger* self, unsigned int index, const char* name, int a3);
 
 static inline void* GetSession_001A6978()
 {
@@ -1580,9 +1581,9 @@ static inline unsigned int Size_001A6978(cFEStateNetMessenger* feStateNetMesseng
 /**
  * Redraws the buddy list: drops stale names, fills the 15 rows from miScrollOffset and updates the selection.
  *
- * Removes names that left the roster (cFEStateNetMessenger_removeStaleNames), refreshes the next-pending hints (cFEStateNetMessenger_updatePendingHints), clamps the
- * first row so the last 15 entries fill the view, fills each row (cFEStateNetMessenger_fillRow, cFEStateNetMessenger_colourRow), resizes "playerMenu"
- * (at least 1 item), shows the selected buddy's details (cFEStateNetMessenger_showBuddyDetails) and icon (cFEStateNetMessenger_showRowSelectIcon, cFEStateNetMessenger_colourRow), then
+ * Removes names that left the roster (cFEStateNetMessenger::removeStaleNames), refreshes the next-pending hints (cFEStateNetMessenger::updatePendingHints), clamps the
+ * first row so the last 15 entries fill the view, fills each row (cFEStateNetMessenger::fillRow, cFEStateNetMessenger::colourRow), resizes "playerMenu"
+ * (at least 1 item), shows the selected buddy's details (cFEStateNetMessenger::showBuddyDetails) and icon (cFEStateNetMessenger::showRowSelectIcon, cFEStateNetMessenger::colourRow), then
  * blanks the rows after the filled ones.
  *
  */
@@ -1642,7 +1643,7 @@ void cFEStateNetMessenger::redrawList()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_selectMenuItem);
+INCLUDE_ASM("fe/festatenetmessenger", selectMenuItem__20cFEStateNetMessengeri);
 #ifdef SKIP_ASM
 /**
  * Selects entry @p idx of the "playerMenu" menu (cUIMenu_setSelectedByIndex) when the screen exists.
@@ -1661,7 +1662,7 @@ void cFEStateNetMessenger::selectMenuItem(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_updatePendingHints);
+INCLUDE_ASM("fe/festatenetmessenger", updatePendingHints__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
 static inline int Count1A6CA0(BuddyMan* s) { return s->mChallengers._M_finish - s->mChallengers._M_start; }
 
@@ -1680,7 +1681,7 @@ static inline void* GetSession_001A6CA0()
 }
 
 /**
- * Updates the "next challenge / next message" hints from the first pending buddy (cFEStateNetMessenger_selectPendingBuddy).
+ * Updates the "next challenge / next message" hints from the first pending buddy (cFEStateNetMessenger::selectPendingBuddy).
  *
  * Shows "ps2L1" and "TextEqGoToNext" when miSelectedIndex >= 0, and then "IconNextChallenge" when BuddyMan has
  * challengers, else "IconNextMessage"; both icons are hidden when nothing is pending.
@@ -1718,7 +1719,7 @@ void cFEStateNetMessenger::updatePendingHints()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_removeStaleNames);
+INCLUDE_ASM("fe/festatenetmessenger", removeStaleNames__20cFEStateNetMessenger);
 #ifdef SKIP_ASM
 static inline void* GetSession_001A6E70()
 {
@@ -1814,7 +1815,7 @@ extern "C" void func_001A6F70(void)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_fillRow);
+INCLUDE_ASM("fe/festatenetmessenger", fillRow__20cFEStateNetMessengerUiPCci);
 #ifdef SKIP_ASM
 static inline void* GetSession_001A71B0()
 {
@@ -1831,7 +1832,7 @@ static inline void* GetSession_001A71B0()
 }
 
 /**
- * Fills one buddy row: status icon (cFEStateNetMessenger_setRowStatusIcon) and name (cFEStateNetMessenger_setRowName), or a blank highlighted row.
+ * Fills one buddy row: status icon (cFEStateNetMessenger::setRowStatusIcon) and name (cFEStateNetMessenger::setRowName), or a blank highlighted row.
  *
  * A null @p name blanks the row (no icon, name " ", highlighted colour). Otherwise the icon is 2 for a pending
  * challenge (BuddyMan_hasChallengeFrom), 0 for a blocked user (BuddyMan_isBlockedByName), 1 for unread messages (BuddyMan_hasMessageFrom), else none.
@@ -1865,7 +1866,7 @@ void cFEStateNetMessenger::fillRow(unsigned int index, const char* name, int ros
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetmessenger", cFEStateNet_showBuddyPresence);
+INCLUDE_ASM("fe/festatenetmessenger", showBuddyPresence__11cFEStateNetPCci);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const char* name);
@@ -1888,7 +1889,7 @@ static inline unsigned short* Loc1A7390(char* name)
  * BeingChallenged %s, 9 Racing %s (SZ1), 10 Messenger. Other values leave the text unchanged.
  *
  * @param name  BuddyMan roster entry (name first, tag text at +0x54)
- * @param mode  0 for the raw dump, else the localised presence (cFEStateNetMessenger_showBuddyDetails passes BuddyMan_isInSameGame's result)
+ * @param mode  0 for the raw dump, else the localised presence (cFEStateNetMessenger::showBuddyDetails passes BuddyMan_isInSameGame's result)
  */
 void cFEStateNet::showBuddyPresence(const char* name, int mode)
 {

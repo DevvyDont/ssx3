@@ -25,18 +25,17 @@ struct cFEStateRiderBio : public cFEState {
     int mCharID;                    // 0x048 [O]
     int mScreen;                    // 0x04C [O]
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateRiderBio(cUIEngine* engine, signed char userNum) __asm__("cFEStateRiderBio_cFEStateRiderBio");
-    cFEStateRiderBio() __asm__("cFEStateRiderBio_cFEStateRiderBio1");
-    void setupBioScreen() __asm__("cFEStateRiderBio_setupBioScreen");
-    void setupCharPics() __asm__("cFEStateRiderBio_setupCharPics");
-    void fillDNAInfo() __asm__("cFEStateRiderBio_fillDNAInfo");
-    void fillFavesInfo() __asm__("cFEStateRiderBio_fillFavesInfo");
-    void fillQnAInfo() __asm__("cFEStateRiderBio_fillQnAInfo");
-    void fillBioInfo() __asm__("cFEStateRiderBio_fillBioInfo");
+    cFEStateRiderBio(cUIEngine* engine, signed char userNum);
+    cFEStateRiderBio();
+    void setupBioScreen();
+    void setupCharPics();
+    void fillDNAInfo();
+    void fillFavesInfo();
+    void fillQnAInfo();
+    void fillBioInfo();
     virtual ~cFEStateRiderBio();   // g++'s own symbol _$_16cFEStateRiderBio (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateRiderBio_onCreateScreen");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cFEStateRiderBio_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
 };
 
 CHECK_OFFSET(cFEStateRiderBio, mCharID, 0x048);

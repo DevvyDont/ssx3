@@ -154,7 +154,8 @@ extern "C" int cAI_isRaceFinished(void* ai)
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cBERules_getMaxDelaySecs();             // be/beintoption: the largest head start of the rules
-extern "C" void cOVState_triggerTextFade(void* state, char* objName, char* animName);
+extern "C" void cOVState_triggerTextFade(void* state, char* objName, char* animName)
+    __asm__("triggerTextFade__8cOVStatePcT1");
 extern "C" void cUIState_hideObjSafe(void* state, char* name);
 extern "C" void cUIState_showObjSafe(void* state, char* name);
 extern char str_riderpct_d[];           // "rider%d": a results row's name (cOVState_FINAL_STANDINGS)

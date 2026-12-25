@@ -29,7 +29,7 @@ extern char str_cdrom0_NETGUI_NTGUI_ELF_1[];
 /**
  * Starts the network configuration program "cdrom0:\NETGUI\NTGUI.ELF;1" (shutdownAndLoadExec with 1 and netConfig_launchArgs).
  *
- * cFEStateNetConfig_onCreateConfigPopupEvent and the debug menu screen call it.
+ * cFEStateNetConfig::onCreateConfigPopupEvent and the debug menu screen call it.
  */
 extern "C" void netConfig_launchGui(void) {
     shutdownAndLoadExec_6088(str_cdrom0_NETGUI_NTGUI_ELF_1, 1, &netConfig_launchArgs);
@@ -48,7 +48,7 @@ static inline int ge3_60B0(int *o) { return *o >= 3; }
  *
  * Creates a 2640-byte "DNASMAN" object (DNASMan_DNASMan), starts it (DNASMan_start with 0) and updates it (DNASMan_update,
  * SYNCTASK_run, THREAD_yieldticks(1)) until its state reaches 3, then starts the check (DNASMan_startCheck) and updates it
- * until state 5. Then it frees the buffers (DNASMan_freeBuffers) and deletes the object. cDebugMenuScreen_update calls it.
+ * until state 5. Then it frees the buffers (DNASMan_freeBuffers) and deletes the object. cDebugMenuScreen::update calls it.
  */
 extern "C" void dnasDebug_runAuth(void) {
     int *dnasMan = DNASMan_DNASMan_60B0(cMemMan_alloc(2640, "DNASMAN", 0x20000000, 0));
@@ -95,7 +95,7 @@ extern "C" void DNASMan_clear(int dnasMan);
 /**
  * Constructs a DNAS authentication object (DNASMan_clear clears it) and returns it.
  *
- * cFEStateAuthDNAS_onCreateScreen and dnasDebug_runAuth call it on a 2640-byte block.
+ * cFEStateAuthDNAS::onCreateScreen and dnasDebug_runAuth call it on a 2640-byte block.
  *
  * @param dnasMan  the object
  * @return @p dnasMan

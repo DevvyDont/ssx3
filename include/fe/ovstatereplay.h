@@ -8,7 +8,7 @@
 // fe/ovstatereplay.cpp (onCreateScreen), constructors in fe/all_in_one_fe.cpp.
 // Size 0xB8: cMemMan_alloc(0xB8, "cOVStateOverlay") for overlay id 17; On Tour 0xA8 = 0x90 + its 7 members with
 // 1-byte bools, i.e. 7 words here. Vtable cOVState_REPLAY_vtbl (0x474AA8); constructor
-// cOVState_REPLAY_cOVState_REPLAY (out of line, no callers; triggerOverlay inlines it), destructor
+// cOVState_REPLAY::cOVState_REPLAY (out of line, no callers; triggerOverlay inlines it), destructor
 // cOVState_REPLAY__cOVState_REPLAY. Derives from cOVState (fe/ovstate.h, 0x9C). On Tour's onCreateScreen stores the
 // same constants (mBottom_y = mMinBottom_y = 245, mMaxBottom_y = 480, mBottom_ydiff = 0) in the same member order.
 //
@@ -57,14 +57,14 @@ struct cOVState_REPLAY : public cOVState {
                                     //       onInputBegin's Save / Exit test it
 
     // Methods bound to their retail symbols by asm labels.
-    cOVState_REPLAY(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVState_REPLAY_cOVState_REPLAY");
-    void setupCameraName() __asm__("cOVState_REPLAY_setupCameraName");
-    void setupTicker() __asm__("cOVState_REPLAY_setupTicker");
+    cOVState_REPLAY(cUIEngine* engine, tOVStateEnum overlayId);
+    void setupCameraName();
+    void setupTicker();
     virtual ~cOVState_REPLAY();   // g++'s own symbol _$_15cOVState_REPLAY (the retail label renamed)
-    virtual void onUpdate() __asm__("cOVState_REPLAY_onUpdate");
-    virtual void onWidgetCreate(cUIThing* w) __asm__("cOVState_REPLAY_onWidgetCreate");
-    virtual void onCreateScreen() __asm__("cOVState_REPLAY_onCreateScreen");
-    virtual bool onInputBegin(cUIInput* basePInput) __asm__("cOVState_REPLAY_onInputBegin");
+    virtual void onUpdate();
+    virtual void onWidgetCreate(cUIThing* w);
+    virtual void onCreateScreen();
+    virtual bool onInputBegin(cUIInput* basePInput);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
         __asm__("cOVState_REPLAY_onWidgetMenu");

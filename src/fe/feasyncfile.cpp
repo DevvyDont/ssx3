@@ -100,7 +100,7 @@ cFEAsyncManager::~cFEAsyncManager()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_Init);
+INCLUDE_ASM("fe/feasyncfile", Init__15cFEAsyncManager);
 #ifdef SKIP_ASM
 extern unsigned char str_empty_d[];
 
@@ -129,10 +129,10 @@ void cFEAsyncManager::Init()
 
 
 //100%
-INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_UnloadAll);
+INCLUDE_ASM("fe/feasyncfile", UnloadAll__15cFEAsyncManager);
 #ifdef SKIP_ASM
 /**
- * Unloads all five front-end async file slots (cFEAsyncManager_UnloadFEAsyncFile on 0-4).
+ * Unloads all five front-end async file slots (cFEAsyncManager::UnloadFEAsyncFile on 0-4).
  *
  * Nothing in the program calls it.
  *
@@ -146,7 +146,7 @@ void cFEAsyncManager::UnloadAll()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_Load3PeakPic);
+INCLUDE_ASM("fe/feasyncfile", Load3PeakPic__15cFEAsyncManagerib);
 #ifdef SKIP_ASM
 struct cFEAsyncManager;
 
@@ -178,7 +178,7 @@ void cFEAsyncManager::Load3PeakPic(int slot, bool useAsync)
 #endif
 
 //100%
-INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_Load1PeakPic);
+INCLUDE_ASM("fe/feasyncfile", Load1PeakPic__15cFEAsyncManageriib);
 #ifdef SKIP_ASM
 struct cFEAsyncManager;
 
@@ -235,14 +235,14 @@ void cFEAsyncManager::LoadLocationPic(int id, int slot, bool useAsync)
 #endif
 
 //100%
-INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_UnloadFEAsyncFile);
+INCLUDE_ASM("fe/feasyncfile", UnloadFEAsyncFile__15cFEAsyncManageri);
 #ifdef SKIP_ASM
 /**
  * Releases an async file slot at whatever stage its load is in and marks it free (kFileFree).
  *
  * kFileRequested: only the status changes. kFileLoading: releases the ASYNCFILE handle and frees the buffer.
  * kFileLoaded: keeps the texture and buffer and sets safeToDeleteTick to the graphics frame count (GrMan vtable
- * slot 114) + 14, so cFEAsyncManager_Update() frees them once that frame has passed.
+ * slot 114) + 14, so cFEAsyncManager::Update() frees them once that frame has passed.
  *
  * @param idx  index of the file slot (On Tour fileNum)
  */
@@ -266,7 +266,7 @@ void cFEAsyncManager::UnloadFEAsyncFile(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_GetFileStatus__FP15cFEAsyncManageri);
+INCLUDE_ASM("fe/feasyncfile", GetFileStatus__15cFEAsyncManageri);
 #ifdef SKIP_ASM
 /**
  * Returns the status of one of the async manager's files.
@@ -281,7 +281,7 @@ int cFEAsyncManager::GetFileStatus(int index)
 #endif
 
 //100%
-INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_SetFileStatus__FP15cFEAsyncManagerii);
+INCLUDE_ASM("fe/feasyncfile", SetFileStatus__15cFEAsyncManagerii);
 #ifdef SKIP_ASM
 /**
  * Sets the status of one of the async manager's files.
@@ -296,16 +296,16 @@ void cFEAsyncManager::SetFileStatus(int index, int status)
 #endif
 
 //100%
-INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_Update);
+INCLUDE_ASM("fe/feasyncfile", Update__15cFEAsyncManager);
 #ifdef SKIP_ASM
-extern "C" void cFEAsyncManager_LoadDataFile(cFEAsyncManager* self, int idx);
+extern "C" void LoadDataFile__15cFEAsyncManageri(cFEAsyncManager* self, int idx);
 
 /**
  * Advances the five async file slots by one frame: deferred frees, load starts and finished reads.
  *
  * A free or requested slot whose release frame (safeToDeleteTick) is before the current frame count and which
  * still holds a buffer releases its texture (GrMan vtable slot 50) and buffer; a requested slot past that frame
- * then starts loading (cFEAsyncManager_LoadDataFile()). A loading slot whose ASYNCFILE read is done
+ * then starts loading (cFEAsyncManager::LoadDataFile()). A loading slot whose ASYNCFILE read is done
  * (kASYNCFILE_Done) becomes kFileLoaded: its handle is released and the image (file + its word at +0x14) becomes a
  * texture named "map" (GrMan slot 46), whose ID goes to texID.
  */
@@ -350,12 +350,12 @@ void cFEAsyncManager::Update()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_GetFreeAsyncFile);
+INCLUDE_ASM("fe/feasyncfile", GetFreeAsyncFile__15cFEAsyncManager);
 #ifdef SKIP_ASM
 /**
  * Finds the first of the 5 async file slots that is idle.
  *
- * @return the slot index whose cFEAsyncManager_GetFileStatus() is kFileFree, or -1 when all 5 are busy
+ * @return the slot index whose cFEAsyncManager::GetFileStatus() is kFileFree, or -1 when all 5 are busy
  */
 int cFEAsyncManager::GetFreeAsyncFile()
 {
@@ -370,7 +370,7 @@ int cFEAsyncManager::GetFreeAsyncFile()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_FlushFEAsyncTextures);
+INCLUDE_ASM("fe/feasyncfile", FlushFEAsyncTextures__15cFEAsyncManager);
 #ifdef SKIP_ASM
 /**
  * Releases the front-end's five asynchronously loaded textures.
@@ -397,7 +397,7 @@ void cFEAsyncManager::FlushFEAsyncTextures()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_LoadDataFile);
+INCLUDE_ASM("fe/feasyncfile", LoadDataFile__15cFEAsyncManageri);
 #ifdef SKIP_ASM
 struct sFEAsyncFile {
     char name[0x100];
@@ -423,7 +423,7 @@ extern "C" void FILE_loadatz(void* file, void* data, int size);
  *
  * Sets the status to 2 (loading). With the slot's async flag it starts an asynchronous read
  * (ASYNCFILE_loadat) and keeps its handle; otherwise it reads synchronously (FILE_loadatz) and sets
- * status 3 directly, skipping the texture step that cFEAsyncManager_Update() runs only for asynchronous
+ * status 3 directly, skipping the texture step that cFEAsyncManager::Update() runs only for asynchronous
  * loads.
  *
  * @param idx  index of the file slot (On Tour fileNum)

@@ -46,7 +46,7 @@ extern "C" int cUIThing_cUIThing(void* p, int a1, int a2);
  * text (+0xEC), mCursorPos (+0x16C) 0, mCurrentKey (+0x170) 10 (the "A" key) and mMaxChars (+0xD4) 45. No caller of it
  * is known (none in the C sources or the asm).
  *
- * @param parentState  the owning UI state; cScreenKeyboard_pressKey calls its virtual slot 19 after each key press
+ * @param parentState  the owning UI state; cScreenKeyboard::pressKey calls its virtual slot 19 after each key press
  * @return @p self
  */
 extern "C" void* cScreenKeyboard_cScreenKeyboard1(cScreenKeyboard* self, cUIState* parentState)
@@ -101,13 +101,13 @@ cScreenKeyboard::cScreenKeyboard(cUIState* parentState) : cUIScreen(parentState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_setInputText);
+INCLUDE_ASM("fe/screenkeyboard", setInputText__15cScreenKeyboardPCc);
 #ifdef SKIP_ASM
 /**
  * Sets the on-screen keyboard's input text and puts the cursor at its end.
  *
  * Copies @p text into the input buffer at +0xEC (strcpy, no length check) and stores its length in mCursorPos (+0x16C).
- * cScreenKeyboard_initScreenKeyboard calls it with "mypro1".
+ * cScreenKeyboard::initScreenKeyboard calls it with "mypro1".
  *
  * @param text  the new text
  */
@@ -120,14 +120,14 @@ void cScreenKeyboard::setInputText(const char* text)
 #endif
 
 //100%
-INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_kbMoveLeft);
+INCLUDE_ASM("fe/screenkeyboard", kbMoveLeft__15cScreenKeyboard);
 #ifdef SKIP_ASM
 /**
  * Moves the on-screen keyboard's selection one key left, wrapping within the row.
  *
  * Keys are 4 rows of 10 (0-9 digits, 10-35 A-Z, 36 arrLeft, 37 arrRight, 38 spc, 39 end) in mCurrentKey (+0x170). The
  * first key of a row (0, 10, 20, 30) wraps to the last (+9); from 39 it jumps to 37 when mIncludeSpace (+0xE0) is 0,
- * skipping the space key; otherwise it steps back one. Called by the keyboard's input handler cScreenKeyboard_onInput.
+ * skipping the space key; otherwise it steps back one. Called by the keyboard's input handler cScreenKeyboard::onInput.
  */
 void cScreenKeyboard::kbMoveLeft()
 {
@@ -143,14 +143,14 @@ void cScreenKeyboard::kbMoveLeft()
 #endif
 
 //100%
-INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_kbMoveRight);
+INCLUDE_ASM("fe/screenkeyboard", kbMoveRight__15cScreenKeyboard);
 #ifdef SKIP_ASM
 /**
  * Moves the on-screen keyboard's selection one key right, wrapping within the row.
  *
  * The last key of a row (9, 19, 29, 39) wraps to the first (-9); from 37 it jumps to 39 when mIncludeSpace (+0xE0) is
  * 0, skipping the space key; otherwise mCurrentKey (+0x170) steps forward one. Called by the keyboard's input handler
- * cScreenKeyboard_onInput.
+ * cScreenKeyboard::onInput.
  */
 void cScreenKeyboard::kbMoveRight()
 {
@@ -167,7 +167,7 @@ void cScreenKeyboard::kbMoveRight()
 #endif
 
 //100%
-INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_kbMoveUp);
+INCLUDE_ASM("fe/screenkeyboard", kbMoveUp__15cScreenKeyboard);
 #ifdef SKIP_ASM
 /**
  * Moves the on-screen keyboard's selection one row up, wrapping from the top row to the bottom one.
@@ -175,7 +175,7 @@ INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_kbMoveUp);
  * From the digit row (0-9) it goes to the bottom row (+30), or to 39 from key 8 when mIncludeSpace (+0xE0) is 0 (key 38
  * is the space). From the A-J row (10-19) with mIncludeNumbers (+0xD8) 0 it skips the hidden digit row and goes to the
  * bottom row (+20), again 39 from key 18 without space. Otherwise mCurrentKey (+0x170) goes up one row (-10). Called by
- * the keyboard's input handler cScreenKeyboard_onInput.
+ * the keyboard's input handler cScreenKeyboard::onInput.
  */
 void cScreenKeyboard::kbMoveUp()
 {
@@ -199,14 +199,14 @@ void cScreenKeyboard::kbMoveUp()
 #endif
 
 //100%
-INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_kbMoveDown);
+INCLUDE_ASM("fe/screenkeyboard", kbMoveDown__15cScreenKeyboard);
 #ifdef SKIP_ASM
 /**
  * Moves the on-screen keyboard's selection one row down, wrapping from the bottom row to the top one.
  *
  * From the bottom row (30-39) it goes to the digit row (-30) when mIncludeNumbers (+0xD8) is set, else to the A-J row
  * (-20). From key 28 with mIncludeSpace (+0xE0) 0 it goes to 39 (skipping the space key 38). Otherwise mCurrentKey
- * (+0x170) goes down one row (+10). Called by the keyboard's input handler cScreenKeyboard_onInput.
+ * (+0x170) goes down one row (+10). Called by the keyboard's input handler cScreenKeyboard::onInput.
  */
 void cScreenKeyboard::kbMoveDown()
 {
@@ -226,10 +226,10 @@ void cScreenKeyboard::kbMoveDown()
 #endif
 
 //100%
-INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_toggleShift);
+INCLUDE_ASM("fe/screenkeyboard", toggleShift__15cScreenKeyboard);
 #ifdef SKIP_ASM
 /**
- * Toggles the on-screen keyboard's shift (mShiftOn, +0xE4), which cScreenKeyboard_pressKey uses to choose upper case.
+ * Toggles the on-screen keyboard's shift (mShiftOn, +0xE4), which cScreenKeyboard::pressKey uses to choose upper case.
  *
  * @return the new mShiftOn value
  */
@@ -242,7 +242,7 @@ int cScreenKeyboard::toggleShift()
 #endif
 
 //100%
-INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_getPasswordText);
+INCLUDE_ASM("fe/screenkeyboard", getPasswordText__15cScreenKeyboard);
 #ifdef SKIP_ASM
 /**
  * Returns the on-screen keyboard's input text masked as a password: one '*' per character, in the buffer at +0x12C.
@@ -262,7 +262,7 @@ char* cScreenKeyboard::getPasswordText()
 #endif
 
 //100%
-INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_pressKey);
+INCLUDE_ASM("fe/screenkeyboard", pressKey__15cScreenKeyboard);
 #ifdef SKIP_ASM
 /**
  * Applies the on-screen keyboard's selected key (mCurrentKey) to the input text mHiScoreName, then notifies the owning
@@ -312,7 +312,7 @@ void cScreenKeyboard::pressKey()
 #endif
 
 //100%
-INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_getKeyObjName);
+INCLUDE_ASM("fe/screenkeyboard", getKeyObjName__15cScreenKeyboardiPc);
 #ifdef SKIP_ASM
 struct sStr10 { char c[10]; };
 extern sStr10 str_keyboard;
@@ -322,7 +322,7 @@ extern sStr10 str_keyboard;
  *
  * Starts @p dst with "keyboard_" (str_keyboard) and appends the digit for 0-9, the upper-case letter for 10-35, or
  * "arrLeft", "arrRight", "spc" or "end" for 36..39; other values leave just the prefix.
- * cScreenKeyboard_initScreenKeyboard uses it to find the key objects.
+ * cScreenKeyboard::initScreenKeyboard uses it to find the key objects.
  *
  * @param keyIndex  key index (0-39)
  * @param dst  output buffer (at least 18 bytes)
@@ -352,7 +352,7 @@ void cScreenKeyboard::getKeyObjName(int keyIndex, char* dst)
 #endif
 
 //100%
-INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_getCursorObjName);
+INCLUDE_ASM("fe/screenkeyboard", getCursorObjName__15cScreenKeyboardiPc);
 #ifdef SKIP_ASM
 struct sStr8 { char c[8]; };
 extern char str_cursor[];
@@ -361,8 +361,8 @@ extern char str_cursor[];
  * Builds the UI object name of a keyboard key's cursor: "cursor_" plus the key's label.
  *
  * Starts @p dst with "cursor_" (str_cursor) and appends the digit for 0-9, the upper-case letter for 10-35, or
- * "arrLeft", "arrRight", "spc" or "end" for 36..39. The keyboard's input handler cScreenKeyboard_onInput uses it to hide the old
- * cursor and show the new one; cScreenKeyboard_initScreenKeyboard to hide every cursor but the one on "A".
+ * "arrLeft", "arrRight", "spc" or "end" for 36..39. The keyboard's input handler cScreenKeyboard::onInput uses it to hide the old
+ * cursor and show the new one; cScreenKeyboard::initScreenKeyboard to hide every cursor but the one on "A".
  *
  * @param keyIndex  key index (0-39)
  * @param dst  output buffer (at least 16 bytes)
@@ -392,7 +392,7 @@ void cScreenKeyboard::getCursorObjName(int keyIndex, char* dst)
 #endif
 
 //100%
-INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_initScreenKeyboard);
+INCLUDE_ASM("fe/screenkeyboard", initScreenKeyboard__15cScreenKeyboardP9cUIScreen);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -475,7 +475,7 @@ void cScreenKeyboard::initScreenKeyboard(cUIScreen* screen)
 #endif
 
 //100%
-INCLUDE_ASM("fe/screenkeyboard", cScreenKeyboard_onInput);
+INCLUDE_ASM("fe/screenkeyboard", onInput__15cScreenKeyboardPC8cUIInput);
 #ifdef SKIP_ASM
 /**
  * Handles one input event on the on-screen debug keyboard: moves the key cursor or presses the highlighted key, and

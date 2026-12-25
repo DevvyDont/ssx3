@@ -37,7 +37,7 @@ extern "C" void* __15cSharedLoginMan(cSharedLoginMan* self);
  * Creates the shared-login manager singleton SharedLoginMan.
  *
  * Allocates 8 bytes tagged "cSharedLoginMan" and runs the constructor cSharedLoginMan::cSharedLoginMan on them.
- * cFEStateNetAccountMem_cFEStateNetAccountMem calls it.
+ * cFEStateNetAccountMem::cFEStateNetAccountMem calls it.
  */
 void cSharedLoginMan::createInstance()
 {
@@ -152,7 +152,7 @@ INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_recheckCard);
  * Restarts the card check on the account's port once the memory card is idle.
  *
  * When the card sharedlogin_memCard is not busy (virtual slot 11, cPS2MemCard_IsBusy) it calls slot 5 (cPS2MemCard_CheckDevice)
- * with the port MemCardDevice that sharedlogin_cardCheckPort recorded. cFEStateNetAccountMem_onUpdate calls it in its popup-wait
+ * with the port MemCardDevice that sharedlogin_cardCheckPort recorded. cFEStateNetAccountMem::onUpdate calls it in its popup-wait
  * states 7, 13, 21 and 25.
  */
 void cSharedLoginMan::recheckCard()
@@ -169,7 +169,7 @@ INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_getCardFreeSpace);
 /**
  * Returns the free space on the memory card, through the card's virtual slot 20 (cPS2MemCard_GetFreeSpace).
  *
- * cFEStateNetAccountMem_setStep needs at least 17 before it starts saving a new account (cSharedLoginMan_requestCreateAccount).
+ * cFEStateNetAccountMem::setStep needs at least 17 before it starts saving a new account (cSharedLoginMan_requestCreateAccount).
  *
  * @return the free space in KB
  */
@@ -197,7 +197,7 @@ extern "C" void cSharedLoginMan_startFormat(cSharedLoginMan* state);
  * and step to the next state when it finished (status 2) or two states on when it failed; 4, 8, 12, 16 and 21 restart
  * the card check on port 0 (slot 5) whenever the card is idle; 18 waits idle and starts the format setup
  * (cSharedLoginMan_startFormat); 19 formats the card (slot 8, cPS2MemCard_Format) and goes to 20; 20 waits idle and goes to 22 when
- * the last libmc result cPS2MemCard::mcResult is non-zero, else 21. cFEStateNetAccountMem_onUpdate calls it every
+ * the last libmc result cPS2MemCard::mcResult is non-zero, else 21. cFEStateNetAccountMem::onUpdate calls it every
  * frame.
  *
  * @param state  the shared-login manager (its state word is the first field)
@@ -307,7 +307,7 @@ INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_clearCardChanged);
  * Clears the memory card's changed flag for the current port, through the card's virtual slot 47
  * (cPS2MemCard_ClearCardChanged).
  *
- * That slot also turns a last result of -1 into 0. cFEStateNetAccountMem_setStep calls it before starting most card steps.
+ * That slot also turns a last result of -1 into 0. cFEStateNetAccountMem::setStep calls it before starting most card steps.
  */
 void cSharedLoginMan::clearCardChanged()
 {
@@ -352,7 +352,7 @@ INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_startReadAccount);
  * Starts reading the saved account from the card: the shared-login manager's step for state 2.
  *
  * Clears the result word (+0x4) and sharedlogin_cardCheckedFlag, zeroes the 36-byte account buffer AccountData (user name at +0,
- * password at +0x11), starts slogin_startReadAccount(AccountData) and sets the state word to 3. cFEStateNetAccountMem_updateDeleteReadStep later compares the
+ * password at +0x11), starts slogin_startReadAccount(AccountData) and sets the state word to 3. cFEStateNetAccountMem::updateDeleteReadStep later compares the
  * buffer with the typed user name and password.
  */
 void cSharedLoginMan::startReadAccount()
@@ -371,7 +371,7 @@ INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_requestReadAccount__FPv);
 /**
  * Requests a read of the saved account: sets the shared-login manager's state word to 2.
  *
- * cFEStateNetAccountMem_setStep uses it for its "checking card" steps; cSharedLoginMan_update then runs cSharedLoginMan_startReadAccount.
+ * cFEStateNetAccountMem::setStep uses it for its "checking card" steps; cSharedLoginMan_update then runs cSharedLoginMan_startReadAccount.
  */
 void cSharedLoginMan::requestReadAccount()
 {
@@ -399,7 +399,7 @@ INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_requestCreateAccount__FPv);
 /**
  * Requests creating the account save: sets the shared-login manager's state word to 10.
  *
- * cFEStateNetAccountMem_setStep uses it once the card has at least 17 KB free; cSharedLoginMan_update then runs cSharedLoginMan_startCreateAccount.
+ * cFEStateNetAccountMem::setStep uses it once the card has at least 17 KB free; cSharedLoginMan_update then runs cSharedLoginMan_startCreateAccount.
  */
 void cSharedLoginMan::requestCreateAccount()
 {
@@ -413,7 +413,7 @@ INCLUDE_ASM("online/sharedloginman", func_00265E20__FPv);
 /**
  * Requests the account operation run by func_00265EC8: sets the shared-login manager's state word to 14.
  *
- * cFEStateNetAccountMem_setStep uses it in its delete-account step ("kT_MEMDeletingPS2") and in step 26.
+ * cFEStateNetAccountMem::setStep uses it in its delete-account step ("kT_MEMDeletingPS2") and in step 26.
  */
 void cSharedLoginMan::func_00265E20()
 {
@@ -427,7 +427,7 @@ INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_requestFormat__FPv);
 /**
  * Requests a card format: sets the shared-login manager's state word to 18.
  *
- * cFEStateNetAccountMem_setStep uses it in its "formatting" step; cSharedLoginMan_update then formats the card.
+ * cFEStateNetAccountMem::setStep uses it in its "formatting" step; cSharedLoginMan_update then formats the card.
  */
 void cSharedLoginMan::requestFormat()
 {
@@ -512,7 +512,7 @@ INCLUDE_ASM("online/sharedloginman", sharedlogin_setAccountName);
 /**
  * Copies a user name into the account buffer AccountData (17 bytes, cleared first; no length check on the copy).
  *
- * cFEStateNetAccountMem_copyToAccountData passes the account screen's mszUserName.
+ * cFEStateNetAccountMem::copyToAccountData passes the account screen's mszUserName.
  *
  * @param name  the user name
  */
@@ -530,7 +530,7 @@ INCLUDE_ASM("online/sharedloginman", sharedlogin_setAccountPassword);
  * Copies a password into the account record's password field AccountData.strAccountPassword (17 bytes, cleared
  * first; no length check).
  *
- * cFEStateNetAccountMem_copyToAccountData passes the account screen's mszPassword.
+ * cFEStateNetAccountMem::copyToAccountData passes the account screen's mszPassword.
  *
  * @param name  the password
  */

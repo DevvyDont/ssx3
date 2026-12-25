@@ -36,13 +36,13 @@
 #include "sound/audiointerface.h"
 
 //100%
-INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_cFEStateCharSetup);
+INCLUDE_ASM("fe/festatecharsetup", __17cFEStateCharSetupP9cUIEngineSc);
 #ifdef SKIP_ASM
 /**
  * Constructs the character-setup state for a user.
  *
  * Builds the UI state (cUIState_cUIState), sets state id 0xC, the cFEStateCharSetup_vtbl vtable and the user (+0x44),
- * stores cFECustom_getPlayerCtrlMask's value for the user at +0x15 and clears the show-rider flag (+0x4C).
+ * stores cFECustom::getPlayerCtrlMask's value for the user at +0x15 and clears the show-rider flag (+0x4C).
  *
  * @param engine  the UI engine
  * @param idx  the user (controller) index
@@ -57,11 +57,11 @@ cFEStateCharSetup::cFEStateCharSetup(cUIEngine* engine, signed char idx) : cFESt
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onCreateScreen);
+INCLUDE_ASM("fe/festatecharsetup", onCreateScreen__17cFEStateCharSetup);
 #ifdef SKIP_ASM
 struct cUIText;
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("getPlayerCharID__C21cBENewPlayerInterfacei");
-extern "C" void cFEStateCharSetup_updateWidget(cFEStateCharSetup* self);
+extern "C" void updateWidget__17cFEStateCharSetup(cFEStateCharSetup* self);
 
 
 static inline void showIdx_182928(cFEStateCharSetup* self, char* name, int idx)
@@ -76,7 +76,7 @@ static inline void showIdx_182928(cFEStateCharSetup* self, char* name, int idx)
 /**
  * Builds the character setup screen ("09set_char"): rider name and model, title and option buttons.
  *
- * Fills "rider name" and sets up the camera and rider pose (cFEStateCharSetup_updateWidget), hides player mUserNum's front-end
+ * Fills "rider name" and sets up the camera and rider pose (cFEStateCharSetup::updateWidget), hides player mUserNum's front-end
  * rider and probably gives it the player's character (rider manager, RealFE + 0xB0), and sets the audio bank
  * mode to 1. In multiplayer (game path newRace.cGamePath == 2) "title" says "kT_TITLEPlayer1SetupCharacter" or
  * "kT_TITLEPlayer2SetupCharacter".
@@ -128,10 +128,10 @@ void cFEStateCharSetup::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onDestroyScreen);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharSetup_show3DCharacter(cFEStateCharSetup* self, int a1);
+extern "C" void show3DCharacter__17cFEStateCharSetupi(cFEStateCharSetup* self, int a1);
 
 /**
- * Hides the user's 3D rider (cFEStateCharSetup_show3DCharacter with 0), then destroys the screens (cUIState_onDestroyScreen).
+ * Hides the user's 3D rider (cFEStateCharSetup::show3DCharacter with 0), then destroys the screens (cUIState_onDestroyScreen).
  *
  * It fills the onDestroyScreen slot (+0x2C) of cFEStateCharSetup_vtbl and cFEStateRiderDetail_vtbl.
  */
@@ -144,15 +144,15 @@ void cFEStateCharSetup::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onUpdate);
+INCLUDE_ASM("fe/festatecharsetup", onUpdate__17cFEStateCharSetup);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharSetup_updateCharacter3DPos(cFEStateCharSetup* self);
+extern "C" void updateCharacter3DPos__17cFEStateCharSetup(cFEStateCharSetup* self);
 
 /**
  * Updates the character-setup state: runs the base UI-state update, then poses the front-end rider model.
  *
  * cUIState_onUpdate() is the base UI-state update, which dispatches controller input to the state and its screens.
- * cFEStateCharSetup_updateCharacter3DPos() places the loaded rider model and, when the state asks for it, restarts its animation.
+ * cFEStateCharSetup::updateCharacter3DPos() places the loaded rider model and, when the state asks for it, restarts its animation.
  */
 void cFEStateCharSetup::onUpdate()
 {
@@ -180,14 +180,14 @@ int cFEStateCharSetup::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned 
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onWidgetEvent);
+INCLUDE_ASM("fe/festatecharsetup", onWidgetEvent__17cFEStateCharSetupP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Handles the character setup screen's widget events: next state, previous state, or the options screen.
  *
  * kONNEXT pushes the custom interface's getNextState result, if any, and always hides the rider
- * (cFEStateCharSetup_show3DCharacter(self, 0)); kONPREV does the same with slot 5 (probably getPrevState) but hides the
- * rider only when a state came back. kONOPTION builds a cFEStateOptions (0x54 bytes, "FEOptions"), sets its mode
+ * (cFEStateCharSetup::show3DCharacter(self, 0)); kONPREV does the same with slot 5 (probably getPrevState) but hides
+ * the rider only when a state came back. kONOPTION builds a cFEStateOptions (0x54 bytes, "FEOptions"), sets its mode
  * (mAttrState bits 8-13) to 1 and pushes it with cUIStateStack_pushSpecial(.., 0, 0).
  *
  * @param item  the widget (On Tour pWidget)
@@ -228,7 +228,7 @@ void cFEStateCharSetup::onWidgetEvent(cUIThing* item, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_updateWidget);
+INCLUDE_ASM("fe/festatecharsetup", updateWidget__17cFEStateCharSetup);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -237,9 +237,9 @@ struct cUIText;
  *
  * Sets the "rider_name" text to the name of the user's character (cBENewPlayerInterface::getPlayerCharID, then
  * cBECharacterInterface::getShortNameByCharacter on interface 2). Points the camera (cFE +0x10) from (0, 200, 0) at the origin (cSimpleCamera::setupCamWithPosAndTarget) with a
- * field of view of 0.436 (25 degrees), shows the rider (cFEStateCharSetup_show3DCharacter with 1), sets the restart-animation flag (+0x48)
- * and places the rider (cFEStateCharSetup_updateCharacter3DPos). Called by cFEStateCharSetup_onCreateScreen and
- * cFEStateRiderDetail_onCreateScreen.
+ * field of view of 0.436 (25 degrees), shows the rider (cFEStateCharSetup::show3DCharacter with 1), sets the restart-animation flag (+0x48)
+ * and places the rider (cFEStateCharSetup::updateCharacter3DPos). Called by cFEStateCharSetup::onCreateScreen and
+ * cFEStateRiderDetail::onCreateScreen.
  */
 void cFEStateCharSetup::updateWidget()
 {
@@ -267,16 +267,16 @@ void cFEStateCharSetup::updateWidget()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_updateCharacter3DPos);
+INCLUDE_ASM("fe/festatecharsetup", updateCharacter3DPos__17cFEStateCharSetup);
 #ifdef SKIP_ASM
 /**
  * Places the user's front-end rider on the character-setup screen and restarts its animation when asked.
  *
- * Gets the user's rider (cFERiderManager_getHuman1). When it has a valid character loaded (id below 10, +0xCB8 and +0xCB4 set) and
- * the show-rider flag (+0x4C) is set: sets the rider pose (cFERider_setPose) to position (136, -250, -82) turned 100
- * degrees about Z, moves the board out of view to (0, 10000, 0) (cFERider_setBoardPose), and when +0x48 is set resets the rider
- * animation and plays animation 435, clears the rider's +0xCCC and +0x48 and calls cFERider_speak on the rider; finally
- * makes the rider visible (cFERider_setVisible).
+ * Gets the user's rider (cFERiderManager::getHuman1). When it has a valid character loaded (id below 10, +0xCB8 and +0xCB4 set) and
+ * the show-rider flag (+0x4C) is set: sets the rider pose (cFERider::setPose) to position (136, -250, -82) turned 100
+ * degrees about Z, moves the board out of view to (0, 10000, 0) (cFERider::setBoardPose), and when +0x48 is set resets the rider
+ * animation and plays animation 435, clears the rider's +0xCCC and +0x48 and calls cFERider::speak on the rider;
+ * finally makes the rider visible (cFERider::setVisible).
  *
  */
 void cFEStateCharSetup::updateCharacter3DPos()
@@ -331,14 +331,14 @@ void cFEStateCharSetup::updateCharacter3DPos()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_show3DCharacter);
+INCLUDE_ASM("fe/festatecharsetup", show3DCharacter__17cFEStateCharSetupi);
 #ifdef SKIP_ASM
 /**
  * Turns the character-setup screen's 3D rider on or off.
  *
- * Does nothing without a front end. Off hides the user's rider (cFERider_setVisible with 0) and sets the restart-animation
+ * Does nothing without a front end. Off hides the user's rider (cFERider::setVisible with 0) and sets the restart-animation
  * flag (+0x48); either way the show-rider flag (+0x4C) becomes @p on. Turning it on does not show the rider directly;
- * cFEStateCharSetup_updateCharacter3DPos does once the model is loaded.
+ * cFEStateCharSetup::updateCharacter3DPos does once the model is loaded.
  *
  * @param on  nonzero to show the rider
  */

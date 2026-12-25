@@ -72,14 +72,14 @@ struct cUIText;
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup);
+INCLUDE_ASM("fe/festatenetquickplaypopup", __25cFEStateNetQuickPlayPopupP9cUIEngineP11cFEStateNet);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 /**
  * Constructs the quick-match popup state.
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet) with the engine and parent, stores the vtable and mHashName 0x48,
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with the engine and parent, stores the vtable and mHashName 0x48,
  * and clears mbSearching and the pair, static and list-box widget pointers.
  *
  * @param pEngine  the UI engine (On Tour cUIState's pEngine)
@@ -109,7 +109,7 @@ cFEStateNetQuickPlayPopup::cFEStateNetQuickPlayPopup(cUIEngine* pEngine, cFEStat
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_onCreateScreen);
+INCLUDE_ASM("fe/festatenetquickplaypopup", onCreateScreen__25cFEStateNetQuickPlayPopup);
 #ifdef SKIP_ASM
 /**
  * Creates the "233QuickPlayPopup" screen; when it exists, plays it and clears the 32 race-option bytes cBERules_mRules.
@@ -127,7 +127,7 @@ void cFEStateNetQuickPlayPopup::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_onUpdate);
+INCLUDE_ASM("fe/festatenetquickplaypopup", onUpdate__25cFEStateNetQuickPlayPopup);
 #ifdef SKIP_ASM
 /**
  * Updates the quick-match popup: while searching, counts miBlinkFrames down, reloading 30 after it reaches 0.
@@ -145,13 +145,13 @@ void cFEStateNetQuickPlayPopup::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetquickplaypopup", onWidgetCreate__25cFEStateNetQuickPlayPopupP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Binds the quick-match widgets as the screen creates them; every widget is made visible first.
  *
  * "TextOK" becomes mpTextOK; "LBRanked", "LBRace", "LBBigAir", "LBSuperpipe" and "LBSlopeStyle" become yes / no boxes
- * (cFEStateNet_fillOnOffListBox) kept in their mpLB members; the "Static..." labels (setUseStaticColour) and the "...Pair" widgets
+ * (cFEStateNet::fillOnOffListBox) kept in their mpLB members; the "Static..." labels (setUseStaticColour) and the "...Pair" widgets
  * are kept in their members; "TextSearching" becomes mpTextSearching and is hidden.
  *
  * @param obj  the widget being created (On Tour pWidget)
@@ -216,7 +216,7 @@ void cFEStateNetQuickPlayPopup::onWidgetCreate(cUIThing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_showOptionsHint);
+INCLUDE_ASM("fe/festatenetquickplaypopup", showOptionsHint__25cFEStateNetQuickPlayPopupi);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the quick-match popup's "Txt_Options" text and its "ps2Square" button icon.
@@ -242,14 +242,14 @@ void cFEStateNetQuickPlayPopup::showOptionsHint(int show)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_fillHelpPopup);
+INCLUDE_ASM("fe/festatenetquickplaypopup", fillHelpPopup__25cFEStateNetQuickPlayPopupP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the help popup for the quick-match popup (cFEStateNetQuickPlayPopup's vtable slot 25).
  *
- * Sets 4 help options (cFEStateNetHelpPopup_setNumHelpOptions__FPvi), the title "kT_HELP233QuickMatchup" (popup + 0x54), the description
+ * Sets 4 help options (cFEStateNetHelpPopup::setNumHelpOptions), the title "kT_HELP233QuickMatchup" (popup + 0x54), the description
  * "kT_HELP233QuickMatchupMessage" and the options "Change", "Toggle" and "Select highlight" and "Previous" with icons
- * 3, 4, 0, 1 (cFEStateNetHelpPopup_setOption__FPviii).
+ * 3, 4, 0, 1 (cFEStateNetHelpPopup::setOption).
  *
  * @param popup  the help popup to fill
  */
@@ -266,9 +266,9 @@ void cFEStateNetQuickPlayPopup::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetquickplaypopup", onWidgetEvent__25cFEStateNetQuickPlayPopupP8cUIThingUi);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNetQuickPlayPopup_setOptionsLocked(cFEStateNetQuickPlayPopup* self, int a1);
+extern "C" void setOptionsLocked__25cFEStateNetQuickPlayPopupi(cFEStateNetQuickPlayPopup* self, int a1);
 
 
 
@@ -276,11 +276,11 @@ extern "C" void cFEStateNetQuickPlayPopup_setOptionsLocked(cFEStateNetQuickPlayP
 /**
  * Handles the quick-match popup: OK starts or aborts the search, back aborts or closes.
  *
- * kONNEXT on mpTextOK: while searching, shows "kT_233AbortingQuickmatch", makes OK static and aborts (cFEStateNetQuickPlayPopup_showOptionsHint(..,
+ * kONNEXT on mpTextOK: while searching, shows "kT_233AbortingQuickmatch", makes OK static and aborts (cFEStateNetQuickPlayPopup::showOptionsHint(..,
  * 0), LobbyMan_cancelQuickMatch); otherwise clears mbQuickMatchTimeout, sets mbSearching, stores the ranked choice in the network
  * options (committed), sets no AI riders, copies the five boxes into miSearchOptions and starts the search
  * (LobbyMan_startQuickMatch with mCurrentCtrl), shows "TextSearching", relabels OK "kT_BTNCancel", sets miBlinkFrames 30 and locks
- * the options (cFEStateNetQuickPlayPopup_setOptionsLocked(.., 1)). kONPREV aborts the same way while searching, else tells the parent 0x14.
+ * the options (cFEStateNetQuickPlayPopup::setOptionsLocked(.., 1)). kONPREV aborts the same way while searching, else tells the parent 0x14.
  * kONOPTION reaches the cFEStateNet handler only while not searching; the rest always do.
  *
  * @param pWidget  the widget (On Tour pWidget)
@@ -342,7 +342,7 @@ void cFEStateNetQuickPlayPopup::onWidgetEvent(cUIThing* pWidget, unsigned int ms
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_onWidgetPair__FPv);
+INCLUDE_ASM("fe/festatenetquickplaypopup", onWidgetPair__25cFEStateNetQuickPlayPopupP7cUIPairUi);
 #ifdef SKIP_ASM
 /**
  * Pair-widget events on the quick-match popup: none are handled.
@@ -356,7 +356,7 @@ int cFEStateNetQuickPlayPopup::onWidgetPair(cUIPair*, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_onWidgetMenu);
+INCLUDE_ASM("fe/festatenetquickplaypopup", onWidgetMenu__25cFEStateNetQuickPlayPopupP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Menu events on the quick-match popup: reports kONMISC as handled (0x100), any other as not (0x101).
@@ -372,14 +372,14 @@ int cFEStateNetQuickPlayPopup::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, 
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_setOptionsLocked);
+INCLUDE_ASM("fe/festatenetquickplaypopup", setOptionsLocked__25cFEStateNetQuickPlayPopupi);
 #ifdef SKIP_ASM
 /**
  * Calls virtual slot 8 with @p on on all fifteen quick-match option widgets.
  *
  * The five labels (mpStaticRanked, mpStaticRace, mpStaticBigAir, mpStaticSuperpipe, mpStaticSlopeStyle), the five list
  * boxes (mpLBRanked .. mpLBSlopeStyle) and the five pairs (mpRankedPair .. mpSlopestylePair). Called with 1 when the
- * search starts (locking the options) and 0 when it ends (cFEStateNetQuickPlayPopup_onTimeoutPopupEvent).
+ * search starts (locking the options) and 0 when it ends (cFEStateNetQuickPlayPopup::onTimeoutPopupEvent).
  *
  * @param on  the value passed to slot 8 (1 while searching)
  */
@@ -404,7 +404,7 @@ void cFEStateNetQuickPlayPopup::setOptionsLocked(int on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_onNetEvent);
+INCLUDE_ASM("fe/festatenetquickplaypopup", onNetEvent__25cFEStateNetQuickPlayPopupiPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -412,15 +412,15 @@ INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_onNetEvent)
  * Handles the lobby events of the quick-match popup (cFEStateNetQuickPlayPopup's vtable slot 31).
  *
  * 0xE6 sets mbQuickMatchTimeout. 268 and 274 close the popups on the engine's state stack (cUIStateStack_popToState)
- * and show the network error popup for that event (cFEStateNet_showChallengeErrorPopup). 0xE7 opens "kT_POPUP233QuickMatchTimeout" (one
+ * and show the network error popup for that event (cFEStateNet::showChallengeErrorPopup). 0xE7 opens "kT_POPUP233QuickMatchTimeout" (one
  * "kT_BTNOK" option, miLayerOffset 6, miMiscData 0x82F) when mbQuickMatchTimeout is set, otherwise clears mbSearching
  * and reports event 0x14 to mpParentState (virtual slot 17, onPopupEvent). 243 switches to a new
- * cFEStateOnlineCharacterSelect (cMemMan_alloc 0x6E4, cFEStateNet_pushState); 239 is ignored. Anything else returns
- * cFEStateNet_onNetEvent's result.
+ * cFEStateOnlineCharacterSelect (cMemMan_alloc 0x6E4, cFEStateNet::pushState); 239 is ignored. Anything else returns
+ * cFEStateNet::onNetEvent's result.
  *
  * @param netEvent  the net event id
  * @param eventData  the event's data
- * @return 0 for the handled ids, else cFEStateNet_onNetEvent's result
+ * @return 0 for the handled ids, else cFEStateNet::onNetEvent's result
  */
 int cFEStateNetQuickPlayPopup::onNetEvent(int netEvent, void* eventData)
 {
@@ -461,10 +461,10 @@ int cFEStateNetQuickPlayPopup::onNetEvent(int netEvent, void* eventData)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_onPopupEvent);
+INCLUDE_ASM("fe/festatenetquickplaypopup", onPopupEvent__25cFEStateNetQuickPlayPopupP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
- * Hands a popup's event on the quick-match popup to cFEStateNetQuickPlayPopup_onTimeoutPopupEvent for popup id 0x82F, else to the cFEStateNet
+ * Hands a popup's event on the quick-match popup to cFEStateNetQuickPlayPopup::onTimeoutPopupEvent for popup id 0x82F, else to the cFEStateNet
  * handler.
  *
  * @param popup  the popup state that sent the event (On Tour pPopup)
@@ -482,14 +482,14 @@ void cFEStateNetQuickPlayPopup::onPopupEvent(cUIState* popup, unsigned int Event
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenetquickplaypopup", cFEStateNetQuickPlayPopup_onTimeoutPopupEvent);
+INCLUDE_ASM("fe/festatenetquickplaypopup", onTimeoutPopupEvent__25cFEStateNetQuickPlayPopupP25cFEStateNetQuickPlayPopupi);
 #ifdef SKIP_ASM
 /**
  * Popup handler for the quick-match popup's 0x82F popup (search timed out): on OK or back resets the popup to its idle
  * state.
  *
  * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it clears mbSearching, hides mpTextSearching (slot 9 with 0), shows
- * the options hint again (cFEStateNetQuickPlayPopup_showOptionsHint with 1), relabels mpTextOK "kT_BTNOK" and unlocks the options (cFEStateNetQuickPlayPopup_setOptionsLocked
+ * the options hint again (cFEStateNetQuickPlayPopup::showOptionsHint with 1), relabels mpTextOK "kT_BTNOK" and unlocks the options (cFEStateNetQuickPlayPopup::setOptionsLocked
  * with 0). Every event is then passed to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event

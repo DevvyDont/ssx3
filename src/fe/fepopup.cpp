@@ -84,13 +84,13 @@
 #include "placementnew.h"
 
 #ifdef SKIP_ASM
-extern "C" void cPopupInfo_clear(cPopupInfo* self);
-extern "C" void cPopupInfo_clearPopupConfirmation(cPopupInfo* self, int a1);
-extern "C" void cPopupInfo_setPopupConfirmation1(cPopupInfo* self, int a1, const unsigned short* a2, int a3);
+extern "C" void clear__10cPopupInfo(cPopupInfo* self);
+extern "C" void clearPopupConfirmation__10cPopupInfoi(cPopupInfo* self, int a1);
+extern "C" void setPopupConfirmation1__10cPopupInfoiPCUsi(cPopupInfo* self, int a1, const unsigned short* a2, int a3);
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_cPopupInfo);
+INCLUDE_ASM("fe/fepopup", __10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Constructs a popup description: clears every field with clear().
@@ -102,7 +102,7 @@ cPopupInfo::cPopupInfo()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_clear);
+INCLUDE_ASM("fe/fepopup", clear__10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Resets a popup description to a plain message popup with no texts, options or confirmations.
@@ -156,7 +156,7 @@ cPopupInfo::~cPopupInfo()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupOptionNames__FPvii);
+INCLUDE_ASM("fe/fepopup", setPopupOptionNames__10cPopupInfoiPCc);
 #ifdef SKIP_ASM
 /**
  * Sets popup option @p index to an ascii string: stores @p value in mtOptionNames[index] with eType 2.
@@ -174,7 +174,7 @@ void cPopupInfo::setPopupOptionNames(int index, const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupOptionNames1__FPvii);
+INCLUDE_ASM("fe/fepopup", setPopupOptionNames1__10cPopupInfoiPCUs);
 #ifdef SKIP_ASM
 /**
  * Sets popup option @p option to a unicode string: stores @p unicodeName in mtOptionNames[a1] with eType 1.
@@ -192,7 +192,7 @@ void cPopupInfo::setPopupOptionNames1(int option, const unsigned short* unicodeN
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupOptionNames2__FPvii);
+INCLUDE_ASM("fe/fepopup", setPopupOptionNames2__10cPopupInfoiUi);
 #ifdef SKIP_ASM
 /**
  * Sets popup option @p option to a localisation id: stores @p nameId in mtOptionNames[a1] with eType 3.
@@ -211,7 +211,7 @@ void cPopupInfo::setPopupOptionNames2(int option, unsigned int nameId)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupOptionNames3);
+INCLUDE_ASM("fe/fepopup", setPopupOptionNames3__10cPopupInfoiPC13tPopupElement);
 #ifdef SKIP_ASM
 /**
  * Sets popup option @p i from a whole element: copies the 8-byte {eType, value} at @p src into mtOptionNames[i].
@@ -228,7 +228,7 @@ void cPopupInfo::setPopupOptionNames3(int i, const tPopupElement* src)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_getPopupOptionNames);
+INCLUDE_ASM("fe/fepopup", getPopupOptionNames__10cPopupInfoi);
 #ifdef SKIP_ASM
 /**
  * Returns option @p iEntryNum's name element (mtOptionNames[i], at +0x24 + 8 * i).
@@ -243,7 +243,7 @@ tPopupElement* cPopupInfo::getPopupOptionNames(int iEntryNum)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupConfirmation);
+INCLUDE_ASM("fe/fepopup", setPopupConfirmation__10cPopupInfoiPCci);
 #ifdef SKIP_ASM
 /**
  * Asks for a confirmation on popup option @p i with an ascii prompt: mtConfirmation[i] = {2, value, extra}.
@@ -264,12 +264,12 @@ void cPopupInfo::setPopupConfirmation(int i, const char* value, int extra)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupConfirmation1);
+INCLUDE_ASM("fe/fepopup", setPopupConfirmation1__10cPopupInfoiPCUsi);
 #ifdef SKIP_ASM
 /**
  * Asks for a confirmation on popup option @p index with a unicode prompt: mtConfirmation[index] = {1, value, extra}.
  *
- * The unicode overload of cPopupInfo's setPopupConfirmation (fe/popupinfo.h); cFEStateNet_fillUserPopup uses it with its formatted
+ * The unicode overload of cPopupInfo's setPopupConfirmation (fe/popupinfo.h); cFEStateNet::fillUserPopup uses it with its formatted
  * status lines.
  *
  * @param index  the option, 0..4
@@ -285,7 +285,7 @@ void cPopupInfo::setPopupConfirmation1(int index, const unsigned short* value, i
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_clearPopupConfirmation);
+INCLUDE_ASM("fe/fepopup", clearPopupConfirmation__10cPopupInfoi);
 #ifdef SKIP_ASM
 /**
  * Removes option @p iEntryNum's confirmation question: sets mtConfirmation[i].eType to 0 (none).
@@ -299,7 +299,7 @@ void cPopupInfo::clearPopupConfirmation(int iEntryNum)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupConfirmation2);
+INCLUDE_ASM("fe/fepopup", setPopupConfirmation2__10cPopupInfoiii);
 #ifdef SKIP_ASM
 /**
  * Asks for a confirmation on popup option @p index with a localised prompt: mtConfirmation[index] = {3, value, extra}.
@@ -319,7 +319,7 @@ void cPopupInfo::setPopupConfirmation2(int index, int value, int extra)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_setPopupConfirmation3);
+INCLUDE_ASM("fe/fepopup", setPopupConfirmation3__10cPopupInfoiPC15tConfirmElement);
 #ifdef SKIP_ASM
 /**
  * Sets the confirmation of popup option @p i from a whole element: copies the 12-byte tConfirmElement at @p src into
@@ -337,7 +337,7 @@ void cPopupInfo::setPopupConfirmation3(int i, const tConfirmElement* src)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cPopupInfo_getPopupConfirmation);
+INCLUDE_ASM("fe/fepopup", getPopupConfirmation__10cPopupInfoi);
 #ifdef SKIP_ASM
 /**
  * Returns option @p iEntryNum's confirmation element (mtConfirmation[i], at +0x54 + 0xC * i).
@@ -352,7 +352,7 @@ tConfirmElement* cPopupInfo::getPopupConfirmation(int iEntryNum)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_cScreenPopup);
+INCLUDE_ASM("fe/fepopup", __12cScreenPopupP9cUIEngineP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Constructs a message/confirmation popup state with empty widgets and default layout settings.
@@ -421,7 +421,7 @@ cScreenPopup::~cScreenPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_onCreateScreen);
+INCLUDE_ASM("fe/fepopup", onCreateScreen__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Creates the popup's "popup" screen and starts it at frame 0.
@@ -443,7 +443,7 @@ void cScreenPopup::onCreateScreen()
 
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_onDestroyScreen__FPv);
+INCLUDE_ASM("fe/fepopup", onDestroyScreen__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Clears the popup's showing flag, then destroys its screens with the base cUIState_onDestroyScreen().
@@ -457,15 +457,15 @@ void cScreenPopup::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_onGainFocus);
+INCLUDE_ASM("fe/fepopup", onGainFocus__12cScreenPopupP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void cScreenPopup_SetTextObjectsAlpha(cScreenPopup* self, float t);
+extern "C" void SetTextObjectsAlpha__12cScreenPopupf(cScreenPopup* self, float t);
 extern "C" void cScreenPopup_setPrivateDefaultOption(cScreenPopup* self, cUIMenu* menu, int idx, int max);
 
 /**
  * Re-activates the popup's menu when the popup gets the focus back.
  *
- * Only when mpMenu exists: sets the text alpha to 1 (cScreenPopup_SetTextObjectsAlpha()), calls the menu's
+ * Only when mpMenu exists: sets the text alpha to 1 (cScreenPopup::SetTextObjectsAlpha()), calls the menu's
  * setStatic(0) (slot 8), selects the default option with cScreenPopup_setPrivateDefaultOption(), calls the menu's
  * setFocus(1) (slot 7), then recolours the entries through its own onWidgetMenu (slot 20) with message 5.
  */
@@ -490,16 +490,16 @@ void cScreenPopup::onGainFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_onGainTransition);
+INCLUDE_ASM("fe/fepopup", onGainTransition__12cScreenPopupb);
 #ifdef SKIP_ASM
 struct cUIScreen;
-extern "C" void cScreenPopup_initScreenPopup(cScreenPopup* self, cPopupInfo* p);
+extern "C" void initScreenPopup__12cScreenPopupP10cPopupInfo(cScreenPopup* self, cPopupInfo* p);
 extern "C" void cScreenPopup_scaleBackground(cScreenPopup* self, t3Vector* color);
 
 /**
  * Runs the popup's opening transition: lays the popup out, then grows the blue background frame by frame.
  *
- * On the first call it sets mbFirstGainTran, builds the popup from its info (cScreenPopup_initScreenPopup())
+ * On the first call it sets mbFirstGainTran, builds the popup from its info (cScreenPopup::initScreenPopup())
  * and scales the background to (0.2, 0.2, 1). For the blue background (ePopupBackground_Blue) the text starts
  * transparent and the scale grows linearly to mvCurrentScale over miStartFrame frames (the frame of the
  * screen label "Start", else 25); other backgrounds are set to mvCurrentScale at once. In the animated frames
@@ -551,7 +551,7 @@ bool cScreenPopup::onGainTransition(bool first)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_onLoseTransition__FPv);
+INCLUDE_ASM("fe/fepopup", onLoseTransition__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Handles the popup's lose transition by reporting it finished immediately.
@@ -565,15 +565,15 @@ bool cScreenPopup::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_redrawPopup);
+INCLUDE_ASM("fe/fepopup", redrawPopup__12cScreenPopup);
 #ifdef SKIP_ASM
-extern "C" void cScreenPopup_restoreElements(cScreenPopup* self);
+extern "C" void restoreElements__12cScreenPopup(cScreenPopup* self);
 
 /**
  * Rebuilds the popup's layout from its info, once it has been shown at least once.
  *
  * Does nothing before the first gain transition (mbFirstGainTran). Otherwise it puts the widgets back
- * (cScreenPopup_restoreElements()), lays them out again from the embedded info, rescales the background to
+ * (cScreenPopup::restoreElements()), lays them out again from the embedded info, rescales the background to
  * mvCurrentScale and calls its own slot 6 (onGainFocus) with 0.
  */
 void cScreenPopup::redrawPopup()
@@ -589,7 +589,7 @@ void cScreenPopup::redrawPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_SetTextObjectsVisibility);
+INCLUDE_ASM("fe/fepopup", SetTextObjectsVisibility__12cScreenPopupi);
 #ifdef SKIP_ASM
 static inline void Call9_5E58(cUIThing* o, int a)
 {
@@ -617,7 +617,7 @@ void cScreenPopup::SetTextObjectsVisibility(int visible)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_SetTextObjectsAlpha);
+INCLUDE_ASM("fe/fepopup", SetTextObjectsAlpha__12cScreenPopupf);
 #ifdef SKIP_ASM
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
@@ -656,7 +656,7 @@ void cScreenPopup::SetTextObjectsAlpha(float fAlpha)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_FillObjectPointers);
+INCLUDE_ASM("fe/fepopup", FillObjectPointers__12cScreenPopup);
 #ifdef SKIP_ASM
 static inline cUIThing* find_6260(cScreenPopup* self, char* name)
 {
@@ -756,19 +756,20 @@ void cScreenPopup::FillObjectPointers()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_setupBackgroundType);
+INCLUDE_ASM("fe/fepopup", setupBackgroundType__12cScreenPopup);
 #ifdef SKIP_ASM
-extern "C" void cScreenPopup_hideWidgetSafe(cScreenPopup* self, cUIThing* obj);
-extern "C" void cScreenPopup_showWidgetSafe(cScreenPopup* self, cUIThing* obj);
+extern "C" void hideWidgetSafe__12cScreenPopupP8cUIThing(cScreenPopup* self, cUIThing* obj);
+extern "C" void showWidgetSafe__12cScreenPopupP8cUIThing(cScreenPopup* self, cUIThing* obj);
 
 
 /**
  * Shows the widgets of the popup's background style and hides the others.
  *
- * Switches on the background type (meBackgroundType, which cScreenPopup_initScreenPopup sets just before the call):
- * each style shows its frame pieces with cScreenPopup_showWidgetSafe, hides the rest with cScreenPopup_hideWidgetSafe,
- * colours the message, post and title texts and the entry box through setColour (virtual slot 11) and sets the
- * popup's highlight colours (mtHighlightedColor, mtUnhighlightColor) from gPopupWhite / gPopupBlack / gPopupBlue.
+ * Switches on the background type (meBackgroundType, which cScreenPopup::initScreenPopup sets just before the call):
+ * each style shows its frame pieces with cScreenPopup::showWidgetSafe, hides the rest with
+ * cScreenPopup::hideWidgetSafe, colours the message, post and title texts and the entry box through setColour (virtual
+ * slot 11) and sets the popup's highlight colours (mtHighlightedColor, mtUnhighlightColor) from gPopupWhite /
+ * gPopupBlack / gPopupBlue.
  */
 void cScreenPopup::setupBackgroundType()
 {
@@ -889,30 +890,31 @@ void cScreenPopup::setupBackgroundType()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/fepopup", cScreenPopup_initScreenPopup);
+INCLUDE_ASM("fe/fepopup", initScreenPopup__12cScreenPopupP10cPopupInfo);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cScreenPopup_createTitleBar(cScreenPopup* self, cPopupInfo* a1);
-extern "C" void cScreenPopup_setPopupMessage(cScreenPopup* self, cPopupInfo* a1);
-extern "C" void cScreenPopup_FillOptions(cScreenPopup* self, cPopupInfo* a1);
-extern "C" void cScreenPopup_adjustMenuPosition(cScreenPopup* self);
-extern "C" void cScreenPopup_adjustButtonPosition(cScreenPopup* self);
-extern "C" void cScreenPopup_handlePostPending(cScreenPopup* self, cPopupInfo* a1);
-extern "C" void cScreenPopup_adjustLayer(cScreenPopup* self, int layerOffset);
-extern "C" void cScreenPopup_setupBackgroundType(void* self, int v);
-extern "C" void cScreenPopup_centerPopup(cScreenPopup* self);
-extern "C" void cScreenPopup_FillTextEntryBox(cScreenPopup* self);
-extern "C" void cScreenPopup_checkAndFixTextEntry(cScreenPopup* self, cUIText* text, const char* str);
+extern "C" void createTitleBar__12cScreenPopupP10cPopupInfo(cScreenPopup* self, cPopupInfo* a1);
+extern "C" void setPopupMessage__12cScreenPopupP10cPopupInfo(cScreenPopup* self, cPopupInfo* a1);
+extern "C" void FillOptions__12cScreenPopupP10cPopupInfo(cScreenPopup* self, cPopupInfo* a1);
+extern "C" void adjustMenuPosition__12cScreenPopup(cScreenPopup* self);
+extern "C" void adjustButtonPosition__12cScreenPopup(cScreenPopup* self);
+extern "C" void handlePostPending__12cScreenPopupP10cPopupInfo(cScreenPopup* self, cPopupInfo* a1);
+extern "C" void adjustLayer__12cScreenPopupi(cScreenPopup* self, int layerOffset);
+extern "C" void setupBackgroundType__12cScreenPopup(void* self, int v);
+extern "C" void centerPopup__12cScreenPopup(cScreenPopup* self);
+extern "C" void FillTextEntryBox__12cScreenPopup(cScreenPopup* self);
+extern "C" void checkAndFixTextEntry__12cScreenPopupP7cUITextPCc(cScreenPopup* self, cUIText* text, const char* str);
 
 /**
  * Builds the popup from a popup description: copies its settings and lays out the title, text and options.
  *
  * Copies the misc data, pass-update, receive-previous, type, centring flags, minimum width, confirmations,
  * offset, layer offset, background type, default option and maximum characters from the info. The start width
- * is mfMinSize, or 472 (300 when the text is centred). Then it places the title (cScreenPopup_createTitleBar), message,
- * options, buttons (cScreenPopup_adjustMenuPosition, cScreenPopup_adjustButtonPosition) and post text (cScreenPopup_handlePostPending), shifts the layers, sets the
- * background (cScreenPopup_setupBackgroundType) and its layout (cScreenPopup_centerPopup); a text-entry popup (type -1) also sizes the
- * entry box (cScreenPopup_FillTextEntryBox) and fits its initial text with cScreenPopup_checkAndFixTextEntry().
+ * is mfMinSize, or 472 (300 when the text is centred). Then it places the title (cScreenPopup::createTitleBar),
+ * message, options, buttons (cScreenPopup::adjustMenuPosition, cScreenPopup::adjustButtonPosition) and post text
+ * (cScreenPopup::handlePostPending), shifts the layers, sets the background (cScreenPopup::setupBackgroundType) and its
+ * layout (cScreenPopup::centerPopup); a text-entry popup (type -1) also sizes the entry box
+ * (cScreenPopup::FillTextEntryBox) and fits its initial text with cScreenPopup::checkAndFixTextEntry().
  *
  * @param info  the popup description (On Tour: cPopupInfo *pInfo); the popup's own copy (info) in practice
  */
@@ -949,7 +951,7 @@ void cScreenPopup::initScreenPopup(cPopupInfo* info)
         adjustLayer(layerOffset);
     int bgType = info->meBackgroundType;
     meBackgroundType = bgType;
-    cScreenPopup_setupBackgroundType(this, bgType);
+    setupBackgroundType__12cScreenPopup(this, bgType);
     miDefaultOption = info->miDefaultOption;
     miMaxChars = info->miMaxChars;
     centerPopup();
@@ -961,9 +963,9 @@ void cScreenPopup::initScreenPopup(cPopupInfo* info)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_handleEntryBox);
+INCLUDE_ASM("fe/fepopup", handleEntryBox__12cScreenPopupP10cPopupInfo);
 #ifdef SKIP_ASM
-extern "C" void cScreenPopup_getStringSize3(cScreenPopup* self, void* obj, tRect* out);
+extern "C" void getStringSize3__12cScreenPopupP7cUITextP5tRect(cScreenPopup* self, void* obj, tRect* out);
 
 /**
  * Shows or hides the popup's text-entry widgets, depending on whether the popup is a text-entry popup.
@@ -1034,16 +1036,16 @@ bool cScreenPopup::handleEntryBox(cPopupInfo* infop)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_handlePostPending);
+INCLUDE_ASM("fe/fepopup", handlePostPending__12cScreenPopupP10cPopupInfo);
 #ifdef SKIP_ASM
-extern "C" void cScreenPopup_changePivot(cScreenPopup* self, cUIThing* obj, unsigned char state, float t);
+extern "C" void changePivot__12cScreenPopupP7cUITextUcf(cScreenPopup* self, cUIThing* obj, unsigned char state, float t);
 
 /**
  * Places and sizes the popup's post-pending text below the title when the popup description has one.
  *
  * With mpPostText set and the description's mtPostPending given (eType at +0x4C nonzero), moves the text to
  * mvPosTitle + (0, mvCurSize.y), grows mvCurSize by its wrapped size with a 10.0 gap
- * (cScreenPopup_getTextBoxWrapSize on the post text) and, when mbCenterText is set, re-pivots it (cScreenPopup_changePivot, On
+ * (cScreenPopup::getTextBoxWrapSize on the post text) and, when mbCenterText is set, re-pivots it (cScreenPopup::changePivot, On
  * Tour changePivot, pivot 0x11).
  *
  * @param pInfo  the popup description (On Tour cPopupInfo* pInfo)
@@ -1066,7 +1068,7 @@ void cScreenPopup::handlePostPending(cPopupInfo* pInfo)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_setTextObjectSize);
+INCLUDE_ASM("fe/fepopup", setTextObjectSize__12cScreenPopupR8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Sets the size of the popup's message, post and title texts, keeping each text's own width or height where @p vp
@@ -1109,15 +1111,15 @@ void cScreenPopup::setTextObjectSize(t3Vector& vp)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/fepopup", cScreenPopup_setPopupMessage);
+INCLUDE_ASM("fe/fepopup", setPopupMessage__12cScreenPopupP10cPopupInfo);
 #ifdef SKIP_ASM
 /**
  * Places and fills the popup's message text below the title and records the size reached.
  *
  * The message goes at mvPosTitle shifted down by the height so far. With centred text it first measures the
- * message's first wrapped line (cScreenPopup_getMessageLineWrapSize1()) and widens the texts (cScreenPopup_setTextObjectSize)
- * when it is wider than the popup. cScreenPopup_getTextBoxWrapSize fills the text from the info's mtMessage and grows
- * mvCurSize; centred text is then realigned (cScreenPopup_changePivot). mvMenuSize gets the size reached.
+ * message's first wrapped line (cScreenPopup::getMessageLineWrapSize1()) and widens the texts (cScreenPopup::setTextObjectSize)
+ * when it is wider than the popup. cScreenPopup::getTextBoxWrapSize fills the text from the info's mtMessage and grows
+ * mvCurSize; centred text is then realigned (cScreenPopup::changePivot). mvMenuSize gets the size reached.
  *
  * @param pInfo  the popup description (cPopupInfo)
  */
@@ -1143,7 +1145,7 @@ void cScreenPopup::setPopupMessage(cPopupInfo* pInfo)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/fepopup", cScreenPopup_FillOptions);
+INCLUDE_ASM("fe/fepopup", FillOptions__12cScreenPopupP10cPopupInfo);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1151,7 +1153,7 @@ struct cUIText;
  * Fills the popup's option texts from its description and hides the unused ones.
  *
  * Sets bit 3 of the menu's flags (mAttrMenu) for ePopupType_NoButton and _1Option and clears it otherwise, runs
- * cScreenPopup_handleEntryBox(), shows the button group unless the type is 0, hides options from index type
+ * cScreenPopup::handleEntryBox(), shows the button group unless the type is 0, hides options from index type
  * upward and fills the first type options from the info's option names, keeping the widest in mvLargestOption
  * and growing mvCurSize. Adds 10 to the height and restores ePopupType_EntryBox for a text-entry popup.
  *
@@ -1238,7 +1240,7 @@ void cScreenPopup::setPrivateDefaultOption(cUIMenu* menu, int idx, int max)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_determineAndSetScaling);
+INCLUDE_ASM("fe/fepopup", determineAndSetScaling__12cScreenPopupG8t3Vector);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1350,7 +1352,7 @@ void cScreenPopup::scaleBackground(t3Vector* color)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_resizeBackground);
+INCLUDE_ASM("fe/fepopup", resizeBackground__12cScreenPopupG8t3Vectorff);
 #ifdef SKIP_ASM
 // PORT: SN soft-float helpers called by name (fptodp / dpsub / dptofp); on PC: y = (float)((double)(...) - 7.5)
 
@@ -1424,7 +1426,7 @@ void cScreenPopup::resizeBackground(t3Vector vSize, float fXOffset, float fYOffs
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_centerOffset);
+INCLUDE_ASM("fe/fepopup", centerOffset__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Gives the x offset that centres the popup box on the 640-pixel screen.
@@ -1441,13 +1443,13 @@ float cScreenPopup::centerOffset()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/fepopup", cScreenPopup_centerPopup);
+INCLUDE_ASM("fe/fepopup", centerPopup__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Lays the popup out centred on screen.
  *
- * Takes the horizontal offset from cScreenPopup_centerOffset plus mvOffset.x and the vertical one from mvOffset.y,
- * scales (cScreenPopup_determineAndSetScaling) and places (cScreenPopup_resizeBackground) the background for the
+ * Takes the horizontal offset from cScreenPopup::centerOffset plus mvOffset.x and the vertical one from mvOffset.y,
+ * scales (cScreenPopup::determineAndSetScaling) and places (cScreenPopup::resizeBackground) the background for the
  * content size (mvCurSize), then moves the title, message, option and button widgets (their mPosition) by the same
  * offsets.
  */
@@ -1505,7 +1507,7 @@ void cScreenPopup::centerPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_FillTextEntryBox);
+INCLUDE_ASM("fe/fepopup", FillTextEntryBox__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Stretches the popup's text-entry box and its background to the popup's current width.
@@ -1541,7 +1543,7 @@ void cScreenPopup::FillTextEntryBox()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_setTextString2);
+INCLUDE_ASM("fe/fepopup", setTextString2__12cScreenPopupP7cUITextPC13tPopupElement);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1575,7 +1577,7 @@ void cScreenPopup::setTextString2(cUIText* text, const tPopupElement* info)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_setTextString1);
+INCLUDE_ASM("fe/fepopup", setTextString1__12cScreenPopupR9cBXStringPC13tPopupElement);
 #ifdef SKIP_ASM
 extern char str_String_pct_08x[];
 
@@ -1631,7 +1633,7 @@ void cScreenPopup::setTextString1(cBXString& dst, const tPopupElement* info)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_setTextString);
+INCLUDE_ASM("fe/fepopup", setTextString__12cScreenPopupR9cBXStringP7cUIText);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
@@ -1667,7 +1669,7 @@ void cScreenPopup::setTextString(cBXString& dst, cUIText* text)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getStringSize);
+INCLUDE_ASM("fe/fepopup", getStringSize__12cScreenPopupP7cUITextPC13tPopupElementP5tRect);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1725,12 +1727,12 @@ void cScreenPopup::getStringSize(cUIText* text, const tPopupElement* info, tRect
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getStringSize1);
+INCLUDE_ASM("fe/fepopup", getStringSize1__12cScreenPopupP7cUITextPCcP5tRect);
 #ifdef SKIP_ASM
 /**
  * Measures an ascii string as a text widget would draw it, including the line height.
  *
- * Scales the widget's font by its mScale (as cScreenPopup_getStringSize does), measures @p str with cFont_textExtent into @p out,
+ * Scales the widget's font by its mScale (as cScreenPopup::getStringSize does), measures @p str with cFont_textExtent into @p out,
  * and sets @p out's height (H) to mScale.y times the font's line height (MaxCharHeight, as a float) times its base y
  * scale (BaseScale[1]).
  *
@@ -1754,12 +1756,12 @@ void cScreenPopup::getStringSize1(cUIText* text, const char* str, tRect* out)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getStringSize2);
+INCLUDE_ASM("fe/fepopup", getStringSize2__12cScreenPopupP7cUITextPCcP5tRect);
 #ifdef SKIP_ASM
 /**
  * Measures a unicode string as a text widget would draw it, including the line height.
  *
- * Same as cScreenPopup_getStringSize1() but measures with the unicode extent function cFont_textExtent1 (@p str is passed through as a
+ * Same as cScreenPopup::getStringSize1() but measures with the unicode extent function cFont_textExtent1 (@p str is passed through as a
  * char pointer).
  *
  * @param text  the text widget whose font and scale are used
@@ -1782,7 +1784,7 @@ void cScreenPopup::getStringSize2(cUIText* text, const char* str, tRect* out)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getStringSize3);
+INCLUDE_ASM("fe/fepopup", getStringSize3__12cScreenPopupP7cUITextP5tRect);
 #ifdef SKIP_ASM
 /**
  * Copies a widget's size into a rectangle's width and height.
@@ -1803,7 +1805,7 @@ void cScreenPopup::getStringSize3(cUIText* obj, tRect* out)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_createTitleBar);
+INCLUDE_ASM("fe/fepopup", createTitleBar__12cScreenPopupP10cPopupInfo);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1811,7 +1813,7 @@ struct cUIText;
  * Shows and sizes the popup's title bar from the popup description, or hides it when there is no title.
  *
  * With mpTitleText set: when the description's mtTitle is given (eType at +0xC nonzero) it sets the text
- * (cScreenPopup_setTextString2, On Tour setTextString), shows it (slot 9), adds its size (getStringSize, increaseBoxSize) to
+ * (cScreenPopup::setTextString2, On Tour setTextString), shows it (slot 9), adds its size (getStringSize, increaseBoxSize) to
  * mvCurSize plus 5 in y and re-pivots it when mbCenterText is set; otherwise it hides it.
  *
  * @param pInfo  the popup description (On Tour cPopupInfo* pInfo)
@@ -1842,7 +1844,7 @@ void cScreenPopup::createTitleBar(cPopupInfo* pInfo)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_adjustMenuPosition);
+INCLUDE_ASM("fe/fepopup", adjustMenuPosition__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Centres the popup's option menu below the text and remembers the shift for the buttons.
@@ -1880,10 +1882,10 @@ void cScreenPopup::adjustMenuPosition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_adjustButtonPosition);
+INCLUDE_ASM("fe/fepopup", adjustButtonPosition__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
- * Moves the popup's button group to mvPosButtons plus the shift cScreenPopup_adjustMenuPosition stored in
+ * Moves the popup's button group to mvPosButtons plus the shift cScreenPopup::adjustMenuPosition stored in
  * mvButtonOffset.
  */
 void cScreenPopup::adjustButtonPosition()
@@ -1899,7 +1901,7 @@ void cScreenPopup::adjustButtonPosition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_changePivot);
+INCLUDE_ASM("fe/fepopup", changePivot__12cScreenPopupP7cUITextUcf);
 #ifdef SKIP_ASM
 /**
  * Changes a text widget's pivot (anchor) while keeping it visually in place.
@@ -1938,15 +1940,15 @@ void cScreenPopup::changePivot(cUIText* obj, unsigned char state, float fOffset)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_restoreElements);
+INCLUDE_ASM("fe/fepopup", restoreElements__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Puts the popup's widgets back to their unit scale and home positions before a new layout.
  *
  * Resets the background shapes' scale and position, moves the menu, buttons, texts, entry box and text-box
- * pair back to the positions cached by cScreenPopup_FillObjectPointers(), realigns the options
- * (cScreenPopup_changePivot), resets the text widths to 472 (cScreenPopup_setTextObjectSize) and mvCurrentScale to 1, and undoes the
- * layer offset (cScreenPopup_adjustLayer with -miLayerOffset).
+ * pair back to the positions cached by cScreenPopup::FillObjectPointers(), realigns the options
+ * (cScreenPopup::changePivot), resets the text widths to 472 (cScreenPopup::setTextObjectSize) and mvCurrentScale to 1, and undoes the
+ * layer offset (cScreenPopup::adjustLayer with -miLayerOffset).
  *
  * The title and post-text branches realign mpMessageText instead of their own widgets (EA's code passes it three
  * times), so only the message is realigned.
@@ -2031,15 +2033,15 @@ void cScreenPopup::restoreElements()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxSize);
+INCLUDE_ASM("fe/fepopup", getTextBoxSize__12cScreenPopupPC13tPopupElementP8t3Vectorif);
 #ifdef SKIP_ASM
 /**
  * Grows a text-box size to fit a popup string element, plus a gap.
  *
  * Picks mpMessageText when @p flag is nonzero, else mpPostText, and returns when it is null. By @p item's eType
- * (ePopupStringType): Unicode measures the unicode string with cScreenPopup_getTextBoxSize1(), Ascii the ascii string
- * with cScreenPopup_getTextBoxSize2(), ID the localised string
- * (SSXApp->FELocale virtual slot 4) with cScreenPopup_getTextBoxSize1(), or the text "String %08x" with cScreenPopup_getTextBoxSize2() when the id
+ * (ePopupStringType): Unicode measures the unicode string with cScreenPopup::getTextBoxSize1(), Ascii the ascii string
+ * with cScreenPopup::getTextBoxSize2(), ID the localised string
+ * (SSXApp->FELocale virtual slot 4) with cScreenPopup::getTextBoxSize1(), or the text "String %08x" with cScreenPopup::getTextBoxSize2() when the id
  * has no string. Afterwards adds @p extra to @p size[1], except for ePopupStringType_Invalid and a missing id.
  *
  * @param item   the string element: eType at [0], the string or id at [1]
@@ -2087,7 +2089,7 @@ void cScreenPopup::getTextBoxSize(const tPopupElement* item, t3Vector* size, int
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxSize1);
+INCLUDE_ASM("fe/fepopup", getTextBoxSize1__12cScreenPopupP7cUITextPCUsR8t3Vector);
 #ifdef SKIP_ASM
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
@@ -2095,7 +2097,7 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
  * Grows a text-box size to fit a unicode string, line by line.
  *
  * Splits a copy of @p str (allocated "getTextBoxSize") at each pair of backslashes (gUSTRBackSlash1 is a backslash) and each
- * '\r'; each line is measured with cScreenPopup_getStringSize2(), added to @p size with cScreenPopup_increaseBoxSize() and followed
+ * '\r'; each line is measured with cScreenPopup::getStringSize2(), added to @p size with cScreenPopup::increaseBoxSize() and followed
  * by 3 units of height. The copy is freed at the end.
  *
  * @param text  the text widget whose font is used
@@ -2145,7 +2147,7 @@ void cScreenPopup::getTextBoxSize1(cUIText* text, const unsigned short* str, t3V
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxSize2);
+INCLUDE_ASM("fe/fepopup", getTextBoxSize2__12cScreenPopupP7cUITextPCcR8t3Vector);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -2153,8 +2155,8 @@ struct cUIText;
  * Grows a text-box size to fit an ascii string, line by line.
  *
  * Splits a copy of @p str (allocated "getTextBoxSize") at each pair of backslashes and each '\r'; each line is measured
- * with cScreenPopup_getStringSize1() and added to the size with cScreenPopup_increaseBoxSize(). Lines ended by a separator add 3
- * units of height; unlike cScreenPopup_getTextBoxSize1() the last line does not. The copy is freed at the end.
+ * with cScreenPopup::getStringSize1() and added to the size with cScreenPopup::increaseBoxSize(). Lines ended by a separator add 3
+ * units of height; unlike cScreenPopup::getTextBoxSize1() the last line does not. The copy is freed at the end.
  *
  * @param text     the text widget whose font is used
  * @param str      the ascii string
@@ -2202,13 +2204,13 @@ void cScreenPopup::getTextBoxSize2(cUIText* text, const char* str, t3Vector& siz
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getMessageLineWrapSize1);
+INCLUDE_ASM("fe/fepopup", getMessageLineWrapSize1__12cScreenPopupP13tPopupElementR8t3Vector);
 #ifdef SKIP_ASM
 /**
  * Measures the first wrapped line of a popup message with the popup's message text object.
  *
- * Does nothing without mpMessageText. ASCII text goes to cScreenPopup_getMessageLineWrapSize(), unicode to
- * cScreenPopup_getMessageLineWrapSize2; a text id is looked up in the front-end locale first, or measured as "String %08x" when it
+ * Does nothing without mpMessageText. ASCII text goes to cScreenPopup::getMessageLineWrapSize(), unicode to
+ * cScreenPopup::getMessageLineWrapSize2; a text id is looked up in the front-end locale first, or measured as "String %08x" when it
  * has no text. An empty element leaves the size alone.
  *
  * @param msg  the message element (On Tour: tPopupElement *ptElement)
@@ -2244,7 +2246,7 @@ void cScreenPopup::getMessageLineWrapSize1(tPopupElement* msg, t3Vector& out)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getMessageLineWrapSize2);
+INCLUDE_ASM("fe/fepopup", getMessageLineWrapSize2__12cScreenPopupP7cUITextPCUsR8t3Vector);
 #ifdef SKIP_ASM
 extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 
@@ -2301,7 +2303,7 @@ void cScreenPopup::getMessageLineWrapSize2(cUIText* text, const unsigned short* 
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getMessageLineWrapSize);
+INCLUDE_ASM("fe/fepopup", getMessageLineWrapSize__12cScreenPopupP7cUITextPCcR8t3Vector);
 #ifdef SKIP_ASM
 // cScreenPopup::getMessageLineWrapSize(cUIText*, const char*, t3Vector&) (On Tour signature and locals).
 
@@ -2362,7 +2364,7 @@ void cScreenPopup::getMessageLineWrapSize(cUIText* pText, const char* pString, t
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxWrapSize);
+INCLUDE_ASM("fe/fepopup", getTextBoxWrapSize__12cScreenPopupP13tPopupElementR8t3Vectorfb);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -2371,10 +2373,10 @@ struct cUIText;
  * Sets the popup's message or post text from a popup string and grows a size by the wrapped text plus a gap.
  *
  * Picks mpMessageText when @p which is nonzero, else mpPostText (nothing without one). By the string's type
- * (ePopupStringType): Ascii (cScreenPopup_getTextBoxWrapSize2) and Unicode (cScreenPopup_getTextBoxWrapSize1) wrap the
- * text into @p vSize; ID looks the id up in the FE locale
+ * (ePopupStringType): Ascii (cScreenPopup::getTextBoxWrapSize2) and Unicode (cScreenPopup::getTextBoxWrapSize1) wrap
+ * the text into @p vSize; ID looks the id up in the FE locale
  * (slot 4) and wraps that string, or, when missing, the ascii text "String %08x" and returns without the gap; 0
- * only sets the text (cScreenPopup_setTextString2) and returns. Otherwise adds @p bMessage to the size's y.
+ * only sets the text (cScreenPopup::setTextString2) and returns. Otherwise adds @p bMessage to the size's y.
  *
  * @param info  the popup string (On Tour const tPopupElement* ptElement)
  * @param out   the size to grow (On Tour t3Vector& vSize)
@@ -2419,7 +2421,7 @@ void cScreenPopup::getTextBoxWrapSize(tPopupElement* info, t3Vector& out, float 
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxWrapSize1);
+INCLUDE_ASM("fe/fepopup", getTextBoxWrapSize1__12cScreenPopupP7cUITextPCUsR8t3Vector);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -2429,7 +2431,7 @@ struct cUIText;
  * Sets bit 7 of the widget's mAttr; returns when the widget has no font. On a copy of @p strp (allocated "UITEXTTEMP")
  * it adds character widths (cFont_charAdvance1 times mScale.x), restarting at backslash pairs and '\r'; when the width
  * passes the widget's width (getSize) after a space was seen, that space becomes '\r' and scanning resumes after it.
- * The wrapped copy is measured into @p out with cScreenPopup_getTextBoxSize1() and set with cUIText_setUnicodeString(), then freed.
+ * The wrapped copy is measured into @p out with cScreenPopup::getTextBoxSize1() and set with cUIText_setUnicodeString(), then freed.
  *
  * @param text  the text widget
  * @param str   the unicode string
@@ -2483,14 +2485,14 @@ void cScreenPopup::getTextBoxWrapSize1(cUIText* text, const unsigned short* str,
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxWrapSize2);
+INCLUDE_ASM("fe/fepopup", getTextBoxWrapSize2__12cScreenPopupP7cUITextPCcR8t3Vector);
 #ifdef SKIP_ASM
 struct cUIText;
 
 /**
  * Grows a box size to fit an ascii string and puts the string in the text widget.
  *
- * Runs cScreenPopup_getTextBoxSize2() and then cUIText_setAsciiString(); the ascii string is not wrapped.
+ * Runs cScreenPopup::getTextBoxSize2() and then cUIText_setAsciiString(); the ascii string is not wrapped.
  *
  * @param text     the text widget
  * @param str      the ascii string
@@ -2504,7 +2506,7 @@ void cScreenPopup::getTextBoxWrapSize2(cUIText* text, const char* str, t3Vector&
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_increaseBoxSize);
+INCLUDE_ASM("fe/fepopup", increaseBoxSize__12cScreenPopupR8t3VectorR5tRect);
 #ifdef SKIP_ASM
 /**
  * Grows a box so a line of text fits: as wide as the widest line, as tall as all lines together.
@@ -2526,7 +2528,7 @@ void cScreenPopup::increaseBoxSize(t3Vector& size, tRect& item)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/fepopup", cScreenPopup_createConfirmationPopup);
+INCLUDE_ASM("fe/fepopup", createConfirmationPopup__12cScreenPopupi);
 #ifdef SKIP_ASM
 /**
  * Opens a yes/no confirmation popup for one of the popup's options.
@@ -2557,7 +2559,7 @@ void cScreenPopup::createConfirmationPopup(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_adjustLayer);
+INCLUDE_ASM("fe/fepopup", adjustLayer__12cScreenPopupi);
 #ifdef SKIP_ASM
 /**
  * Moves every widget of the popup up or down by a number of draw layers.
@@ -2603,7 +2605,7 @@ void cScreenPopup::adjustLayer(int layerOffset)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_setStatic);
+INCLUDE_ASM("fe/fepopup", setStatic__12cScreenPopupii);
 #ifdef SKIP_ASM
 /**
  * Greys out or re-enables one popup option: setStatic(@p bStatic) and setUseStaticColour(1) on mpOptions[idx].
@@ -2624,7 +2626,7 @@ void cScreenPopup::setStatic(int idx, int bStatic)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_getCurrentlySelected);
+INCLUDE_ASM("fe/fepopup", getCurrentlySelected__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Returns the popup's selected option.
@@ -2649,7 +2651,7 @@ int cScreenPopup::getCurrentlySelected()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_onWidgetMenu);
+INCLUDE_ASM("fe/fepopup", onWidgetMenu__12cScreenPopupP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -2700,17 +2702,17 @@ int cScreenPopup::onWidgetMenu(cUIMenu* menu, unsigned int msg, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_onWidgetEvent);
+INCLUDE_ASM("fe/fepopup", onWidgetEvent__12cScreenPopupP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cKeyboardPopup_cKeyboardPopup(cKeyboardPopup* self, cUIEngine* engine, cUIState* owner, int a3, unsigned char a4);
-extern "C" void cKeyboardPopup_setMaxCharacters(cKeyboardPopup* popup, int a1);
+extern "C" void* __14cKeyboardPopupP9cUIEngineP8cUIStateiUc(cKeyboardPopup* self, cUIEngine* engine, cUIState* owner, int a3, unsigned char a4);
+extern "C" void setMaxCharacters__14cKeyboardPopupi(cKeyboardPopup* popup, int a1);
 
 
 /**
  * Handles a widget event of the popup: option picks, the text box, back and the keyboard's result.
  *
- * kONNEXT on an option either opens its confirmation (cScreenPopup_createConfirmationPopup()) or reports
+ * kONNEXT on an option either opens its confirmation (cScreenPopup::createConfirmationPopup()) or reports
  * kONSCREENPOPUPOPTION0 + option to the parent's onPopupEvent (slot 17); on the text-box pair it opens a
  * cKeyboardPopup limited to miMaxChars. A popup without options (ePopupType_NoButton) only sets mbNoEntryOnNext.
  * kONPREV reports kONSCREENPOPUPPREV to the parent when mbReceivePrev is set. kONKEYBOARDEND copies the keyboard's
@@ -2781,7 +2783,7 @@ void cScreenPopup::onWidgetEvent(cUIThing* id, unsigned int ev)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_hideWidgetSafe);
+INCLUDE_ASM("fe/fepopup", hideWidgetSafe__12cScreenPopupP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Hides a widget if there is one.
@@ -2799,7 +2801,7 @@ void cScreenPopup::hideWidgetSafe(cUIThing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_showWidgetSafe);
+INCLUDE_ASM("fe/fepopup", showWidgetSafe__12cScreenPopupP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Shows a widget if there is one.
@@ -2817,7 +2819,7 @@ void cScreenPopup::showWidgetSafe(cUIThing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_handleEvent);
+INCLUDE_ASM("fe/fepopup", handleEvent__12cScreenPopupiPv);
 #ifdef SKIP_ASM
 /**
  * Passes an event on to the popup's parent state.
@@ -2835,7 +2837,7 @@ int cScreenPopup::handleEvent(int msg, void* pParam)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_onUpdate);
+INCLUDE_ASM("fe/fepopup", onUpdate__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Updates the popup, first updating its parent state when the popup passes updates through.
@@ -2855,7 +2857,7 @@ void cScreenPopup::onUpdate()
 
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_onRender2D__FPv);
+INCLUDE_ASM("fe/fepopup", onRender2D__12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Renders the popup's 2D layer with the shared UI-screen render routine cUIState_onRender2D().
@@ -2867,11 +2869,11 @@ void cScreenPopup::onRender2D()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_onPopupEvent);
+INCLUDE_ASM("fe/fepopup", onPopupEvent__12cScreenPopupP8cUIStateUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cKeyboardPopup_setInputText(cKeyboardPopup* popup, const char* a1);
-extern "C" void cKeyboardPopup_setStatic2(cKeyboardPopup* popup, const char* a1);
+extern "C" void setInputText__14cKeyboardPopupPCc(cKeyboardPopup* popup, const char* a1);
+extern "C" void setStatic2__14cKeyboardPopupPCc(cKeyboardPopup* popup, const char* a1);
 
 
 /**
@@ -2924,7 +2926,7 @@ void cScreenPopup::onPopupEvent(cUIState* child, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cScreenPopup_checkAndFixTextEntry);
+INCLUDE_ASM("fe/fepopup", checkAndFixTextEntry__12cScreenPopupP7cUITextPCc);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -2981,7 +2983,7 @@ void cScreenPopup::checkAndFixTextEntry(cUIText* text, const char* str)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cBuyPopupInfo_clear);
+INCLUDE_ASM("fe/fepopup", clear__13cBuyPopupInfo);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int value, int size);
 
@@ -3038,7 +3040,7 @@ INCLUDE_ASM("fe/fepopup", cBuyPopupInfo_initBuySong);
  *
  * @param songName  song title (an ASCII string pointer)
  * @param cost  price of the song
- * @param money  cash the player has (cFEStateRequestLine_showBuyPopup() passes its cash total)
+ * @param money  cash the player has (cFEStateRequestLine::showBuyPopup() passes its cash total)
  */
 void cBuyPopupInfo::initBuySong(int songName, int cost, int money)
 {
@@ -3115,7 +3117,7 @@ extern "C" void cBuyPopupInfo_initBuyReward(int* desc, int kind, int rewardName,
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cBuyPopupInfo_initBuyBolt);
+INCLUDE_ASM("fe/fepopup", initBuyBolt__13cBuyPopupInfoiii);
 #ifdef SKIP_ASM
 /**
  * Fills a buy popup's info for buying an equipment item.
@@ -3145,14 +3147,14 @@ void cBuyPopupInfo::initBuyBolt(int boltName, int cost, int money)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_cUIStateBuyPopup);
+INCLUDE_ASM("fe/fepopup", __16cUIStateBuyPopupP9cUIEngineP8cUIStateSc);
 #ifdef SKIP_ASM
 /**
  * Constructs the buy-confirmation popup state for one user.
  *
  * Runs the cUIState constructor (cUIState_cUIState1), stores cUIStateBuyPopup_vtbl, clears the embedded cBuyPopupInfo
- * (+0x48, cBuyPopupInfo_clear) twice (before and after the other stores), stores @p idx as mUserNum and mHashName 7, and
- * when the engine's first word is set takes mCtrlBits from cFECustom_getPlayerCtrlMask(that word, idx).
+ * (+0x48, cBuyPopupInfo::clear) twice (before and after the other stores), stores @p idx as mUserNum and mHashName 7, and
+ * when the engine's first word is set takes mCtrlBits from cFECustom::getPlayerCtrlMask(that word, idx).
  *
  * @param engine  the UI engine (On Tour pEngine)
  * @param owner  the parent state (On Tour pParentState)
@@ -3172,7 +3174,7 @@ cUIStateBuyPopup::cUIStateBuyPopup(cUIEngine* engine, cUIState* owner, signed ch
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_onCreateScreen);
+INCLUDE_ASM("fe/fepopup", onCreateScreen__16cUIStateBuyPopup);
 #ifdef SKIP_ASM
 /**
  * Creates the buy popup's screen "139buy_popup" and plays its first frame.
@@ -3189,7 +3191,7 @@ void cUIStateBuyPopup::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_onWidgetCreate);
+INCLUDE_ASM("fe/fepopup", onWidgetCreate__16cUIStateBuyPopupP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -3254,7 +3256,7 @@ void cUIStateBuyPopup::onWidgetCreate(cUIThing* widget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_onWidgetMenu);
+INCLUDE_ASM("fe/fepopup", onWidgetMenu__16cUIStateBuyPopupP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Filters the buy popup's menu events: 7, 8 and 9 return 0x100, everything else 0x101.
@@ -3279,7 +3281,7 @@ int cUIStateBuyPopup::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned in
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_onWidgetEvent);
+INCLUDE_ASM("fe/fepopup", onWidgetEvent__16cUIStateBuyPopupP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Records the buy popup's answer: on kONNEXT mAccept (+0x6C) becomes 1 for the "yes" widget, 0 otherwise.
@@ -3303,7 +3305,7 @@ void cUIStateBuyPopup::onWidgetEvent(cUIThing* item, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_initBuyTrick);
+INCLUDE_ASM("fe/fepopup", initBuyTrick__16cUIStateBuyPopupiii);
 #ifdef SKIP_ASM
 /**
  * Fills the buy popup's info for buying an uber trick.
@@ -3332,7 +3334,7 @@ void cUIStateBuyPopup::initBuyTrick(int trick, int cost, int money)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_initBuyAttributes);
+INCLUDE_ASM("fe/fepopup", initBuyAttributes__16cUIStateBuyPopupiii);
 #ifdef SKIP_ASM
 /**
  * Sets up the buy popup for buying attribute points.
@@ -3361,9 +3363,9 @@ void cUIStateBuyPopup::initBuyAttributes(int pAttrName, int cost, int money)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_cKeyboardPopup);
+INCLUDE_ASM("fe/fepopup", __14cKeyboardPopupP9cUIEngineP8cUIStateiUc);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_fillSelectableKeys(cKeyboardPopup* self);
+extern "C" void fillSelectableKeys__14cKeyboardPopup(cKeyboardPopup* self);
 
 /**
  * Constructs the on-screen keyboard popup: caps on, cursor at key 29, a 63-character limit and the default key set.
@@ -3372,7 +3374,7 @@ extern "C" void cKeyboardPopup_fillSelectableKeys(cKeyboardPopup* self);
  * string (+0x74), cursor, view range and flags (mbPopOnEnd 1, mbCapsOn 1), stores cKeyboardPopup_vtbl, miCurrentKey
  * 0x1D, mszStatic = the empty string, miMaxCharacters 63, meSkipState 2 (both), miLastKey 0x2B and meType 1
  * (compact); resets the cBXString at +0x424 and clears the static texts and the three backgrounds. When Keyboard
- * is set, mbCapsOn comes from bit 1 of its word +0x88. Ends with cKeyboardPopup_fillSelectableKeys().
+ * is set, mbCapsOn comes from bit 1 of its word +0x88. Ends with cKeyboardPopup::fillSelectableKeys().
  *
  * @param engine  the UI engine (On Tour pEngine)
  * @param owner  the parent state (On Tour pParentState)
@@ -3436,7 +3438,7 @@ cKeyboardPopup::~cKeyboardPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onCreateScreen);
+INCLUDE_ASM("fe/fepopup", onCreateScreen__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Creates the on-screen keyboard's "Fullkeyboard" screen and starts it at frame 0.
@@ -3455,7 +3457,7 @@ void cKeyboardPopup::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onUpdate);
+INCLUDE_ASM("fe/fepopup", onUpdate__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Updates the on-screen keyboard and closes it when the online overlay timeout runs out in a game.
@@ -3482,7 +3484,7 @@ void cKeyboardPopup::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onWidgetEvent);
+INCLUDE_ASM("fe/fepopup", onWidgetEvent__14cKeyboardPopupP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Closes the keyboard on widget events kONNEXT and kONPREV by popping the top state of the engine's stack.
@@ -3502,7 +3504,7 @@ void cKeyboardPopup::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onWidgetCreate);
+INCLUDE_ASM("fe/fepopup", onWidgetCreate__14cKeyboardPopupP8cUIThing);
 #ifdef SKIP_ASM
 static inline int isOnK1CB2C8()
 {
@@ -3543,7 +3545,7 @@ void cKeyboardPopup::onWidgetCreate(cUIThing* widget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleEvent);
+INCLUDE_ASM("fe/fepopup", handleEvent__14cKeyboardPopupiPv);
 #ifdef SKIP_ASM
 /**
  * Passes an event on to the parent state when the keyboard refers its events to it.
@@ -3567,11 +3569,11 @@ int cKeyboardPopup::handleEvent(int msg, void* pParam)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setInputText);
+INCLUDE_ASM("fe/fepopup", setInputText__14cKeyboardPopupPCc);
 #ifdef SKIP_ASM
 extern "C" void cKeyboardPopup_setIncludeKey(cKeyboardPopup* self, int i, int v, int mode);
-extern "C" void cKeyboardPopup_redrawScreen(cKeyboardPopup* self);
-extern "C" void cKeyboardPopup_updateEdit(cKeyboardPopup* self, bool a1);
+extern "C" void redrawScreen__14cKeyboardPopup(cKeyboardPopup* self);
+extern "C" void updateEdit__14cKeyboardPopupb(cKeyboardPopup* self, bool a1);
 
 /**
  * Puts a text into the keyboard's edit field with the cursor at its end.
@@ -3608,7 +3610,7 @@ void cKeyboardPopup::setInputText(const char* str)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_kbMoveLeft);
+INCLUDE_ASM("fe/fepopup", kbMoveLeft__14cKeyboardPopupb);
 #ifdef SKIP_ASM
 /**
  * Moves the keyboard cursor one key left, wrapping within the 14-key row and skipping blank and disabled keys.
@@ -3667,12 +3669,12 @@ void cKeyboardPopup::kbMoveLeft(bool bControllerInput)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_kbMoveRight);
+INCLUDE_ASM("fe/fepopup", kbMoveRight__14cKeyboardPopupb);
 #ifdef SKIP_ASM
 /**
  * Moves the keyboard cursor one key right, wrapping within the 14-key row and skipping blank and disabled keys.
  *
- * Mirrors cKeyboardPopup_kbMoveLeft (eMovementDirection_Right; column 13 wraps to 0), but the undo after a left move
+ * Mirrors cKeyboardPopup::kbMoveLeft (eMovementDirection_Right; column 13 wraps to 0), but the undo after a left move
  * happens only when meSkipState is eKeyStateType_Both or _Reg and the old key is selectable. The test reads (flag &&
  * state == 0) || (!flag && state == 0): both arms check eKeyStateType_Reg, so the case flag has no effect (probably one
  * arm was meant to test eKeyStateType_Alt).
@@ -3733,17 +3735,17 @@ void cKeyboardPopup::kbMoveRight(bool bControllerInput)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_kbMoveUp);
+INCLUDE_ASM("fe/fepopup", kbMoveUp__14cKeyboardPopupb);
 #ifdef SKIP_ASM
-extern "C" bool cKeyboardPopup_handleMovementUpFromQuickKeyRow(cKeyboardPopup* self, int a1);
-extern "C" bool cKeyboardPopup_handleMovementUpFromNumberRow(cKeyboardPopup* self, int a1);
-extern "C" bool cKeyboardPopup_handleMovementUpFromLast(cKeyboardPopup* self, int a1);
+extern "C" bool handleMovementUpFromQuickKeyRow__14cKeyboardPopupi(cKeyboardPopup* self, int a1);
+extern "C" bool handleMovementUpFromNumberRow__14cKeyboardPopupi(cKeyboardPopup* self, int a1);
+extern "C" bool handleMovementUpFromLast__14cKeyboardPopupi(cKeyboardPopup* self, int a1);
 
 /**
  * Moves the keyboard cursor one row up, with special targets from the bottom, number and quick-key rows.
  *
  * The undo after a down move (eMovementDirection_Down) has the same always-0 skip-state test as
- * cKeyboardPopup_kbMoveRight. Keys 70-83, 14-27 and 0-13 first try cKeyboardPopup_handleMovementUpFromLast,
+ * cKeyboardPopup::kbMoveRight. Keys 70-83, 14-27 and 0-13 first try cKeyboardPopup::handleMovementUpFromLast,
  * ..FromNumberRow and ..FromQuickKeyRow; otherwise the cursor moves up 14 keys (row 0 wraps to row 5, +70), skips
  * '*' keys leftwards and repeats when the key is refused. With @p bControllerInput set it records miLastKey and
  * eMovementDirection_Up.
@@ -3812,11 +3814,11 @@ void cKeyboardPopup::kbMoveUp(bool bControllerInput)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_kbMoveDown);
+INCLUDE_ASM("fe/fepopup", kbMoveDown__14cKeyboardPopupb);
 #ifdef SKIP_ASM
-extern "C" bool cKeyboardPopup_handleMovementDownFromQuickKeyRow(cKeyboardPopup* self, int a1);
-extern "C" bool cKeyboardPopup_handleMovementDownFromLast(cKeyboardPopup* self, int a1);
-extern "C" bool cKeyboardPopup_handleMovementDownToLast(cKeyboardPopup* self, int a1);
+extern "C" bool handleMovementDownFromQuickKeyRow__14cKeyboardPopupi(cKeyboardPopup* self, int a1);
+extern "C" bool handleMovementDownFromLast__14cKeyboardPopupi(cKeyboardPopup* self, int a1);
+extern "C" bool handleMovementDownToLast__14cKeyboardPopupi(cKeyboardPopup* self, int a1);
 
 /**
  * Moves the keyboard's selection one row down, skipping gaps and keys that cannot be selected.
@@ -3889,15 +3891,15 @@ void cKeyboardPopup::kbMoveDown(bool bControllerInput)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementUpFromQuickKeyRow);
+INCLUDE_ASM("fe/fepopup", handleMovementUpFromQuickKeyRow__14cKeyboardPopupi);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_skipRowToBottom(cKeyboardPopup* self, int a1);
+extern "C" void skipRowToBottom__14cKeyboardPopupi(cKeyboardPopup* self, int a1);
 
 /**
  * Moves up from the quick-key row (keys 0-13) onto the bottom row's wide keys.
  *
  * Keys Q2-Q5 go to eKeyboard_SPACE, Q6-Q7 to eKeyboard_LARROW and Q8-Q9 to eKeyboard_DARROW when selectable; else
- * meSkipState becomes the other case (if the key exists there) and cKeyboardPopup_skipRowToBottom(kSearchFromCursor)
+ * meSkipState becomes the other case (if the key exists there) and cKeyboardPopup::skipRowToBottom(kSearchFromCursor)
  * picks the lowest selectable key of
  * the column.
  *
@@ -3944,9 +3946,9 @@ bool cKeyboardPopup::handleMovementUpFromQuickKeyRow(int bUseReg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementDownFromQuickKeyRow);
+INCLUDE_ASM("fe/fepopup", handleMovementDownFromQuickKeyRow__14cKeyboardPopupi);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_moveDownRows(cKeyboardPopup* self);
+extern "C" void moveDownRows__14cKeyboardPopup(cKeyboardPopup* self);
 
 /**
  * Moves down from quick keys Q1 and Q2 to eKeyboard_2 and eKeyboard_4, or past the rows when those are not
@@ -3985,16 +3987,16 @@ bool cKeyboardPopup::handleMovementDownFromQuickKeyRow(int bUseReg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementDownFromLast);
+INCLUDE_ASM("fe/fepopup", handleMovementDownFromLast__14cKeyboardPopupi);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_skipRowToTop(cKeyboardPopup* self);
+extern "C" void skipRowToTop__14cKeyboardPopup(cKeyboardPopup* self);
 
 /**
  * Moves down from the last row's arrow-left (eKeyboard_LARROW) and space (eKeyboard_SPACE) keys to the top rows.
  *
  * From eKeyboard_LARROW it selects eKeyboard_Q6 when eKeyboard_ESC is selectable (EA's code tests ESC but moves to
  * Q6), else eKeyboard_9; from eKeyboard_SPACE it selects eKeyboard_5. When the target is not selectable it skips to the
- * top (cKeyboardPopup_skipRowToTop()).
+ * top (cKeyboardPopup::skipRowToTop()).
  *
  * @param bUseReg  which key set the move is for; meSkipState records its inverse when the target is skipped
  * @return true when the current key is eKeyboard_SPACE or eKeyboard_LARROW (handled), else false
@@ -4032,14 +4034,14 @@ bool cKeyboardPopup::handleMovementDownFromLast(int bUseReg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementUpFromNumberRow);
+INCLUDE_ASM("fe/fepopup", handleMovementUpFromNumberRow__14cKeyboardPopupi);
 #ifdef SKIP_ASM
 /**
  * Moves up from the number row (keys 14-27) to the quick keys or onto the bottom row's wide keys.
  *
  * When eKeyboard_ESC is selectable (a quick-key row is shown) keys 2-3 go to Q1 and 4 to Q2. Otherwise 1-8 go to
  * eKeyboard_SPACE, 9 to eKeyboard_LARROW, EQUALS to eKeyboard_RARROW and 0-MINUS to eKeyboard_DARROW when
- * selectable, else the skip state is updated and cKeyboardPopup_skipRowToBottom picks the column's lowest selectable
+ * selectable, else the skip state is updated and cKeyboardPopup::skipRowToBottom picks the column's lowest selectable
  * key (from eKeyboard_N for eKeyboard_6).
  *
  * @param bUseReg  the case flag of the caller (On Tour bUseReg): the skip state becomes Alt when it is 0
@@ -4110,9 +4112,9 @@ bool cKeyboardPopup::handleMovementUpFromNumberRow(int bUseReg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementUpFromLast);
+INCLUDE_ASM("fe/fepopup", handleMovementUpFromLast__14cKeyboardPopupi);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_moveUpRows(cKeyboardPopup* self);
+extern "C" void moveUpRows__14cKeyboardPopup(cKeyboardPopup* self);
 
 /**
  * Moves up from the bottom row's eKeyboard_LARROW and eKeyboard_DARROW to eKeyboard_FORWARDSLASH, or up the rows to
@@ -4151,13 +4153,13 @@ bool cKeyboardPopup::handleMovementUpFromLast(int bUseReg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementDownToLast);
+INCLUDE_ASM("fe/fepopup", handleMovementDownToLast__14cKeyboardPopupi);
 #ifdef SKIP_ASM
 /**
  * Moves down from the row above the last one onto the space (eKeyboard_SPACE) or arrow-left (eKeyboard_LARROW) key.
  *
  * Keys Z to PERIOD go to the space key and FORWARDSLASH to arrow-left; when that key is not selectable it skips to the
- * top instead (cKeyboardPopup_skipRowToTop()).
+ * top instead (cKeyboardPopup::skipRowToTop()).
  *
  * @param bUseReg  which key set the move is for; meSkipState records its inverse when the target is skipped
  * @return true when the current key is eKeyboard_Z..eKeyboard_FORWARDSLASH (handled), else false
@@ -4202,7 +4204,7 @@ bool cKeyboardPopup::handleMovementDownToLast(int bUseReg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_skipRowToTop);
+INCLUDE_ASM("fe/fepopup", skipRowToTop__14cKeyboardPopup);
 #ifdef SKIP_ASM
 extern "C" int cKeyboardPopup_allowSelection(cKeyboardPopup*, int, int);
 
@@ -4224,7 +4226,7 @@ void cKeyboardPopup::skipRowToTop()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_skipRowToBottom);
+INCLUDE_ASM("fe/fepopup", skipRowToBottom__14cKeyboardPopupi);
 #ifdef SKIP_ASM
 /**
  * Puts the cursor on the lowest selectable key of a column, searching upwards one 14-key row at a time.
@@ -4248,7 +4250,7 @@ void cKeyboardPopup::skipRowToBottom(int start)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_moveUpRows);
+INCLUDE_ASM("fe/fepopup", moveUpRows__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Moves the cursor up 14 keys at a time until cKeyboardPopup_allowSelection accepts the key.
@@ -4264,7 +4266,7 @@ void cKeyboardPopup::moveUpRows()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_moveDownRows);
+INCLUDE_ASM("fe/fepopup", moveDownRows__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Moves the on-screen keyboard cursor down to the next selectable key in the same column.
@@ -4282,12 +4284,12 @@ void cKeyboardPopup::moveDownRows()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_pressKey);
+INCLUDE_ASM("fe/fepopup", pressKey__14cKeyboardPopupb);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" bool cKeyboardPopup_getObjName(cKeyboardPopup* self, int key, char* out, bool a3);
-extern "C" void cKeyboardPopup_AddCharacterEdit(cKeyboardPopup* self);
-extern "C" void cKeyboardPopup_handleQuickKeyPress(cKeyboardPopup* self, int digit);
+extern "C" bool getObjName__14cKeyboardPopupiPcb(cKeyboardPopup* self, int key, char* out, bool a3);
+extern "C" void AddCharacterEdit__14cKeyboardPopup(cKeyboardPopup* self);
+extern "C" void handleQuickKeyPress__14cKeyboardPopupi(cKeyboardPopup* self, int digit);
 
 
 /**
@@ -4297,8 +4299,8 @@ extern "C" void cKeyboardPopup_handleQuickKeyPress(cKeyboardPopup* self, int dig
  * updated or the key is not selectable, backspace deletes before the cursor, caps and shift toggle, clear empties
  * the text, the left and right arrows move the cursor, enter sets mbAcceptText, pops the state when mbPopOnEnd and
  * tells the parent (kONKEYBOARDEND), ESC pops and sends kONKEYBOARDCANCEL, tab and the up and down arrows do
- * nothing, quick keys Q1-Q10 run cKeyboardPopup_handleQuickKeyPress and other keys add their character
- * (cKeyboardPopup_AddCharacterEdit). Shift is released after any other key; the edit field, the space and enter keys'
+ * nothing, quick keys Q1-Q10 run cKeyboardPopup::handleQuickKeyPress and other keys add their character
+ * (cKeyboardPopup::AddCharacterEdit). Shift is released after any other key; the edit field, the space and enter keys'
  * availability and the key labels are refreshed.
  *
  * @param flag  nonzero to only refresh the screen without pressing (On Tour: bScreenUpdateOnly)
@@ -4439,7 +4441,7 @@ void cKeyboardPopup::pressKey(bool flag)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_AddAsciiEdit);
+INCLUDE_ASM("fe/fepopup", AddAsciiEdit__14cKeyboardPopupc);
 #ifdef SKIP_ASM
 /**
  * Types one character into the keyboard's edit string at the cursor.
@@ -4478,7 +4480,7 @@ void cKeyboardPopup::AddAsciiEdit(char value)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_updateToAscii);
+INCLUDE_ASM("fe/fepopup", updateToAscii__14cKeyboardPopupi);
 #ifdef SKIP_ASM
 /**
  * Moves the on-screen keyboard's cursor to the key that types a given character.
@@ -4515,10 +4517,10 @@ bool cKeyboardPopup::updateToAscii(int value)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_AddCharacterEdit);
+INCLUDE_ASM("fe/fepopup", AddCharacterEdit__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
- * Types the current key's character into the edit string (cKeyboardPopup_AddAsciiEdit).
+ * Types the current key's character into the edit string (cKeyboardPopup::AddAsciiEdit).
  *
  * Uses the first table (cKeyboardPopup::m_KeyValues: digits, upper case) when shift and caps lock differ, else the
  * second (cKeyboardPopup::m_AltValues: symbols, lower case); keys 15-26 (the number row) follow shift alone.
@@ -4545,17 +4547,17 @@ void cKeyboardPopup::AddCharacterEdit()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_updateEdit);
+INCLUDE_ASM("fe/fepopup", updateEdit__14cKeyboardPopupb);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cKeyboardPopup_setPasswordText(cKeyboardPopup* self, char* str);
-extern "C" void cKeyboardPopup_updateViewable(cKeyboardPopup* self, bool a1);
-extern "C" void cKeyboardPopup_updateCursor(cKeyboardPopup* self);
+extern "C" void setPasswordText__14cKeyboardPopupPc(cKeyboardPopup* self, char* str);
+extern "C" void updateViewable__14cKeyboardPopupb(cKeyboardPopup* self, bool a1);
+extern "C" void updateCursor__14cKeyboardPopup(cKeyboardPopup* self);
 
 /**
  * Refreshes the keyboard's edit field: the visible part of the text, stars for passwords, and the cursor.
  *
- * @param bDropFromRight  passed to cKeyboardPopup_updateViewable(): trim the visible part from the right
+ * @param bDropFromRight  passed to cKeyboardPopup::updateViewable(): trim the visible part from the right
  */
 void cKeyboardPopup::updateEdit(bool bDropFromRight)
 {
@@ -4574,10 +4576,10 @@ void cKeyboardPopup::updateEdit(bool bDropFromRight)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_updateViewable);
+INCLUDE_ASM("fe/fepopup", updateViewable__14cKeyboardPopupb);
 #ifdef SKIP_ASM
 // cKeyboardPopup::updateViewable(bool bDropFromRight) (On Tour signature and locals).
-extern "C" void cKeyboardPopup_setScale(cKeyboardPopup* self, cUIText* obj);
+extern "C" void setScale__14cKeyboardPopupP7cUIText(cKeyboardPopup* self, cUIText* obj);
 
 struct tRect_CC8D8 { float x, y, w, h; };
 
@@ -4662,7 +4664,7 @@ void cKeyboardPopup::updateViewable(bool bDropFromRight)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_updateCursor);
+INCLUDE_ASM("fe/fepopup", updateCursor__14cKeyboardPopup);
 #ifdef SKIP_ASM
 struct sRect_CC30 {
     float x, y, w, h;
@@ -4728,7 +4730,7 @@ void cKeyboardPopup::updateCursor()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setPasswordText);
+INCLUDE_ASM("fe/fepopup", setPasswordText__14cKeyboardPopupPc);
 #ifdef SKIP_ASM
 /**
  * Fills the popup's text buffer with one '*' per character of the given password.
@@ -4749,7 +4751,7 @@ void cKeyboardPopup::setPasswordText(char* str)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setStatic2);
+INCLUDE_ASM("fe/fepopup", setStatic2__14cKeyboardPopupPCc);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -4775,7 +4777,7 @@ void cKeyboardPopup::setStatic2(const char* str)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setStatic);
+INCLUDE_ASM("fe/fepopup", setStatic__14cKeyboardPopupPCUs);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -4809,7 +4811,7 @@ void cKeyboardPopup::setStatic(const unsigned short* str)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setStatic1);
+INCLUDE_ASM("fe/fepopup", setStatic1__14cKeyboardPopupUi);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -4834,7 +4836,7 @@ void cKeyboardPopup::setStatic1(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setMaxCharacters);
+INCLUDE_ASM("fe/fepopup", setMaxCharacters__14cKeyboardPopupi);
 #ifdef SKIP_ASM
 /**
  * Sets the keyboard's text length limit, clamped to 0..63.
@@ -4856,7 +4858,7 @@ void cKeyboardPopup::setMaxCharacters(int iMaxCharacters)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setMinCharacters);
+INCLUDE_ASM("fe/fepopup", setMinCharacters__14cKeyboardPopupi);
 #ifdef SKIP_ASM
 /**
  * Sets miMinCharacters, clamped to 0-63.
@@ -4878,7 +4880,7 @@ void cKeyboardPopup::setMinCharacters(int iMinCharacters)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_getObjName);
+INCLUDE_ASM("fe/fepopup", getObjName__14cKeyboardPopupiPcb);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -4935,13 +4937,13 @@ bool cKeyboardPopup::getObjName(int key, char* out, bool shifted)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onGainFocus);
+INCLUDE_ASM("fe/fepopup", onGainFocus__14cKeyboardPopupP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Keeps the keyboard's text cursor inside the text when the keyboard regains focus.
  *
  * Steps miCursorPos back by one when it sits at miMaxCharacters, redraws the cursor with
- * cKeyboardPopup_updateCursor(), then runs the base cUIState_onGainFocus().
+ * cKeyboardPopup::updateCursor(), then runs the base cUIState_onGainFocus().
  *
  * @param pPrevState  the state that had focus before (On Tour: pPrevState), passed on to cUIState_onGainFocus()
  */
@@ -4956,7 +4958,7 @@ void cKeyboardPopup::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onGainTransition);
+INCLUDE_ASM("fe/fepopup", onGainTransition__14cKeyboardPopupb);
 #ifdef SKIP_ASM
 struct cUIScreen;
 
@@ -5080,19 +5082,19 @@ bool cKeyboardPopup::onGainTransition(bool first)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_redrawScreen);
+INCLUDE_ASM("fe/fepopup", redrawScreen__14cKeyboardPopup);
 #ifdef SKIP_ASM
 static inline bool Neg_D708(bool b) { return !b; }
 struct cUIText;
-extern "C" void cKeyboardPopup_SetNameForKey(cKeyboardPopup* self, cUIText* text, int i);
-extern "C" void cKeyboardPopup_checkAndFixConflict(cKeyboardPopup* self);
+extern "C" void SetNameForKey__14cKeyboardPopupP7cUITexti(cKeyboardPopup* self, cUIText* text, int i);
+extern "C" void checkAndFixConflict__14cKeyboardPopup(cKeyboardPopup* self);
 extern char gtStaticColor_view[] __asm__("gtStaticColor");
 extern char gtNotStatic_view[] __asm__("gtNotStatic");
 
 /**
  * Redraws every key of the keyboard: labels, availability colours, cursor objects and the highlight.
  *
- * Special keys get their labels from cKeyboardPopup_SetNameForKey(); character keys show the upper or lower
+ * Special keys get their labels from cKeyboardPopup::SetNameForKey(); character keys show the upper or lower
  * character (caps xor shift; keys 15-26 follow shift alone) and are coloured by
  * cKeyboardPopup_allowSelection(). Cursor objects of keys 0-13 are hidden in the compact layout (meType 1).
  * The current key's cursor gets the highlight colour gtSelectedKey. Does nothing without a screen.
@@ -5166,7 +5168,7 @@ void cKeyboardPopup::redrawScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_SetNameForKey);
+INCLUDE_ASM("fe/fepopup", SetNameForKey__14cKeyboardPopupP7cUITexti);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -5251,7 +5253,7 @@ void cKeyboardPopup::SetNameForKey(cUIText* text, int key)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onInputBegin);
+INCLUDE_ASM("fe/fepopup", onInputBegin__14cKeyboardPopupP8cUIInput);
 #ifdef SKIP_ASM
 static inline int isOnK1CDB98()
 {
@@ -5261,9 +5263,10 @@ static inline int isOnK1CDB98()
 /**
  * Handles the keyboard's input: moves, key presses, caps, shift, help, cancel and typed characters.
  *
- * Ignores input while isMisc() is set. The four directions move the selection (cKeyboardPopup_kbMoveLeft,
- * cKeyboardPopup_kbMoveRight, cKeyboardPopup_kbMoveUp, cKeyboardPopup_kbMoveDown()), accept presses the key, back pops
- * the keyboard and sends kONKEYBOARDCANCEL to the parent, and online outside a game the help input opens a help popup.
+ * Ignores input while isMisc() is set. The four directions move the selection (cKeyboardPopup::kbMoveLeft,
+ * cKeyboardPopup::kbMoveRight, cKeyboardPopup::kbMoveUp, cKeyboardPopup::kbMoveDown()), accept presses the key, back
+ * pops the keyboard and sends kONKEYBOARDCANCEL to the parent, and online outside a game the help input opens a help
+ * popup.
  * Keys from a typed-key event (slots 41-43) select the matching special key (tUIVirtualKey), or add the typed character
  * (` becomes ~) and refresh. The old and new current keys' cursors are recoloured and a sound plays when something
  * changed.
@@ -5427,16 +5430,17 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_fillSelectableKeys);
+INCLUDE_ASM("fe/fepopup", fillSelectableKeys__14cKeyboardPopup);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeQuickKeyRow(cKeyboardPopup* self, bool a1);
+extern "C" void setIncludeQuickKeyRow__14cKeyboardPopupb(cKeyboardPopup* self, bool a1);
 
 /**
  * Sets which of the 84 keyboard keys can be selected in both key sets, then refreshes the key display.
  *
  * Excludes the blank keys ('*' in cKeyboardPopup::m_KeyValues), tab, backslash and the up and down arrows; space is
  * included only when the edit string is not empty and mbDisableForFirst is set; every other key is included
- * (cKeyboardPopup_setIncludeKey(key, on, eKeyStateType_Both)). Ends with cKeyboardPopup_setIncludeQuickKeyRow(self, 0).
+ * (cKeyboardPopup_setIncludeKey(key, on, eKeyStateType_Both)). Ends with cKeyboardPopup::setIncludeQuickKeyRow(self,
+ * 0).
  */
 void cKeyboardPopup::fillSelectableKeys()
 {
@@ -5481,7 +5485,7 @@ void cKeyboardPopup::setIncludeKey(int i, int bIncludeKey, eKeyStateType mode)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setDisableShiftNumbers);
+INCLUDE_ASM("fe/fepopup", setDisableShiftNumbers__14cKeyboardPopupb);
 #ifdef SKIP_ASM
 /**
  * Enables or disables the shifted number keys of the keyboard popup.
@@ -5501,13 +5505,13 @@ void cKeyboardPopup::setDisableShiftNumbers(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setIncludeQuickKeyRow);
+INCLUDE_ASM("fe/fepopup", setIncludeQuickKeyRow__14cKeyboardPopupb);
 #ifdef SKIP_ASM
 /**
  * Includes or excludes the keyboard popup's quick-key row.
  *
  * For keys 0..13 calls cKeyboardPopup_setIncludeKey(key, @p included, 2), in both key sets.
- * cKeyboardPopup_fillSelectableKeys ends with a call that excludes them.
+ * cKeyboardPopup::fillSelectableKeys ends with a call that excludes them.
  *
  * @param included  nonzero to make the keys selectable
  */
@@ -5521,7 +5525,7 @@ void cKeyboardPopup::setIncludeQuickKeyRow(bool included)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setScale);
+INCLUDE_ASM("fe/fepopup", setScale__14cKeyboardPopupP7cUIText);
 #ifdef SKIP_ASM
 /**
  * Sets a text object's font to its current scale: the font's base size times the text's scale.
@@ -5540,13 +5544,13 @@ void cKeyboardPopup::setScale(cUIText* obj)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_checkAndFixConflict);
+INCLUDE_ASM("fe/fepopup", checkAndFixConflict__14cKeyboardPopup);
 #ifdef SKIP_ASM
 /**
  * Moves the keyboard cursor off its key when that key cannot be selected in the current caps/shift state.
  *
- * When cKeyboardPopup_allowSelection() rejects miCurrentKey, calls cKeyboardPopup_kbMoveDown(self, 0).
- * cKeyboardPopup_redrawScreen() calls it while redrawing the keys.
+ * When cKeyboardPopup_allowSelection() rejects miCurrentKey, calls cKeyboardPopup::kbMoveDown(self, 0).
+ * cKeyboardPopup::redrawScreen() calls it while redrawing the keys.
  */
 void cKeyboardPopup::checkAndFixConflict()
 {
@@ -5595,7 +5599,7 @@ int cKeyboardPopup::allowSelection(int idx, int* out)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleQuickKeyPress);
+INCLUDE_ASM("fe/fepopup", handleQuickKeyPress__14cKeyboardPopupi);
 #ifdef SKIP_ASM
 /**
  * Appends a quick message to the edit string, cut to the room left, and moves the cursor to its end.

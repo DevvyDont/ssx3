@@ -46,26 +46,24 @@ struct cFEStateMountainRoom : public cFEState {
     tPeakPassInfo* mpPeakPassInfo;             // 0x0C0 [O]
     int mFrontTextureID;                       // 0x0C4 [O]
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateMountainRoom(cUIEngine* ui, signed char idx) __asm__("cFEStateMountainRoom_cFEStateMountainRoom");
-    cFEStateMountainRoom() __asm__("cFEStateMountainRoom_cFEStateMountainRoom1");
-    bool isPeakPassLoaded() __asm__("cFEStateMountainRoom_isPeakPassLoaded");
-    void hidePass() __asm__("cFEStateMountainRoom_hidePass");
-    int isPassVisible() __asm__("cFEStateMountainRoom_isPassVisible");
-    int isPassFrontVisible() __asm__("cFEStateMountainRoom_isPassFrontVisible");
-    void loadPeakPass() __asm__("cFEStateMountainRoom_loadPeakPass");
-    void updateTextureLoad() __asm__("cFEStateMountainRoom_updateTextureLoad");
-    void showPassFront() __asm__("cFEStateMountainRoom_showPassFront");
+    cFEStateMountainRoom(cUIEngine* ui, signed char idx);
+    cFEStateMountainRoom();
+    bool isPeakPassLoaded();
+    void hidePass();
+    int isPassVisible();
+    int isPassFrontVisible();
+    void loadPeakPass();
+    void updateTextureLoad();
+    void showPassFront();
     virtual ~cFEStateMountainRoom();   // g++'s own symbol _$_20cFEStateMountainRoom (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateMountainRoom_onCreateScreen");
-    virtual bool onInputBegin(cUIInput* widget) __asm__("cFEStateMountainRoom_onInputBegin");
-    virtual void onWidgetEvent(cUIThing* w, unsigned int msg) __asm__("cFEStateMountainRoom_onWidgetEvent");
-    virtual void onUpdate() __asm__("cFEStateMountainRoom_onUpdate");
-    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
-        __asm__("cFEStateMountainRoom_onWidgetMenu");
-    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateMountainRoom_onWidgetCreate");
-    void updateMarkers() __asm__("cFEStateMountainRoom_updateMarkers");
-    virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateMountainRoom_onGainFocus");
+    virtual void onCreateScreen();
+    virtual bool onInputBegin(cUIInput* widget);
+    virtual void onWidgetEvent(cUIThing* w, unsigned int msg);
+    virtual void onUpdate();
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int);
+    virtual void onWidgetCreate(cUIThing* pWidget);
+    void updateMarkers();
+    virtual void onGainFocus(cUIState* pPrevState);
 };
 
 CHECK_OFFSET(cFEStateMountainRoom, mpPassGroup, 0x048);

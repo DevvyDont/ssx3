@@ -11,7 +11,7 @@
 // in fe/all_in_one_festate (0x001DCC60 ... 0x001DCCB0).
 //
 // Size 0x14:
-//   [R] cMemMan_alloc(0x14, "FEUICustom") + cFECustom_cFECustom(mem, engine) in cRealFE_load; the ctor writes 0x0,
+//   [R] cMemMan_alloc(0x14, "FEUICustom") + cFECustom::cFECustom(mem, engine) in cRealFE::load; the ctor writes 0x0,
 //       0x4 and 0x10, the methods reach 0x10.
 //   [O] On Tour's class is 0x14 too, with the same members at the same offsets.
 // Base: cUICustomInterface (On Tour size 0x8: mpEngine at 0x0, then the vptr at 0x4; vtable cUICustomInterface_vtbl
@@ -48,21 +48,21 @@ struct cFECustom : public cUICustomInterface {
                                     //       getNextState reads it
 
     // Methods bound to their retail symbols by asm labels.
-    cFECustom(cUIEngine* owner) __asm__("cFECustom_cFECustom");
+    cFECustom(cUIEngine* owner) __asm__("__9cFECustomP9cUIEngine");
 #if !RETAIL_VTABLES
-    // Host build: the engine-less constructor; retail has only its out-of-line copy cFECustom_cFECustom1.
+    // Host build: the engine-less constructor; retail has only its out-of-line copy cFECustom::cFECustom1.
     cFECustom();
 #endif
-    void setPlayerCtrlMask(char index, unsigned char val) __asm__("cFECustom_setPlayerCtrlMask");
-    unsigned char getPlayerCtrlMask(char index) const __asm__("cFECustom_getPlayerCtrlMask");
-    void * cFECustom1() __asm__("cFECustom_cFECustom1");
-    void setProfileLaunchScreen(unsigned int launchScreen) __asm__("cFECustom_setProfileLaunchScreen");
+    void setPlayerCtrlMask(char index, unsigned char val);
+    unsigned char getPlayerCtrlMask(char index) const;
+    void * cFECustom1();
+    void setProfileLaunchScreen(unsigned int launchScreen);
     virtual ~cFECustom();   // g++'s own symbol _$_9cFECustom (the retail label renamed)
-    virtual bool onScreenEvent(cUIScreen* screen, unsigned int hash) __asm__("cFECustom_onScreenEvent");
+    virtual bool onScreenEvent(cUIScreen* screen, unsigned int hash);
     virtual cUIState* getNextState(cUIState* pCurrentState, int pData) __asm__("cFECustom_getNextState");
     virtual cUIState* getPrevState(cUIState* desc, int stateData) __asm__("cFECustom_getPrevState");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onUpdate() __asm__("cFECustom_onUpdate");
+    virtual void onUpdate();
 
     static int careerStartFlag __asm__("cFECustom_careerStartFlag");
 };

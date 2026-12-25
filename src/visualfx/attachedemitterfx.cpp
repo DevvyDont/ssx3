@@ -545,7 +545,7 @@ INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_render);
  *
  * Each used slot of the 10 (mEmitters) is drawn only when mRider is on screen (mIsOnScreen) or mFERider is shown
  * (mVisible). The draw layer is 7, or for a front-end rider its mDrawLayer + 1, or 22 when that layer is negative.
- * cRider's cRider::renderAttachedEmitterFX and cFERider_render call it.
+ * cRider's cRider::renderAttachedEmitterFX and cFERider::render call it.
  */
 void cAttachedEmitterFX::render()
 {

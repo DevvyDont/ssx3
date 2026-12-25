@@ -41,13 +41,13 @@
 #include "fe/festaterewards.h"
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_cFEStateUberTrick);
+INCLUDE_ASM("fe/festateubertrick", __17cFEStateUberTrickP9cUIEngineSc);
 #ifdef SKIP_ASM
 /**
  * Constructs the uber-trick store state for a user (allocated as "cFEStateUberTrick", 0x60 bytes).
  *
  * Runs cUIState's constructor (cUIState_cUIState) with @p engine, stores the vtable cFEStateUberTrick_vtbl and
- * mHashName 18, sets mUserNum to @p userNum and mCtrlBits to that user's controller bits (cFECustom_getPlayerCtrlMask
+ * mHashName 18, sets mUserNum to @p userNum and mCtrlBits to that user's controller bits (cFECustom::getPlayerCtrlMask
  * on the engine's front end), and clears the two menu pointers +0x4C and +0x50 (On Tour mpMainMenu, mpTrickMenu) and
  * the rider-shown flag +0x48 (On Tour mbModelVisible).
  *
@@ -67,14 +67,14 @@ cFEStateUberTrick::cFEStateUberTrick(cUIEngine* engine, signed char userNum) : c
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_activateMainMenu);
+INCLUDE_ASM("fe/festateubertrick", activateMainMenu__17cFEStateUberTrick);
 #ifdef SKIP_ASM
 /**
  * Switches the uber-trick screen's highlight and help text to the category menu.
  *
  * On mpScreen it hides "hilite_right" and "helptext_custom" and shows "hilite_left" and "helptext_choose"
- * (setVisible, vtable slot 9); objects that are missing are skipped. cFEStateUberTrick_activateTrickMenu does the opposite. Called when the
- * state gains focus (cFEStateUberTrick_onGainFocus) and when the trick menu is left (event 6 in cFEStateUberTrick_onWidgetEvent).
+ * (setVisible, vtable slot 9); objects that are missing are skipped. cFEStateUberTrick::activateTrickMenu does the opposite. Called when the
+ * state gains focus (cFEStateUberTrick::onGainFocus) and when the trick menu is left (event 6 in cFEStateUberTrick::onWidgetEvent).
  */
 void cFEStateUberTrick::activateMainMenu()
 {
@@ -98,14 +98,14 @@ void cFEStateUberTrick::activateMainMenu()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_activateTrickMenu);
+INCLUDE_ASM("fe/festateubertrick", activateTrickMenu__17cFEStateUberTrick);
 #ifdef SKIP_ASM
 /**
  * Switches the uber-trick screen's highlight and help text to the trick menu.
  *
  * On mpScreen it shows "hilite_right" and "helptext_custom" and hides "hilite_left" and "helptext_choose"
- * (setVisible, vtable slot 9); objects that are missing are skipped. cFEStateUberTrick_activateMainMenu does the opposite. Called when a
- * category is accepted (event 5 in cFEStateUberTrick_onWidgetEvent).
+ * (setVisible, vtable slot 9); objects that are missing are skipped. cFEStateUberTrick::activateMainMenu does the opposite. Called when a
+ * category is accepted (event 5 in cFEStateUberTrick::onWidgetEvent).
  */
 void cFEStateUberTrick::activateTrickMenu()
 {
@@ -137,7 +137,7 @@ INCLUDE_ASM("fe/festateubertrick", fitThingToTexture);
  * With @p rect it reads the object's size (getSize, vtable slot 20), sets x to (mRight - mLeft) * 256 * @p scale and y
  * to (mBottom - mTop) * 256 * @p scale from the cTextureElement (+0x14, +0x10, +0x18, +0xC), writes the size back
  * (setSize, slot 21) and shows the object (setVisible(1), slot 9). A null @p rect only hides it (setVisible(0)).
- * cFEStateUberTrick_updateTrickMenu uses it for the uber-trick screen's "InstBtn" button icons with scale 0.8.
+ * cFEStateUberTrick::updateTrickMenu uses it for the uber-trick screen's "InstBtn" button icons with scale 0.8.
  *
  * @param rect  the texture element (cTextureElement), or 0
  * @param scale  size factor on top of 256 per texture-coordinate unit
@@ -159,7 +159,7 @@ extern "C" void fitThingToTexture(cUIThing* self, cTextureElement* rect, float s
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_updateTrickMenu);
+INCLUDE_ASM("fe/festateubertrick", updateTrickMenu__17cFEStateUberTrick);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" tBEUber* getUberVariants__16cBEBAGTInterfaceiiPi(void* iface, int player, int slot, void* out);
@@ -343,7 +343,7 @@ void cFEStateUberTrick::updateTrickMenu()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_updateTrickMenuEntry);
+INCLUDE_ASM("fe/festateubertrick", updateTrickMenuEntry__17cFEStateUberTrick);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -370,7 +370,7 @@ int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("getPla
  * (+0x24) sets "cost_num" to getDollarString of the trick entry's cost (halfword at +0x6 of its 8-byte entry) and
  * "have_num" to getDollarString of cBEEconInterface_getMoney (interface 11) for the player and their character
  * (cBENewPlayerInterface::getPlayerCharID on interface 1). A missing text object is skipped.
- * cFEStateUberTrick_onPopupEvent calls it after a trick is bought, cFEStateUberTrick_onWidgetEvent when a trick is
+ * cFEStateUberTrick::onPopupEvent calls it after a trick is bought, cFEStateUberTrick::onWidgetEvent when a trick is
  * highlighted.
  */
 void cFEStateUberTrick::updateTrickMenuEntry()
@@ -394,7 +394,7 @@ void cFEStateUberTrick::updateTrickMenuEntry()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_costVisible);
+INCLUDE_ASM("fe/festateubertrick", costVisible__17cFEStateUberTricki);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the uber-trick store's cost display: "cost_num", "cost_text", "have_num" and "have_text".
@@ -427,14 +427,14 @@ void cFEStateUberTrick::costVisible(int on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_previewVisible);
+INCLUDE_ASM("fe/festateubertrick", previewVisible__17cFEStateUberTricki);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the uber-trick screen's "btext5" and "ps2sq" objects.
  *
  * Looks both up on the state's first screen (cList_first on mScreens) and calls setVisible (vtable slot 9).
- * cFEStateUberTrick_onWidgetEvent shows them with the cost display when the trick menu gets focus and hides them when
- * it is left; cFEStateUberTrick_onCreateScreen hides them.
+ * cFEStateUberTrick::onWidgetEvent shows them with the cost display when the trick menu gets focus and hides them when
+ * it is left; cFEStateUberTrick::onCreateScreen hides them.
  *
  * @param on  1 to show, 0 to hide
  */
@@ -453,7 +453,7 @@ void cFEStateUberTrick::previewVisible(int on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_trickVisible);
+INCLUDE_ASM("fe/festateubertrick", trickVisible__17cFEStateUberTricki);
 #ifdef SKIP_ASM
 /**
  * Shows or hides the uber-trick store's trick menu: its info text, checkboxes, menu and the three "InstBtn"
@@ -496,7 +496,7 @@ void cFEStateUberTrick::trickVisible(int on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onCreateScreen);
+INCLUDE_ASM("fe/festateubertrick", onCreateScreen__17cFEStateUberTrick);
 #ifdef SKIP_ASM
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("getPlayerCharID__C21cBENewPlayerInterfacei");
 
@@ -507,11 +507,11 @@ int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("getPla
  *
  * Adds the screen through mpEngine into mpScreen (+0x40) and plays frame 0. Calls the player interface's (cBE interface
  * 1) vtable slot 2, has the FE rider manager (RealFE + 0xB0) set the user's rider to the user's character
- * (cFERiderManager_setHumanCharacter) and hides that rider (cFERiderManager_setHumanVisible with 0). Points the FE camera (RealFE + 0x10, cSimpleCamera::setupCamWithPosAndTarget) from
+ * (cFERiderManager::setHumanCharacter) and hides that rider (cFERiderManager::setHumanVisible with 0). Points the FE camera (RealFE + 0x10, cSimpleCamera::setupCamWithPosAndTarget) from
  * (0, 660, 80) at (0, 0, 80) and sets its first float to 0.4363 (25 degrees). Looks up the "empty_box", "checkbox" and
  * "yell_dollar_sign" texture elements (mpEngine + 0x58) into +0x58, +0x54 and +0x5C (On Tour mpCheckbox, mpCheckmark,
  * mpDollarSign), sets the sound bank manager's mode 5 (cSSXAudio_SetFrontEndMusicMode on cAudioInterface_bxAudio()) and hides the cost display
- * (cFEStateUberTrick_costVisible) and cFEStateUberTrick_previewVisible's objects. onCreateScreen slot (+0x24) of the vtable cFEStateUberTrick_vtbl.
+ * (cFEStateUberTrick::costVisible) and cFEStateUberTrick::previewVisible's objects. onCreateScreen slot (+0x24) of the vtable cFEStateUberTrick_vtbl.
  */
 void cFEStateUberTrick::onCreateScreen()
 {
@@ -565,12 +565,12 @@ void cFEStateUberTrick::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onDestroyScreen);
+INCLUDE_ASM("fe/festateubertrick", onDestroyScreen__17cFEStateUberTrick);
 #ifdef SKIP_ASM
 /**
  * Hides the user's FE rider when the uber-trick screen goes away, then runs cUIState_onDestroyScreen.
  *
- * The rider is hidden with cFERiderManager_setHumanVisible (user mUserNum, 0) on RealFE + 0xB0, skipped when there is no front end.
+ * The rider is hidden with cFERiderManager::setHumanVisible (user mUserNum, 0) on RealFE + 0xB0, skipped when there is no front end.
  * onDestroyScreen slot (+0x2C) of the vtable cFEStateUberTrick_vtbl.
  */
 void cFEStateUberTrick::onDestroyScreen()
@@ -585,10 +585,10 @@ void cFEStateUberTrick::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onGainTransition);
+INCLUDE_ASM("fe/festateubertrick", onGainTransition__17cFEStateUberTrickb);
 #ifdef SKIP_ASM
 /**
- * Refills the uber-trick screen's trick list (cFEStateUberTrick_updateTrickMenu) when @p on is set.
+ * Refills the uber-trick screen's trick list (cFEStateUberTrick::updateTrickMenu) when @p on is set.
  *
  * onGainTransition slot (+0x3C) of the vtable cFEStateUberTrick_vtbl.
  *
@@ -605,12 +605,12 @@ bool cFEStateUberTrick::onGainTransition(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onGainFocus);
+INCLUDE_ASM("fe/festateubertrick", onGainFocus__17cFEStateUberTrickP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Gives the uber-trick screen's category menu the focus when the state gains focus.
  *
- * Runs cFEStateUberTrick_activateMainMenu, calls setFocus(1) on the category menu +0x4C and setFocus(0) on the trick menu +0x50 (vtable slot
+ * Runs cFEStateUberTrick::activateMainMenu, calls setFocus(1) on the category menu +0x4C and setFocus(0) on the trick menu +0x50 (vtable slot
  * 7; skipped when missing), then cUIState_onGainFocus. onGainFocus slot (+0x34) of the vtable cFEStateUberTrick_vtbl.
  *
  * @param prevState  the state that had focus before, passed on to cUIState_onGainFocus
@@ -632,16 +632,16 @@ void cFEStateUberTrick::onGainFocus(cUIState* prevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onUpdate);
+INCLUDE_ASM("fe/festateubertrick", onUpdate__17cFEStateUberTrick);
 #ifdef SKIP_ASM
 /**
  * Poses the user's FE rider on the uber-trick screen once it has loaded, then runs cUIState_onUpdate.
  *
- * Until mbModelVisible is set it takes the user's FE rider (cFERiderManager_getHuman1 on RealFE's mRiderManager).
+ * Until mbModelVisible is set it takes the user's FE rider (cFERiderManager::getHuman1 on RealFE's mRiderManager).
  * When the rider's mCharID is below 10 and mDoneLoadingTextures and mCompiledModel are both set, it sets the rider's
  * mAnimateBoard, resets its animation (mpRiderAnim, cRiderAnimBase::reset) and plays animation 436
  * (cRiderAnimBase_play, blend -1), places it at (-228, -205, 63) turned 1.0821 rad (62 degrees) about Z (the X and Y
- * turns are 0; fSinCos gives the sines) with cFERider_setPose, shows it (cFERiderManager_setHumanVisible with 1) and
+ * turns are 0; fSinCos gives the sines) with cFERider::setPose, shows it (cFERiderManager::setHumanVisible with 1) and
  * sets mbModelVisible. onUpdate slot (+0x64) of the vtable cFEStateUberTrick_vtbl.
  */
 void cFEStateUberTrick::onUpdate()
@@ -687,7 +687,7 @@ void cFEStateUberTrick::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onPopupEvent);
+INCLUDE_ASM("fe/festateubertrick", onPopupEvent__17cFEStateUberTrickP8cUIStateUi);
 #ifdef SKIP_ASM
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -700,8 +700,8 @@ void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicod
  * money (cBEEconInterface_reduceMoney on cBE interface 11), clears flag bit "trick" (the trick menu's selected
  * mMiscData) of the category's entry (the category menu's selected mMiscData) with cBEBAGTInterface::clearUberForSale on interface 6, calls
  * that interface's vtable slot 1, sets "helptext_custom" to "kT_66HELPCustomUber" and refreshes the cost numbers
- * (cFEStateUberTrick_updateTrickMenuEntry). On kONPOPUPDESTROY the trick list is refilled either way
- * (cFEStateUberTrick_updateTrickMenu). Other events do nothing. onPopupEvent slot (+0x8C) of the vtable
+ * (cFEStateUberTrick::updateTrickMenuEntry). On kONPOPUPDESTROY the trick list is refilled either way
+ * (cFEStateUberTrick::updateTrickMenu). Other events do nothing. onPopupEvent slot (+0x8C) of the vtable
  * cFEStateUberTrick_vtbl.
  *
  * @param item  the popup (the cUIStateBuyPopup)
@@ -735,7 +735,7 @@ void cFEStateUberTrick::onPopupEvent(cUIState* item, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onWidgetCreate);
+INCLUDE_ASM("fe/festateubertrick", onWidgetCreate__17cFEStateUberTrickP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 extern char str_Nose_Grab[];
@@ -803,7 +803,7 @@ void cFEStateUberTrick::onWidgetCreate(cUIThing* widget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onWidgetEvent);
+INCLUDE_ASM("fe/festateubertrick", onWidgetEvent__17cFEStateUberTrickP8cUIThingUi);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" tBEUber* cBEBAGTInterface_getUberVariants_2(void* iface, int rider, int a, int* out)
@@ -851,24 +851,24 @@ static inline void Back_185268(cFEStateUberTrick* self)
  * cBE interface 6. "Back" pushes the state that the engine's mpCustom returns from getPrevState (slot 5,
  * cFECustom_getPrevState). onWidgetEvent slot (+0x9C) of the vtable cFEStateUberTrick_vtbl.
  * - 5 (accept) on the category menu: "done" goes back; another item gives the trick menu focus at row 0 (setFocus,
- *   vtable slot 7), runs cFEStateUberTrick_activateTrickMenu and shows the cost display
- *   (cFEStateUberTrick_costVisible) and cFEStateUberTrick_previewVisible's objects. On the trick menu: an unlocked
+ *   vtable slot 7), runs cFEStateUberTrick::activateTrickMenu and shows the cost display
+ *   (cFEStateUberTrick::costVisible) and cFEStateUberTrick::previewVisible's objects. On the trick menu: an unlocked
  *   trick (cBEBAGTInterface::isUberOffered) that is not for sale (cBEBAGTInterface::isUberForSale) becomes the category's trick (cBEBAGTInterface::setSuperUberVar),
- *   interface 6 is submitted (slot 1) and the list is refilled (cFEStateUberTrick_updateTrickMenu). Otherwise,
+ *   interface 6 is submitted (slot 1) and the list is refilled (cFEStateUberTrick::updateTrickMenu). Otherwise,
  *   outside game path 0 (newRace.cGamePath) UI sound 4 plays; a trick for sale opens a
- *   "UITRICKBUY" cUIStateBuyPopup (cUIStateBuyPopup_initBuyTrick with the trick's name, cost and the character's money)
- *   when the money covers the cost, else sound 4 plays.
+ *   "UITRICKBUY" cUIStateBuyPopup (cUIStateBuyPopup::initBuyTrick with the trick's name, cost and the character's
+ *   money) when the money covers the cost, else sound 4 plays.
  * - 6 (back) on the trick menu: gives the category menu focus, colours the trick menu's selected item opaque black
- *   (setColour, slot 11), deselects it (index 0xFF), runs cFEStateUberTrick_activateMainMenu and hides the cost
- *   display and cFEStateUberTrick_previewVisible's objects. On the category menu it goes back.
+ *   (setColour, slot 11), deselects it (index 0xFF), runs cFEStateUberTrick::activateMainMenu and hides the cost
+ *   display and cFEStateUberTrick::previewVisible's objects. On the category menu it goes back.
  * - 7 on the trick menu: once the rider is shown (mbModelVisible) plays the trick's animation (its table entry's
  *   anim).
  * - 1 (highlight) sets the FE rider's mUberIrradiance. On the category menu an item with a category (mMiscData not
- *   -1) shows the trick widgets (cFEStateUberTrick_trickVisible), refills the list and sets "helptext_choose" to
+ *   -1) shows the trick widgets (cFEStateUberTrick::trickVisible), refills the list and sets "helptext_choose" to
  *   "kT_66HELPChooseCat"; other items hide them and set "kT_FEHELPAcceptTrick". On the trick menu "helptext_custom"
  *   says "kT_66HELPCustomUber" for an equippable trick, "kT_FEHELPTrickAvailBuy" or "kT_OVRCMNSaveCashUber" for a trick
  *   for sale by whether the money covers it, "kT_FEHELPTrickBuyCTM" outside game path 0; then the cost numbers are
- *   refreshed (cFEStateUberTrick_updateTrickMenuEntry).
+ *   refreshed (cFEStateUberTrick::updateTrickMenuEntry).
  * - 2 clears the FE rider's mUberIrradiance.
  *
  * @param item  the widget that sent the event
@@ -1012,7 +1012,7 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onWidgetMenu);
+INCLUDE_ASM("fe/festateubertrick", onWidgetMenu__17cFEStateUberTrickP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the uber-trick screen's menu events: 0x100 for kONMISC on the trick menu and for kONOPTION and kONMISC on the

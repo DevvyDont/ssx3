@@ -63,7 +63,7 @@ struct BuddyApiMsgT;
 
 // The error a roster change reports (BuddyMan_moveToRosterList's out word, from BuddyMan_addRosterEntry; names ours). [U] BuddyMan_moveToRosterList:
 // 0 on success, 1 when the list is full, 2 when the flag-0x100000 entries are full, 3 for the player's own persona;
-// the FE shows "kT_POPUP235MaxBuddiesExceeded" (cFEStateNet_showMaxBuddiesPopup) for kBuddyRosterFull.
+// the FE shows "kT_POPUP235MaxBuddiesExceeded" (cFEStateNet::showMaxBuddiesPopup) for kBuddyRosterFull.
 enum eBuddyRosterError {
     kBuddyRosterOk = 0,
     kBuddyRosterFull = 1,
@@ -225,7 +225,7 @@ extern BuddyMan* BuddyMan_mBuddyMan;
 // _$_11cChallenger, is in unit online/all_in_one_network). Readers: BuddyMan_findChallenge / BuddyMan_hasChallengeFrom
 // /
 // BuddyMan_getChallengeFrom / BuddyMan_getChallenge (the name at 0x0) and
-// cFEStateChallengeReceivedPopup_onCreateScreen (fe/festatenetchallenge.cpp, view sRaceSetup_FE68: the race settings).
+// cFEStateChallengeReceivedPopup::onCreateScreen (fe/festatenetchallenge.cpp, view sRaceSetup_FE68: the race settings).
 // No EA path (no out-of-line method besides the destructor); BuddyMan's code is in EA's online/lobbyman.cpp.
 // Not in SSX On Tour (no [O]); member names are from retail use.
 //

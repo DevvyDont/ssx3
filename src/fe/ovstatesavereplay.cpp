@@ -45,12 +45,12 @@ struct cUIScreen;
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesavereplay", cOVState_SAVEREPLAY_cOVState_SAVEREPLAY);
+INCLUDE_ASM("fe/ovstatesavereplay", __19cOVState_SAVEREPLAYP9cUIEngine12tOVStateEnum);
 #ifdef SKIP_ASM
 /**
  * Constructs the save-replay memory-card overlay.
  *
- * Runs the 4-argument cFEMemCard constructor cFEMemCard_cFEMemCard with iType 1 (replay), installs this class's vtable
+ * Runs the 4-argument cFEMemCard constructor cFEMemCard::cFEMemCard with iType 1 (replay), installs this class's vtable
  * cOVState_SAVEREPLAY_vtbl and clears +0x22C (mIsHidden in On Tour, the hideActionButtons state). The overlay factory
  * (cOVStateManager_triggerOverlay, cOVStateManager_triggerPopup) builds it in 628 bytes for overlay type 18.
  *
@@ -64,7 +64,7 @@ cOVState_SAVEREPLAY::cOVState_SAVEREPLAY(cUIEngine* engine, tOVStateEnum ovState
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesavereplay", cOVState_SAVEREPLAY_onCreateScreen);
+INCLUDE_ASM("fe/ovstatesavereplay", onCreateScreen__19cOVState_SAVEREPLAY);
 #ifdef SKIP_ASM
 struct cUIText;
 extern char str_pct_dmemory_card_b[];
@@ -80,7 +80,7 @@ static inline cUIThing* getObj_DC30(cUIState* self, char* name)
  * Adds the "119Save_Replay" screen (kept in mpScreen); when it exists, plays frame 0, clears "1percentage_b" and
  * "Memory_card_info", shows "title_Save_Replay", hides "title_Save_Records" and "helptext01", and stores 0..3 in the
  * mMiscData of "1memory_card_b".."4memory_card_b". Adds the "OV_darkblue" backdrop, pushes pause state 2
- * (cPauseState_Stack[++cPauseState_StackIdx] = 2, cPauseState_Flags = cPauseState_FlagsTable[2]) and runs cOVState_onCreateScreen. The `//` note
+ * (cPauseState_Stack[++cPauseState_StackIdx] = 2, cPauseState_Flags = cPauseState_FlagsTable[2]) and runs cOVState::onCreateScreen. The `//` note
  * above calls this a device-select overlay that pushes its menu state; it pushes the pause state.
  */
 void cOVState_SAVEREPLAY::onCreateScreen()
@@ -120,14 +120,14 @@ void cOVState_SAVEREPLAY::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesavereplay", cOVState_SAVEREPLAY_onDestroyScreen);
+INCLUDE_ASM("fe/ovstatesavereplay", onDestroyScreen__19cOVState_SAVEREPLAY);
 #ifdef SKIP_ASM
 /**
  * Tears down the save-replay overlay and restarts the replay.
  *
  * When a replay save buffer is still held (+0x1C8, On Tour mIsReplayAlloc) it releases it (cReplay_purgeSave on
  * SSXApp->Game->Replay, On Tour cReplay::purgeSave) and clears the flag. Pops the pause state (cPauseState_Flags =
- * cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]]), runs cFEMemCard_onDestroyScreen and restarts playback with
+ * cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]]), runs cFEMemCard::onDestroyScreen and restarts playback with
  * cReplay_startReplay(Replay, 0, 0, 0).
  */
 void cOVState_SAVEREPLAY::onDestroyScreen()
@@ -143,7 +143,7 @@ void cOVState_SAVEREPLAY::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesavereplay", cOVState_SAVEREPLAY_updateDone);
+INCLUDE_ASM("fe/ovstatesavereplay", updateDone__19cOVState_SAVEREPLAY);
 #ifdef SKIP_ASM
 /**
  * Finishes the save-replay overlay once: pops the UI state stack down to it.
@@ -161,7 +161,7 @@ void cOVState_SAVEREPLAY::updateDone()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesavereplay", cOVState_SAVEREPLAY_displayStatus);
+INCLUDE_ASM("fe/ovstatesavereplay", displayStatus__19cOVState_SAVEREPLAY);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsigned short* buf, int len);
 
@@ -173,10 +173,10 @@ static inline cUIText* getObj_DF40(cUIState* self, char* name)
 /**
  * Refreshes the save-replay overlay's device panel: card name, free space, the four save slots and the device arrows.
  *
- * Works on the memory-card manager (cSSXApp_getMCManager). When cFEMemCard_displayFileOK (vtable slot 42) reports the card can be
+ * Works on the memory-card manager (cSSXApp_getMCManager). When cFEMemCard::displayFileOK (vtable slot 42) reports the card can be
  * shown, a missing card (mpMemCard slot 53, cPS2MemCard_IsAvailable on the current device) shows the no-cards message
- * (cFEMemCard_callbackDisplayNoCards), else the screen moves to display state 3 (cFEMemCard_triggerDisplayState) unless already there. When
- * slot 42 still holds, it re-highlights the menu (cFEMemCard_setMenuHighlight), writes the selected device's label
+ * (cFEMemCard::callbackDisplayNoCards), else the screen moves to display state 3 (cFEMemCard::triggerDisplayState) unless already there. When
+ * slot 42 still holds, it re-highlights the menu (cFEMemCard::setMenuHighlight), writes the selected device's label
  * (cMCOverlayManager_GetDeviceDisplayString on mSelectedDevice) into "Memory_card_info", puts the free-space text
  * (mpMemCard slot 64) into "1percentage_b" and hides it. It looks up kT_MEMEmpty_b and drops the result.
  *
@@ -185,8 +185,8 @@ static inline cUIText* getObj_DF40(cUIState* self, char* name)
  * formatted card (slot 55) is live only if it is the first such one; later empty ones are static. A slot with a save is
  * live when the device is usable (slot 54) and the slot is not disabled; anything else is static. Static means
  * setStatic(1) and vtable slot 25 (cUIText_setUseStaticColour) 1. "arrw_left_b" / "arrw_right_b" are shown when
- * cFEMemCard_checkNextAvailableDevice finds a device that way. When the display state (+0x214) is not 3, all four slots
- * end up static with the normal colour.
+ * cFEMemCard::checkNextAvailableDevice finds a device that way. When the display state (+0x214) is not 3, all four
+ * slots end up static with the normal colour.
  */
 void cOVState_SAVEREPLAY::displayStatus()
 {
@@ -262,7 +262,7 @@ void cOVState_SAVEREPLAY::displayStatus()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesavereplay", cOVState_SAVEREPLAY_hideActionButtons);
+INCLUDE_ASM("fe/ovstatesavereplay", hideActionButtons__19cOVState_SAVEREPLAYb);
 #ifdef SKIP_ASM
 /**
  * Hides or shows all four action buttons of the save-replay overlay.
@@ -286,7 +286,7 @@ void cOVState_SAVEREPLAY::hideActionButtons(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesavereplay", cOVState_SAVEREPLAY_hideDeleteButton);
+INCLUDE_ASM("fe/ovstatesavereplay", hideDeleteButton__19cOVState_SAVEREPLAYb);
 #ifdef SKIP_ASM
 /**
  * Hides or shows the save-replay overlay's delete button.
@@ -305,7 +305,7 @@ void cOVState_SAVEREPLAY::hideDeleteButton(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesavereplay", cOVState_SAVEREPLAY_hideMainButton);
+INCLUDE_ASM("fe/ovstatesavereplay", hideMainButton__19cOVState_SAVEREPLAYbT1);
 #ifdef SKIP_ASM
 /**
  * Hides or shows the save-replay overlay's save button.
@@ -326,7 +326,7 @@ void cOVState_SAVEREPLAY::hideMainButton(bool loadBlocked, bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesavereplay", cOVState_SAVEREPLAY_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatesavereplay", onWidgetEvent__19cOVState_SAVEREPLAYP8cUIThingUi);
 #ifdef SKIP_ASM
 // PORT: the unit declares cMCOverlayManager_SetAction as returning void*; this caller ignores the result (void view by
 // asm label).
@@ -421,14 +421,14 @@ void cOVState_SAVEREPLAY::onWidgetEvent(cUIThing* msg, unsigned int type)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatesavereplay", cOVState_SAVEREPLAY_onPopupEvent);
+INCLUDE_ASM("fe/ovstatesavereplay", onPopupEvent__19cOVState_SAVEREPLAYP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Handles the save-replay overlay's popup events: frees the replay buffer once the save-done popup closes.
  *
  * On kONPOPUPDESTROY while the popup type (+0x19C, mPopupType) is kPOP_SAVEDONE, releases the replay save buffer
  * (cReplay_purgeSave on SSXApp->Game->Replay) and clears +0x1C8 (mIsReplayAlloc); then hands every event to the memory-card
- * base handler cFEMemCard_onPopupEvent.
+ * base handler cFEMemCard::onPopupEvent.
  *
  * @param popup  the popup state that sent the event
  * @param key  the popup event

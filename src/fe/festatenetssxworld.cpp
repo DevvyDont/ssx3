@@ -64,11 +64,11 @@
 
 #ifdef SKIP_ASM
 struct cUIScreen;
-extern "C" void* cFEStateNetSSXWorld_cFEStateNetSSXWorld(cFEStateNet* self, cUIEngine* a1);
+extern "C" void* __19cFEStateNetSSXWorldP9cUIEngine(cFEStateNet* self, cUIEngine* a1);
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetssxworld", cFEStateNetSSXWorld_cFEStateNetSSXWorld);
+INCLUDE_ASM("fe/festatenetssxworld", __19cFEStateNetSSXWorldP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the "SSX World" online hub state: cFEStateNet constructor with no parent, mHashName 0x4A, its vtable.
@@ -82,10 +82,10 @@ cFEStateNetSSXWorld::cFEStateNetSSXWorld(cUIEngine* pEngine) : cFEStateNet(pEngi
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetssxworld", cFEStateNetSSXWorld_onCreateScreen);
+INCLUDE_ASM("fe/festatenetssxworld", onCreateScreen__19cFEStateNetSSXWorld);
 #ifdef SKIP_ASM
 /**
- * Creates and plays the "234SSXWorld" screen; opens the disconnected popup (cFEStateNet_showDisconnectPopup) when LobbyMan's mState is
+ * Creates and plays the "234SSXWorld" screen; opens the disconnected popup (cFEStateNet::showDisconnectPopup) when LobbyMan's mState is
  * 0.
  */
 void cFEStateNetSSXWorld::onCreateScreen()
@@ -103,7 +103,7 @@ void cFEStateNetSSXWorld::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetssxworld", cFEStateNetSSXWorld_onUpdate__FPv);
+INCLUDE_ASM("fe/festatenetssxworld", onUpdate__19cFEStateNetSSXWorld);
 #ifdef SKIP_ASM
 /**
  * Updates the state: just the cFEStateNet update.
@@ -115,14 +115,14 @@ void cFEStateNetSSXWorld::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetssxworld", cFEStateNetSSXWorld_fillHelpPopup);
+INCLUDE_ASM("fe/festatenetssxworld", fillHelpPopup__19cFEStateNetSSXWorldP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the help popup for the SSX World screen (a cFEStateNet vtable's slot 25).
  *
- * Sets 4 help options (cFEStateNetHelpPopup_setNumHelpOptions__FPvi), the title "kT_HELP234SSXWorld" (popup + 0x54), the description
+ * Sets 4 help options (cFEStateNetHelpPopup::setNumHelpOptions), the title "kT_HELP234SSXWorld" (popup + 0x54), the description
  * "kT_HELP234SSXWorldMessage" and the options "Change highlight" (icon 3), "Select highlight" (0), "kT_BTNEAMessenger"
- * (2) and "kT_HELPCmnPrevious" (1) via cFEStateNetHelpPopup_setOption__FPviii.
+ * (2) and "kT_HELPCmnPrevious" (1) via cFEStateNetHelpPopup::setOption.
  *
  * @param popup  the help popup to fill
  */
@@ -139,7 +139,7 @@ void cFEStateNetSSXWorld::fillHelpPopup(cFEStateNetHelpPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetssxworld", cFEStateNetSSXWorld_onWidgetCreate);
+INCLUDE_ASM("fe/festatenetssxworld", onWidgetCreate__19cFEStateNetSSXWorldP8cUIThing);
 #ifdef SKIP_ASM
 static inline int IsHash1C1E08(int id, char* name) { return id == GetHashValue32(name); }
 
@@ -165,7 +165,7 @@ void cFEStateNetSSXWorld::onWidgetCreate(cUIThing* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenetssxworld", cFEStateNetSSXWorld_onWidgetEvent);
+INCLUDE_ASM("fe/festatenetssxworld", onWidgetEvent__19cFEStateNetSSXWorldP8cUIThingUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -174,11 +174,11 @@ INCLUDE_ASM("fe/festatenetssxworld", cFEStateNetSSXWorld_onWidgetEvent);
 /**
  * Handles the SSX World hub: opens news, quick messages, the agreement or options, and goes back.
  *
- * A null widget is ignored. kONNEXT by id switches (cFEStateNet_pushState) to a new cFEStateNetNews (0),
+ * A null widget is ignored. kONNEXT by id switches (cFEStateNet::pushState) to a new cFEStateNetNews (0),
  * cFEStateNetQuickMessages (1) or cFEStateOnlineAgreement with miMiscData 0x13 (2, so it returns here), or (3, unless
- * mAttrState bits 1-2 are set) pushes the "FEOptions" state (cFEStateOptions_cFEStateOptions1). kONPREV switches back to a new
+ * mAttrState bits 1-2 are set) pushes the "FEOptions" state (cFEStateOptions::cFEStateOptions). kONPREV switches back to a new
  * cFEStateOnlineMainMenu. kONGAINFOCUS / 2 recolour the widget white / (1, 0, 0, 0) through its slot 11 (setColour).
- * kONMISC calls cFEStateNet_openMessenger unless mAttrState bits 1-2 are set; the rest go to the cFEStateNet handler. The
+ * kONMISC calls cFEStateNet::openMessenger unless mAttrState bits 1-2 are set; the rest go to the cFEStateNet handler. The
  * parameter names are off: @p msg is the widget and @p ev the event.
  *
  * @param msg  the widget (On Tour pWidget); null is ignored

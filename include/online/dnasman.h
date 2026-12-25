@@ -50,7 +50,7 @@ struct DNASMan {
                                         //       [R] 0; [U] DNASMan_start 1 (loading the program), DNASMan_updateLoadProgram 2
                                         //       (loading the data), DNASMan_updateLoadConfig 3 (loaded), DNASMan_startCheck 4
                                         //       (checking), DNASMan_updateResult 5 (done); DNASMan_update dispatches on it,
-                                        //       cFEStateAuthDNAS_onUpdate polls it
+                                        //       cFEStateAuthDNAS::onUpdate polls it
     char* ElfData;                      // 0x004 [P] assert "!ElfData"; [R] 0; [U] DNASMan_start allocates the
                                         //       0x195000-byte "ElfData" buffer and loads OVERLAY.DAT into it;
                                         //       DNASMan_freeBuffers frees it
@@ -59,13 +59,13 @@ struct DNASMan {
                                         //       "AuthData" buffer and loads CONFIG.DAT into it; DNASMan_updateLoadConfig decodes
                                         //       it; DNASMan_startCheck passes it on; DNASMan_freeBuffers frees it
     int AuthSize;                       // 0x010 [R] 0; [U] DNASMan_updateLoadConfig: the loaded size; DNASMan_startCheck passes it on
-    int CancelRequest;                  // 0x014 (name ours) [R] 0; [U] DNASMan_start 0; cFEStateAuthDNAS_onInputBegin
+    int CancelRequest;                  // 0x014 (name ours) [R] 0; [U] DNASMan_start 0; cFEStateAuthDNAS::onInputBegin
                                         //        sets 1 when the player cancels (next / previous while authenticating);
                                         //        DNASMan_updateResult passes it to the DNAS module's update DirtyDnas_update
     int FileHandle;                     // 0x018 [R] -1; [U] DNASMan_start / DNASMan_updateLoadProgram: the ASYNCFILE_loadat handle;
                                         //       DNASMan_updateLoadProgram / DNASMan_updateLoadConfig poll it
     int AuthError;                      // 0x01C (name ours) [U] DNASMan_start / DNASMan_startCheck 0; DNASMan_updateResult stores
-                                        //       whether the check's result was 0; cFEStateAuthDNAS_onUpdate tests it
+                                        //       whether the check's result was 0; cFEStateAuthDNAS::onUpdate tests it
                                         //       (error: copies ErrorText1..3 into the parent's mpustrAuthError)
     int AuthMode;                       // 0x020 [U] DNASMan_start stores its mode argument (from the profile bits);
                                         //       DNASMan_startCheck passes it on
@@ -91,11 +91,11 @@ struct DNASMan {
     tDNASResult Result;                 // 0x0C4 (name ours) [U] DNASMan_updateResult: the 908-byte check result (MEM_fill,
                                         //       then DirtyDnas_exit fills it; wide strings at +0xCC, +0x10C, +0x20C)
     unsigned short ErrorText1[0x100];   // 0x450 (name ours) [U] DNASMan_updateResult: USTR_copy of the result's first text;
-                                        //       cFEStateAuthDNAS_onUpdate shows it (error text)
+                                        //       cFEStateAuthDNAS::onUpdate shows it (error text)
     unsigned short ErrorText2[0x100];   // 0x650 (name ours) [U] DNASMan_updateResult: the second text; shown by
-                                        //       cFEStateAuthDNAS_onUpdate
+                                        //       cFEStateAuthDNAS::onUpdate
     unsigned short ErrorText3[0x100];   // 0x850 (name ours) [U] DNASMan_updateResult: the third text; shown by
-                                        //       cFEStateAuthDNAS_onUpdate
+                                        //       cFEStateAuthDNAS::onUpdate
 
     // Methods bound to their retail symbols by asm labels.
     void clear() __asm__("DNASMan_clear");

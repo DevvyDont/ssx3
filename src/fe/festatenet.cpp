@@ -71,31 +71,31 @@
 
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_isLoggedIn(void* self);
-extern "C" void* cFEStateNet_onUpdate(cFEStateNet* self);
-extern "C" void cFEStateNet_onWidgetEvent(cFEStateNet* self, cUIThing* a1, int msg);
-extern "C" void cFEStateNet_openKeyboardWithLabelID(cFEStateNet* self, void* a1, int a2, char* a3, int a4, int a5,
+extern "C" void* onUpdate__11cFEStateNet(cFEStateNet* self);
+extern "C" void onWidgetEvent__11cFEStateNetP8cUIThingUi(cFEStateNet* self, cUIThing* a1, int msg);
+extern "C" void openKeyboardWithLabelID__11cFEStateNetPviPciii(cFEStateNet* self, void* a1, int a2, char* a3, int a4, int a5,
     int a6);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
-extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
-extern "C" void cFEStateNet_setTargetUser(cFEStateNet* self, const char* str);
-extern "C" void cFEStateNet_openUserPopup(cFEStateNet* self, const char* a1, int a2);
-extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
-extern "C" void cFEStateNet_openPlayerMessages(cFEStateNet* self, const char* a1, void* a2, int a3);
-extern "C" void cFEStateNet_showMaxBuddiesPopup(void* self);
-extern "C" void cFEStateNet_challengePlayer(cFEStateNet* self, const char* a1, void* a2, int a3, int a4);
+extern "C" void* createPopup__11cFEStateNet(cFEStateNet* self);
+extern "C" void showPopup__11cFEStateNetP12cScreenPopup(cFEStateNet* self, cScreenPopup* popup);
+extern "C" void setTargetUser__11cFEStateNetPCc(cFEStateNet* self, const char* str);
+extern "C" void openUserPopup__11cFEStateNetPCci(cFEStateNet* self, const char* a1, int a2);
+extern "C" int onPopupEvent__11cFEStateNetP8cUIStateUi(void* self, void* a1, int a2);
+extern "C" void openPlayerMessages__11cFEStateNetPCcPvi(cFEStateNet* self, const char* a1, void* a2, int a3);
+extern "C" void showMaxBuddiesPopup__11cFEStateNet(void* self);
+extern "C" void challengePlayer__11cFEStateNetPCcPvii(cFEStateNet* self, const char* a1, void* a2, int a3, int a4);
 extern "C" void* cBXString_operatorE(void* self, void* other);
 extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
-extern "C" void cFEStateNet_refreshUserPopup(cFEStateNet* self, const char* a1, int a2);
+extern "C" void refreshUserPopup__11cFEStateNetPCci(cFEStateNet* self, const char* a1, int a2);
 extern "C" int BuddyMan_hasChallengeFrom(void* self, const char* name);
-extern "C" void cFEStateNet_openKeyboardWithAsciiLabel(cFEStateNet* self, void* a1, const char* a2, char* a3, int a4,
+extern "C" void openKeyboardWithAsciiLabel__11cFEStateNetPvPCcPciii(cFEStateNet* self, void* a1, const char* a2, char* a3, int a4,
     int a5,
         int a6);
 struct cUIText;
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_cFEStateNet);
+INCLUDE_ASM("fe/festatenet", __11cFEStateNetP9cUIEngineP8cUIState);
 #ifdef SKIP_ASM
 extern char str_sp[];
 
@@ -204,7 +204,7 @@ extern "C" void f_1A85D0(cFEStateNet* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_setFEPath);
+INCLUDE_ASM("fe/festatenet", setFEPath__11cFEStateNeti);
 #ifdef SKIP_ASM
 /**
  * Sets the "front-end path is online" flag cFEStateNet::fePath; leaving the online path logs out of the buddy server.
@@ -234,7 +234,7 @@ void cFEStateNet::setFEPath(int on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onCreateScreen__FPv);
+INCLUDE_ASM("fe/festatenet", onCreateScreen__11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cFEStateNet's onCreateScreen (vtable entry 4), which subclasses call before creating their screen.
@@ -245,17 +245,17 @@ void cFEStateNet::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onUpdate);
+INCLUDE_ASM("fe/festatenet", onUpdate__11cFEStateNet);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_handleEvent(void* self, int size, int a2);
+extern "C" void* handleEvent__11cFEStateNetiPv(void* self, int size, int a2);
 
 /**
  * Per-frame update shared by the online front-end states: polls the buddy session, blinks the hint icons, updates the
  * screens and delivers pending net events.
  *
- * Calls the state's own virtuals at vtable entries 27 (cFEStateNet_pollPendingMessages: polls the session for new messages and challenges
- * at most once per 60 frames) and 28 (cFEStateNet_blinkPendingHints: blinks "IconMessageHint" / "TextMessageCount" /
- * "IconChallengeHint"), then cUIState_onUpdate, and returns handleEvent cFEStateNet_handleEvent(this, 276, 0).
+ * Calls the state's own virtuals at vtable entries 27 (cFEStateNet::pollPendingMessages: polls the session for new messages and challenges
+ * at most once per 60 frames) and 28 (cFEStateNet::blinkPendingHints: blinks "IconMessageHint" / "TextMessageCount" /
+ * "IconChallengeHint"), then cUIState_onUpdate, and returns handleEvent cFEStateNet::handleEvent(this, 276, 0).
  */
 void cFEStateNet::onUpdate()
 {
@@ -267,14 +267,14 @@ void cFEStateNet::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onGainFocus);
+INCLUDE_ASM("fe/festatenet", onGainFocus__11cFEStateNetP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Runs when an online front-end state gets the focus: refreshes the buddy presence and enables event processing.
  *
- * Calls the state's own virtual at vtable entry 32 (cFEStateNet's cFEStateNet_publishPresence unless overridden, which sets the
+ * Calls the state's own virtual at vtable entry 32 (cFEStateNet's cFEStateNet::publishPresence unless overridden, which sets the
  * player's buddy presence through BuddyMan_setPresence), then cUIState_onGainFocus with @p pPrevState, and sets mHasFocus to 1
- * (cFEStateNet_isProcessingEvents reports the state as processing events only while it is set).
+ * (cFEStateNet::isProcessingEvents reports the state as processing events only while it is set).
  *
  * @param pPrevState  the state that had the focus (On Tour: cUIState* pPrevState)
  */
@@ -287,7 +287,7 @@ void cFEStateNet::onGainFocus(cUIState* pPrevState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onGainTransition__FPv);
+INCLUDE_ASM("fe/festatenet", onGainTransition__11cFEStateNetb);
 #ifdef SKIP_ASM
 /**
  * Returns 0: the onGainTransition (vtable entry 7) of cFEStateNet and most online states, which plays no transition.
@@ -301,7 +301,7 @@ bool cFEStateNet::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_publishPresence);
+INCLUDE_ASM("fe/festatenet", publishPresence__11cFEStateNet);
 #ifdef SKIP_ASM
 static inline void* GetSession_001A8830()
 {
@@ -320,7 +320,7 @@ static inline void* GetSession_001A8830()
 /**
  * Publishes the player's buddy presence: online when the state's vtable entry 29 says so, else offline.
  *
- * cFEStateNet's vtable entry 32, called by cFEStateNet_onGainFocus. Calls BuddyMan_setPresence on the buddy manager
+ * cFEStateNet's vtable entry 32, called by cFEStateNet::onGainFocus. Calls BuddyMan_setPresence on the buddy manager
  * (BuddyMan_mBuddyMan, created with BuddyMan_createInstance when missing and reconnected with BuddyMan_reconnect when BuddyMan_isLoggedIn
  * says it is not connected) with show 1 and LOCID 0 ("Online") when entry 29 (func_001DE870, returns 1 by default) is
  * non-zero, else show 0 and LOCID 1 ("Offline").
@@ -336,15 +336,15 @@ void cFEStateNet::publishPresence()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onWidgetEvent);
+INCLUDE_ASM("fe/festatenet", onWidgetEvent__11cFEStateNetP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Default widget-event handling for the online front-end states: kONOPTION opens the help popup.
  *
  * When @p pWidget is set and @p msg is kONOPTION, allocates a cFEStateNetHelpPopup (cMemMan_alloc(320,
- * "cFEStateNetHelpPopup"), constructed by cFEStateNetHelpPopup_cFEStateNetHelpPopup with mpEngine and this state as
+ * "cFEStateNetHelpPopup"), constructed by cFEStateNetHelpPopup::cFEStateNetHelpPopup with mpEngine and this state as
  * parent), sets its mbReferEventsToParent, lets the state fill it through its own virtual at vtable entry 25 (the
- * messenger's is cFEStateNetMessenger_fillHelpPopup) and pushes it on the engine's state stack (cUIStateStack_pushPopup on mpEngine + 0x18).
+ * messenger's is cFEStateNetMessenger::fillHelpPopup) and pushes it on the engine's state stack (cUIStateStack_pushPopup on mpEngine + 0x18).
  * Other events are ignored.
  *
  * @param pWidget  the widget (On Tour: cUIThing* pWidget)
@@ -362,17 +362,17 @@ void cFEStateNet::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_validatePushState);
+INCLUDE_ASM("fe/festatenet", validatePushState__11cFEStateNetP8cUIState);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNet_showDisconnectPopup(cFEStateNet* self);
+extern "C" void showDisconnectPopup__11cFEStateNet(cFEStateNet* self);
 
 /**
  * Vets a state about to be pushed: while offline it deletes it and shows the disconnect popup instead.
  *
- * cFEStateNet's vtable entry 26, called by cFEStateNet_pushState. When mNeedsLobby is set (the state needs the lobby),
+ * cFEStateNet's vtable entry 26, called by cFEStateNet::pushState. When mNeedsLobby is set (the state needs the lobby),
  * LobbyMan_mLobbyMan->mState is 0 (disconnected) and the new state's mHashName is not one of the offline screens
  * 49 (cFEStateNetConfig), 51 (cFEStateLogin), 77 or 78 (account creation steps 1 and 2), the new state is deleted and
- * cFEStateNet_showDisconnectPopup opens the disconnect popup.
+ * cFEStateNet::showDisconnectPopup opens the disconnect popup.
  *
  * @param msg  the state to be pushed
  * @return @p msg, or 0 when it was deleted
@@ -391,7 +391,7 @@ void* cFEStateNet::validatePushState(cUIState* msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_pushState);
+INCLUDE_ASM("fe/festatenet", pushState__11cFEStateNetP8cUIState);
 #ifdef SKIP_ASM
 struct cUIScreen;
 
@@ -425,7 +425,7 @@ bool cFEStateNet::pushState(cUIState* pState)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_queueEvent);
+INCLUDE_ASM("fe/festatenet", queueEvent__11cFEStateNetPQ26online5Event);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is probably the game's overloaded operator new(size, tag, flags, align). Calling it as
 // operator new gives gcc's malloc-like (REG_NOALIAS) aliasing that the target shows. On PC use a real operator new.
@@ -465,7 +465,7 @@ void cFEStateNet::queueEvent(online_Event* obj)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_handleEvent);
+INCLUDE_ASM("fe/festatenet", handleEvent__11cFEStateNetiPv);
 #ifdef SKIP_ASM
 /**
  * Receives an event for an online state: delivers network-error events at once and queues the others until the state
@@ -476,7 +476,7 @@ INCLUDE_ASM("fe/festatenet", cFEStateNet_handleEvent);
  * isProcessingEvents); kNetEvent_ConnectionMsg first resets and disconnects BuddyMan (BuddyMan_clearConnectSettings, BuddyMan_disconnect).
  * When the state cannot take it yet, mEventPending is set and the next online event re-delivers it as
  * (kNetEvent_ConnectionMsg, 0) instead of being handled; these paths return 1. Other online events except 276
- * (onUpdate's poll) are cloned into mMsgList (cFEStateNet_queueEvent). Then, unless the state is not processing events or its
+ * (onUpdate's poll) are cloned into mMsgList (cFEStateNet::queueEvent). Then, unless the state is not processing events or its
  * popup defers events (mpPopup's mbDeferEventsFlag), it pops each queued event, passes it to entry 31, refreshes the
  * hints (entry 27) after 236/237/239/241/265/274/275 (menu sounds 7 for 236 and 8 for 265) and deletes it.
  *
@@ -553,22 +553,22 @@ int cFEStateNet::handleEvent(int msg, void* pParam)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onNetEvent);
+INCLUDE_ASM("fe/festatenet", onNetEvent__11cFEStateNetiPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int LobbyMan_getRoomName(void* self);
-extern "C" void cFEStateNet_showNetInterruptedAndLogOut(cFEStateNet* self);
-extern "C" void cFEStateNet_buildErrorPopup(cFEStateNet* self, void** popup, void* owner, online_ErrorEvent* data);
+extern "C" void showNetInterruptedAndLogOut__11cFEStateNet(cFEStateNet* self);
+extern "C" void buildErrorPopup__11cFEStateNetPPvPvPQ26online10ErrorEvent(cFEStateNet* self, void** popup, void* owner, online_ErrorEvent* data);
 
 /**
  * Default handler for online events delivered to a cFEStateNet (vtable entry 31).
  *
- * kNetEvent_ConnectionMsg/kNetEvent_NetError (network errors) open the disconnect popup (cFEStateNet_showDisconnectPopup).
+ * kNetEvent_ConnectionMsg/kNetEvent_NetError (network errors) open the disconnect popup (cFEStateNet::showDisconnectPopup).
  * kNetEvent_RoomSelected pushes a new cFEStateLobbyMenu (2948 bytes) unless the player is in a room (LobbyMan_getRoomName);
- * 239 pushes cFEStateOnlineMainMenu. kNetEvent_Error (an error event) with code 'time' shows cFEStateNet_showNetInterruptedAndLogOut, any other
- * code the error popup built by cFEStateNet_buildErrorPopup. 221, kNetEvent_Chat, 224 and kNetEvent_RankListUpdate are passed to
+ * 239 pushes cFEStateOnlineMainMenu. kNetEvent_Error (an error event) with code 'time' shows cFEStateNet::showNetInterruptedAndLogOut, any other
+ * code the error popup built by cFEStateNet::buildErrorPopup. 221, kNetEvent_Chat, 224 and kNetEvent_RankListUpdate are passed to
  * mpParentState's handleEvent (its vtable entry 24); the `//` comment above calls that state the child. Pushes go
- * through cFEStateNet_pushState.
+ * through cFEStateNet::pushState.
  *
  * @param msg  event type
  * @param data  the event
@@ -615,7 +615,7 @@ int cFEStateNet::onNetEvent(int msg, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_showNetInterruptedAndLogOut);
+INCLUDE_ASM("fe/festatenet", showNetInterruptedAndLogOut__11cFEStateNet);
 #ifdef SKIP_ASM
 extern "C" int* lobbyman_getConnMan();
 
@@ -637,7 +637,7 @@ static inline void* GetSession_001A8F98()
  * Shows the "network interrupted" popup and logs out of every online service.
  *
  * One OK button, message "kT_POPUPCMNNetInterrupted", layer 6, id 2110 (closing it opens cFEStateNetConfig,
- * cFEStateNet_onNetInterruptedPopupEvent); then disconnects BuddyMan (BuddyMan_disconnect) and the lobby (LobbyMan_disconnect, LobbyMan_mLobbyMan) and shuts
+ * cFEStateNet::onNetInterruptedPopupEvent); then disconnects BuddyMan (BuddyMan_disconnect) and the lobby (LobbyMan_disconnect, LobbyMan_mLobbyMan) and shuts
  * the online session down (cConnMan_disconnect(lobbyman_getConnMan(), 0)).
  */
 void cFEStateNet::showNetInterruptedAndLogOut()
@@ -658,14 +658,14 @@ void cFEStateNet::showNetInterruptedAndLogOut()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_openKeyboardWithAsciiLabel);
+INCLUDE_ASM("fe/festatenet", openKeyboardWithAsciiLabel__11cFEStateNetPvPCcPciii);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNet_createKeyboard(cFEStateNet* self, void* a1, int a2, int a3, int a4);
+extern "C" void createKeyboard__11cFEStateNetPviii(cFEStateNet* self, void* a1, int a2, int a3, int a4);
 
 /**
  * Opens the keyboard popup with an ASCII static label and an initial text.
  *
- * cFEStateNet_createKeyboard creates and pushes it; cKeyboardPopup_setStatic2 sets the static label from @p staticLabel, cKeyboardPopup_setInputText the
+ * cFEStateNet::createKeyboard creates and pushes it; cKeyboardPopup::setStatic2 sets the static label from @p staticLabel, cKeyboardPopup::setInputText the
  * edit text.
  *
  * @param textObj  the text widget the keyboard edits (stored in mpKeyboardText), or 0
@@ -685,14 +685,14 @@ void cFEStateNet::openKeyboardWithAsciiLabel(void* textObj, const char* staticLa
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_openKeyboardWithUnicodeLabel);
+INCLUDE_ASM("fe/festatenet", openKeyboardWithUnicodeLabel__11cFEStateNetPviPciii);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setStatic(void* popup, int a);
+extern "C" void setStatic__14cKeyboardPopupPCUs(void* popup, int a);
 
 /**
  * Opens the keyboard popup with a unicode static label and an initial text.
  *
- * Like cFEStateNet_openKeyboardWithAsciiLabel, with cKeyboardPopup_setStatic for the label.
+ * Like cFEStateNet::openKeyboardWithAsciiLabel, with cKeyboardPopup::setStatic for the label.
  *
  * @param textObj  the text widget the keyboard edits, or 0
  * @param staticText  static label (unicode string)
@@ -705,18 +705,18 @@ void cFEStateNet::openKeyboardWithUnicodeLabel(void* textObj, int staticText, ch
                                                int popupId, int maxChars)
 {
     createKeyboard(textObj, password, popupId, maxChars);
-    cKeyboardPopup_setStatic(mpKeyboard, staticText);
+    setStatic__14cKeyboardPopupPCUs(mpKeyboard, staticText);
     mpKeyboard->setInputText(inputText);
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_openKeyboardWithLabelID);
+INCLUDE_ASM("fe/festatenet", openKeyboardWithLabelID__11cFEStateNetPviPciii);
 #ifdef SKIP_ASM
 /**
  * Opens the keyboard popup with a localised static label and an initial text.
  *
- * Like cFEStateNet_openKeyboardWithAsciiLabel, with cKeyboardPopup_setStatic1 (string id) for the label.
+ * Like cFEStateNet::openKeyboardWithAsciiLabel, with cKeyboardPopup::setStatic1 (string id) for the label.
  *
  * @param textObj  the text widget the keyboard edits, or 0
  * @param staticText  static label (string id hash)
@@ -735,14 +735,14 @@ void cFEStateNet::openKeyboardWithLabelID(void* textObj, int staticText, char* i
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_createKeyboard);
+INCLUDE_ASM("fe/festatenet", createKeyboard__11cFEStateNetPviii);
 #ifdef SKIP_ASM
 /**
  * Creates and pushes the keyboard popup (mpKeyboard) for this state.
  *
  * Allocates a cKeyboardPopup (cMemMan_alloc(1092, "cKeyboardPopup")) with controller bits 0xF, pushes it as a popup on
  * the state stack of mpScreen's engine, stores @p popupId in its miMiscData, limits it to @p maxChars
- * (cKeyboardPopup_setMaxCharacters) and remembers @p textObj in mpKeyboardText.
+ * (cKeyboardPopup::setMaxCharacters) and remembers @p textObj in mpKeyboardText.
  *
  * @param textObj  the text widget the keyboard edits, or 0
  * @param password  non-zero to mask the input
@@ -761,13 +761,13 @@ void cFEStateNet::createKeyboard(void* textObj, int password, int popupId, int m
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onMessengerPopupEvent);
+INCLUDE_ASM("fe/festatenet", onMessengerPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
 /**
- * Handles popup id 2099 (the messenger pushed by cFEStateNet_openMessenger): kONSCREENPOPUPOPTION0 opens the online rider select.
+ * Handles popup id 2099 (the messenger pushed by cFEStateNet::openMessenger): kONSCREENPOPUPOPTION0 opens the online rider select.
  *
- * On kONSCREENPOPUPOPTION0 it runs the default handler cFEStateNet_handleDefaultPopupEvent and pushes a new cFEStateOnlineCharacterSelect
- * (1764 bytes) through cFEStateNet_pushState; other events only get the default handler.
+ * On kONSCREENPOPUPOPTION0 it runs the default handler cFEStateNet::handleDefaultPopupEvent and pushes a new cFEStateOnlineCharacterSelect
+ * (1764 bytes) through cFEStateNet::pushState; other events only get the default handler.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
@@ -785,14 +785,14 @@ void cFEStateNet::onMessengerPopupEvent(cUIState* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onNestedChallengePopupEvent);
+INCLUDE_ASM("fe/festatenet", onNestedChallengePopupEvent__11cFEStateNetP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Handles popup id 2100 (challenge popups opened from another popup): tells the parent when it closes without a reply.
  *
  * kONPOPUPCREATE sets mPopupResult to 2 and kONSCREENPOPUPOPTION0 sets it to 0. On kONPOPUPDESTROY it refreshes the
  * presence (vtable entry 32) and, when mPopupResult is 0, reports kONSCREENPOPUPOPTION0 to mpParentState's onPopupEvent
- * (entry 17). Every event then goes to cFEStateNet_handleDefaultPopupEvent.
+ * (entry 17). Every event then goes to cFEStateNet::handleDefaultPopupEvent.
  *
  * @param popup  the popup state
  * @param kind  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
@@ -826,7 +826,7 @@ void cFEStateNet::onNestedChallengePopupEvent(cUIState* popup, unsigned int kind
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_handleDefaultPopupEvent);
+INCLUDE_ASM("fe/festatenet", handleDefaultPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -861,13 +861,13 @@ void cFEStateNet::handleDefaultPopupEvent(cUIState* popup, int event)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onAccountMemPopupEvent);
+INCLUDE_ASM("fe/festatenet", onAccountMemPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles popup id 2098: when it is gone, refreshes the presence and opens the login screen.
  *
  * On kONPOPUPDESTROY calls vtable entry 32 and pushes a new cFEStateLogin (allocation tag "cFEStateLogin_MemoryCard")
- * through cFEStateNet_pushState; every event also gets cFEStateNet_handleDefaultPopupEvent.
+ * through cFEStateNet::pushState; every event also gets cFEStateNet::handleDefaultPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
@@ -889,9 +889,9 @@ void cFEStateNet::onAccountMemPopupEvent(cUIState* popup, int event)
 INCLUDE_ASM("fe/festatenet", func_001A94D8__FPv);
 #ifdef SKIP_ASM
 /**
- * Does nothing: the handler cFEStateOnlineCharacterSelect_onPopupEvent and cFEStateBraggingRights_onCancelChallengePopupEvent use for popup 2101 events.
+ * Does nothing: the handler cFEStateOnlineCharacterSelect::onPopupEvent and cFEStateBraggingRights::onCancelChallengePopupEvent use for popup 2101 events.
  *
- * Popup 2101 is cFEStateNet_showChallengeErrorPopup's error popup; with this empty body those states never pop it through cFEStateNet_handleDefaultPopupEvent.
+ * Popup 2101 is cFEStateNet::showChallengeErrorPopup's error popup; with this empty body those states never pop it through cFEStateNet::handleDefaultPopupEvent.
  */
 void func_001A94D8(void* self)
 {
@@ -899,13 +899,13 @@ void func_001A94D8(void* self)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onKeyboardPopupEvent);
+INCLUDE_ASM("fe/festatenet", onKeyboardPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles events from this state's keyboard popup: forgets mpKeyboard once it is gone.
  *
  * On kONPOPUPDESTROY it refreshes the presence (vtable entry 32) and clears mpKeyboard; every event also goes to
- * cFEStateNet_handleDefaultPopupEvent (which ignores kONPOPUPCREATE).
+ * cFEStateNet::handleDefaultPopupEvent (which ignores kONPOPUPCREATE).
  *
  * @param popup  the keyboard popup
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
@@ -932,15 +932,15 @@ void cFEStateNet::onKeyboardPopupEvent(cUIState* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onChallengeLostPopupEvent);
+INCLUDE_ASM("fe/festatenet", onChallengeLostPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
 extern int cFEStateChallengePopup_raceSetup;
 
 /**
- * Handles popup id 2103 (cFEStateNet_showChallengeLostPopup's errors): on OK or back returns to the chat room or the online main menu.
+ * Handles popup id 2103 (cFEStateNet::showChallengeLostPopup's errors): on OK or back returns to the chat room or the online main menu.
  *
- * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV, after cFEStateNet_handleDefaultPopupEvent, pushes a new cFEStateChatRoom when the player is
- * in a room (LobbyMan_getRoomName) and cFEStateChallengePopup_raceSetup is 0, else a new cFEStateOnlineMainMenu, through cFEStateNet_pushState.
+ * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV, after cFEStateNet::handleDefaultPopupEvent, pushes a new cFEStateChatRoom when the player is
+ * in a room (LobbyMan_getRoomName) and cFEStateChallengePopup_raceSetup is 0, else a new cFEStateOnlineMainMenu, through cFEStateNet::pushState.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
@@ -964,13 +964,13 @@ void cFEStateNet::onChallengeLostPopupEvent(cUIState* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onWaitPlayerPopupEvent);
+INCLUDE_ASM("fe/festatenet", onWaitPlayerPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles popup id 2102 (the "waiting for player" popup): ignores OK and back, passes other events on.
  *
  * kONSCREENPOPUPOPTION0 and kONSCREENPOPUPPREV are dropped so the player cannot dismiss it; others go to
- * cFEStateNet_handleDefaultPopupEvent.
+ * cFEStateNet::handleDefaultPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
@@ -991,15 +991,15 @@ void cFEStateNet::onWaitPlayerPopupEvent(cUIState* popup, int event)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onDisconnectedPopupEvent);
+INCLUDE_ASM("fe/festatenet", onDisconnectedPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles popup id 2109 (disconnected, account errors): on OK or back closes every popup and opens the login screen.
  *
- * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV: cFEStateNet_handleDefaultPopupEvent, closes the stack's popups (cUIStateStack_popToState),
+ * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV: cFEStateNet::handleDefaultPopupEvent, closes the stack's popups (cUIStateStack_popToState),
  * sets mBlockInput (the onInputBegin override then swallows input), sets bit 0x80 of the current state's mAttrState,
- * pushes a new cFEStateLogin (cFEStateNet_pushState) and clears mDisconnectPopupOpen. Also used by
- * cFEStateRelogin_onPopupEvent.
+ * pushes a new cFEStateLogin (cFEStateNet::pushState) and clears mDisconnectPopupOpen. Also used by
+ * cFEStateRelogin::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
@@ -1022,13 +1022,13 @@ void cFEStateNet::onDisconnectedPopupEvent(cUIState* popup, int event)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onNetInterruptedPopupEvent);
+INCLUDE_ASM("fe/festatenet", onNetInterruptedPopupEvent__11cFEStateNetP8cUIStatei);
 #ifdef SKIP_ASM
 /**
  * Handles popup id 2110 (network interrupted): on OK or back closes every popup and opens the network configuration
  * screen.
  *
- * Same steps as cFEStateNet_onDisconnectedPopupEvent, but pushes a new cFEStateNetConfig (2332 bytes).
+ * Same steps as cFEStateNet::onDisconnectedPopupEvent, but pushes a new cFEStateNetConfig (2332 bytes).
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
@@ -1051,15 +1051,15 @@ void cFEStateNet::onNetInterruptedPopupEvent(cUIState* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_onPopupEvent);
+INCLUDE_ASM("fe/festatenet", onPopupEvent__11cFEStateNetP8cUIStateUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
  * Routes a popup event to the handler for that popup: the keyboard, or by the popup's id (miMiscData).
  *
- * mpKeyboard goes to cFEStateNet_onKeyboardPopupEvent; ids 2098 cFEStateNet_onAccountMemPopupEvent, 2099 cFEStateNet_onMessengerPopupEvent, 2100 cFEStateNet_onNestedChallengePopupEvent, 2102 cFEStateNet_onWaitPlayerPopupEvent,
- * 2103 cFEStateNet_onChallengeLostPopupEvent, 2109 cFEStateNet_onDisconnectedPopupEvent, 2110 cFEStateNet_onNetInterruptedPopupEvent; any other id to cFEStateNet_handleDefaultPopupEvent. Entry 17 of
+ * mpKeyboard goes to cFEStateNet::onKeyboardPopupEvent; ids 2098 cFEStateNet::onAccountMemPopupEvent, 2099 cFEStateNet::onMessengerPopupEvent, 2100 cFEStateNet::onNestedChallengePopupEvent, 2102 cFEStateNet::onWaitPlayerPopupEvent,
+ * 2103 cFEStateNet::onChallengeLostPopupEvent, 2109 cFEStateNet::onDisconnectedPopupEvent, 2110 cFEStateNet::onNetInterruptedPopupEvent; any other id to cFEStateNet::handleDefaultPopupEvent. Entry 17 of
  * _vt$11cFEStateNet; the subclasses' onPopupEvent overrides fall back to it.
  *
  * @param popup  the popup state that sent the event
@@ -1102,7 +1102,7 @@ void cFEStateNet::onPopupEvent(cUIState* popup, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_setTargetUser);
+INCLUDE_ASM("fe/festatenet", setTargetUser__11cFEStateNetPCc);
 #ifdef SKIP_ASM
 /**
  * Sets the target user name mszTargetUser (cBXString_operatorE1 on the member).
@@ -1116,7 +1116,7 @@ void cFEStateNet::setTargetUser(const char* str)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_getTargetUser__FPv);
+INCLUDE_ASM("fe/festatenet", getTargetUser__11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Returns the target user name: the text pointer of the mszTargetUser cBXString.
@@ -1130,7 +1130,7 @@ char* cFEStateNet::getTargetUser()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_setMaskedText);
+INCLUDE_ASM("fe/festatenet", setMaskedText__11cFEStateNetPCc);
 #ifdef SKIP_ASM
 /**
  * Fills mszMaskedText with one '*' per character of @p str (at most 63), or " " for an empty string.
@@ -1157,7 +1157,7 @@ void cFEStateNet::setMaskedText(const char* str)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_showDisconnectPopup);
+INCLUDE_ASM("fe/festatenet", showDisconnectPopup__11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Shows the "disconnected" or "network interrupted" popup once, closing all other popups.
@@ -1194,7 +1194,7 @@ void cFEStateNet::showDisconnectPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_fillYesNoListBox);
+INCLUDE_ASM("fe/festatenet", fillYesNoListBox__11cFEStateNetP10cUIListBoxi);
 #ifdef SKIP_ASM
 extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
 
@@ -1219,12 +1219,12 @@ void cFEStateNet::fillYesNoListBox(cUIListBox* box, int value)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_fillOnOffListBox);
+INCLUDE_ASM("fe/festatenet", fillOnOffListBox__11cFEStateNetP10cUIListBoxi);
 #ifdef SKIP_ASM
 /**
  * Fills a list box with On (1) and Off (0) and selects the entry for @p value.
  *
- * Same as cFEStateNet_fillYesNoListBox with "kT_CMNOn"/"kT_CMNOff".
+ * Same as cFEStateNet::fillYesNoListBox with "kT_CMNOn"/"kT_CMNOff".
  *
  * @param box  the cUIListBox
  * @param value  the current setting
@@ -1241,13 +1241,13 @@ void cFEStateNet::fillOnOffListBox(cUIListBox* box, int value)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenet", cFEStateNet_openMessenger);
+INCLUDE_ASM("fe/festatenet", openMessenger__11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Opens the messenger (cFEStateNetMessenger) as a popup over this state, with popup id 2099.
  *
- * cMemMan_alloc(1788, "cFEStateNetMessenger") + cFEStateNetMessenger_cFEStateNetMessenger(mem, mpEngine, self), pushed
- * on mpScreen's engine stack; its events come back through cFEStateNet_onMessengerPopupEvent.
+ * cMemMan_alloc(1788, "cFEStateNetMessenger") + cFEStateNetMessenger::cFEStateNetMessenger(mem, mpEngine, self), pushed
+ * on mpScreen's engine stack; its events come back through cFEStateNet::onMessengerPopupEvent.
  */
 void cFEStateNet::openMessenger()
 {
@@ -1258,13 +1258,13 @@ void cFEStateNet::openMessenger()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_showPopup);
+INCLUDE_ASM("fe/festatenet", showPopup__11cFEStateNetP12cScreenPopup);
 #ifdef SKIP_ASM
 /**
  * Shows a popup: pushes it when it is not on the stack yet, or redraws it when it is already shown.
  *
  * When the popup's mbShowing (+0x2B8) is 0 it is pushed unless it is already the top state; otherwise its mAttrState
- * mode bits (0x3F00) are set to 5 and mpPopup is redrawn (cScreenPopup_redrawPopup).
+ * mode bits (0x3F00) are set to 5 and mpPopup is redrawn (cScreenPopup::redrawPopup).
  *
  * @param popup  the cScreenPopup, normally mpPopup
  */
@@ -1283,13 +1283,13 @@ void cFEStateNet::showPopup(cScreenPopup* popup)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_createPopup);
+INCLUDE_ASM("fe/festatenet", createPopup__11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Returns this state's popup (mpPopup) ready to be filled: creates it the first time, else clears its info.
  *
- * A new one is cMemMan_alloc(864, "createPopup") + cScreenPopup_cScreenPopup(mem, mpEngine, self); an existing one gets
- * cPopupInfo_clear. Either way info.mbCenterText (+0x178) is set to 0.
+ * A new one is cMemMan_alloc(864, "createPopup") + cScreenPopup::cScreenPopup(mem, mpEngine, self); an existing one
+ * gets cPopupInfo::clear. Either way info.mbCenterText (+0x178) is set to 0.
  *
  * @return mpPopup
  */
@@ -1310,7 +1310,7 @@ void* cFEStateNet::createPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_buildErrorPopup);
+INCLUDE_ASM("fe/festatenet", buildErrorPopup__11cFEStateNetPPvPvPQ26online10ErrorEvent);
 #ifdef SKIP_ASM
 struct cBXString;
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
@@ -1691,7 +1691,7 @@ void cFEStateNet::buildErrorPopup(void** popup, void* owner, online_ErrorEvent* 
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_blinkPendingHints);
+INCLUDE_ASM("fe/festatenet", blinkPendingHints__11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Blinks the challenge and message hint widgets while something is pending (cFEStateNet's vtable entry 28).
@@ -1730,7 +1730,7 @@ void cFEStateNet::blinkPendingHints()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_pollPendingMessages);
+INCLUDE_ASM("fe/festatenet", pollPendingMessages__11cFEStateNet);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -1870,7 +1870,7 @@ extern "C" void showQualityMeter(void* screen, int slot, int ping)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_getNetErrorText);
+INCLUDE_ASM("fe/festatenet", getNetErrorText__11cFEStateNetPQ26online13NetErrorEvent);
 #ifdef SKIP_ASM
 /**
  * Returns the localised text for a network-connection error code (a '-xxx' code at @p msg +0x8).
@@ -1927,12 +1927,12 @@ unsigned short* cFEStateNet::getNetErrorText(online_NetErrorEvent* msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_showWaitPlayerPopup);
+INCLUDE_ASM("fe/festatenet", showWaitPlayerPopup__11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Shows the button-less "kT_OVRCMNWaitPlayer" popup (id 2102, layer 6, no back).
  *
- * Its events go to cFEStateNet_onWaitPlayerPopupEvent, which ignores OK and back.
+ * Its events go to cFEStateNet::onWaitPlayerPopupEvent, which ignores OK and back.
  */
 void cFEStateNet::showWaitPlayerPopup()
 {
@@ -1949,7 +1949,7 @@ void cFEStateNet::showWaitPlayerPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_showChallengeErrorPopup);
+INCLUDE_ASM("fe/festatenet", showChallengeErrorPopup__11cFEStateNeti);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -2000,14 +2000,14 @@ void cFEStateNet::showChallengeErrorPopup(int err)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_showChallengeLostPopup);
+INCLUDE_ASM("fe/festatenet", showChallengeLostPopup__11cFEStateNeti);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
  * Shows a one-OK popup (id 2103) for a lost challenge connection; closing it leaves for the room or main menu.
  *
  * 241, 250, 268, 275 ConnectionLost; 274 NotEstablish; 238, 248 ExitedChallenge; other codes leave the message empty.
- * Its events go to cFEStateNet_onChallengeLostPopupEvent.
+ * Its events go to cFEStateNet::onChallengeLostPopupEvent.
  *
  * @param err  the event type
  */
@@ -2039,14 +2039,14 @@ void cFEStateNet::showChallengeLostPopup(int err)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_openUserPopup);
+INCLUDE_ASM("fe/festatenet", openUserPopup__11cFEStateNetPCci);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNet_fillUserPopup(cFEStateNet* self, cScreenPopup* popup, const char* a1, int a2, int a3);
+extern "C" void fillUserPopup__11cFEStateNetP12cScreenPopupPCcii(cFEStateNet* self, cScreenPopup* popup, const char* a1, int a2, int a3);
 
 /**
  * Opens the user-actions popup for a player (challenge, message, messenger, block) and marks it open (mUserPopupOpen).
  *
- * Fills mpPopup with cFEStateNet_fillUserPopup(self, popup, name, @p fiveOptions, 0).
+ * Fills mpPopup with cFEStateNet::fillUserPopup(self, popup, name, @p fiveOptions, 0).
  *
  * @param playerName  the player's name
  * @param fiveOptions  non-zero for the 5-option version
@@ -2060,13 +2060,13 @@ void cFEStateNet::openUserPopup(const char* playerName, int fiveOptions)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_refreshUserPopup);
+INCLUDE_ASM("fe/festatenet", refreshUserPopup__11cFEStateNetPCci);
 #ifdef SKIP_ASM
 /**
  * Rebuilds the open user-actions popup (id 2059/2060) so it reflects the player's new status.
  *
  * Only while the state shows a popup, mpPopup and mUserPopupOpen are set and the popup's mode is below 6; keeps the
- * selected option (cScreenPopup_getCurrentlySelected).
+ * selected option (cScreenPopup::getCurrentlySelected).
  *
  * @param playerName  the player's name
  * @param fiveOptions  non-zero for the 5-option version
@@ -2096,7 +2096,7 @@ void cFEStateNet::refreshUserPopup(const char* playerName, int fiveOptions)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_fillUserPopup);
+INCLUDE_ASM("fe/festatenet", fillUserPopup__11cFEStateNetP12cScreenPopupPCcii);
 #ifdef SKIP_ASM
 extern "C" int func_002633C8(void* self, const char* name);
 
@@ -2129,7 +2129,7 @@ static inline unsigned short* Text_001AB478(char* name)
  * ChallengeReceived when a challenge is pending (BuddyMan_hasChallengeFrom); the message option Read or Send (BuddyMan_hasMessageFrom); the
  * messenger and block options carry confirmation texts built in mustrStatusLine1 / mustrStatusLine2 (BuddyMan_isBuddyByName and
  * BuddyMan_isBlockedByName pick Remove/Unblock). Sets miDefaultOption to @p selectedOption and mbCenterOptions, then shows the
- * popup (cFEStateNet_showPopup).
+ * popup (cFEStateNet::showPopup).
  *
  * @param popup  the popup to fill
  * @param namePtr  the player's name
@@ -2224,15 +2224,15 @@ void cFEStateNet::fillUserPopup(cScreenPopup* popup, const char* namePtr, int fi
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatenet", cFEStateNet_openPlayerMessages);
+INCLUDE_ASM("fe/festatenet", openPlayerMessages__11cFEStateNetPCcPvi);
 #ifdef SKIP_ASM
 /**
  * Reads or writes private messages with a player: opens the conversation popup or the reply keyboard.
  *
  * Clears mUserPopupOpen. When BuddyMan has messages from @p playerName (BuddyMan_hasMessageFrom) it pushes a new
- * cFEStateReadMessagePopup (1788 bytes) for that sender; otherwise it opens the keyboard (cFEStateNet_openKeyboardWithAsciiLabel, labelled with
- * the name, id 2, up to 63 characters), enables key 75, sets keys 0..13 (cKeyboardPopup_setIncludeQuickKeyRow) and
- * mbReferEventsToParent; cFEStateNetMessenger_handleKeyboardText sends the typed text.
+ * cFEStateReadMessagePopup (1788 bytes) for that sender; otherwise it opens the keyboard (cFEStateNet::openKeyboardWithAsciiLabel, labelled with
+ * the name, id 2, up to 63 characters), enables key 75, sets keys 0..13 (cKeyboardPopup::setIncludeQuickKeyRow) and
+ * mbReferEventsToParent; cFEStateNetMessenger::handleKeyboardText sends the typed text.
  *
  * @param playerName  the player's name
  * @param popup  unused (the popup)
@@ -2266,7 +2266,7 @@ void cFEStateNet::openPlayerMessages(const char* playerName, void* popup, int ev
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_toggleBlockPlayer);
+INCLUDE_ASM("fe/festatenet", toggleBlockPlayer__11cFEStateNetPCcPi);
 #ifdef SKIP_ASM
 /**
  * Blocks or unblocks a player through BuddyMan (BuddyMan_moveToRosterList with kind 1).
@@ -2294,7 +2294,7 @@ void cFEStateNet::toggleBlockPlayer(const char* playerName, int* outError)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_challengePlayer);
+INCLUDE_ASM("fe/festatenet", challengePlayer__11cFEStateNetPCcPvii);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern int cFEStateChallengePopup_raceSetup_v[2] __asm__("cFEStateChallengePopup_raceSetup");
@@ -2302,7 +2302,7 @@ extern int cFEStateChallengePopup_raceSetup_v[2] __asm__("cFEStateChallengePopup
 /**
  * Challenges a player: answers a pending challenge from him, or opens the challenge setup popup.
  *
- * Clears mUserPopupOpen and closes the popup (cFEStateNet_onPopupEvent). With a pending challenge from @p playerName
+ * Clears mUserPopupOpen and closes the popup (cFEStateNet::onPopupEvent). With a pending challenge from @p playerName
  * (BuddyMan_hasChallengeFrom) it pushes a cFEStateChallengeReceivedPopup for him; otherwise it clears cBERules_mRules (0x20 bytes),
  * sets cFEStateChallengePopup_raceSetup[1] to 4, stores the name in LobbyMan_mLobbyMan->mOpponent and pushes a cFEStateChallengePopup. The
  * pushed popup's id is 2100 when @p a4 is set, else 2049 (received) or 2048 (setup).
@@ -2310,7 +2310,7 @@ extern int cFEStateChallengePopup_raceSetup_v[2] __asm__("cFEStateChallengePopup
  * @param playerName  the player's name
  * @param popup  the popup that was used
  * @param event  its popup event
- * @param fromPopup  non-zero to give the new popup id 2100 (handled by cFEStateNet_onNestedChallengePopupEvent)
+ * @param fromPopup  non-zero to give the new popup id 2100 (handled by cFEStateNet::onNestedChallengePopupEvent)
  */
 void cFEStateNet::challengePlayer(const char* playerName, void* popup, int event, int fromPopup)
 {
@@ -2354,13 +2354,13 @@ void cFEStateNet::challengePlayer(const char* playerName, void* popup, int event
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_toggleBuddy);
+INCLUDE_ASM("fe/festatenet", toggleBuddy__11cFEStateNetPCcPi);
 #ifdef SKIP_ASM
 /**
  * Adds a player to or removes him from the messenger through BuddyMan (BuddyMan_moveToRosterList with kind 0).
  *
  * Clears mUserPopupOpen and takes the buddy manager (BuddyMan_mBuddyMan, created with BuddyMan_createInstance when missing and
- * reconnected with BuddyMan_reconnect when BuddyMan_isLoggedIn says it is not connected). Callers show cFEStateNet_showMaxBuddiesPopup when the
+ * reconnected with BuddyMan_reconnect when BuddyMan_isLoggedIn says it is not connected). Callers show cFEStateNet::showMaxBuddiesPopup when the
  * error is 1.
  *
  * @param playerName  the player's name
@@ -2383,7 +2383,7 @@ void cFEStateNet::toggleBuddy(const char* playerName, int* outError)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatenet", cFEStateNet_showMaxBuddiesPopup);
+INCLUDE_ASM("fe/festatenet", showMaxBuddiesPopup__11cFEStateNet);
 #ifdef SKIP_ASM
 /**
  * Shows the "kT_POPUP235MaxBuddiesExceeded" popup (one OK, id 2117, layer 6).

@@ -59,11 +59,11 @@
 #include "fe/ovstatesavereplay.h"
 
 #ifdef SKIP_ASM
-extern "C" void cOVState_onDestroyScreen(cOVState* self);
+extern "C" void onDestroyScreen__8cOVState(cOVState* self);
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstates", cOVState_onCreateScreen);
+INCLUDE_ASM("fe/ovstates", onCreateScreen__8cOVState);
 #ifdef SKIP_ASM
 /**
  * Common overlay set-up: leaves cut-scene TV mode and tells the HUD an overlay opened.
@@ -95,12 +95,12 @@ void cOVState::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstates", cOVState_onDestroyScreen);
+INCLUDE_ASM("fe/ovstates", onDestroyScreen__8cOVState);
 #ifdef SKIP_ASM
 /**
  * Common overlay tear-down: restores cut-scene TV mode, tells the HUD, removes the PDA template.
  *
- * Undoes cOVState_onCreateScreen (cCutSceneTransitionMan_ForceToCutSceneMode when mRestoreCutSceneMode is set; "hud" slot 24 with (4, 0)),
+ * Undoes cOVState::onCreateScreen (cCutSceneTransitionMan_ForceToCutSceneMode when mRestoreCutSceneMode is set; "hud" slot 24 with (4, 0)),
  * calls cOVStateManager_removePDATemplate when mRemovePDA is set, then cUIState_onDestroyScreen.
  */
 void cOVState::onDestroyScreen()
@@ -125,7 +125,7 @@ void cOVState::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstates", cOVState_onUpdate_HandleIncomingChat);
+INCLUDE_ASM("fe/ovstates", onUpdate_HandleIncomingChat__8cOVState);
 #ifdef SKIP_ASM
 extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);
 
@@ -177,7 +177,7 @@ int cOVState::onUpdate_HandleIncomingChat()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstates", cOVState_onWidgetEvent);
+INCLUDE_ASM("fe/ovstates", onWidgetEvent__8cOVStateP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Forwards an overlay widget event to the game's current state.
@@ -201,7 +201,7 @@ void cOVState::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstates", cOVState_triggerTextFade);
+INCLUDE_ASM("fe/ovstates", triggerTextFade__8cOVStatePcT1);
 #ifdef SKIP_ASM
 extern "C" void cUIThing_playAnimation(void* self, void* anim, int mode, int v, int a4);
 
@@ -227,7 +227,7 @@ void cOVState::triggerTextFade(char* objName, char* animName)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstates", cPDATemplate_onCreateScreen);
+INCLUDE_ASM("fe/ovstates", onCreateScreen__12cPDATemplate);
 #ifdef SKIP_ASM
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...)
 extern "C" void sprintf1_v(void* dst, int fmt, ...) __asm__("sprintf1");
@@ -406,11 +406,11 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_triggerOverlay);
 // the cUIState base ctor cUIState_cUIState) and pushes it on the front-end state stack.
 // PORT: cMemMan_alloc bound as operator new so gcc treats it as malloc-like.
 extern "C" void* cUIState_cUIState(void* self, void* mgr);
-extern "C" void* cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(void* self, void* mgr, int type);
-extern "C" void* cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS(void* self, void* mgr, int type);
-extern "C" void* cOVState_MESSAGECENTER_cOVState_MESSAGECENTER(void* self, void* mgr, int type);
-extern "C" void* cOVState_PROFILE_cOVState_PROFILE(void* self, void* mgr, int type, int a3);
-extern "C" void* cOVState_AUTOSAVE_cOVState_AUTOSAVE(void* self, void* mgr, int type);
+extern "C" void* __19cOVState_SAVEREPLAYP9cUIEngine12tOVStateEnum(void* self, void* mgr, int type);
+extern "C" void* __20cOVState_SAVEOPTIONSP9cUIEngine12tOVStateEnum(void* self, void* mgr, int type);
+extern "C" void* __22cOVState_MESSAGECENTERP9cUIEngine12tOVStateEnum(void* self, void* mgr, int type);
+extern "C" void* __16cOVState_PROFILEP9cUIEngineUci(void* self, void* mgr, int type, int a3);
+extern "C" void* __17cOVState_AUTOSAVEP9cUIEnginei(void* self, void* mgr, int type);
 struct sDlgSlot_AB50 {
     int v[2];
     sDlgSlot_AB50() {}
@@ -632,11 +632,11 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         result = overlay;
     }
     if (type == kOVSTATE_SAVEREPLAY) {
-        result = (cUIState*)cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(operator new(628, "cOVStateOverlay", 0, 0), mgr,
+        result = (cUIState*)__19cOVState_SAVEREPLAYP9cUIEngine12tOVStateEnum(operator new(628, "cOVStateOverlay", 0, 0), mgr,
                                                                     18);
     }
     if (type == kOVSTATE_SAVEOPTIONS) {
-        result = (cUIState*)cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS(operator new(628, "cOVStateOverlay", 0, 0), mgr,
+        result = (cUIState*)__20cOVState_SAVEOPTIONSP9cUIEngine12tOVStateEnum(operator new(628, "cOVStateOverlay", 0, 0), mgr,
                                                                       19);
     }
     if (type == kOVSTATE_CHALLENGE_PREEVENT) {
@@ -804,7 +804,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         result = overlay;
     }
     if (type == kOVSTATE_MESSAGECENTER) {
-        result = (cUIState*)cOVState_MESSAGECENTER_cOVState_MESSAGECENTER(operator new(0x180, "cOVStateOverlay", 0, 0),
+        result = (cUIState*)__22cOVState_MESSAGECENTERP9cUIEngine12tOVStateEnum(operator new(0x180, "cOVStateOverlay", 0, 0),
                                                                           mgr, 34);
     }
     if (type == kOVSTATE_TOURNAMENT_STANDINGS) {
@@ -819,10 +819,10 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         result = overlay;
     }
     if (type == kOVSTATE_PROFILE) {
-        result = (cUIState*)cOVState_PROFILE_cOVState_PROFILE(operator new(636, "cOVStateOverlay", 0, 0), mgr, 36, 42);
+        result = (cUIState*)__16cOVState_PROFILEP9cUIEngineUci(operator new(636, "cOVStateOverlay", 0, 0), mgr, 36, 42);
     }
     if (type == kOVSTATE_AUTOSAVE) {
-        result = (cUIState*)cOVState_AUTOSAVE_cOVState_AUTOSAVE(operator new(564, "cOVStateOverlay", 0, 0), mgr, 37);
+        result = (cUIState*)__17cOVState_AUTOSAVEP9cUIEnginei(operator new(564, "cOVStateOverlay", 0, 0), mgr, 37);
     }
     if (type == kOVSTATE_SAVEPROMPT) {
         cOVTemplate_Dialog* overlay = (cOVTemplate_Dialog*)((char*)operator new(160, "cOVStateOverlay", 0, 0));
@@ -966,10 +966,10 @@ struct sDlgSlot_BAB8 {
  *
  * Builds the same overlays as cOVStateManager_triggerOverlay, case by case for types 1-40: each is allocated as
  * "cOVStateOverlay" with its own size, gets the cUIState base constructor (cUIState_cUIState), its vtable, mOVID = @p type
- * and the overlay defaults. Types 18, 19, 34, 36 and 37 use their own constructors (cOVState_SAVEREPLAY_cOVState_SAVEREPLAY, cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS,
- * cOVState_MESSAGECENTER_cOVState_MESSAGECENTER, cOVState_PROFILE_cOVState_PROFILE with 42,
- * cOVState_AUTOSAVE_cOVState_AUTOSAVE), 29 and 30 load their challenge data (cOVState_BIGCHALLENGE_START_getChallengeData, cOVState_BIGCHALLENGE_FAIL_getChallengeData) and 33
- * initialises its map template at +0x9C (cUITemplate_MAP_init). Unlike cOVStateManager_triggerOverlay it records the state
+ * and the overlay defaults. Types 18, 19, 34, 36 and 37 use their own constructors (cOVState_SAVEREPLAY::cOVState_SAVEREPLAY, cOVState_SAVEOPTIONS::cOVState_SAVEOPTIONS,
+ * cOVState_MESSAGECENTER::cOVState_MESSAGECENTER, cOVState_PROFILE::cOVState_PROFILE with 42,
+ * cOVState_AUTOSAVE::cOVState_AUTOSAVE), 29 and 30 load their challenge data (cOVState_BIGCHALLENGE_START::getChallengeData, cOVState_BIGCHALLENGE_FAIL::getChallengeData) and 33
+ * initialises its map template at +0x9C (cUITemplate_MAP::init). Unlike cOVStateManager_triggerOverlay it records the state
  * that was current (cUIStateStack_getCurrentState) as the new state's mpParentState and pushes it with
  * cUIStateStack_pushPopup on the engine's state stack.
  *
@@ -1184,11 +1184,11 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         result = newOverlay;
     }
     if (type == kOVSTATE_SAVEREPLAY) {
-        result = (cUIState*)cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(operator new(628, "cOVStateOverlay", 0, 0), mgr,
+        result = (cUIState*)__19cOVState_SAVEREPLAYP9cUIEngine12tOVStateEnum(operator new(628, "cOVStateOverlay", 0, 0), mgr,
                                                                     18);
     }
     if (type == kOVSTATE_SAVEOPTIONS) {
-        result = (cUIState*)cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS(operator new(628, "cOVStateOverlay", 0, 0), mgr,
+        result = (cUIState*)__20cOVState_SAVEOPTIONSP9cUIEngine12tOVStateEnum(operator new(628, "cOVStateOverlay", 0, 0), mgr,
                                                                       19);
     }
     if (type == kOVSTATE_CHALLENGE_PREEVENT) {
@@ -1356,7 +1356,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         result = newOverlay;
     }
     if (type == kOVSTATE_MESSAGECENTER) {
-        result = (cUIState*)cOVState_MESSAGECENTER_cOVState_MESSAGECENTER(operator new(0x180, "cOVStateOverlay", 0, 0),
+        result = (cUIState*)__22cOVState_MESSAGECENTERP9cUIEngine12tOVStateEnum(operator new(0x180, "cOVStateOverlay", 0, 0),
                                                                           mgr, 34);
     }
     if (type == kOVSTATE_TOURNAMENT_STANDINGS) {
@@ -1371,10 +1371,10 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         result = newOverlay;
     }
     if (type == kOVSTATE_PROFILE) {
-        result = (cUIState*)cOVState_PROFILE_cOVState_PROFILE(operator new(636, "cOVStateOverlay", 0, 0), mgr, 36, 42);
+        result = (cUIState*)__16cOVState_PROFILEP9cUIEngineUci(operator new(636, "cOVStateOverlay", 0, 0), mgr, 36, 42);
     }
     if (type == kOVSTATE_AUTOSAVE) {
-        result = (cUIState*)cOVState_AUTOSAVE_cOVState_AUTOSAVE(operator new(564, "cOVStateOverlay", 0, 0), mgr, 37);
+        result = (cUIState*)__17cOVState_AUTOSAVEP9cUIEnginei(operator new(564, "cOVStateOverlay", 0, 0), mgr, 37);
     }
     if (type == kOVSTATE_SAVEPROMPT) {
         cOVTemplate_Dialog* newOverlay = (cOVTemplate_Dialog*)((char*)operator new(160, "cOVStateOverlay", 0, 0));
@@ -1607,7 +1607,7 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_allowPauseMenu);
  *
  * No while the pause menu is already open (cOVStateManager_pauseOverlayActive). Otherwise asks the game UI's current state
  * (cUIStateStack_getCurrentState): with no state the answer is yes; a popup state (mAttrState bit 0, On Tour mIsPopup)
- * says no; any other state answers through its virtual slot 25 (cOVState_allowPauseMenu in the overlay vtables).
+ * says no; any other state answers through its virtual slot 25 (cOVState::allowPauseMenu in the overlay vtables).
  *
  * @return nonzero when the pause menu may open
  */

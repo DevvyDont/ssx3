@@ -48,10 +48,10 @@ struct cUIText;
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_HEAT_PREEVENT_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepreevent", onCreateScreen__22cOVState_HEAT_PREEVENT);
 #ifdef SKIP_ASM
 #include "ai/ai.h"
-extern "C" void cOVTemplate_Simple_onCreateScreen(void* self);
+extern "C" void onCreateScreen__18cOVTemplate_Simple(void* self);
 extern "C" char* cBENewRaceInterface_getLocationName1(void* iface);
 extern "C" void* getCurrentHighScore__17cBEScoreInterfacei(void* iface, int idx);
 extern "C" char* formatMinutesSeconds(void* p);
@@ -70,7 +70,7 @@ static inline unsigned short* lookupString_1FB6B8(char* name)
  * Builds the race pre-event overlay: the event title, the heat's tab and objective, and the rider list.
  *
  * Adds the "40race_pre" screen (kept in mpScreen) and the "OV_darkblue" backdrop, plays frame 0 of each and runs
- * cOVTemplate_Simple_onCreateScreen. "track_event" gets "<location> - <race>" (kT_cmnRaceCaps_b). In career (game path
+ * cOVTemplate_Simple::onCreateScreen. "track_event" gets "<location> - <race>" (kT_cmnRaceCaps_b). In career (game path
  * 0) the heat's tab is shown ("tab_qualifier" for iHeatNum 0 / 1, "tab_semifinal" 2, "tab_final" 3) and "title_b"
  * hidden; other paths hide the tabs and title it kT_CMNStateMultiPlay (online) or kT_CMNStateQuickPlay.
  * "objTextLine1" reads kT_CMNRaceTop3SemiFinal (heat 1), kT_OVRRaceObjectives20 (heat 2) or kT_OVRRaceObjectives15.
@@ -94,7 +94,7 @@ void cOVState_HEAT_PREEVENT::onCreateScreen()
     scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (scr != 0)
         scr->playFrame(0, 0);
-    cOVTemplate_Simple_onCreateScreen(this);
+    onCreateScreen__18cOVTemplate_Simple(this);
     cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     cBECharacterInterface* iface2 = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
     void* iface0 = cBE::getBE()->getInterface(0);
@@ -169,18 +169,18 @@ void cOVState_HEAT_PREEVENT::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_HEAT_PREEVENT_onGainFocus);
+INCLUDE_ASM("fe/ovstatepreevent", onGainFocus__22cOVState_HEAT_PREEVENTP8cUIState);
 #ifdef SKIP_ASM
 extern "C" void cUIState_onGainFocus(void* self);
 
 /**
  * Gains focus on the race pre-event overlay: pulses the riders' labels and starts the online overlay timeout.
  *
- * Runs cUIState_onGainFocus, then plays "@TextPulseWhiteOrange" (cOVState_triggerTextFade) on "rider<n>" for the first
+ * Runs cUIState_onGainFocus, then plays "@TextPulseWhiteOrange" (cOVState::triggerTextFade) on "rider<n>" for the first
  * human rider (cBENewPlayerInterface::getHumanRider(.., 0) + 1) and, in an online race (cBENewRaceInterface_newRace's
  * cGamePath == kGAMEPATH_MULTIPLAYER), for the second. With a cGameComm_mGameComm link it sets mOverlayTimeout to 1200
- * frames, after which cOVState_HEAT_PREEVENT_onUpdate closes the overlay. The overlay factory builds this state (vtable
- * cOVState_HEAT_PREEVENT_vtbl, screen "40race_pre") for overlay type 8. BE interface 0 is fetched and unused.
+ * frames, after which cOVState_HEAT_PREEVENT::onUpdate closes the overlay. The overlay factory builds this state
+ * (vtable cOVState_HEAT_PREEVENT_vtbl, screen "40race_pre") for overlay type 8. BE interface 0 is fetched and unused.
  */
 void cOVState_HEAT_PREEVENT::onGainFocus(cUIState*)
 {
@@ -202,7 +202,7 @@ void cOVState_HEAT_PREEVENT::onGainFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_HEAT_PREEVENT_onLoseFocus);
+INCLUDE_ASM("fe/ovstatepreevent", onLoseFocus__22cOVState_HEAT_PREEVENTP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Loses focus on the race pre-event overlay: stops the online overlay timeout.
@@ -219,12 +219,12 @@ void cOVState_HEAT_PREEVENT::onLoseFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_HEAT_PREEVENT_onUpdate);
+INCLUDE_ASM("fe/ovstatepreevent", onUpdate__22cOVState_HEAT_PREEVENT);
 #ifdef SKIP_ASM
 /**
  * Updates the race pre-event overlay and closes it when the online overlay timeout runs out.
  *
- * Runs cOVState_onUpdate; when cGameComm_mGameComm exists and its mOverlayTimeout has counted down to 0, sets it to -1
+ * Runs cOVState::onUpdate; when cGameComm_mGameComm exists and its mOverlayTimeout has counted down to 0, sets it to -1
  * and cOVStateManager_mStatus to 1 (go to the next overlay).
  */
 void cOVState_HEAT_PREEVENT::onUpdate()
@@ -239,7 +239,7 @@ void cOVState_HEAT_PREEVENT::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_FREESTYLE_PREEVENT_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepreevent", onCreateScreen__27cOVState_FREESTYLE_PREEVENT);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -274,7 +274,7 @@ static inline void* getObj_1FBD20(cUIState* self, char* name)
  * Builds the freestyle pre-event overlay: the event title, the heat's objectives and tab, and the standings table.
  *
  * Adds the "41freestyle_pre" screen (kept in mpScreen) and the "OV_darkblue" backdrop, plays frame 0 of each and runs
- * cOVTemplate_Simple_onCreateScreen (cOVState_onCreateScreen plus the "overlayMenu" option). Reads cBENewRaceInterface_newRace's cGameMode
+ * cOVTemplate_Simple::onCreateScreen (cOVState::onCreateScreen plus the "overlayMenu" option). Reads cBENewRaceInterface_newRace's cGameMode
  * and cGamePath and SSXApp->GameModeMan's iHeatNum.
  *
  * "track_event" gets "<location> - <event>" ("%s - %s" through sprintf2; the location name from cBENewRaceInterface_getLocationName1, the
@@ -310,7 +310,7 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
     scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (scr != 0)
         scr->playFrame(0, 0);
-    cOVTemplate_Simple_onCreateScreen(this);
+    onCreateScreen__18cOVTemplate_Simple(this);
     void* iface0 = cBE::getBE()->getInterface(0);
     cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     cBECharacterInterface* iface2 = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
@@ -478,13 +478,13 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_FREESTYLE_PREEVENT_onGainFocus);
+INCLUDE_ASM("fe/ovstatepreevent", onGainFocus__27cOVState_FREESTYLE_PREEVENTP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Gains focus on the freestyle pre-event overlay: pulses the players' rows and plays its menu sound.
  *
- * Runs cUIState_onGainFocus and plays "@TextPulseWhiteOrange" (cOVState_triggerTextFade) on "p0rider" and on "p0dashes"
- * in heat 2 (SSXApp->GameModeMan's iHeatNum, kHeat2) or "p0run1" otherwise; in an online race
+ * Runs cUIState_onGainFocus and plays "@TextPulseWhiteOrange" (cOVState::triggerTextFade) on "p0rider" and on
+ * "p0dashes" in heat 2 (SSXApp->GameModeMan's iHeatNum, kHeat2) or "p0run1" otherwise; in an online race
  * (cBENewRaceInterface_newRace's cGamePath == kGAMEPATH_MULTIPLAYER) also on "p1rider" and "p1dashes". Then plays menu
  * sound 0xE (cSSXAudio_MenuSound) and calls cSSXAudio_SpeakPAEventStart on the sound system (cAudioInterface_bxAudio()). BE interface
  * 0 is fetched and unused.
@@ -510,7 +510,7 @@ void cOVState_FREESTYLE_PREEVENT::onGainFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_MULTI_PREEVENT_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepreevent", onCreateScreen__23cOVState_MULTI_PREEVENT);
 #ifdef SKIP_ASM
 // self is a pause-menu UI state (no header yet): +0x10 its UI engine, +0x40 its screen.
 struct cUIText;
@@ -536,7 +536,7 @@ static inline void* getObj_1FC878(cUIState* self, char* name)
  * Builds the two-player pre-event overlay: titles, both players' names, the objectives and the event record.
  *
  * Adds the "50multifs_pre" screen (kept in mpScreen) and the "OV_darkblue" backdrop, plays frame 0 of each and runs
- * cOVState_onCreateScreen. Reads cBENewRaceInterface_newRace's cGameMode, cGamePath and cGameEvent.
+ * cOVState::onCreateScreen. Reads cBENewRaceInterface_newRace's cGameMode, cGamePath and cGameEvent.
  *
  * "title1" reads kT_CMNStateMultiPlay (set twice). "title2" gets "<location> - <event>" ("%s - %s" through sprintf2;
  * the location from cBENewRaceInterface_getLocationName1, the event kT_cmnRaceCaps_b / kT_cmnSlopeCaps / kT_cmnBigAirCaps / kT_cmnPipeCaps for
@@ -668,7 +668,7 @@ void cOVState_MULTI_PREEVENT::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_MULTI_PREEVENT_onGainTransition);
+INCLUDE_ASM("fe/ovstatepreevent", onGainTransition__23cOVState_MULTI_PREEVENTb);
 #ifdef SKIP_ASM
 /**
  * Shifts the two-player pre-event overlay's groups for the event kind when its transition starts.
@@ -711,13 +711,13 @@ bool cOVState_MULTI_PREEVENT::onGainTransition(bool msg)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_MULTI_PREEVENT_onGainFocus);
+INCLUDE_ASM("fe/ovstatepreevent", onGainFocus__23cOVState_MULTI_PREEVENTP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Gains focus on the two-player pre-event overlay: starts the online overlay timeout and plays its menu sound.
  *
  * Runs cUIState_onGainFocus, sets cGameComm_mGameComm's mOverlayTimeout to 1200 frames when there is a link
- * (cOVState_MULTI_PREEVENT_onUpdate closes the overlay when it runs out) and plays menu sound 0xE (cSSXAudio_MenuSound).
+ * (cOVState_MULTI_PREEVENT::onUpdate closes the overlay when it runs out) and plays menu sound 0xE (cSSXAudio_MenuSound).
  */
 void cOVState_MULTI_PREEVENT::onGainFocus(cUIState*)
 {
@@ -731,7 +731,7 @@ void cOVState_MULTI_PREEVENT::onGainFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_MULTI_PREEVENT_onLoseFocus);
+INCLUDE_ASM("fe/ovstatepreevent", onLoseFocus__23cOVState_MULTI_PREEVENTP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Loses focus on the two-player pre-event overlay: stops the online overlay timeout and calls cSSXAudio_StartEventWithNoStartGate.
@@ -751,12 +751,12 @@ void cOVState_MULTI_PREEVENT::onLoseFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_MULTI_PREEVENT_onUpdate);
+INCLUDE_ASM("fe/ovstatepreevent", onUpdate__23cOVState_MULTI_PREEVENT);
 #ifdef SKIP_ASM
 /**
  * Updates the two-player pre-event overlay and closes it when the online overlay timeout runs out.
  *
- * Runs cOVState_onUpdate; when cGameComm_mGameComm exists and its mOverlayTimeout has counted down to 0, sets it to -1
+ * Runs cOVState::onUpdate; when cGameComm_mGameComm exists and its mOverlayTimeout has counted down to 0, sets it to -1
  * and cOVStateManager_mStatus to 1 (go to the next overlay).
  */
 void cOVState_MULTI_PREEVENT::onUpdate()
@@ -786,8 +786,8 @@ static inline unsigned short* sendHash_1FD190(char* name)
  *
  * Looks up the string through SSXApp->FELocale's virtual slot 4 by the hash of its key: 6 kT_EventPk1Race_b, 7
  * kT_EventPk2Race_b, 8 kT_EventAllPeakRace_b, 9 kT_EventPk1Jam_b, 10 kT_EventPk2Jam_b, 11 kT_EventAllPeakJam_b. The map
- * template (cUITemplate_MAP_setupMenus, cUITemplate_MAP_setupPeakGoals), cOVState_REWARDS_onGainTransition,
- * cOVState_TOPTIMES_onCreateScreen and cOVState_CHALLENGE_PREEVENT_onGainTransition use it.
+ * template (cUITemplate_MAP::setupMenus, cUITemplate_MAP::setupPeakGoals), cOVState_REWARDS::onGainTransition,
+ * cOVState_TOPTIMES::onCreateScreen and cOVState_CHALLENGE_PREEVENT::onGainTransition use it.
  *
  * @param id  the event id, kGAMEEVENT_TIME_PEAK1 to kGAMEEVENT_POINTS_PEAK3 (cBENewRaceInterface_newRace's cGameEvent)
  * @return the 16-bit string, or 0 for any other id
@@ -807,13 +807,13 @@ extern "C" unsigned short* getPeakChallengeEventName(int id)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_CHALLENGE_PREEVENT_onCreateScreen);
+INCLUDE_ASM("fe/ovstatepreevent", onCreateScreen__27cOVState_CHALLENGE_PREEVENT);
 #ifdef SKIP_ASM
 /**
  * Builds the rival-challenge pre-event overlay's screens.
  *
  * Adds the "68rival_pre" screen (kept in mpScreen) and the "OV_darkblue" backdrop, plays frame 0 of each, runs
- * cOVState_onCreateScreen and plays menu sound 0xE (cSSXAudio_MenuSound). The texts are filled in by cOVState_CHALLENGE_PREEVENT_onGainTransition.
+ * cOVState::onCreateScreen and plays menu sound 0xE (cSSXAudio_MenuSound). The texts are filled in by cOVState_CHALLENGE_PREEVENT::onGainTransition.
  */
 void cOVState_CHALLENGE_PREEVENT::onCreateScreen()
 {
@@ -834,7 +834,7 @@ void cOVState_CHALLENGE_PREEVENT::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_CHALLENGE_PREEVENT_onGainTransition);
+INCLUDE_ASM("fe/ovstatepreevent", onGainTransition__27cOVState_CHALLENGE_PREEVENTb);
 #ifdef SKIP_ASM
 extern "C" int isPeakLocked__18cBERewardInterfaceii(void* iface, int a1, int a2);
 extern "C" void* fptoui(float x);
@@ -1011,7 +1011,7 @@ bool cOVState_CHALLENGE_PREEVENT::onGainTransition(bool firstTime)
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_CHALLENGE_PREEVENT_onWidgetMenu);
+INCLUDE_ASM("fe/ovstatepreevent", onWidgetMenu__27cOVState_CHALLENGE_PREEVENTP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the rival-challenge pre-event overlay's menu events: feedback 0x101 (animation and sound) for kONNEXT,
@@ -1028,7 +1028,7 @@ int cOVState_CHALLENGE_PREEVENT::onWidgetMenu(cUIMenu* menu, unsigned int event,
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatepreevent", cOVState_CHALLENGE_PREEVENT_onWidgetEvent);
+INCLUDE_ASM("fe/ovstatepreevent", onWidgetEvent__27cOVState_CHALLENGE_PREEVENTP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Starts the rival challenge when the pre-event overlay's button is selected.

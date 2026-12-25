@@ -42,19 +42,19 @@
 #include "placementnew.h"
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_cFEMemCard);
+INCLUDE_ASM("fe/fememcard", __10cFEMemCardP9cUIEnginei12tOVStateEnum);
 #ifdef SKIP_ASM
 /**
- * Constructs a memory-card overlay state of type @p memCardType for overlay id @p overlayId: cFEMemCard_cFEMemCard2's
+ * Constructs a memory-card overlay state of type @p memCardType for overlay id @p overlayId: cFEMemCard::cFEMemCard's
  * work, but with mOVID = @p overlayId.
  *
  * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
  * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff; then initFEMemCard sets the screen
- * up for @p memCardType. cOVState_SAVEREPLAY_cOVState_SAVEREPLAY and cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS
+ * up for @p memCardType. cOVState_SAVEREPLAY::cOVState_SAVEREPLAY and cOVState_SAVEOPTIONS::cOVState_SAVEOPTIONS
  * (fe/ovstatepause) call it with types 1 and 2.
  *
  * @param engine  the UI engine, passed on to cUIState's constructor
- * @param memCardType  the memory-card screen type, passed to cFEMemCard_initFEMemCard
+ * @param memCardType  the memory-card screen type, passed to cFEMemCard::initFEMemCard
  * @param overlayId  the overlay id, stored in mOVID
  */
 cFEMemCard::cFEMemCard(cUIEngine* engine, int memCardType, tOVStateEnum overlayId) : cOVState(engine, overlayId)
@@ -64,7 +64,7 @@ cFEMemCard::cFEMemCard(cUIEngine* engine, int memCardType, tOVStateEnum overlayI
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_cFEMemCard2);
+INCLUDE_ASM("fe/fememcard", __10cFEMemCardP9cUIEnginei);
 #ifdef SKIP_ASM
 /**
  * Constructs the memory card screen base used by the profile, autosave and save screens.
@@ -97,7 +97,7 @@ cFEMemCard::~cFEMemCard()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_onWidgetMenu);
+INCLUDE_ASM("fe/fememcard", onWidgetMenu__10cFEMemCardP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the memory-card screens' menu events: 0x100 for events 8 and 9, otherwise 0x101.
@@ -124,63 +124,63 @@ int cFEMemCard::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_initFEMemCard);
+INCLUDE_ASM("fe/fememcard", initFEMemCard__10cFEMemCardi);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_getFileName(void* app, int a, char* buf, int n);
 extern "C" void sprintf1(void* dst, char* a, char* b, char* c);
 // PORT: callback function addresses taken through asm-label views (their real prototypes vary).
-extern char cFEMemCard_writeStart_a5488[] __asm__("cFEMemCard_writeStart");
-extern char cFEMemCard_callbackWriteUpdate_a5488[] __asm__("cFEMemCard_callbackWriteUpdate");
-extern char cFEMemCard_writeDone_a5488[] __asm__("cFEMemCard_writeDone__FPv");
-extern char cFEMemCard_callbackSaveSuccess_a5488[] __asm__("cFEMemCard_callbackSaveSuccess");
-extern char cFEMemCard_callbackConfirmSaveFailed_a5488[] __asm__("cFEMemCard_callbackConfirmSaveFailed");
-extern char cFEMemCard_readStart_a5488[] __asm__("cFEMemCard_readStart");
-extern char cFEMemCard_callbackReadUpdate_a5488[] __asm__("cFEMemCard_callbackReadUpdate");
-extern char cFEMemCard_readDone_a5488[] __asm__("cFEMemCard_readDone");
-extern char cFEMemCard_callbackConfirmLoadFailed_a5488[] __asm__("cFEMemCard_callbackConfirmLoadFailed");
-extern char cFEMemCard_callbackReadSuccess_a5488[] __asm__("cFEMemCard_callbackReadSuccess");
-extern char cFEMemCard_callbackDeleteDone_a5488[] __asm__("cFEMemCard_callbackDeleteDone");
-extern char cFEMemCard_callbackDeleteFailed_a5488[] __asm__("cFEMemCard_callbackDeleteFailed");
-extern char cFEMemCard_callbackFileNotFound_a5488[] __asm__("cFEMemCard_callbackFileNotFound");
-extern char cFEMemCard_callbackConfirmNoCards_a5488[] __asm__("cFEMemCard_callbackConfirmNoCards");
-extern char cFEMemCard_callbackFileCorrupt_a5488[] __asm__("cFEMemCard_callbackFileCorrupt");
-extern char cFEMemCard_callbackConfirmOverwrite_a5488[] __asm__("cFEMemCard_callbackConfirmOverwrite");
-extern char cFEMemCard_callbackConfirmFormat_a5488[] __asm__("cFEMemCard_callbackConfirmFormat");
-extern char cFEMemCard_callbackConfirmFormatFail_a5488[] __asm__("cFEMemCard_callbackConfirmFormatFail");
-extern char cFEMemCard_callbackConfirmFormatDone_a5488[] __asm__("cFEMemCard_callbackConfirmFormatDone");
-extern char cFEMemCard_callbackConfirmDelete_a5488[] __asm__("cFEMemCard_callbackConfirmDelete");
-extern char cFEMemCard_callbackConfirmInvalidCard_a5488[] __asm__("cFEMemCard_callbackConfirmInvalidCard");
-extern char cFEMemCard_callbackConfirmNoFreeBlocks_a5488[] __asm__("cFEMemCard_callbackConfirmNoFreeBlocks");
-extern char cFEMemCard_callbackConfirmSaveTooBig_a5488[] __asm__("cFEMemCard_callbackConfirmSaveTooBig");
-extern char cFEMemCard_isSavePressed_a5488[] __asm__("cFEMemCard_isSavePressed");
-extern char cFEMemCard_isDeletePressed_a5488[] __asm__("cFEMemCard_isDeletePressed");
-extern char cFEMemCard_isCancelPressed_a5488[] __asm__("cFEMemCard_isCancelPressed");
-extern char cFEMemCard_isOWPressed_a5488[] __asm__("cFEMemCard_isOWPressed");
-extern char cFEMemCard_isDeviceSelected_a5488[] __asm__("cFEMemCard_isDeviceSelected");
-extern char cFEMemCard_isLoadPressed_a5488[] __asm__("cFEMemCard_isLoadPressed");
-extern char cFEMemCard_isNextMCPressed_a5488[] __asm__("cFEMemCard_isNextMCPressed");
-extern char cFEMemCard_isPrevMCPressed_a5488[] __asm__("cFEMemCard_isPrevMCPressed");
-extern char cFEMemCard_callbackIsRetryPressed_a5488[] __asm__("cFEMemCard_callbackIsRetryPressed");
-extern char cFEMemCard_isFormatPressed_a5488[] __asm__("cFEMemCard_isFormatPressed");
-extern char cFEMemCard_callbackSaveFileCorrupt_a5488[] __asm__("cFEMemCard_callbackSaveFileCorrupt");
-extern char cFEMemCard_callbackCardsChecked_a5488[] __asm__("cFEMemCard_callbackCardsChecked");
-extern char cFEMemCard_callbackFileChecked_a5488[] __asm__("cFEMemCard_callbackFileChecked");
-extern char cFEMemCard_callbackDisplayNoFiles_a5488[] __asm__("cFEMemCard_callbackDisplayNoFiles");
-extern char cFEMemCard_callbackDisplayNoCards_a5488[] __asm__("cFEMemCard_callbackDisplayNoCards");
-extern char cFEMemCard_callbackFileExists_a5488[] __asm__("cFEMemCard_callbackFileExists");
-extern char cFEMemCard_callbackCardChanged_a5488[] __asm__("cFEMemCard_callbackCardChanged");
+extern char cFEMemCard_writeStart_a5488[] __asm__("writeStart__10cFEMemCard");
+extern char cFEMemCard_callbackWriteUpdate_a5488[] __asm__("callbackWriteUpdate__10cFEMemCardi");
+extern char cFEMemCard_writeDone_a5488[] __asm__("writeDone__10cFEMemCard");
+extern char cFEMemCard_callbackSaveSuccess_a5488[] __asm__("callbackSaveSuccess__10cFEMemCard");
+extern char cFEMemCard_callbackConfirmSaveFailed_a5488[] __asm__("callbackConfirmSaveFailed__10cFEMemCard");
+extern char cFEMemCard_readStart_a5488[] __asm__("readStart__10cFEMemCard");
+extern char cFEMemCard_callbackReadUpdate_a5488[] __asm__("callbackReadUpdate__10cFEMemCardi");
+extern char cFEMemCard_readDone_a5488[] __asm__("readDone__10cFEMemCard");
+extern char cFEMemCard_callbackConfirmLoadFailed_a5488[] __asm__("callbackConfirmLoadFailed__10cFEMemCard");
+extern char cFEMemCard_callbackReadSuccess_a5488[] __asm__("callbackReadSuccess__10cFEMemCard");
+extern char cFEMemCard_callbackDeleteDone_a5488[] __asm__("callbackDeleteDone__10cFEMemCard");
+extern char cFEMemCard_callbackDeleteFailed_a5488[] __asm__("callbackDeleteFailed__10cFEMemCard");
+extern char cFEMemCard_callbackFileNotFound_a5488[] __asm__("callbackFileNotFound__10cFEMemCard");
+extern char cFEMemCard_callbackConfirmNoCards_a5488[] __asm__("callbackConfirmNoCards__10cFEMemCard");
+extern char cFEMemCard_callbackFileCorrupt_a5488[] __asm__("callbackFileCorrupt__10cFEMemCard");
+extern char cFEMemCard_callbackConfirmOverwrite_a5488[] __asm__("callbackConfirmOverwrite__10cFEMemCard");
+extern char cFEMemCard_callbackConfirmFormat_a5488[] __asm__("callbackConfirmFormat__10cFEMemCard");
+extern char cFEMemCard_callbackConfirmFormatFail_a5488[] __asm__("callbackConfirmFormatFail__10cFEMemCard");
+extern char cFEMemCard_callbackConfirmFormatDone_a5488[] __asm__("callbackConfirmFormatDone__10cFEMemCard");
+extern char cFEMemCard_callbackConfirmDelete_a5488[] __asm__("callbackConfirmDelete__10cFEMemCard");
+extern char cFEMemCard_callbackConfirmInvalidCard_a5488[] __asm__("callbackConfirmInvalidCard__10cFEMemCard");
+extern char cFEMemCard_callbackConfirmNoFreeBlocks_a5488[] __asm__("callbackConfirmNoFreeBlocks__10cFEMemCard");
+extern char cFEMemCard_callbackConfirmSaveTooBig_a5488[] __asm__("callbackConfirmSaveTooBig__10cFEMemCard");
+extern char cFEMemCard_isSavePressed_a5488[] __asm__("isSavePressed__10cFEMemCard");
+extern char cFEMemCard_isDeletePressed_a5488[] __asm__("isDeletePressed__10cFEMemCard");
+extern char cFEMemCard_isCancelPressed_a5488[] __asm__("isCancelPressed__10cFEMemCard");
+extern char cFEMemCard_isOWPressed_a5488[] __asm__("isOWPressed__10cFEMemCard");
+extern char cFEMemCard_isDeviceSelected_a5488[] __asm__("isDeviceSelected__10cFEMemCard");
+extern char cFEMemCard_isLoadPressed_a5488[] __asm__("isLoadPressed__10cFEMemCard");
+extern char cFEMemCard_isNextMCPressed_a5488[] __asm__("isNextMCPressed__10cFEMemCard");
+extern char cFEMemCard_isPrevMCPressed_a5488[] __asm__("isPrevMCPressed__10cFEMemCard");
+extern char cFEMemCard_callbackIsRetryPressed_a5488[] __asm__("callbackIsRetryPressed__10cFEMemCard");
+extern char cFEMemCard_isFormatPressed_a5488[] __asm__("isFormatPressed__10cFEMemCard");
+extern char cFEMemCard_callbackSaveFileCorrupt_a5488[] __asm__("callbackSaveFileCorrupt__10cFEMemCard");
+extern char cFEMemCard_callbackCardsChecked_a5488[] __asm__("callbackCardsChecked__10cFEMemCard");
+extern char cFEMemCard_callbackFileChecked_a5488[] __asm__("callbackFileChecked__10cFEMemCard");
+extern char cFEMemCard_callbackDisplayNoFiles_a5488[] __asm__("callbackDisplayNoFiles__10cFEMemCard");
+extern char cFEMemCard_callbackDisplayNoCards_a5488[] __asm__("callbackDisplayNoCards__10cFEMemCard");
+extern char cFEMemCard_callbackFileExists_a5488[] __asm__("callbackFileExists__10cFEMemCard");
+extern char cFEMemCard_callbackCardChanged_a5488[] __asm__("callbackCardChanged__10cFEMemCard");
 
 /**
  * Sets up a memory-card screen: makes it the active instance, plugs the front end's handlers into the memory-card
  * manager and sizes the manager's file operations for the screen's save kind.
  *
  * Stores @p self_ in cFEMemCard_mInstance and fills 40 of the 45 cMCOverlayManager callback slots
- * (cSSXApp_getMCManager): callbackWriteStart = cFEMemCard_writeStart, callbackWriteUpdate = cFEMemCard_callbackWriteUpdate,
- * callbackWriteEnd = cFEMemCard_writeDone, callbackReadStart = cFEMemCard_readStart, callbackReadUpdate =
- * cFEMemCard_callbackReadUpdate, callbackReadEnd = cFEMemCard_readDone, the cFEMemCard_callback* handlers in the slots of the
- * same name, the button queries (cFEMemCard_isSavePressed, cFEMemCard_isCancelPressed,
- * cFEMemCard_callbackIsRetryPressed, ...) in the callbackIs* slots, and unnamed handlers (cFEMemCard_callbackConfirmOverwrite ...
- * cFEMemCard_callbackDisplayNoFiles) in the rest; callbackLoadStart, callbackReadFailed, callbackLoadReady, callbackSysRecheckFile and
+ * (cSSXApp_getMCManager): callbackWriteStart = cFEMemCard::writeStart, callbackWriteUpdate = cFEMemCard::callbackWriteUpdate,
+ * callbackWriteEnd = cFEMemCard::writeDone, callbackReadStart = cFEMemCard::readStart, callbackReadUpdate =
+ * cFEMemCard::callbackReadUpdate, callbackReadEnd = cFEMemCard::readDone, the cFEMemCard_callback* handlers in the slots of the
+ * same name, the button queries (cFEMemCard::isSavePressed, cFEMemCard::isCancelPressed,
+ * cFEMemCard::callbackIsRetryPressed, ...) in the callbackIs* slots, and unnamed handlers (cFEMemCard::callbackConfirmOverwrite ...
+ * cFEMemCard::callbackDisplayNoFiles) in the rest; callbackLoadStart, callbackReadFailed, callbackLoadReady, callbackSysRecheckFile and
  * callbackAcknowledgeCardStatusChange keep their defaults.
  *
  * Then stores @p mode at +0x1BC and 25 at +0x19C, zeroes the state words from +0x1A0 to +0x228 and the short at +0x9C,
@@ -308,7 +308,7 @@ void cFEMemCard::initFEMemCard(int mode)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_onDestroyScreen);
+INCLUDE_ASM("fe/fememcard", onDestroyScreen__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Memory card screen teardown: releases the save buffers and shuts the memory card manager down.
@@ -318,7 +318,7 @@ INCLUDE_ASM("fe/fememcard", cFEMemCard_onDestroyScreen);
  * forgets it; always releases its general buffer (cBESaveInterface::releaseBuffer). If the memory card manager is
  * active (+0x434), cleans it up (cMCOverlayManager_cleanUp, cMCOverlayManager_ManagerLoseState,
  * cMCOverlayManager_purge). A buffer this screen allocated (+0x228 == keBufferState_Valid) is freed. Ends with
- * cOVState_onDestroyScreen.
+ * cOVState::onDestroyScreen.
  */
 void cFEMemCard::onDestroyScreen()
 {
@@ -350,7 +350,7 @@ void cFEMemCard::onDestroyScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_writeStart);
+INCLUDE_ASM("fe/fememcard", writeStart__10cFEMemCard);
 #ifdef SKIP_ASM
 extern "C" int generateSaveProfile__16cBESaveInterfacei(void* iface, int a);
 // PORT: the unit declares strcpy3 as void; it returns dst (bound by asm label so the call is a call_value).
@@ -417,7 +417,7 @@ void cFEMemCard::writeStart()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackReadUpdate);
+INCLUDE_ASM("fe/fememcard", callbackReadUpdate__10cFEMemCardi);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_ReadData(void* self, char* a, int n);
 extern "C" int MEM_crc16(void* buf, int size, int seed);
@@ -470,7 +470,7 @@ bool cFEMemCard::callbackReadUpdate(int size)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackWriteUpdate);
+INCLUDE_ASM("fe/fememcard", callbackWriteUpdate__10cFEMemCardi);
 #ifdef SKIP_ASM
 /**
  * Memory-card write-progress callback: feeds the manager the next block of a replay being saved.
@@ -498,7 +498,7 @@ bool cFEMemCard::callbackWriteUpdate(int key)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_readStart);
+INCLUDE_ASM("fe/fememcard", readStart__10cFEMemCard);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_readFile(void* self, int a, char* b, int c);
 
@@ -512,7 +512,7 @@ extern "C" int getReplayBuffer__16cBESaveInterface(void* iface);
  * Marks the read as started (+0x1B0 = 1, +0x1B4 = 0) and gives the manager the slot (+0x1D8). kTYPE_GAMEOPTIONS reads
  * a save game of cBESaveInterface::getSaveGameSize's size into a new read buffer; kTYPE_REPLAY reads a replay
  * straight into the save interface's replay buffer (cBESaveInterface::getReplayBuffer) and flags it for the CRC check
- * in cFEMemCard_callbackReadUpdate; kTYPE_PROFILE reads a
+ * in cFEMemCard::callbackReadUpdate; kTYPE_PROFILE reads a
  * profile of cBESaveInterface::getSaveProfileSize's size. Each read starts with cMCOverlayManager_readFile.
  */
 void cFEMemCard::readStart()
@@ -551,12 +551,12 @@ void cFEMemCard::readStart()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_writeDone__FPv);
+INCLUDE_ASM("fe/fememcard", writeDone__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Memory-card write-finished callback; does nothing.
  *
- * cFEMemCard_initFEMemCard installs it as the manager's callbackWriteEnd.
+ * cFEMemCard::initFEMemCard installs it as the manager's callbackWriteEnd.
  */
 void cFEMemCard::writeDone()
 {
@@ -564,9 +564,9 @@ void cFEMemCard::writeDone()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_readDone);
+INCLUDE_ASM("fe/fememcard", readDone__10cFEMemCard);
 #ifdef SKIP_ASM
-extern "C" void cFEMemCard_setSoundMode(unsigned int mode);
+extern "C" void setSoundMode__10cFEMemCardUi(unsigned int mode);
 
 struct sSndCfg_1D5F40 {
     unsigned int sfxVol : 4;        // bits 0-3
@@ -594,7 +594,7 @@ static inline sSndCfg_1D5F40 Cfg_1D5F40()
  * With the save interface (back-end interface 5) it handles the read by the screen's mode (+0x1BC of
  * cFEMemCard_mInstance). kTYPE_GAMEOPTIONS (settings) loads the buffer at +0x1D0 with cBESaveInterface::loadSaveGame
  * (On Tour cBESaveInterface::loadSaveGame) and, when the audio object exists (cAudioInterface_bxAudio), applies the
- * loaded sound options from cBEOptionInterface_mOption: the output mode (bits 12-13) through cFEMemCard_setSoundMode,
+ * loaded sound options from cBEOptionInterface_mOption: the output mode (bits 12-13) through cFEMemCard::setSoundMode,
  * the SFX, speech and music volumes (4-bit fields) through cSSXAudio_ApplyMusicVolume, cSSXAudio_SetSFXVolume and
  * cSSXAudio_ApplySpeechVolume, bit 17 through cSSXAudio_SetDJSpeech and bit 16 through cSSXAudio_SetArcadeSFX.
  * kTYPE_PROFILE loads it with cBESaveInterface::loadSaveProfile (On Tour loadSaveProfile) into slot +0x1CC.
@@ -641,7 +641,7 @@ bool cFEMemCard::readDone()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_setSoundMode);
+INCLUDE_ASM("fe/fememcard", setSoundMode__10cFEMemCardUi);
 #ifdef SKIP_ASM
 /**
  * Switches the audio output mode, restarting the sound system when the mode changes.
@@ -701,17 +701,17 @@ void cFEMemCard::setSoundMode(unsigned int mode)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackSaveSuccess);
+INCLUDE_ASM("fe/fememcard", callbackSaveSuccess__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Memory-card callback for a finished save: resets the screen's save state and reports the success.
  *
  * Works on the current memory-card screen cFEMemCard_mInstance and is plugged into the cMCOverlayManager slot of the
- * same name by cFEMemCard_initFEMemCard. Runs cFEMemCard_exitSave() (busy flag +0x1A8 cleared, screen state +0x1C0 back to 1)
+ * same name by cFEMemCard::initFEMemCard. Runs cFEMemCard::exitSave() (busy flag +0x1A8 cleared, screen state +0x1C0 back to 1)
  * and clears +0x1F0. Unless the flag at +0x208 is set it shows popup 5 (+0x19C), "kT_MEMOVSaveDone"; with the
- * flag set it calls the screen's vtable slot 40 instead (cFEMemCard_exit, screen state 6).
+ * flag set it calls the screen's vtable slot 40 instead (cFEMemCard::exit, screen state 6).
  *
- * The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard_getPopup) with one button, which the
+ * The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard::getPopup) with one button, which the
  * popup's setButtonText (slot 26) labels "kT_CMNContinue".
  */
 void cFEMemCard::callbackSaveSuccess()
@@ -736,9 +736,9 @@ void cFEMemCard::callbackSaveSuccess()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackReadSuccess);
+INCLUDE_ASM("fe/fememcard", callbackReadSuccess__10cFEMemCard);
 #ifdef SKIP_ASM
-extern "C" void cFEMemCard_SetLoadPressed(cFEMemCard*, bool);
+extern "C" void SetLoadPressed__10cFEMemCardb(cFEMemCard*, bool);
 
 
 
@@ -746,11 +746,11 @@ extern "C" void cFEMemCard_SetLoadPressed(cFEMemCard*, bool);
  * Memory-card callback for a finished load: clears the screen's busy state and reports the success.
  *
  * Works on the current memory-card screen cFEMemCard_mInstance and is plugged into the cMCOverlayManager slot of the
- * same name by cFEMemCard_initFEMemCard. Clears the cached file name (cFEMemCard_SetLoadPressed(screen, 0)), sets +0x1B4 and clears
+ * same name by cFEMemCard::initFEMemCard. Clears the cached file name (cFEMemCard::SetLoadPressed(screen, 0)), sets +0x1B4 and clears
  * the busy flag +0x1A8. Unless the flag at +0x204 is set it shows popup 6 (+0x19C), "kT_MEMOVLoadDone"; with
- * the flag set it calls the screen's vtable slot 40 instead (cFEMemCard_exit, screen state 6).
+ * the flag set it calls the screen's vtable slot 40 instead (cFEMemCard::exit, screen state 6).
  *
- * The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard_getPopup) with one button, which the
+ * The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard::getPopup) with one button, which the
  * popup's setButtonText (slot 26) labels "kT_CMNContinue".
  */
 void cFEMemCard::callbackReadSuccess()
@@ -776,7 +776,7 @@ void cFEMemCard::callbackReadSuccess()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmOverwrite);
+INCLUDE_ASM("fe/fememcard", callbackConfirmOverwrite__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 extern "C" void sprintf1_2(unsigned short* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
@@ -786,12 +786,12 @@ extern "C" void sprintf1_2(unsigned short* dst, const unsigned short* fmt, ...) 
 /**
  * Asks whether to overwrite the existing save file (popup 1).
  *
- * Callback that cFEMemCard_initFEMemCard plugs into the memory-card manager's callbackConfirmOverwrite slot (0x44); works on
+ * Callback that cFEMemCard::initFEMemCard plugs into the memory-card manager's callbackConfirmOverwrite slot (0x44); works on
  * cFEMemCard_mInstance. Allocates a 1600-byte "Temp String" buffer, has the card's GetTitleString (slot 14) write the
  * title of the file at mFileCursor, formats it into the localized kT_MEMOVOverWriteFile text, sets popup id 1 (+0x19C)
- * and opens it through getPopup (vtable slot 36, cFEMemCard_getPopup) with passUpdate set; getPopup makes button 1 the
- * default for popup 1. Frees the buffer. In cFEMemCard_onPopupEvent, button 0 sets screen state 3 and the overwrite word (+0x1F0)
- * that cFEMemCard_isOWPressed returns; button 1 cancels.
+ * and opens it through getPopup (vtable slot 36, cFEMemCard::getPopup) with passUpdate set; getPopup makes button 1 the
+ * default for popup 1. Frees the buffer. In cFEMemCard::onPopupEvent, button 0 sets screen state 3 and the overwrite word (+0x1F0)
+ * that cFEMemCard::isOWPressed returns; button 1 cancels.
  */
 void cFEMemCard::callbackConfirmOverwrite()
 {
@@ -812,7 +812,7 @@ void cFEMemCard::callbackConfirmOverwrite()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_confirmLoad);
+INCLUDE_ASM("fe/fememcard", confirmLoad__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 extern "C" void* strcpy1(void* dst, void* src);
@@ -824,8 +824,8 @@ extern "C" void* strcpy1(void* dst, void* src);
  *
  * Vtable slot +0x164 of the memory-card screens; works on cFEMemCard_mInstance. Copies the localized
  * kT_POPUP200CreateEdit text into a 2000-byte "Temp String" buffer, sets popup id 2 (+0x19C), opens a two-button popup
- * through getPopup (slot 36), makes button 1 the default (popup slot 25) and frees the buffer. In cFEMemCard_onPopupEvent, button
- * 0 starts the load (slot 45, cFEMemCard_startLoad); the other buttons set screen state 1.
+ * through getPopup (slot 36), makes button 1 the default (popup slot 25) and frees the buffer. In cFEMemCard::onPopupEvent, button
+ * 0 starts the load (slot 45, cFEMemCard::startLoad); the other buttons set screen state 1.
  */
 void cFEMemCard::confirmLoad()
 {
@@ -844,17 +844,17 @@ void cFEMemCard::confirmLoad()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmLoadFailed);
+INCLUDE_ASM("fe/fememcard", callbackConfirmLoadFailed__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
 /**
  * Reports a failed load with a Continue button (popup 10).
  *
- * Callback for the memory-card manager's callbackConfirmLoadFailed slot (0x24), installed by cFEMemCard_initFEMemCard. Writes the
+ * Callback for the memory-card manager's callbackConfirmLoadFailed slot (0x24), installed by cFEMemCard::initFEMemCard. Writes the
  * selected device's number into the localized kT_MEMOVLoadFailedPS2NGC text (2000-byte "Temp String" buffer), sets
  * popup id 10 (+0x19C of cFEMemCard_mInstance), opens a one-button popup through getPopup (slot 36), labels the button
- * "kT_CMNContinue" (popup slot 26) and frees the buffer. Continue cancels the operation (cFEMemCard_onPopupEvent).
+ * "kT_CMNContinue" (popup slot 26) and frees the buffer. Continue cancels the operation (cFEMemCard::onPopupEvent).
  */
 void cFEMemCard::callbackConfirmLoadFailed()
 {
@@ -876,18 +876,18 @@ void cFEMemCard::callbackConfirmLoadFailed()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmSaveFailed);
+INCLUDE_ASM("fe/fememcard", callbackConfirmSaveFailed__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
 /**
  * Reports a failed save with a Continue button (popup 11).
  *
- * Callback for the memory-card manager's callbackConfirmSaveFailed slot (0x10), installed by cFEMemCard_initFEMemCard. Sets popup
+ * Callback for the memory-card manager's callbackConfirmSaveFailed slot (0x10), installed by cFEMemCard::initFEMemCard. Sets popup
  * id 11 (+0x19C of cFEMemCard_mInstance), writes the selected device's number into the localized kT_MEMOVSaveFailed
  * text (2000-byte "Temp String" buffer), opens a one-button popup through getPopup (slot 36), labels the button
  * "kT_CMNContinue" (popup slot 26) and frees the buffer. Continue clears the overwrite word (+0x1F0) and cancels
- * (cFEMemCard_onPopupEvent).
+ * (cFEMemCard::onPopupEvent).
  */
 void cFEMemCard::callbackConfirmSaveFailed()
 {
@@ -909,7 +909,7 @@ void cFEMemCard::callbackConfirmSaveFailed()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmNoCards);
+INCLUDE_ASM("fe/fememcard", callbackConfirmNoCards__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
@@ -927,12 +927,12 @@ static inline void SetLine_1D6D88(char* key, int a)
 /**
  * Reports that no memory card was detected (popup 9): Retry/Cancel when no operation is pending, else Continue.
  *
- * Callback for the memory-card manager's callbackConfirmNoCards slot (0x3C), installed by cFEMemCard_initFEMemCard. Writes the
+ * Callback for the memory-card manager's callbackConfirmNoCards slot (0x3C), installed by cFEMemCard::initFEMemCard. Writes the
  * selected device's number into the localized kT_MEMOVNotDetectedPS2 text (2000-byte "Temp String" buffer) and sets
  * popup id 9 (+0x19C of cFEMemCard_mInstance). Unless the manager has mSave or mDelete set or its
  * callbackIsLoadPressed() is true, it opens a two-button popup through getPopup (slot 36) with button 1 "kT_MEMOVRetry"
  * (the default) and button 0 "kT_BTNCancel"; otherwise a one-button popup with "kT_CMNContinue". Frees the buffer. In
- * cFEMemCard_onPopupEvent, button 0 cancels and button 1 sets the retry flag (+0x1EC).
+ * cFEMemCard::onPopupEvent, button 0 cancels and button 1 sets the retry flag (+0x1EC).
  */
 void cFEMemCard::callbackConfirmNoCards()
 {
@@ -962,7 +962,7 @@ void cFEMemCard::callbackConfirmNoCards()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackFileCorrupt);
+INCLUDE_ASM("fe/fememcard", callbackFileCorrupt__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
@@ -970,11 +970,11 @@ INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackFileCorrupt);
 /**
  * Reports a corrupt save file with a Continue button (popup 12).
  *
- * Callback for the memory-card manager's callbackFileCorrupt slot (0x40), installed by cFEMemCard_initFEMemCard. Writes the
+ * Callback for the memory-card manager's callbackFileCorrupt slot (0x40), installed by cFEMemCard::initFEMemCard. Writes the
  * selected device's number into the localized kT_MEMOVGameCorruptPS2 text (2000-byte "Temp String" buffer), sets popup
  * id 12 (+0x19C of cFEMemCard_mInstance), opens a one-button popup through getPopup (slot 36) with passUpdate set,
  * labels the button "kT_CMNContinue" (popup slot 26) and frees the buffer. Continue cancels the operation and sets
- * screen state 1 (cFEMemCard_onPopupEvent).
+ * screen state 1 (cFEMemCard::onPopupEvent).
  *
  * Quirk: the card's GetTitleString (slot 14) writes the title of the file at mFileCursor into a second buffer that is
  * never used.
@@ -1001,16 +1001,16 @@ void cFEMemCard::callbackFileCorrupt()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackSaveFileCorrupt);
+INCLUDE_ASM("fe/fememcard", callbackSaveFileCorrupt__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports a corrupt save file before saving (popup 13), with button 1 as the default.
  *
- * Callback for the memory-card manager's callbackSaveFileCorrupt slot (0x8C), installed by cFEMemCard_initFEMemCard; cFEMemCard_onPopupEvent
+ * Callback for the memory-card manager's callbackSaveFileCorrupt slot (0x8C), installed by cFEMemCard::initFEMemCard; cFEMemCard::onPopupEvent
  * also calls it for button 2 of popup 12. Sets popup id 13 (+0x19C of cFEMemCard_mInstance), writes the selected
  * device's number into the localized kT_MEMCorruptSavePS2 text (2000-byte "Temp String" buffer), opens a two-button
  * popup through getPopup (slot 36) with passUpdate set, makes button 1 the default (popup slot 25) and frees the
- * buffer. In cFEMemCard_onPopupEvent, button 0 sets screen state 3 and the overwrite word (+0x1F0); the other buttons cancel.
+ * buffer. In cFEMemCard::onPopupEvent, button 0 sets screen state 3 and the overwrite word (+0x1F0); the other buttons cancel.
  */
 void cFEMemCard::callbackSaveFileCorrupt()
 {
@@ -1033,13 +1033,13 @@ void cFEMemCard::callbackSaveFileCorrupt()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackFileNotFound);
+INCLUDE_ASM("fe/fememcard", callbackFileNotFound__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Handles a missing file: cancels the screen and moves the memory-card manager to LoadFailed (36), action 0.
  *
- * Callback for the manager's callbackFileNotFound slot (0x38), installed by cFEMemCard_initFEMemCard. Calls the screen's cancel
- * (vtable slot 41, cFEMemCard_cancel) on cFEMemCard_mInstance, clears the cancel word (+0x1E4) that cancel just set, then
+ * Callback for the manager's callbackFileNotFound slot (0x38), installed by cFEMemCard::initFEMemCard. Calls the screen's cancel
+ * (vtable slot 41, cFEMemCard::cancel) on cFEMemCard_mInstance, clears the cancel word (+0x1E4) that cancel just set, then
  * SetState(kMCOverlay_LoadFailed) (manager vtable slot 1) and cMCOverlayManager_SetAction(manager, 0).
  */
 void cFEMemCard::callbackFileNotFound()
@@ -1055,16 +1055,16 @@ void cFEMemCard::callbackFileNotFound()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmFormat);
+INCLUDE_ASM("fe/fememcard", callbackConfirmFormat__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Asks whether to format the memory card (popup 14), with button 1 as the default.
  *
- * Callback for the memory-card manager's callbackConfirmFormat slot (0x48), installed by cFEMemCard_initFEMemCard. Writes the
+ * Callback for the memory-card manager's callbackConfirmFormat slot (0x48), installed by cFEMemCard::initFEMemCard. Writes the
  * selected device's number into the localized kT_MEMFormatCardPS2 text (2000-byte "Temp String" buffer), sets popup id
  * 14 (+0x19C of cFEMemCard_mInstance), opens a two-button popup through getPopup (slot 36) with passUpdate set, makes
- * button 1 the default (popup slot 25) and frees the buffer. In cFEMemCard_onPopupEvent, button 0 sets +0x1A8 and the format word
- * (+0x1E8) that cFEMemCard_isFormatPressed returns; button 1 clears it and cancels.
+ * button 1 the default (popup slot 25) and frees the buffer. In cFEMemCard::onPopupEvent, button 0 sets +0x1A8 and the format word
+ * (+0x1E8) that cFEMemCard::isFormatPressed returns; button 1 clears it and cancels.
  */
 void cFEMemCard::callbackConfirmFormat()
 {
@@ -1086,14 +1086,14 @@ void cFEMemCard::callbackConfirmFormat()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmFormatDone);
+INCLUDE_ASM("fe/fememcard", callbackConfirmFormatDone__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Memory-card callback for a finished format: shows "kT_MEMOVFormatComplete" as popup 0x10 (+0x19C).
  *
  * Works on the current memory-card screen cFEMemCard_mInstance and is plugged into the cMCOverlayManager slot of the
- * same name by cFEMemCard_initFEMemCard. The text is copied into a 0x7D0-byte "Temp String" buffer, freed again at the
- * end. The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard_getPopup) with one button, which
+ * same name by cFEMemCard::initFEMemCard. The text is copied into a 0x7D0-byte "Temp String" buffer, freed again at the
+ * end. The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard::getPopup) with one button, which
  * the popup's setButtonText (slot 26) labels "kT_CMNContinue". The result of its cSSXApp_getMCManager() call
  * is unused.
  */
@@ -1117,16 +1117,16 @@ void cFEMemCard::callbackConfirmFormatDone()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmFormatFail);
+INCLUDE_ASM("fe/fememcard", callbackConfirmFormatFail__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports a failed format with a Continue button (popup 17).
  *
- * Callback for the memory-card manager's callbackConfirmFormatFail slot (0x4C), installed by cFEMemCard_initFEMemCard. Writes the
+ * Callback for the memory-card manager's callbackConfirmFormatFail slot (0x4C), installed by cFEMemCard::initFEMemCard. Writes the
  * selected device's number into the localized kT_MEMFEFormatFailed text (2000-byte "Temp String" buffer), sets popup id
  * 17 (+0x19C of cFEMemCard_mInstance), opens a one-button popup through getPopup (slot 36), labels the button
  * "kT_CMNContinue" (popup slot 26) and frees the buffer. Continue clears the format word (+0x1E8) and cancels
- * (cFEMemCard_onPopupEvent).
+ * (cFEMemCard::onPopupEvent).
  */
 void cFEMemCard::callbackConfirmFormatFail()
 {
@@ -1150,7 +1150,7 @@ void cFEMemCard::callbackConfirmFormatFail()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmDelete);
+INCLUDE_ASM("fe/fememcard", callbackConfirmDelete__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
@@ -1159,7 +1159,7 @@ INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmDelete);
  * Memory-card callback asking to confirm a delete: a Yes/No popup naming the file under the cursor.
  *
  * Works on the current memory-card screen cFEMemCard_mInstance and is plugged into the cMCOverlayManager slot of the
- * same name by cFEMemCard_initFEMemCard. Only when the card (cMCOverlayManager::mpMemCard) holds a save file (its vtable
+ * same name by cFEMemCard::initFEMemCard. Only when the card (cMCOverlayManager::mpMemCard) holds a save file (its vtable
  * slot 13 counts them): sets popup kPOP_DELETE (+0x19C), formats "kT_MEMConfirmDeletePS2" with the name of file
  * mFileCursor (card slot 14) into a "Temp String" buffer, opens a two-button popup that passes updates
  * through and makes button 1 (No) the default. With no files it clears +0x1A8 and +0x1E0 when the screen
@@ -1195,16 +1195,16 @@ void cFEMemCard::callbackConfirmDelete()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmInvalidCard);
+INCLUDE_ASM("fe/fememcard", callbackConfirmInvalidCard__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports an unusable memory card with Retry and Cancel buttons (popup 18).
  *
- * Callback for the memory-card manager's callbackConfirmInvalidCard slot (0x58), installed by cFEMemCard_initFEMemCard. Writes the
- * selected device's number into the localized kT_MEMOVNotDetectedPS2 text (the same text as cFEMemCard_callbackConfirmNoCards; 2000-byte
+ * Callback for the memory-card manager's callbackConfirmInvalidCard slot (0x58), installed by cFEMemCard::initFEMemCard. Writes the
+ * selected device's number into the localized kT_MEMOVNotDetectedPS2 text (the same text as cFEMemCard::callbackConfirmNoCards; 2000-byte
  * "Temp String" buffer), sets popup id 18 (+0x19C of cFEMemCard_mInstance), opens a two-button popup through getPopup
  * (slot 36), labels button 0 "kT_MEMOVRetry" and button 1 "kT_BTNCancel" (popup slot 26) and frees the buffer. In
- * cFEMemCard_onPopupEvent, button 0 sets the retry flag (+0x1EC) and the other buttons cancel.
+ * cFEMemCard::onPopupEvent, button 0 sets the retry flag (+0x1EC) and the other buttons cancel.
  */
 void cFEMemCard::callbackConfirmInvalidCard()
 {
@@ -1228,7 +1228,7 @@ void cFEMemCard::callbackConfirmInvalidCard()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmSaveTooBig);
+INCLUDE_ASM("fe/fememcard", callbackConfirmSaveTooBig__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
@@ -1236,11 +1236,11 @@ INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmSaveTooBig);
 /**
  * Reports that the save does not fit on the memory card (popup 19), with a Continue button.
  *
- * Callback for the memory-card manager's callbackConfirmSaveTooBig slot (0x60), installed by cFEMemCard_initFEMemCard. Sets popup
+ * Callback for the memory-card manager's callbackConfirmSaveTooBig slot (0x60), installed by cFEMemCard::initFEMemCard. Sets popup
  * id 19 (+0x19C of cFEMemCard_mInstance), writes the selected device's number and the card's SpaceRequired1 (slot 23:
  * the space the current file size needs) into the localized kT_MEMFETooBigPS2 text (2000-byte "Temp String" buffer),
  * opens a one-button popup through getPopup (slot 36) with layer offset 3 and passUpdate set, labels the button
- * "kT_CMNContinue" (popup slot 26) and frees the buffer. In cFEMemCard_onPopupEvent, button 0 clears the overwrite word (+0x1F0)
+ * "kT_CMNContinue" (popup slot 26) and frees the buffer. In cFEMemCard::onPopupEvent, button 0 clears the overwrite word (+0x1F0)
  * and cancels.
  */
 void cFEMemCard::callbackConfirmSaveTooBig()
@@ -1265,13 +1265,13 @@ void cFEMemCard::callbackConfirmSaveTooBig()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackConfirmNoFreeBlocks);
+INCLUDE_ASM("fe/fememcard", callbackConfirmNoFreeBlocks__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports that the memory card has too little free space (popup 19), with a Continue button.
  *
- * Callback for the memory-card manager's callbackConfirmNoFreeBlocks slot (0x5C), installed by cFEMemCard_initFEMemCard. Same
- * popup as cFEMemCard_callbackConfirmSaveTooBig (id 19, kT_MEMFETooBigPS2 with the device number and the card's SpaceRequired1, slot 23; layer
+ * Callback for the memory-card manager's callbackConfirmNoFreeBlocks slot (0x5C), installed by cFEMemCard::initFEMemCard. Same
+ * popup as cFEMemCard::callbackConfirmSaveTooBig (id 19, kT_MEMFETooBigPS2 with the device number and the card's SpaceRequired1, slot 23; layer
  * offset 3, passUpdate set, "kT_CMNContinue"), but formatted into an 800-char stack buffer instead of a heap one.
  */
 void cFEMemCard::callbackConfirmNoFreeBlocks()
@@ -1293,13 +1293,13 @@ void cFEMemCard::callbackConfirmNoFreeBlocks()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackFileExists);
+INCLUDE_ASM("fe/fememcard", callbackFileExists__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Memory-card callback for a name clash: shows popup 0x17, "kT_FENameAlreadyExists", with a Continue button.
  *
  * Works on the current memory-card screen cFEMemCard_mInstance and is plugged into the cMCOverlayManager slot of the
- * same name by cFEMemCard_initFEMemCard. The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard_getPopup)
+ * same name by cFEMemCard::initFEMemCard. The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard::getPopup)
  * with one button, which the popup's setButtonText (slot 26) labels "kT_CMNContinue". Then sets the screen
  * state (+0x1C0) to 1.
  */
@@ -1318,18 +1318,18 @@ void cFEMemCard::callbackFileExists()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackCardChanged);
+INCLUDE_ASM("fe/fememcard", callbackCardChanged__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
 /**
  * Reports that a different memory card was inserted (popup 24), with a Continue button.
  *
- * Callback for the memory-card manager's callbackCardChanged slot (0xA8), installed by cFEMemCard_initFEMemCard. Writes the
+ * Callback for the memory-card manager's callbackCardChanged slot (0xA8), installed by cFEMemCard::initFEMemCard. Writes the
  * selected device's number into the localized kT_MEMDifferentMemcardPS2 text (1600-byte "Temp String" buffer), sets
  * popup id 24 (+0x19C of cFEMemCard_mInstance), opens a one-button popup through getPopup (slot 36), labels the button
  * "kT_CMNContinue" (popup slot 26), sets the screen state (+0x1C0) to 1 and frees the buffer. Continue cancels
- * (cFEMemCard_onPopupEvent).
+ * (cFEMemCard::onPopupEvent).
  */
 void cFEMemCard::callbackCardChanged()
 {
@@ -1352,7 +1352,7 @@ void cFEMemCard::callbackCardChanged()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackDeleteDone);
+INCLUDE_ASM("fe/fememcard", callbackDeleteDone__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
@@ -1360,11 +1360,11 @@ INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackDeleteDone);
  * Memory-card callback for a finished delete: reports the success and resets the screen state.
  *
  * Works on the current memory-card screen cFEMemCard_mInstance and is plugged into the cMCOverlayManager slot of the
- * same name by cFEMemCard_initFEMemCard. Unless the flag at +0x204 is set it copies "kT_MEMDeleteSuccess" into a "Temp
+ * same name by cFEMemCard::initFEMemCard. Unless the flag at +0x204 is set it copies "kT_MEMDeleteSuccess" into a "Temp
  * String" buffer and shows it as popup kPOP_DELETEDONE (+0x19C). Then a screen state (+0x1C0) of kDELETING is set
  * back to kCHECKING.
  *
- * The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard_getPopup) with one button, which the
+ * The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard::getPopup) with one button, which the
  * popup's setButtonText (slot 26) labels "kT_CMNContinue".
  *
  * @return 1, always
@@ -1395,15 +1395,15 @@ int cFEMemCard::callbackDeleteDone()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackDeleteFailed);
+INCLUDE_ASM("fe/fememcard", callbackDeleteFailed__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports a failed delete with a Continue button (popup 8).
  *
- * Callback for the memory-card manager's callbackDeleteFailed slot (0x34), installed by cFEMemCard_initFEMemCard. Writes the
+ * Callback for the memory-card manager's callbackDeleteFailed slot (0x34), installed by cFEMemCard::initFEMemCard. Writes the
  * selected device's number into the localized kT_MEMOVDeleteFailedError text (2000-byte "Temp String" buffer), sets
  * popup id 8 (+0x19C of cFEMemCard_mInstance), opens a one-button popup through getPopup (slot 36), labels the button
- * "kT_CMNContinue" (popup slot 26) and frees the buffer. Continue cancels (cFEMemCard_onPopupEvent).
+ * "kT_CMNContinue" (popup slot 26) and frees the buffer. Continue cancels (cFEMemCard::onPopupEvent).
  *
  * @return always 0
  */
@@ -1430,16 +1430,16 @@ int cFEMemCard::callbackDeleteFailed()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackCardsChecked);
+INCLUDE_ASM("fe/fememcard", callbackCardsChecked__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Moves the card check to the next device, or picks the device to use once every device is checked.
  *
- * Callback for the memory-card manager's callbackCardsChecked slot (0x90), installed by cFEMemCard_initFEMemCard. While
- * mSelectedDevice + 1 is below mMaxDevices it selects that device (cMCOverlayManager_selectDevice) and goes to InitCardsCheck (49,
- * SetState through vtable slot 1). Otherwise it selects device 0; when the card's IsAvailable (slot 52) says device 0
- * has no card, an auto-save screen (+0x208 of cFEMemCard_mInstance set) gets screen state 6 and the manager
- * CheckCardsWait (2), and any other screen moves the highlight to the next device with a card
+ * Callback for the memory-card manager's callbackCardsChecked slot (0x90), installed by cFEMemCard::initFEMemCard.
+ * While mSelectedDevice + 1 is below mMaxDevices it selects that device (cMCOverlayManager_selectDevice) and goes to
+ * InitCardsCheck (49, SetState through vtable slot 1). Otherwise it selects device 0; when the card's IsAvailable (slot
+ * 52) says device 0 has no card, an auto-save screen (+0x208 of cFEMemCard_mInstance set) gets screen state 6 and the
+ * manager CheckCardsWait (2), and any other screen moves the highlight to the next device with a card
  * (cMCOverlayManager_OnHighlightNextDevice). Then cMCOverlayManager_setSelectedDevice and InitFileCheckDevice (54).
  */
 void cFEMemCard::callbackCardsChecked()
@@ -1467,16 +1467,16 @@ void cFEMemCard::callbackCardsChecked()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackDisplayNoCards);
+INCLUDE_ASM("fe/fememcard", callbackDisplayNoCards__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Shows the "no memory cards" message in the screen's "text box message" object and switches to display state
  * kDISPLAY_OFF.
  *
- * Callback for the memory-card manager's callbackDisplayNoCards slot (0x9C), installed by cFEMemCard_initFEMemCard; many
+ * Callback for the memory-card manager's callbackDisplayNoCards slot (0x9C), installed by cFEMemCard::initFEMemCard; many
  * memory-card screens also call it directly. Sets the screen state (+0x1C0 of cFEMemCard_mInstance) to kCHECKING;
  * when the display state (+0x214) is not kDISPLAY_OFF yet it records kDISPLAY_OFF there and calls triggerDisplayState
- * (vtable slot 35, cFEMemCard_triggerDisplayState) with it. When the screen has a "text box message" object, the
+ * (vtable slot 35, cFEMemCard::triggerDisplayState) with it. When the screen has a "text box message" object, the
  * localized kT_MEMNoCardsPS2 text is copied into a 2000-byte "Temp String" buffer, word-wrapped into the object
  * (cUIText_setUnicodeStringWrap) and the object is shown (slot 9 with 1).
  */
@@ -1503,13 +1503,13 @@ void cFEMemCard::callbackDisplayNoCards()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackDisplayNoFiles);
+INCLUDE_ASM("fe/fememcard", callbackDisplayNoFiles__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Switches the memory-card screen to display state kDISPLAY_FILES when no files were found, while the screen is still
  * starting.
  *
- * Callback for the memory-card manager's callbackDisplayNoFiles slot (0x98), installed by cFEMemCard_initFEMemCard. Only when the
+ * Callback for the memory-card manager's callbackDisplayNoFiles slot (0x98), installed by cFEMemCard::initFEMemCard. Only when the
  * screen state (+0x1C0 of cFEMemCard_mInstance) is kSTART and the display state (+0x214) is not already
  * kDISPLAY_FILES: records kDISPLAY_FILES and calls triggerDisplayState (vtable slot 35) with it.
  */
@@ -1524,7 +1524,7 @@ void cFEMemCard::callbackDisplayNoFiles()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_callbackFileChecked);
+INCLUDE_ASM("fe/fememcard", callbackFileChecked__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
@@ -1542,11 +1542,11 @@ static inline void SetMode_001D83A8(char* vfe, int mode)
  * Handles a finished file check: back to the checking state, then display state 3 with a card, or 1 and the "no cards"
  * text without.
  *
- * Callback for the memory-card manager's callbackFileChecked slot (0x94), installed by cFEMemCard_initFEMemCard. Sets the screen
+ * Callback for the memory-card manager's callbackFileChecked slot (0x94), installed by cFEMemCard::initFEMemCard. Sets the screen
  * state (+0x1C0 of cFEMemCard_mInstance) to 1 and moves the manager to CheckCardsWait (2, SetState through vtable slot
  * 1). When the card's slot 53 (IsAvailable for its own device) is true it switches to display state 3 (+0x214 and
  * triggerDisplayState, vtable slot 35, when it changes); otherwise to display state 1 and, when the screen has a "text
- * box message" object, shows kT_MEMNoCardsPS2 in it as cFEMemCard_callbackDisplayNoCards does.
+ * box message" object, shows kT_MEMNoCardsPS2 in it as cFEMemCard::callbackDisplayNoCards does.
  */
 void cFEMemCard::callbackFileChecked()
 {
@@ -1576,7 +1576,7 @@ void cFEMemCard::callbackFileChecked()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_getPopup);
+INCLUDE_ASM("fe/fememcard", getPopup__10cFEMemCardPUsbT2iT2T2);
 #ifdef SKIP_ASM
 /**
  * Opens the memory-card screen's confirmation popup, or re-initialises the one already open.
@@ -1621,14 +1621,14 @@ void cFEMemCard::getPopup(unsigned short*displayText, bool yesOnly, bool noButto
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_exitDelete);
+INCLUDE_ASM("fe/fememcard", exitDelete__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Leaves the delete flow: screen state kDELETING goes back to kCHECKING, and +0x1A8 and the delete word (+0x1E0)
  * are cleared.
  *
  * Vtable slot +0x174 of the memory-card screens; works on cFEMemCard_mInstance. +0x1E0 is the word
- * cFEMemCard_isDeletePressed returns.
+ * cFEMemCard::isDeletePressed returns.
  */
 void cFEMemCard::exitDelete()
 {
@@ -1642,7 +1642,7 @@ void cFEMemCard::exitDelete()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_exit__FPv);
+INCLUDE_ASM("fe/fememcard", exit__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Sets the memory-card screen's state (+0x1C0) to 6.
@@ -1654,12 +1654,12 @@ void cFEMemCard::exit()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_startLoad);
+INCLUDE_ASM("fe/fememcard", startLoad__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Starts the load: records the load request, sets +0x1A8 and screen state 5 (loading), and shows the status popup.
  *
- * Calls cFEMemCard_SetLoadPressed(@p self, 1), then vtable slot 47 (cFEMemCard_displayStatusPopup).
+ * Calls cFEMemCard::SetLoadPressed(@p self, 1), then vtable slot 47 (cFEMemCard::displayStatusPopup).
  */
 void cFEMemCard::startLoad()
 {
@@ -1671,7 +1671,7 @@ void cFEMemCard::startLoad()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_onPopupEvent);
+INCLUDE_ASM("fe/fememcard", onPopupEvent__10cFEMemCardP8cUIStateUi);
 #ifdef SKIP_ASM
 static inline void notifyK1D8700(char* vself, char* mp)
 {
@@ -1687,7 +1687,7 @@ static inline void notifyK1D8700(char* vself, char* mp)
  *
  * Buttons kONSCREENPOPUPOPTION0 .. kONSCREENPOPUPOPTION2 are choices 0, 1 and 2. "Cancel" is cancel() (vtable slot
  * 41); "finish" means that on an auto-load screen (+0x204 is 1) the manager's mCurrDeviceStateAck is
- * set to 1 and vtable slot 40 (cFEMemCard_exit, state kDONE) runs. Per popup:
+ * set to 1 and vtable slot 40 (cFEMemCard::exit, state kDONE) runs. Per popup:
  * - kPOP_CONFIRMLOAD: choice 0 starts the load (slot 45), else screen state (+0x1C0) kCHECKING.
  * - kPOP_FREESPACE: choice 0 clears the overwrite word (+0x1F0), cancels, finishes; else sets the retry word (+0x1EC).
  * - kPOP_OVERWRITE and kPOP_CORRUPTDELETE: choice 0 sets state kSAVING and +0x1F0 (overwrite), else cancel and finish.
@@ -1696,10 +1696,10 @@ static inline void notifyK1D8700(char* vself, char* mp)
  * - kPOP_MESSAGE, kPOP_SAVEDONE, kPOP_LOADDONE: slot 40.
  * - kPOP_DELETE: clears +0x1B0; choice 0 sets +0x1A8 and the delete word (+0x1E0), else cancel and finish.
  * - kPOP_CORRUPT: choice 0 cancels, sets state kCHECKING, finishes; choice 1 retries; choice 2 opens popup
- *   kPOP_CORRUPTDELETE (cFEMemCard_callbackSaveFileCorrupt) and returns at once.
+ *   kPOP_CORRUPTDELETE (cFEMemCard::callbackSaveFileCorrupt) and returns at once.
  * - kPOP_DELETEDONE: clears +0x1A8 and +0x1E0, cancels when the load word (+0x1F4) is set, sets +0x1A8 again when the
  *   save word (+0x1DC) is set, finishes.
- * - kPOP_FORMATDONE: clears the format word (+0x1E8) and the load request (cFEMemCard_SetLoadPressed 0), sets +0x1A8
+ * - kPOP_FORMATDONE: clears the format word (+0x1E8) and the load request (cFEMemCard::SetLoadPressed 0), sets +0x1A8
  *   only when the save word (+0x1DC) is set, finishes.
  * - kPOP_FORMATFAIL: clears +0x1E8 and cancels. kPOP_FORMAT and kPOP_FORMATNGC: clear +0x1B0; choice 0 sets +0x1A8
  *   and +0x1E8, choice 1 clears +0x1E8, cancels, finishes.
@@ -1878,14 +1878,14 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_cancel);
+INCLUDE_ASM("fe/fememcard", cancel__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Cancels the memory-card screen's operation: clears its request words, sets the cancel word and screen state 2.
  *
  * Clears +0x1A8, the overwrite (+0x1F0), retry (+0x1EC), +0x1B0, delete (+0x1E0), format (+0x1E8) and save (+0x1DC)
- * words and the load request (cFEMemCard_SetLoadPressed 0); sets the cancel word (+0x1E4) that
- * cFEMemCard_isCancelPressed returns and the screen state (+0x1C0) to 2.
+ * words and the load request (cFEMemCard::SetLoadPressed 0); sets the cancel word (+0x1E4) that
+ * cFEMemCard::isCancelPressed returns and the screen state (+0x1C0) to 2.
  */
 void cFEMemCard::cancel()
 {
@@ -1903,7 +1903,7 @@ void cFEMemCard::cancel()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_exitSave__FPv);
+INCLUDE_ASM("fe/fememcard", exitSave__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Leaves the memory card save flow after a successful save.
@@ -1919,7 +1919,7 @@ void cFEMemCard::exitSave()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_onInputBegin);
+INCLUDE_ASM("fe/fememcard", onInputBegin__10cFEMemCardP8cUIInput);
 #ifdef SKIP_ASM
 struct cUIScreen;
 
@@ -1928,8 +1928,8 @@ struct cUIScreen;
  * Handles left/right on the memory-card screen: requests the previous or next card device, pulsing its arrow.
  *
  * Ignores all input while the busy flag (+0x1A8) is 1. Left (input vtable slot 19, probably isLeft) sets
- * +0x1FC, which callbackIsPrevDevicePressed (cFEMemCard_isPrevMCPressed) reads and clears; right (slot 20) sets +0x1F8 for
- * callbackIsNextDevicePressed (cFEMemCard_isNextMCPressed). Either one plays the "left arr" or "right arr" frame label
+ * +0x1FC, which callbackIsPrevDevicePressed (cFEMemCard::isPrevMCPressed) reads and clears; right (slot 20) sets +0x1F8 for
+ * callbackIsNextDevicePressed (cFEMemCard::isNextMCPressed). Either one plays the "left arr" or "right arr" frame label
  * when the screen (+0x40) exists.
  *
  * @param input  the UI input (On Tour cUIInput* pInput)
@@ -1964,7 +1964,7 @@ bool cFEMemCard::onInputBegin(cUIInput* input)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_displayStatusPopup);
+INCLUDE_ASM("fe/fememcard", displayStatusPopup__10cFEMemCard);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_GetMessage_2(void*, unsigned short*, int) __asm__("cMCOverlayManager_GetMessage");
 
@@ -1972,7 +1972,7 @@ extern "C" void cMCOverlayManager_GetMessage_2(void*, unsigned short*, int) __as
  * Opens the memory-card status popup (popup 22) with the manager's current message and no buttons.
  *
  * Sets popup id 22 (+0x19C), fills an 800-char buffer with cMCOverlayManager_GetMessage and opens it through getPopup
- * (vtable slot 36) with yes-only, no-buttons and snowflake set, then sets the status-popup flag (+0x210); cFEMemCard_onUpdate
+ * (vtable slot 36) with yes-only, no-buttons and snowflake set, then sets the status-popup flag (+0x210); cFEMemCard::onUpdate
  * refreshes the text every frame while that flag is set.
  */
 void cFEMemCard::displayStatusPopup()
@@ -1987,7 +1987,7 @@ void cFEMemCard::displayStatusPopup()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_onUpdate);
+INCLUDE_ASM("fe/fememcard", onUpdate__10cFEMemCard);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 extern "C" bool cMCOverlayManager_isManagerDone(void*);
@@ -2000,7 +2000,7 @@ extern "C" bool cMCOverlayManager_isManagerDone(void*);
  * Runs the memory-card screen's per-frame update: UI input, the memory-card manager, the screen-state handler and the
  * status display.
  *
- * Without a popup (mStatusPopup) and with no keyboard (mpKeyboard) it runs the base update: cOVState_onUpdate in game
+ * Without a popup (mStatusPopup) and with no keyboard (mpKeyboard) it runs the base update: cOVState::onUpdate in game
  * (SSXApp->Game set), cUIState_onUpdate otherwise. The first time (mIsManagerStarted clear) it starts the manager
  * (cMCOverlayManager_ManagerStart), sets mIsManagerStarted, display state kDISPLAY_OFF (mScreenStatus and
  * triggerDisplayState) and the manager's kMCOverlay_InitCardsCheck. cMCOverlayManager_update runs unless mState is
@@ -2101,7 +2101,7 @@ void cFEMemCard::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_setMenuHighlight);
+INCLUDE_ASM("fe/fememcard", setMenuHighlight__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Highlights a valid entry of the memory card screen's menu.
@@ -2131,7 +2131,7 @@ void cFEMemCard::setMenuHighlight()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_SetLoadPressed);
+INCLUDE_ASM("fe/fememcard", SetLoadPressed__10cFEMemCardb);
 #ifdef SKIP_ASM
 /**
  * Records whether a load was requested, and remembers the last loaded file's name when it was.
@@ -2155,13 +2155,13 @@ void cFEMemCard::SetLoadPressed(bool on)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_updateStart);
+INCLUDE_ASM("fe/fememcard", updateStart__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Switches the memory-card screen to display state kDISPLAY_OFF unless it is already there.
  *
  * When the display state (+0x214) is not kDISPLAY_OFF, sets it and calls vtable entry 35
- * (cFEMemCard_triggerDisplayState) with it. Fills vtable entry 31 (+0xFC) of the memory-card states (cFEStateMemCard,
+ * (cFEMemCard::triggerDisplayState) with it. Fills vtable entry 31 (+0xFC) of the memory-card states (cFEStateMemCard,
  * cFEStateProfileLoad, cFEStateOptionsDeviceSelect), between the empty update entries and the skip handler.
  */
 void cFEMemCard::updateStart()
@@ -2174,7 +2174,7 @@ void cFEMemCard::updateStart()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_updateChecking__FPv);
+INCLUDE_ASM("fe/fememcard", updateChecking__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Does nothing (the memory-card screen's empty update handler in vtable entry 27, +0xDC).
@@ -2185,7 +2185,7 @@ void cFEMemCard::updateChecking()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_updateSkip__FPv);
+INCLUDE_ASM("fe/fememcard", updateSkip__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Sets the memory-card screen state (+0x1C0) to 1.
@@ -2197,7 +2197,7 @@ void cFEMemCard::updateSkip()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_updateSaving__FPv);
+INCLUDE_ASM("fe/fememcard", updateSaving__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Does nothing (the memory-card screen's empty update handler in vtable entry 28, +0xE4).
@@ -2208,7 +2208,7 @@ void cFEMemCard::updateSaving()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_updateDeleting__FPv);
+INCLUDE_ASM("fe/fememcard", updateDeleting__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Does nothing (the memory-card screen's empty update handler in vtable entry 30, +0xF4).
@@ -2219,7 +2219,7 @@ void cFEMemCard::updateDeleting()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_updateLoading__FPv);
+INCLUDE_ASM("fe/fememcard", updateLoading__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Does nothing (the memory-card screen's empty update handler in vtable entry 29, +0xEC).
@@ -2230,7 +2230,7 @@ void cFEMemCard::updateLoading()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_onLoseTransition);
+INCLUDE_ASM("fe/fememcard", onLoseTransition__10cFEMemCard);
 #ifdef SKIP_ASM
 /**
  * Reports whether the memory-card screen may finish its leaving transition: the screen state (+0x1C0) is kDONE.
@@ -2246,7 +2246,7 @@ bool cFEMemCard::onLoseTransition()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_triggerArrowPulse);
+INCLUDE_ASM("fe/fememcard", triggerArrowPulse__10cFEMemCardPCcT1);
 #ifdef SKIP_ASM
 // GetHashValue32 takes a char* but only reads the string (the calls below cast the const away).
 extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int c);
@@ -2275,7 +2275,7 @@ void cFEMemCard::triggerArrowPulse(const char* objName, const char* animName)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_triggerDisplayState);
+INCLUDE_ASM("fe/fememcard", triggerDisplayState__10cFEMemCardi);
 #ifdef SKIP_ASM
 struct cUIScreen;
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
@@ -2364,7 +2364,7 @@ void cFEMemCard::triggerDisplayState(int state)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_checkNextAvailableDevice);
+INCLUDE_ASM("fe/fememcard", checkNextAvailableDevice__10cFEMemCardP17cMCOverlayManagerib);
 #ifdef SKIP_ASM
 /**
  * Tells whether there is another memory card device in the given direction of the device list.
@@ -2390,7 +2390,7 @@ int cFEMemCard::checkNextAvailableDevice(cMCOverlayManager* list, int idx, bool 
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_onGainFocus);
+INCLUDE_ASM("fe/fememcard", onGainFocus__10cFEMemCardP8cUIState);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_onGainFocus(void* self);
 
@@ -2411,7 +2411,7 @@ void cFEMemCard::onGainFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_onLoseFocus__FPv);
+INCLUDE_ASM("fe/fememcard", onLoseFocus__10cFEMemCardP8cUIState);
 #ifdef SKIP_ASM
 /**
  * Does nothing (the memory-card screen's onLoseFocus handler, vtable entry 11).
@@ -2422,7 +2422,7 @@ void cFEMemCard::onLoseFocus(cUIState*)
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_displayFileOK);
+INCLUDE_ASM("fe/fememcard", displayFileOK__10cFEMemCard);
 #ifdef SKIP_ASM
 static inline bool IsModeK1D9880(cMCOverlayManager* mp, int m) { return mp->mState == m; }
 
@@ -2455,7 +2455,7 @@ bool cFEMemCard::displayFileOK()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fememcard", cFEMemCard_createReadBuffer);
+INCLUDE_ASM("fe/fememcard", createReadBuffer__10cFEMemCardi);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 

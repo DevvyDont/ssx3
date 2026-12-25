@@ -10,8 +10,8 @@
 // destructor, onLoseTransition and four inline setters/getters in fe/all_in_one_festate (0x001DF900 ... 0x001DF9A8).
 //
 // Size 0x140:
-//   [R] cMemMan_alloc(0x140, "cFEStateNetHelpPopup") + cFEStateNetHelpPopup_cFEStateNetHelpPopup(mem, engine, parent)
-//       in cKeyboardPopup_onInputBegin (fe/fepopup) and cFEStateNet_onWidgetEvent (fe/festatenet).
+//   [R] cMemMan_alloc(0x140, "cFEStateNetHelpPopup") + cFEStateNetHelpPopup::cFEStateNetHelpPopup(mem, engine, parent)
+//       in cKeyboardPopup::onInputBegin (fe/fepopup) and cFEStateNet::onWidgetEvent (fe/festatenet).
 //   [O] On Tour's class is 0x148 with every member below at the same offset; its last member t3Vector
 //       mtObjectInitialPos[7] (0x0F4, 0x54 bytes) does not fit in retail's 0x140, and nothing in retail reads or
 //       writes 0x0F4..0x13F, so that tail is a raw region here (both ctors run an empty 7-element constructor loop,
@@ -54,13 +54,13 @@ struct cFEStateNetHelpPopup : public cUIState {
     int miNumOptions;               // 0x048 [O]; [U] setNumHelpOptions stores it, clear zeroes it, onGainTransition
                                     //       shows rows i < miNumOptions
     int miReleasedCount;            // 0x04C [O]; [R] the ctor zeroes it; no other access
-    int mbReferEventsToParent;      // 0x050 [O] (bool); [R] ctor 0; [U] setReferEventsToParent (cFEStateNetHelpPopup_setReferEventsToParent) /
-                                    //       getReferEventsToParent (cFEStateNetHelpPopup_getReferEventsToParent); handleEvent tests it
-    unsigned int muiScreenName;     // 0x054 [O]; [U] setScreenName (cFEStateNetHelpPopup_setScreenName), clear 0; onGainTransition: the
+    int mbReferEventsToParent;      // 0x050 [O] (bool); [R] ctor 0; [U] setReferEventsToParent (cFEStateNetHelpPopup::setReferEventsToParent) /
+                                    //       getReferEventsToParent (cFEStateNetHelpPopup::getReferEventsToParent); handleEvent tests it
+    unsigned int muiScreenName;     // 0x054 [O]; [U] setScreenName (cFEStateNetHelpPopup::setScreenName), clear 0; onGainTransition: the
                                     //       title's text id
     unsigned int muiDescription[3]; // 0x058 [O]; [U] setDescription(i, id), clear zeroes 3;
                                     //       createAndSetDescriptionString joins the non-zero ids
-    unsigned int muiBottomText;     // 0x064 [O]; [U] setBottomText (cFEStateNetHelpPopup_setBottomText), clear 0; onGainTransition shows it
+    unsigned int muiBottomText;     // 0x064 [O]; [U] setBottomText (cFEStateNetHelpPopup::setBottomText), clear 0; onGainTransition shows it
                                     //       in
                                     //       mpBottom
     unsigned int muiOptions[7];     // 0x068 [O]; [U] setOption(i, text, ...) stores [i]; clear zeroes 7;
@@ -78,27 +78,26 @@ struct cFEStateNetHelpPopup : public cUIState {
     char unk_0F4[0x4C];             // 0x0F4 not accessed in retail (On Tour: t3Vector mtObjectInitialPos[7], 0x54,
                                     //       which does not fit; see the header comment)
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateNetHelpPopup(cUIEngine* engine, cUIState* owner) __asm__("cFEStateNetHelpPopup_cFEStateNetHelpPopup");
-    cFEStateNetHelpPopup() __asm__("cFEStateNetHelpPopup_cFEStateNetHelpPopup1");
-    void setScreenName(int value) __asm__("cFEStateNetHelpPopup_setScreenName");
-    void setBottomText(int value) __asm__("cFEStateNetHelpPopup_setBottomText");
-    void setReferEventsToParent(int value) __asm__("cFEStateNetHelpPopup_setReferEventsToParent");
-    int getReferEventsToParent() __asm__("cFEStateNetHelpPopup_getReferEventsToParent");
-    void createAndSetDescriptionString() __asm__("cFEStateNetHelpPopup_createAndSetDescriptionString");
-    void clear() __asm__("cFEStateNetHelpPopup_clear");
-    void setNumHelpOptions(int numOptions) __asm__("cFEStateNetHelpPopup_setNumHelpOptions__FPvi");
-    void setDescription(int descriptionNum, int description) __asm__("cFEStateNetHelpPopup_setDescription__FPvii");
+    cFEStateNetHelpPopup(cUIEngine* engine, cUIState* owner);
+    cFEStateNetHelpPopup();
+    void setScreenName(int value);
+    void setBottomText(int value);
+    void setReferEventsToParent(int value);
+    int getReferEventsToParent();
+    void createAndSetDescriptionString();
+    void clear();
+    void setNumHelpOptions(int numOptions);
+    void setDescription(int descriptionNum, int description);
     virtual ~cFEStateNetHelpPopup();   // g++'s own symbol _$_20cFEStateNetHelpPopup (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cFEStateNetHelpPopup_onCreateScreen");
-    virtual void onUpdate() __asm__("cFEStateNetHelpPopup_onUpdate");
-    virtual void onWidgetCreate(cUIThing* w) __asm__("cFEStateNetHelpPopup_onWidgetCreate");
-    void setOption(int optionNum, int textId, int iconIndex) __asm__("cFEStateNetHelpPopup_setOption__FPviii");
-    virtual int handleEvent(int msg, void* msgParam) __asm__("cFEStateNetHelpPopup_handleEvent");
-    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEStateNetHelpPopup_onGainTransition");
-    virtual bool onLoseTransition() __asm__("cFEStateNetHelpPopup_onLoseTransition__FPv");
-    virtual bool onInputBegin(cUIInput*) __asm__("cFEStateNetHelpPopup_onInputBegin__FPv");
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cFEStateNetHelpPopup_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual void onUpdate();
+    virtual void onWidgetCreate(cUIThing* w);
+    void setOption(int optionNum, int textId, int iconIndex);
+    virtual int handleEvent(int msg, void* msgParam);
+    virtual bool onGainTransition(bool bFirstTime);
+    virtual bool onLoseTransition();
+    virtual bool onInputBegin(cUIInput*);
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg);
 };
 
 CHECK_OFFSET(cFEStateNetHelpPopup, miNumOptions, 0x048);

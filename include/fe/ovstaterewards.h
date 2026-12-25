@@ -7,7 +7,7 @@
 // fe/all_in_one_fe.cpp; EA's source file is not known (the preview's linkonce sections name the class,
 // __16cOVState_REWARDSP9cUIEngine12tOVStateEnum). Size 0xA0: cMemMan_alloc(0xA0, "cOVStateOverlay") for overlay
 // id 16; On Tour 0x94 = 0x90 + one int. Vtable cOVState_REWARDS_vtbl (0x472108); constructor
-// cOVState_REWARDS_cOVState_REWARDS, destructor cOVState_REWARDS__cOVState_REWARDS. Not cOVStateRewardsList
+// cOVState_REWARDS::cOVState_REWARDS, destructor cOVState_REWARDS__cOVState_REWARDS. Not cOVStateRewardsList
 // (fe/ovstaterewardslist.cpp, vtable 0x4721E0), a different overlay. Derives from cOVState (fe/ovstate.h, 0x9C).
 //
 // Its own members are at their retail offsets. Evidence tags:
@@ -42,17 +42,15 @@ struct cOVState_REWARDS : public cOVState {
                                     //       updateMenu / onWidgetMenu compare it with the visible rows (one lbu
                                     //       passes its low byte to cUIMenu_setScrollableMenu)
 
-    // Methods bound to their retail symbols by asm labels.
-    cOVState_REWARDS(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVState_REWARDS_cOVState_REWARDS");
-    void checkRewardList(unsigned short* pText, int index) __asm__("cOVState_REWARDS_checkRewardList");
-    void updateMenu(int base) __asm__("cOVState_REWARDS_updateMenu");
+    cOVState_REWARDS(cUIEngine* engine, tOVStateEnum overlayId);
+    void checkRewardList(unsigned short* pText, int index);
+    void updateMenu(int base);
     virtual ~cOVState_REWARDS();   // g++'s own symbol _$_16cOVState_REWARDS (the retail label renamed)
-    virtual void onGainFocus(cUIState*) __asm__("cOVState_REWARDS_onGainFocus");
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int key) __asm__("cOVState_REWARDS_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* id, unsigned int event, unsigned int index)
-        __asm__("cOVState_REWARDS_onWidgetMenu");
-    virtual bool onGainTransition(bool) __asm__("cOVState_REWARDS_onGainTransition");
-    virtual void onCreateScreen() __asm__("cOVState_REWARDS_onCreateScreen");
+    virtual void onGainFocus(cUIState*);
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int key);
+    virtual int onWidgetMenu(cUIMenu* id, unsigned int event, unsigned int index);
+    virtual bool onGainTransition(bool);
+    virtual void onCreateScreen();
 };
 
 CHECK_OFFSET(cOVState_REWARDS, mItemSize, 0x9C);

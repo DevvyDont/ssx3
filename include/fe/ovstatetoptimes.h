@@ -7,7 +7,7 @@
 // EA's source file is not known (the preview's linkonce sections name the class: __17cOVState_TOPTIMESP9...).
 // Size 0xA4: cMemMan_alloc(0xA4, "cOVStateOverlay") for overlay id 15; On Tour 0x98 = 0x90 + an int and a
 // 1-byte bool, i.e. two words here. Vtable cOVState_TOPTIMES_vtbl (0x4734D0, 26 slots: slot 25 is the class's own
-// virtual handleNext); constructor cOVState_TOPTIMES_cOVState_TOPTIMES, destructor
+// virtual handleNext); constructor cOVState_TOPTIMES::cOVState_TOPTIMES, destructor
 // cOVState_TOPTIMES__cOVState_TOPTIMES.
 // Derives from cOVState (fe/ovstate.h, 0x9C).
 //
@@ -47,16 +47,14 @@ struct cOVState_TOPTIMES : public cOVState {
                                     //       clear and sets it (continue: cOVStateManager_mStatus = 1; save: overlay
                                     //       19)
 
-    // Methods bound to their retail symbols by asm labels.
-    cOVState_TOPTIMES(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVState_TOPTIMES_cOVState_TOPTIMES");
-    virtual void handleNext(cUIThing* pWidget) __asm__("cOVState_TOPTIMES_handleNext");   // 26 (its own virtual)
+    cOVState_TOPTIMES(cUIEngine* engine, tOVStateEnum overlayId);
+    virtual void handleNext(cUIThing* pWidget);   // 26 (its own virtual)
     virtual ~cOVState_TOPTIMES();   // g++'s own symbol _$_17cOVState_TOPTIMES (the retail label renamed)
-    virtual void onCreateScreen() __asm__("cOVState_TOPTIMES_onCreateScreen");
-    virtual void onGainFocus(cUIState* pPrevState) __asm__("cOVState_TOPTIMES_onGainFocus");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int)
-        __asm__("cOVState_TOPTIMES_onWidgetMenu");
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVState_TOPTIMES_onWidgetEvent");
-    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cOVState_TOPTIMES_onWidgetCreate");
+    virtual void onCreateScreen();
+    virtual void onGainFocus(cUIState* pPrevState);
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int);
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event);
+    virtual void onWidgetCreate(cUIThing* pWidget);
 };
 
 CHECK_OFFSET(cOVState_TOPTIMES, mTopTimesFlow, 0x9C);

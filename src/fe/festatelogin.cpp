@@ -68,20 +68,20 @@
 extern "C" int BuddyMan_isLoggedIn(void* self);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" int* lobbyman_getConnMan();
-extern "C" void* cFEStateLogin_cFEStateLogin(cFEStateLogin* mem, cUIEngine* a1);
+extern "C" void* __13cFEStateLoginP9cUIEngine(cFEStateLogin* mem, cUIEngine* a1);
 struct cUIScreen;
 extern char AccountData_view[] __asm__("AccountData");
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelogin", cFEStateLogin_cFEStateLogin);
+INCLUDE_ASM("fe/festatelogin", __13cFEStateLoginP9cUIEngine);
 #ifdef SKIP_ASM
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
+// PORT: cFEStateNet::cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 /**
  * Constructs the online login-type state (use, choose, create or delete an account).
  *
- * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet) with no parent, stores mHashName 0x33 and cFEStateLogin_vtbl,
+ * Runs the cFEStateNet constructor (cFEStateNet::cFEStateNet) with no parent, stores mHashName 0x33 and cFEStateLogin_vtbl,
  * clears mpustrDisconnect and mNeedsLobby (net messages are not filtered here).
  *
  * @param pEngine  the UI engine (On Tour cUIState's pEngine)
@@ -111,10 +111,10 @@ cFEStateLogin::~cFEStateLogin()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatelogin", cFEStateLogin_onCreateScreen);
+INCLUDE_ASM("fe/festatelogin", onCreateScreen__13cFEStateLogin);
 #ifdef SKIP_ASM
 /**
- * Creates and plays the "201login_type" screen, then runs the cFEStateNet hook (cFEStateNet_onCreateScreen).
+ * Creates and plays the "201login_type" screen, then runs the cFEStateNet hook (cFEStateNet::onCreateScreen).
  */
 void cFEStateLogin::onCreateScreen()
 {
@@ -129,10 +129,10 @@ void cFEStateLogin::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelogin", cFEStateLogin_onUpdate__FPv);
+INCLUDE_ASM("fe/festatelogin", onUpdate__13cFEStateLogin);
 #ifdef SKIP_ASM
 /**
- * cFEStateLogin's onUpdate (vtable slot 12): only runs cFEStateNet_onUpdate.
+ * cFEStateLogin's onUpdate (vtable slot 12): only runs cFEStateNet::onUpdate.
  */
 void cFEStateLogin::onUpdate()
 {
@@ -141,7 +141,7 @@ void cFEStateLogin::onUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelogin", cFEStateLogin_onWidgetCreate);
+INCLUDE_ASM("fe/festatelogin", onWidgetCreate__13cFEStateLoginP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 // PORT: usprintf is a varargs formatter (buf, fmt, ...); the unit declares a 3-arg view
@@ -214,7 +214,7 @@ void cFEStateLogin::onWidgetCreate(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelogin", cFEStateLogin_onNetEvent);
+INCLUDE_ASM("fe/festatelogin", onNetEvent__13cFEStateLoginiPv);
 #ifdef SKIP_ASM
 /**
  * Handles the lobby events of the login screen (cFEStateLogin's vtable slot 31).
@@ -222,11 +222,11 @@ INCLUDE_ASM("fe/festatelogin", cFEStateLogin_onNetEvent);
  * 200 shows the "kT_POPUP201Verify" popup with a "kT_BTNCancel" option (miMiscData 0x80E). kNetEvent_LobbyConnect
  * (lobby connected) copies the account loaded from the memory card (AccountData: name, then the password at +0x11) into
  * LobbyMan + 0x48 / 0x4C and sends the login request LobbyMan_authenticate. kNetEvent_Authentication (logged in) switches to a
- * new cFEStateSelectPersona (cMemMan_alloc 0x6D8, cFEStateNet_pushState). Other ids return cFEStateNet_onNetEvent's result.
+ * new cFEStateSelectPersona (cMemMan_alloc 0x6D8, cFEStateNet::pushState). Other ids return cFEStateNet::onNetEvent's result.
  *
  * @param id  the net event id
  * @param eventData  the event's data
- * @return 0 for the handled ids, else cFEStateNet_onNetEvent's result
+ * @return 0 for the handled ids, else cFEStateNet::onNetEvent's result
  */
 int cFEStateLogin::onNetEvent(int id, void* eventData)
 {
@@ -260,7 +260,7 @@ int cFEStateLogin::onNetEvent(int id, void* eventData)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelogin", cFEStateLogin_onVerifyPopupEvent);
+INCLUDE_ASM("fe/festatelogin", onVerifyPopupEvent__13cFEStateLoginPvi);
 #ifdef SKIP_ASM
 static inline void* GetSession_001BF378()
 {
@@ -281,7 +281,7 @@ static inline void* GetSession_001BF378()
  *
  * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it makes sure BuddyMan exists and is started (BuddyMan_createInstance,
  * BuddyMan_isLoggedIn, BuddyMan_reconnect), logs it out (BuddyMan_disconnect) and disconnects the lobby (LobbyMan_disconnect) before running
- * cFEStateNet_onPopupEvent; other events only run cFEStateNet_onPopupEvent.
+ * cFEStateNet::onPopupEvent; other events only run cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param event  the popup event
@@ -299,17 +299,17 @@ void cFEStateLogin::onVerifyPopupEvent(void* popup, int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelogin", cFEStateLogin_onAccountMemPopupEvent);
+INCLUDE_ASM("fe/festatelogin", onAccountMemPopupEvent__13cFEStateLoginP8cUIStatei);
 #ifdef SKIP_ASM
 struct cUIText;
 
 /**
  * Popup handler for the 0x82C popup (account memory card) of the login screen: after OK, refreshes the login menu.
  *
- * On kONSCREENPOPUPOPTION0 it runs cFEStateNet_onPopupEvent, then re-runs the state's onWidgetCreate (virtual slot 18)
+ * On kONSCREENPOPUPOPTION0 it runs cFEStateNet::onPopupEvent, then re-runs the state's onWidgetCreate (virtual slot 18)
  * on the widgets "TextUseAccount", "TextDelectAccount", "1rectangle" and "4rectangle" when present, and when
  * "Menu0000"'s selected item (mpSelected) has bit 5 (mStatic) set in its mAttr selects item 1 instead. Other events
- * only run cFEStateNet_onPopupEvent.
+ * only run cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param kind  the popup event
@@ -356,7 +356,7 @@ void cFEStateLogin::onAccountMemPopupEvent(cUIState* popup, int kind)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelogin", cFEStateLogin_onNetConfigPopupEvent);
+INCLUDE_ASM("fe/festatelogin", onNetConfigPopupEvent__13cFEStateLoginP8cUIStatei);
 #ifdef SKIP_ASM
 static inline void* GetSession_001BF5A8()
 {
@@ -376,9 +376,10 @@ static inline void* GetSession_001BF5A8()
  * Popup handler for the login screen's 0x848 popup: option 1 leaves for the network configuration screen and logs off.
  *
  * On kONSCREENPOPUPOPTION0 it sets mLeavingOnline and switches to a new cFEStateNetConfig (cMemMan_alloc 0x91C,
- * cFEStateNet_pushState); when the switch is accepted it makes sure BuddyMan exists and is started, logs it out
+ * cFEStateNet::pushState); when the switch is accepted it makes sure BuddyMan exists and is started, logs it out
  * (BuddyMan_disconnect), disconnects the lobby (LobbyMan_disconnect) and calls cConnMan_disconnect(lobbyman_getConnMan(), 0).
- * cFEStateNet_onPopupEvent is not run for kONSCREENPOPUPOPTION0. Every other event only runs cFEStateNet_onPopupEvent.
+ * cFEStateNet::onPopupEvent is not run for kONSCREENPOPUPOPTION0. Every other event only runs
+ * cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param kind  the popup event
@@ -406,13 +407,13 @@ void cFEStateLogin::onNetConfigPopupEvent(cUIState* popup, int kind)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("fe/festatelogin", cFEStateLogin_onPopupEvent);
+INCLUDE_ASM("fe/festatelogin", onPopupEvent__13cFEStateLoginP8cUIStateUi);
 #ifdef SKIP_ASM
 /**
  * Hands a popup's event on the login screen to the handler for that popup's id.
  *
- * 0x80E goes to onVerifyPopupEvent (its slot 33), 0x82C (account memory card) to cFEStateLogin_onAccountMemPopupEvent, 0x848 to cFEStateLogin_onNetConfigPopupEvent, any other to the
- * cFEStateNet handler (cFEStateNet_onPopupEvent).
+ * 0x80E goes to onVerifyPopupEvent (its slot 33), 0x82C (account memory card) to cFEStateLogin::onAccountMemPopupEvent, 0x848 to cFEStateLogin::onNetConfigPopupEvent, any other to the
+ * cFEStateNet handler (cFEStateNet::onPopupEvent).
  *
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
  * @param Event  the popup event (On Tour Event)
@@ -437,7 +438,7 @@ void cFEStateLogin::onPopupEvent(cUIState* pPopup, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelogin", cFEStateLogin_onWidgetEvent);
+INCLUDE_ASM("fe/festatelogin", onWidgetEvent__13cFEStateLoginP8cUIThingUi);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
 extern "C" void sprintf2(void* dst, const char* fmt, const unsigned short* a, const unsigned short* b);
@@ -454,11 +455,11 @@ static inline unsigned short* Loc1BF758(char* name)
  *
  * A null widget is ignored. kONNEXT by the widget's id (+0x18): 0 copies SSXApp->UserName and Password into
  * LobbyMan_mLobbyMan's strings at +0x48 / +0x4C and calls LobbyMan_connect(LobbyMan_mLobbyMan, 0); 2 switches
- * (cFEStateNet_pushState) to a new cFEStateCreateStep1 (mode 1); 1 to a new cFEUseExistingAccount; 3 pushes a
+ * (cFEStateNet::pushState) to a new cFEStateCreateStep1 (mode 1); 1 to a new cFEUseExistingAccount; 3 pushes a
  * cFEStateNetAccountMem popup (mode 3, miMiscData 0x82C). kONPREV (back) frees mpustrDisconnect and rebuilds it as
  * "kT_POPUPCMNDisconnecting" + "kT_POPUPCMNDisconnect" ("%s%s"), then asks it with yes / no (id 0x848, default
  * no); when the allocation fails the popup shows "kT_POPUPCMNDisconnect" by id instead. kONMISC switches to a new
- * cFEStateOnlineAgreement (miMiscData 18); the rest go to the cFEStateNet handler cFEStateNet_onWidgetEvent. The subclass vtable
+ * cFEStateOnlineAgreement (miMiscData 18); the rest go to the cFEStateNet handler cFEStateNet::onWidgetEvent. The subclass vtable
  * cFEStateRelogin_vtbl uses this handler too.
  *
  * @param popup  the widget (On Tour pWidget; not a popup despite the name); null is ignored
@@ -534,14 +535,14 @@ void cFEStateLogin::onWidgetEvent(cUIThing* popup, unsigned int kind)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelogin", cFEStateLogin_fillHelpPopup);
+INCLUDE_ASM("fe/festatelogin", fillHelpPopup__13cFEStateLoginP20cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
 /**
  * Fills the help popup for the login-type screen (cFEStateLogin's vtable slot 25; a second vtable uses it too).
  *
- * Sets 4 help options (cFEStateNetHelpPopup_setNumHelpOptions__FPvi), the title "kT_HELP201SelectLoginType" (popup + 0x54), the description
+ * Sets 4 help options (cFEStateNetHelpPopup::setNumHelpOptions), the title "kT_HELP201SelectLoginType" (popup + 0x54), the description
  * "kT_HELP201SelectLoginTypeMessage" and the options "Change highlight" (icon 3), "Select highlight" (0), "Previous"
- * (1) and "Membership agreement" (2) via cFEStateNetHelpPopup_setOption__FPviii.
+ * (1) and "Membership agreement" (2) via cFEStateNetHelpPopup::setOption.
  *
  * @param popup  the help popup to fill
  */

@@ -12,14 +12,14 @@
 //
 // Size 0x70: [R] cRider::loadRider allocates it with cMemMan_alloc(0x70, "RiderAnim") (D_004579B0), then
 // cRiderAnimBase::cRiderAnimBase, the cRiderAnim vtable at 0x58 and zeroes 0x60 / 0x64 (the same steps as
-// cRiderAnim_cRiderAnim); cFERider_compileModel allocates 0x70 too (new cRiderAnim). [O] On Tour's cRiderAnim is 0x80
+// cRiderAnim_cRiderAnim); cFERider::compileModel allocates 0x70 too (new cRiderAnim). [O] On Tour's cRiderAnim is 0x80
 // (its cRiderAnimBase is 0x10 bigger: 0x70), with Rider / FERider right after the base, at 0x70 / 0x74.
 // Base: cRiderAnimBase (animation/rideranimbase.h, 0x60); the class adds no virtuals of its own beyond the base's
 // slots, so the base's vptr at 0x58 is the only one (cRiderAnim_vtbl 0x00458458: slot 1 the destructor, 2 updateRule,
 // 3 expireRule, 4 mapAIDToGAD).
 //
 // A real C++ class (`#pragma interface`; the equate after it binds g++'s vtable name to the retail table). Its
-// constructor is inline (cFERider_compileModel inlines it); the out-of-line copy cRiderAnim_cRiderAnim
+// constructor is inline (cFERider::compileModel inlines it); the out-of-line copy cRiderAnim_cRiderAnim
 // (ai/control/handplantcontrol) is written as a C function.
 // Tags: [P] the July 2003 preview's inline accessors; [R] retail's construction (above) and cRiderAnimBase::reset;
 // [U] how retail code uses the field; [O] SSX On Tour's DWARF.
@@ -54,7 +54,7 @@ struct cRiderAnim : cRiderAnimBase {
                                     //       through it; onExpireBLENDTO_AIR tests it
     char unk_068[0x8];              // 0x068 tail padding to the 16-byte-aligned size 0x70 (never accessed)
 
-    // [R] cFERider_compileModel inlines it: the base constructor (out of line), cRiderAnim_vtbl, Rider and FERider 0.
+    // [R] cFERider::compileModel inlines it: the base constructor (out of line), cRiderAnim_vtbl, Rider and FERider 0.
     cRiderAnim() { Rider = 0; FERider = 0; }
 
     // Turns every animation by angle about the vertical. (cRiderAnimBase's of this name, which retail has inline in the

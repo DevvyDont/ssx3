@@ -19,15 +19,15 @@
 
 struct cFEStateRelogin : public cFEStateLogin {
     // Methods bound to their retail symbols by asm labels.
-    cFEStateRelogin(cUIEngine* pEngine) __asm__("cFEStateRelogin_cFEStateRelogin");
-    cFEStateRelogin() __asm__("cFEStateRelogin_cFEStateRelogin1");
+    cFEStateRelogin(cUIEngine* pEngine) __asm__("__15cFEStateReloginP9cUIEngine");
+    cFEStateRelogin();
     virtual ~cFEStateRelogin();   // g++'s own symbol _$_15cFEStateRelogin (the retail label renamed)
-    virtual bool onLoseTransition() __asm__("cFEStateRelogin_onLoseTransition__FPv");
-    virtual void onCreateScreen() __asm__("cFEStateRelogin_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateRelogin_onWidgetCreate");
-    virtual int onNetEvent(int msg, void* data) __asm__("cFEStateRelogin_onNetEvent");
-    virtual void onPopupEvent(cUIState* popup, unsigned int event) __asm__("cFEStateRelogin_onPopupEvent");
-    virtual void onVerifyPopupEvent(void* item, int msg) __asm__("cFEStateRelogin_onVerifyPopupEvent");
+    virtual bool onLoseTransition();
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* pWidget);
+    virtual int onNetEvent(int msg, void* data);
+    virtual void onPopupEvent(cUIState* popup, unsigned int event);
+    virtual void onVerifyPopupEvent(void* item, int msg);
 };
 
 CHECK_SIZE(cFEStateRelogin, 0x6D4);

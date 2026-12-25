@@ -103,7 +103,7 @@ struct cBEBoltDB {
                                      //       [R] loadFile: = file + 8 (the definitions); [U] getCharBolts /
                                      //       findBoltIndex / collectChildBolts index it (0x38 stride); cBEBoltDB::load
                                      //       reads it as "was loaded before"; cFERider_*,
-                                     //       cFEStateCharEquip_updateHeading, cBECharProfileDB::setBoltVisible /
+                                     //       cFEStateCharEquip::updateHeading, cBECharProfileDB::setBoltVisible /
                                      //       applyBoltRules read it via getBoltDB
     tBEBoltRule* mpCharRules;        // 0x008 (ours) [R] loadFile: the 12-byte records after the definitions; [P] the
                                      //       preview's rule lookup walks it into its `pRules`; [U] indexRules,

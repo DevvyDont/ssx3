@@ -8,8 +8,8 @@
 // it); the header sits with BuddyMan, its owner.
 //
 // Size 0x10: [R] every allocation is cMemMan_alloc(0x10, "cPrivateMessage", 0x20000000, 0) / operator new(0x10,
-// "cPrivateMessage") (BuddyMan_storeMessage in online/lobbyman, cFEStateReadMessagePopup_addOwnReply /
-// cFEStateReadMessagePopup_collectSenderMessages in fe/festatereadmessagepopup), each
+// "cPrivateMessage") (BuddyMan_storeMessage in online/lobbyman, cFEStateReadMessagePopup::addOwnReply /
+// cFEStateReadMessagePopup::collectSenderMessages in fe/festatereadmessagepopup), each
 // followed by the inline ctor (vptr, then three cBXString ctors). [P] the preview's linkonce _vt$15cPrivateMessage,
 // _$_15cPrivateMessage (its out-of-line dtor) and vector<const cPrivateMessage*, BXAllocator<..>>. Not in On Tour's
 // DWARF. No base class: the class's only virtual is its destructor, so g++ 2.95 puts the vptr after the data (0xC).
@@ -29,17 +29,17 @@
 
 struct cPrivateMessage {
     cBXString mSender;              // 0x0 [R] ctor cBXString(name) first; dtor destroys it last; [U] BuddyMan_onReceiveMessage
-                                    //     passes the TagField "USER" (BuddyMan_storeMessage name); cFEStateReadMessagePopup_addOwnReply the own persona;
-                                    //     cFEStateReadMessagePopup_collectSenderMessages compares it with cFEStateReadMessagePopup::mszSender (strcasecmp)
-    cBXString mText;                // 0x4 [R] ctor second; [U] BuddyMan_onReceiveMessage: "SUBJ" + "BODY"; cFEStateReadMessagePopup_addOwnReply:
+                                    //     passes the TagField "USER" (BuddyMan_storeMessage name); cFEStateReadMessagePopup::addOwnReply the own persona;
+                                    //     cFEStateReadMessagePopup::collectSenderMessages compares it with cFEStateReadMessagePopup::mszSender (strcasecmp)
+    cBXString mText;                // 0x4 [R] ctor second; [U] BuddyMan_onReceiveMessage: "SUBJ" + "BODY"; cFEStateReadMessagePopup::addOwnReply:
                                     //     the reply text
     cBXString mDate;                // 0x8 [R] ctor third; [U] BuddyMan_onReceiveMessage: the "TIME" field printed as
-                                    //     "%02d/%02d/%02d %02d:%02d"; cFEStateReadMessagePopup_addOwnReply: str_empty_d (""); the popup shows
+                                    //     "%02d/%02d/%02d %02d:%02d"; cFEStateReadMessagePopup::addOwnReply: str_empty_d (""); the popup shows
                                     //     it in its "TextFromX" line
     //   the vptr 0xC [R] the ctors and both dtors store cPrivateMessage_vtbl here; [P] _vt$15cPrivateMessage
 
     // [R] the inline ctors: the vptr, then cBXString(const char*) on each string (BuddyMan_storeMessage,
-    // cFEStateReadMessagePopup_addOwnReply) or the implicit copy (cFEStateReadMessagePopup_collectSenderMessages).
+    // cFEStateReadMessagePopup::addOwnReply) or the implicit copy (cFEStateReadMessagePopup::collectSenderMessages).
     cPrivateMessage(const char* sender, const char* text, const char* date)
         : mSender(sender), mText(text), mDate(date) {}
     virtual ~cPrivateMessage();     // 1 (_$_15cPrivateMessage)

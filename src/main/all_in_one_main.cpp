@@ -1838,7 +1838,7 @@ cFEStateProgressive::~cFEStateProgressive()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFEStateProgressive_onCreateScreen);
+INCLUDE_ASM("main/all_in_one_main", onCreateScreen__19cFEStateProgressive);
 #ifdef SKIP_ASM
 struct cUIText;
 extern char str_Do_you_want_to_display_the_game_in_Progr[];
@@ -1866,7 +1866,7 @@ void cFEStateProgressive::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFEStateProgressive_onWidgetEvent);
+INCLUDE_ASM("main/all_in_one_main", onWidgetEvent__19cFEStateProgressiveP8cUIThingUi);
 #ifdef SKIP_ASM
 static inline int isHash_2452D8(int id, char* s)
 {
@@ -1910,7 +1910,7 @@ void cFEStateProgressive::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFEStateProgressive_onWidgetMenu);
+INCLUDE_ASM("main/all_in_one_main", onWidgetMenu__19cFEStateProgressiveP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the progressive-scan popup's menu query: 257 for cUIMenu::kONNEXT, else 0. Slot +0xA4 (onWidgetMenu) of
@@ -2519,7 +2519,7 @@ cUIStateDisplayModePopup::~cUIStateDisplayModePopup()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cUIStateDisplayModePopup_onCreateScreen);
+INCLUDE_ASM("main/all_in_one_main", onCreateScreen__24cUIStateDisplayModePopup);
 #ifdef SKIP_ASM
 struct cUIText;
 extern char str_The_display_mode_has_been_switched_to_Pr[];
@@ -2533,7 +2533,7 @@ extern char str_The_display_mode_has_been_set_to_interla[];
  * 0. The "Title" text gets "The display mode has been switched to Pr..." when the flag at +0x48 is 0, or "The display
  * mode has been set to interla..." otherwise; "yes" gets the localised "kT_CMNContinue"; "no" is hidden (setVisible,
  * slot 9, with 0) and made static (setStatic, slot 8, with 1). Starts the 300-frame countdown at +0x4C. The state is
- * pushed by cFEStateProgressive_onWidgetEvent() after the progressive-scan choice.
+ * pushed by cFEStateProgressive::onWidgetEvent() after the progressive-scan choice.
  */
 void cUIStateDisplayModePopup::onCreateScreen()
 {
@@ -2564,7 +2564,7 @@ void cUIStateDisplayModePopup::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cUIStateDisplayModePopup_onUpdate);
+INCLUDE_ASM("main/all_in_one_main", onUpdate__24cUIStateDisplayModePopup);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -2573,7 +2573,7 @@ struct cUIText;
  * output (onUpdate slot of cUIStateDisplayModePopup_vtbl).
  *
  * When the counter at +0x4C reaches 0 while the flag at +0x48 is 0 (the "switched to progressive" message), sets the
- * flag to 1, rewrites "Title", "yes" and "no" as cUIStateDisplayModePopup_onCreateScreen() does (so the text now says the mode was set to
+ * flag to 1, rewrites "Title", "yes" and "no" as cUIStateDisplayModePopup::onCreateScreen() does (so the text now says the mode was set to
  * interlaced) and calls cGraphicsMan_TheGraphicsMan's SetDTV (slot 8) with 0. Always ends with cUIState_onUpdate().
  */
 void cUIStateDisplayModePopup::onUpdate()
@@ -2610,13 +2610,13 @@ void cUIStateDisplayModePopup::onUpdate()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUIStateDisplayModePopup_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateMemCard_cFEStateMemCard1(void* self, void* engine);
+extern "C" void* __15cFEStateMemCardP9cUIEngine(void* self, void* engine);
 extern "C" void cUIStateStack_push(void* list, void* item);
 
 /**
  * Handles a button press on the display-mode popup: "yes" (accept, kONNEXT) pushes a new memory-card load state.
  *
- * The state is a 584-byte "cFEStateMemCard" built by cFEStateMemCard_cFEStateMemCard1() on this state's engine and pushed on its state
+ * The state is a 584-byte "cFEStateMemCard" built by cFEStateMemCard::cFEStateMemCard() on this state's engine and pushed on its state
  * stack (mpEngine +0x18). Other buttons and events do nothing. onWidgetEvent slot of cUIStateDisplayModePopup_vtbl.
  *
  * @param item  the widget (ignored when 0); its hash name is at +0x38
@@ -2629,7 +2629,7 @@ extern "C" void cUIStateDisplayModePopup_onWidgetEvent(cUIState* self, void* ite
         if (msg == cUIState::kONNEXT) {
             int hash = *(int*)((char*)item + 0x38);
             if (hash == GetHashValue32("yes")) {
-                void* state = cFEStateMemCard_cFEStateMemCard1(cMemMan_alloc(584, "cFEStateMemCard", 0, 0),
+                void* state = __15cFEStateMemCardP9cUIEngine(cMemMan_alloc(584, "cFEStateMemCard", 0, 0),
                                                                self->mpEngine);
                 cUIStateStack_push((char*)self->mpEngine + 0x18, state);
             }
@@ -2654,7 +2654,7 @@ void cUIStateDisplayModePopup::onWidgetEvent(cUIThing* pWidget, unsigned int Eve
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cUIStateDisplayModePopup_onWidgetMenu);
+INCLUDE_ASM("main/all_in_one_main", onWidgetMenu__24cUIStateDisplayModePopupP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers 257 to menu event kONNEXT and 0 to everything else (onWidgetMenu slot of cUIStateDisplayModePopup_vtbl).

@@ -5,7 +5,7 @@
 // owns a cList of cUIScreens (cUIState_addScreen, cUIEngine_addScreenByHashName). The FE and in-game states
 // (cFEState*, cOVState*, cGameLoadState, popups ...) derive from it: they call the cUIState constructor
 // cUIState_cUIState(this, pEngine) or cUIState_cUIState1(this, pEngine, pParentState), store their own vtable at 0x8, and
-// put their own members from 0x48 on (cFEStateCharSelect_cFEStateCharSelect; ovstates allocates a 0x4C-byte popup), so cUIState is 0x48 bytes.
+// put their own members from 0x48 on (cFEStateCharSelect::cFEStateCharSelect; ovstates allocates a 0x4C-byte popup), so cUIState is 0x48 bytes.
 //
 // A real class: cUIState : cListNode (util/list.h; the vptr at 0x8), its own members at their retail offsets.
 // Base class: cListNode (On Tour: mpPrev 0x0, mpNext 0x4; its vptr follows at 0x8). _vt$8cUIState (cUIState_vtbl)
@@ -53,7 +53,7 @@ struct tAttrState {
     unsigned short mExplicit : 1;      // bit 6 [O]
     unsigned short mPendingDelete : 1; // bit 7 [O]
     unsigned short mMode : 6;          // bits 8-13 [O]; [R] 2 in the ctors; [P] getMode (lbu 0x1D); [U] "FEOptions"
-                                       //       states set it (cFEStateOptions_cFEStateOptions1 callers mask 0x3F00)
+                                       //       states set it (cFEStateOptions::cFEStateOptions callers mask 0x3F00)
     unsigned short mPushCheck : 1;     // bit 14 [O]
     unsigned short mPopFloor : 1;      // bit 15 [O]
 
@@ -83,7 +83,7 @@ struct cUIState : public cListNode {
     // cListNode (util/list.h): mpPrev 0x000 / mpNext 0x004 ([R] the constructors self-link them), the vptr 0x008:
     //   [R] _vt$8cUIState (cUIState_vtbl), stored by cUIState_cUIState/cUIState_cUIState1/cUIState_cUIState2
     int mHashName;                   // 0x00C [P] getHashName/setHashName (retail cUIState_getHashName/cUIState_setHashName); [R] = 0
-                                     //       (derived states store their state id here, e.g. 9 in cFEStateCharSelect_cFEStateCharSelect)
+                                     //       (derived states store their state id here, e.g. 9 in cFEStateCharSelect::cFEStateCharSelect)
     cUIEngine* mpEngine;             // 0x010 [P] getEngine (retail cUIState_getEngine); [R] = pEngine; [U] cUIState_onUpdate reads the
                                      //       engine's input object through it
     signed char mCurrentCtrl;        // 0x014 [P] getCurrentCtrl/setCurrentCtrl (lb/sb; retail cUIState_getCurrentCtrl/cUIState_setCurrentCtrl);

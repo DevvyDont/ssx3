@@ -8,11 +8,11 @@
 // one member mDummyVar, methods playSound / soundInitialize / soundShutdown), and the preview's vtable sections
 // _vt$8cFESound / _vt$8cOVSound pair with the retail vtables 0x00469348 / 0x00469318 (builds/x/v2/vtables_v2.tsv); the
 // retail functions already carry these names.
-// Size 0x8: [R] cMemMan_alloc(8, "FEUISound") + cFESound_cFESound (fe/fesound) and cMemMan_alloc(8, "OVUISound") +
-// cOVSound_cOVSound (main/gameload); [O] On Tour 0x8. Base cUISoundInterface (On Tour size 0x4: no data, only the
+// Size 0x8: [R] cMemMan_alloc(8, "FEUISound") + cFESound::cFESound (fe/fesound) and cMemMan_alloc(8, "OVUISound") +
+// cOVSound::cOVSound (main/gameload); [O] On Tour 0x8. Base cUISoundInterface (On Tour size 0x4: no data, only the
 // vptr at 0x0). Vtables (4 slots): 1 dtor (cFESound__cFESound 0x001E0740 / cOVSound__cOVSound 0x001E0780;
 // fe/all_in_one_festate), 2 playSound
-// (cFESound_playSound 0x001A2E58 / cOVSound_playSound 0x001A2F70), 3 soundInitialize, 4 soundShutdown.
+// (cFESound::playSound 0x001A2E58 / cOVSound::playSound 0x001A2F70), 3 soundInitialize, 4 soundShutdown.
 // EA's source file is not known (On Tour lists them in fe's all_in_one unit); retail code in fe/fesound and
 // fe/fepopupmisc.
 //
@@ -25,18 +25,18 @@
 
 
 struct cFESound : public cUISoundInterface {
-    // cUISoundInterface (ui/uiengine.h): the vptr at 0x000; [R] cFESound_cFESound stores cFESound_vtbl after
+    // cUISoundInterface (ui/uiengine.h): the vptr at 0x000; [R] cFESound::cFESound stores cFESound_vtbl after
     // cUISoundInterface_cUISoundInterface; the dtor stores cUISoundInterface_vtbl back
     // --- cFESound
-    int mDummyVar;                   // 0x004 [O] (0x4 in On Tour too); [R] cFESound_cFESound zeroes it (sw $0, 0x4); no
-                                     //       other access
+    int mDummyVar;                   // 0x004 [O] (0x4 in On Tour too); [R] cFESound::cFESound zeroes it (sw $0, 0x4);
+                                     //       no other access
 
     // Methods bound to their retail symbols by asm labels.
-    cFESound() __asm__("cFESound_cFESound");
+    cFESound() __asm__("__8cFESound");
     virtual ~cFESound();   // g++'s own symbol _$_8cFESound (the retail label renamed)
-    virtual void soundInitialize() __asm__("cFESound_soundInitialize__FPv");
-    virtual void soundShutdown() __asm__("cFESound_soundShutdown__FPv");
-    virtual void playSound(int sel) __asm__("cFESound_playSound");
+    virtual void soundInitialize();
+    virtual void soundShutdown();
+    virtual void playSound(int sel);
 };
 
 CHECK_OFFSET(cFESound, mDummyVar, 0x004);
@@ -44,18 +44,17 @@ CHECK_SIZE(cFESound, 0x8);
 RETAIL_VTABLE_ALIAS("_vt$8cFESound", "cFESound_vtbl")
 
 struct cOVSound : public cUISoundInterface {
-    // cUISoundInterface (ui/uiengine.h): the vptr at 0x000; [R] cOVSound_cOVSound stores cOVSound_vtbl after
+    // cUISoundInterface (ui/uiengine.h): the vptr at 0x000; [R] cOVSound::cOVSound stores cOVSound_vtbl after
     // cUISoundInterface_cUISoundInterface; the dtor stores cUISoundInterface_vtbl back
     // --- cOVSound
-    int mDummyVar;                   // 0x004 [O] (0x4 in On Tour too); [R] cOVSound_cOVSound zeroes it (sw $0, 0x4); no
-                                     //       other access
+    int mDummyVar;                   // 0x004 [O] (0x4 in On Tour too); [R] cOVSound::cOVSound zeroes it (sw $0, 0x4);
+                                     //       no other access
 
-    // Methods bound to their retail symbols by asm labels.
-    cOVSound() __asm__("cOVSound_cOVSound");
+    cOVSound();
     virtual ~cOVSound();   // g++'s own symbol _$_8cOVSound (the retail label renamed)
-    virtual void soundInitialize() __asm__("cOVSound_soundInitialize__FPv");
-    virtual void soundShutdown() __asm__("cOVSound_soundShutdown__FPv");
-    virtual void playSound(int sel) __asm__("cOVSound_playSound");
+    virtual void soundInitialize();
+    virtual void soundShutdown();
+    virtual void playSound(int sel);
 };
 
 CHECK_OFFSET(cOVSound, mDummyVar, 0x004);

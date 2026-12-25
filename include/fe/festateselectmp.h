@@ -7,15 +7,15 @@
 // previous state (slots 4 / 5). Retail never constructs it (no caller of either ctor; the online FE uses
 // cFEPopupSelectMultiplayerMode, fe/fepopupselectmultiplayermode.h).
 // EA's source file is not known. Retail code: the engine ctor
-// cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode in fe/festateselectmp (0x001A3050); onCreateScreen /
+// cFEStateSelectMultiplayerMode::cFEStateSelectMultiplayerMode in fe/festateselectmp (0x001A3050); onCreateScreen /
 // onWidgetCreate / onWidgetEvent in fe/festateselectmp (0x001A3090 ... 0x001A3160); the engine-less ctor
 // ..._cFEStateSelectMultiplayerMode1 and the dtor in fe/all_in_one_festate (0x001E07C0, 0x001E07F8).
 //
 // Size 0x48: [O] On Tour's class is 0x48 (no members); [R] the ctors write nothing past the cUIState part.
 // Base: cFEState (fe/festate.h, no data) : cUIState (ui/uistate.h, 0x48) : cListNode (vptr at 0x8). The ctor runs
 // cUIState_cUIState(this, pEngine), stores mHashName 22 and cFEStateSelectMultiplayerMode_vtbl (0x00469248, 24 slots:
-// 1 dtor, 4 onCreateScreen, 6 cFEState_onGainFocus, 11 cFEState_onLoseFocus, 18 onWidgetCreate, 19 onWidgetEvent); the
-// dtor stores cFEState_vtbl and runs cUIState__cUIState.
+// 1 dtor, 4 onCreateScreen, 6 cFEState::onGainFocus, 11 cFEState::onLoseFocus, 18 onWidgetCreate, 19 onWidgetEvent);
+// the dtor stores cFEState_vtbl and runs cUIState__cUIState.
 //
 // Derives from cFEState (fe/festate.h); its own members at their retail offsets. Evidence tags: [R] retail's
 // constructors / destructor / allocation; [U] how retail code uses the field (the C bodies
@@ -40,15 +40,13 @@ struct cFEStateSelectMultiplayerMode : public cFEState {
     //       the next state and pushes it on its stack (+0x18)
     //   mpScreen: [U] onCreateScreen stores the screen
 
-    // Methods bound to their retail symbols by asm labels.
-    cFEStateSelectMultiplayerMode(cUIEngine* owner)
-        __asm__("cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode");
-    cFEStateSelectMultiplayerMode() __asm__("cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode1");
+    cFEStateSelectMultiplayerMode(cUIEngine* owner);
+    cFEStateSelectMultiplayerMode();
     // g++'s own symbol _$_29cFEStateSelectMultiplayerMode (the retail label renamed)
     virtual ~cFEStateSelectMultiplayerMode();
-    virtual void onCreateScreen() __asm__("cFEStateSelectMultiplayerMode_onCreateScreen");
-    virtual void onWidgetCreate(cUIThing* item) __asm__("cFEStateSelectMultiplayerMode_onWidgetCreate");
-    virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cFEStateSelectMultiplayerMode_onWidgetEvent");
+    virtual void onCreateScreen();
+    virtual void onWidgetCreate(cUIThing* item);
+    virtual void onWidgetEvent(cUIThing* item, unsigned int msg);
 };
 
 CHECK_SIZE(cFEStateSelectMultiplayerMode, 0x48);

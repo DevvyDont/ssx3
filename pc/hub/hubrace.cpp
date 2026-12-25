@@ -353,7 +353,7 @@ int PcHubRaceReturning(void)
 
 /**
  * Round AU (fork issue #42): the menu music when a PC page opens in place of the title after a game module (hooks
- * track_packs_return, hub_return). cSSXAudio::FrontEndLoad (cRealFE_load) starts the menu song with no music state
+ * track_packs_return, hub_return). cSSXAudio::FrontEndLoad (cRealFE::load) starts the menu song with no music state
  * (front-end music mode 10), and the song plays from a state on: the title sets mode 0 (cFEStateTitle::onCreateScreen;
  * cSSXAudio::SetFrontEndMusicMode), the menus after it 1. With the title skipped no state came, so the menus were
  * silent until a retail screen set its mode. The page sets mode 1, the main menu's and the online main menu's.

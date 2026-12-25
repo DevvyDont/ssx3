@@ -43,7 +43,7 @@ struct cReplayFramePtr;
 // cBEMissionInterface::getPictureDBRecord(eBELocationID) returns by value; [R] retail's cBEMissionInterface_getPictureDBRecord
 // returns record i of a 22-entry, 0x2C-stride table the same way (record 0 when no id matches). [U] the id is matched by
 // the session-count lookups (be/beintmission.cpp's view sMissionEntry {id 0x0, value 0x18} is this record),
-// getPictureFileName returns +0x4, and cOVState_MAP_setupLocalSessionList maps session points into the picture
+// getPictureFileName returns +0x4, and cOVState_MAP::setupLocalSessionList maps session points into the picture
 // with the four floats (fe/ovstatemap.cpp's view sBounds_96A8 minX / minY / maxX / maxY).
 struct tBEPictureDB {
     int iLocationID;                // 0x00 [O] eBELocationID; [U] getPictureDBRecord / the session-count lookups
@@ -77,10 +77,10 @@ struct cBEMissionInterface : public cBEInterface {
                                      //       retail lacks); [P] get/setNextSessionID (lw / sw 0x10, unsigned int); [R]
                                      //       cBEMissionInterface::getNextSessionID returns it,
                                      //       cBEMissionInterface::setNextSessionID stores it; [U]
-                                     //       cOVState_MAP_onWidgetEvent stores the map's selected session point
+                                     //       cOVState_MAP::onWidgetEvent stores the map's selected session point
                                      //       (mSelectedSessionPoint) before cGame_setState(0xF),
                                      //       cGFSessionTeleportState_gainFocus passes it to cRider::putAtStartpoint;
-                                     //       cGFUserSelectState_update and cOVTemplate_Dialog_onWidgetEvent store it
+                                     //       cGFUserSelectState_update and cOVTemplate_Dialog::onWidgetEvent store it
                                      //       too
 
     // Methods bound to their retail symbols by asm labels.

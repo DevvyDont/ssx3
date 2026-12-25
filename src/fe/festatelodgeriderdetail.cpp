@@ -32,13 +32,13 @@ int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_ge
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelodgeriderdetail", cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail);
+INCLUDE_ASM("fe/festatelodgeriderdetail", __24cFEStateLodgeRiderDetailP9cUIEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the lodge rider-detail state: base cUIState, cFEStateLodgeRiderDetail_vtbl, state id 40, user 0.
  *
  * Runs the cUIState constructor cUIState_cUIState with @p engine, stores the vtable and mHashName 40, sets mUserNum
- * (+0x44) to 0 and mCtrlBits (+0x15) to rider slot 0's controller mask (cFECustom_getPlayerCtrlMask() on the engine's
+ * (+0x44) to 0 and mCtrlBits (+0x15) to rider slot 0's controller mask (cFECustom::getPlayerCtrlMask() on the engine's
  * FE custom object). cFECustom_getNextState() and cFECustom_getPrevState() create it.
  *
  * @param engine  the UI engine
@@ -52,7 +52,7 @@ cFEStateLodgeRiderDetail::cFEStateLodgeRiderDetail(cUIEngine* engine) : cFEState
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelodgeriderdetail", cFEStateLodgeRiderDetail_onCreateScreen);
+INCLUDE_ASM("fe/festatelodgeriderdetail", onCreateScreen__24cFEStateLodgeRiderDetail);
 #ifdef SKIP_ASM
 /**
  * Opens the rider-details screen ("155rider_details_conquer") and checks for unlocked cheat characters.
@@ -77,7 +77,7 @@ void cFEStateLodgeRiderDetail::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelodgeriderdetail", cFEStateLodgeRiderDetail_onPopupEvent);
+INCLUDE_ASM("fe/festatelodgeriderdetail", onPopupEvent__24cFEStateLodgeRiderDetailP8cUIStateUi);
 #ifdef SKIP_ASM
 static inline int IsK1F4108(int id, char* s)
 {
@@ -121,7 +121,7 @@ void cFEStateLodgeRiderDetail::onPopupEvent(cUIState* popup, unsigned int event)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelodgeriderdetail", cFEStateLodgeRiderDetail_onWidgetCreate);
+INCLUDE_ASM("fe/festatelodgeriderdetail", onWidgetCreate__24cFEStateLodgeRiderDetailP8cUIThing);
 #ifdef SKIP_ASM
 int cBENewPlayerInterface_getRiderCharID(void* self, int riderIndex)
     __asm__("getRiderCharID__C21cBENewPlayerInterfacei");
@@ -162,7 +162,7 @@ void cFEStateLodgeRiderDetail::onWidgetCreate(cUIThing* w)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelodgeriderdetail", cFEStateLodgeRiderDetail_onPreRender2D);
+INCLUDE_ASM("fe/festatelodgeriderdetail", onPreRender2D__24cFEStateLodgeRiderDetail);
 #ifdef SKIP_ASM
 extern "C" void DisableTextWidget(void* obj);
 
@@ -184,7 +184,7 @@ void cFEStateLodgeRiderDetail::onPreRender2D()
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelodgeriderdetail", cFEStateLodgeRiderDetail_onWidgetMenu);
+INCLUDE_ASM("fe/festatelodgeriderdetail", onWidgetMenu__24cFEStateLodgeRiderDetailP7cUIMenuUiUi);
 #ifdef SKIP_ASM
 /**
  * Answers the rider-details menu's events: 0x100 for the option and misc buttons (8, 9), else 0x101.
@@ -213,15 +213,15 @@ int cFEStateLodgeRiderDetail::onWidgetMenu(cUIMenu* pMenu, unsigned int key, uns
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatelodgeriderdetail", cFEStateLodgeRiderDetail_onWidgetEvent);
+INCLUDE_ASM("fe/festatelodgeriderdetail", onWidgetEvent__24cFEStateLodgeRiderDetailP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Acts on the rider-details options: renames the rider, picks a cheat character, opens a screen, or leaves.
  *
  * kONNEXT (accept), for options enabled in gLodgeOptionUnlocked (read at 9-15, past its 7 entries): option 14
- * ("Option_6") opens a "cKeyboardPopup" (cKeyboardPopup_cKeyboardPopup) limited to 8 characters, with some keys left out and
+ * ("Option_6") opens a "cKeyboardPopup" (cKeyboardPopup::cKeyboardPopup) limited to 8 characters, with some keys left out and
  * the player's name as its text; option 11 ("Option_3") opens a "cFEStateCheatCharSelect" popup
- * (cFEStateCheatCharSelect_cFEStateCheatCharSelect) when a cheat character is unlocked; any other plays "TransitionOut" and pushes
+ * (cFEStateCheatCharSelect::cFEStateCheatCharSelect) when a cheat character is unlocked; any other plays "TransitionOut" and pushes
  * getNextState's state for the option. kONPREV (back) pushes getPrevState's state.
  *
  * @param w  the option widget that sent the event; nothing happens when null

@@ -9,7 +9,7 @@
 // "mAttachedEmitterFX!=NULL", "Ran out of bolt on emitters", "The bolt on interface has to have some sort of rider
 // known to it", "pCharBolt!=NULL" with that file name). The retail methods sit in the splat unit visualfx/boltonfx
 // (0x2EC9D0..0x2ECFA0).
-// Class name: [R] the allocation tag "cBoltOnFXInterface" (cRider::cRider and cFERider_init: cMemMan_alloc(200,
+// Class name: [R] the allocation tag "cBoltOnFXInterface" (cRider::cRider and cFERider::init: cMemMan_alloc(200,
 // "cBoltOnFXInterface") + its constructor) and the preview's vtable _vt$18cBoltOnFXInterface (builds/x/v2: its slot 1
 // matches _$_18cBoltOnFXInterface).
 //
@@ -17,7 +17,7 @@
 // the vptr after its data, at +0xC4. Vtable cBoltOnFXInterface_vtbl (1 slot: the destructor _$_18cBoltOnFXInterface), stored by both
 // constructors and the destructor.
 // Owners: cRider::mBoltOnFX (+0x890, ai/rider.h; built with the rider's mAttachedEmitterFX), cFERider::mpBoltOnFX
-// (+0xC74, fe/ferider.h). Each frame cRider::updateSplitMiscFX / cFERider_update call cBoltOnFXInterface_updateIfDirty (rebuild when dirty).
+// (+0xC74, fe/ferider.h). Each frame cRider::updateSplitMiscFX / cFERider::update call cBoltOnFXInterface_updateIfDirty (rebuild when dirty).
 //
 // A real class (the vptr is g++'s, bound to cBoltOnFXInterface_vtbl by the equate below). Evidence tags:
 //   [R] the constructors cBoltOnFXInterface_cBoltOnFXInterface (rider) / cBoltOnFXInterface_cBoltOnFXInterface1 (front-end character id), the destructor _$_18cBoltOnFXInterface,
@@ -74,7 +74,7 @@ struct cBoltOnFXInterface {
     void rebuild() __asm__("cBoltOnFXInterface_rebuild");
     void updateIfDirty() __asm__("cBoltOnFXInterface_updateIfDirty");
     // Marks the set dirty (rebuilt by the next updateIfDirty); inline ([R] the out-of-line copy
-    // cBoltOnFXInterface_BoltOnsHaveBeenUpdated; cFERider_updateAnimModelParts inlines it).
+    // cBoltOnFXInterface_BoltOnsHaveBeenUpdated; cFERider::updateAnimModelParts inlines it).
     void BoltOnsHaveBeenUpdated() { mDirty = 1; }
 };
 
