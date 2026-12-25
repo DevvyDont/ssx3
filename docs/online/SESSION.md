@@ -433,7 +433,10 @@ position: one at tick 2,000 was.
 that:
 - as Player, is more than the hold depth past the newest confirmed frame. The hold depth is the ring's reach less 1
   (`PcRollbackRingTicks`, 31-32 ticks at full ring). While the ring fills, at the race's first live ticks, nothing
-  older is live, so it is `ring − 2`. A reach that shrinks (paused frames) binds; or
+  older is live, so it is `ring − 2`. A reach that shrinks (paused frames) binds. Since 2026-12-24 it is also at most
+  the reach *after* the tick, plus 1 (`PcRollbackRingTicksNext`): the tick's frame pushes the oldest point out, and up
+  to three frames behind it may have none, so the reach can fall from 31 to 28 at once (before: a first correction one
+  tick past the ring, a desync that was none); or
 - catching up or watching, has no frame yet.
 
 Since N1F the hold no longer blocks the frame. The frame waits at most 10 ms (`kHoldSliceUs`), polling and
