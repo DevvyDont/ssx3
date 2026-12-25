@@ -25098,7 +25098,137 @@ int PATH_init(void) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("ealib/seg_2B4578", func_003D2350);
+#ifdef SKIP_ASM
+/* A path file in memory ("PFDx" version 4): this header, then seven tables, each behind the last and 4-aligned. Offsets
+   in the tables are in words from the header. Names ours but where the PATHI_ code around shows them. */
+struct PathFile_2350 {
+    int magic;
+    unsigned char version;
+    char pad5[7];
+    unsigned char projectId;            /* 0x0C */
+    unsigned char sampleCount;          /* 0x0D */
+    unsigned char padE;
+    unsigned char eventCount;           /* 0x0F */
+    unsigned char rangeTable;           /* 0x10: the entry of the third table that is the sample table's offset */
+    unsigned char pad11;
+    unsigned short nodeCount;           /* 0x12 */
+    char pad14[0xC];
+    short nodeOffsets[1];               /* 0x20 */
+};
+struct PathPlayer_2350 {
+    char pad0[0xC];
+    int fC;
+    int f10;
+    int f14;
+    int f18;
+    char pad1C[0x30 - 0x1C];
+    int pathId;                         /* 0x30: a bit for the player's instance, a bit for the project */
+    struct PathFile_2350 *file;         /* 0x34 */
+    short *nodeOffsets;                 /* 0x38 */
+    short *f3C;
+    short *eventOffsets;                /* 0x40 */
+    int f44;
+    int f48;
+    int *f4C;
+    int *f50;
+    char *f54;
+    char pad58[0xDC - 0x58];
+    int voices[16];                     /* 0xDC */
+    char pad11C[0x928 - 0x11C];
+};
+extern unsigned char PATHI_initializedFlag_2350 __asm__("PATHI_initializedFlag");
+extern int PATHI_selectedId_2350 __asm__("PATHI_selectedId");
+extern struct PathPlayer_2350 *PATHI_selectedPlayer_2350 __asm__("PATHI_selectedPlayer");
+extern struct PathPlayer_2350 PATHI_players_2350[4] __asm__("PATHI_players");
+extern void PATH_init_2350(void) __asm__("PATH_init");
+extern int PATHI_selectPlayerById_2350(int) __asm__("PATHI_selectPlayerById");
+extern void memset_2350(void *, int, int) __asm__("memset");
+/**
+ * Opens a path file on a free player and returns its project id (Pathfinder's PATH_create).
+ *
+ * Starts the path system if need be. Takes the first of the four players without a file; its id has a bit for how many
+ * players had the project open already and one for the project. Then it finds the file's tables: each starts behind the
+ * last record of the one before (a node record is 0x10 bytes and a word per part, an event 0x10 bytes and 0x10 an
+ * entry), rounded up to 4. cMusicSys calls it with the music's map file.
+ *
+ * @param file  the path file, already in memory
+ * @return the project id, -1 without a free player or for another format, -18 while a player is selected
+ */
+int func_003D2350(struct PathFile_2350 *file) {
+    int ret;
+    int slot;
+    int projectId;
+    int instances;
+    int i;
+    int j;
+    struct PathPlayer_2350 *player;
+    char *base;
+    char *rec;
+    char *end;
+    int offset;
+
+    ret = -1;
+    slot = 4;
+    if (PATHI_initializedFlag_2350 == 0) {
+        PATH_init_2350();
+    }
+    if (PATHI_selectedId_2350 != 0) {
+        return -18;
+    }
+    projectId = file->projectId;
+    instances = 0;
+    for (i = 0; i < 4; i++) {
+        if (PATHI_players_2350[i].file == 0) {
+            if (slot == 4) {
+                slot = i;
+            }
+        } else if (PATHI_players_2350[i].file->projectId == projectId) {
+            instances++;
+        }
+    }
+    if (slot < 4 && file->magic == 0x50464478 && file->version == 4) {
+        memset_2350(&PATHI_players_2350[slot], 0, sizeof(struct PathPlayer_2350));
+        PATHI_players_2350[slot].file = file;
+        PATHI_players_2350[slot].pathId = (0x10000000 << instances) | (0x01000000 << projectId);
+        PATHI_selectPlayerById_2350(PATHI_players_2350[slot].pathId);
+        player = PATHI_selectedPlayer_2350;
+        base = (char *)player->file;
+        player->nodeOffsets = player->file->nodeOffsets;
+        player->f3C = player->nodeOffsets + player->file->nodeCount;
+
+        rec = base + player->nodeOffsets[player->file->nodeCount - 1] * 4;
+        rec += ((*(unsigned int *)(rec + 4) >> 12) & 0x1F) * 4;
+        end = rec + 0x10 + 3;
+        // FAKEMATCH: `offset` holds the table's address first; plain form (the address straight into eventOffsets) 99.88.
+        offset = (int)end & ~3;
+        player->eventOffsets = (short *)offset;
+
+        player->f44 = ((int)&player->eventOffsets[player->file->eventCount] + 3) & ~3;
+
+        offset = player->eventOffsets[player->file->eventCount - 1];
+        end = base + offset * 4;
+        end += (*(unsigned short *)(end + 0xE) & 0x3F) * 0x10 + 0x10;
+        end = (char *)(((int)end + 3) & ~3);
+        player->f48 = (int)end;
+        player->f4C = (int *)(base + ((int *)end)[player->file->rangeTable] * 4);
+        player->f50 = player->f4C + player->file->sampleCount + 1;
+        player->f54 = base + player->f4C[player->file->sampleCount] * 4;
+        for (j = 15; j >= 0; j--) {
+            player->voices[j] = 0;
+        }
+        PATHI_selectedPlayer_2350->fC = 50;
+        PATHI_selectedPlayer_2350->f10 = 10;
+        PATHI_selectedPlayer_2350->f14 = 1000;
+        PATHI_selectedPlayer_2350->f18 = 1;
+        ret = projectId;
+    }
+    PATHI_selectedId_2350 = 0;
+    PATHI_selectedPlayer_2350 = 0;
+    return ret;
+}
+#endif
 
 INCLUDE_ASM("ealib/seg_2B4578", func_003D25F0);
 
