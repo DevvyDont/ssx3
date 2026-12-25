@@ -15025,6 +15025,9 @@ kDefaultShadowOffset = 0x004A5A60; // size:0x8
 kNullNameField_sound = 0x004A5260; // size:0x8
 // wscript/all_in_one_wscript: an 8-byte static object (func_0030C8D8's static init); D_004A58D4 was its second word.
 kNullNameField_wscript = 0x004A58D0; // size:0x8
+// bx/math3d: the arcsine's four coefficients, one float[4] that func_0031C128 and func_0031C228 read. Only the first
+// one's load fills a delay slot there; D_004A3EE4 / D_004A3EE8 / D_004A3EEC were the other three.
+D_004A3EE0 = 0x004A3EE0; // size:0x10
 // Static-init targets that only reloc_addrs entries reference (__sti__aivisualeffectsmenu_cpp, __sti__all_in_one_scripter_cpp), so
 // splat never created them.
 cfm_sav_FE_HUD_Trick_kTrickMultAnimColour_aivisualeffectsmenu = 0x004D1C68;

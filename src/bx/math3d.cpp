@@ -601,6 +601,77 @@ extern "C" float fCos(float x)
 }
 #endif
 
+//100%
 INCLUDE_ASM("bx/math3d", func_0031C128);
+#ifdef SKIP_ASM
+// The coefficients of the arcsine's odd polynomial, a float[4].
+// PORT: declared as its first float: gcc reads an object through $gp, as retail does, only up to 8 bytes.
+extern const float D_004A3EE0;
 
+/** What the polynomial adds to asin(x) / x - 1 for a small x, from @p xSq = x * x. */
+static inline float AsinPoly(float xSq)
+{
+    const float* coef = &D_004A3EE0;
+    return xSq * (coef[0] + xSq * (coef[1] + xSq * (coef[2] + xSq * coef[3])));
+}
+
+/**
+ * Returns the arcsine of @p x, in radians.
+ *
+ * An odd polynomial for |x| up to sqrt(1/2); beyond it asin(x) = pi/2 - asin(sqrt(1 - x * x)), with x's sign.
+ *
+ * @param x  the sine, from -1 to 1
+ * @return asin(@p x)
+ */
+extern "C" float func_0031C128(float x)
+{
+    if (x < -0.70710677f) {
+        float xSq = 1.0f - x * x;
+        x = SqrtF(xSq);
+        return -1.5707964f + x * (AsinPoly(xSq) + 1.0f);
+    } else if (x > 0.70710677f) {
+        float xSq = 1.0f - x * x;
+        x = SqrtF(xSq);
+        return 1.5707964f - x * (AsinPoly(xSq) + 1.0f);
+    } else {
+        float xSq = x * x;
+        return AsinPoly(xSq) * x + x;
+    }
+}
+#endif
+
+//100%
 INCLUDE_ASM("bx/math3d", func_0031C228);
+#ifdef SKIP_ASM
+/**
+ * Returns the arctangent of @p x, in radians.
+ *
+ * Through the arcsine's polynomial: atan(x) = asin(x / sqrt(1 + x * x)). Beyond 1 it is pi/2 - asin(1 / sqrt(1 + x * x)),
+ * with x's sign.
+ *
+ * @param x  the tangent
+ * @return atan(@p x), from -pi/2 to pi/2
+ */
+extern "C" float func_0031C228(float x)
+{
+    float angle;
+    if (x < -1.0f) {
+        float sinSq = 1.0f / (x * x + 1.0f);
+        x = SqrtF(sinSq);
+        angle = x * (AsinPoly(sinSq) + 1.0f) + -1.5707964f;
+    } else if (x > 1.0f) {
+        float sinSq = 1.0f / (x * x + 1.0f);
+        x = SqrtF(sinSq);
+        angle = 1.5707964f - x * (AsinPoly(sinSq) + 1.0f);
+    } else {
+        float sinSq = x * x;
+        float hypSq = sinSq + 1.0f;
+        sinSq = sinSq / hypSq;
+        float s = SqrtF(sinSq);
+        angle = s * (AsinPoly(sinSq) + 1.0f);
+        if (x < 0.0f)
+            angle = -angle;
+    }
+    return angle;
+}
+#endif
