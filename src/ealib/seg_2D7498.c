@@ -1991,7 +1991,28 @@ int SPCHI_isInIdList(int wantedId, SPCHIDLIST *list) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("ealib/seg_2D7498", func_003D8598);
+#ifdef SKIP_ASM
+/**
+ * Asks the speech driver's approve hook D_0044FF9C whether a request may play; without a hook it may.
+ *
+ * SPCH_startNextRequest calls it before it starts a request.
+ *
+ * @return the hook's answer, 1 when none is installed
+ */
+int func_003D8598(void) {
+    int (*approveHook)(void) = (int (*)(void))D_0044FF9C[0];
+    int approved;
+    // FAKEMATCH: the do-while (0), as of a macro that calls a hook; plain form 84.55.
+    do {
+        approved = 1;
+        if (approveHook != 0)
+            approved = approveHook();
+    } while (0);
+    return approved;
+}
+#endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_meetsConditions);
