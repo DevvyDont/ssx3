@@ -851,7 +851,6 @@ extern void* SPRMan;
 
 extern "C" int morton_spreadByte(int value);
 extern "C" void func_0036A428(void* self, void* mat, int idx);
-extern "C" void func_00386128(void* self, int rows, int pitch, char* dst, char* src);
 extern "C" void gs_uploadImage(void* self, int src, int dbp, int w, int height, int dbw, int psm, int dsax, int dsay);
 extern "C" void lineStripPacket_addVertex(sPartGsCtx* ctx, sPartGsVtx* vtx, sPartGsPos* pos);
 extern "C" void lineStripPacket_beginStrip(sPartGsCtx* ctx, sPartGsVtx* stripVertex, sPartGsPos* pos);

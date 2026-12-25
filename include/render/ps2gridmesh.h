@@ -26,7 +26,8 @@
 //   [R] retail's constructor cPS2GridMesh_cPS2GridMesh, destructors _$_12cPS2GridMesh / _$_9cGridMesh;
 //   [P] the preview's out-of-line inlines IsOk__12cPS2GridMesh (lw 0x1C8) and SetScale__12cPS2GridMeshf (0x194, 0x198);
 //       tools/layout_xlate.py: preview == retail at 0x4, 0x194, 0x198, 0x19C, 0x1C8;
-//   [U] how retail code uses the field (Update / Update1..3, Render1, the packet helpers cPS2GridMesh_splitIntoBatches / func_00386128 /
+//   [U] how retail code uses the field (Update / Update1..3, Render1, the packet helpers
+//       cPS2GridMesh_splitIntoBatches / layOutPackets /
 //       cPS2GridMesh_storePosition);
 //   [O] On Tour's DWARF: cGarbageMan::mNext; cPSPGridMesh (the PSP twin of this class: m_pGfxMan, m_pMem, m_iWidth,
 //       m_iHeight, m_iNumStrip, m_iStripLen, m_bUpdate, mbOK) - names used where the retail role is the same; its
@@ -71,9 +72,9 @@ struct sShortUV {
 };
 
 // One strip of a cPS2GridMesh buffer's strip table (0x10; name ours): where the strip's vertex attributes sit in its
-// packet buffer. [R] func_00386128 lays the table out; [U] the Update functions write the attributes through it.
+// packet buffer. [R] layOutPackets lays the table out; [U] the Update functions write the attributes through it.
 struct tGridMeshStrip {
-    int unk_00;                     // 0x0 no Update access
+    int mNumVerts;                  // 0x0 (name ours) [U] layOutPackets stores the vertices per strip
     short* mPositions;              // 0x4 [U] cPS2GridMesh_Update / Update2: cPS2GridMesh_storePosition writes the scaled positions
     sShortUV* mUVs;                 // 0x8 [U] cPS2GridMesh_Update1: cPS2GridMesh_storeUV writes the fixed-point u, v
     unsigned short* mColours;       // 0xC [U] cPS2GridMesh_Update2: cPS2GridMesh_storeColour writes the 16-bit colours
@@ -84,6 +85,15 @@ CHECK_OFFSET(tGridMeshStrip, mUVs, 0x8);
 CHECK_OFFSET(tGridMeshStrip, mColours, 0xC);
 CHECK_SIZE(tGridMeshStrip, 0x10);
 
+// One batch of a cPS2GridMesh's strips, sent to the VU in one go (0xC; name ours).
+struct tGridMeshBatch {
+    int mSize;                      // 0x0 [U] cPS2GridMesh_splitIntoBatches: its size estimate (below 219)
+    int mNumStrips;                 // 0x4 [U] cPS2GridMesh_splitIntoBatches counts, layOutPackets reads
+    int mNumVerts;                  // 0x8 [U] the same
+};
+
+CHECK_SIZE(tGridMeshBatch, 0xC);
+
 struct t2Vector;
 struct t3Vector;
 struct tMaterialBlockRecord;
@@ -92,9 +102,10 @@ struct cPS2GridMesh : cGridMesh {
     // inherited from cGridMesh (0x0-0x7): mNext (no retail access seen), the vptr (0x4: [R] ctor / dtor store
     // cPS2GridMesh_vtbl; [P] 0x4; [U] CreateGridMesh calls slot 2)
     int unk_008;                    // 0x008 never accessed by the class's code
-    int unk_00C[32][3];             // 0x00C the packet table: 32 records of 3 words {type (0x1D / 2), count, ...}; [U]
-                                    //       cPS2GridMesh_splitIntoBatches builds it, func_00386128 reads it
-    int unk_18C;                    // 0x18C the packet-record count; [U] cPS2GridMesh_splitIntoBatches (zeroes, counts), func_00386128
+    tGridMeshBatch mBatches[32];    // 0x00C (name ours) [U] cPS2GridMesh_splitIntoBatches builds the table,
+                                    //       layOutPackets reads it
+    int mNumBatches;                // 0x18C (name ours) [U] cPS2GridMesh_splitIntoBatches counts, layOutPackets
+                                    //       reads it
     unsigned short m_iWidth;        // 0x190 [O] cPSPGridMesh::m_iWidth (an int there); [R] the ctor's width (sh); [U] the
                                     //       Update loops (lhu)
     unsigned short m_iHeight;       // 0x192 [O] cPSPGridMesh::m_iHeight; [R] the ctor's height (sh)
@@ -108,7 +119,8 @@ struct cPS2GridMesh : cGridMesh {
                                     //        other one (index == 0); Render1 swaps it when m_bUpdate is set
     int m_bUpdate;                  // 0x1A4 [O] cPSPGridMesh::m_bUpdate (bool; a word here); [R] 0; [U] Update* set it,
                                     //       Render1 clears it
-    int unk_1A8;                    // 0x1A8 one buffer's packet size: [U] cPS2GridMesh_splitIntoBatches stores it, func_00386128 reads it
+    int mPacketQuadwords;           // 0x1A8 (name ours) one buffer's packet size in quadwords: [U]
+                                    //       cPS2GridMesh_splitIntoBatches stores it, layOutPackets reads it
     char* mPacketBuffer[2];         // 0x1AC (name ours) the two packet buffers: [R] m_pMem and m_pMem + size
     tGridMeshStrip* mStripTable[2]; // 0x1B4 (name ours) the two strip tables (one tGridMeshStrip per strip); [R] after
                                     //        the buffers; [U] Update* write through [index]
@@ -138,11 +150,13 @@ struct cPS2GridMesh : cGridMesh {
     void storePosition(short* out, int i, t3Vector* src) __asm__("cPS2GridMesh_storePosition");
     void storeColour(unsigned short* buf, int idx, const float* colour) __asm__("cPS2GridMesh_storeColour");
     void storeUV(sShortUV* dst, int idx, float* src) __asm__("cPS2GridMesh_storeUV");
+    void layOutPackets(int numStrips, int stripLen, tGridMeshStrip* strips, char* buffer)
+        __asm__("func_00386128");   // (name ours)
 };
 
 CHECK_OFFSET(cPS2GridMesh, unk_008, 0x008);
-CHECK_OFFSET(cPS2GridMesh, unk_00C, 0x00C);
-CHECK_OFFSET(cPS2GridMesh, unk_18C, 0x18C);
+CHECK_OFFSET(cPS2GridMesh, mBatches, 0x00C);
+CHECK_OFFSET(cPS2GridMesh, mNumBatches, 0x18C);
 CHECK_OFFSET(cPS2GridMesh, m_iWidth, 0x190);
 CHECK_OFFSET(cPS2GridMesh, m_iHeight, 0x192);
 CHECK_OFFSET(cPS2GridMesh, mScale, 0x194);
@@ -150,7 +164,7 @@ CHECK_OFFSET(cPS2GridMesh, mPosToShort, 0x198);
 CHECK_OFFSET(cPS2GridMesh, m_pMem, 0x19C);
 CHECK_OFFSET(cPS2GridMesh, mScreenBuffer, 0x1A0);
 CHECK_OFFSET(cPS2GridMesh, m_bUpdate, 0x1A4);
-CHECK_OFFSET(cPS2GridMesh, unk_1A8, 0x1A8);
+CHECK_OFFSET(cPS2GridMesh, mPacketQuadwords, 0x1A8);
 CHECK_OFFSET(cPS2GridMesh, mPacketBuffer, 0x1AC);
 CHECK_OFFSET(cPS2GridMesh, mStripTable, 0x1B4);
 CHECK_OFFSET(cPS2GridMesh, m_iNumStrip, 0x1BC);

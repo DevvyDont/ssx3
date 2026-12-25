@@ -6616,7 +6616,7 @@ extern "C" int cPS2GridMesh_splitIntoBatches(void* self, int rows, int pitch);
  * (+0x1C0 = 2w), @p graphicsMan (+0x1C4), the range 20000 (+0x194) and the position scale 32767 / 20000 (+0x198). cPS2GridMesh_splitIntoBatches
  * gives one buffer's packet size; one allocation tagged "GridMeshMem" with @p allocFlags (+0x19C) holds the two buffers
  * (+0x1AC, +0x1B0) and two strip tables of 16 bytes per strip (+0x1B4, +0x1B8). On success it sets the OK flag +0x1C8
- * to 1, lays out each buffer's packets with func_00386128, clears the updated flag (+0x1A4) and sets the buffer index
+ * to 1, lays out each buffer's packets with layOutPackets, clears the updated flag (+0x1A4) and sets the buffer index
  * (+0x1A0) to -1; when the allocation fails the OK flag is 0. cPS2GraphicsMan_CreateGridMesh calls it on a 460-byte
  * block tagged "cPS2GridMesh".
  *
@@ -6651,9 +6651,8 @@ cPS2GridMesh::cPS2GridMesh(int w, int gridHeight, cPS2GraphicsMan* graphicsMan, 
         bufCursor += rowCount * 16;
         mStripTable[1] = (tGridMeshStrip*)bufCursor;
         mPacketBuffer[0] = buf;
-        func_00386128(this, rowCount, m_iStripLen, ((char*)mStripTable[0]), buf);
-        func_00386128(this, m_iNumStrip, m_iStripLen, ((char*)mStripTable[1]),
-                      mPacketBuffer[1]);
+        layOutPackets(rowCount, m_iStripLen, mStripTable[0], buf);
+        layOutPackets(m_iNumStrip, m_iStripLen, mStripTable[1], mPacketBuffer[1]);
         m_bUpdate = 0;
         mScreenBuffer = -1;
     }
