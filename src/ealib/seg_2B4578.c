@@ -25201,7 +25201,8 @@ int func_003D2350(struct PathFile_2350 *file) {
         rec = base + player->nodeOffsets[player->file->nodeCount - 1] * 4;
         rec += ((*(unsigned int *)(rec + 4) >> 12) & 0x1F) * 4;
         end = rec + 0x10 + 3;
-        // FAKEMATCH: `offset` holds the table's address first; plain form (the address straight into eventOffsets) 99.88.
+        // FAKEMATCH: `offset` holds the table's address first; plain form (the address straight into eventOffsets)
+        // 99.88.
         offset = (int)end & ~3;
         player->eventOffsets = (short *)offset;
 

@@ -1270,8 +1270,8 @@ extern void *sortMemcpy(void *, const void *, int) __asm__("func_0041605C");
  * Sorts an array of items: a natural merge sort over pointers, then the items are moved into place.
  *
  * First pass: the lengths of the runs that are in order already. Then pairs of runs are merged from one of two pointer
- * arrays into the other until one run is left; equal items keep their order. At the end each cycle of the permutation is
- * walked once with one item held in a buffer. Up to 511 items of 1024 bytes work on the stack, more allocate their
+ * arrays into the other until one run is left; equal items keep their order. At the end each cycle of the permutation
+ * is walked once with one item held in a buffer. Up to 511 items of 1024 bytes work on the stack, more allocate their
  * arrays. SortList_update calls it.
  *
  * @param list      passed to the compare function

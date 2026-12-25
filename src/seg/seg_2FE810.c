@@ -10825,7 +10825,8 @@ int sceMcGetEntSpace(int cardPort, int cardSlot, char *dirPath) {
 //100%
 INCLUDE_ASM("seg/seg_2FE810", func_0040B130);
 #ifdef SKIP_ASM
-/* 64-byte RPC request packet: the SIF command header, then f10 (slot index << 16 | state bits) and f14 (its address). */
+/* 64-byte RPC request packet: the SIF command header, then f10 (slot index << 16 | state bits) and f14 (its own
+   address). */
 struct sMRpcPkt { char header[0x10]; int f10; int f14; char rest[0x28]; };
 /* The multi-client RPC layer's state: the same head as sifrpc's sSifRpcState. Names ours, as there. */
 struct sMRpcState { int pid; struct sMRpcPkt *pkt_table; int pkt_table_len; int fC; int f10; };
