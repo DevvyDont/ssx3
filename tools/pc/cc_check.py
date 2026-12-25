@@ -42,6 +42,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).absolute().parent))
 from paths import FORK  # noqa: E402  (tools/pc/paths.py)
 import host_win32 as hw  # noqa: E402
+import retail_names as rn  # noqa: E402
 
 NAME = r'(?:"(?:[^"\\]|\\.)*"|[-a-zA-Z$._][-a-zA-Z$._0-9]*)'
 DEF = re.compile(r'define\b([^@]*)@(' + NAME + r')\((.*)$')
@@ -166,7 +167,7 @@ def host_ir(out: Path, host: Path, tree: Path, pc: Path | None = None) -> list:
         if r.returncode:
             sys.exit(f"{src}: {r.stderr[-400:]}")
         if src.suffix == ".cpp":    # as host_build's win32_host: the game's asm-label names get their plain IR names
-            ll.write_text(hw.ir_fix(ll.read_text(), {}, set(), host=True)[0])
+            ll.write_text(hw.ir_fix(rn.ir(ll.read_text()), {}, set(), host=True)[0])
         res.append(ll)
     return res
 

@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).absolute().parent))
 from paths import DEPS, FORK  # noqa: E402  (tools/pc/paths.py)
+import retail_names as rn  # noqa: E402
 SSX3 = FORK
 # no include/gcc: those are the PS2 compiler's headers (a local stdint.h); the host uses clang's own
 # SSE scalar float, no FMA contraction: IEEE single precision with no x87 80-bit intermediates, so results don't
@@ -210,7 +211,8 @@ def widened(cmd: list, obj: Path, cwd=None, weak: set = frozenset()) -> subproce
     """Runs the compile CMD (... -c SRC -o OBJ) through LLVM IR with host_win32.widen_returns: the functions returning
     a bool, char or short extend it to 32 bits, as clang 18 does at -O0 and neither clang 23 nor clang 18 at -O2 do
     (host_win32's docstring, part 3; docs/port/O2.md). At -O2 the IR is made without the optimiser's passes, which
-    then run on the widened IR, after cap_align and `weaken` (WEAK: game units only)."""
+    then run on the widened IR, after cap_align and `weaken` (WEAK: game units only). The game's members get
+    their retail names here (retail_names.py)."""
     import host_win32 as hw
     o2 = "-O2" in cmd
     ll = obj.with_suffix(".ll")
@@ -219,7 +221,7 @@ def widened(cmd: list, obj: Path, cwd=None, weak: set = frozenset()) -> subproce
     r = subprocess.run(emit, cwd=cwd, capture_output=True, text=True)
     if r.returncode:
         return r
-    text = hw.widen_returns(ll.read_text())
+    text = hw.widen_returns(rn.ir(ll.read_text()))
     bad = "".join(f"warning: {ABI_MARK}: {b}\n" for b in abi_mismatches(text)) if o2 else ""
     ll.write_text(no_weak_jump_tables(weaken(cap_align(unconst(text)), weak)) if o2 else text)
     mach = [x for x in cmd[1:] if x in IR_FLAGS or x.startswith("--target=")]
@@ -234,7 +236,12 @@ def compile_one(tree: Path, out: Path, unit: str):
     lang = ["-x", "c++", "-std=gnu++98"] if unit.endswith(".cpp") else ["-x", "c", "-std=gnu89"]
     obj = out / (unit.replace("/", "_") + ".o")
     cmd = CLANG + unit_flags(unit) + lang + [f"-I{Path(unit).parent}", unit, "-o", str(obj)]
-    r = widened(cmd, obj, tree, WEAK) if WIDEN else subprocess.run(cmd, cwd=tree, capture_output=True, text=True)
+    if WIDEN:
+        r = widened(cmd, obj, tree, WEAK)
+    else:
+        r = subprocess.run(cmd, cwd=tree, capture_output=True, text=True)
+        if r.returncode == 0:
+            rn.rename_object(obj)
     errs = [m.groups() for m in map(ERR.match, r.stderr.splitlines()) if m]
     (out / (obj.name + ".err")).write_text(r.stderr)
     return unit, r.returncode == 0, errs

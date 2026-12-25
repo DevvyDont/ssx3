@@ -55,6 +55,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).absolute().parent))
 from paths import CLANG_HINT, CLANG_PY, FORK  # noqa: E402  (tools/pc/paths.py)
+import retail_names  # noqa: E402
 
 
 def cli():
@@ -152,8 +153,8 @@ def has_label(c):
 
 
 def symbol(c):
-    s = c.mangled_name or c.spelling
-    return s[1:] if s.startswith("\x01") else s
+    """The retail link name: the asm label, else clang's name with a game member's put as g++ 2.95 has it."""
+    return retail_names.link_name(c)
 
 
 def qual(c):

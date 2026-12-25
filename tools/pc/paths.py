@@ -83,9 +83,18 @@ def renamed(name: str) -> str:
     m = re.match(r"func_([0-9A-F]{8})", name)
     if not m:
         return name
-    for f in sorted((WS / "notes" / "renames").glob("*.tsv")):
+    maps = WS / "notes" / "renames"
+    for f in sorted(maps.glob("*.tsv")):
         for line in f.read_text().splitlines()[1:]:
-            a, _old, new = line.split("\t")
+            a, _old, new = line.split("\t")[:3]
             if a == m.group(1):
-                return new
+                name = new
+                break
+        else:
+            continue
+        break
+    for line in (maps / "sym.tsv").read_text().splitlines()[1:] if (maps / "sym.tsv").exists() else ():
+        _a, old, new = line.split("\t")[:3]        # the members' own g++ names came last (cAI_update -> update__3cAI)
+        if old == name:
+            return new
     return name

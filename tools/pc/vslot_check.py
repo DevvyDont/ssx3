@@ -68,6 +68,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).absolute().parent))
 from paths import CLANG_HINT, CLANG_PY, FORK  # noqa: E402  (tools/pc/paths.py)
+import retail_names  # noqa: E402
 if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
     print(__doc__)
     sys.exit(0)
@@ -297,7 +298,8 @@ def asm_label(c):
         for a in x.get_children():
             if a.kind == K.ASM_LABEL_ATTR:
                 return a.spelling
-    return None
+    own = retail_names.link_name(c)     # g++'s own name, when the game has it
+    return None if own.startswith("_Z") else own
 
 
 class Classes:
@@ -467,6 +469,10 @@ def why_differs(m: Method, rsym):
             return "override", d.group(1)
         return "other", ""
     p = re.fullmatch(r"(\w+)_%s\d*" % re.escape(m.name), base)
+    q = re.fullmatch(r"%s__C?(\d+)(\w+)" % re.escape(m.name), base)     # g++'s own name: the class's length, its name
+    if q and len(q.group(2)) >= int(q.group(1)):
+        cls = q.group(2)[:int(q.group(1))]
+        return ("override", cls) if cls != flat else ("other", "")
     if p and p.group(1) != flat:
         return "override", p.group(1)
     return "other", ""

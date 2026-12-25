@@ -37,7 +37,8 @@ maintainers' workspace (`SSX3_WS`): its scripted controller input and its refere
 
 ## Helpers and reference tools
 
-- The build's parts: `host_compile.py`, `host_link.py`, `gen_hostdata.py`, `host_win32.py`, and its inputs in
+- The build's parts: `host_compile.py`, `host_link.py`, `gen_hostdata.py`, `host_win32.py`, `retail_names.py` (a class
+  member's PS2 name, `update__3cAI`, for clang's `_ZN3cAI6updateEv`: every list here goes by the PS2's), and its inputs in
   `data/` (`no_c_functions.tsv`, `sdk_calls.tsv`).
 - Generators and probes used while writing the port: `host_parse.py`, `gen_stubs.py`, `sndseam_gen.py`,
   `vendor_drafts.py`.

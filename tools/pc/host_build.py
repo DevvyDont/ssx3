@@ -81,6 +81,7 @@ import host_compile as hc  # noqa: E402
 import host_link as hl  # noqa: E402
 import host_win32 as hw  # noqa: E402
 import ptrtab  # noqa: E402  (round K12c: the executable's pointer table)
+import retail_names as rn  # noqa: E402
 
 DROPPED = set(hl.DROPPED) | {"seg/ctor_1218"}
 HOST = SSX3 / "host"       # the host/ tree compiled: --host-dir (default the fork's working tree)
@@ -725,7 +726,12 @@ def compile_host(out: Path, tree: Path, log) -> tuple[list, list]:
         cmd = cc + hw.MPEG2_FLAGS + hw.MONO_FLAGS + rev_define() + SERVER_DEFINES \
             + ["-c", f"-I{tree / 'include'}", f"-I{src.parent}", str(src), "-o", str(o)]
         # C++ meets the game's classes: its small return values widened as the game's (win32_host likewise)
-        return rel, o, (hc.widened(cmd, o) if hc.WIDEN and src.suffix != ".c" else run(cmd))
+        if hc.WIDEN and src.suffix != ".c":
+            return rel, o, hc.widened(cmd, o)
+        r = run(cmd)
+        if r.returncode == 0 and src.suffix != ".c":
+            rn.rename_object(o)
+        return rel, o, r
     plat, stubs, failed = [], [], 0
     with ThreadPoolExecutor(16) as ex:
         for rel, o, r in ex.map(one, srcs):
@@ -1148,7 +1154,7 @@ def win32_game(a, out: Path, tree: Path, objs: list, log, force=False) -> list:
                 cwd=tree)
         if r.returncode:
             return o, f"{unit}: " + r.stderr.strip()[-400:], [], set()
-        text, notes, wk = hw.ir_fix(ll.read_text(), ren, weak)
+        text, notes, wk = hw.ir_fix(rn.ir(ll.read_text()), ren, weak)
         fx = ll.with_suffix(".fix.ll")
         fx.write_text(text)             # names fixed, conventions as clang chose them: cc_check's input
         text = hw.widen_returns(text)
@@ -1206,7 +1212,7 @@ def win32_host(out: Path, tree: Path, log, members: str = "cdecl") -> tuple[list
                 + lang + ["-S", "-emit-llvm"] + inc + [str(src), "-o", str(ll)])
         if r.returncode:
             return rel, o, r
-        text, notes, _ = hw.ir_fix(ll.read_text(), {}, set(), host=True)
+        text, notes, _ = hw.ir_fix(rn.ir(ll.read_text()), {}, set(), host=True)
         text = hw.widen_returns(text)
         o2 = hc.no_weak_jump_tables(hc.cap_align(hc.unconst(text))) if OPT else text
         ll.write_text(hw.cdecl_members(o2))

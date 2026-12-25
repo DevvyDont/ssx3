@@ -318,7 +318,8 @@ def main():
             c = METHODS[m.group(2)]
             if not m.group(1):          # a call on `this`: only inside the class itself
                 home = [h.group(1) for h in METHOD_HOME.finditer(t, max(0, t.rfind('\n}', 0, m.start())), m.start())]
-                if not home or not home[-1] or not home[-1].startswith(c.split('_')[0]):
+                g = re.search(r'__C?(\d+)(\w+)', c)     # textf__5cFontffPCce: the class's length, its name
+                if not home or not home[-1] or not home[-1].startswith(g[2][:int(g[1])] if g else c.split('_')[0]):
                     continue
             idx, width, scanf = FORMATTERS[c]
             sites.append((m, m.group(2), (idx - 1, width, scanf)))
