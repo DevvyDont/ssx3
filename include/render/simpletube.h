@@ -13,11 +13,11 @@
 //
 // Size 0xC: [R] cFlexBridgeNode's two ctors do new (0xC, "Tube") cSimpleTube(segments)
 // (src/object/flexbridgenode.cpp); the ctor writes 0x0-0x8. On Tour: 0xC, same offsets.
-// Base: cTube (slot 2 cTube_update__FPv is shared with cTube_vtbl), itself a cVisualEffect (vptr only, statics only;
+// Base: cTube (slot 2 cTube::update is shared with cTube_vtbl), itself a cVisualEffect (vptr only, statics only;
 // the inline base destructors leave cVisualEffect_vtbl: cTube's own vtable store is dead).
 // g++ 2.95 puts the vptr at 0x0 (the first class with virtuals has no data). Vtable cSimpleTube_vtbl (0x00493068,
-// 5 slots): 1 dtor _$_11cSimpleTube, 2 update cTube_update__FPv (calls updateColours), 3 render
-// cSimpleTube::render, 4 deferredRender cVisualEffect_deferredRender__FPv, 5 setPosition cSimpleTube::setPosition.
+// 5 slots): 1 dtor _$_11cSimpleTube, 2 update cTube::update (calls updateColours), 3 render
+// cSimpleTube::render, 4 deferredRender cVisualEffect::deferredRender, 5 setPosition cSimpleTube::setPosition.
 //
 // A real class (g++'s vptr bound to cSimpleTube_vtbl by the equate below). Evidence tags:
 //   [R] retail ctor cSimpleTube::cSimpleTube, dtor _$_11cSimpleTube and the 0xC allocation;

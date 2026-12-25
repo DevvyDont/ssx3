@@ -58,7 +58,7 @@ INCLUDE_ASM("visualfx/attachedemitterfx", __23cAttachedDynamicEmitter);
  *
  * Runs the cBaseClass_DynamicEmitter constructor, then installs the subclass vtable cAttachedDynamicEmitter_vtbl
  * and zeroes the attach-bone index (mBoneIndex), the stopped flag (mStopped) and the pulse phase (mPhase).
- * cAttachedEmitterFX_createEmitter is its only caller.
+ * cAttachedEmitterFX::createEmitter is its only caller.
  */
 cAttachedDynamicEmitter::cAttachedDynamicEmitter() : mBoneIndex(0), mStopped(0), mPhase(0.0f)
 {
@@ -79,13 +79,13 @@ cAttachedDynamicEmitter::~cAttachedDynamicEmitter()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_loadEmitterTypes);
+INCLUDE_ASM("visualfx/attachedemitterfx", loadEmitterTypes__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 /**
  * Allocates and fills the shared attached-emitter type table cAttachedEmitterFX::mEmitterDataArray.
  *
  * Takes 5440 bytes (20 records of 0x110) through operator new[] tagged "AttachedEmitterTypeData", then fills types 0 to
- * 9 (cAttachedEmitterFX_fillEmitterTypes0To9) and 10 to 19 (cAttachedEmitterFX_fillEmitterTypes10To19). cAttachedEmitterFX_init calls it when the first attached-emitter FX object is
+ * 9 (cAttachedEmitterFX::fillEmitterTypes0To9) and 10 to 19 (cAttachedEmitterFX::fillEmitterTypes10To19). cAttachedEmitterFX::init calls it when the first attached-emitter FX object is
  * set up.
  */
 void cAttachedEmitterFX::loadEmitterTypes() {
@@ -97,7 +97,7 @@ void cAttachedEmitterFX::loadEmitterTypes() {
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_freeEmitterTypes);
+INCLUDE_ASM("visualfx/attachedemitterfx", freeEmitterTypes__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 extern "C" void func_002F8FF8__FPv();
 extern "C" void func_002FA5F8__FPv();
@@ -119,7 +119,7 @@ void cAttachedEmitterFX::freeEmitterTypes() {
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_cAttachedEmitterFX);
+INCLUDE_ASM("visualfx/attachedemitterfx", __18cAttachedEmitterFXP6cRider);
 #ifdef SKIP_ASM
 /**
  * Constructs an attached-emitter FX object for an in-game rider.
@@ -142,7 +142,7 @@ cAttachedEmitterFX::cAttachedEmitterFX(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_cAttachedEmitterFX1);
+INCLUDE_ASM("visualfx/attachedemitterfx", __18cAttachedEmitterFXP8cFERider);
 #ifdef SKIP_ASM
 /**
  * Constructs an attached-emitter FX object for a front-end rider.
@@ -163,13 +163,13 @@ cAttachedEmitterFX::cAttachedEmitterFX(cFERider* feRider)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_init);
+INCLUDE_ASM("visualfx/attachedemitterfx", init__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 /**
  * Sets up an attached-emitter FX object: counts it in and empties its 10 emitter slots (mEmitters).
  *
  * The first instance (the count cAttachedEmitterFX::mInstanceCount still 0) loads the shared type table with
- * cAttachedEmitterFX_loadEmitterTypes; the count then goes up by one.
+ * cAttachedEmitterFX::loadEmitterTypes; the count then goes up by one.
  *
  */
 void cAttachedEmitterFX::init()
@@ -190,7 +190,7 @@ INCLUDE_ASM("visualfx/attachedemitterfx", _$_18cAttachedEmitterFX);
  * Destroys an attached-emitter FX object: deletes its emitters and, with the last instance, the type table.
  *
  * Slot 1 of the vtable cAttachedEmitterFX_vtbl (g++ restores the vptr first). Drops the instance count
- * cAttachedEmitterFX::mInstanceCount and calls cAttachedEmitterFX_freeEmitterTypes when it reaches 0, then deletes
+ * cAttachedEmitterFX::mInstanceCount and calls cAttachedEmitterFX::freeEmitterTypes when it reaches 0, then deletes
  * every emitter in mEmitters through its virtual destructor and clears the slot (g++ frees the object when bit 0 of
  * its flags is set).
  */
@@ -209,12 +209,12 @@ cAttachedEmitterFX::~cAttachedEmitterFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_setModel);
+INCLUDE_ASM("visualfx/attachedemitterfx", setModel__18cAttachedEmitterFXP10cAnimModel);
 #ifdef SKIP_ASM
 /**
  * Gives an attached-emitter FX object its model (mModel) and clears mBonesLookedUp.
  *
- * The next update (cAttachedEmitterFX_update) then finds the bones again in the new model (cAttachedEmitterFX_lookUpBones). The front-end rider
+ * The next update (cAttachedEmitterFX_update) then finds the bones again in the new model (cAttachedEmitterFX::lookUpBones). The front-end rider
  * calls it with its new cAnimModel.
  *
  * @param model  the cAnimModel the emitters follow
@@ -227,13 +227,13 @@ void cAttachedEmitterFX::setModel(cAnimModel* model)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_clearDisableSnowTrailSpray);
+INCLUDE_ASM("visualfx/attachedemitterfx", clearDisableSnowTrailSpray__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 /**
  * Clears an attached-emitter FX object's spread flag (mDisableSnowTrailSpray).
  *
  * cAttachedEmitterFX_update clears the flag at the start of every update and sets it while an emitter sits on attach point 25.
- * cRider's reset paths and cAttachedEmitterFX_cAttachedEmitterFX1 call this.
+ * cRider's reset paths and cAttachedEmitterFX::cAttachedEmitterFX call this.
  *
  */
 void cAttachedEmitterFX::clearDisableSnowTrailSpray()
@@ -250,7 +250,7 @@ INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_update);
 // UNPOSITIONED. Byte-identical and behaves like the plain form; landed marked under the 2026-11-14 ruling (portable,
 // behaviour-preserving steering only); replace it when an honest spelling matches.
 struct sObj_22C8;
-extern "C" void cAttachedEmitterFX_lookUpBones(sObj_22C8* self);
+extern "C" void lookUpBones__18cAttachedEmitterFX(sObj_22C8* self);
 extern "C" float perlinNoise(int n, float x);
 extern "C" void cBaseClass_DynamicEmitter_updateBASE(void* fx, t4Vector* pos, t4Vector* vel, int withVel, float dt);
 
@@ -287,7 +287,7 @@ struct sFxVE_1A08 {
     t4Vector* (*fn)(void*);
 };
 
-// Same object as sObj_22C8 (cAttachedEmitterFX_lookUpBones fills ready/h).
+// Same object as sObj_22C8 (cAttachedEmitterFX::lookUpBones fills ready/h).
 // cAttachedEmitterFX (visualfx/attachedemitterfx.h) under its member names.
 struct sFxMgr_1A08 {
     int mBonesLookedUp;             // 0x00
@@ -316,7 +316,7 @@ static inline t4Vector bonePos_1A08(char* model, int i)
 /**
  * Updates an attached-emitter FX object's emitters: moves each to its bone and decides whether it emits.
  *
- * Looks the bones up first if needed (cAttachedEmitterFX_lookUpBones). The rider's velocity (cRider virtual getVelocity) and
+ * Looks the bones up first if needed (cAttachedEmitterFX::lookUpBones). The rider's velocity (cRider virtual getVelocity) and
  * mGroundNormal give the motion (zero velocity and +Z without a rider); speed is the velocity's length. For each used
  * slot of the 10, the emitter (type record at its +0x20C) emits only when it is not stopped (+0x204) and the speed lies
  * between the record's minimum and maximum (km/h times 27.78); a chance below 0.99 can veto it at random, and a pulse
@@ -334,7 +334,7 @@ static inline t4Vector bonePos_1A08(char* model, int i)
 extern "C" void cAttachedEmitterFX_update(sFxMgr_1A08* self)
 {
     if (self->mBonesLookedUp == 0)
-        cAttachedEmitterFX_lookUpBones((sObj_22C8*)self);
+        lookUpBones__18cAttachedEmitterFX((sObj_22C8*)self);
     t4Vector vel = t4vect_Zero;
     self->mDisableSnowTrailSpray = 0;
     t4Vector nrm;
@@ -538,7 +538,7 @@ extern "C" void cAttachedEmitterFX_update(cAttachedEmitterFX* self)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_render);
+INCLUDE_ASM("visualfx/attachedemitterfx", render__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 /**
  * Renders an attached-emitter FX object's emitters with cDynamicEmitter_render.
@@ -564,7 +564,7 @@ void cAttachedEmitterFX::render()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_createEmitter);
+INCLUDE_ASM("visualfx/attachedemitterfx", createEmitter__18cAttachedEmitterFXii);
 #ifdef SKIP_ASM
 /**
  * Creates an attached dynamic emitter of a type on a bone in the first free emitter slot.
@@ -573,7 +573,7 @@ INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_createEmitter);
  * clears its stopped flag (+0x204) and points it (+0x20C) at type record @p typeIndex of
  * cAttachedEmitterFX::mEmitterDataArray (0x110 bytes each), then
  * calls its virtual setupEmitter (slot 3) with that record and the emitter's current seed (m_emitter.SeedX0) and its
- * virtual reset (slot 2). The bolt-on FX code (cBoltOnFXInterface_createEntry) calls it.
+ * virtual reset (slot 2). The bolt-on FX code (cBoltOnFXInterface::createEntry) calls it.
  *
  * @param typeIndex  the emitter type (record index in cAttachedEmitterFX::mEmitterDataArray)
  * @param boneIndex  the attach point (index into the 26 bone indices)
@@ -602,7 +602,7 @@ int cAttachedEmitterFX::createEmitter(int typeIndex, int boneIndex)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_deleteEmitter);
+INCLUDE_ASM("visualfx/attachedemitterfx", deleteEmitter__18cAttachedEmitterFXi);
 #ifdef SKIP_ASM
 /**
  * Deletes the emitter in one slot of an attached-emitter FX object and clears the slot.
@@ -620,7 +620,7 @@ void cAttachedEmitterFX::deleteEmitter(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_stopEmitter);
+INCLUDE_ASM("visualfx/attachedemitterfx", stopEmitter__18cAttachedEmitterFXi);
 #ifdef SKIP_ASM
 /**
  * Stops the emitter in one slot from emitting: sets its stopped flag (mStopped) to 1.
@@ -631,30 +631,30 @@ INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_stopEmitter);
  */
 void cAttachedEmitterFX::stopEmitter(int emitterIndex)
 {
-    // the slots hold cAttachedDynamicEmitters (cAttachedEmitterFX_createEmitter)
+    // the slots hold cAttachedDynamicEmitters (cAttachedEmitterFX::createEmitter)
     ((cAttachedDynamicEmitter*)mEmitters[emitterIndex])->mStopped = 1;
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_resumeEmitter);
+INCLUDE_ASM("visualfx/attachedemitterfx", resumeEmitter__18cAttachedEmitterFXi);
 #ifdef SKIP_ASM
 /**
  * Lets the emitter in one slot emit again: clears its stopped flag (mStopped).
  *
- * The counterpart of cAttachedEmitterFX_stopEmitter. No retail code calls it.
+ * The counterpart of cAttachedEmitterFX::stopEmitter. No retail code calls it.
  *
  * @param emitterIndex  the slot index (0-9); the slot must be used
  */
 void cAttachedEmitterFX::resumeEmitter(int emitterIndex)
 {
-    // the slots hold cAttachedDynamicEmitters (cAttachedEmitterFX_createEmitter)
+    // the slots hold cAttachedDynamicEmitters (cAttachedEmitterFX::createEmitter)
     ((cAttachedDynamicEmitter*)mEmitters[emitterIndex])->mStopped = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_disableEmitter);
+INCLUDE_ASM("visualfx/attachedemitterfx", disableEmitter__18cAttachedEmitterFXi);
 #ifdef SKIP_ASM
 /**
  * Disables the emitter in one slot: clears its m_enabled.
@@ -670,12 +670,12 @@ void cAttachedEmitterFX::disableEmitter(int emitterIndex)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_enableEmitter);
+INCLUDE_ASM("visualfx/attachedemitterfx", enableEmitter__18cAttachedEmitterFXi);
 #ifdef SKIP_ASM
 /**
  * Enables the emitter in one slot: sets its m_enabled to 1.
  *
- * The counterpart of cAttachedEmitterFX_disableEmitter. No retail code calls it.
+ * The counterpart of cAttachedEmitterFX::disableEmitter. No retail code calls it.
  *
  * @param emitterIndex  the slot index (0-9); the slot must be used
  */
@@ -686,7 +686,7 @@ void cAttachedEmitterFX::enableEmitter(int emitterIndex)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_lookUpBones);
+INCLUDE_ASM("visualfx/attachedemitterfx", lookUpBones__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 /**
  * Looks up the 26 attach-point bone indices of an attached-emitter FX object's model and marks them found.

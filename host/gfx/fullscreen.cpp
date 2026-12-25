@@ -253,7 +253,7 @@ int cPCGraphicsMan::tintPass(int view, sGfxPass* pass)
 void cPCGraphicsMan::queuePasses()
 {
     if (mLensFxCallback && GfxFxEnabled(kGfxFxLens))
-        ((void (*)(void*))mLensFxCallback)(mLensFxParam);  // cLensFxMan__drawFrameCallBack: the halos' depth reads
+        ((void (*)(void*))mLensFxCallback)(mLensFxParam);  // cLensFxMan::_drawFrameCallBack: the halos' depth reads
     if (!mList.mNumDraws)
         return;
     int split6 = 0;

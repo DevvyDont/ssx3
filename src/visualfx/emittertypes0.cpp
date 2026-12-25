@@ -24,14 +24,14 @@
 #include "visualfx/splashfx.h"
 
 //100%
-INCLUDE_ASM("visualfx/emittertypes0", cAttachedEmitterFX_fillEmitterTypes0To9);
+INCLUDE_ASM("visualfx/emittertypes0", fillEmitterTypes0To9__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 /**
  * Fills attached-emitter types 0 to 9 of the table cAttachedEmitterFX::mEmitterDataArray (tAttachedEmitterTypeData
  * records).
  *
- * cAttachedEmitterFX_loadEmitterTypes allocates the 20-record table (5440 bytes, "AttachedEmitterTypeData") and then calls this and
- * cAttachedEmitterFX_fillEmitterTypes10To19 (types 10 to 19). cAttachedEmitterFX_createEmitter creates attached emitters from it by kind.
+ * cAttachedEmitterFX::loadEmitterTypes allocates the 20-record table (5440 bytes, "AttachedEmitterTypeData") and then calls this and
+ * cAttachedEmitterFX::fillEmitterTypes10To19 (types 10 to 19). cAttachedEmitterFX::createEmitter creates attached emitters from it by kind.
  */
 void cAttachedEmitterFX::fillEmitterTypes0To9()
 {
@@ -725,7 +725,7 @@ INCLUDE_ASM("visualfx/emittertypes0", func_002F8FF8__FPv);
 /**
  * Does nothing.
  *
- * cAttachedEmitterFX_freeEmitterTypes calls it, with func_002FA5F8__FPv, before freeing the attached-emitter type
+ * cAttachedEmitterFX::freeEmitterTypes calls it, with func_002FA5F8__FPv, before freeing the attached-emitter type
  * table cAttachedEmitterFX::mEmitterDataArray.
  */
 void func_002F8FF8(void* self)

@@ -5,8 +5,8 @@
 // The lens-flare effects: cLensFxMan (the manager), its per-view light halos (cLightHalo : cHalo) and per-view sun
 // (cSunHalo : cHalo), and the view description they are processed against (tViewInfo). EA's source:
 // d:/ssx/code/source/visualfx/lensfx.cpp (preview assert strings); the PS2 subclass cPS2LensFxMan is in
-// visualfx/ps2lensfx.h (d:/ssx/code/source/visualfx/ps2lensfx.cpp). Retail code: cLensFxMan_getHaloRadius ...
-// cLensFxMan_endDrawFrame in the visualfx/lensfx splat unit (0x2E27E8 ... 0x2E3680), cSunHalo_* in seg/seg_1F1548
+// visualfx/ps2lensfx.h (d:/ssx/code/source/visualfx/ps2lensfx.cpp). Retail code: cLensFxMan::getHaloRadius ...
+// cLensFxMan::endDrawFrame in the visualfx/lensfx splat unit (0x2E27E8 ... 0x2E3680), cSunHalo_* in seg/seg_1F1548
 // (0x2F4380 ... 0x2F5148), the Lock/SetNumViews accessors in visualfx/worldlightman, cLensFxMan_construct in
 // visualfx/ps2lensfx.
 //
@@ -18,14 +18,14 @@
 // supplies the names where the retail role is the same.
 //
 // Sizes:
-//   cHalo / cLightHalo 0x30: [R] cLensFxMan_cLensFxMan constructs mLightHalo with cHalo_cHalo at a 0x30 stride
-//       (0x3000 per view); cLensFxMan_AddHalo indexes count * 0x30 + view * 0x3000.
-//   cSunHalo 0x210: [R] cLensFxMan_cLensFxMan constructs two with cSunHalo::cSunHalo at a 0x210 stride from +0x6070;
-//       cLensFxMan_ProcessLens / DrawLens / SampleLens index view * 0x210. 16-aligned (t4Vector mScreenPosition).
+//   cHalo / cLightHalo 0x30: [R] cLensFxMan::cLensFxMan constructs mLightHalo with cHalo::cHalo at a 0x30 stride
+//       (0x3000 per view); cLensFxMan::AddHalo indexes count * 0x30 + view * 0x3000.
+//   cSunHalo 0x210: [R] cLensFxMan::cLensFxMan constructs two with cSunHalo::cSunHalo at a 0x210 stride from +0x6070;
+//       cLensFxMan::ProcessLens / DrawLens / SampleLens index view * 0x210. 16-aligned (t4Vector mScreenPosition).
 //   cLensFxMan 0x64A0: [R] its vptr is the word at 0x649C (both ctors and the dtor store it) and cPS2LensFxMan's own
-//       data starts at 0x64A0 (cPS2LensFxMan_sampleZBuffer's first packet); 16-aligned, so the size is 0x64A0.
+//       data starts at 0x64A0 (cPS2LensFxMan::sampleZBuffer's first packet); 16-aligned, so the size is 0x64A0.
 // Bases: none for cHalo and cLensFxMan; cLightHalo and cSunHalo derive from cHalo (On Tour; [R] cSunHalo::cSunHalo
-// runs cHalo_cHalo on +0x0). cLensFxMan is the first class with virtuals in its chain, so g++ 2.95 puts the vptr
+// runs cHalo::cHalo on +0x0). cLensFxMan is the first class with virtuals in its chain, so g++ 2.95 puts the vptr
 // after its data: cLensFxMan_vtbl (0x004886B0, 4 slots: 1 dtor _$_10cLensFxMan, 2 beginDrawFrame,
 // 3 endDrawFrame, 4 sampleZBuffer = __pure_virtual); cPS2LensFxMan_vtbl (0x00487F00) fills slot 4.
 // The static bool cLensFxMan::mbDrawSun is the global cLensFxMan_mbDrawSun (not a member).
@@ -50,25 +50,25 @@
 // Retail's record is more compact than the PSP one (no intensity / direction pads) and keeps one occlusion value per
 // view. Placed by [U] cChunkResolve_resolveHalo ([O] cChunkResolve::resolveHalo(tHaloRecord* pLightHalo): the box
 // is the position -/+ the radius of the halo type flags & 0x70; it clears both occlusion words; its view
-// cChunkResolve_resolveHalo_sObj in world/worldview.cpp) and cLightHalo_Render (the
+// cChunkResolve_resolveHalo_sObj in world/worldview.cpp) and cLightHalo::Render (the
 // colour is the normalised vector at 0x10, the sprite is drawn at 0x1C, alpha = the occlusion of the view index,
 // flags & 0x70 pick texture and size). The type / flags swap of tLightRecord (visualfx/worldlightman.h) shows here
 // too: retail flags at 0xC. Size: 0x48 is the end of the last member retail touches; no array stride is known.
 struct tHaloRecord {
-    // Halo types, m_iFlags & 0x70 (names ours, by size). [U] cLensFxMan_getHaloRadius gives them radius 180, 100 and
-    // 350; cLightHalo_Render draws them with effect textures 53, 54 and 53 at the same sizes.
+    // Halo types, m_iFlags & 0x70 (names ours, by size). [U] cLensFxMan::getHaloRadius gives them radius 180, 100 and
+    // 350; cLightHalo::Render draws them with effect textures 53, 54 and 53 at the same sizes.
     enum eHaloType { kHaloType_Medium = 0x10, kHaloType_Small = 0x20, kHaloType_Large = 0x40 };
     char unk_000[0xC];              // 0x00 (On Tour: the Nash node header m_iIntersect[3]); no retail access seen
-    unsigned int m_iFlags;          // 0x0C [O] m_iFlags; [U] resolveHalo / cLightHalo_Render: flags & 0x70 = the
+    unsigned int m_iFlags;          // 0x0C [O] m_iFlags; [U] resolveHalo / cLightHalo::Render: flags & 0x70 = the
                                     //      halo type (0x10, 0x20, 0x40)
-    float m_fvColor[3];             // 0x10 [O] tf3Vector (the first vector, as in On Tour); [U] cLightHalo_Render:
+    float m_fvColor[3];             // 0x10 [O] tf3Vector (the first vector, as in On Tour); [U] cLightHalo::Render:
                                     //      normalised, it gives the sprite's r, g, b
-    float m_fvWorldPos[3];          // 0x1C [O] tf3Vector; [U] resolveHalo centres the box on it; cLightHalo_Render
+    float m_fvWorldPos[3];          // 0x1C [O] tf3Vector; [U] resolveHalo centres the box on it; cLightHalo::Render
                                     //      draws the sprite there
     float m_fvMin[3];               // 0x28 [O] tf3Vector; [U] resolveHalo = m_fvWorldPos - radius
     float m_fvMax[3];               // 0x34 [O] tf3Vector; [U] resolveHalo = m_fvWorldPos + radius
     float m_fOcclude[2];            // 0x40 [O] m_fOcclude (one float on the single-view PSP); [U] resolveHalo clears
-                                    //      both; cLightHalo_Render reads [view] as the alpha (cLensFxMan's 2 views)
+                                    //      both; cLightHalo::Render reads [view] as the alpha (cLensFxMan's 2 views)
 };
 
 CHECK_OFFSET(tHaloRecord, unk_000, 0x00);
@@ -80,8 +80,8 @@ CHECK_OFFSET(tHaloRecord, m_fvMax, 0x34);
 CHECK_OFFSET(tHaloRecord, m_fOcclude, 0x40);
 CHECK_SIZE(tHaloRecord, 0x48);
 
-// The view the halos are processed against (On Tour tViewInfo, 0x60). cLensFxMan_ProcessLens fills it from the
-// graphics manager each view; cSunHalo_Process / cLightHalo_Process read it.
+// The view the halos are processed against (On Tour tViewInfo, 0x60). cLensFxMan::ProcessLens fills it from the
+// graphics manager each view; cSunHalo_Process / cLightHalo::Process read it.
 struct tViewInfo {
     tRect mViewRect;                // 0x000 [O]; [U] ProcessLens stores GrMan slot 28 (GetViewportWindow); the halos
                                     //       clamp their sample rectangles inside it
@@ -104,25 +104,24 @@ CHECK_SIZE(tViewInfo, 0x60);
 
 // A screen-space halo: the rectangle whose depth samples decide its visibility (On Tour cHalo, 0x38; retail 0x30).
 struct cHalo {
-    tRect mZRect;                   // 0x000 [O]; [U] cLightHalo_Process: the depth-scaled sample area (up to 16 x 8)
-                                    //       centred on the halo; cPS2LensFxMan_sampleZBuffer counts samples inside it
+    tRect mZRect;                   // 0x000 [O]; [U] cLightHalo::Process: the depth-scaled sample area (up to 16 x 8)
+                                    //       centred on the halo; cPS2LensFxMan::sampleZBuffer counts samples inside it
                                     //       and compares the count with W * H
-    tRect mZSRect;                  // 0x010 [O]; [U] cLightHalo_Process: the 16 x 8 (sun: 16 x 16) area clamped
+    tRect mZSRect;                  // 0x010 [O]; [U] cLightHalo::Process: the 16 x 8 (sun: 16 x 16) area clamped
                                     //       inside the view; sampleZBuffer reads it back from the GS (TRXPOS/TRXREG)
-    tHaloRecord* mpHalo;            // 0x020 [O]; [U] cLensFxMan_AddHalo stores the record; cLightHalo_Render/Process
+    tHaloRecord* mpHalo;            // 0x020 [O]; [U] cLensFxMan::AddHalo stores the record; cLightHalo::Render/Process
                                     //       read its type (+0xC & 0x70), colour (+0x10), position (+0x1C) and
                                     //       per-view visibility (+0x40); SampleLens writes that visibility
     float mZDist;                   // 0x024 [O]; [U] Process stores the projected depth; sampleZBuffer's threshold
                                     //       (fptoui)
-    float mAngle;                   // 0x028 [O]; [U] cLightHalo_Process stores (screen x in -1..1) * pi/2;
-                                    //       cLightHalo_Render draws with it as the rotation; AddHalo zeroes it
+    float mAngle;                   // 0x028 [O]; [U] cLightHalo::Process stores (screen x in -1..1) * pi/2;
+                                    //       cLightHalo::Render draws with it as the rotation; AddHalo zeroes it
     unsigned short mbOnScreen;      // 0x02C [O]; [U] Process sets/clears it; Render and DrawLens skip a halo without
                                     //       it; [R] cSunHalo::cSunHalo zeroes it
     unsigned short mbRequestZSample; // 0x02E [O]; [U] Process sets it when the halo is far enough to sample;
                                     //       SampleLens samples only these; Render picks the sampled alpha by it
 
-    // Methods bound to their retail symbols by asm labels.
-    cHalo() __asm__("cHalo_cHalo__FPv");
+    cHalo();
 };
 
 CHECK_OFFSET(cHalo, mZRect, 0x000);
@@ -139,16 +138,15 @@ struct cLightHalo : cHalo {
     // inherited from cHalo (0x00-0x2F): mZRect, mZSRect, mpHalo, mZDist, mAngle, mbOnScreen, mbRequestZSample
     // --- cLightHalo (no data)
 
-    // Methods bound to their retail symbols by asm labels.
-    void Render(int idx) __asm__("cLightHalo_Render");
-    void Process(tViewInfo& viewInfo) __asm__("cLightHalo_Process");
+    void Render(int idx);
+    void Process(tViewInfo& viewInfo);
 };
 
 CHECK_SIZE(cLightHalo, 0x30);
 
 // One element of the sun's lens flare (On Tour tSunLens, 0x20 with a 16-aligned tARGB; retail 0x1C).
 struct tSunLens {
-    int mType;                      // 0x000 [O]; [U] cSunHalo_InitLens stores 0..3; cSunHalo_RenderLens picks the
+    int mType;                      // 0x000 [O]; [U] cSunHalo::InitLens stores 0..3; cSunHalo::RenderLens picks the
                                     //       texture quarter by it
     float mPosition;                // 0x004 [O]; [U] RenderLens: the element sits at centre + (sun - centre) * this
     float mScale;                   // 0x008 [O]; [U] RenderLens draws a mScale * 300 square
@@ -177,9 +175,9 @@ struct cSunHalo : cHalo {
     char unk_208[0x8];              // 0x208 padding (16-aligned class)
 
     // Methods bound to their retail symbols by asm labels.
-    void RenderLens() __asm__("cSunHalo_RenderLens");
+    void RenderLens();
     void Render(tViewInfo* viewInfo, int viewId) __asm__("cSunHalo_Render");
-    void InitLens() __asm__("cSunHalo_InitLens");
+    void InitLens();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cSunHalo();
@@ -195,11 +193,11 @@ CHECK_SIZE(cSunHalo, 0x210);
 // The lens-flare manager (On Tour cLensFxMan, 0x3AE0, one view; retail 0x64A0, two views). The game's instance is
 // cGame::LensFxMan (main/game.h), a cPS2LensFxMan.
 struct cLensFxMan {
-    tViewInfo mViewInfo;            // 0x000 [O]; [U] cLensFxMan_ProcessLens fills it; cSunHalo_Process /
-                                    //       cLightHalo_Process get &mViewInfo
+    tViewInfo mViewInfo;            // 0x000 [O]; [U] cLensFxMan::ProcessLens fills it; cSunHalo_Process /
+                                    //       cLightHalo::Process get &mViewInfo
     int mNumHalo[1][2];             // 0x060 [O] ([bank][view] in retail); [R] ctor zeroes both; [U] Reset(view)
                                     //       zeroes, AddHalo counts up, ProcessLens / DrawLens / SampleLens loop over it
-    cLightHalo mLightHalo[1][2][256]; // 0x068 [O] ([bank][view] in retail); [R] ctor runs cHalo_cHalo on each (3
+    cLightHalo mLightHalo[1][2][256]; // 0x068 [O] ([bank][view] in retail); [R] ctor runs cHalo::cHalo on each (3
                                     //       loop levels: 0x6000 / 0x3000 / 0x30 strides); [U] AddHalo fills
                                     //       [0][view][mNumHalo[0][view]]
     char unk_6068[0x8];             // 0x6068 padding (cSunHalo is 16-aligned)
@@ -215,27 +213,27 @@ struct cLensFxMan {
     // vptr at 0x649C: [R] cLensFxMan_vtbl (ctor, dtor), cPS2LensFxMan_vtbl (PS2 ctor, dtor); [U] DrawLens calls
     // slots 2 / 3, SampleLens slot 4; [P] same offset
 
-    cLensFxMan() __asm__("cLensFxMan_cLensFxMan");
+    cLensFxMan();
 
     // The virtuals, in retail slot order (cLensFxMan_vtbl).
     virtual ~cLensFxMan();
-    virtual void beginDrawFrame() __asm__("cLensFxMan_beginDrawFrame");
-    virtual void endDrawFrame() __asm__("cLensFxMan_endDrawFrame");
-    // Slot 4 (__pure_virtual here; cPS2LensFxMan_sampleZBuffer): samples @p halo's depth area; nonzero with the
+    virtual void beginDrawFrame();
+    virtual void endDrawFrame();
+    // Slot 4 (__pure_virtual here; cPS2LensFxMan::sampleZBuffer): samples @p halo's depth area; nonzero with the
     // visible fraction in *visibility, 0 when no sample is ready.
     virtual int sampleZBuffer(cHalo* halo, float* visibility) = 0;
 
     // Methods bound to their retail symbols by asm labels.
-    void Reset(int i) __asm__("cLensFxMan_Reset__FPvi");
-    void AddHalo(tHaloRecord* haloRecord, int i) __asm__("cLensFxMan_AddHalo");
+    void Reset(int i);
+    void AddHalo(tHaloRecord* haloRecord, int i);
     // The graphics manager's per-frame lens callback (registered by the ctor with the manager as its parameter).
-    static void _drawFrameCallBack(void* data) __asm__("cLensFxMan__drawFrameCallBack__FPv");
+    static void _drawFrameCallBack(void* data);
     void AddLightHalos(tHaloRecord* const* halos, int count, int ignored, int i) __asm__("cLensFxMan_AddLightHalos");
-    void render(int i) __asm__("cLensFxMan_render");
-    void ProcessLens(int idx) __asm__("cLensFxMan_ProcessLens");
-    void SetNumViews(int numViews) __asm__("cLensFxMan_SetNumViews");
-    void Lock(bool locked) __asm__("cLensFxMan_Lock");
-    static float getHaloRadius(int type) __asm__("cLensFxMan_getHaloRadius");
+    void render(int i);
+    void ProcessLens(int idx);
+    void SetNumViews(int numViews);
+    void Lock(bool locked);
+    static float getHaloRadius(int type);
 };
 
 CHECK_OFFSET(cLensFxMan, mViewInfo, 0x000);

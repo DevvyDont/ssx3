@@ -17,10 +17,10 @@
 // the vptr after its data, at +0xC4. Vtable cBoltOnFXInterface_vtbl (1 slot: the destructor _$_18cBoltOnFXInterface), stored by both
 // constructors and the destructor.
 // Owners: cRider::mBoltOnFX (+0x890, ai/rider.h; built with the rider's mAttachedEmitterFX), cFERider::mpBoltOnFX
-// (+0xC74, fe/ferider.h). Each frame cRider::updateSplitMiscFX / cFERider::update call cBoltOnFXInterface_updateIfDirty (rebuild when dirty).
+// (+0xC74, fe/ferider.h). Each frame cRider::updateSplitMiscFX / cFERider::update call cBoltOnFXInterface::updateIfDirty (rebuild when dirty).
 //
 // A real class (the vptr is g++'s, bound to cBoltOnFXInterface_vtbl by the equate below). Evidence tags:
-//   [R] the constructors cBoltOnFXInterface_cBoltOnFXInterface (rider) / cBoltOnFXInterface_cBoltOnFXInterface1 (front-end character id), the destructor _$_18cBoltOnFXInterface,
+//   [R] the constructors cBoltOnFXInterface::cBoltOnFXInterface (rider) / cBoltOnFXInterface::cBoltOnFXInterface (front-end character id), the destructor _$_18cBoltOnFXInterface,
 //       the allocation;
 //   [P] the preview's assert strings (member names);
 //   [U] how retail code uses the field.
@@ -32,47 +32,44 @@
 struct cRider;
 struct cAttachedEmitterFX; // preview class name (cAttachedEmitterFX::ShouldDisableSnowTrailSpray); no header yet
 
-// One bolt-on emitter slot (0xC; our name and member names). [R] tBoltOnFXEntry_tBoltOnFXEntry (the element constructor, run 15 times
-// by both constructors) sets mEmitter = -1; cBoltOnFXInterface_clearEntries empties all 15.
+// One bolt-on emitter slot (0xC; our name and member names). [R] tBoltOnFXEntry::tBoltOnFXEntry (the element constructor, run 15 times
+// by both constructors) sets mEmitter = -1; cBoltOnFXInterface::clearEntries empties all 15.
 struct tBoltOnFXEntry {
-    // A free slot's mEmitter (name ours): [R] tBoltOnFXEntry_tBoltOnFXEntry sets it; [U] the dtor, cBoltOnFXInterface_findOrCreateEntry, cBoltOnFXInterface_createEntry and
-    // cBoltOnFXInterface_rebuild treat it as no emitter.
+    // A free slot's mEmitter (name ours): [R] tBoltOnFXEntry::tBoltOnFXEntry sets it; [U] the dtor, cBoltOnFXInterface::findOrCreateEntry, cBoltOnFXInterface::createEntry and
+    // cBoltOnFXInterface::rebuild treat it as no emitter.
     enum { kNoEmitter = -1 };
-    int mEmitter;   // 0x0 (our name) the cAttachedEmitterFX emitter index, -1 = free: [U] cBoltOnFXInterface_createEntry stores
-                    //     cAttachedEmitterFX_createEmitter's result; _$_18cBoltOnFXInterface / cBoltOnFXInterface_rebuild release it with cAttachedEmitterFX_deleteEmitter
-    int mItem;      // 0x4 (our name) the item (attach point) id: [U] cBoltOnFXInterface_createEntry stores, cBoltOnFXInterface_findOrCreateEntry matches
-    int mKind;      // 0x8 (our name) the particle effect kind: [U] cBoltOnFXInterface_createEntry stores, cBoltOnFXInterface_findOrCreateEntry matches
+    int mEmitter;   // 0x0 (our name) the cAttachedEmitterFX emitter index, -1 = free: [U] cBoltOnFXInterface::createEntry stores
+                    //     cAttachedEmitterFX::createEmitter's result; _$_18cBoltOnFXInterface / cBoltOnFXInterface::rebuild release it with cAttachedEmitterFX::deleteEmitter
+    int mItem;      // 0x4 (our name) the item (attach point) id: [U] cBoltOnFXInterface::createEntry stores, cBoltOnFXInterface::findOrCreateEntry matches
+    int mKind;      // 0x8 (our name) the particle effect kind: [U] cBoltOnFXInterface::createEntry stores, cBoltOnFXInterface::findOrCreateEntry matches
 
-    tBoltOnFXEntry() __asm__("tBoltOnFXEntry_tBoltOnFXEntry__FPv");
+    tBoltOnFXEntry();
 };
 
 struct cBoltOnFXInterface {
-    int mDirty;                             // 0x00 (our name) [R] ctors 1; [U] cBoltOnFXInterface_updateIfDirty rebuilds while set,
-                                            //      cBoltOnFXInterface_rebuild clears it
-    cRider* mpRider;                        // 0x04 (our name) [R] cBoltOnFXInterface_cBoltOnFXInterface stores the rider, cBoltOnFXInterface_cBoltOnFXInterface1 0;
+    int mDirty;                             // 0x00 (our name) [R] ctors 1; [U] cBoltOnFXInterface::updateIfDirty rebuilds while set,
+                                            //      cBoltOnFXInterface::rebuild clears it
+    cRider* mpRider;                        // 0x04 (our name) [R] cBoltOnFXInterface::cBoltOnFXInterface stores the rider, cBoltOnFXInterface::cBoltOnFXInterface 0;
                                             //      [P] "The bolt on interface has to have some sort of rider known to
-                                            //      it"; [U] cBoltOnFXInterface_rebuild reads its AI index and identity
-    int* mpCharId;                          // 0x08 (our name) [R] cBoltOnFXInterface_cBoltOnFXInterface1 stores a pointer to the front-end
-                                            //      character id, cBoltOnFXInterface_cBoltOnFXInterface 0; [U] cBoltOnFXInterface_rebuild uses it without a rider
+                                            //      it"; [U] cBoltOnFXInterface::rebuild reads its AI index and identity
+    int* mpCharId;                          // 0x08 (our name) [R] cBoltOnFXInterface::cBoltOnFXInterface stores a pointer to the front-end
+                                            //      character id, cBoltOnFXInterface::cBoltOnFXInterface 0; [U] cBoltOnFXInterface::rebuild uses it without a rider
     cAttachedEmitterFX* mAttachedEmitterFX; // 0x0C [P] "mAttachedEmitterFX!=NULL"; [R] both ctors store their third
                                             //      argument (cRider::mAttachedEmitterFX / cFERider's emitter owner);
-                                            //      [U] passed to cAttachedEmitterFX_createEmitter / cAttachedEmitterFX_deleteEmitter (create / release)
-    tBoltOnFXEntry mEntries[15];            // 0x10 (our name) [R] ctors construct 15 (tBoltOnFXEntry_tBoltOnFXEntry) and free them
-                                            //      (cBoltOnFXInterface_clearEntries); [U] cBoltOnFXInterface_findOrCreateEntry / cBoltOnFXInterface_createEntry / cBoltOnFXInterface_rebuild /
+                                            //      [U] passed to cAttachedEmitterFX::createEmitter / cAttachedEmitterFX::deleteEmitter (create / release)
+    tBoltOnFXEntry mEntries[15];            // 0x10 (our name) [R] ctors construct 15 (tBoltOnFXEntry::tBoltOnFXEntry) and free them
+                                            //      (cBoltOnFXInterface::clearEntries); [U] cBoltOnFXInterface::findOrCreateEntry / cBoltOnFXInterface::createEntry / cBoltOnFXInterface::rebuild /
                                             //      _$_18cBoltOnFXInterface walk 15; [P] "Ran out of bolt on emitters"
     //   the vptr 0xC4 [R] cBoltOnFXInterface_vtbl (_vt$18cBoltOnFXInterface), stored by the ctors / dtor
 
-    // Methods bound to their retail symbols by asm labels.
-    cBoltOnFXInterface(cRider* rider, cAttachedEmitterFX* emitterOwner)
-        __asm__("cBoltOnFXInterface_cBoltOnFXInterface");
-    cBoltOnFXInterface(int* charIdPtr, cAttachedEmitterFX* emitterOwner)
-        __asm__("cBoltOnFXInterface_cBoltOnFXInterface1");
+    cBoltOnFXInterface(cRider* rider, cAttachedEmitterFX* emitterOwner);
+    cBoltOnFXInterface(int* charIdPtr, cAttachedEmitterFX* emitterOwner);
     virtual ~cBoltOnFXInterface();          // 1 (_$_18cBoltOnFXInterface)
-    void clearEntries() __asm__("cBoltOnFXInterface_clearEntries");
-    int findOrCreateEntry(int kind, int itemId) __asm__("cBoltOnFXInterface_findOrCreateEntry");
-    int createEntry(int x, int y) __asm__("cBoltOnFXInterface_createEntry");
-    void rebuild() __asm__("cBoltOnFXInterface_rebuild");
-    void updateIfDirty() __asm__("cBoltOnFXInterface_updateIfDirty");
+    void clearEntries();
+    int findOrCreateEntry(int kind, int itemId);
+    int createEntry(int x, int y);
+    void rebuild();
+    void updateIfDirty();
     // Marks the set dirty (rebuilt by the next updateIfDirty); inline ([R] the out-of-line copy
     // cBoltOnFXInterface_BoltOnsHaveBeenUpdated; cFERider::updateAnimModelParts inlines it).
     void BoltOnsHaveBeenUpdated() { mDirty = 1; }

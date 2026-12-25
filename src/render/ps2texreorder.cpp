@@ -10,7 +10,7 @@
 #include "worldpainter/worldpainterman.h"
 
 //100%
-INCLUDE_ASM("render/ps2texreorder", cVisualEffectsTest_update__FPv);
+INCLUDE_ASM("render/ps2texreorder", update__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Per-frame update of the debug visual-effects test object: does nothing.
@@ -24,7 +24,7 @@ void cVisualEffectsTest::update()
 
 
 //100%
-INCLUDE_ASM("render/ps2texreorder", cVisualEffectsTest_render__FPv);
+INCLUDE_ASM("render/ps2texreorder", render__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Render pass of the debug visual-effects test object: renders the world painter.

@@ -4,7 +4,7 @@
 #include "bx/memory.h"
 
 //100%
-INCLUDE_ASM("visualfx/fxloader", cFXLoader_cFXLoader);
+INCLUDE_ASM("visualfx/fxloader", __9cFXLoaderb);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int FILE_load(char*, int);

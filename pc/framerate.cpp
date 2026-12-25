@@ -96,7 +96,7 @@ extern "C" void PcHook_sun_place(struct cSunHalo* sun, const struct t4Vector* wo
 /**
  * cSunHalo::Render: @p begin 1 before the sun's sprite, 0 after its lens elements. The flare's draws are tagged in
  * that order: the sun (factor 1), then each element at its place on the line from the screen centre through the sun
- * (cSunHalo_RenderLens: centre + (sun - centre) x mPosition).
+ * (cSunHalo::RenderLens: centre + (sun - centre) x mPosition).
  *
  * @param sun  the view's sun
  * @param begin  1: its sprites follow; 0: they are done

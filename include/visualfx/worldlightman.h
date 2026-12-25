@@ -7,10 +7,11 @@
 // cGame::WorldLightMan (main/game.h, +0x90). EA's source: d:/ssx/code/source/visualfx/worldlightman.cpp (preview assert
 // strings); retail code: the ctor and dtor in visualfx/worldlightman (0x2F5180, 0x2F5230), the rest in
 // visualfx/worldlightman
-// (cWorldLightMan_initLightCache 0x2F5298 ... cWorldLightMan_CalcLightDist 0x2F6168).
+// (cWorldLightMan::initLightCache 0x2F5298 ... cWorldLightMan::CalcLightDist 0x2F6168).
 //
-// Size 0x32A0: [R] cGame's load allocates it with operator new(0x32A0, "WorldLightMan") + cWorldLightMan_cWorldLightMan
-// (src/main/gameload.cpp); the last field, the entry count at 0x3290, plus the 16-byte alignment gives 0x32A0.
+// Size 0x32A0: [R] cGame's load allocates it with operator new(0x32A0, "WorldLightMan") +
+// cWorldLightMan::cWorldLightMan (src/main/gameload.cpp); the last field, the entry count at 0x3290, plus the 16-byte
+// alignment gives 0x32A0.
 // [O] On Tour's class is 0x14A0 with the same members in the same order; its cache entries are 0x90 (retail 0x180: two
 // 0xA0-byte irradiance sets instead of a tRTLightInfo and a 0x44-byte cIrradiance), so offsets from 0x210 on differ.
 // Base: none, no virtuals (no vptr).
@@ -42,8 +43,8 @@ struct tWorldPainterQuery;
 // steps its record array by 0x70). It is a Nash space node of type kSNT_Light (6): cOverlapList::typed[] points at
 // it (cWorldLightMan_IntersectLights keeps the typed nodes whose type word (+0x8) is 6 and scores them with
 // GetIntensity). Retail agrees with On Tour's offsets from 0x14 on; its light type is at 0x10 (On Tour: m_eLightType at
-// 0xC, m_iFlags at 0x10). Readers: cWorldLightMan_GetIntensity ([O] GetIntensity(const t4Vector&, const tLightRecord&)),
-// cWorldLightMan_CalcLightDist, cWorldLightMan_IntersectLights ([O] ..., tLightRecord** Lights, int Max),
+// 0xC, m_iFlags at 0x10). Readers: cWorldLightMan::GetIntensity ([O] GetIntensity(const t4Vector&, const tLightRecord&)),
+// cWorldLightMan::CalcLightDist, cWorldLightMan_IntersectLights ([O] ..., tLightRecord** Lights, int Max),
 // cPS2LightMan::CreateLights (render/ps2lightman). EA's header for it is not known.
 
 // A world light's type (tLightRecord::m_eLightType). [O] On Tour's enum eNEWLightType, names and values; [U]
@@ -57,7 +58,7 @@ struct tLightRecord {
     int m_iIntersect[3];            // 0x00 [O] (the Nash space-node header: next, prev, type); [U] IntersectLights
                                     //      tests [2] == 6 (kSNT_Light)
     int m_iFlags;                   // 0x0C [O] m_iFlags (On Tour's m_eLightType / m_iFlags pair is swapped here: the
-                                    //      halo records keep their flags at 0xC too, see cLightHalo_Process); [U]
+                                    //      halo records keep their flags at 0xC too, see cLightHalo::Process); [U]
                                     //      cChunkResolve_resolveLight / unresolveLight reject a light with 0x100 set
     int m_eLightType;               // 0x10 [O] eNEWLightType (On Tour at 0xC): 0 directional, 1 spot, 2 point,
                                     //      3 ambient; [U] GetIntensity and CreateLights switch on it
@@ -187,21 +188,20 @@ struct cWorldLightMan {
                                     //       m_uiNumOverlapList), then padding to the 16-aligned size
 
     // Methods bound to their retail symbols by asm labels.
-    void initLightCache() __asm__("cWorldLightMan_initLightCache");
-    void purgeLightCache() __asm__("cWorldLightMan_purgeLightCache");
-    cIrradiance* getRealTimeLights(tInstanceRecord* obj, int force) __asm__("cWorldLightMan_getRealTimeLights");
-    tLightCacheEntry* evictHashTableEntry(int priority) __asm__("cWorldLightMan_evictHashTableEntry");
+    void initLightCache();
+    void purgeLightCache();
+    cIrradiance* getRealTimeLights(tInstanceRecord* obj, int force);
+    tLightCacheEntry* evictHashTableEntry(int priority);
     void IntersectLights1(void* pos, void* overlapList, cIrradiance* irradiance, int count)
         __asm__("cWorldLightMan_IntersectLights1");
     void IntersectLights(const t4Vector& Point, cOverlapList* Mgr, tLightRecord** Lights, int Max)
         __asm__("cWorldLightMan_IntersectLights");
-    float GetIntensity(const t4Vector& point, const tLightRecord& lp) __asm__("cWorldLightMan_GetIntensity");
+    float GetIntensity(const t4Vector& point, const tLightRecord& lp);
     bool CalcLightDist(
-            const t4Vector* point, const tLightRecord* light, float* outDist, float* outInvDist, float* outDot)
-        __asm__("cWorldLightMan_CalcLightDist");
-    tOverlapListNode* evictOverlapNode(int iCurrentTick) __asm__("cWorldLightMan_evictOverlapNode");
+            const t4Vector* point, const tLightRecord* light, float* outDist, float* outInvDist, float* outDot);
+    tOverlapListNode* evictOverlapNode(int iCurrentTick);
 
-    cWorldLightMan(cBXNash* pNash) __asm__("cWorldLightMan_cWorldLightMan");
+    cWorldLightMan(cBXNash* pNash);
     // Destructor: g++ 2.95 names its symbol itself (_$_14cWorldLightMan).
     ~cWorldLightMan();
     static void operator delete(void* p) { operator_delete((int*)p); }

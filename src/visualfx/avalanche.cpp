@@ -43,12 +43,12 @@
 #include "visualfx/visualeffectsman.h"
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tAvalanchePackedFrameData_setPositionOffset);
+INCLUDE_ASM("visualfx/avalanche", setPositionOffset__25tAvalanchePackedFrameDatafff);
 #ifdef SKIP_ASM
 /**
  * Writes three floats, each truncated to an integer, into bytes 0..2 of a 10-byte packed avalanche frame record.
  *
- * tAvalancheNode_calculate is its only caller.
+ * tAvalancheNode::calculate is its only caller.
  *
  * @param red  value for byte 0
  * @param green  value for byte 1
@@ -63,13 +63,13 @@ void tAvalanchePackedFrameData::setPositionOffset(float red, float green, float 
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tAvalanchePackedFrameData_setColour);
+INCLUDE_ASM("visualfx/avalanche", setColour__25tAvalanchePackedFrameDatafff);
 #ifdef SKIP_ASM
 /**
  * Writes a brightened, clamped colour into bytes 3..5 of a 10-byte packed avalanche frame record.
  *
  * Scales each channel by 1.3 (cAvalanche::m_Brightness), clamps it to 0..1 and stores it times 255.
- * tAvalancheNode_calculate is its only caller.
+ * tAvalancheNode::calculate is its only caller.
  *
  * @param record  the record
  * @param red  red, 0..1 before scaling
@@ -94,7 +94,7 @@ void tAvalanchePackedFrameData::setColour(float red, float green, float blue)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tAvalanchePackedFrameData_setRotation);
+INCLUDE_ASM("visualfx/avalanche", setRotation__25tAvalanchePackedFrameDataffff);
 #ifdef SKIP_ASM
 /**
  * Stores a rotation: the axis it turns about and how fast (0..1 of the most a node may turn in a frame).
@@ -148,7 +148,7 @@ INCLUDE_ASM("visualfx/avalanche", compareAvalancheCollisions);
 /**
  * Compares two entries by their leading float, for qsort (ascending).
  *
- * tAvalancheNode_calculate passes it to qsort (qsort) for the avalanche's 8-byte collision entries at +0x10.
+ * tAvalancheNode::calculate passes it to qsort (qsort) for the avalanche's 8-byte collision entries at +0x10.
  *
  * @param lhs  first entry
  * @param rhs  second entry
@@ -174,8 +174,8 @@ INCLUDE_ASM("visualfx/avalanche", compareAvalancheGroundCollisions);
 /**
  * Compares two entries by their leading unsigned short, for qsort (ascending).
  *
- * tAvalancheNode_calculate passes it to qsort (qsort) for the avalanche's 4-byte ground-collision entries at
- * +0x110 (filled by tAvalanche_addGroundCollision).
+ * tAvalancheNode::calculate passes it to qsort (qsort) for the avalanche's 4-byte ground-collision entries at
+ * +0x110 (filled by tAvalanche::addGroundCollision).
  *
  * @param lhs  first entry
  * @param rhs  second entry
@@ -388,7 +388,7 @@ extern float cAvalanche_m_PatchColourScale2;
 extern sV4_5778 t4vect_Zero_5778 __asm__("t4vect_Zero");
 extern sV4_5778 t4vect_Origin_5778 __asm__("t4vect_Origin");
 extern sMat_5778 t4mat_Identity_5778 __asm__("t4mat_Identity");
-extern "C" void tActiveAvalancheNode_calculateScale_Data(void* self, float t) __asm__("tActiveAvalancheNode_calculateScale");
+extern "C" void tActiveAvalancheNode_calculateScale_Data(void* self, float t) __asm__("calculateScale__20tActiveAvalancheNodef");
 // PORT: sine/cosine; the angle is set up first at both calls here (other units declare it (s, c, angle),
 // which uses the same registers), so it is declared angle-first under its own name.
 #ifdef HOST
@@ -615,7 +615,7 @@ cAvalanche::~cAvalanche()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_init);
+INCLUDE_ASM("visualfx/avalanche", init__10cAvalanche);
 #ifdef SKIP_ASM
 struct cAvalanche_init_sElem {
     float x;
@@ -670,7 +670,7 @@ void cAvalanche::init()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tAvalancheNode_fixVelocity);
+INCLUDE_ASM("visualfx/avalanche", fixVelocity__14tAvalancheNodeR8t4Vector);
 #ifdef SKIP_ASM
 // Whether a float is infinite or not a number.
 static inline int isBadFloat(const float* f)
@@ -687,7 +687,7 @@ static inline int isBadFloat(const float* f)
  *
  * When the 4-component length of @p velocity exceeds cAvalanche::m_MaxVelocity (70), the vector is normalised and
  * scaled to 70. Then, if any component is +-infinity or a quiet NaN (bit patterns 0x7F800000, 0x7FC00000, 0xFF800000,
- * 0xFFC00000), the whole vector is reset. tAvalancheNode_calculate calls it.
+ * 0xFFC00000), the whole vector is reset. tAvalancheNode::calculate calls it.
  *
  * @param velocity  the velocity, changed in place
  */
@@ -702,7 +702,7 @@ void tAvalancheNode::fixVelocity(t4Vector& velocity)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tAvalancheNode_calculate);
+INCLUDE_ASM("visualfx/avalanche", calculate__14tAvalancheNodeP10tAvalanche);
 #ifdef SKIP_ASM
 // A random float in [0, hi).
 static inline float frandTo(float hi) { return hi * frand(); }
@@ -914,7 +914,7 @@ void tAvalancheNode::calculate(tAvalanche* avalanche)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tActiveAvalancheNode_calculateScale);
+INCLUDE_ASM("visualfx/avalanche", calculateScale__20tActiveAvalancheNodef);
 #ifdef SKIP_ASM
 /**
  * Computes an active node's object scale (+0xB0) and emitter alpha (+0xB4) for a time.
@@ -952,7 +952,7 @@ void tActiveAvalancheNode::calculateScale(float currTime)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/avalanche", tActiveAvalancheNode_update);
+INCLUDE_ASM("visualfx/avalanche", update__20tActiveAvalancheNodef);
 #ifdef SKIP_ASM
 // The frame tActiveAvalancheNode_getFrameData returns by value (its own view: tFrameData_5778).
 struct sAvFrameCA8 {
@@ -963,7 +963,7 @@ struct sAvFrameCA8 {
 extern "C" sAvFrameCA8 getFrameData_CA8(tActiveAvalancheNode* self, float t)
     __asm__("tActiveAvalancheNode_getFrameData");
 
-extern "C" void tActiveAvalancheNode_end(tActiveAvalancheNode* self, bool force);
+extern "C" void end__20tActiveAvalancheNodeb(tActiveAvalancheNode* self, bool force);
 
 /**
  * Advances one avalanche chunk to a given time.
@@ -973,7 +973,7 @@ extern "C" void tActiveAvalancheNode_end(tActiveAvalancheNode* self, bool force)
  * data's frame count (m_life) they are copied into the node and, unless the base type is 2 or the data has no emitter,
  * the emitter's start colour alpha (m_emitter.m_emitter.Cr0.w) takes m_emitterAlphaScale and the emitter is updated
  * (cDynamicColourEmitter_update) for a 1/60 s step. Past the end, type-2 nodes stay alive; others are ended with
- * tActiveAvalancheNode_end(node, 0).
+ * tActiveAvalancheNode::end(node, 0).
  *
  * @param currTime  time since the avalanche started, in seconds (On Tour currTime)
  * @return true while the node is still active, else false
@@ -1006,7 +1006,7 @@ bool tActiveAvalancheNode::update(float currTime)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tActiveAvalancheNode_end);
+INCLUDE_ASM("visualfx/avalanche", end__20tActiveAvalancheNodeb);
 #ifdef SKIP_ASM
 /**
  * Releases an active node from its avalanche node.
@@ -1034,7 +1034,7 @@ void tActiveAvalancheNode::end(bool force)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tActiveAvalanche_buildArray);
+INCLUDE_ASM("visualfx/avalanche", buildArray__16tActiveAvalanche);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 
@@ -1060,7 +1060,7 @@ void tActiveAvalanche::buildArray()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tActiveAvalanche_update);
+INCLUDE_ASM("visualfx/avalanche", update__16tActiveAvalanche);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1135,10 +1135,10 @@ static inline t4Vector pos_7EF8(const sAvObj_7EF8* o)
 /**
  * Runs one update step of an active avalanche.
  *
- * Adds cAvalanche_m_UpdateTimeStep to the clock and updates each node in the list (tActiveAvalancheNode_update), forgetting the
+ * Adds cAvalanche_m_UpdateTimeStep to the clock and updates each node in the list (tActiveAvalancheNode::update), forgetting the
  * object of each node that finished. Events whose time has come spawn their object as a new 0x6C-byte "AnimObject" node
  * if it has none, and play a ground-hit sound at its position. Sound cues whose frame has been reached play at their
- * object's sound position. When no node is active any more the avalanche ends (tActiveAvalanche_end).
+ * object's sound position. When no node is active any more the avalanche ends (tActiveAvalanche::end).
  */
 void tActiveAvalanche::update()
 {
@@ -1183,14 +1183,14 @@ void tActiveAvalanche::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tActiveAvalanche_end);
+INCLUDE_ASM("visualfx/avalanche", end__16tActiveAvalanche);
 #ifdef SKIP_ASM
 /**
  * Stops an active avalanche and releases what it holds.
  *
  * Frees the array at +0x8. If the avalanche is running (+0x0), every node in the list from +0x4 is ended with
- * tActiveAvalancheNode_end(node, 1), the running flag is cleared, the audio interface's avalanche sound is switched off
- * (cSSXAudio::Avalanche with 0) and the counter at +0x708 of the AI's +0xA8 object is decremented if non-zero.
+ * tActiveAvalancheNode::end(node, 1), the running flag is cleared, the audio interface's avalanche sound is switched
+ * off (cSSXAudio::Avalanche with 0) and the counter at +0x708 of the AI's +0xA8 object is decremented if non-zero.
  */
 void tActiveAvalanche::end()
 {
@@ -1215,7 +1215,7 @@ void tActiveAvalanche::end()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_SaveData);
+INCLUDE_ASM("visualfx/avalanche", SaveData__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Saves the avalanche data through cAvalanche_SaveData1() three times, for the extensions "xav", "sav" and
@@ -1232,7 +1232,7 @@ void cAvalanche::SaveData()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_writeData);
+INCLUDE_ASM("visualfx/avalanche", writeData__10cAvalancheiiiPcii);
 #ifdef SKIP_ASM
 extern "C" void FILESYS_writesync(int handle, int offset, void* data, int size, int prio);
 
@@ -1290,7 +1290,7 @@ int FILESYS_opensync_view(char* name, int mode, int prio, int* fd) __asm__("FILE
  * and records (a collision stores its time and its instance's m_RID). Clears the save request
  * cAvalanche::m_Save (On Tour m_Save).
  *
- * @param direct  byte-order flag for the writer cAvalanche_writeData (On Tour: littleEndian); the packed frames
+ * @param direct  byte-order flag for the writer cAvalanche::writeData (On Tour: littleEndian); the packed frames
  *                always pass 1
  * @param name  file extension
  */
@@ -1354,11 +1354,11 @@ extern "C" void cAvalanche_SaveData1(int direct, char* name)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_LoadData);
+INCLUDE_ASM("visualfx/avalanche", LoadData__10cAvalanche);
 #ifdef SKIP_ASM
 extern "C" int FILESYS_readsync(int fd, int off, void* data, int size, int prio);
-extern "C" void cAvalanche_end(void);
-extern "C" void cAvalanche_resolveDataPointers(void);
+extern "C" void end__10cAvalanche(void);
+extern "C" void resolveDataPointers__10cAvalanche(void);
 
 /**
  * Loads the current location's avalanche data file ("<location file>.sav") and resolves it.
@@ -1407,16 +1407,16 @@ void cAvalanche::LoadData()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_update);
+INCLUDE_ASM("visualfx/avalanche", update__10cAvalanche);
 #ifdef SKIP_ASM
 struct sAvalancheSlot {
     int active;
     char pad[0x18];
 };
 extern sAvalancheSlot cAvalanche_m_activeAvalanches[];
-extern "C" void cAvalanche_calculate(void);
-extern "C" int cAvalanche_triggerAvalanche(int a);
-extern "C" void tActiveAvalanche_update(void* self);
+extern "C" void calculate__10cAvalanche(void);
+extern "C" int triggerAvalanche__10cAvalanchei(int a);
+extern "C" void update__16tActiveAvalanche(void* self);
 
 /**
  * Runs the avalanche system for one frame while it is enabled.
@@ -1425,7 +1425,7 @@ extern "C" void tActiveAvalanche_update(void* self);
  * (cAvalanche::m_Recalc) is set and clears it and cAvalanche::m_badCookie; resolves the data pointers; while the
  * trigger flag (cAvalanche::m_Trigger) is set, triggers avalanche cAvalanche::m_AvalancheId (On Tour m_AvalancheId; a
  * negative flag fires once); once pointers are resolved and the update flag (cAvalanche::m_Update) is set, updates all
- * 16 active avalanches (tActiveAvalanche_update, On Tour tActiveAvalanche::update), a negative update flag again
+ * 16 active avalanches (tActiveAvalanche::update, On Tour tActiveAvalanche::update), a negative update flag again
  * counting as one-shot.
  */
 void cAvalanche::update()
@@ -1446,7 +1446,7 @@ void cAvalanche::update()
         if (cAvalanche::m_Enable != 0 && cAvalanche::m_resolved != 0 && cAvalanche::m_Update != 0) {
             int i;
             for (i = 0; i < 16; i++) {
-                tActiveAvalanche_update(&cAvalanche_m_activeAvalanches[i]);
+                update__16tActiveAvalanche(&cAvalanche_m_activeAvalanches[i]);
             }
             if (cAvalanche::m_Update < 0) {
                 cAvalanche::m_Update = 0;
@@ -1457,7 +1457,7 @@ void cAvalanche::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tActiveAvalancheNode_renderLines);
+INCLUDE_ASM("visualfx/avalanche", renderLines__20tActiveAvalancheNode);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1600,7 +1600,7 @@ void tActiveAvalancheNode::renderLines()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/avalanche", tActiveAvalanche_render);
+INCLUDE_ASM("visualfx/avalanche", render__16tActiveAvalanche);
 #ifdef SKIP_ASM
 struct sAvVert_D8EA8 {
     t4Vector uv;           // 0x0
@@ -1659,9 +1659,9 @@ void tActiveAvalanche::render()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_render);
+INCLUDE_ASM("visualfx/avalanche", render__10cAvalanche);
 #ifdef SKIP_ASM
-extern "C" void tActiveAvalanche_render(tActiveAvalanche* slot);
+extern "C" void render__16tActiveAvalanche(tActiveAvalanche* slot);
 
 static inline cGameViewMan* getViewMan_9130() { return SSXApp->Game->ViewMan; }
 
@@ -1696,7 +1696,7 @@ void cAvalanche::render()
         if (cAvalanche::m_Enable != 0)
         {
             for (int i = 0; i < 16; i++)
-                tActiveAvalanche_render((tActiveAvalanche*)(&cAvalanche_m_activeAvalanches[i]));
+                render__16tActiveAvalanche((tActiveAvalanche*)(&cAvalanche_m_activeAvalanches[i]));
         }
         ctx->m_pCurrentDrawState--;
     }
@@ -1780,7 +1780,7 @@ extern "C" void cAvalanche_addAvalancheNode(int id, tInstanceRecord* obj, float 
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_setAvalancheNodeEmitterData);
+INCLUDE_ASM("visualfx/avalanche", setAvalancheNodeEmitterData__10cAvalancheP15tInstanceRecordP13tParticleData);
 #ifdef SKIP_ASM
 /**
  * Sets the emitter parameters of the avalanche node bound to an instance and marks it as having an emitter.
@@ -1809,10 +1809,10 @@ void cAvalanche::setAvalancheNodeEmitterData(tInstanceRecord* inst, tParticleDat
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/avalanche", tAvalanche_calculate);
+INCLUDE_ASM("visualfx/avalanche", calculate__10tAvalanche);
 #ifdef SKIP_ASM
 /**
- * Runs tAvalancheNode_calculate() on every node of the avalanche, following each node's next link (+0xF4).
+ * Runs tAvalancheNode::calculate() on every node of the avalanche, following each node's next link (+0xF4).
  */
 void tAvalanche::calculate()
 {
@@ -1825,7 +1825,7 @@ void tAvalanche::calculate()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tAvalanche_getNode);
+INCLUDE_ASM("visualfx/avalanche", getNode__10tAvalancheP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns the node of this avalanche bound to an instance, or 0.
@@ -1848,13 +1848,13 @@ tAvalancheNode* tAvalanche::getNode(tInstanceRecord* id)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_calculate);
+INCLUDE_ASM("visualfx/avalanche", calculate__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Recalculates every avalanche, then saves and reloads the data file.
  *
- * Ends the active avalanches, runs tAvalanche_calculate on each, then cAvalanche_SaveData and
- * cAvalanche_LoadData.
+ * Ends the active avalanches, runs tAvalanche::calculate on each, then cAvalanche::SaveData and
+ * cAvalanche::LoadData.
  */
 void cAvalanche::calculate()
 {
@@ -1868,13 +1868,13 @@ void cAvalanche::calculate()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", tAvalanche_addGroundCollision);
+INCLUDE_ASM("visualfx/avalanche", addGroundCollision__10tAvalancheiP14tAvalancheNode);
 #ifdef SKIP_ASM
 /**
  * Records a ground collision in this avalanche's table: a time and the position of @p stop in the node list.
  *
  * Does nothing once m_numGroundCollisions reaches 64. Otherwise counts the nodes from m_nodeList up to @p stop
- * (through m_next) and stores (@p time, that index) as the next m_groundCollisions entry. tAvalancheNode_calculate
+ * (through m_next) and stores (@p time, that index) as the next m_groundCollisions entry. tAvalancheNode::calculate
  * calls it; the entries are later sorted with compareAvalancheGroundCollisions.
  *
  * @param time  the time to record (stored as a short)
@@ -1897,7 +1897,7 @@ void tAvalanche::addGroundCollision(int time, tAvalancheNode* stop)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_triggerAvalanche);
+INCLUDE_ASM("visualfx/avalanche", triggerAvalanche__10cAvalanchei);
 #ifdef SKIP_ASM
 extern tActiveAvalancheNode D_act_D97A8[] __asm__("cAvalanche_m_activeNodes");
 
@@ -1987,9 +1987,9 @@ int cAvalanche::triggerAvalanche(int id)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_end);
+INCLUDE_ASM("visualfx/avalanche", end__10cAvalanche);
 #ifdef SKIP_ASM
-// cAvalanche_m_activeAvalanches as its real type (cAvalanche_update declares it earlier in the unit with its own
+// cAvalanche_m_activeAvalanches as its real type (cAvalanche::update declares it earlier in the unit with its own
 // element type).
 extern tActiveAvalanche activeAvalanchesForEnd[] __asm__("cAvalanche_m_activeAvalanches");
 
@@ -2024,7 +2024,7 @@ void cAvalanche::end()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_reset);
+INCLUDE_ASM("visualfx/avalanche", reset__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Deletes all avalanches and nodes and frees the loaded avalanche data.
@@ -2059,7 +2059,7 @@ void cAvalanche::reset()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_getTransform);
+INCLUDE_ASM("visualfx/avalanche", getTransform__10cAvalancheP15tInstanceRecordR8t4Matrix);
 #ifdef SKIP_ASM
 /**
  * Builds the world transform of the active avalanche node bound to an instance.
@@ -2087,7 +2087,7 @@ void cAvalanche::getTransform(tInstanceRecord* id, t4Matrix& out)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_writeToReplayFrame);
+INCLUDE_ASM("visualfx/avalanche", writeToReplayFrame__10cAvalancheP15cReplayFramePtr);
 #ifdef SKIP_ASM
 struct cAvalanche_writeToReplayFrame_sSlot {
     int* av;
@@ -2124,13 +2124,14 @@ void cAvalanche::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_readFromReplayFrame);
+INCLUDE_ASM("visualfx/avalanche", readFromReplayFrame__10cAvalancheP15cReplayFramePtr);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sFrame_RR {
     char b[96];
 };
-// cAvalanche_m_activeAvalanches as its real type (cAvalanche_update declares it earlier in the unit with its own view).
+// cAvalanche_m_activeAvalanches as its real type (cAvalanche::update declares it earlier in the unit with its own
+// view).
 extern tActiveAvalanche D_slots_RR[] __asm__("cAvalanche_m_activeAvalanches");
 sFrame_RR getFrameData_RR(void* self, float t) __asm__("tActiveAvalancheNode_getFrameData");
 
@@ -2206,9 +2207,9 @@ INCLUDE_ASM("visualfx/avalanche", cAvalanche_resolve);
 /**
  * Installs a loaded avalanche data chunk as the current avalanche file.
  *
- * Calls cAvalanche_reset, frees cAvalanche::m_filedata if it is deletable, then stores @p data as the (non-deletable)
+ * Calls cAvalanche::reset, frees cAvalanche::m_filedata if it is deletable, then stores @p data as the (non-deletable)
  * file. A file whose first word is not 0x2BEEF00 is dropped and cAvalanche::m_badCookie is set; otherwise the flag is
- * cleared and cAvalanche_resolveDataPointers fixes up the file.
+ * cleared and cAvalanche::resolveDataPointers fixes up the file.
  *
  * @param data  the loaded avalanche chunk
  */
@@ -2231,7 +2232,7 @@ extern "C" void cAvalanche_resolve(void* data)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", cAvalanche_resolveDataPointers);
+INCLUDE_ASM("visualfx/avalanche", resolveDataPointers__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Points the avalanche nodes at their records in the loaded data file.
@@ -2307,7 +2308,8 @@ struct sAvInfo_A1C0 {
     bool any;                   // 0x1C
 };
 extern sVec4_A1C0 t4vect_Zero_view __asm__("t4vect_Zero");
-// cAvalanche_m_activeAvalanches as its real type (cAvalanche_update declares it earlier in the unit with its own view).
+// cAvalanche_m_activeAvalanches as its real type (cAvalanche::update declares it earlier in the unit with its own
+// view).
 extern tActiveAvalanche activeAvalanches_A1C0[] __asm__("cAvalanche_m_activeAvalanches");
 
 // PORT: PS2-only VU0 inline asm (vector subtract).

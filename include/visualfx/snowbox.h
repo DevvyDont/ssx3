@@ -14,8 +14,8 @@
 #include "ui/uithing.h"           /* tARGB */
 #include "bx/memory.h"
 
-// cSnowBox::mSnowBoxType. [O] On Tour's enum eSnowBoxType, names and values. [U] cSnowBox_update takes the flake
-// colours and sizes for 0 and the fluff ones for 1; cSnowBox_render draws RenderSnowBoxFlakes / RenderSnowBoxFluffs.
+// cSnowBox::mSnowBoxType. [O] On Tour's enum eSnowBoxType, names and values. [U] cSnowBox::update takes the flake
+// colours and sizes for 0 and the fluff ones for 1; cSnowBox::render draws RenderSnowBoxFlakes / RenderSnowBoxFluffs.
 enum eSnowBoxType { eSnowBoxFlake = 0, eSnowBoxFluff = 1 };
 
 struct t4Matrix;
@@ -48,10 +48,10 @@ struct cSnowBox {
     char unk_0B4[0xC];              // 0x0B4 padding
 
     // Methods bound to their retail symbols by asm labels.
-    void resetWind() __asm__("cSnowBox_resetWind__FPv");
-    void update(const tWorldPainterSnowfallParameters& params) __asm__("cSnowBox_update");
-    void updateForCameraPosition(const t4Vector& delta) __asm__("cSnowBox_updateForCameraPosition");
-    void render(t4Matrix& snowMatrix, float x, float y, float z) __asm__("cSnowBox_render");
+    void resetWind();
+    void update(const tWorldPainterSnowfallParameters& params);
+    void updateForCameraPosition(const t4Vector& delta);
+    void render(t4Matrix& snowMatrix, float x, float y, float z);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cSnowBox(int viewNum, int snowBoxType, float boxScale, float flakeSize, float opacity, float gravity)
@@ -85,13 +85,13 @@ CHECK_SIZE(cSnowBox, 0xC0);
 
 // The per-box parameters the renderer draws a snow box's flakes and fluffs from (On Tour struct tSnowBoxData, 0x90;
 // On Tour also has a ctor). [O] cGraphicsMan::RenderSnowBoxFlakes(const tSnowBoxData&) /
-// RenderSnowBoxFluffs(const tSnowBoxData&); [R] cSnowBox_render fills one on the stack and
+// RenderSnowBoxFluffs(const tSnowBoxData&); [R] cSnowBox::render fills one on the stack and
 // cPS2GraphicsMan::RenderSnowBoxFlakes / RenderSnowBoxFluffs read it (views sPtObj_1310 / sPtObj_16F0: five quadwords
 // and the matrix at 0x50) at the On Tour offsets.
 struct tSnowBoxData {
-    t4Vector mParticleOffset;       // 0x00 [O]; [R] cSnowBox_render: the box offset
-    tARGB mColour;                  // 0x10 [O]; [R] cSnowBox_render: the colour (A, R, G, B)
-    int mNumFlakes;                 // 0x20 [O]; [R] cSnowBox_render copies cSnowBox::mNumFlakes
+    t4Vector mParticleOffset;       // 0x00 [O]; [R] cSnowBox::render: the box offset
+    tARGB mColour;                  // 0x10 [O]; [R] cSnowBox::render: the colour (A, R, G, B)
+    int mNumFlakes;                 // 0x20 [O]; [R] cSnowBox::render copies cSnowBox::mNumFlakes
     int mRandSeed;                  // 0x24 [O]; [R] cSnowBox::mRandSeed
     int mRandSeed2;                 // 0x28 [O]; [R] cSnowBox::mRandSeed2
     int mRandSeed3;                 // 0x2C [O]; [R] cSnowBox::mRandSeed3
@@ -103,7 +103,7 @@ struct tSnowBoxData {
     float mMaxY;                    // 0x44 [O]
     float mMaxZ;                    // 0x48 [O]
     float mBoxScale;                // 0x4C [O]; [R] the quadword's w
-    t4Matrix mSnowBoxToWorldMatrix; // 0x50 [O]; [R] cSnowBox_render: from cSnowBox::mBoxMatrix
+    t4Matrix mSnowBoxToWorldMatrix; // 0x50 [O]; [R] cSnowBox::render: from cSnowBox::mBoxMatrix
 };
 
 CHECK_OFFSET(tSnowBoxData, mParticleOffset, 0x00);
@@ -120,11 +120,11 @@ CHECK_OFFSET(tSnowBoxData, mSnowBoxToWorldMatrix, 0x50);
 CHECK_SIZE(tSnowBoxData, 0x90);
 
 // One view's snowfall settings (On Tour struct tWorldPainterSnowfallParameters, 0x40; names and offsets [O]).
-// [U] cSnowFall_update fills one per view on the stack, from the debug toggles (cSnowfallToggles_m_*) or the render
-// state manager (cRenderStateMan_SnowIntensity ...), and passes the box's view entry to cSnowBox_update, which reads
+// [U] cSnowFall::update fills one per view on the stack, from the debug toggles (cSnowfallToggles_m_*) or the render
+// state manager (cRenderStateMan_SnowIntensity ...), and passes the box's view entry to cSnowBox::update, which reads
 // it.
 struct tWorldPainterSnowfallParameters {
-    float mFlakeRatio;              // 0x00 [O]; [U] cRenderStateMan_SnowIntensity; cSnowBox_update: flakes = it * 500
+    float mFlakeRatio;              // 0x00 [O]; [U] cRenderStateMan_SnowIntensity; cSnowBox::update: flakes = it * 500
     float mFlakeWindRatio;          // 0x04 [O]; [U] cRenderStateMan_WindIntensity; flake wind = it * 500
     float mFluffRatio;              // 0x08 [O]; [U] cRenderStateMan_SnowFluffItensity; fluffs = it * 6
     float mFluffWindRatio;          // 0x0C [O]; [U] cRenderStateMan_SnowFluffWindIntensity; fluff wind = it * 250

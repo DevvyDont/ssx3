@@ -11,7 +11,7 @@
 // visualfx/snowfall (0x002E5920 ctor .. 0x002E62C8 readFromReplayFrame) and visualfx/all_in_one_visualfx (0x002F8168,
 // the empty writeToReplayFrame__FPv).
 //
-// Size 0x60: [R] cGame::load does operator new(0x60, "SnowFall") + cSnowFall_cSnowFall(p, 2) (src/main/game.cpp);
+// Size 0x60: [R] cGame::load does operator new(0x60, "SnowFall") + cSnowFall::cSnowFall(p, 2) (src/main/game.cpp);
 // the ctor writes the vptr, the twelve box pointers and both vectors (sq). On Tour: 0x60 as well (its cObjNode is
 // 0xC, but t4Vector's 16-byte alignment puts mLastCameraPosition at 0x40 in both builds; mSnowBoxes is On Tour 0xC,
 // retail 0x10).
@@ -21,7 +21,7 @@
 // are cObjNode's defaults). cGame's serialize / load call slots 12 / 13 through the vptr at 0xC.
 //
 // Derives from cObjNode; its own members FLAT, like main/game.h. Evidence tags:
-//   [R] retail ctor cSnowFall_cSnowFall, dtor cSnowFall__cSnowFall and the 0x60 allocation;
+//   [R] retail ctor cSnowFall::cSnowFall, dtor cSnowFall__cSnowFall and the 0x60 allocation;
 //   [P] tools/layout_xlate.py pairs four preview methods with retail (only the dtor's vptr store at 0xC to measure:
 //       preview == retail); no inline accessors;
 //   [U] how retail code uses the field;
@@ -48,13 +48,12 @@ struct cSnowFall : public cObjNode {
                                         //      the view's camera position (+0x20 of its cGame::ViewMan entry) minus it
                                         //      is the boxes' move this frame, then it is overwritten
 
-    // Methods bound to their retail symbols by asm labels.
-    cSnowFall(int bucket) __asm__("cSnowFall_cSnowFall");
+    cSnowFall(int bucket);
     virtual ~cSnowFall();   // g++'s own symbol _$_9cSnowFall (the retail label renamed)
-    virtual void update() __asm__("cSnowFall_update");
-    virtual void render() __asm__("cSnowFall_render");
-    virtual void writeToReplayFrame(cBxReplayFrame*) __asm__("cSnowFall_writeToReplayFrame__FPv");
-    virtual void readFromReplayFrame(cBxReplayFrame*) __asm__("cSnowFall_readFromReplayFrame");
+    virtual void update();
+    virtual void render();
+    virtual void writeToReplayFrame(cBxReplayFrame*);
+    virtual void readFromReplayFrame(cBxReplayFrame*);
 };
 
 CHECK_OFFSET(cSnowFall, mSnowBoxes, 0x10);

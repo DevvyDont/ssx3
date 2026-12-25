@@ -56,7 +56,7 @@ struct tWPRegion;
 struct tWPNameField;
 
 struct tWPNameField {
-    // m_nameId[1] of a resolved field (name ours). [U] cRenderStateMan_resolveIrradianceName replaces the name in
+    // m_nameId[1] of a resolved field (name ours). [U] cRenderStateMan::resolveIrradianceName replaces the name in
     // m_nameId[0] with its id and stores this; cRenderStateMan_Irradiance resolves a field without it first.
     enum { kResolved = 0x123400 };
     union {

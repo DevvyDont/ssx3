@@ -890,7 +890,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", PlayNISList__16cSSXScriptEngine8eNISList
  * Starts playing a NIS list and makes it the engine's playing list.
  *
  * If the list does not end up in state 3 (probably playing), the engine goes back to no playing list (2);
- * cRenderStateMan_setInNIS() is told 1 when play starts and 0 when it does not.
+ * cRenderStateMan::setInNIS() is told 1 when play starts and 0 when it does not.
  *
  * @param i  NIS list (eNISList)
  * @param startWithTransitionIn  nonzero to start with the transition in
@@ -2026,7 +2026,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", MakeTransitionObject__16cSSXScriptEngine
 // cTransitionObj's constructor, called on a fade's buffer. Retail fills the white fade's colour after the
 // allocation, straight into the constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks), and
 // shares that code with the coloured fade, so both fades are built by hand.
-void* cTransitionObj_cTransitionObj(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
+void* cTransitionObj_cTransitionObj(void* self) __asm__("__14cTransitionObj");
 
 static inline cFade_TObj* initFx_27A4A0(cFade_TObj* p, const tARGB& col)
 {
@@ -3097,7 +3097,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", ClearNISPlayListState__16cSSXScriptEngin
  * Marks no NIS list as playing, if one was.
  *
  * When mPlayingNISList is not 2 (none): sets it to 2, clears mNumFramesNoSkip, calls cSSXAudio::EndTransportMusic() on the game
- * audio object and cRenderStateMan_setInNIS(0), which clears a render-state pointer and its enabled flag. Does nothing
+ * audio object and cRenderStateMan::setInNIS(0), which clears a render-state pointer and its enabled flag. Does nothing
  * otherwise.
  */
 void cSSXScriptEngine::ClearNISPlayListState()

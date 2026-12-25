@@ -504,7 +504,7 @@ struct sModel_EE88 {
  * the character's locator in cIrradianceDataBase_TheDataBase ("moby" .. "viggo", "fe_map" for others; characters 7 and 8, and 0 when +0xCD0
  * is set, use "elise", so the "nate" and "psymon" cases are never reached), moved by the model's hips bone; it is set
  * on the graphics manager (vtable entry 69). The draw state's layer bits (5-9) take the rider's draw layer when it is
- * not negative while the model (cAnimModel::render) and the attached-emitter FX (cAttachedEmitterFX_render) render, then are put
+ * not negative while the model (cAnimModel::render) and the attached-emitter FX (cAttachedEmitterFX::render) render, then are put
  * back.
  *
  */

@@ -3,7 +3,7 @@
 // SSX 3 draws one sun per view (cSunHalo, visualfx/lensfx): cSunHalo_Process places it from the world painter's sun
 // record of render state 6 (7 for the second view) and draws nothing, samples no depth and lights no flare when the
 // record's SunType is -1; cSunHalo::Render takes its colour, intensity (the sprite's alpha), radius and texture from
-// the record and cSunHalo_RenderLens scales the flares by its LensIntensity. SSX 3's courses paint the record per
+// the record and cSunHalo::RenderLens scales the flares by its LensIntensity. SSX 3's courses paint the record per
 // region (tWPInGameData_Sun::blend); location 22 has no painter data, so every query ends in setDefaults (type 0,
 // colour, intensity, lens and radius 1, yaw and pitch 0: the default direction, 107 and 16 degrees) and every imported
 // course had a full sun and flares from that one direction, night and indoor courses too (SUN.md 1).
@@ -40,7 +40,8 @@
 #include "tracks.h"
 
 extern tRenderState cRenderStateMan_m_state[];  // visualfx/renderstateman (8 rows; the sun reads rows 6 and 7)
-extern int cRenderStateMan_m_initialized;       // 0 before cRenderStateMan_init and after its purge (the rows' queries)
+extern int cRenderStateMan_m_initialized;       // 0 before cRenderStateMan::init and after its purge (the rows'
+                                                //       queries)
 extern "C" char* getenv(const char* name);     // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" double strtod(const char* text, char** end);
 extern "C" int atoi(const char* text);

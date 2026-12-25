@@ -226,7 +226,7 @@ extern void* cWScriptMan_TheWScriptMan;
  *
  * In order: the frame start (cReplayFramePtr::writeRewind), a 0x18-byte time block (AIgetseed), the object-id counters
  * cSortObjNode::ObjNodeSortIndex and cSortObjNode::ObjNodeNoSortIndex, the BE state, the game and its AI (their save
- * virtuals), cAvalanche_writeToReplayFrame (where the restore reads the avalanche), the world-script manager,
+ * virtuals), cAvalanche::writeToReplayFrame (where the restore reads the avalanche), the world-script manager,
  * TheCrowdMan2d, TheCrowdMan3d, the multi-particle manager, the object buckets (cReplay::saveBucket with 1,
  * cReplay::saveDeadBucket) and the AI's focus manager. cReplay::restoreFrame() reads them back in the same order.
  *

@@ -43,7 +43,7 @@ struct cVidEngine {
                                 //       40
     int mRestoreCutSceneMode;   // 0x14 [U] cVidEngine::PlayVideo sets 1 when the cut-scene transition manager's state
                                 //      (+0x10) is neither 0 nor 2, then forces regular mode; ResetVideoEngine clears it
-                                //      and calls cCutSceneTransitionMan_ForceToCutSceneMode
+                                //      and calls cCutSceneTransitionMan::ForceToCutSceneMode
     // 0x18: g++ 2.95's vptr ([R] cVidEngine::cVidEngine and ~cVidEngine store cVidEngine_vtbl (D_00482228);
     //       cSSXScriptEngine overwrites it with cSSXScriptEngine_cVidEngine_vtbl; [P] preview 0x10)
 

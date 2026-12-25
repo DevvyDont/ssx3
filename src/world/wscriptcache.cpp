@@ -499,12 +499,12 @@ extern "C" void flushWorldLightCache(void)
 INCLUDE_ASM("world/wscriptcache", getHaloRadius__FPv);
 #ifdef SKIP_ASM
 /**
- * Forwards to cLensFxMan_getHaloRadius and returns its result.
+ * Forwards to cLensFxMan::getHaloRadius and returns its result.
  *
  * cChunkResolve_resolveHalo uses it to get the radius for a halo type.
  *
  * @param type  the halo type bits (flags & 0x70)
- * @return cLensFxMan_getHaloRadius's result
+ * @return cLensFxMan::getHaloRadius's result
  */
 float getHaloRadius(int type)
 {

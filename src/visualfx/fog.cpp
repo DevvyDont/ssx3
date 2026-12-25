@@ -10,7 +10,7 @@
 #include "libc.h"
 
 //100%
-INCLUDE_ASM("visualfx/fog", cFogParticleMan_cFogParticleMan);
+INCLUDE_ASM("visualfx/fog", __15cFogParticleMan);
 #ifdef SKIP_ASM
 /**
  * Constructs the base fog-sprite manager with no queued sprites (miNumSphere 0).
@@ -24,7 +24,7 @@ cFogParticleMan::cFogParticleMan()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/fog", cFogParticleMan_render);
+INCLUDE_ASM("visualfx/fog", render__15cFogParticleMan);
 #ifdef SKIP_ASM
 extern "C" int cFogParticleMan__FogSortFuc(tFogSortKey* lhs, tFogSortKey* rhs);
 struct RS_BF98 {
@@ -87,7 +87,7 @@ static inline void G3_BF98(int c, int f, int g, int e, int d) {
  * Does nothing while miNumSphere is 0. Otherwise sorts the first miNumSphere 8-byte sort keys at
  * cFogParticleMan::mSortKey (On Tour cFogParticleMan::mSortKey) with qsort and the comparator
  * cFogParticleMan__FogSortFuc, pushes a copy of the graphics manager's top render-state record (GrMan +0xE84) and sets
- * several of its fields, calls virtual slot 3 (platformrender, cPS2FogParticleMan_platformrender in
+ * several of its fields, calls virtual slot 3 (platformrender, cPS2FogParticleMan::platformrender in
  * cPS2FogParticleMan), pops the state and resets miNumSphere to 0.
  */
 void cFogParticleMan::render()
@@ -121,7 +121,7 @@ void cFogParticleMan::render()
 INCLUDE_ASM("visualfx/fog", cFogParticleMan__FogSortFuc);
 #ifdef SKIP_ASM
 /**
- * Compares two fog sort keys by their view depth (miZ, +4), for the qsort in cFogParticleMan_render: the deeper key
+ * Compares two fog sort keys by their view depth (miZ, +4), for the qsort in cFogParticleMan::render: the deeper key
  * sorts first.
  *
  * @param lhs  the first key
@@ -140,7 +140,7 @@ extern "C" int cFogParticleMan__FogSortFuc(tFogSortKey* lhs, tFogSortKey* rhs)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/fog", cPS2FogParticleMan_addFogInstance);
+INCLUDE_ASM("visualfx/fog", addFogInstance__18cPS2FogParticleManPCP23tParticleInstanceRecordii);
 #ifdef SKIP_ASM
 struct sV4_C190 {
     float x, y, z, w;
@@ -473,7 +473,7 @@ void cPS2FogParticleMan::addFogInstance(tParticleInstanceRecord* const* instance
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/fog", cPS2FogParticleMan_platformrender);
+INCLUDE_ASM("visualfx/fog", platformrender__18cPS2FogParticleMan);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct sDma_C7B0 {
@@ -515,7 +515,7 @@ static inline int FBits_C7B0(float f) { return *(int*)&f; }
 /**
  * Draws the queued fog sprites as GS sprite primitives, far to near, in DMA chunks.
  *
- * Called through slot 3 of the cPS2FogParticleMan vtable (cPS2FogParticleMan_vtbl) by cFogParticleMan_render after it has sorted the
+ * Called through slot 3 of the cPS2FogParticleMan vtable (cPS2FogParticleMan_vtbl) by cFogParticleMan::render after it has sorted the
  * sort keys in cFogParticleMan::mSortKey. Each chunk holds at most (SPRMan buffer size - 4) * 2 / 5 - 1 sprites. For a
  * chunk it opens a packet at the graphics manager's current buffer address (+0x5A00) with cPS2ScratchPad::claimBuffer,
  * writes a DMA cnt tag, a VIF DIRECT code, a GIF tag that sets PRIM to 0x56 (textured, alpha-blended sprite) and a

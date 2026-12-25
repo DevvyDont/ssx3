@@ -59,7 +59,7 @@ rom:0x4B1B4 reloc:MIPS_HI16 symbol:D_004BA348
 rom:0x4B1B8 reloc:MIPS_HI16 symbol:cBERules_mRules
 // main/sectionman cSectionMan_loadSection (tools/gen/reloc_from_diff.py)
 rom:0x12E444 reloc:MIPS_LO16 symbol:cSectionMan_mSectionMap
-// render/plants cPlants_update (tools/gen/reloc_from_diff.py)
+// render/plants update__7cPlants (tools/gen/reloc_from_diff.py)
 rom:0x28FFE0 reloc:MIPS_LO16 symbol:t4vect_ZAxis
 
 // main/sectionman cSectionMan_activateSection: four more `addiu $2/$3, $6, %lo(cSectionMan_mSectionMap)` that splat

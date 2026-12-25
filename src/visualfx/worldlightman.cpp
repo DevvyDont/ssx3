@@ -43,11 +43,11 @@ INCLUDE_ASM("visualfx/worldlightman", getRealTimeLights);
 /**
  * Fetches the real-time lights for a lit object from the game's world light manager.
  *
- * Calls cWorldLightMan_getRealTimeLights(SSXApp->Game->WorldLightMan, @p litObject, bit 12 of the object's +0x8 as the
+ * Calls cWorldLightMan::getRealTimeLights(SSXApp->Game->WorldLightMan, @p litObject, bit 12 of the object's +0x8 as the
  * force flag). cPS2GraphicsMan_RenderModel calls it.
  *
  * @param litObject  the object being lit
- * @return the lights (cWorldLightMan_getRealTimeLights)
+ * @return the lights (cWorldLightMan::getRealTimeLights)
  */
 extern "C" cIrradiance* getRealTimeLights(tInstanceRecord* litObject) {
     return SSXApp->Game->WorldLightMan->getRealTimeLights(litObject, ((int) (litObject->m_iFlags) >> 0xC) & 1);
@@ -55,7 +55,7 @@ extern "C" cIrradiance* getRealTimeLights(tInstanceRecord* litObject) {
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_cWorldLightMan);
+INCLUDE_ASM("visualfx/worldlightman", __14cWorldLightManP7cBXNash);
 #ifdef SKIP_ASM
 struct cWorldPainterManArg;
 void *cWorldPainterMan_getQuery(void *, cWorldPainterManArg *)
@@ -88,7 +88,7 @@ INCLUDE_ASM("visualfx/worldlightman", _$_14cWorldLightMan);
  * Destroys the world light manager: its world-painter query, its light cache, then itself.
  *
  * Deletes the world-painter query (m_pWPQuery) through its virtual destructor if set, calls
- * cWorldLightMan_purgeLightCache (purgeLightCache) and frees the manager when bit 0 of g++'s delete flag is set.
+ * cWorldLightMan::purgeLightCache (purgeLightCache) and frees the manager when bit 0 of g++'s delete flag is set.
  */
 cWorldLightMan::~cWorldLightMan()
 {
@@ -100,7 +100,7 @@ cWorldLightMan::~cWorldLightMan()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_initLightCache);
+INCLUDE_ASM("visualfx/worldlightman", initLightCache__14cWorldLightMan);
 #ifdef SKIP_ASM
 /**
  * Sets up the world light cache: eight empty light slots with their "RTLOverlapList" buffers and 32 free
@@ -136,7 +136,7 @@ void cWorldLightMan::initLightCache()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_purgeLightCache);
+INCLUDE_ASM("visualfx/worldlightman", purgeLightCache__14cWorldLightMan);
 #ifdef SKIP_ASM
 /**
  * Frees the world light manager's light cache.
@@ -153,7 +153,7 @@ void cWorldLightMan::purgeLightCache()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_getRealTimeLights);
+INCLUDE_ASM("visualfx/worldlightman", getRealTimeLights__14cWorldLightManP15tInstanceRecordi);
 #ifdef SKIP_ASM
 extern char cIrradianceDataBase_TheDataBase[];
 
@@ -166,11 +166,11 @@ struct tBoundBoxCtor : tBoundBox {
     }
 };
 
-extern "C" tLightCacheEntry* cWorldLightMan_evictHashTableEntry(cWorldLightMan* self, int priority);
-extern "C" tOverlapListNode* cWorldLightMan_evictOverlapNode(cWorldLightMan* self, int priority);
+extern "C" tLightCacheEntry* evictHashTableEntry__14cWorldLightMani(cWorldLightMan* self, int priority);
+extern "C" tOverlapListNode* evictOverlapNode__14cWorldLightMani(cWorldLightMan* self, int priority);
 extern "C" void cWorldLightMan_IntersectLights1(cWorldLightMan* self, void* a1, void* a2, cIrradiance* a3, int count);
 extern "C" void cInstanceNode_buildMeshMat(void* obj, int a1, t4Matrix* out);
-extern "C" cIrradiance* cRenderStateMan_getCustomIrradiance(void);
+extern "C" cIrradiance* getCustomIrradiance__15cRenderStateMan(void);
 
 // The translation row of a matrix. Same-layout cast: t4Vector only adds constructors to t4Vector.
 static inline t4Vector Trans_5400(const t4Matrix& m)
@@ -214,14 +214,14 @@ static inline void Link_5400(tLightCacheEntry** heads, int slot, tLightCacheEntr
  *
  * The entry is looked up by the instance id (m_RID) in the 32-chain hash LightCacheHashTable (chain (id >> 8) & 0x1F);
  * a new one comes from the 32 entries of LightCacheArray (count m_uiNumLightCacheEntry) or, when they are used up,
- * from cWorldLightMan_evictHashTableEntry, the least recently used. Its tick (iTick) becomes
+ * from cWorldLightMan::evictHashTableEntry, the least recently used. Its tick (iTick) becomes
  * cAppMan_TheAppMan->TimerTick. The position is the translation of cInstanceNode_buildMeshMat when the instance has a
  * mesh node (m_pActiveNode), else that of its m_fmTransform; with @p force it is re-read for a known entry, which
  * relights after a move of more than 10 and reloads its irradiance after more than 500.
  *
- * On a relight the entry's overlap node (pOverlapNode, taken from cWorldLightMan_evictOverlapNode unless it still
+ * On a relight the entry's overlap node (pOverlapNode, taken from cWorldLightMan::evictOverlapNode unless it still
  * belongs to this entry) gets a 2000-unit box around the position, rebuilt with cOverlapList::gettyped when new or
- * left. A reload sets the target irradiance (ObjIrradiance) to cRenderStateMan_getCustomIrradiance's custom one while
+ * left. A reload sets the target irradiance (ObjIrradiance) to cRenderStateMan::getCustomIrradiance's custom one while
  * cRenderStateMan::m_hasCustomIrradiance is set; otherwise it queries the world painter (m_pWPQuery) at the position
  * and uses the object irradiance name (accessor 40), else the light irradiance name (37), else the default
  * cIrradianceDataBase::mDefaultId. The current set (RTlightInfo) is then the target plus the 4 strongest lights of the
@@ -307,7 +307,7 @@ cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
         }
         if (reload) {
             if (cRenderStateMan::m_hasCustomIrradiance != 0) {
-                node->ObjIrradiance = *cRenderStateMan_getCustomIrradiance();
+                node->ObjIrradiance = *getCustomIrradiance__15cRenderStateMan();
             } else {
                 tWorldPainterQuery* world = m_pWPQuery;
                 world->queryPosition(node->pos.x, node->pos.y, -99999.0f);
@@ -360,14 +360,14 @@ extern "C" void cWorldLightMan_flushOverlapCache(sWorldLight* lights)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_evictHashTableEntry);
+INCLUDE_ASM("visualfx/worldlightman", evictHashTableEntry__14cWorldLightMani);
 #ifdef SKIP_ASM
 /**
  * Takes the least recently used light-cache entry for reuse: the one of the 32 with the lowest tick, unlinked from its
  * hash chain.
  *
  * Entries with a tick (iTick) of @p priority or more are never picked. The chain (LightCacheHashTable) is
- * (RID >> 8) & 0x1F; the entry is unlinked through its pNext and pPrev links. cWorldLightMan_getRealTimeLights calls
+ * (RID >> 8) & 0x1F; the entry is unlinked through its pNext and pPrev links. cWorldLightMan::getRealTimeLights calls
  * it when all 32 entries are in use.
  *
  * @param priority  the current tick (cAppMan_TheAppMan->TimerTick)
@@ -406,13 +406,13 @@ tLightCacheEntry* cWorldLightMan::evictHashTableEntry(int priority)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_evictOverlapNode);
+INCLUDE_ASM("visualfx/worldlightman", evictOverlapNode__14cWorldLightMani);
 #ifdef SKIP_ASM
 // getRealTimeLights declares this function under its C name; define it under a second name bound to the symbol.
 /**
  * Takes an overlap node for reuse: the first free one (id -1) of the 8, else the one with the oldest tick.
  *
- * Nodes with a tick of @p iCurrentTick or more are never picked. cWorldLightMan_getRealTimeLights calls it when an entry needs an overlap
+ * Nodes with a tick of @p iCurrentTick or more are never picked. cWorldLightMan::getRealTimeLights calls it when an entry needs an overlap
  * node.
  *
  * @param iCurrentTick  the current tick (cAppMan_TheAppMan +0x18)
@@ -446,7 +446,7 @@ extern "C" void cWorldLightMan_IntersectLights(cWorldLightMan* self, void* a1, v
  * Adds the strongest lights of an overlap list at a point to a light set.
  *
  * cWorldLightMan_IntersectLights picks up to @p count lights (at most 32) by intensity at @p pos; each found one is
- * added to @p irradiance with cIrradiance::addWorldLight. cWorldLightMan_getRealTimeLights calls it with 4 lights and the cache
+ * added to @p irradiance with cIrradiance::addWorldLight. cWorldLightMan::getRealTimeLights calls it with 4 lights and the cache
  * entry's light set.
  *
  * @param pos  the point to light
@@ -470,14 +470,14 @@ void cWorldLightMan::IntersectLights1(void* pos, void* overlapList, cIrradiance*
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_IntersectLights);
 #ifdef SKIP_ASM
-extern "C" float cWorldLightMan_GetIntensity(cWorldLightMan* a, t4Vector* b, tLightRecord* light);
+extern "C" float GetIntensity__14cWorldLightManRC8t4VectorRC12tLightRecord(cWorldLightMan* a, t4Vector* b, tLightRecord* light);
 
 
 /**
  * Picks the up to @p max strongest lights of an overlap list at a point, best first.
  *
  * Walks the list's typed space nodes (numtyped, typed[]) of type 6 (lights; m_iIntersect[2]), scores each with
- * cWorldLightMan_GetIntensity and keeps the best @p max in @p outp in descending order (cleared to null first); a light must beat the
+ * cWorldLightMan::GetIntensity and keeps the best @p max in @p outp in descending order (cleared to null first); a light must beat the
  * weakest kept score, and scores of 0 or less never count. Called by cWorldLightMan_IntersectLights1 and cRider::updateActiveLights (8
  * lights at the rider's hips).
  *
@@ -523,7 +523,7 @@ void cWorldLightMan::IntersectLights(const t4Vector& point, cOverlapList* mgr, t
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_GetIntensity);
+INCLUDE_ASM("visualfx/worldlightman", GetIntensity__14cWorldLightManRC8t4VectorRC12tLightRecord);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -595,7 +595,7 @@ static inline float Pow_5D30(float x, int n)
  * Returns a light's intensity at a point, by light type (eNEWLightType): directional, spot, point or ambient.
  *
  * A directional light (+0x10) returns the scale (+0x18). Spot and point lights need the point within the radius (+0x1C,
- * cWorldLightMan_CalcLightDist); the result is scale * intensity (+0x14) * the falloff (with s = 100 / distance below
+ * cWorldLightMan::CalcLightDist); the result is scale * intensity (+0x14) * the falloff (with s = 100 / distance below
  * 1: s, s^2 or s^3 for falloff 1, 2 or 3 at +0x64, else 1) * the distance fade (1, or 1 - (distance - 3750) * 0.0008
  * for a radius of 5000 or more past 3750). A spot also needs the cosine to the light direction at least the outer value
  * (+0x60) and multiplies by cosine^n (n = +0x65) inside the inner value (+0x5C), else by inner^n scaled linearly
@@ -647,7 +647,7 @@ float cWorldLightMan::GetIntensity(const t4Vector& point, const tLightRecord& lp
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_CalcLightDist);
+INCLUDE_ASM("visualfx/worldlightman", CalcLightDist__14cWorldLightManPC8t4VectorPC12tLightRecordPfN23);
 #ifdef SKIP_ASM
 /**
  * Measures a point against a light: fails outside the light's radius, else returns the distance, its inverse and the

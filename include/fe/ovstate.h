@@ -88,7 +88,7 @@ struct cOVState : public cUIState {
     bool mAllowPauseMenu;       // 0x04C [P] allowPauseMenu (preview 0x48); [R] cOVState_cOVState zeroes it;
                                 //       [U] cOVState::allowPauseMenu returns it
     int mRestoreCutSceneMode;   // 0x050 [O]; [U] cOVState::onCreateScreen sets it when Game->CutSceneTransitionMan's
-                                //       mode is 1 or 3 (after cCutSceneTransitionMan_ForceToRegularMode), onDestroyScreen undoes it (cCutSceneTransitionMan_ForceToCutSceneMode)
+                                //       mode is 1 or 3 (after cCutSceneTransitionMan::ForceToRegularMode), onDestroyScreen undoes it (cCutSceneTransitionMan::ForceToCutSceneMode)
     int mRemovePDA;             // 0x054 [O]; [R] zeroed by cOVState_cOVState; [U] cOVState::onDestroyScreen calls
                                 //       cOVStateManager_removePDATemplate when it is set
     char mszChatBuff[0x40];     // 0x058 [O] (On Tour: char[63]); [R] cOVState_cOVState copies " " into it (sh);

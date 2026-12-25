@@ -36,11 +36,11 @@
 
 #ifdef SKIP_ASM
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern "C" void cWakeParams_Clear(cWakeParams* self);
+extern "C" void Clear__11cWakeParams(cWakeParams* self);
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cWakeParams_Clear);
+INCLUDE_ASM("visualfx/dynamicsprayfx", Clear__11cWakeParams);
 #ifdef SKIP_ASM
 /**
  * Clears a board wake's parameter block: zeroes its three vectors (+0x0, +0x10, +0x20) and the words at +0x30 and
@@ -1495,7 +1495,7 @@ static inline float wakeClamp1120(float v, float lo, float hi)
  * nothing and clears the rate (+0x14). Otherwise the glow (+0x1C) jumps to 1 in animation category 30 (layer 2,
  * cRiderAnimBase_getCurrentAnimCategory) and decays by 0.1 a second otherwise; the blink flag (+0x18) toggles every
  * period (+0x24: 0.4 s on, 0.4 to 1.0 s off by the glow). The alpha is (glow + 0.5) * (1 - (value + 5) * 0.04), clamped
- * to 0..2, where value is cRenderStateMan_Temperature for the rider (kRiderVt_getAIIndex), so the puffs fade out as that value rises
+ * to 0..2, where value is cRenderStateMan::Temperature for the rider (kRiderVt_getAIIndex), so the puffs fade out as that value rises
  * to 20. While blinking on with alpha above 0.02 the rate grows by 18 to 24 a second and each whole unit emits one
  * white puff with settings set 4 (+0x2C, +0x478..+0x480) plus 150 units along the head's z axis.
  */

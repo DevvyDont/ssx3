@@ -4118,9 +4118,9 @@ struct tTriggerMiniAvalancheData {
 };
 CHECK_SIZE(tTriggerMiniAvalancheData, 0x8);
 /**
- * Script function (gLunoCFunctions[94]): triggers an avalanche (cAvalanche_triggerAvalanche).
+ * Script function (gLunoCFunctions[94]): triggers an avalanche (cAvalanche::triggerAvalanche).
  *
- * Calls cAvalanche_triggerAvalanche with the avalanche id when cAvalanche_m_badCookie is 0.
+ * Calls cAvalanche::triggerAvalanche with the avalanche id when cAvalanche_m_badCookie is 0.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)
@@ -4184,7 +4184,7 @@ INCLUDE_ASM("wscript/wscriptfunc", SetAvalancheEmitterDataFunc);
  * instance.
  *
  * When InstId is not -1 the instance is looked up (no current-instance shortcut; a missing one passes 0) and
- * cAvalanche_setAvalancheNodeEmitterData copies the parameters to its node.
+ * cAvalanche::setAvalancheNodeEmitterData copies the parameters to its node.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)

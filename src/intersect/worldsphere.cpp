@@ -30,7 +30,7 @@ INCLUDE_ASM("intersect/worldsphere", __12cWorldSphereRC8t4Vectorfi);
  *
  * Clears the flag words (isTransformed, useRejectNormal), sets the precision to low when @p flag is set, else medium,
  * stores the centre (cen, origCen) and radius (rad, origRad), and builds the bounding box (centre +/- radius, w = 1)
- * with the centre as its centre. Called by tAvalancheNode_calculate.
+ * with the centre as its centre. Called by tAvalancheNode::calculate.
  *
  * @param sphereCenter  the centre (On Tour acen)
  * @param sphereRadius  the radius (On Tour arad)

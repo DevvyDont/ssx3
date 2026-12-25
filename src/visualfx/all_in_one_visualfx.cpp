@@ -521,7 +521,7 @@ extern "C" int func_002F7BC8(int arg0) {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cLensFxMan_SetNumViews);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", SetNumViews__10cLensFxMani);
 #ifdef SKIP_ASM
 /**
  * Sets the lens effect manager's view count (+0x6490).
@@ -536,7 +536,7 @@ void cLensFxMan::SetNumViews(int numViews)
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cLensFxMan_Lock);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", Lock__10cLensFxManb);
 #ifdef SKIP_ASM
 /**
  * Sets the lens effect manager's lock flag (+0x6494).
@@ -575,8 +575,8 @@ INCLUDE_ASM("visualfx/all_in_one_visualfx", cVisualEffect__cVisualEffect);
 /**
  * Destroys a visual effect: re-installs the base vtable cVisualEffect_vtbl and frees the object when bit 0 of @p flags is set.
  *
- * It is the destructor slot of cVisualEffect_vtbl, whose next slots are cVisualEffect_update__FPv, cVisualEffect_render__FPv and
- * cVisualEffect_deferredRender__FPv.
+ * It is the destructor slot of cVisualEffect_vtbl, whose next slots are cVisualEffect::update, cVisualEffect::render and
+ * cVisualEffect::deferredRender.
  *
  * @param flags  g++ destructor flags; bit 0 frees the object
  */
@@ -590,7 +590,7 @@ extern "C" void cVisualEffect__cVisualEffect(cVisualEffect* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cVisualEffect_update__FPv);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", update__13cVisualEffect);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base visual effect's per-frame update.
@@ -603,12 +603,12 @@ void cVisualEffect::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cVisualEffect_render__FPv);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", render__13cVisualEffect);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base visual effect's render.
  *
- * It is the slot after cVisualEffect_update__FPv in cVisualEffect_vtbl and in the effect vtables built on it.
+ * It is the slot after cVisualEffect::update in cVisualEffect_vtbl and in the effect vtables built on it.
  */
 void cVisualEffect::render()
 {
@@ -616,7 +616,7 @@ void cVisualEffect::render()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cVisualEffect_deferredRender__FPv);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", deferredRender__13cVisualEffect);
 #ifdef SKIP_ASM
 /**
  * Draws nothing: cVisualEffect's deferredRender has an empty body.
@@ -643,7 +643,7 @@ extern "C" void* cAvalanche_cAvalanche(cAvalanche* self)
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_Enable);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", Enable__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_Enable.
@@ -658,7 +658,7 @@ int* cAvalanche::Enable() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_Recalc);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", Recalc__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_Recalc.
@@ -673,7 +673,7 @@ int* cAvalanche::Recalc() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_Brightness);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", Brightness__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_Brightness;
 
@@ -690,7 +690,7 @@ int* cAvalanche::Brightness() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_UseLightMapColour);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", UseLightMapColour__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_UseLightMapColour.
@@ -705,7 +705,7 @@ int* cAvalanche::UseLightMapColour() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_UseEndColour);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", UseEndColour__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_UseEndColour.
@@ -720,7 +720,7 @@ int* cAvalanche::UseEndColour() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_SquareLerp);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", SquareLerp__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_SquareLerp.
@@ -735,7 +735,7 @@ int* cAvalanche::SquareLerp() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_Save);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", Save__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_Save.
@@ -750,7 +750,7 @@ int* cAvalanche::Save() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_Load);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", Load__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_Load.
@@ -765,7 +765,7 @@ int* cAvalanche::Load() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_MinImpactVelocity);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", MinImpactVelocity__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_MinImpactVelocity;
 
@@ -782,7 +782,7 @@ int* cAvalanche::MinImpactVelocity() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_RenderEmitters);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", RenderEmitters__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_RenderEmitters.
@@ -797,7 +797,7 @@ int* cAvalanche::RenderEmitters() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_RenderLines);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", RenderLines__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_RenderLines (the word before cAvalanche::m_Trigger).
@@ -812,7 +812,7 @@ int* cAvalanche::RenderLines() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_Trigger);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", Trigger__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_Trigger.
@@ -827,7 +827,7 @@ int* cAvalanche::Trigger() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_Update);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", Update__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_Update.
@@ -842,7 +842,7 @@ int* cAvalanche::Update() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_UpdateTimeStep);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", UpdateTimeStep__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_UpdateTimeStep;
 
@@ -859,7 +859,7 @@ int* cAvalanche::UpdateTimeStep() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_RotationalVelocityScale);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", RotationalVelocityScale__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_RotationalVelocityScale;
 
@@ -876,7 +876,7 @@ int* cAvalanche::RotationalVelocityScale() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_RandomBounceChance);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", RandomBounceChance__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_RandomBounceChance;
 
@@ -893,7 +893,7 @@ int* cAvalanche::RandomBounceChance() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_RandomBounceVelocityScaleXY);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", RandomBounceVelocityScaleXY__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_RandomBounceVelocityScaleXY;
 
@@ -910,7 +910,7 @@ int* cAvalanche::RandomBounceVelocityScaleXY() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_RandomBounceVelocityScaleZ);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", RandomBounceVelocityScaleZ__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_RandomBounceVelocityScaleZ;
 
@@ -927,7 +927,7 @@ int* cAvalanche::RandomBounceVelocityScaleZ() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_RandomBounceVelocityScale);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", RandomBounceVelocityScale__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_RandomBounceVelocityScale;
 
@@ -944,7 +944,7 @@ int* cAvalanche::RandomBounceVelocityScale() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_AvalancheId);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", AvalancheId__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_AvalancheId.
@@ -959,7 +959,7 @@ int* cAvalanche::AvalancheId() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_Gravity);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", Gravity__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_Gravity;
 
@@ -976,7 +976,7 @@ int* cAvalanche::Gravity() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_VelocityDamping);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", VelocityDamping__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_VelocityDamping;
 
@@ -994,7 +994,7 @@ int* cAvalanche::VelocityDamping() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_NormalVelocityScale);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", NormalVelocityScale__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_NormalVelocityScale;
 
@@ -1011,7 +1011,7 @@ int* cAvalanche::NormalVelocityScale() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_ForwardVelocityScale);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", ForwardVelocityScale__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_ForwardVelocityScale;
 
@@ -1028,7 +1028,7 @@ int* cAvalanche::ForwardVelocityScale() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_NormalToForwardScale);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", NormalToForwardScale__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_NormalToForwardScale;
 
@@ -1045,7 +1045,7 @@ int* cAvalanche::NormalToForwardScale() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_MaxVelocity);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", MaxVelocity__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_MaxVelocity;
 
@@ -1062,7 +1062,7 @@ int* cAvalanche::MaxVelocity() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_Damping);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", Damping__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_Damping;
 
@@ -1079,7 +1079,7 @@ int* cAvalanche::Damping() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_NumParticles);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", NumParticles__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the avalanche setting cAvalanche::m_NumParticles.
@@ -1094,7 +1094,7 @@ int* cAvalanche::NumParticles() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_DefaultSize);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", DefaultSize__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_DefaultSize;
 
@@ -1111,7 +1111,7 @@ int* cAvalanche::DefaultSize() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_PatchColourScale);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", PatchColourScale__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_PatchColourScale;
 
@@ -1145,7 +1145,7 @@ extern "C" int *cAvalanche_PatchColourScale2(void) {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_Seed);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", Seed__10cAvalanche);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_Seed;
 
@@ -1162,10 +1162,10 @@ int* cAvalanche::Seed() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_unresolve);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", unresolve__10cAvalanche);
 #ifdef SKIP_ASM
 /**
- * Calls cAvalanche_reset, passing its argument registers through untouched.
+ * Calls cAvalanche::reset, passing its argument registers through untouched.
  *
  * Nothing in the retail code references it.
  */
@@ -1174,7 +1174,7 @@ void cAvalanche::unresolve() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_fileDataDeleteable);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", fileDataDeleteable__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns cAvalanche::m_fileDataDeleteable.
@@ -1188,7 +1188,7 @@ int cAvalanche::fileDataDeleteable() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAvalanche_isBadCookie);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", isBadCookie__10cAvalanche);
 #ifdef SKIP_ASM
 /**
  * Returns cAvalanche::m_badCookie.
@@ -1335,7 +1335,7 @@ cSplashToggles::~cSplashToggles()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAttachedEmitterFX_ShouldDisableSnowTrailSpray);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", ShouldDisableSnowTrailSpray__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 /**
  * Returns @p arg0's mDisableSnowTrailSpray (set while an emitter sits on attach point 25).
@@ -1350,7 +1350,7 @@ int cAttachedEmitterFX::ShouldDisableSnowTrailSpray()
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAttachedEmitterFX_writeToReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -1362,7 +1362,7 @@ void cAttachedEmitterFX::writeToReplayFrame() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAttachedEmitterFX_readFromReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", readFromReplayFrame__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -1374,7 +1374,7 @@ void cAttachedEmitterFX::readFromReplayFrame() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cTransitionMan_IsTransitionActive);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", IsTransitionActive__14cTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Returns whether a transition is playing (+0x44) of a screen transition manager.
@@ -1390,7 +1390,7 @@ int cTransitionMan::IsTransitionActive()
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cTransitionMan_IsWaitingForScreenGrab);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", IsWaitingForScreenGrab__14cTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Returns whether the manager is still requesting its screen grab (+0x64) of a screen transition manager.
@@ -1406,7 +1406,7 @@ int cTransitionMan::IsWaitingForScreenGrab()
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cTransitionMan_GetTransitionInitiator);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", GetTransitionInitiator__14cTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Returns the initiator of the current transition (+0x78) of a screen transition manager.
@@ -1422,12 +1422,12 @@ int cTransitionMan::GetTransitionInitiator()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cTransitionMan_GetViewIndex__FPv);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", GetViewIndex__14cTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Returns the view index the manager serves (+0x74) of a screen transition manager.
  *
- * It reads the view index cTransitionMan_cTransitionMan stores. It is the slot after cTransitionMan_IsTransitionPending in the
+ * It reads the view index cTransitionMan::cTransitionMan stores. It is the slot after cTransitionMan::IsTransitionPending in the
  * cTransitionMan script-object vtable cTransitionMan_cScriptObjTransition_vtbl.
  *
  * @return the view index
@@ -1439,7 +1439,7 @@ int cTransitionMan::GetViewIndex()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cTransitionMan_IsUsingTexture);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", IsUsingTexture__14cTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Returns whether the transition uses the screen grab texture (+0x60) of a screen transition manager.
@@ -1497,12 +1497,12 @@ extern "C" void cFade_TObj__cFade_TObj(cFade_TObj* self, int flags)
 //100%
 INCLUDE_ASM("visualfx/all_in_one_visualfx", cFade_TObj_cFade_TObj);
 #ifdef SKIP_ASM
-void cTransitionObj_cTransitionObj(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
+void cTransitionObj_cTransitionObj(void* self) __asm__("__14cTransitionObj");
 
 /**
  * Constructs a fade transition object of a colour.
  *
- * Runs the transition object constructor cTransitionObj_cTransitionObj, installs cFade_TObj_vtbl and stores @p colour (a, r, g, b) at +0x4.
+ * Runs the transition object constructor cTransitionObj::cTransitionObj, installs cFade_TObj_vtbl and stores @p colour (a, r, g, b) at +0x4.
  * Nothing in the retail code references it.
  *
  * @param colour  the fade colour
@@ -1575,7 +1575,7 @@ cSnowfallToggles::~cSnowfallToggles()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cSnowFall_writeToReplayFrame__FPv);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__9cSnowFallP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes nothing to the replay frame: cSnowFall's writeToReplayFrame has an empty body.
@@ -1634,12 +1634,12 @@ void cCutSceneTransitionMan__cCutSceneTransitionMan(void* vself, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cCutSceneTransitionMan_GetCurrentState);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", GetCurrentState__22cCutSceneTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Returns the state (+0x10) of a cut-scene transition manager.
  *
- * The state is the one cCutSceneTransitionMan_StartCutScene switches on (0 regular, 1 cut scene, 2 going out, 3 going
+ * The state is the one cCutSceneTransitionMan::StartCutScene switches on (0 regular, 1 cut scene, 2 going out, 3 going
  * in). Nothing in the retail code references it.
  *
  * @return the state

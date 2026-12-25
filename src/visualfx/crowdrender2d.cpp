@@ -165,7 +165,7 @@ void* cCrowdAnim2D_cCrowdAnim2D(void* memory, void* renderer)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/crowdrender2d", cCrowdAnim2D_advanceFrame);
+INCLUDE_ASM("visualfx/crowdrender2d", advanceFrame__12cCrowdAnim2DiiPi);
 #ifdef SKIP_ASM
 /**
  * Steps a crowd animation frame according to its play mode and returns the new frame.
@@ -231,7 +231,7 @@ int cCrowdAnim2D::advanceFrame(int frame, int n, int* mode)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/crowdrender2d", cCrowdAnim2D_update);
+INCLUDE_ASM("visualfx/crowdrender2d", update__12cCrowdAnim2D);
 #ifdef SKIP_ASM
 struct sCrowdAnimDef_BAC0 {
     int f0;

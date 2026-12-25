@@ -237,7 +237,7 @@ extern short cCrowdMan2d_sharedPose[];
  * Updates the 2D crowd manager once per frame: the crowd animation, the shared frame, the marker lifetimes, then the
  * marker spawns.
  *
- * Calls cCrowdAnim2D_update on the animation (+0x4) and copies its current frame texture id (+0x10) into the first
+ * Calls cCrowdAnim2D::update on the animation (+0x4) and copies its current frame texture id (+0x10) into the first
  * short of cCrowdMan2d_sharedPose; counts down each live marker of the 40-entry ring (+0x2230 in each 0x20-byte entry); then calls
  * cCrowdMan2d::spawnMarkers. cGame::update calls it.
  */

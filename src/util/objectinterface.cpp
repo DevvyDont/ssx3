@@ -428,7 +428,7 @@ void* cObjectInterface_getInstanceMan()
 INCLUDE_ASM("util/objectinterface", cObjectInterface_getAvaSplineTransform__FPv);
 #ifdef SKIP_ASM
 /**
- * Gets an instance's avalanche-spline transform: forwards to cAvalanche_getTransform.
+ * Gets an instance's avalanche-spline transform: forwards to cAvalanche::getTransform.
  *
  * cAvaSplineModifier's update calls it with its Instance and its Transform (+0x40).
  *

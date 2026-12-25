@@ -1456,7 +1456,7 @@ static inline int isBetter_003378C0(tIntersectInfo* a, tIntersectInfo* b)
  *
  * Collects up to 128 hits with cBXNash::staticObjectIntersect and returns -1.0 when there are none. Otherwise picks the hit whose
  * parameter (Iparam) is closest to the query's virtual slot 3 (On Tour GetIdealParam); ties go to an instance hit over
- * a patch hit, then to the smaller m_RID (of the instances, or of the patches). Called by tAvalancheNode_calculate and
+ * a patch hit, then to the smaller m_RID (of the instances, or of the patches). Called by tAvalancheNode::calculate and
  * cAirPredictor::simStep.
  *
  * @param query  the query (On Tour cWorldIntersectType)

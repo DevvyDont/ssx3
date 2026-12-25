@@ -15,7 +15,7 @@
 #include "visualfx/attachedemitterfx.h"
 
 //100%
-INCLUDE_ASM("visualfx/boltonfx", tBoltOnFXEntry_tBoltOnFXEntry__FPv);
+INCLUDE_ASM("visualfx/boltonfx", __14tBoltOnFXEntry);
 #ifdef SKIP_ASM
 /**
  * Constructs a bolt-on FX entry with no emitter: sets the emitter index (+0x0) to -1 (tBoltOnFXEntry::kNoEmitter).
@@ -28,7 +28,7 @@ tBoltOnFXEntry::tBoltOnFXEntry() : mEmitter(kNoEmitter)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/boltonfx", cBoltOnFXInterface_cBoltOnFXInterface);
+INCLUDE_ASM("visualfx/boltonfx", __18cBoltOnFXInterfaceP6cRiderP18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 /**
  * Constructs a rider's bolt-on effect set ("cBoltOnFXInterface"): the attached particle emitters its equipment carries.
@@ -49,7 +49,7 @@ cBoltOnFXInterface::cBoltOnFXInterface(cRider* rider, cAttachedEmitterFX* emitte
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/boltonfx", cBoltOnFXInterface_cBoltOnFXInterface1);
+INCLUDE_ASM("visualfx/boltonfx", __18cBoltOnFXInterfacePiP18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 /**
  * Constructs a front-end character's bolt-on effect set ("cBoltOnFXInterface"), keyed by a character id instead of a
@@ -69,12 +69,12 @@ cBoltOnFXInterface::cBoltOnFXInterface(int* charIdPtr, cAttachedEmitterFX* emitt
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boltonfx", cBoltOnFXInterface_clearEntries);
+INCLUDE_ASM("visualfx/boltonfx", clearEntries__18cBoltOnFXInterface);
 #ifdef SKIP_ASM
 /**
  * Marks all 15 entries of a bolt-on effect set as free (emitter index -1).
  *
- * The two constructors cBoltOnFXInterface_cBoltOnFXInterface and cBoltOnFXInterface_cBoltOnFXInterface1 call it.
+ * The two constructors cBoltOnFXInterface::cBoltOnFXInterface and cBoltOnFXInterface::cBoltOnFXInterface call it.
  */
 void cBoltOnFXInterface::clearEntries()
 {
@@ -91,7 +91,7 @@ INCLUDE_ASM("visualfx/boltonfx", _$_18cBoltOnFXInterface);
 /**
  * Destroys a bolt-on effect set: releases every attached emitter it still holds, then frees the object when asked.
  *
- * Releases each used entry's emitter from the owner with cAttachedEmitterFX_deleteEmitter and marks it free; g++
+ * Releases each used entry's emitter from the owner with cAttachedEmitterFX::deleteEmitter and marks it free; g++
  * re-installs cBoltOnFXInterface_vtbl first and frees the object when asked. It is the destructor slot of
  * cBoltOnFXInterface_vtbl.
  */
@@ -108,16 +108,16 @@ cBoltOnFXInterface::~cBoltOnFXInterface()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boltonfx", cBoltOnFXInterface_findOrCreateEntry);
+INCLUDE_ASM("visualfx/boltonfx", findOrCreateEntry__18cBoltOnFXInterfaceii);
 #ifdef SKIP_ASM
-extern "C" int cBoltOnFXInterface_createEntry(cBoltOnFXInterface* self, int a1, int a2);
+extern "C" int createEntry__18cBoltOnFXInterfaceii(cBoltOnFXInterface* self, int a1, int a2);
 
 /**
  * Returns the entry of a bolt-on effect set that holds an emitter of @p kind on @p itemId, creating one when there is
  * none.
  *
- * Searches the 15 entries for a used one with item +0x4 == @p itemId and kind +0x8 == @p kind; otherwise cBoltOnFXInterface_createEntry
- * creates it. cBoltOnFXInterface_rebuild calls it.
+ * Searches the 15 entries for a used one with item +0x4 == @p itemId and kind +0x8 == @p kind; otherwise cBoltOnFXInterface::createEntry
+ * creates it. cBoltOnFXInterface::rebuild calls it.
  *
  * @param kind  the particle effect kind
  * @param itemId  the item (attach point) id
@@ -137,12 +137,12 @@ int cBoltOnFXInterface::findOrCreateEntry(int kind, int itemId)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boltonfx", cBoltOnFXInterface_createEntry);
+INCLUDE_ASM("visualfx/boltonfx", createEntry__18cBoltOnFXInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Creates an attached emitter of a given kind on an item in the first free entry of a bolt-on effect set.
  *
- * The emitter comes from cAttachedEmitterFX_createEmitter on the owner (+0xC); the entry stores its index, @p y as the item (+0x4) and @p
+ * The emitter comes from cAttachedEmitterFX::createEmitter on the owner (+0xC); the entry stores its index, @p y as the item (+0x4) and @p
  * x as the kind (+0x8). Returns 0 when all 15 entries are in use, so the caller then marks entry 0.
  *
  * @param x  the particle effect kind
@@ -166,10 +166,10 @@ int cBoltOnFXInterface::createEntry(int x, int y)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boltonfx", cBoltOnFXInterface_rebuild);
+INCLUDE_ASM("visualfx/boltonfx", rebuild__18cBoltOnFXInterface);
 #ifdef SKIP_ASM
 struct sLensItem_CCB8 {
-    // An unused kind or item id (name ours): [U] cBoltOnFXInterface_rebuild skips the bolt or the item slot.
+    // An unused kind or item id (name ours): [U] cBoltOnFXInterface::rebuild skips the bolt or the item slot.
     enum { kNone = -1 };
     char pad0[4];
     short slot;                 // 0x4
@@ -188,9 +188,9 @@ struct sLensItem_CCB8 {
  * cRider::getCheatIdentity (cRider::getIdentity below 10); for a front-end character (+0x8) cBEBoltInterface::getCharProfile with the
  * current UI state's +0x44 and the id. Then walks the character's 0x38-byte bolt definitions (cBEBoltDB::getNumCharBolts count,
  * cBEBoltDB::getCharBolts) and, for each one with a kind (+0x11, not -1) whose part is fitted (the record's table at +0x288 for
- * slot +0x4; normal characters below 10 also need flag 0x10), marks cBoltOnFXInterface_findOrCreateEntry's entry for each of its two items
+ * slot +0x4; normal characters below 10 also need flag 0x10), marks cBoltOnFXInterface::findOrCreateEntry's entry for each of its two items
  * (+0x12, +0x13) as used; kinds of 50 and up use kinds k-50 and k-49. Unused entries' emitters are released with
- * cAttachedEmitterFX_deleteEmitter. Clears the dirty flag (+0x0).
+ * cAttachedEmitterFX::deleteEmitter. Clears the dirty flag (+0x0).
  *
  */
 void cBoltOnFXInterface::rebuild()
@@ -269,10 +269,10 @@ void cBoltOnFXInterface::rebuild()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/boltonfx", cBoltOnFXInterface_updateIfDirty);
+INCLUDE_ASM("visualfx/boltonfx", updateIfDirty__18cBoltOnFXInterface);
 #ifdef SKIP_ASM
 /**
- * Rebuilds a bolt-on effect set (cBoltOnFXInterface_rebuild) when it is marked dirty (+0x0).
+ * Rebuilds a bolt-on effect set (cBoltOnFXInterface::rebuild) when it is marked dirty (+0x0).
  *
  * cRider::updateSplitMiscFX and cFERider::update call it each frame.
  */

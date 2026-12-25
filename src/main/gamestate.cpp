@@ -1683,7 +1683,7 @@ INCLUDE_ASM("main/gamestate", gainFocus__23cGFSessionTeleportStatei);
 #ifdef SKIP_ASM
 // cTransitionObj's constructor: the white fade is built by hand, as retail fills its colour after the allocation,
 // straight into the constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks).
-void* cTransitionObj_cTransitionObj(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
+void* cTransitionObj_cTransitionObj(void* self) __asm__("__14cTransitionObj");
 
 
 /**

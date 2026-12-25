@@ -21,7 +21,7 @@
 // (0x00487F30, 13 cObjNode slots: 1 dtor cCutSceneTransitionMan__cCutSceneTransitionMan__FPv, 2 update; 3-13 cObjNode's).
 //
 // Derives from cObjNode; its own members FLAT, like main/game.h. Evidence tags:
-//   [R] retail ctor cCutSceneTransitionMan_cCutSceneTransitionMan and the 0x48 allocation;
+//   [R] retail ctor cCutSceneTransitionMan::cCutSceneTransitionMan and the 0x48 allocation;
 //   [P] the July 2003 preview's inline GetCurrentState (lw 0x10: tools/layout_xlate.py has no paired offset to
 //       measure a shift, and the retail out-of-line copy reads the same offset);
 //   [U] how retail code uses the field;
@@ -52,7 +52,7 @@ struct cCutSceneTransitionMan : public cObjNode {
     int mCurrentState;                  // 0x10 [O] eCurrentState: 0 regular, 1 cut scene, 2 blending out, 3 blending in;
                                         //      [P] GetCurrentState (lw 0x10); [R] ctor 0; [U] StartCutScene 3,
                                         //      EndCutScene 2, ForceToRegularMode 0, ForceToCutSceneMode 1; update and
-                                        //      Pause test 2 / 3; cCutSceneTransitionMan_GetCurrentState
+                                        //      Pause test 2 / 3; cCutSceneTransitionMan::GetCurrentState
     float mfCurrentTime;                // 0x14 [O]; [U] Start/EndCutScene reset or rescale it (lwc1/swc1), update adds
                                         //      1.0 / (float) the app manager's word +0x10
     float mfLengthOfTime;               // 0x18 [O]; [U] Start/EndCutScene store the blend time, update compares and
@@ -66,16 +66,15 @@ struct cCutSceneTransitionMan : public cObjNode {
                                         //      format 2, else 1, 0.125, 0.75, 0.75, 0.63); ForceToCutSceneMode passes
                                         //      its address to slot 41; update lerps to its four floats
 
-    // Methods bound to their retail symbols by asm labels.
-    cCutSceneTransitionMan(int bucket) __asm__("cCutSceneTransitionMan_cCutSceneTransitionMan");
-    void StartCutScene(float dur) __asm__("cCutSceneTransitionMan_StartCutScene");
-    void EndCutScene(float fadeTime) __asm__("cCutSceneTransitionMan_EndCutScene");
-    void ForceToRegularMode() __asm__("cCutSceneTransitionMan_ForceToRegularMode");
-    void ForceToCutSceneMode() __asm__("cCutSceneTransitionMan_ForceToCutSceneMode");
-    void Pause(bool up) __asm__("cCutSceneTransitionMan_Pause");
-    void FindTVParameters() __asm__("cCutSceneTransitionMan_FindTVParameters");
-    int GetCurrentState() __asm__("cCutSceneTransitionMan_GetCurrentState");
-    virtual void update() __asm__("cCutSceneTransitionMan_update");
+    cCutSceneTransitionMan(int bucket);
+    void StartCutScene(float dur);
+    void EndCutScene(float fadeTime);
+    void ForceToRegularMode();
+    void ForceToCutSceneMode();
+    void Pause(bool up);
+    void FindTVParameters();
+    int GetCurrentState();
+    virtual void update();
 };
 
 CHECK_OFFSET(cCutSceneTransitionMan, mCurrentState, 0x10);

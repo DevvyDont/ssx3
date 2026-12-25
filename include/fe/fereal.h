@@ -102,8 +102,8 @@ struct cFE : public cFadeScreen {
     char mBoltFileManager[0xB4030]; // 0x1A70 [P] getBoltFileManager returns this + 0x1A70 (no On Tour member); [R]
                                     //       cFEBoltFileManager::cFEBoltFileManager(this + 0x1A70) (its ctor), cFEBoltFileManager::~cFEBoltFileManager(.., 2) in _$_3cFE;
                                     //       extent: up to mFXLoader
-    cFXLoader* mFXLoader;           // 0xB5AA0 [O]; [R] cFE::cFE: cMemMan_alloc(1, "FXLoader_FE") + cFXLoader_cFXLoader;
-                                    //       cFE__cFE destroys it when set
+    cFXLoader* mFXLoader;           // 0xB5AA0 [O]; [R] cFE::cFE: cMemMan_alloc(1, "FXLoader_FE") +
+                                    //       cFXLoader::cFXLoader; cFE__cFE destroys it when set
     char unk_B5AA4[0xC];            // 0xB5AA4 tail padding (16-byte alignment; no access)
 
     // Methods bound to their retail symbols by asm labels (the destructor is _$_3cFE; the constructor's body is the C
@@ -144,7 +144,7 @@ struct cRealFE : public cFE {
     //       Tour has no such member); [R] cFEBoltFileManager::cFEBoltFileManager(this + 0x1A70) (its ctor),
     //       cFEBoltFileManager::~cFEBoltFileManager(.., 2) in cFE__cFE; extent: up to mFXLoader; [U] load / purge /
     //       update (cFEBoltFileManager::init / cFEBoltFileManager::purge / cFEBoltFileManager::update) pass its address
-    //   mFXLoader 0xB5AA0 [O]; [R] cFE::cFE: cMemMan_alloc(1, "FXLoader_FE") + cFXLoader_cFXLoader;
+    //   mFXLoader 0xB5AA0 [O]; [R] cFE::cFE: cMemMan_alloc(1, "FXLoader_FE") + cFXLoader::cFXLoader;
     //       cFE__cFE destroys it when set
     //   unk_B5AA4 0xB5AA4 tail padding (cFE is 16-byte aligned; no access)
     // --- cRealFE

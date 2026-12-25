@@ -188,7 +188,7 @@ cSnowBox::cSnowBox(int viewNum, int snowBoxType, float boxScale, float flakeSize
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/snowfall", cSnowBox_resetWind__FPv);
+INCLUDE_ASM("visualfx/snowfall", resetWind__8cSnowBox);
 #ifdef SKIP_ASM
 /**
  * Resets a snow box's wind so it is recomputed.
@@ -217,7 +217,7 @@ cSnowBox::~cSnowBox()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/snowfall", cSnowBox_update);
+INCLUDE_ASM("visualfx/snowfall", update__8cSnowBoxRC31tWorldPainterSnowfallParameters);
 #ifdef SKIP_ASM
 static inline float FXRand_4F50(float lo, float hi)
 {
@@ -256,10 +256,10 @@ static inline void BringIntoRange_4F50(float& v, float range)
  * mFluffWindRatio * 250 wind. When the wind timer mCurrentTimeToWindChange runs out the old wind mWindNext is kept in
  * mWindLast and a new one is picked: the strength along the mWindRotation angle, mixed with random flurries by
  * mSnowFlurries, for 1 to 5 seconds. mOffset moves by the blended wind and the fall (mGravity * mGravityMultiplier)
- * times the frame time (1 / cAppMan_TheAppMan->TimerHz) and is wrapped into the box size mBoxScale. cSnowFall_update
+ * times the frame time (1 / cAppMan_TheAppMan->TimerHz) and is wrapped into the box size mBoxScale. cSnowFall::update
  * calls it per box.
  *
- * @param params  the snowfall parameters filled by cSnowFall_update
+ * @param params  the snowfall parameters filled by cSnowFall::update
  */
 void cSnowBox::update(const tWorldPainterSnowfallParameters& params)
 {
@@ -321,7 +321,7 @@ void cSnowBox::update(const tWorldPainterSnowfallParameters& params)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/snowfall", cSnowBox_updateForCameraPosition);
+INCLUDE_ASM("visualfx/snowfall", updateForCameraPosition__8cSnowBoxRC8t4Vector);
 #ifdef SKIP_ASM
 static inline void wakeWrap5430(float& r, float v, float s)
 {
@@ -337,7 +337,7 @@ static inline void wakeWrap5430(float& r, float v, float s)
 /**
  * Moves a snow box's offset by the camera's movement and wraps it back into the box size.
  *
- * Subtracts @p delta from mOffset and wraps each axis into the box size (mBoxScale). cSnowFall_render calls it with
+ * Subtracts @p delta from mOffset and wraps each axis into the box size (mBoxScale). cSnowFall::render calls it with
  * the camera's change in position.
  *
  * @param delta  the camera movement since the last frame
@@ -359,7 +359,7 @@ void cSnowBox::updateForCameraPosition(const t4Vector& delta)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/snowfall", cSnowBox_render);
+INCLUDE_ASM("visualfx/snowfall", render__8cSnowBoxR8t4Matrixfff);
 #ifdef SKIP_ASM
 // t4Matrix copied through the VU0 registers (lqc2/sqc2), as retail's inlined matrix copies.
 struct t4MatrixVu0 : t4Matrix {
@@ -488,7 +488,7 @@ static inline void wakeSubEq55D8(t4Vector& a, const cQuad128& b)
  * divided by mBoxScale and shifted by one box toward the cell (@p x, @p y, @p z) to (x+1, y+1, z+1), minus 1.5; the
  * colour (mColourR..B) and mOpacity times 128; mNumFlakes and the three random seeds; and the cell bounds with
  * mFlakeSize and mBoxScale. Type 0 (mSnowBoxType) draws through RenderSnowBoxFlakes (GrMan slot 85), type 1 through
- * RenderSnowBoxFluffs (slot 86). cSnowFall_render calls it for each box.
+ * RenderSnowBoxFluffs (slot 86). cSnowFall::render calls it for each box.
  *
  * @param snowMatrix  the snow matrix
  * @param x  minimum x of the cell
@@ -565,7 +565,7 @@ void cSnowBox::render(t4Matrix& snowMatrix, float x, float y, float z)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/snowfall", cSnowFall_cSnowFall);
+INCLUDE_ASM("visualfx/snowfall", __9cSnowFalli);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
@@ -636,7 +636,7 @@ cSnowFall::~cSnowFall()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/snowfall", cSnowFall_update);
+INCLUDE_ASM("visualfx/snowfall", update__9cSnowFall);
 #ifdef SKIP_ASM
 /**
  * Updates the falling snow from each view's snow settings, then advances every snow box with its view's
@@ -644,7 +644,7 @@ INCLUDE_ASM("visualfx/snowfall", cSnowFall_update);
  *
  * The settings (snow and wind intensity, fluff, flake size, wind rotation, flurries, gravity and two colours)
  * come from the debug snowfall toggles when cSnowfallToggles::m_EnableTest is set. Otherwise they come from
- * the render-state manager (entries 6 and 7). The snow intensity also goes to cSplashManager_ReportSnowfall with the view's
+ * the render-state manager (entries 6 and 7). The snow intensity also goes to cSplashManager::ReportSnowfall with the view's
  * cGame::getSplashManager object.
  *
  */
@@ -704,7 +704,7 @@ void cSnowFall::update()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/snowfall", cSnowFall_render);
+INCLUDE_ASM("visualfx/snowfall", render__9cSnowFall);
 #ifdef SKIP_ASM
 // The view matrix copy: a t4Matrix assigned through the VU0 registers (lqc2/sqc2), as retail's inlined copy.
 struct t4MatrixVu0Set : t4Matrix {
@@ -786,10 +786,10 @@ void cSnowFall::render()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/snowfall", cSnowFall_readFromReplayFrame);
+INCLUDE_ASM("visualfx/snowfall", readFromReplayFrame__9cSnowFallP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
- * Resets every snow box (cSnowBox_resetWind); despite the name it reads no replay data (it takes no frame).
+ * Resets every snow box (cSnowBox::resetWind); despite the name it reads no replay data (it takes no frame).
  *
  */
 void cSnowFall::readFromReplayFrame(cBxReplayFrame*)

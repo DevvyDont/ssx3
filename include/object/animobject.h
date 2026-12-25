@@ -5,7 +5,7 @@
 // cAnimObjectNode: a world object that plays its mesh animation between FromTime and ToTime at AnimSpeed, once,
 // cycling or oscillating (AnimType 0/1/2), after a start delay; world-script signals 101..104 set the time, speed,
 // upper and lower limit. Node type 1 (3 as cAnimComboNode). Built by the world script's MakeAnimObjectFunc
-// (tMakeAnimObjectData) and the replay loader (also tActiveAvalanche_update); base of cAnimComboNode
+// (tMakeAnimObjectData) and the replay loader (also tActiveAvalanche::update); base of cAnimComboNode
 // (object/animcombonode.h) and cAnimDeltaNode. EA's source: d:/ssx/code/source/object/animobject.cpp (preview assert
 // path). Retail methods: the object/animobject splat unit (0x00341AA0..0x00342150) and the one-liners in
 // object/all_in_one_object (0x00361150..0x00361198).

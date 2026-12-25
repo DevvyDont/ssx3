@@ -52,7 +52,7 @@
 
 // One particle effect's parameters (On Tour struct tParticleData, 0xD8). [R] retail copies and allocates exactly 0xD8
 // bytes of it (cMultiParticle "Particle", the effect modifiers' replay ctors, cBoardSparkFX "mEmitterData",
-// cAvalanche_setAvalancheNodeEmitterData into tAvalancheNode::m_data); [U] tParticleEmitter::setupEmitter
+// cAvalanche::setAvalancheNodeEmitterData into tAvalancheNode::m_data); [U] tParticleEmitter::setupEmitter
 // (render/particle.cpp) reads Duration 0x8, Damp 0xC, Size 0x10, Life 0x14, SizeR 0x18, LifeR 0x1C, the offsets and
 // spreads 0x24-0x74, the four colour corners 0x84-0xC0 and SizeFinal 0xCC at exactly On Tour's offsets. All members are
 // words (no bools), so On Tour's layout is retail's.
@@ -486,16 +486,16 @@ RETAIL_VTABLE_ALIAS("_vt$25cBaseClass_DynamicEmitter", "cBaseClass_DynamicEmitte
 
 // cAttachedDynamicEmitter: the emitter a cAttachedEmitterFX (visualfx/attachedemitterfx.h) keeps per attach point;
 // a cBaseClass_DynamicEmitter with its own vtable (cAttachedDynamicEmitter_vtbl) and four members. Size 0x210: [R]
-// cAttachedEmitterFX_createEmitter builds it with cMemMan_alloc(528, "cAttachedDynamicEmitter") and
+// cAttachedEmitterFX::createEmitter builds it with cMemMan_alloc(528, "cAttachedDynamicEmitter") and
 // cAttachedDynamicEmitter::cAttachedDynamicEmitter. No On Tour class; the member names are ours.
 struct cAttachedDynamicEmitter : cBaseClass_DynamicEmitter {
-    int mBoneIndex;                 // 0x200 (name ours) [R] ctor 0; [U] cAttachedEmitterFX_createEmitter stores the attach point (index
+    int mBoneIndex;                 // 0x200 (name ours) [R] ctor 0; [U] cAttachedEmitterFX::createEmitter stores the attach point (index
                                     //       into the owner's mBoneIndices); cAttachedEmitterFX_update follows that bone
-    int mStopped;                   // 0x204 (name ours) [R] ctor 0; [U] cAttachedEmitterFX_stopEmitter sets it, cAttachedEmitterFX_resumeEmitter and
-                                    //       cAttachedEmitterFX_createEmitter clear it; cAttachedEmitterFX_update emits only while it is 0
+    int mStopped;                   // 0x204 (name ours) [R] ctor 0; [U] cAttachedEmitterFX::stopEmitter sets it, cAttachedEmitterFX::resumeEmitter and
+                                    //       cAttachedEmitterFX::createEmitter clear it; cAttachedEmitterFX_update emits only while it is 0
     float mPhase;                   // 0x208 (name ours) [R] ctor 0; [U] cAttachedEmitterFX_update advances it by rate / 60,
                                     //       wrapping at 4
-    void* mTypeData;                // 0x20C (name ours) [U] cAttachedEmitterFX_createEmitter points it at a 0x110-byte record of
+    void* mTypeData;                // 0x20C (name ours) [U] cAttachedEmitterFX::createEmitter points it at a 0x110-byte record of
                                     //       cAttachedEmitterFX_mEmitterDataArray and passes it to the emitter's setup
                                     //       (vtable slot 3); cAttachedEmitterFX_update reads the emission parameters from it
 
@@ -510,10 +510,10 @@ CHECK_OFFSET(cAttachedDynamicEmitter, mTypeData, 0x20C);
 CHECK_SIZE(cAttachedDynamicEmitter, 0x210);
 RETAIL_VTABLE_ALIAS("_vt$23cAttachedDynamicEmitter", "cAttachedDynamicEmitter_vtbl")
 
-// One attached-emitter type: [R] cAttachedEmitterFX_loadEmitterTypes allocates the 20-record table
+// One attached-emitter type: [R] cAttachedEmitterFX::loadEmitterTypes allocates the 20-record table
 // cAttachedEmitterFX_mEmitterDataArray as "AttachedEmitterTypeData" (5440 bytes, 0x110 each) and
-// cAttachedEmitterFX_fillEmitterTypes0To9 / 10To19 fill it; [U] cAttachedEmitterFX_createEmitter passes a record to the
-// emitter's setupEmitter as its tParticleData, and cAttachedEmitterFX_update reads the attach parameters after it
+// cAttachedEmitterFX::fillEmitterTypes0To9 / 10To19 fill it; [U] cAttachedEmitterFX::createEmitter passes a record to
+// the emitter's setupEmitter as its tParticleData, and cAttachedEmitterFX_update reads the attach parameters after it
 // (names ours, as that function's view sFxParams_1A08 has them).
 struct tAttachedEmitterTypeData {
     tParticleData particle;         // 0x000 [U] setupEmitter's particle data

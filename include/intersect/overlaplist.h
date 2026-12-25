@@ -9,9 +9,9 @@
 // d:/ssx/code/source/intersect/overlaplist.cpp (preview asserts); retail methods are in the intersect/overlaplist
 // splat unit (0x330BA8..0x334800). No vtable.
 // Size 0xA14: [R] both allocations: cRider::cRider (ai/rider.cpp: operator new(sizeof(sRiderAux_B698) = 0xA14,
-// "OverlapList")) and cWorldLightMan_initLightCache (visualfx/worldlightman.cpp: operator new(2580, "RTLOverlapList")),
-// each followed by the inlined constructor (nash, deletecount = 0, the three counts = -1); [O] On Tour's cOverlapList
-// is 0xA14. No base class.
+// "OverlapList")) and cWorldLightMan::initLightCache (visualfx/worldlightman.cpp: operator new(2580,
+// "RTLOverlapList")), each followed by the inlined constructor (nash, deletecount = 0, the three counts = -1); [O] On
+// Tour's cOverlapList is 0xA14. No base class.
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. Evidence tags:
 //   [R] the two allocations and inlined constructors above;

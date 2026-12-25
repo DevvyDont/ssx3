@@ -10,11 +10,11 @@
 // commonUpdate(eRenderStateQueryId); retail's empty func_002F0388 sits where cVisualEffectsMan's commonUpdate sits
 // (right after the ctor), so it is probably that, unreferenced.
 // EA's source: d:/ssx/code/source/visualfx/aivisualeffectsman.cpp (July 2003 preview assert strings). Retail
-// methods: unit visualfx/aivisualeffectsman (0x002F0360 aivisualEffectsMan .. 0x002F04E0 cPS2AIVisualEffectsMan_render)
-// and visualfx/all_in_one_visualfx (0x002F8340, the base dtor).
+// methods: unit visualfx/aivisualeffectsman (0x002F0360 aivisualEffectsMan .. 0x002F04E0
+// cPS2AIVisualEffectsMan::render) and visualfx/all_in_one_visualfx (0x002F8340, the base dtor).
 //
 // Sizes: cAIVisualEffectsMan 0x8 and cPS2AIVisualEffectsMan 0x8 (it adds no members): [R] cAIVisualEffectsMan_construct
-// does cMemMan_alloc(8, "PS2AIVisualEffectsMan") + cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan; the ctors write 0x0
+// does cMemMan_alloc(8, "PS2AIVisualEffectsMan") + cPS2AIVisualEffectsMan::cPS2AIVisualEffectsMan; the ctors write 0x0
 // and 0x4. On Tour: cAIVisualEffectsMan 0x8 (m_Avalanche 0x0), cPSPAIVisualEffectsMan 0x8 (no members).
 // No base class; g++ 2.95 puts the vptr after the class's data: 0x4. Vtables (3 slots: 1 dtor, 2 update, 3 render):
 // cAIVisualEffectsMan_vtbl 0x00487D78 (slots 2 / 3 pure), cPS2AIVisualEffectsMan_vtbl 0x00487D50
@@ -22,8 +22,8 @@
 //
 // Real C++ classes (`#pragma interface`; the equates bind g++'s vtable names to the retail tables; the base's inline
 // destructor keeps its out-of-line copy cAIVisualEffectsMan__cAIVisualEffectsMan as a C function). Evidence tags:
-//   [R] retail ctors cAIVisualEffectsMan_cAIVisualEffectsMan / cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan, dtors and
-//       the 8-byte allocation;
+//   [R] retail ctors cAIVisualEffectsMan::cAIVisualEffectsMan / cPS2AIVisualEffectsMan::cPS2AIVisualEffectsMan, dtors
+//       and the 8-byte allocation;
 //   [P] tools/layout_xlate.py pairs three cPS2AIVisualEffectsMan methods: 0x0 and 0x4, preview == retail; no inline
 //       accessors;
 //   [U] how retail code uses the field;
@@ -39,10 +39,10 @@ struct cVisualEffectsMan;
 
 struct cAIVisualEffectsMan {
     cAvalanche* m_Avalanche;            // 0x0 [O]; [R] base ctor 0; the PS2 ctor stores a new 4-byte "Avalanche"
-                                        //     (cAvalanche_vtbl + cAvalanche_init)
+                                        //     (cAvalanche_vtbl + cAvalanche::init)
     // vptr at 0x4: [R] cAIVisualEffectsMan_vtbl (ctor and dtor); [U] cAIVisualEffectsObjNode calls slots 1-3
 
-    cAIVisualEffectsMan() __asm__("cAIVisualEffectsMan_cAIVisualEffectsMan");
+    cAIVisualEffectsMan();
 
     // The virtuals, in retail slot order (cAIVisualEffectsMan_vtbl: the destructor, 2 x __pure_virtual).
     virtual ~cAIVisualEffectsMan() {}
@@ -60,12 +60,12 @@ struct cPS2AIVisualEffectsMan : cAIVisualEffectsMan {
     // 2 / 3, the dtor its slot 1 (flags 3) when non-null), the vptr (0x4: [R] cPS2AIVisualEffectsMan_vtbl, ctor; dtor,
     // which then stores cAIVisualEffectsMan_vtbl)
 
-    cPS2AIVisualEffectsMan() __asm__("cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan");
+    cPS2AIVisualEffectsMan();
 
     // The cAIVisualEffectsMan virtuals it implements (cPS2AIVisualEffectsMan_vtbl slots 1-3).
     virtual ~cPS2AIVisualEffectsMan();
-    virtual void update() __asm__("cPS2AIVisualEffectsMan_update");
-    virtual void render() __asm__("cPS2AIVisualEffectsMan_render");
+    virtual void update();
+    virtual void render();
 };
 
 CHECK_SIZE(cPS2AIVisualEffectsMan, 0x8);

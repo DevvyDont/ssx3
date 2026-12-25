@@ -5,14 +5,14 @@
 // cFogParticleMan / cPS2FogParticleMan: the camera-facing fog sprites drawn for placed fog-sphere instances (EA source
 // d:/ssx/code/source/visualfx/fog.cpp: the preview's asserts pair the sort comparator cFogParticleMan__FogSortFuc with it; retail
 // unit visualfx/fog, plus the two destructors in src/visualfx/worldlightman.cpp). One instance, cGame::FogMan
-// (main/game.h +0x18): cMemMan_alloc(0x3010, "cPS2FogParticleMan") + cFogParticleMan ctor cFogParticleMan_cFogParticleMan + the
+// (main/game.h +0x18): cMemMan_alloc(0x3010, "cPS2FogParticleMan") + cFogParticleMan ctor cFogParticleMan::cFogParticleMan + the
 // cPS2FogParticleMan vtable cPS2FogParticleMan_vtbl stored inline + 256 sprites constructed at +0x10
 // (cGame::loadTrack).
 //   cFogParticleMan     0x8 (On Tour 0x8): miNumSphere + vptr. Vtable cFogParticleMan_vtbl: 1 dtor cFogParticleMan__cFogParticleMan, 2
-//                       addFogInstance and 3 platformrender pure (__pure_virtual). render (cFogParticleMan_render) is
+//                       addFogInstance and 3 platformrender pure (__pure_virtual). render (cFogParticleMan::render) is
 //                       non-virtual. Static mSortKey = cFogParticleMan_mSortKey (0x800 bytes: 256 tFogSortKey; On Tour has 128).
 //   cPS2FogParticleMan  0x3010: + 256 tFogSprite. Vtable cPS2FogParticleMan_vtbl: 1 dtor _$_18cPS2FogParticleMan, 2 addFogInstance
-//                       cPS2FogParticleMan_addFogInstance, 3 platformrender cPS2FogParticleMan_platformrender.
+//                       cPS2FogParticleMan::addFogInstance, 3 platformrender cPS2FogParticleMan::platformrender.
 //
 // Real C++ classes (`#pragma interface`; the vtable equates after each class bind g++'s vtable names to the retail
 // tables). cFogParticleMan's destructor is inline (cPS2FogParticleMan's destructor inlines it: retail stores only
@@ -56,12 +56,12 @@ CHECK_SIZE(tFogSprite, 0x30);
 struct tParticleInstanceRecord;
 
 struct cFogParticleMan {
-    int miNumSphere;                // 0x000 [O]; [R] ctor cFogParticleMan_cFogParticleMan zeroes it; [U] render sorts mSortKey[0..n),
+    int miNumSphere;                // 0x000 [O]; [R] ctor cFogParticleMan::cFogParticleMan zeroes it; [U] render sorts mSortKey[0..n),
                                     //       draws (slot 3) and clears it; addFogInstance appends (lw/sw, and lhu for
                                     //       its unsigned-short index)
     // vptr at 0x004: [R] the ctor stores cFogParticleMan_vtbl (dtor + 2 pure virtuals); render calls slot 3
 
-    cFogParticleMan() __asm__("cFogParticleMan_cFogParticleMan");
+    cFogParticleMan();
 
     // The virtuals, in retail slot order (cFogParticleMan_vtbl).
     virtual ~cFogParticleMan() {}
@@ -69,7 +69,7 @@ struct cFogParticleMan {
     virtual void platformrender() = 0;
 
     // Methods bound to their retail symbols by asm labels.
-    void render() __asm__("cFogParticleMan_render");
+    void render();
 
     static char mSortKey[] __asm__("cFogParticleMan_mSortKey");
 };
@@ -91,9 +91,8 @@ struct cPS2FogParticleMan : cFogParticleMan {
 
     // The cFogParticleMan virtuals it overrides (cPS2FogParticleMan_vtbl slots 1-3).
     virtual ~cPS2FogParticleMan();
-    virtual void addFogInstance(tParticleInstanceRecord* const* instances, int count, int clip)
-        __asm__("cPS2FogParticleMan_addFogInstance");
-    virtual void platformrender() __asm__("cPS2FogParticleMan_platformrender");
+    virtual void addFogInstance(tParticleInstanceRecord* const* instances, int count, int clip);
+    virtual void platformrender();
 };
 
 CHECK_OFFSET(cPS2FogParticleMan, unk_008, 0x08);

@@ -22,7 +22,7 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
 INCLUDE_ASM("visualfx/aivisualeffectsman", aivisualEffectsMan);
 #ifdef SKIP_ASM
 /**
- * Returns the AI visual effects manager (gAIVisualEffectsMan), which cAIVisualEffectsMan_cAIVisualEffectsMan records.
+ * Returns the AI visual effects manager (gAIVisualEffectsMan), which cAIVisualEffectsMan::cAIVisualEffectsMan records.
  *
  * Nothing in the retail code references it.
  *
@@ -34,7 +34,7 @@ extern "C" cAIVisualEffectsMan* aivisualEffectsMan(void) {
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/aivisualeffectsman", cAIVisualEffectsMan_cAIVisualEffectsMan);
+INCLUDE_ASM("visualfx/aivisualeffectsman", __19cAIVisualEffectsMan);
 #ifdef SKIP_ASM
 /**
  * Constructs the base AI visual effects manager and makes it the current one.
@@ -56,8 +56,8 @@ INCLUDE_ASM("visualfx/aivisualeffectsman", func_002F0388);
 /**
  * Does nothing.
  *
- * It sits between cAIVisualEffectsMan_cAIVisualEffectsMan and cAIVisualEffectsMan_construct; nothing in the retail code
- * references it.
+ * It sits between cAIVisualEffectsMan::cAIVisualEffectsMan and cAIVisualEffectsMan_construct; nothing in the retail
+ * code references it.
  */
 extern "C" void func_002F0388(void) {
 
@@ -72,7 +72,7 @@ INCLUDE_ASM("visualfx/aivisualeffectsman", cAIVisualEffectsMan_construct);
 /**
  * Creates the platform's AI visual effects manager.
  *
- * Allocates 8 bytes named "PS2AIVisualEffectsMan" and runs cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan on them.
+ * Allocates 8 bytes named "PS2AIVisualEffectsMan" and runs cPS2AIVisualEffectsMan::cPS2AIVisualEffectsMan on them.
  *
  * @return the new manager
  */

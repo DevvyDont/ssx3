@@ -14,7 +14,7 @@
 #include "visualfx/visualeffectsman.h"
 
 //100%
-INCLUDE_ASM("visualfx/cutscenetransitionman", cCutSceneTransitionMan_cCutSceneTransitionMan);
+INCLUDE_ASM("visualfx/cutscenetransitionman", __22cCutSceneTransitionMani);
 #ifdef SKIP_ASM
 /**
  * Constructs the cut-scene transition manager as a render object.
@@ -34,14 +34,14 @@ cCutSceneTransitionMan::cCutSceneTransitionMan(int bucket) : cObjNode(bucket)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cutscenetransitionman", cCutSceneTransitionMan_StartCutScene);
+INCLUDE_ASM("visualfx/cutscenetransitionman", StartCutScene__22cCutSceneTransitionManf);
 #ifdef SKIP_ASM
-extern "C" void cCutSceneTransitionMan_FindTVParameters(cCutSceneTransitionMan* self);
+extern "C" void FindTVParameters__22cCutSceneTransitionMan(cCutSceneTransitionMan* self);
 
 /**
  * Starts the transition into cut-scene mode over a given time.
  *
- * From state 0 it reads the TV parameters (cCutSceneTransitionMan_FindTVParameters) and starts from 0. In state 1
+ * From state 0 it reads the TV parameters (cCutSceneTransitionMan::FindTVParameters) and starts from 0. In state 1
  * (already in cut-scene mode) it does nothing. A transition back out (state 2) is reversed and one already going in
  * (state 3) keeps its progress, both rescaled to @p dur. The state becomes 3.
  *
@@ -75,7 +75,7 @@ void cCutSceneTransitionMan::StartCutScene(float dur)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cutscenetransitionman", cCutSceneTransitionMan_EndCutScene);
+INCLUDE_ASM("visualfx/cutscenetransitionman", EndCutScene__22cCutSceneTransitionManf);
 #ifdef SKIP_ASM
 /**
  * Starts the transition out of cut-scene mode over @p fadeTime.
@@ -110,7 +110,7 @@ void cCutSceneTransitionMan::EndCutScene(float fadeTime)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cutscenetransitionman", cCutSceneTransitionMan_ForceToRegularMode);
+INCLUDE_ASM("visualfx/cutscenetransitionman", ForceToRegularMode__22cCutSceneTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Switches the screen straight back to regular (non cut-scene) mode.
@@ -129,7 +129,7 @@ void cCutSceneTransitionMan::ForceToRegularMode()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cutscenetransitionman", cCutSceneTransitionMan_ForceToCutSceneMode);
+INCLUDE_ASM("visualfx/cutscenetransitionman", ForceToCutSceneMode__22cCutSceneTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Switches the screen straight into cut-scene mode.
@@ -149,7 +149,7 @@ void cCutSceneTransitionMan::ForceToCutSceneMode()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cutscenetransitionman", cCutSceneTransitionMan_Pause);
+INCLUDE_ASM("visualfx/cutscenetransitionman", Pause__22cCutSceneTransitionManb);
 #ifdef SKIP_ASM
 /**
  * Counts a pause or resume request for the cut-scene transition.
@@ -178,14 +178,14 @@ void cCutSceneTransitionMan::Pause(bool up)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cutscenetransitionman", cCutSceneTransitionMan_update);
+INCLUDE_ASM("visualfx/cutscenetransitionman", update__22cCutSceneTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Blends the TV display format between regular and cut-scene mode.
  *
  * Only while not paused (+0x1C) and in state 2 (to regular) or 3 (to cut-scene): advances the time by 1 / the
- * app manager's TimerHz and, at the end, forces regular (cCutSceneTransitionMan_ForceToRegularMode) or cut-scene mode
- * (cCutSceneTransitionMan_ForceToCutSceneMode). Otherwise it lerps the four floats of the regular (+0x20) and cut-scene (+0x34) formats
+ * app manager's TimerHz and, at the end, forces regular (cCutSceneTransitionMan::ForceToRegularMode) or cut-scene mode
+ * (cCutSceneTransitionMan::ForceToCutSceneMode). Otherwise it lerps the four floats of the regular (+0x20) and cut-scene (+0x34) formats
  * and applies them through the graphics manager's virtual slot 41.
  */
 void cCutSceneTransitionMan::update()
@@ -219,7 +219,7 @@ void cCutSceneTransitionMan::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cutscenetransitionman", cCutSceneTransitionMan_FindTVParameters);
+INCLUDE_ASM("visualfx/cutscenetransitionman", FindTVParameters__22cCutSceneTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Saves the current TV display format and derives the cut-scene format from it.

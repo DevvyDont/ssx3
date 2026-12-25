@@ -44,7 +44,7 @@ extern sGifQuad dma_vifUnmaskPath3Quad;
  * Writes the quadword dma_vifUnmaskPath3Quad to the VIF1 FIFO (0x10005000) and 4 (intermittent mode) to GIF_MODE first. An address
  * above 0x6FFFFFFF (the scratchpad) is turned into (address & 0x3FF0) | 0x80000000, the DMA's scratchpad form. CHCR
  * 0x101 (start, from memory). @p flags & 4 waits for the channel to be idle first and @p flags & 2 waits for the
- * transfer to finish. Callers: cPS2GraphicsMan::flipDisplayBuffers and cPS2LensFxMan_sampleZBuffer.
+ * transfer to finish. Callers: cPS2GraphicsMan::flipDisplayBuffers and cPS2LensFxMan::sampleZBuffer.
  *
  * @param madr  the source address
  * @param qwc  the quadword count

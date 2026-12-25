@@ -183,7 +183,7 @@ public:
     char pad_44[0xC];                         // 0x44 (mLastWakePos is 16-aligned)
     t4Vector mLastWakePos;                    // 0x50 [O] (On Tour 0x40; retail drops On Tour's mWorldOffset); [U] update:
                                               //      the wake start / last createSeg position (a new segment every 50 units)
-    cWakeParams mWakeParams;                  // 0x60 [O]; [U] reset cWakeParams_Clear (this + 0x60); update blends it;
+    cWakeParams mWakeParams;                  // 0x60 [O]; [U] reset cWakeParams::Clear (this + 0x60); update blends it;
                                               //      fillCurrentSeg builds the ribbon from it (visualfx/boardwakefx.h)
     tARGB mGroundColour;                      // 0xA0 [O]; [U] reset white; createSeg the surface colour doubled, clamped
     int mLeanPositive;                        // 0xB0 [O] bool (a word in retail); [U] update: = (0 < lean) when the wake

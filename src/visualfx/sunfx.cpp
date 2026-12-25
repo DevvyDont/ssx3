@@ -46,7 +46,7 @@ static inline void SetDrawBits(sDrawState* drawState, int word, unsigned int v, 
 //100%
 INCLUDE_ASM("visualfx/sunfx", __8cSunHalo);
 #ifdef SKIP_ASM
-extern "C" void cSunHalo_InitLens(void *);
+extern "C" void InitLens__8cSunHalo(void *);
 inline void* operator new[](unsigned int, void* p) { return p; }
 
 // A tSunLens with its (empty) constructor: [O] On Tour's mColor is a tARGB, whose constructor gives the lens array
@@ -58,8 +58,8 @@ struct tSunLensInit : tSunLens {
 /**
  * Constructs the sun halo: the halo base, its lens-flare table and the default lens set.
  *
- * g++ runs the cHalo base constructor (cHalo_cHalo), then it constructs the 16 lens entries (mSunLens; trivial), clears the
- * occlusion factor (mfOcclude) and the halo's mbOnScreen / mbRequestZSample shorts, then calls cSunHalo_InitLens for
+ * g++ runs the cHalo base constructor (cHalo::cHalo), then it constructs the 16 lens entries (mSunLens; trivial), clears the
+ * occlusion factor (mfOcclude) and the halo's mbOnScreen / mbRequestZSample shorts, then calls cSunHalo::InitLens for
  * the default flare.
  */
 cSunHalo::cSunHalo()
@@ -73,7 +73,7 @@ cSunHalo::cSunHalo()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/sunfx", cSunHalo_InitLens);
+INCLUDE_ASM("visualfx/sunfx", InitLens__8cSunHalo);
 #ifdef SKIP_ASM
 struct sCol_43E0 {
     float r, g, b, a;
@@ -150,7 +150,7 @@ void cSunHalo::InitLens()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/sunfx", cSunHalo_RenderLens);
+INCLUDE_ASM("visualfx/sunfx", RenderLens__8cSunHalo);
 #ifdef SKIP_ASM
 static inline t2Vector operator-(const t2Vector& a, const t2Vector& b)
 {
@@ -235,9 +235,9 @@ void cSunHalo::RenderLens()
 //100%
 INCLUDE_ASM("visualfx/sunfx", cSunHalo_Render);
 #ifdef SKIP_ASM
-extern "C" void cSunHalo_RenderLens_4A08(cSunHalo*, tViewInfo*) __asm__("cSunHalo_RenderLens");
+extern "C" void cSunHalo_RenderLens_4A08(cSunHalo*, tViewInfo*) __asm__("RenderLens__8cSunHalo");
 
-// tARGB with by-reference float constructors (ctor only), for the sprite's colour (t4VectorRef: cSunHalo_RenderLens).
+// tARGB with by-reference float constructors (ctor only), for the sprite's colour (t4VectorRef: cSunHalo::RenderLens).
 struct tARGBRef : tARGB {
     tARGBRef() {}
     tARGBRef(const float& a, const float& r, const float& g, const float& b)
@@ -256,7 +256,7 @@ struct tARGBRef : tARGB {
  * (1, SunColorR/G/B) with its alpha scaled by mfOcclude * SunIntensity, the size is SunRadius (1 means 320) and the
  * texture is _EffectTexMap[51 + SunType]; nothing is drawn when the alpha is not positive. Pushes a default draw state
  * (blend and texture fields set), the view's rectangle as an orthographic viewport and an identity view, draws a
- * size-square sprite at mScreenPosition (DrawSprite), calls cSunHalo_RenderLens and pops everything again.
+ * size-square sprite at mScreenPosition (DrawSprite), calls cSunHalo::RenderLens and pops everything again.
  *
  * @param viewInfo  the view (On Tour ViewInfo): its mViewRect is the viewport
  * @param viewId  the view index (On Tour ViewID): render-state set 6 for view 0, 7 otherwise

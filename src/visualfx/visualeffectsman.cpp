@@ -17,7 +17,7 @@
 INCLUDE_ASM("visualfx/visualeffectsman", visualEffectsMan);
 #ifdef SKIP_ASM
 /**
- * Returns the visual effects manager (gVisualEffectsMan), which cVisualEffectsMan_cVisualEffectsMan records.
+ * Returns the visual effects manager (gVisualEffectsMan), which cVisualEffectsMan::cVisualEffectsMan records.
  *
  * Nothing in the retail code references it.
  *
@@ -29,7 +29,7 @@ extern "C" cVisualEffectsMan* visualEffectsMan(void) {
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/visualeffectsman", cVisualEffectsMan_cVisualEffectsMan);
+INCLUDE_ASM("visualfx/visualeffectsman", __17cVisualEffectsMan);
 #ifdef SKIP_ASM
 struct sShadowCfg_002EFF98 {
     int texIndex;

@@ -14,7 +14,7 @@
 // (0x00284AA8 dtor .. 0x00284AE0 GetScriptEntity).
 //
 // Size 0x30: [R] the ctor writes up to 0x2C (mInfo.currTime), and cTransitionMan's own members start at 0x10 + 0x30
-// (mNumPause at 0x40, cTransitionMan_cTransitionMan); [O] On Tour: 0x30 with the same offsets.
+// (mNumPause at 0x40, cTransitionMan::cTransitionMan); [O] On Tour: 0x30 with the same offsets.
 // Base cScriptObject (scripter/scriptobj.h, 0x10) at 0x00, written out inline: the ctor runs
 // cScriptObject::cScriptObject(self, 2), then stores cScriptObjTransition_vtbl (0x00482060, 9 slots: 1 dtor,
 // 2 PauseObjScript, 3 ResumeObjScript, 4/5 cScriptObject_OnStart/OnEndObjectUse__FPv, 6 GetNumScriptEntities,
@@ -61,7 +61,7 @@ enum eScriptTransitionColour {
 };
 
 // The script's transition request (On Tour tScriptObjTransitionInfo, 0x18). [R] cScriptObjTransition's ctor stores
-// transition = 9 and zeroes the rest; [U] cTransitionMan_OnStartObjectUse reads all six (it passes outTime (+0xC) as
+// transition = 9 and zeroes the rest; [U] cTransitionMan::OnStartObjectUse reads all six (it passes outTime (+0xC) as
 // StartTransition's inTime and inTime (+0x4) as its outTime).
 struct tScriptObjTransitionInfo {
     int transition;                 // 0x00 [O] eScriptTransition; [U] 7 = screen-grab transition

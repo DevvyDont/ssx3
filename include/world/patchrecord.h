@@ -32,7 +32,7 @@ struct tPatchRecord {
     // TerrainCallback_intersectpatch skip a patch unless both are set; cWorldCache::activateSectionPatches sets 0x40
     // on each patch of a section that comes in (no retail write of 0x01 seen).
     enum { kCollideFlags = 0x41 };
-    // A texture layer's type, 3 bits per layer in m_iFlags (names ours). [U] cRenderStateMan_calculatePatchColour
+    // A texture layer's type, 3 bits per layer in m_iFlags (names ours). [U] cRenderStateMan::calculatePatchColour
     // samples a kPatchLayer_Lightmap layer in the m_fMapScale rectangle (the lightmap UVs, cBezierCache::fillPatchLightmapUVs) and a
     // kPatchLayer_Base layer at the m_fUV0 corner UVs, giving its base and lightmap colours.
     enum ePatchLayerType { kPatchLayer_Base = 1, kPatchLayer_Lightmap = 5 };

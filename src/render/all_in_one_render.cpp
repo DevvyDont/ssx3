@@ -3622,7 +3622,7 @@ extern "C" void cVisualEffect__cVisualEffect_2(cVisualEffect* self, int flags)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffect_update_2);
+INCLUDE_ASM("render/all_in_one_render", update_2__13cVisualEffect);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -3634,7 +3634,7 @@ void cVisualEffect::update_2() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffect_render_2);
+INCLUDE_ASM("render/all_in_one_render", render_2__13cVisualEffect);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -3646,7 +3646,7 @@ void cVisualEffect::render_2() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffect_deferredRender_2);
+INCLUDE_ASM("render/all_in_one_render", deferredRender_2__13cVisualEffect);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -3671,7 +3671,7 @@ cRenderToggles::~cRenderToggles()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_AIUpdatesPerRender);
+INCLUDE_ASM("render/all_in_one_render", AIUpdatesPerRender__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_AIUpdatesPerRender, the int that item 0 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -3686,7 +3686,7 @@ int* cRenderToggles::AIUpdatesPerRender() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisplayRenderStats);
+INCLUDE_ASM("render/all_in_one_render", DisplayRenderStats__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisplayRenderStats, the int that item 1 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -3701,7 +3701,7 @@ int* cRenderToggles::DisplayRenderStats() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_ResetStats);
+INCLUDE_ASM("render/all_in_one_render", ResetStats__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_ResetStats, the int that item 2 of cRenderTogglesMenu::cRenderTogglesMenu edits as "Reset
@@ -3716,7 +3716,7 @@ int* cRenderToggles::ResetStats() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_UseSmallTexture0);
+INCLUDE_ASM("render/all_in_one_render", UseSmallTexture0__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_UseSmallTexture0, the int that item 3 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -3731,7 +3731,7 @@ int* cRenderToggles::UseSmallTexture0() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_UseSmallTexture1);
+INCLUDE_ASM("render/all_in_one_render", UseSmallTexture1__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_UseSmallTexture1, the int that item 4 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -3746,7 +3746,7 @@ int* cRenderToggles::UseSmallTexture1() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisablePatches);
+INCLUDE_ASM("render/all_in_one_render", DisablePatches__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisablePatches, the int that item 5 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -3761,7 +3761,7 @@ int* cRenderToggles::DisablePatches() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisablePatchReflection);
+INCLUDE_ASM("render/all_in_one_render", DisablePatchReflection__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisablePatchReflection, the int that item 6 of cRenderTogglesMenu::cRenderTogglesMenu
@@ -3776,7 +3776,7 @@ int* cRenderToggles::DisablePatchReflection() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisablePatchShadow);
+INCLUDE_ASM("render/all_in_one_render", DisablePatchShadow__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisablePatchShadow, the int that item 7 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -3791,7 +3791,7 @@ int* cRenderToggles::DisablePatchShadow() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableSparkles);
+INCLUDE_ASM("render/all_in_one_render", DisableSparkles__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableSparkles, the int that item 8 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -3806,7 +3806,7 @@ int* cRenderToggles::DisableSparkles() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableLineStrips);
+INCLUDE_ASM("render/all_in_one_render", DisableLineStrips__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableLineStrips, the int that item 9 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -3821,7 +3821,7 @@ int* cRenderToggles::DisableLineStrips() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableTriStrips);
+INCLUDE_ASM("render/all_in_one_render", DisableTriStrips__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableTriStrips, the int that item 10 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -3836,7 +3836,7 @@ int* cRenderToggles::DisableTriStrips() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableTransformStrips);
+INCLUDE_ASM("render/all_in_one_render", DisableTransformStrips__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableTransformStrips, the int that item 11 of cRenderTogglesMenu::cRenderTogglesMenu
@@ -3851,7 +3851,7 @@ int* cRenderToggles::DisableTransformStrips() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableMeshes);
+INCLUDE_ASM("render/all_in_one_render", DisableMeshes__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableMeshes, the int that item 12 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -3866,7 +3866,7 @@ int* cRenderToggles::DisableMeshes() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableMeshReflection);
+INCLUDE_ASM("render/all_in_one_render", DisableMeshReflection__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableMeshReflection, the int that item 13 of cRenderTogglesMenu::cRenderTogglesMenu
@@ -3881,7 +3881,7 @@ int* cRenderToggles::DisableMeshReflection() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableStaticEmitters);
+INCLUDE_ASM("render/all_in_one_render", DisableStaticEmitters__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableStaticEmitters, the int that item 14 of cRenderTogglesMenu::cRenderTogglesMenu
@@ -3896,7 +3896,7 @@ int* cRenderToggles::DisableStaticEmitters() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableDynamicEmitters);
+INCLUDE_ASM("render/all_in_one_render", DisableDynamicEmitters__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableDynamicEmitters, the int that item 15 of cRenderTogglesMenu::cRenderTogglesMenu
@@ -3911,7 +3911,7 @@ int* cRenderToggles::DisableDynamicEmitters() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableDynamicColourEmitters);
+INCLUDE_ASM("render/all_in_one_render", DisableDynamicColourEmitters__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableDynamicColourEmitters, the int that item 16 of
@@ -3927,7 +3927,7 @@ int* cRenderToggles::DisableDynamicColourEmitters() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableSprites);
+INCLUDE_ASM("render/all_in_one_render", DisableSprites__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableSprites, the int that item 17 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -3942,7 +3942,7 @@ int* cRenderToggles::DisableSprites() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Disable3DSprites);
+INCLUDE_ASM("render/all_in_one_render", Disable3DSprites__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_Disable3DSprites, the int that item 18 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -3957,7 +3957,7 @@ int* cRenderToggles::Disable3DSprites() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableTextureRects);
+INCLUDE_ASM("render/all_in_one_render", DisableTextureRects__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableTextureRects, the int that item 19 of cRenderTogglesMenu::cRenderTogglesMenu edits
@@ -3972,7 +3972,7 @@ int* cRenderToggles::DisableTextureRects() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisablePlayerStrips);
+INCLUDE_ASM("render/all_in_one_render", DisablePlayerStrips__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisablePlayerStrips, the int that item 20 of cRenderTogglesMenu::cRenderTogglesMenu edits
@@ -3987,7 +3987,7 @@ int* cRenderToggles::DisablePlayerStrips() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableShadows);
+INCLUDE_ASM("render/all_in_one_render", DisableShadows__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableShadows, the int that item 21 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -4002,7 +4002,7 @@ int* cRenderToggles::DisableShadows() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableBoardTrail);
+INCLUDE_ASM("render/all_in_one_render", DisableBoardTrail__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableBoardTrail, the int that item 22 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -4017,7 +4017,7 @@ int* cRenderToggles::DisableBoardTrail() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableAIBoardTrail);
+INCLUDE_ASM("render/all_in_one_render", DisableAIBoardTrail__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableAIBoardTrail, the int that item 23 of cRenderTogglesMenu::cRenderTogglesMenu edits
@@ -4032,7 +4032,7 @@ int* cRenderToggles::DisableAIBoardTrail() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableVisibilityRects);
+INCLUDE_ASM("render/all_in_one_render", DisableVisibilityRects__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableVisibilityRects, the int that item 24 of cRenderTogglesMenu::cRenderTogglesMenu
@@ -4047,7 +4047,7 @@ int* cRenderToggles::DisableVisibilityRects() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableSnowFall);
+INCLUDE_ASM("render/all_in_one_render", DisableSnowFall__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableSnowFall, the int that item 25 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -4062,7 +4062,7 @@ int* cRenderToggles::DisableSnowFall() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableBoardWake);
+INCLUDE_ASM("render/all_in_one_render", DisableBoardWake__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableBoardWake, the int that item 26 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -4077,7 +4077,7 @@ int* cRenderToggles::DisableBoardWake() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableSkyBox);
+INCLUDE_ASM("render/all_in_one_render", DisableSkyBox__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableSkyBox, the int that item 27 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -4092,7 +4092,7 @@ int* cRenderToggles::DisableSkyBox() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableCharacterSpecular);
+INCLUDE_ASM("render/all_in_one_render", DisableCharacterSpecular__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableCharacterSpecular, the int that item 28 of cRenderTogglesMenu::cRenderTogglesMenu
@@ -4107,7 +4107,7 @@ int* cRenderToggles::DisableCharacterSpecular() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableAIVisualFX);
+INCLUDE_ASM("render/all_in_one_render", DisableAIVisualFX__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableAIVisualFX, the int that item 29 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -4122,7 +4122,7 @@ int* cRenderToggles::DisableAIVisualFX() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableBoundingBoxes);
+INCLUDE_ASM("render/all_in_one_render", DisableBoundingBoxes__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableBoundingBoxes, the int that item 30 of cRenderTogglesMenu::cRenderTogglesMenu edits
@@ -4137,7 +4137,7 @@ int* cRenderToggles::DisableBoundingBoxes() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_UseReflectionVector);
+INCLUDE_ASM("render/all_in_one_render", UseReflectionVector__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_UseReflectionVector, the int that item 31 of cRenderTogglesMenu::cRenderTogglesMenu edits
@@ -4152,7 +4152,7 @@ int* cRenderToggles::UseReflectionVector() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableHUD);
+INCLUDE_ASM("render/all_in_one_render", DisableHUD__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableHUD, the int that item 32 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -4167,7 +4167,7 @@ int* cRenderToggles::DisableHUD() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_TestTunnel);
+INCLUDE_ASM("render/all_in_one_render", TestTunnel__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_TestTunnel, the int that item 33 of cRenderTogglesMenu::cRenderTogglesMenu edits as "Test
@@ -4182,7 +4182,7 @@ int* cRenderToggles::TestTunnel() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_ParticleSizeScale);
+INCLUDE_ASM("render/all_in_one_render", ParticleSizeScale__14cRenderToggles);
 #ifdef SKIP_ASM
 extern int cRenderToggles_m_ParticleSizeScale;
 
@@ -4200,7 +4200,7 @@ int* cRenderToggles::ParticleSizeScale() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_TestSurfaceTypes);
+INCLUDE_ASM("render/all_in_one_render", TestSurfaceTypes__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_TestSurfaceTypes, the int that item 35 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -4215,7 +4215,7 @@ int* cRenderToggles::TestSurfaceTypes() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_SoftwareDynamicParticleSystems);
+INCLUDE_ASM("render/all_in_one_render", SoftwareDynamicParticleSystems__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_SoftwareDynamicParticleSystems, the int that item 36 of
@@ -4231,7 +4231,7 @@ int* cRenderToggles::SoftwareDynamicParticleSystems() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_TempInt);
+INCLUDE_ASM("render/all_in_one_render", TempInt__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_TempInt, the int that item 37 of cRenderTogglesMenu::cRenderTogglesMenu edits as "Temp
@@ -4246,7 +4246,7 @@ int* cRenderToggles::TempInt() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Prog2x);
+INCLUDE_ASM("render/all_in_one_render", Prog2x__14cRenderToggles);
 #ifdef SKIP_ASM
 extern int cRenderToggles_m_Prog2x;
 
@@ -4263,7 +4263,7 @@ int* cRenderToggles::Prog2x() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Prog2y);
+INCLUDE_ASM("render/all_in_one_render", Prog2y__14cRenderToggles);
 #ifdef SKIP_ASM
 extern int cRenderToggles_m_Prog2y;
 
@@ -4280,7 +4280,7 @@ int* cRenderToggles::Prog2y() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Prog2z);
+INCLUDE_ASM("render/all_in_one_render", Prog2z__14cRenderToggles);
 #ifdef SKIP_ASM
 extern int cRenderToggles_m_Prog2z;
 
@@ -4297,7 +4297,7 @@ int* cRenderToggles::Prog2z() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Prog2w);
+INCLUDE_ASM("render/all_in_one_render", Prog2w__14cRenderToggles);
 #ifdef SKIP_ASM
 extern int cRenderToggles_m_Prog2w;
 
@@ -4314,7 +4314,7 @@ int* cRenderToggles::Prog2w() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DebugInfo);
+INCLUDE_ASM("render/all_in_one_render", DebugInfo__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DebugInfo, the int that item 42 of cRenderTogglesMenu::cRenderTogglesMenu edits as "Enable
@@ -4329,7 +4329,7 @@ int* cRenderToggles::DebugInfo() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DebugNISMemInfo);
+INCLUDE_ASM("render/all_in_one_render", DebugNISMemInfo__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DebugNISMemInfo, the int that item 43 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -4344,7 +4344,7 @@ int* cRenderToggles::DebugNISMemInfo() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DebugGameModeInfo);
+INCLUDE_ASM("render/all_in_one_render", DebugGameModeInfo__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DebugGameModeInfo, the int that item 44 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -4359,7 +4359,7 @@ int* cRenderToggles::DebugGameModeInfo() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_ProfileIndividualFX);
+INCLUDE_ASM("render/all_in_one_render", ProfileIndividualFX__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_ProfileIndividualFX, the int that item 45 of cRenderTogglesMenu::cRenderTogglesMenu edits
@@ -4374,7 +4374,7 @@ int* cRenderToggles::ProfileIndividualFX() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cRenderToggles_ShowSurfaceTypes);
+INCLUDE_ASM("render/all_in_one_render", ShowSurfaceTypes__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_ShowSurfaceTypes, the int that item 46 of cRenderTogglesMenu::cRenderTogglesMenu edits as
@@ -4402,7 +4402,7 @@ cPlants::~cPlants()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPlants_Enable);
+INCLUDE_ASM("render/all_in_one_render", Enable__7cPlants);
 #ifdef SKIP_ASM
 /**
  * Returns &cPlants::m_Enable, the int that item 0 of cPlantsMenu::cPlantsMenu edits as "Enable" (0 to 2).
@@ -4416,7 +4416,7 @@ int* cPlants::Enable() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPlants_SwayAmplitude);
+INCLUDE_ASM("render/all_in_one_render", SwayAmplitude__7cPlants);
 #ifdef SKIP_ASM
 extern int cPlants_m_SwayAmplitude;
 
@@ -4433,7 +4433,7 @@ int* cPlants::SwayAmplitude() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPlants_SwayOffset);
+INCLUDE_ASM("render/all_in_one_render", SwayOffset__7cPlants);
 #ifdef SKIP_ASM
 extern int cPlants_m_SwayOffset;
 
@@ -4450,7 +4450,7 @@ int* cPlants::SwayOffset() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPlants_BranchAmplitude);
+INCLUDE_ASM("render/all_in_one_render", BranchAmplitude__7cPlants);
 #ifdef SKIP_ASM
 extern int cPlants_m_BranchAmplitude;
 
@@ -4467,7 +4467,7 @@ int* cPlants::BranchAmplitude() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPlants_RotationAmplitude);
+INCLUDE_ASM("render/all_in_one_render", RotationAmplitude__7cPlants);
 #ifdef SKIP_ASM
 extern int cPlants_m_RotationAmplitude;
 
@@ -4484,7 +4484,7 @@ int* cPlants::RotationAmplitude() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPlants_PositionScale);
+INCLUDE_ASM("render/all_in_one_render", PositionScale__7cPlants);
 #ifdef SKIP_ASM
 extern int cPlants_m_PositionScale;
 
@@ -4501,7 +4501,7 @@ int* cPlants::PositionScale() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPlants_SwayFrequency);
+INCLUDE_ASM("render/all_in_one_render", SwayFrequency__7cPlants);
 #ifdef SKIP_ASM
 /**
  * Returns &cPlants::m_SwayFrequency, the int that item 6 of cPlantsMenu::cPlantsMenu edits as "Sway Frequency
@@ -4516,7 +4516,7 @@ int* cPlants::SwayFrequency() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPlants_RotationFrequency);
+INCLUDE_ASM("render/all_in_one_render", RotationFrequency__7cPlants);
 #ifdef SKIP_ASM
 extern int cPlants_m_RotationFrequency;
 
@@ -4533,7 +4533,7 @@ int* cPlants::RotationFrequency() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPlants_BranchFrequency);
+INCLUDE_ASM("render/all_in_one_render", BranchFrequency__7cPlants);
 #ifdef SKIP_ASM
 extern int cPlants_m_BranchFrequency;
 
@@ -4569,7 +4569,7 @@ extern "C" int *cPlants_BranchFrequency2(void) {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPlants_SwayDirection);
+INCLUDE_ASM("render/all_in_one_render", SwayDirection__7cPlants);
 #ifdef SKIP_ASM
 extern int cPlants_m_SwayDirection;
 
@@ -4586,7 +4586,7 @@ int* cPlants::SwayDirection() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPlants_BranchDirection);
+INCLUDE_ASM("render/all_in_one_render", BranchDirection__7cPlants);
 #ifdef SKIP_ASM
 extern int cPlants_m_BranchDirection;
 
@@ -4919,7 +4919,7 @@ INCLUDE_ASM("render/all_in_one_render", cTube_cTube);
  * Constructs the tube visual effect (it has no data of its own): the out-of-line copy of the inline cTube
  * constructor.
  *
- * No caller: cPS2VisualEffectsMan_cPS2VisualEffectsMan and cSimpleTube's constructor inline it.
+ * No caller: cPS2VisualEffectsMan::cPS2VisualEffectsMan and cSimpleTube's constructor inline it.
  *
  * @return @p self
  */
@@ -4951,7 +4951,7 @@ extern "C" void cTube_destroy(cTube* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cTube_Enable);
+INCLUDE_ASM("render/all_in_one_render", Enable__5cTube);
 #ifdef SKIP_ASM
 /**
  * Returns &cTube::m_Enable, the int that item 0 of cTubeMenu::cTubeMenu edits as "Enable" (0 to 1).
@@ -4965,7 +4965,7 @@ int* cTube::Enable() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cTube_ScaleWidth);
+INCLUDE_ASM("render/all_in_one_render", ScaleWidth__5cTube);
 #ifdef SKIP_ASM
 extern int cTube_m_ScaleWidth;
 
@@ -4982,7 +4982,7 @@ int* cTube::ScaleWidth() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cTube_ScaleHeight);
+INCLUDE_ASM("render/all_in_one_render", ScaleHeight__5cTube);
 #ifdef SKIP_ASM
 extern int cTube_m_ScaleHeight;
 
@@ -4999,7 +4999,7 @@ int* cTube::ScaleHeight() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cTube_R);
+INCLUDE_ASM("render/all_in_one_render", R__5cTube);
 #ifdef SKIP_ASM
 /**
  * Returns &cTube::m_R, the int that item 3 of cTubeMenu::cTubeMenu edits as "R" (0 to 255).
@@ -5013,7 +5013,7 @@ int* cTube::R() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cTube_G);
+INCLUDE_ASM("render/all_in_one_render", G__5cTube);
 #ifdef SKIP_ASM
 /**
  * Returns &cTube::m_G, the int that item 4 of cTubeMenu::cTubeMenu edits as "G" (0 to 255).
@@ -5027,7 +5027,7 @@ int* cTube::G() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cTube_B);
+INCLUDE_ASM("render/all_in_one_render", B__5cTube);
 #ifdef SKIP_ASM
 /**
  * Returns &cTube::m_B, the int that item 5 of cTubeMenu::cTubeMenu edits as "B" (0 to 255).
@@ -5042,7 +5042,7 @@ int* cTube::B() {
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cTube_render__FPv);
+INCLUDE_ASM("render/all_in_one_render", render__5cTube);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -5086,7 +5086,7 @@ cPathArrow::~cPathArrow()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPathArrow_update__FPv);
+INCLUDE_ASM("render/all_in_one_render", update__10cPathArrow);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -5099,7 +5099,7 @@ void cPathArrow::update()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPathArrow_render__FPv);
+INCLUDE_ASM("render/all_in_one_render", render__10cPathArrow);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -5124,7 +5124,7 @@ cDetailSystem::~cDetailSystem()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDetailSystem_addPatch__FPv);
+INCLUDE_ASM("render/all_in_one_render", addPatch__13cDetailSystem);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -5137,7 +5137,7 @@ void cDetailSystem::addPatch()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDetailSystem_Enable);
+INCLUDE_ASM("render/all_in_one_render", Enable__13cDetailSystem);
 #ifdef SKIP_ASM
 /**
  * Returns &cDetailSystem::m_Enable, the int that item 0 of cDetailSystemMenu::cDetailSystemMenu edits as "Enable" (0 to
@@ -5152,7 +5152,7 @@ int* cDetailSystem::Enable() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDetailSystem_SpinScale);
+INCLUDE_ASM("render/all_in_one_render", SpinScale__13cDetailSystem);
 #ifdef SKIP_ASM
 extern int cDetailSystem_m_SpinScale;
 
@@ -5170,7 +5170,7 @@ int* cDetailSystem::SpinScale() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDetailSystem_PS2SparkleCount);
+INCLUDE_ASM("render/all_in_one_render", PS2SparkleCount__13cDetailSystem);
 #ifdef SKIP_ASM
 extern int cDetailSystem_m_PS2SparkleCount;
 
@@ -5188,7 +5188,7 @@ int* cDetailSystem::PS2SparkleCount() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDetailSystem_PS2SparkleSize);
+INCLUDE_ASM("render/all_in_one_render", PS2SparkleSize__13cDetailSystem);
 #ifdef SKIP_ASM
 extern int cDetailSystem_m_PS2SparkleSize;
 
@@ -5206,7 +5206,7 @@ int* cDetailSystem::PS2SparkleSize() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDetailSystem_PS2MinSparkleSize);
+INCLUDE_ASM("render/all_in_one_render", PS2MinSparkleSize__13cDetailSystem);
 #ifdef SKIP_ASM
 extern int cDetailSystem_m_PS2MinSparkleSize;
 
@@ -5224,7 +5224,7 @@ int* cDetailSystem::PS2MinSparkleSize() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDetailSystem_PS2MaxSparkleSize);
+INCLUDE_ASM("render/all_in_one_render", PS2MaxSparkleSize__13cDetailSystem);
 #ifdef SKIP_ASM
 extern int cDetailSystem_m_PS2MaxSparkleSize;
 
@@ -5242,7 +5242,7 @@ int* cDetailSystem::PS2MaxSparkleSize() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDetailSystem_XBoxNumSparkles);
+INCLUDE_ASM("render/all_in_one_render", XBoxNumSparkles__13cDetailSystem);
 #ifdef SKIP_ASM
 extern int cDetailSystem_m_XBoxNumSparkles;
 
@@ -5260,7 +5260,7 @@ int* cDetailSystem::XBoxNumSparkles() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDetailSystem_XBoxSize);
+INCLUDE_ASM("render/all_in_one_render", XBoxSize__13cDetailSystem);
 #ifdef SKIP_ASM
 extern int cDetailSystem_m_XBoxSize;
 
@@ -5278,7 +5278,7 @@ int* cDetailSystem::XBoxSize() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDetailSystem_XBoxMinSize);
+INCLUDE_ASM("render/all_in_one_render", XBoxMinSize__13cDetailSystem);
 #ifdef SKIP_ASM
 extern int cDetailSystem_m_XBoxMinSize;
 
@@ -5296,7 +5296,7 @@ int* cDetailSystem::XBoxMinSize() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDetailSystem_XBoxMaxSize);
+INCLUDE_ASM("render/all_in_one_render", XBoxMaxSize__13cDetailSystem);
 #ifdef SKIP_ASM
 extern int cDetailSystem_m_XBoxMaxSize;
 
@@ -5327,7 +5327,7 @@ cVisualEffectsTest::~cVisualEffectsTest()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_HUDEnable);
+INCLUDE_ASM("render/all_in_one_render", HUDEnable__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_HUDEnable, the int that item 0 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits
@@ -5342,7 +5342,7 @@ int* cVisualEffectsTest::HUDEnable() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_ShowCurrentElement);
+INCLUDE_ASM("render/all_in_one_render", ShowCurrentElement__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_ShowCurrentElement, the int that item 1 of
@@ -5358,7 +5358,7 @@ int* cVisualEffectsTest::ShowCurrentElement() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_HUDPrint);
+INCLUDE_ASM("render/all_in_one_render", HUDPrint__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_HUDPrint, the int that item 2 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits
@@ -5373,7 +5373,7 @@ int* cVisualEffectsTest::HUDPrint() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_CurrElement);
+INCLUDE_ASM("render/all_in_one_render", CurrElement__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_CurrElement, the int that item 3 of cVisualEffectsTestMenu::cVisualEffectsTestMenu
@@ -5388,7 +5388,7 @@ int* cVisualEffectsTest::CurrElement() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_PositionX);
+INCLUDE_ASM("render/all_in_one_render", PositionX__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_PositionX, the int that item 4 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits
@@ -5403,7 +5403,7 @@ int* cVisualEffectsTest::PositionX() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_PositionY);
+INCLUDE_ASM("render/all_in_one_render", PositionY__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_PositionY, the int that item 5 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits
@@ -5418,7 +5418,7 @@ int* cVisualEffectsTest::PositionY() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_SizeX);
+INCLUDE_ASM("render/all_in_one_render", SizeX__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_SizeX, the int that item 6 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
@@ -5433,7 +5433,7 @@ int* cVisualEffectsTest::SizeX() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_SizeY);
+INCLUDE_ASM("render/all_in_one_render", SizeY__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_SizeY, the int that item 7 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
@@ -5448,7 +5448,7 @@ int* cVisualEffectsTest::SizeY() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_ScaleX);
+INCLUDE_ASM("render/all_in_one_render", ScaleX__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_ScaleX, the int that item 8 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
@@ -5463,7 +5463,7 @@ int* cVisualEffectsTest::ScaleX() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_ScaleY);
+INCLUDE_ASM("render/all_in_one_render", ScaleY__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_ScaleY, the int that item 9 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
@@ -5478,7 +5478,7 @@ int* cVisualEffectsTest::ScaleY() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Alpha);
+INCLUDE_ASM("render/all_in_one_render", Alpha__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_Alpha, the int that item 10 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
@@ -5493,7 +5493,7 @@ int* cVisualEffectsTest::Alpha() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Red);
+INCLUDE_ASM("render/all_in_one_render", Red__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_Red, the int that item 11 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
@@ -5508,7 +5508,7 @@ int* cVisualEffectsTest::Red() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Green);
+INCLUDE_ASM("render/all_in_one_render", Green__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_Green, the int that item 12 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
@@ -5523,7 +5523,7 @@ int* cVisualEffectsTest::Green() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Blue);
+INCLUDE_ASM("render/all_in_one_render", Blue__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_Blue, the int that item 13 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
@@ -5538,7 +5538,7 @@ int* cVisualEffectsTest::Blue() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_LayerOffset);
+INCLUDE_ASM("render/all_in_one_render", LayerOffset__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_LayerOffset, the int that item 14 of cVisualEffectsTestMenu::cVisualEffectsTestMenu
@@ -5553,7 +5553,7 @@ int* cVisualEffectsTest::LayerOffset() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Enable);
+INCLUDE_ASM("render/all_in_one_render", Enable__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_Enable, the int that item 15 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits
@@ -5568,7 +5568,7 @@ int* cVisualEffectsTest::Enable() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_LayerId);
+INCLUDE_ASM("render/all_in_one_render", LayerId__18cVisualEffectsTest);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_LayerId, the int that item 16 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits
@@ -5690,7 +5690,7 @@ cScreenTint::~cScreenTint()
 extern "C" void __sti__all_in_one_render_cpp(int, int);
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_Enable);
+INCLUDE_ASM("render/all_in_one_render", Enable__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_Enable, the int that item 0 of cScreenTintMenu::cScreenTintMenu edits as "Enable" (0 to 1).
@@ -5704,7 +5704,7 @@ int* cScreenTint::Enable() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_OverrideWP);
+INCLUDE_ASM("render/all_in_one_render", OverrideWP__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_OverrideWP, the int that item 1 of cScreenTintMenu::cScreenTintMenu edits as "Override World
@@ -5719,7 +5719,7 @@ int* cScreenTint::OverrideWP() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_DisplayValues);
+INCLUDE_ASM("render/all_in_one_render", DisplayValues__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_DisplayValues, the int that item 2 of cScreenTintMenu::cScreenTintMenu edits as "Display
@@ -5734,7 +5734,7 @@ int* cScreenTint::DisplayValues() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_ColourR);
+INCLUDE_ASM("render/all_in_one_render", ColourR__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_ColourR;
 
@@ -5752,7 +5752,7 @@ int* cScreenTint::ColourR() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_ColourG);
+INCLUDE_ASM("render/all_in_one_render", ColourG__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_ColourG;
 
@@ -5770,7 +5770,7 @@ int* cScreenTint::ColourG() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_ColourB);
+INCLUDE_ASM("render/all_in_one_render", ColourB__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_ColourB;
 
@@ -5788,7 +5788,7 @@ int* cScreenTint::ColourB() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_FillR);
+INCLUDE_ASM("render/all_in_one_render", FillR__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_FillR, the float that item 6 of cScreenTintMenu::cScreenTintMenu edits as "Fill Red" (0 to
@@ -5804,7 +5804,7 @@ float* cScreenTint::FillR() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_FillG);
+INCLUDE_ASM("render/all_in_one_render", FillG__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_FillG, the float that item 7 of cScreenTintMenu::cScreenTintMenu edits as "Fill Green" (0 to
@@ -5820,7 +5820,7 @@ float* cScreenTint::FillG() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_FillB);
+INCLUDE_ASM("render/all_in_one_render", FillB__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_FillB, the float that item 8 of cScreenTintMenu::cScreenTintMenu edits as "Fill Blue" (0 to
@@ -5836,7 +5836,7 @@ float* cScreenTint::FillB() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_XNColourR);
+INCLUDE_ASM("render/all_in_one_render", XNColourR__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_XNColourR;
 
@@ -5854,7 +5854,7 @@ int* cScreenTint::XNColourR() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_XNColourG);
+INCLUDE_ASM("render/all_in_one_render", XNColourG__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_XNColourG;
 
@@ -5872,7 +5872,7 @@ int* cScreenTint::XNColourG() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_XNColourB);
+INCLUDE_ASM("render/all_in_one_render", XNColourB__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_XNColourB;
 
@@ -5890,7 +5890,7 @@ int* cScreenTint::XNColourB() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_XNLerp);
+INCLUDE_ASM("render/all_in_one_render", XNLerp__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_XNLerp;
 
@@ -5908,7 +5908,7 @@ int* cScreenTint::XNLerp() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningEnable);
+INCLUDE_ASM("render/all_in_one_render", LightningEnable__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_LightningEnable, the int that item 13 of cScreenTintMenu::cScreenTintMenu edits as "Enable
@@ -5923,7 +5923,7 @@ int* cScreenTint::LightningEnable() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_FrameId);
+INCLUDE_ASM("render/all_in_one_render", FrameId__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_FrameId, the int that item 14 of cScreenTintMenu::cScreenTintMenu edits as "Frame Id" (-1 to
@@ -5938,7 +5938,7 @@ int* cScreenTint::FrameId() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningChance);
+INCLUDE_ASM("render/all_in_one_render", LightningChance__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_LightningChance;
 
@@ -5956,7 +5956,7 @@ int* cScreenTint::LightningChance() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningFadeIn);
+INCLUDE_ASM("render/all_in_one_render", LightningFadeIn__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_LightningFadeIn, the int that item 16 of cScreenTintMenu::cScreenTintMenu edits as "Flash
@@ -5971,7 +5971,7 @@ int* cScreenTint::LightningFadeIn() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningFadeOut);
+INCLUDE_ASM("render/all_in_one_render", LightningFadeOut__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_LightningFadeOut, the int that item 17 of cScreenTintMenu::cScreenTintMenu edits as "Flash
@@ -6016,7 +6016,7 @@ extern "C" int *cScreenTint_LightningFadeIn3(void) {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningScale);
+INCLUDE_ASM("render/all_in_one_render", LightningScale__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_LightningScale;
 
@@ -6067,7 +6067,7 @@ extern "C" int *cScreenTint_LightningScale3(void) {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColourR);
+INCLUDE_ASM("render/all_in_one_render", LightningColourR__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_LightningColourR;
 
@@ -6084,7 +6084,7 @@ int* cScreenTint::LightningColourR() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColourG);
+INCLUDE_ASM("render/all_in_one_render", LightningColourG__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_LightningColourG;
 
@@ -6101,7 +6101,7 @@ int* cScreenTint::LightningColourG() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColourB);
+INCLUDE_ASM("render/all_in_one_render", LightningColourB__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_LightningColourB;
 
@@ -6118,7 +6118,7 @@ int* cScreenTint::LightningColourB() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour2R);
+INCLUDE_ASM("render/all_in_one_render", LightningColour2R__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_LightningColour2R;
 
@@ -6135,7 +6135,7 @@ int* cScreenTint::LightningColour2R() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour2G);
+INCLUDE_ASM("render/all_in_one_render", LightningColour2G__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_LightningColour2G;
 
@@ -6153,7 +6153,7 @@ int* cScreenTint::LightningColour2G() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour2B);
+INCLUDE_ASM("render/all_in_one_render", LightningColour2B__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_LightningColour2B;
 
@@ -6170,7 +6170,7 @@ int* cScreenTint::LightningColour2B() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour3R);
+INCLUDE_ASM("render/all_in_one_render", LightningColour3R__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_LightningColour3R;
 
@@ -6187,7 +6187,7 @@ int* cScreenTint::LightningColour3R() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour3G);
+INCLUDE_ASM("render/all_in_one_render", LightningColour3G__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_LightningColour3G;
 
@@ -6205,7 +6205,7 @@ int* cScreenTint::LightningColour3G() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour3B);
+INCLUDE_ASM("render/all_in_one_render", LightningColour3B__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_LightningColour3B;
 
@@ -6222,7 +6222,7 @@ int* cScreenTint::LightningColour3B() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaEnable);
+INCLUDE_ASM("render/all_in_one_render", GammaEnable__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_GammaEnable, the int that item 32 of cScreenTintMenu::cScreenTintMenu edits as "Gamma Enable"
@@ -6237,7 +6237,7 @@ int* cScreenTint::GammaEnable() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaPower);
+INCLUDE_ASM("render/all_in_one_render", GammaPower__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_GammaPower;
 
@@ -6254,7 +6254,7 @@ int* cScreenTint::GammaPower() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaColourR);
+INCLUDE_ASM("render/all_in_one_render", GammaColourR__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_GammaColourR;
 
@@ -6271,7 +6271,7 @@ int* cScreenTint::GammaColourR() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaColourG);
+INCLUDE_ASM("render/all_in_one_render", GammaColourG__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_GammaColourG;
 
@@ -6288,7 +6288,7 @@ int* cScreenTint::GammaColourG() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaColourB);
+INCLUDE_ASM("render/all_in_one_render", GammaColourB__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_GammaColourB;
 
@@ -6305,7 +6305,7 @@ int* cScreenTint::GammaColourB() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaFillR);
+INCLUDE_ASM("render/all_in_one_render", GammaFillR__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_GammaFillR;
 
@@ -6322,7 +6322,7 @@ int* cScreenTint::GammaFillR() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaFillG);
+INCLUDE_ASM("render/all_in_one_render", GammaFillG__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_GammaFillG;
 
@@ -6339,7 +6339,7 @@ int* cScreenTint::GammaFillG() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaFillB);
+INCLUDE_ASM("render/all_in_one_render", GammaFillB__11cScreenTint);
 #ifdef SKIP_ASM
 extern int cScreenTint_m_GammaFillB;
 
@@ -6356,7 +6356,7 @@ int* cScreenTint::GammaFillB() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_Colour);
+INCLUDE_ASM("render/all_in_one_render", Colour__11cScreenTint);
 #ifdef SKIP_ASM
 extern float colR __asm__("cScreenTint_m_ColourR");
 extern float colG __asm__("cScreenTint_m_ColourG");
@@ -6380,12 +6380,12 @@ int cScreenTint::Colour()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningRedColour);
+INCLUDE_ASM("render/all_in_one_render", LightningRedColour__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns cScreenTint::m_lightningBrightness * cScreenTint::m_redColour.
  *
- * cScreenTint_update and cScreenTint_render use these globals; On Tour's cScreenTint statics m_lightningBrightness, m_redColour,
+ * cScreenTint::update and cScreenTint::render use these globals; On Tour's cScreenTint statics m_lightningBrightness, m_redColour,
  * m_greenColour, m_blueColour fit this layout. No caller.
  *
  * @return the product (a float)
@@ -6395,12 +6395,12 @@ float cScreenTint::LightningRedColour() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningGreenColour);
+INCLUDE_ASM("render/all_in_one_render", LightningGreenColour__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns cScreenTint::m_lightningBrightness * cScreenTint::m_greenColour.
  *
- * cScreenTint_update and cScreenTint_render use these globals; On Tour's cScreenTint statics m_lightningBrightness, m_redColour,
+ * cScreenTint::update and cScreenTint::render use these globals; On Tour's cScreenTint statics m_lightningBrightness, m_redColour,
  * m_greenColour, m_blueColour fit this layout. No caller.
  *
  * @return the product (a float)
@@ -6410,12 +6410,12 @@ float cScreenTint::LightningGreenColour() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningBlueColour);
+INCLUDE_ASM("render/all_in_one_render", LightningBlueColour__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns cScreenTint::m_lightningBrightness * cScreenTint::m_blueColour.
  *
- * cScreenTint_update and cScreenTint_render use these globals; On Tour's cScreenTint statics m_lightningBrightness, m_redColour,
+ * cScreenTint::update and cScreenTint::render use these globals; On Tour's cScreenTint statics m_lightningBrightness, m_redColour,
  * m_greenColour, m_blueColour fit this layout. No caller.
  *
  * @return the product (a float)
@@ -6425,7 +6425,7 @@ float cScreenTint::LightningBlueColour() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_Fill);
+INCLUDE_ASM("render/all_in_one_render", Fill__11cScreenTintf);
 #ifdef SKIP_ASM
 /**
  * Sets all three fill components (cScreenTint::m_FillR, FillG, FillB) to @p value.
@@ -6441,7 +6441,7 @@ void cScreenTint::Fill(float value) {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaEnable);
+INCLUDE_ASM("render/all_in_one_render", OldGammaEnable__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_OldGammaEnable.
@@ -6455,7 +6455,7 @@ int* cScreenTint::OldGammaEnable() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaPower);
+INCLUDE_ASM("render/all_in_one_render", OldGammaPower__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_OldGammaPower.
@@ -6469,7 +6469,7 @@ int* cScreenTint::OldGammaPower() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaColourR);
+INCLUDE_ASM("render/all_in_one_render", OldGammaColourR__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_OldGammaColourR.
@@ -6483,7 +6483,7 @@ int* cScreenTint::OldGammaColourR() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaColourG);
+INCLUDE_ASM("render/all_in_one_render", OldGammaColourG__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_OldGammaColourG.
@@ -6497,7 +6497,7 @@ int* cScreenTint::OldGammaColourG() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaColourB);
+INCLUDE_ASM("render/all_in_one_render", OldGammaColourB__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_OldGammaColourB.
@@ -6511,7 +6511,7 @@ int* cScreenTint::OldGammaColourB() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaFillR);
+INCLUDE_ASM("render/all_in_one_render", OldGammaFillR__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_OldGammaFillR.
@@ -6525,7 +6525,7 @@ int* cScreenTint::OldGammaFillR() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaFillG);
+INCLUDE_ASM("render/all_in_one_render", OldGammaFillG__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_OldGammaFillG.
@@ -6539,7 +6539,7 @@ int* cScreenTint::OldGammaFillG() {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaFillB);
+INCLUDE_ASM("render/all_in_one_render", OldGammaFillB__11cScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns &cScreenTint::m_OldGammaFillB.

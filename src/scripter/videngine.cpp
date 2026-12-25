@@ -68,7 +68,7 @@ INCLUDE_ASM("scripter/videngine", ResetVideoEngine__10cVidEngine);
  * When a player exists it is destroyed (cMoviePlayer::~cMoviePlayer, flags 3). If it was playing (+0x4), the pause-mode
  * stack (cPauseState_Stack, top cPauseState_StackIdx) is popped and cPauseState_Flags reloaded from cPauseState_FlagsTable, sound effects resume,
  * the graphics manager's virtual slot 40 gets the value saved at +0x10, and when +0x14 is set it is cleared
- * and cCutSceneTransitionMan_ForceToCutSceneMode() is called on the cutscene transition manager. The first four words are then cleared.
+ * and cCutSceneTransitionMan::ForceToCutSceneMode() is called on the cutscene transition manager. The first four words are then cleared.
  */
 void cVidEngine::ResetVideoEngine()
 {
@@ -131,7 +131,7 @@ bool cVidEngine::ReadyVideo(const char* pVideoFileName)
 //100%
 INCLUDE_ASM("scripter/videngine", PlayVideo__10cVidEngine);
 #ifdef SKIP_ASM
-extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void*);
+extern "C" void ForceToRegularMode__22cCutSceneTransitionMan(void*);
 
 struct sVidObj { char pad0[0x10]; int state; };
 struct sVidOwner { char pad0[0x64]; sVidObj* obj; };
@@ -144,7 +144,7 @@ struct sVidOwner { char pad0[0x64]; sVidObj* obj; };
  * pushes pause state 10: cPauseState_Stack[++cPauseState_StackIdx] = 10 and cPauseState_Flags =
  * cPauseState_FlagsTable[10]. On Tour asserts the pause stack has room; retail does not. It then records in +0x14
  * whether the state (+0x10) of the game's +0x64 object (the cCutSceneTransitionMan) is neither kRegularMode nor
- * kTransitionToRegularMode, calls cCutSceneTransitionMan_ForceToRegularMode on that object, saves GrMan's virtual slot
+ * kTransitionToRegularMode, calls cCutSceneTransitionMan::ForceToRegularMode on that object, saves GrMan's virtual slot
  * 42 result in +0x10, calls GrMan's slot 40 with 0, and pauses the sound effects (cSSXAudio::PauseSFX on
  * cAudioInterface::bxAudio()).
  *
@@ -166,7 +166,7 @@ bool cVidEngine::PlayVideo()
     int cutSceneState = cutSceneMan->state;
     if (cutSceneState != cCutSceneTransitionMan::kRegularMode
         && cutSceneState != cCutSceneTransitionMan::kTransitionToRegularMode) mRestoreCutSceneMode = 1;
-    cCutSceneTransitionMan_ForceToRegularMode(cutSceneMan);
+    ForceToRegularMode__22cCutSceneTransitionMan(cutSceneMan);
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         mSavedDisplayFormat = *(int*)ps2GraphicsMan->GetTVDisplayFormat();

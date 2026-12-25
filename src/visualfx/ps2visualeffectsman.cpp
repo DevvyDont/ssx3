@@ -27,12 +27,12 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/ps2visualeffectsman", cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan);
+INCLUDE_ASM("visualfx/ps2visualeffectsman", __22cPS2AIVisualEffectsMan);
 #ifdef SKIP_ASM
 /**
  * Constructs the PS2 AI visual effects manager with its avalanche effect.
  *
- * Runs cAIVisualEffectsMan_cAIVisualEffectsMan (g++ then sets cPS2AIVisualEffectsMan_vtbl at +0x4) and keeps a new
+ * Runs cAIVisualEffectsMan::cAIVisualEffectsMan (g++ then sets cPS2AIVisualEffectsMan_vtbl at +0x4) and keeps a new
  * cAvalanche ("Avalanche", 4 bytes; its inline constructor runs init) in m_Avalanche.
  */
 cPS2AIVisualEffectsMan::cPS2AIVisualEffectsMan()
@@ -57,7 +57,7 @@ cPS2AIVisualEffectsMan::~cPS2AIVisualEffectsMan()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/ps2visualeffectsman", cPS2AIVisualEffectsMan_update);
+INCLUDE_ASM("visualfx/ps2visualeffectsman", update__22cPS2AIVisualEffectsMan);
 #ifdef SKIP_ASM
 /**
  * Updates the AI-driven visual effects (the avalanche) for this frame: the avalanche's update (virtual slot 2).
@@ -69,7 +69,7 @@ void cPS2AIVisualEffectsMan::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/ps2visualeffectsman", cPS2AIVisualEffectsMan_render);
+INCLUDE_ASM("visualfx/ps2visualeffectsman", render__22cPS2AIVisualEffectsMan);
 #ifdef SKIP_ASM
 /**
  * Draws the AI-driven visual effects: the avalanche's render (virtual slot 3).
@@ -97,7 +97,7 @@ extern "C" cVisualEffectsMan* cVisualEffectsMan_construct()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/ps2visualeffectsman", cPS2VisualEffectsMan_cPS2VisualEffectsMan);
+INCLUDE_ASM("visualfx/ps2visualeffectsman", __20cPS2VisualEffectsMan);
 #ifdef SKIP_ASM
 // EA's placement form of operator new (bx/bxnew: the tagged cMemMan allocation).
 
@@ -164,7 +164,7 @@ cPS2VisualEffectsMan::~cPS2VisualEffectsMan()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/ps2visualeffectsman", cPS2VisualEffectsMan_update);
+INCLUDE_ASM("visualfx/ps2visualeffectsman", update__20cPS2VisualEffectsMan);
 #ifdef SKIP_ASM
 /**
  * Updates the visual effects: each effect component, then the per-view common update.
@@ -201,7 +201,7 @@ void cPS2VisualEffectsMan::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/ps2visualeffectsman", cPS2VisualEffectsMan_render);
+INCLUDE_ASM("visualfx/ps2visualeffectsman", render__20cPS2VisualEffectsMan);
 #ifdef SKIP_ASM
 /**
  * Renders the visual effects: calls each effect component's render (cVisualEffect slot 3) in member order.

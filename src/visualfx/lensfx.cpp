@@ -46,12 +46,12 @@ static inline float wakeClampD0B8(float v, float lo, float hi)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cLensFxMan_getHaloRadius);
+INCLUDE_ASM("visualfx/lensfx", getHaloRadius__10cLensFxMani);
 #ifdef SKIP_ASM
 /**
  * Returns the radius of a light halo type: 180 for 0x10, 100 for 0x20, 350 for 0x40, otherwise 0.
  *
- * The halo resolver reaches it through getHaloRadius (cChunkResolve_resolveHalo); cLightHalo_Render draws the halos with
+ * The halo resolver reaches it through getHaloRadius (cChunkResolve_resolveHalo); cLightHalo::Render draws the halos with
  * the same sizes.
  *
  * @param type  the halo type bits (flags & 0x70)
@@ -72,13 +72,13 @@ float cLensFxMan::getHaloRadius(int type)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cHalo_cHalo__FPv);
+INCLUDE_ASM("visualfx/lensfx", __5cHalo);
 #ifdef SKIP_ASM
 /**
  * Constructs a halo: does nothing.
  *
- * cLensFxMan_cLensFxMan runs it on each of its halo slots, and the sun halo constructor (src/seg/seg_1F1548.cpp) on its
- * base.
+ * cLensFxMan::cLensFxMan runs it on each of its halo slots, and the sun halo constructor (src/seg/seg_1F1548.cpp) on
+ * its base.
  */
 cHalo::cHalo()
 {
@@ -86,7 +86,7 @@ cHalo::cHalo()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cLightHalo_Render);
+INCLUDE_ASM("visualfx/lensfx", Render__10cLightHaloi);
 #ifdef SKIP_ASM
 // t4Vector with the On Tour constructors the halo temporaries below use (t4Vector(float, float, float, float),
 // t4Vector(const t3vect&, float)).
@@ -98,7 +98,7 @@ struct t4VectorInit : t4Vector {
         z = az;
         w = aw;
     }
-    t4VectorInit(const t3Vector& v, const float& aw) // [O] t4Vector(const t3vect&, float); cLightHalo_Process
+    t4VectorInit(const t3Vector& v, const float& aw) // [O] t4Vector(const t3vect&, float); cLightHalo::Process
     {
         x = v.x;
         y = v.y;
@@ -114,7 +114,7 @@ static inline void rsSetA_2868(cPS2GraphicsMan* ctx, int mask, int shift, int v)
         | ((v << shift) & mask);
 }
 
-extern "C" void cLightHalo_Render(cLightHalo* self, int idx);
+extern "C" void Render__10cLightHaloi(cLightHalo* self, int idx);
 
 /**
  * Draws one light halo as a camera-facing sprite in the halo's colour.
@@ -193,7 +193,7 @@ void cLightHalo::Render(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cLightHalo_Process);
+INCLUDE_ASM("visualfx/lensfx", Process__10cLightHaloR9tViewInfo);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -210,7 +210,7 @@ static inline int clampI_2B00(int v, int lo, int hi)
  * Else it sets +0x2E, the sample rectangle +0x0..+0xC (depth * 800 by depth * 400 pixels, clamped to 16 by 8, centred
  * on the point) and the 16 by 8 rectangle +0x10..+0x1C clamped inside the view rectangle (mViewRect). +0x24 becomes
  * the projected depth of the point moved toward the camera by 100, 80 or 200 units by type (along the view matrix's
- * z column, mViewMat rows 0..2 .z), and +0x28 the angle (screen x mapped to -1..1) * pi/2. cLensFxMan_ProcessLens
+ * z column, mViewMat rows 0..2 .z), and +0x28 the angle (screen x mapped to -1..1) * pi/2. cLensFxMan::ProcessLens
  * calls it for each halo of the view.
  *
  * @param viewInfo  the view information ([O] tViewInfo): its view rectangle and view matrix
@@ -282,7 +282,7 @@ void cLightHalo::Process(tViewInfo& viewInfo)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cLensFxMan_cLensFxMan);
+INCLUDE_ASM("visualfx/lensfx", __10cLensFxMan);
 #ifdef SKIP_ASM
 extern int cLensFxMan_mbDrawSun;
 
@@ -290,10 +290,10 @@ extern int cLensFxMan_mbDrawSun;
  * Constructs the lens effects manager base: its element arrays, then registers its callback with the graphics
  * manager.
  *
- * g++ builds the 2 x 256 halos mLightHalo (cHalo_cHalo) and the two suns mSunHalo (cSunHalo::cSunHalo); it sets
+ * g++ builds the 2 x 256 halos mLightHalo (cHalo::cHalo) and the two suns mSunHalo (cSunHalo::cSunHalo); it sets
  * mbLocked to 1 and clears both views' mNumHalo. It then passes _drawFrameCallBack
  * and itself to graphics manager slot 117 and sets cLensFxMan_mbDrawSun. The PS2 version's constructor
- * (cPS2LensFxMan_cPS2LensFxMan) calls this.
+ * (cPS2LensFxMan::cPS2LensFxMan) calls this.
  */
 cLensFxMan::cLensFxMan()
 {
@@ -311,7 +311,7 @@ cLensFxMan::cLensFxMan()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cLensFxMan_Reset__FPvi);
+INCLUDE_ASM("visualfx/lensfx", Reset__10cLensFxMani);
 #ifdef SKIP_ASM
 /**
  * Empties the lens manager's halo list for one view: sets its count (+0x60 + 4 * @p i) to 0.
@@ -327,7 +327,7 @@ void cLensFxMan::Reset(int i)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cLensFxMan_AddHalo);
+INCLUDE_ASM("visualfx/lensfx", AddHalo__10cLensFxManP11tHaloRecordi);
 #ifdef SKIP_ASM
 /**
  * Adds a halo record to the lens manager's list for one view.
@@ -387,12 +387,12 @@ cLensFxMan::~cLensFxMan()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cLensFxMan_render);
+INCLUDE_ASM("visualfx/lensfx", render__10cLensFxMani);
 #ifdef SKIP_ASM
-extern "C" void cLensFxMan_ProcessLens(cLensFxMan* self, int i);
+extern "C" void ProcessLens__10cLensFxMani(cLensFxMan* self, int i);
 
 /**
- * Renders the light halos of one view: processes them (cLensFxMan_ProcessLens), then draws them (cLensFxMan_DrawLens).
+ * Renders the light halos of one view: processes them (cLensFxMan::ProcessLens), then draws them (cLensFxMan_DrawLens).
  *
  * cGame::renderLightHalos calls it on the game's LensFxMan.
  *
@@ -407,12 +407,12 @@ void cLensFxMan::render(int i)
 
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cLensFxMan__drawFrameCallBack__FPv);
+INCLUDE_ASM("visualfx/lensfx", _drawFrameCallBack__10cLensFxManPv);
 #ifdef SKIP_ASM
 /**
  * Frame callback of the lens manager: runs cLensFxMan_SampleLens (the visibility sampling) on it.
  *
- * cLensFxMan_cLensFxMan registers it with the graphics manager, passing the manager as the parameter.
+ * cLensFxMan::cLensFxMan registers it with the graphics manager, passing the manager as the parameter.
  *
  * @param data  the lens manager (the callback's registered parameter)
  */
@@ -476,7 +476,7 @@ struct sLensHaloBanks3130 {
  * (+0x6070, 0x210 bytes each) is active (+0x2E), stores the value from the manager's virtual slot 4 (sun, &value) at
  * the sun's +0x204, keeping the previous bank's value when the slot returns 0. Each active halo of the view does the
  * same into its record's visibility for that view (record +0x40 + 4 * view). The arrays have one bank, so the
- * previous-bank read goes past it (see the code's note). cLensFxMan__drawFrameCallBack calls it once a frame.
+ * previous-bank read goes past it (see the code's note). cLensFxMan::_drawFrameCallBack calls it once a frame.
  *
  * @param selfp  the lens manager (this)
  */
@@ -559,7 +559,7 @@ extern "C" void cLensFxMan_SampleLens(cLensFxMan* selfp)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/lensfx", cLensFxMan_ProcessLens);
+INCLUDE_ASM("visualfx/lensfx", ProcessLens__10cLensFxMani);
 #ifdef SKIP_ASM
 extern "C" void cSunHalo_Process(void* emit, tViewInfo* viewInfo, int idx);
 
@@ -569,7 +569,7 @@ extern "C" void cSunHalo_Process(void* emit, tViewInfo* viewInfo, int idx);
  *
  * Fills mViewInfo.mViewRect from GrMan virtual slot 28 (the view rectangle), copies the matrix from slot 35 to
  * mViewInfo.mViewMat and gets mFOV, mZNear and mZFar from slot 30. Then processes view @p idx's sun (mSunHalo[@p idx])
- * with cSunHalo_Process and each of its halos with cLightHalo_Process. cLensFxMan_render calls it.
+ * with cSunHalo_Process and each of its halos with cLightHalo::Process. cLensFxMan::render calls it.
  *
  * @param idx  the view index
  */
@@ -634,8 +634,8 @@ extern "C" void cSunHalo_Render(void* dst, void* src, int i);
  * end draw calls.
  *
  * Calls cSunHalo_Render for the view's sun (+0x6070 + @p i * 0x210) when cLensFxMan_mbDrawSun is set, the manager's
- * virtual slot 2, cLightHalo_Render for each halo of view @p i with +0x2C set, then virtual slot 3. cLensFxMan_render calls it
- * after cLensFxMan_ProcessLens.
+ * virtual slot 2, cLightHalo::Render for each halo of view @p i with +0x2C set, then virtual slot 3. cLensFxMan::render calls it
+ * after cLensFxMan::ProcessLens.
  *
  * @param selfv  the lens manager (this)
  * @param i  the view index
@@ -665,7 +665,7 @@ extern "C" void cLensFxMan_DrawLens(cLensFxMan* selfv, int i)
 #if RETAIL_VTABLES
     for (int n = 0; n < self->cnt[bank][i]; n++) {
         if (self->strip[bank][i][n].mbOnScreen != 0) {
-            cLightHalo_Render(&self->strip[bank][i][n], i);
+            Render__10cLightHaloi(&self->strip[bank][i][n], i);
         }
     }
 #else
@@ -684,7 +684,7 @@ extern "C" void cLensFxMan_DrawLens(cLensFxMan* selfv, int i)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cLensFxMan_beginDrawFrame);
+INCLUDE_ASM("visualfx/lensfx", beginDrawFrame__10cLensFxMan);
 #ifdef SKIP_ASM
 struct sWakeRState {
     int f0;
@@ -745,7 +745,7 @@ void cLensFxMan::beginDrawFrame()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cLensFxMan_endDrawFrame);
+INCLUDE_ASM("visualfx/lensfx", endDrawFrame__10cLensFxMan);
 #ifdef SKIP_ASM
 /**
  * Restores the graphics state after the lens flare effects are drawn.

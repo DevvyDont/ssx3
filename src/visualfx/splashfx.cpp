@@ -39,7 +39,7 @@ static inline void SetDrawBits(sDrawState* drawState, int word, unsigned int v, 
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/splashfx", tDrop_tDrop);
+INCLUDE_ASM("visualfx/splashfx", __5tDrop);
 #ifdef SKIP_ASM
 /**
  * Constructs a screen-splash drop (0x3C bytes): clears its active flag.
@@ -237,7 +237,7 @@ extern "C" void tDrop_update_2810(sPart_2810* p, float t) __asm__("tDrop_update"
  * scaled per axis by a random "Drop Min/Max Velocity Usage" factor.
  *
  * @param drop  the drop
- * @param cameraSpeed  the camera speed (km/h) from cSplashManager_update
+ * @param cameraSpeed  the camera speed (km/h) from cSplashManager::update
  */
 extern "C" void tDrop_update_2810(sPart_2810* drop, float cameraSpeed)
 {
@@ -394,7 +394,7 @@ extern "C" void tDrop_render_impl(tDrop* obj, sVec2_2C30* off) __asm__("tDrop_re
  *
  * The alpha (first tint component) fades by 1 - (age / life)^2 and the angle is rotation + rotation change * age / life
  * degrees. Puts _EffectTexMap[66] into the current draw state's texture and calls cPS2GraphicsMan_DrawRotatedSprite
- * (virtual slot 79) with the drop's size, UVs (0,0)-(1,1) kept in function statics, and count 1. cSplashManager_render
+ * (virtual slot 79) with the drop's size, UVs (0,0)-(1,1) kept in function statics, and count 1. cSplashManager::render
  * calls it.
  *
  * @param obj  the drop
@@ -664,7 +664,7 @@ extern "C" void tCrystal_update_3030(sPart_3030* p, float t) __asm__("tCrystal_u
  * random "Crystal Min/Max Size Growth", has its speed capped at "Crystal Maximum Velocity" and moves by its velocity.
  *
  * @param crystal  the crystal
- * @param cameraSpeed  the camera speed (km/h) from cSplashManager_update
+ * @param cameraSpeed  the camera speed (km/h) from cSplashManager::update
  */
 extern "C" void tCrystal_update_3030(sPart_3030* crystal, float cameraSpeed)
 {
@@ -706,7 +706,7 @@ extern "C" void tCrystal_update_3030(sPart_3030* crystal, float cameraSpeed)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/splashfx", tCrystal_render);
+INCLUDE_ASM("visualfx/splashfx", render__8tCrystalR8t2Vector);
 #ifdef SKIP_ASM
 struct sV4_3418 {
     float x, y, z, w;
@@ -767,7 +767,7 @@ extern int tCrystal_render_uv1InitFlag;
  * The alpha (first tint component) fades by 1 - (age / life)^2 and the angle is rotation + rotation change * age / life
  * degrees. Puts _EffectTexMap[67] into the current draw state's texture and calls cPS2GraphicsMan_DrawRotatedSprite
  * (virtual slot 79) with the crystal's size, UVs (0,0)-(1,1) kept in function statics, and count 1.
- * cSplashManager_render calls it.
+ * cSplashManager::render calls it.
  *
  * @param off  the screen offset added to the crystal position
  */
@@ -808,14 +808,14 @@ void tCrystal::render(t2Vector& off)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/splashfx", cSplashManager_cSplashManager);
+INCLUDE_ASM("visualfx/splashfx", __14cSplashManageriUi);
 #ifdef SKIP_ASM
 /**
  * Constructs a splash manager for one view: an object node with empty pools of drops and ice crystals.
  *
  * Runs the cObjNode constructor with @p bucket, stores @p viewIndex (+0x10) and the vtable (+0xC), builds 30
  * drops (0x3C bytes from +0x1C) and 30 ice crystals (0x4C bytes from +0x724), clears the rest of the state
- * (+0x101C = 1.0) and resets it (cSplashManager_reset). Drop and crystal are the SplashToggles debug menu's words.
+ * (+0x101C = 1.0) and resets it (cSplashManager::reset). Drop and crystal are the SplashToggles debug menu's words.
  *
  * @param bucket     passed to the cObjNode constructor (On Tour: const int bucket)
  * @param viewIndex  the view whose camera the splashes belong to
@@ -847,7 +847,7 @@ cSplashManager::~cSplashManager()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/splashfx", cSplashManager_AddCrystal);
+INCLUDE_ASM("visualfx/splashfx", AddCrystal__14cSplashManagerRC8t2Vectori);
 #ifdef SKIP_ASM
 extern "C" void tCrystal_init(tCrystal*, t2Vector*, int);
 
@@ -911,7 +911,7 @@ extern "C" void tDrop_init(void *, t2Vector, void *);
  * Adds one drop to the splash manager when fewer than "Max Drops" (cSplashToggles::m_NumDrops) are active.
  *
  * Starts the next free drop (0x3C bytes from +0x1C) with tDrop_init and bumps the active drop count (+0x14).
- * cSplashManager_update (a crystal shedding a drop) and cSplashManager_AddSplashes call it.
+ * cSplashManager::update (a crystal shedding a drop) and cSplashManager::AddSplashes call it.
  *
  * @param vvsplashManager  the splash manager
  * @param basePos  the drop position (copied)
@@ -929,7 +929,7 @@ extern "C" void cSplashManager_AddDrop(void *vvsplashManager, t2Vector *basePos,
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/splashfx", cSplashManager_AddSplashes);
+INCLUDE_ASM("visualfx/splashfx", AddSplashes__14cSplashManager);
 #ifdef SKIP_ASM
 // PORT: float bit-pattern random number in [0,1) (seed reused as float storage).
 static inline float randf_3810()
@@ -949,9 +949,9 @@ static inline float randScaled_3810(float s)
  * Takes the whole part of the splash counter (+0x1024, On Tour mNumSplashesToAdd) and keeps the fraction. Each splash
  * goes to a random point of the 640x480 screen; with the chance "Percentage Ice Crystals"
  * (cSplashToggles::m_PercentageIceCrystal) it is a group of "Ice Crystal Minimum in Group" to "Maximum in Group"
- * crystals (BXrand, at least 1, all counted) added by cSplashManager_AddCrystal, otherwise one drop of "Drop Max Size"
+ * crystals (BXrand, at least 1, all counted) added by cSplashManager::AddCrystal, otherwise one drop of "Drop Max Size"
  * (cSplashToggles::m_DropMaxSize) square added by cSplashManager_AddDrop. Quirk: the group
- * size is BXrand() % (maximum - minimum), a division by zero when the two settings are equal. cSplashManager_update
+ * size is BXrand() % (maximum - minimum), a division by zero when the two settings are equal. cSplashManager::update
  * calls it.
  */
 void cSplashManager::AddSplashes()
@@ -983,14 +983,14 @@ void cSplashManager::AddSplashes()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/splashfx", cSplashManager_reset);
+INCLUDE_ASM("visualfx/splashfx", reset__14cSplashManager);
 #ifdef SKIP_ASM
 /**
  * Resets the screen splash effect: no active drops or crystals and no remembered camera or snowfall.
  *
  * Clears the last-camera-position-valid flag (+0x100C), the splashes still to add (+0x1024), the active drop and
  * crystal counts (+0x14, +0x18) and the last snowfall intensity (+0x1028); the floats are cleared with integer zero
- * stores. Virtual (cSplashManager_vtbl +0x70); called by the constructor and, when a camera snaps, by cSplashManager_CameraSnapped.
+ * stores. Virtual (cSplashManager_vtbl +0x70); called by the constructor and, when a camera snaps, by cSplashManager::CameraSnapped.
  */
 void cSplashManager::reset()
 {
@@ -1003,7 +1003,7 @@ void cSplashManager::reset()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/splashfx", cSplashManager_update);
+INCLUDE_ASM("visualfx/splashfx", update__14cSplashManager);
 #ifdef SKIP_ASM
 // NOTE: tunable float member of a global record; splat names the field separately.
 struct sTun_39E0 {
@@ -1064,7 +1064,7 @@ extern "C" void tCrystal_update_39E0(sPart_39E0*, float) __asm__("tCrystal_updat
  *
  * Needs SplashToggles "Enable" (cSplashToggles::m_Enable) and an existing view. The speed is the view position's
  * change per frame times 60 * 0.036 (probably km/h); above 1000 (a camera cut) everything resets.
- * cSplashManager_AddSplashes spawns crystals, every drop and crystal is updated with the speed and dead ones are
+ * cSplashManager::AddSplashes spawns crystals, every drop and crystal is updated with the speed and dead ones are
  * replaced by the last. With a chance set by "Percentage Ice Crystal Spawn", one random crystal sheds a drop of 0.6 x
  * its size, at most "Max Spawn Per Crystal" times and only above "Drop Min Size".
  */
@@ -1135,7 +1135,7 @@ void cSplashManager::update()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/splashfx", cSplashManager_render);
+INCLUDE_ASM("visualfx/splashfx", render__14cSplashManager);
 #ifdef SKIP_ASM
 // PORT: the unit declares tDrop_render's typed body by asm label (tDrop_render_impl above).
 extern "C" void tDrop_render(tDrop*, const t2Vector*);
@@ -1194,19 +1194,19 @@ INCLUDE_ASM("visualfx/splashfx", ReportImpact);
 // cSplashManager::ReportImpactLocal takes (impactPos, speed); the retail code here sets the speed up first, which this
 // order reproduces (on the PS2 the float travels in $f12 either way). The host passes the definition's order.
 #ifdef HOST
-extern "C" void cSplashManager_ReportImpactLocal(void* self, void* impactPos, float speed);
+extern "C" void ReportImpactLocal__14cSplashManagerP8t4Vectorf(void* self, void* impactPos, float speed);
 static inline void cSplashManager_ReportImpactLocal_4118(void* self, float speed, void* impactPos)
 {
     ((cSplashManager*)self)->ReportImpactLocal((t4Vector*)impactPos, speed);
 }
 #else
-extern "C" void cSplashManager_ReportImpactLocal_4118(void *, float, void *) __asm__("cSplashManager_ReportImpactLocal");
+extern "C" void cSplashManager_ReportImpactLocal_4118(void *, float, void *) __asm__("ReportImpactLocal__14cSplashManagerP8t4Vectorf");
 #endif /* HOST */
 
 /**
  * Reports a snow impact at a world position to the splash manager of every view.
  *
- * For each view of the game's view manager (m_uiNumView) it calls cSplashManager_ReportImpactLocal on
+ * For each view of the game's view manager (m_uiNumView) it calls cSplashManager::ReportImpactLocal on
  * cGame::getSplashManager's result. The board-wake effect calls it with its burst point and strength.
  *
  * @param position  the impact position in the world
@@ -1223,14 +1223,14 @@ extern "C" void ReportImpact(void *position, float speed) {
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/splashfx", cSplashManager_CameraSnapped);
+INCLUDE_ASM("visualfx/splashfx", CameraSnapped__14cSplashManagerP7cCamera);
 #ifdef SKIP_ASM
 /**
  * Tells the splash effects that a camera snapped: resets the splash manager of each view using that camera.
  *
  * Loops over the game's views (SSXApp->Game->ViewMan: m_uiNumView, cameras in PlayerCamera); where view i's camera
  * is @p camera and cGame::getSplashManager(game, i) returns a splash manager, it calls that manager's virtual
- * reset (slot 14, cSplashManager_reset), so no splashes carry over a camera cut. Called by cCameraController::snap
+ * reset (slot 14, cSplashManager::reset), so no splashes carry over a camera cut. Called by cCameraController::snap
  * and cCameraController::snapCurrent (cameracontroller).
  *
  * @param camera  the camera that snapped
@@ -1253,7 +1253,7 @@ void cSplashManager::CameraSnapped(cCamera* camera) {
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/splashfx", cSplashManager_ReportImpactLocal);
+INCLUDE_ASM("visualfx/splashfx", ReportImpactLocal__14cSplashManagerP8t4Vectorf);
 #ifdef SKIP_ASM
 /**
  * Adds screen splashes for a snow impact near the view's camera.
@@ -1279,7 +1279,7 @@ void cSplashManager::ReportImpactLocal(t4Vector* impactPos, float speed)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/splashfx", cSplashManager_ReportSnowfall);
+INCLUDE_ASM("visualfx/splashfx", ReportSnowfall__14cSplashManagerf);
 #ifdef SKIP_ASM
 /**
  * Records the view's snowfall intensity and adds screen splashes for heavy snowfall.

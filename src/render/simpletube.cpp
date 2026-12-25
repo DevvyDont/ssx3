@@ -17,7 +17,7 @@
 extern "C" void* updateColours__11cSimpleTube(cSimpleTube* self);
 
 //100%
-INCLUDE_ASM("render/simpletube", cTube_update__FPv);
+INCLUDE_ASM("render/simpletube", update__5cTube);
 #ifdef SKIP_ASM
 /**
  * Updates a tube effect for the frame: refreshes the shared tube vertex colours (cSimpleTube::updateColours).
@@ -81,7 +81,7 @@ extern float cSimpleTube_updateColours_b;
  *
  * Compares the cached floats cSimpleTube_updateColours_r, cSimpleTube_updateColours_g and cSimpleTube_updateColours_b
  * with the tube colour ints cTube::m_R, cTube::m_G and cTube::m_B; if any differs, it writes the three ints into every
- * vertex's r, g and b and caches the new values as floats. @p self is not used. Called by cTube_update.
+ * vertex's r, g and b and caches the new values as floats. @p self is not used. Called by cTube::update.
  *
  * @return nothing meaningful: declared as returning void* but falls off the end without a return value
  */
@@ -173,7 +173,7 @@ void cSimpleTube::render()
 #endif
 
 //100%
-INCLUDE_ASM("render/simpletube", cPathArrow_cPathArrow);
+INCLUDE_ASM("render/simpletube", __10cPathArrow);
 #ifdef SKIP_ASM
 struct sPtVert_2AA0 {
     float x;        // 0x0
@@ -193,7 +193,7 @@ extern sPtVert_2AA0 cPathArrow_m_vertices[];
  *
  * While the flag cPathArrow::m_initialized is clear it sets each of the 8 vertices of cPathArrow_m_vertices to
  * red/green/blue/alpha cPathArrow::m_R, cPathArrow::m_G, cPathArrow::m_B and cPathArrow::m_A, z 1 and x, y, w 0, then
- * sets the flag. cPS2VisualEffectsMan_cPS2VisualEffectsMan allocates it (4 bytes, "PathArrow") as its object 16.
+ * sets the flag. cPS2VisualEffectsMan::cPS2VisualEffectsMan allocates it (4 bytes, "PathArrow") as its object 16.
  */
 cPathArrow::cPathArrow()
 {

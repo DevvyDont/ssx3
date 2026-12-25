@@ -54,12 +54,12 @@ extern "C" void MEM_fill(void* dst, int c, int n);
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2graphicsman", cDetailSystem_cDetailSystem__FPv);
+INCLUDE_ASM("render/ps2graphicsman", __13cDetailSystem);
 #ifdef SKIP_ASM
 /**
  * Constructs the detail-system visual effect (the terrain sparkle effect); it has no data of its own.
  *
- * cPS2VisualEffectsMan_cPS2VisualEffectsMan allocates it (4 bytes, "DetailSystem") as its object 6.
+ * cPS2VisualEffectsMan::cPS2VisualEffectsMan allocates it (4 bytes, "DetailSystem") as its object 6.
  */
 cDetailSystem::cDetailSystem()
 {
@@ -67,7 +67,7 @@ cDetailSystem::cDetailSystem()
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2graphicsman", cDetailSystem_update__FPv);
+INCLUDE_ASM("render/ps2graphicsman", update__13cDetailSystem);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the detail-system effect's per-frame update (slot 2 of cDetailSystem_vtbl).
@@ -4971,7 +4971,7 @@ static inline void CopyQuads_1310(ulong** pp, const void* srcp, int n)
  * Draws the falling snow flakes of a snow box.
  *
  * Sets the snow render mode, multiplies the box matrix with the view (+0x5860) and writes the flake packet.
- * cSnowBox_render calls it for snow-box type 0; cPS2GraphicsMan::RenderSnowBoxFluffs is the fluff variant.
+ * cSnowBox::render calls it for snow-box type 0; cPS2GraphicsMan::RenderSnowBoxFluffs is the fluff variant.
  *
  * @param obj  the snow box data
  */
@@ -5130,7 +5130,7 @@ static inline void CopyQuads_16F0(ulong** pp, const void* srcp, int n)
  * Draws the snow fluff (larger soft flakes) of a snow box.
  *
  * The same setup as cPS2GraphicsMan::RenderSnowBoxFlakes: snow render mode, box matrix times the view (+0x5860), then
- * the packet. cSnowBox_render calls it for snow-box type 1.
+ * the packet. cSnowBox::render calls it for snow-box type 1.
  *
  * @param obj  the snow box data
  */
@@ -7436,7 +7436,7 @@ INCLUDE_ASM("render/ps2graphicsman", SetLensFXCallBack__15cPS2GraphicsManPvT1);
  * Sets the per-frame callback that the DMA kick thread (cPS2GraphicsMan::runDmaKickThread) calls with @p callbackArg before sending each
  * frame's second DMA phase: mPhase2Callback = @p callback, mPhase2CallbackArg = @p callbackArg.
  *
- * cPS2GraphicsMan_vtbl slot 117; cLensFxMan_cLensFxMan installs cLensFxMan__drawFrameCallBack__FPv with it.
+ * cPS2GraphicsMan_vtbl slot 117; cLensFxMan::cLensFxMan installs cLensFxMan::_drawFrameCallBack with it.
  *
  * @param callback  the function to call, or 0
  * @param callbackArg  the argument passed to it

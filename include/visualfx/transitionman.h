@@ -18,7 +18,7 @@
 // object) at 0x1C.
 //
 // Its own members follow the two bases (every field at its retail offset). Evidence tags:
-//   [R] retail constructor cTransitionMan_cTransitionMan (with cObjNode::cObjNode and
+//   [R] retail constructor cTransitionMan::cTransitionMan (with cObjNode::cObjNode and
 //       cScriptObjTransition::cScriptObjTransition / cScriptObject::cScriptObject on +0x10), the destructor
 //       _$_14cTransitionMan and the 0x84 allocation;
 //   [P] the July 2003 preview's inline accessors via tools/layout_xlate.py (preview == retail for every offset seen):
@@ -112,28 +112,25 @@ struct cTransitionMan : public cObjNode, public cScriptObjTransition {
     // Methods bound to their retail symbols by asm labels. The cObjNode overrides (update, render) sit in
     // cTransitionMan_vtbl; the cScriptObjTransition overrides (OnStartObjectUse, OnEndObjectUse, IsTransitionPending,
     // GetViewIndex) in cTransitionMan_cScriptObjTransition_vtbl, with a this delta of -0x10.
-    cTransitionMan(int bucket, int viewIndex) __asm__("cTransitionMan_cTransitionMan");
+    cTransitionMan(int bucket, int viewIndex);
     virtual ~cTransitionMan();                                          // _$_14cTransitionMan
-    virtual void update() __asm__("cTransitionMan_update");
-    virtual void render() __asm__("cTransitionMan_render");
-    virtual void OnStartObjectUse(int playerID) __asm__("cTransitionMan_OnStartObjectUse");
-    virtual void OnEndObjectUse(int playerID) __asm__("cTransitionMan_OnEndObjectUse");
-    virtual int IsTransitionPending() __asm__("cTransitionMan_IsTransitionPending");
-    virtual int GetViewIndex() __asm__("cTransitionMan_GetViewIndex__FPv");
-    void StartTransitionIn(int initiator, cTransitionObj* transitionIn, float inTime, float holdTime)
-        __asm__("cTransitionMan_StartTransitionIn");
-    int StartTransitionOut(eTransitionInitiator initiator, cTransitionObj* transition, float outTime)
-        __asm__("cTransitionMan_StartTransitionOut");
+    virtual void update();
+    virtual void render();
+    virtual void OnStartObjectUse(int playerID);
+    virtual void OnEndObjectUse(int playerID);
+    virtual int IsTransitionPending();
+    virtual int GetViewIndex();
+    void StartTransitionIn(int initiator, cTransitionObj* transitionIn, float inTime, float holdTime);
+    int StartTransitionOut(eTransitionInitiator initiator, cTransitionObj* transition, float outTime);
     void StartTransitionScreenGrab(eTransitionInitiator initiator, cTransitionObj* transition, float transitionTime,
-                                   float* externalTimePercentage)
-        __asm__("cTransitionMan_StartTransitionScreenGrab");
-    void EndTransition() __asm__("cTransitionMan_EndTransition");
-    void PauseTransition(bool up) __asm__("cTransitionMan_PauseTransition");
-    float GetTransitionTimeLeft() __asm__("cTransitionMan_GetTransitionTimeLeft");
-    int IsTransitionActive() __asm__("cTransitionMan_IsTransitionActive");
-    int IsWaitingForScreenGrab() __asm__("cTransitionMan_IsWaitingForScreenGrab");
-    int GetTransitionInitiator() __asm__("cTransitionMan_GetTransitionInitiator");
-    int IsUsingTexture() __asm__("cTransitionMan_IsUsingTexture");
+                                   float* externalTimePercentage);
+    void EndTransition();
+    void PauseTransition(bool up);
+    float GetTransitionTimeLeft();
+    int IsTransitionActive();
+    int IsWaitingForScreenGrab();
+    int GetTransitionInitiator();
+    int IsUsingTexture();
     bool StartTransition(int initiator, cTransitionObj* transitionIn, cTransitionObj* transitionOut, float inTime,
                          float holdTime, float outTime, bool useScreenGrab, float* externalTimePercentage)
         __asm__("cTransitionMan_StartTransition");

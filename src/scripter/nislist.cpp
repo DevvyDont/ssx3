@@ -354,7 +354,7 @@ extern "C" void PauseScript__15cBXScriptEnginei(void* self, int a1);
 // PORT: real parameter order of cTransitionMan_StartTransition has the floats before the two trailing ints (cf. boardwakefx).
 void cTransitionMan_StartTransition_f(void* snd, int a1, int h, int h2, float t0, float t1, float t2, bool a4, int a5)
     __asm__("cTransitionMan_StartTransition");
-extern "C" void cTransitionMan_StartTransitionScreenGrab(void* snd, int a1, int h, float t, int a3);
+extern "C" void StartTransitionScreenGrab__14cTransitionMan20eTransitionInitiatorP14cTransitionObjfPf(void* snd, int a1, int h, float t, int a3);
 
 
 // The unit declares tNISList::Play as void; it returns the state at 0xA4.
@@ -368,16 +368,16 @@ extern "C" void cTransitionMan_StartTransitionScreenGrab(void* snd, int a1, int 
  *
  * A script entry (tNISList::IsVideo, On Tour IsVideo, returns 0) is started with cSSXScriptEngine::PlayRequestScript
  * (the last flag is bit 3 of the entry's flags, +0x8). On the cut-scene list (+0x4) the running transition is ended
- * (cTransitionMan_EndTransition), and the script header's in/hold/out frame counts (GetSSXScriptHeader of the request's
- * player; 1/60 s each) build the transition in: keScriptTransition_CrossFade is a screen grab
- * (cTransitionMan_StartTransitionScreenGrab), any other type a full transition (cTransitionMan_StartTransition with two
- * cSSXScriptEngine::MakeTransitionObject objects). When in+hold frames remain (+0xB8) the request is paused
+ * (cTransitionMan::EndTransition), and the script header's in/hold/out frame counts (GetSSXScriptHeader of the
+ * request's player; 1/60 s each) build the transition in: keScriptTransition_CrossFade is a screen grab
+ * (cTransitionMan::StartTransitionScreenGrab), any other type a full transition (cTransitionMan_StartTransition with
+ * two cSSXScriptEngine::MakeTransitionObject objects). When in+hold frames remain (+0xB8) the request is paused
  * (cBXScriptEngine::PauseScript, On Tour PauseScript), +0xAC and +0xB0 (On Tour mIsStartTransition,
  * mInScriptTransition) are set and the forced update is skipped; then the cut scene starts
- * (cCutSceneTransitionMan_StartCutScene, On Tour cCutSceneTransitionMan::StartCutScene, over the transition-in time or
+ * (cCutSceneTransitionMan::StartCutScene, On Tour cCutSceneTransitionMan::StartCutScene, over the transition-in time or
  * 0.5 s). With the forced update the engine's ForcePlayUpdate (virtual slot 6) runs the request once.
  *
- * A video entry forces cut-scene mode on the cut-scene list (cCutSceneTransitionMan_ForceToCutSceneMode), starts the
+ * A video entry forces cut-scene mode on the cut-scene list (cCutSceneTransitionMan::ForceToCutSceneMode), starts the
  * engine's video engine (cVidEngine::PlayVideo on &mpNISEngine->mpPlayer) and, with the forced update, updates it once
  * (cVidEngine::UpdateVideo).
  *
@@ -437,7 +437,7 @@ int tNISList::Play(bool fade, bool notify)
                     int transition = MakeTransitionObject__16cSSXScriptEngineii(ScriptEngine, keScriptTransition_CrossFade,
                         transitionInfo->startTransitionColour);
                     float tt = (float)tIn * (1.0f / 60.0f);
-                    cTransitionMan_StartTransitionScreenGrab(snd, 2, transition, tt, 0);
+                    StartTransitionScreenGrab__14cTransitionMan20eTransitionInitiatorP14cTransitionObjfPf(snd, 2, transition, tt, 0);
                     cutSceneTime = tt;
                 }
                 if (mTransitionWaitFrames > 0) {
@@ -574,8 +574,8 @@ INCLUDE_ASM("scripter/nislist", Reset__8tNISListb);
  *
  * Undoes a pause on loading (tNISList::DoPause(self, 0, 1)) and any counted pauses (+0xC4 forced to 1, then
  * tNISList::DoPause(self, 0, 0)). When the cut-scene list (+0x4) is playing: with @p resetTransition, puts the game's
- * cut-scene transition manager back in regular mode (cCutSceneTransitionMan_ForceToRegularMode) and ends a running
- * script transition (+0xB0) with cTransitionMan_EndTransition; then calls virtual slot 24 of the "hud" UI state
+ * cut-scene transition manager back in regular mode (cCutSceneTransitionMan::ForceToRegularMode) and ends a running
+ * script transition (+0xB0) with cTransitionMan::EndTransition; then calls virtual slot 24 of the "hud" UI state
  * (cUIStateStack::findState) with (1, 0). Last it drops all five entries (tNISList::RemoveFromHead) and clears the
  * pending index (-1), state and the flag and counter words at +0xAC-+0xC8.
  *
@@ -808,7 +808,7 @@ extern "C" void ResumeScript__15cBXScriptEnginei(void* self, int a1);
  * (cGame::getTransitionMan, mbPlayingTransition) is idle and the wait is over, both flags clear. - While paused on
  * loading (+0xA8), once the pending entry (+0xBC) is ready the pause is undone (tNISList::DoPause(this, 0, 1)) and
  * tNISList::PlayNextScript plays it. - A skip in progress (+0xC8) counts down; at 0 it ends a running transition
- * (cTransitionMan_EndTransition) and starts the next script. - Otherwise the next script starts once the head script's
+ * (cTransitionMan::EndTransition) and starts the next script. - Otherwise the next script starts once the head script's
  * request is back to keScriptRequestState_Ready or ending (cBXScriptEngine::IsRequestPlaybackEnding), or the head video
  * reports done (cVidEngine::IsVideoOnLastFrame), after tNISList::DoTransitionToNext.
  */
@@ -1410,8 +1410,8 @@ extern "C" void PlayRequestScript__16cSSXScriptEngineiibT3(void* self, int val, 
  * (cSSXScriptEngine::ForcePlayUpdate), a video with cVidEngine::PlayVideo. A running script transition (+0xB0) sets the
  * start-transition flag (+0xAC); the next entry is set up as pending. Otherwise the list is reset without transitions
  * (tNISList::Reset) and, on the cut-scene list (+0x4), the game's fade (+0x64 of the game) gets
- * cCutSceneTransitionMan_EndCutScene with the transition manager's remaining time
- * (cTransitionMan_GetTransitionTimeLeft) when a script transition was running and the manager is busy, else 0.5.
+ * cCutSceneTransitionMan::EndCutScene with the transition manager's remaining time
+ * (cTransitionMan::GetTransitionTimeLeft) when a script transition was running and the manager is busy, else 0.5.
  *
  */
 void tNISList::PlayNextScript()
@@ -1455,7 +1455,7 @@ INCLUDE_ASM("scripter/nislist", DoTransitionToNext__8tNISList);
 #ifdef SKIP_ASM
 extern "C" void cTransitionMan_StartTransition(void* snd, int initiator, int transitionIn, int transitionOut,
         float inTime, float holdTime, float outTime, bool useScreenGrab, int externalTimePercentage);
-extern "C" void cTransitionMan_StartTransitionOut(void* snd, int a1, int h, float t);
+extern "C" void StartTransitionOut__14cTransitionMan20eTransitionInitiatorP14cTransitionObjf(void* snd, int a1, int h, float t);
 
 
 
@@ -1465,14 +1465,14 @@ extern "C" void cTransitionMan_StartTransitionOut(void* snd, int a1, int h, floa
  * Starts the transition from the current NIS entry into the next, or reports one already running.
  *
  * With a script transition running (+0xB0, On Tour mInScriptTransition) it returns 1, unless the start flag (+0xAC,
- * mIsStartTransition) is set: then it ends the transition (cTransitionMan_EndTransition on the game's transition
+ * mIsStartTransition) is set: then it ends the transition (cTransitionMan::EndTransition on the game's transition
  * manager, cGame::getTransitionMan(Game, 0)) and returns 0. Otherwise it ends any transition and builds the next one.
  * For a script head entry it reads the next-transition record of the script header (GetSSXScriptHeader of the request's
  * player: type +0x10, colour +0x11, in/hold/out frame shorts +0x12..+0x16, 1/60 s each): keScriptTransition_CrossFade
- * is a screen grab (cTransitionMan_StartTransitionScreenGrab) with no wait, any other type a full transition
+ * is a screen grab (cTransitionMan::StartTransitionScreenGrab) with no wait, any other type a full transition
  * (cTransitionMan_StartTransition with two cSSXScriptEngine::MakeTransitionObject objects; returns 0 if none can be
  * made) whose in+hold frames go to +0xB8 (mTransitionWaitFrames). A video entry uses its video record
- * (tNISList::GetVideoDBRecord, On Tour GetVideoDBRecord) for a transition out (cTransitionMan_StartTransitionOut) or a
+ * (tNISList::GetVideoDBRecord, On Tour GetVideoDBRecord) for a transition out (cTransitionMan::StartTransitionOut) or a
  * screen grab. A positive wait sets +0xB0 and clears +0xAC.
  *
  * @return +0xB0: 1 while a script transition is running
@@ -1512,7 +1512,7 @@ int tNISList::DoTransitionToNext()
             } else {
                 int transition = MakeTransitionObject__16cSSXScriptEngineii(ScriptEngine, keScriptTransition_CrossFade,
                     transitionInfo->endTransitionColour);
-                cTransitionMan_StartTransitionScreenGrab(
+                StartTransitionScreenGrab__14cTransitionMan20eTransitionInitiatorP14cTransitionObjfPf(
                         snd, 2, transition, (float)transitionInfo->endFadeToTransitionFrames * (1.0f / 60.0f), 0);
                 mTransitionWaitFrames = 0;
             }
@@ -1531,12 +1531,12 @@ int tNISList::DoTransitionToNext()
             if (videoInfo->transitionOut != keScriptTransition_CrossFade) {
                 int transition = MakeTransitionObject__16cSSXScriptEngineii(*(void**)this, videoInfo->transitionOut,
                         videoInfo->transitionColour);
-                cTransitionMan_StartTransitionOut(snd, 2, transition, videoInfo->transitionOutTime);
+                StartTransitionOut__14cTransitionMan20eTransitionInitiatorP14cTransitionObjf(snd, 2, transition, videoInfo->transitionOutTime);
                 mTransitionWaitFrames = 0;
             } else {
                 int transition = MakeTransitionObject__16cSSXScriptEngineii(ScriptEngine, keScriptTransition_CrossFade,
                     videoInfo->transitionColour);
-                cTransitionMan_StartTransitionScreenGrab(snd, 2, transition, videoInfo->transitionOutTime, 0);
+                StartTransitionScreenGrab__14cTransitionMan20eTransitionInitiatorP14cTransitionObjfPf(snd, 2, transition, videoInfo->transitionOutTime, 0);
                 mTransitionWaitFrames = 0;
             }
         }
@@ -1558,8 +1558,8 @@ INCLUDE_ASM("scripter/nislist", DoPause__8tNISListbT1);
  * acts only when it changed and no counted pause is held. Acting pauses the head (a script request in states 3-5 with
  * cBXScriptEngine::PauseScript; a video with cVidEngine::PauseVideo) or resumes it (a paused request,
  * keScriptRequestState_Paused, with cBXScriptEngine::ResumeScript; a video with cVidEngine::PauseVideo), and on the
- * cut-scene list (+0x4) passes the same flag to the game's cut-scene transition manager (cCutSceneTransitionMan_Pause)
- * and, when busy (+0x44), to the transition manager (cTransitionMan_PauseTransition).
+ * cut-scene list (+0x4) passes the same flag to the game's cut-scene transition manager (cCutSceneTransitionMan::Pause)
+ * and, when busy (+0x44), to the transition manager (cTransitionMan::PauseTransition).
  *
  * @param on  nonzero to pause, 0 to resume
  * @param hard  nonzero for the pause-on-loading flag, 0 for the pause count

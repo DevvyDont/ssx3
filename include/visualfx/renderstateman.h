@@ -32,7 +32,7 @@
 //                                          cWorldPainterMan_m_iCurrSection)
 //   cRenderStateMan::m_farPlane          = D_004A3B70 (float) [O]; [U] update reads it (lwc1)
 //
-// A FLAT layout, like main/game.h. Tags: [R] retail's cRenderStateMan_init (fills each row); [U] how retail code
+// A FLAT layout, like main/game.h. Tags: [R] retail's cRenderStateMan::init (fills each row); [U] how retail code
 // uses the field; [O] SSX On Tour's DWARF (struct tRenderState: m_query[9] 0x0, m_inTunnel 0x24, m_colour 0x30,
 // m_lightMapColour 0x40, m_irradiance 0x50 - On Tour's tARGB is 16-aligned; retail's is 4-aligned (blendToColour
 // stores the colours with sdl/sdr), so the colours sit at 0x28 / 0x38 here). No preview evidence (no accessors, no
@@ -46,7 +46,7 @@ struct tWorldPainterQuery;   // worldpainter/worldpainterquery.h (cWorldPainterQ
 struct tARGB;
 
 struct tRenderState {
-    tWorldPainterQuery* m_query[9]; // 0x000 [O] m_query[9]; [R] cRenderStateMan_init stores cWorldPainterMan_getQuery for
+    tWorldPainterQuery* m_query[9]; // 0x000 [O] m_query[9]; [R] cRenderStateMan::init stores cWorldPainterMan_getQuery for
                                     //       kWPR_Camera, Fog, LightGlow, ScreenTint, SkyBox, Sun, Surface, Lighting, Weather
                                     //       (q[0]..q[8]); [U] purge deletes each (slot 1, flags 3); update calls each one's
                                     //       queryPosition (slot 1); the getters read q[0] DrawDistance, q[1] Fog*,
@@ -95,18 +95,18 @@ enum eRenderStateQueryId {
 
 struct cRenderStateMan {
     static void calculatePatchColour(tPatchRecord* patch, float pu, float pv, tARGB& basefinalcolour,
-                                     tARGB& lightmapfinalcolour) __asm__("cRenderStateMan_calculatePatchColour");
-    static float calculateIrradianceBlend(const tARGB& colour) __asm__("cRenderStateMan_calculateIrradianceBlend");
-    static void resolveIrradianceName(tWPNameField& namefield) __asm__("cRenderStateMan_resolveIrradianceName");
+                                     tARGB& lightmapfinalcolour);
+    static float calculateIrradianceBlend(const tARGB& colour);
+    static void resolveIrradianceName(tWPNameField& namefield);
     // [O] takes const tWPNameField&; the field is resolved in place, so non-const here.
     static const cIrradiance& Irradiance(tWPNameField& namefield) __asm__("cRenderStateMan_Irradiance");
-    static const cIrradiance& getCustomIrradiance() __asm__("cRenderStateMan_getCustomIrradiance");
+    static const cIrradiance& getCustomIrradiance();
     static const cIrradiance& LightIrradiance(int i) __asm__("cRenderStateMan_LightIrradiance");
-    static const cIrradiance& ShadowIrradiance(int i) __asm__("cRenderStateMan_ShadowIrradiance");
+    static const cIrradiance& ShadowIrradiance(int i);
     static const cIrradiance& TunnelIrradiance(int i) __asm__("cRenderStateMan_TunnelIrradiance");
-    static const cIrradiance& ObjectIrradiance(int i) __asm__("cRenderStateMan_ObjectIrradiance");
-    static void purge() __asm__("cRenderStateMan_purge");
-    static void init() __asm__("cRenderStateMan_init");
+    static const cIrradiance& ObjectIrradiance(int i);
+    static void purge();
+    static void init();
     static const cIrradiance* getIrradiance(int index) __asm__("cRenderStateMan_getIrradiance");
     static float SunPitchOffset(int i) __asm__("cRenderStateMan_SunPitchOffset");
     static float SunYawOffset(int i) __asm__("cRenderStateMan_SunYawOffset");
@@ -127,7 +127,7 @@ struct cRenderStateMan {
     static float SnowFluffItensity(int i) __asm__("cRenderStateMan_SnowFluffItensity");
     static float SnowFluffWindIntensity(int i) __asm__("cRenderStateMan_SnowFluffWindIntensity");
     static float SnowGravityMultiplier(int i) __asm__("cRenderStateMan_SnowGravityMultiplier");
-    static float Temperature(int i) __asm__("cRenderStateMan_Temperature");
+    static float Temperature(int i);
     static float LightningChance(int i) __asm__("cRenderStateMan_LightningChance");
     static float SnowFlakeColourA(int i) __asm__("cRenderStateMan_SnowFlakeColourA");
     static float SnowFlakeColourR(int i) __asm__("cRenderStateMan_SnowFlakeColourR");
@@ -156,17 +156,17 @@ struct cRenderStateMan {
     static float LightGlowFrameIntensity(int i) __asm__("cRenderStateMan_LightGlowFrameIntensity");
     static float LightGlowBlend2(int i) __asm__("cRenderStateMan_LightGlowBlend2");
     static float LightGlowBlend3(int i) __asm__("cRenderStateMan_LightGlowBlend3");
-    static float RimLightIntensityOffset(int i) __asm__("cRenderStateMan_RimLightIntensityOffset");
+    static float RimLightIntensityOffset(int i);
     static float AmbientLightIntensityOffset(int i) __asm__("cRenderStateMan_AmbientLightIntensityOffset");
     static float SnowSparkleDensity(int i) __asm__("cRenderStateMan_SnowSparkleDensity");
     static float PlayerWindIntensity(int i) __asm__("cRenderStateMan_PlayerWindIntensity");
     static void* LightIrradianceName(int i) __asm__("cRenderStateMan_LightIrradianceName");
-    static void* ShadowIrradianceName(int i) __asm__("cRenderStateMan_ShadowIrradianceName");
+    static void* ShadowIrradianceName(int i);
     static void* TunnelIrradianceName(int i) __asm__("cRenderStateMan_TunnelIrradianceName");
-    static void* ObjectIrradianceName(int i) __asm__("cRenderStateMan_ObjectIrradianceName");
-    static void writeToReplayFrame(cReplayFramePtr* frame) __asm__("cRenderStateMan_writeToReplayFrame");
-    static void readFromReplayFrame(cReplayFramePtr* frame) __asm__("cRenderStateMan_readFromReplayFrame");
-    static void setInNIS(bool innis) __asm__("cRenderStateMan_setInNIS");
+    static void* ObjectIrradianceName(int i);
+    static void writeToReplayFrame(cReplayFramePtr* frame);
+    static void readFromReplayFrame(cReplayFramePtr* frame);
+    static void setInNIS(bool innis);
 
     static float m_farPlane __asm__("cRenderStateMan_m_farPlane");
     static int m_hasCustomIrradiance __asm__("cRenderStateMan_m_hasCustomIrradiance");

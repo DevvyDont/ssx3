@@ -12982,7 +12982,7 @@ u_threshold_D758= -1.0397208405e+02;  /* 0xc2cff1b5 */
 	 * field overrides it, and the record's result is returned.
 	 *
 	 * Callers include cLoadTimer::update, the input-map expression code (cInputExec::execute),
-	 * cChunkResolve_calcMaxLightDistance and cRenderStateMan_calculateIrradianceBlend.
+	 * cChunkResolve_calcMaxLightDistance and cRenderStateMan::calculateIrradianceBlend.
 	 *
 	 * @param x  the exponent
 	 * @return the power, or the error record's result
@@ -13109,7 +13109,7 @@ extern int matherr_DA10(struct exception_DA10 *) __asm__("matherr");
 	 *
 	 * Computes it with __ieee754_logf. Unless the library mode is -1, @p x is NaN (isnanf) or positive, it fills an
 	 * error record (result -3.4e38 in SVID mode, else -HUGE_VAL): for 0 type 2 with errno 34 in POSIX mode (33 when
-	 * matherr returns 0), below 0 type 1 with errno 33. cRenderStateMan_calculateIrradianceBlend uses it.
+	 * matherr returns 0), below 0 type 1 with errno 33. cRenderStateMan::calculateIrradianceBlend uses it.
 	 *
 	 * @param x  the value
 	 * @return the logarithm, or the error record's result

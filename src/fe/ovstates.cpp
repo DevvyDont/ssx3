@@ -69,7 +69,7 @@ INCLUDE_ASM("fe/ovstates", onCreateScreen__8cOVState);
  * Common overlay set-up: leaves cut-scene TV mode and tells the HUD an overlay opened.
  *
  * If the game's CutSceneTransitionMan is not in regular mode (mCurrentState), forces regular mode
- * (cCutSceneTransitionMan_ForceToRegularMode) and sets mRestoreCutSceneMode when it was in, or going to, cut-scene mode. Then calls
+ * (cCutSceneTransitionMan::ForceToRegularMode) and sets mRestoreCutSceneMode when it was in, or going to, cut-scene mode. Then calls
  * virtual slot 24 of the "hud" state with (3, 0).
  */
 void cOVState::onCreateScreen()
@@ -100,7 +100,7 @@ INCLUDE_ASM("fe/ovstates", onDestroyScreen__8cOVState);
 /**
  * Common overlay tear-down: restores cut-scene TV mode, tells the HUD, removes the PDA template.
  *
- * Undoes cOVState::onCreateScreen (cCutSceneTransitionMan_ForceToCutSceneMode when mRestoreCutSceneMode is set; "hud" slot 24 with (4, 0)),
+ * Undoes cOVState::onCreateScreen (cCutSceneTransitionMan::ForceToCutSceneMode when mRestoreCutSceneMode is set; "hud" slot 24 with (4, 0)),
  * calls cOVStateManager_removePDATemplate when mRemovePDA is set, then cUIState::onDestroyScreen.
  */
 void cOVState::onDestroyScreen()

@@ -4,7 +4,7 @@
 
 // cWorldSphere: a world-intersection query shaped as a sphere (centre + radius), a cWorldIntersectType. The Nash
 // grid's terrain/static-object intersectors call its virtuals (Transform into a model's space, IsTriInt,
-// IsSphTreeInt, IsBoxInt, ...); tAvalancheNode_calculate builds one on the stack. EA's source:
+// IsSphTreeInt, IsBoxInt, ...); tAvalancheNode::calculate builds one on the stack. EA's source:
 // d:/ssx/code/source/intersect/worldsphere.cpp (preview asserts); retail methods are in the intersect/worldsphere
 // splat unit (0x32FB48..0x3303F0) plus GetIdealParam in intersect/worldsphtree (0x340A18).
 // Vtable cWorldSphere_vtbl (0x0048E650, 9 slots: Transform, UnTransform, GetIdealParam, IsTriInt, Is2SidedTriInt,

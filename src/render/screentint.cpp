@@ -197,7 +197,7 @@ void cPS2GraphicsMan::writeScreenTint(int idx, int* mark)
 #endif
 
 //100%
-INCLUDE_ASM("render/screentint", cRenderToggles_update);
+INCLUDE_ASM("render/screentint", update__14cRenderToggles);
 #ifdef SKIP_ASM
 /**
  * Passes cRenderToggles::m_AIUpdatesPerRender (menu "AI Frames per Render Frame") to vtable slot 16
@@ -217,7 +217,7 @@ void cRenderToggles::update()
 #endif
 
 //100%
-INCLUDE_ASM("render/screentint", cScreenTint_update);
+INCLUDE_ASM("render/screentint", update__11cScreenTint);
 #ifdef SKIP_ASM
 static inline float RandF_0C60()
 {
@@ -324,7 +324,7 @@ INCLUDE_ASM("render/screentint", DoLightningFlash);
  *
  * Sets the flash frame cScreenTint::m_lightningFrame and brightness cScreenTint::m_lightningBrightness to 0, stores @p
  * flashDistance in cScreenTint::m_flashDistance and sets the thunder
- * countdown cScreenTint::m_timeTillThunder to (int)(@p flashDistance * 0.0018072289). Callers: cScreenTint_update and
+ * countdown cScreenTint::m_timeTillThunder to (int)(@p flashDistance * 0.0018072289). Callers: cScreenTint::update and
  * LightningFunc.
  *
  * @param flashDistance  the flash distance; larger values delay the thunder
@@ -362,7 +362,7 @@ extern "C" bool PlayThunder()
 #endif
 
 //100%
-INCLUDE_ASM("render/screentint", cScreenTint_render);
+INCLUDE_ASM("render/screentint", render__11cScreenTint);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sGs_0F20 {

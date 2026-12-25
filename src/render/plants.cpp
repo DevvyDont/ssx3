@@ -11,7 +11,7 @@
 #include "bx/ps2main.h"
 
 //100%
-INCLUDE_ASM("render/plants", cPlants_update);
+INCLUDE_ASM("render/plants", update__7cPlants);
 #ifdef SKIP_ASM
 extern float t4vect_ZAxis_view[3] __asm__("t4vect_ZAxis");
 
@@ -103,7 +103,7 @@ INCLUDE_ASM("render/plants", cPlants_getDeformationMatrix);
  * cPlants::m_PositionScale is the "Position Scale" tweak. Caller: cGraphicsMan::DeformMeshMatrix.
  *
  * @param pos  the position (x and y are used)
- * @return the address of one of the eight matrices cPlants_update builds
+ * @return the address of one of the eight matrices cPlants::update builds
  */
 extern "C" t4Matrix* cPlants_getDeformationMatrix(float* pos)
 {

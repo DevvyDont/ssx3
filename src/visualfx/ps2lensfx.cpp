@@ -22,7 +22,7 @@ INCLUDE_ASM("visualfx/ps2lensfx", cLensFxMan_construct__Fv);
 // PORT: EA's placement form of operator new (bx/bxnew: the tagged cMemMan allocation).
 
 /**
- * Creates the lens effects manager ("LensFX", 0x6820 bytes) through the PS2 constructor cPS2LensFxMan_cPS2LensFxMan.
+ * Creates the lens effects manager ("LensFX", 0x6820 bytes) through the PS2 constructor cPS2LensFxMan::cPS2LensFxMan.
  *
  * @return the new manager
  */
@@ -33,12 +33,12 @@ cLensFxMan* cLensFxMan_construct()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/ps2lensfx", cPS2LensFxMan_cPS2LensFxMan);
+INCLUDE_ASM("visualfx/ps2lensfx", __13cPS2LensFxMan);
 #ifdef SKIP_ASM
 /**
  * Constructs the PS2 lens flare effects manager.
  *
- * g++ runs the cLensFxMan constructor (cLensFxMan_cLensFxMan) and stores the PS2 vtable cPS2LensFxMan_vtbl at
+ * g++ runs the cLensFxMan constructor (cLensFxMan::cLensFxMan) and stores the PS2 vtable cPS2LensFxMan_vtbl at
  * +0x649C.
  */
 cPS2LensFxMan::cPS2LensFxMan()
@@ -61,7 +61,7 @@ cPS2LensFxMan::~cPS2LensFxMan()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/ps2lensfx", cPS2LensFxMan_sampleZBuffer);
+INCLUDE_ASM("visualfx/ps2lensfx", sampleZBuffer__13cPS2LensFxManP5cHaloPf);
 #ifdef SKIP_ASM
 /**
  * Measures how much of a lens-flare halo is visible by reading the depth buffer back from the GS.

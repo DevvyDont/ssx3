@@ -24,13 +24,13 @@
 #include "visualfx/splashfx.h"
 
 //100%
-INCLUDE_ASM("visualfx/emittertypes10", cAttachedEmitterFX_fillEmitterTypes10To19);
+INCLUDE_ASM("visualfx/emittertypes10", fillEmitterTypes10To19__18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 /**
  * Fills attached-emitter types 10 to 19 of the table cAttachedEmitterFX::mEmitterDataArray (tAttachedEmitterTypeData
  * records).
  *
- * cAttachedEmitterFX_loadEmitterTypes calls it right after cAttachedEmitterFX_fillEmitterTypes0To9 (types 0 to 9).
+ * cAttachedEmitterFX::loadEmitterTypes calls it right after cAttachedEmitterFX::fillEmitterTypes0To9 (types 0 to 9).
  */
 void cAttachedEmitterFX::fillEmitterTypes10To19()
 {
@@ -724,7 +724,7 @@ INCLUDE_ASM("visualfx/emittertypes10", func_002FA5F8__FPv);
 /**
  * Does nothing.
  *
- * cAttachedEmitterFX_freeEmitterTypes calls it after func_002F8FF8__FPv, before freeing the attached-emitter type
+ * cAttachedEmitterFX::freeEmitterTypes calls it after func_002F8FF8__FPv, before freeing the attached-emitter type
  * table cAttachedEmitterFX::mEmitterDataArray.
  */
 void func_002FA5F8(void* self)

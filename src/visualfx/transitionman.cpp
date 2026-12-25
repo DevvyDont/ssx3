@@ -45,7 +45,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionman", cTransitionMan_cTransitionMan);
+INCLUDE_ASM("visualfx/transitionman", __14cTransitionManii);
 #ifdef SKIP_ASM
 /**
  * Constructs the screen transition manager for one view.
@@ -103,12 +103,12 @@ cTransitionMan::~cTransitionMan()
 //100%
 INCLUDE_ASM("visualfx/transitionman", cTransitionMan_StartTransition);
 #ifdef SKIP_ASM
-extern "C" void cTransitionMan_EndTransition(cTransitionMan* self);
+extern "C" void EndTransition__14cTransitionMan(cTransitionMan* self);
 
 /**
  * Starts a screen transition made of an in part, a hold and an out part.
  *
- * If a transition is active (+0x44) it is ended first (cTransitionMan_EndTransition). The initiator goes to +0x78 and the external
+ * If a transition is active (+0x44) it is ended first (cTransitionMan::EndTransition). The initiator goes to +0x78 and the external
  * time pointer to +0x70. With a screen grab, a 0x100 x 0x100 grab texture is requested through the graphics manager's
  * virtual slot 59 if the handle at +0x6C is unset; if it stays unset, both transition objects are deleted and the
  * call fails. Otherwise the objects (+0x4C, +0x50) and times (+0x54..+0x5C) are stored and the
@@ -164,7 +164,7 @@ bool cTransitionMan::StartTransition(int initiator, cTransitionObj* transitionIn
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionman", cTransitionMan_StartTransitionIn);
+INCLUDE_ASM("visualfx/transitionman", StartTransitionIn__14cTransitionManiP14cTransitionObjff);
 #ifdef SKIP_ASM
 /**
  * Starts a transition with only an in-object: cTransitionMan_StartTransition with no out-object, no out time and no
@@ -184,7 +184,7 @@ void cTransitionMan::StartTransitionIn(int initiator, cTransitionObj* transition
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/transitionman", cTransitionMan_StartTransitionOut);
+INCLUDE_ASM("visualfx/transitionman", StartTransitionOut__14cTransitionMan20eTransitionInitiatorP14cTransitionObjf);
 #ifdef SKIP_ASM
 /**
  * Starts the out part of a screen transition, or adds it to the transition already running.
@@ -209,7 +209,7 @@ int cTransitionMan::StartTransitionOut(eTransitionInitiator initiator, cTransiti
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/transitionman", cTransitionMan_StartTransitionScreenGrab);
+INCLUDE_ASM("visualfx/transitionman", StartTransitionScreenGrab__14cTransitionMan20eTransitionInitiatorP14cTransitionObjfPf);
 #ifdef SKIP_ASM
 /**
  * Starts a transition that plays out over a grab of the current screen.
@@ -230,15 +230,15 @@ void cTransitionMan::StartTransitionScreenGrab(eTransitionInitiator initiator, c
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionman", cTransitionMan_EndTransition);
+INCLUDE_ASM("visualfx/transitionman", EndTransition__14cTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Ends the current transition: deletes its in and out objects and resets the transition state.
  *
  * Does nothing unless a transition is active (+0x44). Clears +0x44 and the pause count (+0x40), deletes the in (+0x4C)
  * and out (+0x50) objects and clears both pointers and +0x70. When a screen-grab handle is held (+0x6C not -1) it sets +0x7C, stores GrMan virtual slot 114's result at
- * +0x80 and clears +0x60 and +0x64. Finally clears +0x78. Script commands, the rider and AI code, cTransitionMan_update
- * and cTransitionMan_OnEndObjectUse call it.
+ * +0x80 and clears +0x60 and +0x64. Finally clears +0x78. Script commands, the rider and AI code,
+ * cTransitionMan::update and cTransitionMan::OnEndObjectUse call it.
  */
 void cTransitionMan::EndTransition()
 {
@@ -263,7 +263,7 @@ void cTransitionMan::EndTransition()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionman", cTransitionMan_PauseTransition);
+INCLUDE_ASM("visualfx/transitionman", PauseTransition__14cTransitionManb);
 #ifdef SKIP_ASM
 /**
  * Counts a pause or resume request for the running transition.
@@ -290,7 +290,7 @@ void cTransitionMan::PauseTransition(bool up)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionman", cTransitionMan_GetTransitionTimeLeft);
+INCLUDE_ASM("visualfx/transitionman", GetTransitionTimeLeft__14cTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Returns the time left in the running transition: in + hold + out time (+0x54, +0x58, +0x5C) minus the elapsed time
@@ -315,7 +315,7 @@ float cTransitionMan::GetTransitionTimeLeft()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionman", cTransitionMan_update);
+INCLUDE_ASM("visualfx/transitionman", update__14cTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Advances a screen transition's clock and ends it once the fade in, hold and fade out are over.
@@ -349,7 +349,7 @@ void cTransitionMan::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionman", cTransitionMan_render);
+INCLUDE_ASM("visualfx/transitionman", render__14cTransitionMan);
 #ifdef SKIP_ASM
 static inline void rsSetA47E8(cPS2GraphicsMan* ctx, int mask, int shift, int v)
 {
@@ -444,7 +444,7 @@ void cTransitionMan::render()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/transitionman", cTransitionMan_OnStartObjectUse);
+INCLUDE_ASM("visualfx/transitionman", OnStartObjectUse__14cTransitionMani);
 #ifdef SKIP_ASM
 /**
  * Starts the transition a script object describes when a player starts using it.
@@ -476,13 +476,13 @@ void cTransitionMan::OnStartObjectUse(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionman", cTransitionMan_OnEndObjectUse);
+INCLUDE_ASM("visualfx/transitionman", OnEndObjectUse__14cTransitionMani);
 #ifdef SKIP_ASM
 /**
  * Ends the transition when a player stops using the transition script object.
  *
  * Runs cScriptObject's OnEndObjectUse on the script part, then EndTransition. It sits in the cScriptObjTransition
- * part's vtable (cTransitionMan_cScriptObjTransition_vtbl) right after cTransitionMan_OnStartObjectUse.
+ * part's vtable (cTransitionMan_cScriptObjTransition_vtbl) right after cTransitionMan::OnStartObjectUse.
  *
  * @param playerID  the player that stops using it (passed on to cScriptObject)
  */
@@ -494,7 +494,7 @@ void cTransitionMan::OnEndObjectUse(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionman", cTransitionMan_IsTransitionPending);
+INCLUDE_ASM("visualfx/transitionman", IsTransitionPending__14cTransitionMan);
 #ifdef SKIP_ASM
 /**
  * Returns whether both screen-grab flags (+0x60 and +0x64) are set.
@@ -515,7 +515,7 @@ int cTransitionMan::IsTransitionPending()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionman", cTransitionObj_InitializeBuffers);
+INCLUDE_ASM("visualfx/transitionman", InitializeBuffers__14cTransitionObj);
 #ifdef SKIP_ASM
 /**
  * Marks every transition object buffer as free.
@@ -532,7 +532,7 @@ void cTransitionObj::InitializeBuffers()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionman", cTransitionObj_operator_new);
+INCLUDE_ASM("visualfx/transitionman", __nw__14cTransitionObjUi);
 #ifdef SKIP_ASM
 struct sWakePoolEntry {
     char data[0x64];
@@ -596,12 +596,12 @@ void cTransitionObj::operator delete(void* memory)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionman", cTransitionObj_cTransitionObj__FPv);
+INCLUDE_ASM("visualfx/transitionman", __14cTransitionObj);
 #ifdef SKIP_ASM
 /**
  * Constructs a transition object; g++ installs cTransitionObj_vtbl.
  *
- * The wipe and circle constructors (cWipe_TObj_cWipe_TObj, cCircle_TObj_cCircle_TObj1, cCircle_TObj_cCircle_TObj)
+ * The wipe and circle constructors (cWipe_TObj::cWipe_TObj, cCircle_TObj::cCircle_TObj, cCircle_TObj::cCircle_TObj)
  * and the inline cFade_TObj one run it as the base constructor.
  */
 cTransitionObj::cTransitionObj()

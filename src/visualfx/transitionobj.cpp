@@ -24,8 +24,8 @@ INCLUDE_ASM("visualfx/transitionobj", FigureOutTransitionUVs);
  * Reads the screen rectangle from the graphics manager and stores the transition texture coordinates derived from it.
  *
  * Calls cGraphicsMan_TheGraphicsMan's virtual slot 42, which returns a float array r, and sets gVStart = r[1],
- * gVEnd = r[1] + r[2] and gVHeight = r[2]. cFade_TObj_Draw, cWipe_TObj_Draw and cCircle_TObj_Draw use these as
- * the texture rectangle; cTransitionMan_render calls it before drawing.
+ * gVEnd = r[1] + r[2] and gVHeight = r[2]. cFade_TObj::Draw, cWipe_TObj::Draw and cCircle_TObj::Draw use these as
+ * the texture rectangle; cTransitionMan::render calls it before drawing.
  */
 extern "C" void FigureOutTransitionUVs(void)
 {
@@ -84,7 +84,7 @@ void drawRect(const tRect& pos, const tRect& uv, const tARGB& colour, float z)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/transitionobj", cFade_TObj_Draw);
+INCLUDE_ASM("visualfx/transitionobj", Draw__10cFade_TObjf);
 #ifdef SKIP_ASM
 /**
  * Draws the fade transition: a full-screen (640x480) rectangle in the fade colour with its alpha scaled by @p amount.
@@ -113,7 +113,7 @@ void cFade_TObj::Draw(float amount)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionobj", cWipe_TObj_cWipe_TObj);
+INCLUDE_ASM("visualfx/transitionobj", __10cWipe_TObjG5tARGBii);
 #ifdef SKIP_ASM
 /**
  * Constructs a wipe transition object with a colour and a horizontal and vertical direction.
@@ -133,7 +133,7 @@ cWipe_TObj::cWipe_TObj(tARGB colour, int horizontalDir, int verticalDir)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/transitionobj", cWipe_TObj_Draw);
+INCLUDE_ASM("visualfx/transitionobj", Draw__10cWipe_TObjf);
 #ifdef SKIP_ASM
 /**
  * Draws the wipe transition: a full-screen rectangle in the wipe colour slid in from the side by @p amount.
@@ -189,13 +189,13 @@ void cWipe_TObj::Draw(float amount)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionobj", cCircle_TObj_cCircle_TObj1);
+INCLUDE_ASM("visualfx/transitionobj", __12cCircle_TObjG5tARGBff);
 #ifdef SKIP_ASM
 /**
  * Constructs a circle transition object with a colour and an explicit circle centre.
  *
  * Runs the cTransitionObj base constructor (g++ then installs cCircle_TObj_vtbl) and stores the colour and the
- * centre that Draw closes the circle around. Nothing in the retail code references it; cCircle_TObj_cCircle_TObj is
+ * centre that Draw closes the circle around. Nothing in the retail code references it; cCircle_TObj::cCircle_TObj is
  * the variant with a random centre.
  *
  * @param screenColour  the colour (alpha first)
@@ -209,7 +209,7 @@ cCircle_TObj::cCircle_TObj(tARGB screenColour, float originX, float originY)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/transitionobj", cCircle_TObj_cCircle_TObj);
+INCLUDE_ASM("visualfx/transitionobj", __12cCircle_TObjG5tARGB);
 #ifdef SKIP_ASM
 /**
  * Constructs a circle transition object with a colour and a random circle centre.
@@ -281,7 +281,7 @@ extern "C" void InitVertex(sBTVtx_BF48* vertex, float* colour, float x, float y)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/transitionobj", cCircle_TObj_Draw);
+INCLUDE_ASM("visualfx/transitionobj", Draw__12cCircle_TObjf);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 

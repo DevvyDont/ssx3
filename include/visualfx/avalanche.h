@@ -12,8 +12,8 @@
 // Seed(), fileDataDeleteable, isBadCookie) and the 4-byte ctor cAvalanche_cAvalanche in visualfx/all_in_one_visualfx.
 //
 // Sizes:
-//   cAvalanche            0x4   [R] cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan: cMemMan_alloc(4, "Avalanche"), stores
-//                               cAvalanche_vtbl at +0 and calls cAvalanche_init (cAvalanche_cAvalanche does the same);
+//   cAvalanche            0x4   [R] cPS2AIVisualEffectsMan::cPS2AIVisualEffectsMan: cMemMan_alloc(4, "Avalanche"), stores
+//                               cAvalanche_vtbl at +0 and calls cAvalanche::init (cAvalanche_cAvalanche does the same);
 //                               [O] 0x4.
 //   tAvalanche            0x210 [R] cAvalanche_addAvalancheNode: cMemMan_alloc(0x210, "Avalanche"); [O] 0x210.
 //   tAvalancheNode        0x120 [R] cAvalanche_addAvalancheNode: cMemMan_alloc(0x120, "AvalancheNode"); [O] 0x120.
@@ -21,12 +21,12 @@
 //                               (write/readFromReplayFrame, triggerAvalanche, end); [O] 0x1C.
 //   tActiveAvalancheNode  0x2F0 [R] _$_10cAvalanche purges the 64 nodes' emitters at cAvalanche_m_activeNodes + 0xD0
 //                               stepping 0x2F0 (0xBC00 bytes); [O] 0x2F0.
-//   tAvalanchePackedFrameData 0xA [U] cAvalanche_resolveDataPointers advances its file cursor by m_life * 10 per node;
+//   tAvalanchePackedFrameData 0xA [U] cAvalanche::resolveDataPointers advances its file cursor by m_life * 10 per node;
 //                               the three setters in visualfx/avalanche write bytes 0..9; [O] 0xA.
 // Base: cAvalanche derives from cVisualEffect (vptr only; its vtable cVisualEffect_vtbl is restored by _$_10cAvalanche);
 // the t* structs have no bases and no vtables.
-// Vtable cAvalanche_vtbl (D_00488648, 5 slots): 1 dtor _$_10cAvalanche, 2 cAvalanche_update, 3 cAvalanche_render,
-// 4 cVisualEffect_deferredRender, 5 cAvalanche_init.
+// Vtable cAvalanche_vtbl (D_00488648, 5 slots): 1 dtor _$_10cAvalanche, 2 cAvalanche::update, 3 cAvalanche::render,
+// 4 cVisualEffect::deferredRender, 5 cAvalanche::init.
 //
 // Statics (not declared here; the .cpp files declare them with differing types): cAvalanche_m_activeNodes
 // (0x004EE770, tActiveAvalancheNode[64]), cAvalanche_m_activeAvalanches (0x00538938, tActiveAvalanche[16]),
@@ -68,8 +68,8 @@ CHECK_SIZE(tAvalanchePositionalData, 0x20);
 struct t4Matrix;
 struct tParticleData;
 struct cAvalanche : cVisualEffect {
-    // Constants (names ours). [U] cAvalanche_SaveData writes kFileMagic as the .sav file's first word,
-    // cAvalanche_LoadData and cAvalanche_resolve reject data without it; cAvalanche_triggerAvalanche fills at most
+    // Constants (names ours). [U] cAvalanche::SaveData writes kFileMagic as the .sav file's first word,
+    // cAvalanche::LoadData and cAvalanche_resolve reject data without it; cAvalanche::triggerAvalanche fills at most
     // kMaxActiveNodes tActiveAvalancheNodes (cAvalanche_m_activeNodes[64]).
     enum { kFileMagic = 0x2BEEF00, kMaxActiveNodes = 64 };
 
@@ -80,59 +80,57 @@ struct cAvalanche : cVisualEffect {
     // cVisualEffect's deferredRender). The constructor calls init directly, as retail does.
     cAvalanche() { cAvalanche::init(); }
     virtual ~cAvalanche();                                  // 1 (_$_10cAvalanche)
-    virtual void update() __asm__("cAvalanche_update");     // 2
-    virtual void render() __asm__("cAvalanche_render");     // 3
-    virtual void init() __asm__("cAvalanche_init");         // 5
-    static void reset() __asm__("cAvalanche_reset");
-    static void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cAvalanche_readFromReplayFrame");
+    virtual void update();     // 2
+    virtual void render();     // 3
+    virtual void init();         // 5
+    static void reset();
+    static void readFromReplayFrame(cReplayFramePtr* stream);
     static tAvalanchePositionalData getAvalancheDataByPosition(t3Vector position)
         __asm__("cAvalanche_getAvalancheDataByPosition");
-    static void SaveData() __asm__("cAvalanche_SaveData");
-    static int writeData(int direct, int handle, int offset, char* src, int stride, int rows)
-        __asm__("cAvalanche_writeData");
-    static void LoadData() __asm__("cAvalanche_LoadData");
-    static void setAvalancheNodeEmitterData(tInstanceRecord* inst, tParticleData* params)
-        __asm__("cAvalanche_setAvalancheNodeEmitterData");
-    static void calculate() __asm__("cAvalanche_calculate");
-    static int triggerAvalanche(int id) __asm__("cAvalanche_triggerAvalanche");
-    static void end() __asm__("cAvalanche_end");
-    static void getTransform(tInstanceRecord* id, t4Matrix& out) __asm__("cAvalanche_getTransform");
-    static void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cAvalanche_writeToReplayFrame");
-    static void resolveDataPointers() __asm__("cAvalanche_resolveDataPointers");
-    static int* Enable() __asm__("cAvalanche_Enable");
-    static int* Recalc() __asm__("cAvalanche_Recalc");
-    static int* Brightness() __asm__("cAvalanche_Brightness");
-    static int* UseLightMapColour() __asm__("cAvalanche_UseLightMapColour");
-    static int* UseEndColour() __asm__("cAvalanche_UseEndColour");
-    static int* SquareLerp() __asm__("cAvalanche_SquareLerp");
-    static int* Save() __asm__("cAvalanche_Save");
-    static int* Load() __asm__("cAvalanche_Load");
-    static int* MinImpactVelocity() __asm__("cAvalanche_MinImpactVelocity");
-    static int* RenderEmitters() __asm__("cAvalanche_RenderEmitters");
-    static int* RenderLines() __asm__("cAvalanche_RenderLines");
-    static int* Trigger() __asm__("cAvalanche_Trigger");
-    static int* Update() __asm__("cAvalanche_Update");
-    static int* UpdateTimeStep() __asm__("cAvalanche_UpdateTimeStep");
-    static int* RotationalVelocityScale() __asm__("cAvalanche_RotationalVelocityScale");
-    static int* RandomBounceChance() __asm__("cAvalanche_RandomBounceChance");
-    static int* RandomBounceVelocityScaleXY() __asm__("cAvalanche_RandomBounceVelocityScaleXY");
-    static int* RandomBounceVelocityScaleZ() __asm__("cAvalanche_RandomBounceVelocityScaleZ");
-    static int* RandomBounceVelocityScale() __asm__("cAvalanche_RandomBounceVelocityScale");
-    static int* AvalancheId() __asm__("cAvalanche_AvalancheId");
-    static int* Gravity() __asm__("cAvalanche_Gravity");
-    static int* VelocityDamping() __asm__("cAvalanche_VelocityDamping");
-    static int* NormalVelocityScale() __asm__("cAvalanche_NormalVelocityScale");
-    static int* ForwardVelocityScale() __asm__("cAvalanche_ForwardVelocityScale");
-    static int* NormalToForwardScale() __asm__("cAvalanche_NormalToForwardScale");
-    static int* MaxVelocity() __asm__("cAvalanche_MaxVelocity");
-    static int* Damping() __asm__("cAvalanche_Damping");
-    static int* NumParticles() __asm__("cAvalanche_NumParticles");
-    static int* DefaultSize() __asm__("cAvalanche_DefaultSize");
-    static int* PatchColourScale() __asm__("cAvalanche_PatchColourScale");
-    static int* Seed() __asm__("cAvalanche_Seed");
-    static void unresolve() __asm__("cAvalanche_unresolve");
-    static int fileDataDeleteable() __asm__("cAvalanche_fileDataDeleteable");
-    static int isBadCookie() __asm__("cAvalanche_isBadCookie");
+    static void SaveData();
+    static int writeData(int direct, int handle, int offset, char* src, int stride, int rows);
+    static void LoadData();
+    static void setAvalancheNodeEmitterData(tInstanceRecord* inst, tParticleData* params);
+    static void calculate();
+    static int triggerAvalanche(int id);
+    static void end();
+    static void getTransform(tInstanceRecord* id, t4Matrix& out);
+    static void writeToReplayFrame(cReplayFramePtr* stream);
+    static void resolveDataPointers();
+    static int* Enable();
+    static int* Recalc();
+    static int* Brightness();
+    static int* UseLightMapColour();
+    static int* UseEndColour();
+    static int* SquareLerp();
+    static int* Save();
+    static int* Load();
+    static int* MinImpactVelocity();
+    static int* RenderEmitters();
+    static int* RenderLines();
+    static int* Trigger();
+    static int* Update();
+    static int* UpdateTimeStep();
+    static int* RotationalVelocityScale();
+    static int* RandomBounceChance();
+    static int* RandomBounceVelocityScaleXY();
+    static int* RandomBounceVelocityScaleZ();
+    static int* RandomBounceVelocityScale();
+    static int* AvalancheId();
+    static int* Gravity();
+    static int* VelocityDamping();
+    static int* NormalVelocityScale();
+    static int* ForwardVelocityScale();
+    static int* NormalToForwardScale();
+    static int* MaxVelocity();
+    static int* Damping();
+    static int* NumParticles();
+    static int* DefaultSize();
+    static int* PatchColourScale();
+    static int* Seed();
+    static void unresolve();
+    static int fileDataDeleteable();
+    static int isBadCookie();
 
     static float m_Brightness __asm__("cAvalanche_m_Brightness");
     static float m_Damping __asm__("cAvalanche_m_Damping");
@@ -190,10 +188,9 @@ struct tAvalanchePackedFrameData {
     signed char m_rz;               // 0x008 [O]; [U] ditto
     unsigned char m_rs;             // 0x009 [O]; [U] ditto
 
-    // Methods bound to their retail symbols by asm labels.
-    void setPositionOffset(float red, float green, float blue) __asm__("tAvalanchePackedFrameData_setPositionOffset");
-    void setColour(float red, float green, float blue) __asm__("tAvalanchePackedFrameData_setColour");
-    void setRotation(float x, float y, float z, float speed) __asm__("tAvalanchePackedFrameData_setRotation");
+    void setPositionOffset(float red, float green, float blue);
+    void setColour(float red, float green, float blue);
+    void setRotation(float x, float y, float z, float speed);
 };
 
 CHECK_OFFSET(tAvalanchePackedFrameData, m_x, 0x000);
@@ -252,10 +249,9 @@ struct tAvalanche {
     tAvalancheCollision m_collisions[32]; // 0x010 [O]; [U] resolveDataPointers
     tAvalancheGroundCollision m_groundCollisions[64]; // 0x110 [O]; [U] addGroundCollision (+0x110 / +0x112), resolveDataPointers
 
-    // Methods bound to their retail symbols by asm labels.
-    void calculate() __asm__("tAvalanche_calculate");
-    tAvalancheNode* getNode(tInstanceRecord* id) __asm__("tAvalanche_getNode");
-    void addGroundCollision(int time, tAvalancheNode* stop) __asm__("tAvalanche_addGroundCollision");
+    void calculate();
+    tAvalancheNode* getNode(tInstanceRecord* id);
+    void addGroundCollision(int time, tAvalancheNode* stop);
 };
 
 CHECK_OFFSET(tAvalanche, m_id, 0x000);
@@ -275,9 +271,9 @@ struct tAvalancheNode {
                                     //       copies the 0xD8-byte record in when the node gets an emitter
     char unk_0D8[0x8];              // 0x0D8 alignment gap before the 16-aligned m_start (On Tour has it too)
     t4Vector m_start;               // 0x0E0 [O]; [U] resolveDataPointers stores (x, y, z, 1.0) from the file; calculate (lq)
-    // m_baseType values (names ours). [U] tAvalancheNode_calculate gives only kBase_Bounce nodes the random bounce
+    // m_baseType values (names ours). [U] tAvalancheNode::calculate gives only kBase_Bounce nodes the random bounce
     // after a ground hit (cAvalanche_m_RandomBounceChance); a kBase_Permanent node never fades out (calculateScale) or
-    // ends (tActiveAvalancheNode_update / end), gets no emitter and is what getAvalancheDataByPosition reports.
+    // ends (tActiveAvalancheNode::update / end), gets no emitter and is what getAvalancheDataByPosition reports.
     enum eBaseType { kBase_Bounce = 0, kBase_NoBounce = 1, kBase_Permanent = 2 };
     // cAvalanche_addAvalancheNode's script type (names ours, by the base it gives): 2 bounces, 5 is permanent.
     enum { kScriptType_Bounce = 2, kScriptType_Permanent = 5 };
@@ -298,9 +294,8 @@ struct tAvalancheNode {
     tActiveAvalancheNode* m_activeNode; // 0x114 [O]; [R] zeroed; [U] cAvalanche_getColour reads its m_colour (+0xC0)
     char unk_118[0x8];              // 0x118 tail padding to the 16-byte-aligned size 0x120
 
-    // Methods bound to their retail symbols by asm labels.
-    void calculate(tAvalanche* avalanche) __asm__("tAvalancheNode_calculate");
-    void fixVelocity(t4Vector& velocity) __asm__("tAvalancheNode_fixVelocity");
+    void calculate(tAvalanche* avalanche);
+    void fixVelocity(t4Vector& velocity);
 };
 
 CHECK_OFFSET(tAvalancheNode, m_data, 0x000);
@@ -331,11 +326,10 @@ struct tActiveAvalanche {
     int m_nextGroundCollision;      // 0x014 [O]; [U] ditto
     float m_currTime;               // 0x018 [O]; [U] update / render (lwc1); writeToReplayFrame saves it
 
-    // Methods bound to their retail symbols by asm labels.
-    void buildArray() __asm__("tActiveAvalanche_buildArray");
-    void render() __asm__("tActiveAvalanche_render");
-    void update() __asm__("tActiveAvalanche_update");
-    void end() __asm__("tActiveAvalanche_end");
+    void buildArray();
+    void render();
+    void update();
+    void end();
 };
 
 CHECK_OFFSET(tActiveAvalanche, m_avalanche, 0x000);
@@ -355,7 +349,7 @@ struct tActiveAvalancheNode {
     t4Vector m_lastKeyFramePosition; // 0x010 [O]; [U] getFrameData, triggerAvalanche (lq)
     t4Matrix m_lastKeyFrameRotation; // 0x020 [O]; [U] getFrameData (copied word by word), triggerAvalanche (lqc2)
     t4Vector m_position;            // 0x060 [O]; [U] update (sq), triggerAvalanche
-    t4Matrix m_rotation;            // 0x070 [O]; [U] update (lqc2 x4), cAvalanche_getTransform
+    t4Matrix m_rotation;            // 0x070 [O]; [U] update (lqc2 x4), cAvalanche::getTransform
     float m_objectScale;            // 0x0B0 [O]; [U] calculateScale (swc1)
     float m_emitterAlphaScale;      // 0x0B4 [O]; [U] calculateScale, update, getFrameData
     char unk_0B8[0x8];              // 0x0B8 alignment gap before the 16-aligned vector
@@ -367,11 +361,10 @@ struct tActiveAvalancheNode {
     unsigned int m_endFrame;        // 0x2E8 [O] (no retail access through the struct seen)
     int m_updateEmitters;           // 0x2EC [O] bool (a word in retail); [U] getFrameData, triggerAvalanche (lw/sw)
 
-    // Methods bound to their retail symbols by asm labels.
-    void calculateScale(float currTime) __asm__("tActiveAvalancheNode_calculateScale");
-    bool update(float currTime) __asm__("tActiveAvalancheNode_update");
-    void end(bool force) __asm__("tActiveAvalancheNode_end");
-    void renderLines() __asm__("tActiveAvalancheNode_renderLines");
+    void calculateScale(float currTime);
+    bool update(float currTime);
+    void end(bool force);
+    void renderLines();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     ~tActiveAvalancheNode();
