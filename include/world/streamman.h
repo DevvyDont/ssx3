@@ -4,25 +4,25 @@
 // cStreamMan: the world's disc streamer. It reads one hull page of the track's "|<track>.ssb" stream at a time
 // through the bx async-file API, decompresses it and hands each chunk to its cWorldCache
 // (addBxStreamDataTest/addBxStreamDataSubmit). There is one, embedded by value at cWorldCache+0x300
-// (cWorldCache_cWorldCache constructs it in place, _$_11cWorldCache destroys it); no vtable, no base class.
+// (cWorldCache::cWorldCache constructs it in place, _$_11cWorldCache destroys it); no vtable, no base class.
 // EA's source is d:/ssx/code/source/world/streamman.cpp (preview assert strings); methods 0x003A6D50-0x003A7598
 // (world/streamman):
-//   cStreamMan::cStreamMan, cStreamMan::~cStreamMan, cStreamMan_init, cStreamMan_reset,
-//   cStreamMan_purge, cStreamMan_addStreamRequest, cStreamMan_cancelStreamRequest,
-//   cStreamMan_setBandWidthLimit, cStreamMan_update, cStreamMan_decompressChunk,
-//   cStreamMan_processChunk. The static _NULLCHUNK is cStreamMan_NULLCHUNK.
+//   cStreamMan::cStreamMan, cStreamMan::~cStreamMan, cStreamMan_init, cStreamMan::reset,
+//   cStreamMan::purge, cStreamMan::addStreamRequest, cStreamMan::cancelStreamRequest,
+//   cStreamMan::setBandWidthLimit, cStreamMan::update, cStreamMan_decompressChunk,
+//   cStreamMan::processChunk. The static _NULLCHUNK is cStreamMan_NULLCHUNK.
 //
-// Size 0xE8: cWorldCache's next member, mp_ChunkResolve, is at 0x3E8 = 0x300 + 0xE8 (cWorldCache_init stores
-// cChunkResolve_construct() there), and the last field written is 0xE4 (cStreamMan_addStreamRequest, cStreamMan_update).
+// Size 0xE8: cWorldCache's next member, mp_ChunkResolve, is at 0x3E8 = 0x300 + 0xE8 (cWorldCache::init stores
+// cChunkResolve_construct() there), and the last field written is 0xE4 (cStreamMan::addStreamRequest, cStreamMan::update).
 // On Tour's cStreamMan is 0xE4: its bools m_bBxNullChunk/m_bBxChunkWriteEnable share one word at 0xC4/0xC5; retail
-// stores each as a 4-byte word (cStreamMan_processChunk sw 0xC4 and 0xC8), so retail = On Tour + 4 from m_bBxChunkWriteEnable on.
+// stores each as a 4-byte word (cStreamMan::processChunk sw 0xC4 and 0xC8), so retail = On Tour + 4 from m_bBxChunkWriteEnable on.
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. Member names are EA's, from SSX On Tour's PSP
 // DWARF (class cStreamMan), placed by:
 //   [P] the July 2003 preview's assert strings in streamman.cpp ("uiHullID==(tUInt32)m_ActiveHull",
 //       "m_uiBxChunkSizeLeft==0");
 //   [R] retail's constructor (cStreamMan::cStreamMan: tags "cStreamMan CDBUFFER", "cStreamMan DECOMPRESS"), init and
-//       reset (cStreamMan_reset);
+//       reset (cStreamMan::reset);
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order, where the fields on both sides are placed by [P], [R] or [U].
 // PS2 bools are 4-byte ints here. Unnamed fields would be unk_XXX; there are none.
@@ -43,9 +43,9 @@ struct cStreamMan {
                                     //       void*); [U] the async read/poll/cancel calls take it
     char* m_pDecompressBuffer;      // 0x08C [O]; [R] new(0x14000, "cStreamMan DECOMPRESS"); [U] update decompresses into it
     int m_bActive;                  // 0x090 [O] (a bool); [R] reset = 0; [U] addStreamRequest sets 1 (one read in flight),
-                                    //       cWorldCache_updatePages tests it (lw cache+0x390)
+                                    //       cWorldCache::updatePages tests it (lw cache+0x390)
     int m_ActiveHull;               // 0x094 [P] assert m_ActiveHull; [R] reset = -1; [U] addStreamRequest stores the hull
-                                    //       page; update passes it to signalPageLoadComplete (cWorldCache_signalPageLoadComplete)
+                                    //       page; update passes it to signalPageLoadComplete (cWorldCache::signalPageLoadComplete)
     unsigned int m_uiNumHullChunk;  // 0x098 [O]; [R] reset = 0; [U] addStreamRequest stores the chunk count,
                                     //       processChunk counts it down
     int m_streamRequest;            // 0x09C [O]; [R] ctor = 0; [U] addStreamRequest stores the request id,
@@ -80,14 +80,13 @@ struct cStreamMan {
                                     //       addStreamRequest = 0
 
     // Methods bound to their retail symbols by asm labels.
-    void reset() __asm__("cStreamMan_reset");
-    void purge() __asm__("cStreamMan_purge");
-    bool addStreamRequest(unsigned int uiHullID, unsigned int uiNumHullChunk, unsigned int uiFileOffset)
-        __asm__("cStreamMan_addStreamRequest");
-    void cancelStreamRequest() __asm__("cStreamMan_cancelStreamRequest");
-    void setBandWidthLimit(int rate) __asm__("cStreamMan_setBandWidthLimit");
-    void update() __asm__("cStreamMan_update");
-    bool processChunk(int& pcount_, char*& pdata_) __asm__("cStreamMan_processChunk");
+    void reset();
+    void purge();
+    bool addStreamRequest(unsigned int uiHullID, unsigned int uiNumHullChunk, unsigned int uiFileOffset);
+    void cancelStreamRequest();
+    void setBandWidthLimit(int rate);
+    void update();
+    bool processChunk(int& pcount_, char*& pdata_);
     void* decompressChunk(int dst, int srcSize, int src) __asm__("cStreamMan_decompressChunk__FPviii");
     int init(const char* name, int id) __asm__("cStreamMan_init");
 

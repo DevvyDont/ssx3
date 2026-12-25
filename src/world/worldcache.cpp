@@ -13,7 +13,7 @@
 #include "world/streamman.h"
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldBlockAllocator_init);
+INCLUDE_ASM("world/worldcache", init__20cWorldBlockAllocatorUiUi);
 #ifdef SKIP_ASM
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
@@ -67,7 +67,7 @@ cWorldBlockAllocator::~cWorldBlockAllocator()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldBlockAllocator_getFreeBlock__FPv);
+INCLUDE_ASM("world/worldcache", getFreeBlock__20cWorldBlockAllocator);
 #ifdef SKIP_ASM
 /**
  * Takes a block from the pool's free list: pops m_pFreeBlocks, decrements m_uiNumFreeBlocks and sets the block's
@@ -88,7 +88,7 @@ void* cWorldBlockAllocator::getFreeBlock()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldBlockAllocator_releaseBlock__FPvT0);
+INCLUDE_ASM("world/worldcache", releaseBlock__20cWorldBlockAllocatorP14tWorldMemBlock);
 #ifdef SKIP_ASM
 /**
  * Returns a block to the pool's free list: clears its bActive, pushes it on m_pFreeBlocks and increments
@@ -107,7 +107,7 @@ void cWorldBlockAllocator::releaseBlock(tWorldMemBlock* vitem)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cSectionBlockAllocator_cSectionBlockAllocator__FPvii);
+INCLUDE_ASM("world/worldcache", __22cSectionBlockAllocatorP20cWorldBlockAllocatorUi);
 #ifdef SKIP_ASM
 /**
  * Constructs a cSectionBlockAllocator: stores the pool (@p allocator) and the section id (@p sectionId) and clears m_uiNumBlocks,
@@ -129,10 +129,10 @@ cSectionBlockAllocator::cSectionBlockAllocator(cWorldBlockAllocator* allocator, 
 //100%
 INCLUDE_ASM("world/worldcache", _$_22cSectionBlockAllocator);
 #ifdef SKIP_ASM
-extern "C" void cSectionBlockAllocator_releaseBlocks(cSectionBlockAllocator* self);
+extern "C" void releaseBlocks__22cSectionBlockAllocator(cSectionBlockAllocator* self);
 
 /**
- * Destroys a cSectionBlockAllocator: returns its blocks (cSectionBlockAllocator_releaseBlocks) and deletes it when bit 0 of g++'s delete flag is set.
+ * Destroys a cSectionBlockAllocator: returns its blocks (cSectionBlockAllocator::releaseBlocks) and deletes it when bit 0 of g++'s delete flag is set.
  */
 cSectionBlockAllocator::~cSectionBlockAllocator()
 {
@@ -141,12 +141,13 @@ cSectionBlockAllocator::~cSectionBlockAllocator()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("world/worldcache", cSectionBlockAllocator_releaseBlocks);
+INCLUDE_ASM("world/worldcache", releaseBlocks__22cSectionBlockAllocator);
 #ifdef SKIP_ASM
-void cWorldBlockAllocator_releaseBlock(void* self, void* item) __asm__("cWorldBlockAllocator_releaseBlock__FPvT0");
+void cWorldBlockAllocator_releaseBlock(void* self, void* item) __asm__("releaseBlock__20cWorldBlockAllocatorP14tWorldMemBlock");
 
 /**
- * Returns all of a section arena's blocks to its pool (cWorldBlockAllocator_releaseBlock), counting m_uiNumBlocks down.
+ * Returns all of a section arena's blocks to its pool (cWorldBlockAllocator::releaseBlock), counting m_uiNumBlocks
+ * down.
  *
  * m_pAllocBlocks ends up null; m_pMRUBlock is not cleared.
  */
@@ -166,7 +167,7 @@ void cSectionBlockAllocator::releaseBlocks()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cSectionBlockAllocator_allocate);
+INCLUDE_ASM("world/worldcache", allocate__22cSectionBlockAllocatoriUi);
 #ifdef SKIP_ASM
 static inline void NewBlock_7878(cSectionBlockAllocator* self)
 {
@@ -184,7 +185,7 @@ static inline void NewBlock_7878(cSectionBlockAllocator* self)
  *
  * The alignment is 4 << ((flags >> 24) & 0xF). The most recently used block (m_pMRUBlock) is tried first, then (with
  * two or more blocks) every other block on m_pAllocBlocks; a block fits only when offset + padding + size is strictly
- * below iBaseSize, and the padding is added to its iPad. Otherwise cWorldBlockAllocator_getFreeBlock gives a new block, pushed on the list
+ * below iBaseSize, and the padding is added to its iPad. Otherwise cWorldBlockAllocator::getFreeBlock gives a new block, pushed on the list
  * and made the MRU, and the allocation starts at its base. Nothing checks that @p size fits in an empty block or that
  * the pool has a free block.
  *
@@ -303,7 +304,7 @@ void cWorldMemoryMan::activateSectionMem(unsigned int index, int section)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("world/worldcache", cWorldMemoryMan_deactivateSectionMem);
+INCLUDE_ASM("world/worldcache", deactivateSectionMem__15cWorldMemoryManUi);
 #ifdef SKIP_ASM
 /**
  * Destroys the arena of section @p i (cSectionBlockAllocator::~cSectionBlockAllocator with 3) and clears its m_pSectionAllocator slot.
@@ -417,7 +418,7 @@ cWorldCacheTable::~cWorldCacheTable()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_cWorldCache);
+INCLUDE_ASM("world/worldcache", __11cWorldCache);
 #ifdef SKIP_ASM
 /**
  * Constructs the world cache with its world view and stream manager (members), nothing loaded, and a touch-stale age
@@ -441,7 +442,7 @@ cWorldCache::cWorldCache()
 //100%
 INCLUDE_ASM("world/worldcache", _$_11cWorldCache);
 #ifdef SKIP_ASM
-extern "C" void cWorldCache_purge(cWorldCache* self);
+extern "C" void purge__11cWorldCache(cWorldCache* self);
 
 /**
  * Destroys the world cache: purges it; the embedded stream manager and world view are then destroyed.
@@ -453,10 +454,10 @@ cWorldCache::~cWorldCache()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_purge);
+INCLUDE_ASM("world/worldcache", purge__11cWorldCache);
 #ifdef SKIP_ASM
-extern "C" void cWorldCache_resetPageMap(cWorldCache* self);
-extern "C" void cWorldCache_deactivateSectionMem(cWorldCache* self, int i);
+extern "C" void resetPageMap__11cWorldCache(cWorldCache* self);
+extern "C" void deactivateSectionMem__11cWorldCacheUi(cWorldCache* self, int i);
 
 
 
@@ -491,12 +492,12 @@ void cWorldCache::purge()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_reset);
+INCLUDE_ASM("world/worldcache", reset__11cWorldCache);
 #ifdef SKIP_ASM
 /**
  * Purges the world cache, then clears its data header, hull page count and chunk resolver pointer.
  *
- * cWorldCache_purge() deletes the chunk resolver and the cache tables; reset then zeroes mp_DataHeader,
+ * cWorldCache::purge() deletes the chunk resolver and the cache tables; reset then zeroes mp_DataHeader,
  * m_uiNumHullPage and mp_ChunkResolve.
  */
 void cWorldCache::reset()
@@ -509,12 +510,12 @@ void cWorldCache::reset()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_init);
+INCLUDE_ASM("world/worldcache", init__11cWorldCachePCcP4Nash);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 extern "C" void* FILE_load(const char* name, int flags);
 extern "C" int cStreamMan_init(void* self, const char* name, void* owner);
-extern "C" void cWorldCache_initPageMap(cWorldCache* self);
+extern "C" void initPageMap__11cWorldCache(cWorldCache* self);
 
 
 
@@ -576,7 +577,7 @@ void cWorldCache::activateSectionMem(unsigned int i, int section)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("world/worldcache", cWorldCache_deactivateSectionMem);
+INCLUDE_ASM("world/worldcache", deactivateSectionMem__11cWorldCacheUi);
 #ifdef SKIP_ASM
 /**
  * Releases a world section's allocator and deletes its cache table.
@@ -593,15 +594,15 @@ void cWorldCache::deactivateSectionMem(unsigned int i)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_update);
+INCLUDE_ASM("world/worldcache", update__11cWorldCache);
 #ifdef SKIP_ASM
-extern "C" void cWorldCache_updatePages(cWorldCache* self);
+extern "C" void updatePages__11cWorldCache(cWorldCache* self);
 
 /**
  * Runs the world cache's per-frame update.
  *
  * Updates the world view (offset 0x10), the cache pages, then the stream manager (offset 0x300) with
- * cStreamMan_update().
+ * cStreamMan::update().
  */
 void cWorldCache::update()
 {
@@ -615,12 +616,12 @@ void cWorldCache::update()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_initPageMap);
+INCLUDE_ASM("world/worldcache", initPageMap__11cWorldCache);
 #ifdef SKIP_ASM
 /**
  * Clears the world cache's page map, sizing it from the world view.
  *
- * Stores the view's page count (cWorldView_getNumHull, a word of the view's header) in m_uiNumHullPage and zeroes
+ * Stores the view's page count (cWorldView::getNumHull, a word of the view's header) in m_uiNumHullPage and zeroes
  * the six words of each m_HullPages entry.
  */
 void cWorldCache::initPageMap()
@@ -639,11 +640,11 @@ void cWorldCache::initPageMap()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_resetPageMap);
+INCLUDE_ASM("world/worldcache", resetPageMap__11cWorldCache);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cStreamMan_cancelStreamRequest(void* p, int i);
-extern "C" void cWorldCache_purgePage(cWorldCache* self, int i);
+extern "C" void cancelStreamRequest__10cStreamMan(void* p, int i);
+extern "C" void purgePage__11cWorldCacheUi(cWorldCache* self, int i);
 
 /**
  * Empties every hull page: cancels pages being streamed, purges loaded ones, and clears each entry.
@@ -658,7 +659,7 @@ void cWorldCache::resetPageMap()
         case kHullPage_Queued:
             break;
         case kHullPage_Loading:
-            cStreamMan_cancelStreamRequest(&m_StreamMan, i);
+            cancelStreamRequest__10cStreamMan(&m_StreamMan, i);
             m_HullPages[i].m_State = kHullPage_InActive;
             purgePage(i);
             break;
@@ -679,7 +680,7 @@ void cWorldCache::resetPageMap()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_touchPage);
+INCLUDE_ASM("world/worldcache", touchPage__11cWorldCacheUif);
 #ifdef SKIP_ASM
 /**
  * Marks hull page @p i as wanted: stores the app tick (cAppMan_TheAppMan + 0x1C) in m_iTouchTick and @p priority in
@@ -709,9 +710,9 @@ void cWorldCache::touchPage(unsigned int i, float priority)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_flushPage);
+INCLUDE_ASM("world/worldcache", flushPage__11cWorldCacheUi);
 #ifdef SKIP_ASM
-// Its callers declare the id unsigned short (cWorldView_recursiveFlushPages); the body never masks it.
+// Its callers declare the id unsigned short (cWorldView::recursiveFlushPages); the body never masks it.
 /**
  * Lets hull page @p i expire: clears m_bLock and backdates m_iTouchTick to the app tick minus m_iTouchStaleAge.
  *
@@ -725,7 +726,7 @@ void cWorldCache::flushPage(unsigned int i)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_setPageLock);
+INCLUDE_ASM("world/worldcache", setPageLock__11cWorldCacheUib);
 #ifdef SKIP_ASM
 /**
  * Sets hull page @p hullPage's m_bLock to @p lock.
@@ -740,7 +741,7 @@ void cWorldCache::setPageLock(unsigned int hullPage, bool lock)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_isPageLocked);
+INCLUDE_ASM("world/worldcache", isPageLocked__11cWorldCachei);
 #ifdef SKIP_ASM
 /**
  * Returns hull page @p hullPage's m_bLock.
@@ -755,7 +756,7 @@ int cWorldCache::isPageLocked(int hullPage)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_purgePage);
+INCLUDE_ASM("world/worldcache", purgePage__11cWorldCacheUi);
 #ifdef SKIP_ASM
 /**
  * Unloads a hull page: releases every stream resource it references (cWorldCache_removeBxStreamData), then deletes its list.
@@ -779,7 +780,7 @@ void cWorldCache::purgePage(unsigned int cell)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_isPageLoaded);
+INCLUDE_ASM("world/worldcache", isPageLoaded__11cWorldCacheUi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a hull page is loaded (kHullPage_Active).
@@ -794,7 +795,7 @@ bool cWorldCache::isPageLoaded(unsigned int uiHullPage)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_isPageEmpty);
+INCLUDE_ASM("world/worldcache", isPageEmpty__11cWorldCacheUi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a hull page is empty (kHullPage_Empty).
@@ -809,7 +810,7 @@ bool cWorldCache::isPageEmpty(unsigned int uiHullPage)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_signalPageLoadComplete);
+INCLUDE_ASM("world/worldcache", signalPageLoadComplete__11cWorldCacheUi);
 #ifdef SKIP_ASM
 /**
  * Marks a hull page as loaded (state 3).
@@ -823,7 +824,7 @@ void cWorldCache::signalPageLoadComplete(unsigned int uiHullPage)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_updatePages);
+INCLUDE_ASM("world/worldcache", updatePages__11cWorldCache);
 #ifdef SKIP_ASM
 // PORT: g++ 2.95 new-expression; the ctor and the tagged allocator are bound to their symbols by asm label.
 struct cHullPageNew : cHullPage {
@@ -901,14 +902,14 @@ void cWorldCache::updatePages()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_flushInActivePages);
+INCLUDE_ASM("world/worldcache", flushInActivePages__11cWorldCache);
 #ifdef SKIP_ASM
 /**
  * Frees the hull pages that have gone stale.
  *
  * A page that is not locked and whose m_iTouchTick is before the app tick has expired. Queued pages that expired go
  * back to Empty; Active ones that expired become InActive and, like every InActive page, are purged
- * (cWorldCache_purgePage) and set Empty. Loading pages are left alone. Called by cGame::update and cGame::updateStreamLoading.
+ * (cWorldCache::purgePage) and set Empty. Loading pages are left alone. Called by cGame::update and cGame::updateStreamLoading.
  */
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 void cWorldCache::flushInActivePages()
@@ -944,14 +945,14 @@ void cWorldCache::flushInActivePages()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_flushOnePage);
+INCLUDE_ASM("world/worldcache", flushOnePage__11cWorldCache);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
  * Purges the lowest-priority hull page that is Active or InActive, unlocked and below priority 1.0.
  *
- * The page is set InActive, purged (cWorldCache_purgePage) and set Empty. Does nothing when no page qualifies. No C
+ * The page is set InActive, purged (cWorldCache::purgePage) and set Empty. Does nothing when no page qualifies. No C
  * caller in the source.
  *
  */
@@ -1178,7 +1179,7 @@ void cWorldCache::removeBxStreamData(unsigned int cell, int type, tResourceID ke
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache_activateSectionPatches);
+INCLUDE_ASM("world/worldcache", activateSectionPatches__11cWorldCacheUi);
 #ifdef SKIP_ASM
 static inline char *refToPtr_8F10(unsigned i) { return (char*)(i << 2); }
 static inline char *conv_8F10(unsigned i) { if (i == 0) return 0; return refToPtr_8F10(i); }

@@ -218,7 +218,7 @@ void* cWScriptMan::allocateGlobalTable(unsigned int i)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_activeSection);
 #ifdef SKIP_ASM
-extern "C" void* cWorld_getProcessScripts(void* self, int i);
+extern "C" void* getProcessScripts__C6cWorldUi(void* self, int i);
 
 struct cWScriptMan_activeSection_sDef {
     char pad[0x40];
@@ -228,15 +228,15 @@ struct cWScriptMan_activeSection_sDef {
  * Adds the world-script processes of a world section that has become active.
  *
  * Calls cWScriptMan_addProcess(self, @p section, record, 0) for each of the section's 0x40-byte process script
- * records, which come from the world (+0x28C) through cWorld_getNumProcessScripts() and
- * cWorld_getProcessScripts().
+ * records, which come from the world (+0x28C) through cWorld::getNumProcessScripts() and
+ * cWorld::getProcessScripts().
  *
  * @param section  world section id
  */
 void cWScriptMan::activeSection(unsigned int section)
 {
     int n = World->getNumProcessScripts(section);
-    cWScriptMan_activeSection_sDef* defs = (cWScriptMan_activeSection_sDef*)cWorld_getProcessScripts(World, section);
+    cWScriptMan_activeSection_sDef* defs = (cWScriptMan_activeSection_sDef*)getProcessScripts__C6cWorldUi(World, section);
     int i;
     for (i = 0; i < n; i++) {
         addProcess(section, (const tWScriptProcessData*)&defs[i], false);
@@ -247,7 +247,7 @@ void cWScriptMan::activeSection(unsigned int section)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_setupMissions);
 #ifdef SKIP_ASM
-extern "C" void* cWorld_getMissionScripts(void* world, int i);
+extern "C" void* getMissionScripts__C6cWorldUi(void* world, int i);
 extern "C" tBELocationDB* getLocation__C19cBENewRaceInterface(void* iface);
 extern "C" void cWScriptMan_updateWorld(cWScriptMan* self);
 
@@ -279,7 +279,7 @@ void cWScriptMan::setupMissions()
         int n = World->m_pWorldCache->m_WorldView.getNumSections();
         for (; i < n; i++) {
             int cnt = World->getNumMissionScripts(i);
-            tWScriptMissionData* defs = (tWScriptMissionData*)cWorld_getMissionScripts(World, i);
+            tWScriptMissionData* defs = (tWScriptMissionData*)getMissionScripts__C6cWorldUi(World, i);
             int j;
             for (j = 0; j < cnt; j++) {
                 addProcess1(i, &defs[j], (i << 16) + i, false);
@@ -311,7 +311,7 @@ void cWScriptMan::updateWorld()
     int n = World->m_pWorldCache->m_WorldView.getNumSections();
     for (; i < n; i++) {
         int cnt = World->getNumMissionScripts(i);
-        tWScriptMissionData* defs = (tWScriptMissionData*)cWorld_getMissionScripts(World, i);
+        tWScriptMissionData* defs = (tWScriptMissionData*)getMissionScripts__C6cWorldUi(World, i);
         int j;
         for (j = 0; j < cnt; j++) {
             if (PC_HOOK_HANDLED(career_mission_skip, (int)defs[j].ProcessId)) // PC: co-op: either rider's (pc/ctm)
@@ -1045,7 +1045,7 @@ void cWScriptMan::runFunc(unsigned int idx, unsigned int value)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runGlobalScripts);
 #ifdef SKIP_ASM
 extern "C" void cCollectPool_init(cCollectPool* self);
-extern "C" int* cWorld_getGlobalScripts(void* world, int i);
+extern "C" int* getGlobalScripts__C6cWorldUi(void* world, int i);
 
 static inline bool wsIsType3_9F18(cWScriptCacheEntry* s)
 {
@@ -1080,7 +1080,7 @@ void cWScriptMan::runGlobalScripts()
     n = World->m_pWorldCache->m_WorldView.getNumSections();
     for (i = 0; i < n; i++) {
         if (wsIsType3_9F18(&World->m_pWScriptCache->mpCache[i])) {
-            int* globalScript = cWorld_getGlobalScripts(World, i);
+            int* globalScript = getGlobalScripts__C6cWorldUi(World, i);
             if (globalScript != 0) {
                 int cnt = World->getNumGlobalScripts(i);
                 int j;
@@ -1191,7 +1191,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_hasOnFocusScript);
 #ifdef SKIP_ASM
 /**
  * Returns whether a world instance has an on-focus script: its world script header entry kInstScript_Focus
- * (cWorld_getWScriptHeaderId on the world, +0x28C) is not tResourceID::Invalid().
+ * (cWorld::getWScriptHeaderId on the world, +0x28C) is not tResourceID::Invalid().
  *
  * @param inst  the instance record
  * @return true when it has one
@@ -1207,7 +1207,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnFocusScript);
 #ifdef SKIP_ASM
 /**
  * Runs a world instance's on-focus script: makes it the current instance (+0x290), runs header entry 1
- * (cWorld_getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
+ * (cWorld::getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
  * instance.
  *
  * @param inst  the instance record
@@ -1357,7 +1357,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnLoseFocusScript);
  * Runs a world instance's lose-focus script.
  *
  * Stores the instance as current (+0x290), gets its script id for entry 3 from the world with
- * cWorld_getWScriptHeaderId, runs it with cWScriptMan_runScript when it is not tResourceID::Invalid() and clears the
+ * cWorld::getWScriptHeaderId, runs it with cWScriptMan_runScript when it is not tResourceID::Invalid() and clears the
  * current instance.
  *
  * @param inst  the instance record (On Tour inst)
@@ -1396,7 +1396,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnExpireScript);
 #ifdef SKIP_ASM
 /**
  * Runs a world instance's on-expire script: makes it the current instance (+0x290), runs header entry 4
- * (cWorld_getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
+ * (cWorld::getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
  * instance.
  *
  * @param inst  the instance record
@@ -1419,7 +1419,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnInitScript);
 #ifdef SKIP_ASM
 /**
  * Runs a world instance's init script: makes it the current instance (+0x290), runs header entry 0
- * (cWorld_getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
+ * (cWorld::getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
  * instance.
  *
  * @param inst  the instance record
@@ -1458,7 +1458,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnFrameUpdateScript);
 #ifdef SKIP_ASM
 /**
  * Runs a world instance's frame-update script: makes it the current instance (+0x290), runs header entry 5
- * (cWorld_getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
+ * (cWorld::getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
  * instance.
  *
  * @param inst  the instance record

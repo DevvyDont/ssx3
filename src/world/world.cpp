@@ -15,7 +15,7 @@
 #include "bx/memory.h"
 #include "libc.h"
 //100%
-INCLUDE_ASM("world/world", cWorld_cWorld);
+INCLUDE_ASM("world/world", __6cWorld);
 #ifdef SKIP_ASM
 /**
  * Constructs the world and makes it the current one (cWorld_m_pTheWorld).
@@ -56,13 +56,13 @@ cWorld::~cWorld()
 }
 #endif
 
-extern "C" void cWorld_resetMap(cWorld*);
+extern "C" void resetMap__6cWorld(cWorld*);
 
 //100%
-INCLUDE_ASM("world/world", cWorld_init);
+INCLUDE_ASM("world/world", init__6cWorld);
 #ifdef SKIP_ASM
 /**
- * Initialises the world by resetting its map with cWorld_resetMap().
+ * Initialises the world by resetting its map with cWorld::resetMap().
  */
 void cWorld::init()
 {
@@ -71,7 +71,7 @@ void cWorld::init()
 #endif
 
 //100%
-INCLUDE_ASM("world/world", cWorld_resetMap);
+INCLUDE_ASM("world/world", resetMap__6cWorld);
 #ifdef SKIP_ASM
 struct cWorldView;
 
@@ -137,19 +137,19 @@ void cWorld::resetMap()
 }
 #endif
 
-extern "C" void cWorldCache_update(int);
+extern "C" void update__11cWorldCache(int);
 
 //100%
-INCLUDE_ASM("world/world", cWorld_update__FPv);
+INCLUDE_ASM("world/world", update__6cWorld);
 #ifdef SKIP_ASM
 /**
  * Runs the world's per-frame streaming update.
  *
- * Calls cWorldCache_update on the cache at +0x0 and returns its result.
+ * Calls cWorldCache::update on the cache at +0x0 and returns its result.
  */
 void cWorld::update()
 {
-    cWorldCache_update(*(int*)this);
+    update__11cWorldCache(*(int*)this);
 }
 #endif
 
@@ -185,7 +185,7 @@ extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names)
     {
         int i;
         // ORIGINAL-PTR: m_pSection is a pointer in the loaded .sdb file (On Tour tStreamDataHeader); like
-        // cWorldCache_init this fixes it up to the section records that follow the 0x50-byte header
+        // cWorldCache::init this fixes it up to the section records that follow the 0x50-byte header
         data->m_pSection = (tBxSection*)((char*)data + 0x50);
         ret = 0;
         for (i = 0; i < n; i++)
@@ -211,9 +211,9 @@ extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names)
 #endif
 
 //100%
-INCLUDE_ASM("world/world", cWorld_load);
+INCLUDE_ASM("world/world", load__6cWorldPCcP7cBXNash);
 #ifdef SKIP_ASM
-extern "C" void cWorldCache_init(void* cache, const char* name, cBXNash* nash);
+extern "C" void init__11cWorldCachePCcP4Nash(void* cache, const char* name, cBXNash* nash);
 
 /**
  * Loads a world: resets and initialises the world cache, then sizes the script cache and the world painter
@@ -228,14 +228,14 @@ void cWorld::load(const char* name, cBXNash* nash)
 {
     cBXString nameStr(name);
     m_pWorldCache->reset();
-    cWorldCache_init(m_pWorldCache, name, nash);
+    init__11cWorldCachePCcP4Nash(m_pWorldCache, name, nash);
     m_pWScriptCache->init(m_pWorldCache->m_WorldView.getNumSections());
     m_pWorldPainterMan->init(m_pWorldCache->m_WorldView.getNumSections());
 }
 #endif
 
 //100%
-INCLUDE_ASM("world/world", cWorld_getWScriptHeaderId);
+INCLUDE_ASM("world/world", getWScriptHeaderId__C6cWorldPC15tInstanceRecordi);
 #ifdef SKIP_ASM
 struct cWorld_getWScriptHeaderId_sEntry {
     short type;
@@ -265,7 +265,7 @@ int cWorld::getWScriptHeaderId(const tInstanceRecord* obj, int i) const
 #endif
 
 //100%
-INCLUDE_ASM("world/world", cWorld_getNumGlobalScripts);
+INCLUDE_ASM("world/world", getNumGlobalScripts__C6cWorldUi);
 #ifdef SKIP_ASM
 struct cWorld_getNumGlobalScripts_sEntry {
     short type;
@@ -293,7 +293,7 @@ int cWorld::getNumGlobalScripts(unsigned int i) const
 #endif
 
 //100%
-INCLUDE_ASM("world/world", cWorld_getGlobalScripts);
+INCLUDE_ASM("world/world", getGlobalScripts__C6cWorldUi);
 #ifdef SKIP_ASM
 extern "C" int cWScriptCacheEntry_getGlobalScripts(cWorld_getNumGlobalScripts_sEntry* e);
 
@@ -310,7 +310,7 @@ int cWorld::getGlobalScripts(unsigned int i) const
 #endif
 
 //100%
-INCLUDE_ASM("world/world", cWorld_getNumProcessScripts);
+INCLUDE_ASM("world/world", getNumProcessScripts__C6cWorldUi);
 #ifdef SKIP_ASM
 extern "C" int cWScriptCacheEntry_getNumProcessScripts(cWorld_getNumGlobalScripts_sEntry* e);
 
@@ -328,7 +328,7 @@ int cWorld::getNumProcessScripts(unsigned int i) const
 #endif
 
 //100%
-INCLUDE_ASM("world/world", cWorld_getProcessScripts);
+INCLUDE_ASM("world/world", getProcessScripts__C6cWorldUi);
 #ifdef SKIP_ASM
 extern "C" int cWScriptCacheEntry_getProcessScripts(cWorld_getNumGlobalScripts_sEntry* e);
 
@@ -346,7 +346,7 @@ int cWorld::getProcessScripts(unsigned int i) const
 #endif
 
 //100%
-INCLUDE_ASM("world/world", cWorld_getNumMissionScripts);
+INCLUDE_ASM("world/world", getNumMissionScripts__C6cWorldUi);
 #ifdef SKIP_ASM
 extern "C" int cWScriptCacheEntry_getNumMissionScripts(cWorld_getNumGlobalScripts_sEntry* e);
 
@@ -363,7 +363,7 @@ int cWorld::getNumMissionScripts(unsigned int i) const
 #endif
 
 //100%
-INCLUDE_ASM("world/world", cWorld_getMissionScripts);
+INCLUDE_ASM("world/world", getMissionScripts__C6cWorldUi);
 #ifdef SKIP_ASM
 extern "C" int cWScriptCacheEntry_getMissionScripts(cWorld_getNumGlobalScripts_sEntry* e);
 
@@ -380,13 +380,13 @@ int cWorld::getMissionScripts(unsigned int i) const
 #endif
 
 //100%
-INCLUDE_ASM("world/world", cWorld_getSphereTreeInfo__FPvT0);
+INCLUDE_ASM("world/world", getSphereTreeInfo__6cWorldPC15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns a world instance's sphere-tree list: m_pSphTreeList of the collide model (CollideModel) that the instance's
  * m_pCollideRecord links (cWScriptCacheEntry_resolve puts the model there).
  *
- * No null checks. The body is identical to cWorld_getPolyModelInfo's.
+ * No null checks. The body is identical to cWorld::getPolyModelInfo's.
  *
  * @param instance  the tInstanceRecord
  * @return the list pointer
@@ -398,14 +398,14 @@ int cWorld::getSphereTreeInfo(const tInstanceRecord* instance)
 #endif
 
 //100%
-INCLUDE_ASM("world/world", cWorld_getPolyModelInfo__FPvT0);
+INCLUDE_ASM("world/world", getPolyModelInfo__6cWorldPC15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns a world instance's poly-model list: m_pPolyModelList of the collide model (CollideModel) that the
  * instance's m_pCollideRecord links (cWScriptCacheEntry_resolve puts the model there).
  *
- * No null checks. The body is identical to cWorld_getSphereTreeInfo's; cRollerModifier::cRollerModifier (railmodifier) passes its result to
- * tSphTreeList_getMeshTree.
+ * No null checks. The body is identical to cWorld::getSphereTreeInfo's; cRollerModifier::cRollerModifier (railmodifier) passes its result to
+ * tSphTreeList::getMeshTree.
  *
  * @param instance  the tInstanceRecord
  * @return the list pointer
@@ -417,7 +417,7 @@ int cWorld::getPolyModelInfo(const tInstanceRecord* instance)
 #endif
 
 //100%
-INCLUDE_ASM("world/world", tSphTreeList_getMeshTree);
+INCLUDE_ASM("world/world", getMeshTree__12tSphTreeListi);
 #ifdef SKIP_ASM
 /**
  * Returns the collision sphere tree of one mesh of a model.
@@ -432,7 +432,7 @@ void* tSphTreeList::getMeshTree(int meshNum)
 #endif
 
 //100%
-INCLUDE_ASM("world/world", tPolyModelList_getMeshPolyModel__FPvi);
+INCLUDE_ASM("world/world", getMeshPolyModel__14tPolyModelListi);
 #ifdef SKIP_ASM
 /**
  * Returns the collision poly model of one mesh of a model.

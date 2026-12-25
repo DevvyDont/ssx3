@@ -65,7 +65,8 @@
 struct cSSXAudio;
 struct cBEInterface;
 extern cWScriptMan* cWScriptMan_TheWScriptMan;
-extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
+extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag)
+    __asm__("getWScriptHeaderId__C6cWorldPC15tInstanceRecordi");
 extern "C" float cObjectInterface_getUpdateTime();
 extern "C" t4Vector* cObjectInterface_getPosition(int id);
 extern "C" cBeing* cObjectInterface_getBeing(int id);

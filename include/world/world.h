@@ -2,21 +2,21 @@
 #define WORLD_WORLD_H
 
 // cWorld: the open mountain (one instance per loaded track). cGame::load allocates it as
-// `cWorld_cWorld(operator new(0x18, "World"))` and stores it in cGame::World; the constructor also stores itself in
+// `cWorld::cWorld(operator new(0x18, "World"))` and stores it in cGame::World; the constructor also stores itself in
 // the class static cWorld::m_pTheWorld (cWorld_m_pTheWorld; preview asserts "m_pTheWorld == 0" / "m_pTheWorld == this"), which
 // over 100 retail functions read. The cWorld itself only owns three sub-objects; the streaming lives in cWorldCache
 // (world/worldcache.h). No vtable, no base class. EA's source: d:/ssx/code/source/world/world.cpp (preview assert
 // strings). Methods (world/world, 0x003A6688-0x003A6D50; names from On Tour's cWorld methods):
-//   cWorld_cWorld, _$_6cWorld, cWorld_init, cWorld_resetMap, cWorld_update, cWorld_load,
-//   cWorld_getWScriptHeaderId, cWorld_getNumGlobalScripts, cWorld_getGlobalScripts,
-//   cWorld_getNumProcessScripts, cWorld_getProcessScripts, cWorld_getNumMissionScripts,
-//   cWorld_getMissionScripts, cWorld_getSphereTreeInfo, cWorld_getPolyModelInfo,
+//   cWorld::cWorld, _$_6cWorld, cWorld::init, cWorld::resetMap, cWorld::update, cWorld::load,
+//   cWorld::getWScriptHeaderId, cWorld::getNumGlobalScripts, cWorld::getGlobalScripts,
+//   cWorld::getNumProcessScripts, cWorld::getProcessScripts, cWorld::getNumMissionScripts,
+//   cWorld::getMissionScripts, cWorld::getSphereTreeInfo, cWorld::getPolyModelInfo,
 //   cWorld_getWScriptScript. Not methods: isValidMap (a static .sdb section-name check: path, count,
-//   names), tSphTreeList_getMeshTree and tPolyModelList_getMeshPolyModel (their first argument is a tPolyModelList / tSphTreeList).
+//   names), tSphTreeList::getMeshTree and tPolyModelList::getMeshPolyModel (their first argument is a tPolyModelList / tSphTreeList).
 //
 // Size 0x18 [R] (the allocation; On Tour 0x18 with the same six members).
 // A FLAT layout, like main/game.h. Member names are EA's, from SSX On Tour's PSP DWARF (class cWorld), placed by:
-//   [R] retail's constructor cWorld_cWorld (allocation tags "cWorldCache", "cWScriptCache", "cWorldPainterMan");
+//   [R] retail's constructor cWorld::cWorld (allocation tags "cWorldCache", "cWScriptCache", "cWorldPainterMan");
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order, where the fields on both sides are placed by [R] or [U].
 
@@ -35,16 +35,17 @@ struct tInstanceRecord;
 struct cWorld;
 
 
-// The one world (On Tour: cWorld::m_pTheWorld): cWorld_cWorld stores this, the destructor clears it.
+// The one world (On Tour: cWorld::m_pTheWorld): cWorld::cWorld stores this, the destructor clears it.
 extern cWorld* cWorld_m_pTheWorld;
 
 struct cBXNash;
 
 struct cWorld {
-    cWorldCache* m_pWorldCache;          // 0x00 [O]; [R] cWorldCache_cWorldCache(cMemMan_alloc(0x1C00, "cWorldCache"));
+    cWorldCache* m_pWorldCache;          // 0x00 [O]; [R] cWorldCache::cWorldCache(cMemMan_alloc(0x1C00,
+                                         //       "cWorldCache"));
                                          //      [U] update/load/resetMap; ~110 functions read m_pTheWorld->m_pWorldCache
     cWScriptCache* m_pWScriptCache;      // 0x04 [O]; [R] cWScriptCache::cWScriptCache(cMemMan_alloc(0x10,
-                                         //      "cWScriptCache"), this); [U] the script getters (cWorld_getWScriptHeaderId ...)
+                                         //      "cWScriptCache"), this); [U] the script getters (cWorld::getWScriptHeaderId ...)
     cWorldPainterMan* m_pWorldPainterMan; // 0x08 [O]; [R] cWorldPainterMan::cWorldPainterMan(cMemMan_alloc(8,
                                          //      "cWorldPainterMan")); [U] load sizes it per section (cWorldPainterMan_init)
     char* m_pDataMaster;                 // 0x0C [O] alone: no retail code reads or writes it (the ctor leaves it)
@@ -52,23 +53,23 @@ struct cWorld {
     tPolyModelList* m_pPolyModels;       // 0x14 [O]; [R] ctor = 0
 
     // Methods bound to their retail symbols by asm labels.
-    void init() __asm__("cWorld_init");
-    void resetMap() __asm__("cWorld_resetMap");
-    void load(const char* name, cBXNash* nash) __asm__("cWorld_load");
-    int getWScriptHeaderId(const tInstanceRecord* obj, int i) const __asm__("cWorld_getWScriptHeaderId");
-    int getNumGlobalScripts(unsigned int i) const __asm__("cWorld_getNumGlobalScripts");
-    int getGlobalScripts(unsigned int i) const __asm__("cWorld_getGlobalScripts");
-    int getNumProcessScripts(unsigned int i) const __asm__("cWorld_getNumProcessScripts");
-    int getProcessScripts(unsigned int i) const __asm__("cWorld_getProcessScripts");
-    int getNumMissionScripts(unsigned int i) const __asm__("cWorld_getNumMissionScripts");
-    int getMissionScripts(unsigned int i) const __asm__("cWorld_getMissionScripts");
+    void init();
+    void resetMap();
+    void load(const char* name, cBXNash* nash);
+    int getWScriptHeaderId(const tInstanceRecord* obj, int i) const;
+    int getNumGlobalScripts(unsigned int i) const;
+    int getGlobalScripts(unsigned int i) const;
+    int getNumProcessScripts(unsigned int i) const;
+    int getProcessScripts(unsigned int i) const;
+    int getNumMissionScripts(unsigned int i) const;
+    int getMissionScripts(unsigned int i) const;
     int getWScriptScript(unsigned int* handle) const __asm__("cWorld_getWScriptScript");
-    void update() __asm__("cWorld_update__FPv");
-    int getSphereTreeInfo(const tInstanceRecord* instance) __asm__("cWorld_getSphereTreeInfo__FPvT0");
-    int getPolyModelInfo(const tInstanceRecord* instance) __asm__("cWorld_getPolyModelInfo__FPvT0");
+    void update();
+    int getSphereTreeInfo(const tInstanceRecord* instance);
+    int getPolyModelInfo(const tInstanceRecord* instance);
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cWorld() __asm__("cWorld_cWorld");
+    cWorld();
     ~cWorld();
     static void operator delete(void* p) { operator_delete((int*)p); }
 

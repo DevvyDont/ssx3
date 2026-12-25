@@ -26,11 +26,11 @@
 #include "fe/hudradar.h"
 
 #ifdef SKIP_ASM
-extern "C" void cWorldView_update(cWorldView* p);
+extern "C" void update__10cWorldView(cWorldView* p);
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_cWorldView);
+INCLUDE_ASM("world/worldview", __10cWorldView);
 #ifdef SKIP_ASM
 /**
  * Constructs a world view by clearing its state.
@@ -57,7 +57,7 @@ cWorldView::~cWorldView()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_init);
+INCLUDE_ASM("world/worldview", init__10cWorldViewP17tStreamDataHeaderP11cWorldCache);
 #ifdef SKIP_ASM
 /**
  * Sets the world view up over the stream-data header, turning the section, BSP-node and hull indices into
@@ -118,10 +118,10 @@ bool cWorldView::init(tStreamDataHeader* hdr, cWorldCache* cache)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_purge__FPv);
+INCLUDE_ASM("world/worldview", purge__10cWorldView);
 #ifdef SKIP_ASM
 /**
- * Does nothing: this cWorldView_purge has an empty body.
+ * Does nothing: this cWorldView::purge has an empty body.
  */
 void cWorldView::purge()
 {
@@ -129,7 +129,7 @@ void cWorldView::purge()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_reset);
+INCLUDE_ASM("world/worldview", reset__10cWorldView);
 #ifdef SKIP_ASM
 /**
  * Resets a world view to an empty state focused on the origin.
@@ -162,9 +162,9 @@ void cWorldView::reset()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_update);
+INCLUDE_ASM("world/worldview", update__10cWorldView);
 #ifdef SKIP_ASM
-extern "C" void cWorldView_recursiveFlushPages(cWorldView* self, tBxBSPNode* node);
+extern "C" void recursiveFlushPages__10cWorldViewP10tBxBSPNode(cWorldView* self, tBxBSPNode* node);
 extern "C" void cWorldView_recursiveIsEmptyPages(cWorldView* self, tBxBSPNode* node, int* ok);
 
 /**
@@ -239,12 +239,12 @@ void cWorldView::update()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("world/worldview", cWorldView_recursiveFlushPages);
+INCLUDE_ASM("world/worldview", recursiveFlushPages__10cWorldViewP10tBxBSPNode);
 #ifdef SKIP_ASM
 /**
- * Flushes every hull page under a BSP node (cWorldCache_flushPage), walking both children (+0x50, +0x54).
+ * Flushes every hull page under a BSP node (cWorldCache::flushPage), walking both children (+0x50, +0x54).
  *
- * The node's hull (+0x58) gives the page id (m_uiHullIndex). Called by cWorldView_update for an unloading section.
+ * The node's hull (+0x58) gives the page id (m_uiHullIndex). Called by cWorldView::update for an unloading section.
  *
  * @param node  the tBxBSPNode
  */
@@ -266,7 +266,7 @@ void cWorldView::recursiveFlushPages(tBxBSPNode* node)
 INCLUDE_ASM("world/worldview", cWorldView_recursiveIsEmptyPages);
 #ifdef SKIP_ASM
 /**
- * Clears @p ok when any hull page under a BSP node is not empty (cWorldCache_isPageEmpty), stopping at the first.
+ * Clears @p ok when any hull page under a BSP node is not empty (cWorldCache::isPageEmpty), stopping at the first.
  *
  * @param node  the tBxBSPNode
  * @param ok  set on entry; cleared when a page is still loaded
@@ -390,7 +390,7 @@ int cWorldView::getTestFocus(int i, t4Vector& outPos, float& outT)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_getNumSections__FP10cWorldView);
+INCLUDE_ASM("world/worldview", getNumSections__10cWorldView);
 #ifdef SKIP_ASM
 /**
  * Returns the number of sections in the world view.
@@ -407,7 +407,7 @@ int cWorldView::getNumSections()
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_getSectionName);
+INCLUDE_ASM("world/worldview", getSectionName__10cWorldViewUi);
 #ifdef SKIP_ASM
 /**
  * Returns a world section's record, which starts with its name.
@@ -427,7 +427,7 @@ void* cWorldView::getSectionName(unsigned int i)
 
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_isSectionLoaded__FP10cWorldViewi);
+INCLUDE_ASM("world/worldview", isSectionLoaded__10cWorldViewUi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a world section is loaded (stream state 5, or 6 when it is also active).
@@ -445,7 +445,7 @@ bool cWorldView::isSectionLoaded(unsigned int section)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_isSectionUnLoaded);
+INCLUDE_ASM("world/worldview", isSectionUnLoaded__10cWorldViewUi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a world section is fully unloaded (stream state 0).
@@ -464,7 +464,7 @@ bool cWorldView::isSectionUnLoaded(unsigned int i)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_loadSection);
+INCLUDE_ASM("world/worldview", loadSection__10cWorldViewUif);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -499,7 +499,7 @@ bool cWorldView::loadSection(unsigned int idx, float value)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_unloadSection);
+INCLUDE_ASM("world/worldview", unloadSection__10cWorldViewUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -533,12 +533,12 @@ bool cWorldView::unloadSection(unsigned int idx)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_activateSection);
+INCLUDE_ASM("world/worldview", activateSection__10cWorldViewUi);
 #ifdef SKIP_ASM
 /**
  * Activates a loaded world section.
  *
- * A loaded section (state 5) becomes active (6) and the world cache activates its contents (cWorldCache_activateSectionPatches).
+ * A loaded section (state 5) becomes active (6) and the world cache activates its contents (cWorldCache::activateSectionPatches).
  *
  * @param i  section id
  * @return true if the section is now active (or already was), false if it is not loaded or the id is out of range
@@ -561,7 +561,7 @@ bool cWorldView::activateSection(unsigned int i)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_deactivateSection);
+INCLUDE_ASM("world/worldview", deactivateSection__10cWorldViewUi);
 #ifdef SKIP_ASM
 /**
  * Moves section @p idx from Active back to Loaded; any other state is kept.
@@ -597,7 +597,7 @@ extern "C" int cWorldView_getWorldBoundBox(int worldView) {
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_getHull);
+INCLUDE_ASM("world/worldview", getHull__C10cWorldViewUi);
 #ifdef SKIP_ASM
 /**
  * Returns one of the world's BSP hulls.
@@ -612,12 +612,12 @@ void* cWorldView::getHull(unsigned int uiIdx) const
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_getNumHull__FPv);
+INCLUDE_ASM("world/worldview", getNumHull__C10cWorldView);
 #ifdef SKIP_ASM
 /**
  * Returns the number of hull pages: mp_Hdr->m_uiNumBSPHulls.
  *
- * cWorldCache_initPageMap stores it in m_uiNumHullPage.
+ * cWorldCache::initPageMap stores it in m_uiNumHullPage.
  *
  * @return the hull count
  */
@@ -628,13 +628,13 @@ int cWorldView::getNumHull() const
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_isBoxValid);
+INCLUDE_ASM("world/worldview", isBoxValid__10cWorldViewP8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Returns whether every hull page that @p box touches is loaded.
  *
  * First section 0's own hull page (m_BSP.m_iGlobalHull) must be loaded when it has chunks; then each Active section's
- * tree is searched with cWorldView_recursiveIsValid. No C caller in the source.
+ * tree is searched with cWorldView::recursiveIsValid. No C caller in the source.
  *
  * @param box  the box (minimum and maximum corners)
  * @return 1 when all those pages are loaded
@@ -659,7 +659,7 @@ int cWorldView::isBoxValid(t4Vector* box)
 }
 #endif
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_recursiveIsValid);
+INCLUDE_ASM("world/worldview", recursiveIsValid__10cWorldViewP10tBxBSPNodeP8t4VectorPi);
 #ifdef SKIP_ASM
 struct sSecInfo_9BB8 {
     short f0;
@@ -678,7 +678,7 @@ static inline int overlap_9BB8(const t4Vector* c, const tBxBSPNode* s)
 }
 
 /**
- * Clears @p ok when a hull page under a BSP node that overlaps @p box is not loaded (cWorldCache_isPageLoaded).
+ * Clears @p ok when a hull page under a BSP node that overlaps @p box is not loaded (cWorldCache::isPageLoaded).
  *
  * Nodes whose box (+0x0 / +0x10) does not overlap @p box are skipped. The first child (+0x50) is visited when the
  * node's first plane (+0x20) gives a negative dot with the box's minimum, the second (+0x54) when the second plane
@@ -749,7 +749,7 @@ void cWorldView::refreshStreamFocus(int cam)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cWorldView_getDistanceToBox);
+INCLUDE_ASM("world/worldview", getDistanceToBox__10cWorldViewRC8t4VectorN21);
 #ifdef SKIP_ASM
 // cWorldView::getDistanceToBox(const t4Vector& pos, const t4Vector& boxMin, const t4Vector& boxMax)
 
@@ -852,7 +852,7 @@ float cWorldView::getDistanceToBox(const t4Vector& pos, const t4Vector& boxMin, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("world/worldview", cWorldView_recursiveTreeFocus);
 #ifdef SKIP_ASM
-extern "C" float cWorldView_getDistanceToBox(void* self, void* pos, void* bmin, void* bmax);
+extern "C" float getDistanceToBox__10cWorldViewRC8t4VectorN21(void* self, void* pos, void* bmin, void* bmax);
 
 
 static inline int overlap_A028(const t4Vector* c, const tBxBSPNode* s)
@@ -873,7 +873,7 @@ static inline int overlap_A028(const t4Vector* c, const tBxBSPNode* s)
  * and the safe radius drops to 0 when the page is not loaded; outside it, a node farther than m_fLoadRadius is dropped
  * (with its children), the priority is (1 - distance / m_fLoadRadius) x 0.8 and the safe radius shrinks to the distance
  * of an unloaded page. The radius goes to m_fSafeRadius when @p loaded is set and to m_fSafeTestRadius when smaller;
- * the page is touched (cWorldCache_touchPage). Children are visited by the same plane tests as cWorldView_recursiveIsValid, against the focus
+ * the page is touched (cWorldCache::touchPage). Children are visited by the same plane tests as cWorldView::recursiveIsValid, against the focus
  * box.
  *
  * @param sec_  the tBxBSPNode
@@ -886,7 +886,7 @@ void cWorldView::recursiveTreeFocus(tBxBSPNode* sec_, int cam, bool loaded)
         return;
     if (sec_->m_pHull != 0) {
         float dist =
-            cWorldView_getDistanceToBox(this, &m_StreamFocus[cam].m_v4LoadPos, sec_, sec_->m_v4BoxMax.m);
+            getDistanceToBox__10cWorldViewRC8t4VectorN21(this, &m_StreamFocus[cam].m_v4LoadPos, sec_, sec_->m_v4BoxMax.m);
         float safeRadius = m_StreamFocus[cam].m_fSafeRadius;
         float w;
         if (dist < 0.0f) {

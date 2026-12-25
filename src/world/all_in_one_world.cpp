@@ -31,7 +31,7 @@ static inline void initD(int64_t* p, char* sz)
  *
  * Fills 56 four-float constants (cfm_sav_*), zeroes kNullNameField_world and kNullNameField_world_word1, gives the 14
  * two-word records kWPR_* their index 0-13 (in the low byte and in the bits above it) and builds the three
- * shared DMA packets used by cPS2ChunkResolve_patchSubMeshChain and cPS2ChunkResolve_patchInstanceChain:
+ * shared DMA packets used by cPS2ChunkResolve::patchSubMeshChain and cPS2ChunkResolve::patchInstanceChain:
  * cPS2ChunkResolve::mscal2400Packet, cPS2ChunkResolve::mscal2270Packet and cPS2ChunkResolve::mscal22C8Packet hold a
  * zero doubleword and a VIF MSCAL of the VU1 microprograms D_2400, D_2270 and D_22C8.
  *

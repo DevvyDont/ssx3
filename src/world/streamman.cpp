@@ -10,7 +10,7 @@
 //100%
 INCLUDE_ASM("world/streamman", __10cStreamMan);
 #ifdef SKIP_ASM
-extern "C" void cStreamMan_reset(cStreamMan* self);
+extern "C" void reset__10cStreamMan(cStreamMan* self);
 
 static inline int cStreamMan_min(int a, int b)
 {
@@ -22,7 +22,7 @@ static inline int cStreamMan_min(int a, int b)
  *
  * Sizes the stream buffer as the EA stream bookkeeping for 2 slots, 1 queue and 1 request plus 0x68000 bytes,
  * capped at 0x80000; allocates it as "cStreamMan CDBUFFER" and creates the stream in it (STREAM_create). Then
- * allocates the 0x14000-byte "cStreamMan DECOMPRESS" buffer and calls cStreamMan_reset().
+ * allocates the 0x14000-byte "cStreamMan DECOMPRESS" buffer and calls cStreamMan::reset().
  */
 cStreamMan::cStreamMan()
 {
@@ -43,15 +43,15 @@ cStreamMan::cStreamMan()
 //100%
 INCLUDE_ASM("world/streamman", _$_10cStreamMan);
 #ifdef SKIP_ASM
-extern "C" void cStreamMan_purge(cStreamMan* self);
+extern "C" void purge__10cStreamMan(cStreamMan* self);
 
 /**
  * Destroys the world streamer: frees an unfinished shared chunk, resets and purges the streamer, then frees it
  * when asked to.
  *
  * m_pBxChunkMemHandle is freed only when it is set, m_uiBxChunkSizeLeft is nonzero and the low byte of
- * m_BxChunkResourceID (the bank) is cWorldCache::kSharedBank (0xFF), the shared bank. cStreamMan_reset() (reset) and
- * cStreamMan_purge() (purge: releases the stream handle and frees the stream and decompression buffers) follow.
+ * m_BxChunkResourceID (the bank) is cWorldCache::kSharedBank (0xFF), the shared bank. cStreamMan::reset() (reset) and
+ * cStreamMan::purge() (purge: releases the stream handle and frees the stream and decompression buffers) follow.
  */
 cStreamMan::~cStreamMan()
 {
@@ -87,15 +87,15 @@ int cStreamMan::init(const char* name, int id)
 #endif
 
 //100%
-INCLUDE_ASM("world/streamman", cStreamMan_reset);
+INCLUDE_ASM("world/streamman", reset__10cStreamMan);
 #ifdef SKIP_ASM
-extern "C" void cStreamMan_setBandWidthLimit(cStreamMan* self, int size);
+extern "C" void setBandWidthLimit__10cStreamMani(cStreamMan* self, int size);
 
 /**
  * Returns the streamer to idle: no active hull request, no chunk in progress and the default bandwidth limit.
  *
  * Sets m_ActiveHull to -1, clears m_filename[0], m_bActive, m_uiNumHullChunk and the chunk, decompression and
- * allocation-failure state, turns m_bLimitBandWidth on and calls cStreamMan_setBandWidthLimit() with 0x19000
+ * allocation-failure state, turns m_bLimitBandWidth on and calls cStreamMan::setBandWidthLimit() with 0x19000
  * bytes (100 KB) per second.
  */
 void cStreamMan::reset()
@@ -118,7 +118,7 @@ void cStreamMan::reset()
 #endif
 
 //100%
-INCLUDE_ASM("world/streamman", cStreamMan_purge);
+INCLUDE_ASM("world/streamman", purge__10cStreamMan);
 #ifdef SKIP_ASM
 /**
  * Releases the streamer's EA stream and frees its disc and decompression buffers.
@@ -139,7 +139,7 @@ void cStreamMan::purge()
 #endif
 
 //100%
-INCLUDE_ASM("world/streamman", cStreamMan_addStreamRequest);
+INCLUDE_ASM("world/streamman", addStreamRequest__10cStreamManUiUiUi);
 #ifdef SKIP_ASM
 /**
  * Starts loading a hull page by queuing a read of the track's stream file, unless a request is already
@@ -176,7 +176,7 @@ bool cStreamMan::addStreamRequest(unsigned int uiHullID, unsigned int uiNumHullC
 #endif
 
 //100%
-INCLUDE_ASM("world/streamman", cStreamMan_cancelStreamRequest);
+INCLUDE_ASM("world/streamman", cancelStreamRequest__10cStreamMan);
 #ifdef SKIP_ASM
 /**
  * Cancels the active hull stream request, if there is one, and marks the streamer idle.
@@ -195,7 +195,7 @@ void cStreamMan::cancelStreamRequest()
 #endif
 
 //100%
-INCLUDE_ASM("world/streamman", cStreamMan_setBandWidthLimit);
+INCLUDE_ASM("world/streamman", setBandWidthLimit__10cStreamMani);
 #ifdef SKIP_ASM
 static inline int imax(int a, int b)
 {
@@ -220,9 +220,9 @@ void cStreamMan::setBandWidthLimit(int rate)
 #endif
 
 //100%
-INCLUDE_ASM("world/streamman", cStreamMan_update);
+INCLUDE_ASM("world/streamman", update__10cStreamMan);
 #ifdef SKIP_ASM
-extern "C" bool cStreamMan_processChunk(cStreamMan* self, void* a, void* b);
+extern "C" bool processChunk__10cStreamManRiRPc(cStreamMan* self, void* a, void* b);
 unsigned char* STREAM_get_view(void* cache) __asm__("STREAM_get");
 void STREAM_release_view(void* cache, void* p) __asm__("STREAM_release");
 int STREAM_isendofstream_view(void* cache) __asm__("STREAM_isendofstream");
@@ -233,7 +233,7 @@ int STREAM_isendofstream_view(void* cache) __asm__("STREAM_isendofstream");
  * Does nothing while inactive (+0x90). A chunk left half processed (+0xAC) is retried first. When throttled (+0xD4),
  * the countdown at +0xE0 drops by the app ticks passed and nothing more happens while it is positive. Then each chunk
  * STREAM_get returns resets the countdown, is decompressed (cStreamMan_decompressChunk) into the buffer at +0x8C, released
- * (STREAM_release) and handed to cStreamMan_processChunk; if that cannot finish, the chunk is marked pending. Only one chunk is
+ * (STREAM_release) and handed to cStreamMan::processChunk; if that cannot finish, the chunk is marked pending. Only one chunk is
  * taken per call while throttled. Once STREAM_isendofstream reports the end of the stream, the world cache is told page +0x94
  * is loaded, the manager goes inactive and the page becomes -1.
  */
@@ -294,7 +294,7 @@ INCLUDE_ASM("world/streamman", cStreamMan_decompressChunk__FPviii);
 /**
  * Decompresses a stream chunk: unpack(@p src, @p dst), returning the unpacked size.
  *
- * @p srcSize is not used. cStreamMan_update calls it with the decompression buffer (+0x8C), the chunk size minus 8 and the
+ * @p srcSize is not used. cStreamMan::update calls it with the decompression buffer (+0x8C), the chunk size minus 8 and the
  * chunk data after its 8-byte header.
  *
  * @param dst  the destination buffer
@@ -309,7 +309,7 @@ void* cStreamMan::decompressChunk(int dst, int srcSize, int src)
 #endif
 
 //100%
-INCLUDE_ASM("world/streamman", cStreamMan_processChunk);
+INCLUDE_ASM("world/streamman", processChunk__10cStreamManRiRPc);
 #ifdef SKIP_ASM
 extern "C" unsigned int cWorldCache_addBxStreamDataTest(void* cache, int group, int id, int key, int size);
 extern "C" void cWorldCache_addBxStreamDataSubmit_s(void* self, int group, int id, unsigned int key, int a4) __asm__("cWorldCache_addBxStreamDataSubmit");
@@ -340,7 +340,7 @@ struct sStreamMan7238 {
  * While data remains, a new block's 8-byte header is read (type byte m_BxChunkDataType, 24-bit m_uiBxChunkSizeLeft,
  * resource id word; a header split across buffers is completed from m_sCarryData, m_iCarrySize bytes) and
  * cWorldCache_addBxStreamDataTest asked for a destination for page m_ActiveHull: kStreamNoRoom means no room yet and
- * false is returned (the caller, cStreamMan_update, then sets m_bAllocFailed so the next call retests first); 0 means
+ * false is returned (the caller, cStreamMan::update, then sets m_bAllocFailed so the next call retests first); 0 means
  * the block is skipped (an empty one is submitted as cStreamMan::NULLCHUNK). Block data is copied with MEM_copy and
  * each completed block is submitted with cWorldCache_addBxStreamDataSubmit, counting down the blocks left in the page
  * (m_uiNumHullChunk). Leftover bytes shorter than a header are kept for the next call; when the page's last block is

@@ -1100,7 +1100,7 @@ extern "C" void setRadarRiderResetFlag(int riderIndex)
 INCLUDE_ASM("fe/hudradar", setRadarCourseData);
 #ifdef SKIP_ASM
 /**
- * Installs the course-progress data of a resolved world chunk (kind 21 in cPS2ChunkResolve_resolve).
+ * Installs the course-progress data of a resolved world chunk (kind 21 in cPS2ChunkResolve::resolve).
  *
  * Stores @p data in cHUDRadar_mpRadarHeader, its path node table (getPathNodes: data + mPathNodeOffset) in
  * cHUDRadar_segmentTable and its marker table (getMarkers: data + mMarkerOffset) in cHUDRadar::markerTable, then resets
@@ -1124,7 +1124,7 @@ INCLUDE_ASM("fe/hudradar", clearRadarCourseData);
 #ifdef SKIP_ASM
 /**
  * Forgets the course-progress data: clears cHUDRadar_mpRadarHeader, cHUDRadar_segmentTable and cHUDRadar::markerTable
- * (cPS2ChunkResolve_unresolve calls it).
+ * (cPS2ChunkResolve::unresolve calls it).
  */
 extern "C" void clearRadarCourseData(void)
 {

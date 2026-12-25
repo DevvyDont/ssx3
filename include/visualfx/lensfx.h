@@ -48,7 +48,7 @@
 
 // A world light halo (On Tour struct tHaloRecord : tHaloRecord_PSP : _tPSPHalo, 0x68; cHalo::mpHalo points at one).
 // Retail's record is more compact than the PSP one (no intensity / direction pads) and keeps one occlusion value per
-// view. Placed by [U] cChunkResolve_resolveHalo ([O] cChunkResolve::resolveHalo(tHaloRecord* pLightHalo): the box
+// view. Placed by [U] cChunkResolve::resolveHalo ([O] cChunkResolve::resolveHalo(tHaloRecord* pLightHalo): the box
 // is the position -/+ the radius of the halo type flags & 0x70; it clears both occlusion words; its view
 // cChunkResolve_resolveHalo_sObj in world/worldview.cpp) and cLightHalo::Render (the
 // colour is the normalised vector at 0x10, the sprite is drawn at 0x1C, alpha = the occlusion of the view index,

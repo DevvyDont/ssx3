@@ -184,9 +184,9 @@ static inline t3Vector AsT3Vector_4888(const tf3Vector& v)
 typedef int (*Tris_4888)(void*, void*, void*, sWsHit_4888*, int);
 typedef int (*Hit_4888)(void*, void*, void*);
 
-void* cWorld_getSphereTreeInfo_4888(void* self, void* a1) __asm__("cWorld_getSphereTreeInfo__FPvT0");
-void* cWorld_getPolyModelInfo_4888(void* self, void* a1) __asm__("cWorld_getPolyModelInfo__FPvT0");
-void* tPolyModelList_getMeshPolyModel_4888(void* self, int a1) __asm__("tPolyModelList_getMeshPolyModel__FPvi");
+void* cWorld_getSphereTreeInfo_4888(void* self, void* a1) __asm__("getSphereTreeInfo__6cWorldPC15tInstanceRecord");
+void* cWorld_getPolyModelInfo_4888(void* self, void* a1) __asm__("getPolyModelInfo__6cWorldPC15tInstanceRecord");
+void* tPolyModelList_getMeshPolyModel_4888(void* self, int a1) __asm__("getMeshPolyModel__14tPolyModelListi");
 // PORT: callers pass the hit capacity as a fifth argument the function never reads.
 extern "C" int cWorldIntersectType_IsMeshInt_cap(void* self, void* mesh, int flag, sWsHit_4888* out, int cap) __asm__("IsMeshInt__C19cWorldIntersectTypeP14tPolyModelMeshiP14tIntersectInfo");
 

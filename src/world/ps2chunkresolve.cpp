@@ -31,7 +31,7 @@
 INCLUDE_ASM("world/ps2chunkresolve", _$_16cPS2ChunkResolve);
 #ifdef SKIP_ASM
 /**
- * Destroys a PS2 chunk resolver: runs its cleanup (cPS2ChunkResolve_purge, whose body is empty), then the base
+ * Destroys a PS2 chunk resolver: runs its cleanup (cPS2ChunkResolve::purge, whose body is empty), then the base
  * destructor. On Tour calls this destructor cPspChunkResolve::~cPspChunkResolve.
  */
 cPS2ChunkResolve::~cPS2ChunkResolve()
@@ -41,16 +41,16 @@ cPS2ChunkResolve::~cPS2ChunkResolve()
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_init);
+INCLUDE_ASM("world/ps2chunkresolve", init__16cPS2ChunkResolveP4Nash);
 #ifdef SKIP_ASM
 /**
  * Initialises the PS2 chunk resolver for the current world.
  *
  * Stores cWorld_m_pTheWorld at +0x0 (On Tour mp_World), @p pNash at +0xC (On Tour mp_Nash) and the world cache header's
  * image count (the short at +0x2A; On Tour m_iNumImages = getNumImages()) at +0x10. Virtual slot 2, called by
- * cWorldCache_init.
+ * cWorldCache::init.
  *
- * @param pNash  the texture manager handle cWorldCache_init passes on (On Tour Nash* pNash)
+ * @param pNash  the texture manager handle cWorldCache::init passes on (On Tour Nash* pNash)
  */
 void cPS2ChunkResolve::init(Nash* pNash)
 {
@@ -62,7 +62,7 @@ void cPS2ChunkResolve::init(Nash* pNash)
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_purge__FPv);
+INCLUDE_ASM("world/ps2chunkresolve", purge__16cPS2ChunkResolve);
 #ifdef SKIP_ASM
 /**
  * Releases the PS2 chunk resolver's platform data; does nothing in this build.
@@ -73,7 +73,7 @@ void cPS2ChunkResolve::purge()
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_resolve);
+INCLUDE_ASM("world/ps2chunkresolve", resolve__16cPS2ChunkResolveiUiPc);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -247,7 +247,7 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_unresolve);
+INCLUDE_ASM("world/ps2chunkresolve", unresolve__16cPS2ChunkResolveUiUiPc);
 #ifdef SKIP_ASM
 // PORT: cBEMissionInterface::remStreamData is called with a second (byte) argument here.
 void cBEMissionInterface_remStreamData_2(void* iface, unsigned char id) __asm__("remStreamData__19cBEMissionInterface");
@@ -437,14 +437,14 @@ void* cPS2ChunkResolve::unresolve(unsigned int msg, unsigned int resourceId, cha
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_resolveModel);
+INCLUDE_ASM("world/ps2chunkresolve", resolveModel__16cPS2ChunkResolveP12tModelRecord);
 #ifdef SKIP_ASM
 /**
  * Fixes up a streamed model record on the PS2.
  *
  * Turns its m_MeshHeirarchy and m_MaterialBlock offsets into pointers, replaces each resource id in the material
  * block's list (GetMaterialRecordList) with its pointer, then calls resolveModelHeirarchy (virtual slot 6) and
- * cPS2ChunkResolve_resolveModelDma().
+ * cPS2ChunkResolve::resolveModelDma().
  *
  * @param pModel  the model record (On Tour tModelRecord*)
  * @return always 1
@@ -467,15 +467,15 @@ int cPS2ChunkResolve::resolveModel(tModelRecord* pModel)
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_resolveModelDma);
+INCLUDE_ASM("world/ps2chunkresolve", resolveModelDma__16cPS2ChunkResolveP12tModelRecord);
 #ifdef SKIP_ASM
-extern "C" void cPS2ChunkResolve_fixupModelMeshes(void* self, void* a1);
+extern "C" void fixupModelMeshes__16cPS2ChunkResolveP12tModelRecord(void* self, void* a1);
 
 /**
  * Turns a streamed model's DMA data offset (m_pDmaData, +0x24) into a pointer and fixes up its mesh packets
- * (cPS2ChunkResolve_fixupModelMeshes).
+ * (cPS2ChunkResolve::fixupModelMeshes).
  *
- * Called by cPS2ChunkResolve_resolveModel.
+ * Called by cPS2ChunkResolve::resolveModel.
  *
  * @param model  the model record
  * @return 1
@@ -490,14 +490,14 @@ int cPS2ChunkResolve::resolveModelDma(tModelRecord* model)
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_fixupModelMeshes);
+INCLUDE_ASM("world/ps2chunkresolve", fixupModelMeshes__16cPS2ChunkResolveP12tModelRecord);
 #ifdef SKIP_ASM
-extern "C" void cPS2ChunkResolve_fixupMesh(void* self, void* item, void* list);
+extern "C" void fixupMesh__16cPS2ChunkResolvePvT1(void* self, void* item, void* list);
 
 
 
 /**
- * Fixes up the DMA packets of each mesh of a model: cPS2ChunkResolve_fixupMesh on every non-null mesh in the model's list (count
+ * Fixes up the DMA packets of each mesh of a model: cPS2ChunkResolve::fixupMesh on every non-null mesh in the model's list (count
  * +0x4, 16-byte entries at +0x8, mesh at +0x4).
  *
  * @param list  the tModelRecord
@@ -518,12 +518,12 @@ int cPS2ChunkResolve::fixupModelMeshes(tModelRecord* list)
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_fixupMesh);
+INCLUDE_ASM("world/ps2chunkresolve", fixupMesh__16cPS2ChunkResolvePvT1);
 #ifdef SKIP_ASM
-extern "C" void cPS2ChunkResolve_patchSubMeshChain(void* self, void* obj, void* list, int index);
+extern "C" void patchSubMeshChain__16cPS2ChunkResolvePcT1i(void* self, void* obj, void* list, int index);
 
 /**
- * Fixes up a mesh's DMA packets: cPS2ChunkResolve_patchSubMeshChain on each of its +0x1C sub-meshes (pointers at +0x20), with its index.
+ * Fixes up a mesh's DMA packets: cPS2ChunkResolve::patchSubMeshChain on each of its +0x1C sub-meshes (pointers at +0x20), with its index.
  *
  * @param vitem  the mesh
  * @param list  the tModelRecord
@@ -542,7 +542,7 @@ int cPS2ChunkResolve::fixupMesh(void* vitem, void* list)
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_patchSubMeshChain);
+INCLUDE_ASM("world/ps2chunkresolve", patchSubMeshChain__16cPS2ChunkResolvePcT1i);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char D_2270[];
@@ -651,16 +651,16 @@ int cPS2ChunkResolve::patchSubMeshChain(char* obj, char* ctx, int index)
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_resolveInstance);
+INCLUDE_ASM("world/ps2chunkresolve", resolveInstance__16cPS2ChunkResolveP15tInstanceRecord);
 #ifdef SKIP_ASM
-extern "C" int cPS2ChunkResolve_resolveInstanceDma(cPS2ChunkResolve* self, tInstanceRecord* a1);
+extern "C" int resolveInstanceDma__16cPS2ChunkResolveP15tInstanceRecord(cPS2ChunkResolve* self, tInstanceRecord* a1);
 
 /**
  * Fixes up a streamed instance record on the PS2.
  *
  * Replaces its model resource id (+0x80) with the model pointer, copies the model's +0xC word to +0x94,
  * clears +0x8C, stores the resolver's view at +0x88, rebuilds the flag word (+0x8) from it and calls
- * cPS2ChunkResolve_resolveInstanceDma().
+ * cPS2ChunkResolve::resolveInstanceDma().
  *
  * @param pInstance  the instance record (On Tour tInstanceRecord*)
  * @return always 1
@@ -681,15 +681,15 @@ int cPS2ChunkResolve::resolveInstance(tInstanceRecord* pInstance)
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_resolveInstanceDma);
+INCLUDE_ASM("world/ps2chunkresolve", resolveInstanceDma__16cPS2ChunkResolveP15tInstanceRecord);
 #ifdef SKIP_ASM
-extern "C" void* cPS2ChunkResolve_patchInstanceChain(cPS2ChunkResolve* self, tInstanceRecord* a1, tModelRecord* list, void* cur);
+extern "C" void* patchInstanceChain__16cPS2ChunkResolveP15tInstanceRecordP12tModelRecordPv(cPS2ChunkResolve* self, tInstanceRecord* a1, tModelRecord* list, void* cur);
 
 /**
  * Turns a streamed instance's DMA data offset (+0x98) into a pointer and fixes up its per-instance packets.
  *
- * For every sub-mesh of every mesh of the instance's model (+0x80, as in cPS2ChunkResolve_fixupModelMeshes), cPS2ChunkResolve_patchInstanceChain patches the next
- * chain in the instance's data, continuing where the previous one ended. Called by cPS2ChunkResolve_resolveInstance.
+ * For every sub-mesh of every mesh of the instance's model (+0x80, as in cPS2ChunkResolve::fixupModelMeshes), cPS2ChunkResolve::patchInstanceChain patches the next
+ * chain in the instance's data, continuing where the previous one ended. Called by cPS2ChunkResolve::resolveInstance.
  *
  * @param instance  the tInstanceRecord
  * @return 1
@@ -725,7 +725,7 @@ extern char D_2320[];
 extern char D_2358[];
 
 /**
- * Patches a DMA chain in place like cPS2ChunkResolve_patchSubMeshChain without the split handling, using the microprograms D_2320 (first
+ * Patches a DMA chain in place like cPS2ChunkResolve::patchSubMeshChain without the split handling, using the microprograms D_2320 (first
  * pair) and D_2358.
  *
  * Offsets are relative to @p ctx's +0x24 data. No C caller in the source.
@@ -773,17 +773,17 @@ extern "C" char* patchDmaChainNoSplit(int ignored0, int ignored1, char* ctx, cha
 #endif
 
 //100%
-INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_patchInstanceChain);
+INCLUDE_ASM("world/ps2chunkresolve", patchInstanceChain__16cPS2ChunkResolveP15tInstanceRecordP12tModelRecordPv);
 #ifdef SKIP_ASM
 // PORT: pointers held in int; VU microprogram addresses.
 
 /**
- * Patches one per-instance DMA chain in place, like cPS2ChunkResolve_patchSubMeshChain.
+ * Patches one per-instance DMA chain in place, like cPS2ChunkResolve::patchSubMeshChain.
  *
  * The first ref of each pair points into the model's data (+0x24 of @p list), the second into the instance's own data
  * (+0x98 of @p instance). MSCAL addresses are D_2270 for the first pair and D_22C8 after; a pair whose address has bit 31 set
  * gets the extra refs to cPS2ChunkResolve::mscal2400Packet (or two more converted refs) as in
- * cPS2ChunkResolve_patchSubMeshChain.
+ * cPS2ChunkResolve::patchSubMeshChain.
  *
  * @param instance  the tInstanceRecord
  * @param list  the tModelRecord

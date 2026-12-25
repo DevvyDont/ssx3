@@ -59,7 +59,7 @@ struct tLightRecord {
                                     //      tests [2] == 6 (kSNT_Light)
     int m_iFlags;                   // 0x0C [O] m_iFlags (On Tour's m_eLightType / m_iFlags pair is swapped here: the
                                     //      halo records keep their flags at 0xC too, see cLightHalo::Process); [U]
-                                    //      cChunkResolve_resolveLight / unresolveLight reject a light with 0x100 set
+                                    //      cChunkResolve::resolveLight / unresolveLight reject a light with 0x100 set
     int m_eLightType;               // 0x10 [O] eNEWLightType (On Tour at 0xC): 0 directional, 1 spot, 2 point,
                                     //      3 ambient; [U] GetIntensity and CreateLights switch on it
     float m_fIntensity;             // 0x14 [O]; [U] GetIntensity, CreateLights

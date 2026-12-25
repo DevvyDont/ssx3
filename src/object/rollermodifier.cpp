@@ -153,7 +153,7 @@ void cRollerModifier::Collision(const tCollideInfo* tc, const tIntersectInfo*)
 //100%
 INCLUDE_ASM("object/rollermodifier", __15cRollerModifierP14cBxReplayFrame);
 #ifdef SKIP_ASM
-void* cWorld_getPolyModelInfo(void* a, void* b) __asm__("cWorld_getPolyModelInfo__FPvT0");
+void* cWorld_getPolyModelInfo(void* a, void* b) __asm__("getPolyModelInfo__6cWorldPC15tInstanceRecord");
 extern "C" void SphereTree_TransformAbs(void* self, void* m, float scale);
 
 /**

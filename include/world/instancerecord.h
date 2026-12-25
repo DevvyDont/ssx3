@@ -83,7 +83,7 @@ struct tInstanceRecord {
     float m_fScale;                 // 0x84 [O] (name); [U] worldsphtree's instance sphere scale (sWsInst_4888)
     tCollideRecord* m_pCollideRecord; // 0x88 [O] (by order); [U] collide method at +0 (the terrain/static queries
                                     //      skip a 0 record)
-    tInstanceAudio* m_pInstanceAudio; // 0x8C [O] (by order: after m_pCollideRecord); [U] cChunkResolve_resolveInstance
+    tInstanceAudio* m_pInstanceAudio; // 0x8C [O] (by order: after m_pCollideRecord); [U] cChunkResolve::resolveInstance
                                     //      zeroes it, as resolveParticleInstance zeroes the particle's m_pInstanceAudio
     short m_sLightCacheID;          // 0x90 [O] (by order; no retail access confirmed)
     unsigned short m_sRenderFlags;  // 0x92 [O] (by order); [U] cAvalanche_addAvalancheNode keeps its low byte and

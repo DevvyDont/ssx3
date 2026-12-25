@@ -2,25 +2,25 @@
 #define WORLD_WORLDVIEW_H
 
 // cWorldView: the streaming "view" of the open mountain. It owns the section table of the track's .sdb (the
-// tStreamDataHeader that cWorldCache_init loads), a load state per section, and two stream foci (one per local
+// tStreamDataHeader that cWorldCache::init loads), a load state per section, and two stream foci (one per local
 // rider: position + load radius) that pick which sections' hull pages to request. One instance, embedded by value at
-// cWorldCache+0x10 (cWorldCache_cWorldCache constructs it in place; reached as World->m_pWorldCache->m_WorldView).
+// cWorldCache+0x10 (cWorldCache::cWorldCache constructs it in place; reached as World->m_pWorldCache->m_WorldView).
 // No vtable, no base class. EA's source: d:/ssx/code/source/world/worldview.cpp and ../source/world/worldview.h
 // (preview assert strings). Retail splits it over two units:
-//   world/worldview (0x003A8F80-0x003A9800): cWorldView_cWorldView, cWorldView::~cWorldView, cWorldView_init,
-//     cWorldView_purge, cWorldView_reset, cWorldView_update, cWorldView_recursiveFlushPages,
+//   world/worldview (0x003A8F80-0x003A9800): cWorldView::cWorldView, cWorldView::~cWorldView, cWorldView::init,
+//     cWorldView::purge, cWorldView::reset, cWorldView::update, cWorldView::recursiveFlushPages,
 //     cWorldView_recursiveIsEmptyPages, cWorldView_setFocus, cWorldView_getFocus,
 //     cWorldView_getTestFocus;
-//   world/worldview (0x003A9800-0x003AA2D8): cWorldView_getNumSections, cWorldView_getSectionName,
-//     cWorldView_isSectionLoaded, cWorldView_isSectionUnLoaded, cWorldView_loadSection,
-//     cWorldView_unloadSection, cWorldView_activateSection, cWorldView_deactivateSection,
-//     cWorldView_getWorldBoundBox, cWorldView_getHull, cWorldView_getNumHull,
-//     cWorldView_isBoxValid, cWorldView_recursiveIsValid, cWorldView_refreshStreamFocus,
-//     cWorldView_getDistanceToBox, cWorldView_recursiveTreeFocus.
+//   world/worldview (0x003A9800-0x003AA2D8): cWorldView::getNumSections, cWorldView::getSectionName,
+//     cWorldView::isSectionLoaded, cWorldView::isSectionUnLoaded, cWorldView::loadSection,
+//     cWorldView::unloadSection, cWorldView::activateSection, cWorldView::deactivateSection,
+//     cWorldView_getWorldBoundBox, cWorldView::getHull, cWorldView::getNumHull,
+//     cWorldView::isBoxValid, cWorldView::recursiveIsValid, cWorldView_refreshStreamFocus,
+//     cWorldView::getDistanceToBox, cWorldView_recursiveTreeFocus.
 // (Names from On Tour's cWorldView methods, matched by body; the rest of world/worldview is cChunkResolve,
 // cPS2ChunkResolve and cWScriptCache.)
 //
-// Size 0x2F0: cWorldCache's next member, m_StreamMan, is at 0x300 = 0x10 + 0x2F0 (cWorldCache_cWorldCache), and the
+// Size 0x2F0: cWorldCache's next member, m_StreamMan, is at 0x300 = 0x10 + 0x2F0 (cWorldCache::cWorldCache), and the
 // last field is 0x2E4 (rounded up to the 16-byte alignment that the t4Vector members give the class). On Tour: 0x2F0
 // with the same member order; retail stores tStreamFocusInfo's bools as words (0x240/0x244), see below.
 //
@@ -28,7 +28,7 @@
 //   [P] the July 2003 preview's assert strings in worldview.cpp/worldview.h ("mp_Hdr && (id <
 //       mp_Hdr->m_uiNumSections)", "mp_WorldCache->isPageEmpty(mp_Section[i].m_BSP.m_iGlobalHull)",
 //       "mp_Hdr && (uiIdx<mp_Hdr->m_uiNumBSPHulls)");
-//   [R] retail's init (cWorldView_init) and reset (cWorldView_reset);
+//   [R] retail's init (cWorldView::init) and reset (cWorldView::reset);
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order, where the fields on both sides are placed by [P], [R] or [U].
 // Section states (On Tour eSectionState): 0 Empty, 1 LoadQueue, 2 Loading, 3 UnLoadQueue, 4 UnLoading, 5 Loaded,
@@ -49,11 +49,11 @@ struct tStreamDataHeader {
     char m_cCookie[4];              // 0x00 [P] assert mp_DataHeader->m_cCookie[kCookieVer]; [U] isValidMap reads
                                     //      [0..1] as one halfword (== kCookie)
     unsigned int m_uiCheckSum;      // 0x04 [O]
-    unsigned int m_uiNumSections;   // 0x08 [P] assert mp_Hdr->m_uiNumSections; [U] cWorldView_getNumSections
-    unsigned int m_uiNumBSPNodes;   // 0x0C [O]; [R] cWorldView_init: count of 0x60-byte nodes
-    unsigned int m_uiNumBSPHulls;   // 0x10 [P] assert mp_Hdr->m_uiNumBSPHulls; [U] cWorldView_getNumHull
-    struct tBxSection* m_pSection;  // 0x14 [O]; [R] cWorldCache_init fixes it up to this + 0x50
-    short m_iTable[28];             // 0x18 [O]; [R] cWorldCache_init: per-type counts of the shared cWorldCacheTable
+    unsigned int m_uiNumSections;   // 0x08 [P] assert mp_Hdr->m_uiNumSections; [U] cWorldView::getNumSections
+    unsigned int m_uiNumBSPNodes;   // 0x0C [O]; [R] cWorldView::init: count of 0x60-byte nodes
+    unsigned int m_uiNumBSPHulls;   // 0x10 [P] assert mp_Hdr->m_uiNumBSPHulls; [U] cWorldView::getNumHull
+    struct tBxSection* m_pSection;  // 0x14 [O]; [R] cWorldCache::init fixes it up to this + 0x50
+    short m_iTable[28];             // 0x18 [O]; [R] cWorldCache::init: per-type counts of the shared cWorldCacheTable
 };
 
 CHECK_OFFSET(tStreamDataHeader, m_cCookie, 0x00);
@@ -70,7 +70,7 @@ struct tBxBSPHeader {
     int m_iNumNodes;                // 0x0 [O]
     int m_iNumHulls;                // 0x4 [O]
     int m_iGlobalHull;              // 0x8 [P] assert mp_Section[i].m_BSP.m_iGlobalHull; [U] the section's own hull page
-                                    //     (cWorldView_update touchPage/isPageLoaded; cWorldView_isBoxValid)
+                                    //     (cWorldView::update touchPage/isPageLoaded; cWorldView::isBoxValid)
     union {                         // 0xC [O] an anonymous union (names from the prx DIEs)
         tBxBSPNode* m_pRoot;        // 0xC [O]; [U] the recursive tree walks start here
         unsigned int m_uiRoot;      // 0xC [O]; [R] the root node index before cWorldView::init's fix-up
@@ -83,13 +83,13 @@ CHECK_OFFSET(tBxBSPHeader, m_iGlobalHull, 0x8);
 CHECK_OFFSET(tBxBSPHeader, m_pRoot, 0xC);
 CHECK_SIZE(tBxBSPHeader, 0x10);
 
-// One world section's record in the .sdb (On Tour tBxSection). 0x58 bytes: cWorldView_init steps 0x58.
+// One world section's record in the .sdb (On Tour tBxSection). 0x58 bytes: cWorldView::init steps 0x58.
 struct tBxSection {
-    char m_sSectionName[16];        // 0x00 [O]; [U] cWorldView_update compares the first 4 chars with "ASKY".."ESKY";
-                                    //      cSectionMan's init matches BE section names against it (cWorldView_getSectionName)
+    char m_sSectionName[16];        // 0x00 [O]; [U] cWorldView::update compares the first 4 chars with "ASKY".."ESKY";
+                                    //      cSectionMan's init matches BE section names against it (cWorldView::getSectionName)
     tBxBSPHeader m_BSP;             // 0x10 [P] assert mp_Section[i].m_BSP
     short m_iTable[28];             // 0x20 [O]; [R] cWorldCache_activateSectionMem: per-type counts of the section's
-                                    //      cWorldCacheTable; [U] cWorld_resetMap reads [3] (instances)
+                                    //      cWorldCacheTable; [U] cWorld::resetMap reads [3] (instances)
 };
 
 CHECK_OFFSET(tBxSection, m_sSectionName, 0x00);
@@ -99,11 +99,11 @@ CHECK_SIZE(tBxSection, 0x58);
 
 // One streamable hull page (On Tour tBxBSPHull). 0x44 bytes: getHull steps 0x44.
 struct tBxBSPHull {
-    unsigned short m_uiNumChunk;    // 0x00 [O]; [U] cWorldCache_updatePages passes it to addStreamRequest; cHullPage's
-                                    //      ctor sizes its entry table by it; cWorldView_isBoxValid tests it
-    unsigned short m_uiHullIndex;   // 0x02 [O]; [U] cWorldView_recursiveFlushPages/cWorldView_recursiveIsEmptyPages/cWorldView_recursiveIsValid read it (lhu 2) as the
+    unsigned short m_uiNumChunk;    // 0x00 [O]; [U] cWorldCache::updatePages passes it to addStreamRequest; cHullPage's
+                                    //      ctor sizes its entry table by it; cWorldView::isBoxValid tests it
+    unsigned short m_uiHullIndex;   // 0x02 [O]; [U] cWorldView::recursiveFlushPages/cWorldView_recursiveIsEmptyPages/cWorldView::recursiveIsValid read it (lhu 2) as the
                                     //      hull page id
-    int m_iStreamOffset;            // 0x04 [O]; [U] cWorldCache_updatePages passes it to addStreamRequest
+    int m_iStreamOffset;            // 0x04 [O]; [U] cWorldCache::updatePages passes it to addStreamRequest
     unsigned int m_uiTotalDataSize; // 0x08 [O]
     unsigned short m_usNumData[28]; // 0x0C [O]
 };
@@ -116,9 +116,9 @@ CHECK_OFFSET(tBxBSPHull, m_usNumData, 0x0C);
 CHECK_SIZE(tBxBSPHull, 0x44);
 
 // One BSP tree node (On Tour tBxBSPNode, 0x60; same layout). The three words at 0x50 are node / hull indices in the
-// file that cWorldView_init fixes up to pointers (cWorldView::mp_Nodes / mp_Hulls). Union member names from the prx
-// DIEs. [U] the tree walks (cWorldView_recursiveIsValid / recursiveTreeFocus in world/worldview,
-// cWorldView_recursiveFlushPages / recursiveIsEmptyPages in world/worldview; views sSection_9BB8, sSection_A028,
+// file that cWorldView::init fixes up to pointers (cWorldView::mp_Nodes / mp_Hulls). Union member names from the prx
+// DIEs. [U] the tree walks (cWorldView::recursiveIsValid / recursiveTreeFocus in world/worldview,
+// cWorldView::recursiveFlushPages / recursiveIsEmptyPages in world/worldview; views sSection_9BB8, sSection_A028,
 // cWorldView_recursiveFlushPages_sNode) skip a node whose box misses theirs, touch / test its hull page, and visit
 // the in child when the in plane's dot with the box minimum is negative, the out child likewise with the maximum.
 struct tBxBSPNode {
@@ -129,7 +129,7 @@ struct tBxBSPNode {
     tf4Vector unk_040;              // 0x40 [O] m_v4SplitPlane (no retail read seen)
     union {
         tBxBSPNode* m_pInChild;     // 0x50 [O]; [U] the first child the walks visit
-        int m_iInChild;             // 0x50 [O]; [R] the index before cWorldView_init's fix-up
+        int m_iInChild;             // 0x50 [O]; [R] the index before cWorldView::init's fix-up
     };
     union {
         tBxBSPNode* m_pOutChild;    // 0x54 [O]; [U] the second child
@@ -199,7 +199,7 @@ CHECK_OFFSET(tBoundBox, MaxPoint, 0x10);
 CHECK_SIZE(tBoundBox, 0x20);
 
 // One stream focus (On Tour tStreamFocusInfo). On Tour packs m_bActive/m_bFocusUpdate into bytes 0/1 and puts
-// m_iFocusTick at 4; retail keeps each bool a word: reset (cWorldView_reset) clears 0x0, setFocus stores 1 to 0x4 and
+// m_iFocusTick at 4; retail keeps each bool a word: reset (cWorldView::reset) clears 0x0, setFocus stores 1 to 0x4 and
 // 0 to 0x8, refreshStreamFocus stores the frame to 0x8 and 0 to 0x4.
 struct tStreamFocusInfo {
     int m_bActive;                  // 0x00 [O] (a bool); [R] reset = 0; [U] getFocus/getTestFocus/refreshStreamFocus
@@ -240,7 +240,7 @@ struct cWorldView {
     tStreamDataHeader* mp_Hdr;      // 0x004 [P] assert mp_Hdr->m_uiNumSections; [R] init; [U] all the section getters
     tBxSection* mp_Section;         // 0x008 [P] assert mp_Section[i]; [R] init = hdr + 0x50
     tBxBSPNode* mp_Nodes;           // 0x00C [O]; [R] init: 16-aligned after the sections, indices fixed up to pointers
-    tBxBSPHull* mp_Hulls;           // 0x010 [O]; [R] init: after the nodes; [U] cWorldView_getHull steps 0x44
+    tBxBSPHull* mp_Hulls;           // 0x010 [O]; [R] init: after the nodes; [U] cWorldView::getHull steps 0x44
     tSectionState mp_SectionState[64]; // 0x014 [O]; [R] reset zeroes 64; [U] isSectionLoaded = state 5 or 6,
                                     //       load/unload/activate/deactivate, update's state machine
     int unk_214[3];                 // 0x214 padding (tBoundBox alignment)
@@ -252,34 +252,33 @@ struct cWorldView {
     unsigned int m_uiNumSectionsActive; // 0x2E4 [O]; [R] reset = 0; [U] update counts sections in state 6
 
     // Methods bound to their retail symbols by asm labels.
-    void update() __asm__("cWorldView_update");
-    void reset() __asm__("cWorldView_reset");
-    bool init(tStreamDataHeader* hdr, cWorldCache* cache) __asm__("cWorldView_init");   // [O] signature
+    void update();
+    void reset();
+    bool init(tStreamDataHeader* hdr, cWorldCache* cache);   // [O] signature
     int getFocus(int i, t4Vector& outPos, float& outT) __asm__("cWorldView_getFocus");
     int getTestFocus(int i, t4Vector& outPos, float& outT) __asm__("cWorldView_getTestFocus");
-    int getNumSections() __asm__("cWorldView_getNumSections__FP10cWorldView");
-    void* getSectionName(unsigned int i) __asm__("cWorldView_getSectionName");
-    bool isSectionLoaded(unsigned int section) __asm__("cWorldView_isSectionLoaded__FP10cWorldViewi");
-    bool isSectionUnLoaded(unsigned int i) __asm__("cWorldView_isSectionUnLoaded");
-    bool loadSection(unsigned int idx, float value) __asm__("cWorldView_loadSection");
-    bool unloadSection(unsigned int idx) __asm__("cWorldView_unloadSection");
-    bool activateSection(unsigned int i) __asm__("cWorldView_activateSection");
-    bool deactivateSection(unsigned int idx) __asm__("cWorldView_deactivateSection");
-    void* getHull(unsigned int uiIdx) const __asm__("cWorldView_getHull");
-    int getNumHull() const __asm__("cWorldView_getNumHull__FPv");
-    int isBoxValid(t4Vector* box) __asm__("cWorldView_isBoxValid");
-    void recursiveIsValid(tBxBSPNode* sec, t4Vector* box, int* ok) __asm__("cWorldView_recursiveIsValid");
+    int getNumSections();
+    void* getSectionName(unsigned int i);
+    bool isSectionLoaded(unsigned int section);
+    bool isSectionUnLoaded(unsigned int i);
+    bool loadSection(unsigned int idx, float value);
+    bool unloadSection(unsigned int idx);
+    bool activateSection(unsigned int i);
+    bool deactivateSection(unsigned int idx);
+    void* getHull(unsigned int uiIdx) const;
+    int getNumHull() const;
+    int isBoxValid(t4Vector* box);
+    void recursiveIsValid(tBxBSPNode* sec, t4Vector* box, int* ok);
     void refreshStreamFocus(int cam) __asm__("cWorldView_refreshStreamFocus");
     void recursiveTreeFocus(tBxBSPNode* sec_, int cam, bool loaded) __asm__("cWorldView_recursiveTreeFocus");
-    void purge() __asm__("cWorldView_purge__FPv");
+    void purge();
     void setFocus(int id, const t4Vector& pos, float fRadius) __asm__("cWorldView_setFocus");
-    void recursiveFlushPages(tBxBSPNode* node) __asm__("cWorldView_recursiveFlushPages");
+    void recursiveFlushPages(tBxBSPNode* node);
     void recursiveIsEmptyPages(tBxBSPNode* node, int* ok) __asm__("cWorldView_recursiveIsEmptyPages");
-    float getDistanceToBox(const t4Vector& pos, const t4Vector& boxMin, const t4Vector& boxMax)
-        __asm__("cWorldView_getDistanceToBox");
+    float getDistanceToBox(const t4Vector& pos, const t4Vector& boxMin, const t4Vector& boxMax);
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cWorldView() __asm__("cWorldView_cWorldView");
+    cWorldView();
     ~cWorldView();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

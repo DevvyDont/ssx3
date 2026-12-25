@@ -54,7 +54,8 @@
 #include "sim.h"
 #include "tracks.h"
 
-extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
+extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag)
+    __asm__("getWScriptHeaderId__C6cWorldPC15tInstanceRecordi");
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" void* calloc(unsigned long n, unsigned long size);
 extern cWScriptMan* sHitsWScriptMan __asm__("cWScriptMan_TheWScriptMan");   // the class static TheWScriptMan

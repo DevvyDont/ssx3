@@ -370,7 +370,7 @@ def ref_tag(va):
 
 
 def patch_submesh_chain(sp, tag, mbase, split):
-    """cPS2ChunkResolve_patchSubMeshChain on the model's chain at tag (offsets relative to mbase)."""
+    """cPS2ChunkResolve::patchSubMeshChain on the model's chain at tag (offsets relative to mbase)."""
     first = True
     while True:
         tid = (sp.u64(tag) >> 28) & 7
@@ -419,7 +419,7 @@ def patch_submesh_chain(sp, tag, mbase, split):
 
 
 def patch_instance_chain(sp, tag, mbase, ibase):
-    """cPS2ChunkResolve_patchInstanceChain: the first REF of each pair into the model's data, the second into the
+    """cPS2ChunkResolve::patchInstanceChain: the first REF of each pair into the model's data, the second into the
     instance's; returns the next chain."""
     first = True
     while True:
@@ -501,7 +501,7 @@ def read_chain3_batch(vif, entry, mat, mesh, scale):
 
 class World:
     """bam.ssb: CBXS / CEND chunks (8-byte header: tag, chunk size), each a RefPack stream; the decompressed chunks of
-    one page concatenate into blocks of (type byte, 24-bit size, resource id) + data (cStreamMan_processChunk)."""
+    one page concatenate into blocks of (type byte, 24-bit size, resource id) + data (cStreamMan::processChunk)."""
 
     def __init__(self, disc, name="bam"):
         big = disc.read("DATA/WORLDS/%s.BIG" % name.upper())

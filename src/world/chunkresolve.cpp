@@ -40,7 +40,7 @@ extern "C" void* func_003AA2D8(void* self)
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_cChunkResolve);
+INCLUDE_ASM("world/chunkresolve", __13cChunkResolve);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
 
@@ -97,7 +97,7 @@ cChunkResolve::cChunkResolve()
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveModel);
+INCLUDE_ASM("world/chunkresolve", resolveModel__13cChunkResolveP12tModelRecord);
 #ifdef SKIP_ASM
 /**
  * Fixes up a streamed model record: turns its offsets at +0x8 and +0xC into pointers, then resolves the rest
@@ -117,7 +117,7 @@ int cChunkResolve::resolveModel(tModelRecord* pModel)
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveModelHeirarchy);
+INCLUDE_ASM("world/chunkresolve", resolveModelHeirarchy__13cChunkResolveP12tModelRecord);
 #ifdef SKIP_ASM
 /**
  * Fixes up the pointers of a model's mesh hierarchy after it is loaded.
@@ -181,7 +181,7 @@ int cChunkResolve::resolveMesh(tMeshRecord* pMesh, int base)
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveParticleModel);
+INCLUDE_ASM("world/chunkresolve", resolveParticleModel__13cChunkResolveP20tParticleModelRecord);
 #ifdef SKIP_ASM
 /**
  * Fixes up a particle model's pointers after it is loaded.
@@ -201,14 +201,14 @@ int cChunkResolve::resolveParticleModel(tParticleModelRecord* pModel)
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveParticleModelHeirarchy);
+INCLUDE_ASM("world/chunkresolve", resolveParticleModelHeirarchy__13cChunkResolveP20tParticleModelRecord);
 #ifdef SKIP_ASM
 /**
  * Fixes up the pointers of a particle model's mesh hierarchy.
  *
  * For each of the @p pModel +0x4 entries in the array at +0x8: a mesh offset is made absolute and passed to virtual slot
  * 16, a matrix offset of -1 becomes t4mat_Identity (otherwise made absolute), and an animation offset is made absolute
- * and passed to virtual slot 11 with a base of 0 (cChunkResolve_resolveModelHeirarchy passes the model).
+ * and passed to virtual slot 11 with a base of 0 (cChunkResolve::resolveModelHeirarchy passes the model).
  *
  * @param pModel  the particle model record (On Tour pModel)
  * @return 1
@@ -239,7 +239,7 @@ int cChunkResolve::resolveParticleModelHeirarchy(tParticleModelRecord* pModel)
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveParticleMesh);
+INCLUDE_ASM("world/chunkresolve", resolveParticleMesh__13cChunkResolveP19tParticleMeshRecord);
 #ifdef SKIP_ASM
 /**
  * Fixes up a particle mesh's data pointer.
@@ -257,7 +257,7 @@ int cChunkResolve::resolveParticleMesh(tParticleMeshRecord* pMesh)
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveParticleInstance);
+INCLUDE_ASM("world/chunkresolve", resolveParticleInstance__13cChunkResolveP23tParticleInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Resolves a particle instance's model reference after its section is loaded.
@@ -280,7 +280,7 @@ int cChunkResolve::resolveParticleInstance(tParticleInstanceRecord* pInstance)
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveMaterial);
+INCLUDE_ASM("world/chunkresolve", resolveMaterial__13cChunkResolveP15tMaterialRecord);
 #ifdef SKIP_ASM
 /**
  * Fixes up a material record's data pointer.
@@ -382,7 +382,7 @@ int cChunkResolve::resolveChannel(tChannelRecord* pChannel, int pBase)
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveInstance);
+INCLUDE_ASM("world/chunkresolve", resolveInstance__13cChunkResolveP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Fixes up a streamed instance record: replaces its model resource id (m_Model) with the model pointer.
@@ -407,7 +407,7 @@ int cChunkResolve::resolveInstance(tInstanceRecord* node)
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveSpline);
+INCLUDE_ASM("world/chunkresolve", resolveSpline__13cChunkResolveP13tSplineRecord);
 #ifdef SKIP_ASM
 /**
  * Links a loaded spline's segments together.
@@ -527,7 +527,7 @@ int cChunkResolve::resolveCollideModel(unsigned int RID, tCollideModelRecord* pC
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveHalo);
+INCLUDE_ASM("world/chunkresolve", resolveHalo__13cChunkResolveP11tHaloRecord);
 #ifdef SKIP_ASM
 /**
  * Sets up a light halo's bounds after it is loaded.
@@ -554,7 +554,7 @@ int cChunkResolve::resolveHalo(tHaloRecord* obj)
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveLight);
+INCLUDE_ASM("world/chunkresolve", resolveLight__13cChunkResolveP12tLightRecord);
 #ifdef SKIP_ASM
 /**
  * Accepts a loaded real-time light, limiting its range.
@@ -584,7 +584,7 @@ bool cChunkResolve::resolveLight(tLightRecord* obj)
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_unresolveLight);
+INCLUDE_ASM("world/chunkresolve", unresolveLight__13cChunkResolveP12tLightRecord);
 #ifdef SKIP_ASM
 /**
  * Tells whether a real-time light being unloaded was one the resolver accepted.
@@ -607,7 +607,7 @@ bool cChunkResolve::unresolveLight(tLightRecord* pRTLight)
 #endif
 
 //100%
-INCLUDE_ASM("world/chunkresolve", cChunkResolve_calcMaxLightDistance);
+INCLUDE_ASM("world/chunkresolve", calcMaxLightDistance__13cChunkResolveP12tLightRecordf);
 #ifdef SKIP_ASM
 /**
  * Returns how far a light reaches before its strength falls to @p divisor.

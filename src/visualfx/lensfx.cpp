@@ -51,7 +51,7 @@ INCLUDE_ASM("visualfx/lensfx", getHaloRadius__10cLensFxMani);
 /**
  * Returns the radius of a light halo type: 180 for 0x10, 100 for 0x20, 350 for 0x40, otherwise 0.
  *
- * The halo resolver reaches it through getHaloRadius (cChunkResolve_resolveHalo); cLightHalo::Render draws the halos with
+ * The halo resolver reaches it through getHaloRadius (cChunkResolve::resolveHalo); cLightHalo::Render draws the halos with
  * the same sizes.
  *
  * @param type  the halo type bits (flags & 0x70)

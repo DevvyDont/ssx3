@@ -3,7 +3,7 @@
 //
 // SSX3_DEV_TRACK=<engine name> (a development switch, not a setting; the FE rows come after decision D6): every event
 // at Snow Jam (location 0, the host event) runs through the virtual location 22 instead (pc/tracks/location.cpp),
-// loading a world big. cGame::loadTrack opens "data/worlds/" + bigfileName + ".big" and cWorld_load reads that big's
+// loading a world big. cGame::loadTrack opens "data/worlds/" + bigfileName + ".big" and cWorld::load reads that big's
 // members "data/worlds/<world>.sdb" / ".ssb", so a big names its members after itself (tools/tracks/compile.py --name,
 // t0_devcopy.py --name). The bigs are served by the file overlay (SSX3_MOUNTS, host/plat/overlay.h).
 // One world per event mode (round T2C, docs/tracks/COMPILER.md 7.6): a T2 world cannot hide objects per event, so a
@@ -139,7 +139,7 @@ static int SameName(const char* a, const char* b)
 }
 
 /**
- * Checks the mounted big @p path (mount @p mount) before any event loads it: a BIGF directory holding cWorld_load's
+ * Checks the mounted big @p path (mount @p mount) before any event loads it: a BIGF directory holding cWorld::load's
  * two members, "data/worlds/<world>.sdb" and ".ssb", inside the file. Anything else would fault or hang in the load
  * with no word of why, so it stops the game here (HostFatal) with what to do.
  */

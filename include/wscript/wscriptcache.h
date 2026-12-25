@@ -1,7 +1,7 @@
 #ifndef WSCRIPT_WSCRIPTCACHE_H
 #define WSCRIPT_WSCRIPTCACHE_H
 
-// cWScriptCache: the world's per-section Luno script cache (cWorld::m_pWScriptCache; cWorld_cWorld allocates it as
+// cWScriptCache: the world's per-section Luno script cache (cWorld::m_pWScriptCache; cWorld::cWorld allocates it as
 // cWScriptCache::cWScriptCache(cMemMan_alloc(0x10, "cWScriptCache"), this)). Methods in world/wscriptcache.
 // Size 0x10 [R] (the retail allocation; On Tour's is the same). A FLAT layout, like main/game.h: member names,
 // order and offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access in the methods
@@ -59,7 +59,7 @@ CHECK_OFFSET(tWScriptTaskData, EventScriptId, 0x10);
 CHECK_SIZE(tWScriptTaskData, 0x38);
 
 // A world-script mission's data (On Tour tWScriptMissionData, 0x54: a tWScriptProcessData plus the mission's script
-// ids and scope). [O] the name, base and size; [U] cWorld_getMissionScripts returns a section's records and
+// ids and scope). [O] the name, base and size; [U] cWorld::getMissionScripts returns a section's records and
 // cWScriptMan_setupMissions steps them 0x54 apart; cWScriptMission_cWScriptMission (src/wscript/wscriptmission.cpp)
 // reads the
 // members below; resolve's view sRec54_CCD8.

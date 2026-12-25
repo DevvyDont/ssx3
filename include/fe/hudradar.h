@@ -53,8 +53,8 @@ CHECK_OFFSET(sRadarPathNode, mOriginY, 0x0C);
 CHECK_OFFSET(sRadarPathNode, mDistance, 0x10);
 CHECK_SIZE(sRadarPathNode, 0x14);
 
-// The course-progress data of a world: the stream data of kind kBxStreamData_Radar (21), which cPS2ChunkResolve_resolve
-// hands to setRadarCourseData. Name ours; [P] the preview's asserts name its first member
+// The course-progress data of a world: the stream data of kind kBxStreamData_Radar (21), which
+// cPS2ChunkResolve::resolve hands to setRadarCourseData. Name ours; [P] the preview's asserts name its first member
 // ("pRadarHeader->numRadarPathNodes", "mpRadarHeader->numRadarPathNodes > 1"). The rest: [U] retail use.
 struct sRadarHeader {
     int numRadarPathNodes;          // 0x00 [P]; [U] updateRadarRider: the last node is numRadarPathNodes - 1

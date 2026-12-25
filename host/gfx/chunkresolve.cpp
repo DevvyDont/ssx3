@@ -18,7 +18,7 @@
 
 /**
  * cChunkResolve_construct (replaced): on the PS2 cMemMan_alloc(0x14, "cPS2ChunkResolve") and a cPS2ChunkResolve;
- * cWorldCache_init calls it and then init. Here a cPCChunkResolve in the host heap, with a 0x14-byte stand-in in the
+ * cWorldCache::init calls it and then init. Here a cPCChunkResolve in the host heap, with a 0x14-byte stand-in in the
  * game's (round N0E: PlatHostObjectAlloc).
  */
 extern "C" void* cChunkResolve_construct()

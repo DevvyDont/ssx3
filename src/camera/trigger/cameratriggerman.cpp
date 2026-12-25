@@ -597,7 +597,7 @@ void cCameraTriggerMan_unresolve_2(void* mgr, void* self) __asm__("unresolve__17
  * Stream-unresolve hook for camera trigger chunks: hands the chunk to the global camera trigger manager.
  *
  * Calls cCameraTriggerMan::unresolve (an empty method) with gCamTriggerMan and @p self. Despite its name, @p self is not an object:
- * cPS2ChunkResolve_unresolve passes the chunk's resource id for stream data type 17, the counterpart of
+ * cPS2ChunkResolve::unresolve passes the chunk's resource id for stream data type 17, the counterpart of
  * gCamTriggerMan_resolve.
  */
 extern "C" void gCamTriggerMan_unresolve(void* self)

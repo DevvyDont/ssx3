@@ -377,7 +377,7 @@ void cSectionMan::loadSection(int idx)
 INCLUDE_ASM("main/sectionman", cSectionMan_activateSection);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-void cWorldView_activateSection_478(void* mgr, int handle) __asm__("cWorldView_activateSection");
+void cWorldView_activateSection_478(void* mgr, int handle) __asm__("activateSection__10cWorldViewUi");
 
 /**
  * Makes a section active: at once when it is loaded, otherwise once its load finishes.
@@ -598,7 +598,7 @@ extern "C" void preLoadMode__11cSectionMan(cSectionMan* self);
 extern "C" void changeMode__11cSectionMan(cSectionMan* self);
 extern "C" int* getNextActiveEvent__11cSectionManP16tSectionManEvent(void* self, int* node);
 extern "C" void sectionLoaded__5cGameUi(void* game, int section);
-extern "C" void cStreamMan_setBandWidthLimit(void* p, int v);
+extern "C" void setBandWidthLimit__10cStreamMani(void* p, int v);
 extern char str_data_worlds_b[];
 extern char str_data_worlds_c[];
 
@@ -773,7 +773,7 @@ void cSectionMan::update()
     } else {
         m_bStreamReady = 1;
     }
-    cStreamMan_setBandWidthLimit(*(char**)(char*)mpGame->World + 0x300,
+    setBandWidthLimit__10cStreamMani(*(char**)(char*)mpGame->World + 0x300,
                                  cSectionMan::mStreamBandWidthRates[mStreamRate]);
 }
 #endif

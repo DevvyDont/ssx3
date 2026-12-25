@@ -3,11 +3,11 @@
 
 // cWorldPainterMan: the world painter's manager, one per world (cWorld::m_pWorldPainterMan, world/world.h; reached
 // in retail as SSXApp->Game->World->m_pWorldPainterMan or cWorld::m_pTheWorld->m_pWorldPainterMan). It owns one
-// cWorldPainterSection per world section (m_pCache, sized by cWorld_load through init); each section holds that
+// cWorldPainterSection per world section (m_pCache, sized by cWorld::load through init); each section holds that
 // section's streamed world-painter data (tWPHeader, worldpainter/worldpainterlayer.h). Queries
 // (cWorldPainterQuery, worldpainter/worldpainterquery.h) read the section in cWorldPainterMan::m_iCurrSection.
 //
-// Sizes [R]: cWorldPainterMan 0x8 (cWorld_cWorld: cMemMan_alloc(8, "cWorldPainterMan")); cWorldPainterSection 0xC
+// Sizes [R]: cWorldPainterMan 0x8 (cWorld::cWorld: cMemMan_alloc(8, "cWorldPainterMan")); cWorldPainterSection 0xC
 // (init's new[]: n * 12 + 0x10 bytes, tag "cWorldPainterMan", 12-byte stride everywhere). On Tour: 0x8 / 0xC, same
 // members and offsets. No vtables, no bases. EA's source: d:/ssx/code/source/worldpainter/worldpainterman.h and
 // worldpainterman.cpp (preview asserts "m_pWPHeader", "m_pCache", "( uiSectionID >= 0 ) && ( uiSectionID <

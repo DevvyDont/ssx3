@@ -85,7 +85,7 @@ struct cTypedSpaceNode {
     nash_Node* next;                // 0x000 [O] Node::next; [U] the nash cell walks (as nash_Node)
     nash_Node* prev;                // 0x004 [O] Node::prev
     int type;                       // 0x008 [O] eSpaceNodeType; [U] cOverlapList_splineIntersect, collect_337A48,
-                                    //       objs_33ED60, nash_Cell::descend6 switch on it; cPS2ChunkResolve_resolve /
+                                    //       objs_33ED60, nash_Cell::descend6 switch on it; cPS2ChunkResolve::resolve /
                                     //       unresolve store 1 / 6 / 7 / 8 when filing segments, lights, fog, halos
 };
 

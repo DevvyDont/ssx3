@@ -122,7 +122,7 @@ extern "C" void cWScriptCacheEntry_load1(cWScriptCacheEntry* e, int index, int v
 /**
  * Hands section @p index's script data to its cache entry (cWScriptCacheEntry_load1), which resolves it.
  *
- * Called by cPS2ChunkResolve_resolve when a section's script chunk arrives.
+ * Called by cPS2ChunkResolve::resolve when a section's script chunk arrives.
  *
  * @param index  the section id
  * @param value  the script file header
@@ -447,7 +447,7 @@ INCLUDE_ASM("world/wscriptcache", getGame);
 /**
  * Returns SSXApp->Game.
  *
- * cPS2ChunkResolve_resolve passes it to cGame::loadWScriptManSection with the section index.
+ * cPS2ChunkResolve::resolve passes it to cGame::loadWScriptManSection with the section index.
  *
  * @return the cGame
  */
@@ -463,7 +463,7 @@ INCLUDE_ASM("world/wscriptcache", getOcclusionMan);
 /**
  * Returns SSXApp->Game->OcclusionMan.
  *
- * cPS2ChunkResolve_resolve and cPS2ChunkResolve_unresolve register and remove occluders through it.
+ * cPS2ChunkResolve::resolve and cPS2ChunkResolve::unresolve register and remove occluders through it.
  *
  * @return the occlusion manager
  */
@@ -480,7 +480,7 @@ INCLUDE_ASM("world/wscriptcache", flushWorldLightCache);
  * Drops all active lights: cWorldLightMan_flushOverlapCache on the game's WorldLightMan, then cRider::flushActiveLights on each rider of
  * Game->AI (count +0x78, riders from +0x28).
  *
- * cWorldView_update calls it after freeing an unloaded section's memory.
+ * cWorldView::update calls it after freeing an unloaded section's memory.
  */
 extern "C" void flushWorldLightCache(void)
 {
@@ -501,7 +501,7 @@ INCLUDE_ASM("world/wscriptcache", getHaloRadius__FPv);
 /**
  * Forwards to cLensFxMan::getHaloRadius and returns its result.
  *
- * cChunkResolve_resolveHalo uses it to get the radius for a halo type.
+ * cChunkResolve::resolveHalo uses it to get the radius for a halo type.
  *
  * @param type  the halo type bits (flags & 0x70)
  * @return cLensFxMan::getHaloRadius's result

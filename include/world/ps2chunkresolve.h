@@ -4,20 +4,21 @@
 
 // cPS2ChunkResolve: the PS2 chunk resolver - the only cChunkResolve the game creates. On top of the base's pointer
 // fix-ups it resolves whole streamed chunks by type (resolve / unresolve: textures through the graphics manager, models,
-// instances, lights, ...) and patches models' and instances' DMA chains for VU1 (resolveModel -> cPS2ChunkResolve_resolveModelDma ..
-// cPS2ChunkResolve_patchSubMeshChain, resolveInstance -> cPS2ChunkResolve_resolveInstanceDma / cPS2ChunkResolve_patchInstanceChain). One instance in cWorldCache::mp_ChunkResolve.
+// instances, lights, ...) and patches models' and instances' DMA chains for VU1 (resolveModel -> cPS2ChunkResolve::resolveModelDma ..
+// cPS2ChunkResolve::patchSubMeshChain, resolveInstance -> cPS2ChunkResolve::resolveInstanceDma / cPS2ChunkResolve::patchInstanceChain). One instance in cWorldCache::mp_ChunkResolve.
 // EA's source: d:/ssx/code/source/world/ps2chunkresolve.cpp (preview assert path); retail code is in the decomp's unit
 // world/ps2chunkresolve.cpp (0x003AADE8 .. 0x003AC7C4).
-// Size 0x14: [R] cChunkResolve_construct (called by cWorldCache_init) does cMemMan_alloc(0x14, "cPS2ChunkResolve"),
-// runs cChunkResolve_cChunkResolve and stores cPS2ChunkResolve_vtbl (0x00495090, 22 slots) at 0x8.
+// Size 0x14: [R] cChunkResolve_construct (called by cWorldCache::init) does cMemMan_alloc(0x14, "cPS2ChunkResolve"),
+// runs cChunkResolve::cChunkResolve and stores cPS2ChunkResolve_vtbl (0x00495090, 22 slots) at 0x8.
 // Base cChunkResolve (world/chunkresolve.h, 0xC: mp_World, m_pDummyCollideRecord, vptr). Vtable slots it overrides:
 // 1 destructor, 2 init, 3 resolve, 4 unresolve, 5 resolveModel, 13 resolveInstance (the rest are cChunkResolve's; see
 // world/chunkresolve.h).
 //
 // A real C++ class (`#pragma interface`; the equate after it binds g++'s vtable name to the retail table).
-// Tags: [R] cChunkResolve_construct, cPS2ChunkResolve_init (its only initialiser) and the destructor; [P] layout_xlate:
-// the preview's paired methods (slots 3 and 4, the destructor) use 0x8, 0xC and 0x10 at the same offsets (no accessors); [U] how retail code uses the field; [O] SSX On Tour's DWARF: class
-// cPspChunkResolve (the PSP counterpart, size 0x14: mp_Nash at 0xC, m_iNumImages at 0x10; init(Nash* pNash)).
+// Tags: [R] cChunkResolve_construct, cPS2ChunkResolve::init (its only initialiser) and the destructor; [P]
+// layout_xlate: the preview's paired methods (slots 3 and 4, the destructor) use 0x8, 0xC and 0x10 at the same offsets
+// (no accessors); [U] how retail code uses the field; [O] SSX On Tour's DWARF: class cPspChunkResolve (the PSP
+// counterpart, size 0x14: mp_Nash at 0xC, m_iNumImages at 0x10; init(Nash* pNash)).
 
 #include "layout.h"
 #include "vtable.h"
@@ -48,22 +49,20 @@ struct cPS2ChunkResolve : cChunkResolve {
 
     // The cChunkResolve virtuals it overrides (cPS2ChunkResolve_vtbl slots 1-5 and 13).
     virtual ~cPS2ChunkResolve();
-    virtual void init(Nash* pNash) __asm__("cPS2ChunkResolve_init");
-    virtual void* resolve(int msg, unsigned int RID, char* obj) __asm__("cPS2ChunkResolve_resolve");
-    virtual void* unresolve(unsigned int msg, unsigned int resourceId, char* data)
-        __asm__("cPS2ChunkResolve_unresolve");
-    virtual int resolveModel(tModelRecord* pModel) __asm__("cPS2ChunkResolve_resolveModel");
-    virtual int resolveInstance(tInstanceRecord* pInstance) __asm__("cPS2ChunkResolve_resolveInstance");
+    virtual void init(Nash* pNash);
+    virtual void* resolve(int msg, unsigned int RID, char* obj);
+    virtual void* unresolve(unsigned int msg, unsigned int resourceId, char* data);
+    virtual int resolveModel(tModelRecord* pModel);
+    virtual int resolveInstance(tInstanceRecord* pInstance);
 
     // Methods bound to their retail symbols by asm labels.
-    void purge() __asm__("cPS2ChunkResolve_purge__FPv");
-    int resolveModelDma(tModelRecord* model) __asm__("cPS2ChunkResolve_resolveModelDma");
-    int fixupModelMeshes(tModelRecord* list) __asm__("cPS2ChunkResolve_fixupModelMeshes");
-    int fixupMesh(void* vitem, void* list) __asm__("cPS2ChunkResolve_fixupMesh");
-    int resolveInstanceDma(tInstanceRecord* instance) __asm__("cPS2ChunkResolve_resolveInstanceDma");
-    void* patchInstanceChain(tInstanceRecord* instance, tModelRecord* list, void* cur)
-        __asm__("cPS2ChunkResolve_patchInstanceChain");
-    int patchSubMeshChain(char* obj, char* ctx, int index) __asm__("cPS2ChunkResolve_patchSubMeshChain");
+    void purge();
+    int resolveModelDma(tModelRecord* model);
+    int fixupModelMeshes(tModelRecord* list);
+    int fixupMesh(void* vitem, void* list);
+    int resolveInstanceDma(tInstanceRecord* instance);
+    void* patchInstanceChain(tInstanceRecord* instance, tModelRecord* list, void* cur);
+    int patchSubMeshChain(char* obj, char* ctx, int index);
 
     static int64_t mscal2270Packet[2] __asm__("cPS2ChunkResolve_mscal2270Packet");
     static int64_t mscal22C8Packet[2] __asm__("cPS2ChunkResolve_mscal22C8Packet");

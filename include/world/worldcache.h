@@ -13,7 +13,7 @@
 //   tWorldCacheDataTag/Table, cWorldCacheTable  per-type resource tables (refcount + pointer per resource id);
 //   cWorldCache                           the owner: .sdb header, tables, memory, cWorldView, cStreamMan, hull pages.
 //
-// cWorldCache: one instance, cWorld::m_pWorldCache (cWorld_cWorld: cMemMan_alloc(0x1C00, "cWorldCache")), reached as
+// cWorldCache: one instance, cWorld::m_pWorldCache (cWorld::cWorld: cMemMan_alloc(0x1C00, "cWorldCache")), reached as
 // World->m_pWorldCache (the global cWorld::m_pTheWorld is cWorld_m_pTheWorld). No vtable, no base class. Size 0x1C00 [R]: the
 // last field is 0x1BF0; 0x1BF4-0x1BFF is tail padding to the 16-byte alignment that cWorldView's t4Vectors give it
 // (no retail code touches it). On Tour's cWorldCache is 0x1C10 and adds a model-cache list at 0x1BF0+ that retail lacks.
@@ -48,7 +48,7 @@ struct tSplineRecord;
 
 #include "world/resourceid.h"
 
-// One pool block (On Tour tWorldMemBlock). 0x18 bytes: cWorldBlockAllocator_init's array stride.
+// One pool block (On Tour tWorldMemBlock). 0x18 bytes: cWorldBlockAllocator::init's array stride.
 struct tWorldMemBlock {
     char* pBaseMem;                 // 0x00 [O]; [R] new(blockSize, "WORLD MEMBLOCK")
     int iBaseSize;                  // 0x04 [P] assert m_pMRUBlock->iBaseSize; [R] = blockSize
@@ -68,7 +68,7 @@ CHECK_OFFSET(tWorldMemBlock, pNext, 0x14);
 CHECK_SIZE(tWorldMemBlock, 0x18);
 
 // A pool of equal blocks (On Tour cWorldBlockAllocator, 0x14; retail cWorldMemoryMan holds three, 0x14 apart).
-// Methods: cWorldBlockAllocator_init, _$_20cWorldBlockAllocator (dtor), cWorldBlockAllocator_getFreeBlock, cWorldBlockAllocator_releaseBlock.
+// Methods: cWorldBlockAllocator::init, _$_20cWorldBlockAllocator (dtor), cWorldBlockAllocator::getFreeBlock, cWorldBlockAllocator::releaseBlock.
 // The pool sizes are cWorldMemoryMan::m_BlockMemType[3] = cWorldMemoryMan_m_BlockMemType: {type, uiNumBlock, uiBlockSize} =
 // {0, 2, 0x4000}, {1, 0, 0x8000}, {2, 0x35, 0x20000}.
 struct cWorldBlockAllocator {
@@ -78,10 +78,9 @@ struct cWorldBlockAllocator {
     tWorldMemBlock* m_pBlockArray;  // 0x0C [O]; [R] new(count * 0x18, "WORLD BLOCK ARRAY")
     tWorldMemBlock* m_pFreeBlocks;  // 0x10 [P] assert m_pFreeBlocks; [R] = m_pBlockArray; [U] free-list head
 
-    // Methods bound to their retail symbols by asm labels.
-    void* getFreeBlock() __asm__("cWorldBlockAllocator_getFreeBlock__FPv");
-    void releaseBlock(tWorldMemBlock* vitem) __asm__("cWorldBlockAllocator_releaseBlock__FPvT0");
-    void init(unsigned int count, unsigned int blockSize) __asm__("cWorldBlockAllocator_init");
+    void* getFreeBlock();
+    void releaseBlock(tWorldMemBlock* vitem);
+    void init(unsigned int count, unsigned int blockSize);
 
     // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
     ~cWorldBlockAllocator();
@@ -96,7 +95,7 @@ CHECK_OFFSET(cWorldBlockAllocator, m_pFreeBlocks, 0x10);
 CHECK_SIZE(cWorldBlockAllocator, 0x14);
 
 // One section's arena (On Tour cSectionBlockAllocator; retail cMemMan_alloc(0x14, "Section Allocator")).
-// Methods: cSectionBlockAllocator_cSectionBlockAllocator (ctor), cSectionBlockAllocator::~cSectionBlockAllocator (dtor), cSectionBlockAllocator_releaseBlocks, cSectionBlockAllocator_allocate.
+// Methods: cSectionBlockAllocator::cSectionBlockAllocator (ctor), cSectionBlockAllocator::~cSectionBlockAllocator (dtor), cSectionBlockAllocator::releaseBlocks, cSectionBlockAllocator::allocate.
 
 struct cSectionBlockAllocator {
     cWorldBlockAllocator* m_pBlockAllocator; // 0x00 [P] assert pAllocator (ctor argument); [R] ctor
@@ -105,13 +104,11 @@ struct cSectionBlockAllocator {
     tWorldMemBlock* m_pAllocBlocks; // 0x0C [O]; [R] = 0; [U] list of the arena's blocks
     tWorldMemBlock* m_pMRUBlock;    // 0x10 [P] assert m_pMRUBlock->iBaseSize; [R] = 0; [U] allocate's current block
 
-    // Methods bound to their retail symbols by asm labels.
-    void releaseBlocks() __asm__("cSectionBlockAllocator_releaseBlocks");
-    char* allocate(int size, unsigned int flags) __asm__("cSectionBlockAllocator_allocate");
+    void releaseBlocks();
+    char* allocate(int size, unsigned int flags);
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cSectionBlockAllocator(cWorldBlockAllocator* allocator, unsigned int sectionId)
-        __asm__("cSectionBlockAllocator_cSectionBlockAllocator__FPvii");
+    cSectionBlockAllocator(cWorldBlockAllocator* allocator, unsigned int sectionId);
     ~cSectionBlockAllocator();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
@@ -123,9 +120,9 @@ CHECK_OFFSET(cSectionBlockAllocator, m_pAllocBlocks, 0x0C);
 CHECK_OFFSET(cSectionBlockAllocator, m_pMRUBlock, 0x10);
 CHECK_SIZE(cSectionBlockAllocator, 0x14);
 
-// cWorldMemoryMan: the world's memory manager (one instance: cWorldCache::m_pWorldMemMan, cWorldCache_init:
+// cWorldMemoryMan: the world's memory manager (one instance: cWorldCache::m_pWorldMemMan, cWorldCache::init:
 // cMemMan_alloc(0x13C, "WORLD MEMMAN")). On Tour 0x13C, same layout. Methods: cWorldMemoryMan::cWorldMemoryMan,
-// _$_15cWorldMemoryMan (dtor: destroys the three pools), cWorldMemoryMan_activateSectionMem, cWorldMemoryMan_deactivateSectionMem
+// _$_15cWorldMemoryMan (dtor: destroys the three pools), cWorldMemoryMan_activateSectionMem, cWorldMemoryMan::deactivateSectionMem
 // (deactivateSectionMem); allocate() is inline (cWorldCache_addBxStreamDataTest: m_pSectionAllocator[section]).
 struct cWorldMemoryMan {
     cWorldBlockAllocator m_BlockAllocator[3]; // 0x000 [O]; [R] ctor inits the three from m_BlockMemType;
@@ -135,7 +132,7 @@ struct cWorldMemoryMan {
 
     // Methods bound to their retail symbols by asm labels.
     void activateSectionMem(unsigned int index, int section) __asm__("cWorldMemoryMan_activateSectionMem");
-    void deactivateSectionMem(unsigned int i) __asm__("cWorldMemoryMan_deactivateSectionMem");
+    void deactivateSectionMem(unsigned int i);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     ~cWorldMemoryMan();
@@ -159,7 +156,7 @@ CHECK_OFFSET(tPageEntry, m_uiSectionID, 0x1);
 CHECK_OFFSET(tPageEntry, m_uiGUID, 0x2);
 CHECK_SIZE(tPageEntry, 0x4);
 
-// cHullPage (On Tour 0x10; retail cMemMan_alloc(0x10, "cHullPage") in cWorldCache_updatePages).
+// cHullPage (On Tour 0x10; retail cMemMan_alloc(0x10, "cHullPage") in cWorldCache::updatePages).
 // Methods: cHullPage::cHullPage, cHullPage::~cHullPage (dtor); add/getEntry are inline.
 
 struct cHullPage {
@@ -182,7 +179,7 @@ CHECK_OFFSET(cHullPage, m_pPageEntries, 0xC);
 CHECK_SIZE(cHullPage, 0x10);
 
 // One resource slot (On Tour tWorldCacheDataTag): refcount in the low byte, (pointer >> 2) in the high 24 bits.
-// Retail reads the count with lbu and the pointer as (word >> 8) << 2; cWorld_resetMap's view is the same bitfield.
+// Retail reads the count with lbu and the pointer as (word >> 8) << 2; cWorld::resetMap's view is the same bitfield.
 #ifdef HOST
 // PORT (round MEM1): the host form (world/wctag.h): the same word, its pointer field read and set through the far-tag
 // shadow. tWorldCacheMemLoc views the whole word: reads give (pointer >> 2), an assignment takes it, as retail's
@@ -244,7 +241,7 @@ enum eBxStreamDataType {
 };
 
 // cWorldCacheTable: the resource table of one section (cWorldCache_activateSectionMem: cMemMan_alloc(0xE8,
-// "SectionTable")) or of the shared data (cWorldCache_init: cMemMan_alloc(0xE8, "SharedTable")). On Tour 0xE8, same
+// "SectionTable")) or of the shared data (cWorldCache::init: cMemMan_alloc(0xE8, "SharedTable")). On Tour 0xE8, same
 // layout. Methods: cWorldCacheTable::cWorldCacheTable, cWorldCacheTable::~cWorldCacheTable (dtor); get/set/testIncrement/testDecrement are
 // inline: ~85 retail functions index World->m_pWorldCache->m_pSectionCacheTable[id & 0xFF]->m_pCacheTable[type].
 
@@ -288,7 +285,7 @@ enum eHullPageState {
 struct tWorldCacheHullPage {
     int m_State;                    // 0x00 [P] assert m_HullPages[uiHullPage].m_State == kHullPage_Loading (states
                                     //      above); [U] touchPage, updatePages, isPageLoaded (== 3), isPageEmpty (== 0)
-    int m_bLock;                    // 0x04 [O] (a bool); [U] cWorldCache_setPageLock, cWorldCache_isPageLocked;
+    int m_bLock;                    // 0x04 [O] (a bool); [U] cWorldCache::setPageLock, cWorldCache::isPageLocked;
                                     //      touchPage/flushPage = 0; updatePages skips locked pages
     cHullPage* mp_Page;             // 0x08 [P] assert !m_HullPages[i].mp_Page; [U] updatePages allocates it,
                                     //      purgePage frees it (several views type it int)
@@ -306,14 +303,15 @@ CHECK_OFFSET(tWorldCacheHullPage, m_iTouchTick, 0x10);
 CHECK_OFFSET(tWorldCacheHullPage, m_iRenderTick, 0x14);
 CHECK_SIZE(tWorldCacheHullPage, 0x18);
 
-// cWorldCache methods (world/worldcache 0x003A7DD0-0x003A8F80): cWorldCache_cWorldCache, _$_11cWorldCache,
-// cWorldCache_purge, cWorldCache_reset, cWorldCache_init, cWorldCache_activateSectionMem, cWorldCache_deactivateSectionMem
-// (deactivateSectionMem), cWorldCache_update, cWorldCache_initPageMap, cWorldCache_resetPageMap, cWorldCache_touchPage
-// (touchPage), cWorldCache_flushPage, cWorldCache_setPageLock, cWorldCache_isPageLocked, cWorldCache_purgePage
-// (purgePage), cWorldCache_isPageLoaded, cWorldCache_isPageEmpty, cWorldCache_signalPageLoadComplete,
-// cWorldCache_updatePages, cWorldCache_flushInActivePages, cWorldCache_flushOnePage,
-// cWorldCache_addBxStreamDataTest, cWorldCache_addBxStreamDataSubmit, cWorldCache_removeBxStreamData,
-// cWorldCache_activateSectionPatches. The section/focus/bandwidth wrappers are inlined into their callers.
+// cWorldCache methods (world/worldcache 0x003A7DD0-0x003A8F80): cWorldCache::cWorldCache, _$_11cWorldCache,
+// cWorldCache::purge, cWorldCache::reset, cWorldCache::init, cWorldCache_activateSectionMem, cWorldCache::deactivateSectionMem
+// (deactivateSectionMem), cWorldCache::update, cWorldCache::initPageMap, cWorldCache::resetPageMap,
+// cWorldCache::touchPage (touchPage), cWorldCache::flushPage, cWorldCache::setPageLock, cWorldCache::isPageLocked,
+// cWorldCache::purgePage (purgePage), cWorldCache::isPageLoaded, cWorldCache::isPageEmpty,
+// cWorldCache::signalPageLoadComplete, cWorldCache::updatePages, cWorldCache::flushInActivePages,
+// cWorldCache::flushOnePage, cWorldCache_addBxStreamDataTest, cWorldCache_addBxStreamDataSubmit,
+// cWorldCache_removeBxStreamData, cWorldCache::activateSectionPatches. The section/focus/bandwidth wrappers are inlined
+// into their callers.
 struct cWorldCache {
     // A tResourceID's bank byte for the shared data (name ours). [U] addBxStreamDataTest / addBxStreamDataSubmit /
     // removeBxStreamData use m_pSharedCacheTable for it and m_pSectionCacheTable[bank] otherwise.
@@ -328,7 +326,7 @@ struct cWorldCache {
     cWorldCacheTable** m_pSectionCacheTable; // 0x0008 [P] assert !m_pSectionCacheTable[uiSectionID]; [R] init:
                                     //        new(numSections * 4, "SectionTables"); [U] activate/deactivateSectionMem
     cWorldMemoryMan* m_pWorldMemMan;   // 0x000C [O]; [R] init: cMemMan_alloc(0x13C, "WORLD MEMMAN")
-    cWorldView m_WorldView;            // 0x0010 [O]; [R] ctor: cWorldView_cWorldView(this + 0x10)
+    cWorldView m_WorldView;            // 0x0010 [O]; [R] ctor: cWorldView::cWorldView(this + 0x10)
     cStreamMan m_StreamMan;            // 0x0300 [O]; [R] ctor: cStreamMan::cStreamMan(this + 0x300)
     cChunkResolve* mp_ChunkResolve;    // 0x03E8 [O]; [R] init = cChunkResolve_construct(); [U] addBxStreamDataSubmit /
                                     //        removeBxStreamData call its vtable (slots 3, 4); purge deletes it
@@ -339,31 +337,31 @@ struct cWorldCache {
                                     //        flushPage
 
     // Methods bound to their retail symbols by asm labels.
-    void purge() __asm__("cWorldCache_purge");
-    void reset() __asm__("cWorldCache_reset");
+    void purge();
+    void reset();
     void activateSectionMem(unsigned int i, int section) __asm__("cWorldCache_activateSectionMem");
-    void deactivateSectionMem(unsigned int i) __asm__("cWorldCache_deactivateSectionMem");
-    void update() __asm__("cWorldCache_update");
-    void initPageMap() __asm__("cWorldCache_initPageMap");
-    void resetPageMap() __asm__("cWorldCache_resetPageMap");
-    void touchPage(unsigned int i, float priority) __asm__("cWorldCache_touchPage");
-    void flushPage(unsigned int i) __asm__("cWorldCache_flushPage");
-    void setPageLock(unsigned int hullPage, bool lock) __asm__("cWorldCache_setPageLock");
-    int isPageLocked(int hullPage) __asm__("cWorldCache_isPageLocked");
-    void purgePage(unsigned int cell) __asm__("cWorldCache_purgePage");
-    bool isPageLoaded(unsigned int uiHullPage) __asm__("cWorldCache_isPageLoaded");
-    bool isPageEmpty(unsigned int uiHullPage) __asm__("cWorldCache_isPageEmpty");
-    void signalPageLoadComplete(unsigned int uiHullPage) __asm__("cWorldCache_signalPageLoadComplete");
-    void updatePages() __asm__("cWorldCache_updatePages");
-    void flushInActivePages() __asm__("cWorldCache_flushInActivePages");
-    void flushOnePage() __asm__("cWorldCache_flushOnePage");
+    void deactivateSectionMem(unsigned int i);
+    void update();
+    void initPageMap();
+    void resetPageMap();
+    void touchPage(unsigned int i, float priority);
+    void flushPage(unsigned int i);
+    void setPageLock(unsigned int hullPage, bool lock);
+    int isPageLocked(int hullPage);
+    void purgePage(unsigned int cell);
+    bool isPageLoaded(unsigned int uiHullPage);
+    bool isPageEmpty(unsigned int uiHullPage);
+    void signalPageLoadComplete(unsigned int uiHullPage);
+    void updatePages();
+    void flushInActivePages();
+    void flushOnePage();
     void* addBxStreamDataTest(unsigned int slot, eBxStreamDataType type, unsigned int key, unsigned int size)
         __asm__("cWorldCache_addBxStreamDataTest");
     void addBxStreamDataSubmit(int group, int id, unsigned int key, void* chunk)
         __asm__("cWorldCache_addBxStreamDataSubmit");
     void removeBxStreamData(unsigned int cell, int type, tResourceID key) __asm__("cWorldCache_removeBxStreamData");
-    void activateSectionPatches(unsigned int idx) __asm__("cWorldCache_activateSectionPatches");
-    int init(const char* name, Nash* pNash) __asm__("cWorldCache_init");
+    void activateSectionPatches(unsigned int idx);
+    int init(const char* name, Nash* pNash);
 
     // The instance record @p RID names, 0 when its section or the record is not loaded.
     tInstanceRecord* getInstance(tResourceID RID) const
@@ -446,7 +444,7 @@ struct cWorldCache {
     }
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cWorldCache() __asm__("cWorldCache_cWorldCache");
+    cWorldCache();
     ~cWorldCache();
     static void operator delete(void* p) { operator_delete((int*)p); }
 

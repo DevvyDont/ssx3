@@ -6,7 +6,7 @@
 Reads /DATA/WORLDS/BAM.BIG from the user's own SSX 3 (NTSC-U) image (read only) and writes MOUNT/DATA/WORLDS/NAME.BIG:
 the same bytes, except that the big's directory names its members after NAME ("data/worlds/bam.sdb" becomes
 "data/worlds/<name>.sdb", and so on; serial.txt keeps its name). cGame::loadTrack opens data/worlds/<bigfileName>.big
-and cWorld_load reads the members data/worlds/<bigfileName>.sdb / .ssb, so a big under a new name needs its members
+and cWorld::load reads the members data/worlds/<bigfileName>.sdb / .ssb, so a big under a new name needs its members
 renamed too. The directory is rewritten in place: every member keeps its offset and its data (the directory must
 still end before the first member's data). MOUNT is a file overlay mount (SSX3_MOUNTS, host/plat/overlay.h); the
 selector is SSX3_DEV_TRACK=NAME (pc/tracks/devtrack.cpp).

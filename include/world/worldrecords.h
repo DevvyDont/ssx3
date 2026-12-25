@@ -58,9 +58,9 @@ struct tMeshRecord {
     tf3Vector m_fvMin;              // 0x00 [O]; [U] worldsphtree func_4888 passes mesh / mesh + 0xC as a box
     tf3Vector m_fvMax;              // 0x0C [O]; [U] ditto
     int m_iFlags;                   // 0x18 [O]; [U] func_4888 tests bit 0
-    int m_iNumContexts;             // 0x1C [O]; [U] resolveMesh, cPS2ChunkResolve_fixupMesh loop over the contexts
+    int m_iNumContexts;             // 0x1C [O]; [U] resolveMesh, cPS2ChunkResolve::fixupMesh loop over the contexts
     tMeshContextRecord** m_pContexts; // 0x20 [O] (On Tour a record pointer); [P] "meshRecord->m_pContexts[context]->
-                                    //      m_sMaterialIndex"; [U] resolveMesh fixes it up, cPS2ChunkResolve_fixupMesh walks the
+                                    //      m_sMaterialIndex"; [U] resolveMesh fixes it up, cPS2ChunkResolve::fixupMesh walks the
                                     //      pointer table
 };
 
@@ -127,14 +127,14 @@ struct tModelRecord {
                                     //      cAnimNode ctors (AnimMats new[]), cMultiSplineModifier::allocNodes
     tMeshHeirarchyRecord* m_MeshHeirarchy; // 0x08 [O] tMeshHeirarchyID; [U] resolveModelHeirarchy walks it; the bone
                                     //      walks (conveyor, teeter, updateMeshVelocity) index it
-    tMaterialBlockRecord* m_MaterialBlock; // 0x0C [O] tMaterialBlockID; [U] cPS2ChunkResolve_resolveModel resolves it;
+    tMaterialBlockRecord* m_MaterialBlock; // 0x0C [O] tMaterialBlockID; [U] cPS2ChunkResolve::resolveModel resolves it;
                                     //      resolveInstance copies it to tInstanceRecord::m_MaterialBlock;
                                     //      cSkyBox::render and cMeshAnimNode::render pass / read it
     int unk_010;                    // 0x10 [O] m_ModelBuffer or m_iFlags (not placed)
     float m_fAnimTime;              // 0x14 [O]; [U] cAnimObjectNode::signal / the anim-node ctors (setRateMax) use it
                                     //      as the default end time
     char unk_018[0xC];              // 0x18 [O] m_fvVertexScale (not placed)
-    void* m_pDmaData;               // 0x24 (name ours) [U] the model's DMA data: cPS2ChunkResolve_patchSubMeshChain
+    void* m_pDmaData;               // 0x24 (name ours) [U] the model's DMA data: cPS2ChunkResolve::patchSubMeshChain
                                     //      / patchInstanceChain add it to the model's REF tag addresses
 };
 
@@ -190,7 +190,7 @@ CHECK_SIZE(tAnimRecord, 0x24);
 // steps 0x90). The first three words are the nash link and the space-node type (cTypedSpaceNode, set to 1 =
 // kSNT_SplineSegment when the segment is filed in the nash).
 struct tSplineSegmentRecord {
-    int m_iIntersect[3];            // 0x00 [O]; [U] nash next / prev, +0x8 the type word (cPS2ChunkResolve_resolve /
+    int m_iIntersect[3];            // 0x00 [O]; [U] nash next / prev, +0x8 the type word (cPS2ChunkResolve::resolve /
                                     //      unresolve set it to 1); the overlap queries switch on it
     float m_fLength;                // 0x0C [O] m_fLength; [U] cSpline::calcLength returns the last segment's
                                     //      m_fDistance + m_fLength (the spline's length, stored in cSpline::Length);
@@ -200,7 +200,7 @@ struct tSplineSegmentRecord {
                                     //      parameter by this cubic (as tSegmentRecord::m_fvInv)
     tSplineSegmentRecord* m_PrevSeg; // 0x60 [O] tSplineSegmentID; [U] resolveSpline links it
     tSplineSegmentRecord* m_NextSeg; // 0x64 [O]; [U] resolveSpline links it; cSpline::draw, cRailManNode_enable/
-                                    //      disableRail, cPS2ChunkResolve_resolve / unresolve walk it
+                                    //      disableRail, cPS2ChunkResolve::resolve / unresolve walk it
     tSplineRecord* m_Parent;        // 0x68 [O] tSplineID; [U] resolveSpline stores the owner; the spline queries read
                                     //      m_Parent->m_iFlags / m_eSurfaceType
     tf3Vector m_fvMin;              // 0x6C [O]; [U] the segment box filed in the nash (box offset 108) and moved by
@@ -225,14 +225,14 @@ CHECK_OFFSET(tSplineSegmentRecord, unk_088, 0x88);
 CHECK_SIZE(tSplineSegmentRecord, 0x90);
 
 // A spline (On Tour tSplineRecord : _tPSPSplineRecord, 0x30; same layout). Its segments follow it ([U]
-// cChunkResolve_resolveSpline's first segment is this + 0x30).
+// cChunkResolve::resolveSpline's first segment is this + 0x30).
 struct tSplineRecord {
     unsigned int m_RID;             // 0x00 [O] tResourceID; [U] cRailslideMotion::step stores it as the rail's SplineID
     tf3Vector m_fvMin;              // 0x04 [O]; [U] cSpline::isVisible culls the box m_fvMin .. m_fvMax (w = 1)
     tf3Vector m_fvMax;              // 0x10 [O]; [U] ditto
     int m_iFlags;                   // 0x1C [O]; [U] cWScriptCacheEntry_resolve stores it (tSplineData::Flags); the
                                     //      spline queries test m_Parent->m_iFlags
-    int m_iNumSegments;             // 0x20 [O]; [U] resolveSpline, cSpline::draw, cPS2ChunkResolve_resolve / unresolve
+    int m_iNumSegments;             // 0x20 [O]; [U] resolveSpline, cSpline::draw, cPS2ChunkResolve::resolve / unresolve
     tSplineSegmentRecord* m_HeaderSeg; // 0x24 [O] tSplineSegmentID; [U] resolveSpline fixes it up; the same walks
     int m_eSurfaceType;             // 0x28 [O]; [U] cWScriptCacheEntry_resolve stores it (tSplineData::SurfaceType);
                                     //      intersect_staticSplineSegmentIntersect reads owner +0x28
@@ -253,7 +253,7 @@ CHECK_SIZE(tSplineRecord, 0x30);
 // through the members retail reads.
 struct tParticleModelRecord {
     unsigned int unk_000;           // 0x0 [O] tResourceID m_RID (by the tModelRecord shift)
-    int m_iNumParticleMeshes;       // 0x4 [O] (0x8 there); [U] cChunkResolve_resolveParticleModel's count
+    int m_iNumParticleMeshes;       // 0x4 [O] (0x8 there); [U] cChunkResolve::resolveParticleModel's count
     void* m_ParticleMeshHeirarchy;  // 0x8 [O] tParticleMeshHeirarchyID (0xC there); [U] resolveParticleModel fixes
                                     //      it up and walks it
 };
@@ -269,7 +269,7 @@ CHECK_SIZE(tParticleModelRecord, 0xC);
 struct tParticleMeshRecord {
     char unk_000[0x20];             // 0x00 [O] m_fvMin, m_fvMax, m_iFlags, m_iNumParticleVolumes (by the shift)
     void* m_ParticleVolumes;        // 0x20 [O] tParticleVolumeID (0x24 there; On Tour's resolveParticleMesh relocates
-                                    //      it); [U] cChunkResolve_resolveParticleMesh relocates +0x20 (+= the record)
+                                    //      it); [U] cChunkResolve::resolveParticleMesh relocates +0x20 (+= the record)
 };
 
 CHECK_OFFSET(tParticleMeshRecord, unk_000, 0x00);
@@ -278,12 +278,12 @@ CHECK_SIZE(tParticleMeshRecord, 0x24);
 
 // A particle model's mesh table entry (On Tour tParticleMeshHeirarchyRecord_PSP, 0x10; the same layout as
 // tMeshHeirarchyRecord). tParticleModelRecord::m_ParticleMeshHeirarchy points to m_iNumParticleMeshes of them
-// ([U] cChunkResolve_resolveParticleModel walks them with a 0x10 stride and calls resolveParticleModelHeirarchy on
+// ([U] cChunkResolve::resolveParticleModel walks them with a 0x10 stride and calls resolveParticleModelHeirarchy on
 // each). Replaces the view cChunkResolve_resolveParticleModelHeirarchy_sEnt (world/chunkresolve).
 // [Staged by lstruct group L2.]
 struct tParticleMeshHeirarchyRecord {
     int m_iParentID;                // 0x0 [O]
-    tParticleMeshRecord* m_ParticleMesh; // 0x4 [O] tParticleMeshID; [U] cChunkResolve_resolveParticleModelHeirarchy
+    tParticleMeshRecord* m_ParticleMesh; // 0x4 [O] tParticleMeshID; [U] cChunkResolve::resolveParticleModelHeirarchy
                                     //      fixes it up and calls resolveParticleMesh on it
     tAnimRecord* m_ParticleMeshAnim; // 0x8 [O] tMeshAnimID; [U] the same function fixes it up and resolves the
                                     //      animation (resolveAnimation)
@@ -303,7 +303,7 @@ struct tParticleInstanceRecord {
     tf4Vector m_fvBSphere;          // 0x50 [O] (_tPSPParticleInstance 0x50); [U] FrustumIntersector::crossingfogvolume
                                     //      loads it into VU0 with the box (view sVisObj_A270 sphere) [views2 group A]
     char unk_060[0x4];              // 0x60 [O] m_RID
-    tParticleModelRecord* m_Model;  // 0x64 [O] tParticleModelID; [U] cChunkResolve_resolveParticleInstance resolves it
+    tParticleModelRecord* m_Model;  // 0x64 [O] tParticleModelID; [U] cChunkResolve::resolveParticleInstance resolves it
     tf3Vector m_fvMin;              // 0x68 [O] (0x68 there); [U] FrustumIntersector::crossingfogvolume: the box minimum
                                     //      (view sVisObj_A270 boxMin) [views2 group A]
     tf3Vector m_fvMax;              // 0x74 [O] (0x74 there); [U] ditto, the box maximum (boxMax) [views2 group A]
@@ -322,14 +322,13 @@ CHECK_OFFSET(tParticleInstanceRecord, m_pInstanceAudio, 0x84);
 CHECK_SIZE(tParticleInstanceRecord, 0x88);
 
 // A collision model's sphere trees (On Tour tSphTreeList, 8 bytes; method 3). [O] getMeshTree(meshNum) =
-// &MeshTree[meshNum] (retail tSphTreeList_getMeshTree: + meshNum * 0x140).
+// &MeshTree[meshNum] (retail tSphTreeList::getMeshTree: + meshNum * 0x140).
 struct tSphTreeList {
     bxSphereTree* MeshTree;         // 0x0 [O]; [U] resolveCollideModel points it at the tree array (0x140 each) and
                                     //      loads each (bxSphereTree_Load)
     int NumMesh;                    // 0x4 [O]; [U] resolveCollideModel stores the mesh count and loops to it
 
-    // Methods bound to their retail symbols by asm labels.
-    void* getMeshTree(int meshNum) __asm__("tSphTreeList_getMeshTree");
+    void* getMeshTree(int meshNum);
 };
 
 CHECK_OFFSET(tSphTreeList, MeshTree, 0x0);
@@ -369,14 +368,13 @@ CHECK_OFFSET(tPolyModelMesh, Normal, 0x10);
 CHECK_SIZE(tPolyModelMesh, 0x14);
 
 // A collision model's polygon meshes (On Tour tPolyModelList, 8 bytes; method 1). [O] getMeshPolyModel(meshNum) =
-// MeshPolyModel[meshNum] (retail tPolyModelList_getMeshPolyModel: + meshNum * 4).
+// MeshPolyModel[meshNum] (retail tPolyModelList::getMeshPolyModel: + meshNum * 4).
 struct tPolyModelList {
     tPolyModelMesh** MeshPolyModel; // 0x0 [O]; [U] resolveCollideModel (method 1) fills it;
-                                    //      tPolyModelList_getMeshPolyModel indexes it
+                                    //      tPolyModelList::getMeshPolyModel indexes it
     int NumMesh;                    // 0x4 [O]; [U] resolveCollideModel (method 1) stores the count and loops to it
 
-    // Methods bound to their retail symbols by asm labels.
-    int getMeshPolyModel(int meshNum) __asm__("tPolyModelList_getMeshPolyModel__FPvi");
+    int getMeshPolyModel(int meshNum);
 };
 
 CHECK_OFFSET(tPolyModelList, MeshPolyModel, 0x0);
@@ -446,14 +444,14 @@ struct tCollideRecord {
     int Method;                     // 0x0 [O]; [P] "->Method == CR_Polygon"; [U] cWScriptCacheEntry_resolve resolves
                                     //      the model for methods 1 and 3; the terrain / static queries test it
     int InitFlags;                  // 0x4 [O] InitFlags (Method 0x0 and InstanceScriptId 0x8 confirm the layout);
-                                    //     [U] cPS2ChunkResolve_resolveInstance builds the instance's m_iFlags from its
+                                    //     [U] cPS2ChunkResolve::resolveInstance builds the instance's m_iFlags from its
                                     //     high half (the dummy record's; view cPS2ChunkResolve_resolveInstance_sView f4).
                                     //     [Renamed from unk_004 by lstruct L2.]
     unsigned int InstanceScriptId;  // 0x8 [O] tResourceID InstanceScriptId; [U] cWScriptCacheEntry_getWScriptHeaderId:
                                     //     -1 = none, else its UID (high 24 bits) picks the InstanceScriptData row
     union {
         tCollideModelRecord* CollideModel; // 0xC [O]; [P] "->CollideModel"; [U] cWScriptCacheEntry_resolve stores the
-                                    //      resolved model (or 0); cWorld_getSphereTreeInfo / getPolyModelInfo read it
+                                    //      resolved model (or 0); cWorld::getSphereTreeInfo / getPolyModelInfo read it
         unsigned int CollideModelRID; // 0xC [O]; [U] the model's resource id before the fix-up (resolved with type 100)
     };
     tCollideSurface Surfaces[0];    // 0x10 (name ours) [U] one per mesh of the instance's model, indexed by

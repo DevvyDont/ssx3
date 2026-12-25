@@ -12982,7 +12982,7 @@ u_threshold_D758= -1.0397208405e+02;  /* 0xc2cff1b5 */
 	 * field overrides it, and the record's result is returned.
 	 *
 	 * Callers include cLoadTimer::update, the input-map expression code (cInputExec::execute),
-	 * cChunkResolve_calcMaxLightDistance and cRenderStateMan::calculateIrradianceBlend.
+	 * cChunkResolve::calcMaxLightDistance and cRenderStateMan::calculateIrradianceBlend.
 	 *
 	 * @param x  the exponent
 	 * @return the power, or the error record's result

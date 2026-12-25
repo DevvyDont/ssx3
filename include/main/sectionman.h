@@ -91,7 +91,7 @@ struct tSectionMap {
     int State;                      // 0x8 [O] eSectionState; [R] cSectionMan::init stores 0; [U] cSectionMan::update
                                     //     switches on it (the section's load / activate state machine)
     int Priority;                   // 0xC [O] eSectionLoadPriority; [U] indexes cWorldCache_m_SectionLoadPriority, which becomes
-                                    //     cWorldView_loadSection's priority argument
+                                    //     cWorldView::loadSection's priority argument
 };
 
 CHECK_OFFSET(tSectionMap, SectionID, 0x0);
