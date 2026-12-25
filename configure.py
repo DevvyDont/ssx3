@@ -99,6 +99,9 @@ UNIT_CFLAGS = {
     # units is the same with and without it (2026-12-24).
     "ai/ai": "-fno-rtti -fforce-addr",
     "ai/computer": "-fno-rtti -fforce-addr",
+    # cSurfPropCache::init is plain C++ (every row in the members' order) only with the flag; none of the unit's other 131
+    # functions changes (2026-12-24).
+    "util/bxps2memcard": "-fforce-addr",
     # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
     # and never via $gp.
     "seg/seg_2F0F40": "-G0",
