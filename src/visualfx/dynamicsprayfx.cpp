@@ -1223,7 +1223,155 @@ void cDynamicSprayFX::updateCarveSpray()
 #endif /* RETAIL_VTABLES */
 #endif
 
+//100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", func_002E02B8);
+#ifdef SKIP_ASM
+// The two chunk emitters, the small chunks' first: { 2, 1 }.
+struct tChunkEmitters {
+    int index[2];
+};
+extern const tChunkEmitters kChunkEmitters[] __asm__("D_004A3B10");
+
+// The spray's random numbers. The bodies differ as retail's code does: the span first or the random number first.
+static inline float RandomBetween(float lo, float hi) { return lo + (hi - lo) * wakeRandE398(); }
+
+static inline float RandomInSpan(float lo, float hi)
+{
+    float span = hi - lo;
+    return lo + span * wakeRandE398();
+}
+
+static inline float Scaled(float value, float scale) { return value * scale; }
+static inline float RandomUpTo(const float& hi) { return Scaled(wakeRandE398(), hi); }
+
+/** How far @p v is above @p lo, in units of @p range. */
+static inline float Ramp(float lo, float range, float v) { return (v - lo) / range; }
+static inline float Fraction(float range, float v) { return v / range; }
+
+/** @p t, at most 1; @p one is 1. */
+static inline float AtMostOne(const float& t, const float& one)
+{
+    if (t <= one) return t;
+    return 1.0f;
+}
+
+/** A random velocity: x and y between @p lo and @p hi, z up to 500. */
+struct tRandomBurst : t4Vector {
+    tRandomBurst(float lo, float hi, float iw)
+    {
+        x = RandomBetween(lo, hi);
+        y = RandomBetween(lo, hi);
+        z = RandomUpTo(500.0f);
+        w = iw;
+    }
+};
+
+/**
+ * Updates spray emitters 2 and 1: the small and the large chunks of snow the board throws up.
+ *
+ * After a hard landing (mBurstStrength above 2 km/h, not a slow-down burst) both emit at the burst's point, scattered
+ * after a wipeout, along the burst's direction with a random push, scaled by the speed and the burst's strength.
+ *
+ * Otherwise, on a surface that has chunks, they emit by chance while the board sprays: the surface's share for the size
+ * times the stronger of the carve (the edge's lean and how far the board faces across its motion) and the lean, each
+ * growing with the speed. A carve throws the chunks with the wake where the surface says so and there is one, else by
+ * the emitter's settings; a lean throws them up at random. With no spray both emitters are updated with nothing to emit.
+ */
+void cDynamicSprayFX::updateChunkSpray()
+{
+    tChunkEmitters ids = kChunkEmitters[0];
+    float chances[2] = { mpSurfData->SmallChunkySprayChanceScale, mpSurfData->LargeChunkySprayChanceScale };
+    float minBurst = kph2cps(2.0f);
+    if (minBurst < mBurstStrength && mbBurstIsSlowdown == 0) {
+        for (int i = 0; i < 2; i++) {
+            int id = ids.index[i];
+            t4Vector pos = mBurstPos;
+            if (mMotionState == MS_Wipeout) {
+                pos += t4Vector(RandomInSpan(-55.0f, 55.0f), RandomInSpan(-55.0f, 55.0f), 0.0f, 0.0f);
+            }
+            float strength = AtMostOne(Fraction(2.52f, mSpeed), 1.0f);
+            strength = strength * strength;
+            if (mpSurfData->ImpactLarge == 0) {
+                strength *= 0.4f;
+            }
+            strength *= AtMostOne(Fraction(kph2cps(30.0f), mBurstStrength), 1.0f);
+            t4Vector vel = mBurstDir * 1200.0f + tRandomBurst(-500.0f, 500.0f, 1.0f);
+            vel *= strength;
+            vel += mVelocity * 0.75f;
+            mEmitters[id].update(&pos, &vel, &mColour, 1, 1.0f / 60.0f);
+        }
+    } else {
+        int hasChunks = 0;
+        if (0.01f < mpSurfData->SmallChunkySprayChanceScale || 0.01f < mpSurfData->LargeChunkySprayChanceScale) {
+            hasChunks = 1;
+        }
+        if (mbSprayOn != 0 && hasChunks) {
+            float across = wakeAbsE398(Vec4Dot(mGroundSide, mVelocityDir)) * 1.5f;
+            float faceFactor = across < 1.0f ? across : 1.0f;
+            float carve = wakeClampFE88((wakeAbsE398(mEdgeLean) - -0.2f) * 0.8f + faceFactor, 0.0f, 1.0f);
+            float leanA = (wakeAbsE398(mSlewed[3].cur) - 0.2f) * 3.0f;
+            float leanB = wakeAbsE398(mSlewed[11].cur) - 0.4f;
+            float lean = leanA <= leanB ? leanB : leanA;
+            float chance;
+            if (lean < carve) {
+                chance = carve * wakeClampFE88(Ramp(kph2cps(20.0f), kph2cps(70.0f), mSpeed), 0.0f, 1.2f);
+            } else {
+                chance = lean * wakeClampFE88(Ramp(kph2cps(15.0f), kph2cps(30.0f), mSpeed), 0.0f, 1.2f);
+            }
+            t4Vector vel = t4vect_Zero;
+            t4Vector side = Vec3Cross(mBoardForward, mGroundNormal);
+            if (mEdgeLean < 0.0f) {
+                side = side * -1.0f;
+            }
+            for (int i = 0; i < 2; i++) {
+                float one = 1.0f;
+                t4Vector pos = mBoardPos;
+                int alive = 0;
+                scatterEmitPosition(&pos);
+                int id = ids.index[i];
+                if (wakeRandE398() < chance * chances[i]) {
+                    alive = 1;
+                }
+                if (lean < carve) {
+                    if (mpSurfData->ChunksUseWakeVelocity != 0 && mRiderHandler->mNumWakeLines > 0) {
+                        cBoardWakeFX& wake = *mRiderHandler;
+                        t4Vector tip = wake.mWakeLines[wake.mCurrentWakeLine].mVel[wake.mWakeLineSegs - 1];
+                        float speed = Vec4Length(tip);
+                        float scale =
+                            RandomBetween(mpSurfData->MinChunkWakeVelocityMult, mpSurfData->MaxChunkWakeVelocityMult);
+                        float spread = RandomBetween(-0.3f, 0.5f);
+                        vel = tip * scale + side * speed * scale * spread;
+                        vel += mBoardForward * (RandomBetween(0.05f, -0.05f) * speed)
+                            + mGroundNormal * (Vec4Length(tip) * 0.84f);
+                    } else {
+                        cBeing& being = *this;
+                        t4Vector* riderVel = being.getVelocity();
+                        vel = *riderVel * mSprayData[ids.index[i]].velocityScale
+                            + mGroundNormal * mSprayData[ids.index[i]].normalScale
+                            + mGroundNormal * mSprayData[ids.index[i]].normalSpeedScale * mAbsSpeed
+                            + side * wakeAbsE398(mEdgeLean) * mSprayData[ids.index[i]].sideSpeedScale * mAbsSpeed;
+                    }
+                } else {
+                    t4Vector push;
+                    push.w = 1.0f;
+                    push.x = RandomBetween(-200.0f, 200.0f);
+                    push.y = RandomBetween(-200.0f, 200.0f);
+                    push.z = wakeRandE398() * 200.0f;
+                    float strength = AtMostOne(Fraction(kph2cps(45.0f), mSpeed), one);
+                    cBeing& being = *this;
+                    t4Vector* riderVel = being.getVelocity();
+                    vel = *riderVel * 0.8f + mGroundNormal * 1100.0f * strength + push * strength;
+                }
+                mEmitters[id].update(&pos, &vel, &mColour, alive, 1.0f / 60.0f);
+            }
+        } else {
+            for (int i = 0; i < 2; i++) {
+                mEmitters[ids.index[i]].update(&mBoardPos, &t4vect_Zero, 0, 0, 1.0f / 60.0f);
+            }
+        }
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_updateBoardSpray);
