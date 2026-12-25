@@ -6,8 +6,7 @@
 // the constructor, the destructor and InitBones.
 // Size 0x1A0 [R] (the retail allocation; On Tour's is the same). A FLAT layout, like main/game.h: member names,
 // order and offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access in the methods
-// falls on a member start. Enums and bools are words; members of class type are byte arrays (type in
-// the comment).
+// falls on a member start.
 
 #include "layout.h"
 #include "bx/math3d.h"
@@ -15,21 +14,33 @@
 
 
 
+// EA's t4Matrix with t4mat's operators (On Tour; the name is ours, math3d.h's t4Matrix has none of them): m(i, j) is
+// what component i of a row vector adds to component j of the result.
+struct tProjMatrix : t4Matrix {
+    tProjMatrix() {}
+    tProjMatrix(const tProjMatrix& o);
+    tProjMatrix& operator=(const tProjMatrix& o);
+    float& operator()(int i, int j) { return (&row[j].x)[i]; }
+    const float& operator()(int i, int j) const { return (&row[j].x)[i]; }
+    tProjMatrix operator*(const tProjMatrix& b) const;      // this one first, then b
+    void transpose();
+};
+
 struct cPlayerShadow {
-    float mObjUp[3];                // 0x000 [O] t3Vector
-    float mProjPos[3];              // 0x00C [O] t3Vector
-    float mProjNorm[3];             // 0x018 [O] t3Vector
+    t3Vector mObjUp;                // 0x000 [O]
+    t3Vector mProjPos;              // 0x00C [O]
+    t3Vector mProjNorm;             // 0x018 [O]
     float mProjD;                   // 0x024 [O]
-    float mProjUp[3];               // 0x028 [O] t3Vector
-    float mProjRight[3];            // 0x034 [O] t3Vector
+    t3Vector mProjUp;               // 0x028 [O]
+    t3Vector mProjRight;            // 0x034 [O]
     float mDXL;                     // 0x040 [O]
     float mDXR;                     // 0x044 [O]
     float mDYU;                     // 0x048 [O]
     float mDYD;                     // 0x04C [O]
-    t4Matrix mProjMat;              // 0x050 [O]
-    t4Matrix mCProjMat;             // 0x090 [O]
-    t4Matrix mUVProjMat;            // 0x0D0 [O]
-    t4Matrix mTUVProjMat;           // 0x110 [O]
+    tProjMatrix mProjMat;           // 0x050 [O]
+    tProjMatrix mCProjMat;          // 0x090 [O]
+    tProjMatrix mUVProjMat;         // 0x0D0 [O]
+    tProjMatrix mTUVProjMat;        // 0x110 [O]
     t4Vector mTUVScale;             // 0x150 [O]
     t4Vector mTUVTrans;             // 0x160 [O]
     int mLockTexture;               // 0x170 [O]
@@ -46,9 +57,9 @@ struct cPlayerShadow {
     // Methods bound to their retail symbols by asm labels.
     cPlayerShadow() __asm__("cPlayerShadow_cPlayerShadow__FPv");
     void InitBones(int head, int lHand, int rHand, int lFoot, int rFoot, int hips) __asm__("cPlayerShadow_InitBones");
-    // The projection along @p projNorm that has the bones around @p projPos in it. The last argument isn't read.
-    void CalculateShadowProjection(const t3Vector& projPos, const t3Vector& objUp, const t3Vector& projNorm,
-                                   const t4Matrix* bones, const t4Vector* unused) __asm__("func_00374D00");
+    // The projection along @p lightNorm that has the bones around @p objPos in it. The last argument isn't read.
+    void CalculateShadowProjection(const t3Vector& objPos, const t3Vector& objUp, const t3Vector& lightNorm,
+                                   const t4Matrix* pBones, const t4Vector* pHotSpot) __asm__("func_00374D00");
     void AddShadow() __asm__("cPlayerShadow_AddShadow");
     void LockShadowTexture() __asm__("cPlayerShadow_LockShadowTexture");
 

@@ -7,7 +7,6 @@ func_003CFC30	ealib/seg_2B4578	3816
 cUITemplate_MAP_onWidgetEvent	fe/uitemplatemap	3724
 cAnimModel_compile	animation/animmodel	3600
 func_002D2988	util/all_in_one_util	3580
-func_00374D00	render/playershadow	2956
 cPS2GraphicsMan_Init	render/ps2graphicsman	2084
 func_003905E8	render/screentint	1592
 func_003C38E0	ealib/seg_2B4578	1476

@@ -121,6 +121,11 @@ UNIT_CFLAGS = {
     # cOVStateHUD1P::onUpdate is plain C++ only with the flag; the unit's 26 other functions match with and without it
     # (2026-12-25).
     "fe/ovstatehud": "-fforce-addr",
+    # cPlayerShadow::CalculateShadowProjection is SSX On Tour's code line for line only with both flags. Retail leaves out
+    # its `x * 0.0f` and `x + 0.0f`, which gcc does only with -ffast-math. The unit's five other functions are the same
+    # with and without; 70 other units have functions that match only without -ffast-math. The user approved
+    # -ffast-math for this unit alone (2026-12-25).
+    "render/playershadow": "-fforce-addr -ffast-math",
     # cDynamicSprayFX::updateChunkSpray is plain C++ only with the flag, and the class's constructor lost its
     # hand-written PS2 form (a FAKEMATCH) with it; the unit's other functions stay (2026-12-25).
     "visualfx/dynamicsprayfx": "-fforce-addr",

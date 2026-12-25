@@ -45,13 +45,53 @@ struct t4vect {
     }
 } __attribute__((aligned(16)));
 
-struct t3Vector {
+struct t3Vector;
+
+// The plain three floats, with EA's operators: ~v is the length, !v the unit vector, a * b the dot and a % b the cross
+// product.
+struct t3vect {
     float x, y, z;
 
+    float operator~() const { return SqrtF(x * x + y * y + z * z); }
+    t3Vector operator!() const;
+    t3Vector operator-() const;
+    t3Vector operator-(const t3vect& b) const;
+    t3Vector operator*(float s) const;
+    t3Vector operator/(float s) const;
+    float operator*(const t3vect& b) const { return x * b.x + y * b.y + z * b.z; }
+    t3Vector operator%(const t3vect& b) const;
+    bool operator==(const t3vect& b) const { return x == b.x && y == b.y && z == b.z; }
+};
+
+struct t3Vector : t3vect {
     t3Vector() {}
     t3Vector(float ix, float iy, float iz) { x = ix; y = iy; z = iz; }
+    t3Vector(const t3vect& v) { x = v.x; y = v.y; z = v.z; }
     explicit t3Vector(const t4vect& v) { x = v.x; y = v.y; z = v.z; }
 };
+
+inline t3Vector t3vect::operator-() const { return t3Vector(-x, -y, -z); }
+inline t3Vector t3vect::operator-(const t3vect& b) const { return t3Vector(x - b.x, y - b.y, z - b.z); }
+inline t3Vector t3vect::operator*(float s) const { return t3Vector(x * s, y * s, z * s); }
+
+inline t3Vector t3vect::operator/(float s) const
+{
+    float k = 1.0f / s;
+    return t3Vector(x * k, y * k, z * k);
+}
+
+inline t3Vector t3vect::operator%(const t3vect& b) const
+{
+    return t3Vector(y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x);
+}
+
+/** The unit vector; the zero vector stays as it is. */
+inline t3Vector t3vect::operator!() const
+{
+    float length = ~*this;
+    if (length != 0.0f) return *this / length;
+    return *this;
+}
 
 // w is 1 in a position and 0 in a direction.
 struct t4Vector : t4vect {
