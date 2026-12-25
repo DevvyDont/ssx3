@@ -117,7 +117,7 @@ void cExecutionMan__cExecutionMan(cExecutionMan* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cExecutionMan_prepause__Fv);
+INCLUDE_ASM("bx/all_in_one_bx", prepause__13cExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Does nothing before a pause: the execution manager's prepause hook has an empty body.
@@ -128,7 +128,7 @@ void cExecutionMan::prepause()
 #endif
 
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cExecutionMan_postpause__Fv);
+INCLUDE_ASM("bx/all_in_one_bx", postpause__13cExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Does nothing after a pause: the execution manager's postpause hook has an empty body.
@@ -139,7 +139,7 @@ void cExecutionMan::postpause()
 #endif
 
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_isLoading);
+INCLUDE_ASM("bx/all_in_one_bx", isLoading__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Returns whether a module is loading: the loading module (+0x4) is not null.
@@ -154,7 +154,7 @@ bool cAppMan::isLoading()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_setGameRate);
+INCLUDE_ASM("bx/all_in_one_bx", setGameRate__7cAppManf);
 #ifdef SKIP_ASM
 /**
  * Sets the game rate (+0x24), the ticks per timer interrupt that cAppMan_timerFunction accumulates.
@@ -169,7 +169,7 @@ void cAppMan::setGameRate(float fparg0)
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_getTimerHz);
+INCLUDE_ASM("bx/all_in_one_bx", getTimerHz__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Returns the timer frequency (+0x10).
@@ -184,7 +184,7 @@ int cAppMan::getTimerHz()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_getTimerPeriod);
+INCLUDE_ASM("bx/all_in_one_bx", getTimerPeriod__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Returns the timer period (+0x14).
@@ -199,7 +199,7 @@ float cAppMan::getTimerPeriod()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_getGameRate);
+INCLUDE_ASM("bx/all_in_one_bx", getGameRate__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Returns the game rate (+0x24).
@@ -214,7 +214,7 @@ float cAppMan::getGameRate()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_getFrameRate);
+INCLUDE_ASM("bx/all_in_one_bx", getFrameRate__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Returns the damped frame rate (+0x2C) that cAppMan_mainLoop keeps.
@@ -229,7 +229,7 @@ float cAppMan::getFrameRate()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_getTick);
+INCLUDE_ASM("bx/all_in_one_bx", getTick__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Returns the update tick count (+0x1C).
@@ -244,7 +244,7 @@ int cAppMan::getTick()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_getTimerTick);
+INCLUDE_ASM("bx/all_in_one_bx", getTimerTick__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Returns the timer interrupt count (+0x18).
@@ -259,7 +259,7 @@ int cAppMan::getTimerTick()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_getAIUpdatesPerRender);
+INCLUDE_ASM("bx/all_in_one_bx", getAIUpdatesPerRender__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Returns the AI updates per render (+0xC).
@@ -274,7 +274,7 @@ int cAppMan::getAIUpdatesPerRender()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_setAIUpdatesPerRender);
+INCLUDE_ASM("bx/all_in_one_bx", setAIUpdatesPerRender__7cAppMani);
 #ifdef SKIP_ASM
 /**
  * Sets the AI updates per render (+0xC).
@@ -289,7 +289,7 @@ void cAppMan::setAIUpdatesPerRender(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_getActiveModule);
+INCLUDE_ASM("bx/all_in_one_bx", getActiveModule__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Returns the active module (ActiveModule).
@@ -304,7 +304,7 @@ cAppModule* cAppMan::getActiveModule()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_wakeup);
+INCLUDE_ASM("bx/all_in_one_bx", wakeup__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Wakes the execution manager: calls virtual entry 5 of the app manager's execution manager (+0x8).
@@ -317,7 +317,7 @@ void cAppMan::wakeup()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_wait);
+INCLUDE_ASM("bx/all_in_one_bx", wait__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Waits on the execution manager: calls virtual entry 4 of the app manager's execution manager (+0x8).
@@ -330,12 +330,12 @@ void cAppMan::wait()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_getCurrentThreadId);
+INCLUDE_ASM("bx/all_in_one_bx", getCurrentThreadId__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Returns the current thread id from the execution manager (+0x8, virtual entry 6), or -1 without one.
  *
- * Entry 6 of the PS2 execution manager's vtable cPS2ExecutionMan_vtbl is cPS2ExecutionMan_getCurrentThreadId, which returns GetThreadId(). Nothing in
+ * Entry 6 of the PS2 execution manager's vtable cPS2ExecutionMan_vtbl is cPS2ExecutionMan::getCurrentThreadId, which returns GetThreadId(). Nothing in
  * the C calls it.
  *
  * @return the thread id, or 0xFFFFFFFF
@@ -350,10 +350,10 @@ unsigned int cAppMan::getCurrentThreadId()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_prepause);
+INCLUDE_ASM("bx/all_in_one_bx", prepause__7cAppMan);
 #ifdef SKIP_ASM
 /**
- * Calls the execution manager's (+0x8) virtual entry 11, which is cExecutionMan_prepause in cExecutionMan_vtbl.
+ * Calls the execution manager's (+0x8) virtual entry 11, which is cExecutionMan::prepause in cExecutionMan_vtbl.
  *
  * Nothing in the C calls it.
  */
@@ -363,10 +363,10 @@ void cAppMan::prepause()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_postpause);
+INCLUDE_ASM("bx/all_in_one_bx", postpause__7cAppMan);
 #ifdef SKIP_ASM
 /**
- * Calls the execution manager's (+0x8) virtual entry 12, which is cExecutionMan_postpause in cExecutionMan_vtbl.
+ * Calls the execution manager's (+0x8) virtual entry 12, which is cExecutionMan::postpause in cExecutionMan_vtbl.
  *
  * Nothing in the C calls it.
  */
@@ -381,7 +381,7 @@ INCLUDE_ASM("bx/all_in_one_bx", cAppMan_getLoadTimer);
 /**
  * Returns the address of the app manager's load-progress timer (+0x38).
  *
- * The timer functions are cLoadTimer_startload, cLoadTimer_setnextpercent, cLoadTimer_update and cLoadTimer_endload. Nothing in the C calls it.
+ * The timer functions are cLoadTimer::startload, cLoadTimer::setnextpercent, cLoadTimer::update and cLoadTimer::endload. Nothing in the C calls it.
  *
  * @param appMan  the application manager
  * @return @p appMan + 0x38
@@ -405,7 +405,7 @@ extern "C" cAppMan* getAppMan(void) {
 }
 #endif
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cAppMan_lockThirtyFps);
+INCLUDE_ASM("bx/all_in_one_bx", lockThirtyFps__7cAppManb);
 #ifdef SKIP_ASM
 /**
  * Sets the 30 fps lock flag (+0x34) that cAppMan_mainLoop reads when deciding to render.
@@ -435,12 +435,12 @@ cPS2ExecutionMan::~cPS2ExecutionMan()
 extern "C" unsigned int GetThreadId(void* self);
 
 //100%
-INCLUDE_ASM("bx/all_in_one_bx", cPS2ExecutionMan_getCurrentThreadId__FPv);
+INCLUDE_ASM("bx/all_in_one_bx", getCurrentThreadId__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Returns the current thread's id (GetThreadId).
  *
- * Entry 6 of the PS2 execution manager's vtable cPS2ExecutionMan_vtbl, the entry cAppMan_getCurrentThreadId calls.
+ * Entry 6 of the PS2 execution manager's vtable cPS2ExecutionMan_vtbl, the entry cAppMan::getCurrentThreadId calls.
  *
  * @return GetThreadId's result
  */

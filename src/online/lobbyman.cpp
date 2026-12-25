@@ -2466,7 +2466,7 @@ void LobbyMan::joinRoom(const char* name, const char* password)
 INCLUDE_ASM("online/lobbyman", LobbyMan_onroomselected);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cBXString_Reset(void* self);
+extern "C" void Reset__9cBXString(void* self);
 
 static inline void post_D8F8(LobbyMan* self, online_Event* msg)
 {
@@ -2478,7 +2478,7 @@ static inline void post_D8F8(LobbyMan* self, online_Event* msg)
  * Handles the lobby server's reply to the room-join ('move') request.
  *
  * Sets mState to 1. On success it stores the reply's "NAME" in mRoomName and pushes an Event of type 220 onto
- * mEventList; otherwise it empties mRoomName (cBXString_Reset) and pushes a type-258 error event (vtable
+ * mEventList; otherwise it empties mRoomName (cBXString::Reset) and pushes a type-258 error event (vtable
  * online_ErrorEvent_vtbl) carrying the status. Called only from the LobbyApi callback thunk LobbyMan_LobbyFunctor_onroomselected_invoke.
  *
  * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
@@ -4226,13 +4226,13 @@ INCLUDE_ASM("online/lobbyman", LobbyMan_resetNewAccount);
 /**
  * Resets the lobby manager's new-account form (mNewAccount) to its defaults.
  *
- * Empties its five strings (mName, mPassword, mConfirmPassword, mMail, mParentMail) with cBXString_Reset and sets mSpam
- * to {1, 1}, mBornMonth and mBornDay to 1, mBornYear to 1985, mGender to 0 and mLegalAccepted to 0. mNameOptions and
- * the mChange* flags are left alone. The constructor LobbyMan::LobbyMan and the account screens call it.
+ * Empties its five strings (mName, mPassword, mConfirmPassword, mMail, mParentMail) with cBXString::Reset and sets
+ * mSpam to {1, 1}, mBornMonth and mBornDay to 1, mBornYear to 1985, mGender to 0 and mLegalAccepted to 0. mNameOptions
+ * and the mChange* flags are left alone. The constructor LobbyMan::LobbyMan and the account screens call it.
  */
 void LobbyMan::resetNewAccount()
 {
-    cBXString_Reset((char*)&mNewAccount);
+    Reset__9cBXString((char*)&mNewAccount);
     mNewAccount.mPassword.Reset();
     mNewAccount.mConfirmPassword.Reset();
     mNewAccount.mMail.Reset();

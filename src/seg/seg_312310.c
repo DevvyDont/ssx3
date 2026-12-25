@@ -240,7 +240,7 @@ DItype __muldi3 (DItype u, DItype v) __asm__("__muldi3");
  * Multiplies two 64-bit integers (GCC runtime helper; the R5900 has no 64-bit multiply).
  *
  * Multiplies the low words to 64 bits (multu) and adds the two cross products into the high word. Callers include
- * cDynamicMemMan_sYSTRIm, libmpeg_computeTimeStamps and the soft-float multiply dpmul.
+ * cDynamicMemMan::sYSTRIm, libmpeg_computeTimeStamps and the soft-float multiply dpmul.
  *
  * @param lhs  the first factor
  * @param rhs  the second factor

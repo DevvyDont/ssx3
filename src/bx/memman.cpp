@@ -15,7 +15,7 @@ INCLUDE_ASM("bx/memman", cMemMan_totalUnused);
 /**
  * Returns the free bytes in the dynamic heap.
  *
- * Locks cMemMan_m_mutex, takes cDynamicMemMan_dlmallinfo's mallinfo of TheDynamicMemMan and returns cMemMan_m_heapSize minus its
+ * Locks cMemMan_m_mutex, takes cDynamicMemMan::dlmallinfo's mallinfo of TheDynamicMemMan and returns cMemMan_m_heapSize minus its
  * uordblks (the bytes handed out), then unlocks. On Tour calls cDynamicMemMan::totalUsed, which retail inlines.
  *
  * @return the unused heap bytes
@@ -66,7 +66,7 @@ extern "C" void MEM_clear(void* p, unsigned int n);
  * Allocates memory from the fixed-size block pools or the dynamic heap.
  *
  * A request of 1-0x200 bytes with @p top clear uses cMemBlockMan_alloc (cMemBlockMan::alloc). Otherwise the alignment is
- * raised to at least 16 and TheDynamicMemMan allocates from the top (cDynamicMemMan_allocAlignHdr) or bottom (cDynamicMemMan_allocAlign) of the
+ * raised to at least 16 and TheDynamicMemMan allocates from the top (cDynamicMemMan::allocAlignHdr) or bottom (cDynamicMemMan::allocAlign) of the
  * heap. A negative @p flags fills the new block with MEM_clear.
  *
  * @param size  bytes wanted
@@ -104,7 +104,7 @@ extern "C" int PlatPresFree(void* block);
 /**
  * Frees memory from either the block pools or the dynamic heap.
  *
- * Null is ignored. A block-pool address (cMemBlockMan_isMemBlock) goes to cMemBlockMan_free, anything else to cDynamicMemMan_free__FPv on
+ * Null is ignored. A block-pool address (cMemBlockMan_isMemBlock) goes to cMemBlockMan_free, anything else to cDynamicMemMan::free on
  * TheDynamicMemMan.
  *
  * @param block  the block to free, or null
@@ -137,7 +137,7 @@ INCLUDE_ASM("bx/memman", cMemMan_internalBlockSize);
 /**
  * Returns the usable size of a block: its pool's block size, or for a heap block its usable size in the dynamic heap.
  *
- * cMemBlockMan_blockSize gives 8 to 512 for an address inside one of the cMemBlockMan pools; otherwise cDynamicMemMan_dlmalloc_usable_size measures
+ * cMemBlockMan_blockSize gives 8 to 512 for an address inside one of the cMemBlockMan pools; otherwise cDynamicMemMan::dlmalloc_usable_size measures
  * the chunk in TheDynamicMemMan. blockSize returns it under the cMemMan mutex and cMemMan_internalResizeBlock uses it
  * for the old block.
  *

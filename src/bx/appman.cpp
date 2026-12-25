@@ -11,7 +11,7 @@ INCLUDE_ASM("bx/appman", func_00316CC8);
 /**
  * Does nothing.
  *
- * Last function of the blockman unit, after the free routine cBlockMan_free. Nothing calls it.
+ * Last function of the blockman unit, after the free routine cBlockMan::free. Nothing calls it.
  */
 extern "C" void func_00316CC8(void) {
 
@@ -121,7 +121,7 @@ void cAppMan__cAppMan(void* vself, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("bx/appman", cAppMan_run);
+INCLUDE_ASM("bx/appman", run__7cAppManP13cExecutionManiPPc);
 #ifdef SKIP_ASM
 struct cAppMan;
 
@@ -167,7 +167,7 @@ int cAppMan::run(cExecutionMan* exec, int ac, char** av)
 
 
 //100%
-INCLUDE_ASM("bx/appman", cAppMan_setNextModule__FP7cAppManUi);
+INCLUDE_ASM("bx/appman", setNextModule__7cAppManP10cAppModule);
 #ifdef SKIP_ASM
 /**
  * Records which module the application manager should switch to next (mainLoop loads it).
@@ -183,8 +183,8 @@ void cAppMan::setNextModule(cAppModule* next)
 //100%
 INCLUDE_ASM("bx/appman", cAppMan_mainLoop);
 #ifdef SKIP_ASM
-// PORT: cAppMan_checkHalt returns int; the main loop ignores it (void call here).
-void cAppMan_checkHalt_v(cAppMan* self) __asm__("cAppMan_checkHalt__FP7cAppMan");
+// PORT: cAppMan::checkHalt returns int; the main loop ignores it (void call here).
+void cAppMan_checkHalt_v(cAppMan* self) __asm__("checkHalt__7cAppMan");
 // PORT: func_00319D10 takes no arguments at this call site.
 void func_00319D10_0() __asm__("func_00319D10__FPv");
 // PORT: func_00319D18 is called with (1, 1) here.
@@ -288,7 +288,7 @@ extern "C" void cAppMan_mainLoop(void* appMan)
 #endif
 
 //100%
-INCLUDE_ASM("bx/appman", cAppMan_halt);
+INCLUDE_ASM("bx/appman", halt__7cAppManPFPv_vPv);
 #ifdef SKIP_ASM
 /**
  * Halts through the execution manager: passes the halt callback and its data to cExecutionMan::halt() on the app
@@ -304,12 +304,12 @@ void cAppMan::halt(void (*callback)(void*), void* data)
 #endif
 
 //100%
-INCLUDE_ASM("bx/appman", cAppMan_checkHalt__FP7cAppMan);
+INCLUDE_ASM("bx/appman", checkHalt__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Asks the execution manager whether execution should halt.
  *
- * @return the result of cExecutionMan_checkHalt(ExecutionMan, 1)
+ * @return the result of cExecutionMan::checkHalt(ExecutionMan, 1)
  */
 int cAppMan::checkHalt()
 {
@@ -325,7 +325,7 @@ INCLUDE_ASM("bx/appman", cAppMan_timerFunction__FPv);
  *
  * Increments TimerTick (+0x18), adds GameRate (+0x24) to the fractional tick FracTick (+0x28), calls the app manager's
  * virtual slot 7 once per whole tick crossed and keeps the remainder, then calls the execution manager's (+0x8) virtual
- * slot 5. cExecutionMan_timerFunction calls it on cAppMan_TheAppMan.
+ * slot 5. cExecutionMan::timerFunction calls it on cAppMan_TheAppMan.
  *
  * @param appMan  the application manager
  * @return no meaningful value; the body sets no return value
@@ -351,7 +351,7 @@ int cAppMan_timerFunction(void* appMan)
 #endif
 
 //100%
-INCLUDE_ASM("bx/appman", cAppMan_loadexecpurge);
+INCLUDE_ASM("bx/appman", loadexecpurge__7cAppMan);
 #ifdef SKIP_ASM
 /**
  * Tells the execution manager to purge (virtual slot 3), then deletes it (slot 1, its destructor, with flags 3).

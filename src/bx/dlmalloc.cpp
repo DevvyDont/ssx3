@@ -11,7 +11,7 @@ INCLUDE_ASM("bx/dlmalloc", largebin_index);
 /**
  * Returns the large-bin index (32 to 95) for a chunk size, from its highest set bit and the next two bits.
  *
- * Sizes of 0x1000000 or more give 95. cDynamicMemMan_dlmalloc uses it to find the bin to search and to file chunks.
+ * Sizes of 0x1000000 or more give 95. cDynamicMemMan::dlmalloc uses it to find the bin to search and to file chunks.
  *
  * @param sz  the chunk size in bytes
  * @return the bin index
@@ -48,7 +48,7 @@ INCLUDE_ASM("bx/dlmalloc", malloc_init_state__FPv);
  * Points both links of the 95 bins (from +0x38) at themselves, sets the fastbin limit (+0x0) to 0x50 keeping its low
  * two flag bits, trim threshold 0x8000 (+0x344), mmap threshold 0x40000 (+0x34C), top pad and mmap count 0 (+0x348,
  * +0x354), page size 0x1000 (+0x35C), the contiguous flag (bit 0 of +0x360) and the top (+0x30) to the first bin.
- * cDynamicMemMan_malloc_consolidate calls it on a state whose fastbin limit is still 0.
+ * cDynamicMemMan::malloc_consolidate calls it on a state whose fastbin limit is still 0.
  */
 void malloc_init_state(void* vself)
 {
@@ -73,23 +73,23 @@ void malloc_init_state(void* vself)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_sYSMALLOc);
+INCLUDE_ASM("bx/dlmalloc", sYSMALLOc__14cDynamicMemManUiP12malloc_state);
 #ifdef SKIP_ASM
 // dlmalloc 2.7 sYSMALLOc()
-extern "C" void* cDynamicMemMan_dlmalloc(cDynamicMemMan* ms, unsigned int bytes);
-extern "C" void cDynamicMemMan_malloc_consolidate(cDynamicMemMan* ms, malloc_state* av);
+extern "C" void* dlmalloc__14cDynamicMemManUi(cDynamicMemMan* ms, unsigned int bytes);
+extern "C" void malloc_consolidate__14cDynamicMemManP12malloc_state(cDynamicMemMan* ms, malloc_state* av);
 
 
 
 /**
- * Gets more memory for the heap from its core (cDynamicMemMan_dlmorecore) and allocates a chunk of @p nb bytes from the grown top.
+ * Gets more memory for the heap from its core (cDynamicMemMan::dlmorecore) and allocates a chunk of @p nb bytes from the grown top.
  *
- * When fast chunks exist (bit 1 of +0x0) it consolidates them (cDynamicMemMan_malloc_consolidate) and retries cDynamicMemMan_dlmalloc instead.
- * Otherwise it asks cDynamicMemMan_dlmorecore for nb + top pad + 16 bytes rounded to the page (less the old top when the core is
+ * When fast chunks exist (bit 1 of +0x0) it consolidates them (cDynamicMemMan::malloc_consolidate) and retries cDynamicMemMan::dlmalloc instead.
+ * Otherwise it asks cDynamicMemMan::dlmorecore for nb + top pad + 16 bytes rounded to the page (less the old top when the core is
  * contiguous), fixes up a foreign or misaligned break with a second request, frees the old top when the new memory is
  * not adjacent, and updates sbrked_mem and its maxima.
  *
- * Returns the chunk carved from the new top, or sets *__errno() to 12 (ENOMEM) and returns null. cDynamicMemMan_dlmalloc
+ * Returns the chunk carved from the new top, or sets *__errno() to 12 (ENOMEM) and returns null. cDynamicMemMan::dlmalloc
  * ends with it.
  *
  * @param nb  the padded chunk size needed
@@ -226,7 +226,7 @@ void* cDynamicMemMan::sYSMALLOc(unsigned int nb, malloc_state* av)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_sYSTRIm);
+INCLUDE_ASM("bx/dlmalloc", sYSTRIm__14cDynamicMemManUiP12malloc_state);
 #ifdef SKIP_ASM
 // PORT: libgcc 64-bit helpers called by name so the relocations match
 // (__divdi3 / __muldi3 in the retail ELF's unnamed libgcc copy).
@@ -236,7 +236,7 @@ extern "C" int64_t __muldi3(int64_t a, int64_t b);
 
 
 /**
- * Gives unused memory at the top of the heap back to its core (cDynamicMemMan_dlmorecore with a negative size), keeping @p topPad
+ * Gives unused memory at the top of the heap back to its core (cDynamicMemMan::dlmorecore with a negative size), keeping @p topPad
  * bytes.
  *
  * Releases whole pages only, and only when the core's current end is still the top chunk's end; updates the top size
@@ -280,7 +280,7 @@ bool cDynamicMemMan::sYSTRIm(unsigned int topPad, malloc_state* av)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlmalloc);
+INCLUDE_ASM("bx/dlmalloc", dlmalloc__14cDynamicMemManUi);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // dlmalloc 2.7.0 malloc()
@@ -292,8 +292,8 @@ INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlmalloc);
  *
  * Sizes of 0xFFFFFFE0 or more set *__errno() to 12 (ENOMEM) and return null. Otherwise it tries the fast bins,
  * the small bins, the unsorted chunks (filing them into their bins, largebin_index for large ones), the best-fitting
- * larger bin through the bin map, then the top chunk, and finally grows the heap with cDynamicMemMan_sYSMALLOc. Every other
- * allocator here (cDynamicMemMan_alloc, calloc, realloc, memalign, cDynamicMemMan_iALLOc) goes through it.
+ * larger bin through the bin map, then the top chunk, and finally grows the heap with cDynamicMemMan::sYSMALLOc. Every other
+ * allocator here (cDynamicMemMan::alloc, calloc, realloc, memalign, cDynamicMemMan::iALLOc) goes through it.
  *
  * @param bytes  the size requested
  * @return the memory, or null
@@ -502,16 +502,16 @@ use_top:
 #endif
 
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlfree);
+INCLUDE_ASM("bx/dlmalloc", dlfree__14cDynamicMemManPv);
 #ifdef SKIP_ASM
-// PORT: the unit declares cDynamicMemMan_dlfree(void*); the body really takes (ms, mem).
+// PORT: the unit declares cDynamicMemMan::dlfree(void*); the body really takes (ms, mem).
 
 /**
  * Releases a heap block back to the dynamic memory manager (dlmalloc's free).
  *
  * Small chunks go to their fast bin; others are merged with free neighbours and put in the unsorted bin, or merged into
- * the top chunk, which may then be trimmed (cDynamicMemMan_sYSTRIm) after consolidating the fast bins (cDynamicMemMan_malloc_consolidate). The C
- * definition is cDynamicMemMan_dlfree, bound by asm label because the unit declares cDynamicMemMan_dlfree with one argument.
+ * the top chunk, which may then be trimmed (cDynamicMemMan::sYSTRIm) after consolidating the fast bins (cDynamicMemMan::malloc_consolidate). The C
+ * definition is cDynamicMemMan::dlfree, bound by asm label because the unit declares cDynamicMemMan::dlfree with one argument.
  *
  * @param mem  the block to free, or null
  */
@@ -596,7 +596,7 @@ void cDynamicMemMan::dlfree(void* mem)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_malloc_consolidate);
+INCLUDE_ASM("bx/dlmalloc", malloc_consolidate__14cDynamicMemManP12malloc_state);
 #ifdef SKIP_ASM
 /**
  * Merges every chunk in the fast bins with its free neighbours and moves the results to the unsorted bin or the top.
@@ -678,13 +678,13 @@ void cDynamicMemMan::malloc_consolidate(malloc_state* av)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlrealloc);
+INCLUDE_ASM("bx/dlmalloc", dlrealloc__14cDynamicMemManPvUi);
 #ifdef SKIP_ASM
 /**
  * Resizes an allocation (dlmalloc 2.7's realloc), in place when it can.
  *
- * A null @p oldmem allocates with cDynamicMemMan_dlmalloc. Otherwise it grows into the top or a free next chunk, or allocates a
- * new block, copies the contents (MEM_copy) and frees the old one with cDynamicMemMan_dlfree; any surplus is split off
+ * A null @p oldmem allocates with cDynamicMemMan::dlmalloc. Otherwise it grows into the top or a free next chunk, or allocates a
+ * new block, copies the contents (MEM_copy) and frees the old one with cDynamicMemMan::dlfree; any surplus is split off
  * and freed. Sizes of 0xFFFFFFE0 or more set *__errno() to 12 (ENOMEM) and return null.
  *
  * @param oldmem  the allocation to resize, or null
@@ -812,8 +812,8 @@ INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlmemalign);
 /**
  * Allocates @p bytes aligned to a power of two of at least @p alignment (dlmalloc 2.7's memalign).
  *
- * An alignment of 16 or less is a plain cDynamicMemMan_dlmalloc. Otherwise it over-allocates by the alignment, frees the leading
- * part and any surplus tail (cDynamicMemMan_dlfree) and returns the aligned chunk. cDynamicMemMan_dlvalloc and cDynamicMemMan_dlpvalloc call
+ * An alignment of 16 or less is a plain cDynamicMemMan::dlmalloc. Otherwise it over-allocates by the alignment, frees the leading
+ * part and any surplus tail (cDynamicMemMan::dlfree) and returns the aligned chunk. cDynamicMemMan_dlvalloc and cDynamicMemMan_dlpvalloc call
  * it with the page size.
  *
  * @param ms  the heap manager; its first word points to the malloc state
@@ -900,7 +900,7 @@ INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlmemalignhdr);
  * Allocates memory so that the address @p offset bytes into it is aligned to @p alignment (memalign with a header).
  *
  * Works like cDynamicMemMan_dlmemalign on bytes + offset. Likely bug: for an alignment of 16 or less it returns
- * cDynamicMemMan_dlmalloc(bytes) without adding the offset, so the block lacks the header's room.
+ * cDynamicMemMan::dlmalloc(bytes) without adding the offset, so the block lacks the header's room.
  *
  * @param ms  the heap manager; its first word points to the malloc state
  * @param alignment  the alignment wanted
@@ -977,12 +977,12 @@ extern "C" void* cDynamicMemMan_dlmemalignhdr(void* ms, unsigned int alignment, 
 #endif
 
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlcalloc);
+INCLUDE_ASM("bx/dlmalloc", dlcalloc__14cDynamicMemManUiUi);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
 
 /**
- * Allocates @p n * @p elem_size bytes with cDynamicMemMan_dlmalloc and zeroes them (dlmalloc 2.7's calloc).
+ * Allocates @p n * @p elem_size bytes with cDynamicMemMan::dlmalloc and zeroes them (dlmalloc 2.7's calloc).
  *
  * Small chunks are cleared word by word, larger ones with MEM_fill. The product is not checked for overflow.
  *
@@ -1031,10 +1031,10 @@ void* cDynamicMemMan::dlcalloc(unsigned int n, unsigned int elem_size)
 }
 #endif
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlcfree);
+INCLUDE_ASM("bx/dlmalloc", dlcfree__14cDynamicMemManPv);
 #ifdef SKIP_ASM
 /**
- * Frees an allocation through cDynamicMemMan_dlfree.
+ * Frees an allocation through cDynamicMemMan::dlfree.
  *
  * @param mem  the allocation
  */
@@ -1044,12 +1044,12 @@ void cDynamicMemMan::dlcfree(void* mem)
 }
 #endif
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlindependent_calloc);
+INCLUDE_ASM("bx/dlmalloc", dlindependent_calloc__14cDynamicMemManUiUiPPv);
 #ifdef SKIP_ASM
-extern "C" void* cDynamicMemMan_iALLOc(cDynamicMemMan* ms, unsigned int n, unsigned int* sizes, int opts, void** chunks);
+extern "C" void* iALLOc__14cDynamicMemManUiPUiiPPv(cDynamicMemMan* ms, unsigned int n, unsigned int* sizes, int opts, void** chunks);
 
 /**
- * Allocates @p n zeroed elements of @p elem_size bytes as separate chunks in one block (cDynamicMemMan_iALLOc with options 3).
+ * Allocates @p n zeroed elements of @p elem_size bytes as separate chunks in one block (cDynamicMemMan::iALLOc with options 3).
  *
  * @param ms  the heap manager; its first word points to the malloc state
  * @param n  the number of elements
@@ -1065,10 +1065,10 @@ void* cDynamicMemMan::dlindependent_calloc(unsigned int n, unsigned int elem_siz
 }
 #endif
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlindependent_comalloc);
+INCLUDE_ASM("bx/dlmalloc", dlindependent_comalloc__14cDynamicMemManUiPUiPPv);
 #ifdef SKIP_ASM
 /**
- * Allocates @p n chunks of the sizes in @p sizes in one block (cDynamicMemMan_iALLOc with options 0).
+ * Allocates @p n chunks of the sizes in @p sizes in one block (cDynamicMemMan::iALLOc with options 0).
  *
  * @param ms  the heap manager; its first word points to the malloc state
  * @param n  the number of chunks
@@ -1083,15 +1083,15 @@ void* cDynamicMemMan::dlindependent_comalloc(unsigned int n, unsigned int* sizes
 }
 #endif
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_iALLOc);
+INCLUDE_ASM("bx/dlmalloc", iALLOc__14cDynamicMemManUiPUiiPPv);
 #ifdef SKIP_ASM
 /**
  * Allocates @p n chunks from one block and returns an array of pointers to them (the worker behind dlmalloc 2.7's
  * independent_calloc and independent_comalloc).
  *
  * Bit 0 of @p opts means all elements have the size *@p sizes, bit 1 zeroes the contents. Without @p chunks the pointer
- * array is carved from the same block. The mmap count limit (+0x354) is set to 0 around the cDynamicMemMan_dlmalloc call. @p n of
- * 0 returns @p chunks, or cDynamicMemMan_dlmalloc(0) when that is null.
+ * array is carved from the same block. The mmap count limit (+0x354) is set to 0 around the cDynamicMemMan::dlmalloc call. @p n of
+ * 0 returns @p chunks, or cDynamicMemMan::dlmalloc(0) when that is null.
  *
  * @param n  the number of chunks
  * @param sizes  the chunk sizes (one size when bit 0 of @p opts is set)
@@ -1187,7 +1187,7 @@ INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlvalloc);
 /**
  * Allocates @p bytes aligned to the page size (+0x35C of the malloc state) with cDynamicMemMan_dlmemalign.
  *
- * Sets the state up first (cDynamicMemMan_malloc_consolidate) when its fastbin limit is still 0.
+ * Sets the state up first (cDynamicMemMan::malloc_consolidate) when its fastbin limit is still 0.
  *
  * @param ms  the heap manager; its first word points to the malloc state
  * @param bytes  the size requested
@@ -1208,7 +1208,7 @@ INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlpvalloc);
 /**
  * Allocates @p bytes rounded up to whole pages, page-aligned, with cDynamicMemMan_dlmemalign.
  *
- * Sets the state up first (cDynamicMemMan_malloc_consolidate) when its fastbin limit is still 0. The page size is +0x35C of the malloc
+ * Sets the state up first (cDynamicMemMan::malloc_consolidate) when its fastbin limit is still 0. The page size is +0x35C of the malloc
  * state.
  *
  * @param ms  the heap manager; its first word points to the malloc state
@@ -1229,8 +1229,8 @@ extern "C" void* cDynamicMemMan_dlpvalloc(void** ms, unsigned int bytes)
 INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlmalloc_trim);
 #ifdef SKIP_ASM
 /**
- * Consolidates the fast bins (cDynamicMemMan_malloc_consolidate) and returns unused top memory beyond @p topPad to the core
- * (cDynamicMemMan_sYSTRIm).
+ * Consolidates the fast bins (cDynamicMemMan::malloc_consolidate) and returns unused top memory beyond @p topPad to the core
+ * (cDynamicMemMan::sYSTRIm).
  *
  * @param ms  the heap manager; its first word points to the malloc state
  * @param topPad  bytes to keep above what is in use
@@ -1246,7 +1246,7 @@ extern "C" int cDynamicMemMan_dlmalloc_trim(void** ms, unsigned int topPad)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlmalloc_usable_size__FPvT0);
+INCLUDE_ASM("bx/dlmalloc", dlmalloc_usable_size__14cDynamicMemManPv);
 #ifdef SKIP_ASM
 /**
  * Returns how many bytes of an allocation can be used: its chunk size minus the header overhead.
@@ -1274,13 +1274,13 @@ unsigned int cDynamicMemMan::dlmalloc_usable_size(void* mem)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlmallinfo);
+INCLUDE_ASM("bx/dlmalloc", dlmallinfo__14cDynamicMemMan);
 #ifdef SKIP_ASM
 /**
  * Returns heap statistics: free and used totals, block counts and the top size (dlmalloc 2.7's mallinfo).
  *
  * Counts the fast bins and walks every regular bin; unlike dlmalloc it stops a bin walk early when the links loop back
- * on themselves. A state with no top yet is set up first (cDynamicMemMan_malloc_consolidate). The structure is returned by value.
+ * on themselves. A state with no top yet is set up first (cDynamicMemMan::malloc_consolidate). The structure is returned by value.
  *
  * @return the statistics
  */
@@ -1348,14 +1348,14 @@ INCLUDE_ASM("bx/dlmalloc", func_0031FE28);
 /**
  * Does nothing (empty body).
  *
- * Sits between cDynamicMemMan_dlmallinfo and cDynamicMemMan_dlmallopt, where dlmalloc 2.7 defines its statistics printer. Nothing calls it.
+ * Sits between cDynamicMemMan::dlmallinfo and cDynamicMemMan::dlmallopt, where dlmalloc 2.7 defines its statistics printer. Nothing calls it.
  */
 extern "C" void func_0031FE28(void) {
 
 }
 #endif
 //100%
-INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_dlmallopt);
+INCLUDE_ASM("bx/dlmalloc", dlmallopt__14cDynamicMemManiUi);
 #ifdef SKIP_ASM
 /**
  * Sets a heap parameter and returns whether the value was accepted (dlmalloc 2.7's mallopt).

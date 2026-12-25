@@ -45,7 +45,7 @@ cBXString* cBXString::cBXString1(cBXString* other)
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_Realloc);
+INCLUDE_ASM("bx/bxstring", Realloc__9cBXStringi);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label.
 // Declared as an operator new so gcc treats the result as fresh (malloc-like) memory.
@@ -56,7 +56,7 @@ void* operator new(unsigned int size, const char* tag, int flags, int d) __asm__
  *
  * Allocates size + 0xD bytes tagged "cStringData" (flags 0x20000000): a tStringData header {NumRefs 1,
  * DataLength size, AllocLength size}, the text, and a 0 at [size]. It does not release the old buffer;
- * callers run cBXString_Reset() first.
+ * callers run cBXString::Reset() first.
  *
  * @param size  number of characters to make room for
  */
@@ -77,7 +77,7 @@ void cBXString::Realloc(int size)
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_Reset);
+INCLUDE_ASM("bx/bxstring", Reset__9cBXString);
 #ifdef SKIP_ASM
 extern char cBXString_emptyText[];
 
@@ -103,7 +103,7 @@ void cBXString::Reset()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/bxstring", cBXString_copyBeforeWrite);
+INCLUDE_ASM("bx/bxstring", copyBeforeWrite__9cBXString);
 #ifdef SKIP_ASM
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 
@@ -129,7 +129,7 @@ void cBXString::copyBeforeWrite()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/bxstring", cBXString_Resize);
+INCLUDE_ASM("bx/bxstring", Resize__9cBXStringi);
 #ifdef SKIP_ASM
 /**
  * Makes sure the string owns a buffer for at least @p size characters, discarding the text if it reallocates.
@@ -153,12 +153,12 @@ void cBXString::Resize(int size)
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_allocCopy);
+INCLUDE_ASM("bx/bxstring", allocCopy__C9cBXStringR9cBXStringiii);
 #ifdef SKIP_ASM
 /**
  * Copies @p len characters of @p src, from offset @p pos, into a fresh buffer of @p dst with room for @p extra more.
  *
- * When len + extra is 0, @p dst becomes the shared empty string (cBXString_EmptyString). Otherwise cBXString_Realloc
+ * When len + extra is 0, @p dst becomes the shared empty string (cBXString_EmptyString). Otherwise cBXString::Realloc
  * gives @p dst a new buffer of len + extra characters and func_0041605C copies the text; the old buffer of @p dst is
  * not released, so it is meant to be empty.
  *
@@ -225,7 +225,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_cBXString2);
 /**
  * Constructs a string object holding a copy of a C string.
  *
- * Starts from the shared empty string (cBXString_EmptyString); for a non-empty @p str, cBXString_Realloc() allocates room
+ * Starts from the shared empty string (cBXString_EmptyString); for a non-empty @p str, cBXString::Realloc() allocates room
  * for its length and the characters are copied in.
  *
  * @param str  the text to copy; null counts as empty
@@ -255,8 +255,8 @@ INCLUDE_ASM("bx/bxstring", cBXString_cBXString3);
  * Constructs a string from at most @p n characters of a C string.
  *
  * Starts as the shared empty string (cBXString_EmptyString); @p n is clamped to strlen(@p str), and a non-zero count
- * gets a buffer from cBXString_Realloc and a copy of the text. @p str must not be null. The camera trigger factory uses
- * it to cut a word out of a line.
+ * gets a buffer from cBXString::Realloc and a copy of the text. @p str must not be null. The camera trigger factory
+ * uses it to cut a word out of a line.
  *
  * @param str  the source text
  * @param n  the most characters to take
@@ -277,12 +277,12 @@ cBXString* cBXString::cBXString3(const char* str, int n)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/bxstring", cBXString_InitFromCString);
+INCLUDE_ASM("bx/bxstring", InitFromCString__9cBXStringiPCc);
 #ifdef SKIP_ASM
 /**
  * Sets the string to the first @p len characters of a C string.
  *
- * Makes sure it owns a buffer of @p len characters (cBXString_Resize()), copies the text, sets DataLength and
+ * Makes sure it owns a buffer of @p len characters (cBXString::Resize()), copies the text, sets DataLength and
  * the terminator. When the result is the empty string (len 0 on a shared buffer) nothing is written.
  *
  * @param len  number of characters to copy
@@ -307,7 +307,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorE);
  * Assigns another string to this one (operator=), sharing its buffer when it can.
  *
  * Does nothing when both hold the same text. When this buffer is locked (negative NumRefs, not the empty
- * string) or the other's is static or locked, copies the characters with cBXString_InitFromCString();
+ * string) or the other's is static or locked, copies the characters with cBXString::InitFromCString();
  * otherwise releases this buffer and shares the other's, incrementing NumRefs.
  *
  * @param other  the string to assign
@@ -338,7 +338,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorE1);
 /**
  * Constructs a string from a C string.
  *
- * Initialises it with cBXString_InitFromCString() using strlen(@p str); a null @p str gives an empty string.
+ * Initialises it with cBXString::InitFromCString() using strlen(@p str); a null @p str gives an empty string.
  *
  * @param str  NUL-terminated text, or 0
  * @return self
@@ -356,12 +356,12 @@ cBXString* cBXString::operatorE1(const char* str)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/bxstring", cBXString_concatCopy);
+INCLUDE_ASM("bx/bxstring", concatCopy__9cBXStringiPCciT2);
 #ifdef SKIP_ASM
 /**
  * Builds the string from two pieces: @p len1 characters of @p src1 followed by @p len2 characters of @p src2.
  *
- * Allocates a fresh buffer of len1 + len2 (cBXString_Realloc()) and copies both pieces; when both lengths are
+ * Allocates a fresh buffer of len1 + len2 (cBXString::Realloc()) and copies both pieces; when both lengths are
  * 0 it leaves the string untouched. Callers release the old buffer first.
  *
  * @param len1  length of the first piece
@@ -388,7 +388,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus);
 /**
  * Returns the concatenation of two strings (MFC CString's operator+).
  *
- * cBXString_concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
+ * cBXString::concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
  * local (cBXString_cBXString1) in the caller's result slot, and the local is destroyed (~cBXString).
  *
  * @param left  the first string
@@ -410,7 +410,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus1);
 /**
  * Returns a string followed by a C string (null counts as empty).
  *
- * cBXString_concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
+ * cBXString::concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
  * local (cBXString_cBXString1) in the caller's result slot, and the local is destroyed (~cBXString).
  * The world, world cache and game loader use it to build file paths.
  *
@@ -440,7 +440,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus2);
 /**
  * Returns a C string (null counts as empty) followed by a string.
  *
- * cBXString_concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
+ * cBXString::concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
  * local (cBXString_cBXString1) in the caller's result slot, and the local is destroyed (~cBXString).
  * The world, world cache and game loader use it to put a directory in front of a name.
  *
@@ -468,7 +468,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus3);
 /**
  * Returns a string followed by one character.
  *
- * cBXString_concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
+ * cBXString::concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
  * local (cBXString_cBXString1) in the caller's result slot, and the local is destroyed (~cBXString).
  * Nothing in the C calls it.
  *
@@ -491,7 +491,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus4);
 /**
  * Returns one character followed by a string.
  *
- * cBXString_concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
+ * cBXString::concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
  * local (cBXString_cBXString1) in the caller's result slot, and the local is destroyed (~cBXString).
  * Nothing in the C calls it.
  *
@@ -510,13 +510,13 @@ cBXString operator+(char ch, const cBXString& right)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/bxstring", cBXString_ConcatImpl);
+INCLUDE_ASM("bx/bxstring", ConcatImpl__9cBXStringiPCc);
 #ifdef SKIP_ASM
 /**
  * Appends @p len characters of @p str to the string, in place when its buffer is private and big enough.
  *
  * When the buffer is shared or AllocLength < DataLength + len, it keeps a reference to the old text, releases
- * the buffer and rebuilds the string with cBXString_concatCopy(); otherwise it copies the text to the end,
+ * the buffer and rebuilds the string with cBXString::concatCopy(); otherwise it copies the text to the end,
  * adds @p len to DataLength and writes the terminator.
  *
  * @param len  number of characters to append
@@ -546,12 +546,12 @@ void cBXString::ConcatImpl(int len, const char* str)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/bxstring", cBXString_Concat);
+INCLUDE_ASM("bx/bxstring", Concat__9cBXStringPCc);
 #ifdef SKIP_ASM
 /**
  * Appends a C string to this string.
  *
- * Passes strlen(@p str) and the text to cBXString_ConcatImpl(); a null @p str appends nothing.
+ * Passes strlen(@p str) and the text to cBXString::ConcatImpl(); a null @p str appends nothing.
  *
  * @param str  NUL-terminated text to append, or 0
  * @return self
@@ -569,10 +569,10 @@ cBXString* cBXString::Concat(const char* str)
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_operatorPlusE);
+INCLUDE_ASM("bx/bxstring", operatorPlusE__9cBXStringc);
 #ifdef SKIP_ASM
 /**
- * Appends one character to the string (cBXString_ConcatImpl with a length of 1).
+ * Appends one character to the string (cBXString::ConcatImpl with a length of 1).
  *
  * Nothing in the C calls it.
  *
@@ -588,10 +588,10 @@ cBXString* cBXString::operatorPlusE(char ch)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/bxstring", cBXString_operatorPlusE1);
+INCLUDE_ASM("bx/bxstring", operatorPlusE1__9cBXStringP9cBXString);
 #ifdef SKIP_ASM
 /**
- * Appends another string to this one (cBXString_ConcatImpl with the other's DataLength, read 8 bytes before its text).
+ * Appends another string to this one (cBXString::ConcatImpl with the other's DataLength, read 8 bytes before its text).
  *
  * The async file front end uses it to build a message text.
  *
@@ -606,13 +606,13 @@ cBXString* cBXString::operatorPlusE1(cBXString* other)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/bxstring", cBXString_getBuffer);
+INCLUDE_ASM("bx/bxstring", getBuffer__9cBXStringi);
 #ifdef SKIP_ASM
 /**
  * Returns a writable buffer for the string with room for at least @p size characters.
  *
  * When the buffer is shared or too small it reallocates it to max(length, size) characters and copies the
- * current text over, keeping DataLength. Pair with cBXString_releaseBuffer() after writing.
+ * current text over, keeping DataLength. Pair with cBXString::releaseBuffer() after writing.
  *
  * @param size  the minimum number of characters the buffer must hold (On Tour minlen)
  * @return the string's text buffer (Str)
@@ -637,12 +637,12 @@ char* cBXString::getBuffer(int size)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/bxstring", cBXString_releaseBuffer);
+INCLUDE_ASM("bx/bxstring", releaseBuffer__9cBXStringi);
 #ifdef SKIP_ASM
 /**
  * Finishes a direct write into the string's buffer: stores the new length and the terminator.
  *
- * Unshares the buffer first (cBXString_copyBeforeWrite()); a length of kMeasureLength (-1) means strlen() of the
+ * Unshares the buffer first (cBXString::copyBeforeWrite()); a length of kMeasureLength (-1) means strlen() of the
  * text. Nothing is stored when the string is the empty string.
  *
  * @param len  the new length (On Tour newlen), or kMeasureLength to measure the text
@@ -663,12 +663,12 @@ void cBXString::releaseBuffer(int len)
 char* strchr_view(char* str, int ch) __asm__("strchr");
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_getBufferSetLength);
+INCLUDE_ASM("bx/bxstring", getBufferSetLength__9cBXStringi);
 #ifdef SKIP_ASM
 /**
  * Returns a writable buffer of at least @p len characters and sets the string's length to exactly @p len.
  *
- * Calls cBXString_getBuffer, stores @p len in the header's DataLength and terminates the string at it.
+ * Calls cBXString::getBuffer, stores @p len in the header's DataLength and terminates the string at it.
  *
  * @param len  the new length (On Tour newlen)
  * @return the string's character buffer
@@ -682,7 +682,7 @@ char* cBXString::getBufferSetLength(int len)
 }
 #endif
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_freeExtra);
+INCLUDE_ASM("bx/bxstring", freeExtra__9cBXString);
 #ifdef SKIP_ASM
 /**
  * Shrinks the string's buffer to its length when the allocation is larger.
@@ -706,7 +706,7 @@ void cBXString::freeExtra()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_lockBuffer);
+INCLUDE_ASM("bx/bxstring", lockBuffer__9cBXString);
 #ifdef SKIP_ASM
 /**
  * Returns a writable buffer and locks it by setting the header's NumRefs to -1, so it is never shared.
@@ -726,7 +726,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_unlockBuffer);
 /**
  * Unlocks a string's buffer: sets the reference count (Str - 0xC) back to 1.
  *
- * Undoes cBXString_lockBuffer, which sets it to -1. The shared empty string's text (cBXString_emptyText) is left alone. Nothing
+ * Undoes cBXString::lockBuffer, which sets it to -1. The shared empty string's text (cBXString_emptyText) is left alone. Nothing
  * in the C calls it.
  *
  * @param bxString  the string
@@ -742,7 +742,7 @@ extern "C" void cBXString_unlockBuffer(void **bxString) {
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_find__FP9cBXStringci);
+INCLUDE_ASM("bx/bxstring", find__C9cBXStringci);
 #ifdef SKIP_ASM
 /**
  * Finds a character in the string, searching from a start offset.
@@ -794,7 +794,7 @@ extern "C" int cBXString_findOneOf(int *string, const char* set) {
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_reverseFind__FP9cBXStringc);
+INCLUDE_ASM("bx/bxstring", reverseFind__C9cBXStringc);
 #ifdef SKIP_ASM
 /**
  * Finds a character in the string, searching from the end.
@@ -816,7 +816,7 @@ int cBXString::reverseFind(char ch) const
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_find1);
+INCLUDE_ASM("bx/bxstring", find1__C9cBXStringci);
 #ifdef SKIP_ASM
 char* strstr_view(char* str) __asm__("strstr");
 
@@ -844,13 +844,13 @@ int cBXString::find1(char subString, int start) const
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/bxstring", cBXString_makeUpper);
+INCLUDE_ASM("bx/bxstring", makeUpper__9cBXString);
 #ifdef SKIP_ASM
 static inline int to_upper(int c) { if ((_ctype_ + 1)[c] & 2) return c - 0x20; return c; }
 /**
  * Converts the string to upper case in place.
  *
- * Unshares the buffer first (cBXString_copyBeforeWrite()), then subtracts 0x20 from each character that the
+ * Unshares the buffer first (cBXString::copyBeforeWrite()), then subtracts 0x20 from each character that the
  * ctype table (_ctype_ + 1) marks lower-case (mask 2).
  */
 // In-place upper-case; _ctype_ + 1 is the ctype table, bit 2 = lower-case.
@@ -868,11 +868,11 @@ void cBXString::makeUpper()
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_makeLower);
+INCLUDE_ASM("bx/bxstring", makeLower__9cBXString);
 #ifdef SKIP_ASM
 static inline int to_lower(int c) { if ((_ctype_ + 1)[c] & 1) return c + 0x20; return c; }
 /**
- * Converts the string to lower case in place, after detaching it from any shared copy (cBXString_copyBeforeWrite).
+ * Converts the string to lower case in place, after detaching it from any shared copy (cBXString::copyBeforeWrite).
  */
 // In-place lower-case; _ctype_ + 1 is the ctype table, bit 1 = upper-case.
 void cBXString::makeLower()
@@ -888,7 +888,7 @@ void cBXString::makeLower()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_substitute);
+INCLUDE_ASM("bx/bxstring", substitute__9cBXStringcc);
 #ifdef SKIP_ASM
 /**
  * Replaces every occurrence of one character with another, in place, after detaching shared copies.
@@ -912,10 +912,10 @@ void cBXString::substitute(char from, char to)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/bxstring", cBXString_setAt);
+INCLUDE_ASM("bx/bxstring", setAt__9cBXStringic);
 #ifdef SKIP_ASM
 /**
- * Sets one character of the string, after detaching it from any shared copy (cBXString_copyBeforeWrite).
+ * Sets one character of the string, after detaching it from any shared copy (cBXString::copyBeforeWrite).
  *
  * The index is not range-checked.
  *
@@ -930,12 +930,12 @@ void cBXString::setAt(int idx, char ch)
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_cBXString6);
+INCLUDE_ASM("bx/bxstring", cBXString6__9cBXStringci);
 #ifdef SKIP_ASM
 /**
  * Constructs a string of @p n copies of a character.
  *
- * Starts as the shared empty string (cBXString_EmptyString); for @p n above 0, cBXString_Realloc allocates @p n
+ * Starts as the shared empty string (cBXString_EmptyString); for @p n above 0, cBXString::Realloc allocates @p n
  * characters and memset fills them. Nothing in the C calls it.
  *
  * @param ch  the character
@@ -953,10 +953,10 @@ cBXString* cBXString::cBXString6(char ch, int n)
 }
 #endif
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_operatorE2);
+INCLUDE_ASM("bx/bxstring", operatorE2__9cBXStringc);
 #ifdef SKIP_ASM
 /**
- * Assigns a single character to the string (cBXString_InitFromCString with a length of 1).
+ * Assigns a single character to the string (cBXString::InitFromCString with a length of 1).
  *
  * It does not reset the text pointer first, so it works on an existing string. Nothing in the C calls it.
  *
@@ -971,12 +971,12 @@ cBXString* cBXString::operatorE2(char ch)
 }
 #endif
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_mid);
+INCLUDE_ASM("bx/bxstring", mid__9cBXStringP9cBXStringi);
 #ifdef SKIP_ASM
-extern "C" cBXString* cBXString_mid1(cBXString* self, cBXString* other, int start, int count);
+extern "C" cBXString* mid1__9cBXStringP9cBXStringii(cBXString* self, cBXString* other, int start, int count);
 
 /**
- * Builds @p self from @p other's characters from @p start to the end (cBXString_mid1 with count = length - start).
+ * Builds @p self from @p other's characters from @p start to the end (cBXString::mid1 with count = length - start).
  *
  * The result is returned by value: @p self is the caller's result slot. Nothing in the C calls it.
  *
@@ -991,13 +991,13 @@ cBXString* cBXString::mid(cBXString* other, int start)
 }
 #endif
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_mid1);
+INCLUDE_ASM("bx/bxstring", mid1__9cBXStringP9cBXStringii);
 #ifdef SKIP_ASM
 /**
  * Builds @p self from @p count characters of @p other starting at @p start.
  *
  * Negative @p start or @p count become 0, @p count is cut to the end of the text, and a @p start past the end gives an
- * empty result. The characters are copied with cBXString_allocCopy into a temporary, @p self is copy-constructed from it
+ * empty result. The characters are copied with cBXString::allocCopy into a temporary, @p self is copy-constructed from it
  * (cBXString_cBXString1) and the temporary is destroyed. The result is returned by value: @p self is the caller's
  * result slot.
  *
@@ -1026,12 +1026,12 @@ cBXString* cBXString::mid1(cBXString* other, int start, int count)
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_right);
+INCLUDE_ASM("bx/bxstring", right__C9cBXStringi);
 #ifdef SKIP_ASM
 /**
  * Returns the last @p count characters of the string, with @p count clamped to 0 and the string's length.
  *
- * The tail is copied into a local with cBXString_allocCopy and returned by value (copied into the result, the local
+ * The tail is copied into a local with cBXString::allocCopy and returned by value (copied into the result, the local
  * destroyed).
  *
  * @param count  number of characters to take from the end
@@ -1056,12 +1056,12 @@ cBXString cBXString::right(int count) const
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/bxstring", cBXString_cBXString5);
+INCLUDE_ASM("bx/bxstring", left__C9cBXStringi);
 #ifdef SKIP_ASM
 /**
  * Returns the first @p count characters of the string, with @p count clamped to 0 and the string's length.
  *
- * The same shape as cBXString::right() with copy position 0: cBXString_allocCopy copies into a local, which is
+ * The same shape as cBXString::right() with copy position 0: cBXString::allocCopy copies into a local, which is
  * returned by value. cSSXApp_parseCommandLine() uses it to cut a file extension.
  *
  * @param count  number of leading characters to keep; negative gives an empty string
@@ -1085,7 +1085,7 @@ cBXString cBXString::left(int count) const
 
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_spanIncluding);
+INCLUDE_ASM("bx/bxstring", spanIncluding__C9cBXStringi);
 #ifdef SKIP_ASM
 extern "C" int strspn(char* str, int ch);
 
@@ -1093,7 +1093,7 @@ extern "C" int strspn(char* str, int ch);
  * Returns the leading run of a string made of characters from a set (MFC CString::SpanIncluding).
  *
  * Returns left(strspn(Str, ch)): the first strspn() characters, built in the caller's result slot
- * (cBXString_cBXString5).
+ * (cBXString::left).
  *
  * @param ch  the character set (On Tour const char* set; declared int here)
  * @return the leading run
@@ -1104,7 +1104,7 @@ cBXString cBXString::spanIncluding(int ch) const
 }
 #endif
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_spanExcluding);
+INCLUDE_ASM("bx/bxstring", spanExcluding__C9cBXStringi);
 #ifdef SKIP_ASM
 extern "C" int strcspn(char* str, int ch);
 
@@ -1112,7 +1112,7 @@ extern "C" int strcspn(char* str, int ch);
  * Returns the leading run of a string that contains no character from a set (MFC CString::SpanExcluding).
  *
  * Returns left(strcspn(Str, ch)): the first strcspn() characters, built in the caller's result slot
- * (cBXString_cBXString5).
+ * (cBXString::left).
  *
  * @param ch  the character set (declared int here)
  * @return the leading run
@@ -1136,8 +1136,8 @@ extern "C" long strtol(const char* s, char** end, int base);
  *
  * It first estimates the length: one per plain character, and per conversion its flags ('#' adds 2), width and
  * precision (also from '*' arguments), then 2 for %c, the string length (at least 1) for %s, 128 for e/f/g/G and 32 for
- * integer and pointer conversions, limited by width and precision. It reserves that much (cBXString_getBuffer), formats
- * with vsprintf (vsprintf) and lets cBXString_releaseBuffer(-1) take the length from the text.
+ * integer and pointer conversions, limited by width and precision. It reserves that much (cBXString::getBuffer),
+ * formats with vsprintf (vsprintf) and lets cBXString::releaseBuffer(-1) take the length from the text.
  *
  * @param self_  the string (cBXString)
  * @param fmt  the printf format
@@ -1276,12 +1276,12 @@ extern "C" void cBXString_printf(void* str, const char* fmt, ...)
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_trimRight);
+INCLUDE_ASM("bx/bxstring", trimRight__9cBXString);
 #ifdef SKIP_ASM
 /**
  * Removes trailing white space from a string.
  *
- * Makes the text unshared (cBXString_copyBeforeWrite), finds where the last run of white space (bit 3 of the ctype
+ * Makes the text unshared (cBXString::copyBeforeWrite), finds where the last run of white space (bit 3 of the ctype
  * table _ctype_ + 1) starts, cuts the text there and sets the header's DataLength (text - 8). No retail code calls it.
  */
 // Strips trailing white space (_ctype_ + 1 is the ctype table, bit 8 = space).
@@ -1304,12 +1304,12 @@ void cBXString::trimRight()
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString_trimLeft);
+INCLUDE_ASM("bx/bxstring", trimLeft__9cBXString);
 #ifdef SKIP_ASM
 /**
  * Removes leading white space from a string.
  *
- * Makes the text unshared (cBXString_copyBeforeWrite), skips the leading white space (bit 3 of the ctype table
+ * Makes the text unshared (cBXString::copyBeforeWrite), skips the leading white space (bit 3 of the ctype table
  * _ctype_ + 1), moves the rest (with its terminator) to the front (func_0041610C) and sets the header's DataLength (text
  * - 8). No retail code calls it.
  */

@@ -26,9 +26,9 @@ struct cExecutionMan;
 struct cAppModule {
     virtual ~cAppModule() {}                                        // 1 inline (copy: cAppModule__cAppModule)
     virtual void load() = 0;                                        // 2
-    virtual void purge() __asm__("cAppModule_purge");               // 3
+    virtual void purge();               // 3
     virtual bool loseFocus() = 0;                                   // 4
-    virtual void gainFocus() __asm__("cAppModule_gainFocus");       // 5
+    virtual void gainFocus();       // 5
     virtual void update() = 0;                                      // 6
     virtual bool render() = 0;                                      // 7
 };
@@ -59,42 +59,41 @@ struct cAppMan {
     enum eLoadState { kLoadIdle = 0, kLoadActive = 1, kLoadFinished = 2, kLoadEnd = 3 };
     // the vptr (0x05C): [R] ctor / dtor store cAppMan_vtbl (g++ 2.95 puts it after the members)
 
-    // The virtuals in retail's slot order ([R] cAppMan_vtbl: 1 dtor, 2 cAppMan_loadexecpurge, 3-7 pure; cSSXApp_vtbl
+    // The virtuals in retail's slot order ([R] cAppMan_vtbl: 1 dtor, 2 cAppMan::loadexecpurge, 3-7 pure; cSSXApp_vtbl
     // fills them with cSSXApp_init, cSSXApp_purge, cSSXApp_flush__Fv, cSSXApp_preUpdate, cSSXApp_timerCallback__Fv).
     virtual ~cAppMan();                                                     // 1 (retail cAppMan__cAppMan__FPvi, C)
 #if !RETAIL_VTABLES
     // Host build: the constructor retail has only as the C function cAppMan_cAppMan (bx/appman).
     cAppMan();
 #endif
-    virtual void loadexecpurge() __asm__("cAppMan_loadexecpurge");         // 2
+    virtual void loadexecpurge();         // 2
     virtual void init(int argc, char** argv) = 0;                           // 3 [U] run passes (ac, av)
     virtual void purge() = 0;                                               // 4 [U] run, after the main loop
     virtual int flush() = 0;                                                // 5 [U] mainLoop adds its result
     virtual bool preUpdate() = 0;                                           // 6 [U] mainLoop updates while true
     virtual void timerCallback() = 0;                                       // 7
 
-    // Methods bound to their retail symbols by asm labels.
-    int checkHalt() __asm__("cAppMan_checkHalt__FP7cAppMan");
-    bool isLoading() __asm__("cAppMan_isLoading");
-    void setGameRate(float fparg0) __asm__("cAppMan_setGameRate");
-    int getTimerHz() __asm__("cAppMan_getTimerHz");
-    float getTimerPeriod() __asm__("cAppMan_getTimerPeriod");
-    float getGameRate() __asm__("cAppMan_getGameRate");
-    float getFrameRate() __asm__("cAppMan_getFrameRate");
-    int getTick() __asm__("cAppMan_getTick");
-    int getTimerTick() __asm__("cAppMan_getTimerTick");
-    cAppModule* getActiveModule() __asm__("cAppMan_getActiveModule");
-    int getAIUpdatesPerRender() __asm__("cAppMan_getAIUpdatesPerRender");
-    void setAIUpdatesPerRender(int value) __asm__("cAppMan_setAIUpdatesPerRender");
-    void wakeup() __asm__("cAppMan_wakeup");
-    void wait() __asm__("cAppMan_wait");
-    unsigned int getCurrentThreadId() __asm__("cAppMan_getCurrentThreadId");
-    void prepause() __asm__("cAppMan_prepause");
-    void postpause() __asm__("cAppMan_postpause");
-    void lockThirtyFps(bool value) __asm__("cAppMan_lockThirtyFps");
-    int run(cExecutionMan* exec, int ac, char** av) __asm__("cAppMan_run");
-    void setNextModule(cAppModule* next) __asm__("cAppMan_setNextModule__FP7cAppManUi");   // [O] signature
-    void halt(void (*callback)(void*), void* data) __asm__("cAppMan_halt");
+    int checkHalt();
+    bool isLoading();
+    void setGameRate(float fparg0);
+    int getTimerHz();
+    float getTimerPeriod();
+    float getGameRate();
+    float getFrameRate();
+    int getTick();
+    int getTimerTick();
+    cAppModule* getActiveModule();
+    int getAIUpdatesPerRender();
+    void setAIUpdatesPerRender(int value);
+    void wakeup();
+    void wait();
+    unsigned int getCurrentThreadId();
+    void prepause();
+    void postpause();
+    void lockThirtyFps(bool value);
+    int run(cExecutionMan* exec, int ac, char** av);
+    void setNextModule(cAppModule* next);   // [O] signature
+    void halt(void (*callback)(void*), void* data);
 };
 
 CHECK_OFFSET(cAppMan, ActiveModule, 0x000);

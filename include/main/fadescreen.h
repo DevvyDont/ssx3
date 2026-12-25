@@ -16,8 +16,8 @@
 //   [O] On Tour's class is 0xC too: cAppModule's vptr, float FadeTimer, bool IsEnding (1 byte there; a word in retail:
 //       the methods use lw/sw).
 // Base: cAppModule (On Tour size 0x4: no data, only the vptr at 0x0). Vtable cFadeScreen_vtbl (0x0047D980, 7 slots, On
-// Tour cAppModule order: 1 dtor, 2 load (pure), 3 purge cAppModule_purge, 4 loseFocus, 5 gainFocus
-// cAppModule_gainFocus, 6 update, 7 render (pure)); the destructor stores cAppModule's vtable cAppModule_vtbl back.
+// Tour cAppModule order: 1 dtor, 2 load (pure), 3 purge cAppModule::purge, 4 loseFocus, 5 gainFocus
+// cAppModule::gainFocus, 6 update, 7 render (pure)); the destructor stores cAppModule's vtable cAppModule_vtbl back.
 //
 // A real C++ class (`#pragma interface`: no unit emits its vtable or inline functions; the equate binds g++'s name to
 // the retail table): it derives from cAppModule (bx/appman.h), and its overrides are virtual in cAppModule's slot

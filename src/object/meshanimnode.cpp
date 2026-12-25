@@ -615,7 +615,7 @@ struct sImSrc {
  * Qrot, Axis, Pos and Vel arrays. From def: Type (+0x4) to +0x6B0, Drag (+0x8) to +0x6B4, Life (+0x10) to +0x1C,
  * FadeTime (+0x30) to +0x24, and AngVel (+0x2C, degrees) as radians per update to +0x20. The mesh matrices come from
  * the root instance (def RootInstId/RootMesh) or the old node owner's anim mats when it has them, else are built from
- * the model's bones scaled by the model scale; each is split into Qrot and Pos (tPose_tPose). The old node is deleted
+ * the model's bones scaled by the model scale; each is split into Qrot and Pos (tPose::tPose). The old node is deleted
  * (vtable entry 1, flags 3). Disperse (+0x390) and InitVel (+0x3A0) come from def, InitVel plus the hit direction
  * scaled by |speed| * VelScale when a collision is given. The record flags get bit 0x4, lose 0x2 and 0x60, then
  * cMeshAnimNode_init randomises the motion.

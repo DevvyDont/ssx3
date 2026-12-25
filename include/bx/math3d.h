@@ -180,7 +180,7 @@ struct tPose {
 
     tPose() {}
     tPose(const t4Vector& p, const tQuaternion& q) : P(p), Q(q) {}
-    tPose(const t4Matrix& mat) __asm__("tPose_tPose");
+    tPose(const t4Matrix& mat);
 
     tPose invert() const;
     bool operator==(const tPose& b) const { return Q == b.Q && P == b.P; }

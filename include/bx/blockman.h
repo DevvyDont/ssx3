@@ -12,8 +12,8 @@
 
 // tMemBlock: the header of a block in a group (views group D). [O] On Tour struct tMemBlock {tMemBlock* Next;
 // tMemBlock* Prev; const char* Name; const char* File; int Line; int AllocSize;} (0x18, the PSP debug build's
-// tracking fields); [U] retail only links free blocks through the first word (cBlockMan_alloc pops FreeBlocks->Next,
-// cBlockMan_free pushes), so only Next is placed; the rest of the debug header is not in the retail build.
+// tracking fields); [U] retail only links free blocks through the first word (cBlockMan::alloc pops FreeBlocks->Next,
+// cBlockMan::free pushes), so only Next is placed; the rest of the debug header is not in the retail build.
 struct tMemBlock {
     tMemBlock* Next;                // 0x000 [O]; [U] the free-list link
 };
@@ -22,7 +22,7 @@ CHECK_OFFSET(tMemBlock, Next, 0x000);
 
 // tBlockGroup: one pool of equal-size blocks (views group D: sPool_6C00 / sPool_6C60). [O] On Tour struct tBlockGroup
 // {char* MemBlock; int MemBlockSize; unsigned int Size; tMemBlock* FreeBlocks; int Num; tMemBlock* AllocBlocks;} (0x18,
-// the debug build); [R] retail's Groups stride is 0x10 (sll 4 in cBlockMan_init / alloc / free) and init stores only
+// the debug build); [R] retail's Groups stride is 0x10 (sll 4 in cBlockMan::init / alloc / free) and init stores only
 // the first four words, so the debug-only Num / AllocBlocks are not in the retail record.
 struct tBlockGroup {
     char* MemBlock;                 // 0x000 [O]; [U] free finds the group whose [MemBlock, MemBlock + MemBlockSize)
@@ -45,16 +45,14 @@ struct cBlockMan {
     int NumGroups;                  // 0x00C [O]
     int Allignment;                 // 0x010 [O]
 
-    // Methods bound to their retail symbols by asm labels.
     // num groups; numsize: the number of blocks and the block size of each, sizes going up.
-    void init(int num, const int (*numsize)[2], int allign) __asm__("cBlockMan_init"); // [O]
-    int allignSize(int size) __asm__("cBlockMan_allignSize");
-    int isBlock(int addr) __asm__("cBlockMan_isBlock");
-    int* alloc(unsigned int size) __asm__("cBlockMan_alloc");
-    void free(int* ptr) __asm__("cBlockMan_free");
+    void init(int num, const int (*numsize)[2], int allign); // [O]
+    int allignSize(int size);
+    int isBlock(int addr);
+    int* alloc(unsigned int size);
+    void free(int* ptr);
 
-    // The constructor keeps its retail symbol by an asm label.
-    cBlockMan() __asm__("cBlockMan_cBlockMan__FPv");
+    cBlockMan();
 };
 
 CHECK_OFFSET(cBlockMan, Memory, 0x000);

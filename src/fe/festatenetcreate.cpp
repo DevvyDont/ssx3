@@ -1052,7 +1052,7 @@ INCLUDE_ASM("fe/festatenetcreate", cFEStateCreateStep1_saveAccountFields);
  *
  * When mbEditAccount is 0 it copies mpAccount->mPassword, mConfirmPassword and mMail into mszSavedPassword,
  * mszSavedConfirm and mszSavedMail (cBXString_operatorE) and mSpam[0..1] into miSavedSpam; otherwise it empties the
- * three saved strings (cBXString_Reset). Either way mChangeMail, mChangePassword and mChangeSpam are set to 0. Called
+ * three saved strings (cBXString::Reset). Either way mChangeMail, mChangePassword and mChangeSpam are set to 0. Called
  * from cFEStateCreateStep1_onGainTransition. Note the header describes the saving as happening when editing; the code
  * saves when mbEditAccount is 0.
  */

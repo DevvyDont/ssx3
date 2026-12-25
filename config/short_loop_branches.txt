@@ -3,7 +3,7 @@
 // made the function (and obj/target) 4-8 bytes longer than retail. Found by a full link, 2026-10-17;
 // tools/gen/fix_short_loops.py finds more if a function ever comes out longer than its slot.
 0x0027509C // cScriptPlayerMain_DoUpdateFrame (inseq/scriptplayermain): c.lt.s; nop; nop; bc1tl
-0x0031E134 // cCubicSplineInterpolant_SpewGraphPoints (bx/cubicspline): c.le.s; nop; nop; bc1tl
+0x0031E134 // SpewGraphPoints__23cCubicSplineInterpolant (bx/cubicspline): c.le.s; nop; nop; bc1tl
 0x003BC79C // SNDI_sin (ealib/seg_2B4578): c.lt.s; nop; nop; bc1tl
 0x003BC86C // SNDI_cos (ealib/seg_2B4578): c.lt.s; nop; nop; bc1tl
 0x003C5280 // Util_MemCpy (ealib/seg_2B4578): 5-instruction ld/sd copy loop, bgez

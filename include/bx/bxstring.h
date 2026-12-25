@@ -6,13 +6,13 @@
 // cBXString: EA's reference-counted string (an MFC CString clone: On Tour's method list has getBuffer/releaseBuffer,
 // lockBuffer/unlockBuffer, allocCopy, concatCopy, concatInPlace, copyBeforeWrite, allocBeforeWrite, spanIncluding ...).
 //
-// The object is one pointer to the text. The text lives in a heap block allocated by cBXString_Realloc as
+// The object is one pointer to the text. The text lives in a heap block allocated by cBXString::Realloc as
 // `operator new(len + 0xD, "cStringData", 0x20000000, 0)`: a 0xC-byte tStringData header, then len chars and a 0.
 // So a string's header is `(tStringData*)Str - 1`; code reads it at Str-0xC / Str-8 / Str-4.
 //
 // The empty string is shared and static: cBXString::EmptyString (retail cBXString_EmptyString holds 0x0048DCD4), whose header at
 // 0x0048DCC8 is {NumRefs -1, DataLength 0, AllocLength 0}. NumRefs < 0 also marks a locked buffer (lockBuffer,
-// cBXString_lockBuffer, stores -1); the copy constructor (cBXString_cBXString1) deep-copies instead of sharing then.
+// cBXString::lockBuffer, stores -1); the copy constructor (cBXString_cBXString1) deep-copies instead of sharing then.
 //
 // The constructors, the destructor (~cBXString, g++'s _$_9cBXString), the assignments and the concatenation operators
 // are the retail out-of-line functions, bound by asm labels where g++ accepts one. Matched code mostly builds strings
@@ -26,14 +26,14 @@
 
 // The header in front of every cBXString's text (On Tour: struct tStringData, `char* data()` returns this + 1).
 struct tStringData {
-    int NumRefs;        // 0x000 [O]; [R] cBXString_Realloc stores 1; ++ by copy (cBXString_cBXString1, operatorE),
-                        //       -- by cBXString_Reset / ~cBXString (freed at 0); < 0 = static or locked
-    int DataLength;     // 0x004 [O]; [R] cBXString_Realloc stores len; [U] read as the length (Str-8) everywhere
-    int AllocLength;    // 0x008 [O]; [R] cBXString_Realloc stores len; [U] compared with the needed size by
-                        //       cBXString_Resize, cBXString_ConcatImpl, cBXString_getBuffer (getBuffer-like)
+    int NumRefs;        // 0x000 [O]; [R] cBXString::Realloc stores 1; ++ by copy (cBXString_cBXString1, operatorE),
+                        //       -- by cBXString::Reset / ~cBXString (freed at 0); < 0 = static or locked
+    int DataLength;     // 0x004 [O]; [R] cBXString::Realloc stores len; [U] read as the length (Str-8) everywhere
+    int AllocLength;    // 0x008 [O]; [R] cBXString::Realloc stores len; [U] compared with the needed size by
+                        //       cBXString::Resize, cBXString::ConcatImpl, cBXString::getBuffer (getBuffer-like)
 #ifdef __cplusplus
     // The text right after the header. [O] On Tour `char* tStringData::data()` (returns this + 1); [R]
-    // cBXString_Realloc stores the block + 0xC as the string's Str.
+    // cBXString::Realloc stores the block + 0xC as the string's Str.
     char* data() { return (char*)(this + 1); }
 #endif
 };
@@ -46,8 +46,9 @@ CHECK_SIZE(tStringData, 0xC);
 struct cBXString;
 
 struct cBXString {
-    char* Str;          // 0x000 [O] Str; [R] cBXString_Realloc stores the block + 0xC; [U] every method reads it as the
-                        //       text (strchr / strrchr in cBXString_find / cBXString_reverseFind, the copies in cBXString_concatCopy)
+    char* Str;          // 0x000 [O] Str; [R] cBXString::Realloc stores the block + 0xC; [U] every method reads it as
+                        //       the text (strchr / strrchr in cBXString::find / cBXString::reverseFind, the copies in
+                        //       cBXString::concatCopy)
 #ifdef __cplusplus
     // EA's class has user-declared constructors and a destructor (the out-of-line ones are the cBXString_cBXString*
     // functions and _$_9cBXString). They keep the type non-POD, as in EA's source: g++ 2.95 lays out non-POD locals
@@ -73,51 +74,51 @@ struct cBXString {
     tStringData* getData() const { return (tStringData*)Str - 1; }
     // [O] left(int count) const / right(int count) const: the first / last count characters, returned by value (the
     // result object is the retail functions' first argument, this the second).
-    cBXString left(int count) const __asm__("cBXString_cBXString5");
-    cBXString right(int count) const __asm__("cBXString_right");
-    cBXString spanIncluding(int ch) const __asm__("cBXString_spanIncluding");
-    cBXString spanExcluding(int ch) const __asm__("cBXString_spanExcluding");
+    cBXString left(int count) const;
+    cBXString right(int count) const;
+    cBXString spanIncluding(int ch) const;
+    cBXString spanExcluding(int ch) const;
 #endif
 
     // Methods bound to their retail symbols by asm labels.
     cBXString* cBXString1(cBXString* other) __asm__("cBXString_cBXString1");
-    void Realloc(int size) __asm__("cBXString_Realloc");
-    void Reset() __asm__("cBXString_Reset");
-    void copyBeforeWrite() __asm__("cBXString_copyBeforeWrite");
-    void Resize(int size) __asm__("cBXString_Resize");
-    void allocCopy(cBXString& dst, int len, int pos, int extra) const __asm__("cBXString_allocCopy");
+    void Realloc(int size);
+    void Reset();
+    void copyBeforeWrite();
+    void Resize(int size);
+    void allocCopy(cBXString& dst, int len, int pos, int extra) const;
     cBXString* cBXString2(const char* str) __asm__("cBXString_cBXString2");
     cBXString* cBXString3(const char* str, int n) __asm__("cBXString_cBXString3");
-    void InitFromCString(int len, const char* str) __asm__("cBXString_InitFromCString");
+    void InitFromCString(int len, const char* str);
     cBXString* operatorE(cBXString* other) __asm__("cBXString_operatorE");
     cBXString* operatorE1(const char* str) __asm__("cBXString_operatorE1");
-    void concatCopy(int len1, const char* src1, int len2, const char* src2) __asm__("cBXString_concatCopy");
-    void ConcatImpl(int len, const char* str) __asm__("cBXString_ConcatImpl");
-    cBXString* Concat(const char* str) __asm__("cBXString_Concat");
-    char* getBuffer(int size) __asm__("cBXString_getBuffer");
+    void concatCopy(int len1, const char* src1, int len2, const char* src2);
+    void ConcatImpl(int len, const char* str);
+    cBXString* Concat(const char* str);
+    char* getBuffer(int size);
     // releaseBuffer's length that means "measure the text" (name ours). [U] releaseBuffer takes strlen for it, as MFC's
     // CString::ReleaseBuffer does for its default of -1.
     enum { kMeasureLength = -1 };
-    void releaseBuffer(int len) __asm__("cBXString_releaseBuffer");
-    char* getBufferSetLength(int len) __asm__("cBXString_getBufferSetLength");
-    void freeExtra() __asm__("cBXString_freeExtra");
-    char* lockBuffer() __asm__("cBXString_lockBuffer");
-    int find(char ch, int start) const __asm__("cBXString_find__FP9cBXStringci");
-    int reverseFind(char ch) const __asm__("cBXString_reverseFind__FP9cBXStringc");
-    int find1(char subString, int start) const __asm__("cBXString_find1");
-    void makeUpper() __asm__("cBXString_makeUpper");
-    void makeLower() __asm__("cBXString_makeLower");
-    void substitute(char from, char to) __asm__("cBXString_substitute");
-    void setAt(int idx, char ch) __asm__("cBXString_setAt");
-    cBXString* cBXString6(char ch, int n) __asm__("cBXString_cBXString6");
-    cBXString* operatorE2(char ch) __asm__("cBXString_operatorE2");
-    cBXString* mid(cBXString* other, int start) __asm__("cBXString_mid");
-    cBXString* mid1(cBXString* other, int start, int count) __asm__("cBXString_mid1");
+    void releaseBuffer(int len);
+    char* getBufferSetLength(int len);
+    void freeExtra();
+    char* lockBuffer();
+    int find(char ch, int start) const;
+    int reverseFind(char ch) const;
+    int find1(char subString, int start) const;
+    void makeUpper();
+    void makeLower();
+    void substitute(char from, char to);
+    void setAt(int idx, char ch);
+    cBXString* cBXString6(char ch, int n);
+    cBXString* operatorE2(char ch);
+    cBXString* mid(cBXString* other, int start);
+    cBXString* mid1(cBXString* other, int start, int count);
     void vprintf(const char* fmt, va_list args) __asm__("cBXString_vprintf");
-    void trimRight() __asm__("cBXString_trimRight");
-    void trimLeft() __asm__("cBXString_trimLeft");
-    cBXString* operatorPlusE(char ch) __asm__("cBXString_operatorPlusE");
-    cBXString* operatorPlusE1(cBXString* other) __asm__("cBXString_operatorPlusE1");
+    void trimRight();
+    void trimLeft();
+    cBXString* operatorPlusE(char ch);
+    cBXString* operatorPlusE1(cBXString* other);
 };
 
 #ifdef __cplusplus

@@ -76,8 +76,8 @@ RETAIL_VTABLE_ALIAS("_vt$9cFECamera", "cFECamera_vtbl")
 //       cRealFE above);
 //   [O] On Tour's class is 0x33C0 (a smaller cFERiderManager and no bolt file manager).
 // Base: cFadeScreen (main/fadescreen.h, 0xC) : cAppModule (the vptr). cFE_cFE runs cFadeScreen_cFadeScreen and stores
-// cFE_vtbl (0x0046D878, 7 slots: 1 dtor cFE__cFE, 2 / 7 func_00411530, 3 cAppModule_purge, 4 cFadeScreen_loseFocus,
-// 5 cAppModule_gainFocus, 6 cFadeScreen_update); cFE__cFE stores it again and ends with cAppModule's cAppModule_vtbl.
+// cFE_vtbl (0x0046D878, 7 slots: 1 dtor cFE__cFE, 2 / 7 func_00411530, 3 cAppModule::purge, 4 cFadeScreen_loseFocus,
+// 5 cAppModule::gainFocus, 6 cFadeScreen_update); cFE__cFE stores it again and ends with cAppModule's cAppModule_vtbl.
 // A real C++ class (see cRealFE below); the embedded objects are raw regions (as in cRealFE). Evidence tags: [R]
 // cFE_cFE / cFE__cFE; [P] the July 2003 preview's inline getters (see cRealFE); [U] how retail code uses the field; [O]
 // SSX On Tour's DWARF (class cFE, cFadeScreen): names, types and order.

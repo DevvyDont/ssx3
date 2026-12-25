@@ -1,8 +1,8 @@
 #ifndef BX_BIGFILE_H
 #define BX_BIGFILE_H
 
-// cBigFile: one mounted BIG archive: its file-system handle and whether it is mounted. cBigFile_open mounts the
-// archive with FILESYS_addbigsync, which writes the handle through `this` (Handle), and sets Mounted; cBigFile_close
+// cBigFile: one mounted BIG archive: its file-system handle and whether it is mounted. cBigFile::open mounts the
+// archive with FILESYS_addbigsync, which writes the handle through `this` (Handle), and sets Mounted; cBigFile::close
 // unmounts it (FILESYS_delbigsync) when mounted. The replay player and the load screens each keep one. Methods in
 // bx/bigfile.
 //
@@ -17,13 +17,12 @@ struct cBigFile {
     int Handle;                     // 0x00 [O]; [R] ctors -1; [U] close passes it to FILESYS_delbigsync
     int Mounted;                    // 0x04 [O] (On Tour bool); [R] ctors 0; [U] open sets it, close tests and clears it
 
-    // Methods bound to their retail symbols by asm labels.
-    int close() __asm__("cBigFile_close__FP8cBigFile");
-    int open(const char* name, int memtype) __asm__("cBigFile_open");
+    int close();
+    int open(const char* name, int memtype);
 
     // Constructors (bound to their retail symbols) / destructor (g++ 2.95 names it _$_<n>cX).
-    cBigFile() __asm__("cBigFile_cBigFile__FP8cBigFile");
-    cBigFile(const char* name, int memtype) __asm__("cBigFile_cBigFile1__FP8cBigFile");
+    cBigFile();
+    cBigFile(const char* name, int memtype);
     ~cBigFile();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

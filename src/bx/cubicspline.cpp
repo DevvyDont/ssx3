@@ -78,7 +78,7 @@ cCubicSplineInterpolant::~cCubicSplineInterpolant()
 #endif
 
 //100%
-INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_initCommon);
+INCLUDE_ASM("bx/cubicspline", initCommon__23cCubicSplineInterpolanti);
 #ifdef SKIP_ASM
 /**
  * Prepares the spline for @p n points: frees any old data and allocates n - 1 segment records.
@@ -101,7 +101,7 @@ void cCubicSplineInterpolant::initCommon(int n)
 #endif
 
 //99.62%
-INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_initAsNatural__FPv);
+INCLUDE_ASM("bx/cubicspline", initAsNatural__23cCubicSplineInterpolanti);
 #ifdef SKIP_ASM
 /**
  * Prepares a spline interpolant as a natural spline: initCommon(@p n), then clears the type bit (bit 0). The spline
@@ -117,13 +117,13 @@ void cCubicSplineInterpolant::initAsNatural(int n)
 #endif
 
 //99.76%
-INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_initAsClamped__FPvff);
+INCLUDE_ASM("bx/cubicspline", initAsClamped__23cCubicSplineInterpolantiff);
 #ifdef SKIP_ASM
 /**
  * Prepares a spline interpolant as a clamped spline with given end slopes.
  *
  * Runs initCommon(@p n), sets the type bit (bit 0), and parks @p start in the first segment's fifth float (+0x10 of
- * the data, +0x8) and @p end in +0x4 until cCubicSplineInterpolant_calculateSplines reads them.
+ * the data, +0x8) and @p end in +0x4 until cCubicSplineInterpolant::calculateSplines reads them.
  *
  * @param n  number of points (On Tour numPoints)
  * @param start  the slope at the first point
@@ -143,13 +143,13 @@ void cCubicSplineInterpolant::initAsClamped(int n, float start, float end)
 
 
 //100%
-INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_purge__FPv);
+INCLUDE_ASM("bx/cubicspline", purge__23cCubicSplineInterpolant);
 #ifdef SKIP_ASM
 /**
  * Frees a spline interpolant's segment data (+0x8, cMemMan_free) and clears its allocated and loaded flags (bits 1 and
  * 2).
  *
- * cCubicSplineInterpolant_initCommon calls it before allocating new data.
+ * cCubicSplineInterpolant::initCommon calls it before allocating new data.
  */
 void cCubicSplineInterpolant::purge()
 {
@@ -165,7 +165,7 @@ void cCubicSplineInterpolant::purge()
 #endif
 
 //100%
-INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_addPoint);
+INCLUDE_ASM("bx/cubicspline", addPoint__23cCubicSplineInterpolantff);
 #ifdef SKIP_ASM
 /**
  * Adds the next point (@p x, @p y) to a spline interpolant; the last point completes it.
@@ -195,17 +195,17 @@ void cCubicSplineInterpolant::addPoint(float x, float y)
 #endif
 
 //100%
-INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_calculateSplines);
+INCLUDE_ASM("bx/cubicspline", calculateSplines__23cCubicSplineInterpolant);
 #ifdef SKIP_ASM
 /**
  * Computes a spline interpolant's cubic coefficients from its points, natural or clamped by the type bit.
  *
  * Copies the points into local arrays and solves the tridiagonal system for the second-derivative terms: with natural
- * end conditions (type bit 0 clear) or with the end slopes that cCubicSplineInterpolant_initAsClamped parked at +0x10 of the data and at +0x4.
+ * end conditions (type bit 0 clear) or with the end slopes that cCubicSplineInterpolant::initAsClamped parked at +0x10 of the data and at +0x4.
  * Each 0x14-byte segment then holds d, c, b, a and its start x, for y = a + b*u + c*u^2 + d*u^3 with u = t - x.
  *
  * +0x4 becomes the last point's x and the cached segment index (bits 19-26) is cleared. The local arrays hold 256
- * entries. cCubicSplineInterpolant_addPoint calls it after the last point.
+ * entries. cCubicSplineInterpolant::addPoint calls it after the last point.
  */
 // From peak3project's fork (github.com/peak3project/ssx3).
 // CubicSplines holds 5 floats per key: x, y, end x, end y, start slope on input;
@@ -293,7 +293,7 @@ void cCubicSplineInterpolant::calculateSplines()
 #endif
 
 //100%
-INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_evaluate);
+INCLUDE_ASM("bx/cubicspline", evaluate__23cCubicSplineInterpolantf);
 #ifdef SKIP_ASM
 extern "C" float cCSICubicSpline_evaluate_2(cCSICubicSpline* seg, float t) __asm__("cCSICubicSpline_evaluate");
 
@@ -365,7 +365,7 @@ float cCubicSplineInterpolant::evaluate(float time)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_SpewGraphPoints);
+INCLUDE_ASM("bx/cubicspline", SpewGraphPoints__23cCubicSplineInterpolant);
 #ifdef SKIP_ASM
 /**
  * Steps through a spline interpolant's range in 99 steps, evaluating it at each one and discarding the values.
@@ -386,7 +386,7 @@ void cCubicSplineInterpolant::SpewGraphPoints()
 }
 #endif
 //100%
-INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_SpewSplineNumbers);
+INCLUDE_ASM("bx/cubicspline", SpewSplineNumbers__23cCubicSplineInterpolant);
 #ifdef SKIP_ASM
 // Number of spline segments (NumSplines, bits 11..18); the empty loop is a stripped debug walk.
 static inline int cCubicSpline_getCount(cCubicSplineInterpolant* s) { return s->NumSplines; }

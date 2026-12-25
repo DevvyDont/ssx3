@@ -194,7 +194,7 @@ extern "C" void t4mat_invert(void* mat)
 #endif
 
 //100%
-INCLUDE_ASM("bx/math3d", tPose_tPose);
+INCLUDE_ASM("bx/math3d", __5tPoseRC8t4Matrix);
 #ifdef SKIP_ASM
 // tQuaternion_tQuaternion (below) fills the quaternion it is given and returns it.
 extern "C" tQuaternion* tQuaternion_fromMatrix(tQuaternion* quat, const t4Matrix* mat)

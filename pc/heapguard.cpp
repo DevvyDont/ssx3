@@ -44,7 +44,7 @@ extern "C" void MUTEX_unlock(void* mutex);
 extern "C" int cMemBlockMan_blockSize(void* self);
 extern void* cMemMan_m_mutex[16];
 extern char TheDynamicMemMan[];
-unsigned int PcGuardUsable(void* list, void* item) __asm__("cDynamicMemMan_dlmalloc_usable_size__FPvT0");
+unsigned int PcGuardUsable(void* list, void* item) __asm__("dlmalloc_usable_size__14cDynamicMemManPv");
 extern "C" int PcRaceTick(void);           // pc/net/race.cpp: the race tick, -1 outside a running race
 
 namespace {

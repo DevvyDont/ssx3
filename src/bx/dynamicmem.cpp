@@ -5,7 +5,7 @@
 #include "libc.h"
 
 #ifdef SKIP_ASM
-extern "C" void* cDynamicMemMan_dlmorecore(cDynamicMemMan* self, int64_t incr);
+extern "C" void* dlmorecore__14cDynamicMemManl(cDynamicMemMan* self, int64_t incr);
 extern "C" void* cDynamicMemMan_dlmemalign(void* ms, unsigned int alignment, unsigned int bytes);
 extern "C" void* cDynamicMemMan_dlmemalignhdr(void* ms, unsigned int alignment, unsigned int bytes,
     unsigned int offset);
@@ -13,7 +13,7 @@ extern "C" void MEM_fill(void* dst, int c, int n);
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", cDynamicMemMan_cDynamicMemMan__FPv);
+INCLUDE_ASM("bx/dynamicmem", __14cDynamicMemMan);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty dynamic heap manager: zeroes its four words (malloc state, heap, core top, heap size).
@@ -64,13 +64,13 @@ void cDynamicMemMan::init(unsigned int base, unsigned int size)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", cDynamicMemMan_dlmorecore);
+INCLUDE_ASM("bx/dynamicmem", dlmorecore__14cDynamicMemManl);
 #ifdef SKIP_ASM
 /**
  * Moves the heap's core top (+0x8) by @p incr bytes, like sbrk, within the heap (+0x4, size +0xC).
  *
  * A non-negative @p incr that still fits returns the old top; one that does not fit returns -1. A negative @p incr
- * moves the top down without a lower-bound check and returns the new top. cDynamicMemMan_sYSMALLOc and cDynamicMemMan_sYSTRIm use it as
+ * moves the top down without a lower-bound check and returns the new top. cDynamicMemMan::sYSMALLOc and cDynamicMemMan::sYSTRIm use it as
  * their core.
  *
  * @param incr  the number of bytes to add (negative to give back)
@@ -94,10 +94,10 @@ void* cDynamicMemMan::dlmorecore(int64_t incr)
 
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", cDynamicMemMan_alloc);
+INCLUDE_ASM("bx/dynamicmem", alloc__14cDynamicMemManUi);
 #ifdef SKIP_ASM
 /**
- * Allocates @p bytes from the dynamic heap (cDynamicMemMan_dlmalloc).
+ * Allocates @p bytes from the dynamic heap (cDynamicMemMan::dlmalloc).
  *
  * @param bytes  the size requested
  * @return the memory, or null
@@ -109,7 +109,7 @@ void* cDynamicMemMan::alloc(unsigned int bytes)
 #endif
 
 //99.29%
-INCLUDE_ASM("bx/dynamicmem", cDynamicMemMan_allocAlign__FPv);
+INCLUDE_ASM("bx/dynamicmem", allocAlign__14cDynamicMemManUiUi);
 #ifdef SKIP_ASM
 /**
  * Allocates aligned memory from the dynamic heap: forwards to cDynamicMemMan_dlmemalign.
@@ -126,7 +126,7 @@ void* cDynamicMemMan::allocAlign(unsigned int alignment, unsigned int bytes)
 
 
 //99.29%
-INCLUDE_ASM("bx/dynamicmem", cDynamicMemMan_allocAlignHdr__FPv);
+INCLUDE_ASM("bx/dynamicmem", allocAlignHdr__14cDynamicMemManUiUiUi);
 #ifdef SKIP_ASM
 /**
  * Allocates memory from the dynamic heap whose payload, past a header, is aligned: forwards to
@@ -145,7 +145,7 @@ void* cDynamicMemMan::allocAlignHdr(unsigned int alignment, unsigned int bytes, 
 
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", cDynamicMemMan_isBlock);
+INCLUDE_ASM("bx/dynamicmem", isBlock__14cDynamicMemManPCv);
 #ifdef SKIP_ASM
 /**
  * Returns whether an address lies strictly inside the dynamic heap (between +0x4 and +0x4 plus the size at +0xC).
@@ -162,7 +162,7 @@ bool cDynamicMemMan::isBlock(const void* addr)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", cDynamicMemMan_free__FPv);
+INCLUDE_ASM("bx/dynamicmem", free__14cDynamicMemManPv);
 #ifdef SKIP_ASM
 /**
  * Frees a block of the dynamic heap (tail-calls dlfree).
@@ -181,7 +181,7 @@ INCLUDE_ASM("bx/dynamicmem", func_003200E0);
 /**
  * Does nothing (empty body).
  *
- * Sits right after cDynamicMemMan_free. Nothing calls it.
+ * Sits right after cDynamicMemMan::free. Nothing calls it.
  */
 extern "C" void func_003200E0(void) {
 
@@ -189,7 +189,7 @@ extern "C" void func_003200E0(void) {
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer8_TMemContainer8__FPv);
+INCLUDE_ASM("bx/dynamicmem", __14TMemContainer8);
 #ifdef SKIP_ASM
 /**
  * Builds the 8-byte block pool's free list: 256 blocks of 8 bytes, each linked to the next.
@@ -212,7 +212,7 @@ TMemContainer8::TMemContainer8()
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer16_TMemContainer16__FPv);
+INCLUDE_ASM("bx/dynamicmem", __15TMemContainer16);
 #ifdef SKIP_ASM
 /**
  * Builds the 16-byte block pool's free list: 512 blocks of 16 bytes, each linked to the next.
@@ -235,7 +235,7 @@ TMemContainer16::TMemContainer16()
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer32_TMemContainer32__FPv);
+INCLUDE_ASM("bx/dynamicmem", __15TMemContainer32);
 #ifdef SKIP_ASM
 /**
  * Builds the 32-byte block pool's free list: 768 blocks of 32 bytes, each linked to the next.
@@ -258,7 +258,7 @@ TMemContainer32::TMemContainer32()
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer64_TMemContainer64__FPv);
+INCLUDE_ASM("bx/dynamicmem", __15TMemContainer64);
 #ifdef SKIP_ASM
 /**
  * Builds the 64-byte block pool's free list: 3200 blocks of 64 bytes, each linked to the next.
@@ -282,7 +282,7 @@ TMemContainer64::TMemContainer64()
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer128_TMemContainer128__FPv);
+INCLUDE_ASM("bx/dynamicmem", __16TMemContainer128);
 #ifdef SKIP_ASM
 /**
  * Builds the 128-byte block pool's free list: 1200 blocks of 128 bytes, each linked to the next.
@@ -306,7 +306,7 @@ TMemContainer128::TMemContainer128()
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer256_TMemContainer256__FPv);
+INCLUDE_ASM("bx/dynamicmem", __16TMemContainer256);
 #ifdef SKIP_ASM
 /**
  * Builds the 256-byte block pool's free list: 512 blocks of 256 bytes, each linked to the next.
@@ -330,7 +330,7 @@ TMemContainer256::TMemContainer256()
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer512_TMemContainer512__FPv);
+INCLUDE_ASM("bx/dynamicmem", __16TMemContainer512);
 #ifdef SKIP_ASM
 /**
  * Builds the 512-byte block pool's free list: 256 blocks of 512 bytes, each linked to the next.
@@ -355,7 +355,7 @@ TMemContainer512::TMemContainer512()
 
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer8_alloc__FPv);
+INCLUDE_ASM("bx/dynamicmem", alloc__14TMemContainer8Ui);
 #ifdef SKIP_ASM
 /**
  * Takes a block from the 8-byte pool.
@@ -379,7 +379,7 @@ void* TMemContainer8::alloc(unsigned int align)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer16_alloc__FPv);
+INCLUDE_ASM("bx/dynamicmem", alloc__15TMemContainer16Ui);
 #ifdef SKIP_ASM
 /**
  * Takes a block from the 16-byte pool.
@@ -403,7 +403,7 @@ void* TMemContainer16::alloc(unsigned int align)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer32_alloc__FPv);
+INCLUDE_ASM("bx/dynamicmem", alloc__15TMemContainer32Ui);
 #ifdef SKIP_ASM
 /**
  * Takes a block from the 32-byte pool.
@@ -427,7 +427,7 @@ void* TMemContainer32::alloc(unsigned int align)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer64_alloc__FPv);
+INCLUDE_ASM("bx/dynamicmem", alloc__15TMemContainer64Ui);
 #ifdef SKIP_ASM
 static inline void* popFreeNode(void** head)
 {
@@ -455,7 +455,7 @@ void* TMemContainer64::alloc(unsigned int align)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer128_alloc__FPv);
+INCLUDE_ASM("bx/dynamicmem", alloc__16TMemContainer128Ui);
 #ifdef SKIP_ASM
 /**
  * Takes a block from the 128-byte pool.
@@ -476,7 +476,7 @@ void* TMemContainer128::alloc(unsigned int align)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer256_alloc__FPv);
+INCLUDE_ASM("bx/dynamicmem", alloc__16TMemContainer256Ui);
 #ifdef SKIP_ASM
 static inline void* reserveBlock_0408(TMemBlock256** blockptr)
 {
@@ -504,7 +504,7 @@ void* TMemContainer256::alloc(unsigned int align)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer512_alloc__FPv);
+INCLUDE_ASM("bx/dynamicmem", alloc__16TMemContainer512Ui);
 #ifdef SKIP_ASM
 static inline void* reserveBlock_0448(TMemBlock512** blockptr)
 {
@@ -532,7 +532,7 @@ void* TMemContainer512::alloc(unsigned int align)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer8_free__FPvPPv);
+INCLUDE_ASM("bx/dynamicmem", free__14TMemContainer8PPv);
 #ifdef SKIP_ASM
 /**
  * Returns a block to the 8-byte pool by pushing it onto the free list at +0x800.
@@ -549,7 +549,7 @@ void TMemContainer8::free(void** node)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer16_free__FPvPPv);
+INCLUDE_ASM("bx/dynamicmem", free__15TMemContainer16PPv);
 #ifdef SKIP_ASM
 /**
  * Returns a block to the 16-byte pool by pushing it onto the free list at +0x2000.
@@ -566,7 +566,7 @@ void TMemContainer16::free(void** node)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer32_free__FPvPPv);
+INCLUDE_ASM("bx/dynamicmem", free__15TMemContainer32PPv);
 #ifdef SKIP_ASM
 /**
  * Returns a block to the 32-byte pool by pushing it onto the free list at +0x6000.
@@ -583,7 +583,7 @@ void TMemContainer32::free(void** node)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer64_free__FPvPPv);
+INCLUDE_ASM("bx/dynamicmem", free__15TMemContainer64PPv);
 #ifdef SKIP_ASM
 /**
  * Returns a block to the 64-byte pool by pushing it onto the free list at +0x32000.
@@ -600,7 +600,7 @@ void TMemContainer64::free(void** node)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer128_free__FPvPPv);
+INCLUDE_ASM("bx/dynamicmem", free__16TMemContainer128PPv);
 #ifdef SKIP_ASM
 /**
  * Returns a block to the 128-byte pool by pushing it onto the free list at +0x25800.
@@ -617,7 +617,7 @@ void TMemContainer128::free(void** node)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer256_free__FPvPPv);
+INCLUDE_ASM("bx/dynamicmem", free__16TMemContainer256PPv);
 #ifdef SKIP_ASM
 /**
  * Returns a block to the 256-byte pool by pushing it onto the free list at +0x20000.
@@ -634,7 +634,7 @@ void TMemContainer256::free(void** node)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer512_free__FPvPPv);
+INCLUDE_ASM("bx/dynamicmem", free__16TMemContainer512PPv);
 #ifdef SKIP_ASM
 /**
  * Returns a block to the 512-byte pool by pushing it onto the free list at +0x20000.
@@ -651,7 +651,7 @@ void TMemContainer512::free(void** node)
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer8_validate__Fv);
+INCLUDE_ASM("bx/dynamicmem", validate__14TMemContainer8);
 #ifdef SKIP_ASM
 /**
  * Does nothing (empty body): the 8-byte pool's check.
@@ -664,7 +664,7 @@ void TMemContainer8::validate()
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer16_validate__Fv);
+INCLUDE_ASM("bx/dynamicmem", validate__15TMemContainer16);
 #ifdef SKIP_ASM
 /**
  * Does nothing (empty body): the 16-byte pool's check.
@@ -677,7 +677,7 @@ void TMemContainer16::validate()
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer32_validate__Fv);
+INCLUDE_ASM("bx/dynamicmem", validate__15TMemContainer32);
 #ifdef SKIP_ASM
 /**
  * Does nothing (empty body): the 32-byte pool's check.
@@ -690,7 +690,7 @@ void TMemContainer32::validate()
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer64_validate__Fv);
+INCLUDE_ASM("bx/dynamicmem", validate__15TMemContainer64);
 #ifdef SKIP_ASM
 /**
  * Does nothing (empty body): the 64-byte pool's check.
@@ -703,7 +703,7 @@ void TMemContainer64::validate()
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer128_validate__Fv);
+INCLUDE_ASM("bx/dynamicmem", validate__16TMemContainer128);
 #ifdef SKIP_ASM
 /**
  * Does nothing (empty body): the 128-byte pool's check.
@@ -716,7 +716,7 @@ void TMemContainer128::validate()
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer256_validate__Fv);
+INCLUDE_ASM("bx/dynamicmem", validate__16TMemContainer256);
 #ifdef SKIP_ASM
 /**
  * Does nothing (empty body): the 256-byte pool's check.
@@ -729,7 +729,7 @@ void TMemContainer256::validate()
 #endif
 
 //100%
-INCLUDE_ASM("bx/dynamicmem", TMemContainer512_validate__Fv);
+INCLUDE_ASM("bx/dynamicmem", validate__16TMemContainer512);
 #ifdef SKIP_ASM
 /**
  * Does nothing (empty body): the 512-byte pool's check.

@@ -8,7 +8,7 @@ int cAppMan_timerFunction(void* appMan);
 #endif
 
 //100%
-INCLUDE_ASM("bx/execman", cExecutionMan_cExecutionMan__FP13cExecutionMan);
+INCLUDE_ASM("bx/execman", __13cExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Constructs the base execution manager with no halt callback.
@@ -23,12 +23,12 @@ cExecutionMan::cExecutionMan()
 #endif
 
 //100%
-INCLUDE_ASM("bx/execman", cExecutionMan_halt);
+INCLUDE_ASM("bx/execman", halt__13cExecutionManPFPv_vPv);
 #ifdef SKIP_ASM
 /**
  * Installs a halt callback and its data, then calls the execution manager's virtual slot 13 (vtable +0x68).
  *
- * The callback (+0x0) and its data (+0x4) are what cExecutionMan_checkHalt() later runs; the constructor clears both.
+ * The callback (+0x0) and its data (+0x4) are what cExecutionMan::checkHalt() later runs; the constructor clears both.
  *
  * @param callback  the halt callback
  * @param data  the data passed to it
@@ -42,16 +42,16 @@ void cExecutionMan::halt(void (*callback)(void*), void* data)
 #endif
 
 //100%
-INCLUDE_ASM("bx/execman", cExecutionMan_checkHalt__FPvi);
+INCLUDE_ASM("bx/execman", checkHalt__13cExecutionManb);
 #ifdef SKIP_ASM
 /**
  * Runs the execution manager's halt callback, when one is set, and optionally its virtual halt.
  *
  * Calls HaltCallback with HaltData. When @p flag is set it then calls virtual slot 14, which
- * is pure in the base class; the PS2 execution manager's version (cPS2ExecutionMan_signalHalt) wakes a thread and then idles
+ * is pure in the base class; the PS2 execution manager's version (cPS2ExecutionMan::signalHalt) wakes a thread and then idles
  * forever.
  *
- * @param flag  nonzero to also call the virtual halt (cAppMan_checkHalt() passes 1, cPS2ExecutionMan_halt() passes 0)
+ * @param flag  nonzero to also call the virtual halt (cAppMan::checkHalt() passes 1, cPS2ExecutionMan::halt() passes 0)
  * @return no meaningful value; the body sets no return value
  */
 int cExecutionMan::checkHalt(bool flag)
@@ -70,12 +70,12 @@ int cExecutionMan::checkHalt(bool flag)
 #endif
 
 //99.25%
-INCLUDE_ASM("bx/execman", cExecutionMan_timerFunction__Fv);
+INCLUDE_ASM("bx/execman", timerFunction__13cExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Runs the app manager's timer step (cAppMan_timerFunction) on cAppMan_TheAppMan.
  *
- * The PS2 execution manager's timer thread (cPS2ExecutionMan_runTimerThread) calls it after each semaphore wait, passing itself, which is
+ * The PS2 execution manager's timer thread (cPS2ExecutionMan::runTimerThread) calls it after each semaphore wait, passing itself, which is
  * ignored.
  *
  * @return no meaningful value (cAppMan_timerFunction sets none)
@@ -92,7 +92,7 @@ INCLUDE_ASM("bx/execman", getTheExecutionMan__Fv);
 /**
  * Returns the execution manager (+0x8 of cAppMan_TheAppMan).
  *
- * cPS2ExecutionMan_signalTimer uses it to reach the PS2 execution manager's semaphore.
+ * cPS2ExecutionMan::signalTimer uses it to reach the PS2 execution manager's semaphore.
  *
  * @return the execution manager
  */

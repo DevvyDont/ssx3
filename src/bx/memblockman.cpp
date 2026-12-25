@@ -230,18 +230,18 @@ extern "C" int cMemBlockMan_blockSize(void* addr)
 INCLUDE_ASM("bx/memblockman", cMemBlockMan_validate);
 #ifdef SKIP_ASM
 // PORT: these empty stubs are defined as f(void), but this caller passes one argument.
-void TMemContainer8_validate_1(void*) __asm__("TMemContainer8_validate__Fv");
-void TMemContainer16_validate_1(void*) __asm__("TMemContainer16_validate__Fv");
-void TMemContainer32_validate_1(void*) __asm__("TMemContainer32_validate__Fv");
-void TMemContainer64_validate_1(void*) __asm__("TMemContainer64_validate__Fv");
-void TMemContainer128_validate_1(void*) __asm__("TMemContainer128_validate__Fv");
-void TMemContainer256_validate_1(void*) __asm__("TMemContainer256_validate__Fv");
-void TMemContainer512_validate_1(void*) __asm__("TMemContainer512_validate__Fv");
+void TMemContainer8_validate_1(void*) __asm__("validate__14TMemContainer8");
+void TMemContainer16_validate_1(void*) __asm__("validate__15TMemContainer16");
+void TMemContainer32_validate_1(void*) __asm__("validate__15TMemContainer32");
+void TMemContainer64_validate_1(void*) __asm__("validate__15TMemContainer64");
+void TMemContainer128_validate_1(void*) __asm__("validate__16TMemContainer128");
+void TMemContainer256_validate_1(void*) __asm__("validate__16TMemContainer256");
+void TMemContainer512_validate_1(void*) __asm__("validate__16TMemContainer512");
 
 /**
  * Checks all fixed-size block pools for corruption.
  *
- * When cMemBlockMan_m_initialized is set, calls the per-pool validate functions TMemContainer8_validate ... TMemContainer512_validate on the
+ * When cMemBlockMan_m_initialized is set, calls the per-pool validate functions TMemContainer8::validate ... TMemContainer512::validate on the
  * 8- to 512-byte pools; they are empty in this build.
  */
 extern "C" void cMemBlockMan_validate(void)

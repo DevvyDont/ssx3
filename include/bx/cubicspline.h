@@ -31,7 +31,7 @@
 // cCSICubicSpline: one segment of the interpolant, y = A t^3 + B t^2 + C t + D with t = x - X0 (0x14).
 // [O] On Tour struct cCSICubicSpline {float A, B, C, D, X0} (0x14) with evaluate(float x); [R] the retail array is
 // NumSplines * 0x14 bytes ("cCSICubicSpline", initCommon); [U] cCSICubicSpline_evaluate (bx/cubicspline) reads X0 at
-// 0x10 and the coefficients at 0x0..0xC; cCubicSplineInterpolant_addPoint / calcCoeffs fill them.
+// 0x10 and the coefficients at 0x0..0xC; cCubicSplineInterpolant::addPoint / calcCoeffs fill them.
 struct cCSICubicSpline {
     float A;                        // 0x00 [O]; [U] evaluate: the t^3 coefficient
     float B;                        // 0x04 [O]; [U] the t^2 coefficient
@@ -70,16 +70,15 @@ struct cCubicSplineInterpolant {
                                     //       ("cCSICubicSpline"), purge cMemMan_free's and zeroes it; addPoint /
                                     //       calculateSplines / evaluate / initAsClamped (start slope at +0x10) use it
 
-    // Methods bound to their retail symbols by asm labels.
-    void addPoint(float x, float y) __asm__("cCubicSplineInterpolant_addPoint");
-    void SpewGraphPoints() __asm__("cCubicSplineInterpolant_SpewGraphPoints");
-    void SpewSplineNumbers() __asm__("cCubicSplineInterpolant_SpewSplineNumbers");
-    void initAsNatural(int n) __asm__("cCubicSplineInterpolant_initAsNatural__FPv");
-    float evaluate(float time) __asm__("cCubicSplineInterpolant_evaluate");
-    void initAsClamped(int n, float start, float end) __asm__("cCubicSplineInterpolant_initAsClamped__FPvff");
-    void purge() __asm__("cCubicSplineInterpolant_purge__FPv");
-    void initCommon(int n) __asm__("cCubicSplineInterpolant_initCommon");
-    void calculateSplines() __asm__("cCubicSplineInterpolant_calculateSplines");
+    void addPoint(float x, float y);
+    void SpewGraphPoints();
+    void SpewSplineNumbers();
+    void initAsNatural(int n);
+    float evaluate(float time);
+    void initAsClamped(int n, float start, float end);
+    void purge();
+    void initCommon(int n);
+    void calculateSplines();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cCubicSplineInterpolant();

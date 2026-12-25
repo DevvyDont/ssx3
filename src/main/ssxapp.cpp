@@ -889,7 +889,7 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_loadexecpurge__FPv);
 /**
  * Shuts down the world triggers, audio, the current module and the graphics, probably before a LoadExecPS2.
  *
- * Calls WORLDTRIGGERMANAGER_DeInit(), SSXAUDIO_DeInit() and cAppMan_loadexecpurge() (the current module's
+ * Calls WORLDTRIGGERMANAGER_DeInit(), SSXAUDIO_DeInit() and cAppMan::loadexecpurge() (the current module's
  * slot 3, then its deletion), then the graphics manager's loadexecpurge (vtable slot 119).
  */
 void cSSXApp::loadexecpurge()

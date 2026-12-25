@@ -495,7 +495,7 @@ INCLUDE_ASM("main/loadscreens", cInitLoadScreen_update);
  * Steps the indicator's phase (cLoadIndicator_update); its alpha (SSXApp's load indicator + 0x4) falls by 1/12 per
  * frame while the ending flag (+0x8) is set and rises otherwise, clamped to [0, 1]. When no next module is queued
  * (SSXApp + 0x4), creates a start screen (0x1C bytes, tag "StartScreen") of type eStartScreen_Progressive when the
- * progressive flag (+0x4) is set, otherwise eStartScreen_Legal, and queues it with cAppMan_setNextModule. Update slot
+ * progressive flag (+0x4) is set, otherwise eStartScreen_Legal, and queues it with cAppMan::setNextModule. Update slot
  * (+0x34) of cInitLoadScreen_vtbl.
  */
 void cInitLoadScreen::update()
@@ -724,7 +724,7 @@ INCLUDE_ASM("main/loadscreens", cPreGameLoadScreen_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cAppMan;
-void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("cAppMan_setNextModule__FP7cAppManUi");
+void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("setNextModule__7cAppManP10cAppModule");
 
 /**
  * Updates the pre-game load screen: animates and fades the load indicator, then queues the game load screen.
@@ -732,7 +732,7 @@ void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("cAppMan_
  * Steps the indicator's phase (cLoadIndicator_update); its alpha falls by 1/12 per frame while the ending flag is set
  * and rises otherwise, clamped to [0, 1]. When no next module is queued (SSXApp's LoadingModule), allocates 0x18 bytes
  * tagged "cGameLoadScreen", builds the fade base (cFadeScreen_cFadeScreen), stores cGameLoadScreen_vtbl, clears mpUI
- * and both mTexID and queues it with cAppMan_setNextModule. Update slot (+0x34) of cPreGameLoadScreen_vtbl.
+ * and both mTexID and queues it with cAppMan::setNextModule. Update slot (+0x34) of cPreGameLoadScreen_vtbl.
  */
 // Matches only with exceptions enabled for this unit (UNIT_CFLAGS "-fexceptions" in configure.py).
 // `endingThenModule` is reused for the fade direction and the module handle: one variable spanning both blocks is
@@ -756,7 +756,7 @@ void cPreGameLoadScreen::update()
         }
     }
     if (SSXApp->LoadingModule == 0) {
-        // ORIGINAL-PTR: the retail symbol cAppMan_setNextModule__FP7cAppManUi mangles the module parameter as unsigned
+        // ORIGINAL-PTR: the retail symbol cAppMan::setNextModule mangles the module parameter as unsigned
         // int, so the original held the new module as that integer too
         endingThenModule = (unsigned int)new ("cGameLoadScreen", 0x100, 0) cGameLoadScreen;
         cAppMan_setNextModule((cAppMan*)SSXApp, endingThenModule);
@@ -797,7 +797,7 @@ void cPreFELoadScreen::update()
         }
     }
     if (SSXApp->LoadingModule == 0) {
-        // ORIGINAL-PTR: the retail symbol cAppMan_setNextModule__FP7cAppManUi mangles the module parameter as unsigned
+        // ORIGINAL-PTR: the retail symbol cAppMan::setNextModule mangles the module parameter as unsigned
         // int, so the original held the new module as that integer too
         endingThenModule = (unsigned int)new ("FELoad", 0x100, 0) cFELoadScreen;
         cAppMan_setNextModule((cAppMan*)SSXApp, endingThenModule);

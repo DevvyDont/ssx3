@@ -6,7 +6,7 @@
 #include "bx/memman.h"
 
 //100%
-INCLUDE_ASM("bx/bxutil", cStatsCalc_add);
+INCLUDE_ASM("bx/bxutil", add__10cStatsCalcf);
 #ifdef SKIP_ASM
 /**
  * Adds a sample to running statistics: sum, sum of squares, minimum, maximum and count.

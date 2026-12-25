@@ -12981,7 +12981,7 @@ u_threshold_D758= -1.0397208405e+02;  /* 0xc2cff1b5 */
 	 * (type 4, result 0); errno (__errno) becomes 34 in POSIX mode or when matherr returns 0, a non-zero err
 	 * field overrides it, and the record's result is returned.
 	 *
-	 * Callers include cLoadTimer_update, the input-map expression code (cInputExec_execute),
+	 * Callers include cLoadTimer::update, the input-map expression code (cInputExec_execute),
 	 * cChunkResolve_calcMaxLightDistance and cRenderStateMan_calculateIrradianceBlend.
 	 *
 	 * @param x  the exponent
@@ -14705,7 +14705,7 @@ UDItype __udivmoddi4 ();
  * Divides two signed 64-bit integers, truncating toward zero (GCC runtime helper).
  *
  * Negates negative operands while tracking the result's sign, divides the magnitudes with the inlined unsigned divider
- * (__udivmoddi4) and negates the quotient when the signs differed. cDynamicMemMan_sYSTRIm and the printf core
+ * (__udivmoddi4) and negates the quotient when the signs differed. cDynamicMemMan::sYSTRIm and the printf core
  * libkernl_formatOutput call it.
  *
  * @param dividend  the number divided

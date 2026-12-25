@@ -2,7 +2,7 @@
 #include "bx/bigfile.h"
 
 //100%
-INCLUDE_ASM("bx/bigfile", cBigFile_cBigFile__FP8cBigFile);
+INCLUDE_ASM("bx/bigfile", __8cBigFile);
 #ifdef SKIP_ASM
 /**
  * Constructs a closed big file: no handle (-1) and the open flag cleared.
@@ -15,7 +15,7 @@ cBigFile::cBigFile()
 #endif
 
 //100%
-INCLUDE_ASM("bx/bigfile", cBigFile_cBigFile1__FP8cBigFile);
+INCLUDE_ASM("bx/bigfile", __8cBigFilePCci);
 #ifdef SKIP_ASM
 /**
  * Constructs a big file and opens it at once.
@@ -48,7 +48,7 @@ cBigFile::~cBigFile()
 #endif
 
 //100%
-INCLUDE_ASM("bx/bigfile", cBigFile_close__FP8cBigFile);
+INCLUDE_ASM("bx/bigfile", close__8cBigFile);
 #ifdef SKIP_ASM
 // The unit declares FILESYS_delbigsync as returning void; it returns int (the result is tested).
 int FILESYS_delbigsync_ret(int handle, int arg) __asm__("FILESYS_delbigsync");
@@ -70,13 +70,13 @@ int cBigFile::close()
 #endif
 
 //100%
-INCLUDE_ASM("bx/bigfile", cBigFile_open);
+INCLUDE_ASM("bx/bigfile", open__8cBigFilePCci);
 #ifdef SKIP_ASM
 extern int MEM_defaultClass;
 extern "C" int FILESYS_existssync(const char* name, int a1);
 extern "C" int FILESYS_addbigsync(const char* name, int memtype, int a2, cBigFile* out);
 
-// PORT: the unit declares cBigFile_open(cBigFile*) returning void; the body takes
+// PORT: the unit declares cBigFile::open(cBigFile*) returning void; the body takes
 // (self, name, memtype) and returns field_0x4. Bound by asm label.
 
 /**

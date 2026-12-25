@@ -3,7 +3,7 @@
 #include "bx/memnew.h"
 
 //100%
-INCLUDE_ASM("bx/blockman", cBlockMan_cBlockMan__FPv);
+INCLUDE_ASM("bx/blockman", __9cBlockMan);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty block manager: no memory, size or groups, and an alignment (+0x10) of 16.
@@ -21,12 +21,12 @@ cBlockMan::cBlockMan()
 #endif
 
 //100%
-INCLUDE_ASM("bx/blockman", cBlockMan_allignSize);
+INCLUDE_ASM("bx/blockman", allignSize__9cBlockMani);
 #ifdef SKIP_ASM
 /**
  * Rounds a size up to a multiple of the block manager's alignment (+0x10).
  *
- * cBlockMan_init uses it for the block sizes and the total memory size.
+ * cBlockMan::init uses it for the block sizes and the total memory size.
  *
  * @param size  the size in bytes
  * @return @p size rounded up
@@ -39,7 +39,7 @@ int cBlockMan::allignSize(int size)
 #endif
 
 //100%
-INCLUDE_ASM("bx/blockman", cBlockMan_init);
+INCLUDE_ASM("bx/blockman", init__9cBlockManiPA1_Cii);
 #ifdef SKIP_ASM
 /** Block @p index of a group whose memory starts at @p mem. */
 static inline tMemBlock* getBlock(char* mem, int index, const int& size) { return (tMemBlock*)(mem + size * index); }
@@ -85,13 +85,13 @@ void cBlockMan::init(int num, const int (*numsize)[2], int allign)
 #endif
 
 //100%
-INCLUDE_ASM("bx/blockman", cBlockMan_isBlock);
+INCLUDE_ASM("bx/blockman", isBlock__9cBlockMani);
 #ifdef SKIP_ASM
 /**
  * Returns whether an address lies inside the block manager's memory (+0x0, size +0x4).
  *
  * The test is offset > 0, so the very first block, at the start of the memory, is reported as outside; likely bug
- * (cBlockMan_free tests offset >= 0). Nothing in the C calls it.
+ * (cBlockMan::free tests offset >= 0). Nothing in the C calls it.
  *
  * @param addr  the address to test
  * @return 1 when inside, else 0
@@ -110,7 +110,7 @@ int cBlockMan::isBlock(int addr)
 }
 #endif
 //100%
-INCLUDE_ASM("bx/blockman", cBlockMan_alloc);
+INCLUDE_ASM("bx/blockman", alloc__9cBlockManUi);
 #ifdef SKIP_ASM
 
 /**
@@ -142,7 +142,7 @@ int* cBlockMan::alloc(unsigned int size)
 }
 #endif
 //100%
-INCLUDE_ASM("bx/blockman", cBlockMan_free);
+INCLUDE_ASM("bx/blockman", free__9cBlockManPi);
 #ifdef SKIP_ASM
 
 /**

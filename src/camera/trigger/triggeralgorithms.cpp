@@ -286,7 +286,7 @@ INCLUDE_ASM("camera/trigger/triggeralgorithms", cTriggerAlgorithm_getPose);
  * Returns a trigger camera's pose: Position turned by Pitch and Heading.
  *
  * Starts from t4mat_Identity translated to Position (+0x40), rotates it about t4vect_YAxis by -Pitch (+0x54) and about
- * t4vect_ZAxis by Heading (+0x50), and splits the matrix into a position and a rotation quaternion with tPose_tPose.
+ * t4vect_ZAxis by Heading (+0x50), and splits the matrix into a position and a rotation quaternion with tPose::tPose.
  * Slot 2 of both the trigger (cTriggerAlgorithm_vtbl) and the bounded (cBoundedAlgorithm_vtbl) algorithm vtables.
  *
  * @return the pose: position and rotation quaternion (On Tour tPose), returned by value

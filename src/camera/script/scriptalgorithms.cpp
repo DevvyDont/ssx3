@@ -221,7 +221,7 @@ static inline void RotAxis_9828(t4Matrix* m, const t4Vector& axis, float angle)
  * Starts from t4mat_Identity translated to Position (+0x30) plus the jitterer's (+0x74) positional jitter for Heading
  * (+0x44) and Pitch (+0x48) (cCameraJitterer_getPositionalJitter, On Tour cCameraJitterer::getPositionalJitter), then rotates it about
  * t4vect_XAxis by Roll (+0x40) plus cCameraJitterer_getRollJitter, about t4vect_YAxis by -Pitch and about t4vect_ZAxis
- * by Heading, and splits the matrix into a position and a rotation quaternion with tPose_tPose. The four script
+ * by Heading, and splits the matrix into a position and a rotation quaternion with tPose::tPose. The four script
  * algorithms share this body; only the jitterer offset differs.
  *
  * @return the pose: position and rotation quaternion (On Tour tPose), returned by value
@@ -379,7 +379,7 @@ static inline void RotAxis_9F88(t4Matrix* m, const t4Vector& axis, float angle)
  * Starts from t4mat_Identity translated to Position (+0x30) plus the jitterer's (+0x74) positional jitter for Heading
  * (+0x44) and Pitch (+0x48) (cCameraJitterer_getPositionalJitter, On Tour cCameraJitterer::getPositionalJitter), then rotates it about
  * t4vect_XAxis by Roll (+0x40) plus cCameraJitterer_getRollJitter, about t4vect_YAxis by -Pitch and about t4vect_ZAxis
- * by Heading, and splits the matrix into a position and a rotation quaternion with tPose_tPose. The four script
+ * by Heading, and splits the matrix into a position and a rotation quaternion with tPose::tPose. The four script
  * algorithms share this body; only the jitterer offset differs.
  *
  * @return the pose: position and rotation quaternion (On Tour tPose), returned by value
@@ -573,7 +573,7 @@ static inline void RotAxis_A868(t4Matrix* m, const t4Vector& axis, float angle)
  * Starts from t4mat_Identity translated to Position (+0x30) plus the jitterer's (+0x70) positional jitter for Heading
  * (+0x44) and Pitch (+0x48) (cCameraJitterer_getPositionalJitter, On Tour cCameraJitterer::getPositionalJitter), then rotates it about
  * t4vect_XAxis by Roll (+0x40) plus cCameraJitterer_getRollJitter, about t4vect_YAxis by -Pitch and about t4vect_ZAxis
- * by Heading, and splits the matrix into a position and a rotation quaternion with tPose_tPose. The four script
+ * by Heading, and splits the matrix into a position and a rotation quaternion with tPose::tPose. The four script
  * algorithms share this body; only the jitterer offset differs.
  *
  * @return the pose: position and rotation quaternion (On Tour tPose), returned by value
@@ -889,7 +889,7 @@ static inline void RotAxis_B7B8(sM_B7B8* m, const t4Vector& axis, float angle)
  * Starts from t4mat_Identity translated to Position (+0x30) plus the jitterer's (+0x70) positional jitter for Heading
  * (+0x44) and Pitch (+0x48) (cCameraJitterer_getPositionalJitter, On Tour cCameraJitterer::getPositionalJitter), then rotates it about
  * t4vect_XAxis by Roll (+0x40) plus cCameraJitterer_getRollJitter, about t4vect_YAxis by -Pitch and about t4vect_ZAxis
- * by Heading, and splits the matrix into a position and a rotation quaternion with tPose_tPose. The four script
+ * by Heading, and splits the matrix into a position and a rotation quaternion with tPose::tPose. The four script
  * algorithms share this body; only the jitterer offset differs.
  *
  * @return the pose: position and rotation quaternion (On Tour tPose), returned by value

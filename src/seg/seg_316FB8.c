@@ -4038,7 +4038,7 @@ INCLUDE_ASM("seg/seg_316FB8", strcspn);
 /**
  * Returns the length of the leading part of a string that contains none of the reject characters.
  *
- * cBXString_spanExcluding calls it.
+ * cBXString::spanExcluding calls it.
  *
  * @param str     the string
  * @param reject  the characters that end the span
@@ -4119,7 +4119,7 @@ INCLUDE_ASM("seg/seg_316FB8", strrchr);
 /**
  * Returns the last occurrence of a character in a string, or null.
  *
- * Searching for 0 finds the terminator. Callers include cBXString_reverseFind__FP9cBXStringc and
+ * Searching for 0 finds the terminator. Callers include cBXString::reverseFind and
  * cInputPreProcessor_loadFileSize.
  *
  * @param str     the string
@@ -4142,7 +4142,7 @@ INCLUDE_ASM("seg/seg_316FB8", strspn);
 /**
  * Returns the length of the leading part of a string made only of the accept characters.
  *
- * cBXString_spanIncluding calls it.
+ * cBXString::spanIncluding calls it.
  *
  * @param str     the string
  * @param accept  the characters allowed in the span
@@ -4172,7 +4172,7 @@ INCLUDE_ASM("seg/seg_316FB8", strstr);
 /**
  * Returns the first occurrence of one string inside another, or null.
  *
- * A plain double loop; an empty search string matches at the start. Callers include cBXString_find1 and
+ * A plain double loop; an empty search string matches at the start. Callers include cBXString::find1 and
  * FileParser_FindPartialSection.
  *
  * @param searchee  the string searched

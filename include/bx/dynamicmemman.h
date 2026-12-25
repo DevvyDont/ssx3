@@ -2,7 +2,7 @@
 #define BX_DYNAMICMEMMAN_H
 
 // cDynamicMemMan: EA's dlmalloc-based dynamic heap (the global TheDynamicMemMan). Its constructor
-// cDynamicMemMan_cDynamicMemMan (bx/dynamicmem) zeroes exactly these four words; the size is On Tour's (no retail
+// cDynamicMemMan::cDynamicMemMan (bx/dynamicmem) zeroes exactly these four words; the size is On Tour's (no retail
 // allocation: it is a global).
 // Size 0x10 (On Tour's; retail's constructor writes 0x0-0xC). A FLAT layout, like main/game.h: member names,
 // order and offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access in the methods
@@ -87,7 +87,7 @@ CHECK_OFFSET(malloc_state, max_total_mem, 0x374);
 CHECK_SIZE(malloc_state, 0x378);
 
 // dlmallopt's parameter numbers: dlmalloc 2.7's mallopt names and values (its source #defines them). [U]
-// cDynamicMemMan_dlmallopt sets max_fast for M_MXFAST, trim_threshold for M_TRIM_THRESHOLD, top_pad for M_TOP_PAD,
+// cDynamicMemMan::dlmallopt sets max_fast for M_MXFAST, trim_threshold for M_TRIM_THRESHOLD, top_pad for M_TOP_PAD,
 // mmap_threshold for M_MMAP_THRESHOLD and n_mmaps_max for M_MMAP_MAX.
 enum eMallocOption {
     M_MXFAST = 1,
@@ -98,7 +98,7 @@ enum eMallocOption {
 };
 
 // struct mallinfo (0x28 [O] On Tour's dlmalloc 2.7 struct mallinfo, the same ten ints as dlmalloc's own): the result
-// of cDynamicMemMan_dlmallinfo (returned by value, [R] retail's dlmallinfo fills ten words). cMemMan_totalUnused /
+// of cDynamicMemMan::dlmallinfo (returned by value, [R] retail's dlmallinfo fills ten words). cMemMan_totalUnused /
 // cMemMan_totalUsed read it.
 struct mallinfo {
     int arena;                      // 0x000 [O]; [U] dlmallinfo: non-mmapped space allocated from the system
@@ -132,34 +132,31 @@ struct cDynamicMemMan {
     unsigned int HeapSize;          // 0x00C [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void* sYSMALLOc(unsigned int nb, malloc_state* av) __asm__("cDynamicMemMan_sYSMALLOc");
-    bool sYSTRIm(unsigned int topPad, malloc_state* av) __asm__("cDynamicMemMan_sYSTRIm");
-    void* dlmalloc(unsigned int bytes) __asm__("cDynamicMemMan_dlmalloc");
-    void malloc_consolidate(malloc_state* av) __asm__("cDynamicMemMan_malloc_consolidate");
-    bool dlmallopt(int kind, unsigned int val) __asm__("cDynamicMemMan_dlmallopt");
-    void* dlrealloc(void* oldmem, unsigned int bytes) __asm__("cDynamicMemMan_dlrealloc");
-    void* dlcalloc(unsigned int n, unsigned int elem_size) __asm__("cDynamicMemMan_dlcalloc");
-    void dlcfree(void* mem) __asm__("cDynamicMemMan_dlcfree");
-    void* dlindependent_calloc(unsigned int n, unsigned int elem_size, void** chunks)
-        __asm__("cDynamicMemMan_dlindependent_calloc");
-    void* dlindependent_comalloc(unsigned int n, unsigned int* sizes, void** chunks)
-        __asm__("cDynamicMemMan_dlindependent_comalloc");
-    void* iALLOc(unsigned int n, unsigned int* sizes, int opts, void** chunks) __asm__("cDynamicMemMan_iALLOc");
-    void* alloc(unsigned int bytes) __asm__("cDynamicMemMan_alloc");
-    bool isBlock(const void* addr) __asm__("cDynamicMemMan_isBlock"); // [O] isBlock(void* mem)
-    unsigned int dlmalloc_usable_size(void* mem) __asm__("cDynamicMemMan_dlmalloc_usable_size__FPvT0");
-    void* allocAlign(unsigned int alignment, unsigned int bytes) __asm__("cDynamicMemMan_allocAlign__FPv");
-    void* allocAlignHdr(unsigned int alignment, unsigned int bytes, unsigned int offset)
-        __asm__("cDynamicMemMan_allocAlignHdr__FPv");
-    void free(void* mem) __asm__("cDynamicMemMan_free__FPv");
+    void* sYSMALLOc(unsigned int nb, malloc_state* av);
+    bool sYSTRIm(unsigned int topPad, malloc_state* av);
+    void* dlmalloc(unsigned int bytes);
+    void malloc_consolidate(malloc_state* av);
+    bool dlmallopt(int kind, unsigned int val);
+    void* dlrealloc(void* oldmem, unsigned int bytes);
+    void* dlcalloc(unsigned int n, unsigned int elem_size);
+    void dlcfree(void* mem);
+    void* dlindependent_calloc(unsigned int n, unsigned int elem_size, void** chunks);
+    void* dlindependent_comalloc(unsigned int n, unsigned int* sizes, void** chunks);
+    void* iALLOc(unsigned int n, unsigned int* sizes, int opts, void** chunks);
+    void* alloc(unsigned int bytes);
+    bool isBlock(const void* addr); // [O] isBlock(void* mem)
+    unsigned int dlmalloc_usable_size(void* mem);
+    void* allocAlign(unsigned int alignment, unsigned int bytes);
+    void* allocAlignHdr(unsigned int alignment, unsigned int bytes, unsigned int offset);
+    void free(void* mem);
     void init(unsigned int base, unsigned int size) __asm__("cDynamicMemMan_init");
-    void* dlmorecore(int64_t incr) __asm__("cDynamicMemMan_dlmorecore"); // [O] returns void*
-    void dlfree(void* mem) __asm__("cDynamicMemMan_dlfree");
-    mallinfo dlmallinfo() __asm__("cDynamicMemMan_dlmallinfo");
+    void* dlmorecore(int64_t incr); // [O] returns void*
+    void dlfree(void* mem);
+    mallinfo dlmallinfo();
 
     // The constructor keeps its retail symbol by an asm label; g++ 2.95 names the destructor itself
     // (_$_14cDynamicMemMan).
-    cDynamicMemMan() __asm__("cDynamicMemMan_cDynamicMemMan__FPv");
+    cDynamicMemMan();
     ~cDynamicMemMan();
 };
 

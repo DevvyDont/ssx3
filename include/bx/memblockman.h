@@ -16,11 +16,11 @@
 //
 // Sizes: [R] cMemBlockMan_initialize's cMemMan_alloc(Count * N + 4, "m_containerN", 0xK000000) per pool: 2052,
 // 8196, 24580, 0x32004, 0x25804, 0x20004, 0x20004; [O] On Tour's 16-block instance is 0x84 (16 * 8 + 4).
-// No vtable. Retail methods (bx/dynamicmem, C++ linkage, self = void*): ctor TMemContainer8_TMemContainer8 ..
-// TMemContainer512_TMemContainer512 (builds
-// the free list through every block, last link 0, m_freeList = block 0), alloc TMemContainer8_alloc .. TMemContainer512_alloc (pops
-// m_freeList, else cMemBlockMan_alloc(N + 4)), free TMemContainer8_free .. TMemContainer512_free (pushes the block),
-// validate TMemContainer8_validate .. TMemContainer512_validate (empty). isIn is inlined into cMemBlockMan_free (inPool_319F68<bytes>).
+// No vtable. Retail methods (bx/dynamicmem, C++ linkage, self = void*): ctor TMemContainer8::TMemContainer8 ..
+// TMemContainer512::TMemContainer512 (builds
+// the free list through every block, last link 0, m_freeList = block 0), alloc TMemContainer8::alloc .. TMemContainer512::alloc (pops
+// m_freeList, else cMemBlockMan_alloc(N + 4)), free TMemContainer8::free .. TMemContainer512::free (pushes the block),
+// validate TMemContainer8::validate .. TMemContainer512::validate (empty). isIn is inlined into cMemBlockMan_free (inPool_319F68<bytes>).
 //
 // Evidence tags: [R] retail allocation and constructor; [P] preview template instances; [O] On Tour DWARF; [U] retail
 // use (the C bodies' raw +0x800 .. +0x32000 accesses and the TMemContainer_0408 / _0448 views in bx/cubicspline.cpp).
@@ -42,11 +42,10 @@ struct TMemContainer8 {
     TMemBlock8 m_blockList[256];    // 0x000 [O]; [R] ctor links block i to i + 1 (stride 8), the last link (+0x7F8) 0
     TMemBlock8* m_freeList;         // 0x800 [O]; [R] ctor: block 0; [U] alloc pops, free pushes (lw/sw 0x800)
 
-    // Methods bound to their retail symbols by asm labels.
-    void* alloc(unsigned int align) __asm__("TMemContainer8_alloc__FPv");
-    void free(void** node) __asm__("TMemContainer8_free__FPvPPv");
-    TMemContainer8() __asm__("TMemContainer8_TMemContainer8__FPv");
-    static void validate() __asm__("TMemContainer8_validate__Fv");
+    void* alloc(unsigned int align);
+    void free(void** node);
+    TMemContainer8();
+    static void validate();
 };
 
 CHECK_OFFSET(TMemBlock8, m_pNext, 0x0);
@@ -68,11 +67,10 @@ struct TMemContainer16 {
     TMemBlock16 m_blockList[512];   // 0x0000 [O]; [R] ctor links them, last link (+0x1FF0) 0
     TMemBlock16* m_freeList;        // 0x2000 [O]; [R] ctor: block 0; [U] alloc / free (lw/sw 0x2000)
 
-    // Methods bound to their retail symbols by asm labels.
-    void* alloc(unsigned int align) __asm__("TMemContainer16_alloc__FPv");
-    void free(void** node) __asm__("TMemContainer16_free__FPvPPv");
-    TMemContainer16() __asm__("TMemContainer16_TMemContainer16__FPv");
-    static void validate() __asm__("TMemContainer16_validate__Fv");
+    void* alloc(unsigned int align);
+    void free(void** node);
+    TMemContainer16();
+    static void validate();
 };
 
 CHECK_OFFSET(TMemBlock16, m_pNext, 0x0);
@@ -94,11 +92,10 @@ struct TMemContainer32 {
     TMemBlock32 m_blockList[768];   // 0x0000 [O]; [R] ctor links them, last link (+0x5FE0) 0
     TMemBlock32* m_freeList;        // 0x6000 [O]; [R] ctor: block 0; [U] alloc / free (lw/sw 0x6000)
 
-    // Methods bound to their retail symbols by asm labels.
-    void* alloc(unsigned int align) __asm__("TMemContainer32_alloc__FPv");
-    void free(void** node) __asm__("TMemContainer32_free__FPvPPv");
-    TMemContainer32() __asm__("TMemContainer32_TMemContainer32__FPv");
-    static void validate() __asm__("TMemContainer32_validate__Fv");
+    void* alloc(unsigned int align);
+    void free(void** node);
+    TMemContainer32();
+    static void validate();
 };
 
 CHECK_OFFSET(TMemBlock32, m_pNext, 0x0);
@@ -120,11 +117,10 @@ struct TMemContainer64 {
     TMemBlock64 m_blockList[3200];  // 0x00000 [O]; [R] ctor links them, last link (+0x31FC0) 0
     TMemBlock64* m_freeList;        // 0x32000 [O]; [R] ctor: block 0; [U] alloc / free (lui 0x3 + 0x2000)
 
-    // Methods bound to their retail symbols by asm labels.
-    void* alloc(unsigned int align) __asm__("TMemContainer64_alloc__FPv");
-    void free(void** node) __asm__("TMemContainer64_free__FPvPPv");
-    TMemContainer64() __asm__("TMemContainer64_TMemContainer64__FPv");
-    static void validate() __asm__("TMemContainer64_validate__Fv");
+    void* alloc(unsigned int align);
+    void free(void** node);
+    TMemContainer64();
+    static void validate();
 };
 
 CHECK_OFFSET(TMemBlock64, m_pNext, 0x0);
@@ -146,11 +142,10 @@ struct TMemContainer128 {
     TMemBlock128 m_blockList[1200]; // 0x00000 [O]; [R] ctor links them, last link (+0x25780) 0
     TMemBlock128* m_freeList;       // 0x25800 [O]; [R] ctor: block 0; [U] alloc / free
 
-    // Methods bound to their retail symbols by asm labels.
-    void* alloc(unsigned int align) __asm__("TMemContainer128_alloc__FPv");
-    void free(void** node) __asm__("TMemContainer128_free__FPvPPv");
-    TMemContainer128() __asm__("TMemContainer128_TMemContainer128__FPv");
-    static void validate() __asm__("TMemContainer128_validate__Fv");
+    void* alloc(unsigned int align);
+    void free(void** node);
+    TMemContainer128();
+    static void validate();
 };
 
 CHECK_OFFSET(TMemBlock128, m_pNext, 0x0);
@@ -173,11 +168,10 @@ struct TMemContainer256 {
     TMemBlock256 m_blockList[512];  // 0x00000 [O]; [R] ctor links them, last link (+0x1FF00) 0
     TMemBlock256* m_freeList;       // 0x20000 [O]; [R] ctor: block 0; [U] alloc / free (view TMemContainer_0408)
 
-    // Methods bound to their retail symbols by asm labels.
-    void* alloc(unsigned int align) __asm__("TMemContainer256_alloc__FPv");
-    void free(void** node) __asm__("TMemContainer256_free__FPvPPv");
-    TMemContainer256() __asm__("TMemContainer256_TMemContainer256__FPv");
-    static void validate() __asm__("TMemContainer256_validate__Fv");
+    void* alloc(unsigned int align);
+    void free(void** node);
+    TMemContainer256();
+    static void validate();
 };
 
 CHECK_OFFSET(TMemBlock256, m_pNext, 0x0);
@@ -200,11 +194,10 @@ struct TMemContainer512 {
     TMemBlock512 m_blockList[256];  // 0x00000 [O]; [R] ctor links them, last link (+0x1FE00) 0
     TMemBlock512* m_freeList;       // 0x20000 [O]; [R] ctor: block 0; [U] alloc / free (view TMemContainer_0448)
 
-    // Methods bound to their retail symbols by asm labels.
-    void* alloc(unsigned int align) __asm__("TMemContainer512_alloc__FPv");
-    void free(void** node) __asm__("TMemContainer512_free__FPvPPv");
-    TMemContainer512() __asm__("TMemContainer512_TMemContainer512__FPv");
-    static void validate() __asm__("TMemContainer512_validate__Fv");
+    void* alloc(unsigned int align);
+    void free(void** node);
+    TMemContainer512();
+    static void validate();
 };
 
 CHECK_OFFSET(TMemBlock512, m_pNext, 0x0);

@@ -119,7 +119,7 @@ INCLUDE_ASM("bx/ps2main", vu0_saveState);
  *
  * Stores VF1-VF31 at +0x0..+0x1E0, the accumulator at +0x1F0 (read out through VF1 with vmaddx after VF1 is saved),
  * the MAC flags ($vi17) at +0x200, the status flags ($vi16) at +0x204, Q ($vi22, after vwaitq) at +0x208 and the clip
- * flags ($vi18) at +0x20C. vu0_restoreState restores it. cPS2ExecutionMan_init and cPS2ExecutionMan_postpause save into the PS2 execution
+ * flags ($vi18) at +0x20C. vu0_restoreState restores it. cPS2ExecutionMan_init and cPS2ExecutionMan::postpause save into the PS2 execution
  * manager's buffer at +0x14080.
  *
  * @param buf  the 0x210-byte, 16-byte aligned save buffer
@@ -271,7 +271,7 @@ INCLUDE_ASM("bx/ps2main", intc_callWithFpuSaved);
 /**
  * Calls an interrupt callback with all 32 FPU registers preserved, then re-enables interrupts.
  *
- * cPS2ExecutionMan_init installs it as the INTC 3 handler (AddIntcHandler2) with cPS2ExecutionMan_signalTimer as its argument. Saves $f0-$f31
+ * cPS2ExecutionMan_init installs it as the INTC 3 handler (AddIntcHandler2) with cPS2ExecutionMan::signalTimer as its argument. Saves $f0-$f31
  * on the stack, calls @p handler with @p handlerArg, restores the registers and runs `sync; ei`.
  *
  * @param handlerArg  the value passed to @p handler
@@ -415,9 +415,9 @@ INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_init);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // 100.00 objdiff; blocked only by the symbol name: needs 0x4A30F0 named _gp (linker symbol in SLUS_207.72.ld) instead of D_004A30F0.
 // gas never makes '_gp' gp-relative, gcc treats 'extern int _gp' as small data (one unsplit la insn -> cse'd, hoisted, no tie).
-extern "C" void cPS2ExecutionMan_signalTimer();
-extern "C" void cPS2ExecutionMan_runTimerThread();
-extern "C" void cPS2ExecutionMan_runLoaderThread();
+extern "C" void signalTimer__16cPS2ExecutionMan();
+extern "C" void runTimerThread__16cPS2ExecutionMan();
+extern "C" void runLoaderThread__16cPS2ExecutionMan();
 extern "C" int GetThreadId();
 int ReferThreadStatus_view(int id, void* st) __asm__("ReferThreadStatus");
 int CreateSema_view(void* sema) __asm__("CreateSema");
@@ -479,12 +479,12 @@ struct sSemaParam_31A6D8 {
  * calling (main) thread's id (+0x10) and its current priority (+0x14, from ReferThreadStatus). Creates the halt
  * semaphore (+0xC) and the sync semaphore (+0x18, its waiting flag +0x1C cleared), and a counting semaphore (max
  * 0x400) for loader jobs (+0x14044, pending job +0x14048 cleared). Creates and starts the loader thread
- * (cPS2ExecutionMan_runLoaderThread, 0x10000-byte stack at +0x4040, priority main + 1; id at +0x14040 and in
+ * (cPS2ExecutionMan::runLoaderThread, 0x10000-byte stack at +0x4040, priority main + 1; id at +0x14040 and in
  * cPS2ExecutionMan::loaderThreadId), clears the halt-request flag (+0x4038), creates the timer counting semaphore
- * (+0x4034, max 0x400) and starts the timer thread (cPS2ExecutionMan_runTimerThread, 0x4000-byte stack at +0x30,
+ * (+0x4034, max 0x400) and starts the timer thread (cPS2ExecutionMan::runTimerThread, 0x4000-byte stack at +0x30,
  * priority main - 1; id at +0x4030). Both threads get @p self as their
  * argument and _gp as their $gp. Finally, between DisableIntc(3) and EnableIntc(3), installs intc_callWithFpuSaved as
- * the INTC 3 handler with AddIntcHandler2, passing cPS2ExecutionMan_signalTimer as its argument; the handler id goes to +0x14290.
+ * the INTC 3 handler with AddIntcHandler2, passing cPS2ExecutionMan::signalTimer as its argument; the handler id goes to +0x14290.
  */
 extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
 {
@@ -510,7 +510,7 @@ extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
     self->mpLoadModule = 0;
     memset(&tp, 0, 0x30);
     tp.status = 0x10;
-    tp.entry = cPS2ExecutionMan_runLoaderThread;
+    tp.entry = runLoaderThread__16cPS2ExecutionMan;
     tp.stack = self->mLoadThreadStack;
     tp.stackSize = 0x10000;
     tp.initPriority = self->mMainThreadPriority + 1;
@@ -527,7 +527,7 @@ extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
     self->mTimerSema = CreateSema_view(&countingSemaParam);
     memset(&tp, 0, 0x30);
     tp.status = 0x10;
-    tp.entry = cPS2ExecutionMan_runTimerThread;
+    tp.entry = runTimerThread__16cPS2ExecutionMan;
     tp.stack = self->mTimerThreadStack;
     tp.stackSize = 0x4000;
     tp.gpReg = &_gp;
@@ -538,13 +538,13 @@ extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
     self->mTimerThreadId = CreateThread(&tp);
     StartThread_view(self->mTimerThreadId, self);
     DisableIntc(3);
-    self->mIntcHandlerId = AddIntcHandler2(3, (void (*)())intc_callWithFpuSaved, 0, cPS2ExecutionMan_signalTimer);
+    self->mIntcHandlerId = AddIntcHandler2(3, (void (*)())intc_callWithFpuSaved, 0, signalTimer__16cPS2ExecutionMan);
     EnableIntc(3);
 }
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_purge);
+INCLUDE_ASM("bx/ps2main", purge__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Shuts the PS2 execution manager down, undoing cPS2ExecutionMan_init.
@@ -577,12 +577,12 @@ void cPS2ExecutionMan::purge()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_prepause);
+INCLUDE_ASM("bx/ps2main", prepause__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Restores the VU0 state saved at +0x14080 (vu0_restoreState) when a loader job is pending (+0x14048).
  *
- * Slot 11 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl (cExecutionMan_prepause in the base vtable); cPS2ExecutionMan_wait
+ * Slot 11 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl (cExecutionMan::prepause in the base vtable); cPS2ExecutionMan::wait
  * calls it before it blocks on the sync semaphore.
  */
 void cPS2ExecutionMan::prepause()
@@ -594,12 +594,12 @@ void cPS2ExecutionMan::prepause()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_postpause);
+INCLUDE_ASM("bx/ps2main", postpause__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Saves the VU0 state into the buffer at +0x14080 (vu0_saveState) when a loader job is pending (+0x14048).
  *
- * Slot 12 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl (cExecutionMan_postpause in the base vtable); cPS2ExecutionMan_wait
+ * Slot 12 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl (cExecutionMan::postpause in the base vtable); cPS2ExecutionMan::wait
  * calls it after its wait on the sync semaphore ends.
  */
 void cPS2ExecutionMan::postpause()
@@ -611,16 +611,16 @@ void cPS2ExecutionMan::postpause()
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_wait);
+INCLUDE_ASM("bx/ps2main", wait__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 void* WaitSema_view(int) __asm__("WaitSema");
 
 /**
- * Blocks the calling thread until cPS2ExecutionMan_sync signals the sync semaphore, wrapped in the pause hooks.
+ * Blocks the calling thread until cPS2ExecutionMan::sync signals the sync semaphore, wrapped in the pause hooks.
  *
- * Sets the waiting flag (+0x1C), calls vtable slot 11 (cPS2ExecutionMan_prepause in this class), waits on the sync semaphore
+ * Sets the waiting flag (+0x1C), calls vtable slot 11 (cPS2ExecutionMan::prepause in this class), waits on the sync semaphore
  * (+0x18), clears the waiting flag, drains any extra signals with PollSema (it loops while PollSema returns the
- * semaphore id), and calls vtable slot 12 (cPS2ExecutionMan_postpause).
+ * semaphore id), and calls vtable slot 12 (cPS2ExecutionMan::postpause).
  */
 void cPS2ExecutionMan::wait()
 {
@@ -636,10 +636,10 @@ void cPS2ExecutionMan::wait()
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_sync);
+INCLUDE_ASM("bx/ps2main", sync__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
- * Wakes a thread blocked in cPS2ExecutionMan_wait: signals the sync semaphore (+0x18) when the waiting flag (+0x1C) is set.
+ * Wakes a thread blocked in cPS2ExecutionMan::wait: signals the sync semaphore (+0x18) when the waiting flag (+0x1C) is set.
  */
 void cPS2ExecutionMan::sync()
 {
@@ -650,10 +650,10 @@ void cPS2ExecutionMan::sync()
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_waitHalt__FPv);
+INCLUDE_ASM("bx/ps2main", waitHalt__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
- * Waits on the PS2 execution manager's halt semaphore (+0xC), which cPS2ExecutionMan_signalHalt signals.
+ * Waits on the PS2 execution manager's halt semaphore (+0xC), which cPS2ExecutionMan::signalHalt signals.
  *
  * @return WaitSema's result
  */
@@ -664,13 +664,13 @@ void* cPS2ExecutionMan::waitHalt()
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_signalHalt);
+INCLUDE_ASM("bx/ps2main", signalHalt__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
- * Signals the halt semaphore (+0xC), releasing a thread blocked in cPS2ExecutionMan_waitHalt, then sleeps forever.
+ * Signals the halt semaphore (+0xC), releasing a thread blocked in cPS2ExecutionMan::waitHalt, then sleeps forever.
  *
- * Slot 14 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl; cExecutionMan_checkHalt calls it after running the halt
- * callback when its flag is set (cAppMan_checkHalt passes 1). Never returns.
+ * Slot 14 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl; cExecutionMan::checkHalt calls it after running the halt
+ * callback when its flag is set (cAppMan::checkHalt passes 1). Never returns.
  */
 // From peak3project's fork (github.com/peak3project/ssx3).
 void cPS2ExecutionMan::signalHalt()
@@ -683,18 +683,18 @@ void cPS2ExecutionMan::signalHalt()
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_halt);
+INCLUDE_ASM("bx/ps2main", halt__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
  * Halts the PS2 execution manager: stops the timer wake-ups and the loader thread, then runs or waits for the halt.
  *
- * Slot 13 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl, called by cExecutionMan_halt once it has stored the halt
- * callback. Sets the halt-request flag (+0x4038, which stops cPS2ExecutionMan_signalTimer waking the timer thread) and, unless it
+ * Slot 13 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl, called by cExecutionMan::halt once it has stored the halt
+ * callback. Sets the halt-request flag (+0x4038, which stops cPS2ExecutionMan::signalTimer waking the timer thread) and, unless it
  * runs on the loader thread (+0x14040), suspends that thread. On the main thread (+0x10) it runs
- * cExecutionMan_checkHalt(self, 0) directly; on any other thread it calls vtable slot 5 (cPS2ExecutionMan_sync, which wakes
- * the main thread if it is waiting in cPS2ExecutionMan_wait) and then waits on the halt semaphore (cPS2ExecutionMan_waitHalt).
+ * cExecutionMan::checkHalt(self, 0) directly; on any other thread it calls vtable slot 5 (cPS2ExecutionMan::sync, which wakes
+ * the main thread if it is waiting in cPS2ExecutionMan::wait) and then waits on the halt semaphore (cPS2ExecutionMan::waitHalt).
  */
 // Halt request: on the execution thread checks the halt directly; otherwise forwards it and wakes the worker.
 void cPS2ExecutionMan::halt()
@@ -715,7 +715,7 @@ void cPS2ExecutionMan::halt()
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_setTimerHz__FPv);
+INCLUDE_ASM("bx/ps2main", setTimerHz__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Does nothing (slot 7 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl).
@@ -726,7 +726,7 @@ void cPS2ExecutionMan::setTimerHz()
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_getTimerHz__FPv);
+INCLUDE_ASM("bx/ps2main", getTimerHz__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Returns 60 (slot 8 of the PS2 execution manager vtable cPS2ExecutionMan_vtbl).
@@ -740,14 +740,14 @@ int cPS2ExecutionMan::getTimerHz()
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_signalTimer);
+INCLUDE_ASM("bx/ps2main", signalTimer__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Wakes the timer thread from the INTC 3 interrupt unless a halt has been requested.
  *
  * Runs inside intc_callWithFpuSaved (the handler cPS2ExecutionMan_init installs). Gets the execution manager with getTheExecutionMan and,
  * while its halt-request flag (+0x4038) is clear, signals the timer semaphore (+0x4034) with iSignalSema, releasing
- * one pass of cPS2ExecutionMan_runTimerThread.
+ * one pass of cPS2ExecutionMan::runTimerThread.
  */
 void cPS2ExecutionMan::signalTimer()
 {
@@ -759,16 +759,16 @@ void cPS2ExecutionMan::signalTimer()
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_runTimerThread);
+INCLUDE_ASM("bx/ps2main", runTimerThread__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
-// PORT: cExecutionMan_timerFunction__Fv is called with self here; bind the 1-arg form to that symbol.
-int cExecutionMan_timerFunction_1(void* self) __asm__("cExecutionMan_timerFunction__Fv");
+// PORT: cExecutionMan::timerFunction is called with self here; bind the 1-arg form to that symbol.
+int cExecutionMan_timerFunction_1(void* self) __asm__("timerFunction__13cExecutionMan");
 
 /**
  * Runs the PS2 execution manager's timer thread (its entry point).
  *
- * Each time the timer semaphore (+0x4034, signalled from the interrupt by cPS2ExecutionMan_signalTimer) is released and the quit flag
- * (+0x20) is still clear, calls cExecutionMan_timerFunction (which runs cAppMan_timerFunction on cAppMan_TheAppMan, the per-tick update).
+ * Each time the timer semaphore (+0x4034, signalled from the interrupt by cPS2ExecutionMan::signalTimer) is released and the quit flag
+ * (+0x20) is still clear, calls cExecutionMan::timerFunction (which runs cAppMan_timerFunction on cAppMan_TheAppMan, the per-tick update).
  * Once the quit flag is set, wakes the main thread (+0x10) and sleeps.
  */
 void cPS2ExecutionMan::runTimerThread()
@@ -783,14 +783,14 @@ void cPS2ExecutionMan::runTimerThread()
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_runLoaderThread);
+INCLUDE_ASM("bx/ps2main", runLoaderThread__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Runs the PS2 execution manager's loader thread (its entry point).
  *
- * Each time the loader semaphore (+0x14044, signalled by cPS2ExecutionMan_load) is released and the quit flag (+0x20) is
+ * Each time the loader semaphore (+0x14044, signalled by cPS2ExecutionMan::load) is released and the quit flag (+0x20) is
  * still clear, runs the pending module's load() (+0x14048) and then clears the job pointer, which
- * cPS2ExecutionMan_isLoadDone reports as done. Once the quit flag is set, wakes the main thread (+0x10) and sleeps.
+ * cPS2ExecutionMan::isLoadDone reports as done. Once the quit flag is set, wakes the main thread (+0x10) and sleeps.
  */
 void cPS2ExecutionMan::runLoaderThread()
 {
@@ -806,12 +806,12 @@ void cPS2ExecutionMan::runLoaderThread()
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_load);
+INCLUDE_ASM("bx/ps2main", load__16cPS2ExecutionManP10cAppModule);
 #ifdef SKIP_ASM
 /**
  * Hands an object to the loader thread: stores it as the pending job (+0x14048) and signals the loader semaphore.
  *
- * cPS2ExecutionMan_runLoaderThread then calls the object's virtual slot 2 and clears the job; cPS2ExecutionMan_isLoadDone reports when it has.
+ * cPS2ExecutionMan::runLoaderThread then calls the object's virtual slot 2 and clears the job; cPS2ExecutionMan::isLoadDone reports when it has.
  *
  * @param module  the job object
  */
@@ -823,7 +823,7 @@ void cPS2ExecutionMan::load(cAppModule* module)
 #endif
 
 //100%
-INCLUDE_ASM("bx/ps2main", cPS2ExecutionMan_isLoadDone);
+INCLUDE_ASM("bx/ps2main", isLoadDone__16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
  * Returns whether the loader thread has finished its job (the pending job at +0x14048 is null).
@@ -972,11 +972,11 @@ int main_impl(int argc, char** argv) __asm__("main");
  * Program entry point: initialises the system, creates the PS2 execution manager and runs the application.
  *
  * Calls __main (__main) and systemInit(), creates the 0x142C0-byte "PS2ExecutionMan" (a cPS2ExecutionMan), then
- * hands it to cAppMan_run() on the application object (cAppMan_TheAppMan).
+ * hands it to cAppMan::run() on the application object (cAppMan_TheAppMan).
  *
- * @param argc  the argument count, passed to cAppMan_run()
- * @param argv  the argument strings, passed to cAppMan_run()
- * @return cAppMan_run()'s result
+ * @param argc  the argument count, passed to cAppMan::run()
+ * @param argv  the argument strings, passed to cAppMan::run()
+ * @return cAppMan::run()'s result
  */
 int main_impl(int argc, char** argv)
 {
@@ -993,7 +993,7 @@ INCLUDE_ASM("bx/ps2main", shutdownAndLoadExec);
 /**
  * Shuts the game's systems down and loads another executable with LoadExecPS2.
  *
- * Calls virtual slot 2 of cAppMan_TheAppMan (cAppMan_loadexecpurge in cAppMan_vtbl, which purges the execution
+ * Calls virtual slot 2 of cAppMan_TheAppMan (cAppMan::loadexecpurge in cAppMan_vtbl, which purges the execution
  * manager), then sceCdMmode(2), sceCdInit(0) and sceCdInit(5) (sceCdInit has the shape of libcdvd's
  * sceCdInit; mode 5 shuts the CD client down), sceSifExitCmd (removes the DMAC 5 handler), and finally passes the
  * arguments to LoadExecPS2, which packs them with execArgs_copyToKernel and calls _LoadExecPS2.

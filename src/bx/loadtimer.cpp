@@ -5,7 +5,7 @@
 #include "libc.h"
 
 //100%
-INCLUDE_ASM("bx/loadtimer", cLoadTimer_startload__FPvf);
+INCLUDE_ASM("bx/loadtimer", startload__10cLoadTimerf);
 #ifdef SKIP_ASM
 /**
  * Starts a load-progress timer: stores the estimated load time (+0xC) and zeroes the percentage, target, offset, scale
@@ -15,7 +15,7 @@ INCLUDE_ASM("bx/loadtimer", cLoadTimer_startload__FPvf);
  * timer (+0x38) with 10 when a module begins loading; the game and front-end loaders restart it with their own
  * estimates.
  *
- * @param rateScale  the estimated load time; cLoadTimer_setnextpercent scales the approach rate by it
+ * @param rateScale  the estimated load time; cLoadTimer::setnextpercent scales the approach rate by it
  */
 void cLoadTimer::startload(float rateScale)
 {
@@ -30,7 +30,7 @@ void cLoadTimer::startload(float rateScale)
 
 
 //99.9%
-INCLUDE_ASM("bx/loadtimer", cLoadTimer_setnextpercent__FPvf);
+INCLUDE_ASM("bx/loadtimer", setnextpercent__10cLoadTimerf);
 #ifdef SKIP_ASM
 /**
  * Sets the next target percentage of a load-progress timer, from which the shown percentage eases towards it.
@@ -64,7 +64,7 @@ void cLoadTimer::setnextpercent(float newValue)
 
 
 //99.96%
-INCLUDE_ASM("bx/loadtimer", cLoadTimer_update__FPv);
+INCLUDE_ASM("bx/loadtimer", update__10cLoadTimer);
 #ifdef SKIP_ASM
 /**
  * Updates a load-progress timer's shown percentage from the time since its last target was set.
@@ -82,7 +82,7 @@ void cLoadTimer::update()
 #endif
 
 //100%
-INCLUDE_ASM("bx/loadtimer", cLoadTimer_endload__FPv);
+INCLUDE_ASM("bx/loadtimer", endload__10cLoadTimer);
 #ifdef SKIP_ASM
 /**
  * Ends a load-progress timer: sets the offset and the shown percentage to 100 and the scale to 0.
