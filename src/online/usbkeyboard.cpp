@@ -27,7 +27,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 #endif
 
 //100%
-INCLUDE_ASM("online/usbkeyboard", cUsbKeyboard_createInstance);
+INCLUDE_ASM("online/usbkeyboard", createInstance__12cUsbKeyboard);
 #ifdef SKIP_ASM
 extern "C" void* __12cUsbKeyboard(cUsbKeyboard* self);
 
@@ -44,7 +44,7 @@ void cUsbKeyboard::createInstance()
 #endif
 
 //100%
-INCLUDE_ASM("online/usbkeyboard", cUsbKeyboard_destroyInstance);
+INCLUDE_ASM("online/usbkeyboard", destroyInstance__12cUsbKeyboard);
 #ifdef SKIP_ASM
 /**
  * Destroys the USB keyboard reader singleton Keyboard, if there is one, and clears the pointer.
@@ -120,7 +120,7 @@ extern "C" void usbkeyboard_setupKeyboard(int keyboard, int on)
 #endif
 
 //100%
-INCLUDE_ASM("online/usbkeyboard", cUsbKeyboard_update);
+INCLUDE_ASM("online/usbkeyboard", update__12cUsbKeyboard);
 #ifdef SKIP_ASM
 extern "C" unsigned char* kbReader_translateKey(sKbRead* readBuf, int mapMode, int keyIndex);
 
@@ -182,7 +182,7 @@ void cUsbKeyboard::update()
 #endif
 
 //100%
-INCLUDE_ASM("online/usbkeyboard", cUsbKeyboard_clearKeys);
+INCLUDE_ASM("online/usbkeyboard", clearKeys__12cUsbKeyboardi);
 #ifdef SKIP_ASM
 /**
  * Empties one USB keyboard slot's key ring (count and read position set to 0), when the reader is enabled.
@@ -199,7 +199,7 @@ void cUsbKeyboard::clearKeys(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("online/usbkeyboard", cUsbKeyboard_readKey);
+INCLUDE_ASM("online/usbkeyboard", readKey__12cUsbKeyboardiPiT2);
 #ifdef SKIP_ASM
 /**
  * Takes the next key pair from a USB keyboard slot's ring.

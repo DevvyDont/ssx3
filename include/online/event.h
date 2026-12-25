@@ -10,8 +10,8 @@
 
 #include "layout.h"
 
-// online::Event: size 8 ([R] online_Event_clone allocates 8; LobbyMan_cancelChallenge / LobbyMan_sendLockChallenge /
-// cSetupMan_update post plain 8-byte events of types 218, 238, 246, 256, 272 ...). Vtable online_Event_vtbl
+// online::Event: size 8 ([R] online::Event::clone allocates 8; LobbyMan::cancelChallenge / LobbyMan::sendLockChallenge
+// / cSetupMan::update post plain 8-byte events of types 218, 238, 246, 256, 272 ...). Vtable online_Event_vtbl
 // (0x004812B0). The root of the event classes: one data member and the two virtuals, so g++ 2.95 puts the vptr after
 // mType, at 0x4.
 namespace online {
@@ -27,7 +27,7 @@ struct Event {
     // 1 Inline: every derived destructor in online/all_in_one_network ends with its vptr store. Its out-of-line copy
     // _$_Q26online5Event (the preview's name) stays a C function there; bx/bxstringctor's two setup events call it.
     virtual ~Event() {}
-    virtual Event* clone() const __asm__("online_Event_clone");    // 2 a heap copy (online/all_in_one_network)
+    virtual Event* clone() const;    // 2 a heap copy (online/all_in_one_network)
 };
 
 } // namespace online

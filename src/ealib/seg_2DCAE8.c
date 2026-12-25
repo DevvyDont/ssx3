@@ -9694,7 +9694,7 @@ extern void NetLib_resolveService_6E08(int *, int, int) __asm__("NetLib_resolveS
  * Creates a DirtySock game-util (connection setup) object on the IOP.
  *
  * Sends 'gmut'/'crea' and waits for the IOP's reference. cDSockChannel_connect and cDSockChannel_listen store it as
- * mGameUtil; LobbyMan's LobbyMan_createConfig creates its mpConfig with it to advertise the persona.
+ * mGameUtil; LobbyMan's LobbyMan::createConfig creates its mpConfig with it to advertise the persona.
  *
  * @return the IOP game-util reference
  */
@@ -9787,7 +9787,7 @@ struct S_6FC8 { int a[4]; int out; };
 /**
  * Asks the IOP whether a game-util connection has completed.
  *
- * Sends 'gmut'/'comp' and waits for the answer: the connection (comm reference) once it is up, which cDSockChannel_updateConnecting
+ * Sends 'gmut'/'comp' and waits for the answer: the connection (comm reference) once it is up, which cDSockChannel::updateConnecting
  * passes to NetGameLinkCreate to create the game link.
  *
  * @param handle  the IOP game-util reference
@@ -9859,7 +9859,7 @@ extern int NetLib_resolveService_7120(int *, int, int) __asm__("NetLib_resolveSe
  * Advertises a name of a given kind on the network through the IOP game util.
  *
  * Joins @p kind and @p name with a tab ("%s\t%s", str_pct_s_pct_s_d) and sends the text with 'gmut'/'advt'. LobbyMan's
- * LobbyMan_createConfig calls it with its config util, "SSX-PS2-2004" and the persona name.
+ * LobbyMan::createConfig calls it with its config util, "SSX-PS2-2004" and the persona name.
  *
  * @param util  the IOP game-util reference
  * @param kind  the advert kind (game id string)
@@ -9904,7 +9904,7 @@ extern void NetLib_resolveService_7218(int *, int, int) __asm__("NetLib_resolveS
  * Looks up the address of an advertised name through the IOP game util.
  *
  * Sends 'gmut'/'loca' with @p util and the string @p name (an empty string when null) and waits for the address. @p kind is not
- * sent. LobbyMan's LobbyMan_getConfigValue uses it to find a persona's host.
+ * sent. LobbyMan's LobbyMan::getConfigValue uses it to find a persona's host.
  *
  * @param util  the IOP game-util reference
  * @param kind  the advert kind (unused)
@@ -10018,8 +10018,8 @@ int PingRpc_request_impl(char *o, int a, int b, int c) __asm__("PingRpc_request"
  * Sends a ping request through a ping object.
  *
  * Sends 'ping'/'requ' with the block's IOP reference (+0xC), @p address, @p payload and @p payloadLen, and waits for the result. The lobby
- * pings servers and players with a tag payload (LobbyApi_ping), cGameComm_update and the pause-overlay check
- * (cGameComm_startServerPing) use it too; replies are collected with PingRpc_pollResponse.
+ * pings servers and players with a tag payload (LobbyApi_ping), cGameComm::update and the pause-overlay check
+ * (cGameComm::startServerPing) use it too; replies are collected with PingRpc_pollResponse.
  *
  * @param block  the ping block
  * @param address  the address to ping
@@ -10544,7 +10544,7 @@ extern void LobbyApi_disconnect_7FF0(void *) __asm__("LobbyApi_disconnect");
  * Zeroes the block and stores the default tags (+0x34, 256 bytes): @p tagString is duplicated as tags when it contains '=',
  * otherwise stored as the "VERS" tag. Creates the lobby protocol (NetSession_create(0x8000), +0) and a ping object
  * (PingRpc_create, +4), stores the debug routine and its data (+0x548, +0x544; see LobbyApi_debugPrintf) and resets everything
- * with LobbyApi_disconnect. LobbyMan (LobbyMan_createLobbyApi) creates its mpLobbyApi with it.
+ * with LobbyApi_disconnect. LobbyMan (LobbyMan::createLobbyApi) creates its mpLobbyApi with it.
  *
  * @param tagString  the default tags, or a version string, or 0
  * @param debugData  data passed to the debug routine
@@ -10676,7 +10676,7 @@ typedef struct { char pad[0x514]; E8248_pair e[1]; } E8248_S;
  * Sets one of the lobby's five event routines (+0x514 + 8 * @p i: routine, context).
  *
  * Slot 0 receives every message, 1 chat messages, 3 connection events and 4 game-session ("play") events
- * (LobbyApi_update); LobbyMan (LobbyMan_createLobbyApi) installs 0, 1, 3 and 4.
+ * (LobbyApi_update); LobbyMan (LobbyMan::createLobbyApi) installs 0, 1, 3 and 4.
  *
  * @param table  the lobby
  * @param i  the routine slot (0-4)
@@ -11150,7 +11150,7 @@ struct O_8B10 {
  * with the MASK text from the '@dir' reply (+0x4BC) plus a MASK tag holding its SESS number (+0x4B8); with one by '~'
  * and the password encrypted with it (LobbyCrypt_encodeText). A 'snap' command empties the list slot named by its CHAN tag
  * (4-7), clears +0x508 and counts a pending snapshot (+0x50C). The command goes out with NetSession_send. LobbyMan's
- * requests (LobbyMan_sendRequest and others) use it.
+ * requests (LobbyMan::sendRequest and others) use it.
  *
  * @param cmd  the command FourCC
  * @param tags  the command's tag text
@@ -11363,7 +11363,7 @@ extern char str_long_data_8FD0[] __asm__("str_long_data");
  * Prints "recv: %c%c%c%c/%c%c%c%c" through LobbyApi_debugPrintf with the event's kind and code FourCCs (kind -1 shows as
  * '****' with code 'conn', 'disc' or '----'; a 0 code shows as '----'), then the text: " [null data]" when empty, "
  * [binary data]" when it has control characters other than tab, newline and return, " [long data]" when over 240
- * characters, otherwise the text itself. LobbyMan_onincomingmsg calls it.
+ * characters, otherwise the text itself. LobbyMan::onincomingmsg calls it.
  *
  * @param out  the lobby (for its debug routine)
  * @param event  the event (+4 kind, +8 code, +0xC text)
@@ -11669,7 +11669,7 @@ struct User_95C8 {                  /* 0x138 */
     char name[0x20];
     char ping[8];                   /* the P tag (names ours, from the tags) */
     int addr;
-    int rank;                       /* the R tag (as Rank_95C8's; LobbyMan_getUserInfo reads it as the rank) */
+    int rank;                       /* the R tag (as Rank_95C8's; LobbyMan::getUserInfo reads it as the rank) */
     char stats[0x80];               /* the S tag */
     char extra[0x80];               /* the X tag */
 };

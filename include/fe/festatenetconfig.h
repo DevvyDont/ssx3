@@ -72,7 +72,7 @@ struct cFEStateNetConfig : public cFEStateNet {
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateNetConfig
     int miSelectedSetting;          // 0x6D0 [R] 0; [U] onWidgetEvent cFEStateNetConfig::onWidgetEvent stores the "LBSettings" row (list + 0x319) and
-                                    //       selects it in mpLBAdapters; cFEStateNetConfig::connectWithSelectedConfig passes it to the connect call (cConnMan_connect)
+                                    //       selects it in mpLBAdapters; cFEStateNetConfig::connectWithSelectedConfig passes it to the connect call (cConnMan::connect)
     int miNumSettings;              // 0x6D4 [R] 0; [U] cFEStateNetConfig::loadConfigs: cCommSystem_mNumNetConn clamped to 4, one list row each;
                                     //       cFEStateNetConfig::onWidgetListBox tests > 1
     int mbCancelled;                // 0x6D8 (name ours) [R] 0; [U] cFEStateNetConfig::onConnectingPopupEvent / cFEStateNetConfig::onDNASAuthPopupEvent: 1 when the popup is

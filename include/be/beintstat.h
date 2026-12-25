@@ -40,7 +40,7 @@ struct cBEStatInterface : public cBEInterface {
     //   the vptr (0x0C): [R] getThis and cBEStatInterface::cBEStatInterface store cBEStatInterface_vtbl; [P]
     //       __16cBEStatInterface; [U] slot 2 (discard) is called through it by getThis, cBEEconInterface::buyAttribute,
     //       cBELibrary::newProfile, cBELibrary_readFromData, cBENetworkInterface::postInitBE,
-    //       cBESaveInterface::generateSaveProfile / loadSaveProfile and cGameComm_gameExit
+    //       cBESaveInterface::generateSaveProfile / loadSaveProfile and cGameComm::gameExit
 
     cBEStatInterface();
     float getAccelerationAttrib(int rider, int value) const;

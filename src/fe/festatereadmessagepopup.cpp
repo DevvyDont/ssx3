@@ -203,8 +203,8 @@ INCLUDE_ASM("fe/festatereadmessagepopup", publishPresence__24cFEStateReadMessage
 /**
  * Publishes the player's buddy presence as "in the messenger" (cFEStateReadMessagePopup's vtable entry 32).
  *
- * Same body as cFEStateNetMessenger::publishPresence: takes the buddy manager (BuddyMan_mBuddyMan, created with BuddyMan_createInstance when missing and
- * reconnected with BuddyMan_reconnect when BuddyMan_isLoggedIn says it is not connected) and calls BuddyMan_setPresence(.., 1, 10, 0, 0,
+ * Same body as cFEStateNetMessenger::publishPresence: takes the buddy manager (BuddyMan_mBuddyMan, created with BuddyMan::createInstance when missing and
+ * reconnected with BuddyMan::reconnect when BuddyMan_isLoggedIn says it is not connected) and calls BuddyMan::setPresence(.., 1, 10, 0, 0,
  * 0).
  */
 void cFEStateReadMessagePopup::publishPresence()
@@ -247,7 +247,7 @@ extern "C" void addOwnReply__24cFEStateReadMessagePopupPCc(cFEStateReadMessagePo
  * keyboard (cFEStateNet::openKeyboardWithAsciiLabel) titled with mszSender, empty, at most 63 characters, as a regular keyboard (meType 0) with
  * key 0x4B included and mbReferEventsToParent set. kONKEYBOARDEND (the keyboard finished) adds the typed text to the
  * conversation (cFEStateReadMessagePopup::addOwnReply), makes sure BuddyMan exists and is connected, sends the text to mszSender
- * (BuddyMan_sendMessage) and refreshes the list (cFEStateReadMessagePopup::redrawConversation). kONOPTION is ignored; the rest go to the cFEStateNet handler
+ * (BuddyMan::sendMessage) and refreshes the list (cFEStateReadMessagePopup::redrawConversation). kONOPTION is ignored; the rest go to the cFEStateNet handler
  * (cFEStateNet::onWidgetEvent).
  *
  * @param pWidget  the widget (On Tour pWidget)
@@ -345,7 +345,7 @@ INCLUDE_ASM("fe/festatereadmessagepopup", onGainTransition__24cFEStateReadMessag
 /**
  * Prepares the private-message popup as it opens: refreshes BuddyMan, takes the sender's messages and lists them.
  *
- * Calls its slot 32 (cFEStateReadMessagePopup::publishPresence: BuddyMan get-or-create, reconnect, then BuddyMan_setPresence(1, 10)), moves BuddyMan's
+ * Calls its slot 32 (cFEStateReadMessagePopup::publishPresence: BuddyMan get-or-create, reconnect, then BuddyMan::setPresence(1, 10)), moves BuddyMan's
  * messages from mszSender into mMessages (cFEStateReadMessagePopup::collectSenderMessages) and refreshes the list (cFEStateReadMessagePopup::redrawConversation).
  *
  * @return 1 (the transition is done)
@@ -446,7 +446,7 @@ static inline void* GetSession_001A7F78()
  * Moves BuddyMan's received messages from mszSender into the conversation.
  *
  * Copies each matching message (sender compared case-insensitively) into a new cPrivateMessage appended with
- * cFEStateReadMessagePopup::addMessage, then erases those messages from BuddyMan (BuddyMan_removeMessageAt), last
+ * cFEStateReadMessagePopup::addMessage, then erases those messages from BuddyMan (BuddyMan::removeMessageAt), last
  * first.
  */
 void cFEStateReadMessagePopup::collectSenderMessages()

@@ -837,7 +837,7 @@ void cRealFE::playAttractMovie() {
 INCLUDE_ASM("fe/all_in_one_festate", cRealFE_getConnMan);
 #ifdef SKIP_ASM
 /**
- * Returns the front end's connection manager at +0xB5AB0 (the one cRealFE::cRealFE builds with cConnMan_cConnMan__FPv).
+ * Returns the front end's connection manager at +0xB5AB0 (the one cRealFE::cRealFE builds with cConnMan::cConnMan).
  *
  * @param realFe  the front end (cRealFE)
  * @return @p realFe + 0xB5AB0
@@ -856,7 +856,7 @@ INCLUDE_ASM("fe/all_in_one_festate", cRealFE_getGameConnMan);
 #ifdef SKIP_ASM
 /**
  * Returns the front end's game connection manager at +0xB5ABC (the one cRealFE::cRealFE builds with
- * cGameConnMan_cGameConnMan__FPv).
+ * cGameConnMan::cGameConnMan).
  *
  * @param realFe  the front end (cRealFE)
  * @return @p realFe + 0xB5ABC

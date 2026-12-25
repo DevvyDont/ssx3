@@ -50,13 +50,13 @@ static inline void postMsg(LobbyMan* self, int type)
     EventList_insert(self->mEventList.mpHead, mp);
 }
 
-extern "C" void cSetupMan_destroyInstance(void);
-extern "C" void cSetupMan_createInstance(int a1, int a2, int a3);
-extern "C" void cSetupMan_update(cSetupMan* self);
+extern "C" void destroyInstance__9cSetupMan(void);
+extern "C" void createInstance__9cSetupManiii(int a1, int a2, int a3);
+extern "C" void update__9cSetupMan(cSetupMan* self);
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_createInstance);
+INCLUDE_ASM("online/setupman", createInstance__9cSetupManiii);
 #ifdef SKIP_ASM
 extern "C" void* __9cSetupManiii(cSetupMan* self, int a1, int a2, int a3);
 
@@ -75,7 +75,7 @@ void cSetupMan::createInstance(int channel, int isHost, int ranked)
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_destroyInstance);
+INCLUDE_ASM("online/setupman", destroyInstance__9cSetupMan);
 #ifdef SKIP_ASM
 extern "C" void _$_9cSetupMan(cSetupMan* self, int flags);
 
@@ -98,7 +98,7 @@ INCLUDE_ASM("online/setupman", __9cSetupManiii);
 extern "C" void* MEM_fill(void* dst, int value, int size);
 
 /**
- * Constructs the online setup manager (the 300-byte "cSetupMan" object cSetupMan_createInstance allocates).
+ * Constructs the online setup manager (the 300-byte "cSetupMan" object cSetupMan::createInstance allocates).
  *
  * Sets the state (+0x0) to 1, clears the pending receive buffer (+0x4), both 32-slot packet queues (receive: counts at
  * +0x8/+0xC, slots at +0x10; send: counts at +0x90/+0x94, slots at +0x98) and the words at +0x118/+0x11C, and stores
@@ -106,7 +106,7 @@ extern "C" void* MEM_fill(void* dst, int value, int size);
  *
  * @param channel  comm channel index; stored at +0x120
  * @param isHost   non-zero on the host; stored at +0x124
- * @param ranked       bIsRankedGame; stored at +0x128 (cSetupMan_sendCharacterMessage() then sends flat attributes)
+ * @param ranked       bIsRankedGame; stored at +0x128 (cSetupMan::sendCharacterMessage() then sends flat attributes)
  */
 cSetupMan::cSetupMan(int channel, int isHost, int ranked)
 {
@@ -129,7 +129,7 @@ cSetupMan::cSetupMan(int channel, int isHost, int ranked)
 //100%
 INCLUDE_ASM("online/setupman", _$_9cSetupMan);
 #ifdef SKIP_ASM
-extern "C" void cSetupMan_freePacket(cSetupMan* self, int* p);
+extern "C" void freePacket__9cSetupManPi(cSetupMan* self, int* p);
 
 struct sRing_264138
 {
@@ -168,7 +168,7 @@ static inline int* PopB_264138(cSetupMan* o)
 /**
  * Destroys the online setup manager: frees the pending receive buffer and every packet still in its two queues.
  *
- * Each packet goes to cSetupMan_freePacket(); the state is then set to 1 and the object freed when bit 0 of g++'s delete flag is set.
+ * Each packet goes to cSetupMan::freePacket(); the state is then set to 1 and the object freed when bit 0 of g++'s delete flag is set.
  */
 cSetupMan::~cSetupMan()
 {
@@ -184,13 +184,13 @@ cSetupMan::~cSetupMan()
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_update);
+INCLUDE_ASM("online/setupman", update__9cSetupMan);
 #ifdef SKIP_ASM
-extern "C" void cSetupMan_receivePackets(cSetupMan* self);
-extern "C" void cSetupMan_flushSendQueue(cSetupMan* p);
-extern "C" void cSetupMan_highlightCharacter(cSetupMan* self, int a1);
+extern "C" void receivePackets__9cSetupMan(cSetupMan* self);
+extern "C" void flushSendQueue__9cSetupMan(cSetupMan* p);
+extern "C" void highlightCharacter__9cSetupMani(cSetupMan* self, int a1);
 int cBENewPlayerInterface_getPlayerCharID(void* self, int i) __asm__("getPlayerCharID__C21cBENewPlayerInterfacei");
-extern "C" void cSetupMan_handleOpponentConfirm(cSetupMan* self, int rider);
+extern "C" void handleOpponentConfirm__9cSetupMani(cSetupMan* self, int rider);
 
 static inline void* Mgr_42B8()
 {
@@ -224,14 +224,14 @@ static inline void post_42B8(LobbyMan* g, online_Event* msg)
  * Updates the online setup manager (cSetupMan::mSetupMan): pumps its packet queues and handles one message from the
  * peer.
  *
- * Pumps both queues (cSetupMan_receivePackets(), cSetupMan_flushSendQueue()). In state 5 or 10: when the game is ranked (+0x128) or the state
+ * Pumps both queues (cSetupMan::receivePackets(), cSetupMan::flushSendQueue()). In state 5 or 10: when the game is ranked (+0x128) or the state
  * is 10, the host moves to state 12 and sends message 0xF; an unranked state 5 moves to 7 and posts an online::Event of
- * type 246. Then it pops one 20-byte message (cSetupMan_readMessage()): 0xF moves to state 13 (the client first answers 0xF and
- * sets 12); 0x10 stores the peer's rank as LobbyMan's mOpponentStats and sends our character pick (cSetupMan_highlightCharacter()).
- * Other types go by role and phase (state below 7 or not) to per-type handlers: host 1/3/5 (cSetupMan_handleOpponentHighlight,
- * cSetupMan_handleOpponentConfirm, cSetupMan_handleOpponentUnconfirm) or 7/9/11/13 (cSetupMan_handleClientBragRow .. cSetupMan_handleClientBragUnlock); client 0..5 (cSetupMan_handleHostCharPick,
- * cSetupMan_handleCharPickEcho ..) or 6..13 (cSetupMan_handleHostBragRow .. cSetupMan_handleBragUnlockMessage). 0xF8 and 250 (abort) set state 11, remove a pending
- * challenge from mOpponent (BuddyMan_declineChallenge()) and pass the type to LobbyMan_leaveGame. Likely bug: the 0x10 case block-copies
+ * type 246. Then it pops one 20-byte message (cSetupMan::readMessage()): 0xF moves to state 13 (the client first answers 0xF and
+ * sets 12); 0x10 stores the peer's rank as LobbyMan's mOpponentStats and sends our character pick (cSetupMan::highlightCharacter()).
+ * Other types go by role and phase (state below 7 or not) to per-type handlers: host 1/3/5 (cSetupMan::handleOpponentHighlight,
+ * cSetupMan::handleOpponentConfirm, cSetupMan::handleOpponentUnconfirm) or 7/9/11/13 (cSetupMan::handleClientBragRow .. cSetupMan::handleClientBragUnlock); client 0..5 (cSetupMan::handleHostCharPick,
+ * cSetupMan::handleCharPickEcho ..) or 6..13 (cSetupMan::handleHostBragRow .. cSetupMan::handleBragUnlockMessage). 0xF8 and 250 (abort) set state 11, remove a pending
+ * challenge from mOpponent (BuddyMan::declineChallenge()) and pass the type to LobbyMan::leaveGame. Likely bug: the 0x10 case block-copies
  * a tLobbyStats of which only mRank is set, so the other four fields get stack garbage.
  *
  */
@@ -353,7 +353,7 @@ void cSetupMan::update()
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_allocPacket);
+INCLUDE_ASM("online/setupman", allocPacket__9cSetupMan);
 #ifdef SKIP_ASM
 /**
  * Allocates a 0xF0-byte buffer for one setup packet (tag "tGameCommPacket").
@@ -370,7 +370,7 @@ void* cSetupMan::allocPacket()
 
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_freePacket);
+INCLUDE_ASM("online/setupman", freePacket__9cSetupManPi);
 #ifdef SKIP_ASM
 /**
  * Frees a setup packet buffer (operator delete).
@@ -384,7 +384,7 @@ void cSetupMan::freePacket(int* packet)
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_readMessage);
+INCLUDE_ASM("online/setupman", readMessage__9cSetupManPvi);
 #ifdef SKIP_ASM
 /**
  * Pops the oldest received packet of the setup manager and copies its payload out.
@@ -414,15 +414,15 @@ int cSetupMan::readMessage(void* dst, int size)
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_receivePackets);
+INCLUDE_ASM("online/setupman", receivePackets__9cSetupMan);
 #ifdef SKIP_ASM
-// PORT: cSetupMan_allocPacket is defined as f(void); this caller passes self in $a0.
-void* cSetupMan_allocPacket_self(void* self) __asm__("cSetupMan_allocPacket");
+// PORT: cSetupMan::allocPacket is defined as f(void); this caller passes self in $a0.
+void* cSetupMan_allocPacket_self(void* self) __asm__("allocPacket__9cSetupMan");
 
 /**
  * Reads every pending packet from the setup manager's comm channel into its 32-slot receive queue.
  *
- * Allocates a 0xF0-byte buffer (cSetupMan_allocPacket()) as the pending one at +0x4 and fills it with cCommSystem_readPacket on
+ * Allocates a 0xF0-byte buffer (cSetupMan::allocPacket()) as the pending one at +0x4 and fills it with cCommSystem::readPacket on
  * the channel (+0x120); each packet read is queued. It stops when the read returns nothing (freeing the unused buffer)
  * or when 31 packets are queued (keeping the filled buffer pending for the next call).
  *
@@ -449,13 +449,13 @@ void cSetupMan::receivePackets()
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_flushSendQueue);
+INCLUDE_ASM("online/setupman", flushSendQueue__9cSetupMan);
 #ifdef SKIP_ASM
 /**
  * Sends the setup manager's queued outgoing packets until the queue is empty or the channel refuses one.
  *
- * Each packet goes to cCommSystem_writePacket on the channel (+0x120) with its size (u16 at +0x2); a sent packet is
- * freed with cSetupMan_freePacket().
+ * Each packet goes to cCommSystem::writePacket on the channel (+0x120) with its size (u16 at +0x2); a sent packet is
+ * freed with cSetupMan::freePacket().
  *
  * @param setupMan  the setup manager (send queue: tail +0x90, head +0x94, slots +0x98)
  */
@@ -485,8 +485,8 @@ INCLUDE_ASM("online/setupman", cSetupMan_sendMessage);
 /**
  * Sends a message to the peer through the setup manager's channel, queueing it when the channel is busy.
  *
- * Flushes the send queue first (cSetupMan_flushSendQueue()), then wraps @p src in a packet with a 4-byte header (kind 0, flags 0,
- * u16 size = @p len + 4) and offers it to cCommSystem_writePacket; when that refuses, a copy goes into a new 0xF0-byte
+ * Flushes the send queue first (cSetupMan::flushSendQueue()), then wraps @p src in a packet with a 4-byte header (kind 0, flags 0,
+ * u16 size = @p len + 4) and offers it to cCommSystem::writePacket; when that refuses, a copy goes into a new 0xF0-byte
  * buffer at the tail of the send queue. Quirks: there is no check that the queue has room or that @p len fits 0xEC
  * bytes, and a new message can go out ahead of older ones still queued.
  *
@@ -515,7 +515,7 @@ int cSetupMan_sendMessage(void* setupMan, const void* src, int len)
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_sendRank);
+INCLUDE_ASM("online/setupman", sendRank__9cSetupMan);
 #ifdef SKIP_ASM
 struct sTagMsg264CB8 {
     int type;          // 0x0
@@ -527,8 +527,8 @@ struct sTagMsg264CB8 {
 /**
  * Sends this player's lobby rank to the peer as setup message 0x10 (LobbyMan mStats.mRank in the first word).
  *
- * cGameConnMan_update calls it right after creating the setup manager, passing LobbyMan's mChallengeMessage in the second
- * argument register, which is ignored. cSetupMan_update() stores the peer's rank when the message arrives.
+ * cGameConnMan::update calls it right after creating the setup manager, passing LobbyMan's mChallengeMessage in the second
+ * argument register, which is ignored. cSetupMan::update() stores the peer's rank when the message arrives.
  */
 void cSetupMan::sendRank()
 {
@@ -541,7 +541,7 @@ void cSetupMan::sendRank()
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_applyMyCharacter);
+INCLUDE_ASM("online/setupman", applyMyCharacter__9cSetupMani);
 #ifdef SKIP_ASM
 /**
  * Applies this player's character choice: player 0's character in the player interface and MyCharacterID.
@@ -563,7 +563,7 @@ void cSetupMan::applyMyCharacter(int charID)
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_applyOpponentCharacter);
+INCLUDE_ASM("online/setupman", applyOpponentCharacter__9cSetupManiPCUc);
 #ifdef SKIP_ASM
 /**
  * Applies the opponent's character choice: player 1's character, OpponentCharacterID and its attributes.
@@ -589,7 +589,7 @@ void cSetupMan::applyOpponentCharacter(int charID, const unsigned char* name)
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_sendCharacterMessage);
+INCLUDE_ASM("online/setupman", sendCharacterMessage__9cSetupManiii);
 #ifdef SKIP_ASM
 struct sTagMsg264E50 {
     int type;                   // 0x0
@@ -607,7 +607,7 @@ struct sTagMsg264E50 {
  * cBEStatInterface::getHumanToughness and cBEStatInterface::getHumanTrick (player 0, @p rider); then sends it with
  * cSetupMan_sendMessage().
  *
- * @param type   message type (cSetupMan_highlightCharacter, cSetupMan_confirmCharacter and cSetupMan_unconfirmCharacter send 0..5: pick, confirm and withdraw,
+ * @param type   message type (cSetupMan::highlightCharacter, cSetupMan::confirmCharacter and cSetupMan::unconfirmCharacter send 0..5: pick, confirm and withdraw,
  *               host then client)
  * @param rider  the character id, or -1
  * @param state  the sender's setup state (0 for a client pick)
@@ -638,13 +638,13 @@ void cSetupMan::sendCharacterMessage(int type, int rider, int state)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("online/setupman", cSetupMan_highlightCharacter);
+INCLUDE_ASM("online/setupman", highlightCharacter__9cSetupMani);
 #ifdef SKIP_ASM
 /**
  * Sends this player's highlighted character to the peer during online character select.
  *
- * Ignored in state 12. The host moves state 1 to 2, applies the pick (cSetupMan_applyMyCharacter()) and sends message 0; a client
- * only sends message 1. cFEStateOnlineCharacterSelect::onWidgetEvent calls it, and cSetupMan_update when the peer's
+ * Ignored in state 12. The host moves state 1 to 2, applies the pick (cSetupMan::applyMyCharacter()) and sends message 0; a client
+ * only sends message 1. cFEStateOnlineCharacterSelect::onWidgetEvent calls it, and cSetupMan::update when the peer's
  * rank arrives.
  *
  * @param rider  the character id
@@ -668,12 +668,12 @@ void cSetupMan::highlightCharacter(int rider)
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_confirmCharacter);
+INCLUDE_ASM("online/setupman", confirmCharacter__9cSetupMani);
 #ifdef SKIP_ASM
 /**
  * Confirms this player's character pick and tells the peer.
  *
- * The host advances its state (1..2 to 4, 3 to 5), applies the pick (cSetupMan_applyMyCharacter()), sends message 2 with the new
+ * The host advances its state (1..2 to 4, 3 to 5), applies the pick (cSetupMan::applyMyCharacter()), sends message 2 with the new
  * state and posts an online::Event of type 244 to LobbyMan's mEventList; a client sends message 3 with its state.
  * cFEStateOnlineCharacterSelect::onWidgetEvent calls it.
  *
@@ -703,7 +703,7 @@ void cSetupMan::confirmCharacter(int rider)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("online/setupman", cSetupMan_unconfirmCharacter);
+INCLUDE_ASM("online/setupman", unconfirmCharacter__9cSetupMan);
 #ifdef SKIP_ASM
 /**
  * Withdraws this player's confirmed character pick ("back" in online character select).
@@ -729,16 +729,16 @@ void cSetupMan::unconfirmCharacter()
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_handleOpponentHighlight);
+INCLUDE_ASM("online/setupman", handleOpponentHighlight__9cSetupManiPCUc);
 #ifdef SKIP_ASM
 /**
  * Handles the opponent's character choice on the host's setup manager: records it, echoes it back and posts an event.
  *
  * The setup manager (cSetupMan::mSetupMan, built by cSetupMan::cSetupMan) moves its state word (+0x0) from 1 to 2,
- * stores the opponent's character and name in the back end (cSetupMan_applyOpponentCharacter), sends a type-1 message
- * with that character and the new state (cSetupMan_sendCharacterMessage) and pushes an 8-byte online event of kind 243
- * (vtable online_Event_vtbl, tag "NetEvent") onto LobbyMan's mEventList. cSetupMan_update calls it for a type-1 message
- * while the host is in a state below 7.
+ * stores the opponent's character and name in the back end (cSetupMan::applyOpponentCharacter), sends a type-1 message
+ * with that character and the new state (cSetupMan::sendCharacterMessage) and pushes an 8-byte online event of kind 243
+ * (vtable online_Event_vtbl, tag "NetEvent") onto LobbyMan's mEventList. cSetupMan::update calls it for a type-1
+ * message while the host is in a state below 7.
  *
  * @param rider  the opponent's character id from the message
  * @param name   the opponent's name block from the message, copied into the back end
@@ -765,14 +765,14 @@ void cSetupMan::handleOpponentHighlight(int rider, const unsigned char* name)
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_handleOpponentConfirm);
+INCLUDE_ASM("online/setupman", handleOpponentConfirm__9cSetupMani);
 #ifdef SKIP_ASM
 /**
  * Handles the opponent confirming a character on the host's setup manager.
  *
- * Moves the state word (+0x0) from 1 or 2 to 3, or from 4 to 5, stores the character in the back end (cSetupMan_applyOpponentCharacter, no
- * name), sends a type-3 message with it and the new state (cSetupMan_sendCharacterMessage) and pushes an online event of kind 245 onto
- * LobbyMan's mEventList. cSetupMan_update calls it for a type-3 message while the host is in a state below 7.
+ * Moves the state word (+0x0) from 1 or 2 to 3, or from 4 to 5, stores the character in the back end (cSetupMan::applyOpponentCharacter, no
+ * name), sends a type-3 message with it and the new state (cSetupMan::sendCharacterMessage) and pushes an online event of kind 245 onto
+ * LobbyMan's mEventList. cSetupMan::update calls it for a type-3 message while the host is in a state below 7.
  *
  * @param rider  the opponent's character id from the message
  */
@@ -798,7 +798,7 @@ void cSetupMan::handleOpponentConfirm(int rider)
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_handleOpponentUnconfirm);
+INCLUDE_ASM("online/setupman", handleOpponentUnconfirm__9cSetupMan);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
@@ -808,7 +808,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
  * Handles the opponent withdrawing a character confirmation on the host's setup manager.
  *
  * Moves the state word (+0x0) from 3 back to 2 and pushes an online event of kind 247 onto LobbyMan's mEventList; no
- * message is sent. cSetupMan_update calls it for a type-5 message while the host is in a state below 7.
+ * message is sent. cSetupMan::update calls it for a type-5 message while the host is in a state below 7.
  */
 void cSetupMan::handleOpponentUnconfirm()
 {
@@ -822,7 +822,7 @@ void cSetupMan::handleOpponentUnconfirm()
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_sendBraggingSelection);
+INCLUDE_ASM("online/setupman", sendBraggingSelection__9cSetupMani);
 #ifdef SKIP_ASM
 struct sTagMsg5458 {
     int type;   // 0x0
@@ -867,7 +867,7 @@ void cSetupMan::sendBraggingSelection(int id)
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_sendBraggingRule);
+INCLUDE_ASM("online/setupman", sendBraggingRule__9cSetupManii);
 #ifdef SKIP_ASM
 struct sTagMsg5568 {
     int type;   // 0x0
@@ -914,7 +914,7 @@ void cSetupMan::sendBraggingRule(int ruleSlot, int newValue)
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_lockBragging);
+INCLUDE_ASM("online/setupman", lockBragging__9cSetupMan);
 #ifdef SKIP_ASM
 // PORT: really returns int (the unit declares it void); the int return keeps the target's store scheduling.
 struct sMsg_5688 {
@@ -960,7 +960,7 @@ send:
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_unlockBragging);
+INCLUDE_ASM("online/setupman", unlockBragging__9cSetupMan);
 #ifdef SKIP_ASM
 struct sTagMsg265700 {
     int type;          // 0x0
@@ -999,7 +999,7 @@ void cSetupMan::unlockBragging()
 #endif
 
 //100%
-INCLUDE_ASM("online/setupman", cSetupMan_cancelSetup);
+INCLUDE_ASM("online/setupman", cancelSetup__9cSetupMani);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sTagMsg5768 {
@@ -1013,7 +1013,7 @@ struct sTagMsg5768 {
  *
  * Does nothing in state 10. Event 249 is sent to the peer as code 0xF8 and also pushes an online event of kind 268 onto
  * LobbyMan's mEventList; any other @p ev is sent unchanged. The {code, -1, 0} message goes out through cSetupMan_sendMessage,
- * then LobbyMan_leaveGame(LobbyMan_mLobbyMan, @p ev) leaves the game and posts @p ev. cSetupMan_update treats codes 0xF8 and
+ * then LobbyMan::leaveGame(LobbyMan_mLobbyMan, @p ev) leaves the game and posts @p ev. cSetupMan::update treats codes 0xF8 and
  * 250 from the peer as the same cancel. The bragging-rights screen (cFEStateBraggingRights::onCancelChallengePopupEvent) and cFEStateOnlineCharacterSelect::onCancelChallengePopupEvent call it with 249.
  *
  * @param ev  the cancel reason (249 when the player cancels)

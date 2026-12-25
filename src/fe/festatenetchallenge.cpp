@@ -132,7 +132,7 @@ extern int cFEStateChallengePopup_raceSetup_w[2] __asm__("cFEStateChallengePopup
  *
  * Calls its slot 32 (cFEStateChallengePopup::publishPresence) first. When the screen is created: plays it, sets the new-race interface's AI
  * count to cFEStateChallengePopup_raceSetup's second word and calls that interface's slot 1, fills the race texts (cFEStateChallengePopup::fillRaceTexts), resets
- * the challenge state (cFEStateChallengePopup::clearChallengeSent), asks LobbyMan about mOpponent (LobbyMan_findPlayer) and runs clearOpponentStats on the
+ * the challenge state (cFEStateChallengePopup::clearChallengeSent), asks LobbyMan about mOpponent (LobbyMan::findPlayer) and runs clearOpponentStats on the
  * screen. Re-selects "MenuChallenge" row 6 except on the first creation (mbFirstCreate, then cleared). Opens the
  * disconnected popup (cFEStateNet::showDisconnectPopup) when LobbyMan's mState is 0.
  */
@@ -413,8 +413,8 @@ extern "C" void* cFEStateEventSelect_cFEStateEventSelect1_E7A0(void* mem, cUIEng
  * cFEStateEventSelect (mode 1); 9 (submit), unless mbChallengeSent, saves the
  * options, marks the challenge sent (cFEStateChallengePopup::setChallengeSent), stores the ranked flag in the network options, sets the race
  * options (all on with no AI riders when ranked, else from the multiplier, power-up, point-icon and CPU-rider boxes)
- * and sends the challenge to mOpponent (LobbyMan_challengePlayer); 10 cancels a sent challenge (LobbyMan_cancelChallenge(0, 1)) and pops
- * the popup (cUIStateStack_popToFloor). kONPREV cancels (LobbyMan_cancelChallenge(0, mbChallengeSent)) and pops. kONCHANGE (a list
+ * and sends the challenge to mOpponent (LobbyMan::challengePlayer); 10 cancels a sent challenge (LobbyMan::cancelChallenge(0, 1)) and pops
+ * the popup (cUIStateStack_popToFloor). kONPREV cancels (LobbyMan::cancelChallenge(0, mbChallengeSent)) and pops. kONCHANGE (a list
  * box changed) applies that box's value at once; kONGAINFOCUS and kONLOSEFOCUS call cFEStateChallengePopup::showListBoxArrows with 1 / 0; kONOPTION
  * is ignored; the rest go to the cFEStateNet handler.
  *
@@ -525,7 +525,7 @@ INCLUDE_ASM("fe/festatenetchallenge", publishPresence__22cFEStateChallengePopup)
  * Sets the player's EA Messenger presence to "Challenging" LobbyMan's mOpponent.
  *
  * cFEStateChallengePopup's vtable entry 32 (cFEStateNet's presence refresh). Gets BuddyMan (created or reconnected on
- * demand) and calls BuddyMan_setPresence(BuddyMan, 1, 7, mOpponent, 0, 0).
+ * demand) and calls BuddyMan::setPresence(BuddyMan, 1, 7, mOpponent, 0, 0).
  */
 void cFEStateChallengePopup::publishPresence()
 {
@@ -998,7 +998,7 @@ static inline unsigned short* Loc1AFA60(char* name)
 /**
  * Shows the opponent's stats from a find-player event (type 227) and pings the opponent.
  *
- * Copies the event's 20-byte stats record (+0x18) into LobbyMan_mLobbyMan->mOpponentStats and calls LobbyMan_pingPlayer with
+ * Copies the event's 20-byte stats record (+0x18) into LobbyMan_mLobbyMan->mOpponentStats and calls LobbyMan::pingPlayer with
  * LobbyMan's mOpponent and the event's address (+0x14). Then fills "TextPlayerName" (mOpponent, not the event's name),
  * "TextPlayerRank" ("kT_OVRCMNRanking" + rank, +0x18), "TextNumGames" ("kT_CMNGamesPlayed" + games, +0x20),
  * "TextPlayerWinsRatio" ("kT_CMNWinRatio" "%d / %d %02.2f%%": wins (+0x1C), games and wins / games * 100, 100 when wins
@@ -1119,13 +1119,13 @@ static inline void submit_FE68(cBEInterface* iface)
  * Creates the "241challenge_received_popup" screen and loads the received challenge's race settings.
  *
  * Calls publishPresence() (its slot 32), adds and plays the screen (returns if none), makes sure BuddyMan exists and is
- * connected and looks the challenge up by mszChallenger (BuddyMan_getChallengeFrom). Copies the name to LobbyMan
+ * connected and looks the challenge up by mszChallenger (BuddyMan::getChallengeFrom). Copies the name to LobbyMan
  * (+0x98) and the record's stats to LobbyMan's mOpponentStats before checking the record for null, so a missing
  * challenge is read through a null pointer. Then copies the record's name to LobbyMan (+0x8C), rebuilds the race-option
  * bits (cBERules_mRules, cleared first), the race flag cBENewRaceInterface_newRace.iLocationIdx, game mode, event and
  * AI count on the new-race interface and the ranked flag on the network interface (committing both), and fills the
- * screen (cFEStateChallengeReceivedPopup::fillRaceTexts, LobbyMan_findPlayer, clearOpponentStats). The comment above it
- * ("race-setup screen") is loose.
+ * screen (cFEStateChallengeReceivedPopup::fillRaceTexts, LobbyMan::findPlayer, clearOpponentStats). The comment above
+ * it ("race-setup screen") is loose.
  */
 void cFEStateChallengeReceivedPopup::onCreateScreen()
 {
@@ -1176,7 +1176,7 @@ INCLUDE_ASM("fe/festatenetchallenge", publishPresence__30cFEStateChallengeReceiv
  * Sets the player's EA Messenger presence to "Being challenged" by mszChallenger.
  *
  * cFEStateChallengeReceivedPopup's vtable entry 32 (cFEStateNet's presence refresh). Gets BuddyMan (created or
- * reconnected on demand) and calls BuddyMan_setPresence(BuddyMan, 1, 8, mszChallenger, 0, 0).
+ * reconnected on demand) and calls BuddyMan::setPresence(BuddyMan, 1, 8, mszChallenger, 0, 0).
  */
 void cFEStateChallengeReceivedPopup::publishPresence()
 {
@@ -1311,7 +1311,7 @@ extern "C" void declineChallenge__30cFEStateChallengeReceivedPopup(cFEStateChall
  * Handles the challenge-received widgets: accept or decline the challenge.
  *
  * A null widget is ignored. kONNEXT on id 0xB, while mbAccepted is 0, accepts (cFEStateChallengeReceivedPopup::setAccepted) and tells LobbyMan
- * (LobbyMan_lockChallenge with mOpponent and mCurrentCtrl); on id 0xC declines (cFEStateChallengeReceivedPopup::declineChallenge). kONOPTION is ignored; the rest
+ * (LobbyMan::lockChallenge with mOpponent and mCurrentCtrl); on id 0xC declines (cFEStateChallengeReceivedPopup::declineChallenge). kONOPTION is ignored; the rest
  * go to the cFEStateNet handler.
  *
  * @param obj  the widget (On Tour pWidget); null is ignored
@@ -1443,7 +1443,7 @@ INCLUDE_ASM("fe/festatenetchallenge", onNetEvent__30cFEStateChallengeReceivedPop
 /**
  * Handles online events on the received-challenge popup (cFEStateChallengeReceivedPopup's vtable entry 31).
  *
- * 239 removes mszChallenger's challenge from BuddyMan (BuddyMan_declineChallenge). 272 shows the wait-for-player popup
+ * 239 removes mszChallenger's challenge from BuddyMan (BuddyMan::declineChallenge). 272 shows the wait-for-player popup
  * (cFEStateNet::showWaitPlayerPopup). 243 pushes a new cFEStateOnlineCharacterSelect. 227 / kNetEvent_Ping fill the challenger's stats
  * (showOpponentStats) and connection meter (showOpponentConnection). 237, 238, 240, 241, 268, 274 and 275 call cFEStateChallengeReceivedPopup::setAccepted, which
  * puts the screen in the accepted / waiting state (where the challenge popup's handler resets with cFEStateChallengePopup::clearChallengeSent), and
@@ -1686,8 +1686,8 @@ static inline void* GetSession_001B0E10()
  * Declines (or withdraws from) the received challenge and tells the parent state the popup is done (event 20).
  *
  * Calls cFEStateChallengeReceivedPopup::setAccepted first, which sets mbAccepted, so the test that follows is always true (likely bug; the else
- * branch is dead): it cancels the accepted game (LobbyMan_leaveGame(LobbyMan, 0)), removes LobbyMan's mOpponent's challenge
- * from BuddyMan (BuddyMan_declineChallenge) and calls cGameConnMan_shutdown(lobbyman_getGameConnMan(), 2). Then calls mpParentState's onPopupEvent
+ * branch is dead): it cancels the accepted game (LobbyMan::leaveGame(LobbyMan, 0)), removes LobbyMan's mOpponent's challenge
+ * from BuddyMan (BuddyMan::declineChallenge) and calls cGameConnMan::shutdown(lobbyman_getGameConnMan(), 2). Then calls mpParentState's onPopupEvent
  * (vtable entry 17) with this state and 20.
  */
 void cFEStateChallengeReceivedPopup::declineChallenge()

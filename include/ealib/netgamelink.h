@@ -82,7 +82,7 @@ struct NetGameLinkHistT {
 };
 
 // The link status NetGameLinkStatus returns (NetGameLinkRefT::stat, 336 bytes). [O] On Tour's NetGameLinkStatT
-// (0x150, the same size), names and types (On Tour's tick / tickseqn are volatile). [U] cDSockChannel_updateConnected
+// (0x150, the same size), names and types (On Tour's tick / tickseqn are volatile). [U] cDSockChannel::updateConnected
 // reads tick - rcvdlast (a gap over 30000 times the link out), isopen (0: the link is lost) and late (the latency in
 // ms).
 struct NetGameLinkStatT {

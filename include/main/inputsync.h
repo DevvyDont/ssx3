@@ -2,8 +2,8 @@
 #define MAIN_INPUTSYNC_H
 
 // cInputSync: the online race's lockstep input synchroniser. Each human rider's input is wrapped in a "SyncedInput"
-// whose pad is fed from a ring of PadSamples: local pads are sampled, compressed and sent with cGameComm_writePacket
-// (preupdate / sendClientInput), remote pads are filled from cGameComm_readPacket, and aiupdate hands every pad its
+// whose pad is fed from a ring of PadSamples: local pads are sampled, compressed and sent with cGameComm::writePacket
+// (preupdate / sendClientInput), remote pads are filled from cGameComm::readPacket, and aiupdate hands every pad its
 // next sample once all of them have one (aiinputready). EA's source: d:/ssx/code/source/main/inputsync.cpp (preview
 // assert path); retail code is in the decomp's unit main/inputsync.cpp (0x00237060 .. 0x00237CA8).
 // Size 0x44: [R] cGame::load does operator new(68, "InputSync", 0, 0) + cInputSync::cInputSync(p, latencyFrames,
@@ -38,7 +38,7 @@ CHECK_SIZE(cInputSync_PadSample, 0x64);
 // the non-zero values only, one byte each. [O] struct CompressedSample (On Tour 0x1D: an extra `unsigned char
 // PlayerID` first, which retail does not have); [U] cInputSync::compressinput / decompressinput: count at 0x0, mask
 // bytes 0x1-0x3 (24 bits, one per button), kept bytes from 0x4, return value 4 + the number kept; [R]
-// sendClientInput / preupdate build it in a stack buffer and send 4 + n bytes with cGameComm_writePacket.
+// sendClientInput / preupdate build it in a stack buffer and send 4 + n bytes with cGameComm::writePacket.
 struct cInputSync_CompressedSample {
     unsigned char NumButtons;           // 0x000 [O]; [U] compressinput stores the sample's NumButtons, decompressinput
                                         //       restores it
@@ -75,8 +75,9 @@ CHECK_SIZE(cInputSync_SyncedPad, 0x18);
 
 
 struct cInputSync {
-    int sendlimit;                  // 0x000 [O]; [R] ctor: l * n; [U] preupdate recomputes it from cGameComm_getLatency
-                                    //       (at least 2 samples, capped at latency); createlocal/remoteinput start writepos at it
+    int sendlimit;                  // 0x000 [O]; [R] ctor: l * n; [U] preupdate recomputes it from
+                                    //       cGameComm::getLatency (at least 2 samples, capped at latency);
+                                    //       createlocal/remoteinput start writepos at it
     int latency;                    // 0x004 [O]; [R] ctor: l, then (60 / n) * n; [U] the sample ring's size (modulus in
                                     //       preupdate / aiupdate; createlocal/remoteinput allocate latency samples)
     int numsamples;                 // 0x008 [O]; [R] ctor: n (cGameComm::mNumSamples); [U] preupdate writes each sample n times

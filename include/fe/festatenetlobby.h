@@ -91,10 +91,10 @@ struct cFEStateLobbyMenu : public cFEStateNet {
     int mbRoomHasPassword;          // 0x770 [U] cFEStateLobbyMenu::joinRoomById / cFEStateLobbyMenu::joinRoomByName: 1 when a password was given when entering the room;
                                     //       cFEStateLobbyMenu::handleJoinRoomError asks for the password ("kT_POPUP231RoomPassword") only when it is 0
     int miRoomId;                   // 0x774 [U] onWidgetEvent cFEStateLobbyMenu::onWidgetEvent stores the chosen room id and asks LobbyMan for it
-                                    //       (LobbyMan_peekRoom); cFEStateLobbyMenu::onNetEvent event 0xE0 / onWidgetMenu cFEStateLobbyMenu::onWidgetMenu pass it on
+                                    //       (LobbyMan::peekRoom); cFEStateLobbyMenu::onNetEvent event 0xE0 / onWidgetMenu cFEStateLobbyMenu::onWidgetMenu pass it on
     int miFirstPlayer;              // 0x778 [R] 0; [U] the players list's scroll offset: cFEStateLobbyMenu::fillPlayerRows shows players
                                     //       miFirstPlayer..+9, cFEStateLobbyMenu::updatePlayerScrollArrows the up/down arrows; cFEStateLobbyMenu::onWidgetEvent / cFEStateLobbyMenu::selectChannelRoom reset it
-    int miNumPlayers;               // 0x77C [U] cFEStateLobbyMenu::fillPlayerRows: LobbyMan's player count in the room (LobbyMan_getNumUsers); cFEStateLobbyMenu::updatePlayerScrollArrows
+    int miNumPlayers;               // 0x77C [U] cFEStateLobbyMenu::fillPlayerRows: LobbyMan's player count in the room (LobbyMan::getNumUsers); cFEStateLobbyMenu::updatePlayerScrollArrows
     unsigned short mustrPopupText[0x200]; // 0x780 [U] cFEStateLobbyMenu::handleJoinRoomError: sprintf1 (unicode) of "kT_POPUP231RoomPassword" with
                                     //       mszRoomName, the popup's message (+ 0xC4); extent: up to 0xB80
     cBXString mszRoomName;          // 0xB80 [R] cBXString (empty rep cBXString_EmptyString; destroyed by cFEStateLobbyMenu__cFEStateLobbyMenu); [U] cFEStateLobbyMenu::joinRoomById /

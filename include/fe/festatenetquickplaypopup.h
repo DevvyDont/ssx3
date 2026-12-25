@@ -61,14 +61,14 @@ struct cFEStateNetQuickPlayPopup : public cFEStateNet {
     // --- cFEStateNetQuickPlayPopup
     int miSearchOptions[5];         // 0x6D0 [U] onWidgetEvent cFEStateNetQuickPlayPopup::onWidgetEvent stores the five list boxes' values ([0]
                                     //       mpLBRanked .. [4] mpLBSlopeStyle) when the search starts and passes the
-                                    //       array to LobbyMan_startQuickMatch(LobbyMan, miSearchOptions, mCurrentCtrl)
+                                    //       array to LobbyMan::startQuickMatch(LobbyMan, miSearchOptions, mCurrentCtrl)
     cUIText* mpTextSearching;       // 0x6E4 [U] onWidgetCreate cFEStateNetQuickPlayPopup::onWidgetCreate: widget "TextSearching" (hidden); shown
                                     //       while searching, "kT_233AbortingQuickmatch" on abort; cFEStateNetQuickPlayPopup::onTimeoutPopupEvent hides
                                     //       it
     int miBlinkFrames;              // 0x6E8 [U] onWidgetEvent sets 30 when the search starts; onUpdate cFEStateNetQuickPlayPopup::onUpdate
                                     //       counts it down while mbSearching and wraps to 30
     int mbSearching;                // 0x6EC [R] 0 (both ctors); [U] onWidgetEvent: 1 when OK starts the search, the
-                                    //       OK button then aborts it (LobbyMan_cancelQuickMatch); cFEStateNetQuickPlayPopup::onTimeoutPopupEvent (popup 0xF/0x14)
+                                    //       OK button then aborts it (LobbyMan::cancelQuickMatch); cFEStateNetQuickPlayPopup::onTimeoutPopupEvent (popup 0xF/0x14)
                                     //       and the net-event handler cFEStateNetQuickPlayPopup::onNetEvent (0xE7) clear it; message 7 passes
                                     //       to cFEStateNet only while it is 0
     int mbQuickMatchTimeout;        // 0x6F0 (name ours) [U] onWidgetEvent clears it when the search starts; the

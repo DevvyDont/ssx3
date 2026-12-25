@@ -155,8 +155,8 @@ struct sPackSrc_7B28;
 extern "C" void decompressinput__10cInputSyncP20cInputSync_PadSamplePc(cInputSync* self, cInputSync_PadSample* src, char* buf);
 extern "C" void sendClientInput__10cInputSyncP20cInputSync_PadSample(cInputSync* self, cInputSync_PadSample* src);
 extern "C" void MEM_fill(void* dst, int value, int size);
-extern "C" int cGameComm_readPacket(void* self, int ch, void* dst, int size);
-extern "C" float cGameComm_getLatency(void* self);
+extern "C" int readPacket__9cGameCommiPvi(void* self, int ch, void* dst, int size);
+extern "C" float getLatency__9cGameComm(void* self);
 
 // cInputSync::preupdate (On Tour name and member names; the SSX 3 version differs in structure).
 // cGameComm::mGameComm through On Tour's GameComm() accessor.
@@ -189,9 +189,9 @@ struct cInputSync_2373B8 {
  * Fills the synced pads' sample rings for this frame: reads remote samples from the network and samples the local pads.
  *
  * Does nothing until cGameComm_mGameComm's mState is 14 or more. A remote pad (no source pad) takes compressed samples
- * from cGameComm_readPacket while its ring has room, or, offline, neutral samples; each is decompressed (cInputSync::decompressinput)
+ * from cGameComm::readPacket while its ring has room, or, offline, neutral samples; each is decompressed (cInputSync::decompressinput)
  * and written numsamples times. A local pad, while under the send limit, samples its buttons every numsamples ticks,
- * sends them (cInputSync::sendClientInput), queues them, and recomputes the send limit from the connection's latency (cGameComm_getLatency)
+ * sends them (cInputSync::sendClientInput), queues them, and recomputes the send limit from the connection's latency (cGameComm::getLatency)
  * divided by the frame time (SSXApp->TimerPeriod), at least 2 samples, capped at the ring size. cGame::update calls it.
  */
 extern "C" void cInputSync_preupdate(cInputSync* self)
@@ -209,7 +209,7 @@ extern "C" void cInputSync_preupdate(cInputSync* self)
             int net = gc->mSyncInput != 0 && gc->mError == 0 && gc->mConnected != 0;
             if (net) {
                 while (sp.writepos - sp.readpos < self->latency - (self->numsamples - 1) &&
-                       cGameComm_readPacket(GameComm(), 0, &compsample, sizeof(compsample))) {
+                       readPacket__9cGameCommiPvi(GameComm(), 0, &compsample, sizeof(compsample))) {
                     decompressinput__10cInputSyncP20cInputSync_PadSamplePc(self, (&sample), (char*)&compsample);
                     for (int j = 0; j < self->numsamples; j++) {
                         (sp.samples)[sp.writepos % self->latency] = sample;
@@ -240,7 +240,7 @@ extern "C" void cInputSync_preupdate(cInputSync* self)
                     (sp.samples)[sp.writepos % self->latency] = localsample;
                     sp.writepos++;
                 }
-                int n = (int)(cGameComm_getLatency(GameComm()) / SSXApp->TimerPeriod);
+                int n = (int)(getLatency__9cGameComm(GameComm()) / SSXApp->TimerPeriod);
                 if (!(1 < n)) {
                     n = 2;
                 }
@@ -337,7 +337,7 @@ extern "C" int compressinput__10cInputSyncP20cInputSync_PadSampleP27cInputSync_C
  * Sends one local pad sample: compresses it, decompresses it back into @p src, and posts it on the network when the
  * session is synced, error-free and connected.
  *
- * Uses cInputSync::compressinput and cInputSync::decompressinput, then cGameComm_writePacket(cGameComm_mGameComm, 0, buffer, length). Decompressing back
+ * Uses cInputSync::compressinput and cInputSync::decompressinput, then cGameComm::writePacket(cGameComm_mGameComm, 0, buffer, length). Decompressing back
  * makes the local copy match what the peer receives.
  *
  * @param src  the pad sample (button count and values)

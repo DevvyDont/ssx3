@@ -105,7 +105,7 @@ cFEStateNetNews::cFEStateNetNews() : cFEStateNet(0, 0)
 INCLUDE_ASM("fe/festatenetnews", onCreateScreen__15cFEStateNetNews);
 #ifdef SKIP_ASM
 /**
- * Creates the "252News" screen; when it exists, plays it and asks LobbyMan for the news (LobbyMan_requestNews(.., 1)).
+ * Creates the "252News" screen; when it exists, plays it and asks LobbyMan for the news (LobbyMan::requestNews(.., 1)).
  */
 void cFEStateNetNews::onCreateScreen()
 {
@@ -125,7 +125,7 @@ INCLUDE_ASM("fe/festatenetnews", publishPresence__15cFEStateNetNews);
 /**
  * Makes sure BuddyMan exists and is started, then sets the player's buddy presence for this screen.
  *
- * Same as cFEStateLobbyMenu::publishPresence but with LOCID 4: BuddyMan_setPresence(BuddyMan, 1, 4, 0, 0, 0). Referenced only from a vtable.
+ * Same as cFEStateLobbyMenu::publishPresence but with LOCID 4: BuddyMan::setPresence(BuddyMan, 1, 4, 0, 0, 0). Referenced only from a vtable.
  */
 void cFEStateNetNews::publishPresence()
 {

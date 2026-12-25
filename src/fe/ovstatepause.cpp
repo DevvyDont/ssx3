@@ -775,8 +775,8 @@ static inline cGameViewMan* views_PO()
  * On, bits 17 / 16). The 12-step sliders 4sl / 5sl / 6sl take the music, effects and speech volumes (bits
  * 0-3, 8-11, 4-7), and all five audio settings are reapplied to the audio object.
  * In a network game the EA Talk widgets (EATalkPair, EATalk, EATalksl) are shown and made selectable, and the
- * voice slider (0..10) is loaded from cVoipMan_getVoiceLevel's level / 10, calling cVoipMan_turnVoiceOff below level 10, else
- * cVoipMan_turnVoiceOn (probably voice off / on); otherwise EATalk is hidden and made static in its static colour.
+ * voice slider (0..10) is loaded from cVoipMan::getVoiceLevel's level / 10, calling cVoipMan::turnVoiceOff below level 10, else
+ * cVoipMan::turnVoiceOn (probably voice off / on); otherwise EATalk is hidden and made static in its static colour.
  * setStatic / setUseStaticColour are vtable slots 8 / 25 (cUIThing_setStatic / cUIText_setUseStaticColour).
  */
 void cOVState_PAUSE_OPTIONS::onCreateScreen()
@@ -1188,7 +1188,7 @@ extern "C" void setContinueOptionVisible__27cOVState_PAUSE_ONLINE_ERRORi(cOVStat
  * ConnectionLost; mRemoteEndGame or mRemoteDisconnected OpponentQuit. Every case but the first clears
  * mbShouldDisplayAuxInfo, the flag that gates the ping texts. TextError's attribute bit 0x80 (mAttr) is set.
  * Text_CancelGame reads kT_BTNOK after the local finish, else kT_OVRCancelEvent (choice 0); it, the four button
- * graphics and the continue option start hidden. With a cGameComm it pings the lobby server for 3 s (cGameComm_startServerPing),
+ * graphics and the continue option start hidden. With a cGameComm it pings the lobby server for 3 s (cGameComm::startServerPing),
  * stores the start time in miStartPingTick, hides Cancel (cOVState_PAUSE_ONLINE_ERROR::enableCancelButton) and shows
  * kT_PauseErrorCheckingServer; without one it shows Cancel. The TextError branch reads cGameComm_mGameComm before that
  * null check.

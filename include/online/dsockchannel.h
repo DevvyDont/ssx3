@@ -14,8 +14,8 @@
 //   [R] retail's constructor cDSockChannel_cDSockChannel / destructor cDSockChannel__cDSockChannel and the allocation;
 //   [P] the July 2003 preview's inline accessors (cCommChannel's and isConnected__C13cDSockChannel = lw 0xC == 2;
 //       same offsets as retail);
-//   [U] how retail code uses the field (the methods cDSockChannel_cDSockChannel..cDSockChannel_getLatency in seg_156860 and the two inline
-//       virtuals cDSockChannel_isConnected / cDSockChannel_getChannelType in tagsunk);
+//   [U] how retail code uses the field (the methods cDSockChannel_cDSockChannel..cDSockChannel::getLatency in seg_156860 and the two inline
+//       virtuals cDSockChannel::isConnected / cDSockChannel::getChannelType in tagsunk);
 //   [O] SSX On Tour's DWARF (class cDSockChannel, size 0x1C): the same five members in the same order, 4 bytes
 //       earlier (its base is 8 bytes: 1-byte bools); its mPacketError is a 1-byte bool.
 
@@ -41,10 +41,10 @@ struct cDSockChannel : public cCommChannel {
     // --- cDSockChannel
     int mState;                     // 0x0C [O]; [P] isConnected = (mState == 2); [R] 0; [U] 0 closed, 1 connecting
                                     //      (connect/listen), 2 connected (updateConnecting), 3 timed out and 4 packet
-                                    //      error (updateConnected); update (cDSockChannel_update) switches on it
+                                    //      error (updateConnected); update (cDSockChannel::update) switches on it
     float mLatency;                 // 0x10 [O]; [R] 0.1; [U] updateConnected smooths the link's ping into it
-                                    //      ((4 * old + new) / 5, capped at 1 s); getLatency (cDSockChannel_getLatency) returns it
-    int mPacketError;               // 0x14 [O] (On Tour: bool); [R] 0; [U] readPacket (cDSockChannel_readPacket) sets 1 on a
+                                    //      ((4 * old + new) / 5, capped at 1 s); getLatency (cDSockChannel::getLatency) returns it
+    int mPacketError;               // 0x14 [O] (On Tour: bool); [R] 0; [U] readPacket (cDSockChannel::readPacket) sets 1 on a
                                     //      packet of the wrong kind; updateConnected turns it into state 4
     NetGameUtilRefT* mGameUtil;     // 0x18 [O]; [R] 0; [U] connect/listen store the NetGameUtil (NetGameUtilCreate) and
                                     //      start it (NetGameUtilConnect, 0x101 listen / 0x102 connect); disconnect destroys it
@@ -58,19 +58,19 @@ struct cDSockChannel : public cCommChannel {
     cDSockChannel();
     virtual ~cDSockChannel();
 #endif
-    virtual void disconnect() __asm__("cDSockChannel_disconnect");                    // 2
-    virtual void update() __asm__("cDSockChannel_update");                            // 3
-    virtual bool isConnected() const __asm__("cDSockChannel_isConnected");    // 4 [P] isConnected__C13cDSockChannel
-    virtual float getLatency() const __asm__("cDSockChannel_getLatency");                   // 5
-    virtual int getChannelType() const __asm__("cDSockChannel_getChannelType__FPv");        // 6
-    virtual int readPacket(void* data, int maxSize) __asm__("cDSockChannel_readPacket");       // 7
-    virtual bool writePacket(const void* data, int size) __asm__("cDSockChannel_writePacket"); // 8
+    virtual void disconnect();                    // 2
+    virtual void update();                            // 3
+    virtual bool isConnected() const;    // 4 [P] isConnected__C13cDSockChannel
+    virtual float getLatency() const;                   // 5
+    virtual int getChannelType() const;        // 6
+    virtual int readPacket(void* data, int maxSize);       // 7
+    virtual bool writePacket(const void* data, int size); // 8
 
     // Methods bound to their retail symbols by asm labels.
     void listen(int addr, int port) __asm__("cDSockChannel_listen");
     void connect(int addr, int port) __asm__("cDSockChannel_connect");
-    void updateConnecting() __asm__("cDSockChannel_updateConnecting");
-    void updateConnected() __asm__("cDSockChannel_updateConnected");
+    void updateConnecting();
+    void updateConnected();
 };
 
 CHECK_OFFSET(cDSockChannel, mState, 0x0C);

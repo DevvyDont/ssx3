@@ -81,7 +81,7 @@ struct cFEStateNet : public cUIState {
     unsigned int mLastPollFrame;    // 0x04C [R] 0; [U] cFEStateNet::pollPendingMessages (slot 26) polls the session for new messages /
                                     //       challenges at most once per 60 frames and stores the frame here
     unsigned int mMessageHintFrame; // 0x050 [R] 0; [U] cFEStateNet::pollPendingMessages stores the frame when the session's count
-                                    //       (BuddyMan_getNumMessages) becomes > 0 and 0 when it drops; cFEStateNet::blinkPendingHints (slot 27)
+                                    //       (BuddyMan::getNumMessages) becomes > 0 and 0 when it drops; cFEStateNet::blinkPendingHints (slot 27)
                                     //       blinks widgets "IconMessageHint"/"TextMessageCount" while
                                     //       (frame - it) % 60 > 30 (frame counter cAppMan_TheAppMan + 0x18)
     unsigned int mChallengeHintFrame; // 0x054 [R] 0; [U] cFEStateNet::pollPendingMessages, the same for the session's other list (the
@@ -126,7 +126,7 @@ struct cFEStateNet : public cUIState {
     cBXString mszTargetUser;        // 0x6C0 [R] cBXString built from str_sp (cBXString_cBXString2), destroyed by the
                                     //       dtor; [U] cFEStateNet::setTargetUser assigns it (cBXString_operatorE1), cFEStateNet::getTargetUser
                                     //       returns the text: the user name passed to the session calls
-                                    //       (BuddyMan_sendMessage); the messenger sets it to the selected buddy
+                                    //       (BuddyMan::sendMessage); the messenger sets it to the selected buddy
                                     //       (cFEStateNetMessenger::onFoundUserPopupEvent)
     int mUserPopupOpen;             // 0x6C4 (name ours) [R] 0; [U] cFEStateNet::setUserPopupOpen (inline setter) and cFEStateNet::openUserPopup
                                     //       (opens the user-actions popup) set it, the popup's actions clear it;
@@ -136,7 +136,7 @@ struct cFEStateNet : public cUIState {
                                     //       (online/eventlist.h): the constructors allocate its head node
                                     //       (cMemMan_alloc(0xC, "StlBlock")) linked to itself; queueEvent appends a
                                     //       clone of each message, handleEvent drains it, the destructor deletes the
-                                    //       messages and clears it (tLobbyEventList_clear); [P] the preview's list
+                                    //       messages and clears it (sEventList::clear); [P] the preview's list
                                     //       at 0xA4
 
     // The front-end path, the global cFEStateNet_fePath (names ours): [P] the preview reads it through getFEPath and

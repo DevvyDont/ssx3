@@ -42,18 +42,18 @@ static inline tEventListIter EventList_insert(tEventListIter pos, online_Event* 
     return tmp;
 }
 
-extern "C" void cGameConnMan_shutdown(cGameConnMan* p, int arg);
+extern "C" void shutdown__12cGameConnMani(cGameConnMan* p, int arg);
 extern "C" int BuddyMan_isLoggedIn(void* p);
 #endif
 
 //100%
-INCLUDE_ASM("online/connman", cConnMan_cConnMan__FPv);
+INCLUDE_ASM("online/connman", __8cConnMan);
 #ifdef SKIP_ASM
 /**
  * Constructs the front end's connection manager: clears its state word (idle).
  *
- * cRealFE's constructor (cRealFE::cRealFE) builds it at +0xB5AB0; cConnMan_connect() starts a connection and
- * cConnMan_update() updates it.
+ * cRealFE's constructor (cRealFE::cRealFE) builds it at +0xB5AB0; cConnMan::connect() starts a connection and
+ * cConnMan::update() updates it.
  */
 cConnMan::cConnMan()
 {
@@ -75,13 +75,14 @@ cConnMan::~cConnMan()
 #endif
 
 //100%
-INCLUDE_ASM("online/connman", cConnMan_connect);
+INCLUDE_ASM("online/connman", connect__8cConnMani);
 #ifdef SKIP_ASM
 /**
- * Starts connecting to the network: calls cCommSystem_netConnConnect (cCommSystem's netConnConnect) and arms a timeout.
+ * Starts connecting to the network: calls cCommSystem::netConnConnect (cCommSystem's netConnConnect) and arms a
+ * timeout.
  *
  * The connection manager is cRealFE + 0xB5AB0 (lobbyman_getConnMan returns it). Sets the timeout at +0x4 to 60.0
- * seconds on broadband (mBroadBand set) or 180.0 otherwise, and the state at +0x0 to 1; cConnMan_update() then watches
+ * seconds on broadband (mBroadBand set) or 180.0 otherwise, and the state at +0x0 to 1; cConnMan::update() then watches
  * mNetConnState.
  *
  * @param configIndex  the network configuration (cFEStateNetConfig::connectWithSelectedConfig's choice)
@@ -101,7 +102,7 @@ void cConnMan::connect(int configIndex)
 #endif
 
 //100%
-INCLUDE_ASM("online/connman", cConnMan_disconnect);
+INCLUDE_ASM("online/connman", disconnect__8cConnMani);
 #ifdef SKIP_ASM
 static inline bool isState_36F0(int st)
 {
@@ -111,9 +112,9 @@ static inline bool isState_36F0(int st)
 /**
  * Logs out of the online services and drops the network connection, optionally reporting an error.
  *
- * Makes sure BuddyMan_mBuddyMan exists and is connected (BuddyMan_createInstance / BuddyMan_reconnect, LobbyMan_disconnect if it still does
- * not exist), then disconnects it (BuddyMan_disconnect()) and the lobby (LobbyMan_disconnect). Unless mNetConnState is 1 (idle) it
- * also calls cCommSystem_netConnDisconnect (netConnDisconnect), posts an online::Event of type 278 (tag
+ * Makes sure BuddyMan_mBuddyMan exists and is connected (BuddyMan::createInstance / BuddyMan::reconnect, LobbyMan::disconnect if it still does
+ * not exist), then disconnects it (BuddyMan::disconnect()) and the lobby (LobbyMan::disconnect). Unless mNetConnState is 1 (idle) it
+ * also calls cCommSystem::netConnDisconnect (netConnDisconnect), posts an online::Event of type 278 (tag
  * "NetErrorEvent", vtable online_NetErrorEvent_vtbl, @p val at +0x8) to LobbyMan's mEventList when @p val is non-zero,
  * and sets the connection manager's state (mState) to 0. Quirk: it may create and reconnect BuddyMan only to
  * disconnect it. The connection manager is cRealFE + 0xB5AB0 (lobbyman_getConnMan returns it).
@@ -144,7 +145,7 @@ void cConnMan::disconnect(int errorCode)
 #endif
 
 //100%
-INCLUDE_ASM("online/connman", cConnMan_update);
+INCLUDE_ASM("online/connman", update__8cConnMan);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
@@ -163,12 +164,12 @@ static inline void post_3828(LobbyMan* self, online_Event* msg)
 
 
 /**
- * Updates the connection manager started by cConnMan_connect(), once per front-end frame (cRealFE::update).
+ * Updates the connection manager started by cConnMan::connect(), once per front-end frame (cRealFE::update).
  *
  * State 1 (connecting): when mNetConnState reaches 5 it moves to state 2 and posts an online::Event of type 261 to
- * LobbyMan's mEventList; at 6 (failed) it calls cConnMan_disconnect() with mNetConnError; otherwise it counts the timeout at
- * +0x4 down by the frame time (SSXApp + 0x14) and calls cConnMan_disconnect() with 0x2D3F3F3F once it is negative. State 2
- * (connected): a later mNetConnState of 6 calls cConnMan_disconnect() with mNetConnError. State 0 does nothing.
+ * LobbyMan's mEventList; at 6 (failed) it calls cConnMan::disconnect() with mNetConnError; otherwise it counts the timeout at
+ * +0x4 down by the frame time (SSXApp + 0x14) and calls cConnMan::disconnect() with 0x2D3F3F3F once it is negative. State 2
+ * (connected): a later mNetConnState of 6 calls cConnMan::disconnect() with mNetConnError. State 0 does nothing.
  */
 void cConnMan::update()
 {
@@ -201,13 +202,13 @@ void cConnMan::update()
 #endif
 
 //100%
-INCLUDE_ASM("online/connman", cGameConnMan_cGameConnMan__FPv);
+INCLUDE_ASM("online/connman", __12cGameConnMan);
 #ifdef SKIP_ASM
 /**
  * Constructs the front end's game-connection manager: clears its state word (idle).
  *
- * cRealFE's constructor (cRealFE::cRealFE) builds it at +0xB5ABC; cGameConnMan_connect() starts it,
- * cGameConnMan_update() updates it and cGameConnMan_shutdown() shuts it down.
+ * cRealFE's constructor (cRealFE::cRealFE) builds it at +0xB5ABC; cGameConnMan::connect() starts it,
+ * cGameConnMan::update() updates it and cGameConnMan::shutdown() shuts it down.
  */
 cGameConnMan::cGameConnMan()
 {
@@ -229,7 +230,7 @@ cGameConnMan::~cGameConnMan()
 #endif
 
 //100%
-INCLUDE_ASM("online/connman", cGameConnMan_connect);
+INCLUDE_ASM("online/connman", connect__12cGameConnManUiiii);
 #ifdef SKIP_ASM
 extern "C" int cCommSystem_openDSockChannel(void* comm, const char* addr, unsigned short port, int a3);
 extern int cBEOptionInterface_mOption[];
@@ -241,14 +242,14 @@ extern int cBEOptionInterface_mOption[];
  * slot-1 virtual applies it), and writes the network options: bIsNetworkGame 1, fLatency 1/60, iPort 3658, bIsHost @p
  * isHost (the network interface's slot-1 virtual runs twice). Formats @p ip as dotted decimal and opens a DirtySock
  * channel to it with cCommSystem_openDSockChannel(), keeping the channel at +0x4. When bit 18 of
- * cBEOptionInterface_mOption is set it also passes @p ip to the voice manager VoipMan (tag "cVoipMan"): cVoipMan_connect,
- * then cVoipMan_turnVoiceOn. Finally sets the timeout at +0x10 to 60.0 and the state at +0x0 to 1 for cGameConnMan_update().
+ * cBEOptionInterface_mOption is set it also passes @p ip to the voice manager VoipMan (tag "cVoipMan"): cVoipMan::connect,
+ * then cVoipMan::turnVoiceOn. Finally sets the timeout at +0x10 to 60.0 and the state at +0x0 to 1 for cGameConnMan::update().
  * lobbyman_startRaceConnection calls it with the opponent's lobby address once LobbyMan has a game.
  *
  * @param ip      the opponent's IPv4 address, most significant byte first
  * @param isHost  non-zero when this console hosts the race; stored at +0x8
  * @param ctrlId      controller id for player 0
- * @param cancel      stored at +0xC; when non-zero cGameConnMan_update() shuts the connection down (event 268) as soon as it
+ * @param cancel      stored at +0xC; when non-zero cGameConnMan::update() shuts the connection down (event 268) as soon as it
  *                connects
  */
 void cGameConnMan::connect(unsigned int ip, int isHost, int ctrlId, int cancel)
@@ -284,7 +285,7 @@ void cGameConnMan::connect(unsigned int ip, int isHost, int ctrlId, int cancel)
 #endif
 
 //100%
-INCLUDE_ASM("online/connman", cGameConnMan_shutdown);
+INCLUDE_ASM("online/connman", shutdown__12cGameConnMani);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
@@ -299,9 +300,9 @@ static inline void post_3BA8(LobbyMan* self, online_Event* msg)
 /**
  * Shuts the game-connection manager down and tells the front end why.
  *
- * When it is active and its channel is open (cCommSystem_isChannelOpen) it closes the channel
- * (cCommSystem_closeChannel) and calls cVoipMan_turnVoiceOff and cVoipMan_disconnect on the voice manager VoipMan. It destroys the
- * setup manager if there is one (cSetupMan_destroyInstance()), calls LobbyMan_leaveGame(LobbyMan, 0), clears the state and posts an
+ * When it is active and its channel is open (cCommSystem::isChannelOpen) it closes the channel
+ * (cCommSystem::closeChannel) and calls cVoipMan::turnVoiceOff and cVoipMan::disconnect on the voice manager VoipMan. It destroys the
+ * setup manager if there is one (cSetupMan::destroyInstance()), calls LobbyMan::leaveGame(LobbyMan, 0), clears the state and posts an
  * online::Event to LobbyMan's mEventList: type 268 for @p reason 1, type 274 for @p reason 0, none otherwise (callers
  * pass 2).
  *
@@ -332,10 +333,10 @@ void cGameConnMan::shutdown(int reason)
 #endif
 
 //100%
-INCLUDE_ASM("online/connman", cGameConnMan_update);
+INCLUDE_ASM("online/connman", update__12cGameConnMan);
 #ifdef SKIP_ASM
-// PORT: cSetupMan_sendRank is defined with one parameter; this caller passes a second in $a1.
-extern "C" void cSetupMan_sendRank_2(void* self, const char* unused) __asm__("cSetupMan_sendRank");
+// PORT: cSetupMan::sendRank is defined with one parameter; this caller passes a second in $a1.
+extern "C" void cSetupMan_sendRank_2(void* self, const char* unused) __asm__("sendRank__9cSetupMan");
 
 static inline bool tsTimedOut_263CF0(cGameConnMan* conn)
 {
@@ -362,16 +363,16 @@ static inline void* Mgr_263CF0()
  * Updates the game-connection manager once per front-end frame (cRealFE::update) and starts the race when both sides
  * are set up.
  *
- * State 1 (connecting): once the channel is connected (cCommSystem_isChannelConnected) it either shuts down with reason
- * 1 (cancel flag +0xC set) or creates the setup manager (cSetupMan_createInstance() with the channel, host flag and
- * bIsRankedGame), sends our rank to the peer (cSetupMan_sendRank()) and moves to state 2; a channel error
- * (cCommSystem_getError) or an expired timeout (+0x10, counted down by the frame time) shuts down with reason 0. State
+ * State 1 (connecting): once the channel is connected (cCommSystem::isChannelConnected) it either shuts down with
+ * reason 1 (cancel flag +0xC set) or creates the setup manager (cSetupMan::createInstance() with the channel, host flag
+ * and bIsRankedGame), sends our rank to the peer (cSetupMan::sendRank()) and moves to state 2; a channel error
+ * (cCommSystem::getError) or an expired timeout (+0x10, counted down by the frame time) shuts down with reason 0. State
  * 2: a channel error posts event 275 (unless the setup manager is in state 11) and shuts down with reason 2; otherwise
- * it updates the setup manager (cSetupMan_update()). Setup state 11 shuts down with reason 2; state 13 starts the race:
- * destroys the setup manager, disconnects the lobby (LobbyMan_disconnect), sets cRealFE::mStartState to 52, publishes
- * buddy presence (state 1, location 9, the opponent's name), applies MyCharacterID to rider 0, backs up the character
- * profile, replaces any old cGameComm (cGameComm_destroy, cGameComm_construct with the channel and host flag), queues a
- * cPreGameLoadScreen as the next module and returns to state 0.
+ * it updates the setup manager (cSetupMan::update()). Setup state 11 shuts down with reason 2; state 13 starts the
+ * race: destroys the setup manager, disconnects the lobby (LobbyMan::disconnect), sets cRealFE::mStartState to 52,
+ * publishes buddy presence (state 1, location 9, the opponent's name), applies MyCharacterID to rider 0, backs up the
+ * character profile, replaces any old cGameComm (cGameComm::destroy, cGameComm_construct with the channel and host
+ * flag), queues a cPreGameLoadScreen as the next module and returns to state 0.
  */
 void cGameConnMan::update()
 {

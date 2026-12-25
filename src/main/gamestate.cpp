@@ -228,7 +228,7 @@ INCLUDE_ASM("main/gamestate", gainFocus__18cGFFinishlineStatei);
  *
  * Calls cReplay_endReplay() on the game's Replay, cUIStateStack_purgeNormalStates() on the game UI's state stack and
  * cSSXScriptEngine_ResetNISList() for list 0, sets the sub-state (+0x10) to 0 and the delay (+0x14) to 180, shows load
- * indicator bit 4 (cBXLoadIndicator::Show()) and, with a cGameComm_mGameComm, calls cGameComm_stopSyncInput() on it and sets its
+ * indicator bit 4 (cBXLoadIndicator::Show()) and, with a cGameComm_mGameComm, calls cGameComm::stopSyncInput() on it and sets its
  * mAtFinishLine to 1. gainFocus slot of vtable cGFFinishlineState_vtbl.
  */
 void cGFFinishlineState::gainFocus(int)

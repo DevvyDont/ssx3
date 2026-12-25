@@ -29,7 +29,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_createInstance);
+INCLUDE_ASM("online/sharedloginman", createInstance__15cSharedLoginMan);
 #ifdef SKIP_ASM
 extern "C" void* __15cSharedLoginMan(cSharedLoginMan* self);
 
@@ -46,7 +46,7 @@ void cSharedLoginMan::createInstance()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_destroyInstance);
+INCLUDE_ASM("online/sharedloginman", destroyInstance__15cSharedLoginMan);
 #ifdef SKIP_ASM
 extern "C" void _$_15cSharedLoginMan(cSharedLoginMan* self, int flags);
 
@@ -68,10 +68,10 @@ void cSharedLoginMan::destroyInstance()
 //100%
 INCLUDE_ASM("online/sharedloginman", __15cSharedLoginMan);
 #ifdef SKIP_ASM
-extern "C" void cSharedLoginMan_init(cSharedLoginMan* self);
+extern "C" void init__15cSharedLoginMan(cSharedLoginMan* self);
 
 /**
- * Constructs a shared-login manager by running cSharedLoginMan_init on it.
+ * Constructs a shared-login manager by running cSharedLoginMan::init on it.
  */
 cSharedLoginMan::cSharedLoginMan()
 {
@@ -82,11 +82,11 @@ cSharedLoginMan::cSharedLoginMan()
 //100%
 INCLUDE_ASM("online/sharedloginman", _$_15cSharedLoginMan);
 #ifdef SKIP_ASM
-extern "C" void cSharedLoginMan_shutdown(cSharedLoginMan* self);
+extern "C" void shutdown__15cSharedLoginMan(cSharedLoginMan* self);
 
 /**
- * Destroys a shared-login manager: runs cSharedLoginMan_shutdown, then frees the object when bit 0 of g++'s delete flag
- * is set.
+ * Destroys a shared-login manager: runs cSharedLoginMan::shutdown, then frees the object when bit 0 of g++'s delete
+ * flag is set.
  */
 cSharedLoginMan::~cSharedLoginMan()
 {
@@ -95,7 +95,7 @@ cSharedLoginMan::~cSharedLoginMan()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_init);
+INCLUDE_ASM("online/sharedloginman", init__15cSharedLoginMan);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sDsInit265950 { void* buf; int len; };
@@ -130,7 +130,7 @@ void cSharedLoginMan::init()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_shutdown);
+INCLUDE_ASM("online/sharedloginman", shutdown__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Shuts the shared-login manager down: clears its state word, closes the network-account library and frees the card.
@@ -146,7 +146,7 @@ void cSharedLoginMan::shutdown()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_recheckCard);
+INCLUDE_ASM("online/sharedloginman", recheckCard__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Restarts the card check on the account's port once the memory card is idle.
@@ -164,12 +164,12 @@ void cSharedLoginMan::recheckCard()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_getCardFreeSpace);
+INCLUDE_ASM("online/sharedloginman", getCardFreeSpace__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Returns the free space on the memory card, through the card's virtual slot 20 (cPS2MemCard_GetFreeSpace).
  *
- * cFEStateNetAccountMem::setStep needs at least 17 before it starts saving a new account (cSharedLoginMan_requestCreateAccount).
+ * cFEStateNetAccountMem::setStep needs at least 17 before it starts saving a new account (cSharedLoginMan::requestCreateAccount).
  *
  * @return the free space in KB
  */
@@ -183,20 +183,20 @@ int cSharedLoginMan::getCardFreeSpace()
 INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cSharedLoginMan_startReadAccount(cSharedLoginMan* state);
-extern "C" void cSharedLoginMan_startSaveAccount(cSharedLoginMan* state);
-extern "C" void cSharedLoginMan_startCreateAccount(cSharedLoginMan* state);
-extern "C" void cSharedLoginMan_startFormat(cSharedLoginMan* state);
+extern "C" void startReadAccount__15cSharedLoginMan(cSharedLoginMan* state);
+extern "C" void startSaveAccount__15cSharedLoginMan(cSharedLoginMan* state);
+extern "C" void startCreateAccount__15cSharedLoginMan(cSharedLoginMan* state);
+extern "C" void startFormat__15cSharedLoginMan(cSharedLoginMan* state);
 
 /**
  * Updates the shared-login manager's card state machine one step.
  *
  * First runs the card's Update (virtual slot 3 of sharedlogin_memCard). Then by the state word: 2, 6, 10 and 14 wait for the
- * card to be idle (slot 11, cPS2MemCard_IsBusy) and start their account operation (cSharedLoginMan_startReadAccount, cSharedLoginMan_startSaveAccount,
- * cSharedLoginMan_startCreateAccount, func_00265EC8); 3, 7, 11 and 15 poll it with slogin_update, store the error in the result word (+0x4)
+ * card to be idle (slot 11, cPS2MemCard_IsBusy) and start their account operation (cSharedLoginMan::startReadAccount, cSharedLoginMan::startSaveAccount,
+ * cSharedLoginMan::startCreateAccount, func_00265EC8); 3, 7, 11 and 15 poll it with slogin_update, store the error in the result word (+0x4)
  * and step to the next state when it finished (status 2) or two states on when it failed; 4, 8, 12, 16 and 21 restart
  * the card check on port 0 (slot 5) whenever the card is idle; 18 waits idle and starts the format setup
- * (cSharedLoginMan_startFormat); 19 formats the card (slot 8, cPS2MemCard_Format) and goes to 20; 20 waits idle and goes to 22 when
+ * (cSharedLoginMan::startFormat); 19 formats the card (slot 8, cPS2MemCard_Format) and goes to 20; 20 waits idle and goes to 22 when
  * the last libmc result cPS2MemCard::mcResult is non-zero, else 21. cFEStateNetAccountMem::onUpdate calls it every
  * frame.
  *
@@ -281,7 +281,7 @@ extern "C" void cSharedLoginMan_update(int* state)
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_isCardUnformatted);
+INCLUDE_ASM("online/sharedloginman", isCardUnformatted__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Tells whether the memory card is present but unformatted.
@@ -301,7 +301,7 @@ bool cSharedLoginMan::isCardUnformatted()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_clearCardChanged);
+INCLUDE_ASM("online/sharedloginman", clearCardChanged__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Clears the memory card's changed flag for the current port, through the card's virtual slot 47
@@ -316,7 +316,7 @@ void cSharedLoginMan::clearCardChanged()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_hasCardChanged);
+INCLUDE_ASM("online/sharedloginman", hasCardChanged__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Tells whether the memory card in the current port was changed, through the card's virtual slot 63
@@ -331,7 +331,7 @@ int cSharedLoginMan::hasCardChanged()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_isCardMissing);
+INCLUDE_ASM("online/sharedloginman", isCardMissing__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Tells whether there is no usable memory card, by negating the card's virtual slot 53 (cPS2MemCard_IsAvailable1,
@@ -346,7 +346,7 @@ bool cSharedLoginMan::isCardMissing()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_startReadAccount);
+INCLUDE_ASM("online/sharedloginman", startReadAccount__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Starts reading the saved account from the card: the shared-login manager's step for state 2.
@@ -366,12 +366,12 @@ void cSharedLoginMan::startReadAccount()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_requestReadAccount__FPv);
+INCLUDE_ASM("online/sharedloginman", requestReadAccount__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Requests a read of the saved account: sets the shared-login manager's state word to 2.
  *
- * cFEStateNetAccountMem::setStep uses it for its "checking card" steps; cSharedLoginMan_update then runs cSharedLoginMan_startReadAccount.
+ * cFEStateNetAccountMem::setStep uses it for its "checking card" steps; cSharedLoginMan_update then runs cSharedLoginMan::startReadAccount.
  */
 void cSharedLoginMan::requestReadAccount()
 {
@@ -380,12 +380,12 @@ void cSharedLoginMan::requestReadAccount()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_requestSaveAccount__FPv);
+INCLUDE_ASM("online/sharedloginman", requestSaveAccount__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Requests a save of the account: sets the shared-login manager's state word to 6.
  *
- * cSharedLoginMan_update then runs cSharedLoginMan_startSaveAccount.
+ * cSharedLoginMan_update then runs cSharedLoginMan::startSaveAccount.
  */
 void cSharedLoginMan::requestSaveAccount()
 {
@@ -394,12 +394,12 @@ void cSharedLoginMan::requestSaveAccount()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_requestCreateAccount__FPv);
+INCLUDE_ASM("online/sharedloginman", requestCreateAccount__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Requests creating the account save: sets the shared-login manager's state word to 10.
  *
- * cFEStateNetAccountMem::setStep uses it once the card has at least 17 KB free; cSharedLoginMan_update then runs cSharedLoginMan_startCreateAccount.
+ * cFEStateNetAccountMem::setStep uses it once the card has at least 17 KB free; cSharedLoginMan_update then runs cSharedLoginMan::startCreateAccount.
  */
 void cSharedLoginMan::requestCreateAccount()
 {
@@ -422,7 +422,7 @@ void cSharedLoginMan::func_00265E20()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_requestFormat__FPv);
+INCLUDE_ASM("online/sharedloginman", requestFormat__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Requests a card format: sets the shared-login manager's state word to 18.
@@ -436,7 +436,7 @@ void cSharedLoginMan::requestFormat()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_startSaveAccount);
+INCLUDE_ASM("online/sharedloginman", startSaveAccount__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Starts saving the account to the card: the shared-login manager's step for state 6.
@@ -454,7 +454,7 @@ void cSharedLoginMan::startSaveAccount()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_startCreateAccount);
+INCLUDE_ASM("online/sharedloginman", startCreateAccount__15cSharedLoginMan);
 #ifdef SKIP_ASM
 extern "C" int slogin_startCreateAccount(void* a, void* b);
 
@@ -491,7 +491,7 @@ void cSharedLoginMan::func_00265EC8()
 #endif
 
 //100%
-INCLUDE_ASM("online/sharedloginman", cSharedLoginMan_startFormat);
+INCLUDE_ASM("online/sharedloginman", startFormat__15cSharedLoginMan);
 #ifdef SKIP_ASM
 /**
  * Prepares a card format: the shared-login manager's step for state 18.

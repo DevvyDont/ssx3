@@ -367,7 +367,7 @@ extern void* lobbyman_alloc(int);
  *
  * Allocates 0x50C bytes with lobbyman_alloc and zero-fills them, copies @p product to +0x314 and @p version to +0x354
  * (both sent in the 'AUTH' login), creates the packet session with NetSession_create(0x8000) at +0x4 and starts the request
- * counter (+0x14) at 100. BuddyMan's BuddyMan_createBuddyApi calls it with version "2003-10-20".
+ * counter (+0x14) at 100. BuddyMan's BuddyMan::createBuddyApi calls it with version "2003-10-20".
  *
  * @param product  product name sent as PROD
  * @param version  version text sent as VERS

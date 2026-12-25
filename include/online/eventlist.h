@@ -3,7 +3,7 @@
 
 // The front end's online-event queues: g++ 2.95 std::list<online::Event*, BXAllocator>. Two owners keep one:
 // LobbyMan::mEventList (online/lobbyman.h, tLobbyEventList) and cFEStateNet::mMsgList (fe/festatenet.h). [R] both
-// are the same list: cFEStateNet's destructor empties its list with tLobbyEventList_clear, and both owners allocate
+// are the same list: cFEStateNet's destructor empties its list with sEventList::clear, and both owners allocate
 // the head node the same way (cMemMan_alloc(0xC, "StlBlock"), linked to itself).
 //
 // The list is the allocator (one word: BXAllocator is stateful) and the pointer to the list's head node (a 0xC-byte
@@ -63,10 +63,9 @@ struct sEventList {
     tEventListNode* mpHead;         // 0x4 [R] the head node ("StlBlock", 0xC bytes); [U] new events are linked in
                                     //     before it (push_back); head->_M_next == mpHead means empty
 
-    // Methods bound to their retail symbols by asm labels.
-    void clear() __asm__("tLobbyEventList_clear");
+    void clear();
 
-    // [L] list::begin / end / erase / front / pop_front, as LobbyMan_update inlines them to drain the list (erase
+    // [L] list::begin / end / erase / front / pop_front, as LobbyMan::update inlines them to drain the list (erase
     // unlinks the node and the allocator frees it with the global operator delete).
     tEventListIter begin() { return (tEventListNode*)mpHead->_M_next; }
     tEventListIter end() { return mpHead; }

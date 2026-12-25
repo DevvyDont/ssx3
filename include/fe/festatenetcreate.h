@@ -164,7 +164,7 @@ struct cFEStateCreateStep2 : public cFEStateNet {
                                     //       onWidgetEvent cFEStateCreateStep2::onWidgetEvent stores box changes into mpAccount only while it is set
     int mbSaveAccount;              // 0x6D8 (name ours) [U] cFEStateCreateStep2::onAccountMemPopupEvent (popup events): 1 on 0x11 (option 2), 0 on
                                     //       0xF/0x10/0x14; on 0x16 it opens "kT_POPUP204SaveAccount" when set, else
-                                    //       "kT_POPUP201Verify" and submits the account (LobbyMan_authenticate)
+                                    //       "kT_POPUP201Verify" and submits the account (LobbyMan::authenticate)
     int unk_6DC;                    // 0x6DC [U] onCreateScreen cFEStateCreateStep2::onCreateScreen stores 0; no read seen
 
     // Methods bound to their retail symbols by asm labels.

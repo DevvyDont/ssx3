@@ -68,7 +68,7 @@
 
 #ifdef SKIP_ASM
 struct cUIScreen;
-extern "C" int LobbyMan_getRoomName(void* self);
+extern "C" int getRoomName__8LobbyMan(void* self);
 extern "C" void* __29cFEStateOnlineCharacterSelectP9cUIEngine(cFEStateOnlineCharacterSelect* self,
         cUIEngine* a1);
 void func_001A94D8(void* self);
@@ -251,10 +251,10 @@ static inline int IsHash1B1280(int id, char* name) { return id == GetHashValue32
  *
  * A null widget is ignored. kONNEXT, unless already confirmed or without the online game cSetupMan::mSetupMan: resets
  * the player interface (cBENewPlayerInterface::setPlayerCheatCharID, then its slot 1) when the pick differs from
- * miCharID, sends the pick (cSetupMan_confirmCharacter), records mCurrentCtrl in miConfirmCtrl, makes the widget static, locks the
+ * miCharID, sends the pick (cSetupMan::confirmCharacter), records mCurrentCtrl in miConfirmCtrl, makes the widget static, locks the
  * screen (cFEStateOnlineCharacterSelect::moveFrameLayer(1, 0)) and sets mbConfirmed. kONPREV asks "kT_POPUPCMNCancelChallenge" (yes / no, id 0x838)
- * before a pick is confirmed, else withdraws it (cSetupMan_unconfirmCharacter), unlocks and clears mbConfirmed. kONCHANGE on
- * "LBChallengerSelect" previews the pick (cSetupMan_highlightCharacter, cFEStateOnlineCharacterSelect::showOnlyRiderStats) and then also falls through to the cFEStateNet
+ * before a pick is confirmed, else withdraws it (cSetupMan::unconfirmCharacter), unlocks and clears mbConfirmed. kONCHANGE on
+ * "LBChallengerSelect" previews the pick (cSetupMan::highlightCharacter, cFEStateOnlineCharacterSelect::showOnlyRiderStats) and then also falls through to the cFEStateNet
  * handler like every other event.
  *
  * @param pWidget  the widget (On Tour pWidget); null is ignored
@@ -372,7 +372,7 @@ INCLUDE_ASM("fe/festateonlinecharacterselect", onNetEvent__29cFEStateOnlineChara
  * 243: when the opponent's rider is known (cBENetworkInterface_networkOpt.OpponentCharacterID >= 0) shows its name
  * (cFEStateOnlineCharacterSelect::showOpponentRiderName) and stats panel (cFEStateOnlineCharacterSelect::showOnlyRiderStats(.., 1)). 245 raises and 247 lowers the challenger's frame
  * (cFEStateOnlineCharacterSelect::moveFrameLayer(.., 1 / 0, 1)). 238, 241, 248, 250, 274 and 275 show cFEStateNet::showChallengeLostPopup's error popup. 246 pushes a new
- * cFEStateBraggingRights (cFEStateBraggingRights::cFEStateBraggingRights). 268 pushes a new cFEStateChatRoom when in a room (LobbyMan_getRoomName) and
+ * cFEStateBraggingRights (cFEStateBraggingRights::cFEStateBraggingRights). 268 pushes a new cFEStateChatRoom when in a room (LobbyMan::getRoomName) and
  * cFEStateChallengePopup_raceSetup is 0, else a cFEStateOnlineMainMenu. 224 is ignored; anything else goes to cFEStateNet::onNetEvent. The existing
  * comment's "profile list" does not match the body.
  *
@@ -405,7 +405,7 @@ int cFEStateOnlineCharacterSelect::onNetEvent(int eventType, void* eventData)
             cFEStateBraggingRights(mpEngine));
         break;
     case 268:
-        if (LobbyMan_getRoomName(LobbyMan_mLobbyMan) != 0 && cFEStateChallengePopup_raceSetup == 0) {
+        if (getRoomName__8LobbyMan(LobbyMan_mLobbyMan) != 0 && cFEStateChallengePopup_raceSetup == 0) {
             obj = new ("cFEStateChatRoom", 0, 0) cFEStateChatRoom(mpEngine);
         } else {
             obj = new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine);
@@ -693,7 +693,7 @@ INCLUDE_ASM("fe/festateonlinecharacterselect", onCancelChallengePopupEvent__29cF
  * Handles the "kT_POPUPCMNCancelChallenge" popup (id 2104): Yes quits the online game.
  *
  * On kONSCREENPOPUPOPTION0 tells the online game object cSetupMan::mSetupMan (when there is one) to quit with
- * cSetupMan_cancelSetup(.., 249), which posts event 268 to LobbyMan; every event then goes to
+ * cSetupMan::cancelSetup(.., 249), which posts event 268 to LobbyMan; every event then goes to
  * cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state

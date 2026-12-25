@@ -46,9 +46,9 @@ static inline int ge3_60B0(int *o) { return *o >= 3; }
 /**
  * Runs a DNAS authentication to the end, waiting in a loop (debug menu).
  *
- * Creates a 2640-byte "DNASMAN" object (DNASMan_DNASMan), starts it (DNASMan_start with 0) and updates it (DNASMan_update,
- * SYNCTASK_run, THREAD_yieldticks(1)) until its state reaches 3, then starts the check (DNASMan_startCheck) and updates it
- * until state 5. Then it frees the buffers (DNASMan_freeBuffers) and deletes the object. cDebugMenuScreen::update calls it.
+ * Creates a 2640-byte "DNASMAN" object (DNASMan_DNASMan), starts it (DNASMan::start with 0) and updates it (DNASMan::update,
+ * SYNCTASK_run, THREAD_yieldticks(1)) until its state reaches 3, then starts the check (DNASMan::startCheck) and updates it
+ * until state 5. Then it frees the buffers (DNASMan::freeBuffers) and deletes the object. cDebugMenuScreen::update calls it.
  */
 extern "C" void dnasDebug_runAuth(void) {
     int *dnasMan = DNASMan_DNASMan_60B0(cMemMan_alloc(2640, "DNASMAN", 0x20000000, 0));
@@ -90,10 +90,10 @@ extern "C" void dnas_addOverlayArchive(void) {
 //100%
 INCLUDE_ASM("online/dnasman", DNASMan_DNASMan);
 #ifdef SKIP_ASM
-extern "C" void DNASMan_clear(int dnasMan);
+extern "C" void clear__7DNASMan(int dnasMan);
 
 /**
- * Constructs a DNAS authentication object (DNASMan_clear clears it) and returns it.
+ * Constructs a DNAS authentication object (DNASMan::clear clears it) and returns it.
  *
  * cFEStateAuthDNAS::onCreateScreen and dnasDebug_runAuth call it on a 2640-byte block.
  *
@@ -101,7 +101,7 @@ extern "C" void DNASMan_clear(int dnasMan);
  * @return @p dnasMan
  */
 extern "C" int DNASMan_DNASMan(int dnasMan) {
-    DNASMan_clear(dnasMan);
+    clear__7DNASMan(dnasMan);
     return dnasMan;
 }
 #endif
@@ -126,7 +126,7 @@ extern "C" void DNASMan__DNASMan(int *dnasMan, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("online/dnasman", DNASMan_clear);
+INCLUDE_ASM("online/dnasman", clear__7DNASMan);
 #ifdef SKIP_ASM
 /**
  * Clears a DNAS authentication object: state (+0) and the words +4 to +0x14 become 0, the file handle (+0x18) -1.
@@ -151,7 +151,7 @@ extern "C" void func_00256250(void) {
 }
 
 //100%
-INCLUDE_ASM("online/dnasman", DNASMan_start);
+INCLUDE_ASM("online/dnasman", start__7DNASMani);
 #ifdef SKIP_ASM
 extern "C" int ASYNCFILE_loadat(int *, void *, int);
 extern int str_OVERLAY_DAT[];
@@ -160,7 +160,7 @@ extern int str_OVERLAY_DAT[];
  * Starts a DNAS authentication: begins loading its program file.
  *
  * Stores @p authMode at +0x20, clears +0x14 and +0x1C, sets the state (+0) to 1, allocates a 0x195000-byte "ElfData" buffer
- * (+4) and starts loading "OVERLAY.DAT" into it (ASYNCFILE_loadat; handle at +0x18). DNASMan_update continues.
+ * (+4) and starts loading "OVERLAY.DAT" into it (ASYNCFILE_loadat; handle at +0x18). DNASMan::update continues.
  *
  * @param authMode  the mode, passed on to the authentication (+0x20)
  */
@@ -177,7 +177,7 @@ void DNASMan::start(int authMode)
 #endif
 
 //100%
-INCLUDE_ASM("online/dnasman", DNASMan_startCheck);
+INCLUDE_ASM("online/dnasman", startCheck__7DNASMan);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern tDNASKey D_004A2ED8;
@@ -189,7 +189,7 @@ extern "C" void DirtyDnas_init(void *);
  *
  * Clears +0x1C and the 160-byte parameter block at +0x24, then fills it: the data buffer (+0xC) and size (+0x10), the
  * key D_004A2ED8, 8, the text from NetConnMAC, "SLUS_20772", the mode (+0x20) and 1. Sets the state (+0) to 4 and
- * starts the module (DirtyDnas_init, the DirtyDnasRelInit entry). DNASMan_update continues.
+ * starts the module (DirtyDnas_init, the DirtyDnasRelInit entry). DNASMan::update continues.
  */
 void DNASMan::startCheck()
 {
@@ -212,7 +212,7 @@ void DNASMan::startCheck()
 #endif
 
 //100%
-INCLUDE_ASM("online/dnasman", DNASMan_freeBuffers);
+INCLUDE_ASM("online/dnasman", freeBuffers__7DNASMan);
 #ifdef SKIP_ASM
 /**
  * Frees a DNAS authentication object's buffers: the data (+0xC) and the program (+4), clearing each pointer.
@@ -234,17 +234,17 @@ void DNASMan::freeBuffers()
 #endif
 
 //100%
-INCLUDE_ASM("online/dnasman", DNASMan_update);
+INCLUDE_ASM("online/dnasman", update__7DNASMan);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void DNASMan_updateLoadProgram(DNASMan* self);
-extern "C" void DNASMan_updateLoadConfig(DNASMan* self);
-extern "C" void DNASMan_updateResult(DNASMan* self);
+extern "C" void updateLoadProgram__7DNASMan(DNASMan* self);
+extern "C" void updateLoadConfig__7DNASMan(DNASMan* self);
+extern "C" void updateResult__7DNASMan(DNASMan* self);
 
 /**
  * Advances a DNAS authentication by its state (+0).
  *
- * State 1 runs DNASMan_updateLoadProgram, 2 runs DNASMan_updateLoadConfig, 4 runs DNASMan_updateResult; states 0, 3 and 5 wait.
+ * State 1 runs DNASMan::updateLoadProgram, 2 runs DNASMan::updateLoadConfig, 4 runs DNASMan::updateResult; states 0, 3 and 5 wait.
  */
 void DNASMan::update()
 {
@@ -267,7 +267,7 @@ void DNASMan::update()
 #endif
 
 //100%
-INCLUDE_ASM("online/dnasman", DNASMan_updateLoadProgram);
+INCLUDE_ASM("online/dnasman", updateLoadProgram__7DNASMan);
 #ifdef SKIP_ASM
 extern "C" int ASYNCFILE_loadat_6460(char *, void *, int) __asm__("ASYNCFILE_loadat");
 
@@ -298,7 +298,7 @@ void DNASMan::updateLoadProgram()
 #endif
 
 //100%
-INCLUDE_ASM("online/dnasman", DNASMan_updateLoadConfig);
+INCLUDE_ASM("online/dnasman", updateLoadConfig__7DNASMan);
 #ifdef SKIP_ASM
 /**
  * DNAS state 2: once "CONFIG.DAT" has loaded, decodes it.
@@ -329,7 +329,7 @@ void DNASMan::updateLoadConfig()
 #endif
 
 //100%
-INCLUDE_ASM("online/dnasman", DNASMan_updateResult);
+INCLUDE_ASM("online/dnasman", updateResult__7DNASMan);
 #ifdef SKIP_ASM
 extern "C" int DirtyDnas_update_65E0(int) __asm__("DirtyDnas_update");
 extern "C" void MEM_fill_65E0(void *, int, int) __asm__("MEM_fill");

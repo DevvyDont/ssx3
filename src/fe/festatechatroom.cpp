@@ -69,13 +69,13 @@
 
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_isLoggedIn(void* self);
-extern "C" void BuddyMan_setPresence(void* self, int a1, int a2, int a3, int a4, int a5);
+extern "C" void setPresence__8BuddyManiiPCcN23(void* self, int a1, int a2, int a3, int a4, int a5);
 extern "C" void strcpy1(void* str, const unsigned short* src);
 extern "C" void trimAndRestoreTextScroll(cUITextScroll* list, int keep, unsigned int sel, int total, int pos,
     int selIndex, int scrollToEnd,
         int trim);
 struct cUIScreen;
-extern "C" int LobbyMan_getRoomName(void* self);
+extern "C" int getRoomName__8LobbyMan(void* self);
 extern "C" cFEStateChatRoom* __16cFEStateChatRoomP9cUIEngine(cFEStateChatRoom* mem, cUIEngine* a1);
 struct cBXString;
 extern "C" void showQualityMeter(void* screen, int slot, int ping);
@@ -224,12 +224,12 @@ static inline void* GetSession_001B22A0()
 /**
  * Sets the player's EA Messenger presence to "in room <name>" (the current lobby room).
  *
- * cFEStateChatRoom's vtable entry 32 (cFEStateNet's presence refresh): BuddyMan_setPresence(BuddyMan, 1, 3, the room name from
- * LobbyMan_getRoomName, 0, 0), with BuddyMan created or reconnected on demand.
+ * cFEStateChatRoom's vtable entry 32 (cFEStateNet's presence refresh): BuddyMan::setPresence(BuddyMan, 1, 3, the room name from
+ * LobbyMan::getRoomName, 0, 0), with BuddyMan created or reconnected on demand.
  */
 void cFEStateChatRoom::publishPresence()
 {
-    BuddyMan_setPresence(GetSession_001B22A0(), 1, 3, LobbyMan_getRoomName(LobbyMan_mLobbyMan), 0, 0);
+    setPresence__8BuddyManiiPCcN23(GetSession_001B22A0(), 1, 3, getRoomName__8LobbyMan(LobbyMan_mLobbyMan), 0, 0);
 }
 #endif
 
@@ -261,11 +261,11 @@ extern "C" void highlightRow__16cFEStateChatRoomii(cFEStateChatRoom* self, int i
 /**
  * Refreshes the chat room's player list: 6 visible rows from the room's player list, plus the room name.
  *
- * Only with a screen. Takes the player count (LobbyMan_getNumUsers), resets the stats panel (cFEStateChatRoom::highlightRow(.., -1, 0)),
+ * Only with a screen. Takes the player count (LobbyMan::getNumUsers), resets the stats panel (cFEStateChatRoom::highlightRow(.., -1, 0)),
  * re-sizes "PlayerListMenu" (cUIMenu_setScrollableMenu) when the count changed and clears miMenuScroll[0] below 7
- * players. Each row "PlayerListItem%02d" gets its colour reset, the player's name (LobbyMan_getUserName) or " ", and the
+ * players. Each row "PlayerListItem%02d" gets its colour reset, the player's name (LobbyMan::getUserName) or " ", and the
  * player index in miMiscData. A row whose player has the user-list flag (bit 21) set also writes the room's display
- * name (buildRoomDisplayName) to mpTextRoomName. When not in a room (LobbyMan_getRoomName is 0) it also pushes a cFEStateLobbyMenu,
+ * name (buildRoomDisplayName) to mpTextRoomName. When not in a room (LobbyMan::getRoomName is 0) it also pushes a cFEStateLobbyMenu,
  * and buildRoomDisplayName, given a null name, leaves the buffer unset, which is still shown (likely bug). With @p reselect
  * re-selects mszPlayerName (cFEStateChatRoom::selectPlayerByName); then updates the quality icons (cFEStateChatRoom::updateQualityIcons). Each row constructs a new
  * cBXString over the last one, and only the final one is destroyed (likely leak).
@@ -299,7 +299,7 @@ void cFEStateChatRoom::refreshPlayerList(int reselect)
             if (flag != 0) {
                 char buf[256];
                 buildRoomDisplayName(LobbyMan_mLobbyMan->getRoomName(), buf);
-                if (LobbyMan_getRoomName(LobbyMan_mLobbyMan) == 0) {
+                if (getRoomName__8LobbyMan(LobbyMan_mLobbyMan) == 0) {
                     pushState(new ("cFEStateLobbyMenu", 0, 0) cFEStateLobbyMenu(mpEngine));
                 }
                 mpTextRoomName->setUnicodeString((const unsigned short*)buf);
@@ -384,9 +384,9 @@ extern "C" void sprintf2_v(char* buf, const char* fmt, ...) __asm__("sprintf2");
 /**
  * Shows the chat room's selected player: name, stats and whether the select button applies.
  *
- * Copies player @p idx's name (LobbyMan_getUserName) into mszPlayerName (strcpy). With a screen: "Txt_Select" and "ps2X" are
+ * Copies player @p idx's name (LobbyMan::getUserName) into mszPlayerName (strcpy). With a screen: "Txt_Select" and "ps2X" are
  * hidden when the player's user-list flag (bit 21) is set, else shown; "TextPlayerName" gets the name when @p idx is a
- * valid row and the name is not empty, else " ". Then reads the player's record (LobbyMan_getUserInfo) into "TextRanking"
+ * valid row and the name is not empty, else " ". Then reads the player's record (LobbyMan::getUserInfo) into "TextRanking"
  * ("kT_CMNRaceRanking"), "TextGamesPlayed", "TextWinRatio" (wins / games and the percentage, as in showOpponentStats),
  * "TextDisconnects" and "TextOverallRanking" ("kT_235OverallRanking"); the two ranking texts show the same word of the
  * record. Invalid rows get empty texts.
@@ -630,13 +630,13 @@ extern "C" void handleKeyboardText__16cFEStateChatRoom(cFEStateChatRoom* self);
 /**
  * Handles the chat-room widgets: picking a player, scrolling the list, leaving the room and sending chat.
  *
- * kONNEXT on a player row (id = the row's player) does nothing for LobbyMan_getUserFlag's players; otherwise makes that
- * player's name the selected user (cFEStateNet::setTargetUser) and opens their options (cFEStateNet::openUserPopup(.., 1)). kONGAINFOCUS /
- * kONLOSEFOCUS on a "PlayerListItem%02d" row scroll the list (cFEStateChatRoom::highlightRow with 1 / 0). kONPREV sets mbExiting, shows
- * "kT_POPUP231ExitingRoom" (no buttons, id 0x802) and leaves the room (LobbyMan_joinRoomAt(-1, 0)). kONMISC calls
- * cFEStateNet::openMessenger unless mAttrState bits 1-2 are set; kONKEYBOARDEND (keyboard done) sends the typed chat
- * (cFEStateChatRoom::handleKeyboardText); the rest go to the cFEStateNet handler. The parameter names are off: @p msg is the widget and @p ev
- * the event.
+ * kONNEXT on a player row (id = the row's player) does nothing for LobbyMan::getUserFlag's players; otherwise makes
+ * that player's name the selected user (cFEStateNet::setTargetUser) and opens their options
+ * (cFEStateNet::openUserPopup(.., 1)). kONGAINFOCUS / kONLOSEFOCUS on a "PlayerListItem%02d" row scroll the list
+ * (cFEStateChatRoom::highlightRow with 1 / 0). kONPREV sets mbExiting, shows "kT_POPUP231ExitingRoom" (no buttons, id
+ * 0x802) and leaves the room (LobbyMan::joinRoomAt(-1, 0)). kONMISC calls cFEStateNet::openMessenger unless mAttrState
+ * bits 1-2 are set; kONKEYBOARDEND (keyboard done) sends the typed chat (cFEStateChatRoom::handleKeyboardText); the
+ * rest go to the cFEStateNet handler. The parameter names are off: @p msg is the widget and @p ev the event.
  *
  * @param msg  the widget (On Tour pWidget)
  * @param ev  the widget event (On Tour Event)
@@ -723,7 +723,7 @@ static inline void* GetSession_001B33D8()
 /**
  * Sends what was typed in the chat room's keyboard: a chat line (keyboard id 4) or a private message (id 2).
  *
- * 4: LobbyMan_sendChatMessage(LobbyMan, the keyboard's mszEditString). 2: BuddyMan_sendMessage(BuddyMan, the name from cFEStateNet::getTargetUser
+ * 4: LobbyMan::sendChatMessage(LobbyMan, the keyboard's mszEditString). 2: BuddyMan::sendMessage(BuddyMan, the name from cFEStateNet::getTargetUser
  * (mszTargetUser), the text), BuddyMan created or reconnected on demand.
  */
 void cFEStateChatRoom::handleKeyboardText()
@@ -824,7 +824,7 @@ INCLUDE_ASM("fe/festatechatroom", onUserActionsPopupEvent__16cFEStateChatRoomP8c
  * The player is mszTargetUser (cFEStateNet::getTargetUser). kONSCREENPOPUPOPTION0 challenges him (cFEStateNet::challengePlayer); OPTION1 closes
  * the popup and reads or sends messages (cFEStateNet::openPlayerMessages); OPTION2 adds/removes him in the messenger (cFEStateNet::toggleBuddy)
  * and OPTION3 blocks/unblocks (cFEStateNet::toggleBlockPlayer), both showing "MaxBuddiesExceeded" (cFEStateNet::showMaxBuddiesPopup) on
- * kBuddyRosterFull, else closing the popup; OPTION4 clears mUserPopupOpen, reports him for abuse (LobbyMan_reportAbuse) and
+ * kBuddyRosterFull, else closing the popup; OPTION4 clears mUserPopupOpen, reports him for abuse (LobbyMan::reportAbuse) and
  * shows the button-less "kT_POPUP235SubmittingAbuse" popup (id 2053, no back), then also reaches
  * cFEStateNet::onPopupEvent. The existing comment calls this a memory-card result
  * handler.
@@ -989,7 +989,7 @@ INCLUDE_ASM("fe/festatechatroom", selectPlayerByName__16cFEStateChatRoomPv);
 /**
  * Selects the named player in the chat room's "PlayerListMenu".
  *
- * Only with a screen; compares @p name with each room player's name (LobbyMan_getUserName) exactly (strcmp) and does
+ * Only with a screen; compares @p name with each room player's name (LobbyMan::getUserName) exactly (strcmp) and does
  * nothing when none matches.
  *
  * @param name  the player name
@@ -1023,7 +1023,7 @@ INCLUDE_ASM("fe/festatechatroom", onNetEvent__16cFEStateChatRoomiPv);
  *
  * 224 (player list changed) and kNetEvent_RankListUpdate rebuild the player list and re-select mszPlayerName
  * (cFEStateChatRoom::refreshPlayerList(.., 1); 224 selects a saved copy again with cFEStateChatRoom::selectPlayerByName). kNetEvent_RoomSelected pushes a
- * cFEStateLobbyMenu when not in a room (LobbyMan_getRoomName), else rebuilds the list. 232 shows "kT_POPUP235Abuse" (OK, id
+ * cFEStateLobbyMenu when not in a room (LobbyMan::getRoomName), else rebuilds the list. 232 shows "kT_POPUP235Abuse" (OK, id
  * 2052). kNetEvent_Chat adds a chat line (cFEStateChatRoom::addChatLine) unless mbExiting. 234-240, kNetEvent_BuddyRosterUpdate,
  * kNetEvent_BuddyAdd and kNetEvent_BuddyDelete refresh the user-actions popup (cFEStateNet::refreshUserPopup(.., mszTargetUser, 1));
  * anything else does that and goes to cFEStateNet::onNetEvent.
@@ -1043,7 +1043,7 @@ int cFEStateChatRoom::onNetEvent(int msgId, void* data)
         break;
     }
     case kNetEvent_RoomSelected:
-        if (LobbyMan_getRoomName(LobbyMan_mLobbyMan) == 0) {
+        if (getRoomName__8LobbyMan(LobbyMan_mLobbyMan) == 0) {
             pushState(new ("cFEStateLobbyMenu", 0, 0) cFEStateLobbyMenu(mpEngine));
             break;
         }
@@ -1088,8 +1088,8 @@ INCLUDE_ASM("fe/festatechatroom", updateQualityIcons__16cFEStateChatRoom);
  * Updates the chat room's 6 connection-quality icons for the visible player rows.
  *
  * Row i shows player miMenuScroll[0] + i. Its mpQualityIcon[i] is hidden past the end of the list or when the player's
- * user-list flag (bit 21, LobbyMan_getUserFlag) is set; otherwise it is shown and drawn as meter i (showQualityMeter) from the
- * player's mPing (LobbyMan_getUserInfo). The "PlayerListItem%02d" name it formats for each row is not
+ * user-list flag (bit 21, LobbyMan::getUserFlag) is set; otherwise it is shown and drawn as meter i (showQualityMeter) from the
+ * player's mPing (LobbyMan::getUserInfo). The "PlayerListItem%02d" name it formats for each row is not
  * used.
  *
  */

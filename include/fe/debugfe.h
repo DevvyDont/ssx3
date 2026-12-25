@@ -371,7 +371,7 @@ struct cDebugLobbyScreen : public cDebugScreen {
                                     //       cDebugLobbyScreen::runStateMachine (state 16) waits for it to connect and builds the game comm
                                     //       on it
     int mErrorCode;                 // 0x1C14 [U] cDebugLobbyScreen::showLobbyError stores the lobby error code; draw prints its text
-                                    //       (LobbyMan_getErrorText) in the error states
+                                    //       (LobbyMan::getErrorText) in the error states
 
     // The menu callbacks (C++ only; no data in the screen). [P] the preview's template instances name them:
     // AccountMenu<cDebugLobbyScreen::OnCreate, cDebugLobbyScreen::OnLogin>, PersonaMenu<::OnSelectPersona,

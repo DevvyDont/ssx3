@@ -8,13 +8,13 @@
 // on*__8LobbyManP12LobbyApiMsgTP12LobbyApiRefTP12LobbyApiMsgTPv) and is posted to the front end as an
 // online::Event on mEventList. No C++ base class and no virtual functions (no vptr store in the constructor).
 //
-// Size 0x300: [R] LobbyMan_createInstance creates the singleton with cMemMan_alloc(0x300, "LobbyMan", 0x20000000) +
+// Size 0x300: [R] LobbyMan::createInstance creates the singleton with cMemMan_alloc(0x300, "LobbyMan", 0x20000000) +
 // the constructor LobbyMan::LobbyMan (which stores every field up to the second tLobbyAccount, 0x2B0 + 0x50 = 0x300);
-// LobbyMan_destroyInstance destroys it (destructor LobbyMan::~LobbyMan). Instance: D_004A3028 (EA: LobbyMan::mLobbyMan,
-// preview assert "!mLobbyMan" in the create function).
+// LobbyMan::destroyInstance destroys it (destructor LobbyMan::~LobbyMan). Instance: D_004A3028 (EA:
+// LobbyMan::mLobbyMan, preview assert "!mLobbyMan" in the create function).
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. Evidence tags:
-//   [R] retail's constructor LobbyMan::LobbyMan / destructor LobbyMan::~LobbyMan / LobbyMan_resetNewAccount
+//   [R] retail's constructor LobbyMan::LobbyMan / destructor LobbyMan::~LobbyMan / LobbyMan::resetNewAccount
 //       (account-form reset);
 //   [P] the July 2003 preview's asserts in lobbyman.cpp, read at the preview offset: "state == ..." (preview 0x4),
 //       "authenticated" (lw 0x8), "loggedin" (lw 0xC), "!disconnected" (lw 0x10), "idx >= 0 && idx < numpersonas"
@@ -30,7 +30,7 @@
 // NAME), 8 authenticating ("auth"), 9 selecting_persona ("pers"), 10 creating_persona ("cper"), 11 deleting_persona
 // ("dper"), 12 selecting_room ("move"), 14 retrieving_news ("news"), 16 reporting_abuse ("rept"), 17 creating_room
 // ("room"), 18 requesting_quickmatch ("quik"), 19 awaiting_quickmatch (preview; retail's
-// LobbyMan_onQuickMatchResponse moves 18 straight to 20), 20/22/23/24 challenge states
+// LobbyMan::onQuickMatchResponse moves 18 straight to 20), 20/22/23/24 challenge states
 // (22 = awaiting_game: preview li 22 before "state == awaiting_game"), 25 in game (onplaymsg), 27 "onln".
 
 #include "layout.h"
@@ -43,8 +43,8 @@ struct LobbyApiRefT;    // DirtySock LobbyApi instance (preview mangled name P12
 struct HostentT;        // DirtyNet's host-name lookup (seg/dirtynet.h)
 
 // An account form (0x50 bytes; field names are ours, from the LobbyApi tags): mNewAccount at 0x260 is what the
-// account screens fill and pass to createaccount (LobbyMan_createAccount(D_004A3028, D_004A3028 + 0x260)) /
-// editaccount (LobbyMan_editAccount); mAccount at 0x2B0 is the logged-in account (onauthentication fills it).
+// account screens fill and pass to createaccount (LobbyMan::createAccount(D_004A3028, D_004A3028 + 0x260)) /
+// editaccount (LobbyMan::editAccount); mAccount at 0x2B0 is the logged-in account (onauthentication fills it).
 // [R] built by its out-of-line constructor __13tLobbyAccount (online/all_in_one_network.cpp: the 5 strings, then g++'s
 // element
 // loop over mNameOptions); the LobbyMan destructor destroys the 5 strings one by one and the [4] as an array.
@@ -56,16 +56,16 @@ struct tLobbyAccount {
                             //      cFEStateCreateStep1::checkPassword compares it with mPassword, cFEStateCreateStep1::isFormFilled tests it is non-empty
     cBXString mMail;        // 0x0C [U] "MAIL" (createaccount, editaccount); onauthentication stores the server's
     cBXString mParentMail;  // 0x10 [U] "PMAIL" (createaccount, sent when non-empty)
-    cBXString mNameOptions[4]; // 0x14 [U] "OPTS": LobbyMan_readNameOptions splits the server's comma list of
+    cBXString mNameOptions[4]; // 0x14 [U] "OPTS": LobbyMan::readNameOptions splits the server's comma list of
                             //      suggested names (onaccountcreated after a refusal); [R] destroyed as an array
-    int mNumNameOptions;    // 0x24 [U] LobbyMan_readNameOptions counts them (up to 4)
-    int mBornMonth;         // 0x28 [U] "BORN" "%4d%02d%02d" second field; [R] LobbyMan_resetNewAccount sets 1
-    int mBornDay;           // 0x2C [U] "BORN" third field; [R] LobbyMan_resetNewAccount sets 1
-    int mBornYear;          // 0x30 [U] "BORN" first field; [R] LobbyMan_resetNewAccount sets 0x7C1 (1985)
-    int mGender;            // 0x34 [U] "GEND": non-zero 'F', else 'M'; [R] LobbyMan_resetNewAccount sets 0
-    int mSpam[2];           // 0x38 [U] "SPAM" "%c%c" ('Y'/'N' each); [R] LobbyMan_resetNewAccount sets 1, 1;
+    int mNumNameOptions;    // 0x24 [U] LobbyMan::readNameOptions counts them (up to 4)
+    int mBornMonth;         // 0x28 [U] "BORN" "%4d%02d%02d" second field; [R] LobbyMan::resetNewAccount sets 1
+    int mBornDay;           // 0x2C [U] "BORN" third field; [R] LobbyMan::resetNewAccount sets 1
+    int mBornYear;          // 0x30 [U] "BORN" first field; [R] LobbyMan::resetNewAccount sets 0x7C1 (1985)
+    int mGender;            // 0x34 [U] "GEND": non-zero 'F', else 'M'; [R] LobbyMan::resetNewAccount sets 0
+    int mSpam[2];           // 0x38 [U] "SPAM" "%c%c" ('Y'/'N' each); [R] LobbyMan::resetNewAccount sets 1, 1;
                             //      onauthentication stores the server's two flags (0x2E8 / 0x2EC)
-    int mLegalAccepted;     // 0x40 (name ours) [R] LobbyMan_resetNewAccount sets 0; [U] cFEStateCreateStep2::onWidgetEvent
+    int mLegalAccepted;     // 0x40 (name ours) [R] LobbyMan::resetNewAccount sets 0; [U] cFEStateCreateStep2::onWidgetEvent
                             //      stores "LBLegalYesNo" == 1; cFEStateCreateStep2::checkLegalAccepted shows "kT_POPUP211AcceptLegal" when 0
     int mChangePassword;    // 0x44 [U] editaccount sends "PASS"/"CHNG" only when set
     int mChangeSpam;        // 0x48 [U] editaccount sends "SPAM" only when set
@@ -93,16 +93,16 @@ CHECK_OFFSET(tLobbyAccount, mChangeSpam, 0x48);
 CHECK_OFFSET(tLobbyAccount, mChangeMail, 0x4C);
 CHECK_SIZE(tLobbyAccount, 0x50);
 
-// A player's lobby stats (0x14 bytes, copied as a whole: cFEStateChallengeReceivedPopup::onCreateScreen / the setup manager cSetupMan_update store
-// the opponent's into mOpponentStats with one block copy). Filled from the "onln" reply (LobbyMan_handleStatsReply).
+// A player's lobby stats (0x14 bytes, copied as a whole: cFEStateChallengeReceivedPopup::onCreateScreen / the setup manager cSetupMan::update store
+// the opponent's into mOpponentStats with one block copy). Filled from the "onln" reply (LobbyMan::handleStatsReply).
 struct tLobbyStats {
-    int mRank;              // 0x00 [U] tag "R"; the setup manager sends it to the opponent (cSetupMan_sendRank)
+    int mRank;              // 0x00 [U] tag "R"; the setup manager sends it to the opponent (cSetupMan::sendRank)
     int mWins;              // 0x04 (name ours) [U] "STAT" field 2; [R] showOpponentStats shows it as the wins of
                             //      "kT_CMNWinRatio"
     int mGamesPlayed;       // 0x08 (name ours) [U] "STAT" fields 2 + 3 + 4; [R] showOpponentStats: "kT_CMNGamesPlayed"
     int mDisconnects;       // 0x0C (name ours) [U] "STAT" field 6; [R] showOpponentStats: "kT_CMNDisconnects"
-    int mPing;              // 0x10 (name ours) [U] LobbyMan_getUserInfo: a room user's "P" text as a number, which
-                            //      cFEStateChatRoom::updateQualityIcons draws as the connection-quality meter; LobbyMan_handleStatsReply stores -1
+    int mPing;              // 0x10 (name ours) [U] LobbyMan::getUserInfo: a room user's "P" text as a number, which
+                            //      cFEStateChatRoom::updateQualityIcons draws as the connection-quality meter; LobbyMan::handleStatsReply stores -1
 };
 
 CHECK_OFFSET(tLobbyStats, mRank, 0x00);
@@ -130,8 +130,8 @@ struct LobbyMan;
 struct sMatchStrings {
     cBXString mGameName;            // 0x0 [U] onplaymsg: "NAME" of the game session
     cBXString mChallengeMessage;    // 0x4 [U] cFEStateChallengeReceivedPopup::onCreateScreen copies the received
-                                    //     challenge's chat message (cChallenger::mMessage) into it; cGameConnMan_update
-                                    //     hands the word to the setup manager (name ours)
+                                    //     challenge's chat message (cChallenger::mMessage) into it;
+                                    //     cGameConnMan::update hands the word to the setup manager (name ours)
     cBXString mHostName;            // 0x8 [U] onplaymsg: "HOST"
     cBXString mOppoName;            // 0xC [U] onplaymsg: "OPPO"
 };
@@ -141,11 +141,11 @@ CHECK_OFFSET(sMatchStrings, mHostName, 0x8);
 CHECK_OFFSET(sMatchStrings, mOppoName, 0xC);
 
 struct LobbyMan {
-    // A room-list index for no room (name ours): [U] LobbyMan_peekRoom ('peek') and LobbyMan_joinRoomAt (join) use an empty
-    // room name for it instead of looking the room up (LobbyMan_getRoomNameAt).
+    // A room-list index for no room (name ours): [U] LobbyMan::peekRoom ('peek') and LobbyMan::joinRoomAt (join) use an empty
+    // room name for it instead of looking the room up (LobbyMan::getRoomNameAt).
     enum { kRoomIndex_None = -1 };
     // The mState values tied to a request (see the mState note at the top). Spellings: [P] the preview's
-    // "state == ..." asserts. Values: retail's, each tied by the LobbyApi tag its request sends (LobbyMan_sendRequest:
+    // "state == ..." asserts. Values: retail's, each tied by the LobbyApi tag its request sends (LobbyMan::sendRequest:
     // "acct", "edit", "lost" by MAIL / by NAME, "auth", "pers", "cper", "dper", "move", "news", "rept", "room"). The
     // preview numbers creating_account .. reporting_abuse one lower (retail has two connecting states, 2 and 3) and
     // creating_room the same (17; retail has no finding_player state). Values without such a tie stay numbers.
@@ -156,12 +156,12 @@ struct LobbyMan {
     };
 
     int mState;                     // 0x000 [P] "state == ..." asserts (preview offset 0x4); [R] ctor 0;
-                                    //       [U] LobbyMan_sendRequest (send request) stores the new state; values above
-    int mServerAddr;                // 0x004 [R] ctor 0; [U] connect (LobbyMan_connect) / update (LobbyMan_update) store
-                                    //       the lobby server's address and connect to it on port 11000 (0x2AF8);
-                                    //       the online pause-error overlay pings it (cGameComm_startServerPing)
+                                    //       [U] LobbyMan::sendRequest (send request) stores the new state; values above
+    int mServerAddr;                // 0x004 [R] ctor 0; [U] connect (LobbyMan::connect) / update (LobbyMan::update)
+                                    //       store the lobby server's address and connect to it on port 11000 (0x2AF8);
+                                    //       the online pause-error overlay pings it (cGameComm::startServerPing)
     int mAuthenticated;             // 0x008 [P] assert "authenticated" (lw 0x8); [U] onauthentication sets 1,
-                                    //       disconnect (LobbyMan_disconnect) clears
+                                    //       disconnect (LobbyMan::disconnect) clears
     int mLoggedIn;                  // 0x00C [P] assert "loggedin" (lw 0xC); [U] onNewsRetrieved ("new0") sets 1,
                                     //       disconnect clears; update polls the room/user lists only when set
     int mDisconnected;              // 0x010 [P] assert "!disconnected" (lw 0x10); [U] onconnectionmsg sets 1,
@@ -169,26 +169,26 @@ struct LobbyMan {
     int mbUseCachedAddr;            // 0x014 (name ours) [R] ctor 0; [U] connect stores its argument (non-zero: use
                                     //       the known address, state 3; zero: look the server name up, state 2)
     int mHaveCPAT;                  // 0x018 [R] ctor 0; [U] onauthentication: 1 when the reply has "CPAT";
-                                    //       selectpersona (LobbyMan_selectPersona) then sends mCPAT as "CDEV"
+                                    //       selectpersona (LobbyMan::selectPersona) then sends mCPAT as "CDEV"
     char mCPAT[0x24];               // 0x01C [U] onauthentication decodes "CPAT" into it (LobbyUtil_hashMemoryRanges, up to 0x21)
-    int mRequestId;                 // 0x040 [U] LobbyMan_sendRequest stores the LobbyApi request (LobbyApi_sendCommand); the
+    int mRequestId;                 // 0x040 [U] LobbyMan::sendRequest stores the LobbyApi request (LobbyApi_sendCommand); the
                                     //       cancel paths pass it to LobbyApi_cancelCallbacks; the rank list keeps it per slot
-    int mFindingPlayer;             // 0x044 [R] ctor 0; [U] findplayer ("user", LobbyMan_findPlayer) sets 1,
+    int mFindingPlayer;             // 0x044 [R] ctor 0; [U] findplayer ("user", LobbyMan::findPlayer) sets 1,
                                     //       onPlayerFound clears, update times it out
     cBXString mUserName;            // 0x048 [R] ctor empty cBXString; [U] "NAME" in login/editaccount; 16 readers
                                     //       outside the unit copy it (front-end account screens)
     cBXString mPassword;            // 0x04C [R] ctor empty cBXString; [U] "PASS" in login/editaccount; the buddy
                                     //       login (onNewsRetrieved) passes it to BuddyMan
-    int mDeletePersonaIdx;          // 0x050 [U] deletepersona (LobbyMan_deletePersona) stores the index, onpersonadeleted
+    int mDeletePersonaIdx;          // 0x050 [U] deletepersona (LobbyMan::deletePersona) stores the index, onpersonadeleted
                                     //       removes that entry
     LobbyApiRefT* mpLobbyApi;       // 0x054 [P] preview "lobbyapi" (offset 0x28 there); [R] ctor 0;
-                                    //       [U] LobbyMan_createLobbyApi stores LobbyApi_create's handle; every request uses it
+                                    //       [U] LobbyMan::createLobbyApi stores LobbyApi_create's handle; every request uses it
     HostentT* mpHostLookup;         // 0x058 [R] ctor 0; [U] connect stores SocketLookup(mServerName, 0) (a
                                     //       DirtySock host lookup, seg/dirtynet.h: addr +0x4, Done +0x8, Free +0xC);
                                     //       update polls/frees it through those
-    void* mpRoomList;               // 0x05C [P] getnumrooms() reads it (preview 0x30); [U] LobbyMan_openLists:
-                                    //       LobbyApi_openList(api, 0, onroomlistupdate thunk); LobbyMan_getnumrooms/F150/F180
-    void* mpUserList;               // 0x060 [U] LobbyApi_openList(api, 1, onuserlistupdate thunk); LobbyMan_getNumUsers..
+    void* mpRoomList;               // 0x05C [P] getnumrooms() reads it (preview 0x30); [U] LobbyMan::openLists:
+                                    //       LobbyApi_openList(api, 0, onroomlistupdate thunk); LobbyMan::getnumrooms/F150/F180
+    void* mpUserList;               // 0x060 [U] LobbyApi_openList(api, 1, onuserlistupdate thunk); LobbyMan::getNumUsers..
     void* mpRankList;               // 0x064 [U] LobbyApi_openList(api, 2, onranklistupdate thunk)
     int unk_068;                    // 0x068 no access seen
     int mNumPersonas;               // 0x06C [P] "idx < numpersonas", "numpersonas < max_personas" (preview 0x40);
@@ -198,198 +198,171 @@ struct LobbyMan {
     cBXString mPersona;             // 0x080 [U] selectpersona copies the chosen name; sent as "PERS" (onln, buddy
                                     //       login, find player); 8 readers outside the unit
     cBXString mRoomName;            // 0x084 [U] onroomselected ("move" reply) stores "NAME", resets on error;
-                                    //       LobbyMan_getRoomName returns it when connected and non-empty
+                                    //       LobbyMan::getRoomName returns it when connected and non-empty
     sMatchStrings mMatch;           // 0x088 the game's name, challenge message, host and opponent (see above)
     cBXString mOpponent;            // 0x098 [U] onplaymsg: the one of HOST/OPPO that is not "SELF"; challenge
-                                    //       (LobbyMan_challengePlayer) stores the challenged name; onchatmsg compares; 15 readers
+                                    //       (LobbyMan::challengePlayer) stores the challenged name; onchatmsg compares; 15 readers
     cBXString mAuth;                // 0x09C [U] onplaymsg: "AUTH"
     int mWhen;                      // 0x0A0 [U] onplaymsg: "WHEN" (TagFieldGetTime)
-    int mMatchType;                 // 0x0A4 [U] the game-kind argument of challenge (LobbyMan_challengePlayer, LobbyMan_lockChallenge)
-                                    //       and quickmatch (LobbyMan_startQuickMatch); onplaymsg passes it to lobbyman_startRaceConnection
-    int mHostAddr;                  // 0x0A8 [U] onplaymsg: "FROM" address (LobbyMan_getConfigValue may override it)
+    int mMatchType;                 // 0x0A4 [U] the game-kind argument of challenge (LobbyMan::challengePlayer, LobbyMan::lockChallenge)
+                                    //       and quickmatch (LobbyMan::startQuickMatch); onplaymsg passes it to lobbyman_startRaceConnection
+    int mHostAddr;                  // 0x0A8 [U] onplaymsg: "FROM" address (LobbyMan::getConfigValue may override it)
     int mOppoAddr;                  // 0x0AC [U] onplaymsg: "ADDR" address
     int mSeed;                      // 0x0B0 [U] onplaymsg: "SEED"
     int mIsHost;                    // 0x0B4 [U] onplaymsg: "SELF" == "HOST"; challenge sets 1
-    tLobbyStats mStats;             // 0x0B8 [U] "onln" reply (LobbyMan_handleStatsReply); challenge sends them
-    tLobbyStats mOpponentStats;     // 0x0CC [U] block-copied in by cFEStateChallengeReceivedPopup::onCreateScreen / cSetupMan_update
-    float mTimeout;                 // 0x0E0 [U] LobbyMan_sendRequest stores the request timeout (20.0), connect 30.0;
+    tLobbyStats mStats;             // 0x0B8 [U] "onln" reply (LobbyMan::handleStatsReply); challenge sends them
+    tLobbyStats mOpponentStats;     // 0x0CC [U] block-copied in by cFEStateChallengeReceivedPopup::onCreateScreen / cSetupMan::update
+    float mTimeout;                 // 0x0E0 [U] LobbyMan::sendRequest stores the request timeout (20.0), connect 30.0;
                                     //       update subtracts the frame time and gives up when it goes negative
     float mCountdown;               // 0x0E4 (name ours) [U] update subtracts the frame time (no other writer seen)
     cBXString mServerName;          // 0x0E8 [R] ctor cBXString(.., "ps2ssx04.ea.com"); [U] connect looks it up
     tLobbyEventList mEventList;     // 0x0EC [R] std::list<online::Event*, BXAllocator>: allocator word at 0xEC,
                                     //       node pointer at 0xF0 (ctor allocates the 0xC-byte head node "StlBlock",
-                                    //       dtor tLobbyEventList_clear + delete); [U] every reply pushes an Event before
+                                    //       dtor sEventList::clear + delete); [U] every reply pushes an Event before
                                     //       the head node (mEventList.mpHead); 51 functions outside the class
-    void* mpConfig;                 // 0x0F4 [R] ctor 0; [U] LobbyMan_createConfig creates it (NetGameUtilCreate) from the
-                                    //       logged-in "pers" config; LobbyMan_getConfigValue looks keys up; LobbyMan_destroyConfig frees
-    int mRankSlot;                  // 0x0F8 [R] ctor 0; [U] LobbyMan_selectRankList selects the rank-list slot (0..28)
+    void* mpConfig;                 // 0x0F4 [R] ctor 0; [U] LobbyMan::createConfig creates it (NetGameUtilCreate) from the
+                                    //       logged-in "pers" config; LobbyMan::getConfigValue looks keys up; LobbyMan::destroyConfig frees
+    int mRankSlot;                  // 0x0F8 [R] ctor 0; [U] LobbyMan::selectRankList selects the rank-list slot (0..28)
     int unk_0FC;                    // 0x0FC [R] ctor 0 (no other access)
-    void* mpSlotTag;                // 0x100 [R] ctor 0; [U] LobbyMan_selectRankList stores LobbyApi_getStatus(api, 'slot')
-    unsigned int mRankCount[29];    // 0x104 [U] LobbyMan_openLists sets all 0xFFFFFFFF (an unsigned constant: lui/ori,
+    void* mpSlotTag;                // 0x100 [R] ctor 0; [U] LobbyMan::selectRankList stores LobbyApi_getStatus(api, 'slot')
+    unsigned int mRankCount[29];    // 0x104 [U] LobbyMan::openLists sets all 0xFFFFFFFF (an unsigned constant: lui/ori,
                                     //       not li -1); onRanklistRetrieved: "START" + "RANGE" per "SEQN" slot;
-                                    //       LobbyMan_selectRankList compares the slot's row count with it (unsigned)
-    unsigned int mRankRequest[29];  // 0x178 [U] LobbyMan_openLists sets all 0xFFFFFFFF (as mRankCount);
-                                    //       LobbyMan_requestRankRows cancels the slot's old
+                                    //       LobbyMan::selectRankList compares the slot's row count with it (unsigned)
+    unsigned int mRankRequest[29];  // 0x178 [U] LobbyMan::openLists sets all 0xFFFFFFFF (as mRankCount);
+                                    //       LobbyMan::requestRankRows cancels the slot's old
                                     //       request and stores mRequestId ("snap" request)
-    void* mRankSnapshot[29];        // 0x1EC [R] ctor zeroes 29 words; [U] LobbyMan_requestRankRows opens a snapshot per slot
-                                    //       (LobbyApi_openList(api, 4, ..)); LobbyMan_releaseRankSnapshots frees them
-    tLobbyAccount mNewAccount;      // 0x260 [R] ctor builds it, LobbyMan_resetNewAccount resets it; [U] createaccount's form
+    void* mRankSnapshot[29];        // 0x1EC [R] ctor zeroes 29 words; [U] LobbyMan::requestRankRows opens a snapshot per slot
+                                    //       (LobbyApi_openList(api, 4, ..)); LobbyMan::releaseRankSnapshots frees them
+    tLobbyAccount mNewAccount;      // 0x260 [R] ctor builds it, LobbyMan::resetNewAccount resets it; [U] createaccount's form
     tLobbyAccount mAccount;         // 0x2B0 [R] ctor builds it; [U] onauthentication fills it
 
     // Methods bound to their retail symbols by asm labels.
-    void onconnectionmsg(int* msg) __asm__("LobbyMan_onconnectionmsg");
-    void onuserlistupdate() __asm__("LobbyMan_onuserlistupdate");
-    void onranklistupdate(int message) __asm__("LobbyMan_onranklistupdate");
-    void onlobbyconnect(LobbyApiMsgT* msg) __asm__("LobbyMan_onlobbyconnect");
-    void onaccountcreated(LobbyApiMsgT* msg) __asm__("LobbyMan_onaccountcreated");
-    void onaccountedited(LobbyApiMsgT* msg) __asm__("LobbyMan_onaccountedited");
-    void onlostaccountrequestsent(LobbyApiMsgT* msg) __asm__("LobbyMan_onlostaccountrequestsent");
-    void onlostpasswordrequestsent(LobbyApiMsgT* msg) __asm__("LobbyMan_onlostpasswordrequestsent");
+    void onconnectionmsg(int* msg);
+    void onuserlistupdate();
+    void onranklistupdate(int message);
+    void onlobbyconnect(LobbyApiMsgT* msg);
+    void onaccountcreated(LobbyApiMsgT* msg);
+    void onaccountedited(LobbyApiMsgT* msg);
+    void onlostaccountrequestsent(LobbyApiMsgT* msg);
+    void onlostpasswordrequestsent(LobbyApiMsgT* msg);
     void onauthentication(LobbyApiMsgT* msg) __asm__("LobbyMan_onauthentication");
-    void onpersonaselected(LobbyApiMsgT* msg) __asm__("LobbyMan_onpersonaselected");
-    void onpersonacreated(LobbyApiMsgT* msg) __asm__("LobbyMan_onpersonacreated");
-    void onpersonadeleted(LobbyApiMsgT* msg) __asm__("LobbyMan_onpersonadeleted");
-    void onroomlistupdate() __asm__("LobbyMan_onroomlistupdate");
-    void onRoomCreated(LobbyApiMsgT* msg) __asm__("LobbyMan_onRoomCreated");
-    void onPingReceived(LobbyApiMsgT* msg) __asm__("LobbyMan_onPingReceived");
-    void onAbuseReportReceived(LobbyApiMsgT* msg) __asm__("LobbyMan_onAbuseReportReceived");
-    void onNewsRetrieved(LobbyApiMsgT* msg) __asm__("LobbyMan_onNewsRetrieved");
-    void onRanklistRetrieved(LobbyApiMsgT* msg) __asm__("LobbyMan_onRanklistRetrieved");
-    void onPlayerFound(LobbyApiMsgT* msg) __asm__("LobbyMan_onPlayerFound");
-    void onQuickMatchResponse(LobbyApiMsgT* msg) __asm__("LobbyMan_onQuickMatchResponse");
-    int getnumrooms() __asm__("LobbyMan_getnumrooms");
-    void onresultsreportresponse(LobbyApiMsgT* msg) __asm__("LobbyMan_onresultsreportresponse");
-    void onincomingmsg(LobbyApiMsgT* msg) __asm__("LobbyMan_onincomingmsg__FPv");
-    void onchatmsg(LobbyApiMsgT* msg) __asm__("LobbyMan_onchatmsg");
-    void onplaymsg(LobbyApiMsgT* msg) __asm__("LobbyMan_onplaymsg");
-    void onroomselected(LobbyApiMsgT* msg) __asm__("LobbyMan_onroomselected");
-    void onchallengeresponse(LobbyApiMsgT* msg) __asm__("LobbyMan_onchallengeresponse");
-    void LobbyFunctor_onroomlistupdate_invoke(void* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onroomlistupdate_invoke");
-    void LobbyFunctor_onuserlistupdate_invoke(void* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onuserlistupdate_invoke");
-    void LobbyFunctor_onranklistupdate_invoke(int message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onranklistupdate_invoke");
-    void LobbyFunctor_onincomingmsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onincomingmsg_invoke");
-    void LobbyFunctor_onchatmsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onchatmsg_invoke");
-    void LobbyFunctor_onconnectionmsg_invoke(int* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onconnectionmsg_invoke");
-    void LobbyFunctor_onplaymsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onplaymsg_invoke");
-    void LobbyFunctor_onlobbyconnect_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onlobbyconnect_invoke");
-    void LobbyFunctor_onaccountcreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onaccountcreated_invoke");
-    void LobbyFunctor_onaccountedited_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onaccountedited_invoke");
-    void LobbyFunctor_onlostaccountrequestsent_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onlostaccountrequestsent_invoke");
-    void LobbyFunctor_onlostpasswordrequestsent_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onlostpasswordrequestsent_invoke");
-    void LobbyFunctor_onauthentication_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onauthentication_invoke");
-    void LobbyFunctor_onpersonaselected_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onpersonaselected_invoke");
-    void LobbyFunctor_onpersonacreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onpersonacreated_invoke");
-    void LobbyFunctor_onpersonadeleted_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onpersonadeleted_invoke");
-    void LobbyFunctor_onroomselected_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onroomselected_invoke");
-    void LobbyFunctor_onRoomCreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onRoomCreated_invoke");
-    void LobbyFunctor_onPingReceived_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onPingReceived_invoke");
-    void LobbyFunctor_onAbuseReportReceived_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onAbuseReportReceived_invoke");
-    void LobbyFunctor_onNewsRetrieved_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onNewsRetrieved_invoke");
-    void LobbyFunctor_onRanklistRetrieved_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onRanklistRetrieved_invoke");
-    void LobbyFunctor_onPlayerFound_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onPlayerFound_invoke");
-    void LobbyFunctor_onQuickMatchResponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onQuickMatchResponse_invoke");
-    void LobbyFunctor_onchallengeresponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onchallengeresponse_invoke");
-    void LobbyFunctor_onresultsreportresponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
-        __asm__("LobbyMan_LobbyFunctor_onresultsreportresponse_invoke");
-    void createConfig() __asm__("LobbyMan_createConfig");
-    void destroyConfig() __asm__("LobbyMan_destroyConfig");
-    int getConfigValue(const char* key, int def) __asm__("LobbyMan_getConfigValue");
-    void releaseRankSnapshots() __asm__("LobbyMan_releaseRankSnapshots");
-    void closeLists() __asm__("LobbyMan_closeLists");
-    void createLobbyApi() __asm__("LobbyMan_createLobbyApi");
-    void destroyLobbyApi() __asm__("LobbyMan_destroyLobbyApi");
-    void sendChatMessage(const char* value) __asm__("LobbyMan_sendChatMessage");
-    void postChatEvent(const char* sender, const char* text) __asm__("LobbyMan_postChatEvent");
-    void update() __asm__("LobbyMan_update");
-    void sendRequest(int newState, int tag, void* cb, int callback, float timeout) __asm__("LobbyMan_sendRequest");
-    void connect(int conn) __asm__("LobbyMan_connect");
-    void openLists() __asm__("LobbyMan_openLists");
-    void disconnect() __asm__("LobbyMan_disconnect");
-    cBXString getErrorText(unsigned int tag) __asm__("LobbyMan_getErrorText");
-    void createAccount(tLobbyAccount* msg) __asm__("LobbyMan_createAccount");
-    void readNameOptions(LobbyApiMsgT* msg) __asm__("LobbyMan_readNameOptions");
-    void editAccount(tLobbyAccount* msg) __asm__("LobbyMan_editAccount");
-    void requestLostAccount(const char* value) __asm__("LobbyMan_requestLostAccount");
-    void requestLostPassword(const char* value) __asm__("LobbyMan_requestLostPassword");
-    void authenticate() __asm__("LobbyMan_authenticate");
-    void cancelAuthentication() __asm__("LobbyMan_cancelAuthentication");
-    void selectPersonaAt(int personaIndex) __asm__("LobbyMan_selectPersonaAt__FPvi");
-    void selectPersona(const char* name) __asm__("LobbyMan_selectPersona");
-    void requestStats() __asm__("LobbyMan_requestStats");
-    void handleStatsReply(LobbyApiMsgT* msg) __asm__("LobbyMan_handleStatsReply");
-    void createPersona(const char* name) __asm__("LobbyMan_createPersona");
-    void deletePersona(int idx) __asm__("LobbyMan_deletePersona");
-    void peekRoom(int idx) __asm__("LobbyMan_peekRoom");
-    void joinRoomAt(int idx, const char* password) __asm__("LobbyMan_joinRoomAt");
-    void joinRoom(const char* name, const char* password) __asm__("LobbyMan_joinRoom");
-    char* getRoomName() __asm__("LobbyMan_getRoomName");
-    void createRoom(int namePrefix, int nameSuffix, const char* password) __asm__("LobbyMan_createRoom");
-    void pingPlayer(const char* key, int def) __asm__("LobbyMan_pingPlayer");
-    void pingUser(int userIndex) __asm__("LobbyMan_pingUser");
-    void reportAbuse(const char* name) __asm__("LobbyMan_reportAbuse");
-    void requestNews(int value) __asm__("LobbyMan_requestNews");
-    void requestRankRows(int start, int range, int prevSlot) __asm__("LobbyMan_requestRankRows");
-    void selectRankList(int slot) __asm__("LobbyMan_selectRankList");
-    void findPlayer(const char* name) __asm__("LobbyMan_findPlayer");
-    void requestPlayerInfo(const char* name) __asm__("LobbyMan_requestPlayerInfo");
-    void handlePlayerInfoReply(LobbyApiMsgT* msg) __asm__("LobbyMan_handlePlayerInfoReply");
-    void startQuickMatch(const void* data, int matchType) __asm__("LobbyMan_startQuickMatch");
-    void cancelQuickMatch() __asm__("LobbyMan_cancelQuickMatch");
-    char* getRoomNameAt(int roomIndex) __asm__("LobbyMan_getRoomNameAt");
-    int isRoomLocked(int roomIndex) __asm__("LobbyMan_isRoomLocked");
-    int getNumUsers() __asm__("LobbyMan_getNumUsers");
-    char* getUserName(int idx, int* outFlag) __asm__("LobbyMan_getUserName");
-    int getUserFlag(int userIndex) __asm__("LobbyMan_getUserFlag");
-    unsigned int getNumRankRows() __asm__("LobbyMan_getNumRankRows");
-    void* getRankRow(int rowIndex, int* outA, int* outB) __asm__("LobbyMan_getRankRow");
-    bool isInRoom() __asm__("LobbyMan_isInRoom");
-    void challengeUser(int idx, int matchType) __asm__("LobbyMan_challengeUser");
-    void challengePlayer(const char* name, int matchType) __asm__("LobbyMan_challengePlayer");
-    void cancelChallenge(int notify, int flag) __asm__("LobbyMan_cancelChallenge");
-    void leaveGame(int type) __asm__("LobbyMan_leaveGame");
-    void clearChallenge() __asm__("LobbyMan_clearChallenge");
-    void sendHostChallenge(const char* name) __asm__("LobbyMan_sendHostChallenge");
-    void sendGuestChallenge(const char* name) __asm__("LobbyMan_sendGuestChallenge");
-    void lockChallenge(const char* recipient, int matchType) __asm__("LobbyMan_lockChallenge");
-    int sendPrivateMessage(const char* recipient, const char* text) __asm__("LobbyMan_sendPrivateMessage");
-    int sendDecline(const char* playerName) __asm__("LobbyMan_sendDecline__FPvi");
-    int sendAbortChallenge() __asm__("LobbyMan_sendAbortChallenge__FPv");
-    void sendLockChallenge(const char* playerName, int newState) __asm__("LobbyMan_sendLockChallenge");
-    void resetNewAccount() __asm__("LobbyMan_resetNewAccount");
-    void getUserInfo(int userIndex, tLobbyStats* out) __asm__("LobbyMan_getUserInfo");
-    void reportRaceResult(int sendName, int idxA, int idxB, const tRiderStats* statsA, const tRiderStats* statsB)
-        __asm__("LobbyMan_reportRaceResult");
+    void onpersonaselected(LobbyApiMsgT* msg);
+    void onpersonacreated(LobbyApiMsgT* msg);
+    void onpersonadeleted(LobbyApiMsgT* msg);
+    void onroomlistupdate();
+    void onRoomCreated(LobbyApiMsgT* msg);
+    void onPingReceived(LobbyApiMsgT* msg);
+    void onAbuseReportReceived(LobbyApiMsgT* msg);
+    void onNewsRetrieved(LobbyApiMsgT* msg);
+    void onRanklistRetrieved(LobbyApiMsgT* msg);
+    void onPlayerFound(LobbyApiMsgT* msg);
+    void onQuickMatchResponse(LobbyApiMsgT* msg);
+    int getnumrooms();
+    void onresultsreportresponse(LobbyApiMsgT* msg);
+    void onincomingmsg(LobbyApiMsgT* msg);
+    void onchatmsg(LobbyApiMsgT* msg);
+    void onplaymsg(LobbyApiMsgT* msg);
+    void onroomselected(LobbyApiMsgT* msg);
+    void onchallengeresponse(LobbyApiMsgT* msg);
+    void LobbyFunctor_onroomlistupdate_invoke(void* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onuserlistupdate_invoke(void* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onranklistupdate_invoke(int message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onincomingmsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onchatmsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onconnectionmsg_invoke(int* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onplaymsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onlobbyconnect_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onaccountcreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onaccountedited_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onlostaccountrequestsent_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onlostpasswordrequestsent_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onauthentication_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onpersonaselected_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onpersonacreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onpersonadeleted_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onroomselected_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onRoomCreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onPingReceived_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onAbuseReportReceived_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onNewsRetrieved_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onRanklistRetrieved_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onPlayerFound_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onQuickMatchResponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onchallengeresponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void LobbyFunctor_onresultsreportresponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan);
+    void createConfig();
+    void destroyConfig();
+    int getConfigValue(const char* key, int def);
+    void releaseRankSnapshots();
+    void closeLists();
+    void createLobbyApi();
+    void destroyLobbyApi();
+    void sendChatMessage(const char* value);
+    void postChatEvent(const char* sender, const char* text);
+    void update();
+    void sendRequest(int newState, int tag, void* cb, int callback, float timeout);
+    void connect(int conn);
+    void openLists();
+    void disconnect();
+    cBXString getErrorText(unsigned int tag);
+    void createAccount(tLobbyAccount* msg);
+    void readNameOptions(LobbyApiMsgT* msg);
+    void editAccount(tLobbyAccount* msg);
+    void requestLostAccount(const char* value);
+    void requestLostPassword(const char* value);
+    void authenticate();
+    void cancelAuthentication();
+    void selectPersonaAt(int personaIndex);
+    void selectPersona(const char* name);
+    void requestStats();
+    void handleStatsReply(LobbyApiMsgT* msg);
+    void createPersona(const char* name);
+    void deletePersona(int idx);
+    void peekRoom(int idx);
+    void joinRoomAt(int idx, const char* password);
+    void joinRoom(const char* name, const char* password);
+    char* getRoomName();
+    void createRoom(int namePrefix, int nameSuffix, const char* password);
+    void pingPlayer(const char* key, int def);
+    void pingUser(int userIndex);
+    void reportAbuse(const char* name);
+    void requestNews(int value);
+    void requestRankRows(int start, int range, int prevSlot);
+    void selectRankList(int slot);
+    void findPlayer(const char* name);
+    void requestPlayerInfo(const char* name);
+    void handlePlayerInfoReply(LobbyApiMsgT* msg);
+    void startQuickMatch(const void* data, int matchType);
+    void cancelQuickMatch();
+    char* getRoomNameAt(int roomIndex);
+    int isRoomLocked(int roomIndex);
+    int getNumUsers();
+    char* getUserName(int idx, int* outFlag);
+    int getUserFlag(int userIndex);
+    unsigned int getNumRankRows();
+    void* getRankRow(int rowIndex, int* outA, int* outB);
+    bool isInRoom();
+    void challengeUser(int idx, int matchType);
+    void challengePlayer(const char* name, int matchType);
+    void cancelChallenge(int notify, int flag);
+    void leaveGame(int type);
+    void clearChallenge();
+    void sendHostChallenge(const char* name);
+    void sendGuestChallenge(const char* name);
+    void lockChallenge(const char* recipient, int matchType);
+    int sendPrivateMessage(const char* recipient, const char* text);
+    int sendDecline(const char* playerName);
+    int sendAbortChallenge();
+    void sendLockChallenge(const char* playerName, int newState);
+    void resetNewAccount();
+    void getUserInfo(int userIndex, tLobbyStats* out);
+    void reportRaceResult(int sendName, int idxA, int idxB, const tRiderStats* statsA, const tRiderStats* statsB);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     LobbyMan();
     ~LobbyMan();
-    static void createInstance() __asm__("LobbyMan_createInstance");
-    static void destroyInstance() __asm__("LobbyMan_destroyInstance");
+    static void createInstance();
+    static void destroyInstance();
 
     static float challengeCountdown __asm__("LobbyMan_challengeCountdown");
     static int cachedServerAddr __asm__("LobbyMan_cachedServerAddr");
@@ -445,7 +418,7 @@ CHECK_OFFSET(LobbyMan, mNewAccount, 0x260);
 CHECK_OFFSET(LobbyMan, mAccount, 0x2B0);
 CHECK_SIZE(LobbyMan, 0x300);
 
-// The lobby manager (LobbyMan::mLobbyMan; preview assert "!mLobbyMan"): set when LobbyMan_createInstance creates it.
+// The lobby manager (LobbyMan::mLobbyMan; preview assert "!mLobbyMan"): set when LobbyMan::createInstance creates it.
 extern LobbyMan* LobbyMan_mLobbyMan;
 
 extern void* online_AcctLockedEvent_vtbl[];

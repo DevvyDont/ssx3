@@ -625,7 +625,7 @@ INCLUDE_ASM("fe/feinput", update__8cFEInput);
  * Polls the USB keyboard for the front-end input, once per update.
  *
  * Clears the key-ready word (+0xC, On Tour mbKeyReady). When a keyboard is connected (Keyboard), zeroes the virtual
- * key (+0x10, miVKey) and the ASCII key (+0x14, miAsciiKey) and asks cUsbKeyboard_readKey(keyboard, 0, &vkey, &ascii) for a
+ * key (+0x10, miVKey) and the ASCII key (+0x14, miAsciiKey) and asks cUsbKeyboard::readKey(keyboard, 0, &vkey, &ascii) for a
  * key press; when it returns one, key-ready becomes 1. cFEInput_getKeyReady, cFEInput::getVKey and
  * cFEInput::getAsciiKey return the results. The last virtual of cFEInput; On Tour's PSP version is empty.
  */

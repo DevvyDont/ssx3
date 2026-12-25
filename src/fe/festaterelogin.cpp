@@ -92,9 +92,9 @@ INCLUDE_ASM("fe/festaterelogin", onNetEvent__15cFEStateReloginiPv);
  * Handles lobby events on the reconnect screen: logs in again, re-selects the persona and returns to the online main
  * menu.
  *
- * kNetEvent_LobbyConnect sends the login request (LobbyMan_authenticate on LobbyMan_mLobbyMan); kNetEvent_Authentication
- * selects the current persona again (LobbyMan_selectPersona with mPersona); 257 pushes a new cFEStateOnlineMainMenu (1744 bytes)
- * through cFEStateNet::pushState; 273 calls LobbyMan_reportRaceResult with fields of cBENetworkInterface_networkOpt (+0x4, whether +0x8 is
+ * kNetEvent_LobbyConnect sends the login request (LobbyMan::authenticate on LobbyMan_mLobbyMan); kNetEvent_Authentication
+ * selects the current persona again (LobbyMan::selectPersona with mPersona); 257 pushes a new cFEStateOnlineMainMenu (1744 bytes)
+ * through cFEStateNet::pushState; 273 calls LobbyMan::reportRaceResult with fields of cBENetworkInterface_networkOpt (+0x4, whether +0x8 is
  * 0, whether it is not, and the strings at +0x330 and +0x3DC). Other events go to cFEStateLogin's handler
  * cFEStateLogin::onNetEvent. Lobby event slot (+0xFC) of cFEStateRelogin_vtbl.
  *
@@ -158,7 +158,7 @@ extern "C" void* lobbyman_getConnMan();
  *
  * Every event goes to cFEStateNet::onPopupEvent first. On 0xF (first option) or 20 (back) it then runs cUIStateStack_popToState on
  * the state stack (mpEngine + 0x18), sets bit 0x80 in the current state's mAttrState (+0x1C,
- * cUIStateStack_getCurrentState), logs out of the online services (cConnMan_disconnect on lobbyman_getConnMan(), no error) and
+ * cUIStateStack_getCurrentState), logs out of the online services (cConnMan::disconnect on lobbyman_getConnMan(), no error) and
  * pushes a new cFEStateNetConfig (2332 bytes) through cFEStateNet::pushState. Popup handler slot (+0x10C) of
  * cFEStateRelogin_vtbl.
  *

@@ -146,7 +146,7 @@ INCLUDE_ASM("fe/festatestats", publishPresence__13cFEStateStats);
 /**
  * Makes sure BuddyMan exists and is started, then sets the player's buddy presence for the stats screen.
  *
- * Same as cFEStateLobbyMenu::publishPresence but with LOCID 5: BuddyMan_setPresence(BuddyMan, 1, 5, 0, 0, 0). cFEStateStats's virtual slot 32,
+ * Same as cFEStateLobbyMenu::publishPresence but with LOCID 5: BuddyMan::setPresence(BuddyMan, 1, 5, 0, 0, 0). cFEStateStats's virtual slot 32,
  * called from cFEStateStats::onGainTransition.
  */
 void cFEStateStats::publishPresence()
@@ -289,11 +289,11 @@ extern char str_sp_s __asm__("str_sp");
 /**
  * Fills the ten rows of the high-score screen from LobbyMan's result list.
  *
- * Does nothing until mpScreen exists. Gets the result count (LobbyMan_getNumRankRows), resizes the "ResultsMenu" scroll range
+ * Does nothing until mpScreen exists. Gets the result count (LobbyMan::getNumRankRows), resizes the "ResultsMenu" scroll range
  * (cUIMenu_setScrollableMenu; 1 when empty) when it changed, and starts at miFirstResult, pulled back so the last page
  * is full when there are more than 10. For each row it fills "personaItem0%i" with the name (entry + 8),
  * "resultsItem0%i" with entry + 4 printed by "%3d" and "pointsItem0%i" with the score printed as a time by
- * cFEStateStats::formatTime when mbShowTime is set, else by "%d" (entry and score from LobbyMan_getRankRow). Rows past the end get
+ * cFEStateStats::formatTime when mbShowTime is set, else by "%d" (entry and score from LobbyMan::getRankRow). Rows past the end get
  * str_sp in all three texts, which are then set without the null checks used for filled rows.
  *
  */
@@ -949,7 +949,7 @@ void cFEStateStats::fillCourseList()
 INCLUDE_ASM("fe/festatestats", requestResults__13cFEStateStatsi);
 #ifdef SKIP_ASM
 /**
- * Resets the results scroll offset (miFirstResult = 0) and asks LobbyMan for the results of @p slot (LobbyMan_selectRankList).
+ * Resets the results scroll offset (miFirstResult = 0) and asks LobbyMan for the results of @p slot (LobbyMan::selectRankList).
  *
  * @param slot  the course / ranking id whose results to fetch
  */

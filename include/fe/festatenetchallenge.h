@@ -95,7 +95,7 @@ struct cFEStateChallengePopup : public cFEStateNet {
                                     //       cFEStateChallengePopup::setOptionsLocked(self, 1)), cFEStateChallengePopup::clearChallengeSent sets 0
                                     //       ("kT_241SetChallengeOptions"); onWidgetEvent
                                     //       cFEStateChallengePopup::onWidgetEvent ignores
-                                    //       "submit" (9) while it is set and passes it to LobbyMan_cancelChallenge (cancel);
+                                    //       "submit" (9) while it is set and passes it to LobbyMan::cancelChallenge (cancel);
                                     //       onGainFocus cFEStateChallengePopup::onGainFocus re-locks the options with
                                     //       it
     int mbFirstCreate;              // 0x6D4 [R] 1 (cFEStateChallengePopup::cFEStateChallengePopup, after resetting the
@@ -192,16 +192,16 @@ struct cFEStateChallengeReceivedPopup : public cFEStateNet {
                                     //       cFEStateChallengeReceivedPopup__cFEStateChallengeReceivedPopup;
                                     //       [U] onCreateScreen cFEStateChallengeReceivedPopup::onCreateScreen looks the
                                     //       challenge up by it
-                                    //       (BuddyMan_getChallengeFrom(BuddyMan, ..)) and copies it to LobbyMan (+ 0x98);
-                                    //       cFEStateChallengeReceivedPopup::publishPresence (BuddyMan_setPresence) and cFEStateChallengeReceivedPopup::onNetEvent (net event 0xEF,
-                                    //       BuddyMan_declineChallenge) pass its text
+                                    //       (BuddyMan::getChallengeFrom(BuddyMan, ..)) and copies it to LobbyMan (+ 0x98);
+                                    //       cFEStateChallengeReceivedPopup::publishPresence (BuddyMan::setPresence) and cFEStateChallengeReceivedPopup::onNetEvent (net event 0xEF,
+                                    //       BuddyMan::declineChallenge) pass its text
     int mbAccepted;                 // 0x6D4 [R] 0 (cFEStateChallengeReceivedPopup::cFEStateChallengeReceivedPopup; not
                                     //       set by the default ctor); [U] cFEStateChallengeReceivedPopup::setAccepted
                                     //       sets 1 when the challenge is accepted ("TextAccept" enabled,
                                     //       "kT_OVRCMNWaitPlayer"), cFEStateChallengeReceivedPopup::clearAccepted sets 0; onWidgetEvent
                                     //       cFEStateChallengeReceivedPopup::onWidgetEvent
                                     //       accepts (row 0xB) only while it is 0; cFEStateChallengeReceivedPopup::declineChallenge (decline) cancels the
-                                    //       accepted game (LobbyMan_leaveGame) when it is set
+                                    //       accepted game (LobbyMan::leaveGame) when it is set
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateChallengeReceivedPopup(cUIEngine* pEngine, cFEStateNet* pParentState, const char* name)

@@ -221,7 +221,7 @@ INCLUDE_ASM("fe/festatelogin", onNetEvent__13cFEStateLoginiPv);
  *
  * 200 shows the "kT_POPUP201Verify" popup with a "kT_BTNCancel" option (miMiscData 0x80E). kNetEvent_LobbyConnect
  * (lobby connected) copies the account loaded from the memory card (AccountData: name, then the password at +0x11) into
- * LobbyMan + 0x48 / 0x4C and sends the login request LobbyMan_authenticate. kNetEvent_Authentication (logged in) switches to a
+ * LobbyMan + 0x48 / 0x4C and sends the login request LobbyMan::authenticate. kNetEvent_Authentication (logged in) switches to a
  * new cFEStateSelectPersona (cMemMan_alloc 0x6D8, cFEStateNet::pushState). Other ids return cFEStateNet::onNetEvent's result.
  *
  * @param id  the net event id
@@ -279,9 +279,10 @@ static inline void* GetSession_001BF378()
 /**
  * Popup handler for the login's "verify" popup (cFEStateLogin's vtable slot 33): Cancel or back logs out.
  *
- * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it makes sure BuddyMan exists and is started (BuddyMan_createInstance,
- * BuddyMan_isLoggedIn, BuddyMan_reconnect), logs it out (BuddyMan_disconnect) and disconnects the lobby (LobbyMan_disconnect) before running
- * cFEStateNet::onPopupEvent; other events only run cFEStateNet::onPopupEvent.
+ * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it makes sure BuddyMan exists and is started
+ * (BuddyMan::createInstance, BuddyMan_isLoggedIn, BuddyMan::reconnect), logs it out (BuddyMan::disconnect) and
+ * disconnects the lobby (LobbyMan::disconnect) before running cFEStateNet::onPopupEvent; other events only run
+ * cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param event  the popup event
@@ -377,7 +378,7 @@ static inline void* GetSession_001BF5A8()
  *
  * On kONSCREENPOPUPOPTION0 it sets mLeavingOnline and switches to a new cFEStateNetConfig (cMemMan_alloc 0x91C,
  * cFEStateNet::pushState); when the switch is accepted it makes sure BuddyMan exists and is started, logs it out
- * (BuddyMan_disconnect), disconnects the lobby (LobbyMan_disconnect) and calls cConnMan_disconnect(lobbyman_getConnMan(), 0).
+ * (BuddyMan::disconnect), disconnects the lobby (LobbyMan::disconnect) and calls cConnMan::disconnect(lobbyman_getConnMan(), 0).
  * cFEStateNet::onPopupEvent is not run for kONSCREENPOPUPOPTION0. Every other event only runs
  * cFEStateNet::onPopupEvent.
  *
@@ -454,7 +455,7 @@ static inline unsigned short* Loc1BF758(char* name)
  * offers to disconnect.
  *
  * A null widget is ignored. kONNEXT by the widget's id (+0x18): 0 copies SSXApp->UserName and Password into
- * LobbyMan_mLobbyMan's strings at +0x48 / +0x4C and calls LobbyMan_connect(LobbyMan_mLobbyMan, 0); 2 switches
+ * LobbyMan_mLobbyMan's strings at +0x48 / +0x4C and calls LobbyMan::connect(LobbyMan_mLobbyMan, 0); 2 switches
  * (cFEStateNet::pushState) to a new cFEStateCreateStep1 (mode 1); 1 to a new cFEUseExistingAccount; 3 pushes a
  * cFEStateNetAccountMem popup (mode 3, miMiscData 0x82C). kONPREV (back) frees mpustrDisconnect and rebuilds it as
  * "kT_POPUPCMNDisconnecting" + "kT_POPUPCMNDisconnect" ("%s%s"), then asks it with yes / no (id 0x848, default

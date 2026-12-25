@@ -94,7 +94,7 @@ INCLUDE_ASM("fe/festatenetmainmenu", onCreateScreen__22cFEStateOnlineMainMenu);
  * Creates the "230online_main_menu" screen and tidies up any previous online session.
  *
  * Adds and plays the screen, opens the disconnected popup (cFEStateNet::showDisconnectPopup) when LobbyMan's mState is 0, calls
- * cGameComm_destroy when a cGameComm exists, and calls cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 1).
+ * cGameComm::destroy when a cGameComm exists, and calls cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 1).
  */
 void cFEStateOnlineMainMenu::onCreateScreen()
 {
@@ -294,8 +294,8 @@ static inline void* GetSession_001C0138()
  *
  * On kONSCREENPOPUPOPTION0 it runs cFEStateNet::onPopupEvent, sets mLeavingOnline and switches to a new
  * cFEStateMainMenu (cMemMan_alloc(0x58) + cFEStateMainMenu::cFEStateMainMenu, handed to cFEStateNet::pushState); when
- * the switch is accepted it makes sure BuddyMan exists and is started, logs it out (BuddyMan_disconnect), disconnects
- * the lobby (LobbyMan_disconnect) and calls cConnMan_disconnect(lobbyman_getConnMan(), 0). Other events only run
+ * the switch is accepted it makes sure BuddyMan exists and is started, logs it out (BuddyMan::disconnect), disconnects
+ * the lobby (LobbyMan::disconnect) and calls cConnMan::disconnect(lobbyman_getConnMan(), 0). Other events only run
  * cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
@@ -344,8 +344,8 @@ INCLUDE_ASM("fe/festatenetmainmenu", onDisconnectPopupEvent__22cFEStateOnlineMai
  * Popup handler for the online main menu's 0x846 (disconnect) popup: option 1 shuts the online services down and opens
  * the account memory-card popup.
  *
- * On kONSCREENPOPUPOPTION0 it runs cFEStateNet::onPopupEvent, logs BuddyMan out (BuddyMan_disconnect), then calls
- * BuddyMan_deleteMessages and BuddyMan_clearConnectSettings on it, disconnects the lobby (LobbyMan_disconnect) and pushes a new cFEStateNetAccountMem
+ * On kONSCREENPOPUPOPTION0 it runs cFEStateNet::onPopupEvent, logs BuddyMan out (BuddyMan::disconnect), then calls
+ * BuddyMan::deleteMessages and BuddyMan::clearConnectSettings on it, disconnects the lobby (LobbyMan::disconnect) and pushes a new cFEStateNetAccountMem
  * (mode 0, miMiscData 0x832) as a popup (cUIStateStack_pushPopup). BuddyMan is used without the null check other
  * handlers do. Other events only run cFEStateNet::onPopupEvent.
  *

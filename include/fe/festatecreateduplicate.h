@@ -62,7 +62,7 @@ struct cFEStateCreateDuplicate : public cFEStateNet {
                                     //       account or persona texts and actions by it
     int mbAskSave;                  // 0x6D4 [U] cFEStateCreateDuplicate::onAccountMemPopupEvent (popup 0x82C, the cFEStateNetAccountMem result): 1 on
                                     //       0x11, 0 on 0xF/0x10/0x14; on 0x16 it opens "kT_POPUP204SaveAccount"
-                                    //       (0x81F) when set, else verifies the account (LobbyMan_authenticate); then clears
+                                    //       (0x81F) when set, else verifies the account (LobbyMan::authenticate); then clears
                                     //       it
     tLobbyAccount* mpAccount;       // 0x6D8 [U] onCreateScreen cFEStateCreateDuplicate::onCreateScreen stores (char*)LobbyMan_mLobbyMan + 0x260
                                     //       (the new-account form, online/lobbyman.h); cFEStateCreateDuplicate::showNameSuggestions shows its

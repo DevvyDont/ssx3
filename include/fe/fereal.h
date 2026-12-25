@@ -148,12 +148,12 @@ struct cRealFE : public cFE {
     //       cFE__cFE destroys it when set
     //   unk_B5AA4 0xB5AA4 tail padding (cFE is 16-byte aligned; no access)
     // --- cRealFE
-    cConnMan mConnMan;              // 0xB5AB0 [P] getConnMan returns this + 0xB5AB0 (cConnMan); [R] cConnMan_cConnMan
+    cConnMan mConnMan;              // 0xB5AB0 [P] getConnMan returns this + 0xB5AB0 (cConnMan); [R] cConnMan::cConnMan
                                     //       (state word 0, its vptr cConnMan_vtbl at +0x8: 0xC bytes); [U] update calls
-                                    //       cConnMan_update on it when online
+                                    //       cConnMan::update on it when online
     cGameConnMan mGameConnMan;      // 0xB5ABC [P] getGameConnMan returns this + 0xB5ABC (cGameConnMan); [R]
-                                    //       cGameConnMan_cGameConnMan (vptr cGameConnMan_vtbl at +0x14: 0x18 bytes); [U]
-                                    //       update calls cGameConnMan_update on it when online
+                                    //       cGameConnMan::cGameConnMan (vptr cGameConnMan_vtbl at +0x14: 0x18 bytes); [U]
+                                    //       update calls cGameConnMan::update on it when online
     cMoviePlayer* mpMoviePlayer;    // 0xB5AD4 [O]; [R] 0; [U] update creates it (cMemMan_alloc(68, "MoviePlayer")), plays
                                     //       and destroys it; render draws it; loseFocus destroys it
     int mMovieSkippable;            // 0xB5AD8 [O] (bool); [R] 0; [U] update sets it for the intro movie (bit 4) and ends

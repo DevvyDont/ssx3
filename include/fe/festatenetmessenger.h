@@ -79,7 +79,7 @@ struct cFEStateNetMessenger : public cFEStateNet {
                                     //       XX
     cBXString mszSearchName;        // 0x6D4 [R] cBXString (as above); [U] cFEStateNetMessenger::startFindUser stores the name typed in the
                                     //       keyboard and submits the find ("kT_POPUP231SubmittingFind",
-                                    //       LobbyMan_findPlayer); cFEStateNetMessenger::showFindUserError prints it into "kT_POPUP279InvalidName"
+                                    //       LobbyMan::findPlayer); cFEStateNetMessenger::showFindUserError prints it into "kT_POPUP279InvalidName"
     int mbFoundOnline;              // 0x6D8 (name ours) [U] cFEStateNetMessenger::showUserFoundPopup copies the find result's online flag
                                     //       (online_FindPlayerEvent::mOnline); no read seen
     int mLastRefreshFrame;          // 0x6DC [R] 0; [U] onUpdate override cFEStateNetMessenger::onUpdate: when 1..59 frames have not
@@ -115,7 +115,7 @@ struct cFEStateNetMessenger : public cFEStateNet {
     };
 
     // A buddy's row class (cFEStateNetMessenger::getBuddyStatus's result; names ours). [U] cFEStateNetMessenger::getBuddyStatus returns kBuddyFlagged for a roster
-    // entry with flag 0x100000 (BuddyMan_isTempEntry), kBuddyOnline when func_00263338 reports it online, else kBuddyOffline;
+    // entry with flag 0x100000 (BuddyMan::isTempEntry), kBuddyOnline when func_00263338 reports it online, else kBuddyOffline;
     // cFEStateNetMessenger::colourRow colours the row grey, light blue or dark blue by it.
     enum {
         kBuddyFlagged = 0,

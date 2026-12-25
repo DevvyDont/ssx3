@@ -17,8 +17,8 @@
 // cFEStateOnlineCharacterSelect::onGainTransition, 8 cFEStateOnlineCharacterSelect::onInputBegin (input filter), 12 onUpdate cFEStateOnlineCharacterSelect::onUpdate, 17 onPopupEvent cFEStateOnlineCharacterSelect::onPopupEvent,
 // 18 onWidgetCreate cFEStateOnlineCharacterSelect::onWidgetCreate, 19 onWidgetEvent cFEStateOnlineCharacterSelect::onWidgetEvent, 25 cFEStateOnlineCharacterSelect::fillHelpPopup (help), 31 cFEStateOnlineCharacterSelect::onNetEvent (net
 // events)). Methods: fe/festateonlinecharacterselect 0x1B0F60-0x1B1F18. The online game object cSetupMan_mSetupMan
-// (cSetupMan_highlightCharacter /
-// cSetupMan_confirmCharacter / cSetupMan_unconfirmCharacter) receives the picks.
+// (cSetupMan::highlightCharacter /
+// cSetupMan::confirmCharacter / cSetupMan::unconfirmCharacter) receives the picks.
 //
 // Derives from cFEStateNet (fe/festatenet.h); its own members at their retail offsets. There is no On Tour DWARF for
 // these classes (On Tour has no online FE), so the own fields are named from their retail use unless noted.
@@ -66,8 +66,8 @@ struct cFEStateOnlineCharacterSelect : public cFEStateNet {
     int miConfirmCtrl;              // 0x6D8 [R] 0 (cFEStateOnlineCharacterSelect::cFEStateOnlineCharacterSelect); [U] onWidgetEvent cFEStateOnlineCharacterSelect::onWidgetEvent stores
                                     //       mCurrentCtrl (lb 0x14) when the pick is confirmed; no read seen
     int mbConfirmed;                // 0x6DC [R] 1 (cFEStateOnlineCharacterSelect::cFEStateOnlineCharacterSelect), 0 (cFEStateOnlineCharacterSelect::cFEStateOnlineCharacterSelect); [U] cFEStateOnlineCharacterSelect::onGainTransition (slot 7)
-                                    //       clears it; onWidgetEvent sets 1 when the pick is sent (cSetupMan_confirmCharacter) and
-                                    //       clears it on "back" (cSetupMan_unconfirmCharacter), or asks "kT_POPUPCMNCancelChallenge"
+                                    //       clears it; onWidgetEvent sets 1 when the pick is sent (cSetupMan::confirmCharacter) and
+                                    //       clears it on "back" (cSetupMan::unconfirmCharacter), or asks "kT_POPUPCMNCancelChallenge"
                                     //       when clear; the input filter cFEStateOnlineCharacterSelect::onInputBegin blocks input while it is set
     int miCharID;                   // 0x6E0 [U] onCreateScreen cFEStateOnlineCharacterSelect::onCreateScreen clears it; onWidgetCreate stores the
                                     //       player's rider (cBENewPlayerInterface::getPlayerCharID); onWidgetEvent

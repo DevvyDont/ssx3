@@ -135,8 +135,8 @@ INCLUDE_ASM("fe/festatenetlobby", publishPresence__17cFEStateLobbyMenu);
 /**
  * Makes sure BuddyMan exists and is started, then sets the player's buddy presence for the lobby.
  *
- * Creates BuddyMan when missing (BuddyMan_createInstance), starts it when BuddyMan_isLoggedIn says it is not running (BuddyMan_reconnect),
- * disconnects the lobby (LobbyMan_disconnect) if BuddyMan is still missing, and calls BuddyMan_setPresence(BuddyMan, 1, 2, 0, 0, 0)
+ * Creates BuddyMan when missing (BuddyMan::createInstance), starts it when BuddyMan_isLoggedIn says it is not running (BuddyMan::reconnect),
+ * disconnects the lobby (LobbyMan::disconnect) if BuddyMan is still missing, and calls BuddyMan::setPresence(BuddyMan, 1, 2, 0, 0, 0)
  * (presence status 1, LOCID 2, no extra strings). cFEStateLobbyMenu's virtual slot 32, called on the first
  * onGainTransition.
  */
@@ -330,8 +330,8 @@ INCLUDE_ASM("fe/festatenetlobby", onWidgetEvent__17cFEStateLobbyMenuP8cUIThingUi
  * Handles the lobby's widget events: room selection, create room, entering a room, channel changes and back.
  *
  * kONCHANGE on channel list i stores its row in miChannelRow[i], resets miFirstPlayer, makes the row's id miRoomId,
- * shows lock i from LobbyMan_isRoomLocked(LobbyMan, id) and asks LobbyMan for the room (LobbyMan_peekRoom). kONNEXT on
- * "TextCreateRoom" pushes a cFEStateNetCreateRoomPopup (id 0x823); on channel pair i it enters that list's selected
+ * shows lock i from LobbyMan::isRoomLocked(LobbyMan, id) and asks LobbyMan for the room (LobbyMan::peekRoom). kONNEXT
+ * on "TextCreateRoom" pushes a cFEStateNetCreateRoomPopup (id 0x823); on channel pair i it enters that list's selected
  * room (cFEStateLobbyMenu::joinRoomById) when its id is not -1. kONPREV returns to cFEStateOnlineMainMenu; kONOPTION sets mbRoomChanged
  * with the RoomMenus channel (its selected item's mMiscData) and that channel list's row; kONMISC calls cFEStateNet::openMessenger
  * unless mAttrState bits 1-2 are set; kONKEYBOARDEND cFEStateLobbyMenu::handleKeyboardText; the rest go to the cFEStateNet handler.
@@ -436,8 +436,8 @@ INCLUDE_ASM("fe/festatenetlobby", joinRoomById__17cFEStateLobbyMenuiPCc);
  * Shows the "entering room" popup and asks the lobby server to join a room by id.
  *
  * The buttonless popup says "kT_POPUP231EnteringRoom" (miMiscData 0x829, mbReceivePrev 0). With no password (@p str
- * null or empty) it clears mbRoomHasPassword and calls LobbyMan_joinRoomAt(LobbyMan, roomId, 0); otherwise it sets
- * mbRoomHasPassword and passes the password. mszRoomName is then set to the room's name from LobbyMan_getRoomNameAt.
+ * null or empty) it clears mbRoomHasPassword and calls LobbyMan::joinRoomAt(LobbyMan, roomId, 0); otherwise it sets
+ * mbRoomHasPassword and passes the password. mszRoomName is then set to the room's name from LobbyMan::getRoomNameAt.
  *
  * @param roomId  the room's id in LobbyMan's room list
  * @param str  the room password, or null / empty for none
@@ -469,7 +469,7 @@ INCLUDE_ASM("fe/festatenetlobby", joinRoomByName__17cFEStateLobbyMenuPCcPv);
 /**
  * Shows the "entering room" popup and asks the lobby server to join a room by name.
  *
- * Like cFEStateLobbyMenu::joinRoomById, but the room is given by name: LobbyMan_joinRoom(LobbyMan, name, password or 0), with
+ * Like cFEStateLobbyMenu::joinRoomById, but the room is given by name: LobbyMan::joinRoom(LobbyMan, name, password or 0), with
  * mbRoomHasPassword set when a non-empty password is passed. mszRoomName is set to the name.
  *
  * @param roomName  the room's name
@@ -498,18 +498,18 @@ void cFEStateLobbyMenu::joinRoomByName(const char* roomName, void* password)
 //100%
 INCLUDE_ASM("fe/festatenetlobby", createRoom__17cFEStateLobbyMenuPCcPcT1);
 #ifdef SKIP_ASM
-extern "C" void LobbyMan_createRoom(void* self, char* a1, const char* a2, const char* a3);
+extern "C" void createRoom__8LobbyManiiPCc(void* self, char* a1, const char* a2, const char* a3);
 
 /**
  * Asks the lobby server to create a room, or reports that the room name is empty.
  *
  * An empty name shows "kT_POPUP231UniqueRoom" with one "kT_BTNOK" option (miMiscData 0x824). Otherwise a buttonless
- * "kT_POPUP231SubmittingCreateRoom" popup (miMiscData 0x828, mbReceivePrev 0) is shown and LobbyMan_createRoom sends the
+ * "kT_POPUP231SubmittingCreateRoom" popup (miMiscData 0x828, mbReceivePrev 0) is shown and LobbyMan::createRoom sends the
  * 'room' request with the channel name, the room name and the password (0 when empty). Called by cFEStateLobbyMenu::onCreateRoomPopupEvent with the
  * create-room popup's mszRoomName, mszChannelName and mszPassword.
  *
  * @param namePtr  the room name
- * @param channelName  the channel name, passed to LobbyMan_createRoom first
+ * @param channelName  the channel name, passed to LobbyMan::createRoom first
  * @param extraPtr  the password; empty means none
  */
 void cFEStateLobbyMenu::createRoom(const char* namePtr, char* channelName, const char* extraPtr)
@@ -534,7 +534,7 @@ void cFEStateLobbyMenu::createRoom(const char* namePtr, char* channelName, const
         popup->info.mbReceivePrev = 0;
         this->showPopup(popup);
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-        LobbyMan_createRoom(lobbyMan, channelName, name, (int)strlen(extra) != 0 ? extra : 0);
+        createRoom__8LobbyManiiPCc(lobbyMan, channelName, name, (int)strlen(extra) != 0 ? extra : 0);
     }
 }
 #endif
@@ -1007,15 +1007,15 @@ extern "C" int cUIListBox_addEntryByStringID_u(void* box, int id, unsigned int a
 /**
  * Rebuilds the four channel room lists from LobbyMan's room list.
  *
- * Clears the four mpChannelList boxes (cUIListBox_deleteAllEntries). For each of LobbyMan's rooms (count LobbyMan_getnumrooms, name
- * LobbyMan_getRoomNameAt) the name is split at its last '.': the part before it picks the channel by comparing (strcmp)
- * with cFEStateLobbyMenu::beginnerChannelName (list 0, beginner), cFEStateLobbyMenu::intermediateChannelName (1,
- * voice), cFEStateLobbyMenu::advancedChannelName (2, advanced) and cFEStateLobbyMenu::eliteChannelName (3, expert);
+ * Clears the four mpChannelList boxes (cUIListBox_deleteAllEntries). For each of LobbyMan's rooms (count LobbyMan::getnumrooms, name
+ * LobbyMan::getRoomNameAt) the name is split at its last '.': the part before it picks the channel by comparing
+ * (strcmp) with cFEStateLobbyMenu::beginnerChannelName (list 0, beginner), cFEStateLobbyMenu::intermediateChannelName
+ * (1, voice), cFEStateLobbyMenu::advancedChannelName (2, advanced) and cFEStateLobbyMenu::eliteChannelName (3, expert);
  * rooms matching none are skipped. The part after the dot is added to that list with the room index as data, and the
  * list's virtual slot 8 is called with 0. A channel with no rooms gets one "kT_231NoAvailableRooms" entry (data -1)
  * and slot 8 with 1. Finally cFEStateLobbyMenu::restoreChannelSelections restores the selections. Likely bug (retail
  * too): the per-channel counters are never initialised, and the "first room of the channel" test that sets the
- * channel's lock icon (mpChannelLock slot 9 with LobbyMan_isRoomLocked's result) runs after the increment, so both it
+ * channel's lock icon (mpChannelLock slot 9 with LobbyMan::isRoomLocked's result) runs after the increment, so both it
  * and the "no rooms" test depend on stack garbage.
  */
 void cFEStateLobbyMenu::rebuildChannelLists()
@@ -1081,9 +1081,9 @@ INCLUDE_ASM("fe/festatenetlobby", selectChannelRoom__17cFEStateLobbyMenuP8cUIThi
  * Selects the room of the channel whose pair widget matches @p id and shows its players.
  *
  * For the matching channel with a non-empty list it reads the current entry's data (the room index), calls the
- * channel's lock icon (mpChannelLock) setVisible (slot 9) with LobbyMan_isRoomLocked for that room; every other channel's lock
+ * channel's lock icon (mpChannelLock) setVisible (slot 9) with LobbyMan::isRoomLocked for that room; every other channel's lock
  * icon gets setVisible(0). With a room found it stores it in miRoomId, zeroes miFirstPlayer, redraws the player list
- * (cFEStateLobbyMenu::redrawPlayerList) and selects the room in LobbyMan (LobbyMan_peekRoom). Without one it writes the localised
+ * (cFEStateLobbyMenu::redrawPlayerList) and selects the room in LobbyMan (LobbyMan::peekRoom). Without one it writes the localised
  * "kT_231PlayersInRoom" (formatted with 0) into mpText3InRoom and passes -1 to both.
  *
  * @param id  a channel pair widget, as stored in mpChannelPair
@@ -1150,9 +1150,9 @@ static inline unsigned short* Loc1BE540(char* name)
  * Fills the ten player rows of the lobby with the players of the selected room, from miFirstPlayer on.
  *
  * The real signature is (self, page) (cFEStateLobbyMenu::redrawPlayerList passes the room index through a1). With page != -1 it stores
- * LobbyMan's player count (LobbyMan_getNumUsers) in miNumPlayers, prints the localised "kT_231PlayersInRoom" with it into
+ * LobbyMan's player count (LobbyMan::getNumUsers) in miNumPlayers, prints the localised "kT_231PlayersInRoom" with it into
  * mpText3InRoom, stores the count in mpMenuPlayers->mScrollItemNum and, for each row i, shows player miFirstPlayer + i
- * (name from LobbyMan_getUserName, the index in the text's mMiscData, setVisible(1), setStatic(0)) or hides the row
+ * (name from LobbyMan::getUserName, the index in the text's mMiscData, setVisible(1), setStatic(0)) or hides the row
  * (setVisible(0), setStatic(1)) past the end. With page == -1 it sets miNumPlayers to 0 and hides all ten rows.
  *
  * @param page  the room index, or -1 for none

@@ -87,7 +87,7 @@ extern "C" void challengePlayer__11cFEStateNetPCcPvii(cFEStateNet* self, const c
 extern "C" void* cBXString_operatorE(void* self, void* other);
 extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 extern "C" void refreshUserPopup__11cFEStateNetPCci(cFEStateNet* self, const char* a1, int a2);
-extern "C" int BuddyMan_hasChallengeFrom(void* self, const char* name);
+extern "C" int hasChallengeFrom__8BuddyManPc(void* self, const char* name);
 extern "C" void openKeyboardWithAsciiLabel__11cFEStateNetPvPCcPciii(cFEStateNet* self, void* a1, const char* a2, char* a3, int a4,
     int a5,
         int a6);
@@ -137,7 +137,7 @@ extern "C" void f_1A85D0(cFEStateNet* self, int flags) __asm__("_$_11cFEStateNet
  * Destroys the cFEStateNet part of an online front-end state.
  *
  * Restores the vtable cFEStateNet_vtbl, deletes every queued event in mMsgList (each through its virtual destructor),
- * frees the mpPopupTextBuf text buffer, clears the list (tLobbyEventList_clear) and frees its sentinel, destroys the
+ * frees the mpPopupTextBuf text buffer, clears the list (sEventList::clear) and frees its sentinel, destroys the
  * mszTargetUser string and runs the cUIState destructor cUIState__cUIState with @p flags.
  *
  * @param flags  g++ destructor flags, passed on to cUIState__cUIState (bit 0 frees the object)
@@ -209,7 +209,7 @@ INCLUDE_ASM("fe/festatenet", setFEPath__11cFEStateNeti);
 /**
  * Sets the "front-end path is online" flag cFEStateNet::fePath; leaving the online path logs out of the buddy server.
  *
- * When @p on is 0 and BuddyMan_mBuddyMan exists and is connected (BuddyMan_isLoggedIn), it disconnects it (BuddyMan_disconnect,
+ * When @p on is 0 and BuddyMan_mBuddyMan exists and is connected (BuddyMan_isLoggedIn), it disconnects it (BuddyMan::disconnect,
  * after the usual create-or-reconnect guard). The preview reads this global through
  * cFEStateNet::fePathIsOnline/getFEPath (fe/festatenet.h).
  *
@@ -273,7 +273,7 @@ INCLUDE_ASM("fe/festatenet", onGainFocus__11cFEStateNetP8cUIState);
  * Runs when an online front-end state gets the focus: refreshes the buddy presence and enables event processing.
  *
  * Calls the state's own virtual at vtable entry 32 (cFEStateNet's cFEStateNet::publishPresence unless overridden, which sets the
- * player's buddy presence through BuddyMan_setPresence), then cUIState_onGainFocus with @p pPrevState, and sets mHasFocus to 1
+ * player's buddy presence through BuddyMan::setPresence), then cUIState_onGainFocus with @p pPrevState, and sets mHasFocus to 1
  * (cFEStateNet::isProcessingEvents reports the state as processing events only while it is set).
  *
  * @param pPrevState  the state that had the focus (On Tour: cUIState* pPrevState)
@@ -320,8 +320,8 @@ static inline void* GetSession_001A8830()
 /**
  * Publishes the player's buddy presence: online when the state's vtable entry 29 says so, else offline.
  *
- * cFEStateNet's vtable entry 32, called by cFEStateNet::onGainFocus. Calls BuddyMan_setPresence on the buddy manager
- * (BuddyMan_mBuddyMan, created with BuddyMan_createInstance when missing and reconnected with BuddyMan_reconnect when BuddyMan_isLoggedIn
+ * cFEStateNet's vtable entry 32, called by cFEStateNet::onGainFocus. Calls BuddyMan::setPresence on the buddy manager
+ * (BuddyMan_mBuddyMan, created with BuddyMan::createInstance when missing and reconnected with BuddyMan::reconnect when BuddyMan_isLoggedIn
  * says it is not connected) with show 1 and LOCID 0 ("Online") when entry 29 (func_001DE870, returns 1 by default) is
  * non-zero, else show 0 and LOCID 1 ("Offline").
  */
@@ -473,7 +473,7 @@ INCLUDE_ASM("fe/festatenet", handleEvent__11cFEStateNetiPv);
  *
  * Events outside 200..278 go straight to the state's message handler (vtable entry 31). The network
  * errors kNetEvent_ConnectionMsg/kNetEvent_NetError are delivered at once when the state processes events (entry 30,
- * isProcessingEvents); kNetEvent_ConnectionMsg first resets and disconnects BuddyMan (BuddyMan_clearConnectSettings, BuddyMan_disconnect).
+ * isProcessingEvents); kNetEvent_ConnectionMsg first resets and disconnects BuddyMan (BuddyMan::clearConnectSettings, BuddyMan::disconnect).
  * When the state cannot take it yet, mEventPending is set and the next online event re-delivers it as
  * (kNetEvent_ConnectionMsg, 0) instead of being handled; these paths return 1. Other online events except 276
  * (onUpdate's poll) are cloned into mMsgList (cFEStateNet::queueEvent). Then, unless the state is not processing events or its
@@ -556,7 +556,7 @@ int cFEStateNet::handleEvent(int msg, void* pParam)
 INCLUDE_ASM("fe/festatenet", onNetEvent__11cFEStateNetiPv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int LobbyMan_getRoomName(void* self);
+extern "C" int getRoomName__8LobbyMan(void* self);
 extern "C" void showNetInterruptedAndLogOut__11cFEStateNet(cFEStateNet* self);
 extern "C" void buildErrorPopup__11cFEStateNetPPvPvPQ26online10ErrorEvent(cFEStateNet* self, void** popup, void* owner, online_ErrorEvent* data);
 
@@ -564,7 +564,7 @@ extern "C" void buildErrorPopup__11cFEStateNetPPvPvPQ26online10ErrorEvent(cFESta
  * Default handler for online events delivered to a cFEStateNet (vtable entry 31).
  *
  * kNetEvent_ConnectionMsg/kNetEvent_NetError (network errors) open the disconnect popup (cFEStateNet::showDisconnectPopup).
- * kNetEvent_RoomSelected pushes a new cFEStateLobbyMenu (2948 bytes) unless the player is in a room (LobbyMan_getRoomName);
+ * kNetEvent_RoomSelected pushes a new cFEStateLobbyMenu (2948 bytes) unless the player is in a room (LobbyMan::getRoomName);
  * 239 pushes cFEStateOnlineMainMenu. kNetEvent_Error (an error event) with code 'time' shows cFEStateNet::showNetInterruptedAndLogOut, any other
  * code the error popup built by cFEStateNet::buildErrorPopup. 221, kNetEvent_Chat, 224 and kNetEvent_RankListUpdate are passed to
  * mpParentState's handleEvent (its vtable entry 24); the `//` comment above calls that state the child. Pushes go
@@ -583,7 +583,7 @@ int cFEStateNet::onNetEvent(int msg, void* data)
         this->showDisconnectPopup();
         break;
     case kNetEvent_RoomSelected:
-        if (LobbyMan_getRoomName(LobbyMan_mLobbyMan) == 0) {
+        if (getRoomName__8LobbyMan(LobbyMan_mLobbyMan) == 0) {
             pushState(new ("cFEStateLobbyMenu", 0, 0) cFEStateLobbyMenu(obj->mpEngine));
         }
         break;
@@ -637,8 +637,8 @@ static inline void* GetSession_001A8F98()
  * Shows the "network interrupted" popup and logs out of every online service.
  *
  * One OK button, message "kT_POPUPCMNNetInterrupted", layer 6, id 2110 (closing it opens cFEStateNetConfig,
- * cFEStateNet::onNetInterruptedPopupEvent); then disconnects BuddyMan (BuddyMan_disconnect) and the lobby (LobbyMan_disconnect, LobbyMan_mLobbyMan) and shuts
- * the online session down (cConnMan_disconnect(lobbyman_getConnMan(), 0)).
+ * cFEStateNet::onNetInterruptedPopupEvent); then disconnects BuddyMan (BuddyMan::disconnect) and the lobby (LobbyMan::disconnect, LobbyMan_mLobbyMan) and shuts
+ * the online session down (cConnMan::disconnect(lobbyman_getConnMan(), 0)).
  */
 void cFEStateNet::showNetInterruptedAndLogOut()
 {
@@ -940,7 +940,7 @@ extern int cFEStateChallengePopup_raceSetup;
  * Handles popup id 2103 (cFEStateNet::showChallengeLostPopup's errors): on OK or back returns to the chat room or the online main menu.
  *
  * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV, after cFEStateNet::handleDefaultPopupEvent, pushes a new cFEStateChatRoom when the player is
- * in a room (LobbyMan_getRoomName) and cFEStateChallengePopup_raceSetup is 0, else a new cFEStateOnlineMainMenu, through cFEStateNet::pushState.
+ * in a room (LobbyMan::getRoomName) and cFEStateChallengePopup_raceSetup is 0, else a new cFEStateOnlineMainMenu, through cFEStateNet::pushState.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
@@ -951,7 +951,7 @@ void cFEStateNet::onChallengeLostPopupEvent(cUIState* popup, int event)
     if (event == cUIState::kONSCREENPOPUPOPTION0 || event == cUIState::kONSCREENPOPUPPREV) {
         handleDefaultPopupEvent(popup, event);
         void* obj;
-        if (LobbyMan_getRoomName(LobbyMan_mLobbyMan) != 0 && cFEStateChallengePopup_raceSetup == 0) {
+        if (getRoomName__8LobbyMan(LobbyMan_mLobbyMan) != 0 && cFEStateChallengePopup_raceSetup == 0) {
             obj = new ("cFEStateChatRoom", 0, 0) cFEStateChatRoom(mpEngine);
         } else {
             obj = new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine);
@@ -1357,9 +1357,9 @@ static inline void* GetSession_1A9CC0()
  * with the event's two strings (online_AcctLockedEvent mIntro, mDate) into a new mpPopupTextBuf buffer (tag
  * "EC_LOCKED"); 'down' shows the server's text (newlines turned into spaces, double ones into "\r\r") titled
  * "kT_POPUP200Maintenance2". 'maut' only changes the id to 2109. Unknown codes and 'dnsf' also reset cCommSystem
- * (cCommSystem_netConnDisconnect) and get id 2110, 'cdev' id 2109; for these three cases it then disconnects BuddyMan
- * (BuddyMan_disconnect) and the lobby (LobbyMan_disconnect, LobbyMan_mLobbyMan) and shuts the online session down
- * (cConnMan_disconnect(lobbyman_getConnMan(), 0)). Quirk: 'ipas' (invalid password) and 'inam' both show
+ * (cCommSystem::netConnDisconnect) and get id 2110, 'cdev' id 2109; for these three cases it then disconnects BuddyMan
+ * (BuddyMan::disconnect) and the lobby (LobbyMan::disconnect, LobbyMan_mLobbyMan) and shuts the online session down
+ * (cConnMan::disconnect(lobbyman_getConnMan(), 0)). Quirk: 'ipas' (invalid password) and 'inam' both show
  * "kT_POPUP210AccountNameLength".
  *
  * @param popup  receives mpPopup
@@ -1756,7 +1756,7 @@ static inline void* GetSession_001AAB68()
  * Polls BuddyMan for messages and challenges at most once a second (cFEStateNet's vtable entry 27).
  *
  * Only with a screen and when vtable entry 29 is non-zero. When 1..59 frames have passed since mLastPollFrame it
- * returns; otherwise it stores the frame, starts or stops mMessageHintFrame from the message count (BuddyMan_getNumMessages) and
+ * returns; otherwise it stores the frame, starts or stops mMessageHintFrame from the message count (BuddyMan::getNumMessages) and
  * mChallengeHintFrame from the challenger list, and shows the count in "TextMessageCount" (" " and hidden when there
  * are none).
  */
@@ -2124,11 +2124,11 @@ static inline unsigned short* Text_001AB478(char* name)
  * Fills a user-actions popup for a player: challenge, read/send message, messenger add/remove, block/unblock.
  *
  * Stores the name in LobbyMan_mLobbyMan->mOpponent and as the ASCII title (layer 3). With @p fiveOptions: 5 options, id
- * 2059, the last being "kT_235ReportAbuse". Else a player online (func_002633C8) who is in SSX 3 (BuddyMan_isInSameGameByName) or has
+ * 2059, the last being "kT_235ReportAbuse". Else a player online (func_002633C8) who is in SSX 3 (BuddyMan::isInSameGameByName) or has
  * challenged gets 4 options, id 2059; anyone else 3 options, id 2060 (no challenge). The challenge option reads
- * ChallengeReceived when a challenge is pending (BuddyMan_hasChallengeFrom); the message option Read or Send (BuddyMan_hasMessageFrom); the
- * messenger and block options carry confirmation texts built in mustrStatusLine1 / mustrStatusLine2 (BuddyMan_isBuddyByName and
- * BuddyMan_isBlockedByName pick Remove/Unblock). Sets miDefaultOption to @p selectedOption and mbCenterOptions, then shows the
+ * ChallengeReceived when a challenge is pending (BuddyMan::hasChallengeFrom); the message option Read or Send (BuddyMan::hasMessageFrom); the
+ * messenger and block options carry confirmation texts built in mustrStatusLine1 / mustrStatusLine2 (BuddyMan::isBuddyByName and
+ * BuddyMan::isBlockedByName pick Remove/Unblock). Sets miDefaultOption to @p selectedOption and mbCenterOptions, then shows the
  * popup (cFEStateNet::showPopup).
  *
  * @param popup  the popup to fill
@@ -2229,7 +2229,7 @@ INCLUDE_ASM("fe/festatenet", openPlayerMessages__11cFEStateNetPCcPvi);
 /**
  * Reads or writes private messages with a player: opens the conversation popup or the reply keyboard.
  *
- * Clears mUserPopupOpen. When BuddyMan has messages from @p playerName (BuddyMan_hasMessageFrom) it pushes a new
+ * Clears mUserPopupOpen. When BuddyMan has messages from @p playerName (BuddyMan::hasMessageFrom) it pushes a new
  * cFEStateReadMessagePopup (1788 bytes) for that sender; otherwise it opens the keyboard (cFEStateNet::openKeyboardWithAsciiLabel, labelled with
  * the name, id 2, up to 63 characters), enables key 75, sets keys 0..13 (cKeyboardPopup::setIncludeQuickKeyRow) and
  * mbReferEventsToParent; cFEStateNetMessenger::handleKeyboardText sends the typed text.
@@ -2269,10 +2269,10 @@ void cFEStateNet::openPlayerMessages(const char* playerName, void* popup, int ev
 INCLUDE_ASM("fe/festatenet", toggleBlockPlayer__11cFEStateNetPCcPi);
 #ifdef SKIP_ASM
 /**
- * Blocks or unblocks a player through BuddyMan (BuddyMan_moveToRosterList with kind 1).
+ * Blocks or unblocks a player through BuddyMan (BuddyMan::moveToRosterList with kind 1).
  *
- * Clears mUserPopupOpen and takes the buddy manager (BuddyMan_mBuddyMan, created with BuddyMan_createInstance when missing and
- * reconnected with BuddyMan_reconnect when BuddyMan_isLoggedIn says it is not connected).
+ * Clears mUserPopupOpen and takes the buddy manager (BuddyMan_mBuddyMan, created with BuddyMan::createInstance when missing and
+ * reconnected with BuddyMan::reconnect when BuddyMan_isLoggedIn says it is not connected).
  *
  * @param playerName  the player's name
  * @param outError  int* receiving BuddyMan's error code
@@ -2303,7 +2303,7 @@ extern int cFEStateChallengePopup_raceSetup_v[2] __asm__("cFEStateChallengePopup
  * Challenges a player: answers a pending challenge from him, or opens the challenge setup popup.
  *
  * Clears mUserPopupOpen and closes the popup (cFEStateNet::onPopupEvent). With a pending challenge from @p playerName
- * (BuddyMan_hasChallengeFrom) it pushes a cFEStateChallengeReceivedPopup for him; otherwise it clears cBERules_mRules (0x20 bytes),
+ * (BuddyMan::hasChallengeFrom) it pushes a cFEStateChallengeReceivedPopup for him; otherwise it clears cBERules_mRules (0x20 bytes),
  * sets cFEStateChallengePopup_raceSetup[1] to 4, stores the name in LobbyMan_mLobbyMan->mOpponent and pushes a cFEStateChallengePopup. The
  * pushed popup's id is 2100 when @p a4 is set, else 2049 (received) or 2048 (setup).
  *
@@ -2325,7 +2325,7 @@ void cFEStateNet::challengePlayer(const char* playerName, void* popup, int event
     if (BuddyMan_mBuddyMan == 0) {
         LobbyMan_mLobbyMan->disconnect();
     }
-    if (BuddyMan_hasChallengeFrom(BuddyMan_mBuddyMan, playerName)) {
+    if (hasChallengeFrom__8BuddyManPc(BuddyMan_mBuddyMan, playerName)) {
         cUIState* newPopup = new ("cFEStateChallengeReceivedPopup", 0x100, 0)
             cFEStateChallengeReceivedPopup(mpEngine, this, playerName);
         if (fromPopup) {
@@ -2357,10 +2357,10 @@ void cFEStateNet::challengePlayer(const char* playerName, void* popup, int event
 INCLUDE_ASM("fe/festatenet", toggleBuddy__11cFEStateNetPCcPi);
 #ifdef SKIP_ASM
 /**
- * Adds a player to or removes him from the messenger through BuddyMan (BuddyMan_moveToRosterList with kind 0).
+ * Adds a player to or removes him from the messenger through BuddyMan (BuddyMan::moveToRosterList with kind 0).
  *
- * Clears mUserPopupOpen and takes the buddy manager (BuddyMan_mBuddyMan, created with BuddyMan_createInstance when missing and
- * reconnected with BuddyMan_reconnect when BuddyMan_isLoggedIn says it is not connected). Callers show cFEStateNet::showMaxBuddiesPopup when the
+ * Clears mUserPopupOpen and takes the buddy manager (BuddyMan_mBuddyMan, created with BuddyMan::createInstance when missing and
+ * reconnected with BuddyMan::reconnect when BuddyMan_isLoggedIn says it is not connected). Callers show cFEStateNet::showMaxBuddiesPopup when the
  * error is 1.
  *
  * @param playerName  the player's name

@@ -1585,12 +1585,12 @@ extern sNetCfg_D0A8 cBENetworkInterface_networkOpt_D0A8 __asm__("cBENetworkInter
  * cBENetworkInterface_networkOpt.bIsNetworkGame is set. Reads this console's address with cCommSystem_netConnLocalAddr: a console at
  * 10.10.53.25 (0x0A0A3519) dials "10.10.53.35" (str_10_10_53_35), any other dials "10.10.53.25" (str_10_10_53_25). Opens a
  * DirtySock channel with cCommSystem_openDSockChannel on networkOpt.iPort, as host or client by bIsHost, and spins
- * until the channel reports connected (cCommSystem_isChannelConnected), running the comm update cCommSystem_update, SYNCTASK_run(0) and
+ * until the channel reports connected (cCommSystem::isChannelConnected), running the comm update cCommSystem::update, SYNCTASK_run(0) and
  * THREAD_yieldticks(1) on each pass. Then creates the game comm (cGameComm_construct with the channel and bIsHost) and
- * connects and enables voice chat on VoipMan (cVoipMan_connect, cVoipMan_turnVoiceOn). cDebugMenuScreen::update calls it when
+ * connects and enables voice chat on VoipMan (cVoipMan::connect, cVoipMan::turnVoiceOn). cDebugMenuScreen::update calls it when
  * the debug start menu starts a game.
  *
- * Likely bug: voice chat is given this console's own address (from cCommSystem_netConnLocalAddr), not the partner's; cGameConnMan_connect
+ * Likely bug: voice chat is given this console's own address (from cCommSystem_netConnLocalAddr), not the partner's; cGameConnMan::connect
  * passes the opponent's. The wait loop has no timeout.
  */
 extern "C" void connectDebugDirectLink(void)
@@ -1679,8 +1679,8 @@ extern "C" void handleLobbyEvent__17cDebugLobbyScreenPQ26online5Event(cDebugLobb
 /**
  * Passes one lobby event to the debug lobby screen, when one exists, and then to the real front end.
  *
- * The lobby manager's update (LobbyMan_update) calls it for every event it pops from mEventList, with itself as @p self
- * (unused here). When the debug lobby screen pointer cDebugLobbyScreen::instance is set
+ * The lobby manager's update (LobbyMan::update) calls it for every event it pops from mEventList, with itself as @p
+ * self (unused here). When the debug lobby screen pointer cDebugLobbyScreen::instance is set
  * (cDebugLobbyScreen::cDebugLobbyScreen sets it, cDebugLobbyScreen__cDebugLobbyScreen clears it)
  * the event goes to cDebugLobbyScreen::handleLobbyEvent; lobbyman_postEventToTopScreen then hands it to the real front end's top UI state.
  *
@@ -1857,7 +1857,7 @@ static inline cMenu* menuSysTop(cMenuSys* menuSys)
 /**
  * Runs one frame of the debug lobby screen: the network and lobby updates, menu input and the screen's state machine.
  *
- * Calls the comm system update cCommSystem_update (cCommSystem_mCommSystem) and the lobby manager update LobbyMan_update
+ * Calls the comm system update cCommSystem::update (cCommSystem_mCommSystem) and the lobby manager update LobbyMan::update
  * (LobbyMan_mLobbyMan), which delivers queued lobby events to cDebugLobbyScreen::handleLobbyEvent through dispatchLobbyEvent. When the menu system
  * mMenuSys has a menu open it runs its input (cMenuSys_input), then cDebugLobbyScreen::runStateMachine advances the state. cDebugFE::update
  * calls it through the active screen's virtual slot 2.
@@ -1879,7 +1879,7 @@ extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
 extern "C" void showLobbyError__17cDebugLobbyScreeni(cDebugLobbyScreen* self, int a1);
 extern "C" void startOnlineRace__17cDebugLobbyScreen(cDebugLobbyScreen* self);
-void LobbyMan_sendDecline(void* a, int b) __asm__("LobbyMan_sendDecline__FPvi");
+void LobbyMan_sendDecline(void* a, int b) __asm__("sendDecline__8LobbyManPCc");
 
 
 
@@ -1892,20 +1892,21 @@ void LobbyMan_sendDecline(void* a, int b) __asm__("LobbyMan_sendDecline__FPvi");
  *   otherwise state 19 with the Continue menu (+0x604).
  * - 258 (error): cDebugLobbyScreen::showLobbyError with the error code.
  * - 201 (connected to the lobby server): automatic mode copies SSXApp->UserName and Password into LobbyMan's mUserName
- *   and mPassword, logs in (LobbyMan_authenticate) and sets state 5; otherwise state 3 and the Login Method menu (+0x70).
+ *   and mPassword, logs in (LobbyMan::authenticate) and sets state 5; otherwise state 3 and the Login Method menu (+0x70).
  * - 203 (account created): state 5 and a login with the typed user name and password (+0x1C04, +0x1C08).
- * - 212 (logged in): automatic mode selects persona 0 (LobbyMan_selectPersonaAt, state 7); otherwise fills Select Persona (+0x74C)
+ * - 212 (logged in): automatic mode selects persona 0 (LobbyMan::selectPersonaAt, state 7); otherwise fills Select Persona (+0x74C)
  *   from the lobby (PersonaMenu::setpersonas), opens it and sets state 6.
- * - 218 (persona selected): automatic mode joins every room named "A.West" (LobbyMan_getnumrooms, LobbyMan_getRoomNameAt,
- *   strcmp, then LobbyMan_joinRoomAt, state 11); otherwise state 10 with Select Room (+0xD2C).
+ * - 218 (persona selected): automatic mode joins every room named "A.West" (LobbyMan::getnumrooms, LobbyMan::getRoomNameAt,
+ *   strcmp, then LobbyMan::joinRoomAt, state 11); otherwise state 10 with Select Room (+0xD2C).
  * - 214, 216 (persona created or deleted): refills and opens Select Persona, state 6.
- * - 220 (room joined): Room Occupants (+0x1044) and state 12 when LobbyMan_isInRoom reports a current room, else Select
+ * - 220 (room joined): Room Occupants (+0x1044) and state 12 when LobbyMan::isInRoom reports a current room, else
+ * Select
  *   Room and state 10.
  * - 237, 240, 241 (challenge declined, ignored, ...): state 17, closes all menus and opens Continue.
  * - 239 (game ready): cDebugLobbyScreen::startOnlineRace sets up the race and opens the game channel; state 16.
  * - 236 (challenge received): in state 12 it closes all menus, sets state 15, copies the challenger's name (the event's
  *   cBXString at +0x8) into +0x1C0C, shows it as the third line of the challenge menu (+0x1A44) and opens that menu
- *   (+0x18C0); in any other state it declines at once (LobbyMan_sendDecline with the name).
+ *   (+0x18C0); in any other state it declines at once (LobbyMan::sendDecline with the name).
  *
  * Likely bug: in automatic mode a lobby without an "A.West" room leaves the screen in state 7 ("Selecting Persona") for
  * good, and the room search does not stop at the first match.
@@ -2034,11 +2035,11 @@ static inline void SetMode0017DA30(void* vself, int mode)
 /**
  * Shows the error screen that fits the debug lobby screen's current step after a lobby error event.
  *
- * Stores @p errorCode at +0x1C14 (cDebugLobbyScreen::draw prints its text through LobbyMan_getErrorText) and, by the state at +0x4, moves to the
+ * Stores @p errorCode at +0x1C14 (cDebugLobbyScreen::draw prints its text through LobbyMan::getErrorText) and, by the state at +0x4, moves to the
  * matching error state and opens the Continue menu (+0x604): 2 (connecting) goes to 18, 4 (creating account) to 20, 7,
  * 8 and 9 (persona steps) to 22, 11 (joining a room) to 23 and 13 (waiting on a challenge) to 24. In state 5
  * (authenticating) it goes to 21 unless SSXApp->unk_74 (automatic login) is set; then it copies SSXApp->UserName and
- * Password into LobbyMan again and resends the login (LobbyMan_authenticate), staying in state 5. Other states only keep the
+ * Password into LobbyMan again and resends the login (LobbyMan::authenticate), staying in state 5. Other states only keep the
  * code. cDebugLobbyScreen::handleLobbyEvent calls it for event 258.
  *
  * Likely bug: with automatic login a rejected login is retried at once with the same credentials, with no limit and no
@@ -2090,20 +2091,20 @@ INCLUDE_ASM("fe/debugfe", runStateMachine__17cDebugLobbyScreen);
 /**
  * Advances the debug lobby screen's state machine, re-running it until the state (+0x4) stops changing.
  *
- * - 0: starts the network connection with config 0 (cCommSystem_netConnConnect) when the comm system is idle (mNetConnState 1), then
+ * - 0: starts the network connection with config 0 (cCommSystem::netConnConnect) when the comm system is idle (mNetConnState 1), then
  *   state 1.
- * - 1: once mNetConnState is neither 3 nor 4, starts connecting to the lobby server (LobbyMan_connect) and sets state 2.
+ * - 1: once mNetConnState is neither 3 nor 4, starts connecting to the lobby server (LobbyMan::connect) and sets state 2.
  * - 3, 6, 10, 15: reopens Login Method (+0x70), Select Persona (+0x74C), Select Room (+0xD2C) or the challenge menu
  *   (+0x18C0) when no menu is open (cMenuSys_pushMenu); state 10 also refreshes the room list (LobbyMenu::updaterooms) every pass.
- * - 12: with no menu open it joins the empty-named room (LobbyMan_joinRoomAt with index -1) and sets state 11; otherwise it
+ * - 12: with no menu open it joins the empty-named room (LobbyMan::joinRoomAt with index -1) and sets state 11; otherwise it
  *   refreshes the occupant list (RoomMenu::updateusers).
  * - 13: opens the Abort menu (+0x1AAC) when the menu system is inactive (cMenuSys_isActive).
  * - 14: with no menu open, state 12 and Room Occupants (+0x1044).
  * - After the Continue menu closes: 17 and 24 return to Room Occupants (state 12), 20 and 21 to Login Method (state 3),
  *   22 to a refilled Select Persona (state 6), 23 to Select Room (state 10), 18 and 19 to state 0.
- * - 16: once the game channel (+0x1C10) reports connected (cCommSystem_isChannelConnected) it creates the game comm (cGameComm_construct
+ * - 16: once the game channel (+0x1C10) reports connected (cCommSystem::isChannelConnected) it creates the game comm (cGameComm_construct
  *   with LobbyMan's mIsHost), queues a new cPreGameLoadScreen as the next module and connects voice chat
- *   (cVoipMan_connect, cVoipMan_turnVoiceOn on VoipMan).
+ *   (cVoipMan::connect, cVoipMan::turnVoiceOn on VoipMan).
  *
  * Likely bugs: in state 1 the loop runs again at once after state 0, when mNetConnState is still 2 (connect requested),
  * so the lobby connect starts before the network is up (a failed connection, 6, does not stop it either); voice chat in
@@ -2314,7 +2315,7 @@ extern char str_pleaseat_get_lost[];
  * Closes all menus (cMenuSys_popMenu until the stack is empty), copies @p userName and @p password into the screen's
  * strings at +0x1C04 and +0x1C08 and sets state 4 ("Creating account"). Fills LobbyMan's mNewAccount form: mName @p
  * userName, mPassword and mConfirmPassword @p password, mMail "please@get.lost", born 1950-01-01 (mBornYear,
- * mBornMonth, mBornDay), mGender 1 (sent as 'F'), both mSpam flags 0, and sends it with LobbyMan_createAccount. On event 203
+ * mBornMonth, mBornDay), mGender 1 (sent as 'F'), both mSpam flags 0, and sends it with LobbyMan::createAccount. On event 203
  * cDebugLobbyScreen::handleLobbyEvent then logs in with the same name and password. Called by the Create Account menu's command handler
  * AccountDetailsMenu::onCommand.
  *
@@ -2352,7 +2353,7 @@ INCLUDE_ASM("fe/debugfe", login__17cDebugLobbyScreenPCcT1);
  * Logs in from the debug "Login" menu: keeps the typed name and password and sends the lobby login.
  *
  * Closes all menus, copies @p userName and @p password into the screen's strings at +0x1C04 and +0x1C08, sets state 5
- * ("Authenticating account"), copies both into LobbyMan's mUserName and mPassword and sends the login (LobbyMan_authenticate).
+ * ("Authenticating account"), copies both into LobbyMan's mUserName and mPassword and sends the login (LobbyMan::authenticate).
  * Called by the Login menu's command handler AccountLoginMenu::onCommand.
  *
  * @param userName  account name
@@ -2376,12 +2377,12 @@ void cDebugLobbyScreen::login(const char* userName, const char* password)
 //100%
 INCLUDE_ASM("fe/debugfe", createPersona__17cDebugLobbyScreeni);
 #ifdef SKIP_ASM
-extern "C" void LobbyMan_createPersona(void* a, int b);
+extern "C" void createPersona__8LobbyManPCc(void* a, int b);
 
 /**
  * Creates a persona from the debug "Create Persona" menu.
  *
- * Closes all menus, sets state 8 ("Creating Persona") and sends the create-persona request (LobbyMan_createPersona). The menu's
+ * Closes all menus, sets state 8 ("Creating Persona") and sends the create-persona request (LobbyMan::createPersona). The menu's
  * command handler CreatePersonaMenu::onCommand passes the typed name buffer, although the parameter is declared int.
  *
  * @param persona  the new persona's name (a char pointer)
@@ -2393,7 +2394,7 @@ void cDebugLobbyScreen::createPersona(int persona)
         ((cMenuSys*)list)->popMenu();
     }
     mState = 0x8;
-    LobbyMan_createPersona(LobbyMan_mLobbyMan, persona);
+    createPersona__8LobbyManPCc(LobbyMan_mLobbyMan, persona);
 }
 #endif
 
@@ -2404,7 +2405,7 @@ INCLUDE_ASM("fe/debugfe", deletePersona__17cDebugLobbyScreeni);
  * Deletes a persona chosen in the debug "Delete Persona" menu.
  *
  * Closes all menus, sets state 9 ("Deleting Persona") and sends the delete-persona request for that index
- * (LobbyMan_deletePersona). Called by the menu's command handler DeletePersonaMenu::onCommand.
+ * (LobbyMan::deletePersona). Called by the menu's command handler DeletePersonaMenu::onCommand.
  *
  * @param persona  index of the persona in LobbyMan's list
  */
@@ -2425,7 +2426,7 @@ INCLUDE_ASM("fe/debugfe", selectPersona__17cDebugLobbyScreeni);
 /**
  * Selects the persona chosen in the debug "Select Persona" menu.
  *
- * Closes all menus, sets state 7 ("Selecting Persona") and selects the persona with LobbyMan_selectPersonaAt. Called by the menu's
+ * Closes all menus, sets state 7 ("Selecting Persona") and selects the persona with LobbyMan::selectPersonaAt. Called by the menu's
  * command handler PersonaMenu::onCommand.
  *
  * @param persona  index of the persona in LobbyMan's list
@@ -2447,7 +2448,7 @@ INCLUDE_ASM("fe/debugfe", joinRoom__17cDebugLobbyScreeni);
 /**
  * Joins the room chosen in the debug "Select Room" menu.
  *
- * Closes all menus, sets state 11 ("Selecting Room") and joins the room without a password (LobbyMan_joinRoomAt). Called by
+ * Closes all menus, sets state 11 ("Selecting Room") and joins the room without a password (LobbyMan::joinRoomAt). Called by
  * the menu's command handler LobbyMenu::onCommand.
  *
  * @param room  index in the lobby's room list
@@ -2504,13 +2505,13 @@ void cDebugLobbyScreen::openChatMenu()
 //100%
 INCLUDE_ASM("fe/debugfe", sendChatLine__17cDebugLobbyScreeni);
 #ifdef SKIP_ASM
-extern "C" void LobbyMan_sendChatMessage(void* a, int b);
+extern "C" void sendChatMessage__8LobbyManPCc(void* a, int b);
 
 /**
  * Sends a chat line chosen in the debug chat menu and returns to "Room Occupants".
  *
  * Closes all menus, pushes Room Occupants (+0x1044), sets state 12 and sends @p messageText as a lobby message with
- * LobbyMan_sendChatMessage ('mesg'). The chat menu's command handler ChatMenu::onCommand passes the item's caption.
+ * LobbyMan::sendChatMessage ('mesg'). The chat menu's command handler ChatMenu::onCommand passes the item's caption.
  *
  * @param messageText  the line to send (a char pointer, declared int)
  */
@@ -2522,7 +2523,7 @@ void cDebugLobbyScreen::sendChatLine(int messageText)
     }
     mMenuSys.pushMenu(&mOccupantsMenu);
     mState = 0xC;
-    LobbyMan_sendChatMessage(LobbyMan_mLobbyMan, messageText);
+    sendChatMessage__8LobbyManPCc(LobbyMan_mLobbyMan, messageText);
 }
 #endif
 
@@ -2533,7 +2534,7 @@ INCLUDE_ASM("fe/debugfe", acceptChallenge__17cDebugLobbyScreen);
  * Accepts a challenge from the debug "You've been Challenged!" menu.
  *
  * Closes all menus, sets state 13 ("Waiting for reponse") and locks the challenge with the challenger named in +0x1C0C
- * (LobbyMan_lockChallenge, match type 0). cDebugLobbyScreen::runStateMachine then shows the Abort menu. Called by the challenge menu's command
+ * (LobbyMan::lockChallenge, match type 0). cDebugLobbyScreen::runStateMachine then shows the Abort menu. Called by the challenge menu's command
  * handler ChallengeResponseMenu::onCommand.
  */
 void cDebugLobbyScreen::acceptChallenge()
@@ -2554,7 +2555,7 @@ INCLUDE_ASM("fe/debugfe", declineChallenge__17cDebugLobbyScreen);
  * Declines a challenge from the debug "You've been Challenged!" menu and returns to "Room Occupants".
  *
  * Closes all menus, pushes Room Occupants (+0x1044), sets state 12 and sends "decline" to the challenger named in
- * +0x1C0C (LobbyMan_sendDecline). Called by the challenge menu's command handler ChallengeResponseMenu::onCommand.
+ * +0x1C0C (LobbyMan::sendDecline). Called by the challenge menu's command handler ChallengeResponseMenu::onCommand.
  */
 void cDebugLobbyScreen::declineChallenge()
 {
@@ -2574,7 +2575,7 @@ INCLUDE_ASM("fe/debugfe", abortChallenge__17cDebugLobbyScreen);
 /**
  * Aborts the pending challenge from the debug "Abort" menu and returns to "Room Occupants".
  *
- * Closes all menus, pushes Room Occupants (+0x1044), sets state 12 and cancels the challenge with LobbyMan_cancelChallenge(..., 1,
+ * Closes all menus, pushes Room Occupants (+0x1044), sets state 12 and cancels the challenge with LobbyMan::cancelChallenge(..., 1,
  * 0): a type-238 event is posted and no "abortChal" is sent to the opponent. Called by the Abort menu's command handler
  * AbortMenu::onCommand.
  */
@@ -2653,7 +2654,7 @@ static inline int isEq17E5C8(int a, int b) { return a == b; }
  * "Waiting for reponse" (13) and "Challenge Declined!" (17) at (320, 100). The error states 18 "Error Connecting!", 19
  * "Disconnected from server!", 20 "Error Creating Account!", 21 "Error Authenticating Account!", 22 "Persona Error!",
  * 23 "Error Entering room!" and 24 "Error Issueing Challenge!" add a light grey line at scale 0.8 and y 150: the text
- * LobbyMan_getErrorText builds for mErrorCode. State 16 shows "Play Game!" and, at scale 0.7 in pale yellow,
+ * LobbyMan::getErrorText builds for mErrorCode. State 16 shows "Play Game!" and, at scale 0.7 in pale yellow,
  * rows 20 apart from y 200 with labels at x 110 and values right-aligned at x 530: Game (LobbyMan mGameName), Opponent
  * (mOpponent), Host/Client ("Host" or "Client" by mIsHost), Host Address (mHostAddr) and Client Address (mOppoAddr) in
  * dotted form, and Seed (mSeed). Then, at scale 0.9, the menu system renders its top menu (cMenuSys_render) when one is

@@ -616,8 +616,8 @@ extern char str_Receiving_Room_List[];
 /**
  * Fills the debug "Select Room" menu with the lobby's room names.
  *
- * Asks LobbyMan_getnumrooms for the room count and gives command item i (12 items of 0x24 bytes from +0x168) the name from
- * LobbyMan_getRoomNameAt(src, i), activates it and sets its ID to i. With no rooms yet, the first item shows "Receiving Room
+ * Asks LobbyMan::getnumrooms for the room count and gives command item i (12 items of 0x24 bytes from +0x168) the name from
+ * LobbyMan::getRoomNameAt(src, i), activates it and sets its ID to i. With no rooms yet, the first item shows "Receiving Room
  * List" with ID -1 (which the menu's command handler LobbyMenu::onCommand ignores). The remaining items are
  * deactivated.
  *
@@ -655,8 +655,8 @@ extern char str_No_users_in_room[];
 /**
  * Fills the debug "Room Occupants" menu with the users in the current room.
  *
- * Asks LobbyMan_getNumUsers for the user count and gives command item i (24 items of 0x24 bytes from +0x16C) the name from
- * LobbyMan_getUserName(src, i, 0), activates it and sets its ID to i. An empty room shows "No users in room" with ID
+ * Asks LobbyMan::getNumUsers for the user count and gives command item i (24 items of 0x24 bytes from +0x16C) the name from
+ * LobbyMan::getUserName(src, i, 0), activates it and sets its ID to i. An empty room shows "No users in room" with ID
  * kItem_NoUsers (which the command handler RoomMenu::onCommand ignores). The remaining items are deactivated.
  *
  * The object is the Room Occupants menu (built by RoomMenu::RoomMenu).
@@ -686,7 +686,7 @@ void RoomMenu::updateusers(LobbyMan* src)
 #endif
 
 //100%
-INCLUDE_ASM("fe/debuglobbymenus", tLobbyEventList_clear);
+INCLUDE_ASM("fe/debuglobbymenus", clear__10sEventList);
 #ifdef SKIP_ASM
 /**
  * Empties a std::list: frees every node and leaves the head node linked to itself.
@@ -885,7 +885,7 @@ INCLUDE_ASM("fe/debuglobbymenus", onCommand__9AbortMenuP9cMenuItemi);
  * Handles the debug "Abort" menu's command: hands control back to the debug front end via cDebugLobbyScreen::abortChallenge.
  *
  * It is the onCommand slot of the Abort menu's vtable AbortMenu_vtbl. cDebugLobbyScreen::abortChallenge pushes the Room Occupants menu, sets
- * the debug front end's state to 0xC and calls LobbyMan_cancelChallenge on the lobby manager.
+ * the debug front end's state to 0xC and calls LobbyMan::cancelChallenge on the lobby manager.
  *
  * @return 0
  */
@@ -904,8 +904,8 @@ INCLUDE_ASM("fe/debuglobbymenus", onCommand__21ChallengeResponseMenuP9cMenuItemi
  *
  * It is the onCommand slot of the challenge menu's vtable ChallengeResponseMenu_vtbl (built by
  * ChallengeResponseMenu_ChallengeResponseMenu). Item ID kItem_Accept calls cDebugLobbyScreen::acceptChallenge with the owner at +0x130,
- * which answers the challenge through LobbyMan_lockChallenge; ID kItem_Decline calls cDebugLobbyScreen::declineChallenge with the owner at +0x134,
- * which declines through LobbyMan_sendDecline.
+ * which answers the challenge through LobbyMan::lockChallenge; ID kItem_Decline calls cDebugLobbyScreen::declineChallenge with the owner at +0x134,
+ * which declines through LobbyMan::sendDecline.
  *
  * @param item  the chosen item; its ID is at +0x8
  * @return 0
@@ -934,7 +934,7 @@ extern "C" void sendChatLine__17cDebugLobbyScreeni(cDebugLobbyScreen* screen, co
  *
  * It is the onCommand slot of the chat menu's vtable ChatMenu_vtbl (built by ChatMenu::ChatMenu). It passes the item's caption
  * (+0x14, one of the canned lines in ChatMenu_cannedLines) to cDebugLobbyScreen::sendChatLine with the debug front end at +0x130, which returns to
- * the Room Occupants menu and sends the text with LobbyMan_sendChatMessage ("mesg").
+ * the Room Occupants menu and sends the text with LobbyMan::sendChatMessage ("mesg").
  *
  * @param item  the chosen command item
  * @return 0
@@ -980,7 +980,7 @@ INCLUDE_ASM("fe/debuglobbymenus", onCommand__9LobbyMenuP9cMenuItemi);
  * Handles the debug "Select Room" menu's command: joins the chosen room.
  *
  * It is the onCommand slot of vtable LobbyMenu_vtbl (built by LobbyMenu::LobbyMenu). For an item ID of 0 or more it calls
- * cDebugLobbyScreen::joinRoom with the debug front end at +0x130 and the room index (state 11, then LobbyMan_joinRoomAt on the lobby
+ * cDebugLobbyScreen::joinRoom with the debug front end at +0x130 and the room index (state 11, then LobbyMan::joinRoomAt on the lobby
  * manager); the "Receiving Room List" placeholder (ID -1) is ignored.
  *
  * @param item  the chosen item; its ID is at +0x8
@@ -1005,7 +1005,7 @@ INCLUDE_ASM("fe/debuglobbymenus", onCommand__11PersonaMenuP9cMenuItemi);
  * Handles the debug "Select Persona" menu's command: selects the chosen persona.
  *
  * It is the onCommand slot of vtable PersonaMenu_vtbl (built by PersonaMenu::PersonaMenu). It calls cDebugLobbyScreen::selectPersona with the debug front
- * end stored at +0x4E0 and the item's ID (the persona index), which sets state 7 and calls LobbyMan_selectPersonaAt on the lobby
+ * end stored at +0x4E0 and the item's ID (the persona index), which sets state 7 and calls LobbyMan::selectPersonaAt on the lobby
  * manager.
  *
  * @param item  the chosen item; its ID is at +0x8
@@ -1028,7 +1028,7 @@ extern "C" void cDebugLobbyScreen_createPersona_BBE8(cDebugLobbyScreen* screen, 
  *
  * It is the onCommand slot of vtable CreatePersonaMenu_vtbl (built by CreatePersonaMenu::CreatePersonaMenu). It calls cDebugLobbyScreen::createPersona with the debug front
  * end at +0x130 and the persona name buffer at +0x180 (the text-entry item at +0x168), which sets state 8 and calls
- * LobbyMan_createPersona on the lobby manager. It ignores which item was chosen.
+ * LobbyMan::createPersona on the lobby manager. It ignores which item was chosen.
  *
  * @return 0
  */
@@ -1046,7 +1046,7 @@ INCLUDE_ASM("fe/debuglobbymenus", onCommand__17DeletePersonaMenuP9cMenuItemi);
  * Handles the debug "Delete Persona" menu's command: deletes the chosen persona.
  *
  * It is the onCommand slot of vtable DeletePersonaMenu_vtbl (built by DeletePersonaMenu::DeletePersonaMenu). It calls cDebugLobbyScreen::deletePersona with the debug front
- * end at +0x130 and the item's ID (the persona index set by DeletePersonaMenu::setpersonas), which sets state 9 and calls LobbyMan_deletePersona
+ * end at +0x130 and the item's ID (the persona index set by DeletePersonaMenu::setpersonas), which sets state 9 and calls LobbyMan::deletePersona
  * on the lobby manager.
  *
  * @param item  the chosen item; its ID is at +0x8
@@ -1067,7 +1067,7 @@ INCLUDE_ASM("fe/debuglobbymenus", onCommand__18AccountDetailsMenuP9cMenuItemi);
  *
  * It is the onCommand slot of vtable AccountDetailsMenu_vtbl (built by AccountDetailsMenu::AccountDetailsMenu). It calls cDebugLobbyScreen::createAccount with the debug front
  * end at +0x130, the login-name buffer at +0x180 and the password buffer at +0x1AC; that fills the lobby manager's
- * mNewAccount form and sends it with LobbyMan_createAccount. It ignores which item was chosen.
+ * mNewAccount form and sends it with LobbyMan::createAccount. It ignores which item was chosen.
  *
  * The object is the Create Account menu.
  *
@@ -1088,7 +1088,7 @@ INCLUDE_ASM("fe/debuglobbymenus", onCommand__16AccountLoginMenuP9cMenuItemi);
  *
  * It is the onCommand slot of vtable AccountDetailsMenu1_vtbl (built by AccountDetailsMenu_AccountDetailsMenu1). It calls cDebugLobbyScreen::login with the debug front
  * end at +0x130, the login-name buffer at +0x180 and the password buffer at +0x1AC; that copies them into the lobby
- * manager's mUserName / mPassword and calls LobbyMan_authenticate. It ignores which item was chosen.
+ * manager's mUserName / mPassword and calls LobbyMan::authenticate. It ignores which item was chosen.
  *
  * The object is the Login menu.
  *

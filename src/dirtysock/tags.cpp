@@ -1986,7 +1986,7 @@ INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldGetDateTime);
  *
  * Reads the value with cDirtysock_tag_TagFieldGetTime() (default 1) and converts value + @p offset with LobbyApi_secondsToCalendar()
  * into a tm; every non-null output gets its field (year as tm_year + 1900, month as tm_mon + 1). The buddy-message
- * reader BuddyMan_onReceiveMessage calls it.
+ * reader BuddyMan::onReceiveMessage calls it.
  *
  * @param data    the field value
  * @param year    receives the full year, or 0

@@ -79,7 +79,7 @@ NUMBER_WORDS = {("cOVStateHUD1P_rankHUDDefs", 0x0047800C), ("D_00477120", 0x0047
 # data label, so splat named them, and relocated they held host-address bytes. They stay retail bytes. str_REP "REP"
 # (0x00504552, inside cSimpleTube_m_vertices) is the replay file type: the FE's card check listed
 # "BASLUS-20772-<garbage>*", and a replay save took those bytes into its directory name (SAVE.md, round M1). str_TOS
-# "TOS" is a tag of the lobby login (LobbyMan_authenticate). str_BPM "BPM" is a music.inf key: the disc's songs set
+# "TOS" is a tag of the lobby login (LobbyMan::authenticate). str_BPM "BPM" is a music.inf key: the disc's songs set
 # 85 to 207 BPM, and every song kept the constructor's 120. D_004983C8 holds the USB keyboard map's 16-bit "IJ"
 # (0x004A0049), D_00455A18 MIPS code (subu a2, v0, s0). The report lists any other label + offset word into another
 # data label.

@@ -108,9 +108,9 @@ extern "C" int BuddyMan_isLoggedIn(void* self);
  * Publishes the player's buddy presence as "in the messenger" (cFEStateNetMessenger's vtable entry 32).
  *
  * Overrides cFEStateNet's cFEStateNet::publishPresence, which cFEStateNet::onGainFocus calls. Takes the buddy manager
- * (BuddyMan_mBuddyMan, created with BuddyMan_createInstance when missing and reconnected with BuddyMan_reconnect when BuddyMan_isLoggedIn
- * says it is not connected; disconnects the lobby with LobbyMan_disconnect if it is still missing) and calls
- * BuddyMan_setPresence(.., 1, 10, 0, 0, 0): show state 1, LOCID 10, which other players' messengers print as
+ * (BuddyMan_mBuddyMan, created with BuddyMan::createInstance when missing and reconnected with BuddyMan::reconnect when BuddyMan_isLoggedIn
+ * says it is not connected; disconnects the lobby with LobbyMan::disconnect if it is still missing) and calls
+ * BuddyMan::setPresence(.., 1, 10, 0, 0, 0): show state 1, LOCID 10, which other players' messengers print as
  * "kT_279PresenceMessenger" (cFEStateNet::showBuddyPresence). Declared without parameters although the vtable passes the state.
  */
 void cFEStateNetMessenger::publishPresence()
@@ -462,7 +462,7 @@ static inline void* GetSession_001A4670()
 /**
  * Classifies a roster entry for the buddy list's row colour: flagged, online or offline.
  *
- * Returns kBuddyFlagged when the BuddyMan roster entry has flag 0x100000 (BuddyMan_isTempEntry), kBuddyOnline when
+ * Returns kBuddyFlagged when the BuddyMan roster entry has flag 0x100000 (BuddyMan::isTempEntry), kBuddyOnline when
  * func_00263338 reports it online, else kBuddyOffline. cFEStateNetMessenger::colourRow colours them light blue, grey and dark blue.
  *
  * @param idx  BuddyMan roster index
@@ -519,7 +519,7 @@ static inline void* GetSession_001A4750()
  *
  * kKeyboardFindUser (find user, opened by cFEStateNetMessenger::onWidgetEvent): cFEStateNetMessenger::startFindUser with the keyboard's
  * mszEditString (+0x74). kKeyboardMessage (opened by cFEStateNet::openPlayerMessages): sends the text as a private message to the current
- * user (BuddyMan_sendMessage with cFEStateNet::getTargetUser's name). Other ids are ignored.
+ * user (BuddyMan::sendMessage with cFEStateNet::getTargetUser's name). Other ids are ignored.
  */
 void cFEStateNetMessenger::handleKeyboardText()
 {
@@ -545,7 +545,7 @@ extern "C" void* cBXString_operatorE1(void* self, const char* str);
  *
  * Short names get a one-button popup (cFEStateNet::createPopup (createPopup)): "kT_POPUP220PersonaNameLength", OK, layer 3, id
  * 2054. Otherwise it shows a button-less "kT_POPUP231SubmittingFind" popup (id 2055, mbReceivePrev 0), stores the name
- * in mszSearchName (cBXString_operatorE1) and sends the lobby's find request LobbyMan_findPlayer(LobbyMan_mLobbyMan, name);
+ * in mszSearchName (cBXString_operatorE1) and sends the lobby's find request LobbyMan::findPlayer(LobbyMan_mLobbyMan, name);
  * the reply arrives as event 227 (cFEStateNetMessenger::showUserFoundPopup) or an error 258 (cFEStateNetMessenger::handleErrorEvent).
  *
  * @param text  the typed name (C string)
@@ -1007,8 +1007,8 @@ static inline void* GetSession_001A52B0()
 /**
  * Sets miSelectedIndex to the list index of the first player with a pending challenge, else of the first message.
  *
- * Takes the first BuddyMan challenger (BuddyMan_getChallenge(.., 0)) when there is one, otherwise the first private message
- * (BuddyMan_getMessage) when BuddyMan_getNumMessages counts any; looks the name up in mNames (cFEStateNetMessenger::findNameIndexByString). -1 when there is neither.
+ * Takes the first BuddyMan challenger (BuddyMan::getChallenge(.., 0)) when there is one, otherwise the first private message
+ * (BuddyMan::getMessage) when BuddyMan::getNumMessages counts any; looks the name up in mNames (cFEStateNetMessenger::findNameIndexByString). -1 when there is neither.
  */
 void cFEStateNetMessenger::selectPendingBuddy()
 {
@@ -1092,7 +1092,7 @@ static inline void PushBack1A54D8(cFEStateNetMessenger* feStateNetMessenger, voi
 }
 
 /**
- * Appends to mNames every roster name with flag 0x100000 (BuddyMan_isTempEntryByName) that is not listed yet.
+ * Appends to mNames every roster name with flag 0x100000 (BuddyMan::isTempEntryByName) that is not listed yet.
  *
  * Only once the roster is complete (BuddyMan mbRosterDone, +0xE8). New names are heap cBXStrings (cMemMan_alloc(4,
  * "cBXString")); cFEStateNetMessenger::hasName skips names already present.
@@ -1244,8 +1244,8 @@ static inline void PushBack1A5898(cFEStateNetMessenger* feStateNetMessenger, voi
  * Rebuilds mNames from the BuddyMan roster in display order: challengers, online, flagged, then offline buddies.
  *
  * Only once the roster is complete (mbRosterDone). After emptying the list (cFEStateNetMessenger::clearNames) it appends copies of: each
- * pending challenger's name that is in the roster (BuddyMan_getChallenge, BuddyMan_findRosterEntry); the roster names with no challenge
- * (BuddyMan_hasChallengeFrom) and no flag 0x100000 (BuddyMan_isTempEntry) whose byte +0xA7 is non-zero; those with flag 0x100000; and the
+ * pending challenger's name that is in the roster (BuddyMan::getChallenge, BuddyMan::findRosterEntry); the roster names with no challenge
+ * (BuddyMan::hasChallengeFrom) and no flag 0x100000 (BuddyMan::isTempEntry) whose byte +0xA7 is non-zero; those with flag 0x100000; and the
  * rest with byte +0xA7 zero. Finally resizes "playerMenu" (cUIMenu_setScrollableMenu) when its item count (+0x96)
  * differs. Returns early when the roster is empty.
  *
@@ -1354,7 +1354,7 @@ static inline BuddyMan* GetSession_001A6070()
  * Shows a buddy's name and location in "TextBuddyName" / "TextBuddyLocation".
  *
  * With an empty mNames it blanks the name and shows "kT_279NoBuddies" (roster complete) or "kT_CMNUpdateEAMsgr".
- * Otherwise it finds entry @p idx in the roster (BuddyMan_findRosterEntryNoCase), copies the name into mszShownName, shows it, and shows
+ * Otherwise it finds entry @p idx in the roster (BuddyMan::findRosterEntryNoCase), copies the name into mszShownName, shows it, and shows
  * the location (cFEStateNet::showBuddyPresence) when the buddy is online (func_00263338), else "kT_279PresenceOffline".
  *
  * @param idx  index into mNames
@@ -1755,7 +1755,7 @@ static inline void Erase1A6E70(cFEStateNetMessenger* self, tFEStringPtrVector* n
 
 
 /**
- * Removes from mNames every name the BuddyMan roster no longer has (BuddyMan_findRosterEntryNoCase < 0).
+ * Removes from mNames every name the BuddyMan roster no longer has (BuddyMan::findRosterEntryNoCase < 0).
  *
  * Walks backwards and closes each gap with Erase1A6E70 (Copy1A6E70). The removed cBXStrings are neither destroyed nor
  * freed (likely leak).
@@ -1793,10 +1793,10 @@ static inline void* GetSession_001A6F70()
 }
 
 /**
- * Calls BuddyMan_moveToRosterList(name, 2) for each roster entry with flag 0x100000 that has no challenge and no message.
+ * Calls BuddyMan::moveToRosterList(name, 2) for each roster entry with flag 0x100000 that has no challenge and no message.
  *
- * Walks the BuddyMan roster (BuddyMan_getNumRosterEntries, BuddyMan_getRosterEntry); the challenge and message checks are BuddyMan_hasChallengeFrom and
- * BuddyMan_hasMessageFrom. No caller or vtable reference was found.
+ * Walks the BuddyMan roster (BuddyMan::getNumRosterEntries, BuddyMan::getRosterEntry); the challenge and message checks are BuddyMan::hasChallengeFrom and
+ * BuddyMan::hasMessageFrom. No caller or vtable reference was found.
  */
 extern "C" void func_001A6F70(void)
 {
@@ -1835,7 +1835,7 @@ static inline void* GetSession_001A71B0()
  * Fills one buddy row: status icon (cFEStateNetMessenger::setRowStatusIcon) and name (cFEStateNetMessenger::setRowName), or a blank highlighted row.
  *
  * A null @p name blanks the row (no icon, name " ", highlighted colour). Otherwise the icon is 2 for a pending
- * challenge (BuddyMan_hasChallengeFrom), 0 for a blocked user (BuddyMan_isBlockedByName), 1 for unread messages (BuddyMan_hasMessageFrom), else none.
+ * challenge (BuddyMan::hasChallengeFrom), 0 for a blocked user (BuddyMan::isBlockedByName), 1 for unread messages (BuddyMan::hasMessageFrom), else none.
  *
  * @param index  visible row (0..14)
  * @param name  roster entry (its name first), or 0
@@ -1889,7 +1889,7 @@ static inline unsigned short* Loc1A7390(char* name)
  * BeingChallenged %s, 9 Racing %s (SZ1), 10 Messenger. Other values leave the text unchanged.
  *
  * @param name  BuddyMan roster entry (name first, tag text at +0x54)
- * @param mode  0 for the raw dump, else the localised presence (cFEStateNetMessenger::showBuddyDetails passes BuddyMan_isInSameGame's result)
+ * @param mode  0 for the raw dump, else the localised presence (cFEStateNetMessenger::showBuddyDetails passes BuddyMan::isInSameGame's result)
  */
 void cFEStateNet::showBuddyPresence(const char* name, int mode)
 {

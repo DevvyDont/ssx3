@@ -145,7 +145,7 @@ extern char D_004A7887[];
  * option records, then from that character's cBELibrary_profileLib record the entries at +0x290, +0xAD0 and
  * +0xBDF and the BAGT data at +0xBE6.
  *
- * @param player    the player whose data is packed (cGameComm_syncGame uses 0 on the host, 1 on the client)
+ * @param player    the player whose data is packed (cGameComm::syncGame uses 0 on the host, 1 on the client)
  * @param data    the sync buffer (cGameComm mBEBuffer)
  */
 void cBENetworkInterface::getSyncData(int player, void* data) const

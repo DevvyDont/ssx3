@@ -170,7 +170,7 @@ extern "C" void rescanConfigs__17cFEStateNetConfigi(cFEStateNetConfig* self, int
 /**
  * Opens the "200net_config" screen, shuts down any game comm session and resets the configuration menu.
  *
- * Adds the screen by hash (cUIEngine_addScreenByHashName) into mpScreen and plays its frame 0; calls cGameComm_destroy
+ * Adds the screen by hash (cUIEngine_addScreenByHashName) into mpScreen and plays its frame 0; calls cGameComm::destroy
  * (cGameComm destroy) when cGameComm_mGameComm is set; cFEStateNetConfig::rescanConfigs selects menu row 0, clears
  * cFEStateNetConfig::cardDevice and calls cSSXAudio_PlayCharSelSong(gSSXAudio); finally cSSXAudio_StopSong(gSSXAudio).
  */
@@ -426,7 +426,7 @@ static inline unsigned short* Loc1B45E8(char* name)
  * miState 0, the no-configuration view (cFEStateNetConfig::showConfigLists(.., -1)) and a one-option popup ("kT_CMNContinue", id 2115, no
  * back) with "kT_MEMFENotDetectedFile" for slot cFEStateNetConfig::cardDevice + 1. Otherwise shows
  * "kT_POPUP200ConnectingISP" with Cancel (id 2062), starts the connection with configuration miSelectedSetting
- * (cConnMan_connect on lobbyman_getConnMan()) and sets miState 0.
+ * (cConnMan::connect on lobbyman_getConnMan()) and sets miState 0.
  */
 void cFEStateNetConfig::connectWithSelectedConfig()
 {
@@ -926,7 +926,7 @@ static inline void* GetSession_001B55B0()
  * Handles the "connecting to ISP" popup (id 2062): Cancel disconnects; otherwise starts DNAS authentication.
  *
  * kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV: sets mbCancelled, clears mpPairSettings' static flag, disconnects
- * BuddyMan (BuddyMan_disconnect), the lobby (LobbyMan_disconnect) and the whole online session (cConnMan_disconnect(lobbyman_getConnMan(), 0))
+ * BuddyMan (BuddyMan::disconnect), the lobby (LobbyMan::disconnect) and the whole online session (cConnMan::disconnect(lobbyman_getConnMan(), 0))
  * and closes the popup. kONPOPUPDESTROY: unless it was cancelled (mbCancelled), pushes a cFEStateAuthDNAS popup (tag
  * "NetConfigAuthPopup", id 2074) on the screen's state stack; then clears mbCancelled. Every other event goes to
  * cFEStateNet::onPopupEvent.
@@ -984,8 +984,8 @@ static inline void* GetSession_001B5740()
 /**
  * Handles the DNAS error popup (id 2075): OK or back disconnects everything.
  *
- * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV disconnects BuddyMan (BuddyMan_disconnect), the lobby (LobbyMan_disconnect) and
- * the whole online session (cConnMan_disconnect(lobbyman_getConnMan(), 0)) and clears mpPairSettings' static flag; every event goes
+ * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV disconnects BuddyMan (BuddyMan::disconnect), the lobby (LobbyMan::disconnect) and
+ * the whole online session (cConnMan::disconnect(lobbyman_getConnMan(), 0)) and clears mpPairSettings' static flag; every event goes
  * to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
@@ -1031,7 +1031,7 @@ static inline void* GetSession_001B5830()
  * error popup.
  *
  * kONSCREENPOPUPOPTION0 clears mbAuthFailed and OPTION1 sets it (authentication failed). kONSCREENPOPUPPREV disconnects
- * BuddyMan (BuddyMan_disconnect), the lobby (LobbyMan_disconnect) and the whole online session (cConnMan_disconnect(lobbyman_getConnMan(), 0)),
+ * BuddyMan (BuddyMan::disconnect), the lobby (LobbyMan::disconnect) and the whole online session (cConnMan::disconnect(lobbyman_getConnMan(), 0)),
  * sets mbCancelled and clears mpPairSettings' static flag. On kONPOPUPDESTROY it pushes a cFEStateAuthDNASError
  * (mpustrAuthError [1], [2], [0]; id 2075) when mbAuthFailed is set, else, unless cancelled, a cFEStateNetAccountMem
  * popup (mode 0, id 2092); both flags are then cleared. Every event also goes to cFEStateNet::onPopupEvent.
@@ -1091,7 +1091,7 @@ INCLUDE_ASM("fe/festatenetconfig", onAccountMemPopupEvent__17cFEStateNetConfigP8
  * disconnect.
  *
  * kONSCREENPOPUPOPTION0 sets mbPushLogin and kONPOPUPCREATE clears it. OPTION1 or kONSCREENPOPUPPREV disconnect
- * BuddyMan (BuddyMan_disconnect), the lobby (LobbyMan_disconnect) and the whole online session (cConnMan_disconnect(lobbyman_getConnMan(), 0))
+ * BuddyMan (BuddyMan::disconnect), the lobby (LobbyMan::disconnect) and the whole online session (cConnMan::disconnect(lobbyman_getConnMan(), 0))
  * and clear mpPairSettings' static flag. On kONPOPUPDESTROY, when mbPushLogin is set, pushes a new cFEStateLogin. Every
  * event also goes to cFEStateNet::onPopupEvent. The existing comment ("restarts the memory-card task") does not match
  * the body.
@@ -1521,8 +1521,8 @@ static inline tBEOptionDB GetOptions() { return cBEOptionInterface::mOption; }
  * Creates the "205AuthenticatingDNAS" screen and starts the DNAS authentication object.
  *
  * Hides "dnasGroup", creates mpAuth (DNASMan_DNASMan on a 0xA50-byte "cFEStateAuthDNASCreate" block), sets miState 1
- * and starts it (DNASMan_start) in the mode given by the options' iLanguage (bits 22-24 of cBEOptionInterface::mOption,
- * read from a copy of the block; 0-3, other values use 0).
+ * and starts it (DNASMan::start) in the mode given by the options' iLanguage (bits 22-24 of
+ * cBEOptionInterface::mOption, read from a copy of the block; 0-3, other values use 0).
  */
 void cFEStateAuthDNAS::onCreateScreen()
 {
@@ -1664,11 +1664,11 @@ static inline int IsDone_001B6798(DNASMan* d) { return d->State == 5; }
  * Steps the DNAS authentication and reports the result to the parent state.
  *
  * miState 1: once the DNAS object is ready, shows the cancel text, X button, submit rect and "dnasGroup", changes the
- * text to "kT_205Authenticating", starts the check (DNASMan_startCheck) and moves to 2. 2: once done, moves to 3. 3: on an
+ * text to "kT_205Authenticating", starts the check (DNASMan::startCheck) and moves to 2. 2: once done, moves to 3. 3: on an
  * error (AuthError) copies the object's three error texts (ErrorText1, ErrorText2, ErrorText3) into fresh buffers in
  * the parent cFEStateNetConfig's mpustrAuthError[0..2] and sends the parent event 0x10 (slot 17), else 0xF; the state
  * is not advanced, so this repeats each frame until the parent removes the popup. 4 (cancelled): once done, sends 0x14.
- * Every frame then updates the DNAS object (DNASMan_update) and runs the cFEStateNet update.
+ * Every frame then updates the DNAS object (DNASMan::update) and runs the cFEStateNet update.
  */
 void cFEStateAuthDNAS::onUpdate()
 {
@@ -1994,7 +1994,7 @@ static inline void SetNames_001B6ED0(char* buf1, char* buf2, const char* a, cons
  * Runs the cFEBlankPopup constructor, stores cFEStateNetAccountMem_vtbl, clears the name, password, errors and flags,
  * copies @p name and @p name2 into mszUserName / mszPassword, and starts cFEStateNetAccountMem::setStep at the
  * mode's step: 0 -> 0, 1 -> 5, 2 -> 0xB, 3 -> 0x13 (mode 3 copies the names from AccountData instead), stored in
- * miStartState. Finally creates the card object SharedLoginMan (cSharedLoginMan_createInstance).
+ * miStartState. Finally creates the card object SharedLoginMan (cSharedLoginMan::createInstance).
  *
  * @param pEngine  the UI engine (On Tour cUIState ctor pEngine), for the base constructor
  * @param owner  the parent state told of the result (mpParentState), for the base constructor
@@ -2046,7 +2046,7 @@ extern "C" void cFEStateNet__cFEStateNet_dtor(void* self, int flags) __asm__("_$
 /**
  * Destroys the online-account memory-card popup: deletes the card object, then runs the base destructors.
  *
- * Restores cFEStateNetAccountMem_vtbl, deletes SharedLoginMan (cSharedLoginMan_destroyInstance), stores cFEBlankPopup's vtable cFEBlankPopup_vtbl
+ * Restores cFEStateNetAccountMem_vtbl, deletes SharedLoginMan (cSharedLoginMan::destroyInstance), stores cFEBlankPopup's vtable cFEBlankPopup_vtbl
  * and runs the cFEStateNet destructor (cFEStateNet__cFEStateNet) with @p flags.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory (handled by the base destructor)
@@ -2061,7 +2061,7 @@ extern "C" void cFEStateNetAccountMem__cFEStateNetAccountMem(cFEStateNetAccountM
 }
 #else
 /**
- * Destroys the online-account memory-card popup: deletes SharedLoginMan (cSharedLoginMan_destroyInstance); the
+ * Destroys the online-account memory-card popup: deletes SharedLoginMan (cSharedLoginMan::destroyInstance); the
  * cFEBlankPopup and cFEStateNet bases are then destroyed by their own destructors.
  */
 cFEStateNetAccountMem::~cFEStateNetAccountMem()
@@ -2120,9 +2120,9 @@ static inline unsigned short* Loc1B70D0(char* name)
  *
  * Card requests go to the shared-login manager SharedLoginMan (its state word, driven by cSharedLoginMan_update); texts are
  * formatted into mustrText and shown with cFEStateNetAccountMem::showPopup (slot "1"). 1, 6, 12, 20: "kT_MEMFECheckingCardPS2" and a read
- * (cSharedLoginMan_requestReadAccount). 7: "kT_MEMOVOverWriteFile" Yes/No (popup id 8). 8: copies the names (cFEStateNetAccountMem::copyToAccountData) and saves
- * (cSharedLoginMan_requestSaveAccount, "kT_MEMOVSaveSavingPS2NGC"). 13: "kT_MEMFormatCardPS2" Yes/No (id 14). 14: formats (cSharedLoginMan_requestFormat).
- * 16: below 17 KB free (cSharedLoginMan_getCardFreeSpace) sets miError 3 and goes to 17, else creates the save (cSharedLoginMan_requestCreateAccount). 21:
+ * (cSharedLoginMan::requestReadAccount). 7: "kT_MEMOVOverWriteFile" Yes/No (popup id 8). 8: copies the names (cFEStateNetAccountMem::copyToAccountData) and saves
+ * (cSharedLoginMan::requestSaveAccount, "kT_MEMOVSaveSavingPS2NGC"). 13: "kT_MEMFormatCardPS2" Yes/No (id 14). 14: formats (cSharedLoginMan::requestFormat).
+ * 16: below 17 KB free (cSharedLoginMan::getCardFreeSpace) sets miError 3 and goes to 17, else creates the save (cSharedLoginMan::requestCreateAccount). 21:
  * "kT_POPUPTITLEDeleteAccount" Yes/No (id 22). 22: deletes (func_00265E20, "kT_MEMDeletingPS2"). 25:
  * "kT_MEMOVDamagedDataPS2" Yes/No (id 26). 26: func_00265E20 with the saving text. 27: like 16 without the space check.
  * 3, 9, 15, 17, 23 (after copying the names) and 28 show the result popup cFEStateNetAccountMem::showErrorPopup for miError. 4, 10, 18, 24, 29
@@ -2433,7 +2433,7 @@ static inline bool IsMode_001B7820(int m)
  * Runs step 6 of the account memory-card popup (save): picks the next step from the card read.
  *
  * Read succeeded (manager state 4): step 7 (ask to overwrite). Failed (5): miError 2 on an available, unformatted card
- * (cSharedLoginMan_isCardUnformatted) goes to 13 (ask to format), 1 to 16 (create the save), 5 or 6 to 25 (damaged data), anything else to
+ * (cSharedLoginMan::isCardUnformatted) goes to 13 (ask to format), 1 to 16 (create the save), 5 or 6 to 25 (damaged data), anything else to
  * 9 (error popup).
  */
 void cFEStateNetAccountMem::updateSaveReadStep()
@@ -2687,10 +2687,10 @@ INCLUDE_ASM("fe/festatenetconfig", onUpdate__21cFEStateNetAccountMem);
 /**
  * Runs one frame of the account memory-card popup: polls the card and steps the current card state.
  *
- * Updates the card object SharedLoginMan (cSharedLoginMan_update) and copies its status word into miError; when cSharedLoginMan_hasCardChanged
+ * Updates the card object SharedLoginMan (cSharedLoginMan_update) and copies its status word into miError; when cSharedLoginMan::hasCardChanged
  * reports a card change it sets mbCardError (and error 2 if none). Then by miState: the start steps 0, 5, 11 and 19
  * advance to 1, 6, 12 and 20 with cFEStateNetAccountMem::setStep; 1, 2, 6, 8, 12, 14, 16, 20, 22, 26 and 27 run their step helpers
- * (cFEStateNetAccountMem::updateCheckCardStep .. cFEStateNetAccountMem::updateRecreateSaveStep); the popup-wait states 7, 13, 21 and 25 call cSharedLoginMan_recheckCard on the card; 28 and
+ * (cFEStateNetAccountMem::updateCheckCardStep .. cFEStateNetAccountMem::updateRecreateSaveStep); the popup-wait states 7, 13, 21 and 25 call cSharedLoginMan::recheckCard on the card; 28 and
  * 29 do nothing.
  */
 void cFEStateNetAccountMem::onUpdate()
@@ -2759,10 +2759,10 @@ static inline bool IsMode_001B7E40(int m)
  * Shows the result popup of a failed account memory-card step, chosen by the card error.
  *
  * Default: one OK option and no text. 2: when no card request ran (mbCardBusy 0) "kT_MEMOVNotFormattedPS2" for an
- * available, unformatted card (cSharedLoginMan_isCardUnformatted), else cFEStateNetAccountMem::formatNotDetectedText's not-detected text; when one ran, cFEStateNetAccountMem::formatFailedText's
+ * available, unformatted card (cSharedLoginMan::isCardUnformatted), else cFEStateNetAccountMem::formatNotDetectedText's not-detected text; when one ran, cFEStateNetAccountMem::formatFailedText's
  * failure text. 3: "kT_MEMOnlineTooBigPS2" (17 KB needed). 5: in step 3 "kT_MEMOnlineCorruptPS2", else cFEStateNetAccountMem::formatFailedText.
  * 1, 4 and 6-24: cFEStateNetAccountMem::formatFailedText. 0: only when the format failed (manager state 22): "kT_MEMOVNotDetectedPS2" with no
- * card (cSharedLoginMan_isCardMissing), else "kT_MEMFEFormatFailed". Those get Retry / Continue. Except for 2, 3 and 5-in-step-3,
+ * card (cSharedLoginMan::isCardMissing), else "kT_MEMFEFormatFailed". Those get Retry / Continue. Except for 2, 3 and 5-in-step-3,
  * mbCardError replaces the text with "kT_POPUPCMNCardRemoved" (Retry / Continue). In step 23 the options
  * become a single Continue. Shown with cFEStateNetAccountMem::showPopup (id -1 with two options, 0 with one; slot "1").
  *
@@ -2975,7 +2975,7 @@ extern "C" int getErrorStep__21cFEStateNetAccountMemi(cFEStateNetAccountMem* sel
  *
  * Results are reported to mpParentState's slot 17 on kONPOPUPDESTROY (closed); a result is itself a popup event (0xF
  * option 0, 0x10 option 1, 0x11 option 2). States 7/13/21/25 (card prompts): kONSCREENPOPUPOPTION0 goes to
- * cFEStateNetAccountMem::getErrorStep's follow-up step for the state when the card changed (cSharedLoginMan_isCardMissing; error 2) or mbCardError is set
+ * cFEStateNetAccountMem::getErrorStep's follow-up step for the state when the card changed (cSharedLoginMan::isCardMissing; error 2) or mbCardError is set
  * (error 6), else to the popup's next state (+0x18) when nonzero; kONSCREENPOPUPOPTION1 / kONSCREENPOPUPPREV set
  * miResult 0x11 (in 7/13/25) or 0x10; kONPOPUPDESTROY reports miResult. State 3: OPTION0 restarts from miStartState
  * when miMiscData is set (else result 0x10), OPTION1 / PREV result 0xF. States 9/15/17/28: OPTION0 result 0x11,

@@ -66,8 +66,8 @@ extern "C" void MEM_fill(void* p, int v, int n);
  * Builds the main menu ("07main_men"), shuts the online layer down and counts the connected controllers.
  *
  * Clears the option block cBERules_mRules, the choice flag (mGoToNextState) and the Circle counter (mHackCheatTotal);
- * destroys the voice object, BuddyMan, LobbyMan, cGameComm and cCommSystem (cVoipMan_destroyInstance, BuddyMan_destroyInstance,
- * LobbyMan_destroyInstance, cGameComm_destroy, cCommSystem_destroy); clears bIsNetworkGame and calls the network interface's slot
+ * destroys the voice object, BuddyMan, LobbyMan, cGameComm and cCommSystem (cVoipMan::destroyInstance, BuddyMan::destroyInstance,
+ * LobbyMan::destroyInstance, cGameComm::destroy, cCommSystem::destroy); clears bIsNetworkGame and calls the network interface's slot
  * 1; sets the FE music state 1; stores the number of active pads (the UI input's setPadNum / isActive, slots 44 / 45)
  * in mNumOfCtrl.
  */

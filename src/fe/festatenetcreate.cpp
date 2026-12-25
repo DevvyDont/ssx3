@@ -1107,7 +1107,7 @@ extern "C" void markChangedFields__19cFEStateCreateStep1(cFEStateCreateStep1* se
  * Calls cFEStateCreateStep1::markChangedFields to set the change flags. When none of mChangeMail, mChangePassword and mChangeSpam is set it
  * switches to a new cFEStateSelectPersona (cMemMan_alloc(0x6D8) + its constructor, handed to cFEStateNet::pushState). Otherwise
  * it shows a buttonless popup "kT_POPUP210EditingAccount" (miMiscData 0x81D, mbReceivePrev 0) and sends the account to
- * the lobby server with LobbyMan_editAccount (the "edit" request).
+ * the lobby server with LobbyMan::editAccount (the "edit" request).
  */
 void cFEStateCreateStep1::submitAccountEdit()
 {
@@ -1377,8 +1377,8 @@ INCLUDE_ASM("fe/festatenetcreate", submitAccount__19cFEStateCreateStep2i);
  * Shows the "submitting" popup and starts sending the new account to the lobby server.
  *
  * The buttonless popup says "kT_POPUP211Submitting" (miMiscData 0x820, mbReceivePrev 0). With @p connectFirst set it connects to
- * the lobby first (LobbyMan_connect(LobbyMan_mLobbyMan, 0)); otherwise it sends the account form at LobbyMan + 0x260
- * directly (LobbyMan_createAccount, the create-account request). cFEStateCreateStep2::onWidgetEvent passes 1, cFEStateCreateStep2::onParentEmailPopupEvent 0.
+ * the lobby first (LobbyMan::connect(LobbyMan_mLobbyMan, 0)); otherwise it sends the account form at LobbyMan + 0x260
+ * directly (LobbyMan::createAccount, the create-account request). cFEStateCreateStep2::onWidgetEvent passes 1, cFEStateCreateStep2::onParentEmailPopupEvent 0.
  *
  * @param connectFirst  nonzero to connect first; 0 to send the account now
  */
@@ -1450,10 +1450,10 @@ extern "C" void handleAccountError__19cFEStateCreateStep2PQ26online10ErrorEvent(
 /**
  * Handles the lobby events cFEStateCreateStep2 cares about (its vtable slot 31), passing the rest to cFEStateNet's.
  *
- * kNetEvent_LobbyConnect (lobby connected) sends the new-account form at LobbyMan + 0x260 (LobbyMan_createAccount, the
+ * kNetEvent_LobbyConnect (lobby connected) sends the new-account form at LobbyMan + 0x260 (LobbyMan::createAccount, the
  * create-account request); kNetEvent_AccountCreated (account created) shows the yes/no popup
  * "kT_POPUP211Congratulations2" (miMiscData 0x81F, mbReceivePrev 0); kNetEvent_Authentication (logged in) resets the
- * new-account form (LobbyMan_resetNewAccount) and switches to a new cFEStateSelectPersona (cMemMan_alloc 0x6D8, handed to
+ * new-account form (LobbyMan::resetNewAccount) and switches to a new cFEStateSelectPersona (cMemMan_alloc 0x6D8, handed to
  * cFEStateNet::pushState); kNetEvent_Error (a lobby error reply) goes to cFEStateCreateStep2::handleAccountError with @p data. Any other id goes to
  * cFEStateNet::onNetEvent and its result is returned.
  *
@@ -1562,8 +1562,8 @@ static inline void* GetSession_001BADE8()
  * logs out and opens the account memory-card popup.
  *
  * On kONSCREENPOPUPOPTION0 (first option) or kONSCREENPOPUPPREV (back) it runs the default handler
- * (cFEStateNet::onPopupEvent), creates BuddyMan when needed (BuddyMan_createInstance, then BuddyMan_reconnect if BuddyMan_isLoggedIn says it
- * is not running), logs it out (BuddyMan_disconnect), disconnects the lobby (LobbyMan_disconnect) and pushes a new
+ * (cFEStateNet::onPopupEvent), creates BuddyMan when needed (BuddyMan::createInstance, then BuddyMan::reconnect if BuddyMan_isLoggedIn says it
+ * is not running), logs it out (BuddyMan::disconnect), disconnects the lobby (LobbyMan::disconnect) and pushes a new
  * cFEStateNetAccountMem (mode 0, no name or password; miMiscData 0x832) as a popup (cUIStateStack_pushPopup on the
  * state stack reached through mpScreen). Any other event only runs cFEStateNet::onPopupEvent.
  *
@@ -1599,7 +1599,7 @@ INCLUDE_ASM("fe/festatenetcreate", onAccountMemPopupEvent__19cFEStateCreateStep2
  * cFEStateNet::onPopupEvent. On kONPOPUPDESTROY (closed) it runs cFEStateNet::onPopupEvent and then, with mbSaveAccount
  * set, shows the yes/no popup "kT_POPUP204SaveAccount" (miMiscData 0x81F); otherwise it shows "kT_POPUP201Verify" with
  * a "kT_BTNCancel" option (miMiscData 0x80E), copies mpAccount->mName and mPassword into LobbyMan's user name and
- * password (LobbyMan + 0x48 / 0x4C) and sends the login request LobbyMan_authenticate. mbSaveAccount is cleared afterwards.
+ * password (LobbyMan + 0x48 / 0x4C) and sends the login request LobbyMan::authenticate. mbSaveAccount is cleared afterwards.
  * Other events only run cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
@@ -1709,7 +1709,7 @@ INCLUDE_ASM("fe/festatenetcreate", onSaveAccountPopupEvent__19cFEStateCreateStep
  * kONSCREENPOPUPOPTION0 (yes) runs cFEStateNet::onPopupEvent and pushes a new cFEStateNetAccountMem in mode 1 with
  * mpAccount's mName and mPassword (miMiscData 0x82C) as a popup (cUIStateStack_pushPopup). OPTION1 (no) and
  * kONSCREENPOPUPPREV (back) run cFEStateNet::onPopupEvent, show "kT_POPUP201Verify" with a "kT_BTNCancel" option
- * (miMiscData 0x80E), copy the name and password into LobbyMan + 0x48 / 0x4C and send the login request LobbyMan_authenticate.
+ * (miMiscData 0x80E), copy the name and password into LobbyMan + 0x48 / 0x4C and send the login request LobbyMan::authenticate.
  * Other events only run cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
@@ -2393,7 +2393,7 @@ INCLUDE_ASM("fe/festatenetcreate", resubmitAccount__23cFEStateCreateDuplicate);
  * Shows the "submitting" popup and resends the new-account form after the player picked or typed another name.
  *
  * The buttonless popup says "kT_POPUP211Submitting" (miMiscData 0x820, mbReceivePrev 0); the form at LobbyMan + 0x260
- * is sent with LobbyMan_createAccount (the create-account request). Called from cFEStateCreateDuplicate::onWidgetEvent for the
+ * is sent with LobbyMan::createAccount (the create-account request). Called from cFEStateCreateDuplicate::onWidgetEvent for the
  * account case.
  */
 void cFEStateCreateDuplicate::resubmitAccount()
@@ -2417,7 +2417,7 @@ INCLUDE_ASM("fe/festatenetcreate", createPersona__23cFEStateCreateDuplicatePCc);
  *
  * A short name shows "kT_POPUP220PersonaNameLength" with one "kT_BTNOK" option (miMiscData 0x814). Otherwise a
  * buttonless "kT_POPUP220SubmittingPersona" popup (miMiscData 0x815, mbReceivePrev 0) is shown and the name goes to
- * LobbyMan_createPersona (the create-persona request).
+ * LobbyMan::createPersona (the create-persona request).
  *
  * @param name  the chosen suggestion or the typed name
  */
@@ -2485,7 +2485,7 @@ INCLUDE_ASM("fe/festatenetcreate", onNetEvent__23cFEStateCreateDuplicateiPv);
  * Handles the lobby events of the duplicate-name screen (vtable slot 31), passing the rest to cFEStateNet's handler.
  *
  * kNetEvent_AccountCreated (account created) shows the yes/no popup "kT_POPUP211Congratulations2" (miMiscData 0x81F,
- * mbReceivePrev 0). kNetEvent_Authentication (logged in) resets the new-account form (LobbyMan_resetNewAccount) and falls through
+ * mbReceivePrev 0). kNetEvent_Authentication (logged in) resets the new-account form (LobbyMan::resetNewAccount) and falls through
  * to kNetEvent_PersonaCreated, which switches to a new cFEStateSelectPersona (cMemMan_alloc 0x6D8, cFEStateNet::pushState).
  * kNetEvent_Error with status 'dupl' (the name is still taken) closes the top popup (cUIStateStack_pop on the engine's
  * state stack) when the open popup is the 0x820 or 0x815 "submitting" one, then shows the new suggestions
@@ -2594,8 +2594,8 @@ static inline void* GetSession_001BC728()
  * back it logs out and opens the account memory-card popup.
  *
  * Identical to cFEStateCreateStep2's cFEStateCreateStep2::onVerifyPopupEvent: on kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it runs
- * cFEStateNet::onPopupEvent, makes sure BuddyMan exists and is started (BuddyMan_createInstance, BuddyMan_isLoggedIn, BuddyMan_reconnect),
- * logs it out (BuddyMan_disconnect), disconnects the lobby (LobbyMan_disconnect) and pushes a new cFEStateNetAccountMem (mode 0,
+ * cFEStateNet::onPopupEvent, makes sure BuddyMan exists and is started (BuddyMan::createInstance, BuddyMan_isLoggedIn, BuddyMan::reconnect),
+ * logs it out (BuddyMan::disconnect), disconnects the lobby (LobbyMan::disconnect) and pushes a new cFEStateNetAccountMem (mode 0,
  * miMiscData 0x832) as a popup (cUIStateStack_pushPopup). Other events only run cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
@@ -2627,7 +2627,7 @@ INCLUDE_ASM("fe/festatenetcreate", onSaveAccountPopupEvent__23cFEStateCreateDupl
  * Identical to cFEStateCreateStep2's cFEStateCreateStep2::onSaveAccountPopupEvent: kONSCREENPOPUPOPTION0 pushes a cFEStateNetAccountMem in mode 1 with
  * mpAccount's mName and mPassword (miMiscData 0x82C); OPTION1 and kONSCREENPOPUPPREV show "kT_POPUP201Verify" with
  * "kT_BTNCancel" (miMiscData 0x80E), copy the name and password into LobbyMan + 0x48 / 0x4C and send the login request
- * LobbyMan_authenticate. Every event also runs cFEStateNet::onPopupEvent first.
+ * LobbyMan::authenticate. Every event also runs cFEStateNet::onPopupEvent first.
  *
  * @param popup  the popup that sent the event
  * @param kind  the popup event
@@ -2679,7 +2679,7 @@ INCLUDE_ASM("fe/festatenetcreate", onAccountMemPopupEvent__23cFEStateCreateDupli
  * kONPOPUPDESTROY it runs cFEStateNet::onPopupEvent and,
  * with mbAskSave set, shows the yes/no "kT_POPUP204SaveAccount" (miMiscData 0x81F, mbReceivePrev 0, miDefaultOption 0);
  * otherwise it shows "kT_POPUP201Verify" with "kT_BTNCancel" (miMiscData 0x80E), copies mpAccount->mName and mPassword
- * into LobbyMan + 0x48 / 0x4C and sends the login request LobbyMan_authenticate. mbAskSave is cleared afterwards.
+ * into LobbyMan + 0x48 / 0x4C and sends the login request LobbyMan::authenticate. mbAskSave is cleared afterwards.
  *
  * @param popup  the popup that sent the event
  * @param event  the popup event

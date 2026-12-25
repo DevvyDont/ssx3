@@ -136,7 +136,7 @@ extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);
  * chat packet is queued (cGameComm_getQueuedChat into mszChatBuff), hides "helptext" and "helptexts" and shows "textScrollChat"
  * with "<opponent's name>: <message>" (the network options' strOpponentName), scrolled by trimAndRestoreTextScroll from the
  * scroll's counters at +0xC4/+0xC6/+0xC8. The 0x41 size passed for the 0x40-byte buffer is not checked by
- * cGameComm_readPacket, which copies the whole payload (up to 236 bytes).
+ * cGameComm::readPacket, which copies the whole payload (up to 236 bytes).
  *
  * @return 1 when a chat message was shown, else 0 (On Tour returns bool)
  */
@@ -1515,8 +1515,8 @@ static inline bool notMode4_0020CA10(signed char* g)
  * Pauses the game by opening the pause overlay that fits the current game.
  *
  * Online (cBENetworkInterface_networkOpt.bIsNetworkGame) it first, when cGameComm_mGameComm exists, sends the
- * controller-unplugged command (cGameComm_sendUnplugCmd) if SSXApp->Game's ControllerUnplugged is set, sends the pause command
- * (cGameComm_sendPauseCmd with 1) and starts mPauseTimeout = 3600 and mOverlayTimeout = 1800; then triggers
+ * controller-unplugged command (cGameComm::sendUnplugCmd) if SSXApp->Game's ControllerUnplugged is set, sends the pause command
+ * (cGameComm::sendPauseCmd with 1) and starts mPauseTimeout = 3600 and mOverlayTimeout = 1800; then triggers
  * kOVSTATE_PAUSE_ONLINE. Offline: kOVSTATE_PAUSE_BIGCHAL while a local mission is active
  * (cWScriptMan_isLocalMissionActive), else kOVSTATE_PAUSE_COMPETE on kGAMEPATH_WORLDCIRCUIT outside
  * kGAMEMODE_FREERIDE, kOVSTATE_PAUSE_SPOKE in game state kGFSM_SectionLoad (mCurrentStateID), kOVSTATE_PAUSE_FREERIDE
@@ -1672,7 +1672,7 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_gotoNextOverlay);
  * Clears cOVStateManager_mStatus and switches on the current UI state's overlay id (+0x98): after results
  * (kOVSTATE_HEAT_STANDINGS, kOVSTATE_FINAL_STANDINGS, kOVSTATE_PEAKCHAL_RESULTS) acts on cOVStateManager_mMiscData
  * (open the map with style 1, restart via cGame_setState, show a replay, leave an online game with
- * cGameComm_localDisconnected and cGame_exit...); after kOVSTATE_TOPTIMES and kOVSTATE_REWARDS shows rewards or the
+ * cGameComm::localDisconnected and cGame_exit...); after kOVSTATE_TOPTIMES and kOVSTATE_REWARDS shows rewards or the
  * results overlay (cOVStateManager_getResultsOverlay); after the pre-event overlays (kOVSTATE_HEAT_PREEVENT,
  * kOVSTATE_FREESTYLE_PREEVENT, kOVSTATE_CHALLENGE_PREEVENT, kOVSTATE_MULTI_PREEVENT) sets mStatus to kOVSTATUS_EXIT so
  * the next update resumes play.

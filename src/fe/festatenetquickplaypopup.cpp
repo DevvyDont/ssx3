@@ -277,9 +277,9 @@ extern "C" void setOptionsLocked__25cFEStateNetQuickPlayPopupi(cFEStateNetQuickP
  * Handles the quick-match popup: OK starts or aborts the search, back aborts or closes.
  *
  * kONNEXT on mpTextOK: while searching, shows "kT_233AbortingQuickmatch", makes OK static and aborts (cFEStateNetQuickPlayPopup::showOptionsHint(..,
- * 0), LobbyMan_cancelQuickMatch); otherwise clears mbQuickMatchTimeout, sets mbSearching, stores the ranked choice in the network
+ * 0), LobbyMan::cancelQuickMatch); otherwise clears mbQuickMatchTimeout, sets mbSearching, stores the ranked choice in the network
  * options (committed), sets no AI riders, copies the five boxes into miSearchOptions and starts the search
- * (LobbyMan_startQuickMatch with mCurrentCtrl), shows "TextSearching", relabels OK "kT_BTNCancel", sets miBlinkFrames 30 and locks
+ * (LobbyMan::startQuickMatch with mCurrentCtrl), shows "TextSearching", relabels OK "kT_BTNCancel", sets miBlinkFrames 30 and locks
  * the options (cFEStateNetQuickPlayPopup::setOptionsLocked(.., 1)). kONPREV aborts the same way while searching, else tells the parent 0x14.
  * kONOPTION reaches the cFEStateNet handler only while not searching; the rest always do.
  *

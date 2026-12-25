@@ -214,7 +214,7 @@ INCLUDE_ASM("fe/ovstateprivatemessage", onWidgetEvent__23cOVState_PRIVATEMESSAGE
  * stack) and sets this state's mAttrState to mode 7 with mPendingDelete. kONNEXT, while no keyboard is open, opens the
  * keyboard (openKeyboard, empty texts, 61 characters) and calls setIncludeKey(75, 1, 2) on it. kONKEYBOARDEND first
  * shows any incoming message (cGameComm_getQueuedChat, addChatLine), then sends the keyboard's mszEditString when it
- * is not empty (cGameComm_sendChat on cGameComm_mGameComm) and appends it as our own line. Other events go to
+ * is not empty (cGameComm::sendChat on cGameComm_mGameComm) and appends it as our own line. Other events go to
  * cOVState::onWidgetEvent. kONKEYBOARDEND reads mpKeyboard without checking that one is open.
  *
  * @param pWidget  the widget (passed on to cOVState::onWidgetEvent)

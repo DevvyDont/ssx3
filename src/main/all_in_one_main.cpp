@@ -1693,7 +1693,7 @@ int cMCOverlayManager::Callbackpdate()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameComm_stopSyncInput__FPv);
+INCLUDE_ASM("main/all_in_one_main", stopSyncInput__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Stops exchanging input with the peer: clears the game comm's mSyncInput (+0x40).

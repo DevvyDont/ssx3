@@ -9,15 +9,15 @@
 // EA's source: d:/ssx/code/source/online/sharedloginman.cpp (the July 2003 preview's assert strings, with
 // "!SharedLoginMan" and the allocation tag "cSharedLoginMan"). Retail code: online/sharedloginman
 // 0x00265880..0x00265F00.
-// One instance, SharedLoginMan: cSharedLoginMan_createInstance creates it, cSharedLoginMan_destroyInstance destroys it. No On Tour counterpart.
+// One instance, SharedLoginMan: cSharedLoginMan::createInstance creates it, cSharedLoginMan::destroyInstance destroys it. No On Tour counterpart.
 //
-// Size 8: [R] cSharedLoginMan_createInstance: cMemMan_alloc(8, "cSharedLoginMan", 0x20000000) + the constructor cSharedLoginMan::cSharedLoginMan, which runs
-// the init cSharedLoginMan_init (state 1, result 0). No vtable, no base class (the destructor cSharedLoginMan::~cSharedLoginMan is called directly).
+// Size 8: [R] cSharedLoginMan::createInstance: cMemMan_alloc(8, "cSharedLoginMan", 0x20000000) + the constructor cSharedLoginMan::cSharedLoginMan, which runs
+// the init cSharedLoginMan::init (state 1, result 0). No vtable, no base class (the destructor cSharedLoginMan::~cSharedLoginMan is called directly).
 //
-// A FLAT layout, like main/game.h. Evidence tags: [R] the init cSharedLoginMan_init / shutdown cSharedLoginMan_shutdown; [U] how retail
+// A FLAT layout, like main/game.h. Evidence tags: [R] the init cSharedLoginMan::init / shutdown cSharedLoginMan::shutdown; [U] how retail
 // code uses the field (src/online/sharedloginman.cpp, src/fe/feasyncfile.cpp).
 // mState values (cSharedLoginMan_update): 0 shut down, 1 idle; requests 2 read, 6 save, 10 create, 14 library operation 3, 18
-// format (cSharedLoginMan_requestReadAccount .. cSharedLoginMan_requestFormat set them); each request starts in the next state (3, 7, 11, 15 / 19), polls,
+// format (cSharedLoginMan::requestReadAccount .. cSharedLoginMan::requestFormat set them); each request starts in the next state (3, 7, 11, 15 / 19), polls,
 // then moves one state on when done (4, 8, 12, 16) or two on when it failed; 20 / 21 / 22 format results.
 
 #include "layout.h"
@@ -38,22 +38,22 @@ struct cSharedLoginMan {
                                     //     library poll's error (slogin_update)
 
     // Methods bound to their retail symbols by asm labels.
-    void init() __asm__("cSharedLoginMan_init");
-    void shutdown() __asm__("cSharedLoginMan_shutdown");
-    void recheckCard() __asm__("cSharedLoginMan_recheckCard");
-    int getCardFreeSpace() __asm__("cSharedLoginMan_getCardFreeSpace");
-    bool isCardUnformatted() __asm__("cSharedLoginMan_isCardUnformatted");
-    void clearCardChanged() __asm__("cSharedLoginMan_clearCardChanged");
-    int hasCardChanged() __asm__("cSharedLoginMan_hasCardChanged");
-    bool isCardMissing() __asm__("cSharedLoginMan_isCardMissing");
-    void startReadAccount() __asm__("cSharedLoginMan_startReadAccount");
-    void requestReadAccount() __asm__("cSharedLoginMan_requestReadAccount__FPv");
-    void requestSaveAccount() __asm__("cSharedLoginMan_requestSaveAccount__FPv");
-    void requestCreateAccount() __asm__("cSharedLoginMan_requestCreateAccount__FPv");
-    void requestFormat() __asm__("cSharedLoginMan_requestFormat__FPv");
-    void startSaveAccount() __asm__("cSharedLoginMan_startSaveAccount");
-    void startCreateAccount() __asm__("cSharedLoginMan_startCreateAccount");
-    void startFormat() __asm__("cSharedLoginMan_startFormat");
+    void init();
+    void shutdown();
+    void recheckCard();
+    int getCardFreeSpace();
+    bool isCardUnformatted();
+    void clearCardChanged();
+    int hasCardChanged();
+    bool isCardMissing();
+    void startReadAccount();
+    void requestReadAccount();
+    void requestSaveAccount();
+    void requestCreateAccount();
+    void requestFormat();
+    void startSaveAccount();
+    void startCreateAccount();
+    void startFormat();
     void func_00265E20() __asm__("func_00265E20__FPv");
     void func_00265EC8() __asm__("func_00265EC8");
 
@@ -61,8 +61,8 @@ struct cSharedLoginMan {
     cSharedLoginMan();
     ~cSharedLoginMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    static void createInstance() __asm__("cSharedLoginMan_createInstance");
-    static void destroyInstance() __asm__("cSharedLoginMan_destroyInstance");
+    static void createInstance();
+    static void destroyInstance();
 };
 
 CHECK_OFFSET(cSharedLoginMan, mState, 0x0);

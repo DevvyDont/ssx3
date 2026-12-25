@@ -153,7 +153,7 @@ struct sRelocCtx {
  * Checks the image (elfModule_open, -1), finds its "reloctable" symbol (-2), and relocates .text, .data and .rodata with
  * the context {size of the import table DirtyDnas_importTable, that symbol, DirtyDnas_importTable}, so the module's references into its
  * own reloctable resolve to the game's functions. Then looks up DirtyDnasRelInit / Updt / Exit into DirtyDnas_relInitEntry /
- * DirtyDnas_relUpdtEntry / DirtyDnas_relExitEntry (-3 .. -5) and flushes the data and instruction caches. The DNAS manager (DNASMan_updateLoadProgram)
+ * DirtyDnas_relUpdtEntry / DirtyDnas_relExitEntry (-3 .. -5) and flushes the data and instruction caches. The DNAS manager (DNASMan::updateLoadProgram)
  * calls it with the file it loaded.
  *
  * @param image  the image
@@ -206,7 +206,7 @@ INCLUDE_ASM("seg/seg_2FDDC8", DirtyDnas_init);
 /**
  * Calls the DNAS module's DirtyDnasRelInit with @p initParams and 0x1020000.
  *
- * @param initParams  the DNAS parameters (DNASMan_startCheck passes its block at +0x24)
+ * @param initParams  the DNAS parameters (DNASMan::startCheck passes its block at +0x24)
  */
 void DirtyDnas_init(int initParams) {
     DirtyDnas_relInitEntry[0](initParams, 0x1020000);
@@ -221,7 +221,7 @@ extern int (*DirtyDnas_relUpdtEntry[])(void);
 /**
  * Calls the DNAS module's DirtyDnasRelUpdt (the caller's argument passes through) and returns its result.
  *
- * @return the module's result (DNASMan_updateResult goes on to Exit once it is 0)
+ * @return the module's result (DNASMan::updateResult goes on to Exit once it is 0)
  */
 int DirtyDnas_update(void) {
     return DirtyDnas_relUpdtEntry[0]();

@@ -73,7 +73,7 @@ INCLUDE_ASM("online/gamecomm", cGameComm_construct);
 /**
  * Creates the game comm singleton: 0x5F0 bytes tagged "cGameComm", constructed by cGameComm::cGameComm.
  *
- * Stores the result in cGameComm_mGameComm; cGameComm_destroy destroys it.
+ * Stores the result in cGameComm_mGameComm; cGameComm::destroy destroys it.
  *
  * @param channel  the cCommSystem channel index the game link uses (stored in mChannel)
  * @param isServer  nonzero to run the server side of the handshake (mServer)
@@ -84,7 +84,7 @@ extern "C" void cGameComm_construct(int channel, int isServer) {
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_destroy);
+INCLUDE_ASM("online/gamecomm", destroy__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Destroys the online game link, if there is one.
@@ -109,7 +109,7 @@ extern "C" void MEM_fill_6C78(void* p, int c, int n) __asm__("MEM_fill");
  * Constructs the online game link: the handshake state, timers, counters and empty packet queues.
  *
  * Stores the cCommSystem channel index in mChannel and @p isServer in mServer, sets mState to kGameComm_Init through
- * cGameComm_setState, and sizes mBEBufferSize with cBENetworkInterface::getSyncDataSize (cBENetworkInterface::getSyncDataSize) on BE interface
+ * cGameComm::setState, and sizes mBEBufferSize with cBENetworkInterface::getSyncDataSize (cBENetworkInterface::getSyncDataSize) on BE interface
  * 7. Then: mConnected 1, mSyncInput 1, mWaitingTimer 30, mPingResult 1, mLoading 1, mOverlayTimeout/mPauseTimeout -1,
  * mNumSamples 3, both mNetLatency entries and mLatency to the default frame time (SSXApp->TimerPeriod), mRaceStartTime
  * to the current time (TimerTick / TimerHz), and the other flags, counters and ping state to 0. The five 32-slot packet
@@ -249,17 +249,17 @@ cGameComm::~cGameComm()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_setState);
+INCLUDE_ASM("online/gamecomm", setState__9cGameComm9tGameComm);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cGameComm_calcLatency(cGameComm* arg0);
-extern "C" void cGameComm_armLinkTimeout(cGameComm*, int, int);
+extern "C" void calcLatency__9cGameComm(cGameComm* arg0);
+extern "C" void armLinkTimeout__9cGameCommii(cGameComm*, int, int);
 /**
  * Switches the handshake and race state machine (mState) to a new tGameComm state.
  *
- * Entering GameActive (14) computes the latency (cGameComm_calcLatency), arms a 3600-frame link timeout and clears the
+ * Entering GameActive (14) computes the latency (cGameComm::calcLatency), arms a 3600-frame link timeout and clears the
  * flag cd_discTrayOpenedFlag (clearDiscTrayOpened); GameOver (15) clears the waiting message and the peer's pause; the states 1, 3, ...,
- * 13 (each step's start, not its Wait) arm an 1800-frame timeout. cGameComm_armLinkTimeout skips arming while either side is
+ * 13 (each step's start, not its Wait) arm an 1800-frame timeout. cGameComm::armLinkTimeout skips arming while either side is
  * paused before the start gate.
  *
  * @param mode  the new tGameComm state
@@ -300,7 +300,7 @@ void cGameComm::setState(tGameComm mode)
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_update);
+INCLUDE_ASM("online/gamecomm", update__9cGameComm);
 #ifdef SKIP_ASM
 // PORT: several callees are defined later in the unit with their own parameter types; bind local views by asm label
 extern "C" int PingRpc_request_70D8(void* sock, int a1, char* tag, int n) __asm__("PingRpc_request");
@@ -312,21 +312,21 @@ extern "C" int PingRpc_pollResponse_70D8(void* sock, char* buf, int* len, int* i
  * While the ping server is active (mPingTimer > 0) it counts it down, reads replies from mPingSocket (PingRpc_pollResponse)
  * and stops when one matches a sent ping id (mPingID), else sends up to 4 "SSXPingServer" pings (PingRpc_request), one
  * every 5 frames. Then mStallTimer drops by 0.15 (not below 0), mUnPauseTimer counts down, and it runs
- * cGameComm_updateMessageDisplay, cGameComm_updateTimeout (timeouts) and cGameComm_checkErrors (checkErrors; an error
- * returns), cGameComm_updateReadQueue (updateReadQueue), cGameComm_updateWriteQueue, cGameComm_asyncReadUpdate /
- * cGameComm_asyncWriteUpdate (async read / write updates) and cGameComm_updateCmdQueue (updateCmdQueue), and checks
+ * cGameComm::updateMessageDisplay, cGameComm::updateTimeout (timeouts) and cGameComm::checkErrors (checkErrors; an
+ * error returns), cGameComm::updateReadQueue (updateReadQueue), cGameComm::updateWriteQueue, cGameComm::asyncReadUpdate
+ * / cGameComm::asyncWriteUpdate (async read / write updates) and cGameComm::updateCmdQueue (updateCmdQueue), and checks
  * errors again.
  *
  * Last comes the handshake on mState: the server sends its settings (mServerSettings, 0x2C bytes), receives the
  * client's (mClientBroadBand / mClientSignature, 0x14 bytes), sends then receives the BE sync data (mBEBuffer,
  * getSyncData/setSyncData on BE interface 7) and exchanges latencies (mNetLatency, measured with
- * cCommSystem_getLatency), moving through states 1..13 to kGameComm_GameActive (14), where cGameComm_checkActive runs
- * each frame. The client walks the same states with every send and receive swapped. Sends use cGameComm_asyncWrite /
- * cGameComm_asyncWriteComplete (asyncWrite / complete), receives cGameComm_asyncRead / cGameComm_asyncReadComplete.
+ * cCommSystem::getLatency), moving through states 1..13 to kGameComm_GameActive (14), where cGameComm::checkActive runs
+ * each frame. The client walks the same states with every send and receive swapped. Sends use cGameComm::asyncWrite /
+ * cGameComm::asyncWriteComplete (asyncWrite / complete), receives cGameComm::asyncRead / cGameComm::asyncReadComplete.
  *
  * @param vs  the game link (this)
  */
-// PORT: the unit declares cGameComm_update as (void*)
+// PORT: the unit declares cGameComm::update as (void*)
 void cGameComm::update()
 {
     if (mPingTimer > 0) {
@@ -533,7 +533,7 @@ void cGameComm::update()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_localDisconnected);
+INCLUDE_ASM("online/gamecomm", localDisconnected__9cGameCommb);
 #ifdef SKIP_ASM
 /**
  * Marks this machine as disconnected from the online game.
@@ -557,7 +557,7 @@ void cGameComm::localDisconnected(bool force)
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_setCommError);
+INCLUDE_ASM("online/gamecomm", setCommError__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Records the first comm error of the session for the results report.
@@ -586,14 +586,14 @@ void cGameComm::setCommError()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_updateTimeout);
+INCLUDE_ASM("online/gamecomm", updateTimeout__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Counts down the game link's overlay and pause timeouts.
  *
  * Only without an error display, while not alone, and with no error or no race in progress: mOverlayTimeout counts down
  * when positive unless both players are in the pause menu, and mPauseTimeout counts down when positive.
- * cGameComm_update calls it.
+ * cGameComm::update calls it.
  *
  */
 void cGameComm::updateTimeout()
@@ -614,18 +614,19 @@ void cGameComm::updateTimeout()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_checkErrors);
+INCLUDE_ASM("online/gamecomm", checkErrors__9cGameComm);
 #ifdef SKIP_ASM
-extern "C" void cGameComm_displayError(cGameComm* self);
-extern "C" void cGameComm_updateDisplayError(cGameComm* self);
+extern "C" void displayError__9cGameComm(cGameComm* self);
+extern "C" void updateDisplayError__9cGameComm(cGameComm* self);
 
 /**
  * Checks the game link for errors and starts the error display; returns whether there is one.
  *
- * In order: a running error display is updated (cGameComm_updateDisplayError); an existing error returns true; a remote
- * end of game, a channel error (cCommSystem_getError, also cGameComm_setCommError), 3 or more of the local or remote counts
+ * In order: a running error display is updated (cGameComm::updateDisplayError); an existing error returns true; a
+ * remote end of game, a channel error (cCommSystem::getError, also cGameComm::setCommError), 3 or more of the local or
+ * remote counts
  * +0x54 / +0x58 (mCheating 3), 6 or more pauses (mCheating 2), mStallTimer reaching 3600 or the link timeout +0x94
- * running out (+0x2C set, cGameComm_setCommError) each show the error (cGameComm_displayError) and return true.
+ * running out (+0x2C set, cGameComm::setCommError) each show the error (cGameComm::displayError) and return true.
  *
  * @return true when there is an error
  */
@@ -680,9 +681,9 @@ bool cGameComm::checkErrors()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_displayError);
+INCLUDE_ASM("online/gamecomm", displayError__9cGameComm);
 #ifdef SKIP_ASM
-extern "C" void cVoipMan_disconnect_78F8(int) __asm__("cVoipMan_disconnect");
+extern "C" void cVoipMan_disconnect_78F8(int) __asm__("disconnect__8cVoipMan");
 extern int VoipMan;
 
 /**
@@ -690,7 +691,7 @@ extern int VoipMan;
  *
  * Always clears the waiting message, the peer's pause and the unpause flag and timer. On the first error
  * only, it sets mCheating[0] to 4 if this machine's controller is unplugged mid-race with no other error,
- * closes the voice link (cVoipMan_disconnect on VoipMan, probably cVoipMan), lets the connection popup close,
+ * closes the voice link (cVoipMan::disconnect on VoipMan, probably cVoipMan), lets the connection popup close,
  * clears mSyncInput and mConnected, sets mError and mDisplayError and runs updateDisplayError.
  */
 void cGameComm::displayError()
@@ -721,7 +722,7 @@ void cGameComm::displayError()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_updateDisplayError);
+INCLUDE_ASM("online/gamecomm", updateDisplayError__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Counts down a pending error display and then raises the online-error overlay.
@@ -752,7 +753,7 @@ void cGameComm::updateDisplayError()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_checkActive);
+INCLUDE_ASM("online/gamecomm", checkActive__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Watches the game link for a stalled or silent peer.
@@ -804,14 +805,14 @@ void cGameComm::checkActive()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_readPacket);
+INCLUDE_ASM("online/gamecomm", readPacket__9cGameCommiPvi);
 #ifdef SKIP_ASM
-extern "C" void cGameComm_updateReadQueue(cGameComm* c);
+extern "C" void updateReadQueue__9cGameComm(cGameComm* c);
 
 /**
  * Pops the oldest received packet of one type and copies its payload out.
  *
- * Returns 0 after a link error. Otherwise it first queues newly received packets (cGameComm_updateReadQueue,
+ * Returns 0 after a link error. Otherwise it first queues newly received packets (cGameComm::updateReadQueue,
  * updateReadQueue), then copies and frees the oldest packet of type @p ch. An input packet (type 0) also
  * clears the silence counters and the waiting message, and an armed link timeout is re-armed to 1800 frames.
  *
@@ -846,7 +847,7 @@ int cGameComm::readPacket(int ch, void* dst, int maxsize)
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_updateReadQueue);
+INCLUDE_ASM("online/gamecomm", updateReadQueue__9cGameComm);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
@@ -861,8 +862,8 @@ static inline int queueFull_7CD8(tGameCommQueue* q)
 /**
  * Moves received packets into the game link's per-type queues.
  *
- * While the link has no error (mError): a packet already held (mPacketCache) or a new one (cGameComm_allocPacket,
- * filled by cCommSystem_readPacket from the link's channel mChannel, up to 0xF0 bytes) goes to the read queue of its
+ * While the link has no error (mError): a packet already held (mPacketCache) or a new one (cGameComm::allocPacket,
+ * filled by cCommSystem::readPacket from the link's channel mChannel, up to 0xF0 bytes) goes to the read queue of its
  * type byte (mReadQueue, 32 slots each); a packet that could not be filled is deleted and the loop ends. It also
  * stops, keeping the packet held, when that queue has 31 or more packets.
  *
@@ -887,13 +888,13 @@ void cGameComm::updateReadQueue()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_updateWriteQueue);
+INCLUDE_ASM("online/gamecomm", updateWriteQueue__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Sends the packets waiting in the write queue, oldest first, until the channel refuses one.
  *
- * Each packet goes to the comm system's writePacket for this link's channel (cCommSystem_writePacket); a sent packet is
- * popped and freed (cGameComm_freePacket). It stops at once after a link error.
+ * Each packet goes to the comm system's writePacket for this link's channel (cCommSystem::writePacket); a sent packet
+ * is popped and freed (cGameComm_freePacket). It stops at once after a link error.
  */
 void cGameComm::updateWriteQueue()
 {
@@ -916,15 +917,15 @@ void cGameComm::updateWriteQueue()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_writePacket);
+INCLUDE_ASM("online/gamecomm", writePacket__9cGameCommiPCvi);
 #ifdef SKIP_ASM
 /**
  * Sends a packet to the peer, queueing it when it cannot go out now.
  *
- * Returns 0 after a link error (mError). Otherwise flushes the write queue (cGameComm_updateWriteQueue), builds the
+ * Returns 0 after a link error (mError). Otherwise flushes the write queue (cGameComm::updateWriteQueue), builds the
  * packet: type byte, player id 0, size @p len + 4 and the data. When the write queue (mWriteQueue) is empty and the
- * channel (mChannel) takes it (cCommSystem_writePacket) it is sent at once; otherwise a copy (cGameComm_allocPacket) is
- * queued.
+ * channel (mChannel) takes it (cCommSystem::writePacket) it is sent at once; otherwise a copy (cGameComm::allocPacket)
+ * is queued.
  *
  * @param type  the packet type
  * @param data  the data
@@ -953,7 +954,7 @@ bool cGameComm::writePacket(int type, const void* data, int len)
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_updateCmdQueue);
+INCLUDE_ASM("online/gamecomm", updateCmdQueue__9cGameComm);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: the unit declares this as (void*, int, int, int); dst is the packet buffer
@@ -962,10 +963,10 @@ INCLUDE_ASM("online/gamecomm", cGameComm_updateCmdQueue);
 /**
  * Handles the command packets received from the peer.
  *
- * Reads 12-byte packets of type 3 (cGameComm_readPacket) and by the command byte: 0 (pause) arms the link timeout
- * (cGameComm_armLinkTimeout, 3660, forced) unless locally paused, marks the peer paused and counts its pauses (mPauseCount[1]);
+ * Reads 12-byte packets of type 3 (cGameComm::readPacket) and by the command byte: 0 (pause) arms the link timeout
+ * (cGameComm::armLinkTimeout, 3660, forced) unless locally paused, marks the peer paused and counts its pauses (mPauseCount[1]);
  * 1 (unpause) clears the peer's pause, resets the overlay timeout to 1200 when running and arms 1800 frames or
- * cGameComm_setUnPauseTimer; 2 counts mRemoteUnplugCount; 3 sets mSyncWaitComplete; 4 stores the peer's tick
+ * cGameComm::setUnPauseTimer; 2 counts mRemoteUnplugCount; 3 sets mSyncWaitComplete; 4 stores the peer's tick
  * (mAITick[1]) and checksum in its ring (mCheckSumBuffer[1]); 5 marks the peer as exited (mRemoteExitGame,
  * mRemoteDisconnected), records its end time (mRemoteEndTime) and may set mRemoteEndGame.
  */
@@ -1031,10 +1032,10 @@ void cGameComm::updateCmdQueue()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("online/gamecomm", cGameComm_getQueuedChat);
 #ifdef SKIP_ASM
-extern "C" int cGameComm_readPacket_8160(int, int, int, int) __asm__("cGameComm_readPacket");
+extern "C" int cGameComm_readPacket_8160(int, int, int, int) __asm__("readPacket__9cGameCommiPvi");
 
 /**
- * Reads a text message from the peer (a packet of type 1, cGameComm_readPacket).
+ * Reads a text message from the peer (a packet of type 1, cGameComm::readPacket).
  *
  * The chat screens (cOVState::onUpdate_HandleIncomingChat and the trophy screen) call it with a 65-byte buffer.
  *
@@ -1049,7 +1050,7 @@ extern "C" bool cGameComm_getQueuedChat(int gameComm, int data, int maxSize) {
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_allocPacket);
+INCLUDE_ASM("online/gamecomm", allocPacket__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Allocates a 0xF0-byte game packet ("tGameCommPacket", cMemMan_alloc).
@@ -1078,7 +1079,7 @@ void cGameComm::freePacket(int *packet)
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_asyncReadComplete);
+INCLUDE_ASM("online/gamecomm", asyncReadComplete__C9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Tells whether the game link's large read has finished (mAsyncReadData is 0).
@@ -1092,12 +1093,12 @@ bool cGameComm::asyncReadComplete() const
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_asyncRead);
+INCLUDE_ASM("online/gamecomm", asyncRead__9cGameCommPvi);
 #ifdef SKIP_ASM
 /**
  * Starts a large read into a buffer: stores @p data (mAsyncReadData) and @p size (mAsyncReadSize).
  *
- * cGameComm_asyncReadUpdate fills it piece by piece.
+ * cGameComm::asyncReadUpdate fills it piece by piece.
  *
  * @param data  the buffer
  * @param size  bytes to read
@@ -1110,12 +1111,12 @@ void cGameComm::asyncRead(void* data, int size)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("online/gamecomm", cGameComm_asyncReadUpdate);
+INCLUDE_ASM("online/gamecomm", asyncReadUpdate__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Continues a large read: fills the pending buffer from packets of type 2.
  *
- * While a buffer is pending it reads pieces of at most 236 bytes (cGameComm_readPacket), advancing the buffer and
+ * While a buffer is pending it reads pieces of at most 236 bytes (cGameComm::readPacket), advancing the buffer and
  * reducing the size, until no packet is waiting or the size reaches 0 (then the read is cleared).
  *
  */
@@ -1138,7 +1139,7 @@ void cGameComm::asyncReadUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_asyncWriteComplete);
+INCLUDE_ASM("online/gamecomm", asyncWriteComplete__C9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Tells whether the game link's large write has finished (mAsyncWriteData is 0).
@@ -1152,12 +1153,12 @@ bool cGameComm::asyncWriteComplete() const
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_asyncWrite);
+INCLUDE_ASM("online/gamecomm", asyncWrite__9cGameCommPvi);
 #ifdef SKIP_ASM
 /**
  * Starts a large write from a buffer: stores @p data (mAsyncWriteData) and @p size (mAsyncWriteSize).
  *
- * cGameComm_asyncWriteUpdate sends it piece by piece.
+ * cGameComm::asyncWriteUpdate sends it piece by piece.
  *
  * @param data  the buffer
  * @param size  bytes to send
@@ -1170,12 +1171,12 @@ void cGameComm::asyncWrite(void* data, int size)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("online/gamecomm", cGameComm_asyncWriteUpdate);
+INCLUDE_ASM("online/gamecomm", asyncWriteUpdate__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Continues a large write: sends the next piece of the pending buffer as a packet of type 2.
  *
- * Only when the write queue is empty: sends at most 236 bytes (cGameComm_writePacket) and, when that worked, advances the
+ * Only when the write queue is empty: sends at most 236 bytes (cGameComm::writePacket) and, when that worked, advances the
  * buffer and reduces the size, clearing the write when it reaches 0.
  *
  */
@@ -1199,13 +1200,13 @@ void cGameComm::asyncWriteUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_calcLatency);
+INCLUDE_ASM("online/gamecomm", calcLatency__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Sets the game link's latency (mLatency) to the larger of the two measured latencies, at least one frame period
  * (SSXApp +0x14).
  *
- * cGameComm_setState calls it.
+ * cGameComm::setState calls it.
  *
  */
 void cGameComm::calcLatency()
@@ -1223,10 +1224,10 @@ void cGameComm::calcLatency()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("online/gamecomm", cGameComm_getLatency);
+INCLUDE_ASM("online/gamecomm", getLatency__9cGameComm);
 #ifdef SKIP_ASM
 /**
- * Returns the game link's input latency: the channel's latency (cCommSystem_getLatency on channel +0x6C) plus mNumSamples frame
+ * Returns the game link's input latency: the channel's latency (cCommSystem::getLatency on channel +0x6C) plus mNumSamples frame
  * periods (SSXApp +0x14).
  *
  * cInputSync_preupdate divides it by the frame period.
@@ -1241,7 +1242,7 @@ float cGameComm::getLatency()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_startServerPing);
+INCLUDE_ASM("online/gamecomm", startServerPing__9cGameCommii);
 #ifdef SKIP_ASM
 extern "C" int PingRpc_request_83A8(void *, int, char *, int) __asm__("PingRpc_request");
 
@@ -1274,7 +1275,7 @@ void cGameComm::startServerPing(int serverAddr, int durationSecs)
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_syncGame);
+INCLUDE_ASM("online/gamecomm", syncGame__9cGameComm);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill_8448(char* p, int c, int n) __asm__("MEM_fill");
 extern "C" void GMsrand(unsigned int seed);
@@ -1288,7 +1289,7 @@ static inline int ggDropped_8448(cGameComm* gameComm) { return gameComm->mError;
  *
  * Packs this side's BE sync data into mBEBuffer (player 0 on the host; the client first swaps the option
  * records and gives player 1 player 0's controller), saves the AI random state and pumps update
- * (cGameComm_update) until GameActive or an error. Then it runs postInitBE, restores the AI random state from
+ * (cGameComm::update) until GameActive or an error. Then it runs postInitBE, restores the AI random state from
  * mServerSettings, stores mLatency in networkOpt.fLatency, uses 2 input samples per packet when both sides
  * are broadband, and raises a comm error when the two build signatures differ.
  */
@@ -1343,13 +1344,13 @@ void cGameComm::syncGame()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("online/gamecomm", cGameComm_syncWait);
+INCLUDE_ASM("online/gamecomm", syncWait__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Waits for the peer at the end of loading by exchanging the sync-wait command (3).
  *
  * The host sends command 3 first and then waits; the client waits for the host's and then answers. While
- * waiting it pumps update (cGameComm_update) with a 3600-frame link timeout armed, until mSyncWaitComplete or an
+ * waiting it pumps update (cGameComm::update) with a 3600-frame link timeout armed, until mSyncWaitComplete or an
  * error. Afterwards it disarms the timeout (mLinkTimeout) and clears mLoading.
  */
 void cGameComm::syncWait()
@@ -1375,7 +1376,7 @@ void cGameComm::syncWait()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("online/gamecomm", cGameComm_sendPauseCmd);
+INCLUDE_ASM("online/gamecomm", sendPauseCmd__9cGameCommb);
 #ifdef SKIP_ASM
 /**
  * Tells the peer that this machine paused or unpaused, and updates the local pause bookkeeping.
@@ -1421,10 +1422,10 @@ void cGameComm::sendPauseCmd(bool pause)
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_armLinkTimeout);
+INCLUDE_ASM("online/gamecomm", armLinkTimeout__9cGameCommii);
 #ifdef SKIP_ASM
 /**
- * Arms the game link's link timeout (+0x94, which cGameComm_checkErrors counts down).
+ * Arms the game link's link timeout (+0x94, which cGameComm::checkErrors counts down).
  *
  * Stores @p timeoutFrames when @p forceArm is set, when neither player is in the pause menu, or once the start gate is up.
  *
@@ -1440,7 +1441,7 @@ void cGameComm::armLinkTimeout(int timeoutFrames, int forceArm)
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_setUnPauseTimer);
+INCLUDE_ASM("online/gamecomm", setUnPauseTimer__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Starts the 180-frame unpause countdown (mUnPauseTimer) when the race can resume, otherwise clears it.
@@ -1465,7 +1466,7 @@ void cGameComm::setUnPauseTimer()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_setFinishRaceAlone);
+INCLUDE_ASM("online/gamecomm", setFinishRaceAlone__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Lets the local player finish the race alone: clears mWaitingMessage and the peer's pause flag, sets mAlone.
@@ -1482,7 +1483,7 @@ void cGameComm::setFinishRaceAlone()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_gameStartGate);
+INCLUDE_ASM("online/gamecomm", gameStartGate__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Notes that the race's start gate is up: arms the start-gate flag while the game is still running.
@@ -1501,15 +1502,15 @@ void cGameComm::gameStartGate()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_gameStartRace);
+INCLUDE_ASM("online/gamecomm", gameStartRace__9cGameComm);
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_isLoggedIn_8988(BuddyMan *) __asm__("BuddyMan_isLoggedIn");
 
 /**
  * Marks the online race as started and tells the buddy server that this player is racing.
  *
- * Does nothing once the game is over. Creates (BuddyMan_createInstance) and connects (BuddyMan_reconnect) BuddyMan when
- * needed, then sets its presence to LOCID 9 with the opponent (LobbyMan mOpponent) through BuddyMan_setPresence.
+ * Does nothing once the game is over. Creates (BuddyMan::createInstance) and connects (BuddyMan::reconnect) BuddyMan
+ * when needed, then sets its presence to LOCID 9 with the opponent (LobbyMan mOpponent) through BuddyMan::setPresence.
  * Stores the start time (SSXApp +0x18 / +0x10) in mRaceStartTime, sets mRaceInProgress and disarms the link timeout.
  */
 void cGameComm::gameStartRace()
@@ -1536,14 +1537,14 @@ void cGameComm::gameStartRace()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_gameEnded);
+INCLUDE_ASM("online/gamecomm", gameEnded__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Ends the online race: stops input sync, enters the game-over state and stamps both end times.
  *
- * Clears mRaceInProgress and mSyncInput, calls cGameComm_setState(kGameComm_GameOver) unless mState is already there,
+ * Clears mRaceInProgress and mSyncInput, calls cGameComm::setState(kGameComm_GameOver) unless mState is already there,
  * and stamps this machine's (mLocalEndTime) and the peer's (mRemoteEndTime) end times with the current time (SSXApp
- * +0x18 / +0x10) if they are still 0. Called by cGameComm_gameExit and cEndRaceHandler::OnGainState (ai).
+ * +0x18 / +0x10) if they are still 0. Called by cGameComm::gameExit and cEndRaceHandler::OnGainState (ai).
  *
  */
 void cGameComm::gameEnded()
@@ -1563,15 +1564,15 @@ void cGameComm::gameEnded()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_gameExit);
+INCLUDE_ASM("online/gamecomm", gameExit__9cGameComm);
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_isLoggedIn(BuddyMan*);
-extern "C" void cGameComm_sendExitGame(cGameComm*);
+extern "C" void sendExitGame__9cGameComm(cGameComm*);
 /**
  * Leaves the online game: resets the buddy presence, tells the peer and ends the game locally.
  *
  * Makes sure BuddyMan exists and is connected, as gameStartRace does, and sets presence LOCID 0. Sends the
- * exit-game command (cGameComm_sendExitGame) and runs gameEnded (cGameComm_gameEnded). On the client it then copies profile
+ * exit-game command (cGameComm::sendExitGame) and runs gameEnded (cGameComm::gameEnded). On the client it then copies profile
  * 1 into profile 0 and reloads the Stat interface (BE interface 3, virtual discard).
  */
 void cGameComm::gameExit()
@@ -1601,13 +1602,13 @@ void cGameComm::gameExit()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("online/gamecomm", cGameComm_sendExitGame);
+INCLUDE_ASM("online/gamecomm", sendExitGame__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Tells the peer that this player has left the game: unless there is an error, sends command 5 (a 12-byte packet of
- * type 3, cGameComm_writePacket).
+ * type 3, cGameComm::writePacket).
  *
- * cGameComm_gameExit calls it.
+ * cGameComm::gameExit calls it.
  *
  */
 void cGameComm::sendExitGame()
@@ -1621,12 +1622,12 @@ void cGameComm::sendExitGame()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("online/gamecomm", cGameComm_sendUnplugCmd);
+INCLUDE_ASM("online/gamecomm", sendUnplugCmd__9cGameComm);
 #ifdef SKIP_ASM
 /**
  * Sends command 2 to the peer and counts it locally (+0x54).
  *
- * Only without an error and while connected. The peer counts these in +0x58 (cGameComm_updateCmdQueue); cGameComm_checkErrors treats 3 or
+ * Only without an error and while connected. The peer counts these in +0x58 (cGameComm::updateCmdQueue); cGameComm::checkErrors treats 3 or
  * more on either side as cheating (mCheating 3). cOVStateManager_triggerPauseMenu calls it.
  *
  */
@@ -1642,7 +1643,7 @@ void cGameComm::sendUnplugCmd()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("online/gamecomm", cGameComm_sendChat);
+INCLUDE_ASM("online/gamecomm", sendChat__9cGameCommPCc);
 #ifdef SKIP_ASM
 /**
  * Sends a text message to the peer (a packet of type 1 with the terminating zero), when there is no error and the link
@@ -1661,7 +1662,7 @@ void cGameComm::sendChat(const char* message)
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_updateMessageDisplay);
+INCLUDE_ASM("online/gamecomm", updateMessageDisplay__9cGameComm);
 #ifdef SKIP_ASM
 extern "C" cUIState* cUIStateStack_findState(void* mgr, int hash);
 extern "C" void strcpy1(char* dst, const unsigned short* src);
@@ -1757,7 +1758,7 @@ void cGameComm::updateMessageDisplay()
 #endif
 
 //100%
-INCLUDE_ASM("online/gamecomm", cGameComm_updateSyncPacket);
+INCLUDE_ASM("online/gamecomm", updateSyncPacket__9cGameCommiUi);
 #ifdef SKIP_ASM
 static inline int& RingAt_8F20(cGameComm* r, int frame)
 {
@@ -1769,7 +1770,7 @@ static inline int& RingAt_8F20(cGameComm* r, int frame)
  *
  * Only in game state 5 (or 3 when +0x214 is 3), with input sync on, no error, connected and not yet desynced: stores
  * @p value in the local ring (+0x410, 60 slots, one per 60 frames) and @p frame as the local tick. Unless one is in
- * flight it sends the checksum as command 4 (cGameComm_writePacket); an answered one is cleared. Once both ticks are known it
+ * flight it sends the checksum as command 4 (cGameComm::writePacket); an answered one is cleared. Once both ticks are known it
  * compares the local and peer rings (+0x500) at the lower tick and sets mDesync when they differ.
  *
  * @param frame  the AI tick

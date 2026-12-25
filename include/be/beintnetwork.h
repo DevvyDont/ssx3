@@ -51,13 +51,13 @@ struct tBENetworkDB {
                                      //       [U] tested by ~20 units ("is this an online race")
     int bIsRankedGame;               // 0x004 [O]; [P] get/setIsRankedGame; [R] cBENetworkInterface::setIsRankedGame / cBENetworkInterface::getIsRankedGame
     int bIsHost;                     // 0x008 [O]; [P] get/setIsHost; [R] cBENetworkInterface::setIsHost / cBENetworkInterface::getIsHost (D_00534B38);
-                                     //       [U] cGameComm_syncGame / syncWait / gameExit, setSyncData (cBENetworkInterface::setSyncData),
+                                     //       [U] cGameComm::syncGame / syncWait / gameExit, setSyncData (cBENetworkInterface::setSyncData),
                                      //       preInitBE (cBENetworkInterface::preInitBE) and the results report pick the host side by it
     int iPort;                       // 0x00C [O]; [P] get/setPort; [R] cBENetworkInterface::setPort / cBENetworkInterface::getPort (D_00534B3C);
-                                     //       [U] debugfe (connectDebugDirectLink, cDebugLobbyScreen::startOnlineRace) and tagsunk cGameConnMan_connect read
+                                     //       [U] debugfe (connectDebugDirectLink, cDebugLobbyScreen::startOnlineRace) and tagsunk cGameConnMan::connect read
                                      //       it as an unsigned short (lhu) for openDSockChannel
     float fLatency;                  // 0x010 [O]; [P] get/setLatency (float); [R] cBENetworkInterface::setLatency / cBENetworkInterface::getLatency
-                                     //       (D_00534B40); [U] cGameComm_syncGame stores cGameComm::mLatency, cGame::load
+                                     //       (D_00534B40); [U] cGameComm::syncGame stores cGameComm::mLatency, cGame::load
                                      //       sizes cInputSync from it
     char strLocalAddr[256];          // 0x014 [O] (On Tour 0x00C, same size); the 0x200 bytes between fLatency and
     char strRemoteAddr[256];         // 0x114 [O]  iClientID (both builds); no retail access except whole-struct copies

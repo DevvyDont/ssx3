@@ -1121,7 +1121,7 @@ static inline void* playerMenu_3338(cFEStateBraggingRights* self, int i)
  * One panel online, else two. The UI input is pointed at the player's controller (cUIInput::setPadNum); when a key
  * is pressed (keyPressed) and the panel is unlocked, the input goes to the panel's menu (cUIMenu::onInput). Back
  * (isPrevious) on a locked panel unlocks it, rebuilds it, selects its first row and plays the label "11" or "21";
- * online that is also sent to the peer (cSetupMan_unlockBragging).
+ * online that is also sent to the peer (cSetupMan::unlockBragging).
  */
 void cFEStateBraggingRights::onUpdate()
 {
@@ -1621,7 +1621,7 @@ INCLUDE_ASM("fe/festateruleselect", onNetEvent__22cFEStateBraggingRightsiPv);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: several callees are declared with other parameter types elsewhere; bind local views by asm label
 extern "C" int cUIListBox_getEntryByData_41B0(void* item, int key, unsigned char* out) __asm__("cUIListBox_getEntryByData");
-extern "C" int LobbyMan_getRoomName_41B0(void* self) __asm__("LobbyMan_getRoomName");
+extern "C" int LobbyMan_getRoomName_41B0(void* self) __asm__("getRoomName__8LobbyMan");
 
 struct sRadioMsg_41B0 {
     char pad0[8];
@@ -1638,7 +1638,7 @@ struct sRadioMsg_41B0 {
  * the rule is kNoRule. 253 locks the panel (cBraggingRightsMenu::setConfirmed with 1) and refreshes the wait labels
  * (cFEStateBraggingRights::updateConfirmedState). 254 unlocks it, recolours it (cBraggingRightsMenu::setEnableItem),
  * selects its row 0 and plays label "11" (panel 0) or "21". 238, 241, 248, 250, 274 and 275 call cFEStateNet::showChallengeLostPopup. 268
- * hands cFEStateNet::pushState a new chat room (cFEStateChatRoom, 1852 bytes) when LobbyMan_getRoomName(LobbyMan_mLobbyMan) is true,
+ * hands cFEStateNet::pushState a new chat room (cFEStateChatRoom, 1852 bytes) when LobbyMan::getRoomName(LobbyMan_mLobbyMan) is true,
  * else a new online main menu (1744 bytes). Others go to cFEStateNet::onNetEvent.
  *
  * @param msg   the message
@@ -1707,7 +1707,7 @@ INCLUDE_ASM("fe/festateruleselect", onCancelChallengePopupEvent__22cFEStateBragg
 /**
  * Handles an event of the bragging-rights screen's cancel-challenge popup (id kCancelChallengePopup).
  *
- * kONSCREENPOPUPOPTION0 (confirmed) cancels the online race setup (cSetupMan_cancelSetup(cSetupMan::mSetupMan, 249)
+ * kONSCREENPOPUPOPTION0 (confirmed) cancels the online race setup (cSetupMan::cancelSetup(cSetupMan::mSetupMan, 249)
  * when cSetupMan::mSetupMan is set) and calls the empty func_001A94D8; other events go to cFEStateNet::onPopupEvent.
  * cFEStateBraggingRights::onPopupEvent calls it online for that popup.
  *

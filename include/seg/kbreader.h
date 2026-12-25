@@ -5,7 +5,7 @@
 // (kbReader_*). [U] kbReader_startRead / kbReader_finishRead compare the first two words with the last read's,
 // kbReader_finishRead tests the key count, kbReader_translateKey / kbReader_isKeyDown read the key codes from +0xC,
 // kbReader_getVirtualKey / kbReader_getKeyChar read the LED and modifier words; the reader keeps its ready flag at
-// +0x88; kbReader_takeReadBuffer hands one to cUsbKeyboard_update (online/usbkeyboard.h), which copies the LED word's
+// +0x88; kbReader_takeReadBuffer hands one to cUsbKeyboard::update (online/usbkeyboard.h), which copies the LED word's
 // bit 0 into its slot flags. The first 0x88 bytes look like Sony libusbkb's USBKBDATA_t (LED, modifiers, count, key
 // codes). Name ours.
 

@@ -2683,7 +2683,7 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_isKeyDown);
  *
  * Modifier keys are tested in the modifier word (kbReader_testModifierKey) and lock keys in the LED word (kbReader_testLockKey); any
  * other key compares the virtual-key byte of the buffer's @p idx-th key code (kbReader_getVirtualKey) with @p virtKey. The
- * keyboard reader update (cUsbKeyboard_update) asks it for VK_SHIFT (0x10).
+ * keyboard reader update (cUsbKeyboard::update) asks it for VK_SHIFT (0x10).
  *
  * @param kbdState  the read buffer: LED word, modifier word, count, key codes
  * @param mapMode  key-map mode for kbReader_getVirtualKey
@@ -2814,7 +2814,7 @@ extern void voipRpc_call(int, int, int, int *, int);
 /**
  * Connects voice chat to a peer: RPC function 2 with the address and the two 16-bit ports packed in one word.
  *
- * The voice manager (cVoipMan_connect) passes ports 6000 / 6000.
+ * The voice manager (cVoipMan::connect) passes ports 6000 / 6000.
  *
  * @param peerAddr  peer address
  * @param firstPort  first port (low half)
@@ -4146,7 +4146,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_init);
  * Starts the network-account library: sets its started flag (slogin_setStarted), creates the session (slogin_createSession) and
  * opens the save-record manager (slogin_openSaveRecords).
  *
- * The shared-login manager (cSharedLoginMan_init) passes {its 17 memory-card callbacks, 0}.
+ * The shared-login manager (cSharedLoginMan::init) passes {its 17 memory-card callbacks, 0}.
  *
  * @param initParams  {callback table, heap}
  */
@@ -4163,7 +4163,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_shutdown);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
  * Stops the network-account library: closes the save-record manager (slogin_closeSaveRecords), frees the session (slogin_freeSession)
- * and clears the started flag (slogin_clearStarted). The shared-login manager (cSharedLoginMan_shutdown) calls it.
+ * and clears the started flag (slogin_clearStarted). The shared-login manager (cSharedLoginMan::shutdown) calls it.
  *
  * @return 0
  */

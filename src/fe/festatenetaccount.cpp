@@ -326,7 +326,7 @@ INCLUDE_ASM("fe/festatenetaccount", onWidgetEvent__21cFEUseExistingAccountP8cUIT
  * Handles the "use existing account" widgets: name and password entry, verify, forgotten password or account, back.
  *
  * kONNEXT by widget id: 4 ("TextOK", once cFEUseExistingAccount::checkLoginFields accepts) shows a "kT_POPUP201Verify" popup with a cancel
- * option (id 0x80E), sets miRequest 4 and connects LobbyMan (LobbyMan_connect); 2 (forgot password, once cFEUseExistingAccount::checkAccountNameEntered
+ * option (id 0x80E), sets miRequest 4 and connects LobbyMan (LobbyMan::connect); 2 (forgot password, once cFEUseExistingAccount::checkAccountNameEntered
  * accepts) shows "kT_POPUP204RequestPassword" (id 0x812), sets miRequest 2 and connects; 3 (forgot account) shows an
  * e-mail entry popup "kT_POPUP204CheckAccount" ("kT_210EmailAddress", at most 50 characters, OK; id 0x80F); 0 and 1
  * open the keyboard (cFEStateNet::openKeyboardWithLabelID) on "EnterAccountName" / "EnterPassword" with LobbyMan's mUserName / mPassword, at
@@ -477,7 +477,7 @@ INCLUDE_ASM("fe/festatenetaccount", onEmailEntryPopupEvent__21cFEUseExistingAcco
  * On kONSCREENPOPUPOPTION0 it closes the popup, copies the typed address (the popup's mszInputText, +0x2B0) into
  * mszEmail, shows the button-less "kT_POPUP204RequestAccount" popup (id 2064, no back) and, when the address is not
  * empty (cFEUseExistingAccount::checkEmailEntered, which otherwise replaces that popup), sets miRequest to 3 and connects to the lobby
- * (LobbyMan_connect(.., 0)); cFEUseExistingAccount::onNetEvent sends the request once connected. Other events go to cFEStateNet::onPopupEvent.
+ * (LobbyMan::connect(.., 0)); cFEUseExistingAccount::onNetEvent sends the request once connected. Other events go to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -525,8 +525,8 @@ static inline void* GetSession_001ACA88()
 /**
  * Handles the "verifying" popup (id 2062): Cancel or back disconnects from the buddy and lobby servers.
  *
- * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it calls BuddyMan_disconnect on BuddyMan (created or reconnected on demand)
- * and LobbyMan_disconnect on LobbyMan_mLobbyMan; every event then goes to cFEStateNet::onPopupEvent.
+ * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it calls BuddyMan::disconnect on BuddyMan (created or reconnected on demand)
+ * and LobbyMan::disconnect on LobbyMan_mLobbyMan; every event then goes to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
@@ -683,7 +683,7 @@ INCLUDE_ASM("fe/festatenetaccount", onNetEvent__21cFEUseExistingAccountiPv);
  * Handles online events on the "use existing account" screen (cFEUseExistingAccount's vtable entry 31).
  *
  * kNetEvent_LobbyConnect (connected to the lobby) sends the pending miRequest: 2 lost password for mUserName
- * (LobbyMan_requestLostPassword), 3 lost account name for mszEmail (LobbyMan_requestLostAccount), 4 the login (LobbyMan_authenticate).
+ * (LobbyMan::requestLostPassword), 3 lost account name for mszEmail (LobbyMan::requestLostAccount), 4 the login (LobbyMan::authenticate).
  * kNetEvent_LostAccountRequestSent and kNetEvent_LostPasswordRequestSent show the "kT_POPUP204MailAccount" (id 2065) /
  * "MailPassword" (2067) OK popups. kNetEvent_Authentication (authenticated) asks "kT_POPUP204SaveAccount" Yes/No (id
  * 2078, default 0, no back). Others go to cFEStateNet::onNetEvent.
@@ -808,7 +808,8 @@ INCLUDE_ASM("fe/festatenetaccount", createPersona__21cFEStateSelectPersonaPCc);
  * Creates a persona with a typed name, or rejects a name shorter than 3 characters.
  *
  * Short names: "kT_POPUP220PersonaNameLength" with OK (id 2068). Otherwise the button-less
- * "kT_POPUP220SubmittingPersona" popup (id 2069, no back) and LobbyMan's create-persona request LobbyMan_createPersona.
+ * "kT_POPUP220SubmittingPersona" popup (id 2069, no back) and LobbyMan's create-persona request
+ * LobbyMan::createPersona.
  *
  * @param name  the typed persona name
  */
@@ -935,8 +936,8 @@ INCLUDE_ASM("fe/festatenetaccount", onWidgetEvent__21cFEStateSelectPersonaP8cUIT
  *
  * kONNEXT by the row's id: -1 ("EditAccount") switches to a new cFEStateCreateStep1 (cFEStateNet::pushState); a row
  * past LobbyMan's mNumPersonas opens the keyboard titled "kT_220CreateNewPersona" (at most 12 characters) and clears
- * mbExistingPersona; an existing row selects that persona (LobbyMan_selectPersonaAt) and sets mbExistingPersona. kONPREV
- * disconnects BuddyMan (BuddyMan_disconnect) and LobbyMan (LobbyMan_disconnect) and pushes a cFEStateNetAccountMem popup (0x832).
+ * mbExistingPersona; an existing row selects that persona (LobbyMan::selectPersonaAt) and sets mbExistingPersona. kONPREV
+ * disconnects BuddyMan (BuddyMan::disconnect) and LobbyMan (LobbyMan::disconnect) and pushes a cFEStateNetAccountMem popup (0x832).
  * kONMISC on an existing row stores it in miDeletePersona and asks "kT_POPUP220DeleteInitial" (Delete / Cancel,
  * Delete confirmed by "kT_POPUP220DeleteFinal"; id 0x816). kONKEYBOARDEND (keyboard done) creates the persona from the
  * typed name (cFEStateSelectPersona::createPersona); kONKEYBOARDCANCEL is ignored; the rest go to the cFEStateNet handler.
@@ -1080,8 +1081,9 @@ INCLUDE_ASM("fe/festatenetaccount", onDeletePersonaPopupEvent__21cFEStateSelectP
 /**
  * Handles the delete-persona confirmation (id 2070): OK deletes persona miDeletePersona.
  *
- * cFEStateSelectPersona's vtable entry 33. On kONSCREENPOPUPOPTION0 it sends LobbyMan_deletePersona(LobbyMan_mLobbyMan,
- * miDeletePersona) (read as a pointer) before closing; every event goes to cFEStateNet::onPopupEvent.
+ * cFEStateSelectPersona's vtable entry 33. On kONSCREENPOPUPOPTION0 it sends
+ * LobbyMan::deletePersona(LobbyMan_mLobbyMan, miDeletePersona) (read as a pointer) before closing; every event goes to
+ * cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)

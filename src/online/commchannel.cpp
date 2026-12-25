@@ -89,7 +89,7 @@ extern "C" void cCommChannel__cCommChannel(cCommChannel* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("online/commchannel", cCommChannel_channelOpen__FPv);
+INCLUDE_ASM("online/commchannel", channelOpen__12cCommChannel);
 #ifdef SKIP_ASM
 /**
  * Opens the channel: clears mError and sets mChannelOpen to 1.
@@ -106,7 +106,7 @@ int cCommChannel::channelOpen()
 #endif
 
 //100%
-INCLUDE_ASM("online/commchannel", cCommChannel_channelClose);
+INCLUDE_ASM("online/commchannel", channelClose__12cCommChannel);
 #ifdef SKIP_ASM
 /**
  * Closes a comm channel: if it is open, clears mChannelOpen and mError.

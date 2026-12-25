@@ -79,7 +79,7 @@ struct cFEStateReadMessagePopup : public cFEStateNet {
     // --- cFEStateReadMessagePopup
     cBXString mszSender;            // 0x6D0 [R] cBXString built from the ctor's 4th argument (cBXString_cBXString2),
                                     //       the empty rep cBXString_EmptyString in the default ctor, destroyed by cFEStateReadMessagePopup__cFEStateReadMessagePopup;
-                                    //       [U] cFEStateReadMessagePopup::onWidgetEvent sends the typed reply to it (BuddyMan_sendMessage) and titles
+                                    //       [U] cFEStateReadMessagePopup::onWidgetEvent sends the typed reply to it (BuddyMan::sendMessage) and titles
                                     //       the keyboard with it; cFEStateReadMessagePopup::collectSenderMessages moves BuddyMan's messages from it
                                     //       into mMessages; cFEStateReadMessagePopup::redrawConversation shows it ("kT_POPUP242PlayerID")
     int mScrollIndex;               // 0x6D4 [R] 0; [U] cFEStateReadMessagePopup::onWidgetMenu (slot 20, event 4: the text scroller moved)

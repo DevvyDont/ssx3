@@ -74,13 +74,13 @@ extern "C" void* cDSockChannel_cDSockChannel(cDSockChannel* channel)
 //100%
 INCLUDE_ASM("online/dsockchannel", cDSockChannel__cDSockChannel);
 #ifdef SKIP_ASM
-extern "C" void cDSockChannel_disconnect(cDSockChannel*);
+extern "C" void disconnect__13cDSockChannel(cDSockChannel*);
 
 #if RETAIL_VTABLES
 /**
  * Destroys a DirtySock comm channel: closes its link, then destroys the cCommChannel base.
  *
- * Stores cDSockChannel_vtbl in the vptr (+0x08), calls cDSockChannel_disconnect (disconnect: closes the channel and
+ * Stores cDSockChannel_vtbl in the vptr (+0x08), calls cDSockChannel::disconnect (disconnect: closes the channel and
  * destroys its NetGameLink and NetGameUtil), then cCommChannel__cCommChannel, which frees the object when bit 0 of
  * @p flags is set. It is the destructor slot (1) of the channel's vtable.
  *
@@ -105,7 +105,7 @@ cDSockChannel::~cDSockChannel()
 #endif
 
 //100%
-INCLUDE_ASM("online/dsockchannel", cDSockChannel_readPacket);
+INCLUDE_ASM("online/dsockchannel", readPacket__13cDSockChannelPvi);
 #ifdef SKIP_ASM
 /**
  * Receives the next game packet from the channel's NetGameLink and copies its payload out.
@@ -140,7 +140,7 @@ int cDSockChannel::readPacket(void* data, int maxSize)
 #endif
 
 //100%
-INCLUDE_ASM("online/dsockchannel", cDSockChannel_writePacket);
+INCLUDE_ASM("online/dsockchannel", writePacket__13cDSockChannelPCvi);
 #ifdef SKIP_ASM
 extern "C" int NetGameLinkSend(NetGameLinkRefT *, void *, int);
 
@@ -180,7 +180,7 @@ extern "C" int NetGameUtilConnect_6860(NetGameUtilRefT *, int, void *) __asm__("
 /**
  * Starts listening for the peer's game connection on "addr:port:port".
  *
- * Disconnects first (virtual slot 2), opens the channel (cCommChannel_channelOpen, channelOpen), creates a NetGameUtil
+ * Disconnects first (virtual slot 2), opens the channel (cCommChannel::channelOpen, channelOpen), creates a NetGameUtil
  * (NetGameUtilCreate) into mGameUtil and, if that worked, starts it in mode 0x101 (On Tour's listen) on the
  * formatted address and sets mState to 1 (connecting). Unlike connect, it leaves mError as it was.
  *
@@ -212,7 +212,7 @@ extern "C" int NetGameUtilConnect_68F8(NetGameUtilRefT *, int, void *) __asm__("
 /**
  * Starts connecting to the peer's game link at "addr:port:port".
  *
- * Clears mError, disconnects (virtual slot 2), opens the channel (cCommChannel_channelOpen, channelOpen), creates a
+ * Clears mError, disconnects (virtual slot 2), opens the channel (cCommChannel::channelOpen, channelOpen), creates a
  * NetGameUtil (NetGameUtilCreate) into mGameUtil and, if that worked, starts it in mode 0x102 (On Tour's connect)
  * on the formatted address and sets mState to 1 (connecting).
  *
@@ -237,14 +237,14 @@ void cDSockChannel::connect(int addr, int port)
 #endif
 
 //100%
-INCLUDE_ASM("online/dsockchannel", cDSockChannel_disconnect);
+INCLUDE_ASM("online/dsockchannel", disconnect__13cDSockChannel);
 #ifdef SKIP_ASM
 extern "C" void NetGameUtilDestroy(NetGameUtilRefT *);
 
 /**
  * Disconnects a DirtySock comm channel: closes it and destroys its game link and game util.
  *
- * Does nothing unless mState (+0x0C) is non-zero (connecting, connected or failed). Then cCommChannel_channelClose
+ * Does nothing unless mState (+0x0C) is non-zero (connecting, connected or failed). Then cCommChannel::channelClose
  * clears mChannelOpen, mGameLink (+0x1C) is destroyed with NetGameLinkDestroy (NetGameLinkDestroy) and mGameUtil (+0x18)
  * with NetGameUtilDestroy (NetGameUtilDestroy), each set to 0 if present, and mState returns to 0 (closed). The disconnect
  * slot (2) of the channel's vtable.
@@ -270,17 +270,17 @@ void cDSockChannel::disconnect()
 #endif
 
 //100%
-INCLUDE_ASM("online/dsockchannel", cDSockChannel_update);
+INCLUDE_ASM("online/dsockchannel", update__13cDSockChannel);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cDSockChannel_updateConnecting(cDSockChannel* self);
-extern "C" void cDSockChannel_updateConnected(cDSockChannel* self);
+extern "C" void updateConnecting__13cDSockChannel(cDSockChannel* self);
+extern "C" void updateConnected__13cDSockChannel(cDSockChannel* self);
 
 /**
  * Advances the channel's connection state machine.
  *
- * State 1 (connecting) runs cDSockChannel_updateConnecting (updateConnecting) and state 2 (connected) runs
- * cDSockChannel_updateConnected(); the closed, timed-out and packet-error states (0, 3, 4) do nothing.
+ * State 1 (connecting) runs cDSockChannel::updateConnecting (updateConnecting) and state 2 (connected) runs
+ * cDSockChannel::updateConnected(); the closed, timed-out and packet-error states (0, 3, 4) do nothing.
  */
 void cDSockChannel::update()
 {
@@ -300,7 +300,7 @@ void cDSockChannel::update()
 #endif
 
 //100%
-INCLUDE_ASM("online/dsockchannel", cDSockChannel_updateConnecting);
+INCLUDE_ASM("online/dsockchannel", updateConnecting__13cDSockChannel);
 #ifdef SKIP_ASM
 extern "C" NetGameLinkRefT *NetGameLinkCreate(void *, int, int);
 extern "C" void *NetGameUtilComplete(NetGameUtilRefT *);
@@ -326,7 +326,7 @@ void cDSockChannel::updateConnecting()
 #endif
 
 //100%
-INCLUDE_ASM("online/dsockchannel", cDSockChannel_updateConnected);
+INCLUDE_ASM("online/dsockchannel", updateConnected__13cDSockChannel);
 #ifdef SKIP_ASM
 extern "C" NetGameLinkStatT* NetGameLinkStatus(NetGameLinkRefT* link);
 
@@ -365,12 +365,12 @@ void cDSockChannel::updateConnected()
 #endif
 
 //100%
-INCLUDE_ASM("online/dsockchannel", cDSockChannel_getLatency);
+INCLUDE_ASM("online/dsockchannel", getLatency__C13cDSockChannel);
 #ifdef SKIP_ASM
 /**
  * Returns the channel's smoothed link latency.
  *
- * Reads mLatency (+0x10), which cDSockChannel_updateConnected averages from the link's ping ((4 * old + new) / 5,
+ * Reads mLatency (+0x10), which cDSockChannel::updateConnected averages from the link's ping ((4 * old + new) / 5,
  * capped at 1 s; 0.1 after construction). The getLatency slot (5) of the channel's vtable.
  *
  * @return the latency in seconds

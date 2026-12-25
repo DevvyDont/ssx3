@@ -28,7 +28,7 @@ INCLUDE_ASM("online/commsystem", cCommSystem_construct);
 /**
  * Creates the comm system singleton: allocates 0x34 bytes tagged "cCommSystem" and constructs it.
  *
- * Stores the result in cCommSystem_mCommSystem without checking for an existing one; cCommSystem_destroy destroys
+ * Stores the result in cCommSystem_mCommSystem without checking for an existing one; cCommSystem::destroy destroys
  * it.
  */
 extern "C" void cCommSystem_construct(void) {
@@ -37,7 +37,7 @@ extern "C" void cCommSystem_construct(void) {
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_destroy);
+INCLUDE_ASM("online/commsystem", destroy__11cCommSystem);
 #ifdef SKIP_ASM
 /**
  * Destroys the online connection manager, if there is one.
@@ -54,7 +54,7 @@ void cCommSystem::destroy() {
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_cCommSystem);
+INCLUDE_ASM("online/commsystem", __11cCommSystem);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void ccs_6448(void *, int, int) __asm__("MEM_fill");
@@ -115,7 +115,7 @@ cCommSystem::~cCommSystem()
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_getSignature);
+INCLUDE_ASM("online/commsystem", getSignature__11cCommSystem);
 #ifdef SKIP_ASM
 /**
  * Returns the build signature that online peers compare.
@@ -130,11 +130,11 @@ char* cCommSystem::getSignature() {
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_update);
+INCLUDE_ASM("online/commsystem", update__11cCommSystem);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int NetConnConnect(void* params, int a);
-extern "C" void cCommSystem_netConnFailed(cCommSystem* self, int reason);
+extern "C" void netConnFailed__11cCommSystemi(cCommSystem* self, int reason);
 extern "C" void cCommSystem_netConnLocalAddr(cCommSystem* self, int* out);
 // cCommSystem::mNetConns: the 'netw'/'list' reply buffer (cCommSystem_netConnQuery), 10 entries of 0x100 bytes; +0x80
 // is an entry's name field
@@ -145,7 +145,7 @@ extern "C" void cCommSystem_netConnLocalAddr(cCommSystem* self, int* out);
  * Calls NetConnIdle, then by the state (+0x20): in 2 (connect requested), once the 'onln' status is 0 it starts the
  * selected configuration (NetConnConnect with the name at +0x80 of its cCommSystem::mNetConns entry) and moves to 3. In
  * 3, once 'onln' and 'host' are set it moves to 4 with an 1800-frame timeout and stores the 'type' status (+0x30) and a
- * 'bbnd' answer of 1 (+0x2C); a 'conn' status starting with '-' fails the connection (cCommSystem_netConnFailed). In 4 it moves to
+ * 'bbnd' answer of 1 (+0x2C); a 'conn' status starting with '-' fails the connection (cCommSystem::netConnFailed). In 4 it moves to
  * 5 once cCommSystem_netConnLocalAddr reports a local address. In 5 each channel gets its virtual update. The timeout (+0x24) counts
  * down every call and fails the connection with 'time' when it runs out.
  */
@@ -245,7 +245,7 @@ extern "C" int cCommSystem_openDSockChannel(void **slots, int addr, int port, in
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_closeChannel);
+INCLUDE_ASM("online/commsystem", closeChannel__11cCommSystemi);
 #ifdef SKIP_ASM
 /**
  * Closes and deletes one of the connection manager's channels.
@@ -269,7 +269,7 @@ void cCommSystem::closeChannel(int channelIndex)
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_isChannelOpen);
+INCLUDE_ASM("online/commsystem", isChannelOpen__11cCommSystemi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a channel slot of the connection manager holds a channel.
@@ -284,7 +284,7 @@ bool cCommSystem::isChannelOpen(int channelIndex)
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_isChannelConnected);
+INCLUDE_ASM("online/commsystem", isChannelConnected__C11cCommSystemi);
 #ifdef SKIP_ASM
 /**
  * Returns whether a channel is connected (the channel's virtual isConnected, slot 4 of cDSockChannel_vtbl).
@@ -302,12 +302,12 @@ int cCommSystem::isChannelConnected(int channelIndex) const
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_getLatency);
+INCLUDE_ASM("online/commsystem", getLatency__C11cCommSystemi);
 #ifdef SKIP_ASM
 /**
  * Returns a channel's latency (the channel's virtual getLatency, slot 5 of cDSockChannel_vtbl).
  *
- * cGameComm_update and cGameComm_getLatency use it.
+ * cGameComm::update and cGameComm::getLatency use it.
  *
  * @param channelIndex  the channel slot
  * @return the latency
@@ -320,12 +320,12 @@ float cCommSystem::getLatency(int channelIndex) const
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_readPacket);
+INCLUDE_ASM("online/commsystem", readPacket__11cCommSystemiPvi);
 #ifdef SKIP_ASM
 /**
  * Reads a packet from a channel (the channel's virtual readPacket, slot 7 of cDSockChannel_vtbl).
  *
- * cGameComm_updateReadQueue reads the game packets with it.
+ * cGameComm::updateReadQueue reads the game packets with it.
  *
  * @param channelIndex  the channel slot
  * @param data  the buffer
@@ -340,12 +340,12 @@ int cCommSystem::readPacket(int channelIndex, void *data, int maxSize)
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_writePacket);
+INCLUDE_ASM("online/commsystem", writePacket__11cCommSystemiPCvi);
 #ifdef SKIP_ASM
 /**
  * Writes a packet to a channel (the channel's virtual writePacket, slot 8 of cDSockChannel_vtbl).
  *
- * cGameComm_writePacket, cGameComm_updateWriteQueue and the game-connection code send with it.
+ * cGameComm::writePacket, cGameComm::updateWriteQueue and the game-connection code send with it.
  *
  * @param channelIndex  the channel slot
  * @param data  the packet
@@ -360,12 +360,12 @@ int cCommSystem::writePacket(int channelIndex, const void *data, int size)
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_getError);
+INCLUDE_ASM("online/commsystem", getError__C11cCommSystemi);
 #ifdef SKIP_ASM
 /**
  * Tells whether the connection or a channel has failed.
  *
- * Returns 1 when the connection error (+0x28, set by cCommSystem_netConnFailed) is set, otherwise the channel's error word (+4).
+ * Returns 1 when the connection error (+0x28, set by cCommSystem::netConnFailed) is set, otherwise the channel's error word (+4).
  *
  * @param channelIndex  the channel slot
  * @return nonzero on an error
@@ -380,7 +380,7 @@ int cCommSystem::getError(int channelIndex) const
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_allocCommMsgElem);
+INCLUDE_ASM("online/commsystem", allocCommMsgElem__11cCommSystem);
 #ifdef SKIP_ASM
 /**
  * Takes a message element from the connection manager's pool.
@@ -403,7 +403,7 @@ tCommMsgElem * cCommSystem::allocCommMsgElem()
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_freeCommMsgElem);
+INCLUDE_ASM("online/commsystem", freeCommMsgElem__11cCommSystemP12tCommMsgElem);
 #ifdef SKIP_ASM
 /**
  * Returns a message element to the connection manager's pool.
@@ -448,15 +448,15 @@ extern "C" int cCommSystem_netConnQuery(void *commSystem, int listParam) {
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_netConnConnect);
+INCLUDE_ASM("online/commsystem", netConnConnect__11cCommSystemi);
 #ifdef SKIP_ASM
-extern "C" void cCommSystem_netConnDisconnect(cCommSystem*);
+extern "C" void netConnDisconnect__11cCommSystem(cCommSystem*);
 
 /**
  * Starts bringing the network interface up with one of the listed configurations.
  *
- * Disconnects first (cCommSystem_netConnDisconnect), stores the configuration index (+0x1C), sets the interface type (+0x30) to 1, the
- * timeout (+0x24) to 9000 frames, the state (+0x20) to 2 (connect requested, see cCommSystem_update) and clears the
+ * Disconnects first (cCommSystem::netConnDisconnect), stores the configuration index (+0x1C), sets the interface type (+0x30) to 1, the
+ * timeout (+0x24) to 9000 frames, the state (+0x20) to 2 (connect requested, see cCommSystem::update) and clears the
  * broadband flag (+0x2C).
  *
  * @param configIndex  the cCommSystem::mNetConns entry
@@ -473,7 +473,7 @@ void cCommSystem::netConnConnect(int configIndex)
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_netConnDisconnect);
+INCLUDE_ASM("online/commsystem", netConnDisconnect__11cCommSystem);
 #ifdef SKIP_ASM
 /**
  * Takes the network interface down.
@@ -495,13 +495,13 @@ void cCommSystem::netConnDisconnect()
 #endif
 
 //100%
-INCLUDE_ASM("online/commsystem", cCommSystem_netConnFailed);
+INCLUDE_ASM("online/commsystem", netConnFailed__11cCommSystemi);
 #ifdef SKIP_ASM
 /**
  * Records a failed connection.
  *
- * Stops the active configuration as cCommSystem_netConnDisconnect does, stores @p errorCode (+0x28), sets the state (+0x20) to 6 and
- * clears the timeout. cCommSystem_update calls it with the 'conn' status or 'time'.
+ * Stops the active configuration as cCommSystem::netConnDisconnect does, stores @p errorCode (+0x28), sets the state (+0x20) to 6 and
+ * clears the timeout. cCommSystem::update calls it with the 'conn' status or 'time'.
  *
  * @param errorCode  the error ('time' or a status starting with '-')
  */

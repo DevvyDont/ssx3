@@ -844,7 +844,7 @@ INCLUDE_ASM("bx/ps2main", clearDiscTrayOpened);
 /**
  * Clears the flag cd_discTrayOpenedFlag, which cd_recoverReadError sets when it finds the disc tray has been opened.
  *
- * cGameComm_setState calls it on entering the GameActive state.
+ * cGameComm::setState calls it on entering the GameActive state.
  */
 extern "C" void clearDiscTrayOpened()
 {

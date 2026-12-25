@@ -3,13 +3,13 @@
 
 // BuddyApiRefT: the state of DirtySock's BuddyApi (C), the client for EA's buddy / messenger server: login ('AUTH'),
 // presence (PROD / STAT / RSRC / SHOW), the roster and ignore lists, add / delete / send requests and incoming
-// messages. BuddyMan (online/buddyman.h) owns one as mpBuddyApi: BuddyMan_createBuddyApi creates it with BuddyApi_create (0x50C bytes
+// messages. BuddyMan (online/buddyman.h) owns one as mpBuddyApi: BuddyMan::createBuddyApi creates it with BuddyApi_create (0x50C bytes
 // from lobbyman_alloc, zero-filled). Retail code: unit seg/seg_2F0F40, BuddyApi_sendCommand .. BuddyApi_update (its MD5 helpers
 // LobbyMd5_transform / LobbyMd5_init / LobbyMd5_update work on their own context). EA source: DirtySock buddyapi.c (retail's
 // "buddyapi" label); no On Tour / preview layout.
 //
 // Name: DirtySock's BuddyApiRefT, from the July 2003 preview's mangled BuddyMan callbacks (on*__8BuddyManP12BuddyApiMsgT
-// P12BuddyApiRefTP12BuddyApiMsgTPv) together with retail's data flow: BuddyMan_createBuddyApi stores BuddyApi_create's result in
+// P12BuddyApiRefTP12BuddyApiMsgTPv) together with retail's data flow: BuddyMan::createBuddyApi stores BuddyApi_create's result in
 // the member include/online/buddyman.h types as BuddyApiRefT* mpBuddyApi (+0xC8), and the BuddyApi functions all take it
 // first. Member names are ours, from retail use (the DirtySock tag each text carries is quoted); the request slot is
 // left as a plain array.
@@ -130,7 +130,7 @@ CHECK_SIZE(BuddyApiRefT, 0x50C);
 // routine is called as (BuddyApiRefT*, BuddyApiMsgT*, data). Name: DirtySock's, from the July 2003 preview's mangled
 // BuddyMan callbacks (on*__8BuddyManP12BuddyApiMsgT, e.g. onReceiveMessage, and the functor's invoke(BuddyApiRefT*,
 // BuddyApiMsgT*, void*)); [R] BuddyApi builds it as four words (BuddyApi_setState: {'conn', state, 0, 0}; BuddyApi_deliverChatMessage
-// sets the kind to 'chat' and the tag text at 0xC); [U] BuddyMan_onReceiveMessage reads the tag text at 0xC. EA's
+// sets the kind to 'chat' and the tag text at 0xC); [U] BuddyMan::onReceiveMessage reads the tag text at 0xC. EA's
 // member names are not known: mKind and mpTagText are ours, the rest stay unk_.
 #ifndef __cplusplus
 typedef struct BuddyApiMsgT BuddyApiMsgT;
@@ -140,7 +140,7 @@ struct BuddyApiMsgT {
     int mKind;                          // 0x0 [R] the message kind, a FourCC ('conn', 'chat')
     int unk_04;                         // 0x4 [R] BuddyApi_setState: the connection state
     int unk_08;                         // 0x8 [R] BuddyApi_setState: 0
-    char* mpTagText;                    // 0xC [R] BuddyApi_deliverChatMessage: the rewritten tag text; [U] BuddyMan_onReceiveMessage
+    char* mpTagText;                    // 0xC [R] BuddyApi_deliverChatMessage: the rewritten tag text; [U] BuddyMan::onReceiveMessage
 };
 
 CHECK_OFFSET(BuddyApiMsgT, mKind, 0x0);

@@ -80,14 +80,14 @@ struct cFEUseExistingAccount : public cFEStateNet {
     int miRequest;                  // 0x6D8 [U] the pending LobbyMan request: onWidgetEvent cFEUseExistingAccount::onWidgetEvent stores 4
                                     //       (verify, "kT_POPUP201Verify") and 2 (forgotten password), cFEUseExistingAccount::onEmailEntryPopupEvent
                                     //       stores 3 (forgotten account name); the net-event handler cFEUseExistingAccount::onNetEvent on
-                                    //       0xC9 sends it: 2 -> LobbyMan_requestLostPassword(mUserName), 3 ->
-                                    //       LobbyMan_requestLostAccount(mszEmail), 4 -> LobbyMan_authenticate
+                                    //       0xC9 sends it: 2 -> LobbyMan::requestLostPassword(mUserName), 3 ->
+                                    //       LobbyMan::requestLostAccount(mszEmail), 4 -> LobbyMan::authenticate
     cBXString mszEmail;             // 0x6DC [R] cBXString: the empty-string rep cBXString_EmptyString (both ctors), destroyed by
                                     //       the implicit member destructor (~cBXString, flags 2); [U] cFEUseExistingAccount::onEmailEntryPopupEvent assigns
                                     //       the e-mail address the request popup returned (popup + 0x2B0;
                                     //       cBXString_operatorE1); cFEUseExistingAccount::checkEmailEntered opens "kT_POPUP204RequestAccount"
                                     //       when its length (the word before the text) is 0; cFEUseExistingAccount::onNetEvent passes it
-                                    //       to LobbyMan_requestLostAccount
+                                    //       to LobbyMan::requestLostAccount
     cUIText* mpTextForgotPassword;  // 0x6E0 [R] 0; [U] onWidgetCreate cFEUseExistingAccount::onWidgetCreate: widget
                                     //       "TextForgotPassword"
                                     //       (miMiscData 2), then its slots 25 and 8 with 1; cFEUseExistingAccount::handleKeyboardText calls its
@@ -143,13 +143,13 @@ struct cFEStateSelectPersona : public cFEStateNet {
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateSelectPersona
     int mbExistingPersona;          // 0x6D0 [R] 0 (cFEStateSelectPersona::cFEStateSelectPersona; not set by the default ctor); [U] onWidgetEvent
-                                    //       cFEStateSelectPersona::onWidgetEvent: 1 when an existing persona row is chosen (LobbyMan_selectPersonaAt
+                                    //       cFEStateSelectPersona::onWidgetEvent: 1 when an existing persona row is chosen (LobbyMan::selectPersonaAt
                                     //       selects it), 0 when the "create new persona" row opens the keyboard; the
                                     //       net-event handler cFEStateSelectPersona::handlePersonaError picks "kT_POPUPCMNProfanity" (set) or
                                     //       "kT_POPUPCMNProfanityPersona" (clear) on the "filt" reply
     int miDeletePersona;            // 0x6D4 [U] onWidgetEvent cFEStateSelectPersona::onWidgetEvent (message 8, the delete key) stores the
                                     //       persona row and opens "kT_POPUP220DeleteInitial"; cFEStateSelectPersona::onDeletePersonaPopupEvent (popup
-                                    //       0x816, option 0xF) deletes it: LobbyMan_deletePersona(LobbyMan, it) (the C body
+                                    //       0x816, option 0xF) deletes it: LobbyMan::deletePersona(LobbyMan, it) (the C body
                                     //       reads it as a void*)
 
     // Methods bound to their retail symbols by asm labels.

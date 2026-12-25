@@ -1359,7 +1359,7 @@ static inline int padHasButtons(cInput* input)
  *
  * Does nothing with no menu open (MenuDepth is 0) or no pad (Input->Pad is 0 or has no buttons). Stores the pad's menu
  * key (cInput_getValue 61) in Key and sets VKey and AsciiKey to -1 (kNoKey). When the pad
- * has no key (-1) and a USB keyboard exists (Keyboard), cUsbKeyboard_readKey reads its key into VKey and AsciiKey: an ASCII
+ * has no key (-1) and a USB keyboard exists (Keyboard), cUsbKeyboard::readKey reads its key into VKey and AsciiKey: an ASCII
  * value below 0x20 becomes -1, and the virtual keys up, down, left, right, insert, delete, enter and escape become the
  * menu keys up, down, left, right, Opt1, Opt2, select and cancel. Then calls the top menu's vtable slot 2 (input):
  * MIR_PopMenu pops one menu (cMenuSys_popMenu), MIR_ExitMenu pops until none is left.

@@ -15,7 +15,7 @@
 // (pc/net/match.cpp); the game's own restart never runs online.
 //
 // The 2003 game's own network pause (cOVStateManager_triggerPauseMenu with bIsNetworkGame) opened kOVSTATE_PAUSE_ONLINE
-// and sent a pause command to the other machines (cGameComm_sendPauseCmd, a 60 s pause time-out and a 30 s overlay
+// and sent a pause command to the other machines (cGameComm::sendPauseCmd, a 60 s pause time-out and a 30 s overlay
 // time-out): a shared pause. Its pause state 2 had the offline flags (cPauseState_FlagsTable[2] = 0xFFFFFFDF: the
 // simulation stops). A dedicated server cannot stop the race for one of six players, so the PC's online pause stops
 // nothing.
