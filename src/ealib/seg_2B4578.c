@@ -868,7 +868,41 @@ int Pixel8Offset(int x, int y, int w) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("ealib/seg_2B4578", func_003B43C0);
+#ifdef SKIP_ASM
+/**
+ * Returns the bit offset of a 16-bit texel in PS2-swizzled image data (Pixel16Offset beside its siblings).
+ *
+ * Same scheme as Pixel4Offset with 16-bit blocks (64 x 64 texels). The columns past w / 128 blocks are the lower half
+ * of the rows (0x20 further down). Called by GetSwizzledPixelOffset.
+ *
+ * @param x  texel column
+ * @param y  texel row
+ * @param w  image width
+ * @return the offset in bits
+ */
+int func_003B43C0(int x, int y, int w) {
+    int lx = (x & 8) << 1;
+    int lo = (y & 0x38) + (x & 7);
+    int halfWidth = w >> 7;
+    int blockY = y >> 6;
+    int blockX = x >> 6;
+    int row = ((x & 0x30) >> 1) + (y & 7);
+    if (blockX < halfWidth) {
+        x = (blockX << 6) + lo;
+        y = (blockY << 6) + row;
+    } else {
+        int blockRow;
+        int lowerRow;
+        x = ((blockX - halfWidth) << 6) + lo;
+        blockRow = blockY << 6;
+        lowerRow = row + 0x20;
+        y = blockRow + lowerRow;
+    }
+    return ((y * w / 2 + x) << 5) | lx;
+}
+#endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", Pixel32Offset);
