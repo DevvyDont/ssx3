@@ -270,6 +270,35 @@ def build_objects(out: Path):
     return b"".join(parts), starts
 
 
+def merged_constants(out: Path):
+    """{16-byte constant: the object it was compiled into}: the entries of the Linux objects' .rodata.cst16 sections.
+    The linker makes one table of them all, so two constants of two files can stand side by side (2026-12-25: a zero, then
+    BXrandom's seeds 0xF22D0E56 ..., as in the retail .data)."""
+    res = {}
+    for p in sorted(out.rglob("*.o")):
+        b = p.read_bytes() if p.is_file() and not DATA_OBJECTS.match(p.name) else b""
+        if b[:5] != b"\x7fELF\x01":
+            continue
+        shoff, = struct.unpack_from("<I", b, 0x20)
+        shentsize, shnum, shstrndx = struct.unpack_from("<HHH", b, 0x2E)
+        hdr = [struct.unpack_from("<IIIIII", b, shoff + i * shentsize) for i in range(shnum)]
+        for name, _, _, _, off, size in hdr:
+            at = hdr[shstrndx][4] + name
+            if b[at:b.index(b"\0", at)] == b".rodata.cst16":
+                for i in range(off, off + size - 15, 16):
+                    res.setdefault(b[i:i + 16], str(p.relative_to(out)))
+    return res
+
+
+def merged_origin(run: bytes, off: int, constants: dict):
+    """-> the objects of RUN's constants when it is whole entries of the merged table, every one of them compiled from
+    a source file, else None. (OFF: its file offset; the table is 16-aligned there.)"""
+    if off % 16 or len(run) % 16:
+        return None
+    parts = [constants.get(run[i:i + 16]) for i in range(0, len(run), 16)]
+    return sorted(set(parts)) if all(parts) else None
+
+
 def origin(run: bytes, blob: bytes):
     """-> the offset in BLOB (the build's objects) of the bytes RUN came from, or -1: the run less at most 4 bytes at
     either end (neighbours that match the retail bytes by chance) found whole; or, for text, each of its NUL-separated
@@ -303,13 +332,18 @@ def scan(name: str, data: bytes, index, secs, sources, objects, report):
         hits.append((i, j - i + WINDOW - 1, a))
         i = j
     bad = 0
-    blob, starts = objects
+    blob, starts, constants = (*objects, {})[:3]        # (the launcher's have no such table)
     for off, length, a in hits:
         run = data[off:off + length]
         k = origin(run, blob)
         if k >= 0:
             obj = starts[max(i for i, (s, _) in enumerate(starts) if s <= k)][1]
             report(f"  explained: {name}+{off:#x}, {length} B = retail {a:#x}: compiled into {obj}")
+            continue
+        m = merged_origin(run, off, constants)
+        if m:
+            report(f"  explained: {name}+{off:#x}, {length} B = retail {a:#x}: the linker's table of constants, each "
+                   f"compiled into {', '.join(m)}")
             continue
         text = run.split(b"\0")
         printable = [t for t in text if len(t) >= 8 and all(32 <= c < 127 or c in (9, 10, 13) for c in t)]
@@ -524,7 +558,7 @@ def main():
     report(f"retail windows: {len(index):,} distinct {WINDOW}-byte windows of {', '.join(s for s, _, _ in secs)} "
            f"(at least {MIN_DISTINCT} distinct byte values)")
     sources = source_texts()
-    objects = build_objects(out) if out else (b"", [(0, "(no build)")])
+    objects = (*build_objects(out), merged_constants(out)) if out else (b"", [(0, "(no build)")])
     for exe in exes:
         img = Image(exe)
         bad += check_labels(img, hd, "hostdata", report)
