@@ -2896,7 +2896,10 @@ void PcNetClientEndTick(PcNetClient* c, int tick, uint64_t nowNs)
         CliSendInputs(c, tick, nowNs);  // catching up or watching: acknowledgements only, at most one per 5 ms
     }
     CliResends(c, nowNs);
-    if (c->tr.simOn && c->tr.sim.cutTick == tick && !c->tr.cutUntilNs) {
+    const PcNetSimCfg& sim = c->tr.sim;
+    if (c->tr.simOn && sim.cutTick >= 0
+        && ((tick == sim.cutTick && !c->tr.cutUntilNs)
+            || (sim.cutEvery > 0 && tick > sim.cutTick && (tick - sim.cutTick) % sim.cutEvery == 0))) {
         PcNetSimCut(&c->tr, nowNs);
     }
     c->rate = CliRate(c, tick, nowNs);

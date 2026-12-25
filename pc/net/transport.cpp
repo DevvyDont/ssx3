@@ -49,6 +49,8 @@ int PcNetSimParse(const char* s, PcNetSimCfg* out)
             out->cutMs = (int)v;
         } else if (!strcmp(tok, "cutat")) {
             out->cutTick = (int)v;
+        } else if (!strcmp(tok, "cutevery")) {
+            out->cutEvery = (int)v;
         } else {
             return -1;
         }
@@ -135,7 +137,8 @@ int PcNetTransportOpen(PcNetTransport* t, const PlatNetAddr* bindAddr, const PcN
     } else {
         int r = PcNetSimParse(getenv("SSX3_NET_SIM"), &c);
         if (r < 0) {
-            fprintf(stderr, "[net] SSX3_NET_SIM: malformed (want lat=MS,jit=MS,loss=PCT[,seed=N][,cut=MS,cutat=T]); "
+            fprintf(stderr, "[net] SSX3_NET_SIM: malformed (want lat=MS,jit=MS,loss=PCT[,seed=N][,cut=MS,cutat=T"
+                    "[,cutevery=N]]); "
                     "off\n");
         }
         t->simOn = r > 0;

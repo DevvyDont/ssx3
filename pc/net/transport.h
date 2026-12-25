@@ -11,7 +11,8 @@
 // every datagram received is delayed by lat / 2 ms plus a uniform 0..jit ms and dropped with probability loss %, each
 // direction independently (so one conditioned process sees lat ms of added round trip, +jit each way, and loss % per
 // direction). Jitter may reorder datagrams, as real paths sometimes do. Round N1C: "cut=MS,cutat=TICK" adds a link
-// cut: a client drops every datagram both ways for MS ms from the end of its race tick TICK (a network drop).
+// cut: a client drops every datagram both ways for MS ms from the end of its race tick TICK (a network drop);
+// ",cutevery=N" cuts it again every N ticks after that.
 //
 // Round N3A (pc/net/secure.h, docs/online/TOKENS.md): a secure transport seals every datagram (DATA: the header and
 // the message) with its connection's keys and drops what does not open, replays and plain datagrams; the connect
@@ -48,6 +49,7 @@ struct PcNetSimCfg {
     float lossPct;              ///< dropped per direction, percent
     uint32_t seed;              ///< its random stream (fixed by default: runs repeat)
     int cutMs;                  ///< a link cut: every datagram both ways dropped for this long (PcNetSimCut starts it)
+    int cutEvery;               ///< and again every so many ticks after cutTick ("cutevery=N"; 0: once)
     int cutTick;                ///< the race tick whose end starts the cut (the session's client; -1: none)
 };
 
