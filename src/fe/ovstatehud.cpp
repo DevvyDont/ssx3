@@ -1051,6 +1051,8 @@ const float kMessageStep = 0.0033334857f;
 const float kRankChangeStep = 0.14841716f;
 const float kFirstPlaceChangeStep = 0.026456889f;
 const float kRankGlowStep = 0.026782159f;
+const float kUberGlowCycleMin = 0.02997256f;    // seconds of a cycle as the uber runs out ...
+const float kUberGlowCycleRange = 0.9104144f;   // ... and how much longer it is at the start
 const float kUberSpinStep = 0.087916344f;
 const float kTrickLevelStep = 1.0f / 48.0f;
 // The "Now Playing" box (names ours).
@@ -1080,7 +1082,7 @@ void cOVStateHUD1P::onUpdate()
     PC_HOOK(freeride_hud, &gameEvent, &gameMode); // PC: a standalone free ride's HUD (pc/tracks/freeride.cpp)
 #endif /* HOST */
     mRenderFlags = D_00478078[gameEvent] | (mRenderFlags & 0x70000);
-    PC_HOOK(freestyle_hud, (int*)&mRenderFlags); // PC: a solo Freestyle has no standings panel (pc/tracks/freestyle.cpp)
+    PC_HOOK(freestyle_hud, (int*)&mRenderFlags); // PC: a solo Freestyle: no standings panel (pc/tracks/freestyle.cpp)
     cGameModeMan* pGameMode = SSXApp->getGameManager();
 #ifndef HOST
     int gameMode = cBENewRaceInterface_newRace.cGameMode;
@@ -1097,7 +1099,8 @@ void cOVStateHUD1P::onUpdate()
         mRenderFlags |= kRenderFlag_Rank;
         mRenderFlags &= ~(kRenderFlag_ScoreTargets | kRenderFlag_PointTarget);
         cBE::getBE()->getInterface(7);
-        if (cBENewRaceInterface_newRace.cGamePath != kGAMEPATH_MULTIPLAYER || cBENetworkInterface_networkOpt.bIsNetworkGame) {
+        if (cBENewRaceInterface_newRace.cGamePath != kGAMEPATH_MULTIPLAYER
+            || cBENetworkInterface_networkOpt.bIsNetworkGame) {
             if (gameMode != kGAMEMODE_RACE && gameMode != kGAMEMODE_TIMECHALLENGE)
                 mRenderFlags |= 0x8000000;
         }
@@ -1117,10 +1120,11 @@ void cOVStateHUD1P::onUpdate()
             mRenderFlags &= ~(kRenderFlag_ScoreTargets | kRenderFlag_PointTarget);
         }
     }
-    if (cPauseState::isActive(cPauseState::kStopScripts) && isNISActive(ScriptEngine) && ScriptEngine->IsActiveNISSkippable()
+    if (cPauseState::isActive(cPauseState::kStopScripts) && isNISActive(ScriptEngine)
+        && ScriptEngine->IsActiveNISSkippable()
         && !PC_HOOK_HANDLED(nis_skip_prompt, 0)) { // PC: no prompt where no skip is taken (pc/net/dropin.cpp)
         if (mNISSkipMessageFrame >= 0.0f)
-            updateAnimPlayCycle(mNISSkipMessageFrame, 1.0f / 120.0f, 1.0f);
+            updateAnimPlayCycle(mNISSkipMessageFrame, kNISSkipTextStep, 1.0f);
         else
             mNISSkipMessageFrame = 0.0f;
     } else {
@@ -1150,7 +1154,8 @@ void cOVStateHUD1P::onUpdate()
             lineHeight = mpFEFont->MaxCharHeight * mpFEFont->BaseScale.y * scale.y * kTextScale;
             cSSXAudio* audio = cAudioInterface::bxAudio();
             strcpy(mBigRadioText[mBigRadioTextLinesNum].text, D_004A227C);
-            mBigRadioText[mBigRadioTextLinesNum].width = mpHUDFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
+            mBigRadioText[mBigRadioTextLinesNum].width =
+                mpHUDFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
             if (maxWidth < mBigRadioText[mBigRadioTextLinesNum].width)
                 maxWidth = mBigRadioText[mBigRadioTextLinesNum].width;
             height = mBigRadioText[mBigRadioTextLinesNum].height = kHeadingHeight;
@@ -1158,7 +1163,8 @@ void cOVStateHUD1P::onUpdate()
             const char* pStr = audio->GetSongTitle(-1);
             do {
                 pStr = mpFEFont->textSmartLimit(pStr, mBigRadioText[mBigRadioTextLinesNum].text, 0x60, 300.0f);
-                mBigRadioText[mBigRadioTextLinesNum].width = mpFEFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
+                mBigRadioText[mBigRadioTextLinesNum].width =
+                    mpFEFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
                 if (maxWidth < mBigRadioText[mBigRadioTextLinesNum].width)
                     maxWidth = mBigRadioText[mBigRadioTextLinesNum].width;
                 mBigRadioText[mBigRadioTextLinesNum].height = lineHeight;
@@ -1169,14 +1175,16 @@ void cOVStateHUD1P::onUpdate()
             mBigRadioText[mBigRadioTextLineSongIndexMax].height += kTitleGap;
             height += kTitleGap;
             strcpy(mBigRadioText[mBigRadioTextLinesNum].text, audio->GetSongArtist(-1));
-            mBigRadioText[mBigRadioTextLinesNum].width = mpFEFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
+            mBigRadioText[mBigRadioTextLinesNum].width =
+                mpFEFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
             if (maxWidth < mBigRadioText[mBigRadioTextLinesNum].width)
                 maxWidth = mBigRadioText[mBigRadioTextLinesNum].width;
             mBigRadioText[mBigRadioTextLinesNum].height = lineHeight;
             height += mBigRadioText[mBigRadioTextLinesNum].height;
             mBigRadioTextLinesNum++;
             strcpy(mBigRadioText[mBigRadioTextLinesNum].text, audio->GetSongAlbum(-1));
-            mBigRadioText[mBigRadioTextLinesNum].width = mpFEFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
+            mBigRadioText[mBigRadioTextLinesNum].width =
+                mpFEFont->textExtent(mBigRadioText[mBigRadioTextLinesNum].text);
             if (maxWidth < mBigRadioText[mBigRadioTextLinesNum].width)
                 maxWidth = mBigRadioText[mBigRadioTextLinesNum].width;
             mBigRadioText[mBigRadioTextLinesNum].height = lineHeight;
@@ -1259,7 +1267,8 @@ void cOVStateHUD1P::onUpdate()
                 mMaxScoreTextWidth = scoreWidth;
         }
         for (signed char placeInfoIndex = 0; placeInfoIndex < 3; placeInfoIndex++)
-            mSlopeStylePlaceInfo[placeInfoIndex].scoreOffsetX = mMaxScoreTextWidth - mSlopeStylePlaceInfo[placeInfoIndex].scoreOffsetX;
+            mSlopeStylePlaceInfo[placeInfoIndex].scoreOffsetX =
+                mMaxScoreTextWidth - mSlopeStylePlaceInfo[placeInfoIndex].scoreOffsetX;
     }
 
     PC_HOOK(career_hud_bank, 1); // PC: a co-op career: the shown rider's Big Challenge (pc/ctm/coopmission.cpp)
@@ -1298,7 +1307,8 @@ void cOVStateHUD1P::onUpdate()
     }
 
     bool newEventState = false;
-    PC_HOOK(freeroam_hud, (int*)&mRenderFlags, &showClockState); // PC: a multi-rider free ride: the session clock (pc/net)
+    // PC: a multi-rider free ride: the session clock (pc/net)
+    PC_HOOK(freeroam_hud, (int*)&mRenderFlags, &showClockState);
     if (showClockState != kClock_None) {
         int timeTicks;
         int isTimedEvent = 0;
@@ -1410,14 +1420,15 @@ void cOVStateHUD1P::onUpdate()
             pCurrRiderInfo->renderFilterMask = 0xFFEFFFFF;
             continue;
         }
-        if (pPlayerInt->hasVisitedPeakWC(pCurrRiderInfo->rider, 1) || pPlayerInt->hasVisitedPeakWC(pCurrRiderInfo->rider, 2))
+        if (pPlayerInt->hasVisitedPeakWC(pCurrRiderInfo->rider, 1)
+            || pPlayerInt->hasVisitedPeakWC(pCurrRiderInfo->rider, 2))
             pCurrRiderInfo->renderFilterMask |= 0x1000000;
         cRiderMetrix* pRiderMetrix = pRider->mMetrix;
         if (mRenderFlags & kRenderFlag_CenterArea) {
             if ((mRenderFlags & kRenderFlag_Clock) && (pRiderMetrix->hasActiveHUDfx(kHFX_CheckpointTime)
-                                         || pRiderMetrix->hasActiveHUDfx(kHFX_SplitTime)
-                                         || pRiderMetrix->hasActiveHUDfx(kHFX_SplitPoints))) {
-                pCurrRiderInfo->renderFilterMask |= 0x100000;
+                                                       || pRiderMetrix->hasActiveHUDfx(kHFX_SplitTime)
+                                                       || pRiderMetrix->hasActiveHUDfx(kHFX_SplitPoints))) {
+                pCurrRiderInfo->renderFilterMask |= kRenderFlag_CenterArea;
             } else if (pRiderMetrix->hasActiveHUDfx(kHFX_WrongWay)) {
                 pCurrRiderInfo->renderCenterAreaDisplay = 4;
             } else if ((mRenderFlags & 0x4000) && pRiderMetrix->hasActiveHUDfx(kHFX_EarnMonsterTrick)) {
@@ -1481,8 +1492,11 @@ void cOVStateHUD1P::onUpdate()
                     pCurrRiderInfo->uberGlowFrame = 1.0f;
                 else
                     updateAnimPlayCycle(pCurrRiderInfo->uberGlowFrame,
-                                        kUpdateTime * 2.0f / ((1.0f - hfx->getAnimPercent()) * 0.9104143977165222f + 0.029972560703754425f), 2.0f);
-                if (!pRiderMetrix->hasActiveHUDfx(kHFX_TrickName) && !pRiderMetrix->hasActiveHUDfx(kHFX_EarnWipeoutRecover)
+                                        kUpdateTime * 2.0f
+                                        / ((1.0f - hfx->getAnimPercent()) * kUberGlowCycleRange + kUberGlowCycleMin),
+                                        2.0f);
+                if (!pRiderMetrix->hasActiveHUDfx(kHFX_TrickName)
+                    && !pRiderMetrix->hasActiveHUDfx(kHFX_EarnWipeoutRecover)
                     && !pRiderMetrix->hasActiveHUDfx(kHFX_WipeoutRecover))
                     pCurrRiderInfo->renderAddMask |= 0x2000000;
             }
@@ -1505,7 +1519,8 @@ void cOVStateHUD1P::onUpdate()
             int currTrickLevel = hfx->getData();
             if (pCurrRiderInfo->potentialTrickLevelChangeAnimFrame >= 0.0f)
                 updateAnimPlayOnce(pCurrRiderInfo->potentialTrickLevelChangeAnimFrame, kTrickLevelStep, 1.0f);
-            if (pCurrRiderInfo->lastPotentialTrickLevel >= 0 && pCurrRiderInfo->lastPotentialTrickLevel != currTrickLevel)
+            if (pCurrRiderInfo->lastPotentialTrickLevel >= 0
+                && pCurrRiderInfo->lastPotentialTrickLevel != currTrickLevel)
                 pCurrRiderInfo->potentialTrickLevelChangeAnimFrame = 0.0f;
             pCurrRiderInfo->lastPotentialTrickLevel = currTrickLevel;
         } else if (pCurrRiderInfo->lastPotentialTrickLevel >= 0) {
