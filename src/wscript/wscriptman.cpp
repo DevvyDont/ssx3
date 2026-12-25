@@ -2775,7 +2775,7 @@ extern "C" void cWScriptMan_readReplayProcessList(cWScriptMan* self, cProcessLis
  * Reads the first 0x28C bytes of the manager (cWScriptManState), then the collect pool
  * (cCollectPool_readFromReplayFrame). Every process in ActiveList and AddList goes back to IdleList, and both lists are
  * then read back from @p stream (cWScriptMan_readReplayProcessList). The 50 GlobalTables are emptied
- * (luno_cLunoTable_emptyTable), and a count of saved tables follows, each read back against its section's script base
+ * (luno::cLunoTable::emptyTable), and a count of saved tables follows, each read back against its section's script base
  * (cWScriptCache_getScriptBase). Finally the current instance, infos, process and task are cleared.
  *
  * @param stream  the replay frame to read from (On Tour data)

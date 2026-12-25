@@ -80,7 +80,7 @@ INCLUDE_ASM("luno/lunovm", func_002224A0);
 /**
  * Returns 0 and does nothing else.
  *
- * luno_cLunoVM_execute calls it, ignoring the result, when a call opcode (27) finds a nil function register: an empty
+ * cLunoVM::execute calls it, ignoring the result, when a call opcode (27) finds a nil function register: an empty
  * error hook.
  *
  * @return 0
@@ -96,7 +96,7 @@ INCLUDE_ASM("luno/lunovm", luno_cLunoVM_cLunoVM);
 /**
  * Constructs a Luno VM handle: does nothing and returns @p value.
  *
- * lunovm.cpp binds it as cLunoVM's constructor; cWScriptMan_runScript and luno_cLunoVM_execute construct a VM on the stack with
+ * lunovm.cpp binds it as cLunoVM's constructor; cWScriptMan_runScript and cLunoVM::execute construct a VM on the stack with
  * it before calling luno_cLunoVM_run / luno_cLunoVM_run1.
  *
  * @param value  the object to construct
@@ -121,7 +121,7 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 struct LV_24B8;
 extern "C" void luno_cLunoTable__cLunoTable_24B8(LV_24B8*, int) __asm__("_$_Q24luno10cLunoTable");
 extern "C" void luno_cLunoTable_operatorE_24B8(LV_24B8*, const LV_24B8*) __asm__("luno_cLunoTable_operatorE");
-extern "C" void luno_cLunoVM_execute_24B8(LV_24B8**, char**, int) __asm__("luno_cLunoVM_execute");
+extern "C" void luno_cLunoVM_execute_24B8(LV_24B8**, char**, int) __asm__("execute__7cLunoVMRC9cLunoFuncR8cLunoVar");
 
 struct LVPair_24B8 { int a, b; };
 struct LV_24B8 {
@@ -160,7 +160,7 @@ extern LV_24B8 luno_gLunoNil_2 __asm__("luno_gLunoNil");
  * Reads the register count from the function's chunk (at chunk + chunk[1] + 8), allocates that many 8-byte values with
  * operator new[] ("LunoVMRegister"), stores the array in the VM's first word, makes register 0 a table reference
  * to @p table (luno_cLunoTable_operatorE), copies luno_gLunoNil into register 1 (releasing a table it held with
- * cLunoTable's destructor) and calls luno_cLunoVM_execute(@p out, @p state, @p retVar). cWScriptMan_runScript (world scripts)
+ * cLunoTable's destructor) and calls cLunoVM::execute(@p out, @p state, @p retVar). cWScriptMan_runScript (world scripts)
  * uses it.
  *
  * @param out  the VM; its first word receives the register array
@@ -199,7 +199,7 @@ INCLUDE_ASM("luno/lunovm", luno_cLunoVM_run1);
 struct LV_2648;
 extern "C" void luno_cLunoTable__cLunoTable_2648(LV_2648*, int) __asm__("_$_Q24luno10cLunoTable");
 extern "C" void luno_cLunoTable_operatorE_2648(LV_2648*, const LV_2648*) __asm__("luno_cLunoTable_operatorE");
-extern "C" void luno_cLunoVM_execute_2648(LV_2648**, char**, int) __asm__("luno_cLunoVM_execute");
+extern "C" void luno_cLunoVM_execute_2648(LV_2648**, char**, int) __asm__("execute__7cLunoVMRC9cLunoFuncR8cLunoVar");
 
 struct LVPair_2648 { int a, b; };
 struct LV_2648 {
@@ -234,7 +234,7 @@ struct LV_2648 {
  * and @p value in register 1, then executes.
  *
  * Same as luno_cLunoVM_run except that register 1 is a copy of @p value (a table reference through luno_cLunoTable_operatorE, a
- * two-word value copied whole, or a single word). luno_cLunoVM_execute uses it for its call opcode (27).
+ * two-word value copied whole, or a single word). cLunoVM::execute uses it for its call opcode (27).
  *
  * @param out  the VM; its first word receives the register array
  * @param state  the function to run (its first word points at the compiled chunk)
@@ -272,7 +272,7 @@ extern "C" void luno_cLunoVM_run1(LV_2648** out, char** state, LV_2648* table, L
 
 
 //100%
-INCLUDE_ASM("luno/lunovm", luno_cLunoVM_execute);
+INCLUDE_ASM("luno/lunovm", execute__7cLunoVMRC9cLunoFuncR8cLunoVar);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // luno::cLunoVM::execute: the Luno script interpreter (lunovm.cpp), with the inline classes of lunovar.h,
@@ -508,7 +508,7 @@ public:
     cLunoVM() __asm__("luno_cLunoVM_cLunoVM");
     ~cLunoVM() {}
     void call(const cLunoFunc& func, cLunoVar& self, const cLunoVar& arg, cLunoVar& result) __asm__("luno_cLunoVM_run1");
-    void execute(const cLunoFunc& func, cLunoVar& result) __asm__("luno_cLunoVM_execute");
+    void execute(const cLunoFunc& func, cLunoVar& result);
 };
 
 /**
@@ -747,14 +747,14 @@ void cLunoVM::execute(const cLunoFunc& func, cLunoVar& result)
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunovm", luno_cLunoFunc_writeToReplayFrame);
+INCLUDE_ASM("luno/lunovm", writeToReplayFrame__14luno_cLunoFuncP14cBxReplayFramei);
 #ifdef SKIP_ASM
 /**
  * Writes a Luno function value (type 5) to a replay frame: its code-chunk pointer relative to @p base, then its index.
  *
  * Writes the first word (On Tour cLunoFunc Chunk) minus @p base and the second word (FuncNum), 4 bytes each, through
  * the frame's write virtual (slot 1). Called by luno_cLunoVar_writeToReplayFrame for type 5;
- * luno_cLunoFunc_readFromReplayFrame is the inverse.
+ * luno_cLunoFunc::readFromReplayFrame is the inverse.
  *
  * @param stream  the replay frame to write to
  * @param base  the address the chunk pointer is stored relative to
@@ -771,14 +771,14 @@ void luno_cLunoFunc::writeToReplayFrame(cBxReplayFrame* stream, int base)
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunovm", luno_cLunoFunc_readFromReplayFrame);
+INCLUDE_ASM("luno/lunovm", readFromReplayFrame__14luno_cLunoFuncP14cBxReplayFramePCc);
 #ifdef SKIP_ASM
 /**
  * Reads a Luno function value (type 5) back from a replay frame, turning the stored offset into a pointer again.
  *
  * Reads two 4-byte words through the frame's read virtual (slot 2): the first plus @p base becomes the code-chunk
  * pointer (+0x0), the second the function index (+0x4). Called by luno_cLunoVar_readFromReplayFrame; inverse of
- * luno_cLunoFunc_writeToReplayFrame.
+ * luno_cLunoFunc::writeToReplayFrame.
  *
  * @param stream  the replay frame to read from
  * @param base  the address the chunk pointer was stored relative to

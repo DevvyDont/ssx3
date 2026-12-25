@@ -58,7 +58,7 @@ CHECK_OFFSET(luno_cLunoTableEntry, Next, 0x18);
 CHECK_SIZE(luno_cLunoTableEntry, 0x20);
 
 // luno::cLunoTableData: a Luno table's shared, reference-counted hash data (On Tour class cLunoTableData, 0x14:
-// RefCount 0x8, Modulus 0xC, Entries 0x10 after its base cLunoTableDataState). [R] luno_cLunoTable_constructTable
+// RefCount 0x8, Modulus 0xC, Entries 0x10 after its base cLunoTableDataState). [R] luno::cLunoTable::constructTable
 // allocates 0x14 bytes tagged "LunoTable" and stores Entries, RefCount and Modulus. A real class in namespace luno
 // (like cLunoTableEntry) with the project's flat name as a typedef; [O] it has no virtuals, so no vtable. Its
 // destructor is g++'s _$_Q24luno14cLunoTableData (luno/lunotable; luno_cLunoTable_destroyTable deletes the data).
@@ -98,16 +98,16 @@ public:
     // [O] cLunoTable(int numEntries); [R] the world-script managers' local tables (8 entries) and
     // luno_cLunoVar_readFromReplayFrame's temporary (0x20).
     cLunoTable(int numEntries) __asm__("luno_cLunoTable_cLunoTable");
-    cLunoTable(const cLunoTable& table) __asm__("luno_cLunoTable_cLunoTable1"); // [O]
+    cLunoTable(const cLunoTable& table); // [O]
     ~cLunoTable();                      // [O] g++'s own symbol _$_Q24luno10cLunoTable (luno/lunotable)
     static void operator delete(void* p) { operator_delete((int*)p); }
 
     // Methods bound to their retail symbols by asm labels ([O] On Tour's signatures; the replay base stays an int, as
     // in luno_cLunoVar's replay methods).
-    void constructTable(int numEntries) __asm__("luno_cLunoTable_constructTable");
+    void constructTable(int numEntries);
     void destroyTable() __asm__("luno_cLunoTable_destroyTable");
-    void emptyTable() __asm__("luno_cLunoTable_emptyTable");
-    luno_cLunoVar& get(unsigned int index) const __asm__("luno_cLunoTable_get");
+    void emptyTable();
+    luno_cLunoVar& get(unsigned int index) const;
     luno_cLunoVar& get(const luno_cLunoVar& index) const __asm__("luno_cLunoTable_get1");
     void set(const luno_cLunoVar& index, const luno_cLunoVar& value) __asm__("luno_cLunoTable_set");
     void writeToReplayFrame(cBxReplayFrame* stream, int base) const __asm__("luno_cLunoTable_writeToReplayFrame");

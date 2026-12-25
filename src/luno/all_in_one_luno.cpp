@@ -135,7 +135,7 @@ struct tLunoSum : luno_cLunoVar {
  *
  * Same types: floats and ints add, index values (type 3) add as ints; any other same-type pair gives nil. A float plus
  * an int gives a float; an int plus a float gives an int (the float truncated). Mixed types otherwise give nil
- * (luno_gLunoNil). Used by luno_cLunoVM_execute.
+ * (luno_gLunoNil). Used by cLunoVM::execute.
  *
  * @param lhs  the left operand (this)
  * @param rhs  the right operand

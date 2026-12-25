@@ -52,7 +52,7 @@ luno::cLunoTable::cLunoTable(int numEntries)
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunotable", luno_cLunoTable_cLunoTable1);
+INCLUDE_ASM("luno/lunotable", __Q24luno10cLunoTableRCQ24luno10cLunoTable);
 #ifdef SKIP_ASM
 /**
  * Copies a Luno table handle: shares the source's table data and adds a reference to it.
@@ -99,7 +99,7 @@ extern "C" void luno_cLunoTable__cLunoTable(luno::cLunoTable* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("luno/lunotable", luno_cLunoTable_constructTable);
+INCLUDE_ASM("luno/lunotable", constructTable__Q24luno10cLunoTablei);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: the game's operator new is cMemMan_alloc(size, tag, flags, 0); bound by asm label
@@ -144,7 +144,7 @@ void luno::cLunoTable::destroyTable()
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunotable", luno_cLunoTable_emptyTable);
+INCLUDE_ASM("luno/lunotable", emptyTable__Q24luno10cLunoTable);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 
@@ -174,7 +174,7 @@ INCLUDE_ASM("luno/lunotable", luno_cLunoTable_operatorE);
  *
  * Does nothing when both already share the data. Otherwise it decrements the old data's reference count (+0x8) and
  * destroys it with luno_cLunoTable_destroyTable at 0, then takes @p other's data and increments its count. Used by
- * luno_cLunoTable_set, luno_cLunoVM_execute and luno_cLunoVar_readFromReplayFrame.
+ * luno_cLunoTable_set, cLunoVM::execute and luno_cLunoVar_readFromReplayFrame.
  *
  * @param other  the handle to copy from
  * @return @p self
@@ -195,7 +195,7 @@ extern "C" cLunoTableRef* luno_cLunoTable_operatorE(cLunoTableRef* self, cLunoTa
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunotable", luno_cLunoTable_get);
+INCLUDE_ASM("luno/lunotable", get__CQ24luno10cLunoTableUi);
 #ifdef SKIP_ASM
 static inline int lunoKeyEquals_50E0(const luno_cLunoVar* a, const luno_cLunoVar* b)
 {
@@ -276,7 +276,7 @@ static inline int lunoKeyEquals(const luno_cLunoVar* a, const luno_cLunoVar* b)
  * float key matches an int key by value, a stored int key matches a float key truncated, and a stored index key (type
  * 3) matches an int key with the same word. Quirk: the hash uses the raw word, so an int and a float key of the same
  * number usually land in different buckets and the cross-type matches rarely apply. Used by cWScriptMan_isFunc,
- * cWScriptMan_runFunc and luno_cLunoVM_execute.
+ * cWScriptMan_runFunc and cLunoVM::execute.
  *
  * @param index  the key value
  * @return the stored value, or luno_gLunoNil
@@ -542,7 +542,7 @@ INCLUDE_ASM("luno/lunotable", luno_cLunoVar_writeToReplayFrame);
  * Saves a Luno value into a replay frame.
  *
  * Writes the 4-byte type through the stream's slot 1, then the payload: type 5 (eLunoVar_Func, a function value)
- * with luno_cLunoFunc_writeToReplayFrame, type 4 (table) with luno_cLunoTable_writeToReplayFrame, anything else as one
+ * with luno_cLunoFunc::writeToReplayFrame, type 4 (table) with luno_cLunoTable_writeToReplayFrame, anything else as one
  * 4-byte word. luno_cLunoVar_readFromReplayFrame() is the inverse.
  *
  * @param stream  the replay frame
@@ -574,7 +574,7 @@ static inline int lunoReadInt_225CA0(cBxReplayFrame* stream)
 /**
  * Restores a Luno value from a replay frame.
  *
- * Reads the type word. Type 5 (eLunoVar_Func) reads the function value (luno_cLunoFunc_readFromReplayFrame); type 4
+ * Reads the type word. Type 5 (eLunoVar_Func) reads the function value (luno_cLunoFunc::readFromReplayFrame); type 4
  * reads a whole table into a temporary (a 0x20-entry cLunoTable + luno_cLunoTable_readFromReplayFrame) and copies
  * it in (luno_cLunoTable_operatorE); otherwise it reads one 4-byte word. A table this value held before is released
  * first (cLunoTable's destructor).
