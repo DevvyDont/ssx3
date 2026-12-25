@@ -2147,7 +2147,163 @@ out:
 }
 #endif
 
+//100%
 INCLUDE_ASM("ealib/seg_2D7498", func_003D88C8);
+#ifdef SKIP_ASM
+extern unsigned char **SPCHI_tableSlots_88C8 __asm__("SPCHI_tableSlots");
+
+/* Whether a condition of the rule stores its tag value in a variable (kind 0xFE). */
+static __inline__ int storesVariable_88C8(struct sCond *rule) {
+    int i;
+    int found = 0;
+    int n = rule->n;
+    for (i = 0; i < n; i++) {
+        if (rule->a[i] == 0xFE) {
+            found = 1;
+            break;
+        }
+    }
+    return found;
+}
+
+/* Whether the request's argument words have a bit of every column's mask (the masks lie after the table's rows). */
+static __inline__ int columnsFit_88C8(struct sCond *rule, unsigned char *node, int *args) {
+    int ok = 1;
+    int i;
+    int kind;
+    int colCount;
+    int *colMasks;
+    colCount = node[4] & 0xF;
+    colMasks = (int *)(node + ((node[5] * (colCount + 2) + 0xF) & 0x3FFC));
+    for (i = 0; i < colCount; i++) {
+        kind = rule->a[i];
+        if (kind != 0 && kind != 0xFF && kind != 0xFE) {
+            if (!(colMasks[i] & args[kind])) {
+                ok = 0;
+                goto out;
+            }
+        }
+    }
+out:
+    return ok;
+}
+
+/* Appends a row to the shared candidate list; 1 when there was room. */
+static __inline__ int addRow_88C8(struct sSelSet *self, int row) {
+    int added = 0;
+    if (self->ntbl < 200) {
+        self->tbl[self->ntbl] = row;
+        self->ntbl++;
+        added = 1;
+    }
+    return added;
+}
+
+/* Sets the bits of the row's tag values in the template's variable words. */
+static __inline__ void setVariables_88C8(unsigned char *hdr, struct sCond *rule, unsigned char *vals) {
+    int i;
+    int n;
+    int *vars;
+    vars = (int *)(hdr + ((((hdr[4] >> 2) + 3) & 0xFFFFFFFC) + 8) + ((hdr[6] * 4 + 3) & 0xFFFFFFFC));
+    n = rule->n;
+    for (i = 0; i < n; i++) {
+        if (rule->a[i] == 0xFE) {
+            int var = rule->b[i];
+            if (var & 0x80) {
+                var &= 0x7F;
+                vars[var] |= 1 << vals[i];
+            }
+        }
+    }
+}
+
+/* The same for the row that is taken as the last resort. */
+static __inline__ void setVariablesLast_88C8(unsigned char *hdr, struct sCond *rule, unsigned char *vals) {
+    int i;
+    int n;
+    int *vars;
+    vars = (int *)(hdr + ((((hdr[4] >> 2) + 3) & ~3) + 8) + hdr[6] * 4);
+    n = rule->n;
+    for (i = 0; i < n; i++) {
+        if (rule->a[i] == 0xFE && (rule->b[i] & 0x80)) {
+            vars[rule->b[i] & 0x7F] |= 1 << vals[i];
+        }
+    }
+}
+
+/* A speech table's first row; a row is a halfword and then one tag value for each column. */
+static __inline__ unsigned char *rows_88C8(unsigned char *node) {
+    return node + 0xC;
+}
+
+/**
+ * Adds a slot's candidate rows, those of its speech table that fit the request, to the shared row list.
+ *
+ * A row fits when its tag values meet the slot's conditions (SPCHI_meetsConditions) and the previous pick allows it
+ * (SPCHI_isRowAllowed). Rows the table picked lately (SPCHI_getHistoryRecency) are left out; when only such rows fit,
+ * the one picked the longest ago is added. For a condition of kind 0xFE the tag values of the added rows are noted in
+ * the template's variable words.
+ *
+ * @param self  the phrase's selection with the shared row list (up to 200 rows)
+ * @param hdr  the phrase template
+ * @param slot  the slot; halfword +0x0 is its speech table
+ * @param rule  the slot's conditions
+ * @param tbl  the request arguments
+ * @return the number of rows added
+ */
+int func_003D88C8(struct sSelSet *self, unsigned char *hdr, struct sSel *slot, struct sCond *rule, struct sTblEnt *tbl) {
+    int rowCount;
+    int best;
+    int count;
+    int bestRow;
+    int stride;
+    int found;
+    int i;
+    unsigned char *node;
+    unsigned char *vals;
+    int recency;
+    int ok;
+    count = 0;
+    best = 0;
+    bestRow = -1;
+    found = storesVariable_88C8(rule);
+    node = SPCHI_tableSlots_88C8[slot->x];
+    rowCount = node[5];
+    if (columnsFit_88C8(rule, node, (int *)tbl)) {
+        unsigned char *next;
+        stride = (node[4] & 0xF) + 2;
+        vals = rows_88C8(node);
+        vals += 2;
+        for (i = 0; i < rowCount; i++, vals = next) {
+            ok = SPCHI_meetsConditions(hdr, rule, (SPCHARGS *)tbl, vals);
+            next = vals + stride;
+            if (ok && SPCHI_isRowAllowed((short *)slot, node, i)) {
+                recency = SPCHI_getHistoryRecency(node, i);
+                if (recency > 0) {
+                    if (best < recency) {
+                        best = recency;
+                        bestRow = i;
+                    }
+                } else {
+                    count += addRow_88C8(self, i);
+                    if (found) {
+                        setVariables_88C8(hdr, rule, vals);
+                    }
+                }
+            }
+        }
+        if (count == 0 && bestRow != -1) {
+            count = addRow_88C8(self, bestRow);
+            if (found) {
+                vals = rows_88C8(node) + bestRow * stride;
+                vals += 2;
+                setVariablesLast_88C8(hdr, rule, vals);
+            }
+        }
+    }
+    return count;
+}
+#endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_orderOptionsByWeight);
