@@ -21,7 +21,93 @@
 
 struct cReplayFramePtr;
 
+//100%
 INCLUDE_ASM("be/all_in_one_be", __sti__all_in_one_be_cpp);
+#ifdef SKIP_ASM
+#include "animation/gameanimmap.h"
+#include "be/bedbbolt.h"
+#include "be/bedbprofile.h"
+#include "be/belibrary.h"
+#include "be/beprofilelib.h"
+#include "be/berewarddb.h"
+#include "be/beuserawards.h"
+#include "bx/bxstring.h"
+#include "placementnew.h"
+#include "util/cfm_sav.h"
+#include "worldpainter/regiontypes.h"
+
+// cBELibrary::profileLib as one object, so that g++ constructs the array (three profiles of ten characters) as it does
+// for the static itself.
+struct sProfileLib_B028 {
+    cBECharProfileDB profiles[3][10];
+};
+
+extern "C" void* cBXString_cBXString2(void* self, const char* s);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");      // ~cBXString
+#ifndef HOST
+extern "C" void cBECharProfileDB__cBECharProfileDB(void* self, int flags) __asm__("_$_16cBECharProfileDB");
+#endif
+extern "C" void cBERules_reset();
+extern const char str_empty_B028[] __asm__("D_004A1278");
+extern int kNullNameField_be;
+extern int kNullNameField_be_word1;
+
+CFM_SAV_DECLARE(be)
+WPR_DECLARE(be)
+extern tAnimID kAnimIDInvalid_be;
+
+/**
+ * Constructs the unit's static objects before main, or destroys them at exit.
+ *
+ * The colour constants (cfm_sav_*), the command line's track name, the bolt, reward and award databases, the characters'
+ * career records and the backup record; cBERules_reset runs between them. The destructors run in the reverse order.
+ *
+ * @param init  nonzero to construct
+ * @param prio  initialisation priority; only DEFAULT_INIT_PRIORITY does anything
+ */
+extern "C" void __sti__all_in_one_be_cpp(int init, int prio)
+{
+    if (prio == DEFAULT_INIT_PRIORITY) {
+        if (init != 0) {
+            CFM_SAV_CONSTRUCT_STATIC(be);
+            new (&kAnimIDInvalid_be) tAnimID(-1, -1);
+            cBXString_cBXString2(&cBENewRaceInterface::commandLineTrack, str_empty_B028);
+            new (&cBELibrary_boltDB) cBEBoltDB;
+            new (cBELibrary::profileLib) sProfileLib_B028;
+            new (&cBELibrary::rewardDB) cBERewardDB;
+            new (&cBELibrary::userAwards) cBEUserAwards;
+            cBERules_reset();
+            kNullNameField_be_word1 = 0;
+            kNullNameField_be = 0;
+            WPR_CONSTRUCT(be);
+            new (cBEProfileLib::BackupCharProfile) cBECharProfileDB;
+        } else {
+            ((cBECharProfileDB*)cBEProfileLib::BackupCharProfile)->~cBECharProfileDB();
+            cBELibrary::rewardDB.~cBERewardDB();
+            // g++'s destruction of the static array: the last profile first, the last character first.
+            if (cBELibrary::profileLib != 0) {
+                cBECharProfileDB(*profile)[10] = cBELibrary::profileLib + 3;
+                while (cBELibrary::profileLib != profile) {
+                    profile--;
+                    if (*profile != 0) {
+                        cBECharProfileDB* record = *profile + 10;
+                        while (*profile != record) {
+                            record--;
+#ifdef HOST
+                            record->~cBECharProfileDB();
+#else
+                            cBECharProfileDB__cBECharProfileDB(record, 0);
+#endif
+                        }
+                    }
+                }
+            }
+            cBELibrary_boltDB.~cBEBoltDB();
+            cBXString__cBXString(&cBENewRaceInterface::commandLineTrack, 2);
+        }
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("be/all_in_one_be", cBEInterface_submit__FPv);

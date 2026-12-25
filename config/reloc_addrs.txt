@@ -689,3 +689,19 @@ rom:0x2D1318 reloc:MIPS_LO16 symbol:PATHI_selectedPlayer // func_003CFC30 ($23 =
 rom:0x2D13C0 reloc:MIPS_LO16 symbol:PATHI_selectedPlayer // func_003CFC30 ($23 = %hi(PATHI_selectedPlayer); lw -0xBE0)
 rom:0x2D13D8 reloc:MIPS_LO16 symbol:PATHI_selectedPlayer // func_003CFC30 ($23 = %hi(PATHI_selectedPlayer); lw -0xBE0)
 rom:0x2D14B0 reloc:MIPS_LO16 symbol:PATHI_selectedPlayer // func_003CFC30 ($23 = %hi(PATHI_selectedPlayer); lw -0xBE0)
+
+// be/all_in_one_be __sti__all_in_one_be_cpp: stores whose %hi/%lo halves splat left unpaired, as in the other static
+// initialisers above.
+rom:0x5C23C reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_OppPointDiff_kOppPointDiffJustBehindColour_be
+rom:0x5C25C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_OppPointDiff_kOppPointDiffJustBehindColour_be
+rom:0x5C420 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Boost_kUberGlowColourLevel3_be
+rom:0x5C474 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Boost_kUberGlowColourLevel3_be
+rom:0x5C530 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Net_kMessageBkgdColour_be
+rom:0x5C55C reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Net_kMessageBkgdColour_be
+rom:0x5C684 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_unknown2_be
+rom:0x5C6A8 reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_unknown2_be
+rom:0x5C798 reloc:MIPS_HI16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_be
+rom:0x5C7FC reloc:MIPS_LO16 symbol:cfm_sav_FE_HUD_Trick_kTrickColourLevel5_be
+// The end of cBELibrary_profileLib[3][10], where its destruction starts; it is also the address of cBELibrary_rewardDB.
+rom:0x5CA60 reloc:MIPS_HI16 symbol:cBELibrary_profileLib addend:0x1D1F0
+rom:0x5CA64 reloc:MIPS_LO16 symbol:cBELibrary_profileLib addend:0x1D1F0
