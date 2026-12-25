@@ -4613,7 +4613,492 @@ int vfprintf(struct __sFILE *stream, const char *fmt, char *ap) {
 }
 #endif
 
+//100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_316FB8", func_0041B728);
+#ifdef SKIP_ASM
+/* newlib libc/stdio/vfprintf.c, built twice as newlib does: with FLOATING_POINT (func_0041B728) and INTEGER_ONLY
+ * (func_0041CA70). The retail library's version follows newlib 1.9.0's with other output code: no __suio vectors, but a
+ * copy into a string stream's buffer or the console buffer (func_0041B550 / func_0041C938); %e, %f and %g go through
+ * func_0041AF88 instead of _dtoa_r; a ' flag groups the digits.
+ *
+ * Copyright (c) 1990 The Regents of the University of California.
+ * All rights reserved.
+ *
+ * This code is derived from software contributed to Berkeley by
+ * Chris Torek.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. All advertising materials mentioning features or use of this software
+ *    must display the following acknowledgement:
+ *	This product includes software developed by the University of
+ *	California, Berkeley and its contributors.
+ * 4. Neither the name of the University nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software
+ *    without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+ * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+ * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+ * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+ * SUCH DAMAGE.
+ */
+/* EE EABI va_arg, as va_arg_00417AB8: every argument has an 8-byte slot. */
+#define va_arg_PF(__AP, __type)	(*(__type *) (void *) ((__AP += 8) - 8))
+#define to_digit_PF(c)	((c) - '0')
+#define is_digit_PF(c)	((unsigned)to_digit_PF(c) <= 9)
+#define to_char_PF(n)	((n) + '0')
+
+#define BUF_FLOAT_PF	(308+39+1)	/* MAXEXP+MAXFRACT+1: + decimal point */
+#define BUF_INT_PF	40
+#define DEFPREC_PF	6
+#define PADSIZE_PF	16		/* pad chunk size */
+
+/* Flags used during conversion (newlib's names). */
+#define PF_ALT		0x001		/* alternate form */
+#define PF_HEXPREFIX	0x002		/* add 0x or 0X prefix */
+#define PF_LADJUST	0x004		/* left adjustment */
+#define PF_LONGDBL	0x008		/* long double */
+#define PF_LONGINT	0x010		/* long integer */
+#define PF_QUADINT	0x020		/* quad integer */
+#define PF_SHORTINT	0x040		/* short integer */
+#define PF_ZEROPAD	0x080		/* zero (as opposed to blank) pad */
+#define PF_GROUPING	0x200		/* commas between groups of three digits; name ours */
+
+struct lconv_PF { char *decimal_point; };	/* the start of locale.h's struct lconv */
+extern struct lconv_PF *localeconv_PF(void) __asm__("localeconv");
+extern int mbtowc_r_PF(int, wchar_t *, const char *, int, int *) __asm__("_mbtowc_r");
+extern int mb_cur_max_PF __asm__("__mb_cur_max");
+extern void *memcpy_PF(void *, const void *, unsigned) __asm__("func_0041605C");
+extern void *memchr_PF(const void *, int, unsigned) __asm__("memchr");
+extern unsigned strlen_PF(const char *) __asm__("strlen");
+extern char *add_separators_PF(char *, char *, char *, int *) __asm__("add_separators");
+extern double log10_PF(double) __asm__("__ieee754_log10");
+extern int print_buffer_float_PF(int, const char *, unsigned, int) __asm__("func_0041B550");
+extern int print_buffer_int_PF(int, const char *, unsigned, int) __asm__("func_0041C938");
+/* The static const char blanks[PADSIZE] and zeroes[PADSIZE] of each of the two objects. */
+extern const char blanks_float_PF[PADSIZE_PF] __asm__("D_0049A3B0");
+extern const char zeroes_float_PF[PADSIZE_PF] __asm__("D_0049A3C0");
+extern const char blanks_int_PF[PADSIZE_PF] __asm__("D_0049A5A0");
+extern const char zeroes_int_PF[PADSIZE_PF] __asm__("D_0049A5B0");
+/* String literals: "0123456789abcdef", "(null)", "0123456789ABCDEF", "bug in vfprintf: bad base", in each object. */
+extern char D_0049A3D0[], D_0049A3E8[], D_0049A3F0[], D_0049A408[];
+extern char D_0049A5C0[], D_0049A5D8[], D_0049A5E0[], D_0049A5F8[];
+
+static __inline__ void *copy_bytes_PF(char *dst, const char *src, int n) {
+	return memcpy_PF(dst, src, n);
+}
+/* A copy of LEN bytes into the stream's buffer; the pads, the sign and the 0x prefix have a constant length. */
+#define COPY_PF(dst, src, len) { \
+	if (__builtin_constant_p(len)) \
+		__builtin_memcpy((dst), (src), (len)); \
+	else \
+		copy_bytes_PF((dst), (src), (len)); \
+}
+
+/* Writes LEN bytes at PTR to fp: into a string stream's buffer as far as they fit, else through APPEND (a print
+ * buffer). A stream whose flags and descriptor are both 0 gets descriptor 1. */
+#define PRINT_PF(append, ptr, len) { \
+	if (fp->_flags & __SSTR) { \
+		if (fp->_w > (len)) { \
+			COPY_PF(fp->_p, (ptr), (len)); \
+			fp->_p += (len); \
+			fp->_w -= (len); \
+		} else { \
+			copy_bytes_PF(fp->_p, (ptr), fp->_w); \
+			fp->_p += fp->_w; \
+			fp->_w = 0; \
+		} \
+	} else { \
+		if (fp->_flags == 0 && fp->_file == 0) \
+			fp->_file = 1; \
+		append(fp->_file, (ptr), (len), PRINT_BUFFER_APPEND); \
+	} \
+}
+/* BEWARE, PAD uses `n'. */
+#define PAD_PF(append, howmany, with) { \
+	if ((n = (howmany)) > 0) { \
+		while (n > PADSIZE_PF) { \
+			PRINT_PF(append, with, PADSIZE_PF); \
+			n -= PADSIZE_PF; \
+		} \
+		PRINT_PF(append, with, n); \
+	} \
+}
+/* To extend shorts properly, we need both signed and unsigned argument extraction methods. */
+#define SARG_PF() \
+	(flags & PF_QUADINT ? va_arg_PF(ap, long) : \
+	    flags & PF_LONGINT ? va_arg_PF(ap, long) : \
+	    flags & PF_SHORTINT ? (long)(short)va_arg_PF(ap, int) : \
+	    (long)va_arg_PF(ap, int))
+#define UARG_PF() \
+	(flags & PF_QUADINT ? va_arg_PF(ap, unsigned long) : \
+	    flags & PF_LONGINT ? va_arg_PF(ap, unsigned long) : \
+	    flags & PF_SHORTINT ? (unsigned long)(unsigned short)va_arg_PF(ap, int) : \
+	    (unsigned long)va_arg_PF(ap, unsigned int))
+
+int func_0041B728_(struct _reent *data, struct __sFILE *fp, const char *fmt0, char *ap) __asm__("func_0041B728");
+/**
+ * Formats to a stream with every conversion, %e, %f and %g too (newlib's _vfprintf_r). vfprintf calls it.
+ *
+ * A string stream (__SSTR) takes what fits in its buffer and the formatting stops when that is full; the result is
+ * then the buffer's size. Any other stream's bytes go through func_0041B550's buffer, written out at the end.
+ * Beyond standard printf: a ' flag puts commas between groups of three digits (add_separators), for the decimal and
+ * the floating conversions. An L is read but changes nothing: a long double is a double here.
+ *
+ * @param data  the reentrancy struct (not used: _mbtowc_r gets _impure_ptr)
+ * @param fp    the output stream
+ * @param fmt0  the format string
+ * @param ap    the argument pointer
+ * @return the character count, or the size of a string stream's buffer once that is full
+ */
+int func_0041B728_(struct _reent *data, struct __sFILE *fp, const char *fmt0, char *ap)
+{
+	register char *fmt;	/* format string */
+	register int ch;	/* character from fmt */
+	register int n, m;	/* handy integers (short term usage) */
+	register char *cp;	/* handy char pointer (short term usage) */
+	register int flags;	/* flags as above */
+	int ret;		/* return value accumulator */
+	int width;		/* width from format (%8d), or 0 */
+	int prec;		/* precision from format (%.3d), or -1 */
+	char sign;		/* sign prefix (' ', '+', '-', or \0) */
+	wchar_t wc;
+	char *decimal_point = localeconv_PF()->decimal_point;
+	double _fpvalue = 0.0;
+	int strip;		/* cvt is to remove trailing zeros (%g) */
+	// FAKEMATCH: `expstr` is not used; plain form 99.17. newlib 1.9.0's vfprintf has it here (the buffer for the
+	// exponent, which func_0041AF88 prints now), and retail's frame keeps its 16 bytes below buf.
+	char expstr[7];
+	unsigned long _uquad;	/* integer arguments %[diouxX] */
+	enum { OCT, DEC, HEX } base; /* base for [diouxX] conversion */
+	int dprec;		/* a copy of prec if [diouxX], 0 otherwise */
+	int realsz;		/* field size expanded by dprec */
+	int size;		/* size of converted field or string */
+	char *xdigs;		/* digits for [xX] conversion */
+	char buf[BUF_FLOAT_PF];	/* space for %c, %[diouxX] */
+	char ox[2];		/* space for 0x hex-prefix */
+	int state = 0;		/* mbtowc calls from library must not change state */
+
+	fmt = (char *)fmt0;
+	ret = 0;
+
+	/* Scan the format for conversions (`%' character). */
+	for (;;) {
+		cp = fmt;
+		while ((n = mbtowc_r_PF(_impure_ptr, &wc, fmt, mb_cur_max_PF, &state)) > 0) {
+			fmt += n;
+			if (wc == '%') {
+				fmt--;
+				break;
+			}
+		}
+		if ((m = fmt - cp) != 0) {
+			PRINT_PF(print_buffer_float_PF, cp, m);
+			ret += m;
+		}
+		if (n <= 0)
+			goto done;
+		if (fp->_w <= 0 && (fp->_flags & __SSTR))
+			goto done;	/* the string is full */
+		fmt++;		/* skip over '%' */
+
+		flags = 0;
+		dprec = 0;
+		width = 0;
+		prec = -1;
+		sign = '\0';
+
+rflag:		ch = *fmt++;
+reswitch:	switch (ch) {
+		case ' ':
+			/* If the space and + flags both appear, the space flag will be ignored (ANSI X3J11). */
+			if (!sign)
+				sign = ' ';
+			goto rflag;
+		case '#':
+			flags |= PF_ALT;
+			goto rflag;
+		case '\'':
+			flags |= PF_GROUPING;
+			goto rflag;
+		case '*':
+			/* A negative field width argument is a - flag followed by a positive field width. */
+			if ((width = va_arg_PF(ap, int)) >= 0)
+				goto rflag;
+			width = -width;
+			/* FALLTHROUGH */
+		case '-':
+			flags |= PF_LADJUST;
+			goto rflag;
+		case '+':
+			sign = '+';
+			goto rflag;
+		case '.':
+			if ((ch = *fmt++) == '*') {
+				n = va_arg_PF(ap, int);
+				prec = n < 0 ? -1 : n;
+				goto rflag;
+			}
+			n = 0;
+			while (is_digit_PF(ch)) {
+				n = 10 * n + to_digit_PF(ch);
+				ch = *fmt++;
+			}
+			prec = n < 0 ? -1 : n;
+			goto reswitch;
+		case '0':
+			/* Note that 0 is taken as a flag, not as the beginning of a field width. */
+			flags |= PF_ZEROPAD;
+			goto rflag;
+		case '1': case '2': case '3': case '4':
+		case '5': case '6': case '7': case '8': case '9':
+			n = 0;
+			do {
+				n = 10 * n + to_digit_PF(ch);
+				ch = *fmt++;
+			} while (is_digit_PF(ch));
+			width = n;
+			goto reswitch;
+		case 'L':
+			flags |= PF_LONGDBL;
+			goto rflag;
+		case 'h':
+			flags |= PF_SHORTINT;
+			goto rflag;
+		case 'l':
+			if (*fmt == 'l') {
+				fmt++;
+				flags |= PF_QUADINT;
+			} else {
+				flags |= PF_LONGINT;
+			}
+			goto rflag;
+		case 'q':
+			flags |= PF_QUADINT;
+			goto rflag;
+		case 'c':
+			*(cp = buf) = va_arg_PF(ap, int);
+			size = 1;
+			sign = '\0';
+			break;
+		case 'D':
+			flags |= PF_LONGINT;
+			/*FALLTHROUGH*/
+		case 'd':
+		case 'i':
+			_uquad = SARG_PF();
+			if ((long)_uquad < 0) {
+				_uquad = -_uquad;
+				sign = '-';
+			}
+			base = DEC;
+			goto number;
+		case 'e':
+		case 'E':
+		case 'f':
+		case 'g':
+		case 'G':
+			if (prec == -1)
+				prec = DEFPREC_PF;
+			_fpvalue = va_arg_PF(ap, double);
+			strip = 0;
+			if (ch == 'g' || ch == 'G') {
+				double e;	/* the decimal exponent; 1 for zero */
+
+				if (_fpvalue != 0.0)
+					e = log10_PF(_fpvalue < 0.0 ? -_fpvalue : _fpvalue);
+				else
+					e = 1.0;
+				if (e < -4.0 || e >= prec)
+					ch = (ch == 'g') ? 'e' : 'E';
+				else
+					ch = 'f';
+				strip = 1;
+			}
+			if (flags & PF_ALT) {
+				strip = 0;
+				if (prec == 0)
+					prec = 1;
+			}
+			cp = func_0041AF88(_fpvalue, prec, ch, strip, &sign);
+			size = strlen_PF(cp);
+			if (flags & PF_GROUPING)
+				cp = add_separators_PF(cp, cp, cp + size, &size);
+			break;
+		case 'n':
+			if (flags & PF_QUADINT)
+				*va_arg_PF(ap, long *) = ret;
+			else if (flags & PF_LONGINT)
+				*va_arg_PF(ap, long *) = ret;
+			else if (flags & PF_SHORTINT)
+				*va_arg_PF(ap, short *) = ret;
+			else
+				*va_arg_PF(ap, int *) = ret;
+			continue;
+		case 'O':
+			flags |= PF_LONGINT;
+			/*FALLTHROUGH*/
+		case 'o':
+			_uquad = UARG_PF();
+			base = OCT;
+			goto nosign;
+		case 'p':
+			_uquad = (unsigned long)va_arg_PF(ap, void *);
+			base = HEX;
+			xdigs = D_0049A3D0;
+			flags |= PF_HEXPREFIX;
+			ch = 'x';
+			goto nosign;
+		case 's':
+			if ((cp = va_arg_PF(ap, char *)) == 0)
+				cp = D_0049A3E8;
+			if (prec >= 0) {
+				char *p = memchr_PF(cp, 0, prec);
+
+				if (p != 0) {
+					size = p - cp;
+					if (size > prec)
+						size = prec;
+				} else
+					size = prec;
+			} else
+				size = strlen_PF(cp);
+			sign = '\0';
+			break;
+		case 'U':
+			flags |= PF_LONGINT;
+			/*FALLTHROUGH*/
+		case 'u':
+			_uquad = UARG_PF();
+			base = DEC;
+			goto nosign;
+		case 'X':
+			xdigs = D_0049A3F0;
+			goto hex;
+		case 'x':
+			xdigs = D_0049A3D0;
+hex:			_uquad = UARG_PF();
+			base = HEX;
+			/* leading 0x/X only if non-zero */
+			if (flags & PF_ALT && _uquad != 0)
+				flags |= PF_HEXPREFIX;
+
+nosign:			sign = '\0';
+			/* If a precision is specified, the 0 flag will be ignored. */
+number:			if ((dprec = prec) >= 0)
+				flags &= ~PF_ZEROPAD;
+			/* The result of converting a zero value with an explicit precision of zero is no characters. */
+			cp = buf + BUF_FLOAT_PF;
+			if (_uquad != 0 || prec != 0) {
+				switch (base) {
+				case OCT:
+					do {
+						*--cp = to_char_PF(_uquad & 7);
+						_uquad >>= 3;
+					} while (_uquad);
+					/* handle octal leading 0 */
+					if (flags & PF_ALT && *cp != '0')
+						*--cp = '0';
+					break;
+
+				case DEC:
+					/* many numbers are 1 digit */
+					while (_uquad >= 10) {
+						*--cp = to_char_PF(_uquad % 10);
+						_uquad /= 10;
+					}
+					*--cp = to_char_PF(_uquad);
+					break;
+
+				case HEX:
+					do {
+						*--cp = xdigs[_uquad & 15];
+						_uquad >>= 4;
+					} while (_uquad);
+					break;
+
+				default:
+					cp = D_0049A408;
+					size = strlen_PF(cp);
+					goto skipsize;
+				}
+			}
+			if (base == DEC && (flags & PF_GROUPING))
+				cp = add_separators_PF(buf, cp, buf + BUF_FLOAT_PF, &size);
+			else
+				size = buf + BUF_FLOAT_PF - cp;
+		skipsize:
+			break;
+		default:	/* "%?" prints ?, unless ? is NUL */
+			if (ch == '\0')
+				goto done;
+			cp = buf;
+			*cp = ch;
+			size = 1;
+			sign = '\0';
+			break;
+		}
+
+		/* All reasonable formats wind up here: cp points to size characters. realsz adds the zeroes of a
+		 * decimal precision and the prefix. */
+		realsz = dprec > size ? dprec : size;
+		if (sign)
+			realsz++;
+		else if (flags & PF_HEXPREFIX)
+			realsz += 2;
+
+		/* right-adjusting blank padding */
+		if ((flags & (PF_LADJUST|PF_ZEROPAD)) == 0)
+			PAD_PF(print_buffer_float_PF, width - realsz, blanks_float_PF);
+
+		/* prefix */
+		if (sign) {
+			PRINT_PF(print_buffer_float_PF, &sign, 1);
+		} else if (flags & PF_HEXPREFIX) {
+			ox[0] = '0';
+			ox[1] = ch;
+			PRINT_PF(print_buffer_float_PF, ox, 2);
+		}
+
+		/* right-adjusting zero padding */
+		if ((flags & (PF_LADJUST|PF_ZEROPAD)) == PF_ZEROPAD)
+			PAD_PF(print_buffer_float_PF, width - realsz, zeroes_float_PF);
+
+		/* leading zeroes from decimal precision */
+		PAD_PF(print_buffer_float_PF, dprec - size, zeroes_float_PF);
+
+		/* the string or number proper */
+		PRINT_PF(print_buffer_float_PF, cp, size);
+
+		/* left-adjusting padding (always blank) */
+		if (flags & PF_LADJUST)
+			PAD_PF(print_buffer_float_PF, width - realsz, blanks_float_PF);
+
+		/* finally, adjust ret */
+		if (fp->_w <= 0 && (fp->_flags & __SSTR))
+			ret = fp->_bf._size;
+		else
+			ret += width > realsz ? width : realsz;
+	}
+done:
+	if (!(fp->_flags & __SSTR))
+		print_buffer_float_PF(fp->_file, 0, 0, PRINT_BUFFER_FLUSH);
+	return ret;
+}
+#endif
 
 //100%
 INCLUDE_ASM("seg/seg_316FB8", add_separators);
@@ -4753,7 +5238,317 @@ void vfiprintf(int *stream, int fmt, int args) {
 }
 #endif
 
+//100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_316FB8", func_0041CA70);
+#ifdef SKIP_ASM
+int func_0041CA70_(struct _reent *data, struct __sFILE *fp, const char *fmt0, char *ap) __asm__("func_0041CA70");
+/**
+ * Formats to a stream without the floating conversions (newlib's _vfiprintf_r). vfprintf calls it when the format has
+ * none, and vfiprintf.
+ *
+ * The same code as func_0041B728 (its macros stand there) without %e, %f, %g and L, which print as unknown conversions
+ * do: the letter itself. Its other output goes through func_0041C938's buffer.
+ *
+ * @param data  the reentrancy struct (not used: _mbtowc_r gets _impure_ptr)
+ * @param fp    the output stream
+ * @param fmt0  the format string
+ * @param ap    the argument pointer
+ * @return the character count, or the size of a string stream's buffer once that is full
+ */
+int func_0041CA70_(struct _reent *data, struct __sFILE *fp, const char *fmt0, char *ap)
+{
+	register char *fmt;	/* format string */
+	register int ch;	/* character from fmt */
+	register int n, m;	/* handy integers (short term usage) */
+	register char *cp;	/* handy char pointer (short term usage) */
+	register int flags;	/* flags as above */
+	int ret;		/* return value accumulator */
+	int width;		/* width from format (%8d), or 0 */
+	int prec;		/* precision from format (%.3d), or -1 */
+	char sign;		/* sign prefix (' ', '+', '-', or \0) */
+	wchar_t wc;
+	unsigned long _uquad;	/* integer arguments %[diouxX] */
+	enum { OCT, DEC, HEX } base; /* base for [diouxX] conversion */
+	int dprec;		/* a copy of prec if [diouxX], 0 otherwise */
+	int realsz;		/* field size expanded by dprec */
+	int size;		/* size of converted field or string */
+	char *xdigs;		/* digits for [xX] conversion */
+	char buf[BUF_INT_PF];	/* space for %c, %[diouxX] */
+	char ox[2];		/* space for 0x hex-prefix */
+	int state = 0;		/* mbtowc calls from library must not change state */
+
+	fmt = (char *)fmt0;
+	ret = 0;
+
+	/* Scan the format for conversions (`%' character). */
+	for (;;) {
+		cp = fmt;
+		while ((n = mbtowc_r_PF(_impure_ptr, &wc, fmt, mb_cur_max_PF, &state)) > 0) {
+			fmt += n;
+			if (wc == '%') {
+				fmt--;
+				break;
+			}
+		}
+		if ((m = fmt - cp) != 0) {
+			PRINT_PF(print_buffer_int_PF, cp, m);
+			ret += m;
+		}
+		if (n <= 0)
+			goto done;
+		if (fp->_w <= 0 && (fp->_flags & __SSTR))
+			goto done;	/* the string is full */
+		fmt++;		/* skip over '%' */
+
+		flags = 0;
+		dprec = 0;
+		width = 0;
+		prec = -1;
+		sign = '\0';
+
+rflag:		ch = *fmt++;
+reswitch:	switch (ch) {
+		case ' ':
+			/* If the space and + flags both appear, the space flag will be ignored (ANSI X3J11). */
+			if (!sign)
+				sign = ' ';
+			goto rflag;
+		case '#':
+			flags |= PF_ALT;
+			goto rflag;
+		case '\'':
+			flags |= PF_GROUPING;
+			goto rflag;
+		case '*':
+			/* A negative field width argument is a - flag followed by a positive field width. */
+			if ((width = va_arg_PF(ap, int)) >= 0)
+				goto rflag;
+			width = -width;
+			/* FALLTHROUGH */
+		case '-':
+			flags |= PF_LADJUST;
+			goto rflag;
+		case '+':
+			sign = '+';
+			goto rflag;
+		case '.':
+			if ((ch = *fmt++) == '*') {
+				n = va_arg_PF(ap, int);
+				prec = n < 0 ? -1 : n;
+				goto rflag;
+			}
+			n = 0;
+			while (is_digit_PF(ch)) {
+				n = 10 * n + to_digit_PF(ch);
+				ch = *fmt++;
+			}
+			prec = n < 0 ? -1 : n;
+			goto reswitch;
+		case '0':
+			/* Note that 0 is taken as a flag, not as the beginning of a field width. */
+			flags |= PF_ZEROPAD;
+			goto rflag;
+		case '1': case '2': case '3': case '4':
+		case '5': case '6': case '7': case '8': case '9':
+			n = 0;
+			do {
+				n = 10 * n + to_digit_PF(ch);
+				ch = *fmt++;
+			} while (is_digit_PF(ch));
+			width = n;
+			goto reswitch;
+		case 'h':
+			flags |= PF_SHORTINT;
+			goto rflag;
+		case 'l':
+			if (*fmt == 'l') {
+				fmt++;
+				flags |= PF_QUADINT;
+			} else {
+				flags |= PF_LONGINT;
+			}
+			goto rflag;
+		case 'q':
+			flags |= PF_QUADINT;
+			goto rflag;
+		case 'c':
+			*(cp = buf) = va_arg_PF(ap, int);
+			size = 1;
+			sign = '\0';
+			break;
+		case 'D':
+			flags |= PF_LONGINT;
+			/*FALLTHROUGH*/
+		case 'd':
+		case 'i':
+			_uquad = SARG_PF();
+			if ((long)_uquad < 0) {
+				_uquad = -_uquad;
+				sign = '-';
+			}
+			base = DEC;
+			goto number;
+		case 'n':
+			if (flags & PF_QUADINT)
+				*va_arg_PF(ap, long *) = ret;
+			else if (flags & PF_LONGINT)
+				*va_arg_PF(ap, long *) = ret;
+			else if (flags & PF_SHORTINT)
+				*va_arg_PF(ap, short *) = ret;
+			else
+				*va_arg_PF(ap, int *) = ret;
+			continue;
+		case 'O':
+			flags |= PF_LONGINT;
+			/*FALLTHROUGH*/
+		case 'o':
+			_uquad = UARG_PF();
+			base = OCT;
+			goto nosign;
+		case 'p':
+			_uquad = (unsigned long)va_arg_PF(ap, void *);
+			base = HEX;
+			xdigs = D_0049A5C0;
+			flags |= PF_HEXPREFIX;
+			ch = 'x';
+			goto nosign;
+		case 's':
+			if ((cp = va_arg_PF(ap, char *)) == 0)
+				cp = D_0049A5D8;
+			if (prec >= 0) {
+				char *p = memchr_PF(cp, 0, prec);
+
+				if (p != 0) {
+					size = p - cp;
+					if (size > prec)
+						size = prec;
+				} else
+					size = prec;
+			} else
+				size = strlen_PF(cp);
+			sign = '\0';
+			break;
+		case 'U':
+			flags |= PF_LONGINT;
+			/*FALLTHROUGH*/
+		case 'u':
+			_uquad = UARG_PF();
+			base = DEC;
+			goto nosign;
+		case 'X':
+			xdigs = D_0049A5E0;
+			goto hex;
+		case 'x':
+			xdigs = D_0049A5C0;
+hex:			_uquad = UARG_PF();
+			base = HEX;
+			/* leading 0x/X only if non-zero */
+			if (flags & PF_ALT && _uquad != 0)
+				flags |= PF_HEXPREFIX;
+
+nosign:			sign = '\0';
+			/* If a precision is specified, the 0 flag will be ignored. */
+number:			if ((dprec = prec) >= 0)
+				flags &= ~PF_ZEROPAD;
+			/* The result of converting a zero value with an explicit precision of zero is no characters. */
+			cp = buf + BUF_INT_PF;
+			if (_uquad != 0 || prec != 0) {
+				switch (base) {
+				case OCT:
+					do {
+						*--cp = to_char_PF(_uquad & 7);
+						_uquad >>= 3;
+					} while (_uquad);
+					/* handle octal leading 0 */
+					if (flags & PF_ALT && *cp != '0')
+						*--cp = '0';
+					break;
+
+				case DEC:
+					/* many numbers are 1 digit */
+					while (_uquad >= 10) {
+						*--cp = to_char_PF(_uquad % 10);
+						_uquad /= 10;
+					}
+					*--cp = to_char_PF(_uquad);
+					break;
+
+				case HEX:
+					do {
+						*--cp = xdigs[_uquad & 15];
+						_uquad >>= 4;
+					} while (_uquad);
+					break;
+
+				default:
+					cp = D_0049A5F8;
+					size = strlen_PF(cp);
+					goto skipsize;
+				}
+			}
+			if (base == DEC && (flags & PF_GROUPING))
+				cp = add_separators_PF(buf, cp, buf + BUF_INT_PF, &size);
+			else
+				size = buf + BUF_INT_PF - cp;
+		skipsize:
+			break;
+		default:	/* "%?" prints ?, unless ? is NUL */
+			if (ch == '\0')
+				goto done;
+			cp = buf;
+			*cp = ch;
+			size = 1;
+			sign = '\0';
+			break;
+		}
+
+		/* All reasonable formats wind up here: cp points to size characters. realsz adds the zeroes of a
+		 * decimal precision and the prefix. */
+		realsz = dprec > size ? dprec : size;
+		if (sign)
+			realsz++;
+		else if (flags & PF_HEXPREFIX)
+			realsz += 2;
+
+		/* right-adjusting blank padding */
+		if ((flags & (PF_LADJUST|PF_ZEROPAD)) == 0)
+			PAD_PF(print_buffer_int_PF, width - realsz, blanks_int_PF);
+
+		/* prefix */
+		if (sign) {
+			PRINT_PF(print_buffer_int_PF, &sign, 1);
+		} else if (flags & PF_HEXPREFIX) {
+			ox[0] = '0';
+			ox[1] = ch;
+			PRINT_PF(print_buffer_int_PF, ox, 2);
+		}
+
+		/* right-adjusting zero padding */
+		if ((flags & (PF_LADJUST|PF_ZEROPAD)) == PF_ZEROPAD)
+			PAD_PF(print_buffer_int_PF, width - realsz, zeroes_int_PF);
+
+		/* leading zeroes from decimal precision */
+		PAD_PF(print_buffer_int_PF, dprec - size, zeroes_int_PF);
+
+		/* the string or number proper */
+		PRINT_PF(print_buffer_int_PF, cp, size);
+
+		/* left-adjusting padding (always blank) */
+		if (flags & PF_LADJUST)
+			PAD_PF(print_buffer_int_PF, width - realsz, blanks_int_PF);
+
+		/* finally, adjust ret */
+		if (fp->_w <= 0 && (fp->_flags & __SSTR))
+			ret = fp->_bf._size;
+		else
+			ret += width > realsz ? width : realsz;
+	}
+done:
+	if (!(fp->_flags & __SSTR))
+		print_buffer_int_PF(fp->_file, 0, 0, PRINT_BUFFER_FLUSH);
+	return ret;
+}
+#endif
 
 //100%
 INCLUDE_ASM("seg/seg_316FB8", malloc_extend_top);
