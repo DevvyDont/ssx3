@@ -10,7 +10,7 @@
 // EA's source: d:/ssx/code/source/intersect/worldrider.cpp (preview asserts); retail: the first methods of the
 // intersect/worldrider splat unit (0x0032F650 .. 0x0032FAC0).
 // Vtable cWorldRider_vtbl (0x0048E590, 10 slots: Transform, UnTransform, GetIdealParam, IsTriInt, Is2SidedTriInt,
-// IsSphTreeInt, IsBoxInt, cWorldIntersectType_IntersectSubPatch__FPv, IsInBoxTransformed, ~cWorldRider), stored by
+// IsSphTreeInt, IsBoxInt, cWorldIntersectType::IntersectSubPatch, IsInBoxTransformed, ~cWorldRider), stored by
 // the constructor and the destructor _$_11cWorldRider.
 // Size 0x320: [O] On Tour's cWorldRider is 0x320 with localTree (cRiderSphereTree, 0x2B0) at 0x70; [R] retail's ctor
 // constructs localTree at +0x70 (cRiderSphereTree_cRiderSphereTree__FP16cRiderSphereTree) and cRiderSphereTree is
@@ -44,7 +44,7 @@ struct cWorldRider : cWorldIntersectType {
     // inherited from cWorldIntersectType (0x000-0x05F): mPrecision ([R] ctor: Low when isLow, else Med; [U]
     // GetIdealParam returns -1 for Low), isTransformed ([R] ctor 0; [U] Transform 1, UnTransform 0), useRejectNormal
     // ([R] ctor 0; [U] the motion callers set it with rejectNormal), boxMax / boxMin ([R] ctor:
-    // cRiderSphereTree_GetMaskBoundBox), boxCenter ([R] ctor: (boxMin + boxMax) * 0.5), the vptr (0x050: [R]
+    // cRiderSphereTree::GetMaskBoundBox), boxCenter ([R] ctor: (boxMin + boxMax) * 0.5), the vptr (0x050: [R]
     // cWorldRider_vtbl, ctor and dtor; [P] 0x50 in the preview's paired dtor)
     cRiderSphereTree* st;           // 0x060 [O]; [R] ctor = ast; [P] preview 0x50; [U] the current tree: every Is*Int,
                                     //       IsInBoxTransformed and GetIdealParam use it; Transform sets it to &localTree,
@@ -53,25 +53,22 @@ struct cWorldRider : cWorldIntersectType {
     char unk_068[0x8];              // 0x068 padding (localTree is 16-byte aligned)
     cRiderSphereTree localTree;     // 0x070 [O]; [R] ctor constructs it, dtor destroys it (cRiderSphereTree's ctor /
                                     //       dtor, called by hand: the fork declares neither on cRiderSphereTree);
-                                    //       [U] Transform copies *st into it (cRiderSphereTree_operatorE) and
-                                    //       cRiderSphereTree_ApplyTransform's it
+                                    //       [U] Transform copies *st into it (cRiderSphereTree::operatorE) and
+                                    //       cRiderSphereTree::ApplyTransform's it
 
     cWorldRider(cRiderSphereTree* ast, bool isLow) __asm__("cWorldRider_cWorldRider");
     virtual ~cWorldRider();         // g++'s own symbol _$_11cWorldRider (cWorldRider_vtbl slot 10)
 
     // The cWorldIntersectType virtuals (cWorldRider_vtbl slots 1-9; slot 8 is the base's IntersectSubPatch).
-    virtual void Transform(const t4Matrix& mat, float scale) __asm__("cWorldRider_Transform");
-    virtual void UnTransform() __asm__("cWorldRider_UnTransform__FPv");
-    virtual float GetIdealParam() const __asm__("cWorldRider_GetIdealParam");
+    virtual void Transform(const t4Matrix& mat, float scale);
+    virtual void UnTransform();
+    virtual float GetIdealParam() const;
     virtual bool IsTriInt(const t4Vector& a, const t4Vector& b, const t4Vector& c, const t4Vector& n, t4Vector& ipos,
-                          t4Vector& inorm, float& param) const __asm__("cWorldRider_IsTriInt");
+                          t4Vector& inorm, float& param) const;
     virtual bool Is2SidedTriInt(const t4Vector& a, const t4Vector& b, const t4Vector& c, const t4Vector& n,
-                                t4Vector& ipos, t4Vector& inorm, float& param) const
-        __asm__("cWorldRider_Is2SidedTriInt");
-    virtual int IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* ti, int num) const
-        __asm__("cWorldRider_IsSphTreeInt");
-    virtual int IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* ti, int num) const
-        __asm__("cWorldRider_IsBoxInt");
+                                t4Vector& ipos, t4Vector& inorm, float& param) const;
+    virtual int IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* ti, int num) const;
+    virtual int IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* ti, int num) const;
     virtual bool IsInBoxTransformed(const t3Vector& bMin, const t3Vector& bMax) const
         __asm__("cWorldRider_IsInBoxTransformed");
 };

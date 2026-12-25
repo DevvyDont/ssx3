@@ -27,7 +27,7 @@
 #include "bx/memnew.h"
 
 //100%
-INCLUDE_ASM("intersect/overlaplist", OverlapInstancesCallback_operatorCall);
+INCLUDE_ASM("intersect/overlaplist", operatorCall__24OverlapInstancesCallbackP9nash_Cell);
 #ifdef SKIP_ASM
 static inline int overlapNode_3309D8(const tBoundBox* b, const tInstanceRecord* n)
 {
@@ -58,9 +58,9 @@ static inline int overlapBox_3309D8(const tBoundBox* b, const tBoundBox* o)
  * (m_fvMin / m_fvMax); one flagged 0x40 asks its object (m_pActiveNode) through virtual slot 44 whether it takes part
  * and through slot 45 for its box. Each overlapping instance is appended at @p ctx instances[*number] and the count
  * incremented. The maximum is never checked, so a full list overflows. The octree walkers take it as their cell
- * callback: cOverlapList_getinstances, cOverlapList_getpatchesandinstances, cOverlapList_geteverything, the helpX
+ * callback: cOverlapList::getinstances, cOverlapList::getpatchesandinstances, cOverlapList_geteverything, the helpX
  * walkers nash_privy_QueryHelper_helpX1, nash_privy_QueryHelper_helpX3 and nash_privy_QueryHelper_helpX4, and
- * nash_Cell_descend, nash_Cell_descend2 and nash_Cell_descend3.
+ * nash_Cell::descend, nash_Cell::descend2 and nash_Cell::descend3.
  *
  * @param tree  the octree cell (On Tour const Cell& cell)
  */
@@ -92,7 +92,7 @@ void OverlapInstancesCallback::operatorCall(nash_Cell* tree)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/overlaplist", cOverlapList_getinstances);
+INCLUDE_ASM("intersect/overlaplist", getinstances__12cOverlapListP9tBoundBox);
 #ifdef SKIP_ASM
 static inline void collect_330BA8(nash_Cell* node, OverlapInstancesCallback* ctx)
 {
@@ -128,8 +128,8 @@ static inline void queryCell_330BA8(cBXNash* nash, int i, void* box, OverlapInst
  *
  * Copies the Nash's deletecount to the list's deletecount and clears the instance count (+0x8), then runs an instance
  * collector (array +0xC, count +0x8, maximum 0x40, @p box) over every octant that has a root cell. When
- * nash_CellKey_proximitytest answers 0 (inside), the root goes to OverlapInstancesCallback_operatorCall and its
- * children to nash_Cell_descend (whole subtrees); when it answers 2 (crossing), the cell goes to nash_privy_QueryHelper_helpX1. Finally
+ * nash_CellKey::proximitytest answers 0 (inside), the root goes to OverlapInstancesCallback::operatorCall and its
+ * children to nash_Cell::descend (whole subtrees); when it answers 2 (crossing), the cell goes to nash_privy_QueryHelper_helpX1. Finally
  * sets the patch count (+0x10C) and the typed count (+0x210) to -1, marking those lists as not collected. Nothing in
  * the code calls it directly.
  *
@@ -161,7 +161,7 @@ void cOverlapList::getinstances(tBoundBox* box)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/overlaplist", cOverlapList_gettyped);
+INCLUDE_ASM("intersect/overlaplist", gettyped__12cOverlapListP9tBoundBox);
 #ifdef SKIP_ASM
 struct sOctCollect;
 
@@ -210,7 +210,7 @@ static inline int queryCell_331450(cBXNash* nash, int i, void* box, OverlapInsta
  *
  * Copies the Nash's deletecount to the list's deletecount, clears the typed count (+0x210) and walks the eight octants
  * with a typed collector (array +0x214, count +0x210, maximum 0x200, @p box). An inside cell
- * (nash_CellKey_proximitytest 0) has its typed list (cell +0x28) appended and its children walked whole by
+ * (nash_CellKey::proximitytest 0) has its typed list (cell +0x28) appended and its children walked whole by
  * nash_Cell_descend1; a crossing cell (2) goes to nash_privy_QueryHelper_helpX2. The nodes themselves are not box-tested and the maximum is
  * never checked (likely bug: more than 0x200 typed nodes in the visited cells overrun the array). Sets the instance
  * count (+0x8) and the patch count (+0x10C) to -1. Called by cWorldLightMan_getRealTimeLights.
@@ -242,7 +242,7 @@ void cOverlapList::gettyped(tBoundBox* box)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/overlaplist", cOverlapList_getpatchesandinstances);
+INCLUDE_ASM("intersect/overlaplist", getpatchesandinstances__12cOverlapListP9tBoundBox);
 #ifdef SKIP_ASM
 struct sTree_340C20;
 
@@ -317,9 +317,9 @@ static inline void queryCell_331E90(cBXNash* nash, int i, tBoundBox* box, Overla
  * Collects the instances and the patches whose bounds overlap @p box into the overlap list.
  *
  * Copies the Nash's deletecount to the list's deletecount and clears the instance count (+0x8) and the patch count
- * (+0x10C). For each of the eight octants with a root cell, nash_CellKey_proximitytest 0 (inside) runs
- * OverlapInstancesCallback_operatorCall on the cell, appends each patch of its patch list (+0x24) whose box (+0x158
- * min, +0x164 max) overlaps @p box to the patch array (+0x110), and walks the children whole through nash_Cell_descend2; 2
+ * (+0x10C). For each of the eight octants with a root cell, nash_CellKey::proximitytest 0 (inside) runs
+ * OverlapInstancesCallback::operatorCall on the cell, appends each patch of its patch list (+0x24) whose box (+0x158
+ * min, +0x164 max) overlaps @p box to the patch array (+0x110), and walks the children whole through nash_Cell::descend2; 2
  * (crossing) hands the cell to nash_privy_QueryHelper_helpX3. The patch maximum (0x40) is stored but never checked. Sets the typed
  * count (+0x210) to -1. Nothing in the code calls it directly.
  *
@@ -441,10 +441,10 @@ static inline void queryCell_332DB8(cBXNash* nash, int i, tBoundBox* box, Overla
  * list.
  *
  * Copies the Nash's deletecount to the list's deletecount and clears all three counts. Instances go through
- * OverlapInstancesCallback_operatorCall into +0xC (count +0x8), patches whose box (+0x158 min, +0x164 max) overlaps
+ * OverlapInstancesCallback::operatorCall into +0xC (count +0x8), patches whose box (+0x158 min, +0x164 max) overlaps
  * @p box into +0x110 (count +0x10C), and every typed node of a visited cell (cell +0x28) into +0x214 (count +0x210)
- * with no box test and no maximum check. Inside octants (nash_CellKey_proximitytest 0) are walked whole, the children
- * through nash_Cell_descend3; crossing ones (2) go to nash_privy_QueryHelper_helpX4. Called by cRider::loadRider, cRider_putAt,
+ * with no box test and no maximum check. Inside octants (nash_CellKey::proximitytest 0) are walked whole, the children
+ * through nash_Cell::descend3; crossing ones (2) go to nash_privy_QueryHelper_helpX4. Called by cRider::loadRider, cRider_putAt,
  * cRider::updateOverlapList and cRider::updateSplit1.
  *
  * @param box  the query box: min at +0x0, max at +0x10
@@ -484,14 +484,14 @@ void cOverlapList::geteverything(tBoundBox* box)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/overlaplist", cOverlapList_terrainIntersect);
+INCLUDE_ASM("intersect/overlaplist", terrainIntersect__12cOverlapListR19cWorldIntersectTypeP14tIntersectInfoiP8tIntHint);
 #ifdef SKIP_ASM
 extern t4Vector t4vect_Zero_333EF8[] __asm__("t4vect_Zero");
 
 
 
 
-extern "C" void cAIFwdDiffCache_GetFwdDiff(void* cache, void* src, void** out);
+extern "C" void GetFwdDiff__15cAIFwdDiffCacheRC12tPatchRecordPP10tAIFwdDiff(void* cache, void* src, void** out);
 extern "C" int cWorldIntersectType_IsPatchInt(void* q, void* obj, void* node, t4Vector* pos, t4Vector* nrm, float* dist,
                                               t4Vector* uv, tIntHint* hint);
 extern "C" int intersect_instanceIntersect(void* q, void* node, void* buf, int cap, int mode);
@@ -551,13 +551,13 @@ static inline void reset_333EF8(tIntersectInfo* h)
  *
  * Patches (patches, count numpatches) with both bits of 0x41 set in their flags (m_sSurfaceFlags) and a box (m_fvMin,
  * m_fvMax) overlapping the query's box (boxMax, boxMin) get their forward differences from the Nash's AI cache
- * (nash->TheAIFwdDiffCache) through cAIFwdDiffCache_GetFwdDiff and are tested with cWorldIntersectType_IsPatchInt. Each
- * hit resets its 0x80-byte record (On Tour tIntersectInfo::Init) and stores position, normal, the patch's surface id
- * (m_sSurfaceType), the patch, the parameter, and u and v. Then instances (instances, count numinstances) whose
+ * (nash->TheAIFwdDiffCache) through cAIFwdDiffCache::GetFwdDiff and are tested with cWorldIntersectType_IsPatchInt.
+ * Each hit resets its 0x80-byte record (On Tour tIntersectInfo::Init) and stores position, normal, the patch's surface
+ * id (m_sSurfaceType), the patch, the parameter, and u and v. Then instances (instances, count numinstances) whose
  * m_pCollideRecord is set: a flag 0x20 one is box-tested against its stored box (m_fvMin, m_fvMax), a flag 0x40 one
  * needs a non-null object (m_pActiveNode) that
  * answers true through virtual slot 44 and whose slot 45 box overlaps; each passes to intersect_instanceIntersect (mode
- * 2) with the room left. Patch hits are not checked against @p cap. Called by cOverlapList_terrainIntersect1 and
+ * 2) with the room left. Patch hits are not checked against @p cap. Called by cOverlapList::terrainIntersect1 and
  * cGroundMotion_setupGroundVectors.
  *
  * @param query  the query (On Tour cWorldIntersectType)
@@ -583,7 +583,7 @@ int cOverlapList::terrainIntersect(cWorldIntersectType& query, tIntersectInfo* h
         t4Vector nrm;
         void* node;
         float dist;
-        cAIFwdDiffCache_GetFwdDiff(self->nash->TheAIFwdDiffCache, obj, &node);
+        GetFwdDiff__15cAIFwdDiffCacheRC12tPatchRecordPP10tAIFwdDiff(self->nash->TheAIFwdDiffCache, obj, &node);
         if (!cWorldIntersectType_IsPatchInt(&query, obj, node, (t4Vector*)&pos, (t4Vector*)&nrm, &dist,
                                             (t4Vector*)&uv, hitCache)) {
             continue;
@@ -631,7 +631,7 @@ int cOverlapList::terrainIntersect(cWorldIntersectType& query, tIntersectInfo* h
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("intersect/overlaplist", cOverlapList_terrainIntersect1);
+INCLUDE_ASM("intersect/overlaplist", terrainIntersect1__12cOverlapListR19cWorldIntersectTypeR14tIntersectInfoP8tIntHint);
 #ifdef SKIP_ASM
 // A tIntersectInfo as a stack-array element. EA's t4Vector has a (empty) default constructor, so retail runs an empty
 // constructor loop over a tIntersectInfo array; ours has none, and this wrapper gives the array that constructor back.
@@ -657,7 +657,7 @@ static inline int isBetter_003342D0(tIntersectInfo* a, tIntersectInfo* b)
  * Returns the parameter of the overlap-list terrain hit nearest the query's ideal parameter, copying the hit to
  * @p out.
  *
- * Collects up to 64 hits with cOverlapList_terrainIntersect into a stack array and returns -1.0 when there are none. Otherwise picks
+ * Collects up to 64 hits with cOverlapList::terrainIntersect into a stack array and returns -1.0 when there are none. Otherwise picks
  * the hit whose parameter (Iparam) is closest to the query's virtual slot 3 (On Tour GetIdealParam). On a tie an
  * instance hit (Inst) beats a patch hit (Patch), two instances compare their m_RID and two patches theirs, the
  * smaller winning (On Tour orderIntersectInfo). Called by the rider motion code (cAirMotion::intersectBoard,
@@ -665,7 +665,7 @@ static inline int isBetter_003342D0(tIntersectInfo* a, tIntersectInfo* b)
  *
  * @param query  the query (On Tour cWorldIntersectType)
  * @param out  out: the chosen hit
- * @param hitCache  passed through to cOverlapList_terrainIntersect (On Tour tIntHint *hint)
+ * @param hitCache  passed through to cOverlapList::terrainIntersect (On Tour tIntHint *hint)
  * @return the chosen hit's parameter, or -1.0
  */
 float cOverlapList::terrainIntersect1(cWorldIntersectType& query, tIntersectInfo& out, tIntHint* hitCache)
@@ -695,7 +695,7 @@ float cOverlapList::terrainIntersect1(cWorldIntersectType& query, tIntersectInfo
 #endif
 
 //100%
-INCLUDE_ASM("intersect/overlaplist", cOverlapList_staticObjectIntersect);
+INCLUDE_ASM("intersect/overlaplist", staticObjectIntersect__12cOverlapListR19cWorldIntersectTypeP14tIntersectInfoib);
 #ifdef SKIP_ASM
 static inline int overlapNode_334458(const cWorldIntersectType* q, const tInstanceRecord* n)
 {
@@ -725,7 +725,7 @@ static inline int overlapBox_334458(const cWorldIntersectType* q, const tBoundBo
  * Walks the instance array (instances, count numinstances): a flag 0x20 instance is box-tested against its stored
  * box (m_fvMin, m_fvMax), a flag 0x40 one asks its object (m_pActiveNode) through virtual slots 44 (hasBoundBox) and
  * 45 (getBoundBox). Each one that overlaps the query's box (boxMax, boxMin) goes to intersect_instanceIntersect with
- * the room left, in mode 2 when @p full is set and 1 otherwise. Unlike cOverlapList_terrainIntersect it neither skips
+ * the room left, in mode 2 when @p full is set and 1 otherwise. Unlike cOverlapList::terrainIntersect it neither skips
  * instances without a m_pCollideRecord nor checks the object for null. Called by cRider::objectIntersect.
  *
  * @param query  the query (On Tour cWorldIntersectType)

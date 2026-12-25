@@ -59,16 +59,13 @@ struct cOverlapList {
     }
 
     // Methods bound to their retail symbols by asm labels.
-    void getinstances(tBoundBox* box) __asm__("cOverlapList_getinstances");
-    void gettyped(tBoundBox* box) __asm__("cOverlapList_gettyped");
-    void getpatchesandinstances(tBoundBox* box) __asm__("cOverlapList_getpatchesandinstances");
+    void getinstances(tBoundBox* box);
+    void gettyped(tBoundBox* box);
+    void getpatchesandinstances(tBoundBox* box);
     void geteverything(tBoundBox* box) __asm__("cOverlapList_geteverything");
-    int terrainIntersect(cWorldIntersectType& query, tIntersectInfo* hits, int cap, tIntHint* hitCache)
-        __asm__("cOverlapList_terrainIntersect");
-    float terrainIntersect1(cWorldIntersectType& query, tIntersectInfo& out, tIntHint* hitCache)
-        __asm__("cOverlapList_terrainIntersect1");
-    int staticObjectIntersect(cWorldIntersectType& query, tIntersectInfo* buf, int cap, bool full)
-        __asm__("cOverlapList_staticObjectIntersect");
+    int terrainIntersect(cWorldIntersectType& query, tIntersectInfo* hits, int cap, tIntHint* hitCache);
+    float terrainIntersect1(cWorldIntersectType& query, tIntersectInfo& out, tIntHint* hitCache);
+    int staticObjectIntersect(cWorldIntersectType& query, tIntersectInfo* buf, int cap, bool full);
     int splineIntersect(t4Vector* pos, tIntersectInfo* intInfo, int mask, float testRadius)
         __asm__("cOverlapList_splineIntersect");
 };
@@ -85,8 +82,8 @@ CHECK_SIZE(cOverlapList, 0xA14);
 
 // cOverlapList's gather functors (On Tour's DWARF: OverlapInstancesCallback / OverlapPatchesCallback /
 // OverlapTypedCallback 0x10, OverlapPatchesAndInstancesCallback 0x20, OverlapEverythingCallback 0x30). The overlap
-// queries build one on the stack; nash_privy_QueryHelper_helpX* / nash_Cell_descend* call its operator() (retail
-// OverlapInstancesCallback_operatorCall ...) for every object whose box overlaps, appending it while number < maximum
+// queries build one on the stack; nash_privy_QueryHelper_helpX* / nash_Cell::descend* call its operator() (retail
+// OverlapInstancesCallback::operatorCall ...) for every object whose box overlaps, appending it while number < maximum
 // ([P] assert "number < maximum", d:/ssx/code/source/intersect/overlaplist.cpp). Reference members are pointers here.
 struct tBoundBox;               // world/worldview.h
 
@@ -98,8 +95,7 @@ struct OverlapInstancesCallback {
     unsigned int maximum;           // 0x8 [O]; [P] ditto
     const tBoundBox* box;           // 0xC [O] const tBoundBox&; [U] the overlap test (view sCtx_3309D8 box)
 
-    // Methods bound to their retail symbols by asm labels.
-    void operatorCall(nash_Cell* tree) __asm__("OverlapInstancesCallback_operatorCall");
+    void operatorCall(nash_Cell* tree);
 };
 
 CHECK_OFFSET(OverlapInstancesCallback, instances, 0x0);

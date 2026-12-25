@@ -29,10 +29,10 @@ extern "C" bool gIsBoxSphereInt(const void* a, const void* b, const void* center
 //100%
 INCLUDE_ASM("intersect/tree", __10SphereTree);
 #ifdef SKIP_ASM
-extern "C" void SphereTree_init(SphereTree* self);
+extern "C" void init__10SphereTree(SphereTree* self);
 
 /**
- * Constructs an empty sphere tree: no treeInfo and default axes (SphereTree_init).
+ * Constructs an empty sphere tree: no treeInfo and default axes (SphereTree::init).
  */
 SphereTree::SphereTree()
 {
@@ -42,7 +42,7 @@ SphereTree::SphereTree()
 #endif
 
 //100%
-INCLUDE_ASM("intersect/tree", SphereTree_init);
+INCLUDE_ASM("intersect/tree", init__10SphereTree);
 #ifdef SKIP_ASM
 /**
  * Resets a sphere tree's placement: default axes (gSphTreeAlignAxis), centre at the origin (+0x80) and scale 1 (+0x90).
@@ -59,7 +59,7 @@ void SphereTree::init()
 #endif
 
 //100%
-INCLUDE_ASM("intersect/tree", SphereTree_GetRadius);
+INCLUDE_ASM("intersect/tree", GetRadius__C10SphereTree);
 #ifdef SKIP_ASM
 /**
  * Returns a sphere tree's radius: its root level's radius times its scale.
@@ -78,7 +78,7 @@ float SphereTree::GetRadius() const
 #endif
 
 //100%
-INCLUDE_ASM("intersect/tree", SphereTree_GetResolution);
+INCLUDE_ASM("intersect/tree", GetResolution__C10SphereTree);
 #ifdef SKIP_ASM
 struct sSphereRadius12 {
     float value;
@@ -102,7 +102,7 @@ float SphereTree::GetResolution() const
 #endif
 
 //100%
-INCLUDE_ASM("intersect/tree", SphereTree_AddOffset);
+INCLUDE_ASM("intersect/tree", AddOffset__10SphereTreeRC8t4Vector);
 #ifdef SKIP_ASM
 struct sSphereVec4_C5E0 {
     float x, y, z, w;
@@ -251,7 +251,7 @@ extern "C" bool SphereTree_isSphereCollision(SphereTree* self, t4Vector* a1, flo
  * Tests a sphere tree against a sphere.
  *
  * Unpacks the tree data when needed (SphereTree_AllocBuf) and runs SphereTree_isSphereCollision from the root (centre +0x80, level 0,
- * index 0). Called by cWorldSphere_IsSphTreeInt.
+ * index 0). Called by cWorldSphere::IsSphTreeInt.
  *
  * @param spherePos  the sphere's centre (On Tour aCen)
  * @param sphereRadius  its radius (On Tour aRad)
@@ -270,7 +270,7 @@ int SphereTree::IsSphereCollision(t4Vector* spherePos, float sphereRadius, t4Vec
 #endif
 
 //100%
-INCLUDE_ASM("intersect/tree", SphereTree_IsBoxCollision);
+INCLUDE_ASM("intersect/tree", IsBoxCollision__10SphereTreeRC8t3VectorT1R8t4VectorT3);
 #ifdef SKIP_ASM
 extern "C" bool SphereTree_isBoxCollision(SphereTree* self, t3Vector* a1, t3Vector* a2, t4Vector* pos, int a4, int a5,
         t4Vector* a6, t4Vector* a7);
@@ -278,7 +278,8 @@ extern "C" bool SphereTree_isBoxCollision(SphereTree* self, t3Vector* a1, t3Vect
 /**
  * Tests a sphere tree against an axis-aligned box.
  *
- * Unpacks the tree data when needed and runs SphereTree_isBoxCollision from the root. Called by cWorldSphTree_IsBoxInt.
+ * Unpacks the tree data when needed and runs SphereTree_isBoxCollision from the root. Called by
+ * cWorldSphTree::IsBoxInt.
  *
  * @param boxMin  the box minimum (On Tour bMin)
  * @param boxMax  the box maximum (On Tour bMax)
@@ -306,13 +307,14 @@ static inline t4Vector zeroW_C9B8(const t4Vector& in)
     return r;
 }
 
-extern "C" void SphereTree_checkPlaneCollision(SphereTree* self, void* a1, t4Vector* pos, int a3, int a4, t4Vector* a5, t4Vector* a6);
+extern "C" void checkPlaneCollision__10SphereTreePvP8t4VectoriiT2T2(SphereTree* self, void* a1, t4Vector* pos, int a3, int a4, t4Vector* a5, t4Vector* a6);
 
 /**
  * Tests a sphere tree against a plane and returns the deepest penetration.
  *
- * Unpacks the tree data when needed, orders the child axes along the plane normal (SphereTree_populateSortAxis with w
- * cleared), resets the best depth (+0x94) to 0 and runs SphereTree_checkPlaneCollision from the root. Nothing calls it.
+ * Unpacks the tree data when needed, orders the child axes along the plane normal (SphereTree::populateSortAxis with w
+ * cleared), resets the best depth (+0x94) to 0 and runs SphereTree::checkPlaneCollision from the root. Nothing calls
+ * it.
  *
  * @param plane  the plane: normal, offset in w (On Tour aPlane)
  * @param outPush  out: the push-out vector (On Tour overlap)
@@ -339,13 +341,13 @@ extern "C" bool SphereTree_IsPlaneCollision(SphereTree* self, t4Vector* plane, t
 //100%
 INCLUDE_ASM("intersect/tree", SphereTree_IsTriCollision);
 #ifdef SKIP_ASM
-extern "C" void SphereTree_populateSortAxis(SphereTree* self, t4Vector* v);
+extern "C" void populateSortAxis__10SphereTreeRC8t4Vector(SphereTree* self, t4Vector* v);
 
 /**
  * Tests the sphere tree against a triangle (one-sided).
  *
  * Fetches the unpacked tree into the cache (SphereTree_AllocBuf) when it is compressed, orders the axes along the normal
- * (SphereTree_populateSortAxis), clears the best depth (+0x94) and runs the recursive test SphereTree_checkTriCollision from the root.
+ * (SphereTree::populateSortAxis), clears the best depth (+0x94) and runs the recursive test SphereTree_checkTriCollision from the root.
  *
  * @param point1  first triangle corner
  * @param point2  second triangle corner
@@ -374,7 +376,7 @@ bool SphereTree::IsTriCollision(t4Vector* point1, t4Vector* point2, t4Vector* po
 #endif
 
 //100%
-INCLUDE_ASM("intersect/tree", SphereTree_IsTreeCollision);
+INCLUDE_ASM("intersect/tree", IsTreeCollision__10SphereTreeR10SphereTreeR8t4VectorT2);
 #ifdef SKIP_ASM
 extern "C" bool SphereTree_isTreeCollision(SphereTree* self, SphereTree* other, t4Vector* pos, int a3, int a4,
         t4Vector* a5, t4Vector* a6);
@@ -383,7 +385,7 @@ extern "C" bool SphereTree_isTreeCollision(SphereTree* self, SphereTree* other, 
  * Tests a sphere tree against another sphere tree.
  *
  * Unpacks both trees' data when needed and runs SphereTree_isTreeCollision from this tree's root. Called by
- * cWorldSphTree_IsSphTreeInt.
+ * cWorldSphTree::IsSphTreeInt.
  *
  * @param other  the other tree (On Tour aTree)
  * @param outPush  out: the overlap vector (On Tour overlap)
@@ -547,7 +549,7 @@ INCLUDE_ASM("intersect/tree", SphereTree_isBoxCollision);
  *
  * Tests this node's sphere (level radius x scale at @p pos) with gIsBoxSphereInt; a miss returns 0. Inner nodes recurse
  * into their children and return 1 at the first hit; a leaf stores the contact point in *@p outNormal and face normal x
- * depth in *@p outPos and returns 1. Called by SphereTree_IsBoxCollision and itself.
+ * depth in *@p outPos and returns 1. Called by SphereTree::IsBoxCollision and itself.
  *
  * @param boxMin  the box minimum (On Tour bMin)
  * @param boxMax  the box maximum (On Tour bMax)
@@ -590,7 +592,7 @@ bool SphereTree::isBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, 
 #endif
 
 //100%
-INCLUDE_ASM("intersect/tree", SphereTree_checkPlaneCollision);
+INCLUDE_ASM("intersect/tree", checkPlaneCollision__10SphereTreePvP8t4VectoriiT2T2);
 #ifdef SKIP_ASM
 static inline t4Vector ZeroW_D208(const t4Vector& in)
 {
@@ -647,7 +649,7 @@ void SphereTree::checkPlaneCollision(void* plane, t4Vector* pos, int depth, int 
 #endif
 
 //100%
-INCLUDE_ASM("intersect/tree", SphereTree_isSphereInsideTri);
+INCLUDE_ASM("intersect/tree", isSphereInsideTri__10SphereTreeP8t4VectorN31);
 #ifdef SKIP_ASM
 // PORT: this caller passes a tolerance in $f12 that the unit's 4-arg gIsPointInsideTri never reads;
 // bind the 5-arg form to the same symbol.
@@ -692,8 +694,8 @@ static inline bool SegHit_D470(const t4Vector& e, const t4Vector& g, float ee, f
     return true;
 }
 
-// PORT: the unit's 5-arg SphereTree_isSphereInsideTri also receives the radius in $f12 here.
-extern "C" int SphereTree_isSphereInsideTri_r(void* self, t4Vector* a, t4Vector* b, t4Vector* c, t4Vector* d, float r) __asm__("SphereTree_isSphereInsideTri");
+// PORT: the unit's 5-arg SphereTree::isSphereInsideTri also receives the radius in $f12 here.
+extern "C" int SphereTree_isSphereInsideTri_r(void* self, t4Vector* a, t4Vector* b, t4Vector* c, t4Vector* d, float r) __asm__("isSphereInsideTri__10SphereTreeP8t4VectorN31");
 // PORT: the unit declares SphereTree_checkTriCollision as returning int; it returns nothing.
 
 /**
@@ -702,7 +704,7 @@ extern "C" int SphereTree_isSphereInsideTri_r(void* self, t4Vector* a, t4Vector*
  * The sphere's signed distance d from the triangle's plane is uNorm . (pos - point1); its radius r is
  * levels[depth].radius * scale (+0x90). It is skipped when it is behind the plane at the root, or when d is not below r
  * plus the deepest penetration so far (worstCase, +0x94). When the sphere's centre projected on the plane is rejected
- * by the VU0 triangle test SphereTree_isSphereInsideTri, a leaf, or a sphere smaller than 20, is skipped, and a larger one goes on
+ * by the VU0 triangle test SphereTree::isSphereInsideTri, a leaf, or a sphere smaller than 20, is skipped, and a larger one goes on
  * only if it contains point1 or touches one of the three edges.
  *
  * A non-leaf sphere (depth below both 3 and the tree's depth, with child bits in the bit tree) recurses into each
@@ -838,7 +840,7 @@ extern "C" void BXSORT_shell(int n, int* keys, int* vals)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/tree", SphereTree_populateSortAxis);
+INCLUDE_ASM("intersect/tree", populateSortAxis__10SphereTreeRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Orders the tree's eight child axes by how far they point against a direction, most opposed first.
@@ -867,7 +869,7 @@ void SphereTree::populateSortAxis(const t4Vector& vdir)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/tree", SphereTree_initCache);
+INCLUDE_ASM("intersect/tree", initCache__10SphereTreeiiii);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label as a placement operator new[].
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -930,7 +932,7 @@ void SphereTree::initCache(int nSmall, int smallDepth, int nBig, int threshold)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/tree", SphereTree_purgeCache);
+INCLUDE_ASM("intersect/tree", purgeCache__10SphereTree);
 #ifdef SKIP_ASM
 /**
  * Frees the cache of unpacked sphere trees.

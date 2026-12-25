@@ -16,7 +16,7 @@ void cMemMan_free(void* ptr);
 #endif
 
 //100%
-INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_cAIFwdDiffCache__FPv);
+INCLUDE_ASM("intersect/aifwddiff", __15cAIFwdDiffCache);
 #ifdef SKIP_ASM
 /**
  * Constructs an AI forward-difference cache by zeroing its four words.
@@ -37,7 +37,7 @@ INCLUDE_ASM("intersect/aifwddiff", _$_15cAIFwdDiffCache);
  * Destroys an AI forward-difference cache: frees its node array and hash table and, when asked, the cache itself.
  *
  * Frees the words at +0x0 and +0x8 with cMemMan_free when set, then calls operator delete when bit 0 of g++'s delete
- * flag is set. Called by cBXNash_purgeTheAIFwdDiffCache.
+ * flag is set. Called by cBXNash::purgeTheAIFwdDiffCache.
  */
 cAIFwdDiffCache::~cAIFwdDiffCache()
 {
@@ -66,10 +66,10 @@ extern "C" void cAIFwdDiffCache__cAIFwdDiffCache(cAIFwdDiffCache* self, int flag
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_Init);
+INCLUDE_ASM("intersect/aifwddiff", Init__15cAIFwdDiffCachei);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-extern "C" void tAIFwdDiff_tAIFwdDiff(void* self);
+extern "C" void __10tAIFwdDiff(void* self);
 
 
 /**
@@ -83,7 +83,7 @@ void cAIFwdDiffCache::Init(int n)
     tAIFwdDiff* mem = (tAIFwdDiff*)operator_new(n * sizeof(tAIFwdDiff), "AIFwdDiffCache", 0, 0);
     tAIFwdDiff* entry = mem;
     for (int k = n - 1; k != -1; k--, entry++) {
-        tAIFwdDiff_tAIFwdDiff(entry);
+        __10tAIFwdDiff(entry);
     }
     mCache = mem;
     for (int i = 0; i < n; i++) {
@@ -100,11 +100,11 @@ void cAIFwdDiffCache::Init(int n)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_GetFwdDiff);
+INCLUDE_ASM("intersect/aifwddiff", GetFwdDiff__15cAIFwdDiffCacheRC12tPatchRecordPP10tAIFwdDiff);
 #ifdef SKIP_ASM
-extern "C" void cAIFwdDiffCache_RemoveFromHash(void* self, void* node);
-extern "C" void cAIFwdDiffCache_AddToHash(cAIFwdDiffCache* table, tAIFwdDiff* node);
-extern "C" void cAIFwdDiffCache_TesselatePatch(cAIFwdDiffCache* self, tPatchRecord* src, tAIFwdDiff* node);
+extern "C" void RemoveFromHash__15cAIFwdDiffCacheP10tAIFwdDiff(void* self, void* node);
+extern "C" void AddToHash__15cAIFwdDiffCacheP10tAIFwdDiff(cAIFwdDiffCache* table, tAIFwdDiff* node);
+extern "C" void TesselatePatch__15cAIFwdDiffCacheRC12tPatchRecordP10tAIFwdDiff(cAIFwdDiffCache* self, tPatchRecord* src, tAIFwdDiff* node);
 
 
 
@@ -114,10 +114,10 @@ static inline int cAIFwdDiffCache_GetFwdDiff_less(unsigned int a, unsigned int b
  * Returns the forward-difference tessellation of a terrain patch from the AI cache, building it when it is not cached.
  *
  * Looks the patch's key (m_RID) up in its hash bucket (key modulo the bucket count mHashSize; chains are sorted by
- * key). On a hit the node is moved to the tail of the age queue (cAIFwdDiffCache_MoveToAgeQueueTail). On a miss the
+ * key). On a hit the node is moved to the tail of the age queue (cAIFwdDiffCache::MoveToAgeQueueTail). On a miss the
  * oldest node (mAgeQueue) is reused: it
- * is taken out of the hash (cAIFwdDiffCache_RemoveFromHash), given the key, hashed again (cAIFwdDiffCache_AddToHash), the age queue head moves on,
- * and the patch is tessellated into it (cAIFwdDiffCache_TesselatePatch). Called by cOverlapList_terrainIntersect and TerrainCallback_intersectpatch.
+ * is taken out of the hash (cAIFwdDiffCache::RemoveFromHash), given the key, hashed again (cAIFwdDiffCache::AddToHash), the age queue head moves on,
+ * and the patch is tessellated into it (cAIFwdDiffCache::TesselatePatch). Called by cOverlapList::terrainIntersect and TerrainCallback_intersectpatch.
  *
  * @param src  the terrain patch record (On Tour const tPatchRecord&)
  * @param out  receives the cache node (On Tour ppFwdDiff)
@@ -145,7 +145,7 @@ void cAIFwdDiffCache::GetFwdDiff(const tPatchRecord& src, tAIFwdDiff** out)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_MoveToAgeQueueTail);
+INCLUDE_ASM("intersect/aifwddiff", MoveToAgeQueueTail__15cAIFwdDiffCacheP10tAIFwdDiff);
 #ifdef SKIP_ASM
 /**
  * Moves an AI forward-difference cache node to the tail of the age queue, making it the most recently used.
@@ -174,7 +174,7 @@ void cAIFwdDiffCache::MoveToAgeQueueTail(tAIFwdDiff* n)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_RemoveFromHash);
+INCLUDE_ASM("intersect/aifwddiff", RemoveFromHash__15cAIFwdDiffCacheP10tAIFwdDiff);
 #ifdef SKIP_ASM
 static inline int less_7B30(unsigned int a, unsigned int b) { return a < b; }
 
@@ -207,7 +207,7 @@ void cAIFwdDiffCache::RemoveFromHash(tAIFwdDiff* node)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_AddToHash);
+INCLUDE_ASM("intersect/aifwddiff", AddToHash__15cAIFwdDiffCacheP10tAIFwdDiff);
 #ifdef SKIP_ASM
 /**
  * Adds an AI forward-difference cache node to the patch hash table, keeping its bucket sorted by key.
@@ -233,9 +233,9 @@ void cAIFwdDiffCache::AddToHash(tAIFwdDiff* node)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_TesselatePatch);
+INCLUDE_ASM("intersect/aifwddiff", TesselatePatch__15cAIFwdDiffCacheRC12tPatchRecordP10tAIFwdDiff);
 #ifdef SKIP_ASM
-extern "C" void cAIFwdDiffCache_InitializeCache(cAIFwdDiffCache* self, tAIFwdDiff* a);
+extern "C" void InitializeCache__15cAIFwdDiffCacheP10tAIFwdDiff(cAIFwdDiffCache* self, tAIFwdDiff* a);
 extern "C" void vu0_waitReadVi1(void* t);
 struct sGp2930 { int a, b; };
 extern sGp2930 vu0_context; // placeholder: target is a raw $gp+0x2930 reference
@@ -244,9 +244,9 @@ extern sGp2930 vu0_context; // placeholder: target is a raw $gp+0x2930 reference
  * Tessellates a terrain patch into an AI forward-difference cache node on VU0.
  *
  * Loads the patch's 16 control points (+0x40) into VU0 and starts its micro-program (vu0_runProgramWithMatrices), resets the node's
- * cached face data (cAIFwdDiffCache_InitializeCache) while VU0 runs, waits for it (vu0_waitReadVi1) and copies the 10 x 10 evaluated
+ * cached face data (cAIFwdDiffCache::InitializeCache) while VU0 runs, waits for it (vu0_waitReadVi1) and copies the 10 x 10 evaluated
  * vertices from VU0 memory into the node (+0x10, vu0_readDataMemory). The object at $gp+0x2930 passed to the VU0 helpers is
- * not used by them. Called by cAIFwdDiffCache_GetFwdDiff on a cache miss.
+ * not used by them. Called by cAIFwdDiffCache::GetFwdDiff on a cache miss.
  *
  * @param patch  the terrain patch record (On Tour const tPatchRecord&)
  * @param fwdDiff  the cache node to fill (On Tour node)
@@ -262,13 +262,13 @@ void cAIFwdDiffCache::TesselatePatch(const tPatchRecord& patch, tAIFwdDiff* fwdD
 #endif
 
 //100%
-INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_InitializeCache);
+INCLUDE_ASM("intersect/aifwddiff", InitializeCache__15cAIFwdDiffCacheP10tAIFwdDiff);
 #ifdef SKIP_ASM
 /**
  * Clears the face data of an AI forward-difference cache node: marks every entry as not yet computed.
  *
  * Sets the first float of each of the three leading vectors of the 81 entries at +0x650 and the 9 entries at +0x1A90
- * (0x40 bytes each) to 1e10. Called by cAIFwdDiffCache_TesselatePatch before the patch is evaluated.
+ * (0x40 bytes each) to 1e10. Called by cAIFwdDiffCache::TesselatePatch before the patch is evaluated.
  *
  * @param patch  the cache node (On Tour node; despite the name not a patch)
  */

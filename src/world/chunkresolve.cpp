@@ -457,7 +457,7 @@ int cChunkResolve::resolveSpline(tSplineRecord* list)
 //100%
 INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveCollideModel);
 #ifdef SKIP_ASM
-extern "C" void SphereTree_init(void* self);
+extern "C" void init__10SphereTree(void* self);
 
 
 
@@ -467,7 +467,7 @@ extern "C" void SphereTree_init(void* self);
  *
  * Offsets of -1 (kNullOffset) at +0x4 (data), +0x8 (list) and +0xC (items) become 0, others become pointers into the
  * record. For type 3 (CR_SphereTree) the list gets the record's mesh count and item array; every 0x140-byte item is
- * initialized with SphereTree_init and then loaded from consecutive data with bxSphereTree_Load. For type 1
+ * initialized with SphereTree::init and then loaded from consecutive data with bxSphereTree_Load. For type 1
  * (CR_Polygon) each mesh's four offsets are made absolute and stored in the item array.
  *
  * @param RID  resource id of the model, passed on to bxSphereTree_Load (On Tour RID)
@@ -500,7 +500,7 @@ int cChunkResolve::resolveCollideModel(unsigned int RID, tCollideModelRecord* pC
         modelList->NumMesh = pCollideModel->m_usNumMesh;
         (*(char**)&modelList->MeshTree) = ((char*)pCollideModel->m_pSphTree);
         for (int i = 0; i < modelList->NumMesh; i++) {
-            SphereTree_init(&modelList->MeshTree[i]);
+            init__10SphereTree(&modelList->MeshTree[i]);
         }
         char* data = pCollideModel->m_pColData;
         for (int i = 0; i < modelList->NumMesh; i++) {

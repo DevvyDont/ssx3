@@ -401,7 +401,7 @@ INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_intersect);
 
 
 
-extern "C" int cWorldIntersectType_IsMeshInt(cWorldIntersectType* t, tPolyModelMesh* mesh, int flag, tIntersectInfo* out, int cap);
+extern "C" int IsMeshInt__C19cWorldIntersectTypeP14tPolyModelMeshiP14tIntersectInfo(cWorldIntersectType* t, tPolyModelMesh* mesh, int flag, tIntersectInfo* out, int cap);
 
 static inline t4Vector Pos_7268(const t4Matrix* m)
 {
@@ -448,7 +448,7 @@ static inline void TransposeInverse_7268(t4Matrix* t)
  * Tests a world query against a flexible bridge's current strip and returns the hits.
  *
  * Only runs when bit 1 of @p flags is set. Moves the tester into the bridge's local space (inverse transform
- * and 1 / scale), tests the strip's triangles (cWorldIntersectType_IsMeshInt), then turns each hit's position and normal back
+ * and 1 / scale), tests the strip's triangles (cWorldIntersectType::IsMeshInt), then turns each hit's position and normal back
  * into world space and fills in its type (1), owner and other fields.
  *
  * @param tester  the query (On Tour cWorldIntersectType)
@@ -473,7 +473,7 @@ int cFlexBridgeNode::intersect(cWorldIntersectType& tester, tIntersectInfo* out,
     Mat4CopyVolatile(&inv, matrix);
     TransposeInverse_7268(&inv);
     tester.Transform(inv, 1.0f / Instance->m_fScale);
-    int n = cWorldIntersectType_IsMeshInt(&tester, &mesh, 1, out, cap);
+    int n = IsMeshInt__C19cWorldIntersectTypeP14tPolyModelMeshiP14tIntersectInfo(&tester, &mesh, 1, out, cap);
     tester.UnTransform();
     for (int i = 0; i < n; i++) {
         tIntersectInfo* hit = &out[i];

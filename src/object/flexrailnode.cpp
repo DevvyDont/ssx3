@@ -569,7 +569,7 @@ static inline int octEmpty_8C48(nash_Cell* o)
  *
  * Takes the space hash (cObjectInterface_getNash), bumps its deletecount, finds the hash key of BoundBox
  * (nash_Nash_findkey), picks the octant from the key's sign bits and removes the rail's hash node (Node) from that
- * cell's list 2 (nash_Cell_remnode). An octant left with no children and no lists is deleted. Finally deletes the hash
+ * cell's list 2 (nash_Cell::remnode). An octant left with no children and no lists is deleted. Finally deletes the hash
  * node and nulls Node.
  */
 void cFlexRailNode::remSpaceHash()

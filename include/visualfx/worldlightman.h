@@ -108,7 +108,7 @@ struct tOverlapListNode {
                                     //       rebuilds it as a 2000-unit cube around the position
     cOverlapList* pOverlapList;     // 0x030 [O]; [R] initLightCache allocates it (cMemMan_alloc(0xA14,
                                     //       "RTLOverlapList"), On Tour cOverlapList 0xA14); [U] purgeLightCache frees it,
-                                    //       getRealTimeLights fills it (cOverlapList_gettyped), IntersectLights walks it
+                                    //       getRealTimeLights fills it (cOverlapList::gettyped), IntersectLights walks it
     char unk_034[0xC];              // 0x034 padding
 
     // [O] On Tour's ctor marks the node unused; [R] cWorldLightMan's ctor runs it over OverlapNodeList.

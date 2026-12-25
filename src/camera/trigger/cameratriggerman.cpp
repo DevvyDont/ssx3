@@ -387,7 +387,7 @@ extern "C" void cCameraTriggerMan_reset_impl(void* vself) __asm__("cCameraTrigge
  * For each trigger in the list (array +0x0, count +0x4) it gets the bounds of the trigger's Volume (+0x8, virtual slot
  * 6), bumps the counter at +0xA0 of SSXApp->Game->BXNash, finds the box's cell key (nash_Nash_findkey), picks the root
  * octant by the signs of its x, y and z, removes the trigger's space node (+0x14) from node list 2 of that root cell
- * (nash_Cell_remnode) and frees the root cell when it is left empty. Then both trigger stacks (+0x1C, +0x3C) are
+ * (nash_Cell::remnode) and frees the root cell when it is left empty. Then both trigger stacks (+0x1C, +0x3C) are
  * emptied (cCameraTriggerStack::init), the list is reset (cCameraTriggerList::reset; its array is kept) and
  * cCamera::resetChaseControllerSwitches runs.
  *
@@ -907,7 +907,7 @@ static inline int active_D320(char* vrider)
  * Only for riders with mIsHuman (+0x874) and mIsLocal (+0x87C) set. Uses the active trigger list and trigger stack of
  * the rider's view (mViewIndex +0x870: lists at +0x14, stacks at +0x1C, 0x20 bytes each). Clears the list's flags
  * (cActiveTriggerList::clearFlags), then queries the eight root cells of SSXApp->Game->BXNash with a box at the rider's
- * position (rider +0x6C0 slot 5): nash_CellKey_proximitytest decides per root whether the cell lies inside the box (0: walk it all
+ * position (rider +0x6C0 slot 5): nash_CellKey::proximitytest decides per root whether the cell lies inside the box (0: walk it all
  * with the collision callback and descend) or crosses it (2: nash_privy_QueryHelper_helpX; because of that test's quirks it
  * practically always answers 2 here); each trigger whose volume contains the position is flagged or added.
  *

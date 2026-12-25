@@ -44,7 +44,7 @@ extern "C" void* func_002B83B8(void* self, ...)
 #endif
 
 //100%
-INCLUDE_ASM("sound/all_in_one_sound_begin", nash_privy_QueryHelper_help1);
+INCLUDE_ASM("sound/all_in_one_sound_begin", help1__22nash_privy_QueryHelperP20AudioOverlapCallbackT1P18PointProximityTestP9nash_CellP12nash_CellKey);
 #ifdef SKIP_ASM
 extern "C" void octreeNode_collectType5Items_2(void* node, void* list) __asm__("octreeNode_collectType5Items");
 
@@ -53,7 +53,7 @@ union sFloatBits83F8 {
     float f;
 };
 
-// How a position relates to an octree cell, Classify83F8's result (names ours): nash_privy_QueryHelper_help1 sends a cell's items to
+// How a position relates to an octree cell, Classify83F8's result (names ours): nash_privy_QueryHelper::help1 sends a cell's items to
 // the inside list for kOctInside and to the crossing list for kOctCrossing; Classify83F8 never reports kOctInside.
 enum eOctOverlap83F8 { kOctInside = 0, kOctOutside = 1, kOctCrossing = 2 };
 

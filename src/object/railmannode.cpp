@@ -202,7 +202,7 @@ static inline void remove_8780(char* vw, void* item, const tBoundBox* box)
  * Takes a rail out of collision by removing its segments from the world space hash.
  *
  * Looks up the spline of rail slot idx (+0x18) and, for each of its segments (next +0x64), removes the segment from the
- * space hash using its box (+0x6C..+0x80): nash_Nash_findkey, nash_Cell_remnode on list 2, and deletes an octant that
+ * space hash using its box (+0x6C..+0x80): nash_Nash_findkey, nash_Cell::remnode on list 2, and deletes an octant that
  * becomes empty.
  *
  * @param idx  rail slot index
@@ -260,7 +260,7 @@ static inline void insert_8998(char* w, void* item, const tBoundBox* box)
 /**
  * Puts a rail back into collision by reinserting its segments into the world space hash, then frees its slot.
  *
- * For each segment of the spline in slot idx it adds the segment to the space hash by its box (nash_Octant_addnode,
+ * For each segment of the spline in slot idx it adds the segment to the space hash by its box (nash_Octant::addnode,
  * list 2), then sets the slot to -1.
  *
  * @param idx  rail slot index

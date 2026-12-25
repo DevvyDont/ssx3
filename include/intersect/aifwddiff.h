@@ -26,16 +26,16 @@ struct cAIFwdDiffCache {
     unsigned int mHashSize;         // 0x00C [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void Init(int n) __asm__("cAIFwdDiffCache_Init");
-    void GetFwdDiff(const tPatchRecord& src, tAIFwdDiff** out) __asm__("cAIFwdDiffCache_GetFwdDiff");
-    void AddToHash(tAIFwdDiff* node) __asm__("cAIFwdDiffCache_AddToHash");
-    void MoveToAgeQueueTail(tAIFwdDiff* node) __asm__("cAIFwdDiffCache_MoveToAgeQueueTail");
-    void TesselatePatch(const tPatchRecord& patch, tAIFwdDiff* fwdDiff) __asm__("cAIFwdDiffCache_TesselatePatch");
-    void InitializeCache(tAIFwdDiff* patch) __asm__("cAIFwdDiffCache_InitializeCache");
-    void RemoveFromHash(tAIFwdDiff* node) __asm__("cAIFwdDiffCache_RemoveFromHash");
+    void Init(int n);
+    void GetFwdDiff(const tPatchRecord& src, tAIFwdDiff** out);
+    void AddToHash(tAIFwdDiff* node);
+    void MoveToAgeQueueTail(tAIFwdDiff* node);
+    void TesselatePatch(const tPatchRecord& patch, tAIFwdDiff* fwdDiff);
+    void InitializeCache(tAIFwdDiff* patch);
+    void RemoveFromHash(tAIFwdDiff* node);
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cAIFwdDiffCache() __asm__("cAIFwdDiffCache_cAIFwdDiffCache__FPv");
+    cAIFwdDiffCache() __asm__("__15cAIFwdDiffCache");
     ~cAIFwdDiffCache();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
@@ -66,7 +66,7 @@ CHECK_SIZE(tAIFwdInfo, 0x40);
 // links mNext / mPrev / mHashLink and compares mKey.
 struct tAIFwdDiff {
     // mKey of an entry that holds no patch (name ours): [U] cAIFwdDiffCache::Init stores it in every entry,
-    // cAIFwdDiffCache_RemoveFromHash skips such an entry.
+    // cAIFwdDiffCache::RemoveFromHash skips such an entry.
     enum { kUnusedKey = 0xFFFFFFFF };
     unsigned int mKey;              // 0x0000 [O]; [U] compared with the patch key
     tAIFwdDiff* mNext;              // 0x0004 [O]; [U] age-queue link
@@ -79,7 +79,7 @@ struct tAIFwdDiff {
 #if !RETAIL_VTABLES
     // Host only (intersect/worldsphtree): the PS2 build compiles the retail constructor from a view whose empty
     // element constructors give its three counting loops; t4Vector has no constructor here.
-    tAIFwdDiff() __asm__("tAIFwdDiff_tAIFwdDiff");
+    tAIFwdDiff() __asm__("__10tAIFwdDiff");
 #endif /* !RETAIL_VTABLES */
 };
 

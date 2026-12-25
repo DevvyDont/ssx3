@@ -18,7 +18,7 @@
 #include "bx/memnew.h"
 
 //100%
-INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_cWorldSphTree);
+INCLUDE_ASM("intersect/worldsphtree", __13cWorldSphTreeP12bxSphereTreeb);
 #ifdef SKIP_ASM
 extern "C" void* __10SphereTree(void* p);
 
@@ -28,7 +28,7 @@ extern "C" void* __10SphereTree(void* p);
  *
  * Starts untransformed with no reject normal, at Low precision for a low-detail wrapper (else Med), and makes
  * @p ast both the current and the original tree. The box is the tree's centre (transCenter) +/- its root radius
- * (SphereTree_GetRadius, w = 1). Also allocates a fresh 0x140-byte "SphereTree" (SphereTree::SphereTree) as the
+ * (SphereTree::GetRadius, w = 1). Also allocates a fresh 0x140-byte "SphereTree" (SphereTree::SphereTree) as the
  * working copy that Transform fills and the destructor frees.
  *
  * @param ast    the bxSphereTree to wrap
@@ -83,7 +83,7 @@ INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsInBoxTransformed);
 /**
  * Tells whether the current sphere tree's root sphere (centre at tree + 0x80) can touch an axis-aligned box.
  *
- * The radius comes from SphereTree_GetRadius(tree), called once per axis.
+ * The radius comes from SphereTree::GetRadius(tree), called once per axis.
  *
  * @param lo  the box's minimum corner (On Tour bMin)
  * @param hi  the box's maximum corner (On Tour bMax)
@@ -118,12 +118,12 @@ bool cWorldSphTree::IsInBoxTransformed(const t3Vector& lo, const t3Vector& hi) c
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_GetIdealParam);
+INCLUDE_ASM("intersect/worldsphtree", GetIdealParam__C13cWorldSphTree);
 #ifdef SKIP_ASM
 /**
  * Returns the wrapper's ideal query parameter: twice the wrapped sphere tree's radius, or -1.
  *
- * Uses SphereTree_GetRadius() on the current tree unless the precision is Low (the constructor's isLow was true).
+ * Uses SphereTree::GetRadius() on the current tree unless the precision is Low (the constructor's isLow was true).
  *
  * @return 2 * radius, or -1.0 for a low-detail wrapper
  */
@@ -140,7 +140,7 @@ float cWorldSphTree::GetIdealParam() const
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_Transform);
+INCLUDE_ASM("intersect/worldsphtree", Transform__13cWorldSphTreeRC8t4Matrixf);
 #ifdef SKIP_ASM
 extern "C" void* bxSphereTree_operatorE(void* self, void* src);
 
@@ -163,7 +163,7 @@ void cWorldSphTree::Transform(const t4Matrix& mat, float scale)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_UnTransform__FPv);
+INCLUDE_ASM("intersect/worldsphtree", UnTransform__13cWorldSphTree);
 #ifdef SKIP_ASM
 /**
  * Undoes Transform: makes the original tree (origSt) current again and clears the transformed flag.
@@ -176,7 +176,7 @@ void cWorldSphTree::UnTransform()
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsTriInt);
+INCLUDE_ASM("intersect/worldsphtree", IsTriInt__C13cWorldSphTreeRC8t4VectorN31R8t4VectorT5Rf);
 #ifdef SKIP_ASM
 /**
  * Collides the sphere tree with a triangle and returns the push-out direction and depth.
@@ -209,7 +209,7 @@ bool cWorldSphTree::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_Is2SidedTriInt);
+INCLUDE_ASM("intersect/worldsphtree", Is2SidedTriInt__C13cWorldSphTreeRC8t4VectorN31R8t4VectorT5Rf);
 #ifdef SKIP_ASM
 extern "C" bool bxSphereTree_Is2SidedTriCollision(void* tree, const t4Vector* point1, const t4Vector* point2,
                                                   const t4Vector* point3, const t4Vector* dir, t4Vector* overlap,
@@ -218,7 +218,7 @@ extern "C" bool bxSphereTree_Is2SidedTriCollision(void* tree, const t4Vector* po
 /**
  * Collides the sphere tree with a two-sided triangle and returns the push-out direction and depth.
  *
- * As cWorldSphTree_IsTriInt with bxSphereTree_Is2SidedTriCollision (On Tour bxSphereTree::Is2SidedTriCollision).
+ * As cWorldSphTree::IsTriInt with bxSphereTree_Is2SidedTriCollision (On Tour bxSphereTree::Is2SidedTriCollision).
  *
  * @param vertA  the triangle's first corner (On Tour a)
  * @param vertB  the second corner (On Tour b)
@@ -244,14 +244,14 @@ bool cWorldSphTree::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB,
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsSphTreeInt);
+INCLUDE_ASM("intersect/worldsphtree", IsSphTreeInt__C13cWorldSphTreeP12bxSphereTreeP14tIntersectInfoi);
 #ifdef SKIP_ASM
 /**
  * Collides another sphere tree with this one's current tree and normalises the hit's push-out vector.
  *
  * @param tree  the other sphere tree (On Tour bxSphereTree* tree)
  * @param hit  receives the intersection (On Tour tIntersectInfo* ti); direction normalised, length stored
- * @return 1 on a hit (SphereTree_IsTreeCollision), otherwise 0
+ * @return 1 on a hit (SphereTree::IsTreeCollision), otherwise 0
  */
 int cWorldSphTree::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) const
 {
@@ -266,7 +266,7 @@ int cWorldSphTree::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) co
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsBoxInt);
+INCLUDE_ASM("intersect/worldsphtree", IsBoxInt__C13cWorldSphTreeRC8t3VectorT1P14tIntersectInfoi);
 #ifdef SKIP_ASM
 /**
  * Collides the current sphere tree with an axis-aligned box and normalises the hit's push-out vector.
@@ -274,7 +274,7 @@ INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsBoxInt);
  * @param bMin  the box's minimum corner (On Tour bMin)
  * @param bMax  the box's maximum corner (On Tour bMax)
  * @param hit  receives the intersection (On Tour tIntersectInfo* ti); direction normalised, length stored
- * @return 1 on a hit (SphereTree_IsBoxCollision), otherwise 0
+ * @return 1 on a hit (SphereTree::IsBoxCollision), otherwise 0
  */
 int cWorldSphTree::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* hit, int) const
 {

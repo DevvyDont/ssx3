@@ -12,7 +12,7 @@
 #include "render/lightman.h"
 
 //100%
-INCLUDE_ASM("intersect/nash", nash_CellKey_proximitytest);
+INCLUDE_ASM("intersect/nash", proximitytest__12nash_CellKeyP9tBoundBox);
 #ifdef SKIP_ASM
 /**
  * Classifies an octree cell against a bounding box: outside (1), crossing (2) or inside (0).
@@ -25,7 +25,7 @@ INCLUDE_ASM("intersect/nash", nash_CellKey_proximitytest);
  * cell child by child (nash_privy_QueryHelper_helpX), so in practice every overlapping cell takes the crossing path.
  *
  * Called once per root cell by cCameraTriggerMan::checkCollisions (camera triggers) and the octree queries
- * cOverlapList_getinstances, cOverlapList_gettyped, cOverlapList_getpatchesandinstances, cOverlapList_geteverything, cBXNash_terrainIntersect, cBXNash_staticObjectIntersect and cBXNash_splineIntersect.
+ * cOverlapList::getinstances, cOverlapList::gettyped, cOverlapList::getpatchesandinstances, cOverlapList_geteverything, cBXNash::terrainIntersect, cBXNash::staticObjectIntersect and cBXNash::splineIntersect.
  *
  * @param box  the query box: min at +0x0, max at +0x10
  * @return 1 outside, 2 crossing, 0 inside (On Tour ProximityResult)
@@ -85,7 +85,7 @@ int nash_CellKey::proximitytest(tBoundBox* box)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/nash", nash_Cell_remnode);
+INCLUDE_ASM("intersect/nash", remnode__9nash_CelliP9nash_NodePC12nash_CellKeyT3);
 #ifdef SKIP_ASM
 /**
  * Removes a node from the spatial hash cell that holds it, freeing cells that become empty.
@@ -124,7 +124,7 @@ void nash_Cell::remnode(int idx, nash_Node* item, const nash_CellKey* target, co
 #endif
 
 //100%
-INCLUDE_ASM("intersect/nash", nash_Cell_addnode);
+INCLUDE_ASM("intersect/nash", addnode__9nash_CelliP9nash_NodeP12nash_CellKeyPC12nash_CellKey);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's operator new(size, tag, flags, align).
 extern "C" void MEM_fill(void* p, int v, int n);
@@ -170,13 +170,13 @@ void nash_Cell::addnode(int idx, nash_Node* item, nash_CellKey* target, const na
 #endif
 
 //100%
-INCLUDE_ASM("intersect/nash", nash_Cell_movenode);
+INCLUDE_ASM("intersect/nash", movenode__9nash_CelliP9nash_NodeP12nash_CellKeyN23);
 #ifdef SKIP_ASM
 /**
  * Moves a node from one spatial hash cell to another, touching only the part of the octree that changes.
  *
- * When the new key is at this cell's level, removes the node from its old place (nash_Cell_remnode from this cell) and
- * links it here; when the old key is at this level, unlinks it here and adds it below (nash_Cell_addnode). Otherwise,
+ * When the new key is at this cell's level, removes the node from its old place (nash_Cell::remnode from this cell) and
+ * links it here; when the old key is at this level, unlinks it here and adds it below (nash_Cell::addnode). Otherwise,
  * when both keys lead into the same child octant it recurses into that child; else it removes the node through the old
  * child (deleting that child when it becomes empty) and adds it through the new child, allocating the new child if
  * needed.
@@ -242,7 +242,7 @@ void nash_Cell::movenode(int type, nash_Node* item, nash_CellKey* oldkey, nash_C
 #endif
 
 //100%
-INCLUDE_ASM("intersect/nash", nash_Octant_addnode);
+INCLUDE_ASM("intersect/nash", addnode__11nash_OctantiP9nash_NodeP12nash_CellKey);
 #ifdef SKIP_ASM
 // A new root Cell one level up (On Tour Cell::Cell(childkey, child, mykey)): the base clears the three node lists,
 // then the children are cleared and the old root becomes the child at its octant.
@@ -285,7 +285,7 @@ static inline nash_CellKey Parent_8C20(const nash_CellKey& c)
  *
  * With no root cell yet, the root becomes a new cell (memory tag "Cell") at the node's key holding the node. Otherwise,
  * while the root's key does not contain the node's key, wraps the root in a new parent cell one level up (coordinates
- * halved) with the old root as its matching child; then adds the node below the root with nash_Cell_addnode.
+ * halved) with the old root as its matching child; then adds the node below the root with nash_Cell::addnode.
  *
  * @param idx   the node type (On Tour NodeType)
  * @param item  the node to add
@@ -458,7 +458,7 @@ INCLUDE_ASM("intersect/nash", gIsBoxSphereInt);
  * axis, from t4vect_XAxis/YAxis/ZAxis) and *@p outDist. Contacts at the box's edges or corners, where the centre lies
  * outside every cross-section, are not found.
  *
- * Called by cWorldSphere_IsBoxInt, cRiderSphereTree_IsBoxCollision and SphereTree_isBoxCollision.
+ * Called by cWorldSphere::IsBoxInt, cRiderSphereTree_IsBoxCollision and SphereTree_isBoxCollision.
  *
  * @param mn  the box minimum (On Tour bMin)
  * @param mx  the box maximum (On Tour bMax)

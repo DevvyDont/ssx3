@@ -97,7 +97,7 @@ static inline int WinsTie_4E70(const tIntersectInfo& h, const tIntersectInfo& pi
 /**
  * Tests the rider against static objects and returns the distance of the contact it picks.
  *
- * Gets up to 64 hits from cOverlapList_staticObjectIntersect (on mOverlapList); returns -1.0 when there are none.
+ * Gets up to 64 hits from cOverlapList::staticObjectIntersect (on mOverlapList); returns -1.0 when there are none.
  * The distinct instance ids (Inst->m_RID) of the hits are kept in mVisitedIds, ended by 0xFFFFFFFF
  * (cRider::isIntersecting reads them). The pick prefers wall hits (the mesh's tCollideSurface has Flags bit 0 and a
  * nonzero Bounce), then hits whose normal points back towards the rider's sphere-tree centre
@@ -612,7 +612,7 @@ INCLUDE_ASM("ai/ridercollide", moveFromCollision__6cRiderRC8t4Vector);
  * Moves the rider by an offset out of a collision.
  *
  * Adds @p offset to the vectors at +0x110, +0x9D0, +0x400 and +0x410 and to the sphere tree (+0xAA0,
- * cRiderSphereTree_ApplyOffset).
+ * cRiderSphereTree::ApplyOffset).
  *
  * @param offset  the offset
  */
@@ -782,7 +782,7 @@ INCLUDE_ASM("ai/ridercollide", updateCollideInfo__6cRider);
 /**
  * Refreshes the rider's collision sphere tree.
  *
- * Calls cRiderSphereTree_Update1 on mSphereTree (+0xAA0), the sphere tree the object collision queries use (On Tour:
+ * Calls cRiderSphereTree::Update1 on mSphereTree (+0xAA0), the sphere tree the object collision queries use (On Tour:
  * cRiderSphereTree::Update). Callers: cRider::updateSkeleton, cRiderHandler::readFromReplayFrame and
  * cRider::DoInSeqAnimUpdate.
  *
@@ -1181,7 +1181,7 @@ extern "C" int isSet1__11tEventFlagsi(void*, int);
 /**
  * Handles this rider's contacts with the other riders: pushes overlapping bodies apart and lands shoves.
  *
- * Once per tick per pair, overlapping sphere trees (cRiderSphereTree_IsRiderCollision) push both riders 0.55 of the
+ * Once per tick per pair, overlapping sphere trees (cRiderSphereTree::IsRiderCollision) push both riders 0.55 of the
  * contact vector apart along their ground planes and, at most every 3 ticks, exchange momentum along the contact
  * (cRider::doOpponentCollision). While this rider's channel-1 animation (kANCAT_Punch) is in its hit window, a rider
  * within 150 in front of PunchVect that is not blocking (kANCAT_Block) is shoved with a strength from the collision

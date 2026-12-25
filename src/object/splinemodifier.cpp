@@ -822,7 +822,7 @@ static inline int octEmpty_A780(nash_Cell* o)
  *
  * For each copy it takes the node NodeInst[i] and its bound box (+0x30 of the copy's 0x60-byte entry in Nodes), counts
  * the removal in the Nash's word at +0xA0, finds the box's key with nash_Nash_findkey, picks one of the eight root
- * octants by the signs of the key's x, y and z and removes the node from that cell with nash_Cell_remnode. A cell left
+ * octants by the signs of the key's x, y and z and removes the node from that cell with nash_Cell::remnode. A cell left
  * with no children and empty lists is freed and cleared. Copy 0 is not touched. The destructor
  * cMultiSplineModifier__cMultiSplineModifier calls it first; it undoes cMultiSplineModifier_setupOverlapSystem.
  *

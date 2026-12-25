@@ -17,7 +17,7 @@
 
 
 //100%
-INCLUDE_ASM("intersect/worldline", cWorldLine_cWorldLine);
+INCLUDE_ASM("intersect/worldline", __10cWorldLineRC8t4VectorT1f13tIntPrecision);
 #ifdef SKIP_ASM
 /**
  * Constructs a world line query from two end points.
@@ -77,7 +77,7 @@ bool cWorldLine::IsInBoxTransformed(const t3Vector& mn, const t3Vector& mx) cons
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldline", cWorldLine_Transform);
+INCLUDE_ASM("intersect/worldline", Transform__10cWorldLineRC8t4Matrixf);
 #ifdef SKIP_ASM
 // Componentwise product a * b; the base ctor takes the four products as arguments.
 struct sSphereProd_E398 : t4Vector {
@@ -108,10 +108,10 @@ void cWorldLine::Transform(const t4Matrix& mat, float scale)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldline", cWorldLine_UnTransform);
+INCLUDE_ASM("intersect/worldline", UnTransform__10cWorldLine);
 #ifdef SKIP_ASM
 /**
- * Undoes cWorldLine_Transform: copies the base point and direction (+0x80, +0x90) back to +0x60 / +0x70 and clears
+ * Undoes cWorldLine::Transform: copies the base point and direction (+0x80, +0x90) back to +0x60 / +0x70 and clears
  * the transformed flag.
  */
 void cWorldLine::UnTransform()
@@ -123,7 +123,7 @@ void cWorldLine::UnTransform()
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldline", cWorldLine_IsTriInt);
+INCLUDE_ASM("intersect/worldline", IsTriInt__C10cWorldLineRC8t4VectorN31R8t4VectorT5Rf);
 #ifdef SKIP_ASM
 // PORT: this caller passes a tolerance in $f12 that the unit's 4-arg gIsPointInsideTri never reads;
 // bind the 5-arg form to the same symbol.
@@ -173,7 +173,7 @@ bool cWorldLine::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldline", cWorldLine_Is2SidedTriInt);
+INCLUDE_ASM("intersect/worldline", Is2SidedTriInt__C10cWorldLineRC8t4VectorN31R8t4VectorT5Rf);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // cWorldIntersectType's slot 4 (IsTriInt), for the call Is2SidedTriInt keeps written out.
@@ -216,7 +216,7 @@ bool cWorldLine::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, co
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldline", cWorldLine_IsSphTreeInt__FPv);
+INCLUDE_ASM("intersect/worldline", IsSphTreeInt__C10cWorldLineP12bxSphereTreeP14tIntersectInfoi);
 #ifdef SKIP_ASM
 /**
  * Intersects the line with a sphere tree: not supported for lines, always 0 (no hits).
@@ -230,7 +230,7 @@ int cWorldLine::IsSphTreeInt(bxSphereTree*, tIntersectInfo*, int) const
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldline", cWorldLine_IsBoxInt);
+INCLUDE_ASM("intersect/worldline", IsBoxInt__C10cWorldLineRC8t3VectorT1P14tIntersectInfoi);
 #ifdef SKIP_ASM
 extern int cWorldLine_IsBoxInt_initFlag;
 extern t4Vector cWorldLine_IsBoxInt_norms[];
@@ -354,7 +354,7 @@ int cWorldLine::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectI
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldline", cWorldLine_IntersectSubPatch);
+INCLUDE_ASM("intersect/worldline", IntersectSubPatch__C10cWorldLinePC12tPatchRecordRfT2R8t4VectorT4T2);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sVec4_E9A0 : t4vect {

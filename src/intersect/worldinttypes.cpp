@@ -161,9 +161,9 @@ extern char D_6E0[];
  * Tells whether a point lies inside a triangle, using a VU0 micro-program.
  *
  * Loads the four vectors into vf10..vf13, runs the VU0 micro-program at micro address 0x6E0 and returns whether it left
- * vi2 nonzero. A tolerance some callers pass in $f12 (SphereTree_isSphereInsideTri passes 1e-4) is not read. Called by the triangle
- * tests (cRiderSphereTree_IsTriCollision and its 2-sided form, cWorldLine_IsTriInt, cWorldSphere_IsTriInt and its
- * 2-sided form) and SphereTree_isSphereInsideTri.
+ * vi2 nonzero. A tolerance some callers pass in $f12 (SphereTree::isSphereInsideTri passes 1e-4) is not read. Called by the triangle
+ * tests (cRiderSphereTree_IsTriCollision and its 2-sided form, cWorldLine::IsTriInt, cWorldSphere::IsTriInt and its
+ * 2-sided form) and SphereTree::isSphereInsideTri.
  *
  * @param corner1  first corner (On Tour p1)
  * @param corner2  second corner (On Tour p2)
@@ -338,7 +338,7 @@ static inline t4Vector& CellNormal_B6E0(sCell_B6E0* cell, int k, const t4Vector&
  *
  * On a hit the uv is the cell centre (refined by IntersectSubPatch at kIntPrecision_High), and the hint remembers
  * patch, cell and triangle. When the hinted cell misses, the hint is cleared and all cells are walked. Called by
- * cOverlapList_terrainIntersect and TerrainCallback_intersectpatch once cAIFwdDiffCache_GetFwdDiff has fetched the
+ * cOverlapList::terrainIntersect and TerrainCallback_intersectpatch once cAIFwdDiffCache::GetFwdDiff has fetched the
  * tessellation.
  *
  * @param pPatch  the terrain patch record
@@ -492,7 +492,7 @@ bool cWorldIntersectType::IsPatchInt(const tPatchRecord* pPatch, tAIFwdDiff* pFw
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldinttypes", cWorldIntersectType_IsMeshInt);
+INCLUDE_ASM("intersect/worldinttypes", IsMeshInt__C19cWorldIntersectTypeP14tPolyModelMeshiP14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Intersects the query with a polygon mesh and records the hits.

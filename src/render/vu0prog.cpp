@@ -74,7 +74,7 @@ INCLUDE_ASM("render/vu0prog", vu0_runProgramWithMatrices);
 /**
  * Loads 16 quadwords from @p mats into VU0 registers vf1-vf16 and starts the VU0 microprogram at address 0.
  *
- * @p self is unused. Caller: cAIFwdDiffCache_TesselatePatch.
+ * @p self is unused. Caller: cAIFwdDiffCache::TesselatePatch.
  *
  * @param mats  16 quadwords (four 4x4 matrices)
  */
@@ -125,7 +125,7 @@ INCLUDE_ASM("render/vu0prog", vu0_readDataMemory);
 /**
  * Copies 100 quadwords from VU0 data memory (0x11004200: the patch program's output) to @p dst.
  *
- * @p self is unused. Caller: cAIFwdDiffCache_TesselatePatch.
+ * @p self is unused. Caller: cAIFwdDiffCache::TesselatePatch.
  *
  * @param dst  the 1600-byte destination
  */
@@ -161,7 +161,7 @@ INCLUDE_ASM("render/vu0prog", vu0_waitReadVi1);
 /**
  * Reads VU0 integer register vi1, waiting for the running microprogram to finish (cfc2.i).
  *
- * Caller: cAIFwdDiffCache_TesselatePatch.
+ * Caller: cAIFwdDiffCache::TesselatePatch.
  *
  * @return the value of vi1
  */

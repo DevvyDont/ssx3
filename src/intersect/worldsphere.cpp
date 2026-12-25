@@ -23,7 +23,7 @@ extern "C" bool gIsPointInsideTri_tol(t4Vector* a, t4Vector* b, t4Vector* c, t4V
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphere", cWorldSphere_cWorldSphere);
+INCLUDE_ASM("intersect/worldsphere", __12cWorldSphereRC8t4Vectorfi);
 #ifdef SKIP_ASM
 /**
  * Constructs a world sphere query.
@@ -96,7 +96,7 @@ bool cWorldSphere::IsInBoxTransformed(const t3Vector& mn, const t3Vector& mx) co
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphere", cWorldSphere_Transform);
+INCLUDE_ASM("intersect/worldsphere", Transform__12cWorldSphereRC8t4Matrixf);
 #ifdef SKIP_ASM
 /**
  * Transforms the sphere into a model's space: centre = matrix times the base centre (+0x80), radius = scale times
@@ -117,10 +117,10 @@ void cWorldSphere::Transform(const t4Matrix& mat, float scale)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphere", cWorldSphere_UnTransform);
+INCLUDE_ASM("intersect/worldsphere", UnTransform__12cWorldSphere);
 #ifdef SKIP_ASM
 /**
- * Undoes cWorldSphere_Transform: copies the base centre and radius back (+0x60, +0x70) and clears the transformed
+ * Undoes cWorldSphere::Transform: copies the base centre and radius back (+0x60, +0x70) and clears the transformed
  * flag.
  */
 void cWorldSphere::UnTransform()
@@ -132,7 +132,7 @@ void cWorldSphere::UnTransform()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("intersect/worldsphere", cWorldSphere_IsSphTreeInt);
+INCLUDE_ASM("intersect/worldsphere", IsSphTreeInt__C12cWorldSphereP12bxSphereTreeP14tIntersectInfoi);
 #ifdef SKIP_ASM
 /**
  * Collides the sphere with a sphere tree and normalises the hit's push-out vector.
@@ -155,7 +155,7 @@ int cWorldSphere::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) con
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphere", cWorldSphere_IsBoxInt);
+INCLUDE_ASM("intersect/worldsphere", IsBoxInt__C12cWorldSphereRC8t3VectorT1P14tIntersectInfoi);
 #ifdef SKIP_ASM
 /**
  * Collides the sphere with an axis-aligned box (gIsBoxSphereInt with the centre and radius).
@@ -173,17 +173,17 @@ int cWorldSphere::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersec
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphere", cWorldSphere_IsTriInt);
+INCLUDE_ASM("intersect/worldsphere", IsTriInt__C12cWorldSphereRC8t4VectorN31R8t4VectorT5Rf);
 #ifdef SKIP_ASM
-extern "C" bool cWorldSphere_isIntersectingPlane(cWorldSphere* self, t4Vector* plane, t4Vector* p, float* out);
-extern "C" bool cWorldSphere_edgeSphereCollision(cWorldSphere* self, t4Vector* a, t4Vector* b, t4Vector* c);
+extern "C" bool isIntersectingPlane__C12cWorldSphereRC8t4VectorT1Rf(cWorldSphere* self, t4Vector* plane, t4Vector* p, float* out);
+extern "C" bool edgeSphereCollision__C12cWorldSphereRC8t4VectorN21(cWorldSphere* self, t4Vector* a, t4Vector* b, t4Vector* c);
 
 /**
  * Collides the sphere with a one-sided triangle: the plane test, then the face or the edges.
  *
- * cWorldSphere_isIntersectingPlane (On Tour isIntersectingPlane) gives the distance t to the plane; the centre projected onto the
+ * cWorldSphere::isIntersectingPlane (On Tour isIntersectingPlane) gives the distance t to the plane; the centre projected onto the
  * plane goes to @p outPos. A hit is reported when that point lies inside the triangle (gIsPointInsideTri, tolerance
- * 1e-4) or the sphere touches an edge (cWorldSphere_edgeSphereCollision, On Tour edgeSphereCollision).
+ * 1e-4) or the sphere touches an edge (cWorldSphere::edgeSphereCollision, On Tour edgeSphereCollision).
  *
  * @param vertA  the triangle's first corner (On Tour a)
  * @param vertB  the second corner
@@ -194,8 +194,8 @@ extern "C" bool cWorldSphere_edgeSphereCollision(cWorldSphere* self, t4Vector* a
  * @param outDist  receives the penetration depth, radius - t (On Tour param)
  * @return true on a hit, otherwise false
  */
-// Like cWorldSphere_Is2SidedTriInt without the plane-side flip. The success tail is written out twice (jump2 merges the
-// copies); the extra self reference keeps the target's register order for self and a.
+// Like cWorldSphere::Is2SidedTriInt without the plane-side flip. The success tail is written out twice (jump2 merges
+// the copies); the extra self reference keeps the target's register order for self and a.
 bool cWorldSphere::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4Vector& vertC, const t4Vector& plane,
                             t4Vector& outPos, t4Vector& outDir, float& outDist) const
 {
@@ -220,10 +220,10 @@ bool cWorldSphere::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const 
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphere", cWorldSphere_Is2SidedTriInt);
+INCLUDE_ASM("intersect/worldsphere", Is2SidedTriInt__C12cWorldSphereRC8t4VectorN31R8t4VectorT5Rf);
 #ifdef SKIP_ASM
 /**
- * Collides the sphere with a two-sided triangle: as cWorldSphere_IsTriInt, but a centre behind the plane uses the
+ * Collides the sphere with a two-sided triangle: as cWorldSphere::IsTriInt, but a centre behind the plane uses the
  * flipped normal.
  *
  * @param vertA  the triangle's first corner (On Tour a)
@@ -265,7 +265,7 @@ INCLUDE_ASM("intersect/worldsphere", planeDistance);
 /**
  * Returns the plane constant of the plane through a point: -dot(@p lhs, @p rhs).
  *
- * A 4-component dot product on VU0. cWorldSphere_isIntersectingPlane adds it to the normal's dot with a sphere centre to get the signed
+ * A 4-component dot product on VU0. cWorldSphere::isIntersectingPlane adds it to the normal's dot with a sphere centre to get the signed
  * distance.
  *
  * @param lhs  the plane normal (On Tour norm)
@@ -311,7 +311,7 @@ INCLUDE_ASM("intersect/worldsphere", closestPointOnLine);
  * Returns the point of a line segment closest to a test point.
  *
  * Projects @p testPoint - @p lineStart onto the unit direction of @p lineEnd - @p lineStart: at or before 0 gives @p lineStart, at or beyond the segment's
- * length gives @p lineEnd, otherwise the projected point. Returned by value; called by cWorldSphere_edgeSphereCollision.
+ * length gives @p lineEnd, otherwise the projected point. Returned by value; called by cWorldSphere::edgeSphereCollision.
  *
  * @param lineStart  the segment's first end (On Tour lPoint1)
  * @param lineEnd  its second end (On Tour lPoint2)
@@ -337,13 +337,13 @@ t4Vector closestPointOnLine(t4vect* lineStart, t4vect* lineEnd, t4Vector* testPo
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("intersect/worldsphere", cWorldSphere_edgeSphereCollision);
+INCLUDE_ASM("intersect/worldsphere", edgeSphereCollision__C12cWorldSphereRC8t4VectorN21);
 #ifdef SKIP_ASM
 /**
  * Tells whether a world sphere query touches any edge of a triangle.
  *
  * For each edge, finds the point closest to the sphere's centre (+0x60) with closestPointOnLine and returns 1 when it is
- * nearer than the radius (+0x70). Called by cWorldSphere_IsTriInt and cWorldSphere_Is2SidedTriInt.
+ * nearer than the radius (+0x70). Called by cWorldSphere::IsTriInt and cWorldSphere::Is2SidedTriInt.
  *
  * @param vert0  first corner (On Tour a)
  * @param vert1  second corner (On Tour b)
@@ -370,13 +370,13 @@ bool cWorldSphere::edgeSphereCollision(const t4Vector& vert0, const t4Vector& ve
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("intersect/worldsphere", cWorldSphere_isIntersectingPlane);
+INCLUDE_ASM("intersect/worldsphere", isIntersectingPlane__C12cWorldSphereRC8t4VectorT1Rf);
 #ifdef SKIP_ASM
 /**
  * Tells whether a world sphere query crosses a plane, and returns its signed distance.
  *
  * *@p out = dot(@p plane, centre +0x60) + planeDistance(@p plane, @p point), the plane constant; it returns whether
- * |distance| < radius (+0x70). Called by cWorldSphere_IsTriInt and cWorldSphere_Is2SidedTriInt.
+ * |distance| < radius (+0x70). Called by cWorldSphere::IsTriInt and cWorldSphere::Is2SidedTriInt.
  *
  * @param plane  the plane normal (On Tour pNorm)
  * @param point  a point on the plane (On Tour pPoint)

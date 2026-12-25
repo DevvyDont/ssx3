@@ -39,8 +39,8 @@ struct tInstanceRecord;
 struct tSphTreeInfo;
 
 // EA's sphere tree of one mesh, placed in world space (On Tour: bxSphereTree 0x140 = SphereTree 0xC0 + staticInfo).
-// Retail methods in src/intersect/tree.cpp: SphereTree::SphereTree (ctor), SphereTree_init (reset),
-// SphereTree_GetResolution
+// Retail methods in src/intersect/tree.cpp: SphereTree::SphereTree (ctor), SphereTree::init (reset),
+// SphereTree::GetResolution
 // (radius), SphereTree_MoveOffset (translate), SphereTree_TransformAbs (set transform); bxSphereTree_operatorE is operator=.
 struct cRiderSphereTree;
 struct t4Vector;
@@ -130,7 +130,7 @@ struct cRollerModifier : public cTransformModifier, public cRollerNodeState, pub
     char unk_2A4[0xC];            // 0x2A4 padding
     t4Vector COMOffset;           // 0x2B0 [O]; [R] ctors: tree info + 0x2C (x, y, z; w = 0); [U] getBodyPose
     char RollerHint[0x10];        // 0x2C0 [O] tIntHint RollerHint (not laid out); [U] collide passes its address to
-                                  //       the world intersect query (cBXNash_terrainIntersect1)
+                                  //       the world intersect query (cBXNash::terrainIntersect1)
 
     // Methods bound to their retail symbols by asm labels.
     cRollerModifier(const tAddRollerData* rdata, const tIntersectInfo* ii, const tCollideInfo* ci)

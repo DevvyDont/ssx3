@@ -21,7 +21,7 @@ INCLUDE_ASM("world/world", cWorld_cWorld);
  * Constructs the world and makes it the current one (cWorld_m_pTheWorld).
  *
  * Creates the world cache, the world-script cache and the world painter manager, clears the sphere-tree and
- * poly-model lists and sets up the sphere-tree cache (SphereTree_initCache(10, 4, 2, 5)).
+ * poly-model lists and sets up the sphere-tree cache (SphereTree::initCache(10, 4, 2, 5)).
  */
 cWorld::cWorld()
 {
@@ -42,7 +42,7 @@ INCLUDE_ASM("world/world", _$_6cWorld);
  * Destroys the world: the graphics manager purges its mesh data, then the caches and the world painter manager are
  * deleted.
  *
- * Also calls SphereTree_purgeCache() and clears cWorld_m_pTheWorld.
+ * Also calls SphereTree::purgeCache() and clears cWorld_m_pTheWorld.
  */
 cWorld::~cWorld()
 {

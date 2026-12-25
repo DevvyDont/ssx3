@@ -38,7 +38,7 @@ struct Node_ADD0 { Node_ADD0* child[8]; int pad[2]; Item_ADD0* items; };
  * Collects every type-5 item in an octree node and all its descendants into a list.
  *
  * Walks the node's item chain (+0x28; next at +0x0, type at +0x8), appending each item of type 5 to (*@p out)'s array
- * and incrementing its count, then recurses into each of the eight children that is set. nash_privy_QueryHelper_help1 calls it for
+ * and incrementing its count, then recurses into each of the eight children that is set. nash_privy_QueryHelper::help1 calls it for
  * nodes that lie wholly inside the query box. No bound on the list's capacity.
  *
  * @param node  the octree node

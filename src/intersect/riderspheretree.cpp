@@ -46,12 +46,12 @@ cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_cRiderSphereTree1);
+INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree1__16cRiderSphereTreeP16cRiderSphereTree);
 #ifdef SKIP_ASM
 /**
  * Copy-constructs a rider sphere tree: builds its sphere list and assigns the source tree to it.
  *
- * Runs the (empty) constructor over the 20 sphere entries and calls cRiderSphereTree_operatorE with @p src. Nothing
+ * Runs the (empty) constructor over the 20 sphere entries and calls cRiderSphereTree::operatorE with @p src. Nothing
  * calls it.
  *
  * @param src  the tree to copy
@@ -76,7 +76,7 @@ cRiderSphereTree::~cRiderSphereTree()
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_Init1);
+INCLUDE_ASM("intersect/riderspheretree", Init1__16cRiderSphereTreef);
 #ifdef SKIP_ASM
 /**
  * Sets a rider sphere tree up as a single sphere of the given radius with no bones (a cursor).
@@ -131,14 +131,14 @@ void cRiderSphereTree::Init(tPose* poses, int n, const int* ids, const float* ra
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_operatorE);
+INCLUDE_ASM("intersect/riderspheretree", operatorE__16cRiderSphereTreeP16cRiderSphereTree);
 #ifdef SKIP_ASM
 /**
  * Copies a rider sphere tree into this one.
  *
  * Copies the pose array pointer (+0x0), bounding sphere (+0x10, +0x20), bound bone (+0x24), sphere mask (+0x28), count
- * (+0x2C) and the count x 0x20 bytes of the sphere list (+0x30, MEM_copy). Called by cRiderSphereTree_cRiderSphereTree1 and
- * cWorldRider_Transform.
+ * (+0x2C) and the count x 0x20 bytes of the sphere list (+0x30, MEM_copy). Called by cRiderSphereTree::cRiderSphereTree1 and
+ * cWorldRider::Transform.
  *
  * @param src  the tree to copy (On Tour copy)
  * @return @p self
@@ -157,7 +157,7 @@ cRiderSphereTree* cRiderSphereTree::operatorE(cRiderSphereTree* src)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_Update);
+INCLUDE_ASM("intersect/riderspheretree", Update__16cRiderSphereTreeiPC8t4VectorPCfRC8t4Vectorf);
 #ifdef SKIP_ASM
 /**
  * Sets a rider sphere tree's spheres and bounding sphere from explicit centres and radii.
@@ -184,7 +184,7 @@ void cRiderSphereTree::Update(int n, const t4Vector* pos, const float* radii, co
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_Update1);
+INCLUDE_ASM("intersect/riderspheretree", Update1__16cRiderSphereTree);
 #ifdef SKIP_ASM
 /**
  * Moves a rider sphere tree's spheres to the current positions of their bones.
@@ -204,7 +204,7 @@ void cRiderSphereTree::Update1()
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_ApplyOffset);
+INCLUDE_ASM("intersect/riderspheretree", ApplyOffset__16cRiderSphereTreeRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Moves a rider sphere tree by an offset: its bounding centre and every sphere centre.
@@ -225,7 +225,7 @@ void cRiderSphereTree::ApplyOffset(const t4Vector& offset)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_ApplyTransform);
+INCLUDE_ASM("intersect/riderspheretree", ApplyTransform__16cRiderSphereTreeRC8t4Matrixf);
 #ifdef SKIP_ASM
 // (s, s, s, 1): the uniform scale as a vector.
 struct tUniformScale {
@@ -263,13 +263,13 @@ void cRiderSphereTree::ApplyTransform(const t4Matrix& mat, float scale)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_GetBoundBox);
+INCLUDE_ASM("intersect/riderspheretree", GetBoundBox__16cRiderSphereTreeP9tBoundBox);
 #ifdef SKIP_ASM
 /**
  * Computes the bounding box of all of a rider sphere tree's spheres.
  *
  * Starts the box at the bounding centre (boundCen) and grows it by every listed sphere's centre +/- radius, ignoring
- * the sphere mask (cRiderSphereTree_GetMaskBoundBox honours it). Nothing calls it.
+ * the sphere mask (cRiderSphereTree::GetMaskBoundBox honours it). Nothing calls it.
  *
  * @param box  receives the box: min at +0x0, max at +0x10 (On Tour bb)
  */
@@ -304,7 +304,7 @@ void cRiderSphereTree::GetBoundBox(tBoundBox* box)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_GetMaskBoundBox);
+INCLUDE_ASM("intersect/riderspheretree", GetMaskBoundBox__C16cRiderSphereTreeR8t4VectorT1);
 #ifdef SKIP_ASM
 struct sSphereKid_9DC8 {
     t4Vector pos;     // 0x00
@@ -361,7 +361,7 @@ void cRiderSphereTree::GetMaskBoundBox(t4Vector& mnp, t4Vector& mxp) const
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_IsRiderCollision);
+INCLUDE_ASM("intersect/riderspheretree", IsRiderCollision__16cRiderSphereTreeRC16cRiderSphereTreeR8t4VectorT2);
 #ifdef SKIP_ASM
 /**
  * Tests two rider sphere trees against each other and returns the first overlapping pair of spheres.
@@ -679,7 +679,7 @@ struct sSphereHit_B2B8 {
  * Tests the bounding sphere (+0x10, +0x20) with gIsBoxSphereInt; a miss returns 0. With an empty sphere mask (+0x28) that
  * result is final: *@p outPos = face normal x depth and *@p hit = the contact point. Otherwise, for each masked sphere
  * index it keeps the deepest result, but every iteration re-tests the bounding sphere rather than the indexed sphere
- * (+0x30 list), so the listed spheres are never looked at: likely a bug. Called by cWorldRider_IsBoxInt.
+ * (+0x30 list), so the listed spheres are never looked at: likely a bug. Called by cWorldRider::IsBoxInt.
  *
  * @param boxMin  the box minimum (On Tour bMin)
  * @param boxMax  the box maximum (On Tour bMax)

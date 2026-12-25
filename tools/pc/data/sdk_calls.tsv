@@ -359,9 +359,9 @@ ea-mem	MEM_copy	intersect/bxtree	bxSphereTree_Load	intersect/bxtree.cpp	boundary
 ea-mem	MEM_copy	intersect/bxtree	bxSphereTree_Load	intersect/bxtree.cpp	boundary
 ea-mem	MEM_copy	intersect/bxtree	bxSphereTree_Load	intersect/bxtree.cpp	boundary
 ea-mem	MEM_copy	intersect/bxtree	bxSphereTree_Load	intersect/bxtree.cpp	boundary
-ea-mem	MEM_fill	intersect/nash	nash_Cell_addnode	intersect/nash.cpp	boundary
-ea-mem	MEM_fill	intersect/nash	nash_Octant_addnode	intersect/nash.cpp	boundary
-ea-mem	MEM_copy	intersect/riderspheretree	cRiderSphereTree_operatorE	intersect/riderspheretree.cpp	boundary
+ea-mem	MEM_fill	intersect/nash	addnode__9nash_CelliP9nash_NodeP12nash_CellKeyPC12nash_CellKey	intersect/nash.cpp	boundary
+ea-mem	MEM_fill	intersect/nash	addnode__11nash_OctantiP9nash_NodeP12nash_CellKey	intersect/nash.cpp	boundary
+ea-mem	MEM_copy	intersect/riderspheretree	operatorE__16cRiderSphereTreeP16cRiderSphereTree	intersect/riderspheretree.cpp	boundary
 ea-mem	MEM_fill	intersect/worldinttypes	sphTreeRLE	intersect/worldinttypes.cpp	boundary
 ea-mem	MEM_fill	intersect/worldinttypes	sphTreeRLE	intersect/worldinttypes.cpp	boundary
 ea-mem	MEM_fill	intersect/worldinttypes	sphTreeRLE	intersect/worldinttypes.cpp	boundary

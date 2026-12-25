@@ -339,10 +339,10 @@ CHECK_SIZE(tSphTreeList, 0x8);
 // One collision mesh (On Tour struct tPolyModelMesh, 0x14). [O] tPolyModelList::MeshPolyModel /
 // tCollideModelRecord::m_pPolyMesh point at them; [U] cFlexBridgeNode_intersect (src/object/flexbridgenode.cpp, view
 // sFMesh_7268) builds one on the stack from its own grid (faces, boxes, vertices, normals) for
-// cWorldIntersectType_IsMeshInt.
+// cWorldIntersectType::IsMeshInt.
 // One face-group box of a poly-model mesh (tPolyModelMesh::Boxes, one per 10 faces). [O] struct tPolyBoundBox (0x18;
 // On Tour also gives it constructors, left out: the records are only read from the world data); [U]
-// cWorldIntersectType_IsMeshInt hands MinPoint / MaxPoint to the tester's virtual box test.
+// cWorldIntersectType::IsMeshInt hands MinPoint / MaxPoint to the tester's virtual box test.
 struct tPolyBoundBox {
     t3Vector MinPoint;              // 0x00 [O]
     t3Vector MaxPoint;              // 0x0C [O]
@@ -434,7 +434,7 @@ CHECK_OFFSET(tCollideSurface, Stype, 0xA);
 CHECK_SIZE(tCollideSurface, 0xC);
 
 // tCollideRecord::Method. [P] the July 2003 preview's world.cpp asserts "Method == CR_Polygon" and "Method ==
-// CR_SphereTree" (names); [U] intersect_instanceIntersect tests a CR_Polygon mesh with cWorldIntersectType_IsMeshInt,
+// CR_SphereTree" (names); [U] intersect_instanceIntersect tests a CR_Polygon mesh with cWorldIntersectType::IsMeshInt,
 // a CR_SphereTree mesh through the query's IsSphTreeInt and a CR_Box mesh (name ours) only against its bounding box
 // (IsBoxInt); cWScriptCacheEntry_resolve resolves a collide model for 1 and 3 only.
 enum tCollideMethod { CR_Polygon = 1, CR_Box = 2, CR_SphereTree = 3 };

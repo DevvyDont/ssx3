@@ -9,24 +9,24 @@
 // retail intersect/riderspheretree splat unit (0x32C508..0x32E100).
 // Size 0xC0: bxSphereTree's own member starts at 0xC0 ([R] bxSphereTree_operatorE copies 0xC0-0x140,
 // bxSphereTree_Load stores staticInfo words at 0xC0/0xC4/0xD0; cMemMan_alloc(0x140, "SphereTree") in
-// cWorldSphTree_cWorldSphTree), and On Tour's SphereTree is 0xC0. No vtable, no base class.
+// cWorldSphTree::cWorldSphTree), and On Tour's SphereTree is 0xC0. No vtable, no base class.
 //
 // A FLAT layout, like main/game.h. Evidence tags:
-//   [R] retail constructor SphereTree::SphereTree (zeroes treeInfo, calls SphereTree_init) and SphereTree_init;
+//   [R] retail constructor SphereTree::SphereTree (zeroes treeInfo, calls SphereTree::init) and SphereTree::init;
 //   [U] how retail code uses the field (C bodies in src/intersect/tree.cpp and the retail asm);
 //   [O] SSX On Tour's DWARF (class SphereTree, struct tSphTreeInfo, struct tLevel); On Tour's offsets equal
 //       retail's for every member here.
 // No preview accessors (tools/layout_xlate.py: none paired).
 // Statics (On Tour SphereTree::buffers ... bigBufDepth): the retail globals SphereTree_buffers ..
 // SphereTree_bigBufDepth
-// (0x004A3FC8..0x004A3FE8), used by the static SphereTree_initCache / SphereTree_purgeCache / SphereTree_AllocBuf.
+// (0x004A3FC8..0x004A3FE8), used by the static SphereTree::initCache / SphereTree::purgeCache / SphereTree_AllocBuf.
 
 #include "layout.h"
 #include "bx/math3d.h"
 
 // One level of the packed octree (On Tour tLevel, 0xC).
 struct tLevel {
-    float radius;                   // 0x0 [O]; [U] SphereTree_GetRadius reads levels[0].radius, GetResolution
+    float radius;                   // 0x0 [O]; [U] SphereTree::GetRadius reads levels[0].radius, GetResolution
                                     //       levels[depth]
     float cenOffset;                // 0x4 [O]; [U] isSphereCollision/isTreeCollision: child centre = centre + axis *
                                     //       levels[l+1].cenOffset
@@ -47,7 +47,7 @@ struct tSphTreeInfo {
     int depth;                      // 0x0C [O]; [U] recursion limit in is*/check*Collision; AllocBuf picks the big
                                     //       cache by it
     int refCount;                   // 0x10 [O]
-    float rootCenter[3];            // 0x14 [O] t3Vector; [U] SphereTree_AddOffset / TransformAbs read n[5..7]
+    float rootCenter[3];            // 0x14 [O] t3Vector; [U] SphereTree::AddOffset / TransformAbs read n[5..7]
     tLevel* levels;                 // 0x20 [O]; [U] GetRadius, GetResolution, the recursive tests
     unsigned char* cmpTree;         // 0x24 [O]; [U] SphereTree_AllocBuf unpacks it (sphTreeUnRLE)
     unsigned char* bitTree;         // 0x28 [O]; [U] child-occupancy bytes (masks[index]); Is*Collision store AllocBuf's
@@ -75,7 +75,7 @@ struct t3Vector;
 struct t4Vector;
 
 struct SphereTree {
-    t4Vector axis[8];               // 0x000 [O]; [R] SphereTree_init copies the 8 default axes gSphTreeAlignAxis;
+    t4Vector axis[8];               // 0x000 [O]; [R] SphereTree::init copies the 8 default axes gSphTreeAlignAxis;
                                     //       [U] TransformAbs/TransformRel write axis[i] and axis[7 - i] = -axis[i];
                                     //       populateSortAxis dots axis[0..3]; the tests step to children along axis[i]
     t4Vector transCenter;           // 0x080 [O]; [R] init stores t4vect_Origin; [U] MoveOffset adds to it (lqc2/sqc2),
@@ -93,21 +93,19 @@ struct SphereTree {
     char unk_0BC[0x4];              // 0x0BC padding (16-byte aligned class)
 
     // Methods bound to their retail symbols by asm labels.
-    void init() __asm__("SphereTree_init");
-    float GetRadius() const __asm__("SphereTree_GetRadius");
-    float GetResolution() const __asm__("SphereTree_GetResolution");
+    void init();
+    float GetRadius() const;
+    float GetResolution() const;
     void MoveOffset(t4Vector* offset) __asm__("SphereTree_MoveOffset");
-    void AddOffset(const t4Vector& offset) __asm__("SphereTree_AddOffset");
+    void AddOffset(const t4Vector& offset);
     void TransformAbs(t4Vector* transMat, float scale) __asm__("SphereTree_TransformAbs");
     int IsSphereCollision(t4Vector* spherePos, float sphereRadius, t4Vector& outPush, t4Vector& outContact)
         __asm__("SphereTree_IsSphereCollision");
-    int IsBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, t4Vector& outPos, t4Vector& outNormal)
-        __asm__("SphereTree_IsBoxCollision");
+    int IsBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, t4Vector& outPos, t4Vector& outNormal);
     bool IsTriCollision(t4Vector* point1, t4Vector* point2, t4Vector* point3, t4Vector* uNorm, t4Vector& overlap,
                        t4Vector& loc)
         __asm__("SphereTree_IsTriCollision");
-    int IsTreeCollision(SphereTree& other, t4Vector& outPush, t4Vector& outContact)
-        __asm__("SphereTree_IsTreeCollision");
+    int IsTreeCollision(SphereTree& other, t4Vector& outPush, t4Vector& outContact);
     bool isTreeCollision(SphereTree* other, const t4Vector& posp, int depth, int base, t4Vector& outPush,
                          t4Vector& outContact) __asm__("SphereTree_isTreeCollision");
     bool isSphereCollision(t4Vector* spherePos, float sphereRadius, t4Vector* pos, int depth, int base, t4Vector* outA,
@@ -116,17 +114,15 @@ struct SphereTree {
     bool isBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, const t4Vector& pos, int depth, int base,
                         t4Vector& outPos, t4Vector& outNormal)
         __asm__("SphereTree_isBoxCollision");
-    void checkPlaneCollision(void* plane, t4Vector* pos, int depth, int base, t4Vector* outA, t4Vector* outB)
-        __asm__("SphereTree_checkPlaneCollision");
-    int isSphereInsideTri(t4Vector* corner1, t4Vector* corner2, t4Vector* corner3, t4Vector* sphereCenter)
-        __asm__("SphereTree_isSphereInsideTri");
-    void populateSortAxis(const t4Vector& vdir) __asm__("SphereTree_populateSortAxis");
+    void checkPlaneCollision(void* plane, t4Vector* pos, int depth, int base, t4Vector* outA, t4Vector* outB);
+    int isSphereInsideTri(t4Vector* corner1, t4Vector* corner2, t4Vector* corner3, t4Vector* sphereCenter);
+    void populateSortAxis(const t4Vector& vdir);
     void TransformRel(const t4Matrix& mat, float scale) __asm__("SphereTree_TransformRel");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     SphereTree() __asm__("__10SphereTree");
-    static void initCache(int nSmall, int smallDepth, int nBig, int threshold) __asm__("SphereTree_initCache");
-    static void purgeCache() __asm__("SphereTree_purgeCache");
+    static void initCache(int nSmall, int smallDepth, int nBig, int threshold);
+    static void purgeCache();
 
     static int bigBufDepth __asm__("SphereTree_bigBufDepth");
     static int bigBufNum __asm__("SphereTree_bigBufNum");

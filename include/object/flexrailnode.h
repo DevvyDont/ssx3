@@ -111,7 +111,7 @@ struct cFlexRailNode : public cInstanceNode {
                                  //       segment [seg]
     cFlexRailSpaceNode* Node;    // 0x054 [O]; [U] addSpaceHash: cMemMan_alloc(0x10, "FlexRailSpaceNode"), type 3 at
                                  //       +0x8, this at +0xC (On Tour cFlexRailSpaceNode::FlexNode), inserted in Nash
-                                 //       list 2; remSpaceHash / updateSpaceHash pass it to nash_Cell_remnode /
+                                 //       list 2; remSpaceHash / updateSpaceHash pass it to nash_Cell::remnode /
                                  //       nash_Nash_movenode
     cSimpleTube* Tube;           // 0x058 [O]; [R] new (0xC, "Tube") cSimpleTube(NumNodes * 8 - 9); [U] the
                                  //       destructor deletes it

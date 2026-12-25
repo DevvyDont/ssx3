@@ -31,9 +31,9 @@
 #include "bx/math3d.h"
 
 #ifdef SKIP_ASM
-extern "C" void nash_Cell_descend(nash_Cell* node, OverlapInstancesCallback* ctx);
-extern "C" void nash_Cell_descend2(nash_Cell* tree, OverlapInstancesCallback* ctx);
-extern "C" void nash_Cell_descend3(nash_Cell* self, OverlapEverythingCallback* ctx);
+extern "C" void descend__9nash_CellP24OverlapInstancesCallback(nash_Cell* node, OverlapInstancesCallback* ctx);
+extern "C" void descend2__9nash_CellP24OverlapInstancesCallback(nash_Cell* tree, OverlapInstancesCallback* ctx);
+extern "C" void descend3__9nash_CellP25OverlapEverythingCallback(nash_Cell* self, OverlapEverythingCallback* ctx);
 extern "C" void intersect_staticSplineSegmentIntersect(void* obj, tBoundBox* box, const t4Vector* pos, int* cnt,
                                                        float* dist, tIntersectInfo* intInfo);
 struct t4Vector;
@@ -41,11 +41,11 @@ struct t4Vector;
 extern "C" void TerrainCallback_intersectpatch(void* vctx, void* vobj);
 
 extern "C" void TerrainCallback_intersectinstance(void* vctx, void* vnode);
-extern "C" void nash_Cell_descend4(nash_Cell* self, void* ctx);
+extern "C" void descend4__9nash_CellPv(nash_Cell* self, void* ctx);
 
 extern "C" void StaticObjectCallback_intersectinstance(void* vctx, void* vnode);
-extern "C" void nash_Cell_descend5(nash_Cell* self, void* ctx);
-extern "C" void nash_Cell_descend6(nash_Cell* tree, SplineCallback* q);
+extern "C" void descend5__9nash_CellPv(nash_Cell* self, void* ctx);
+extern "C" void descend6__9nash_CellP14SplineCallback(nash_Cell* tree, SplineCallback* q);
 #endif
 
 //100%
@@ -118,7 +118,7 @@ extern "C" void func_003400D8(int initialize, int priority)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/all_in_one_intersect", tAIFwdDiff_tAIFwdDiff);
+INCLUDE_ASM("intersect/all_in_one_intersect", __10tAIFwdDiff);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // The July 2003 prototype names this function tAIFwdDiff::tAIFwdDiff() (an out-of-line copy of the inline ctor).
@@ -139,17 +139,15 @@ public:
  * Constructs a tAIFwdDiff (an AI forward-difference table): there is nothing to initialise.
  *
  * The element constructors are empty, so all that is left are three empty counting loops over the rows of the 10x10,
- * 9x9 and 3x3 tables (a, b, c). cAIFwdDiffCache_Init calls it on each entry of a newly allocated cache.
+ * 9x9 and 3x3 tables (a, b, c). cAIFwdDiffCache::Init calls it on each entry of a newly allocated cache.
  */
 tAIFwdDiff::tAIFwdDiff()
 {
 }
-// PORT: the compiler names this ctor __10tAIFwdDiff; expose it under the address-derived name.
-__asm__(".globl tAIFwdDiff_tAIFwdDiff\n.type tAIFwdDiff_tAIFwdDiff,@function\ntAIFwdDiff_tAIFwdDiff = __10tAIFwdDiff\n.size tAIFwdDiff_tAIFwdDiff,0x98\n");
 #else
 /**
  * Constructs a tAIFwdDiff (an AI forward-difference cache entry, intersect/aifwddiff.h): there is nothing to
- * initialise. cAIFwdDiffCache_Init calls it on each entry of a newly allocated cache.
+ * initialise. cAIFwdDiffCache::Init calls it on each entry of a newly allocated cache.
  */
 tAIFwdDiff::tAIFwdDiff()
 {
@@ -158,11 +156,11 @@ tAIFwdDiff::tAIFwdDiff()
 #endif
 
 //100%
-INCLUDE_ASM("intersect/all_in_one_intersect", cWorldIntersectType_IntersectSubPatch__FPv);
+INCLUDE_ASM("intersect/all_in_one_intersect", IntersectSubPatch__C19cWorldIntersectTypePC12tPatchRecordRfT2R8t4VectorT4T2);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base cWorldIntersectType default for the virtual slot cWorldLine fills with
- * cWorldLine_IntersectSubPatch.
+ * cWorldLine::IntersectSubPatch.
  *
  * Slot 8 of cWorldRider_vtbl, cWorldSphTree_vtbl and cWorldSphere_vtbl (between IsBoxInt and IsInBoxTransformed), which
  * inherit it.
@@ -173,7 +171,7 @@ void cWorldIntersectType::IntersectSubPatch(const tPatchRecord*, float&, float&,
 #endif
 
 //100%
-INCLUDE_ASM("intersect/all_in_one_intersect", cWorldLine_GetIdealParam__FPv);
+INCLUDE_ASM("intersect/all_in_one_intersect", GetIdealParam__C10cWorldLine);
 #ifdef SKIP_ASM
 /**
  * Returns the world line's capsule radius.
@@ -189,7 +187,7 @@ float cWorldLine::GetIdealParam() const
 #endif
 
 //100%
-INCLUDE_ASM("intersect/all_in_one_intersect", cWorldSphere_GetIdealParam);
+INCLUDE_ASM("intersect/all_in_one_intersect", GetIdealParam__C12cWorldSphere);
 #ifdef SKIP_ASM
 /**
  * Returns the world sphere's diameter, or -1 when the sphere is inactive.
@@ -208,13 +206,13 @@ float cWorldSphere::GetIdealParam() const
 #endif
 
 //100%
-INCLUDE_ASM("intersect/all_in_one_intersect", nash_Cell_descend);
+INCLUDE_ASM("intersect/all_in_one_intersect", descend__9nash_CellP24OverlapInstancesCallback);
 #ifdef SKIP_ASM
 /**
  * Collects the overlapping instances of an octree cell and of every cell below it.
  *
- * Runs OverlapInstancesCallback_operatorCall(@p ctx, @p node) on the cell, then calls itself on each non-null child
- * (+0x0..+0x1C). Used for cells that lie wholly inside the query box (cOverlapList_getinstances).
+ * Runs OverlapInstancesCallback::operatorCall(@p ctx, @p node) on the cell, then calls itself on each non-null child
+ * (+0x0..+0x1C). Used for cells that lie wholly inside the query box (cOverlapList::getinstances).
  *
  * @param ctx  the instance callback: list, count pointer, maximum, query box (On Tour OverlapInstancesCallback)
  */
@@ -244,7 +242,7 @@ struct sOctCollect {
  * Appends every typed node of an octree cell and of every cell below it to a list.
  *
  * Walks the cell's typed-node list (+0x28) appending each node at @p out arr[*count] and incrementing the count (no
- * limit check), then calls itself on each non-null child (+0x0..+0x1C). cOverlapList_gettyped uses it for cells wholly inside
+ * limit check), then calls itself on each non-null child (+0x0..+0x1C). cOverlapList::gettyped uses it for cells wholly inside
  * the query box; the list it fills (+0x210 count, +0x214 array) is the one cOverlapList_splineIntersect reads.
  *
  * @param out  the output list: node array and count pointer
@@ -267,7 +265,7 @@ extern "C" void nash_Cell_descend1(nash_Cell* self, sOctCollect* out)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/all_in_one_intersect", nash_Cell_descend2);
+INCLUDE_ASM("intersect/all_in_one_intersect", descend2__9nash_CellP24OverlapInstancesCallback);
 #ifdef SKIP_ASM
 static inline int overlapObj_340C20(const tBoundBox* b, const tPatchRecord* n)
 {
@@ -283,10 +281,10 @@ static inline int overlapObj_340C20(const tBoundBox* b, const tPatchRecord* n)
 /**
  * Collects the overlapping instances and patches of an octree cell and of every cell below it.
  *
- * Runs OverlapInstancesCallback_operatorCall on the cell with the instance part of @p ctx, then appends each patch on
+ * Runs OverlapInstancesCallback::operatorCall on the cell with the instance part of @p ctx, then appends each patch on
  * the cell's patch list (nodesinside[1]) whose box (m_fvMin, m_fvMax) overlaps the query box to the patch part (the
  * OverlapPatchesAndInstancesCallback's patchescallback: list, count pointer, box), and calls itself on each non-null
- * child. Used by cOverlapList_getpatchesandinstances and nash_privy_QueryHelper_helpX3 for cells wholly inside the
+ * child. Used by cOverlapList::getpatchesandinstances and nash_privy_QueryHelper_helpX3 for cells wholly inside the
  * query box.
  *
  * @param ctx  the callback: instance part (instancecallback) and patch part (patchescallback)
@@ -317,7 +315,7 @@ void nash_Cell::descend2(OverlapInstancesCallback* ctx)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/all_in_one_intersect", nash_Cell_descend3);
+INCLUDE_ASM("intersect/all_in_one_intersect", descend3__9nash_CellP25OverlapEverythingCallback);
 #ifdef SKIP_ASM
 static inline void addPatch_340DC0(OverlapPatchesCallback* s, tPatchRecord* p)
 {
@@ -349,7 +347,7 @@ static inline int overlap_340DC0(const tBoundBox* b, const tPatchRecord* n)
 /**
  * Collects every instance, patch and typed node of an octree cell and of every cell below it.
  *
- * Runs OverlapInstancesCallback_operatorCall with the instance part of @p ctx (instancecallback), appends the patches
+ * Runs OverlapInstancesCallback::operatorCall with the instance part of @p ctx (instancecallback), appends the patches
  * on the nodesinside[1] list whose box (m_fvMin / m_fvMax) overlaps the patch part's box to that part
  * (patchescallback), appends every typed node (nodesinside[2]) to the third part (typedcallback) unconditionally, then
  * calls itself on each non-null child. Used by cOverlapList_geteverything for cells wholly inside the query box.
@@ -383,14 +381,14 @@ void nash_Cell::descend3(OverlapEverythingCallback* ctx)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("intersect/all_in_one_intersect", nash_Cell_descend4);
+INCLUDE_ASM("intersect/all_in_one_intersect", descend4__9nash_CellPv);
 #ifdef SKIP_ASM
 /**
  * Intersects a world query with the terrain of an octree cell and of every cell below it.
  *
  * Calls TerrainCallback_intersectpatch(@p ctx, patch) for each patch on the cell's patch list (+0x24) and TerrainCallback_intersectinstance(@p ctx,
  * instance) for each instance on its instance list (+0x20), then calls itself on each non-null child (+0x0..+0x1C).
- * Used by cBXNash_terrainIntersect and nash_privy_QueryHelper_help for cells wholly inside the query.
+ * Used by cBXNash::terrainIntersect and nash_privy_QueryHelper::help for cells wholly inside the query.
  *
  * @param ctx  the terrain callback (query, hit buffer and count) passed to both tests
  */
@@ -415,13 +413,13 @@ void nash_Cell::descend4(void* ctx)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("intersect/all_in_one_intersect", nash_Cell_descend5);
+INCLUDE_ASM("intersect/all_in_one_intersect", descend5__9nash_CellPv);
 #ifdef SKIP_ASM
 /**
  * Intersects a world query with the static objects of an octree cell and of every cell below it.
  *
  * Calls StaticObjectCallback_intersectinstance(@p ctx, instance) for each instance on the cell's instance list (+0x20), then itself on each
- * non-null child (+0x0..+0x1C). Used by cBXNash_staticObjectIntersect and nash_privy_QueryHelper_helpX6 for cells wholly inside the query box.
+ * non-null child (+0x0..+0x1C). Used by cBXNash::staticObjectIntersect and nash_privy_QueryHelper_helpX6 for cells wholly inside the query box.
  *
  * @param ctx  the static-object callback passed to StaticObjectCallback_intersectinstance
  */
@@ -444,7 +442,7 @@ void nash_Cell::descend5(void* ctx)
 
 
 //100%
-INCLUDE_ASM("intersect/all_in_one_intersect", nash_Cell_descend6);
+INCLUDE_ASM("intersect/all_in_one_intersect", descend6__9nash_CellP14SplineCallback);
 #ifdef SKIP_ASM
 /**
  * Runs the spline query on every typed node of an octree cell and of every cell below it.
@@ -453,7 +451,7 @@ INCLUDE_ASM("intersect/all_in_one_intersect", nash_Cell_descend6);
  * (type 3) to cFlexRailNode_splineIntersect, and instances (type 1) whose filter word (the segment's
  * m_Parent->m_iFlags) shares a bit with the query mask to intersect_staticSplineSegmentIntersect, all with the query
  * box, position, mask, hit-count and distance pointers and intInfo. It then calls itself on each non-null child. Used
- * by cBXNash_splineIntersect and nash_privy_QueryHelper_helpX7 for cells wholly inside the query box.
+ * by cBXNash::splineIntersect and nash_privy_QueryHelper_helpX7 for cells wholly inside the query box.
  *
  * @param splineQuery  the spline query (On Tour SplineCallback)
  */

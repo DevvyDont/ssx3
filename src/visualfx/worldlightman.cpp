@@ -220,7 +220,7 @@ static inline void Link_5400(tLightCacheEntry** heads, int slot, tLightCacheEntr
  * relights after a move of more than 10 and reloads its irradiance after more than 500.
  *
  * On a relight the entry's overlap node (pOverlapNode, taken from cWorldLightMan_evictOverlapNode unless it still
- * belongs to this entry) gets a 2000-unit box around the position, rebuilt with cOverlapList_gettyped when new or
+ * belongs to this entry) gets a 2000-unit box around the position, rebuilt with cOverlapList::gettyped when new or
  * left. A reload sets the target irradiance (ObjIrradiance) to cRenderStateMan_getCustomIrradiance's custom one while
  * cRenderStateMan::m_hasCustomIrradiance is set; otherwise it queries the world painter (m_pWPQuery) at the position
  * and uses the object irradiance name (accessor 40), else the light irradiance name (37), else the default

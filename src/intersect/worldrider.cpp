@@ -25,7 +25,7 @@ INCLUDE_ASM("intersect/worldrider", cWorldRider_cWorldRider);
  *
  * Constructs the embedded sphere tree (cRiderSphereTree's constructor, called by hand: the fork declares none on the
  * class), makes @p ast both the current and the original tree, starts at Low precision for a low-detail query (else
- * Med) and caches the masked bounding box (cRiderSphereTree_GetMaskBoundBox) and its centre.
+ * Med) and caches the masked bounding box (cRiderSphereTree::GetMaskBoundBox) and its centre.
  *
  * @param ast    the rider's sphere tree
  * @param isLow  true for a low-detail query (GetIdealParam then returns -1)
@@ -101,13 +101,13 @@ bool cWorldRider::IsInBoxTransformed(const t3Vector& mn, const t3Vector& mx) con
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("intersect/worldrider", cWorldRider_Transform);
+INCLUDE_ASM("intersect/worldrider", Transform__11cWorldRiderRC8t4Matrixf);
 #ifdef SKIP_ASM
 /**
  * Transforms the rider's sphere tree into a model's space using its own copy.
  *
- * Copies the current tree (+0x60) into the embedded copy at +0x70 (cRiderSphereTree_operatorE, On Tour
- * cRiderSphereTree::operator=), makes the copy current, applies @p mat and @p scale (cRiderSphereTree_ApplyTransform)
+ * Copies the current tree (+0x60) into the embedded copy at +0x70 (cRiderSphereTree::operatorE, On Tour
+ * cRiderSphereTree::operator=), makes the copy current, applies @p mat and @p scale (cRiderSphereTree::ApplyTransform)
  * and sets the transformed flag (+0x4).
  *
  * @param mat  the transform (On Tour const t4Matrix& mat)
@@ -124,7 +124,7 @@ void cWorldRider::Transform(const t4Matrix& mat, float scale)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldrider", cWorldRider_UnTransform__FPv);
+INCLUDE_ASM("intersect/worldrider", UnTransform__11cWorldRider);
 #ifdef SKIP_ASM
 /**
  * Undoes Transform: makes the original tree (origSt) current again and clears the transformed flag.
@@ -137,7 +137,7 @@ void cWorldRider::UnTransform()
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldrider", cWorldRider_GetIdealParam);
+INCLUDE_ASM("intersect/worldrider", GetIdealParam__C11cWorldRider);
 #ifdef SKIP_ASM
 /**
  * Returns the diameter of the rider's collision sphere tree, or -1 when the object is inactive.
@@ -157,7 +157,7 @@ float cWorldRider::GetIdealParam() const
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("intersect/worldrider", cWorldRider_IsTriInt);
+INCLUDE_ASM("intersect/worldrider", IsTriInt__C11cWorldRiderRC8t4VectorN31R8t4VectorT5Rf);
 #ifdef SKIP_ASM
 extern "C" bool cRiderSphereTree_IsTriCollision(cRiderSphereTree* tree, const t4Vector* p1, const t4Vector* p2,
                                                 const t4Vector* p3, const t4Vector* uNorm, t4Vector* overlap,
@@ -193,7 +193,7 @@ bool cWorldRider::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("intersect/worldrider", cWorldRider_Is2SidedTriInt);
+INCLUDE_ASM("intersect/worldrider", Is2SidedTriInt__C11cWorldRiderRC8t4VectorN31R8t4VectorT5Rf);
 #ifdef SKIP_ASM
 extern "C" bool cRiderSphereTree_Is2SidedTriCollision(cRiderSphereTree* tree, const t4Vector* p1, const t4Vector* p2,
                                                       const t4Vector* p3, const t4Vector* normal, t4Vector* overlap,
@@ -202,7 +202,7 @@ extern "C" bool cRiderSphereTree_Is2SidedTriCollision(cRiderSphereTree* tree, co
 /**
  * Collides the rider's sphere tree with a two-sided triangle and returns the push-out direction and depth.
  *
- * As cWorldRider_IsTriInt with cRiderSphereTree_Is2SidedTriCollision (On Tour cRiderSphereTree::Is2SidedTriCollision).
+ * As cWorldRider::IsTriInt with cRiderSphereTree_Is2SidedTriCollision (On Tour cRiderSphereTree::Is2SidedTriCollision).
  *
  * @param vertA  the triangle's first corner (On Tour a)
  * @param vertB  the second corner (On Tour b)
@@ -228,7 +228,7 @@ bool cWorldRider::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, c
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldrider", cWorldRider_IsSphTreeInt);
+INCLUDE_ASM("intersect/worldrider", IsSphTreeInt__C11cWorldRiderP12bxSphereTreeP14tIntersectInfoi);
 #ifdef SKIP_ASM
 extern "C" bool bxSphereTree_IsRiderTreeCollision(bxSphereTree* self, cRiderSphereTree* tree, t4Vector* dir,
                                                   tIntersectInfo* hit);
@@ -255,7 +255,7 @@ int cWorldRider::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) cons
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("intersect/worldrider", cWorldRider_IsBoxInt);
+INCLUDE_ASM("intersect/worldrider", IsBoxInt__C11cWorldRiderRC8t3VectorT1P14tIntersectInfoi);
 #ifdef SKIP_ASM
 /**
  * Collides the rider's current sphere tree with an axis-aligned box and normalises the hit's push-out vector.

@@ -82,7 +82,7 @@ static inline float Length_75D0(const t4Vector& v)
 /**
  * Refreshes a viewport's overlap list when the position moved more than 10 units (or on first use).
  *
- * Clears the count and queries the eight octree roots (game +0x20) around pos with nash_privy_QueryHelper_help1, then stores pos as
+ * Clears the count and queries the eight octree roots (game +0x20) around pos with nash_privy_QueryHelper::help1, then stores pos as
  * the last position. Called by cWorldSound_TriggerWorldAudio.
  *
  * @param pos  the listener position

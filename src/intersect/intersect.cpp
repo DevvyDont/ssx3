@@ -64,7 +64,7 @@ static inline void collect_331450(nash_Cell* node, OverlapInstancesCallback* ctx
     if (node->children[1][1][1] != 0) nash_Cell_descend1(node->children[1][1][1], (sOctCollect*)ctx);
 }
 
-extern "C" void cAIFwdDiffCache_GetFwdDiff(void* cache, void* src, void** out);
+extern "C" void GetFwdDiff__15cAIFwdDiffCacheRC12tPatchRecordPP10tAIFwdDiff(void* cache, void* src, void** out);
 extern "C" int cWorldIntersectType_IsPatchInt(void* q, void* obj, void* node, t4Vector* pos, t4Vector* nrm, float* dist,
                                               t4Vector* uv, tIntHint* hint);
 extern "C" int intersect_instanceIntersect(void* q, void* node, void* buf, int cap, int mode);
@@ -79,23 +79,23 @@ extern "C" void intersect_staticSplineSegmentIntersect(void* obj, tBoundBox* box
 #endif
 
 //100%
-INCLUDE_ASM("intersect/intersect", cBXNash_initTheAIFwdDiffCache);
+INCLUDE_ASM("intersect/intersect", initTheAIFwdDiffCache__7cBXNash);
 #ifdef SKIP_ASM
-void* cAIFwdDiffCache_cAIFwdDiffCache(void* self) __asm__("cAIFwdDiffCache_cAIFwdDiffCache__FPv");
-extern "C" void cAIFwdDiffCache_Init(void* cache, int n);
+void* cAIFwdDiffCache_cAIFwdDiffCache(void* self) __asm__("__15cAIFwdDiffCache");
+extern "C" void Init__15cAIFwdDiffCachei(void* cache, int n);
 
 /**
  * Creates the nash's AI forward-difference cache: a 40-entry cAIFwdDiffCache stored at +0xA4.
  *
  * Allocates 0x10 bytes tagged "AIFwdDiffCache", runs the constructor, stores the cache at +0xA4 and calls
- * cAIFwdDiffCache_Init(cache, 40), which allocates the entries and their hash buckets.
+ * cAIFwdDiffCache::Init(cache, 40), which allocates the entries and their hash buckets.
  */
 void cBXNash::initTheAIFwdDiffCache()
 {
 #if RETAIL_VTABLES
     void* cache = cAIFwdDiffCache_cAIFwdDiffCache(cMemMan_alloc(0x10, "AIFwdDiffCache", 0, 0));
     TheAIFwdDiffCache = (cAIFwdDiffCache*)cache;
-    cAIFwdDiffCache_Init(cache, 40);
+    Init__15cAIFwdDiffCachei(cache, 40);
 #else
     TheAIFwdDiffCache = new (cMemMan_alloc(sizeof(cAIFwdDiffCache), "AIFwdDiffCache", 0, 0)) cAIFwdDiffCache;
     TheAIFwdDiffCache->Init(40);
@@ -104,12 +104,12 @@ void cBXNash::initTheAIFwdDiffCache()
 #endif
 
 //100%
-INCLUDE_ASM("intersect/intersect", cBXNash_purgeTheAIFwdDiffCache);
+INCLUDE_ASM("intersect/intersect", purgeTheAIFwdDiffCache__7cBXNash);
 #ifdef SKIP_ASM
 extern "C" void _$_15cAIFwdDiffCache(void* p, int flags);
 
 /**
- * Deletes the AI forward-difference cache (+0xA4) built by cBXNash_initTheAIFwdDiffCache, then clears the pointer.
+ * Deletes the AI forward-difference cache (+0xA4) built by cBXNash::initTheAIFwdDiffCache, then clears the pointer.
  */
 void cBXNash::purgeTheAIFwdDiffCache()
 {
@@ -188,7 +188,7 @@ void* cWorld_getSphereTreeInfo_4888(void* self, void* a1) __asm__("cWorld_getSph
 void* cWorld_getPolyModelInfo_4888(void* self, void* a1) __asm__("cWorld_getPolyModelInfo__FPvT0");
 void* tPolyModelList_getMeshPolyModel_4888(void* self, int a1) __asm__("tPolyModelList_getMeshPolyModel__FPvi");
 // PORT: callers pass the hit capacity as a fifth argument the function never reads.
-extern "C" int cWorldIntersectType_IsMeshInt_cap(void* self, void* mesh, int flag, sWsHit_4888* out, int cap) __asm__("cWorldIntersectType_IsMeshInt");
+extern "C" int cWorldIntersectType_IsMeshInt_cap(void* self, void* mesh, int flag, sWsHit_4888* out, int cap) __asm__("IsMeshInt__C19cWorldIntersectTypeP14tPolyModelMeshiP14tIntersectInfo");
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
 static inline void vu0MulMat_4888(sWsMat_4888* d, const t4Matrix* a, const sWsMat_4888* b)
@@ -316,7 +316,7 @@ static inline sWsPart_4888* GetPart_4888(sWsInstDef_4888* def, int i)
 
 // intersect_instanceIntersect's mode (names ours; On Tour's parameter is int flags): [U] kInstIntersect_PlainParts
 // tests only the meshes without a surface type (part id eST_Undefined), kInstIntersect_SurfaceParts only those with
-// one, any other mode every mesh. cOverlapList_terrainIntersect passes kInstIntersect_SurfaceParts,
+// one, any other mode every mesh. cOverlapList::terrainIntersect passes kInstIntersect_SurfaceParts,
 // staticObjectIntersect one or the other.
 enum { kInstIntersect_PlainParts = 1, kInstIntersect_SurfaceParts = 2 };
 
@@ -328,7 +328,7 @@ extern "C" int func_4888(cWorldIntersectType* q, tInstanceRecord* node, sWsHit_4
  *
  * If the instance has a node object whose virtual slot 38 says it handles intersection, its slot 39 does the
  * work. Otherwise, for model types 1-3, transforms the query into the instance's space and tests its sphere tree
- * or polygon meshes (cWorldIntersectType_IsMeshInt), filling the hits with this instance's data.
+ * or polygon meshes (cWorldIntersectType::IsMeshInt), filling the hits with this instance's data.
  *
  * @param intersectType     the world intersection query (On Tour cWorldIntersectType)
  * @param node  the instance record
@@ -778,8 +778,8 @@ extern "C" void intersect_staticSplineSegmentIntersect_typed(tSplineSegmentRecor
  * D_0048E560/D_0048E578 give for that chord. When no hit is recorded yet or the result is nearer than
  * @p intersectdist, sets @p hit and @p intersectdist and resets @p intersectinfo, storing the point, the normalised
  * tangent there as the normal, the owner's (+0x68) +0x28 word as the surface id, the owner as the spline record and the
- * parameter as T. Called by cOverlapList_splineIntersect, cBXNash_splineIntersect and the spline octree walkers (nash_privy_QueryHelper_helpX7,
- * nash_Cell_descend6).
+ * parameter as T. Called by cOverlapList_splineIntersect, cBXNash::splineIntersect and the spline octree walkers (nash_privy_QueryHelper_helpX7,
+ * nash_Cell::descend6).
  *
  * @param pSplineSeg  the spline segment
  * @param box  the query box
@@ -920,11 +920,11 @@ static inline void reset_335960(tIntersectInfo* h)
  *
  * Skips the patch unless both bits of 0x41 are set in its flags (m_sSurfaceFlags) and its box (m_fvMin, m_fvMax)
  * overlaps the query's box (boxMax, boxMin). Gets its forward differences from the context's cache
- * (cAIFwdDiffCache_GetFwdDiff), tests it with cWorldIntersectType_IsPatchInt and, on a hit, resets record *count of the
- * hit array (On Tour tIntersectInfo::Init), stores position, normal, the patch's surface id (m_sSurfaceType), the
+ * (cAIFwdDiffCache::GetFwdDiff), tests it with cWorldIntersectType_IsPatchInt and, on a hit, resets record *count of
+ * the hit array (On Tour tIntersectInfo::Init), stores position, normal, the patch's surface id (m_sSurfaceType), the
  * patch, the parameter, and u and v, and increments the count. The count is not checked against the maximum. Called per
- * patch by the Nash terrain walk (cBXNash_terrainIntersect, nash_privy_QueryHelper_helpX5, nash_privy_QueryHelper_help,
- * nash_Cell_descend4).
+ * patch by the Nash terrain walk (cBXNash::terrainIntersect, nash_privy_QueryHelper_helpX5,
+ * nash_privy_QueryHelper::help, nash_Cell::descend4).
  *
  * @param vctx  the terrain query: query, hit array, maximum, count pointer, hint, AI forward-difference cache
  * @param vobj  the patch
@@ -940,7 +940,7 @@ extern "C" void TerrainCallback_intersectpatch(void* vctx, void* vobj)
     float dist;
     if ((obj->m_sSurfaceFlags & tPatchRecord::kCollideFlags) != tPatchRecord::kCollideFlags) return;
     if (!overlap_335960(ctx->intersecttype, obj)) return;
-    cAIFwdDiffCache_GetFwdDiff(((void*)ctx->fwddiffcache), obj, &node);
+    GetFwdDiff__15cAIFwdDiffCacheRC12tPatchRecordPP10tAIFwdDiff(((void*)ctx->fwddiffcache), obj, &node);
     if (!cWorldIntersectType_IsPatchInt(ctx->intersecttype, obj, node, &pos, &nrm, &dist, &uv, ctx->hint)) return;
 #ifdef HOST
     if (*ctx->numintersectinfo >= ctx->maxintersectinfo) {  // the hit-array guard (worldinttypes.h)
@@ -998,8 +998,8 @@ static inline void collect_335B90(TerrainCallback* ctx, tInstanceRecord* node)
  * m_fvMax); a flag 0x40 one needs a non-null object (m_pActiveNode) that answers true through virtual slot 44
  * (hasBoundBox) and whose slot 45 box (getBoundBox) overlaps. Each overlapping instance goes to
  * intersect_instanceIntersect (mode 2) at record *count with the room left, and the count grows by its result. Called
- * per instance by the Nash terrain walk (cBXNash_terrainIntersect, nash_privy_QueryHelper_helpX5,
- * nash_privy_QueryHelper_help, nash_Cell_descend4).
+ * per instance by the Nash terrain walk (cBXNash::terrainIntersect, nash_privy_QueryHelper_helpX5,
+ * nash_privy_QueryHelper::help, nash_Cell::descend4).
  *
  * @param vctx  the terrain query: query, hit array, maximum, count pointer
  * @param vnode  the instance
@@ -1027,7 +1027,7 @@ extern "C" void TerrainCallback_intersectinstance(void* vctx, void* vnode)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/intersect", cBXNash_terrainIntersect);
+INCLUDE_ASM("intersect/intersect", terrainIntersect__7cBXNashR19cWorldIntersectTypeP14tIntersectInfoiP8tIntHint);
 #ifdef SKIP_ASM
 static inline void collect_335D78(nash_Cell* node, TerrainCallback* ctx)
 {
@@ -1071,9 +1071,10 @@ static inline void queryCell_335D78(cBXNash* nash, int i, tBoundBox* box, Terrai
  *
  * Builds a terrain query context (the query, @p hits, @p cap, a local count, @p hitCache and the AI forward-difference
  * cache TheAIFwdDiffCache) and the query's box (boxMin, boxMax). For each of the eight octants with a root cell,
- * nash_CellKey_proximitytest 0 (inside) feeds the cell's patch list (nodesinside[1]) to TerrainCallback_intersectpatch,
- * its instance list (nodesinside[0]) to TerrainCallback_intersectinstance and its children to nash_Cell_descend4; 2
- * (crossing) goes to nash_privy_QueryHelper_helpX5. Called by cBXNash_terrainIntersect1.
+ * nash_CellKey::proximitytest 0 (inside) feeds the cell's patch list (nodesinside[1]) to
+ * TerrainCallback_intersectpatch, its instance list (nodesinside[0]) to TerrainCallback_intersectinstance and its
+ * children to nash_Cell::descend4; 2 (crossing) goes to nash_privy_QueryHelper_helpX5. Called by
+ * cBXNash::terrainIntersect1.
  *
  * @param vq  the query (On Tour cWorldIntersectType)
  * @param hits  out: the hit records
@@ -1111,7 +1112,7 @@ int cBXNash::terrainIntersect(cWorldIntersectType& vq, tIntersectInfo* hits, int
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("intersect/intersect", cBXNash_terrainIntersect1);
+INCLUDE_ASM("intersect/intersect", terrainIntersect1__7cBXNashR19cWorldIntersectTypeR14tIntersectInfoP8tIntHint);
 #ifdef SKIP_ASM
 static inline int isBetter_00336850(tIntersectInfo* a, tIntersectInfo* b)
 {
@@ -1130,7 +1131,7 @@ static inline int isBetter_00336850(tIntersectInfo* a, tIntersectInfo* b)
 /**
  * Returns the parameter of the Nash terrain hit nearest the query's ideal parameter, copying that hit to @p out.
  *
- * Collects up to 64 hits with cBXNash_terrainIntersect and returns -1.0 when there are none. Otherwise picks the hit whose
+ * Collects up to 64 hits with cBXNash::terrainIntersect and returns -1.0 when there are none. Otherwise picks the hit whose
  * parameter (Iparam) is closest to the query's virtual slot 3 (On Tour GetIdealParam); ties go to an instance hit over
  * a patch hit, then to the smaller m_RID (of the instances, or of the patches) (On Tour orderIntersectInfo). Called on
  * SSXApp->Game->BXNash by the camera (cCamera::avoidGround), the rider (cRider_putAt, cRider::GetNISEndPosition), the
@@ -1138,7 +1139,7 @@ static inline int isBetter_00336850(tIntersectInfo* a, tIntersectInfo* b)
  *
  * @param intersectType  the query (On Tour cWorldIntersectType)
  * @param out  out: the chosen hit
- * @param hint  passed through to cBXNash_terrainIntersect (On Tour tIntHint *hint; cCamera::avoidGround passes its intersection hint)
+ * @param hint  passed through to cBXNash::terrainIntersect (On Tour tIntHint *hint; cCamera::avoidGround passes its intersection hint)
  * @return the chosen hit's parameter, or -1.0
  */
 float cBXNash::terrainIntersect1(cWorldIntersectType& intersectType, tIntersectInfo& out, tIntHint* hint)
@@ -1170,7 +1171,7 @@ float cBXNash::terrainIntersect1(cWorldIntersectType& intersectType, tIntersectI
 //100%
 INCLUDE_ASM("intersect/intersect", cBXNash_getGroundHeight);
 #ifdef SKIP_ASM
-extern "C" void nash_privy_QueryHelper_help(nash_privy_QueryHelper* helper, TerrainCallback* q, TerrainCallback* q2,
+extern "C" void help__22nash_privy_QueryHelperP15TerrainCallbackT1P25VerticalLineProximityTestP9nash_CellP12nash_CellKey(nash_privy_QueryHelper* helper, TerrainCallback* q, TerrainCallback* q2,
                                             VerticalLineProximityTest* test, nash_Cell* node, nash_CellKey* cell);
 
 static inline float clamp_003369D8(float v, float lo, float hi)
@@ -1204,7 +1205,7 @@ static inline void visit_003369D8(nash_Octant* c, nash_privy_QueryHelper* helper
  *
  * Builds a vertical cWorldLine from 100000 below to 100000 above @p pos (precision 2, ideal parameter at 20 units above
  * @p pos, clamped to 0..1) and a terrain query on it (64 hit records, no hint, the AI forward-difference cache
- * TheAIFwdDiffCache), then walks each of the eight octants that has a root cell with nash_privy_QueryHelper_help.
+ * TheAIFwdDiffCache), then walks each of the eight octants that has a root cell with nash_privy_QueryHelper::help.
  * Returns false without hits; otherwise picks the hit whose height (z) is closest to @p pos's, ties going to an
  * instance hit and then to the smaller m_RID, and copies that hit's position and normal out. Called by
  * cSSXScriptEngine_GetAnchorOrientation.
@@ -1328,7 +1329,7 @@ static inline void collect_336D40(StaticObjectCallback* ctx, tInstanceRecord* no
  * intersect_instanceIntersect at record *count with the room left, in mode 3 when the context's includeridable is set
  * and 1 otherwise, and the count grows by its result. Unlike TerrainCallback_intersectinstance it checks neither
  * m_pCollideRecord nor a null object. Called per instance by the Nash static-object walk
- * (cBXNash_staticObjectIntersect, nash_privy_QueryHelper_helpX6, nash_Cell_descend5).
+ * (cBXNash::staticObjectIntersect, nash_privy_QueryHelper_helpX6, nash_Cell::descend5).
  *
  * @param vctx  the static-object query: query, hit array, maximum, count pointer, include flag
  * @param vnode  the instance
@@ -1355,7 +1356,7 @@ extern "C" void StaticObjectCallback_intersectinstance(void* vctx, void* vnode)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/intersect", cBXNash_staticObjectIntersect);
+INCLUDE_ASM("intersect/intersect", staticObjectIntersect__7cBXNashR19cWorldIntersectTypeP14tIntersectInfoii);
 #ifdef SKIP_ASM
 static inline void collect_336F30(nash_Cell* node, StaticObjectCallback* ctx)
 {
@@ -1395,9 +1396,9 @@ static inline void queryCell_336F30(cBXNash* nash, int i, tBoundBox* box, Static
  * Intersects a query with the instances of the Nash's octree, storing the hits; returns their count.
  *
  * Builds a static-object query context (the query, @p hits, @p cap, a local count, @p full) and the query's box
- * (boxMin, boxMax). For each of the eight octants with a root cell, nash_CellKey_proximitytest 0 (inside) feeds the
+ * (boxMin, boxMax). For each of the eight octants with a root cell, nash_CellKey::proximitytest 0 (inside) feeds the
  * cell's instance list (nodesinside[0]) to StaticObjectCallback_intersectinstance and its children to
- * nash_Cell_descend5; 2 (crossing) goes to nash_privy_QueryHelper_helpX6. Called by cBXNash_staticObjectIntersect1.
+ * nash_Cell::descend5; 2 (crossing) goes to nash_privy_QueryHelper_helpX6. Called by cBXNash_staticObjectIntersect1.
  *
  * @param vq  the query (On Tour cWorldIntersectType)
  * @param hits  out: the hit records
@@ -1453,14 +1454,14 @@ static inline int isBetter_003378C0(tIntersectInfo* a, tIntersectInfo* b)
 /**
  * Returns the parameter of the Nash static-object hit nearest the query's ideal parameter, copying that hit to @p out.
  *
- * Collects up to 128 hits with cBXNash_staticObjectIntersect and returns -1.0 when there are none. Otherwise picks the hit whose
+ * Collects up to 128 hits with cBXNash::staticObjectIntersect and returns -1.0 when there are none. Otherwise picks the hit whose
  * parameter (Iparam) is closest to the query's virtual slot 3 (On Tour GetIdealParam); ties go to an instance hit over
  * a patch hit, then to the smaller m_RID (of the instances, or of the patches). Called by tAvalancheNode_calculate and
  * cAirPredictor::simStep.
  *
  * @param query  the query (On Tour cWorldIntersectType)
  * @param out  out: the chosen hit
- * @param full  passed through to cBXNash_staticObjectIntersect (On Tour includeRidable)
+ * @param full  passed through to cBXNash::staticObjectIntersect (On Tour includeRidable)
  * @return the chosen hit's parameter, or -1.0
  */
 float cBXNash::staticObjectIntersect1(cWorldIntersectType& query, tIntersectInfo& out, int full)
@@ -1490,7 +1491,7 @@ float cBXNash::staticObjectIntersect1(cWorldIntersectType& query, tIntersectInfo
 #endif
 
 //100%
-INCLUDE_ASM("intersect/intersect", cBXNash_splineIntersect);
+INCLUDE_ASM("intersect/intersect", splineIntersect__7cBXNashP8t4VectorP14tIntersectInfoif);
 #ifdef SKIP_ASM
 static inline void collect_337A48(nash_Cell* tree, SplineCallback* q)
 {
@@ -1542,8 +1543,8 @@ static inline void queryCell_337A48(cBXNash* nash, int i, tBoundBox* box, Spline
  * Finds the rails and spline segments of the Nash's octree near @p pos and records the nearest in @p intInfo.
  *
  * Builds a box of half-size @p testRadius around @p pos and a spline query (the point, @p intInfo, @p mask, a hit flag, a distance,
- * the box). For each of the eight octants with a root cell, nash_CellKey_proximitytest 0 (inside) walks the cell's
- * typed list (nodesinside[2]) and its children (nash_Cell_descend6); 2 (crossing) goes to
+ * the box). For each of the eight octants with a root cell, nash_CellKey::proximitytest 0 (inside) walks the cell's
+ * typed list (nodesinside[2]) and its children (nash_Cell::descend6); 2 (crossing) goes to
  * nash_privy_QueryHelper_helpX7. Typed nodes of type 2 are tested with cRailModifier_splineIntersect, type 3 with
  * cFlexRailNode_splineIntersect, and type 1 (a spline segment whose owner's m_iFlags match @p mask) with
  * intersect_staticSplineSegmentIntersect. Nothing in the code calls it; cOverlapList_splineIntersect does the same over
@@ -1612,12 +1613,12 @@ INCLUDE_ASM("intersect/intersect", nash_privy_QueryHelper_helpX1);
 /**
  * Walks a crossing octree cell for the overlap-list instance query: collects its instances, then visits its children.
  *
- * Runs OverlapInstancesCallback_operatorCall(@p ctx) on @p vnode and stops when the cell's level is 11. Otherwise
+ * Runs OverlapInstancesCallback::operatorCall(@p ctx) on @p vnode and stops when the cell's level is 11. Otherwise
  * splits the cell (level, x, y, z at @p vcell; size 2^level, built from the float exponent bits) into its eight
  * children one level down, each widened by 0.2 child cell on every side. Each existing child (@p vnode +0x0..+0x1C)
- * that overlaps @p vbox on all three axes is collected whole with @p ctx2 (the callback, then nash_Cell_descend for its
- * children) when the box contains it, and recursed into otherwise. Children are visited in the key order 000, 001, 011,
- * 010, 110, 111, 101, 100 (x, y, z). Called by cOverlapList_getinstances for crossing root cells.
+ * that overlaps @p vbox on all three axes is collected whole with @p ctx2 (the callback, then nash_Cell::descend for
+ * its children) when the box contains it, and recursed into otherwise. Children are visited in the key order 000, 001,
+ * 011, 010, 110, 111, 101, 100 (x, y, z). Called by cOverlapList::getinstances for crossing root cells.
  *
  * @param flag  the empty helper object, only passed on to the recursion (On Tour In *this)
  * @param ctx  the callback for crossing cells (On Tour oncross)
@@ -1752,7 +1753,7 @@ INCLUDE_ASM("intersect/intersect", nash_privy_QueryHelper_helpX2);
  * @p vcell; size 2^level) into its eight children one level down, each widened by 0.2 child cell on every side. Each
  * existing child that overlaps @p vbox on all three axes is collected whole with @p ctx2 (its typed list, then
  * nash_Cell_descend1 for its children) when the box contains it, and recursed into otherwise, in the key order 000,
- * 001, 011, 010, 110, 111, 101, 100. Called by cOverlapList_gettyped for crossing root cells.
+ * 001, 011, 010, 110, 111, 101, 100. Called by cOverlapList::gettyped for crossing root cells.
  *
  * @param flag  the empty helper object, only passed on to the recursion (On Tour In *this)
  * @param ctx  the collector for crossing cells (On Tour oncross)
@@ -1932,13 +1933,13 @@ static inline void collect_33A3D8(nash_Cell* tree, OverlapInstancesCallback* ctx
 /**
  * Walks a crossing octree cell for the overlap-list patch and instance query: collects both, then visits its children.
  *
- * Runs OverlapInstancesCallback_operatorCall(@p ctx) on @p vnode, then appends each patch of the cell's patch list
+ * Runs OverlapInstancesCallback::operatorCall(@p ctx) on @p vnode, then appends each patch of the cell's patch list
  * (+0x24) whose box (+0x158 min, +0x164 max) overlaps the patch collector's box (@p ctx +0x10) to that collector's
  * list, with no maximum check. Stops when the cell's level is 11; otherwise splits the cell (level, x, y, z at
  * @p vcell; size 2^level) into its eight children one level down, each widened by 0.2 child cell on every side. Each
- * existing child that overlaps @p vbox on all three axes is collected whole with @p ctx2 (then nash_Cell_descend2 for its
+ * existing child that overlaps @p vbox on all three axes is collected whole with @p ctx2 (then nash_Cell::descend2 for its
  * children) when the box contains it, and recursed into otherwise, in the key order 000, 001, 011, 010, 110, 111, 101,
- * 100. Called by cOverlapList_getpatchesandinstances for crossing root cells.
+ * 100. Called by cOverlapList::getpatchesandinstances for crossing root cells.
  *
  * @param flag  the empty helper object, only passed on to the recursion (On Tour In *this)
  * @param ctx  the instance and patch collectors for crossing cells (On Tour oncross)
@@ -2138,12 +2139,12 @@ static inline void collect_33B748(nash_Cell* self, OverlapEverythingCallback* ct
 /**
  * Walks a crossing octree cell for the overlap-list everything query: collects all three lists, then its children.
  *
- * Runs OverlapInstancesCallback_operatorCall on @p vnode, appends each patch of the cell's patch list (+0x24) whose box
- * (+0x158 min, +0x164 max) overlaps the query box to the patch collector, and appends every typed node of the cell
+ * Runs OverlapInstancesCallback::operatorCall on @p vnode, appends each patch of the cell's patch list (+0x24) whose
+ * box (+0x158 min, +0x164 max) overlaps the query box to the patch collector, and appends every typed node of the cell
  * (+0x28) to the typed collector with no box test; no list's maximum is checked. Stops when the cell's level is 11;
  * otherwise splits the cell (level, x, y, z at @p vcell; size 2^level) into its eight children one level down, each
  * widened by 0.2 child cell on every side. Each existing child that overlaps @p vbox on all three axes is collected
- * whole with @p vctx2 (then nash_Cell_descend3 for its children) when the box contains it, and recursed into otherwise, in
+ * whole with @p vctx2 (then nash_Cell::descend3 for its children) when the box contains it, and recursed into otherwise, in
  * the key order 000, 001, 011, 010, 110, 111, 101, 100. Called by cOverlapList_geteverything for crossing root cells.
  *
  * @param flag  the empty helper object, only passed on to the recursion (On Tour In *this)
@@ -2282,9 +2283,9 @@ INCLUDE_ASM("intersect/intersect", nash_privy_QueryHelper_helpX5);
  * Feeds the cell's patch list (@p vnode +0x24) to TerrainCallback_intersectpatch and its instance list (+0x20) to TerrainCallback_intersectinstance with
  * @p ctx, and stops when the cell's level is 11. Otherwise splits the cell (level, x, y, z at @p vcell; size 2^level)
  * into its eight children one level down, each widened by 0.2 child cell on every side. Each existing child that
- * overlaps @p vbox on all three axes is walked whole with @p ctx2 (its lists, then nash_Cell_descend4 for its children) when
+ * overlaps @p vbox on all three axes is walked whole with @p ctx2 (its lists, then nash_Cell::descend4 for its children) when
  * the box contains it, and recursed into otherwise, in the key order 000, 001, 011, 010, 110, 111, 101, 100. Called by
- * cBXNash_terrainIntersect for crossing root cells.
+ * cBXNash::terrainIntersect for crossing root cells.
  *
  * @param flag  the empty helper object, only passed on to the recursion (On Tour In *this)
  * @param ctx  the terrain query for crossing cells (On Tour oncross)
@@ -2415,7 +2416,7 @@ extern "C" void nash_privy_QueryHelper_helpX5(char* flag, TerrainCallback* ctx, 
 #endif
 
 //100%
-INCLUDE_ASM("intersect/intersect", nash_privy_QueryHelper_help);
+INCLUDE_ASM("intersect/intersect", help__22nash_privy_QueryHelperP15TerrainCallbackT1P25VerticalLineProximityTestP9nash_CellP12nash_CellKey);
 #ifdef SKIP_ASM
 static inline int Classify_DBE8(VerticalLineProximityTest* test, nash_CellKey* c)
 {
@@ -2444,7 +2445,7 @@ static inline int Classify_DBE8(VerticalLineProximityTest* test, nash_CellKey* c
  * Classifies the cell (level, x, y, z at @p cell; size 2^level, widened by 0.2 cell) against the vertical line through
  * the point @p test holds (position): outside when the point's x or y lies outside the cell's span, crossing otherwise.
  * The test never answers inside (0), so the branch that walks the cell whole with @p insideQuery
- * (TerrainCallback_intersectpatch, TerrainCallback_intersectinstance, nash_Cell_descend4) is dead. A crossing cell
+ * (TerrainCallback_intersectpatch, TerrainCallback_intersectinstance, nash_Cell::descend4) is dead. A crossing cell
  * feeds its patch list (nodesinside[1]) to TerrainCallback_intersectpatch and its instance list (nodesinside[0]) to
  * TerrainCallback_intersectinstance with @p query, stops when the level is 11, and otherwise recurses into each
  * existing child with its key, in the order 000, 100, 110, 010, 011, 111, 101, 001 (x, y, z). Called by
@@ -2568,8 +2569,8 @@ static inline void collect_33DFD8(nash_Cell* node, StaticObjectCallback* ctx)
  * Feeds the cell's instance list (@p vnode +0x20) to StaticObjectCallback_intersectinstance with @p ctx and stops when the cell's level is 11.
  * Otherwise splits the cell (level, x, y, z at @p vcell; size 2^level) into its eight children one level down, each
  * widened by 0.2 child cell on every side. Each existing child that overlaps @p vbox on all three axes is walked whole
- * with @p ctx2 (its instances, then nash_Cell_descend5 for its children) when the box contains it, and recursed into
- * otherwise, in the key order 000, 001, 011, 010, 110, 111, 101, 100. Called by cBXNash_staticObjectIntersect for crossing root cells.
+ * with @p ctx2 (its instances, then nash_Cell::descend5 for its children) when the box contains it, and recursed into
+ * otherwise, in the key order 000, 001, 011, 010, 110, 111, 101, 100. Called by cBXNash::staticObjectIntersect for crossing root cells.
  *
  * @param flag  the empty helper object, only passed on to the recursion (On Tour In *this)
  * @param ctx  the static-object query for crossing cells (On Tour oncross)
@@ -2744,11 +2745,11 @@ static inline void collect_33ED60(nash_Cell* node, SplineCallback* q)
  * Otherwise the children are 2^(level - 1) units wide; for each axis it checks which of the two child spans, widened by
  * 0.2 cell on both sides, overlap @p vbox (returning when neither does) and which lie wholly inside it. It then visits
  * the eight children in the order 0, 1, 3, 2, 6, 7, 5, 4, keeping the child key up to date: an overlapping child wholly
- * inside the box gets the inside callback (@p vctx2) on its own list and nash_Cell_descend6 on each of its children; any
+ * inside the box gets the inside callback (@p vctx2) on its own list and nash_Cell::descend6 on each of its children; any
  * other overlapping child is handled by a recursive call. The same walk as nash_privy_QueryHelper_helpX with the spline
  * callback inlined.
  *
- * Called by cBXNash_splineIntersect for the root cells that cross the box.
+ * Called by cBXNash::splineIntersect for the root cells that cross the box.
  *
  * @param flag  the query helper object (this); unused, the caller passes the address of an empty local
  * @param vctx  the crossing callback (On Tour SplineCallback): position, intInfo, mask, hit-count and distance
@@ -2758,7 +2759,7 @@ static inline void collect_33ED60(nash_Cell* node, SplineCallback* q)
  * @param vnode  the octree cell (On Tour nash::Cell: children at +0x0, node lists from +0x20)
  * @param vcell  the cell's key: level and x, y, z cell coordinates (On Tour CellKey)
  */
-// Declared as cBXNash_splineIntersect (its caller) declares it; sQry_337A48 has sQuery_33ED60's layout.
+// Declared as cBXNash::splineIntersect (its caller) declares it; sQry_337A48 has sQuery_33ED60's layout.
 extern "C" void nash_privy_QueryHelper_helpX7(char* flag, SplineCallback* vctx, SplineCallback* vctx2, tBoundBox* vbox, void* vnode, void* vcell)
 {
     SplineCallback* ctx = (SplineCallback*)vctx;

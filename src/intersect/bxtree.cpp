@@ -18,7 +18,7 @@ INCLUDE_ASM("intersect/bxtree", bxSphereTree_operatorE);
  *
  * Copies the eight axis vectors (+0x0..+0x7F), the centre (+0x80) and the 0x80-byte static info (+0xC0), then points
  * the info pointer (+0x98) at this tree's own copy. The scale (+0x90), worst case (+0x94) and sort axes (+0x9C) are not
- * copied. Called by cRollerModifier_cRollerModifier, cWorldSphTree_Transform and cRollerModifier_cRollerModifier1.
+ * copied. Called by cRollerModifier_cRollerModifier, cWorldSphTree::Transform and cRollerModifier_cRollerModifier1.
  *
  * @param src  the tree to copy (On Tour aTree)
  * @return @p self
@@ -107,7 +107,7 @@ extern "C" int SphereTree_isSphereCollision(void* self, void* pos, float radius,
  * info +0x28), then tests the rider's bounding sphere (+0x10, radius +0x20) with SphereTree_isSphereCollision from the
  * root (centre +0x80). A miss returns false. A hit returns true when the rider has no sphere list (+0x2C = 0);
  * otherwise each listed sphere (from +0x30, 0x20 bytes each) is tested and the first hit returns true. The push-out and
- * contact outputs are filled by SphereTree_isSphereCollision. Called by cWorldRider_IsSphTreeInt.
+ * contact outputs are filled by SphereTree_isSphereCollision. Called by cWorldRider::IsSphTreeInt.
  *
  * @param shape  the rider's sphere tree (On Tour const cRiderSphereTree*)
  * @param outPush  out: how far to push apart (On Tour overlap)
@@ -144,7 +144,7 @@ INCLUDE_ASM("intersect/bxtree", bxSphereTree_Is2SidedTriCollision);
  * Tests the sphere tree against a triangle from either side.
  *
  * Returns 0 when the tree's centre (+0x80) is farther from the triangle's plane than its radius
- * (SphereTree_GetRadius). Otherwise flips the normal to face the tree when needed and runs SphereTree_IsTriCollision (the one-sided
+ * (SphereTree::GetRadius). Otherwise flips the normal to face the tree when needed and runs SphereTree_IsTriCollision (the one-sided
  * test), which fills the push-out vector and contact point.
  *
  * @param point1    first triangle corner

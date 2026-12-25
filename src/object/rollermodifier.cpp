@@ -451,7 +451,7 @@ void cRollerModifier::translateMe(const t4Vector& off)
 //100%
 INCLUDE_ASM("object/rollermodifier", cRollerModifier_collide);
 #ifdef SKIP_ASM
-extern "C" float SphereTree_GetResolution(void* self);
+extern "C" float GetResolution__C10SphereTree(void* self);
 extern void cRigidBody_rigidImpact_EDC8(void* self, void* hit, void* normal, float a, float b) __asm__("cRigidBody_rigidImpact");
 
 struct sHitEDC8 {
@@ -481,7 +481,7 @@ void cRollerModifier::collideWorld()
     float zeroF = 0.0f;
     float overlap = ((cBXNash*)cObjectInterface_getNash())->terrainIntersect1(tree, *(tIntersectInfo*)&hit,
                                                                               (tIntHint*)&RollerHint);
-    overlap -= SphereTree_GetResolution((char*)&SphTree);
+    overlap -= GetResolution__C10SphereTree((char*)&SphTree);
     if (zeroF < overlap) {
         t4Vector push = hit.normal * (overlap + 2.0f);
         translateMe(push);
