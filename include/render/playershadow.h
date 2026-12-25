@@ -55,13 +55,13 @@ struct cPlayerShadow {
     const t4Vector& GetTUVTrans() const { return mTUVTrans; }
 
     // Methods bound to their retail symbols by asm labels.
-    cPlayerShadow() __asm__("cPlayerShadow_cPlayerShadow__FPv");
-    void InitBones(int head, int lHand, int rHand, int lFoot, int rFoot, int hips) __asm__("cPlayerShadow_InitBones");
+    cPlayerShadow();
+    void InitBones(int head, int lHand, int rHand, int lFoot, int rFoot, int hips);
     // The projection along @p lightNorm that has the bones around @p objPos in it. The last argument isn't read.
     void CalculateShadowProjection(const t3Vector& objPos, const t3Vector& objUp, const t3Vector& lightNorm,
                                    const t4Matrix* pBones, const t4Vector* pHotSpot) __asm__("func_00374D00");
-    void AddShadow() __asm__("cPlayerShadow_AddShadow");
-    void LockShadowTexture() __asm__("cPlayerShadow_LockShadowTexture");
+    void AddShadow();
+    void LockShadowTexture();
 
     // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
     ~cPlayerShadow();

@@ -129,7 +129,7 @@ typedef void tClearColourFn(void*, const tRGB&);
  *
  * If gWeHaveToClearTheBackEnd is set, it resets back-end entries 0-2 (cBE::newProfile), zeroes the 0x20 bytes at
  * cBERules_mRules and clears the flag. It then clears mMovieSkippable and mWaitRenderNum, sets back-end state 0
- * (cBE::setState()), uploads the textures (cGraphicsMan_UploadTextures()), calls cFELocale_unloadOV on the front-end
+ * (cBE::setState()), uploads the textures (cGraphicsMan::UploadTextures()), calls cFELocale_unloadOV on the front-end
  * locale, turns off depth fog, screen tint and light glow, sets the graphics manager's clear colour to black
  * (SetScreenClearColour, slot 15, with (0, 0, 0)), gives the front-end flow state gFlowState 86 states and finally
  * calls its own virtual slot 8 (cRealFE::loadStartState()).
@@ -330,9 +330,9 @@ extern "C" void purgeCharAnimations__7cRealFE(cRealFE* self);
 /**
  * Unloads the front end: flushes the renderer, then frees the character animations, front-end data and audio.
  *
- * Calls the graphics manager's slot 19 (cGraphicsMan_FlushRenderer) first, then cRealFE::purgeCharAnimations (releases the animation
+ * Calls the graphics manager's slot 19 (cGraphicsMan::FlushRenderer) first, then cRealFE::purgeCharAnimations (releases the animation
  * data sources that cRealFE::loadCharAnimations() registered), cFERiderManager::purge on the rider manager (+0xB0),
- * cFEBoltFileManager::purge on +0x1A70 and cIrradianceDataBase_Purge on cIrradianceDataBase_TheDataBase, clears the app's words at +0x7C and +0x80 and finally
+ * cFEBoltFileManager::purge on +0x1A70 and cIrradianceDataBase::Purge on cIrradianceDataBase_TheDataBase, clears the app's words at +0x7C and +0x80 and finally
  * calls cSSXAudio_FrontEndPurge() on the audio object.
  */
 void cRealFE::purge()

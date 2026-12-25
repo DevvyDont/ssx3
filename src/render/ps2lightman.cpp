@@ -21,7 +21,7 @@ Vu0PatchVertices gVu0PatchVertices;
 #endif /* HOST */
 
 //100%
-INCLUDE_ASM("render/ps2lightman", cLightMan_construct__Fv);
+INCLUDE_ASM("render/ps2lightman", construct__9cLightMan);
 #ifdef SKIP_ASM
 /**
  * Creates the light manager: a cPS2LightMan in 0x14 bytes tagged "LightMan".
@@ -79,7 +79,7 @@ extern "C" void func_0038DC48(void) {
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2lightman", cLightInst_CreateAmbient__FPv);
+INCLUDE_ASM("render/ps2lightman", CreateAmbient__10cLightInst);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -92,7 +92,7 @@ void cLightInst::CreateAmbient()
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2lightman", cLightInst_CreateDirectional__FPv);
+INCLUDE_ASM("render/ps2lightman", CreateDirectional__10cLightInst);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -105,7 +105,7 @@ void cLightInst::CreateDirectional()
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2lightman", cLightInst_CreatePoint__FPv);
+INCLUDE_ASM("render/ps2lightman", CreatePoint__10cLightInst);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -118,7 +118,7 @@ void cLightInst::CreatePoint()
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2lightman", cLightInst_CreateSpot__FPv);
+INCLUDE_ASM("render/ps2lightman", CreateSpot__10cLightInst);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -131,7 +131,7 @@ void cLightInst::CreateSpot()
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2lightman", cPS2LightMan_CreateLights);
+INCLUDE_ASM("render/ps2lightman", CreateLights__12cPS2LightManP12tLightRecordii);
 #ifdef SKIP_ASM
 struct sV3_DC70 {
     float x, y, z;
@@ -145,10 +145,10 @@ struct sCol_DC70 {
 };
 
 // PORT: the unit's empty stubs take (void*); these callers pass more, bound by asm label.
-void cLightInst_CreateAmbient_DC70(void* p, sCol_DC70* c, float f) __asm__("cLightInst_CreateAmbient__FPv");
-void cLightInst_CreateDirectional_DC70(void* p, sCol_DC70* c, sV3_DC70* d, float f) __asm__("cLightInst_CreateDirectional__FPv");
-void cLightInst_CreatePoint_DC70(void* p, sCol_DC70* c, void* pos, float f, int e) __asm__("cLightInst_CreatePoint__FPv");
-void cLightInst_CreateSpot_DC70(void* p, sCol_DC70* c, void* pos, sV3_DC70* d, float x, float y, int e, float z) __asm__("cLightInst_CreateSpot__FPv");
+void cLightInst_CreateAmbient_DC70(void* p, sCol_DC70* c, float f) __asm__("CreateAmbient__10cLightInst");
+void cLightInst_CreateDirectional_DC70(void* p, sCol_DC70* c, sV3_DC70* d, float f) __asm__("CreateDirectional__10cLightInst");
+void cLightInst_CreatePoint_DC70(void* p, sCol_DC70* c, void* pos, float f, int e) __asm__("CreatePoint__10cLightInst");
+void cLightInst_CreateSpot_DC70(void* p, sCol_DC70* c, void* pos, sV3_DC70* d, float x, float y, int e, float z) __asm__("CreateSpot__10cLightInst");
 
 static inline sV3_DC70 Normalize_DC70(float x, float y, float z)
 {
@@ -165,12 +165,12 @@ static inline sV3_DC70 Normalize_DC70(float x, float y, float z)
 /**
  * Creates the light instances for a block of light records (directional, spot, point or ambient).
  *
- * For each record i, fetches light @p base + i with the virtual GetLightObj (cPS2LightMan_GetLightObj), stores the
+ * For each record i, fetches light @p base + i with the virtual GetLightObj (cPS2LightMan::GetLightObj), stores the
  * record pointer in its first word and builds an ARGB colour (alpha 1.0, rgb from +0x20). The record type (+0x10) picks
- * the cLightInst creator: eNEWLight_Directional (cLightInst_CreateDirectional, normalised direction +0x2C),
- * eNEWLight_Point (cLightInst_CreatePoint, position +0x38, decay byte +0x64), eNEWLight_Spot (cLightInst_CreateSpot,
+ * the cLightInst creator: eNEWLight_Directional (cLightInst::CreateDirectional, normalised direction +0x2C),
+ * eNEWLight_Point (cLightInst::CreatePoint, position +0x38, decay byte +0x64), eNEWLight_Spot (cLightInst::CreateSpot,
  * cone angle pi/2 - func_0031C128(+0x5C), decay and dropoff bytes +0x64/+0x65), eNEWLight_Ambient
- * (cLightInst_CreateAmbient); intensity is +0x14. On the PS2 the four cLightInst creators are empty stubs, so only the
+ * (cLightInst::CreateAmbient); intensity is +0x14. On the PS2 the four cLightInst creators are empty stubs, so only the
  * record pointer sticks. Vtable slot 5 of vt_00493650.
  *
  * @param lights  the light records (0x70 bytes each)
@@ -218,15 +218,15 @@ void cPS2LightMan::CreateLights(tLightRecord* lights, int n, int base)
 //100%
 INCLUDE_ASM("render/ps2lightman", cPS2LightMan_CreateAmbient);
 #ifdef SKIP_ASM
-// PORT: the unit defines cLightInst_CreateAmbient(void*) (an empty stub), but this caller
+// PORT: the unit defines cLightInst::CreateAmbient(void*) (an empty stub), but this caller
 // passes (void*, int, float); bind the 3-arg call by asm label.
-void cLightInst_CreateAmbient_3(void* p, int b, float f) __asm__("cLightInst_CreateAmbient__FPv");
+void cLightInst_CreateAmbient_3(void* p, int b, float f) __asm__("CreateAmbient__10cLightInst");
 
 /**
  * Makes one light an ambient light of the given colour and intensity.
  *
  * Fetches light @p light with GetLightObj (entry @p light of m_pLights) and passes the rest
- * to the cLightInst creator cLightInst_CreateAmbient, an empty stub on the PS2. Vtable slot 9 of vt_00493650.
+ * to the cLightInst creator cLightInst::CreateAmbient, an empty stub on the PS2. Vtable slot 9 of vt_00493650.
  *
  * @param light    index of the light to set up
  * @param colour    the colour (const tARGB&, passed by address)
@@ -240,17 +240,17 @@ void cPS2LightMan::CreateAmbient(int light, int colour, float intensity)
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2lightman", cPS2LightMan_CreateDirectional);
+INCLUDE_ASM("render/ps2lightman", CreateDirectional__12cPS2LightManiiif);
 #ifdef SKIP_ASM
-// PORT: the unit defines cLightInst_CreateDirectional(void*) (an empty stub), but this caller
+// PORT: the unit defines cLightInst::CreateDirectional(void*) (an empty stub), but this caller
 // passes (void*, int, int, float); bind the 4-arg call by asm label.
-void cLightInst_CreateDirectional_4(void* p, int b, int c, float f) __asm__("cLightInst_CreateDirectional__FPv");
+void cLightInst_CreateDirectional_4(void* p, int b, int c, float f) __asm__("CreateDirectional__10cLightInst");
 
 /**
  * Makes one light a directional light of the given colour, direction and intensity.
  *
  * Fetches light @p light with GetLightObj (entry @p light of m_pLights) and passes the rest
- * to the cLightInst creator cLightInst_CreateDirectional, an empty stub on the PS2. Vtable slot 10 of vt_00493650.
+ * to the cLightInst creator cLightInst::CreateDirectional, an empty stub on the PS2. Vtable slot 10 of vt_00493650.
  *
  * @param light    index of the light to set up
  * @param colour    the colour (const tARGB&, passed by address)
@@ -265,17 +265,17 @@ void cPS2LightMan::CreateDirectional(int light, int colour, int dir, float inten
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2lightman", cPS2LightMan_CreatePoint);
+INCLUDE_ASM("render/ps2lightman", CreatePoint__12cPS2LightManiiifi);
 #ifdef SKIP_ASM
-// PORT: the unit defines cLightInst_CreatePoint(void*) (an empty stub), but this caller
+// PORT: the unit defines cLightInst::CreatePoint(void*) (an empty stub), but this caller
 // passes (void*, int, int, float, int); bind the 5-arg call by asm label.
-void cLightInst_CreatePoint_5(void* p, int b, int c, float f, int d) __asm__("cLightInst_CreatePoint__FPv");
+void cLightInst_CreatePoint_5(void* p, int b, int c, float f, int d) __asm__("CreatePoint__10cLightInst");
 
 /**
  * Makes one light a point light of the given colour, position, intensity and decay.
  *
  * Fetches light @p light with GetLightObj (entry @p light of m_pLights) and passes the rest
- * to the cLightInst creator cLightInst_CreatePoint, an empty stub on the PS2. Vtable slot 11 of vt_00493650.
+ * to the cLightInst creator cLightInst::CreatePoint, an empty stub on the PS2. Vtable slot 11 of vt_00493650.
  *
  * @param light    index of the light to set up
  * @param colour    the colour (const tARGB&, passed by address)
@@ -291,17 +291,17 @@ void cPS2LightMan::CreatePoint(int light, int colour, int pos, float intensity, 
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2lightman", cPS2LightMan_CreateSpot);
+INCLUDE_ASM("render/ps2lightman", CreateSpot__12cPS2LightManiiiiffif);
 #ifdef SKIP_ASM
-// PORT: the unit defines cLightInst_CreateSpot(void*) (an empty stub), but this caller
+// PORT: the unit defines cLightInst::CreateSpot(void*) (an empty stub), but this caller
 // passes (void*, int, int, int, float, float, int, float); bind the call by asm label.
-void cLightInst_CreateSpot_8(void* p, int b, int c, int d, float x, float y, int e, float z) __asm__("cLightInst_CreateSpot__FPv");
+void cLightInst_CreateSpot_8(void* p, int b, int c, int d, float x, float y, int e, float z) __asm__("CreateSpot__10cLightInst");
 
 /**
  * Makes one light a spot light of the given colour, position, direction, angle, intensity, decay and dropoff.
  *
  * Fetches light @p light with GetLightObj (entry @p light of m_pLights) and passes the rest
- * to the cLightInst creator cLightInst_CreateSpot, an empty stub on the PS2. Vtable slot 12 of vt_00493650.
+ * to the cLightInst creator cLightInst::CreateSpot, an empty stub on the PS2. Vtable slot 12 of vt_00493650.
  *
  * @param light    index of the light to set up
  * @param colour    the colour (const tARGB&, passed by address)

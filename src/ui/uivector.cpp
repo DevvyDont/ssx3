@@ -38,19 +38,19 @@ INCLUDE_ASM("ui/uivector", render__15cTextureElementG5tRectG5tARGBi);
 #ifdef SKIP_ASM
 // The unit declares GrMan as char*; typed view by asm label.
 extern int G2D_20A0 __asm__("G2D");
-extern "C" void c2DRender_drawRect(int ctx, tBxVertex* v, tRect* r);
-extern "C" void c2DRender_drawRotRect(int ctx, tBxVertex* v, tRect* r);
+extern "C" void drawRect__9c2DRenderP9tBxVertexPf(int ctx, tBxVertex* v, tRect* r);
+extern "C" void drawRotRect__9c2DRenderP9tBxVertexPf(int ctx, tBxVertex* v, tRect* r);
 
 /**
  * Draws a texture element as a screen quad in a rectangle with a colour.
  *
  * Does nothing for a negative texture (+0x0). Sets the current draw state's texture, builds 4 vertices with the
  * element's UVs (+0xC..+0x18; flag 1 swaps u, flag 2 swaps v) and the colour scaled by 128, and submits them with
- * c2DRender_drawRotRect when flag 4 is set, else c2DRender_drawRect. Nothing in the retail code references it.
+ * c2DRender::drawRotRect when flag 4 is set, else c2DRender::drawRect. Nothing in the retail code references it.
  *
  * @param rect  the screen rectangle (x, y, w, h)
  * @param colour  the colour (a, r, g, b), 0..1
- * @param flags  1 flip u, 2 flip v, 4 use c2DRender_drawRotRect
+ * @param flags  1 flip u, 2 flip v, 4 use c2DRender::drawRotRect
  */
 void cTextureElement::render(tRect rect, tARGB colour, int flags)
 {
@@ -89,9 +89,9 @@ void cTextureElement::render(tRect rect, tARGB colour, int flags)
     quadVerts[3].u = rightU;
     quadVerts[3].v = bottomV;
     if (flags & 4) {
-        c2DRender_drawRotRect(G2D_20A0, quadVerts, &rect);
+        drawRotRect__9c2DRenderP9tBxVertexPf(G2D_20A0, quadVerts, &rect);
     } else {
-        c2DRender_drawRect(G2D_20A0, quadVerts, &rect);
+        drawRect__9c2DRenderP9tBxVertexPf(G2D_20A0, quadVerts, &rect);
     }
 }
 #endif
@@ -100,19 +100,19 @@ INCLUDE_ASM("ui/uivector", render2__15cTextureElementG5tRectG5tARGBif);
 #ifdef SKIP_ASM
 // The unit declares GrMan as char*; typed views by asm label.
 extern int G2D_2220 __asm__("G2D");
-extern void c2DRender_drawRect_2220(int ctx, tBxVertex* v, tRect* r) __asm__("c2DRender_drawRect");
-extern void c2DRender_drawRotRect_2220(int ctx, tBxVertex* v, tRect* r) __asm__("c2DRender_drawRotRect");
+extern void c2DRender_drawRect_2220(int ctx, tBxVertex* v, tRect* r) __asm__("drawRect__9c2DRenderP9tBxVertexPf");
+extern void c2DRender_drawRotRect_2220(int ctx, tBxVertex* v, tRect* r) __asm__("drawRotRect__9c2DRenderP9tBxVertexPf");
 
 /**
  * Draws the bottom @p fillFraction part of a texture element as a screen quad, like a fill gauge.
  *
  * The rectangle and the top v are moved down by (1 - @p fillFraction) of their height, so only the bottom part shows. Unlike
  * cTextureElement::render it draws even a negative texture, ignores the flip flags and scales r, g, b by 255 (alpha by 128). Flag
- * 4 selects c2DRender_drawRotRect over c2DRender_drawRect. Nothing in the retail code references it.
+ * 4 selects c2DRender::drawRotRect over c2DRender::drawRect. Nothing in the retail code references it.
  *
  * @param rect  the screen rectangle (x, y, w, h)
  * @param colour  the colour (a, r, g, b), 0..1
- * @param flags  4 uses c2DRender_drawRotRect
+ * @param flags  4 uses c2DRender::drawRotRect
  * @param fillFraction  the shown fraction, 0..1
  */
 void cTextureElement::render2(tRect rect, tARGB colour, int flags, float fillFraction)
@@ -160,8 +160,8 @@ struct tRectInit : tRect {
     tRectInit(float x, float y, float w, float h) { X = x; Y = y; W = w; H = h; }
 };
 extern int G2D_23B8 __asm__("G2D");
-extern "C" void c2DRender_drawRect2(int ctx, tBxVertex* v, tRect* dst, tRect* uv);
-extern "C" void c2DRender_drawRotRect2(int ctx, tBxVertex* v, tRect* dst, tRect* uv);
+extern "C" void drawRect2__9c2DRenderP9tBxVertexPfT2(int ctx, tBxVertex* v, tRect* dst, tRect* uv);
+extern "C" void drawRotRect2__9c2DRenderP9tBxVertexPfT2(int ctx, tBxVertex* v, tRect* dst, tRect* uv);
 
 /**
  * Draws the texture element @p element tiled @p tx times across and @p ty times down the rectangle @p destRect, cropping the last
@@ -171,7 +171,7 @@ extern "C" void c2DRender_drawRotRect2(int ctx, tBxVertex* v, tRect* dst, tRect*
  * @p ty is not positive. Each tile is r.w / tx by r.h / ty. For floor(ty) rows it draws floor(tx) full tiles plus, when
  * @p tx has a fraction, a last tile cut to the rectangle's right edge with its texture range cut to the same fraction;
  * when @p ty has a fraction a last row cut to the bottom edge follows. Every quad goes to the 2D renderer G2D
- * through c2DRender_drawRect2, or c2DRender_drawRotRect2 (texture turned 90 degrees, so the fractions crop the other axis) when flag
+ * through c2DRender::drawRect2, or c2DRender::drawRotRect2 (texture turned 90 degrees, so the fractions crop the other axis) when flag
  * bit 2 is set. Flag bit 0 swaps the left and right texture coordinates (u0/u1), bit 1 the top and bottom ones (v0/v1).
  *
  * The four vertices get alpha = c.a * 128 and red/green/blue = c * 255; cTextureElement::render scales all four by 128, so the
@@ -231,25 +231,25 @@ void cTextureElement::renderTiled(tRect destRect, tARGB colour, int flags, float
                 for (int i = 0; i < nx; i++) {
                     tRectInit dst(x, y, w, tileHeight);
                     tRectInit uv(leftU, topV, rightU - leftU, bottomV - topV);
-                    c2DRender_drawRotRect2(G2D_23B8, quadVerts, &dst, &uv);
+                    drawRotRect2__9c2DRenderP9tBxVertexPfT2(G2D_23B8, quadVerts, &dst, &uv);
                     x += w;
                 }
                 if ((float)nx != tx) {
                     tRectInit dst(x, y, (x0 + destRect.W) - x, tileHeight);
                     tRectInit uv(leftU, topV, rightU - leftU, (topV + (bottomV - topV) * (tx - (float)nx)) - topV);
-                    c2DRender_drawRotRect2(G2D_23B8, quadVerts, &dst, &uv);
+                    drawRotRect2__9c2DRenderP9tBxVertexPfT2(G2D_23B8, quadVerts, &dst, &uv);
                 }
             } else {
                 for (int i = 0; i < nx; i++) {
                     tRectInit dst(x, y, w, tileHeight);
                     tRectInit uv(leftU, topV, rightU - leftU, bottomV - topV);
-                    c2DRender_drawRect2(G2D_23B8, quadVerts, &dst, &uv);
+                    drawRect2__9c2DRenderP9tBxVertexPfT2(G2D_23B8, quadVerts, &dst, &uv);
                     x += w;
                 }
                 if ((float)nx != tx) {
                     tRectInit dst(x, y, (x0 + destRect.W) - x, tileHeight);
                     tRectInit uv(leftU, topV, (leftU + (rightU - leftU) * (tx - (float)nx)) - leftU, bottomV - topV);
-                    c2DRender_drawRect2(G2D_23B8, quadVerts, &dst, &uv);
+                    drawRect2__9c2DRenderP9tBxVertexPfT2(G2D_23B8, quadVerts, &dst, &uv);
                 }
             }
             y += tileHeight;
@@ -263,13 +263,13 @@ void cTextureElement::renderTiled(tRect destRect, tARGB colour, int flags, float
             for (int i = 0; i < nx; i++) {
                 tRectInit dst(x, y, w, hh);
                 tRectInit uv(u0b, topV, rightU - u0b, bottomV - topV);
-                c2DRender_drawRotRect2(G2D_23B8, quadVerts, &dst, &uv);
+                drawRotRect2__9c2DRenderP9tBxVertexPfT2(G2D_23B8, quadVerts, &dst, &uv);
                 x += w;
             }
             if ((float)nx != tx) {
                 tRectInit dst(x, y, (x0 + destRect.W) - x, hh);
                 tRectInit uv(u0b, topV, rightU - u0b, (topV + (bottomV - topV) * (tx - (float)nx)) - topV);
-                c2DRender_drawRotRect2(G2D_23B8, quadVerts, &dst, &uv);
+                drawRotRect2__9c2DRenderP9tBxVertexPfT2(G2D_23B8, quadVerts, &dst, &uv);
             }
         } else {
             float v1b = topV + (bottomV - topV) * (ty - fny);
@@ -277,13 +277,13 @@ void cTextureElement::renderTiled(tRect destRect, tARGB colour, int flags, float
             for (int i = 0; i < nx; i++) {
                 tRectInit dst(x, y, w, hh);
                 tRectInit uv(leftU, topV, rightU - leftU, v1b - topV);
-                c2DRender_drawRect2(G2D_23B8, quadVerts, &dst, &uv);
+                drawRect2__9c2DRenderP9tBxVertexPfT2(G2D_23B8, quadVerts, &dst, &uv);
                 x += w;
             }
             if ((float)nx != tx) {
                 tRectInit dst(x, y, (x0 + destRect.W) - x, hh);
                 tRectInit uv(leftU, topV, (leftU + (rightU - leftU) * (tx - (float)nx)) - leftU, v1b - topV);
-                c2DRender_drawRect2(G2D_23B8, quadVerts, &dst, &uv);
+                drawRect2__9c2DRenderP9tBxVertexPfT2(G2D_23B8, quadVerts, &dst, &uv);
             }
         }
     }
@@ -293,8 +293,8 @@ void cTextureElement::renderTiled(tRect destRect, tARGB colour, int flags, float
 INCLUDE_ASM("ui/uivector", renderRot__15cTextureElementG5tRectG8t3MatrixG5tARGBi);
 #ifdef SKIP_ASM
 extern int G2D_2A00 __asm__("G2D");
-extern "C" void c2DRender_drawRect1(int ctx, tBxVertex* v, tRect* r, t3Matrix* m);
-extern "C" void c2DRender_drawRotRect1(int ctx, tBxVertex* v, tRect* r, t3Matrix* m);
+extern "C" void drawRect1__9c2DRenderP9tBxVertexPfT2(int ctx, tBxVertex* v, tRect* r, t3Matrix* m);
+extern "C" void drawRotRect1__9c2DRenderP9tBxVertexPfT2(int ctx, tBxVertex* v, tRect* r, t3Matrix* m);
 
 /**
  * Draws the texture element @p element once over the rectangle @p destRect, with the corners transformed by the 3x3 matrix @p transform.
@@ -302,7 +302,7 @@ extern "C" void c2DRender_drawRotRect1(int ctx, tBxVertex* v, tRect* r, t3Matrix
  * Selects the element's texture (tex) as texture 0 of GrMan's current draw state, sets the four vertices' texture
  * coordinates to the element's rectangle (u0/u1 swapped when flag bit 0 is set, v0/v1 when bit 1 is set) and their
  * colour to alpha = c.a * 128, red/green/blue = c * 255 (cTextureElement::render scales all four by 128), then hands the quad to
- * the 2D renderer G2D through c2DRender_drawRect1, or c2DRender_drawRotRect1 (corners in the order that turns the texture 90
+ * the 2D renderer G2D through c2DRender::drawRect1, or c2DRender::drawRotRect1 (corners in the order that turns the texture 90
  * degrees) when bit 2 is set; both transform each corner by @p transform (transformPoint2D) before submitting. No caller in retail
  * references it.
  *
@@ -345,9 +345,9 @@ void cTextureElement::renderRot(tRect destRect, t3Matrix transform, tARGB colour
     quadVerts[3].u = rightU;
     quadVerts[3].v = bottomV;
     if (flags & 4) {
-        c2DRender_drawRotRect1(G2D_2A00, quadVerts, &destRect, &transform);
+        drawRotRect1__9c2DRenderP9tBxVertexPfT2(G2D_2A00, quadVerts, &destRect, &transform);
     } else {
-        c2DRender_drawRect1(G2D_2A00, quadVerts, &destRect, &transform);
+        drawRect1__9c2DRenderP9tBxVertexPfT2(G2D_2A00, quadVerts, &destRect, &transform);
     }
 }
 #endif
@@ -371,8 +371,8 @@ struct sQuadVtx_2BC8 {
     sQuadVtx_2BC8() {}
 };
 extern int G2D_2BC8 __asm__("G2D");
-extern "C" void c2DRender_drawRect3(int ctx, sQuadVtx_2BC8* v, sRect_2BC8* dst, sRect_2BC8* uv, t3Matrix* m);
-extern "C" void c2DRender_drawRotRect3(int ctx, sQuadVtx_2BC8* v, sRect_2BC8* dst, sRect_2BC8* uv, t3Matrix* m);
+extern "C" void drawRect3__9c2DRenderP9tBxVertexPfN22(int ctx, sQuadVtx_2BC8* v, sRect_2BC8* dst, sRect_2BC8* uv, t3Matrix* m);
+extern "C" void drawRotRect3__9c2DRenderP9tBxVertexPfN22(int ctx, sQuadVtx_2BC8* v, sRect_2BC8* dst, sRect_2BC8* uv, t3Matrix* m);
 
 // cTextureElement (fe/ovstatehud.h) under its [O] member names.
 struct sSprite_2BC8 {
@@ -391,7 +391,7 @@ struct sSprite_2BC8 {
  * Selects the element's texture (tex) as texture 0 of GrMan's current draw state and returns if @p tx or @p ty is not
  * positive. Tiles are r.w / tx by r.h / ty: floor(ty) rows of floor(tx) full tiles, a cropped last tile per row when @p
  * tx has a fraction and a cropped last row when @p ty has one (texture ranges cut by the same fractions). Each quad
- * goes to the 2D renderer G2D through c2DRender_drawRect3, or c2DRender_drawRotRect3 (texture turned 90 degrees) when flag bit
+ * goes to the 2D renderer G2D through c2DRender::drawRect3, or c2DRender::drawRotRect3 (texture turned 90 degrees) when flag bit
  * 2 is set; both transform the corners by @p transform. Flag bit 0 swaps the left and right texture coordinates, bit 1 the top
  * and bottom ones. Vertex colour: alpha = c.a * 128, red/green/blue = c * 255 (cTextureElement::render uses 128 for all four). No
  * caller in retail references it.
@@ -452,25 +452,25 @@ extern "C" void cTextureElement_renderRotTiled(sSprite_2BC8* element, sRect_2BC8
                 for (int i = 0; i < nx; i++) {
                     sRect_2BC8 dst(x, y, w, tileHeight);
                     sRect_2BC8 uv(leftU, topV, rightU - leftU, bottomV - topV);
-                    c2DRender_drawRotRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
+                    drawRotRect3__9c2DRenderP9tBxVertexPfN22(G2D_2BC8, quadVerts, &dst, &uv, &transform);
                     x += w;
                 }
                 if ((float)nx != tx) {
                     sRect_2BC8 dst(x, y, (x0 + destRect.w) - x, tileHeight);
                     sRect_2BC8 uv(leftU, topV, rightU - leftU, (topV + (bottomV - topV) * (tx - (float)nx)) - topV);
-                    c2DRender_drawRotRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
+                    drawRotRect3__9c2DRenderP9tBxVertexPfN22(G2D_2BC8, quadVerts, &dst, &uv, &transform);
                 }
             } else {
                 for (int i = 0; i < nx; i++) {
                     sRect_2BC8 dst(x, y, w, tileHeight);
                     sRect_2BC8 uv(leftU, topV, rightU - leftU, bottomV - topV);
-                    c2DRender_drawRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
+                    drawRect3__9c2DRenderP9tBxVertexPfN22(G2D_2BC8, quadVerts, &dst, &uv, &transform);
                     x += w;
                 }
                 if ((float)nx != tx) {
                     sRect_2BC8 dst(x, y, (x0 + destRect.w) - x, tileHeight);
                     sRect_2BC8 uv(leftU, topV, (leftU + (rightU - leftU) * (tx - (float)nx)) - leftU, bottomV - topV);
-                    c2DRender_drawRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
+                    drawRect3__9c2DRenderP9tBxVertexPfN22(G2D_2BC8, quadVerts, &dst, &uv, &transform);
                 }
             }
             y += tileHeight;
@@ -484,13 +484,13 @@ extern "C" void cTextureElement_renderRotTiled(sSprite_2BC8* element, sRect_2BC8
             for (int i = 0; i < nx; i++) {
                 sRect_2BC8 dst(x, y, w, hh);
                 sRect_2BC8 uv(u0b, topV, rightU - u0b, bottomV - topV);
-                c2DRender_drawRotRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
+                drawRotRect3__9c2DRenderP9tBxVertexPfN22(G2D_2BC8, quadVerts, &dst, &uv, &transform);
                 x += w;
             }
             if ((float)nx != tx) {
                 sRect_2BC8 dst(x, y, (x0 + destRect.w) - x, hh);
                 sRect_2BC8 uv(u0b, topV, rightU - u0b, (topV + (bottomV - topV) * (tx - (float)nx)) - topV);
-                c2DRender_drawRotRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
+                drawRotRect3__9c2DRenderP9tBxVertexPfN22(G2D_2BC8, quadVerts, &dst, &uv, &transform);
             }
         } else {
             float v1b = topV + (bottomV - topV) * (ty - (float)ny);
@@ -498,13 +498,13 @@ extern "C" void cTextureElement_renderRotTiled(sSprite_2BC8* element, sRect_2BC8
             for (int i = 0; i < nx; i++) {
                 sRect_2BC8 dst(x, y, w, hh);
                 sRect_2BC8 uv(leftU, topV, rightU - leftU, v1b - topV);
-                c2DRender_drawRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
+                drawRect3__9c2DRenderP9tBxVertexPfN22(G2D_2BC8, quadVerts, &dst, &uv, &transform);
                 x += w;
             }
             if ((float)nx != tx) {
                 sRect_2BC8 dst(x, y, (x0 + destRect.w) - x, hh);
                 sRect_2BC8 uv(leftU, topV, (leftU + (rightU - leftU) * (tx - (float)nx)) - leftU, v1b - topV);
-                c2DRender_drawRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
+                drawRect3__9c2DRenderP9tBxVertexPfN22(G2D_2BC8, quadVerts, &dst, &uv, &transform);
             }
         }
     }

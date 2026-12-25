@@ -29,7 +29,7 @@
 typedef int cQuad128 __attribute__((mode(TI)));
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_init);
+INCLUDE_ASM("render/particle", init__16tParticleEmitteriiffRC8t4Vectorf);
 #ifdef SKIP_ASM
 /**
  * Initialises a particle emitter's counts, time step, force and blur (On Tour init(num, numblur, duration, blurstep,
@@ -65,7 +65,7 @@ void tParticleEmitter::init(int w, int numblur, float x, float y, const t4Vector
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_randomize);
+INCLUDE_ASM("render/particle", randomize__16tParticleEmitter);
 #ifdef SKIP_ASM
 static inline float randf_0036CCB8(float a, float b)
 {
@@ -94,7 +94,7 @@ void tParticleEmitter::randomize()
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_setSize);
+INCLUDE_ASM("render/particle", setSize__16tParticleEmitterfff);
 #ifdef SKIP_ASM
 /**
  * Sets the particle size range: SizeR = @p sizerandomness, SizeFinalDelta = @p endsize - @p startsize and Size0 = @p startsize - 1.5 * @p sizerandomness.
@@ -112,7 +112,7 @@ void tParticleEmitter::setSize(float startsize, float endsize, float sizerandomn
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_setLife);
+INCLUDE_ASM("render/particle", setLife__16tParticleEmitterff);
 #ifdef SKIP_ASM
 /**
  * Sets the particle life range scaled by Damp: LifeR = (@p maxlife - @p minlife) * Damp and Life0 = @p minlife * Damp - LifeR.
@@ -132,7 +132,7 @@ void tParticleEmitter::setLife(float minlife, float maxlife)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_setEternal);
+INCLUDE_ASM("render/particle", setEternal__16tParticleEmitter);
 #ifdef SKIP_ASM
 /**
  * Makes @p particleEmitter's particles live forever: LifeR = 0 and Life0 = 1e20.
@@ -147,7 +147,7 @@ void tParticleEmitter::setEternal()
 }
 #endif
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_setPoint);
+INCLUDE_ASM("render/particle", setPoint__16tParticleEmitterPC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Makes @p particleEmitter emit from a single point: X0 = *@p point and Xr0 = Xr1 = t4vect_Zero.
@@ -165,13 +165,13 @@ void tParticleEmitter::setPoint(const t4Vector *point)
 }
 #endif
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_setLine);
+INCLUDE_ASM("render/particle", setLine__16tParticleEmitterP8t4VectorT1);
 #ifdef SKIP_ASM
 /**
  * Makes particles start along a line segment.
  *
  * Sets X0 to 2 * @p start - @p end, Xr0 to @p end - @p start and Xr1 to zero, so the random emission offsets span the
- * segment (the same scheme as tParticleEmitter_setPlane() with one axis).
+ * segment (the same scheme as tParticleEmitter::setPlane() with one axis).
  *
  * @param start  one end of the segment
  * @param end  the other end
@@ -185,7 +185,7 @@ void tParticleEmitter::setLine(t4Vector* start, t4Vector* end)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_setPlane);
+INCLUDE_ASM("render/particle", setPlane__16tParticleEmitterRC8t4VectorN21);
 #ifdef SKIP_ASM
 /**
  * Makes particles start on a parallelogram given by a centre and two axes.
@@ -207,12 +207,12 @@ void tParticleEmitter::setPlane(const t4Vector& center, const t4Vector& axis0, c
 
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_setMotion);
+INCLUDE_ASM("render/particle", setMotion__16tParticleEmitterP8t4Vectorf);
 #ifdef SKIP_ASM
 /**
  * Sets how far the emission point drifts over a time.
  *
- * Sets Xi to @p delta * TimeStep / (@p time * Damp), the displacement per particle step; tParticleEmitter_stopMotion()
+ * Sets Xi to @p delta * TimeStep / (@p time * Damp), the displacement per particle step; tParticleEmitter::stopMotion()
  * clears it again.
  *
  * @param delta  the total displacement
@@ -225,7 +225,7 @@ void tParticleEmitter::setMotion(t4Vector* delta, float time)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_stopMotion);
+INCLUDE_ASM("render/particle", stopMotion__16tParticleEmitter);
 #ifdef SKIP_ASM
 /**
  * Stops the emitter's own motion: zeroes Xi (On Tour stopMotion).
@@ -237,7 +237,7 @@ void tParticleEmitter::stopMotion()
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_setVelocity);
+INCLUDE_ASM("render/particle", setVelocity__16tParticleEmitterPC8t4Vectorf);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm (normalize via rsqrt; the result stays in $vf5).
 static inline t4Vector gmNormalizeD020(const t4Vector& v)
@@ -292,7 +292,7 @@ void tParticleEmitter::setVelocity(const t4Vector* dir, float spread)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_setVelocity1);
+INCLUDE_ASM("render/particle", setVelocity1__16tParticleEmitterRC8t4VectorN31);
 #ifdef SKIP_ASM
 /**
  * Sets the emitter's base velocity and its three random velocity terms.
@@ -316,7 +316,7 @@ void tParticleEmitter::setVelocity1(const t4Vector& baseVel, const t4Vector& ran
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_setColour);
+INCLUDE_ASM("render/particle", setColour__16tParticleEmitterRC8t4VectorN31f);
 #ifdef SKIP_ASM
 /**
  * Sets the particles' colour over their life.
@@ -341,7 +341,7 @@ void tParticleEmitter::setColour(const t4Vector& colStart, const t4Vector& colEn
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_setTime);
+INCLUDE_ASM("render/particle", setTime__16tParticleEmitterf);
 #ifdef SKIP_ASM
 /**
  * Sets the emitter's end time: EndTime = @p val * Damp.
@@ -355,7 +355,7 @@ void tParticleEmitter::setTime(float val)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_step);
+INCLUDE_ASM("render/particle", step__16tParticleEmitterf);
 #ifdef SKIP_ASM
 /**
  * Advances the particle system's clock.
@@ -402,7 +402,7 @@ extern "C" float vu0_advanceRandom(float* seed)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", tParticleEmitter_stepContinous);
+INCLUDE_ASM("render/particle", stepContinous__16tParticleEmitterf);
 #ifdef SKIP_ASM
 // vu0_advanceRandom returns the new seed in $f0. The unused call_value result is what keeps $f0 busy at the loop-exit
 // test (product in $f1), so jump2 does not cross-jump the duplicated exit test.
@@ -411,9 +411,9 @@ INCLUDE_ASM("render/particle", tParticleEmitter_stepContinous);
  * Steps a particle emitter by @p dt, then moves its emission point along its motion for each whole time step that has
  * passed.
  *
- * Calls tParticleEmitter_step; while NumParticles * TimeStep < EndTime it takes TimeStep off EndTime, adds Xi to X0 and
- * advances the seeds SeedX0, SeedX1, SeedV0, SeedV1, SeedV2, SeedC0, SeedC1, SeedSize and SeedLife with vu0_advanceRandom
- * (skipping Damp). Callers: cStaticEmitter_update and cBoardSparkFX_update.
+ * Calls tParticleEmitter::step; while NumParticles * TimeStep < EndTime it takes TimeStep off EndTime, adds Xi to X0
+ * and advances the seeds SeedX0, SeedX1, SeedV0, SeedV1, SeedV2, SeedC0, SeedC1, SeedSize and SeedLife with
+ * vu0_advanceRandom (skipping Damp). Callers: cStaticEmitter::update and cBoardSparkFX_update.
  *
  * @param dt  the frame time
  */
@@ -486,7 +486,7 @@ static inline void boxInit_D500(tBoundBox& b, const t4Vector& p)
  * Xr1 * r2 (+ Xi * NumParticles), r in [1, 2]); a second box bounds the velocities (V0 + Vr0 * r1 + Vr1 * r2 + Vr2 *
  * r3). Each trajectory corner is then added at time life (drag time clamped to 2.7) and at the six per-axis turning
  * times where the drag curve t * (0.113 * t - 0.73) stops the motion (On Tour's tcx0..tcz1), when positive. Callers:
- * tParticleEmitter_setupEmitter and cStaticEmitter_readFromReplayFrame (the static emitter's bounding box).
+ * tParticleEmitter::setupEmitter and cStaticEmitter::readFromReplayFrame (the static emitter's bounding box).
  *
  * @param bb  receives the bounding box
  */
@@ -558,7 +558,7 @@ void tParticleEmitter::calcBoundBox(tBoundBox* bb)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cStaticEmitter_cStaticEmitter);
+INCLUDE_ASM("render/particle", __14cStaticEmitter);
 #ifdef SKIP_ASM
 /**
  * Constructs a static particle emitter: the embedded tParticleEmitter at +0x10, then m_initialized 0 and
@@ -572,11 +572,11 @@ cStaticEmitter::cStaticEmitter()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/particle", tParticleEmitter_setupEmitter);
+INCLUDE_ASM("render/particle", setupEmitter__16tParticleEmitterRC8t4MatrixPC13tParticleDataR9tBoundBoxf);
 #ifdef SKIP_ASM
-// The unit's tParticleEmitter_setColour takes pointers; this caller passes the four corners as references to temporaries.
+// The unit's tParticleEmitter::setColour takes pointers; this caller passes the four corners as references to temporaries.
 extern "C" void tParticleEmitter_setColour_0058(void* self, const t4Vector& a, const t4Vector& b, const t4Vector& c,
-                                   const t4Vector& d, float t) __asm__("tParticleEmitter_setColour");
+                                   const t4Vector& d, float t) __asm__("setColour__16tParticleEmitterRC8t4VectorN31f");
 
 
 /**
@@ -584,10 +584,10 @@ extern "C" void tParticleEmitter_setColour_0058(void* self, const t4Vector& a, c
  * boundBox, seed)).
  *
  * From the tParticleData: setSize(Size, SizeFinal, SizeR) and setLife(Life -/+ LifeR / 2); a negative @p seed randomises
- * the emitter (tParticleEmitter_randomize), otherwise SeedX0 = @p seed. After stopMotion, X0 is the transformed offset (OffX.. OffZ,
+ * the emitter (tParticleEmitter::randomize), otherwise SeedX0 = @p seed. After stopMotion, X0 is the transformed offset (OffX.. OffZ,
  * w 1) and Xr0 / Xr1 the transformed position spreads R0 / R1, with X0 moved back by 1.5 * (Xr0 + Xr1); V0 and
  * Vr0..Vr2 are the transformed velocity and its three spreads divided by Damp, V0 moved back by 1.5 * (Vr0 + Vr1 +
- * Vr2). The start, end and two random colours (scaled by 128) go to tParticleEmitter_setColour with the maximum life, then
+ * Vr2). The start, end and two random colours (scaled by 128) go to tParticleEmitter::setColour with the maximum life, then
  * setTime(Duration < 0 ? maximum life : 0) and calcBoundBox (tParticleEmitter_calcBoundBox) into @p boundBox.
  *
  * The source comment above the function ("camera parameters ... frustum planes") does not describe this code.
@@ -632,16 +632,16 @@ void tParticleEmitter::setupEmitter(
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/particle", cStaticEmitter_setupEmitter);
+INCLUDE_ASM("render/particle", setupEmitter__14cStaticEmitterRC8t4MatrixPC13tParticleData);
 #ifdef SKIP_ASM
 /**
  * Sets a static emitter up from particle data (On Tour setupEmitter(const t4Matrix& transform, const tParticleData*
  * particleData)).
  *
  * Copies NumFlipTextures, FlipTextureRate, TextureId and BlendMode; Duration is the data's Duration when negative
- * (endless), otherwise Duration + Life + LifeR / 2. Runs tParticleEmitter_init on the embedded emitter (+0x10) with
+ * (endless), otherwise Duration + Life + LifeR / 2. Runs tParticleEmitter::init on the embedded emitter (+0x10) with
  * NumParticles, NumBlur, the duration (Life + LifeR / 2 for an endless effect), BlurStep, Damp and the force, then
- * tParticleEmitter_setupEmitter with a random seed (-1), writing the bounding box at +0x160.
+ * tParticleEmitter::setupEmitter with a random seed (-1), writing the bounding box at +0x160.
  *
  * @param transform  the emitter's world transform
  * @param particleData  the tParticleData to read
@@ -673,13 +673,13 @@ void cStaticEmitter::setupEmitter(const t4Matrix& transform, const tParticleData
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cStaticEmitter_setTime);
+INCLUDE_ASM("render/particle", setTime__14cStaticEmitterf);
 #ifdef SKIP_ASM
 /**
  * Sets the emitter's Duration to @p duration (unless it is 0) and its particle system's time with
- * tParticleEmitter_setTime.
+ * tParticleEmitter::setTime.
  *
- * A zero @p duration leaves Duration as it is and calls tParticleEmitter_setTime(&Emitter, 0).
+ * A zero @p duration leaves Duration as it is and calls tParticleEmitter::setTime(&Emitter, 0).
  *
  * @param duration  the new duration; 0 resets only the particle time
  */
@@ -708,7 +708,7 @@ cStaticEmitter::~cStaticEmitter()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/particle", cStaticEmitter_update);
+INCLUDE_ASM("render/particle", update__14cStaticEmitterf);
 #ifdef SKIP_ASM
 /**
  * Advances a static particle emitter: emits while its timer runs (or forever when negative) and steps its
@@ -745,9 +745,9 @@ void cStaticEmitter::update(float dt)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cStaticEmitter_render);
+INCLUDE_ASM("render/particle", render__14cStaticEmitterRC9tBoundBoxRC8t4Vector);
 #ifdef SKIP_ASM
-extern "C" void cStaticEmitter_render1(cStaticEmitter* self);
+extern "C" void render1__14cStaticEmitter(cStaticEmitter* self);
 
 /**
  * Stores the emitter's bounding box and position, then renders it.
@@ -764,7 +764,7 @@ void cStaticEmitter::render(const tBoundBox& bbox, const t4Vector& pos)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cStaticEmitter_render1);
+INCLUDE_ASM("render/particle", render1__14cStaticEmitter);
 #ifdef SKIP_ASM
 /**
  * Draws a static emitter's particles with its texture-animation frame, unless it is culled or hidden.
@@ -801,7 +801,7 @@ void cStaticEmitter::render1()
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cStaticEmitter_writeToReplayFrame);
+INCLUDE_ASM("render/particle", writeToReplayFrame__14cStaticEmitterP14cBxReplayFrame);
 #ifdef SKIP_ASM
 struct sGmSer12 {
     float a;
@@ -828,7 +828,7 @@ void cStaticEmitter::writeToReplayFrame(cBxReplayFrame* out)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/particle", cStaticEmitter_readFromReplayFrame);
+INCLUDE_ASM("render/particle", readFromReplayFrame__14cStaticEmitterP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Restores a static emitter from a replay frame: reads 12 bytes (Duration, the emitter's EndTime, m_initialized) with
@@ -852,7 +852,7 @@ void cStaticEmitter::readFromReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter);
+INCLUDE_ASM("render/particle", __25cBaseClass_DynamicEmitter);
 #ifdef SKIP_ASM
 /**
  * Constructs the dynamic particle emitter base: no flip textures, cBaseClass_DynamicEmitter_vtbl, the embedded
@@ -904,7 +904,7 @@ extern "C" void cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter(cBaseClass_
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_Allocate);
+INCLUDE_ASM("render/particle", Allocate__25cBaseClass_DynamicEmitter);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi is the game's tagged allocator (size, tag, flags, d); bound by asm label
 // as operator new[] so the array new-expressions below match.
@@ -927,7 +927,7 @@ void cBaseClass_DynamicEmitter::Allocate()
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_purge);
+INCLUDE_ASM("render/particle", purge__25cBaseClass_DynamicEmitterb);
 #ifdef SKIP_ASM
 /**
  * Frees the sub-emitter position and velocity buffers (m_positions, m_velocities); with @p reset also clears
@@ -953,7 +953,7 @@ void cBaseClass_DynamicEmitter::purge(bool reset)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_reset);
+INCLUDE_ASM("render/particle", reset__25cBaseClass_DynamicEmitter);
 #ifdef SKIP_ASM
 /**
  * Resets a dynamic emitter: zeroes both of its vector arrays and its counters.
@@ -975,7 +975,7 @@ void cBaseClass_DynamicEmitter::reset()
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_setupEmitter);
+INCLUDE_ASM("render/particle", setupEmitter__25cBaseClass_DynamicEmitterPC13tParticleDataf);
 #ifdef SKIP_ASM
 // Sets one field of a draw-state word.
 static inline void setDrawStateBits(unsigned int& word, int mask, int shift, int v)
@@ -1019,12 +1019,12 @@ static inline float start_00370DC8(char* vdef)
  * TextureId and BlendMode are copied. Duration and the emission life come from the data's Duration, Life and LifeR.
  * The sub-emitter count m_numSubEmitters is ceil(life * 60); when it changes the emitter rebuilds its buffers through
  * vtable slots 1 (purge(0)), 5 (Allocate) and 2 (reset) (On Tour: rebuild). Zeroes m_currPosition, m_currVelocity and
- * m_currColour, then tParticleEmitter_init on m_emitter with NumParticles particles per sub-emitter and
- * tParticleEmitter_setupEmitter with t4mat_Identity and m_boundBox. Sets m_initialized and copies
+ * m_currColour, then tParticleEmitter::init on m_emitter with NumParticles particles per sub-emitter and
+ * tParticleEmitter::setupEmitter with t4mat_Identity and m_boundBox. Sets m_initialized and copies
  * sDrawState_s_defaultDrawState to mDrawState with four bit fields overridden.
  *
  * @param def  the particle data (const tParticleData*)
- * @param seed    the random seed passed on to tParticleEmitter_setupEmitter (-1.0 from the effect modifiers)
+ * @param seed    the random seed passed on to tParticleEmitter::setupEmitter (-1.0 from the effect modifiers)
  */
 void cBaseClass_DynamicEmitter::setupEmitter(const tParticleData* def, float seed)
 {
@@ -1140,13 +1140,14 @@ void cBaseClass_DynamicEmitter::updateBASE(const t4Vector* pos, const t4Vector* 
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_setTime);
+INCLUDE_ASM("render/particle", setTime__25cBaseClass_DynamicEmitterf);
 #ifdef SKIP_ASM
 /**
  * Sets the dynamic emitter's particle time.
  *
- * For a non-zero @p duration it stores it in the first word and calls tParticleEmitter_setTime() on the base emitter at
- * +0x20 with it. For 0 it only calls tParticleEmitter_setTime(.., 0) and leaves the stored duration unchanged.
+ * For a non-zero @p duration it stores it in the first word and calls tParticleEmitter::setTime() on the base emitter
+ * at
+ * +0x20 with it. For 0 it only calls tParticleEmitter::setTime(.., 0) and leaves the stored duration unchanged.
  *
  * @param duration  the time
  */
@@ -1162,7 +1163,7 @@ void cBaseClass_DynamicEmitter::setTime(float duration)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_writeToReplayFrame);
+INCLUDE_ASM("render/particle", writeToReplayFrame__25cBaseClass_DynamicEmitterP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Saves a dynamic emitter to a replay frame: writes 0x14 bytes (Duration, the emitter's EndTime, m_enabled,
@@ -1189,7 +1190,7 @@ void cBaseClass_DynamicEmitter::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_readFromReplayFrame);
+INCLUDE_ASM("render/particle", readFromReplayFrame__25cBaseClass_DynamicEmitterP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Restores a dynamic emitter from a replay frame: reads the 0x14 bytes written by writeToReplayFrame (Duration,
@@ -1225,7 +1226,7 @@ INCLUDE_ASM("render/particle", cDynamicEmitter_render);
  * _EffectTexMap[base (+0x4) + (int)frame (+0x10)] is valid. Sets bits 2-6 of the emitter's draw state
  * (+0x1E4) word 1 from its kind (+0x8) through gBlendTable {7, 5, 9, 0}, bits 5-9 of word 2 from @p blend, and
  * the texture id; pushes that state on the graphics manager's draw-state stack, draws through its virtual
- * slot 83 (cPS2GraphicsMan_RenderDynamicParticleEmitter) and pops the state.
+ * slot 83 (cPS2GraphicsMan::RenderDynamicParticleEmitter) and pops the state.
  *
  * @param blend  value for bits 5-9 of the draw state's word 2 (On Tour: drawLayer, an eGMDrawLayer)
  */
@@ -1254,7 +1255,7 @@ void cDynamicEmitter::render(int blend)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cDynamicColourEmitter_cDynamicColourEmitter);
+INCLUDE_ASM("render/particle", __21cDynamicColourEmitter);
 #ifdef SKIP_ASM
 /**
  * Constructs a dynamic colour emitter: the base emitter, then cDynamicColourEmitter_vtbl; clears m_IsAvalanche and
@@ -1281,7 +1282,7 @@ cDynamicColourEmitter::~cDynamicColourEmitter()
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cDynamicColourEmitter_Allocate);
+INCLUDE_ASM("render/particle", Allocate__21cDynamicColourEmitter);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1300,12 +1301,12 @@ void cDynamicColourEmitter::Allocate()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/particle", cDynamicColourEmitter_purge);
+INCLUDE_ASM("render/particle", purge__21cDynamicColourEmitterb);
 #ifdef SKIP_ASM
 /**
  * Frees a colour emitter's colour array, then its base arrays.
  *
- * The base purge (cBaseClass_DynamicEmitter_purge) frees the position and velocity arrays and, when @p resetEmitter is set,
+ * The base purge (cBaseClass_DynamicEmitter::purge) frees the position and velocity arrays and, when @p resetEmitter is set,
  * zeroes +0x170 and sets the count at +0x178 to -1.
  *
  * @param resetEmitter  nonzero to also reset the emitter's count and state word
@@ -1322,7 +1323,7 @@ void cDynamicColourEmitter::purge(bool resetEmitter)
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cDynamicColourEmitter_reset);
+INCLUDE_ASM("render/particle", reset__21cDynamicColourEmitter);
 #ifdef SKIP_ASM
 // Function-local static `sRGBA black(0,0,0,0)` and its init guard, spelled out
 // as the globals splat named.

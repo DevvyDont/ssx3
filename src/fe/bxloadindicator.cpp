@@ -211,9 +211,10 @@ struct sFont_001F31E0 {
  * show it is set.
  *
  * Does nothing when mLoadIndicators (+0x4) is 0. Saves the render state (pushes a copy of the current draw state,
- * cPS2GraphicsMan_PushViewport, cPS2GraphicsMan_PushView), resets the draw state to sDrawState_s_defaultDrawState with
- * four bit fields of its word 1 set (2, 0, 20, 5), sets an identity view (cPS2GraphicsMan_SetView1 with t4mat_Identity), a
- * full-screen viewport window (cPS2GraphicsMan_SetViewportWindow with the screen width and height) and cPS2GraphicsMan_SetViewportOrthographic (0, 0, 640, 480, ...).
+ * cPS2GraphicsMan::PushViewport, cPS2GraphicsMan::PushView), resets the draw state to sDrawState_s_defaultDrawState
+ * with four bit fields of its word 1 set (2, 0, 20, 5), sets an identity view (cPS2GraphicsMan::SetView1 with
+ * t4mat_Identity), a full-screen viewport window (cPS2GraphicsMan::SetViewportWindow with the screen width and height)
+ * and cPS2GraphicsMan::SetViewportOrthographic (0, 0, 640, 480, ...).
  * mpLoadText is drawn with mpFont at 0.7 scale in colour (1, 1, 1, 0) (tARGB: opaque yellow) with a black shadow offset
  * by (3, 3), right-aligned at x 620 and vertically centred on y 445, with layer 31 in the draw state. Then an icon
  * sprite (GrMan's effect texture 70) is drawn with cPS2GraphicsMan_DrawSprite 17 px left of the text at y 445, 18

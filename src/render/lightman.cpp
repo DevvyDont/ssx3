@@ -4,11 +4,11 @@
 #include "bx/memory.h"
 
 //99.83%
-INCLUDE_ASM("render/lightman", cLightMan_cLightMan__FP12cPSPLightMan);
+INCLUDE_ASM("render/lightman", __9cLightMan);
 #ifdef SKIP_ASM
 /**
  * The cLightMan base constructor: registers the object as the global light manager (cLightMan_TheLightMan, returned
- * by cLightMan_getTheLightMan()). cLightMan::construct's inline cPS2LightMan constructor then installs the PS2 vtable.
+ * by cLightMan::getTheLightMan()). cLightMan::construct's inline cPS2LightMan constructor then installs the PS2 vtable.
  * (Its retail symbol is named after On Tour's cPSPLightMan constructor.)
  */
 cLightMan::cLightMan()

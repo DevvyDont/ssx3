@@ -100,7 +100,7 @@ CHECK_OFFSET(tCheatState, m_misc, 0x3);
 CHECK_SIZE(tCheatState, 0x4);
 
 // One board-wake ribbon vertex (On Tour struct tBoardWakeVertex, 0x20: a, r, g, b bytes, u, v, p). Retail's is 0x30 and
-// laid out like tBxVertex (render/2drender.h): [U] cPS2GraphicsMan_sendWakeRibbon (under cPS2GraphicsMan_RenderBoardWake) copies each
+// laid out like tBxVertex (render/2drender.h): [U] cPS2GraphicsMan::sendWakeRibbon (under cPS2GraphicsMan::RenderBoardWake) copies each
 // one into the VIF packet as a tBxVertex; [R] cBoardWakeFX_cBoardWakeFX allocates one block of 160 (5 rows x 32).
 struct tBoardWakeVertex {
     float u;                             // 0x00 [O]; [U] createSeg: the wake length * 0.5 wrapped into -32..32; reset 0
@@ -248,11 +248,12 @@ public:
     char pad_04[0xC];                   // 0x04 (mFlashBasePosition is 16-aligned)
     t4Vector mFlashBasePosition;        // 0x10 [O]; [U] reset t4vect_Origin; update = board position + velocity * 0.01,
                                         //      the flash sprites are scattered +-4 around it
-    cDynamicColourEmitter* mEmitter;    // 0x20 [O]; [R] ctor cDynamicColourEmitter_cDynamicColourEmitter(cMemMan_alloc(
-                                        //      0x210, "mEmitter")); [U] update (cDynamicColourEmitter_update), render
+    cDynamicColourEmitter* mEmitter;    // 0x20 [O]; [R] ctor
+                                        //      cDynamicColourEmitter::cDynamicColourEmitter(cMemMan_alloc( 0x210,
+                                        //      "mEmitter")); [U] update (cDynamicColourEmitter_update), render
     tParticleData* mEmitterData;        // 0x24 [O]; [R] cMemMan_alloc(0xD8, "mEmitterData"), filled by the ctor; [U]
                                         //      update hands it to mEmitter's setupEmitter (vtable slot 3)
-    tParticleEmitter* mSparkEmitter;    // 0x28 [O]; [R] tParticleEmitter_tParticleEmitter(cMemMan_alloc(0x150, "Board
+    tParticleEmitter* mSparkEmitter;    // 0x28 [O]; [R] tParticleEmitter::tParticleEmitter(cMemMan_alloc(0x150, "Board
                                         //      Spark Emitter")); [U] update steps / colours it; render draws it (graphics
                                         //      vtable slot 82)
     char unk_02C[0x40];                 // 0x2C 0x30: the flash sprites' positions (t4Vector[3]), 0x60: their sizes

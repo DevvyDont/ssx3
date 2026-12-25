@@ -131,7 +131,7 @@ struct sTile_4410 {
  * reads the first frame's image header (its SHAPE; data after the 0x10-byte header, or at the offset stored there when
  * the shape is referenced). The image is cut into 16-pixel
  * columns (+0x1C) and power-of-two row heights (+0x24, count +0x20, SSX_VD_floorLog2); each tile (12 bytes from the movie
- * allocator) gets a texture from graphics manager slot 47 (cPS2GraphicsMan_AddTexture1) and cPS2GraphicsMan_setTextureFilter. The tile table (+0x14,
+ * allocator) gets a texture from graphics manager slot 47 (cPS2GraphicsMan::AddTexture1) and cPS2GraphicsMan::setTextureFilter. The tile table (+0x14,
  * name "VD: VD_TEXTURE_POINTER") holds +0x18 entries. Centres the image on the screen (SSX_VD_PS2_SINGLE_BUFFERD::SetPosition with the screen
  * width and height from slots 10/11, depth D_004A2EB0), sets the scale to 1 (SSX_VD_PS2_SINGLE_BUFFERD::SetScale) and stores the draw layer
  * (+0x3C).
@@ -198,7 +198,7 @@ INCLUDE_ASM("movie/ps2/ps2videodriver", _$_25SSX_VD_PS2_SINGLE_BUFFERD);
 #ifdef SKIP_ASM
 /**
  * Destroys the tiled-texture video driver: removes each tile's texture (graphics manager slot 50,
- * cPS2GraphicsMan_RemoveTexture), marks it -1 and frees the tile through RCMP_rcmp_sys, frees the tile table
+ * cPS2GraphicsMan::RemoveTexture), marks it -1 and frees the tile through RCMP_rcmp_sys, frees the tile table
  * (cMemMan_free) and returns a held frame to the decoder (RCMP::DECODER::ReleaseFrame). The inline
  * RCMP::VIDEO_DRIVER destructor then stores RCMP_VIDEO_DRIVER_vtbl, and the class operator delete frees the object
  * through the movie free hook.
@@ -249,7 +249,7 @@ struct sMesh_2548D0 {
 /**
  * Draws the driver's tiles as screen quads: waits until the renderer is ready (graphics manager slot 17), sets a
  * full-screen viewport (slot 26) and the identity view (slot 34), puts the draw layer (+0x3C) into the render state,
- * then emits one 4-vertex strip (slot 71, cPS2GraphicsMan_RenderTriStrip) per tile.
+ * then emits one 4-vertex strip (slot 71, cPS2GraphicsMan::RenderTriStrip) per tile.
  *
  * Tiles are laid out column by column from the position (+0x40, +0x44, +0x48, offset by half a pixel): each column 16 *
  * scale X (+0x4C) wide, each row its height (+0x24 table) times scale Y (+0x50), with grey (0x80) vertex colour and
@@ -351,7 +351,7 @@ INCLUDE_ASM("movie/ps2/ps2videodriver", Draw__25SSX_VD_PS2_SINGLE_BUFFERDP10RCMP
 /**
  * Draws a new movie frame: uploads the frame's pixels (its SHAPE, data as in
  * SSX_VD_PS2_SINGLE_BUFFERD::SSX_VD_PS2_SINGLE_BUFFERD) into each tile's texture (graphics manager slot 49,
- * cPS2GraphicsMan_SetNewTextureData1) and draws the tiles (SSX_VD_PS2_SINGLE_BUFFERD_drawTiles).
+ * cPS2GraphicsMan::SetNewTextureData1) and draws the tiles (SSX_VD_PS2_SINGLE_BUFFERD_drawTiles).
  *
  * Remembers @p frame in mpCurrentFrame when it is non-null, though it then reads it unconditionally. Vtable slot 4 of
  * SSX_VD_PS2_SINGLE_BUFFERD_vtbl.
@@ -407,7 +407,7 @@ void SSX_VD_PS2_SINGLE_BUFFERD::ReDraw()
 INCLUDE_ASM("movie/ps2/ps2videodriver", CompleteDraw__25SSX_VD_PS2_SINGLE_BUFFERD);
 #ifdef SKIP_ASM
 /**
- * Finishes the frame: waits until the renderer is idle (graphics manager slot 18, cPS2GraphicsMan_IsRenderIdle), then
+ * Finishes the frame: waits until the renderer is idle (graphics manager slot 18, cPS2GraphicsMan::IsRenderIdle), then
  * hands the held frame (+0xC) back to the decoder (+0x0, RCMP::DECODER::ReleaseFrame) and clears it.
  *
  * Vtable slot 6 of SSX_VD_PS2_SINGLE_BUFFERD_vtbl.

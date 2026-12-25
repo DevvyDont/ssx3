@@ -360,7 +360,7 @@ struct tActiveAvalancheNode {
     float m_emitterAlphaScale;      // 0x0B4 [O]; [U] calculateScale, update, getFrameData
     char unk_0B8[0x8];              // 0x0B8 alignment gap before the 16-aligned vector
     t4Vector m_colour;              // 0x0C0 [O]; [U] update (sq); cAvalanche_getColour reads +0xC0..+0xCC
-    cDynamicColourEmitter m_emitter; // 0x0D0 [O]; [R] ~cAvalanche purges it (cDynamicColourEmitter_purge on + 0xD0);
+    cDynamicColourEmitter m_emitter; // 0x0D0 [O]; [R] ~cAvalanche purges it (cDynamicColourEmitter::purge on + 0xD0);
                                     //       [U] ~tActiveAvalancheNode, update / getFrameData (its +0x12C), triggerAvalanche
     tAvalancheNode* m_node;         // 0x2E0 [O]; [U] calculateScale / update / end / renderLines / getFrameData
     tActiveAvalancheNode* m_next;   // 0x2E4 [O]; [U] triggerAvalanche links the slot's nodes

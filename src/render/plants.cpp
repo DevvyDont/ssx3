@@ -100,7 +100,7 @@ INCLUDE_ASM("render/plants", cPlants_getDeformationMatrix);
  * Picks the plant sway matrix for a position: cPlants::m_meshDeformationMatrixList[(int)(cPlants::m_PositionScale *
  * sqrt(x * x + y * y)) % 8].
  *
- * cPlants::m_PositionScale is the "Position Scale" tweak. Caller: cGraphicsMan_DeformMeshMatrix.
+ * cPlants::m_PositionScale is the "Position Scale" tweak. Caller: cGraphicsMan::DeformMeshMatrix.
  *
  * @param pos  the position (x and y are used)
  * @return the address of one of the eight matrices cPlants_update builds

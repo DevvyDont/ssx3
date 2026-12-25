@@ -930,13 +930,13 @@ cOVStateHiScoreList::~cOVStateHiScoreList()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cFont_textf2);
+INCLUDE_ASM("fe/all_in_one_fe", textf2__5cFontffPCce);
 #ifdef SKIP_ASM
 /**
- * Prints formatted text with a font at a position: a second, identical copy of the printf-style wrapper cFont_textf.
+ * Prints formatted text with a font at a position: a second, identical copy of the printf-style wrapper cFont::textf.
  *
  * Builds the variable-argument list and passes the format, the list and the position to cFont::vtextf. The body is the
- * same as cFont_textf's (fe/all_in_one_festate); no jal to this copy and no data reference to it appear in the retail
+ * same as cFont::textf's (fe/all_in_one_festate); no jal to this copy and no data reference to it appear in the retail
  * code.
  *
  * @param x  left edge of the text
@@ -1890,7 +1890,7 @@ static inline void draw_ED48(char* vvself, const Col_E7E0* colp, const V2_ED48* 
  * @p elems is 30 + 2 * @p idx, or with nonzero @p mode entry @p idx of D_0046ED40 (36, 34, 32, 30, 46, 44, 42, 40, 38:
  * each word's slots reversed, so the mirrored layout still reads left to right); the background is the next element.
  * cOVStateHUD1P_calcElemPos places the letter with @p scale, the element's alignment and @p mode as the reflect flags.
- * Then @p scale becomes scale * element size / 18 and sets the HUD font's (+0x42C) Scale for cFont_text; the Scale is
+ * Then @p scale becomes scale * element size / 18 and sets the HUD font's (+0x42C) Scale for cFont::text; the Scale is
  * restored to BaseScale afterwards. The letter colour is (0.4, 1, 1, 1) (alpha 0.4), or the element's colour when @p
  * kind is 2; the layer is the element's layer byte plus @p layer.
  *
@@ -2055,7 +2055,7 @@ extern int cGameModeMan_uiFinalScores[];
  * table), i being the rider's AI index from its cBeing interface (+0x6C0, virtual getAIIndex). In game modes 0 and 5
  * (cBENewRaceInterface_newRace.cGameMode) it is a time in 1/60 s ticks, printed as "%02d:%02d:%02d" hours, minutes and
  * seconds; otherwise it is printed "%d" after adding the panel's f7C (+0x7C; On Tour pointOffset). The text is drawn
- * centred (cFont_centertext) under the banner's middle with the HUD font (+0x42C) at 1.91 times the element's scale in
+ * centred (cFont::centertext) under the banner's middle with the HUD font (+0x42C) at 1.91 times the element's scale in
  * kFinishResultsMsgColour; the font Scale is then restored to BaseScale. The result of the back-end interface 0 lookup is discarded.
  *
  * @param elems  the HUD element table (0x24-byte tHUDDef records), passed as an int
@@ -2240,11 +2240,11 @@ extern sColour kMissionIDColour;
 extern char str_pct_d_j[];
 extern "C" int isMissionCompleted__C19cBEMissionInterfaceUi(void*, int);
 extern "C" int getMissionIdx__C19cBEMissionInterfaceUi(void*, int);
-extern "C" void cFont_centertextf(void* font, float x, float y, const char* fmt, ...);
+extern "C" void centertextf__5cFontffPCce(void* font, float x, float y, const char* fmt, ...);
 
 static inline void PrintAt_FD38(void* font, float x, float y, const t2Vector& off, float f, int n)
 {
-    cFont_centertextf(font, off.x + x, (off.y + y) - f, str_pct_d_j, n);
+    centertextf__5cFontffPCce(font, off.x + x, (off.y + y) - f, str_pct_d_j, n);
 }
 static inline float* scaleP() { return &cOVStateHUD1P_renderMissionIndicator_scale; }
 /**
@@ -2257,7 +2257,7 @@ static inline float* scaleP() { return &cOVStateHUD1P_renderMissionIndicator_sca
  * / D_004A5B3C), on the element's layer. The circle "bigcCIRC" (icons[15], +0x4D0) is 34 by 34 (D_004A5B40 /
  * D_004A5B44) at offset (6, 6) (cOVStateHUD1P_renderMissionIndicator_circleOffset / D_004A5B34), one layer up, in kMissionStatusCompleteColour when
  * cBEMissionInterface::isMissionCompleted (back-end interface 10) says so, else in kMissionStatusIncompleteColour. The number is
- * cBEMissionInterface::getMissionIdx's index of the mission in cBELibrary_missionInfo plus 1, printed "%d" with cFont_centertextf, centred
+ * cBEMissionInterface::getMissionIdx's index of the mission in cBELibrary_missionInfo plus 1, printed "%d" with cFont::centertextf, centred
  * on the element position + (23, 23) in kMissionIDColour with the HUD font (+0x42C) at 0.776 times BaseScale, three layers
  * up; the font Scale is then restored. The three statics are set once under the guards cOVStateHUD1P_renderMissionIndicator_scaleInitFlag, cOVStateHUD1P_renderMissionIndicator_circleOffsetInitFlag and
  * D_004A4EA4. The local half first holds half the circle size, then the element's placed position.
@@ -2364,8 +2364,8 @@ extern char str_KM_H[];
 extern char str_MPH[];
 extern char str_pct_d_j[];
 extern "C" float cFont_textExtent(void* self, const char* str, float* rect, int n, float sx, float sy);
-extern "C" void cFont_text(void*, float, float, char*);
-extern "C" void cFont_centertext(void*, float, float, char*);
+extern "C" void text__5cFontffPCc(void*, float, float, char*);
+extern "C" void centertext__5cFontffPCc(void*, float, float, char*);
 extern "C" unsigned int strlen(const char*);
 void cOVStateHUD1P_calcElemPos_00C0(void*, t2Vector*, void*, t2Vector*, const t2Vector&, int, int, int) __asm__("cOVStateHUD1P_calcElemPos");
 
@@ -2412,7 +2412,7 @@ static inline void TextSize_00C0(sFont_00C0* f, const char* str, float* rect, t2
  * multiplied by 0.621 and the label is "MPH". Element 25 of @p obj (+0x384) gives position, scale and colour: the HUD
  * font (+0x42C) takes the colour and BaseScale times the scale, the label's extent (cFont_textExtent) is the size that
  * cOVStateHUD1P_calcElemPos places with the element's alignment and @p x, and the label is drawn there. The number ("%d" of speed +
- * 0.5) is drawn centred (cFont_centertext) over the label's middle, raised by half its line height plus 14, at 1.12 times
+ * 0.5) is drawn centred (cFont::centertext) over the label's middle, raised by half its line height plus 14, at 1.12 times
  * the element's scale for three or more digits and 1.36 times otherwise; the font Scale is then restored to BaseScale.
  * The result of the back-end interface 4 lookup is discarded.
  *
@@ -2449,7 +2449,7 @@ extern "C" void cOVStateHUD1P_renderSpeed(cOVStateHUD1P* self, char* obj, cRider
     SetScale_00C0(font_00C0(((char*)self)), sc);
     TextSize_00C0(font_00C0(((char*)self)), units, rect, size);
     cOVStateHUD1P_calcElemPos_00C0(((char*)self), &drawPos, &elemPos, &size, t2Vector(1.0f, 1.0f), obj[0x3A4], obj[0x3A5], x);
-    cFont_text(font_00C0(((char*)self)), drawPos.x, drawPos.y, units);
+    text__5cFontffPCc(font_00C0(((char*)self)), drawPos.x, drawPos.y, units);
     char buf[8];
     sprintf(buf, str_pct_d_j, (int)(speed + 0.5f));
     if (strlen(buf) > 2)
@@ -2459,7 +2459,7 @@ extern "C" void cOVStateHUD1P_renderSpeed(cOVStateHUD1P* self, char* obj, cRider
     SetScale_00C0(font_00C0(((char*)self)), sc);
     drawPos.x += size.x * 0.5f;
     drawPos.y -= (float)font_00C0(((char*)self))->lineHeight * font_00C0(((char*)self))->scaleY * sc.y * 0.5f + 14.003287315368652f;
-    cFont_centertext(font_00C0(((char*)self)), drawPos.x, drawPos.y, buf);
+    centertext__5cFontffPCc(font_00C0(((char*)self)), drawPos.x, drawPos.y, buf);
     SetScale_00C0(font_00C0(((char*)self)), t2Vector(1.0f, 1.0f));
 }
 #endif
@@ -3947,7 +3947,7 @@ cOVStateTrophy::~cOVStateTrophy()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cFont_centertextf_2);
+INCLUDE_ASM("fe/all_in_one_fe", centertextf2__5cFontffPCce);
 #ifdef SKIP_ASM
 /**
  * Draws printf-style text centred at a position: forwards the format, the variable arguments and the position to

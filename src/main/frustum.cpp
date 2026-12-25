@@ -107,7 +107,7 @@ INCLUDE_ASM("main/frustum", vu0_storeVectorAndMatrix);
 /**
  * Stores a vector and a 4x4 matrix (five quadwords) in VU0 data memory at quadword 80 + 5 * @p index.
  *
- * cOcclusionMan_updateView (movie player) calls it.
+ * cOcclusionMan::updateView (movie player) calls it.
  *
  * @param index  the slot
  * @param vector  the vector (16-byte aligned)
@@ -1088,7 +1088,7 @@ static inline void Load_22ADD8(FrustumCallback* callback, nash_Cell* root, nash_
  * Stores @p occlusionMan, @p cameraBox and @p world and zeroes every list count (numcellsinside ..
  * numlighthaloscrossing) and pending object (lastinstance, lastpatch, lastfogvolume). Copies the matrix returned by
  * the graphics manager's GetNetMatrix (vtable slot 43) to VFIntersect and GrMan's mGuardBandMatrix to GFIntersect,
- * calls cOcclusionMan_updateView(@p occlusionMan, @p cameraBox), loads both matrices into VU0 with vu0_storeTwoMatrices and
+ * calls cOcclusionMan::updateView(@p occlusionMan, @p cameraBox), loads both matrices into VU0 with vu0_storeTwoMatrices and
  * calls func_00229F80 (empty). Then runs FrustumCallback_operatorCall on the root cell of each of the Nash's eight
  * octants that has one, with the occlusion man's m_uiVisMask as the plane mask, and sorts the culled cells' objects:
  * FrustumIntersector::AddAllPatchesInside, FrustumIntersector::AddAllInstancesInside and
@@ -1098,7 +1098,7 @@ static inline void Load_22ADD8(FrustumCallback* callback, nash_Cell* root, nash_
  *
  * @param nash  the world's Nash grid (its eight octants, walked in flat order)
  * @param occlusionMan  the occlusion manager: holds the clip planes and the initial plane mask (m_uiVisMask)
- * @param cameraBox  the view's bounding box (passed to cOcclusionMan_updateView)
+ * @param cameraBox  the view's bounding box (passed to cOcclusionMan::updateView)
  * @param world  the world (read by FrustumIntersector::AddAllInstancesInside and
  * FrustumIntersector::AddAllPatchesInside)
  */

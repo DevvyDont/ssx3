@@ -368,7 +368,7 @@ extern "C" void* func_0041605C_0198(void* dst, void* src, int n) __asm__("func_0
  * Rearranges an 8-bit texture whose sides are powers of two from 1 to 1024, in 128x64 tiles through tex_rearrange8BitTile.
  *
  * Each tile is gathered into a buffer at pitch 0x80, rearranged, and copied out at half the rows and twice the pitch.
- * Caller: cTextureMan_rearrangeMipLevels.
+ * Caller: cTextureMan::rearrangeMipLevels.
  *
  * @param w  the width in texels
  * @param height  the height in texels

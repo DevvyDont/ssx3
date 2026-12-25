@@ -276,7 +276,7 @@ void cNullGraphicsMan::DrawFrame()
     PlatConsoleFrame();                     // the dev console's commands, between frames (round C1; plat/console.h)
 }
 
-/** The PS2's GM_FULLSCREEN / GM_WIDESCREEN (letterbox) / GM_ANIMORPHIC values (cPS2GraphicsMan_SetTVDisplayFormat). */
+/** The PS2's GM_FULLSCREEN / GM_WIDESCREEN (letterbox) / GM_ANIMORPHIC values (cPS2GraphicsMan::SetTVDisplayFormat). */
 void cNullGraphicsMan::SetTVDisplayFormat(int df)
 {
     GFX_SLOT("SetTVDisplayFormat", "%d", df);
@@ -701,7 +701,7 @@ void cNullGraphicsMan::GetViewportPerspective(float& fov, float& minz, float& ma
     maxz = mViewport.mMaxZ;
 }
 
-/** PushView copies the current view one level up (cPS2GraphicsMan_PushView). */
+/** PushView copies the current view one level up (cPS2GraphicsMan::PushView). */
 /**
  * Round U1: the race HUD element (uigroups.cpp) the draws were placed from at each pushed view. A pushed view is its
  * own drawing (the HUD's rider tracker, cHUDRadar::renderTracker, inside the HUD's onRender2D): the element the HUD
@@ -969,7 +969,7 @@ void cNullGraphicsMan::SetTextureMemType(int memType)
     mTextureMemType = memType;
 }
 
-/** A bind id is the caller's; otherwise the head of the non-bind free list (cTextureMan_AddTexture's order). */
+/** A bind id is the caller's; otherwise the head of the non-bind free list (cTextureMan::AddTexture's order). */
 int cNullGraphicsMan::newTextureId(int bindId)
 {
     if (bindId >= 0) {
@@ -1155,7 +1155,7 @@ void cNullGraphicsMan::ShadowClearLockTexture(int texId, const tARGB& clearCol)
     (void)clearCol;
 }
 
-// The size the GS sees: the next power of two (TEX0.TW / TH), as cPS2GraphicsMan_GetTextureWidth returns it.
+// The size the GS sees: the next power of two (TEX0.TW / TH), as cPS2GraphicsMan::GetTextureWidth returns it.
 static int PowerOfTwo(unsigned int n)
 {
     int p = 1;
@@ -1575,13 +1575,15 @@ void cNullGraphicsMan::RemapModelMaterialId(tMdfModelHeader* model, char* modelD
 // GenerateBlendedMatrices with a destination, none at all.
 extern "C" void cPS2GraphicsMan_ResolveCharModel(cGraphicsMan* self, tMdfModelHeader* inModel, char* modelData,
                                                  int* partBoneOffset, int& numBlendedMats,
-                                                 tMdfBlendedMatrix* blendedMats, float* morphWeights);
+                                                 tMdfBlendedMatrix* blendedMats, float* morphWeights)
+    __asm__("ResolveCharModel__15cPS2GraphicsManP15tMdfModelHeaderPcPiRiP17tMdfBlendedMatrixPf");
 extern "C" void cPS2GraphicsMan_GenerateBlendedMatrices(cGraphicsMan* self, const t4Matrix* matList,
                                                         int* partBoneOffsets, const tMdfBlendedMatrix* table, int n,
-                                                        t4Matrix* blendedMatList);
+                                                        t4Matrix* blendedMatList)
+    __asm__("GenerateBlendedMatrices__15cPS2GraphicsManPC8t4MatrixPiPC17tMdfBlendedMatrixiP8t4Matrix");
 
 /**
- * ResolveCharModel (slot 109): the PS2 renderer's (cPS2GraphicsMan_ResolveCharModel: relocates the part's tables,
+ * ResolveCharModel (slot 109): the PS2 renderer's (cPS2GraphicsMan::ResolveCharModel: relocates the part's tables,
  * resolves the chunk textures by name, registers its blended matrices and shares them through @p blendedMats /
  * @p numBlendedMats, remaps the matrix lists to the shared ids). The game reads the results (cAnimModel's blend
  * tables), so the null renderer runs it too; cPCGraphicsMan then converts the part.
@@ -1606,7 +1608,7 @@ void cNullGraphicsMan::InitCharModelPart(tMdfModelHeader* header, int numMats, t
 }
 
 /**
- * GenerateBlendedMatrices (slot 111): the PS2 renderer's (cPS2GraphicsMan_GenerateBlendedMatrices, its C branch: each
+ * GenerateBlendedMatrices (slot 111): the PS2 renderer's (cPS2GraphicsMan::GenerateBlendedMatrices, its C branch: each
  * entry of @p translationTable is the weighted sum of its bone matrices from @p matList, weights / 100). With no
  * @p blendedMatList the PS2 writes its scratchpad, which DrawCharModel then uploads per matrix list: here mPalette.
  */

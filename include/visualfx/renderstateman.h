@@ -16,7 +16,7 @@
 // methods; On Tour struct tRenderState).
 // Size 0xF0: [U] every getter indexes m_state with `mult i * 0xF0`; init / purge / writeToReplayFrame step a row
 // pointer by 0xF0 (8 rows; the replay loop stops at 0x5A0 = 6 rows); config symbol cRenderStateMan_m_state is
-// 0x780 = 8 * 0xF0. [O] On Tour's row is 0xA0 (its cIrradiance is 0x44; retail's is 0xA0: cIrradianceDataBase_Get
+// 0x780 = 8 * 0xF0. [O] On Tour's row is 0xA0 (its cIrradiance is 0x44; retail's is 0xA0: cIrradianceDataBase::Get
 // steps mIrradianceArray by 0xA0). No base classes, no vtable.
 //
 // Statics (not declared here: the .cpp files declare these symbols with differing types - sLensFxSlot[],
@@ -62,7 +62,7 @@ struct tRenderState {
     tARGB m_lightMapColour;         // 0x038 [O]; [R] init sets 1.0 x4; [U] blendToColour (+0x38);
                                     //       update passes &m_state[i].m_lightMapColour to calculateIrradianceBlend
     char unk_048[0x8];              // 0x048 alignment gap: m_irradiance is 16-byte aligned (lq/sq)
-    char m_irradiance[0xA0];        // 0x050 [O] cIrradiance m_irradiance (retail 0xA0: cIrradianceDataBase_Get's stride);
+    char m_irradiance[0xA0];        // 0x050 [O] cIrradiance m_irradiance (retail 0xA0: cIrradianceDataBase::Get's stride);
                                     //       [U] getIrradiance(i) returns &m_state[i] + 0x50; update copies irradiance
                                     //       records into it (lq/sq 0x20 at a time)
 

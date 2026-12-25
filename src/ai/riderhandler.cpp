@@ -458,7 +458,7 @@ INCLUDE_ASM("ai/riderhandler", updateRiderFX__13cRiderHandler);
  * Updates the rider's player lights and all 11 visual FX parts for this frame.
  *
  * Skipped for computer riders while the "Disable AI Visual FX" debug option (cRenderToggles::m_DisableAIVisualFX) is
- * on. The lights (PlayerLights, +0xD30) are reset first by cPlayerLights_Clear. On Tour's version takes an
+ * on. The lights (PlayerLights, +0xD30) are reset first by cPlayerLights::Clear. On Tour's version takes an
  * a_bIsLocalHuman flag that this one lacks.
  */
 void cRiderHandler::updateRiderFX()

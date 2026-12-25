@@ -9,11 +9,11 @@
 // Name: the class name follows EA's file name (beziercache.cpp) and the preview's member names m4x4CacheRecord /
 // m6x6CacheRecord / m8x8CacheRecord; tPatchRecord::m_sCacheRecord[3] (world/patchrecord.h) holds a patch's record
 // index in each table ([P] "Patch->m_sCacheRecord[Size] < 0").
-// Retail code: cBezierCache::cBezierCache (ctor: zeroes the pointers), cBezierCache_allocateCaches (alloc: cMemMan_alloc of every table with the
+// Retail code: cBezierCache::cBezierCache (ctor: zeroes the pointers), cBezierCache::allocateCaches (alloc: cMemMan_alloc of every table with the
 // preview tags "4x4CacheRecord", "4x4FreeList", "4x4PosCache", "4x4UVCache", "4x4LMUVCache", "4x4NrmCache",
-// "4x4FreeNrmList" and their 6x6 / 8x8 twins; cPS2BezierMan's ctor passes the sizes 900, 220, 140), cBezierCache_freeCaches /
-// cBezierCache_clearRecords (reset / free lists), cBezierCache_computePatchNormals / cBezierCache_cachePatch (patch evaluation), cPS2BezierMan_GetBezST
-// (reads +0x190), cPS2BezierMan_GetBezdST (reads +0x310).
+// "4x4FreeNrmList" and their 6x6 / 8x8 twins; cPS2BezierMan's ctor passes the sizes 900, 220, 140), cBezierCache::freeCaches /
+// cBezierCache::clearRecords (reset / free lists), cBezierCache::computePatchNormals / cBezierCache::cachePatch (patch evaluation), cPS2BezierMan::GetBezST
+// (reads +0x190), cPS2BezierMan::GetBezdST (reads +0x310).
 //
 // Size 0x320: dbasis[3] ends at 0x31C and the t4Vector tables make the class 16-aligned; cPS2BezierMan's next member
 // after it (mNearLODcm) is at cPS2BezierMan+0x33C, leaving 0xC bytes (cPS2BezierMan::unk_0330).
@@ -35,10 +35,10 @@ struct tBezierPatchEntry;
 struct tBezierMixedPatchEntry;
 
 // sBezierCacheRecord: one record of the 4x4 / 6x6 / 8x8 cache-record tables (12 bytes; the name is ours, after the
-// preview's m4x4CacheRecord tables). [R] cBezierCache_allocateCaches allocates count * 12 bytes per table and sets
-// every mNrmSlot to -1; cBezierCache_clearRecords zeroes the tables and resets the words.
+// preview's m4x4CacheRecord tables). [R] cBezierCache::allocateCaches allocates count * 12 bytes per table and sets
+// every mNrmSlot to -1; cBezierCache::clearRecords zeroes the tables and resets the words.
 struct sBezierCacheRecord {
-    tPatchRecord* mPatch;            // 0x0 [U] cBezierCache_cachePatch stores the cached patch; clearRecords 0
+    tPatchRecord* mPatch;            // 0x0 [U] cBezierCache::cachePatch stores the cached patch; clearRecords 0
     int mFlags;                      // 0x4 [U] cachePatch / markPatchesUsed OR in 0xC | 1 << view (in use per view)
     int mNrmSlot;                    // 0x8 [U] the normal-cache index (cachePatch); -1 = none (allocateCaches)
 };
@@ -58,7 +58,7 @@ struct cBezierCache {
                                      //       indexed by patch size
     int* mFreeListBuffer[3];         // 0x024 (name ours) [R] the "4x4FreeList" / 6x6 / 8x8 buffers
     int* mFreeList[3];               // 0x030 (name ours, after the tags) [U] the same free lists, indexed by patch
-                                     //       size (cBezierCache_cachePatch pops mFreeList[Size][--mFreeListSP[Size]])
+                                     //       size (cBezierCache::cachePatch pops mFreeList[Size][--mFreeListSP[Size]])
     int mFreeListSP[3];                  // 0x03C [U] free-list stack pointers (counts), indexed by patch size
     t3Vector* mPosCache[3];          // 0x048 (name ours, after the tags) [R] "4x4PosCache" / 6x6 / 8x8: n x n
                                      //       positions per record
@@ -70,7 +70,7 @@ struct cBezierCache {
     t4vect m6x6Basis[6];           // 0x0B0 (name ours) [U] 6x6 basis table
     t4vect m8x8Basis[8];           // 0x110 (name ours) [U] 8x8 basis table
     t4vect* mBasis[3];               // 0x190 (name ours) [U] the three basis tables, indexed by patch size
-                                     //       (cPS2BezierMan_GetBezST)
+                                     //       (cPS2BezierMan::GetBezST)
     int mPatchOrder[3];              // 0x19C (name ours) [U] the patch order per size (4, 6, 8): the grid side n
     int mNrmCacheSize[3];                  // 0x1A8 [R] normal-cache sizes per patch size
     t3Vector* mNrmCache[3];          // 0x1B4 (name ours, after the tags) [R] "4x4NrmCache" / 6x6 / 8x8
@@ -83,27 +83,22 @@ struct cBezierCache {
     t4vect m6x6DBasis[6];          // 0x230 (name ours) [U] 6x6 derivative basis table
     t4vect m8x8DBasis[8];          // 0x290 (name ours) [U] 8x8 derivative basis table
     t4vect* mDBasis[3];              // 0x310 (name ours) [U] the three derivative tables, indexed by patch size
-                                     //       (cPS2BezierMan_GetBezdST)
+                                     //       (cPS2BezierMan::GetBezdST)
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cBezierCache() __asm__("__12cBezierCache");
 
-    // Methods bound to their retail symbols by asm labels.
-    void allocateCaches(int count4x4, int count6x6, int count8x8, int nn4, int nn6, int nn8)
-        __asm__("cBezierCache_allocateCaches");
-    void freeCaches() __asm__("cBezierCache_freeCaches");
-    void clearRecords() __asm__("cBezierCache_clearRecords");
-    void evalPatchPositions(tPatchRecord* mat, t3Vector* out, int idx) __asm__("cBezierCache_evalPatchPositions");
-    void fillPatchUVs(tPatchRecord* src, t2Vector* uvs, int idx) __asm__("cBezierCache_fillPatchUVs");
-    void fillPatchLightmapUVs(tPatchRecord* patch, t2Vector* uvs, int idx) __asm__("cBezierCache_fillPatchLightmapUVs");
-    void computePatchNormals(tPatchRecord* mat, t3Vector* normals, int idx)
-        __asm__("cBezierCache_computePatchNormals");
-    void markPatchesUsed(int count, tBezierPatchEntry* items, int idx, int bit)
-        __asm__("cBezierCache_markPatchesUsed");
-    void markMixedPatchesUsed(int count, tBezierMixedPatchEntry* items, int idx, int bit)
-        __asm__("cBezierCache_markMixedPatchesUsed");
-    int cachePatch(tPatchRecord* mat, int idx, int bit, int normals) __asm__("cBezierCache_cachePatch");
-    void ageRecords() __asm__("cBezierCache_ageRecords");
+    void allocateCaches(int count4x4, int count6x6, int count8x8, int nn4, int nn6, int nn8);
+    void freeCaches();
+    void clearRecords();
+    void evalPatchPositions(tPatchRecord* mat, t3Vector* out, int idx);
+    void fillPatchUVs(tPatchRecord* src, t2Vector* uvs, int idx);
+    void fillPatchLightmapUVs(tPatchRecord* patch, t2Vector* uvs, int idx);
+    void computePatchNormals(tPatchRecord* mat, t3Vector* normals, int idx);
+    void markPatchesUsed(int count, tBezierPatchEntry* items, int idx, int bit);
+    void markMixedPatchesUsed(int count, tBezierMixedPatchEntry* items, int idx, int bit);
+    int cachePatch(tPatchRecord* mat, int idx, int bit, int normals);
+    void ageRecords();
 };
 
 

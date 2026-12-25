@@ -747,7 +747,7 @@ extern void libkernl_invalidateDCacheRange(unsigned, unsigned);
  * Invalidates the data cache for an address range without writing it back, with interrupts held off.
  *
  * Aligns both bounds down to 64 bytes and calls libkernl_invalidateDCacheRange, between DIntr and EIntr when interrupts were enabled.
- * Callers include cPS2GraphicsMan_DrawFrame.
+ * Callers include cPS2GraphicsMan::DrawFrame.
  *
  * @param startAddr  the first address
  * @param endAddr    the last address
@@ -856,7 +856,7 @@ extern int _DisableDmac(int);
  * Disables one DMA channel's completion interrupt and returns the system call's result.
  *
  * Calls _DisableDmac followed by sync, between DIntr and EIntr when interrupts were enabled. Callers include
- * sceSifExitCmd (channel 5) and cPS2GraphicsMan_Purge.
+ * sceSifExitCmd (channel 5) and cPS2GraphicsMan::Purge.
  *
  * @param channel  the DMA channel
  * @return _DisableDmac's result

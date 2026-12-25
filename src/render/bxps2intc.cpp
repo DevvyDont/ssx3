@@ -124,7 +124,7 @@ INCLUDE_ASM("render/bxps2intc", tIntcHandlerTable_shutdown__FPv);
 /**
  * Tears down the renderer's interrupt handlers by removing the VIF1/VU1 ones (tIntcHandlerTable_removeRenderHandlers).
  *
- * cPS2GraphicsMan_Purge calls it on cPS2GraphicsMan_intcHandlerTable.
+ * cPS2GraphicsMan::Purge calls it on cPS2GraphicsMan_intcHandlerTable.
  *
  * @return tIntcHandlerTable_removeRenderHandlers's result
  */
@@ -154,7 +154,7 @@ extern "C" void tIntcHandlerTable_clearCounters(tIntcHandlerTable* self)
 INCLUDE_ASM("render/bxps2intc", func_00361F90__FPv);
 #ifdef SKIP_ASM
 /**
- * Does nothing; cPS2GraphicsMan_DrawFrame calls it on the interrupt handler table (cPS2GraphicsMan_intcHandlerTable) at the end of a frame.
+ * Does nothing; cPS2GraphicsMan::DrawFrame calls it on the interrupt handler table (cPS2GraphicsMan_intcHandlerTable) at the end of a frame.
  */
 void func_00361F90(void* self)
 {

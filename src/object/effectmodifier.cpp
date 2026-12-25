@@ -85,7 +85,7 @@ void cEffectModifier::writeToReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("object/effectmodifier", __17cParticleModifierP13tParticleDataP15tInstanceRecord);
 #ifdef SKIP_ASM
-extern "C" void cStaticEmitter_setupEmitter(void* self, void* mat, int a2);
+extern "C" void setupEmitter__14cStaticEmitterRC8t4MatrixPC13tParticleData(void* self, void* mat, int a2);
 
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy); returns dst.
@@ -119,7 +119,7 @@ static inline void* vu0CopyMatrix003458C0(void* dst, void* src)
  * Builds the cEffectModifier part on @p inst and the embedded cStaticEmitter (+0x50), and keeps the particle data.
  * The transform (+0x10) is copied from the instance node's (Instance + 0xC) virtual slot 24 matrix, or from the
  * instance record's own matrix (Instance + 0x10) when there is no node. Then the emitter is set up
- * (cStaticEmitter_setupEmitter with the transform and @p pdata), Complete (+0x1E4) = 0 and the particle count
+ * (cStaticEmitter::setupEmitter with the transform and @p pdata), Complete (+0x1E4) = 0 and the particle count
  * cParticleModifier::ParticleCount is incremented.
  *
  * @param pdata  the tParticleData describing the emitter
@@ -136,7 +136,7 @@ cParticleModifier::cParticleModifier(tParticleData* pdata, tInstanceRecord* inst
     } else {
         transform = vu0CopyMatrix003458C0(&Transform, &own->m_fmTransform);
     }
-    cStaticEmitter_setupEmitter(&Emitter, transform, (int)ParticleData);
+    setupEmitter__14cStaticEmitterRC8t4MatrixPC13tParticleData(&Emitter, transform, (int)ParticleData);
     Complete = 0;
     cParticleModifier::ParticleCount++;
 }
@@ -150,7 +150,7 @@ INCLUDE_ASM("object/effectmodifier", __17cParticleModifierP14cBxReplayFrame);
  *
  * Builds the cEffectModifier part from @p stream and the embedded Emitter, then reads Complete (+0x1E4). While not
  * complete it allocates and reads the 0xD8-byte ParticleData, reads Transform (0x40 bytes), sets the emitter up
- * (cStaticEmitter_setupEmitter) and lets it read its own state (cStaticEmitter_readFromReplayFrame); a completed
+ * (cStaticEmitter::setupEmitter) and lets it read its own state (cStaticEmitter::readFromReplayFrame); a completed
  * modifier gets the identity Transform and no ParticleData. Increments the particle-modifier count
  * cParticleModifier::ParticleCount.
  *
@@ -164,7 +164,7 @@ cParticleModifier::cParticleModifier(cBxReplayFrame* stream) : cEffectModifier(s
         ParticleData = (tParticleData*)buf;
         stream->read((char*)buf, 216);
         stream->read((char*)&Transform, 0x40);
-        cStaticEmitter_setupEmitter(&Emitter, &Transform, (int)ParticleData);
+        setupEmitter__14cStaticEmitterRC8t4MatrixPC13tParticleData(&Emitter, &Transform, (int)ParticleData);
         Emitter.readFromReplayFrame(stream);
     } else {
         vu0CopyMatrix003458C0(&Transform, &t4mat_Identity);
@@ -221,7 +221,7 @@ INCLUDE_ASM("object/effectmodifier", render__17cParticleModifier);
 /**
  * Renders the particle modifier's static emitter unless the effect has finished.
  *
- * Calls cStaticEmitter_render1() on the emitter embedded at offset 0x50 while the finished flag (offset 0x1E4,
+ * Calls cStaticEmitter::render1() on the emitter embedded at offset 0x50 while the finished flag (offset 0x1E4,
  * set by cParticleModifier::update when the emitter's time runs out) is clear.
  */
 void cParticleModifier::render()
@@ -259,7 +259,7 @@ void cParticleModifier::writeToReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier1__24cDynamicParticleModifierP13tParticleDataP15tInstanceRecordiP8t4Vector);
 #ifdef SKIP_ASM
 extern "C" void* __15cEffectModifierP15tInstanceRecord(cEffectModifier* self, tInstanceRecord* inst);
-extern "C" void* cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(void* self);
+extern "C" void* __25cBaseClass_DynamicEmitter(void* self);
 
 /**
  * Constructs a dynamic particle modifier attached to mesh @p bone of @p owner.
@@ -267,7 +267,7 @@ extern "C" void* cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(void* self)
  * Runs cEffectModifier::cEffectModifier(self, owner), installs cDynamicParticleModifier_vtbl, constructs the embedded
  * Emitter (cDynamicEmitter_vtbl), stores ParticleData = @p particleDesc, Mesh = @p bone and Offset = *@p pos, copies the data's
  * velocity (+0x48..+0x50) into InitVel and then zeroes it in @p particleDesc itself, clears Fade, sets up the emitter
- * (cBaseClass_DynamicEmitter_setupEmitter with -1), places it (cDynamicParticleModifier::updatePosition), counts it in
+ * (cBaseClass_DynamicEmitter::setupEmitter with -1), places it (cDynamicParticleModifier::updatePosition), counts it in
  * cDynamicParticleModifier::DynamicParticleCount and clears Complete. cMoveNode_addEffectModifier's caller allocates
  * it (624 bytes, "DynamicParticleModifier").
  *
@@ -284,7 +284,7 @@ cDynamicParticleModifier* cDynamicParticleModifier::cDynamicParticleModifier1(tP
 #if RETAIL_VTABLES
     __15cEffectModifierP15tInstanceRecord((cEffectModifier*)this, owner);
     VPTR_OF(cEffectLink, this) = cDynamicParticleModifier_vtbl;
-    cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(((char*)&Emitter));
+    __25cBaseClass_DynamicEmitter(((char*)&Emitter));
     VPTR_AT(&Emitter, cBaseClass_DynamicEmitter::kVptrOffset) = cDynamicEmitter_vtbl;
     ParticleData = (tParticleData*)particleDesc;
     Mesh = bone;
@@ -350,7 +350,7 @@ INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier_cDynamicParticleMo
  * embedded emitter (cBaseClass_DynamicEmitter constructor, then cDynamicEmitter_vtbl) and reads the 0x50-byte state
  * block starting at Mesh through the stream's read (slot 2). If the effect is not Complete it allocates a 0xD8-byte
  * tParticleData with operator_new1, reads it from the stream, sets the emitter up from it with a random seed
- * (cBaseClass_DynamicEmitter_setupEmitter, cBaseClass_DynamicEmitter::setupEmitter, seed -1), restores the emitter's own replay state and
+ * (cBaseClass_DynamicEmitter::setupEmitter, cBaseClass_DynamicEmitter::setupEmitter, seed -1), restores the emitter's own replay state and
  * steps it once at Pos/Vel for 1/60 s (cBaseClass_DynamicEmitter_updateBASE). A Complete effect gets no ParticleData.
  * Increments cDynamicParticleModifier::DynamicParticleCount (the dynamic particle count).
  *
@@ -363,7 +363,7 @@ extern "C" cDynamicParticleModifier* cDynamicParticleModifier_cDynamicParticleMo
     __15cEffectModifierP14cBxReplayFrame((cEffectModifier*)self, stream);
     VPTR_OF(cEffectLink, self) = cDynamicParticleModifier_vtbl;
     void* data = &self->Mesh;
-    cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(((char*)&self->Emitter));
+    __25cBaseClass_DynamicEmitter(((char*)&self->Emitter));
     VPTR_AT(&self->Emitter, cBaseClass_DynamicEmitter::kVptrOffset) = cDynamicEmitter_vtbl;
     stream->read((char*)data, 80);
     if (self->Complete == 0) {
@@ -524,7 +524,7 @@ INCLUDE_ASM("object/effectmodifier", writeToReplayFrame__24cDynamicParticleModif
  * Writes a dynamic particle modifier's state to a replay frame.
  *
  * Writes the cEffectModifier part and the 0x50 bytes at +0x10 (which include the fade and finished flags);
- * while not finished, also the 0xD8-byte buffer (+0x260) and the emitter's state (cBaseClass_DynamicEmitter_writeToReplayFrame).
+ * while not finished, also the 0xD8-byte buffer (+0x260) and the emitter's state (cBaseClass_DynamicEmitter::writeToReplayFrame).
  *
  * @param stream  replay frame to write to (On Tour cBxReplayFrame*)
  */

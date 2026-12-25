@@ -1677,7 +1677,7 @@ struct cUIText;
  * Measures a popup string element as a text widget would draw it.
  *
  * Scales the widget's font by the widget's mScale (font Scale = BaseScale times mScale.x/.y), then by @p
- * info's eType (ePopupStringType): Unicode measures the unicode string (cFont_textExtent1), Ascii the ascii string
+ * info's eType (ePopupStringType): Unicode measures the unicode string (cFont::textExtent1), Ascii the ascii string
  * (cFont_textExtent); ID looks the id up
  * through SSXApp->FELocale's virtual slot 4 and measures that unicode string, or, when it is missing, the text "String
  * %08x" of the id (64-byte stack buffer) as ascii. Invalid sets @p out[2] and @p out[3] (width and height) to 0.
@@ -1761,7 +1761,7 @@ INCLUDE_ASM("fe/fepopup", getStringSize2__12cScreenPopupP7cUITextPCcP5tRect);
 /**
  * Measures a unicode string as a text widget would draw it, including the line height.
  *
- * Same as cScreenPopup::getStringSize1() but measures with the unicode extent function cFont_textExtent1 (@p str is passed through as a
+ * Same as cScreenPopup::getStringSize1() but measures with the unicode extent function cFont::textExtent1 (@p str is passed through as a
  * char pointer).
  *
  * @param text  the text widget whose font and scale are used

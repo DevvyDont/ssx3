@@ -202,7 +202,7 @@ INCLUDE_ASM("visualfx/speedboostfx", _$_13cSpeedBoostFX);
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
- * Destroys a speed boost effect: frees its ribbon points (mStreamBuf) and calls cPS2GraphicsMan_setScreenFade on the graphics manager
+ * Destroys a speed boost effect: frees its ribbon points (mStreamBuf) and calls cPS2GraphicsMan::setScreenFade on the graphics manager
  * with 0.
  */
 cSpeedBoostFX::~cSpeedBoostFX()

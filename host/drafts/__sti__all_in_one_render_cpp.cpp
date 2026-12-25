@@ -19,7 +19,7 @@ struct sEmpty_sti { STI_PLACED float u, v; sEmpty_sti() {} };
 struct sGrid6_sti { STI_PLACED sEmpty_sti e[6][6]; sGrid6_sti() {} };
 struct sGrid8_sti { STI_PLACED sEmpty_sti e[8][8]; sGrid8_sti() {} };
 struct sScratch_sti { STI_PLACED int mLayout; sScratch_sti() { mLayout = 0; } };
-extern "C" void cPS2ScratchPad_setLayout_sti(sScratch_sti*, int) __asm__("cPS2ScratchPad_setLayout");
+extern "C" void cPS2ScratchPad_setLayout_sti(sScratch_sti*, int) __asm__("setLayout__14cPS2ScratchPadi");
 void cRandom_init(void*);
 extern "C" void* cSinCosTable_cSinCosTable(float* self);
 CFM_SAV_DECLARE(render)

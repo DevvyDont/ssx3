@@ -80,7 +80,7 @@ int Gs(float v)
 
 /**
  * copyDepthFog, copyScreenTint and copyLightGlow for view @p view: the tweak globals into the view's entries
- * (cPS2GraphicsMan_UpdateFullScreenEffects; also each pass's OverrideWP refresh).
+ * (cPS2GraphicsMan::UpdateFullScreenEffects; also each pass's OverrideWP refresh).
  */
 void cPCGraphicsMan::copyFxSettings(int view)
 {
@@ -130,7 +130,7 @@ void cPCGraphicsMan::UpdateFullScreenEffects(int view)
 }
 
 /**
- * Slot 116 (cPS2GraphicsMan_RenderFullScreenEffects): records view @p view's screen matrix and scissor and makes the
+ * Slot 116 (cPS2GraphicsMan::RenderFullScreenEffects): records view @p view's screen matrix and scissor and makes the
  * passes run for views 0 .. @p view. cGame::render calls it with -1 first (no views; the PS2 then writes the
  * matrix one entry before the array, a retail slip the host does not copy).
  */

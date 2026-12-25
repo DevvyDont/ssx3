@@ -38,7 +38,7 @@ struct cVidEngine {
                                 //      cVidEngine_RenderVideo passes !it to cMoviePlayer::asyncRender and clears it
     int mNumPause;              // 0x0C [O]; [U] cVidEngine_PauseVideo counts it up / down; UpdateVideo runs only at 0
     int mSavedDisplayFormat;    // 0x10 [U] cVidEngine_PlayVideo saves GrMan's TV display format here (vtable slot 42,
-                                //       cPS2GraphicsMan_GetTVDisplayFormat, first word mDisplayFormat) before setting
+                                //       cPS2GraphicsMan::GetTVDisplayFormat, first word mDisplayFormat) before setting
                                 //       format 0 (slot 40, SetTVDisplayFormat); ResetVideoEngine passes it back to slot
                                 //       40
     int mRestoreCutSceneMode;   // 0x14 [U] cVidEngine_PlayVideo sets 1 when the cut-scene transition manager's state

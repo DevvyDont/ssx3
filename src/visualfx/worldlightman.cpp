@@ -446,7 +446,7 @@ extern "C" void cWorldLightMan_IntersectLights(cWorldLightMan* self, void* a1, v
  * Adds the strongest lights of an overlap list at a point to a light set.
  *
  * cWorldLightMan_IntersectLights picks up to @p count lights (at most 32) by intensity at @p pos; each found one is
- * added to @p irradiance with cIrradiance_addWorldLight. cWorldLightMan_getRealTimeLights calls it with 4 lights and the cache
+ * added to @p irradiance with cIrradiance::addWorldLight. cWorldLightMan_getRealTimeLights calls it with 4 lights and the cache
  * entry's light set.
  *
  * @param pos  the point to light

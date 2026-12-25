@@ -103,7 +103,7 @@ struct sNode_2EADD0
  * Records the board outline for the trick boost effect while the rider's trick power-up runs.
  *
  * While mPowerUpTrickTimer (+0x2EC) is positive (or cPowerUpFXToggles::m_TestTrickBoost is set) it drives an
- * effect in the rider handler at +0xD30 (cPlayerLights_BoardIsAdditive, cPlayerLights_AddDirectional; blue, size 2). In the air (motion
+ * effect in the rider handler at +0xD30 (cPlayerLights::BoardIsAdditive, cPlayerLights::AddDirectional; blue, size 2). In the air (motion
  * state 1) it stores a 140 x 36 quad around the board bone in a ring of 3 (up to 3 kept), plus two points 12
  * to each side; otherwise the count drops to 0.
  */

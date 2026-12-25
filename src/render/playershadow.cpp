@@ -19,7 +19,7 @@
 #include "bx/math3d.h"
 
 //100%
-INCLUDE_ASM("render/playershadow", cPlayerShadow_InitBones);
+INCLUDE_ASM("render/playershadow", InitBones__13cPlayerShadowiiiiii);
 #ifdef SKIP_ASM
 /**
  * Sets the six bones the rider's shadow is projected from.
@@ -286,12 +286,12 @@ void cPlayerShadow::CalculateShadowProjection(const t3Vector& objPos, const t3Ve
 #endif
 
 //100%
-INCLUDE_ASM("render/playershadow", cPlayerShadow_AddShadow);
+INCLUDE_ASM("render/playershadow", AddShadow__13cPlayerShadow);
 #ifdef SKIP_ASM
 /**
  * Registers a rider's shadow with the renderer as a projective texture.
  *
- * Calls cGraphicsMan_TheGraphicsMan's virtual slot 67 (cPS2GraphicsMan_AddProjectiveTexture) with the position
+ * Calls cGraphicsMan_TheGraphicsMan's virtual slot 67 (cPS2GraphicsMan::AddProjectiveTexture) with the position
  * (mProjPos, w = 1), the matrices mCProjMat and mUVProjMat, intensity 1.0 and the texture id mLockTexture.
  * cRider::RenderShadow calls it.
  */
@@ -304,7 +304,7 @@ void cPlayerShadow::AddShadow()
 #endif
 
 //100%
-INCLUDE_ASM("render/playershadow", cPlayerShadow_cPlayerShadow__FPv);
+INCLUDE_ASM("render/playershadow", __13cPlayerShadow);
 #ifdef SKIP_ASM
 /**
  * Constructs a rider's shadow: no locked texture yet and a 128 x 128 shadow texture size.
@@ -328,7 +328,7 @@ INCLUDE_ASM("render/playershadow", _$_13cPlayerShadow);
  * Destroys a rider's shadow: releases its locked texture and frees it if asked.
  *
  * When mLockTexture is a valid id, frees it in cGraphicsMan_TheGraphicsMan's texture manager (mTexMan,
- * cTextureMan_unlockTexture), removes it through the graphics manager's vtable slot 50 (cPS2GraphicsMan_RemoveTexture) and resets
+ * cTextureMan::unlockTexture), removes it through the graphics manager's vtable slot 50 (cPS2GraphicsMan::RemoveTexture) and resets
  * it to -1. Then operator_delete on g++'s delete flag bit 0 (_$_6cRider passes 3).
  */
 cPlayerShadow::~cPlayerShadow()
@@ -363,7 +363,7 @@ extern "C" void cPlayerShadow__cPlayerShadow(cPlayerShadow* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("render/playershadow", cPlayerShadow_LockShadowTexture);
+INCLUDE_ASM("render/playershadow", LockShadowTexture__13cPlayerShadow);
 #ifdef SKIP_ASM
 extern char* cGraphicsMan_TheGraphicsMan_particle __asm__("cGraphicsMan_TheGraphicsMan");
 
@@ -372,7 +372,7 @@ extern char* cGraphicsMan_TheGraphicsMan_particle __asm__("cGraphicsMan_TheGraph
  * Creates the render target texture for a rider's shadow if it has none yet.
  *
  * When the texture id at +0x170 (On Tour's cPlayerShadow mLockTexture) is negative, it asks
- * cGraphicsMan_TheGraphicsMan's virtual slot 52 (cPS2GraphicsMan_AddLockedFrameTexture__FPv; On Tour
+ * cGraphicsMan_TheGraphicsMan's virtual slot 52 (cPS2GraphicsMan::AddLockedFrameTexture; On Tour
  * AddLockedFrameTexture(width, height, texeltype)) for a texture of the size at +0x174 and +0x178 (mShadowTexWidth,
  * mShadowTexHeight) in texel format 2 and stores the id. cRider::loadRider calls it.
  */

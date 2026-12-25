@@ -315,7 +315,7 @@ static inline void read_357E80(cBxReplayFrame* stream, void* dst, int n)
  * Constructs a multi-particle system from a replay frame.
  *
  * Reads MaxInst and NumInst, a new 216-byte "Particle" block, sets up the emitter (cMultiParticle::setupMultiParticle)
- * and lets it read its state (cStaticEmitter_readFromReplayFrame), then reads Offset, BoundBox and NumInst instance
+ * and lets it read its state (cStaticEmitter::readFromReplayFrame), then reads Offset, BoundBox and NumInst instance
  * ids.
  *
  * @param stream  replay stream to read from
@@ -375,7 +375,7 @@ struct sMPRef {
  * Allocates a multi-particle effect's instance-id table and its static emitter, and sets the emitter up.
  *
  * InstIds (+0xC) becomes MaxInst (+0x0) ids ("InstIds"), all -1; Emitter (+0x10) a 0x190-byte cStaticEmitter
- * ("Emitter", constructed by cStaticEmitter_cStaticEmitter), set up by cStaticEmitter_setupEmitter (On Tour setupEmitter) with an identity
+ * ("Emitter", constructed by cStaticEmitter::cStaticEmitter), set up by cStaticEmitter::setupEmitter (On Tour setupEmitter) with an identity
  * transform and the particle data (+0x8).
  */
 void cMultiParticle::setupMultiParticle()
@@ -396,7 +396,7 @@ INCLUDE_ASM("object/multiparticle", update__14cMultiParticle);
 /**
  * Advances the multi-particle's static emitter by one 1/60-second frame.
  *
- * Calls cStaticEmitter_update() on the emitter that offset 0x10 points to.
+ * Calls cStaticEmitter::update() on the emitter that offset 0x10 points to.
  */
 void cMultiParticle::update()
 {
@@ -505,7 +505,7 @@ static inline t4Vector instancePos58260(const tInstanceRecord* inst)
  * Draws the multi-particle effect once at each loaded instance it is attached to.
  *
  * For each of the NumInst (+0x4) ids in InstIds (+0xC) whose instance record is loaded in the world, calls
- * cStaticEmitter_render() with BoundBox (+0x20) moved by the record's position (record +0x40), drawing at
+ * cStaticEmitter::render() with BoundBox (+0x20) moved by the record's position (record +0x40), drawing at
  * that position plus Offset (+0x40).
  */
 void cMultiParticle::render()
@@ -530,7 +530,7 @@ INCLUDE_ASM("object/multiparticle", writeToReplayFrame__14cMultiParticleP14cBxRe
  * instance ids.
  *
  * In order: MaxInst and NumInst (4 bytes each), the 0xD8-byte particle data (+0x8), the emitter
- * (cStaticEmitter_writeToReplayFrame), Offset (+0x40), BoundBox (+0x20) and, when NumInst > 0, the first
+ * (cStaticEmitter::writeToReplayFrame), Offset (+0x40), BoundBox (+0x20) and, when NumInst > 0, the first
  * NumInst entries of InstIds.
  *
  * @param stream  replay frame to write to (On Tour cBxReplayFrame*)

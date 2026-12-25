@@ -66,7 +66,7 @@ struct tRGBInit : tRGB {
 };
 // setBrightnessColour takes the colour by const reference (the call passes a temporary).
 extern "C" void cPS2GraphicsMan_setBrightnessColour_ref(cPS2GraphicsMan* self, const tRGB& colour)
-    __asm__("cPS2GraphicsMan_setBrightnessColour");
+    __asm__("setBrightnessColour__15cPS2GraphicsManP4tRGB");
 
 // Compile helper: tRect built in an argument (EA's tRect has a (x, y, w, h) constructor).
 struct tRectInit : tRect {

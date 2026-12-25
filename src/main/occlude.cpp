@@ -14,7 +14,7 @@
 #include "util/bxps2memcard.h"
 
 //100%
-INCLUDE_ASM("main/occlude", cOcclusionMan_cOcclusionMan__FPv);
+INCLUDE_ASM("main/occlude", __13cOcclusionMan);
 #ifdef SKIP_ASM
 /**
  * Constructs the occlusion manager with no curtains: no planes, none in view, none active.
@@ -41,7 +41,7 @@ cOcclusionMan::~cOcclusionMan()
 #endif
 
 //100%
-INCLUDE_ASM("main/occlude", cOcclusionMan_addVisCurtain);
+INCLUDE_ASM("main/occlude", addVisCurtain__13cOcclusionManP17tVisCurtainRecord);
 #ifdef SKIP_ASM
 /**
  * Adds an occlusion curtain to the front of the manager's plane list and increments the count.
@@ -61,7 +61,7 @@ void cOcclusionMan::addVisCurtain(tVisCurtainRecord* curtain)
 #endif
 
 //100%
-INCLUDE_ASM("main/occlude", cOcclusionMan_removeVisCurtain);
+INCLUDE_ASM("main/occlude", removeVisCurtain__13cOcclusionManP17tVisCurtainRecord);
 #ifdef SKIP_ASM
 /**
  * Unlinks an occlusion curtain from the manager's plane list (updating the head when it was first) and decrements the
@@ -85,9 +85,9 @@ void cOcclusionMan::removeVisCurtain(tVisCurtainRecord* curtain)
 #endif
 
 //100%
-INCLUDE_ASM("main/occlude", cOcclusionMan_updateView);
+INCLUDE_ASM("main/occlude", updateView__13cOcclusionManRC9tBoundBox);
 #ifdef SKIP_ASM
-extern "C" void cOcclusionMan_updateVisPlane(cOcclusionMan* self, t4Vector* eye, tVisCurtainRecord* frustum);
+extern "C" void updateVisPlane__13cOcclusionManRC8t4VectorP17tVisCurtainRecord(cOcclusionMan* self, t4Vector* eye, tVisCurtainRecord* frustum);
 
 // The graphics manager's ClipBoundBox (slot 93; int in render/graphicsman.h) as this caller reads it: as a bool (the
 // int form compiles differently).
@@ -117,12 +117,12 @@ static inline t4Matrix* camMtx_25C0()
  * camera.
  *
  * Clears the active count (m_iNumActive) and mask (m_uiVisMask); returns when no curtains are registered
- * (m_iNumPlanes). Takes the eye position from the graphics manager's view (slot 35, cPS2GraphicsMan_GetView) and a
+ * (m_iNumPlanes). Takes the eye position from the graphics manager's view (slot 35, cPS2GraphicsMan::GetView) and a
  * matrix from slot 43 (GetNetMatrix). Each curtain whose bounds (m_fvMin..m_fvMax) overlap @p bb, survive
- * cPS2GraphicsMan_ClipBoundBox (slot 93) and face the eye (the dot product with its plane m_fvPlaneCoeffs is not
+ * cPS2GraphicsMan::ClipBoundBox (slot 93) and face the eye (the dot product with its plane m_fvPlaneCoeffs is not
  * positive) goes into the in-view table (m_InView, count m_iNumInView) with its squared distance to m_fvBSphere. The
  * table is sorted nearest first (qsort with cOcclusionMan__VisSortFunc); for the first two it sets the mask bit, builds
- * the clip planes (cOcclusionMan_updateVisPlane) and hands them to vu0_storeVectorAndMatrix. Likely bug: the in-view table has 32
+ * the clip planes (cOcclusionMan::updateVisPlane) and hands them to vu0_storeVectorAndMatrix. Likely bug: the in-view table has 32
  * entries and the count is not checked.
  *
  * @param bb  the camera's bounding box
@@ -194,7 +194,7 @@ INCLUDE_ASM("main/occlude", cOcclusionMan__VisSortFunc);
 #ifdef SKIP_ASM
 /**
  * Compares two in-view entries (tVisInView) by their distance (fDist), nearest first, for the sort in
- * cOcclusionMan_updateView.
+ * cOcclusionMan::updateView.
  *
  * @param lhs  first entry
  * @param rhs  second entry
@@ -215,7 +215,7 @@ extern "C" int cOcclusionMan__VisSortFunc(const void* lhs, const void* rhs)
 #endif
 
 //100%
-INCLUDE_ASM("main/occlude", cOcclusionMan_updateVisPlane);
+INCLUDE_ASM("main/occlude", updateVisPlane__13cOcclusionManRC8t4VectorP17tVisCurtainRecord);
 #ifdef SKIP_ASM
 static inline void makePlane_29B0(tVisCurtainRecord* f, int i, const t4Vector& eye, const t4vect& c0,
                                   const t4vect& c1)

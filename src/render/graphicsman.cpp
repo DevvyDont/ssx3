@@ -254,7 +254,7 @@ extern "C" void cGraphicsMan__cGraphicsMan(cGraphicsMan* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_ForceActiveDrawState);
+INCLUDE_ASM("render/graphicsman", ForceActiveDrawState__12cGraphicsManRC10sDrawState);
 #ifdef SKIP_ASM
 /**
  * Forces the whole draw state to be resent: the cached active state (+0xED8, 4 words) becomes ~mask so every field
@@ -277,13 +277,13 @@ void cGraphicsMan::ForceActiveDrawState(const sDrawState& mask)
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_SetTextureRefs);
+INCLUDE_ASM("render/graphicsman", SetTextureRefs__12cGraphicsManiP11tTextureRef);
 #ifdef SKIP_ASM
 /**
  * Replaces the named-texture reference table: stores @p count in mNumTexRefs and copies @p count tTextureRefs (0xC
  * bytes each) from @p src into mTexRefs.
  *
- * cFERider::compileModel calls it on the graphics manager after clearing the texture file list (cGraphicsMan_InitTextureFiles).
+ * cFERider::compileModel calls it on the graphics manager after clearing the texture file list (cGraphicsMan::InitTextureFiles).
  *
  * @param count  number of references
  * @param src  the tTextureRef array to copy
@@ -296,7 +296,7 @@ void cGraphicsMan::SetTextureRefs(int count, tTextureRef* src)
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_GetTextureID);
+INCLUDE_ASM("render/graphicsman", GetTextureID__12cGraphicsManPc);
 #ifdef SKIP_ASM
 extern "C" SHAPE* SHAPE_locatez(void* src, const char* name);
 
@@ -306,7 +306,7 @@ extern "C" SHAPE* SHAPE_locatez(void* src, const char* name);
  * Uses up to the first 4 characters of @p name. Searches the texture-ref cache (On Tour mTexRefs: 256 entries of {id,
  * name[8]} at +0x280, count +0xE80) with strcmp (strcmp). On a miss it copies the name into the next entry and
  * asks each loaded texture file (+0x27C, count +0x278) for the shape (SHAPE_locatez); the first hit is added through
- * vtable slot 46 (cPS2GraphicsMan_AddTexture) as a "charshp" texture. A name no file has is cached with id -1. There is no check
+ * vtable slot 46 (cPS2GraphicsMan::AddTexture) as a "charshp" texture. A name no file has is cached with id -1. There is no check
  * against the 256-entry limit (On Tour asserts mNumTexRefs < arraysize(mTexRefs)): a 257th distinct name would
  * overwrite the count.
  *
@@ -345,10 +345,10 @@ int cGraphicsMan::GetTextureID(char* name)
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_InitTextureFiles__FPvii);
+INCLUDE_ASM("render/graphicsman", InitTextureFiles__12cGraphicsManiPPCc);
 #ifdef SKIP_ASM
 /**
- * Sets the list of texture files that cGraphicsMan_GetTextureID searches and clears the cached references.
+ * Sets the list of texture files that cGraphicsMan::GetTextureID searches and clears the cached references.
  *
  * Stores @p fileNames in mTextureFiles and @p numFiles in mNumTextureFiles, and sets mNumTexRefs to 0.
  * cFERider::compileModel calls it with an empty list.
@@ -358,7 +358,7 @@ INCLUDE_ASM("render/graphicsman", cGraphicsMan_InitTextureFiles__FPvii);
  */
 void cGraphicsMan::InitTextureFiles(int numFiles, const char** fileNames)
 {
-    // ORIGINAL-PTR: the retail symbol cGraphicsMan_InitTextureFiles__FPvii mangles the file-name list as int, so the
+    // ORIGINAL-PTR: the retail symbol cGraphicsMan::InitTextureFiles mangles the file-name list as int, so the
     // original converted it back to the pointer too
     mTextureFiles = (void**)fileNames;
     mNumTextureFiles = numFiles;
@@ -367,13 +367,13 @@ void cGraphicsMan::InitTextureFiles(int numFiles, const char** fileNames)
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_ResetBlendedMatrixHistory);
+INCLUDE_ASM("render/graphicsman", ResetBlendedMatrixHistory__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Empties the blended-matrix history: frees m_blendedMatrixHistory (if any) and zeroes it and
  * m_blendedMatrixHistorySize.
  *
- * cAnimModel_compile calls it; cGraphicsMan_AddBlendedMatrix fills the history again.
+ * cAnimModel_compile calls it; cGraphicsMan::AddBlendedMatrix fills the history again.
  */
 void cGraphicsMan::ResetBlendedMatrixHistory()
 {
@@ -387,7 +387,7 @@ void cGraphicsMan::ResetBlendedMatrixHistory()
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_AddBlendedMatrix);
+INCLUDE_ASM("render/graphicsman", AddBlendedMatrix__12cGraphicsManP17tMdfBlendedMatrix);
 #ifdef SKIP_ASM
 /**
  * Adds a skinning blend matrix to the shared history, or reuses a near-identical one already there.
@@ -454,7 +454,7 @@ static inline int iabs_9A78(int v)
  * weights are compared crosswise. Possible bug: an inexact count 1 or 2 falls into this test and reads components such
  * a record does not have (the third, and for count 1 also the second).
  *
- * Callers: cGraphicsMan_AddBlendedMatrix (10, 20, 20) and cPS2GraphicsMan_ResolveCharModel (0, 0, 0).
+ * Callers: cGraphicsMan::AddBlendedMatrix (10, 20, 20) and cPS2GraphicsMan::ResolveCharModel (0, 0, 0).
  *
  * @param ap  the first blended-matrix record
  * @param bp  the second blended-matrix record
@@ -508,7 +508,7 @@ fail:
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_FlushRenderer);
+INCLUDE_ASM("render/graphicsman", FlushRenderer__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Spins until the renderer is idle: while virtual slot 18 returns 0, runs the app's execution manager's slot 11
@@ -549,7 +549,7 @@ void cGraphicsMan::RenderModel(const tInstanceRecord* obj, const t4Matrix* animM
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_RenderIndexedTriList);
+INCLUDE_ASM("render/graphicsman", RenderIndexedTriList__12cGraphicsManiiPCUcPC8t3VectorPC8t2VectorPC5tARGBRC8t3Vector);
 #ifdef SKIP_ASM
 struct t4VectorInit : t4Vector {
     t4VectorInit() {}
@@ -633,12 +633,12 @@ void cGraphicsMan::RenderIndexedTriList(int NumTris, int NumVerts, const unsigne
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_update__FPv);
+INCLUDE_ASM("render/graphicsman", update__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
  *
- * cPS2GraphicsMan_update calls it.
+ * cPS2GraphicsMan::update calls it.
  */
 void cGraphicsMan::update()
 {
@@ -646,7 +646,7 @@ void cGraphicsMan::update()
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_UploadTextures);
+INCLUDE_ASM("render/graphicsman", UploadTextures__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Calls the graphics manager's virtual slot 121, PlatformUploadTextures (the platform texture upload).
@@ -658,7 +658,7 @@ void cGraphicsMan::UploadTextures()
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_PurgeTextures);
+INCLUDE_ASM("render/graphicsman", PurgeTextures__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Calls the graphics manager's virtual slot 120, PlatformPurgeTextures (the platform texture purge).
@@ -670,7 +670,7 @@ void cGraphicsMan::PurgeTextures()
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_RenderSpline);
+INCLUDE_ASM("render/graphicsman", RenderSpline__12cGraphicsManRC8t4MatrixRC5tARGBi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only VU0 inline asm (4x4 matrix times vector).
@@ -742,7 +742,7 @@ void cGraphicsMan::RenderSpline(const t4Matrix& BezMat, const tARGB& color, int 
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_DeleteGridMesh__FPvi);
+INCLUDE_ASM("render/graphicsman", DeleteGridMesh__12cGraphicsManP9cGridMesh);
 #ifdef SKIP_ASM
 /**
  * Queues a grid mesh for deferred deletion: calls its cGarbageMan::Trash.
@@ -758,7 +758,7 @@ void cGraphicsMan::DeleteGridMesh(cGridMesh* gridMesh)
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_CreateScreenGrabTexture__FPvT0);
+INCLUDE_ASM("render/graphicsman", CreateScreenGrabTexture__12cGraphicsManR17tScreenGrabHandleUiUi);
 #ifdef SKIP_ASM
 /**
  * The base cGraphicsMan::CreateScreenGrabTexture: marks the handle empty (no memory, texture id kNoScreenGrab).
@@ -775,7 +775,7 @@ void cGraphicsMan::CreateScreenGrabTexture(tScreenGrabHandle& screenGrabHandle, 
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGarbageMan_Trash);
+INCLUDE_ASM("render/graphicsman", Trash__11cGarbageMan);
 #ifdef SKIP_ASM
 /**
  * Pushes the object onto the current deferred-delete list cGarbageMan::mCan[cGarbageMan::mCurCan].
@@ -792,7 +792,7 @@ void cGarbageMan::Trash()
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGarbageMan_Update);
+INCLUDE_ASM("render/graphicsman", Update__11cGarbageMan);
 #ifdef SKIP_ASM
 /**
  * Advances to the next of the four deferred-delete lists and deletes every object on it.
@@ -815,7 +815,7 @@ void cGarbageMan::Update()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/graphicsman", cGarbageMan_Purge);
+INCLUDE_ASM("render/graphicsman", Purge__11cGarbageMan);
 #ifdef SKIP_ASM
 /**
  * Empties all four deferred-delete lists by calling Update four times.
@@ -831,7 +831,7 @@ void cGarbageMan::Purge()
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cGraphicsMan_DeformMeshMatrix);
+INCLUDE_ASM("render/graphicsman", DeformMeshMatrix__12cGraphicsManR8t4Matrix);
 #ifdef SKIP_ASM
 /**
  * Applies the NIS deformation to a mesh matrix: when m_isInNIS[6] is set, multiplies @p mat by the deformation matrix

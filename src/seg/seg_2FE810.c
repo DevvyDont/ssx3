@@ -363,7 +363,7 @@ void *sceGsGetGParam(void);
  * Mode 0: resets the GS (CSR 0x200), stores the interlace, video mode and field/frame setting and the GS revision (CSR
  * bits 16..23), masks GS interrupts (GsPutIMR 0xFF00), removes the interrupt handler recorded in the block from INTC
  * line 2 and calls SetGsCrt. Mode 1: only flushes the GS (CSR 0x100). Mode 5: like mode 0 without the reset, the mask
- * and the handler removal. cPS2GraphicsMan_applyDisplayMode calls it.
+ * and the handler removal. cPS2GraphicsMan::applyDisplayMode calls it.
  *
  * @param mode  0, 1 or 5
  * @param interlace  interlace flag (bit 0 goes to SetGsCrt)
@@ -12873,7 +12873,7 @@ typedef union { float f; int bits; } FloatBits_D588;
  *
  * Up to pi/4 (bits 0x3F490FDA) it calls __kernel_tanf(x, 0, 1) directly; infinity and NaN give NaN (x - x). Larger
  * angles are reduced by __ieee754_rem_pio2f to a remainder and quadrant, and __kernel_tanf gets the remainder with 1 for even
- * quadrants or -1 (minus the cotangent) for odd ones. cPS2GraphicsMan_SetViewportPerspective takes the reciprocal of
+ * quadrants or -1 (minus the cotangent) for odd ones. cPS2GraphicsMan::SetViewportPerspective takes the reciprocal of
  * its result for the field of view.
  *
  * @param x  the angle in radians
@@ -12915,8 +12915,8 @@ extern int *__errno(void);
  * positive, it fills an error record (name D_00499070, both arguments @p x, result -3.4e38 in SVID mode 0 or 0 -
  * __infinity otherwise). For 0 the type is 2 (singularity) and errno (__errno) becomes 34 in POSIX mode 2, else
  * 33 when matherr returns 0; below 0 the type is 1 (domain) with errno 33. A non-zero err field overrides errno.
- * The double arithmetic runs through the soft-float routines (dpcmp, dpsub). cPS2GraphicsMan_AddTexture uses it to pick
- * a texture's mip level.
+ * The double arithmetic runs through the soft-float routines (dpcmp, dpsub). cPS2GraphicsMan::AddTexture uses it to
+ * pick a texture's mip level.
  *
  * @param x  the value
  * @return the logarithm, or the error record's result

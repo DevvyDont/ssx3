@@ -258,8 +258,8 @@ bool cUITextScroll::onInput(const cUIInput* input)
 //100%
 INCLUDE_ASM("ui/uitextscroll", cUITextScroll_render2D);
 #ifdef SKIP_ASM
-extern "C" float cFont_textExtent1(void* font, int str, void* out, int flags, float sx, float sy);
-extern "C" void cFont_text1(void* font, float x, float y, int str);
+extern "C" float textExtent1__5cFontPCUsPviff(void* font, int str, void* out, int flags, float sx, float sy);
+extern "C" void text1__5cFontffPCUs(void* font, float x, float y, int str);
 
 struct sV3_1588 {
     float x, y, z;
@@ -324,13 +324,13 @@ void cUITextScroll::render2D(float x, float y)
         int str = ((int*)mpLineOffset)[i + mLinesOffset];
         i++;
         tRect textBounds;
-        cFont_textExtent1(font, str, &textBounds, 0, mScale.x, mScale.y);
+        textExtent1__5cFontPCUsPviff(font, str, &textBounds, 0, mScale.x, mScale.y);
         sV3_1588 size(textBounds.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                 0.0f);
         sV3_1588 drawPos = pos;
         applyPivot((t3Vector*)&drawPos, *(const t3Vector*)&size);
         pos.y += lineH;
-        cFont_text1(font, drawPos.x, drawPos.y + mPixelOffset, str);
+        text1__5cFontffPCUs(font, drawPos.x, drawPos.y + mPixelOffset, str);
     } while (i < rows);
     if (((void*)mpScrollBar) != 0) {
         ((cUIScrollBar*)mpScrollBar)->setValues(mLinesOffset, rows, mLineSize);

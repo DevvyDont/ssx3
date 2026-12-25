@@ -17,14 +17,14 @@ extern char* cGraphicsMan_TheGraphicsMan_raw __asm__("cGraphicsMan_TheGraphicsMa
 void cMemMan_free(void*);
 // MEM_fill is memset; the fill value is passed as an unsigned int here.
 extern "C" void MEM_fill_u(void* dst, unsigned int c, int n) __asm__("MEM_fill");
-void func_00369890(void* gfx, int n, int items) __asm__("cGraphicsMan_InitTextureFiles__FPvii");
+void func_00369890(void* gfx, int n, int items) __asm__("InitTextureFiles__12cGraphicsManiPPCc");
 extern "C" void func_00418EF8(void* base, int n, int size, int (*cmp)(void*, void*)) __asm__("qsort");
 void* MEM_copy_view(void* d, const void* s, int n) __asm__("MEM_copy");
 // Defined in the unit when this draft was scored (now compareAnimModelPartIds).
 extern "C" int func_0030DB90(void* self, void* a1) __asm__("compareAnimModelPartIds");
 extern "C" void SHAPE_name(void* item, int j, void* out);
-extern "C" void func_003696C8(void* gfx, void* in) __asm__("cGraphicsMan_GetTextureID");
-extern "C" void func_003698A0(void* gfx) __asm__("cGraphicsMan_ResetBlendedMatrixHistory");
+extern "C" void func_003696C8(void* gfx, void* in) __asm__("GetTextureID__12cGraphicsManPc");
+extern "C" void func_003698A0(void* gfx) __asm__("ResetBlendedMatrixHistory__12cGraphicsMan");
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy).
 static inline void CopyMat_comp(void* d, const void* s)

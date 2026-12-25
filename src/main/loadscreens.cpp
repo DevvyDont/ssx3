@@ -884,7 +884,7 @@ static inline void clear_2C98(int* p)
  * Starts the start screen: uploads textures, resets the display tick count (+0x14) and turns off depth fog, screen tint
  * and light glow.
  *
- * Calls cGraphicsMan_UploadTextures, clears cDepthFog::m_Enable, cScreenTint::m_Enable and cLightGlow::m_Enable and
+ * Calls cGraphicsMan::UploadTextures, clears cDepthFog::m_Enable, cScreenTint::m_Enable and cLightGlow::m_Enable and
  * sets the clear colour to (0, 0, 0) (SetScreenClearColour, slot 15). GainFocus slot (+0x2C) of cStartScreen_vtbl.
  */
 void cStartScreen::gainFocus()
@@ -939,7 +939,7 @@ INCLUDE_ASM("main/loadscreens", purge__12cStartScreen);
  * Purges the start screen: flushes the renderer, destroys the UI engine and purges textures.
  *
  * Calls GrMan's FlushRenderer (slot 19), deletes the UI engine mpUI when set, clears the pointer and calls
- * cGraphicsMan_PurgeTextures. Purge slot (+0x1C) of cStartScreen_vtbl.
+ * cGraphicsMan::PurgeTextures. Purge slot (+0x1C) of cStartScreen_vtbl.
  */
 void cStartScreen::purge()
 {
@@ -1181,7 +1181,7 @@ INCLUDE_ASM("main/loadscreens", gainFocus__15cGameLoadScreen);
 /**
  * Starts the game load screen: uploads textures, starts the game load, turns off depth fog and clears to black.
  *
- * Calls cGraphicsMan_UploadTextures and cSSXApp::startGameLoad(SSXApp), clears cDepthFog::m_Enable, sets the clear
+ * Calls cGraphicsMan::UploadTextures and cSSXApp::startGameLoad(SSXApp), clears cDepthFog::m_Enable, sets the clear
  * colour (0, 0, 0) (SetScreenClearColour, slot 15) and calls cSSXAudio_StartLoadingLoop on the audio
  * (cAudioInterface_bxAudio). GainFocus slot (+0x2C) of cGameLoadScreen_vtbl.
  */
@@ -1225,7 +1225,7 @@ INCLUDE_ASM("main/loadscreens", purge__15cGameLoadScreen);
  * textures.
  *
  * Calls GrMan's FlushRenderer (slot 19), deletes the UI engine mpUI when set (the pointer is not cleared), removes each
- * non-zero texture id of the pair at +0x10 (RemoveTexture, slot 50), calls cGraphicsMan_PurgeTextures and
+ * non-zero texture id of the pair at +0x10 (RemoveTexture, slot 50), calls cGraphicsMan::PurgeTextures and
  * cSSXAudio_StopLoadingLoop(audio, 1.0) on the audio (cAudioInterface_bxAudio). Purge slot (+0x1C) of
  * cGameLoadScreen_vtbl.
  */
@@ -1416,7 +1416,7 @@ static inline int loadTex_3640(char* data, const char* name)
  * (cBENewPlayerInterface::getPlayerCharID()) into +0x10 and +0x14. Each file is "%s%s.ssh" of the character's name
  * cFELoadScreen::riderNameTable[id] and a suffix (cFELoadScreen::flatSuffix, "_flat", for type 1;
  * cFELoadScreen::smallFlatSuffix for type 2), loaded with FILE_loadpackz()
- * and uploaded through the graphics manager's slot 46 (cPS2GraphicsMan_AddTexture) as "CharaPics"; the file buffer is then freed.
+ * and uploaded through the graphics manager's slot 46 (cPS2GraphicsMan::AddTexture) as "CharaPics"; the file buffer is then freed.
  * cFELoadScreen::load() calls it with 1 or 2 depending on the screen it pushes.
  *
  * @param type  1 for the single-player portrait, 2 for the two online players' portraits
@@ -1466,9 +1466,9 @@ INCLUDE_ASM("main/loadscreens", gainFocus__13cFELoadScreen);
 /**
  * Starts loading the front end when the load screen gains focus.
  *
- * Uploads the textures (cGraphicsMan_UploadTextures()), starts the front-end load (cSSXApp::startFELoad()), turns depth
- * fog off, sets the graphics manager's clear colour to black (slot 15 with (0, 0, 0)) and calls cSSXAudio_StartLoadingLoop on the
- * audio object. The object itself is not used, so the C takes no arguments.
+ * Uploads the textures (cGraphicsMan::UploadTextures()), starts the front-end load (cSSXApp::startFELoad()), turns
+ * depth fog off, sets the graphics manager's clear colour to black (slot 15 with (0, 0, 0)) and calls
+ * cSSXAudio_StartLoadingLoop on the audio object. The object itself is not used, so the C takes no arguments.
  */
 void cFELoadScreen::gainFocus()
 {
@@ -1491,7 +1491,7 @@ INCLUDE_ASM("main/loadscreens", purge__13cFELoadScreen);
  *
  * Flushes the renderer (graphics manager slot 19), removes SplashTexID when it is >= 0 (slot 50, RemoveTexture),
  * deletes the UI engine mpUI, removes the two mTexID ids when non-zero, purges the textures
- * (cGraphicsMan_PurgeTextures()) and calls cSSXAudio_StopLoadingLoop on the audio object with 1.0.
+ * (cGraphicsMan::PurgeTextures()) and calls cSSXAudio_StopLoadingLoop on the audio object with 1.0.
  */
 void cFELoadScreen::purge()
 {

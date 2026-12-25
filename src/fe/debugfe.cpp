@@ -1382,13 +1382,13 @@ extern "C" int isFirstTimeWC__C21cBENewPlayerInterfacei(void* iface, int i);
 extern "C" int getControllerMapping__C21cBENewPlayerInterfacei(void* iface, int i);
 extern "C" char* getName__21cBECharacterInterfacei(void* iface, int i);
 extern "C" void renderImage__14cBackgroundMan(void* self);
-extern "C" void cFont_textf(void* self, float x, float y, const char* fmt, ...);
-extern "C" void cFont_textf1(void* self, float x, float y, float sx, float sy, const char* str, int n);
-extern "C" void cFont_centertextf(void* self, float x, float y, const char* fmt, ...);
-extern "C" void cFont_righttextf(void* self, float x, float y, const char* fmt, ...);
+extern "C" void textf__5cFontffPCce(void* self, float x, float y, const char* fmt, ...);
+extern "C" void textf1__5cFontffffPCce(void* self, float x, float y, float sx, float sy, const char* str, int n);
+extern "C" void centertextf__5cFontffPCce(void* self, float x, float y, const char* fmt, ...);
+extern "C" void righttextf__5cFontffPCce(void* self, float x, float y, const char* fmt, ...);
 extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* info);
-extern "C" void cFont_text(void* self, float x, float y, const char* str);
-extern "C" void cFont_centertext(void* self, float x, float y, const char* str);
+extern "C" void text__5cFontffPCc(void* self, float x, float y, const char* str);
+extern "C" void centertext__5cFontffPCc(void* self, float x, float y, const char* str);
 extern "C" void cFont_righttext(void* self, const char* str, float x, float y);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
@@ -1451,59 +1451,59 @@ extern "C" void cDebugMenuScreen_draw(cDebugMenuScreen* self)
 
     __SIZE_TYPE__ hi = (__SIZE_TYPE__)self + 0x8000;
     font->setColor(*(int*)(hi + 0xc1c) == 0 ? selectColor : normalColor);
-    cFont_text(font, 60.0f, y, str_Game_Path);
+    text__5cFontffPCc(font, 60.0f, y, str_Game_Path);
     cFont_righttext(font, getPathName__C19cBENewRaceInterface(newRace), 580.0f, y);
     y += lineheight;
     font->setColor(self->SelectedItem == 1 ? selectColor : normalColor);
-    cFont_text(font, 60.0f, y, str_Game_Mode);
+    text__5cFontffPCc(font, 60.0f, y, str_Game_Mode);
     cFont_righttext(font, getModeName__C19cBENewRaceInterface(newRace), 580.0f, y);
     y += lineheight;
     font->setColor(self->SelectedItem == 2 ? selectColor : normalColor);
-    cFont_text(font, 60.0f, y, str_Game_Event);
+    text__5cFontffPCc(font, 60.0f, y, str_Game_Event);
     cFont_righttext(font, getEventName__C19cBENewRaceInterface(newRace), 580.0f, y);
     y += lineheight;
     font->setColor(self->SelectedItem == 3 ? selectColor : normalColor);
-    cFont_text(font, 60.0f, y, str_1st_Time_WC_Flag);
-    cFont_righttextf(font, 580.0f, y, str_pct_d_b, isFirstTimeWC__C21cBENewPlayerInterfacei(intPlayer, 0));
+    text__5cFontffPCc(font, 60.0f, y, str_1st_Time_WC_Flag);
+    righttextf__5cFontffPCce(font, 580.0f, y, str_pct_d_b, isFirstTimeWC__C21cBENewPlayerInterfacei(intPlayer, 0));
     y += lineheight;
     if (cBENewRaceInterface_bIsBamLocation != 0)
         sprintf(buf, str_pct_s_pct_s_pct_s, getLocation__C19cBENewRaceInterface(newRace) + 4, getLocation__C19cBENewRaceInterface(newRace) + 0x44, getLocation__C19cBENewRaceInterface(newRace) + 0x34);
     else
         sprintf(buf, str_pct_s_pct_s_b, getLocation__C19cBENewRaceInterface(newRace) + 0x34, getLocation__C19cBENewRaceInterface(newRace) + 0x34);
     font->setColor(self->SelectedItem == 4 ? selectColor : normalColor);
-    cFont_text(font, 60.0f, y, str_Track);
+    text__5cFontffPCc(font, 60.0f, y, str_Track);
     cFont_righttext(font, buf, 580.0f, y);
     y += lineheight;
     font->setColor(self->SelectedItem == 5 ? selectColor : normalColor);
-    cFont_text(font, 60.0f, y, str_Character);
+    text__5cFontffPCc(font, 60.0f, y, str_Character);
     cFont_righttext(font, getName__21cBECharacterInterfacei(character, 0), 580.0f, y);
     y += lineheight;
     font->setColor(self->SelectedItem == 6 ? selectColor : normalColor);
-    cFont_text(font, 60.0f, y, str_Control_Map);
-    cFont_righttextf(font, 580.0f, y, str_pct_d_b, getControllerMapping__C21cBENewPlayerInterfacei(intPlayer, 0));
+    text__5cFontffPCc(font, 60.0f, y, str_Control_Map);
+    righttextf__5cFontffPCce(font, 580.0f, y, str_pct_d_b, getControllerMapping__C21cBENewPlayerInterfacei(intPlayer, 0));
     y += lineheight;
     font->setColor(self->SelectedItem == 7 ? selectColor : normalColor);
-    cFont_text(font, 60.0f, y, str_Board);
+    text__5cFontffPCc(font, 60.0f, y, str_Board);
     cFont_righttext(font, cDebugMenuScreen_boardNameTable[self->CurrentBoard], 580.0f, y);
     y += lineheight;
     font->setColor(self->SelectedItem == 8 ? selectColor : normalColor);
-    cFont_text(font, 60.0f, y, str_Number_of_AI_riders);
-    cFont_righttextf(font, 580.0f, y, str_pct_d_b, cBENewRaceInterface_newRace.iNumberAI);
+    text__5cFontffPCc(font, 60.0f, y, str_Number_of_AI_riders);
+    righttextf__5cFontffPCce(font, 580.0f, y, str_pct_d_b, cBENewRaceInterface_newRace.iNumberAI);
     y += lineheight;
     font->setColor(self->SelectedItem == 9 ? selectColor : normalColor);
-    cFont_text(font, 60.0f, y, str_Screen_Calibration);
-    cFont_righttextf(font, 580.0f, y, str_pct_d_b, self->CurrentBack);
+    text__5cFontffPCc(font, 60.0f, y, str_Screen_Calibration);
+    righttextf__5cFontffPCce(font, 580.0f, y, str_pct_d_b, self->CurrentBack);
     y += lineheight;
     font->setColor(self->SelectedItem == 10 ? selectColor : normalColor);
-    cFont_text(font, 60.0f, y, str_HDTV);
+    text__5cFontffPCc(font, 60.0f, y, str_HDTV);
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-        cFont_righttextf(font, 580.0f, y, str_pct_s, ps2GraphicsMan->GetDTV() ? str_On_480p : str_Off_NTSC);
+        righttextf__5cFontffPCce(font, 580.0f, y, str_pct_s, ps2GraphicsMan->GetDTV() ? str_On_480p : str_Off_NTSC);
     }
     y += lineheight;
     font->setColor(self->SelectedItem == 11 ? selectColor : normalColor);
-    cFont_text(font, 60.0f, y, str_Playlist);
-    cFont_righttextf(font, 580.0f, y, str_pct_s,
+    text__5cFontffPCc(font, 60.0f, y, str_Playlist);
+    righttextf__5cFontffPCce(font, 580.0f, y, str_pct_s,
         ((char*)cAudioInterface::bxAudio()) + (self->CurrentPlaylist * 20 + 24740));
     y += lineheight;
     unsigned int ip = 0;
@@ -1516,14 +1516,14 @@ extern "C" void cDebugMenuScreen_draw(cDebugMenuScreen* self)
         font->setColor(self->SelectedItem == 12 ? selectColor : normalColor);
     else
         font->setColor(self->SelectedItem == 12 ? selectColor : disabledColor);
-    cFont_textf(font, 60.0f, y, str_Network_pct_s, ipbuf);
-    cFont_righttextf(font, 580.0f, y, str_pct_s, modes.name[self->NetworkMode]);
+    textf__5cFontffPCce(font, 60.0f, y, str_Network_pct_s, ipbuf);
+    righttextf__5cFontffPCce(font, 580.0f, y, str_pct_s, modes.name[self->NetworkMode]);
     y += lineheight;
     y += 5.0f;
     font->setColor(self->SelectedItem == 13 ? selectColor : disabledColor);
-    cFont_centertextf(font, 320.0f, y, str_Lobby);
+    centertextf__5cFontffPCce(font, 320.0f, y, str_Lobby);
     font->setColor(self->SelectedItem == 14 ? selectColor : normalColor);
-    cFont_centertextf(font, 320.0f, y + lineheight, str_Real_Front_End);
+    centertextf__5cFontffPCce(font, 320.0f, y + lineheight, str_Real_Front_End);
     if ((int)SSXApp->LoadingModule == 0) {
         tARGB promptColour;
         promptColour.A = 1.0f;
@@ -1531,7 +1531,7 @@ extern "C" void cDebugMenuScreen_draw(cDebugMenuScreen* self)
         promptColour.G = 0.9f;
         promptColour.B = 0.0f;
         font->setColor(promptColour);
-        cFont_centertext(font, 320.0f, 420.0f, str_press_start_to_play);
+        centertext__5cFontffPCc(font, 320.0f, 420.0f, str_press_start_to_play);
     }
     tARGB animCountColour;
     animCountColour.A = 1.0f;
@@ -1539,7 +1539,7 @@ extern "C" void cDebugMenuScreen_draw(cDebugMenuScreen* self)
     animCountColour.G = 0.5f;
     animCountColour.B = 0.5f;
     font->setColor(animCountColour);
-    cFont_textf1(font, 60.0f, 420.0f, 0.5f, 0.5f, str_Anims_pct_d, 7);
+    textf1__5cFontffffPCce(font, 60.0f, 420.0f, 0.5f, 0.5f, str_Anims_pct_d, 7);
 }
 #endif
 
@@ -2648,7 +2648,7 @@ static inline int isEq17E5C8(int a, int b) { return a == b; }
  * console's address.
  *
  * Uses the debug front end's font (SSXApp->DebugFE->Font), setting its Scale to BaseScale times a factor and its Color
- * (tARGB) before each part. By mState it centres a red (0.9, 0.2, 0.2) line at scale 1.5 (cFont_centertext):
+ * (tARGB) before each part. By mState it centres a red (0.9, 0.2, 0.2) line at scale 1.5 (cFont::centertext):
  * "Connecting to network" (0, 1), "Connecting to lobby" (2), "Creating account" (4), "Authenticating account" (5),
  * "Selecting Persona" (7), "Creating Persona" (8), "Deleting Persona" (9) and "Selecting Room" (11) at (320, 200);
  * "Waiting for reponse" (13) and "Challenge Declined!" (17) at (320, 100). The error states 18 "Error Connecting!", 19
@@ -3053,7 +3053,7 @@ struct tRGBInit : tRGB {
 /**
  * Gives the debug front end focus: uploads the textures, clears cDepthFog::m_Enable and sets a black clear colour.
  *
- * Calls cGraphicsMan_UploadTextures (On Tour cGraphicsMan::UploadTextures), then GrMan's SetScreenClearColour with
+ * Calls cGraphicsMan::UploadTextures (On Tour cGraphicsMan::UploadTextures), then GrMan's SetScreenClearColour with
  * (0, 0, 0).
  */
 void cDebugFE::gainFocus()

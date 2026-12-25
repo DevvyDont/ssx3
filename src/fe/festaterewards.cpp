@@ -4133,7 +4133,7 @@ INCLUDE_ASM("fe/festaterewards", updateTexturesLoad__18cFEStateTrophyRoom);
  *
  * For each of the five cache slots (+0x74) still pending whose file has loaded (cFEBoltFileManager::isFileLoaded on RealFE + 0x1A70, bank
  * +0x50) it creates the texture "trph" from the first shape of the shape file cFEBoltFileManager::getFileDataValue returns (tbl[0].offset)
- * through GrMan's vtable slot 46 (cPS2GraphicsMan_AddTexture in cPS2GraphicsMan_vtbl) into +0x60[i], releases the file
+ * through GrMan's vtable slot 46 (cPS2GraphicsMan::AddTexture in cPS2GraphicsMan_vtbl) into +0x60[i], releases the file
  * (cFEBoltFileManager::releaseFile), sets the slot to -1, decrements the pending count (+0x5C) and redraws the selected row's picture
  * (cFEStateTrophyRoom::updateBigArt with +0x9C). Called from cFEStateTrophyRoom::onUpdate.
  *
@@ -4165,7 +4165,7 @@ INCLUDE_ASM("fe/festaterewards", purgeTextures__18cFEStateTrophyRoom);
 /**
  * Releases the trophy room's five images.
  *
- * Each texture (+0x60) is removed with GrMan's vtable slot 50 (cPS2GraphicsMan_RemoveTexture) and each cached file
+ * Each texture (+0x60) is removed with GrMan's vtable slot 50 (cPS2GraphicsMan::RemoveTexture) and each cached file
  * (+0x74) released with cFEBoltFileManager::releaseFile (RealFE + 0x1A70, bank +0x50); both are set to -1. Called by
  * cFEStateTrophyRoom__cFEStateTrophyRoom.
  */

@@ -9,7 +9,7 @@
 // cTube::m_R/G/B); render rebuilds them from the points and draws two strips through graphics slots 71 and 73.
 // EA's source file is unknown (the preview's assert strings do not name it); On Tour compiles it in
 // render/all_in_one_render.cpp and retail keeps it in splat unit render/simpletube (0x00372520 ctor .. 0x003726C8
-// render), plus setPosition (cSimpleTube_setPosition) in render/all_in_one_render, hence render/.
+// render), plus setPosition (cSimpleTube::setPosition) in render/all_in_one_render, hence render/.
 //
 // Size 0xC: [R] cFlexBridgeNode's two ctors do new (0xC, "Tube") cSimpleTube(segments)
 // (src/object/flexbridgenode.cpp); the ctor writes 0x0-0x8. On Tour: 0xC, same offsets.
@@ -17,10 +17,10 @@
 // the inline base destructors leave cVisualEffect_vtbl: cTube's own vtable store is dead).
 // g++ 2.95 puts the vptr at 0x0 (the first class with virtuals has no data). Vtable cSimpleTube_vtbl (0x00493068,
 // 5 slots): 1 dtor _$_11cSimpleTube, 2 update cTube_update__FPv (calls updateColours), 3 render
-// cSimpleTube_render, 4 deferredRender cVisualEffect_deferredRender__FPv, 5 setPosition cSimpleTube_setPosition.
+// cSimpleTube::render, 4 deferredRender cVisualEffect_deferredRender__FPv, 5 setPosition cSimpleTube::setPosition.
 //
 // A real class (g++'s vptr bound to cSimpleTube_vtbl by the equate below). Evidence tags:
-//   [R] retail ctor cSimpleTube_cSimpleTube, dtor _$_11cSimpleTube and the 0xC allocation;
+//   [R] retail ctor cSimpleTube::cSimpleTube, dtor _$_11cSimpleTube and the 0xC allocation;
 //   [P] none (no paired methods, no inline accessors);
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (class cSimpleTube 0xC: m_numSegments 0x4, m_positions 0x8; static m_vertices[262],
@@ -38,15 +38,16 @@ struct cSimpleTube : cTube {
     int m_numSegments;              // 0x4 [O]; [R] the ctor stores its count argument; [U] render: the strips use
                                     //     m_numSegments + 1 points (m_positions[0 .. m_numSegments])
     t4Vector* m_positions;          // 0x8 [O]; [R] ctor 0; [U] the dtor frees it (cMemMan_free) when set, render reads
-                                    //     the points (lq), setPosition (cSimpleTube_setPosition) stores m_positions[id]
+                                    //     the points (lq), setPosition (cSimpleTube::setPosition) stores
+                                    //     m_positions[id]
 
     // Methods bound to their retail symbols by asm labels; the virtuals in cSimpleTube_vtbl's slot order (2 is
     // cTube's update, 4 cVisualEffect's deferredRender).
-    cSimpleTube(int numSegments) __asm__("cSimpleTube_cSimpleTube");
+    cSimpleTube(int numSegments);
     virtual ~cSimpleTube();                                                         // 1
-    virtual void render() __asm__("cSimpleTube_render");                            // 3
-    virtual void setPosition(int index, t4Vector& src) __asm__("cSimpleTube_setPosition"); // 5
-    void* updateColours() __asm__("cSimpleTube_updateColours");
+    virtual void render();                            // 3
+    virtual void setPosition(int index, t4Vector& src); // 5
+    void* updateColours();
 
     static int m_initialized __asm__("cSimpleTube_m_initialized");
     static tBxVertex m_vertices[] __asm__("cSimpleTube_m_vertices");

@@ -39,7 +39,7 @@ struct cMultiParticle {
                                     //       with -1; unloadSection compares each id's low byte (section); dtor
                                     //       cMemMan_free
     cStaticEmitter* Emitter;        // 0x010 [O]; [U] setupMultiParticle: cMemMan_alloc(0x190, "Emitter") +
-                                    //       cStaticEmitter_cStaticEmitter; update/render/replay; dtor calls its virtual dtor (slot 1,
+                                    //       cStaticEmitter::cStaticEmitter; update/render/replay; dtor calls its virtual dtor (slot 1,
                                     //       flags 3)
     char unk_014[0xC];              // 0x014 padding (BoundBox is 16-aligned)
     tBoundBox BoundBox;             // 0x020 [O]; [R] ctor copies Emitter->BoundBox; [U] render offsets it by each

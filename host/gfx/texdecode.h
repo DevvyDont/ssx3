@@ -68,7 +68,7 @@ int GfxGsAddress(int bpp, int x, int y, int bw);
 /** The bits per texel of eGfxTexelFormat @p format (32, 24, 16, 8, 4), or 0. */
 int GfxTexelBits(int format);
 
-/** The stored bytes of mip level @p level of @p src (each level at least 256 bytes: cTextureMan_buildPixelUpload). */
+/** The stored bytes of mip level @p level of @p src (each level at least 256 bytes: cTextureMan::buildPixelUpload). */
 const unsigned char* GfxLevelData(const sGfxTexSource* src, int level);
 
 /** The PSMCT32 image a swizzled (INDEX8S / INDEX4S) level is uploaded as: its width and height (TEXTURES.md §4). */

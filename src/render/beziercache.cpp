@@ -49,9 +49,9 @@ struct sPtElem2B30 {
  * Constructs the Bezier patch cache that cPS2BezierMan embeds at +0x10 (mPatchCache): clears its three record pointers.
  *
  * Zeroes the 4x4, 6x6 and 8x8 record arrays at +0xC, +0x10 and +0x14 (the preview's asserts name them m4x4CacheRecord,
- * m6x6CacheRecord, m8x8CacheRecord and check they are NULL before cBezierCache_allocateCaches allocates them). The six placement-new
+ * m6x6CacheRecord, m8x8CacheRecord and check they are NULL before cBezierCache::allocateCaches allocates them). The six placement-new
  * array constructions (4, 6 and 8 t4Vectors, twice: the basis and derivative-basis tables) compile to empty loops;
- * their offsets in the C (+0x20 to +0x1E0) do not match where cBezierCache_allocateCaches keeps the tables (+0x70, +0x1F0), which is
+ * their offsets in the C (+0x20 to +0x1E0) do not match where cBezierCache::allocateCaches keeps the tables (+0x70, +0x1F0), which is
  * harmless since they emit no stores. cPS2BezierMan_cPS2BezierMan calls it.
  */
 cBezierCache::cBezierCache()
@@ -69,7 +69,7 @@ cBezierCache::cBezierCache()
 #endif
 
 //100%
-INCLUDE_ASM("render/beziercache", cBezierCache_allocateCaches);
+INCLUDE_ASM("render/beziercache", allocateCaches__12cBezierCacheiiiiii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -103,7 +103,7 @@ struct sBzUV8_2B78 { sBzV2_2B78 p[8][8]; };
  * The normal cache is optional per order: when @p nn4, @p nn6 or @p nn8 is positive it allocates that many normal grids
  * ("4x4NrmCache", +0x1B4) and a free list ("4x4FreeNrmList", +0x1C0, top +0x1D8) filled with every index; the sizes go
  * to +0x1A8. The derivative tables at +0x1F0/+0x230/+0x290 hold (3t^2, 2t, 1, 0), with pointers at +0x310.
- * cPS2BezierMan_Init calls it with 900, 220, 140 records and 0, 146, 93 normal grids.
+ * cPS2BezierMan::Init calls it with 900, 220, 140 records and 0, 146, 93 normal grids.
  *
  * @param count4x4  number of 4x4 cache records
  * @param count6x6  number of 6x6 cache records
@@ -294,7 +294,7 @@ void cBezierCache::allocateCaches(int count4x4, int count6x6, int count8x8, int 
 #endif
 
 //100%
-INCLUDE_ASM("render/beziercache", cBezierCache_freeCaches);
+INCLUDE_ASM("render/beziercache", freeCaches__12cBezierCache);
 #ifdef SKIP_ASM
 // Frees one patch size's three tables (each only when allocated), then clears the three pointers.
 #define BZ_FREE_TABLES(t4, t6, t8) \
@@ -308,7 +308,7 @@ INCLUDE_ASM("render/beziercache", cBezierCache_freeCaches);
 /**
  * Frees every buffer of the Bezier patch cache and clears the pointers.
  *
- * Covers the seven three-pointer sets that cBezierCache_allocateCaches allocates: the records (+0xC), free lists (+0x24), position
+ * Covers the seven three-pointer sets that cBezierCache::allocateCaches allocates: the records (+0xC), free lists (+0x24), position
  * grids (+0x48), UV grids (+0x54), lightmap UV grids (+0x60), normal grids (+0x1B4) and normal free lists (+0x1C0);
  * each non-null pointer goes to cMemMan_free and is then set to 0. No caller in retail references it.
  */
@@ -325,14 +325,14 @@ void cBezierCache::freeCaches()
 #endif
 
 //100%
-INCLUDE_ASM("render/beziercache", cBezierCache_clearRecords);
+INCLUDE_ASM("render/beziercache", clearRecords__12cBezierCache);
 #ifdef SKIP_ASM
 /**
  * Empties the Bezier patch cache: zero-fills the records and refills both free lists with every index.
  *
  * Zero-fills the 4x4, 6x6 and 8x8 record arrays (+0xC, 12 bytes each, counts from +0x0), resets the free-list tops
  * (+0x3C) and pushes every record index again, marks every record's normal entry -1 and clears its other two words,
- * then does the same for the normal free lists (+0x1CC, tops +0x1D8, counts +0x1A8). cPS2BezierMan_Reset calls it on
+ * then does the same for the normal free lists (+0x1CC, tops +0x1D8, counts +0x1A8). cPS2BezierMan::Reset calls it on
  * mPatchCache.
  */
 void cBezierCache::clearRecords()
@@ -461,7 +461,7 @@ extern "C" void blendTransformPointXYZW(void* self, sPtVec4_3EA8* points, sPtMtx
 #endif
 
 //100%
-INCLUDE_ASM("render/beziercache", cBezierCache_evalPatchPositions);
+INCLUDE_ASM("render/beziercache", evalPatchPositions__12cBezierCacheP12tPatchRecordP8t3Vectori);
 #ifdef SKIP_ASM
 /**
  * Evaluates a cubic Bezier patch on an order x order grid into a position cache entry (VU0 macro code).
@@ -557,7 +557,7 @@ void cBezierCache::evalPatchPositions(tPatchRecord* mat, t3Vector* out, int idx)
 #endif
 
 //100%
-INCLUDE_ASM("render/beziercache", cBezierCache_fillPatchUVs);
+INCLUDE_ASM("render/beziercache", fillPatchUVs__12cBezierCacheP12tPatchRecordP8t2Vectori);
 #ifdef SKIP_ASM
 struct sV2_4298 {
     float x, y;
@@ -615,7 +615,7 @@ void cBezierCache::fillPatchUVs(tPatchRecord* src, t2Vector* uvs, int idx)
 #endif
 
 //100%
-INCLUDE_ASM("render/beziercache", cBezierCache_fillPatchLightmapUVs);
+INCLUDE_ASM("render/beziercache", fillPatchLightmapUVs__12cBezierCacheP12tPatchRecordP8t2Vectori);
 #ifdef SKIP_ASM
 struct sPtVec2 {
     float x, y;
@@ -660,7 +660,7 @@ void cBezierCache::fillPatchLightmapUVs(tPatchRecord* patch, t2Vector* uvs, int 
 #endif
 
 //100%
-INCLUDE_ASM("render/beziercache", cBezierCache_computePatchNormals);
+INCLUDE_ASM("render/beziercache", computePatchNormals__12cBezierCacheP12tPatchRecordP8t3Vectori);
 #ifdef SKIP_ASM
 struct sPatchOut4518 {
     float x, y, z;
@@ -835,7 +835,7 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
 #endif
 
 //100%
-INCLUDE_ASM("render/beziercache", cBezierCache_cachePatch);
+INCLUDE_ASM("render/beziercache", cachePatch__12cBezierCacheP12tPatchRecordiii);
 #ifdef SKIP_ASM
 // Pops a record index from the free list of patch order @p idx; -1 when the list is empty.
 static inline int PopSlot_47A0(cBezierCache* cache, int idx)
@@ -911,7 +911,7 @@ static inline t3Vector* NrmOf_47A0(cBezierCache* cache, int idx, int slot)
  * stores @p mat in the record, the index in the patch's m_sCacheRecord[@p idx], and ORs 0xC | (1 << @p bit) into the
  * record's flags (marked in use for two ageing passes of ageRecords). With @p normals it also pops a normal-grid
  * index, fills it with computePatchNormals and stores it in the record. Likely bug: there is no check for an empty free
- * list (the preview asserts mFreeListSP[Size] > 0), so a full cache writes entry -1. cPS2BezierMan_DrawPatches
+ * list (the preview asserts mFreeListSP[Size] > 0), so a full cache writes entry -1. cPS2BezierMan::DrawPatches
  * calls it for each queued patch without a cached slot.
  *
  * @param mat  the patch record (tPatchRecord)
@@ -944,13 +944,13 @@ int cBezierCache::cachePatch(tPatchRecord* mat, int idx, int bit, int normals)
 #endif
 
 //100%
-INCLUDE_ASM("render/beziercache", cBezierCache_markPatchesUsed);
+INCLUDE_ASM("render/beziercache", markPatchesUsed__12cBezierCacheiP17tBezierPatchEntryii);
 #ifdef SKIP_ASM
 /**
  * Marks the cached records of a list of queued patches as used in this frame and view.
  *
  * For each of the @p count entries of @p items whose cache record (mCacheRecord) is not negative, ORs 0xC | (1 <<
- * @p bit) into that record's mFlags in mCacheRecord[@p idx]. cPS2BezierMan_DrawPatches calls it for the 4x4, 6x6 and
+ * @p bit) into that record's mFlags in mCacheRecord[@p idx]. cPS2BezierMan::DrawPatches calls it for the 4x4, 6x6 and
  * 8x8 lists; markMixedPatchesUsed is the same for the mixed-edge list.
  *
  * @param count  number of queued patches
@@ -972,13 +972,13 @@ void cBezierCache::markPatchesUsed(int count, tBezierPatchEntry* items, int idx,
 #endif
 
 //100%
-INCLUDE_ASM("render/beziercache", cBezierCache_markMixedPatchesUsed);
+INCLUDE_ASM("render/beziercache", markMixedPatchesUsed__12cBezierCacheiP22tBezierMixedPatchEntryii);
 #ifdef SKIP_ASM
 /**
  * Marks the cached records of the mixed-edge patch list as used in this frame and view.
  *
  * The same loop as markPatchesUsed over the mixed-edge entries: for each one with a cache record (mCacheRecord) of 0
- * or more, ORs 0xC | (1 << @p bit) into that record's mFlags in mCacheRecord[@p idx]. cPS2BezierMan_DrawPatches calls
+ * or more, ORs 0xC | (1 << @p bit) into that record's mFlags in mCacheRecord[@p idx]. cPS2BezierMan::DrawPatches calls
  * it with order 2 (8x8).
  *
  * @param count  number of mixed patches
@@ -1000,7 +1000,7 @@ void cBezierCache::markMixedPatchesUsed(int count, tBezierMixedPatchEntry* items
 #endif
 
 //100%
-INCLUDE_ASM("render/beziercache", cBezierCache_ageRecords);
+INCLUDE_ASM("render/beziercache", ageRecords__12cBezierCache);
 #ifdef SKIP_ASM
 /**
  * Ages the Bezier patch cache records and frees those unused for two passes.
@@ -1008,7 +1008,7 @@ INCLUDE_ASM("render/beziercache", cBezierCache_ageRecords);
  * For each order and record: a set bit 2 is cleared first, then bit 3 on the next pass; a record with other flags but
  * neither bit is freed: flags 0, the owning patch's m_sCacheRecord[order] set to -1, its normal-grid index (if
  * 0 or more) pushed back on the normal free list and set to -1, and the record index pushed on the free list. Records
- * with no flags are left alone. cPS2BezierMan_DrawPatches calls it once a frame (for view 0) after marking the used
+ * with no flags are left alone. cPS2BezierMan::DrawPatches calls it once a frame (for view 0) after marking the used
  * ones.
  */
 void cBezierCache::ageRecords()

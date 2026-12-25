@@ -41,7 +41,7 @@ void* cBezierMan_construct()
 void GfxEvalPatchGrid(const tPatchRecord* patch, sGfxPatchGrid* grid)
 {
     const int n = kGfxPatchGrid;
-    const float step = 0.14285715f;             // cBezierCache_allocateCaches' 8 x 8 step, 1 / 7 in float32
+    const float step = 0.14285715f;             // cBezierCache::allocateCaches' 8 x 8 step, 1 / 7 in float32
     float basis[kGfxPatchGrid][4];
     for (int i = 0; i < n; i++) {
         float s = (float)i * step;

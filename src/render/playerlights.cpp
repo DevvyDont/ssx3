@@ -14,7 +14,7 @@
 #include "render/playerlights.h"
 
 //100%
-INCLUDE_ASM("render/playerlights", cPlayerLights_Clear);
+INCLUDE_ASM("render/playerlights", Clear__13cPlayerLights);
 #ifdef SKIP_ASM
 struct sFontQuad {
     int v[4];
@@ -38,7 +38,7 @@ void cPlayerLights::Clear()
 #endif
 
 //100%
-INCLUDE_ASM("render/playerlights", cPlayerLights_AddAmbient);
+INCLUDE_ASM("render/playerlights", AddAmbient__13cPlayerLightsP4tRGB);
 #ifdef SKIP_ASM
 /**
  * Adds a colour's R, G and B to mExtraAmbientLight.
@@ -54,7 +54,7 @@ void cPlayerLights::AddAmbient(tRGB* colour)
 #endif
 
 //100%
-INCLUDE_ASM("render/playerlights", cPlayerLights_AddDirectional);
+INCLUDE_ASM("render/playerlights", AddDirectional__13cPlayerLightsRC8t4VectorRC4tRGB);
 #ifdef SKIP_ASM
 /**
  * Appends a directional light: stores @p colour and @p direction at index mNumDirectionalLights and increments it.
@@ -73,7 +73,7 @@ void cPlayerLights::AddDirectional(const t4Vector& direction, const tRGB& colour
 #endif
 
 //100%
-INCLUDE_ASM("render/playerlights", cPlayerLights_PlayerIsAdditive);
+INCLUDE_ASM("render/playerlights", PlayerIsAdditive__13cPlayerLightsi);
 #ifdef SKIP_ASM
 /**
  * Sets mPlayerIsAdditive to @p value.
@@ -87,7 +87,7 @@ void cPlayerLights::PlayerIsAdditive(int value)
 #endif
 
 //100%
-INCLUDE_ASM("render/playerlights", cPlayerLights_BoardIsAdditive__FPvi);
+INCLUDE_ASM("render/playerlights", BoardIsAdditive__13cPlayerLightsb);
 #ifdef SKIP_ASM
 /**
  * Sets the cPlayerLights flag mBoardIsAdditive (the word at +0xA4) to @p val.

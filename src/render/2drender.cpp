@@ -17,7 +17,7 @@ INCLUDE_ASM("render/2drender", transformPoint2D);
  * Transforms a 2D point by a 3x3 matrix and returns it as a 4-vector with z = 0 and w = 1.
  *
  * x' = m[0] x + m[3] y + m[6]; y' = m[1] x + m[4] y + m[7] (rows at +0, +0xC, +0x18). Callers: the matrix variants
- * c2DRender_drawRect1, c2DRender_drawRotRect1, c2DRender_drawRect3, c2DRender_drawRotRect3.
+ * c2DRender::drawRect1, c2DRender::drawRotRect1, c2DRender::drawRect3, c2DRender::drawRotRect3.
  *
  * @param point  the point {x, y}
  * @param mat  the 3x3 matrix (nine floats)
@@ -36,7 +36,7 @@ extern "C" t4Vector transformPoint2D(float* point, float* mat)
 }
 #endif
 //100%
-INCLUDE_ASM("render/2drender", c2DRender_drawRect);
+INCLUDE_ASM("render/2drender", drawRect__9c2DRenderP9tBxVertexPf);
 #ifdef SKIP_ASM
 /**
  * Fills the four vertex positions of a quad from @p rect {x, y, w, h} and draws it.
@@ -44,7 +44,7 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRect);
  * Corners in strip order: top-left, top-right, bottom-left, bottom-right, at z 0, w 1; the caller sets colours and UVs.
  * @p self is unused. Callers: cTextureElement::render and cTextureElement::render2.
  *
- * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
+ * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan::RenderTriStrip).
  *
  * @param verts  the four vertices
  * @param rect  the rectangle {x, y, w, h}
@@ -60,7 +60,7 @@ void c2DRender::drawRect(tBxVertex* verts, float* rect)
 }
 #endif
 //100%
-INCLUDE_ASM("render/2drender", c2DRender_drawRotRect);
+INCLUDE_ASM("render/2drender", drawRotRect__9c2DRenderP9tBxVertexPf);
 #ifdef SKIP_ASM
 // PORT: PS2-only vector layout (16-byte aligned quads, copied with lq/sq).
 
@@ -70,7 +70,7 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRotRect);
  * Vertex 0 gets the bottom-left corner, 1 the top-left, 2 the bottom-right and 3 the top-right, so colours and UVs the
  * caller set per vertex appear rotated by 90 degrees. Callers: cTextureElement::render and cTextureElement::render2.
  *
- * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
+ * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan::RenderTriStrip).
  *
  * @param verts  the four vertices
  * @param rect  the rectangle {x, y, w, h}
@@ -86,7 +86,7 @@ void c2DRender::drawRotRect(tBxVertex* verts, float* rect)
 }
 #endif
 //100%
-INCLUDE_ASM("render/2drender", c2DRender_drawRect1);
+INCLUDE_ASM("render/2drender", drawRect1__9c2DRenderP9tBxVertexPfT2);
 #ifdef SKIP_ASM
 // PORT: PS2-only vector layout (16-byte aligned quads, copied with lq/sq).
 
@@ -95,9 +95,9 @@ extern "C" t4Vector transformPoint2D(float* p, float* m);
 /**
  * Fills the four vertex positions of a quad from @p rect, transforms them by @p mat, and draws it.
  *
- * Same corner order as c2DRender_drawRect; each corner goes through transformPoint2D. Caller: cTextureElement::renderRot.
+ * Same corner order as c2DRender::drawRect; each corner goes through transformPoint2D. Caller: cTextureElement::renderRot.
  *
- * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
+ * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan::RenderTriStrip).
  *
  * @param verts  the four vertices
  * @param rect  the rectangle {x, y, w, h}
@@ -122,7 +122,7 @@ void c2DRender::drawRect1(tBxVertex* verts, float* rect, float* mat)
 }
 #endif
 //100%
-INCLUDE_ASM("render/2drender", c2DRender_drawRotRect1);
+INCLUDE_ASM("render/2drender", drawRotRect1__9c2DRenderP9tBxVertexPfT2);
 #ifdef SKIP_ASM
 // PORT: PS2-only vector layout (16-byte aligned quads, copied with lq/sq).
 
@@ -131,9 +131,9 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRotRect1);
  * Fills the four vertex positions of a quad from @p rect with the corners turned a quarter turn, transforms them by @p
  * mat, and draws it.
  *
- * Same corner order as c2DRender_drawRotRect; each corner goes through transformPoint2D. Caller: cTextureElement::renderRot.
+ * Same corner order as c2DRender::drawRotRect; each corner goes through transformPoint2D. Caller: cTextureElement::renderRot.
  *
- * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
+ * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan::RenderTriStrip).
  *
  * @param verts  the four vertices
  * @param rect  the rectangle {x, y, w, h}
@@ -158,7 +158,7 @@ void c2DRender::drawRotRect1(tBxVertex* verts, float* rect, float* mat)
 }
 #endif
 //100%
-INCLUDE_ASM("render/2drender", c2DRender_drawRect2);
+INCLUDE_ASM("render/2drender", drawRect2__9c2DRenderP9tBxVertexPfT2);
 #ifdef SKIP_ASM
 // PORT: PS2-only vector layout (16-byte aligned quads, copied with lq/sq).
 
@@ -168,7 +168,7 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRect2);
  * Corners top-left, top-right, bottom-left, bottom-right, with the matching corners of the UV rectangle. Caller:
  * cTextureElement::renderTiled.
  *
- * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
+ * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan::RenderTriStrip).
  *
  * @param vtx  the four vertices
  * @param rect  the rectangle {x, y, w, h}
@@ -193,17 +193,17 @@ void c2DRender::drawRect2(tBxVertex* vtx, float* rect, float* uv)
 }
 #endif
 //100%
-INCLUDE_ASM("render/2drender", c2DRender_drawRotRect2);
+INCLUDE_ASM("render/2drender", drawRotRect2__9c2DRenderP9tBxVertexPfT2);
 #ifdef SKIP_ASM
 // PORT: PS2-only vector layout (16-byte aligned quads, copied with lq/sq).
 
 /**
  * Fills the four vertex positions from @p rect and their UVs from @p uv turned a quarter turn, and draws the quad.
  *
- * Positions as in c2DRender_drawRect2; the UVs go top-left (u + w, v), top-right (u + w, v + h), bottom-left (u, v),
+ * Positions as in c2DRender::drawRect2; the UVs go top-left (u + w, v), top-right (u + w, v + h), bottom-left (u, v),
  * bottom-right (u, v + h), so the texture appears rotated by 90 degrees. Caller: cTextureElement::renderTiled.
  *
- * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
+ * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan::RenderTriStrip).
  *
  * @param vtx  the four vertices
  * @param rect  the rectangle {x, y, w, h}
@@ -228,15 +228,15 @@ void c2DRender::drawRotRect2(tBxVertex* vtx, float* rect, float* uv)
 }
 #endif
 //100%
-INCLUDE_ASM("render/2drender", c2DRender_drawRect3);
+INCLUDE_ASM("render/2drender", drawRect3__9c2DRenderP9tBxVertexPfN22);
 #ifdef SKIP_ASM
 /**
  * Fills the four vertex positions from @p rect and their UVs from @p uv, transforms the positions by @p mat, and draws
  * the quad.
  *
- * Layout as in c2DRender_drawRect2; each position goes through transformPoint2D. Caller: cTextureElement_renderRotTiled.
+ * Layout as in c2DRender::drawRect2; each position goes through transformPoint2D. Caller: cTextureElement_renderRotTiled.
  *
- * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
+ * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan::RenderTriStrip).
  *
  * @param vtx  the four vertices
  * @param rect  the rectangle {x, y, w, h}
@@ -270,15 +270,15 @@ void c2DRender::drawRect3(tBxVertex* vtx, float* rect, float* uv, float* mat)
 }
 #endif
 //100%
-INCLUDE_ASM("render/2drender", c2DRender_drawRotRect3);
+INCLUDE_ASM("render/2drender", drawRotRect3__9c2DRenderP9tBxVertexPfN22);
 #ifdef SKIP_ASM
 /**
  * Fills the four vertex positions from @p rect and their UVs from @p uv turned a quarter turn, transforms the positions
  * by @p mat, and draws the quad.
  *
- * Layout as in c2DRender_drawRotRect2; each position goes through transformPoint2D. Caller: cTextureElement_renderRotTiled.
+ * Layout as in c2DRender::drawRotRect2; each position goes through transformPoint2D. Caller: cTextureElement_renderRotTiled.
  *
- * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip).
+ * Submits the four vertices as a triangle strip through vtable slot 71 (cPS2GraphicsMan::RenderTriStrip).
  *
  * @param vtx  the four vertices
  * @param rect  the rectangle {x, y, w, h}
@@ -328,7 +328,7 @@ struct sLmQuadVtx {
  * Draws a solid-colour rectangle from @p topLeft to @p bottomRight at depth @p z.
  *
  * Builds four vertices with colour R, G, B = col[1..3] * 255 and A = col[0] * 128, UVs (0, 0) to (1, 1) and Q = 1, and
- * submits them through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip). Callers: cHeartBeat::draw and
+ * submits them through vtable slot 71 (cPS2GraphicsMan::RenderTriStrip). Callers: cHeartBeat::draw and
  * cFadeScreen::drawFade.
  *
  * @param topLeft  the top-left corner {x, y}
@@ -368,14 +368,14 @@ void c2DRender::drawRect4(float* topLeft, float* bottomRight, float* col, float 
 #endif
 
 //100%
-INCLUDE_ASM("render/2drender", c2DRender_drawLine);
+INCLUDE_ASM("render/2drender", drawLine__9c2DRenderP8t4VectorT1Pf);
 #ifdef SKIP_ASM
 // PORT: PS2-only vector layout (16-byte aligned quads, copied with lq/sq).
 
 /**
  * Draws a line from @p start to @p end in colour @p col.
  *
- * Both vertices get R, G, B = col[1..3] * 255 and A = col[0] * 128 and go to vtable slot 73 (cPS2GraphicsMan_RenderLineStrip) with a
+ * Both vertices get R, G, B = col[1..3] * 255 and A = col[0] * 128 and go to vtable slot 73 (cPS2GraphicsMan::RenderLineStrip) with a
  * count of 2. No caller.
  *
  * @param start  the first end point

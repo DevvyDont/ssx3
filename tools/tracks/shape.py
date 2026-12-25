@@ -11,7 +11,7 @@ A world image or light page block is one SHAPE record (docs/port/TEXTURES.md 2, 
     order (an 8-bit CLUT's index bits 3 and 4 swapped, CSM1), covering the used entries' highest position.
 Swizzled levels are GS memory images: an INDEX8S level of w x h is uploaded as a PSMCT32 image of w/2 x h/2, INDEX4S
 as w/2 x h/4 (square) or w/4 x h/2, and read back as PSMT8 / PSMT4 with TBW = (w + 63) >> 6 (the GS User's Manual
-page / block / column layouts, as cTextureMan_buildPixelUpload uploads them). decode() unswizzles to row-major
+page / block / column layouts, as cTextureMan::buildPixelUpload uploads them). decode() unswizzles to row-major
 indices; encode() swizzles back. Standard library only.
 """
 import struct

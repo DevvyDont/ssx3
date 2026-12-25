@@ -32,7 +32,7 @@
 #pragma clang diagnostic pop
 
 extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
-extern "C" void cFont_text(void* self, float x, float y, const char* str);
+extern "C" void cFont_text(void* self, float x, float y, const char* str) __asm__("text__5cFontffPCc");
 extern tARGB kTrickColourLevel1;
 extern tARGB kTrickColourLevel2;
 extern tARGB kTrickColourLevel3;

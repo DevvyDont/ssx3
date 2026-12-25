@@ -12,14 +12,14 @@
 #include "render/lightman.h"
 
 //100%
-INCLUDE_ASM("render/screentint", cPS2GraphicsMan_copyScreenTint);
+INCLUDE_ASM("render/screentint", copyScreenTint__15cPS2GraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Copies the screen-tint colour and fill tweak values into the graphics manager's tint entry for view @p idx.
  *
  * Writes cScreenTint::m_ColourR/G/B and cScreenTint::m_FillR/G/B to the 0x18-byte entry at +0x6CA4 + @p idx * 0x18.
- * Callers: cPS2GraphicsMan_queueScreenTintPass (when cScreenTint::m_OverrideWP is set) and
- * cPS2GraphicsMan_UpdateFullScreenEffects.
+ * Callers: cPS2GraphicsMan::queueScreenTintPass (when cScreenTint::m_OverrideWP is set) and
+ * cPS2GraphicsMan::UpdateFullScreenEffects.
  *
  * @param idx  the view index
  */
@@ -36,23 +36,23 @@ void cPS2GraphicsMan::copyScreenTint(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("render/screentint", cPS2GraphicsMan_queueScreenTintPass);
+INCLUDE_ASM("render/screentint", queueScreenTintPass__15cPS2GraphicsManiPvPi);
 #ifdef SKIP_ASM
-// PORT: cPS2ScratchPad_flushBufferTo is declared void in this unit, but it returns its tail call's
+// PORT: cPS2ScratchPad::flushBufferTo is declared void in this unit, but it returns its tail call's
 // value and this caller uses it; bind an int-returning view to the same symbol.
-extern "C" int cPS2ScratchPad_flushBufferTo_r(void* self, int end, int arg) __asm__("cPS2ScratchPad_flushBufferTo");
+extern "C" int cPS2ScratchPad_flushBufferTo_r(void* self, int end, int arg) __asm__("flushBufferTo__14cPS2ScratchPadPci");
 
 /**
  * Queues the screen-tint full-screen pass for view @p idx on the scratchpad DMA ring.
  *
- * Returns at once unless cScreenTint::m_Enable; refreshes the entry first (cPS2GraphicsMan_copyScreenTint) when
+ * Returns at once unless cScreenTint::m_Enable; refreshes the entry first (cPS2GraphicsMan::copyScreenTint) when
  * cScreenTint::m_OverrideWP is set, and skips the neutral setting colour (1, 1, 1) with fill (0, 0, 0). Otherwise it
- * claims a buffer (cPS2ScratchPad_claimBuffer), lets writeScreenTint write the pass, flushes it
- * (cPS2ScratchPad_flushBufferTo, result into *@p addr) and calls
- * cTextureMan_appendFixedPacketRef(mTexMan, @p pkt). Caller: cPS2DeferManager_buildDmaChains.
+ * claims a buffer (cPS2ScratchPad::claimBuffer), lets writeScreenTint write the pass, flushes it
+ * (cPS2ScratchPad::flushBufferTo, result into *@p addr) and calls
+ * cTextureMan::appendFixedPacketRef(mTexMan, @p pkt). Caller: cPS2DeferManager_buildDmaChains.
  *
  * @param idx  the view index
- * @param pkt  passed to cTextureMan_appendFixedPacketRef
+ * @param pkt  passed to cTextureMan::appendFixedPacketRef
  * @param addr  in/out: the DMA ring's current main-memory address
  */
 void cPS2GraphicsMan::queueScreenTintPass(int idx, void* pkt, int* addr)
@@ -201,7 +201,7 @@ INCLUDE_ASM("render/screentint", cRenderToggles_update);
 #ifdef SKIP_ASM
 /**
  * Passes cRenderToggles::m_AIUpdatesPerRender (menu "AI Frames per Render Frame") to vtable slot 16
- * (cGraphicsMan_SetAIUpdatesPerRender) and clears cRenderToggles::m_ResetStats (menu
+ * (cGraphicsMan::SetAIUpdatesPerRender) and clears cRenderToggles::m_ResetStats (menu
  * "Reset Stats") when it is set.
  *
  * Slot 2 of vtable cRenderToggles_vtbl (the object allocated as "RenderToggles").
@@ -406,9 +406,9 @@ static inline void pushDrawState_0F20(cPS2GraphicsMan* graphicsMan)
  *
  * Pushes a draw state copied from sDrawState_s_defaultDrawState with blend mode cScreenTint::m_blendMode and no
  * texture, then PushViewport, PushView and IdentityView, and an orthographic viewport through slot 26
- * (cPS2GraphicsMan_SetViewportOrthographic). The quad is 640 x 480, or the left or right 320-pixel half when mNumViews
+ * (cPS2GraphicsMan::SetViewportOrthographic). The quad is 640 x 480, or the left or right 320-pixel half when mNumViews
  * is not 1 (mViewIndex picks the half). Its colour is brightness * cScreenTint::m_redColour/A4/A8 * 255 with alpha
- * brightness * 255, drawn with slot 71 (cPS2GraphicsMan_RenderTriStrip); then PopView, PopViewport and the draw state
+ * brightness * 255, drawn with slot 71 (cPS2GraphicsMan::RenderTriStrip); then PopView, PopViewport and the draw state
  * is popped. Slot 3 of vtable cScreenTint_vtbl (the object allocated as "ScreenTint").
  */
 void cScreenTint::render()

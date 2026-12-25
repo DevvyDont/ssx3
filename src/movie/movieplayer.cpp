@@ -155,7 +155,7 @@ INCLUDE_ASM("movie/movieplayer", purge__12cMoviePlayer);
  * Releases the player's movie resources and resets its state.
  *
  * With a decoder (+0x38) and a video driver (+0x3C) it first flushes the renderer (graphics manager slot 19,
- * cGraphicsMan_FlushRenderer); a pending frame (+0x40, +0xC) goes back to the decoder (RCMP::DECODER::ReleaseFrame).
+ * cGraphicsMan::FlushRenderer); a pending frame (+0x40, +0xC) goes back to the decoder (RCMP::DECODER::ReleaseFrame).
  * The driver is deleted (vtable slot 1, flags 3) and the active-player count cMoviePlayer::m_isPlaying decremented, the
  * decoder is deleted (RCMP_AV_PLAYER__AV_PLAYER, flags 3), and the finished, redraw, paused, frame and new-frame words
  * are cleared.
@@ -221,7 +221,7 @@ INCLUDE_ASM("movie/movieplayer", syncPlay__12cMoviePlayer);
  * Plays the whole movie before returning, when a decoder (+0x38) exists.
  *
  * Starts playback (cMoviePlayer::startPlay), then until finished (+0x0): draws the frame (driver slot 5 when redraw +0x4 is set,
- * else slot 4 with the frame +0xC), shows it (graphics manager slot 20, cPS2GraphicsMan_DrawFrame), runs
+ * else slot 4 with the frame +0xC), shows it (graphics manager slot 20, cPS2GraphicsMan::DrawFrame), runs
  * SYNCTASK_run(0) and THREAD_yield(0), and when the decoder is due (RCMP_AV_PLAYER::IsTimeForDecode) completes the draw (driver slot 6)
  * and fetches the next frame for the decoder's time (+0x48, RCMP_AV_PLAYER::GetFrame). Without a frame it asks RCMP_AV_PLAYER::IsAudioFinished
  * whether the movie has finished. Clears the new-frame flag (+0x40) at the end.

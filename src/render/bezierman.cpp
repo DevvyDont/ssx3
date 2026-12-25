@@ -10,7 +10,7 @@
 #include "render/ps2bezierman.h"
 
 //100%
-INCLUDE_ASM("render/bezierman", cBezierMan_cBezierMan);
+INCLUDE_ASM("render/bezierman", __10cBezierMan);
 #ifdef SKIP_ASM
 /**
  * Constructs the Bezier patch manager base: g++ installs its vtable cBezierMan_vtbl, the body registers the object as

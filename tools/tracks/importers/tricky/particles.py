@@ -12,7 +12,7 @@ What Tricky does (SLUS_203.26, read only; described, not transcribed; TRICKY.md 
   contact, made only for a rider 0x148900 accepts; 1: a **SplinePath** (0x1fa108: an object moved along a spline, not a
   particle effect; Merqury's train, Snowdream's gondola chairs).
 - **The parameters** at +12 are SSX 3's tParticleData (include/render/particle.h) without its last three words
-  (SizeFinal, the flipbook): 0xCC bytes. 0x1d8490 sets the emitter up as SSX 3's tParticleEmitter_setupEmitter does
+  (SizeFinal, the flipbook): 0xCC bytes. 0x1d8490 sets the emitter up as SSX 3's tParticleEmitter::setupEmitter does
   (the size as Size -/+ SizeR / 2: SSX 3's with SizeFinal = Size; the life, the offsets and spreads through the matrix,
   the velocities / Damp, the colours x 128, the duration: below 0 endless).
 - **Its life** (the node's update 0x147e60): an endless emitter steps on (0x1d5a30), a timed one counts its duration

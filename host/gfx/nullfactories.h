@@ -10,7 +10,7 @@
 //                               computeMatrices), which the null renderer does not have
 //   cLensFxMan_construct        cPS2LensFxMan     -> cNullLensFxMan: its one platform slot, sampleZBuffer, reads the
 //                               GS depth buffer back over the GIF
-//   cLightMan_construct         cPS2LightMan      kept: the light array, the dynamic lights and the channel masks are
+//   cLightMan::construct         cPS2LightMan      kept: the light array, the dynamic lights and the channel masks are
 //                               plain memory (render/font.cpp, render/ps2lightman.cpp); no register, scratchpad or
 //                               cPS2GraphicsMan member is touched
 //   cChunkResolve_construct     cPS2ChunkResolve  -> cPCChunkResolve (chunkresolve.h), which runs the PS2 class and

@@ -7,9 +7,9 @@
 // cBaseClass_DynamicEmitter::getSubEmitterPositionVelocity). One header for the five classes, as EA keeps them:
 //   tParticleEmitter          the particle system itself (no vtable). Size 0x150: cMemMan_alloc(0x150, "Board Spark
 //                             Emitter") +
-//                             ctor tParticleEmitter_tParticleEmitter (empty) in cBoardSparkFX's ctor; embedded at +0x10 / +0x20 below.
+//                             ctor tParticleEmitter::tParticleEmitter (empty) in cBoardSparkFX's ctor; embedded at +0x10 / +0x20 below.
 //   cStaticEmitter            a fixed emitter (cParticleModifier, cMultiParticle). Size 0x190: cMemMan_alloc(0x190,
-//                             "Emitter") + ctor cStaticEmitter_cStaticEmitter in cMultiParticle::setupMultiParticle. Vtable cStaticEmitter_vtbl.
+//                             "Emitter") + ctor cStaticEmitter::cStaticEmitter in cMultiParticle::setupMultiParticle. Vtable cStaticEmitter_vtbl.
 //   cBaseClass_DynamicEmitter an emitter that follows a moving source and keeps a ring of sub-emitter positions.
 //                             Size 0x200: embedded at cDynamicParticleModifier +0x60 with ParticleData at +0x260, and
 //                             cDynamicColourEmitter's own fields start at +0x200. Vtable cBaseClass_DynamicEmitter_vtbl
@@ -18,19 +18,19 @@
 //   cDynamicEmitter           : cBaseClass_DynamicEmitter, no members (size 0x200, On Tour too); vtable
 //                             cDynamicEmitter_vtbl (own dtor in slot 4); constructed inline by cDynamicParticleModifier::cDynamicParticleModifier1.
 //   cDynamicColourEmitter     : cBaseClass_DynamicEmitter + a colour per sub-emitter. Size 0x210: cMemMan_alloc(0x210,
-//                             "mEmitter") + ctor cDynamicColourEmitter_cDynamicColourEmitter in cBoardSparkFX's ctor. Vtable
+//                             "mEmitter") + ctor cDynamicColourEmitter::cDynamicColourEmitter in cBoardSparkFX's ctor. Vtable
 //                             cDynamicColourEmitter_vtbl.
 // (cDynamicParticleModifier/cParticleModifier are in object/effectmodifier.h; another 0x210-byte subclass with vtable
-// cAttachedDynamicEmitter_vtbl is built by cAttachedDynamicEmitter_cAttachedDynamicEmitter in
+// cAttachedDynamicEmitter_vtbl is built by cAttachedDynamicEmitter::cAttachedDynamicEmitter in
 // visualfx/attachedemitterfx.)
 //
 // Methods: tParticleEmitter and cStaticEmitter are in src/render/particle.cpp (0x36CBF8-0x370AF8; EA's particle.cpp
 // starts there: the preview pairs cStaticEmitter::render with particle.cpp line 410), the dynamic emitters in
-// src/render/particle.cpp (ctor cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter, dtor) and src/render/particle.cpp
+// src/render/particle.cpp (ctor cBaseClass_DynamicEmitter::cBaseClass_DynamicEmitter, dtor) and src/render/particle.cpp
 // (0x370C60-0x3717C0); see each
 // class's methods.txt. The draw calls are cPS2GraphicsMan virtuals: slot 82 RenderParticleEmitter(const
-// tParticleEmitter&) cPS2GraphicsMan_RenderParticleEmitter, slot 83 (cDynamicEmitter*) cPS2GraphicsMan_RenderDynamicParticleEmitter, slot 84 (cDynamicColourEmitter*)
-// cPS2GraphicsMan_RenderDynamicParticleEmitter1.
+// tParticleEmitter&) cPS2GraphicsMan::RenderParticleEmitter, slot 83 (cDynamicEmitter*) cPS2GraphicsMan::RenderDynamicParticleEmitter, slot 84 (cDynamicColourEmitter*)
+// cPS2GraphicsMan::RenderDynamicParticleEmitter1.
 //
 // A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance yet; the base's fields are
 // written out inline in each subclass (keep them in step). Evidence tags:
@@ -52,7 +52,7 @@
 
 // One particle effect's parameters (On Tour struct tParticleData, 0xD8). [R] retail copies and allocates exactly 0xD8
 // bytes of it (cMultiParticle "Particle", the effect modifiers' replay ctors, cBoardSparkFX "mEmitterData",
-// cAvalanche_setAvalancheNodeEmitterData into tAvalancheNode::m_data); [U] tParticleEmitter_setupEmitter
+// cAvalanche_setAvalancheNodeEmitterData into tAvalancheNode::m_data); [U] tParticleEmitter::setupEmitter
 // (render/particle.cpp) reads Duration 0x8, Damp 0xC, Size 0x10, Life 0x14, SizeR 0x18, LifeR 0x1C, the offsets and
 // spreads 0x24-0x74, the four colour corners 0x84-0xC0 and SizeFinal 0xCC at exactly On Tour's offsets. All members are
 // words (no bools), so On Tour's layout is retail's.
@@ -195,9 +195,9 @@ CHECK_SIZE(tParticleData, 0xD8);
 // getSubEmitterPositionVelocityColour(int, t4Vector&, t4Vector&, tPackedRGBA&); [U] cDynamicColourEmitter_update
 // stores clamp(colour * 255) as bytes r (+0), g (+1), b (+2), a (+3) from the t4Vector colour's x, y, z, w (member
 // names from the type name and that order). cDynamicColourEmitter::m_colours holds one per sub-emitter.
-// The empty default constructor is EA's: [R] cDynamicColourEmitter_Allocate keeps the empty construction loop of its
+// The empty default constructor is EA's: [R] cDynamicColourEmitter::Allocate keeps the empty construction loop of its
 // new tPackedRGBA[m_numSubEmitters] ("DynEmitterData Colours").
-// NOTE: cDynamicColourEmitter_getSubEmitterColour returns one by value through a hidden result pointer (lwl/lwr ->
+// NOTE: cDynamicColourEmitter::getSubEmitterColour returns one by value through a hidden result pointer (lwl/lwr ->
 // swl/swr), which g++ 2.95 does only for a class with a user copy constructor; its view sFontWord_67D8 declares one
 // (copying the 4 bytes as one unaligned word). EA's copy constructor is not visible, so it is left out here.
 struct tPackedRGBA {
@@ -206,7 +206,7 @@ struct tPackedRGBA {
     unsigned char b;                // 0x2 [U] clamp(colour.z * 255)
     unsigned char a;                // 0x3 [U] clamp(colour.w * 255)
 
-    tPackedRGBA() {}                // [R] the empty construction loop in cDynamicColourEmitter_Allocate
+    tPackedRGBA() {}                // [R] the empty construction loop in cDynamicColourEmitter::Allocate
 };
 
 CHECK_OFFSET(tPackedRGBA, r, 0x0);
@@ -219,7 +219,7 @@ CHECK_SIZE(tPackedRGBA, 0x4);
 struct tBoundBox;
 
 struct tParticleEmitter {
-    tParticleEmitter() __asm__("tParticleEmitter_tParticleEmitter__FPv");
+    tParticleEmitter();
     int NumParticles;               // 0x000 [O]; [U] init sw (num); stepContinous/calcBoundBox read it (lwc1 + cvt.s.w)
     int NumBlur;                    // 0x004 [O]; [U] init sw (numblur), BlurAlpha = 1 / NumBlur
     float EndTime;                  // 0x008 [O]; [U] the running time: setTime (t * Damp), step (+= dt * Damp),
@@ -269,29 +269,25 @@ struct tParticleEmitter {
     t4Vector LowerUV;               // 0x140 [O]; [U] init stores {1, 1, 0, 0}
 
     // Methods bound to their retail symbols by asm labels.
-    void init(int w, int numblur, float x, float y, const t4Vector& force, float damp) __asm__("tParticleEmitter_init");
-    void randomize() __asm__("tParticleEmitter_randomize");
-    void setSize(float startsize, float endsize, float sizerandomness) __asm__("tParticleEmitter_setSize");
-    void setLife(float minlife, float maxlife) __asm__("tParticleEmitter_setLife");
-    void setEternal() __asm__("tParticleEmitter_setEternal");
-    void setPoint(const t4Vector *point) __asm__("tParticleEmitter_setPoint");
-    void setLine(t4Vector* start, t4Vector* end) __asm__("tParticleEmitter_setLine");
-    void setPlane(const t4Vector& center, const t4Vector& axis0, const t4Vector& axis1)
-        __asm__("tParticleEmitter_setPlane");
-    void setMotion(t4Vector* delta, float time) __asm__("tParticleEmitter_setMotion");
-    void stopMotion() __asm__("tParticleEmitter_stopMotion");
-    void setVelocity(const t4Vector* dir, float spread) __asm__("tParticleEmitter_setVelocity");
+    void init(int w, int numblur, float x, float y, const t4Vector& force, float damp);
+    void randomize();
+    void setSize(float startsize, float endsize, float sizerandomness);
+    void setLife(float minlife, float maxlife);
+    void setEternal();
+    void setPoint(const t4Vector *point);
+    void setLine(t4Vector* start, t4Vector* end);
+    void setPlane(const t4Vector& center, const t4Vector& axis0, const t4Vector& axis1);
+    void setMotion(t4Vector* delta, float time);
+    void stopMotion();
+    void setVelocity(const t4Vector* dir, float spread);
     void setVelocity1(const t4Vector& baseVel, const t4Vector& randVel0, const t4Vector& randVel1,
-                      const t4Vector& randVel2)
-        __asm__("tParticleEmitter_setVelocity1");
+                      const t4Vector& randVel2);
     void setColour(const t4Vector& colStart, const t4Vector& colEnd, const t4Vector& colRand0,
-                   const t4Vector& colRand1, float time)
-        __asm__("tParticleEmitter_setColour");
-    void setTime(float val) __asm__("tParticleEmitter_setTime");
-    void step(float deltaTime) __asm__("tParticleEmitter_step");
-    void setupEmitter(const t4Matrix& transform, const tParticleData* particleData, tBoundBox& boundBox, float seed)
-        __asm__("tParticleEmitter_setupEmitter");
-    void stepContinous(float dt) __asm__("tParticleEmitter_stepContinous");
+                   const t4Vector& colRand1, float time);
+    void setTime(float val);
+    void step(float deltaTime);
+    void setupEmitter(const t4Matrix& transform, const tParticleData* particleData, tBoundBox& boundBox, float seed);
+    void stepContinous(float dt);
     void calcBoundBox(tBoundBox* bb) __asm__("tParticleEmitter_calcBoundBox");
 };
 
@@ -343,16 +339,16 @@ struct t4Matrix;
 struct t4Vector;
 
 struct cStaticEmitter {
-    float Duration;                 // 0x000 [O]; [R] setupEmitter (cStaticEmitter_setupEmitter); [U] update counts it down by one app
-                                    //       tick (negative = endless, 0 = stopped), setTime cStaticEmitter_setTime, replay
+    float Duration;                 // 0x000 [O]; [R] setupEmitter (cStaticEmitter::setupEmitter); [U] update counts it down by one app
+                                    //       tick (negative = endless, 0 = stopped), setTime cStaticEmitter::setTime, replay
                                     //       record; cParticleModifier::update watches it
     int TextureId;                  // 0x004 [O]; [R] setupEmitter (particle data +0xC4); [U] render: the effect texture
                                     //       is TheGraphicsMan->texIds[TextureId + (int)mCurrentFlipTexture]
     int BlendMode;                  // 0x008 [O]; [R] setupEmitter (data +0xC8); [U] render maps it through gBlendTable
                                     //       to the draw layer
-    int m_initialized;              // 0x00C [O] bool (retail 4 bytes); [R] ctor cStaticEmitter_cStaticEmitter zeroes it; [U] update
+    int m_initialized;              // 0x00C [O] bool (retail 4 bytes); [R] ctor cStaticEmitter::cStaticEmitter zeroes it; [U] update
                                     //       sets 1, render returns while 0, replay record
-    tParticleEmitter Emitter;       // 0x010 [O]; [R] ctor tParticleEmitter_tParticleEmitter(this + 0x10); [U] setupEmitter (init +
+    tParticleEmitter Emitter;       // 0x010 [O]; [R] ctor tParticleEmitter::tParticleEmitter(this + 0x10); [U] setupEmitter (init +
                                     //       setupEmitter), update (step / stepContinous), render (cPS2GraphicsMan slot
                                     //       82)
     tBoundBox BoundBox;             // 0x160 [O]; [U] setupEmitter fills it (calcBoundBox), render(bbox, pos) stores it,
@@ -360,21 +356,19 @@ struct cStaticEmitter {
     int mNumFlipTextures;           // 0x180 [O]; [R] setupEmitter (data +0xD0); [U] update wraps the frame at it
     float mCurrentFlipTexture;      // 0x184 [O]; [R] ctor zeroes it (sw); [U] update, render
     float mFlipTextureRate;         // 0x188 [O]; [R] setupEmitter (data +0xD4); [U] update
-    virtual ~cStaticEmitter();      // 0x18C (vptr) [R] ctor cStaticEmitter_cStaticEmitter and dtor cStaticEmitter__cStaticEmitter store cStaticEmitter_vtbl (1 slot: the
+    virtual ~cStaticEmitter();      // 0x18C (vptr) [R] ctor cStaticEmitter::cStaticEmitter and dtor cStaticEmitter__cStaticEmitter store cStaticEmitter_vtbl (1 slot: the
                                     //       dtor); [P] the preview's cStaticEmitter slot-1 pair touches 0x18C (On Tour
                                     //       has no virtuals here)
 
-    cStaticEmitter() __asm__("cStaticEmitter_cStaticEmitter");
-    // Methods bound to their retail symbols by asm labels.
-    void setPosition(const t4Vector* position) __asm__("cStaticEmitter_setPosition");
-    void setupEmitter(const t4Matrix& transform, const tParticleData* particleData)
-        __asm__("cStaticEmitter_setupEmitter");
-    void setTime(float duration) __asm__("cStaticEmitter_setTime");
-    void update(float dt) __asm__("cStaticEmitter_update");
-    void render1() __asm__("cStaticEmitter_render1");
-    void writeToReplayFrame(cBxReplayFrame* out) __asm__("cStaticEmitter_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cStaticEmitter_readFromReplayFrame");
-    void render(const tBoundBox& bbox, const t4Vector& pos) __asm__("cStaticEmitter_render");
+    cStaticEmitter();
+    void setPosition(const t4Vector* position);
+    void setupEmitter(const t4Matrix& transform, const tParticleData* particleData);
+    void setTime(float duration);
+    void update(float dt);
+    void render1();
+    void writeToReplayFrame(cBxReplayFrame* out);
+    void readFromReplayFrame(cBxReplayFrame* stream);
+    void render(const tBoundBox& bbox, const t4Vector& pos);
 };
 
 CHECK_OFFSET(cStaticEmitter, Duration, 0x00);
@@ -391,18 +385,18 @@ RETAIL_VTABLE_ALIAS("_vt$14cStaticEmitter", "cStaticEmitter_vtbl")
 
 // The moving emitter base (On Tour class cBaseClass_DynamicEmitter, 0x200).
 struct cBaseClass_DynamicEmitter {
-    float Duration;                 // 0x000 [O]; [U] setupEmitter (cBaseClass_DynamicEmitter_setupEmitter), setTime (cBaseClass_DynamicEmitter_setTime), replay
+    float Duration;                 // 0x000 [O]; [U] setupEmitter (cBaseClass_DynamicEmitter::setupEmitter), setTime (cBaseClass_DynamicEmitter::setTime), replay
                                     //       record; cDynamicParticleModifier::update tests it (its +0x60)
     int TextureId;                  // 0x004 [O]; [U] setupEmitter (particle data +0xC4); render: texIds[TextureId +
                                     //       (int)mCurrentFlipTexture]
     int BlendMode;                  // 0x008 [O]; [U] setupEmitter (data +0xC8); render maps it through gBlendTable
-    int mNumFlipTextures;           // 0x00C [O]; [R] ctor cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter zeroes it; [U] setupEmitter (data +0xD0),
+    int mNumFlipTextures;           // 0x00C [O]; [R] ctor cBaseClass_DynamicEmitter::cBaseClass_DynamicEmitter zeroes it; [U] setupEmitter (data +0xD0),
                                     //       updateBASE wraps the frame at it
     float mCurrentFlipTexture;      // 0x010 [O]; [R] ctor (sw 0); [U] setupEmitter (random start frame), updateBASE,
                                     //       render
     float mFlipTextureRate;         // 0x014 [O]; [R] ctor (sw 0); [U] setupEmitter (data +0xD4), updateBASE
     char unk_018[0x8];              // 0x018 padding (m_emitter is 16-aligned)
-    tParticleEmitter m_emitter;     // 0x020 [O]; [R] ctor tParticleEmitter_tParticleEmitter(this + 0x20); [U] setupEmitter (init,
+    tParticleEmitter m_emitter;     // 0x020 [O]; [R] ctor tParticleEmitter::tParticleEmitter(this + 0x20); [U] setupEmitter (init,
                                     //       setupEmitter), setTime; [P] getBaseEmitter
     int m_initialized;              // 0x170 [O] bool (retail 4 bytes); [R] ctor 0; [U] setupEmitter sets 1,
                                     //       purge(resetEmitter) clears it, replay record
@@ -439,33 +433,31 @@ struct cBaseClass_DynamicEmitter {
     // modifier).
     enum { kVptrOffset = 0x1F8 };
 
-    cBaseClass_DynamicEmitter() __asm__("cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter");
+    cBaseClass_DynamicEmitter() __asm__("__25cBaseClass_DynamicEmitter");
     // The virtuals in retail slot order (cBaseClass_DynamicEmitter_vtbl 1-7); the destructor (slot 4) is g++'s own
     // symbol _$_25cBaseClass_DynamicEmitter (the retail label renamed).
-    virtual void purge(bool reset) __asm__("cBaseClass_DynamicEmitter_purge");
-    virtual void reset() __asm__("cBaseClass_DynamicEmitter_reset");
-    virtual void setupEmitter(const tParticleData* def, float seed) __asm__("cBaseClass_DynamicEmitter_setupEmitter");
+    virtual void purge(bool reset);
+    virtual void reset();
+    virtual void setupEmitter(const tParticleData* def, float seed);
     virtual ~cBaseClass_DynamicEmitter();
-    virtual void Allocate() __asm__("cBaseClass_DynamicEmitter_Allocate");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBaseClass_DynamicEmitter_writeToReplayFrame");
-    virtual void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cBaseClass_DynamicEmitter_readFromReplayFrame");
+    virtual void Allocate();
+    virtual void writeToReplayFrame(cBxReplayFrame* stream);
+    virtual void readFromReplayFrame(cBxReplayFrame* stream);
 
     // Methods bound to their retail symbols by asm labels.
-    void setSeed(float fparg0) __asm__("cBaseClass_DynamicEmitter_setSeed");
-    int numSubEmitters() const __asm__("cBaseClass_DynamicEmitter_numSubEmitters");
-    int subEmitterId() const __asm__("cBaseClass_DynamicEmitter_subEmitterId");
-    int enabled() const __asm__("cBaseClass_DynamicEmitter_enabled");
-    void setEnabled(bool enable) __asm__("cBaseClass_DynamicEmitter_setEnabled");
-    int getEnabledCount() const __asm__("cBaseClass_DynamicEmitter_getEnabledCount");
-    void getSubEmitterPositionVelocity(int idx, const t4Vector*& outA, const t4Vector*& outB) const
-        __asm__("cBaseClass_DynamicEmitter_getSubEmitterPositionVelocity");
-    void getSubEmitterPositionVelocity1(int idx, t4Vector& outA, t4Vector& outB) const
-        __asm__("cBaseClass_DynamicEmitter_getSubEmitterPositionVelocity1");
-    void setTime(float duration) __asm__("cBaseClass_DynamicEmitter_setTime");
+    void setSeed(float fparg0);
+    int numSubEmitters() const;
+    int subEmitterId() const;
+    int enabled() const;
+    void setEnabled(bool enable);
+    int getEnabledCount() const;
+    void getSubEmitterPositionVelocity(int idx, const t4Vector*& outA, const t4Vector*& outB) const;
+    void getSubEmitterPositionVelocity1(int idx, t4Vector& outA, t4Vector& outB) const;
+    void setTime(float duration);
     void updateBASE(const t4Vector* pos, const t4Vector* vel, int rnd, float dt)
         __asm__("cBaseClass_DynamicEmitter_updateBASE");
-    t4Vector getSubEmitterPosition(int idx) const __asm__("cBaseClass_DynamicEmitter_getSubEmitterPosition");
-    t4Vector getSubEmitterVelocity(int idx) const __asm__("cBaseClass_DynamicEmitter_getSubEmitterVelocity");
+    t4Vector getSubEmitterPosition(int idx) const;
+    t4Vector getSubEmitterVelocity(int idx) const;
 };
 
 CHECK_OFFSET(cBaseClass_DynamicEmitter, Duration, 0x00);
@@ -495,7 +487,7 @@ RETAIL_VTABLE_ALIAS("_vt$25cBaseClass_DynamicEmitter", "cBaseClass_DynamicEmitte
 // cAttachedDynamicEmitter: the emitter a cAttachedEmitterFX (visualfx/attachedemitterfx.h) keeps per attach point;
 // a cBaseClass_DynamicEmitter with its own vtable (cAttachedDynamicEmitter_vtbl) and four members. Size 0x210: [R]
 // cAttachedEmitterFX_createEmitter builds it with cMemMan_alloc(528, "cAttachedDynamicEmitter") and
-// cAttachedDynamicEmitter_cAttachedDynamicEmitter. No On Tour class; the member names are ours.
+// cAttachedDynamicEmitter::cAttachedDynamicEmitter. No On Tour class; the member names are ours.
 struct cAttachedDynamicEmitter : cBaseClass_DynamicEmitter {
     int mBoneIndex;                 // 0x200 (name ours) [R] ctor 0; [U] cAttachedEmitterFX_createEmitter stores the attach point (index
                                     //       into the owner's mBoneIndices); cAttachedEmitterFX_update follows that bone
@@ -507,7 +499,7 @@ struct cAttachedDynamicEmitter : cBaseClass_DynamicEmitter {
                                     //       cAttachedEmitterFX_mEmitterDataArray and passes it to the emitter's setup
                                     //       (vtable slot 3); cAttachedEmitterFX_update reads the emission parameters from it
 
-    cAttachedDynamicEmitter() __asm__("cAttachedDynamicEmitter_cAttachedDynamicEmitter");
+    cAttachedDynamicEmitter();
     virtual ~cAttachedDynamicEmitter();   // slot 4: g++'s own symbol _$_23cAttachedDynamicEmitter (retail label renamed)
 };
 
@@ -559,28 +551,26 @@ RETAIL_VTABLE_ALIAS("_vt$15cDynamicEmitter", "cDynamicEmitter_vtbl")
 struct t4Vector;
 
 struct cDynamicColourEmitter : cBaseClass_DynamicEmitter {
-    int m_IsAvalanche;              // 0x200 [O] bool (retail 4 bytes); [R] ctor cDynamicColourEmitter_cDynamicColourEmitter zeroes it; [U]
-                                    //       cPS2GraphicsMan slot 84 (cPS2GraphicsMan_RenderDynamicParticleEmitter1) reads it
+    int m_IsAvalanche;              // 0x200 [O] bool (retail 4 bytes); [R] ctor cDynamicColourEmitter::cDynamicColourEmitter zeroes it; [U]
+                                    //       cPS2GraphicsMan slot 84 (cPS2GraphicsMan::RenderDynamicParticleEmitter1) reads it
     tPackedRGBA* m_colours;         // 0x204 [O] (On Tour t4Vector*; retail 4 bytes per entry: Allocate "DynEmitterData
                                     //       Colours", the preview's getSubEmitterPositionVelocityColour(int, ...,
                                     //       tPackedRGBA&)); [R] ctor 0; [U] Allocate, purge, reset (0, 0, 0, 0), update
                                     //       writes [m_subEmitterId] (bytes r, g, b, a = clamp(c * 255))
     char unk_208[0x8];              // 0x208 padding to the 16-byte size
 
-    cDynamicColourEmitter() __asm__("cDynamicColourEmitter_cDynamicColourEmitter");
+    cDynamicColourEmitter() __asm__("__21cDynamicColourEmitter");
     // The overrides, in retail slot order (cDynamicColourEmitter_vtbl; 3, 6 and 7 are the base's); the destructor is
     // g++'s own symbol _$_21cDynamicColourEmitter (the retail label renamed).
-    virtual void purge(bool resetEmitter) __asm__("cDynamicColourEmitter_purge");   // 1
-    virtual void reset() __asm__("cDynamicColourEmitter_reset");                   // 2
+    virtual void purge(bool resetEmitter);   // 1
+    virtual void reset();                   // 2
     virtual ~cDynamicColourEmitter();                                              // 4
-    virtual void Allocate() __asm__("cDynamicColourEmitter_Allocate");             // 5
+    virtual void Allocate();             // 5
     // Methods bound to their retail symbols by asm labels.
     void getSubEmitterPositionVelocityColour(int idx, const t4Vector*& outA, const t4Vector*& outB,
-                                             const tPackedRGBA*& outC) const
-        __asm__("cDynamicColourEmitter_getSubEmitterPositionVelocityColour");
-    void getSubEmitterPositionVelocityColour1(int idx, t4Vector& out0, t4Vector& out1, tPackedRGBA& out2) const
-        __asm__("cDynamicColourEmitter_getSubEmitterPositionVelocityColour1");
-    tPackedRGBA getSubEmitterColour(int idx) const __asm__("cDynamicColourEmitter_getSubEmitterColour");
+                                             const tPackedRGBA*& outC) const;
+    void getSubEmitterPositionVelocityColour1(int idx, t4Vector& out0, t4Vector& out1, tPackedRGBA& out2) const;
+    tPackedRGBA getSubEmitterColour(int idx) const;
     void render(int blend) __asm__("cDynamicColourEmitter_render");
     void update(const t4Vector* position, const t4Vector* velocity, const t4Vector* col, int enable, float dt)
         __asm__("cDynamicColourEmitter_update");

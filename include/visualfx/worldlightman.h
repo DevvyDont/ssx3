@@ -38,16 +38,16 @@ struct tARGB;
 struct tWorldPainterQuery;
 
 
-// A world light (On Tour struct tLightRecord : tLightRecord_PSP, 0x68; retail 0x70: [R] cPS2LightMan_CreateLights
+// A world light (On Tour struct tLightRecord : tLightRecord_PSP, 0x68; retail 0x70: [R] cPS2LightMan::CreateLights
 // steps its record array by 0x70). It is a Nash space node of type kSNT_Light (6): cOverlapList::typed[] points at
 // it (cWorldLightMan_IntersectLights keeps the typed nodes whose type word (+0x8) is 6 and scores them with
 // GetIntensity). Retail agrees with On Tour's offsets from 0x14 on; its light type is at 0x10 (On Tour: m_eLightType at
 // 0xC, m_iFlags at 0x10). Readers: cWorldLightMan_GetIntensity ([O] GetIntensity(const t4Vector&, const tLightRecord&)),
 // cWorldLightMan_CalcLightDist, cWorldLightMan_IntersectLights ([O] ..., tLightRecord** Lights, int Max),
-// cPS2LightMan_CreateLights (render/ps2lightman). EA's header for it is not known.
+// cPS2LightMan::CreateLights (render/ps2lightman). EA's header for it is not known.
 
 // A world light's type (tLightRecord::m_eLightType). [O] On Tour's enum eNEWLightType, names and values; [U]
-// cIrradiance_addWorldLight lights a point with the spot (1) and point (2) tests and adds nothing for a directional light (0).
+// cIrradiance::addWorldLight lights a point with the spot (1) and point (2) tests and adds nothing for a directional light (0).
 enum eNEWLightType {
     eNEWLight_Directional = 0, eNEWLight_Spot = 1, eNEWLight_Point = 2, eNEWLight_Ambient = 3, eNEWLight_Num = 4,
     eNEWLight_Unknown = 5

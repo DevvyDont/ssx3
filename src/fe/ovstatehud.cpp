@@ -248,7 +248,7 @@ INCLUDE_ASM("fe/ovstatehud", splitTextPictLine);
  * is overwritten with 0) and starts a picture name that runs to the next space or the end; the name's GetHashValue32 is
  * looked up in the picture table gTextPictDB (0x24-byte records: hash, texture, width +0xC, height +0x10, uvs; On Tour
  * tHUDPictureDB) and the record becomes the next segment, so even segments are text and odd ones pictures. Text
- * segments are measured with cFont_textExtent1, with the end advance before a picture and without it for the last one. It
+ * segments are measured with cFont::textExtent1, with the end advance before a picture and without it for the last one. It
  * stores the total width, the height max(font MaxCharHeight * BaseScale.y * scale y, tallest picture) and the y offset
  * that centres the text in that height.
  *
@@ -392,9 +392,9 @@ static inline void setScale_E95A0(cFont* f, const t2Vector& s)
  * to @p color and its ShadowColor to the saved shadow colour with the alpha multiplied by @p color's alpha. @p alignX
  * / @p alignY place the line around @p pos: 0 centres it, a positive value puts its right (bottom) edge there, a
  * negative one its left (top) edge. It then walks the segments left to right, advancing pos[0] (the caller's array is
- * modified): text segments are drawn with cFont_text1 at y plus the line's text offset; picture segments are drawn as
+ * modified): text segments are drawn with cFont::text1 at y plus the line's text offset; picture segments are drawn as
  * a quad (the record's texture id into the current draw state's texture slot, its uvs, its size times @p scale, centred
- * vertically on the line, colour channels times 128) through GrMan's virtual slot 71 (cPS2GraphicsMan_RenderTriStrip).
+ * vertically on the line, colour channels times 128) through GrMan's virtual slot 71 (cPS2GraphicsMan::RenderTriStrip).
  * Finally the shadow colour is restored and the font Scale reset to BaseScale.
  *
  * @param pos  screen position (x, y); updated in place, x ends after the last segment
@@ -1722,7 +1722,7 @@ static inline int texOf_001F1190(cTextureElement* e) { return e->mSourceShape; }
  * colours four vertices with @p color times 128 (alpha, red, green, blue), takes the uvs from the element's left, top,
  * right and bottom (+0x10, +0xC, +0x14, +0x18: On Tour cTextureElement::mLeft, mTop, mRight, mBottom; this unit's
  * cOVStateHUDElem view calls them x, rangeMax, y, z), spans @p pos to @p pos + @p size * @p scale and draws the strip
- * through GrMan's virtual slot 71 (cPS2GraphicsMan_RenderTriStrip).
+ * through GrMan's virtual slot 71 (cPS2GraphicsMan::RenderTriStrip).
  *
  * @param elem  the texture element (typed cOVStateHUDElem* here), or 0
  * @param pos  the top-left corner
@@ -1791,7 +1791,7 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderQuad);
  * Draws an untextured coloured quad.
  *
  * Spans @p pos to @p pos + @p size * @p scale with texture -1 and draws it through GrMan's virtual slot 71
- * (cPS2GraphicsMan_RenderTriStrip). The alpha is scaled by 128 but red, green and blue by 255, unlike cOVStateHUD1P_renderBitmap
+ * (cPS2GraphicsMan::RenderTriStrip). The alpha is scaled by 128 but red, green and blue by 255, unlike cOVStateHUD1P_renderBitmap
  * (all by 128); on the PS2's 0x80 = 1.0 colour scale that doubles the colour (likely a bug, or a deliberate
  * brightening).
  *
@@ -1872,7 +1872,7 @@ static inline tGlyph* findGlyph_1F14B0(cFont* t, int c)
 /**
  * Draws a string one character at a time, each flung away from its place by an amount ("exploding" text).
  *
- * Character i is drawn with cFont_text at (@p x, @p y) plus @p amp times a per-character offset: up by (2 * d * ((c &
+ * Character i is drawn with cFont::text at (@p x, @p y) plus @p amp times a per-character offset: up by (2 * d * ((c &
  * 0x7F) >> 1) * 5) & 0x7F and sideways by (d * (c & 0xF) * 4) & 0x7F, where c is the character code and d its distance
  * from the middle character (the middle counts as 1); characters left of the middle move left. x then advances by the
  * glyph's width plus x offset (tGlyph width and xoffset) times the font's Scale / BaseScale. cOVStateHUD1P_onRender2D
@@ -2069,7 +2069,7 @@ struct tARGBInit : tARGB {
  * @p rect receives the box. The colour is the element's (tHUDDef::getColour) or @p color. The element's layer byte
  *         (+0x22, On Tour tHUDDef::layer) goes
  * into bits 5-9 of the current draw state's word 2, the font's Color is set and its ShadowColor becomes (colour alpha,
- * 0, 0, 0); cFont_text draws the text. Afterwards ShadowColor is reset to (1, 0, 0, 0) and Scale to BaseScale.
+ * 0, 0, 0); cFont::text draws the text. Afterwards ShadowColor is reset to (1, 0, 0, 0) and Scale to BaseScale.
  *
  * @param font  the font
  * @param defs  the HUD definition table (0x24-byte records)
@@ -2142,11 +2142,11 @@ INCLUDE_ASM("fe/ovstatehud", renderText1__13cOVStateHUD1PfP5cFontP7tHUDDefiiPCci
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // NOTE w1 2026-10-21: cOVStateHUD1P::renderText1 best 99.94 (not committed). Only residual: 4 insns at the start of the
-// last block before the jal cFont_text: $f0..$f3 numbering of the font->f38/f3C = f30/f34 * resEsc[] loads
+// last block before the jal cFont::text: $f0..$f3 numbering of the font->f38/f3C = f30/f34 * resEsc[] loads
 // is swapped (local alloc; sx regs reports nothing). Tried operand order / statement order / locals (99.78-99.94).
-// Sibling cOVStateHUD1P::renderText3 is identical except: cFont_textExtent1 instead of cFont_textExtent (str is const unsigned
+// Sibling cOVStateHUD1P::renderText3 is identical except: cFont::textExtent1 instead of cFont_textExtent (str is const unsigned
 // short*),
-// cFont_text1 instead of cFont_text. Needs sColor_001F16C0, sHudElemDef_001F16C0 from cOVStateHUD1P_renderTime1's
+// cFont::text1 instead of cFont::text. Needs sColor_001F16C0, sHudElemDef_001F16C0 from cOVStateHUD1P_renderTime1's
 // block.
 // Lessons: dead stores of dOutT/dOut land in the frame because arrays are written; col shares the slot of dOutT when
 // dOutT/dOut live in an inner block; nested by-value VU0 helper calls in ONE expression share one temp slot;
@@ -2165,7 +2165,7 @@ INCLUDE_ASM("fe/ovstatehud", renderText1__13cOVStateHUD1PfP5cFontP7tHUDDefiiPCci
  * linearly by @p blend; then @p posOff is added and @p rect filled. Without @p color the two element colours
  * (tHUDDef::getColour, as r, g, b, a vectors) are interpolated with VU0 vector maths, the end colour's alpha forced to
  * 0 so the text fades out toward @p blend = 1; with @p color its alpha is multiplied by 1 - @p blend. The draw state's
- * layer bits (5-9 of word 2) come from element 26's layer byte whatever the indices. Draws with cFont_text at the
+ * layer bits (5-9 of word 2) come from element 26's layer byte whatever the indices. Draws with cFont::text at the
  * blended scale and resets Scale to BaseScale; unlike cOVStateHUD1P_renderText it leaves ShadowColor alone.
  *
  * @param ctx  the HUD state, passed on to cOVStateHUD1P_calcElemPos
@@ -2288,7 +2288,7 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText2);
 /**
  * Draws a 16-bit string placed, scaled and coloured by a HUD element definition.
  *
- * The same as cOVStateHUD1P_renderText except that the text is measured with cFont_textExtent1 and drawn with cFont_text1: element
+ * The same as cOVStateHUD1P_renderText except that the text is measured with cFont::textExtent1 and drawn with cFont::text1: element
  * position and scale (times @p scaleMul), pivots from the element unless overridden (not kPivotFromDef), placement by
  * cOVStateHUD1P_calcElemPos with reflect bits @p reflect, @p posOff, the box into @p rect, the element's or @p color's
  * colour, the layer byte into bits 5-9 of the draw state's word 2, ShadowColor (colour alpha, 0, 0, 0) while drawing,
@@ -2366,7 +2366,7 @@ INCLUDE_ASM("fe/ovstatehud", renderText3__13cOVStateHUD1PfP5cFontP7tHUDDefiiPCUs
 /**
  * Draws a 16-bit string blended between two HUD element definitions, interpolating position, scale and colour by @p blend.
  *
- * The same as cOVStateHUD1P::renderText1 except that the text is measured with cFont_textExtent1 and drawn with cFont_text1: both
+ * The same as cOVStateHUD1P::renderText1 except that the text is measured with cFont::textExtent1 and drawn with cFont::text1: both
  * elements' positions and scales (times @p scaleMul), boxes placed by cOVStateHUD1P_calcElemPos with reflect bits @p reflect, linear
  * interpolation by @p blend, @p posOff and @p rect, colours blended with VU0 maths toward an end alpha of 0 (or @p color
  * with its alpha times 1 - @p blend), and the layer bits taken from element 26 whatever the indices. Nothing in retail
@@ -2507,7 +2507,7 @@ static inline float alignPos_001F2AA0(float v, int a, float size)
  * cOVStateHUD1P_renderText. The block's top is the element's y moved up by half (pivot 0) or all (pivot > 0) of the total height,
  * lines * MaxCharHeight * BaseScale.y * scale y. Each line is measured with cFont_textExtent at @p font's current
  * Scale, placed by the horizontal pivot (bit 0 of @p flags mirrors x about 640 and, without bit 1, flips the pivot) and
- * drawn with cFont_text. @p rect, when given, receives the leftmost x, the top, the widest line and the total height.
+ * drawn with cFont::text. @p rect, when given, receives the leftmost x, the top, the widest line and the total height.
  * Finally @p font's Scale is reset to BaseScale.
  *
  * Likely bug: nothing stops the wrap loop at five lines, so a longer text overruns the 5 x 50 line buffer on the stack.
@@ -2597,8 +2597,8 @@ static inline float alignPos_001F2DB0(float v, int a, float size)
 /**
  * Draws a 16-bit string word-wrapped to a HUD element's width, as lines stacked from the element's position.
  *
- * The same as cOVStateHUD1P_renderMultiText with 16-bit text: cFont_textSmartLimit1 wraps it (HUD state font
- * mpFEFont, scaled to the element), cFont_textExtent1 measures and cFont_text1 draws each line, with the element's
+ * The same as cOVStateHUD1P_renderMultiText with 16-bit text: cFont::textSmartLimit1 wraps it (HUD state font
+ * mpFEFont, scaled to the element), cFont::textExtent1 measures and cFont::text1 draws each line, with the element's
  * colour, layer, pivots, @p flags reflect bits and the @p rect out. Up to five lines of 50 characters fit the stack
  * buffer and nothing enforces it.
  *

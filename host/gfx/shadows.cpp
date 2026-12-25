@@ -181,7 +181,7 @@ void cPCGraphicsMan::SetShadowCharMatrices(const t4Matrix& sproj, const t4Vector
 }
 
 /**
- * DrawCharShadowModel (slot 100; cPS2GraphicsMan_DrawCharShadowModel + chain 6's 0xCB8): every chunk with flag 1 of
+ * DrawCharShadowModel (slot 100; cPS2GraphicsMan::DrawCharShadowModel + chain 6's 0xCB8): every chunk with flag 1 of
  * the part, its shadow batches (cPCCharCache) skinned by the blended matrices (GenerateBlendedMatrices, as
  * DrawCharModel), through SetShadowCharMatrices' matrix to the locked texture's pixels, in @p shadowCol (GS bytes,
  * alpha 0 as the program writes it) into the current lock's batch.

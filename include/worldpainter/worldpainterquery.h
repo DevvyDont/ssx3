@@ -62,7 +62,7 @@ struct tWPNameField {
     union {
         int m_nameId[2];            // 0x0 [O] m_nameId (written as two words); [R] kNullNameField's ctor zeroes both
         char m_name[8];             // 0x0 (name ours) the name before it is resolved: [U] setCustomIrradiance
-                                    //     strcpy's into it, cIrradianceDataBase_GetIDByName looks it up,
+                                    //     strcpy's into it, cIrradianceDataBase::GetIDByName looks it up,
                                     //     cRenderStateMan_Irradiance tests its first char (lb)
     };
 

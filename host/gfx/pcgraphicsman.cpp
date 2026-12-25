@@ -490,7 +490,7 @@ extern "C" unsigned char* GfxTextureRgba(int id, int* w, int* h)
     return cPCGraphicsMan::sSunMan ? cPCGraphicsMan::sSunMan->textureRgba(id, w, h) : 0;
 }
 
-/** The GS LOD bias of a texture with @p mipmaps levels (cTextureMan_AddTexture: K -185 with mips, 0 without), / 16. */
+/** The GS LOD bias of a texture with @p mipmaps levels (cTextureMan::AddTexture: K -185 with mips, 0 without), / 16. */
 static float DefaultLodK(unsigned int mipmaps)
 {
     return mipmaps ? -185.0f / 16.0f : 0.0f;
@@ -737,7 +737,7 @@ void cPCGraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int isStatic)
 }
 
 /**
- * RenderIndexedTriList (cPS2GraphicsMan_RenderIndexedTriList, transformed on the EE): (p + offset) through the view
+ * RenderIndexedTriList (cPS2GraphicsMan::RenderIndexedTriList, transformed on the EE): (p + offset) through the view
  * and the screen matrix. Untextured: 3 * @p numTris indices, RGB as given and alpha halved. Textured: retail's loop
  * runs only @p numTris times (one index each, colours halved) while the GIF tag claims 3 * numTris vertices; only
  * those first vertices are known (the rest is stale packet memory), so only their whole triangles are drawn.
@@ -919,7 +919,7 @@ static const tGlyph* FindGlyph(const cFont& f, int code)
 }
 
 /**
- * DrawString3D / DrawString3D1 (cPS2GraphicsMan_DrawString3D1): one flat textured SPRITE per glyph; colour R, G, B
+ * DrawString3D / DrawString3D1 (cPS2GraphicsMan::DrawString3D1): one flat textured SPRITE per glyph; colour R, G, B
  * * 204 and A * 128. In an orthographic viewport the corners go through the screen matrix's scale and offset alone
  * (no view); otherwise each glyph centre goes through the view and the screen matrix with a divide by w.
  */
@@ -2042,7 +2042,7 @@ void cPCGraphicsMan::PurgeCharModels()
 }
 
 /**
- * DrawCharModel (slot 99; cPS2GraphicsMan_DrawCharModel, render/ps2graphicsman.cpp, matched C): its draw-state edits
+ * DrawCharModel (slot 99; cPS2GraphicsMan::DrawCharModel, render/ps2graphicsman.cpp, matched C): its draw-state edits
  * on a
  * pushed state (InitCharMatrices' program 6 and word 3, the spec texture of the first chunk's env slot as m_texid[1],
  * CLAMP_2, the depth key from the first blended matrix; per chunk TFX HIGHLIGHT2, its texture, the opaque or

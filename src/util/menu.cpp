@@ -407,7 +407,7 @@ static inline cFont* font_2CA768(cMenuItem* item)
  * Draws a menu row: its box in @p style, then up to three texts in colour @p color.
  *
  * Calls the menu's vtable slot 8 (cMenu's cMenu_drawBox, the box drawer) with @p rect and @p style, sets the menu
- * font's Color to @p color and its ShadowOffset to (2, 2), and draws with cFont_text at y = rect.y + 5:
+ * font's Color to @p color and its ShadowOffset to (2, 2), and draws with cFont::text at y = rect.y + 5:
  * @p left at rect.x + 16, @p center centred in the rect, @p right ending 16 before the right edge (widths from
  * cFont_textExtent). Resets ShadowOffset to (0, 0) at the end. The unit's callers declare it with other types.
  *
@@ -774,9 +774,9 @@ static inline void preRenderSetF4_2(sDrawState* state, int v) { preRenderBits(st
  * Sets up the 2D state for drawing a menu: pushes a draw state, the viewport and the view, then a 640x480 screen.
  *
  * Copies GrMan's current draw state (m_pCurrentDrawState) to the next stack entry and moves to it, calls GrMan's vtable
- * slots 21 (cPS2GraphicsMan_PushViewport) and 31 (cPS2GraphicsMan_PushView), sets bit fields of the new draw state
+ * slots 21 (cPS2GraphicsMan::PushViewport) and 31 (cPS2GraphicsMan::PushView), sets bit fields of the new draw state
  * (word +0x8 bits 5-9 = 17, word +0x4: bits 23-24 = 2, bits 20-21 = 3, bits 12-19 = 20, bits 2-6 = 5), then calls slot
- * 26 (cPS2GraphicsMan_SetViewportOrthographic) with (0, 0, 0, 0, 640, 480, 0, 1) and slot 34 (cPS2GraphicsMan_SetView1) with t4mat_Identity. cMenu_render
+ * 26 (cPS2GraphicsMan::SetViewportOrthographic) with (0, 0, 0, 0, 640, 480, 0, 1) and slot 34 (cPS2GraphicsMan::SetView1) with t4mat_Identity. cMenu_render
  * calls it before drawing and cMenu_postRender undoes it.
  */
 void cMenu::preRender()
@@ -802,7 +802,7 @@ INCLUDE_ASM("util/menu", cMenu_postRender);
 /**
  * Undoes cMenu_preRender: pops the view and the viewport and drops the pushed draw state.
  *
- * Calls GrMan's vtable slots 32 (cPS2GraphicsMan_PopView) and 22 (cPS2GraphicsMan_PopViewport), then moves
+ * Calls GrMan's vtable slots 32 (cPS2GraphicsMan::PopView) and 22 (cPS2GraphicsMan::PopViewport), then moves
  * m_pCurrentDrawState back one 20-byte entry. cMenu_render calls it last.
  */
 void cMenu::postRender()
@@ -821,7 +821,7 @@ INCLUDE_ASM("util/menu", drawTexturedScreenQuad);
  *
  * Fills the positions (x, y, 0, 1) of the four corners (top-left, top-right, bottom-left, bottom-right) of @p screenRect and
  * their u, v from @p texRect, leaving the vertices' colours as the caller set them, and sends them through GrMan's vtable
- * slot 71 (cPS2GraphicsMan_RenderTriStrip) with flags 0. cMenu_drawBox draws the nine pieces of a menu box with it.
+ * slot 71 (cPS2GraphicsMan::RenderTriStrip) with flags 0. cMenu_drawBox draws the nine pieces of a menu box with it.
  *
  * @param quadVerts  four vertices (colour already set) to fill and draw
  * @param screenRect  screen rect (x, y, w, h)
@@ -955,7 +955,8 @@ INCLUDE_ASM("util/menu", cMenu_renderUpArrow);
  * Draws the box with the virtual drawBox in colour kBoxSelectedColor, sets the current draw state's texture id
  * (+0x10) to -1 (untextured) and word +0x4 bits 2-6 to 1, and draws a 6-vertex strip in colour kTextSelectedColor (alpha 0x80):
  * a 3-unit-thick chevron from the bottom corners (rect inset 6 at the sides, 4 at the bottom) up to the middle of the
- * top (inset 3), via GrMan's vtable slot 71 (cPS2GraphicsMan_RenderTriStrip). cMenu_render calls it when TopItem is not
+ * top (inset 3), via GrMan's vtable slot 71 (cPS2GraphicsMan::RenderTriStrip). cMenu_render calls it when TopItem is
+ * not
  * 0.
  *
  * @param rect  the arrow's rect (x, y, w, h)
@@ -3338,7 +3339,7 @@ INCLUDE_ASM("util/menu", cTextMenuItem_render);
  * Builds the text as cTextMenuItem_preRender does (a trailing "_" when the focused cursor is at the end), draws the box through
  * the menu's vtable slot 8 in kBoxSelectedColor (focused) or kBoxUnselectedColor, sets the menu font's Color to kTextSelectedColor or
  * kTextUnselectedColor (alpha 1) and ShadowOffset to (2, 2), and draws the caption at rect.x + 16 and the text ending 16 before
- * the right edge (cFont_text, y = rect.y + 5). When focused it draws an untextured quad (draw state bits 2-6 = 1,
+ * the right edge (cFont::text, y = rect.y + 5). When focused it draws an untextured quad (draw state bits 2-6 = 1,
  * texture -1) under the character at the cursor: from the right-aligned x of the text from the cursor on to that of the
  * text from the cursor + 1 on, 3 units high, 4 to 7 units above the bottom (rect.y + rect.h - 6), in the text colour (*
  * 127, alpha 0x7F), via GrMan's vtable slot 71. Resets ShadowOffset to (0, 0).

@@ -23,7 +23,7 @@
 #include "ealib/mem.h"
 
 //100%
-INCLUDE_ASM("render/font", cFont_cFont1);
+INCLUDE_ASM("render/font", cFont1__5cFont);
 #ifdef SKIP_ASM
 /**
  * Initialises a font object to its defaults without loading anything.
@@ -60,13 +60,13 @@ void* cFont::cFont1()
 //100%
 INCLUDE_ASM("render/font", __5cFontPCci);
 #ifdef SKIP_ASM
-extern "C" void cFont_loadFont(cFont* self, const char* name, int flags);
+extern "C" void loadFont__5cFontPCci(cFont* self, const char* name, int flags);
 
 /**
  * Constructs a font: sets the default draw state, then loads the named font file.
  *
  * MissingGlyph = 0, ShadowOffset (0, 0), BaseScale and Scale (1, 1), Color (1, 1, 1, 1), ShadowColor (1, 0,
- * 0, 0) and an empty FontName, then cFont_loadFont().
+ * 0, 0) and an empty FontName, then cFont::loadFont().
  *
  * @param name  font file name (e.g. "data/fonts/debugfnt.sfn")
  * @param flags  memory flags for the font's allocations (On Tour: memtype)
@@ -95,7 +95,7 @@ cFont::cFont(const char* name, int flags)
 INCLUDE_ASM("render/font", _$_5cFont);
 #ifdef SKIP_ASM
 /**
- * Destroys a font: calls cFont_purge and frees the object when bit 0 of g++'s delete flag is set.
+ * Destroys a font: calls cFont::purge and frees the object when bit 0 of g++'s delete flag is set.
  *
  * Callers: cDebugFE::purge, cGame::purge and cUIFontInterface_purgeFonts.
  */
@@ -106,7 +106,7 @@ cFont::~cFont()
 #endif
 
 //100%
-INCLUDE_ASM("render/font", cFont_loadFont);
+INCLUDE_ASM("render/font", loadFont__5cFontPCci);
 #ifdef SKIP_ASM
 extern "C" void* FILE_load(const char* name, int flags);
 
@@ -198,7 +198,7 @@ void cFont::linkFont(void* vdata, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("render/font", cFont_purge);
+INCLUDE_ASM("render/font", purge__5cFont);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -281,7 +281,7 @@ INCLUDE_ASM("render/font", cFont_vtextf);
 #ifdef SKIP_ASM
 extern char cFont_vtextf_buf[];
 int vsprintf_view(char* buf, const char* fmt, void* ap) __asm__("vsprintf");
-extern "C" void cFont_text(cFont* self, float x, float y, const char* str);
+extern "C" void text__5cFontffPCc(cFont* self, float x, float y, const char* str);
 
 /**
  * Formats text into a shared static buffer (cFont_vtextf_buf) and draws it at a position.
@@ -299,7 +299,7 @@ void cFont::vtextf(float x, float y, const char* fmt, void* ap)
 #endif
 
 //100%
-INCLUDE_ASM("render/font", cFont_text);
+INCLUDE_ASM("render/font", text__5cFontffPCc);
 #ifdef SKIP_ASM
 static inline int fontGetTex(void* vs)
 {
@@ -343,7 +343,7 @@ void cFont::text(float x, float y, const char* str)
 #endif
 
 //100%
-INCLUDE_ASM("render/font", cFont_text1);
+INCLUDE_ASM("render/font", text1__5cFontffPCUs);
 #ifdef SKIP_ASM
 static inline int fontGetTex1E30(void* vs)
 {
@@ -355,10 +355,10 @@ static inline int fontGetTex1E30(void* vs)
  * Draws a 16-bit (Unicode) string with the font at a screen position, with a drop shadow when the font has a shadow
  * offset.
  *
- * The Unicode counterpart of cFont_text: binds the font's TextureID as texture 0 of the current draw state and offsets
+ * The Unicode counterpart of cFont::text: binds the font's TextureID as texture 0 of the current draw state and offsets
  * the position by Offset * Scale. With a nonzero ShadowOffset it first draws the text at the shadow offset in
  * ShadowColor, with the draw state's 5-bit field at bits 5-9 of word 2 lowered by one (not below 0), then restores that
- * field; the text itself is drawn in Color. Both draws go through graphics manager virtual slot 81 (cPS2GraphicsMan_DrawString3D1) with
+ * field; the text itself is drawn in Color. Both draws go through graphics manager virtual slot 81 (cPS2GraphicsMan::DrawString3D1) with
  * Scale and UVScale.
  *
  * @param x  the screen x
@@ -473,7 +473,7 @@ float cFont::textExtent(const char* str, void* r_, int mono, float sx, float sy)
 #endif
 
 //100%
-INCLUDE_ASM("render/font", cFont_textExtent1);
+INCLUDE_ASM("render/font", textExtent1__5cFontPCUsPviff);
 #ifdef SKIP_ASM
 static inline tGlyph* sFontRes21F0_find(cFont* font, int c)
 {
@@ -661,7 +661,7 @@ char* cFont::textSmartLimit(const char* str, char* dst, int max, float sx, float
 #endif
 
 //100%
-INCLUDE_ASM("render/font", cFont_textSmartLimit1);
+INCLUDE_ASM("render/font", textSmartLimit1__5cFontffPCUsPUsi);
 #ifdef SKIP_ASM
 static inline tGlyph* sFontRes2680_find(cFont* font, int c)
 {
@@ -758,10 +758,10 @@ unsigned short* cFont::textSmartLimit1(float sx, float width, const unsigned sho
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/font", cFont_centertext);
+INCLUDE_ASM("render/font", centertext__5cFontffPCc);
 #ifdef SKIP_ASM
 /**
- * Draws a string centred on x: measures it with cFont_textExtent at the font's Scale and draws it with cFont_text at x
+ * Draws a string centred on x: measures it with cFont_textExtent at the font's Scale and draws it with cFont::text at x
  * minus half the width.
  *
  * @param x  the centre x
@@ -776,11 +776,11 @@ void cFont::centertext(float x, float y, const char* str)
 #endif
 
 //100%
-INCLUDE_ASM("render/font", cFont_centertext1);
+INCLUDE_ASM("render/font", centertext1__5cFontPCUsff);
 #ifdef SKIP_ASM
 /**
- * Draws a 16-bit (Unicode) string centred on x: measures it with cFont_textExtent1 at the font's Scale and draws it with
- * cFont_text1 at x minus half the width.
+ * Draws a 16-bit (Unicode) string centred on x: measures it with cFont::textExtent1 at the font's Scale and draws it with
+ * cFont::text1 at x minus half the width.
  *
  * @param str  the 0-terminated 16-bit string
  * @param x  the centre x
@@ -819,8 +819,8 @@ void cFont::vcentertextf(float x, float y, const char* fmt, void* ap)
 INCLUDE_ASM("render/font", cFont_righttext);
 #ifdef SKIP_ASM
 /**
- * Draws a string right-aligned at x: measures it with cFont_textExtent at the font's Scale and draws it with cFont_text
- * at x minus the width.
+ * Draws a string right-aligned at x: measures it with cFont_textExtent at the font's Scale and draws it with
+ * cFont::text at x minus the width.
  *
  * @param str  the 0-terminated string
  * @param x  the right edge x
@@ -834,11 +834,11 @@ void cFont::righttext(const char* str, float x, float y)
 #endif
 
 //100%
-INCLUDE_ASM("render/font", cFont_righttext1);
+INCLUDE_ASM("render/font", righttext1__5cFontPCUsff);
 #ifdef SKIP_ASM
 /**
- * Draws a 16-bit (Unicode) string right-aligned at x: measures it with cFont_textExtent1 at the font's Scale and draws it
- * with cFont_text1 at x minus the width.
+ * Draws a 16-bit (Unicode) string right-aligned at x: measures it with cFont::textExtent1 at the font's Scale and draws it
+ * with cFont::text1 at x minus the width.
  *
  * @param str  the 0-terminated 16-bit string
  * @param x  the right edge x

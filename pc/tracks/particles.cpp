@@ -5,7 +5,7 @@
 // tParticleData, their fires (an emitter, a delay, a place), the instances that fire them without a script, and the
 // PARTICLE.SSH images they draw (converted at convert time from the user's disc).
 // Tricky's rules (SLUS_203.26, read only; described, not transcribed; TRICKY.md 24):
-//  - An emitter takes its parameters and its instance's matrix once (0x1d8490: SSX 3's tParticleEmitter_setupEmitter
+//  - An emitter takes its parameters and its instance's matrix once (0x1d8490: SSX 3's tParticleEmitter::setupEmitter
 //    with SizeFinal = Size); it steps 1/60 s a frame, a timed one counting its duration (plus the particles' life)
 //    down and ending at 0, an endless one (duration < 0) stepping on while its instance is in the world (0x147e60).
 //  - It draws with no depth write, the particle image the record names and a blend preset (0x1d8bc8).
@@ -239,7 +239,7 @@ tInstanceRecord* Instance(unsigned int handle)
 
 /**
  * Sets static emitter @p e up from particle data @p d at @p m, as cStaticEmitter::setupEmitter does, with a seed of
- * 0 (tParticleEmitter_setupEmitter then skips randomize, which draws from BXrand) and this file's seeds after it.
+ * 0 (tParticleEmitter::setupEmitter then skips randomize, which draws from BXrand) and this file's seeds after it.
  */
 void Setup(cStaticEmitter& e, t4Matrix* m, tParticleData* d)
 {

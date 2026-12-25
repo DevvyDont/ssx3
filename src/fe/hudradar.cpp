@@ -301,10 +301,10 @@ static inline float limitStep_EDA0(float v, float prev, float lim)
  * rider's AI index (the cBeing at rider + 0x6C0). First each racer's lateral offset from the viewer (its slot position
  * minus the viewer's, clamped to +-2000) is smoothed into the slot (+0x10), moving at most 46.3 per frame unless the
  * slot is invalid, and all slots are invalidated when the viewer changed since the last draw (+0x34). The drawing runs
- * inside cPS2GraphicsMan_PushView and a pushed draw state reset to sDrawState_s_defaultDrawState with an identity view
- * (cPS2GraphicsMan_SetView1):
+ * inside cPS2GraphicsMan::PushView and a pushed draw state reset to sDrawState_s_defaultDrawState with an identity view
+ * (cPS2GraphicsMan::SetView1):
  * - "%d%%" of the course done (distance / mCourseLength), centred at the text position
- *   (cFont_centertext) in the shared font at 0.6667 scale, white with a black shadow offset by (2, 2);
+ *   (cFont::centertext) in the shared font at 0.6667 scale, white with a black shadow offset by (2, 2);
  * - an arrow (icon 4) at the top for each racer ahead of the window and at the bottom for each one behind it, shifted
  *   sideways by -offset * 0.005;
  * - the bar (icon 0, 11 px wide), cut where the window passes the start or the finish, and a red untextured strip over
@@ -315,7 +315,7 @@ static inline float limitStep_EDA0(float v, float prev, float lim)
  * type 1 when bit
  *   9 of D_005308D0 is set and GameModeMan + 0x88 is nonzero.
  *
- * Each quad goes through cPS2GraphicsMan_RenderTriStrip (GrMan's virtual slot 70) with its layer in bits 5-9 of the
+ * Each quad goes through cPS2GraphicsMan::RenderTriStrip (GrMan's virtual slot 70) with its layer in bits 5-9 of the
  * draw state's word 2. Finally the state and view are popped and the viewer is kept in +0x34. cOVStateHUD1P_onRender2D
  * calls it with the panel's tracker when fewer than two players play.
  *

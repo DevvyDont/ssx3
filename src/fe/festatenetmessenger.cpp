@@ -1884,7 +1884,7 @@ static inline unsigned short* Loc1A7390(char* name)
  * Shows a buddy's presence in "TextBuddyLocation" from the roster entry's LOCID/SZ1 presence tags.
  *
  * Reads LOCID, SSX3ID and SZ1..SZ3 from the entry's tag text (+0x54). With @p mode 0 it shows "name tags" wrapped over
- * the name and location texts (cFont_textSmartLimit1). Otherwise LOCID selects the text: 0 Online, 1 Offline, 2 Lobby, 3 Room
+ * the name and location texts (cFont::textSmartLimit1). Otherwise LOCID selects the text: 0 Online, 1 Offline, 2 Lobby, 3 Room
  * ("kT_279PresenceRoom" + room name from SZ1, buildRoomDisplayName), 4 News, 5 Stats, 6 Selecting, 7 Challenging %s, 8
  * BeingChallenged %s, 9 Racing %s (SZ1), 10 Messenger. Other values leave the text unchanged.
  *

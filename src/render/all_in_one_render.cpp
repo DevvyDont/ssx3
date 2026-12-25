@@ -34,7 +34,7 @@ typedef int cQuad128 __attribute__((mode(TI)));
 INCLUDE_ASM("render/all_in_one_render", __sti__all_in_one_render_cpp);
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDTV__FPv);
+INCLUDE_ASM("render/all_in_one_render", SetDTV__12cGraphicsManb);
 #ifdef SKIP_ASM
 /**
  * The base SetDTV: does nothing with the flag (cPS2GraphicsMan::SetDTV is the PS2 override).
@@ -45,7 +45,7 @@ void cGraphicsMan::SetDTV(bool)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetDTV__FPv);
+INCLUDE_ASM("render/all_in_one_render", GetDTV__C12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Base-class default: reports that no DTV (digital TV) output is in use.
@@ -61,7 +61,7 @@ bool cGraphicsMan::GetDTV() const
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetScreenOffset);
+INCLUDE_ASM("render/all_in_one_render", SetScreenOffset__12cGraphicsManii);
 #ifdef SKIP_ASM
 /**
  * Sets the screen offset: m_screenOffset[0] / [1] = @p xoffset / @p yoffset converted to float.
@@ -77,7 +77,7 @@ void cGraphicsMan::SetScreenOffset(int xoffset, int yoffset)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetScreenXOffset);
+INCLUDE_ASM("render/all_in_one_render", GetScreenXOffset__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the horizontal screen offset, m_screenOffset[0] truncated to int.
@@ -91,7 +91,7 @@ int cGraphicsMan::GetScreenXOffset()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetScreenYOffset);
+INCLUDE_ASM("render/all_in_one_render", GetScreenYOffset__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the vertical screen offset, m_screenOffset[1] truncated to int.
@@ -105,11 +105,11 @@ int cGraphicsMan::GetScreenYOffset()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetAIUpdatesPerRender__FPv);
+INCLUDE_ASM("render/all_in_one_render", SetAIUpdatesPerRender__12cGraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Does nothing (an empty stub). It fills slot 16 of the cGraphicsMan vtable (cGraphicsMan_vtbl), which cPS2GraphicsMan
- * (cPS2GraphicsMan_vtbl) inherits, between the clear-colour slot 15 (cPS2GraphicsMan_SetScreenClearColour in the PS2 vtable) and
+ * (cPS2GraphicsMan_vtbl) inherits, between the clear-colour slot 15 (cPS2GraphicsMan::SetScreenClearColour in the PS2 vtable) and
  * IsRenderReady (slot 17).
  */
 void cGraphicsMan::SetAIUpdatesPerRender(int)
@@ -118,13 +118,13 @@ void cGraphicsMan::SetAIUpdatesPerRender(int)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_IsRenderReady__FPv);
+INCLUDE_ASM("render/all_in_one_render", IsRenderReady__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Base-class default: reports that the renderer is ready for a new frame.
  *
  * Returns true. The module render functions call slot 17 and skip the frame while it returns false;
- * cPS2GraphicsMan overrides it with cPS2GraphicsMan_IsRenderReady__FPv.
+ * cPS2GraphicsMan overrides it with cPS2GraphicsMan::IsRenderReady.
  *
  * @return true
  */
@@ -135,13 +135,13 @@ bool cGraphicsMan::IsRenderReady()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_IsRenderIdle__FPv);
+INCLUDE_ASM("render/all_in_one_render", IsRenderIdle__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Base-class default: reports that the renderer has no work in flight.
  *
- * Returns true. cGraphicsMan_FlushRenderer() polls slot 18; cPS2GraphicsMan overrides it with
- * cPS2GraphicsMan_IsRenderIdle__FPv.
+ * Returns true. cGraphicsMan::FlushRenderer() polls slot 18; cPS2GraphicsMan overrides it with
+ * cPS2GraphicsMan::IsRenderIdle.
  *
  * @return true
  */
@@ -151,12 +151,12 @@ bool cGraphicsMan::IsRenderIdle()
 }
 #endif
 
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetNumViews);
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetNumViews);
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetViewIndex);
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetViewIndex);
+HEADER_INCLUDE_ASM("render/all_in_one_render", SetNumViews__12cGraphicsMani);
+HEADER_INCLUDE_ASM("render/all_in_one_render", GetNumViews__C12cGraphicsMan);
+HEADER_INCLUDE_ASM("render/all_in_one_render", SetViewIndex__12cGraphicsMani);
+HEADER_INCLUDE_ASM("render/all_in_one_render", GetViewIndex__C12cGraphicsMan);
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setSpecularTextureId);
+INCLUDE_ASM("render/all_in_one_render", setSpecularTextureId__12cGraphicsManii);
 #ifdef SKIP_ASM
 /**
  * Stores @p value in m_SpecularTextureId[@p idx].
@@ -169,9 +169,9 @@ void cGraphicsMan::setSpecularTextureId(int value, int idx)
     m_SpecularTextureId[idx] = value;
 }
 #endif
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getSpecularTextureId);
+HEADER_INCLUDE_ASM("render/all_in_one_render", getSpecularTextureId__12cGraphicsMani);
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setPatchSpecularTextureId);
+INCLUDE_ASM("render/all_in_one_render", setPatchSpecularTextureId__12cGraphicsManii);
 #ifdef SKIP_ASM
 /**
  * Stores @p value in m_PatchSpecularTextureId[@p idx].
@@ -184,9 +184,9 @@ void cGraphicsMan::setPatchSpecularTextureId(int value, int idx)
     m_PatchSpecularTextureId[idx] = value;
 }
 #endif
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getPatchSpecularTextureId);
+HEADER_INCLUDE_ASM("render/all_in_one_render", getPatchSpecularTextureId__12cGraphicsMani);
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setSnowSparkleTextureId);
+INCLUDE_ASM("render/all_in_one_render", setSnowSparkleTextureId__12cGraphicsManii);
 #ifdef SKIP_ASM
 /**
  * Stores @p value in m_SnowSparkleTextureId[@p idx].
@@ -200,7 +200,7 @@ void cGraphicsMan::setSnowSparkleTextureId(int value, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getSnowSparkleTextureId);
+INCLUDE_ASM("render/all_in_one_render", getSnowSparkleTextureId__12cGraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowSparkleTextureId[@p idx].
@@ -214,7 +214,7 @@ int cGraphicsMan::getSnowSparkleTextureId(int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setRimTextureId);
+INCLUDE_ASM("render/all_in_one_render", setRimTextureId__12cGraphicsManii);
 #ifdef SKIP_ASM
 /**
  * Stores @p value in m_RimTextureId[@p idx].
@@ -228,7 +228,7 @@ void cGraphicsMan::setRimTextureId(int value, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getRimTextureId);
+INCLUDE_ASM("render/all_in_one_render", getRimTextureId__12cGraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns m_RimTextureId[@p idx].
@@ -270,7 +270,7 @@ int cGraphicsMan::getisInNIS(int idx) const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setSnowSparkleDensity);
+INCLUDE_ASM("render/all_in_one_render", setSnowSparkleDensity__12cGraphicsManif);
 #ifdef SKIP_ASM
 /**
  * Stores @p value in m_SnowSparkleDensity[@p idx].
@@ -284,7 +284,7 @@ void cGraphicsMan::setSnowSparkleDensity(int idx, float value)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getSnowSparkleDensity);
+INCLUDE_ASM("render/all_in_one_render", getSnowSparkleDensity__12cGraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowSparkleDensity[@p idx].
@@ -312,7 +312,7 @@ void cGraphicsMan::setDrawDistance(float value, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getDrawDistance);
+INCLUDE_ASM("render/all_in_one_render", getDrawDistance__12cGraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns m_DrawDistance[@p idx].
@@ -452,7 +452,7 @@ void cGraphicsMan::setFogNear(float value, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getFogNear);
+INCLUDE_ASM("render/all_in_one_render", getFogNear__12cGraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns m_FogNear[@p idx].
@@ -480,7 +480,7 @@ void cGraphicsMan::setFogFar(float value, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getFogFar);
+INCLUDE_ASM("render/all_in_one_render", getFogFar__12cGraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns m_FogFar[@p idx].
@@ -511,7 +511,7 @@ void cGraphicsMan::setScreenTintScaleR(float value, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getScreenTintScaleR);
+INCLUDE_ASM("render/all_in_one_render", getScreenTintScaleR__12cGraphicsManP15cPS2GraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns the red tint scale for one view: m_ScreenTintScaleR[@p idx].
@@ -544,7 +544,7 @@ void cGraphicsMan::setScreenTintScaleG(float value, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getScreenTintScaleG);
+INCLUDE_ASM("render/all_in_one_render", getScreenTintScaleG__12cGraphicsManP15cPS2GraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns the green tint scale for one view: m_ScreenTintScaleG[@p idx].
@@ -577,7 +577,7 @@ void cGraphicsMan::setScreenTintScaleB(float value, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getScreenTintScaleB);
+INCLUDE_ASM("render/all_in_one_render", getScreenTintScaleB__12cGraphicsManP15cPS2GraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns the blue tint scale for one view: m_ScreenTintScaleB[@p idx].
@@ -610,7 +610,7 @@ void cGraphicsMan::setScreenTintOffsetR(float value, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getScreenTintOffsetR);
+INCLUDE_ASM("render/all_in_one_render", getScreenTintOffsetR__12cGraphicsManP15cPS2GraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns the red tint offset for one view: m_ScreenTintOffsetR[@p idx].
@@ -643,7 +643,7 @@ void cGraphicsMan::setScreenTintOffsetG(float value, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getScreenTintOffsetG);
+INCLUDE_ASM("render/all_in_one_render", getScreenTintOffsetG__12cGraphicsManP15cPS2GraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns the green tint offset for one view: m_ScreenTintOffsetG[@p idx].
@@ -676,7 +676,7 @@ void cGraphicsMan::setScreenTintOffsetB(float value, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getScreenTintOffsetB);
+INCLUDE_ASM("render/all_in_one_render", getScreenTintOffsetB__12cGraphicsManP15cPS2GraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns the blue tint offset for one view: m_ScreenTintOffsetB[@p idx].
@@ -710,10 +710,10 @@ tARGB cGraphicsMan::GetTexel(unsigned int, float, float, int)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RemoveScreenGrabTexture__FPv);
+INCLUDE_ASM("render/all_in_one_render", RemoveScreenGrabTexture__12cGraphicsManR17tScreenGrabHandle);
 #ifdef SKIP_ASM
 /**
- * The base cGraphicsMan::RemoveScreenGrabTexture: does nothing (cPS2GraphicsMan_RemoveScreenGrabTexture is the PS2
+ * The base cGraphicsMan::RemoveScreenGrabTexture: does nothing (cPS2GraphicsMan::RemoveScreenGrabTexture is the PS2
  * version). Declared with only the this pointer.
  */
 void cGraphicsMan::RemoveScreenGrabTexture(tScreenGrabHandle&)
@@ -722,12 +722,12 @@ void cGraphicsMan::RemoveScreenGrabTexture(tScreenGrabHandle&)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_TakeScreenGrab__FPv);
+INCLUDE_ASM("render/all_in_one_render", TakeScreenGrab__12cGraphicsManRC17tScreenGrabHandle);
 #ifdef SKIP_ASM
 /**
  * Base-class default for capturing the screen into a screen-grab texture: does nothing.
  *
- * cPS2GraphicsMan overrides slot 61 with cPS2GraphicsMan_TakeScreenGrab.
+ * cPS2GraphicsMan overrides slot 61 with cPS2GraphicsMan::TakeScreenGrab.
  */
 void cGraphicsMan::TakeScreenGrab(const tScreenGrabHandle&)
 {
@@ -735,7 +735,7 @@ void cGraphicsMan::TakeScreenGrab(const tScreenGrabHandle&)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetActiveDrawState__FPv);
+INCLUDE_ASM("render/all_in_one_render", SetActiveDrawState__12cGraphicsManRC10sDrawState);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 62.
@@ -748,12 +748,12 @@ void cGraphicsMan::SetActiveDrawState(const sDrawState&)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_ActiveDrawState__FPv);
+INCLUDE_ASM("render/all_in_one_render", ActiveDrawState__C12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the graphics manager's active draw state (&m_activeDrawState, +0xED8).
  *
- * cGraphicsMan vtable slot 64 (cPS2GraphicsMan keeps it). cGraphicsMan_DrawStateChanged calls it through the vtable to compare the
+ * cGraphicsMan vtable slot 64 (cPS2GraphicsMan keeps it). cGraphicsMan::DrawStateChanged calls it through the vtable to compare the
  * current draw state with this one.
  *
  * @return a pointer to m_activeDrawState
@@ -765,7 +765,7 @@ const sDrawState* cGraphicsMan::ActiveDrawState() const
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetActiveTexture__FPv);
+INCLUDE_ASM("render/all_in_one_render", SetActiveTexture__12cGraphicsManiUi);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 65.
@@ -777,9 +777,9 @@ void cGraphicsMan::SetActiveTexture(int, unsigned int)
 }
 #endif
 
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDefaultDrawState);
+HEADER_INCLUDE_ASM("render/all_in_one_render", SetDefaultDrawState__12cGraphicsMan);
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDrawState);
+INCLUDE_ASM("render/all_in_one_render", SetDrawState__12cGraphicsManRC10sDrawState);
 #ifdef SKIP_ASM
 /**
  * Copies @p src into the current draw state (*m_pCurrentDrawState).
@@ -792,12 +792,12 @@ void cGraphicsMan::SetDrawState(const sDrawState& src)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_CurrentDrawState);
+INCLUDE_ASM("render/all_in_one_render", CurrentDrawState__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the graphics manager's current draw state pointer (m_pCurrentDrawState).
  *
- * Identical to cGraphicsMan_CurrentDrawState1.
+ * Identical to cGraphicsMan::CurrentDrawState1.
  *
  * @return m_pCurrentDrawState
  */
@@ -807,12 +807,12 @@ sDrawState* cGraphicsMan::CurrentDrawState()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_CurrentDrawState1);
+INCLUDE_ASM("render/all_in_one_render", CurrentDrawState1__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the graphics manager's current draw state pointer (m_pCurrentDrawState).
  *
- * Identical to cGraphicsMan_CurrentDrawState.
+ * Identical to cGraphicsMan::CurrentDrawState.
  *
  * @return m_pCurrentDrawState
  */
@@ -839,7 +839,7 @@ void cGraphicsMan::SetConstantColour(tARGB colour, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_getConstantColour);
+INCLUDE_ASM("render/all_in_one_render", getConstantColour__15cPS2GraphicsManG5tARGBi);
 #ifdef SKIP_ASM
 /**
  * Returns constant colour @p idx of the graphics manager (m_constantColours[idx], 16 bytes) by value.
@@ -864,7 +864,7 @@ INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetAlphaSort);
 /**
  * Sets the alpha-sort mode and sort key of the current draw state (*m_pCurrentDrawState).
  *
- * The mode goes in bits 0-1 of word 1, the key in bits 10-28 of word 2 (19 bits); cGraphicsMan_GetAlphaSort and cGraphicsMan_GetAlphaSortKey read
+ * The mode goes in bits 0-1 of word 1, the key in bits 10-28 of word 2 (19 bits); cGraphicsMan::GetAlphaSort and cGraphicsMan::GetAlphaSortKey read
  * them back.
  *
  * @param alphaSort  the alpha sort mode (On Tour eGMAlphaSort; 2 bits)
@@ -883,7 +883,7 @@ void cGraphicsMan::SetAlphaSort(eGMAlphaSort alphaSort, unsigned int sortKey)
 #endif
 HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetTextureClamp);
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDmaDataPtr);
+INCLUDE_ASM("render/all_in_one_render", SetDmaDataPtr__12cGraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Stores the low 30 bits of @p value in word 3 of the current draw state (*m_pCurrentDrawState), keeping its top two
@@ -899,7 +899,7 @@ void cGraphicsMan::SetDmaDataPtr(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetDrawLayer);
+INCLUDE_ASM("render/all_in_one_render", GetDrawLayer__C12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the draw layer field (bits 5-9 of word 2) of the current draw state (*m_pCurrentDrawState).
@@ -914,7 +914,7 @@ unsigned int cGraphicsMan::GetDrawLayer() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetBlendMode);
+INCLUDE_ASM("render/all_in_one_render", GetBlendMode__C12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the context-0 blend mode (bits 2-6 of word 1) of the current draw state (*m_pCurrentDrawState).
@@ -929,7 +929,7 @@ unsigned int cGraphicsMan::GetBlendMode() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetAlphaSort);
+INCLUDE_ASM("render/all_in_one_render", GetAlphaSort__C12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the alpha-sort mode (bits 0-1 of word 1) of the current draw state (*m_pCurrentDrawState).
@@ -944,7 +944,7 @@ int cGraphicsMan::GetAlphaSort() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetAlphaSortKey);
+INCLUDE_ASM("render/all_in_one_render", GetAlphaSortKey__C12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the alpha-sort key (bits 10-28 of word 2) of the current draw state (*m_pCurrentDrawState).
@@ -960,12 +960,12 @@ unsigned int cGraphicsMan::GetAlphaSortKey() const
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_ClearProjTextures__FPv);
+INCLUDE_ASM("render/all_in_one_render", ClearProjTextures__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Base-class default for forgetting the projected textures of the frame: does nothing.
  *
- * cPS2GraphicsMan overrides slot 66 with cPS2GraphicsMan_ClearProjTextures__FPv, which zeroes mNumShdw.
+ * cPS2GraphicsMan overrides slot 66 with cPS2GraphicsMan::ClearProjTextures, which zeroes mNumShdw.
  */
 void cGraphicsMan::ClearProjTextures()
 {
@@ -973,10 +973,10 @@ void cGraphicsMan::ClearProjTextures()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_AddProjectiveTexture__FPv);
+INCLUDE_ASM("render/all_in_one_render", AddProjectiveTexture__12cGraphicsManRC8t4VectorRC8t4MatrixT2fi);
 #ifdef SKIP_ASM
 /**
- * The base cGraphicsMan::AddProjectiveTexture: does nothing (cPS2GraphicsMan_AddProjectiveTexture is the PS2
+ * The base cGraphicsMan::AddProjectiveTexture: does nothing (cPS2GraphicsMan::AddProjectiveTexture is the PS2
  * version). Declared with only the this pointer.
  */
 void cGraphicsMan::AddProjectiveTexture(const t4Vector&, const t4Matrix&, const t4Matrix&, float, int)
@@ -985,7 +985,7 @@ void cGraphicsMan::AddProjectiveTexture(const t4Vector&, const t4Matrix&, const 
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RenderLineStrip__FPv);
+INCLUDE_ASM("render/all_in_one_render", RenderLineStrip__12cGraphicsManiPcf);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 74.
@@ -998,12 +998,12 @@ void cGraphicsMan::RenderLineStrip(int, char*, float)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RenderBoardTrail__FPv);
+INCLUDE_ASM("render/all_in_one_render", RenderBoardTrail__12cGraphicsManRC8t3VectorPvPUsiT3iT3i);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 88.
  *
- * cPS2GraphicsMan does not override the slot (it overrides the next one, 89, with cPS2GraphicsMan_RenderMultipleBoardTrails).
+ * cPS2GraphicsMan does not override the slot (it overrides the next one, 89, with cPS2GraphicsMan::RenderMultipleBoardTrails).
  */
 void cGraphicsMan::RenderBoardTrail(const t3Vector&, void*, unsigned short*, int, unsigned short*, int,
                                     unsigned short*, int)
@@ -1012,12 +1012,12 @@ void cGraphicsMan::RenderBoardTrail(const t3Vector&, void*, unsigned short*, int
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RenderBoardTrail1__FPv);
+INCLUDE_ASM("render/all_in_one_render", RenderMultipleBoardTrails__12cGraphicsManP15BoardTrailInfoTi);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 89.
  *
- * cPS2GraphicsMan overrides the slot with cPS2GraphicsMan_RenderMultipleBoardTrails.
+ * cPS2GraphicsMan overrides the slot with cPS2GraphicsMan::RenderMultipleBoardTrails.
  */
 void cGraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT*, int)
 {
@@ -1025,12 +1025,12 @@ void cGraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT*, int)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RenderBoardWake__FPv);
+INCLUDE_ASM("render/all_in_one_render", RenderBoardWake__12cGraphicsManPP16tBoardWakeVertexiiiiff);
 #ifdef SKIP_ASM
 /**
  * Base-class default for drawing a board wake: does nothing.
  *
- * cPS2GraphicsMan overrides slot 90 with cPS2GraphicsMan_RenderBoardWake, which cBoardWakeFX::render() calls.
+ * cPS2GraphicsMan overrides slot 90 with cPS2GraphicsMan::RenderBoardWake, which cBoardWakeFX::render() calls.
  */
 void cGraphicsMan::RenderBoardWake(tBoardWakeVertex**, int, int, int, int, float, float)
 {
@@ -1038,12 +1038,12 @@ void cGraphicsMan::RenderBoardWake(tBoardWakeVertex**, int, int, int, int, float
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetShinyBoarder__FPv);
+INCLUDE_ASM("render/all_in_one_render", SetShinyBoarder__12cGraphicsManb);
 #ifdef SKIP_ASM
 /**
  * Base-class default for the shiny-boarder (chrome rider) flag: does nothing.
  *
- * cPS2GraphicsMan overrides slot 98 with cPS2GraphicsMan_SetShinyBoarder__FPvi, which stores the flag.
+ * cPS2GraphicsMan overrides slot 98 with cPS2GraphicsMan::SetShinyBoarder, which stores the flag.
  */
 void cGraphicsMan::SetShinyBoarder(bool)
 {
@@ -1051,7 +1051,7 @@ void cGraphicsMan::SetShinyBoarder(bool)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetNumTexRefs);
+INCLUDE_ASM("render/all_in_one_render", GetNumTexRefs__C12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the number of texture references (mNumTexRefs).
@@ -1064,7 +1064,7 @@ int cGraphicsMan::GetNumTexRefs() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetTexRef);
+INCLUDE_ASM("render/all_in_one_render", GetTexRef__C12cGraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns the address of texture reference @p idx (&mTexRefs[idx], 12 bytes each).
@@ -1081,12 +1081,12 @@ char* cGraphicsMan::GetTexRef(int idx) const
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_DrawCharShadowModel__FPv);
+INCLUDE_ASM("render/all_in_one_render", DrawCharShadowModel__12cGraphicsManPC15tMdfModelHeaderPCcRC5tARGB);
 #ifdef SKIP_ASM
 /**
  * Base-class default for drawing a character's shadow model: does nothing.
  *
- * cPS2GraphicsMan overrides slot 100 with cPS2GraphicsMan_DrawCharShadowModel, which cAnimModel::rendershadow() calls.
+ * cPS2GraphicsMan overrides slot 100 with cPS2GraphicsMan::DrawCharShadowModel, which cAnimModel::rendershadow() calls.
  */
 void cGraphicsMan::DrawCharShadowModel(const tMdfModelHeader*, const char*, const tARGB&)
 {
@@ -1094,7 +1094,7 @@ void cGraphicsMan::DrawCharShadowModel(const tMdfModelHeader*, const char*, cons
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SectionLoaded__FPv);
+INCLUDE_ASM("render/all_in_one_render", SectionLoaded__12cGraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 102.
@@ -1120,7 +1120,7 @@ void cGraphicsMan::InitGlobalBuffer(void*, const tResourceID*)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PurgeGlobalBuffer__FPv);
+INCLUDE_ASM("render/all_in_one_render", PurgeGlobalBuffer__12cGraphicsManPC11tResourceID);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 104.
@@ -1146,7 +1146,7 @@ void cGraphicsMan::InitGlobalRGBBuffer(void*, const tResourceID*)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PurgeGlobalRGBBuffer__FPv);
+INCLUDE_ASM("render/all_in_one_render", PurgeGlobalRGBBuffer__12cGraphicsManPC11tResourceID);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 106.
@@ -1159,7 +1159,7 @@ void cGraphicsMan::PurgeGlobalRGBBuffer(const tResourceID*)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PurgeMeshData__FPv);
+INCLUDE_ASM("render/all_in_one_render", PurgeMeshData__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 107.
@@ -1172,7 +1172,7 @@ void cGraphicsMan::PurgeMeshData()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RemapModelMaterialId__FPv);
+INCLUDE_ASM("render/all_in_one_render", RemapModelMaterialId__12cGraphicsManP15tMdfModelHeaderPcT2i);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 108.
@@ -1185,7 +1185,7 @@ void cGraphicsMan::RemapModelMaterialId(tMdfModelHeader*, char*, char*, int)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_ResolveCharModel__FPv);
+INCLUDE_ASM("render/all_in_one_render", ResolveCharModel__12cGraphicsManP15tMdfModelHeaderPcPiRiP17tMdfBlendedMatrixPf);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the retail graphics manager's ResolveCharModel is an empty stub.
@@ -1199,12 +1199,12 @@ void cGraphicsMan::ResolveCharModel(tMdfModelHeader*, char*, int*, int&, tMdfBle
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_InitCharModelPart__FPv);
+INCLUDE_ASM("render/all_in_one_render", InitCharModelPart__12cGraphicsManP15tMdfModelHeaderiP17tMdfBlendedMatrixPC8t4Matrix);
 #ifdef SKIP_ASM
 /**
  * Base-class default for preparing one part of a character model: does nothing.
  *
- * cAnimModel_compile() calls slot 110; cPS2GraphicsMan's override cPS2GraphicsMan_InitCharModelPart__FPv is empty too.
+ * cAnimModel_compile() calls slot 110; cPS2GraphicsMan's override cPS2GraphicsMan::InitCharModelPart is empty too.
  */
 void cGraphicsMan::InitCharModelPart(tMdfModelHeader*, int, tMdfBlendedMatrix*, const t4Matrix*)
 {
@@ -1212,10 +1212,10 @@ void cGraphicsMan::InitCharModelPart(tMdfModelHeader*, int, tMdfBlendedMatrix*, 
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GenerateBlendedMatrices__FPv);
+INCLUDE_ASM("render/all_in_one_render", GenerateBlendedMatrices__12cGraphicsManPC8t4MatrixPiPC17tMdfBlendedMatrixiP8t4Matrix);
 #ifdef SKIP_ASM
 /**
- * The base cGraphicsMan::GenerateBlendedMatrices: does nothing (cPS2GraphicsMan_GenerateBlendedMatrices is the PS2
+ * The base cGraphicsMan::GenerateBlendedMatrices: does nothing (cPS2GraphicsMan::GenerateBlendedMatrices is the PS2
  * version). Declared with only the this pointer.
  */
 void cGraphicsMan::GenerateBlendedMatrices(const t4Matrix*, int*, const tMdfBlendedMatrix*, int, t4Matrix*)
@@ -1224,7 +1224,7 @@ void cGraphicsMan::GenerateBlendedMatrices(const t4Matrix*, int*, const tMdfBlen
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PurgeCharModel__FPv);
+INCLUDE_ASM("render/all_in_one_render", PurgeCharModel__12cGraphicsManP15tMdfModelHeader);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 112.
@@ -1237,7 +1237,7 @@ void cGraphicsMan::PurgeCharModel(tMdfModelHeader*)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PurgeCharModels__FPv);
+INCLUDE_ASM("render/all_in_one_render", PurgeCharModels__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 113.
@@ -1250,12 +1250,12 @@ void cGraphicsMan::PurgeCharModels()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getCurrentFrameCount__FPv);
+INCLUDE_ASM("render/all_in_one_render", getCurrentFrameCount__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Base-class default for the rendered-frame counter: always 0.
  *
- * cPS2GraphicsMan overrides slot 114 with cPS2GraphicsMan_getCurrentFrameCount__FPv, which returns its frame counter; the AI uses the value to
+ * cPS2GraphicsMan overrides slot 114 with cPS2GraphicsMan::getCurrentFrameCount, which returns its frame counter; the AI uses the value to
  * tell when a rider was last drawn.
  *
  * @return 0
@@ -1267,12 +1267,12 @@ int cGraphicsMan::getCurrentFrameCount()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_UpdateFullScreenEffects__FPv);
+INCLUDE_ASM("render/all_in_one_render", UpdateFullScreenEffects__12cGraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 115.
  *
- * cPS2GraphicsMan overrides the slot with cPS2GraphicsMan_UpdateFullScreenEffects.
+ * cPS2GraphicsMan overrides the slot with cPS2GraphicsMan::UpdateFullScreenEffects.
  */
 void cGraphicsMan::UpdateFullScreenEffects(int)
 {
@@ -1280,12 +1280,12 @@ void cGraphicsMan::UpdateFullScreenEffects(int)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RenderFullScreenEffects__FPv);
+INCLUDE_ASM("render/all_in_one_render", RenderFullScreenEffects__12cGraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of cGraphicsMan vtable slot 116.
  *
- * cPS2GraphicsMan overrides the slot with cPS2GraphicsMan_RenderFullScreenEffects.
+ * cPS2GraphicsMan overrides the slot with cPS2GraphicsMan::RenderFullScreenEffects.
  */
 void cGraphicsMan::RenderFullScreenEffects(int)
 {
@@ -1293,7 +1293,7 @@ void cGraphicsMan::RenderFullScreenEffects(int)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getGraphicsMan);
+INCLUDE_ASM("render/all_in_one_render", getGraphicsMan__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the graphics manager singleton (cGraphicsMan_TheGraphicsMan).
@@ -1304,9 +1304,9 @@ cPS2GraphicsMan* cGraphicsMan::getGraphicsMan() {
     return cGraphicsMan_TheGraphicsMan;
 }
 #endif
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetSpecID);
+HEADER_INCLUDE_ASM("render/all_in_one_render", SetSpecID__12cGraphicsMani);
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetSpecID);
+INCLUDE_ASM("render/all_in_one_render", GetSpecID__C12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the specular texture id (mSpecTexID).
@@ -1319,7 +1319,7 @@ int cGraphicsMan::GetSpecID() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetCharSpecID);
+INCLUDE_ASM("render/all_in_one_render", SetCharSpecID__12cGraphicsManP15cPS2GraphicsManii);
 #ifdef SKIP_ASM
 /**
  * Stores character specular texture id @p idx: mCharSpecTexID[idx] = @p value.
@@ -1335,7 +1335,7 @@ void cGraphicsMan::SetCharSpecID(cPS2GraphicsMan* base, int idx, int value) {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetCharSpecID);
+INCLUDE_ASM("render/all_in_one_render", GetCharSpecID__12cGraphicsManP15cPS2GraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Returns character specular texture id @p idx (mCharSpecTexID[idx]).
@@ -1350,9 +1350,9 @@ int cGraphicsMan::GetCharSpecID(cPS2GraphicsMan* base, int idx) {
     return base->mCharSpecTexID[idx];
 }
 #endif
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetPatchSpecID);
+HEADER_INCLUDE_ASM("render/all_in_one_render", SetPatchSpecID__12cGraphicsMani);
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetPatchSpecID);
+INCLUDE_ASM("render/all_in_one_render", GetPatchSpecID__C12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the patch specular texture id (mPatchSpecTexID).
@@ -1365,7 +1365,7 @@ int cGraphicsMan::GetPatchSpecID() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SkipNextPageFlip);
+INCLUDE_ASM("render/all_in_one_render", SkipNextPageFlip__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Requests that the next page flip be skipped: sets mSkipNextPageFlip to 1.
@@ -1378,12 +1378,12 @@ void cGraphicsMan::SkipNextPageFlip()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_loadexecpurge__FPv);
+INCLUDE_ASM("render/all_in_one_render", loadexecpurge__12cGraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Base-class default for the shutdown done before loading another executable: does nothing.
  *
- * cSSXApp::loadexecpurge() calls slot 119; cPS2GraphicsMan overrides it with cPS2GraphicsMan_loadexecpurge, which removes its
+ * cSSXApp::loadexecpurge() calls slot 119; cPS2GraphicsMan overrides it with cPS2GraphicsMan::loadexecpurge, which removes its
  * interrupt handlers.
  */
 void cGraphicsMan::loadexecpurge()
@@ -1392,11 +1392,11 @@ void cGraphicsMan::loadexecpurge()
 #endif
 
 HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetPixelTest);
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetTexture);
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PushDrawState);
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PopDrawState);
+HEADER_INCLUDE_ASM("render/all_in_one_render", SetTexture__12cGraphicsManiUi);
+HEADER_INCLUDE_ASM("render/all_in_one_render", PushDrawState__12cGraphicsMan);
+HEADER_INCLUDE_ASM("render/all_in_one_render", PopDrawState__12cGraphicsMan);
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_DrawStateChanged);
+INCLUDE_ASM("render/all_in_one_render", DrawStateChanged__C12cGraphicsMan);
 #ifdef SKIP_ASM
 static inline short* sFontRS_shorts_47D8(char* vst)
 {
@@ -1408,7 +1408,7 @@ static inline short* sFontRS_shorts_47D8(char* vst)
  * Reports whether the current draw state differs from the active one.
  *
  * Compares the four state words of *m_pCurrentDrawState, then its two texture ids, with the draw state that vtable slot
- * 64 (cGraphicsMan_ActiveDrawState, &m_activeDrawState) returns; the virtual is called again for every word.
+ * 64 (cGraphicsMan::ActiveDrawState, &m_activeDrawState) returns; the virtual is called again for every word.
  *
  * @return true at the first difference, else false
  */
@@ -1430,7 +1430,7 @@ bool cGraphicsMan::DrawStateChanged() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setEffectTexMap);
+INCLUDE_ASM("render/all_in_one_render", setEffectTexMap__12cGraphicsManii);
 #ifdef SKIP_ASM
 /**
  * Stores effect texture map entry @p idx: _EffectTexMap[idx] = @p value.
@@ -1445,7 +1445,7 @@ void cGraphicsMan::setEffectTexMap(int idx, int value)
     _EffectTexMap[idx] = value;
 }
 #endif
-HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getEffectTexMap);
+HEADER_INCLUDE_ASM("render/all_in_one_render", getEffectTexMap__12cGraphicsMani);
 //100%
 INCLUDE_ASM("render/all_in_one_render", getFalloffIntensity);
 #ifdef SKIP_ASM
@@ -1591,12 +1591,12 @@ extern "C" void cGarbageMan__cGarbageMan(cGarbageMan* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cGridMesh_SetScale__FPv);
+INCLUDE_ASM("render/all_in_one_render", SetScale__9cGridMeshf);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of slot 9 of the grid-mesh vtable cGridMesh_vtbl.
  *
- * The derived vtable cPS2GridMesh_vtbl overrides the slot with cPS2GridMesh_SetScale.
+ * The derived vtable cPS2GridMesh_vtbl overrides the slot with cPS2GridMesh::SetScale.
  */
 void cGridMesh::SetScale(float)
 {
@@ -1604,7 +1604,7 @@ void cGridMesh::SetScale(float)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBezierMan_getBezierMan);
+INCLUDE_ASM("render/all_in_one_render", getBezierMan__10cBezierMan);
 #ifdef SKIP_ASM
 /**
  * Returns the Bezier patch manager singleton (cBezierMan_TheBezierMan).
@@ -1617,12 +1617,12 @@ cBezierMan* cBezierMan::getBezierMan() {
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBezierMan_Reset__FPv);
+INCLUDE_ASM("render/all_in_one_render", Reset__10cBezierMan);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of slot 4 of the cBezierMan vtable cBezierMan_vtbl.
  *
- * cPS2BezierMan overrides the slot with cPS2BezierMan_Reset__FPv.
+ * cPS2BezierMan overrides the slot with cPS2BezierMan::Reset.
  */
 void cBezierMan::Reset()
 {
@@ -1630,7 +1630,7 @@ void cBezierMan::Reset()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBezierMan_UpdatePatchesCache__FPv);
+INCLUDE_ASM("render/all_in_one_render", UpdatePatchesCache__10cBezierMan);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base-class body of slot 5 of the cBezierMan vtable cBezierMan_vtbl.
@@ -1643,7 +1643,7 @@ void cBezierMan::UpdatePatchesCache()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBezierMan_SetPatchDist__FPvf);
+INCLUDE_ASM("render/all_in_one_render", SetPatchDist__10cBezierManf);
 #ifdef SKIP_ASM
 /**
  * Sets the current patch distance (m_currPatchDist, +0x0).
@@ -1659,7 +1659,7 @@ void cBezierMan::SetPatchDist(float val)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBezierMan_GetPatchDist__FPv);
+INCLUDE_ASM("render/all_in_one_render", GetPatchDist__10cBezierMan);
 #ifdef SKIP_ASM
 /**
  * Returns the current patch distance (m_currPatchDist, +0x0).
@@ -1675,13 +1675,13 @@ float cBezierMan::GetPatchDist()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBezierMan_AddPatch);
+INCLUDE_ASM("render/all_in_one_render", AddPatch__10cBezierManP12tPatchRecordPCUcPCiiP10tLightMats);
 #ifdef SKIP_ASM
 /**
  * Forwards all five arguments to the virtual in vtable entry 22 (offset 0xB0) of the Bezier manager.
  *
  * That entry is this function's own slot in the cBezierMan vtable cBezierMan_vtbl; cPS2BezierMan overrides it with
- * cPS2BezierMan_queuePatch, so the forward only reaches a derived implementation (on a plain cBezierMan it would call itself).
+ * cPS2BezierMan::AddPatch, so the forward only reaches a derived implementation (on a plain cBezierMan it would call itself).
  *
  * @param patchRecord  the patch record (On Tour tPatchRecord* pPatch)
  * @param edgeLods  the edge LOD bytes (On Tour edges)
@@ -1697,7 +1697,7 @@ void cBezierMan::AddPatch(tPatchRecord* patchRecord, const unsigned char* edgeLo
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_SetNearLOD__FPvf);
+INCLUDE_ASM("render/all_in_one_render", SetNearLOD__13cPS2BezierManf);
 #ifdef SKIP_ASM
 /**
  * Sets the near level-of-detail distance for the Bezier patches.
@@ -1713,7 +1713,7 @@ void cPS2BezierMan::SetNearLOD(float nearLOD)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_SetFarLOD__FPvf);
+INCLUDE_ASM("render/all_in_one_render", SetFarLOD__13cPS2BezierManf);
 #ifdef SKIP_ASM
 /**
  * Sets the far level-of-detail distance for the Bezier patches.
@@ -1729,7 +1729,7 @@ void cPS2BezierMan::SetFarLOD(float farLOD)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_GetNearLOD__FPv);
+INCLUDE_ASM("render/all_in_one_render", GetNearLOD__13cPS2BezierMan);
 #ifdef SKIP_ASM
 /**
  * Returns the near level-of-detail distance.
@@ -1745,7 +1745,7 @@ float cPS2BezierMan::GetNearLOD()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_GetFarLOD__FPv);
+INCLUDE_ASM("render/all_in_one_render", GetFarLOD__13cPS2BezierMan);
 #ifdef SKIP_ASM
 /**
  * Returns the far level-of-detail distance.
@@ -1761,7 +1761,7 @@ float cPS2BezierMan::GetFarLOD()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_SetLmapStart__FPvi);
+INCLUDE_ASM("render/all_in_one_render", SetLmapStart__13cPS2BezierMani);
 #ifdef SKIP_ASM
 /**
  * Sets the first light-map index used by the patches.
@@ -1777,7 +1777,7 @@ void cPS2BezierMan::SetLmapStart(int lmapStart)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_EnableWireMode__FPvi);
+INCLUDE_ASM("render/all_in_one_render", EnableWireMode__13cPS2BezierManb);
 #ifdef SKIP_ASM
 /**
  * Turns wireframe drawing of the patches on or off.
@@ -1793,7 +1793,7 @@ void cPS2BezierMan::EnableWireMode(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_EnableLightMaps__FPvi);
+INCLUDE_ASM("render/all_in_one_render", EnableLightMaps__13cPS2BezierManb);
 #ifdef SKIP_ASM
 /**
  * Turns the patches' light maps on or off.
@@ -1809,7 +1809,7 @@ void cPS2BezierMan::EnableLightMaps(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_EnableShadows__FPvi);
+INCLUDE_ASM("render/all_in_one_render", EnableShadows__13cPS2BezierManb);
 #ifdef SKIP_ASM
 /**
  * Turns shadows on the patches on or off.
@@ -1825,7 +1825,7 @@ void cPS2BezierMan::EnableShadows(bool enable)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_IsWireModeEnabled__FPv);
+INCLUDE_ASM("render/all_in_one_render", IsWireModeEnabled__13cPS2BezierMan);
 #ifdef SKIP_ASM
 /**
  * Reports whether the patches are drawn as wireframe.
@@ -1841,7 +1841,7 @@ int cPS2BezierMan::IsWireModeEnabled()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_IsLightMapsEnabled__FPv);
+INCLUDE_ASM("render/all_in_one_render", IsLightMapsEnabled__13cPS2BezierMan);
 #ifdef SKIP_ASM
 /**
  * Reports whether the patches use light maps.
@@ -1857,7 +1857,7 @@ int cPS2BezierMan::IsLightMapsEnabled()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_IsShadowsEnabled__FPv);
+INCLUDE_ASM("render/all_in_one_render", IsShadowsEnabled__13cPS2BezierMan);
 #ifdef SKIP_ASM
 /**
  * Reports whether shadows are drawn on the patches.
@@ -1873,7 +1873,7 @@ int cPS2BezierMan::IsShadowsEnabled()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_GetVifCache);
+INCLUDE_ASM("render/all_in_one_render", GetVifCache__13cPS2BezierManii);
 #ifdef SKIP_ASM
 /**
  * Returns VIF cache cursor @p idx advanced by @p shift quadword blocks: mVifCachePos[idx] + (shift << 8).
@@ -1888,7 +1888,7 @@ int cPS2BezierMan::GetVifCache(int shift, int idx)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_GetBezST);
+INCLUDE_ASM("render/all_in_one_render", GetBezST__13cPS2BezierMan);
 #ifdef SKIP_ASM
 /**
  * Returns the word at +0x1A0 of the Bezier manager (inside the patch cache at +0x10).
@@ -1901,7 +1901,7 @@ t4vect* cPS2BezierMan::GetBezST()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_GetBezdST);
+INCLUDE_ASM("render/all_in_one_render", GetBezdST__13cPS2BezierMan);
 #ifdef SKIP_ASM
 /**
  * Returns the word at +0x320 of the Bezier manager (inside the patch cache at +0x10).
@@ -1914,7 +1914,7 @@ t4vect* cPS2BezierMan::GetBezdST()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cLightMan_getTheLightMan);
+INCLUDE_ASM("render/all_in_one_render", getTheLightMan__9cLightMan);
 #ifdef SKIP_ASM
 /**
  * Returns the light manager singleton (cLightMan_TheLightMan).
@@ -1939,7 +1939,7 @@ void cLightMan::CreateAmbient(int, int, float)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cLightMan_LoadLight__FPv);
+INCLUDE_ASM("render/all_in_one_render", LoadLight__9cLightManii);
 #ifdef SKIP_ASM
 /**
  * Base-class default for loading a light into a hardware slot: does nothing.
@@ -1952,7 +1952,7 @@ void cLightMan::LoadLight(int, int)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cLightMan_SetChannel__FPv);
+INCLUDE_ASM("render/all_in_one_render", SetChannel__9cLightManii);
 #ifdef SKIP_ASM
 /**
  * Base-class default for setting a light channel's mask: does nothing.
@@ -1965,7 +1965,7 @@ void cLightMan::SetChannel(int, int)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cLightMan_ClearChannel__FPv);
+INCLUDE_ASM("render/all_in_one_render", ClearChannel__9cLightMani);
 #ifdef SKIP_ASM
 /**
  * Base-class default for clearing a light channel: does nothing.
@@ -1997,7 +1997,7 @@ void cPS2LightMan__cPS2LightMan(void* vself, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_GetLightObj__FPvi);
+INCLUDE_ASM("render/all_in_one_render", GetLightObj__12cPS2LightMani);
 #ifdef SKIP_ASM
 /**
  * Returns the address of light slot @p index in the light table (&m_pLights[index]).
@@ -2014,7 +2014,7 @@ cLightInst* cPS2LightMan::GetLightObj(int index)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_Init);
+INCLUDE_ASM("render/all_in_one_render", Init__12cPS2LightMani);
 #ifdef SKIP_ASM
 /**
  * Sets up the light manager for a number of static lights plus 50 dynamic ones.
@@ -2034,7 +2034,7 @@ void cPS2LightMan::Init(int numLights)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_Purge);
+INCLUDE_ASM("render/all_in_one_render", Purge__12cPS2LightMan);
 #ifdef SKIP_ASM
 /**
  * Frees the light manager's light buffer.
@@ -2049,7 +2049,7 @@ void cPS2LightMan::Purge()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_ResetDynamicLights__FPv);
+INCLUDE_ASM("render/all_in_one_render", ResetDynamicLights__12cPS2LightMan);
 #ifdef SKIP_ASM
 /**
  * Removes all dynamic lights by zeroing the light manager's dynamic light count (+0xC).
@@ -2061,14 +2061,14 @@ void cPS2LightMan::ResetDynamicLights()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_GetDynamicLight);
+INCLUDE_ASM("render/all_in_one_render", GetDynamicLight__12cPS2LightMan);
 #ifdef SKIP_ASM
 /**
  * Hands out the next dynamic light index.
  *
  * Returns m_iStartDynLight + m_iDynLight and increments m_iDynLight. No limit check: the preview asserted m_iDynLight <
- * 50 (the 50 spare slots cPS2LightMan_Init allocates).
- * cPS2LightMan_ResetDynamicLights__FPv sets the counter back to 0.
+ * 50 (the 50 spare slots cPS2LightMan::Init allocates).
+ * cPS2LightMan::ResetDynamicLights sets the counter back to 0.
  *
  * @return the light index
  */
@@ -2079,7 +2079,7 @@ int cPS2LightMan::GetDynamicLight()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_SetAmbient__FPv);
+INCLUDE_ASM("render/all_in_one_render", SetAmbient__12cPS2LightManRC5tARGB);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cPS2LightMan's SetAmbient has an empty body.
@@ -2090,12 +2090,12 @@ void cPS2LightMan::SetAmbient(const tARGB&)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_LoadLight__FPv);
+INCLUDE_ASM("render/all_in_one_render", LoadLight__12cPS2LightManii);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cPS2LightMan's body for vtable slot 13.
  *
- * Slot 13 of the cPS2LightMan vtable cPS2LightMan_vtbl; it overrides cLightMan_LoadLight__FPv, which is empty too.
+ * Slot 13 of the cPS2LightMan vtable cPS2LightMan_vtbl; it overrides cLightMan::LoadLight, which is empty too.
  */
 void cPS2LightMan::LoadLight(int, int)
 {
@@ -2103,12 +2103,12 @@ void cPS2LightMan::LoadLight(int, int)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_SetChannel__FPv);
+INCLUDE_ASM("render/all_in_one_render", SetChannel__12cPS2LightManii);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cPS2LightMan's body for vtable slot 14.
  *
- * Slot 14 of the cPS2LightMan vtable cPS2LightMan_vtbl; it overrides cLightMan_SetChannel__FPv, which is empty too.
+ * Slot 14 of the cPS2LightMan vtable cPS2LightMan_vtbl; it overrides cLightMan::SetChannel, which is empty too.
  */
 void cPS2LightMan::SetChannel(int, int)
 {
@@ -2116,12 +2116,12 @@ void cPS2LightMan::SetChannel(int, int)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_ClearChannel__FPv);
+INCLUDE_ASM("render/all_in_one_render", ClearChannel__12cPS2LightMani);
 #ifdef SKIP_ASM
 /**
  * Does nothing: cPS2LightMan's body for vtable slot 15.
  *
- * Slot 15 of the cPS2LightMan vtable cPS2LightMan_vtbl; it overrides cLightMan_ClearChannel__FPv, which is empty too.
+ * Slot 15 of the cPS2LightMan vtable cPS2LightMan_vtbl; it overrides cLightMan::ClearChannel, which is empty too.
  */
 void cPS2LightMan::ClearChannel(int)
 {
@@ -2191,7 +2191,7 @@ cPS2DeferManager::cPS2DeferManager()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2DeferManager_Find);
+INCLUDE_ASM("render/all_in_one_render", Find__16cPS2DeferManagerRC10sDrawStateUc);
 #ifdef SKIP_ASM
 static inline int glyphKeyEq(const unsigned int* a, const unsigned int* b)
 {
@@ -2210,7 +2210,7 @@ static inline int glyphKeyEq(const unsigned int* a, const unsigned int* b)
  * Walks the chain of bucket @p hash (heads at +0x674A0) comparing the four state words (not the texture-id word @p key
  * carries); a hit is moved to the front of its chain and returned. On a miss it copies @p key into the next free entry
  * (+0x51484, count at +0x51480), pushes it on the chain and returns it. There is no capacity check on the 1024-entry
- * table. Callers: cPS2BezierMan_DrawPatches and the bucket builder cPS2DeferManager_bucketRecords.
+ * table. Callers: cPS2BezierMan::DrawPatches and the bucket builder cPS2DeferManager::bucketRecords.
  *
  * @param key  the draw state to look up (four state words + the texture-id word)
  * @param hash  the bucket index (an 8-bit hash of the state words)
@@ -2241,16 +2241,16 @@ cDrawStateList* cPS2DeferManager::Find(const sDrawState& key, unsigned char hash
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2DeferManager_Find1);
+INCLUDE_ASM("render/all_in_one_render", Find1__16cPS2DeferManagerP14cDrawStateListiUci);
 #ifdef SKIP_ASM
 /**
  * Looks up the defer manager's draw bucket for a (state, texture key, matrix) triple.
  *
  * Walks the chain of bucket @p hash (heads at +0x678A0), skipping nodes whose busy word (+0x14) is set, and compares
  * state, texture key and matrix index. A hit is moved to the front of its chain and returned; a miss returns 0 (the
- * callers then add a bucket). Callers: cPS2BezierMan_DrawPatches, cPS2GraphicsMan_RenderModel and cPS2DeferManager_bucketRecords.
+ * callers then add a bucket). Callers: cPS2BezierMan::DrawPatches, cPS2GraphicsMan_RenderModel and cPS2DeferManager::bucketRecords.
  *
- * @param stateEntry  the state entry (from cPS2DeferManager_Find)
+ * @param stateEntry  the state entry (from cPS2DeferManager::Find)
  * @param texKey  the texture key (both texture ids)
  * @param hash  the bucket index
  * @param matrixIndex  the matrix index
@@ -2316,7 +2316,7 @@ struct sFontState50C0 {
  * Copies one pushed viewport state (sViewportStack, 0x230 bytes) member by member and returns @p self.
  *
  * The compiler-generated assignment: floats and ints word by word, vectors and matrices with VU0 quadword copies.
- * cPS2GraphicsMan_PushViewport uses it. (The line comment above it calls it the font render state; it is the viewport
+ * cPS2GraphicsMan::PushViewport uses it. (The line comment above it calls it the font render state; it is the viewport
  * stack entry.)
  *
  * @param other  the entry to copy
@@ -2401,7 +2401,7 @@ extern "C" void* cPS2GraphicsMan_cPS2GraphicsMan(cPS2GraphicsMan* self)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetNumDisplayModes__FPv);
+INCLUDE_ASM("render/all_in_one_render", GetNumDisplayModes__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns how many display modes the renderer offers.
@@ -2435,7 +2435,7 @@ int cPS2GraphicsMan_GetDTV(void* vself)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetDisplayMode1__FPv);
+INCLUDE_ASM("render/all_in_one_render", GetDisplayMode1__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns CurrentDisplayMode (-1 until a mode has been set).
@@ -2450,7 +2450,7 @@ int cPS2GraphicsMan::GetDisplayMode1()
 
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetScreenWidth);
+INCLUDE_ASM("render/all_in_one_render", GetScreenWidth__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the width of the current display mode: DisplayModes[CurrentDisplayMode] field +0x88.
@@ -2466,7 +2466,7 @@ unsigned int cPS2GraphicsMan::GetScreenWidth()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetScreenHeight);
+INCLUDE_ASM("render/all_in_one_render", GetScreenHeight__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the height of the current display mode: DisplayModes[CurrentDisplayMode] field +0x8C.
@@ -2485,7 +2485,7 @@ unsigned int cPS2GraphicsMan::GetScreenHeight()
 INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetViewportWindow1);
 #ifdef SKIP_ASM
 /**
- * Sets the viewport window from a rectangle: calls virtual slot 23 (cPS2GraphicsMan_SetViewportWindow) with
+ * Sets the viewport window from a rectangle: calls virtual slot 23 (cPS2GraphicsMan::SetViewportWindow) with
  * @p applyScreenOffset and the four floats of @p rect.
  *
  * @param rect  x, y, width and height
@@ -2498,7 +2498,7 @@ void cPS2GraphicsMan::SetViewportWindow1(const tRect& rect, int applyScreenOffse
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetTVDisplayFormat__FPv);
+INCLUDE_ASM("render/all_in_one_render", GetTVDisplayFormat__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the TV display format record.
@@ -2516,12 +2516,12 @@ const tTVDisplayFormat* cPS2GraphicsMan::GetTVDisplayFormat()
 //100%
 INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetNetMatrix);
 #ifdef SKIP_ASM
-extern "C" void cPS2GraphicsMan_updateNetMat(cPS2GraphicsMan* self);
+extern "C" void updateNetMat__15cPS2GraphicsMan(cPS2GraphicsMan* self);
 
 /**
  * Copies the graphics manager's combined matrix (mNetMatrix) into @p out, recomputing it first if stale.
  *
- * Calls cPS2GraphicsMan_updateNetMat (recompute when mMatricesValid is 0), then copies the 64-byte matrix with VU0. Returns through
+ * Calls cPS2GraphicsMan::updateNetMat (recompute when mMatricesValid is 0), then copies the 64-byte matrix with VU0. Returns through
  * the hidden result pointer, hence @p out comes first. cPS2GraphicsMan vtable slot 43.
  *
  * @param out  receives the matrix
@@ -2550,12 +2550,12 @@ extern "C" int cPS2GraphicsMan_GetGuardBandMatrix(int graphicsMan) {
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_ClearProjTextures__FPv);
+INCLUDE_ASM("render/all_in_one_render", ClearProjTextures__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Forgets the projected textures queued for the frame.
  *
- * Sets mNumShdw (+0x13EC) to 0; cPS2GraphicsMan_AddProjectiveTexture() adds them again.
+ * Sets mNumShdw (+0x13EC) to 0; cPS2GraphicsMan::AddProjectiveTexture() adds them again.
  */
 void cPS2GraphicsMan::ClearProjTextures()
 {
@@ -2564,7 +2564,7 @@ void cPS2GraphicsMan::ClearProjTextures()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetNumProjTextures);
+INCLUDE_ASM("render/all_in_one_render", GetNumProjTextures__C15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the number of projective textures (mNumShdw).
@@ -2577,7 +2577,7 @@ int cPS2GraphicsMan::GetNumProjTextures() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetProjTexInfo);
+INCLUDE_ASM("render/all_in_one_render", GetProjTexInfo__C15cPS2GraphicsManUi);
 #ifdef SKIP_ASM
 /**
  * Returns the address of projective texture @p idx (&mProjTextures[idx], 0xA0 bytes each).
@@ -2625,7 +2625,7 @@ void cPS2GraphicsMan::SetVUCodeInitType(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetFixAlpha);
+INCLUDE_ASM("render/all_in_one_render", SetFixAlpha__15cPS2GraphicsManiUi);
 #ifdef SKIP_ASM
 /**
  * Sets the fixed alpha of one GS context in the current draw state (*m_pCurrentDrawState): 8 bits of word 0 at bit 12 +
@@ -2648,7 +2648,7 @@ void cPS2GraphicsMan::SetFixAlpha(int alpha, unsigned int context)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetIrradiance);
+INCLUDE_ASM("render/all_in_one_render", SetIrradiance__15cPS2GraphicsManRC15tIrradianceInfob);
 #ifdef SKIP_ASM
 /**
  * Copies the 0xA0-byte irradiance block @p src into mIrradianceInfo (+0x6BB0). On Tour's SetIrradiance also takes a
@@ -2663,12 +2663,12 @@ void cPS2GraphicsMan::SetIrradiance(const tIrradianceInfo& src, bool)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetIrradiance__FPv);
+INCLUDE_ASM("render/all_in_one_render", GetIrradiance__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the irradiance (ambient lighting) record.
  *
- * Returns the address of mIrradianceInfo (+0x6BB0), which cPS2GraphicsMan_SetIrradiance() fills.
+ * Returns the address of mIrradianceInfo (+0x6BB0), which cPS2GraphicsMan::SetIrradiance() fills.
  *
  * @return &mIrradianceInfo
  */
@@ -2679,7 +2679,7 @@ void* cPS2GraphicsMan::GetIrradiance()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_InitCharModelPart__FPv);
+INCLUDE_ASM("render/all_in_one_render", InitCharModelPart__15cPS2GraphicsManP15tMdfModelHeaderiP17tMdfBlendedMatrixPC8t4Matrix);
 #ifdef SKIP_ASM
 /**
  * Prepares one part of a character model: empty in the PS2 renderer.
@@ -2692,7 +2692,7 @@ void cPS2GraphicsMan::InitCharModelPart(tMdfModelHeader*, int, tMdfBlendedMatrix
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_getCurrentFrameCount__FPv);
+INCLUDE_ASM("render/all_in_one_render", getCurrentFrameCount__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the number of frames the renderer has drawn.
@@ -2708,7 +2708,7 @@ int cPS2GraphicsMan::getCurrentFrameCount()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetCurrentFrameBufferPage);
+INCLUDE_ASM("render/all_in_one_render", GetCurrentFrameBufferPage__C15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the current frame-buffer page (mCurrentFrameBufferPage).
@@ -2721,7 +2721,7 @@ int cPS2GraphicsMan::GetCurrentFrameBufferPage() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetCurrentZBufferPage);
+INCLUDE_ASM("render/all_in_one_render", GetCurrentZBufferPage__C15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the current Z-buffer page (mCurrentZBufferPage).
@@ -2734,7 +2734,7 @@ int cPS2GraphicsMan::GetCurrentZBufferPage() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetCurrentFBFormat);
+INCLUDE_ASM("render/all_in_one_render", GetCurrentFBFormat__C15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the current frame-buffer pixel format (mCurrentFBFormat).
@@ -2747,7 +2747,7 @@ int cPS2GraphicsMan::GetCurrentFBFormat() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetCurrentZBFormat);
+INCLUDE_ASM("render/all_in_one_render", GetCurrentZBFormat__C15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the current Z-buffer format (mCurrentZBFormat).
@@ -2760,7 +2760,7 @@ int cPS2GraphicsMan::GetCurrentZBFormat() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetTextureMan);
+INCLUDE_ASM("render/all_in_one_render", GetTextureMan__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the texture manager (mTexMan).
@@ -2773,7 +2773,7 @@ cTextureMan* cPS2GraphicsMan::GetTextureMan()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetMinFlipWait);
+INCLUDE_ASM("render/all_in_one_render", SetMinFlipWait__15cPS2GraphicsMani);
 #ifdef SKIP_ASM
 /**
  * Sets the minimum number of vblanks between page flips (mMinFlipWait).
@@ -2786,7 +2786,7 @@ void cPS2GraphicsMan::SetMinFlipWait(int minWait)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetDisplayBufferAddress);
+INCLUDE_ASM("render/all_in_one_render", GetDisplayBufferAddress__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the display buffer address (mDisplayBufferAddress).
@@ -2799,7 +2799,7 @@ int cPS2GraphicsMan::GetDisplayBufferAddress()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_getDisplayBufferWidth);
+INCLUDE_ASM("render/all_in_one_render", getDisplayBufferWidth__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the graphics manager's word at +0x5A5C (mDisplayBufferWidth).
@@ -2815,7 +2815,7 @@ int cPS2GraphicsMan::getDisplayBufferWidth()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetFrameBufferWidth);
+INCLUDE_ASM("render/all_in_one_render", GetFrameBufferWidth__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the frame-buffer width (mFrameBufferWidth).
@@ -2828,10 +2828,10 @@ int cPS2GraphicsMan::GetFrameBufferWidth()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetPSMFormat);
+INCLUDE_ASM("render/all_in_one_render", GetPSMFormat__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
- * Returns the current frame-buffer pixel format (mCurrentFBFormat), like cPS2GraphicsMan_GetCurrentFBFormat.
+ * Returns the current frame-buffer pixel format (mCurrentFBFormat), like cPS2GraphicsMan::GetCurrentFBFormat.
  *
  * @return mCurrentFBFormat
  */
@@ -2841,7 +2841,7 @@ int cPS2GraphicsMan::GetPSMFormat()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_EnableFilter);
+INCLUDE_ASM("render/all_in_one_render", EnableFilter__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Enables the display filter: sets mFilterEnabled to 1.
@@ -2853,7 +2853,7 @@ void cPS2GraphicsMan::EnableFilter()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_DisableFilter);
+INCLUDE_ASM("render/all_in_one_render", DisableFilter__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Disables the display filter: sets mFilterEnabled to 0.
@@ -2865,7 +2865,7 @@ void cPS2GraphicsMan::DisableFilter()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetScreenBrightness);
+INCLUDE_ASM("render/all_in_one_render", SetScreenBrightness__15cPS2GraphicsManf);
 #ifdef SKIP_ASM
 static inline float clamp_5580(float x, float hi)
 {
@@ -2885,7 +2885,7 @@ void cPS2GraphicsMan::SetScreenBrightness(float x)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetScreenBrightness);
+INCLUDE_ASM("render/all_in_one_render", GetScreenBrightness__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the screen brightness (mScreenBrightness).
@@ -2931,7 +2931,7 @@ void cPS2GraphicsMan::AddDMAToWorld(unsigned int buf, unsigned int next, int fla
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetDeferMan);
+INCLUDE_ASM("render/all_in_one_render", GetDeferMan__C15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the deferred-draw manager (mpDeferMan).
@@ -2944,7 +2944,7 @@ cPS2DeferManager* cPS2GraphicsMan::GetDeferMan() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GS_Revision);
+INCLUDE_ASM("render/all_in_one_render", GS_Revision__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the GS revision: bits 16-23 of the GS CSR register (0x12001000).
@@ -2958,7 +2958,7 @@ int cPS2GraphicsMan::GS_Revision()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GS_ID);
+INCLUDE_ASM("render/all_in_one_render", GS_ID__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the GS id: bits 24-31 of the GS CSR register (0x12001000).
@@ -2973,10 +2973,10 @@ int cPS2GraphicsMan::GS_ID()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_updateNetMat);
+INCLUDE_ASM("render/all_in_one_render", updateNetMat__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
- * Recomputes the combined matrices with cPS2GraphicsMan_computeMatrices when mMatricesValid is 0.
+ * Recomputes the combined matrices with cPS2GraphicsMan::computeMatrices when mMatricesValid is 0.
  *
  * Called by cPS2GraphicsMan_GetNetMatrix before it copies mNetMatrix.
  */
@@ -2989,7 +2989,7 @@ void cPS2GraphicsMan::updateNetMat()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_getNumViews);
+INCLUDE_ASM("render/all_in_one_render", getNumViews__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the graphics manager's view count mNumViews (+0x59C0).
@@ -3005,7 +3005,7 @@ int cPS2GraphicsMan::getNumViews()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetShinyBoarder__FPvi);
+INCLUDE_ASM("render/all_in_one_render", SetShinyBoarder__15cPS2GraphicsManb);
 #ifdef SKIP_ASM
 /**
  * Turns the shiny-boarder (chrome rider) rendering flag on or off.
@@ -3021,7 +3021,7 @@ void cPS2GraphicsMan::SetShinyBoarder(bool state)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_PushView);
+INCLUDE_ASM("render/all_in_one_render", PushView__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Pushes the view matrix stack: copies the top matrix (mCurrentView) into the next 0x40-byte slot with VU0, advances
@@ -3037,7 +3037,7 @@ void cPS2GraphicsMan::PushView()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_PopView__FPv);
+INCLUDE_ASM("render/all_in_one_render", PopView__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Pops the view-matrix stack.
@@ -3054,7 +3054,7 @@ void cPS2GraphicsMan::PopView()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetView);
+INCLUDE_ASM("render/all_in_one_render", SetView__15cPS2GraphicsManfffRC8t4Vector);
 #ifdef SKIP_ASM
 extern float t4vect_XAxis_view[4] __asm__("t4vect_XAxis");
 extern float t4vect_YAxis_view[4] __asm__("t4vect_YAxis");
@@ -3234,7 +3234,7 @@ void cPS2GraphicsMan::SetView(float rx, float ry, float rz, const t4Vector& pos)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetView1);
+INCLUDE_ASM("render/all_in_one_render", SetView1__15cPS2GraphicsManRC8t4Matrix);
 #ifdef SKIP_ASM
 /**
  * Copies the 4x4 matrix @p viewMat into *mCurrentView (VU0 quadword copy) and clears mMatricesValid.
@@ -3249,7 +3249,7 @@ void cPS2GraphicsMan::SetView1(const t4Matrix& viewMat)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetView__FPv);
+INCLUDE_ASM("render/all_in_one_render", GetView__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the current view matrix.
@@ -3265,7 +3265,7 @@ const t4Matrix* cPS2GraphicsMan::GetView()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_AppendView);
+INCLUDE_ASM("render/all_in_one_render", AppendView__15cPS2GraphicsManRC8t4Matrix);
 #ifdef SKIP_ASM
 /**
  * Concatenates @p mat onto the top view matrix in place with VU0 (each of @p mat's four vectors is transformed by the
@@ -3281,7 +3281,7 @@ void cPS2GraphicsMan::AppendView(const t4Matrix& mat)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_IdentityView);
+INCLUDE_ASM("render/all_in_one_render", IdentityView__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Sets the top view matrix (mCurrentView) to t4mat_Identity.
@@ -3294,7 +3294,7 @@ void cPS2GraphicsMan::IdentityView()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_TranslateView);
+INCLUDE_ASM("render/all_in_one_render", TranslateView__15cPS2GraphicsManRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Translates the top view matrix: its fourth row becomes the top matrix applied to @p pos (a 4-vector, VU0), then
@@ -3310,7 +3310,7 @@ void cPS2GraphicsMan::TranslateView(const t4Vector& pos)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_RotateView);
+INCLUDE_ASM("render/all_in_one_render", RotateView__15cPS2GraphicsManfRC8t4Vector);
 #ifdef SKIP_ASM
 struct sFontRotMat {
     float m[4][4];
@@ -3371,7 +3371,7 @@ INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_CalcSortZ);
 /**
  * Returns the integer depth-sort key of a point.
  *
- * Recomputes the matrices first when mMatricesValid is 0 (cPS2GraphicsMan_computeMatrices). With VU0 it transforms @p vec by mNetMatrix,
+ * Recomputes the matrices first when mMatricesValid is 0 (cPS2GraphicsMan::computeMatrices). With VU0 it transforms @p vec by mNetMatrix,
  * multiplies the result's w by mSortZScale.w, clamps it to 0..mSortZScale.x and converts it to an integer.
  *
  * @param vec  the point (t4Vector)
@@ -3419,7 +3419,7 @@ int cPS2GraphicsMan::CalcSortZ(void* vec)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_IsRenderReady__FPv);
+INCLUDE_ASM("render/all_in_one_render", IsRenderReady__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Reports whether the renderer can accept a new frame.
@@ -3435,12 +3435,12 @@ bool cPS2GraphicsMan::IsRenderReady()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_IsRenderIdle__FPv);
+INCLUDE_ASM("render/all_in_one_render", IsRenderIdle__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Reports whether the renderer has finished all queued work.
  *
- * Returns isKickIdle(); cGraphicsMan_FlushRenderer() polls it.
+ * Returns isKickIdle(); cGraphicsMan::FlushRenderer() polls it.
  *
  * @return true when idle
  */
@@ -3462,7 +3462,7 @@ void cPS2GraphicsMan::SetLightMats(void*)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_projOutCode);
+INCLUDE_ASM("render/all_in_one_render", projOutCode__15cPS2GraphicsManRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Returns the clip out-code of a projected point against the bounds mClipMin (min) and mClipMax (max).
@@ -3504,7 +3504,7 @@ int cPS2GraphicsMan::projOutCode(const t4Vector& vec)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetCurrentField);
+INCLUDE_ASM("render/all_in_one_render", GetCurrentField__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 /**
  * Returns the current video field: bit 13 (FIELD) of the GS CSR register.
@@ -3518,7 +3518,7 @@ int cPS2GraphicsMan::GetCurrentField()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_WaitVSync);
+INCLUDE_ASM("render/all_in_one_render", WaitVSync__15cPS2GraphicsMan);
 #ifdef SKIP_ASM
 #define GS_CSR (*(volatile ulong*)0x12001000)
 /**
@@ -3539,12 +3539,12 @@ int cPS2GraphicsMan::WaitVSync()
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_PageFlip);
+INCLUDE_ASM("render/all_in_one_render", PageFlip__15cPS2GraphicsManb);
 #ifdef SKIP_ASM
 /**
- * Flips the frame: calls cPS2GraphicsMan_flipDisplayBuffers(@p self, @p arg1, 1).
+ * Flips the frame: calls cPS2GraphicsMan::flipDisplayBuffers(@p self, @p arg1, 1).
  *
- * @param arg1  passed through as cPS2GraphicsMan_flipDisplayBuffers's second argument (preview: a bool)
+ * @param arg1  passed through as cPS2GraphicsMan::flipDisplayBuffers's second argument (preview: a bool)
  */
 void cPS2GraphicsMan::PageFlip(bool arg1)
 {
@@ -3553,7 +3553,7 @@ void cPS2GraphicsMan::PageFlip(bool arg1)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GridMesh_IsOk__FPv);
+INCLUDE_ASM("render/all_in_one_render", IsOk__12cPS2GridMesh);
 #ifdef SKIP_ASM
 /**
  * Returns the grid mesh's word at +0x1C8.
@@ -3569,12 +3569,12 @@ int cPS2GridMesh::IsOk()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GridMesh_SetScale);
+INCLUDE_ASM("render/all_in_one_render", SetScale__12cPS2GridMeshf);
 #ifdef SKIP_ASM
 /**
  * Sets the grid mesh's range: +0x194 = @p range and +0x198 = 32767 / @p range.
  *
- * Slot 9 of the grid-mesh vtable cPS2GridMesh_vtbl, overriding the empty cGridMesh_SetScale.
+ * Slot 9 of the grid-mesh vtable cPS2GridMesh_vtbl, overriding the empty cGridMesh::SetScale.
  *
  * @param range  the scale / range value
  */
@@ -3586,7 +3586,7 @@ void cPS2GridMesh::SetScale(float range)
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cTextureMan_resetBoundTextures);
+INCLUDE_ASM("render/all_in_one_render", resetBoundTextures__11cTextureMan);
 #ifdef SKIP_ASM
 /**
  * Resets three cached ids of the texture manager to -1: the words at +0x1F4C, +0x1F50 and +0x1F54.
@@ -4649,7 +4649,7 @@ extern "C" int cStaticEmitter_getPosition(int emitter) {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cStaticEmitter_setPosition);
+INCLUDE_ASM("render/all_in_one_render", setPosition__14cStaticEmitterPC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Moves the emitter: copies @p position into Emitter.X0 (one lq/sq pair). No caller.
@@ -4677,7 +4677,7 @@ extern "C" int cBaseClass_DynamicEmitter_getBaseEmitter(int emitter) {
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_setSeed);
+INCLUDE_ASM("render/all_in_one_render", setSeed__25cBaseClass_DynamicEmitterf);
 #ifdef SKIP_ASM
 /**
  * Stores @p fparg0 as the particle system's position seed (m_emitter.SeedX0, +0x58).
@@ -4692,7 +4692,7 @@ void cBaseClass_DynamicEmitter::setSeed(float fparg0)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_numSubEmitters);
+INCLUDE_ASM("render/all_in_one_render", numSubEmitters__C25cBaseClass_DynamicEmitter);
 #ifdef SKIP_ASM
 /**
  * Returns the number of sub-emitters (m_numSubEmitters, +0x178).
@@ -4707,7 +4707,7 @@ int cBaseClass_DynamicEmitter::numSubEmitters() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_subEmitterId);
+INCLUDE_ASM("render/all_in_one_render", subEmitterId__C25cBaseClass_DynamicEmitter);
 #ifdef SKIP_ASM
 /**
  * Returns the current sub-emitter ring index (m_subEmitterId, +0x17C).
@@ -4722,7 +4722,7 @@ int cBaseClass_DynamicEmitter::subEmitterId() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_enabled);
+INCLUDE_ASM("render/all_in_one_render", enabled__C25cBaseClass_DynamicEmitter);
 #ifdef SKIP_ASM
 /**
  * Returns the enabled flag (m_enabled, +0x174).
@@ -4737,7 +4737,7 @@ int cBaseClass_DynamicEmitter::enabled() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_setEnabled);
+INCLUDE_ASM("render/all_in_one_render", setEnabled__25cBaseClass_DynamicEmitterb);
 #ifdef SKIP_ASM
 /**
  * Sets the enabled flag (m_enabled, +0x174).
@@ -4752,7 +4752,7 @@ void cBaseClass_DynamicEmitter::setEnabled(bool enable)
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_getEnabledCount);
+INCLUDE_ASM("render/all_in_one_render", getEnabledCount__C25cBaseClass_DynamicEmitter);
 #ifdef SKIP_ASM
 /**
  * Returns the number of enabled sub-emitters (m_enabledCount, +0x1E0).
@@ -4767,7 +4767,7 @@ int cBaseClass_DynamicEmitter::getEnabledCount() const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_getSubEmitterPosition);
+INCLUDE_ASM("render/all_in_one_render", getSubEmitterPosition__C25cBaseClass_DynamicEmitteri);
 #ifdef SKIP_ASM
 /**
  * Returns a copy of sub-emitter @p idx's position (m_positions entry, 16 bytes).
@@ -4785,7 +4785,7 @@ t4Vector cBaseClass_DynamicEmitter::getSubEmitterPosition(int idx) const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_getSubEmitterVelocity);
+INCLUDE_ASM("render/all_in_one_render", getSubEmitterVelocity__C25cBaseClass_DynamicEmitteri);
 #ifdef SKIP_ASM
 /**
  * Returns a copy of sub-emitter @p idx's velocity (m_velocities entry, 16 bytes).
@@ -4803,7 +4803,7 @@ t4Vector cBaseClass_DynamicEmitter::getSubEmitterVelocity(int idx) const
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_getSubEmitterPositionVelocity);
+INCLUDE_ASM("render/all_in_one_render", getSubEmitterPositionVelocity__C25cBaseClass_DynamicEmitteriRPC8t4VectorT2);
 #ifdef SKIP_ASM
 /**
  * Points @p outA and @p outB at sub-emitter @p idx's position and velocity entries.
@@ -4825,7 +4825,7 @@ void cBaseClass_DynamicEmitter::getSubEmitterPositionVelocity(int idx, const t4V
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_getSubEmitterPositionVelocity1);
+INCLUDE_ASM("render/all_in_one_render", getSubEmitterPositionVelocity1__C25cBaseClass_DynamicEmitteriR8t4VectorT2);
 #ifdef SKIP_ASM
 /**
  * Copies sub-emitter @p idx's position and velocity into @p outA and @p outB.
@@ -4846,7 +4846,7 @@ void cBaseClass_DynamicEmitter::getSubEmitterPositionVelocity1(int idx, t4Vector
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDynamicColourEmitter_getSubEmitterPositionVelocityColour);
+INCLUDE_ASM("render/all_in_one_render", getSubEmitterPositionVelocityColour__C21cDynamicColourEmitteriRPC8t4VectorT2RPC11tPackedRGBA);
 #ifdef SKIP_ASM
 /**
  * Points @p outA, @p outB and @p outC at sub-emitter @p idx's position, velocity and colour entries.
@@ -4871,7 +4871,7 @@ void cDynamicColourEmitter::getSubEmitterPositionVelocityColour(int idx, const t
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDynamicColourEmitter_getSubEmitterPositionVelocityColour1);
+INCLUDE_ASM("render/all_in_one_render", getSubEmitterPositionVelocityColour1__C21cDynamicColourEmitteriR8t4VectorT2R11tPackedRGBA);
 #ifdef SKIP_ASM
 /**
  * Copies sub-emitter @p idx's position, velocity and colour into @p out0, @p out1 and @p out2.
@@ -4895,7 +4895,7 @@ void cDynamicColourEmitter::getSubEmitterPositionVelocityColour1(int idx, t4Vect
 }
 #endif
 //100%
-INCLUDE_ASM("render/all_in_one_render", cDynamicColourEmitter_getSubEmitterColour);
+INCLUDE_ASM("render/all_in_one_render", getSubEmitterColour__C21cDynamicColourEmitteri);
 #ifdef SKIP_ASM
 /**
  * Returns sub-emitter @p idx's packed colour (the 4-byte m_colours entry, +0x204).
@@ -5047,7 +5047,7 @@ INCLUDE_ASM("render/all_in_one_render", cTube_render__FPv);
 /**
  * Does nothing.
  *
- * Slot 3 of vtable cTube_vtbl (the "Tube" effect); cSimpleTube_vtbl overrides that slot with cSimpleTube_render, which draws the
+ * Slot 3 of vtable cTube_vtbl (the "Tube" effect); cSimpleTube_vtbl overrides that slot with cSimpleTube::render, which draws the
  * tube.
  */
 void cTube::render()
@@ -5056,7 +5056,7 @@ void cTube::render()
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cSimpleTube_setPosition);
+INCLUDE_ASM("render/all_in_one_render", setPosition__11cSimpleTubeiR8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Copies the 16-byte vector at @p src into entry @p index of the array at +0x8.
@@ -5584,7 +5584,7 @@ int* cVisualEffectsTest::LayerId() {
 #endif
 
 //100%
-INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_InitCharMatrices);
+INCLUDE_ASM("render/all_in_one_render", InitCharMatrices__15cPS2GraphicsManf);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only GS packet build; uncached (0x30000000) pointers held in int and 128-bit qword copies.
@@ -5597,7 +5597,7 @@ extern char D_1150[];
  *
  * Sets the top render state's mode bits to 6 (0x180) and points it at the current packet address (+0x5A00), then writes
  * a 12-qword DMA packet: a GIF/VIF header, the 10 qwords of mIrradianceInfo (+0x6BB0) and a VIF call of the
- * microprogram at D_1150. cPS2GraphicsMan_DrawCharModel calls it with a scale of 1.0, which this code
+ * microprogram at D_1150. cPS2GraphicsMan::DrawCharModel calls it with a scale of 1.0, which this code
  * ignores.
  *
  * @param scale  unused (the one caller passes 1.0)

@@ -28,7 +28,7 @@
 // one 1.0, colour, p set per frame), cGraphicsMan::RenderIndexedTriList / RenderSpline (local tBxVertex arrays) and
 // the transition objects' InitVertex(tBxVertex&, ...) ([O]).
 // The empty default constructor is EA's ([O] On Tour lists tBxVertex::tBxVertex()): [R] retail code that declares a
-// local array of them keeps the empty construction loop (cGraphicsMan_RenderIndexedTriList verts[3],
+// local array of them keeps the empty construction loop (cGraphicsMan::RenderIndexedTriList verts[3],
 // cCircle_TObj_Draw top[80] / bot[80], cWorldPainterMan_render1 quadVerts[5]).
 struct tBxVertex {
     float u;                        // 0x00 [O]; [U] drawRect2/3 and drawRotRect2/3 store the UVs; drawRect4 0/1
@@ -77,16 +77,16 @@ struct c2DRender {
     // no members ([O] On Tour size 0x1; [R] cMemMan_alloc(1, "2DRender"))
 
     // Methods bound to their retail symbols by asm labels.
-    void drawRect(tBxVertex* verts, float* rect) __asm__("c2DRender_drawRect");
-    void drawRotRect(tBxVertex* verts, float* rect) __asm__("c2DRender_drawRotRect");
-    void drawRect1(tBxVertex* verts, float* rect, float* mat) __asm__("c2DRender_drawRect1");
-    void drawRotRect1(tBxVertex* verts, float* rect, float* mat) __asm__("c2DRender_drawRotRect1");
-    void drawRect2(tBxVertex* vtx, float* rect, float* uv) __asm__("c2DRender_drawRect2");
-    void drawRotRect2(tBxVertex* vtx, float* rect, float* uv) __asm__("c2DRender_drawRotRect2");
-    void drawRect3(tBxVertex* vtx, float* rect, float* uv, float* mat) __asm__("c2DRender_drawRect3");
-    void drawRotRect3(tBxVertex* vtx, float* rect, float* uv, float* mat) __asm__("c2DRender_drawRotRect3");
+    void drawRect(tBxVertex* verts, float* rect);
+    void drawRotRect(tBxVertex* verts, float* rect);
+    void drawRect1(tBxVertex* verts, float* rect, float* mat);
+    void drawRotRect1(tBxVertex* verts, float* rect, float* mat);
+    void drawRect2(tBxVertex* vtx, float* rect, float* uv);
+    void drawRotRect2(tBxVertex* vtx, float* rect, float* uv);
+    void drawRect3(tBxVertex* vtx, float* rect, float* uv, float* mat);
+    void drawRotRect3(tBxVertex* vtx, float* rect, float* uv, float* mat);
     void drawRect4(float* topLeft, float* bottomRight, float* col, float z) __asm__("c2DRender_drawRect4");
-    void drawLine(t4Vector* start, t4Vector* end, float* col) __asm__("c2DRender_drawLine");
+    void drawLine(t4Vector* start, t4Vector* end, float* col);
 };
 
 CHECK_SIZE(c2DRender, 0x1);

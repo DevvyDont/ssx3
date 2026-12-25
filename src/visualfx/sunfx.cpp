@@ -343,7 +343,7 @@ static inline float clamp_4DB8(float v, float lo, float hi)
  * With no sun (cRenderStateMan_SunType(6) == -1) it clears mbOnScreen and mbRequestZSample (+0x2C, +0x2E). Otherwise
  * the direction comes from render-state set 6, or 7 when @p flag is set: SunYawOffset and SunPitchOffset in degrees, or
  * a default of 107 and 16 degrees when both are 0. The sun is put that direction at the view's far clip (+0x58) - 500
- * from the camera position (from the view matrix); if cPS2GraphicsMan_GetOutCode (slot 91) culls it, both flags and
+ * from the camera position (from the view matrix); if cPS2GraphicsMan::GetOutCode (slot 91) culls it, both flags and
  * mfOcclude (+0x204) are cleared. Else both flags are set, mScreenPosition (+0x1F0) becomes
  * cPS2GraphicsMan_GetScreenCoord's result (slot 92), the 16x16 rectangle around it is mZRect (+0x0), a copy clamped to
  * the view is mZSRect (+0x10) and the depth is mZDist (+0x24). Likely bug: the y clamp uses the viewport's x plus its

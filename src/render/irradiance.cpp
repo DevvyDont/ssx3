@@ -23,7 +23,7 @@
 #include "bx/math3d.h"
 
 //100%
-INCLUDE_ASM("render/irradiance", cIrradiance_setVectors);
+INCLUDE_ASM("render/irradiance", setVectors__11cIrradianceP8t4Vectorffffffffffffffffffffffffffffff);
 #ifdef SKIP_ASM
 /**
  * Fills @p dst with ten vectors built from 30 floats taken three at a time: vector i = (f[3i], f[3i + 1], f[3i + 2], 0)
@@ -116,7 +116,7 @@ t4Vector* cIrradiance::setVectors(t4Vector* dst, float fparg0, float fparg1, flo
 #endif
 
 //100%
-INCLUDE_ASM("render/irradiance", cIrradiance_Clear);
+INCLUDE_ASM("render/irradiance", Clear__11cIrradiance);
 #ifdef SKIP_ASM
 /**
  * Zeroes an irradiance set: all four components of its ten coefficient vectors.
@@ -235,13 +235,13 @@ extern "C" void func_00389308(void* vself, void* vcolour, float scale, float x, 
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/irradiance", cIrradiance_addLightFromDirection);
+INCLUDE_ASM("render/irradiance", addLightFromDirection__11cIrradianceRC6t4vectRC4tRGB);
 #ifdef SKIP_ASM
 /**
  * Adds a light of colour @p dst arriving from direction @p normal to irradiance set @p self: calls func_00389308(self,
  * dst, 1.0, normal x, y, z).
  *
- * The parameter named dst is an input (the colour). cIrradiance_addWorldLight and cRider::SetRiderLights call it.
+ * The parameter named dst is an input (the colour). cIrradiance::addWorldLight and cRider::SetRiderLights call it.
  *
  * @param normal  the direction the light comes from (x, y, z)
  * @param dst  the light colour (r, g, b)
@@ -253,7 +253,7 @@ void cIrradiance::addLightFromDirection(const t4vect& direction, const tRGB& col
 #endif
 
 //100%
-INCLUDE_ASM("render/irradiance", addVec3InPlace);
+INCLUDE_ASM("render/irradiance", addAmbient__11cIrradianceRC4tRGB);
 #ifdef SKIP_ASM
 /**
  * Adds @p src's first three floats to @p dst's.
@@ -272,7 +272,7 @@ void cIrradiance::addAmbient(const tRGB& colour)
 #endif
 
 //100%
-INCLUDE_ASM("render/irradiance", cIrradiance_addTinted);
+INCLUDE_ASM("render/irradiance", addTinted__11cIrradianceP8t4VectorN21f);
 #ifdef SKIP_ASM
 /**
  * Adds a tinted copy of irradiance set @p src to @p dst: each of the ten vectors gains src * @p scale times the tint, x
@@ -302,13 +302,13 @@ void cIrradiance::addTinted(t4Vector* dst, t4Vector* src, t4Vector* weights, flo
 #endif
 
 //100%
-INCLUDE_ASM("render/irradiance", cIrradiance_addScaledW);
+INCLUDE_ASM("render/irradiance", addScaledW__11cIrradianceP11cIrradiancef);
 #ifdef SKIP_ASM
 /**
  * Adds @p src's fourth components times @p dt to @p dst's, for the ten vectors of an irradiance set; x, y and z are not
  * touched.
  *
- * cIrradiance_addSunTerm adds its sun term with it.
+ * cIrradiance::addSunTerm adds its sun term with it.
  *
  * @param src  the set whose w components are added
  * @param dt  the factor
@@ -326,7 +326,7 @@ void cIrradiance::addScaledW(cIrradiance* src, float dt)
 #endif
 
 //100%
-INCLUDE_ASM("render/irradiance", cIrradiance_tint);
+INCLUDE_ASM("render/irradiance", tint__11cIrradiancePf);
 #ifdef SKIP_ASM
 /**
  * Tints irradiance set @p vecs in place: x of each of the ten vectors times @p weights[1], y times [2], z times [3] and
@@ -348,7 +348,7 @@ void cIrradiance::tint(float* weights)
 }
 #endif
 //100%
-INCLUDE_ASM("render/irradiance", cIrradiance_Scale);
+INCLUDE_ASM("render/irradiance", Scale__11cIrradianceP8t4VectorPff);
 #ifdef SKIP_ASM
 /**
  * Scales irradiance set @p vecs in place by @p scale and a tint: x of each of the ten vectors times scale *
@@ -461,19 +461,19 @@ INCLUDE_ASM("render/irradiance", func_00389840);
 //100%
 INCLUDE_ASM("render/irradiance", cIrradiance_buildDefault);
 #ifdef SKIP_ASM
-extern "C" cIrradiance* cIrradianceDataBase_Get(cIrradianceDataBase* self, int i);
+extern "C" cIrradiance* Get__19cIrradianceDataBasei(cIrradianceDataBase* self, int i);
 
 
 /**
  * Builds the default irradiance set in @p self: clears it, adds the irradiance database's default entry and, when
  * @p sunPos is given, a sun term.
  *
- * Clears the set (cIrradiance_Clear); when the database cIrradianceDataBase::TheDataBase has entries, adds entry
- * cIrradianceDataBase::mDefaultId (cIrradianceDataBase_Get) tinted by cIrradiance::kv4White (cIrradiance_addTinted,
+ * Clears the set (cIrradiance::Clear); when the database cIrradianceDataBase::TheDataBase has entries, adds entry
+ * cIrradianceDataBase::mDefaultId (cIrradianceDataBase::Get) tinted by cIrradiance::kv4White (cIrradiance::addTinted,
  * scale 1); when @p sunPos is not 0 adds the sun term for that position with
- * cIrradiance_addSunTerm (scale 1). setDefaultIrradiance in ai/rider calls it with @p sunPos = 0.
+ * cIrradiance::addSunTerm (scale 1). setDefaultIrradiance in ai/rider calls it with @p sunPos = 0.
  *
- * @param sunPos  the sun position passed to cIrradiance_addSunTerm, or 0 for none
+ * @param sunPos  the sun position passed to cIrradiance::addSunTerm, or 0 for none
  */
 void cIrradiance_buildDefault(cIrradiance& self, const t4Vector* sunPos)
 {
@@ -491,7 +491,7 @@ void cIrradiance_buildDefault(cIrradiance& self, const t4Vector* sunPos)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/irradiance", cIrradiance_addSunTerm);
+INCLUDE_ASM("render/irradiance", addSunTerm__11cIrradianceRC8t4Vectorf);
 #ifdef SKIP_ASM
 struct sMat_9CB8 {
     t4vect r[4];
@@ -724,11 +724,11 @@ static inline void RotateAxis_9CB8(sMat_9CB8* R, const t4Vector* axis, float ang
  * sun as seen from the camera.
  *
  * Ten w coefficients are set to a fixed lobe (0.4954, 0, D_004A43C0[0], -1.48625, 0, 0, 0, 0.20467, 0, 0). The camera
- * position comes from the graphics manager's view (virtual slot 35, cPS2GraphicsMan_GetView__FPv); the direction from
+ * position comes from the graphics manager's view (virtual slot 35, cPS2GraphicsMan::GetView); the direction from
  * it to *@p sunp gives an elevation (func_0031C228) and an azimuth (from func_0031C128 against the x axis). A rotation
  * built from them (translate to the eye, rotate about y by -elevation and z by -azimuth, then a fixed axis swap held in
  * the function-static cIrradiance_addSunTerm_axisSwapMatrix, set up on first use with guard cIrradiance_addSunTerm_initFlag) is reduced to 3 x 3 and applied to the
- * lobe by func_00389840; the result times @p scale * 0.7500066 is added with cIrradiance_addScaledW. cIrradiance_buildDefault calls it.
+ * lobe by func_00389840; the result times @p scale * 0.7500066 is added with cIrradiance::addScaledW. cIrradiance_buildDefault calls it.
  *
  * @param out  the set to add to
  * @param sunp  the sun position
@@ -804,7 +804,7 @@ INCLUDE_ASM("render/irradiance", testSpotLightReach);
  * The light position is at +0x38 and the radius at +0x1C; returns false when the point is farther than the radius. When
  * the point is exactly at the light the direction stays zero and the distance and inverse are 1. @p planeD gets minus
  * the dot product of the direction with the light's direction (+0x2C), i.e. the cosine of the point's angle off the
- * beam. cIrradiance_addWorldLight calls it for type 1 lights.
+ * beam. cIrradiance::addWorldLight calls it for type 1 lights.
  *
  * @param point  the lit point
  * @param n  receives the unit direction from the point to the light (w = 1)
@@ -855,7 +855,7 @@ INCLUDE_ASM("render/irradiance", testPointLightReach);
  * distance and its inverse.
  *
  * The light position is at +0x38 and the radius at +0x1C; returns false when the point is farther than the radius.
- * Unlike testSpotLightReach there is no check for a zero distance before dividing. cIrradiance_addWorldLight calls it for type 2 lights.
+ * Unlike testSpotLightReach there is no check for a zero distance before dividing. cIrradiance::addWorldLight calls it for type 2 lights.
  *
  * @param point  the lit point
  * @param n  receives the unit direction from the point to the light (w = 1)
@@ -891,7 +891,7 @@ extern "C" bool testPointLightReach(float* point, float* n, tLightRecord* forceS
 #endif
 
 //100%
-INCLUDE_ASM("render/irradiance", cIrradiance_addWorldLight);
+INCLUDE_ASM("render/irradiance", addWorldLight__11cIrradianceRC8t4VectorPC12tLightRecord);
 #ifdef SKIP_ASM
 static inline float powgen_38A6A8(float x, int n)
 {
@@ -966,7 +966,7 @@ static inline float clamp_38A6A8(float x, float hi)
  * distance passes 100), a fade from 3750 to 5000 units for lights whose radius is at least 5000, and the beam term (the
  * cosine to the power +0x65 above the outer limit +0x5C, a linear ramp between the limits), then clamped to 0..5.
  * eNEWLight_Point: testPointLightReach, the same without the beam term. The light's colour (+0x20, which the C calls dir)
- * times that factor is added from the light's direction with cIrradiance_addLightFromDirection. cWorldLightMan_IntersectLights1 and
+ * times that factor is added from the light's direction with cIrradiance::addLightFromDirection. cWorldLightMan_IntersectLights1 and
  * cRider::SetRiderLights call it.
  *
  * @param point  the lit point
@@ -1025,13 +1025,13 @@ void cIrradiance::addWorldLight(const t4Vector& point, const tLightRecord* light
 #endif
 
 //100%
-INCLUDE_ASM("render/irradiance", cIrradianceDataBase_Get);
+INCLUDE_ASM("render/irradiance", Get__19cIrradianceDataBasei);
 #ifdef SKIP_ASM
 /**
  * Returns irradiance entry @p i of the irradiance database (mIrradianceArray), clamping @p i to the last entry
  * (mNumItem - 1).
  *
- * cIrradiance_buildDefault and cIrradianceDataBase_Get1 call it.
+ * cIrradiance_buildDefault and cIrradianceDataBase::Get1 call it.
  *
  * @param i  the entry index
  * @return the entry
@@ -1047,12 +1047,12 @@ cIrradiance* cIrradianceDataBase::Get(int i)
 #endif
 
 //100%
-INCLUDE_ASM("render/irradiance", cIrradianceDataBase_Get1);
+INCLUDE_ASM("render/irradiance", Get1__19cIrradianceDataBasePCc);
 #ifdef SKIP_ASM
-extern "C" int cIrradianceDataBase_GetIDByName(cIrradianceDataBase* self, const char* name);
+extern "C" int GetIDByName__19cIrradianceDataBasePCc(cIrradianceDataBase* self, const char* name);
 
 /**
- * Returns the irradiance entry named @p name: cIrradianceDataBase_Get with the index from cIrradianceDataBase_GetIDByName (entry
+ * Returns the irradiance entry named @p name: cIrradianceDataBase::Get with the index from cIrradianceDataBase::GetIDByName (entry
  * 0 when the name is unknown).
  *
  * The front-end rider lighting (cFERider::render) looks up each rider's entry by name with it.
@@ -1067,7 +1067,7 @@ cIrradiance* cIrradianceDataBase::Get1(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("render/irradiance", cIrradianceDataBase_GetIDByName);
+INCLUDE_ASM("render/irradiance", GetIDByName__19cIrradianceDataBasePCc);
 #ifdef SKIP_ASM
 /**
  * Looks up an irradiance entry by name.
@@ -1092,7 +1092,7 @@ int cIrradianceDataBase::GetIDByName(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("render/irradiance", cIrradianceDataBase_Load);
+INCLUDE_ASM("render/irradiance", Load__19cIrradianceDataBase);
 #ifdef SKIP_ASM
 extern "C" void* FILE_load(const char* name, int flags);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
@@ -1125,7 +1125,7 @@ void cIrradianceDataBase::Load()
 #endif
 
 //100%
-INCLUDE_ASM("render/irradiance", cIrradianceDataBase_Purge);
+INCLUDE_ASM("render/irradiance", Purge__19cIrradianceDataBase);
 #ifdef SKIP_ASM
 /**
  * Frees the irradiance database's loaded arrays when it holds any items.

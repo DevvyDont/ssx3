@@ -87,7 +87,7 @@ int cPCGraphicsMan::trailRibbon(tBxVertex** rings, int start, int count, int ia,
 }
 
 /**
- * RenderMultipleBoardTrails (slot 89; cPS2GraphicsMan_RenderMultipleBoardTrails): the trails as the carved groove they
+ * RenderMultipleBoardTrails (slot 89; cPS2GraphicsMan::RenderMultipleBoardTrails): the trails as the carved groove they
  * are on the PS2. The draw state becomes the default one with layer 3, blend mode 5, Z mask, Z test ALWAYS and the
  * texture _EffectTexMap[cBoardTrail_m_Texture]; one defer entry holds every pass, so the passes keep their order:
  *   1. ribbon 0-1 (the footprint, flat, untextured, no blend), alpha only, Z test ALWAYS: frame alpha = the ribbon's;
@@ -191,7 +191,7 @@ void cPCGraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT* trails, int numT
 }
 
 /**
- * RenderBoardWake (slot 90; cPS2GraphicsMan_RenderBoardWake): the ribbons between neighbouring rows of the wake, with
+ * RenderBoardWake (slot 90; cPS2GraphicsMan::RenderBoardWake): the ribbons between neighbouring rows of the wake, with
  * the caller's draw state (cBoardWakeFX::render: texture "wake", layer 7, blend 5, Z mask). sendWakeRibbon's batches:
  * the first sends vertex @p startIndex inline then the rest of the ring; a later batch sends vertex 1 of the row
  * inline (retail's quirk: its index is not the batch's start), then the ring from where the last batch stopped. The

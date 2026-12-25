@@ -19,7 +19,7 @@
 // 0xD0). Retail keeps the planes in cOcclusionMan's doubly linked list: [U] addVisCurtain / removeVisCurtain link them
 // through +0xBC and +0xC0. [O] _tPSPVisCurtainRecord (0xC4): m_fvBSphere, m_fvCorners[4], m_fvPlaneCoeffs,
 // m_fvVisFrustum[4], m_fvMin, m_fvMax, m_iFlags, m_pNext, m_pPrev, then tVisCurtainRecord_PSP's m_PadBytes[12] (0xD0).
-// [U] cOcclusionMan_updateVisPlane (main/occlude, view sFrustum_29B0) reads the four corners (0x10..0x40, lqc2)
+// [U] cOcclusionMan::updateVisPlane (main/occlude, view sFrustum_29B0) reads the four corners (0x10..0x40, lqc2)
 // and writes the four view-frustum planes (0x60..0x90) from the eye. Members above 0x10 and below 0x60 and the
 // bounds / flags are On Tour's (not yet seen used in retail). The link names next / prev are ours (On Tour m_pNext /
 // m_pPrev); kept because landed code uses them.
@@ -56,16 +56,15 @@ struct cOcclusionMan {
     int m_iNumActive;               // 0x10C [O]
     unsigned int m_uiVisMask;       // 0x110 [O]
 
-    // Methods bound to their retail symbols by asm labels.
-    void addVisCurtain(tVisCurtainRecord* curtain) __asm__("cOcclusionMan_addVisCurtain");
-    void removeVisCurtain(tVisCurtainRecord* curtain) __asm__("cOcclusionMan_removeVisCurtain");
+    void addVisCurtain(tVisCurtainRecord* curtain);
+    void removeVisCurtain(tVisCurtainRecord* curtain);
     // Whether one of the curtains in view (those in visMask) hides the whole sphere.
     bool isSphereOccluded(const t4Vector& sphere, unsigned int visMask);
-    void updateView(const tBoundBox& bb) __asm__("cOcclusionMan_updateView");
-    void updateVisPlane(const t4Vector& eyep, tVisCurtainRecord* frustumPtr) __asm__("cOcclusionMan_updateVisPlane");
+    void updateView(const tBoundBox& bb);
+    void updateVisPlane(const t4Vector& eyep, tVisCurtainRecord* frustumPtr);
 
     // The constructor keeps its retail symbol by an asm label; g++ 2.95 names the destructor itself (_$_<n>cX).
-    cOcclusionMan() __asm__("cOcclusionMan_cOcclusionMan__FPv");
+    cOcclusionMan();
     ~cOcclusionMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

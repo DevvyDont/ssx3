@@ -94,7 +94,7 @@ static unsigned int Read32(const unsigned char* p)
 
 /**
  * The indices of a @p w x @p h PSMT8 / PSMT4 level whose bytes were uploaded as an @p upw x @p uph PSMCT32 image
- * (cTextureMan_buildPixelUpload: BITBLTBUF DBW = (upw + 63) >> 6 at DBP 0; the texture is read with
+ * (cTextureMan::buildPixelUpload: BITBLTBUF DBW = (upw + 63) >> 6 at DBP 0; the texture is read with
  * TBW = (w + 63) >> 6).
  * @return 0 when two texels alias one address (a layout the GS cannot hold), else 1 with @p idx filled row-major
  */
@@ -222,7 +222,7 @@ const unsigned char* GfxLevelData(const sGfxTexSource* src, int level)
 {
     int bpp = Bpp(src->mFormat), w = src->mWidth, h = src->mHeight;
     const unsigned char* data = src->mTexels;
-    for (int lv = 0; lv < level; lv++) {        // cTextureMan_buildPixelUpload: each level at least 0x100 bytes
+    for (int lv = 0; lv < level; lv++) {        // cTextureMan::buildPixelUpload: each level at least 0x100 bytes
         int size = (w >> lv) * (h >> lv) * bpp / 8;
         data += size < 256 ? 256 : size;
     }

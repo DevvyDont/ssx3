@@ -61,7 +61,7 @@ struct sBsElem {
  * The cRider virtual base (at +0xB0 in a complete object) is built first when this object is complete.
  *
  * It creates the emitter (0x210 bytes), its particle settings (0xD8 bytes: brown grit, probably with gravity
- * -800) and the glow object (0x150 bytes, set up through tParticleEmitter_init and related calls). It hands the
+ * -800) and the glow object (0x150 bytes, set up through tParticleEmitter::init and related calls). It hands the
  * settings to the emitter, then resets the render states (cBoardSparkFX::reset).
  */
 cBoardSparkFX::cBoardSparkFX()

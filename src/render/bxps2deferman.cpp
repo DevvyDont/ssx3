@@ -80,7 +80,7 @@ extern "C" void gsPacket_writeHeader(sRmPkt27A8* self, ulong** pp, int mode);
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", tDeferBucket_appendPacket);
+INCLUDE_ASM("render/bxps2deferman", appendPacket__12tDeferBucketii);
 #ifdef SKIP_ASM
 /**
  * Appends a DMA packet to a draw bucket's chain.
@@ -107,9 +107,9 @@ void tDeferBucket::appendPacket(int packet, int tail)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_buildPresetStates);
+INCLUDE_ASM("render/bxps2deferman", buildPresetStates__16cPS2DeferManager);
 #ifdef SKIP_ASM
-extern "C" void cPS2DeferManager_resetFrame(cPS2DeferManager* self);
+extern "C" void resetFrame__16cPS2DeferManager(cPS2DeferManager* self);
 
 
 
@@ -143,7 +143,7 @@ static inline cDrawStateList* save_29B8(cPS2DeferManager* self, cPS2GraphicsMan*
 /**
  * Builds the defer manager's three preset draw states.
  *
- * Clears the static base (+0x57484) and resets the manager (cPS2DeferManager_resetFrame). Starting from sDrawState_s_defaultDrawState
+ * Clears the static base (+0x57484) and resets the manager (cPS2DeferManager::resetFrame). Starting from sDrawState_s_defaultDrawState
  * in the current draw-state slot of cGraphicsMan_TheGraphicsMan, it edits the state bit fields three times and saves
  * each copy into the draw-state array (+0x51484, count +0x51480): the presets at +0x57488, +0x5748C and +0x57490
  * (mpPresetStates). The base is then set to the count so later resets keep them.
@@ -179,7 +179,7 @@ void cPS2DeferManager::buildPresetStates()
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_resetFrame);
+INCLUDE_ASM("render/bxps2deferman", resetFrame__16cPS2DeferManager);
 #ifdef SKIP_ASM
 extern "C" void InvalidDCache(void* begin, void* end);
 extern "C" void scratchpad_storeSpareArea(void* base, int size, int mode);
@@ -224,9 +224,9 @@ void cPS2DeferManager::resetFrame()
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_bucketRecords);
+INCLUDE_ASM("render/bxps2deferman", bucketRecords__16cPS2DeferManager);
 #ifdef SKIP_ASM
-extern "C" void* cPS2ScratchPad_claimAndLoadBuffer(void* ring, void* src, int size, int flags);
+extern "C" void* claimAndLoadBuffer__14cPS2ScratchPadUiii(void* ring, void* src, int size, int flags);
 
 
 // A bucket: one (state, textures, matrix) combination with its DMA chain (0x20; REF structs/render.md "Bucket").
@@ -262,8 +262,8 @@ struct sRmBatch_2DE8 {
 };
 
 // REF n2-render-layer.md: InternState, FindBucket, AppendPacket (0x362978).
-extern "C" unsigned int* cPS2DeferManager_Find(sRmBatch_2DE8* self, tDeferSubmit* e, int hash);
-extern "C" sRmNode_2DE8* cPS2DeferManager_Find1(sRmBatch_2DE8* self, unsigned int* state, int key, int hash, int mtxIndex);
+extern "C" unsigned int* Find__16cPS2DeferManagerRC10sDrawStateUc(sRmBatch_2DE8* self, tDeferSubmit* e, int hash);
+extern "C" sRmNode_2DE8* Find1__16cPS2DeferManagerP14cDrawStateListiUci(sRmBatch_2DE8* self, unsigned int* state, int key, int hash, int mtxIndex);
 
 union sRmTexKey_2DE8 {
     int i;
@@ -303,7 +303,7 @@ static inline sRmNode_2DE8* newNode_2DE8(sRmBatch_2DE8* self, unsigned int* stat
 static inline unsigned int* findState_2DE8(sRmBatch_2DE8* self, tDeferSubmit* e)
 {
     int x = e->mDrawState.m_bitGroups[0] ^ e->mDrawState.m_bitGroups[1] ^ e->mDrawState.m_bitGroups[2] ^ e->mDrawState.m_bitGroups[3];
-    return cPS2DeferManager_Find(self, e, hash8_2DE8(x));
+    return Find__16cPS2DeferManagerRC10sDrawStateUc(self, e, hash8_2DE8(x));
 }
 
 static inline void addEntry_2DE8(sRmBatch_2DE8* self, tDeferSubmit* e, unsigned int* state, int key)
@@ -312,7 +312,7 @@ static inline void addEntry_2DE8(sRmBatch_2DE8* self, tDeferSubmit* e, unsigned 
     if (e->mContinuation != 0)
         node = 0;
     else
-        node = cPS2DeferManager_Find1(self, state, key, nodeHash_2DE8(state, key), e->mViewIndex);
+        node = Find1__16cPS2DeferManagerP14cDrawStateListiUci(self, state, key, nodeHash_2DE8(state, key), e->mViewIndex);
     if (node == 0) {
         sRmNode_2DE8* n = newNode_2DE8(self, state, key, e->mViewIndex);
         node = n;
@@ -342,10 +342,10 @@ static inline void addEntry_2DE8(sRmBatch_2DE8* self, tDeferSubmit* e, unsigned 
  * Files the frame's deferred draw records into buckets by draw state, textures and matrix.
  *
  * Streams the 0x80-byte records (+0x80, count +0x0) through the scratchpad ring SPRMan in chunks. For each it finds
- * the shared state (cPS2DeferManager_Find) and, unless it continues the previous record, the bucket with the same state,
- * texture pair and matrix index (cPS2DeferManager_Find1). A new bucket is added to the hash and gets a sort item with the key
+ * the shared state (cPS2DeferManager::Find) and, unless it continues the previous record, the bucket with the same state,
+ * texture pair and matrix index (cPS2DeferManager::Find1). A new bucket is added to the hash and gets a sort item with the key
  * from sDrawState_makeSortKey; continuation records are chained to the previous bucket. The record's packet is appended to the
- * bucket with tDeferBucket_appendPacket.
+ * bucket with tDeferBucket::appendPacket.
  *
  * @param vself  the defer manager
  */
@@ -360,9 +360,9 @@ void cPS2DeferManager::bucketRecords()
     int chunk = bytes / sizeof(tDeferSubmit);
     int nChunks = self->count / chunk;
     int chunkBytes = chunk * sizeof(tDeferSubmit);
-    tDeferSubmit* buf = (tDeferSubmit*)cPS2ScratchPad_claimAndLoadBuffer(ring, self->entries, chunkBytes, 4);
+    tDeferSubmit* buf = (tDeferSubmit*)claimAndLoadBuffer__14cPS2ScratchPadUiii(ring, self->entries, chunkBytes, 4);
     for (int i = 0; i < nChunks; i++) {
-        tDeferSubmit* next = (tDeferSubmit*)cPS2ScratchPad_claimAndLoadBuffer(ring, &self->entries[(i + 1) * chunk], chunkBytes, 4);
+        tDeferSubmit* next = (tDeferSubmit*)claimAndLoadBuffer__14cPS2ScratchPadUiii(ring, &self->entries[(i + 1) * chunk], chunkBytes, 4);
         for (int j = 0; j < chunk; j++) {
             tDeferSubmit* drawRecord = &buf[j];
             unsigned int* state = findState_2DE8(self, drawRecord);
@@ -390,8 +390,8 @@ void cPS2DeferManager::bucketRecords()
 INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_buildDmaChains);
 #ifdef SKIP_ASM
 extern char* cGraphicsMan_TheGraphicsMan_railmodifier __asm__("cGraphicsMan_TheGraphicsMan");
-extern "C" void cPS2DeferManager_writeDefaultState(cPS2DeferManager* self, ulong** pp);
-extern "C" void cPS2DeferManager_sortItems(cPS2DeferManager* self);
+extern "C" void writeDefaultState__16cPS2DeferManagerPPUl(cPS2DeferManager* self, ulong** pp);
+extern "C" void sortItems__16cPS2DeferManager(cPS2DeferManager* self);
 extern "C" void cPS2DeferManager_writeStateChange(void* self, unsigned int* state, int layer, ulong** pp);
 
 
@@ -428,15 +428,15 @@ static inline void resetState_3490(sRail20_2CC8* d)
 /**
  * Builds the frame's DMA chains from the deferred draw records.
  *
- * Buckets the records (cPS2DeferManager_bucketRecords), writes the default state (cPS2DeferManager_writeDefaultState), sorts the buckets (cPS2DeferManager_sortItems),
+ * Buckets the records (cPS2DeferManager::bucketRecords), writes the default state (cPS2DeferManager::writeDefaultState), sorts the buckets (cPS2DeferManager::sortItems),
  * resets the texture use table (resetTextureUseTable) and prepares the texture manager (cGraphicsMan_TheGraphicsMan +0x18F4:
- * cTextureMan_resetBoundTextures and vramHeap_moveLinksToScratchpad on +0x1F60). It records each texture's last use
+ * cTextureMan::resetBoundTextures and vramHeap_moveLinksToScratchpad on +0x1F60). It records each texture's last use
  * and use count in cPS2DeferManager::textureUseTable, then splits the sorted list into three passes at the pass types
  * in cPS2DeferManager::passSplitTypes (state word 2 bits 5-9). For every bucket it
- * writes the state change (cPS2DeferManager_writeStateChange) when the state differs, the texture setup (cTextureMan_ensureContextTextures) and a CALL to the
- * bucket's chain, whose tail becomes a RET. After a type-6 pass it runs cPS2GraphicsMan_queueDepthFogPass per entry and resets the state;
+ * writes the state change (cPS2DeferManager_writeStateChange) when the state differs, the texture setup (cTextureMan::ensureContextTextures) and a CALL to the
+ * bucket's chain, whose tail becomes a RET. After a type-6 pass it runs cPS2GraphicsMan::queueDepthFogPass per entry and resets the state;
  * after a type-9 pass it ends both chains with END tags, reports their positions in out1/out2 and runs
- * cPS2GraphicsMan_queueLightGlowPass/cPS2GraphicsMan_queueScreenTintPass per entry. Finally it ends both chains, stores the main chain's end in *pktAddr and
+ * cPS2GraphicsMan::queueLightGlowPass/cPS2GraphicsMan::queueScreenTintPass per entry. Finally it ends both chains, stores the main chain's end in *pktAddr and
  * closes the texture manager (vramHeap_moveLinksFromScratchpad).
  *
  * Likely bug: the copy of cPS2DeferManager::passSplitTypes holds two pass types, so the third pass switches on an
@@ -612,7 +612,7 @@ INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_writeStateChange);
 // the packet-header stores, as in retail (integer-typed base steering); plain form 96.29%. Byte-identical and behaves like the plain form; landed marked under
 // the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
 extern "C" void gsPacket_addAlpha(sGifPacket* pkt, int a, int b, int ctx);
-extern "C" void cPS2DeferManager_writeVu1ProgramSetup(cPS2DeferManager* self, int a, int b, unsigned int c, ulong** pp);
+extern "C" void writeVu1ProgramSetup__16cPS2DeferManageriiUiPPUl(cPS2DeferManager* self, int a, int b, unsigned int c, ulong** pp);
 extern char* cGraphicsMan_TheGraphicsMan_railmodifier __asm__("cGraphicsMan_TheGraphicsMan");
 
 
@@ -651,7 +651,7 @@ extern "C" void cPS2DeferManager_writeStateChange_impl(__SIZE_TYPE__ selfi, sDra
  * Writes the GS register changes needed to go from the defer manager's current draw state (+0x69CA8) to st.
  *
  * Starts with a one-quadword CNT tag. When st's VU1 program type (word 0 bits 6-9) is nonzero it emits the program
- * setup (cPS2DeferManager_writeVu1ProgramSetup): mode 0 when the type changes, mode 1 when only the matrix/layer index changes, mode 2 when the
+ * setup (cPS2DeferManager::writeVu1ProgramSetup): mode 0 when the type changes, mode 1 when only the matrix/layer index changes, mode 2 when the
  * frame word (word 3 bits 0-29) changes. It then collects A+D writes only for fields that differ: SCISSOR from the
  * rectangle table (+0x6AED4) indexed by word 2 bits 0-4, ZBUF for both contexts on the Z-mask bit, TEST for both
  * contexts, CLAMP_1/2 (word 0 bits 2-3 / 4-5) and ALPHA_1/2 (word 1 bits 2-6 / 7-11 with FIX from word 0). It copies st
@@ -677,16 +677,16 @@ extern "C" void cPS2DeferManager_writeStateChange_impl(__SIZE_TYPE__ selfi, sDra
         if (((State3C20(self)->m_bitGroups[0] & 0x3C0) >> 6) != ctx) {
             self->buf = nodeLayer;
             self->frame = frameWord;
-            cPS2DeferManager_writeVu1ProgramSetup((cPS2DeferManager*)self, (st->m_bitGroups[0] & 0x3C0) >> 6, 0, frameWord, pp);
+            writeVu1ProgramSetup__16cPS2DeferManageriiUiPPUl((cPS2DeferManager*)self, (st->m_bitGroups[0] & 0x3C0) >> 6, 0, frameWord, pp);
         } else if (nodeLayer != self->buf) {
             self->buf = nodeLayer;
             self->frame = frameWord;
-            cPS2DeferManager_writeVu1ProgramSetup((cPS2DeferManager*)self, (st->m_bitGroups[0] & 0x3C0) >> 6, 1, frameWord, pp);
+            writeVu1ProgramSetup__16cPS2DeferManageriiUiPPUl((cPS2DeferManager*)self, (st->m_bitGroups[0] & 0x3C0) >> 6, 1, frameWord, pp);
         }
         if (self->frame != frameWord) {
             self->buf = nodeLayer;
             self->frame = frameWord;
-            cPS2DeferManager_writeVu1ProgramSetup((cPS2DeferManager*)self, (st->m_bitGroups[0] & 0x3C0) >> 6, 2, frameWord, pp);
+            writeVu1ProgramSetup__16cPS2DeferManageriiUiPPUl((cPS2DeferManager*)self, (st->m_bitGroups[0] & 0x3C0) >> 6, 2, frameWord, pp);
         }
     }
     pkt.count = 0;
@@ -732,14 +732,14 @@ extern "C" void cPS2DeferManager_writeStateChange_impl(__SIZE_TYPE__ selfi, sDra
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_sortItems);
+INCLUDE_ASM("render/bxps2deferman", sortItems__16cPS2DeferManager);
 #ifdef SKIP_ASM
-extern "C" void* cPS2ScratchPad_claimBuffer(void* ring, unsigned int addr, int size, int flags);
+extern "C" void* claimBuffer__14cPS2ScratchPadUiii(void* ring, unsigned int addr, int size, int flags);
 
 /**
  * Sorts the defer manager's sort items (+0x67CA8, count +0x67CA4) by key with a four-pass 8-bit radix sort.
  *
- * The 4 x 257 histogram lives in the scratchpad ring (cPS2ScratchPad_claimBuffer) and cPS2DeferManager::sortSwapBuffer
+ * The 4 x 257 histogram lives in the scratchpad ring (cPS2ScratchPad::claimBuffer) and cPS2DeferManager::sortSwapBuffer
  * is the swap buffer; after the fourth pass the sorted items are back in place.
  */
 void cPS2DeferManager::sortItems()
@@ -748,7 +748,7 @@ void cPS2DeferManager::sortItems()
     tDeferSortItem* dst = cPS2DeferManager::sortSwapBuffer;
     int n = mNumSortItems;
     tDeferSortItem* src = ((&mSortItems[0]));
-    int (*hist)[257] = (int (*)[257])cPS2ScratchPad_claimBuffer(ring, 0, -1, 0);
+    int (*hist)[257] = (int (*)[257])claimBuffer__14cPS2ScratchPadUiii(ring, 0, -1, 0);
     MEM_fill(hist, 0, 4112);
     for (int i = 0; i < n; i++) {
         unsigned int key = src[i].mKey;
@@ -841,7 +841,7 @@ extern "C" unsigned int sDrawState_makeSortKey(unsigned int* self, int key)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_writeDefaultState);
+INCLUDE_ASM("render/bxps2deferman", writeDefaultState__16cPS2DeferManagerPPUl);
 #ifdef SKIP_ASM
 // PORT: bound by asm label so this caller's packet type doesn't conflict with the definition.
 extern char* cGraphicsMan_TheGraphicsMan_railmodifier __asm__("cGraphicsMan_TheGraphicsMan");
@@ -869,7 +869,7 @@ struct sRmPkt4360 {
 /**
  * Writes the complete default draw state (sDrawState_s_defaultDrawState) to the DMA chain.
  *
- * After a one-quadword CNT tag it emits the VU1 program setup (cPS2DeferManager_writeVu1ProgramSetup mode 0) and CLAMP, ALPHA, ZBUF and TEST
+ * After a one-quadword CNT tag it emits the VU1 program setup (cPS2DeferManager::writeVu1ProgramSetup mode 0) and CLAMP, ALPHA, ZBUF and TEST
  * for context 1 and then context 2, closing the block with gsPacket_writeHeader mode 1.
  *
  * Likely bug: the context-2 ZBUF and TEST writes take their fields from word 1 one or two bits higher than the
@@ -1033,7 +1033,7 @@ extern "C" void cPS2DeferManager_findOrAddScissor(sRailKeyTable* self, sRailKey4
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_setCurrentState);
+INCLUDE_ASM("render/bxps2deferman", setCurrentState__16cPS2DeferManagerPC10sDrawState);
 #ifdef SKIP_ASM
 /**
  * Sets the defer manager's current draw state (+0x69CA8) to a copy of the 20-byte state src.
@@ -1047,7 +1047,7 @@ void cPS2DeferManager::setCurrentState(const sDrawState* src)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2deferman", cPS2DeferManager_writeVu1ProgramSetup);
+INCLUDE_ASM("render/bxps2deferman", writeVu1ProgramSetup__16cPS2DeferManageriiUiPPUl);
 #ifdef SKIP_ASM
 // VU1 microprogram chains (static .vutext DMA chains) and their constant blocks.
 extern char vu1_deferProgramChain1[];

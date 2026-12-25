@@ -380,7 +380,7 @@ void cDebugFE::startlobby()
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFont_textf);
+INCLUDE_ASM("fe/all_in_one_festate", textf__5cFontffPCce);
 #ifdef SKIP_ASM
 /**
  * Prints formatted text with a font at a position: a printf-style wrapper around cFont::vtextf.
@@ -402,7 +402,7 @@ void cFont::textf(float x, float y, const char* fmt, ...)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFont_textf1);
+INCLUDE_ASM("fe/all_in_one_festate", textf1__5cFontffffPCce);
 #ifdef SKIP_ASM
 /**
  * Prints formatted text with a font at a position and a temporary scale.
@@ -432,7 +432,7 @@ void cFont::textf1(float posX, float posY, float sx, float sy, const char* fmt, 
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFont_centertextf);
+INCLUDE_ASM("fe/all_in_one_festate", centertextf__5cFontffPCce);
 #ifdef SKIP_ASM
 /**
  * Prints horizontally centred formatted text with a font: a printf-style wrapper around cFont_vcentertextf.
@@ -453,7 +453,7 @@ void cFont::centertextf(float x, float y, const char* fmt, ...)
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_festate", cFont_righttextf);
+INCLUDE_ASM("fe/all_in_one_festate", righttextf__5cFontffPCce);
 #ifdef SKIP_ASM
 /**
  * Prints right-aligned formatted text with a font: a printf-style wrapper around cFont_vrighttextf.

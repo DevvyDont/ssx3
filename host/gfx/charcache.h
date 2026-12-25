@@ -2,7 +2,7 @@
 // docs/port/MODELS.md §7, docs/port/VU1.md §6). Never compiled by the PS2 build.
 //
 // Characters are not streamed: a cAnimModel unpacks each MPF part (a tMdfModelHeader with its data behind it) and
-// hands it to cGraphicsMan::ResolveCharModel (slot 109), which relocates it (cPS2GraphicsMan_ResolveCharModel: the
+// hands it to cGraphicsMan::ResolveCharModel (slot 109), which relocates it (cPS2GraphicsMan::ResolveCharModel: the
 // chunk, sub-mesh and key pointers, the texture ids, the shared blended-matrix ids of each matrix list). Right after
 // that the renderer converts the part once:
 //   - every chunk (one texture) with flag 1 or 0x100: each sub-mesh's chain (a CALL of its first key: CNT blocks up to

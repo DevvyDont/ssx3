@@ -488,7 +488,7 @@ struct sRailLink6548 {   // a block node (sRailNode's names)
 /**
  * Frees every used block of an allocator that is not locked (flag bit 1), walking the address list (+0x23C0).
  *
- * The next used block is found before each free, as freeing merges neighbours. cTextureMan_purgeAll (the texture manager's
+ * The next used block is found before each free, as freeing merges neighbours. cTextureMan::purgeAll (the texture manager's
  * purge) runs it on both of its allocators.
  */
 extern "C" void vramHeap_freeUnlockedBlocks(void* self)
@@ -954,7 +954,7 @@ INCLUDE_ASM("render/bxps2tex", vramHeap_freeTextureBlocks);
  *
  * The texture record is entry @p i of the record table whose pointer the heap keeps at +0x23E8. Each index that is not
  * negative is passed to vramHeap_freeBlock, which releases the block and resets the record's address and node fields to -1.
- * cTextureMan_dropVramCopy calls it on the cTextureMan heap at +0x1F60 or, for format 9, the one at +0x4350.
+ * cTextureMan::dropVramCopy calls it on the cTextureMan heap at +0x1F60 or, for format 9, the one at +0x4350.
  *
  * @param i  the texture index (slot in the texture record table)
  */
@@ -971,7 +971,7 @@ extern "C" void vramHeap_freeTextureBlocks(void* self, int i)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_rearrangeMipLevels);
+INCLUDE_ASM("render/bxps2tex", rearrangeMipLevels__11cTextureManP8tTexInfo);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
@@ -1021,12 +1021,12 @@ void cTextureMan::rearrangeMipLevels(tTexInfo* tex)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_SetTextureMemType__FPvi);
+INCLUDE_ASM("render/bxps2tex", SetTextureMemType__11cTextureMani);
 #ifdef SKIP_ASM
 /**
  * Sets the memory type (+0x1F58) the texture manager uses for its temporary allocations.
  *
- * @param val  the new memory type (cPS2GraphicsMan_InitTextures passes its memtype)
+ * @param val  the new memory type (cPS2GraphicsMan::InitTextures passes its memtype)
  */
 void cTextureMan::SetTextureMemType(int val)
 {
@@ -1035,14 +1035,14 @@ void cTextureMan::SetTextureMemType(int val)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/bxps2tex", cTextureMan_init);
+INCLUDE_ASM("render/bxps2tex", init__11cTextureMan);
 #ifdef SKIP_ASM
-extern "C" void cTextureMan_InitTexInfo(cTextureMan* self);
+extern "C" void InitTexInfo__11cTextureMan(cTextureMan* self);
 
 /**
  * Initialises the texture manager: clears its tables and sets up both GS memory block heaps.
  *
- * Zeroes the memory type (+0x1F58), resets the texture record table and free id list with cTextureMan_InitTexInfo, marks no
+ * Zeroes the memory type (+0x1F58), resets the texture record table and free id list with cTextureMan::InitTexInfo, marks no
  * texture bound to either context (+0x1F4C, +0x1F50) and no CLUT loaded (+0x1F54) with -1, then vramHeap_init sets up
  * the heap at +0x1F60 over 0x400000 bytes (the 4 MB of GS memory) and the one at +0x4350 over 0x1000 bytes, both
  * pointing at the record table at +0x8. cPS2GraphicsMan_Init calls it right after allocating the manager.
@@ -1062,14 +1062,14 @@ void cTextureMan::init()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/bxps2tex", cTextureMan_freeAllHeapBlocks);
+INCLUDE_ASM("render/bxps2tex", freeAllHeapBlocks__11cTextureMan);
 #ifdef SKIP_ASM
 /**
  * Frees every block in both GS memory block heaps of the texture manager and forgets the bound textures.
  *
  * Calls vramHeap_freeAllBlocks (which clears each block's locked bit and frees it) on the heap at +0x4350 and then on the one at
  * +0x1F60, then sets the bound texture of both contexts (+0x1F4C, +0x1F50) and the loaded CLUT texture (+0x1F54) to -1.
- * cPS2GraphicsMan_applyDisplayMode calls it before reserving the frame and depth buffers.
+ * cPS2GraphicsMan::applyDisplayMode calls it before reserving the frame and depth buffers.
  */
 void cTextureMan::freeAllHeapBlocks()
 {
@@ -1084,14 +1084,14 @@ void cTextureMan::freeAllHeapBlocks()
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_InitTexInfo);
+INCLUDE_ASM("render/bxps2tex", InitTexInfo__11cTextureMan);
 #ifdef SKIP_ASM
 /**
  * Resets the texture manager's record table and its free list of non-bound texture ids.
  *
  * Zeroes the two words at +0x0 and +0x4 (the latter counts allocated ids) and the 2000-entry record table at +0x8 (8000
  * bytes), then points the free list head (+0x1F48) at slot 1500 (+0x1778) and makes each of slots 1500 to 1998 point at
- * the next one; slot 1999 stays 0 and ends the list. cTextureMan_NewNonBindTexID pops ids from this list.
+ * the next one; slot 1999 stays 0 and ends the list. cTextureMan::NewNonBindTexID pops ids from this list.
  */
 void cTextureMan::InitTexInfo()
 {
@@ -1108,7 +1108,7 @@ void cTextureMan::InitTexInfo()
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_NewNonBindTexID);
+INCLUDE_ASM("render/bxps2tex", NewNonBindTexID__11cTextureMan);
 #ifdef SKIP_ASM
 /**
  * Takes a free texture id from the texture manager and allocates its texture info.
@@ -1116,7 +1116,7 @@ INCLUDE_ASM("render/bxps2tex", cTextureMan_NewNonBindTexID);
  * Pops the head of the free list (+0x1F48, a pointer into the 2000-slot array at +0x8; each free slot holds
  * the next free pointer), counts it at +0x4 and stores a new 0x58-byte "NBTexInfo" in the slot. The free list
  * is not checked for empty. Despite the On Tour class name, self is the graphics manager's mTexMan
- * (cTextureMan_AddTexture).
+ * (cTextureMan::AddTexture).
  *
  * @return the new texture id (its slot index)
  */
@@ -1134,13 +1134,13 @@ int cTextureMan::NewNonBindTexID()
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_DeleteNonBindTexID);
+INCLUDE_ASM("render/bxps2tex", DeleteNonBindTexID__11cTextureMani);
 #ifdef SKIP_ASM
 /**
  * Frees a non-bound texture id: deletes its texture info and returns the slot to the free list.
  *
  * Deletes slots[@p id] (+0x8), stores the free-list head (+0x1F48) in the slot, makes the slot the new head and
- * decrements the allocated count at +0x4. Undoes cTextureMan_NewNonBindTexID; cTextureMan_RemoveTexture calls it for ids 1500
+ * decrements the allocated count at +0x4. Undoes cTextureMan::NewNonBindTexID; cTextureMan::RemoveTexture calls it for ids 1500
  * and up.
  *
  * @param id  the texture id (slot index) to free
@@ -1155,12 +1155,12 @@ void cTextureMan::DeleteNonBindTexID(int id)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_PurgeNonBindTexIDs);
+INCLUDE_ASM("render/bxps2tex", PurgeNonBindTexIDs__11cTextureMan);
 #ifdef SKIP_ASM
 /**
  * Does nothing useful: counts through the 500 non-bound texture ids with an empty loop body.
  *
- * The per-id work of this purge is compiled out in retail; only the loop remains. cTextureMan_purgeAll calls it.
+ * The per-id work of this purge is compiled out in retail; only the loop remains. cTextureMan::purgeAll calls it.
  */
 void cTextureMan::PurgeNonBindTexIDs()
 {
@@ -1170,13 +1170,13 @@ void cTextureMan::PurgeNonBindTexIDs()
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_NewBindTexID);
+INCLUDE_ASM("render/bxps2tex", NewBindTexID__11cTextureMani);
 #ifdef SKIP_ASM
 /**
  * Allocates the texture info for a texture id the caller chose.
  *
  * Stores a new 0x58-byte "BTexInfo" in slot @p id of the array at +0x8 and increments the bound count at
- * +0x0; the free list is not touched. self is the texture manager, as for cTextureMan_NewNonBindTexID().
+ * +0x0; the free list is not touched. self is the texture manager, as for cTextureMan::NewNonBindTexID().
  *
  * @param id  texture id (slot index) to fill
  */
@@ -1190,12 +1190,12 @@ void cTextureMan::NewBindTexID(int id)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_DeleteBindTexID);
+INCLUDE_ASM("render/bxps2tex", DeleteBindTexID__11cTextureMani);
 #ifdef SKIP_ASM
 /**
  * Frees a bound texture id: deletes its texture info, clears the slot and decrements the bound count (+0x0).
  *
- * Undoes cTextureMan_NewBindTexID; cTextureMan_RemoveTexture calls it for ids below 1500.
+ * Undoes cTextureMan::NewBindTexID; cTextureMan::RemoveTexture calls it for ids below 1500.
  *
  * @param idx  the texture id (slot index) to free
  */
@@ -1209,12 +1209,12 @@ void cTextureMan::DeleteBindTexID(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_PurgeBindTexIDs);
+INCLUDE_ASM("render/bxps2tex", PurgeBindTexIDs__11cTextureMan);
 #ifdef SKIP_ASM
 /**
  * Does nothing useful: counts through the 1500 bound texture ids with an empty loop body.
  *
- * The per-id work of this purge is compiled out in retail; only the loop remains. cTextureMan_purgeAll calls it (passing the
+ * The per-id work of this purge is compiled out in retail; only the loop remains. cTextureMan::purgeAll calls it (passing the
  * texture manager, which the definition ignores).
  */
 void cTextureMan::PurgeBindTexIDs()
@@ -1226,13 +1226,13 @@ void cTextureMan::PurgeBindTexIDs()
 
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_initTempHeap__FPvii);
+INCLUDE_ASM("render/bxps2tex", initTempHeap__11cTextureManii);
 #ifdef SKIP_ASM
 /**
  * Sets up the texture manager's second GS memory heap (+0x4350) to cover @p size units from @p start.
  *
  * Forwards to vramHeap_init (the heap initialiser, which starts with one free block) with the texture record table
- * (+0x8) as the owner table. Texel format 9 textures, sent as PSMT8H, are allocated from this heap. cPS2GraphicsMan_applyDisplayMode calls
+ * (+0x8) as the owner table. Texel format 9 textures, sent as PSMT8H, are allocated from this heap. cPS2GraphicsMan::applyDisplayMode calls
  * it after allocating the frame and z buffers, with the start of the first 24-bit buffer (page << 11, i.e. in 32-bit
  * words) and the pixel count of the 24-bit buffers from there.
  *
@@ -1246,17 +1246,17 @@ void cTextureMan::initTempHeap(int start, int size)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_purgeAll);
+INCLUDE_ASM("render/bxps2tex", purgeAll__11cTextureMan);
 #ifdef SKIP_ASM
-// PORT: the unit defines cTextureMan_PurgeBindTexIDs(void), but this caller passes self.
-void cPSPGraphicsMan_PurgeBindTexIDs_1(void* self) __asm__("cTextureMan_PurgeBindTexIDs");
+// PORT: the unit defines cTextureMan::PurgeBindTexIDs(void), but this caller passes self.
+void cPSPGraphicsMan_PurgeBindTexIDs_1(void* self) __asm__("PurgeBindTexIDs__11cTextureMan");
 
 /**
  * Purges the texture manager: frees every unlocked VRAM block and forgets the textures bound to the GS contexts.
  *
- * Runs the two id purges (cTextureMan_PurgeNonBindTexIDs, cTextureMan_PurgeBindTexIDs), frees the unlocked blocks of both GS memory heaps (+0x1F60 and
+ * Runs the two id purges (cTextureMan::PurgeNonBindTexIDs, cTextureMan::PurgeBindTexIDs), frees the unlocked blocks of both GS memory heaps (+0x1F60 and
  * +0x4350, vramHeap_freeUnlockedBlocks), and sets the per-context bound texture ids (+0x1F4C, two words) and the loaded-CLUT texture
- * (+0x1F54) to -1. cPS2GraphicsMan_Purge calls it on mTexMan.
+ * (+0x1F54) to -1. cPS2GraphicsMan::Purge calls it on mTexMan.
  */
 void cTextureMan::purgeAll()
 {
@@ -1284,7 +1284,7 @@ void cTextureMan::func_003673D0()
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_allocLockedPages);
+INCLUDE_ASM("render/bxps2tex", allocLockedPages__11cTextureMani);
 #ifdef SKIP_ASM
 extern "C" int vramHeap_allocBlock_2(void* heap, int size, int idx, int other, int a4, int a5)
     __asm__("vramHeap_allocBlock");
@@ -1293,7 +1293,7 @@ extern "C" int vramHeap_allocBlock_2(void* heap, int size, int idx, int other, i
  * Allocates a locked block of @p size bytes in the texture manager's main GS memory heap and returns its page number.
  *
  * Takes a page-aligned block from the heap at +0x1F60 (vramHeap_allocBlock, no owner), sets flags 0x22 on its node (used and
- * locked) and owner 0x7FFFFFFF, and returns the block's address in 8 KB pages (node flags >> 13). cPS2GraphicsMan_applyDisplayMode
+ * locked) and owner 0x7FFFFFFF, and returns the block's address in 8 KB pages (node flags >> 13). cPS2GraphicsMan::applyDisplayMode
  * allocates the frame and z buffers with it.
  *
  * @param size  the number of bytes wanted
@@ -1310,7 +1310,7 @@ int cTextureMan::allocLockedPages(int size)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_AddTexture);
+INCLUDE_ASM("render/bxps2tex", AddTexture__11cTextureManPvT1iiiiiT1iii);
 #ifdef SKIP_ASM
 // PORT: PS2-only MMI count-leading-sign-bits (plzcw) = floor(log2(x)); off-PS2 use a clz builtin.
 // Volatile: the target keeps each log2 in order (zero-extend, plzcw, truncate).
@@ -1418,8 +1418,8 @@ static inline int clutPsm_7440(int f)
  * Creates a texture in the texture manager: takes an id, fills its texture info (sizes, GS TEX0/TEX1/MIPTBP registers)
  * and optionally copies the pixels and CLUT and reserves VRAM.
  *
- * The id is @p bindId when it is 0 or more (cTextureMan_NewBindTexID) or a free non-bound one
- * (cTextureMan_NewNonBindTexID). The 0x58-byte info gets: the copy flag (+0x0), 8 characters of @p texName (+0x4), the
+ * The id is @p bindId when it is 0 or more (cTextureMan::NewBindTexID) or a free non-bound one
+ * (cTextureMan::NewNonBindTexID). The 0x58-byte info gets: the copy flag (+0x0), 8 characters of @p texName (+0x4), the
  * texel format (+0xC), mip count (+0x24), tTexInfo::kNoVRAM in the four VRAM fields (+0x28..+0x34), and the bits per
  * pixel (+0x18) of the GS format chosen from @p texelFormat (GM_TEXEL_RGB888 -> PSMCT24, GM_TEXEL_ARGB1555 -> PSMCT16,
  * the INDEX8 formats -> PSMT8, the INDEX4 formats -> PSMT4, else PSMCT32). With pixels it sums the data size (+0x10,
@@ -1431,9 +1431,9 @@ static inline int clutPsm_7440(int f)
  * TEX0 (+0x38) gets the buffer width, format, log2 size, TCC and the CLUT format; TEX1 (+0x40) the mip settings; with
  * mips, MIPTBP1/2 (+0x48/+0x50) get the level widths. @p vramMode GM_TEXTYPE_LOCKED allocates the VRAM block now (heap
  * +0x1F60, node flag 2) and GM_TEXTYPE_WINDOW allocates 0x2000 bytes more, locked (flags 0x22), with the address
- * rounded up to 32 blocks. A GM_TEXEL_INDEX8 texture becomes PSMT8H, or is converted by cTextureMan_rearrangeMipLevels when it owns its
+ * rounded up to 32 blocks. A GM_TEXEL_INDEX8 texture becomes PSMT8H, or is converted by cTextureMan::rearrangeMipLevels when it owns its
  * data, the free space at +0x6344 is smaller than its VRAM size and @p vramMode is GM_TEXTYPE_DYNAMIC.
- * cPS2GraphicsMan_AddTexture1 and cTextureMan_AddLockedFrameTexture call it.
+ * cPS2GraphicsMan::AddTexture1 and cTextureMan::AddLockedFrameTexture call it.
  *
  * @param pixelData  the pixel data (all mip levels), or null
  * @param texName  the texture name (8 characters are kept)
@@ -1597,13 +1597,13 @@ int cTextureMan::AddTexture(void* pixelData, void* texName, int texWidth, int te
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_unlockTexture);
+INCLUDE_ASM("render/bxps2tex", unlockTexture__11cTextureMani);
 #ifdef SKIP_ASM
 /**
  * Unlocks texture @p i's VRAM block so the heap may evict it again.
  *
  * When the texture has a block (+0x28 not tTexInfo::kNoVRAM) it clears flag bit 1 of that block's node (+0x30) in the
- * main heap (+0x1F60), or the second heap (+0x4350) for GM_TEXEL_INDEX8. cPS2GraphicsMan_RemoveScreenGrabTexture and
+ * main heap (+0x1F60), or the second heap (+0x4350) for GM_TEXEL_INDEX8. cPS2GraphicsMan::RemoveScreenGrabTexture and
  * cPlayerShadow::~cPlayerShadow call it on mTexMan.
  *
  * @param i  the texture id
@@ -1620,7 +1620,7 @@ void cTextureMan::unlockTexture(int i)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_RemoveTexture);
+INCLUDE_ASM("render/bxps2tex", RemoveTexture__11cTextureMani);
 #ifdef SKIP_ASM
 static inline void fill7BC0(int* p, int v)
 {
@@ -1633,9 +1633,9 @@ static inline void fill7BC0(int* p, int v)
  * Removes texture @p id from the texture manager: frees its VRAM blocks, owned buffers and id.  Frees the texture's
  * block (+0x30) in the main heap (+0x1F60; the second heap +0x4350 for GM_TEXEL_INDEX8) and its CLUT block (+0x34, main
  * heap) with vramHeap_freeBlock when they exist; when the texture owns its data (+0x0) frees the pixel and CLUT buffers
- * (+0x1C, +0x20). Then deletes the id (cTextureMan_DeleteBindTexID for ids below 1500, else
- * cTextureMan_DeleteNonBindTexID) and sets the per-context bound texture ids (+0x1F4C) and the loaded-CLUT texture
- * (+0x1F54) to -1. cPS2GraphicsMan_RemoveTexture calls it.
+ * (+0x1C, +0x20). Then deletes the id (cTextureMan::DeleteBindTexID for ids below 1500, else
+ * cTextureMan::DeleteNonBindTexID) and sets the per-context bound texture ids (+0x1F4C) and the loaded-CLUT texture
+ * (+0x1F54) to -1. cPS2GraphicsMan::RemoveTexture calls it.
  *
  * @param id  the texture id
  */
@@ -1667,15 +1667,15 @@ void cTextureMan::RemoveTexture(int id)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/bxps2tex", cTextureMan_AddLockedFrameTexture);
+INCLUDE_ASM("render/bxps2tex", AddLockedFrameTexture__11cTextureManiii);
 #ifdef SKIP_ASM
 extern char str_LockTex[];
 
 /**
  * Creates a render-target texture: a texture named "LockTex" with no pixels, locked in VRAM.
  *
- * Calls cTextureMan_AddTexture with no data, @p width x @p height, no mips, texel format @p format, no CLUT, VRAM mode 3
- * (allocate now and lock), no copy and a free non-bound id. cPS2GraphicsMan_AddLockedFrameTexture__FPv calls it.
+ * Calls cTextureMan::AddTexture with no data, @p width x @p height, no mips, texel format @p format, no CLUT, VRAM mode 3
+ * (allocate now and lock), no copy and a free non-bound id. cPS2GraphicsMan::AddLockedFrameTexture calls it.
  *
  * @param width  width in texels
  * @param height  height in texels
@@ -1689,16 +1689,16 @@ int cTextureMan::AddLockedFrameTexture(int width, int height, int format)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_SetNewTextureData);
+INCLUDE_ASM("render/bxps2tex", SetNewTextureData__11cTextureManiPviiiiiT2i);
 #ifdef SKIP_ASM
-extern "C" void cTextureMan_dropVramCopy(cTextureMan* self, int idx);
+extern "C" void dropVramCopy__11cTextureMani(cTextureMan* self, int idx);
 
 /**
  * Replaces the pixels and CLUT of texture @p idx and marks it for re-upload.
  *
  * When @p upload is set, copies @p data over the texture's pixel buffer (+0x1C, size +0x10) and @p clut over its CLUT
- * buffer (+0x20, 4 << bits-per-pixel bytes), each only when given. Then calls cTextureMan_dropVramCopy on the texture. @p width,
- * @p height and the format arguments are not used. cPS2GraphicsMan_SetNewTextureData1 calls it on mTexMan.
+ * buffer (+0x20, 4 << bits-per-pixel bytes), each only when given. Then calls cTextureMan::dropVramCopy on the texture. @p width,
+ * @p height and the format arguments are not used. cPS2GraphicsMan::SetNewTextureData1 calls it on mTexMan.
  *
  * @param idx  the texture id
  * @param data  the new pixels, or null
@@ -1727,7 +1727,7 @@ void cTextureMan::SetNewTextureData(int idx, void* data, int width, int height, 
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_LockFrameToTexture);
+INCLUDE_ASM("render/bxps2tex", LockFrameToTexture__11cTextureManiPPUl);
 #ifdef SKIP_ASM
 static inline ulong gsSetFrame367DB8(int fbp, int fbw, int psm, int fbmsk)
 {
@@ -1740,7 +1740,7 @@ static inline ulong gsSetFrame367DB8(int fbp, int fbw, int psm, int fbmsk)
  * Writes at *@p pp a DMA cnt tag, a VIF DIRECT code and an A+D GIF tag of three registers: FRAME_1 (0x4C) with the
  * texture's VRAM address (mTexAddr) in pages, width / 64 and pixel format from its TEX0 (mTEX0Bits); SCISSOR_1 (0x40)
  * covering the texture; XYOFFSET_1 (0x18) placing it centred on 2048. Advances *@p pp.
- * cPS2GraphicsMan_LockFrameToTexture calls it.
+ * cPS2GraphicsMan::LockFrameToTexture calls it.
  *
  * @param idx  the texture id
  * @param pp  the packet cursor, advanced past the 12 words written
@@ -1770,7 +1770,7 @@ void cTextureMan::LockFrameToTexture(int idx, ulong** pp)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_ShadowClearLockTexture);
+INCLUDE_ASM("render/bxps2tex", ShadowClearLockTexture__11cTextureManiPfPPUl);
 #ifdef SKIP_ASM
 union sFloatBits7F18 {
     float f;
@@ -1783,7 +1783,7 @@ union sFloatBits7F18 {
  *
  * Writes at *@p pp a DMA cnt tag, a VIF DIRECT code, a GIF tag with PRIM 0x10E (flat sprite), RGBAQ (R, G, B =
  * color[1..3] * 128, A = color[0] * 128, Q = 1) and the two XYZ2 corners of the texture centred on 2048, then an A+D
- * SCISSOR_1 (0x40) from 1 to size - 2. Advances *@p pp. cPS2GraphicsMan_ShadowClearLockTexture calls it.
+ * SCISSOR_1 (0x40) from 1 to size - 2. Advances *@p pp. cPS2GraphicsMan::ShadowClearLockTexture calls it.
  *
  * @param idx  the texture id
  * @param color  the fill colour {a, r, g, b} in 0..1
@@ -1822,12 +1822,12 @@ void cTextureMan::ShadowClearLockTexture(int idx, float* color, ulong** pp)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_appendFixedPacketRef);
+INCLUDE_ASM("render/bxps2tex", appendFixedPacketRef__11cTextureManPPUl);
 #ifdef SKIP_ASM
 /**
  * Appends a DMA ref tag that sends the fixed 0x22-quadword packet cTextureMan::fixedPacket.
  *
- * Writes the tag at *@p pkt and advances it by one quadword. The texture upload builders (cTextureMan_buildPixelUpload, cTextureMan_buildClutUpload)
+ * Writes the tag at *@p pkt and advances it by one quadword. The texture upload builders (cTextureMan::buildPixelUpload, cTextureMan::buildClutUpload)
  * and several draw paths in render/graphicsman and render/lightman end their uploads with it.
  *
  * @param pkt  the DMA packet cursor
@@ -1842,7 +1842,7 @@ void cTextureMan::appendFixedPacketRef(ulong** pkt)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_buildPixelUpload);
+INCLUDE_ASM("render/bxps2tex", buildPixelUpload__11cTextureManiPPUlT2);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 typedef int cQuad128_8170 __attribute__((mode(TI)));
@@ -1882,7 +1882,7 @@ template <class T> static inline T Max_8170(T a, T b)
  * GIF tag and a DMA ref to the level's pixels (at least 0x100 bytes), and an A+D TEXFLUSH (0x3F; end of packet on the
  * last level). Each level halves the size and moves the source and VRAM block on (VRAM in page-rounded steps). Texel
  * format GM_TEXEL_INDEX8S is sent as 32-bit at half size, GM_TEXEL_INDEX4S as 32-bit at a quarter, and GM_TEXEL_INDEX8
- * as PSMT8H with a smaller block shift. Ends the @p dma chain with cTextureMan_appendFixedPacketRef. cTextureMan_ensureContextTextures calls it for textures
+ * as PSMT8H with a smaller block shift. Ends the @p dma chain with cTextureMan::appendFixedPacketRef. cTextureMan::ensureContextTextures calls it for textures
  * not yet in VRAM.
  *
  * @param self_  the texture manager (this)
@@ -1987,7 +1987,7 @@ void cTextureMan::buildPixelUpload(int idx, ulong** dma, ulong** gif)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_buildClutUpload);
+INCLUDE_ASM("render/bxps2tex", buildClutUpload__11cTextureManiPPUlT2);
 #ifdef SKIP_ASM
 struct sPs2UpTex {
     char pad_0x00[0xC];
@@ -2059,11 +2059,11 @@ void cTextureMan::buildClutUpload(int idx, ulong** dma, ulong** gif)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/bxps2tex", cTextureMan_ensureContextTextures);
+INCLUDE_ASM("render/bxps2tex", ensureContextTextures__11cTextureManiiiPPUlPPv);
 #ifdef SKIP_ASM
-extern "C" void cTextureMan_selectContextTexture(cTextureMan* self, int idx, int slot, ulong** dma);
-extern "C" ulong* cPS2ScratchPad_claimBuffer(void* ring, unsigned int addr, int size, int flags);
-extern "C" void* cPS2ScratchPad_flushBufferTo(void* ring, ulong* p, int a2);
+extern "C" void selectContextTexture__11cTextureManiiPPUl(cTextureMan* self, int idx, int slot, ulong** dma);
+extern "C" ulong* claimBuffer__14cPS2ScratchPadUiii(void* ring, unsigned int addr, int size, int flags);
+extern "C" void* flushBufferTo__14cPS2ScratchPadPci(void* ring, ulong* p, int a2);
 
 struct sUpNode_8660 {
     int flags;
@@ -2088,9 +2088,9 @@ struct sUpMgr_8660 {
  * Does nothing when both ids are negative. For each given texture without a VRAM block (+0x28 < 0) it forgets the
  * context's bound id, allocates a block in the main heap (+0x1F60; +0x4350 with a shift of 2 for GM_TEXEL_INDEX8)
  * protecting the other context's texture, stores the node (+0x30) and address and queues the pixel upload
- * (cTextureMan_buildPixelUpload) in an upload chain opened at *@p gifOut; a CLUT not in VRAM gets a 0x100- or 0x400-byte block (flag
- * 4) and cTextureMan_buildClutUpload. The upload chain is closed into *@p gifOut; when nothing was sent a 1-quadword no-op goes to
- * *@p pp instead. Finally cTextureMan_selectContextTexture emits the register settings for each given texture. The rail/particle batch
+ * (cTextureMan::buildPixelUpload) in an upload chain opened at *@p gifOut; a CLUT not in VRAM gets a 0x100- or 0x400-byte block (flag
+ * 4) and cTextureMan::buildClutUpload. The upload chain is closed into *@p gifOut; when nothing was sent a 1-quadword no-op goes to
+ * *@p pp instead. Finally cTextureMan::selectContextTexture emits the register settings for each given texture. The rail/particle batch
  * renderer cPS2DeferManager_buildDmaChains calls it per draw node.
  *
  * @param context1Tex  texture id for context 1 (negative for none)
@@ -2137,7 +2137,7 @@ void cTextureMan::ensureContextTextures(int context1Tex, int context2Tex, int ev
             texRecord->mTexBlock = n;
             texRecord->mTexAddr = (fl >> 8) << shift;
             if (gif == 0)
-                gif = cPS2ScratchPad_claimBuffer(SPRMan, *(unsigned int*)gifOut, -1, 0);
+                gif = claimBuffer__14cPS2ScratchPadUiii(SPRMan, *(unsigned int*)gifOut, -1, 0);
             buildPixelUpload(idx, &cur, &gif);
             sent = 1;
         }
@@ -2152,13 +2152,13 @@ void cTextureMan::ensureContextTextures(int context1Tex, int context2Tex, int ev
             texRecord->mCLUTBlock = n;
             texRecord->mCLUTAddr = fl >> 8;
             if (gif == 0)
-                gif = cPS2ScratchPad_claimBuffer(SPRMan, *(unsigned int*)gifOut, -1, 0);
+                gif = claimBuffer__14cPS2ScratchPadUiii(SPRMan, *(unsigned int*)gifOut, -1, 0);
             buildClutUpload(idx, &cur, &gif);
             sent = 1;
         }
     }
     if (gif != 0)
-        *gifOut = cPS2ScratchPad_flushBufferTo(SPRMan, gif, 4);
+        *gifOut = flushBufferTo__14cPS2ScratchPadPci(SPRMan, gif, 4);
     if (!sent) {
         cur[0] = 0x10000001;
         cur[1] = 0;
@@ -2175,7 +2175,7 @@ void cTextureMan::ensureContextTextures(int context1Tex, int context2Tex, int ev
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_selectContextTexture);
+INCLUDE_ASM("render/bxps2tex", selectContextTexture__11cTextureManiiPPUl);
 #ifdef SKIP_ASM
 static inline int imax_8970(int a, int b)
 {
@@ -2239,7 +2239,7 @@ static inline int levelBlocks_8970(char* vt, int lv, int shift)
  * levels' VRAM blocks, and MIPTBP2 (0x36/0x37, +0x50) when there are 4 or more levels; TEX1 (0x14/0x15, +0x40); and
  * TEX0 (0x06/0x07, +0x38) with the texture's VRAM block and its CLUT block, remembering the texture as the loaded CLUT
  * (+0x1F54) when it has one. When the context already has it but another texture's CLUT is loaded, writes only TEX2
- * (0x16/0x17) with this texture's CLUT. Advances *@p dma. cTextureMan_ensureContextTextures calls it.
+ * (0x16/0x17) with this texture's CLUT. Advances *@p dma. cTextureMan::ensureContextTextures calls it.
  *
  * @param idx  the texture id
  * @param slot  the GS context: 0 for context 1, 1 for context 2
@@ -2331,14 +2331,15 @@ void cTextureMan::selectContextTexture(int idx, int slot, ulong** dma)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_dropVramCopy);
+INCLUDE_ASM("render/bxps2tex", dropVramCopy__11cTextureMani);
 #ifdef SKIP_ASM
 /**
  * Drops texture @p idx's VRAM copy so it is uploaded again, and forgets the textures bound to the GS contexts.
  *
  * When the texture has a VRAM block (+0x28 not tTexInfo::kNoVRAM), vramHeap_freeTextureBlocks frees its data and CLUT blocks in the
  * main heap (+0x1F60), or the second heap (+0x4350) for GM_TEXEL_INDEX8. Then sets both per-context bound ids (+0x1F4C)
- * and the loaded-CLUT texture (+0x1F54) to -1. cTextureMan_SetNewTextureData calls it after replacing a texture's data.
+ * and the loaded-CLUT texture (+0x1F54) to -1. cTextureMan::SetNewTextureData calls it after replacing a texture's
+ * data.
  *
  * @param idx  the texture id
  */
@@ -2362,12 +2363,12 @@ void cTextureMan::dropVramCopy(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_setTextureFilter);
+INCLUDE_ASM("render/bxps2tex", setTextureFilter__11cTextureManiiiii);
 #ifdef SKIP_ASM
 /**
  * Sets the filtering fields of texture @p idx's GS TEX1 register value (mTEX1Bits): MMIN, MMAG, L and K.
  *
- * Only those four bit fields change. cPS2GraphicsMan_setTextureFilter__FPv calls it on mTexMan.
+ * Only those four bit fields change. cPS2GraphicsMan::setTextureFilter calls it on mTexMan.
  *
  * @param idx  the texture id
  * @param mmin  the minification filter (TEX1.MMIN)
@@ -2388,13 +2389,13 @@ void cTextureMan::setTextureFilter(int idx, int mmin, int mmag, int lodL, int k)
 #endif
 
 //100%
-INCLUDE_ASM("render/bxps2tex", cTextureMan_setTextureFunction);
+INCLUDE_ASM("render/bxps2tex", setTextureFunction__11cTextureManii);
 #ifdef SKIP_ASM
 /**
  * Sets the texture function (TEX0.TFX: modulate, decal, highlight, highlight 2) of texture @p idx.
  *
  * Changes only that field of the stored TEX0 value (mTEX0Bits); an @p idx of kNoTexID is ignored.
- * cPS2GraphicsMan_setTextureFunction__FPv calls it on mTexMan.
+ * cPS2GraphicsMan::setTextureFunction calls it on mTexMan.
  *
  * @param idx  the texture id, or kNoTexID
  * @param tfx  the TFX value (0-3)

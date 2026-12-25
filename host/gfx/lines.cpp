@@ -140,7 +140,7 @@ void cPCGraphicsMan::RenderSpline(const t4Matrix& bezMat, const tARGB& col, int 
 }
 
 /**
- * RenderLineStrip (slot 73; cPS2GraphicsMan_RenderLineStrip, transformed on the EE): @p numVerts vertices (colour
+ * RenderLineStrip (slot 73; cPS2GraphicsMan::RenderLineStrip, transformed on the EE): @p numVerts vertices (colour
  * words' low bytes per vertex, position) through the view and the screen matrix. The PS2 clips each segment to the
  * guard band; the PC draws the segments with both ends inside it [G: Gouraud colour and the draw state's blending].
  * The callers are debug draws (avalanche paths, menus, light and patch debug views).

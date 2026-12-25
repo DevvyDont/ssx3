@@ -9353,7 +9353,7 @@ extern int TIMER_hblankRate_0DA0[] __asm__("TIMER_hblankRate");
  *
  * Stores the line rate in TIMER_hblankRate: 15750 for mode 1 (NTSC), 15625 for 2 (PAL), 28800 for 3 (the 31 kHz modes); any
  * other value leaves it. THREAD_yieldticks converts ticks to H-blank counts with it. Called by the timer calibration in
- * TIMER_init, by systemInit with 1 and by cPS2GraphicsMan_applyDisplayMode (3 or 1).
+ * TIMER_init, by systemInit with 1 and by cPS2GraphicsMan::applyDisplayMode (3 or 1).
  *
  * @param videoMode  the video mode (1 NTSC, 2 PAL, 3 31 kHz)
  */

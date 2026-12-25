@@ -44,7 +44,7 @@ extern sGifQuad dma_vifUnmaskPath3Quad;
  * Writes the quadword dma_vifUnmaskPath3Quad to the VIF1 FIFO (0x10005000) and 4 (intermittent mode) to GIF_MODE first. An address
  * above 0x6FFFFFFF (the scratchpad) is turned into (address & 0x3FF0) | 0x80000000, the DMA's scratchpad form. CHCR
  * 0x101 (start, from memory). @p flags & 4 waits for the channel to be idle first and @p flags & 2 waits for the
- * transfer to finish. Callers: cPS2GraphicsMan_flipDisplayBuffers and cPS2LensFxMan_sampleZBuffer.
+ * transfer to finish. Callers: cPS2GraphicsMan::flipDisplayBuffers and cPS2LensFxMan_sampleZBuffer.
  *
  * @param madr  the source address
  * @param qwc  the quadword count
@@ -184,7 +184,7 @@ INCLUDE_ASM("render/dmautil", dma_copyToScratchpad);
  * Copies @p qwc quadwords from main memory @p madr to scratchpad offset @p sadr by toSPR DMA (D9, 0x1000D400).
  *
  * SADR is @p sadr & 0x3FFF. @p flags & 4 waits for the channel to be idle first and @p flags & 2 waits for the transfer
- * to finish. Callers: cPS2ScratchPad_claimAndLoadBuffer and scratchpad_loadSpareArea.
+ * to finish. Callers: cPS2ScratchPad::claimAndLoadBuffer and scratchpad_loadSpareArea.
  *
  * @param madr  the main-memory source
  * @param sadr  the scratchpad destination
@@ -215,7 +215,7 @@ INCLUDE_ASM("render/dmautil", dma_copyFromScratchpad);
  * Copies @p qwc quadwords from scratchpad offset @p sadr to main memory @p madr by fromSPR DMA (D8, 0x1000D000).
  *
  * SADR is @p sadr & 0x3FFF. @p flags & 4 waits for the channel to be idle first and @p flags & 2 waits for the transfer
- * to finish. Callers: cPS2ScratchPad_flushBuffer and scratchpad_storeSpareArea.
+ * to finish. Callers: cPS2ScratchPad::flushBuffer and scratchpad_storeSpareArea.
  *
  * @param sadr  the scratchpad source
  * @param madr  the main-memory destination

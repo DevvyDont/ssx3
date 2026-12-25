@@ -65,12 +65,12 @@ struct sWlAvElem {
     char pad[0x30];
     sWlAvElem() {}
 };
-extern "C" void* cDynamicColourEmitter_cDynamicColourEmitter(void* self);
+extern "C" void* __21cDynamicColourEmitter(void* self);
 extern "C" void _$_20tActiveAvalancheNode(void* self, int flags);
 struct sWlFx {
     char pad[0xD0];
     char emitter[0x2F0 - 0xD0];
-    sWlFx() { cDynamicColourEmitter_cDynamicColourEmitter(emitter); }
+    sWlFx() { __21cDynamicColourEmitter(emitter); }
 };
 struct sWlRsm {
     char pad[0xF0];
@@ -259,13 +259,13 @@ extern "C" void func_002F7A60(void) {
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", tParticleEmitter_tParticleEmitter__FPv);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", __16tParticleEmitter);
 #ifdef SKIP_ASM
 /**
  * Constructs a particle emitter; retail initialises nothing.
  *
  * The cStaticEmitter and cDynamicEmitter constructors build their embedded emitter (+0x10, +0x20) with it, and
- * cBoardSparkFX's a new 336-byte "Board_Spark_Emitter" before tParticleEmitter_randomize.
+ * cBoardSparkFX's a new 336-byte "Board_Spark_Emitter" before tParticleEmitter::randomize.
  *
  * Host: SeedX0 starts at -1 (no seed yet). Three first setups pass the new emitter's own SeedX0 as the seed:
  * cDynamicSprayFX::reinitEmitters from its constructor, cBoardSparkFX's constructor and

@@ -14,16 +14,16 @@
 #include "bx/mathconst.h"
 #include "bx/memory.h"
 
-extern "C" void* cSimpleTube_updateColours(cSimpleTube* self);
+extern "C" void* updateColours__11cSimpleTube(cSimpleTube* self);
 
 //100%
 INCLUDE_ASM("render/simpletube", cTube_update__FPv);
 #ifdef SKIP_ASM
 /**
- * Updates a tube effect for the frame: refreshes the shared tube vertex colours (cSimpleTube_updateColours).
+ * Updates a tube effect for the frame: refreshes the shared tube vertex colours (cSimpleTube::updateColours).
  *
  * It is the update slot (slot 2) of both tube vtables, cTube_vtbl (the 4-byte "Tube" effect) and cSimpleTube_vtbl (the
- * segmented tube built by cSimpleTube_cSimpleTube). @p self is only passed on.
+ * segmented tube built by cSimpleTube::cSimpleTube). @p self is only passed on.
  */
 void cTube::update()
 {
@@ -32,7 +32,7 @@ void cTube::update()
 #endif
 
 //100%
-INCLUDE_ASM("render/simpletube", cSimpleTube_cSimpleTube);
+INCLUDE_ASM("render/simpletube", __11cSimpleTubei);
 #ifdef SKIP_ASM
 /**
  * Constructs a segmented tube effect with @p numSegments segments and, the first time, fills the shared tube vertex
@@ -70,7 +70,7 @@ cSimpleTube::cSimpleTube(int numSegments) : m_numSegments(numSegments), m_positi
 #endif
 
 //100%
-INCLUDE_ASM("render/simpletube", cSimpleTube_updateColours);
+INCLUDE_ASM("render/simpletube", updateColours__11cSimpleTube);
 #ifdef SKIP_ASM
 extern float cSimpleTube_updateColours_r;
 extern float cSimpleTube_updateColours_g;
@@ -124,7 +124,7 @@ cSimpleTube::~cSimpleTube()
 #endif
 
 //100%
-INCLUDE_ASM("render/simpletube", cSimpleTube_render);
+INCLUDE_ASM("render/simpletube", render__11cSimpleTube);
 #ifdef SKIP_ASM
 /**
  * Draws a segmented tube effect: a ribbon of two tilted sides along its points, then a line strip along the points.
@@ -137,8 +137,8 @@ INCLUDE_ASM("render/simpletube", cSimpleTube_render);
  * vertices copy their neighbours so the two strips join in one degenerate tri strip.
  *
  * Pushes a copy of the current draw state and loads sDrawState_s_defaultDrawState, draws 4 * (n + 1) + 2 vertices
- * through cGraphicsMan_TheGraphicsMan's virtual slot 71 (cPS2GraphicsMan_RenderTriStrip), then copies the points into
- * the first n + 1 vertices and draws them through slot 73 (cPS2GraphicsMan_RenderLineStrip, a line strip), and pops the draw state. Slot
+ * through cGraphicsMan_TheGraphicsMan's virtual slot 71 (cPS2GraphicsMan::RenderTriStrip), then copies the points into
+ * the first n + 1 vertices and draws them through slot 73 (cPS2GraphicsMan::RenderLineStrip, a line strip), and pops the draw state. Slot
  * 3 (render) of cSimpleTube_vtbl.
  */
 void cSimpleTube::render()

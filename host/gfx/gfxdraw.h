@@ -743,7 +743,7 @@ void GfxTerrainShade(const int base[4], const int lm[4], int out[4]);
 int GfxRecordWireframe(const sGfxDrawList& list, const sGfxRecord& rec, sGfxVertex* out);
 
 /**
- * Puts the draws in the order the PS2 sends them (cPS2DeferManager_bucketRecords / sortItems): draws with the same
+ * Puts the draws in the order the PS2 sends them (cPS2DeferManager::bucketRecords / sortItems): draws with the same
  * draw state, textures and view share a bucket at the place of its first draw; buckets go in sDrawState_makeSortKey
  * order (layer, alpha-sort mode and key, VU program, texture ids), ties in the order the buckets were made.
  */

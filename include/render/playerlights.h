@@ -3,12 +3,12 @@
 
 // cPlayerLights: the extra lights applied to one rider (an ambient term plus up to 5 directional lights, and two
 // additive-blend flags). Embedded in cRiderHandler at 0xD30 (ai/riderhandler.h); the trick-boost FX adds its
-// directional light to it (cTrickBoostFX update, cTrickBoostFX::update) and the rider clears it (ai/rider.cpp, cPlayerLights_Clear).
+// directional light to it (cTrickBoostFX update, cTrickBoostFX::update) and the rider clears it (ai/rider.cpp, cPlayerLights::Clear).
 // EA's source: d:/ssx/code/source/render/playerlights.cpp (preview assert path). Its methods sit in the
 // render/playerlights
 // unit (On Tour: render/all_in_one_render.cpp), in On Tour's declaration order:
-//   cPlayerLights_Clear Clear, cPlayerLights_AddAmbient AddAmbient (out of line in retail), cPlayerLights_AddDirectional AddDirectional(dir, colour),
-//   cPlayerLights_PlayerIsAdditive PlayerIsAdditive(value), cPlayerLights_BoardIsAdditive__FPvi BoardIsAdditive(value).
+//   cPlayerLights::Clear Clear, cPlayerLights::AddAmbient AddAmbient (out of line in retail), cPlayerLights::AddDirectional AddDirectional(dir, colour),
+//   cPlayerLights::PlayerIsAdditive PlayerIsAdditive(value), cPlayerLights::BoardIsAdditive BoardIsAdditive(value).
 // render/playerlights.cpp views it as `struct sFontState` (same layout; sFontVec3 = tRGB, sFontQuad = t4Vector).
 //
 // Size 0xB0: [O] class cPlayerLights (size 0xB0); retail's two bools are words (0xA0, 0xA4), so the same size after
@@ -56,12 +56,11 @@ struct cPlayerLights {
 
     cPlayerLights() {}
 
-    // Methods bound to their retail symbols by asm labels.
-    void Clear() __asm__("cPlayerLights_Clear");
-    void AddAmbient(tRGB* colour) __asm__("cPlayerLights_AddAmbient");
-    void AddDirectional(const t4Vector& direction, const tRGB& colour) __asm__("cPlayerLights_AddDirectional");
-    void PlayerIsAdditive(int value) __asm__("cPlayerLights_PlayerIsAdditive");
-    void BoardIsAdditive(bool val) __asm__("cPlayerLights_BoardIsAdditive__FPvi");
+    void Clear();
+    void AddAmbient(tRGB* colour);
+    void AddDirectional(const t4Vector& direction, const tRGB& colour);
+    void PlayerIsAdditive(int value);
+    void BoardIsAdditive(bool val);
 };
 
 CHECK_OFFSET(cPlayerLights, mExtraAmbientLight, 0x00);

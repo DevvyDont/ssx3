@@ -19,7 +19,7 @@ What it reproduces (docs/port/TEXTURES.md has the evidence):
   - shape types 1 (PAL4), 2 (PAL8), 3 (RGB15 -> PSMCT16), 5 (RGB32), each optionally RefPack-packed (type | 0x80);
   - the "swizzled" flag 0x2000 (texel formats INDEX8S / INDEX4S): the data is a PSMCT32 image that the game uploads
     at half / quarter size; the texels are recovered by writing it into a model of GS local memory as PSMCT32 and
-    reading it back as PSMT8 / PSMT4, with the same rectangles and buffer widths cTextureMan_buildPixelUpload uses;
+    reading it back as PSMT8 / PSMT4, with the same rectangles and buffer widths cTextureMan::buildPixelUpload uses;
   - the 256-entry CLUT in GS CSM1 order (entries 8-15 and 16-23 of each 32 swapped), 16-entry CLUTs linear;
   - alpha: PS2 0x80 = 1.0; written as min(255, round(a * 255 / 128)) unless --raw-alpha; PSMCT16 alpha from the game's
     TEXA (TA0 = TA1 = 0x80, AEM 0): always opaque.
@@ -95,7 +95,7 @@ def addr4(x, y, bp, bw):
 def unswizzle(data, w, h, bpp, upw, uph, warn):
     """Texels of a w x h PSMT8 / PSMT4 level whose bytes were uploaded as a upw x uph PSMCT32 image.
 
-    Mirrors cTextureMan_buildPixelUpload: BITBLTBUF DBW = (upw + 63) >> 6 at DBP 0, TRXREG upw x uph; the texture is
+    Mirrors cTextureMan::buildPixelUpload: BITBLTBUF DBW = (upw + 63) >> 6 at DBP 0, TRXREG upw x uph; the texture is
     then read with TBW = (w + 63) >> 6 (TEX0 / MIPTBP). Returns a list of indices, row-major."""
     dbw = max(1, (upw + 63) >> 6)
     tbw = (w + 63) >> 6
@@ -301,7 +301,7 @@ def decode_shape(d, o, raw_alpha=False, mips=False, pal_override=None):
         lw, lh = w >> lv, h >> lv
         if lw < 1 or lh < 1:
             break
-        size = max(lw * lh * bpp // 8, 256)  # cTextureMan_buildPixelUpload: each level at least 0x100 bytes
+        size = max(lw * lh * bpp // 8, 256)  # cTextureMan::buildPixelUpload: each level at least 0x100 bytes
         ld = data[src:src + size]
         src += size
         if len(ld) < lw * lh * bpp // 8:

@@ -914,8 +914,8 @@ static inline tBEOptionDB GetOptions_228C08()
  * Applies the saved display options to the graphics manager: the TV display format and the screen offset.
  *
  * Passes the options' 2-bit display format (iUseWidescreen of cBEOptionInterface::mOption; values above 2 count as 0)
- * to GrMan's slot 40 (0 normal, 1 letterbox, 2 widescreen, by the scales cPS2GraphicsMan_SetTVDisplayFormat sets), then
- * iHzDelta and iVtDelta to slot 12 (SetScreenOffset), the screen x and y offset.
+ * to GrMan's slot 40 (0 normal, 1 letterbox, 2 widescreen, by the scales cPS2GraphicsMan::SetTVDisplayFormat sets),
+ * then iHzDelta and iVtDelta to slot 12 (SetScreenOffset), the screen x and y offset.
  */
 void cSSXApp::activateBEOptions()
 {

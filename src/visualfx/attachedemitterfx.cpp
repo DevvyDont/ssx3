@@ -51,7 +51,7 @@ static inline float randRange_1150(float lo, float hi)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedDynamicEmitter_cAttachedDynamicEmitter);
+INCLUDE_ASM("visualfx/attachedemitterfx", __23cAttachedDynamicEmitter);
 #ifdef SKIP_ASM
 /**
  * Constructs an attached dynamic emitter (0x210 bytes, "cAttachedDynamicEmitter").
@@ -569,7 +569,7 @@ INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_createEmitter);
 /**
  * Creates an attached dynamic emitter of a type on a bone in the first free emitter slot.
  *
- * Builds it with cMemMan_alloc(528, "cAttachedDynamicEmitter") and cAttachedDynamicEmitter_cAttachedDynamicEmitter, stores @p boneIndex as its bone (+0x200),
+ * Builds it with cMemMan_alloc(528, "cAttachedDynamicEmitter") and cAttachedDynamicEmitter::cAttachedDynamicEmitter, stores @p boneIndex as its bone (+0x200),
  * clears its stopped flag (+0x204) and points it (+0x20C) at type record @p typeIndex of
  * cAttachedEmitterFX::mEmitterDataArray (0x110 bytes each), then
  * calls its virtual setupEmitter (slot 3) with that record and the emitter's current seed (m_emitter.SeedX0) and its

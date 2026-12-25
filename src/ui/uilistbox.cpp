@@ -352,8 +352,8 @@ void cUIListBox::updateLocale()
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIListBox_render2D);
 #ifdef SKIP_ASM
-extern "C" float cFont_textExtent1(void* font, int str, void* out, int flags, float sx, float sy);
-extern "C" void cFont_text1(void* font, float x, float y, int str);
+extern "C" float textExtent1__5cFontPCUsPviff(void* font, int str, void* out, int flags, float sx, float sy);
+extern "C" void text1__5cFontffPCUs(void* font, float x, float y, int str);
 
 struct sLayerBits_9F00 {
     unsigned char lo;
@@ -416,14 +416,14 @@ void cUIListBox::render2D(float x, float y)
     float* box = &mSize.x;
     {
         tRect textRect;
-        cFont_textExtent1(font, str, &textRect, 0, listScale.x, listScale.y);
+        textExtent1__5cFontPCUsPviff(font, str, &textRect, 0, listScale.x, listScale.y);
         if (mSize.x < textRect.W) {
             over = 1;
         }
         t3Vector size(textRect.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y), 0.0f);
         t3Vector position(mPosition.x + x, mPosition.y + y, 0.0f);
         applyPivot((t3Vector*)&position, size);
-        cFont_text1(font, position.x, position.y, str);
+        text1__5cFontffPCUs(font, position.x, position.y, str);
     }
     cUILocaleInterface* loc = mpScreen->mpState->mpEngine->mpLocaleInterface;
     if (loc == 0) {

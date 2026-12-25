@@ -24,7 +24,7 @@ Options:
                                draws uniform and mixed (stitched) patches like chains 1 and 2
   --eye X,Y,Z                  eye for --lod auto and the perspective view (default: above the selection's centre)
   --look X,Y,Z                 look-at point for the perspective view (default: the selection's centre)
-  --lod-near CM --lod-far CM   the LOD distances (default 3000 / 15000, cPS2BezierMan_Init)
+  --lod-near CM --lod-far CM   the LOD distances (default 3000 / 15000, cPS2BezierMan::Init)
   --views top,persp            which PNGs to write (default both); --size N, --fov DEG
   --shade final|base|light|lod how to colour the PNG (default final: base, then the lightmap pass as the GS blends it)
   --gain K                     scale the final colour (default 1.0)
@@ -61,11 +61,11 @@ def f32(x):
 
 # ------------------------------------------------------------------------------------------------ basis tables
 
-STEP = {4: f32(0.33333334), 6: f32(0.2), 8: f32(0.14285715)}   # cBezierCache_allocateCaches constants
+STEP = {4: f32(0.33333334), 6: f32(0.2), 8: f32(0.14285715)}   # cBezierCache::allocateCaches constants
 
 
 def basis_table(n):
-    """Rows (t^3, t^2, t, 1), t = i * step in float32 as cBezierCache_allocateCaches builds them; other n (a PC
+    """Rows (t^3, t^2, t, 1), t = i * step in float32 as cBezierCache::allocateCaches builds them; other n (a PC
     choice) use t = i / (n - 1)."""
     rows = []
     for i in range(n):

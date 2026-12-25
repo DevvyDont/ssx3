@@ -35,7 +35,7 @@ const unsigned char* RdPtr(const void* p, int off)
     return (const unsigned char*)(unsigned long)Rd32(p, off);
 }
 
-// The relocated part header (cPS2GraphicsMan_ResolveCharModel's sMdl_66F0, DrawCharModel's sMdl_A610)
+// The relocated part header (cPS2GraphicsMan::ResolveCharModel's sMdl_66F0, DrawCharModel's sMdl_A610)
 enum {
     kHdrChunks = 0x20,          ///< the chunk table's offset from the data
     kHdrLists = 0x3C,           ///< the matrix lists (relocated: count, shared blended-matrix ids)

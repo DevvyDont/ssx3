@@ -557,7 +557,7 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_resolveIrradianceName);
  * Resolves an irradiance name field in place: replaces its first word with the name's id and sets +0x4 to
  * tWPNameField::kResolved (0x123400) to mark it resolved.
  *
- * Looks the name up with cIrradianceDataBase_GetIDByName in the irradiance database cIrradianceDataBase::TheDataBase.
+ * Looks the name up with cIrradianceDataBase::GetIDByName in the irradiance database cIrradianceDataBase::TheDataBase.
  * Irradiance calls it on first use.
  *
  * @param namefield  the name field (On Tour namefield)
@@ -577,7 +577,7 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_Irradiance);
  *
  * A field not yet tagged tWPNameField::kResolved (m_nameId[1]) is resolved with resolveIrradianceName, or,
  * when its name is empty, gives the default id cIrradianceDataBase::mDefaultId. The record comes from
- * cIrradianceDataBase_Get on the irradiance database cIrradianceDataBase::TheDataBase.
+ * cIrradianceDataBase::Get on the irradiance database cIrradianceDataBase::TheDataBase.
  * cRenderStateMan_getCustomIrradiance, cRenderStateMan_LightIrradiance, cRenderStateMan_ShadowIrradiance,
  * cRenderStateMan_TunnelIrradiance and cRenderStateMan_ObjectIrradiance call it.
  *
@@ -1728,7 +1728,7 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_RimLightIntensityOffset);
  *
  * Calls virtual slot 42 of the state's world-painter query object m_query[7] (+0x1C) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cRider::SetRiderLights passes it with the rider's
- * kRiderVt_getAIIndex to cIrradiance_addSunTerm.
+ * kRiderVt_getAIIndex to cIrradiance::addSunTerm.
  *
  * @param i  the render state (view) index
  * @return the value

@@ -84,6 +84,6 @@ public:
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
-extern "C" void cPS2GraphicsMan_setScreenFade(void* mgr, float f);
+extern "C" void setScreenFade__15cPS2GraphicsManf(void* mgr, float f);
 
 #endif // INCLUDE_VISUALFX_BOARDWAKEFX_CLASSES_H

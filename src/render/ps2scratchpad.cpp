@@ -12,7 +12,7 @@
 #include "render/lightman.h"
 
 //100%
-INCLUDE_ASM("render/ps2scratchpad", cPS2ScratchPad_setLayout);
+INCLUDE_ASM("render/ps2scratchpad", setLayout__14cPS2ScratchPadi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: the unit declares cPS2ScratchPad_freeSpace as int further down; bind a pointer view by asm label
@@ -83,7 +83,7 @@ void cPS2ScratchPad::setLayout(int mode)
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2scratchpad", cPS2ScratchPad_claimBuffer);
+INCLUDE_ASM("render/ps2scratchpad", claimBuffer__14cPS2ScratchPadUiii);
 #ifdef SKIP_ASM
 struct sLightRing {
     int field_0x0;
@@ -128,10 +128,10 @@ int cPS2ScratchPad::claimBuffer(unsigned int addr, int size, int flags)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/ps2scratchpad", cPS2ScratchPad_claimAndLoadBuffer);
+INCLUDE_ASM("render/ps2scratchpad", claimAndLoadBuffer__14cPS2ScratchPadUiii);
 #ifdef SKIP_ASM
 /**
- * Claims the ring's next scratchpad buffer (cPS2ScratchPad_claimBuffer) and fills it from @p addr by toSPR DMA.
+ * Claims the ring's next scratchpad buffer (cPS2ScratchPad::claimBuffer) and fills it from @p addr by toSPR DMA.
  *
  * The copy is dma_copyToScratchpad(@p addr, buffer, @p size >> 4, @p flags).
  *
@@ -149,13 +149,13 @@ int cPS2ScratchPad::claimAndLoadBuffer(unsigned int addr, int size, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2scratchpad", cPS2ScratchPad_flushCurrentBuffer);
+INCLUDE_ASM("render/ps2scratchpad", flushCurrentBuffer__14cPS2ScratchPadi);
 #ifdef SKIP_ASM
 /**
- * Flushes the ring's current buffer with the size recorded for it (cPS2ScratchPad_flushBuffer).
+ * Flushes the ring's current buffer with the size recorded for it (cPS2ScratchPad::flushBuffer).
  *
- * @param flags  cPS2ScratchPad_flushBuffer's wait flags
- * @return cPS2ScratchPad_flushBuffer's result: the main-memory address after the copied data
+ * @param flags  cPS2ScratchPad::flushBuffer's wait flags
+ * @return cPS2ScratchPad::flushBuffer's result: the main-memory address after the copied data
  */
 unsigned int cPS2ScratchPad::flushCurrentBuffer(int flags)
 {
@@ -164,16 +164,16 @@ unsigned int cPS2ScratchPad::flushCurrentBuffer(int flags)
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2scratchpad", cPS2ScratchPad_flushBuffer);
+INCLUDE_ASM("render/ps2scratchpad", flushBuffer__14cPS2ScratchPadii);
 #ifdef SKIP_ASM
-extern "C" void cPS2ScratchPad_advanceBuffer(cPS2ScratchPad* self);
+extern "C" void advanceBuffer__14cPS2ScratchPad(cPS2ScratchPad* self);
 
 /**
  * Copies @p size bytes of the ring's current scratchpad buffer to its main-memory address by fromSPR DMA and moves to
  * the next buffer.
  *
  * With @p size 0 it only waits for the fromSPR channel (when @p flags & 6 is non-zero), returns the recorded address
- * and advances (cPS2ScratchPad_advanceBuffer). Otherwise it runs sync, calls dma_copyFromScratchpad(buffer, address, @p size >> 4, @p flags)
+ * and advances (cPS2ScratchPad::advanceBuffer). Otherwise it runs sync, calls dma_copyFromScratchpad(buffer, address, @p size >> 4, @p flags)
  * and advances the current index.
  *
  * @param size  the byte count (a multiple of 16), or 0
@@ -206,7 +206,7 @@ unsigned int cPS2ScratchPad::flushBuffer(int size, int flags)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/ps2scratchpad", cPS2ScratchPad_flushBufferTo);
+INCLUDE_ASM("render/ps2scratchpad", flushBufferTo__14cPS2ScratchPadPci);
 #ifdef SKIP_ASM
 /**
  * Flushes the ring's current buffer up to @p end, rounded up to 16 bytes, through flushBuffer.
@@ -227,7 +227,7 @@ unsigned int cPS2ScratchPad::flushBufferTo(char* end, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2scratchpad", cPS2ScratchPad_advanceBuffer);
+INCLUDE_ASM("render/ps2scratchpad", advanceBuffer__14cPS2ScratchPad);
 #ifdef SKIP_ASM
 /**
  * Advances the ring's current-buffer index: mDMABlock = (mDMABlock + 1) % mNumBlocks.
@@ -239,7 +239,7 @@ void cPS2ScratchPad::advanceBuffer()
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2scratchpad", cPS2ScratchPad_mapToMainAddress);
+INCLUDE_ASM("render/ps2scratchpad", mapToMainAddress__14cPS2ScratchPadPc);
 #ifdef SKIP_ASM
 /**
  * Maps a scratchpad write pointer in the current buffer to the main-memory address it will be copied to.
