@@ -287,7 +287,7 @@ INCLUDE_ASM("fe/festateriderbio", cFEStateRiderBio_fillBioInfo);
 /**
  * Fills the biography page: puts "kT_FULLBIO1" + the rider's name into the "BIOAutoScrollText" scroller.
  *
- * The name is what cBECharacterInterface_getShortNameByCharacter() returns for the character ID at +0x48 (its character record, which
+ * The name is what cBECharacterInterface::getShortNameByCharacter() returns for the character ID at +0x48 (its character record, which
  * probably starts with the name; character interface, BE interface 2). The scroller's old lines are freed
  * (cUITextScroll_clearBuffer) before cUITextScroll_addUnicodeStringByID() sets the new string ID. Nothing happens when the object is missing.
  */

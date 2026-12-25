@@ -109,7 +109,7 @@ extern "C" void MEM_fill_6C78(void* p, int c, int n) __asm__("MEM_fill");
  * Constructs the online game link: the handshake state, timers, counters and empty packet queues.
  *
  * Stores the cCommSystem channel index in mChannel and @p isServer in mServer, sets mState to kGameComm_Init through
- * cGameComm_setState, and sizes mBEBufferSize with cBENetworkInterface_getSyncDataSize__FPv (cBENetworkInterface::getSyncDataSize) on BE interface
+ * cGameComm_setState, and sizes mBEBufferSize with cBENetworkInterface::getSyncDataSize (cBENetworkInterface::getSyncDataSize) on BE interface
  * 7. Then: mConnected 1, mSyncInput 1, mWaitingTimer 30, mPingResult 1, mLoading 1, mOverlayTimeout/mPauseTimeout -1,
  * mNumSamples 3, both mNetLatency entries and mLatency to the default frame time (SSXApp->TimerPeriod), mRaceStartTime
  * to the current time (TimerTick / TimerHz), and the other flags, counters and ping state to 0. The five 32-slot packet

@@ -1411,9 +1411,9 @@ static inline int loadTex_3640(char* data, const char* name)
  *
  * Opens the big file (memory class 0x100) for the duration. Type 1 loads one portrait into +0x10: in a
  * network game (cBENetworkInterface_networkOpt.bIsNetworkGame) rider 0's character when hosting (bIsHost) and rider 1's
- * otherwise, else the first human rider's character (cBENewPlayerInterface_getRiderCharID()). Type 2, only when the
+ * otherwise, else the first human rider's character (cBENewPlayerInterface::getRiderCharID()). Type 2, only when the
  * game path (newRace.cGamePath) is 2 (online), loads players 0 and 1's characters
- * (cBENewPlayerInterface_getPlayerCharID()) into +0x10 and +0x14. Each file is "%s%s.ssh" of the character's name
+ * (cBENewPlayerInterface::getPlayerCharID()) into +0x10 and +0x14. Each file is "%s%s.ssh" of the character's name
  * cFELoadScreen::riderNameTable[id] and a suffix (cFELoadScreen::flatSuffix, "_flat", for type 1;
  * cFELoadScreen::smallFlatSuffix for type 2), loaded with FILE_loadpackz()
  * and uploaded through the graphics manager's slot 46 (cPS2GraphicsMan_AddTexture) as "CharaPics"; the file buffer is then freed.

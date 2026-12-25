@@ -186,9 +186,9 @@ extern char cFEMemCard_callbackCardChanged_a5488[] __asm__("cFEMemCard_callbackC
  * Then stores @p mode at +0x1BC and 25 at +0x19C, zeroes the state words from +0x1A0 to +0x228 and the short at +0x9C,
  * and calls cMCOverlayManager_ManagerGainState (On Tour cMCOverlayManager::ManagerGainState). By mode it sets the manager's write size, read
  * size and file type (cMCOverlayManager_writeSetSize, cMCOverlayManager_readSetSize,
- * cMCOverlayManager_readSetFileType): kTYPE_GAMEOPTIONS = settings, cBESaveInterface_getSaveGameSize__FPv bytes, file
+ * cMCOverlayManager_readSetFileType): kTYPE_GAMEOPTIONS = settings, cBESaveInterface::getSaveGameSize bytes, file
  * type 2 ("SET"); kTYPE_REPLAY = replay, 0x80000 bytes, file type 0 ("REP"); anything else = profile,
- * cBESaveInterface_getSaveProfileSize bytes, file type 1 ("GAM"). Last it builds the 16-bit file-name wildcard
+ * cBESaveInterface::getSaveProfileSize bytes, file type 1 ("GAM"). Last it builds the 16-bit file-name wildcard
  * "<product code>-<type>*" ("%s-%s*" with cMCOverlayManager_getProductCode and cMCOverlayManager_getFileName for mFileType) at +0x11C.
  *
  * @param mode  the save kind: kTYPE_PROFILE, kTYPE_REPLAY or kTYPE_GAMEOPTIONS (On Tour iType)
@@ -314,10 +314,11 @@ INCLUDE_ASM("fe/fememcard", cFEMemCard_onDestroyScreen);
  * Memory card screen teardown: releases the save buffers and shuts the memory card manager down.
  *
  * In replay mode (+0x1BC == kTYPE_REPLAY) with an external replay buffer (+0x228 == keBufferState_ReplayExternal) that
- * was not kept (+0x1B4 == 0), releases the save interface's replay buffer (cBESaveInterface_releaseReplayBuffer) and
- * forgets it; always releases its general buffer (cBESaveInterface_releaseBuffer). If the memory card manager is active
- * (+0x434), cleans it up (cMCOverlayManager_cleanUp, cMCOverlayManager_ManagerLoseState, cMCOverlayManager_purge). A
- * buffer this screen allocated (+0x228 == keBufferState_Valid) is freed. Ends with cOVState_onDestroyScreen.
+ * was not kept (+0x1B4 == 0), releases the save interface's replay buffer (cBESaveInterface::releaseReplayBuffer) and
+ * forgets it; always releases its general buffer (cBESaveInterface::releaseBuffer). If the memory card manager is
+ * active (+0x434), cleans it up (cMCOverlayManager_cleanUp, cMCOverlayManager_ManagerLoseState,
+ * cMCOverlayManager_purge). A buffer this screen allocated (+0x228 == keBufferState_Valid) is freed. Ends with
+ * cOVState_onDestroyScreen.
  */
 void cFEMemCard::onDestroyScreen()
 {
@@ -351,7 +352,7 @@ void cFEMemCard::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/fememcard", cFEMemCard_writeStart);
 #ifdef SKIP_ASM
-extern "C" int cBESaveInterface_generateSaveProfile(void* iface, int a);
+extern "C" int generateSaveProfile__16cBESaveInterfacei(void* iface, int a);
 // PORT: the unit declares strcpy3 as void; it returns dst (bound by asm label so the call is a call_value).
 extern "C" void sprintf1_59A0(char* dst, char* fmt, char* a, char* b, int n) __asm__("sprintf1");
 extern "C" void cMCOverlayManager_GetMessage(void* app, char* buf, int n);
@@ -364,7 +365,7 @@ extern "C" void cMCOverlayManager_GetMessage(void* app, char* buf, int n);
  * saves the replay: cReplay_initSave,
  * a read buffer of the back end's data size filled by cBE_writeToData, then cMCOverlayManager_WriteFile under a title built from
  * the file name and "%s %s%04d". kTYPE_PROFILE saves the profile from the save interface
- * (cBESaveInterface_generateSaveProfile, cBESaveInterface_getSaveProfileSize). The first time (+0x210 and +0x208
+ * (cBESaveInterface::generateSaveProfile, cBESaveInterface::getSaveProfileSize). The first time (+0x210 and +0x208
  * clear), also shows the manager's current message through virtual slot 36 and sets +0x210.
  */
 void cFEMemCard::writeStart()
@@ -393,7 +394,7 @@ void cFEMemCard::writeStart()
     } else {
         cMCOverlayManager* app2 = (cMCOverlayManager*)SSXApp->getMCManager();
         void* iface = cBE::getBE()->getInterface(5);
-        int profileData = cBESaveInterface_generateSaveProfile(iface, cFEMemCard_mInstance->mPlayerIdx);
+        int profileData = generateSaveProfile__16cBESaveInterfacei(iface, cFEMemCard_mInstance->mPlayerIdx);
         int profileSize = cBESaveInterface::getSaveProfileSize();
         cMCOverlayManager_getFileName(app2, 1, name, 65);
         strcpy3((unsigned short*)fmt2, "%s-%s%04d");
@@ -503,16 +504,16 @@ extern "C" void cMCOverlayManager_readFile(void* self, int a, char* b, int c);
 
 
 // PORT: cFEMemCard_mInstance holds the trophy room state pointer.
-extern "C" int cBESaveInterface_getReplayBuffer(void* iface);
+extern "C" int getReplayBuffer__16cBESaveInterface(void* iface);
 
 /**
  * Memory card callback: starts reading a save (settings, replay or profile) into a buffer.
  *
  * Marks the read as started (+0x1B0 = 1, +0x1B4 = 0) and gives the manager the slot (+0x1D8). kTYPE_GAMEOPTIONS reads
- * a save game of cBESaveInterface_getSaveGameSize__FPv's size into a new read buffer; kTYPE_REPLAY reads a replay
- * straight into the save interface's replay buffer (cBESaveInterface_getReplayBuffer) and flags it for the CRC check
+ * a save game of cBESaveInterface::getSaveGameSize's size into a new read buffer; kTYPE_REPLAY reads a replay
+ * straight into the save interface's replay buffer (cBESaveInterface::getReplayBuffer) and flags it for the CRC check
  * in cFEMemCard_callbackReadUpdate; kTYPE_PROFILE reads a
- * profile of cBESaveInterface_getSaveProfileSize's size. Each read starts with cMCOverlayManager_readFile.
+ * profile of cBESaveInterface::getSaveProfileSize's size. Each read starts with cMCOverlayManager_readFile.
  */
 void cFEMemCard::readStart()
 {
@@ -532,7 +533,7 @@ void cFEMemCard::readStart()
     }
     case cFEMemCard::kTYPE_REPLAY: {
         cFEMemCard_mInstance->mBufferState = 2;
-        int replayBuffer = cBESaveInterface_getReplayBuffer(iface);
+        int replayBuffer = getReplayBuffer__16cBESaveInterface(iface);
         cFEMemCard* memCardInst = cFEMemCard_mInstance;
         (*(int*)&memCardInst->mpStartReadBuffer) = (*(int*)&memCardInst->mpReadBuffer) = replayBuffer;
         cMCOverlayManager_readFile(app, memCardInst->mSlot, (memCardInst->mpReadBuffer), cBE::getBE()->getDataSize());
@@ -591,13 +592,13 @@ static inline sSndCfg_1D5F40 Cfg_1D5F40()
  * Memory-card read-finished callback: loads what was read into the back end and frees the read buffer.
  *
  * With the save interface (back-end interface 5) it handles the read by the screen's mode (+0x1BC of
- * cFEMemCard_mInstance). kTYPE_GAMEOPTIONS (settings) loads the buffer at +0x1D0 with cBESaveInterface_loadSaveGame (On
- * Tour cBESaveInterface::loadSaveGame) and, when the audio object exists (cAudioInterface_bxAudio), applies the loaded
- * sound options from cBEOptionInterface_mOption: the output mode (bits 12-13) through cFEMemCard_setSoundMode, the SFX,
- * speech and music volumes (4-bit fields) through cSSXAudio_ApplyMusicVolume, cSSXAudio_SetSFXVolume and cSSXAudio_ApplySpeechVolume, bit 17
- * through cSSXAudio_SetDJSpeech and bit 16 through cSSXAudio_SetArcadeSFX. kTYPE_PROFILE loads it with
- * cBESaveInterface_loadSaveProfile (On Tour loadSaveProfile) into slot +0x1CC. kTYPE_REPLAY does nothing here. A failed
- * load returns false at once, keeping the buffer.
+ * cFEMemCard_mInstance). kTYPE_GAMEOPTIONS (settings) loads the buffer at +0x1D0 with cBESaveInterface::loadSaveGame
+ * (On Tour cBESaveInterface::loadSaveGame) and, when the audio object exists (cAudioInterface_bxAudio), applies the
+ * loaded sound options from cBEOptionInterface_mOption: the output mode (bits 12-13) through cFEMemCard_setSoundMode,
+ * the SFX, speech and music volumes (4-bit fields) through cSSXAudio_ApplyMusicVolume, cSSXAudio_SetSFXVolume and
+ * cSSXAudio_ApplySpeechVolume, bit 17 through cSSXAudio_SetDJSpeech and bit 16 through cSSXAudio_SetArcadeSFX.
+ * kTYPE_PROFILE loads it with cBESaveInterface::loadSaveProfile (On Tour loadSaveProfile) into slot +0x1CC.
+ * kTYPE_REPLAY does nothing here. A failed load returns false at once, keeping the buffer.
  *
  * Afterwards, when the buffer state (+0x228) is keBufferState_Valid (allocated by this screen), frees the allocation at
  * +0x1D4 and clears +0x1D0, +0x1D4 and +0x228.

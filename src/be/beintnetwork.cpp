@@ -40,7 +40,7 @@ void* cBENetworkInterface_getThis()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_submit);
+INCLUDE_ASM("be/beintnetwork", submit__19cBENetworkInterface);
 #ifdef SKIP_ASM
 // The submitted copy of the network options (discard restores it).
 
@@ -54,7 +54,7 @@ void cBENetworkInterface::submit()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_discard);
+INCLUDE_ASM("be/beintnetwork", discard__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Drops changes to the network options: copies the saved copy cBELibrary::networkDB back into
@@ -67,7 +67,7 @@ void cBENetworkInterface::discard()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_getSyncDataSize__FPv);
+INCLUDE_ASM("be/beintnetwork", getSyncDataSize__C19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the size of the career data block exchanged between consoles in an online game.
@@ -83,7 +83,7 @@ int cBENetworkInterface::getSyncDataSize() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_getSyncData);
+INCLUDE_ASM("be/beintnetwork", getSyncData__C19cBENetworkInterfaceiPv);
 #ifdef SKIP_ASM
 struct sNetHdr_E2C8 {
     int w[0x4C / 4];
@@ -177,7 +177,7 @@ void cBENetworkInterface::getSyncData(int player, void* data) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_setSyncData);
+INCLUDE_ASM("be/beintnetwork", setSyncData__19cBENetworkInterfaceiPv);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib_E5C8[][10] __asm__("cBELibrary_profileLib");
 
@@ -187,7 +187,7 @@ extern cBECharProfileDB cBELibrary_profileLib_E5C8[][10] __asm__("cBELibrary_pro
  *
  * Restores the race settings and reloads NewRace (BE interface 0); on the client it also takes records 2-5
  * and the shared option pair. It stores the player's record and option record, re-initialises that
- * character's profile (cBECharProfileDB_init, cBEProfileLib_resetAllRelations), copies the profile pieces back and reloads NewPlayer
+ * character's profile (cBECharProfileDB::init, cBEProfileLib::resetAllRelations), copies the profile pieces back and reloads NewPlayer
  * (1) and BAGT (6), each reload being the interface's virtual discard (slot 2).
  *
  * @param player  the player slot the data belongs to (0 host, 1 client)
@@ -225,7 +225,7 @@ void cBENetworkInterface::setSyncData(int player, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_copyProfile);
+INCLUDE_ASM("be/beintnetwork", copyProfile__19cBENetworkInterfaceii);
 #ifdef SKIP_ASM
 struct sBEPlayerData {
     char data[0x9B50];
@@ -251,11 +251,11 @@ void cBENetworkInterface::copyProfile(int srcProfile, int destProfile)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_preInitBE);
+INCLUDE_ASM("be/beintnetwork", preInitBE__19cBENetworkInterface);
 #ifdef SKIP_ASM
-extern "C" void cBEProfileLib_init(void* self, int arg);
-// PORT: cBENetworkInterface_swapBraggingRecords is defined (void) in this unit but called with self here.
-void cBENetworkInterface_swapBraggingRecords_self(void* self) __asm__("cBENetworkInterface_swapBraggingRecords");
+extern "C" void init__13cBEProfileLibi(void* self, int arg);
+// PORT: cBENetworkInterface::swapBraggingRecords is defined (void) in this unit but called with self here.
+void cBENetworkInterface_swapBraggingRecords_self(void* self) __asm__("swapBraggingRecords__19cBENetworkInterface");
 
 struct sRiderEntry_0014E9F8 {
     int w[7];
@@ -266,13 +266,13 @@ extern sRiderEntry_0014E9F8 D_00535B3C;
 /**
  * Prepares the back end before the online handshake exchanges sync data.
  *
- * Re-initialises profile 2's ten character records (cBEProfileLib_init(&cBELibrary_profileLib[2], 0)); on the client it
- * copies player record 0 into record 1 and profile 0 into profile 1 (the client is player 1 online). Then it swaps the
- * two players' option records (cBENetworkInterface_swapBraggingRecords), which postInitBE swaps back.
+ * Re-initialises profile 2's ten character records (cBEProfileLib::init(&cBELibrary_profileLib[2], 0)); on the client
+ * it copies player record 0 into record 1 and profile 0 into profile 1 (the client is player 1 online). Then it swaps
+ * the two players' option records (cBENetworkInterface::swapBraggingRecords), which postInitBE swaps back.
  */
 void cBENetworkInterface::preInitBE()
 {
-    cBEProfileLib_init(&cBELibrary_profileLib[2], 0);
+    init__13cBEProfileLibi(&cBELibrary_profileLib[2], 0);
     if (cBENetworkInterface_networkOpt.bIsHost == 0)
     {
         sRiderEntry_0014E9F8* riderEntry = &D_00535B3C;
@@ -284,15 +284,16 @@ void cBENetworkInterface::preInitBE()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_postInitBE);
+INCLUDE_ASM("be/beintnetwork", postInitBE__19cBENetworkInterface);
 #ifdef SKIP_ASM
-// PORT: cBENetworkInterface_swapBraggingRecords is defined (void) in this unit but called with self here.
+// PORT: cBENetworkInterface::swapBraggingRecords is defined (void) in this unit but called with self here.
 
 /**
  * Finishes the back-end setup after the online handshake.
  *
  * Reloads the Stat (BE interface 3) and Aggression (12) interfaces through their virtual discard (slot 2),
- * then swaps the two players' option records again (cBENetworkInterface_swapBraggingRecords), undoing preInitBE's swap.
+ * then swaps the two players' option records again (cBENetworkInterface::swapBraggingRecords), undoing preInitBE's
+ * swap.
  */
 void cBENetworkInterface::postInitBE()
 {
@@ -305,7 +306,7 @@ void cBENetworkInterface::postInitBE()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_swapBraggingRecords);
+INCLUDE_ASM("be/beintnetwork", swapBraggingRecords__19cBENetworkInterface);
 #ifdef SKIP_ASM
 struct sNetSlot_0014EB08
 {
@@ -324,7 +325,7 @@ struct sNetSlot_0014EB08
  *
  * Exchanges bit 0 and bit 3 of each record's flag word and its second and third words (starting points, head-start
  * seconds); flag bits 1-2 and 4-31 stay.
- * cBENetworkInterface_preInitBE swaps them before the online handshake and cBENetworkInterface_postInitBE swaps them
+ * cBENetworkInterface::preInitBE swaps them before the online handshake and cBENetworkInterface::postInitBE swaps them
  * back (both pass self, which is ignored).
  */
 void cBENetworkInterface::swapBraggingRecords()
@@ -343,11 +344,11 @@ void cBENetworkInterface::swapBraggingRecords()
 
 
 //100%
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_setOpponentName);
+INCLUDE_ASM("be/beintnetwork", setOpponentName__19cBENetworkInterfacePCc);
 #ifdef SKIP_ASM
 /**
  * Copies @p src into the opponent-name buffer (cBENetworkInterface_networkOpt.strOpponentName, 16 bytes; strcpy, no
- * length check), which cBENetworkInterface_getOpponentName returns.
+ * length check), which cBENetworkInterface::getOpponentName returns.
  *
  * The lobby code passes the opponent's persona name.
  *
@@ -361,11 +362,11 @@ void cBENetworkInterface::setOpponentName(const char* src)
 
 
 //100%
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_setMyName);
+INCLUDE_ASM("be/beintnetwork", setMyName__19cBENetworkInterfacePCc);
 #ifdef SKIP_ASM
 /**
  * Copies @p src into this player's name buffer (cBENetworkInterface_networkOpt.strMyName, 16 bytes; strcpy, no length
- * check), which cBENetworkInterface_getMyName returns.
+ * check), which cBENetworkInterface::getMyName returns.
  *
  * The lobby code passes the local persona name.
  *
@@ -378,22 +379,22 @@ void cBENetworkInterface::setMyName(const char* src)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_backupCharProfile);
+INCLUDE_ASM("be/beintnetwork", backupCharProfile__19cBENetworkInterfacei);
 #ifdef SKIP_ASM
-extern "C" void cBEProfileLib_backupCharProfile(sBEPlayerData* data, int charID);
+extern "C" void backupCharProfile__13cBEProfileLibi(sBEPlayerData* data, int charID);
 
 /**
  * Saves one player's current character record and all six player records for restoreCharProfile.
  *
  * Copies the cBELibrary_profileLib record of that player's character into the backup buffer cBEProfileLib_BackupCharProfile
- * (cBEProfileLib_backupCharProfile) and the six cBELibrary_playerDB records into BackupPlayerDB
+ * (cBEProfileLib::backupCharProfile) and the six cBELibrary_playerDB records into BackupPlayerDB
  * (cBENetworkInterface::BackupPlayerDB).
  *
  * @param idx  the player (profile index) whose character record is saved
  */
 void cBENetworkInterface::backupCharProfile(int idx)
 {
-    cBEProfileLib_backupCharProfile(&cBELibrary_profileLib[idx], cBELibrary_playerDB[idx].cCharacterID);
+    backupCharProfile__13cBEProfileLibi(&cBELibrary_profileLib[idx], cBELibrary_playerDB[idx].cCharacterID);
     for (int i = 0; i < 6; i++)
     {
         cBENetworkInterface::BackupPlayerDB[i] = cBELibrary_playerDB[i];
@@ -402,14 +403,14 @@ void cBENetworkInterface::backupCharProfile(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_restoreCharProfile);
+INCLUDE_ASM("be/beintnetwork", restoreCharProfile__19cBENetworkInterfacei);
 #ifdef SKIP_ASM
-extern "C" void cBEProfileLib_restoreCharProfile(sBEPlayerData* data);
+extern "C" void restoreCharProfile__13cBEProfileLib(sBEPlayerData* data);
 
 /**
  * Restores what backupCharProfile saved and reloads the player and BAGT interfaces.
  *
- * Copies the backup buffer back into the saved character's record of profile @p idx (cBEProfileLib_restoreCharProfile). On the
+ * Copies the backup buffer back into the saved character's record of profile @p idx (cBEProfileLib::restoreCharProfile). On the
  * client, player record 0 first takes record 1; records 1-5 then come back from BackupPlayerDB (record 0 is
  * never restored). Reloads NewPlayer (BE interface 1) and BAGT (6) through their virtual discard.
  *
@@ -417,7 +418,7 @@ extern "C" void cBEProfileLib_restoreCharProfile(sBEPlayerData* data);
  */
 void cBENetworkInterface::restoreCharProfile(int idx)
 {
-    cBEProfileLib_restoreCharProfile(&cBELibrary_profileLib[idx]);
+    restoreCharProfile__13cBEProfileLib(&cBELibrary_profileLib[idx]);
     if (cBENetworkInterface_networkOpt.bIsHost == 0)
     {
         cBELibrary_playerDB[0] = cBELibrary_playerDB[1];

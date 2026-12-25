@@ -67,7 +67,8 @@ extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void* cBE_getBE();
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* self, int player);
+extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* self, int player)
+    __asm__("getPlayerCtrlID__C21cBENewPlayerInterfacei");
 extern "C" void cFECustom_setPlayerCtrlMask(void* self, char player, unsigned char mask);
 extern "C" void PcFeMenuMusic(const char* page);    // pc/hub/hubrace.cpp (round AU)
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");

@@ -130,7 +130,7 @@ struct cFEMemCard : public cOVState {
     int mIsReplayAlloc;             // 0x1C8 [O] (bool); [U] writeStart sets it for a replay save;
                                     //       cOVState_SAVEREPLAY_onDestroyScreen / onPopupEvent test and clear it
     int mPlayerIdx;                 // 0x1CC [O] (unsigned int in On Tour); [U] the profile slot for
-                                    //       cBESaveInterface_generateSaveProfile (writeStart) / loadSaveProfile
+                                    //       cBESaveInterface::generateSaveProfile (writeStart) / loadSaveProfile
                                     //       (readDone);
                                     //       set by the cFEStateProfileLoad / cOVState_PROFILE ctors
     char* mpReadBuffer;             // 0x1D0 [O]; [U] the read cursor: createReadBuffer sets it to the new block,

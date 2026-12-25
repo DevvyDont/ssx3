@@ -99,7 +99,7 @@ extern "C" void cWorldSound_InitWorldAudioFile(void* self, void* obj, unsigned i
 extern char* SSXApp_AE68 __asm__("SSXApp");
 extern "C" bool cAI_swaploadInjectedPathFile(void* self, int a, unsigned int b, void* obj);
 extern "C" void cWScriptCache_load1(void* self, int a, void* obj);
-void cBEMissionInterface_addStreamData_AE68(void* self, int a, void* p, int v) __asm__("cBEMissionInterface_addStreamData__FPv");
+void cBEMissionInterface_addStreamData_AE68(void* self, int a, void* p, int v) __asm__("addStreamData__19cBEMissionInterface");
 extern "C" void cSSXAudio_AttachAudioBank(void* self, unsigned int arg, void* obj);
 
 // Puts obj into the space hash; the box is the 6 floats at obj+off.
@@ -249,8 +249,8 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
 //100%
 INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_unresolve);
 #ifdef SKIP_ASM
-// PORT: cBEMissionInterface_remStreamData__FPv is called with a second (byte) argument here.
-void cBEMissionInterface_remStreamData_2(void* iface, unsigned char id) __asm__("cBEMissionInterface_remStreamData__FPv");
+// PORT: cBEMissionInterface::remStreamData is called with a second (byte) argument here.
+void cBEMissionInterface_remStreamData_2(void* iface, unsigned char id) __asm__("remStreamData__19cBEMissionInterface");
 extern "C" void gCamTriggerMan_unresolve(unsigned int param);
 extern "C" void clearRadarCourseData(void* data);
 extern "C" void cSSXAudio_UnAttachAudioBank(void* p, unsigned int param, void* data);

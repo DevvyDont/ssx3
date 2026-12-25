@@ -251,7 +251,8 @@ public:
     int mbMultipliers;              // 0x18 [R] 5th number as 0/1; [U] the popup: race-option bit 6 of cBERules_mRules (the
                                     //      multipliers bit, festatenetchallenge mpLBMultipliers) (view f18)
     int mbPowerUps;                 // 0x1C [R] 6th number as 0/1; [U] the popup: race-option bit 8 (power-ups) (view f1C)
-    int miNumberAI;                 // 0x20 [R] 7th number; [U] the popup's cBENewRaceInterface_setNumberAI (view numAI)
+    int miNumberAI;                 // 0x20 [R] 7th number; [U] the popup's cBENewRaceInterface::setNumberAI (view
+                                    //       numAI)
     int mbPointIcons;               // 0x24 [R] 8th number as 0/1; [U] the popup: race-option bit 7 (point icons) (view f24)
     tLobbyStats mStats;             // 0x28 (name ours, as LobbyMan's) the challenger's lobby stats; [U] the challenge
                                     //      popup block-copies it into LobbyMan::mOpponentStats (view info[5]).

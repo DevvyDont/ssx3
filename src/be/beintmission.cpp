@@ -19,7 +19,7 @@
 
 
 //99.58%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getThis__Fv);
+INCLUDE_ASM("be/beintmission", getThis__19cBEMissionInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the mission interface singleton, creating it on first use ("BEMissionInt").
@@ -44,7 +44,7 @@ void* cBEMissionInterface::getThis()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getTotalCollectForMnt);
+INCLUDE_ASM("be/beintmission", getTotalCollectForMnt__19cBEMissionInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the number of collectibles in 17 consecutive sections starting at @p start: the sum of
@@ -65,7 +65,7 @@ int cBEMissionInterface::getTotalCollectForMnt(int start)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getTotalCollectByType);
+INCLUDE_ASM("be/beintmission", getTotalCollectByType__19cBEMissionInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the collectible total of section @p start + the race's location (cBELibrary::raceDB.iLocationIdx):
@@ -130,7 +130,7 @@ int cBEMissionInterface::getTotalCollectForPeak(int owner) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectForMnt);
+INCLUDE_ASM("be/beintmission", getCurrentCollectForMnt__C19cBEMissionInterfaceiUi);
 #ifdef SKIP_ASM
 /**
  * Returns how many collectibles @p rider has found in 17 consecutive sections starting at @p idx.
@@ -156,7 +156,7 @@ int cBEMissionInterface::getCurrentCollectForMnt(int rider, unsigned int idx) co
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectByType);
+INCLUDE_ASM("be/beintmission", getCurrentCollectByType__C19cBEMissionInterfaceiUi);
 #ifdef SKIP_ASM
 /**
  * Returns how many collectibles @p rider has found in section @p idx + the race's location
@@ -232,7 +232,7 @@ int cBEMissionInterface::getCurrentCollectForPeak(int rider, int owner) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectForPeak1);
+INCLUDE_ASM("be/beintmission", getCurrentCollectForPeak1__19cBEMissionInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns how many collectibles character @p character of profile slot @p profile has found on peak @p owner.
@@ -310,7 +310,7 @@ int cBEMissionInterface::getCurrentCollectForPeakByChar(int profile, int charact
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCollectBits);
+INCLUDE_ASM("be/beintmission", getCollectBits__19cBEMissionInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the found-collectible bits (two words) of @p rider's collect record for section @p idx + the
@@ -331,7 +331,7 @@ char* cBEMissionInterface::getCollectBits(int rider, int idx)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_isBitSet);
+INCLUDE_ASM("be/beintmission", isBitSet__C19cBEMissionInterfaceiiUi);
 #ifdef SKIP_ASM
 /**
  * Tells whether collectible @p bit (0-63) is marked found in @p rider's collect record for section @p idx + the race's
@@ -392,7 +392,7 @@ extern "C" void cBEMissionInterface_setBits(cBEMissionInterface* self, int rider
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_setBit);
+INCLUDE_ASM("be/beintmission", setBit__19cBEMissionInterfaceiiUi);
 #ifdef SKIP_ASM
 extern int cBELibrary_raceDB_3B00[] __asm__("cBELibrary_raceDB");
 
@@ -439,9 +439,9 @@ void cBEMissionInterface::setBit(int rider, int bit, unsigned int idx)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionName);
+INCLUDE_ASM("be/beintmission", getMissionName__19cBEMissionInterfaceUi);
 #ifdef SKIP_ASM
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
+extern "C" int getMissionIdx__C19cBEMissionInterfaceUi(cBEMissionInterface* self, int id);
 
 /**
  * Looks up a mission's name in the front-end locale.
@@ -459,13 +459,13 @@ unsigned short* cBEMissionInterface::getMissionName(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionShortDesc);
+INCLUDE_ASM("be/beintmission", getMissionShortDesc__19cBEMissionInterfacei);
 #ifdef SKIP_ASM
 /**
  * Looks up a mission's short description in the front-end locale: SSXApp->FELocale's vtable slot 4 with the text id
- * shortDescHash of the mission's cBELibrary::missionInfo record (index from cBEMissionInterface_getMissionIdx).
+ * shortDescHash of the mission's cBELibrary::missionInfo record (index from cBEMissionInterface::getMissionIdx).
  *
- * Returns the locale's string, as cBEMissionInterface_getMissionName does.
+ * Returns the locale's string, as cBEMissionInterface::getMissionName does.
  *
  * @param id  the mission id
  * @return the short-description string from FELocale->getStringByHash, keyed by shortDescHash
@@ -478,7 +478,7 @@ unsigned short* cBEMissionInterface::getMissionShortDesc(int id)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionLongDesc);
+INCLUDE_ASM("be/beintmission", getMissionLongDesc__19cBEMissionInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Looks up a mission's long description in the front-end locale.
@@ -496,7 +496,7 @@ unsigned short* cBEMissionInterface::getMissionLongDesc(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionCompleted);
+INCLUDE_ASM("be/beintmission", isMissionCompleted__C19cBEMissionInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Tells whether rider 0's character has completed a mission (bIsCompleted of its saved mission flags in profile 0).
@@ -513,7 +513,7 @@ int cBEMissionInterface::isMissionCompleted(unsigned int id) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionReady);
+INCLUDE_ASM("be/beintmission", isMissionReady__C19cBEMissionInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a mission is ready: bIsReady of its flags (mMissions[index] of rider 0's character in profile 0).
@@ -530,12 +530,12 @@ int cBEMissionInterface::isMissionReady(unsigned int id) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionLocked);
+INCLUDE_ASM("be/beintmission", isMissionLocked__C19cBEMissionInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a mission is still locked for the player.
  *
- * Index from cBEMissionInterface_getMissionIdx (On Tour getMissionIdx); the flag is bIsLocked of mMissions[index] in
+ * Index from cBEMissionInterface::getMissionIdx (On Tour getMissionIdx); the flag is bIsLocked of mMissions[index] in
  * the profile of rider 0's character in cBELibrary::profileLib (profile 0).
  *
  * @param id  the mission id (On Tour uiMissionId)
@@ -550,7 +550,7 @@ int cBEMissionInterface::isMissionLocked(unsigned int id) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionAvailable);
+INCLUDE_ASM("be/beintmission", isMissionAvailable__C19cBEMissionInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a mission is available to rider 0's character (bIsAvailable of its saved mission flags in
@@ -568,7 +568,7 @@ int cBEMissionInterface::isMissionAvailable(unsigned int id) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionShowIcon);
+INCLUDE_ASM("be/beintmission", isMissionShowIcon__C19cBEMissionInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a mission's map icon is shown: bIsShowIcon of its flags (mMissions[index] of rider 0's character
@@ -586,11 +586,11 @@ int cBEMissionInterface::isMissionShowIcon(unsigned int id) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getLocationID);
+INCLUDE_ASM("be/beintmission", getLocationID__C19cBEMissionInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Returns the location (locationID) of a mission's cBELibrary::missionInfo record (index from
- * cBEMissionInterface_getMissionIdx).
+ * cBEMissionInterface::getMissionIdx).
  *
  * @param id  the mission id
  * @return the location
@@ -602,10 +602,10 @@ int cBEMissionInterface::getLocationID(unsigned int id) const
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getPoints);
+INCLUDE_ASM("be/beintmission", getPoints__19cBEMissionInterfacei);
 #ifdef SKIP_ASM
 /**
- * Returns the points of a mission's cBELibrary::missionInfo record (index from cBEMissionInterface_getMissionIdx).
+ * Returns the points of a mission's cBELibrary::missionInfo record (index from cBEMissionInterface::getMissionIdx).
  *
  * @param id  the mission id
  * @return the value
@@ -618,11 +618,11 @@ int cBEMissionInterface::getPoints(int id)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getDiffLevel);
+INCLUDE_ASM("be/beintmission", getDiffLevel__C19cBEMissionInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Returns the difficulty level (diffLevel) of a mission's cBELibrary::missionInfo record (index from
- * cBEMissionInterface_getMissionIdx).
+ * cBEMissionInterface::getMissionIdx).
  *
  * @param id  the mission id
  * @return the level, 1-3
@@ -635,12 +635,12 @@ short cBEMissionInterface::getDiffLevel(unsigned int id) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNextMissionID);
+INCLUDE_ASM("be/beintmission", getNextMissionID__C19cBEMissionInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Returns the ID of the mission that follows a given one.
  *
- * Finds the mission's index with cBEMissionInterface_getMissionIdx() (On Tour getMissionIdx, which asserts "Mission id not found")
+ * Finds the mission's index with cBEMissionInterface::getMissionIdx() (On Tour getMissionIdx, which asserts "Mission id not found")
  * and reads the next-mission field (nextMissionID) of its mission table entry (cBELibrary::missionInfo, On Tour
  * cBELibrary::missionInfo).
  *
@@ -655,7 +655,7 @@ int cBEMissionInterface::getNextMissionID(unsigned int id) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsLocked);
+INCLUDE_ASM("be/beintmission", setIsLocked__19cBEMissionInterfaceUib);
 #ifdef SKIP_ASM
 /**
  * Sets bIsLocked (bit 0) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
@@ -673,7 +673,7 @@ void cBEMissionInterface::setIsLocked(unsigned int id, bool value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsReady);
+INCLUDE_ASM("be/beintmission", setIsReady__19cBEMissionInterfaceUib);
 #ifdef SKIP_ASM
 /**
  * Sets bIsReady (bit 1) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
@@ -691,7 +691,7 @@ void cBEMissionInterface::setIsReady(unsigned int id, bool value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsAvailable);
+INCLUDE_ASM("be/beintmission", setIsAvailable__19cBEMissionInterfaceUib);
 #ifdef SKIP_ASM
 /**
  * Sets bIsAvailable (bit 2) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
@@ -709,7 +709,7 @@ void cBEMissionInterface::setIsAvailable(unsigned int id, bool value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsCompleted);
+INCLUDE_ASM("be/beintmission", setIsCompleted__19cBEMissionInterfaceUib);
 #ifdef SKIP_ASM
 /**
  * Sets bIsCompleted (bit 3) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
@@ -727,7 +727,7 @@ void cBEMissionInterface::setIsCompleted(unsigned int id, bool value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsShowIcon);
+INCLUDE_ASM("be/beintmission", setIsShowIcon__19cBEMissionInterfaceUib);
 #ifdef SKIP_ASM
 /**
  * Sets bIsShowIcon (bit 4) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
@@ -745,7 +745,7 @@ void cBEMissionInterface::setIsShowIcon(unsigned int id, bool value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionIdx);
+INCLUDE_ASM("be/beintmission", getMissionIdx__C19cBEMissionInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Returns the index of mission @p id in cBELibrary::missionInfo (88 entries), or -1 when it is not there.
@@ -765,7 +765,7 @@ int cBEMissionInterface::getMissionIdx(unsigned int id) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNumberMissions);
+INCLUDE_ASM("be/beintmission", getNumberMissions__C19cBEMissionInterface);
 #ifdef SKIP_ASM
 extern "C" int cBEMissionInterface_getNumberMissionsOnTrack(cBEMissionInterface* self, int group);
 
@@ -803,11 +803,11 @@ int cBEMissionInterface::getNumberMissionsOnTrack(int group) const
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNumberCompletedMissionsOnTrack);
+INCLUDE_ASM("be/beintmission", getNumberCompletedMissionsOnTrack__19cBEMissionInterfacei);
 #ifdef SKIP_ASM
 /**
  * Counts the missions of location @p group (record +0x10) that rider 0's character has completed
- * (cBEMissionInterface_isMissionCompleted).
+ * (cBEMissionInterface::isMissionCompleted).
  *
  * @param group  the location
  * @return the number completed
@@ -862,14 +862,14 @@ INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNumberCompletedMissionsOnP
 /**
  * Counts the completed missions on one peak for the current game.
  *
- * Counts the missions whose location belongs to the peak and that cBEMissionInterface_isMissionCompleted()
+ * Counts the missions whose location belongs to the peak and that cBEMissionInterface::isMissionCompleted()
  * reports as done.
  *
  * @param owner  the peak (On Tour eBEPeakID)
  * @return the number of completed missions on the peak
  */
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// Counts missions of an owner's groups that cBEMissionInterface_isMissionCompleted reports as done.
+// Counts missions of an owner's groups that cBEMissionInterface::isMissionCompleted reports as done.
 int cBEMissionInterface::getNumberCompletedMissionsOnPeak(int owner) const
 {
     int n = 0;
@@ -925,7 +925,7 @@ int cBEMissionInterface::getNumberCompletedMissionsOnPeakByChar(int profile, int
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionID);
+INCLUDE_ASM("be/beintmission", getMissionID__C19cBEMissionInterfacei);
 #ifdef SKIP_ASM
 extern "C" int cBEMissionInterface_getMissionIDOnTrack(cBEMissionInterface* self, int a, int group);
 
@@ -1061,7 +1061,7 @@ void* cBEMissionInterface::getPictureFileName(int id) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_getAudioType);
+INCLUDE_ASM("be/beintmission", getAudioType__19cBEMissionInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the audioType of mission @p id's cBELibrary::missionInfo record, or 0 when the id is unknown.
@@ -1081,7 +1081,7 @@ int cBEMissionInterface::getAudioType(int id)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_addStreamData__FPv);
+INCLUDE_ASM("be/beintmission", addStreamData__19cBEMissionInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: an empty stub that returns at once.
@@ -1095,7 +1095,7 @@ void cBEMissionInterface::addStreamData()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_remStreamData__FPv);
+INCLUDE_ASM("be/beintmission", remStreamData__19cBEMissionInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: an empty stub that returns at once.
@@ -1109,13 +1109,13 @@ void cBEMissionInterface::remStreamData()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_writeToReplayFrame);
+INCLUDE_ASM("be/beintmission", writeToReplayFrame__19cBEMissionInterfaceP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes the mission state of rider 0's character (profile 0) to a replay stream: its 23 collect records (0x114
  * bytes from profile +0x4), its 88 mission flag words (0x160 bytes from +0x118), then the interface's word at +0x8.
  *
- * Each write is vtable slot 1 of @p stream; cBEMissionInterface_readFromReplayFrame reads the same layout.
+ * Each write is vtable slot 1 of @p stream; cBEMissionInterface::readFromReplayFrame reads the same layout.
  *
  * @param stream  the replay frame stream
  */
@@ -1132,7 +1132,7 @@ void cBEMissionInterface::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintmission", cBEMissionInterface_readFromReplayFrame);
+INCLUDE_ASM("be/beintmission", readFromReplayFrame__19cBEMissionInterfaceP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads the mission state of rider 0's character (profile 0) back from a replay stream: 23 collect records (0x114

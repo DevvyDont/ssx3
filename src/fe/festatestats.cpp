@@ -844,7 +844,7 @@ extern "C" void cFEStateStats_fillCourseList(cFEStateStats* self);
  * Does nothing when the box is missing. Mode 0 clears it (cUIListBox_deleteAllEntries) and calls slot 8 with 1. Mode 1 clears it,
  * calls slot 8 with 0 and adds the 2 event ids of cFEStateStats::raceEventIds; mode 2 does the same with the 4 ids of
  * cFEStateStats::freestyleEventIds. Id 4 is added as "kT_CMNBackCountry" by string id, the others by the name
- * cBENewRaceInterface_getModeName1 returns from cBE_getInterface kind
+ * cBENewRaceInterface::getModeName1 returns from cBE_getInterface kind
  * 0; each entry's data is its id. Modes 1 and 2 then call cFEStateStats_fillCourseList.
  */
 void cFEStateStats::fillEventList()
@@ -901,7 +901,7 @@ struct cUIText;
  *
  * Reads the selected "EventList" entry's data (the event key), clears "CourseList" (cUIListBox_deleteAllEntries) and
  * walks the 29 entries of cFEStateStats_courseTable: each with that miEvent and miMode is added with its location name
- * (cBENewRaceInterface_getLocationName on cBE_getInterface kind 0) and its miRankSlot. When the first match's
+ * (cBENewRaceInterface::getLocationName on cBE_getInterface kind 0) and its miRankSlot. When the first match's
  * miRankSlot is in 0..28 it requests those results (cFEStateStats_requestResults), selects course 0 and row 0 of
  * "ResultsMenu". Finally redraws the rows (cFEStateStats_fillResultRows). Likely bug: with no matching entry the
  * first-match copy is never written, so the range test reads an uninitialised local. Returns early when either list box

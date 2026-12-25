@@ -14,9 +14,10 @@
 
 // The reward kinds (names ours): the reward file's tables and cBERewardDB's members in this order, the rewardType of
 // cBEUserAwards::setAward ([O] On Tour's int rewardType; its mpAwardBits has 10 entries) and the kind the reward
-// interface's per-kind dispatchers take. [U] cBERewardDB_initRewards parses tables 0 trophies, 1 medals, 2 peak passes,
-// 3 posters, 4 trading cards, 5 concept arts, 6 videos, 7 toys, 8 cheat characters; cBERewardDB_getRewardName returns
-// nothing for 9; cBEUserAwards_setAward logs 9 as the bolt item (iCharBoltID); cBuyPopupInfo_initBuyReward labels 3 ..
+// interface's per-kind dispatchers take. [U] cBERewardDB::initRewards parses tables 0 trophies, 1 medals, 2 peak
+// passes, 3 posters, 4 trading cards, 5 concept arts, 6 videos, 7 toys, 8 cheat characters; cBERewardDB::getRewardName
+// returns nothing for 9; cBEUserAwards::setAward logs 9 as the bolt item (iCharBoltID); cBuyPopupInfo_initBuyReward
+// labels 3 ..
 // 8 "kT_OVRCMNPosterColon", "kT_OVRCMNCardColon", "kT_OVRCMNArtColon", "kT_OVRCMNVideoColon", "kT_OVRCMNToyColon" and
 // "kT_OVRCMNCheatCharColon"; cFEStateRewardGalleryBase_showReward plays a kRewardVideo in a cFEStateVideoPlayer.
 enum tRewardType {
@@ -35,7 +36,7 @@ enum tRewardType {
 
 // One cheat character's reward record (cBERewardDB::mpCheatChars[mNumCheatChars]). [O] struct tCheatCharInfo (0x10);
 // [U] cFEStateCheatCharSelect_cFEStateCheatCharSelect walks mpCheatChars with a 0x10 stride: mCheatCharID (the byte at
-// 0xF) goes to cBERewardInterface_isCheatCharOwned and mCharIDs, mpIconName is hashed into the texture bank,
+// 0xF) goes to cBERewardInterface::isCheatCharOwned and mCharIDs, mpIconName is hashed into the texture bank,
 // mNameStringID becomes the entry's name (fe/festatecharselect's view sCharEnt_2220).
 struct tCheatCharInfo {
     char* mNameStringID;            // 0x000 [O]; [U] the character's name string id
@@ -87,12 +88,11 @@ struct cBERewardDB {
     int mNumVideos;                   // 0x04C [O]
     int mNumCheatChars;               // 0x050 [O]
 
-    // Methods bound to their retail symbols by asm labels.
-    void purge() __asm__("cBERewardDB_purge");
-    int getRewardName(int type, int idx) const __asm__("cBERewardDB_getRewardName");
-    void init(bool async) __asm__("cBERewardDB_init");
-    void initRewards(char* data) __asm__("cBERewardDB_initRewards");   // [O] signature
-    void update() __asm__("cBERewardDB_update");
+    void purge();
+    int getRewardName(int type, int idx) const;
+    void init(bool async);
+    void initRewards(char* data);   // [O] signature
+    void update();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cBERewardDB();
@@ -199,10 +199,10 @@ CHECK_OFFSET(tToyInfo, _mPad, 0xF);
 CHECK_SIZE(tToyInfo, 0x10);
 
 // One peak pass reward record (cBERewardDB::mpPeakPasses[mNumPeakPasses], 3 per character). [O] struct tPeakPassInfo
-// (0x8); [R] cBERewardDB_getRewardName (type 2) and cBERewardInterface_getPeakPass index the table with an 8-byte
+// (0x8); [R] cBERewardDB::getRewardName (type 2) and cBERewardInterface::getPeakPass index the table with an 8-byte
 // stride (getRewardName returns the first word, the name).
 struct tPeakPassInfo {
-    char* mNameStringID;            // 0x0 [O]; [U] cBERewardDB_getRewardName (type 2) returns it
+    char* mNameStringID;            // 0x0 [O]; [U] cBERewardDB::getRewardName (type 2) returns it
     char* mpTextureFileName;        // 0x4 [O]; [U] cFEStateMountainRoom_loadPeakPass loads this file (cFEBoltFileManager_requestFile's
                                     //     file name) for cFEStateMountainRoom::mpPeakPassInfo
 };
@@ -212,14 +212,14 @@ CHECK_OFFSET(tPeakPassInfo, mpTextureFileName, 0x4);
 CHECK_SIZE(tPeakPassInfo, 0x8);
 
 // One video reward record (cBERewardDB::mpVideos[mNumVideos]). [O] struct tVideoInfo (0x10), the store-item shape
-// above with the video file in place of the texture; [R] cBERewardDB_getRewardName (type 6) and
-// cBERewardInterface_buyVideo index the table with a 0x10 stride.
+// above with the video file in place of the texture; [R] cBERewardDB::getRewardName (type 6) and
+// cBERewardInterface::buyVideo index the table with a 0x10 stride.
 struct tVideoInfo {
-    char* mNameStringID;            // 0x0 [O]; [U] cBERewardDB_getRewardName (type 6) returns it
+    char* mNameStringID;            // 0x0 [O]; [U] cBERewardDB::getRewardName (type 6) returns it
     char* mpVideoFileName;          // 0x4 [O]; [U] cFEStateRewardGalleryBase_showReward hands it to
                                     //     cFEStateVideoPlayer_setVideoSourceFiles
     char* mpIconName;               // 0x8 [O]; [U] cFEStateRewardGalleryVideos_getIconID copies its first 4 chars
-    short mCost;                    // 0xC [O]; [U] cBERewardInterface_buyVideo charges it (lh 0xC)
+    short mCost;                    // 0xC [O]; [U] cBERewardInterface::buyVideo charges it (lh 0xC)
     char mStoreNum;                 // 0xE [O]
     char _mPad;                     // 0xF [O]
 };
@@ -238,7 +238,7 @@ CHECK_SIZE(tVideoInfo, 0x10);
 // [O] On Tour's tTrophyInfo and tMedalInfo are {char* mNameStringID; char* mpTextureFileName; char* mpIconName;}
 // (0xC, with getName / getTextureFileName / getIconName) and tPeakPassInfo is {char* mNameStringID;
 // char* mpTextureFileName;} (0x8, getName / getTextureFileName; defined above); cBERewardInterface::getTrophy / getMedal /
-// getPeakPass return const tTrophyInfo* / tMedalInfo* / tPeakPassInfo*. [R] retail's cBERewardInterface_getTrophy /
+// getPeakPass return const tTrophyInfo* / tMedalInfo* / tPeakPassInfo*. [R] retail's cBERewardInterface::getTrophy /
 // getMedal / getPeakPass (be/beintreward) index the tables with a 0xC / 0xC / 0x8 stride.
 
 struct tTrophyInfo {

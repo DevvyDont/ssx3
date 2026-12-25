@@ -12,7 +12,7 @@
 // derive from it; their getThis functions store the vtables themselves.
 // Evidence:
 //   [R] every interface's getThis allocates 0x10 + its own data and stores its vtable at 0xC; cBEInterface_vtbl
-//       (4 slots, no destructor): cBEInterface_submit, _discard, _writeToReplayFrame, _readFromReplayFrame (all
+//       (4 slots, no destructor): cBEInterface::submit, _discard, _writeToReplayFrame, _readFromReplayFrame (all
 //       empty); the interfaces override submit / discard (cBENewPlayerInterface_vtbl ...) and the replay pair
 //       (cBEMissionInterface_vtbl);
 //   [O] SSX On Tour's DWARF: class cBEInterface { bool bCanSubmit, bDataChanged, bIsActive; virtual submit, discard,
@@ -26,7 +26,7 @@ struct cReplayFramePtr;
 
 // An interface kind, cBE::getInterface's argument. [O] On Tour's enum eBE_Interface, names and values for 0 .. 8;
 // retail has one more interface: [U] the states' getInterface (cBERaceState / cBEPreRaceState / cBEPostRaceState)
-// return cBEBoltInterface_getThis for 9 (kInt_Bolt, name ours), then the mission (10), econ (11), aggression (12) and
+// return cBEBoltInterface::getThis for 9 (kInt_Bolt, name ours), then the mission (10), econ (11), aggression (12) and
 // reward (13) interfaces, each one above On Tour's (which has kInt_Events 13 and kNum_Interfaces 14).
 enum eBE_Interface {
     kInt_Newrace = 0, kInt_Newplayer = 1, kInt_Character = 2, kInt_Stat = 3, kInt_Option = 4, kInt_Save = 5,
@@ -40,12 +40,10 @@ public:
     int bDataChanged;                                            // 0x004 [O] bool; no retail access seen
     int bIsActive;                                               // 0x008 [O] bool; [R] the getThis functions set 0
     // 0x00C: the vptr. Slots [R] cBEInterface_vtbl, names and order [O]:
-    virtual void submit() __asm__("cBEInterface_submit__FPv");   // slot 1 cBEInterface_submit (empty)
-    virtual void discard() __asm__("cBEInterface_discard__FPv"); // slot 2 cBEInterface_discard (empty)
-    virtual void writeToReplayFrame(cReplayFramePtr* data)
-        __asm__("cBEInterface_writeToReplayFrame__FPv");       // slot 3 cBEInterface_writeToReplayFrame (empty)
-    virtual void readFromReplayFrame(cReplayFramePtr* data)
-        __asm__("cBEInterface_readFromReplayFrame__FPv");      // slot 4 cBEInterface_readFromReplayFrame (empty)
+    virtual void submit();   // slot 1 cBEInterface::submit (empty)
+    virtual void discard(); // slot 2 cBEInterface::discard (empty)
+    virtual void writeToReplayFrame(cReplayFramePtr* data);       // slot 3 cBEInterface::writeToReplayFrame (empty)
+    virtual void readFromReplayFrame(cReplayFramePtr* data);      // slot 4 cBEInterface::readFromReplayFrame (empty)
 };
 
 CHECK_OFFSET(cBEInterface, bCanSubmit, 0x000);

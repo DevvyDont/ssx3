@@ -70,8 +70,8 @@ struct cFEStateOnlineCharacterSelect : public cFEStateNet {
                                     //       clears it on "back" (cSetupMan_unconfirmCharacter), or asks "kT_POPUPCMNCancelChallenge"
                                     //       when clear; the input filter cFEStateOnlineCharacterSelect_onInputBegin blocks input while it is set
     int miCharID;                   // 0x6E0 [U] onCreateScreen cFEStateOnlineCharacterSelect_onCreateScreen clears it; onWidgetCreate stores the
-                                    //       player's rider (cBENewPlayerInterface_getPlayerCharID); onWidgetEvent
-                                    //       resets the player interface (cBENewPlayerInterface_setPlayerCheatCharID) when the pick differs from it
+                                    //       player's rider (cBENewPlayerInterface::getPlayerCharID); onWidgetEvent
+                                    //       resets the player interface (cBENewPlayerInterface::setPlayerCheatCharID) when the pick differs from it
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateOnlineCharacterSelect(cUIEngine* pEngine)

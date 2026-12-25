@@ -262,9 +262,9 @@ static inline tBEProfileBolt* getItemK19E7F0(cBECharProfileDB* list, int i)
 /**
  * Queues the loading of the front-end rider's extra textures.
  *
- * Clears +0xCB8, then for each of the character's part entries (cBEBoltDB_getCharBolts / cBEBoltDB_getNumCharBolts on the item database) of
+ * Clears +0xCB8, then for each of the character's part entries (cBEBoltDB::getCharBolts / cBEBoltDB::getNumCharBolts on the item database) of
  * type 6 whose item has no texture file queued yet (cBoltFileIndexManager_getPartTextureFile on cBoltFileIndexManager_instance below 0), builds the file name
- * (cBEBoltInterface_buildBoltModelFileName) and, when there is one, queues it in the front end's file manager (cFEBoltFileManager_requestFile at RealFE + 0x1A70,
+ * (cBEBoltInterface::buildBoltModelFileName) and, when there is one, queues it in the front end's file manager (cFEBoltFileManager_requestFile at RealFE + 0x1A70,
  * kind 11) and records the file slot (cBoltFileIndexManager_setPartTextureFile).
  */
 void cFERider::queueLoadExtraTextures()
@@ -399,7 +399,7 @@ INCLUDE_ASM("fe/ferider", cFERider_cancelAllFiles);
 /**
  * Cancels every file the front-end rider has queued for its items.
  *
- * Needs a profile and character (+0x4, +0x0) set. For each item of the character's list (cBEBoltInterface_getCharProfile), releases a
+ * Needs a profile and character (+0x4, +0x0) set. For each item of the character's list (cBEBoltInterface::getCharProfile), releases a
  * queued texture file (cBoltFileIndexManager_getPartTextureFile / cFEBoltFileManager_releaseFile, slot reset with cBoltFileIndexManager_setPartTextureFile) and a queued model-part file
  * (cBoltFileIndexManager_getModelPartFile / cFEBoltFileManager_releaseFile, reset with cBoltFileIndexManager_setModelPartFile).
  *
@@ -920,7 +920,7 @@ static inline tBEBoltDef* getEntK19F780(cBEBoltDB* db, int i)
  * Applies the variant of each equipped item part to the front-end rider's model and flags its bolt-on FX.
  *
  * Resets the model's parts (cAnimModel::disableAllParts), then for each item of the character's list with flag 0x10 looks up its part
- * entry (cBEBoltDB_findBoltIndex on the item database) and, when its part index (+0x10) is not negative, sets that model part's
+ * entry (cBEBoltDB::findBoltIndex on the item database) and, when its part index (+0x10) is not negative, sets that model part's
  * variant (cAnimModel::setModelPartVariant). Finally sets the first word of the bolt-on FX interface (+0xC74) to 1.
  */
 void cFERider::updateAnimModelParts()
@@ -1039,7 +1039,7 @@ static inline tBEProfileBolt* getItemK19FA78(cBECharProfileDB* list, int i)
  * releases it (cFEBoltFileManager_releaseFile, slot reset to -1) unless the part is of type 6. Sets +0xCB8 (textures ready) only when
  * nothing of type 6 is still queued.
  *
- * @param list  the character's item list, or null to fetch it (cBEBoltInterface_getCharProfile)
+ * @param list  the character's item list, or null to fetch it (cBEBoltInterface::getCharProfile)
  */
 void cFERider::releasePartTextures(cBECharProfileDB* list)
 {
@@ -1096,7 +1096,7 @@ static inline tBEProfileBolt* getItemK19FBE0(cBECharProfileDB* list, int i)
  * Requeues the front-end rider's textures for its equipped items.
  *
  * Cancels the other textures (cFERider_releasePartTextures), clears +0xCB8 and +0xCC0, queues the texture file of every part whose
- * item has flag 0x10 and no queued file (cBEBoltInterface_buildBoltModelFileName name, cFEBoltFileManager_requestFile kind 11) and starts the file manager on the
+ * item has flag 0x10 and no queued file (cBEBoltInterface::buildBoltModelFileName name, cFEBoltFileManager_requestFile kind 11) and starts the file manager on the
  * character's bank (cFEBoltFileManager_startDeferredPartTextureLoads).
  *
  * @param list  the character's item list
@@ -1260,9 +1260,9 @@ INCLUDE_ASM("fe/ferider", cFERider_isDoneLoadingModels);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" int cBEBoltDB_findBoltIndex(void* self, int g, int key);
+void* cBEBoltInterface_getBoltDB_noarg() __asm__("getBoltDB__16cBEBoltInterface");
+extern "C" void* getCharProfile__16cBEBoltInterfaceii(void* self, int a1, int a2);
+extern "C" int findBoltIndex__9cBEBoltDBii(void* self, int g, int key);
 extern "C" int cBoltFileIndexManager_getModelPartFile(void* self, int a1, int a2);
 extern "C" void cBoltFileIndexManager_setModelPartFile(void* self, int bit, int a2, int val);
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
@@ -1295,7 +1295,7 @@ static inline sBoneEnt_A0100* getEntK_A0100(sBoneDb_A0100* db, int i)
 
 static inline sBoneEnt_A0100* getEnt_A0100(sBoneDb_A0100* db, int id, int g)
 {
-    return getEntK_A0100(db, cBEBoltDB_findBoltIndex(db, g, id));
+    return getEntK_A0100(db, findBoltIndex__9cBEBoltDBii(db, g, id));
 }
 
 /**
@@ -1320,7 +1320,7 @@ extern "C" int cFERider_isDoneLoadingModels(int* self)
     }
     int ok = 1;
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
-    cBECharProfileDB* list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, self[1], self[0]);
+    cBECharProfileDB* list = (cBECharProfileDB*)getCharProfile__16cBEBoltInterfaceii(iface, self[1], self[0]);
     int n = list->mNumBolts;
     char* mgr = SSXApp->RealFE->mBoltFileManager;
     for (int i = 0; i < n; i++) {

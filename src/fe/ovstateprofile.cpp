@@ -46,7 +46,7 @@ INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_cOVState_PROFILE);
  * Runs cFEMemCard_cFEMemCard2 (the memory card screen base, type 0), sets the state id (+0xC) to 0x24, installs
  * cOVState_PROFILE_vtbl, stores @p parentOverlay (the overlay to return to) at +0x278 and clears +0x1CC, +0x22C and +0x230.
  * Then turns @p ucActiveControl into a controller index and stores at +0x1CC which player (one, or two in a two-player race)
- * uses that controller (cBENewPlayerInterface_getPlayerCtrlID).
+ * uses that controller (cBENewPlayerInterface::getPlayerCtrlID).
  *
  * Likely bug (also in On Tour): the loop shifts @p ucActiveControl right by the loop counter each pass (1, then 2 more, ...)
  * instead of by 1, so bits 0 and 1 give controllers 0 and 1 but bit 2 gives 1 and bit 3 gives 2.
@@ -433,7 +433,7 @@ static inline unsigned short* GetText_K211BC8(char* key)
  * and backing out.
  *
  * kONKEYBOARDEND (the keyboard finished): widens the typed name (mszEditString of the keyboard mpKeyboard) into the
- * manager's mNewFileName, gives the profile mPlayerIdx that name through cBENewPlayerInterface_setPlayerName on the
+ * manager's mNewFileName, gives the profile mPlayerIdx that name through cBENewPlayerInterface::setPlayerName on the
  * player interface (back-end interface 1), or, for an empty name, the localised "kT_MEMPlayerName" format with the
  * profile number; then calls the interface's submit, starts the save with
  * cMCOverlayManager_writeSetFileType(manager, 1, profile), and sets mIsProcessing, mIsSavePressed and the card state
@@ -443,7 +443,7 @@ static inline unsigned short* GetText_K211BC8(char* key)
  * data becomes both mSlot and the manager's mFileCursor. In card state kCHECKING it opens the name keyboard: on first
  * use builds a cKeyboardPopup ("Keyboard", 1092 bytes) for mpEngine with the state's controller mask, id 55, at most 8
  * and at least 1 character, and a set of keys switched off through cKeyboardPopup_setIncludeKey; then sets its prompt
- * to the localised "kT_KEYUserName", its text to the profile's current name (cBENewPlayerInterface_getPlayerName) and
+ * to the localised "kT_KEYUserName", its text to the profile's current name (cBENewPlayerInterface::getPlayerName) and
  * pushes it as a popup; mProcessingKeyboard is set and mPopupType cleared.
  *
  * kONPREV (back), unless processing or already in card state kDONE: sets mIsCancelPressed, puts the manager in state

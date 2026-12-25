@@ -26,7 +26,7 @@ INCLUDE_ASM("be/bedbreward", __11cBERewardDB);
  * Constructs the reward database: sets the load handle (+0x0) to -1 and zeroes the table pointers and counts.
  *
  * Zeroes +0x4 to +0x24 and +0x2C to +0x4C. It skips +0x28 and +0x50, the cheat-character table and count that
- * cBERewardDB_initRewards fills and cBERewardInterface_getTotalNumCheatChars reads (an oversight; the one instance,
+ * cBERewardDB::initRewards fills and cBERewardInterface::getTotalNumCheatChars reads (an oversight; the one instance,
  * cBELibrary::rewardDB, is a zeroed global anyway).
  */
 cBERewardDB::cBERewardDB()
@@ -57,7 +57,7 @@ cBERewardDB::cBERewardDB()
 INCLUDE_ASM("be/bedbreward", _$_11cBERewardDB);
 #ifdef SKIP_ASM
 /**
- * Destroys the reward database: frees its data with cBERewardDB_purge and deletes the object when bit 0 of g++'s delete flag is set.
+ * Destroys the reward database: frees its data with cBERewardDB::purge and deletes the object when bit 0 of g++'s delete flag is set.
  */
 cBERewardDB::~cBERewardDB()
 {
@@ -66,7 +66,7 @@ cBERewardDB::~cBERewardDB()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbreward", cBERewardDB_initRewards);
+INCLUDE_ASM("be/bedbreward", initRewards__11cBERewardDBPc);
 #ifdef SKIP_ASM
 #define FIXUP(e) if (e) e = mpStrings + ((int)e - 1)
 
@@ -80,8 +80,8 @@ INCLUDE_ASM("be/bedbreward", cBERewardDB_initRewards);
  * to +0x50).
  *
  * After the pairs comes one word, then the string pool (+0x2C, mpStrings). Every non-zero string word is an offset + 1
- * into the pool and becomes strings + (offset - 1). cBERewardDB_init calls it after a synchronous load and
- * cBERewardDB_update calls it once an asynchronous load has finished.
+ * into the pool and becomes strings + (offset - 1). cBERewardDB::init calls it after a synchronous load and
+ * cBERewardDB::update calls it once an asynchronous load has finished.
  *
  * @param data  the loaded reward file (On Tour pFileData)
  */
@@ -205,7 +205,7 @@ void cBERewardDB::initRewards(char* data)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbreward", cBERewardDB_init);
+INCLUDE_ASM("be/bedbreward", init__11cBERewardDBb);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 extern "C" int BXFILE_sizez(int file);
@@ -240,7 +240,7 @@ void cBERewardDB::init(bool async)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbreward", cBERewardDB_purge);
+INCLUDE_ASM("be/bedbreward", purge__11cBERewardDB);
 #ifdef SKIP_ASM
 /**
  * Releases the reward database: cancels its pending file request, frees the loaded rewards file and clears the fields.
@@ -284,7 +284,7 @@ void cBERewardDB::purge()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbreward", cBERewardDB_update);
+INCLUDE_ASM("be/bedbreward", update__11cBERewardDB);
 #ifdef SKIP_ASM
 /**
  * Finishes an asynchronous rewards-file load once the file has arrived.
@@ -292,7 +292,7 @@ INCLUDE_ASM("be/bedbreward", cBERewardDB_update);
  * When the request id at +0x0 is not negative and the front end's loader (SSXApp->RealFE + 0x1A70) reports it done
  * (cFEBoltFileManager_isFileLoaded), parses the loaded data (initRewards with the buffer from
  * cFEBoltFileManager_detachFileData), releases the request (cFEBoltFileManager_releaseFile) and sets +0x0 to -1.
- * cBERewardDB_init starts such a load when called with async set.
+ * cBERewardDB::init starts such a load when called with async set.
  */
 void cBERewardDB::update()
 {
@@ -308,7 +308,7 @@ void cBERewardDB::update()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbreward", cBERewardDB_getRewardName);
+INCLUDE_ASM("be/bedbreward", getRewardName__C11cBERewardDBii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sRec12_AF40 { int id; int f4; int f8; };

@@ -117,7 +117,7 @@ extern "C" int cAI_isRaceFinished(void* ai)
 extern "C" void* cBE_getBE();
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewRaceInterface_getTimeLimit(void* iface, int heat);
+extern "C" int cBENewRaceInterface_getTimeLimit(void* iface, int heat) __asm__("getTimeLimit__C19cBENewRaceInterfacei");
 extern "C" int PcNetCardBegin(struct cOVStateHUD1P* h);                   // pc/net/notice.cpp: the card's drawing
 extern "C" void PcNetCardEnd(void);
 extern "C" void PcNetCardUnderFill(struct cOVStateHUD1P* h, const float argb[4]);   // round HS: under the UI
@@ -136,7 +136,8 @@ extern "C" void cOVState_triggerTextFade(void* state, char* objName, char* animN
 extern "C" void* cAudioInterface_bxAudio(void);
 extern "C" void cSSXAudio_MenuSound(void* audio, int sound);
 extern "C" const char* cBENewRaceInterface_getLocationName1(void* iface);
-extern "C" char* cBECharacterInterface_getShortNameByCharacter(void* iface, int character, int cheat);
+extern "C" char* cBECharacterInterface_getShortNameByCharacter(void* iface, int character, int cheat)
+    __asm__("getShortNameByCharacter__21cBECharacterInterfaceii");
 extern char str_rider_pct_d[];              // the heat standings' objects (cOVState_HEAT_STANDINGS): "rider_%d",
 extern char str_run_1_pct_d[];              // "run_1.%d", "run_2.%d", "total_%d", the "total" head, "title",
 extern char str_run_2_pct_d[];              // "track_event", "help_current0%d", "help_advance", "help_sorry",

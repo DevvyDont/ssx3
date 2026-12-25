@@ -66,13 +66,13 @@ struct cFEStateAudioOptions : public cFEState {
                                     //       onWidgetEvent enable or hide it
     cUIText* mpRequestLineOption;   // 0x068 [O]; [R] 0; [U] ditto
     cUIText* mpPlaylistOption;      // 0x06C [O]; [R] 0; [U] ditto
-    int mCharID;                    // 0x070 [O]; [R] cBENewPlayerInterface_getPlayerCharID(.., userNum); [U] onWidgetEvent
+    int mCharID;                    // 0x070 [O]; [R] cBENewPlayerInterface::getPlayerCharID(.., userNum); [U] onWidgetEvent
                                     //       passes it to the reward interface
     int mInStore;                   // 0x074 [O] (bool); [R] the ctor's inStore; [U] isInStore returns it; onGainFocus /
                                     //       onGainTransition / onWidgetEvent / onWidgetMenu test it
-    int mRadioMode;                 // 0x078 [O] eRadioModeID; [R] cBERewardInterface_getRadioMode(.., userNum, mCharID);
+    int mRadioMode;                 // 0x078 [O] eRadioModeID; [R] cBERewardInterface::getRadioMode(.., userNum, mCharID);
                                     //       [U] onWidgetCreate / onWidgetEvent: the selected mode
-    int mCreatedRequestList;        // 0x07C [O] (bool); [R] cBERewardInterface_getNumSongsInPlayList(..) > 0; [U]
+    int mCreatedRequestList;        // 0x07C [O] (bool); [R] cBERewardInterface::getNumSongsInPlayList(..) > 0; [U]
                                     //       onGainFocus / onGainTransition / onWidgetEvent / onWidgetMenu test it
 
     // The option rows' ids (mMiscData): the four radio modes (eRadioModeID, sound/ssxaudio.h), then this one (names

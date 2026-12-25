@@ -2111,7 +2111,7 @@ INCLUDE_ASM("main/all_in_one_main", cGameLoadStateConquer_onCreateScreen);
  * Creates the controller-layout loading screen ("110ctrl_load") and shows the layout player 1 uses.
  *
  * Adds the screen to the UI engine (+0x10) with this state as owner, keeps it at +0x40 and plays its first frame. Reads
- * the controller mapping of the BE player interface (cBENewPlayerInterface_getControllerMapping(interface 1, 0)) and
+ * the controller mapping of the BE player interface (cBENewPlayerInterface::getControllerMapping(interface 1, 0)) and
  * makes "CtrlPS2_default" and "default_text" visible for mapping 0, "CtrlPS2_pro" and "pro_text" otherwise (widget
  * virtual slot 9). Slot +0x24 (onCreateScreen) of cGameLoadStateConquer_vtbl.
  */
@@ -2799,10 +2799,10 @@ static inline void Fmt_2464E8(char* buf, char* fmt, char* key, void* iface)
  * "Location" gets the peak and location name as in cGameLoadState_widgetCreateMultiP(). The widgets matching the game
  * mode (cBENewRaceInterface_newRace.cGameMode) are shown (setVisible, slot 9, with 1): "Title_Quick_Race/SS/BA/SP/BC"
  * (modes 0/4, 1, 2, 3, 5/6) and "et_race/SS/BA/SP/TChal/PChal" (modes 0, 1, 2, 3, 5, 6), and "ec_beg/inter/expert" by
- * the location's cBENewRaceInterface_getLocationDifficulty() value (0-2). "vert_drop_percent" and "cou_leng_percent"
+ * the location's cBENewRaceInterface::getLocationDifficulty() value (0-2). "vert_drop_percent" and "cou_leng_percent"
  * get "kT_OVRCMNNumberOfFeet" with the location's entry in the 17-entry tables D_0047BB28 and D_0047BAE0. "rider_name"
- * gets the first human rider's short name (cBECharacterInterface_getShortName()), "player_rank_num" gets
- * "kT_OVRCMNLevelNum" with the rider's level (cBEStatInterface_getStatLevel(), or 1 when bit 1 of the rule record
+ * gets the first human rider's short name (cBECharacterInterface::getShortName()), "player_rank_num" gets
+ * "kT_OVRCMNLevelNum" with the rider's level (cBEStatInterface::getStatLevel(), or 1 when bit 1 of the rule record
  * cBERules_mRules[rider] is set), and "map box" takes the portrait texture (mTextureID, clearing mpTextureElem) that
  * cFELoadScreen_loadTexture() loaded into the load screen at +0x48 (its +0x10), when there is one.
  *
@@ -2951,7 +2951,7 @@ template <class F> struct sVEntry_6CF8 {
 extern char str_100[];
 extern char str_0_d[];
 extern char str_00pb[];
-// Inline copy of the BE stat-block getter (cBENetworkInterface_getOpponentAttributes).
+// Inline copy of the BE stat-block getter (cBENetworkInterface::getOpponentAttributes).
 static inline unsigned char* GetStats_6CF8() { return cBENetworkInterface_networkOpt.oppCharacterAttributes; }
 // PORT: the widget name templates are splat-named literals; copied from the symbols as char-array structs.
 struct sName4_6CF8 { char c[4]; };
@@ -2962,16 +2962,17 @@ struct sName5_6CF8 { char c[5]; };
  * Shows one player's level and seven attribute bars on the online load screen.
  *
  * Does nothing unless the game path (newRace.cGamePath) is kGAMEPATH_MULTIPLAYER (online). The level is
- * cBEStatInterface_getStatLevel() for the player's human rider (1 when bit 1 of the rule record cBERules_mRules[rider]
- * is set) and the stats are the rider's seven attributes (cBEStatInterface_getAccel, cBEStatInterface_getEdging,
- * cBEStatInterface_getSpeed, cBEStatInterface_getSpin, cBEStatInterface_getStability, cBEStatInterface_getToughness,
- * cBEStatInterface_getTrick). With a comm system (cCommSystem_mCommSystem) and either player 1 or a ranked game
- * (cBENetworkInterface_networkOpt.bIsRankedGame): a ranked game shows level 8 and all stats 40, the rule bit shows all
- * stats 5, otherwise the level is the sum of oppCharacterAttributes / 35 and the stats come from the BE stat block
- * cBENetworkInterface_networkOpt.oppCharacterAttributes. Writes the level ("%d") into "ranking00" or "ranking01"; for
- * each stat i shows label "<player+1>0<i>" (setVisible 1, text "kT_CMNLvNum" with stat / 5) and sets bar
- * "<player><i>pb" to range 55 (+0x80) and value stat (cUIProgress_setValue()). The picture widget "<player>" takes this
- * player's portrait texture (+0x10 or +0x14 of the load screen at +0x48, loaded by cFELoadScreen_loadTexture()).
+ * cBEStatInterface::getStatLevel() for the player's human rider (1 when bit 1 of the rule record cBERules_mRules[rider]
+ * is set) and the stats are the rider's seven attributes (cBEStatInterface::getAccel, cBEStatInterface::getEdging,
+ * cBEStatInterface::getSpeed, cBEStatInterface::getSpin, cBEStatInterface::getStability,
+ * cBEStatInterface::getToughness, cBEStatInterface::getTrick). With a comm system (cCommSystem_mCommSystem) and either
+ * player 1 or a ranked game (cBENetworkInterface_networkOpt.bIsRankedGame): a ranked game shows level 8 and all stats
+ * 40, the rule bit shows all stats 5, otherwise the level is the sum of oppCharacterAttributes / 35 and the stats come
+ * from the BE stat block cBENetworkInterface_networkOpt.oppCharacterAttributes. Writes the level ("%d") into
+ * "ranking00" or "ranking01"; for each stat i shows label "<player+1>0<i>" (setVisible 1, text "kT_CMNLvNum" with stat
+ * / 5) and sets bar "<player><i>pb" to range 55 (+0x80) and value stat (cUIProgress_setValue()). The picture widget
+ * "<player>" takes this player's portrait texture (+0x10 or +0x14 of the load screen at +0x48, loaded by
+ * cFELoadScreen_loadTexture()).
  * cGameLoadState_onCreateScreen() and cGameLoadState_onGainTransition() call it for players 0 and 1.
  *
  * @param player  the player slot (0 or 1)

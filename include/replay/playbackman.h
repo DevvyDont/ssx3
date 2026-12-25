@@ -86,7 +86,7 @@ struct cPlaybackMan {
     char* SaveFrameData;            // 0x4C [O]; [R] ctor 0; [U] initLocation: new (0x14000, "SaveFrameData"), the block
                                     //       of
                                     //      SaveFramePtr; purgeLocation frees it
-    int NumPlaybackFiles;           // 0x50 [O]; [R] ctor 0; [U] initLocation: cBEMissionInterface_getNumberMissions
+    int NumPlaybackFiles;           // 0x50 [O]; [R] ctor 0; [U] initLocation: cBEMissionInterface::getNumberMissions
     int MaxPlaybackFiles;           // 0x54 [O]; [R] the ctor stores its maxPlaybackFiles argument (cGame_load: 40);
                                     //      [U] initLocation allocates that many tPlaybackFile
     tPlaybackFile* PlaybackFiles;   // 0x58 [O]; [R] ctor 0; [U] initLocation: new (n * 12, "tPlaybackFile")

@@ -127,12 +127,14 @@ extern tBEStatDB cBEStatInterface_currentStat[][10];    // be/beintplayer, [3][1
 extern unsigned char cBEBAGTInterface_stagedTricks[];   // be/beintbagt, [3][10] records of 0x1FE: the riders' ubers
 extern tBEStatDefault cBELibrary_statDefault[];         // be/belibrary: each character's start and maximum levels
 extern char cBELibrary_highScores[];                    // be/belibrary: the 26 top-5 tables (the options save's)
-extern "C" void* cBELibrary_getHighScoreTable(int location, int event);    // be/belibrary: one of them, or null
+extern "C" void* cBELibrary_getHighScoreTable(int location, int event)
+    __asm__("getHighScoreTable__10cBELibraryii");    // be/belibrary: one of them, or null
 int cBELibrary_getProfileIndex(int index);              // be/belibrary: a race rider's profile (2: a computer)
 signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race rider's character
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" char* cBECharacterInterface_getShortNameByCharacter(void* iface, int character, int cheat);
+extern "C" char* cBECharacterInterface_getShortNameByCharacter(void* iface, int character, int cheat)
+    __asm__("getShortNameByCharacter__21cBECharacterInterfaceii");
 extern int cBENewRaceInterface_bIsBamLocation;
 extern "C" unsigned int AIrandom[6];                    // bx/bxrandom.cpp: the AI's shared generator (cBxPseudoRng)
 extern "C" unsigned int BXrandom[6];                    // bx/bxrandom.cpp: the main (presentation) generator's state
@@ -357,8 +359,8 @@ unsigned char sOwnStats[kStatBytes];
 // Round DS (SESSION.md section 37): the uber tricks a race rides with are not the profiles' trick records either but
 // the BAGT interface's staged copy of them (cBEBAGTInterface_stagedTricks, [3 profiles][10 characters] records of
 // 0x1FE bytes: cBEBAGTInterface::discard fills it from the profiles' mTrickChoices; a save's load and the uber-trick
-// store change it), which cBEBAGTInterface_chooseUberVar reads: a career's store choice made a player's uber at level 5
-// another animation on their machine than on the server's (r0.mat at tick 2490, 0.6.2). Pinned with the profiles: the
+// store change it), which cBEBAGTInterface::chooseUberVar reads: a career's store choice made a player's uber at level
+// 5 another animation on their machine than on the server's (r0.mat at tick 2490, 0.6.2). Pinned with the profiles: the
 // boot's records, then each human's own choice from the descriptor (PcRaceDesc::ubers, ApplyUbers).
 enum { kTrickRecordBytes = 0x1FE, kTrickBytes = 3 * 10 * kTrickRecordBytes };
 unsigned char sOwnTricks[kTrickBytes];

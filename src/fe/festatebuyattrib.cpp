@@ -47,7 +47,7 @@ extern "C" void MEM_fill(void* dst, int c, int n);
  * Runs the cUIState constructor cUIState_cUIState() on @p engine, stores mHashName 41 and the vtable, sets mUserNum (+0x44) to
  * 0 and mCtrlBits (+0x15) to rider slot 0's controller mask (cFECustom_getPlayerCtrlMask()), and clears the 0x1C bytes at +0x84. For
  * each of the seven attributes listed in cFEStateBuyAttrib::attributeOrder it stores
- * cBEStatInterface_getStatFromProfile() (player interface, rider 0) at +0x4C[i]
+ * cBEStatInterface::getStatFromProfile() (player interface, rider 0) at +0x4C[i]
  * and that value / 5 (the level) at +0x68[i]. cFECustom_getNextState() creates it.
  *
  * @param engine  the UI engine
@@ -311,7 +311,7 @@ static inline void playFrame_4C30(cFEStateBuyAttrib* s, char* name)
  *
  * Works on the row selected in "AttribMenu". Left (input slot 19) takes back one of the points bought this
  * visit (0x84); right (slot 20) adds one while the level (0x68) is below 11, the bank covers the new total
- * and the points stay below (level + 1) * 5. A point costs cBEEconInterface_getAttribCost(level - 1). A change plays "hl left"
+ * and the points stay below (level + 1) * 5. A point costs cBEEconInterface::getAttribCost(level - 1). A change plays "hl left"
  * or "hl right" with UI sound 1; nothing to take back, level 11 or too little money plays sound 4, while a
  * point at the level boundary is refused silently. Either key refreshes the bars. Nothing happens while the
  * prompt flag (0xA8) is set.
@@ -407,7 +407,7 @@ struct cUIText;
 /**
  * Shows the price of one more point for each of the seven attributes in its "cost%d" text.
  *
- * The price is cBEEconInterface_getAttribCost(level - 1) for the attribute's level (0x68), formatted by getDollarString(); at
+ * The price is cBEEconInterface::getAttribCost(level - 1) for the attribute's level (0x68), formatted by getDollarString(); at
  * level 11 or more the text is hidden instead (setVisible(0), vtable slot 9).
  */
 void cFEStateBuyAttrib::updateCostPerLevel()
@@ -511,7 +511,7 @@ INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_buyExperience);
  *
  * Takes the total cost (+0xA0) from the bank (+0xA4) and zeroes it (cFEStateBuyAttrib_updateTotalCost), clears the
  * prompt flag (+0xA8), hides "PopupGroup" and focuses the attribute menu (+0xAC, vtable entry 7 with 1). For each of
- * the seven attributes it calls cBEEconInterface_buyAttribute(BE interface 11, 0, character,
+ * the seven attributes it calls cBEEconInterface::buyAttribute(BE interface 11, 0, character,
  * cFEStateBuyAttrib::attributeOrder[i]) once per point bought (+0x84), then calls that interface's vtable entry 1;
  * adds the bought points to the experience (+0x4C) and zeroes them, and refreshes the levels, cost per level,
  * experience display and bank. cFEStateBuyAttrib_onPopupEvent calls it

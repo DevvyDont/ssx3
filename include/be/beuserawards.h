@@ -13,7 +13,7 @@
 // tUserAwardsData (0x174): the saved part of the awards log. [O] On Tour's struct tUserAwardsData has exactly these
 // members at exactly these offsets; [R] cBEUserAwards::cBEUserAwards points mpAwardBits[0, 3, 4, 5, 7, 8, 2] at
 // 0x146 / 0x147 / 0x14D / 0x15C / 0x169 / 0x16D / 0x170, the starts of the seven bit arrays below, and
-// cBEUserAwards_clear zeroes the 0x174 bytes (MEM_fill) and stores iCharBoltID = -1.
+// cBEUserAwards::clear zeroes the 0x174 bytes (MEM_fill) and stores iCharBoltID = -1.
 struct tUserAwardsData {
     unsigned int iCash;             // 0x000 [O]; [R] clear zeroes it
     short iCharBoltID;              // 0x004 [O]; [R] clear stores -1 (sh); [U] setAward (reward type 9) stores the item id
@@ -48,14 +48,14 @@ struct cBEUserAwards {
                                     //       [U] getAwardBits returns mpAwardBits[type], setAward passes it to setBit
 
     // Methods bound to their retail symbols by asm labels.
-    void clear() __asm__("cBEUserAwards_clear");
-    int coutBits(int n, unsigned char* bits) __asm__("cBEUserAwards_coutBits");
-    void setBit(int bit, unsigned char* bits) const __asm__("cBEUserAwards_setBit");
-    int isBitSet(int bit, const unsigned char* bits) const __asm__("cBEUserAwards_isBitSet");
-    void setAward(int row, int col, int value) __asm__("cBEUserAwards_setAward");
-    signed char getNumAwards(int row, int column) const __asm__("cBEUserAwards_getNumAwards");
-    const unsigned char* getAwardBits(int i) const __asm__("cBEUserAwards_getAwardBits__FPvi"); // [O] return type
-    int getTotalNumAwards() const __asm__("cBEUserAwards_getTotalNumAwards");
+    void clear();
+    int coutBits(int n, unsigned char* bits);
+    void setBit(int bit, unsigned char* bits) const;
+    int isBitSet(int bit, const unsigned char* bits) const;
+    void setAward(int row, int col, int value);
+    signed char getNumAwards(int row, int column) const;
+    const unsigned char* getAwardBits(int i) const; // [O] return type
+    int getTotalNumAwards() const;
 
     // The constructor under g++ 2.95's own name for it, which the label also gives the host's (the static
     // initializer of be/all_in_one_be calls it by that name).

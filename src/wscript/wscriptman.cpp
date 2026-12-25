@@ -248,7 +248,7 @@ void cWScriptMan::activeSection(unsigned int section)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_setupMissions);
 #ifdef SKIP_ASM
 extern "C" void* cWorld_getMissionScripts(void* world, int i);
-extern "C" tBELocationDB* cBENewRaceInterface_getLocation(void* iface);
+extern "C" tBELocationDB* getLocation__C19cBENewRaceInterface(void* iface);
 extern "C" void cWScriptMan_updateWorld(cWScriptMan* self);
 
 static inline void* wsPlayback8C60()
@@ -285,7 +285,7 @@ void cWScriptMan::setupMissions()
                 addProcess1(i, &defs[j], (i << 16) + i, false);
             }
         }
-        ((cPlaybackMan*)wsPlayback8C60())->initLocation(cBENewRaceInterface_getLocation(iface)->fileName);
+        ((cPlaybackMan*)wsPlayback8C60())->initLocation(getLocation__C19cBENewRaceInterface(iface)->fileName);
     }
     updateWorld();
 }
@@ -2956,7 +2956,7 @@ INCLUDE_ASM("wscript/wscriptman", cCollectPool_collect);
 #ifdef SKIP_ASM
 /**
  * Marks an instance of a collect pool as collected: for the pool entry i (count +0x8, IDs from +0xC) equal to @p id,
- * sets mission bit i of the pool's ID (+0x0) in the BE mission interface (cBEMissionInterface_setBit on
+ * sets mission bit i of the pool's ID (+0x0) in the BE mission interface (cBEMissionInterface::setBit on
  * cBE_getInterface(10)).
  *
  * @param id  the instance's resource ID
@@ -2980,7 +2980,7 @@ void cCollectPool::collect(int id)
 INCLUDE_ASM("wscript/wscriptman", cCollectPool_collectCount);
 #ifdef SKIP_ASM
 /**
- * Returns how many instances of a collect pool are collected: cBEMissionInterface_getCurrentCollectByType for the
+ * Returns how many instances of a collect pool are collected: cBEMissionInterface::getCurrentCollectByType for the
  * pool's ID (+0x0) on cBE_getInterface(10).
  *
  * @param entry  the collect pool
@@ -3012,7 +3012,7 @@ static inline void respawn_C4A8(unsigned int id)
  *
  * Each of the @p size IDs (-1 skipped) is stored in the pool's next entry (InstIds[NumInstIds]). When the race
  * has a game path (cGamePath of cBENewRaceInterface_newRace) or the mission bit for that entry and the pool's PoolId
- * is set (cBEMissionInterface_isBitSet), the instance is removed: its active node (m_pActiveNode), if any, is
+ * is set (cBEMissionInterface::isBitSet), the instance is removed: its active node (m_pActiveNode), if any, is
  * deleted (its virtual destructor) and a cDeadNode ("DeadNode", 0x1C bytes) is created for it.
  *
  * Likely bug: the count is not checked against the pool's 64 entries.

@@ -69,7 +69,8 @@
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void cUIState_showObjSafe(void* self, char* name);
-extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, bool a1);
+extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, bool a1)
+    __asm__("getHumanRider__21cBENewPlayerInterfaceb");
 extern "C" void free(void* p);                         // not <stdlib.h> (common.h's ulong)
 extern int cGameModeMan_iRanking[];
 extern char str_gold[];         // the results' medal icons and help text (cOVState_FINAL_STANDINGS)

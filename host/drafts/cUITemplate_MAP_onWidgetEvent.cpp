@@ -17,7 +17,7 @@ extern "C" void* func_0028B180(void) __asm__("cAudioInterface_bxAudio");
 extern "C" void func_0028F678(void* mgr, int a) __asm__("cSSXAudio_LeaveMapScreen");
 
 void* cBE_getInterface_Fv_raw(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBE_setState(int state);
+extern "C" void cBE_setState(int state) __asm__("setState__3cBEi");
 extern "C" int cBENewRaceInterface_setGameMode(void* iface, int mode);
 extern "C" int cBENewRaceInterface_setGameEvent(void* iface, int event);
 extern "C" void cGameModeMan_initGameMode(void* man, int event);
@@ -329,7 +329,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
         if (cUITemplate_MAP::mMapStyle == 3 && cUITemplate_MAP::mMapState == 0) {
             cGFUserSelectState* st = (cGFUserSelectState*)SSXApp->Game->mCurrentState;
             st->mOverlayDone = 1;
-            st->mNextLocation = *(int*)cBENewRaceInterface_getLocation(iface0);
+            st->mNextLocation = *(int*)getLocation__C19cBENewRaceInterface(iface0);
             func_0028F678(func_0028B180(), 1);
             func_00201868(self);
             return 1;

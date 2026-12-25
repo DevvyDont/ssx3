@@ -57,7 +57,7 @@ extern "C" void cGameConnMan_connect(int a, int b, int c, int d, int e);
  *
  * Takes the peer's address from LobbyMan (the opponent's when hosting, else the host's), stores player 0's character
  * (BE interface 1) in cBENetworkInterface_networkOpt.MyCharacterID[0], gives BE interface 7 the opponent and the
- * persona (cBENetworkInterface_setOpponentName, cBENetworkInterface_setMyName) and calls its submit (virtual slot 1). Then it calls cGameConnMan_connect with the
+ * persona (cBENetworkInterface::setOpponentName, cBENetworkInterface::setMyName) and calls its submit (virtual slot 1). Then it calls cGameConnMan_connect with the
  * peer address and the host flag. LobbyMan_onplaymsg calls it with lobbyman_getGameConnMan's object.
  *
  * @param peerSession  the game-connection object
@@ -3508,7 +3508,7 @@ void LobbyMan_sendPrivateMessage_v(LobbyMan* self, const char* recipient, const 
  *
  * Does nothing when mState is 0. Sets mIsHost to 1, assigns @p name to mOpponent and stores @p matchType in mMatchType.
  * It then formats "%s %d %d %d %d %d %d %d %d %s %d %d %d %d" into a 64-byte buffer: "challenge", the location id
- * (cBENewRaceInterface_getLocationID), cBENewRaceInterface_newRace's cGameMode and cGameEvent,
+ * (cBENewRaceInterface::getLocationID), cBENewRaceInterface_newRace's cGameMode and cGameEvent,
  * cBENetworkInterface_networkOpt.bIsRankedGame, bits 0x40 and 0x100 of D_005308D0, iNumberAI, bit 0x80 of D_005308D0,
  * cCommSystem_getSignature(), then mStats.mWins, mGamesPlayed, mDisconnects and mRank. LobbyMan_sendPrivateMessage() sends it to
  * mOpponent, and mState becomes 22. The first cBE_getInterface__Fv(SSXApp->BE, 7) call's result is unused.

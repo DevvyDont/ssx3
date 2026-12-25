@@ -162,7 +162,7 @@ extern "C" void fitThingToTexture(cUIThing* self, cTextureElement* rect, float s
 INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_updateTrickMenu);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" tBEUber* cBEBAGTInterface_getUberVariants(void* iface, int player, int slot, void* out);
+extern "C" tBEUber* getUberVariants__16cBEBAGTInterfaceiiPi(void* iface, int player, int slot, void* out);
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 extern "C" void fitThingToTexture_2(void* obj, int colour, float a) __asm__("fitThingToTexture");
 
@@ -246,7 +246,7 @@ void cFEStateUberTrick::updateTrickMenu()
         slot = *(signed char*)(rider + 0x18);
     int shown = 0;
     cBEBAGTInterface* iface = (cBEBAGTInterface*)cBE::getBE()->getInterface(6);
-    sGateEntry_3DE0* tbl = (sGateEntry_3DE0*)cBEBAGTInterface_getUberVariants(iface, mUserNum, slot, &count);
+    sGateEntry_3DE0* tbl = (sGateEntry_3DE0*)getUberVariants__16cBEBAGTInterfaceiiPi(iface, mUserNum, slot, &count);
     cur = iface->chooseUberVar(mUserNum, slot, 1);
     for (int j = 0; j < count; j++) {
         if (iface->isUberOffered(mUserNum, slot, j)) {
@@ -359,17 +359,17 @@ struct sWSMPlayer4520 {
 };
 
 
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("getPlayerCharID__C21cBENewPlayerInterfacei");
 
 /**
  * Refreshes the uber-trick screen's price readouts: "cost_num" shows the selected trick's cost and "have_num" the
  * player's money.
  *
  * Takes the selected items' mMiscData of the category menu (+0x4C) and trick menu (+0x50), gets the category's trick
- * table with cBEBAGTInterface_getUberVariants on cBE interface 6 for the player (+0x44), and on the first screen of the state's list
+ * table with cBEBAGTInterface::getUberVariants on cBE interface 6 for the player (+0x44), and on the first screen of the state's list
  * (+0x24) sets "cost_num" to getDollarString of the trick entry's cost (halfword at +0x6 of its 8-byte entry) and
  * "have_num" to getDollarString of cBEEconInterface_getMoney (interface 11) for the player and their character
- * (cBENewPlayerInterface_getPlayerCharID on interface 1). A missing text object is skipped.
+ * (cBENewPlayerInterface::getPlayerCharID on interface 1). A missing text object is skipped.
  * cFEStateUberTrick_onPopupEvent calls it after a trick is bought, cFEStateUberTrick_onWidgetEvent when a trick is
  * highlighted.
  */
@@ -378,7 +378,7 @@ void cFEStateUberTrick::updateTrickMenuEntry()
     signed char categoryIndex = ((sWSMPlayer4520*)mpMainMenu)->rider->slot;
     signed char trickIndex = ((sWSMPlayer4520*)mpTrickMenu)->rider->slot;
     char buf[16];
-    tBEUber* tbl = cBEBAGTInterface_getUberVariants(cBE::getBE()->getInterface(6), mUserNum, categoryIndex, buf);
+    tBEUber* tbl = getUberVariants__16cBEBAGTInterfaceiiPi(cBE::getBE()->getInterface(6), mUserNum, categoryIndex, buf);
     cUIScreen* screen = (cUIScreen*)mScreens.first();
     cUIText* costText = (cUIText*)screen->getObjectByHashName(GetHashValue32("cost_num"));
     if (costText != 0) {
@@ -498,7 +498,7 @@ void cFEStateUberTrick::trickVisible(int on)
 //100%
 INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onCreateScreen);
 #ifdef SKIP_ASM
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("getPlayerCharID__C21cBENewPlayerInterfacei");
 
 
 
@@ -698,7 +698,7 @@ void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicod
  *
  * On kONPOPUPDESTROY, when the popup's mbAccept (+0x6C) is set: subtracts its mInfo.mCost (+0x48) from the character's
  * money (cBEEconInterface_reduceMoney on cBE interface 11), clears flag bit "trick" (the trick menu's selected
- * mMiscData) of the category's entry (the category menu's selected mMiscData) with cBEBAGTInterface_clearUberForSale on interface 6, calls
+ * mMiscData) of the category's entry (the category menu's selected mMiscData) with cBEBAGTInterface::clearUberForSale on interface 6, calls
  * that interface's vtable slot 1, sets "helptext_custom" to "kT_66HELPCustomUber" and refreshes the cost numbers
  * (cFEStateUberTrick_updateTrickMenuEntry). On kONPOPUPDESTROY the trick list is refilled either way
  * (cFEStateUberTrick_updateTrickMenu). Other events do nothing. onPopupEvent slot (+0x8C) of the vtable
@@ -807,7 +807,7 @@ INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" tBEUber* cBEBAGTInterface_getUberVariants_2(void* iface, int rider, int a, int* out)
-    __asm__("cBEBAGTInterface_getUberVariants");
+    __asm__("getUberVariants__16cBEBAGTInterfaceiiPi");
 
 
 // A tARGB built from its four components (A, R, G, B), as setColour takes it.
@@ -847,13 +847,13 @@ static inline void Back_185268(cFEStateUberTrick* self)
  * and the help texts.
  *
  * A widget's menu is its mpParent: the category menu mpMainMenu or the trick menu mpTrickMenu. The category and
- * trick are the menus' selected items' (mpSelected) mMiscData; the trick table (tBEUber) comes from cBEBAGTInterface_getUberVariants on
+ * trick are the menus' selected items' (mpSelected) mMiscData; the trick table (tBEUber) comes from cBEBAGTInterface::getUberVariants on
  * cBE interface 6. "Back" pushes the state that the engine's mpCustom returns from getPrevState (slot 5,
  * cFECustom_getPrevState). onWidgetEvent slot (+0x9C) of the vtable cFEStateUberTrick_vtbl.
  * - 5 (accept) on the category menu: "done" goes back; another item gives the trick menu focus at row 0 (setFocus,
  *   vtable slot 7), runs cFEStateUberTrick_activateTrickMenu and shows the cost display
  *   (cFEStateUberTrick_costVisible) and cFEStateUberTrick_previewVisible's objects. On the trick menu: an unlocked
- *   trick (cBEBAGTInterface_isUberOffered) that is not for sale (cBEBAGTInterface_isUberForSale) becomes the category's trick (cBEBAGTInterface_setSuperUberVar),
+ *   trick (cBEBAGTInterface::isUberOffered) that is not for sale (cBEBAGTInterface::isUberForSale) becomes the category's trick (cBEBAGTInterface::setSuperUberVar),
  *   interface 6 is submitted (slot 1) and the list is refilled (cFEStateUberTrick_updateTrickMenu). Otherwise,
  *   outside game path 0 (newRace.cGamePath) UI sound 4 plays; a trick for sale opens a
  *   "UITRICKBUY" cUIStateBuyPopup (cUIStateBuyPopup_initBuyTrick with the trick's name, cost and the character's money)

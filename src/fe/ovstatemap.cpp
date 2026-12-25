@@ -99,7 +99,7 @@ void cOVState::MAP_onWidgetCreate()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onGainTransition);
 #ifdef SKIP_ASM
-extern "C" int* cBENewRaceInterface_getLocation(void*);
+extern "C" int* getLocation__C19cBENewRaceInterface(void*);
 extern "C" void cOVState_MAP_showIndicators(cOVState_MAP* self);
 extern char kMAPCOLOR_REGULAR_view[] __asm__("kMAPCOLOR_REGULAR");
 struct cUIText;
@@ -125,7 +125,7 @@ bool cOVState_MAP::onGainTransition(bool on)
         cUIThing* menuItem;
         void* ifGame = cBE::getBE()->getInterface(0);
         cBEMissionInterface* ifMap = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
-        int n = ifMap->getNumberSessionsOnTrack(*cBENewRaceInterface_getLocation(ifGame));
+        int n = ifMap->getNumberSessionsOnTrack(*getLocation__C19cBENewRaceInterface(ifGame));
         for (i = 0; i < 8; i++) {
             char buf[0x20];
             unsigned short text[40];
@@ -387,7 +387,7 @@ void cOVState_MAP::setupMapPic()
     void* iface = cBE::getBE()->getInterface(0);
     cFEAsyncManager* mgr = SSXApp->mFEAsyncManager;
     mgr->UnloadFEAsyncFile(mFEAsyncMapFileIndex);
-    mgr->LoadLocationPic(*cBENewRaceInterface_getLocation(iface), mFEAsyncMapFileIndex, true);
+    mgr->LoadLocationPic(*getLocation__C19cBENewRaceInterface(iface), mFEAsyncMapFileIndex, true);
     mMapTextureSet = 0;
 }
 #endif
@@ -649,7 +649,7 @@ void cOVState_MAP::setupPlayerIndicator()
     t3Vector mapPos = self->mpMap->mPosition;
     cRider* rider = SSXApp->Game->AI->Riders[0];
     t4Vector pp = *rider->getPosition();
-    tBEPictureDB bounds = ifMap->getPictureDBRecord(*cBENewRaceInterface_getLocation(ifGame));
+    tBEPictureDB bounds = ifMap->getPictureDBRecord(*getLocation__C19cBENewRaceInterface(ifGame));
     float fx = Absf_96A8((pp.x - bounds.world_topleft_x) / (bounds.world_bottomright_x - bounds.world_topleft_x));
     int px = (int)(fx * 356.0f);
     float fy = Absf_96A8((pp.y - bounds.world_topleft_y) / (bounds.world_bottomright_y - bounds.world_topleft_y));
@@ -731,13 +731,13 @@ void cOVState_MAP::setupLocalSessionList()
     cBEMissionInterface* ifMap = static_cast<cBEMissionInterface*>(cBE::getBE()->getInterface(10));
     void* ifGame = cBE::getBE()->getInterface(0);
     self->mSessionPointsOnPic =
-        ifMap->getNumberSessionsOnTrack(*cBENewRaceInterface_getLocation(ifGame));
+        ifMap->getNumberSessionsOnTrack(*getLocation__C19cBENewRaceInterface(ifGame));
     t3Vector mapPos = self->mpMap->mPosition;
     for (int i = 0; i < self->mSessionPointsOnPic; i++) {
         if (((cPathSys*)gPaths)->isStartpoint(kPATH_START_Session, i + 1) != 0) {
         const tPathStartpoint* sp = cPathSys_getStartpoint(gPaths, 2, i + 1);
         t3Vector spPos = sp->Pos;
-        tBEPictureDB pictureRecord = ifMap->getPictureDBRecord(*cBENewRaceInterface_getLocation(ifGame));
+        tBEPictureDB pictureRecord = ifMap->getPictureDBRecord(*getLocation__C19cBENewRaceInterface(ifGame));
         unsigned int sessionPoint_x;
         {
             float across = Absf_96A8((spPos.x - pictureRecord.world_topleft_x)

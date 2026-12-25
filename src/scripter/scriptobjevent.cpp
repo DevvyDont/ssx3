@@ -35,7 +35,7 @@
 
 #ifdef SKIP_ASM
 extern "C" void cScriptObjEvent_Update(cScriptObjEvent* self);
-extern "C" tBELocationDB* cBENewRaceInterface_getLocation(void* iface);
+extern "C" tBELocationDB* getLocation__C19cBENewRaceInterface(void* iface);
 tSSXScriptHeader* GetSSXScriptHeader(void* pPlayer) __asm__("GetSSXScriptHeader__FPv");
 extern "C" void GetSSXGameEventFrame(void* pPlayer, tSSXFrameGameEvent* out);
 #endif
@@ -274,7 +274,7 @@ void cScriptObjEvent::OnInSeqKeyEvent(cScriptPlayerEntity* obj, int entityType, 
         owner = cSSXScriptEngine_GetTransportWorldSectionID_08E8(ScriptEngine);
     } else {
         cSectionMan* mgr = SSXApp->Game->SectionMan;
-        owner = mgr->getWorldSectionIDFromBELocationID(cBENewRaceInterface_getLocation(iface0)->locationID);
+        owner = mgr->getWorldSectionIDFromBELocationID(getLocation__C19cBENewRaceInterface(iface0)->locationID);
     }
     int i;
     for (i = 0; i < info.numWorldScriptEvent; i++) {

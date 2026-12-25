@@ -67,19 +67,19 @@ extern "C" tMapLocation getPeakMapLocation(int peak, int goalIndex, int kind)
 //100%
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_init);
 #ifdef SKIP_ASM
-extern "C" void* cBENewRaceInterface_getLocation(void* iface);
+extern "C" void* getLocation__C19cBENewRaceInterface(void* iface);
 
 /**
  * Points the map template at the peak of the current race location when the map style is 2 or more.
  *
- * Then cUITemplate_MAP::mPeak = the word at +0x54 of cBENewRaceInterface_getLocation (back-end interface 0); styles 0
+ * Then cUITemplate_MAP::mPeak = the word at +0x54 of cBENewRaceInterface::getLocation (back-end interface 0); styles 0
  * and 1 leave it alone. Called when the map overlays are built (cOVStateManager_triggerOverlay, cOVStateManager_triggerPopup,
  * cOVState_TRANSPORT_cOVState_TRANSPORT_2) and by the credits and main-module code.
  */
 void cUITemplate_MAP::init()
 {
     if (cUITemplate_MAP::mMapStyle >= 2) {
-        cUITemplate_MAP::mPeak = ((const tBELocationDB*)cBENewRaceInterface_getLocation(
+        cUITemplate_MAP::mPeak = ((const tBELocationDB*)getLocation__C19cBENewRaceInterface(
                 cBE::getBE()->getInterface(0)))->segmentID;
     }
 }
@@ -192,7 +192,7 @@ void cUITemplate_MAP::onCreateScreen(void* screen, cUIState* owner)
 //100%
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onWidgetCreate);
 #ifdef SKIP_ASM
-extern "C" void* cBENewRaceInterface_getLocation(void* iface);
+extern "C" void* getLocation__C19cBENewRaceInterface(void* iface);
 extern char str_SP_PeakList[];
 static inline int isLabel2009D0(int id, char* s)
 {
@@ -204,7 +204,7 @@ static inline int isLabel2009D0(int id, char* s)
  * location's peak.
  *
  * Only for the widget whose hash name (mHashName) is "SP_PeakList": with cUITemplate_MAP::mMapStyle 0 or 1 it selects
- * index 2; otherwise 2 minus the low byte of the peak (segmentID) of cBENewRaceInterface_getLocation (race
+ * index 2; otherwise 2 minus the low byte of the peak (segmentID) of cBENewRaceInterface::getLocation (race
  * interface 0), so the list runs
  * from the last peak to the first.
  *
@@ -217,7 +217,7 @@ void cUITemplate_MAP::onWidgetCreate(cUIThing* menu)
         if (cUITemplate_MAP::mMapStyle < cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP) {
             ((cUIMenu*)menu)->setSelectedByIndex(2);
         } else {
-            const tBELocationDB* location = (const tBELocationDB*)cBENewRaceInterface_getLocation(iface);
+            const tBELocationDB* location = (const tBELocationDB*)getLocation__C19cBENewRaceInterface(iface);
             ((cUIMenu*)menu)->setSelectedByIndex(2 - (unsigned char)location->segmentID);
         }
     }
@@ -296,7 +296,7 @@ void cUITemplate_MAP::onDestroyScreen()
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_isMapEventCompleted);
 #ifdef SKIP_ASM
 int cBERewardInterface_getTrackMedal(void* self, int player, int charID, int mode, int track)
-    __asm__("cBERewardInterface_getTrackMedal__FPviiii");
+    __asm__("getTrackMedal__C18cBERewardInterfaceiiii");
 // PORT: the unit declares cBENewPlayerInterface_isEventLocked as returning int; its result is negated as a bool here.
 bool cBENewPlayerInterface_isEventLocked_b(void* iface, int player, int charID, int x) __asm__("cBENewPlayerInterface_isEventLocked");
 
@@ -309,7 +309,7 @@ bool cBENewPlayerInterface_isEventLocked_b(void* iface, int player, int charID, 
  * Track kMAX_LOCATIONS (no location) never is. kGAMEEVENT_RIVALTIME maps @p peak (kPEAK_1 .. kPEAK_3) to
  * kGAMEEVENT_TIME_PEAK1 .. 3 and kGAMEEVENT_RIVALPOINTS to kGAMEEVENT_POINTS_PEAK1 .. 3, and counts as done when
  * cBENewPlayerInterface_isEventLocked reports that event unlocked for character cBELibrary_getCharacterID(0); any other
- * kind is done when cBERewardInterface_getTrackMedal returns a medal (not kMEDAL_NONE) for its kind and track. The
+ * kind is done when cBERewardInterface::getTrackMedal returns a medal (not kMEDAL_NONE) for its kind and track. The
  * location is taken by value (a 0x6C-byte tMapLocation).
  *
  * @param ev    the map location: track (+0x0) and event kind (+0x8) (On Tour tMapLocation)
@@ -739,7 +739,7 @@ void cUITemplate_MAP::onUpdate()
         char buf[0x20];
         sprintf(buf, str_Ppct_dyou_are_here, i + 1);
         if (mMapTextureSet != 0 && cUITemplate_MAP::mMapState == 0
-            && i == ((const tBELocationDB*)cBENewRaceInterface_getLocation(iface))->segmentID
+            && i == ((const tBELocationDB*)getLocation__C19cBENewRaceInterface(iface))->segmentID
             && mShowInfo == 0 && cUITemplate_MAP::mMapStyle >= cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP)
             mpUIState->showObjSafe(buf);
         else
@@ -2154,20 +2154,20 @@ static inline void* getObj_207430(cUITemplate_MAP* self, char* name)
  * are shown with map styles kMAPSTYLE_PAUSE_MAP and up and the "SE_check%d" ticks mirror the completion flags, all
  * other boxes are hidden.
  *
- * "SE_Run" gets the location name (cBENewRaceInterface_getLocationName); locations kLOCATION_HUB_A .. kLOCATION_HUB_E
+ * "SE_Run" gets the location name (cBENewRaceInterface::getLocationName); locations kLOCATION_HUB_A .. kLOCATION_HUB_E
  * are stations (event type kGAMEEVENT_FREERIDE,
  * help kT_CMNHELPStations). Otherwise the help text is the entry's own key when it has one, else depends on the event
  * type: kGAMEEVENT_RIVALTIME and kGAMEEVENT_RIVALPOINTS (rival races) show kT_HELPChalAvail or kT_HELPLockCompRace /
  * kT_HELPLockCompFree by the unlock flag; the time and points peak events build "kT_HELPLockCompEvent" around the
  * location name (the second with the "%S Jam" format) through the FE locale. Event type kGAMEEVENT_FREERIDE is resolved
- * with cBENewRaceInterface_getLocationDefaultGameEvent. "SE_Event" and "PEAKno" then name the event type (race,
+ * with cBENewRaceInterface::getLocationDefaultGameEvent. "SE_Event" and "PEAKno" then name the event type (race,
  * slopestyle, superpipe, big air, rival challenge, kT_MAPChal10 / kT_MAPChal9 with "Rival", freeride). In map state
  * kMAPSTATE_SELECTLOCATION the path named at +0x55 of the entry is shown (cUITemplate_MAP_showEventPath).
  *
  * For freeride the two data rows show collectibles found / total (cBEMissionInterface_getCurrentCollectForSection, cBEMissionInterface_getTotalCollectForSection) and big challenges done
- * / total (cBEMissionInterface_getNumberCompletedMissionsOnTrack, cBEMissionInterface_getNumberMissionsOnTrack, "N/A" when there are none); otherwise the medal
- * (cBERewardInterface_getTrackMedal through cUITemplate_MAP_getMedalStr, or kT_CMNNoMedal) and the top time (races,
- * formatted by formatMinutesSeconds) or top score (cBEScoreInterface_getHighScore), with str_dash for no result.
+ * / total (cBEMissionInterface::getNumberCompletedMissionsOnTrack, cBEMissionInterface_getNumberMissionsOnTrack, "N/A" when there are none); otherwise the medal
+ * (cBERewardInterface::getTrackMedal through cUITemplate_MAP_getMedalStr, or kT_CMNNoMedal) and the top time (races,
+ * formatted by formatMinutesSeconds) or top score (cBEScoreInterface::getHighScore), with str_dash for no result.
  */
 void cUITemplate_MAP::setupLocationInfo()
 {

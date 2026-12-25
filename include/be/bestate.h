@@ -50,7 +50,7 @@ struct cBEState {
     virtual void onEnter() = 0;
 
     // Methods bound to their retail symbols by asm labels.
-    void gotoNextState() __asm__("cBEState_gotoNextState");
+    void gotoNextState();
 
     static cBE* pBE __asm__("cBEState_pBE");
 };
@@ -61,14 +61,14 @@ CHECK_SIZE(cBEState, 0x8);
 struct cBEPreRaceState : cBEState {
     // inherited from cBEState: nextState (0x0), the vptr (0x4)
 
-    cBEPreRaceState() __asm__("cBEPreRaceState_cBEPreRaceState");
+    cBEPreRaceState();
     cBEPreRaceState(int next) : cBEState(next) {}
 
     // The cBEState virtuals it overrides (cBEPreRaceState_vtbl slots 1-4).
     virtual void* getInterface(int kind) __asm__("cBEPreRaceState_getInterface");
-    virtual void purgeState() __asm__("cBEPreRaceState_purgeState");
-    virtual void onExit() __asm__("cBEPreRaceState_onExit");
-    virtual void onEnter() __asm__("cBEPreRaceState_onEnter");
+    virtual void purgeState();
+    virtual void onExit();
+    virtual void onEnter();
 
     // Methods bound to their retail symbols by asm labels.
     static cBEState* getState(int nextState) __asm__("cBEPreRaceState_getState__FPv");
@@ -82,14 +82,14 @@ RETAIL_VTABLE_ALIAS("_vt$15cBEPreRaceState", "cBEPreRaceState_vtbl")
 struct cBERaceState : cBEState {
     // inherited from cBEState: nextState (0x0), the vptr (0x4)
 
-    cBERaceState() __asm__("cBERaceState_cBERaceState");
+    cBERaceState();
     cBERaceState(int next) : cBEState(next) {}
 
     // The cBEState virtuals it overrides (cBERaceState_vtbl slots 1-4).
     virtual void* getInterface(int kind) __asm__("cBERaceState_getInterface");
-    virtual void purgeState() __asm__("cBERaceState_purgeState");
-    virtual void onExit() __asm__("cBERaceState_onExit");
-    virtual void onEnter() __asm__("cBERaceState_onEnter");
+    virtual void purgeState();
+    virtual void onExit();
+    virtual void onEnter();
 
     // Methods bound to their retail symbols by asm labels.
     static cBEState* getState(int nextState) __asm__("cBERaceState_getState__FPv");
@@ -103,14 +103,14 @@ RETAIL_VTABLE_ALIAS("_vt$12cBERaceState", "cBERaceState_vtbl")
 struct cBEPostRaceState : cBEState {
     // inherited from cBEState: nextState (0x0), the vptr (0x4)
 
-    cBEPostRaceState() __asm__("cBEPostRaceState_cBEPostRaceState");
+    cBEPostRaceState();
     cBEPostRaceState(int next) : cBEState(next) {}
 
     // The cBEState virtuals it overrides (cBEPostRaceState_vtbl slots 1-4).
     virtual void* getInterface(int kind) __asm__("cBEPostRaceState_getInterface");
-    virtual void purgeState() __asm__("cBEPostRaceState_purgeState");
-    virtual void onExit() __asm__("cBEPostRaceState_onExit");
-    virtual void onEnter() __asm__("cBEPostRaceState_onEnter");
+    virtual void purgeState();
+    virtual void onExit();
+    virtual void onEnter();
 
     // Methods bound to their retail symbols by asm labels.
     static cBEState* getState(int nextState) __asm__("cBEPostRaceState_getState__FPv");

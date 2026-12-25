@@ -208,7 +208,7 @@ RETAIL_VTABLE_ALIAS("_vt$25cFEStateRewardGalleryBase", "cFEStateRewardGalleryBas
 //       Posters 2772 = 0xAD4 (0xAD0: 43 entries), TradingCards 3064 = 0xBF8 (0xBF4: 116), ConceptArts 3000 = 0xBB8
 //       (0xBB4: 100), Videos 2608 = 0xA30 (0xA2C: 2), Toys 2712 = 0xA98 (0xA94: 28), CheatChars 2712 = 0xA98 (0xA94: 28).
 //   [O] On Tour: mpDB<Rewards> at 0xA24, mp<Rewards>[N] at 0xA28 with the same N.
-// [U] allocRewards stores the database array (cBERewardInterface_getDB() + a per-type offset) at 0xA24 and fills
+// [U] allocRewards stores the database array (cBERewardInterface::getDB() + a per-type offset) at 0xA24 and fills
 // mNumTotalRewards entries of the list (database + i * entry size); purgeRewards clears all three again; getIconID /
 // getReward / getTextureElement index the list. getRewardCost / getRewardStoreNum / getRewardName take the reward, not
 // a member. Vtables (46 slots each; own slots 1 dtor, 25 getIconsFileName, 26 getIconID (CheatChars: 27

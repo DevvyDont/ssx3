@@ -184,10 +184,10 @@ struct sLensItem_CCB8 {
  * Rebuilds a bolt-on effect set from the character's equipment: makes sure every needed emitter exists and releases the
  * rest.
  *
- * Finds the character record: for a rider (+0x4) cBEBoltInterface_getRiderCharProfile with its kRiderVt_getAIIndex and the id from
- * cRider::getCheatIdentity (cRider::getIdentity below 10); for a front-end character (+0x8) cBEBoltInterface_getCharProfile with the
- * current UI state's +0x44 and the id. Then walks the character's 0x38-byte bolt definitions (cBEBoltDB_getNumCharBolts count,
- * cBEBoltDB_getCharBolts) and, for each one with a kind (+0x11, not -1) whose part is fitted (the record's table at +0x288 for
+ * Finds the character record: for a rider (+0x4) cBEBoltInterface::getRiderCharProfile with its kRiderVt_getAIIndex and the id from
+ * cRider::getCheatIdentity (cRider::getIdentity below 10); for a front-end character (+0x8) cBEBoltInterface::getCharProfile with the
+ * current UI state's +0x44 and the id. Then walks the character's 0x38-byte bolt definitions (cBEBoltDB::getNumCharBolts count,
+ * cBEBoltDB::getCharBolts) and, for each one with a kind (+0x11, not -1) whose part is fitted (the record's table at +0x288 for
  * slot +0x4; normal characters below 10 also need flag 0x10), marks cBoltOnFXInterface_findOrCreateEntry's entry for each of its two items
  * (+0x12, +0x13) as used; kinds of 50 and up use kinds k-50 and k-49. Unused entries' emitters are released with
  * cAttachedEmitterFX_deleteEmitter. Clears the dirty flag (+0x0).

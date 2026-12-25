@@ -31,9 +31,9 @@
 cBEInterface* cBENewRaceInterface_getThis();
 
 //100%
-INCLUDE_ASM("be/belibrary", cBELibrary_cBELibrary);
+INCLUDE_ASM("be/belibrary", __10cBELibrary);
 #ifdef SKIP_ASM
-extern "C" void cBELibrary_loadData();
+extern "C" void loadData__10cBELibrary();
 struct sStatDefaults_149860
 {
     int v[0xA28 / 4];
@@ -44,9 +44,9 @@ extern sStatDefaults_149860 kHighScoresDefault;
 /**
  * Constructs the BE library: resets its data tables and creates every BE interface singleton.
  *
- * Calls cBELibrary_loadData() (resets the character, player and profile tables), copies the default score tables (26
+ * Calls cBELibrary::loadData() (resets the character, player and profile tables), copies the default score tables (26
  * entries of 0x64 bytes, kHighScoresDefault) into cBELibrary_highScores, then calls each interface's getThis(): new race, new
- * player, character, stat, option, save, BAGT, network, score, bolt (cBEBoltInterface_getThis), mission, econ, aggression
+ * player, character, stat, option, save, BAGT, network, score, bolt (cBEBoltInterface::getThis), mission, econ, aggression
  * and reward.
  */
 cBELibrary::cBELibrary()
@@ -76,7 +76,7 @@ INCLUDE_ASM("be/belibrary", _$_10cBELibrary);
 /**
  * Destroys the BE library: frees every BE interface singleton.
  *
- * Each interface is deleted (none has a destructor) and its pointer cleared; cBESaveInterface_purgeInterface() does
+ * Each interface is deleted (none has a destructor) and its pointer cleared; cBESaveInterface::purgeInterface() does
  * the save interface and frees its save buffer.
  */
 cBELibrary::~cBELibrary()
@@ -112,7 +112,7 @@ cBELibrary::~cBELibrary()
 #endif
 
 //100%
-INCLUDE_ASM("be/belibrary", cBELibrary_newProfile);
+INCLUDE_ASM("be/belibrary", newProfile__10cBELibraryc);
 #ifdef SKIP_ASM
 /**
  * Resets a player profile to a new one: clears its player entry, names it "Player n", re-initialises its character
@@ -120,9 +120,9 @@ INCLUDE_ASM("be/belibrary", cBELibrary_newProfile);
  *
  * Zeroes the 0x1C-byte entry @p idx of cBELibrary_playerDB, sets iUseDualShock and cCharacterID 4,
  * and formats the localised kT_MEMPlayerName string (looked up through the FE locale's vtable) with @p idx + 1 as its
- * name. Then calls cBEProfileLib_init on profile @p idx of cBELibrary::profileLib and the discard virtual (vtable slot
- * 2) of the player (cBENewPlayerInterface_getThis), stat and BAGT interfaces. cBE's wrapper cBE_newProfile calls it on
- * cBE_library.
+ * name. Then calls cBEProfileLib::init on profile @p idx of cBELibrary::profileLib and the discard virtual (vtable slot
+ * 2) of the player (cBENewPlayerInterface::getThis), stat and BAGT interfaces. cBE's wrapper cBE::newProfile calls it
+ * on cBE_library.
  *
  * @param idx  the profile slot (On Tour index)
  */
@@ -144,7 +144,7 @@ void cBELibrary::newProfile(char idx)
 #endif
 
 //100%
-INCLUDE_ASM("be/belibrary", cBELibrary_loadData);
+INCLUDE_ASM("be/belibrary", loadData__10cBELibrary);
 #ifdef SKIP_ASM
 extern "C" void* FILE_load(const char* name, int flags);
 extern "C" void func_0041605C(void* dst, void* src, int n);
@@ -171,11 +171,11 @@ extern int cBELibrary_grabPointsDB[0x2A8 / 4];
 /**
  * Sets up the career databases at boot: rewards, race and player setup, character data, profiles and grab points.
  *
- * cBEBoltDB_load and cBERewardDB_init first; the race DB gets riders 0-5 in order and the 6 player entries are cleared
- * (character slot flag set, byte +0x11 = 4). The character file is copied into cBELibrary_characterDB (0x550 bytes) and freed;
- * cBELibrary_statDefault gets each character's id, its 7 base stats from cBELibrary_IPCharacterStats plus 5, and 11
- * for the maxima. cBELibrary::optionDB is cleared, the profiles of the 3 profile slots are initialised
- * (cBEProfileLib_init with reload), and cBELibrary_grabPointsDB
+ * cBEBoltDB::load and cBERewardDB::init first; the race DB gets riders 0-5 in order and the 6 player entries are
+ * cleared (character slot flag set, byte +0x11 = 4). The character file is copied into cBELibrary_characterDB (0x550
+ * bytes) and freed; cBELibrary_statDefault gets each character's id, its 7 base stats from cBELibrary_IPCharacterStats
+ * plus 5, and 11 for the maxima. cBELibrary::optionDB is cleared, the profiles of the 3 profile slots are initialised
+ * (cBEProfileLib::init with reload), and cBELibrary_grabPointsDB
  * is filled with the {points, points per second} pairs.
  */
 void cBELibrary::loadData()
@@ -391,10 +391,10 @@ void cBELibrary::loadData()
 
 
 //100%
-INCLUDE_ASM("be/belibrary", cBELibrary_debugReloadData);
+INCLUDE_ASM("be/belibrary", debugReloadData__10cBELibrary);
 #ifdef SKIP_ASM
 /**
- * Does nothing (an empty function; cBE_reloadData calls it with cBE_library).
+ * Does nothing (an empty function; cBE::reloadData calls it with cBE_library).
  */
 void cBELibrary::debugReloadData() {
 
@@ -424,7 +424,7 @@ signed char cBELibrary_getCharacterID(int index)
 #endif
 
 //100%
-INCLUDE_ASM("be/belibrary", cBELibrary_getCheatCharacterID);
+INCLUDE_ASM("be/belibrary", getCheatCharacterID__10cBELibraryi);
 #ifdef SKIP_ASM
 /**
  * Returns the cheat character selected for a race rider, from the rider's player record.
@@ -493,7 +493,7 @@ int cBELibrary_getRiderIndex(int flag)
 #endif
 
 //100%
-INCLUDE_ASM("be/belibrary", cBELibrary_printMemory);
+INCLUDE_ASM("be/belibrary", printMemory__10cBELibrary);
 #ifdef SKIP_ASM
 /**
  * Does nothing (an empty function; nothing calls it).
@@ -609,7 +609,7 @@ extern "C" void cBELibrary_readFromData(char* data)
 #endif
 
 //100%
-INCLUDE_ASM("be/belibrary", cBELibrary_getHighScoreTable);
+INCLUDE_ASM("be/belibrary", getHighScoreTable__10cBELibraryii);
 #ifdef SKIP_ASM
 struct sScoreTable_0014AB20 {
     char data[0x64];

@@ -111,7 +111,7 @@ extern "C" void __sti__all_in_one_be_cpp(int init, int prio)
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEInterface_submit__FPv);
+INCLUDE_ASM("be/all_in_one_be", submit__12cBEInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base back-end interface's submit (vtable slot 1 of cBEInterface's vtable cBEInterface_vtbl).
@@ -122,7 +122,7 @@ void cBEInterface::submit()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEInterface_discard__FPv);
+INCLUDE_ASM("be/all_in_one_be", discard__12cBEInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base back-end interface's discard (vtable slot 2 of cBEInterface's vtable cBEInterface_vtbl).
@@ -133,7 +133,7 @@ void cBEInterface::discard()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEInterface_writeToReplayFrame__FPv);
+INCLUDE_ASM("be/all_in_one_be", writeToReplayFrame__12cBEInterfaceP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes nothing to the replay frame: cBEInterface's writeToReplayFrame has an empty body.
@@ -144,7 +144,7 @@ void cBEInterface::writeToReplayFrame(cReplayFramePtr*)
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEInterface_readFromReplayFrame__FPv);
+INCLUDE_ASM("be/all_in_one_be", readFromReplayFrame__12cBEInterfaceP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads nothing from the replay frame: cBEInterface's readFromReplayFrame has an empty body.
@@ -155,7 +155,7 @@ void cBEInterface::readFromReplayFrame(cReplayFramePtr*)
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_purgeInterface);
+INCLUDE_ASM("be/all_in_one_be", purgeInterface__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Frees the new-race interface singleton cBENewRaceInterface_instance (a plain delete) and clears it.
@@ -167,7 +167,7 @@ void cBENewRaceInterface::purgeInterface()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_getNumberRiders);
+INCLUDE_ASM("be/all_in_one_be", getNumberRiders__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the number of riders in the race being set up: cBENewRaceInterface_newRace.iNumberRiders.
@@ -179,7 +179,7 @@ int cBENewRaceInterface::getNumberRiders() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_getNumberHumans);
+INCLUDE_ASM("be/all_in_one_be", getNumberHumans__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the number of human riders in the race being set up: cBENewRaceInterface_newRace.iNumberHumans.
@@ -191,7 +191,7 @@ int cBENewRaceInterface::getNumberHumans() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_getAIRiders_Num);
+INCLUDE_ASM("be/all_in_one_be", getAIRiders_Num__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the number of AI riders in the race being set up: cBENewRaceInterface_newRace.iNumberAI.
@@ -203,7 +203,7 @@ int cBENewRaceInterface::getAIRiders_Num() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_getNumberMission);
+INCLUDE_ASM("be/all_in_one_be", getNumberMission__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the number of mission riders in the race being set up: cBENewRaceInterface_newRace.iNumberMissionRiders.
@@ -215,7 +215,7 @@ int cBENewRaceInterface::getNumberMission() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_setRaceTime);
+INCLUDE_ASM("be/all_in_one_be", setRaceTime__19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Sets cBENewRaceInterface_newRace.iRaceTime to @p raceTime (@p self is unused).
@@ -228,10 +228,10 @@ void cBENewRaceInterface::setRaceTime(int raceTime)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_getRaceTime);
+INCLUDE_ASM("be/all_in_one_be", getRaceTime__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
- * Returns cBENewRaceInterface_newRace.iRaceTime (set by cBENewRaceInterface_setRaceTime).
+ * Returns cBENewRaceInterface_newRace.iRaceTime (set by cBENewRaceInterface::setRaceTime).
  *
  * @return the race time
  */
@@ -240,7 +240,7 @@ int cBENewRaceInterface::getRaceTime() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_getGameMode);
+INCLUDE_ASM("be/all_in_one_be", getGameMode__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the race's game mode: the signed byte cBENewRaceInterface_newRace.cGameMode (set by
@@ -253,7 +253,7 @@ int cBENewRaceInterface::getGameMode() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_getGameEvent);
+INCLUDE_ASM("be/all_in_one_be", getGameEvent__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the race's game event: the signed byte cBENewRaceInterface_newRace.cGameEvent (set by
@@ -266,7 +266,7 @@ int cBENewRaceInterface::getGameEvent() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_getGamePath);
+INCLUDE_ASM("be/all_in_one_be", getGamePath__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the race's game path: the signed byte cBENewRaceInterface_newRace.cGamePath (0, 1, 2 = online; set by
@@ -279,14 +279,14 @@ int cBENewRaceInterface::getGamePath() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_setLocationID);
+INCLUDE_ASM("be/all_in_one_be", setLocationID__19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Sets the race's location: cBENewRaceInterface_newRace.iLocationIdx = @p locationIndex, and sets the flag
  * cBENewRaceInterface::bIsBamLocation to 1.
  *
- * cBENewRaceInterface::bIsBamLocation is read by cBENewRaceInterface_isDebugBAMLocation and cleared by
- * cBENewRaceInterface_setDebugNonBAMLocation (it sits where On Tour keeps
+ * cBENewRaceInterface::bIsBamLocation is read by cBENewRaceInterface::isDebugBAMLocation and cleared by
+ * cBENewRaceInterface::setDebugNonBAMLocation (it sits where On Tour keeps
  * cBENewRaceInterface::bIsBamLocation). @p self is unused.
  *
  * @param locationIndex  the location index
@@ -298,7 +298,7 @@ void cBENewRaceInterface::setLocationID(int locationIndex)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_setNextLocationID);
+INCLUDE_ASM("be/all_in_one_be", setNextLocationID__19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Stores @p nextLocation in cBENewRaceInterface::mNextLocation (@p self is unused).
@@ -311,10 +311,10 @@ void cBENewRaceInterface::setNextLocationID(int nextLocation)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_getNextLocationID);
+INCLUDE_ASM("be/all_in_one_be", getNextLocationID__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
- * Returns cBENewRaceInterface::mNextLocation (set by cBENewRaceInterface_setNextLocationID).
+ * Returns cBENewRaceInterface::mNextLocation (set by cBENewRaceInterface::setNextLocationID).
  *
  * @return the next location
  */
@@ -323,11 +323,11 @@ int cBENewRaceInterface::getNextLocationID() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_isDebugBAMLocation);
+INCLUDE_ASM("be/all_in_one_be", isDebugBAMLocation__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the flag cBENewRaceInterface::bIsBamLocation: set by cBENewRaceInterface_setLocationID when a location is
- * chosen, cleared by cBENewRaceInterface_setDebugNonBAMLocation.
+ * Returns the flag cBENewRaceInterface::bIsBamLocation: set by cBENewRaceInterface::setLocationID when a location is
+ * chosen, cleared by cBENewRaceInterface::setDebugNonBAMLocation.
  *
  * @return the flag
  */
@@ -336,18 +336,18 @@ int cBENewRaceInterface::isDebugBAMLocation() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_setDebugNonBAMLocation);
+INCLUDE_ASM("be/all_in_one_be", setDebugNonBAMLocation__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
- * Clears the flag cBENewRaceInterface::bIsBamLocation (see cBENewRaceInterface_setLocationID and
- * cBENewRaceInterface_isDebugBAMLocation).
+ * Clears the flag cBENewRaceInterface::bIsBamLocation (see cBENewRaceInterface::setLocationID and
+ * cBENewRaceInterface::isDebugBAMLocation).
  */
 void cBENewRaceInterface::setDebugNonBAMLocation() {
     cBENewRaceInterface::bIsBamLocation = 0;
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_setCmdLineTrack);
+INCLUDE_ASM("be/all_in_one_be", setCmdLineTrack__19cBENewRaceInterfacePCc);
 #ifdef SKIP_ASM
 extern "C" void cBXString_operatorE1(int* string, const char* src);
 
@@ -371,7 +371,7 @@ extern "C" void cBXString_cBXString1(void*, int*);
 
 /**
  * Returns a copy of the static string cBENewRaceInterface::commandLineTrack (set by
- * cBENewRaceInterface_setCmdLineTrack): copy-constructs @p self from it.
+ * cBENewRaceInterface::setCmdLineTrack): copy-constructs @p self from it.
  *
  * @return @p self, the returned cBXString
  */
@@ -382,7 +382,7 @@ void* cBENewRaceInterface::getCmdLineTrack()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_setNewRaceActive);
+INCLUDE_ASM("be/all_in_one_be", setNewRaceActive__19cBENewRaceInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets bIsActive (+0x8) of the new-race interface singleton cBENewRaceInterface_instance to @p isActive.
@@ -394,12 +394,12 @@ void cBENewRaceInterface::setNewRaceActive(bool isActive) {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewRaceInterface_cBENewRaceInterface);
+INCLUDE_ASM("be/all_in_one_be", __19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Constructs the new-race interface in place (its vptr at +0xC: cBENewRaceInterface_vtbl).
  *
- * The vtable's submit and discard (slots 1, 2) are cBENewRaceInterface_submit and cBENewRaceInterface_discard; the
+ * The vtable's submit and discard (slots 1, 2) are cBENewRaceInterface::submit and cBENewRaceInterface::discard; the
  * replay slots are cBEInterface's.
  */
 cBENewRaceInterface::cBENewRaceInterface()
@@ -407,7 +407,7 @@ cBENewRaceInterface::cBENewRaceInterface()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewPlayerInterface_purgeInterface);
+INCLUDE_ASM("be/all_in_one_be", purgeInterface__21cBENewPlayerInterface);
 #ifdef SKIP_ASM
 /**
  * Frees the new-player interface singleton cBENewPlayerInterface_instance (a plain delete)
@@ -420,7 +420,7 @@ void cBENewPlayerInterface::purgeInterface()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENewPlayerInterface_setNewPlayerActive);
+INCLUDE_ASM("be/all_in_one_be", setNewPlayerActive__21cBENewPlayerInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets bIsActive (+0x8) of the new-player interface singleton cBENewPlayerInterface_instance to @p isActive.
@@ -433,7 +433,7 @@ void cBENewPlayerInterface::setNewPlayerActive(bool isActive) {
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEMissionInterface_submit__FPv);
+INCLUDE_ASM("be/all_in_one_be", submit__19cBEMissionInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the mission interface's submit (slot 1 of its vtable cBEMissionInterface_vtbl).
@@ -444,7 +444,7 @@ void cBEMissionInterface::submit()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEMissionInterface_discard__FPv);
+INCLUDE_ASM("be/all_in_one_be", discard__19cBEMissionInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the mission interface's discard (slot 2 of its vtable cBEMissionInterface_vtbl).
@@ -455,7 +455,7 @@ void cBEMissionInterface::discard()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEMissionInterface_purgeInterface);
+INCLUDE_ASM("be/all_in_one_be", purgeInterface__19cBEMissionInterface);
 #ifdef SKIP_ASM
 /**
  * Frees the mission interface singleton cBEMissionInterface_instance (a plain delete) and clears it.
@@ -467,11 +467,11 @@ void cBEMissionInterface::purgeInterface()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEMissionInterface_getNextSessionID);
+INCLUDE_ASM("be/all_in_one_be", getNextSessionID__19cBEMissionInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the mission interface's next session ID (+0x10): the session point the map overlay chose, which
- * cBEMissionInterface_setNextSessionID stores.
+ * cBEMissionInterface::setNextSessionID stores.
  *
  * @return the flag
  */
@@ -481,10 +481,10 @@ int cBEMissionInterface::getNextSessionID()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEMissionInterface_setNextSessionID);
+INCLUDE_ASM("be/all_in_one_be", setNextSessionID__19cBEMissionInterfaceUi);
 #ifdef SKIP_ASM
 /**
- * Sets the mission interface's next session ID (+0x10), which cBEMissionInterface_getNextSessionID returns.
+ * Sets the mission interface's next session ID (+0x10), which cBEMissionInterface::getNextSessionID returns.
  *
  * @param sessionID  the session point to start the next session at
  */
@@ -494,7 +494,7 @@ void cBEMissionInterface::setNextSessionID(unsigned int sessionID)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEMissionInterface_setMissionActive);
+INCLUDE_ASM("be/all_in_one_be", setMissionActive__19cBEMissionInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets bIsActive (+0x8) of the mission interface singleton cBEMissionInterface_instance to @p isActive.
@@ -506,20 +506,20 @@ void cBEMissionInterface::setMissionActive(bool isActive) {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEMissionInterface_cBEMissionInterface);
+INCLUDE_ASM("be/all_in_one_be", __19cBEMissionInterface);
 #ifdef SKIP_ASM
 /**
  * Constructs the mission interface in place (its vptr at +0xC: cBEMissionInterface_vtbl).
  *
- * The vtable holds cBEMissionInterface_submit / cBEMissionInterface_discard (submit, discard) and
- * cBEMissionInterface_writeToReplayFrame / cBEMissionInterface_readFromReplayFrame (replay write, read).
+ * The vtable holds cBEMissionInterface::submit / cBEMissionInterface::discard (submit, discard) and
+ * cBEMissionInterface::writeToReplayFrame / cBEMissionInterface::readFromReplayFrame (replay write, read).
  */
 cBEMissionInterface::cBEMissionInterface()
 {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_purgeInterface);
+INCLUDE_ASM("be/all_in_one_be", purgeInterface__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
  * Frees the option interface singleton cBEOptionInterface_instance (a plain delete) and clears it.
@@ -562,7 +562,7 @@ extern "C" void cBEOptionInterface_setOptions(cBEOptionInterface* self, sBEOpt_B
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setUseMetricUnits);
+INCLUDE_ASM("be/all_in_one_be", setUseMetricUnits__18cBEOptionInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets the metric-units option: bit 19 of the first option word (cBEOptionInterface_mOption) = @p useMetricUnits != 0.
@@ -576,7 +576,7 @@ void cBEOptionInterface::setUseMetricUnits(bool useMetricUnits)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setUseWidescreen);
+INCLUDE_ASM("be/all_in_one_be", setUseWidescreen__18cBEOptionInterfaceUc);
 #ifdef SKIP_ASM
 /**
  * Sets the widescreen option: bits 20-21 of the first option word (cBEOptionInterface_mOption) = @p widescreen & 3.
@@ -589,7 +589,7 @@ void cBEOptionInterface::setUseWidescreen(unsigned char widescreen)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setLanguage);
+INCLUDE_ASM("be/all_in_one_be", setLanguage__18cBEOptionInterfaceUc);
 #ifdef SKIP_ASM
 /**
  * Sets the language option: bits 22-24 of the first option word (cBEOptionInterface_mOption) = @p language & 7.
@@ -602,7 +602,7 @@ void cBEOptionInterface::setLanguage(unsigned char language)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setBrightness);
+INCLUDE_ASM("be/all_in_one_be", setBrightness__18cBEOptionInterfaceUc);
 #ifdef SKIP_ASM
 /**
  * Sets the brightness option: bits 25-28 of the first option word (cBEOptionInterface_mOption) = @p brightness & 0xF.
@@ -615,7 +615,7 @@ void cBEOptionInterface::setBrightness(unsigned char brightness)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setReplayOption);
+INCLUDE_ASM("be/all_in_one_be", setReplayOption__18cBEOptionInterfaceUc);
 #ifdef SKIP_ASM
 /**
  * Sets the replay option: bit 29 of the first option word (cBEOptionInterface_mOption) = @p replayOption & 1.
@@ -628,7 +628,7 @@ void cBEOptionInterface::setReplayOption(unsigned char replayOption)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_getUseAutoLoad);
+INCLUDE_ASM("be/all_in_one_be", getUseAutoLoad__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
  * Returns 0 (a constant: the option it would report is always off).
@@ -640,7 +640,7 @@ int cBEOptionInterface::getUseAutoLoad() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_getLanguage);
+INCLUDE_ASM("be/all_in_one_be", getLanguage__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the language option: bits 22-24 of the first option word (cBEOptionInterface_mOption).
@@ -653,7 +653,7 @@ int cBEOptionInterface::getLanguage()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setSoundMode);
+INCLUDE_ASM("be/all_in_one_be", setSoundMode__18cBEOptionInterfaceUc);
 #ifdef SKIP_ASM
 /**
  * Sets the sound mode: bits 12-13 of the first option word (cBEOptionInterface_mOption) = @p soundMode & 3.
@@ -666,7 +666,7 @@ void cBEOptionInterface::setSoundMode(unsigned char soundMode)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setAudioMix);
+INCLUDE_ASM("be/all_in_one_be", setAudioMix__18cBEOptionInterfaceUc);
 #ifdef SKIP_ASM
 /**
  * Sets the audio mix: bits 14-15 of the first option word (cBEOptionInterface_mOption) = @p audioMix & 3.
@@ -679,7 +679,7 @@ void cBEOptionInterface::setAudioMix(unsigned char audioMix)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setRadioBigVolume);
+INCLUDE_ASM("be/all_in_one_be", setRadioBigVolume__18cBEOptionInterfaceUc);
 #ifdef SKIP_ASM
 /**
  * Sets the music (radio) volume: bits 0-3 of the first option word (cBEOptionInterface_mOption) = @p radioVolume & 0xF.
@@ -692,7 +692,7 @@ void cBEOptionInterface::setRadioBigVolume(unsigned char radioVolume)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setCharacterVolume);
+INCLUDE_ASM("be/all_in_one_be", setCharacterVolume__18cBEOptionInterfaceUc);
 #ifdef SKIP_ASM
 /**
  * Sets the character (speech) volume: bits 4-7 of the first option word (cBEOptionInterface_mOption) =
@@ -706,7 +706,7 @@ void cBEOptionInterface::setCharacterVolume(unsigned char charVolume)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setSFXVolume);
+INCLUDE_ASM("be/all_in_one_be", setSFXVolume__18cBEOptionInterfaceUc);
 #ifdef SKIP_ASM
 /**
  * Sets the sound-effects volume: bits 8-11 of the first option word (cBEOptionInterface_mOption) = @p sfxVolume & 0xF.
@@ -719,7 +719,7 @@ void cBEOptionInterface::setSFXVolume(unsigned char sfxVolume)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setUseArcadeSFX);
+INCLUDE_ASM("be/all_in_one_be", setUseArcadeSFX__18cBEOptionInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets the arcade sound-effects option: bit 16 of the first option word (cBEOptionInterface_mOption) =
@@ -734,7 +734,7 @@ void cBEOptionInterface::setUseArcadeSFX(bool useArcadeSfx)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setUseDJSpeechSFX);
+INCLUDE_ASM("be/all_in_one_be", setUseDJSpeechSFX__18cBEOptionInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets the DJ speech option: bit 17 of the first option word (cBEOptionInterface_mOption) = @p useDJSpeech != 0.
@@ -748,7 +748,7 @@ void cBEOptionInterface::setUseDJSpeechSFX(bool useDJSpeech)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setUseVOIP);
+INCLUDE_ASM("be/all_in_one_be", setUseVOIP__18cBEOptionInterfacei);
 #ifdef SKIP_ASM
 /**
  * Sets the voice-chat option: bit 18 of the first option word (cBEOptionInterface_mOption) = @p useVoip != 0.
@@ -762,7 +762,7 @@ void cBEOptionInterface::setUseVOIP(int useVoip)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_getSoundMode);
+INCLUDE_ASM("be/all_in_one_be", getSoundMode__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the sound mode: bits 12-13 of the first option word (cBEOptionInterface_mOption).
@@ -775,7 +775,7 @@ int cBEOptionInterface::getSoundMode()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_getAudioMix);
+INCLUDE_ASM("be/all_in_one_be", getAudioMix__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the audio mix: bits 14-15 of the first option word (cBEOptionInterface_mOption).
@@ -788,7 +788,7 @@ int cBEOptionInterface::getAudioMix()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_getRadioBigVolume);
+INCLUDE_ASM("be/all_in_one_be", getRadioBigVolume__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the music (radio) volume: bits 0-3 of the first option word (cBEOptionInterface_mOption).
@@ -814,7 +814,7 @@ extern "C" ulong cBEOptionInterface_getCharacterVolume(void)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_getSFXVolume);
+INCLUDE_ASM("be/all_in_one_be", getSFXVolume__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the sound-effects volume: bits 8-11 of the first option word (cBEOptionInterface_mOption).
@@ -827,7 +827,7 @@ int cBEOptionInterface::getSFXVolume()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_getUseArcadeSFX);
+INCLUDE_ASM("be/all_in_one_be", getUseArcadeSFX__18cBEOptionInterface);
 #ifdef SKIP_ASM
 extern char D_00535612[];
 
@@ -844,7 +844,7 @@ int cBEOptionInterface::getUseArcadeSFX()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_getUseDJSpeechSFX);
+INCLUDE_ASM("be/all_in_one_be", getUseDJSpeechSFX__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the DJ speech option: bit 17 of the first option word (cBEOptionInterface_mOption).
@@ -857,7 +857,7 @@ int cBEOptionInterface::getUseDJSpeechSFX()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_getUseVOIP);
+INCLUDE_ASM("be/all_in_one_be", getUseVOIP__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the voice-chat option: bit 18 of the first option word (cBEOptionInterface_mOption).
@@ -870,7 +870,7 @@ int cBEOptionInterface::getUseVOIP()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setQuickKeyMessage);
+INCLUDE_ASM("be/all_in_one_be", setQuickKeyMessage__18cBEOptionInterfaceiPCc);
 #ifdef SKIP_ASM
 extern char D_00535617[];
 
@@ -893,7 +893,7 @@ INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setHUDDetail);
 /**
  * Sets bits 30-31 of the first option word (cBEOptionInterface_mOption) to @p value (shifted left by 30, not masked).
  *
- * cBEOptionInterface_defaultHUD, the HUD step of cBEOptionInterface_revert, resets the same two bits to 0.
+ * cBEOptionInterface::defaultHUD, the HUD step of cBEOptionInterface::revert, resets the same two bits to 0.
  *
  * @param value  the new value of the top bits
  */
@@ -903,7 +903,7 @@ void cBEOptionInterface::setHUDDetail(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setVtDelta);
+INCLUDE_ASM("be/all_in_one_be", setVtDelta__18cBEOptionInterfaceSc);
 #ifdef SKIP_ASM
 extern char D_00535615[];
 
@@ -919,7 +919,7 @@ void cBEOptionInterface::setVtDelta(signed char vertDelta)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setHzDelta);
+INCLUDE_ASM("be/all_in_one_be", setHzDelta__18cBEOptionInterfaceSc);
 #ifdef SKIP_ASM
 extern char D_00535616[];
 
@@ -935,7 +935,7 @@ void cBEOptionInterface::setHzDelta(signed char horzDelta)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_setOptionActive);
+INCLUDE_ASM("be/all_in_one_be", setOptionActive__18cBEOptionInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets bIsActive (+0x8) of the option interface singleton cBEOptionInterface_instance to @p isActive.
@@ -947,12 +947,12 @@ void cBEOptionInterface::setOptionActive(bool isActive) {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEOptionInterface_cBEOptionInterface);
+INCLUDE_ASM("be/all_in_one_be", __18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
  * Constructs the option interface in place (its vptr at +0xC: cBEOptionInterface_vtbl).
  *
- * The vtable's submit and discard are cBEOptionInterface_submit and cBEOptionInterface_discard; the replay slots are
+ * The vtable's submit and discard are cBEOptionInterface::submit and cBEOptionInterface::discard; the replay slots are
  * cBEInterface's.
  */
 cBEOptionInterface::cBEOptionInterface()
@@ -980,7 +980,7 @@ extern "C" void cBERules_reset()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_purgeInterface);
+INCLUDE_ASM("be/all_in_one_be", purgeInterface__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Frees the network interface singleton cBENetworkInterface_instance (a plain delete) and clears it.
@@ -992,7 +992,7 @@ void cBENetworkInterface::purgeInterface()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setIsNetworkGame);
+INCLUDE_ASM("be/all_in_one_be", setIsNetworkGame__19cBENetworkInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets cBENetworkInterface_networkOpt.bIsNetworkGame (whether the race is an online one). @p self is unused.
@@ -1005,7 +1005,7 @@ void cBENetworkInterface::setIsNetworkGame(bool isNetworkGame)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getIsNetworkGame);
+INCLUDE_ASM("be/all_in_one_be", getIsNetworkGame__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns cBENetworkInterface_networkOpt.bIsNetworkGame (nonzero in an online game).
@@ -1017,7 +1017,7 @@ int cBENetworkInterface::getIsNetworkGame() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setIsRankedGame);
+INCLUDE_ASM("be/all_in_one_be", setIsRankedGame__19cBENetworkInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets cBENetworkInterface_networkOpt.bIsRankedGame. @p self is unused.
@@ -1030,7 +1030,7 @@ void cBENetworkInterface::setIsRankedGame(bool isRanked)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getIsRankedGame);
+INCLUDE_ASM("be/all_in_one_be", getIsRankedGame__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns whether the online game is ranked (cBENetworkInterface_networkOpt.bIsRankedGame).
@@ -1042,7 +1042,7 @@ int cBENetworkInterface::getIsRankedGame() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setIsHost);
+INCLUDE_ASM("be/all_in_one_be", setIsHost__19cBENetworkInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets cBENetworkInterface_networkOpt.bIsHost: whether this console hosts the online game. @p self is
@@ -1056,7 +1056,7 @@ void cBENetworkInterface::setIsHost(bool isHost)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getIsHost);
+INCLUDE_ASM("be/all_in_one_be", getIsHost__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns cBENetworkInterface_networkOpt.bIsHost: nonzero when this console hosts the online game.
@@ -1068,7 +1068,7 @@ int cBENetworkInterface::getIsHost() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setPort);
+INCLUDE_ASM("be/all_in_one_be", setPort__19cBENetworkInterfacei);
 #ifdef SKIP_ASM
 /**
  * Sets cBENetworkInterface_networkOpt.iPort, the network port. @p self is unused.
@@ -1081,7 +1081,7 @@ void cBENetworkInterface::setPort(int port)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getPort);
+INCLUDE_ASM("be/all_in_one_be", getPort__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns cBENetworkInterface_networkOpt.iPort, the network port.
@@ -1093,7 +1093,7 @@ int cBENetworkInterface::getPort() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setLatency);
+INCLUDE_ASM("be/all_in_one_be", setLatency__19cBENetworkInterfacef);
 #ifdef SKIP_ASM
 /**
  * Sets cBENetworkInterface_networkOpt.fLatency, the measured network latency.
@@ -1105,7 +1105,7 @@ void cBENetworkInterface::setLatency(float latency) {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getLatency);
+INCLUDE_ASM("be/all_in_one_be", getLatency__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns cBENetworkInterface_networkOpt.fLatency, the network latency.
@@ -1117,7 +1117,7 @@ float cBENetworkInterface::getLatency() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setClientID);
+INCLUDE_ASM("be/all_in_one_be", setClientID__19cBENetworkInterfacei);
 #ifdef SKIP_ASM
 /**
  * Sets cBENetworkInterface_networkOpt.iClientID. @p self is unused.
@@ -1130,7 +1130,7 @@ void cBENetworkInterface::setClientID(int clientID)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getClientID);
+INCLUDE_ASM("be/all_in_one_be", getClientID__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns this console's network client id (cBENetworkInterface_networkOpt.iClientID).
@@ -1142,7 +1142,7 @@ int cBENetworkInterface::getClientID() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setHostName);
+INCLUDE_ASM("be/all_in_one_be", setHostName__19cBENetworkInterfacePCc);
 #ifdef SKIP_ASM
 /**
  * Copies @p name into cBENetworkInterface_networkOpt.strHostName (cBENetworkInterface_networkOpt.strHostName, 120 bytes; strcpy, no length check).
@@ -1156,7 +1156,7 @@ void cBENetworkInterface::setHostName(const char* name)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getHostName);
+INCLUDE_ASM("be/all_in_one_be", getHostName__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the online game's host name (cBENetworkInterface_networkOpt.strHostName).
@@ -1168,7 +1168,7 @@ void* cBENetworkInterface::getHostName() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setGameName);
+INCLUDE_ASM("be/all_in_one_be", setGameName__19cBENetworkInterfacePCc);
 #ifdef SKIP_ASM
 /**
  * Copies @p name into cBENetworkInterface_networkOpt.strGameName (cBENetworkInterface_networkOpt.strGameName, 120 bytes; strcpy, no length check).
@@ -1182,7 +1182,7 @@ void cBENetworkInterface::setGameName(const char* name)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getGameName);
+INCLUDE_ASM("be/all_in_one_be", getGameName__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the online game's name (cBENetworkInterface_networkOpt.strGameName).
@@ -1194,7 +1194,7 @@ void* cBENetworkInterface::getGameName() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setPassword);
+INCLUDE_ASM("be/all_in_one_be", setPassword__19cBENetworkInterfacePCc);
 #ifdef SKIP_ASM
 /**
  * Copies @p name into cBENetworkInterface_networkOpt.strPassword (cBENetworkInterface_networkOpt.strPassword, 30 bytes; strcpy, no length check).
@@ -1208,7 +1208,7 @@ void cBENetworkInterface::setPassword(const char* name)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getPassword);
+INCLUDE_ASM("be/all_in_one_be", getPassword__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the online game's password (cBENetworkInterface_networkOpt.strPassword).
@@ -1220,7 +1220,7 @@ void* cBENetworkInterface::getPassword() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setNetworkActive);
+INCLUDE_ASM("be/all_in_one_be", setNetworkActive__19cBENetworkInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets bIsActive of the network interface singleton cBENetworkInterface_instance to @p isActive.
@@ -1232,7 +1232,7 @@ void cBENetworkInterface::setNetworkActive(bool isActive) {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setMyCharacterID);
+INCLUDE_ASM("be/all_in_one_be", setMyCharacterID__19cBENetworkInterfacei);
 #ifdef SKIP_ASM
 /**
  * Sets cBENetworkInterface_networkOpt.MyCharacterID: this player's character in the online race.
@@ -1246,7 +1246,7 @@ void cBENetworkInterface::setMyCharacterID(int characterID)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getMyCharacterID);
+INCLUDE_ASM("be/all_in_one_be", getMyCharacterID__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns this player's character id (cBENetworkInterface_networkOpt.MyCharacterID).
@@ -1258,7 +1258,7 @@ int cBENetworkInterface::getMyCharacterID() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setOpponentCharacterID);
+INCLUDE_ASM("be/all_in_one_be", setOpponentCharacterID__19cBENetworkInterfacei);
 #ifdef SKIP_ASM
 /**
  * Sets cBENetworkInterface_networkOpt.OpponentCharacterID: the remote player's character. @p self is
@@ -1272,7 +1272,7 @@ void cBENetworkInterface::setOpponentCharacterID(int characterID)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getOpponentCharacterID);
+INCLUDE_ASM("be/all_in_one_be", getOpponentCharacterID__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the online opponent's character id (cBENetworkInterface_networkOpt.OpponentCharacterID).
@@ -1284,7 +1284,7 @@ int cBENetworkInterface::getOpponentCharacterID() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setMyStats);
+INCLUDE_ASM("be/all_in_one_be", setMyStats__19cBENetworkInterfaceRC11tRiderStats);
 #ifdef SKIP_ASM
 /**
  * Copies the 0xAC-byte rider stats at @p src into cBENetworkInterface_networkOpt.MyStats. @p self is
@@ -1298,7 +1298,7 @@ void cBENetworkInterface::setMyStats(const tRiderStats& src)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getMyStats);
+INCLUDE_ASM("be/all_in_one_be", getMyStats__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the address of cBENetworkInterface_networkOpt.MyStats, this player's rider stats.
@@ -1310,7 +1310,7 @@ tRiderStats* cBENetworkInterface::getMyStats() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setOpponentStats);
+INCLUDE_ASM("be/all_in_one_be", setOpponentStats__19cBENetworkInterfaceRC11tRiderStats);
 #ifdef SKIP_ASM
 /**
  * Copies the 0xAC-byte rider stats at @p src into cBENetworkInterface_networkOpt.OpponentStats. @p self
@@ -1324,7 +1324,7 @@ void cBENetworkInterface::setOpponentStats(const tRiderStats& src)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getOpponentStats);
+INCLUDE_ASM("be/all_in_one_be", getOpponentStats__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the address of cBENetworkInterface_networkOpt.OpponentStats, the remote player's rider stats.
@@ -1336,11 +1336,11 @@ tRiderStats* cBENetworkInterface::getOpponentStats() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getOpponentName);
+INCLUDE_ASM("be/all_in_one_be", getOpponentName__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the 16-byte name buffer cBENetworkInterface_networkOpt.strOpponentName, the opponent's name
- * (filled by cBENetworkInterface_setOpponentName; prefixes received chat lines).
+ * (filled by cBENetworkInterface::setOpponentName; prefixes received chat lines).
  *
  * @return the name buffer
  */
@@ -1349,11 +1349,11 @@ void* cBENetworkInterface::getOpponentName() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getMyName);
+INCLUDE_ASM("be/all_in_one_be", getMyName__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the address of the 16-byte name buffer cBENetworkInterface_networkOpt.strMyName, this player's online name
- * (filled by cBENetworkInterface_setMyName; prefixes our own chat lines).
+ * (filled by cBENetworkInterface::setMyName; prefixes our own chat lines).
  *
  * @return the name buffer
  */
@@ -1362,7 +1362,7 @@ void* cBENetworkInterface::getMyName() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_setOpponentAttributes);
+INCLUDE_ASM("be/all_in_one_be", setOpponentAttributes__19cBENetworkInterfacePCUc);
 #ifdef SKIP_ASM
 /**
  * Copies the 7 attribute bytes at @p attributes into cBENetworkInterface_networkOpt.oppCharacterAttributes (a 7-byte
@@ -1376,7 +1376,7 @@ void cBENetworkInterface::setOpponentAttributes(const unsigned char* attributes)
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getOpponentAttributes);
+INCLUDE_ASM("be/all_in_one_be", getOpponentAttributes__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns cBENetworkInterface_networkOpt.oppCharacterAttributes, the remote rider's 7 attribute bytes.
@@ -1388,7 +1388,7 @@ unsigned char* cBENetworkInterface::getOpponentAttributes() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getRankedGameCharacterLevel);
+INCLUDE_ASM("be/all_in_one_be", getRankedGameCharacterLevel__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the constant 8.
@@ -1400,7 +1400,7 @@ int cBENetworkInterface::getRankedGameCharacterLevel() {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_getOverallOpponentLevel);
+INCLUDE_ASM("be/all_in_one_be", getOverallOpponentLevel__19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the opponent's overall level: the sum of the 7 bytes of oppCharacterAttributes divided by 35.
@@ -1417,20 +1417,20 @@ int cBENetworkInterface::getOverallOpponentLevel()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBENetworkInterface_cBENetworkInterface);
+INCLUDE_ASM("be/all_in_one_be", __19cBENetworkInterface);
 #ifdef SKIP_ASM
 /**
  * Constructs the network interface in place (its vptr at +0xC: cBENetworkInterface_vtbl).
  *
- * The vtable's submit and discard are cBENetworkInterface_submit / cBENetworkInterface_discard (copy networkOpt to and
- * from the library).
+ * The vtable's submit and discard are cBENetworkInterface::submit / cBENetworkInterface::discard (copy networkOpt to
+ * and from the library).
  */
 cBENetworkInterface::cBENetworkInterface()
 {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEStatInterface_purgeInterface);
+INCLUDE_ASM("be/all_in_one_be", purgeInterface__16cBEStatInterface);
 #ifdef SKIP_ASM
 /**
  * Frees the stat interface singleton cBEStatInterface_instance (a plain delete) and clears it.
@@ -1442,7 +1442,7 @@ void cBEStatInterface::purgeInterface()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEStatInterface_setStatActive);
+INCLUDE_ASM("be/all_in_one_be", setStatActive__16cBEStatInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets bIsActive (+0x8) of the stat interface singleton cBEStatInterface_instance to @p isActive.
@@ -1454,7 +1454,7 @@ void cBEStatInterface::setStatActive(bool isActive) {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEStatInterface_cBEStatInterface);
+INCLUDE_ASM("be/all_in_one_be", __16cBEStatInterface);
 #ifdef SKIP_ASM
 /**
  * Constructs the stat interface in place (its vptr at +0xC: cBEStatInterface_vtbl).
@@ -1465,7 +1465,7 @@ cBEStatInterface::cBEStatInterface()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBECharacterInterface_submit__FPv);
+INCLUDE_ASM("be/all_in_one_be", submit__21cBECharacterInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the character interface's submit (slot 1 of its vtable cBECharacterInterface_vtbl).
@@ -1476,7 +1476,7 @@ void cBECharacterInterface::submit()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBECharacterInterface_discard__FPv);
+INCLUDE_ASM("be/all_in_one_be", discard__21cBECharacterInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the character interface's discard (slot 2 of its vtable cBECharacterInterface_vtbl).
@@ -1487,7 +1487,7 @@ void cBECharacterInterface::discard()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBESaveInterface_submit__FPv);
+INCLUDE_ASM("be/all_in_one_be", submit__16cBESaveInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the save interface's submit (slot 1 of its vtable cBESaveInterface_vtbl).
@@ -1498,7 +1498,7 @@ void cBESaveInterface::submit()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBESaveInterface_discard__FPv);
+INCLUDE_ASM("be/all_in_one_be", discard__16cBESaveInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the save interface's discard (slot 2 of its vtable cBESaveInterface_vtbl).
@@ -1509,7 +1509,7 @@ void cBESaveInterface::discard()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEBAGTInterface_purgeInterface);
+INCLUDE_ASM("be/all_in_one_be", purgeInterface__16cBEBAGTInterface);
 #ifdef SKIP_ASM
 /**
  * Frees the BAGT (board and grab tricks) interface singleton cBEBAGTInterface_instance (a plain
@@ -1522,7 +1522,7 @@ void cBEBAGTInterface::purgeInterface()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEBAGTInterface_setBAGTActive);
+INCLUDE_ASM("be/all_in_one_be", setBAGTActive__16cBEBAGTInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets bIsActive (+0x8) of the BAGT interface singleton cBEBAGTInterface_instance to @p isActive.
@@ -1534,19 +1534,19 @@ void cBEBAGTInterface::setBAGTActive(bool isActive) {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEBAGTInterface_cBEBAGTInterface);
+INCLUDE_ASM("be/all_in_one_be", __16cBEBAGTInterface);
 #ifdef SKIP_ASM
 /**
  * Constructs the BAGT interface in place (its vptr at +0xC: cBEBAGTInterface_vtbl).
  *
- * The vtable's submit and discard are cBEBAGTInterface_submit and cBEBAGTInterface_discard.
+ * The vtable's submit and discard are cBEBAGTInterface::submit and cBEBAGTInterface::discard.
  */
 cBEBAGTInterface::cBEBAGTInterface()
 {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEScoreInterface_purgeInterface);
+INCLUDE_ASM("be/all_in_one_be", purgeInterface__17cBEScoreInterface);
 #ifdef SKIP_ASM
 /**
  * Frees the score interface singleton cBEScoreInterface_instance (a plain delete) and clears it.
@@ -1558,12 +1558,12 @@ void cBEScoreInterface::purgeInterface()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEScoreInterface_isNewPersonalHighScore);
+INCLUDE_ASM("be/all_in_one_be", isNewPersonalHighScore__17cBEScoreInterface);
 #ifdef SKIP_ASM
 /**
  * Returns 1 if either profile set a new personal high score: the words at +0x10 or +0x14 are nonzero.
  *
- * cBEScoreInterface_discard clears both words.
+ * cBEScoreInterface::discard clears both words.
  *
  * @return 1 or 0
  */
@@ -1579,12 +1579,12 @@ int cBEScoreInterface::isNewPersonalHighScore()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEScoreInterface_isNewTrackHighScore);
+INCLUDE_ASM("be/all_in_one_be", isNewTrackHighScore__C17cBEScoreInterface);
 #ifdef SKIP_ASM
 /**
  * Returns 1 if either profile set a new track high score: the index words at +0x18 or +0x1C are not negative.
  *
- * cBEScoreInterface_discard resets both to -1.
+ * cBEScoreInterface::discard resets both to -1.
  *
  * @return 1 or 0
  */
@@ -1600,7 +1600,7 @@ int cBEScoreInterface::isNewTrackHighScore() const
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEScoreInterface_GetRiderNewTrackHighScoreIndex);
+INCLUDE_ASM("be/all_in_one_be", GetRiderNewTrackHighScoreIndex__C17cBEScoreInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the new track high-score index of profile @p profileIndex (mNewTrackHighScoreIndex).
@@ -1613,7 +1613,7 @@ int cBEScoreInterface::GetRiderNewTrackHighScoreIndex(int profileIndex) const {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEScoreInterface_setScoreActive);
+INCLUDE_ASM("be/all_in_one_be", setScoreActive__17cBEScoreInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets bIsActive (+0x8) of the score interface singleton cBEScoreInterface_instance to @p isActive.
@@ -1626,7 +1626,7 @@ void cBEScoreInterface::setScoreActive(bool isActive) {
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEEconInterface_submit__FPv);
+INCLUDE_ASM("be/all_in_one_be", submit__16cBEEconInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the economy interface's submit (slot 1 of its vtable cBEEconInterface_vtbl).
@@ -1637,7 +1637,7 @@ void cBEEconInterface::submit()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEEconInterface_discard__FPv);
+INCLUDE_ASM("be/all_in_one_be", discard__16cBEEconInterface);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the economy interface's discard (slot 2 of its vtable cBEEconInterface_vtbl).
@@ -1648,7 +1648,7 @@ void cBEEconInterface::discard()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEAggressionInterface_purgeInterface);
+INCLUDE_ASM("be/all_in_one_be", purgeInterface__22cBEAggressionInterface);
 #ifdef SKIP_ASM
 /**
  * Frees the aggression interface singleton cBEAggressionInterface_instance (a plain delete) and
@@ -1661,7 +1661,7 @@ void cBEAggressionInterface::purgeInterface()
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEAggressionInterface_setAggressionActive);
+INCLUDE_ASM("be/all_in_one_be", setAggressionActive__22cBEAggressionInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Sets bIsActive (+0x8) of the aggression interface singleton cBEAggressionInterface_instance to @p isActive.
@@ -1673,7 +1673,7 @@ void cBEAggressionInterface::setAggressionActive(bool isActive) {
 }
 #endif
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEAggressionInterface_cBEAggressionInterface);
+INCLUDE_ASM("be/all_in_one_be", __22cBEAggressionInterface);
 #ifdef SKIP_ASM
 /**
  * Constructs the aggression interface in place (its vptr at +0xC: cBEAggressionInterface_vtbl).
@@ -1684,7 +1684,7 @@ cBEAggressionInterface::cBEAggressionInterface()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEPreRaceState_purgeState);
+INCLUDE_ASM("be/all_in_one_be", purgeState__15cBEPreRaceState);
 #ifdef SKIP_ASM
 /**
  * Frees the cBEPreRaceState singleton and clears its pointer.
@@ -1700,7 +1700,7 @@ void cBEPreRaceState::purgeState()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEPreRaceState_cBEPreRaceState);
+INCLUDE_ASM("be/all_in_one_be", __15cBEPreRaceState);
 #ifdef SKIP_ASM
 /**
  * Constructs the pre-race back-end state; its nextState is left unset (getState builds the singleton with one).
@@ -1711,7 +1711,7 @@ cBEPreRaceState::cBEPreRaceState()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBERaceState_purgeState);
+INCLUDE_ASM("be/all_in_one_be", purgeState__12cBERaceState);
 #ifdef SKIP_ASM
 /**
  * Frees the cBERaceState singleton and clears its pointer.
@@ -1727,7 +1727,7 @@ void cBERaceState::purgeState()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBERaceState_cBERaceState);
+INCLUDE_ASM("be/all_in_one_be", __12cBERaceState);
 #ifdef SKIP_ASM
 /**
  * Constructs the race back-end state; its nextState is left unset (getState builds the singleton with one).
@@ -1738,7 +1738,7 @@ cBERaceState::cBERaceState()
 #endif
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEPostRaceState_purgeState);
+INCLUDE_ASM("be/all_in_one_be", purgeState__16cBEPostRaceState);
 #ifdef SKIP_ASM
 /**
  * Frees the cBEPostRaceState singleton and clears its pointer.
@@ -1756,7 +1756,7 @@ void cBEPostRaceState::purgeState()
 extern "C" void __sti__all_in_one_be_cpp(int, int);
 
 //100%
-INCLUDE_ASM("be/all_in_one_be", cBEPostRaceState_cBEPostRaceState);
+INCLUDE_ASM("be/all_in_one_be", __16cBEPostRaceState);
 #ifdef SKIP_ASM
 /**
  * Constructs the post-race back-end state; its nextState is left unset (getState builds the singleton with one).

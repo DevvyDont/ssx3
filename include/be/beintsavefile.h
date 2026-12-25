@@ -19,8 +19,8 @@
 // Size 0x10 [R] (the allocation; the July 2003 preview's getThis allocates 0x10 too). [O] On Tour's cBESaveInterface
 // has no data members of its own (size 0x8 = its cBEInterface), and neither does retail's.
 // Base cBEInterface, written out inline (the class itself: be/beinterface.h, whose virtuals give the slots): vtable
-// cBESaveInterface_vtbl (0x0045AD08, named 2026-11-20), slot 1 submit = cBESaveInterface_submit, slot 2 discard =
-// cBESaveInterface_discard, slots 3/4 cBEInterface_writeToReplayFrame / cBEInterface_readFromReplayFrame.
+// cBESaveInterface_vtbl (0x0045AD08, named 2026-11-20), slot 1 submit = cBESaveInterface::submit, slot 2 discard =
+// cBESaveInterface::discard, slots 3/4 cBEInterface::writeToReplayFrame / cBEInterface::readFromReplayFrame.
 //
 // Evidence tags:
 //   [R] retail's getThis (allocation, bIsActive, vptr);
@@ -35,25 +35,25 @@
 
 struct cBESaveInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
-    //   bIsActive: [R] getThis sets 0; [P] the preview's getThis; [U] cBEPreRaceState_onEnter/onExit,
-    //       cBEPostRaceState_onEnter/onExit, cBERaceState_onEnter/onExit set 0/1 (retail has no setSaveActive)
+    //   bIsActive: [R] getThis sets 0; [P] the preview's getThis; [U] cBEPreRaceState::onEnter/onExit,
+    //       cBEPostRaceState::onEnter/onExit, cBERaceState::onEnter/onExit set 0/1 (retail has no setSaveActive)
     //   the vptr (0x0C): [R] getThis stores cBESaveInterface_vtbl; [P] the preview's getThis stores
     //       _vt$16cBESaveInterface
 
     // Methods bound to their retail symbols by asm labels.
-    void* generateSaveGame() __asm__("cBESaveInterface_generateSaveGame");
-    void* generateSaveProfile(int idx) __asm__("cBESaveInterface_generateSaveProfile");
-    bool loadSaveGame(char* buf) __asm__("cBESaveInterface_loadSaveGame");
-    bool loadSaveProfile(char* buf, int idx) __asm__("cBESaveInterface_loadSaveProfile");
-    static int getSaveGameSize() __asm__("cBESaveInterface_getSaveGameSize__FPv");
-    virtual void submit() __asm__("cBESaveInterface_submit__FPv");
-    virtual void discard() __asm__("cBESaveInterface_discard__FPv");
-    char* getReplayBuffer() __asm__("cBESaveInterface_getReplayBuffer");
-    char* getGameReplayBuffer() __asm__("cBESaveInterface_getGameReplayBuffer");
-    void releaseBuffer() __asm__("cBESaveInterface_releaseBuffer");
-    void releaseReplayBuffer() __asm__("cBESaveInterface_releaseReplayBuffer");
-    static int getSaveProfileSize() __asm__("cBESaveInterface_getSaveProfileSize");
-    static void purgeInterface() __asm__("cBESaveInterface_purgeInterface");
+    void* generateSaveGame();
+    void* generateSaveProfile(int idx);
+    bool loadSaveGame(char* buf);
+    bool loadSaveProfile(char* buf, int idx);
+    static int getSaveGameSize();
+    virtual void submit();
+    virtual void discard();
+    char* getReplayBuffer();
+    char* getGameReplayBuffer();
+    void releaseBuffer();
+    void releaseReplayBuffer();
+    static int getSaveProfileSize();
+    static void purgeInterface();
 
     static char* replayBuffer __asm__("cBESaveInterface_replayBuffer");
     static int bDoReplay __asm__("cBESaveInterface_bDoReplay");

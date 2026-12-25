@@ -7,7 +7,7 @@
 extern sVEntry<void(void*)> cBEBAGTInterface_vtbl[];
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getThis__Fv);
+INCLUDE_ASM("be/beintbagt", getThis__16cBEBAGTInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the back end's BAGT interface singleton, creating it on first use.
@@ -40,7 +40,7 @@ void* cBEBAGTInterface::getThis()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_submit);
+INCLUDE_ASM("be/beintbagt", submit__16cBEBAGTInterface);
 #ifdef SKIP_ASM
 struct sBagtRec {
     short data[0xFF];
@@ -59,7 +59,7 @@ extern sBagtRec cBEBAGTInterface_stagedTricks[3][10];
  * matching character profile (D_004A788E, +0xBE6 of each 0xF88-byte entry of cBELibrary_profileLib).
  *
  * A record is 85 six-byte entries, one per grab: two chosen-variant bytes and two 16-bit variant masks (see
- * cBEBAGTInterface_chooseUberVar, cBEBAGTInterface_isUberForSale, cBEBAGTInterface_isUberOffered).
+ * cBEBAGTInterface::chooseUberVar, cBEBAGTInterface::isUberForSale, cBEBAGTInterface::isUberOffered).
  */
 void cBEBAGTInterface::submit()
 {
@@ -72,7 +72,7 @@ void cBEBAGTInterface::submit()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_discard);
+INCLUDE_ASM("be/beintbagt", discard__16cBEBAGTInterface);
 #ifdef SKIP_ASM
 /**
  * Drops staged trick changes: copies each character profile's 0x1FE-byte trick record (D_004A788E, +0xBE6 of each
@@ -89,13 +89,13 @@ void cBEBAGTInterface::discard()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_reloadProfileTricks);
+INCLUDE_ASM("be/beintbagt", reloadProfileTricks__16cBEBAGTInterfacei);
 #ifdef SKIP_ASM
 /**
  * Reloads the staged trick records of one profile slot: copies the 10 characters' 0x1FE-byte records of profile @p i
  * (D_004A788E) into cBEBAGTInterface_stagedTricks[@p i].
  *
- * cBE_newProfile calls it with the profile index.
+ * cBE::newProfile calls it with the profile index.
  *
  * @param i  the profile slot, 0-2
  */
@@ -108,7 +108,7 @@ void cBEBAGTInterface::reloadProfileTricks(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_setSuperUberVar);
+INCLUDE_ASM("be/beintbagt", setSuperUberVar__16cBEBAGTInterfaceiii);
 #ifdef SKIP_ASM
 extern char cBEBAGTInterface_stagedTricks_raw[] __asm__("cBEBAGTInterface_stagedTricks");
 
@@ -116,7 +116,7 @@ extern char cBEBAGTInterface_stagedTricks_raw[] __asm__("cBEBAGTInterface_staged
  * Stores @p value as the second chosen-variant byte (+1) of grab @p idx in the staged trick record of @p rider's
  * profile and character (cBEBAGTInterface_stagedTricks).
  *
- * This is the uber variant cBEBAGTInterface_chooseUberVar returns with its last argument set; the uber-trick store calls this to equip
+ * This is the uber variant cBEBAGTInterface::chooseUberVar returns with its last argument set; the uber-trick store calls this to equip
  * an owned trick and then submits (vtable slot 1).
  *
  * @param rider  the rider (selects profile and character)
@@ -136,7 +136,7 @@ int cBEBAGTInterface::setSuperUberVar(int rider, int idx, int value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_clearUberForSale);
+INCLUDE_ASM("be/beintbagt", clearUberForSale__16cBEBAGTInterfaceiii);
 #ifdef SKIP_ASM
 struct sBagtEntry {
     unsigned char b0;
@@ -154,7 +154,7 @@ extern sBagtEntries cBEBAGTInterface_stagedTricks_e[3][10] __asm__("cBEBAGTInter
 /**
  * Clears bit @p bit of the first variant mask (+2) of grab @p idx in @p rider's staged trick record (cBEBAGTInterface_stagedTricks).
  *
- * A set bit marks a variant still for sale (cBEBAGTInterface_isUberForSale); the uber-trick store clears it when the trick is bought.
+ * A set bit marks a variant still for sale (cBEBAGTInterface::isUberForSale); the uber-trick store clears it when the trick is bought.
  *
  * @param rider  the rider (selects profile and character)
  * @param idx  the grab
@@ -171,15 +171,15 @@ int cBEBAGTInterface::clearUberForSale(int rider, int idx, int bit)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_chooseUberVar);
+INCLUDE_ASM("be/beintbagt", chooseUberVar__C16cBEBAGTInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns the uber variant chosen for grab @p idx by @p rider: the second variant byte of the staged record when
  * @p second is set, else the first; -1 when the grab has no uber variants.
  *
  * The grab's record in kGrabDB (tBEGrabDB) holds the variant count in numUbers. The staged record is cBEBAGTInterface_stagedTricks for the
- * rider's profile and character. The uber anim, cycle anim and name getters (cBEBAGTInterface_getUberAnim, cBEBAGTInterface_getUberCycleAnim,
- * cBEBAGTInterface_getUberName) pass @p second = uber level >= 5.
+ * rider's profile and character. The uber anim, cycle anim and name getters (cBEBAGTInterface::getUberAnim, cBEBAGTInterface::getUberCycleAnim,
+ * cBEBAGTInterface::getUberName) pass @p second = uber level >= 5.
  *
  * @param rider  the rider (selects profile and character)
  * @param idx  the grab
@@ -208,7 +208,7 @@ int cBEBAGTInterface::chooseUberVar(int rider, int idx, int second) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberVariants);
+INCLUDE_ASM("be/beintbagt", getUberVariants__16cBEBAGTInterfaceiiPi);
 #ifdef SKIP_ASM
 struct sBagInfo_FF90 {
     char pad[0xC];
@@ -244,13 +244,13 @@ int cBEBAGTInterface::getUberVariants(int rider, int idx, int* count)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_isUberForSale);
+INCLUDE_ASM("be/beintbagt", isUberForSale__16cBEBAGTInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Tests bit @p bit of the first variant mask (+2) of grab @p idx in @p rider's staged trick record: whether uber
  * variant @p bit is still for sale.
  *
- * cBEBAGTInterface_clearUberForSale clears the bit when the trick is bought.
+ * cBEBAGTInterface::clearUberForSale clears the bit when the trick is bought.
  *
  * @param rider  the rider (selects profile and character)
  * @param idx  the grab
@@ -266,7 +266,7 @@ int cBEBAGTInterface::isUberForSale(int rider, int idx, int bit)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_isUberOffered);
+INCLUDE_ASM("be/beintbagt", isUberOffered__16cBEBAGTInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Tests bit @p bit of the second variant mask (+4) of grab @p idx in @p rider's staged trick record: whether uber
@@ -288,7 +288,7 @@ int cBEBAGTInterface::isUberOffered(int rider, int idx, int bit)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getGrabAnim);
+INCLUDE_ASM("be/beintbagt", getGrabAnim__16cBEBAGTInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the start animation of grab @p grabIndex: grabAnim of its record in kGrabDB.
@@ -306,7 +306,7 @@ unsigned short cBEBAGTInterface::getGrabAnim(int rider, int grabIndex)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getGrabCycleAnim);
+INCLUDE_ASM("be/beintbagt", getGrabCycleAnim__16cBEBAGTInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the held (looping) animation of grab @p grabIndex: grabCycleAnim of its record in kGrabDB.
@@ -324,7 +324,7 @@ unsigned short cBEBAGTInterface::getGrabCycleAnim(int rider, int grabIndex)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getGrabName);
+INCLUDE_ASM("be/beintbagt", getGrabName__16cBEBAGTInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the trick id of grab @p grabIndex: grabID of its record in kGrabDB, scored when the grab is held
@@ -341,7 +341,7 @@ unsigned short cBEBAGTInterface::getGrabName(int rider, int grabIndex)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getTweakAnim);
+INCLUDE_ASM("be/beintbagt", getTweakAnim__16cBEBAGTInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the tweak animation of grab @p grabIndex: tweakAnim of its record in kGrabDB. @p rider is unused.
@@ -357,7 +357,7 @@ unsigned short cBEBAGTInterface::getTweakAnim(int rider, int grabIndex)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getTweakCycleAnim);
+INCLUDE_ASM("be/beintbagt", getTweakCycleAnim__16cBEBAGTInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the held tweak animation of grab @p grabIndex: tweakCycleAnim of its record in kGrabDB (438 = none).
@@ -374,7 +374,7 @@ unsigned short cBEBAGTInterface::getTweakCycleAnim(int rider, int grabIndex)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getTweakName);
+INCLUDE_ASM("be/beintbagt", getTweakName__16cBEBAGTInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the trick id of grab @p grabIndex's tweak: tweakID of its record in kGrabDB. @p rider is unused.
@@ -390,7 +390,7 @@ unsigned short cBEBAGTInterface::getTweakName(int rider, int grabIndex)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberAnim);
+INCLUDE_ASM("be/beintbagt", getUberAnim__C16cBEBAGTInterfaceiii);
 #ifdef SKIP_ASM
 struct sBagtAnim_150198
 {
@@ -409,14 +409,14 @@ struct sBagtCat_150198
 extern sBagtCat_150198 kGrabDB_150198[] __asm__("kGrabDB");
 
 /**
- * Returns the uber animation of grab @p idx for @p rider: the anim of the chosen variant (cBEBAGTInterface_chooseUberVar) in the grab's
+ * Returns the uber animation of grab @p idx for @p rider: the anim of the chosen variant (cBEBAGTInterface::chooseUberVar) in the grab's
  * variant table (kGrabDB record +0x10), or 438 when the grab has none.
  *
- * Some cheat characters (cBELibrary_getCheatCharacterID 20, 24, 25, 28) get a fixed anim (159-162) for one grab.
+ * Some cheat characters (cBELibrary::getCheatCharacterID 20, 24, 25, 28) get a fixed anim (159-162) for one grab.
  *
  * @param rider  the rider
  * @param idx  the grab
- * @param second  passed to cBEBAGTInterface_chooseUberVar (the callers pass uber level >= 5)
+ * @param second  passed to cBEBAGTInterface::chooseUberVar (the callers pass uber level >= 5)
  * @return the animation id
  */
 int cBEBAGTInterface::getUberAnim(int rider, int idx, int second) const
@@ -445,7 +445,7 @@ int cBEBAGTInterface::getUberAnim(int rider, int idx, int second) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberCycleAnim);
+INCLUDE_ASM("be/beintbagt", getUberCycleAnim__C16cBEBAGTInterfaceiii);
 #ifdef SKIP_ASM
 struct sBagtAnim_1502C8
 {
@@ -465,13 +465,13 @@ extern sBagtCat_1502C8 kGrabDB_1502C8[] __asm__("kGrabDB");
 
 /**
  * Returns the held uber animation of grab @p idx for @p rider: the cycle anim of the chosen variant
- * (cBEBAGTInterface_chooseUberVar), or 438 when the grab has none.
+ * (cBEBAGTInterface::chooseUberVar), or 438 when the grab has none.
  *
- * The same cheat characters as in cBEBAGTInterface_getUberAnim get fixed anims (209-212).
+ * The same cheat characters as in cBEBAGTInterface::getUberAnim get fixed anims (209-212).
  *
  * @param rider  the rider
  * @param idx  the grab
- * @param second  passed to cBEBAGTInterface_chooseUberVar (uber level >= 5)
+ * @param second  passed to cBEBAGTInterface::chooseUberVar (uber level >= 5)
  * @return the animation id
  */
 int cBEBAGTInterface::getUberCycleAnim(int rider, int idx, int second) const
@@ -500,7 +500,7 @@ int cBEBAGTInterface::getUberCycleAnim(int rider, int idx, int second) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberName);
+INCLUDE_ASM("be/beintbagt", getUberName__C16cBEBAGTInterfaceiii);
 #ifdef SKIP_ASM
 struct sBagtAnim_1503F8
 {
@@ -519,13 +519,13 @@ struct sBagtCat_1503F8
 extern sBagtCat_1503F8 kGrabDB_1503F8[] __asm__("kGrabDB");
 
 /**
- * Returns the trick id of grab @p idx's chosen uber variant for @p rider (cBEBAGTInterface_chooseUberVar), or 0 when the grab has none.
+ * Returns the trick id of grab @p idx's chosen uber variant for @p rider (cBEBAGTInterface::chooseUberVar), or 0 when the grab has none.
  *
- * The same cheat characters as in cBEBAGTInterface_getUberAnim get fixed ids (81-84).
+ * The same cheat characters as in cBEBAGTInterface::getUberAnim get fixed ids (81-84).
  *
  * @param rider  the rider
  * @param idx  the grab
- * @param second  passed to cBEBAGTInterface_chooseUberVar (uber level >= 5)
+ * @param second  passed to cBEBAGTInterface::chooseUberVar (uber level >= 5)
  * @return the trick id
  */
 int cBEBAGTInterface::getUberName(int rider, int idx, int second) const

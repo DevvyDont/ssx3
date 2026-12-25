@@ -101,7 +101,7 @@ extern "C" void cFEStateCharSetup_updateWidget(void* self);
  *
  * Runs cFEStateCharSetup_updateWidget, reloads the player table (the interface's slot 2, discard), sets up the user's
  * front-end rider with the player's character, calls cSSXAudio_SetFrontEndMusicMode with 1, and sets +0x50 when the character
- * has any cheat characters unlocked (cBERewardInterface_getNumOwnedCheatChars).
+ * has any cheat characters unlocked (cBERewardInterface::getNumOwnedCheatChars).
  */
 void cFEStateRiderDetail::onCreateScreen()
 {
@@ -223,9 +223,9 @@ static inline int Is_001835F8(int id, char* s) { return id == GetHashValue32(s);
 /**
  * Takes the result of the rider-details popups when one closes (kONPOPUPDESTROY): a cheat character or a name.
  *
- * From "131cheat_char" a confirmed choice (+0x74) is stored in the player table (cBENewPlayerInterface_setPlayerCheatCharID) and
+ * From "131cheat_char" a confirmed choice (+0x74) is stored in the player table (cBENewPlayerInterface::setPlayerCheatCharID) and
  * committed; from the keyboard (hash name 0) an accepted, non-empty text becomes the player's name
- * (cBENewPlayerInterface_setPlayerName). Then cFEStateCharSetup_show3DCharacter with 1.
+ * (cBENewPlayerInterface::setPlayerName). Then cFEStateCharSetup_show3DCharacter with 1.
  *
  * @param item  the popup that sent the event
  * @param msg  the popup event; only 0x16 is handled

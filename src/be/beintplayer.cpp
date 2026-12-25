@@ -16,16 +16,16 @@
 #include "util/bxps2memcard.h"
 
 extern int cBELibrary_raceDB[];
-extern "C" void cBENewPlayerInterface_discard(cBENewPlayerInterface* self);
-extern "C" void cBENewPlayerInterface_defaultCtrl(cBENewPlayerInterface* self);
+extern "C" void discard__21cBENewPlayerInterface(cBENewPlayerInterface* self);
+extern "C" void defaultCtrl__21cBENewPlayerInterface(cBENewPlayerInterface* self);
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_cBENewPlayerInterface__FP25cBENewPlayerInterfaceCtor);
+INCLUDE_ASM("be/beintplayer", __21cBENewPlayerInterface);
 #ifdef SKIP_ASM
 /**
  * Constructs the back end's player interface and resets its player records and controller assignments.
  *
- * Zeroes bIsActive (+0x8), then calls cBENewPlayerInterface_discard() and cBENewPlayerInterface_defaultCtrl(). Its
+ * Zeroes bIsActive (+0x8), then calls cBENewPlayerInterface::discard() and cBENewPlayerInterface::defaultCtrl(). Its
  * retail symbol is mangled for a one-argument function of the view cBENewPlayerInterfaceCtor, which getThis still
  * calls through.
  */
@@ -40,7 +40,7 @@ cBENewPlayerInterface::cBENewPlayerInterface()
 
 
 //99.24%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getThis__Fv);
+INCLUDE_ASM("be/beintplayer", getThis__21cBENewPlayerInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the player interface singleton, creating it on first use.
@@ -60,13 +60,13 @@ void* cBENewPlayerInterface::getThis()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_submit);
+INCLUDE_ASM("be/beintplayer", submit__21cBENewPlayerInterface);
 #ifdef SKIP_ASM
 /**
  * Commits the working player table cBENewPlayerInterface_tempPlayers to the library's cBELibrary_playerDB.
  *
  * When the player interface singleton's flag at +0x8 is set the whole 0xA8-byte table is copied; otherwise
- * only the names and iUseDualShock (flag bit 1) of the six entries (cBENewPlayerInterface_ingameSubmit).
+ * only the names and iUseDualShock (flag bit 1) of the six entries (cBENewPlayerInterface::ingameSubmit).
  */
 void cBENewPlayerInterface::submit()
 {
@@ -79,13 +79,13 @@ void cBENewPlayerInterface::submit()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_ingameSubmit);
+INCLUDE_ASM("be/beintplayer", ingameSubmit__21cBENewPlayerInterface);
 #ifdef SKIP_ASM
 /**
  * Commits part of the player table: for each of the six entries, copies iUseDualShock (pad vibration) and the 12-byte name
  * from cBENewPlayerInterface_tempPlayers to cBELibrary_playerDB.
  *
- * cBENewPlayerInterface_submit runs it instead of the whole-table copy while the interface's word at +0x8 is clear.
+ * cBENewPlayerInterface::submit runs it instead of the whole-table copy while the interface's word at +0x8 is clear.
  */
 void cBENewPlayerInterface::ingameSubmit()
 {
@@ -98,7 +98,7 @@ void cBENewPlayerInterface::ingameSubmit()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_discard);
+INCLUDE_ASM("be/beintplayer", discard__21cBENewPlayerInterface);
 #ifdef SKIP_ASM
 /**
  * Throws away player-table edits: copies cBELibrary_playerDB back over the working table cBENewPlayerInterface_tempPlayers.
@@ -110,7 +110,7 @@ void cBENewPlayerInterface::discard()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_defaultCtrl);
+INCLUDE_ASM("be/beintplayer", defaultCtrl__21cBENewPlayerInterface);
 #ifdef SKIP_ASM
 /**
  * Resets the library's six player entries (cControlMap cleared, iUseDualShock set), then reloads the working copy.
@@ -131,7 +131,7 @@ void cBENewPlayerInterface::defaultCtrl()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_isFirstTimeWC);
+INCLUDE_ASM("be/beintplayer", isFirstTimeWC__C21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 int cBELibrary_getProfileIndex(int);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
@@ -155,7 +155,7 @@ int cBENewPlayerInterface::isFirstTimeWC(int index) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setIsFirstTimeWC);
+INCLUDE_ASM("be/beintplayer", setIsFirstTimeWC__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Sets a rider's first-time-in-career flag: bFirstTimeWorldCircuit of its character record in cBELibrary_profileLib.
@@ -222,13 +222,13 @@ void cBENewPlayerInterface::setFirstTimeOnTrack(bool flag, int index, int bit) c
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_hasVisitedPeakWC);
+INCLUDE_ASM("be/beintplayer", hasVisitedPeakWC__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns whether a rider's character has visited any location of a peak.
  *
  * Passes the rider's character record (profile cBELibrary_getProfileIndex(@p index), character
- * tempPlayers[getPlayerID(@p index)].cCharacterID) to cBECharProfileDB_hasVisitedPeak, which tests its visited-location mask.
+ * tempPlayers[getPlayerID(@p index)].cCharacterID) to cBECharProfileDB::hasVisitedPeak, which tests its visited-location mask.
  *
  * @param index  the rider (On Tour iRider)
  * @param kind  the peak, 0-2
@@ -244,7 +244,7 @@ int cBENewPlayerInterface::hasVisitedPeakWC(int index, int kind)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_hasPlayedEvent);
+INCLUDE_ASM("be/beintplayer", hasPlayedEvent__21cBENewPlayerInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns whether a rider's character has a result for an event on a location: the first byte of its score record.
@@ -322,7 +322,7 @@ int cBENewPlayerInterface::isPeakLocked1(int rider, int peak) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setPeakLocked);
+INCLUDE_ASM("be/beintplayer", setPeakLocked__21cBENewPlayerInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Locks or unlocks a peak for a rider's character: bPeak2Locked of its profile record for peak 1, bPeak3Locked for
@@ -487,7 +487,7 @@ int cBENewPlayerInterface::isRivalEventLocked(int index, int character, int kind
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_isRivalEventLocked1);
+INCLUDE_ASM("be/beintplayer", isRivalEventLocked1__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 struct sTrackInfo_1466A0 {
     char pad0[0x54];
@@ -549,7 +549,7 @@ int cBENewPlayerInterface::isRivalEventLocked1(int index)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setRivalEventLocked);
+INCLUDE_ASM("be/beintplayer", setRivalEventLocked__21cBENewPlayerInterfaceiiiii);
 #ifdef SKIP_ASM
 /**
  * Locks or unlocks a peak's rival event for a character.
@@ -640,7 +640,7 @@ int cBENewPlayerInterface::isEventLocked(int index, int character, int kind)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setEventLocked);
+INCLUDE_ASM("be/beintplayer", setEventLocked__21cBENewPlayerInterfaceiiii);
 #ifdef SKIP_ASM
 /**
  * Locks or unlocks an event for a character: bit 8 + @p event (events 6-11, bits 14-19) of its profile flags.
@@ -680,7 +680,7 @@ void cBENewPlayerInterface::setEventLocked(int rider, int character, int event, 
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getLastHub);
+INCLUDE_ASM("be/beintplayer", getLastHub__C21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the last hub location of a rider's character (locLastHub of its profile record).
@@ -718,13 +718,13 @@ void cBENewPlayerInterface::setLastHub(int index, int value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getHumanRider);
+INCLUDE_ASM("be/beintplayer", getHumanRider__21cBENewPlayerInterfaceb);
 #ifdef SKIP_ASM
 /**
  * Finds the rider slot of the first or second human player.
  *
  * A slot counts as human when its player record (cBENewPlayerInterface_tempPlayers, On Tour tempPlayers) has a controller ID of 0 or
- * more (+0xC, set by cBENewPlayerInterface_setRiderCtrlID()).
+ * more (+0xC, set by cBENewPlayerInterface::setRiderCtrlID()).
  *
  * @param second  0 for the first human, nonzero for the second (On Tour bSecond)
  * @return the rider slot (0-5), or -1 when there is no such human
@@ -749,7 +749,7 @@ int cBENewPlayerInterface::getHumanRider(bool second)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setRiderName);
+INCLUDE_ASM("be/beintplayer", setRiderName__21cBENewPlayerInterfaceiPCc);
 #ifdef SKIP_ASM
 /**
  * Sets a rider's name: copies up to 12 characters of @p name into its player entry.
@@ -767,7 +767,7 @@ void cBENewPlayerInterface::setRiderName(int index, const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getRiderName);
+INCLUDE_ASM("be/beintplayer", getRiderName__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 extern unsigned int cBEOptionInterface_mOption[];
 extern char str_PLAYER_pct_d[];
@@ -825,7 +825,7 @@ char* cBENewPlayerInterface::getRiderName(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setPlayerName);
+INCLUDE_ASM("be/beintplayer", setPlayerName__21cBENewPlayerInterfaceiPCc);
 #ifdef SKIP_ASM
 /**
  * Sets a player slot's name: copies up to 12 characters of @p name into cBENewPlayerInterface_tempPlayers[@p playerIndex].
@@ -842,7 +842,7 @@ void cBENewPlayerInterface::setPlayerName(int playerIndex, const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getPlayerName);
+INCLUDE_ASM("be/beintplayer", getPlayerName__C21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
 
@@ -869,7 +869,7 @@ char* cBENewPlayerInterface::getPlayerName(int idx) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setRiderCtrlID);
+INCLUDE_ASM("be/beintplayer", setRiderCtrlID__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Assigns a controller to a rider's player entry.
@@ -893,13 +893,13 @@ void cBENewPlayerInterface::setRiderCtrlID(int index, int ctrl)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getRiderCtrlID);
+INCLUDE_ASM("be/beintplayer", getRiderCtrlID__C21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns which controller drives a rider.
  *
  * cBENewPlayerInterface_tempPlayers[getPlayerID(@p index)].iControllerID; negative means no controller (an AI rider), see
- * cBENewPlayerInterface_setPlayerCtrlID.
+ * cBENewPlayerInterface::setPlayerCtrlID.
  *
  * @param index  the rider (On Tour iRider)
  * @return the controller id
@@ -912,7 +912,7 @@ int cBENewPlayerInterface::getRiderCtrlID(int index) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setPlayerCtrlID);
+INCLUDE_ASM("be/beintplayer", setPlayerCtrlID__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Assigns a controller to a player slot.
@@ -936,12 +936,12 @@ void cBENewPlayerInterface::setPlayerCtrlID(int iPlayer, int ctrlID)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getPlayerCtrlID);
+INCLUDE_ASM("be/beintplayer", getPlayerCtrlID__C21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns which controller is assigned to a player slot.
  *
- * cBENewPlayerInterface_tempPlayers[@p iPlayer].iControllerID, the field cBENewPlayerInterface_setPlayerCtrlID writes.
+ * cBENewPlayerInterface_tempPlayers[@p iPlayer].iControllerID, the field cBENewPlayerInterface::setPlayerCtrlID writes.
  *
  * @param iPlayer  the player slot (On Tour iPlayer)
  * @return the controller id, negative for none
@@ -953,7 +953,7 @@ int cBENewPlayerInterface::getPlayerCtrlID(int iPlayer) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setRiderCharID);
+INCLUDE_ASM("be/beintplayer", setRiderCharID__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 static inline int func_00147338_isLocked(cBEPlayerDB* e)
 {
@@ -986,7 +986,7 @@ void cBENewPlayerInterface::setRiderCharID(int index, int charID)
 
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getRiderCharID__FPvi);
+INCLUDE_ASM("be/beintplayer", getRiderCharID__C21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the character ID of the player in a rider slot (cCharacterID of its player record).
@@ -1003,13 +1003,13 @@ signed char cBENewPlayerInterface::getRiderCharID(int riderIndex) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setRiderCheatCharID);
+INCLUDE_ASM("be/beintplayer", setRiderCheatCharID__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Sets the cheat character a rider appears as.
  *
  * cBENewPlayerInterface_tempPlayers[getPlayerID(@p index)].cCheatCharacterID = @p value (read back by
- * cBELibrary_getCheatCharacterID).
+ * cBELibrary::getCheatCharacterID).
  *
  * @param index  the rider (On Tour iRider)
  * @param value  the cheat character id, 0 for none
@@ -1022,13 +1022,13 @@ void cBENewPlayerInterface::setRiderCheatCharID(int index, int value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getRiderCheatCharID);
+INCLUDE_ASM("be/beintplayer", getRiderCheatCharID__C21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the cheat character a rider appears as (0 for none).
  *
  * Signed byte +0x12 of cBENewPlayerInterface_tempPlayers[getPlayerID(@p index)], the field
- * cBENewPlayerInterface_setRiderCheatCharID writes.
+ * cBENewPlayerInterface::setRiderCheatCharID writes.
  *
  * @param index  the rider (On Tour iRider)
  * @return the cheat character id
@@ -1041,7 +1041,7 @@ signed char cBENewPlayerInterface::getRiderCheatCharID(int index) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setPlayerCharID);
+INCLUDE_ASM("be/beintplayer", setPlayerCharID__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 // The bit is read through an int-returning helper: that is what keeps setPlayerCharID's compare as retail has it.
 static inline int cBENewPlayerInterface_setPlayerCharID_isMissionMan(cBEPlayerDB* p)
@@ -1053,7 +1053,7 @@ static inline int cBENewPlayerInterface_setPlayerCharID_isMissionMan(cBEPlayerDB
  * Chooses the character a player slot rides as.
  *
  * Writes @p charID to byte +0x11 (cCharacterID) of cBENewPlayerInterface_tempPlayers[@p iPlayer]; when the slot's iIsMissionMan (flag bit 2)
- * (mission man, set by cBENewPlayerInterface_setToMissionMan) is set, player 0's character is stored instead.
+ * (mission man, set by cBENewPlayerInterface::setToMissionMan) is set, player 0's character is stored instead.
  *
  * @param iPlayer  the player slot (On Tour iPlayer)
  * @param charID  the character to ride as
@@ -1070,7 +1070,7 @@ void cBENewPlayerInterface::setPlayerCharID(int iPlayer, int charID)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getPlayerCharID__FPvi);
+INCLUDE_ASM("be/beintplayer", getPlayerCharID__C21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns a player's character id (cCharacterID, +0x11 of its player table entry).
@@ -1085,7 +1085,7 @@ signed char cBENewPlayerInterface::getPlayerCharID(int index) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setPlayerCheatCharID);
+INCLUDE_ASM("be/beintplayer", setPlayerCheatCharID__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Sets the cheat character of player slot @p playerId: byte +0x12 of cBENewPlayerInterface_tempPlayers[@p playerId].
@@ -1101,7 +1101,7 @@ void cBENewPlayerInterface::setPlayerCheatCharID(int playerId, int value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getPlayerCheatCharID);
+INCLUDE_ASM("be/beintplayer", getPlayerCheatCharID__C21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the cheat character of player slot @p playerId: signed byte +0x12 of cBENewPlayerInterface_tempPlayers.
@@ -1117,12 +1117,12 @@ signed char cBENewPlayerInterface::getPlayerCheatCharID(int playerId) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getUseDualShock);
+INCLUDE_ASM("be/beintplayer", getUseDualShock__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns whether a rider's pad vibration is on: iUseDualShock (flag bit 1) at +0x10 of its player entry.
  *
- * The entry is cBENewPlayerInterface_tempPlayers[getPlayerID(@p index)]; cBENewPlayerInterface_defaultCtrl sets the
+ * The entry is cBENewPlayerInterface_tempPlayers[getPlayerID(@p index)]; cBENewPlayerInterface::defaultCtrl sets the
  * bit for every entry.
  *
  * @param index  the rider (On Tour iRider)
@@ -1137,7 +1137,7 @@ int cBENewPlayerInterface::getUseDualShock(int index)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setUseDualShock);
+INCLUDE_ASM("be/beintplayer", setUseDualShock__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Turns a rider's pad vibration on or off: iUseDualShock (flag bit 1) at +0x10 of tempPlayers[getPlayerID(@p index)].
@@ -1154,7 +1154,7 @@ void cBENewPlayerInterface::setUseDualShock(int index, int value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getHelpDone);
+INCLUDE_ASM("be/beintplayer", getHelpDone__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns iIsHelpDone (flag bit 3) at +0x10 of a rider's player entry (tempPlayers[getPlayerID(@p index)]).
@@ -1174,7 +1174,7 @@ int cBENewPlayerInterface::getHelpDone(int index)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setHelpDone);
+INCLUDE_ASM("be/beintplayer", setHelpDone__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Sets or clears iIsHelpDone (flag bit 3) at +0x10 of a rider's player entry (tempPlayers[getPlayerID(@p index)]).
@@ -1191,7 +1191,7 @@ void cBENewPlayerInterface::setHelpDone(int index, int value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getControllerMapping);
+INCLUDE_ASM("be/beintplayer", getControllerMapping__C21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the button layout a rider's player has chosen.
@@ -1208,7 +1208,7 @@ signed char cBENewPlayerInterface::getControllerMapping(int index) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setControllerMapping);
+INCLUDE_ASM("be/beintplayer", setControllerMapping__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Sets a rider's button layout: byte +0x13 of cBENewPlayerInterface_tempPlayers[getPlayerID(@p index)].
@@ -1224,7 +1224,7 @@ void cBENewPlayerInterface::setControllerMapping(int index, int value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getCamera);
+INCLUDE_ASM("be/beintplayer", getCamera__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the word at +0x14 of a rider's player entry (cBENewPlayerInterface_tempPlayers[getPlayerID(@p index)]).
@@ -1238,7 +1238,7 @@ int cBENewPlayerInterface::getCamera(int index)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setCamera);
+INCLUDE_ASM("be/beintplayer", setCamera__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Sets the word at +0x14 of a rider's player entry (cBENewPlayerInterface_tempPlayers[getPlayerID(@p index)]).
@@ -1298,7 +1298,7 @@ int cBENewPlayerInterface_getPlayerID(int index)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getRiderHumanIndex);
+INCLUDE_ASM("be/beintplayer", getRiderHumanIndex__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns iHumanID (flag bit 0) of player slot @p index's entry, or -1 when the slot has no controller.
@@ -1336,7 +1336,7 @@ int cBENewPlayerInterface_isMissionMan(int index)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setToMissionMan);
+INCLUDE_ASM("be/beintplayer", setToMissionMan__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Turns a rider into a 'mission man': a copy of player 0's character used in missions.
@@ -1355,7 +1355,7 @@ void cBENewPlayerInterface::setToMissionMan(int index)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_resetFromMissionMan);
+INCLUDE_ASM("be/beintplayer", resetFromMissionMan__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Turns a rider's player back from the mission man: character id 0 and the mission-man bit cleared.
@@ -1371,7 +1371,7 @@ void cBENewPlayerInterface::resetFromMissionMan(int index)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getRiderMessages);
+INCLUDE_ASM("be/beintplayer", getRiderMessages__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the message list of a rider's character: +0xE38 of its character record in cBELibrary_profileLib.
@@ -1392,7 +1392,7 @@ void* cBENewPlayerInterface::getRiderMessages(int index)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getMessageGroupFlag);
+INCLUDE_ASM("be/beintplayer", getMessageGroupFlag__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Tests message flag @p bit of a rider's character: bit @p bit of the bit array mMessageGroupFlags of its character
@@ -1417,7 +1417,7 @@ bool cBENewPlayerInterface::getMessageGroupFlag(int index, int bit)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setMessageGroupFlag);
+INCLUDE_ASM("be/beintplayer", setMessageGroupFlag__21cBENewPlayerInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Sets or clears message flag @p bit of a rider's character, in the bit array at +0xF08 of its character record.
@@ -1447,7 +1447,7 @@ void cBENewPlayerInterface::setMessageGroupFlag(int index, int bit, int on)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getNumPeakRaceMedals);
+INCLUDE_ASM("be/beintplayer", getNumPeakRaceMedals__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns uiNumRaceMedals of pair @p slot of mPeakMainEventMedals in a rider's character record.
@@ -1468,7 +1468,7 @@ int cBENewPlayerInterface::getNumPeakRaceMedals(int index, int slot)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getNumPeakFreestyleMedals);
+INCLUDE_ASM("be/beintplayer", getNumPeakFreestyleMedals__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns uiNumFreeStyleMedals of pair @p slot of mPeakMainEventMedals in a rider's character record.
@@ -1489,7 +1489,7 @@ int cBENewPlayerInterface::getNumPeakFreestyleMedals(int index, int slot)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setDifficultyLevel);
+INCLUDE_ASM("be/beintplayer", setDifficultyLevel__21cBENewPlayerInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Sets a difficulty level of the first profile's current character and resets its win/loss streak.
@@ -1497,7 +1497,7 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setDifficultyLevel);
  * The character is cBELibrary_getCharacterID(0) in profile 0 of cBELibrary_profileLib. With @p flag set, stores
  * @p value in mDifficulty and clears mDifference; otherwise the pair mFreestyleDifficulty / mFreestyleDifference.
  *
- * @param value  the level, 0-2 (cBENewPlayerInterface_recordDifficultyWin caps it at 2)
+ * @param value  the level, 0-2 (cBENewPlayerInterface::recordDifficultyWin caps it at 2)
  * @param flag  picks the pair: nonzero mDifficulty, 0 mFreestyleDifficulty
  */
 void cBENewPlayerInterface::setDifficultyLevel(int value, int flag)
@@ -1514,7 +1514,7 @@ void cBENewPlayerInterface::setDifficultyLevel(int value, int flag)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getDifficultyLevel);
+INCLUDE_ASM("be/beintplayer", getDifficultyLevel__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns a difficulty level of the first profile's current character (cBELibrary_getCharacterID(0), profile 0).
@@ -1542,7 +1542,7 @@ short cBENewPlayerInterface::getDifficultyLevel(int which)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_recordDifficultyWin);
+INCLUDE_ASM("be/beintplayer", recordDifficultyWin__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Records a win toward a difficulty level of the first profile's current character.
@@ -1588,7 +1588,7 @@ void cBENewPlayerInterface::recordDifficultyWin(int which)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_recordDifficultyLoss);
+INCLUDE_ASM("be/beintplayer", recordDifficultyLoss__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Records a loss toward a difficulty level of the first profile's current character.
@@ -1634,13 +1634,13 @@ void cBENewPlayerInterface::recordDifficultyLoss(int which)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getDifficultyDifference);
+INCLUDE_ASM("be/beintplayer", getDifficultyDifference__21cBENewPlayerInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the win/loss streak beside a difficulty level of the first profile's current character.
  *
  * mDifference (when @p flag is set) or mFreestyleDifference of the record of cBELibrary_getCharacterID(0) in profile 0;
- * the win and loss counters cBENewPlayerInterface_recordDifficultyWin and cBENewPlayerInterface_recordDifficultyLoss move it.
+ * the win and loss counters cBENewPlayerInterface::recordDifficultyWin and cBENewPlayerInterface::recordDifficultyLoss move it.
  *
  * @param flag  picks the pair: nonzero mDifference, 0 mFreestyleDifference
  * @return the streak, -1 to 1

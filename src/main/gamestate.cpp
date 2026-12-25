@@ -278,7 +278,7 @@ static inline int isMode_233CD8(sRace_233CD8* r, int m)
  * is longer than 277.78 (a function-local static float); also waits while the race mode is not 4 and the game
  * mode manager has +0x98 set and +0x9C clear. Then it builds and readies NIS list 0 with the end-event sequence
  * (cSSXScriptEngine_AppendEndEventSequence()), sets mNextState (+0x0) to 12 when the list is not empty, calls
- * cBEAggressionInterface_regressAggression() on the aggression interface in race mode 0, and moves to sub-state 1. Sub-state 1: once the NIS list
+ * cBEAggressionInterface::regressAggression() on the aggression interface in race mode 0, and moves to sub-state 1. Sub-state 1: once the NIS list
  * is no longer playing (state 1), calls "finishov"'s handleEvent with (1, 0), hides load indicator bit 4 and moves to
  * 2. Sub-state 2: calls cGameState_gotoNextState() when the race's mode (+0x48) is 4 and its +0x49 flag is clear.
  * update slot of vtable cGFFinishlineState_vtbl.
@@ -462,7 +462,7 @@ static inline int isMode4_2341D0()
  * Sets the AI state to 3, hides the load indicator, sets BE state 0 and resets the replay. The AI count is the
  * game mode manager's rider total minus its humans; each AI rider from the AI's first index
  * (NumberOfPlayersAllocated) gets the mode's character id and a second per-rider value
- * (cBENewPlayerInterface_setRiderCheatCharID, probably the board), and both interfaces are submitted. Mode 2 queues
+ * (cBENewPlayerInterface::setRiderCheatCharID, probably the board), and both interfaces are submitted. Mode 2 queues
  * start sequence 1, mode 1 sequence 0 (not when the race mode byte newRace.cGameMode is 4), mode 0 none. Finally
  * clears mSubState.
  *
@@ -812,7 +812,7 @@ void cGFGateState::gainFocus(int)
 INCLUDE_ASM("main/gamestate", cGFGateState_runScript);
 #ifdef SKIP_ASM
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-extern "C" int* cBENewRaceInterface_getLocation(void* iface);
+extern "C" int* getLocation__C19cBENewRaceInterface(void* iface);
 extern void* cWScriptMan_TheWScriptMan;
 
 /**
@@ -827,7 +827,7 @@ void cGFGateState::runScript(unsigned int hashID)
 {
     void* iface = cBE::getBE()->getInterface(0);
     cSectionMan* world = SSXApp->Game->SectionMan;
-    int id = world->getWorldSectionIDFromBELocationID(*cBENewRaceInterface_getLocation(iface));
+    int id = world->getWorldSectionIDFromBELocationID(*getLocation__C19cBENewRaceInterface(iface));
     if (((cWScriptMan*)cWScriptMan_TheWScriptMan)->isFunc(id, hashID) != 0) {
         ((cWScriptMan*)cWScriptMan_TheWScriptMan)->runFunc(id, hashID);
     }
@@ -909,7 +909,7 @@ INCLUDE_ASM("main/gamestate", cGFRidingState_gainFocus);
  *
  * Calls cAI::setAIState on the game's AI (cGameState_mpGame->AI) with 5; unless the race's game mode
  * (newRace.cGameMode) is kGAMEMODE_FREERIDE, sets the AI's ComputerRidersActive to 1 and ComputerActorsActive to 0.
- * Then cBE_setState(1) and, when no replay is playing (Replay state outside 1-9), purges the UI's normal states
+ * Then cBE::setState(1) and, when no replay is playing (Replay state outside 1-9), purges the UI's normal states
  * (cUIStateStack_purgeNormalStates). Slot +0x2C (gainFocus) of cGFRidingState_vtbl.
  */
 void cGFRidingState::gainFocus(int)
@@ -1117,11 +1117,11 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 // PORT: cSSXScriptEngine_ReadyNISList returns tNISList_ReadyList's result (ssxscriptengine defines it void).
 extern "C" int cSSXScriptEngine_ReadyNISList(void* self, int i);
 
-extern "C" int cBENewRaceInterface_setNumberAI(void* self, int count);
+extern "C" int setNumberAI__19cBENewRaceInterfaceUi(void* self, int count);
 
-extern "C" void cBENewPlayerInterface_setRiderCharID(void* player, int i, int id);
+extern "C" void setRiderCharID__21cBENewPlayerInterfaceii(void* player, int i, int id);
 
-extern "C" void cBENewPlayerInterface_setRiderCheatCharID(void* player, int i, int v);
+extern "C" void setRiderCheatCharID__21cBENewPlayerInterfaceii(void* player, int i, int v);
 
 extern "C" int isReadyToPurgeComputerRiders__3cAI(void* p);
 
@@ -1222,13 +1222,13 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
         int numAI = gm->iNumberAI - gm->iSimAI;
         int base = cGameState_mpGame_date->race->numPlayers;
         int i = 0;
-        cBENewRaceInterface_setNumberAI(newRace, numAI);
+        setNumberAI__19cBENewRaceInterfaceUi(newRace, numAI);
         {
             newRace->submit();
         }
         for (; i < numAI; i++) {
-            cBENewPlayerInterface_setRiderCharID(newPlayer, i + base, gm->iCharacters[base + i]);
-            cBENewPlayerInterface_setRiderCheatCharID(newPlayer, i + base, gm->iCheatCharacters[base + i]);
+            setRiderCharID__21cBENewPlayerInterfaceii(newPlayer, i + base, gm->iCharacters[base + i]);
+            setRiderCheatCharID__21cBENewPlayerInterfaceii(newPlayer, i + base, gm->iCheatCharacters[base + i]);
         }
         {
             newPlayer->submit();
@@ -1426,9 +1426,9 @@ void cGFTrackStartState::loseFocus()
     mPlayFirstTimeBCVideo = 0;
     cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
     // PC: an imported track's visited bit stays out of the save (pc/tracks)
-    if (beRaceDB->cGamePath == 0 && !PC_HOOK_HANDLED(track_save, 3, *cBENewRaceInterface_getLocation(race))) {
+    if (beRaceDB->cGamePath == 0 && !PC_HOOK_HANDLED(track_save, 3, *getLocation__C19cBENewRaceInterface(race))) {
         cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        player->setFirstTimeOnTrack(0, 0, *cBENewRaceInterface_getLocation(race));
+        player->setFirstTimeOnTrack(0, 0, *getLocation__C19cBENewRaceInterface(race));
     }
     int gameMode = beRaceDB->cGameMode;
     if (gameMode == kGAMEMODE_TIMECHALLENGE) {
@@ -1813,7 +1813,7 @@ void cGFUserSelectState::gainFocus(int mode)
         cBE::getBE()->getInterface(0);
         mNextLocation = cBENewRaceInterface::mNextLocation;
     }
-    if (mNextLocation == *cBENewRaceInterface_getLocation(iface))
+    if (mNextLocation == *getLocation__C19cBENewRaceInterface(iface))
         SSXApp->Game->partialRestart();
     int curMode = mMode;
     if (curMode == keUserSelectMode_Lodge) {
@@ -1888,7 +1888,7 @@ void cGFUserSelectState::update()
             mOverlayDone = 0;
         } else if (curMode == keUserSelectMode_Transport) {
             int flag = 0;
-            if (atLeast_6418(*cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0))))
+            if (atLeast_6418(*getLocation__C19cBENewRaceInterface(cBE::getBE()->getInterface(0))))
                 flag = one && cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE;
             if (flag)
                 cUITemplate_MAP::mMapStyle = 3;
@@ -1915,7 +1915,7 @@ void cGFUserSelectState::update()
             break;
         }
         {
-            int curLocation = *cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0));
+            int curLocation = *getLocation__C19cBENewRaceInterface(cBE::getBE()->getInterface(0));
             int destLocation = mNextLocation;
             int curInBackcountry = (unsigned)(curLocation - 0xE) < 3;
             int destInBackcountry = (unsigned)(destLocation - 0xE) < 3;
@@ -2027,8 +2027,8 @@ INCLUDE_ASM("main/gamestate", cGFSectionLoadState_gainFocus);
 /**
  * Starts the section-load game state: back end state 0, replay reset, and on the career path resets each rider's entry.
  *
- * Calls cBE_setState(0) and cReplay_reset on the game's replay; when the race's cGamePath is 0, calls
- * cBENewPlayerInterface_setIsFirstTimeWC(player interface, i, 0) for each of the race's iNumberRiders. Clears the sub-state (+0x10). Slot +0x2C
+ * Calls cBE::setState(0) and cReplay_reset on the game's replay; when the race's cGamePath is 0, calls
+ * cBENewPlayerInterface::setIsFirstTimeWC(player interface, i, 0) for each of the race's iNumberRiders. Clears the sub-state (+0x10). Slot +0x2C
  * (gainFocus) of cGFSectionLoadState_vtbl.
  */
 void cGFSectionLoadState::gainFocus(int)
@@ -2212,7 +2212,7 @@ extern sApp_6BB0* SSXApp_s __asm__("SSXApp");
  * Starts the pre-event game state: opens overlay 2 under pause state 1, unless the online session has failed.
  *
  * Clears the overlay-done flag (+0x8). When cGameComm_mGameComm reports an error it only forces the cut-scene
- * transition to regular mode and calls cBE_setState(0); otherwise it also calls cOVStateManager_gotoOverlay(2) and
+ * transition to regular mode and calls cBE::setState(0); otherwise it also calls cOVStateManager_gotoOverlay(2) and
  * pushes pause state 1 (cPauseState_Stack[++cPauseState_StackIdx] = 1, cPauseState_Flags = cPauseState_FlagsTable[1]).
  * Slot +0x2C (gainFocus) of cGFPreEventState_vtbl.
  */
@@ -2333,7 +2333,7 @@ INCLUDE_ASM("main/gamestate", cGFPostEventState_gainFocus);
  * Starts the post-event game state: on the career path resets each rider's entry, clears the NIS list and opens overlay
  * 7.
  *
- * When the race's cGamePath is 0, calls cBENewPlayerInterface_setIsFirstTimeWC(player interface, i, 0) for each rider; then
+ * When the race's cGamePath is 0, calls cBENewPlayerInterface::setIsFirstTimeWC(player interface, i, 0) for each rider; then
  * cSSXScriptEngine_ResetNISList(ScriptEngine, 0), clears the overlay-done flag (+0x8) and calls
  * cOVStateManager_gotoOverlay(7). Slot +0x2C (gainFocus) of cGFPostEventState_vtbl.
  */

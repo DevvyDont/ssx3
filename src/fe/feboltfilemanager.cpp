@@ -1244,7 +1244,7 @@ INCLUDE_ASM("fe/feboltfilemanager", cFEBoltFileManager_detachFileData);
  * Detaches a slot's file data from the FE file cache and returns it.
  *
  * Clears the slot's data and size and subtracts the size from mMemUsed; state, name and use count stay. The
- * reward database (cBERewardDB_update) takes the block this way and then drops its use with cFEBoltFileManager_releaseFile, which frees the
+ * reward database (cBERewardDB::update) takes the block this way and then drops its use with cFEBoltFileManager_releaseFile, which frees the
  * now empty slot.
  *
  * @param bank  the bank (0-9)

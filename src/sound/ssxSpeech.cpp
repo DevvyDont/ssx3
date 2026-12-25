@@ -1647,7 +1647,7 @@ void cSSXAudio::SpeakDJUberTricksResult(int location)
 INCLUDE_ASM("sound/ssxSpeech", cSSXAudio_SpeakDJBetweenEvents);
 #ifdef SKIP_ASM
 // getRiderCharID's result as an int: retail extends its sign here.
-int getRiderCharID_int(cBENewPlayerInterface* players, int rider) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
+int getRiderCharID_int(cBENewPlayerInterface* players, int rider) __asm__("getRiderCharID__C21cBENewPlayerInterfacei");
 
 // The DJ between two events: the last event's result if it is worth a word, else one of eight lines (five for a
 // bonus) not used yet, by chance. The first two on a peak are fixed. The line about the rival is out when the player

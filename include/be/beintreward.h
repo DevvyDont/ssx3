@@ -14,7 +14,7 @@
 // same two members first in the class (at 0x8 after its 8-byte base), followed by the mEventUnlockables /
 // mEventAccomplishments arrays that retail does not have (On Tour size 0x298).
 // cBERewardInterface overrides no virtual: its getThis stores the same vtable (cBEInterface_vtbl) as BEBoltInt's
-// (cBEBoltInterface_getThis), whose slots are cBEInterface's own.
+// (cBEBoltInterface::getThis), whose slots are cBEInterface's own.
 //
 // Evidence tags:
 //   [R] retail's own constructor (the inlined body in cBERewardInterface_getThis) and allocation tag;
@@ -49,7 +49,7 @@ enum eBEMedalID {
 
 // A trophy, one of a peak's four (cFEStateTrophyRoom::mTrophyType, the trophy index of gMedalsInfo). [O] On Tour's
 // enum eBETrophyID, names and values; [U] cFEStateTrophyRoom_onWidgetCreate titles them kT_TITLERaceTrophy,
-// kT_TITLEFSTrophy, kT_TITLEExploreTrophy and kT_TITLEEarningsTrophy; cBERewardInterface_isTrophyOwned gives trophy 2
+// kT_TITLEFSTrophy, kT_TITLEExploreTrophy and kT_TITLEEarningsTrophy; cBERewardInterface::isTrophyOwned gives trophy 2
 // for the collectibles and big challenges and trophy 3 for the earnings.
 enum eBETrophyID {
     kTROPHY_NONE = -1, kTROPHY_RACE = 0, kTROPHY_FREESTYLE = 1, kTROPHY_EXPLORE = 2, kTROPHY_EARNINGS = 3,
@@ -57,7 +57,7 @@ enum eBETrophyID {
 };
 
 // gMedalsInfo[peak][trophy][5]: a trophy's event requirements, (event, location) byte pairs. An event of
-// kMEDALSINFO_END ends a trophy's list (name ours): [U] cBERewardInterface_calculateUserTrackMedalRewards stops at it,
+// kMEDALSINFO_END ends a trophy's list (name ours): [U] cBERewardInterface::calculateUserTrackMedalRewards stops at it,
 // isPeakConquered and isTrophyOwned at any negative event.
 enum { kMEDALSINFO_END = -1 };
 
@@ -86,152 +86,124 @@ struct cBERewardInterface : public cBEInterface {
     //   bCanSubmit: (On Tour: a bool at 0x0); no retail access seen
     //   bDataChanged: (On Tour: a bool at 0x1); no retail access seen
     //   bIsActive: (On Tour: a bool at 0x2); [R] getThis sets 0; [U] set 0/1 on every BE interface together
-    //       (cBERaceState_onExit/cBERaceState_onEnter,
-    //       cBEPostRaceState_onExit/cBEPostRaceState_onEnter/cBEPreRaceState_onExit/cBEPreRaceState_onEnter)
+    //       (cBERaceState::onExit/cBERaceState::onEnter,
+    //       cBEPostRaceState::onExit/cBEPostRaceState::onEnter/cBEPreRaceState::onExit/cBEPreRaceState::onEnter)
     //   the vptr (0x0C): [R] getThis stores cBEInterface_vtbl (cBEInterface's vtable, shared with BEBoltInt)
     // cBERewardInterface
-    unsigned int mLastEventCashReward; // 0x010 [O] (On Tour 0x008, first own member); [U] cBERewardInterface_calculateUserTrackMedalRewards stores the cash
-                                     //       from cBEEconInterface_getCashReward (halved when the medal isn't better); clearUserAwards
+    unsigned int mLastEventCashReward; // 0x010 [O] (On Tour 0x008, first own member); [U] cBERewardInterface::calculateUserTrackMedalRewards stores the cash
+                                     //       from cBEEconInterface::getCashReward (halved when the medal isn't better); clearUserAwards
                                      //       zeroes it; cOVStateManager_gotoOverlay/cOVStateManager_gotoNextOverlay test it != 0
-    int mLastEventMedal;             // 0x014 [O] eBEMedalID (On Tour 0x00C); [U] cBERewardInterface_calculateUserTrackMedalRewards stores the event's medal;
+    int mLastEventMedal;             // 0x014 [O] eBEMedalID (On Tour 0x00C); [U] cBERewardInterface::calculateUserTrackMedalRewards stores the event's medal;
                                      //       clearUserAwards sets -1 (no medal, as in isBetterMedal); compared with
                                      //       0..3 by cOVState_RACE_FINISHOV_onCreateScreen/cOVState_BASSSP_QUAL_FINISHOV_onCreateScreen, ==0 by cSSXAudio_SpeakPAResult, read by
                                      //       cOVState_REWARDS_checkRewardList
 
     // Methods bound to their retail symbols by asm labels.
     void awardUser(int profile, int iCharacterID, int bit) __asm__("cBERewardInterface_awardUser");
-    char* getTrophy(int peakId, int trophyId) __asm__("cBERewardInterface_getTrophy");
-    char* getMedal(int trophyId, int medalId) __asm__("cBERewardInterface_getMedal");
-    char* getPeakPass(int peakId, int charId) __asm__("cBERewardInterface_getPeakPass");
+    char* getTrophy(int peakId, int trophyId);
+    char* getMedal(int trophyId, int medalId);
+    char* getPeakPass(int peakId, int charId);
     // the reward tables' getters return On Tour's types (const tTrophyInfo* getTrophies() and so on)
-    const tTrophyInfo* getTrophies() __asm__("cBERewardInterface_getTrophies");
-    const tMedalInfo* getMedals() __asm__("cBERewardInterface_getMedals");
-    const tPeakPassInfo* getPeakPasses() __asm__("cBERewardInterface_getPeakPasses");
-    const tPosterInfo* getPosters() __asm__("cBERewardInterface_getPosters");
-    const tTradingCardInfo* getTradingCards() __asm__("cBERewardInterface_getTradingCards");
-    const tConceptArtInfo* getConceptArts() __asm__("cBERewardInterface_getConceptArts");
-    const tToyInfo* getToys() __asm__("cBERewardInterface_getToys");
-    const tVideoInfo* getVideos() __asm__("cBERewardInterface_getVideos");
-    int getRandomLockedRewardIndex(int profile, int characterId, int kind) const
-        __asm__("cBERewardInterface_getRandomLockedRewardIndex");
-    int getTotalNumRewards(int kind) const __asm__("cBERewardInterface_getTotalNumRewards");
-    int countOwnedRewards(int count, const char* bits) const __asm__("cBERewardInterface_countOwnedRewards");
-    void markRewardOwned(int bit, char* bits) const __asm__("cBERewardInterface_markRewardOwned");
-    int isRewardOwned(int bit, char* bits) __asm__("cBERewardInterface_isRewardOwned");
-    int isRewardOwned1(int profileIndex, int characterId, int kind, int bit)
-        __asm__("cBERewardInterface_isRewardOwned1");
-    int getNumOwnedRewards(int profileIndex, int characterId, int kind) const
-        __asm__("cBERewardInterface_getNumOwnedRewards");
-    int getNumOwnedPosters(int profileIndex, int characterId) const __asm__("cBERewardInterface_getNumOwnedPosters");
-    int getNumOwnedTradingCards(int profileIndex, int characterId) const
-        __asm__("cBERewardInterface_getNumOwnedTradingCards");
-    int getNumOwnedConceptArts(int profileIndex, int characterId) const
-        __asm__("cBERewardInterface_getNumOwnedConceptArts");
-    int getNumOwnedToys(int profileIndex, int characterId) const __asm__("cBERewardInterface_getNumOwnedToys");
-    int getNumOwnedVideos(int profileIndex, int characterId) const __asm__("cBERewardInterface_getNumOwnedVideos");
-    int getNumOwnedCheatChars(int profileIndex, int characterId) const
-        __asm__("cBERewardInterface_getNumOwnedCheatChars");
-    bool isMountainConquered(int iProfileIndex, int iCharacterID) const
-        __asm__("cBERewardInterface_isMountainConquered");
-    bool isMountainCompleted(int iProfileIndex, int iCharacterID) const
-        __asm__("cBERewardInterface_isMountainCompleted");
-    bool isPeakConquered(int iProfileIndex, int iCharacterID, int k) const
-        __asm__("cBERewardInterface_isPeakConquered");
-    bool isPeakCompleted(int iProfileIndex, int iCharacterID, int peakID) const
-        __asm__("cBERewardInterface_isPeakCompleted");
-    int isPeakLocked(int rider, int peak) __asm__("cBERewardInterface_isPeakLocked");
-    int isPeakLocked1(int profileIndex, int characterId, int peak) __asm__("cBERewardInterface_isPeakLocked1");
-    int isTrophyOwned(int iProfileIndex, int iCharacterID, int k, int i) const
-        __asm__("cBERewardInterface_isTrophyOwned");
-    int isPosterOwned(int profileIndex, int characterId, int bit) __asm__("cBERewardInterface_isPosterOwned");
-    int isTradingCardOwned(int profileIndex, int characterId, int bit) __asm__("cBERewardInterface_isTradingCardOwned");
-    int isConceptArtOwned(int profileIndex, int characterId, int bit) __asm__("cBERewardInterface_isConceptArtOwned");
-    int isToyOwned(int profileIndex, int characterId, int bit) __asm__("cBERewardInterface_isToyOwned");
-    int isVideoOwned(int profileIndex, int characterId, int bit) __asm__("cBERewardInterface_isVideoOwned");
-    int isCheatCharOwned(int profileIndex, int characterId, int bit) __asm__("cBERewardInterface_isCheatCharOwned");
-    int buyReward(int profileIndex, int characterId, int kind, int bit, int give)
-        __asm__("cBERewardInterface_buyReward");
-    int buyPoster(int profileIndex, int characterId, int bit, int give) const __asm__("cBERewardInterface_buyPoster");
-    int buyTradingCard(int profileIndex, int characterId, int bit, int give) const
-        __asm__("cBERewardInterface_buyTradingCard");
-    int buyConceptArt(int profileIndex, int characterId, int bit, int give) const
-        __asm__("cBERewardInterface_buyConceptArt");
-    int buyToy(int profileIndex, int characterId, int bit, int give) const __asm__("cBERewardInterface_buyToy");
-    int buyVideo(int profile, int characterId, int idx, int award) __asm__("cBERewardInterface_buyVideo");
-    int buySong(int profile, int characterId, int bit, bool award) const __asm__("cBERewardInterface_buySong");
-    int buyCheatChar(int profile, int characterId, int idx, int award) const __asm__("cBERewardInterface_buyCheatChar");
-    int getRadioMode(int profileIndex, int characterId) const __asm__("cBERewardInterface_getRadioMode");
-    int64_t getOwnedSongList(int profileIndex, int characterId) const __asm__("cBERewardInterface_getOwnedSongList");
-    int64_t getPlayList(int profileIndex, int characterId) const __asm__("cBERewardInterface_getPlayList");
-    int getNumOwnedSongs(int profileIndex, int characterId) __asm__("cBERewardInterface_getNumOwnedSongs");
-    int getNumSongsInPlayList(int iProfileIndex, int iCharacterID) const
-        __asm__("cBERewardInterface_getNumSongsInPlayList");
+    const tTrophyInfo* getTrophies();
+    const tMedalInfo* getMedals();
+    const tPeakPassInfo* getPeakPasses();
+    const tPosterInfo* getPosters();
+    const tTradingCardInfo* getTradingCards();
+    const tConceptArtInfo* getConceptArts();
+    const tToyInfo* getToys();
+    const tVideoInfo* getVideos();
+    int getRandomLockedRewardIndex(int profile, int characterId, int kind) const;
+    int getTotalNumRewards(int kind) const;
+    int countOwnedRewards(int count, const char* bits) const;
+    void markRewardOwned(int bit, char* bits) const;
+    int isRewardOwned(int bit, char* bits);
+    int isRewardOwned1(int profileIndex, int characterId, int kind, int bit);
+    int getNumOwnedRewards(int profileIndex, int characterId, int kind) const;
+    int getNumOwnedPosters(int profileIndex, int characterId) const;
+    int getNumOwnedTradingCards(int profileIndex, int characterId) const;
+    int getNumOwnedConceptArts(int profileIndex, int characterId) const;
+    int getNumOwnedToys(int profileIndex, int characterId) const;
+    int getNumOwnedVideos(int profileIndex, int characterId) const;
+    int getNumOwnedCheatChars(int profileIndex, int characterId) const;
+    bool isMountainConquered(int iProfileIndex, int iCharacterID) const;
+    bool isMountainCompleted(int iProfileIndex, int iCharacterID) const;
+    bool isPeakConquered(int iProfileIndex, int iCharacterID, int k) const;
+    bool isPeakCompleted(int iProfileIndex, int iCharacterID, int peakID) const;
+    int isPeakLocked(int rider, int peak);
+    int isPeakLocked1(int profileIndex, int characterId, int peak);
+    int isTrophyOwned(int iProfileIndex, int iCharacterID, int k, int i) const;
+    int isPosterOwned(int profileIndex, int characterId, int bit);
+    int isTradingCardOwned(int profileIndex, int characterId, int bit);
+    int isConceptArtOwned(int profileIndex, int characterId, int bit);
+    int isToyOwned(int profileIndex, int characterId, int bit);
+    int isVideoOwned(int profileIndex, int characterId, int bit);
+    int isCheatCharOwned(int profileIndex, int characterId, int bit);
+    int buyReward(int profileIndex, int characterId, int kind, int bit, int give);
+    int buyPoster(int profileIndex, int characterId, int bit, int give) const;
+    int buyTradingCard(int profileIndex, int characterId, int bit, int give) const;
+    int buyConceptArt(int profileIndex, int characterId, int bit, int give) const;
+    int buyToy(int profileIndex, int characterId, int bit, int give) const;
+    int buyVideo(int profile, int characterId, int idx, int award);
+    int buySong(int profile, int characterId, int bit, bool award) const;
+    int buyCheatChar(int profile, int characterId, int idx, int award) const;
+    int getRadioMode(int profileIndex, int characterId) const;
+    int64_t getOwnedSongList(int profileIndex, int characterId) const;
+    int64_t getPlayList(int profileIndex, int characterId) const;
+    int getNumOwnedSongs(int profileIndex, int characterId);
+    int getNumSongsInPlayList(int iProfileIndex, int iCharacterID) const;
     void setRadioMode(int profileIndex, int characterId, int value) const __asm__("cBERewardInterface_setRadioMode");
-    void setOwnedSongList(int profileIndex, int characterId, ulong value) const
-        __asm__("cBERewardInterface_setOwnedSongList");
-    void setPlayList(int profileIndex, int characterId, ulong value) const __asm__("cBERewardInterface_setPlayList");
-    int getCollectibleMedalTarget(int peakID, eBEMedalID medal) __asm__("cBERewardInterface_getCollectibleMedalTarget");
-    int getChallengesMedalTarget(int peakID, eBEMedalID medal) __asm__("cBERewardInterface_getChallengesMedalTarget");
-    int calculateCollectibleMedal(int idx, int numCollected) __asm__("cBERewardInterface_calculateCollectibleMedal");
-    int getTrackHighScore(int profileIndex, int characterId, int event, int locationId)
-        __asm__("cBERewardInterface_getTrackHighScore");
-    int getCollectiblesMedal(int iProfileIndex, int iCharacterID, int kind) const
-        __asm__("cBERewardInterface_getCollectiblesMedal");
-    int getBigChallengesMedal(int iProfileIndex, int iCharacterID, int kind) const
-        __asm__("cBERewardInterface_getBigChallengesMedal");
-    int getEarningsMedal(int iProfileIndex, int iCharacterID, int medal) const
-        __asm__("cBERewardInterface_getEarningsMedal");
-    int calculateBigChallengeMedal(int idx, int numCompleted) __asm__("cBERewardInterface_calculateBigChallengeMedal");
-    int calculateEarningMedal(int idx, unsigned int totalCash) __asm__("cBERewardInterface_calculateEarningMedal");
-    int calculateNextEarningsLevel(int iProfileIndex, int iCharacterID) const
-        __asm__("cBERewardInterface_calculateNextEarningsLevel");
-    int calculateNextCollectiblesLevel(int iProfileIndex, int iCharacterID, int kind) const
-        __asm__("cBERewardInterface_calculateNextCollectiblesLevel");
-    int calculateNextBigChallengesLevel(int iProfileIndex, int iCharacterID, int kind) const
-        __asm__("cBERewardInterface_calculateNextBigChallengesLevel");
-    void clearUserAwards() const __asm__("cBERewardInterface_clearUserAwards");
-    void awardUserPeakPass(int profile, int characterId, int row, eBEPeakID mode) const
-        __asm__("cBERewardInterface_awardUserPeakPass");
+    void setOwnedSongList(int profileIndex, int characterId, ulong value) const;
+    void setPlayList(int profileIndex, int characterId, ulong value) const;
+    int getCollectibleMedalTarget(int peakID, eBEMedalID medal);
+    int getChallengesMedalTarget(int peakID, eBEMedalID medal);
+    int calculateCollectibleMedal(int idx, int numCollected);
+    int getTrackHighScore(int profileIndex, int characterId, int event, int locationId);
+    int getCollectiblesMedal(int iProfileIndex, int iCharacterID, int kind) const;
+    int getBigChallengesMedal(int iProfileIndex, int iCharacterID, int kind) const;
+    int getEarningsMedal(int iProfileIndex, int iCharacterID, int medal) const;
+    int calculateBigChallengeMedal(int idx, int numCompleted);
+    int calculateEarningMedal(int idx, unsigned int totalCash);
+    int calculateNextEarningsLevel(int iProfileIndex, int iCharacterID) const;
+    int calculateNextCollectiblesLevel(int iProfileIndex, int iCharacterID, int kind) const;
+    int calculateNextBigChallengesLevel(int iProfileIndex, int iCharacterID, int kind) const;
+    void clearUserAwards() const;
+    void awardUserPeakPass(int profile, int characterId, int row, eBEPeakID mode) const;
     int getAwardTrophyCategory(int iProfileIndex, int iCharacterID, int kind, int tier) const
         __asm__("cBERewardInterface_getAwardTrophyCategory");
     void awardUserTrophy(int iProfileIndex, int iCharacterID, int kind, int tier)
         __asm__("cBERewardInterface_awardUserTrophy");
-    void calculateUserTrackMedalRewards(int profile, int charID, int mode, int event, int medal)
-        __asm__("cBERewardInterface_calculateUserTrackMedalRewards");
+    void calculateUserTrackMedalRewards(int profile, int charID, int mode, int event, int medal);
     void awardUserCash(int rider, unsigned int money) __asm__("cBERewardInterface_awardUserCash");
     void awardUserCash1(int profileIndex, int characterId, unsigned int amount)
         __asm__("cBERewardInterface_awardUserCash1");
     void awardUserCollectible(int rider, int k) __asm__("cBERewardInterface_awardUserCollectible");
     void awardUserBigChallenge(int rider, int k) __asm__("cBERewardInterface_awardUserBigChallenge");
-    void awardUser1(int rider, int bit) __asm__("cBERewardInterface_awardUser1");
-    int isAwardReceived(int iProfileIndex, int iCharacterID, int bit) const
-        __asm__("cBERewardInterface_isAwardReceived");
-    int isBitSet(int bit, const unsigned char* bits) const __asm__("cBERewardInterface_isBitSet");
-    void setBit(int bit, unsigned char* bits) const __asm__("cBERewardInterface_setBit");
-    int getTrackPeakID(int locationID) __asm__("cBERewardInterface_getTrackPeakID");
-    int getTrackTrophyID(int eventID, int locationID) __asm__("cBERewardInterface_getTrackTrophyID");
-    static cBERewardDB* getDB() __asm__("cBERewardInterface_getDB");
+    void awardUser1(int rider, int bit);
+    int isAwardReceived(int iProfileIndex, int iCharacterID, int bit) const;
+    int isBitSet(int bit, const unsigned char* bits) const;
+    void setBit(int bit, unsigned char* bits) const;
+    int getTrackPeakID(int locationID);
+    int getTrackTrophyID(int eventID, int locationID);
+    static cBERewardDB* getDB();
     bool isBetterMedal(int oldMedal, int newMedal) const __asm__("cBERewardInterface_isBetterMedal__FPvii");
-    int getTotalNumPosters() const __asm__("cBERewardInterface_getTotalNumPosters__FPv");
-    int getTotalNumTradingCards() const __asm__("cBERewardInterface_getTotalNumTradingCards__FPv");
-    int getTotalNumConceptArts() const __asm__("cBERewardInterface_getTotalNumConceptArts__FPv");
-    int getTotalNumToys() const __asm__("cBERewardInterface_getTotalNumToys__FPv");
-    int getTotalNumVideos() const __asm__("cBERewardInterface_getTotalNumVideos__FPv");
-    int getTotalNumCheatChars() __asm__("cBERewardInterface_getTotalNumCheatChars__FPv");
-    int getEarningsTarget(int peakID) __asm__("cBERewardInterface_getEarningsTarget__FPvi");
-    signed char getTrackMedal(int iProfileIndex, int iCharacterID, int eventID, int location) const
-        __asm__("cBERewardInterface_getTrackMedal__FPviiii");
-    const cBEUserAwards* getUserAwards() const __asm__("cBERewardInterface_getUserAwards__FPv");
-    int getTotalNumUserAwards() const __asm__("cBERewardInterface_getTotalNumUserAwards__FPv");
-    int getTotalNumSongs() __asm__("cBERewardInterface_getTotalNumSongs__FPv");
+    int getTotalNumPosters() const;
+    int getTotalNumTradingCards() const;
+    int getTotalNumConceptArts() const;
+    int getTotalNumToys() const;
+    int getTotalNumVideos() const;
+    int getTotalNumCheatChars();
+    int getEarningsTarget(int peakID);
+    signed char getTrackMedal(int iProfileIndex, int iCharacterID, int eventID, int location) const;
+    const cBEUserAwards* getUserAwards() const;
+    int getTotalNumUserAwards() const;
+    int getTotalNumSongs();
     int getRandomUnownedPeakBolt(int profileIndex, int characterId, int type)
         __asm__("cBERewardInterface_getRandomUnownedPeakBolt");
-    int getRandomUnownedAwardBolt(int profileIndex, int characterId)
-        __asm__("cBERewardInterface_getRandomUnownedAwardBolt");
-    int isSongInPlayList(int profileIndex, int characterId, int bit) __asm__("cBERewardInterface_isSongInPlayList");
-    void loadRewards() __asm__("cBERewardInterface_loadRewards");
-    int isRewardsLoaded() __asm__("cBERewardInterface_isRewardsLoaded");
-    static unsigned int getAwardedCash() __asm__("cBERewardInterface_getAwardedCash");
+    int getRandomUnownedAwardBolt(int profileIndex, int characterId);
+    int isSongInPlayList(int profileIndex, int characterId, int bit);
+    void loadRewards();
+    int isRewardsLoaded();
+    static unsigned int getAwardedCash();
 };
 
 CHECK_OFFSET(cBERewardInterface, mLastEventCashReward, 0x10);

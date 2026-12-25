@@ -89,7 +89,8 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void cBERewardInterface_awardUser(void* self, int profile, int character, int bit);
 extern "C" int cBELibrary_getScoreType(int location, int event);
 void* cBEAggressionInterface_getThis();
-extern "C" void cBEAggressionInterface_applyAggression(void* agg, int rider1, int rider2, int event);
+extern "C" void cBEAggressionInterface_applyAggression(void* agg, int rider1, int rider2, int event)
+    __asm__("applyAggression__22cBEAggressionInterfaceii15eBEAggBehaviors");
 
 typedef char CheckRecord[sizeof(cBECharProfileDB) == kPcCtmRecordBytes ? 1 : -1];
 typedef char CheckMap[offsetof(cBECharProfileDB, mpBoltsMap) == kPcCtmBoltsMapAt ? 1 : -1];
@@ -110,7 +111,7 @@ namespace {
 
 enum {
     kCareers = 2,                   ///< profiles 0 and 1 (co-op's second career: round K9)
-    kProfileSaveBytes = 0x9B61,     ///< cBESaveInterface_getSaveProfileSize: name, ten records, flag byte, checksum
+    kProfileSaveBytes = 0x9B61,     ///< cBESaveInterface::getSaveProfileSize: name, ten records, flag byte, checksum
     kGameSaveBytes = 0xCCC,         ///< cBESaveInterface::getSaveGameSize: options, top-5 tables, player bits, sum
     kSaveSeed = 64490,              ///< MEM_crc16's seed in both saves
     kPlayerBytes = 0x1C,            ///< sizeof(cBEPlayerDB)

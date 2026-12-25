@@ -80,7 +80,7 @@ struct cFEStateProfileLoad : public cFEMemCard {
     //       cFEStateProfileLoad_startSave saves only while it is set
     // --- cFEStateProfileLoad
     int miCntrlID;                  // 0x22C [O]; [R] the index of the lowest set bit of the ctor's ctrlMask (of the
-                                    //       first three); compared with cBENewPlayerInterface_getPlayerCtrlID
+                                    //       first three); compared with cBENewPlayerInterface::getPlayerCtrlID
     int mIsOn;                      // 0x230 [O] (bool); [R] the ctor clears it (no other retail access)
     int mIsHidden;                  // 0x234 [O] (bool); [R] the ctor clears it; [U] hideActionButtons compares and
                                     //       stores the new hidden state

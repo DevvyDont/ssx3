@@ -46,15 +46,20 @@ extern "C" void* cBE_getBE();
 extern "C" char* getenv(const char* name);
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int rider, int idx);
-extern "C" void cBENewPlayerInterface_setPlayerCharID(void* iface, int rider, int id);
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
+extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int rider, int idx)
+    __asm__("setPlayerCtrlID__21cBENewPlayerInterfaceii");
+extern "C" void cBENewPlayerInterface_setPlayerCharID(void* iface, int rider, int id)
+    __asm__("setPlayerCharID__21cBENewPlayerInterfaceii");
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("getPlayerCharID__C21cBENewPlayerInterfacei");
 extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
 extern "C" void cFECustom_setPlayerCtrlMask(void* self, char rider, unsigned char mask);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, char a1);
-extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* iface, int rider);
-extern "C" signed char cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int rider);
-extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id);
+extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* iface, int rider)
+    __asm__("getPlayerCtrlID__C21cBENewPlayerInterfacei");
+extern "C" signed char cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int rider)
+    __asm__("getPlayerCheatCharID__C21cBENewPlayerInterfacei");
+extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id)
+    __asm__("setPlayerCheatCharID__21cBENewPlayerInterfaceii");
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
 extern "C" void cFERider_setVisible(void* self, int a1);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);

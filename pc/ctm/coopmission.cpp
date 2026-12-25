@@ -109,11 +109,13 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];    // be/belibrary, [3][10]
 extern "C" void* cBE_getBE();
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEMissionInterface_getMissionIdx(void* self, int id);
-extern "C" unsigned int cBEMissionInterface_getNextMissionID(void* self, int id);
-extern "C" int cBEMissionInterface_getDiffLevel(void* self, int id);
-extern "C" unsigned short* cBEMissionInterface_getMissionShortDesc(void* self, int id);
-extern "C" int cBEEconInterface_getMissionCash(void* econ, int level);
+extern "C" int cBEMissionInterface_getMissionIdx(void* self, int id) __asm__("getMissionIdx__C19cBEMissionInterfaceUi");
+extern "C" unsigned int cBEMissionInterface_getNextMissionID(void* self, int id)
+    __asm__("getNextMissionID__C19cBEMissionInterfaceUi");
+extern "C" int cBEMissionInterface_getDiffLevel(void* self, int id) __asm__("getDiffLevel__C19cBEMissionInterfaceUi");
+extern "C" unsigned short* cBEMissionInterface_getMissionShortDesc(void* self, int id)
+    __asm__("getMissionShortDesc__19cBEMissionInterfacei");
+extern "C" int cBEEconInterface_getMissionCash(void* econ, int level) __asm__("getMissionCash__C16cBEEconInterfacei");
 extern "C" int cBENewRaceInterface_getLocationPeak1();         // (the race's location: no interface argument)
 extern "C" void cRider_flagEventMissionSuccess(void* rider, int peak, int money)
     __asm__("flagEventMissionSuccess__6cRiderii");

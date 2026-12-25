@@ -53,7 +53,7 @@ struct cFEStateNetQuickMessages : public cFEStateNet {
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateNetQuickMessages
     int mbChanged;                  // 0x6D0 [U] onCreateScreen cFEStateNetQuickMessages_onCreateScreen clears it; cFEStateNetQuickMessages_handleKeyboardText (a message
-                                    //       edited) and cFEStateNetQuickMessages_onResetMessagesPopupEvent (popup 0xF: defaults restored, cBEOptionInterface_resetAllQuickKeys)
+                                    //       edited) and cFEStateNetQuickMessages_onResetMessagesPopupEvent (popup 0xF: defaults restored, cBEOptionInterface::resetAllQuickKeys)
                                     //       set 1; onWidgetEvent cFEStateNetQuickMessages_onWidgetEvent on "back" asks
                                     //       "kT_POPUP206SaveQuickMessage" when set, else returns to
                                     //       cFEStateNetSSXWorld

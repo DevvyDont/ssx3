@@ -127,9 +127,9 @@ typedef void tClearColourFn(void*, const tRGB&);
 /**
  * Prepares the front end when it gains focus and pushes its first states.
  *
- * If gWeHaveToClearTheBackEnd is set, it resets back-end entries 0-2 (cBE_newProfile), zeroes the 0x20 bytes at
+ * If gWeHaveToClearTheBackEnd is set, it resets back-end entries 0-2 (cBE::newProfile), zeroes the 0x20 bytes at
  * cBERules_mRules and clears the flag. It then clears mMovieSkippable and mWaitRenderNum, sets back-end state 0
- * (cBE_setState()), uploads the textures (cGraphicsMan_UploadTextures()), calls cFELocale_unloadOV on the front-end
+ * (cBE::setState()), uploads the textures (cGraphicsMan_UploadTextures()), calls cFELocale_unloadOV on the front-end
  * locale, turns off depth fog, screen tint and light glow, sets the graphics manager's clear colour to black
  * (SetScreenClearColour, slot 15, with (0, 0, 0)), gives the front-end flow state gFlowState 86 states and finally
  * calls its own virtual slot 8 (cRealFE_loadStartState()).
@@ -204,7 +204,7 @@ static inline void progress_1E80(float t)
 /**
  * Loads the front end: UI files, character animations, riders, camera, input and sound.
  *
- * Advances the loading bar (20, 50, 75, 99) as it goes. It calls cBEBoltInterface_loadBoltDB and cBEBoltInterface_restoreVisibleFlags on BE
+ * Advances the loading bar (20, 50, 75, 99) as it goes. It calls cBEBoltInterface::loadBoltDB and cBEBoltInterface::restoreVisibleFlags on BE
  * interface 9 and cFELocale_loadFE on the front-end locale, calls the graphics manager's slot 44 with 0, loads
  * "data/ui/fe" into the UI engine and the character animations, and calls cFEBoltFileManager_init on +0x1A70 and
  * cFERiderManager_init on the rider manager (+0xB0). The camera gets (0, 0, -195) and (0, 1, 0) and is updated. The

@@ -108,7 +108,7 @@ typedef struct PcRaceDesc {
     /**
      * Round DS: each human slot's uber tricks, the second-tier variant of each grab with ubers (kPcRaceUberGrabs, in
      * the order of PcRaceUberGrab), as the player's own career holds them (the uber-trick store's choice: the second
-     * byte of the grab's entry in cBEBAGTInterface_stagedTricks, which cBEBAGTInterface_chooseUberVar reads from uber
+     * byte of the grab's entry in cBEBAGTInterface_stagedTricks, which cBEBAGTInterface::chooseUberVar reads from uber
      * level 5); all 0: the character's defaults (the boot profiles'), on every machine. Text: "ubers <slot> <v> x 6".
      */
     unsigned char ubers[kPcRaceSlots][kPcRaceUberGrabs];

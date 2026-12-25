@@ -234,8 +234,8 @@ extern "C" void cFEStateNetQuickMessages_setFittedText(cFEStateNetQuickMessages*
  * Writes quick message @p idx into its row as "Q<idx+1>" followed by the message.
  *
  * Builds a cBXString from "Q%d" with idx + 1 and appends the player's custom message from the option interface
- * (cBE_getInterface kind 4, cBEOptionInterface_getQuickKeyMessage) or, when that slot is empty, the localised default
- * (cBEOptionInterface_getDefaultQuickKeyMessageHashValue looked up through SSXApp->FELocale's slot 4, copied with
+ * (cBE_getInterface kind 4, cBEOptionInterface::getQuickKeyMessage) or, when that slot is empty, the localised default
+ * (cBEOptionInterface::getDefaultQuickKeyMessageHashValue looked up through SSXApp->FELocale's slot 4, copied with
  * USTR_strcpyW). The result goes to mpMessage[idx] through cFEStateNetQuickMessages_setFittedText.
  *
  * @param idx  the message index, 0..9
@@ -328,7 +328,7 @@ extern "C" void cFEStateNetQuickMessages_handleKeyboardText(cFEStateNetQuickMess
  * Handles the quick-messages editor: edit a message, reset them all, save on back.
  *
  * kONNEXT on message row i (< 10) opens the keyboard titled "kT_POPUP206EditQuickMessage" (keyboard id i, 63
- * characters, key 0x4B included) with the player's message i (cBEOptionInterface_getQuickKeyMessage on the option interface) or, when unset,
+ * characters, key 0x4B included) with the player's message i (cBEOptionInterface::getQuickKeyMessage on the option interface) or, when unset,
  * its localised default. kONPREV asks "kT_POPUP206SaveQuickMessage" (yes / no, default yes, id 0x83A) when mbChanged
  * is set, else switches back to a new cFEStateNetSSXWorld. kONSELECT asks "kT_POPUP206CheckResetMessages" (yes / no,
  * default no, id 0x83B). kONMISC calls cFEStateNet_openMessenger unless mAttrState bits 1-2 are set; kONKEYBOARDEND (keyboard done)
@@ -411,7 +411,7 @@ INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_handleKeyboar
  * Stores the quick message the player just typed into the slot being edited.
  *
  * The slot is the keyboard popup's miMiscData (mpKeyboard + 0x18); slots 10 and up are ignored. An empty entry shows
- * "kT_POPUP206EmptyMessages" with one "kT_BTNOK" option (miMiscData 0x83C) and calls cBEOptionInterface_resetQuickKey
+ * "kT_POPUP206EmptyMessages" with one "kT_BTNOK" option (miMiscData 0x83C) and calls cBEOptionInterface::resetQuickKey
  * on the slot; otherwise the typed text (mpKeyboard + 0x74) is copied into the 64-byte slot
  * cBEOptionInterface::mOption.szQuickMessage[idx] with strcpy. Either way it sets mbChanged, calls the option
  * interface's (cBE_getInterface kind 4) virtual slot 1 through its vtable at +0xC and redraws the row
@@ -481,7 +481,7 @@ INCLUDE_ASM("fe/festatenetquickmessages", cFEStateNetQuickMessages_onResetMessag
 /**
  * Popup handler for the quick-messages screen's 0x83B (reset messages) popup: yes restores the default messages.
  *
- * On kONSCREENPOPUPOPTION0 it restores the defaults in the option interface (cBEOptionInterface_resetAllQuickKeys on
+ * On kONSCREENPOPUPOPTION0 it restores the defaults in the option interface (cBEOptionInterface::resetAllQuickKeys on
  * cBE_getInterface kind 4), sets mbChanged, calls the interface's virtual slot 1, redraws all rows (cFEStateNetQuickMessages_showAllMessageRows) and
  * then runs cFEStateNet_onPopupEvent. Other events only run cFEStateNet_onPopupEvent.
  *

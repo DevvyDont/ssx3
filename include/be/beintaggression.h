@@ -20,12 +20,12 @@
 // Size 0x10 [R] (the allocation; the July 2003 preview's getThis allocates 0x10 too). [O] On Tour's
 // cBEAggressionInterface (size 0x38) adds mAggression[4][4] at 0x8; retail's has no data members of its own.
 // Base cBEInterface, written out inline (the class itself: be/beinterface.h, whose virtuals give the slots): vtable
-// cBEAggressionInterface_vtbl (0x45AC48), slot 1 submit = cBEAggressionInterface_submit, slot 2 discard =
-// cBEAggressionInterface_discard, slots 3/4 its own cBEAggressionInterface_writeToReplayFrame /
-// cBEAggressionInterface_readFromReplayFrame.
+// cBEAggressionInterface_vtbl (0x45AC48), slot 1 submit = cBEAggressionInterface::submit, slot 2 discard =
+// cBEAggressionInterface::discard, slots 3/4 its own cBEAggressionInterface::writeToReplayFrame /
+// cBEAggressionInterface::readFromReplayFrame.
 //
 // Evidence tags:
-//   [R] retail's getThis (allocation, bIsActive, vptr) and constructor cBEAggressionInterface_cBEAggressionInterface
+//   [R] retail's getThis (allocation, bIsActive, vptr) and constructor cBEAggressionInterface::cBEAggressionInterface
 //       (vptr);
 //   [P] the July 2003 preview's inline methods __22cBEAggressionInterface (stores the vtable at 0xC) and
 //       setAggressionActive__22cBEAggressionInterfaceb (instance->bIsActive = arg);
@@ -42,25 +42,23 @@ struct cReplayFramePtr;
 
 struct cBEAggressionInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
-    //   bIsActive: [R] getThis sets 0; [P] setAggressionActive; [U] cBEAggressionInterface_setAggressionActive
-    //       (static: instance->bIsActive = arg); cBEPreRaceState_onEnter/onExit, cBEPostRaceState_onEnter/onExit,
-    //       cBERaceState_onEnter/onExit set 0/1
-    //   the vptr (0x0C): [R] getThis and cBEAggressionInterface_cBEAggressionInterface store
+    //   bIsActive: [R] getThis sets 0; [P] setAggressionActive; [U] cBEAggressionInterface::setAggressionActive
+    //       (static: instance->bIsActive = arg); cBEPreRaceState::onEnter/onExit, cBEPostRaceState::onEnter/onExit,
+    //       cBERaceState::onEnter/onExit set 0/1
+    //   the vptr (0x0C): [R] getThis and cBEAggressionInterface::cBEAggressionInterface store
     //       cBEAggressionInterface_vtbl; [P] __22cBEAggressionInterface
 
-    // Methods bound to their retail symbols by asm labels.
-    cBEAggressionInterface() __asm__("cBEAggressionInterface_cBEAggressionInterface");
-    int getAggression(int targetRider, int rider) __asm__("cBEAggressionInterface_getAggression");
-    void applyAggression(int iRider1, int iRider2, eBEAggBehaviors event)
-        __asm__("cBEAggressionInterface_applyAggression");
-    int getState(int targetRider, int rider) __asm__("cBEAggressionInterface_getState");
-    virtual void submit() __asm__("cBEAggressionInterface_submit__FPv");
-    virtual void discard() __asm__("cBEAggressionInterface_discard__FPv");
-    virtual void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cBEAggressionInterface_writeToReplayFrame");
-    virtual void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cBEAggressionInterface_readFromReplayFrame");
-    static void purgeInterface() __asm__("cBEAggressionInterface_purgeInterface");
-    static void setAggressionActive(bool isActive) __asm__("cBEAggressionInterface_setAggressionActive");
-    void regressAggression() __asm__("cBEAggressionInterface_regressAggression");
+    cBEAggressionInterface();
+    int getAggression(int targetRider, int rider);
+    void applyAggression(int iRider1, int iRider2, eBEAggBehaviors event);
+    int getState(int targetRider, int rider);
+    virtual void submit();
+    virtual void discard();
+    virtual void writeToReplayFrame(cReplayFramePtr* stream);
+    virtual void readFromReplayFrame(cReplayFramePtr* stream);
+    static void purgeInterface();
+    static void setAggressionActive(bool isActive);
+    void regressAggression();
 };
 
 CHECK_SIZE(cBEAggressionInterface, 0x10);

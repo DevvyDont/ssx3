@@ -9,8 +9,8 @@
 #include "fe/ovstatehud.h"
 
 #ifdef SKIP_ASM
-extern "C" void cBEUserAwards_clear(cBEUserAwards* self);
-extern "C" void cBEUserAwards_setAward(cBEUserAwards* self, int row, int col, int value);
+extern "C" void clear__13cBEUserAwards(cBEUserAwards* self);
+extern "C" void setAward__13cBEUserAwardsiii(cBEUserAwards* self, int row, int col, int value);
 #endif
 
 //100%
@@ -38,7 +38,7 @@ cBEUserAwards::cBEUserAwards()
 #endif
 
 //100%
-INCLUDE_ASM("be/beuserawards", cBEUserAwards_clear);
+INCLUDE_ASM("be/beuserawards", clear__13cBEUserAwards);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
 
@@ -53,7 +53,7 @@ void cBEUserAwards::clear()
 #endif
 
 //100%
-INCLUDE_ASM("be/beuserawards", cBEUserAwards_coutBits);
+INCLUDE_ASM("be/beuserawards", coutBits__13cBEUserAwardsiPUc);
 #ifdef SKIP_ASM
 /**
  * Counts the set bits among the first @p n bits of a bit array (least significant bit of each byte first).
@@ -83,12 +83,12 @@ int cBEUserAwards::coutBits(int n, unsigned char* bits)
 #endif
 
 //100%
-INCLUDE_ASM("be/beuserawards", cBEUserAwards_setBit);
+INCLUDE_ASM("be/beuserawards", setBit__C13cBEUserAwardsiPUc);
 #ifdef SKIP_ASM
 /**
  * Sets bit @p bit of a bit array (byte bit / 8, bit bit % 8).
  *
- * cBEUserAwards_setAward uses it on the awards log's per-type bits.
+ * cBEUserAwards::setAward uses it on the awards log's per-type bits.
  *
  * @param bit  bit index (On Tour bitIndex)
  * @param bits  the bit array (On Tour pBitsArray)
@@ -101,7 +101,7 @@ void cBEUserAwards::setBit(int bit, unsigned char* bits) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beuserawards", cBEUserAwards_isBitSet);
+INCLUDE_ASM("be/beuserawards", isBitSet__C13cBEUserAwardsiPCUc);
 #ifdef SKIP_ASM
 /**
  * Returns bit @p bit of a bit array (byte bit / 8, bit bit % 8).
@@ -120,15 +120,15 @@ int cBEUserAwards::isBitSet(int bit, const unsigned char* bits) const
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beuserawards", cBEUserAwards_setAward);
+INCLUDE_ASM("be/beuserawards", setAward__13cBEUserAwardsiii);
 #ifdef SKIP_ASM
 /**
  * Records one reward in the user-awards log under an award category.
  *
- * Columns 0-7 (reward types) set bit @p value in the type's bits (mpAwardBits[col], cBEUserAwards_setBit) and count it
+ * Columns 0-7 (reward types) set bit @p value in the type's bits (mpAwardBits[col], cBEUserAwards::setBit) and count it
  * in iNumAwards[row][col]. Column kRewardCheatChar (8) stores @p value as iNumAwards[row][8] (a cheat character's id);
  * column kRewardBolt (9) sets iNumAwards[row][9] to 1 and iCharBoltID to @p value (an item id).
- * cBERewardInterface_awardUser and cBERewardInterface_awardUserPeakPass call it on cBELibrary::userAwards.
+ * cBERewardInterface_awardUser and cBERewardInterface::awardUserPeakPass call it on cBELibrary::userAwards.
  *
  * @param row  the award category (On Tour awardCategory)
  * @param col  the reward type (tRewardType; On Tour rewardType)
@@ -161,7 +161,7 @@ void cBEUserAwards::setAward(int row, int col, int value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beuserawards", cBEUserAwards_getTotalNumAwards);
+INCLUDE_ASM("be/beuserawards", getTotalNumAwards__C13cBEUserAwards);
 #ifdef SKIP_ASM
 /**
  * Counts all awards recorded in a user-awards table.
@@ -185,7 +185,7 @@ int cBEUserAwards::getTotalNumAwards() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beuserawards", cBEUserAwards_getNumAwards);
+INCLUDE_ASM("be/beuserawards", getNumAwards__C13cBEUserAwardsii);
 #ifdef SKIP_ASM
 /**
  * Returns one count of the user-awards log: iNumAwards[@p row][@p column], the signed byte for award category
@@ -202,7 +202,7 @@ signed char cBEUserAwards::getNumAwards(int row, int column) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beuserawards", cBEUserAwards_getAwardBits__FPvi);
+INCLUDE_ASM("be/beuserawards", getAwardBits__C13cBEUserAwardsi);
 #ifdef SKIP_ASM
 /**
  * Returns the user-awards log's bit array for one reward type: mBits[@p i] at +0x174 (On Tour mpAwardBits).

@@ -513,7 +513,7 @@ extern char str_pct_s_Race[];
  *
  * Shows "race_arrowup" while the scroll is above 0 and "race_arrowdown" while rows remain below; "race_medals" reads
  * "%d / %d" (owned +0x5C of the total +0x58). Each row gets its peak number (cFEStateCareerStats::racePeakTable + 1),
- * the location name (cBENewRaceInterface_getLocationName of cFEStateCareerStats::raceLocationTable; "%s Race" with the
+ * the location name (cBENewRaceInterface::getLocationName of cFEStateCareerStats::raceLocationTable; "%s Race" with the
  * mode-4 time for every third event, else the mode-0 time), the best time formatted by formatMinutesSeconds
  * (cBENewRaceInterface_getPlatinumGoal) and the "race_medal%d" icon when bit idx of
  * +0x60 is set; rows past the total are hidden.
@@ -600,7 +600,7 @@ extern char str_pct_s_Jam[];
  *
  * Like the race list with the "fs_" widgets: the peak number is idx / 4 + 1, the location name of
  * cFEStateCareerStats::freestyleLocationTable ("%s Jam" with the mode-5 score for every fourth event, else the score
- * of the location's mode from cBENewRaceInterface_getLocationDefaultGameEvent), the points
+ * of the location's mode from cBENewRaceInterface::getLocationDefaultGameEvent), the points
  * as "%d" and the medal icon by bit idx of +0x70; the counter reads +0x6C of +0x68.
  *
  */
@@ -718,7 +718,7 @@ struct sBestEntry_6890 {
 /**
  * Fills the rider's-best page with the best records of user 0's character and the location of each.
  *
- * The record block comes from cBEScoreInterface_getPlayerBestStats() on the score interface (8), profile 0. Knockouts, ubers, super
+ * The record block comes from cBEScoreInterface::getPlayerBestStats() on the score interface (8), profile 0. Knockouts, ubers, super
  * ubers and uber grinds show as "%d", handplants and airtime as "%d sec.", the longest rail as "%0.1f m."
  * (value / 100), each with "[location]" from the race interface; a record of 0 or less shows "-" and "- - -".
  * "favoriteEvent" shows the best combo (record 4) under the label kT_ovrcmnBestCombo, whose text widget is
@@ -866,18 +866,18 @@ int cFEStateCareerStats::getOwnedMedalByith(unsigned int mask, int n, int count)
 //100%
 INCLUDE_ASM("fe/festatecareerstats", cFEStateCareerStats_initTotalEventMedal);
 #ifdef SKIP_ASM
-int cBENewPlayerInterface_getRiderCharID(void* self, int idx) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
+int cBENewPlayerInterface_getRiderCharID(void* self, int idx) __asm__("getRiderCharID__C21cBENewPlayerInterfacei");
 int cBERewardInterface_getTrackMedal(void* self, int a, int charID, int mode, int track)
-    __asm__("cBERewardInterface_getTrackMedal__FPviiii");
+    __asm__("getTrackMedal__C18cBERewardInterfaceiiii");
 
 /**
  * Counts the career-stats events and the platinum medals the human rider owns.
  *
- * For each peak not locked for the human rider (cBERewardInterface_isPeakLocked returns 0; peaks 1 and 2 can be) adds 3, 3 or 2 race
+ * For each peak not locked for the human rider (cBERewardInterface::isPeakLocked returns 0; peaks 1 and 2 can be) adds 3, 3 or 2 race
  * events (+0x58) and 4 freestyle events (+0x68). Then for the 8 race events (cFEStateCareerStats::raceLocationTable;
  * mode 4 for every third, else 0) and the 12 freestyle events (cFEStateCareerStats::freestyleLocationTable; mode 5 for
- * every fourth, else cBENewRaceInterface_getLocationDefaultGameEvent's mode) whose
- * cBERewardInterface_getTrackMedal is 0, sets bit i of +0x60 / +0x70 and counts +0x5C / +0x6C. All events are checked
+ * every fourth, else cBENewRaceInterface::getLocationDefaultGameEvent's mode) whose
+ * cBERewardInterface::getTrackMedal is 0, sets bit i of +0x60 / +0x70 and counts +0x5C / +0x6C. All events are checked
  * whether or not their peak is counted.
  *
  */

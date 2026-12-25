@@ -374,7 +374,7 @@ INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_applyRaceOptions);
  * Only with a screen. mpLBRankedGame's value (non-zero) goes to the network interface's ranked flag (cBENetworkInterface_networkOpt.bIsRankedGame,
  * bIsRankedGame), followed by that interface's vtable entry 1. mpLBMultipliers, mpLBPointIcons and mpLBPowerUps go to
  * bits 6, 7 and 8 of the race-option word at cBERules_mRules + 0x18; mpLBCPURiders becomes the new-race interface's AI count
- * (cBENewRaceInterface_setNumberAI), followed by its vtable entry 1. Called from cFEStateChallengePopup_onWidgetEvent.
+ * (cBENewRaceInterface::setNumberAI), followed by its vtable entry 1. Called from cFEStateChallengePopup_onWidgetEvent.
  */
 void cFEStateChallengePopup::applyRaceOptions()
 {
@@ -893,7 +893,7 @@ extern "C" const char* cBENewRaceInterface_getLocationName1(void* track);
  * Fills the challenge popup's race texts: peak number, event name and course name.
  *
  * Each is " " when @p iface is null. "TextPeak" shows "1".."3" from cBENewRaceInterface_getLocationPeak1 (the course's location record);
- * "TextEvent" shows cBENewRaceInterface_getEventName (the cGameEvent record), and when an event is set it first forces the AI count to 0
+ * "TextEvent" shows cBENewRaceInterface::getEventName (the cGameEvent record), and when an event is set it first forces the AI count to 0
  * (setNumberAI, vtable entry 1), selects entry 0 of mpLBCPURiders and makes it static; "TextCourse" shows
  * cBENewRaceInterface_getLocationName1. The three callees ignore their argument and read the new-race interface's globals. The widgets are not
  * null-checked.
@@ -1498,7 +1498,7 @@ struct cUIText;
 /**
  * Fills the received-challenge screen's option texts from the race setup.
  *
- * Each is " " when @p iface is null. "TextEventResult" cBENewRaceInterface_getEventName, "TextCourseResult" cBENewRaceInterface_getLocationName1,
+ * Each is " " when @p iface is null. "TextEventResult" cBENewRaceInterface::getEventName, "TextCourseResult" cBENewRaceInterface_getLocationName1,
  * "TextRankedGameResult" Yes/No from cBENetworkInterface_networkOpt.bIsRankedGame; "TextPowerupsResult", "TextMultipliersResult" and
  * "TextPointiconsResult" show "kT_CMNNo" when bit 8, 6 or 7 of D_005308D0 is set, else "kT_CMNYes";
  * "TextCPURidersResult" shows the AI count (newRace.iNumberAI) or "kT_CMNHUDNone" when it is 0 or less.

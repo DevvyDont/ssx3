@@ -19,11 +19,11 @@
 
 struct cReplayFramePtr;
 
-extern "C" void cBEScoreInterface_cBEScoreInterface(void* self);
+extern "C" void __17cBEScoreInterface(void* self);
 
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_getThis__Fv);
+INCLUDE_ASM("be/beintscore", getThis__17cBEScoreInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the back end's score interface singleton, creating it on first use.
@@ -50,12 +50,12 @@ void* cBEScoreInterface::getThis()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_cBEScoreInterface);
+INCLUDE_ASM("be/beintscore", __17cBEScoreInterface);
 #ifdef SKIP_ASM
 /**
  * Constructs the back end's score interface (its vptr at +0xC: cBEScoreInterface_vtbl) and resets its score state.
  *
- * The reset, cBEScoreInterface_discard(), zeroes the words at +0x10 and +0x14, sets +0x18 and +0x1C to -1, and clears
+ * The reset, cBEScoreInterface::discard(), zeroes the words at +0x10 and +0x14, sets +0x18 and +0x1C to -1, and clears
  * both 0xB0-byte slots at +0x20, setting each slot's last word to -1.
  */
 cBEScoreInterface::cBEScoreInterface()
@@ -65,7 +65,7 @@ cBEScoreInterface::cBEScoreInterface()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_submit__FPv);
+INCLUDE_ASM("be/beintscore", submit__17cBEScoreInterface);
 #ifdef SKIP_ASM
 /**
  * Submits the score interface's pending changes: nothing to do in this build.
@@ -79,7 +79,7 @@ void cBEScoreInterface::submit()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_discard);
+INCLUDE_ASM("be/beintscore", discard__17cBEScoreInterface);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int value, int size);
 
@@ -106,16 +106,16 @@ void cBEScoreInterface::discard()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_processRiderStats);
+INCLUDE_ASM("be/beintscore", processRiderStats__17cBEScoreInterfaceiPC11tRiderStats);
 #ifdef SKIP_ASM
-extern "C" void cBEScoreInterface_processRiderBest(int rider, int a, int b, int c);
+extern "C" void processRiderBest__17cBEScoreInterfaceiPC11tRiderStatsii(int rider, int a, int b, int c);
 
 /**
  * Records a rider's race statistics in its character's best records, for the two human profiles only.
  *
- * Unless raceDB byte +0x49 (cGamePath) is set, calls cBEScoreInterface_processRiderBest(@p rider, @p riderStats, -1,
+ * Unless raceDB byte +0x49 (cGamePath) is set, calls cBEScoreInterface::processRiderBest(@p rider, @p riderStats, -1,
  * -1) when the rider's profile (cBELibrary_getProfileIndex) is 0 or 1. The AI code passes each rider's metrix stats
- * block (metrix + 0xFC); cBEScoreInterface_processEventRiderStats passes the event stats.
+ * block (metrix + 0xFC); cBEScoreInterface::processEventRiderStats passes the event stats.
  *
  * @param rider  race rider slot
  * @param riderStats  the rider stats block, passed as an int
@@ -131,10 +131,10 @@ void cBEScoreInterface::processRiderStats(int rider, const tRiderStats* riderSta
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_processEventRiderStats);
+INCLUDE_ASM("be/beintscore", processEventRiderStats__17cBEScoreInterfaceiPC11tRiderStatsUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" bool cBEScoreInterface_isEligibleForHighScore(cBEScoreInterface* self, int rider);
+extern "C" bool isEligibleForHighScore__17cBEScoreInterfacei(cBEScoreInterface* self, int rider);
 
 
 
@@ -149,16 +149,16 @@ extern sEvent_154AB8 cBELibrary_locationDB_154AB8[] __asm__("cBELibrary_location
  * and updates the character's best records.
  *
  * Only profiles 0 and 1. Copies @p stats into the profile's LastEventStats slot with rank -1, passes them to
- * cBEScoreInterface_processRiderStats, and resets the profile's mNewTrackHighScoreIndex to -1 and bNewHighScore to 0.
+ * cBEScoreInterface::processRiderStats, and resets the profile's mNewTrackHighScoreIndex to -1 and bNewHighScore to 0.
  * The location comes from cBELibrary_locationDB[raceDB +0x40].id (22 becomes 0) and the event from
  * cBENewRaceInterface_newRace.cGameEvent. Race kinds 0 and 5 (raceDB +0x48) are timed: @p score is converted from ticks
  * to seconds.
  *
- * When cBEScoreInterface_isEligibleForHighScore allows it, the score goes into the 5-entry table from cBELibrary_getHighScoreTable (lower is better when timed):
+ * When cBEScoreInterface::isEligibleForHighScore allows it, the score goes into the 5-entry table from cBELibrary::getHighScoreTable (lower is better when timed):
  * later entries shift down, the new one gets the character, score and player name
- * (cBENewPlayerInterface_getPlayerName), and with two humans the other profile's rank moves down (dropping off at 5).
- * Then cBEScoreInterface_processRiderBest gets the score as the time (timed) or the points, and unless raceDB +0x49 is set, the best flag is
- * cBECharProfileDB_updateScoreStats's result for the character record.
+ * (cBENewPlayerInterface::getPlayerName), and with two humans the other profile's rank moves down (dropping off at 5).
+ * Then cBEScoreInterface::processRiderBest gets the score as the time (timed) or the points, and unless raceDB +0x49 is set, the best flag is
+ * cBECharProfileDB::updateScoreStats's result for the character record.
  *
  * @param rider  race rider slot (On Tour iRider)
  * @param stats  the rider's event stats, 0xAC bytes (On Tour pRiderStats)
@@ -231,9 +231,9 @@ void cBEScoreInterface::processEventRiderStats(int rider, const tRiderStats* sta
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_processRiderRanking);
+INCLUDE_ASM("be/beintscore", processRiderRanking__17cBEScoreInterfaceiii);
 #ifdef SKIP_ASM
-extern "C" int cBEScoreInterface_convertRankToMedal(cBEScoreInterface* self, int a);
+extern "C" int convertRankToMedal__17cBEScoreInterfacei(cBEScoreInterface* self, int a);
 extern "C" void queueRivalResultMessage(int mode, int event, int result);
 
 
@@ -248,14 +248,14 @@ extern sEvent_154EE8 cBELibrary_locationDB[];
  * interface.
  *
  * Only profiles 0 and 1. Stores @p result at +0xCC + profile * 0xB0 (the last-event slot's rank). The medal is
- * cBEScoreInterface_convertRankToMedal(@p result); the rival events 4 and 5 (newRace.cGameEvent) give kMEDAL_GOLD for
+ * cBEScoreInterface::convertRankToMedal(@p result); the rival events 4 and 5 (newRace.cGameEvent) give kMEDAL_GOLD for
  * first place, else none. Unless raceDB +0x49 is set it updates the event popups (queueRivalResultMessage, then sendPendingChallengeMessages
  * and, outside events 4 and 5, queueRivalChallengeMessages).
  *
  * With a medal, unless raceDB +0x49 is set or raceDB +0x48 is kGAMEMODE_FREERIDE: when @p score meets or beats the
  * event's target from cBENewRaceInterface_getPlatinumGoal (time target * 60 for events 0 and 4, lower is better; a
  * score target otherwise) the medal becomes kMEDAL_PLATINUM (the best). Then calls
- * cBERewardInterface_calculateUserTrackMedalRewards on the reward interface.
+ * cBERewardInterface::calculateUserTrackMedalRewards on the reward interface.
  *
  * @param rider  race rider slot (On Tour iRider)
  * @param result  the finishing rank, 0 first (On Tour iRanking)
@@ -314,12 +314,12 @@ void cBEScoreInterface::processRiderRanking(int rider, int result, int score)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_getHighScore);
+INCLUDE_ASM("be/beintscore", getHighScore__17cBEScoreInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns the score of one entry in an event's high-score table.
  *
- * The table is cBELibrary_getHighScoreTable(@p event, @p mode); entries are 0x14 bytes with the score first.
+ * The table is cBELibrary::getHighScoreTable(@p event, @p mode); entries are 0x14 bytes with the score first.
  *
  * @param i  entry index, 0 (best) to 4
  * @param event  the location
@@ -337,12 +337,12 @@ int cBEScoreInterface::getHighScore(int i, int event, int mode)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_getCurrentHighScore);
+INCLUDE_ASM("be/beintscore", getCurrentHighScore__17cBEScoreInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the score of one entry in the current race's high-score table.
  *
- * The table is cBELibrary_getHighScoreTable(raceDB +0x40, newRace.cGameEvent), the race's location index and game event. The pause and lodge
+ * The table is cBELibrary::getHighScoreTable(raceDB +0x40, newRace.cGameEvent), the race's location index and game event. The pause and lodge
  * screens show entry 0 as the record.
  *
  * @param i  entry index, 0 (best) to 4
@@ -363,13 +363,13 @@ int cBEScoreInterface::getCurrentHighScore(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_getCurrentHighScoreCharacter);
+INCLUDE_ASM("be/beintscore", getCurrentHighScoreCharacter__17cBEScoreInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the short name (cShortName of its cBELibrary::characterDB record) of the character who set one entry of
  * the current race's high-score table.
  *
- * The table is cBELibrary_getHighScoreTable(raceDB +0x40, newRace.cGameEvent); the entry's second word is the character ID. The lodge shows
+ * The table is cBELibrary::getHighScoreTable(raceDB +0x40, newRace.cGameEvent); the entry's second word is the character ID. The lodge shows
  * the result as text next to the entry.
  *
  * @param i  entry index, 0 (best) to 4
@@ -388,12 +388,12 @@ void* cBEScoreInterface::getCurrentHighScoreCharacter(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_getCurrentHighScoreName);
+INCLUDE_ASM("be/beintscore", getCurrentHighScoreName__17cBEScoreInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the player name stored in one entry of the current race's high-score table.
  *
- * The table is cBELibrary_getHighScoreTable(raceDB +0x40, newRace.cGameEvent); the 12-byte name is at +0x8 of the entry.
+ * The table is cBELibrary::getHighScoreTable(raceDB +0x40, newRace.cGameEvent); the 12-byte name is at +0x8 of the entry.
  *
  * @param i  entry index, 0 (best) to 4
  * @return the name, or cBEScoreInterface::noHighScoreText when the event has no table
@@ -411,7 +411,7 @@ void* cBEScoreInterface::getCurrentHighScoreName(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_getPlayerLastCompletedEventStats);
+INCLUDE_ASM("be/beintscore", getPlayerLastCompletedEventStats__17cBEScoreInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns a profile's last-event block: the rider stats and rank stored at +0x20 + profile * 0xB0.
@@ -426,13 +426,13 @@ void* cBEScoreInterface::getPlayerLastCompletedEventStats(int profileIndex)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_getPlayerBestStats);
+INCLUDE_ASM("be/beintscore", getPlayerBestStats__17cBEScoreInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns a character's best-stats block: +0xDE4 of the character record (cBELibrary::profileLib + profile * 0x9B50 +
  * character * 0xF88).
  *
- * Ten (value, location) pairs and the longest combo, as cBEScoreInterface_processRiderBest writes them.
+ * Ten (value, location) pairs and the longest combo, as cBEScoreInterface::processRiderBest writes them.
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iChar)
@@ -467,7 +467,7 @@ signed char cBEScoreInterface::getCurrentHighlightLevel(int highlight) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_isBetterMedal);
+INCLUDE_ASM("be/beintscore", isBetterMedal__17cBEScoreInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Tells whether @p newMedal beats @p currentMedal: never when the new one is kMEDAL_NONE, always when the current one
@@ -490,7 +490,7 @@ bool cBEScoreInterface::isBetterMedal(int currentMedal, int newMedal)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_convertRankToMedal);
+INCLUDE_ASM("be/beintscore", convertRankToMedal__17cBEScoreInterfacei);
 #ifdef SKIP_ASM
 /**
  * Converts a finishing rank to a medal id: rank 0, 1, 2 (first to third) give medals 1, 2, 3; any other rank gives -1
@@ -514,7 +514,7 @@ int cBEScoreInterface::convertRankToMedal(int rank)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_writeToReplayFrame__FPv);
+INCLUDE_ASM("be/beintscore", writeToReplayFrame__17cBEScoreInterfaceP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes the score interface's state to a replay frame: an empty stub, nothing is recorded.
@@ -525,7 +525,7 @@ void cBEScoreInterface::writeToReplayFrame(cReplayFramePtr*)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_readFromReplayFrame__FPv);
+INCLUDE_ASM("be/beintscore", readFromReplayFrame__17cBEScoreInterfaceP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads the score interface's state from a replay frame: an empty stub, nothing is restored.
@@ -543,7 +543,7 @@ INCLUDE_ASM("be/beintscore", cBEScoreInterface_processHighlight);
  *
  * The level is 1, 2 or 3 for the highest of the highlight's three thresholds cBELibrary::highlightLevel[@p idx][0..2]
  * that @p score reaches (0 for none). The stored level, mCareerHighlights[@p idx] of the character record (what
- * cBEScoreInterface_getCurrentHighlightLevel reads), only goes up. cBEScoreInterface_processRiderBest calls it for
+ * cBEScoreInterface_getCurrentHighlightLevel reads), only goes up. cBEScoreInterface::processRiderBest calls it for
  * highlights 0 to 7, passing the character record where a method would pass `this`.
  *
  * @param rec  the character record (cBELibrary::profileLib[profile][character])
@@ -568,7 +568,7 @@ extern "C" void cBEScoreInterface_processHighlight(cBECharProfileDB* rec, int id
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_processRiderBest);
+INCLUDE_ASM("be/beintscore", processRiderBest__17cBEScoreInterfaceiPC11tRiderStatsii);
 #ifdef SKIP_ASM
 struct sEvent_155420 {
     int id;
@@ -599,7 +599,7 @@ struct sRecord_155420 {
  * @param eventPoints  the event points, or -1
  * @param eventTime  the event time in seconds, or -1
  */
-// PORT: the unit declares this as (int, int, int, int) (cBEScoreInterface_processRiderStats passes the stats pointer as int).
+// PORT: the unit declares this as (int, int, int, int) (cBEScoreInterface::processRiderStats passes the stats pointer as int).
 void cBEScoreInterface::processRiderBest(int rider, const tRiderStats* statsArg, int eventPoints, int eventTime)
 {
     tRiderStats* stats = (tRiderStats*)statsArg;
@@ -719,7 +719,7 @@ void cBEScoreInterface::processRiderBest(int rider, const tRiderStats* statsArg,
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_isEligibleForHighScore);
+INCLUDE_ASM("be/beintscore", isEligibleForHighScore__17cBEScoreInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns whether a profile may enter the high-score tables.
@@ -743,7 +743,7 @@ bool cBEScoreInterface::isEligibleForHighScore(int rider)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_getNumberOfWinsOnTrack);
+INCLUDE_ASM("be/beintscore", getNumberOfWinsOnTrack__17cBEScoreInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns how many times a race rider's character has won an event at a location: the short at +0x2 of its score
@@ -803,7 +803,7 @@ int cBEScoreInterface::getBestMedalOnTrack(int rider, int locationID, int eventI
 
 
 //100%
-INCLUDE_ASM("be/beintscore", cBEScoreInterface_setBestMedalOnTrack);
+INCLUDE_ASM("be/beintscore", setBestMedalOnTrack__17cBEScoreInterfaceiiii);
 #ifdef SKIP_ASM
 /**
  * Stores a medal in a race rider's character's score record for an event at a location (updateMedalStats).

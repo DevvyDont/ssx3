@@ -297,10 +297,10 @@ extern sReq_ED90 gMedalsInfo_ED90[][4][5] __asm__("gMedalsInfo");
  * Returns the medal a profile's character has earned in one challenge of a peak's trophy list.
  *
  * Asks reward interface 13 (cBE_getInterface): trophy type 2 gives the collectibles medal for entry 0
- * (cBERewardInterface_getCollectiblesMedal) and the big-challenges medal otherwise
- * (cBERewardInterface_getBigChallengesMedal); type 3 gives the earnings medal (cBERewardInterface_getEarningsMedal);
- * types 0 and 1 look up the entry in gMedalsInfo[peak][type][entry] and return cBERewardInterface_getTrackMedal for its
- * track and kind. cFEStateTrophyRoom_updateBigArt, cFEStatePeakRoom_updateMedalsList and
+ * (cBERewardInterface::getCollectiblesMedal) and the big-challenges medal otherwise
+ * (cBERewardInterface::getBigChallengesMedal); type 3 gives the earnings medal (cBERewardInterface::getEarningsMedal);
+ * types 0 and 1 look up the entry in gMedalsInfo[peak][type][entry] and return cBERewardInterface::getTrackMedal for
+ * its track and kind. cFEStateTrophyRoom_updateBigArt, cFEStatePeakRoom_updateMedalsList and
  * cFEStateMountainRoom_updateMarkers read it.
  *
  * @param profileIndex  profile (user) index
@@ -348,8 +348,8 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_cFEStateRewardGallery
  * controller mask (cFECustom_getPlayerCtrlMask) in mCtrlBits, mRewardType = @p rewardType, 4 rows by 8 columns
  * (mMaxRewardRows, mMaxRewardColumns) and mIconsFileIndex = -2, and clears the loading state, counts, highlighter
  * offsets, menu and text pointers and the 4 x 8 icon and icon-back tables. mCharID comes from new-player interface 1
- * (cBENewPlayerInterface_getPlayerCharID). With @p inStore set (opened in a store) mStoreNum follows the player's last
- * hub (cBENewPlayerInterface_getLastHub: 17-18 -> 1, 19-20 -> 2, 21 -> 3, else 1); otherwise it is -1. Then it calls
+ * (cBENewPlayerInterface::getPlayerCharID). With @p inStore set (opened in a store) mStoreNum follows the player's last
+ * hub (cBENewPlayerInterface::getLastHub: 17-18 -> 1, 19-20 -> 2, 21 -> 3, else 1); otherwise it is -1. Then it calls
  * the interface's virtual slot 2 and reads mMoney from economy interface 11 (cBEEconInterface_getMoney). The poster,
  * trading card, concept art, video, toy and cheat character galleries call it as their base constructor.
  *
@@ -1026,8 +1026,8 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_loadRewards);
 /**
  * Starts loading the reward list, or builds it at once when the reward database is ready.
  *
- * Uses the reward interface (cBE_getInterface__Fv kind 13). When cBERewardInterface_isRewardsLoaded() reports the database not ready, sets
- * bit 0 (rewards loading) of flags +0x48, clears bit 1 and starts it with cBERewardInterface_loadRewards() (cBERewardDB_init). Otherwise
+ * Uses the reward interface (cBE_getInterface__Fv kind 13). When cBERewardInterface::isRewardsLoaded() reports the database not ready, sets
+ * bit 0 (rewards loading) of flags +0x48, clears bit 1 and starts it with cBERewardInterface::loadRewards() (cBERewardDB::init). Otherwise
  * sets bit 1 (rewards loaded), clears bit 0, fills the gallery's list through vtable slot 28 (the per-gallery list
  * builder, e.g. cFEStateRewardGalleryPosters_allocRewards) and sets the total row count +0x60 to the reward count (+0x68) divided by the columns
  * (+0x5C), rounded up. Called by cFEStateRewardGalleryBase_onCreateScreen.
@@ -1053,7 +1053,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateRewardsLoad);
  * Finishes the reward-list load once the reward database is ready, and highlights the first cell when the icons are in
  * too.
  *
- * Only while bit 1 (rewards loaded) of flags +0x48 is clear and cBERewardInterface_isRewardsLoaded() reports the database (reward interface,
+ * Only while bit 1 (rewards loaded) of flags +0x48 is clear and cBERewardInterface::isRewardsLoaded() reports the database (reward interface,
  * kind 13) ready: sets bit 1, clears bit 0, builds the list (vtable slot 28) and sets the total row count +0x60 to the
  * reward count (+0x68) divided by the columns (+0x5C), rounded up. When the icons are loaded (bit 3), the first cell
  * (+0x924) becomes the current cell (+0x8FC) and slots 40 (cFEStateRewardGalleryBase_updateList) and 33
@@ -1082,7 +1082,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_buyReward);
 /**
  * Gives the player a reward bought in the gallery, then refreshes the cash and the reward display.
  *
- * Vtable slot 30 of the gallery vtables; cFEStateRewardGalleryBase_onPopupEvent calls it when the buy popup is accepted. Calls cBERewardInterface_buyReward()
+ * Vtable slot 30 of the gallery vtables; cFEStateRewardGalleryBase_onPopupEvent calls it when the buy popup is accepted. Calls cBERewardInterface::buyReward()
  * on the reward interface (kind 13) with mUserNum, the character (+0x50), the gallery's reward type (+0x4C), @p
  * rewardIndex and 1; reads the cash back into +0x54 with cBEEconInterface_getMoney() (interface kind 11); then runs
  * vtable slots 42 (cFEStateRewardGalleryBase_updateRewardInfo, name and cost), 33 (cFEStateRewardGalleryBase_updateHelpText for @p rewardIndex), 43
@@ -1174,12 +1174,12 @@ void cFEStateRewardGalleryBase::showBuyPopup(int rIndex)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_isRewardOwned);
 #ifdef SKIP_ASM
-extern "C" bool cBERewardInterface_isRewardOwned1(void* iface, int a, int b, int c, int d);
+extern "C" bool isRewardOwned1__18cBERewardInterfaceiiii(void* iface, int a, int b, int c, int d);
 
 /**
  * Tests whether the player owns a reward of the gallery.
  *
- * Vtable slot 38 of the gallery vtables. Returns cBERewardInterface_isRewardOwned1() on the reward interface (kind 13)
+ * Vtable slot 38 of the gallery vtables. Returns cBERewardInterface::isRewardOwned1() on the reward interface (kind 13)
  * for mUserNum, the character (+0x50), the reward type (+0x4C) and @p rewardIndex; the slot's callers
  * (cFEStateRewardGalleryBase_onInputBegin, cFEStateRewardGalleryBase_updateRewardInfo,
  * cFEStateRewardGalleryBase_updateHighlither) test it.
@@ -1189,7 +1189,7 @@ extern "C" bool cBERewardInterface_isRewardOwned1(void* iface, int a, int b, int
  */
 bool cFEStateRewardGalleryBase::isRewardOwned(int rewardIndex)
 {
-    return cBERewardInterface_isRewardOwned1(cBE::getBE()->getInterface(13), mUserNum,
+    return isRewardOwned1__18cBERewardInterfaceiiii(cBE::getBE()->getInterface(13), mUserNum,
                                              mCharID, mRewardType, rewardIndex);
 }
 #endif
@@ -1630,9 +1630,9 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryPosters_allocRewards);
  * Builds the posters gallery's reward list from the reward database.
  *
  * Vtable slot 28 of the posters vtable cFEStateRewardGalleryPosters_vtbl. The count comes from
- * cBERewardInterface_getTotalNumPosters() on the reward interface (kind 13); mpDBPosters is the database's mpPosters
- * (cBERewardInterface_getDB()); entry k of mpPosters gets &mpDBPosters[k] (16-byte reward records) and mNumTotalRewards
- * counts them. There is no check against the 43 entries the object has room for.
+ * cBERewardInterface::getTotalNumPosters() on the reward interface (kind 13); mpDBPosters is the database's mpPosters
+ * (cBERewardInterface::getDB()); entry k of mpPosters gets &mpDBPosters[k] (16-byte reward records) and
+ * mNumTotalRewards counts them. There is no check against the 43 entries the object has room for.
  */
 void cFEStateRewardGalleryPosters::allocRewards()
 {
@@ -1737,8 +1737,8 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryTradingCards_allocRewards)
  * Builds the trading-card gallery's reward list from the reward database.
  *
  * Vtable slot 28 of the trading-card vtable cFEStateRewardGalleryTradingCards_vtbl. The count comes from
- * cBERewardInterface_getTotalNumTradingCards() on the reward interface (kind 13); mpDBTradingCards is the database's
- * mpTradingCards (cBERewardInterface_getDB()); entry k of mpTradingCards gets &mpDBTradingCards[k] (16-byte reward
+ * cBERewardInterface::getTotalNumTradingCards() on the reward interface (kind 13); mpDBTradingCards is the database's
+ * mpTradingCards (cBERewardInterface::getDB()); entry k of mpTradingCards gets &mpDBTradingCards[k] (16-byte reward
  * records) and mNumTotalRewards counts them. There is no check against the 116 entries the object has room for.
  */
 void cFEStateRewardGalleryTradingCards::allocRewards()
@@ -1845,8 +1845,8 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryConceptArts_allocRewards);
  * Builds the art gallery's reward list from the reward database.
  *
  * Vtable slot 28 of the art vtable cFEStateRewardGalleryConceptArts_vtbl. The count comes from
- * cBERewardInterface_getTotalNumConceptArts() on the reward interface (kind 13); mpDBConceptArts is the database's
- * mpConceptArts (cBERewardInterface_getDB()); entry k of mpConceptArts gets &mpDBConceptArts[k] (16-byte reward
+ * cBERewardInterface::getTotalNumConceptArts() on the reward interface (kind 13); mpDBConceptArts is the database's
+ * mpConceptArts (cBERewardInterface::getDB()); entry k of mpConceptArts gets &mpDBConceptArts[k] (16-byte reward
  * records) and mNumTotalRewards counts them. There is no check against the 100 entries the object has room for.
  */
 void cFEStateRewardGalleryConceptArts::allocRewards()
@@ -1952,8 +1952,8 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryVideos_allocRewards);
  * Builds the video gallery's reward list from the reward database.
  *
  * Vtable slot 28 of the video vtable cFEStateRewardGalleryVideos_vtbl. The count comes from
- * cBERewardInterface_getTotalNumVideos() on the reward interface (kind 13); mpDBVideos is the database's mpVideos
- * (cBERewardInterface_getDB()); entry k of mpVideos gets &mpDBVideos[k] (16-byte reward records) and mNumTotalRewards
+ * cBERewardInterface::getTotalNumVideos() on the reward interface (kind 13); mpDBVideos is the database's mpVideos
+ * (cBERewardInterface::getDB()); entry k of mpVideos gets &mpDBVideos[k] (16-byte reward records) and mNumTotalRewards
  * counts them. There is no check against the 2 entries the object has room for, so more than 2 videos in the database
  * would overrun it.
  */
@@ -2059,8 +2059,8 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryToys_allocRewards);
  * Builds the toy gallery's reward list from the reward database.
  *
  * Vtable slot 28 of the toy vtable cFEStateRewardGalleryToys_vtbl. The count comes from
- * cBERewardInterface_getTotalNumToys() on the reward interface (kind 13); mpDBToys is the database's mpToys
- * (cBERewardInterface_getDB()); entry k of mpToys gets &mpDBToys[k] (16-byte reward records) and mNumTotalRewards
+ * cBERewardInterface::getTotalNumToys() on the reward interface (kind 13); mpDBToys is the database's mpToys
+ * (cBERewardInterface::getDB()); entry k of mpToys gets &mpDBToys[k] (16-byte reward records) and mNumTotalRewards
  * counts them. There is no check against the 28 entries the object has room for.
  */
 void cFEStateRewardGalleryToys::allocRewards()
@@ -2127,8 +2127,8 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryCheatChars_allocRewards);
  * Builds the cheat-character gallery's reward list from the reward database.
  *
  * Vtable slot 28 of the cheat-character vtable cFEStateRewardGalleryCheatChars_vtbl. The count comes from
- * cBERewardInterface_getTotalNumCheatChars() on the reward interface (kind 13); mpDBCheatChars is the database's
- * mpCheatChars (cBERewardInterface_getDB()); entry k of mpCheatChars gets &mpDBCheatChars[k] (16-byte reward records)
+ * cBERewardInterface::getTotalNumCheatChars() on the reward interface (kind 13); mpDBCheatChars is the database's
+ * mpCheatChars (cBERewardInterface::getDB()); entry k of mpCheatChars gets &mpDBCheatChars[k] (16-byte reward records)
  * and mNumTotalRewards counts them. There is no check against the 28 entries the object has room for.
  */
 void cFEStateRewardGalleryCheatChars::allocRewards()
@@ -2194,7 +2194,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_cFEStatePreviewReward);
  *
  * Runs the cUIState constructor cUIState_cUIState1(), sets mHashName to 0x30, the vtable, mUserNum and mCtrlBits
  * (cFECustom_getPlayerCtrlMask on *mpEngine); clears the three bitmap pointers (+0x48) and the three shape-frame pointers (+0x54) and
- * the reward (+0x60); stores the player's character id (cBENewPlayerInterface_getPlayerCharID, interface kind 1) in
+ * the reward (+0x60); stores the player's character id (cBENewPlayerInterface::getPlayerCharID, interface kind 1) in
  * +0x64; and sets the reward type (+0x68), the file slot (+0x6C), the texture handle (+0x70) and the shape index
  * (+0x74) to -1. Called by cFEStateRewardGalleryBase_showReward.
  *
@@ -3450,7 +3450,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStatePeakRoom_cFEStatePeakRoom);
  * Runs the cUIState constructor (cUIState_cUIState), sets mHashName to 44 and the vtable cFEStatePeakRoom_vtbl, stores the
  * player number @p userNum in mUserNum and that player's controller mask (cFECustom_getPlayerCtrlMask on the engine's
  * first word) in mCtrlBits. The character id (+0xDC) comes from the player interface (back-end interface 1,
- * cBENewPlayerInterface_getPlayerCharID), the peak (+0xE0) is @p peakNum; the widget pointers from +0x48 to +0xD0 are
+ * cBENewPlayerInterface::getPlayerCharID), the peak (+0xE0) is @p peakNum; the widget pointers from +0x48 to +0xD0 are
  * cleared.
  *
  * @param engine  the UI engine (passed through to the cUIState constructor)
@@ -3733,7 +3733,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStatePeakRoom_updateMedalsList);
  * (mPeakNum) and @p peak. For each entry: getChallengeMedal gives the medal for the player (mUserNum) and character
  * (mCharID), setChallengeName labels the line, and the name, its background and the medal background are shown. With a
  * medal (not -1) the icon takes the texture-bank element (mpEngine->mTextureBank) named by the medal record's
- * mpIconName (cBERewardInterface_getMedal on back-end interface 13) and is shown with the check mark; without one the
+ * mpIconName (cBERewardInterface::getMedal on back-end interface 13) and is shown with the check mark; without one the
  * cross mark is shown.
  *
  * @param peak  the trophy group, 0-3 (On Tour trophyType): despite its name not a peak; the peak is mPeakNum
@@ -3792,11 +3792,11 @@ INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_cFEStateTrophyRoom);
  * Runs the cUIState constructor (cUIState_cUIState), sets mHashName to 45 and the vtable cFEStateTrophyRoom_vtbl, stores
  * the player number (low byte of @p userNum) in mUserNum and that player's controller mask (cFECustom_getPlayerCtrlMask) in mCtrlBits, and
  * clears +0x48. The character id (+0x50) comes from the player interface (back-end interface 1,
- * cBENewPlayerInterface_getPlayerCharID), followed by a call of that interface's virtual slot 2. @p peakNum goes to +0x54
+ * cBENewPlayerInterface::getPlayerCharID), followed by a call of that interface's virtual slot 2. @p peakNum goes to +0x54
  * and @p trophyType to +0x58; the load count (+0x5C) is zeroed, the five texture ids (+0x60) and five loader slots (+0x74) are
  * set to -1 and so is +0x9C. Ends with cFEStateTrophyRoom_loadTextures, which starts the loads of the trophy picture and its up to four
  * medal pictures. The prelude's name `bank` for +0x58 is misleading: it is the trophy, passed to
- * cBERewardInterface_getTrophy / getMedal.
+ * cBERewardInterface::getTrophy / getMedal.
  *
  * @param engine  the UI engine (passed through to the cUIState constructor)
  * @param userNum  the player number (On Tour userNum)
@@ -4027,7 +4027,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_updateBigArt);
 /**
  * Shows the trophy room's big picture (+0x48, a cUIIcon) for a list row, or hides it.
  *
- * Row 0 is the trophy: its texture (+0x60[0]) is used when the character owns it (cBERewardInterface_isTrophyOwned on
+ * Row 0 is the trophy: its texture (+0x60[0]) is used when the character owns it (cBERewardInterface::isTrophyOwned on
  * reward interface 13 with mUserNum, character +0x50, peak +0x54 and trophy +0x58). Rows 1-4 are challenges:
  * getChallengeMedal gives the medal earned in challenge row - 1 (-1 for none) and the texture is +0x60[medal + 1]. With a
  * texture the icon is shown (setVisible, vtable slot 9) and gets mTextureID = it and mpTextureElem = 0; a negative @p
@@ -4103,9 +4103,9 @@ INCLUDE_ASM("fe/festaterewards", cFEStateTrophyRoom_loadTextures);
  * Requests the trophy room's five images from the FE file cache.
  *
  * On the cache at RealFE + 0x1A70, bank +0x50 (the character), cFEBoltFileManager_requestFile (with 10, 1, 0) loads the trophy's image
- * (mpTextureFileName of cBERewardInterface_getTrophy for peak +0x54 and trophy +0x58) into slot index +0x74[0], and the
- * image of each of the trophy's four medals that has a name (cBERewardInterface_getMedal) into +0x74[1-4]. +0x5C counts
- * the requests. Called by the trophy room's constructor cFEStateTrophyRoom_cFEStateTrophyRoom.
+ * (mpTextureFileName of cBERewardInterface::getTrophy for peak +0x54 and trophy +0x58) into slot index +0x74[0], and
+ * the image of each of the trophy's four medals that has a name (cBERewardInterface::getMedal) into +0x74[1-4]. +0x5C
+ * counts the requests. Called by the trophy room's constructor cFEStateTrophyRoom_cFEStateTrophyRoom.
  */
 void cFEStateTrophyRoom::loadTextures()
 {
@@ -4194,7 +4194,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardsRoom_cFEStateRewardsRoom);
  * Runs cUIState's constructor (cUIState_cUIState) with @p engine, stores mHashName 46 and cFEStateRewardsRoom_vtbl,
  * sets mUserNum to @p idx and mCtrlBits to that user's controller bits (cFECustom_getPlayerCtrlMask on the engine's
  * front end), +0x4C to @p inStore (On Tour mInStore) and +0x48 to the user's character
- * (cBENewPlayerInterface_getPlayerCharID; On Tour mCharID).
+ * (cBENewPlayerInterface::getPlayerCharID; On Tour mCharID).
  *
  * @param engine  the UI engine (only passed on to cUIState's constructor)
  * @param idx  the user number
@@ -4348,7 +4348,7 @@ struct cUIText;
 /**
  * Sets a rewards-room text to "<got> / <total>" for one kind of reward.
  *
- * The total comes from cBERewardInterface_getTotalNumRewards and the count that the user's character (+0x48) has from cBERewardInterface_getNumOwnedRewards, both on
+ * The total comes from cBERewardInterface::getTotalNumRewards and the count that the user's character (+0x48) has from cBERewardInterface::getNumOwnedRewards, both on
  * reward interface 13.
  *
  * @param index  the reward kind

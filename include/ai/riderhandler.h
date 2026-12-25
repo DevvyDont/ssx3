@@ -607,7 +607,7 @@ struct tAngerSlot {
     float colour[4];   // 0x04 the aggression colour; the first float (drawn as the alpha) becomes level * 0.8
     float glowA;       // 0x14 glow scales: the level times the pulse tables
     float glowB;       // 0x18
-    int aggression;    // 0x1C the aggression between the two riders (cBEAggressionInterface_getAggression)
+    int aggression;    // 0x1C the aggression between the two riders (cBEAggressionInterface::getAggression)
     int pulse[3];      // 0x20 the three pulse counters (mod 41, 31 and 24)
 };
 

@@ -8,19 +8,19 @@
 // interface it is a cBEInterface (three word bools + vptr, 0x10 bytes), and its methods ignore `this` and work on the
 // statics cBENewPlayerInterface::tempPlayers (retail cBENewPlayerInterface_tempPlayers, D_00534FE0: six 0x1C-byte
 // cBEPlayerDB records, the working copy), cBELibrary::playerDB (cBELibrary_playerDB, D_00535B20, which submit copies
-// them to) and the profile library. One instance, created on demand by cBENewPlayerInterface_getThis
-// (`cMemMan_alloc(0x10, "BENewPlayerInt", 0, 0)` + the constructor cBENewPlayerInterface_cBENewPlayerInterface) into
+// them to) and the profile library. One instance, created on demand by cBENewPlayerInterface::getThis
+// (`cMemMan_alloc(0x10, "BENewPlayerInt", 0, 0)` + the constructor cBENewPlayerInterface::cBENewPlayerInterface) into
 // cBENewPlayerInterface::instance (retail cBENewPlayerInterface_instance, D_004A11C0); the rest of the game reaches it
 // as cBE_getInterface(cBE_getBE(), 1). EA's source: d:/ssx/code/source/be/beintplayer.cpp (preview assert string).
 //
 // Size 0x10 [R] (the allocation; the July 2003 preview's getThis allocates 0x10 too). [O] On Tour's
 // cBENewPlayerInterface has no data members of its own (size 0x8 = its cBEInterface), and neither does retail's.
 // Base cBEInterface, written out inline (the class itself: be/beinterface.h, whose virtuals give the slots): vtable
-// cBENewPlayerInterface_vtbl (0x45AE28), slot 1 submit = cBENewPlayerInterface_submit, slot 2 discard =
-// cBENewPlayerInterface_discard, slots 3/4 cBEInterface_writeToReplayFrame / cBEInterface_readFromReplayFrame.
+// cBENewPlayerInterface_vtbl (0x45AE28), slot 1 submit = cBENewPlayerInterface::submit, slot 2 discard =
+// cBENewPlayerInterface::discard, slots 3/4 cBEInterface::writeToReplayFrame / cBEInterface::readFromReplayFrame.
 //
 // Evidence tags:
-//   [R] retail's constructor cBENewPlayerInterface_cBENewPlayerInterface (bIsActive = 0, vptr) and the allocation;
+//   [R] retail's constructor cBENewPlayerInterface::cBENewPlayerInterface (bIsActive = 0, vptr) and the allocation;
 //   [P] the July 2003 preview's inline methods __21cBENewPlayerInterface (stores the vtable at 0xC) and
 //       setNewPlayerActive (instance->+0x8 = arg);
 //   [U] how retail code uses the field;
@@ -34,88 +34,86 @@
 
 struct cBENewPlayerInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
-    //   bIsActive: [R] the constructor sets 0; [P] setNewPlayerActive; [U] cBENewPlayerInterface_setNewPlayerActive
-    //       (static: instance->bIsActive = arg); cBENewPlayerInterface_submit copies the whole tempPlayers table to
+    //   bIsActive: [R] the constructor sets 0; [P] setNewPlayerActive; [U] cBENewPlayerInterface::setNewPlayerActive
+    //       (static: instance->bIsActive = arg); cBENewPlayerInterface::submit copies the whole tempPlayers table to
     //       playerDB only while it is set (otherwise ingameSubmit: names and flag bit 1);
-    //       cBEPreRaceState_onEnter/onExit, cBEPostRaceState_onEnter/onExit set 0/1, cBERaceState_onExit clears it
+    //       cBEPreRaceState::onEnter/onExit, cBEPostRaceState::onEnter/onExit set 0/1, cBERaceState::onExit clears it
     //   the vptr (0x0C): [R] the constructor stores cBENewPlayerInterface_vtbl; [P] __21cBENewPlayerInterface; [U]
     //       slot 1 (submit) is called through it by ~20 functions (cAI::initComputerRiders, cGameComm_syncGame,
     //       cFEStateCharSelect_onWidgetEvent, cGFTrackStartState_gainFocus, ...), slot 2 (discard) by ~14
-    //       (cBELibrary_newProfile, cBELibrary_readFromData, cBESaveInterface_loadSaveGame,
-    //       cBENewPlayerInterface_defaultCtrl, ...)
+    //       (cBELibrary::newProfile, cBELibrary_readFromData, cBESaveInterface::loadSaveGame,
+    //       cBENewPlayerInterface::defaultCtrl, ...)
 
     // Methods bound to their retail symbols by asm labels.
-    cBENewPlayerInterface() __asm__("cBENewPlayerInterface_cBENewPlayerInterface__FP25cBENewPlayerInterfaceCtor");
-    void defaultCtrl() __asm__("cBENewPlayerInterface_defaultCtrl");
-    int isFirstTimeWC(int index) const __asm__("cBENewPlayerInterface_isFirstTimeWC");
-    void setIsFirstTimeWC(int index, int value) __asm__("cBENewPlayerInterface_setIsFirstTimeWC");
+    cBENewPlayerInterface();
+    void defaultCtrl();
+    int isFirstTimeWC(int index) const;
+    void setIsFirstTimeWC(int index, int value);
     bool isFirstTimeOnTrack(int index, int bit) const __asm__("cBENewPlayerInterface_isFirstTimeOnTrack");
     void setFirstTimeOnTrack(bool flag, int index, int bit) const __asm__("cBENewPlayerInterface_setFirstTimeOnTrack");
-    int hasVisitedPeakWC(int index, int kind) __asm__("cBENewPlayerInterface_hasVisitedPeakWC");
-    bool hasPlayedEvent(int index, int locationId, int event) __asm__("cBENewPlayerInterface_hasPlayedEvent");
+    int hasVisitedPeakWC(int index, int kind);
+    bool hasPlayedEvent(int index, int locationId, int event);
     int isPeakLocked(int iProfileIndex, int iCharacterID, int peak) const __asm__("cBENewPlayerInterface_isPeakLocked");
     int isPeakLocked1(int rider, int peak) const __asm__("cBENewPlayerInterface_isPeakLocked1");
-    void setPeakLocked(int index, int kind, int value) __asm__("cBENewPlayerInterface_setPeakLocked");
+    void setPeakLocked(int index, int kind, int value);
     int isRivalChallengePlayed(int index, int kind, bool flag) const
         __asm__("cBENewPlayerInterface_isRivalChallengePlayed");
     void setRivalChallengePlayed(int index, int kind, bool flag, bool value)
         __asm__("cBENewPlayerInterface_setRivalChallengePlayed");
     int isRivalEventLocked(int index, int character, int kind, int flag)
         __asm__("cBENewPlayerInterface_isRivalEventLocked");
-    int isRivalEventLocked1(int index) __asm__("cBENewPlayerInterface_isRivalEventLocked1");
-    void setRivalEventLocked(int index, int character, int kind, int flag, int value)
-        __asm__("cBENewPlayerInterface_setRivalEventLocked");
+    int isRivalEventLocked1(int index);
+    void setRivalEventLocked(int index, int character, int kind, int flag, int value);
     int isEventLocked(int index, int character, int kind) __asm__("cBENewPlayerInterface_isEventLocked");
-    void setEventLocked(int rider, int character, int event, int locked)
-        __asm__("cBENewPlayerInterface_setEventLocked");
-    int getLastHub(int index) const __asm__("cBENewPlayerInterface_getLastHub");
+    void setEventLocked(int rider, int character, int event, int locked);
+    int getLastHub(int index) const;
     void setLastHub(int index, int value) __asm__("cBENewPlayerInterface_setLastHub");
-    int getHumanRider(bool second) __asm__("cBENewPlayerInterface_getHumanRider");
-    void setPlayerName(int playerIndex, const char* name) __asm__("cBENewPlayerInterface_setPlayerName");
-    char* getPlayerName(int idx) const __asm__("cBENewPlayerInterface_getPlayerName");
-    void setRiderCtrlID(int index, int ctrl) __asm__("cBENewPlayerInterface_setRiderCtrlID");
-    int getRiderCtrlID(int index) const __asm__("cBENewPlayerInterface_getRiderCtrlID");
-    void setPlayerCtrlID(int iPlayer, int ctrlID) __asm__("cBENewPlayerInterface_setPlayerCtrlID");
-    int getPlayerCtrlID(int iPlayer) const __asm__("cBENewPlayerInterface_getPlayerCtrlID");
-    void setRiderCharID(int index, int charID) __asm__("cBENewPlayerInterface_setRiderCharID");
-    void setRiderCheatCharID(int index, int value) __asm__("cBENewPlayerInterface_setRiderCheatCharID");
-    signed char getRiderCheatCharID(int index) const __asm__("cBENewPlayerInterface_getRiderCheatCharID");
-    void setPlayerCharID(int iPlayer, int charID) __asm__("cBENewPlayerInterface_setPlayerCharID");
-    void setPlayerCheatCharID(int playerId, int value) __asm__("cBENewPlayerInterface_setPlayerCheatCharID");
-    signed char getPlayerCheatCharID(int playerId) const __asm__("cBENewPlayerInterface_getPlayerCheatCharID");
-    int getUseDualShock(int index) __asm__("cBENewPlayerInterface_getUseDualShock");
-    void setUseDualShock(int index, int value) __asm__("cBENewPlayerInterface_setUseDualShock");
-    int getHelpDone(int index) __asm__("cBENewPlayerInterface_getHelpDone");
-    void setHelpDone(int index, int value) __asm__("cBENewPlayerInterface_setHelpDone");
-    signed char getControllerMapping(int index) const __asm__("cBENewPlayerInterface_getControllerMapping");
-    void setControllerMapping(int index, int value) __asm__("cBENewPlayerInterface_setControllerMapping");
-    int getCamera(int index) __asm__("cBENewPlayerInterface_getCamera");
-    void setCamera(int index, int value) __asm__("cBENewPlayerInterface_setCamera");
-    int getRiderHumanIndex(int index) __asm__("cBENewPlayerInterface_getRiderHumanIndex");
-    void resetFromMissionMan(int index) __asm__("cBENewPlayerInterface_resetFromMissionMan");
-    void setDifficultyLevel(int value, int flag) __asm__("cBENewPlayerInterface_setDifficultyLevel");
-    short getDifficultyLevel(int which) __asm__("cBENewPlayerInterface_getDifficultyLevel");
-    short getDifficultyDifference(int flag) __asm__("cBENewPlayerInterface_getDifficultyDifference");
-    signed char getRiderCharID(int riderIndex) const __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
-    signed char getPlayerCharID(int index) const __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-    virtual void submit() __asm__("cBENewPlayerInterface_submit");
-    virtual void discard() __asm__("cBENewPlayerInterface_discard");
-    void setRiderName(int index, const char* name) __asm__("cBENewPlayerInterface_setRiderName");
-    char* getRiderName(int idx) __asm__("cBENewPlayerInterface_getRiderName");
-    void* getRiderMessages(int index) __asm__("cBENewPlayerInterface_getRiderMessages");
-    bool getMessageGroupFlag(int index, int bit) __asm__("cBENewPlayerInterface_getMessageGroupFlag");
-    void setMessageGroupFlag(int index, int bit, int on) __asm__("cBENewPlayerInterface_setMessageGroupFlag");
-    int getNumPeakRaceMedals(int index, int slot) __asm__("cBENewPlayerInterface_getNumPeakRaceMedals");
-    int getNumPeakFreestyleMedals(int index, int slot) __asm__("cBENewPlayerInterface_getNumPeakFreestyleMedals");
-    void recordDifficultyWin(int which) __asm__("cBENewPlayerInterface_recordDifficultyWin");
-    void recordDifficultyLoss(int which) __asm__("cBENewPlayerInterface_recordDifficultyLoss");
+    int getHumanRider(bool second);
+    void setPlayerName(int playerIndex, const char* name);
+    char* getPlayerName(int idx) const;
+    void setRiderCtrlID(int index, int ctrl);
+    int getRiderCtrlID(int index) const;
+    void setPlayerCtrlID(int iPlayer, int ctrlID);
+    int getPlayerCtrlID(int iPlayer) const;
+    void setRiderCharID(int index, int charID);
+    void setRiderCheatCharID(int index, int value);
+    signed char getRiderCheatCharID(int index) const;
+    void setPlayerCharID(int iPlayer, int charID);
+    void setPlayerCheatCharID(int playerId, int value);
+    signed char getPlayerCheatCharID(int playerId) const;
+    int getUseDualShock(int index);
+    void setUseDualShock(int index, int value);
+    int getHelpDone(int index);
+    void setHelpDone(int index, int value);
+    signed char getControllerMapping(int index) const;
+    void setControllerMapping(int index, int value);
+    int getCamera(int index);
+    void setCamera(int index, int value);
+    int getRiderHumanIndex(int index);
+    void resetFromMissionMan(int index);
+    void setDifficultyLevel(int value, int flag);
+    short getDifficultyLevel(int which);
+    short getDifficultyDifference(int flag);
+    signed char getRiderCharID(int riderIndex) const;
+    signed char getPlayerCharID(int index) const;
+    virtual void submit();
+    virtual void discard();
+    void setRiderName(int index, const char* name);
+    char* getRiderName(int idx);
+    void* getRiderMessages(int index);
+    bool getMessageGroupFlag(int index, int bit);
+    void setMessageGroupFlag(int index, int bit, int on);
+    int getNumPeakRaceMedals(int index, int slot);
+    int getNumPeakFreestyleMedals(int index, int slot);
+    void recordDifficultyWin(int which);
+    void recordDifficultyLoss(int which);
     int func_00147718(int index) __asm__("func_00147718");
     void func_00147758(int index, int value) __asm__("func_00147758");
-    static void purgeInterface() __asm__("cBENewPlayerInterface_purgeInterface");
-    static void setNewPlayerActive(bool isActive) __asm__("cBENewPlayerInterface_setNewPlayerActive");
-    static void* getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
-    void ingameSubmit() __asm__("cBENewPlayerInterface_ingameSubmit");
-    static void setToMissionMan(int index) __asm__("cBENewPlayerInterface_setToMissionMan");
+    static void purgeInterface();
+    static void setNewPlayerActive(bool isActive);
+    static void* getThis();
+    void ingameSubmit();
+    static void setToMissionMan(int index);
 };
 
 extern cBENewPlayerInterface* cBENewPlayerInterface_instance;
@@ -123,7 +121,7 @@ extern cBENewPlayerInterface* cBENewPlayerInterface_instance;
 CHECK_SIZE(cBENewPlayerInterface, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$21cBENewPlayerInterface", "cBENewPlayerInterface_vtbl")
 
-// The one player interface (On Tour: cBENewPlayerInterface::instance), created by cBENewPlayerInterface_getThis.
+// The one player interface (On Tour: cBENewPlayerInterface::instance), created by cBENewPlayerInterface::getThis.
 
 // ---- cBEPlayerDB, one player's record (views group D) ----
 //
@@ -140,7 +138,7 @@ struct cBEPlayerDB {
                                     //      getPlayerCtrlID return it
 
     // iControllerID of a rider no pad drives, a computer rider (name ours): [U] cBELibrary_getProfileIndex gives it
-    // the computer profile (2), cBENewPlayerInterface_getRiderHumanIndex returns -1 for it, getHumanRider counts only
+    // the computer profile (2), cBENewPlayerInterface::getRiderHumanIndex returns -1 for it, getHumanRider counts only
     // the riders with a controller of 0 or more.
     enum { kNoController = -1 };
 
@@ -156,7 +154,7 @@ struct cBEPlayerDB {
     signed char cCheatCharacterID;  // 0x12 [O]; [R] set/getPlayerCheatCharID, set/getRiderCheatCharID
     signed char cControlMap;        // 0x13 [O] (On Tour's member after cCheatCharacterID); [R] get/setControllerMapping;
                                     //      the reset clears it
-    int iCamera;                    // 0x14 [R] cBENewPlayerInterface_getCamera / cBENewPlayerInterface_setCamera get / set it per player; [O] On Tour
+    int iCamera;                    // 0x14 [R] cBENewPlayerInterface::getCamera / cBENewPlayerInterface::setCamera get / set it per player; [O] On Tour
                                     //      cBEPlayerDB::iCamera (0x38 there, after cControlMap as here)
     int unk_018;                    // 0x18 [R] func_00147718 / func_00147758 get / set it per player
 };

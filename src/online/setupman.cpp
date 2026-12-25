@@ -189,7 +189,7 @@ INCLUDE_ASM("online/setupman", cSetupMan_update);
 extern "C" void cSetupMan_receivePackets(cSetupMan* self);
 extern "C" void cSetupMan_flushSendQueue(cSetupMan* p);
 extern "C" void cSetupMan_highlightCharacter(cSetupMan* self, int a1);
-int cBENewPlayerInterface_getPlayerCharID(void* self, int i) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
+int cBENewPlayerInterface_getPlayerCharID(void* self, int i) __asm__("getPlayerCharID__C21cBENewPlayerInterfacei");
 extern "C" void cSetupMan_handleOpponentConfirm(cSetupMan* self, int rider);
 
 static inline void* Mgr_42B8()
@@ -546,8 +546,8 @@ INCLUDE_ASM("online/setupman", cSetupMan_applyMyCharacter);
 /**
  * Applies this player's character choice: player 0's character in the player interface and MyCharacterID.
  *
- * Calls cBENewPlayerInterface_setPlayerCharID(0, @p charID) and the player interface's slot-1 virtual, stores @p charID
- * in the network options' MyCharacterID and calls the network interface's slot-1 virtual.
+ * Calls cBENewPlayerInterface::setPlayerCharID(0, @p charID) and the player interface's slot-1 virtual, stores @p
+ * charID in the network options' MyCharacterID and calls the network interface's slot-1 virtual.
  *
  * @param charID  the chosen character
  */
@@ -568,8 +568,8 @@ INCLUDE_ASM("online/setupman", cSetupMan_applyOpponentCharacter);
 /**
  * Applies the opponent's character choice: player 1's character, OpponentCharacterID and its attributes.
  *
- * Calls cBENewPlayerInterface_setPlayerCharID(1, @p charID) and the player interface's slot-1 virtual, stores @p charID
- * in cBENetworkInterface_networkOpt.OpponentCharacterID and, when @p name is given, copies its 7 bytes into
+ * Calls cBENewPlayerInterface::setPlayerCharID(1, @p charID) and the player interface's slot-1 virtual, stores @p
+ * charID in cBENetworkInterface_networkOpt.OpponentCharacterID and, when @p name is given, copies its 7 bytes into
  * oppCharacterAttributes (+0x4A8), then calls the network interface's slot-1 virtual.
  *
  * @param charID  the opponent's character
@@ -602,9 +602,9 @@ struct sTagMsg264E50 {
  * Sends a character-select message to the peer with the rider's 7 attribute values.
  *
  * Builds a 20-byte message {@p type, @p rider, @p state, 7 bytes}: on a ranked game (+0x128 set) every attribute is 40,
- * otherwise they come from interface 3's getters cBEStatInterface_getHumanAccel, cBEStatInterface_getHumanEdging,
- * cBEStatInterface_getHumanSpeed, cBEStatInterface_getHumanSpin, cBEStatInterface_getHumanStability,
- * cBEStatInterface_getHumanToughness and cBEStatInterface_getHumanTrick (player 0, @p rider); then sends it with
+ * otherwise they come from interface 3's getters cBEStatInterface::getHumanAccel, cBEStatInterface::getHumanEdging,
+ * cBEStatInterface::getHumanSpeed, cBEStatInterface::getHumanSpin, cBEStatInterface::getHumanStability,
+ * cBEStatInterface::getHumanToughness and cBEStatInterface::getHumanTrick (player 0, @p rider); then sends it with
  * cSetupMan_sendMessage().
  *
  * @param type   message type (cSetupMan_highlightCharacter, cSetupMan_confirmCharacter and cSetupMan_unconfirmCharacter send 0..5: pick, confirm and withdraw,

@@ -46,7 +46,7 @@ void* cBENewRaceInterface_getThis()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_submit);
+INCLUDE_ASM("be/beintnewrace", submit__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Commits the race being set up: copies cBENewRaceInterface_newRace (0x4C bytes) into cBELibrary::raceDB.
@@ -58,7 +58,7 @@ void cBENewRaceInterface::submit()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_discard);
+INCLUDE_ASM("be/beintnewrace", discard__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Drops changes to the race being set up: copies cBELibrary::raceDB back into cBENewRaceInterface_newRace (0x4C bytes).
@@ -70,7 +70,7 @@ void cBENewRaceInterface::discard()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_setNumberHumans__FPvi);
+INCLUDE_ASM("be/beintnewrace", setNumberHumans__19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Sets the number of human riders for the new race and resets the player/rider slot mapping.
@@ -92,7 +92,7 @@ void cBENewRaceInterface::setNumberHumans(int humans)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_setNumberMission__FPvi);
+INCLUDE_ASM("be/beintnewrace", setNumberMission__19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Sets the number of mission riders in the new race and updates the total rider count.
@@ -112,7 +112,7 @@ void cBENewRaceInterface::setNumberMission(int mission)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_setDebugLocationFile);
+INCLUDE_ASM("be/beintnewrace", setDebugLocationFile__19cBENewRaceInterfacePCc);
 #ifdef SKIP_ASM
 extern char str_dbg[];
 
@@ -135,7 +135,7 @@ void cBENewRaceInterface::setDebugLocationFile(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocation);
+INCLUDE_ASM("be/beintnewrace", getLocation__C19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the location table entry (0x64 bytes) of the race's location, newRace.iLocationIdx.
@@ -149,12 +149,12 @@ tBELocationDB* cBENewRaceInterface::getLocation() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationID);
+INCLUDE_ASM("be/beintnewrace", getLocationID__C19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the id of the current race location.
  *
- * The id selects the 0x64-byte location record that cBENewRaceInterface_getLocation() returns; the profile
+ * The id selects the 0x64-byte location record that cBENewRaceInterface::getLocation() returns; the profile
  * screen sets it from the player's last hub.
  *
  * @return the location id stored in newRace.iLocationIdx
@@ -181,7 +181,7 @@ extern "C" void* cBENewRaceInterface_getLocationName1()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationShortName);
+INCLUDE_ASM("be/beintnewrace", getLocationShortName__19cBENewRaceInterface);
 #ifdef SKIP_ASM
 extern char str_Snow_Jam[];
 
@@ -196,7 +196,7 @@ void* cBENewRaceInterface::getLocationShortName()
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationBigFile);
+INCLUDE_ASM("be/beintnewrace", getLocationBigFile__19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 extern char str_BAM[];
 
@@ -214,7 +214,7 @@ void* cBENewRaceInterface::getLocationBigFile(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationFile);
+INCLUDE_ASM("be/beintnewrace", getLocationFile__C19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns a location's file name (+0x34 of its location table entry).
@@ -229,7 +229,7 @@ void* cBENewRaceInterface::getLocationFile(int iLocation) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationName);
+INCLUDE_ASM("be/beintnewrace", getLocationName__C19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns a location's name (+0x4 of its location table entry).
@@ -244,7 +244,7 @@ void* cBENewRaceInterface::getLocationName(int iLocation) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationPeak);
+INCLUDE_ASM("be/beintnewrace", getLocationPeak__C19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the peak of location @p location: the word at +0x54 of its cBELibrary::locationDB record (0-2).
@@ -273,7 +273,7 @@ extern "C" int cBENewRaceInterface_getLocationPeak1()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationType);
+INCLUDE_ASM("be/beintnewrace", getLocationType__C19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the type of a location (race course, freestyle park, and so on).
@@ -290,7 +290,7 @@ int cBENewRaceInterface::getLocationType(int iLocation) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationIDFromScript);
+INCLUDE_ASM("be/beintnewrace", getLocationIDFromScript__C19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the locationID of the first of the 23 cBELibrary::locationDB records whose scriptID equals @p scriptId, or 22
@@ -312,7 +312,7 @@ int cBENewRaceInterface::getLocationIDFromScript(int scriptId) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationDifficulty);
+INCLUDE_ASM("be/beintnewrace", getLocationDifficulty__19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the difficulty of location @p location: the word at +0x60 of its cBELibrary::locationDB record (0-2).
@@ -327,7 +327,7 @@ int cBENewRaceInterface::getLocationDifficulty(int location)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getSectionFile);
+INCLUDE_ASM("be/beintnewrace", getSectionFile__C19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the file name of a world section.
@@ -344,7 +344,7 @@ void* cBENewRaceInterface::getSectionFile(int iSection) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getSectionType);
+INCLUDE_ASM("be/beintnewrace", getSectionType__C19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the type of a world section.
@@ -361,7 +361,7 @@ int cBENewRaceInterface::getSectionType(int iSection) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_assignPlayer__FPvii);
+INCLUDE_ASM("be/beintnewrace", assignPlayer__19cBENewRaceInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Puts a player at a start gate: playerID[iGate] = iPlayer and riderID[iPlayer] = iGate.
@@ -377,7 +377,7 @@ void cBENewRaceInterface::assignPlayer(int iGate, int iPlayer)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_setNumberAI);
+INCLUDE_ASM("be/beintnewrace", setNumberAI__19cBENewRaceInterfaceUi);
 #ifdef SKIP_ASM
 // Max AI riders per [gameType][eventKind] (7 event kinds per row).
 
@@ -412,7 +412,7 @@ extern "C" bool cBENewRaceInterface_setGameEvent(cBENewRaceInterface* self, int 
  *
  * Refused when the mode is not allowed on the current game path (cBELibrary_gamePathDB). kGAMEMODE_FREERIDE gets 1
  * human and 1 mission rider and makes player 1 the mission man with player 0's character
- * (cBENewPlayerInterface_setToMissionMan), then submits; leaving it restores the humans (2 on kGAMEPATH_MULTIPLAYER)
+ * (cBENewPlayerInterface::setToMissionMan), then submits; leaving it restores the humans (2 on kGAMEPATH_MULTIPLAYER)
  * and resets player 1. kGAMEMODE_RACE (5 AI, 4 multiplayer), kGAMEMODE_SLOPESTYLE (1 AI) and kGAMEMODE_HALFPIPE,
  * kGAMEMODE_TIMECHALLENGE, kGAMEMODE_PNTSCHALLENGE (1 AI for the rival events off the multiplayer path) set the
  * counts; kGAMEMODE_TIMECHALLENGE also sets kGAMEEVENT_RIVALTIME.
@@ -543,7 +543,7 @@ bool cBENewRaceInterface::setGameEvent(int event)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getEventName);
+INCLUDE_ASM("be/beintnewrace", getEventName__C19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the name of the race's game event: the strEventName (+0x4) of its 0x54-byte cBELibrary_gameEventDB record
@@ -558,7 +558,7 @@ void* cBENewRaceInterface::getEventName() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getEventName1);
+INCLUDE_ASM("be/beintnewrace", getEventName1__19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the name of game event @p i: the strEventName (+0x4) of its cBELibrary_gameEventDB record.
@@ -573,7 +573,7 @@ void* cBENewRaceInterface::getEventName1(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getPathName);
+INCLUDE_ASM("be/beintnewrace", getPathName__C19cBENewRaceInterface);
 #ifdef SKIP_ASM
 extern char str_World_Circuit[]; // 0x43-byte records at an odd address
 
@@ -589,7 +589,7 @@ void* cBENewRaceInterface::getPathName() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getModeName);
+INCLUDE_ASM("be/beintnewrace", getModeName__C19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the name of the race's game mode: cBELibrary::gameModeDB[newRace.cGameMode] (0x3C-byte records).
@@ -603,7 +603,7 @@ void* cBENewRaceInterface::getModeName() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getModeName1);
+INCLUDE_ASM("be/beintnewrace", getModeName1__19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the name of game mode @p gameMode: cBELibrary::gameModeDB[@p gameMode] (0x3C-byte records).
@@ -665,7 +665,7 @@ int cBENewRaceInterface::getSimThreshold(int kind, int place, int mode) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getTimeLimit);
+INCLUDE_ASM("be/beintnewrace", getTimeLimit__C19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 extern "C" int cBENewRaceInterface_getPeakTimeLimit(cBENewRaceInterface* self, int a1, int a2);
 
@@ -754,7 +754,7 @@ int cBENewRaceInterface::getPeakTimeLimit(int gameEvent, int tier) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getPeakRewardAmount);
+INCLUDE_ASM("be/beintnewrace", getPeakRewardAmount__19cBENewRaceInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the reward of peak event @p gameEvent at tier @p tier: the halfword at +0x12 of cBELibrary::peakDB[(@p
@@ -830,10 +830,10 @@ int cBENewRaceInterface::getPlatinumGoal(int idx, int mode) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getRival);
+INCLUDE_ASM("be/beintnewrace", getRival__C19cBENewRaceInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the rival character of the current peak (cBENewRaceInterface_getLocationPeak of the race's location): Mac
+ * Returns the rival character of the current peak (cBENewRaceInterface::getLocationPeak of the race's location): Mac
  * on peak 0, Nate on peak 1, Psymon on peak 2, or Griff, Zoe, Elise when the human rider already plays that
  * character; Mac otherwise.
  *
@@ -858,7 +858,7 @@ int cBENewRaceInterface::getRival() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationDefaultGameMode);
+INCLUDE_ASM("be/beintnewrace", getLocationDefaultGameMode__19cBENewRaceInterfaceUi);
 #ifdef SKIP_ASM
 /**
  * Returns the default game mode of location @p location: race for the race tracks (0-4), slope style for 5-7, big air
@@ -899,7 +899,7 @@ int cBENewRaceInterface::getLocationDefaultGameMode(unsigned int location)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationDefaultGameEvent);
+INCLUDE_ASM("be/beintnewrace", getLocationDefaultGameEvent__19cBENewRaceInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the default game event of location @p idx: race for the race tracks (0-4), slope style for 5-7, big air for
@@ -942,7 +942,7 @@ int cBENewRaceInterface::getLocationDefaultGameEvent(int idx)
 
 
 //100%
-INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getDefaultGameMode);
+INCLUDE_ASM("be/beintnewrace", getDefaultGameMode__C19cBENewRaceInterface12eBEGameEvent);
 #ifdef SKIP_ASM
 /**
  * Returns the default game mode of game event @p gameEvent: 0->0, 1->1, 2->3, 3->2, 4->5, 5->6, 12 and 13->4, others 0.

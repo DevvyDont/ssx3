@@ -53,7 +53,7 @@ INCLUDE_ASM("fe/ovstatepreevent", cOVState_HEAT_PREEVENT_onCreateScreen);
 #include "ai/ai.h"
 extern "C" void cOVTemplate_Simple_onCreateScreen(void* self);
 extern "C" char* cBENewRaceInterface_getLocationName1(void* iface);
-extern "C" void* cBEScoreInterface_getCurrentHighScore(void* iface, int idx);
+extern "C" void* getCurrentHighScore__17cBEScoreInterfacei(void* iface, int idx);
 extern "C" char* formatMinutesSeconds(void* p);
 extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
 extern unsigned short str_pct_s_pct_s_k[];
@@ -76,7 +76,7 @@ static inline unsigned short* lookupString_1FB6B8(char* name)
  * "objTextLine1" reads kT_CMNRaceTop3SemiFinal (heat 1), kT_OVRRaceObjectives20 (heat 2) or kT_OVRRaceObjectives15.
  * Rows "rider1".."rider6" get each allocated rider's short name (GameModeMan's iCharacters / iCheatCharacters),
  * online the human riders' as "<name> (<player name>)"; rows past the AI's rider count are hidden. "topTime" shows the
- * event's record time (cBEScoreInterface_getCurrentHighScore on BE interface 8). Plays menu sound
+ * event's record time (cBEScoreInterface::getCurrentHighScore on BE interface 8). Plays menu sound
  * keMenuSoundType_IGOverlayPopup and the announcer's event-start line.
  */
 void cOVState_HEAT_PREEVENT::onCreateScreen()
@@ -162,7 +162,7 @@ void cOVState_HEAT_PREEVENT::onCreateScreen()
         }
     }
     textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("topTime"));
-    textObj->setAsciiString(formatMinutesSeconds(cBEScoreInterface_getCurrentHighScore(iface8, 0)));
+    textObj->setAsciiString(formatMinutesSeconds(getCurrentHighScore__17cBEScoreInterfacei(iface8, 0)));
     cAudioInterface::bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
     cAudioInterface::bxAudio()->SpeakPAEventStart();
 }
@@ -177,7 +177,7 @@ extern "C" void cUIState_onGainFocus(void* self);
  * Gains focus on the race pre-event overlay: pulses the riders' labels and starts the online overlay timeout.
  *
  * Runs cUIState_onGainFocus, then plays "@TextPulseWhiteOrange" (cOVState_triggerTextFade) on "rider<n>" for the first
- * human rider (cBENewPlayerInterface_getHumanRider(.., 0) + 1) and, in an online race (cBENewRaceInterface_newRace's
+ * human rider (cBENewPlayerInterface::getHumanRider(.., 0) + 1) and, in an online race (cBENewRaceInterface_newRace's
  * cGamePath == kGAMEPATH_MULTIPLAYER), for the second. With a cGameComm_mGameComm link it sets mOverlayTimeout to 1200
  * frames, after which cOVState_HEAT_PREEVENT_onUpdate closes the overlay. The overlay factory builds this state (vtable
  * cOVState_HEAT_PREEVENT_vtbl, screen "40race_pre") for overlay type 8. BE interface 0 is fetched and unused.
@@ -290,11 +290,11 @@ static inline void* getObj_1FBD20(cUIState* self, char* name)
  * The table: column "heat1" reads kT_OVRCMNHeat1, or kT_OVRCMNScoreColon in the final heat and outside career, where
  * "column_secondrun" and "column_total" are hidden too (also in heat 1). Rows "rider1".."rider3" list the first three
  * riders of the standings order cGameModeMan::iCharRank other than the human player: name
- * (cBECharacterInterface_getShortNameByCharacter with GameModeMan's
+ * (cBECharacterInterface::getShortNameByCharacter with GameModeMan's
  * iCharacters / iCheatCharacters), heat score (cGameModeMan_getHeatScore heat 0, or 2 in the final), and in career heat
  * 2 the second-run and total scores; "- - -" otherwise. "p0rider" gets the player's name and "p0run1" the player's
  * heat-1 score in career heat 2 ("- - -" otherwise); "p1rider" gets the second player online, else it and "p1dashes"
- * are hidden. "topScore" shows the event's record (cBEScoreInterface_getCurrentHighScore on BE interface 8) with "%d".
+ * are hidden. "topScore" shows the event's record (cBEScoreInterface::getCurrentHighScore on BE interface 8) with "%d".
  */
 void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
 {
@@ -469,7 +469,7 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
     textObj = (cUIText*)getObj_1FBD20(overlay, "topScore");
     {
         char buf[0x10];
-        void* recordScore = cBEScoreInterface_getCurrentHighScore(iface8, 0);
+        void* recordScore = getCurrentHighScore__17cBEScoreInterfacei(iface8, 0);
         sprintf(buf, "%d", recordScore);
         textObj->setAsciiString(buf);
     }
@@ -544,14 +544,15 @@ static inline void* getObj_1FC878(cUIState* self, char* name)
  * cGameMode 6 (kGAMEMODE_PNTSCHALLENGE). Quirk: the "%s - %s" call passes only the location;
  * the event string reaches it because the compiler keeps it in $a3 (fine on the PS2, garbage elsewhere: the host's
  * hook quirk_preevent_title passes it, docs/port/QUIRKS.md). "name" gets
- * player 1 (the online player name cBENewPlayerInterface_getRiderName on game path 2, else cBECharacterInterface_getShortName of the first
+ * player 1 (the online player name cBENewPlayerInterface::getRiderName on game path 2, else cBECharacterInterface::getShortName of the first
  * human rider); "vs" gets kT_OVRCMNVs formatted with player 2's name, found the same way.
  *
  * For cGameMode 1-3 "obj2" and "bullet2" are shown with kT_OVRCMNCollPointAndMulti (slopestyle) or
  * kT_OVRCMNCollPointIcons, otherwise hidden; modes 2-3 hide "screendata1", modes 5-6 hide "screendata" and
  * "screendata1". "obj1" reads kT_HELPFirstToBottom for cGameEvent 4, else kT_OVRCMNBeatOppMaxTrick. For cGameEvent 4 or
  * 0 "topScoreLabel" reads kT_OVRCMNRecordTime and "topScore" the record as a time (formatMinutesSeconds); otherwise
- * kT_OVRCMNRecordScore and the record with "%d". The record is cBEScoreInterface_getCurrentHighScore on BE interface 8.
+ * kT_OVRCMNRecordScore and the record with "%d". The record is cBEScoreInterface::getCurrentHighScore on BE interface
+ * 8.
  */
 void cOVState_MULTI_PREEVENT::onCreateScreen()
 {
@@ -651,14 +652,14 @@ void cOVState_MULTI_PREEVENT::onCreateScreen()
     if (mode4A == kGAMEEVENT_RIVALTIME || mode4A == kGAMEEVENT_RACE)
     {
         widget->setUnicodeStringByID(GetHashValue32("kT_OVRCMNRecordTime"));
-        void* record = cBEScoreInterface_getCurrentHighScore(iface8, 0);
+        void* record = getCurrentHighScore__17cBEScoreInterfacei(iface8, 0);
         widget = (cUIText*)getObj_1FC878(overlay, "topScore");
         widget->setAsciiString(formatMinutesSeconds(record));
     }
     else
     {
         widget->setUnicodeStringByID(GetHashValue32("kT_OVRCMNRecordScore"));
-        void* record = cBEScoreInterface_getCurrentHighScore(iface8, 0);
+        void* record = getCurrentHighScore__17cBEScoreInterfacei(iface8, 0);
         widget = (cUIText*)getObj_1FC878(overlay, "topScore");
         sprintf(num, "%d", record);
         widget->setAsciiString(num);
@@ -835,7 +836,7 @@ void cOVState_CHALLENGE_PREEVENT::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepreevent", cOVState_CHALLENGE_PREEVENT_onGainTransition);
 #ifdef SKIP_ASM
-extern "C" int cBERewardInterface_isPeakLocked(void* iface, int a1, int a2);
+extern "C" int isPeakLocked__18cBERewardInterfaceii(void* iface, int a1, int a2);
 extern "C" void* fptoui(float x);
 // strcpy3 returns dst (the unit declares it void)
 
@@ -862,7 +863,7 @@ static inline void* getObj_1FD320(cUIState* self, char* name)
  * Only when @p firstTime is nonzero. Works from cBENewRaceInterface_newRace's cGameEvent (4 kGAMEEVENT_RIVALTIME, 5
  * kGAMEEVENT_RIVALPOINTS, 6-8 kGAMEEVENT_TIME_PEAK1-3, 9-11 kGAMEEVENT_POINTS_PEAK1-3). "name" first gets the player's
  * short character name, then (wrapped) the challenge line: kT_OVRCMNChallengeBy (events 4-5), kT_HELPChalPeakRace (6-8)
- * or kT_HELPChalPeakJam (9-11) formatted with the rival's name (cBECharacterInterface_getShortNameByCharacter of cBENewRaceInterface_getRival), which replaces it.
+ * or kT_HELPChalPeakJam (9-11) formatted with the rival's name (cBECharacterInterface::getShortNameByCharacter of cBENewRaceInterface::getRival), which replaces it.
  * "title1" reads kT_TITLERivalChallenge; "title2" gets "<location> - <kT_cmnRaceCaps_b>" (event 4), "<location> - Jam"
  * (5) or the event name getPeakChallengeEventName (6-11).
  *
@@ -873,7 +874,7 @@ static inline void* getObj_1FD320(cUIState* self, char* name)
  * (cBENewPlayerInterface_isEventLocked), and hide "timescoretobeat". Events 6-8 show "<Time to beat:> <time>"
  * (kT_OVRCMNTimeToBeatColon and SSXApp->GameModeMan's uiTimeLimit / 60 as a time string, formatMinutesSeconds), with
  * kT_HELPRaceToBottom and kT_HELPBeatPostedTime, or kT_HELPBeatPostedTimePass while that peak (1 for event 6, 2 for
- * event 7) is still locked for the player (cBERewardInterface_isPeakLocked on BE interface 13; event 8 always uses the plain text).
+ * event 7) is still locked for the player (cBERewardInterface::isPeakLocked on BE interface 13; event 8 always uses the plain text).
  * Events 9-11 do the same with kT_OVRCMNScoreToBeatColon and uiPointTarget, kT_HELPMakeWayDnSlope and
  * kT_HELPBeatPostedScore(Pass).
  *
@@ -979,8 +980,8 @@ bool cOVState_CHALLENGE_PREEVENT::onGainTransition(bool firstTime)
             widget->setUnicodeStringWrap(text);
             statusA->setUnicodeStringByID(GetHashValue32("kT_HELPRaceToBottom"));
             if (mode == kGAMEEVENT_TIME_PEAK3
-                || (mode == kGAMEEVENT_TIME_PEAK2 && !cBERewardInterface_isPeakLocked(iface13, 0, 2))
-                || (mode == kGAMEEVENT_TIME_PEAK1 && !cBERewardInterface_isPeakLocked(iface13, 0, 1)))
+                || (mode == kGAMEEVENT_TIME_PEAK2 && !isPeakLocked__18cBERewardInterfaceii(iface13, 0, 2))
+                || (mode == kGAMEEVENT_TIME_PEAK1 && !isPeakLocked__18cBERewardInterfaceii(iface13, 0, 1)))
                 statusB->setUnicodeStringByID(GetHashValue32("kT_HELPBeatPostedTime"));
             else
                 statusB->setUnicodeStringByID(GetHashValue32("kT_HELPBeatPostedTimePass"));
@@ -996,8 +997,8 @@ bool cOVState_CHALLENGE_PREEVENT::onGainTransition(bool firstTime)
             ((cUIText*)getObj_1FD320(this, "timescoretobeat"))->setUnicodeStringWrap(num);
             statusA->setUnicodeStringByID(GetHashValue32("kT_HELPMakeWayDnSlope"));
             if (mode == kGAMEEVENT_POINTS_PEAK3
-                || (mode == kGAMEEVENT_POINTS_PEAK2 && !cBERewardInterface_isPeakLocked(iface13, 0, 2))
-                || (mode == kGAMEEVENT_POINTS_PEAK1 && !cBERewardInterface_isPeakLocked(iface13, 0, 1)))
+                || (mode == kGAMEEVENT_POINTS_PEAK2 && !isPeakLocked__18cBERewardInterfaceii(iface13, 0, 2))
+                || (mode == kGAMEEVENT_POINTS_PEAK1 && !isPeakLocked__18cBERewardInterfaceii(iface13, 0, 1)))
                 statusB->setUnicodeStringByID(GetHashValue32("kT_HELPBeatPostedScore"));
             else
                 statusB->setUnicodeStringByID(GetHashValue32("kT_HELPBeatPostedScorePass"));

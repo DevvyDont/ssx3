@@ -30,7 +30,7 @@ INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_cFEStateAudioOptions)
  *
  * Clears the widget pointers, looks up the "checkbox" and "empty box" entries (cUITextureBank_getElementByHashname on the engine's
  * +0x58 table) shown in the mode boxes, and reads the player's character, the selected music mode
- * (cBERewardInterface_getRadioMode; going by the menu items' ids, probably 0 radio big, 1 request line, 2 big mountain, 3
+ * (cBERewardInterface::getRadioMode; going by the menu items' ids, probably 0 radio big, 1 request line, 2 big mountain, 3
  * playlist) and whether the playlist has any songs (on the host, a song pack's ticked song counts: pc/packmusic.cpp).
  *
  * @param engine   the UI engine

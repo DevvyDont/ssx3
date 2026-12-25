@@ -139,13 +139,13 @@ extern "C" void cWScriptMan_runScriptCode(cWScriptMan*, void *, char* scriptCode
  * Handles a passed mission: records it and pays the reward, unlocks the next mission and runs the pass script.
  *
  * On BE interface 0xA (missions), for the mission ID (ProcessId): if not yet completed,
- * cBEMissionInterface_setIsCompleted marks it completed and the reward is cBEEconInterface_getMissionCash (econ
- * interface 0xB) of its cBEMissionInterface_getDiffLevel level. cRider::flagEventMissionSuccess flags the success on
+ * cBEMissionInterface::setIsCompleted marks it completed and the reward is cBEEconInterface::getMissionCash (econ
+ * interface 0xB) of its cBEMissionInterface::getDiffLevel level. cRider::flagEventMissionSuccess flags the success on
  * the script's rider with the BE interface 0 value from cBENewRaceInterface_getLocationPeak1 and the money. If there is
- * a next mission (cBEMissionInterface_getNextMissionID != -1) this one's icon is hidden
- * (cBEMissionInterface_setIsShowIcon), the pass script (MissionScriptCode[1]) runs through cWScriptMan_runScriptCode,
- * and a locked next mission is unlocked, made ready and shown (cBEMissionInterface_setIsLocked,
- * cBEMissionInterface_setIsReady, cBEMissionInterface_setIsShowIcon); with no next mission only the pass script runs.
+ * a next mission (cBEMissionInterface::getNextMissionID != -1) this one's icon is hidden
+ * (cBEMissionInterface::setIsShowIcon), the pass script (MissionScriptCode[1]) runs through cWScriptMan_runScriptCode,
+ * and a locked next mission is unlocked, made ready and shown (cBEMissionInterface::setIsLocked,
+ * cBEMissionInterface::setIsReady, cBEMissionInterface::setIsShowIcon); with no next mission only the pass script runs.
  * Ends with cWScriptMan_updateWorld and cWScriptMan_processPass on the script manager (Manager), then cReplay_reset and
  * cReplay_startRace on SSXApp->Game->Replay.
  *
@@ -193,12 +193,12 @@ INCLUDE_ASM("wscript/wscriptmission", cWScriptMission_missionFail);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 extern "C" int cBE_getBE_74C0(void) __asm__("cBE_getBE");
 int cBE_getInterface_Fv_74C0(int be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEMissionInterface_isMissionAvailable_74C0(int, int) __asm__("cBEMissionInterface_isMissionAvailable");
-extern "C" void cBEMissionInterface_setIsAvailable_74C0(int, int, bool) __asm__("cBEMissionInterface_setIsAvailable");
+extern "C" int cBEMissionInterface_isMissionAvailable_74C0(int, int) __asm__("isMissionAvailable__C19cBEMissionInterfaceUi");
+extern "C" void cBEMissionInterface_setIsAvailable_74C0(int, int, bool) __asm__("setIsAvailable__19cBEMissionInterfaceUib");
 /**
  * Handles a failed mission: makes it available again, runs the fail script and ends the process.
  *
- * If the mission (ProcessId) is not available on BE interface 0xA, cBEMissionInterface_setIsAvailable sets it
+ * If the mission (ProcessId) is not available on BE interface 0xA, cBEMissionInterface::setIsAvailable sets it
  * available. The fail script (MissionScriptCode[2]) runs through cWScriptMan_runScriptCode if there is one; otherwise
  * the virtual at vtable +0xA0 (cWScriptMission_missionUpdateWorld, missionUpdateWorld) runs. A running process (State
  * kTaskState_Update) is then ended with cWScriptProcess_end (end()).

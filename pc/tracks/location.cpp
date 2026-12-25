@@ -192,7 +192,7 @@ extern "C" void PcHook_track_anchor(int location, int* section)
 /**
  * track_save (each retail save write keyed by the race's location that aliases or records location 22, PLAN.md 2.5):
  * an imported track's results never reach the retail save. The sites (@p site): kPcTrackSaveBests, the score
- * interface's rider bests (be/beintscore.cpp cBEScoreInterface_processRiderBest), kPcTrackSaveScores its top-5 tables
+ * interface's rider bests (be/beintscore.cpp cBEScoreInterface::processRiderBest), kPcTrackSaveScores its top-5 tables
  * and score stats (processEventRiderStats), kPcTrackSaveRanking its medals and rewards (processRiderRanking),
  * kPcTrackSaveVisited the visited bit (main/gamestate.cpp cGFTrackStartState::loseFocus), kPcTrackSaveCollect a collect
  * pool's bit (wscript/wscriptman.cpp cCollectPool::collect: mCollectibles[22 + pool] would run past the profile's 23

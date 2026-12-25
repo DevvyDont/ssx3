@@ -216,7 +216,7 @@ struct sLocal_86D60 { int v[8]; };
  *
  * Callback that the cFEStateMemCard constructor cFEStateMemCard_cFEStateMemCard1 plugs into the manager's callbackConfirmNoCards slot
  * (0x3C). The localized kT_MEMFENotDetectedStartUpPS2 text gets the selected device's number and the card space a
- * profile needs (the card's SpaceRequired, slot 22, of cBESaveInterface_getSaveProfileSize()); the
+ * profile needs (the card's SpaceRequired, slot 22, of cBESaveInterface::getSaveProfileSize()); the
  * cBE_getInterface(cBE_getBE(), 5) result is discarded. Sets popup id 9 (+0x19C of cFEStateMemCard_mInstance) and opens a two-button
  * popup through getPopup (slot 36); the popup's setButtonText (slot 26) labels button 0 "kT_CMNYes" and button 1
  * "kT_MEMOVRetry", and setDefaultButton (slot 25) picks button 1. In cFEMemCard_onPopupEvent, button 0 cancels and button 1 sets
@@ -308,7 +308,7 @@ extern cFEStateMemCard* cFEStateMemCard_mInstance_86F90 __asm__("cFEStateMemCard
  * stage 4 on (cFEStateMemCard::mStage >= 4): the card's GetTitleString (slot 14) writes the title of the file at
  * mFileCursor into mLastLoadFileName. Otherwise, unless cMCOverlayManager_hasCardStatusCriticalError reports an error,
  * it totals the space needed into mTotalSpaceRequired: when the profile is missing (bit 0 of
- * mMissingSavedFileTypeFlags) that is the card's SpaceRequired (slot 22) of cBESaveInterface_getSaveProfileSize(), and
+ * mMissingSavedFileTypeFlags) that is the card's SpaceRequired (slot 22) of cBESaveInterface::getSaveProfileSize(), and
  * one directory entry. If the selected device's free space (cMCOverlayManager_GetFreeSpace, mDevices[].iFreeSpace) is
  * smaller, or the card's free directory entries (slot 25, read twice) are known (not -1) and fewer than needed, it sets
  * mFreespaceCheckDone and moves the manager to NoFreeBlocks (23, SetState through vtable slot 1). In all other cases
@@ -509,7 +509,7 @@ struct sLocal_00187360 {
  *
  * Callback for the manager's callbackConfirmNoFreeBlocks slot (0x5C), installed by cFEStateMemCard_cFEStateMemCard1. Sets popup id 20
  * (+0x19C of cFEStateMemCard_mInstance) and writes the selected device's number and the profile's needed space (the card's
- * SpaceRequired, slot 22, of cBESaveInterface_getSaveProfileSize()) into the localized kT_MEMNoSpaceStartPS2 text; the
+ * SpaceRequired, slot 22, of cBESaveInterface::getSaveProfileSize()) into the localized kT_MEMNoSpaceStartPS2 text; the
  * cBE_getInterface(cBE_getBE(), 5) result is discarded. Opens a two-button popup through getPopup (slot 36), labels
  * button 1 "kT_MEMOVRetry" (setButtonText, slot 26; button 0 keeps its default label) and makes it the default (slot
  * 25). cFEStateMemCard_onPopupEvent handles the answer: button 0 continues (cancel, then cFEStateMemCard_terminateFreeSpaceCheck), button 1 sets the retry flag.
@@ -702,7 +702,7 @@ extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int 
  * Starts reading the profile from the memory card (stage 5).
  *
  * Sets the stage cFEStateMemCard::mStage to 5 and the screen state (mState of cFEStateMemCard_mInstance) to 5
- * (loading), the screen's file type (mType) to 0, the manager's read size to cBESaveInterface_getSaveProfileSize()
+ * (loading), the screen's file type (mType) to 0, the manager's read size to cBESaveInterface::getSaveProfileSize()
  * (cMCOverlayManager_readSetSize) and its file type to 1 (cMCOverlayManager_readSetFileType). The profile file slot
  * cFEStateMemCard::mProfileFile goes into the manager's mFileCursor and the screen's mSlot, and the manager moves to
  * InitFileCheckWait (53). mFileName becomes the wildcard "%s-%s*" of the product code
@@ -756,7 +756,7 @@ INCLUDE_ASM("fe/festatememcard", cFEStateMemCard_startSettingsRead);
  *
  * Sets the stage cFEStateMemCard::mStage to 4, the screen state (mState of cFEStateMemCard_mInstance) to 5 (loading),
  * the screen's file type (mType) to 2 and its mSlot to 0, the manager's read size to the save-game size
- * (cBESaveInterface_getSaveGameSize, cMCOverlayManager_readSetSize) and its file type to 2
+ * (cBESaveInterface::getSaveGameSize, cMCOverlayManager_readSetSize) and its file type to 2
  * (cMCOverlayManager_readSetFileType), and moves the manager to InitFileCheckWait (53, SetState). Plays "@loadanim" on
  * the "exclam" object when both exist, then cFEMemCard_SetLoadPressed(state, 1) and mIsProcessing = 1. The
  * cBE_getInterface(cBE_getBE(), 5) result is discarded.

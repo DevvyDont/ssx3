@@ -71,13 +71,13 @@ static inline int ItemType_7D38(char* item)
  *
  * Copies @p code into a 128-byte buffer (strcpy, no length check), lower-cases it (lowercaseString()) and compares
  * GetHashValue32() of it (recomputed for every comparison) against a fixed list. Uses the BE interfaces 11 (econ), 13
- * (rewards) and 9 (profiles). Most codes call cBERewardInterface_buyCheatChar() for characters 0-9 with one reward index (10, 11, 13, 15,
+ * (rewards) and 9 (profiles). Most codes call cBERewardInterface::buyCheatChar() for characters 0-9 with one reward index (10, 11, 13, 15,
  * 17-28) and no money award. 0x82DE683 unlocks peak 1 and 0x4B1FF67 peaks 1 and 2 for all characters through
- * cBEEconInterface_getPeakPass(). 0x61F9F02 sets every bit below cBERewardInterface_getTotalNumSongs()'s count with cBERewardInterface_buySong() and stores the mask with
- * cBERewardInterface_setPlayList(); 0x5B65653, 0xA0CF7C4, 0xB5D8914, 0x717257D and 0x74F6CF4 do every index below the matching count
- * (cBERewardInterface_getTotalNumPosters, cBERewardInterface_getTotalNumTradingCards, cBERewardInterface_getTotalNumConceptArts, cBERewardInterface_getTotalNumVideos, cBERewardInterface_getTotalNumToys) with cBERewardInterface_buyPoster, cBERewardInterface_buyTradingCard,
- * cBERewardInterface_buyConceptArt, cBERewardInterface_buyVideo and cBERewardInterface_buyToy. 0xBCF3974 marks every library item of types 1-3 that passes
- * cBEBoltDB_isBoltAncestor() against kBolt_boardGroup as owned (cBECharProfileDB_setBoltBought()) for profiles 0-2 and characters 0-9; 0x70694D5 does the
+ * cBEEconInterface::getPeakPass(). 0x61F9F02 sets every bit below cBERewardInterface::getTotalNumSongs()'s count with cBERewardInterface::buySong() and stores the mask with
+ * cBERewardInterface::setPlayList(); 0x5B65653, 0xA0CF7C4, 0xB5D8914, 0x717257D and 0x74F6CF4 do every index below the matching count
+ * (cBERewardInterface::getTotalNumPosters, cBERewardInterface::getTotalNumTradingCards, cBERewardInterface::getTotalNumConceptArts, cBERewardInterface::getTotalNumVideos, cBERewardInterface::getTotalNumToys) with cBERewardInterface::buyPoster, cBERewardInterface::buyTradingCard,
+ * cBERewardInterface::buyConceptArt, cBERewardInterface::buyVideo and cBERewardInterface::buyToy. 0xBCF3974 marks every library item of types 1-3 that passes
+ * cBEBoltDB::isBoltAncestor() against kBolt_boardGroup as owned (cBECharProfileDB::setBoltBought()) for profiles 0-2 and characters 0-9; 0x70694D5 does the
  * same for every type-1 item without the check. cFEStateOptions_onWidgetEvent() calls it with the text typed into its
  * popup.
  *
@@ -745,7 +745,7 @@ static inline tBEOptionDB Cfg_189610()
  *
  * kONPOPUPCREATE does nothing. On kONPOPUPDESTROY the popup's answer is its virtual slot 23 (getData) with 2, nonzero
  * meaning accepted, and the popup is told apart by its mHashName (+0xC):
- * - "111resetopts" accepted: resets the game options to their defaults (cBEOptionInterface_defaultGame), sets the changed flag
+ * - "111resetopts" accepted: resets the game options to their defaults (cBEOptionInterface::defaultGame), sets the changed flag
  *   cFEStateOptions::gameChangedFlag, refreshes the widgets (cFEStateOptionsGame_updateWidget) and reloads the
  *   language audio (cSSXAudio_OpenSpeechLanguage on cAudioInterface_bxAudio's
  *   gSSXAudio, restart 1).
@@ -1144,8 +1144,8 @@ static inline sSndCfg_18A3D8 Cfg_18A3D8()
  * them.
  *
  * Only kONPOPUPDESTROY from the popup hashed "111resetopts" does anything. When the popup's virtual slot 23 (getData)
- * with 2 is nonzero it resets the sound options (cBEOptionInterface_defaultSound, the sound step of
- * cBEOptionInterface_revert), switches the speaker mode to bits 12-13 (`output`) with
+ * with 2 is nonzero it resets the sound options (cBEOptionInterface::defaultSound, the sound step of
+ * cBEOptionInterface::revert), switches the speaker mode to bits 12-13 (`output`) with
  * cFEStateOptionsSound_setSoundMode, re-applies the effects, speech and music volumes (cSSXAudio_ApplyMusicVolume,
  * cSSXAudio_SetSFXVolume, cSSXAudio_ApplySpeechVolume on gSSXAudio), bit 17 (`iUseDJSpeech`) through cSSXAudio_SetDJSpeech and bit 16
  * (`iUseArcadeSFX`) through cSSXAudio_SetArcadeSFX, and refreshes the widgets with cFEStateOptionsSound_updateWidget.
@@ -1623,9 +1623,9 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptionsHUD_onPopupEvent);
  * Handles the HUD options screen's reset popup: on acceptance it restores the default HUD options.
  *
  * Only kONPOPUPDESTROY from the popup hashed "111resetopts" does anything: when the popup's virtual slot 23 (getData)
- * with 2 is nonzero it resets the HUD options (cBEOptionInterface_defaultHUD, the HUD step of
- * cBEOptionInterface_revert, on cBE interface 4), refreshes the menu (cFEStateOptionsHUD_updateWidget) and sets the HUD
- * changed flag cFEStateOptions::hudChangedFlag.
+ * with 2 is nonzero it resets the HUD options (cBEOptionInterface::defaultHUD, the HUD step of
+ * cBEOptionInterface::revert, on cBE interface 4), refreshes the menu (cFEStateOptionsHUD_updateWidget) and sets the
+ * HUD changed flag cFEStateOptions::hudChangedFlag.
  *
  * @param widget  the popup state (despite the name); its mHashName (+0xC) is checked
  * @param msg  popup event code (kONPOPUPDESTROY is handled)
@@ -1909,8 +1909,8 @@ static inline int Is_0018C910(int id, char* s) { return id == GetHashValue32(s);
  *
  * kONPOPUPCREATE calls cFEStateOptionsController_vibratePad(this, pad, 0, 0) for pads 0 and 1, setting both of their
  * motor levels to 0. kONPOPUPDESTROY from the popup hashed "111resetopts", when its virtual slot 23 (getData) with 2 is
- * nonzero, resets the controller settings (cBENewPlayerInterface_defaultCtrl on the player interface, cBE interface 1),
- * refreshes the widgets (cFEStateOptionsController_updateWidget) and sets the controller changed flag
+ * nonzero, resets the controller settings (cBENewPlayerInterface::defaultCtrl on the player interface, cBE interface
+ * 1), refreshes the widgets (cFEStateOptionsController_updateWidget) and sets the controller changed flag
  * cFEStateOptions::controllerChangedFlag.
  *
  * @param obj  the popup state; its mHashName (+0xC) is checked
@@ -1956,11 +1956,11 @@ static inline int Is_0018CA10(int id, char* s) { return id == GetHashValue32(s);
  * engine's custom interface (engine + 0x0) returns for the widget's mMiscData.
  *
  * kONCHANGE (a value changed): "1lb" and "2lb" set pad 0's or pad 1's vibration flag
- * (cBENewPlayerInterface_setUseDualShock) to the chosen entry; when the flag reads back set
- * (cBENewPlayerInterface_getUseDualShock) the pad buzzes (cFEStateOptionsController_vibratePad with 10, 10), its timer
+ * (cBENewPlayerInterface::setUseDualShock) to the chosen entry; when the flag reads back set
+ * (cBENewPlayerInterface::getUseDualShock) the pad buzzes (cFEStateOptionsController_vibratePad with 10, 10), its timer
  * (+0x48 for pad 0, +0x4C for pad 1) is set to 60 and its bit (1 or 2) is set in +0x50 so
  * cFEStateOptionsController_onUpdate stops it later; otherwise its motors are set to 0. "3lb" and "4lb" store pad 0's
- * or pad 1's button layout (cBENewPlayerInterface_setControllerMapping) and show the default or pro layout picture
+ * or pad 1's button layout (cBENewPlayerInterface::setControllerMapping) and show the default or pro layout picture
  * (cFEStateOptionsController_displayPadConfig with entry data == 0). Every kONCHANGE sets the controller changed flag
  * cFEStateOptions::controllerChangedFlag.
  *
@@ -2038,7 +2038,7 @@ extern "C" int cFEStateOptionsController_displayPadConfig_CCE0(void* self, int o
  *
  * kONMISC gives 0x100 and kONNEXT gives 0. kSCROLLCHANGE on menu item 2 or 3 (the menu's mScrollItemCurrent, +0x95)
  * calls cFEStateOptionsController_displayPadConfig with whether pad 0 or pad 1 uses layout 0
- * (cBENewPlayerInterface_getControllerMapping) and gives 0x101; it changes no setting. Every other key, and
+ * (cBENewPlayerInterface::getControllerMapping) and gives 0x101; it changes no setting. Every other key, and
  * kSCROLLCHANGE on other items, gives 0x101.
  *
  * @param menu  the menu; its mScrollItemCurrent (+0x95) is the highlighted item
@@ -2095,9 +2095,9 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptionsController_updateWidget);
 /**
  * Sets the controller options lists from the current player settings.
  *
- * On mpScreen (+0x40), "1lb" and "2lb" get pad 0's and pad 1's vibration flag (cBENewPlayerInterface_getUseDualShock), "3lb" and "4lb" their
- * button layout (cBENewPlayerInterface_getControllerMapping on cBE interface 1); each list selects the entry whose data
- * matches (cUIListBox_getEntryByData, cUIListBox_setCurrentEntryByIndex). With "3lb" present it also shows pad 0's
+ * On mpScreen (+0x40), "1lb" and "2lb" get pad 0's and pad 1's vibration flag (cBENewPlayerInterface::getUseDualShock), "3lb" and "4lb" their
+ * button layout (cBENewPlayerInterface::getControllerMapping on cBE interface 1); each list selects the entry whose
+ * data matches (cUIListBox_getEntryByData, cUIListBox_setCurrentEntryByIndex). With "3lb" present it also shows pad 0's
  * layout picture (cFEStateOptionsController_displayPadConfig with layout == 0). Missing lists are skipped.
  *
  * Likely bug: the result of cUIListBox_getEntryByData is not checked, so a value no entry matches selects an
@@ -2362,7 +2362,7 @@ int cFEStateOptionsSaveLoad::onWidgetMenu(cUIMenu* menu, unsigned int key, unsig
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSaveLoad_onPopupEvent);
 #ifdef SKIP_ASM
-extern "C" void cBE_newProfile(void* self, int c);
+extern "C" void newProfile__3cBEc(void* self, int c);
 struct cUIScreen;
 
 
@@ -2372,7 +2372,7 @@ struct cUIScreen;
  *
  * kONSCREENPOPUPOPTION0 and kONSCREENPOPUPOPTION1 store the answer (1 or 0) in the popup's misc data (+0x18) and pop
  * the state stack. kONPOPUPDESTROY with a yes answer resets the player for the user (+0x44, at least 0) through
- * back-end interface 1 (cBENewPlayerInterface_setPlayerName with an empty name, then slot 1) and cBE_newProfile,
+ * back-end interface 1 (cBENewPlayerInterface::setPlayerName with an empty name, then slot 1) and cBE::newProfile,
  * re-inits both front-end riders (cFERider_init), pushes the state from the custom interface's slot 4 for (1 << +0x48)
  * | 0x100 and plays "TransitionOut".
  *
@@ -2403,7 +2403,7 @@ void cFEStateOptionsSaveLoad::onPopupEvent(cUIState* widget, unsigned int event)
         cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         iface->setPlayerName(sel, "");
         iface->submit();
-        cBE_newProfile(cBE::getBE(), sel);
+        newProfile__3cBEc(cBE::getBE(), sel);
         cFERider* feRider = SSXApp->RealFE->mRiderManager.getHuman1(0);
         feRider->purge();
         feRider->init(0, 4, 0);

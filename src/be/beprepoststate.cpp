@@ -20,7 +20,7 @@
 #include "be/beintscore.h"
 
 //100%
-INCLUDE_ASM("be/beprepoststate", cBEState_gotoNextState);
+INCLUDE_ASM("be/beprepoststate", gotoNextState__8cBEState);
 #ifdef SKIP_ASM
 /**
  * Moves the back end to the next state: calls the current state's onExit, makes this state's nextState current
@@ -68,7 +68,7 @@ void* cBENewRaceInterface_getThis();
  * Returns the back-end interface singleton for an interface kind while in the post-race state.
  *
  * Kinds: 0 new race, 1 new player, 2 character, 3 stat, 4 option, 5 save, 6 BAGT, 7 network, 8 score, 9
- * cBEBoltInterface_getThis's singleton (cBEBoltInterface_instance), 10 mission, 11 econ, 12 aggression, 13 reward. Retail's 9..13 are one off
+ * cBEBoltInterface::getThis's singleton (cBEBoltInterface_instance), 10 mission, 11 econ, 12 aggression, 13 reward. Retail's 9..13 are one off
  * from On Tour's eBE_Interface (kInt_Mission = 9 .. kInt_Reward = 12).
  *
  * @param kind  the interface kind (eBE_Interface; On Tour interfaceType)
@@ -112,12 +112,12 @@ void* cBEPostRaceState::getInterface(int kind)
 #endif
 
 //100%
-INCLUDE_ASM("be/beprepoststate", cBEPostRaceState_onExit);
+INCLUDE_ASM("be/beprepoststate", onExit__16cBEPostRaceState);
 #ifdef SKIP_ASM
 /**
  * Leaves the post-race back-end state: marks its interfaces inactive.
  *
- * Clears the active flag of the new player, character, stat, option, save, network, cBEBoltInterface_instance (cBEBoltInterface_getThis's
+ * Clears the active flag of the new player, character, stat, option, save, network, cBEBoltInterface_instance (cBEBoltInterface::getThis's
  * singleton), BAGT, econ, aggression and reward interfaces; new race, score and mission are not touched.
  */
 void cBEPostRaceState::onExit()
@@ -137,13 +137,13 @@ void cBEPostRaceState::onExit()
 #endif
 
 //100%
-INCLUDE_ASM("be/beprepoststate", cBEPostRaceState_onEnter);
+INCLUDE_ASM("be/beprepoststate", onEnter__16cBEPostRaceState);
 #ifdef SKIP_ASM
 /**
  * Enters the post-race back-end state: marks its interfaces active.
  *
- * Sets the active flag of the new player, character, stat, option, save, network, cBEBoltInterface_instance (cBEBoltInterface_getThis's
- * singleton), BAGT, econ, aggression and reward interfaces (the same set cBEPostRaceState_onExit clears).
+ * Sets the active flag of the new player, character, stat, option, save, network, cBEBoltInterface_instance (cBEBoltInterface::getThis's
+ * singleton), BAGT, econ, aggression and reward interfaces (the same set cBEPostRaceState::onExit clears).
  */
 void cBEPostRaceState::onEnter()
 {
@@ -191,7 +191,7 @@ INCLUDE_ASM("be/beprepoststate", cBEPreRaceState_getInterface);
  * Returns the back-end interface singleton for an interface kind while in the pre-race state.
  *
  * Same table as cBEPostRaceState_getInterface: 0 new race, 1 new player, 2 character, 3 stat, 4 option, 5 save, 6
- * BAGT, 7 network, 8 score, 9 cBEBoltInterface_getThis's singleton, 10 mission, 11 econ, 12 aggression, 13 reward.
+ * BAGT, 7 network, 8 score, 9 cBEBoltInterface::getThis's singleton, 10 mission, 11 econ, 12 aggression, 13 reward.
  *
  * @param kind  the interface kind (eBE_Interface; On Tour interfaceType)
  * @return the interface's getThis() singleton, or 0 for an unknown kind
@@ -234,13 +234,13 @@ void* cBEPreRaceState::getInterface(int kind)
 #endif
 
 //100%
-INCLUDE_ASM("be/beprepoststate", cBEPreRaceState_onExit);
+INCLUDE_ASM("be/beprepoststate", onExit__15cBEPreRaceState);
 #ifdef SKIP_ASM
 /**
  * Leaves the pre-race back-end state: marks its interfaces inactive.
  *
  * Clears the active flag of the new race, new player, character, stat, option, save, network, cBEBoltInterface_instance
- * (cBEBoltInterface_getThis's singleton), BAGT, econ, aggression and reward interfaces; score and mission are not touched.
+ * (cBEBoltInterface::getThis's singleton), BAGT, econ, aggression and reward interfaces; score and mission are not touched.
  */
 void cBEPreRaceState::onExit()
 {
@@ -260,14 +260,14 @@ void cBEPreRaceState::onExit()
 #endif
 
 //100%
-INCLUDE_ASM("be/beprepoststate", cBEPreRaceState_onEnter);
+INCLUDE_ASM("be/beprepoststate", onEnter__15cBEPreRaceState);
 #ifdef SKIP_ASM
 /**
  * Enters the pre-race back-end state: marks its interfaces active.
  *
  * Sets the active flag of the new race, new player, character, stat, option, save, network, cBEBoltInterface_instance
- * (cBEBoltInterface_getThis's singleton), BAGT, econ, aggression and reward interfaces (the set cBEPreRaceState_onExit
- * clears).
+ * (cBEBoltInterface::getThis's singleton), BAGT, econ, aggression and reward interfaces (the set
+ * cBEPreRaceState::onExit clears).
  */
 void cBEPreRaceState::onEnter()
 {

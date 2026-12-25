@@ -51,12 +51,12 @@ void* cBERewardInterface_getThis()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_loadRewards);
+INCLUDE_ASM("be/beintreward", loadRewards__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Starts loading the reward database asynchronously: cBERewardDB_init(cBELibrary::rewardDB, 1).
+ * Starts loading the reward database asynchronously: cBERewardDB::init(cBELibrary::rewardDB, 1).
  *
- * The rewards screen calls it when cBERewardInterface_isRewardsLoaded() reports the database not ready.
+ * The rewards screen calls it when cBERewardInterface::isRewardsLoaded() reports the database not ready.
  */
 void cBERewardInterface::loadRewards()
 {
@@ -65,13 +65,14 @@ void cBERewardInterface::loadRewards()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isRewardsLoaded);
+INCLUDE_ASM("be/beintreward", isRewardsLoaded__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
  * Returns whether the reward database has finished loading.
  *
  * True when the first word of cBELibrary::rewardDB (On Tour cBERewardDB.mRewardFileIndex, the load request id) is
- * kNoBoltFile (-1), which cBERewardDB_init stores after a synchronous load, and the second (mpRewardsFile) is non-null.
+ * kNoBoltFile (-1), which cBERewardDB::init stores after a synchronous load, and the second (mpRewardsFile) is
+ * non-null.
  *
  * @return 1 when loaded, else 0
  */
@@ -111,11 +112,11 @@ bool cBERewardInterface::isBetterMedal(int oldMedal, int newMedal) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTrophy);
+INCLUDE_ASM("be/beintreward", getTrophy__18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the trophy record for @p trophyId on @p peakId: the 12-byte entry trophyId * 3 + peakId of the reward
- * database's trophy table (cBERewardInterface_getDB +0x8, On Tour's mpTrophies).
+ * database's trophy table (cBERewardInterface::getDB +0x8, On Tour's mpTrophies).
  *
  * Its first word is the trophy name string (the trophy room prints it), the second a sound id.
  *
@@ -130,11 +131,11 @@ char* cBERewardInterface::getTrophy(int peakId, int trophyId)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getMedal);
+INCLUDE_ASM("be/beintreward", getMedal__18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the medal record for @p trophyId and @p medalId: the 12-byte entry trophyId * 4 + medalId of the reward
- * database's medal table (cBERewardInterface_getDB +0xC, On Tour's mpMedals).
+ * database's medal table (cBERewardInterface::getDB +0xC, On Tour's mpMedals).
  *
  * @param trophyId  first index (four medals per entry)
  * @param medalId  medal within it
@@ -147,11 +148,11 @@ char* cBERewardInterface::getMedal(int trophyId, int medalId)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getPeakPass);
+INCLUDE_ASM("be/beintreward", getPeakPass__18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the peak pass record for @p charId and @p peakId: the 8-byte entry charId * 3 + peakId of the reward
- * database's peak pass table (cBERewardInterface_getDB +0x10, On Tour's mpPeakPasses).
+ * database's peak pass table (cBERewardInterface::getDB +0x10, On Tour's mpPeakPasses).
  *
  * @param peakId  the peak, 0-2
  * @param charId  the character
@@ -164,10 +165,10 @@ char* cBERewardInterface::getPeakPass(int peakId, int charId)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTrophies);
+INCLUDE_ASM("be/beintreward", getTrophies__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the reward database's trophy table (cBERewardInterface_getDB +0x8, On Tour's mpTrophies).
+ * Returns the reward database's trophy table (cBERewardInterface::getDB +0x8, On Tour's mpTrophies).
  *
  * @return the trophy records
  */
@@ -177,10 +178,10 @@ const tTrophyInfo* cBERewardInterface::getTrophies()
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getMedals);
+INCLUDE_ASM("be/beintreward", getMedals__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the reward database's medal table (cBERewardInterface_getDB +0xC, On Tour's mpMedals).
+ * Returns the reward database's medal table (cBERewardInterface::getDB +0xC, On Tour's mpMedals).
  *
  * @return the medal records
  */
@@ -190,10 +191,10 @@ const tMedalInfo* cBERewardInterface::getMedals()
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getPeakPasses);
+INCLUDE_ASM("be/beintreward", getPeakPasses__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the reward database's peak pass table (cBERewardInterface_getDB +0x10, On Tour's mpPeakPasses).
+ * Returns the reward database's peak pass table (cBERewardInterface::getDB +0x10, On Tour's mpPeakPasses).
  *
  * @return the peak pass records
  */
@@ -203,10 +204,10 @@ const tPeakPassInfo* cBERewardInterface::getPeakPasses()
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getPosters);
+INCLUDE_ASM("be/beintreward", getPosters__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the reward database's poster table (cBERewardInterface_getDB +0x14, On Tour's mpPosters).
+ * Returns the reward database's poster table (cBERewardInterface::getDB +0x14, On Tour's mpPosters).
  *
  * @return the poster records
  */
@@ -216,10 +217,10 @@ const tPosterInfo* cBERewardInterface::getPosters()
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTradingCards);
+INCLUDE_ASM("be/beintreward", getTradingCards__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the reward database's trading card table (cBERewardInterface_getDB +0x18, On Tour's mpTradingCards).
+ * Returns the reward database's trading card table (cBERewardInterface::getDB +0x18, On Tour's mpTradingCards).
  *
  * @return the trading card records
  */
@@ -229,10 +230,10 @@ const tTradingCardInfo* cBERewardInterface::getTradingCards()
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getConceptArts);
+INCLUDE_ASM("be/beintreward", getConceptArts__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the reward database's concept-art table (cBERewardInterface_getDB +0x1C, On Tour's mpConceptArts).
+ * Returns the reward database's concept-art table (cBERewardInterface::getDB +0x1C, On Tour's mpConceptArts).
  *
  * @return the concept-art records
  */
@@ -242,10 +243,10 @@ const tConceptArtInfo* cBERewardInterface::getConceptArts()
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getToys);
+INCLUDE_ASM("be/beintreward", getToys__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the reward database's toy table (cBERewardInterface_getDB +0x20, On Tour's mpToys).
+ * Returns the reward database's toy table (cBERewardInterface::getDB +0x20, On Tour's mpToys).
  *
  * @return the toy records
  */
@@ -255,10 +256,10 @@ const tToyInfo* cBERewardInterface::getToys()
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getVideos);
+INCLUDE_ASM("be/beintreward", getVideos__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the reward database's video table (cBERewardInterface_getDB +0x24, On Tour's mpVideos).
+ * Returns the reward database's video table (cBERewardInterface::getDB +0x24, On Tour's mpVideos).
  *
  * @return the video records
  */
@@ -284,7 +285,7 @@ static inline tBEProfileBolt* Flag_6C70(cBECharProfileDB* charRecord, tBEBoltDef
  * Picks a random item of one type that the character does not have yet from the character's item-database entries, or
  * returns -1.
  *
- * Walks the character's entries in the item database (cBEBoltInterface_getBoltDB; count cBEBoltDB_getNumCharBolts, array cBEBoltDB_getCharBolts, 0x38
+ * Walks the character's entries in the item database (cBEBoltInterface::getBoltDB; count cBEBoltDB::getNumCharBolts, array cBEBoltDB::getCharBolts, 0x38
  * bytes each). Type 0 takes entries whose flags word (+0x34) has 0x100 set, type 1 0x200, type 2 0x400. An entry counts
  * when its per-character state, found through the index table at +0x288 of the character record (cBELibrary::profileLib
  * + profile * 0x9B50 + character * 0xF88) into the 4-byte states at +0x290, has bit 0x2 clear. Picks one of the n
@@ -387,7 +388,7 @@ int cBERewardInterface::getRandomUnownedPeakBolt(int profileIndex, int character
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getRandomUnownedAwardBolt);
+INCLUDE_ASM("be/beintreward", getRandomUnownedAwardBolt__18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 // The character's state for a bolt definition (its mpBoltsMap slot in mBolts), or 0 when the map has none.
 static inline tBEProfileBolt* Flag_6EE0(cBECharProfileDB* charRecord, tBEBoltDef* def)
@@ -458,16 +459,16 @@ int cBERewardInterface::getRandomUnownedAwardBolt(int profileIndex, int characte
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getRandomLockedRewardIndex);
+INCLUDE_ASM("be/beintreward", getRandomLockedRewardIndex__C18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cBERewardInterface_getTotalNumRewards(cBERewardInterface* self, int kind);
-extern "C" int cBERewardInterface_getNumOwnedRewards(cBERewardInterface* self, int a1, int a2, int kind);
+extern "C" int getTotalNumRewards__C18cBERewardInterfacei(cBERewardInterface* self, int kind);
+extern "C" int getNumOwnedRewards__C18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int kind);
 
 /**
  * Picks a random reward of one kind that the character does not own yet.
  *
- * Returns -1 when the owned count (cBERewardInterface_getNumOwnedRewards) has reached the total (cBERewardInterface_getTotalNumRewards). Otherwise takes n = BXrand() %
+ * Returns -1 when the owned count (cBERewardInterface::getNumOwnedRewards) has reached the total (cBERewardInterface::getTotalNumRewards). Otherwise takes n = BXrand() %
  * (total - owned) and returns the index of the n-th clear bit in the kind's ownership bits in the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88): +0xF30 posters (kRewardPoster), +0xF36 trading cards
  * (kRewardCard), +0xF45 concept arts (kRewardArt), +0xF52 videos (kRewardVideo), +0xF53 toys (kRewardToy). Other kinds
@@ -515,16 +516,16 @@ int cBERewardInterface::getRandomLockedRewardIndex(int profile, int characterId,
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumRewards);
+INCLUDE_ASM("be/beintreward", getTotalNumRewards__C18cBERewardInterfacei);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
  * Returns how many rewards of one kind exist.
  *
- * Kind (tRewardType) 3 posters (cBERewardInterface_getTotalNumPosters), 4 trading cards
- * (cBERewardInterface_getTotalNumTradingCards), 5 concept arts (cBERewardInterface_getTotalNumConceptArts), 6 videos
- * (cBERewardInterface_getTotalNumVideos), 7 toys (cBERewardInterface_getTotalNumToys), 8 returns 20 (the cheat
+ * Kind (tRewardType) 3 posters (cBERewardInterface::getTotalNumPosters), 4 trading cards
+ * (cBERewardInterface::getTotalNumTradingCards), 5 concept arts (cBERewardInterface::getTotalNumConceptArts), 6 videos
+ * (cBERewardInterface::getTotalNumVideos), 7 toys (cBERewardInterface::getTotalNumToys), 8 returns 20 (the cheat
  * characters), 9 (bolts) returns 0; anything else 0.
  *
  * @param kind  reward kind (tRewardType), 3 to 9
@@ -552,13 +553,13 @@ int cBERewardInterface::getTotalNumRewards(int kind) const
 }
 #endif
 
-extern "C" cBERewardDB* cBERewardInterface_getDB(cBERewardInterface* self);
+extern "C" cBERewardDB* getDB__18cBERewardInterface(cBERewardInterface* self);
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumPosters__FPv);
+INCLUDE_ASM("be/beintreward", getTotalNumPosters__C18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the number of posters in the reward database (word +0x3C of cBERewardInterface_getDB(), On Tour
+ * Returns the number of posters in the reward database (word +0x3C of cBERewardInterface::getDB(), On Tour
  * cBERewardDB.mNumPosters).
  *
  * @return the posters count
@@ -570,10 +571,10 @@ int cBERewardInterface::getTotalNumPosters() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumTradingCards__FPv);
+INCLUDE_ASM("be/beintreward", getTotalNumTradingCards__C18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the number of trading cards in the reward database (word +0x40 of cBERewardInterface_getDB(), On Tour
+ * Returns the number of trading cards in the reward database (word +0x40 of cBERewardInterface::getDB(), On Tour
  * cBERewardDB.mNumTradingCards).
  *
  * @return the trading cards count
@@ -585,10 +586,10 @@ int cBERewardInterface::getTotalNumTradingCards() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumConceptArts__FPv);
+INCLUDE_ASM("be/beintreward", getTotalNumConceptArts__C18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the number of concept arts in the reward database (word +0x44 of cBERewardInterface_getDB(), On Tour
+ * Returns the number of concept arts in the reward database (word +0x44 of cBERewardInterface::getDB(), On Tour
  * cBERewardDB.mNumConceptArts).
  *
  * @return the concept arts count
@@ -600,10 +601,10 @@ int cBERewardInterface::getTotalNumConceptArts() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumToys__FPv);
+INCLUDE_ASM("be/beintreward", getTotalNumToys__C18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the number of toys in the reward database (word +0x48 of cBERewardInterface_getDB(), On Tour
+ * Returns the number of toys in the reward database (word +0x48 of cBERewardInterface::getDB(), On Tour
  * cBERewardDB.mNumToys).
  *
  * @return the toys count
@@ -615,10 +616,10 @@ int cBERewardInterface::getTotalNumToys() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumVideos__FPv);
+INCLUDE_ASM("be/beintreward", getTotalNumVideos__C18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the number of videos in the reward database (word +0x4C of cBERewardInterface_getDB(), On Tour
+ * Returns the number of videos in the reward database (word +0x4C of cBERewardInterface::getDB(), On Tour
  * cBERewardDB.mNumVideos).
  *
  * @return the videos count
@@ -632,7 +633,7 @@ int cBERewardInterface::getTotalNumVideos() const
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void* self);
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumSongs__FPv);
+INCLUDE_ASM("be/beintreward", getTotalNumSongs__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the number of songs: the word at +0x504 of the audio object (cAudioInterface_bxAudio()).
@@ -646,10 +647,10 @@ int cBERewardInterface::getTotalNumSongs()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumCheatChars__FPv);
+INCLUDE_ASM("be/beintreward", getTotalNumCheatChars__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
- * Returns the number of cheat characters in the reward database (word +0x50 of cBERewardInterface_getDB(), On Tour
+ * Returns the number of cheat characters in the reward database (word +0x50 of cBERewardInterface::getDB(), On Tour
  * cBERewardDB.mNumCheatChars).
  *
  * @return the cheat character count
@@ -661,7 +662,7 @@ int cBERewardInterface::getTotalNumCheatChars()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_countOwnedRewards);
+INCLUDE_ASM("be/beintreward", countOwnedRewards__C18cBERewardInterfaceiPCc);
 #ifdef SKIP_ASM
 /**
  * Counts the set bits among the first @p count bits of a bit array (least significant bit of each byte first).
@@ -690,12 +691,12 @@ int cBERewardInterface::countOwnedRewards(int count, const char* bits) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_markRewardOwned);
+INCLUDE_ASM("be/beintreward", markRewardOwned__C18cBERewardInterfaceiPc);
 #ifdef SKIP_ASM
 /**
  * Sets bit @p bit of a bit array (byte bit / 8, bit bit % 8).
  *
- * The buy functions (cBERewardInterface_buyPoster and its siblings) use it to mark a reward owned in the character record.
+ * The buy functions (cBERewardInterface::buyPoster and its siblings) use it to mark a reward owned in the character record.
  *
  * @param bit  index of the bit to set (On Tour rewardIndex)
  * @param bits  the bit array (On Tour flags)
@@ -708,12 +709,12 @@ void cBERewardInterface::markRewardOwned(int bit, char* bits) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isRewardOwned);
+INCLUDE_ASM("be/beintreward", isRewardOwned__18cBERewardInterfaceiPc);
 #ifdef SKIP_ASM
 /**
  * Returns bit @p bit of a bit array (byte bit / 8, bit bit % 8).
  *
- * The is...Owned functions (cBERewardInterface_isPosterOwned and its siblings) use it on the ownership bits of the character record.
+ * The is...Owned functions (cBERewardInterface::isPosterOwned and its siblings) use it on the ownership bits of the character record.
  *
  * @param bit  index of the bit to test (On Tour rewardIndex)
  * @param bits  the bit array (On Tour flags)
@@ -727,21 +728,21 @@ int cBERewardInterface::isRewardOwned(int bit, char* bits)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isRewardOwned1);
+INCLUDE_ASM("be/beintreward", isRewardOwned1__18cBERewardInterfaceiiii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cBERewardInterface_isPosterOwned(cBERewardInterface* self, int a1, int a2, int bit);
-extern "C" int cBERewardInterface_isTradingCardOwned(cBERewardInterface* self, int a1, int a2, int bit);
-extern "C" int cBERewardInterface_isConceptArtOwned(cBERewardInterface* self, int a1, int a2, int bit);
-extern "C" int cBERewardInterface_isVideoOwned(cBERewardInterface* self, int a1, int a2, int bit);
-extern "C" int cBERewardInterface_isToyOwned(cBERewardInterface* self, int a1, int a2, int bit);
-extern "C" int cBERewardInterface_isCheatCharOwned(cBERewardInterface* self, int a1, int a2, int bit);
+extern "C" int isPosterOwned__18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
+extern "C" int isTradingCardOwned__18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
+extern "C" int isConceptArtOwned__18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
+extern "C" int isVideoOwned__18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
+extern "C" int isToyOwned__18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
+extern "C" int isCheatCharOwned__18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
 
 /**
  * Returns whether the character owns reward @p bit of one kind.
  *
- * Dispatches by kind: 3 posters (cBERewardInterface_isPosterOwned), 4 trading cards (cBERewardInterface_isTradingCardOwned), 5 concept arts (cBERewardInterface_isConceptArtOwned), 6
- * videos (cBERewardInterface_isVideoOwned), 7 toys (cBERewardInterface_isToyOwned), 8 cheat characters (cBERewardInterface_isCheatCharOwned, with @p bit + 10 since that
+ * Dispatches by kind: 3 posters (cBERewardInterface::isPosterOwned), 4 trading cards (cBERewardInterface::isTradingCardOwned), 5 concept arts (cBERewardInterface::isConceptArtOwned), 6
+ * videos (cBERewardInterface::isVideoOwned), 7 toys (cBERewardInterface::isToyOwned), 8 cheat characters (cBERewardInterface::isCheatCharOwned, with @p bit + 10 since that
  * function subtracts 10). Other kinds return 0.
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
@@ -765,21 +766,21 @@ int cBERewardInterface::isRewardOwned1(int profileIndex, int characterId, int ki
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedRewards);
+INCLUDE_ASM("be/beintreward", getNumOwnedRewards__C18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cBERewardInterface_getNumOwnedPosters(cBERewardInterface* self, int a1, int a2);
-extern "C" int cBERewardInterface_getNumOwnedTradingCards(cBERewardInterface* self, int a1, int a2);
-extern "C" int cBERewardInterface_getNumOwnedConceptArts(cBERewardInterface* self, int a1, int a2);
-extern "C" int cBERewardInterface_getNumOwnedVideos(cBERewardInterface* self, int a1, int a2);
-extern "C" int cBERewardInterface_getNumOwnedToys(cBERewardInterface* self, int a1, int a2);
-extern "C" int cBERewardInterface_getNumOwnedCheatChars(cBERewardInterface* self, int a1, int a2);
+extern "C" int getNumOwnedPosters__C18cBERewardInterfaceii(cBERewardInterface* self, int a1, int a2);
+extern "C" int getNumOwnedTradingCards__C18cBERewardInterfaceii(cBERewardInterface* self, int a1, int a2);
+extern "C" int getNumOwnedConceptArts__C18cBERewardInterfaceii(cBERewardInterface* self, int a1, int a2);
+extern "C" int getNumOwnedVideos__C18cBERewardInterfaceii(cBERewardInterface* self, int a1, int a2);
+extern "C" int getNumOwnedToys__C18cBERewardInterfaceii(cBERewardInterface* self, int a1, int a2);
+extern "C" int getNumOwnedCheatChars__C18cBERewardInterfaceii(cBERewardInterface* self, int a1, int a2);
 
 /**
  * Returns how many rewards of one kind the character owns.
  *
- * Kind 3 posters (cBERewardInterface_getNumOwnedPosters), 4 trading cards (cBERewardInterface_getNumOwnedTradingCards), 5 concept arts (cBERewardInterface_getNumOwnedConceptArts), 6 videos
- * (cBERewardInterface_getNumOwnedVideos), 7 toys (cBERewardInterface_getNumOwnedToys), 8 cheat characters (cBERewardInterface_getNumOwnedCheatChars); other kinds 0.
+ * Kind 3 posters (cBERewardInterface::getNumOwnedPosters), 4 trading cards (cBERewardInterface::getNumOwnedTradingCards), 5 concept arts (cBERewardInterface::getNumOwnedConceptArts), 6 videos
+ * (cBERewardInterface::getNumOwnedVideos), 7 toys (cBERewardInterface::getNumOwnedToys), 8 cheat characters (cBERewardInterface::getNumOwnedCheatChars); other kinds 0.
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -801,14 +802,14 @@ int cBERewardInterface::getNumOwnedRewards(int profileIndex, int characterId, in
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedPosters);
+INCLUDE_ASM("be/beintreward", getNumOwnedPosters__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns how many posters the character owns.
  *
- * Counts (cBERewardInterface_countOwnedRewards) the first N bits at +0xF30 of the character record
+ * Counts (cBERewardInterface::countOwnedRewards) the first N bits at +0xF30 of the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88), where N is the reward database's posters count
- * (+0x3C of cBERewardInterface_getDB()).
+ * (+0x3C of cBERewardInterface::getDB()).
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -823,14 +824,14 @@ int cBERewardInterface::getNumOwnedPosters(int profileIndex, int characterId) co
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedTradingCards);
+INCLUDE_ASM("be/beintreward", getNumOwnedTradingCards__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns how many trading cards the character owns.
  *
- * Counts (cBERewardInterface_countOwnedRewards) the first N bits at +0xF36 of the character record
+ * Counts (cBERewardInterface::countOwnedRewards) the first N bits at +0xF36 of the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88), where N is the reward database's trading cards
- * count (+0x40 of cBERewardInterface_getDB()).
+ * count (+0x40 of cBERewardInterface::getDB()).
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -845,14 +846,14 @@ int cBERewardInterface::getNumOwnedTradingCards(int profileIndex, int characterI
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedConceptArts);
+INCLUDE_ASM("be/beintreward", getNumOwnedConceptArts__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns how many concept arts the character owns.
  *
- * Counts (cBERewardInterface_countOwnedRewards) the first N bits at +0xF45 of the character record
+ * Counts (cBERewardInterface::countOwnedRewards) the first N bits at +0xF45 of the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88), where N is the reward database's concept arts count
- * (+0x44 of cBERewardInterface_getDB()).
+ * (+0x44 of cBERewardInterface::getDB()).
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -867,14 +868,14 @@ int cBERewardInterface::getNumOwnedConceptArts(int profileIndex, int characterId
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedToys);
+INCLUDE_ASM("be/beintreward", getNumOwnedToys__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns how many toys the character owns.
  *
- * Counts (cBERewardInterface_countOwnedRewards) the first N bits at +0xF53 of the character record
+ * Counts (cBERewardInterface::countOwnedRewards) the first N bits at +0xF53 of the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88), where N is the reward database's toys count (+0x48
- * of cBERewardInterface_getDB()).
+ * of cBERewardInterface::getDB()).
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -888,14 +889,14 @@ int cBERewardInterface::getNumOwnedToys(int profileIndex, int characterId) const
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedVideos);
+INCLUDE_ASM("be/beintreward", getNumOwnedVideos__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns how many videos the character owns.
  *
- * Counts (cBERewardInterface_countOwnedRewards) the first N bits at +0xF52 of the character record
+ * Counts (cBERewardInterface::countOwnedRewards) the first N bits at +0xF52 of the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88), where N is the reward database's videos count
- * (+0x4C of cBERewardInterface_getDB()).
+ * (+0x4C of cBERewardInterface::getDB()).
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -909,7 +910,7 @@ int cBERewardInterface::getNumOwnedVideos(int profileIndex, int characterId) con
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedCheatChars);
+INCLUDE_ASM("be/beintreward", getNumOwnedCheatChars__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns how many cheat characters the character owns: the set bits among the 20 at +0xF57 of the character record
@@ -929,14 +930,14 @@ int cBERewardInterface::getNumOwnedCheatChars(int profileIndex, int characterId)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isMountainConquered);
+INCLUDE_ASM("be/beintreward", isMountainConquered__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
-extern "C" int cBERewardInterface_isPeakConquered(cBERewardInterface* self, int a, int b, int i);
+extern "C" int isPeakConquered__C18cBERewardInterfaceiii(cBERewardInterface* self, int a, int b, int i);
 
 /**
  * Tells whether a character has conquered the whole mountain.
  *
- * Needs all three peaks conquered (cBERewardInterface_isPeakConquered()) and the score interface's current
+ * Needs all three peaks conquered (cBERewardInterface::isPeakConquered()) and the score interface's current
  * highlight levels over the 8 highlight categories to add up to at least 24 (every tier of every highlight).
  *
  * @param iProfileIndex  profile index (On Tour: iProfileIndex)
@@ -962,16 +963,16 @@ bool cBERewardInterface::isMountainConquered(int iProfileIndex, int iCharacterID
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isMountainCompleted);
+INCLUDE_ASM("be/beintreward", isMountainCompleted__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
-extern "C" int cBERewardInterface_isPeakCompleted(cBERewardInterface* self, int a, int b, int i);
+extern "C" int isPeakCompleted__C18cBERewardInterfaceiii(cBERewardInterface* self, int a, int b, int i);
 
 /**
  * Tells whether a character has completed the whole mountain, that is all three peaks.
  *
  * @param iProfileIndex  profile index (On Tour: iProfileIndex)
  * @param iCharacterID  character id (On Tour: iCharacterID)
- * @return true when cBERewardInterface_isPeakCompleted() holds for peaks 0-2
+ * @return true when cBERewardInterface::isPeakCompleted() holds for peaks 0-2
  */
 bool cBERewardInterface::isMountainCompleted(int iProfileIndex, int iCharacterID) const
 {
@@ -985,10 +986,10 @@ bool cBERewardInterface::isMountainCompleted(int iProfileIndex, int iCharacterID
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isPeakConquered);
+INCLUDE_ASM("be/beintreward", isPeakConquered__C18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
-extern "C" int cBERewardInterface_getCollectiblesMedal(cBERewardInterface* self, int a, int b, int kind);
-extern "C" int cBERewardInterface_getBigChallengesMedal(cBERewardInterface* self, int a, int b, int kind);
+extern "C" int getCollectiblesMedal__C18cBERewardInterfaceiii(cBERewardInterface* self, int a, int b, int kind);
+extern "C" int getBigChallengesMedal__C18cBERewardInterfaceiii(cBERewardInterface* self, int a, int b, int kind);
 
 struct sRewardReq_157920
 {
@@ -1046,9 +1047,9 @@ bool cBERewardInterface::isPeakConquered(int iProfileIndex, int iCharacterID, in
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isPeakCompleted);
+INCLUDE_ASM("be/beintreward", isPeakCompleted__C18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
-extern "C" int cBERewardInterface_isTrophyOwned(cBERewardInterface* self, int a, int b, int c, int i);
+extern "C" int isTrophyOwned__C18cBERewardInterfaceiiii(cBERewardInterface* self, int a, int b, int c, int i);
 
 /**
  * Tells whether a character has completed a peak, that is owns all four of its trophies.
@@ -1056,7 +1057,7 @@ extern "C" int cBERewardInterface_isTrophyOwned(cBERewardInterface* self, int a,
  * @param iProfileIndex  profile index (On Tour: iProfileIndex)
  * @param iCharacterID  character id (On Tour: iCharacterID)
  * @param peakID  peak id
- * @return true when cBERewardInterface_isTrophyOwned() holds for trophies 0-3
+ * @return true when cBERewardInterface::isTrophyOwned() holds for trophies 0-3
  */
 bool cBERewardInterface::isPeakCompleted(int iProfileIndex, int iCharacterID, int peakID) const
 {
@@ -1070,15 +1071,15 @@ bool cBERewardInterface::isPeakCompleted(int iProfileIndex, int iCharacterID, in
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isPeakLocked);
+INCLUDE_ASM("be/beintreward", isPeakLocked__18cBERewardInterfaceii);
 #ifdef SKIP_ASM
-extern "C" int cBERewardInterface_isPeakLocked1(cBERewardInterface* self, int a, int b, int peak);
+extern "C" int isPeakLocked1__18cBERewardInterfaceiii(cBERewardInterface* self, int a, int b, int peak);
 
 /**
  * Returns whether a peak is still locked for a race rider.
  *
  * Converts the rider to its profile (cBELibrary_getProfileIndex) and character (cBELibrary_getCharacterID) and calls
- * cBERewardInterface_isPeakLocked1.
+ * cBERewardInterface::isPeakLocked1.
  *
  * @param rider  race rider slot (On Tour iRider)
  * @param peak  the peak (On Tour peakID)
@@ -1092,14 +1093,14 @@ int cBERewardInterface::isPeakLocked(int rider, int peak)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isPeakLocked1);
+INCLUDE_ASM("be/beintreward", isPeakLocked1__18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns whether peak 1 or 2 is still locked for a character.
  *
  * Reads the character record's (cBELibrary::profileLib[profileIndex][characterId]) peak flags: bPeak2Locked for peak 1
  * (kPEAK_2), bPeak3Locked for peak 2 (kPEAK_3). Every other peak is never locked (0).
- * cBERewardInterface_awardUserPeakPass clears these bits.
+ * cBERewardInterface::awardUserPeakPass clears these bits.
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -1122,9 +1123,9 @@ int cBERewardInterface::isPeakLocked1(int profileIndex, int characterId, int pea
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isTrophyOwned);
+INCLUDE_ASM("be/beintreward", isTrophyOwned__C18cBERewardInterfaceiiii);
 #ifdef SKIP_ASM
-extern "C" int cBERewardInterface_getEarningsMedal(cBERewardInterface* self, int a, int b, int medal);
+extern "C" int getEarningsMedal__C18cBERewardInterfaceiii(cBERewardInterface* self, int a, int b, int medal);
 
 struct sRewardReq_157BF0
 {
@@ -1138,7 +1139,7 @@ extern sRewardReq_157BF0 gMedalsInfo_v157BF0[][4][5] __asm__("gMedalsInfo");
  *
  * kTROPHY_RACE and kTROPHY_FREESTYLE need a medal in every event listed for them in gMedalsInfo; kTROPHY_EXPLORE
  * needs a collectibles medal and a big-challenges medal; kTROPHY_EARNINGS needs the peak's earnings target reached
- * (any medal from cBERewardInterface_getEarningsMedal()).
+ * (any medal from cBERewardInterface::getEarningsMedal()).
  *
  * @param iProfileIndex  profile index (On Tour: iProfileIndex)
  * @param iCharacterID  character id (On Tour: iCharacterID)
@@ -1179,13 +1180,13 @@ int cBERewardInterface::isTrophyOwned(int iProfileIndex, int iCharacterID, int k
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isPosterOwned);
+INCLUDE_ASM("be/beintreward", isPosterOwned__18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns whether the character owns poster @p bit: bit @p bit of the bits at +0xF30 of the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88).
  *
- * Tests with cBERewardInterface_isRewardOwned.
+ * Tests with cBERewardInterface::isRewardOwned.
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -1200,13 +1201,13 @@ int cBERewardInterface::isPosterOwned(int profileIndex, int characterId, int bit
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isTradingCardOwned);
+INCLUDE_ASM("be/beintreward", isTradingCardOwned__18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns whether the character owns trading card @p bit: bit @p bit of the bits at +0xF36 of the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88).
  *
- * Tests with cBERewardInterface_isRewardOwned.
+ * Tests with cBERewardInterface::isRewardOwned.
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -1221,13 +1222,13 @@ int cBERewardInterface::isTradingCardOwned(int profileIndex, int characterId, in
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isConceptArtOwned);
+INCLUDE_ASM("be/beintreward", isConceptArtOwned__18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns whether the character owns concept art @p bit: bit @p bit of the bits at +0xF45 of the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88).
  *
- * Tests with cBERewardInterface_isRewardOwned.
+ * Tests with cBERewardInterface::isRewardOwned.
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -1242,13 +1243,13 @@ int cBERewardInterface::isConceptArtOwned(int profileIndex, int characterId, int
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isToyOwned);
+INCLUDE_ASM("be/beintreward", isToyOwned__18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns whether the character owns toy @p bit: bit @p bit of the bits at +0xF53 of the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88).
  *
- * Tests with cBERewardInterface_isRewardOwned.
+ * Tests with cBERewardInterface::isRewardOwned.
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -1263,13 +1264,13 @@ int cBERewardInterface::isToyOwned(int profileIndex, int characterId, int bit)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isVideoOwned);
+INCLUDE_ASM("be/beintreward", isVideoOwned__18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns whether the character owns video @p bit: bit @p bit of the bits at +0xF52 of the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88).
  *
- * Tests with cBERewardInterface_isRewardOwned.
+ * Tests with cBERewardInterface::isRewardOwned.
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -1284,15 +1285,15 @@ int cBERewardInterface::isVideoOwned(int profileIndex, int characterId, int bit)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isSongInPlayList);
+INCLUDE_ASM("be/beintreward", isSongInPlayList__18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns bit @p bit of the 64-bit playlist word mRewards.iPlayList (+0xF78) of the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88).
  *
  * Nothing calls it. It sits where On Tour has isSongOwned (between the video and cheat-character tests), but +0xF78 is
- * the playlist (cBERewardInterface_getNumSongsInPlayList, cBERewardInterface_getPlayList, cBERewardInterface_setPlayList); the owned-song word is +0xF70
- * (cBERewardInterface_getOwnedSongList, cBERewardInterface_buySong). Either it is a playlist test or a song-ownership test reading the wrong word.
+ * the playlist (cBERewardInterface::getNumSongsInPlayList, cBERewardInterface::getPlayList, cBERewardInterface::setPlayList); the owned-song word is +0xF70
+ * (cBERewardInterface::getOwnedSongList, cBERewardInterface::buySong). Either it is a playlist test or a song-ownership test reading the wrong word.
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -1308,7 +1309,7 @@ int cBERewardInterface::isSongInPlayList(int profileIndex, int characterId, int 
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isCheatCharOwned);
+INCLUDE_ASM("be/beintreward", isCheatCharOwned__18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns whether the character owns cheat character @p bit: bit (@p bit - 10) of the bits at +0xF57 of the character
@@ -1330,15 +1331,15 @@ int cBERewardInterface::isCheatCharOwned(int profileIndex, int characterId, int 
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_buyReward);
+INCLUDE_ASM("be/beintreward", buyReward__18cBERewardInterfaceiiiii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
  * Gives the character reward @p bit of one kind, optionally charging its price.
  *
- * Dispatches by kind: 3 cBERewardInterface_buyPoster (poster), 4 cBERewardInterface_buyTradingCard (trading card), 5 cBERewardInterface_buyConceptArt (concept art), 6
- * cBERewardInterface_buyVideo (video), 7 cBERewardInterface_buyToy (toy), 8 cBERewardInterface_buyCheatChar (cheat character, with @p bit + 10). The gallery's buy
+ * Dispatches by kind: 3 cBERewardInterface::buyPoster (poster), 4 cBERewardInterface::buyTradingCard (trading card), 5 cBERewardInterface::buyConceptArt (concept art), 6
+ * cBERewardInterface::buyVideo (video), 7 cBERewardInterface::buyToy (toy), 8 cBERewardInterface::buyCheatChar (cheat character, with @p bit + 10). The gallery's buy
  * popup calls it.
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
@@ -1363,19 +1364,19 @@ int cBERewardInterface::buyReward(int profileIndex, int characterId, int kind, i
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_buyPoster);
+INCLUDE_ASM("be/beintreward", buyPoster__C18cBERewardInterfaceiiii);
 #ifdef SKIP_ASM
-extern "C" void cBERewardInterface_buyCheatChar(cBERewardInterface* self, int a1, int a2, int a3, int a4);
+extern "C" void buyCheatChar__C18cBERewardInterfaceiiii(cBERewardInterface* self, int a1, int a2, int a3, int a4);
 
 
 /**
  * Gives the character poster @p bit, charging its price when @p give is set.
  *
  * Marks the bit in the character record's mRewards.bPosters (cBELibrary::profileLib[profileIndex][characterId])
- * (cBERewardInterface_markRewardOwned). With @p give, takes the price, the poster's mCost (cBERewardInterface_getDB()
+ * (cBERewardInterface::markRewardOwned). With @p give, takes the price, the poster's mCost (cBERewardInterface::getDB()
  * ->mpPosters[bit]), times 10 when positive, off the character's money (cBEEconInterface_reduceMoney on the economy
  * interface, cBE_getInterface kind 11). When the character then owns every poster (owned count equal to the database
- * count) it also gets cheat character 20 (cBERewardInterface_buyCheatChar, unpaid). Ends with
+ * count) it also gets cheat character 20 (cBERewardInterface::buyCheatChar, unpaid). Ends with
  * cBEEconInterface_getMoney().
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
@@ -1405,17 +1406,17 @@ int cBERewardInterface::buyPoster(int profileIndex, int characterId, int bit, in
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_buyTradingCard);
+INCLUDE_ASM("be/beintreward", buyTradingCard__C18cBERewardInterfaceiiii);
 #ifdef SKIP_ASM
 /**
  * Gives the character trading card @p bit, charging its price when @p give is set.
  *
  * Marks the bit in the character record's mRewards.bTradingCards (cBELibrary::profileLib[profileIndex][characterId])
- * (cBERewardInterface_markRewardOwned). With @p give, takes the price, the trading card's mCost
- * (cBERewardInterface_getDB()->mpTradingCards[bit]), times 10 when positive, off the character's money
+ * (cBERewardInterface::markRewardOwned). With @p give, takes the price, the trading card's mCost
+ * (cBERewardInterface::getDB()->mpTradingCards[bit]), times 10 when positive, off the character's money
  * (cBEEconInterface_reduceMoney on the economy interface, cBE_getInterface kind 11). When the character then owns every
  * trading card (owned count equal to the database count) it also gets cheat character 17
- * (cBERewardInterface_buyCheatChar, unpaid). Ends with cBEEconInterface_getMoney().
+ * (cBERewardInterface::buyCheatChar, unpaid). Ends with cBEEconInterface_getMoney().
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -1444,17 +1445,17 @@ int cBERewardInterface::buyTradingCard(int profileIndex, int characterId, int bi
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_buyConceptArt);
+INCLUDE_ASM("be/beintreward", buyConceptArt__C18cBERewardInterfaceiiii);
 #ifdef SKIP_ASM
 /**
  * Gives the character concept art @p bit, charging its price when @p give is set.
  *
  * Marks the bit in the character record's mRewards.bConceptArts (cBELibrary::profileLib[profileIndex][characterId])
- * (cBERewardInterface_markRewardOwned). With @p give, takes the price, the concept art's mCost
- * (cBERewardInterface_getDB()->mpConceptArts[bit]), times 10 when positive, off the character's money
+ * (cBERewardInterface::markRewardOwned). With @p give, takes the price, the concept art's mCost
+ * (cBERewardInterface::getDB()->mpConceptArts[bit]), times 10 when positive, off the character's money
  * (cBEEconInterface_reduceMoney on the economy interface, cBE_getInterface kind 11). When the character then owns every
  * concept art (owned count equal to the database count) it also gets cheat character 22
- * (cBERewardInterface_buyCheatChar, unpaid). Ends with cBEEconInterface_getMoney().
+ * (cBERewardInterface::buyCheatChar, unpaid). Ends with cBEEconInterface_getMoney().
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -1483,16 +1484,16 @@ int cBERewardInterface::buyConceptArt(int profileIndex, int characterId, int bit
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_buyToy);
+INCLUDE_ASM("be/beintreward", buyToy__C18cBERewardInterfaceiiii);
 #ifdef SKIP_ASM
 /**
  * Gives the character toy @p bit, charging its price when @p give is set.
  *
  * Marks the bit in the character record's mRewards.bToys (cBELibrary::profileLib[profileIndex][characterId])
- * (cBERewardInterface_markRewardOwned). With @p give, takes the price, the toy's mCost (cBERewardInterface_getDB()
+ * (cBERewardInterface::markRewardOwned). With @p give, takes the price, the toy's mCost (cBERewardInterface::getDB()
  * ->mpToys[bit]), times 10 when positive, off the character's money (cBEEconInterface_reduceMoney on the economy
  * interface, cBE_getInterface kind 11). When the character then owns every toy (owned count equal to the database
- * count) it also gets cheat character 19 (cBERewardInterface_buyCheatChar, unpaid). Ends with
+ * count) it also gets cheat character 19 (cBERewardInterface::buyCheatChar, unpaid). Ends with
  * cBEEconInterface_getMoney().
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
@@ -1522,13 +1523,13 @@ int cBERewardInterface::buyToy(int profileIndex, int characterId, int bit, int g
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_buyVideo);
+INCLUDE_ASM("be/beintreward", buyVideo__18cBERewardInterfaceiiii);
 #ifdef SKIP_ASM
 /**
  * Gives the character video @p idx, charging its price when @p award is set.
  *
  * Marks the bit in the character record's mRewards.bVideos (cBELibrary::profileLib[profile][characterId])
- * (cBERewardInterface_markRewardOwned). With @p award, takes the price, the video's mCost (cBERewardInterface_getDB()
+ * (cBERewardInterface::markRewardOwned). With @p award, takes the price, the video's mCost (cBERewardInterface::getDB()
  * ->mpVideos[idx]), times 10 when positive, off the character's money (cBEEconInterface_reduceMoney on the economy
  * interface). Ends with cBEEconInterface_getMoney(). Unlike the poster, card, art and toy versions it unlocks nothing
  * for a complete set.
@@ -1557,7 +1558,7 @@ int cBERewardInterface::buyVideo(int profile, int characterId, int idx, int awar
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_buySong);
+INCLUDE_ASM("be/beintreward", buySong__C18cBERewardInterfaceiiib);
 #ifdef SKIP_ASM
 /**
  * Gives the character song @p bit, charging 5000 when @p award is set.
@@ -1588,14 +1589,14 @@ int cBERewardInterface::buySong(int profile, int characterId, int bit, bool awar
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_buyCheatChar);
+INCLUDE_ASM("be/beintreward", buyCheatChar__C18cBERewardInterfaceiiii);
 #ifdef SKIP_ASM
 /**
  * Gives the character cheat character @p idx, charging its price when @p award is set.
  *
  * Marks bit (@p idx - 10) of the character record's mRewards.bCheatChars (cBELibrary::profileLib[profile][characterId])
- * (cBERewardInterface_markRewardOwned). With @p award, takes the price, the mCost of record (idx - 10) in
- * cBERewardInterface_getDB()->mpCheatChars, times 10 when positive, off the character's money
+ * (cBERewardInterface::markRewardOwned). With @p award, takes the price, the mCost of record (idx - 10) in
+ * cBERewardInterface::getDB()->mpCheatChars, times 10 when positive, off the character's money
  * (cBEEconInterface_reduceMoney). Ends with cBEEconInterface_getMoney(). The buy functions call it with ids 17, 19, 20
  * and 22 for completed sets; the cheat codes and cBERewardInterface_awardUser call it too.
  *
@@ -1624,7 +1625,7 @@ int cBERewardInterface::buyCheatChar(int profile, int characterId, int idx, int 
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getRadioMode);
+INCLUDE_ASM("be/beintreward", getRadioMode__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the character's radio mode: the word at +0xF80 of the character record (cBELibrary::profileLib + profile *
@@ -1642,7 +1643,7 @@ int cBERewardInterface::getRadioMode(int profileIndex, int characterId) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getOwnedSongList);
+INCLUDE_ASM("be/beintreward", getOwnedSongList__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the character's owned-song list: mRewards.iOwnedSongList, the 64-bit word at +0xF70 of the character record
@@ -1660,7 +1661,7 @@ int64_t cBERewardInterface::getOwnedSongList(int profileIndex, int characterId) 
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getPlayList);
+INCLUDE_ASM("be/beintreward", getPlayList__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the character's playlist: mRewards.iPlayList, the 64-bit word at +0xF78 of the character record
@@ -1678,7 +1679,7 @@ int64_t cBERewardInterface::getPlayList(int profileIndex, int characterId) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedSongs);
+INCLUDE_ASM("be/beintreward", getNumOwnedSongs__18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns how many songs the character owns: the set bits among the 64 of mRewards.iOwnedSongList (+0xF70) of the
@@ -1696,7 +1697,7 @@ int cBERewardInterface::getNumOwnedSongs(int profileIndex, int characterId)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumSongsInPlayList);
+INCLUDE_ASM("be/beintreward", getNumSongsInPlayList__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Counts the songs in a character's playlist: the set bits among the 64 of mRewards.iPlayList (+0xF78) of the profile
@@ -1732,7 +1733,7 @@ void cBERewardInterface::setRadioMode(int profileIndex, int characterId, int val
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_setOwnedSongList);
+INCLUDE_ASM("be/beintreward", setOwnedSongList__C18cBERewardInterfaceiiUl);
 #ifdef SKIP_ASM
 /**
  * Sets the character's owned-song list: mRewards.iOwnedSongList, the 64-bit word at +0xF70 of the character record
@@ -1750,7 +1751,7 @@ void cBERewardInterface::setOwnedSongList(int profileIndex, int characterId, ulo
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_setPlayList);
+INCLUDE_ASM("be/beintreward", setPlayList__C18cBERewardInterfaceiiUl);
 #ifdef SKIP_ASM
 /**
  * Sets the character's playlist: mRewards.iPlayList, the 64-bit word at +0xF78 of the character record
@@ -1769,7 +1770,7 @@ void cBERewardInterface::setPlayList(int profileIndex, int characterId, ulong va
 
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getCollectibleMedalTarget);
+INCLUDE_ASM("be/beintreward", getCollectibleMedalTarget__18cBERewardInterfacei10eBEMedalID);
 #ifdef SKIP_ASM
 /**
  * Returns the collectibles count a peak needs for a medal (gCollectiblesMedalLevel, four targets per peak).
@@ -1786,7 +1787,7 @@ int cBERewardInterface::getCollectibleMedalTarget(int peakID, eBEMedalID medal)
 
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getChallengesMedalTarget);
+INCLUDE_ASM("be/beintreward", getChallengesMedalTarget__18cBERewardInterfacei10eBEMedalID);
 #ifdef SKIP_ASM
 /**
  * Returns the completed big-challenge count a peak needs for a medal (gBigChallengesMedalLevel, four per peak).
@@ -1803,7 +1804,7 @@ int cBERewardInterface::getChallengesMedalTarget(int peakID, eBEMedalID medal)
 
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getEarningsTarget__FPvi);
+INCLUDE_ASM("be/beintreward", getEarningsTarget__18cBERewardInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns a peak's earnings target from gEarningsMedalLevel.
@@ -1820,12 +1821,12 @@ int cBERewardInterface::getEarningsTarget(int peakID)
 // The record of location a, event b (cBECharProfileDB.mScoreStats), or null (be/bedbprofile).
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_calculateCollectibleMedal);
+INCLUDE_ASM("be/beintreward", calculateCollectibleMedal__18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the best collectibles medal a count reaches on a peak.
  *
- * Compares @p numCollected with the peak's four targets in gCollectiblesMedalLevel (the table cBERewardInterface_getCollectibleMedalTarget
+ * Compares @p numCollected with the peak's four targets in gCollectiblesMedalLevel (the table cBERewardInterface::getCollectibleMedalTarget
  * reads), best medal first.
  *
  * @param idx  the peak (On Tour peakID)
@@ -1843,7 +1844,7 @@ int cBERewardInterface::calculateCollectibleMedal(int idx, int numCollected)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTrackMedal__FPviiii);
+INCLUDE_ASM("be/beintreward", getTrackMedal__C18cBERewardInterfaceiiii);
 #ifdef SKIP_ASM
 /**
  * Returns a character's medal for one event: the BestMedal of its score record.
@@ -1868,13 +1869,13 @@ signed char cBERewardInterface::getTrackMedal(int iProfileIndex, int iCharacterI
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTrackHighScore);
+INCLUDE_ASM("be/beintreward", getTrackHighScore__18cBERewardInterfaceiiii);
 #ifdef SKIP_ASM
 /**
  * Returns a character's best result for one event: the uiHighScore of its score record.
  *
  * The record comes from cBECharProfileDB_getScoreStats() with @p locationId and @p event, as in
- * cBERewardInterface_getTrackMedal (which reads the medal byte of the same record). The trophy room shows it as the
+ * cBERewardInterface::getTrackMedal (which reads the medal byte of the same record). The trophy room shows it as the
  * best time (seconds) or best score.
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
@@ -1895,7 +1896,7 @@ int cBERewardInterface::getTrackHighScore(int profileIndex, int characterId, int
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getCollectiblesMedal);
+INCLUDE_ASM("be/beintreward", getCollectiblesMedal__C18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns the collectibles medal a character has on a peak.
@@ -1922,7 +1923,7 @@ int cBERewardInterface::getCollectiblesMedal(int iProfileIndex, int iCharacterID
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getBigChallengesMedal);
+INCLUDE_ASM("be/beintreward", getBigChallengesMedal__C18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns the big-challenges medal a character has on a peak.
@@ -1950,7 +1951,7 @@ int cBERewardInterface::getBigChallengesMedal(int iProfileIndex, int iCharacterI
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getEarningsMedal);
+INCLUDE_ASM("be/beintreward", getEarningsMedal__C18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Tells whether a character's total earnings reach a peak's earnings target.
@@ -1971,12 +1972,12 @@ int cBERewardInterface::getEarningsMedal(int iProfileIndex, int iCharacterID, in
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_calculateBigChallengeMedal);
+INCLUDE_ASM("be/beintreward", calculateBigChallengeMedal__18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the best big-challenges medal a completed-challenge count reaches on a peak.
  *
- * Compares @p numCompleted with the peak's four targets in gBigChallengesMedalLevel (the table cBERewardInterface_getChallengesMedalTarget
+ * Compares @p numCompleted with the peak's four targets in gBigChallengesMedalLevel (the table cBERewardInterface::getChallengesMedalTarget
  * reads), best medal first.
  *
  * @param idx  the peak (On Tour peakID)
@@ -1993,12 +1994,12 @@ int cBERewardInterface::calculateBigChallengeMedal(int idx, int numCompleted)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_calculateEarningMedal);
+INCLUDE_ASM("be/beintreward", calculateEarningMedal__18cBERewardInterfaceiUi);
 #ifdef SKIP_ASM
 /**
  * Returns the earnings medal for a cash total on a peak: 1 when it reaches the peak's target, else -1.
  *
- * The target is gEarningsMedalLevel[@p idx] (what cBERewardInterface_getEarningsTarget returns), compared unsigned.
+ * The target is gEarningsMedalLevel[@p idx] (what cBERewardInterface::getEarningsTarget returns), compared unsigned.
  *
  * @param idx  the peak (On Tour peakID)
  * @param totalCash  total cash earned (On Tour totalCashEarned)
@@ -2011,7 +2012,7 @@ int cBERewardInterface::calculateEarningMedal(int idx, unsigned int totalCash)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_calculateNextEarningsLevel);
+INCLUDE_ASM("be/beintreward", calculateNextEarningsLevel__C18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the next earnings target the character has not reached yet.
@@ -2035,7 +2036,7 @@ int cBERewardInterface::calculateNextEarningsLevel(int iProfileIndex, int iChara
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_calculateNextCollectiblesLevel);
+INCLUDE_ASM("be/beintreward", calculateNextCollectiblesLevel__C18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns the collectibles count needed for the next better medal on a peak.
@@ -2065,7 +2066,7 @@ int cBERewardInterface::calculateNextCollectiblesLevel(int iProfileIndex, int iC
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_calculateNextBigChallengesLevel);
+INCLUDE_ASM("be/beintreward", calculateNextBigChallengesLevel__C18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns the completed big-challenge count needed for the next better medal on a peak.
@@ -2095,12 +2096,12 @@ int cBERewardInterface::calculateNextBigChallengesLevel(int iProfileIndex, int i
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_clearUserAwards);
+INCLUDE_ASM("be/beintreward", clearUserAwards__C18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
  * Clears the awards log and caches the next earnings, collectibles and big-challenge targets.
  *
- * Clears cBELibrary::userAwards (cBEUserAwards_clear()) and computes the targets for rider 0's character on profile 0
+ * Clears cBELibrary::userAwards (cBEUserAwards::clear()) and computes the targets for rider 0's character on profile 0
  * into gNextEarningsLimit, gNextCollectiblesLimit[3] and gNextBigChallengesLimit[3]. Then zeroes +0x10 and stores -1 at +0x14 of
  * cBERewardInterface_instance (not of @p self).
  */
@@ -2121,7 +2122,7 @@ void cBERewardInterface::clearUserAwards() const
 
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getUserAwards__FPv);
+INCLUDE_ASM("be/beintreward", getUserAwards__C18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the table of awards the players have earned.
@@ -2135,12 +2136,12 @@ const cBEUserAwards* cBERewardInterface::getUserAwards() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumUserAwards__FPv);
+INCLUDE_ASM("be/beintreward", getTotalNumUserAwards__C18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
  * Returns how many awards the players have earned in total.
  *
- * cBEUserAwards_getTotalNumAwards (cBEUserAwards::getTotalNumAwards) on cBELibrary::userAwards.
+ * cBEUserAwards::getTotalNumAwards (cBEUserAwards::getTotalNumAwards) on cBELibrary::userAwards.
  *
  * @return the award count
  */
@@ -2151,7 +2152,7 @@ int cBERewardInterface::getTotalNumUserAwards() const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getAwardedCash);
+INCLUDE_ASM("be/beintreward", getAwardedCash__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the cash recorded in the user-awards log: the first word of cBELibrary::userAwards (On Tour
@@ -2165,18 +2166,18 @@ unsigned int cBERewardInterface::getAwardedCash() {
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_awardUserPeakPass);
+INCLUDE_ASM("be/beintreward", awardUserPeakPass__C18cBERewardInterfaceiii9eBEPeakID);
 #ifdef SKIP_ASM
 /**
  * Unlocks peak 1 (mode kPEAK_2) or peaks 2 and 1 (mode kPEAK_3) for the character and logs each newly unlocked peak as
  * a peak-pass award.
  *
  * Mode kPEAK_3 clears bPeak3Locked of the character record (cBELibrary::profileLib[profile][characterId]) when set and
- * logs it with cBEUserAwards_setAward(cBELibrary::userAwards, @p row, kRewardPeakPass, character * 3 + 2); it then
+ * logs it with cBEUserAwards::setAward(cBELibrary::userAwards, @p row, kRewardPeakPass, character * 3 + 2); it then
  * falls through to mode kPEAK_2, which does the same for bPeak2Locked with character * 3 + 1. Mode kPEAK_1 does nothing
  * ([O] On Tour types the mode eBEPeakID peakID). These are the locks
- * cBERewardInterface_isPeakLocked1 tests. cBERewardInterface_awardUser calls it for peak 0's trophy categories (mode 1)
- * and peak 1's (mode 2).
+ * cBERewardInterface::isPeakLocked1 tests. cBERewardInterface_awardUser calls it for peak 0's trophy categories (mode
+ * 1) and peak 1's (mode 2).
  *
  * @param profile  profile index (On Tour iProfileIndex)
  * @param characterId  character ID (On Tour iCharacterID)
@@ -2267,14 +2268,14 @@ int cBERewardInterface::getAwardTrophyCategory(int iProfileIndex, int iCharacter
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/beintreward", cBERewardInterface_awardUserTrophy);
 #ifdef SKIP_ASM
-extern "C" int cBERewardInterface_isAwardReceived(cBERewardInterface* self, int a1, int a2, int bit);
+extern "C" int isAwardReceived__C18cBERewardInterfaceiii(cBERewardInterface* self, int a1, int a2, int bit);
 extern "C" void cBERewardInterface_awardUser(cBERewardInterface* self, int a1, int a2, int bit);
 
 /**
  * Awards a peak trophy to a character unless it was already awarded.
  *
  * Maps the trophy to its award category with cBERewardInterface_getAwardTrophyCategory(), and calls
- * cBERewardInterface_awardUser() only when cBERewardInterface_isAwardReceived() finds that category's bit clear in the character's
+ * cBERewardInterface_awardUser() only when cBERewardInterface::isAwardReceived() finds that category's bit clear in the character's
  * award bits.
  *
  * @param iProfileIndex    profile index (On Tour: iProfileIndex)
@@ -2293,13 +2294,13 @@ void cBERewardInterface::awardUserTrophy(int iProfileIndex, int iCharacterID, in
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_calculateUserTrackMedalRewards);
+INCLUDE_ASM("be/beintreward", calculateUserTrackMedalRewards__18cBERewardInterfaceiiiii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cBERewardInterface_awardUserCash1(cBERewardInterface* self, int a, int b, int c);
 extern "C" void setChallengeMessagePending(int group, int mode, int flag);
-extern "C" int cBERewardInterface_getTrackTrophyID(cBERewardInterface* self, int a, int b);
-extern "C" int cBERewardInterface_getTrackPeakID(cBERewardInterface* self, int a1);
+extern "C" int getTrackTrophyID__18cBERewardInterfaceii(cBERewardInterface* self, int a, int b);
+extern "C" int getTrackPeakID__18cBERewardInterfacei(cBERewardInterface* self, int a1);
 
 struct sProfileChar_1591E8 {
     char pad0[0x278];
@@ -2323,9 +2324,9 @@ extern sRewardReq_1591E8 gMedalsInfo_1591E8[][4][5] __asm__("gMedalsInfo");
  * Hands out the rewards for an event result: medal cash, the award category, trophies, and the unlocks of the peak's
  * next events.
  *
- * The peak (eBEPeakID) comes from cBERewardInterface_getTrackPeakID (the location's peak; the time and points
+ * The peak (eBEPeakID) comes from cBERewardInterface::getTrackPeakID (the location's peak; the time and points
  * challenges of peaks 1, 2 and 3 (eBEGameEvent 6/9, 7/10, 8/11) force kPEAK_1, kPEAK_2 and kPEAK_3) and the trophy from
- * cBERewardInterface_getTrackTrophyID. The cash is cBEEconInterface_getCashReward(economy interface, @p medal, @p
+ * cBERewardInterface::getTrackTrophyID. The cash is cBEEconInterface::getCashReward(economy interface, @p medal, @p
  * event, @p mode). The award category (eBEAwardCategory) is the peak plus kAWARD_PEAK1_EVENT_MEDAL (events 0-3),
  * kAWARD_PEAK1_RIVALTIME_MEDAL (4), kAWARD_PEAK1_RIVALPOINTS_MEDAL (5), kAWARD_PEAK1_TIMECHALLENGE_MEDAL (6-8) or
  * kAWARD_PEAK1_POINTSCHALLENGE_MEDAL (9-11). A medal of 0 or 1 calls cBERewardInterface_awardUser for it on the first
@@ -2333,12 +2334,12 @@ extern sRewardReq_1591E8 gMedalsInfo_1591E8[][4][5] __asm__("gMedalsInfo");
  * instead, unless raceDB byte +0x49 (cGamePath) is set.
  *
  * When the medal beats the stored one (cBERewardInterface_isBetterMedal), pays the full cash (cBERewardInterface_awardUserCash1), records
- * the medal (cBECharProfileDB_updateMedalStats) and gives the trophy with cBERewardInterface_awardUserTrophy if it became owned; otherwise
+ * the medal (cBECharProfileDB::updateMedalStats) and gives the trophy with cBERewardInterface_awardUserTrophy if it became owned; otherwise
  * records the medal and pays half. A conquered mountain gets award 0 once. Stores the medal and cash in mLastEventMedal
  * and mLastEventCashReward of cBERewardInterface_instance.
  *
  * With any medal it then walks the trophy's five requirements in gMedalsInfo[peak][trophy] (event byte, location byte;
- * kMEDALSINFO_END ends) and checks each for a medal with cBERewardInterface_getTrackMedal. If they hold, it clears a
+ * kMEDALSINFO_END ends) and checks each for a medal with cBERewardInterface::getTrackMedal. If they hold, it clears a
  * lock bit in the character's flags (+0x278: 0x40/0x80/0x100 for trophy 0, 0x200/0x400/0x800 otherwise, by peak) and
  * calls flagForeshadowGroups; the requirements on events 4 and 5 gate a second set of bits (0x4000-0x80000). Events 12 and 13
  * leave the category at -1, which would still reach cBERewardInterface_awardUser (possible bug).
@@ -2518,8 +2519,8 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_awardUserCash1);
  * Adds @p amount to the awards log's cash (the first word of cBELibrary::userAwards), then to the character's money and
  * total earned (cBEEconInterface_addMoney on the economy interface). When gNextEarningsLimit is non-zero and the total earned
  * (cBEEconInterface_getTotalMoneyEarned) plus @p amount reaches it, it notes trophy 3 of the three peaks
- * (cBERewardInterface_isTrophyOwned) before paying, moves the limit on with
- * cBERewardInterface_calculateNextEarningsLevel, and awards each trophy 3 that became owned
+ * (cBERewardInterface::isTrophyOwned) before paying, moves the limit on with
+ * cBERewardInterface::calculateNextEarningsLevel, and awards each trophy 3 that became owned
  * (cBERewardInterface_awardUserTrophy).
  *
  * @param profileIndex  profile index (On Tour iProfileIndex)
@@ -2595,9 +2596,9 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_awardUserBigChallenge);
  *
  * Does nothing until the missions completed on peak @p k (cBEMissionInterface_getNumberCompletedMissionsOnPeak) reach
  * the positive limit gNextBigChallengesLimit[@p k]. Then the limit moves on
- * (cBERewardInterface_calculateNextBigChallengesLevel) and, if the trophy-2 check passed before and the count equals
- * gBigChallengesMedalLevel[@p k][3], awards trophy 2 for the peak; a conquered mountain (cBERewardInterface_isMountainConquered) also
- * grants award 0 if not yet received (cBERewardInterface_isAwardReceived). Note that the trophy is given when isTrophyOwned was already true
+ * (cBERewardInterface::calculateNextBigChallengesLevel) and, if the trophy-2 check passed before and the count equals
+ * gBigChallengesMedalLevel[@p k][3], awards trophy 2 for the peak; a conquered mountain (cBERewardInterface::isMountainConquered) also
+ * grants award 0 if not yet received (cBERewardInterface::isAwardReceived). Note that the trophy is given when isTrophyOwned was already true
  * before the update, the opposite of cBERewardInterface_awardUserCash1's 'newly owned' test; likely a bug or an inverted name.
  *
  * @param rider  the rider (On Tour iRider)
@@ -2627,7 +2628,7 @@ void cBERewardInterface::awardUserBigChallenge(int rider, int k)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_awardUser1);
+INCLUDE_ASM("be/beintreward", awardUser1__18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Gives a race rider an award category: converts the rider to profile and character and calls
@@ -2646,7 +2647,7 @@ void cBERewardInterface::awardUser1(int rider, int bit)
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_awardUser);
 #ifdef SKIP_ASM
-extern "C" void cBERewardInterface_setBit(cBERewardInterface* self, int bit, unsigned char* bits);
+extern "C" void setBit__C18cBERewardInterfaceiPUc(cBERewardInterface* self, int bit, unsigned char* bits);
 
 struct sSlots4_00159CD0 {
     int v[4];
@@ -2821,14 +2822,14 @@ void cBERewardInterface::awardUser(int profile, int iCharacterID, int bit)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isAwardReceived);
+INCLUDE_ASM("be/beintreward", isAwardReceived__C18cBERewardInterfaceiii);
 #ifdef SKIP_ASM
-extern "C" int cBERewardInterface_isBitSet(cBERewardInterface* self, int bit, unsigned char* bits);
+extern "C" int isBitSet__C18cBERewardInterfaceiPCUc(cBERewardInterface* self, int bit, unsigned char* bits);
 
 /**
  * Tells whether a character profile has already received an award.
  *
- * cBERewardInterface_isBitSet (On Tour isBitSet) on bit @p bit of the bytes at +0xF28 of cBELibrary::profileLib[@p
+ * cBERewardInterface::isBitSet (On Tour isBitSet) on bit @p bit of the bytes at +0xF28 of cBELibrary::profileLib[@p
  * iProfileIndex][@p iCharacterID].
  *
  * @param iProfileIndex  the profile (On Tour iProfileIndex)
@@ -2844,12 +2845,12 @@ int cBERewardInterface::isAwardReceived(int iProfileIndex, int iCharacterID, int
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_isBitSet);
+INCLUDE_ASM("be/beintreward", isBitSet__C18cBERewardInterfaceiPCUc);
 #ifdef SKIP_ASM
 /**
  * Returns bit @p bit of a bit array (byte bit / 8, bit bit % 8).
  *
- * cBERewardInterface_isAwardReceived uses it on the award-category bits at +0xF28 of the character record.
+ * cBERewardInterface::isAwardReceived uses it on the award-category bits at +0xF28 of the character record.
  *
  * @param bit  bit index (On Tour bitIndex)
  * @param bits  the bit array (On Tour pBitsArray)
@@ -2863,7 +2864,7 @@ int cBERewardInterface::isBitSet(int bit, const unsigned char* bits) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_setBit);
+INCLUDE_ASM("be/beintreward", setBit__C18cBERewardInterfaceiPUc);
 #ifdef SKIP_ASM
 /**
  * Sets bit @p bit of a bit array (byte bit / 8, bit bit % 8).
@@ -2882,7 +2883,7 @@ void cBERewardInterface::setBit(int bit, unsigned char* bits) const
 
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTrackPeakID);
+INCLUDE_ASM("be/beintreward", getTrackPeakID__18cBERewardInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the peak a location belongs to: the word at +0x54 of its 0x64-byte cBELibrary::locationDB entry.
@@ -2897,7 +2898,7 @@ int cBERewardInterface::getTrackPeakID(int locationID)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getTrackTrophyID);
+INCLUDE_ASM("be/beintreward", getTrackTrophyID__18cBERewardInterfaceii);
 #ifdef SKIP_ASM
 struct sRewardPair_0015A3B8
 {
@@ -2941,7 +2942,7 @@ int cBERewardInterface::getTrackTrophyID(int eventID, int locationID)
 #endif
 
 
-INCLUDE_ASM("be/beintreward", cBERewardInterface_getDB);
+INCLUDE_ASM("be/beintreward", getDB__18cBERewardInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the reward database (posters, toys, cards, videos and so on).

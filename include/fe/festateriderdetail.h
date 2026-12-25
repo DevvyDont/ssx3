@@ -61,9 +61,9 @@ struct cFEStateRiderDetail : public cFEState {
                                     //       onPopupEvent / onWidgetEvent) stores its argument
     // --- cFEStateRiderDetail
     int mbCheatCharEnable;          // 0x050 [O] (bool; On Tour 0x4C); [U] onCreateScreen sets it when the user's
-                                    //       character owns cheat characters (cBERewardInterface_getNumOwnedCheatChars),
-                                    //       onPreRender2D greys out "Option_2" (the cheat character option) while 0;
-                                    //       not set by the ctor
+                                    //       character owns cheat characters
+                                    //       (cBERewardInterface::getNumOwnedCheatChars), onPreRender2D greys out
+                                    //       "Option_2" (the cheat character option) while 0; not set by the ctor
 
     // Methods bound to their retail symbols by asm labels.
 #if !RETAIL_VTABLES

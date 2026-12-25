@@ -15,7 +15,7 @@
 INCLUDE_ASM("be/bedbprofile", _$_16cBECharProfileDB);
 #ifdef SKIP_ASM
 /**
- * Destroys a character profile: frees its item lookup table (+0x288, from cBECharProfileDB_buildBoltList) and clears the pointer; with
+ * Destroys a character profile: frees its item lookup table (+0x288, from cBECharProfileDB::buildBoltList) and clears the pointer; with
  * g++'s delete flag & 1 also frees the object.
  */
 cBECharProfileDB::~cBECharProfileDB()
@@ -30,9 +30,9 @@ cBECharProfileDB::~cBECharProfileDB()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_applyStartingBolts);
+INCLUDE_ASM("be/bedbprofile", applyStartingBolts__16cBECharProfileDB);
 #ifdef SKIP_ASM
-extern "C" bool cBECharProfileDB_setBoltVisible(cBECharProfileDB* self, int id, int on);
+extern "C" bool setBoltVisible__16cBECharProfileDBii(cBECharProfileDB* self, int id, int on);
 
 
 
@@ -57,9 +57,9 @@ static inline int Price_1513B8(tBEBoltDef* d)
  * Applies a character profile's starting item ownership: grants each group prize, marks owned items, and marks free
  * or built-in items.
  *
- * For the character kind (+0xBC0) from the item database cBELibrary_boltDB: owns each group's prize item (cBECharProfileDB_setBoltVisible);
+ * For the character kind (+0xBC0) from the item database cBELibrary_boltDB: owns each group's prize item (cBECharProfileDB::setBoltVisible);
  * owned items (flag 0x10) get flags 0x26; items priced 0 get flag 2, and items priced kBoltPriceBuiltIn (-1) also
- * become owned. If any did, owned items get flags 6 and the others lose flag 4. cBECharProfileDB_init and cBECharProfileDB_buildBoltList
+ * become owned. If any did, owned items get flags 6 and the others lose flag 4. cBECharProfileDB::init and cBECharProfileDB::buildBoltList
  * call it.
  *
  */
@@ -112,7 +112,7 @@ void cBECharProfileDB::applyStartingBolts()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_restoreVisibleFlags);
+INCLUDE_ASM("be/bedbprofile", restoreVisibleFlags__16cBECharProfileDB);
 #ifdef SKIP_ASM
 /**
  * Copies each item's flag 4 into its flag 0x10 for a character profile's item list (+0x28C count, items at +0x290).
@@ -134,7 +134,7 @@ void cBECharProfileDB::restoreVisibleFlags()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_init);
+INCLUDE_ASM("be/bedbprofile", init__16cBECharProfileDBii);
 #ifdef SKIP_ASM
 // The stat-default table read one byte in: D_005308D9 is cBELibrary_statDefault + 1 (tBEStatDefault::start), so
 // each 15-byte record begins with the character's starting attributes.
@@ -238,7 +238,7 @@ void cBECharProfileDB::init(int k, int reload)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_resetRelations);
+INCLUDE_ASM("be/bedbprofile", resetRelations__16cBECharProfileDBi);
 #ifdef SKIP_ASM
 struct sEconRange_001519E0
 {
@@ -255,7 +255,7 @@ extern sEconRange_001519E0 cBECharProfileDB_relationRiderTable[];
  * an enemy.
  *
  * Record cBECharProfileDB_relationRiderTable[@p k].lo becomes aggState 0, aggLevel 0; record .hi aggState 3,
- * aggLevel 2 (the aggression states of cBEAggressionInterface_applyAggression).
+ * aggLevel 2 (the aggression states of cBEAggressionInterface::applyAggression).
  *
  * @param k  the character the profile belongs to
  */
@@ -280,7 +280,7 @@ void cBECharProfileDB::resetRelations(int k)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_buildBoltList);
+INCLUDE_ASM("be/bedbprofile", buildBoltList__16cBECharProfileDBi);
 #ifdef SKIP_ASM
 /**
  * Rebuilds a character profile's item list for character @p k from the item database and applies the starting
@@ -288,7 +288,7 @@ INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_buildBoltList);
  *
  * Sets the kind (+0xBC0) and count (+0x28C) from cBELibrary_boltDB; allocates the id-to-slot lookup (+0x288, kBolt_Num
  * shorts, "Profile_Bolts_Map") on first use and fills it with -1; gives each item a slot with flags 0 and clears the
- * rest of the 525 slots to id -1. Ends with cBECharProfileDB_applyStartingBolts.
+ * rest of the 525 slots to id -1. Ends with cBECharProfileDB::applyStartingBolts.
  *
  * @param k  the character
  */
@@ -323,7 +323,7 @@ void cBECharProfileDB::buildBoltList(int k)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_normalizeBoltFlags);
+INCLUDE_ASM("be/bedbprofile", normalizeBoltFlags__16cBECharProfileDB);
 #ifdef SKIP_ASM
 static inline unsigned int clearBits_151BD0(unsigned int f, unsigned int m)
 {
@@ -343,7 +343,7 @@ void cBECharProfileDB::normalizeBoltFlags()
 }
 #endif
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_getBoltIdAt);
+INCLUDE_ASM("be/bedbprofile", getBoltIdAt__16cBECharProfileDBi);
 #ifdef SKIP_ASM
 /**
  * Returns the item id in slot @p i of a profile's item list (+0x290), or -1 when @p i is past the count (+0x28C).
@@ -360,7 +360,7 @@ short cBECharProfileDB::getBoltIdAt(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_setBoltBought);
+INCLUDE_ASM("be/bedbprofile", setBoltBought__16cBECharProfileDBii);
 #ifdef SKIP_ASM
 /**
  * Sets or clears flag 2 of item @p id in a character profile's item list (through the lookup at +0x288).
@@ -386,10 +386,10 @@ void cBECharProfileDB::setBoltBought(int id, int on)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_setBoltVisible);
+INCLUDE_ASM("be/bedbprofile", setBoltVisible__16cBECharProfileDBii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" bool cBECharProfileDB_applyBoltRules(cBECharProfileDB* self, int id, int on);
+extern "C" bool applyBoltRules__16cBECharProfileDBii(cBECharProfileDB* self, int id, int on);
 
 
 
@@ -423,7 +423,7 @@ static inline tBEBoltDef* getDef_151C90(cBEBoltDB* db, int i)
  *
  * Owning an item whose definition has flag 1 first un-owns the other members of its group (those owned or with flag
  * 8); un-owning one that was owned (or has flag 8) un-owns its dependants. A real change then applies the item's links
- * (cBECharProfileDB_applyBoltRules). Returns false as soon as a nested change fails.
+ * (cBECharProfileDB::applyBoltRules). Returns false as soon as a nested change fails.
  *
  * @param id  the item id
  * @param on  nonzero to own
@@ -485,7 +485,7 @@ bool cBECharProfileDB::setBoltVisible(int id, int on)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_applyBoltRules);
+INCLUDE_ASM("be/bedbprofile", applyBoltRules__16cBECharProfileDBii);
 #ifdef SKIP_ASM
 static inline tBEProfileBolt* getItem_151EF0(cBECharProfileDB* self, int id)
 {
@@ -510,15 +510,16 @@ static inline tBEBoltDef* getDef_151EF0(cBEBoltDB* db, int i)
 /**
  * Applies the dependency links of item @p id for the given owned state: each link may own or un-own another item.
  *
- * Links come from cBEBoltDB_getBoltRules. A link is skipped when its target is kNoBoltID (-1), when its condition item's owned
+ * Links come from cBEBoltDB::getBoltRules. A link is skipped when its target is kNoBoltID (-1), when its condition item's owned
  * state differs from the link's, or when the target is already in the wanted state (unless it is owned and its
- * definition has flag 8). A link to @p id itself only sets its flag; others go through cBECharProfileDB_setBoltVisible.
+ * definition has flag 8). A link to @p id itself only sets its flag; others go through
+ * cBECharProfileDB::setBoltVisible.
  *
  * @param id  the item id
  * @param on  the item's new owned state
  * @return true on success, false if a nested change failed
  */
-// Sets item id owned/unowned and applies its dependency links (cascading through cBECharProfileDB_setBoltVisible); 0 on failure.
+// Sets item id owned/unowned and applies its dependency links (cascading through cBECharProfileDB::setBoltVisible); 0 on failure.
 bool cBECharProfileDB::applyBoltRules(int id, int on)
 {
     cBECharProfileDB* self = this;
@@ -561,7 +562,7 @@ bool cBECharProfileDB::applyBoltRules(int id, int on)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_reapplyBoltRules);
+INCLUDE_ASM("be/bedbprofile", reapplyBoltRules__16cBECharProfileDBPi);
 #ifdef SKIP_ASM
 static inline tBEProfileBolt* getItem_001520E8(cBECharProfileDB* self, int id)
 {
@@ -600,7 +601,7 @@ bool cBECharProfileDB::reapplyBoltRules(int* changed)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_showDefaultBolts);
+INCLUDE_ASM("be/bedbprofile", showDefaultBolts__16cBECharProfileDB);
 #ifdef SKIP_ASM
 static inline tBEProfileBolt* Find_1521F0(cBECharProfileDB* self, int id)
 {
@@ -613,8 +614,8 @@ static inline tBEProfileBolt* Find_1521F0(cBECharProfileDB* self, int id)
 /**
  * Gives a character profile each group's prize item when none of the group's owned items has definition flag 0x10.
  *
- * For each group of the character kind: lists the group's items (cBEBoltDB_collectChildBolts) and, if no owned item has flag 0x10,
- * owns the group's prize (cBECharProfileDB_setBoltVisible).
+ * For each group of the character kind: lists the group's items (cBEBoltDB::collectChildBolts) and, if no owned item has flag 0x10,
+ * owns the group's prize (cBECharProfileDB::setBoltVisible).
  *
  * @return 1, or 0 when a prize could not be owned
  */
@@ -652,7 +653,7 @@ int cBECharProfileDB::showDefaultBolts()
 
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_isBoltVisible);
+INCLUDE_ASM("be/bedbprofile", isBoltVisible__16cBECharProfileDBi);
 #ifdef SKIP_ASM
 static inline bool testFlag_152340(unsigned int flags, unsigned int mask)
 {
@@ -673,7 +674,7 @@ bool cBECharProfileDB::isBoltVisible(int id)
 }
 #endif
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_hasBoltFlags);
+INCLUDE_ASM("be/bedbprofile", hasBoltFlags__16cBECharProfileDBiUi);
 #ifdef SKIP_ASM
 /**
  * Tells whether item @p id has every flag in @p mask set in a character profile's item list (no check for a missing
@@ -716,7 +717,7 @@ void* cBECharProfileDB::getScoreStats(int locID, int event)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_hasVisitedPeak);
+INCLUDE_ASM("be/bedbprofile", hasVisitedPeak__16cBECharProfileDBi);
 #ifdef SKIP_ASM
 // Local mask table; the original was likely `int masks[3] = { 0x64923, 0x18924C, 0x21A490 };`
 // whose compiler-generated literal splat names D_0045A7C0.
@@ -764,7 +765,7 @@ void cBECharProfileDB::setLocationVisited(int bit, bool on)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_updateScoreStats);
+INCLUDE_ASM("be/bedbprofile", updateScoreStats__16cBECharProfileDBiiUi);
 #ifdef SKIP_ASM
 
 static inline int IsBetter_00152460(int stat, tBETrackScore* s, unsigned int value)
@@ -812,7 +813,7 @@ bool cBECharProfileDB::updateScoreStats(int locationId, int stat, unsigned int v
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_updateMedalStats);
+INCLUDE_ASM("be/bedbprofile", updateMedalStats__16cBECharProfileDBiii);
 #ifdef SKIP_ASM
 
 struct sEventDef_00152528

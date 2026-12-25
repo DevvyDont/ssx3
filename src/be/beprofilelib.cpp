@@ -15,12 +15,12 @@
 #include "ealib/mem.h"
 
 //100%
-INCLUDE_ASM("be/beprofilelib", cBEProfileLib_init);
+INCLUDE_ASM("be/beprofilelib", init__13cBEProfileLibi);
 #ifdef SKIP_ASM
 /**
  * Resets all ten character profiles of a player profile.
  *
- * Calls cBECharProfileDB_init (cBECharProfileDB::init) for characters 0-9 with the character index and @p reload.
+ * Calls cBECharProfileDB::init (cBECharProfileDB::init) for characters 0-9 with the character index and @p reload.
  *
  * @param reload  nonzero to reload each character's item data first
  */
@@ -34,12 +34,12 @@ void cBEProfileLib::init(int reload)
 #endif
 
 //100%
-INCLUDE_ASM("be/beprofilelib", cBEProfileLib_resetAllRelations);
+INCLUDE_ASM("be/beprofilelib", resetAllRelations__13cBEProfileLib);
 #ifdef SKIP_ASM
 /**
- * Runs cBECharProfileDB_resetRelations on each of a profile's ten character records (0xF88 bytes apart), passing the character index.
+ * Runs cBECharProfileDB::resetRelations on each of a profile's ten character records (0xF88 bytes apart), passing the character index.
  *
- * cBECharProfileDB_resetRelations is the part of cBECharProfileDB_init that sets a character kind's defaults. The network interface calls
+ * cBECharProfileDB::resetRelations is the part of cBECharProfileDB::init that sets a character kind's defaults. The network interface calls
  * this when it resets a player's profile.
  */
 void cBEProfileLib::resetAllRelations()
@@ -99,7 +99,7 @@ extern "C" void cBEProfileLib_copy(char* dst, char* src)
 #endif
 
 //100%
-INCLUDE_ASM("be/beprofilelib", cBEProfileLib_backupCharProfile);
+INCLUDE_ASM("be/beprofilelib", backupCharProfile__13cBEProfileLibi);
 #ifdef SKIP_ASM
 /**
  * Saves one character record of a profile into the backup buffer cBEProfileLib::BackupCharProfile and remembers its
@@ -115,11 +115,11 @@ void cBEProfileLib::backupCharProfile(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("be/beprofilelib", cBEProfileLib_restoreCharProfile);
+INCLUDE_ASM("be/beprofilelib", restoreCharProfile__13cBEProfileLib);
 #ifdef SKIP_ASM
 /**
  * Copies the backup buffer cBEProfileLib::BackupCharProfile back into the profile's character record that
- * cBEProfileLib_backupCharProfile saved (index cBEProfileLib::backupCharIndex).
+ * cBEProfileLib::backupCharProfile saved (index cBEProfileLib::backupCharIndex).
  *
  */
 void cBEProfileLib::restoreCharProfile()

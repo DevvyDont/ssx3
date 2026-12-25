@@ -114,7 +114,7 @@ struct cFEStateChallengePopup : public cFEStateNet {
                                     //       (cUIListBox_setCurrentEntryByIndex)
     cUIListBox* mpLBCPURiders;      // 0x6E0 [U] onWidgetCreate: widget "ListBoxCPURiders" (none, 1-4); its value is
                                     //       the new-race interface's number of AI riders
-                                    //       (cBENewRaceInterface_setNumberAI); cFEStateChallengePopup_fillRaceTexts reads its slot 8
+                                    //       (cBENewRaceInterface::setNumberAI); cFEStateChallengePopup_fillRaceTexts reads its slot 8
     cUIListBox* mpLBPowerUps;       // 0x6E4 [U] onWidgetCreate: widget "ListBoxPowerUps"; its value is race-option
                                     //       bit 8 of cBERules_mRules (cFEStateChallengePopup_applyRaceOptions, onWidgetEvent)
     cUIListBox* mpLBMultipliers;    // 0x6E8 [U] onWidgetCreate: widget "ListBoxMultipliers"; race-option bit 6 of

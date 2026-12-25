@@ -5,7 +5,7 @@
 // cFEStateRequestLine: the "request line" (radio playlist) screen: eight visible song rows with check boxes, the
 // current song / artist, and in the store (opened from the shop) the song prices, the free-song markers and the
 // player's cash. The playlist and the owned songs are 64-bit masks (one bit per song) kept by the BE reward
-// interface (cBERewardInterface_getPlayList / _getOwnedSongList).
+// interface (cBERewardInterface::getPlayList / _getOwnedSongList).
 // EA's source is fe/festateruleselect.cpp (the July 2003 preview's assert strings; builds/x/v2 file_hints for retail
 // cFEStateRequestLine_cFEStateRequestLine, _onGainFocus and _buySong). Retail code: fe/festatebigradio
 // (0x00196B90 ... 0x00196F50), fe/festatebigradio (0x00196F98 ... 0x00198AE8) and the out-of-line inlines in
@@ -59,7 +59,7 @@ struct cFEStateRequestLine : public cFEState {
     //   mUserNum: [U] the BE interfaces' user index
     // cFEState (fe/festate.h, 0x48)
     // --- cFEStateRequestLine
-    int mCharID;                    // 0x048 [O]; [R] cBENewPlayerInterface_getPlayerCharID(.., mUserNum)
+    int mCharID;                    // 0x048 [O]; [R] cBENewPlayerInterface::getPlayerCharID(.., mUserNum)
     int mSongOrder[kMaxSongs];      // 0x04C [O]; [R] MEM_fill(this + 0x4C, 0, 0x100); [U] generatePlayList fills it,
                                     //       the rows index it (mSongOrder[mFirstVisibleSong + row])
     int mNumSongs;                  // 0x14C [O]; [P] preview 0x148; [R] the audio object's word +0x504;
@@ -67,9 +67,9 @@ struct cFEStateRequestLine : public cFEState {
     int mFirstVisibleSong;          // 0x150 [O]; [R] 0; [U] the top row (onWidgetMenu scrolls it)
     int mNumSongsInPlayList;        // 0x154 [O] only: no retail access (getNumSongsInPlaylist counts mPlaylist's bits)
     tSongMask mPlaylist;            // 0x158 [O]; [R] 0, then
-                                    //       cBERewardInterface_getPlayList (ld/sd); [U] selectSong / unselectSong /
+                                    //       cBERewardInterface::getPlayList (ld/sd); [U] selectSong / unselectSong /
                                     //       isSongSelected / isEmptyPlaylist / isOnlySongInPlaylist
-    tSongMask mOwnedSong;           // 0x160 [O]; [R] cBERewardInterface_getOwnedSongList (ld/sd);
+    tSongMask mOwnedSong;           // 0x160 [O]; [R] cBERewardInterface::getOwnedSongList (ld/sd);
                                     //       [U] isSongOwned / ownSong / getNumOwnedSongs, the free-song markers
     int mMoney;                     // 0x168 [O]; [R] cBEEconInterface_getMoney(.., mUserNum, mCharID);
                                     //       [U] "you_have_answer"

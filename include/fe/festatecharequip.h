@@ -81,10 +81,10 @@ struct cFEStateCharEquip : public cFEState {
     cUIIcon* mpLargePreview;        // 0x088 [O]; [R] 0; [U] "largeshape", the store preview texture (mPreviewTextureID)
     cUIText* mpBoltNameWidgets[6];  // 0x08C [O]; [R] 0 x6; [U] rows "1".."6" (misc data 0-5): item names
     cUIIcon* mpBoltCheckWidgets[6]; // 0x0A4 [O]; [R] 0 x6; [U] "check1".."check6": the dollar / check box textures
-    int mCharID;                    // 0x0BC [O]; [R] cBENewPlayerInterface_getPlayerCharID(player, mUserNum)
+    int mCharID;                    // 0x0BC [O]; [R] cBENewPlayerInterface::getPlayerCharID(player, mUserNum)
     int mMoneyAvailable;            // 0x0C0 [O]; [R] cBEEconInterface_getMoney(.., mUserNum, mCharID); [U] buying
                                     //       subtracts the price, the store rows colour by it
-    int mCurrentPolyCount;          // 0x0C4 [O]; [R] cBEBoltInterface_getUsedEquipPoints(shop, mUserNum, mCharID) (the equip points)
+    int mCurrentPolyCount;          // 0x0C4 [O]; [R] cBEBoltInterface::getUsedEquipPoints(shop, mUserNum, mCharID) (the equip points)
     int mEquipMode;                 // 0x0C8 [O]; [R] 1 = store (inStore), 0 = inventory; [U] isInStore tests == 1,
                                     //       switchEquipMode flips it
     int mStoreNum;                  // 0x0CC [O]; [R] the last hub's peak (1/2/3) with a store or mode switch, else -1;

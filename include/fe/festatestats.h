@@ -104,7 +104,7 @@ RETAIL_VTABLE_ALIAS("_vt$13cFEStateStats", "cFEStateStats_vtbl")
 struct sStatsCourseEntry {
     int miRankSlot;                 // 0x0 [U] the "CourseList" entry's data; the LobbyMan rank slot that
                                     //     requestResults asks for (0..28)
-    int miLocation;                 // 0x4 [U] cBENewRaceInterface_getLocationName's id: the course's name
+    int miLocation;                 // 0x4 [U] cBENewRaceInterface::getLocationName's id: the course's name
     int miEvent;                    // 0x8 [U] compared with the selected "EventList" entry's data (the event key)
     int miMode;                     // 0xC [U] compared with cFEStateStats::miMode
 };

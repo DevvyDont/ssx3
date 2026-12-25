@@ -60,7 +60,7 @@ cFEStateCharSetup::cFEStateCharSetup(cUIEngine* engine, signed char idx) : cFESt
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onCreateScreen);
 #ifdef SKIP_ASM
 struct cUIText;
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("getPlayerCharID__C21cBENewPlayerInterfacei");
 extern "C" void cFEStateCharSetup_updateWidget(cFEStateCharSetup* self);
 
 
@@ -235,8 +235,8 @@ struct cUIText;
 /**
  * Shows the user's character name and sets up the front-end camera and rider for the character-setup screen.
  *
- * Sets the "rider_name" text to the name of the user's character (cBENewPlayerInterface_getPlayerCharID, then
- * cBECharacterInterface_getShortNameByCharacter on interface 2). Points the camera (cFE +0x10) from (0, 200, 0) at the origin (cSimpleCamera_setupCamWithPosAndTarget) with a
+ * Sets the "rider_name" text to the name of the user's character (cBENewPlayerInterface::getPlayerCharID, then
+ * cBECharacterInterface::getShortNameByCharacter on interface 2). Points the camera (cFE +0x10) from (0, 200, 0) at the origin (cSimpleCamera_setupCamWithPosAndTarget) with a
  * field of view of 0.436 (25 degrees), shows the rider (cFEStateCharSetup_show3DCharacter with 1), sets the restart-animation flag (+0x48)
  * and places the rider (cFEStateCharSetup_updateCharacter3DPos). Called by cFEStateCharSetup_onCreateScreen and
  * cFEStateRiderDetail_onCreateScreen.

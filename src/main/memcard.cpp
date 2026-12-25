@@ -150,7 +150,7 @@ extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
  *
  * Stores mFileType, switches to the device-select action (kMCOVAction_DeviceSelect), sets mSaveProfileID to -1
  * and mSave to 0, sets mMaxFiles (4 replays, 6 profiles, 1 settings file) and the card's data size (mpMemCard slot 19:
- * 0x80000 for replays, else cBESaveInterface_getSaveProfileSize / cBESaveInterface_getSaveGameSize), then writes the
+ * 0x80000 for replays, else cBESaveInterface::getSaveProfileSize / cBESaveInterface::getSaveGameSize), then writes the
  * search pattern "<product code>-<type>*" (cMCOverlayManager_getProductCode, cMCOverlayManager_getFileName) into mMatch.
  *
  * @param mode  the file type
@@ -3062,12 +3062,12 @@ void cMCOverlayManager::ReadFailed()
 //100%
 INCLUDE_ASM("main/memcard", cMCOverlayManager_SettingsWriteStart);
 #ifdef SKIP_ASM
-extern "C" int cBESaveInterface_generateSaveGame(void* iface);
+extern "C" int generateSaveGame__16cBESaveInterface(void* iface);
 // PORT: callers pass more args than the unit's declarations of these take.
 
 /**
  * Saves the game settings: sets cMCOverlayManager::mSaveInProgress, generates the save data
- * (cBESaveInterface_generateSaveGame) and its size, and starts writing it (cMCOverlayManager_WriteFile) under the title "<product
+ * (cBESaveInterface::generateSaveGame) and its size, and starts writing it (cMCOverlayManager_WriteFile) under the title "<product
  * code>-<type name><file cursor + 1>" (str_pct_s_pct_spct_04d_b; type name of file type 2).
  */
 void cMCOverlayManager::SettingsWriteStart()
@@ -3077,7 +3077,7 @@ void cMCOverlayManager::SettingsWriteStart()
     char desc[0x200];
     char fmt[0x200];
     cMCOverlayManager::mSaveInProgress = 1;
-    int saveData = cBESaveInterface_generateSaveGame(cBE::getBE()->getInterface(5));
+    int saveData = generateSaveGame__16cBESaveInterface(cBE::getBE()->getInterface(5));
     int saveSize = cBESaveInterface::getSaveGameSize();
     strcpy3((unsigned short*)fmt, "%s-%s%04d");
     getFileName(2, name, 130);

@@ -24,14 +24,14 @@ int cBELibrary_getProfileIndex(int index);
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getThis);
+INCLUDE_ASM("be/beintbolt", getThis__16cBEBoltInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the bolt (equipment) interface singleton, creating it on first use.
  *
  * The first call allocates 0x10 bytes tagged "BEBoltInt" (cMemMan_alloc), clears bIsActive, stores
  * cBEInterface's vtable cBEInterface_vtbl and keeps the object in cBEBoltInterface_instance. It is BE interface 9 (cBE_getInterface(.., 9));
- * cBELibrary_cBELibrary creates it with the other interfaces.
+ * cBELibrary::cBELibrary creates it with the other interfaces.
  *
  * @return the interface
  */
@@ -55,7 +55,7 @@ cBEBoltInterface* cBEBoltInterface::getThis()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getCharacterID);
+INCLUDE_ASM("be/beintbolt", getCharacterID__16cBEBoltInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns a race rider's character ID (cBELibrary_getCharacterID()).
@@ -71,7 +71,7 @@ signed char cBEBoltInterface::getCharacterID(int rider)
 
 //99.29% - identical instructions; jal addend differs only because the
 // callee sits at a different .text offset in our object than in the target
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getProfileIndex);
+INCLUDE_ASM("be/beintbolt", getProfileIndex__16cBEBoltInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns a race rider's profile index (cBELibrary_getProfileIndex()).
@@ -86,7 +86,7 @@ int cBEBoltInterface::getProfileIndex(int rider)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getProfileAndCharacter);
+INCLUDE_ASM("be/beintbolt", getProfileAndCharacter__16cBEBoltInterfaceiPi);
 #ifdef SKIP_ASM
 /**
  * Returns a race rider's profile index and stores its character ID through @p outChar.
@@ -103,7 +103,7 @@ int cBEBoltInterface::getProfileAndCharacter(int rider, int* outChar)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_restoreBolts);
+INCLUDE_ASM("be/beintbolt", restoreBolts__16cBEBoltInterfaceiiPv);
 #ifdef SKIP_ASM
 /**
  * Restores a character's bolt entries: copies 2100 bytes from @p src to +0x290 of the character record
@@ -123,12 +123,12 @@ void cBEBoltInterface::restoreBolts(int profileIndex, int characterId, void* src
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_buildBoltList);
+INCLUDE_ASM("be/beintbolt", buildBoltList__16cBEBoltInterfaceii);
 #ifdef SKIP_ASM
-extern "C" void* cBEBoltInterface_getCharProfile(cBEBoltInterface* self, int a1, int a2);
+extern "C" void* getCharProfile__16cBEBoltInterfaceii(cBEBoltInterface* self, int a1, int a2);
 
 /**
- * Reloads a character's bolt data: cBECharProfileDB_buildBoltList on the character record (cBEBoltInterface_getCharProfile) for that character.
+ * Reloads a character's bolt data: cBECharProfileDB::buildBoltList on the character record (cBEBoltInterface::getCharProfile) for that character.
  *
  * Nothing calls it.
  *
@@ -142,7 +142,7 @@ void cBEBoltInterface::buildBoltList(int profileIndex, int characterId)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getCharProfile);
+INCLUDE_ASM("be/beintbolt", getCharProfile__16cBEBoltInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Returns the character record (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88).
@@ -164,10 +164,10 @@ void* cBEBoltInterface::getCharProfile(int profileIndex, int characterId)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getRiderCharProfile);
+INCLUDE_ASM("be/beintbolt", getRiderCharProfile__16cBEBoltInterfacei);
 #ifdef SKIP_ASM
 /**
- * Returns a race rider's character record: cBEBoltInterface_getCharProfile for its profile (cBEBoltInterface_getProfileIndex) and character (cBEBoltInterface_getCharacterID).
+ * Returns a race rider's character record: cBEBoltInterface::getCharProfile for its profile (cBEBoltInterface::getProfileIndex) and character (cBEBoltInterface::getCharacterID).
  *
  * @param rider  race rider slot
  * @return the character record
@@ -180,7 +180,7 @@ cBECharProfileDB* cBEBoltInterface::getRiderCharProfile(int rider)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getBoltEntry);
+INCLUDE_ASM("be/beintbolt", getBoltEntry__16cBEBoltInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Returns the address of bolt entry @p slot of a character: +0x290 + slot * 4 of the character record
@@ -199,10 +199,10 @@ void* cBEBoltInterface::getBoltEntry(int profileIndex, int characterId, int slot
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getRiderBoltEntry);
+INCLUDE_ASM("be/beintbolt", getRiderBoltEntry__16cBEBoltInterfaceii);
 #ifdef SKIP_ASM
 /**
- * Returns the address of bolt entry @p slot of a race rider's character (cBEBoltInterface_getProfileAndCharacter, then cBEBoltInterface_getBoltEntry).
+ * Returns the address of bolt entry @p slot of a race rider's character (cBEBoltInterface::getProfileAndCharacter, then cBEBoltInterface::getBoltEntry).
  *
  * Nothing calls it.
  *
@@ -218,7 +218,7 @@ void* cBEBoltInterface::getRiderBoltEntry(int rider, int slot)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getBolts);
+INCLUDE_ASM("be/beintbolt", getBolts__16cBEBoltInterfaceiiPi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // One character's flag table inside a profile record: cBELibrary::profileLib is
@@ -252,10 +252,10 @@ void* cBEBoltInterface::getBolts(int profileIndex, int characterId, int* out)
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getRiderBolts);
+INCLUDE_ASM("be/beintbolt", getRiderBolts__16cBEBoltInterfaceiPi);
 #ifdef SKIP_ASM
 /**
- * Returns a race rider's bolt entries and stores their count through @p out (cBEBoltInterface_getProfileAndCharacter, then cBEBoltInterface_getBolts).
+ * Returns a race rider's bolt entries and stores their count through @p out (cBEBoltInterface::getProfileAndCharacter, then cBEBoltInterface::getBolts).
  *
  * Nothing calls it.
  *
@@ -272,7 +272,7 @@ void* cBEBoltInterface::getRiderBolts(int rider, int* out)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_storeVisibleFlags);
+INCLUDE_ASM("be/beintbolt", storeVisibleFlags__16cBEBoltInterfaceii);
 #ifdef SKIP_ASM
 struct sBEFlagEntry {
     unsigned short field_0x0;
@@ -284,7 +284,7 @@ struct sBEFlagEntry {
  *
  * Walks the character record's bolt entries (+0x290, 4 bytes each: id, flags; count at +0x28C) of the character record
  * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88). The equip screen calls it on entry and after a
- * successful toggle (cBEBoltInterface_trySetBoltVisible changes flag 0x10).
+ * successful toggle (cBEBoltInterface::trySetBoltVisible changes flag 0x10).
  *
  * @param profileIndex  profile index
  * @param characterId  character ID
@@ -306,12 +306,12 @@ void cBEBoltInterface::storeVisibleFlags(int profileIndex, int characterId)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_restoreVisibleFlags);
+INCLUDE_ASM("be/beintbolt", restoreVisibleFlags__16cBEBoltInterface);
 #ifdef SKIP_ASM
 /**
  * Copies flag 0x4 of every bolt entry into flag 0x10, for all ten characters of profiles 0 to 2.
  *
- * The reverse of cBEBoltInterface_storeVisibleFlags. The front end's load sequence (fereal) calls it on the bolt interface.
+ * The reverse of cBEBoltInterface::storeVisibleFlags. The front end's load sequence (fereal) calls it on the bolt interface.
  */
 void cBEBoltInterface::restoreVisibleFlags()
 {
@@ -336,7 +336,7 @@ void cBEBoltInterface::restoreVisibleFlags()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_trySetBoltVisible);
+INCLUDE_ASM("be/beintbolt", trySetBoltVisible__16cBEBoltInterfaceiiii);
 #ifdef SKIP_ASM
 static inline tBEProfileBolt* getEntry_14AFB0(cBECharProfileDB* p, int idx)
 {
@@ -351,9 +351,9 @@ static inline tBEProfileBolt* getEntry_14AFB0(cBECharProfileDB* p, int idx)
  *
  * Saves the character's 525 bolt entries (2100 bytes at +0x290 of the character record (cBELibrary::profileLib +
  * profile
- * * 0x9B50 + character * 0xF88)), then asks cBECharProfileDB_setBoltVisible(record, @p idx, @p on). If it agrees, sets or clears flag
- * 0x10 of the bolt's entry, and keeps the change when cBECharProfileDB_showDefaultBolts(record) passes and cBECharProfileDB_reapplyBoltRules(record, &n)
- * succeeds with n == 0 or a second cBECharProfileDB_showDefaultBolts check passing. Otherwise restores the saved entries.
+ * * 0x9B50 + character * 0xF88)), then asks cBECharProfileDB::setBoltVisible(record, @p idx, @p on). If it agrees, sets or clears flag
+ * 0x10 of the bolt's entry, and keeps the change when cBECharProfileDB::showDefaultBolts(record) passes and cBECharProfileDB::reapplyBoltRules(record, &n)
+ * succeeds with n == 0 or a second cBECharProfileDB::showDefaultBolts check passing. Otherwise restores the saved entries.
  *
  * @param profileIndex  profile index
  * @param characterId  character ID
@@ -387,10 +387,10 @@ bool cBEBoltInterface::trySetBoltVisible(int profileIndex, int characterId, int 
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_toggleBoltVisible);
+INCLUDE_ASM("be/beintbolt", toggleBoltVisible__16cBEBoltInterfaceiii);
 #ifdef SKIP_ASM
 /**
- * Toggles bolt @p idx for a character: cBEBoltInterface_trySetBoltVisible with on = 1 unless the bolt's entry already has flag 0x10.
+ * Toggles bolt @p idx for a character: cBEBoltInterface::trySetBoltVisible with on = 1 unless the bolt's entry already has flag 0x10.
  *
  * Nothing calls it.
  *
@@ -408,13 +408,13 @@ void cBEBoltInterface::toggleBoltVisible(int profileIndex, int characterId, int 
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_hasBoltFlags);
+INCLUDE_ASM("be/beintbolt", hasBoltFlags__16cBEBoltInterfaceiiii);
 #ifdef SKIP_ASM
 /**
- * Tests flags of one bolt of a character: cBECharProfileDB_hasBoltFlags(the character record (cBELibrary::profileLib +
+ * Tests flags of one bolt of a character: cBECharProfileDB::hasBoltFlags(the character record (cBELibrary::profileLib +
  * profile * 0x9B50 + character * 0xF88), @p boltId, @p flagMask).
  *
- * cBECharProfileDB_hasBoltFlags is true when every bit of the mask is set in the bolt's entry flags. Nothing calls it; the result is
+ * cBECharProfileDB::hasBoltFlags is true when every bit of the mask is set in the bolt's entry flags. Nothing calls it; the result is
  * dropped.
  *
  * @param profileIndex  profile index
@@ -428,11 +428,11 @@ void cBEBoltInterface::hasBoltFlags(int profileIndex, int characterId, int boltI
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_riderHasBoltFlags);
+INCLUDE_ASM("be/beintbolt", riderHasBoltFlags__16cBEBoltInterfaceiii);
 #ifdef SKIP_ASM
 /**
- * Tests flags of one bolt of a race rider's character: cBECharProfileDB_hasBoltFlags on the rider's character record (found with
- * cBEBoltInterface_getProfileAndCharacter).
+ * Tests flags of one bolt of a race rider's character: cBECharProfileDB::hasBoltFlags on the rider's character record (found with
+ * cBEBoltInterface::getProfileAndCharacter).
  *
  * Nothing calls it; the result is dropped.
  *
@@ -448,7 +448,7 @@ void cBEBoltInterface::riderHasBoltFlags(int rider, int boltId, int flagMask)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getBoltsWithFlags);
+INCLUDE_ASM("be/beintbolt", getBoltsWithFlags__16cBEBoltInterfaceiiUiP14tBEProfileBolt);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // One character's flag table inside a profile record: cBELibrary::profileLib is
@@ -483,7 +483,7 @@ int cBEBoltInterface::getBoltsWithFlags(int profileIndex, int characterId, unsig
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_countBoltsWithFlags);
+INCLUDE_ASM("be/beintbolt", countBoltsWithFlags__16cBEBoltInterfaceiiUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // One character's flag table inside a profile record: cBELibrary::profileLib is
@@ -521,7 +521,7 @@ INCLUDE_ASM("be/beintbolt", func_0014B2F8);
 /**
  * Counts a character's bolt definitions whose variant is 0.
  *
- * Walks the character's 0x38-byte definitions in the bolt database cBELibrary_boltDB (cBEBoltDB_getCharBolts, count cBEBoltDB_getNumCharBolts).
+ * Walks the character's 0x38-byte definitions in the bolt database cBELibrary_boltDB (cBEBoltDB::getCharBolts, count cBEBoltDB::getNumCharBolts).
  * Nothing calls it.
  *
  * @param characterId  character ID (the bolt database group)
@@ -546,7 +546,7 @@ INCLUDE_ASM("be/beintbolt", func_0014B378);
 /**
  * Copies a character's bolt definitions whose variant is 0 to @p out and returns how many.
  *
- * Walks the character's 0x38-byte definitions in the bolt database cBELibrary_boltDB (cBEBoltDB_getCharBolts, count cBEBoltDB_getNumCharBolts).
+ * Walks the character's 0x38-byte definitions in the bolt database cBELibrary_boltDB (cBEBoltDB::getCharBolts, count cBEBoltDB::getNumCharBolts).
  * Nothing calls it.
  *
  * @param characterId  character ID (the bolt database group)
@@ -570,7 +570,7 @@ int cBEBoltInterface::func_0014B378(int characterId, tBEBoltDef* out)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getUsedEquipPoints);
+INCLUDE_ASM("be/beintbolt", getUsedEquipPoints__16cBEBoltInterfaceii);
 #ifdef SKIP_ASM
 struct sBEFlagEntryB {
     unsigned short field_0x0;
@@ -621,7 +621,7 @@ int cBEBoltInterface::getUsedEquipPoints(int profileIndex, int characterId)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_buyBolt);
+INCLUDE_ASM("be/beintbolt", buyBolt__16cBEBoltInterfaceiiii);
 #ifdef SKIP_ASM
 static inline tBEBoltDef* entry_14B560(cBEBoltDB* t, int i)
 {
@@ -639,9 +639,9 @@ static inline int scale10_14B560(int v)
 /**
  * Gives a character bolt @p key and the bolts bundled with it, charging its price when @p flag is set.
  *
- * Marks the bolt owned (flag 0x2, cBECharProfileDB_setBoltBought) in the character record (cBELibrary::profileLib +
+ * Marks the bolt owned (flag 0x2, cBECharProfileDB::setBoltBought) in the character record (cBELibrary::profileLib +
  * profile * 0x9B50 + character * 0xF88), and also every bolt of the character whose price (short +0xE, times 10 when
- * positive) equals -@p key. With @p flag, takes the bolt's price (its definition found with cBEBoltDB_findBoltIndex)
+ * positive) equals -@p key. With @p flag, takes the bolt's price (its definition found with cBEBoltDB::findBoltIndex)
  * times 10 off the character's money (cBEEconInterface_reduceMoney on the economy interface); otherwise just calls
  * cBEEconInterface_getMoney. The store's buy action and cBERewardInterface_awardUser (unpaid, for item awards) call it.
  *
@@ -674,7 +674,7 @@ int cBEBoltInterface::buyBolt(int profileIndex, int characterId, int key, int fl
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getBigIconFileName);
+INCLUDE_ASM("be/beintbolt", getBigIconFileName__16cBEBoltInterfaceUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -705,13 +705,13 @@ char* cBEBoltInterface::getBigIconFileName(unsigned int x)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getVisibleModelFiles);
+INCLUDE_ASM("be/beintbolt", getVisibleModelFiles__16cBEBoltInterfaceiiPc);
 #ifdef SKIP_ASM
 /**
  * Lists the distinct model file names of a character's equipped bolts, 256 bytes per name, and returns how many.
  *
  * For each of the character's bolt definitions with a file name (+0x2C) whose entry has flag 0x10, builds the name with
- * cBEBoltInterface_buildBoltModelFileName into the next 256-byte slot of @p out; a name equal (strcmp) to an earlier one is dropped.
+ * cBEBoltInterface::buildBoltModelFileName into the next 256-byte slot of @p out; a name equal (strcmp) to an earlier one is dropped.
  *
  * @param profile  profile index
  * @param ch  character ID
@@ -749,10 +749,10 @@ int cBEBoltInterface::getVisibleModelFiles(int profile, int ch, char* out)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getRiderVisibleModelFiles);
+INCLUDE_ASM("be/beintbolt", getRiderVisibleModelFiles__16cBEBoltInterfaceiPc);
 #ifdef SKIP_ASM
 /**
- * Lists the distinct model file names of a race rider's equipped bolts (cBEBoltInterface_getVisibleModelFiles for its profile and character).
+ * Lists the distinct model file names of a race rider's equipped bolts (cBEBoltInterface::getVisibleModelFiles for its profile and character).
  *
  * Nothing calls it.
  *
@@ -768,7 +768,7 @@ int cBEBoltInterface::getRiderVisibleModelFiles(int rider, char* out)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_buildBoltModelFileName);
+INCLUDE_ASM("be/beintbolt", buildBoltModelFileName__16cBEBoltInterfaceiiP10tBEBoltDefPc);
 #ifdef SKIP_ASM
 /**
  * Builds the file name of one bolt for a character, filling its '$' wildcards from the other equipped bolts of the same
@@ -822,10 +822,10 @@ bool cBEBoltInterface::buildBoltModelFileName(int profileIndex, int characterId,
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_buildRiderBoltModelFileName);
+INCLUDE_ASM("be/beintbolt", buildRiderBoltModelFileName__16cBEBoltInterfaceiP10tBEBoltDefPc);
 #ifdef SKIP_ASM
 /**
- * Builds the file name of one bolt for a race rider's character (cBEBoltInterface_buildBoltModelFileName for its profile and character).
+ * Builds the file name of one bolt for a race rider's character (cBEBoltInterface::buildBoltModelFileName for its profile and character).
  *
  * Nothing calls it.
  *
@@ -892,14 +892,14 @@ int cBEBoltInterface::func_0014BC18(int profile, int ch, char* out)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_loadBoltDB__FPv);
+INCLUDE_ASM("be/beintbolt", loadBoltDB__16cBEBoltInterface);
 #ifdef SKIP_ASM
 /**
- * Loads the bolt database (cBELibrary_boltDB) unless it is already loaded and rebuilds its indexes (cBEBoltDB_load).
+ * Loads the bolt database (cBELibrary_boltDB) unless it is already loaded and rebuilds its indexes (cBEBoltDB::load).
  *
- * The front end's load sequence (fereal) calls it on the bolt interface before cBEBoltInterface_restoreVisibleFlags.
+ * The front end's load sequence (fereal) calls it on the bolt interface before cBEBoltInterface::restoreVisibleFlags.
  *
- * @return no meaningful value (cBEBoltDB_load sets none)
+ * @return no meaningful value (cBEBoltDB::load sets none)
  */
 void* cBEBoltInterface::loadBoltDB()
 {
@@ -908,10 +908,10 @@ void* cBEBoltInterface::loadBoltDB()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_refreshVisibleBolts__FPv);
+INCLUDE_ASM("be/beintbolt", refreshVisibleBolts__16cBEBoltInterface);
 #ifdef SKIP_ASM
 /**
- * Re-derives every character's equipped bolt flags and rebuilds the bolt database's indexes (cBEBoltDB_refreshVisibleBolts on
+ * Re-derives every character's equipped bolt flags and rebuilds the bolt database's indexes (cBEBoltDB::refreshVisibleBolts on
  * cBELibrary_boltDB).
  *
  * Called from the game loader (gameload).
@@ -923,12 +923,12 @@ void cBEBoltInterface::refreshVisibleBolts()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getBoltDB__FPv);
+INCLUDE_ASM("be/beintbolt", getBoltDB__16cBEBoltInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the bolt (equipment item) database, cBELibrary_boltDB.
  *
- * Its 0x38-byte bolt definitions are grouped by character (cBEBoltDB_getNumCharBolts count, cBEBoltDB_getCharBolts
+ * Its 0x38-byte bolt definitions are grouped by character (cBEBoltDB::getNumCharBolts count, cBEBoltDB::getCharBolts
  * first).
  *
  * @return the bolt database
@@ -940,10 +940,10 @@ cBEBoltDB* cBEBoltInterface::getBoltDB()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_setBoltModelPart);
+INCLUDE_ASM("be/beintbolt", setBoltModelPart__16cBEBoltInterfaceiii);
 #ifdef SKIP_ASM
 /**
- * Sets byte +0x10 of a bolt definition in the bolt database cBELibrary_boltDB (cBEBoltDB_setBoltModelPart).
+ * Sets byte +0x10 of a bolt definition in the bolt database cBELibrary_boltDB (cBEBoltDB::setBoltModelPart).
  *
  * Nothing calls it.
  *
@@ -972,10 +972,10 @@ extern "C" void func_0014BE00(int groupId, int boltId, int value) {
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintbolt", cBEBoltInterface_setBoltEquipPoints);
+INCLUDE_ASM("be/beintbolt", setBoltEquipPoints__16cBEBoltInterfaceiii);
 #ifdef SKIP_ASM
 /**
- * Sets short +0xC (equip points) of a bolt definition in the bolt database cBELibrary_boltDB (cBEBoltDB_setBoltEquipPoints).
+ * Sets short +0xC (equip points) of a bolt definition in the bolt database cBELibrary_boltDB (cBEBoltDB::setBoltEquipPoints).
  *
  * Nothing calls it.
  *

@@ -32,17 +32,17 @@ static inline tBEProfileBolt* getEntry_14AFB0(cBECharProfileDB* p, int idx)
     return 0;
 }
 
-extern "C" tBEBoltDef* cBEBoltDB_getCharBolts(cBEBoltDB* self, int i);
-extern "C" int cBEBoltDB_findBoltIndex(cBEBoltDB* self, int g, int key);
+extern "C" tBEBoltDef* getCharBolts__9cBEBoltDBi(cBEBoltDB* self, int i);
+extern "C" int findBoltIndex__9cBEBoltDBii(cBEBoltDB* self, int g, int key);
 #endif
-extern "C" void* cBEBoltDB_load(cBEBoltDB*);
+extern "C" void* load__9cBEBoltDB(cBEBoltDB*);
 #ifdef SKIP_ASM
-extern "C" void cBEBoltDB_setBoltModelPart(cBEBoltDB* db, int groupId, int boltId, int value);
-extern "C" void cBEBoltDB_setBoltEquipPoints(cBEBoltDB* db, int groupId, int boltId, int value);
+extern "C" void setBoltModelPart__9cBEBoltDBiii(cBEBoltDB* db, int groupId, int boltId, int value);
+extern "C" void setBoltEquipPoints__9cBEBoltDBiii(cBEBoltDB* db, int groupId, int boltId, int value);
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_loadFile);
+INCLUDE_ASM("be/bedbbolt", loadFile__9cBEBoltDB);
 #ifdef SKIP_ASM
 extern "C" int FILE_loadatz(const char* name, void* buf, int size);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -57,7 +57,7 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
  * (+0x10, +0x28), then one word and the string pool (+0x14).
  *
  * Every non-zero string field of a definition (+0x14, the four at +0x18, +0x28, +0x2C, +0x30) is an offset + 1 into the
- * pool and becomes a pointer. cBEBoltDB_load calls it.
+ * pool and becomes a pointer. cBEBoltDB::load calls it.
  *
  */
 void cBEBoltDB::loadFile()
@@ -107,7 +107,7 @@ void cBEBoltDB::loadFile()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_buildChildTables);
+INCLUDE_ASM("be/bedbbolt", buildChildTables__9cBEBoltDB);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
 
@@ -163,13 +163,13 @@ void cBEBoltDB::buildChildTables()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_indexCharBolts);
+INCLUDE_ASM("be/bedbbolt", indexCharBolts__9cBEBoltDB);
 #ifdef SKIP_ASM
 /**
  * Counts the bolt definitions per group and records each group's first index (+0x2C and +0xA4, by byte +0x0).
  *
  * Assumes the definitions are sorted by group. Unlike its three siblings it does not clear the counts first;
- * cBEBoltDB_freeData clears them before the first load.
+ * cBEBoltDB::freeData clears them before the first load.
  */
 void cBEBoltDB::indexCharBolts()
 {
@@ -187,7 +187,7 @@ void cBEBoltDB::indexCharBolts()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_indexRules);
+INCLUDE_ASM("be/bedbbolt", indexRules__9cBEBoltDB);
 #ifdef SKIP_ASM
 /**
  * Counts the bolt database's 12-byte records (+0x8, count +0x20) per group and records each group's first index (+0x20C
@@ -212,7 +212,7 @@ void cBEBoltDB::indexRules()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_indexPairs);
+INCLUDE_ASM("be/bedbbolt", indexPairs__9cBEBoltDB);
 #ifdef SKIP_ASM
 /**
  * Counts the bolt database's 8-byte records at +0xC (count +0x24) per group and records each group's first index
@@ -238,7 +238,7 @@ void cBEBoltDB::indexPairs()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_indexGroups);
+INCLUDE_ASM("be/bedbbolt", indexGroups__9cBEBoltDB);
 #ifdef SKIP_ASM
 /**
  * Counts the bolt database's 8-byte records at +0x10 (count +0x28) per group and records each group's first index
@@ -264,12 +264,12 @@ void cBEBoltDB::indexGroups()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_setBoltModelPart);
+INCLUDE_ASM("be/bedbbolt", setBoltModelPart__9cBEBoltDBiii);
 #ifdef SKIP_ASM
 /**
- * Sets byte +0x10 of the bolt definition with id @p key in group @p groupId (found with cBEBoltDB_findBoltIndex).
+ * Sets byte +0x10 of the bolt definition with id @p key in group @p groupId (found with cBEBoltDB::findBoltIndex).
  *
- * No check for a missing bolt. Only cBEBoltInterface_setBoltModelPart calls it.
+ * No check for a missing bolt. Only cBEBoltInterface::setBoltModelPart calls it.
  *
  * @param groupId  the group (a character ID)
  * @param key  the bolt id
@@ -284,7 +284,7 @@ void cBEBoltDB::setBoltModelPart(int groupId, int key, int value)
 INCLUDE_ASM("be/bedbbolt", func_0014C590);
 #ifdef SKIP_ASM
 /**
- * Sets byte +0x1 of the bolt definition with id @p key in group @p groupId (found with cBEBoltDB_findBoltIndex).
+ * Sets byte +0x1 of the bolt definition with id @p key in group @p groupId (found with cBEBoltDB::findBoltIndex).
  *
  * No check for a missing bolt. Only func_0014BE00 calls it.
  *
@@ -298,12 +298,12 @@ void cBEBoltDB::func_0014C590(int groupId, int key, int value)
 }
 #endif
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_setBoltEquipPoints);
+INCLUDE_ASM("be/bedbbolt", setBoltEquipPoints__9cBEBoltDBiii);
 #ifdef SKIP_ASM
 /**
- * Sets short +0xC (equip points) of the bolt definition with id @p key in group @p groupId (found with cBEBoltDB_findBoltIndex).
+ * Sets short +0xC (equip points) of the bolt definition with id @p key in group @p groupId (found with cBEBoltDB::findBoltIndex).
  *
- * No check for a missing bolt. Only cBEBoltInterface_setBoltEquipPoints calls it.
+ * No check for a missing bolt. Only cBEBoltInterface::setBoltEquipPoints calls it.
  *
  * @param groupId  the group (a character ID)
  * @param key  the bolt id
@@ -316,7 +316,7 @@ void cBEBoltDB::setBoltEquipPoints(int groupId, int key, int value)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_cBEBoltDB);
+INCLUDE_ASM("be/bedbbolt", __9cBEBoltDB);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty bolt database: clears its pointers and counts (+0x0 to +0x28).
@@ -354,15 +354,15 @@ cBEBoltDB::~cBEBoltDB()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_load);
+INCLUDE_ASM("be/bedbbolt", load__9cBEBoltDB);
 #ifdef SKIP_ASM
 /**
  * Loads the bolt database unless it is already loaded (+0x10 set), then rebuilds its group indexes.
  *
- * Frees any old data (cBEBoltDB_freeData), loads the bolts file (cBEBoltDB_loadFile) and runs cBEBoltDB_indexCharBolts, cBEBoltDB_indexRules,
- * cBEBoltDB_indexPairs and cBEBoltDB_indexGroups. When definitions were already present (+0x4 non-null before), it then copies flag
- * 0x4 into flag 0x10 of every bolt entry of profiles 0-2, characters 0-9, as cBEBoltInterface_restoreVisibleFlags does. cBELibrary_loadData
- * and cBEBoltInterface_loadBoltDB call it.
+ * Frees any old data (cBEBoltDB::freeData), loads the bolts file (cBEBoltDB::loadFile) and runs cBEBoltDB::indexCharBolts, cBEBoltDB::indexRules,
+ * cBEBoltDB::indexPairs and cBEBoltDB::indexGroups. When definitions were already present (+0x4 non-null before), it then copies flag
+ * 0x4 into flag 0x10 of every bolt entry of profiles 0-2, characters 0-9, as cBEBoltInterface::restoreVisibleFlags does. cBELibrary::loadData
+ * and cBEBoltInterface::loadBoltDB call it.
  *
  * @return no meaningful value; the body sets none
  */
@@ -649,19 +649,19 @@ void cBEBoltDB::func_0014C7A0()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_refreshVisibleBolts);
+INCLUDE_ASM("be/bedbbolt", refreshVisibleBolts__9cBEBoltDB);
 #ifdef SKIP_ASM
-extern "C" tBEBoltPair* cBEBoltDB_getCharPairs(cBEBoltDB* self, int i);
+extern "C" tBEBoltPair* getCharPairs__9cBEBoltDBi(cBEBoltDB* self, int i);
 
 
 /**
  * Re-derives the equipped flags of every character's bolts and rebuilds the bolt database's indexes.
  *
  * For profiles 0-2 and characters 0-9: sets flag 0x10 on every bolt entry that has flag 0x4; for each of the
- * character's 8-byte records at +0xC (cBEBoltDB_getCharPairs, count cBEBoltDB_getNumCharPairs), when the bolt in its first short (+0x4) has
+ * character's 8-byte records at +0xC (cBEBoltDB::getCharPairs, count cBEBoltDB::getNumCharPairs), when the bolt in its first short (+0x4) has
  * flag 0x4, sets 0x10 on the bolt in its second (+0x6) unless that is -1; then sets 0x10 on bolt 4. Finally calls
- * func_0014C7A0 and the four group builders (cBEBoltDB_indexCharBolts, cBEBoltDB_indexRules, cBEBoltDB_indexPairs, cBEBoltDB_indexGroups). The game
- * loader calls it through cBEBoltInterface_refreshVisibleBolts.
+ * func_0014C7A0 and the four group builders (cBEBoltDB::indexCharBolts, cBEBoltDB::indexRules, cBEBoltDB::indexPairs, cBEBoltDB::indexGroups). The game
+ * loader calls it through cBEBoltInterface::refreshVisibleBolts.
  */
 void cBEBoltDB::refreshVisibleBolts()
 {
@@ -699,7 +699,7 @@ void cBEBoltDB::refreshVisibleBolts()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_freeData);
+INCLUDE_ASM("be/bedbbolt", freeData__9cBEBoltDB);
 #ifdef SKIP_ASM
 /**
  * Frees the bolt database's data and clears its tables.
@@ -739,7 +739,7 @@ void cBEBoltDB::freeData()
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_getBoltDefIndex);
+INCLUDE_ASM("be/bedbbolt", getBoltDefIndex__9cBEBoltDBP10tBEBoltDef);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /**
@@ -781,12 +781,12 @@ done:
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_findBoltIndex);
+INCLUDE_ASM("be/bedbbolt", findBoltIndex__9cBEBoltDBii);
 #ifdef SKIP_ASM
 /**
  * Returns the index of the bolt definition with id @p key in group @p groupId.
  *
- * Uses the group's id-to-index table (+0x4DC, built by cBEBoltDB_buildChildTables) when it exists, else searches the group (+0x2C
+ * Uses the group's id-to-index table (+0x4DC, built by cBEBoltDB::buildChildTables) when it exists, else searches the group (+0x2C
  * count, +0xA4 first) for a matching id (+0x4).
  *
  * @param groupId  the group (a character ID)
@@ -812,7 +812,7 @@ int cBEBoltDB::findBoltIndex(int groupId, int key)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_countChildBolts);
+INCLUDE_ASM("be/bedbbolt", countChildBolts__9cBEBoltDBii);
 #ifdef SKIP_ASM
 /**
  * Returns how many bolt definitions in group @p groupId have bolt @p key as their parent (short +0x6).
@@ -846,7 +846,7 @@ int cBEBoltDB::countChildBolts(int groupId, int key)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_getFirstChildBolt);
+INCLUDE_ASM("be/bedbbolt", getFirstChildBolt__9cBEBoltDBii);
 #ifdef SKIP_ASM
 /**
  * Returns the first bolt definition in group @p groupId whose parent (short +0x6) is @p key.
@@ -880,14 +880,14 @@ tBEBoltDef* cBEBoltDB::getFirstChildBolt(int groupId, int key)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_collectChildBolts);
+INCLUDE_ASM("be/bedbbolt", collectChildBolts__9cBEBoltDBiiPP10tBEBoltDefii);
 #ifdef SKIP_ASM
 /**
  * Collects the bolt definitions under bolt @p key in group @p groupId into @p out and returns how many.
  *
  * Takes every definition whose parent (short +0x6) is @p key and, while @p depth is not 0, recurses into its children
  * (by its id, +0x4) with depth - 1; a definition with flag 0x20 (+0x34) is only descended into when @p all is set. Uses
- * the child tables (cBEBoltDB_getFirstChildBolt, +0x11C) when present and @p key is not kNoBoltID, else searches the group, stopping
+ * the child tables (cBEBoltDB::getFirstChildBolt, +0x11C) when present and @p key is not kNoBoltID, else searches the group, stopping
  * at a larger parent id. beintecon passes depth -1 (no limit) and all 1.
  *
  * @param groupId  the group (a character ID)
@@ -939,13 +939,13 @@ int cBEBoltDB::collectChildBolts(int groupId, int key, tBEBoltDef** out, int dep
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_collectCategoryBolts);
+INCLUDE_ASM("be/bedbbolt", collectCategoryBolts__9cBEBoltDBiiPP10tBEBoltDefii);
 #ifdef SKIP_ASM
 /**
  * Collects the bolt definitions under @p key in group @p groupId by the short at +0x8 into @p out and returns how many.
  *
  * Takes every definition of the group whose short +0x8 equals @p key and, while @p depth is not 0, recurses with its id
- * (+0x4) and depth - 1; one with flag 0x20 (+0x34) is only descended into when @p all is set. Unlike cBEBoltDB_collectChildBolts it
+ * (+0x4) and depth - 1; one with flag 0x20 (+0x34) is only descended into when @p all is set. Unlike cBEBoltDB::collectChildBolts it
  * always scans the whole group. The equip screen lists a category's items with it (depth -1).
  *
  * @param groupId  the group (a character ID)
@@ -977,12 +977,12 @@ int cBEBoltDB::collectCategoryBolts(int groupId, int key, tBEBoltDef** out, int 
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_isBoltAncestor);
+INCLUDE_ASM("be/bedbbolt", isBoltAncestor__9cBEBoltDBP10tBEBoltDefi);
 #ifdef SKIP_ASM
 /**
  * Returns whether bolt @p key is an ancestor of a bolt definition by the parent links (short +0x6).
  *
- * Walks up from @p boltDef: its parent is found with cBEBoltDB_findBoltIndex in the definition's group (byte +0x0); the walk stops at
+ * Walks up from @p boltDef: its parent is found with cBEBoltDB::findBoltIndex in the definition's group (byte +0x0); the walk stops at
  * parent kNoBoltID or a missing definition. The cheat codes use it to find the items under kBolt_boardGroup.
  *
  * @param boltDef  the bolt definition to start from, or null
@@ -1008,7 +1008,7 @@ int cBEBoltDB::isBoltAncestor(tBEBoltDef* boltDef, int key)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_getNumCharBolts__FPvi);
+INCLUDE_ASM("be/bedbbolt", getNumCharBolts__9cBEBoltDBi);
 #ifdef SKIP_ASM
 /**
  * Returns how many bolt definitions group @p i has (+0x2C + i * 4 of the bolt database).
@@ -1023,7 +1023,7 @@ int cBEBoltDB::getNumCharBolts(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_getCharBolts);
+INCLUDE_ASM("be/bedbbolt", getCharBolts__9cBEBoltDBi);
 #ifdef SKIP_ASM
 /**
  * Returns the first bolt definition of group @p i, or null when the group is empty.
@@ -1043,10 +1043,10 @@ tBEBoltDef* cBEBoltDB::getCharBolts(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_getCharBolts1);
+INCLUDE_ASM("be/bedbbolt", getCharBolts1__9cBEBoltDBi);
 #ifdef SKIP_ASM
 /**
- * Returns the first bolt definition of group @p i, or null when the group is empty (same body as cBEBoltDB_getCharBolts).
+ * Returns the first bolt definition of group @p i, or null when the group is empty (same body as cBEBoltDB::getCharBolts).
  *
  * Nothing calls it.
  *
@@ -1063,7 +1063,7 @@ tBEBoltDef* cBEBoltDB::getCharBolts1(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_getCharBoltsStart);
+INCLUDE_ASM("be/bedbbolt", getCharBoltsStart__9cBEBoltDBi);
 #ifdef SKIP_ASM
 /**
  * Returns the index of group @p groupId's first bolt definition (+0xA4 + groupId * 4 of the bolt database).
@@ -1079,7 +1079,7 @@ int cBEBoltDB::getCharBoltsStart(int groupId)
 }
 #endif
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_getNumCharRules);
+INCLUDE_ASM("be/bedbbolt", getNumCharRules__9cBEBoltDBi);
 #ifdef SKIP_ASM
 /**
  * Returns how many 12-byte records (the table at +0x8) group @p groupId has (+0x20C + groupId * 4 of the bolt
@@ -1096,7 +1096,7 @@ int cBEBoltDB::getNumCharRules(int groupId)
 }
 #endif
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_countBoltRules);
+INCLUDE_ASM("be/bedbbolt", countBoltRules__9cBEBoltDBii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -1128,12 +1128,12 @@ int cBEBoltDB::countBoltRules(int groupId, int key)
 }
 #endif
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_findBoltRule);
+INCLUDE_ASM("be/bedbbolt", findBoltRule__9cBEBoltDBii);
 #ifdef SKIP_ASM
-extern "C" void* cBEBoltDB_findBoltRules(void*, int, int, int*);
+extern "C" void* findBoltRules__9cBEBoltDBiiPi(void*, int, int, int*);
 
 /**
- * Returns group @p groupId's first 12-byte record with key @p key (cBEBoltDB_findBoltRules, dropping the count).
+ * Returns group @p groupId's first 12-byte record with key @p key (cBEBoltDB::findBoltRules, dropping the count).
  *
  * Nothing calls it.
  *
@@ -1144,11 +1144,11 @@ extern "C" void* cBEBoltDB_findBoltRules(void*, int, int, int*);
 void* cBEBoltDB::findBoltRule(int groupId, int key)
 {
     int count;
-    return cBEBoltDB_findBoltRules(this, groupId, key, &count);
+    return findBoltRules__9cBEBoltDBiiPi(this, groupId, key, &count);
 }
 #endif
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_findBoltRules);
+INCLUDE_ASM("be/bedbbolt", findBoltRules__9cBEBoltDBiiPi);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Finds the first entry with this key in a sorted bucket; also counts matches.
@@ -1194,7 +1194,7 @@ int cBEBoltDB::findBoltRules(int groupId, int wantKey, int* out)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_getBoltRules);
+INCLUDE_ASM("be/bedbbolt", getBoltRules__9cBEBoltDBiiiPi);
 #ifdef SKIP_ASM
 /**
  * Returns group @p groupId's first 12-byte record with key @p key whose flag byte (+0x1) is set or clear as @p want
@@ -1237,7 +1237,7 @@ tBEBoltRule* cBEBoltDB::getBoltRules(int groupId, int key, int want, int* out)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_getNumCharPairs__FPvi);
+INCLUDE_ASM("be/bedbbolt", getNumCharPairs__9cBEBoltDBi);
 #ifdef SKIP_ASM
 /**
  * Returns how many 8-byte records of the table at +0xC group @p i has (+0x2FC + i * 4 of the bolt database).
@@ -1252,12 +1252,12 @@ int cBEBoltDB::getNumCharPairs(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_getCharPairs);
+INCLUDE_ASM("be/bedbbolt", getCharPairs__9cBEBoltDBi);
 #ifdef SKIP_ASM
 /**
  * Returns group @p i's first 8-byte record of the table at +0xC, or null when it has none.
  *
- * cBEBoltDB_refreshVisibleBolts reads the records as (bolt, bolt) pairs at +0x4 and +0x6.
+ * cBEBoltDB::refreshVisibleBolts reads the records as (bolt, bolt) pairs at +0x4 and +0x6.
  *
  * @param i  the group (a character ID)
  * @return the first record, or null
@@ -1272,7 +1272,7 @@ tBEBoltPair* cBEBoltDB::getCharPairs(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_getNumCharGroups__FPvi);
+INCLUDE_ASM("be/bedbbolt", getNumCharGroups__9cBEBoltDBi);
 #ifdef SKIP_ASM
 /**
  * Returns how many 8-byte records of the table at +0x10 group @p i has (+0x3EC + i * 4 of the bolt database).
@@ -1287,7 +1287,7 @@ int cBEBoltDB::getNumCharGroups(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/bedbbolt", cBEBoltDB_getCharGroups);
+INCLUDE_ASM("be/bedbbolt", getCharGroups__9cBEBoltDBi);
 #ifdef SKIP_ASM
 /**
  * Returns group @p i's first 8-byte record of the table at +0x10, or null when it has none.

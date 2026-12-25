@@ -204,7 +204,7 @@ static inline int IsHash_001B10F8(int id, char* name) { return id == GetHashValu
 /**
  * Sets up the rider-select widgets as the screen creates them.
  *
- * "LBChallengerSelect" loses attribute bit 0, gets the ten riders' names (cBECharacterInterface_getShortNameByCharacter on the character interface
+ * "LBChallengerSelect" loses attribute bit 0, gets the ten riders' names (cBECharacterInterface::getShortNameByCharacter on the character interface
  * for each id in cFEStateCharSelect::characterOrder), becomes visible, is preset to the player's current rider (stored
  * in miCharID) and is kept in mpLBChallengerSelect (then slot 24 with 1). "TextOpponentSelect" gets the str_sp text
  * and colour (1, 0, 0, 0).
@@ -250,7 +250,7 @@ static inline int IsHash1B1280(int id, char* name) { return id == GetHashValue32
  * Handles the rider-select widgets: confirm the pick, back out or cancel, and preview a changed pick.
  *
  * A null widget is ignored. kONNEXT, unless already confirmed or without the online game cSetupMan::mSetupMan: resets
- * the player interface (cBENewPlayerInterface_setPlayerCheatCharID, then its slot 1) when the pick differs from
+ * the player interface (cBENewPlayerInterface::setPlayerCheatCharID, then its slot 1) when the pick differs from
  * miCharID, sends the pick (cSetupMan_confirmCharacter), records mCurrentCtrl in miConfirmCtrl, makes the widget static, locks the
  * screen (cFEStateOnlineCharacterSelect_moveFrameLayer(1, 0)) and sets mbConfirmed. kONPREV asks "kT_POPUPCMNCancelChallenge" (yes / no, id 0x838)
  * before a pick is confirmed, else withdraws it (cSetupMan_unconfirmCharacter), unlocks and clears mbConfirmed. kONCHANGE on
@@ -429,7 +429,7 @@ struct cUIText;
 /**
  * Shows the opponent's rider name in "TextOpponentSelect".
  *
- * Only with a screen. Makes the text visible (not null-checked) and sets it to the name cBECharacterInterface_getShortNameByCharacter returns for the
+ * Only with a screen. Makes the text visible (not null-checked) and sets it to the name cBECharacterInterface::getShortNameByCharacter returns for the
  * character id (back-end interface 2).
  *
  * @param player  the opponent's character id
@@ -580,7 +580,7 @@ extern char str_0RightAttribute[];
  * would format a null pointer). The panel is the widget named after the rider plus "R" or "L" ("mobyR"); it gets
  * setVisible (@p show). When shown, the right side reads the opponent's 7 attributes (oppCharacterAttributes,
  * cBENetworkInterface_networkOpt.oppCharacterAttributes); the left side uses 40 for each in
- * a ranked game (cBENetworkInterface_networkOpt.bIsRankedGame), else player 0's attributes for this rider (cBEStatInterface_getHumanSpeed .. cBEStatInterface_getHumanStability). Attribute i
+ * a ranked game (cBENetworkInterface_networkOpt.bIsRankedGame), else player 0's attributes for this rider (cBEStatInterface::getHumanSpeed .. cBEStatInterface::getHumanStability). Attribute i
  * goes to "<i>RightValue" / "<i>LeftValue" as value / 5 (made visible) and to the progress bar "<i>RightAttribute" /
  * "<i>LeftAttribute" (mNumValues 55, cUIProgress_setValue). The widget names are built by writing the digit into those
  * shared string globals.

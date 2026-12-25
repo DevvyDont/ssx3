@@ -57,7 +57,7 @@ INCLUDE_ASM("fe/festatelodgeriderdetail", cFEStateLodgeRiderDetail_onCreateScree
 /**
  * Opens the rider-details screen ("155rider_details_conquer") and checks for unlocked cheat characters.
  *
- * Keeps the screen at 0x40 and sets 0x48 (On Tour mbCheatCharEnable) to 1, or to 0 when cBERewardInterface_getNumOwnedCheatChars() on
+ * Keeps the screen at 0x40 and sets 0x48 (On Tour mbCheatCharEnable) to 1, or to 0 when cBERewardInterface::getNumOwnedCheatChars() on
  * the reward interface (13) counts no unlocked cheat characters (ids 10-29) for the user and their character.
  */
 void cFEStateLodgeRiderDetail::onCreateScreen()
@@ -89,8 +89,8 @@ static inline int IsK1F4108(int id, char* s)
  * Applies the rider-details popups when they close: the chosen cheat character or a new player name.
  *
  * Only kONPOPUPDESTROY. From the popup named "131cheat_char" with its confirm word (+0x74) set, stores its choice
- * (+0x70) as the user's cheat character (cBENewPlayerInterface_setPlayerCheatCharID); from a popup with state id 0 (the keyboard) that was
- * accepted (+0x5C) with a non-empty text (+0x74), sets the user's player name (cBENewPlayerInterface_setPlayerName). The player
+ * (+0x70) as the user's cheat character (cBENewPlayerInterface::setPlayerCheatCharID); from a popup with state id 0 (the keyboard) that was
+ * accepted (+0x5C) with a non-empty text (+0x74), sets the user's player name (cBENewPlayerInterface::setPlayerName). The player
  * interface's vtable slot 1 is then called, probably to commit the change.
  *
  * @param popup  the popup state that sent the event
@@ -124,13 +124,13 @@ void cFEStateLodgeRiderDetail::onPopupEvent(cUIState* popup, unsigned int event)
 INCLUDE_ASM("fe/festatelodgeriderdetail", cFEStateLodgeRiderDetail_onWidgetCreate);
 #ifdef SKIP_ASM
 int cBENewPlayerInterface_getRiderCharID(void* self, int riderIndex)
-    __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
+    __asm__("getRiderCharID__C21cBENewPlayerInterfacei");
 struct cUIText;
 
 /**
  * Numbers the rider-details options and shows the rider's name.
  *
- * "Option_1" to "Option_7" get misc data 9 to 15; "rider name" shows, as ASCII, cBECharacterInterface_getShortNameByCharacter()'s record (BE
+ * "Option_1" to "Option_7" get misc data 9 to 15; "rider name" shows, as ASCII, cBECharacterInterface::getShortNameByCharacter()'s record (BE
  * interface 2) for the character of human rider 0.
  *
  * @param w  the widget just created (its hash name is at +0x38)

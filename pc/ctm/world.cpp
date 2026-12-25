@@ -82,8 +82,10 @@ extern "C" void cWScriptMan_purgeMissions(void* a);
 extern "C" void cWScriptMan_setupMissions(void* a);
 extern "C" void cBENewPlayerInterface_setLastHub(void* player, int a, int b);
 extern "C" void cBENewPlayerInterface_setFirstTimeOnTrack(void* iface, int a1, int a2, int a3);
-extern "C" void cBENewPlayerInterface_setIsFirstTimeWC(void* iface, int i, int a);    // round K14 (S13)
-extern "C" int cBENewPlayerInterface_isFirstTimeWC(void* iface, int i);
+extern "C" void cBENewPlayerInterface_setIsFirstTimeWC(void* iface, int i, int a)
+    __asm__("setIsFirstTimeWC__21cBENewPlayerInterfaceii");    // round K14 (S13)
+extern "C" int cBENewPlayerInterface_isFirstTimeWC(void* iface, int i)
+    __asm__("isFirstTimeWC__C21cBENewPlayerInterfacei");
 extern "C" int cWScriptMan_isLocalMissionActive(void* self);
 extern "C" void cWScriptMan_doMissionCmd(void* p, int a, int b, int c);
 extern "C" int cOVStateManager_pauseOverlayActive(void);

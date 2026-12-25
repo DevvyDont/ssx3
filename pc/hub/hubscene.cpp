@@ -42,10 +42,13 @@
 
 extern "C" void cRiderAnimBase_reset(void* anim) __asm__("reset__14cRiderAnimBase");
 extern "C" void cRiderAnimBase_play(void* anim, int id, bool a2, float t);
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int profileIndex, int characterId);
-extern "C" bool cBECharProfileDB_setBoltVisible(void* prof, int idx, int on);
-extern "C" int cBECharProfileDB_showDefaultBolts(void* prof);
-extern "C" bool cBECharProfileDB_reapplyBoltRules(void* prof, int* out);
+extern "C" void* cBEBoltInterface_getCharProfile(void* self, int profileIndex, int characterId)
+    __asm__("getCharProfile__16cBEBoltInterfaceii");
+extern "C" bool cBECharProfileDB_setBoltVisible(void* prof, int idx, int on)
+    __asm__("setBoltVisible__16cBECharProfileDBii");
+extern "C" int cBECharProfileDB_showDefaultBolts(void* prof) __asm__("showDefaultBolts__16cBECharProfileDB");
+extern "C" bool cBECharProfileDB_reapplyBoltRules(void* prof, int* out)
+    __asm__("reapplyBoltRules__16cBECharProfileDBPi");
 extern int kBolt_Num;
 // <stdlib.h> / <math.h> clash with the game's common.h (int64_t): declared here, as other pc/ units do
 extern "C" char* getenv(const char* name);
@@ -55,7 +58,7 @@ extern "C" float sinf(float x);
 extern "C" float cosf(float x);
 extern "C" float tanf(float x);
 extern "C" float atanf(float x);
-extern "C" void* cBEBoltInterface_getThis(void);
+extern "C" void* cBEBoltInterface_getThis(void) __asm__("getThis__16cBEBoltInterface");
 extern "C" int BXFILE_sizez(const char* name);
 extern cBoltFileIndexManager* cBoltFileIndexManager_instance;
 extern int cFEStateCharEquip_polyLimit;
@@ -340,7 +343,7 @@ void BuildLook(int fe, int character, const unsigned short* items)
     int refused = PcHubLookBuild(l.rec, kPcHubLookProfile + fe, character, items, &first);
     // Round H7 (HUB.md section 22.1): the record above is the race's (the load's refresh: each pair's second bolt and
     // bolt 4, the MComm, shown too); its hash goes to the log, which the race's own line must equal. The front end
-    // shows a record as its load sequence leaves it (cBEBoltInterface_restoreVisibleFlags: shown = flag 4), so the
+    // shows a record as its load sequence leaves it (cBEBoltInterface::restoreVisibleFlags: shown = flag 4), so the
     // race-only parts (the MComm in hand, the race's hands and head without the face and finger animation) stay off.
     l.shownHash = PcHubLookShown(l.rec, &l.shown);
     l.rec->restoreVisibleFlags();

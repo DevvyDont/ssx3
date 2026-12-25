@@ -1316,7 +1316,7 @@ extern sColour kWipeoutRecoverFillColour;
  * Draws the wipeout recovery meter: a square-button icon, a capped horizontal bar and its fill, plus the RECOVER help
  * line when @p icon is set.
  *
- * The controller mapping (cBENewPlayerInterface_getControllerMapping on back-end interface 1) of panel @p idx's rider
+ * The controller mapping (cBENewPlayerInterface::getControllerMapping on back-end interface 1) of panel @p idx's rider
  * (the aiIndex at +0x48 + idx * 0x8C) picks between two variants. With @p icon nonzero, element 55 of @p elems (+0x7BC)
  * gives position, scale and colour for drawTextPictLine, which draws the text-and-picture line at +0x6AC (mapping 0) or
  * the one at +0x7F8 (otherwise); cOVStateHUD1P_onCreateScreen builds both from "RECOVER = @square".
@@ -2238,8 +2238,8 @@ extern sColour kMissionStatusCompleteColour;
 extern sColour kMissionStatusIncompleteColour;
 extern sColour kMissionIDColour;
 extern char str_pct_d_j[];
-extern "C" int cBEMissionInterface_isMissionCompleted(void*, int);
-extern "C" int cBEMissionInterface_getMissionIdx(void*, int);
+extern "C" int isMissionCompleted__C19cBEMissionInterfaceUi(void*, int);
+extern "C" int getMissionIdx__C19cBEMissionInterfaceUi(void*, int);
 extern "C" void cFont_centertextf(void* font, float x, float y, const char* fmt, ...);
 
 static inline void PrintAt_FD38(void* font, float x, float y, const t2Vector& off, float f, int n)
@@ -2256,8 +2256,8 @@ static inline float* scaleP() { return &cOVStateHUD1P_renderMissionIndicator_sca
  * colour; cOVStateHUD1P_calcElemPos places it with its alignment and no reflection at scale (1, 1) (the function-static cOVStateHUD1P_renderMissionIndicator_scale
  * / D_004A5B3C), on the element's layer. The circle "bigcCIRC" (icons[15], +0x4D0) is 34 by 34 (D_004A5B40 /
  * D_004A5B44) at offset (6, 6) (cOVStateHUD1P_renderMissionIndicator_circleOffset / D_004A5B34), one layer up, in kMissionStatusCompleteColour when
- * cBEMissionInterface_isMissionCompleted (back-end interface 10) says so, else in kMissionStatusIncompleteColour. The number is
- * cBEMissionInterface_getMissionIdx's index of the mission in cBELibrary_missionInfo plus 1, printed "%d" with cFont_centertextf, centred
+ * cBEMissionInterface::isMissionCompleted (back-end interface 10) says so, else in kMissionStatusIncompleteColour. The number is
+ * cBEMissionInterface::getMissionIdx's index of the mission in cBELibrary_missionInfo plus 1, printed "%d" with cFont_centertextf, centred
  * on the element position + (23, 23) in kMissionIDColour with the HUD font (+0x42C) at 0.776 times BaseScale, three layers
  * up; the font Scale is then restored. The three statics are set once under the guards cOVStateHUD1P_renderMissionIndicator_scaleInitFlag, cOVStateHUD1P_renderMissionIndicator_circleOffsetInitFlag and
  * D_004A4EA4. The local half first holds half the circle size, then the element's placed position.
@@ -2298,7 +2298,7 @@ extern "C" void cOVStateHUD1P_renderMissionIndicator(cOVStateHUD1P* self, char* 
     *w = (*w & ~0x3E0) | ((drawLayer << 5) & 0x3E0);
     cOVStateHUD1P_renderBitmap(((char*)self), (int)self->mpGenTexElem[14], &half, &size, scaleP(), &col);
     void* be = cBE_getInterface_Fv(cBE_getBE(), 10);
-    if (cBEMissionInterface_isMissionCompleted(be, (int)self->mLastMissionID) == 0) {
+    if (isMissionCompleted__C19cBEMissionInterfaceUi(be, (int)self->mLastMissionID) == 0) {
         col = kMissionStatusIncompleteColour;
     } else {
         col = kMissionStatusCompleteColour;
@@ -2309,7 +2309,7 @@ extern "C" void cOVStateHUD1P_renderMissionIndicator(cOVStateHUD1P* self, char* 
     *w = (*w & ~0x3E0) | (((++drawLayer) << 5) & 0x3E0);
     cOVStateHUD1P_renderBitmap(((char*)self), (int)self->mpGenTexElem[15], &circlePos, &D_004A5B40, scaleP(), &col);
     float halfTextHeight = (float)self->mpHUDFont->MaxCharHeight * self->mpHUDFont->BaseScale[1] * 0.38805678486824036f;
-    int n = cBEMissionInterface_getMissionIdx(be, (int)self->mLastMissionID);
+    int n = getMissionIdx__C19cBEMissionInterfaceUi(be, (int)self->mLastMissionID);
     col = kMissionIDColour;
     *(sColour*)&self->mpHUDFont->Color[0] = col;
     char* hudFont = (char*)self->mpHUDFont;

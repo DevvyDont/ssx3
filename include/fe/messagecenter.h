@@ -103,7 +103,7 @@ struct sMessageListEntry {
 CHECK_SIZE(sMessageListEntry, 0x8);
 
 // The human rider's message list (struct and member names ours): getMessageList returns it (a record inside the rider's
-// career data, cBENewPlayerInterface_getRiderMessages).
+// career data, cBENewPlayerInterface::getRiderMessages).
 struct sMessageList {
     sMessageListEntry entries[25];  // 0x00 [U] queueMessage appends, removeMessageAt moves the later entries down
     int readMask;                   // 0xC8 [U] bit i set: entry i was read (queueMessage clears the new entry's bit,

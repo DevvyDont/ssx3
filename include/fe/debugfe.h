@@ -106,7 +106,7 @@ RETAIL_VTABLE_ALIAS("_vt$8cDebugFE", "cDebugFE_vtbl")
 
 // cTrackFileMan: the debug front end's track list - up to 256 track locations ("data/worlds/<tag>.big" entries) with
 // their location id and whether each is a BAM location and a world-circuit start. scanLocations fills it from the
-// back end's 22 location files (cBENewRaceInterface_getLocationFile, tag "BAM"; checkLocation1 checks the bigfile),
+// back end's 22 location files (cBENewRaceInterface::getLocationFile, tag "BAM"; checkLocation1 checks the bigfile),
 // scanTrackIndex adds the names listed in an index file (location id 22); getNext/PrevLocation and
 // getNext/PrevWCBAMStartLocation step through it for the debug menu's track selector. Embedded by value in the debug
 // menu screen: cDebugMenuScreen_cDebugMenuScreen (fe/debugfe.cpp) calls cTrackFileMan_scanLocations(self + 0x4)

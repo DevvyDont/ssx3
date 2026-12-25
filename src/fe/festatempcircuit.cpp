@@ -184,7 +184,7 @@ INCLUDE_ASM("fe/festatempcircuit", cFEStateMPCircuit_getTopUnlockedPeakNum);
  * Returns the highest count, over the two human riders, of peaks 1 and 2 that carry the peak flag
  * cBENewPlayerInterface_isPeakLocked1 reports.
  *
- * For the first and second human (cBENewPlayerInterface_getHumanRider on back-end interface 1) it adds
+ * For the first and second human (cBENewPlayerInterface::getHumanRider on back-end interface 1) it adds
  * cBENewPlayerInterface_isPeakLocked1 for peaks 1 and 2 and keeps the largest sum (0-2). That interface's doc calls the
  * flag "locked"; for a function shaped like this the count reads more naturally as the number of unlocked peaks, so one
  * of the two may be named the wrong way round. Nothing in the program calls it.

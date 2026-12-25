@@ -870,7 +870,7 @@ void* cSectionMan::isPreLoadModeDone()
 //100%
 INCLUDE_ASM("main/sectionman", cSectionMan_changeMode);
 #ifdef SKIP_ASM
-extern "C" int* cBENewRaceInterface_getLocation(void* iface);
+extern "C" int* getLocation__C19cBENewRaceInterface(void* iface);
 
 /**
  * Finishes an event-mode switch: sets the location's sky, resets the AI if requested (mModeReset), notifies
@@ -878,7 +878,7 @@ extern "C" int* cBENewRaceInterface_getLocation(void* iface);
  */
 void cSectionMan::changeMode()
 {
-    setSky(*cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0)));
+    setSky(*getLocation__C19cBENewRaceInterface(cBE::getBE()->getInterface(0)));
     if (mModeReset != 0) {
         mModeReset = 0;
         SSXApp->Game->AI->restart(AIS_PreRace);

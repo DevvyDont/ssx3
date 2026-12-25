@@ -652,7 +652,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_AsyncLoadTrack);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-extern "C" tBELocationDB* cBENewRaceInterface_getLocation(void* iface);
+extern "C" tBELocationDB* getLocation__C19cBENewRaceInterface(void* iface);
 
 extern "C" void* ASYNCFILE_load_8B98(const char* name, int flags) __asm__("ASYNCFILE_load");
 extern "C" void cSSXScriptEngine_AsyncLoadScriptBank(cSSXScriptEngine* self, int slot, const char* name, int flags, int key, int a, int b);
@@ -666,7 +666,7 @@ extern "C" void cSSXScriptEngine_AsyncLoadScriptBank(cSSXScriptEngine* self, int
 // Loads the current profile's script file (counting it if found), then queues the profile's second script.
 void cSSXScriptEngine::AsyncLoadTrack()
 {
-    cBXString name(cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0))->fileName);
+    cBXString name(getLocation__C19cBENewRaceInterface(cBE::getBE()->getInterface(0))->fileName);
     cBXString path = "data/scripts/scdat.big|data/scripts/scfilter" + name + ".dat";
     void* handle = ASYNCFILE_load_8B98(path.Str, 0);
     mFilterTableAsyncHandle = handle;
@@ -2451,7 +2451,7 @@ done:
         return;
     }
     cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    tBELocationDB blk = *cBENewRaceInterface_getLocation(econ);
+    tBELocationDB blk = *getLocation__C19cBENewRaceInterface(econ);
     int first = mode == 0;
     int idx = players->getHumanRider(false);
     int result = players->isRivalChallengePlayed(idx, blk.segmentID, first);
@@ -2918,7 +2918,7 @@ extern "C" void cSSXScriptEngine_FillOrientationFromObjectOrientationInfo(cSSXSc
                               const t4Vector* off)
 {
     if (cat == cSSXScriptEngine::kAnchorSection_CurrentLocation) {
-        int k = cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0))->locationID;
+        int k = getLocation__C19cBENewRaceInterface(cBE::getBE()->getInterface(0))->locationID;
         cat = cSSXScriptEngine::locationSectionTable[k];
         PC_HOOK(track_anchor, k, &cat); // PC: an imported track's anchor section (pc/tracks/location.cpp)
         PC_HOOK(net_podium_anchor, &cat); // PC: a Marathon run's podium on its finish course (pc/net/podium.cpp)

@@ -6,17 +6,17 @@
 // medals, attributes, rider stats, messages, rewards and radio mode. The back end keeps them in the static array
 // cBELibrary_profileLib (0x004A6CA8): [3 profiles][10 characters]; cBEProfileLib_BackupCharProfile is one more (destroyed separately);
 // belibrary.cpp copies records to / from D_004B07F8. EA's source: d:/ssx/code/source/be/bedbprofile.cpp / .h (preview assert paths). Retail code: the decomp's
-// units be/bedbprofile.cpp (destructor, init, the bolt-on helpers cBECharProfileDB_applyStartingBolts ..
-// cBECharProfileDB_hasBoltFlags) and be/bedbprofile.cpp
+// units be/bedbprofile.cpp (destructor, init, the bolt-on helpers cBECharProfileDB::applyStartingBolts ..
+// cBECharProfileDB::hasBoltFlags) and be/bedbprofile.cpp
 // (getScoreStats .. updateMedalStats); most readers index cBELibrary_profileLib directly (be/beint*.cpp, belibrary.cpp).
 // Size 0xF88: [R] the static initialiser __sti__all_in_one_be_cpp (be/all_in_one_be) constructs and destroys the array
 // with a 0xF88 stride (cBELibrary_profileLib[3][10], 0x9B50 per profile; the inlined ctor sets the 525 bolt slots at
 // +0x290 to {-1, 0} and clears +0x288) and calls cBECharProfileDB::~cBECharProfileDB on each at exit; [U] every reader
 // multiplies the character by 0xF88 (3976).
-// The 64-bit `unsigned long` bitfield at 0x278 (cBECharProfileDB_init does ld/sd on it) makes the struct 8-aligned:
+// The 64-bit `unsigned long` bitfield at 0x278 (cBECharProfileDB::init does ld/sd on it) makes the struct 8-aligned:
 // 0xF84 bytes of members round up to 0xF88. No base classes, no vtable.
 //
-// A FLAT layout, like main/game.h. Tags: [R] cBECharProfileDB_init (sets or clears nearly every member), the destructor,
+// A FLAT layout, like main/game.h. Tags: [R] cBECharProfileDB::init (sets or clears nearly every member), the destructor,
 // the static initialiser; [U] how retail code uses the field; [O] SSX On Tour's DWARF (class cBECharProfileDB, size
 // 0xF98, and its member types): member names and, where they agree, order. On Tour adds strProfileName, mHighScores,
 // leaderBoard, the series records and more, and stores bools in 1 byte, so its offsets are not used.
@@ -39,7 +39,7 @@ CHECK_SIZE(tBEProfileCollectBits, 0xC);
 
 // One bolt-on (equipment item) slot. No On Tour counterpart; the type name follows the "Profile Bolts Map" tag.
 struct tBEProfileBolt {
-    short id;                       // 0x000 [R] the ctor: -1 (empty); [U] cBECharProfileDB_buildBoltList copies the item definition's id
+    short id;                       // 0x000 [R] the ctor: -1 (empty); [U] cBECharProfileDB::buildBoltList copies the item definition's id
     enum { kFlag_Visible = 0x10 };  // the character wears it (cBECharProfileDB::setBoltVisible)
     unsigned short flags;           // 0x002 [R] the ctor: 0; [U] 2, 4, kFlag_Visible, 0x20 (setBoltBought / C90 / BD0)
     tBEProfileBolt() : id(-1), flags(0) {}
@@ -49,39 +49,39 @@ CHECK_OFFSET(tBEProfileBolt, flags, 0x2);
 CHECK_SIZE(tBEProfileBolt, 0x4);
 
 // A bolt id that names no bolt (name ours): [R] tBEProfileBolt's constructor stores it in an empty slot; [U] a bolt
-// definition's parent id is kNoBoltID at the top level (cBEBoltDB_buildChildTables, cBEBoltDB_getFirstChildBolt, cBEBoltDB_collectChildBolts, cBEBoltDB_isBoltAncestor);
-// cBECharProfileDB_applyBoltRules's links use it for no target and no condition; cBERewardInterface_getRandomUnownedPeakBolt / cBERewardInterface_getRandomUnownedAwardBolt return it when no
+// definition's parent id is kNoBoltID at the top level (cBEBoltDB::buildChildTables, cBEBoltDB::getFirstChildBolt, cBEBoltDB::collectChildBolts, cBEBoltDB::isBoltAncestor);
+// cBECharProfileDB::applyBoltRules's links use it for no target and no condition; cBERewardInterface_getRandomUnownedPeakBolt / cBERewardInterface::getRandomUnownedAwardBolt return it when no
 // candidate is left, and cBERewardInterface_awardUser then logs no bolt.
 enum { kNoBoltID = -1 };
 
-// A bolt definition's group byte for a bolt in no group (name ours): [U] cBEBoltInterface_buildBoltModelFileName builds no file name for it and
+// A bolt definition's group byte for a bolt in no group (name ours): [U] cBEBoltInterface::buildBoltModelFileName builds no file name for it and
 // fills a name's '$' wildcards from the other bolts of the same group.
 enum { kNoBoltGroup = -1 };
 
 // One bolt-on (equipment item) definition in the back end's item database (name ours). The records are 0x38 bytes:
-// [R] cBEBoltDB_getCharBolts returns a character's first one as the table's base + index * 0x38 (cBEBoltDB_getNumCharBolts counts them),
+// [R] cBEBoltDB::getCharBolts returns a character's first one as the table's base + index * 0x38 (cBEBoltDB::getNumCharBolts counts them),
 // and every walker steps 0x38. Laid out through the members the matched code reads; belibrary, beintecon,
 // beintreward, feridermanager and lensfx still read the record through their own views.
 struct tBEBoltDef {
     signed char charID;             // 0x00 [P] the preview asserts "mpCharBolts[index].getCharID() == charID"
                                     //      (be/bedbbolt.h); [U] the group the bolt database sorts and counts the
-                                    //      definitions by (cBEBoltDB_indexCharBolts, cBEBoltDB_buildChildTables)
+                                    //      definitions by (cBEBoltDB::indexCharBolts, cBEBoltDB::buildChildTables)
     signed char variant;            // 0x01 (ours) [U] cFERider::updateAnimModelParts sets the model part's variant
                                     //      to it; func_0014C590 sets it; func_0014B2F8 / func_0014B378 take the
                                     //      definitions where it is 0
     signed char storeNum;           // 0x02 [U] the store that sells it: cFEStateCharEquip's store lists an item only
                                     //      when this equals its mStoreNum (cFEStateCharEquip_isStoreCategoryEmpty, cFEStateCharEquip_buildItemList)
-    signed char modelGroup;         // 0x03 (ours) [U] cBEBoltInterface_buildBoltModelFileName builds no file name
+    signed char modelGroup;         // 0x03 (ours) [U] cBEBoltInterface::buildBoltModelFileName builds no file name
                                     //      for kNoBoltGroup and fills '$' wildcards from the same group's bolts
     short id;                       // 0x04 [U] the item id: the index into cBECharProfileDB::mpBoltsMap (cRider::collectWornParts,
                                     //      cRider::OnStartObjectUse / OnEndObjectUse, beintecon, beintreward)
     short parentId;                 // 0x06 (ours) [U] the parent bolt's id, kNoBoltID at the top level:
-                                    //      cBEBoltDB_countChildBolts / getFirstChildBolt / collectChildBolts find a
-                                    //      bolt's children by it, cBEBoltDB_isBoltAncestor walks up
-    short categoryId;               // 0x08 (ours) [U] cBEBoltDB_collectCategoryBolts collects a category's bolts by it
+                                    //      cBEBoltDB::countChildBolts / getFirstChildBolt / collectChildBolts find a
+                                    //      bolt's children by it, cBEBoltDB::isBoltAncestor walks up
+    short categoryId;               // 0x08 (ours) [U] cBEBoltDB::collectCategoryBolts collects a category's bolts by it
     char unk_0A[0x2];               // 0x0A
-    short equipPoints;              // 0x0C (ours) [U] cBEBoltDB_setBoltEquipPoints sets it;
-                                    //      cBEBoltInterface_getUsedEquipPoints sums it over the equipped bolts
+    short equipPoints;              // 0x0C (ours) [U] cBEBoltDB::setBoltEquipPoints sets it;
+                                    //      cBEBoltInterface::getUsedEquipPoints sums it over the equipped bolts
     short price;                    // 0x0E [U] the price in tens of dollars (kBoltPriceBuiltIn below; the equip
                                     //      screen shows and charges it x 10 when positive)
     signed char modelPart;          // 0x10 [U] the rider model part it replaces: cRider::OnStartObjectUse hides it at
@@ -90,13 +90,13 @@ struct tBEBoltDef {
     char* name;                     // 0x14 [U] the item's name: the equip screen's rows (an ASCII string, or for a
                                     //      category the hashed string id), the buy popup's boltName ([O] On Tour
                                     //      cBuyPopupInfo::initBuyBolt(const char* boltName, ...)); the bolts file
-                                    //      loader relocates it (cBEBoltDB_loadFile)
+                                    //      loader relocates it (cBEBoltDB::loadFile)
     const char* lodPartNames[4];    // 0x18 [U] cRider_parsePartsFromBuf: the MDF archive part per LOD (0: none)
     char* modelPartFile;            // 0x28 (ours) [U] cFERider::loadModels requests it as the bolt's model part
                                     //      file; func_0014BC18 lists the equipped bolts' distinct ones; the bolts
-                                    //      file loader relocates it (cBEBoltDB_loadFile)
-    char* modelFileName;            // 0x2C (ours) [U] cBEBoltInterface_buildBoltModelFileName fills its '$'
-                                    //      wildcards; cBEBoltInterface_getVisibleModelFiles skips bolts without one;
+                                    //      file loader relocates it (cBEBoltDB::loadFile)
+    char* modelFileName;            // 0x2C (ours) [U] cBEBoltInterface::buildBoltModelFileName fills its '$'
+                                    //      wildcards; cBEBoltInterface::getVisibleModelFiles skips bolts without one;
                                     //      the bolts file loader relocates it
     char* pictureName;              // 0x30 [U] the item's picture: cFEStateCharEquip_getIconID looks its icon up by it
                                     //      and startLargePreviewLoad builds the preview file name from it
@@ -125,12 +125,12 @@ CHECK_OFFSET(tBEBoltDef, flags, 0x34);
 CHECK_SIZE(tBEBoltDef, 0x38);
 
 // A bolt definition's price (the short at +0xE, in tens of dollars) for an item every character starts with (name
-// ours): [U] cBECharProfileDB_applyStartingBolts marks the items priced 0 free (flag 2) and makes the ones priced kBoltPriceBuiltIn owned
+// ours): [U] cBECharProfileDB::applyStartingBolts marks the items priced 0 free (flag 2) and makes the ones priced kBoltPriceBuiltIn owned
 // too.
 enum { kBoltPriceBuiltIn = -1 };
 
 // A character's attribute points (a tBEStatDB byte) at the bottom and top of the scale (names ours): [U]
-// cBEEconInterface_sellAttribute refuses at kAttribPointsMin and cBEEconInterface_buyAttribute at kAttribPointsMax;
+// cBEEconInterface::sellAttribute refuses at kAttribPointsMin and cBEEconInterface::buyAttribute at kAttribPointsMax;
 // the price table is indexed by points / 5 (11 levels of 5 points).
 enum { kAttribPointsMin = 5, kAttribPointsMax = 55 };
 
@@ -162,8 +162,8 @@ CHECK_OFFSET(tBEPeakMedals, uiNumRaceMedals, 0x0);
 CHECK_OFFSET(tBEPeakMedals, uiNumFreeStyleMedals, 0x4);
 CHECK_SIZE(tBEPeakMedals, 0x8);
 
-// A relation's state (tBERelationDB::aggState). [O] On Tour's enum eBEAggState, names and values; [U] cBECharProfileDB_resetRelations
-// sets 0 for a friend .. 3 for an enemy; cBEAggressionInterface_applyAggression caps a friend at aggression level 2
+// A relation's state (tBERelationDB::aggState). [O] On Tour's enum eBEAggState, names and values; [U] cBECharProfileDB::resetRelations
+// sets 0 for a friend .. 3 for an enemy; cBEAggressionInterface::applyAggression caps a friend at aggression level 2
 // and turns a neutral rider pushed to level 4 into an enemy, regressAggression turns an enemy back to neutral at 0.
 enum eBEAggState {
     kAGG_FRIEND = 0, kAGG_NEUTRAL = 1, kAGG_RIVAL = 2, kAGG_ENEMY = 3, kAGG_NUMSTATES = 4
@@ -177,8 +177,8 @@ enum eBEAggBehaviors {
 
 // [O] struct tBERelationDB (3): how this character feels about another one (cBEAggressionInterface).
 struct tBERelationDB {
-    signed char aggState;           // 0x000 [O]; [U] cBECharProfileDB_resetRelations: 0 friend ... 3 enemy
-    signed char aggLevel;           // 0x001 [O]; [U] cBECharProfileDB_resetRelations: 0 / 2
+    signed char aggState;           // 0x000 [O]; [U] cBECharProfileDB::resetRelations: 0 friend ... 3 enemy
+    signed char aggLevel;           // 0x001 [O]; [U] cBECharProfileDB::resetRelations: 0 / 2
     signed char tick;               // 0x002 [O]
 };
 CHECK_OFFSET(tBERelationDB, aggState, 0x0);
@@ -187,7 +187,7 @@ CHECK_OFFSET(tBERelationDB, tick, 0x2);
 CHECK_SIZE(tBERelationDB, 0x3);
 
 // An attribute, the index of its byte in tBEStatDB. [O] On Tour's enum eBEAttributes, names and values (kATTRIB_SPEED 0
-// .. kATTRIB_STAB 6, kATTRIB_NUM 7), in tBEStatDB's member order; [U] cBEStatInterface_getStatFromProfile returns
+// .. kATTRIB_STAB 6, kATTRIB_NUM 7), in tBEStatDB's member order; [U] cBEStatInterface::getStatFromProfile returns
 // cSpeed .. cStability for 0 .. 6.
 enum eBEAttributes {
     kATTRIB_SPEED = 0, kATTRIB_ACCEL = 1, kATTRIB_TRICK = 2, kATTRIB_EDGING = 3, kATTRIB_SPIN = 4, kATTRIB_TOUGH = 5,
@@ -233,13 +233,13 @@ CHECK_SIZE(tBEStatDefault, 0xF);
 
 // [O] struct tRiderBest (0x54): a character's best results, the record cBEScoreInterface::getPlayerBestStats(int
 // iProfileIndex, eBECharacters iChar) returns by const reference. [R] cBECharProfileDB::mRiderBest (0xDE4, 0x54 bytes,
-// cleared by init) is what retail's getter cBEScoreInterface_getPlayerBestStats returns; [U] cFEStateCareerStats_setupRidersBest copies
+// cleared by init) is what retail's getter cBEScoreInterface::getPlayerBestStats returns; [U] cFEStateCareerStats_setupRidersBest copies
 // the whole record and reads eventStat[k] as {best value, location id} pairs (knockouts 0, handplants 5, ...).
 // On Tour's element type is an 8-byte tStat variant whose member names are not in the dump (its 0x10-byte tStat
 // {m_num, m_total, m_max, m_numUpdates} is a different variant), so the pair is kept as two words.
 struct tRiderBest {
     // The ten best stats (eventStat's index). [O] On Tour's enum tRiderBest::eEventStat, names and values; [U]
-    // cBEScoreInterface_processRiderBest fills 0 .. 7 from the rider stats On Tour names NumFrags, NumUberTricks,
+    // cBEScoreInterface::processRiderBest fills 0 .. 7 from the rider stats On Tour names NumFrags, NumUberTricks,
     // NumSuperUberTricks, NumUberGrindTricks, LongestCombo, BiggestHandplantTime, BiggestRailDist and BiggestAirTime,
     // 8 with the shortest race time and 9 with the most freestyle points.
     enum eEventStat {
@@ -250,7 +250,7 @@ struct tRiderBest {
     };
 
     int eventStat[10][2];           // 0x00 [O] tStat eventStat[10] (8 bytes each); [U] [k][0] the best value, [k][1]
-                                    //      the location it was set at (cBENewRaceInterface_getLocationName)
+                                    //      the location it was set at (cBENewRaceInterface::getLocationName)
     int comboLongestOverall;        // 0x50 [O]
 };
 CHECK_OFFSET(tRiderBest, eventStat, 0x00);
@@ -306,7 +306,7 @@ CHECK_SIZE(tBEMissionFlags, 0x4);
 // A playable character (cBEPlayerDB::cCharacterID, the column of cBELibrary_profileLib[profile][10]). [O] On Tour's
 // enum eBECharacters names the SSX 3 riders it keeps kCHAR_ALLEGRA, kCHAR_ELISE, kCHAR_KAORI, kCHAR_MAC, kCHAR_NATE,
 // kCHAR_PSYMON and kCHAR_ZOE (with other values; MOBY, GRIFF and VIGGO are ours); [R] the values from retail's
-// per-character file lists in this order: cBEBoltInterface_getBigIconFileName's icon files "data/char/mobytxp/big_moby_icons.ssh",
+// per-character file lists in this order: cBEBoltInterface::getBigIconFileName's icon files "data/char/mobytxp/big_moby_icons.ssh",
 // "kaoritxp", "allegtxp", "mactxp", "zoetxp", "grifftxp", "elisetxp", "natetxp", "psymotxp", "viggotxp", and
 // cSSXApp::mTextureBigFile ("data/char/mobytxp.big" .. "viggotxp.big"); [P] the preview asserts charID < kCHAR_NUM
 // for cFEBoltFileManager::mFiles[10].
@@ -327,7 +327,7 @@ struct cBECharProfileDB {
                                     //       [U] beintmission's isMission* / setIs* (tBEMissionFlags)
     // [O] the 20 peak flags, in On Tour's order; [R] init clears bits 0-5 and sets bits 6-19 (ld/sd: a 64-bit unit
     // shared with locLastHub, the struct being 8-aligned). unsigned int, not unsigned long: retail's readers
-    // (cBERewardInterface_isPeakLocked1, beintplayer's) truncate to 32 bits before the mask, as an int field does
+    // (cBERewardInterface::isPeakLocked1, beintplayer's) truncate to 32 bits before the mask, as an int field does
     // ([U] ld; dsll; dsra32; andi 1), and the setters' ld/and/or/sd is the same for both types
     unsigned int bPeak1RivalPtsChallengePlayed : 1;   // 0x278 bit 0
     unsigned int bPeak2RivalPtsChallengePlayed : 1;   // bit 1
@@ -350,17 +350,17 @@ struct cBECharProfileDB {
     unsigned int bPeak2FCLocked : 1;                  // bit 18
     unsigned int bPeak3FCLocked : 1;                  // bit 19
     int locLastHub;                 // 0x27C [O] eBELocationID (after the flags in both games); [R] init: 17 (sw 0x27C)
-    short mDifficulty;              // 0x280 [O]; [R] init: 1; [U] cBENewPlayerInterface_getDifficultyLevel(which != 0)
-    short mDifference;              // 0x282 [O]; [R] init: 0; [U] cBENewPlayerInterface_getDifficultyDifference(flag != 0)
+    short mDifficulty;              // 0x280 [O]; [R] init: 1; [U] cBENewPlayerInterface::getDifficultyLevel(which != 0)
+    short mDifference;              // 0x282 [O]; [R] init: 0; [U] cBENewPlayerInterface::getDifficultyDifference(flag != 0)
     short mFreestyleDifficulty;     // 0x284 (name ours) [R] init: 1; [U] the second difficulty level
                                     //       (getDifficultyLevel(0)); the scored three-heat events (cGMBigAirHandler's
                                     //       raceFinish) move it, the timed races (cGMRaceHandler) move mDifficulty
     short mFreestyleDifference;     // 0x286 (name ours) [R] init: 0; [U] the second difficulty difference
                                     //       (getDifficultyDifference(0)), the scored events' win/loss streak
-    short* mpBoltsMap;              // 0x288 [R] the ctor zeroes it; cBECharProfileDB_buildBoltList allocates it ("Profile Bolts Map",
+    short* mpBoltsMap;              // 0x288 [R] the ctor zeroes it; cBECharProfileDB::buildBoltList allocates it ("Profile Bolts Map",
                                     //       one short per item id: the slot in mBolts or -1); the destructor frees it
-    int mNumBolts;                  // 0x28C [U] cBECharProfileDB_buildBoltList: the character's item count; cBECharProfileDB_getBoltIdAt / cBECharProfileDB_restoreVisibleFlags
-    tBEProfileBolt mBolts[525];     // 0x290 [R] the ctor sets 525 slots to {-1, 0}; [U] cBECharProfileDB_buildBoltList refills them (the
+    int mNumBolts;                  // 0x28C [U] cBECharProfileDB::buildBoltList: the character's item count; cBECharProfileDB::getBoltIdAt / cBECharProfileDB::restoreVisibleFlags
+    tBEProfileBolt mBolts[525];     // 0x290 [R] the ctor sets 525 slots to {-1, 0}; [U] cBECharProfileDB::buildBoltList refills them (the
                                     //       rest id -1); the bolt-on helpers
     int mMoney;                     // 0xAC4 [O]; [R] init: 0; [U] cBEEconInterface get/set/add/reduceMoney
     unsigned int mTotalMoneyEarned; // 0xAC8 [O]; [R] init: 0; [U] cBEEconInterface's total-earned getter
@@ -368,19 +368,19 @@ struct cBECharProfileDB {
     tBETrackScore mScoreStats[26];  // 0xAD0 [O]; [R] init: 26 x {0, -1, 0, 0}; [U] getScoreStats / updateScoreStats
     tBEPeakMedals mPeakMainEventMedals[3]; // 0xBA0 [O]; [R] init clears 0x18 bytes; [U] updateMedalStats, beintplayer
     signed char mCareerHighlights[8]; // 0xBB8 [O]; [R] init clears 8; [U] the highlight levels (beintplayer)
-    signed char mCharacterID;       // 0xBC0 (name ours) [U] the character this record belongs to: cBECharProfileDB_buildBoltList stores
-                                    //       k; init passes it to cBECharProfileDB_resetRelations / be_initStartingTricks; the bolt-on helpers
+    signed char mCharacterID;       // 0xBC0 (name ours) [U] the character this record belongs to: cBECharProfileDB::buildBoltList stores
+                                    //       k; init passes it to cBECharProfileDB::resetRelations / be_initStartingTricks; the bolt-on helpers
                                     //       read it (19 loads)
-    tBERelationDB mRelations[10];   // 0xBC1 [O] tBERelationDB; [U] cBECharProfileDB_resetRelations resets 10 (one per character);
+    tBERelationDB mRelations[10];   // 0xBC1 [O] tBERelationDB; [U] cBECharProfileDB::resetRelations resets 10 (one per character);
                                     //       beintaggression's view sAggrCharProfile declares 16 (indexes stay < 10)
     tBEStatDB statDB;               // 0xBDF [O]; [R] init copies D_005308D9[k] (7 bytes); [U] "the seven attribute bytes"
     char mTrickChoices[0x1FE];      // 0xBE6 (name ours) [U] the BAGT trick record (85 six-byte grab entries: chosen
                                     //       variants and variant masks): init's be_initStartingTricks fills it,
-                                    //       cBEBAGTInterface_submit / discard copy it (On Tour keeps careerStatDB,
+                                    //       cBEBAGTInterface::submit / discard copy it (On Tour keeps careerStatDB,
                                     //       uberV2Unlocked, unlockedBoards/Skis/Skins, ... in this area)
     tRiderBest mRiderBest;          // 0xDE4 [O] tRiderBest (0x54: tStat eventStat[10], int comboLongestOverall); [R] init
                                     //       clears 84 bytes; [U] beintplayer's best-stats getter returns +0xDE4
-    int mMessages[25][2];           // 0xE38 (name ours) [R] init zeroes the first word of each pair; [U] cBENewPlayerInterface_getRiderMessages
+    int mMessages[25][2];           // 0xE38 (name ours) [R] init zeroes the first word of each pair; [U] cBENewPlayerInterface::getRiderMessages
                                     //       (beintplayer) returns it as the character's message list ({message id,
                                     //       variant}: fepopupmisc's view sPopupList)
     unsigned int mMessageReadBits;  // 0xF00 (name ours) [R] init clears bits 0-24 (one per message); [U] fepopupmisc
@@ -389,28 +389,28 @@ struct cBECharProfileDB {
     signed char mNumMessages;       // 0xF04 (name ours) [R] init: 0; [U] sPopupList::count (queueMessage appends)
     char unk_F05[0x3];              // 0xF05 padding
     unsigned int mMessageGroupFlags[2]; // 0xF08 (name ours) [R] init clears bits 0-60; [U] the message flags, one per
-                                    //       message group (cBENewPlayerInterface_getMessageGroupFlag / cBENewPlayerInterface_setMessageGroupFlag; fepopupmisc's isMessageFlagSet)
+                                    //       message group (cBENewPlayerInterface::getMessageGroupFlag / cBENewPlayerInterface::setMessageGroupFlag; fepopupmisc's isMessageFlagSet)
     char unk_F10[0x18];             // 0xF10 no retail access seen
-    unsigned char mAwardsReceived[4]; // 0xF28 [O]; [R] init MEM_fills 4; [U] cBERewardInterface_isAwardReceived's bits
+    unsigned char mAwardsReceived[4]; // 0xF28 [O]; [R] init MEM_fills 4; [U] cBERewardInterface::isAwardReceived's bits
     char unk_F2C[0x4];              // 0xF2C no retail access seen (On Tour aligns tRewardBits to 0x7A0 the same way)
     tRewardBits mRewards;           // 0xF30 [O]; [R] init MEM_fills 80; [U] cBERewardInterface (see tRewardBits)
     int mRadioMode;                 // 0xF80 [O] eRadioModeID (after mRewards in both games); [R] init: 0; [U] the radio
                                     //       mode getter / setter
 
     // Methods bound to their retail symbols by asm labels.
-    void init(int k, int reload) __asm__("cBECharProfileDB_init");
-    bool hasVisitedPeak(int kind) __asm__("cBECharProfileDB_hasVisitedPeak");
+    void init(int k, int reload);
+    bool hasVisitedPeak(int kind);
     void setLocationVisited(int bit, bool on) __asm__("cBECharProfileDB_setLocationVisited");
-    bool updateScoreStats(int locationId, int stat, unsigned int value) __asm__("cBECharProfileDB_updateScoreStats");
+    bool updateScoreStats(int locationId, int stat, unsigned int value);
     void* getScoreStats(int locID, int event) __asm__("cBECharProfileDB_getScoreStats__FPvii");
-    void applyStartingBolts() __asm__("cBECharProfileDB_applyStartingBolts");
-    void restoreVisibleFlags() __asm__("cBECharProfileDB_restoreVisibleFlags");
-    void buildBoltList(int k) __asm__("cBECharProfileDB_buildBoltList");
-    void resetRelations(int k) __asm__("cBECharProfileDB_resetRelations");
-    bool updateMedalStats(int ev, int mode, int place) __asm__("cBECharProfileDB_updateMedalStats");
-    void normalizeBoltFlags() __asm__("cBECharProfileDB_normalizeBoltFlags");
-    short getBoltIdAt(int i) __asm__("cBECharProfileDB_getBoltIdAt");
-    void setBoltBought(int id, int on) __asm__("cBECharProfileDB_setBoltBought");
+    void applyStartingBolts();
+    void restoreVisibleFlags();
+    void buildBoltList(int k);
+    void resetRelations(int k);
+    bool updateMedalStats(int ev, int mode, int place);
+    void normalizeBoltFlags();
+    short getBoltIdAt(int i);
+    void setBoltBought(int id, int on);
     // The character's record of a bolt; 0 for a bolt it has none of.
     tBEProfileBolt* findBolt(int id)
     {
@@ -420,12 +420,12 @@ struct cBECharProfileDB {
         return 0;
     }
     unsigned short getBoltFlags(int id) { return findBolt(id)->flags; }
-    bool setBoltVisible(int id, int on) __asm__("cBECharProfileDB_setBoltVisible");
-    bool applyBoltRules(int id, int on) __asm__("cBECharProfileDB_applyBoltRules");
-    bool reapplyBoltRules(int* changed) __asm__("cBECharProfileDB_reapplyBoltRules");
-    int showDefaultBolts() __asm__("cBECharProfileDB_showDefaultBolts");
-    bool isBoltVisible(int id) __asm__("cBECharProfileDB_isBoltVisible");
-    bool hasBoltFlags(int id, unsigned int mask) __asm__("cBECharProfileDB_hasBoltFlags");
+    bool setBoltVisible(int id, int on);
+    bool applyBoltRules(int id, int on);
+    bool reapplyBoltRules(int* changed);
+    int showDefaultBolts();
+    bool isBoltVisible(int id);
+    bool hasBoltFlags(int id, unsigned int mask);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cBECharProfileDB() { mpBoltsMap = 0; }

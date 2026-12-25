@@ -300,7 +300,7 @@ void PcTracksStatsTick(struct cGame* game);
 
 /** The retail save writes hook track_save guards (its first argument, a literal at each site in src/). */
 enum {
-    kPcTrackSaveBests = 0,      /**< be/beintscore.cpp cBEScoreInterface_processRiderBest: the rider bests */
+    kPcTrackSaveBests = 0,      /**< be/beintscore.cpp cBEScoreInterface::processRiderBest: the rider bests */
     kPcTrackSaveScores = 1,     /**< processEventRiderStats: the top-5 tables, the score stats */
     kPcTrackSaveRanking = 2,    /**< processRiderRanking: medals, rewards */
     kPcTrackSaveVisited = 3,    /**< main/gamestate.cpp cGFTrackStartState::loseFocus: the visited bit */

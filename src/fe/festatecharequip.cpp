@@ -163,7 +163,7 @@ static inline cTextureElement* Find_8DB8(cUIEngine* mgr, int hash)
  *
  * Sets state id 0xE, the two preview positions (mCharPos, mBoardPos), the user's controller bits, the character
  * (mCharID), the mode (mEquipMode), money (mMoneyAvailable) and equip points (mCurrentPolyCount,
- * cBEBoltInterface_getUsedEquipPoints); clears the widget pointers and the category stack (root -1), finds the dollar
+ * cBEBoltInterface::getUsedEquipPoints); clears the widget pointers and the category stack (root -1), finds the dollar
  * and checkbox texture elements and sets the user's FE rider to the character (cFERiderManager_setHumanCharacter).
  *
  * With a store or a mode switch, mStoreNum is the last hub's peak (2 for kLOCATION_HUB_C / _D, 3 for
@@ -294,7 +294,7 @@ extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUI
  *
  * Sets the two preview positions (mCharPos, mBoardPos), state id 0xE, the user's controller bits, the character
  * (mCharID), the mode (mEquipMode), money (mMoneyAvailable) and equip points (mCurrentPolyCount,
- * cBEBoltInterface_getUsedEquipPoints); clears the widget pointers and the category stack (root -1), finds the dollar
+ * cBEBoltInterface::getUsedEquipPoints); clears the widget pointers and the category stack (root -1), finds the dollar
  * and checkbox texture elements and sets the user's FE rider to the character (cFERiderManager_setHumanCharacter).
  *
  * With a store or a mode switch, mStoreNum is the last hub's peak (2 for kLOCATION_HUB_C / _D, 3 for
@@ -1227,7 +1227,7 @@ INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_startLargePreviewLoad);
  *
  * Cancels the previous load (cFEStateCharEquip_cancelLargePreviewLoad), releases the old preview texture (+0xA74) and moves the current one
  * (+0xA70) there. For a selected row with a name (+0x30) sets the delay (+0x95C: 20 frames when @p flag is set, else 1)
- * and builds the file name at +0x960 as "%s_%s%s": the character's file name (cBEBoltInterface_getBigIconFileName) without the character
+ * and builds the file name at +0x960 as "%s_%s%s": the character's file name (cBEBoltInterface::getBigIconFileName) without the character
  * before its '.', the item name from its first digit, and the extension. The name buffer is both the destination and
  * the first source of that sprintf.
  *
@@ -1330,7 +1330,7 @@ void cFEStateCharEquip::cancelPreviewLoad()
 //100%
 INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_updateHelpText);
 #ifdef SKIP_ASM
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
+extern "C" void* getCharProfile__16cBEBoltInterfaceii(void* self, int a1, int a2);
 
 static inline int isMode1_A798(cFEStateCharEquip* self)
 {
@@ -1633,7 +1633,7 @@ struct sEquipItem_AFD0 {
     char pad_0x6[0x34 - 0x6];
     int flags;      // 0x34
 };
-extern "C" int cBEBoltDB_collectCategoryBolts(int a0, int a1, int a2, void* out, int a4, int a5);
+extern "C" int collectCategoryBolts__9cBEBoltDBiiPP10tBEBoltDefii(int a0, int a1, int a2, void* out, int a4, int a5);
 
 static inline sEquipEntry_AFD0* getEntry_AFD0(cBECharProfileDB* db, int id)
 {
@@ -1650,7 +1650,7 @@ extern "C" bool cFEStateCharEquip_hasInventoryItemInCategory(cFEStateCharEquip* 
 /**
  * Reports whether a category holds an item of the character that is in the inventory.
  *
- * Lists the category's items (cBEBoltDB_collectCategoryBolts with the character +0xBC) and looks for one with flag 4, not a category,
+ * Lists the category's items (cBEBoltDB::collectCategoryBolts with the character +0xBC) and looks for one with flag 4, not a category,
  * whose character entry has flag 2 (the flag the inventory lists by).
  *
  * @param library  the item library
@@ -1661,7 +1661,7 @@ extern "C" bool cFEStateCharEquip_hasInventoryItemInCategory(cFEStateCharEquip* 
 bool cFEStateCharEquip::hasInventoryItemInCategory(int library, cBECharProfileDB* db, int itemId)
 {
     sEquipItem_AFD0* items[528];
-    int n = cBEBoltDB_collectCategoryBolts(library, mCharID, itemId, items, -1, 1);
+    int n = collectCategoryBolts__9cBEBoltDBiiPP10tBEBoltDefii(library, mCharID, itemId, items, -1, 1);
     int i;
     for (i = 0; i < n; i++) {
         sEquipItem_AFD0* it = items[i];
@@ -1706,7 +1706,7 @@ extern "C" bool cFEStateCharEquip_isStoreCategoryEmpty(
 bool cFEStateCharEquip::isStoreCategoryEmpty(int library, cBECharProfileDB* db, int itemId)
 {
     tBEBoltDef* items[528];
-    int n = cBEBoltDB_collectCategoryBolts(library, mCharID, itemId, items, -1, 1);
+    int n = collectCategoryBolts__9cBEBoltDBiiPP10tBEBoltDefii(library, mCharID, itemId, items, -1, 1);
     int i;
     for (i = 0; i < n; i++) {
         tBEBoltDef* it = items[i];
@@ -1727,7 +1727,7 @@ bool cFEStateCharEquip::isStoreCategoryEmpty(int library, cBECharProfileDB* db, 
 //100%
 INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_buildItemList);
 #ifdef SKIP_ASM
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
+void* cBEBoltInterface_getBoltDB_noarg() __asm__("getBoltDB__16cBEBoltInterface");
 extern "C" void qsort_B180(void* base, int n, int size, int (*cmp)(const void*, const void*)) __asm__("qsort");
 extern "C" int compareEquipItems_2(const void* a, const void* b) __asm__("compareEquipItems");
 
@@ -1771,7 +1771,7 @@ extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat) __asm_
 /**
  * Builds the equip screen's item list for a category.
  *
- * Lists the category's items (cBEBoltDB_collectCategoryBolts) into the list at +0x124 (count +0x958, cleared first), keeping only named
+ * Lists the category's items (cBEBoltDB::collectCategoryBolts) into the list at +0x124 (count +0x958, cleared first), keeping only named
  * items and categories. In the store (mode 1): items whose character entry lacks flag 2 and whose store number matches
  * +0xCC (or +0xCC is -1), and categories with something to buy (cFEStateCharEquip_isStoreCategoryEmpty). In the inventory: items whose entry has
  * flag 2 and categories holding one (cFEStateCharEquip_hasInventoryItemInCategory). Sorts the list (qsort with compareEquipItems).
@@ -1790,9 +1790,9 @@ extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat)
     sCharEquip_B180* self = (sCharEquip_B180*)selfv;
     void* iface = cBE_getInterface(cBE_getBE(), 9);
     int lib = (int)cBEBoltInterface_getBoltDB_noarg();
-    cBECharProfileDB* db = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, self->team, self->slot);
+    cBECharProfileDB* db = (cBECharProfileDB*)getCharProfile__16cBEBoltInterfaceii(iface, self->team, self->slot);
     sEquipItem_B180* list[528];
-    int n = cBEBoltDB_collectCategoryBolts(lib, self->slot, cat, list, -1, 0);
+    int n = collectCategoryBolts__9cBEBoltDBiiPP10tBEBoltDefii(lib, self->slot, cat, list, -1, 0);
     self->count = 0;
     MEM_fill(self->items, 0, 2100);
     if (isMode1_B180((cFEStateCharEquip*)self)) {
@@ -1844,9 +1844,9 @@ extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat)
     cFEStateCharEquip* self = static_cast<cFEStateCharEquip*>(selfv);
     void* iface = cBE_getInterface(cBE_getBE(), 9);
     int lib = (int)cBEBoltInterface_getBoltDB_noarg();
-    cBECharProfileDB* db = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, self->mUserNum, self->mCharID);
+    cBECharProfileDB* db = (cBECharProfileDB*)getCharProfile__16cBEBoltInterfaceii(iface, self->mUserNum, self->mCharID);
     tBEBoltDef* list[528];
-    int n = cBEBoltDB_collectCategoryBolts(lib, self->mCharID, cat, list, -1, 0);
+    int n = collectCategoryBolts__9cBEBoltDBiiPP10tBEBoltDefii(lib, self->mCharID, cat, list, -1, 0);
     self->mNumItems = 0;
     MEM_fill(self->mpItems, 0, sizeof(self->mpItems));
     if (self->mEquipMode == cFEStateCharEquip::kEquipModeStore) {
@@ -2063,10 +2063,10 @@ static inline int IsSet_19B7E0(tBEProfileBolt* e)
 /**
  * Draws inventory row @p i.
  *
- * Writes the item's name (a string id for categories). For an item, tries toggling its equipped flag (cBEBoltInterface_trySetBoltVisible) on
- * a saved copy of the character's entries, stores the change in equip points (cBEBoltInterface_getUsedEquipPoints) in the row's points
+ * Writes the item's name (a string id for categories). For an item, tries toggling its equipped flag (cBEBoltInterface::trySetBoltVisible) on
+ * a saved copy of the character's entries, stores the change in equip points (cBEBoltInterface::getUsedEquipPoints) in the row's points
  * (+0xA78, else -99999) and shows the checkbox (+0xA98) when the item is equipped or the empty box (+0xA9C) when it is
- * not; a failed toggle shows no box. The entries are restored afterwards (cBEBoltInterface_restoreBolts). A category gets the texture
+ * not; a failed toggle shows no box. The entries are restored afterwards (cBEBoltInterface::restoreBolts). A category gets the texture
  * at +0xAA0 (0, so no box).
  *
  * @param i  the row (0-5)
@@ -2200,7 +2200,7 @@ static inline tBEBoltDef* findEntryK19BBE0(cBEBoltDB* t, int g, int key)
  * Shows the current category in the heading text: kT_FECategories at the root, else the category's name.
  *
  * For an @p id other than -1 (kBolt_None), looks the category up for the character (0xBC) with
- * cBEBoltDB_findBoltIndex() in the equip table from cBEBoltInterface_getBoltDB() and shows the string whose ID is the hash of its
+ * cBEBoltDB::findBoltIndex() in the equip table from cBEBoltInterface::getBoltDB() and shows the string whose ID is the hash of its
  * name (+0x14); a missing entry is not checked. Nothing happens without a heading widget (0x58).
  *
  * @param id  the category id, or -1 for the root
@@ -2289,7 +2289,7 @@ void cFEStateCharEquip::updatePolyEquipPreviewBar(int delta)
 INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_buySelectedItem);
 #ifdef SKIP_ASM
 /**
- * Buys the selected item: stores the result of cBEBoltInterface_buyBolt (BE interface 9, the user, the character, the item's id,
+ * Buys the selected item: stores the result of cBEBoltInterface::buyBolt (BE interface 9, the user, the character, the item's id,
  * 1) as the money (+0xC0).
  *
  * cFEStateCharEquip_onPopupEvent calls it when the buy popup closes with a yes.
@@ -2316,8 +2316,8 @@ static inline tBEProfileBolt* getItemK19BEE8(cBECharProfileDB* l, int id)
 /**
  * Equips or takes off the selected inventory item.
  *
- * For a selected item (flag 4) toggles its equipped flag (entry flag 4) with cBEBoltInterface_trySetBoltVisible and, on success, calls
- * cBEBoltInterface_storeVisibleFlags for the character.
+ * For a selected item (flag 4) toggles its equipped flag (entry flag 4) with cBEBoltInterface::trySetBoltVisible and, on success, calls
+ * cBEBoltInterface::storeVisibleFlags for the character.
  *
  * @return true when the item changed, else false
  */

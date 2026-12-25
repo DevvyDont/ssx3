@@ -105,7 +105,7 @@ extern unsigned short str_pct_s_pct_s_k_5B80[] __asm__("str_pct_s_pct_s_k");
  * it: "track_event" reads "<location> - <Slope|Big Air|Pipe>" by the new race's cGameMode; the title is
  * kT_OVRCMNQFHeat1Stand (hiding "total") or kT_OVRCMNQFHeat2Stand by the game mode manager's heat; "heat1" reads
  * kT_OVRCMNScoreColon off the career path. Each standing row (cGameModeMan::iCharRank order) gets the rider's name
- * (cBECharacterInterface_getShortNameByCharacter), run 1 and run 2 scores and the total (cGameModeMan_getHeatScore) or
+ * (cBECharacterInterface::getShortNameByCharacter), run 1 and run 2 scores and the total (cGameModeMan_getHeatScore) or
  * DNF for a human rider who gave up (cGameModeMan::bGiveUp); the player's help_current0N marker shows in heat 1
  * (kT_CMNHELPEarnedEnoughPoints in a final qualifying round), help_advance or help_sorry in heat 2, and the five
  * overlayOpt buttons take their option ids from

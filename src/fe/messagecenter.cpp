@@ -305,10 +305,10 @@ INCLUDE_ASM("fe/messagecenter", queueRivalChallengeMessages);
  *
  * Skipped during replay playback (the replay's first word 1-9). For the first of groups 1, 2, 3 whose message flag is
  * clear (peak k = 0, 1, 2; later groups are not tried in the same call): when cBENewPlayerInterface_isRivalEventLocked(player interface, 0,
- * character, k, 1) and cBENewPlayerInterface_hasPlayedEvent(player interface, 0, 14 + k, 4) both return 0, sets the group's flag
+ * character, k, 1) and cBENewPlayerInterface::hasPlayedEvent(player interface, 0, 14 + k, 4) both return 0, sets the group's flag
  * (setMessageFlag) and queues a random one of the group's first three messages (queueMessage), or of its last three
  * when the human rider's character is 3, 7 or 8 respectively. Groups 4, 5, 6 are handled the same way, independently,
- * with cBENewPlayerInterface_isRivalEventLocked(..., k, 0) and event 5. cBEScoreInterface_processRiderRanking (race result) calls it except in modes 4 and 5.
+ * with cBENewPlayerInterface_isRivalEventLocked(..., k, 0) and event 5. cBEScoreInterface::processRiderRanking (race result) calls it except in modes 4 and 5.
  */
 extern "C" void queueRivalChallengeMessages(void)
 {
@@ -583,7 +583,7 @@ INCLUDE_ASM("fe/messagecenter", sendPendingChallengeMessages);
  * Skipped during replay playback. For peaks 0-2, pending flag 40/44/48 calls queueTimeChallengeMessage(peak, 0) and 41/45/49 calls
  * queueTimeChallengeMessage(peak, 1); pending flag 42/46/50 calls queuePointsChallengeMessage(peak, 0) and 43/47/51 queuePointsChallengeMessage(peak, 1). Each
  * handled flag is cleared (setMessageFlag(flag, 0)); the second of a pair is only checked when the first is clear.
- * cBEScoreInterface_processRiderRanking (race result) calls it.
+ * cBEScoreInterface::processRiderRanking (race result) calls it.
  */
 extern "C" void sendPendingChallengeMessages(void)
 {
@@ -868,7 +868,7 @@ extern "C" void queueRivalPointsResultMessage(void* a, int b);
 /**
  * Passes a back-country race result to the message system: mode 4 to queueRivalTimeResultMessage, mode 5 to queueRivalPointsResultMessage.
  *
- * Skipped during replay playback; other modes do nothing. cBEScoreInterface_processRiderRanking (race result) calls it with the game mode, the
+ * Skipped during replay playback; other modes do nothing. cBEScoreInterface::processRiderRanking (race result) calls it with the game mode, the
  * event's location id and the result.
  *
  * @param key  the game mode
@@ -1085,7 +1085,7 @@ INCLUDE_ASM("fe/messagecenter", queueAggressionMessage);
  * Skipped during replay playback and when @p charID is the human rider's own character. The character's group is
  * getAggressionGroup(charID) (12-21). When the group is flagged, clears the flag once @p level falls below 5; otherwise,
  * when @p level exceeds 15 plus a random 0-7, queues a random message of the group and sets the flag.
- * cBEAggressionInterface_applyAggression calls it for rider 0.
+ * cBEAggressionInterface::applyAggression calls it for rider 0.
  *
  * @param charID  the other rider's character id
  * @param level   the aggression ticks toward that rider
@@ -1619,7 +1619,7 @@ INCLUDE_ASM("fe/messagecenter", requestMessageCenter);
  *
  * When the new race's cGamePath (newRace.cGamePath) is 0, sets cOVState_MESSAGECENTER::openRequest to 0, so the game
  * update triggers overlay 0x22 (the message center) on its next pass, and sets player 0's flag through
- * cBENewPlayerInterface_setHelpDone(player interface, 0, 1); otherwise
+ * cBENewPlayerInterface::setHelpDone(player interface, 0, 1); otherwise
  * does nothing.
  */
 extern "C" void requestMessageCenter(void)
@@ -1642,7 +1642,7 @@ INCLUDE_ASM("fe/messagecenter", canOpenMessageCenter);
  *
  * Returns false when the new race's cGamePath is not kGAMEPATH_WORLDCIRCUIT or its cGameEvent is
  * kGAMEEVENT_TIME_PEAK1 or kGAMEEVENT_POINTS_PEAK1; otherwise true while player 0's flag read
- * by cBENewPlayerInterface_getHelpDone is still clear (requestMessageCenter sets it).
+ * by cBENewPlayerInterface::getHelpDone is still clear (requestMessageCenter sets it).
  *
  * @return true when the message center may be opened, else false
  */
@@ -1752,7 +1752,7 @@ INCLUDE_ASM("fe/messagecenter", queueEarningsMessages);
  * Queues the earnings messages when an amount of career money would reach a peak's earnings target.
  *
  * Only for rider 0. When peak 1 is locked (cBENewPlayerInterface_isPeakLocked1) and the money earned so far plus @p amt
- * reaches cBERewardInterface_getEarningsTarget(.., 0), sets flag 52 and queues message 247 once; the same for peak 2
+ * reaches cBERewardInterface::getEarningsTarget(.., 0), sets flag 52 and queues message 247 once; the same for peak 2
  * with target 1, flag 53 and message 248. cRiderMetrix::evAddCash calls it before crediting the money.
  *
  * @param rider  the rider's AI index (only 0 does anything)
@@ -1788,8 +1788,8 @@ INCLUDE_ASM("fe/messagecenter", queueTrophyMessages);
 /**
  * Queues the trophy messages for the locked peaks once the human rider owns the needed trophy.
  *
- * Only for player 0. When peak 1 is locked and cBERewardInterface_isTrophyOwned(.., character, 0, 2) is true, sets flag
- * 54 and queues message 249 once; peak 2 with trophy (1, 2), flag 55 and message 250 likewise.
+ * Only for player 0. When peak 1 is locked and cBERewardInterface::isTrophyOwned(.., character, 0, 2) is true, sets
+ * flag 54 and queues message 249 once; peak 2 with trophy (1, 2), flag 55 and message 250 likewise.
  * cBERewardInterface_awardUser calls it for award categories 11 and 12.
  *
  * @param player  the profile (only 0 does anything)
@@ -1820,7 +1820,7 @@ extern "C" void queueTrophyMessages(int player)
 INCLUDE_ASM("fe/messagecenter", getMessageList);
 #ifdef SKIP_ASM
 /**
- * Returns the human rider's message list: cBENewPlayerInterface_getRiderMessages(player interface, 0), the character record at +0xE38.
+ * Returns the human rider's message list: cBENewPlayerInterface::getRiderMessages(player interface, 0), the character record at +0xE38.
  *
  * The list holds 25 {message, variant byte} entries, a read mask and a count byte (sMessageList). The parameter is
  * not used.
@@ -1836,10 +1836,10 @@ sMessageList* getMessageList(void*)
 //100%
 INCLUDE_ASM("fe/messagecenter", isMessageFlagSet);
 #ifdef SKIP_ASM
-extern "C" int cBENewPlayerInterface_getMessageGroupFlag(void* iface, int a1, int flag);
+extern "C" int getMessageGroupFlag__21cBENewPlayerInterfaceii(void* iface, int a1, int flag);
 
 /**
- * Reports whether the human rider's message flag number @p group is set (cBENewPlayerInterface_getMessageGroupFlag on the player interface).
+ * Reports whether the human rider's message flag number @p group is set (cBENewPlayerInterface::getMessageGroupFlag on the player interface).
  *
  * The flags are the bits of the character record's words at +0xF08.
  *
@@ -1848,7 +1848,7 @@ extern "C" int cBENewPlayerInterface_getMessageGroupFlag(void* iface, int a1, in
  */
 extern "C" bool isMessageFlagSet(int group)
 {
-    return cBENewPlayerInterface_getMessageGroupFlag(cBE::getBE()->getInterface(1), 0, group) != 0;
+    return getMessageGroupFlag__21cBENewPlayerInterfaceii(cBE::getBE()->getInterface(1), 0, group) != 0;
 }
 #endif
 
@@ -1856,7 +1856,7 @@ extern "C" bool isMessageFlagSet(int group)
 INCLUDE_ASM("fe/messagecenter", setMessageFlag);
 #ifdef SKIP_ASM
 /**
- * Sets or clears the human rider's message flag number @p flagIndex (cBENewPlayerInterface_setMessageGroupFlag on the player interface).
+ * Sets or clears the human rider's message flag number @p flagIndex (cBENewPlayerInterface::setMessageGroupFlag on the player interface).
  *
  * @param flagIndex  the flag index
  * @param enabled  nonzero to set the flag, 0 to clear it

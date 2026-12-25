@@ -51,14 +51,21 @@ extern "C" int atoi(const char* s);
 extern "C" void* cBE_getBE();
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int rider, int idx);
-extern "C" void cBENewPlayerInterface_setPlayerCharID(void* iface, int rider, int id);
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* iface, int rider);
-extern "C" signed char cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int rider);
-extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id);
-extern "C" void cBENewPlayerInterface_setPlayerName(void* self, int a1, const char* name);
-extern "C" char* cBENewPlayerInterface_getPlayerName(void* self, int a1);
+extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int rider, int idx)
+    __asm__("setPlayerCtrlID__21cBENewPlayerInterfaceii");
+extern "C" void cBENewPlayerInterface_setPlayerCharID(void* iface, int rider, int id)
+    __asm__("setPlayerCharID__21cBENewPlayerInterfaceii");
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("getPlayerCharID__C21cBENewPlayerInterfacei");
+extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* iface, int rider)
+    __asm__("getPlayerCtrlID__C21cBENewPlayerInterfacei");
+extern "C" signed char cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int rider)
+    __asm__("getPlayerCheatCharID__C21cBENewPlayerInterfacei");
+extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id)
+    __asm__("setPlayerCheatCharID__21cBENewPlayerInterfaceii");
+extern "C" void cBENewPlayerInterface_setPlayerName(void* self, int a1, const char* name)
+    __asm__("setPlayerName__21cBENewPlayerInterfaceiPCc");
+extern "C" char* cBENewPlayerInterface_getPlayerName(void* self, int a1)
+    __asm__("getPlayerName__C21cBENewPlayerInterfacei");
 extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
 extern "C" void cFECustom_setPlayerCtrlMask(void* self, char rider, unsigned char mask);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, char a1);

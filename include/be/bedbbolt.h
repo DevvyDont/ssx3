@@ -5,15 +5,15 @@
 // be/bedbprofile.h) loaded from data/char/boltps2.dat, three more record tables from the same file (the 12-byte bolt
 // rules, two 8-byte tables), and per-group (character) counts / first indexes and lookup tables built over them. Not
 // allocated: the one instance is a static (cBELibrary_boltDB at 0x004A6750, likely On Tour-style `static cBEBoltDB
-// boltDB` of cBELibrary), constructed (cBEBoltDB_cBEBoltDB) and destroyed (_$_9cBEBoltDB, flags 2) by
-// __sti__all_in_one_be_cpp (be/all_in_one_be). cBEBoltInterface_getBoltDB__FPv returns it;
-// cBEBoltInterface_loadBoltDB__FPv / cBELibrary_loadData load it (cBEBoltDB_load),
-// cBEBoltInterface_refreshVisibleBolts__FPv rebuilds it for the riders in play (cBEBoltDB_refreshVisibleBolts ->
+// boltDB` of cBELibrary), constructed (cBEBoltDB::cBEBoltDB) and destroyed (_$_9cBEBoltDB, flags 2) by
+// __sti__all_in_one_be_cpp (be/all_in_one_be). cBEBoltInterface::getBoltDB returns it;
+// cBEBoltInterface::loadBoltDB / cBELibrary::loadData load it (cBEBoltDB::load),
+// cBEBoltInterface::refreshVisibleBolts rebuilds it for the riders in play (cBEBoltDB::refreshVisibleBolts ->
 // func_0014C7A0). EA's source: d:/ssx/code/source/be/bedbbolt.cpp and ../source/be/bedbbolt.h (July 2003 preview assert
 // paths).
 //
-// Size 0x554: [R] cBEBoltDB_freeData clears exactly 0x0-0x553 (the pointers and counts at 0x0-0x28 one by one, then
-// eleven 30-word tables from 0x2C, 11 * 0x78 = 0x528 bytes); cBEBoltDB_buildChildTables' last table entry is
+// Size 0x554: [R] cBEBoltDB::freeData clears exactly 0x0-0x553 (the pointers and counts at 0x0-0x28 one by one, then
+// eleven 30-word tables from 0x2C, 11 * 0x78 = 0x528 bytes); cBEBoltDB::buildChildTables' last table entry is
 // 0x4DC + 29 * 4 = 0x550; the next static, cBELibrary_profileLib, starts at cBELibrary_boltDB + 0x558 (8-byte
 // alignment).
 // No vtable (the destructor is called directly with a flags word), no base class.
@@ -21,13 +21,13 @@
 // `charID >= 0 && charID < kCHEATCHAR_NUM` right after `sltiu ..., 30`.
 //
 // A FLAT layout, like main/game.h. Evidence tags:
-//   [R] cBEBoltDB_loadFile (sets 0x0-0x28 from the file), cBEBoltDB_buildChildTables (0x18 and the three
-//       short-table arrays), the ctor (clears 0x0-0x28), cBEBoltDB_freeData (frees 0x0 / 0x18, clears everything);
+//   [R] cBEBoltDB::loadFile (sets 0x0-0x28 from the file), cBEBoltDB::buildChildTables (0x18 and the three
+//       short-table arrays), the ctor (clears 0x0-0x28), cBEBoltDB::freeData (frees 0x0 / 0x18, clears everything);
 //   [P] the July 2003 preview (no symbols): its bedbbolt.cpp code (0x14A678 ...) has the same offsets as retail
 //       (loadFile: 0x0-0x28; the group indexer: 0x1C, 0x2C, 0xA4) and its asserts name three members:
 //       "index >= 0 && index < mTotalNumCharBolts" (after `lw v0, 28(s1)`), "mNumCharBolts[charID] < kMaxModelBolts"
 //       (on the word at this + 0x2C + charID * 4, kMaxModelBolts = 400), "mpCharBolts[index].getCharID() == charID"
-//       (after `lw v0, 4(s1)`); its rule lookup (the twin of retail cBEBoltDB_getBoltRules, table at +0x8) asserts
+//       (after `lw v0, 4(s1)`); its rule lookup (the twin of retail cBEBoltDB::getBoltRules, table at +0x8) asserts
 //       its result "pRules == NULL";
 //   [U] how retail code uses the field. Names marked (ours) follow the preview's mpCharBolts / mNumCharBolts /
 //       mTotalNumCharBolts pattern and the retail accessor names (getNumCharRules, getCharPairs, getCharGroups, ...).
@@ -38,12 +38,12 @@
 
 struct tBEBoltDef;                   // be/bedbprofile.h (0x38 bytes)
 
-// (name ours) A 12-byte rule record, sorted by group and then bolt id: [U] cBEBoltDB_indexRules counts them per group;
-// cBEBoltDB_countBoltRules / findBoltRules / getBoltRules look a group's rules up by bolt id (and on / off state);
+// (name ours) A 12-byte rule record, sorted by group and then bolt id: [U] cBEBoltDB::indexRules counts them per group;
+// cBEBoltDB::countBoltRules / findBoltRules / getBoltRules look a group's rules up by bolt id (and on / off state);
 // beintecon reads the rest as a link (sEconLink_151EF0).
 struct tBEBoltRule {
     signed char group;               // 0x0 [U] the group (character id)
-    signed char on;                  // 0x1 [U] the on / off state the rule is for (cBEBoltDB_getBoltRules matches it)
+    signed char on;                  // 0x1 [U] the on / off state the rule is for (cBEBoltDB::getBoltRules matches it)
     short boltId;                    // 0x2 [U] the bolt the rule is for: the lookups' key
     char unk_04[0x1];                // 0x4
     signed char condOn;              // 0x5 (ours) [U] cBECharProfileDB::applyBoltRules: the rule applies only when
@@ -54,7 +54,7 @@ struct tBEBoltRule {
     short targetBoltId;              // 0xA (ours) [U] applyBoltRules: the bolt the rule changes (kNoBoltID: none)
 };
 
-// (name ours) An 8-byte record: [U] cBEBoltDB_indexPairs counts them per group; cBEBoltDB_refreshVisibleBolts equips
+// (name ours) An 8-byte record: [U] cBEBoltDB::indexPairs counts them per group; cBEBoltDB::refreshVisibleBolts equips
 // the bolt in bolts[1] when the one in bolts[0] is equipped (bolts[1] < 0: none).
 struct tBEBoltPair {
     signed char group;               // 0x0 [U] the group (character id)
@@ -62,13 +62,13 @@ struct tBEBoltPair {
     short bolts[2];                  // 0x4 [U] the two bolt ids
 };
 
-// (name ours) An 8-byte record: [U] cBEBoltDB_indexGroups counts them per group; beintecon gives a character each
+// (name ours) An 8-byte record: [U] cBEBoltDB::indexGroups counts them per group; beintecon gives a character each
 // group's prize bolt.
 struct tBEBoltGroup {
     signed char group;               // 0x0 [U] the group (character id)
     char unk_01[0x3];                // 0x1
     short id;                        // 0x4 [U] beintecon's item group id
-    short prize;                     // 0x6 [U] the bolt cBECharProfileDB_applyStartingBolts gives for the group
+    short prize;                     // 0x6 [U] the bolt cBECharProfileDB::applyStartingBolts gives for the group
 };
 
 CHECK_OFFSET(tBEBoltRule, group, 0x0);
@@ -101,9 +101,9 @@ struct cBEBoltDB {
                                      //       the pairs and strings; also stored at 0x4)
     tBEBoltDef* mpCharBolts;         // 0x004 [P] assert "mpCharBolts[index].getCharID() == charID" on +0x4;
                                      //       [R] loadFile: = file + 8 (the definitions); [U] getCharBolts /
-                                     //       findBoltIndex / collectChildBolts index it (0x38 stride); cBEBoltDB_load
+                                     //       findBoltIndex / collectChildBolts index it (0x38 stride); cBEBoltDB::load
                                      //       reads it as "was loaded before"; cFERider_*,
-                                     //       cFEStateCharEquip_updateHeading, cBECharProfileDB_setBoltVisible /
+                                     //       cFEStateCharEquip_updateHeading, cBECharProfileDB::setBoltVisible /
                                      //       applyBoltRules read it via getBoltDB
     tBEBoltRule* mpCharRules;        // 0x008 (ours) [R] loadFile: the 12-byte records after the definitions; [P] the
                                      //       preview's rule lookup walks it into its `pRules`; [U] indexRules,
@@ -111,8 +111,8 @@ struct cBEBoltDB {
     tBEBoltPair* mpCharPairs;        // 0x00C (ours) [R] loadFile: the first 8-byte table; [U] indexPairs, getCharPairs;
                                      //       refreshVisibleBolts equips the bolt at +0x6 when the one at +0x4 is
     tBEBoltGroup* mpCharGroups;      // 0x010 (ours) [R] loadFile: the second 8-byte table; [U] indexGroups,
-                                     //       getCharGroups (beintecon's item groups); cBEBoltDB_load skips loading when
-                                     //       it is set
+                                     //       getCharGroups (beintecon's item groups); cBEBoltDB::load skips loading
+                                     //       when it is set
     char* mpStringPool;              // 0x014 (ours) [R] loadFile: the string pool after the tables, against which every
                                      //       definition's string offsets (+0x14, +0x18..+0x24, +0x28, +0x2C, +0x30) are
                                      //       relocated; [U] func_0014C7A0 re-points it into its block
@@ -147,44 +147,42 @@ struct cBEBoltDB {
                                          //       table; [U] findBoltIndex (null: search the group instead)
 
     // Methods bound to their retail symbols by asm labels.
-    void loadFile() __asm__("cBEBoltDB_loadFile");
-    void buildChildTables() __asm__("cBEBoltDB_buildChildTables");
-    void indexCharBolts() __asm__("cBEBoltDB_indexCharBolts");
-    void indexRules() __asm__("cBEBoltDB_indexRules");
-    void indexPairs() __asm__("cBEBoltDB_indexPairs");
-    void indexGroups() __asm__("cBEBoltDB_indexGroups");
-    void setBoltModelPart(int groupId, int key, int value) __asm__("cBEBoltDB_setBoltModelPart");
-    void setBoltEquipPoints(int groupId, int key, int value) __asm__("cBEBoltDB_setBoltEquipPoints");
-    void* load() __asm__("cBEBoltDB_load");
+    void loadFile();
+    void buildChildTables();
+    void indexCharBolts();
+    void indexRules();
+    void indexPairs();
+    void indexGroups();
+    void setBoltModelPart(int groupId, int key, int value);
+    void setBoltEquipPoints(int groupId, int key, int value);
+    void* load();
     void func_0014C7A0() __asm__("func_0014C7A0");
-    void refreshVisibleBolts() __asm__("cBEBoltDB_refreshVisibleBolts");
-    void freeData() __asm__("cBEBoltDB_freeData");
-    int getBoltDefIndex(tBEBoltDef* item) __asm__("cBEBoltDB_getBoltDefIndex");
-    int findBoltIndex(int groupId, int key) __asm__("cBEBoltDB_findBoltIndex");
+    void refreshVisibleBolts();
+    void freeData();
+    int getBoltDefIndex(tBEBoltDef* item);
+    int findBoltIndex(int groupId, int key);
     void func_0014C590(int groupId, int key, int value) __asm__("func_0014C590");
-    int countChildBolts(int groupId, int key) __asm__("cBEBoltDB_countChildBolts");
-    tBEBoltDef* getFirstChildBolt(int groupId, int key) __asm__("cBEBoltDB_getFirstChildBolt");
-    int collectChildBolts(int groupId, int key, tBEBoltDef** out, int depth, int all)
-        __asm__("cBEBoltDB_collectChildBolts");
-    int collectCategoryBolts(int groupId, int key, tBEBoltDef** out, int depth, int all)
-        __asm__("cBEBoltDB_collectCategoryBolts");
-    int isBoltAncestor(tBEBoltDef* boltDef, int key) __asm__("cBEBoltDB_isBoltAncestor");
-    int getNumCharBolts(int i) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
-    tBEBoltDef* getCharBolts(int i) __asm__("cBEBoltDB_getCharBolts");
-    tBEBoltDef* getCharBolts1(int i) __asm__("cBEBoltDB_getCharBolts1");
-    int getCharBoltsStart(int groupId) __asm__("cBEBoltDB_getCharBoltsStart");
-    int getNumCharRules(int groupId) __asm__("cBEBoltDB_getNumCharRules");
-    int countBoltRules(int groupId, int key) __asm__("cBEBoltDB_countBoltRules");
-    void* findBoltRule(int groupId, int key) __asm__("cBEBoltDB_findBoltRule");
-    int findBoltRules(int groupId, int wantKey, int* out) __asm__("cBEBoltDB_findBoltRules");
-    tBEBoltRule* getBoltRules(int groupId, int key, int want, int* out) __asm__("cBEBoltDB_getBoltRules");
-    int getNumCharPairs(int i) __asm__("cBEBoltDB_getNumCharPairs__FPvi");
-    tBEBoltPair* getCharPairs(int i) __asm__("cBEBoltDB_getCharPairs");
-    int getNumCharGroups(int i) __asm__("cBEBoltDB_getNumCharGroups__FPvi");
-    tBEBoltGroup* getCharGroups(int i) __asm__("cBEBoltDB_getCharGroups");
+    int countChildBolts(int groupId, int key);
+    tBEBoltDef* getFirstChildBolt(int groupId, int key);
+    int collectChildBolts(int groupId, int key, tBEBoltDef** out, int depth, int all);
+    int collectCategoryBolts(int groupId, int key, tBEBoltDef** out, int depth, int all);
+    int isBoltAncestor(tBEBoltDef* boltDef, int key);
+    int getNumCharBolts(int i);
+    tBEBoltDef* getCharBolts(int i);
+    tBEBoltDef* getCharBolts1(int i);
+    int getCharBoltsStart(int groupId);
+    int getNumCharRules(int groupId);
+    int countBoltRules(int groupId, int key);
+    void* findBoltRule(int groupId, int key);
+    int findBoltRules(int groupId, int wantKey, int* out);
+    tBEBoltRule* getBoltRules(int groupId, int key, int want, int* out);
+    int getNumCharPairs(int i);
+    tBEBoltPair* getCharPairs(int i);
+    int getNumCharGroups(int i);
+    tBEBoltGroup* getCharGroups(int i);
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cBEBoltDB() __asm__("cBEBoltDB_cBEBoltDB");
+    cBEBoltDB();
     ~cBEBoltDB();
     static void operator delete(void* p) { operator_delete((int*)p); }
 

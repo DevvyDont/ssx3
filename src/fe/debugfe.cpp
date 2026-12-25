@@ -65,7 +65,7 @@ INCLUDE_ASM("fe/debugfe", cTrackFileMan_testWCBAMStartLocation);
 /**
  * Tells whether a location can be a World Championship backcountry (WC BAM) start location.
  *
- * True when cBENewRaceInterface_getLocationType (On Tour cBENewRaceInterface::getLocationType) on the new-race interface
+ * True when cBENewRaceInterface::getLocationType (On Tour cBENewRaceInterface::getLocationType) on the new-race interface
  * (cBE_getInterface 0) returns 1 for @p id, or when @p id is 14, 15 or 16.
  *
  * @param id  the location (On Tour eBELocationID)
@@ -145,7 +145,7 @@ INCLUDE_ASM("fe/debugfe", cTrackFileMan_legalTrackMode);
  *
  * Out-of-range @p idx gives 0. Otherwise the entry's location id (locationID) must fall in the mode's peak range:
  * mode 0 ids 0..4, 1 ids 5..7, 2 ids 8..10, 3 ids 11..13, 5 and 6 ids 14..16; mode 4 accepts any location for
- * which cBENewRaceInterface_getLocationType (On Tour cBENewRaceInterface::getLocationType) returns 0. Other modes give 0.
+ * which cBENewRaceInterface::getLocationType (On Tour cBENewRaceInterface::getLocationType) returns 0. Other modes give 0.
  *
  * @param idx   the location index
  * @param kind  the game mode (On Tour eBEGameMode)
@@ -341,7 +341,7 @@ extern char* str_BAM_b[];
  * Builds the debug menu's location table from the race locations present on disc.
  *
  * Zeroes NumLocations (+0x0), the BAM and WC-BAM-start counts and the 256-entry table (0x8C bytes each), asks
- * cTrackFileMan_checkLocation1 (On Tour checkLocation) which of the 0x16 location files (cBENewRaceInterface_getLocationFile)
+ * cTrackFileMan_checkLocation1 (On Tour checkLocation) which of the 0x16 location files (cBENewRaceInterface::getLocationFile)
  * exist, and for each one found copies its file name, records its location id, marks it a BAM location and,
  * when cTrackFileMan_testWCBAMStartLocation says so, a WC BAM start. On Tour's second pass for separate "%sBAM" files is not here.
  */
@@ -909,10 +909,10 @@ static inline int bgCount_B4E0(cBackgroundMan* bg)
  * a network connection. Left / right (kMenuKeyLeft / kMenuKeyRight) change the item: 0 game path (3 values; path 0
  * needs the track list and a WCBAM start location), 1 game mode (7), 2 game event (14), 3 the player's
  * first-time-on-track flag, 4 location (cTrackFileMan next / previous), 5 character (10), 6 a player flag
- * (cBENewPlayerInterface_setControllerMapping), 7 a one-value option stored in the BE's first word (always 0), 8 the AI
- * rider count up to getMaxAIRiders, 9 the background preview, 10 GrMan slot 8 toggled from slot 9, 11 the song, 12 the
- * network mode (tNetworkMode kNetwork_Disabled .. kNetwork_DNAS; sets bIsNetworkGame / bIsHost and starts or stops the
- * comm system), 13 (on kMenuKeySelect) makes the lobby screen (DebugFE->Screens[1]) the active screen. Mode, event,
+ * (cBENewPlayerInterface::setControllerMapping), 7 a one-value option stored in the BE's first word (always 0), 8 the
+ * AI rider count up to getMaxAIRiders, 9 the background preview, 10 GrMan slot 8 toggled from slot 9, 11 the song, 12
+ * the network mode (tNetworkMode kNetwork_Disabled .. kNetwork_DNAS; sets bIsNetworkGame / bIsHost and starts or stops
+ * the comm system), 13 (on kMenuKeySelect) makes the lobby screen (DebugFE->Screens[1]) the active screen. Mode, event,
  * location and AI count are re-validated after each change.
  */
 void cDebugMenuScreen::update()
@@ -1373,13 +1373,13 @@ extern char str_Anims_pct_d[];
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" char* cBENewRaceInterface_getLocation(void* iface);
-extern "C" char* cBENewRaceInterface_getEventName(void* iface);
-extern "C" char* cBENewRaceInterface_getPathName(void* iface);
-extern "C" char* cBENewRaceInterface_getModeName(void* iface);
-extern "C" int cBENewPlayerInterface_isFirstTimeWC(void* iface, int i);
-extern "C" int cBENewPlayerInterface_getControllerMapping(void* iface, int i);
-extern "C" char* cBECharacterInterface_getName(void* iface, int i);
+extern "C" char* getLocation__C19cBENewRaceInterface(void* iface);
+extern "C" char* getEventName__C19cBENewRaceInterface(void* iface);
+extern "C" char* getPathName__C19cBENewRaceInterface(void* iface);
+extern "C" char* getModeName__C19cBENewRaceInterface(void* iface);
+extern "C" int isFirstTimeWC__C21cBENewPlayerInterfacei(void* iface, int i);
+extern "C" int getControllerMapping__C21cBENewPlayerInterfacei(void* iface, int i);
+extern "C" char* getName__21cBECharacterInterfacei(void* iface, int i);
 extern "C" void cBackgroundMan_renderImage(void* self);
 extern "C" void cFont_textf(void* self, float x, float y, const char* fmt, ...);
 extern "C" void cFont_textf1(void* self, float x, float y, float sx, float sy, const char* str, int n);
@@ -1451,35 +1451,35 @@ extern "C" void cDebugMenuScreen_draw(cDebugMenuScreen* self)
     __SIZE_TYPE__ hi = (__SIZE_TYPE__)self + 0x8000;
     font->setColor(*(int*)(hi + 0xc1c) == 0 ? selectColor : normalColor);
     cFont_text(font, 60.0f, y, str_Game_Path);
-    cFont_righttext(font, cBENewRaceInterface_getPathName(newRace), 580.0f, y);
+    cFont_righttext(font, getPathName__C19cBENewRaceInterface(newRace), 580.0f, y);
     y += lineheight;
     font->setColor(self->SelectedItem == 1 ? selectColor : normalColor);
     cFont_text(font, 60.0f, y, str_Game_Mode);
-    cFont_righttext(font, cBENewRaceInterface_getModeName(newRace), 580.0f, y);
+    cFont_righttext(font, getModeName__C19cBENewRaceInterface(newRace), 580.0f, y);
     y += lineheight;
     font->setColor(self->SelectedItem == 2 ? selectColor : normalColor);
     cFont_text(font, 60.0f, y, str_Game_Event);
-    cFont_righttext(font, cBENewRaceInterface_getEventName(newRace), 580.0f, y);
+    cFont_righttext(font, getEventName__C19cBENewRaceInterface(newRace), 580.0f, y);
     y += lineheight;
     font->setColor(self->SelectedItem == 3 ? selectColor : normalColor);
     cFont_text(font, 60.0f, y, str_1st_Time_WC_Flag);
-    cFont_righttextf(font, 580.0f, y, str_pct_d_b, cBENewPlayerInterface_isFirstTimeWC(intPlayer, 0));
+    cFont_righttextf(font, 580.0f, y, str_pct_d_b, isFirstTimeWC__C21cBENewPlayerInterfacei(intPlayer, 0));
     y += lineheight;
     if (cBENewRaceInterface_bIsBamLocation != 0)
-        sprintf(buf, str_pct_s_pct_s_pct_s, cBENewRaceInterface_getLocation(newRace) + 4, cBENewRaceInterface_getLocation(newRace) + 0x44, cBENewRaceInterface_getLocation(newRace) + 0x34);
+        sprintf(buf, str_pct_s_pct_s_pct_s, getLocation__C19cBENewRaceInterface(newRace) + 4, getLocation__C19cBENewRaceInterface(newRace) + 0x44, getLocation__C19cBENewRaceInterface(newRace) + 0x34);
     else
-        sprintf(buf, str_pct_s_pct_s_b, cBENewRaceInterface_getLocation(newRace) + 0x34, cBENewRaceInterface_getLocation(newRace) + 0x34);
+        sprintf(buf, str_pct_s_pct_s_b, getLocation__C19cBENewRaceInterface(newRace) + 0x34, getLocation__C19cBENewRaceInterface(newRace) + 0x34);
     font->setColor(self->SelectedItem == 4 ? selectColor : normalColor);
     cFont_text(font, 60.0f, y, str_Track);
     cFont_righttext(font, buf, 580.0f, y);
     y += lineheight;
     font->setColor(self->SelectedItem == 5 ? selectColor : normalColor);
     cFont_text(font, 60.0f, y, str_Character);
-    cFont_righttext(font, cBECharacterInterface_getName(character, 0), 580.0f, y);
+    cFont_righttext(font, getName__21cBECharacterInterfacei(character, 0), 580.0f, y);
     y += lineheight;
     font->setColor(self->SelectedItem == 6 ? selectColor : normalColor);
     cFont_text(font, 60.0f, y, str_Control_Map);
-    cFont_righttextf(font, 580.0f, y, str_pct_d_b, cBENewPlayerInterface_getControllerMapping(intPlayer, 0));
+    cFont_righttextf(font, 580.0f, y, str_pct_d_b, getControllerMapping__C21cBENewPlayerInterfacei(intPlayer, 0));
     y += lineheight;
     font->setColor(self->SelectedItem == 7 ? selectColor : normalColor);
     cFont_text(font, 60.0f, y, str_Board);

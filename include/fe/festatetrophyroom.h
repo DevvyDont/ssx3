@@ -56,7 +56,7 @@ struct cFEStateTrophyRoom : public cFEState {
     cUIIcon* mpBigIcon;             // 0x048 [O]; [R] ctor 0; [U] onWidgetCreate binds "bitmap"; updateBigArt sets its
                                     //       texture or hides it
     cUIText* mpStats;               // 0x04C [O]; [U] onWidgetCreate binds "stats"; updateStats fills it
-    int mCharID;                    // 0x050 [O]; [R] cBENewPlayerInterface_getPlayerCharID(.., mUserNum); [U] the file
+    int mCharID;                    // 0x050 [O]; [R] cBENewPlayerInterface::getPlayerCharID(.., mUserNum); [U] the file
                                     //       cache bank and the reward queries
     int mPeakNum;                   // 0x054 [O][P] (preview 0x50); [R] the ctor's peakNum; [U] onWidgetEvent passes it
                                     //       to cFECustom getPrevState

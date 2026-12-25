@@ -51,7 +51,7 @@ void* cBENewRaceInterface_getThis();
  * Returns the back-end interface singleton for an interface kind while racing.
  *
  * Same table as the pre/post-race states (case order differs only): 0 new race, 1 new player, 2 character, 3 stat,
- * 4 option, 5 save, 6 BAGT, 7 network, 8 score, 9 cBEBoltInterface_getThis's singleton, 10 mission, 11 econ, 12 aggression, 13
+ * 4 option, 5 save, 6 BAGT, 7 network, 8 score, 9 cBEBoltInterface::getThis's singleton, 10 mission, 11 econ, 12 aggression, 13
  * reward.
  *
  * @param kind  the interface kind (eBE_Interface; On Tour interfaceType)
@@ -95,14 +95,14 @@ void* cBERaceState::getInterface(int kind)
 #endif
 
 //100%
-INCLUDE_ASM("be/bestate", cBERaceState_onExit);
+INCLUDE_ASM("be/bestate", onExit__12cBERaceState);
 #ifdef SKIP_ASM
 /**
  * Leaves the race back-end state: marks its interfaces inactive.
  *
- * Clears the active word (+0x8) of the option, score, cBEBoltInterface_instance (cBEBoltInterface_getThis's singleton), new player, new race,
+ * Clears the active word (+0x8) of the option, score, cBEBoltInterface_instance (cBEBoltInterface::getThis's singleton), new player, new race,
  * mission, econ, aggression, reward and save interfaces. New player and new race are cleared here although
- * cBERaceState_onEnter never sets them.
+ * cBERaceState::onEnter never sets them.
  */
 void cBERaceState::onExit()
 {
@@ -120,12 +120,12 @@ void cBERaceState::onExit()
 #endif
 
 //100%
-INCLUDE_ASM("be/bestate", cBERaceState_onEnter);
+INCLUDE_ASM("be/bestate", onEnter__12cBERaceState);
 #ifdef SKIP_ASM
 /**
  * Enters the race back-end state: marks its interfaces active.
  *
- * Sets the active word (+0x8) of the option, score, cBEBoltInterface_instance (cBEBoltInterface_getThis's singleton), mission, econ,
+ * Sets the active word (+0x8) of the option, score, cBEBoltInterface_instance (cBEBoltInterface::getThis's singleton), mission, econ,
  * aggression, reward and save interfaces; the network, player and character interfaces stay as they were.
  */
 void cBERaceState::onEnter()

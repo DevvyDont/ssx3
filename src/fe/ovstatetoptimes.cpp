@@ -37,7 +37,7 @@ struct cUIText;
 // PORT: bound with an int return by asm label; the unit declares it void
 int cUIText_setAsciiString_i(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int cBENewRaceInterface_getLocationName1(void* iface);
-extern "C" char* cBEScoreInterface_getCurrentHighScore(void* iface, int i);
+extern "C" char* getCurrentHighScore__17cBEScoreInterfacei(void* iface, int i);
 extern "C" char* formatMinutesSeconds(char* s);
 extern "C" void strcpy1(void* str, const unsigned short* src);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...)
@@ -149,9 +149,9 @@ void cOVState_TOPTIMES::onCreateScreen()
         sprintf(buf, "time0%d", i);
         cUIText* timeText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(buf));
         if (full == true) {
-            sprintf(line, formatMinutesSeconds(cBEScoreInterface_getCurrentHighScore(stats, i - 1)));
+            sprintf(line, formatMinutesSeconds(getCurrentHighScore__17cBEScoreInterfacei(stats, i - 1)));
         } else {
-            sprintf(line, "%d", cBEScoreInterface_getCurrentHighScore(stats, i - 1));
+            sprintf(line, "%d", getCurrentHighScore__17cBEScoreInterfacei(stats, i - 1));
         }
         timeText->setAsciiString(line);
     }

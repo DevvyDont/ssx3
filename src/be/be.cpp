@@ -46,7 +46,7 @@ extern "C" cBE* cBE_getBE()
 #endif
 
 //100%
-INCLUDE_ASM("be/be", cBE_IsBEInitialized);
+INCLUDE_ASM("be/be", IsBEInitialized__3cBE);
 #ifdef SKIP_ASM
 /**
  * Returns whether the back end has been initialised: true when cBE_BEInitialized is nonzero.
@@ -68,7 +68,7 @@ INCLUDE_ASM("be/be", cBE_getInterface__Fv);
  * Returns one of the back end's interfaces, as provided by the current game-flow state.
  *
  * @param kind  which interface to return (14 kinds, 0-13)
- * @return the current state's getInterface(kind) result (cBE_readFromReplayFrame() treats 0 as absent)
+ * @return the current state's getInterface(kind) result (cBE::readFromReplayFrame() treats 0 as absent)
  */
 cBEInterface* cBE::getInterface(int kind)
 {
@@ -77,7 +77,7 @@ cBEInterface* cBE::getInterface(int kind)
 #endif
 
 //100%
-INCLUDE_ASM("be/be", cBE_purgeBE);
+INCLUDE_ASM("be/be", purgeBE__3cBE);
 #ifdef SKIP_ASM
 /**
  * Tears down the back end: the BE library, the three game-flow states and the BE object.
@@ -99,14 +99,14 @@ void cBE::purgeBE()
 #endif
 
 //100%
-INCLUDE_ASM("be/be", cBE_newProfile);
+INCLUDE_ASM("be/be", newProfile__3cBEc);
 #ifdef SKIP_ASM
 /**
  * Starts a fresh profile in slot @p playerIndex: resets its library entry and its BAGT interface state.
  *
  * Calls cBE_library->newProfile(@p playerIndex) when the library exists (clears the player entry, gives it the
  * default player name, re-inits its profile and resets the new-player, stat and BAGT interfaces), then
- * cBEBAGTInterface_reloadProfileTricks(@p playerIndex). fe/fereal resets slots 0-2 this way when the back end has to be cleared.
+ * cBEBAGTInterface::reloadProfileTricks(@p playerIndex). fe/fereal resets slots 0-2 this way when the back end has to be cleared.
  *
  * @param playerIndex  the profile slot
  */
@@ -119,7 +119,7 @@ void cBE::newProfile(char playerIndex)
 #endif
 
 //100%
-INCLUDE_ASM("be/be", cBE_setState);
+INCLUDE_ASM("be/be", setState__3cBEi);
 #ifdef SKIP_ASM
 /**
  * Switches the back end to another game-flow state, calling the old state's leave and the new state's enter.
@@ -140,10 +140,11 @@ void cBE::setState(int state)
 #endif
 
 //100%
-INCLUDE_ASM("be/be", cBE_reloadData);
+INCLUDE_ASM("be/be", reloadData__3cBE);
 #ifdef SKIP_ASM
 /**
- * Calls cBELibrary_debugReloadData with cBE_library; that function's body is empty in this build, so this does nothing.
+ * Calls cBELibrary::debugReloadData with cBE_library; that function's body is empty in this build, so this does
+ * nothing.
  */
 void cBE::reloadData() {
     cBE_library->debugReloadData();
@@ -151,13 +152,13 @@ void cBE::reloadData() {
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/be", cBE_writeToReplayFrame);
+INCLUDE_ASM("be/be", writeToReplayFrame__3cBEP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes the back end's replay state to @p stream: cBE_currentState (4 bytes), then every interface's own data.
  *
  * For each of the 14 interface kinds that cBE_getInterface returns, calls that interface's writeToReplayFrame
- * virtual (vtable slot 3) with @p stream. cBE_readFromReplayFrame reads it back.
+ * virtual (vtable slot 3) with @p stream. cBE::readFromReplayFrame reads it back.
  *
  * @param stream  the replay output stream
  */
@@ -173,7 +174,7 @@ void cBE::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/be", cBE_readFromReplayFrame);
+INCLUDE_ASM("be/be", readFromReplayFrame__3cBEP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the back end from a replay frame: the current state index, then each interface's own data.
@@ -195,7 +196,7 @@ void cBE::readFromReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("be/be", cBE_getDataSize);
+INCLUDE_ASM("be/be", getDataSize__3cBE);
 #ifdef SKIP_ASM
 /**
  * Returns the size of the career save data the game keeps for a memory card or replay.
@@ -219,10 +220,10 @@ extern "C" int MEM_crc16(void* buf, int size, int seed);
  * Fills the save buffer @p buf with the back-end state and stores a checksum in its last 4 bytes.
  *
  * cBELibrary_writeToData copies the race database, player entries, profiles and other state blocks into @p buf; then
- * MEM_crc16 checksums the first cBE_getDataSize() - 4 bytes with seed 64490 and the result is copied to the end.
+ * MEM_crc16 checksums the first cBE::getDataSize() - 4 bytes with seed 64490 and the result is copied to the end.
  * fe/festatetrophyroom saves the memory card buffer this way.
  *
- * @param buf  the save buffer, cBE_getDataSize() bytes
+ * @param buf  the save buffer, cBE::getDataSize() bytes
  */
 void cBE::writeToData(char* buf)
 {

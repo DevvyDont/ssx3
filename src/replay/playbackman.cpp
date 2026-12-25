@@ -141,7 +141,7 @@ extern "C" void MEM_fill(void* dst, int c, int n);
  * Copies @p name to Location, resets the counters, allocates the 0x14000-byte "SaveFrameData" buffer and attaches
  * it to the embedded replay frame, allocates the zeroed 0x1C22C-byte "CurrentFrame" block (Version 0xDBAC0101,
  * Buffer.Size 0x1C200) and MaxPlaybackFiles "tPlaybackFile" entries (Id -1, no data), then gives the first
- * cBEMissionInterface_getNumberMissions() entries their mission ids (cBEMissionInterface_getMissionID). The mission count is not
+ * cBEMissionInterface::getNumberMissions() entries their mission ids (cBEMissionInterface::getMissionID). The mission count is not
  * checked against the number of entries.
  *
  * @param name  location name (cWScriptMan_setupMissions passes the BE location record + 0x34)

@@ -140,7 +140,7 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" char* getDollarString(int v);
 void gGenTrickName_view(char* buf, void* trick, int max) __asm__("gGenTrickName");
-extern "C" char* cBECharacterInterface_getShortName(void* ci, int id);
+extern "C" char* cBECharacterInterface_getShortName(void* ci, int id) __asm__("getShortName__21cBECharacterInterfacei");
 extern "C" void func_00391CB0(void* self, float x, float y, const char* str) __asm__("cFont_text");
 extern "C" char* func_00392430(void* f, const char* str, char* dst, int max, float sx, float width) __asm__("cFont_textSmartLimit");
 extern "C" void func_00392908(void* font, float x, float y, const char* str) __asm__("cFont_centertext");

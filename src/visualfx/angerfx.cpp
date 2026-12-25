@@ -185,7 +185,7 @@ static inline sPlayers_2D4C08* players_2D4C08()
  * When this rider is in an NIS (mIsInNIS) or the replay (cGame Replay, first word) is in a state from 1 to 9, it zeroes
  * the part's level (+0x0) and returns, leaving the remaining views as they are.
  *
- * Otherwise it stores the aggression between the two riders (cBEAggressionInterface_getAggression with both riders'
+ * Otherwise it stores the aggression between the two riders (cBEAggressionInterface::getAggression with both riders'
  * kRiderVt_getAIIndex) at +0x1C and picks the colour (+0x4..+0x13): cAngerFX_aggression4Colour for 4 or more, cAngerFX_aggression3Colour for 3,
  * cAngerFX_aggression2Colour for 2, cAngerFX_aggressionLowColour below. The level moves toward 1.0 by 0.1 a frame at aggression 2 or more, otherwise
  * toward 0 by 1/15, and the colour's first float (drawn as the alpha by cAngerFX_render) becomes level * 0.8.

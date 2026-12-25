@@ -118,13 +118,13 @@ void cOVState_REWARDS::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/ovstaterewards", cOVState_REWARDS_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void cBERewardInterface_clearUserAwards(void* iface);
+extern "C" void clearUserAwards__C18cBERewardInterface(void* iface);
 
 /**
  * On Cross, clears the player's new-award list and lets the overlay manager move on.
  *
  * Sets the pending overlay action cOVStateManager_mStatus to 1 (cOVStateManager_update then calls cOVStateManager_gotoNextOverlay, which probably
- * triggers the next end-of-event overlay) and calls cBERewardInterface_clearUserAwards() on the reward
+ * triggers the next end-of-event overlay) and calls cBERewardInterface::clearUserAwards() on the reward
  * interface (0xD).
  *
  * @param pWidget  the item; ignored when null
@@ -135,7 +135,7 @@ void cOVState_REWARDS::onWidgetEvent(cUIThing* pWidget, unsigned int key)
     if (pWidget != 0) {
         if (key == cUIState::kONNEXT) {
             cOVStateManager_mStatus = 1;
-            cBERewardInterface_clearUserAwards(((cBE*)cBE_getBE())->getInterface(13));
+            clearUserAwards__C18cBERewardInterface(((cBE*)cBE_getBE())->getInterface(13));
         }
     }
 }

@@ -136,7 +136,7 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_cFEStateProfileLoad);
  * Runs cFEMemCard_cFEMemCard2 (the memory card screen base, with 0), sets the state id (+0xC) to 0x23 and the vtable,
  * stores @p iType in cFEStateProfileLoad::mScreenAction, clears the work fields, turns the lowest set bit of
  * @p flags (of the first three) into a controller index (+0x22C) and finds which player (one, or two in a
- * two-player race) uses that controller (cBENewPlayerInterface_getPlayerCtrlID), storing it at +0x1CC and +0x44.
+ * two-player race) uses that controller (cBENewPlayerInterface::getPlayerCtrlID), storing it at +0x1CC and +0x44.
  *
  * @param pEngine     the UI engine
  * @param iType     what the screen is for (On Tour iType, kept in mScreenAction)
@@ -525,8 +525,8 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_updateDone);
  * owner (the first word of the engine at +0x10) for the next state through its vtable slot 5 (cFECustom_getPrevState in
  * cFECustom_vtbl) with this state and the mode (+0x1BC), and pushes it with cUIStateStack_pushCheck. kQuitToHub sets up
  * a race on the new-race interface (game mode 4, event 0xC), sets cBENewRaceInterface::bIsBamLocation to 1 and the
- * location (cBENewRaceInterface_newRace.iLocationIdx) to the player's last hub (cBENewPlayerInterface_getLastHub),
- * submits it (the interface's vtable slot 1, cBENewRaceInterface_submit) and makes a new cPreGameLoadScreen the next
+ * location (cBENewRaceInterface_newRace.iLocationIdx) to the player's last hub (cBENewPlayerInterface::getLastHub),
+ * submits it (the interface's vtable slot 1, cBENewRaceInterface::submit) and makes a new cPreGameLoadScreen the next
  * app module. kQuitToTitle clears gInLodge and pushes a new title state (cFEStateTitle_cFEStateTitle1,
  * "cFEStateTitle"). Sets +0x1AC afterwards. Fills slot +0x10C of cFEStateProfileLoad_vtbl (cFEMemCard_updateDone's
  * slot).
@@ -640,9 +640,9 @@ static inline unsigned short* GetText_K18FD90(char* key)
  * and calls this state's vtable slot 44 (cFEMemCard_confirmLoad).
  *
  * kONKEYBOARDEND (the keyboard is done): stores the entered name (mszEditString) as the player's name
- * (cBENewPlayerInterface_setPlayerName, for the player at +0x1CC) and in the manager's mNewFileName, or
+ * (cBENewPlayerInterface::setPlayerName, for the player at +0x1CC) and in the manager's mNewFileName, or
  * "kT_MEMPlayerName" formatted with the player number when it is empty; submits the player interface (vtable slot 1,
- * cBENewPlayerInterface_submit) and starts the save (cFEStateProfileLoad_startSave).
+ * cBENewPlayerInterface::submit) and starts the save (cFEStateProfileLoad_startSave).
  *
  * kONPREV (back): unless busy is 1 or state is kDONE, sets +0x1E4, resets the manager (cMCOverlayManager_SetState,
  * kMCOverlay_Idle) when state is kSTART, kCHECKING or kSKIP, and sets state kDONE. kONOPTION: unless busy, in state

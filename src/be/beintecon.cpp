@@ -36,7 +36,7 @@ extern "C" void MEM_fill(void*, int, int);
  *
  * Clears 90 bytes, then sets each grab's two variant bytes from a per-character table (@p mode 0-8, else a default).
  * For grabs 0-14 both masks get one bit per variant in kGrabDB (+0xC count) minus bits 0-1; the first mask (for
- * sale) also drops the second chosen variant. cBECharProfileDB_init calls it.
+ * sale) also drops the second chosen variant. cBECharProfileDB::init calls it.
  *
  * @param mode  the character (eBECharacters; selects the starting choices)
  * @param entries  the record's first entries (6 bytes each)
@@ -148,7 +148,7 @@ int cBEEconInterface::getMoney(int iHuman, int charType) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintecon", cBEEconInterface_getMoney1);
+INCLUDE_ASM("be/beintecon", getMoney1__C16cBEEconInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns @p rider's money: mMoney of its character profile (cBELibrary::profileLib[profile][character]).
@@ -185,7 +185,7 @@ int cBEEconInterface::getTotalMoneyEarned(int iHuman, int charType) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintecon", cBEEconInterface_getTotalMoneyEarned1);
+INCLUDE_ASM("be/beintecon", getTotalMoneyEarned1__C16cBEEconInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the total money earned by a rider's character, found from the rider's profile and character.
@@ -202,7 +202,7 @@ int cBEEconInterface::getTotalMoneyEarned1(int rider) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintecon", cBEEconInterface_setMoney);
+INCLUDE_ASM("be/beintecon", setMoney__16cBEEconInterfaceiii);
 #ifdef SKIP_ASM
 /**
  * Sets the money (mMoney) of character @p characterId in profile slot @p profileIndex; does nothing for slots >= 2.
@@ -243,7 +243,7 @@ int cBEEconInterface::addMoney(int humanIndex, int characterId, unsigned int amo
 #endif
 
 //100%
-INCLUDE_ASM("be/beintecon", cBEEconInterface_addMoney1);
+INCLUDE_ASM("be/beintecon", addMoney1__16cBEEconInterfaceii);
 #ifdef SKIP_ASM
 /**
  * Adds @p amount to @p rider's money and total earned: cBEEconInterface_addMoney with the rider's profile slot and character.
@@ -282,7 +282,7 @@ int cBEEconInterface::reduceMoney(int profileIndex, int characterId, unsigned in
 #endif
 
 //100%
-INCLUDE_ASM("be/beintecon", cBEEconInterface_getPeakPass);
+INCLUDE_ASM("be/beintecon", getPeakPass__16cBEEconInterfaceiiii);
 #ifdef SKIP_ASM
 /**
  * Unlocks or locks peak @p peak (kPEAK_2 or kPEAK_3) for character @p characterId of profile slot @p profileIndex:
@@ -313,12 +313,12 @@ bool cBEEconInterface::getPeakPass(int profileIndex, int characterId, int peak, 
 #endif
 
 //100%
-INCLUDE_ASM("be/beintecon", cBEEconInterface_buyAttribute);
+INCLUDE_ASM("be/beintecon", buyAttribute__16cBEEconInterfaceiiUi);
 #ifdef SKIP_ASM
 /**
  * Buys one point of attribute @p attribute for character @p characterId of profile slot @p humanIndex, if affordable.
  *
- * The seven attribute bytes are the character profile's statDB. The price is cBEEconInterface_getAttribCost(points / 5
+ * The seven attribute bytes are the character profile's statDB. The price is cBEEconInterface::getAttribCost(points / 5
  * - 1); when the money (mMoney) covers it and the attribute is not at kAttribPointsMax (55), the money drops by the
  * price, the attribute rises by 1 and the stat interface's vtable slot 2 runs.
  *
@@ -376,7 +376,7 @@ bool cBEEconInterface::buyAttribute(int humanIndex, int characterId, unsigned in
 
 
 //100%
-INCLUDE_ASM("be/beintecon", cBEEconInterface_getAttribCost__FPvi);
+INCLUDE_ASM("be/beintecon", getAttribCost__16cBEEconInterfacei);
 #ifdef SKIP_ASM
 struct sEconEntry {
     int key;
@@ -401,7 +401,7 @@ int cBEEconInterface::getAttribCost(int levelIndex)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintecon", cBEEconInterface_sellAttribute);
+INCLUDE_ASM("be/beintecon", sellAttribute__16cBEEconInterfaceiiUi);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct sEcon0E68 { int a; int b; };
@@ -444,7 +444,7 @@ bool cBEEconInterface::sellAttribute(int profile, int characterId, unsigned int 
 #endif
 
 //100%
-INCLUDE_ASM("be/beintecon", cBEEconInterface_getCashReward);
+INCLUDE_ASM("be/beintecon", getCashReward__16cBEEconInterfaceiii);
 #ifdef SKIP_ASM
 struct sEconPrize_151040
 {
@@ -456,7 +456,7 @@ extern sEconPrize_151040 cBELibrary_cashPrizeTable[];
 /**
  * Returns the prize money for medal @p medal.
  *
- * For @p place 6-11: cBENewRaceInterface_getPeakRewardAmount(race, @p place, tier) with tier 2 for medals 0-1, 1 for medal 2 and 0 for medal 3.
+ * For @p place 6-11: cBENewRaceInterface::getPeakRewardAmount(race, @p place, tier) with tier 2 for medals 0-1, 1 for medal 2 and 0 for medal 3.
  * Otherwise the cBELibrary_cashPrizeTable row (17 rows) whose key is @p key, column @p medal, times 100. 0 when nothing matches.
  *
  * @param medal  the medal (eBEMedalID), 0-3
@@ -535,7 +535,7 @@ int cBEEconInterface::getCollectableCash(int level) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintecon", cBEEconInterface_getMissionCash);
+INCLUDE_ASM("be/beintecon", getMissionCash__C16cBEEconInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the cash a mission of difficulty @p level pays: 4000 for 2, 6000 for 3, otherwise 2000.
@@ -559,13 +559,13 @@ int cBEEconInterface::getMissionCash(int level) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintecon", cBEEconInterface_getCostForNextIncrement);
+INCLUDE_ASM("be/beintecon", getCostForNextIncrement__16cBEEconInterfaceiiUi);
 #ifdef SKIP_ASM
 /**
  * Returns the attribute-cost table price for the next point of attribute @p attribute of character @p characterId in slot @p humanIndex:
  * cBELibrary::attribCost[(points + 1) / 5].
  *
- * Note cBEEconInterface_buyAttribute charges cBELibrary::attribCost[points / 5 - 1] instead.
+ * Note cBEEconInterface::buyAttribute charges cBELibrary::attribCost[points / 5 - 1] instead.
  *
  * @param humanIndex  the profile slot (2 and up return 0)
  * @param characterId  the character

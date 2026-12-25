@@ -29,7 +29,7 @@ INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getThis__Fv);
  *
  * The first call allocates 0x10 bytes tagged "BESaveInt", clears the word at 0x8, stores the vtable cBESaveInterface_vtbl,
  * keeps the object in cBESaveInterface_instance and clears cBESaveInterface::bDoReplay (the flag set while the 512 KB
- * save buffer from cBESaveInterface_getReplayBuffer() exists).
+ * save buffer from cBESaveInterface::getReplayBuffer() exists).
  *
  * @return the save interface
  */
@@ -52,7 +52,7 @@ void* cBESaveInterface_getThis()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getReplayBuffer);
+INCLUDE_ASM("be/beintsavefile", getReplayBuffer__16cBESaveInterface);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -75,12 +75,12 @@ char* cBESaveInterface::getReplayBuffer()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getGameReplayBuffer);
+INCLUDE_ASM("be/beintsavefile", getGameReplayBuffer__16cBESaveInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the replay part of the save buffer, which follows the career data.
  *
- * cBESaveInterface::replayBuffer + cBE_getDataSize (cBE::getDataSize, 0xBB78); no null check.
+ * cBESaveInterface::replayBuffer + cBE::getDataSize (cBE::getDataSize, 0xBB78); no null check.
  *
  * @return the replay data
  */
@@ -91,7 +91,7 @@ char* cBESaveInterface::getGameReplayBuffer()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintsavefile", cBESaveInterface_releaseBuffer);
+INCLUDE_ASM("be/beintsavefile", releaseBuffer__16cBESaveInterface);
 #ifdef SKIP_ASM
 extern void* cBESaveInterface_buffer;
 
@@ -109,7 +109,7 @@ void cBESaveInterface::releaseBuffer()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintsavefile", cBESaveInterface_releaseReplayBuffer);
+INCLUDE_ASM("be/beintsavefile", releaseReplayBuffer__16cBESaveInterface);
 #ifdef SKIP_ASM
 /**
  * Frees the replay buffer and turns replay mode off.
@@ -126,7 +126,7 @@ void cBESaveInterface::releaseReplayBuffer()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintsavefile", cBESaveInterface_generateSaveGame);
+INCLUDE_ASM("be/beintsavefile", generateSaveGame__16cBESaveInterface);
 #ifdef SKIP_ASM
 void* func_0041605C_view(void* dst, const void* src, int n) __asm__("func_0041605C");
 extern "C" int MEM_crc16(void* buf, int n, int seed);
@@ -139,11 +139,11 @@ struct sSaveBits6_2758 { sSaveBits_2758 e[6]; };
 /**
  * Builds the game save (settings and high scores) in a fresh buffer and returns it.
  *
- * Releases any previous buffer (cBESaveInterface_releaseBuffer) and allocates cBESaveInterface_getSaveGameSize() bytes
- * tagged "save file buffer" into cBESaveInterface_buffer. Writes the 0x288-byte block cBELibrary_optionDB, the 26 high-score
- * tables cBELibrary_highScores (2600 bytes, the ones cBELibrary_getHighScoreTable returns), then two bits per player of cBELibrary_playerDB (bit
- * 1 of the word at +0x10 and the byte at +0x13, six players), and ends with a CRC of everything before it
- * (MEM_crc16, seed 64490). cBESaveInterface_loadSaveGame reads this layout back.
+ * Releases any previous buffer (cBESaveInterface::releaseBuffer) and allocates cBESaveInterface::getSaveGameSize()
+ * bytes tagged "save file buffer" into cBESaveInterface_buffer. Writes the 0x288-byte block cBELibrary_optionDB, the 26
+ * high-score tables cBELibrary_highScores (2600 bytes, the ones cBELibrary::getHighScoreTable returns), then two bits
+ * per player of cBELibrary_playerDB (bit 1 of the word at +0x10 and the byte at +0x13, six players), and ends with a
+ * CRC of everything before it (MEM_crc16, seed 64490). cBESaveInterface::loadSaveGame reads this layout back.
  *
  * @return the save buffer (cBESaveInterface_buffer)
  */
@@ -174,7 +174,7 @@ void* cBESaveInterface::generateSaveGame()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getSaveGameSize__FPv);
+INCLUDE_ASM("be/beintsavefile", getSaveGameSize__16cBESaveInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the size of the settings save file.
@@ -190,7 +190,7 @@ int cBESaveInterface::getSaveGameSize()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintsavefile", cBESaveInterface_generateSaveProfile);
+INCLUDE_ASM("be/beintsavefile", generateSaveProfile__16cBESaveInterfacei);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -208,7 +208,7 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 /**
  * Builds the memory-card save block for a profile and returns it.
  *
- * Frees the old buffer (cBESaveInterface_releaseBuffer) and allocates cBESaveInterface_getSaveProfileSize bytes ('save file buffer'). It holds the 12-byte
+ * Frees the old buffer (cBESaveInterface::releaseBuffer) and allocates cBESaveInterface::getSaveProfileSize bytes ('save file buffer'). It holds the 12-byte
  * player name from cBELibrary_playerDB[@p idx], the whole profile from cBELibrary_profileLib[@p idx] (10 characters x
  * 0xF88), the profile's flag byte from D_00535B31, then lets the player, BAGT, mission, score and stat interfaces write
  * their parts (virtual slot 2 of each getThis()), and ends with a CRC of the rest (MEM_crc16, seed 0xFBEA).
@@ -249,12 +249,12 @@ void* cBESaveInterface::generateSaveProfile(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getSaveProfileSize);
+INCLUDE_ASM("be/beintsavefile", getSaveProfileSize__16cBESaveInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the size of a profile's memory-card save block.
  *
- * 0x9B61 bytes: the 12-byte name, the 0x9B50-byte profile, one flag byte and the 4-byte checksum (see cBESaveInterface_generateSaveProfile).
+ * 0x9B61 bytes: the 12-byte name, the 0x9B50-byte profile, one flag byte and the 4-byte checksum (see cBESaveInterface::generateSaveProfile).
  *
  * @return 0x9B61
  */
@@ -265,14 +265,14 @@ int cBESaveInterface::getSaveProfileSize()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintsavefile", cBESaveInterface_loadSaveGame);
+INCLUDE_ASM("be/beintsavefile", loadSaveGame__16cBESaveInterfacePc);
 #ifdef SKIP_ASM
 cBEInterface* cBEOptionInterface_getThis();
 
 /**
- * Loads a game save written by cBESaveInterface_generateSaveGame, after checking its CRC.
+ * Loads a game save written by cBESaveInterface::generateSaveGame, after checking its CRC.
  *
- * Compares the CRC of the first cBESaveInterface_getSaveGameSize() - 4 bytes (MEM_crc16, seed 64490) with the stored
+ * Compares the CRC of the first cBESaveInterface::getSaveGameSize() - 4 bytes (MEM_crc16, seed 64490) with the stored
  * one and returns false on a mismatch. Otherwise restores cBELibrary_optionDB and calls the option interface's onLoad,
  * restores the high-score tables cBELibrary_highScores (2600 bytes) and calls the score interface's onLoad, restores
  * the two player bits of cBELibrary_playerDB and calls the player interface's onLoad, then re-applies the locale and
@@ -317,10 +317,10 @@ bool cBESaveInterface::loadSaveGame(char* buf)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintsavefile", cBESaveInterface_loadSaveProfile);
+INCLUDE_ASM("be/beintsavefile", loadSaveProfile__16cBESaveInterfacePci);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cBECharProfileDB_restoreVisibleFlags(void* p);
+extern "C" void restoreVisibleFlags__16cBECharProfileDB(void* p);
 struct sProfSub_2DE0 { char pad[0x288]; int keep; char pad28C[0xF88 - 0x28C]; };
 struct sProfile_2DE0 { sProfSub_2DE0 sub[10]; };
 extern sProfile_2DE0 cBELibrary_profileLib_2DE0[] __asm__("cBELibrary_profileLib");
@@ -330,11 +330,11 @@ extern sCharFlag_2DE0 D_00535B31[];
 /**
  * Loads one rider profile from a profile save, after checking its CRC.
  *
- * Compares the CRC of the first cBESaveInterface_getSaveProfileSize() - 4 bytes (MEM_crc16, seed 64490) with the stored
- * one and returns false on a mismatch. Otherwise copies the 12-byte name into cBELibrary_playerDB[@p idx], the ten
- * character records into cBELibrary_profileLib[@p idx] and one byte into playerDB +0x11, then calls the onLoad of the
- * player, stat and BAGT interfaces. The word at +0x288 of each character record (the item index table pointer that
- * cBERewardInterface_getRandomUnownedPeakBolt reads) is kept across the load, and cBECharProfileDB_restoreVisibleFlags is called on each record afterwards.
+ * Compares the CRC of the first cBESaveInterface::getSaveProfileSize() - 4 bytes (MEM_crc16, seed 64490) with the
+ * stored one and returns false on a mismatch. Otherwise copies the 12-byte name into cBELibrary_playerDB[@p idx], the
+ * ten character records into cBELibrary_profileLib[@p idx] and one byte into playerDB +0x11, then calls the onLoad of
+ * the player, stat and BAGT interfaces. The word at +0x288 of each character record (the item index table pointer that
+ * cBERewardInterface_getRandomUnownedPeakBolt reads) is kept across the load, and cBECharProfileDB::restoreVisibleFlags is called on each record afterwards.
  *
  * @param buf  the save data read from the memory card
  * @param idx  the profile slot to load into (On Tour iProfile)
@@ -367,7 +367,7 @@ bool cBESaveInterface::loadSaveProfile(char* buf, int idx)
     ((cBEInterface*)cBEBAGTInterface::getThis())->discard();
     for (int i = 0; i < 10; i++) {
         cBELibrary_profileLib_2DE0[idx].sub[i].keep = keep[i];
-        cBECharProfileDB_restoreVisibleFlags(&cBELibrary_profileLib_2DE0[idx].sub[i]);
+        restoreVisibleFlags__16cBECharProfileDB(&cBELibrary_profileLib_2DE0[idx].sub[i]);
     }
     PC_HOOK(save_collect_recount, idx); // PC: the collectibles' counts from their bits, for saves of 0.9.6 and earlier (pc/quirks.cpp)
     return true;
@@ -375,7 +375,7 @@ bool cBESaveInterface::loadSaveProfile(char* buf, int idx)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintsavefile", cBESaveInterface_purgeInterface);
+INCLUDE_ASM("be/beintsavefile", purgeInterface__16cBESaveInterface);
 #ifdef SKIP_ASM
 /**
  * Destroys the save interface and frees its save buffer.

@@ -41,7 +41,7 @@ INCLUDE_ASM("fe/festatelodge", cFEStateLodge_cFEStateLodge);
  *
  * Runs the cUIState constructor cUIState_cUIState with @p engine, sets mHashName to 39 and mVtbl to cFEStateLodge_vtbl
  * and sets mUserNum to 0. When the engine's first word (an object) is set, the state is limited to player 0's
- * controller: mCtrlBits = 1 << cBENewPlayerInterface_getPlayerCtrlID(player 0), and the same mask is stored in that
+ * controller: mCtrlBits = 1 << cBENewPlayerInterface::getPlayerCtrlID(player 0), and the same mask is stored in that
  * object's byte at +0x8 (cFECustom_setPlayerCtrlMask, index 0). The callers allocate 88 bytes tagged "cFEStateLodge".
  *
  * @param engine  the UI engine
@@ -66,7 +66,7 @@ INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onCreateScreen);
 /**
  * Opens the lodge screen ("28lodge"), reads the user's cheat character and disables lodge option 7.
  *
- * Keeps the screen at 0x40, stores the user's cheat character id (cBENewPlayerInterface_getPlayerCheatCharID; On Tour mCheatCharID) at
+ * Keeps the screen at 0x40, stores the user's cheat character id (cBENewPlayerInterface::getPlayerCheatCharID; On Tour mCheatCharID) at
  * 0x48, clears entry 7 of the option-enabled table gLodgeOptionUnlocked, switches the
  * front-end sound-bank mode to 1, clears bToNextState (0x4C) and mbIsYesOrNo (0x54) and sets
  * mPathToSaveProfile (0x50) to 0x12.

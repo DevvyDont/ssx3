@@ -461,8 +461,8 @@ extern char str_0pb[];
 /**
  * Fills the character-select stats widgets for a character and puts it on the user's front-end rider.
  *
- * Reads the 7 attribute ratings from the player interface (cBE_getInterface kind 3: cBEStatInterface_getHumanAccel, cBEStatInterface_getHumanEdging,
- * cBEStatInterface_getHumanSpeed, cBEStatInterface_getHumanSpin, cBEStatInterface_getHumanStability, cBEStatInterface_getHumanToughness, cBEStatInterface_getHumanTrick). For attribute i it finds the text
+ * Reads the 7 attribute ratings from the player interface (cBE_getInterface kind 3: cBEStatInterface::getHumanAccel, cBEStatInterface::getHumanEdging,
+ * cBEStatInterface::getHumanSpeed, cBEStatInterface::getHumanSpin, cBEStatInterface::getHumanStability, cBEStatInterface::getHumanToughness, cBEStatInterface::getHumanTrick). For attribute i it finds the text
  * "NumAttr<i>" and the bar "<i>pb" on the screen (+0x40); when both exist it shows the text with rating * 0.2 ("%.1f"),
  * sets the bar's style (+0x80) to 55 and its value to the rating (at least 0). The total, rounded down to a multiple of
  * 5, gives "NumAttrOver" (total / 35, "%.1f") and the "overall" bar (total / 7); neither of these two lookups is
@@ -630,10 +630,10 @@ extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
  *
  * Builds the UI state (cUIState_cUIState1), sets state id 10, the cFEStateCheatCharSelect_vtbl vtable and the user.
  * Entry 0 is the base character itself: id 0, its face picture (cFEStateCheatCharSelect::facePicTable[@p slot], looked
- * up in the engine's texture bank) and its name (cBECharacterInterface_getShortNameByCharacter on interface 2). Then
- * every reward-database character (cBERewardInterface_getDB) that cBERewardInterface_isCheatCharOwned reports as owned
- * by the user for @p slot is appended with its id, picture and name (30 entries at most). Clears mCheatCharID, the six
- * picture widgets and mDone, and stores cFECustom_getPlayerCtrlMask's value for the user in mCtrlBits.
+ * up in the engine's texture bank) and its name (cBECharacterInterface::getShortNameByCharacter on interface 2). Then
+ * every reward-database character (cBERewardInterface::getDB) that cBERewardInterface::isCheatCharOwned reports as
+ * owned by the user for @p slot is appended with its id, picture and name (30 entries at most). Clears mCheatCharID,
+ * the six picture widgets and mDone, and stores cFECustom_getPlayerCtrlMask's value for the user in mCtrlBits.
  *
  * @param engine  the UI engine
  * @param owner   the parent state
@@ -762,7 +762,7 @@ INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_onWidgetEvent);
  * Handles the cheat-character pictures: highlight, the shown name, picking one and backing out.
  *
  * kONGAINFOCUS highlights the picture and shows its entry's name, kONLOSEFOCUS restores its colour. kONNEXT stores the
- * entry's value (0 for the first entry) in +0x70 and in the player table (cBENewPlayerInterface_setPlayerCheatCharID), commits it, sets
+ * entry's value (0 for the first entry) in +0x70 and in the player table (cBENewPlayerInterface::setPlayerCheatCharID), commits it, sets
  * +0x74 and closes the popup; 6 closes it with +0x70 = 0.
  *
  * @param menu  the picture widget (ignored when 0); its id plus the menu's scroll offset is the entry

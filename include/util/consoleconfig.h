@@ -21,7 +21,7 @@
 //   [R] the constructor cPS2ConsoleConfig_cPS2ConsoleConfig (src/util/consoleconfig.cpp: stores every word 0x00..0x34),
 //       the destructors _$_17cPS2ConsoleConfig / cConsoleConfig__cConsoleConfig (store the vtable at
 //       0x34) and the 0x38 allocation;
-//   [U] how retail code uses the field (getTime / getDate / updateDateTime; cBEOptionInterface_defaultGame reads
+//   [U] how retail code uses the field (getTime / getDate / updateDateTime; cBEOptionInterface::defaultGame reads
 //       SSXApp->ConsoleConfig + 0x24);
 //   [O] SSX On Tour's DWARF (class cConsoleConfig): member names, types and order, and the same offsets (On Tour's
 //       bool m_bDigitalOut is a word too). Enums are ints.
@@ -53,11 +53,11 @@ struct cConsoleConfig {
     int m_iDay;                     // 0x1C [O]; [R] ctor: RTC day or 14; [U] getDate, updateDateTime
     int m_iStartTick;               // 0x20 [O]; [R] ctor: SSXApp->TimerTick (0x18); [U] updateDateTime: elapsed ticks
                                     //      are measured from it, and it is reset to now
-    int mTVAspect;                  // 0x24 [O] eConsoleTVAspect; [R] ctor 0; [U] cBEOptionInterface_defaultGame (1 -> 2,
+    int mTVAspect;                  // 0x24 [O] eConsoleTVAspect; [R] ctor 0; [U] cBEOptionInterface::defaultGame (1 -> 2,
                                     //      2 -> 1 widescreen modes)
 
     // The TV aspect ratio (mTVAspect). [O] On Tour's enum eConsoleTVAspect, names and values; [U]
-    // cBEOptionInterface_defaultGame sets the anamorphic widescreen option for kCTV_AspectAnimorphic and 16:9 for
+    // cBEOptionInterface::defaultGame sets the anamorphic widescreen option for kCTV_AspectAnimorphic and 16:9 for
     // kCTV_Aspect169.
     enum eConsoleTVAspect { kCTV_Aspect43 = 0, kCTV_AspectAnimorphic = 1, kCTV_Aspect169 = 2 };
 

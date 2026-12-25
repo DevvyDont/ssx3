@@ -138,7 +138,7 @@ enum tAIAnimID {
     kAID_HeadRel2nd = 411, kAID_TorsoRel2nd = 418, kAID_LegsRel2nd = 425,
     kAID_ScripterBody = 432, // the body animation a script gives (cRider::DoInSeqAnimUpdate)
     // [R] the attribute table ends at 437; cRiderAnimBase::reset stores 438 in every CurrentAnimID (no anim), and
-    // the grab-table lookups return it for an empty slot (cBEBAGTInterface_getUberAnim). On Tour: Num, Num + 1.
+    // the grab-table lookups return it for an empty slot (cBEBAGTInterface::getUberAnim). On Tour: Num, Num + 1.
     kAID_Num = 437, kAID_Invalid = 438
 };
 

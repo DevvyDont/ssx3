@@ -10,7 +10,7 @@
 // tBEOptionDB below: getOptions / setOptions copy it whole); submit copies it to the saved copy cBELibrary_optionDB
 // (On Tour: cBELibrary::optionDB), discard copies it back, revert resets the defaults. One instance, created on demand
 // by cBEOptionInterface_getThis
-// (`cMemMan_alloc(0x10, "BEOptionInt", 0, 0)`, vtable cBEOptionInterface_vtbl, then cBEOptionInterface_revert, then
+// (`cMemMan_alloc(0x10, "BEOptionInt", 0, 0)`, vtable cBEOptionInterface_vtbl, then cBEOptionInterface::revert, then
 // bIsActive = 0) into cBEOptionInterface::instance (retail cBEOptionInterface_instance, D_004A120C); the rest of the
 // game reaches it as cBE_getInterface(cBE_getBE(), 4). EA's source: d:/ssx/code/source/be/beintoption.cpp, with
 // inline methods in ../source/be/beintoption.h (preview assert strings).
@@ -18,11 +18,11 @@
 // Size 0x10 [R] (the allocation; the July 2003 preview's getThis allocates 0x10 too). [O] On Tour's cBEOptionInterface
 // has no data members of its own (size 0x8 = its cBEInterface), and neither does retail's.
 // Base cBEInterface, written out inline (the class itself: be/beinterface.h, whose virtuals give the slots): vtable
-// cBEOptionInterface_vtbl (0x45ADC8), slot 1 submit = cBEOptionInterface_submit, slot 2 discard =
-// cBEOptionInterface_discard, slots 3/4 cBEInterface_writeToReplayFrame / cBEInterface_readFromReplayFrame.
+// cBEOptionInterface_vtbl (0x45ADC8), slot 1 submit = cBEOptionInterface::submit, slot 2 discard =
+// cBEOptionInterface::discard, slots 3/4 cBEInterface::writeToReplayFrame / cBEInterface::readFromReplayFrame.
 //
 // Evidence tags:
-//   [R] retail's getThis (allocation, vptr, bIsActive) and constructor cBEOptionInterface_cBEOptionInterface (vptr);
+//   [R] retail's getThis (allocation, vptr, bIsActive) and constructor cBEOptionInterface::cBEOptionInterface (vptr);
 //   [P] the July 2003 preview's inline methods: __18cBEOptionInterface stores the vtable at 0xC; its 22 other inline
 //       accessors address mOption, not `this`;
 //   [U] how retail code uses the field;
@@ -37,55 +37,54 @@ struct tBEOptionDB;
 
 struct cBEOptionInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
-    //   bIsActive: [R] getThis sets 0; [U] cBEOptionInterface_setOptionActive (static: instance->bIsActive = arg);
-    //       cBEPreRaceState_onEnter/onExit, cBEPostRaceState_onEnter/onExit, cBERaceState_onEnter/onExit set 0/1
-    //   the vptr (0x0C): [R] getThis and cBEOptionInterface_cBEOptionInterface store cBEOptionInterface_vtbl; [P]
+    //   bIsActive: [R] getThis sets 0; [U] cBEOptionInterface::setOptionActive (static: instance->bIsActive = arg);
+    //       cBEPreRaceState::onEnter/onExit, cBEPostRaceState::onEnter/onExit, cBERaceState::onEnter/onExit set 0/1
+    //   the vptr (0x0C): [R] getThis and cBEOptionInterface::cBEOptionInterface store cBEOptionInterface_vtbl; [P]
     //       __18cBEOptionInterface; [U] defaultSound/defaultGame/defaultHUD/defaultCtrl and cFEStateNetQuickMessages_onResetMessagesPopupEvent call slot 1
-    //       (submit) through it, cBESaveInterface_loadSaveGame slot 2 (discard)
+    //       (submit) through it, cBESaveInterface::loadSaveGame slot 2 (discard)
 
     // Methods bound to their retail symbols by asm labels.
-    cBEOptionInterface() __asm__("cBEOptionInterface_cBEOptionInterface");
-    void setUseMetricUnits(bool useMetricUnits) __asm__("cBEOptionInterface_setUseMetricUnits");
-    void setUseWidescreen(unsigned char widescreen) __asm__("cBEOptionInterface_setUseWidescreen");
-    void setLanguage(unsigned char language) __asm__("cBEOptionInterface_setLanguage");
-    void setBrightness(unsigned char brightness) __asm__("cBEOptionInterface_setBrightness");
-    void setReplayOption(unsigned char replayOption) __asm__("cBEOptionInterface_setReplayOption");
-    void setSoundMode(unsigned char soundMode) __asm__("cBEOptionInterface_setSoundMode");
-    void setAudioMix(unsigned char audioMix) __asm__("cBEOptionInterface_setAudioMix");
-    void setRadioBigVolume(unsigned char radioVolume) __asm__("cBEOptionInterface_setRadioBigVolume");
-    void setCharacterVolume(unsigned char charVolume) __asm__("cBEOptionInterface_setCharacterVolume");
-    void setSFXVolume(unsigned char sfxVolume) __asm__("cBEOptionInterface_setSFXVolume");
-    void setUseArcadeSFX(bool useArcadeSfx) __asm__("cBEOptionInterface_setUseArcadeSFX");
-    void setUseDJSpeechSFX(bool useDJSpeech) __asm__("cBEOptionInterface_setUseDJSpeechSFX");
-    void setUseVOIP(int useVoip) __asm__("cBEOptionInterface_setUseVOIP");
-    void setQuickKeyMessage(int idx, const char* name) __asm__("cBEOptionInterface_setQuickKeyMessage");
+    cBEOptionInterface();
+    void setUseMetricUnits(bool useMetricUnits);
+    void setUseWidescreen(unsigned char widescreen);
+    void setLanguage(unsigned char language);
+    void setBrightness(unsigned char brightness);
+    void setReplayOption(unsigned char replayOption);
+    void setSoundMode(unsigned char soundMode);
+    void setAudioMix(unsigned char audioMix);
+    void setRadioBigVolume(unsigned char radioVolume);
+    void setCharacterVolume(unsigned char charVolume);
+    void setSFXVolume(unsigned char sfxVolume);
+    void setUseArcadeSFX(bool useArcadeSfx);
+    void setUseDJSpeechSFX(bool useDJSpeech);
+    void setUseVOIP(int useVoip);
+    void setQuickKeyMessage(int idx, const char* name);
     void setHUDDetail(int value) __asm__("cBEOptionInterface_setHUDDetail");
-    void setVtDelta(signed char vertDelta) __asm__("cBEOptionInterface_setVtDelta");
-    void setHzDelta(signed char horzDelta) __asm__("cBEOptionInterface_setHzDelta");
-    void revert() __asm__("cBEOptionInterface_revert");
-    void defaultSound() __asm__("cBEOptionInterface_defaultSound");
-    void defaultGame() __asm__("cBEOptionInterface_defaultGame");
-    void defaultHUD() __asm__("cBEOptionInterface_defaultHUD");
-    void defaultCtrl() __asm__("cBEOptionInterface_defaultCtrl");
-    char* getQuickKeyMessage(int i) __asm__("cBEOptionInterface_getQuickKeyMessage");
-    void resetQuickKey(int i) __asm__("cBEOptionInterface_resetQuickKey");
-    void resetAllQuickKeys() __asm__("cBEOptionInterface_resetAllQuickKeys");
-    int getDefaultQuickKeyMessageHashValue(int value)
-        __asm__("cBEOptionInterface_getDefaultQuickKeyMessageHashValue__FPvi");
+    void setVtDelta(signed char vertDelta);
+    void setHzDelta(signed char horzDelta);
+    void revert();
+    void defaultSound();
+    void defaultGame();
+    void defaultHUD();
+    void defaultCtrl();
+    char* getQuickKeyMessage(int i);
+    void resetQuickKey(int i);
+    void resetAllQuickKeys();
+    int getDefaultQuickKeyMessageHashValue(int value);
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void discard() __asm__("cBEOptionInterface_discard");
-    virtual void submit() __asm__("cBEOptionInterface_submit");
-    static void purgeInterface() __asm__("cBEOptionInterface_purgeInterface");
-    static int getUseAutoLoad() __asm__("cBEOptionInterface_getUseAutoLoad");
-    static int getLanguage() __asm__("cBEOptionInterface_getLanguage");
-    static int getSoundMode() __asm__("cBEOptionInterface_getSoundMode");
-    static int getAudioMix() __asm__("cBEOptionInterface_getAudioMix");
-    static int getRadioBigVolume() __asm__("cBEOptionInterface_getRadioBigVolume");
-    static int getSFXVolume() __asm__("cBEOptionInterface_getSFXVolume");
-    static int getUseArcadeSFX() __asm__("cBEOptionInterface_getUseArcadeSFX");
-    static int getUseDJSpeechSFX() __asm__("cBEOptionInterface_getUseDJSpeechSFX");
-    static int getUseVOIP() __asm__("cBEOptionInterface_getUseVOIP");
-    static void setOptionActive(bool isActive) __asm__("cBEOptionInterface_setOptionActive");
+    virtual void discard();
+    virtual void submit();
+    static void purgeInterface();
+    static int getUseAutoLoad();
+    static int getLanguage();
+    static int getSoundMode();
+    static int getAudioMix();
+    static int getRadioBigVolume();
+    static int getSFXVolume();
+    static int getUseArcadeSFX();
+    static int getUseDJSpeechSFX();
+    static int getUseVOIP();
+    static void setOptionActive(bool isActive);
 
     static tBEOptionDB mOption __asm__("cBEOptionInterface_mOption");
 };
@@ -103,7 +102,7 @@ RETAIL_VTABLE_ALIAS("_vt$18cBEOptionInterface", "cBEOptionInterface_vtbl")
 // bytes in retail (getOptions / setOptions in be/bedbreward copy 0x288; the save game stores it), and retail's
 // accessors place every bit-field below at On Tour's position (be/bedbreward: setRadioBigVolume bits 0-3 ..
 // setReplayOption bit 29; the FE options screens bits 19-24) except the HUD detail, which retail keeps in bits 30-31 of
-// the first word (cBEOptionInterface_defaultHUD, the pause menu's HUD list box) where On Tour has iAutosave and then a
+// the first word (cBEOptionInterface::defaultHUD, the pause menu's HUD list box) where On Tour has iAutosave and then a
 // byte-4 field. g++ 2.95 on the EE reads these bit-fields with lw / sw (also the byte-4 one).
 struct tBEOptionDB {
     unsigned int iRadioBigVolume : 4;   // 0x0 bits 0-3 [O]; [R] defaultSound 10; setRadioBigVolume / get
@@ -140,7 +139,7 @@ enum eWidescreenSetting {
 
 // The options' language index (tBEOptionDB::iLanguage, bits 22..24 of cBEOptionInterface_mOption's first word; names
 // ours). [U] cSSXAudio_GetSpeechLanguage maps 0..3 to kSPEECHLANG_English, French, German and Spanish (anything else to English);
-// cBENewPlayerInterface_getRiderName names an unnamed player PLAYER, JOUEUR, SPIELER or JUGADOR by it.
+// cBENewPlayerInterface::getRiderName names an unnamed player PLAYER, JOUEUR, SPIELER or JUGADOR by it.
 enum eOptionSpeechLanguage {
     kOPTLANG_English = 0, kOPTLANG_French = 1, kOPTLANG_German = 2, kOPTLANG_Spanish = 3
 };

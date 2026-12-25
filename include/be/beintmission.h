@@ -7,16 +7,16 @@
 // available / completed / show-icon flags, counts per track and peak), the session (teleport) points and the
 // streamed mission data. Like every BE interface it is a cBEInterface (three word bools + vptr); it adds one word, the
 // session point the next session teleport goes to. Its other methods ignore `this` and work on the mission and
-// collectible tables and the profile library. One instance, created on demand by cBEMissionInterface_getThis
+// collectible tables and the profile library. One instance, created on demand by cBEMissionInterface::getThis
 // (`cMemMan_alloc(0x14, "BEMissionInt", 0, 0)`, bIsActive = 0, vtable cBEMissionInterface_vtbl) into
 // cBEMissionInterface::instance (retail cBEMissionInterface_instance, D_004A1238); the rest of the game reaches it as
 // cBE_getInterface(cBE_getBE(), 10). EA's source: d:/ssx/code/source/be/beintmission.cpp (preview assert string).
 //
 // Size 0x14 [R] (the allocation; the July 2003 preview's getThis allocates 0x14 too).
 // Base cBEInterface (0x00-0x0F), written out inline (the class itself: be/beinterface.h, whose virtuals give the slots):
-// vtable cBEMissionInterface_vtbl (0x45ADF8), slot 1 submit = cBEMissionInterface_submit (empty), slot 2 discard =
-// cBEMissionInterface_discard (empty), slots 3/4 its own cBEMissionInterface_writeToReplayFrame /
-// cBEMissionInterface_readFromReplayFrame (they save / restore the current character's collect and mission records and
+// vtable cBEMissionInterface_vtbl (0x45ADF8), slot 1 submit = cBEMissionInterface::submit (empty), slot 2 discard =
+// cBEMissionInterface::discard (empty), slots 3/4 its own cBEMissionInterface::writeToReplayFrame /
+// cBEMissionInterface::readFromReplayFrame (they save / restore the current character's collect and mission records and
 // the 4 bytes at &bIsActive).
 // [O] On Tour's cBEMissionInterface (size 0x14 with its 8-byte base) has m_bMissionSetFromFE, m_missionSet and
 // nextSessionID; retail has room for one word, and every retail use of it is a session point, so it is nextSessionID.
@@ -25,7 +25,7 @@
 // be/bedbreward in the same order as On Tour's declarations getNextSessionID / setNextSessionID.
 //
 // Evidence tags:
-//   [R] retail's getThis (allocation, bIsActive, vptr) and constructor cBEMissionInterface_cBEMissionInterface (vptr);
+//   [R] retail's getThis (allocation, bIsActive, vptr) and constructor cBEMissionInterface::cBEMissionInterface (vptr);
 //   [P] the July 2003 preview's inline methods __19cBEMissionInterface (stores the vtable at 0xC), setMissionActive
 //       (instance->+0x8), getNextSessionID__19cBEMissionInterface (lw 0x10) and
 //       setNextSessionID__19cBEMissionInterfaceUi (sw a1, 0x10: an unsigned int);
@@ -66,17 +66,17 @@ CHECK_SIZE(tBEPictureDB, 0x2C);
 
 struct cBEMissionInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
-    //   bIsActive: [R] getThis sets 0; [P] setMissionActive; [U] cBEMissionInterface_setMissionActive (static:
-    //       instance->bIsActive = arg); cBERaceState_onEnter/onExit set 0/1; write/readFromReplayFrame save and
+    //   bIsActive: [R] getThis sets 0; [P] setMissionActive; [U] cBEMissionInterface::setMissionActive (static:
+    //       instance->bIsActive = arg); cBERaceState::onEnter/onExit set 0/1; write/readFromReplayFrame save and
     //       restore the 4 bytes at its address
-    //   the vptr (0x0C): [R] getThis and cBEMissionInterface_cBEMissionInterface store cBEMissionInterface_vtbl; [P]
-    //       __19cBEMissionInterface; [U] cBELibrary_readFromData and cBESaveInterface_generateSaveProfile call slot 2
+    //   the vptr (0x0C): [R] getThis and cBEMissionInterface::cBEMissionInterface store cBEMissionInterface_vtbl; [P]
+    //       __19cBEMissionInterface; [U] cBELibrary_readFromData and cBESaveInterface::generateSaveProfile call slot 2
     //       (discard) through it
     // cBEMissionInterface
     unsigned int nextSessionID;      // 0x010 [O] (On Tour 0x010, after m_bMissionSetFromFE and m_missionSet, which
                                      //       retail lacks); [P] get/setNextSessionID (lw / sw 0x10, unsigned int); [R]
-                                     //       cBEMissionInterface_getNextSessionID returns it,
-                                     //       cBEMissionInterface_setNextSessionID stores it; [U]
+                                     //       cBEMissionInterface::getNextSessionID returns it,
+                                     //       cBEMissionInterface::setNextSessionID stores it; [U]
                                      //       cOVState_MAP_onWidgetEvent stores the map's selected session point
                                      //       (mSelectedSessionPoint) before cGame_setState(0xF),
                                      //       cGFSessionTeleportState_gainFocus passes it to cRider::putAtStartpoint;
@@ -84,69 +84,66 @@ struct cBEMissionInterface : public cBEInterface {
                                      //       too
 
     // Methods bound to their retail symbols by asm labels.
-    cBEMissionInterface() __asm__("cBEMissionInterface_cBEMissionInterface");
-    int getNextSessionID() __asm__("cBEMissionInterface_getNextSessionID");
-    void setNextSessionID(unsigned int sessionID) __asm__("cBEMissionInterface_setNextSessionID");
-    int getTotalCollectForMnt(int start) __asm__("cBEMissionInterface_getTotalCollectForMnt");
-    int getTotalCollectByType(int start) __asm__("cBEMissionInterface_getTotalCollectByType");
+    cBEMissionInterface();
+    int getNextSessionID();
+    void setNextSessionID(unsigned int sessionID);
+    int getTotalCollectForMnt(int start);
+    int getTotalCollectByType(int start);
     int getTotalCollectForSection(int start) const __asm__("cBEMissionInterface_getTotalCollectForSection");
     int getTotalCollectForPeak(int owner) const __asm__("cBEMissionInterface_getTotalCollectForPeak");
-    int getCurrentCollectForMnt(int rider, unsigned int idx) const
-        __asm__("cBEMissionInterface_getCurrentCollectForMnt");
-    int getCurrentCollectByType(int rider, unsigned int idx) const
-        __asm__("cBEMissionInterface_getCurrentCollectByType");
+    int getCurrentCollectForMnt(int rider, unsigned int idx) const;
+    int getCurrentCollectByType(int rider, unsigned int idx) const;
     int getCurrentCollectForSection(int rider, int idx) const
         __asm__("cBEMissionInterface_getCurrentCollectForSection");
     int getCurrentCollectForPeak(int rider, int owner) const __asm__("cBEMissionInterface_getCurrentCollectForPeak");
-    int getCurrentCollectForPeak1(int profile, int character, int owner)
-        __asm__("cBEMissionInterface_getCurrentCollectForPeak1");
+    int getCurrentCollectForPeak1(int profile, int character, int owner);
     int getCurrentCollectForPeakByChar(int profile, int character, int owner) const
         __asm__("cBEMissionInterface_getCurrentCollectForPeakByChar");
-    char* getCollectBits(int rider, int idx) __asm__("cBEMissionInterface_getCollectBits");
-    bool isBitSet(int rider, int bit, unsigned int idx) const __asm__("cBEMissionInterface_isBitSet");
-    void setBit(int rider, int bit, unsigned int idx) __asm__("cBEMissionInterface_setBit");
-    unsigned short* getMissionName(unsigned int id) __asm__("cBEMissionInterface_getMissionName");
-    unsigned short* getMissionShortDesc(int id) __asm__("cBEMissionInterface_getMissionShortDesc");
-    unsigned short* getMissionLongDesc(unsigned int id) __asm__("cBEMissionInterface_getMissionLongDesc");
-    int isMissionCompleted(unsigned int id) const __asm__("cBEMissionInterface_isMissionCompleted");
-    int isMissionReady(unsigned int id) const __asm__("cBEMissionInterface_isMissionReady");
-    int isMissionLocked(unsigned int id) const __asm__("cBEMissionInterface_isMissionLocked");
-    int isMissionAvailable(unsigned int id) const __asm__("cBEMissionInterface_isMissionAvailable");
-    int isMissionShowIcon(unsigned int id) const __asm__("cBEMissionInterface_isMissionShowIcon");
-    int getLocationID(unsigned int id) const __asm__("cBEMissionInterface_getLocationID");
-    int getPoints(int id) __asm__("cBEMissionInterface_getPoints");
-    short getDiffLevel(unsigned int id) const __asm__("cBEMissionInterface_getDiffLevel");
-    int getNextMissionID(unsigned int id) const __asm__("cBEMissionInterface_getNextMissionID");
-    void setIsLocked(unsigned int id, bool value) __asm__("cBEMissionInterface_setIsLocked");
-    void setIsReady(unsigned int id, bool value) __asm__("cBEMissionInterface_setIsReady");
-    void setIsAvailable(unsigned int id, bool value) __asm__("cBEMissionInterface_setIsAvailable");
-    void setIsCompleted(unsigned int id, bool value) __asm__("cBEMissionInterface_setIsCompleted");
-    void setIsShowIcon(unsigned int id, bool value) __asm__("cBEMissionInterface_setIsShowIcon");
-    int getMissionIdx(unsigned int id) const __asm__("cBEMissionInterface_getMissionIdx");
-    int getNumberMissions() const __asm__("cBEMissionInterface_getNumberMissions");
+    char* getCollectBits(int rider, int idx);
+    bool isBitSet(int rider, int bit, unsigned int idx) const;
+    void setBit(int rider, int bit, unsigned int idx);
+    unsigned short* getMissionName(unsigned int id);
+    unsigned short* getMissionShortDesc(int id);
+    unsigned short* getMissionLongDesc(unsigned int id);
+    int isMissionCompleted(unsigned int id) const;
+    int isMissionReady(unsigned int id) const;
+    int isMissionLocked(unsigned int id) const;
+    int isMissionAvailable(unsigned int id) const;
+    int isMissionShowIcon(unsigned int id) const;
+    int getLocationID(unsigned int id) const;
+    int getPoints(int id);
+    short getDiffLevel(unsigned int id) const;
+    int getNextMissionID(unsigned int id) const;
+    void setIsLocked(unsigned int id, bool value);
+    void setIsReady(unsigned int id, bool value);
+    void setIsAvailable(unsigned int id, bool value);
+    void setIsCompleted(unsigned int id, bool value);
+    void setIsShowIcon(unsigned int id, bool value);
+    int getMissionIdx(unsigned int id) const;
+    int getNumberMissions() const;
     int getNumberMissionsOnTrack(int group) const __asm__("cBEMissionInterface_getNumberMissionsOnTrack");
-    int getNumberCompletedMissionsOnTrack(int group) __asm__("cBEMissionInterface_getNumberCompletedMissionsOnTrack");
+    int getNumberCompletedMissionsOnTrack(int group);
     int getNumberMissionsOnPeak(int owner) const __asm__("cBEMissionInterface_getNumberMissionsOnPeak");
     int getNumberCompletedMissionsOnPeak(int owner) const
         __asm__("cBEMissionInterface_getNumberCompletedMissionsOnPeak");
     int getNumberCompletedMissionsOnPeakByChar(int profile, int character, int owner) const
         __asm__("cBEMissionInterface_getNumberCompletedMissionsOnPeakByChar");
-    int getMissionID(int iIdx) const __asm__("cBEMissionInterface_getMissionID");
+    int getMissionID(int iIdx) const;
     int getMissionIDOnTrack(int index, int group) const __asm__("cBEMissionInterface_getMissionIDOnTrack");
     int getNumberSessionsOnTrack(int id) const __asm__("cBEMissionInterface_getNumberSessionsOnTrack");
     bool isSessionPoint(int value, int id) const __asm__("cBEMissionInterface_isSessionPoint");
-    void addStreamData() __asm__("cBEMissionInterface_addStreamData__FPv");
-    void remStreamData() __asm__("cBEMissionInterface_remStreamData__FPv");
+    void addStreamData();
+    void remStreamData();
     void* getPictureFileName(int id) const __asm__("cBEMissionInterface_getPictureFileName");
-    int getAudioType(int id) __asm__("cBEMissionInterface_getAudioType");
-    virtual void submit() __asm__("cBEMissionInterface_submit__FPv");
-    virtual void discard() __asm__("cBEMissionInterface_discard__FPv");
-    virtual void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cBEMissionInterface_writeToReplayFrame");
-    virtual void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cBEMissionInterface_readFromReplayFrame");
+    int getAudioType(int id);
+    virtual void submit();
+    virtual void discard();
+    virtual void writeToReplayFrame(cReplayFramePtr* stream);
+    virtual void readFromReplayFrame(cReplayFramePtr* stream);
     tBEPictureDB getPictureDBRecord(int id) const __asm__("cBEMissionInterface_getPictureDBRecord");
-    static void purgeInterface() __asm__("cBEMissionInterface_purgeInterface");
-    static void setMissionActive(bool isActive) __asm__("cBEMissionInterface_setMissionActive");
-    static void* getThis() __asm__("cBEMissionInterface_getThis__Fv");
+    static void purgeInterface();
+    static void setMissionActive(bool isActive);
+    static void* getThis();
 };
 
 extern cBEMissionInterface* cBEMissionInterface_instance;
@@ -155,11 +152,11 @@ CHECK_OFFSET(cBEMissionInterface, nextSessionID, 0x10);
 CHECK_SIZE(cBEMissionInterface, 0x14);
 RETAIL_VTABLE_ALIAS("_vt$19cBEMissionInterface", "cBEMissionInterface_vtbl")
 
-// The one mission interface (On Tour: cBEMissionInterface::instance), created by cBEMissionInterface_getThis.
+// The one mission interface (On Tour: cBEMissionInterface::instance), created by cBEMissionInterface::getThis.
 
 // tBEMissionInfo: one mission's static record, the 88-entry table cBELibrary_missionInfo (retail D_0043EE10, 0xC60
 // bytes: 88 x 0x24). Type and member names ours; [U] be/beintmission.cpp's getters read one field each (index from
-// cBEMissionInterface_getMissionIdx), [R] cBECharProfileDB_init (be/bedbprofile.cpp) seeds the mission flags from it.
+// cBEMissionInterface::getMissionIdx), [R] cBECharProfileDB::init (be/bedbprofile.cpp) seeds the mission flags from it.
 struct tBEMissionInfo {
     int id;                         // 0x00 [U] getMissionIdx / getAudioType match it against the mission id
     int nameHash;                   // 0x04 [U] getMissionName: FELocale->getStringByHash(it), the mission's name
@@ -169,8 +166,8 @@ struct tBEMissionInfo {
                                     //       location (eBELocationID)
     int points;                     // 0x14 [U] getPoints returns it
     short diffLevel;                // 0x18 [U] getDiffLevel returns it (1-3)
-    signed char bStartLocked;       // 0x1A [R] cBECharProfileDB_init copies it to mMissions[i].bIsLocked
-    signed char bStartShowIcon;     // 0x1B [R] cBECharProfileDB_init copies it to mMissions[i].bIsShowIcon
+    signed char bStartLocked;       // 0x1A [R] cBECharProfileDB::init copies it to mMissions[i].bIsLocked
+    signed char bStartShowIcon;     // 0x1B [R] cBECharProfileDB::init copies it to mMissions[i].bIsShowIcon
     int nextMissionID;              // 0x1C [U] getNextMissionID returns it
     char pad_0x20[0x2];
     short audioType;                // 0x22 [U] getAudioType returns it (the sound system's mission audio kind)

@@ -5600,8 +5600,8 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleQuickKeyPress);
 /**
  * Appends a quick message to the edit string, cut to the room left, and moves the cursor to its end.
  *
- * The text is the player's message @p key from the option interface (cBEOptionInterface_getQuickKeyMessage) or, when unset, its localised
- * default (cBEOptionInterface_getDefaultQuickKeyMessageHashValue). The cursor ends on the last character when the
+ * The text is the player's message @p key from the option interface (cBEOptionInterface::getQuickKeyMessage) or, when unset, its localised
+ * default (cBEOptionInterface::getDefaultQuickKeyMessageHashValue). The cursor ends on the last character when the
  * string is full, else just after it.
  *
  * @param key  the quick-message index (On Tour iKeyIndex)

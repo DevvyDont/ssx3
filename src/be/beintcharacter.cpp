@@ -12,7 +12,7 @@
 #include "fe/ovstate.h"
 
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getThis);
+INCLUDE_ASM("be/beintcharacter", getThis__21cBECharacterInterface);
 #ifdef SKIP_ASM
 /**
  * Returns the back end's character interface singleton, creating it on first use.
@@ -39,7 +39,7 @@ void* cBECharacterInterface::getThis()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getName);
+INCLUDE_ASM("be/beintcharacter", getName__21cBECharacterInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns @p rider's character record (cBELibrary::characterDB + character * 0x88), whose first field is the
@@ -55,7 +55,7 @@ void* cBECharacterInterface::getName(int rider)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getShortName);
+INCLUDE_ASM("be/beintcharacter", getShortName__21cBECharacterInterfacei);
 #ifdef SKIP_ASM
 struct sNetEntry8_0014EE58
 {
@@ -86,7 +86,7 @@ void* cBECharacterInterface::getShortName(int rider)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getShortNameByCharacter);
+INCLUDE_ASM("be/beintcharacter", getShortNameByCharacter__21cBECharacterInterfaceii);
 #ifdef SKIP_ASM
 struct sNetEntry8_0043FA38
 {
@@ -114,7 +114,7 @@ void* cBECharacterInterface::getShortNameByCharacter(int player, int index)
 
 
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getNickName);
+INCLUDE_ASM("be/beintcharacter", getNickName__21cBECharacterInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the 16-byte text at +0x30 of @p rider's character record: its cBELibrary::characterDB cNickName.
@@ -129,7 +129,7 @@ void* cBECharacterInterface::getNickName(int rider)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getWeight__FPvi);
+INCLUDE_ASM("be/beintcharacter", getWeight__C21cBECharacterInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the weight of a rider's character.
@@ -147,7 +147,7 @@ int cBECharacterInterface::getWeight(int riderIndex) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getIsGoofyFoot);
+INCLUDE_ASM("be/beintcharacter", getIsGoofyFoot__C21cBECharacterInterfacei);
 #ifdef SKIP_ASM
 /**
  * Tells whether a rider's character rides goofy (right foot forward).
@@ -166,7 +166,7 @@ bool cBECharacterInterface::getIsGoofyFoot(int riderIndex) const
 #endif
 
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getScale);
+INCLUDE_ASM("be/beintcharacter", getScale__C21cBECharacterInterfacei);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -180,7 +180,7 @@ extern sCharScaleEntry_EFA8 cBELibrary_characterDB_EFA8[] __asm__("cBELibrary_ch
 /**
  * Returns the size a rider's model is drawn at.
  *
- * A cheat character (cBELibrary_getCheatCharacterID, used for rider 0 only when newRace.cGamePath is set) gets a fixed scale
+ * A cheat character (cBELibrary::getCheatCharacterID, used for rider 0 only when newRace.cGamePath is set) gets a fixed scale
  * from 0.7 to 2.0 by id (default 0.9); a mission man (cBENewPlayerInterface_isMissionMan) 0.8; otherwise the character
  * entry's +0x48 percentage / 100 from cBELibrary::characterDB.
  *
@@ -238,14 +238,14 @@ INCLUDE_ASM("be/beintcharacter", func_0014F100);
 /**
  * Does nothing; nothing in the code or data refers to it.
  *
- * An empty function between cBECharacterInterface_getScale and cBECharacterInterface_getBloodType.
+ * An empty function between cBECharacterInterface::getScale and cBECharacterInterface::getBloodType.
  */
 extern "C" void func_0014F100(void) {
 
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getBloodType);
+INCLUDE_ASM("be/beintcharacter", getBloodType__21cBECharacterInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the 16-byte text at +0x4C of @p riderIndex's character record (cBELibrary::characterDB, 0x88-byte entries:
@@ -260,7 +260,7 @@ void* cBECharacterInterface::getBloodType(int riderIndex)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getIsFemale);
+INCLUDE_ASM("be/beintcharacter", getIsFemale__C21cBECharacterInterfacei);
 #ifdef SKIP_ASM
 /**
  * Tells whether @p riderIndex's character is female: bIsFemale (+0x5C) of its cBELibrary::characterDB record.
@@ -274,7 +274,7 @@ bool cBECharacterInterface::getIsFemale(int riderIndex) const
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getAge);
+INCLUDE_ASM("be/beintcharacter", getAge__21cBECharacterInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the age of @p riderIndex's character: iAge (+0x60) of its cBELibrary::characterDB record.
@@ -288,7 +288,7 @@ int cBECharacterInterface::getAge(int riderIndex)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getHeight);
+INCLUDE_ASM("be/beintcharacter", getHeight__21cBECharacterInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the 16-byte text at +0x64 of @p riderIndex's character record (cBELibrary::characterDB, 0x88-byte entries:
@@ -303,7 +303,7 @@ void* cBECharacterInterface::getHeight(int riderIndex)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getNationality);
+INCLUDE_ASM("be/beintcharacter", getNationality__21cBECharacterInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the 16-byte text at +0x74 of @p riderIndex's character record (cBELibrary::characterDB, 0x88-byte entries:
@@ -318,7 +318,7 @@ void* cBECharacterInterface::getNationality(int riderIndex)
 }
 #endif
 //100%
-INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getVoiceID);
+INCLUDE_ASM("be/beintcharacter", getVoiceID__21cBECharacterInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the voice id of @p riderIndex's character: iVoiceID (+0x84, the last word) of its cBELibrary::characterDB

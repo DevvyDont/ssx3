@@ -51,9 +51,9 @@ static inline cTextureElement* Find_196B90(cUIEngine* mgr, int hash)
  * from the custom interface (cFECustom_getPlayerCtrlMask) into mCtrlBits when there is one. Zeroes mSongOrder and the
  * widget pointers, keeps @p inStore in mInStore, finds the "checkbox", "empty_box" and "yell_dollar_sign" texture
  * elements (mpCheckBox, mpEmptyBox, mpDollarSign), reads the user's character (mCharID,
- * cBENewPlayerInterface_getPlayerCharID), money (mMoney, cBEEconInterface_getMoney) and the two 64-bit song masks of BE
- * interface 13 (cBERewardInterface_getOwnedSongList into mOwnedSong, cBERewardInterface_getPlayList into mPlaylist),
- * copies the audio object's mNumFESongs into mNumSongs and runs cFEStateRequestLine_generatePlayList.
+ * cBENewPlayerInterface::getPlayerCharID), money (mMoney, cBEEconInterface_getMoney) and the two 64-bit song masks of
+ * BE interface 13 (cBERewardInterface::getOwnedSongList into mOwnedSong, cBERewardInterface::getPlayList into
+ * mPlaylist), copies the audio object's mNumFESongs into mNumSongs and runs cFEStateRequestLine_generatePlayList.
  *
  * @param requestLine    the state's memory (528 bytes)
  * @param uiEngine   the UI engine (not read here; see above)
@@ -1150,7 +1150,7 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateRequestLine_buySong);
  * and adds it to the playlist.
  *
  * Counts the bits of the owned-songs mask (+0x160); with 6 or more already owned the purchase costs money.
- * cBERewardInterface_buySong on back-end interface 13 sets the song's owned bit for the user (+0x44) and character (+0x48) and, when
+ * cBERewardInterface::buySong on back-end interface 13 sets the song's owned bit for the user (+0x44) and character (+0x48) and, when
  * charging, takes 5000 from the character's cash (cBEEconInterface_reduceMoney); its result, the cash left (from
  * cBEEconInterface_getMoney), is stored at +0x168. Finally sets the song's bit in both the owned mask (+0x160) and the
  * playlist mask (+0x158).

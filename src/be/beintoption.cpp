@@ -13,7 +13,7 @@
 // constructors by their C names.
 #endif /* !RETAIL_VTABLES */
 
-extern "C" void cBEOptionInterface_revert(cBEOptionInterface* self);
+extern "C" void revert__18cBEOptionInterface(cBEOptionInterface* self);
 
 
 //100%
@@ -23,7 +23,8 @@ INCLUDE_ASM("be/beintoption", cBEOptionInterface_getThis__Fv);
  * Returns the back end's option interface singleton, creating it on first use.
  *
  * The first call allocates 0x10 bytes tagged "BEOptionInt", stores the vtable, clears the word at +0x8 and runs
- * cBEOptionInterface_revert(), which calls four setup helpers on it (probably resetting the options to their defaults).
+ * cBEOptionInterface::revert(), which calls four setup helpers on it (probably resetting the options to their
+ * defaults).
  *
  * @return the option interface
  */
@@ -45,7 +46,7 @@ void* cBEOptionInterface_getThis()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintoption", cBEOptionInterface_submit);
+INCLUDE_ASM("be/beintoption", submit__18cBEOptionInterface);
 #ifdef SKIP_ASM
 struct sOptions_0014F2A8
 {
@@ -65,7 +66,7 @@ void cBEOptionInterface::submit()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintoption", cBEOptionInterface_discard);
+INCLUDE_ASM("be/beintoption", discard__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
  * Drops option changes: copies the saved copy cBELibrary_optionDB back into cBEOptionInterface_mOption (0x288 bytes).
@@ -77,17 +78,17 @@ void cBEOptionInterface::discard()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintoption", cBEOptionInterface_revert);
+INCLUDE_ASM("be/beintoption", revert__18cBEOptionInterface);
 #ifdef SKIP_ASM
-extern "C" void cBEOptionInterface_defaultCtrl(cBEOptionInterface* self);
-extern "C" void cBEOptionInterface_defaultHUD(cBEOptionInterface* self);
-extern "C" void cBEOptionInterface_defaultGame(cBEOptionInterface* self);
-extern "C" void cBEOptionInterface_defaultSound(cBEOptionInterface* self);
+extern "C" void defaultCtrl__18cBEOptionInterface(cBEOptionInterface* self);
+extern "C" void defaultHUD__18cBEOptionInterface(cBEOptionInterface* self);
+extern "C" void defaultGame__18cBEOptionInterface(cBEOptionInterface* self);
+extern "C" void defaultSound__18cBEOptionInterface(cBEOptionInterface* self);
 
 /**
  * Resets all game options to their defaults.
  *
- * Calls cBEOptionInterface_defaultCtrl, cBEOptionInterface_defaultHUD, cBEOptionInterface_defaultGame and cBEOptionInterface_defaultSound (On Tour defaultCtrl, defaultHUD, defaultGame,
+ * Calls cBEOptionInterface::defaultCtrl, cBEOptionInterface::defaultHUD, cBEOptionInterface::defaultGame and cBEOptionInterface::defaultSound (On Tour defaultCtrl, defaultHUD, defaultGame,
  * defaultSound).
  */
 void cBEOptionInterface::revert()
@@ -100,7 +101,7 @@ void cBEOptionInterface::revert()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintoption", cBEOptionInterface_defaultSound);
+INCLUDE_ASM("be/beintoption", defaultSound__18cBEOptionInterface);
 #ifdef SKIP_ASM
 // The option block as the static cBEOptionInterface::mOption (this unit's submit / discard copy it as raw words).
 extern tBEOptionDB cBEOptionInterface_mOptionDB[] __asm__("cBEOptionInterface_mOption");
@@ -110,7 +111,7 @@ extern tBEOptionDB cBEOptionInterface_mOptionDB[] __asm__("cBEOptionInterface_mO
  *
  * In the first option word: music, speech and effects volumes 10, sound mode 0, audio mix 0, arcade effects, DJ speech
  * and voice chat on; the low two bits of the second word become 1. Then calls the option interface's vtable slot 1
- * (cBEOptionInterface_submit).
+ * (cBEOptionInterface::submit).
  */
 void cBEOptionInterface::defaultSound()
 {
@@ -129,7 +130,7 @@ void cBEOptionInterface::defaultSound()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintoption", cBEOptionInterface_defaultGame);
+INCLUDE_ASM("be/beintoption", defaultGame__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
  * Resets the game options and submits them.
@@ -137,7 +138,7 @@ INCLUDE_ASM("be/beintoption", cBEOptionInterface_defaultGame);
  * Widescreen mode follows the console configuration (SSXApp->ConsoleConfig->mTVAspect: anamorphic for an anamorphic
  * TV, 16:9 for a 16:9 one, else off);
  * language, metric units and the replay option become 0, brightness 9, and the screen offsets (iVtDelta, iHzDelta)
- * 0. Then calls the option interface's vtable slot 1 (cBEOptionInterface_submit).
+ * 0. Then calls the option interface's vtable slot 1 (cBEOptionInterface::submit).
  */
 void cBEOptionInterface::defaultGame()
 {
@@ -165,10 +166,10 @@ void cBEOptionInterface::defaultGame()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintoption", cBEOptionInterface_defaultHUD);
+INCLUDE_ASM("be/beintoption", defaultHUD__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
- * Resets the HUD option (bits 30-31 of the first option word) to 0 and submits (vtable slot 1, cBEOptionInterface_submit).
+ * Resets the HUD option (bits 30-31 of the first option word) to 0 and submits (vtable slot 1, cBEOptionInterface::submit).
  */
 void cBEOptionInterface::defaultHUD()
 {
@@ -178,10 +179,10 @@ void cBEOptionInterface::defaultHUD()
 #endif
 
 //100%
-INCLUDE_ASM("be/beintoption", cBEOptionInterface_defaultCtrl);
+INCLUDE_ASM("be/beintoption", defaultCtrl__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
- * Submits the options (the option interface's vtable slot 1, cBEOptionInterface_submit) without changing any.
+ * Submits the options (the option interface's vtable slot 1, cBEOptionInterface::submit) without changing any.
  */
 void cBEOptionInterface::defaultCtrl()
 {
@@ -191,7 +192,7 @@ void cBEOptionInterface::defaultCtrl()
 
 
 //100%
-INCLUDE_ASM("be/beintoption", cBEOptionInterface_getDefaultQuickKeyMessageHashValue__FPvi);
+INCLUDE_ASM("be/beintoption", getDefaultQuickKeyMessageHashValue__18cBEOptionInterfacei);
 #ifdef SKIP_ASM
 /**
  * Returns the hash of a quick message's default text key, "kT_206QuickMessage<n>".
@@ -208,7 +209,7 @@ int cBEOptionInterface::getDefaultQuickKeyMessageHashValue(int value)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintoption", cBEOptionInterface_getQuickKeyMessage);
+INCLUDE_ASM("be/beintoption", getQuickKeyMessage__18cBEOptionInterfacei);
 #ifdef SKIP_ASM
 extern char D_00535617[][0x40];
 
@@ -230,11 +231,11 @@ char* cBEOptionInterface::getQuickKeyMessage(int i)
 #endif
 
 //100%
-INCLUDE_ASM("be/beintoption", cBEOptionInterface_resetQuickKey);
+INCLUDE_ASM("be/beintoption", resetQuickKey__18cBEOptionInterfacei);
 #ifdef SKIP_ASM
 /**
- * Restores quick-chat message @p i to its default: looks up cBEOptionInterface_getDefaultQuickKeyMessageHashValue(@p i)
- * in the front-end locale (SSXApp->FELocale's vtable slot 4) and copies the text into D_00535617[@p i] with
+ * Restores quick-chat message @p i to its default: looks up cBEOptionInterface::getDefaultQuickKeyMessageHashValue(@p
+ * i) in the front-end locale (SSXApp->FELocale's vtable slot 4) and copies the text into D_00535617[@p i] with
  * USTR_strcpyW.
  *
  * @param i  the message slot, 0-9
@@ -248,10 +249,10 @@ void cBEOptionInterface::resetQuickKey(int i)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("be/beintoption", cBEOptionInterface_resetAllQuickKeys);
+INCLUDE_ASM("be/beintoption", resetAllQuickKeys__18cBEOptionInterface);
 #ifdef SKIP_ASM
 /**
- * Restores all ten quick-chat messages to their defaults (cBEOptionInterface_resetQuickKey for slots 0-9).
+ * Restores all ten quick-chat messages to their defaults (cBEOptionInterface::resetQuickKey for slots 0-9).
  */
 void cBEOptionInterface::resetAllQuickKeys()
 {

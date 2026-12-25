@@ -80,7 +80,7 @@ enum tMCOverlayManagerState {
 
 // A save file's kind (cMCOverlayManager::mFileType). [O] On Tour's enum tMCFileType, names and values; [U] retail
 // fits: getFileName names them "REP", "GAM" and "SET", readSetFileType allows 4 replays, 6 profiles (sized by
-// cBESaveInterface_getSaveProfileSize) and 1 settings file, and the ctor starts with kMCFileType_Settings.
+// cBESaveInterface::getSaveProfileSize) and 1 settings file, and the ctor starts with kMCFileType_Settings.
 enum tMCFileType {
     kMCFileType_Replay = 0,
     kMCFileType_Profile = 1,
@@ -180,7 +180,7 @@ struct cMCOverlayManager {
     int mFileCursor;            // 0x0F8 [O]; [U] the file slot index for the card calls (UpdateSave's 6-file loop
                                 //       skips it; setTitleString / the create-file state use it)
     int mSaveProfileID;         // 0x0FC [O]; [U] cMCOverlayManager_readSetFileType stores -1, cMCOverlayManager_writeSetFileType its profile arg;
-                                //       setTitleString passes it to cBENewPlayerInterface_getPlayerName
+                                //       setTitleString passes it to cBENewPlayerInterface::getPlayerName
     int mWrapItems;             // 0x100 [O] (bool); [U] OnHighlightPrevDevice wraps to mMaxDevices - 1 when set
     int mStackDepth;            // 0x104 [O]; [R] ctor and cMCOverlayManager_ManagerGainState zero it (no other access)
     int mDisplayWaitTicks;      // 0x108 [O]; [U] SetAction(1) and the state handler store 0x3C / 0x5A / 0x78;

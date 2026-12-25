@@ -80,8 +80,8 @@ static inline float clamp_10E098(float v, float lo, float hi)
  * meter.
  *
  * Does nothing in kBOOST_Off (mBoostMode) or for a zero amount. A gain first calls a BE stat getter
- * (cBEStatInterface_getTrickAttrib, result unused) and is dropped unless @p mask shares a bit with mBoostSourceMask. It
- * notifies the audio system (cSSXAudio_BoostBar), then clamps. A gain that fills the meter with uber enabled
+ * (cBEStatInterface::getTrickAttrib, result unused) and is dropped unless @p mask shares a bit with mBoostSourceMask.
+ * It notifies the audio system (cSSXAudio_BoostBar), then clamps. A gain that fills the meter with uber enabled
  * (mUberFlags) shows HUD message 5 when mUberTimer is 0, raises an mUberLevel of 0 or less by one and, at levels 1-9,
  * makes mUberTimer at least 20; a loss below eUS_SuperUberMax stops mUberTimer.
  *
@@ -128,7 +128,7 @@ INCLUDE_ASM("ai/riderevent", flagEventBump__6cRiderP6cRider);
  * Reacts to a light bump from another rider: collision sound and a mild aggression event.
  *
  * Plays the rider-collision sound (cSSXAudio_RiderCollision, On Tour cSSXAudio::RiderCollision) and cSSXAudio_SpeakRiderHit(audio, attacker,
- * self, 1, 0), then reports aggression behaviour 0 (kAGG_MILDCONTACT) from @p attacker against @p self to cBEAggressionInterface_applyAggression (On Tour
+ * self, 1, 0), then reports aggression behaviour 0 (kAGG_MILDCONTACT) from @p attacker against @p self to cBEAggressionInterface::applyAggression (On Tour
  * cBEAggressionInterface::applyAggression). Each rider's id comes from its cBeing vtable (+0x6C0) slot 7 (On Tour
  * cBeing::getAIIndex).
  *
@@ -151,7 +151,7 @@ INCLUDE_ASM("ai/riderevent", flagEventBumpKnockdown__6cRiderP6cRider);
  * Reacts to a bump from another rider that knocked this one down: collision sound and a moderate aggression event.
  *
  * As cRider::flagEventBump, but cSSXAudio_SpeakRiderHit gets (attacker, self, 1, 1) and the aggression behaviour passed to
- * cBEAggressionInterface_applyAggression (On Tour cBEAggressionInterface::applyAggression) is 1 (kAGG_MODCONTACT).
+ * cBEAggressionInterface::applyAggression (On Tour cBEAggressionInterface::applyAggression) is 1 (kAGG_MODCONTACT).
  *
  * @param attacker  the rider that did the bumping (On Tour attacker)
  */
@@ -172,7 +172,7 @@ INCLUDE_ASM("ai/riderevent", flagEventPunch__6cRiderP6cRider);
  * Reacts to a punch from another rider: punch sound and a hard-contact aggression event.
  *
  * Plays cSSXAudio_Punch(audio, attacker, self) and cSSXAudio_SpeakRiderHit(audio, attacker, self, 0, 0), then reports aggression
- * behaviour 2 (kAGG_HARDCONTACT) from @p attacker against @p self to cBEAggressionInterface_applyAggression (On Tour
+ * behaviour 2 (kAGG_HARDCONTACT) from @p attacker against @p self to cBEAggressionInterface::applyAggression (On Tour
  * cBEAggressionInterface::applyAggression), the ids from each rider's cBeing vtable slot 7.
  *
  * @param attacker  the rider that threw the punch (On Tour attacker)
@@ -195,7 +195,7 @@ INCLUDE_ASM("ai/riderevent", flagEventPunchKnockdown__6cRiderP6cRider);
  * attacker.
  *
  * Plays cSSXAudio_Punch(attacker, self), cSSXAudio_SpeakRiderHit(audio, attacker, self, 0, 1) and cSSXAudio_KnockdownSFX for the
- * attacker, reports aggression behaviour 3 (kAGG_BERTUZZI) to cBEAggressionInterface_applyAggression, then gives the attacker
+ * attacker, reports aggression behaviour 3 (kAGG_BERTUZZI) to cBEAggressionInterface::applyAggression, then gives the attacker
  * cRider::flagEventBoostPowerUp(attacker, 2, ...) with the boost from its metrix's cRiderMetrix::evFrag (On Tour
  * cRiderMetrix::evFrag). The prototype here declares flagEventBoostPowerUp as (rider, int, float): the float goes in
  * $f12, so the call is the same as On Tour's (float powerUp, int powerSourceFlags).
@@ -245,7 +245,7 @@ void cRider::flagEventPathCheckpoint(int* checkpoint)
 //100%
 INCLUDE_ASM("ai/riderevent", flagEventPathEvent__6cRiderPC14tPathEventNodebT2);
 #ifdef SKIP_ASM
-extern "C" int* cBENewRaceInterface_getLocation(void* iface);
+extern "C" int* getLocation__C19cBENewRaceInterface(void* iface);
 
 static inline int state_0010E5D8() { return cBENewRaceInterface_newRace.cGameMode; }
 
@@ -269,7 +269,7 @@ void cRider::flagEventPathEvent(const tPathEventNode* pathEvent, bool isPrev, bo
 {
     void* iface = cBE::getBE()->getInterface(0);
     cGameModeMan* gameModeMan = SSXApp->GameModeMan;
-    int location = *cBENewRaceInterface_getLocation(iface);
+    int location = *getLocation__C19cBENewRaceInterface(iface);
     int shouldTriggerFinishLine = 0;
     if (state_0010E5D8() == kGAMEMODE_RACE || state_0010E5D8() == kGAMEMODE_SLOPESTYLE
         || state_0010E5D8() == kGAMEMODE_HALFPIPE || state_0010E5D8() == kGAMEMODE_BIGAIR
@@ -401,7 +401,7 @@ void cRider_flagEventBoostPowerUp_fi(void*, float, int) __asm__("flagEventBoostP
  *
  * cRiderHandler::recordSprayBurst (rider-handler landing effect) gets the intersection's position/normal, its surface (+0x4C) and @p speed. A
  * local rider (cBeing vtable slot 8, isHuman) gets a reaction through cRider::flagEventReaction: 3 (EarnComboPos) when the
- * combo-link count (+0x134) grew, 2 (UberPos) when an uber trick landed, else 1 (Pos) when cBEStatInterface_shouldCelebrateTrick (On Tour
+ * combo-link count (+0x134) grew, 2 (UberPos) when an uber trick landed, else 1 (Pos) when cBEStatInterface::shouldCelebrateTrick (On Tour
  * cBEStatInterface::shouldCelebrateTrick) agrees for the points gained (Totals.TotalPoints, +0x198). Then
  * cRider::flagEventBoostPowerUp(boost, 1), a positive boost clears mPowerUpTrickTimer, vtable slot 17 (vibrationBump)
  * rumbles with @p speed / 2, and cSSXAudio_Land (On Tour cSSXAudio::Land) plays the landing.

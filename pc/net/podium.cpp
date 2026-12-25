@@ -85,7 +85,7 @@ extern "C" unsigned long long HostMonotonicNs(void);     // host/plat/eekernel.c
 extern "C" int PcNetEndUnchecked(void);                  // pc/net/netgame.cpp
 extern "C" void PlatInputTestPress(int player, unsigned int buttons, int frames);    // host/plat/input.c
 extern "C" int atoi(const char* s);
-extern "C" signed char cBELibrary_getCheatCharacterID(int index);
+extern "C" signed char cBELibrary_getCheatCharacterID(int index) __asm__("getCheatCharacterID__10cBELibraryi");
 signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race rider's character
 extern "C" int BXFILE_size(const char* name);            // bx: a file's size (0: none)
 extern "C" int FILE_loadatz(const char* name, void* address, int maxSize);  // ealib: a synchronous load; its bytes
