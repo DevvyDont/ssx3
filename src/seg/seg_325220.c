@@ -131,7 +131,7 @@ typedef struct {
     int f10;
     char *rbuf;                 /* 64-byte receive packets, used round robin */
     int rbuf_len;
-    int rdata;                  /* 64-byte packets addressed by number */
+    char *rdata;                /* 64-byte packets addressed by number */
     int rdata_len;
     int rbuf_idx;
     sSifQueue *queues;          /* +0x28 */
@@ -2331,7 +2331,69 @@ __asm__(
     ".set pop\n");
 #endif
 
+//100%
 INCLUDE_ASM("seg/seg_325220", func_00426408);
+#ifdef SKIP_ASM
+extern int sifrpc_initFlag;     /* RPC initialised */
+extern char D_0052BE80[];       /* 32 x 64-byte RPC packets */
+extern char D_0052C680[];       /* 32 x 64-byte receive packets */
+extern char D_0052CE80[];       /* 32 x 64-byte data packets */
+extern int DIntr_r(void) __asm__("DIntr");
+extern void sceSifInitCmd(void);
+extern void sifrpc_onEndCmd();
+extern void sifrpc_onBindCmd();
+extern void sifrpc_onCallCmd();
+extern void sifrpc_onGetOtherDataCmd();
+extern void f6408_add(int, void (*)(), void *) __asm__("sceSifAddCmdHandler");
+extern int f6408_send(int, void *, int, void *, void *, int) __asm__("sceSifSendCmd");
+extern int sceSifGetReg(int a0);
+extern int sceSifSetReg(int, int);
+/**
+ * Initialises the SIF RPC layer once and shakes hands with the IOP (Sony's sceSifInitRpc, libkernel sifrpc).
+ *
+ * Returns at once when sifrpc_initFlag is set. Otherwise it sets the flag, runs sceSifInitCmd and, with interrupts off,
+ * points the RPC state sifrpc_state at its three uncached tables of 32 packets and adds the four RPC command handlers
+ * (0x80000008 end, 9 bind, 0xA call, 0xC get other data). Unless SIF register 0x80000002 says the IOP side is up, it
+ * sends the packet D_0052BE80[1] as command 0x80000002, waits for software register 0 and sets the register.
+ *
+ * @param mode  not used
+ */
+void func_00426408(int mode) {
+    int *packet;
+    DIntr_r();
+    if (sifrpc_initFlag) {
+        EIntr();
+        return;
+    }
+    sifrpc_initFlag = 1;
+    EIntr();
+    sceSifInitCmd();
+    DIntr_r();
+    sifrpc_state.pkt_table = (sSifRpcPkt *)((int)D_0052BE80 | 0x20000000);
+    sifrpc_state.pkt_table_len = 32;
+    sifrpc_state.fC = 0;
+    sifrpc_state.f10 = 0;
+    sifrpc_state.rbuf = (char *)((int)D_0052C680 | 0x20000000);
+    sifrpc_state.rbuf_len = 32;
+    sifrpc_state.rdata = (char *)((int)D_0052CE80 | 0x20000000);
+    sifrpc_state.rdata_len = 32;
+    sifrpc_state.pid = 1;
+    sifrpc_state.rbuf_idx = 0;
+    f6408_add(0x80000008, sifrpc_onEndCmd, &sifrpc_state);
+    f6408_add(0x80000009, sifrpc_onBindCmd, &sifrpc_state);
+    f6408_add(0x8000000A, sifrpc_onCallCmd, &sifrpc_state);
+    f6408_add(0x8000000C, sifrpc_onGetOtherDataCmd, &sifrpc_state);
+    EIntr();
+    if (sceSifGetReg(0x80000002))
+        return;
+    packet = (int *)&D_0052BE80[0x40];
+    packet[3] = 1;
+    f6408_send(0x80000002, packet, 16, 0, 0, 0);
+    while (sceSifGetSreg(0) == 0)
+        ;
+    sceSifSetReg(0x80000002, 1);
+}
+#endif
 
 //100%
 INCLUDE_ASM("seg/seg_325220", sceSifExitRpc);
@@ -2440,7 +2502,6 @@ char *f6698(sSifRpcState *rpcState) {
 //100%
 INCLUDE_ASM("seg/seg_325220", sifrpc_getDataPacket);
 #ifdef SKIP_ASM
-extern int sifrpc_nextRecvPacket(sSifRpcState *a0);
 /**
  * Returns the numbered 64-byte RPC data packet, or the next round-robin receive packet when the number is out of range.
  *
@@ -2448,9 +2509,9 @@ extern int sifrpc_nextRecvPacket(sSifRpcState *a0);
  * @param slot      the packet number
  * @return the packet address
  */
-int sifrpc_getDataPacket(sSifRpcState *rpcState, int slot) {
+char *sifrpc_getDataPacket(sSifRpcState *rpcState, int slot) {
     if (slot < 0 || slot >= rpcState->rdata_len) {
-        return sifrpc_nextRecvPacket(rpcState);
+        return f6698(rpcState);
     }
     return rpcState->rdata + (slot << 6);
 }
@@ -2530,7 +2591,7 @@ int sifrpc_onRetryReplyAlarm(int alarmId, int alarmTime, int *packet) {
 INCLUDE_ASM("seg/seg_325220", sifrpc_onGetOtherDataCmd);
 #ifdef SKIP_ASM
 extern int sifrpc_nextRecvPacket(sSifRpcState *a0);
-extern int sifrpc_getDataPacket(sSifRpcState *a0, int a1);
+extern char *sifrpc_getDataPacket(sSifRpcState *a0, int a1);
 extern int isceSifSendCmd(int a0, int a1, int a2, int a3, int a4, int a5);
 extern void iSetAlarm(int a0, int (*a1)(int, int, int *), int *a2);
 extern int sifrpc_onRetryReplyAlarm(int a0, int a1, int *p);
