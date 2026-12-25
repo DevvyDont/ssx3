@@ -25,13 +25,13 @@
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_AV_PLAYER);
 #ifdef SKIP_ASM
-extern "C" void RCMP_AV_PLAYER_Init(RCMP_AV_PLAYER* self, char* videoSource, int videoDataSize, int videoBufferSize,
+extern "C" void Init__14RCMP_AV_PLAYERPciiT1iiii(RCMP_AV_PLAYER* self, char* videoSource, int videoDataSize, int videoBufferSize,
                               char* audioSource, int audioDataSize, int audioBufferSize, int sourceType, int noAudio);
 
 /**
  * Constructs a movie player that plays video only, with the source type given.
  *
- * Clears +0x60 and calls RCMP_AV_PLAYER_Init with the missing sizes as 0. Passes no audio source, so the player uses one
+ * Clears +0x60 and calls RCMP_AV_PLAYER::Init with the missing sizes as 0. Passes no audio source, so the player uses one
  * interleaved stream. Its caller cMoviePlayer_init uses it when the movie has no separate audio file.
  *
  * The player object is 0x78 bytes: +0x0 audio object, +0x4/+0x8 video/audio stream buffers, +0xC/+0x10 video/audio
@@ -54,12 +54,12 @@ extern "C" RCMP_AV_PLAYER* RCMP_AV_PLAYER_AV_PLAYER(RCMP_AV_PLAYER* self, char* 
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_AV_PLAYER1);
+INCLUDE_ASM("ealib/seg_2AEDC0", AV_PLAYER1__14RCMP_AV_PLAYERPciT1iii);
 #ifdef SKIP_ASM
 /**
  * Constructs a movie player with separate video and audio sources.
  *
- * Clears +0x60 and calls RCMP_AV_PLAYER_Init with the missing sizes as 0. The data sizes (used only for in-memory sources)
+ * Clears +0x60 and calls RCMP_AV_PLAYER::Init with the missing sizes as 0. The data sizes (used only for in-memory sources)
  * are passed as 0. Its caller cMoviePlayer_init uses it when the movie has a separate audio file.
  *
  * The player object is 0x78 bytes: +0x0 audio object, +0x4/+0x8 video/audio stream buffers, +0xC/+0x10 video/audio
@@ -84,12 +84,12 @@ RCMP_AV_PLAYER* RCMP_AV_PLAYER::AV_PLAYER1(char* videoSource, int videoBufferSiz
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_AV_PLAYER2);
+INCLUDE_ASM("ealib/seg_2AEDC0", AV_PLAYER2__14RCMP_AV_PLAYERPciiT1iiii);
 #ifdef SKIP_ASM
 /**
  * Constructs a movie player with every source parameter given.
  *
- * Clears +0x60 and forwards all arguments to RCMP_AV_PLAYER_Init. Nothing in the code or data refers to it.
+ * Clears +0x60 and forwards all arguments to RCMP_AV_PLAYER::Init. Nothing in the code or data refers to it.
  *
  * The player object is 0x78 bytes: +0x0 audio object, +0x4/+0x8 video/audio stream buffers, +0xC/+0x10 video/audio
  * sources, +0x14 separate-audio flag, +0x18 source type, +0x1C no-audio flag, +0x30/+0x34 video/audio STREAMs,
@@ -116,12 +116,12 @@ RCMP_AV_PLAYER* RCMP_AV_PLAYER::AV_PLAYER2(char* videoSource, int videoDataSize,
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_AV_PLAYER3);
+INCLUDE_ASM("ealib/seg_2AEDC0", AV_PLAYER3__14RCMP_AV_PLAYERPciiT1iii);
 #ifdef SKIP_ASM
 /**
  * Constructs a movie player that plays video (and audio) already in memory.
  *
- * Clears +0x60 and calls RCMP_AV_PLAYER_Init with source type 2. Nothing in the code or data refers to it.
+ * Clears +0x60 and calls RCMP_AV_PLAYER::Init with source type 2. Nothing in the code or data refers to it.
  *
  * @param videoSource  address of the video data
  * @param videoDataSize  size of the video data
@@ -143,7 +143,7 @@ RCMP_AV_PLAYER* RCMP_AV_PLAYER::AV_PLAYER3(char* videoSource, int videoDataSize,
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_Init);
+INCLUDE_ASM("ealib/seg_2AEDC0", Init__14RCMP_AV_PLAYERPciiT1iiii);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int value, int size);
 extern "C" int ASYNCFILE_load(char* name, int memDir);
@@ -168,7 +168,7 @@ static inline bool wsCanAlloc_ADEC8(RCMP_RCMP_SYSTEM* a)
  * both sources by type: 1 ASYNCFILE_load (+0x24/+0x2C), 0 STREAM_queuefile (+0x38/+0x3C), 2 STREAM_queuemem on the
  * memory. Without one it makes a single interleaved stream and takes the audio STREAM from it with STREAM_taphandle.
  *
- * STREAM_setpriority(stream, 152, 52) is called on both streams first; RCMP_AV_PLAYER_GetFirstFrame later calls it with 151, 51.
+ * STREAM_setpriority(stream, 152, 52) is called on both streams first; RCMP_AV_PLAYER::GetFirstFrame later calls it with 151, 51.
  *
  * @param videoSource  the video file name or data address
  * @param videoDataSize  size of the in-memory video data (type 2)
@@ -262,12 +262,12 @@ void RCMP_AV_PLAYER::Init(char* videoSource, int videoDataSize, int videoBufferS
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_SetSubtitle);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetSubtitle__14RCMP_AV_PLAYERP22RCMP_AV_SUBTITLE_ARRAY);
 #ifdef SKIP_ASM
 /**
  * Sets the movie player's subtitle table (+0x70).
  *
- * RCMP_AV_PLAYER_GetSubtitle looks subtitles up in it with RCMP_AV_SUBTITLE_ARRAY_FindSubtitle. Nothing in the code or data calls it.
+ * RCMP_AV_PLAYER::GetSubtitle looks subtitles up in it with RCMP_AV_SUBTITLE_ARRAY::FindSubtitle. Nothing in the code or data calls it.
  *
  * @param table  the subtitle array (two words: entries, count), or 0 for none
  */
@@ -358,11 +358,11 @@ extern "C" void RCMP_AV_PLAYER__AV_PLAYER(RCMP_AV_PLAYER* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_GetFirstFrame);
+INCLUDE_ASM("ealib/seg_2AEDC0", GetFirstFrame__14RCMP_AV_PLAYERii);
 #ifdef SKIP_ASM
 // The decoder's get-data function (an RCMP_GetDataFn), under its retail (void*, void*) symbol.
-extern "C" int RCMP_AV_AUDIO_StartSound(RCMP_AV_AUDIO* self);
-extern "C" void* RCMP_AV_PLAYER_SetSpeed(RCMP_AV_PLAYER*, int);
+extern "C" int StartSound__13RCMP_AV_AUDIO(RCMP_AV_AUDIO* self);
+extern "C" void* SetSpeed__14RCMP_AV_PLAYERi(RCMP_AV_PLAYER*, int);
 
 static inline void* wsAlloc_AE450(RCMP_RCMP_SYSTEM* a, int size)
 {
@@ -382,14 +382,14 @@ static inline bool wsCanAlloc_AE450(RCMP_RCMP_SYSTEM* a)
  * Unless no-audio is set it allocates the 20-byte audio object (RCMP_AV_AUDIO_AV_AUDIO) at +0x0, and +0x54 records whether its
  * stream opened.
  *
- * It builds the CODEC_IDATA (RCMP_CODEC_IDATA_CODEC_IDATA1: streamer = &+0x60, which holds the player, get-data RCMP_avGetDataCallback, release
- * RCMP_avReleaseDataCallback) and constructs the 0x1C-byte DECODER (RCMP_DECODER_DECODER) at +0x64, then gets
+ * It builds the CODEC_IDATA (RCMP_CODEC_IDATA::RCMP_CODEC_IDATA: streamer = &+0x60, which holds the player, get-data RCMP_avGetDataCallback, release
+ * RCMP_avReleaseDataCallback) and constructs the 0x1C-byte DECODER (RCMP::DECODER::DECODER) at +0x64, then gets
  * frame 0 with RCMP_DECODER::GetFrame into +0x74. It allocates the 0x18-byte millisecond timer (+0x5C, rate 0x1000),
  * stores the start time in ms (+0x4C)
- * and the offset (+0x40), clears +0x50 and +0x58, starts the audio (RCMP_AV_AUDIO_StartSound) and sets normal speed (RCMP_AV_PLAYER_SetSpeed
+ * and the offset (+0x40), clears +0x50 and +0x58, starts the audio (RCMP_AV_AUDIO::StartSound) and sets normal speed (RCMP_AV_PLAYER::SetSpeed
  * with 0x1000).
  *
- * The game calls it as RCMP_AV_PLAYER_GetFirstFrame(player, 1, 33) in cMoviePlayer_startPlay.
+ * The game calls it as RCMP_AV_PLAYER::GetFirstFrame(player, 1, 33) in cMoviePlayer_startPlay.
  *
  * @param framesToBuffer  number of frames the decoder keeps (the CODEC_IDATA frame count)
  * @param timeOffsetMs  milliseconds added to the playback time when choosing the frame (+0x40)
@@ -448,7 +448,7 @@ RCMP_FRAME* RCMP_AV_PLAYER::GetFirstFrame(int framesToBuffer, int timeOffsetMs)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_GetFrame);
+INCLUDE_ASM("ealib/seg_2AEDC0", GetFrame__14RCMP_AV_PLAYERf);
 #ifdef SKIP_ASM
 /**
  * Decodes up to a goal frame and returns the movie player's current frame.
@@ -469,12 +469,12 @@ RCMP_FRAME* RCMP_AV_PLAYER::GetFrame(float position)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_GetSubtitle);
+INCLUDE_ASM("ealib/seg_2AEDC0", GetSubtitle__14RCMP_AV_PLAYER);
 #ifdef SKIP_ASM
 /**
  * Returns the subtitle that applies to the movie player's current frame.
  *
- * With a subtitle table (+0x70) it searches it with RCMP_AV_SUBTITLE_ARRAY_FindSubtitle, by the decoder's current frame number (+0x44) when a
+ * With a subtitle table (+0x70) it searches it with RCMP_AV_SUBTITLE_ARRAY::FindSubtitle, by the decoder's current frame number (+0x44) when a
  * frame is decoded (+0x74), else by the goal frame (+0x48). Nothing in the code or data calls it.
  *
  * @return the subtitle entry, or 0 without a table
@@ -492,15 +492,15 @@ RCMP_AV_SUBTITLE* RCMP_AV_PLAYER::GetSubtitle()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_IsTimeForDecode);
+INCLUDE_ASM("ealib/seg_2AEDC0", IsTimeForDecode__14RCMP_AV_PLAYER);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" unsigned int RCMP_AV_PLAYER_SyncedAudioTime(RCMP_AV_PLAYER* self);
+extern "C" unsigned int SyncedAudioTime__14RCMP_AV_PLAYER(RCMP_AV_PLAYER* self);
 
 /**
  * Tells whether the movie player is due to decode its next frame.
  *
- * Computes the goal frame as (RCMP_AV_PLAYER_SyncedAudioTime's synced time + the offset at +0x40) * 0.001 * the decoder's frame rate
+ * Computes the goal frame as (RCMP_AV_PLAYER::SyncedAudioTime's synced time + the offset at +0x40) * 0.001 * the decoder's frame rate
  * (RCMP_DECODER::GetFrameRate), stores it at +0x48, and compares it with the current frame number (+0x44) plus 1.
  *
  * @return true when the goal frame has reached the next frame
@@ -517,16 +517,16 @@ bool RCMP_AV_PLAYER::IsTimeForDecode()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_IsAudioFinished);
+INCLUDE_ASM("ealib/seg_2AEDC0", IsAudioFinished__14RCMP_AV_PLAYER);
 #ifdef SKIP_ASM
-extern "C" bool RCMP_AV_AUDIO_IsAudioFinished(RCMP_AV_AUDIO* audio);
+extern "C" bool IsAudioFinished__13RCMP_AV_AUDIO(RCMP_AV_AUDIO* audio);
 
 /**
  * Tells whether the movie player's audio has finished.
  *
- * Asks the audio object (+0x0) with RCMP_AV_AUDIO_IsAudioFinished.
+ * Asks the audio object (+0x0) with RCMP_AV_AUDIO::IsAudioFinished.
  *
- * @return RCMP_AV_AUDIO_IsAudioFinished's answer, or 1 when there is no audio object
+ * @return RCMP_AV_AUDIO::IsAudioFinished's answer, or 1 when there is no audio object
  */
 int RCMP_AV_PLAYER::IsAudioFinished()
 {
@@ -540,14 +540,14 @@ int RCMP_AV_PLAYER::IsAudioFinished()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_SetSpeed);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetSpeed__14RCMP_AV_PLAYERi);
 #ifdef SKIP_ASM
-extern "C" int RCMP_AV_AUDIO_SetSpeed(RCMP_AV_AUDIO* self, int v);
+extern "C" int SetSpeed__13RCMP_AV_AUDIOi(RCMP_AV_AUDIO* self, int v);
 
 /**
  * Sets the movie player's playback speed (0x1000 is normal, 0 pauses).
  *
- * Clamps the speed to 0x4000, passes it to the audio object (RCMP_AV_AUDIO_SetSpeed), then updates the timer (+0x5C): it adds
+ * Clamps the speed to 0x4000, passes it to the audio object (RCMP_AV_AUDIO::SetSpeed), then updates the timer (+0x5C): it adds
  * the ticks since the last update (TIMER_gettick) to the 64-bit accumulator, scaled by the old rate / 0x1000, and
  * stores the new rate and time.
  *
@@ -577,14 +577,14 @@ void* RCMP_AV_PLAYER::SetSpeed(int speed)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_Pause__FPv);
+INCLUDE_ASM("ealib/seg_2AEDC0", Pause__14RCMP_AV_PLAYER);
 #ifdef SKIP_ASM
 /**
  * Pauses the movie player (speed 0).
  *
- * Calls RCMP_AV_PLAYER_SetSpeed(self, 0). The game's movie code calls it from cMoviePlayer_startPlay and cMoviePlayer_asyncPause.
+ * Calls RCMP_AV_PLAYER::SetSpeed(self, 0). The game's movie code calls it from cMoviePlayer_startPlay and cMoviePlayer_asyncPause.
  *
- * @return RCMP_AV_PLAYER_SetSpeed's result (0)
+ * @return RCMP_AV_PLAYER::SetSpeed's result (0)
  */
 void* RCMP_AV_PLAYER::Pause()
 {
@@ -593,14 +593,14 @@ void* RCMP_AV_PLAYER::Pause()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_UnPause__FPv);
+INCLUDE_ASM("ealib/seg_2AEDC0", UnPause__14RCMP_AV_PLAYER);
 #ifdef SKIP_ASM
 /**
  * Resumes the movie player at normal speed (0x1000).
  *
- * Calls RCMP_AV_PLAYER_SetSpeed(self, 0x1000). The game's movie code calls it from cMoviePlayer_startPlay and cMoviePlayer_asyncResume.
+ * Calls RCMP_AV_PLAYER::SetSpeed(self, 0x1000). The game's movie code calls it from cMoviePlayer_startPlay and cMoviePlayer_asyncResume.
  *
- * @return RCMP_AV_PLAYER_SetSpeed's result (0)
+ * @return RCMP_AV_PLAYER::SetSpeed's result (0)
  */
 void* RCMP_AV_PLAYER::UnPause()
 {
@@ -609,17 +609,17 @@ void* RCMP_AV_PLAYER::UnPause()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_SetVol);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetVol__14RCMP_AV_PLAYERi);
 #ifdef SKIP_ASM
-extern "C" int RCMP_AV_AUDIO_SetVol(RCMP_AV_AUDIO* audio, int volume);
+extern "C" int SetVol__13RCMP_AV_AUDIOi(RCMP_AV_AUDIO* audio, int volume);
 
 /**
  * Sets the movie player's audio volume.
  *
- * Forwards the volume to the audio object (+0x0) with RCMP_AV_AUDIO_SetVol. Nothing in the code or data calls it.
+ * Forwards the volume to the audio object (+0x0) with RCMP_AV_AUDIO::SetVol. Nothing in the code or data calls it.
  *
  * @param volume  the new volume
- * @return RCMP_AV_AUDIO_SetVol's result, or 0 without audio
+ * @return RCMP_AV_AUDIO::SetVol's result, or 0 without audio
  */
 int RCMP_AV_PLAYER::SetVol(int volume)
 {
@@ -636,7 +636,7 @@ int RCMP_AV_PLAYER::SetVol(int volume)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_SyncedAudioTime);
+INCLUDE_ASM("ealib/seg_2AEDC0", SyncedAudioTime__14RCMP_AV_PLAYER);
 #ifdef SKIP_ASM
 /**
  * Returns the movie player's playback time in ms, kept in step with the audio.
@@ -647,7 +647,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_SyncedAudioTime);
  * SNDSYS_leavecritical. When that position is newer than the last one (+0x50) it feeds the difference into a filtered drift
  * (+0x58, drift - drift/8 + error); once |drift| exceeds 264 it moves the start time by drift/8 and clears the drift.
  *
- * Its only caller is RCMP_AV_PLAYER_IsTimeForDecode.
+ * Its only caller is RCMP_AV_PLAYER::IsTimeForDecode.
  *
  * @return the playback time in ms
  */
@@ -682,7 +682,7 @@ unsigned int RCMP_AV_PLAYER::SyncedAudioTime()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_getVideoChunk);
+INCLUDE_ASM("ealib/seg_2AEDC0", getVideoChunk__14RCMP_AV_PLAYERPQ24RCMP7DECODERPP10RCMP_CHUNK);
 #ifdef SKIP_ASM
 extern "C" PS2_SONY_CODEC_INTERNAL* RCMP_createSonyCodec();
 
@@ -761,9 +761,9 @@ void RCMP_AV_PLAYER::getVideoChunk(RCMP_DECODER* decoder, RCMP_CHUNK** out)
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_avGetDataCallback__FPvT0);
 #ifdef SKIP_ASM
 /**
- * Forwards the decoder's get-data call to RCMP_AV_PLAYER_getVideoChunk.
+ * Forwards the decoder's get-data call to RCMP_AV_PLAYER::getVideoChunk.
  *
- * Installed by RCMP_AV_PLAYER_GetFirstFrame as the CODEC_IDATA get-data function: @p streamer is the player's +0x60,
+ * Installed by RCMP_AV_PLAYER::GetFirstFrame as the CODEC_IDATA get-data function: @p streamer is the player's +0x60,
  * which holds the player.
  *
  * @param decoder  the decoder asking for data
@@ -777,7 +777,7 @@ void RCMP_avGetDataCallback(RCMP_DECODER* decoder, RCMP_STREAMER* streamer, RCMP
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_releaseVideoChunk);
+INCLUDE_ASM("ealib/seg_2AEDC0", releaseVideoChunk__14RCMP_AV_PLAYERP10RCMP_CHUNK);
 #ifdef SKIP_ASM
 /**
  * Releases a video chunk: returns its block to the stream and frees the CHUNK.
@@ -800,9 +800,9 @@ void RCMP_AV_PLAYER::releaseVideoChunk(RCMP_CHUNK* chunk)
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_avReleaseDataCallback__FPvT0i);
 #ifdef SKIP_ASM
 /**
- * Forwards the decoder's release-data call to RCMP_AV_PLAYER_releaseVideoChunk.
+ * Forwards the decoder's release-data call to RCMP_AV_PLAYER::releaseVideoChunk.
  *
- * Installed by RCMP_AV_PLAYER_GetFirstFrame as the CODEC_IDATA release function; context points at the player pointer.
+ * Installed by RCMP_AV_PLAYER::GetFirstFrame as the CODEC_IDATA release function; context points at the player pointer.
  *
  * @param context  the streamer: address of the player pointer
  * @param chunk  the CHUNK to release
@@ -826,7 +826,7 @@ extern "C" int SNDSTRM_createFromFileStream(int a, SNDPLAYOPTS* desc, int b, int
  * When SNDSYS_isInstalled returns 0 it only calls DEBUG_breakIfEnabled (a debug break). Otherwise it fills a descriptor with
  * SNDplaysetdef, allocates the "AV_audiobuff" buffer sized by SNDSTRM_overheadtap(1, 0x1E) at +0x4, opens the stream with
  * SNDSTRM_createFromFileStream (handle at +0xC), queues the source with SNDSTRM_queueFileRequest (request at +0x10) and sets +0x0 to 1.0f. The
- * object is 20 bytes; RCMP_AV_PLAYER_GetFirstFrame allocates it.
+ * object is 20 bytes; RCMP_AV_PLAYER::GetFirstFrame allocates it.
  *
  * @param sourceStream  the audio STREAM
  * @param sourceHandle  the audio source handle to queue
@@ -879,12 +879,12 @@ extern "C" void RCMP_AV_AUDIO__AV_AUDIO(RCMP_AV_AUDIO* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_AUDIO_SetSpeed);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetSpeed__13RCMP_AV_AUDIOi);
 #ifdef SKIP_ASM
 /**
  * Sets the audio object's playback speed.
  *
- * Calls SNDSTRM_pitchmult on the stream handle (+0xC) between SNDSYS_entercritical and SNDSYS_leavecritical. Called by RCMP_AV_PLAYER_SetSpeed.
+ * Calls SNDSTRM_pitchmult on the stream handle (+0xC) between SNDSYS_entercritical and SNDSYS_leavecritical. Called by RCMP_AV_PLAYER::SetSpeed.
  *
  * @param speed  the speed in 1/0x1000 units
  * @return SNDSTRM_pitchmult's result, or 0 without a stream
@@ -903,12 +903,12 @@ int RCMP_AV_AUDIO::SetSpeed(int speed)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_AUDIO_StartSound);
+INCLUDE_ASM("ealib/seg_2AEDC0", StartSound__13RCMP_AV_AUDIO);
 #ifdef SKIP_ASM
 /**
  * Starts the audio object's queued request.
  *
- * Calls SNDSTRM_modifyhold(request (+0x10), 0) between SNDSYS_entercritical and SNDSYS_leavecritical. Called by RCMP_AV_PLAYER_GetFirstFrame.
+ * Calls SNDSTRM_modifyhold(request (+0x10), 0) between SNDSYS_entercritical and SNDSYS_leavecritical. Called by RCMP_AV_PLAYER::GetFirstFrame.
  *
  * @return SNDSTRM_modifyhold's result, or 0 without a request
  */
@@ -926,12 +926,12 @@ int RCMP_AV_AUDIO::StartSound()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_AUDIO_SetVol);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetVol__13RCMP_AV_AUDIOi);
 #ifdef SKIP_ASM
 /**
  * Sets the audio object's volume.
  *
- * Calls SNDSTRM_setVolume on the stream handle (+0xC) between SNDSYS_entercritical and SNDSYS_leavecritical. Called by RCMP_AV_PLAYER_SetVol.
+ * Calls SNDSTRM_setVolume on the stream handle (+0xC) between SNDSYS_entercritical and SNDSYS_leavecritical. Called by RCMP_AV_PLAYER::SetVol.
  *
  * @param volume  the new volume
  * @return SNDSTRM_setVolume's result, or 0 without a stream
@@ -951,13 +951,13 @@ int RCMP_AV_AUDIO::SetVol(int volume)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_AUDIO_IsAudioFinished);
+INCLUDE_ASM("ealib/seg_2AEDC0", IsAudioFinished__13RCMP_AV_AUDIO);
 #ifdef SKIP_ASM
 /**
  * Tells whether the audio object's stream has finished playing.
  *
  * Reads the stream's status (SNDSTRM_status on +0xC) and its current request's status (SNDSTRM_requeststatus), between
- * SNDSYS_entercritical and SNDSYS_leavecritical. Called by RCMP_AV_PLAYER_IsAudioFinished.
+ * SNDSYS_entercritical and SNDSYS_leavecritical. Called by RCMP_AV_PLAYER::IsAudioFinished.
  *
  * @return true when the request has no time left (third status word 0), false otherwise or when a query fails
  */
@@ -977,7 +977,7 @@ bool RCMP_AV_AUDIO::IsAudioFinished()
 
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_ARRAY_AV_SUBTITLE_ARRAY);
+INCLUDE_ASM("ealib/seg_2AEDC0", AV_SUBTITLE_ARRAY__22RCMP_AV_SUBTITLE_ARRAY);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty subtitle array (no entries, count 0).
@@ -1018,9 +1018,9 @@ extern "C" void RCMP_AV_SUBTITLE_ARRAY__AV_SUBTITLE_ARRAY(RCMP_AV_SUBTITLE_ARRAY
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_ARRAY_Init);
+INCLUDE_ASM("ealib/seg_2AEDC0", Init__22RCMP_AV_SUBTITLE_ARRAYUiiiii);
 #ifdef SKIP_ASM
-extern "C" void* RCMP_AV_SUBTITLE_AV_SUBTITLE(RCMP_AV_SUBTITLE*);
+extern "C" void* AV_SUBTITLE__16RCMP_AV_SUBTITLE(RCMP_AV_SUBTITLE*);
 extern "C" void f03A8_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetPosX");
 // g++ 2.95's array-new block for the subtitles: the element count in a 0x10-byte header, then the elements (the
 // operator delete[] of RCMP_AV_SUBTITLE reads the count back).
@@ -1034,8 +1034,8 @@ struct RCMP_AV_SUBTITLE_NEWBLOCK {
  * Fills a subtitle array with a number of default subtitles at one position and size.
  *
  * Allocates count AV_SUBTITLEs (array new with a 0x10-byte count header, tag str_empty_q) and constructs each with
- * RCMP_AV_SUBTITLE_AV_SUBTITLE, sets the first one's frame number to 0 (RCMP_AV_SUBTITLE_SetFrameNumber), then gives each the position (RCMP_AV_SUBTITLE_SetPosX,
- * RCMP_AV_SUBTITLE_SetPosY), size (RCMP_AV_SUBTITLE_SetWidth, RCMP_AV_SUBTITLE_SetHeight) and its index as string id (RCMP_AV_SUBTITLE_SetStrID). It does not free
+ * RCMP_AV_SUBTITLE::AV_SUBTITLE, sets the first one's frame number to 0 (RCMP_AV_SUBTITLE::SetFrameNumber), then gives each the position (RCMP_AV_SUBTITLE_SetPosX,
+ * RCMP_AV_SUBTITLE::SetPosY), size (RCMP_AV_SUBTITLE::SetWidth, RCMP_AV_SUBTITLE::SetHeight) and its index as string id (RCMP_AV_SUBTITLE::SetStrID). It does not free
  * earlier entries. Nothing in the code or data calls it.
  *
  * @param count  number of subtitles
@@ -1080,7 +1080,7 @@ void RCMP_AV_SUBTITLE_ARRAY::Init(unsigned int count, int posX, int posY, int wi
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_ARRAY_GetSubtitle);
+INCLUDE_ASM("ealib/seg_2AEDC0", GetSubtitle__22RCMP_AV_SUBTITLE_ARRAYUi);
 #ifdef SKIP_ASM
 /**
  * Returns a subtitle array's entry by index.
@@ -1100,14 +1100,14 @@ RCMP_AV_SUBTITLE* RCMP_AV_SUBTITLE_ARRAY::GetSubtitle(unsigned int i)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_ARRAY_FindSubtitle);
+INCLUDE_ASM("ealib/seg_2AEDC0", FindSubtitle__22RCMP_AV_SUBTITLE_ARRAYUi);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /**
  * Finds the subtitle shown at a frame: the last entry whose frame number is below it.
  *
  * Binary-searches the entries by their frame number (mFrameNumber), which must be ascending, and clamps the result to
- * the array. Called by RCMP_AV_PLAYER_GetSubtitle with the movie player's current frame.
+ * the array. Called by RCMP_AV_PLAYER::GetSubtitle with the movie player's current frame.
  *
  * @param key  the frame number
  * @return the entry, or 0 for an empty array
@@ -1135,7 +1135,7 @@ RCMP_AV_SUBTITLE* RCMP_AV_SUBTITLE_ARRAY::FindSubtitle(unsigned int key)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_ARRAY_GetNumberOfSubtitle);
+INCLUDE_ASM("ealib/seg_2AEDC0", GetNumberOfSubtitle__22RCMP_AV_SUBTITLE_ARRAY);
 #ifdef SKIP_ASM
 /**
  * Returns a subtitle array's entry count.
@@ -1607,14 +1607,14 @@ extern "C" void func_003AF7F0(RCMP_AV_SUBTITLE_ARRAY* self, char* File, unsigned
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_AV_SUBTITLE);
+INCLUDE_ASM("ealib/seg_2AEDC0", AV_SUBTITLE__16RCMP_AV_SUBTITLE);
 #ifdef SKIP_ASM
 /**
  * Constructs a subtitle entry with its defaults.
  *
  * Position (0x20, 350), size 600 x 50, string id and frame number 0xFFFFFFFF, both justifications 2 (CENTER), shape
  * index 0, colour bytes A, R, G, B 0xFF, and the texture, string and wrapped-string pointers (+0x28..+0x30) null. Used
- * by RCMP_AV_SUBTITLE_ARRAY_Init and the subtitle-file parser func_003AF7F0.
+ * by RCMP_AV_SUBTITLE_ARRAY::Init and the subtitle-file parser func_003AF7F0.
  *
  * @return self
  */
@@ -1646,7 +1646,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetPosX);
  * Sets a subtitle entry's x position.
  *
  * Stores the value at +0x0 (mPosX). Called by the subtitle-file parser func_003AF7F0 for the keyword X, and by
- * RCMP_AV_SUBTITLE_ARRAY_Init.
+ * RCMP_AV_SUBTITLE_ARRAY::Init.
  *
  * @param entry  the AV_SUBTITLE entry
  * @param value  the x position
@@ -1656,13 +1656,13 @@ extern "C" void RCMP_AV_SUBTITLE_SetPosX(int *entry, int value) {
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetPosY);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetPosY__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
 /**
  * Sets a subtitle entry's y position.
  *
  * Stores the value at +0x4 (mPosY). Called by the subtitle-file parser func_003AF7F0 for the keyword Y, and by
- * RCMP_AV_SUBTITLE_ARRAY_Init.
+ * RCMP_AV_SUBTITLE_ARRAY::Init.
  *
  * @param value  the y position
  */
@@ -1672,13 +1672,13 @@ void RCMP_AV_SUBTITLE::SetPosY(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetWidth);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetWidth__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
 /**
  * Sets a subtitle entry's width.
  *
  * Stores the value at +0x8 (mWidth). Called by the subtitle-file parser func_003AF7F0 for the keyword WIDTH, and by
- * RCMP_AV_SUBTITLE_ARRAY_Init.
+ * RCMP_AV_SUBTITLE_ARRAY::Init.
  *
  * @param value  the width
  */
@@ -1688,13 +1688,13 @@ void RCMP_AV_SUBTITLE::SetWidth(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetHeight);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetHeight__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
 /**
  * Sets a subtitle entry's height.
  *
  * Stores the value at +0xC (mHeight). Called by the subtitle-file parser func_003AF7F0 for the keyword HEIGHT, and by
- * RCMP_AV_SUBTITLE_ARRAY_Init.
+ * RCMP_AV_SUBTITLE_ARRAY::Init.
  *
  * @param value  the height
  */
@@ -1704,15 +1704,15 @@ void RCMP_AV_SUBTITLE::SetHeight(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetStrID);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetStrID__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
 /**
  * Sets a subtitle entry's string id.
  *
  * Stores the value at +0x10 (mStrID). Called by the subtitle-file parser func_003AF7F0 for the keyword STRINGID, and by
- * RCMP_AV_SUBTITLE_ARRAY_Init.
+ * RCMP_AV_SUBTITLE_ARRAY::Init.
  *
- * @param index  the string id (RCMP_AV_SUBTITLE_ARRAY_Init passes the entry index)
+ * @param index  the string id (RCMP_AV_SUBTITLE_ARRAY::Init passes the entry index)
  */
 void RCMP_AV_SUBTITLE::SetStrID(int index)
 {
@@ -1720,13 +1720,13 @@ void RCMP_AV_SUBTITLE::SetStrID(int index)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetFrameNumber);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetFrameNumber__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
 /**
  * Sets a subtitle entry's first frame.
  *
  * Stores the value at +0x14 (mFrameNumber). Called by the subtitle-file parser func_003AF7F0 for the keyword FRAME, and
- * by RCMP_AV_SUBTITLE_ARRAY_Init.
+ * by RCMP_AV_SUBTITLE_ARRAY::Init.
  *
  * @param value  the frame number from which it shows
  */
@@ -1736,7 +1736,7 @@ void RCMP_AV_SUBTITLE::SetFrameNumber(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetJustifyX);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetJustifyX__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
 /**
  * Sets a subtitle entry's horizontal justification.
@@ -1752,7 +1752,7 @@ void RCMP_AV_SUBTITLE::SetJustifyX(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetJustifyY);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetJustifyY__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
 /**
  * Sets a subtitle entry's vertical justification.
@@ -1768,7 +1768,7 @@ void RCMP_AV_SUBTITLE::SetJustifyY(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetShapeIndex);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetShapeIndex__16RCMP_AV_SUBTITLEi);
 #ifdef SKIP_ASM
 /**
  * Sets a subtitle entry's shape index.
@@ -1783,7 +1783,7 @@ void RCMP_AV_SUBTITLE::SetShapeIndex(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetA);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetA__16RCMP_AV_SUBTITLEUi);
 #ifdef SKIP_ASM
 /**
  * Sets a subtitle entry's alpha byte.
@@ -1798,7 +1798,7 @@ void RCMP_AV_SUBTITLE::SetA(unsigned int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetR);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetR__16RCMP_AV_SUBTITLEUi);
 #ifdef SKIP_ASM
 /**
  * Sets a subtitle entry's red byte.
@@ -1813,7 +1813,7 @@ void RCMP_AV_SUBTITLE::SetR(unsigned int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetG);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetG__16RCMP_AV_SUBTITLEUi);
 #ifdef SKIP_ASM
 /**
  * Sets a subtitle entry's green byte.
@@ -1828,7 +1828,7 @@ void RCMP_AV_SUBTITLE::SetG(unsigned int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetB);
+INCLUDE_ASM("ealib/seg_2AEDC0", SetB__16RCMP_AV_SUBTITLEUi);
 #ifdef SKIP_ASM
 /**
  * Sets a subtitle entry's blue byte.
@@ -1879,13 +1879,13 @@ RCMP::RCMP_SYSTEM::RCMP_SYSTEM()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_DECODER);
+INCLUDE_ASM("ealib/seg_2AEDC0", __Q24RCMP7DECODERPC16RCMP_CODEC_IDATA);
 #ifdef SKIP_ASM
 /**
  * Constructs an RCMP DECODER from its input description.
  *
  * Copies the CODEC_IDATA (m_IData, default-constructed first) and clears the codec (m_codec) and first chunk
- * (m_FirstChunk). RCMP_AV_PLAYER_GetFirstFrame creates it for the movie player.
+ * (m_FirstChunk). RCMP_AV_PLAYER::GetFirstFrame creates it for the movie player.
  *
  * The DECODER is 0x1C bytes: +0x0 first CHUNK, +0x4 CODEC_IDATA (streamer, get-data function, release function, frame
  * count), +0x14 the chosen codec, +0x18 vptr (RCMP_DECODER_vtbl).
@@ -1915,13 +1915,13 @@ RCMP::DECODER::~DECODER()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_ChooseCodec);
+INCLUDE_ASM("ealib/seg_2AEDC0", ChooseCodec__Q24RCMP7DECODERPQ24RCMP5CODECP10RCMP_CHUNK);
 #ifdef SKIP_ASM
 /**
  * Makes a codec the DECODER's codec and initialises it with the first chunk.
  *
  * Stores the codec (m_codec) and chunk (m_FirstChunk) and returns the codec's Init(this, chunk).
- * RCMP_AV_PLAYER_getVideoChunk calls it and frees the codec unless the verdict is RCMP::USEABLE.
+ * RCMP_AV_PLAYER::getVideoChunk calls it and frees the codec unless the verdict is RCMP::USEABLE.
  *
  * @param codec  the codec
  * @param firstChunk  the first CHUNK
@@ -1936,13 +1936,13 @@ RCMP::DETECTED_USABILITY_ENUM RCMP_DECODER::ChooseCodec(RCMP_CODEC* codec, RCMP_
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_FreeChosenCodec);
+INCLUDE_ASM("ealib/seg_2AEDC0", FreeChosenCodec__Q24RCMP7DECODER);
 #ifdef SKIP_ASM
 /**
  * Deletes the DECODER's codec, if any.
  *
  * Deletes the codec (its virtual destructor) and clears m_codec. Called by ~DECODER and
- * RCMP_AV_PLAYER_getVideoChunk.
+ * RCMP_AV_PLAYER::getVideoChunk.
  */
 void RCMP_DECODER::FreeChosenCodec()
 {
@@ -1954,13 +1954,13 @@ void RCMP_DECODER::FreeChosenCodec()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_GetCurrentFrameNumber);
+INCLUDE_ASM("ealib/seg_2AEDC0", GetCurrentFrameNumber__Q24RCMP7DECODER);
 #ifdef SKIP_ASM
 /**
  * Returns the DECODER's current frame number.
  *
  * Asks the codec (PS2_SONY_CODEC_INTERNAL::GetCurrentFrameNumber for the Sony codec). Called by
- * RCMP_AV_PLAYER_GetFrame.
+ * RCMP_AV_PLAYER::GetFrame.
  *
  * @return the frame number, or 0 without a codec
  */
@@ -1975,12 +1975,12 @@ int RCMP_DECODER::GetCurrentFrameNumber()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_GetFrameRate);
+INCLUDE_ASM("ealib/seg_2AEDC0", GetFrameRate__Q24RCMP7DECODER);
 #ifdef SKIP_ASM
 /**
  * Returns the DECODER's frame rate.
  *
- * Asks the codec (PS2_SONY_CODEC_INTERNAL::GetFrameRate for the Sony codec). Called by RCMP_AV_PLAYER_IsTimeForDecode.
+ * Asks the codec (PS2_SONY_CODEC_INTERNAL::GetFrameRate for the Sony codec). Called by RCMP_AV_PLAYER::IsTimeForDecode.
  *
  * @return frames per second, or 0.0f without a codec
  */
@@ -1995,14 +1995,14 @@ float RCMP_DECODER::GetFrameRate()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_GetFrame);
+INCLUDE_ASM("ealib/seg_2AEDC0", GetFrame__Q24RCMP7DECODERUi);
 #ifdef SKIP_ASM
 /**
  * Returns the decoder's frame for a goal frame number, fetching the first chunk if needed.
  *
  * Without a codec and a first chunk it calls the get-data function (m_IData.m_GetDataFunc) as (decoder, streamer,
- * &m_FirstChunk), which for the movie player also chooses the codec (RCMP_AV_PLAYER_getVideoChunk). Then it asks the
- * codec for the frame. Called by RCMP_AV_PLAYER_GetFirstFrame and RCMP_AV_PLAYER_GetFrame.
+ * &m_FirstChunk), which for the movie player also chooses the codec (RCMP_AV_PLAYER::getVideoChunk). Then it asks the
+ * codec for the frame. Called by RCMP_AV_PLAYER::GetFirstFrame and RCMP_AV_PLAYER::GetFrame.
  *
  * @param goalFrame  the goal frame number
  * @return the frame, or 0 without a codec
@@ -2025,14 +2025,14 @@ RCMP_FRAME* RCMP_DECODER::GetFrame(unsigned int goalFrame)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_ReleaseFrame);
+INCLUDE_ASM("ealib/seg_2AEDC0", ReleaseFrame__Q24RCMP7DECODERP10RCMP_FRAME);
 #ifdef SKIP_ASM
 /**
  * Gives a frame back to the decoder's codec.
  *
  * Calls the codec's ReleaseFrame without checking that a codec exists. The game's movie code (cMoviePlayer_purge,
  * _$_25SSX_VD_PS2_SINGLE_BUFFERD,
- * SSX_VD_PS2_SINGLE_BUFFERD_CompleteDraw) calls it on frames it got from RCMP_AV_PLAYER_GetFrame.
+ * SSX_VD_PS2_SINGLE_BUFFERD_CompleteDraw) calls it on frames it got from RCMP_AV_PLAYER::GetFrame.
  *
  * @param frame  the frame
  */
@@ -2043,13 +2043,13 @@ void RCMP_DECODER::ReleaseFrame(RCMP_FRAME* frame)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_GetChunk);
+INCLUDE_ASM("ealib/seg_2AEDC0", GetChunk__Q24RCMP7DECODER);
 #ifdef SKIP_ASM
 /**
  * Returns the decoder's next CHUNK of input.
  *
  * Hands out the stored first chunk (+0x0) once, clearing it; afterwards it calls the get-data function (+0x8) as
- * (decoder, streamer, &chunk). Called by the Sony codec's feeder PS2_SONY_CODEC_INTERNAL_feedChunk.
+ * (decoder, streamer, &chunk). Called by the Sony codec's feeder PS2_SONY_CODEC_INTERNAL::feedChunk.
  *
  * @return the CHUNK, or 0 when there is no more data
  */
@@ -2068,13 +2068,13 @@ RCMP_CHUNK* RCMP_DECODER::GetChunk()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_ReleaseChunk);
+INCLUDE_ASM("ealib/seg_2AEDC0", ReleaseChunk__Q24RCMP7DECODERP10RCMP_CHUNK);
 #ifdef SKIP_ASM
-// The unit later declares RCMP_DECODER_ReleaseChunk(void*, void*) for its caller; bind this definition by asm label.
+// The unit later declares RCMP::DECODER::ReleaseChunk(void*, void*) for its caller; bind this definition by asm label.
 /**
  * Gives a CHUNK back through the decoder's release function.
  *
- * Calls the release function (+0xC) as (decoder, streamer (+0x4), chunk). Called by PS2_SONY_CODEC_INTERNAL_feedChunk.
+ * Calls the release function (+0xC) as (decoder, streamer (+0x4), chunk). Called by PS2_SONY_CODEC_INTERNAL::feedChunk.
  *
  * @param chunk  the CHUNK
  */
@@ -2090,7 +2090,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_CHUNK_CHUNK__FPv);
 /**
  * Constructs an empty CHUNK (user data, data and size all 0).
  *
- * RCMP_AV_PLAYER_getVideoChunk allocates 12 bytes, constructs them with it and fills the fields.
+ * RCMP_AV_PLAYER::getVideoChunk allocates 12 bytes, constructs them with it and fills the fields.
  *
  * @return self
  */
@@ -2105,7 +2105,7 @@ void* RCMP_CHUNK_CHUNK(void* vself)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_CODEC_IDATA_CODEC_IDATA__FPv);
+INCLUDE_ASM("ealib/seg_2AEDC0", __16RCMP_CODEC_IDATA);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty CODEC_IDATA with a frame count of 2.
@@ -2123,12 +2123,12 @@ RCMP_CODEC_IDATA::RCMP_CODEC_IDATA()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_CODEC_IDATA_CODEC_IDATA1);
+INCLUDE_ASM("ealib/seg_2AEDC0", __16RCMP_CODEC_IDATAP13RCMP_STREAMERPFPQ24RCMP7DECODERP13RCMP_STREAMERPP10RCMP_CHUNK_vPFPQ24RCMP7DECODERP13RCMP_STREAMERP10RCMP_CHUNK_vUi);
 #ifdef SKIP_ASM
 /**
  * Constructs a CODEC_IDATA from a streamer, its two callbacks and a frame count.
  *
- * RCMP_AV_PLAYER_GetFirstFrame builds the movie player's input description with it.
+ * RCMP_AV_PLAYER::GetFirstFrame builds the movie player's input description with it.
  *
  * @param streamer  the streamer pointer passed back to the callbacks
  * @param getDataFunc  the get-data function
@@ -2232,7 +2232,7 @@ static inline char* PS2_SONY_FRAME_PS2_SONY_FRAME_data(char* p)
  * Sets the frame type (+0x0) to 2, the list links (+0x8, +0xC) to 3 and the reference count (+0x10) to 0, creates the
  * image with SHAPE_create(w, h, 32 bpp, ..., memory type RCMP_rcmp_sys.m_DefaultMemDir, ..., 0xF0) at +0x4, writes "240" into bytes 4..6
  * of the header SHAPE_getMetalBinData returns, zeroes the pixels ((w/16) * (h/16) macroblocks of 1 KB) and sets the type byte
- * to 5. Called by the Sony codec's Init (PS2_SONY_CODEC_INTERNAL_Init) and PS2_SONY_CODEC_INTERNAL_CreateFrame.
+ * to 5. Called by the Sony codec's Init (PS2_SONY_CODEC_INTERNAL::Init) and PS2_SONY_CODEC_INTERNAL_CreateFrame.
  *
  * @param w  width in pixels
  * @param height  height in pixels
@@ -2283,7 +2283,7 @@ extern "C" void PS2_SONY_FRAME__PS2_SONY_FRAME(PS2_SONY_FRAME* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_PS2_SONY_CODEC_INTERNAL);
+INCLUDE_ASM("ealib/seg_2AEDC0", __23PS2_SONY_CODEC_INTERNAL);
 #ifdef SKIP_ASM
 // RCON::DLList's constructor as retail inlines it: the head node's links are first marked 3 (DLNode's constructor),
 // then pointed at the head itself, twice.
@@ -2374,12 +2374,12 @@ PS2_SONY_CODEC_INTERNAL::~PS2_SONY_CODEC_INTERNAL()
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_mpegNoDataCallback);
 #ifdef SKIP_ASM
-extern "C" void PS2_SONY_CODEC_INTERNAL_feedChunk(PS2_SONY_CODEC_INTERNAL* source, void* consumer, void* callbackArg);
+extern "C" void feedChunk__23PS2_SONY_CODEC_INTERNALPvT1(PS2_SONY_CODEC_INTERNAL* source, void* consumer, void* callbackArg);
 
 /**
  * Feeds the MPEG decoder more input when it runs out (decoder callback).
  *
- * Registered by PS2_SONY_CODEC_INTERNAL_Init through sceMpegAddCallback with type 1; calls PS2_SONY_CODEC_INTERNAL_feedChunk(codec, decoder state,
+ * Registered by PS2_SONY_CODEC_INTERNAL::Init through sceMpegAddCallback with type 1; calls PS2_SONY_CODEC_INTERNAL::feedChunk(codec, decoder state,
  * callbackArg).
  *
  * @param callbackArg  the callback's second argument (passed on unused)
@@ -2394,14 +2394,14 @@ extern "C" int RCMP_mpegNoDataCallback(void* self, void* callbackArg, PS2_SONY_C
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_feedChunk);
+INCLUDE_ASM("ealib/seg_2AEDC0", feedChunk__23PS2_SONY_CODEC_INTERNALPvT1);
 #ifdef SKIP_ASM
 /**
  * Copies the next input CHUNK into the codec's chunk buffer and hands it to the MPEG decoder.
  *
- * Gets a CHUNK from the DECODER (+0x28) with RCMP_DECODER_GetChunk. With data it copies size - 8 bytes into the uncached buffer
+ * Gets a CHUNK from the DECODER (+0x28) with RCMP::DECODER::GetChunk. With data it copies size - 8 bytes into the uncached buffer
  * (+0x7C) and zero-pads to the 16-byte-rounded size plus 16; without data it writes four 0xB7010000 words (MPEG
- * sequence end codes) so the decoder stops. It releases the CHUNK (RCMP_DECODER_ReleaseChunk), counts it (+0x14) and passes the
+ * sequence end codes) so the decoder stops. It releases the CHUNK (RCMP::DECODER::ReleaseChunk), counts it (+0x14) and passes the
  * buffer (+0x78) and size to sceMpegAddBs.
  *
  * @param consumer  the MPEG decoder state passed to sceMpegAddBs
@@ -2439,7 +2439,7 @@ void PS2_SONY_CODEC_INTERNAL::feedChunk(void* consumer, void* callbackArg)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_Init);
+INCLUDE_ASM("ealib/seg_2AEDC0", Init__23PS2_SONY_CODEC_INTERNALPQ24RCMP7DECODERP10RCMP_CHUNK);
 #ifdef SKIP_ASM
 // mpeg2decode: struct layer_data *ld (current layer), outside small data like the other MPEG globals
 struct layer_data;
@@ -2538,12 +2538,12 @@ RCMP::DETECTED_USABILITY_ENUM PS2_SONY_CODEC_INTERNAL::Init(RCMP_DECODER* decode
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_GetCurrentFrameNumber__FPv);
+INCLUDE_ASM("ealib/seg_2AEDC0", GetCurrentFrameNumber__23PS2_SONY_CODEC_INTERNAL);
 #ifdef SKIP_ASM
 /**
  * Returns the Sony codec's current frame number (+0x10).
  *
- * Slot 4 of PS2_SONY_CODEC_INTERNAL_vtbl; PS2_SONY_CODEC_INTERNAL_DecodeFrame increments the counter for every decoded picture.
+ * Slot 4 of PS2_SONY_CODEC_INTERNAL_vtbl; PS2_SONY_CODEC_INTERNAL::DecodeFrame increments the counter for every decoded picture.
  *
  * @return the number of pictures decoded since Init
  */
@@ -2559,7 +2559,7 @@ struct sD_00509508 { float value; int pad[2]; };
 extern sD_00509508 frame_rate;
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_GetFrameRate);
+INCLUDE_ASM("ealib/seg_2AEDC0", GetFrameRate__23PS2_SONY_CODEC_INTERNAL);
 #ifdef SKIP_ASM
 /**
  * Returns the frame rate the last MPEG sequence extension set (frame_rate).
@@ -2576,18 +2576,18 @@ float PS2_SONY_CODEC_INTERNAL::GetFrameRate()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_DecodeFrame);
+INCLUDE_ASM("ealib/seg_2AEDC0", DecodeFrame__23PS2_SONY_CODEC_INTERNAL);
 #ifdef SKIP_ASM
-extern "C" PS2_SONY_FRAME* PS2_SONY_CODEC_INTERNAL_takeFreeFrame(PS2_SONY_CODEC_INTERNAL* self);
+extern "C" PS2_SONY_FRAME* takeFreeFrame__23PS2_SONY_CODEC_INTERNAL(PS2_SONY_CODEC_INTERNAL* self);
 
 /**
  * Decodes the next picture into a free frame and returns it.
  *
- * Takes a frame from the free list (PS2_SONY_CODEC_INTERNAL_takeFreeFrame), finds its SHAPE pixel data (after the 16-byte header, or at the
+ * Takes a frame from the free list (PS2_SONY_CODEC_INTERNAL::takeFreeFrame), finds its SHAPE pixel data (after the 16-byte header, or at the
  * header's dataoffset when flag 0x1000 is set), has the MPEG decoder (mMpeg) write the picture there with
  * sceMpegGetPicture for (width/16) * (height/16) macroblocks, and increments the frame number (mCurrentFrameNumber).
  * Likely bug: it does not check for an empty free list before reading the frame. Called by
- * PS2_SONY_CODEC_INTERNAL_GetFrame.
+ * PS2_SONY_CODEC_INTERNAL::GetFrame.
  *
  * @return the decoded frame
  */
@@ -2610,13 +2610,13 @@ PS2_SONY_FRAME* PS2_SONY_CODEC_INTERNAL::DecodeFrame()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_GetFrame);
+INCLUDE_ASM("ealib/seg_2AEDC0", GetFrame__23PS2_SONY_CODEC_INTERNALUi);
 #ifdef SKIP_ASM
 /**
  * Decodes pictures until the frame number reaches the goal and returns the last one.
  *
  * Each pass first releases the previously decoded frame (the virtual ReleaseFrame), stops with 0 when sceMpegIsEnd
- * reports the MPEG decoder (+0x30) finished, and decodes with PS2_SONY_CODEC_INTERNAL_DecodeFrame. Slot 3 of PS2_SONY_CODEC_INTERNAL_vtbl.
+ * reports the MPEG decoder (+0x30) finished, and decodes with PS2_SONY_CODEC_INTERNAL::DecodeFrame. Slot 3 of PS2_SONY_CODEC_INTERNAL_vtbl.
  *
  * @param goalFrame  the goal frame number
  * @return the frame for the goal, or 0 at the end of the stream
@@ -2638,12 +2638,12 @@ RCMP_FRAME* PS2_SONY_CODEC_INTERNAL::GetFrame(unsigned int goalFrame)
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_takeFreeFrame);
+INCLUDE_ASM("ealib/seg_2AEDC0", takeFreeFrame__23PS2_SONY_CODEC_INTERNAL);
 #ifdef SKIP_ASM
 /**
  * Moves the first frame of the codec's free list to its used list and returns it.
  *
- * Sets the frame's reference count (+0x10) to 1. Called by PS2_SONY_CODEC_INTERNAL_DecodeFrame.
+ * Sets the frame's reference count (+0x10) to 1. Called by PS2_SONY_CODEC_INTERNAL::DecodeFrame.
  *
  * @return the frame, or 0 when the free list (+0x20) is empty
  */
@@ -2663,12 +2663,12 @@ PS2_SONY_FRAME* PS2_SONY_CODEC_INTERNAL::takeFreeFrame()
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_ReleaseFrame);
+INCLUDE_ASM("ealib/seg_2AEDC0", ReleaseFrame__23PS2_SONY_CODEC_INTERNALP10RCMP_FRAME);
 #ifdef SKIP_ASM
 /**
  * Drops one reference to a frame; at zero moves it from the used list back to the free list.
  *
- * Slot 6 of PS2_SONY_CODEC_INTERNAL_vtbl, reached through DECODER forwarder RCMP_DECODER_ReleaseFrame and from PS2_SONY_CODEC_INTERNAL_GetFrame.
+ * Slot 6 of PS2_SONY_CODEC_INTERNAL_vtbl, reached through DECODER forwarder RCMP::DECODER::ReleaseFrame and from PS2_SONY_CODEC_INTERNAL::GetFrame.
  *
  * @param frame  the frame (one of this codec's PS2_SONY_FRAMEs)
  */
@@ -2689,7 +2689,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_createSonyCodec);
 /**
  * Allocates and constructs a Sony MPEG codec object (0x80 bytes).
  *
- * `new` allocates through RCMP::CODEC's operator new (RCMP_rcmp_sys, empty tag). RCMP_AV_PLAYER_getVideoChunk offers
+ * `new` allocates through RCMP::CODEC's operator new (RCMP_rcmp_sys, empty tag). RCMP_AV_PLAYER::getVideoChunk offers
  * the result to the DECODER with RCMP_DECODER::ChooseCodec.
  *
  * @return the new codec
@@ -2720,7 +2720,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_isMpegChunkTag);
 /**
  * Tells whether a chunk tag belongs to the MPEG codec ("MPCh" or "MPCd").
  *
- * Compares with the two tags in RCMP_mpegChunkTags. Called by RCMP_AV_PLAYER_getVideoChunk on each stream block's big-endian tag.
+ * Compares with the two tags in RCMP_mpegChunkTags. Called by RCMP_AV_PLAYER::getVideoChunk on each stream block's big-endian tag.
  *
  * @param chunkTag  the four-character tag as a big-endian word
  * @return true for an MPEG chunk
@@ -2748,7 +2748,7 @@ struct layer_data;
  *
  * Sets the read pointer (Rdptr) of the bit reader at ld to the data, clears the bit buffer (Bfr, next bit in the top
  * bit) and its count of valid bits (Incnt) and fills them with Flush_Buffer(0). Called by the
- * Sony codec's Init PS2_SONY_CODEC_INTERNAL_Init.
+ * Sony codec's Init PS2_SONY_CODEC_INTERNAL::Init.
  *
  * @param data  the MPEG data
  */

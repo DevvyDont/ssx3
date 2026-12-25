@@ -559,7 +559,7 @@ extern unsigned TIMER_gettick(void);
  *
  * Reads TIMER_gettick. When rate is 0x1000 (1.0 in 4.12 fixed point) it adds the elapsed ticks (now - last) to the
  * 64-bit acc; otherwise it adds rate * elapsed >> 12, computed in 64 bits. Then stores the new tick in last. Called by
- * RCMP_AV_PLAYER_GetFirstFrame and RCMP_AV_PLAYER_SyncedAudioTime.
+ * RCMP_AV_PLAYER::GetFirstFrame and RCMP_AV_PLAYER::SyncedAudioTime.
  *
  * @param clock  the timer (last tick, accumulated time, rate)
  */

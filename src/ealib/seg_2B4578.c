@@ -1629,7 +1629,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_isInstalled);
 /**
  * Returns whether the EA sound system is started (D_0050AA5C).
  *
- * Called by SNDSYS_restore and, before using sound, the movie player (RCMP_AV_PLAYER_Init, RCMP_AV_AUDIO_AV_AUDIO).
+ * Called by SNDSYS_restore and, before using sound, the movie player (RCMP_AV_PLAYER::Init, RCMP_AV_AUDIO_AV_AUDIO).
  *
  * @return nonzero when started
  */
@@ -2231,9 +2231,9 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDPROFILE_outputlatency);
 /**
  * Returns the sound output latency, or 0 when the sound system is not started.
  *
- * Forwards to SNDPLATFORM_outputlatency. The movie player's RCMP_AV_PLAYER_SyncedAudioTime subtracts it from the audio play position.
+ * Forwards to SNDPLATFORM_outputlatency. The movie player's RCMP_AV_PLAYER::SyncedAudioTime subtracts it from the audio play position.
  *
- * @return the latency (in ms, as RCMP_AV_PLAYER_SyncedAudioTime uses it)
+ * @return the latency (in ms, as RCMP_AV_PLAYER::SyncedAudioTime uses it)
  */
 int SNDPROFILE_outputlatency(void) {
     int latencyMs;

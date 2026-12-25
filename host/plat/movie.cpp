@@ -85,7 +85,7 @@ static int MoviePlays(const char* name)
     return 1;
 }
 
-/** The movie player a decoder belongs to (RCMP_AV_PLAYER_GetFirstFrame points the CODEC_IDATA's streamer at it). */
+/** The movie player a decoder belongs to (RCMP_AV_PLAYER::GetFirstFrame points the CODEC_IDATA's streamer at it). */
 static RCMP_AV_PLAYER* PlayerOf(RCMP_DECODER* decoder)
 {
     RCMP_STREAMER* streamer = decoder ? decoder->m_IData.m_Streamer : 0;
@@ -101,8 +101,8 @@ static const char* MovieName(RCMP_AV_PLAYER* player)
 }
 
 /**
- * The null movie: the player loses its audio object before RCMP_AV_PLAYER_GetFirstFrame starts it (the codec's Init
- * runs inside that call, under the decoder's first GetFrame), so RCMP_AV_PLAYER_IsAudioFinished says 1 and
+ * The null movie: the player loses its audio object before RCMP_AV_PLAYER::GetFirstFrame starts it (the codec's Init
+ * runs inside that call, under the decoder's first GetFrame), so RCMP_AV_PLAYER::IsAudioFinished says 1 and
  * cMoviePlayer ends the movie on its first update without a frame.
  */
 static void MutePlayer(RCMP_DECODER* decoder)
@@ -478,7 +478,7 @@ void HostMpegCodec::ReleaseFrame(RCMP_FRAME* frame)
 }
 #endif /* HOST_MPEG2 */
 
-/** RCMP_createSonyCodec: the codec RCMP_AV_PLAYER_getVideoChunk offers the decoder for an MPEG chunk. */
+/** RCMP_createSonyCodec: the codec RCMP_AV_PLAYER::getVideoChunk offers the decoder for an MPEG chunk. */
 extern "C" RCMP_CODEC* RCMP_createSonyCodec()
 {
 #if HOST_MPEG2

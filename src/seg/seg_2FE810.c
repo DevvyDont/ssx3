@@ -4200,7 +4200,7 @@ extern void sceIpuInit(void);
  *
  * With interrupts off it holds the DMA controller (D_ENABLEW = D_ENABLER | 0x10000), clears the start bit of the
  * IPU-from and IPU-to channels (0x1000B000 and 0x1000B400), and releases it; then zeroes both channels' QWC and resets
- * and re-initialises the IPU (sceIpuInit). PS2_SONY_CODEC_INTERNAL_Init calls it right before setting the decoder up
+ * and re-initialises the IPU (sceIpuInit). PS2_SONY_CODEC_INTERNAL::Init calls it right before setting the decoder up
  * with sceMpegCreate.
  *
  * @return 1
@@ -4243,7 +4243,7 @@ extern int i7B8_3DD8(int *) __asm__("libmpeg_defaultRestartDma");
  * words to 0, the 64-bit time stamps to -1) and links the state at a[16] and back at +0x858; installs the default
  * callbacks libmpeg_defaultStopDma and libmpeg_defaultRestartDma, allocates a 0x600-byte block (libmpeg_allocFromPool), resets the stream state
  * (libmpeg_setupScratchpad, sceMpegReset, sceMpegClearRefBuff), points the nine per-picture tables at the state's own arrays and sets
- * the scratchpad address 0x70003600. Called by PS2_SONY_CODEC_INTERNAL_Init.
+ * the scratchpad address 0x70003600. Called by PS2_SONY_CODEC_INTERNAL::Init.
  *
  * @param mpeg  the decoder handle
  * @param buf  the work area
@@ -4357,7 +4357,7 @@ extern int libmpeg_startInputDma(int, int, int);
  * Hands a block of MPEG bitstream to the decoder: starts the IPU input DMA over it.
  *
  * Passes the decoder's internal state (mpeg[16]), @p dataAddr and the size plus 4 rounded up to 16 bytes to
- * libmpeg_startInputDma, which builds the DMA tag chain and starts channel 4 (to IPU). The EA codec PS2_SONY_CODEC_INTERNAL_feedChunk calls it with
+ * libmpeg_startInputDma, which builds the DMA tag chain and starts channel 4 (to IPU). The EA codec PS2_SONY_CODEC_INTERNAL::feedChunk calls it with
  * each chunk it has read.
  *
  * @param mpeg  the decoder handle
@@ -4379,7 +4379,7 @@ extern int libmpeg_decodeUntilPicture(int *);
  * Decodes the next picture into an RGB32 output buffer (with IPU colour conversion).
  *
  * Sets the conversion flag (+0xB0 = 1), the output address (its uncached alias, +0xD8), the macroblock count (+0xE4)
- * and clears the RAW8 width/height words, then runs the decode loop libmpeg_decodeUntilPicture. PS2_SONY_CODEC_INTERNAL_DecodeFrame
+ * and clears the RAW8 width/height words, then runs the decode loop libmpeg_decodeUntilPicture. PS2_SONY_CODEC_INTERNAL::DecodeFrame
  * calls it with (width / 16) * (height / 16) macroblocks.
  *
  * @param mpeg  the decoder handle
@@ -4519,7 +4519,7 @@ INCLUDE_ASM("seg/seg_2FE810", sceMpegIsEnd);
  * Tells whether the decoder has reached the end of the stream.
  *
  * Returns internal word 0, which the decode loop libmpeg_decodeUntilPicture sets when no further picture is found.
- * PS2_SONY_CODEC_INTERNAL_GetFrame checks it.
+ * PS2_SONY_CODEC_INTERNAL::GetFrame checks it.
  *
  * @param mpeg  the decoder handle
  * @return non-zero at the end of the stream
@@ -4611,7 +4611,7 @@ INCLUDE_ASM("seg/seg_2FE810", sceMpegAddCallback);
  *
  * The callbacks live in the internal state at +0x0C as (function, data) pairs indexed by type: 0 error (see
  * libmpeg_reportError), 1 needs data (libmpeg_raiseNeedData), 2 / 3 around the decoder's own use of the IPU DMA (libmpeg_loadDefaultMatrix).
- * PS2_SONY_CODEC_INTERNAL_Init installs RCMP_mpegNoDataCallback for type 1.
+ * PS2_SONY_CODEC_INTERNAL::Init installs RCMP_mpegNoDataCallback for type 1.
  *
  * @param mpeg  the decoder handle
  * @param n  the callback type

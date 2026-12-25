@@ -45,7 +45,7 @@ INCLUDE_ASM("movie/ps2/ps2videodriver", SSX_VD_create);
  * Creates the movie's video driver: a new tiled-texture driver (its class operator new takes the 84 bytes from the movie
  * allocator table RCMP_rcmp_sys).
  *
- * @param framesDecoder  the decoder (handed to RCMP_DECODER_ReleaseFrame later)
+ * @param framesDecoder  the decoder (handed to RCMP::DECODER::ReleaseFrame later)
  * @param firstFrame  the first frame
  * @param graphicsMan  the graphics manager (cGraphicsMan_TheGraphicsMan)
  * @param drawLayer  the draw layer
@@ -199,7 +199,7 @@ INCLUDE_ASM("movie/ps2/ps2videodriver", _$_25SSX_VD_PS2_SINGLE_BUFFERD);
 /**
  * Destroys the tiled-texture video driver: removes each tile's texture (graphics manager slot 50,
  * cPS2GraphicsMan_RemoveTexture), marks it -1 and frees the tile through RCMP_rcmp_sys, frees the tile table
- * (cMemMan_free) and returns a held frame to the decoder (RCMP_DECODER_ReleaseFrame). The inline
+ * (cMemMan_free) and returns a held frame to the decoder (RCMP::DECODER::ReleaseFrame). The inline
  * RCMP::VIDEO_DRIVER destructor then stores RCMP_VIDEO_DRIVER_vtbl, and the class operator delete frees the object
  * through the movie free hook.
  */
@@ -408,7 +408,7 @@ INCLUDE_ASM("movie/ps2/ps2videodriver", SSX_VD_PS2_SINGLE_BUFFERD_CompleteDraw);
 #ifdef SKIP_ASM
 /**
  * Finishes the frame: waits until the renderer is idle (graphics manager slot 18, cPS2GraphicsMan_IsRenderIdle), then
- * hands the held frame (+0xC) back to the decoder (+0x0, RCMP_DECODER_ReleaseFrame) and clears it.
+ * hands the held frame (+0xC) back to the decoder (+0x0, RCMP::DECODER::ReleaseFrame) and clears it.
  *
  * Vtable slot 6 of SSX_VD_PS2_SINGLE_BUFFERD_vtbl.
  */

@@ -48,7 +48,7 @@ namespace RCMP {
 struct VIDEO_DRIVER {
     RCMP_DECODER* m_pdecoder;           // 0x0 [O]; [R] SSX_VD_PS2_SINGLE_BUFFERD's ctor stores the decoder; [U] the
                                         //     dtor and CompleteDraw return the held frame to it
-                                        //     (RCMP_DECODER_ReleaseFrame); [P] same
+                                        //     (RCMP::DECODER::ReleaseFrame); [P] same
     //   vptr 0x4 [R] RCMP_VIDEO_DRIVER_vtbl (base) / SSX_VD_PS2_SINGLE_BUFFERD_vtbl
 
     VIDEO_DRIVER(RCMP_DECODER* framesDecoder) : m_pdecoder(framesDecoder) {}  // [O] VIDEO_DRIVER(DECODER*)

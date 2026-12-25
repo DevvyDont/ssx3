@@ -9010,7 +9010,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", DEBUG_breakIfEnabled);
 /**
  * Breaks into the debugger (break 6) when the debug-break switch DEBUG_breakEnabled is set; does nothing otherwise.
  *
- * Called on error paths in seg_2AEDC0 (RCMP_AV_PLAYER_Init, RCMP_AV_AUDIO_AV_AUDIO).
+ * Called on error paths in seg_2AEDC0 (RCMP_AV_PLAYER::Init, RCMP_AV_AUDIO_AV_AUDIO).
  */
 void DEBUG_breakIfEnabled(void) {
     if (DEBUG_breakEnabled[0] != 0) {

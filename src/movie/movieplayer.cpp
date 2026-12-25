@@ -113,7 +113,7 @@ extern "C" void* RCMP_AV_PLAYER_AV_PLAYER(void* mem, const char* videoFile, int 
  * REAL decoder (+0x38).
  *
  * Copies the options' play speed (+0x34) to the speed (+0x10). The decoder memory (0x78 bytes) comes from the movie
- * allocator table RCMP_rcmp_sys. With an audio file name (+0x18, non-empty) it builds the decoder with RCMP_AV_PLAYER_AV_PLAYER1
+ * allocator table RCMP_rcmp_sys. With an audio file name (+0x18, non-empty) it builds the decoder with RCMP_AV_PLAYER::AV_PLAYER1
  * (video +0x14, 0x60000, audio file, 0x20000), else with RCMP_AV_PLAYER_AV_PLAYER (video, 0x80000); both also get whether the
  * options word +0x24 is set and whether the word +0x1C is clear. Callers then start it with cMoviePlayer_asyncPlay.
  *
@@ -154,8 +154,8 @@ INCLUDE_ASM("movie/movieplayer", cMoviePlayer_purge);
  * Releases the player's movie resources and resets its state.
  *
  * With a decoder (+0x38) and a video driver (+0x3C) it first flushes the renderer (graphics manager slot 19,
- * cGraphicsMan_FlushRenderer); a pending frame (+0x40, +0xC) goes back to the decoder (RCMP_DECODER_ReleaseFrame). The
- * driver is deleted (vtable slot 1, flags 3) and the active-player count cMoviePlayer::m_isPlaying decremented, the
+ * cGraphicsMan_FlushRenderer); a pending frame (+0x40, +0xC) goes back to the decoder (RCMP::DECODER::ReleaseFrame).
+ * The driver is deleted (vtable slot 1, flags 3) and the active-player count cMoviePlayer::m_isPlaying decremented, the
  * decoder is deleted (RCMP_AV_PLAYER__AV_PLAYER, flags 3), and the finished, redraw, paused, frame and new-frame words
  * are cleared.
  */
@@ -191,10 +191,10 @@ void cMoviePlayer::purge()
 INCLUDE_ASM("movie/movieplayer", cMoviePlayer_startPlay);
 #ifdef SKIP_ASM
 /**
- * Starts playback: fetches the first frame (RCMP_AV_PLAYER_GetFirstFrame(decoder, 1, 33)) into +0xC and sets the new-frame flag
- * (+0x40), pauses the decoder (RCMP_AV_PLAYER_Pause), creates the video driver for that frame (SSX_VD_create with the
+ * Starts playback: fetches the first frame (RCMP_AV_PLAYER::GetFirstFrame(decoder, 1, 33)) into +0xC and sets the new-frame flag
+ * (+0x40), pauses the decoder (RCMP_AV_PLAYER::Pause), creates the video driver for that frame (SSX_VD_create with the
  * decoder's +0x64, the frame, cGraphicsMan_TheGraphicsMan and the draw layer +0x30) into +0x3C, resumes the decoder
- * (RCMP_AV_PLAYER_UnPause) and increments the active-player count cMoviePlayer::m_isPlaying.
+ * (RCMP_AV_PLAYER::UnPause) and increments the active-player count cMoviePlayer::m_isPlaying.
  *
  * Clears the finished (+0x0) and redraw (+0x4) words first.
  */
@@ -221,8 +221,8 @@ INCLUDE_ASM("movie/movieplayer", cMoviePlayer_syncPlay);
  *
  * Starts playback (cMoviePlayer_startPlay), then until finished (+0x0): draws the frame (driver slot 5 when redraw +0x4 is set,
  * else slot 4 with the frame +0xC), shows it (graphics manager slot 20, cPS2GraphicsMan_DrawFrame), runs
- * SYNCTASK_run(0) and THREAD_yield(0), and when the decoder is due (RCMP_AV_PLAYER_IsTimeForDecode) completes the draw (driver slot 6)
- * and fetches the next frame for the decoder's time (+0x48, RCMP_AV_PLAYER_GetFrame). Without a frame it asks RCMP_AV_PLAYER_IsAudioFinished
+ * SYNCTASK_run(0) and THREAD_yield(0), and when the decoder is due (RCMP_AV_PLAYER::IsTimeForDecode) completes the draw (driver slot 6)
+ * and fetches the next frame for the decoder's time (+0x48, RCMP_AV_PLAYER::GetFrame). Without a frame it asks RCMP_AV_PLAYER::IsAudioFinished
  * whether the movie has finished. Clears the new-frame flag (+0x40) at the end.
  */
 void cMoviePlayer::syncPlay()
@@ -312,10 +312,10 @@ INCLUDE_ASM("movie/movieplayer", cMoviePlayer_asyncUpdate);
 /**
  * Movie player step: decodes the next frame when it is due and notices when the movie has finished.
  *
- * If no frame is waiting (+0x40) and RCMP_AV_PLAYER_IsTimeForDecode says the decoder (+0x38) is due, calls virtual slot 6 of +0x3C,
- * gets a frame for the decoder's time (+0x48) with RCMP_AV_PLAYER_GetFrame into +0xC and marks it waiting; otherwise sets
+ * If no frame is waiting (+0x40) and RCMP_AV_PLAYER::IsTimeForDecode says the decoder (+0x38) is due, calls virtual slot 6 of +0x3C,
+ * gets a frame for the decoder's time (+0x48) with RCMP_AV_PLAYER::GetFrame into +0xC and marks it waiting; otherwise sets
  * +0x4. When there is no frame and the movie is not finished (+0x0), clears the waiting flag and stores
- * RCMP_AV_PLAYER_IsAudioFinished's answer (audio finished) in +0x0.
+ * RCMP_AV_PLAYER::IsAudioFinished's answer (audio finished) in +0x0.
  */
 void cMoviePlayer::asyncUpdate()
 {
@@ -341,7 +341,7 @@ INCLUDE_ASM("movie/movieplayer", cMoviePlayer_asyncPause);
 #ifdef SKIP_ASM
 /**
  * Pauses the movie: when a decoder (+0x38) and a driver (+0x3C) exist and it is neither finished (+0x0) nor already
- * paused (+0x8), pauses the decoder (RCMP_AV_PLAYER_Pause) and sets the paused word.
+ * paused (+0x8), pauses the decoder (RCMP_AV_PLAYER::Pause) and sets the paused word.
  */
 void cMoviePlayer::asyncPause()
 {
@@ -359,7 +359,7 @@ INCLUDE_ASM("movie/movieplayer", cMoviePlayer_asyncResume);
 #ifdef SKIP_ASM
 /**
  * Resumes a paused movie: when a decoder (+0x38) and a driver (+0x3C) exist, it has not finished (+0x0) and it is
- * paused (+0x8), resumes the decoder (RCMP_AV_PLAYER_UnPause) and clears the paused word.
+ * paused (+0x8), resumes the decoder (RCMP_AV_PLAYER::UnPause) and clears the paused word.
  */
 void cMoviePlayer::asyncResume()
 {
