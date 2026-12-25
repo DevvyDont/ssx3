@@ -88,8 +88,8 @@
     CFM_SAV_CONSTRUCT_HUD(unit)
 
 // The same without placement new, as g++ constructs a static object: new's two copies of the address cost no code, but
-// gcc's hash tables are sized by the number of instructions, and be/all_in_one_be's initializer shows that (one register
-// pair). No other unit's tells the two apart.
+// gcc's hash tables are sized by the number of instructions, and be/all_in_one_be's initializer shows that (one
+// register pair). No other unit's tells the two apart.
 inline void ConstructColour(tARGB& colour, float a, float r, float g, float b)
 {
     colour[0] = a;

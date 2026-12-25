@@ -177,8 +177,8 @@ static inline float& Channel(t4vect& v, int i) { return (&v.x)[i]; }
  *
  * Projects the light onto the nine spherical harmonics of bands 0 to 2, then adds each one, scaled by the cosine lobe,
  * to the set's vectors (Ramamoorthi and Hanrahan, "An Efficient Representation for Irradiance Environment Maps"):
- * mVectors[0] the constant term, [1] to [3] those of x * x, y * y and z * z, [4] to [6] of xy, xz and yz, and [7] to [9]
- * of x, y and z. A vector's x, y and z are the red, green and blue channels.
+ * mVectors[0] the constant term, [1] to [3] those of x * x, y * y and z * z, [4] to [6] of xy, xz and yz, and [7] to
+ * [9] of x, y and z. A vector's x, y and z are the red, green and blue channels.
  *
  * @param vself  the set (cIrradiance)
  * @param vcolour  the light's colour, three floats

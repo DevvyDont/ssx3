@@ -199,7 +199,8 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_update);
 #include "main/sectionman.h"
 
 // NOTE: render/irradiance.h declares none of cIrradiance's operators, and visualfx/renderstateman.h types
-// tRenderState::m_irradiance as char[0xA0] ([O] cIrradiance). This subclass binds the operators to their retail symbols.
+// tRenderState::m_irradiance as char[0xA0] ([O] cIrradiance). This subclass binds the operators to their retail
+// symbols.
 struct cIrradianceOps_D490 : public cIrradiance {
     // Scales this irradiance in place and returns it.
     cIrradianceOps_D490& operator*(float scale) __asm__("cIrradiance_operatorMul");
@@ -292,7 +293,8 @@ extern "C" void cRenderStateMan_update(int i, float x, float y, float blend)
     if (cRenderStateMan_m_inNIS && i == 0) {
         cSectionMan* sectionMan = SSXApp->Game->SectionMan;
         unsigned int section = sectionMan->getWorldSectionIDFromBELocationID(sectionMan->mBELocationID);
-        if (isSectionActive_D490(SSXApp->Game->World->m_pWorldCache, section) && section != cRenderStateMan_m_sectionId) {
+        if (isSectionActive_D490(SSXApp->Game->World->m_pWorldCache, section) &&
+            section != cRenderStateMan_m_sectionId) {
             cRenderStateMan_m_sectionId = section;
             cWorldPainterMan_m_iCurrSection = section;
         }

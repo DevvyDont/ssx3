@@ -59,8 +59,8 @@ extern tAnimID kAnimIDInvalid_be;
 /**
  * Constructs the unit's static objects before main, or destroys them at exit.
  *
- * The colour constants (cfm_sav_*), the command line's track name, the bolt, reward and award databases, the characters'
- * career records and the backup record; cBERules_reset runs between them. The destructors run in the reverse order.
+ * The colour constants (cfm_sav_*), the command line's track name, the bolt, reward and award databases, the
+ * characters' career records and the backup record; cBERules_reset runs between them. The destructors run in the reverse order.
  *
  * @param init  nonzero to construct
  * @param prio  initialisation priority; only DEFAULT_INIT_PRIORITY does anything

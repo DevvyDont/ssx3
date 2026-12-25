@@ -646,7 +646,7 @@ INCLUDE_ASM("bx/math3d", func_0031C228);
 /**
  * Returns the arctangent of @p x, in radians.
  *
- * Through the arcsine's polynomial: atan(x) = asin(x / sqrt(1 + x * x)). Beyond 1 it is pi/2 - asin(1 / sqrt(1 + x * x)),
+ * Through the arcsine's polynomial: atan(x) = asin(x / sqrt(1 + x * x)). Beyond 1 it is pi/2 - asin(1 / sqrt(1 + x * x))
  * with x's sign.
  *
  * @param x  the tangent

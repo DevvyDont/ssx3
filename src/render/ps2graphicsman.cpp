@@ -1905,8 +1905,8 @@ static inline sMat_9BD0 ToScreen_9BD0(cPS2GraphicsMan* self, const sMat_9BD0& b)
  * (computed first when mMatricesValid is 0). Each indexed vertex goes through it, is divided by w and written at
  * mVifCursor (uncached) as GIF REGLIST data, after a DMA cnt tag, a VIF DIRECT and an A+D GIF tag that sets PRIM (0x5B:
  * Gouraud, blended, textured triangles; 0x4B untextured). With a texture in the top draw state a vertex is ST, RGBAQ
- * (the colour halved, Q = 1) and XYZ2; without one it is RGBAQ (only alpha halved) and XYZ2. The packet is queued on the
- * defer manager.
+ * (the colour halved, Q = 1) and XYZ2; without one it is RGBAQ (only alpha halved) and XYZ2. The packet is queued on
+ * the defer manager.
  *
  * Likely a bug: with a texture the packet's size counts three vertices a triangle, but only one is read and written.
  *
@@ -8406,15 +8406,6 @@ void cPS2GraphicsMan::sendWakeRibbon(tBxVertex** strips, int start, int ring, in
 }
 #endif
 
-/**
- * Reads the colour of a texture at a texture coordinate.
- *
- * Asm only so far. Looks the texture up in the texture manager's table (+0x18F4); a missing texture gives the colour 1,
- * 1, 0, 1. Otherwise it scales u and v by the texture's width and height (from the TEX0 log2 fields), clamps them to
- * the texture and reads the texel. The filter argument is not used: $7 is overwritten before it is read.
- *
- * @return the colour, through the hidden result pointer
- */
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_GetTexel);
 #ifdef SKIP_ASM
@@ -8437,11 +8428,11 @@ static inline void UnpackTexel_89F0(t4vect& texel, int colour)
 /**
  * Reads the colour of a texture at a texture coordinate, bilinearly filtered.
  *
- * Looks the texture up in the texture manager's table (mTexMan); a missing texture gives the colour 1, 1, 0, 1. Otherwise
- * the fractional parts of @p u and @p v are scaled by the texture's width and height, the 2x2 footprint around that
+ * Looks the texture up in the texture manager's table (mTexMan); a missing texture gives the colour 1, 1, 0, 1.
+ * Otherwise the fractional parts of @p u and @p v are scaled by the texture's width and height, the 2x2 footprint around that
  * point is clamped to 0 .. width / height and its four texels are read: ARGB8888 textures directly, INDEX8S / INDEX4S
- * ones, whose texels lie in the order of a 32-bit upload (GS User's Manual, the block layouts), through their CLUT. Other
- * formats read no texel. The four colours are blended with the bilinear weights and returned as A, R, G, B in 0..1. The
+ * ones, whose texels lie in the order of a 32-bit upload (GS User's Manual, the block layouts), through their CLUT.
+ * Other formats read no texel. The four colours are blended with the bilinear weights and returned as A, R, G, B in 0..1. The
  * filter isn't used.
  *
  * @param textureId  the texture's index
