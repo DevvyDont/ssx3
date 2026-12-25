@@ -255,8 +255,8 @@ extern "C" void triggerAnimSound__10cRiderAnimUs(cRiderAnim*, unsigned short);
  * Plays the sounds tagged on the frames a rider animation just passed.
  *
  * The tag count and tag words come from cAnimDataBase_TheAnimDataBase (bank = id & 0xFF, entry = id >> 8 of the
- * sequence's animation id at +4). For each tag whose event the sequence's +0xB0 object reports through tEventFlags_isSet1
- * and tEventFlags_isJustChanged, and whose tag word has bit 15 set, it clears the event (tEventFlags_clear1) and plays the sound
+ * sequence's animation id at +4). For each tag whose event the sequence's +0xB0 object reports through tEventFlags::isSet1
+ * and tEventFlags::isJustChanged, and whose tag word has bit 15 set, it clears the event (tEventFlags::clear1) and plays the sound
  * (cRiderAnim::triggerAnimSound with the low 15 bits). cRiderAnim::updateRule calls it for local human riders.
  *
  * @param sequence  the animation sequence
@@ -290,8 +290,8 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_updatePosNegSlider);
  *
  * For a negative @p weight sub-animation 0 becomes @p negAnim, otherwise @p posAnim (each mapped through GameAnimMap of
  * cGameAnimMap::TheGameAnimMap), at |weight| times its length (SubAnims[0].TotalTime). Then the blend weight
- * advances by @p dt / 60 (cAnimSequence_updateWeight); when that reports the end, the sequence is expired
- * (cAnimSequencer_expire).
+ * advances by @p dt / 60 (cAnimSequence::updateWeight); when that reports the end, the sequence is expired
+ * (cAnimSequencer::expire).
  *
  * @param x  the sequencer
  * @param anim  the sequence
@@ -920,8 +920,8 @@ INCLUDE_ASM("ai/rideranim", onUpdateFWD__10cRiderAnimP14cAnimSequencerP13cAnimSe
 /**
  * Update rule 0 of cRiderAnim::updateRule: advances the animation.
  *
- * Sub-animation 0 advances by @p dt / 60 (cAnimSequence_updateSubAnim); unless that reports the end, the blend weight
- * advances too. When either reports the end the sequence is expired (cAnimSequencer_expire). cRiderAnim::onUpdateHOLD_LAST and
+ * Sub-animation 0 advances by @p dt / 60 (cAnimSequence::updateSubAnim); unless that reports the end, the blend weight
+ * advances too. When either reports the end the sequence is expired (cAnimSequencer::expire). cRiderAnim::onUpdateHOLD_LAST and
  * cRiderAnim::onUpdateCYCLE have the same code.
  *
  * @param x  the sequencer
@@ -1229,7 +1229,7 @@ int cRiderAnim::onExpireBLENDTO_GEAR_CYC(cAnimSequencer* sequencer, cAnimSequenc
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireNOP);
 #ifdef SKIP_ASM
 /**
- * Expire rule 0 of cRiderAnim::expireRule: expires the sequence (cAnimSequencer_expire) and plays nothing.
+ * Expire rule 0 of cRiderAnim::expireRule: expires the sequence (cAnimSequencer::expire) and plays nothing.
  *
  * @param riderAnim  the rider animation object
  * @param sequencer  the sequencer
@@ -1346,7 +1346,7 @@ INCLUDE_ASM("ai/rideranim", writeToReplayFrame__10cRiderAnimP15cReplayFramePtr);
  * Writes the rider animation state into a replay frame.
  *
  * Writes the 0x50-byte cRiderAnimState base through the stream's write, then each of the 6 sequencers (8 bytes each,
- * array at +0x50) with cAnimSequencer_writeToReplayFrame. The copy starts at the base, not at the object: the host
+ * array at +0x50) with cAnimSequencer::writeToReplayFrame. The copy starts at the base, not at the object: the host
  * puts the vptr first. cRiderHandler::writeToReplayFrame calls it.
  *
  * @param stream  the replay frame stream
@@ -1367,7 +1367,7 @@ INCLUDE_ASM("ai/rideranim", readFromReplayFrame__10cRiderAnimP15cReplayFramePtr)
  * Restores the rider animation state from a replay frame.
  *
  * Reads the cRiderAnimState base back through the stream's read, then for each of the 6 sequencers (array at +0x50)
- * drops what it plays (cAnimSequencer_expireAll) and reads it (cAnimSequencer_readFromReplayFrame).
+ * drops what it plays (cAnimSequencer::expireAll) and reads it (cAnimSequencer::readFromReplayFrame).
  * cRiderHandler::readFromReplayFrame calls it.
  *
  * @param stream  the replay frame stream

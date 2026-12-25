@@ -634,8 +634,8 @@ INCLUDE_ASM("fe/fereal", cRealFE_loadCharAnimations);
 #ifdef SKIP_ASM
 extern "C" void FILESYS_addbigsync(char* name, int a1, int a2, void* out);
 extern "C" void FILESYS_delbigsync(void* handle, int arg);
-// PORT: cGameAnimMap_testResolve__Fv is called with the map in $a0; bind the 1-arg form to that symbol.
-void cGameAnimMap_testResolve_p(void* map) __asm__("cGameAnimMap_testResolve__Fv");
+// PORT: cGameAnimMap::testResolve is called with the map in $a0; bind the 1-arg form to that symbol.
+void cGameAnimMap_testResolve_p(void* map) __asm__("testResolve__12cGameAnimMap");
 struct sAnimTableK1A2B00 {
     void* anims[1];
 };
@@ -646,7 +646,7 @@ extern sAnimTableK1A2B00* cAnimDataBase_TheAnimDataBase_K1A2B00 __asm__("cAnimDa
  *
  * Opens the big file, creates one "AdfDataSourceFE" data source from cRealFE::charAnimFiles[0], stores it in the
  * animation table cAnimDataBase_TheAnimDataBase and registers it in the map cGameAnimMap::TheGameAnimMap
- * (cGameAnimMap_addSource), resolves the map and closes the file.
+ * (cGameAnimMap::addSource), resolves the map and closes the file.
  */
 void cRealFE::loadCharAnimations()
 {
@@ -672,7 +672,7 @@ extern "C" void _$_14cAdfDataSource(void* a, int b);
  * Releases the front end's character animation data loaded by cRealFE_loadCharAnimations.
  *
  * For its one animation slot: when cAnimDataBase_TheAnimDataBase holds data, removes it from
- * cGameAnimMap::TheGameAnimMap (cGameAnimMap_remSource), clears the slot, calls cAnimDataBase_purgeChanCache on the
+ * cGameAnimMap::TheGameAnimMap (cGameAnimMap::remSource), clears the slot, calls cAnimDataBase::purgeChanCache on the
  * table and destroys the data (cAdfDataSource::~cAdfDataSource with 3).
  */
 void cRealFE::purgeCharAnimations()

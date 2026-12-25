@@ -457,7 +457,7 @@ struct tPoseCtor : public tPose {
  * Sets mCompiledModel, prepares the graphics manager's bone setup (cGraphicsMan_InitTextureFiles,
  * cGraphicsMan_SetTextureRefs with the model's bones), compiles the anim model (cAnimModel_compile with 1), creates its
  * animation (a cRiderAnim, tag "RiderAnim"), binds it
- * to the rider (cRiderAnim::linkToFERider), plays animation 434, applies the identity pose (cAnimModel_transform with
+ * to the rider (cRiderAnim::linkToFERider), plays animation 434, applies the identity pose (cAnimModel::transform with
  * tPose::Identity) and builds the bone map (cFERider_initBoneMap).
  */
 void cFERider::compileModel()
@@ -504,7 +504,7 @@ struct sModel_EE88 {
  * the character's locator in cIrradianceDataBase_TheDataBase ("moby" .. "viggo", "fe_map" for others; characters 7 and 8, and 0 when +0xCD0
  * is set, use "elise", so the "nate" and "psymon" cases are never reached), moved by the model's hips bone; it is set
  * on the graphics manager (vtable entry 69). The draw state's layer bits (5-9) take the rider's draw layer when it is
- * not negative while the model (cAnimModel_render) and the attached-emitter FX (cAttachedEmitterFX_render) render, then are put
+ * not negative while the model (cAnimModel::render) and the attached-emitter FX (cAttachedEmitterFX_render) render, then are put
  * back.
  *
  */
@@ -629,7 +629,7 @@ extern "C" void cAttachedEmitterFX_update(void* p);
  * model parts loaded once cFERider_isDoneLoadingModels succeeds (+0xCBC), the textures once cFERider_isDoneLoadingTextures does (+0xCB8) and then
  * compiles the model (cFERider_compileModel) if needed; once all three are done applies the part variants once (cFERider_updateAnimModelParts,
  * +0xCC0) and folds the pending show request (+0xCC4) into the shown flag (+0xCC8). While shown, advances the animation
- * (cRiderAnimBase_updateAnimation, expireAnimation), rebuilds the pose (cFERider_updateModelPose) and updates both FX objects.
+ * (cRiderAnimBase::updateAnimation, expireAnimation), rebuilds the pose (cFERider_updateModelPose) and updates both FX objects.
  *
  */
 void cFERider::update()
@@ -690,8 +690,8 @@ struct tRiderPoses {
  * (mRiderIsPosed).
  *
  * With mAnimateBoard set uses the rider transform (mPose) for both; otherwise mPose and mBoardPose, first resetting the
- * two board bones (mBoneMap[12], mBoneMap[13]) to the origin and tquat_Identity. Then cAnimModel_transform and
- * cAnimModel_buildSkelMatrices.
+ * two board bones (mBoneMap[12], mBoneMap[13]) to the origin and tquat_Identity. Then cAnimModel::transform and
+ * cAnimModel::buildSkelMatrices.
  */
 void cFERider::updateModelPose()
 {
@@ -919,9 +919,9 @@ static inline tBEBoltDef* getEntK19F780(cBEBoltDB* db, int i)
 /**
  * Applies the variant of each equipped item part to the front-end rider's model and flags its bolt-on FX.
  *
- * Resets the model's parts (cAnimModel_disableAllParts), then for each item of the character's list with flag 0x10 looks up its part
+ * Resets the model's parts (cAnimModel::disableAllParts), then for each item of the character's list with flag 0x10 looks up its part
  * entry (cBEBoltDB_findBoltIndex on the item database) and, when its part index (+0x10) is not negative, sets that model part's
- * variant (cAnimModel_setModelPartVariant). Finally sets the first word of the bolt-on FX interface (+0xC74) to 1.
+ * variant (cAnimModel::setModelPartVariant). Finally sets the first word of the bolt-on FX interface (+0xC74) to 1.
  */
 void cFERider::updateAnimModelParts()
 {
@@ -1268,9 +1268,9 @@ extern "C" void cBoltFileIndexManager_setModelPartFile(void* self, int bit, int 
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 extern "C" int cFEBoltFileManager_isFileLoaded(void* mgr, int bank, int i);
 extern "C" void* cFEBoltFileManager_getFileDataValue(void* mgr, int bank, int i);
-// PORT: cMdfArchive_attachConstArchive forwards its second argument (the archive data); bind the 2-arg form.
-void* cMdfArchive_attachConstArchive_data(void* self, void* data) __asm__("cMdfArchive_attachConstArchive__FPv");
-extern "C" void* cMdfArchive_getModelPart(void* self, const char* name);
+// PORT: cMdfArchive::attachConstArchive forwards its second argument (the archive data); bind the 2-arg form.
+void* cMdfArchive_attachConstArchive_data(void* self, void* data) __asm__("attachConstArchive__11cMdfArchivePc");
+extern "C" void* getModelPart__C11cMdfArchivePCc(void* self, const char* name);
 extern "C" void cAnimModel_addModelPartLOD(void* model, int lod, void* part, int a3);
 extern void* cBoltFileIndexManager_instance;
 
@@ -1302,8 +1302,8 @@ static inline sBoneEnt_A0100* getEnt_A0100(sBoneDb_A0100* db, int id, int g)
  * Adds the front-end rider's loaded model parts to its model: reports whether all are done.
  *
  * Returns 1 at once when +0xCBC is set. Otherwise checks every queued part file (cFEBoltFileManager_isFileLoaded); when
- * all are ready, opens each loaded archive once (a local cMdfArchive, cMdfArchive_attachConstArchive), adds the model
- * part named by each item sharing it as LOD (cMdfArchive_getModelPart, cAnimModel_addModelPartLOD), releases the files
+ * all are ready, opens each loaded archive once (a local cMdfArchive, cMdfArchive::attachConstArchive), adds the model
+ * part named by each item sharing it as LOD (cMdfArchive::getModelPart, cAnimModel_addModelPartLOD), releases the files
  * and closes the archive.
  *
  * @return 1 when every part is loaded, else 0
@@ -1355,7 +1355,7 @@ extern "C" int cFERider_isDoneLoadingModels(int* self)
                         if (pkg) {
                             sBoneEnt_A0100* partEntry = getEnt_A0100((sBoneDb_A0100*)cBEBoltInterface_getBoltDB_noarg(), jt->id, self[0]);
                             if (partEntry->file) {
-                                void* part = cMdfArchive_getModelPart(&arc, partEntry->file);
+                                void* part = getModelPart__C11cMdfArchivePCc(&arc, partEntry->file);
                                 if (part) {
                                     cAnimModel_addModelPartLOD(*(void**)((char*)self + 0x8), 0, part, partEntry->lod);
                                 }

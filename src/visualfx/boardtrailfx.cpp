@@ -182,8 +182,8 @@ static inline int boardTrailCanDraw(cRider* r)
  *
  * In MS_Wipeout (cRider::getMotionState) there is no trail when the handler's WipeoutMotionState is set. In the other
  * non-ground states it needs mIsInNIS set, mHiddenNIS clear and mNISShowBoardVisualFX and mOnGroundNIS set. When layer
- * 2's animation (cRiderAnimBase_getCurrentAnimID on mRiderAnim) is kAID_GetGoing and tEventFlags_isSet1 on its sequence
- * (+0xB0) is true for 0 but false for 1, there is no trail either.
+ * 2's animation (cRiderAnimBase_getCurrentAnimID on mRiderAnim) is kAID_GetGoing and tEventFlags::isSet1 on its
+ * sequence (+0xB0) is true for 0 but false for 1, there is no trail either.
  *
  * Then by mSurfaceType: loose snow sets cBoardTrail::m_LooseDepthScale (0); packed snow, water, slush and sand set
  * cBoardTrail::m_PackedDepthScale (5); powder and eST_Impassable (13) set cBoardTrail::m_PowderDepthScale (-20); deep

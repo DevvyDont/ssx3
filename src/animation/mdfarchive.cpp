@@ -6,13 +6,13 @@
 #include "ealib/mem.h"
 
 //100%
-INCLUDE_ASM("animation/mdfarchive", cMdfArchive_cMdfArchive__FPv);
+INCLUDE_ASM("animation/mdfarchive", __11cMdfArchive);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty MDF archive wrapper: clears the owned file (Archive).
  *
  * ai/rider and fe/feridermanager build a local one and attach archive data (cMdfArchive_attachArchive,
- * cMdfArchive_attachConstArchive); it is destroyed at the end of their scope.
+ * cMdfArchive::attachConstArchive); it is destroyed at the end of their scope.
  */
 cMdfArchive::cMdfArchive()
 {
@@ -33,13 +33,13 @@ cMdfArchive::~cMdfArchive()
 #endif
 
 //100%
-INCLUDE_ASM("animation/mdfarchive", cMdfArchive_purge);
+INCLUDE_ASM("animation/mdfarchive", purge__11cMdfArchive);
 #ifdef SKIP_ASM
 /**
  * Releases the archive: frees the owned file buffer (+0x0) with cMemMan_free if there is one and zeroes all four words.
  *
  * The four words are the owned buffer, the archive header (+0x4), the model part table (+0x8) and the data base (+0xC).
- * Archives attached without ownership (cMdfArchive_attachConstArchive) have 0 at +0x0, so nothing is freed.
+ * Archives attached without ownership (cMdfArchive::attachConstArchive) have 0 at +0x0, so nothing is freed.
  */
 void cMdfArchive::purge()
 {
@@ -57,7 +57,7 @@ void cMdfArchive::purge()
 INCLUDE_ASM("animation/mdfarchive", cMdfArchive_attachArchive__FPvi);
 #ifdef SKIP_ASM
 /**
- * Attaches archive data that the wrapper will own: stores @p data at +0x0 (freed by cMdfArchive_purge) and links it.
+ * Attaches archive data that the wrapper will own: stores @p data at +0x0 (freed by cMdfArchive::purge) and links it.
  *
  * Linking (cMdfArchive_linkArchive) sets the header, part table and data pointers from @p data.
  *
@@ -71,7 +71,7 @@ void cMdfArchive::attachArchive(void* data)
 #endif
 
 //100%
-INCLUDE_ASM("animation/mdfarchive", cMdfArchive_attachConstArchive__FPv);
+INCLUDE_ASM("animation/mdfarchive", attachConstArchive__11cMdfArchivePc);
 #ifdef SKIP_ASM
 /**
  * Attaches archive data without taking ownership: clears the owned pointer at +0x0 and links the archive.
@@ -88,7 +88,7 @@ void cMdfArchive::attachConstArchive(char* data)
 #endif
 
 //100%
-INCLUDE_ASM("animation/mdfarchive", cMdfArchive_loadArchive);
+INCLUDE_ASM("animation/mdfarchive", loadArchive__11cMdfArchiveii);
 #ifdef SKIP_ASM
 extern "C" char *FILE_loadpack(int, int);
 
@@ -115,7 +115,7 @@ INCLUDE_ASM("animation/mdfarchive", cMdfArchive_linkArchive);
  * Points the wrapper at archive @p data: ArchiveHeader, ModelHeaders (the part table) and Data (the packed data base).
  *
  * The part table starts at @p data plus the header's mHeaderOffset; the data base at @p data plus its mBodyOffset.
- * Called by cMdfArchive_attachArchive, cMdfArchive_attachConstArchive and cMdfArchive_loadArchive after they set the
+ * Called by cMdfArchive_attachArchive, cMdfArchive::attachConstArchive and cMdfArchive::loadArchive after they set the
  * owned pointer.
  *
  * @param data  the MDF archive header
@@ -132,7 +132,7 @@ void cMdfArchive::linkArchive(char* data)
 #endif
 
 //100%
-INCLUDE_ASM("animation/mdfarchive", cMdfArchive_getNumModelParts);
+INCLUDE_ASM("animation/mdfarchive", getNumModelParts__11cMdfArchive);
 #ifdef SKIP_ASM
 /**
  * Returns the number of model parts in the archive (the header's short at +0x4), or 0 when no archive is linked.
@@ -149,13 +149,13 @@ short cMdfArchive::getNumModelParts()
 }
 #endif
 //100%
-INCLUDE_ASM("animation/mdfarchive", cMdfArchive_findModelPart);
+INCLUDE_ASM("animation/mdfarchive", findModelPart__11cMdfArchivePCc);
 #ifdef SKIP_ASM
 /**
  * Tells whether the archive has a model part named @p name (case-insensitive).
  *
  * Compares @p name with each 0x60-byte entry of the part table (+0x8), for the header's part count. Unlike
- * cMdfArchive_getNumModelParts it does not check for a missing header.
+ * cMdfArchive::getNumModelParts it does not check for a missing header.
  *
  * @param name  the part name to look for
  * @return true when found
@@ -171,12 +171,12 @@ bool cMdfArchive::findModelPart(const char* name)
 }
 #endif
 //100%
-INCLUDE_ASM("animation/mdfarchive", cMdfArchive_getModelPartPtr);
+INCLUDE_ASM("animation/mdfarchive", getModelPartPtr__11cMdfArchivePCc);
 #ifdef SKIP_ASM
 /**
  * Returns the archive's 0x60-byte header of the model part named @p name (case-insensitive), or 0 if none.
  *
- * The pointer is into the archive's part table (+0x8); unlike cMdfArchive_getModelPart nothing is copied or unpacked.
+ * The pointer is into the archive's part table (+0x8); unlike cMdfArchive::getModelPart nothing is copied or unpacked.
  *
  * @param name  the part name to look for
  * @return the part header inside the archive, or 0
@@ -193,7 +193,7 @@ char* cMdfArchive::getModelPartPtr(const char* name)
 #endif
 
 //100%
-INCLUDE_ASM("animation/mdfarchive", cMdfArchive_getModelPart);
+INCLUDE_ASM("animation/mdfarchive", getModelPart__C11cMdfArchivePCc);
 #ifdef SKIP_ASM
 struct sMdfHeader {
     int pad0;
@@ -205,7 +205,7 @@ struct sMdfHeader {
  * Finds a model part in the MDF archive by name.
  *
  * Compares @p name against each part's name case-insensitively (strcasecmp) and returns the first match
- * through cMdfArchive_getModelPartByIndex().
+ * through cMdfArchive::getModelPartByIndex().
  *
  * @param name  part name to look for
  * @return the model part, or 0 if no part has that name
@@ -223,12 +223,12 @@ char* cMdfArchive::getModelPart(const char* name) const
 
 
 //100%
-INCLUDE_ASM("animation/mdfarchive", cMdfArchive_getModelPartPtrByIndex);
+INCLUDE_ASM("animation/mdfarchive", getModelPartPtrByIndex__11cMdfArchivei);
 #ifdef SKIP_ASM
 /**
  * Returns the 0x60-byte header of model part @p index inside the archive's part table (+0x8), without copying it.
  *
- * cMdfArchive_getModelPartByIndex returns an unpacked heap copy instead. No bounds check.
+ * cMdfArchive::getModelPartByIndex returns an unpacked heap copy instead. No bounds check.
  *
  * @param index  the part index
  * @return the part header inside the archive
@@ -240,7 +240,7 @@ int cMdfArchive::getModelPartPtrByIndex(int index)
 #endif
 
 //100%
-INCLUDE_ASM("animation/mdfarchive", cMdfArchive_getModelPartByIndex);
+INCLUDE_ASM("animation/mdfarchive", getModelPartByIndex__C11cMdfArchivei);
 #ifdef SKIP_ASM
 extern "C" void unpack(void* src, void* dst);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label

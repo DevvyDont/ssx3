@@ -1173,7 +1173,7 @@ bool cRider::checkHandplantCollisions(bool isTransThrough)
 //100%
 INCLUDE_ASM("ai/ridercollide", checkOpponentCollisions__6cRider);
 #ifdef SKIP_ASM
-extern "C" int tEventFlags_isSet1(void*, int);
+extern "C" int isSet1__11tEventFlagsi(void*, int);
 // Rider-rider collisions: for every other active rider, push the two apart when their sphere trees touch
 // (and exchange momentum along the contact), then shove the other rider when this one runs into it.
 
@@ -1192,8 +1192,8 @@ void cRider::checkOpponentCollisions()
     int busy = 0;
     float mass = getMass();
     if (mRiderAnim->getCurrentAnimCategory(1) != kANCAT_Punch ||
-        tEventFlags_isSet1(&mRiderAnim->getCurrentAnimSequence(1)->Events, 1) ||
-        !tEventFlags_isSet1(&mRiderAnim->getCurrentAnimSequence(1)->Events, 0))
+        isSet1__11tEventFlagsi(&mRiderAnim->getCurrentAnimSequence(1)->Events, 1) ||
+        !isSet1__11tEventFlagsi(&mRiderAnim->getCurrentAnimSequence(1)->Events, 0))
         busy = 1;
     for (int i = 0; i < 6; i++) {
         if (!mRelations[i].mValid)
@@ -1506,9 +1506,10 @@ INCLUDE_ASM("ai/ridercollide", isRailLandSuccess__6cRiderR14tIntersectInfo);
  *
  * Only on the ground or in the air (MS_Ground and MS_Air). It probes for a rail (cOverlapList_splineIntersect, type 1,
  * radius 300) from the board root bone (mAnimModel bone mBoneBoardRoot + mModelOffset) and rejects rails behind the
- * motion. In channel 2 animation categories kANCAT_Grab .. kANCAT_Uber the current sequence's flags (tEventFlags_isSet1
- * on cRiderAnimBase_getCurrentAnimSequence + 0xB0) must allow it. The answer is cRider::isRailBoardIntersect (On Tour
- * isRailBoardIntersect) on the hit. Callers: cRider::checkRailBoardCollisions and cRider::checkRailBodyCollisions.
+ * motion. In channel 2 animation categories kANCAT_Grab .. kANCAT_Uber the current sequence's flags
+ * (tEventFlags::isSet1 on cRiderAnimBase_getCurrentAnimSequence + 0xB0) must allow it. The answer is
+ * cRider::isRailBoardIntersect (On Tour isRailBoardIntersect) on the hit. Callers: cRider::checkRailBoardCollisions and
+ * cRider::checkRailBodyCollisions.
  *
  * @param hit  receives the rail intersection (Ipos; Inorm is the rail direction)
  * @return nonzero when the board lands on the rail

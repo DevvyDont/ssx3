@@ -16,7 +16,7 @@ struct tMdfModelHeader;
 
 // The header of a loaded MDF (model) archive (On Tour struct tMdfArchive, 0xC). [O] cMdfArchive::linkArchive(const
 // tMdfArchive* archive); [U] cMdfArchive_linkArchive: ModelHeaders = archive + mHeaderOffset (lh +0x6), Data = archive +
-// mBodyOffset (lw +0x8); cMdfArchive_findModelPart / getModelPartPtr loop over mNumModels (lh +0x4).
+// mBodyOffset (lw +0x8); cMdfArchive::findModelPart / getModelPartPtr loop over mNumModels (lh +0x4).
 struct tMdfArchive {
     int unk_00;                     // 0x0 [O] mCookie (not read in retail)
     short mNumModels;               // 0x4 [O]; [U] findModelPart / getModelPartPtr loop bound
@@ -31,11 +31,11 @@ CHECK_OFFSET(tMdfArchive, mBodyOffset, 0x8);
 CHECK_SIZE(tMdfArchive, 0xC);
 
 // One model part's header in an MDF archive (On Tour struct tMdfModelHeader : tMsfModelHeader, 0x50 there; 0x60 here).
-// cMdfArchive::ModelHeaders points at an array of them. [U] cMdfArchive_getModelPartByIndex copies the 0x60-byte header
-// of part i (stride 0x60), tags the copy "MdfModel <mName>" and unpacks mDataSize bytes from Data + mDataOffset behind
-// it (view sMdfPart_00314CB0); cAnimModel_addModelPartLOD takes the bone and hot-spot tables at data + mOffsetBones /
-// mOffsetHotSpots. Retail agrees with On Tour through 0x1C; its counts sit 8 bytes later than On Tour's (numBones at
-// 0x4A, not 0x42), so the rest is not placed. [Staged by views2 group A.]
+// cMdfArchive::ModelHeaders points at an array of them. [U] cMdfArchive::getModelPartByIndex copies the 0x60-byte
+// header of part i (stride 0x60), tags the copy "MdfModel <mName>" and unpacks mDataSize bytes from Data + mDataOffset
+// behind it (view sMdfPart_00314CB0); cAnimModel_addModelPartLOD takes the bone and hot-spot tables at data +
+// mOffsetBones / mOffsetHotSpots. Retail agrees with On Tour through 0x1C; its counts sit 8 bytes later than On Tour's
+// (numBones at 0x4A, not 0x42), so the rest is not placed. [Staged by views2 group A.]
 struct tMdfModelHeader {
     char mName[16];                 // 0x00 [O]; [U] getModelPartByIndex: the "MdfModel %s" tag
     int mDataOffset;                // 0x10 [O]; [U] getModelPartByIndex: Data + it
@@ -53,13 +53,13 @@ CHECK_OFFSET(tMdfModelHeader, mOffsetHotSpots, 0x1C);
 CHECK_OFFSET(tMdfModelHeader, unk_020, 0x20);
 CHECK_SIZE(tMdfModelHeader, 0x60);
 
-// One bone of a model part (On Tour struct tMdfBone, 0x50). [U] cAnimModel_transform walks a part's bone table (stride
-// 0x50) and reads the parent index at 0x12 (view sAmBoneInfo_0200); cAnimModel_getBoneSkelIndex / getGraftMask compare
+// One bone of a model part (On Tour struct tMdfBone, 0x50). [U] cAnimModel::transform walks a part's bone table (stride
+// 0x50) and reads the parent index at 0x12 (view sAmBoneInfo_0200); cAnimModel::getBoneSkelIndex / getGraftMask compare
 // the names. [Staged by views2 group A.]
 struct tMdfBone {
     char mName[16];                 // 0x00 [O]; [U] getBoneSkelIndex compares it
     short mParentPartId;            // 0x10 [O] [U] -1: the root of the skeleton
-    short mParentId;                // 0x12 [O]; [U] cAnimModel_transform: the parent bone (lh 0x12)
+    short mParentId;                // 0x12 [O]; [U] cAnimModel::transform: the parent bone (lh 0x12)
     // [O] the rest; [U] cAnimModel::getFrameRoot and blend. The mFlip members mirror a pose for a rider who rides the
     // other way round (tAnimBlendFrame::IsFlipped).
     unsigned short mChanMask;       // 0x14 1: position channels, 2: rotation channels
@@ -80,8 +80,8 @@ CHECK_OFFSET(tMdfBone, mFlipOffsetScale, 0x40);
 CHECK_SIZE(tMdfBone, 0x50);
 
 // One hot spot of a model part (On Tour struct tMdfHotSpot, 0x10: a point fixed to a bone). [U]
-// cAnimModel_transformHotSpot reads entry index of the part's table (index << 4): the offset x, y, z and the bone (view
-// sAmPoint_0458). [Staged by views2 group A.]
+// cAnimModel::transformHotSpot reads entry index of the part's table (index << 4): the offset x, y, z and the bone
+// (view sAmPoint_0458). [Staged by views2 group A.]
 struct tMdfHotSpot {
     float mOffset[3];               // 0x00 [O]; [U] transformHotSpot: the point in the bone's space
     int mBoneId;                    // 0x0C [O]; [U] transformHotSpot: the bone it is fixed to
@@ -99,20 +99,20 @@ struct cMdfArchive {
     char* Data;                     // 0x00C [O]
 
     // Methods bound to their retail symbols by asm labels.
-    short getNumModelParts() __asm__("cMdfArchive_getNumModelParts");
-    void purge() __asm__("cMdfArchive_purge");
-    bool findModelPart(const char* name) __asm__("cMdfArchive_findModelPart");
-    char* getModelPartPtr(const char* name) __asm__("cMdfArchive_getModelPartPtr");
-    char* getModelPart(const char* name) const __asm__("cMdfArchive_getModelPart");
-    int getModelPartPtrByIndex(int index) __asm__("cMdfArchive_getModelPartPtrByIndex");
-    void* getModelPartByIndex(int i) const __asm__("cMdfArchive_getModelPartByIndex");
+    short getNumModelParts();
+    void purge();
+    bool findModelPart(const char* name);
+    char* getModelPartPtr(const char* name);
+    char* getModelPart(const char* name) const;
+    int getModelPartPtrByIndex(int index);
+    void* getModelPartByIndex(int i) const;
     void linkArchive(char* data) __asm__("cMdfArchive_linkArchive");
     void attachArchive(void* data) __asm__("cMdfArchive_attachArchive__FPvi");
-    void attachConstArchive(char* data) __asm__("cMdfArchive_attachConstArchive__FPv");
-    void loadArchive(int name, int flags) __asm__("cMdfArchive_loadArchive");
+    void attachConstArchive(char* data);
+    void loadArchive(int name, int flags);
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cMdfArchive() __asm__("cMdfArchive_cMdfArchive__FPv");
+    cMdfArchive();
     ~cMdfArchive();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

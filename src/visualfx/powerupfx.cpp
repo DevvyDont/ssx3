@@ -87,7 +87,7 @@ void cPunchFX::reset()
 //100%
 INCLUDE_ASM("visualfx/powerupfx", update__8cPunchFX);
 #ifdef SKIP_ASM
-extern "C" int tEventFlags_isSet1(void*, int);
+extern "C" int isSet1__11tEventFlagsi(void*, int);
 extern int D_004A3AFC;
 
 
@@ -161,7 +161,7 @@ void cPunchFX::update()
     int layer1Anim = mRiderAnim->getCurrentAnimID(1);
     if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Punch) {
         if (mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(1) == 0) {
-            flag = tEventFlags_isSet1(&mRiderAnim->getCurrentAnimSequence(1)->Events, 0)
+            flag = isSet1__11tEventFlagsi(&mRiderAnim->getCurrentAnimSequence(1)->Events, 0)
                    != 0;
         }
     }

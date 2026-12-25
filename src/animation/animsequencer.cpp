@@ -10,7 +10,7 @@
 #include "bx/memnew.h"
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_cAnimSequence);
+INCLUDE_ASM("animation/animsequencer", __13cAnimSequencei);
 #ifdef SKIP_ASM
 /**
  * Constructs an animation sequence with id @p sequenceID (SequenceID) and default state.
@@ -49,11 +49,11 @@ cAnimSequence::cAnimSequence(int sequenceID)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_updateSubAnim);
+INCLUDE_ASM("animation/animsequencer", updateSubAnim__13cAnimSequenceif);
 #ifdef SKIP_ASM
-extern "C" void cAnimSequence_checkTriggers(cAnimSequence* self, float from, float to);
-extern "C" void cAnimSequence_checkTriggersAtTime(cAnimSequence* self, float time);
-extern "C" void cAnimSequence_setEndTriggers(cAnimSequence* self);
+extern "C" void checkTriggers__13cAnimSequenceff(cAnimSequence* self, float from, float to);
+extern "C" void checkTriggersAtTime__13cAnimSequencef(cAnimSequence* self, float time);
+extern "C" void setEndTriggers__13cAnimSequence(cAnimSequence* self);
 
 static inline void fire_003135B0(cAnimSequence* self, float from, float to)
 {
@@ -65,10 +65,10 @@ static inline void fire_003135B0(cAnimSequence* self, float from, float to)
  *
  * The step is dt x the slot's TimeScale x the sequence's TimeScale. For slot 0 only: the just-changed event bits
  * (Events.IsJustChanged) and EndEvent are cleared first, and if CheckTriggersAtCurrentFrame is set (by
- * cAnimSequence_setSubAnimTime) the triggers at the old time fire (cAnimSequence_checkTriggersAtTime) and the flag is cleared. A hold slot (type 0)
- * clamps to [0, length] and at either end sets the end triggers (cAnimSequence_setEndTriggers); a loop slot outside the range is
+ * cAnimSequence::setSubAnimTime) the triggers at the old time fire (cAnimSequence::checkTriggersAtTime) and the flag is cleared. A hold slot (type 0)
+ * clamps to [0, length] and at either end sets the end triggers (cAnimSequence::setEndTriggers); a loop slot outside the range is
  * wrapped by whole lengths, the end triggers are set, and the timed triggers over the wrapped span fire
- * (cAnimSequence_checkTriggers, split at the wrap point). Triggers fire only for slot 0. Stores the new time in the slot.
+ * (cAnimSequence::checkTriggers, split at the wrap point). Triggers fire only for slot 0. Stores the new time in the slot.
  *
  * @param i  the sub-animation slot, 0-2
  * @param dt  the time step
@@ -136,14 +136,14 @@ int cAnimSequence::updateSubAnim(int i, float dt)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_updateWeight);
+INCLUDE_ASM("animation/animsequencer", updateWeight__13cAnimSequencef);
 #ifdef SKIP_ASM
 /**
  * Steps the sequence's weight fade by @p dt; returns true when the fade ends on a sequence marked to expire.
  *
  * While the fade time left (+0x9C) is nonzero the current weight (+0x94) moves linearly toward the target (+0x98): by
  * dt / time left of the remaining difference. When @p dt reaches the time left the weight snaps to the target, the
- * timer is cleared, and the result is true if the fade-out-expire flag (+0xA0, set by cAnimSequence_fadeOutAndExpire)
+ * timer is cleared, and the result is true if the fade-out-expire flag (+0xA0, set by cAnimSequence::fadeOutAndExpire)
  * is set.
  *
  * @param dt  the time step
@@ -177,7 +177,7 @@ bool cAnimSequence::updateWeight(float dt)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_checkTriggers);
+INCLUDE_ASM("animation/animsequencer", checkTriggers__13cAnimSequenceff);
 #ifdef SKIP_ASM
 /**
  * Fires every timed trigger whose time lies in (@p from, @p to], or in [@p to, @p from) when playing backwards.
@@ -222,7 +222,7 @@ void cAnimSequence::checkTriggers(float from, float to)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_checkTriggersAtTime);
+INCLUDE_ASM("animation/animsequencer", checkTriggersAtTime__13cAnimSequencef);
 #ifdef SKIP_ASM
 /**
  * Fires every timed trigger whose time equals @p time exactly (used after the playback time is set directly).
@@ -247,7 +247,7 @@ void cAnimSequence::checkTriggersAtTime(float time)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_setEndTriggers);
+INCLUDE_ASM("animation/animsequencer", setEndTriggers__13cAnimSequence);
 #ifdef SKIP_ASM
 /**
  * Marks the sequence ended (+0xC0 = 1) and fires every end trigger of its list (+0xAC).
@@ -271,7 +271,7 @@ void cAnimSequence::setEndTriggers()
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_fadeWeight__FP13cAnimSequenceff);
+INCLUDE_ASM("animation/animsequencer", fadeWeight__13cAnimSequenceff);
 #ifdef SKIP_ASM
 /**
  * Starts fading the sequence's blend weight towards @p targetWeight over @p time.
@@ -291,7 +291,7 @@ void cAnimSequence::fadeWeight(float targetWeight, float time)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_fadeOutAndExpire);
+INCLUDE_ASM("animation/animsequencer", fadeOutAndExpire__13cAnimSequencef);
 #ifdef SKIP_ASM
 /**
  * Starts fading the sequence out and marks it to be removed when the fade ends.
@@ -313,7 +313,7 @@ void cAnimSequence::fadeOutAndExpire(float time)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_addTrigger);
+INCLUDE_ASM("animation/animsequencer", addTrigger__13cAnimSequencefi);
 #ifdef SKIP_ASM
 /**
  * Adds a timed trigger to the sequence: an event to fire when playback reaches a time.
@@ -336,7 +336,7 @@ void cAnimSequence::addTrigger(float weight, int key)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_addEndTrigger);
+INCLUDE_ASM("animation/animsequencer", addEndTrigger__13cAnimSequencei);
 #ifdef SKIP_ASM
 /**
  * Adds a trigger that fires when the sequence ends.
@@ -358,14 +358,14 @@ void cAnimSequence::addEndTrigger(int key)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_removeTrigger);
+INCLUDE_ASM("animation/animsequencer", removeTrigger__13cAnimSequenceif);
 #ifdef SKIP_ASM
 /**
  * Removes the sequence's first timed trigger with event id @p id and time @p time.
  *
  * Walks the trigger list at +0xAC (16-byte nodes: id, end-trigger flag, time, next); a node matches when its id and
  * time are equal and its end-trigger flag is 0. The match is unlinked and freed with operator_delete. Counterpart of
- * cAnimSequence_addTrigger, as cAnimSequence_removeEndTrigger is of cAnimSequence_addEndTrigger.
+ * cAnimSequence::addTrigger, as cAnimSequence::removeEndTrigger is of cAnimSequence::addEndTrigger.
  *
  * @param id  the trigger's event id
  * @param time  the time the trigger fires at
@@ -385,7 +385,7 @@ void cAnimSequence::removeTrigger(int id, float time)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_removeEndTrigger);
+INCLUDE_ASM("animation/animsequencer", removeEndTrigger__13cAnimSequencei);
 #ifdef SKIP_ASM
 /**
  * Removes the sequence's first end trigger with the given id.
@@ -414,7 +414,7 @@ void cAnimSequence::removeEndTrigger(int key)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_removeAllTriggers);
+INCLUDE_ASM("animation/animsequencer", removeAllTriggers__13cAnimSequence);
 #ifdef SKIP_ASM
 /**
  * Frees all of the sequence's triggers.
@@ -464,7 +464,7 @@ void cAnimSequence::setSubAnim(int i, int anim)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_setSubAnimTime);
+INCLUDE_ASM("animation/animsequencer", setSubAnimTime__13cAnimSequenceif);
 #ifdef SKIP_ASM
 /**
  * Sets the current time of sub-animation slot @p index and sets CheckTriggersAtCurrentFrame.
@@ -484,7 +484,7 @@ void cAnimSequence::setSubAnimTime(int index, float val)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_setSubAnimTimeScale);
+INCLUDE_ASM("animation/animsequencer", setSubAnimTimeScale__13cAnimSequenceif);
 #ifdef SKIP_ASM
 /**
  * Sets the time scale (playback speed) of sub-animation slot @p index of @p sequence.
@@ -502,12 +502,12 @@ void cAnimSequence::setSubAnimTimeScale(int index, float fparg0)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_setSubAnimWeight);
+INCLUDE_ASM("animation/animsequencer", setSubAnimWeight__13cAnimSequenceif);
 #ifdef SKIP_ASM
 /**
  * Sets the blend weight of sub-animation slot @p index.
  *
- * Stores @p val in SubAnims[@p index].Weight; cAnimSequence_getNetWeight multiplies it into the slot's net weight.
+ * Stores @p val in SubAnims[@p index].Weight; cAnimSequence::getNetWeight multiplies it into the slot's net weight.
  * ai/rideranim cross-fades two slots with it (w and 1 - w).
  *
  * @param index  the sub-animation slot
@@ -520,7 +520,7 @@ void cAnimSequence::setSubAnimWeight(int index, float val)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_setSubAnimType);
+INCLUDE_ASM("animation/animsequencer", setSubAnimType__13cAnimSequenceii);
 #ifdef SKIP_ASM
 /**
  * Sets the play type of sub-animation slot @p index: 0 plays once and holds the last frame, 1 loops.
@@ -537,12 +537,12 @@ void cAnimSequence::setSubAnimType(int index, int val)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_resetSubAnim);
+INCLUDE_ASM("animation/animsequencer", resetSubAnim__13cAnimSequencei);
 #ifdef SKIP_ASM
 /**
  * Marks sub-animation slot @p index of @p sequence inactive.
  *
- * Clears the active flag at +0x14 of the 0x1C-byte slot (+0x18 + index * 0x1C); cAnimSequencer_getAnimBlendFrames
+ * Clears the active flag at +0x14 of the 0x1C-byte slot (+0x18 + index * 0x1C); cAnimSequencer::getAnimBlendFrames
  * skips inactive slots, and cAnimSequence_setSubAnim reinitialises the slot the next time it fills it.
  *
  * @param index  the sub-animation slot
@@ -554,7 +554,7 @@ void cAnimSequence::resetSubAnim(int index)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_getNetWeight);
+INCLUDE_ASM("animation/animsequencer", getNetWeight__13cAnimSequencei);
 #ifdef SKIP_ASM
 /**
  * Returns the effective blend weight of sub-animation slot @p i, with the sequence's start and end fades applied.
@@ -585,7 +585,7 @@ float cAnimSequence::getNetWeight(int i)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequence_writeToReplayFrame);
+INCLUDE_ASM("animation/animsequencer", writeToReplayFrame__13cAnimSequenceP14cBxReplayFrame);
 #ifdef SKIP_ASM
 // Writes n bytes at p to the stream (its write, slot 1).
 static inline void Ser_313DD0(cBxReplayFrame* s, const void* p, int n)
@@ -652,9 +652,9 @@ static inline void Read_314050(cBxReplayFrame* s, void* p, int n)
 }
 
 /**
- * Reads an animation sequence from @p stream in the format cAnimSequence_writeToReplayFrame writes, rebuilding its trigger list.
+ * Reads an animation sequence from @p stream in the format cAnimSequence::writeToReplayFrame writes, rebuilding its trigger list.
  *
- * Each read goes through the stream's read (slot 2: data, size), into the same fields cAnimSequence_writeToReplayFrame
+ * Each read goes through the stream's read (slot 2: data, size), into the same fields cAnimSequence::writeToReplayFrame
  * writes. Then it reads the trigger count and, for each trigger, allocates a 16-byte node tagged "AnimTrigger"
  * (cMemMan_alloc, flags 0x20000000), reads it and appends it to the list at +0xAC, keeping file order. The read next
  * pointer of the last node is not cleared, so the list relies on the saved value being 0.
@@ -699,7 +699,7 @@ extern "C" void cAnimSequence_readFromReplayFrame(void* node, cBxReplayFrame* st
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_init__FPv);
+INCLUDE_ASM("animation/animsequencer", init__14cAnimSequencer);
 #ifdef SKIP_ASM
 /**
  * Initialises an animation sequencer as empty: zeroes its count (On Tour NumPlaying) and its sequence list
@@ -713,7 +713,7 @@ void cAnimSequencer::init()
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_newSequence);
+INCLUDE_ASM("animation/animsequencer", newSequence__14cAnimSequenceri);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 
@@ -738,12 +738,12 @@ void* cAnimSequencer::newSequence(int sequenceID)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_appendSequence);
+INCLUDE_ASM("animation/animsequencer", appendSequence__14cAnimSequencerP13cAnimSequence);
 #ifdef SKIP_ASM
 /**
  * Appends @p node at the end of the sequencer's list (+0x4, linked through +0xC8) and increments the count (+0x0).
  *
- * Clears the node's next pointer. cAnimSequencer_newSequence links new sequences at the head instead; cAnimSequencer_readFromReplayFrame
+ * Clears the node's next pointer. cAnimSequencer::newSequence links new sequences at the head instead; cAnimSequencer::readFromReplayFrame
  * uses this to keep the saved order.
  *
  * @param node  the sequence to append
@@ -769,7 +769,7 @@ void cAnimSequencer::appendSequence(cAnimSequence* node)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_removeSequence);
+INCLUDE_ASM("animation/animsequencer", removeSequence__14cAnimSequencerP13cAnimSequence);
 #ifdef SKIP_ASM
 /**
  * Unlinks @p node from the sequencer's list (+0x4, linked through +0xC8) and decrements the count (+0x0).
@@ -799,14 +799,14 @@ void cAnimSequencer::removeSequence(cAnimSequence* node)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_getAnimBlendFrames);
+INCLUDE_ASM("animation/animsequencer", getAnimBlendFrames__14cAnimSequencerP15tAnimBlendFrame);
 #ifdef SKIP_ASM
 /**
  * Collects the weighted animation frames of all playing sequences for blending.
  *
  * For each sequence (PlayList) and each of its 3 sub-animations with IsActive set, writes a tAnimBlendFrame to @p out:
  * AnimID, Time, the OrientationOffset (two vectors), IsFlipped, Priority, Mask and the net weight from
- * cAnimSequence_getNetWeight. Unlike On Tour there is no bound check on @p out.
+ * cAnimSequence::getNetWeight. Unlike On Tour there is no bound check on @p out.
  *
  * @param out  receives the frames (On Tour tAnimBlendFrame *frames); must be large enough
  * @return the number of frames written
@@ -846,8 +846,8 @@ INCLUDE_ASM("animation/animsequencer", cAnimSequencer_playAndHold);
 /**
  * Starts a new sequence that plays an animation once and holds its last frame.
  *
- * cAnimSequencer_newSequence, then sub-animation 0 gets @p anim (cAnimSequence_setSubAnim), time @p val (cAnimSequence_setSubAnimTime) and type
- * 0, hold (cAnimSequence_setSubAnimType).
+ * cAnimSequencer::newSequence, then sub-animation 0 gets @p anim (cAnimSequence_setSubAnim), time @p val (cAnimSequence::setSubAnimTime) and type
+ * 0, hold (cAnimSequence::setSubAnimType).
  *
  * @param sequenceID  the sequence id (On Tour sequenceID)
  * @param anim  the animation to play (On Tour tAnimID)
@@ -870,8 +870,8 @@ INCLUDE_ASM("animation/animsequencer", cAnimSequencer_playAndLoop);
 /**
  * Starts a new sequence that loops an animation.
  *
- * cAnimSequencer_newSequence, then sub-animation 0 gets @p anim (cAnimSequence_setSubAnim), time @p val (cAnimSequence_setSubAnimTime) and type
- * 1, loop (cAnimSequence_setSubAnimType).
+ * cAnimSequencer::newSequence, then sub-animation 0 gets @p anim (cAnimSequence_setSubAnim), time @p val (cAnimSequence::setSubAnimTime) and type
+ * 1, loop (cAnimSequence::setSubAnimType).
  *
  * @param sequenceID  the sequence id (On Tour sequenceID)
  * @param anim  the animation to loop (On Tour tAnimID)
@@ -889,12 +889,12 @@ void* cAnimSequencer::playAndLoop(int sequenceID, int anim, float val)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_expire);
+INCLUDE_ASM("animation/animsequencer", expire__14cAnimSequencerP13cAnimSequence);
 #ifdef SKIP_ASM
 /**
  * Removes a sequence from the sequencer and deletes it.
  *
- * Finds @p node in the list (+0x4, next at +0xC8), unlinks it, frees its triggers (cAnimSequence_removeAllTriggers), deletes it and
+ * Finds @p node in the list (+0x4, next at +0xC8), unlinks it, frees its triggers (cAnimSequence::removeAllTriggers), deletes it and
  * decrements the count. A sequence not in the list is left alone (On Tour asserts).
  *
  * @param node  the sequence to remove (On Tour seq)
@@ -921,12 +921,12 @@ void cAnimSequencer::expire(cAnimSequence* node)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_expireAll);
+INCLUDE_ASM("animation/animsequencer", expireAll__14cAnimSequencer);
 #ifdef SKIP_ASM
 /**
  * Removes and deletes every sequence in the animation sequencer.
  *
- * Each sequence is unlinked from the list head, has its triggers removed (cAnimSequence_removeAllTriggers, On Tour
+ * Each sequence is unlinked from the list head, has its triggers removed (cAnimSequence::removeAllTriggers, On Tour
  * cAnimSequence::removeAllTriggers) and is freed with operator delete; the count drops by one for each.
  */
 void cAnimSequencer::expireAll()
@@ -946,12 +946,12 @@ void cAnimSequencer::expireAll()
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_fadeOutAndExpireAll);
+INCLUDE_ASM("animation/animsequencer", fadeOutAndExpireAll__14cAnimSequencerf);
 #ifdef SKIP_ASM
 /**
  * Fades out every sequence of the sequencer and marks them all to expire.
  *
- * cAnimSequence_fadeOutAndExpire on each sequence of the PlayList.
+ * cAnimSequence::fadeOutAndExpire on each sequence of the PlayList.
  *
  * @param time  the fade-out time in seconds (On Tour time)
  */
@@ -965,12 +965,12 @@ void cAnimSequencer::fadeOutAndExpireAll(float time)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_removeAllEndTriggers);
+INCLUDE_ASM("animation/animsequencer", removeAllEndTriggers__14cAnimSequenceri);
 #ifdef SKIP_ASM
 /**
  * Removes the given end trigger from every sequence of the sequencer.
  *
- * cAnimSequence_removeEndTrigger on each sequence of the PlayList.
+ * cAnimSequence::removeEndTrigger on each sequence of the PlayList.
  *
  * @param trig  the end trigger's event id (On Tour trig)
  */
@@ -986,7 +986,7 @@ void cAnimSequencer::removeAllEndTriggers(int trig)
 
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_getSequence__FP14cAnimSequenceri);
+INCLUDE_ASM("animation/animsequencer", getSequence__14cAnimSequenceri);
 #ifdef SKIP_ASM
 /**
  * Returns the sequence node at a position in the sequencer's list.
@@ -1007,7 +1007,7 @@ cAnimSequence* cAnimSequencer::getSequence(int index)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_isPlaying);
+INCLUDE_ASM("animation/animsequencer", isPlaying__14cAnimSequenceri);
 #ifdef SKIP_ASM
 /**
  * Tells whether a sequence with the given id is in the sequencer's list (mFirstSequence chain).
@@ -1026,7 +1026,7 @@ bool cAnimSequencer::isPlaying(int id)
 }
 #endif
 //100%
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_getPosition);
+INCLUDE_ASM("animation/animsequencer", getPosition__14cAnimSequenceri);
 #ifdef SKIP_ASM
 /**
  * Returns where a sequence sits in the sequencer's list.
@@ -1048,7 +1048,7 @@ int cAnimSequencer::getPosition(int id)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_writeToReplayFrame);
+INCLUDE_ASM("animation/animsequencer", writeToReplayFrame__14cAnimSequencerP14cBxReplayFrame);
 #ifdef SKIP_ASM
 class cAsStream {
 public:
@@ -1058,10 +1058,10 @@ public:
 
 
 /**
- * Writes the sequencer to @p stream: its 4-byte count, then each of its sequences (cAnimSequence_writeToReplayFrame) in list order.
+ * Writes the sequencer to @p stream: its 4-byte count, then each of its sequences (cAnimSequence::writeToReplayFrame) in list order.
  *
  * The count goes through the stream's first virtual (vtable slot 1). cRiderAnim::writeToReplayFrame writes a rider's six sequencers
- * with it; cAnimSequencer_readFromReplayFrame reads the format back.
+ * with it; cAnimSequencer::readFromReplayFrame reads the format back.
  *
  * @param stream  the output stream
  */
@@ -1078,19 +1078,19 @@ void cAnimSequencer::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("animation/animsequencer", cAnimSequencer_readFromReplayFrame);
+INCLUDE_ASM("animation/animsequencer", readFromReplayFrame__14cAnimSequencerP14cBxReplayFrame);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 extern "C" void MEM_fill(void* dst, int value, int size);
 
 
 /**
- * Reads a sequencer from @p stream in the format cAnimSequencer_writeToReplayFrame writes, recreating each sequence.
+ * Reads a sequencer from @p stream in the format cAnimSequencer::writeToReplayFrame writes, recreating each sequence.
  *
  * Reads the count through the stream's read (slot 2) and zeroes the sequencer's NumPlaying, then for
  * each sequence allocates 0xD0 bytes tagged "AnimSequence" (flags 0x20000000), zero-fills them (MEM_fill), reads the
- * sequence (cAnimSequence_readFromReplayFrame) and appends it (cAnimSequencer_appendSequence). The PlayList head is not
- * cleared here: cRiderAnim::readFromReplayFrame empties the sequencer with cAnimSequencer_expireAll first.
+ * sequence (cAnimSequence_readFromReplayFrame) and appends it (cAnimSequencer::appendSequence). The PlayList head is
+ * not cleared here: cRiderAnim::readFromReplayFrame empties the sequencer with cAnimSequencer::expireAll first.
  *
  * @param stream  the input stream
  */

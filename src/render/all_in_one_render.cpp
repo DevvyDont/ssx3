@@ -1086,7 +1086,7 @@ INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_DrawCharShadowModel__FPv);
 /**
  * Base-class default for drawing a character's shadow model: does nothing.
  *
- * cPS2GraphicsMan overrides slot 100 with cPS2GraphicsMan_DrawCharShadowModel, which cAnimModel_rendershadow() calls.
+ * cPS2GraphicsMan overrides slot 100 with cPS2GraphicsMan_DrawCharShadowModel, which cAnimModel::rendershadow() calls.
  */
 void cGraphicsMan::DrawCharShadowModel(const tMdfModelHeader*, const char*, const tARGB&)
 {

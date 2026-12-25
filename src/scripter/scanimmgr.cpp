@@ -88,7 +88,7 @@ extern "C" void* cScriptAnimBankManager_GetBankInfo(cScriptAnimBankManager* self
  * Links attached animation bank data to the script anim bank manager, creating the bank's entry if needed.
  *
  * When no in-use entry has @p id yet, it takes the first free entry (no check for a full table), stores @p id
- * and @p data, wraps the data in a new 0x18-byte cAdfDataSource (cAdfDataSource_cAdfDataSource1) and installs that in the anim
+ * and @p data, wraps the data in a new 0x18-byte cAdfDataSource (cAdfDataSource::cAdfDataSource) and installs that in the anim
  * database's bank table (cAnimDataBase_TheAnimDataBase) at the entry's slot. It also counts the bank's non-null items and, if there
  * are any, builds pTableAnimID, the table of their indices. An existing entry is returned unchanged.
  *
@@ -200,7 +200,7 @@ INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_UnlinkBank1);
  * Unlinks animation bank record @p bankInfo: removes its data source from the anim database and clears the record.
  *
  * Takes the source out of cAnimDataBase_TheAnimDataBase at the bank number (low byte of +0x4), purges the database's
- * channel cache (cAnimDataBase_purgeChanCache), deletes the source (cAdfDataSource::~cAdfDataSource with flags 3),
+ * channel cache (cAnimDataBase::purgeChanCache), deletes the source (cAdfDataSource::~cAdfDataSource with flags 3),
  * frees the anim ID table (+0x10) when the record has anims (+0xC), and resets the user ID (-1), anim count, data and
  * table.
  *

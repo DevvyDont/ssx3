@@ -33,7 +33,7 @@ void func_003150F8(int init, int prio)
 #endif
 
 //100%
-INCLUDE_ASM("animation/all_in_one_animation", cRiderAnimBase_getFrameRateFactor);
+INCLUDE_ASM("animation/all_in_one_animation", getFrameRateFactor__C14cRiderAnimBase);
 #ifdef SKIP_ASM
 /**
  * Returns the rider animation's FrameRateFactor (the playback-rate factor copied into each sequence it starts).
@@ -46,7 +46,7 @@ float cRiderAnimBase::getFrameRateFactor() const
 }
 #endif
 //100%
-INCLUDE_ASM("animation/all_in_one_animation", cRiderAnimBase_getGraftingMask);
+INCLUDE_ASM("animation/all_in_one_animation", getGraftingMask__C14cRiderAnimBase);
 #ifdef SKIP_ASM
 /**
  * Returns the rider animation's 64-bit GraftMask (the bone mask copied into each sequence it starts).
@@ -73,7 +73,7 @@ extern "C" int cRiderAnimBase_getOrientationOffset(int riderAnim) {
 }
 #endif
 //100%
-INCLUDE_ASM("animation/all_in_one_animation", cRiderAnimBase_isFlipped);
+INCLUDE_ASM("animation/all_in_one_animation", isFlipped__C14cRiderAnimBase);
 #ifdef SKIP_ASM
 /**
  * Returns the rider animation's IsFlipped flag (mirrored animations).
@@ -86,12 +86,12 @@ int cRiderAnimBase::isFlipped() const
 }
 #endif
 //100%
-INCLUDE_ASM("animation/all_in_one_animation", cRiderAnimBase_setIsFlipped);
+INCLUDE_ASM("animation/all_in_one_animation", setIsFlipped__14cRiderAnimBaseb);
 #ifdef SKIP_ASM
 /**
  * Sets the rider animation's IsFlipped flag; only sequences started afterwards pick it up.
  *
- * cRiderAnimBase_changeIsFlipped also changes the flag of the sequences already playing.
+ * cRiderAnimBase::changeIsFlipped also changes the flag of the sequences already playing.
  *
  * @param isFlipped  nonzero to mirror the animations
  */
@@ -101,7 +101,7 @@ void cRiderAnimBase::setIsFlipped(bool isFlipped)
 }
 #endif
 //100%
-INCLUDE_ASM("animation/all_in_one_animation", cRiderAnimBase_setFrameRateFactor);
+INCLUDE_ASM("animation/all_in_one_animation", setFrameRateFactor__14cRiderAnimBasef);
 #ifdef SKIP_ASM
 /**
  * Sets the rider animation's FrameRateFactor (the playback-rate factor copied into each sequence it starts).
@@ -114,7 +114,7 @@ void cRiderAnimBase::setFrameRateFactor(float fparg0)
 }
 #endif
 //100%
-INCLUDE_ASM("animation/all_in_one_animation", cRiderAnimBase_setHeadingOffset);
+INCLUDE_ASM("animation/all_in_one_animation", setHeadingOffset__14cRiderAnimBasef);
 #ifdef SKIP_ASM
 #include "bx/math3d.h"
 
@@ -122,7 +122,7 @@ INCLUDE_ASM("animation/all_in_one_animation", cRiderAnimBase_setHeadingOffset);
  * Sets the rider animation's OrientationOffset to a pure turn of @p angle about the heading axis.
  *
  * Position (+0x30) becomes t4vect_Origin; rotation (+0x40) the quaternion of -@p angle about t4vect_ZAxis (half-angle
- * sine and cosine from fSinCos). cRiderAnimBase_changeHeadingOffset applies the same transform on top of the
+ * sine and cosine from fSinCos). cRiderAnimBase::changeHeadingOffset applies the same transform on top of the
  * playing sequences instead.
  *
  * @param angle  the heading offset (applied with the opposite sign)
@@ -134,7 +134,7 @@ void cRiderAnimBase::setHeadingOffset(float angle)
 }
 #endif
 //100%
-INCLUDE_ASM("animation/all_in_one_animation", cRiderAnimBase_setOrientationOffset);
+INCLUDE_ASM("animation/all_in_one_animation", setOrientationOffset__14cRiderAnimBaseRC5tPose);
 #ifdef SKIP_ASM
 /**
  * Copies the 32-byte pose @p offset (position, rotation) into the rider animation's OrientationOffset (+0x30).
@@ -150,7 +150,7 @@ void cRiderAnimBase::setOrientationOffset(const tPose& offset)
 }
 #endif
 //100%
-INCLUDE_ASM("animation/all_in_one_animation", cRiderAnimBase_setGraftingMask);
+INCLUDE_ASM("animation/all_in_one_animation", setGraftingMask__14cRiderAnimBaseUl);
 #ifdef SKIP_ASM
 /**
  * Sets the rider animation's 64-bit GraftMask (the bones the sequences it starts may drive).
@@ -164,7 +164,7 @@ void cRiderAnimBase::setGraftingMask(ulong graftMask)
 }
 #endif
 //100%
-INCLUDE_ASM("animation/all_in_one_animation", cRiderAnimBase_clearGraftingMask);
+INCLUDE_ASM("animation/all_in_one_animation", clearGraftingMask__14cRiderAnimBase);
 #ifdef SKIP_ASM
 /**
  * Resets the rider animation's GraftMask to -1 (all bits set: no bone is excluded).

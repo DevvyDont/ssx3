@@ -16,7 +16,7 @@ extern "C" void cAdfDataSource_getFramePartData(void* bank, float* out, void* la
 #endif
 
 //100%
-INCLUDE_ASM("animation/adfdatasource", cAdfDataSource_cAdfDataSource1);
+INCLUDE_ASM("animation/adfdatasource", __14cAdfDataSourceP11tAdfArchive);
 #ifdef SKIP_ASM
 /**
  * Constructs an animation data source over @p data that is already in memory.
@@ -34,7 +34,7 @@ cAdfDataSource::cAdfDataSource(tAdfArchive* data)
 #endif
 
 //100%
-INCLUDE_ASM("animation/adfdatasource", cAdfDataSource_cAdfDataSource);
+INCLUDE_ASM("animation/adfdatasource", __14cAdfDataSourcePCc);
 #ifdef SKIP_ASM
 extern "C" char* FILE_loadpack(const char* src, int flags);
 

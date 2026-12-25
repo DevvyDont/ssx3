@@ -750,7 +750,7 @@ public:
                                         //       30); cDynamicSprayFX::reset clears it
     int* mBoneIndicies;                 // 0x07C (name ours, the allocation tag's spelling) [R] ctor: a 0x78-byte
                                         //       "BoneIndicies" block (30 ints), dtor frees it; [U] cDynamicSprayFX::lookUpBones fills
-                                        //       it with cAnimModel_getBoneSkelIndex results
+                                        //       it with cAnimModel::getBoneSkelIndex results
     int mBoneIndiciesValid;             // 0x080 (name ours) [U] cDynamicSprayFX::lookUpBones sets 1 after filling mBoneIndicies;
                                         //       cDynamicSprayFX::reset clears it; cDynamicSprayFX::update refills the table while 0
     char unk_084[0xC];                  // 0x084

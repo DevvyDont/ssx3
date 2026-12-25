@@ -8,7 +8,7 @@
 // changeHeadingOffset, changeOrientationOffset, getAIAnimFrame ...).
 //
 // Derived class: cRiderAnim (`cMemMan_alloc(0x70, "RiderAnim")` in cFERider_compileModel; its ctor cRiderAnim_cRiderAnim calls
-// cRiderAnimBase_cRiderAnimBase, then stores its own vtable cRiderAnim_vtbl at 0x58 and its fields at 0x60 and 0x64).
+// cRiderAnimBase::cRiderAnimBase, then stores its own vtable cRiderAnim_vtbl at 0x58 and its fields at 0x60 and 0x64).
 // cRider holds one at mRiderAnim (0x784).
 //
 // A real C++ class (`#pragma interface`; the equate after it binds g++'s vtable name to the retail table
@@ -16,7 +16,7 @@
 // Tags: [P] the July 2003 preview's inline accessors (isFlipped lw 0x18, getFrameRateFactor lwc1 0x1C,
 // getGraftingMask ld 0x20, getOrientationOffset addiu 0x30; preview and retail agree on every offset of this class;
 // tools/layout_xlate.py's "0x18 -> 0x4" pair is a misalignment); [R] retail's constructor
-// (cRiderAnimBase_cRiderAnimBase) and cRiderAnimBase_reset; [U] how matched retail code uses the field;
+// (cRiderAnimBase::cRiderAnimBase) and cRiderAnimBase::reset; [U] how matched retail code uses the field;
 // [O] SSX On Tour's DWARF. On Tour's 0x70-byte cRiderAnimBase has the per-sequencer state in its first 0x60 bytes
 // (the same members as its class cRiderAnimState, plus a BlendTimeScale at 0x50 that retail lacks), then Sequencer
 // at 0x60 and AnimModel at 0x64; retail has them at 0x50 and 0x54 (On Tour's cRiderAnim is 0x10 bigger too: 0x80).
@@ -40,8 +40,8 @@ struct cAnimModel;
 struct cAnimSequence;
 
 // One sequence to expire (On Tour struct tExpireInfo, 0x8: cAnimSequence* seq, cAnimSequencer* seqr).
-// cRiderAnimBase_expireAnimation collects up to 32 on the stack (each sequence whose end event, flag 0x3F, is set, with
-// its sequencer), then hands each pair to vtable slot 3 (view sSeqRef_00312490). [Staged by views group A.]
+// cRiderAnimBase::expireAnimation collects up to 32 on the stack (each sequence whose end event, flag 0x3F, is set,
+// with its sequencer), then hands each pair to vtable slot 3 (view sSeqRef_00312490). [Staged by views group A.]
 struct tExpireInfo {
     cAnimSequence* seq;             // 0x0 [O]; [U] expireAnimation stores the sequence, passes it as slot 3's 3rd argument
     cAnimSequencer* seqr;           // 0x4 [O]; [U] expireAnimation stores &Sequencer[i], passes it as slot 3's 2nd argument
@@ -137,7 +137,7 @@ enum tAIAnimID {
     // (names ours) the first of each secondary animation's seven, see eSecondaryAnimDir
     kAID_HeadRel2nd = 411, kAID_TorsoRel2nd = 418, kAID_LegsRel2nd = 425,
     kAID_ScripterBody = 432, // the body animation a script gives (cRider::DoInSeqAnimUpdate)
-    // [R] the attribute table ends at 437; cRiderAnimBase_reset stores 438 in every CurrentAnimID (no anim), and
+    // [R] the attribute table ends at 437; cRiderAnimBase::reset stores 438 in every CurrentAnimID (no anim), and
     // the grab-table lookups return it for an empty slot (cBEBAGTInterface_getUberAnim). On Tour: Num, Num + 1.
     kAID_Num = 437, kAID_Invalid = 438
 };
@@ -221,7 +221,7 @@ struct cRiderAnimState {
                                     //       cRiderAnimBase_getCurrentAnimCategory / cRiderAnimBase_getCurrentAnimID read [i]
     int IsFlipped;                  // 0x018 [P] isFlipped/setIsFlipped (lw/sw: a 4-byte bool); [O]; [R] reset: 0;
                                     //       [U] cRiderAnimBase_onInput copies it to the new sequence (+0x80), as
-                                    //       cRiderAnimBase_changeIsFlipped does for every sequence
+                                    //       cRiderAnimBase::changeIsFlipped does for every sequence
     float FrameRateFactor;          // 0x01C [P] get/setFrameRateFactor (lwc1/swc1); [O]; [R] reset: 1.0f;
                                     //       [U] cRiderAnimBase_onInput copies it to the sequence (+0x90)
     ulong GraftMask;                // 0x020 [P] get/setGraftingMask (ld/sd, `Ul`), clearGraftingMask stores -1; [O];
@@ -245,16 +245,16 @@ struct cRiderAnimBase : public cRiderAnimState {
     // inherited from cRiderAnimState (0x000-0x04F): CurrentAnimID, IsFlipped, FrameRateFactor, GraftMask, unk_028,
     // OrientationOffset
     cAnimSequencer* Sequencer;      // 0x050 [O] Sequencer; [R] the ctor allocates 0x30 bytes tagged "Sequencers"
-                                    //       (6 x 8-byte cAnimSequencer, each cAnimSequencer_init'ed); [P] the preview
+                                    //       (6 x 8-byte cAnimSequencer, each cAnimSequencer::init'ed); [P] the preview
                                     //       destructor reads 0x50 too; [U] every method indexes it by slot
     cAnimModel* AnimModel;          // 0x054 [O] AnimModel (follows Sequencer in On Tour); [R] the ctor stores 0;
-                                    //       [U] cRiderAnimBase_setupAnimation passes it to func_0030F2B0 (animation/animmodel.cpp)
+                                    //       [U] cRiderAnimBase::setupAnimation passes it to func_0030F2B0 (animation/animmodel.cpp)
                                     //       with the states gathered from the 6 sequencers
     // vptr at 0x058: [R] the ctor and destructor store cRiderAnimBase_vtbl, cRiderAnim's ctor cRiderAnim_vtbl; [P]
     // preview vptr at 0x58; [U] updateAnimation, expireAnimation, play and the getAIAnim* methods call slots 2-4.
     // 0x05C: tail padding (the class is 16-byte aligned by tPose).
 
-    cRiderAnimBase() __asm__("cRiderAnimBase_cRiderAnimBase");
+    cRiderAnimBase();
 
     // The virtuals, in retail slot order (cRiderAnimBase_vtbl; cRiderAnim implements 2-4).
     virtual ~cRiderAnimBase();
@@ -266,43 +266,43 @@ struct cRiderAnimBase : public cRiderAnimState {
     virtual int mapAIDToGAD(int aid) const = 0;
 
     // Methods bound to their retail symbols by asm labels.
-    float getFrameRateFactor() const __asm__("cRiderAnimBase_getFrameRateFactor");
-    int64_t getGraftingMask() const __asm__("cRiderAnimBase_getGraftingMask");
-    int isFlipped() const __asm__("cRiderAnimBase_isFlipped");
-    void clearGraftingMask() __asm__("cRiderAnimBase_clearGraftingMask");
-    int getAIAnimSequencerName(int anim) __asm__("cRiderAnimBase_getAIAnimSequencerName");
-    const char* getAIAnimName(int anim) __asm__("cRiderAnimBase_getAIAnimName");
-    void changeHeadingOffset(float angle) __asm__("cRiderAnimBase_changeHeadingOffset");
-    void changeOrientationOffset(const tPose& xf) __asm__("cRiderAnimBase_changeOrientationOffset");
-    void changeIsFlipped(int value) __asm__("cRiderAnimBase_changeIsFlipped");
+    float getFrameRateFactor() const;
+    int64_t getGraftingMask() const;
+    int isFlipped() const;
+    void clearGraftingMask();
+    int getAIAnimSequencerName(int anim);
+    const char* getAIAnimName(int anim);
+    void changeHeadingOffset(float angle);
+    void changeOrientationOffset(const tPose& xf);
+    void changeIsFlipped(int value);
     void blendOutAll(int i, float blendOut) __asm__("cRiderAnimBase_blendOutAll");
-    void expireAnimation() __asm__("cRiderAnimBase_expireAnimation");
+    void expireAnimation();
     float getAIAnimDuration(int aid) const __asm__("cRiderAnimBase_getAIAnimDuration");
     float getAIAnimEventTime(int anim, int frame) const __asm__("cRiderAnimBase_getAIAnimEventTime");
-    void setFrameRateFactor(float fparg0) __asm__("cRiderAnimBase_setFrameRateFactor");
-    void setGraftingMask(ulong graftMask) __asm__("cRiderAnimBase_setGraftingMask");
-    int getSequencer(int slot) __asm__("cRiderAnimBase_getSequencer");
+    void setFrameRateFactor(float fparg0);
+    void setGraftingMask(ulong graftMask);
+    int getSequencer(int slot);
     int getCurrentAnimCategory(int i) __asm__("cRiderAnimBase_getCurrentAnimCategory");
     cAnimSequence* getCurrentAnimSequence(int i) __asm__("cRiderAnimBase_getCurrentAnimSequence");
     int getCurrentAnimID(int i) const __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
     float getCurrentAnimFramePercent(int i) const __asm__("cRiderAnimBase_getCurrentAnimFramePercent");
     int isCurrentAnimEndFlag(int i) const __asm__("cRiderAnimBase_isCurrentAnimEndFlag");
-    void setIsFlipped(bool isFlipped) __asm__("cRiderAnimBase_setIsFlipped");
-    void setHeadingOffset(float angle) __asm__("cRiderAnimBase_setHeadingOffset");
-    void setOrientationOffset(const tPose& offset) __asm__("cRiderAnimBase_setOrientationOffset");
-    void reset() __asm__("cRiderAnimBase_reset");
-    void removeAll(int i) __asm__("cRiderAnimBase_removeAll");
+    void setIsFlipped(bool isFlipped);
+    void setHeadingOffset(float angle);
+    void setOrientationOffset(const tPose& offset);
+    void reset();
+    void removeAll(int i);
     int onInput(cAnimSequencer* vseq, int anim, int animid, bool isDupSeqAllowed, float blend, int priority)
         __asm__("cRiderAnimBase_onInput");
-    void updateAnimation(float timescale, int animMinParts) __asm__("cRiderAnimBase_updateAnimation");
-    void setupAnimation(int animMinParts) __asm__("cRiderAnimBase_setupAnimation");
+    void updateAnimation(float timescale, int animMinParts);
+    void setupAnimation(int animMinParts);
     void playFromAnimID(tAIAnimID anim, int animid, float blend) __asm__("cRiderAnimBase_playFromAnimID");
     int playInto(cAnimSequencer* seq, cAnimSequence* node, int anim) __asm__("cRiderAnimBase_playInto");
     int playBlendIn(cAnimSequencer* sequencer, cAnimSequence* sequence, int anim) __asm__("cRiderAnimBase_playBlendIn");
     int play(int anim, bool flags, float blend) __asm__("cRiderAnimBase_play");
     tAnimBlendFrame getAIAnimFrame(int anim, float startFrameTime, int animid) __asm__("cRiderAnimBase_getAIAnimFrame");
-    static void initAIAnimEventMap() __asm__("cRiderAnimBase_initAIAnimEventMap");
-    static void purgeAIAnimEventMap() __asm__("cRiderAnimBase_purgeAIAnimEventMap");
+    static void initAIAnimEventMap();
+    static void purgeAIAnimEventMap();
 
     static int AIAnimEventMap __asm__("cRiderAnimBase_AIAnimEventMap");
     static int sequencerNames[] __asm__("cRiderAnimBase_sequencerNames");

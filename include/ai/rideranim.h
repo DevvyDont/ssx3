@@ -11,7 +11,7 @@
 // (0x001036A0 updateRule ... 0x00104DE0 readFromReplayFrame) and the ctor / dtor in ai/control/handplantcontrol.
 //
 // Size 0x70: [R] cRider::loadRider allocates it with cMemMan_alloc(0x70, "RiderAnim") (D_004579B0), then
-// cRiderAnimBase_cRiderAnimBase, the cRiderAnim vtable at 0x58 and zeroes 0x60 / 0x64 (the same steps as
+// cRiderAnimBase::cRiderAnimBase, the cRiderAnim vtable at 0x58 and zeroes 0x60 / 0x64 (the same steps as
 // cRiderAnim_cRiderAnim); cFERider_compileModel allocates 0x70 too (new cRiderAnim). [O] On Tour's cRiderAnim is 0x80
 // (its cRiderAnimBase is 0x10 bigger: 0x70), with Rider / FERider right after the base, at 0x70 / 0x74.
 // Base: cRiderAnimBase (animation/rideranimbase.h, 0x60); the class adds no virtuals of its own beyond the base's
@@ -21,7 +21,7 @@
 // A real C++ class (`#pragma interface`; the equate after it binds g++'s vtable name to the retail table). Its
 // constructor is inline (cFERider_compileModel inlines it); the out-of-line copy cRiderAnim_cRiderAnim
 // (ai/control/handplantcontrol) is written as a C function.
-// Tags: [P] the July 2003 preview's inline accessors; [R] retail's construction (above) and cRiderAnimBase_reset;
+// Tags: [P] the July 2003 preview's inline accessors; [R] retail's construction (above) and cRiderAnimBase::reset;
 // [U] how retail code uses the field; [O] SSX On Tour's DWARF.
 
 #include "layout.h"

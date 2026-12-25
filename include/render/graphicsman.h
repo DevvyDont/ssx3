@@ -391,7 +391,7 @@ public:
     virtual void GetMeshQuad(const tInstanceRecord* pInstance, int mesh, t3Vector* vert, t2Vector* uv, tARGB* rgb) = 0; // slot 97: [R] cPS2GraphicsMan_GetMeshQuad
     // slot 98: [R] cPS2GraphicsMan_SetShinyBoarder__FPvi; parameters [O]
     virtual void SetShinyBoarder(bool State) __asm__("cGraphicsMan_SetShinyBoarder__FPv");
-    virtual void DrawCharModel(const tMdfModelHeader* mdfheader, const char* data, float scale, int additive, int cheatcharid) = 0; // slot 99: [R] cPS2GraphicsMan_DrawCharModel (header, data, the additive flag); cAnimModel_render passes (part, data, additiveBoard / additivePlayer, 0, scale) after GenerateBlendedMatrices (slot 111); [O] On Tour's signature, which also takes the matrices
+    virtual void DrawCharModel(const tMdfModelHeader* mdfheader, const char* data, float scale, int additive, int cheatcharid) = 0; // slot 99: [R] cPS2GraphicsMan_DrawCharModel (header, data, the additive flag); cAnimModel::render passes (part, data, additiveBoard / additivePlayer, 0, scale) after GenerateBlendedMatrices (slot 111); [O] On Tour's signature, which also takes the matrices
     // slot 100: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_DrawCharShadowModel
     virtual void DrawCharShadowModel(const tMdfModelHeader* model, const char* data, const tARGB& shdwcol)
         __asm__("cGraphicsMan_DrawCharShadowModel__FPv");

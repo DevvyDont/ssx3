@@ -691,7 +691,7 @@ INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_lookUpBones);
 /**
  * Looks up the 26 attach-point bone indices of an attached-emitter FX object's model and marks them found.
  *
- * Indices 0-21 come from model part 0 with cAnimModel_getBoneSkelIndex: head, neck, upper/middle/lower spine, hips,
+ * Indices 0-21 come from model part 0 with cAnimModel::getBoneSkelIndex: head, neck, upper/middle/lower spine, hips,
  * then the left arm (clavicle, bicep, bicep twist, forearm, hand), the right arm, the left leg (thigh, shin, foot) and
  * the right leg. Indices 22-25 are all "board_childg" in part 1 (the board); the update offsets 23 and 24 along x and
  * spreads 25 at random. Sets mBonesLookedUp; cAttachedEmitterFX_update calls it on demand.

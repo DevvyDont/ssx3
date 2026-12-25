@@ -124,7 +124,7 @@ void cRiderAnim__cRiderAnim(void* vself, int flags)
 INCLUDE_ASM("ai/all_in_one_ai_end", cRiderAnim_cRiderAnim);
 #ifdef SKIP_ASM
 /**
- * Constructs a cRiderAnim: cRiderAnimBase_cRiderAnimBase, then +0x60 and +0x64 cleared and the cRiderAnim vtable at
+ * Constructs a cRiderAnim: cRiderAnimBase::cRiderAnimBase, then +0x60 and +0x64 cleared and the cRiderAnim vtable at
  * +0x58.
  *
  * @return the object
@@ -136,7 +136,7 @@ extern "C" void* cRiderAnim_cRiderAnim(cRiderAnim* self)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_end", tEventFlags_clear1);
+INCLUDE_ASM("ai/all_in_one_ai_end", clear1__11tEventFlagsi);
 #ifdef SKIP_ASM
 /**
  * Clears event flag @p bit in a 64-bit flag set (+0x0) and sets it in the second set (+0x8) when it was set.
@@ -153,7 +153,7 @@ void tEventFlags::clear1(int bit)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_end", tEventFlags_isSet1);
+INCLUDE_ASM("ai/all_in_one_ai_end", isSet1__11tEventFlagsi);
 #ifdef SKIP_ASM
 /**
  * Returns whether event flag @p bit is set in a 64-bit flag set (+0x0).
@@ -169,10 +169,10 @@ int tEventFlags::isSet1(int bit)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_end", tEventFlags_isJustChanged);
+INCLUDE_ASM("ai/all_in_one_ai_end", isJustChanged__11tEventFlagsi);
 #ifdef SKIP_ASM
 /**
- * Returns whether event flag @p bit is set in the second 64-bit set (+0x8), the one tEventFlags_clear1 fills.
+ * Returns whether event flag @p bit is set in the second 64-bit set (+0x8), the one tEventFlags::clear1 fills.
  *
  * @param bit  the flag number, 0-63
  * @return true when set

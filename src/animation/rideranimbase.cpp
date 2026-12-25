@@ -133,7 +133,7 @@ extern char str_error[];
 /**
  * Returns str_error.
  *
- * cRiderAnimBase_getAIAnimName calls it (passing the animation id, which it ignores), so every AI animation name in
+ * cRiderAnimBase::getAIAnimName calls it (passing the animation id, which it ignores), so every AI animation name in
  * this build is that string.
  *
  * @return str_error
@@ -144,7 +144,7 @@ extern "C" void *func_00311860(void) {
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_initAIAnimEventMap);
+INCLUDE_ASM("animation/rideranimbase", initAIAnimEventMap__14cRiderAnimBase);
 #ifdef SKIP_ASM
 extern "C" int cMemMan_alloc(int, char *, int, int);
 extern "C" void cAIAnimEventMap_initMaps(int);
@@ -165,7 +165,7 @@ void cRiderAnimBase::initAIAnimEventMap() {
 #endif
 
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_purgeAIAnimEventMap);
+INCLUDE_ASM("animation/rideranimbase", purgeAIAnimEventMap__14cRiderAnimBase);
 #ifdef SKIP_ASM
 extern "C" void operator_delete__FPi(int);
 
@@ -173,7 +173,7 @@ extern "C" void operator_delete__FPi(int);
  * Frees the shared AI animation event map and clears its pointer.
  *
  * Deletes cRiderAnimBase::AIAnimEventMap (operator delete) and sets it to 0; the undo of
- * cRiderAnimBase_initAIAnimEventMap.
+ * cRiderAnimBase::initAIAnimEventMap.
  */
 void cRiderAnimBase::purgeAIAnimEventMap() {
     operator_delete__FPi(cRiderAnimBase::AIAnimEventMap);
@@ -184,15 +184,15 @@ void cRiderAnimBase::purgeAIAnimEventMap() {
 extern "C" void *cAIAnimEventMap_getAnimPlayAttr(int animIndex);
 
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_cRiderAnimBase);
+INCLUDE_ASM("animation/rideranimbase", __14cRiderAnimBase);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
 
 /**
  * Constructs a rider animation player with six empty sequencers, in its reset state.
  *
- * Clears AnimModel, allocates the 0x30-byte "Sequencers" array (6 x 8 bytes, each cAnimSequencer_init'ed) into
- * Sequencer and calls cRiderAnimBase_reset().
+ * Clears AnimModel, allocates the 0x30-byte "Sequencers" array (6 x 8 bytes, each cAnimSequencer::init'ed) into
+ * Sequencer and calls cRiderAnimBase::reset().
  */
 cRiderAnimBase::cRiderAnimBase()
 {
@@ -212,7 +212,7 @@ INCLUDE_ASM("animation/rideranimbase", _$_14cRiderAnimBase);
 /**
  * Destroys a rider animation player: expires every sequence and frees the sequencers.
  *
- * Runs cAnimSequencer_expireAll() on each of the six sequencers and frees the Sequencer array with cMemMan_free().
+ * Runs cAnimSequencer::expireAll() on each of the six sequencers and frees the Sequencer array with cMemMan_free().
  */
 cRiderAnimBase::~cRiderAnimBase()
 {
@@ -242,7 +242,7 @@ extern "C" void cRiderAnimBase__cRiderAnimBase(cRiderAnimBase* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getSequencer);
+INCLUDE_ASM("animation/rideranimbase", getSequencer__14cRiderAnimBasei);
 #ifdef SKIP_ASM
 /**
  * Returns the address of animation sequencer @p slot of the rider animation (Sequencer + @p slot * 8).
@@ -256,7 +256,7 @@ int cRiderAnimBase::getSequencer(int slot)
 }
 #endif
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimSequencerName);
+INCLUDE_ASM("animation/rideranimbase", getAIAnimSequencerName__14cRiderAnimBasei);
 #ifdef SKIP_ASM
 /**
  * Returns the name of the sequencer that AI anim @p anim plays on.
@@ -274,7 +274,7 @@ int cRiderAnimBase::getAIAnimSequencerName(int anim)
 }
 #endif
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimName);
+INCLUDE_ASM("animation/rideranimbase", getAIAnimName__14cRiderAnimBasei);
 #ifdef SKIP_ASM
 // func_00311860 is matched as (void) but this caller passes the anim in $4.
 extern "C" const char* func_00311860_anim(int anim) __asm__("func_00311860");
@@ -292,7 +292,7 @@ const char* cRiderAnimBase::getAIAnimName(int anim)
 #endif
 
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_reset);
+INCLUDE_ASM("animation/rideranimbase", reset__14cRiderAnimBase);
 #ifdef SKIP_ASM
 /**
  * Resets the animation player: expires all sequences and returns to the default playback state.
@@ -348,7 +348,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getCurrentAnimSequence);
 /**
  * Returns the newest sequence playing on one of the rider's sequencers.
  *
- * cAnimSequencer_getSequence(&sequencers[@p i], 0), with the sequencer array at +0x50.
+ * cAnimSequencer::getSequence(&sequencers[@p i], 0), with the sequencer array at +0x50.
  *
  * @param i  the sequencer (On Tour tAIAnimSequencerID sid)
  * @return the sequence, or null
@@ -361,16 +361,16 @@ cAnimSequence* cRiderAnimBase::getCurrentAnimSequence(int i)
 #endif
 
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_changeHeadingOffset);
+INCLUDE_ASM("animation/rideranimbase", changeHeadingOffset__14cRiderAnimBasef);
 #ifdef SKIP_ASM
-extern "C" void cRiderAnimBase_changeOrientationOffset(cRiderAnimBase* self, tPose* xf);
+extern "C" void changeOrientationOffset__14cRiderAnimBaseRC5tPose(cRiderAnimBase* self, tPose* xf);
 
 /**
  * Turns the orientation offset of every playing sequence by an angle about the heading axis.
  *
  * Builds a transform with position t4vect_Origin and the rotation quaternion of -angle about t4vect_ZAxis
  * (half-angle sine and cosine from fSinCos) and applies it with
- * cRiderAnimBase_changeOrientationOffset().
+ * cRiderAnimBase::changeOrientationOffset().
  *
  * @param angle  the heading change (probably radians); applied with the opposite sign
  */
@@ -384,14 +384,14 @@ void cRiderAnimBase::changeHeadingOffset(float angle)
 #endif
 
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_changeOrientationOffset);
+INCLUDE_ASM("animation/rideranimbase", changeOrientationOffset__14cRiderAnimBaseRC5tPose);
 #ifdef SKIP_ASM
 /**
  * Applies a transform on top of the orientation offset of every sequence in the rider's six sequencers.
  *
  * For each sequence's offset (sequence +0x60): rotation = xf rotation * offset rotation, and position = xf
  * rotation applied to (offset position - t4vect_Origin), plus xf position. VU0 code. The OrientationOffset field
- * itself is not changed; cRiderAnimBase_changeHeadingOffset() calls this with a rotation about t4vect_ZAxis.
+ * itself is not changed; cRiderAnimBase::changeHeadingOffset() calls this with a rotation about t4vect_ZAxis.
  *
  * @param xf  transform to apply: a position, then a rotation quaternion
  */
@@ -412,12 +412,12 @@ void cRiderAnimBase::changeOrientationOffset(const tPose& xf)
 #endif
 
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_changeIsFlipped);
+INCLUDE_ASM("animation/rideranimbase", changeIsFlipped__14cRiderAnimBasei);
 #ifdef SKIP_ASM
 /**
  * Sets the flip flag (+0x80) of every playing sequence in all six sequencers to @p value.
  *
- * Only the sequences change; IsFlipped of the rider animation itself is not written (cRiderAnimBase_setIsFlipped sets that).
+ * Only the sequences change; IsFlipped of the rider animation itself is not written (cRiderAnimBase::setIsFlipped sets that).
  *
  * @param value  nonzero to mirror the animations
  */
@@ -438,12 +438,12 @@ void cRiderAnimBase::changeIsFlipped(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_removeAll);
+INCLUDE_ASM("animation/rideranimbase", removeAll__14cRiderAnimBasei);
 #ifdef SKIP_ASM
 /**
  * Stops everything on sequencer @p i: expires all its sequences and sets CurrentAnimID[@p i] to 0x1B6 (no anim).
  *
- * Uses cAnimSequencer_expireAll on Sequencer + @p i * 8. cRiderAnimBase_blendOutAll fades them out instead.
+ * Uses cAnimSequencer::expireAll on Sequencer + @p i * 8. cRiderAnimBase_blendOutAll fades them out instead.
  *
  * @param i  the sequencer slot, 0-5
  */
@@ -461,7 +461,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_blendOutAll);
 /**
  * Fades out everything one of the rider's sequencers is playing.
  *
- * On sequencer @p i: cAnimSequencer_removeAllEndTriggers (removeAllEndTriggers, id 0x3F), cAnimSequencer_fadeOutAndExpireAll (fadeOutAndExpireAll, @p blendOut), then its
+ * On sequencer @p i: cAnimSequencer::removeAllEndTriggers (removeAllEndTriggers, id 0x3F), cAnimSequencer::fadeOutAndExpireAll (fadeOutAndExpireAll, @p blendOut), then its
  * current AI anim becomes 0x1B6 (none).
  *
  * @param i  the sequencer (On Tour tAIAnimSequencerID sid)
@@ -487,7 +487,7 @@ struct cAnimSequence;
  * A zero @p blend expires everything first. Update rule 2 loops (cAnimSequencer_playAndLoop), others hold
  * (cAnimSequencer_playAndHold), with an end trigger 0x3F for rule 0 or when attribute word 2 is set. The new sequence
  * copies the rider's OrientationOffset, IsFlipped, FrameRateFactor and GraftMask, attribute word 6 (EndFadeTime) and
- * priority @p priority, and gets a timed trigger (cAnimSequence_addTrigger) per key frame of clip @p animid. Alone it
+ * priority @p priority, and gets a timed trigger (cAnimSequence::addTrigger) per key frame of clip @p animid. Alone it
  * fades in over attribute word 5 when that is nonzero; otherwise all older sequences fade out over @p blend, and one
  * already playing the same anim with the same transform hands its sub-anims, times, speeds and weight to the new one
  * unless @p isDupSeqAllowed allows a duplicate.
@@ -596,16 +596,16 @@ int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, bool isD
 #endif
 
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_updateAnimation);
+INCLUDE_ASM("animation/rideranimbase", updateAnimation__14cRiderAnimBasefi);
 #ifdef SKIP_ASM
-extern "C" void cRiderAnimBase_setupAnimation(cRiderAnimBase* self, int a1);
+extern "C" void setupAnimation__14cRiderAnimBasei(cRiderAnimBase* self, int a1);
 
 /**
  * Advances every playing animation sequence by a time step and re-blends the rider's pose.
  *
  * For each of the 6 sequencers (Sequencer), calls updateRule (vtable slot 2) with the sequencer, the sequence and @p
  * timescale; the next pointer (Next) is read first so the call may expire the sequence. Then
- * cRiderAnimBase_setupAnimation (setupAnimation) with @p animMinParts.
+ * cRiderAnimBase::setupAnimation (setupAnimation) with @p animMinParts.
  *
  * @param animMinParts  On Tour animMinParts: blend only the minimum parts
  * @param timescale  the time step (On Tour timescale)
@@ -627,12 +627,12 @@ void cRiderAnimBase::updateAnimation(float timescale, int animMinParts)
 #endif
 
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_expireAnimation);
+INCLUDE_ASM("animation/rideranimbase", expireAnimation__14cRiderAnimBase);
 #ifdef SKIP_ASM
 /**
  * Expires every sequence that has reached its end trigger.
  *
- * Collects up to 32 (sequence, sequencer) pairs whose event 0x3F is set (tEventFlags_isSet1 on the sequence's Events),
+ * Collects up to 32 (sequence, sequencer) pairs whose event 0x3F is set (tEventFlags::isSet1 on the sequence's Events),
  * then calls expireRule (vtable slot 3) on each. The release build drops On Tour's bound check on the 32-entry
  * list.
  */
@@ -662,15 +662,15 @@ void cRiderAnimBase::expireAnimation()
 #endif
 
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_setupAnimation);
+INCLUDE_ASM("animation/rideranimbase", setupAnimation__14cRiderAnimBasei);
 #ifdef SKIP_ASM
-extern "C" int cAnimSequencer_getAnimBlendFrames(void* seq, tAnimBlendFrame* out, int max);
+extern "C" int getAnimBlendFrames__14cAnimSequencerP15tAnimBlendFrame(void* seq, tAnimBlendFrame* out, int max);
 extern "C" void func_0030F2B0(void* model, int count, tAnimBlendFrame* states, int a3);
 
 /**
  * Blends the rider's model pose from the frames of all playing sequences.
  *
- * Fills a 64-entry frame array from each of the 6 sequencers (cAnimSequencer_getAnimBlendFrames, getAnimBlendFrames) and hands it to
+ * Fills a 64-entry frame array from each of the 6 sequencers (cAnimSequencer::getAnimBlendFrames, getAnimBlendFrames) and hands it to
  * func_0030F2B0 (On Tour cAnimModel::blend) on the model at +0x54.
  *
  * @param animMinParts  On Tour animMinParts: blend only the minimum parts
@@ -681,7 +681,7 @@ void cRiderAnimBase::setupAnimation(int animMinParts)
     tAnimBlendFrame states[0x40];
     for (int i = 0; i < 6; i++)
     {
-        n += cAnimSequencer_getAnimBlendFrames(&Sequencer[i], &states[n], 0x40 - n);
+        n += getAnimBlendFrames__14cAnimSequencerP15tAnimBlendFrame(&Sequencer[i], &states[n], 0x40 - n);
     }
     func_0030F2B0(AnimModel, n, states, animMinParts);
 }
@@ -698,7 +698,7 @@ extern int kAnimIDInvalid_animation_view __asm__("kAnimIDInvalid_animation");
  * Samples one frame of an AI animation on a scratch sequencer and returns its first blend state.
  *
  * Starts the anim on a local cAnimSequencer (cRiderAnimBase_onInput, no blend), sets sequence 0's track 0 time
- * (cAnimSequence_setSubAnimTime), gathers up to 64 states (cAnimSequencer_getAnimBlendFrames) and expires the scratch sequencer.
+ * (cAnimSequence::setSubAnimTime), gathers up to 64 states (cAnimSequencer::getAnimBlendFrames) and expires the scratch sequencer.
  *
  * Despite their names, @p startFrameTime is the clip and @p animid the time: On Tour's order is (anid, float
  * startFrameTime, tAnimID animid), and the int and the float travel in different registers.
@@ -706,7 +706,7 @@ extern int kAnimIDInvalid_animation_view __asm__("kAnimIDInvalid_animation");
  * @param anim            the AI anim to sample (On Tour tAIAnimID anid)
  * @param startFrameTime  the clip to play (On Tour tAnimID animid); kAnimIDInvalid (-1) means the AI anim's own
  *                        clip, found from its index (mapAIDToGAD) in cGameAnimMap::TheGameAnimMap->GameAnimMap
- * @param animid          the time to sample, given to cAnimSequence_setSubAnimTime (On Tour startFrameTime)
+ * @param animid          the time to sample, given to cAnimSequence::setSubAnimTime (On Tour startFrameTime)
  * @return the first 0x50-byte blend state (On Tour tAnimBlendFrame)
  */
 // Samples anim at time t on a scratch sequencer and returns the first resulting state.
@@ -723,7 +723,7 @@ tAnimBlendFrame cRiderAnimBase::getAIAnimFrame(int anim, float startFrameTime, i
     }
     onInput(&seq, anim, animid, true, 0.0f, 0);
     seq.getSequence(0)->setSubAnimTime(0, startFrameTime);
-    cAnimSequencer_getAnimBlendFrames(&seq, (tAnimBlendFrame*)states, 0x40);
+    getAnimBlendFrames__14cAnimSequencerP15tAnimBlendFrame(&seq, (tAnimBlendFrame*)states, 0x40);
     seq.expireAll();
     return states[0];
 }
@@ -878,7 +878,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getCurrentAnimFramePercent
 /**
  * Returns how far the newest sequence of sequencer @p i has played: its first sub-animation's time over its length.
  *
- * Takes sequence 0 (cAnimSequencer_getSequence) of Sequencer[@p i] and divides its time (+0x8) by its total time
+ * Takes sequence 0 (cAnimSequencer::getSequence) of Sequencer[@p i] and divides its time (+0x8) by its total time
  * (+0x10). There is no check for an empty sequencer.
  *
  * @param i  the sequencer slot, 0-5
@@ -898,7 +898,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_isCurrentAnimEndFlag);
 /**
  * Tells whether the animation a rider sequencer is playing has reached its end.
  *
- * Reads +0xC0 of cAnimSequencer_getSequence(&sequencers[@p i], 0) without a null check (the release build drops On
+ * Reads +0xC0 of cAnimSequencer::getSequence(&sequencers[@p i], 0) without a null check (the release build drops On
  * Tour's assert).
  *
  * @param i  the sequencer (On Tour tAIAnimSequencerID sid)
@@ -920,9 +920,9 @@ struct cAnimSequence;
  * Replaces sequence @p node with AI anim @p anim, carrying the old sequence's blend weight and fade over.
  *
  * Saves the node's CurrentWeight (+0x94), TargetWeight (+0x98) and WeightTimer (+0x9C, the fade time left), expires it
- * (cAnimSequencer_expire), plays @p anim with cRiderAnimBase_play(anim, 0, -1 = default blend), then gives the new
+ * (cAnimSequencer::expire), plays @p anim with cRiderAnimBase_play(anim, 0, -1 = default blend), then gives the new
  * first sequence of @p seq the old current weight as both current and target weight and, if a fade was running,
- * restarts it with cAnimSequence_fadeWeight(old target, old time left).
+ * restarts it with cAnimSequence::fadeWeight(old target, old time left).
  *
  * @param seq  the sequencer the sequence plays on
  * @param node  the sequence to replace
@@ -953,7 +953,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_playBlendIn);
 /**
  * Clears event bit 63 of sequence @p sequence's event flags (+0xB0) and plays AI anim @p anim with the default blend-in.
  *
- * The bit is cleared with tEventFlags_clear1 (the same clear-and-mark-changed operation as tEventFlags_clear); the anim starts
+ * The bit is cleared with tEventFlags::clear1 (the same clear-and-mark-changed operation as tEventFlags_clear); the anim starts
  * with cRiderAnimBase_play(anim, 0, -1). Unlike cRiderAnimBase_playInto the old sequence is left to blend out.
  *
  * @param sequencer  the sequencer the sequence plays on (unused)

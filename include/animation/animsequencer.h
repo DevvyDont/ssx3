@@ -7,10 +7,10 @@
 // cAnimSequence: one playing animation sequence of a cAnimSequencer: up to three blended sub-animations, an
 // orientation offset, flip / priority / bone mask, weight fading, time triggers and the event flags they raise.
 // cAnimSequencer (8 bytes: NumPlaying, PlayList) keeps its sequences in a list linked through Next;
-// cAnimSequencer_newSequence allocates each one: cAnimSequence_cAnimSequence(cMemMan_alloc(0xD0, "AnimSequence",
+// cAnimSequencer::newSequence allocates each one: cAnimSequence::cAnimSequence(cMemMan_alloc(0xD0, "AnimSequence",
 // 0x20000000, 0), sequenceID).
 //
-// Size 0xD0: [R] that allocation; the last member is Next (0xC8, cAnimSequencer_appendSequence / expire / expireAll),
+// Size 0xD0: [R] that allocation; the last member is Next (0xC8, cAnimSequencer::appendSequence / expire / expireAll),
 // then tail padding to the 16-byte alignment of OrientationOffset (tPose). On Tour's size is also 0xD0. No base
 // class, no virtual functions. EA's source: d:/ssx/code/source/animation/animsequencer.cpp, header
 // ../source/animation/animsequencer.h (preview strings). Retail methods: unit animation/animsequencer 0x00313508-
@@ -43,7 +43,7 @@ struct tSubAnim {
     int Type;               // 0x18 [O] eSequenceType; [U] setSubAnimType stores it; setSubAnim 0
 #ifdef __cplusplus
     // [O] On Tour's tSubAnim lists a default constructor (its AnimID is a tAnimID, whose empty constructor is
-    // user-declared); [R] cAnimSequence_cAnimSequence and cAnimSequencer_readFromReplayFrame's `new cAnimSequence`
+    // user-declared); [R] cAnimSequence::cAnimSequence and cAnimSequencer::readFromReplayFrame's `new cAnimSequence`
     // still run the dead array-constructor loop over SubAnims (li 2, li -1), which only a non-POD element type
     // produces.
     tSubAnim() {}
@@ -81,11 +81,10 @@ struct tEventFlags {
     ulong IsSet;                    // 0x0 [O]; [P] isSet / clear: ld 0x0
     ulong IsJustChanged;            // 0x8 [O]; [P] isJustChanged / clear: ld/sd 0x8
 
-    // Methods bound to their retail symbols by asm labels.
     bool isJustSet(int bit) { return isSet1(bit) && isJustChanged(bit); }
-    int isSet1(int bit) __asm__("tEventFlags_isSet1");
-    int isJustChanged(int bit) __asm__("tEventFlags_isJustChanged");
-    void clear1(int bit) __asm__("tEventFlags_clear1");
+    int isSet1(int bit);
+    int isJustChanged(int bit);
+    void clear1(int bit);
 };
 
 CHECK_OFFSET(tEventFlags, IsSet, 0x0);
@@ -120,38 +119,38 @@ struct cAnimSequence {
     int EndEvent;                   // 0x0C0 [O] bool; [R] ctor 0; [U] setEndTriggers / updateSubAnim store it
     int CheckTriggersAtCurrentFrame; // 0x0C4 [O] bool (On Tour 0xC1); [R] ctor 0; [U] setSubAnim / setSubAnimTime
                                     //       set 1, updateSubAnim tests and clears it
-    cAnimSequence* Next;            // 0x0C8 [O] (On Tour 0xC4); [U] cAnimSequencer_appendSequence links through it,
-                                    //       cAnimSequencer_expire / expireAll walk it
+    cAnimSequence* Next;            // 0x0C8 [O] (On Tour 0xC4); [U] cAnimSequencer::appendSequence links through it,
+                                    //       cAnimSequencer::expire / expireAll walk it
     char unk_0CC[0x4];              // 0x0CC tail padding (16-byte alignment from tPose)
 
     // Methods bound to their retail symbols by asm labels.
-    void fadeWeight(float targetWeight, float time) __asm__("cAnimSequence_fadeWeight__FP13cAnimSequenceff");
-    void fadeOutAndExpire(float time) __asm__("cAnimSequence_fadeOutAndExpire");
-    void addTrigger(float weight, int key) __asm__("cAnimSequence_addTrigger");
-    void addEndTrigger(int key) __asm__("cAnimSequence_addEndTrigger");
-    void removeTrigger(int id, float time) __asm__("cAnimSequence_removeTrigger");
-    void removeEndTrigger(int key) __asm__("cAnimSequence_removeEndTrigger");
-    void removeAllTriggers() __asm__("cAnimSequence_removeAllTriggers");
+    void fadeWeight(float targetWeight, float time);
+    void fadeOutAndExpire(float time);
+    void addTrigger(float weight, int key);
+    void addEndTrigger(int key);
+    void removeTrigger(int id, float time);
+    void removeEndTrigger(int key);
+    void removeAllTriggers();
     void setSubAnim(int i, int anim) __asm__("cAnimSequence_setSubAnim");
-    void setSubAnimTime(int index, float val) __asm__("cAnimSequence_setSubAnimTime");
-    void setSubAnimTimeScale(int index, float fparg0) __asm__("cAnimSequence_setSubAnimTimeScale");
-    void setSubAnimWeight(int index, float val) __asm__("cAnimSequence_setSubAnimWeight");
-    void setSubAnimType(int index, int val) __asm__("cAnimSequence_setSubAnimType");
-    void resetSubAnim(int index) __asm__("cAnimSequence_resetSubAnim");
-    float getNetWeight(int i) __asm__("cAnimSequence_getNetWeight");
-    void checkTriggers(float from, float to) __asm__("cAnimSequence_checkTriggers");
-    void checkTriggersAtTime(float time) __asm__("cAnimSequence_checkTriggersAtTime");
-    void setEndTriggers() __asm__("cAnimSequence_setEndTriggers");
-    int updateSubAnim(int i, float dt) __asm__("cAnimSequence_updateSubAnim");
-    bool updateWeight(float dt) __asm__("cAnimSequence_updateWeight");
+    void setSubAnimTime(int index, float val);
+    void setSubAnimTimeScale(int index, float fparg0);
+    void setSubAnimWeight(int index, float val);
+    void setSubAnimType(int index, int val);
+    void resetSubAnim(int index);
+    float getNetWeight(int i);
+    void checkTriggers(float from, float to);
+    void checkTriggersAtTime(float time);
+    void setEndTriggers();
+    int updateSubAnim(int i, float dt);
+    bool updateWeight(float dt);
     void setWeight(float weight) { TargetWeight = weight; CurrentWeight = weight; }
     bool isEventSet(int event) { return Events.isSet1(event); }
     bool isEventJustSet(int event) { return Events.isSet1(event) && Events.isJustChanged(event); }
-    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cAnimSequence_writeToReplayFrame");
+    void writeToReplayFrame(cBxReplayFrame* stream);
 
-    // [O] cAnimSequence(int sequenceID); [R] cAnimSequencer_newSequence calls it out of line. The default one is the
-    // implicit constructor cAnimSequencer_readFromReplayFrame inlines (only the dead SubAnims loop).
-    cAnimSequence(int sequenceID) __asm__("cAnimSequence_cAnimSequence");
+    // [O] cAnimSequence(int sequenceID); [R] cAnimSequencer::newSequence calls it out of line. The default one is the
+    // implicit constructor cAnimSequencer::readFromReplayFrame inlines (only the dead SubAnims loop).
+    cAnimSequence(int sequenceID);
     cAnimSequence() {}
 };
 
@@ -189,15 +188,15 @@ CHECK_OFFSET(tAnimSourceFrame, Time, 0x4);
 CHECK_SIZE(tAnimSourceFrame, 0x8);
 
 // One weighted animation frame for the model blend (On Tour struct tAnimBlendFrame, 0x50; [O] getAnimBlendFrames(
-// tAnimBlendFrame* frames, int max), cRiderAnimBase::getAIAnimFrame returns one). cAnimSequencer_getAnimBlendFrames
-// writes one per active sub-animation of each playing sequence; cRiderAnimBase_setupAnimation gathers up to 64 from the
-// six sequencers on the stack and passes them to the model blend (func_0030F2B0, On Tour cAnimModel::blend).
+// tAnimBlendFrame* frames, int max), cRiderAnimBase::getAIAnimFrame returns one). cAnimSequencer::getAnimBlendFrames
+// writes one per active sub-animation of each playing sequence; cRiderAnimBase::setupAnimation gathers up to 64 from
+// the six sequencers on the stack and passes them to the model blend (func_0030F2B0, On Tour cAnimModel::blend).
 // Size 0x50 [U]: the 0x50 stride of those arrays (views sAnimState_00312598 / sAnimState_00312660 / sSeqState_314418);
 // 16-byte aligned (tPose; getAIAnimFrame returns it by value with lq/sq). [Staged by views group A.]
 struct tAnimBlendFrame {
     tAnimSourceFrame SourceFrame;   // 0x00 [O]; [U] getAnimBlendFrames: the sub-animation's AnimID and Time
     int Priority;                   // 0x08 [O]; [U] getAnimBlendFrames copies cAnimSequence::Priority
-    float Weight;                   // 0x0C [O]; [U] getAnimBlendFrames stores cAnimSequence_getNetWeight
+    float Weight;                   // 0x0C [O]; [U] getAnimBlendFrames stores cAnimSequence::getNetWeight
     ulong Mask;                     // 0x10 [O] (unsigned long long; 64-bit on the EE); [U] getAnimBlendFrames copies
                                     //       cAnimSequence::Mask (ld/sd)
     char unk_018[0x8];              // 0x18 alignment of the 16-byte tPose (On Tour has the same gap)
@@ -207,7 +206,7 @@ struct tAnimBlendFrame {
     char unk_044[0xC];              // 0x44 tail padding to the 16-byte alignment
 #ifdef __cplusplus
     // Not in On Tour's DWARF (it lists no member functions for these structs); retail's 0x40-element stack arrays in
-    // cRiderAnimBase_setupAnimation / cRiderAnimBase_getAIAnimFrame keep an (empty) array-constructor loop, which only
+    // cRiderAnimBase::setupAnimation / cRiderAnimBase_getAIAnimFrame keep an (empty) array-constructor loop, which only
     // a non-POD element type produces (the unit views carry the same empty constructor). Possibly implicit in EA's
     // code (a constructor on tPose's members); keep it until that is known.
     tAnimBlendFrame() {}
@@ -223,14 +222,14 @@ CHECK_OFFSET(tAnimBlendFrame, IsFlipped, 0x40);
 CHECK_SIZE(tAnimBlendFrame, 0x50);
 
 // cAnimSequencer (On Tour: 0x8, NumPlaying + PlayList, no base, no virtuals). cRiderAnimBase owns 6 of them in one
-// block: [R] its ctor allocates 0x30 bytes tagged "Sequencers" (6 x 8) and runs cAnimSequencer_init__FPv on each
+// block: [R] its ctor allocates 0x30 bytes tagged "Sequencers" (6 x 8) and runs cAnimSequencer::init on each
 // (animation/rideranimbase.h: cRiderAnimBase::Sequencer, +0x50). Size 0x8 [R]: that allocation; init writes 0x0 and 0x4.
 // Retail methods: unit animation/animsequencer 0x003142E8 (init) .. 0x00314880 (readFromReplayFrame).
 // [P]: no preview evidence (tools/layout_xlate.py pairs no cAnimSequencer method).
 struct cBxReplayFrame;
 
 struct cAnimSequencer {
-    int NumPlaying;                 // 0x0 [O]; [R] cAnimSequencer_init__FPv 0; [U] newSequence / appendSequence +1,
+    int NumPlaying;                 // 0x0 [O]; [R] cAnimSequencer::init 0; [U] newSequence / appendSequence +1,
                                     //       removeSequence / expire / expireAll -1; writeToReplayFrame serializes it (4 bytes)
                                     //       and walks that many sequences; readFromReplayFrame zeroes it and appends
     cAnimSequence* PlayList;        // 0x4 [O]; [R] init 0; [U] newSequence pushes at the head, appendSequence links at the
@@ -238,22 +237,22 @@ struct cAnimSequencer {
                                     //       getAnimBlendFrames / fadeOutAndExpireAll / removeAllEndTriggers walk it
 
     // Methods bound to their retail symbols by asm labels.
-    void appendSequence(cAnimSequence* node) __asm__("cAnimSequencer_appendSequence");
-    void expire(cAnimSequence* node) __asm__("cAnimSequencer_expire");
-    void* newSequence(int sequenceID) __asm__("cAnimSequencer_newSequence");
-    int getAnimBlendFrames(tAnimBlendFrame* out) __asm__("cAnimSequencer_getAnimBlendFrames");
+    void appendSequence(cAnimSequence* node);
+    void expire(cAnimSequence* node);
+    void* newSequence(int sequenceID);
+    int getAnimBlendFrames(tAnimBlendFrame* out);
     void* playAndHold(int sequenceID, int anim, float val) __asm__("cAnimSequencer_playAndHold");
-    void expireAll() __asm__("cAnimSequencer_expireAll");
-    void fadeOutAndExpireAll(float time) __asm__("cAnimSequencer_fadeOutAndExpireAll");
-    cAnimSequence* getSequence(int index) __asm__("cAnimSequencer_getSequence__FP14cAnimSequenceri");
-    bool isPlaying(int id) __asm__("cAnimSequencer_isPlaying");
-    int getPosition(int id) __asm__("cAnimSequencer_getPosition");
-    void removeSequence(cAnimSequence* node) __asm__("cAnimSequencer_removeSequence");
+    void expireAll();
+    void fadeOutAndExpireAll(float time);
+    cAnimSequence* getSequence(int index);
+    bool isPlaying(int id);
+    int getPosition(int id);
+    void removeSequence(cAnimSequence* node);
     void* playAndLoop(int sequenceID, int anim, float val) __asm__("cAnimSequencer_playAndLoop");
-    void removeAllEndTriggers(int trig) __asm__("cAnimSequencer_removeAllEndTriggers");
-    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cAnimSequencer_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cAnimSequencer_readFromReplayFrame");
-    void init() __asm__("cAnimSequencer_init__FPv");
+    void removeAllEndTriggers(int trig);
+    void writeToReplayFrame(cBxReplayFrame* stream);
+    void readFromReplayFrame(cBxReplayFrame* stream);
+    void init();
 };
 
 CHECK_OFFSET(cAnimSequencer, NumPlaying, 0x0);

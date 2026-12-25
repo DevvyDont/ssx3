@@ -639,7 +639,7 @@ INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onUpdate);
  *
  * Until mbModelVisible is set it takes the user's FE rider (cFERiderManager_getHuman1 on RealFE's mRiderManager).
  * When the rider's mCharID is below 10 and mDoneLoadingTextures and mCompiledModel are both set, it sets the rider's
- * mAnimateBoard, resets its animation (mpRiderAnim, cRiderAnimBase_reset) and plays animation 436
+ * mAnimateBoard, resets its animation (mpRiderAnim, cRiderAnimBase::reset) and plays animation 436
  * (cRiderAnimBase_play, blend -1), places it at (-228, -205, 63) turned 1.0821 rad (62 degrees) about Z (the X and Y
  * turns are 0; fSinCos gives the sines) with cFERider_setPose, shows it (cFERiderManager_setHumanVisible with 1) and
  * sets mbModelVisible. onUpdate slot (+0x64) of the vtable cFEStateUberTrick_vtbl.

@@ -37,7 +37,7 @@ enum tGameAnimID {
 
 // EA's animation clip id (On Tour struct tAnimID, 0x4: unsigned int SourceID : 8, AnimID : 24): the low byte is the
 // bank / source, the upper 24 bits the clip index in it. kAnimIDInvalid (-1) is "no clip". [Staged by views group A.]
-// [U] cGameAnimMap_addSource builds one per bank clip (SourceID = the bank's kind, AnimID = i) and passes it by value
+// [U] cGameAnimMap::addSource builds one per bank clip (SourceID = the bank's kind, AnimID = i) and passes it by value
 // to cGameAnimMap_setMap; the readers split GameAnimMap[gad] the same way (& 0xFF, >> 8). EA's class has a
 // user-declared empty constructor: cGameAnimMap's ctor still emits the (dead) array constructor loop over GameAnimMap
 // (`new (this) tAnimID[518]`), which only a non-POD element type produces.
@@ -70,18 +70,18 @@ struct cGameAnimMap {
                                     //       getAIAnimFrame / getAIAnimDuration / getAIAnimEventTime read [gad]
 
     // Methods bound to their retail symbols by asm labels.
-    void initMap() __asm__("cGameAnimMap_initMap");
-    void addSource(int kind, cAdfDataSource* list) __asm__("cGameAnimMap_addSource");
-    char* getAnimName(void* value) __asm__("cGameAnimMap_getAnimName");
-    int lookupGAD(unsigned int hash) __asm__("cGameAnimMap_lookupGAD");
-    void remSource(cAdfDataSource* list) __asm__("cGameAnimMap_remSource");
+    void initMap();
+    void addSource(int kind, cAdfDataSource* list);
+    char* getAnimName(void* value);
+    int lookupGAD(unsigned int hash);
+    void remSource(cAdfDataSource* list);
     void setMap(unsigned int hash, void* value) __asm__("cGameAnimMap_setMap");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cGameAnimMap();
     ~cGameAnimMap();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    void testResolve() __asm__("cGameAnimMap_testResolve__Fv");
+    void testResolve();
 
     static cGameAnimMap* TheGameAnimMap __asm__("cGameAnimMap_TheGameAnimMap");
     static char* GameAnimNames[] __asm__("cGameAnimMap_GameAnimNames");

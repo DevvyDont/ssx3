@@ -47,7 +47,7 @@ struct sWSSlot8 {
  * Nulls the bone matrices unk_030, unk_034 and unk_038, bones, parts, partIndex, boneChannelIndex, localPos and
  * localRot, zeroes numParts, unk_03C, the words at +0x12C and +0x130 and the second word of each lodInfo entry, and
  * sets unk_140 to (1, 1, 1, 1). feridermanager allocates 352 bytes tagged "AnimModel" for it, then calls
- * cAnimModel_init with (100, 15).
+ * cAnimModel::init with (100, 15).
  */
 cAnimModel::cAnimModel()
 {
@@ -166,7 +166,7 @@ cAnimModel::~cAnimModel()
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_init);
+INCLUDE_ASM("animation/animmodel", init__10cAnimModelii);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
 
@@ -278,13 +278,13 @@ extern "C" int compareAnimModelPartIds(void* self, void* other)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_setScale);
+INCLUDE_ASM("animation/animmodel", setScale__10cAnimModelff);
 #ifdef SKIP_ASM
 /**
  * Sets the model's scale vector unk_140 to (length, width, width, 1).
  *
- * cAnimModel_transform() scales the local bone positions by it, the skeleton build scales the second matrix
- * set by it and cAnimModel_render() passes its y to the draw call.
+ * cAnimModel::transform() scales the local bone positions by it, the skeleton build scales the second matrix
+ * set by it and cAnimModel::render() passes its y to the draw call.
  *
  * @param lengthScale  scale along x
  * @param widthScale  scale along y and z
@@ -303,13 +303,13 @@ void cAnimModel::setScale(float lengthScale, float widthScale)
 INCLUDE_ASM("animation/animmodel", cAnimModel_compile);
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_enablePart);
+INCLUDE_ASM("animation/animmodel", enablePart__10cAnimModelii);
 #ifdef SKIP_ASM
 /**
  * Enables model part number @p i: ORs the part's mask into the model's mask and marks LOD slot @p channel used.
  *
  * Does nothing when @p i > maxPartIndex, partIndex is null or partIndex[i] is negative (no such part). A negative
- * @p channel marks all four lods[] slots used. cAnimModel_disablePart is the reverse; ai/rider uses both to show and hide parts.
+ * @p channel marks all four lods[] slots used. cAnimModel::disablePart is the reverse; ai/rider uses both to show and hide parts.
  *
  * @param i  the part number (index into partIndex)
  * @param channel  the LOD slot 0-3 to enable, or negative for all four
@@ -346,14 +346,14 @@ void cAnimModel::enablePart(int i, int channel)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_disablePart);
+INCLUDE_ASM("animation/animmodel", disablePart__10cAnimModelii);
 #ifdef SKIP_ASM
 /**
  * Disables model part number @p i: clears the part's mask bits from the model's mask and its LOD slot @p channel.
  *
  * Does nothing when @p i > maxPartIndex, partIndex is null or partIndex[i] is negative. A negative @p channel clears
  * used on all four lods[] slots; a single slot is cleared alone, and if any other slot of the part is still used the
- * part's mask is OR'd back into the model's mask. Reverse of cAnimModel_enablePart.
+ * part's mask is OR'd back into the model's mask. Reverse of cAnimModel::enablePart.
  *
  * @param i  the part number (index into partIndex)
  * @param channel  the LOD slot 0-3 to disable, or negative for all four
@@ -398,7 +398,7 @@ void cAnimModel::disablePart(int i, int channel)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_disableAllParts);
+INCLUDE_ASM("animation/animmodel", disableAllParts__10cAnimModel);
 #ifdef SKIP_ASM
 /**
  * Disables every part of the model: clears used on all four lods[] slots of each of the numParts parts and zeroes mask.
@@ -417,7 +417,7 @@ void cAnimModel::disableAllParts()
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_isPartEnabled);
+INCLUDE_ASM("animation/animmodel", isPartEnabled__C10cAnimModelii);
 #ifdef SKIP_ASM
 /**
  * Tells whether a model part is drawn at a given level of detail.
@@ -439,7 +439,7 @@ bool cAnimModel::isPartEnabled(int partID, int lod) const
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_setModelPartVariant);
+INCLUDE_ASM("animation/animmodel", setModelPartVariant__10cAnimModelii);
 #ifdef SKIP_ASM
 /**
  * Picks which variant a model part shows and enables it at every level of detail.
@@ -476,7 +476,7 @@ void cAnimModel::setModelPartVariant(int i, int variant)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_addAnimMinPart);
+INCLUDE_ASM("animation/animmodel", addAnimMinPart__10cAnimModeli);
 #ifdef SKIP_ASM
 /**
  * Adds a part's bone mask to the model's second part mask (unk_158).
@@ -1144,7 +1144,7 @@ extern "C" void func_0030F2B0(cAnimModel* self, int nLayers, sAnimLayer_F2B0* la
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_setSkelMatrix);
+INCLUDE_ASM("animation/animmodel", setSkelMatrix__10cAnimModeliP14sAnimModelBone);
 #ifdef SKIP_ASM
 /**
  * Builds one bone's skeleton matrices from its pose with VU0 macro code.
@@ -1240,7 +1240,7 @@ void cAnimModel::setSkelMatrix(int i, sAnimModelBone* animModelBone)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_transform);
+INCLUDE_ASM("animation/animmodel", transform__10cAnimModelPC5tPose);
 #ifdef SKIP_ASM
 // Child transform = parent transform a composed with local transform b.
 static inline sAnimModelBone amCombine_0200(const sAnimModelBone& a, const sAnimModelBone& b)
@@ -1292,12 +1292,12 @@ void cAnimModel::transform(const tPose* poses)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("animation/animmodel", cAnimModel_buildSkelMatrices);
+INCLUDE_ASM("animation/animmodel", buildSkelMatrices__10cAnimModel);
 #ifdef SKIP_ASM
 /**
  * Builds the skeleton matrices of every bone from its world transform.
  *
- * cAnimModel_setSkelMatrix writes unk_030[i] from the bone's rotation and position, and unk_034[i] as that matrix with
+ * cAnimModel::setSkelMatrix writes unk_030[i] from the bone's rotation and position, and unk_034[i] as that matrix with
  * its rows scaled by unk_140 (probably On Tour's getSkelMatrices and getSkelMatricesScaled).
  */
 void cAnimModel::buildSkelMatrices()
@@ -1311,7 +1311,7 @@ void cAnimModel::buildSkelMatrices()
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_transformHotSpot);
+INCLUDE_ASM("animation/animmodel", transformHotSpot__10cAnimModelii);
 #ifdef SKIP_ASM
 /**
  * Returns point @p index of the part whose id is @p id, transformed by its bone matrix, or t4vect_Origin if none.
@@ -1404,7 +1404,7 @@ void cAnimModel::applyOffset(t4Vector* offset)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_render);
+INCLUDE_ASM("animation/animmodel", render__10cAnimModelibi);
 #ifdef SKIP_ASM
 struct sAmMat_0640;
 
@@ -1548,7 +1548,7 @@ void cAnimModel::render(int lod, bool x, int y)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_rendershadow);
+INCLUDE_ASM("animation/animmodel", rendershadow__10cAnimModeliRC5tARGBT2);
 #ifdef SKIP_ASM
 struct sAmMat_0948;
 
@@ -1695,7 +1695,7 @@ void cAnimModel::rendershadow(int lod, const tARGB& boardcol, const tARGB& shdwc
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_getBoneSkelIndex);
+INCLUDE_ASM("animation/animmodel", getBoneSkelIndex__10cAnimModeliPCc);
 #ifdef SKIP_ASM
 struct sAmItem50 {
     char name[0x50];
@@ -1775,7 +1775,7 @@ ulong cAnimModel::getGraftMask(int idx, const char* names)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_writeToReplayFrame);
+INCLUDE_ASM("animation/animmodel", writeToReplayFrame__10cAnimModelP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Writes the model's bone transforms (numBones x 0x20 bytes) to a replay frame.
@@ -1792,7 +1792,7 @@ void cAnimModel::writeToReplayFrame(cBxReplayFrame* data)
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel_readFromReplayFrame);
+INCLUDE_ASM("animation/animmodel", readFromReplayFrame__10cAnimModelP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Reads the model's bone transforms (numBones x 0x20 bytes) back from a replay frame.

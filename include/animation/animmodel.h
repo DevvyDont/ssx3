@@ -19,7 +19,7 @@ struct tARGB;
 struct tTextureRef;             // render/ps2graphicsman.h
 
 // A blended-matrix table (On Tour struct tBlendedMatrixTable, 0x8: NumEntries, Table): [O] On Tour's
-// tModelPartVariant::BlendTable; [U] cAnimModel_render / cAnimModel_rendershadow pass Table and NumEntries to
+// tModelPartVariant::BlendTable; [U] cAnimModel::render / cAnimModel::rendershadow pass Table and NumEntries to
 // GenerateBlendedMatrices as its blendedMatrixTranslationTable and numMatrices (On Tour's parameter names).
 struct sAnimModelLodInfo {
     int NumEntries;             // 0x0 [O] tBlendedMatrixTable::NumEntries
@@ -30,14 +30,14 @@ struct sAnimModelLodInfo {
 // One LOD's entry for one ref index: the source part block and its data (addModelPartLOD). [O] On Tour's
 // tModelPartVariant (0x10: Header, Data, BlendTable).
 struct sAnimModelLodRef {
-    char* part;     // 0x0 source part block (non-null = drawable, cAnimModel_render)
+    char* part;     // 0x0 source part block (non-null = drawable, cAnimModel::render)
     char* data;     // 0x4 part + 0x60
     sAnimModelLodInfo BlendTable; // 0x8 [O] tModelPartVariant::BlendTable; [U] passed to the renderer's
-                                  //     GenerateBlendedMatrices (cAnimModel_render)
+                                  //     GenerateBlendedMatrices (cAnimModel::render)
 };
 
 // A part's LOD slot. The 4 slots double as the part's "channels": enabling a part sets used on all 4
-// (cAnimModel_enablePart), drawing checks the slot of the requested LOD (cAnimModel_render).
+// (cAnimModel::enablePart), drawing checks the slot of the requested LOD (cAnimModel::render).
 struct sAnimModelLod {
     bool used;                  // 0x0
     sAnimModelLodRef* refs;     // 0x4 numLodRefs entries (cAnimModel_addModelPartLOD)
@@ -52,19 +52,19 @@ struct sAnimModelPart {
     enum { kPartBoard = 2 };
 
     int id;                     // 0x00 = the source part's signed byte at +0x52; 2 (or 1..2) picks the draw argument
-    int firstBone;              // 0x04 first bone of this part (cAnimModel_applyOffset start + j; cAnimModel_getBoneSkelIndex returns firstBone + i)
+    int firstBone;              // 0x04 first bone of this part (cAnimModel_applyOffset start + j; cAnimModel::getBoneSkelIndex returns firstBone + i)
     int PartMorphOffset;        // 0x08 [O] tModelPartRef::PartMorphOffset
     int PartMorphIndex;         // 0x0C [O] tModelPartRef::PartMorphIndex; [U] the part's first morph channel bit
                                 //      (numBones + it); >= 0 when the part has one (cAnimModel_getGraftMask "morph")
-    ulong mask;                 // 0x10 64-bit bone/channel mask OR'd into cAnimModel::mask (cAnimModel_enablePart)
+    ulong mask;                 // 0x10 64-bit bone/channel mask OR'd into cAnimModel::mask (cAnimModel::enablePart)
     sAnimModelLod lods[4];      // 0x18
-    char* boneNames;            // 0x38 numBones names of 0x50 bytes (cAnimModel_getBoneSkelIndex, cAnimModel_getGraftMask)
+    char* boneNames;            // 0x38 numBones names of 0x50 bytes (cAnimModel::getBoneSkelIndex, cAnimModel_getGraftMask)
     char* HotSpots;               // 0x3C data + src[0x1C] (addModelPartLOD)
     char* MorphTargInfo;        // 0x40 [O] tModelPartRef::MorphTargInfo (tMdfMorphTargetInfo*); [U] data + src[0x2C]
     int numBones;               // 0x44 = (short)src[0x4A]; loop bound over this part's bones and names
     int NumHotSpots;            // 0x48 [O] tModelPartRef::NumHotSpots (after NumBones); [U] = (short)src[0x4E]
     int NumMorphTargs;          // 0x4C [O] tModelPartRef::NumMorphTargs; [U] = (short)src[0x50]
-    int refIndex;               // 0x50 which lods[].refs entry is current (addModelPartLOD, cAnimModel_setModelPartVariant)
+    int refIndex;               // 0x50 which lods[].refs entry is current (addModelPartLOD, cAnimModel::setModelPartVariant)
     int unk_54;
 };
 
@@ -82,28 +82,29 @@ struct tAnimBlendFrame;    // animation/animsequencer.h
 
 struct cAnimModel {
     /* 0x000 */ int MaxModelParts;          // [O] cAnimModel::MaxModelParts (init(int maxModels, int maxModelVariants));
-                                            //     [R] cAnimModel_init stores its count here and allocates count * 0x58 parts
+                                            //     [R] cAnimModel::init stores its count here and allocates count * 0x58 parts
                                             //     (view cAnimModel_init_sPool count) [lstruct L2]
     /* 0x004 */ int numLodRefs;             // refs per LOD slot (addModelPartLOD allocates this many)
     /* 0x008 */ int numParts;               // loop bound over parts everywhere
     /* 0x00C */ sAnimModelPart* parts;
     /* 0x010 */ int numBones;               // bones/matrices count; also the first channel bit (cAnimModel_getGraftMask)
-    /* 0x014 */ int maxPartIndex;           // i > this -> no such part (cAnimModel_enablePart, cAnimModel_getGraftMask)
+    /* 0x014 */ int maxPartIndex;           // i > this -> no such part (cAnimModel::enablePart,
+                                            //       cAnimModel_getGraftMask)
     /* 0x018 */ int AllowVariance;          // [O] cAnimModel::AllowVariance (bool there); [R] cAnimModel_compile stores
                                             //     its second argument here (On Tour compile(bool allowVariance));
                                             //     [U] nonzero: draw each part's current variant, else one call with
-                                            //     lodInfo (cAnimModel_render)
+                                            //     lodInfo (cAnimModel::render)
     /* 0x01C */ int* partIndex;             // part number -> index into parts, < 0 = none
     /* 0x020 */ int* boneChannelIndex;      // per-bone first-component index into the channel data (func_0030ECD8: first = arr[k] - arr[firstBone])
-    /* 0x024 */ t4Vector* localPos;         // numBones local bone positions, scaled componentwise by ScaleVect (cAnimModel_transform)
-    /* 0x028 */ tQuaternion* localRot;      // numBones local bone rotation quaternions (cAnimModel_transform)
-    /* 0x02C */ sAnimModelBone* bones;      // numBones of them; streamed as numBones << 5 bytes (cAnimModel_writeToReplayFrame)
+    /* 0x024 */ t4Vector* localPos;         // numBones local bone positions, scaled componentwise by ScaleVect (cAnimModel::transform)
+    /* 0x028 */ tQuaternion* localRot;      // numBones local bone rotation quaternions (cAnimModel::transform)
+    /* 0x02C */ sAnimModelBone* bones;      // numBones of them; streamed as numBones << 5 bytes (cAnimModel::writeToReplayFrame)
     /* 0x030 */ t4Matrix* SkelMatrices;          // numBones bone matrices, row 3 = position (rider bone lookups); translated with the model
     /* 0x034 */ t4Matrix* SkelMatricesScaled;          // numBones, translated with the model (cAnimModel_applyOffset)
-    /* 0x038 */ t4Matrix* InvDefaultMatrices;          // numBones; palette[i] = SkelMatrices[i] or SkelMatricesScaled[i] times this (cAnimModel_rendershadow, cAnimModel_render)
+    /* 0x038 */ t4Matrix* InvDefaultMatrices;          // numBones; palette[i] = SkelMatrices[i] or SkelMatricesScaled[i] times this (cAnimModel::rendershadow, cAnimModel::render)
     /* 0x03C */ float* MorphChannels; // [O] float*; [R] cAnimModel_compile allocates it ("MorphChannels")
     /* 0x040 */ sAnimModelLodInfo lodInfo[4];
-    /* 0x060 */ int NumTextureFiles;        // [O] cAnimModel::NumTextureFiles; [R] cAnimModel_init zeroes it (view
+    /* 0x060 */ int NumTextureFiles;        // [O] cAnimModel::NumTextureFiles; [R] cAnimModel::init zeroes it (view
                                             //     cAnimModel_init_sPool field_0x60); [U] cAnimModel_addTextureFile appends at
                                             //     TextureFiles[NumTextureFiles++] (view sAnimModelList count) [lstruct L2]
     /* 0x064 */ const char* TextureFiles[50]; // [O] cAnimModel::TextureFiles (const char*[50]; 0xC8 bytes end exactly at
@@ -114,10 +115,10 @@ struct cAnimModel {
                                             //     order as On Tour's ctor (NumModelParts, NumTextureRefs, TextureRefs, BoneOffset)
     /* 0x130 */ tTextureRef* TextureRefs;   // [O] cAnimModel::TextureRefs (+0x790); [R] cAnimModel::cAnimModel clears it (see NumTextureRefs)
     /* 0x134 */ char unk_134[0xC];
-    /* 0x140 */ t4Vector ScaleVect;           // = (a, b, b, 1) (cAnimModel_setScale); .y is the draw call's float (cAnimModel_render); .x scales rider lean (ai/rider)
-    /* 0x150 */ ulong mask;                 // 64-bit mask of enabled parts (cAnimModel_enablePart,
-                                            //     cAnimModel_disableAllParts)
-    /* 0x158 */ ulong AnimMinPartsMask;              // another such mask (cAnimModel_addAnimMinPart)
+    /* 0x140 */ t4Vector ScaleVect;           // = (a, b, b, 1) (cAnimModel::setScale); .y is the draw call's float (cAnimModel::render); .x scales rider lean (ai/rider)
+    /* 0x150 */ ulong mask;                 // 64-bit mask of enabled parts (cAnimModel::enablePart,
+                                            //     cAnimModel::disableAllParts)
+    /* 0x158 */ ulong AnimMinPartsMask;              // another such mask (cAnimModel::addAnimMinPart)
 
     t4Matrix* getSkelMatrices() const { return SkelMatrices; }
     tPose* getSkelPose() { return (tPose*)bones; }      // one for each bone
@@ -136,34 +137,34 @@ struct cAnimModel {
 
     // Methods bound to their retail symbols by asm labels.
     void addModelPartLOD(int lod, char* part, int index) __asm__("cAnimModel_addModelPartLOD");
-    bool isPartEnabled(int partID, int lod) const __asm__("cAnimModel_isPartEnabled");
+    bool isPartEnabled(int partID, int lod) const;
     bool isPartEnabled(int partID) const { return isPartEnabled(partID, 0); }
-    void addAnimMinPart(int i) __asm__("cAnimModel_addAnimMinPart");
-    void buildSkelMatrices() __asm__("cAnimModel_buildSkelMatrices");
+    void addAnimMinPart(int i);
+    void buildSkelMatrices();
     void applyOffset(t4Vector* offset) __asm__("cAnimModel_applyOffset");
-    int getBoneSkelIndex(int idx, const char* name) __asm__("cAnimModel_getBoneSkelIndex");
+    int getBoneSkelIndex(int idx, const char* name);
     ulong getGraftMask(int idx, const char* names) __asm__("cAnimModel_getGraftMask");
-    void setModelPartVariant(int i, int variant) __asm__("cAnimModel_setModelPartVariant");
-    void render(int lod, bool x, int y) __asm__("cAnimModel_render");
-    void rendershadow(int lod, const tARGB& boardcol, const tARGB& shdwcol) __asm__("cAnimModel_rendershadow");
-    void readFromReplayFrame(cBxReplayFrame* data) __asm__("cAnimModel_readFromReplayFrame");
-    void setScale(float lengthScale, float widthScale) __asm__("cAnimModel_setScale");
-    void setSkelMatrix(int i, sAnimModelBone* animModelBone) __asm__("cAnimModel_setSkelMatrix");
-    void transform(const tPose* roots) __asm__("cAnimModel_transform");
-    void writeToReplayFrame(cBxReplayFrame* data) __asm__("cAnimModel_writeToReplayFrame");
-    void init(int count, int maxVariants) __asm__("cAnimModel_init");
+    void setModelPartVariant(int i, int variant);
+    void render(int lod, bool x, int y);
+    void rendershadow(int lod, const tARGB& boardcol, const tARGB& shdwcol);
+    void readFromReplayFrame(cBxReplayFrame* data);
+    void setScale(float lengthScale, float widthScale);
+    void setSkelMatrix(int i, sAnimModelBone* animModelBone);
+    void transform(const tPose* roots);
+    void writeToReplayFrame(cBxReplayFrame* data);
+    void init(int count, int maxVariants);
     void addTextureFile(const void* data) __asm__("cAnimModel_addTextureFile__FPvi");
-    void enablePart(int partID, int lod) __asm__("cAnimModel_enablePart");
-    void disablePart(int partID, int lod) __asm__("cAnimModel_disablePart");
+    void enablePart(int partID, int lod);
+    void disablePart(int partID, int lod);
     void disablePart(int partID) { disablePart(partID, -1); }        // at every level of detail
     void compile(bool allowVariance) __asm__("cAnimModel_compile");
-    void disableAllParts() __asm__("cAnimModel_disableAllParts");
+    void disableAllParts();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cAnimModel();
     ~cAnimModel();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    t4Vector transformHotSpot(int id, int index) __asm__("cAnimModel_transformHotSpot");
+    t4Vector transformHotSpot(int id, int index);
 };
 
 CHECK_OFFSET(sAnimModelLodInfo, NumEntries, 0x0);

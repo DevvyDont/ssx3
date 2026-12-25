@@ -25,8 +25,8 @@ struct cAnimDataBase {
     cAnimDataBase();
     ~cAnimDataBase();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    static void initChanCache() __asm__("cAnimDataBase_initChanCache");
-    void purgeChanCache() __asm__("cAnimDataBase_purgeChanCache");
+    static void initChanCache();
+    void purgeChanCache();
 
     // EA's ([O]). A bank's number is the low byte of an animation id.
     cAdfDataSource* getSource(unsigned char id) const { return DataSources[id]; }

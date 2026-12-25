@@ -1380,10 +1380,10 @@ ea-mem	MEM_copy_6188	ealib/seg_2DCAE8	MEM_move	ealib/seg_2DCAE8.c:9365	boundary
 ea-mem	MEM_move	ealib/seg_2DCAE8	blockmove	ealib/seg_2DCAE8.c:9395	boundary
 ea-mem	MEM_fill	ealib/seg_2DCAE8	MEM_clear	ealib/seg_2DCAE8.c:9413	boundary
 ea-mem	MEM_fill	animation/animmodel	cAnimModel_addModelPartLOD	animation/animmodel.cpp	boundary
-ea-file	FILE_loadpack	animation/adfdatasource	cAdfDataSource_cAdfDataSource	animation/adfdatasource.cpp	boundary
-ea-mem	MEM_fill	animation/animsequencer	cAnimSequencer_readFromReplayFrame	animation/animsequencer.cpp	boundary
-ea-file	FILE_loadpack	animation/mdfarchive	cMdfArchive_loadArchive	animation/mdfarchive.cpp	boundary
-ea-mem	MEM_copy	animation/mdfarchive	cMdfArchive_getModelPartByIndex	animation/mdfarchive.cpp	boundary
+ea-file	FILE_loadpack	animation/adfdatasource	__14cAdfDataSourcePCc	animation/adfdatasource.cpp	boundary
+ea-mem	MEM_fill	animation/animsequencer	readFromReplayFrame__14cAnimSequencerP14cBxReplayFrame	animation/animsequencer.cpp	boundary
+ea-file	FILE_loadpack	animation/mdfarchive	loadArchive__11cMdfArchiveii	animation/mdfarchive.cpp	boundary
+ea-mem	MEM_copy	animation/mdfarchive	getModelPartByIndex__C11cMdfArchivei	animation/mdfarchive.cpp	boundary
 ea-file	FILESYS_addbigsync	ai/ai	loadAnims__3cAI	ai/ai.cpp	boundary
 ea-file	FILESYS_delbigsync	ai/ai	loadAnims__3cAI	ai/ai.cpp	boundary
 ea-mem	MEM_copy	ai/riderpath	updateTrackPath__6cRider	ai/riderpath.cpp	boundary
@@ -1401,7 +1401,7 @@ ea-mem	MEM_fill	ai/ridermetrix	buildTrickName__12cRiderMetrixR13tTrickNameDefbT2
 ea-mem	MEM_fill	ai/ridermetrix	checkForMonsterTrick__12cRiderMetrixR13tTrickNameDef	ai/ridermetrix.cpp	boundary
 ea-mem	MEM_fill	wscript/wscriptman	tMissionMenuQueue_init	wscript/wscriptman.cpp	boundary
 ea-mem	MEM_fill	wscript/wscriptman	tMissionMenuQueue_empty	wscript/wscriptman.cpp	boundary
-ea-mem	MEM_fill	animation/animmodel	cAnimModel_init	animation/animmodel.cpp	boundary
+ea-mem	MEM_fill	animation/animmodel	init__10cAnimModelii	animation/animmodel.cpp	boundary
 ea-mem	MEM_fill	wscript/wscriptprocess	cWScriptProcess_cWScriptProcess	wscript/wscriptprocess.cpp	boundary
 ea-mem	MEM_fill	wscript/wscripttask	cWScriptTask_cWScriptTask	wscript/wscripttask.cpp	boundary
 ea-mem	MEM_fill	wscript/wscriptman	cWScriptMan_cWScriptMan	wscript/wscriptman.cpp	boundary

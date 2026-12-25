@@ -40,7 +40,7 @@
 #include "render/ps2graphicsman.h"
 #include "../../host/plat/hostlog.h"
 
-extern "C" void cRiderAnimBase_reset(void* anim);
+extern "C" void cRiderAnimBase_reset(void* anim) __asm__("reset__14cRiderAnimBase");
 extern "C" void cRiderAnimBase_play(void* anim, int id, bool a2, float t);
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int profileIndex, int characterId);
 extern "C" bool cBECharProfileDB_setBoltVisible(void* prof, int idx, int on);

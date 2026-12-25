@@ -897,7 +897,7 @@ INCLUDE_ASM("visualfx/dynamicsprayfx", lookUpBones__15cDynamicSprayFX);
 /**
  * Looks up the 30 rider bones the spray effect uses and marks the table as filled (mBoneIndiciesValid = 1).
  *
- * Stores cAnimModel_getBoneSkelIndex results for the rider's mAnimModel into the 0x78-byte table mBoneIndicies: shins,
+ * Stores cAnimModel::getBoneSkelIndex results for the rider's mAnimModel into the 0x78-byte table mBoneIndicies: shins,
  * feet, thighs, hips, spine, neck, clavicles, biceps, forearms and hands by name ("shinleft_b", "footleft_b", ...).
  * Entries 0-14 and 15-29 repeat the leg, hip and spine bones; entry 12 is "handright_b" between left-arm bones,
  * possibly a slip. cDynamicSprayFX::update calls it while mBoneIndiciesValid is 0.

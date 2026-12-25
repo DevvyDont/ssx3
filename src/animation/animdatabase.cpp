@@ -50,15 +50,15 @@ extern "C" tCmpChanCache* gGenCacheBucket(int bank, int n)
 //100%
 INCLUDE_ASM("animation/animdatabase", __13cAnimDataBase);
 #ifdef SKIP_ASM
-// PORT: prototype mismatch. cAnimDataBase_initChanCache is defined later in the unit as (void), but this
+// PORT: prototype mismatch. cAnimDataBase::initChanCache is defined later in the unit as (void), but this
 // caller passes the model in $4.
-void cAnimDataBase_initChanCache_1(void* self) __asm__("cAnimDataBase_initChanCache");
+void cAnimDataBase_initChanCache_1(void* self) __asm__("initChanCache__13cAnimDataBase");
 
 /**
  * Constructs the animation database: makes it the global instance, zeroes it and clears the channel cache.
  *
  * Stores the object in cAnimDataBase_TheAnimDataBase (whose start is the bank table cScriptAnimBankManager_LinkBank() installs banks
- * into), zero-fills its 0x3FC bytes (memset) and calls cAnimDataBase_initChanCache().
+ * into), zero-fills its 0x3FC bytes (memset) and calls cAnimDataBase::initChanCache().
  */
 cAnimDataBase::cAnimDataBase()
 {
@@ -71,12 +71,12 @@ cAnimDataBase::cAnimDataBase()
 //100%
 INCLUDE_ASM("animation/animdatabase", _$_13cAnimDataBase);
 #ifdef SKIP_ASM
-// cAnimDataBase_purgeChanCache ignores its argument (matched as (void)); the call here passes self in a0.
+// cAnimDataBase::purgeChanCache ignores its argument (matched as (void)); the call here passes self in a0.
 
 /**
  * Destroys the animation database: clears cAnimDataBase_TheAnimDataBase and frees the channel cache.
  *
- * Calls cAnimDataBase_purgeChanCache (passing the object, which it ignores) and frees the object with operator_delete when bit 0 of
+ * Calls cAnimDataBase::purgeChanCache (passing the object, which it ignores) and frees the object with operator_delete when bit 0 of
  * g++'s delete flag is set. Reverse of cAnimDataBase::cAnimDataBase.
  */
 cAnimDataBase::~cAnimDataBase()
@@ -87,7 +87,7 @@ cAnimDataBase::~cAnimDataBase()
 #endif
 
 //100%
-INCLUDE_ASM("animation/animdatabase", cAnimDataBase_initChanCache);
+INCLUDE_ASM("animation/animdatabase", initChanCache__13cAnimDataBase);
 #ifdef SKIP_ASM
 extern int gChanCache[];
 extern int gChanCacheLRU[];
@@ -109,7 +109,7 @@ void cAnimDataBase::initChanCache()
 #endif
 
 //100%
-INCLUDE_ASM("animation/animdatabase", cAnimDataBase_purgeChanCache);
+INCLUDE_ASM("animation/animdatabase", purgeChanCache__13cAnimDataBase);
 #ifdef SKIP_ASM
 struct sAnimNode_311110
 {

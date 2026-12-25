@@ -615,7 +615,7 @@ INCLUDE_ASM("ai/riderhandler", readFromReplayFrame__13cRiderHandlerP15cReplayFra
  * Turns the saved world-object IDs back into hint patches (through the world cache) and the path IDs into
  * TrackPath and AIPath, resets the FX parts (all but the dynamic spray, which resetRiderFX() does
  * reset) and reads cCheatFX. It then copies mPosition into the focus box when there is one, updates the rider
- * anim (cRiderAnimBase_setupAnimation), rebuilds the skeleton matrices and refreshes the body spheres (cRider::updateCollideInfo).
+ * anim (cRiderAnimBase::setupAnimation), rebuilds the skeleton matrices and refreshes the body spheres (cRider::updateCollideInfo).
  *
  * @param data  the replay stream (On Tour cReplayFramePtr*), read through its virtual Read
  */

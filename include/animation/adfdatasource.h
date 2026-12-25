@@ -19,8 +19,8 @@ struct tAdfTag;
 
 // The header of a loaded ADF archive (On Tour struct tAdfArchive, 0x10). [U] cAdfDataSource_populateFromData (animation/
 // animmodel): Anims = archive + 0x10, Chunks / Tags / ChannelData = archive + the words at +0x4 / +0x8 / +0xC ("the
-// release build drops On Tour's cookie and header checks"); cGameAnimMap_addSource / _remSource (animation/gameanimmap)
-// loop over mNumAnims (lh +0x2).
+// release build drops On Tour's cookie and header checks"); cGameAnimMap::addSource / _remSource
+// (animation/gameanimmap) loop over mNumAnims (lh +0x2).
 struct tAdfArchive {
     char unk_00;                        // 0x0 [O] mHeader (not read in retail)
     unsigned char unk_01;               // 0x1 [O] mCookie (not read in retail)
@@ -42,7 +42,7 @@ CHECK_SIZE(tAdfArchive, 0x10);
 // array of them. [U] indexed by an anim id >> 8 times 0x14 (rideranimbase getAIAnimDuration / getAIAnimEventTime /
 // onInput, animsequencer, mdfarchive addSource / remSource; view sSeqAM in animation/adfdatasource getFramePartData).
 struct tAdfAnimHeader {
-    unsigned int mHashName;             // 0x00 [O]; [U] cGameAnimMap_addSource / remSource map this word (setMap)
+    unsigned int mHashName;             // 0x00 [O]; [U] cGameAnimMap::addSource / remSource map this word (setMap)
     unsigned int mAnimChunkIndex;       // 0x04 [O]; [U] getFramePartData: the first chunk entry (sSeqAM::base x 8)
     unsigned short mNumParts;           // 0x08 [O]; [U] cAnimModel::getFrameRoot, blend
     unsigned short mNumChunksPerPart;   // 0x0A [O]; [U] getFramePartData: chunks per part (sSeqAM::a)
@@ -193,8 +193,8 @@ struct cAdfDataSource {
     }
 
     // Constructors (bound to their retail symbols) / destructor (g++ 2.95 names it _$_<n>cX).
-    cAdfDataSource(const char* src) __asm__("cAdfDataSource_cAdfDataSource");
-    cAdfDataSource(tAdfArchive* data) __asm__("cAdfDataSource_cAdfDataSource1");
+    cAdfDataSource(const char* src);
+    cAdfDataSource(tAdfArchive* data);
     ~cAdfDataSource();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

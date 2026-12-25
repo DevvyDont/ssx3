@@ -34,7 +34,7 @@ inline void* operator new[](unsigned int, void* p) { return p; }
 /**
  * Constructs the game-animation map and makes it the global cGameAnimMap::TheGameAnimMap; returns the object.
  *
- * The 518-entry member array has an empty constructor, so nothing else is written (cGameAnimMap_initMap fills it).
+ * The 518-entry member array has an empty constructor, so nothing else is written (cGameAnimMap::initMap fills it).
  * main/ssxapp allocates the 6216-byte object (tag "GameAnimMap").
  */
 cGameAnimMap::cGameAnimMap()
@@ -60,7 +60,7 @@ cGameAnimMap::~cGameAnimMap()
 #endif
 
 //100%
-INCLUDE_ASM("animation/gameanimmap", cGameAnimMap_initMap);
+INCLUDE_ASM("animation/gameanimmap", initMap__12cGameAnimMap);
 #ifdef SKIP_ASM
 /**
  * Builds the game-animation hash index and marks every game animation as unmapped.
@@ -68,7 +68,7 @@ INCLUDE_ASM("animation/gameanimmap", cGameAnimMap_initMap);
  * Hashes the 518 names of cGameAnimMap::GameAnimNames ("G_GATEROCK", "G_SIT_CYC", ...) with GetHashValue32() into
  * GameAnimHashes[],
  * sorts GameAnimSort[] by hash with qsort (the comparator gameanimcmp reads the hashes through gameanimcmphack, set
- * only during the sort) and fills the 518-entry GameAnimMap with -1 (memset). cGameAnimMap_lookupGAD
+ * only during the sort) and fills the 518-entry GameAnimMap with -1 (memset). cGameAnimMap::lookupGAD
  * (On Tour lookupGAD) binary-searches this index.
  */
 void cGameAnimMap::initMap()
@@ -87,12 +87,12 @@ void cGameAnimMap::initMap()
 #endif
 
 //100%
-INCLUDE_ASM("animation/gameanimmap", cGameAnimMap_lookupGAD);
+INCLUDE_ASM("animation/gameanimmap", lookupGAD__12cGameAnimMapUi);
 #ifdef SKIP_ASM
 /**
  * Returns the game-animation index whose name hash is @p hash, or -1 if none.
  *
- * Binary search over the 518 GameAnimHashes in the order (GameAnimSort) that cGameAnimMap_initMap sorted them into.
+ * Binary search over the 518 GameAnimHashes in the order (GameAnimSort) that cGameAnimMap::initMap sorted them into.
  *
  * @param hash  the name hash (GetHashValue32 of a cGameAnimMap::GameAnimNames name such as "G_GATEROCK")
  * @return the game-animation index 0-517, or -1
@@ -130,7 +130,7 @@ INCLUDE_ASM("animation/gameanimmap", cGameAnimMap_setMap);
 /**
  * Maps the game animation with name hash @p hash to @p value, if such a game animation exists.
  *
- * Looks the hash up with cGameAnimMap_lookupGAD and stores @p value in the 518-entry GameAnimMap. Unknown hashes are
+ * Looks the hash up with cGameAnimMap::lookupGAD and stores @p value in the 518-entry GameAnimMap. Unknown hashes are
  * ignored.
  *
  * @param hash  the animation's name hash
@@ -148,7 +148,7 @@ void cGameAnimMap::setMap(unsigned int hash, void* value)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("animation/gameanimmap", cGameAnimMap_addSource);
+INCLUDE_ASM("animation/gameanimmap", addSource__12cGameAnimMapiP14cAdfDataSource);
 #ifdef SKIP_ASM
 static inline void SetKind_00314F30(tAnimID* h, int v) { h->SourceID = v; }
 static inline void SetIndex_00314F30(tAnimID* h, int v) { h->AnimID = v; }
@@ -184,12 +184,12 @@ void cGameAnimMap::addSource(int kind, cAdfDataSource* list)
 #endif
 
 //100%
-INCLUDE_ASM("animation/gameanimmap", cGameAnimMap_remSource);
+INCLUDE_ASM("animation/gameanimmap", remSource__12cGameAnimMapP14cAdfDataSource);
 #ifdef SKIP_ASM
 /**
  * Unmaps every animation of an animation bank: sets each of its name hashes to kAnimIDInvalid (cGameAnimMap_setMap).
  *
- * Same walk as cGameAnimMap_addSource over @p list's animation table; called before the bank is unloaded.
+ * Same walk as cGameAnimMap::addSource over @p list's animation table; called before the bank is unloaded.
  *
  * @param list  the animation data source (cAdfDataSource) of the bank
  */
@@ -204,7 +204,7 @@ void cGameAnimMap::remSource(cAdfDataSource* list)
 
 
 //100%
-INCLUDE_ASM("animation/gameanimmap", cGameAnimMap_getAnimName);
+INCLUDE_ASM("animation/gameanimmap", getAnimName__12cGameAnimMapPv);
 #ifdef SKIP_ASM
 /**
  * Returns the name of the first game animation mapped to @p value, or str_error when none is.
@@ -228,7 +228,7 @@ char* cGameAnimMap::getAnimName(void* value)
 #endif
 
 //100%
-INCLUDE_ASM("animation/gameanimmap", cGameAnimMap_testResolve__Fv);
+INCLUDE_ASM("animation/gameanimmap", testResolve__12cGameAnimMap);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the animation-map resolve test has an empty body.
