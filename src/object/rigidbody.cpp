@@ -263,8 +263,8 @@ static inline t4Vector PointVelD4A0(sRmRigid_D4A0* b, const t4Vector& p)
  * Resolves a rigid body's contact with a surface by friction and bounce impulses.
  *
  * With nonzero mu and a tangential point velocity above 0.001, applies a friction impulse against the sliding direction
- * (func_0035D908) and stops if the point now separates. Then applies the normal impulse -(1 + restitution) * normal
- * speed / (inverse mass + angular term) along n (func_0035D908).
+ * (applyImpulse) and stops if the point now separates. Then applies the normal impulse -(1 + restitution) * normal
+ * speed / (inverse mass + angular term) along n (applyImpulse).
  *
  * @param body  the rigid body
  * @param point  contact point
@@ -284,7 +284,7 @@ extern "C" void cRigidBody_rigidImpact(sRmRigid_D4A0* body, t4Vector* point, t4V
             t4Vector dir = tangentVel / len;
             float j = -mu * len / (body->invMass + Vec4Dot(dir, Vec3Cross(MulID4A0(body, Vec3Cross(arm, dir)), arm)));
             t4Vector imp = dir * j;
-            func_0035D908((cRollerModifier*)body, &arm, &imp);
+            ((cRigidBody*)body)->applyImpulse(arm, imp);
             vp = PointVelD4A0(body, *point);
             normalVel = Vec4Dot(vp, *n);
             if (normalVel > 0.0f) {
@@ -295,11 +295,27 @@ extern "C" void cRigidBody_rigidImpact(sRmRigid_D4A0* body, t4Vector* point, t4V
     float j = -(restitution + 1.0f) * normalVel /
               (body->invMass + Vec4Dot(*n, Vec3Cross(MulID4A0(body, Vec3Cross(arm, *n)), arm)));
     t4Vector imp = *n * j;
-    func_0035D908((cRollerModifier*)body, &arm, &imp);
+    ((cRigidBody*)body)->applyImpulse(arm, imp);
 }
 #endif
 
+//100%
 INCLUDE_ASM("object/rigidbody", func_0035D908);
+#ifdef SKIP_ASM
+/**
+ * Adds an impulse to the body: to its momentum, to its angular momentum by the lever @p arm, and to the velocities.
+ *
+ * @param arm  from the centre of mass to where the impulse acts
+ * @param impulse  the change of momentum
+ */
+void cRigidBody::applyImpulse(const t4Vector& arm, const t4Vector& impulse)
+{
+    P += impulse;
+    L += Vec3Cross(arm, impulse);
+    V = P * InvM;
+    W = xformRM(this);
+}
+#endif
 
 //100%
 INCLUDE_ASM("object/rigidbody", cRigidBody_writeToReplayFrame);

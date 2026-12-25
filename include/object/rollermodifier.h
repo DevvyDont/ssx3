@@ -220,6 +220,5 @@ RETAIL_VTABLE_ALIAS("_vt$15cRollerModifier", "cRollerModifier_vtbl")
 
 extern void* cRollerModifier_vtbl[];
 
-extern "C" void func_0035D908(cRollerModifier* b, const t4Vector* r, const t4Vector* imp);
 
 #endif /* OBJECT_ROLLERMODIFIER_H */

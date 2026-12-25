@@ -5,7 +5,7 @@
 // velocities). In SSX 3 its only user is cRollerModifier, which has it as a base at +0x30 (object/rollermodifier.h);
 // the methods are in src/object/rigidbody.cpp: cRigidBody_cRigidBody (ctor, empty), cRigidBody_setW,
 // cRigidBody_updateImplicit
-// (updateImplicit), cRigidBody_stepMotion, cRigidBody_rigidImpact, func_0035D908 (applyImpulse),
+// (updateImplicit), cRigidBody_stepMotion, cRigidBody_rigidImpact, applyImpulse,
 // cRigidBody_writeToReplayFrame, cRigidBody_readFromReplayFrame. Size 0xA0: On Tour's DWARF, and in retail
 // cRollerModifier's next field (m_pInstance) is at 0x30 + 0xA0. EA's header path is unknown (On Tour builds it in
 // all_in_one_object.cpp); the preview keeps the RTTI names cRigidBody and cRigidBodyState.
@@ -45,6 +45,8 @@ struct cRigidBody {
     // Methods bound to their retail symbols by asm labels.
     void setW(const t4Vector* newPos) __asm__("cRigidBody_setW");
     void stepMotion(const t4Vector* force, const t4Vector* torque, float dt) __asm__("cRigidBody_stepMotion");
+    // An impulse at an offset from the centre of mass.
+    void applyImpulse(const t4Vector& arm, const t4Vector& impulse) __asm__("func_0035D908");
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRigidBody_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cRigidBody_readFromReplayFrame");
     void updateImplicit() __asm__("cRigidBody_updateImplicit");
