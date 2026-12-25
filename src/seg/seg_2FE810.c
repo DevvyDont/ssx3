@@ -10569,7 +10569,50 @@ int sceMcGetEntSpace(int cardPort, int cardSlot, char *dirPath) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("seg/seg_2FE810", func_0040B130);
+#ifdef SKIP_ASM
+/* 64-byte RPC request packet: the SIF command header, then f10 (slot index << 16 | state bits) and f14 (its address). */
+struct sMRpcPkt { char header[0x10]; int f10; int f14; char rest[0x28]; };
+/* The multi-client RPC layer's state: the same head as sifrpc's sSifRpcState. Names ours, as there. */
+struct sMRpcState { int pid; struct sMRpcPkt *pkt_table; int pkt_table_len; int fC; int f10; };
+extern int libmrpc_initFlag[];
+extern struct sMRpcPkt D_005287C0[32];
+extern struct sMRpcState libmrpc_state __asm__("D_00528FC0");
+extern int DIntr_mrpc(void) __asm__("DIntr");
+extern void EIntr(void);
+extern void sceSifAddCmdHandler_mrpc(int, void (*)(void), struct sMRpcState *) __asm__("sceSifAddCmdHandler");
+extern int sceSifSendCmd_mrpc(unsigned, struct sMRpcPkt *, int, int, int, int) __asm__("sceSifSendCmd");
+extern int sceSifGetSreg(int);
+extern void libmrpc_onReplyCmd();
+/**
+ * Initialises the multi-client RPC layer once and shakes hands with the IOP (libmrpc's sceSifInitRpc).
+ *
+ * Returns at once when libmrpc_initFlag is set. Otherwise it sets the flag, points the state D_00528FC0 at its
+ * uncached table of 32 packets with interrupts off and adds libmrpc_onReplyCmd as the handler of command 0x80000018.
+ * Then it sends packet 1 as command 0x80000001 and waits for software register 1.
+ */
+void func_0040B130(void) {
+    struct sMRpcPkt *packet;
+    if (libmrpc_initFlag[0] != 0)
+        return;
+    libmrpc_initFlag[0] = 1;
+    DIntr_mrpc();
+    libmrpc_state.pkt_table = (struct sMRpcPkt *)((int)D_005287C0 | 0x20000000);
+    libmrpc_state.pkt_table_len = 32;
+    libmrpc_state.fC = 0;
+    libmrpc_state.f10 = 0;
+    libmrpc_state.pid = 1;
+    sceSifAddCmdHandler_mrpc(0x80000018, libmrpc_onReplyCmd, &libmrpc_state);
+    EIntr();
+    packet = &D_005287C0[1];
+    packet->f10 = 1;
+    packet->f14 = 1;
+    sceSifSendCmd_mrpc(0x80000001, packet, 0x18, 0, 0, 0);
+    while (sceSifGetSreg(1) == 0)
+        ;
+}
+#endif
 
 //100%
 INCLUDE_ASM("seg/seg_2FE810", func_0040B1F8);
