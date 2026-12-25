@@ -166,7 +166,73 @@ extern "C" void cIrradiance_unpackFloatRows(float* dst, float* src)
 }
 #endif
 
+//100%
 INCLUDE_ASM("render/irradiance", func_00389308);
+#ifdef SKIP_ASM
+/** One colour channel (0 to 2) of an irradiance vector. */
+static inline float& Channel(t4vect& v, int i) { return (&v.x)[i]; }
+
+/**
+ * Adds a light from one direction to an irradiance set.
+ *
+ * Projects the light onto the nine spherical harmonics of bands 0 to 2, then adds each one, scaled by the cosine lobe,
+ * to the set's vectors (Ramamoorthi and Hanrahan, "An Efficient Representation for Irradiance Environment Maps"):
+ * mVectors[0] the constant term, [1] to [3] those of x * x, y * y and z * z, [4] to [6] of xy, xz and yz, and [7] to [9]
+ * of x, y and z. A vector's x, y and z are the red, green and blue channels.
+ *
+ * @param vself  the set (cIrradiance)
+ * @param vcolour  the light's colour, three floats
+ * @param scale  a factor on the colour
+ * @param x  the direction to the light, a unit vector
+ * @param y  its y
+ * @param z  its z
+ */
+extern "C" void func_00389308(void* vself, void* vcolour, float scale, float x, float y, float z)
+{
+    t4vect* vectors = ((cIrradiance*)vself)->mVectors;
+    const float* colour = (const float*)vcolour;
+    float* constant = &vectors[0].x;
+    float sh[9];
+    for (int i = 0; i < 3; i++) {
+        float light = colour[i] * scale;
+        float band = light * 0.282095f;
+        sh[0] = band;
+        band = light * 0.488603f;
+        sh[1] = band * y;
+        sh[2] = band * z;
+        sh[3] = band * x;
+        band = light * 1.092548f;
+        sh[4] = band * x * y;
+        sh[5] = band * y * z;
+        sh[7] = band * x * z;
+        band = light * 0.315392f;
+        sh[6] = band * (z * (3.0f * z) - 1.0f);
+        band = light * 0.546274f;
+        sh[8] = band * (x * x - y * y);
+
+        constant[0] += sh[0] * 0.886227f - sh[6] * 0.247708f;
+        Channel(vectors[1], i) += sh[8] * 0.429043f;
+        Channel(vectors[2], i) -= sh[8] * 0.429043f;
+        Channel(vectors[3], i) += sh[6] * 0.743125f;
+        Channel(vectors[4], i) += sh[4] * 0.858086f;
+        Channel(vectors[5], i) += sh[7] * 0.858086f;
+        Channel(vectors[6], i) += sh[5] * 0.858086f;
+        float linearX = sh[3] * 1.023328f;
+        float linearY = sh[1] * 1.023328f;
+        float linearZ = sh[2] * 1.023328f;
+        float* channelX = &vectors[7].x;
+        channelX += i;
+        *channelX += linearX;
+        float* channelY = &vectors[8].x;
+        channelY += i;
+        *channelY += linearY;
+        float* channelZ = &vectors[9].x;
+        channelZ += i;
+        *channelZ += linearZ;
+        constant++;
+    }
+}
+#endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/irradiance", cIrradiance_addLightFromDirection);

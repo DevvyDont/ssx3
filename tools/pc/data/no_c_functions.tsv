@@ -31,7 +31,6 @@ func_00403748	seg/seg_2FE810	680
 func_003D2350	ealib/seg_2B4578	668
 func_003E4648	ealib/seg_2DCAE8	656
 func_00403E00	seg/seg_2FE810	592
-func_00389308	render/irradiance	536
 func_003E3758	ealib/seg_2DCAE8	528
 func_003FF708	seg/seg_2FE810	484
 func_00426408	seg/seg_325220	412
