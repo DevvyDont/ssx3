@@ -12,7 +12,6 @@ cPS2GraphicsMan_Init	render/ps2graphicsman	2084
 func_003905E8	render/screentint	1592
 func_003C38E0	ealib/seg_2B4578	1476
 func_00386128	render/ps2graphicsman	1196
-func_0036B158	render/ps2glow	1168
 func_003D25F0	ealib/seg_2B4578	1144
 func_00404758	seg/seg_2FE810	1052
 func_003D9FB0	ealib/seg_2D7498	1016

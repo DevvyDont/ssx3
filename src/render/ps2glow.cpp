@@ -311,7 +311,7 @@ struct sGmOwner_AC00 {
  *
  * Three packets then go out through SPRMan (each opened with cPS2ScratchPad_claimBuffer and closed with cPS2ScratchPad_flushBufferTo, which
  * updates *@p handle): cPS2GraphicsMan_writeImageUpload16x16 uploads the table, cPS2GraphicsMan_writeZToFrameCopy runs over mCurrentZBufferPage and
- * mCurrentFrameBufferPage with twice the slot 11 GetScreenHeight value, and func_0036B158 finishes with the uploaded
+ * mCurrentFrameBufferPage with twice the slot 11 GetScreenHeight value, and writeDepthFog finishes with the uploaded
  * table. Finally vramHeap_freeBlock releases the GS slot and cTextureMan_appendFixedPacketRef(mTexMan, @p pkt2) runs. Caller:
  * cPS2DeferManager_buildDmaChains.
  *
@@ -436,7 +436,99 @@ void cPS2GraphicsMan::writeZToFrameCopy(int idx, int texBase, int frameBase, int
 }
 #endif
 
+//100%
 INCLUDE_ASM("render/ps2glow", func_0036B158);
+#ifdef SKIP_ASM
+/**
+ * Appends a GS packet that lays the depth fog over view @p idx, then restores the frame, offset and scissor.
+ *
+ * writeZToFrameCopy has left the depth's upper bits in the frame buffer; here the frame is read back as an indexed
+ * texture (TEX0 at mCurrentFrameBufferPage << 5) through the fog's 16 x 16 colour table at @p texBlock, and drawn over
+ * itself: textured sprites 32 pixels wide (PRIM 0x156, UV coordinates half a pixel in) at Z 0xFFFF over the saved view
+ * rectangle mViewScissor[@p idx], depth test GREATER, no depth writes, ALPHA_1 1 ((Cd - Cs) * As + Cs). A width
+ * remainder below 32 is not drawn. The end restores FRAME, XYOFFSET and SCISSOR from mScissor. Caller:
+ * queueDepthFogPass.
+ *
+ * @param idx  the view index
+ * @param texBlock  the colour table's GS block
+ * @param pp  in/out: the packet write pointer
+ */
+void cPS2GraphicsMan::writeDepthFog(int idx, int texBlock, char** pp)
+{
+    int x = mViewScissor[idx][0];
+    int y = mViewScissor[idx][1];
+    int w = mViewScissor[idx][2];
+    int height = mViewScissor[idx][3];
+    int offX = (((0x1000 - GetScreenWidth()) >> 1) + x) << 4;
+    int offY = (((0x1000 - GetScreenHeight()) >> 1) + y) << 4;
+    int sx = x;                 // a strip's left edge on the screen, and in the texture
+    int u = x;
+    int bottom = y + height;
+    int cols = w / 32;
+    int fbp = mCurrentFrameBufferPage;
+    int zbp = mCurrentZBufferPage;
+    ulong* packet = (ulong*)*pp;
+    packet[0] = (cols * 4 + 0xC) | 0x10000000;
+    packet += 2;
+    ((ulong*)*pp)[1] = 0;
+    packet[0] = (cols * 4 + 0xB) | ((ulong)0x8000 << 45);
+    packet[1] = 0xE;
+    packet[2] = (ulong)(unsigned int)fbp | ((ulong)(GetScreenWidth() >> 6) << 16);
+    packet[3] = 76;
+    packet[4] = (ulong)(unsigned int)(zbp | 0x1000000) | ((ulong)0x8000 << 17);
+    packet[5] = 78;
+    packet[6] = 0x70000;
+    packet[7] = 71;
+    packet[8] = offX | ((ulong)offY << 32);
+    packet[9] = 0x18;
+    packet[10] = 1;
+    packet[11] = 66;
+    packet[12] = 0;
+    packet[13] = 63;
+    packet[14] = x | ((ulong)(x + w - 1) << 16) | ((ulong)y << 32) | ((ulong)(bottom - 1) << 48);
+    packet[15] = 0x40;
+    packet[16] = 0;
+    packet[17] = 0x14;
+    packet[18] = (ulong)(unsigned int)(fbp << 5) | ((ulong)(GetScreenWidth() >> 6) << 14)
+                 | ((ulong)0xEA9B << 20) | ((ulong)texBlock << 37) | ((ulong)0x8000 << 46);
+    packet[19] = 6;
+    packet[20] = 0x156;
+    packet[21] = 0;
+    packet[22] = 0x3F80000080808080;
+    packet[23] = 1;
+    packet += 24;
+    for (int i = 0; i < cols; i++) {
+        packet[0] = (u * 16 + 8) | ((ulong)(y * 16 + 8) << 16);
+        packet[1] = 3;
+        packet[2] = (offX + sx * 16) | ((ulong)(offY + y * 16) << 16) | ((ulong)0xFFFF << 32);
+        packet[3] = 5;
+        packet[4] = (u * 16 + 0x208) | ((ulong)(bottom * 16 + 8) << 16);
+        packet[5] = 3;
+        packet[6] = (offX + sx * 16 + 0x200) | ((ulong)(offY + bottom * 16) << 16) | ((ulong)0xFFFF << 32);
+        packet[7] = 5;
+        packet += 8;
+        u += 32;
+        sx += 32;
+    }
+    packet[0] = 0x10000004;
+    packet[1] = 0;
+    packet[2] = ((ulong)0x10000000 << 32) | 0x8003;
+    packet[3] = 0xE;
+    unsigned int fbp2 = mCurrentFrameBufferPage;
+    unsigned int fbw2 = GetScreenWidth() >> 6;
+    packet[4] = (ulong)fbp2 | ((ulong)fbw2 << 16);
+    packet[5] = 76;
+    int offX2 = ((0x1000 - GetScreenWidth()) >> 1) << 4;
+    int offY2 = ((0x1000 - GetScreenHeight()) >> 1) << 4;
+    packet[6] = offX2 | ((ulong)offY2 << 32);
+    packet[7] = 0x18;
+    packet[8] = (ulong)mScissor[0] | ((ulong)(mScissor[0] + (mScissor[2] - 1)) << 16)
+        | ((ulong)mScissor[1] << 32) | ((ulong)(mScissor[1] + (mScissor[3] - 1)) << 48);
+    packet[9] = 0x40;
+    packet += 10;
+    *pp = (char*)packet;
+}
+#endif
 
 //100%
 INCLUDE_ASM("render/ps2glow", cPS2GraphicsMan_writeFogBlend);
