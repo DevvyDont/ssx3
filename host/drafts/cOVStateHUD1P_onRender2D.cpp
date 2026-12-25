@@ -94,7 +94,6 @@ static inline void setDrawLayer_C3F8(int l)
 extern int cRenderToggles_m_DisableHUD;
 extern char* cWScriptMan_TheWScriptMan;
 extern char* cGameComm_mGameComm;
-extern int cBENetworkInterface_networkOpt[];
 extern float cSinCosTable_gSinCosTable[];
 extern const sHudElem_9AD0 D_004768B0[];
 extern const sHudElem_9AD0 D_004773F0[];
@@ -1211,7 +1210,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                 }
                 cBE_getInterface_Fv(cBE_getBE(), 7);
                 bool showTrophy = true;
-                if (cBENetworkInterface_networkOpt[0] != 0 && pRider->mIsLocal != 0) {
+                if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 && pRider->mIsLocal != 0) {
                     showTrophy = (currRenderFlags & 0x40) != 0;
                 }
                 if (showTrophy) {
