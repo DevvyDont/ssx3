@@ -141,9 +141,7 @@ bool cMCOverlayManager::hasCardStatusCriticalError()
 //100%
 INCLUDE_ASM("main/memcard", cMCOverlayManager_readSetFileType);
 #ifdef SKIP_ASM
-extern "C" void* cMCOverlayManager_SetAction(cMCOverlayManager* self, int mode);
 // PORT: callers pass more args than the unit's declarations of these take.
-extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 
 
@@ -186,7 +184,7 @@ void cMCOverlayManager::readSetFileType(tMCFileType mode)
     }
     strcpy3((unsigned short*)fmt, "%s-%s*");
     cMCOverlayManager::getProductCode(desc, 0x200);
-    cMCOverlayManager_getFileName_r(this, mFileType, name, 0x100);
+    getFileName(mFileType, name, 0x100);
     sprintf1_v(&mMatch[0], fmt, desc, name);
 }
 #endif
@@ -289,7 +287,7 @@ void cMCOverlayManager::writeSetFileType(tMCFileType mode, int profileId)
     }
     strcpy3((unsigned short*)fmt, "%s-%s*");
     cMCOverlayManager::getProductCode(desc, 0x200);
-    cMCOverlayManager_getFileName_r(this, mFileType, name, 0x100);
+    getFileName(mFileType, name, 0x100);
     sprintf1_v(&mMatch[0], fmt, desc, name);
 }
 #endif
@@ -348,7 +346,7 @@ void cMCOverlayManager::GetTitleString(int n, char* dst)
     switch (mFileType) {
     case kMCFileType_Replay:
         strcpy3((unsigned short*)fmt, "%s%d");
-        cMCOverlayManager_getFileName_r(this, mFileType, name, 0x80);
+        getFileName(mFileType, name, 0x80);
         sprintf1_v(dst, fmt, name, n + 1);
         break;
     case kMCFileType_Settings: {
@@ -358,7 +356,7 @@ void cMCOverlayManager::GetTitleString(int n, char* dst)
     }
     case kMCFileType_Profile:
         strcpy3((unsigned short*)fmt, "%s%d");
-        cMCOverlayManager_getFileName_r(this, mFileType, name, 0x80);
+        getFileName(mFileType, name, 0x80);
         sprintf1_v(dst, fmt, name, n + 1);
         break;
     }
@@ -417,22 +415,248 @@ void cMCOverlayManager::setTitleString(int n)
 }
 #endif
 
+//100%
 INCLUDE_ASM("main/memcard", cMCOverlayManager_SetState);
-#if !RETAIL_VTABLES
-extern "C" void cMCOverlayManager_SetState(cMCOverlayManager* self, int state);
-
+#ifdef SKIP_ASM
 /**
- * Host build: enters a memory-card overlay state through the C function cMCOverlayManager_SetState, which has no C
- * here yet (tools/port/host_build.py compiles its harness draft into this unit). SetState is the class's key
- * function, so defining it here makes this unit emit cMCOverlayManager's vtable.
+ * Enters a memory-card overlay state: stores it in mState and runs the state's set-up.
+ *
+ * Most states call the front end's callback of the same name; the wait states set mDisplayWaitTicks and restart the
+ * flash (mFlash 1.0, mFlashStep 1/60); the card states start the card operation (CheckDevice, GetDir1 on mMatch,
+ * Format, DeleteFileSlot, CreateFileSlot1 on the "<product>-<name><nnnn>" file name built in mFileName) and set
+ * mSaveInProgress while it runs. kMCOverlay_InitCardsCheckDone, kMCOverlay_InitFileCheckDone and
+ * a busy kMCOverlay_InitFileCheck (which moves on to kMCOverlay_InitFileCheckWait) return without storing mState.
  *
  * @param state  the new state (tMCOverlayManagerState)
  */
 void cMCOverlayManager::SetState(int state)
 {
-    cMCOverlayManager_SetState(this, state);
+    char name[0x200];
+    char code[0x200];
+    unsigned short fmt[0x100];
+    switch (state) {
+    case kMCOverlay_Done:
+        mSaveInProgress = 0;
+        SetAction(kMCOVAction_DeviceSelect);
+        mFormatPressedBuffered = 0;
+        mSaveProfileID = -1;
+        mSave = 0;
+        mDelete = 0;
+        break;
+    case kMCOverlay_InitCardsCheck:
+        mCardChanged = 0;
+        checkDevice(mSelectedDevice);
+        mCheckCard = 1;
+        break;
+    case kMCOverlay_InitCardsCheckDone:
+        mCurrCheckDevice = mSelectedDevice;
+        GatherDeviceInfo();
+        if (!mpMemCard->IsAvailable1()) {
+            mDevices[mCurrCheckDevice].bPluggedIn = 0;
+        }
+        callbackCardsChecked();
+        return;
+    case kMCOverlay_InitFileCheck:
+        mCardChanged = 0;
+        if (mpMemCard->IsBusy()) {
+            SetState(kMCOverlay_InitFileCheckWait);
+            return;
+        }
+        mpMemCard->GetDir1(mMatch);
+        break;
+    case kMCOverlay_InitFileCheckDone:
+        callbackFileChecked();
+        return;
+    case kMCOverlay_CheckCardsWait:
+        mDisplayWaitTicks = 90;
+        mFlash = 1.0f;
+        mFlashStep = 0.01667f;
+        break;
+    case kMCOverlay_CheckCards:
+        if (mpMemCard->IsBusy() == 0 && mCheckCard == 0) {
+            mpMemCard->CheckDevice(mSelectedDevice);
+            mCheckCard = 1;
+        }
+        break;
+    case kMCOverlay_DeleteConfirm:
+        mDelete = 1;
+        mFlash = 1.0f;
+        mFlashStep = 0.01667f;
+        callbackConfirmDelete();
+        break;
+    case kMCOverlay_ReadingCard:
+        mCardChanged = 0;
+        mpMemCard->GetDir1(mMatch);
+        break;
+    case kMCOverlay_FormatProgress:
+        mSaveInProgress = 1;
+        mpMemCard->Format();
+        mFlash = 1.0f;
+        mFlashStep = 0.01667f;
+        mDisplayWaitTicks = 120;
+        break;
+    case kMCOverlay_PreSaveFile:
+        mSaveInProgress = 1;
+        setTitleString(mFileCursor);
+        mProgress = 0;
+        mSavedSize = 0;
+        mDisplayWaitTicks = 0;
+        break;
+    case kMCOverlay_LoadDone:
+        mDisplayWaitTicks = 0;
+        break;
+    case kMCOverlay_PreSaveFileDelete:
+        mDelete = 1;
+        mSaveInProgress = 1;
+        mpMemCard->DeleteFileSlot(mFileCursor);
+        break;
+    case kMCOverlay_CreateFile:
+        if (mFileType == kMCFileType_Replay) {
+            getFileName(kMCFileType_Replay, name, 0x100);
+            strcpy3(fmt, "%s-%s%04d");
+            getProductCode(code, 0x100);
+            sprintf1_v(mFileName, fmt, code, name, mFileCursor + 1);
+            mpMemCard->SetFileSlotInfo("data/icon", 0);
+        } else if (mFileType == kMCFileType_Settings) {
+            strcpy3(fmt, "%s-%s%04d");
+            getProductCode(name, 0x200);
+            getFileName(kMCFileType_Settings, code, 0x200);
+            sprintf1_v(mFileName, fmt, name, code, 1);
+            mpMemCard->SetFileSlotInfo("data/icon", 0);
+        } else {
+            getFileName(kMCFileType_Profile, name, 0x100);
+            strcpy3(fmt, "%s-%s%04d");
+            getProductCode(code, 0x100);
+            sprintf1_v(mFileName, fmt, code, name, mFileCursor + 1);
+            mpMemCard->SetFileSlotInfo("data/icon", 0);
+        }
+        mSaveInProgress = 1;
+        mWriteInProgress = 1;
+        mpMemCard->CreateFileSlot1(mFileName);
+        break;
+    case kMCOverlay_SaveProgress:
+        mDisplayWaitTicks = 60;
+        callbackWriteStart();
+        break;
+    case kMCOverlay_LoadStart:
+        mFlash = 1.0f;
+        mFlashStep = 0.01667f;
+        mpMemCard->GetTitleString(mFileCursor, mActiveTitleString);
+        mProgress = 0;
+        mLoadedSize = 77;
+        callbackLoadStart();
+        break;
+    case kMCOverlay_LoadProgress:
+        mDisplayWaitTicks = 60;
+        callbackReadStart();
+        break;
+    case kMCOverlay_DeleteProgress:
+        mDelete = 1;
+        mSaveInProgress = 1;
+        mDisplayWaitTicks = 60;
+        mpMemCard->DeleteFileSlot(mFileCursor);
+        break;
+    case kMCOverlay_DeleteDone:
+        mDelete = 0;
+        mSaveInProgress = 0;
+        break;
+    case kMCOverlay_DeleteFailed:
+        mDelete = 0;
+        callbackDeleteFailed();
+        mSaveInProgress = 0;
+        break;
+    case kMCOverlay_SaveDone:
+        mSaveInProgress = 0;
+        mSaved = 1;
+        mSaveProfileID = -1;
+        break;
+    case kMCOverlay_FormatConfirm:
+        callbackConfirmFormat();
+        mFlash = 1.0f;
+        mFlashStep = 0.01667f;
+        break;
+    case kMCOverlay_FormatFailed:
+        callbackConfirmFormatFail();
+        mSaveInProgress = 0;
+        break;
+    case kMCOverlay_OverwriteConfirm:
+        callbackConfirmOverwrite();
+        mFlash = 1.0f;
+        mFlashStep = 0.01667f;
+        break;
+    case kMCOverlay_SaveFailed:
+        callbackConfirmSaveFailed();
+        mSaveInProgress = 0;
+        break;
+    case kMCOverlay_SaveTooBig:
+        callbackConfirmSaveTooBig();
+        break;
+    case kMCOverlay_NoFreeBlocks:
+        callbackConfirmNoFreeBlocks();
+        break;
+    case kMCOverlay_NoCardsError:
+        callbackConfirmNoCards();
+        break;
+    case kMCOverlay_LoadFailed:
+        callbackConfirmLoadFailed();
+        mDisplayWaitTicks = 0;
+        break;
+    case kMCOverlay_LoadCorrupt:
+        callbackFileCorrupt();
+        break;
+    case kMCOverlay_SaveCorrupt:
+        callbackSaveFileCorrupt();
+        break;
+    case kMCOverlay_InitFormatConfirm:
+        callbackConfirmFormat();
+        mSaveInProgress = 0;
+        break;
+    case kMCOverlay_InitFormatProgress:
+        mSaveInProgress = 1;
+        mFlash = 1.0f;
+        mFlashStep = 0.01667f;
+        mDisplayWaitTicks = 120;
+        mpMemCard->Format();
+        break;
+    case kMCOverlay_InitFormatFailed:
+        callbackConfirmFormatFail();
+        mSaveInProgress = 0;
+        break;
+    case kMCOverlay_InitFormatDone:
+        callbackConfirmFormatDone();
+        mSaveInProgress = 0;
+        break;
+    case kMCOverlay_InitDeleteConfirm:
+        callbackConfirmDelete();
+        mSaveInProgress = 0;
+        break;
+    case kMCOverlay_InitDeleteProgress:
+        mSaveInProgress = 1;
+        mFlash = 1.0f;
+        mFlashStep = 0.01667f;
+        mDisplayWaitTicks = 60;
+        mCurrDeleteFile = 0;
+        break;
+    case kMCOverlay_CardInvalid:
+    case kMCOverlay_CardDamaged:
+        callbackConfirmInvalidCard();
+        break;
+    case kMCOverlay_InitDeleteFailed:
+    case kMCOverlay_InitDeleteDone:
+        mSaveInProgress = 0;
+        break;
+    case kMCOverlay_FileExists:
+        callbackFileExists();
+        mSaveInProgress = 0;
+        break;
+    case kMCOverlay_CardChanged:
+        callbackCardChanged();
+        mSaveInProgress = 0;
+        break;
+    }
+    mState = state;
 }
-#endif /* !RETAIL_VTABLES */
+#endif
 
 //100%
 INCLUDE_ASM("main/memcard", cMCOverlayManager_SetAction);
@@ -447,7 +671,7 @@ INCLUDE_ASM("main/memcard", cMCOverlayManager_SetAction);
  *              kMCOVAction_DeviceSelect the initial card and file checks
  * @return nothing meaningful; the body has no return statement
  */
-void* cMCOverlayManager::SetAction(tMCOverlayManagerAction mode)
+void cMCOverlayManager::SetAction(tMCOverlayManagerAction mode)
 {
     mAction = mode;
     switch (mode) {
@@ -459,9 +683,6 @@ void* cMCOverlayManager::SetAction(tMCOverlayManagerAction mode)
         mDisplayWaitTicks = 0x3C;
         break;
     }
-#ifdef HOST
-    return 0; // retail returns no value here ($v0 holds whatever the case left)
-#endif /* HOST */
 }
 #endif
 
@@ -624,7 +845,7 @@ extern "C" void cMCOverlayManager_UpdateSaveProgress(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_UpdateSaveTooBig(cMCOverlayManager* self);
 
 // Declared again in the block below; these first declarations give the host the retail names.
-void* cMCOverlayManager_UpdateCardUnusable(void* self) __asm__("cMCOverlayManager_UpdateCardUnusable__FPv");
+void cMCOverlayManager_UpdateCardUnusable(void* self) __asm__("cMCOverlayManager_UpdateCardUnusable__FPv");
 void cMCOverlayManager_UpdateInitFileCheckDone(void* self) __asm__("cMCOverlayManager_UpdateInitFileCheckDone__FPv");
 void cMCOverlayManager_UpdateInitCardsCheckDone(void* self) __asm__("cMCOverlayManager_UpdateInitCardsCheckDone__FPv");
 
@@ -690,7 +911,7 @@ extern "C" void cMCOverlayManager_UpdateInitDeleteConfirm(cMCOverlayManager* sel
 extern "C" void cMCOverlayManager_UpdateInitDeleteProgress(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_UpdateInitDeleteFailed(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_UpdateInitDeleteDone(cMCOverlayManager* self);
-void* cMCOverlayManager_UpdateCardUnusable(void* self);
+void cMCOverlayManager_UpdateCardUnusable(void* self);
 extern "C" void cMCOverlayManager_UpdateCardDamaged(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_UpdateFileExists(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_UpdateCardChanged(cMCOverlayManager* self);
@@ -1921,10 +2142,8 @@ INCLUDE_ASM("main/memcard", cMCOverlayManager_ReturnToDevSelectScreen);
  *
  * Resets mLastCheckDevice to -1 and mCurrCheckDevice to 0, clears mSave, mDelete and mFormatPressedBuffered,
  * passes code 0 to the virtual state handler (vtable slot 1), then calls cMCOverlayManager_SetAction(self, 1).
- *
- * @return no meaningful value (cMCOverlayManager_SetAction returns nothing)
  */
-void* cMCOverlayManager::ReturnToDevSelectScreen()
+void cMCOverlayManager::ReturnToDevSelectScreen()
 {
     mLastCheckDevice = -1;
     mCurrCheckDevice = 0;
@@ -1932,7 +2151,7 @@ void* cMCOverlayManager::ReturnToDevSelectScreen()
     mDelete = 0;
     mFormatPressedBuffered = 0;
     SetState(0);
-    return SetAction(kMCOVAction_DeviceSelect);
+    SetAction(kMCOVAction_DeviceSelect);
 }
 #endif
 
@@ -2633,12 +2852,10 @@ INCLUDE_ASM("main/memcard", cMCOverlayManager_UpdateCardUnusable__FPv);
 #ifdef SKIP_ASM
 /**
  * Handles an unusable memory card by returning to the device-select screen.
- *
- * @return the result of cMCOverlayManager_ReturnToDevSelectScreen()
  */
-void* cMCOverlayManager::UpdateCardUnusable()
+void cMCOverlayManager::UpdateCardUnusable()
 {
-    return this->ReturnToDevSelectScreen();
+    ReturnToDevSelectScreen();
 }
 #endif
 
@@ -2863,7 +3080,7 @@ void cMCOverlayManager::SettingsWriteStart()
     int saveData = cBESaveInterface_generateSaveGame(cBE::getBE()->getInterface(5));
     int saveSize = cBESaveInterface::getSaveGameSize();
     strcpy3((unsigned short*)fmt, "%s-%s%04d");
-    cMCOverlayManager_getFileName_r(this, 2, name, 130);
+    getFileName(2, name, 130);
     cMCOverlayManager::getProductCode(desc, 0x200);
     sprintf1_v(text, fmt, desc, name, mFileCursor + 1);
     WriteFile((unsigned short*)text, saveData, saveSize);
@@ -3304,7 +3521,7 @@ extern char str_REP[];
  * @param mode  the file type (tMCFileType)
  * @param buf  16-bit destination buffer
  */
-void cMCOverlayManager::getFileName(int mode, void* buf)
+void cMCOverlayManager::getFileName(int mode, void* buf, int)
 {
     switch (mode) {
     case kMCFileType_Replay:

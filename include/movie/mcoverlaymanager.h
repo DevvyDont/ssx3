@@ -232,7 +232,7 @@ struct cMCOverlayManager {
     char unk_448[0x300];        // 0x448 no access in retail; On Tour's mFileListCache[32][6] (ushort, 0x180) sits here,
                                 //       retail's region is twice that
     // 0x748: the vptr. [R] _vt$17cMCOverlayManager cMCOverlayManager_vtbl (0x0047CBD8, two slots; preview 0x638):
-    virtual void SetState(int state);                       // 1 cMCOverlayManager_SetState: stores mState, runs the
+    virtual void SetState(int state) __asm__("cMCOverlayManager_SetState"); // 1 cMCOverlayManager_SetState: stores mState, runs the
                                                             //   state's set-up (callers: every state change)
     virtual ~cMCOverlayManager();                           // 2; g++'s own symbol _$_17cMCOverlayManager (the
                                                             //   retail label renamed)
@@ -271,7 +271,7 @@ struct cMCOverlayManager {
     void setTitleString(int n) __asm__("cMCOverlayManager_setTitleString");
     void setNewFileName(unsigned short* name) __asm__("cMCOverlayManager_setNewFileName");
     void setNewFileName1(char* name) __asm__("cMCOverlayManager_setNewFileName1");
-    void* SetAction(tMCOverlayManagerAction mode) __asm__("cMCOverlayManager_SetAction");
+    void SetAction(tMCOverlayManagerAction mode) __asm__("cMCOverlayManager_SetAction");
     void ManagerGainState() __asm__("cMCOverlayManager_ManagerGainState");
     void ManagerLoseState() __asm__("cMCOverlayManager_ManagerLoseState");
     void update() __asm__("cMCOverlayManager_update");
@@ -309,7 +309,7 @@ struct cMCOverlayManager {
     void setSelectedDevice() __asm__("cMCOverlayManager_setSelectedDevice");
     void selectDevice(int val) __asm__("cMCOverlayManager_selectDevice__FPvi");
     void checkDevice(int iSlot) __asm__("cMCOverlayManager_checkDevice");
-    void* ReturnToDevSelectScreen() __asm__("cMCOverlayManager_ReturnToDevSelectScreen");
+    void ReturnToDevSelectScreen() __asm__("cMCOverlayManager_ReturnToDevSelectScreen");
     void UpdateSaveClosing() __asm__("cMCOverlayManager_UpdateSaveClosing");
     void UpdateLoadFailed() __asm__("cMCOverlayManager_UpdateLoadFailed");
     void UpdateLoadFileNotFound() __asm__("cMCOverlayManager_UpdateLoadFileNotFound");
@@ -359,7 +359,7 @@ struct cMCOverlayManager {
     static void getProductCode(char* buffer, int size) __asm__("cMCOverlayManager_getProductCode");
     int getMaxDevicesSupported() __asm__("cMCOverlayManager_getMaxDevicesSupported");
     int updateDeviceStateMonitor() __asm__("cMCOverlayManager_updateDeviceStateMonitor");
-    void getFileName(int mode, void* buf) __asm__("cMCOverlayManager_getFileName");
+    void getFileName(int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
     void getDeviceNumberString(void* dst, int n) __asm__("cMCOverlayManager_getDeviceNumberString");
     void GetMessage(void* out) __asm__("cMCOverlayManager_GetMessage");
     void GatherDeviceInfo() __asm__("cMCOverlayManager_GatherDeviceInfo__FPv");
@@ -372,7 +372,7 @@ struct cMCOverlayManager {
     void writeSetSize(int size) __asm__("cMCOverlayManager_writeSetSize__FPv");
     void UpdateInitCardsCheckDone() __asm__("cMCOverlayManager_UpdateInitCardsCheckDone__FPv");
     void UpdateInitFileCheckDone() __asm__("cMCOverlayManager_UpdateInitFileCheckDone__FPv");
-    void* UpdateCardUnusable() __asm__("cMCOverlayManager_UpdateCardUnusable__FPv");
+    void UpdateCardUnusable() __asm__("cMCOverlayManager_UpdateCardUnusable__FPv");
     void readSetSize(int size) __asm__("cMCOverlayManager_readSetSize");
     void GatherDeviceInfo1(int i) __asm__("cMCOverlayManager_GatherDeviceInfo1");
     void UpdateLoad() __asm__("cMCOverlayManager_UpdateLoad");

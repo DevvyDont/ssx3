@@ -23,7 +23,6 @@ cRenderStateMan_update	visualfx/renderstateman	1676
 cPS2GraphicsMan_RenderIndexedTriList	render/ps2graphicsman	1676
 func_003905E8	render/screentint	1592
 func_0036A428	render/ps2glow	1592
-cMCOverlayManager_SetState	main/memcard	1592
 func_0030ECD8	animation/animmodel	1496
 func_003C38E0	ealib/seg_2B4578	1476
 func_00386128	render/ps2graphicsman	1196
