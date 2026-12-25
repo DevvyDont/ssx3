@@ -7210,7 +7210,115 @@ int cPS2GridMesh_splitIntoBatches_impl(sPkt_5EB0* self, int n, int stripVerts)
 }
 #endif
 
+//100%
 INCLUDE_ASM("render/ps2graphicsman", func_00386128);
+#ifdef SKIP_ASM
+extern char D_2320[];
+extern char D_2358[];
+extern "C" void MEM_fill(void* dst, int c, int n);
+
+// A VIF code in a doubleword's upper word: UNPACK @p cmd to VU address @p addr, @p numFlags = num << 16 | FLG.
+static inline ulong VifUnpack_6128(int addr, int numFlags, int cmd)
+{
+    return (ulong)(addr | numFlags | (cmd << 24)) << 32;
+}
+
+// The quadwords that hold @p bytes bytes, rounded up.
+#define QUADWORDS_6128(bytes) ((bytes) / 16 + (((bytes) & 0xF) != 0))
+
+/**
+ * Lays out one buffer's packets: everything but the vertices, whose places go in the strip table @p strips.
+ *
+ * The buffer starts with its DMA tag. Each batch (mBatches) then has the GIF tag for its triangle strips (PRIM 0x5C:
+ * textured, Gouraud, blended; registers ST, RGBAQ, XYZF2), the strips' lengths, and one UNPACK each for the texture
+ * coordinates, the colours and the positions; the Update functions fill those in later. It ends with the start of a VU1
+ * program, D_2320 for the first batch and D_2358 for the others. A RET tag closes the buffer.
+ *
+ * @param numStrips  not used
+ * @param stripLen  vertices per strip
+ * @param strips  out: per strip, its length and where its positions, texture coordinates and colours go
+ * @param buffer  the packet buffer, mPacketQuadwords long
+ */
+void cPS2GridMesh::layOutPackets(int numStrips, int stripLen, tGridMeshStrip* strips, char* buffer)
+{
+    ulong* packet = (ulong*)buffer;
+    unsigned int firstProgram = (unsigned int)D_2320 >> 3;
+    unsigned int nextProgram = (unsigned int)D_2358 >> 3;
+    MEM_fill(packet, 0, mPacketQuadwords << 4);
+    packet[0] = (mPacketQuadwords - 3) | 0x10000000;
+    packet[1] = 0;
+    packet += 2;
+    // The GIF tag's fields: PRIM with its PRE bit below, NREG and REGS.
+    int prim = 0xB9;
+    ulong nreg = 3;
+    ulong regs = 0x412;
+    int strip = 0;
+    for (int i = 0; i < mNumBatches; i++) {
+        int base = 0x1B;
+        if (i != 0) {
+            base = 0;
+        }
+        packet[0] = 0x0500000001000101;
+        packet[1] = 0x3000000000000000;
+        packet[2] = 0x3F8000003F800000;
+        packet[3] = 0x3F8000003F800000;
+        packet += 4;
+        packet[0] = 0x0400000000000000;
+        packet[1] = (ulong)(unsigned int)(base | 0x6C028000) << 32;
+        packet[2] = mBatches[i].mNumVerts | 0x8000 | ((ulong)prim << 46) | (nreg << 60);
+        packet[3] = regs;
+        packet[4] = mBatches[i].mNumStrips;
+        packet[5] = mBatches[i].mNumVerts;
+        packet[6] = 0;
+        packet[7] = VifUnpack_6128(base + 2, (mBatches[i].mNumStrips << 16) | 0x8000, 0x66);
+        packet += 8;
+        short* lengths = (short*)packet;
+        for (int j = 0; j < mBatches[i].mNumStrips; j++) {
+            *lengths++ = stripLen;
+        }
+        packet += QUADWORDS_6128(mBatches[i].mNumStrips * 2) * 2;
+        int header = mBatches[i].mNumStrips + 2;
+        int positionAddr = base + header;
+        int uvAddr = positionAddr + mBatches[i].mNumVerts;
+        int colourAddr = uvAddr + mBatches[i].mNumVerts;
+        packet[0] = 0x5050505020000000;
+        packet[1] = VifUnpack_6128(uvAddr, (mBatches[i].mNumVerts << 16) | 0x8000, 0x75);
+        packet += 2;
+        char* uvs = (char*)packet;
+        packet += QUADWORDS_6128(mBatches[i].mNumVerts * 4) * 2;
+        packet[0] = 0x4040404020000000;
+        packet[1] = VifUnpack_6128(positionAddr, (mBatches[i].mNumVerts << 16) | 0x8000, 0x79);
+        packet += 2;
+        char* positions = (char*)packet;
+        packet += QUADWORDS_6128(mBatches[i].mNumVerts * 6) * 2;
+        packet[0] = (ulong)0x1000101 << 32;
+        packet[1] = VifUnpack_6128(colourAddr, (mBatches[i].mNumVerts << 16) | 0x8000, 0x6F);
+        packet += 2;
+        char* colours = (char*)packet;
+        packet += QUADWORDS_6128(mBatches[i].mNumVerts * 2) * 2;
+        if (i == 0) {
+            packet[0] = 0;
+            packet[1] = (ulong)(firstProgram | 0x14000000) << 32;
+            packet += 2;
+        } else {
+            packet[0] = 0;
+            packet[1] = (ulong)(nextProgram | 0x14000000) << 32;
+            packet += 2;
+        }
+        for (int j = 0; j < mBatches[i].mNumStrips; j++) {
+            strips[strip].mNumVerts = stripLen;
+            strips[strip].mPositions = (short*)(positions + j * stripLen * 6);
+            strips[strip].mUVs = (sShortUV*)(uvs + j * stripLen * 4);
+            strips[strip].mColours = (unsigned short*)(colours + j * stripLen * 2);
+            strip++;
+        }
+    }
+    packet[0] = 0x60000001;
+    packet[1] = 0;
+    packet[2] = 0;
+    packet[3] = (ulong)0x1000101 << 32;
+}
+#endif
 
 //100%
 INCLUDE_ASM("render/ps2graphicsman", list_pushFront);

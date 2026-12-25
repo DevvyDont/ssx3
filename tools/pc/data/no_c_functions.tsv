@@ -9,7 +9,6 @@ cAnimModel_compile	animation/animmodel	3600
 func_002D2988	util/all_in_one_util	3580
 cPS2GraphicsMan_Init	render/ps2graphicsman	2084
 func_003C38E0	ealib/seg_2B4578	1476
-func_00386128	render/ps2graphicsman	1196
 func_003D25F0	ealib/seg_2B4578	1144
 func_00404758	seg/seg_2FE810	1052
 func_003D9FB0	ealib/seg_2D7498	1016
