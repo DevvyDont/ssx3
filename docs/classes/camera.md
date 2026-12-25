@@ -51,6 +51,9 @@ On Tour still has the constants of the steps they were for (`kVelLookaheadNormal
 - `cSUPERPIPEChaseAlgorithm::update`: the replacement for a look under 1 cm long is worked out and thrown away.
 - `cSimpleCamera`: the start quaternion is (0, 1, 0, 1), as if the scalar came first; the first update replaces it.
 - `cCamera::invalidateSafePosition` and `onRestart` reset only the first view's safe position.
+- `AirborneLastFrame` is never set by the constructor or `snap`. A camera made while the rider is in the air (a replay's
+  cut) reads what its heap block held, and builds the jump's curves or not by that. The flags are `bool32`, so the PC's
+  class has the PS2's size and offsets and finds the same leftovers.
 
 ## The compiler
 

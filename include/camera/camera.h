@@ -155,18 +155,18 @@ struct cCamera : public cSimpleCamera {
     cChaseCameraController* ChaseController;   // 0x0A8
     cScriptCameraController* ScriptController; // 0x0AC
     eStreamFocusID StreamFocusID;       // 0x0B0
-    bool bStreamIsReady;                // 0x0B4 the world around the camera is loaded
+    bool32 bStreamIsReady;              // 0x0B4 the world around the camera is loaded
     cDEFAULT_3ChaseAlgorithm ResultAlgorithm; // 0x0C0 the blend of the controller's algorithms
     eCamShakeType DominantCamShakeType; // 0x450 the strongest shake asked for this tick
     float MaxShakeVariance;             // 0x454 and its strength
-    bool DoingCamShake;                 // 0x458
-    bool DoingCamShakeLastFrame;        // 0x45C
+    bool32 DoingCamShake;               // 0x458
+    bool32 DoingCamShakeLastFrame;      // 0x45C
     float LastGroundMove;               // 0x460 how far the ground pushes the eye up
     t4Vector LastGroundNormal;          // 0x470
     tIntHint IntersectionHint;          // 0x480
     t4Vector LastSafePosition;          // 0x490 the last eye with a free view of the rider
-    bool UsingSafePositionLastFrame;    // 0x4A0
-    bool LastSafePositionInvalid;       // 0x4A4
+    bool32 UsingSafePositionLastFrame;  // 0x4A0
+    bool32 LastSafePositionInvalid;     // 0x4A4
 
     cCamera(int viewIndex);
     ~cCamera();

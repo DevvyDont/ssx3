@@ -13,6 +13,7 @@
 //
 // Where the names and offsets come from: docs/classes/camera.md.
 
+#include "bool32.h"
 #include "layout.h"
 #include "vtable.h"
 #include "ai/motionstate.h"
@@ -120,13 +121,12 @@ struct cChaseSetup {
     float Boost;                    // 0x4C
     float VisualBoost;              // 0x50 0 without boost, else 0.5 to 1
     float Crouch;                   // 0x54
-    bool WipedOut;                  // 0x58
-    bool Handplanting;              // 0x5C
-    bool Airborne;                  // 0x60
-    bool RailSliding;               // 0x64
+    bool32 WipedOut;                // 0x58
+    bool32 Handplanting;            // 0x5C
+    bool32 Airborne;                // 0x60
+    bool32 RailSliding;             // 0x64
 };
 
-HOST_OWN_LAYOUT(cChaseSetup); // lives on the stack for one update; adjacent bools
 CHECK_OFFSET(cChaseSetup, SavedPos, 0x00);
 CHECK_OFFSET(cChaseSetup, TPos, 0x10);
 CHECK_OFFSET(cChaseSetup, TVel, 0x20);
@@ -359,18 +359,20 @@ struct cLookAtChaseAlgorithm : public cChaseAlgorithm {
     int AirCamSetupCountdown;           // 0x2C4 ticks until the jump's curves are built
     int JiggleFrameCount;               // 0x2C8 not used
     int LastAirFrame;                   // 0x2CC the AI tick
-    bool DoingHalfPipeCam;              // 0x2D0
-    bool AirborneLastFrame;             // 0x2D4
-    bool HalfPipeCamInitialized;        // 0x2D8
-    bool BoostingLastFrame;             // 0x2DC not used
-    bool ApplyingAirFunc;               // 0x2E0
-    bool HitGroundSinceStartingAirFunc; // 0x2E4
-    bool ApplyingFullAirFunc;           // 0x2E8
-    bool ShakingLastFrame;              // 0x2EC
-    bool DoSnap;                        // 0x2F0 snap at the next update
+    // bool32, so that the PC's camera is as large as the PS2's: neither the constructor nor snap sets
+    // AirborneLastFrame, and a new camera finds there what the heap block's last owner, often a camera, left.
+    bool32 DoingHalfPipeCam;            // 0x2D0
+    bool32 AirborneLastFrame;           // 0x2D4
+    bool32 HalfPipeCamInitialized;      // 0x2D8
+    bool32 BoostingLastFrame;           // 0x2DC not used
+    bool32 ApplyingAirFunc;             // 0x2E0
+    bool32 HitGroundSinceStartingAirFunc; // 0x2E4
+    bool32 ApplyingFullAirFunc;         // 0x2E8
+    bool32 ShakingLastFrame;            // 0x2EC
+    bool32 DoSnap;                      // 0x2F0 snap at the next update
     float Setup_Boost;                  // 0x2F4 copies from the last cChaseSetup
     float Setup_VisualBoost;            // 0x2F8
-    bool Setup_IsTargetHandplanting;    // 0x2FC
+    bool32 Setup_IsTargetHandplanting;  // 0x2FC
     eCamAttributeBlendState SlowCamState; // 0x300
 
     // The height added to CamTargetPos and to Position through a jump: "full" for a long air, the others stretched to
