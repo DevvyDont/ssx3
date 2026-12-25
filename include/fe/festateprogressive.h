@@ -5,7 +5,7 @@
 // The start screen's progressive-scan question and the display-mode popup its answer pushes: two cUIState
 // subclasses with no On Tour or preview counterpart, so both class names are the retail vtable labels' and the member
 // names are ours.
-//   [R] cStartScreen_load (main/loadscreens) allocates 72 bytes "cFEStateProgressive", runs
+//   [R] cStartScreen::load (main/loadscreens) allocates 72 bytes "cFEStateProgressive", runs
 //       cUIState_cUIState and stores cFEStateProgressive_vtbl; cFEStateProgressive::onWidgetEvent
 //       (main/all_in_one_main) allocates 0x50 bytes, runs cUIState_cUIState, stores cUIStateDisplayModePopup_vtbl and
 //       the flag at 0x48.
@@ -24,7 +24,7 @@ struct cUIThing;
 // cFEStateProgressive: asks whether to display the game in progressive scan. Size 0x48 = cUIState ([R] the
 // allocation); no data of its own.
 struct cFEStateProgressive : public cUIState {
-    // The PS2 builds it inline (cStartScreen_load); the host's start screen uses this.
+    // The PS2 builds it inline (cStartScreen::load); the host's start screen uses this.
     cFEStateProgressive(cUIEngine* engine) : cUIState(engine) {}
     // The cUIState virtuals it overrides (cFEStateProgressive_vtbl slots 1, 4, 19 and 20).
     virtual ~cFEStateProgressive();  // 1 cFEStateProgressive__cFEStateProgressive__FPv (a C function on the PS2)

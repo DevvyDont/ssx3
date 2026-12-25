@@ -52,7 +52,7 @@ struct cBXString {
 #ifdef __cplusplus
     // EA's class has user-declared constructors and a destructor (the out-of-line ones are the cBXString_cBXString*
     // functions and _$_9cBXString). They keep the type non-POD, as in EA's source: g++ 2.95 lays out non-POD locals
-    // differently (cSSXApp_parseCommandLine's frame is 192 bytes with them, 176 without).
+    // differently (cSSXApp::parseCommandLine's frame is 192 bytes with them, 176 without).
     // [O] On Tour: `static char* const EmptyString`, the shared empty text every empty string points at (MFC's
     // afxEmptyString); [R] retail's cBXString_EmptyString, read gp-relative.
     static char* const EmptyString __asm__("cBXString_EmptyString");

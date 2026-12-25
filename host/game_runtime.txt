@@ -27,6 +27,6 @@ floorf              seg/seg_2FE810  sf_floor.c (kernel_rem_pio2f)
 isnanf              seg/seg_2FE810  sf_isnan.c (logf, fmodf)
 scalbnf             seg/seg_2FE810  sf_scalbn.c (kernel_rem_pio2f)
 copysignf           seg/seg_2FE810  sf_copysign.c (scalbnf)
-# newlib's stdlib: ties order as on the PS2 (cGameModeMan_sortScores / sortTimes, the menus, the bolt lists)
+# newlib's stdlib: ties order as on the PS2 (sortScores__12cGameModeMani / sortTimes, the menus, the bolt lists)
 qsort               seg/seg_316FB8  qsort.c (BSD): 15 game callers
 bsearch             seg/seg_316FB8  bsearch.c: CDVD_findFileNumber, getstringidbyindex

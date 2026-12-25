@@ -541,7 +541,7 @@ INCLUDE_ASM("visualfx/all_in_one_visualfx", cLensFxMan_Lock);
 /**
  * Sets the lens effect manager's lock flag (+0x6494).
  *
- * cGame_renderLightHalos sets the same flag to 1 while it adds and renders halos and back to 0 after. Nothing in the
+ * cGame::renderLightHalos sets the same flag to 1 while it adds and renders halos and back to 0 after. Nothing in the
  * retail code references it.
  *
  * @param locked  the flag

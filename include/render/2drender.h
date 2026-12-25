@@ -5,10 +5,10 @@
 // tRect, optionally transform them by a 3x3 matrix (transformPoint2D), and submit them to the graphics manager
 // (cGraphicsMan_TheGraphicsMan virtual slot 71 RenderTriStrip, slot 73 RenderLineStrip for drawLine). Callers: the UI
 // text
-// elements (cTextureElement::render, cTextureElement::render2, cTextureElement::render*), cHeartBeat::draw and cFadeScreen_drawFade.
+// elements (cTextureElement::render, cTextureElement::render2, cTextureElement::render*), cHeartBeat::draw and cFadeScreen::drawFade.
 // No EA source path in the preview's asserts (On Tour: render/all_in_one_render.cpp); retail methods are in the
 // render/2drender splat unit (0x38E118..0x38EE78).
-// Size 0x1 (an empty class): [R] cSSXApp_init allocates the only instance with cMemMan_alloc(1, "2DRender") and stores
+// Size 0x1 (an empty class): [R] cSSXApp::init allocates the only instance with cMemMan_alloc(1, "2DRender") and stores
 // it
 // in G2D (On Tour's global G2D, c2DRender*); [O] On Tour's c2DRender is 0x1 with no members. Every caller loads
 // G2D into a0, and no method reads or writes through it (retail asm: 0 accesses through a0).

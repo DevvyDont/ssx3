@@ -163,7 +163,7 @@ def grid_normals(p, n):
 # ------------------------------------------------------------------------------------------------ LOD and topology
 
 def edge_lods(p, eye, near=3000.0, far=15000.0):
-    """patchLodContext_begin / _submitPatch: per edge (01, 23, 02, 13) level = c + k * (d_a^2 + d_b^2) clamped to
+    """cPatchLodContext::cPatchLodContext / _submitPatch: per edge (01, 23, 02, 13) level = c + k * (d_a^2 + d_b^2) clamped to
     [1, 3], mapped through {4, 4, 6, 8}."""
     nn, ff = near * near * 2.0, far * far * 2.0
     k = (1.0 - 3.0) / (ff - nn)

@@ -6,7 +6,7 @@
 // EA's header: animation/animdatabase.h ([P] the July 2003 preview's assert path, with the inline accessor's asserts
 // "TheAnimDataBase" and "id != 255"). Methods in animation/animdatabase (cAnimDataBase::cAnimDataBase, __cAnimDataBase,
 // initChanCache, purgeChanCache).
-// Size 0x3FC: [R] cSSXApp_init: cAnimDataBase::cAnimDataBase(cMemMan_alloc(0x3FC, "AnimDataBase")); [O] On Tour class
+// Size 0x3FC: [R] cSSXApp::init: cAnimDataBase::cAnimDataBase(cMemMan_alloc(0x3FC, "AnimDataBase")); [O] On Tour class
 // cAnimDataBase (0x3FC: cAdfDataSource* DataSources[255]; static cAnimDataBase* TheAnimDataBase).
 // [U] the anim code indexes it by an anim id's low byte (rideranimbase: getAIAnimDuration, getAIAnimEventTime, onInput;
 // ai: cAI::purgeAnims) and reads the bank's Anims (+0x8) and Tags (+0x10).

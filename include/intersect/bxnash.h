@@ -11,12 +11,12 @@
 // No vtable (no virtuals in either class).
 // [Staged by group J: adds nash_Node, nash_NodeList and nash_Cell (On Tour Node / NodeList / Cell) before nash_Octant
 // and drops the nash_Cell forward declaration; everything else is unchanged from ssx3/include/intersect/bxnash.h.]
-// Size 0xA8: [R] cGame_load allocates it with cMemMan_alloc(168, "Nash") and constructs it inline (eight octant root
+// Size 0xA8: [R] cGame::load allocates it with cMemMan_alloc(168, "Nash") and constructs it inline (eight octant root
 // cells, deletecount and TheAIFwdDiffCache zeroed); [O] On Tour's cBXNash is 0xA8 (Nash 0xA4 + the cache pointer).
 // Base: nash::Nash (On Tour class Nash, 0xA4: Octant octant[2][2][2], deletecount), written out inline.
 //
 // A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance yet. Evidence tags:
-//   [R] retail allocation and inline constructor in cGame_load (main/game.cpp: view sGridGL / sCellGL);
+//   [R] retail allocation and inline constructor in cGame::load (main/game.cpp: view sGridGL / sCellGL);
 //   [U] how retail code uses the field (src/intersect/worldsphtree.cpp: the cBXNash_* methods and the cOverlapList_*
 //       queries through the overlap list's nash pointer; the camera trigger walkers in cameratriggerman.cpp);
 //   [O] SSX On Tour's DWARF (class Nash 0xA4, class Octant 0x14, struct CellKey 0x10, class cBXNash 0xA8): same
@@ -178,7 +178,7 @@ CHECK_SIZE(nash_Cell, 0x2C);
 struct nash_Octant {
     nash_CellKey rootkey;           // 0x000 [O]; [U] the cBXNash_* / cOverlapList_* queries pass &octant[i].rootkey to
                                     //       nash_CellKey::proximitytest and the helpX walkers
-    nash_Cell* rootcell;            // 0x010 [O]; [R] cGame_load zeroes it (sCellGL ctor); [U] the queries skip octants
+    nash_Cell* rootcell;            // 0x010 [O]; [R] cGame::load zeroes it (sCellGL ctor); [U] the queries skip octants
                                     //       whose rootcell is 0
 
     nash_Octant() : rootcell(0) {}
@@ -200,13 +200,13 @@ struct t4Vector;
 struct cBXNash {
     // --- nash::Nash (On Tour 0xA4)
     nash_Octant octant[2][2][2];    // 0x000 [O] Octant octant[2][2][2] (x, y, z order unknown: retail walks them as a
-                                    //       flat [8]); [R] cGame_load constructs the eight (rootcell = 0); [U] every
+                                    //       flat [8]); [R] cGame::load constructs the eight (rootcell = 0); [U] every
                                     //       cBXNash_* query reads octant[i].rootcell (lw 0x10 + 0x14 * i) and passes
                                     //       &octant[i] (addiu 0x14 * i)
-    unsigned int deletecount;       // 0x0A0 [O]; [R] cGame_load 0; [U] cOverlapList_get* copy it into the overlap
+    unsigned int deletecount;       // 0x0A0 [O]; [R] cGame::load 0; [U] cOverlapList_get* copy it into the overlap
                                     //       list's deletecount
     // --- cBXNash
-    cAIFwdDiffCache* TheAIFwdDiffCache; // 0x0A4 [O]; [R] cGame_load 0; [U] initTheAIFwdDiffCache stores a new
+    cAIFwdDiffCache* TheAIFwdDiffCache; // 0x0A4 [O]; [R] cGame::load 0; [U] initTheAIFwdDiffCache stores a new
                                     //       cAIFwdDiffCache, purgeTheAIFwdDiffCache deletes and zeroes it;
                                     //       terrainIntersect / getGroundHeight / cOverlapList::terrainIntersect pass it
                                     //       to the patch callbacks (cAIFwdDiffCache::GetFwdDiff)

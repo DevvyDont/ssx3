@@ -1383,7 +1383,7 @@ INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_loadexecpurge__FPv);
 /**
  * Base-class default for the shutdown done before loading another executable: does nothing.
  *
- * cSSXApp_loadexecpurge__FPv() calls slot 119; cPS2GraphicsMan overrides it with cPS2GraphicsMan_loadexecpurge, which removes its
+ * cSSXApp::loadexecpurge() calls slot 119; cPS2GraphicsMan overrides it with cPS2GraphicsMan_loadexecpurge, which removes its
  * interrupt handlers.
  */
 void cGraphicsMan::loadexecpurge()
@@ -3674,7 +3674,7 @@ cRenderToggles::~cRenderToggles()
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_AIUpdatesPerRender);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_AIUpdatesPerRender, the int that item 0 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_AIUpdatesPerRender, the int that item 0 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "AI Frames per Render Frame" (0 to 60).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3689,7 +3689,7 @@ int* cRenderToggles::AIUpdatesPerRender() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisplayRenderStats);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisplayRenderStats, the int that item 1 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisplayRenderStats, the int that item 1 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Display Render Stats" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3704,7 +3704,7 @@ int* cRenderToggles::DisplayRenderStats() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_ResetStats);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_ResetStats, the int that item 2 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Reset
+ * Returns &cRenderToggles::m_ResetStats, the int that item 2 of cRenderTogglesMenu::cRenderTogglesMenu edits as "Reset
  * Stats" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3719,7 +3719,7 @@ int* cRenderToggles::ResetStats() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_UseSmallTexture0);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_UseSmallTexture0, the int that item 3 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_UseSmallTexture0, the int that item 3 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Use Small Texture 0" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3734,7 +3734,7 @@ int* cRenderToggles::UseSmallTexture0() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_UseSmallTexture1);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_UseSmallTexture1, the int that item 4 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_UseSmallTexture1, the int that item 4 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Use Small Texture 1" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3749,7 +3749,7 @@ int* cRenderToggles::UseSmallTexture1() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisablePatches);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisablePatches, the int that item 5 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisablePatches, the int that item 5 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable Patches" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3764,7 +3764,7 @@ int* cRenderToggles::DisablePatches() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisablePatchReflection);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisablePatchReflection, the int that item 6 of cRenderTogglesMenu_cRenderTogglesMenu
+ * Returns &cRenderToggles::m_DisablePatchReflection, the int that item 6 of cRenderTogglesMenu::cRenderTogglesMenu
  * edits as "Disable Patch Reflection" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3779,7 +3779,7 @@ int* cRenderToggles::DisablePatchReflection() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisablePatchShadow);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisablePatchShadow, the int that item 7 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisablePatchShadow, the int that item 7 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable Patch Shadows" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3794,7 +3794,7 @@ int* cRenderToggles::DisablePatchShadow() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableSparkles);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableSparkles, the int that item 8 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableSparkles, the int that item 8 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable Sparkles" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3809,7 +3809,7 @@ int* cRenderToggles::DisableSparkles() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableLineStrips);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableLineStrips, the int that item 9 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableLineStrips, the int that item 9 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable Line Strips" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3824,7 +3824,7 @@ int* cRenderToggles::DisableLineStrips() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableTriStrips);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableTriStrips, the int that item 10 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableTriStrips, the int that item 10 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable Tri Strips" (0 to 3).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3839,7 +3839,7 @@ int* cRenderToggles::DisableTriStrips() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableTransformStrips);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableTransformStrips, the int that item 11 of cRenderTogglesMenu_cRenderTogglesMenu
+ * Returns &cRenderToggles::m_DisableTransformStrips, the int that item 11 of cRenderTogglesMenu::cRenderTogglesMenu
  * edits as "Disable Transform Strips" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3854,7 +3854,7 @@ int* cRenderToggles::DisableTransformStrips() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableMeshes);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableMeshes, the int that item 12 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableMeshes, the int that item 12 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable Meshes" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3869,7 +3869,7 @@ int* cRenderToggles::DisableMeshes() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableMeshReflection);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableMeshReflection, the int that item 13 of cRenderTogglesMenu_cRenderTogglesMenu
+ * Returns &cRenderToggles::m_DisableMeshReflection, the int that item 13 of cRenderTogglesMenu::cRenderTogglesMenu
  * edits as "Disable Mesh Reflection" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3884,7 +3884,7 @@ int* cRenderToggles::DisableMeshReflection() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableStaticEmitters);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableStaticEmitters, the int that item 14 of cRenderTogglesMenu_cRenderTogglesMenu
+ * Returns &cRenderToggles::m_DisableStaticEmitters, the int that item 14 of cRenderTogglesMenu::cRenderTogglesMenu
  * edits as "Disable Static Emitters" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3899,7 +3899,7 @@ int* cRenderToggles::DisableStaticEmitters() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableDynamicEmitters);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableDynamicEmitters, the int that item 15 of cRenderTogglesMenu_cRenderTogglesMenu
+ * Returns &cRenderToggles::m_DisableDynamicEmitters, the int that item 15 of cRenderTogglesMenu::cRenderTogglesMenu
  * edits as "Disable Dynamic Emitters" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3915,7 +3915,7 @@ INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableDynamicColourEmitt
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_DisableDynamicColourEmitters, the int that item 16 of
- * cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Dynamic Colour
+ * cRenderTogglesMenu::cRenderTogglesMenu edits as "Disable Dynamic Colour
  * Emitters" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3930,7 +3930,7 @@ int* cRenderToggles::DisableDynamicColourEmitters() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableSprites);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableSprites, the int that item 17 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableSprites, the int that item 17 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable Sprites" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3945,7 +3945,7 @@ int* cRenderToggles::DisableSprites() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Disable3DSprites);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_Disable3DSprites, the int that item 18 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_Disable3DSprites, the int that item 18 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable 3D Sprites" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3960,7 +3960,7 @@ int* cRenderToggles::Disable3DSprites() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableTextureRects);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableTextureRects, the int that item 19 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * Returns &cRenderToggles::m_DisableTextureRects, the int that item 19 of cRenderTogglesMenu::cRenderTogglesMenu edits
  * as "Disable Texture Rects" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3975,7 +3975,7 @@ int* cRenderToggles::DisableTextureRects() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisablePlayerStrips);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisablePlayerStrips, the int that item 20 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * Returns &cRenderToggles::m_DisablePlayerStrips, the int that item 20 of cRenderTogglesMenu::cRenderTogglesMenu edits
  * as "Disable Player Strips" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -3990,7 +3990,7 @@ int* cRenderToggles::DisablePlayerStrips() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableShadows);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableShadows, the int that item 21 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableShadows, the int that item 21 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable Shadows" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4005,7 +4005,7 @@ int* cRenderToggles::DisableShadows() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableBoardTrail);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableBoardTrail, the int that item 22 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableBoardTrail, the int that item 22 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable Board Trail" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4020,7 +4020,7 @@ int* cRenderToggles::DisableBoardTrail() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableAIBoardTrail);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableAIBoardTrail, the int that item 23 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * Returns &cRenderToggles::m_DisableAIBoardTrail, the int that item 23 of cRenderTogglesMenu::cRenderTogglesMenu edits
  * as "Disable AI Board Trail" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4035,7 +4035,7 @@ int* cRenderToggles::DisableAIBoardTrail() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableVisibilityRects);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableVisibilityRects, the int that item 24 of cRenderTogglesMenu_cRenderTogglesMenu
+ * Returns &cRenderToggles::m_DisableVisibilityRects, the int that item 24 of cRenderTogglesMenu::cRenderTogglesMenu
  * edits as "Disable Visibility Rects" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4050,7 +4050,7 @@ int* cRenderToggles::DisableVisibilityRects() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableSnowFall);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableSnowFall, the int that item 25 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableSnowFall, the int that item 25 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable Snowfall" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4065,7 +4065,7 @@ int* cRenderToggles::DisableSnowFall() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableBoardWake);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableBoardWake, the int that item 26 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableBoardWake, the int that item 26 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable Board Wake" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4080,7 +4080,7 @@ int* cRenderToggles::DisableBoardWake() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableSkyBox);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableSkyBox, the int that item 27 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableSkyBox, the int that item 27 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable Sky Box" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4095,7 +4095,7 @@ int* cRenderToggles::DisableSkyBox() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableCharacterSpecular);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableCharacterSpecular, the int that item 28 of cRenderTogglesMenu_cRenderTogglesMenu
+ * Returns &cRenderToggles::m_DisableCharacterSpecular, the int that item 28 of cRenderTogglesMenu::cRenderTogglesMenu
  * edits as "Disable Character Specular" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4110,7 +4110,7 @@ int* cRenderToggles::DisableCharacterSpecular() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableAIVisualFX);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableAIVisualFX, the int that item 29 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableAIVisualFX, the int that item 29 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable AI Visual FX" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4125,7 +4125,7 @@ int* cRenderToggles::DisableAIVisualFX() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableBoundingBoxes);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableBoundingBoxes, the int that item 30 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * Returns &cRenderToggles::m_DisableBoundingBoxes, the int that item 30 of cRenderTogglesMenu::cRenderTogglesMenu edits
  * as "Disable Bounding Boxes" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4140,7 +4140,7 @@ int* cRenderToggles::DisableBoundingBoxes() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_UseReflectionVector);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_UseReflectionVector, the int that item 31 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * Returns &cRenderToggles::m_UseReflectionVector, the int that item 31 of cRenderTogglesMenu::cRenderTogglesMenu edits
  * as "Use Reflection Vector for Sphere Map" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4155,7 +4155,7 @@ int* cRenderToggles::UseReflectionVector() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableHUD);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DisableHUD, the int that item 32 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableHUD, the int that item 32 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Disable HUD elements" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4170,7 +4170,7 @@ int* cRenderToggles::DisableHUD() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_TestTunnel);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_TestTunnel, the int that item 33 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Test
+ * Returns &cRenderToggles::m_TestTunnel, the int that item 33 of cRenderTogglesMenu::cRenderTogglesMenu edits as "Test
  * Tunnel" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4187,7 +4187,7 @@ INCLUDE_ASM("render/all_in_one_render", cRenderToggles_ParticleSizeScale);
 extern int cRenderToggles_m_ParticleSizeScale;
 
 /**
- * Returns &cRenderToggles_m_ParticleSizeScale, the float that item 34 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Particle Size Scale"
+ * Returns &cRenderToggles_m_ParticleSizeScale, the float that item 34 of cRenderTogglesMenu::cRenderTogglesMenu edits as "Particle Size Scale"
  * (1 to 2000).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -4203,7 +4203,7 @@ int* cRenderToggles::ParticleSizeScale() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_TestSurfaceTypes);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_TestSurfaceTypes, the int that item 35 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_TestSurfaceTypes, the int that item 35 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Test Surface Types" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4219,7 +4219,7 @@ INCLUDE_ASM("render/all_in_one_render", cRenderToggles_SoftwareDynamicParticleSy
 #ifdef SKIP_ASM
 /**
  * Returns &cRenderToggles::m_SoftwareDynamicParticleSystems, the int that item 36 of
- * cRenderTogglesMenu_cRenderTogglesMenu edits as "Software Based Dynamic
+ * cRenderTogglesMenu::cRenderTogglesMenu edits as "Software Based Dynamic
  * Systems" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4234,7 +4234,7 @@ int* cRenderToggles::SoftwareDynamicParticleSystems() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_TempInt);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_TempInt, the int that item 37 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Temp
+ * Returns &cRenderToggles::m_TempInt, the int that item 37 of cRenderTogglesMenu::cRenderTogglesMenu edits as "Temp
  * Int" (0 to 20).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4251,7 +4251,7 @@ INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Prog2x);
 extern int cRenderToggles_m_Prog2x;
 
 /**
- * Returns &cRenderToggles_m_Prog2x, the float that item 38 of cRenderTogglesMenu_cRenderTogglesMenu edits as "PROG2 x" (-10 to 10).
+ * Returns &cRenderToggles_m_Prog2x, the float that item 38 of cRenderTogglesMenu::cRenderTogglesMenu edits as "PROG2 x" (-10 to 10).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4268,7 +4268,7 @@ INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Prog2y);
 extern int cRenderToggles_m_Prog2y;
 
 /**
- * Returns &cRenderToggles_m_Prog2y, the float that item 39 of cRenderTogglesMenu_cRenderTogglesMenu edits as "PROG2 y" (-10 to 10).
+ * Returns &cRenderToggles_m_Prog2y, the float that item 39 of cRenderTogglesMenu::cRenderTogglesMenu edits as "PROG2 y" (-10 to 10).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4285,7 +4285,7 @@ INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Prog2z);
 extern int cRenderToggles_m_Prog2z;
 
 /**
- * Returns &cRenderToggles_m_Prog2z, the float that item 40 of cRenderTogglesMenu_cRenderTogglesMenu edits as "PROG2 z" (-10 to 10).
+ * Returns &cRenderToggles_m_Prog2z, the float that item 40 of cRenderTogglesMenu::cRenderTogglesMenu edits as "PROG2 z" (-10 to 10).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4302,7 +4302,7 @@ INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Prog2w);
 extern int cRenderToggles_m_Prog2w;
 
 /**
- * Returns &cRenderToggles_m_Prog2w, the float that item 41 of cRenderTogglesMenu_cRenderTogglesMenu edits as "PROG2 w" (-10 to 10).
+ * Returns &cRenderToggles_m_Prog2w, the float that item 41 of cRenderTogglesMenu::cRenderTogglesMenu edits as "PROG2 w" (-10 to 10).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4317,7 +4317,7 @@ int* cRenderToggles::Prog2w() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DebugInfo);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DebugInfo, the int that item 42 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Enable
+ * Returns &cRenderToggles::m_DebugInfo, the int that item 42 of cRenderTogglesMenu::cRenderTogglesMenu edits as "Enable
  * Build Info" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4332,7 +4332,7 @@ int* cRenderToggles::DebugInfo() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DebugNISMemInfo);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DebugNISMemInfo, the int that item 43 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DebugNISMemInfo, the int that item 43 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Enable NIS Mem Usage Info" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4347,7 +4347,7 @@ int* cRenderToggles::DebugNISMemInfo() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DebugGameModeInfo);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_DebugGameModeInfo, the int that item 44 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DebugGameModeInfo, the int that item 44 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Enable Gameflow Info" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4362,7 +4362,7 @@ int* cRenderToggles::DebugGameModeInfo() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_ProfileIndividualFX);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_ProfileIndividualFX, the int that item 45 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * Returns &cRenderToggles::m_ProfileIndividualFX, the int that item 45 of cRenderTogglesMenu::cRenderTogglesMenu edits
  * as "Profile Individual Effects" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4377,7 +4377,7 @@ int* cRenderToggles::ProfileIndividualFX() {
 INCLUDE_ASM("render/all_in_one_render", cRenderToggles_ShowSurfaceTypes);
 #ifdef SKIP_ASM
 /**
- * Returns &cRenderToggles::m_ShowSurfaceTypes, the int that item 46 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_ShowSurfaceTypes, the int that item 46 of cRenderTogglesMenu::cRenderTogglesMenu edits as
  * "Show Surface Types" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4405,7 +4405,7 @@ cPlants::~cPlants()
 INCLUDE_ASM("render/all_in_one_render", cPlants_Enable);
 #ifdef SKIP_ASM
 /**
- * Returns &cPlants::m_Enable, the int that item 0 of cPlantsMenu_cPlantsMenu edits as "Enable" (0 to 2).
+ * Returns &cPlants::m_Enable, the int that item 0 of cPlantsMenu::cPlantsMenu edits as "Enable" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself.
  *
@@ -4421,7 +4421,7 @@ INCLUDE_ASM("render/all_in_one_render", cPlants_SwayAmplitude);
 extern int cPlants_m_SwayAmplitude;
 
 /**
- * Returns &cPlants_m_SwayAmplitude, the float that item 1 of cPlantsMenu_cPlantsMenu edits as "Sway Amplitude" (0 to 2).
+ * Returns &cPlants_m_SwayAmplitude, the float that item 1 of cPlantsMenu::cPlantsMenu edits as "Sway Amplitude" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4438,7 +4438,7 @@ INCLUDE_ASM("render/all_in_one_render", cPlants_SwayOffset);
 extern int cPlants_m_SwayOffset;
 
 /**
- * Returns &cPlants_m_SwayOffset, the float that item 2 of cPlantsMenu_cPlantsMenu edits as "Sway Offset" (-5 to 5).
+ * Returns &cPlants_m_SwayOffset, the float that item 2 of cPlantsMenu::cPlantsMenu edits as "Sway Offset" (-5 to 5).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4455,7 +4455,7 @@ INCLUDE_ASM("render/all_in_one_render", cPlants_BranchAmplitude);
 extern int cPlants_m_BranchAmplitude;
 
 /**
- * Returns &cPlants_m_BranchAmplitude, the float that item 3 of cPlantsMenu_cPlantsMenu edits as "Branch Amplitude" (0 to 2).
+ * Returns &cPlants_m_BranchAmplitude, the float that item 3 of cPlantsMenu::cPlantsMenu edits as "Branch Amplitude" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4472,7 +4472,7 @@ INCLUDE_ASM("render/all_in_one_render", cPlants_RotationAmplitude);
 extern int cPlants_m_RotationAmplitude;
 
 /**
- * Returns &cPlants_m_RotationAmplitude, the float that item 4 of cPlantsMenu_cPlantsMenu edits as "Rotation Amplitude" (0 to 2).
+ * Returns &cPlants_m_RotationAmplitude, the float that item 4 of cPlantsMenu::cPlantsMenu edits as "Rotation Amplitude" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4489,7 +4489,7 @@ INCLUDE_ASM("render/all_in_one_render", cPlants_PositionScale);
 extern int cPlants_m_PositionScale;
 
 /**
- * Returns &cPlants_m_PositionScale, the float that item 5 of cPlantsMenu_cPlantsMenu edits as "Position Scale" (0 to 1000).
+ * Returns &cPlants_m_PositionScale, the float that item 5 of cPlantsMenu::cPlantsMenu edits as "Position Scale" (0 to 1000).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4504,7 +4504,7 @@ int* cPlants::PositionScale() {
 INCLUDE_ASM("render/all_in_one_render", cPlants_SwayFrequency);
 #ifdef SKIP_ASM
 /**
- * Returns &cPlants::m_SwayFrequency, the int that item 6 of cPlantsMenu_cPlantsMenu edits as "Sway Frequency
+ * Returns &cPlants::m_SwayFrequency, the int that item 6 of cPlantsMenu::cPlantsMenu edits as "Sway Frequency
  * (x/600)Hz" (0 to 6000).
  *
  * No caller: the menu takes the variable's address itself.
@@ -4521,7 +4521,7 @@ INCLUDE_ASM("render/all_in_one_render", cPlants_RotationFrequency);
 extern int cPlants_m_RotationFrequency;
 
 /**
- * Returns &cPlants_m_RotationFrequency, the float that item 7 of cPlantsMenu_cPlantsMenu edits as "Rotation Frequency" (0 to 6000).
+ * Returns &cPlants_m_RotationFrequency, the float that item 7 of cPlantsMenu::cPlantsMenu edits as "Rotation Frequency" (0 to 6000).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4538,7 +4538,7 @@ INCLUDE_ASM("render/all_in_one_render", cPlants_BranchFrequency);
 extern int cPlants_m_BranchFrequency;
 
 /**
- * Returns &cPlants_m_BranchFrequency, the float that item 8 of cPlantsMenu_cPlantsMenu edits as "Branch Frequency (x/600)Hz" (0 to
+ * Returns &cPlants_m_BranchFrequency, the float that item 8 of cPlantsMenu::cPlantsMenu edits as "Branch Frequency (x/600)Hz" (0 to
  * 6000).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -4556,7 +4556,7 @@ INCLUDE_ASM("render/all_in_one_render", cPlants_BranchFrequency2);
 extern int cPlants_m_BranchFrequency2;
 
 /**
- * Returns &cPlants_m_BranchFrequency2, the float that item 9 of cPlantsMenu_cPlantsMenu edits as "Branch Frequency 2 (x/600)Hz" (0 to
+ * Returns &cPlants_m_BranchFrequency2, the float that item 9 of cPlantsMenu::cPlantsMenu edits as "Branch Frequency 2 (x/600)Hz" (0 to
  * 6000).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -4574,7 +4574,7 @@ INCLUDE_ASM("render/all_in_one_render", cPlants_SwayDirection);
 extern int cPlants_m_SwayDirection;
 
 /**
- * Returns &cPlants_m_SwayDirection, the float that item 10 of cPlantsMenu_cPlantsMenu edits as "Sway Direction" (0 to 360).
+ * Returns &cPlants_m_SwayDirection, the float that item 10 of cPlantsMenu::cPlantsMenu edits as "Sway Direction" (0 to 360).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4591,7 +4591,7 @@ INCLUDE_ASM("render/all_in_one_render", cPlants_BranchDirection);
 extern int cPlants_m_BranchDirection;
 
 /**
- * Returns &cPlants_m_BranchDirection, the float that item 11 of cPlantsMenu_cPlantsMenu edits as "Branch Direction" (0 to 360).
+ * Returns &cPlants_m_BranchDirection, the float that item 11 of cPlantsMenu::cPlantsMenu edits as "Branch Direction" (0 to 360).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4954,7 +4954,7 @@ extern "C" void cTube_destroy(cTube* self, int flags)
 INCLUDE_ASM("render/all_in_one_render", cTube_Enable);
 #ifdef SKIP_ASM
 /**
- * Returns &cTube::m_Enable, the int that item 0 of cTubeMenu_cTubeMenu edits as "Enable" (0 to 1).
+ * Returns &cTube::m_Enable, the int that item 0 of cTubeMenu::cTubeMenu edits as "Enable" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
@@ -4970,7 +4970,7 @@ INCLUDE_ASM("render/all_in_one_render", cTube_ScaleWidth);
 extern int cTube_m_ScaleWidth;
 
 /**
- * Returns &cTube_m_ScaleWidth, the float that item 1 of cTubeMenu_cTubeMenu edits as "Scale Width" (0 to 1000).
+ * Returns &cTube_m_ScaleWidth, the float that item 1 of cTubeMenu::cTubeMenu edits as "Scale Width" (0 to 1000).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -4987,7 +4987,7 @@ INCLUDE_ASM("render/all_in_one_render", cTube_ScaleHeight);
 extern int cTube_m_ScaleHeight;
 
 /**
- * Returns &cTube_m_ScaleHeight, the float that item 2 of cTubeMenu_cTubeMenu edits as "Scale Height" (0 to 1000).
+ * Returns &cTube_m_ScaleHeight, the float that item 2 of cTubeMenu::cTubeMenu edits as "Scale Height" (0 to 1000).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -5002,7 +5002,7 @@ int* cTube::ScaleHeight() {
 INCLUDE_ASM("render/all_in_one_render", cTube_R);
 #ifdef SKIP_ASM
 /**
- * Returns &cTube::m_R, the int that item 3 of cTubeMenu_cTubeMenu edits as "R" (0 to 255).
+ * Returns &cTube::m_R, the int that item 3 of cTubeMenu::cTubeMenu edits as "R" (0 to 255).
  *
  * No caller: the menu takes the variable's address itself.
  *
@@ -5016,7 +5016,7 @@ int* cTube::R() {
 INCLUDE_ASM("render/all_in_one_render", cTube_G);
 #ifdef SKIP_ASM
 /**
- * Returns &cTube::m_G, the int that item 4 of cTubeMenu_cTubeMenu edits as "G" (0 to 255).
+ * Returns &cTube::m_G, the int that item 4 of cTubeMenu::cTubeMenu edits as "G" (0 to 255).
  *
  * No caller: the menu takes the variable's address itself.
  *
@@ -5030,7 +5030,7 @@ int* cTube::G() {
 INCLUDE_ASM("render/all_in_one_render", cTube_B);
 #ifdef SKIP_ASM
 /**
- * Returns &cTube::m_B, the int that item 5 of cTubeMenu_cTubeMenu edits as "B" (0 to 255).
+ * Returns &cTube::m_B, the int that item 5 of cTubeMenu::cTubeMenu edits as "B" (0 to 255).
  *
  * No caller: the menu takes the variable's address itself.
  *
@@ -5140,7 +5140,7 @@ void cDetailSystem::addPatch()
 INCLUDE_ASM("render/all_in_one_render", cDetailSystem_Enable);
 #ifdef SKIP_ASM
 /**
- * Returns &cDetailSystem::m_Enable, the int that item 0 of cDetailSystemMenu_cDetailSystemMenu edits as "Enable" (0 to
+ * Returns &cDetailSystem::m_Enable, the int that item 0 of cDetailSystemMenu::cDetailSystemMenu edits as "Enable" (0 to
  * 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5157,7 +5157,7 @@ INCLUDE_ASM("render/all_in_one_render", cDetailSystem_SpinScale);
 extern int cDetailSystem_m_SpinScale;
 
 /**
- * Returns &cDetailSystem_m_SpinScale, the float that item 1 of cDetailSystemMenu_cDetailSystemMenu edits as "Sparkle Spin Scale" (-1
+ * Returns &cDetailSystem_m_SpinScale, the float that item 1 of cDetailSystemMenu::cDetailSystemMenu edits as "Sparkle Spin Scale" (-1
  * to 1).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5175,7 +5175,7 @@ INCLUDE_ASM("render/all_in_one_render", cDetailSystem_PS2SparkleCount);
 extern int cDetailSystem_m_PS2SparkleCount;
 
 /**
- * Returns &cDetailSystem_m_PS2SparkleCount, the float that item 2 of cDetailSystemMenu_cDetailSystemMenu edits as "PS2 Sparkle Count" (0 to
+ * Returns &cDetailSystem_m_PS2SparkleCount, the float that item 2 of cDetailSystemMenu::cDetailSystemMenu edits as "PS2 Sparkle Count" (0 to
  * 20).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5193,7 +5193,7 @@ INCLUDE_ASM("render/all_in_one_render", cDetailSystem_PS2SparkleSize);
 extern int cDetailSystem_m_PS2SparkleSize;
 
 /**
- * Returns &cDetailSystem_m_PS2SparkleSize, the float that item 3 of cDetailSystemMenu_cDetailSystemMenu edits as "PS2 Sparkle World Size"
+ * Returns &cDetailSystem_m_PS2SparkleSize, the float that item 3 of cDetailSystemMenu::cDetailSystemMenu edits as "PS2 Sparkle World Size"
  * (0 to 500).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5211,7 +5211,7 @@ INCLUDE_ASM("render/all_in_one_render", cDetailSystem_PS2MinSparkleSize);
 extern int cDetailSystem_m_PS2MinSparkleSize;
 
 /**
- * Returns &cDetailSystem_m_PS2MinSparkleSize, the float that item 4 of cDetailSystemMenu_cDetailSystemMenu edits as "PS2 Min Sparkle Screen
+ * Returns &cDetailSystem_m_PS2MinSparkleSize, the float that item 4 of cDetailSystemMenu::cDetailSystemMenu edits as "PS2 Min Sparkle Screen
  * Size" (0 to 100).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5229,7 +5229,7 @@ INCLUDE_ASM("render/all_in_one_render", cDetailSystem_PS2MaxSparkleSize);
 extern int cDetailSystem_m_PS2MaxSparkleSize;
 
 /**
- * Returns &cDetailSystem_m_PS2MaxSparkleSize, the float that item 5 of cDetailSystemMenu_cDetailSystemMenu edits as "PS2 Max Sparkle Screen
+ * Returns &cDetailSystem_m_PS2MaxSparkleSize, the float that item 5 of cDetailSystemMenu::cDetailSystemMenu edits as "PS2 Max Sparkle Screen
  * Size" (0 to 100).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5247,7 +5247,7 @@ INCLUDE_ASM("render/all_in_one_render", cDetailSystem_XBoxNumSparkles);
 extern int cDetailSystem_m_XBoxNumSparkles;
 
 /**
- * Returns &cDetailSystem_m_XBoxNumSparkles, the float that item 6 of cDetailSystemMenu_cDetailSystemMenu edits as "XBox Sparkle Count" (1 to
+ * Returns &cDetailSystem_m_XBoxNumSparkles, the float that item 6 of cDetailSystemMenu::cDetailSystemMenu edits as "XBox Sparkle Count" (1 to
  * 300).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5265,7 +5265,7 @@ INCLUDE_ASM("render/all_in_one_render", cDetailSystem_XBoxSize);
 extern int cDetailSystem_m_XBoxSize;
 
 /**
- * Returns &cDetailSystem_m_XBoxSize, the float that item 7 of cDetailSystemMenu_cDetailSystemMenu edits as "XBox - World Size" (0 to
+ * Returns &cDetailSystem_m_XBoxSize, the float that item 7 of cDetailSystemMenu::cDetailSystemMenu edits as "XBox - World Size" (0 to
  * 500).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5283,7 +5283,7 @@ INCLUDE_ASM("render/all_in_one_render", cDetailSystem_XBoxMinSize);
 extern int cDetailSystem_m_XBoxMinSize;
 
 /**
- * Returns &cDetailSystem_m_XBoxMinSize, the float that item 8 of cDetailSystemMenu_cDetailSystemMenu edits as "XBox - Min Screen Size"
+ * Returns &cDetailSystem_m_XBoxMinSize, the float that item 8 of cDetailSystemMenu::cDetailSystemMenu edits as "XBox - Min Screen Size"
  * (0 to 100).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5301,7 +5301,7 @@ INCLUDE_ASM("render/all_in_one_render", cDetailSystem_XBoxMaxSize);
 extern int cDetailSystem_m_XBoxMaxSize;
 
 /**
- * Returns &cDetailSystem_m_XBoxMaxSize, the float that item 9 of cDetailSystemMenu_cDetailSystemMenu edits as "XBox - Max Screen Size"
+ * Returns &cDetailSystem_m_XBoxMaxSize, the float that item 9 of cDetailSystemMenu::cDetailSystemMenu edits as "XBox - Max Screen Size"
  * (0 to 100).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5330,7 +5330,7 @@ cVisualEffectsTest::~cVisualEffectsTest()
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_HUDEnable);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_HUDEnable, the int that item 0 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * Returns &cVisualEffectsTest::m_HUDEnable, the int that item 0 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits
  * as "Show All HUD Graphics" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5346,7 +5346,7 @@ INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_ShowCurrentElement);
 #ifdef SKIP_ASM
 /**
  * Returns &cVisualEffectsTest::m_ShowCurrentElement, the int that item 1 of
- * cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Show Current
+ * cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as "Show Current
  * Element" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5361,7 +5361,7 @@ int* cVisualEffectsTest::ShowCurrentElement() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_HUDPrint);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_HUDPrint, the int that item 2 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * Returns &cVisualEffectsTest::m_HUDPrint, the int that item 2 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits
  * as "Output HUD Data" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5376,7 +5376,7 @@ int* cVisualEffectsTest::HUDPrint() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_CurrElement);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_CurrElement, the int that item 3 of cVisualEffectsTestMenu_cVisualEffectsTestMenu
+ * Returns &cVisualEffectsTest::m_CurrElement, the int that item 3 of cVisualEffectsTestMenu::cVisualEffectsTestMenu
  * edits as "Current Element Id" (0 to 1000).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5391,7 +5391,7 @@ int* cVisualEffectsTest::CurrElement() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_PositionX);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_PositionX, the int that item 4 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * Returns &cVisualEffectsTest::m_PositionX, the int that item 4 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits
  * as "Position X" (-640 to 640).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5406,7 +5406,7 @@ int* cVisualEffectsTest::PositionX() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_PositionY);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_PositionY, the int that item 5 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * Returns &cVisualEffectsTest::m_PositionY, the int that item 5 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits
  * as "Position Y" (-480 to 480).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5421,7 +5421,7 @@ int* cVisualEffectsTest::PositionY() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_SizeX);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_SizeX, the int that item 6 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * Returns &cVisualEffectsTest::m_SizeX, the int that item 6 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
  * "Size X" (-640 to 640).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5436,7 +5436,7 @@ int* cVisualEffectsTest::SizeX() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_SizeY);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_SizeY, the int that item 7 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * Returns &cVisualEffectsTest::m_SizeY, the int that item 7 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
  * "Size Y" (-640 to 640).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5451,7 +5451,7 @@ int* cVisualEffectsTest::SizeY() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_ScaleX);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_ScaleX, the int that item 8 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * Returns &cVisualEffectsTest::m_ScaleX, the int that item 8 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
  * "Scale X" (-1 to 1000).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5466,7 +5466,7 @@ int* cVisualEffectsTest::ScaleX() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_ScaleY);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_ScaleY, the int that item 9 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * Returns &cVisualEffectsTest::m_ScaleY, the int that item 9 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
  * "Scale Y" (-1 to 1000).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5481,7 +5481,7 @@ int* cVisualEffectsTest::ScaleY() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Alpha);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_Alpha, the int that item 10 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * Returns &cVisualEffectsTest::m_Alpha, the int that item 10 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
  * "Alpha" (-255 to 0x).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5496,7 +5496,7 @@ int* cVisualEffectsTest::Alpha() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Red);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_Red, the int that item 11 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * Returns &cVisualEffectsTest::m_Red, the int that item 11 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
  * "Red" (-255 to 0x).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5511,7 +5511,7 @@ int* cVisualEffectsTest::Red() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Green);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_Green, the int that item 12 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * Returns &cVisualEffectsTest::m_Green, the int that item 12 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
  * "Green" (-255 to 0x).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5526,7 +5526,7 @@ int* cVisualEffectsTest::Green() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Blue);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_Blue, the int that item 13 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * Returns &cVisualEffectsTest::m_Blue, the int that item 13 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits as
  * "Blue" (-255 to 0x).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5541,7 +5541,7 @@ int* cVisualEffectsTest::Blue() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_LayerOffset);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_LayerOffset, the int that item 14 of cVisualEffectsTestMenu_cVisualEffectsTestMenu
+ * Returns &cVisualEffectsTest::m_LayerOffset, the int that item 14 of cVisualEffectsTestMenu::cVisualEffectsTestMenu
  * edits as "Layer Offset" (-16 to 16).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5556,8 +5556,8 @@ int* cVisualEffectsTest::LayerOffset() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Enable);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_Enable, the int that item 15 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
- * "World Painter Display Enable" (0 to 1).
+ * Returns &cVisualEffectsTest::m_Enable, the int that item 15 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits
+ * as "World Painter Display Enable" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
@@ -5571,7 +5571,7 @@ int* cVisualEffectsTest::Enable() {
 INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_LayerId);
 #ifdef SKIP_ASM
 /**
- * Returns &cVisualEffectsTest::m_LayerId, the int that item 16 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * Returns &cVisualEffectsTest::m_LayerId, the int that item 16 of cVisualEffectsTestMenu::cVisualEffectsTestMenu edits
  * as "World Painter LayerId" (0 to 100).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5693,7 +5693,7 @@ extern "C" void __sti__all_in_one_render_cpp(int, int);
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_Enable);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_Enable, the int that item 0 of cScreenTintMenu_cScreenTintMenu edits as "Enable" (0 to 1).
+ * Returns &cScreenTint::m_Enable, the int that item 0 of cScreenTintMenu::cScreenTintMenu edits as "Enable" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
@@ -5707,7 +5707,7 @@ int* cScreenTint::Enable() {
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_OverrideWP);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_OverrideWP, the int that item 1 of cScreenTintMenu_cScreenTintMenu edits as "Override World
+ * Returns &cScreenTint::m_OverrideWP, the int that item 1 of cScreenTintMenu::cScreenTintMenu edits as "Override World
  * Painter" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5722,7 +5722,7 @@ int* cScreenTint::OverrideWP() {
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_DisplayValues);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_DisplayValues, the int that item 2 of cScreenTintMenu_cScreenTintMenu edits as "Display
+ * Returns &cScreenTint::m_DisplayValues, the int that item 2 of cScreenTintMenu::cScreenTintMenu edits as "Display
  * Values" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5739,7 +5739,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_ColourR);
 extern int cScreenTint_m_ColourR;
 
 /**
- * Returns &cScreenTint_m_ColourR, the float that item 3 of cScreenTintMenu_cScreenTintMenu edits as "Tint Red" (0 to
+ * Returns &cScreenTint_m_ColourR, the float that item 3 of cScreenTintMenu::cScreenTintMenu edits as "Tint Red" (0 to
  * 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5757,7 +5757,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_ColourG);
 extern int cScreenTint_m_ColourG;
 
 /**
- * Returns &cScreenTint_m_ColourG, the float that item 4 of cScreenTintMenu_cScreenTintMenu edits as "Tint Green" (0 to
+ * Returns &cScreenTint_m_ColourG, the float that item 4 of cScreenTintMenu::cScreenTintMenu edits as "Tint Green" (0 to
  * 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5775,7 +5775,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_ColourB);
 extern int cScreenTint_m_ColourB;
 
 /**
- * Returns &cScreenTint_m_ColourB, the float that item 5 of cScreenTintMenu_cScreenTintMenu edits as "Tint Blue" (0 to
+ * Returns &cScreenTint_m_ColourB, the float that item 5 of cScreenTintMenu::cScreenTintMenu edits as "Tint Blue" (0 to
  * 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5791,7 +5791,8 @@ int* cScreenTint::ColourB() {
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_FillR);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_FillR, the float that item 6 of cScreenTintMenu_cScreenTintMenu edits as "Fill Red" (0 to 1).
+ * Returns &cScreenTint::m_FillR, the float that item 6 of cScreenTintMenu::cScreenTintMenu edits as "Fill Red" (0 to
+ * 1).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -5806,7 +5807,7 @@ float* cScreenTint::FillR() {
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_FillG);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_FillG, the float that item 7 of cScreenTintMenu_cScreenTintMenu edits as "Fill Green" (0 to
+ * Returns &cScreenTint::m_FillG, the float that item 7 of cScreenTintMenu::cScreenTintMenu edits as "Fill Green" (0 to
  * 1).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5822,7 +5823,7 @@ float* cScreenTint::FillG() {
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_FillB);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_FillB, the float that item 8 of cScreenTintMenu_cScreenTintMenu edits as "Fill Blue" (0 to
+ * Returns &cScreenTint::m_FillB, the float that item 8 of cScreenTintMenu::cScreenTintMenu edits as "Fill Blue" (0 to
  * 1).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5840,7 +5841,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_XNColourR);
 extern int cScreenTint_m_XNColourR;
 
 /**
- * Returns &cScreenTint_m_XNColourR, the float that item 9 of cScreenTintMenu_cScreenTintMenu edits as "XN Tint Red" (0
+ * Returns &cScreenTint_m_XNColourR, the float that item 9 of cScreenTintMenu::cScreenTintMenu edits as "XN Tint Red" (0
  * to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5858,7 +5859,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_XNColourG);
 extern int cScreenTint_m_XNColourG;
 
 /**
- * Returns &cScreenTint_m_XNColourG, the float that item 10 of cScreenTintMenu_cScreenTintMenu edits as "XN Tint Green"
+ * Returns &cScreenTint_m_XNColourG, the float that item 10 of cScreenTintMenu::cScreenTintMenu edits as "XN Tint Green"
  * (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5876,7 +5877,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_XNColourB);
 extern int cScreenTint_m_XNColourB;
 
 /**
- * Returns &cScreenTint_m_XNColourB, the float that item 11 of cScreenTintMenu_cScreenTintMenu edits as "XN Tint Blue"
+ * Returns &cScreenTint_m_XNColourB, the float that item 11 of cScreenTintMenu::cScreenTintMenu edits as "XN Tint Blue"
  * (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -5894,7 +5895,8 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_XNLerp);
 extern int cScreenTint_m_XNLerp;
 
 /**
- * Returns &cScreenTint_m_XNLerp, the float that item 12 of cScreenTintMenu_cScreenTintMenu edits as "XN Lerp" (0 to 2).
+ * Returns &cScreenTint_m_XNLerp, the float that item 12 of cScreenTintMenu::cScreenTintMenu edits as "XN Lerp" (0 to
+ * 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -5909,7 +5911,7 @@ int* cScreenTint::XNLerp() {
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningEnable);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_LightningEnable, the int that item 13 of cScreenTintMenu_cScreenTintMenu edits as "Enable
+ * Returns &cScreenTint::m_LightningEnable, the int that item 13 of cScreenTintMenu::cScreenTintMenu edits as "Enable
  * Lightning" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5924,7 +5926,7 @@ int* cScreenTint::LightningEnable() {
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_FrameId);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_FrameId, the int that item 14 of cScreenTintMenu_cScreenTintMenu edits as "Frame Id" (-1 to
+ * Returns &cScreenTint::m_FrameId, the int that item 14 of cScreenTintMenu::cScreenTintMenu edits as "Frame Id" (-1 to
  * 1000).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5941,8 +5943,8 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningChance);
 extern int cScreenTint_m_LightningChance;
 
 /**
- * Returns &cScreenTint_m_LightningChance, the float that item 15 of cScreenTintMenu_cScreenTintMenu edits as "Lightning
- * Chance" (0 to 1).
+ * Returns &cScreenTint_m_LightningChance, the float that item 15 of cScreenTintMenu::cScreenTintMenu edits as
+ * "Lightning Chance" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -5957,7 +5959,7 @@ int* cScreenTint::LightningChance() {
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningFadeIn);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_LightningFadeIn, the int that item 16 of cScreenTintMenu_cScreenTintMenu edits as "Flash
+ * Returns &cScreenTint::m_LightningFadeIn, the int that item 16 of cScreenTintMenu::cScreenTintMenu edits as "Flash
  * Fade In" (0 to 600).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5972,7 +5974,7 @@ int* cScreenTint::LightningFadeIn() {
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningFadeOut);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_LightningFadeOut, the int that item 17 of cScreenTintMenu_cScreenTintMenu edits as "Flash
+ * Returns &cScreenTint::m_LightningFadeOut, the int that item 17 of cScreenTintMenu::cScreenTintMenu edits as "Flash
  * Sustain" (0 to 600).
  *
  * No caller: the menu takes the variable's address itself.
@@ -5987,7 +5989,7 @@ int* cScreenTint::LightningFadeOut() {
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningFadeIn2);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_LightningFadeIn2, the int that item 18 of cScreenTintMenu_cScreenTintMenu edits as "Inverse
+ * Returns &cScreenTint::m_LightningFadeIn2, the int that item 18 of cScreenTintMenu::cScreenTintMenu edits as "Inverse
  * Duration" (0 to 600).
  *
  * No caller: the menu takes the variable's address itself.
@@ -6002,7 +6004,7 @@ extern "C" int *cScreenTint_LightningFadeIn2(void) {
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningFadeIn3);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_LightningFadeIn3, the int that item 19 of cScreenTintMenu_cScreenTintMenu edits as "Recover
+ * Returns &cScreenTint::m_LightningFadeIn3, the int that item 19 of cScreenTintMenu::cScreenTintMenu edits as "Recover
  * Fade In" (0 to 600).
  *
  * No caller: the menu takes the variable's address itself.
@@ -6019,7 +6021,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningScale);
 extern int cScreenTint_m_LightningScale;
 
 /**
- * Returns &cScreenTint_m_LightningScale, the float that item 20 of cScreenTintMenu_cScreenTintMenu edits as "Flash Scale" (0 to 2).
+ * Returns &cScreenTint_m_LightningScale, the float that item 20 of cScreenTintMenu::cScreenTintMenu edits as "Flash Scale" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6036,7 +6038,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningScale2);
 extern int cScreenTint_m_LightningScale2;
 
 /**
- * Returns &cScreenTint_m_LightningScale2, the float that item 21 of cScreenTintMenu_cScreenTintMenu edits as "Inverse Scale" (0 to 2).
+ * Returns &cScreenTint_m_LightningScale2, the float that item 21 of cScreenTintMenu::cScreenTintMenu edits as "Inverse Scale" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6053,7 +6055,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningScale3);
 extern int cScreenTint_m_LightningScale3;
 
 /**
- * Returns &cScreenTint_m_LightningScale3, the float that item 22 of cScreenTintMenu_cScreenTintMenu edits as "Recover Scale" (0 to 2).
+ * Returns &cScreenTint_m_LightningScale3, the float that item 22 of cScreenTintMenu::cScreenTintMenu edits as "Recover Scale" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6070,7 +6072,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColourR);
 extern int cScreenTint_m_LightningColourR;
 
 /**
- * Returns &cScreenTint_m_LightningColourR, the float that item 23 of cScreenTintMenu_cScreenTintMenu edits as "Flash Tint Red" (0 to 2).
+ * Returns &cScreenTint_m_LightningColourR, the float that item 23 of cScreenTintMenu::cScreenTintMenu edits as "Flash Tint Red" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6087,7 +6089,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColourG);
 extern int cScreenTint_m_LightningColourG;
 
 /**
- * Returns &cScreenTint_m_LightningColourG, the float that item 24 of cScreenTintMenu_cScreenTintMenu edits as "Flash Tint Green" (0 to 2).
+ * Returns &cScreenTint_m_LightningColourG, the float that item 24 of cScreenTintMenu::cScreenTintMenu edits as "Flash Tint Green" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6104,7 +6106,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColourB);
 extern int cScreenTint_m_LightningColourB;
 
 /**
- * Returns &cScreenTint_m_LightningColourB, the float that item 25 of cScreenTintMenu_cScreenTintMenu edits as "Flash Tint Blue" (0 to 2).
+ * Returns &cScreenTint_m_LightningColourB, the float that item 25 of cScreenTintMenu::cScreenTintMenu edits as "Flash Tint Blue" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6121,7 +6123,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour2R);
 extern int cScreenTint_m_LightningColour2R;
 
 /**
- * Returns &cScreenTint_m_LightningColour2R, the float that item 26 of cScreenTintMenu_cScreenTintMenu edits as "Inverse Tint Red" (0 to 2).
+ * Returns &cScreenTint_m_LightningColour2R, the float that item 26 of cScreenTintMenu::cScreenTintMenu edits as "Inverse Tint Red" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6138,7 +6140,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour2G);
 extern int cScreenTint_m_LightningColour2G;
 
 /**
- * Returns &cScreenTint_m_LightningColour2G, the float that item 27 of cScreenTintMenu_cScreenTintMenu edits as "Inverse Tint Green" (0 to
+ * Returns &cScreenTint_m_LightningColour2G, the float that item 27 of cScreenTintMenu::cScreenTintMenu edits as "Inverse Tint Green" (0 to
  * 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -6156,7 +6158,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour2B);
 extern int cScreenTint_m_LightningColour2B;
 
 /**
- * Returns &cScreenTint_m_LightningColour2B, the float that item 28 of cScreenTintMenu_cScreenTintMenu edits as "Inverse Tint Blue" (0 to 2).
+ * Returns &cScreenTint_m_LightningColour2B, the float that item 28 of cScreenTintMenu::cScreenTintMenu edits as "Inverse Tint Blue" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6173,7 +6175,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour3R);
 extern int cScreenTint_m_LightningColour3R;
 
 /**
- * Returns &cScreenTint_m_LightningColour3R, the float that item 29 of cScreenTintMenu_cScreenTintMenu edits as "Recover Tint Red" (0 to 2).
+ * Returns &cScreenTint_m_LightningColour3R, the float that item 29 of cScreenTintMenu::cScreenTintMenu edits as "Recover Tint Red" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6190,7 +6192,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour3G);
 extern int cScreenTint_m_LightningColour3G;
 
 /**
- * Returns &cScreenTint_m_LightningColour3G, the float that item 30 of cScreenTintMenu_cScreenTintMenu edits as "Recover Tint Green" (0 to
+ * Returns &cScreenTint_m_LightningColour3G, the float that item 30 of cScreenTintMenu::cScreenTintMenu edits as "Recover Tint Green" (0 to
  * 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
@@ -6208,7 +6210,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour3B);
 extern int cScreenTint_m_LightningColour3B;
 
 /**
- * Returns &cScreenTint_m_LightningColour3B, the float that item 31 of cScreenTintMenu_cScreenTintMenu edits as "Recover Tint Blue" (0 to 2).
+ * Returns &cScreenTint_m_LightningColour3B, the float that item 31 of cScreenTintMenu::cScreenTintMenu edits as "Recover Tint Blue" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6223,7 +6225,7 @@ int* cScreenTint::LightningColour3B() {
 INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaEnable);
 #ifdef SKIP_ASM
 /**
- * Returns &cScreenTint::m_GammaEnable, the int that item 32 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Enable"
+ * Returns &cScreenTint::m_GammaEnable, the int that item 32 of cScreenTintMenu::cScreenTintMenu edits as "Gamma Enable"
  * (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
@@ -6240,7 +6242,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaPower);
 extern int cScreenTint_m_GammaPower;
 
 /**
- * Returns &cScreenTint_m_GammaPower, the float that item 33 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Power" (0 to 2).
+ * Returns &cScreenTint_m_GammaPower, the float that item 33 of cScreenTintMenu::cScreenTintMenu edits as "Gamma Power" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6257,7 +6259,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaColourR);
 extern int cScreenTint_m_GammaColourR;
 
 /**
- * Returns &cScreenTint_m_GammaColourR, the float that item 34 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Tint Red" (0 to 2).
+ * Returns &cScreenTint_m_GammaColourR, the float that item 34 of cScreenTintMenu::cScreenTintMenu edits as "Gamma Tint Red" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6274,7 +6276,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaColourG);
 extern int cScreenTint_m_GammaColourG;
 
 /**
- * Returns &cScreenTint_m_GammaColourG, the float that item 35 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Tint Green" (0 to 2).
+ * Returns &cScreenTint_m_GammaColourG, the float that item 35 of cScreenTintMenu::cScreenTintMenu edits as "Gamma Tint Green" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6291,7 +6293,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaColourB);
 extern int cScreenTint_m_GammaColourB;
 
 /**
- * Returns &cScreenTint_m_GammaColourB, the float that item 36 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Tint Blue" (0 to 2).
+ * Returns &cScreenTint_m_GammaColourB, the float that item 36 of cScreenTintMenu::cScreenTintMenu edits as "Gamma Tint Blue" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6308,7 +6310,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaFillR);
 extern int cScreenTint_m_GammaFillR;
 
 /**
- * Returns &cScreenTint_m_GammaFillR, the float that item 37 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Fill Red" (0 to 1).
+ * Returns &cScreenTint_m_GammaFillR, the float that item 37 of cScreenTintMenu::cScreenTintMenu edits as "Gamma Fill Red" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6325,7 +6327,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaFillG);
 extern int cScreenTint_m_GammaFillG;
 
 /**
- * Returns &cScreenTint_m_GammaFillG, the float that item 38 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Fill Green" (0 to 1).
+ * Returns &cScreenTint_m_GammaFillG, the float that item 38 of cScreenTintMenu::cScreenTintMenu edits as "Gamma Fill Green" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
@@ -6342,7 +6344,7 @@ INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaFillB);
 extern int cScreenTint_m_GammaFillB;
 
 /**
- * Returns &cScreenTint_m_GammaFillB, the float that item 39 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Fill Blue" (0 to 1).
+ * Returns &cScreenTint_m_GammaFillB, the float that item 39 of cScreenTintMenu::cScreenTintMenu edits as "Gamma Fill Blue" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.

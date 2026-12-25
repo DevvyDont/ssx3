@@ -82,7 +82,7 @@ INCLUDE_ASM("replay/playbackman", _$_12cPlaybackMan);
  *
  * Deletes BigFile (+0x0), deletes the playback input objects at +0x6C and +0x68 (+0x68 is the pad
  * cPlaybackMan_isPauseAI feeds) and purges the location (cPlaybackMan_purgeLocation). Then the saved frame SaveFramePtr
- * (+0x14) is destroyed (its inline destructor) and cGame_purge's delete frees the manager.
+ * (+0x14) is destroyed (its inline destructor) and cGame::purge's delete frees the manager.
  */
 cPlaybackMan::~cPlaybackMan()
 {
@@ -296,7 +296,7 @@ extern "C" void cPlaybackMan_stop(cPlaybackMan* self);
  *
  * cPlaybackMan_stop ends playback mode 1 or 2; then the words at +0x10 and +0x70 (the mode) are zeroed. If the
  * CurrentFrame buffer at +0x4 exists, its 0x1C22C bytes are cleared and its header rewritten (0xDBAC0101,
- * 0x1C200), as cPlaybackMan_initLocation() does. cGame_resetWorld() and cGame_partialRestart() call it.
+ * 0x1C200), as cPlaybackMan_initLocation() does. cGame::resetWorld() and cGame::partialRestart() call it.
  */
 void cPlaybackMan::restart()
 {
@@ -532,7 +532,7 @@ INCLUDE_ASM("replay/playbackman", cPlaybackMan_isPauseAI);
  * kPreview (playback): reads one packed frame from CurrentFrame's input buffer (a count byte, then one byte per value,
  * scaled by 1/255) and feeds it to the playback pad (InputPad) with cInputPad::update (On Tour cInputPad::update).
  * kRecord: packs the live pad's button values (RealInputPad) into the buffer the same way and feeds the
- * quantised values to the playback pad. cGame_update pauses the AI while it returns nonzero.
+ * quantised values to the playback pad. cGame::update pauses the AI while it returns nonzero.
  *
  * @return true when the buffer is exhausted (kPreview) or full (kRecord), else false
  */

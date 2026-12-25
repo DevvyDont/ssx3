@@ -208,7 +208,7 @@ struct cLensFxMan {
                                     //       [0][view]
     int mNumViews;                  // 0x6490 [O]; [P] SetNumViews (sw); [U] SampleLens's view loop bound
     int mbLocked;                   // 0x6494 [O] (bool, a word in retail); [P] Lock(bool) (sw); [R] ctor sets 1;
-                                    //       [U] SampleLens does nothing while set; cGame_renderLightHalos sets it
+                                    //       [U] SampleLens does nothing while set; cGame::renderLightHalos sets it
                                     //       around its halo update
     int unk_6498;                   // 0x6498 placed by the vptr at 0x649C; no retail access (On Tour's next member
                                     //       after mbLocked is int mTexID)

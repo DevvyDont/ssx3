@@ -5,8 +5,8 @@
 // cFadeScreen: the app modules' screen fade (an app module that fades the screen in after it gains focus and out
 // before it lets go of it). It is a base class: cGame (main/game.h), cFE / cRealFE (vtable cFE_vtbl 0x0046D878),
 // cDebugFE, cLoadScreen and the load screens built on it (cStartScreen, cGameLoadScreen, cFELoadScreen,
-// cPreGameLoadScreen, cPreFELoadScreen; main/loadscreens.h) run cFadeScreen_cFadeScreen first and put their own
-// members from 0xC on; their loseFocus / update / render call cFadeScreen_loseFocus / update / drawFade on themselves.
+// cPreGameLoadScreen, cPreFELoadScreen; main/loadscreens.h) run cFadeScreen::cFadeScreen first and put their own
+// members from 0xC on; their loseFocus / update / render call cFadeScreen::loseFocus / update / drawFade on themselves.
 // EA's source file is not known (no assert of its own; On Tour has it in main/all_in_one_main); retail code:
 // main/loadscreens (0x00231CD0 ... 0x00231D60) and the destructor in main/all_in_one_main (0x00243A40).
 //
@@ -43,11 +43,11 @@ struct cFadeScreen : public cAppModule {
                                     //       picks the fade direction by it
 
     // Methods bound to their retail symbols by asm labels.
-    cFadeScreen() __asm__("cFadeScreen_cFadeScreen");
-    virtual bool loseFocus() __asm__("cFadeScreen_loseFocus");      // 4
-    virtual void update() __asm__("cFadeScreen_update");            // 6
-    bool drawFade() __asm__("cFadeScreen_drawFade");
-    void allowFade() __asm__("cFadeScreen_allowFade");
+    cFadeScreen() __asm__("__11cFadeScreen");
+    virtual bool loseFocus();      // 4
+    virtual void update();            // 6
+    bool drawFade();
+    void allowFade();
 };
 
 CHECK_OFFSET(cFadeScreen, FadeTimer, 0x004);

@@ -63,7 +63,7 @@
 #include "../tracks/thumbs.h"
 #include "../tracks/tracks.h"
 
-extern "C" void cGameViewMan_updateAll(void* p);
+extern "C" void cGameViewMan_updateAll(void* p) __asm__("updateAll__12cGameViewMan");
 extern "C" char* getenv(const char* name);  // not <stdlib.h> / <math.h>: their ulong clashes with common.h's
 extern "C" float sqrtf(float x);
 extern "C" unsigned int BXrandom[6];            // bx/bxrandom.cpp: the presentation's generator (cBxPseudoRng)

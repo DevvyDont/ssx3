@@ -163,7 +163,7 @@ INCLUDE_ASM("replay/replay", _$_7cReplay);
  *
  * Calls stopReplay when State is 1..9, then frameSync (cReplay_frameSync__FPv) and purge. The members go after the
  * body: Highlight[2] (+0x494, 0xB4 each; empty destructors, an empty loop), then Frames[16] (+0x2C, 0x38 each) last
- * to first through their virtual destructor (slot 7, flags 0). cGame_purge's delete then frees the manager.
+ * to first through their virtual destructor (slot 7, flags 0). cGame::purge's delete then frees the manager.
  */
 cReplay::~cReplay()
 {
@@ -677,7 +677,7 @@ static inline bool isStateFA78(int* self, int s)
  * Lets the replay viewer change the camera while a replay plays.
  *
  * Only in kPlaybackInput (3). Reads the replay pad (SSXApp's input at +0xB0 + PadNum * 4): input state 0x6C refreshes
- * every game view (cGameViewMan_updateAll). When the current replay camera's algorithm
+ * every game view (cGameViewMan::updateAll). When the current replay camera's algorithm
  * (camSubset[CurrentReplayCamIndex], On Tour camSubset) is CAMERA_ALGORITHM_CHASE_MANUAL (11), any movement on axes
  * 0x30..0x33 (cInput_getValue) refreshes the views too.
  */
@@ -739,7 +739,7 @@ static inline bool isIdleNoCamFB88(char* s)
  * (SkipFrameTicks = 10, SkipFrame = 0) and 0x6B (counts SkipFrameTicks down and toggles SkipFrame, acting once both are
  * 0) give kReplayCmd_Step, 0x67 kReplayCmd_TogglePause, 0x68 kReplayCmd_NextFrame and 0x69 kReplayCmd_PrevFrame; each
  * gives kReplayCmd_Pause outside kPlaybackInput and none when the playback cursor is already at the end (0x69: at the
- * start). 0x66 stops the replay through cGame (cGame_stopReplay, Cmd kReplayCmd_Stop) when @p debug is set, else
+ * start). 0x66 stops the replay through cGame (cGame::stopReplay, Cmd kReplayCmd_Stop) when @p debug is set, else
  * queues kReplayCmd_Pause outside kPlaybackInput, and returns false; 0x6C cycles the camera algorithm
  * (cReplay_cycleReplayCameraAlgorithm). Menu sounds go through the front end's sound interface (gUISoundNull when there
  * is none), cUISoundInterface::playSound. Stores the command in Cmd.
@@ -832,7 +832,7 @@ INCLUDE_ASM("replay/replay", cReplay_processInput);
  *
  * Commands Rewind to NextFrame (1 to 4) also redraw: they switch the first view's chase camera
  * (cChaseCameraController::switchCamera_Chapter on ViewMan's PlayerCamera[0]->ChaseController), call its snapCurrent
- * (virtual slot 4) and update all views (cGameViewMan_updateAll).
+ * (virtual slot 4) and update all views (cGameViewMan::updateAll).
  */
 void cReplay::processInput()
 {
@@ -1857,7 +1857,7 @@ INCLUDE_ASM("replay/replay", cReplay_initLoad__FPv);
 /**
  * Prepares the replay system for loading a saved replay: resets it.
  *
- * Tail call to cReplay_reset. cGame_load calls it, then cReplay_purgeLoad.
+ * Tail call to cReplay_reset. cGame::load calls it, then cReplay_purgeLoad.
  */
 void cReplay::initLoad()
 {
@@ -1871,7 +1871,7 @@ INCLUDE_ASM("replay/replay", cReplay_purgeLoad__FPv);
 /**
  * Releases replay-load resources: a no-op in this build.
  *
- * An empty stub, as in On Tour. cGame_load calls it right after cReplay_initLoad.
+ * An empty stub, as in On Tour. cGame::load calls it right after cReplay_initLoad.
  */
 void cReplay::purgeLoad()
 {

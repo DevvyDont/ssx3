@@ -120,7 +120,7 @@ extern cRailManNode* cRailManNode_ActiveNode_8700 __asm__("cRailManNode_ActiveNo
  * Re-enables every disabled rail of a world section and frees its slot.
  *
  * With an active rail manager (cRailManNode_ActiveNode), each used slot whose id has this section calls cRailManNode_enableRail.
- * cGame_sectionUnloading calls it with the unloading section.
+ * cGame::sectionUnloading calls it with the unloading section.
  *
  * @param kind  world section id
  */

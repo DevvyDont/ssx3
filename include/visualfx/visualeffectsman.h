@@ -10,7 +10,7 @@
 // visualEffectsMan()); commonUpdate copies one camera's render-state values into the effect statics and the graphics
 // manager's per-view arrays. cVisualEffectsMan_construct builds the platform class cPS2VisualEffectsMan, whose ctor
 // allocates the 17 objects (4 bytes each) and whose update / render call each one's slots 2 / 3 (then commonUpdate per
-// camera). cGame_load wraps the result in a cVisualEffectsObjNode (main/gameobjnodes.h).
+// camera). cGame::load wraps the result in a cVisualEffectsObjNode (main/gameobjnodes.h).
 // EA's source: d:/ssx/code/source/visualfx/visualeffectsman.cpp (July 2003 preview assert strings). Retail methods:
 // unit visualfx/visualeffectsman (0x002EFF90 visualEffectsMan .. 0x002F00A0 commonUpdate, 0x002F0510 construct),
 // visualfx/all_in_one_visualfx (0x002F8310, the base dtor) and, for cPS2VisualEffectsMan, visualfx/ps2visualeffectsman

@@ -20,7 +20,7 @@ void* cBE_getInterface_Fv_raw(void* be, int kind) __asm__("cBE_getInterface__Fv"
 extern "C" void cBE_setState(int state) __asm__("setState__3cBEi");
 extern "C" int cBENewRaceInterface_setGameMode(void* iface, int mode);
 extern "C" int cBENewRaceInterface_setGameEvent(void* iface, int event);
-extern "C" void cGameModeMan_initGameMode(void* man, int event);
+extern "C" void cGameModeMan_initGameMode(void* man, int event) __asm__("initGameMode__12cGameModeMani");
 extern "C" void func_00231250(void* self, int a, int b, int refresh) __asm__("cGame_setState");
 extern "C" void cGame_exit(void* game, int a);
 extern "C" int func_00145D38(void* iface, int a, int b) __asm__("cBENewPlayerInterface_isFirstTimeOnTrack");

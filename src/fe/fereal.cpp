@@ -292,13 +292,13 @@ void cRealFE::load()
 //100%
 INCLUDE_ASM("fe/fereal", loseFocus__7cRealFE);
 #ifdef SKIP_ASM
-extern "C" void* cFadeScreen_loseFocus(void* self);
+extern "C" void* loseFocus__11cFadeScreen(void* self);
 extern "C" void purge__12cFEFlowState(void* flow);
 
 /**
  * Lets the front end lose focus once the base fade allows it, stopping any movie that is playing.
  *
- * Returns false while cFadeScreen_loseFocus() still refuses. Otherwise it destroys the movie player at +0xB5AD4 (On
+ * Returns false while cFadeScreen::loseFocus() still refuses. Otherwise it destroys the movie player at +0xB5AD4 (On
  * Tour mpMoviePlayer; cMoviePlayer::~cMoviePlayer with flags 3) and clears it, clears +0xB5AD8, cRealFE::mMovieList and
  * +0xB5ADC, calls cFEFlowState::purge on the front-end flow state gFlowState and returns true.
  *
@@ -306,7 +306,7 @@ extern "C" void purge__12cFEFlowState(void* flow);
  */
 bool cRealFE::loseFocus()
 {
-    if (cFadeScreen_loseFocus(this) == 0) {
+    if (loseFocus__11cFadeScreen(this) == 0) {
         return false;
     }
     void* moviePlayer = mpMoviePlayer;
@@ -397,7 +397,7 @@ static inline sFeGs* feDrawState(cPS2GraphicsMan* graphicsMan) { return (sFeGs*)
  * Draws the front end: a black backdrop while a movie is queued, otherwise the 3D scene and the UI.
  *
  * Returns false when the graphics manager's slot 17 (IsRenderReady) says no. Counts +0xB5ADC down. If
- * cFadeScreen_drawFade (the base fade) returns non-zero, or a movie player exists (+0xB5AD4; drawn with
+ * cFadeScreen::drawFade (the base fade) returns non-zero, or a movie player exists (+0xB5AD4; drawn with
  * cMoviePlayer_asyncRender), it flips the frame (slot 20) and returns true. While cRealFE::mMovieList is non-zero it
  * draws a full-screen black quad in an orthographic viewport (slot 26) as a 4-vertex tri strip (slot 71). Otherwise it
  * sets the perspective from the camera (+0x10, +0x14, +0x18 to slot 25) and the view matrix (+0x50 to slot 34), draws
@@ -528,7 +528,7 @@ extern unsigned int cBEOptionInterface_mOption[];
  * Per-frame update of the front end: plays a queued movie, else updates the UI, camera, riders and online managers.
  *
  * Does nothing while +0xB5ADC (a frame counter that cRealFE::render() counts down) is set; then calls
- * cFadeScreen_update(). If there is no movie player (+0xB5AD4) and cRealFE::mMovieList has a bit set, it creates one
+ * cFadeScreen::update(). If there is no movie player (+0xB5AD4) and cRealFE::mMovieList has a bit set, it creates one
  * ("MoviePlayer", 68 bytes) and starts the movie of the lowest set bit (1, 2 or 4; for 4 the file depends on the BE
  * option bits and cSSXAudio_PlayIntroMovieWithDJ), clearing that bit and recording it in cRealFE::currentMovie; bit 4
  * also makes the movie skippable (+0xB5AD8). While a movie plays it runs cMoviePlayer_asyncUpdate() and, when

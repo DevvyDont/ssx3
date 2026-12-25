@@ -2,14 +2,15 @@
 // TRICKY.md 15) and its draw distance (round T7N; docs/tracks/OG.md 20.9, COMPILER.md 45). Host build only.
 //
 // SSX 3's game frames clear to black (the load screens, cGame::loseFocus and a scripted scene's frame,
-// cGame_renderVideo, set it; nothing sets another colour in the game). SSX Tricky's sky models are open bands (+19.7
+// cGame::renderVideo, set it; nothing sets another colour in the game). SSX Tricky's sky models are open bands (+19.7
 // degrees at the top on 9 worlds): Tricky clears its frame to a colour of each world's own (SLUS_203.26's world table,
 // set when its game module gains focus), and above the band the player sees that colour. A compiled world may carry
 // it in its sky member, data/worlds/<world>.sky (tools/tracks/compile.py sky_member):
 //  - read once, when the dev selector picks the world (PcTracksSkyLoad, beside the behaviour member);
-//  - hook track_clear_colour (cGame::render and cGame_renderVideo, just before DrawFrame): while a track holds location
-//    22, each world frame clears to the member's colour. The host's DrawFrame reads the colour then (x 255, alpha 0x80,
-//    as the PS2's clear); the load screens and cGame::loseFocus set black again, as Tricky's module does on leaving.
+//  - hook track_clear_colour (cGame::render and cGame::renderVideo, just before DrawFrame): while a track holds
+//    location 22, each world frame clears to the member's colour. The host's DrawFrame reads the colour then (x 255,
+//    alpha 0x80, as the PS2's clear); the load screens and cGame::loseFocus set black again, as Tricky's module does on
+//    leaving.
 // SSX (2000) sets its camera's far plane each frame from the course's record (SLUS_200.95 0x1bf350, the table filled by
 // 0x21be10): 400 m on Pipe Dream, Untracked and Warm Up, never under 300 m in a race. It culls the world by that plane
 // alone (cells, sub-cells and patches by the view frustum), with no fog and no fade. SSX 3 caps the camera's far at the
@@ -179,8 +180,8 @@ extern "C" int PcTracksPatchPool(void)
 }
 
 /**
- * Hook track_clear_colour (cGame::render and cGame_renderVideo, just before DrawFrame): while a track holds location 22
- * and its sky member sets a clear colour, the frame clears to that colour.
+ * Hook track_clear_colour (cGame::render and cGame::renderVideo, just before DrawFrame): while a track holds location
+ * 22 and its sky member sets a clear colour, the frame clears to that colour.
  * @param game  the game (unused: the colour is the picked world's)
  */
 extern "C" void PcHook_track_clear_colour(struct cGame* game)

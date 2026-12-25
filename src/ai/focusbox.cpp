@@ -371,7 +371,7 @@ INCLUDE_ASM("ai/focusbox", purgesection__9cFocusManUi);
  *
  * Compacts FocusInstances (the instance-record pointers at +0xDC; NumFocusInstances at +0xD8) in place, keeping only
  * the records whose section byte (+0x78) differs from @p sectionId, and stores the new count. Called by
- * cGame_sectionUnloading.
+ * cGame::sectionUnloading.
  *
  * @param sectionId  the id of the section being unloaded, compared with each record's byte at +0x78
  */

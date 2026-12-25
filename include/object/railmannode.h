@@ -6,7 +6,7 @@
 // switched-off rails: the world script's RailFunc calls addRail(rid, add) (cRailManNode_addRail), which creates the node on
 // first use, records the rail's resource id in a free RailInfo slot and takes every particle node of that rail out of
 // the world's Nash space hash (disableRail) or puts it back (enableRail; the slot goes back to -1).
-// cGame_sectionUnloading calls unloadSection(section) (cRailManNode_unloadSection) to re-enable the rails of a section that goes
+// cGame::sectionUnloading calls unloadSection(section) (cRailManNode_unloadSection) to re-enable the rails of a section that goes
 // away; the destructor re-enables all. Node type 18. EA's source: d:/ssx/code/source/object/railmannode.cpp (preview
 // assert path). Retail methods: the object/railmannode splat unit (0x003584F0..0x00358C30) and getSectionId in
 // object/all_in_one_object (0x00361D78).

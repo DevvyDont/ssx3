@@ -1525,7 +1525,7 @@ static inline bool notMode4_0020CA10(signed char* g)
  * Finally clears cOVTemplate_PauseMenu::mSelectedMenuIndex, the pause menu's remembered selection. The results of the
  * two cBE_getInterface__Fv calls (interfaces 0 and 7) are not used.
  *
- * cGame_update and cGame_updateUI call it after cOVStateManager_allowPauseMenu allows the pause menu.
+ * cGame::update and cGame::updateUI call it after cOVStateManager_allowPauseMenu allows the pause menu.
  */
 extern "C" void cOVStateManager_triggerPauseMenu(void)
 {
@@ -1587,7 +1587,7 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_pauseOverlayActive);
 /**
  * Tells whether the pause menu is open: whether a "cOVTemplate_PauseMenu" state is on the game UI's state stack.
  *
- * cGame_update checks it before updating the playback manager, and cOVStateManager_allowPauseMenu refuses the pause menu while it is
+ * cGame::update checks it before updating the playback manager, and cOVStateManager_allowPauseMenu refuses the pause menu while it is
  * open.
  *
  * @return 1 when cUIStateStack_findState finds the hash of "cOVTemplate_PauseMenu", else 0
@@ -1639,7 +1639,7 @@ INCLUDE_ASM("fe/ovstates", cOVStateManager_triggerFinishOverlay);
  * kOVSTATE_BASSSP_QUAL_FINISHOV (cOVStateManager_triggerOverlay; both are the "finishov" overlays); kGAMEMODE_FREERIDE
  * sets cOVStateManager_mStatus to kOVSTATUS_EXIT so the next cOVStateManager_update resumes play; any other mode
  * kOVSTATE_RACE_FINISHOV. The result
- * of cBE_getInterface__Fv (interface 0) is not used. cGFFinishlineState_update (load screen) calls it.
+ * of cBE_getInterface__Fv (interface 0) is not used. cGFFinishlineState::update (load screen) calls it.
  */
 extern "C" void cOVStateManager_triggerFinishOverlay(void)
 {

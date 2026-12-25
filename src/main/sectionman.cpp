@@ -23,9 +23,9 @@
 #include "render/irradiance.h"
 
 //100%
-INCLUDE_ASM("main/sectionman", __11cSectionMani);
+INCLUDE_ASM("main/sectionman", __11cSectionManP5cGame);
 #ifdef SKIP_ASM
-extern "C" void cSectionMan_init(cSectionMan* self);
+extern "C" void init__11cSectionMan(cSectionMan* self);
 
 /**
  * Constructs the section manager for a game and initializes it.
@@ -51,7 +51,7 @@ cSectionMan::~cSectionMan()
 #endif
 
 //100%
-INCLUDE_ASM("main/sectionman", cSectionMan_init);
+INCLUDE_ASM("main/sectionman", init__11cSectionMan);
 #ifdef SKIP_ASM
 struct cWorldView;
 
@@ -314,7 +314,7 @@ int cSectionMan::isLoaded(int idx)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("main/sectionman", cSectionMan_isActive);
+INCLUDE_ASM("main/sectionman", isActive__11cSectionMani);
 #ifdef SKIP_ASM
 /**
  * Says whether a location is loaded and activated: cSectionMan_isLoaded (all its sections loaded) and mbLocationIsActivated.
@@ -589,15 +589,15 @@ void cSectionMan::eventbegin(int mode)
 #endif
 
 //100%
-INCLUDE_ASM("main/sectionman", cSectionMan_update);
+INCLUDE_ASM("main/sectionman", update__11cSectionMan);
 #ifdef SKIP_ASM
 struct cWorldView;
 extern "C" void cSectionMan_skyLoadComplete(cSectionMan* self, int v);
-extern "C" void cSectionMan_skySwap(cSectionMan* self);
-extern "C" void cSectionMan_preLoadMode(cSectionMan* self);
-extern "C" void cSectionMan_changeMode(cSectionMan* self);
-extern "C" int* cSectionMan_getNextActiveEvent(void* self, int* node);
-extern "C" void cGame_sectionLoaded(void* game, int section);
+extern "C" void skySwap__11cSectionMan(cSectionMan* self);
+extern "C" void preLoadMode__11cSectionMan(cSectionMan* self);
+extern "C" void changeMode__11cSectionMan(cSectionMan* self);
+extern "C" int* getNextActiveEvent__11cSectionManP16tSectionManEvent(void* self, int* node);
+extern "C" void sectionLoaded__5cGameUi(void* game, int section);
 extern "C" void cStreamMan_setBandWidthLimit(void* p, int v);
 extern char str_data_worlds_b[];
 extern char str_data_worlds_c[];
@@ -621,7 +621,7 @@ void cSectionMan::update()
     if (m_bSkySwapPending != 0) {
         skySwap();
     }
-    int* node = cSectionMan_getNextActiveEvent(this, 0);
+    int* node = getNextActiveEvent__11cSectionManP16tSectionManEvent(this, 0);
     int* prev = 0;
     if (node == 0 && mModeState == kSectionM_Idle) {
         return;
@@ -653,7 +653,7 @@ void cSectionMan::update()
         case kSectionMap_Loading:
             if (gameWorldView_22D8D8(this)->isSectionLoaded(section)) {
                 cSectionMan::mSectionMap[idx].State = kSectionMap_Loaded;
-                cGame_sectionLoaded(mpGame, section);
+                sectionLoaded__5cGameUi(mpGame, section);
             } else {
                 changed = 1;
             }
@@ -661,7 +661,7 @@ void cSectionMan::update()
         case kSectionMap_LoadingActivate:
             if (gameWorldView_22D8D8(this)->isSectionLoaded(section)) {
                 cSectionMan::mSectionMap[idx].State = kSectionMap_Active;
-                cGame_sectionLoaded(mpGame, section);
+                sectionLoaded__5cGameUi(mpGame, section);
                 gameWorldView_22D8D8(this)->activateSection(section);
             } else {
                 changed = 1;
@@ -699,13 +699,13 @@ void cSectionMan::update()
             node = prev;
         }
         prev = node;
-        node = cSectionMan_getNextActiveEvent(this, prev);
+        node = getNextActiveEvent__11cSectionManP16tSectionManEvent(this, prev);
     }
     if (!busy && pending) {
-        int* n = cSectionMan_getNextActiveEvent(this, 0);
+        int* n = getNextActiveEvent__11cSectionManP16tSectionManEvent(this, 0);
         char* fmt = (unsigned int)gameWorldView_22D8D8(
                 this)->getNumSections() >= 2 ? str_data_worlds_b : str_data_worlds_c;
-        for (; n != 0; n = cSectionMan_getNextActiveEvent(this, n)) {
+        for (; n != 0; n = getNextActiveEvent__11cSectionManP16tSectionManEvent(this, n)) {
             int idx = *n;
             int section = cSectionMan::mSectionMap[idx].iWorldSectionID;
             sprintf(buf, "%s%s", fmt, iface->getSectionFile(idx));
@@ -797,7 +797,7 @@ void cSectionMan::skyLoadComplete(int SectionID)
 #endif
 
 //100%
-INCLUDE_ASM("main/sectionman", cSectionMan_skySwap);
+INCLUDE_ASM("main/sectionman", skySwap__11cSectionMan);
 #ifdef SKIP_ASM
 void cSkyBox_reset(void* self) __asm__("cSkyBox_reset__FPv");
 
@@ -834,7 +834,7 @@ void cSectionMan::skySwap()
 #endif
 
 //100%
-INCLUDE_ASM("main/sectionman", cSectionMan_preLoadMode);
+INCLUDE_ASM("main/sectionman", preLoadMode__11cSectionMan);
 #ifdef SKIP_ASM
 /**
  * Starts preloading the next event: stores the location in the race setup and notifies the game flow (0xB,
@@ -851,24 +851,24 @@ void cSectionMan::preLoadMode()
 }
 #endif
 
-extern "C" void* cGame_isPreloadedStateReady(int);
+extern "C" void* isPreloadedStateReady__5cGame(int);
 
 //100%
-INCLUDE_ASM("main/sectionman", cSectionMan_isPreLoadModeDone__FPv);
+INCLUDE_ASM("main/sectionman", isPreLoadModeDone__11cSectionMan);
 #ifdef SKIP_ASM
 /**
- * Tells whether the preloaded game state is ready: asks cGame_isPreloadedStateReady on mpGame (+0x1B0).
+ * Tells whether the preloaded game state is ready: asks cGame::isPreloadedStateReady on mpGame (+0x1B0).
  *
- * @return cGame_isPreloadedStateReady's answer (nonzero when ready)
+ * @return cGame::isPreloadedStateReady's answer (nonzero when ready)
  */
 void* cSectionMan::isPreLoadModeDone()
 {
-    return cGame_isPreloadedStateReady((int)mpGame);
+    return isPreloadedStateReady__5cGame((int)mpGame);
 }
 #endif
 
 //100%
-INCLUDE_ASM("main/sectionman", cSectionMan_changeMode);
+INCLUDE_ASM("main/sectionman", changeMode__11cSectionMan);
 #ifdef SKIP_ASM
 extern "C" int* getLocation__C19cBENewRaceInterface(void* iface);
 
@@ -934,7 +934,7 @@ int cSectionMan::getWorldSectionIDFromBESectionID(int SectionID)
 #endif
 
 //100%
-INCLUDE_ASM("main/sectionman", cSectionMan_getBESectionIDFromWorldSectionID);
+INCLUDE_ASM("main/sectionman", getBESectionIDFromWorldSectionID__11cSectionMani);
 #ifdef SKIP_ASM
 /**
  * Finds the back-end section that maps to a world section.
@@ -956,7 +956,7 @@ int cSectionMan::getBESectionIDFromWorldSectionID(int WorldSectionID)
 
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("main/sectionman", cSectionMan_gotoLocation);
+INCLUDE_ASM("main/sectionman", gotoLocation__11cSectionMani);
 #ifdef SKIP_ASM
 /**
  * Activates a location (cSectionMan_activate(.., 1)) and sets mModeReset, but only off the career path.
@@ -1035,7 +1035,7 @@ void cSectionMan::setSky(int sky)
 #endif
 
 //100%
-INCLUDE_ASM("main/sectionman", cSectionMan_initEventPool);
+INCLUDE_ASM("main/sectionman", initEventPool__11cSectionMan);
 #ifdef SKIP_ASM
 struct sSectionNode {
     int SectionID;
@@ -1063,7 +1063,7 @@ void cSectionMan::initEventPool()
 #endif
 
 //100%
-INCLUDE_ASM("main/sectionman", cSectionMan_allocEvent__FPv);
+INCLUDE_ASM("main/sectionman", allocEvent__11cSectionMan);
 #ifdef SKIP_ASM
 struct sSectionLink {
     int pad0;
@@ -1087,12 +1087,12 @@ void* cSectionMan::allocEvent()
 #endif
 
 //100%
-INCLUDE_ASM("main/sectionman", cSectionMan_freeEvent__FPvT0);
+INCLUDE_ASM("main/sectionman", freeEvent__11cSectionManP16tSectionManEvent);
 #ifdef SKIP_ASM
 /**
  * Returns an event to the section manager's free list: links @p node in front of m_pFreeEventList (+0x198).
  *
- * cSectionMan_removeActiveEvent calls it.
+ * cSectionMan::removeActiveEvent calls it.
  *
  * @param node  the event to free
  * @return the previous head of the free list
@@ -1109,7 +1109,7 @@ int cSectionMan::freeEvent(tSectionManEvent* node)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/sectionman", cSectionMan_addActiveEvent);
 #ifdef SKIP_ASM
-extern "C" void cSectionMan_removeActiveEvent(cSectionMan* self, tSectionManEvent* prev, tSectionManEvent* node);
+extern "C" void removeActiveEvent__11cSectionManP16tSectionManEventT1(cSectionMan* self, tSectionManEvent* prev, tSectionManEvent* node);
 
 /**
  * Makes a section event active, moving it to the end of the active list if it was already there.
@@ -1145,7 +1145,7 @@ void cSectionMan::addActiveEvent(int id)
 #endif
 
 //100%
-INCLUDE_ASM("main/sectionman", cSectionMan_getNextActiveEvent);
+INCLUDE_ASM("main/sectionman", getNextActiveEvent__11cSectionManP16tSectionManEvent);
 #ifdef SKIP_ASM
 /**
  * Steps through the active section events.
@@ -1163,10 +1163,10 @@ int cSectionMan::getNextActiveEvent(tSectionManEvent* pPrevEvent)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("main/sectionman", cSectionMan_removeActiveEvent);
+INCLUDE_ASM("main/sectionman", removeActiveEvent__11cSectionManP16tSectionManEventT1);
 #ifdef SKIP_ASM
-// PORT: the unit defines cSectionMan_freeEvent as returning int; this caller treats it as void.
-void cSectionMan_freeEvent_v(void* self, void* node) __asm__("cSectionMan_freeEvent__FPvT0");
+// PORT: the unit defines cSectionMan::freeEvent as returning int; this caller treats it as void.
+void cSectionMan_freeEvent_v(void* self, void* node) __asm__("freeEvent__11cSectionManP16tSectionManEvent");
 
 /**
  * Unlinks an event from the active list and returns its node to the free list.

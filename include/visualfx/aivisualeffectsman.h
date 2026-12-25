@@ -6,7 +6,7 @@
 // visualfx/avalanche.h). An abstract base (update and render are pure virtuals, func_00411530) whose ctor makes the
 // object the current manager (gAIVisualEffectsMan, returned by aivisualEffectsMan()); cAIVisualEffectsMan_construct builds the
 // platform class cPS2AIVisualEffectsMan, which allocates the cAvalanche and forwards update / render to it.
-// cGame_load wraps the result in a cAIVisualEffectsObjNode (main/gameobjnodes.h). On Tour also declares
+// cGame::load wraps the result in a cAIVisualEffectsObjNode (main/gameobjnodes.h). On Tour also declares
 // commonUpdate(eRenderStateQueryId); retail's empty func_002F0388 sits where cVisualEffectsMan's commonUpdate sits
 // (right after the ctor), so it is probably that, unreferenced.
 // EA's source: d:/ssx/code/source/visualfx/aivisualeffectsman.cpp (July 2003 preview assert strings). Retail

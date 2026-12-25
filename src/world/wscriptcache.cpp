@@ -447,7 +447,7 @@ INCLUDE_ASM("world/wscriptcache", getGame);
 /**
  * Returns SSXApp->Game.
  *
- * cPS2ChunkResolve_resolve passes it to cGame_loadWScriptManSection with the section index.
+ * cPS2ChunkResolve_resolve passes it to cGame::loadWScriptManSection with the section index.
  *
  * @return the cGame
  */

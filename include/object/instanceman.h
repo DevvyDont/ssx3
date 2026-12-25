@@ -3,7 +3,7 @@
 
 // cInstanceMan: the game's pool of dynamic instance records (tInstanceManRecord, 0xB0 each: a tInstanceRecord + 4 pad
 // bytes) for objects created at run time (world scripts, replays): a record array and a free list. One instance:
-// cGame_load (src/main/game.cpp) does `operator new(0x10, "InstancesMan", 0x20000000)` + the constructor with
+// cGame::load (src/main/game.cpp) does `operator new(0x10, "InstancesMan", 0x20000000)` + the constructor with
 // section id 0x80 and 0x40 records, kept as cGame::InstanceMan (main/game.h 0x88; the preview's getInstanceMan__C5cGame).
 // Methods: the constructor cInstanceMan::cInstanceMan (0x00351030; formerly misnamed cWScriptCompile_parseKeywords), the destructor, allocInstance /
 // allocInstance1 (take a record off the free list and stamp its id), freeInstance, copyInstance, and cInstanceMan_getInstanceRecord (claim
@@ -13,7 +13,7 @@
 // code: 0x00351030..0x003512C0, split by the decomp between units object/instancenode; the
 // header takes object/ (the class is the object system's).
 //
-// Size 0x10: [R] the allocation in cGame_load; [O] On Tour's cInstanceMan is 0x10 with the same four members.
+// Size 0x10: [R] the allocation in cGame::load; [O] On Tour's cInstanceMan is 0x10 with the same four members.
 // No base classes, no vtable (the destructor cInstanceMan::~cInstanceMan is not virtual).
 // Tags: [R] the constructor (stores all four members) and the allocation; [P] the preview asserts above; [U] how retail
 // code uses the field; [O] SSX On Tour's DWARF (class cInstanceMan: same names, types, order and offsets).

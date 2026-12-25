@@ -192,7 +192,7 @@ void cNullBezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods
 // ---- cLensFxMan -------------------------------------------------------------------------------------------------
 
 /**
- * cLensFxMan_construct (replaced: _Z20cLensFxMan_constructv): on the PS2 a cPS2LensFxMan tagged "LensFX" (cGame_load,
+ * cLensFxMan_construct (replaced: _Z20cLensFxMan_constructv): on the PS2 a cPS2LensFxMan tagged "LensFX" (cGame::load,
  * 0x6820 bytes). Here in the host heap with a stand-in of that size in the game's (round N0E: PlatHostObjectAlloc).
  */
 cLensFxMan* cLensFxMan_construct()
@@ -229,7 +229,7 @@ int cNullLensFxMan::sampleZBuffer(cHalo* halo, float* visibility)
 // ---- cFogParticleMan --------------------------------------------------------------------------------------------
 
 /**
- * cFogParticleMan_construct (gameload.cpp's host branch): on the PS2 cGame_load allocates a cPS2FogParticleMan (0x3010
+ * cFogParticleMan_construct (gameload.cpp's host branch): on the PS2 cGame::load allocates a cPS2FogParticleMan (0x3010
  * bytes, "cPS2FogParticleMan"). Here the null one in the host heap, with a stand-in of that size in the game's (round
  * N0E: PlatHostObjectAlloc).
  */

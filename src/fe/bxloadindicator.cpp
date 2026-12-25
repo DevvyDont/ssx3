@@ -47,7 +47,7 @@ INCLUDE_ASM("fe/bxloadindicator", Init__16cBXLoadIndicator);
  *
  * mpLoadText becomes the localized "kT_ovrcmnloading_b" string (its GetHashValue32 looked up through SSXApp->FELocale's
  * getStringByHash, slot 4) and mpFont the "fefont" font from the UI's font bank (cUIFontInterface_getFontByHashName on
- * SSXApp->Game->UI->mpFontInterface); mLoadIndicators and mAnimFrame are cleared. cGame_gainFocus calls it.
+ * SSXApp->Game->UI->mpFontInterface); mLoadIndicators and mAnimFrame are cleared. cGame::gainFocus calls it.
  *
  */
 void cBXLoadIndicator::Init()
@@ -218,7 +218,7 @@ struct sFont_001F31E0 {
  * by (3, 3), right-aligned at x 620 and vertically centred on y 445, with layer 31 in the draw state. Then an icon
  * sprite (GrMan's effect texture 70) is drawn with cPS2GraphicsMan_DrawSprite 17 px left of the text at y 445, 18
  * high and |mAnimFrame - 1| * 18 wide, so it flips as mAnimFrame runs from 0 to 2, and everything is popped again. The
- * font keeps the 0.7 Scale and a (2, 2) shadow offset afterwards. cGame_render and cGame_renderVideo call it.
+ * font keeps the 0.7 Scale and a (2, 2) shadow offset afterwards. cGame::render and cGame::renderVideo call it.
  */
 void cBXLoadIndicator::Render()
 {

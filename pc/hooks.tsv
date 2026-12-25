@@ -61,7 +61,7 @@ track_start	src/ai/riderpath.cpp:cRider::initPath	an imported track's lane that 
 track_powerup_speed	src/ai/topspeed.cpp:cRider::updateTerminalVelocity	an imported track whose source game rides a speed power-up at a full boost's top speed (rider_rules, pc/tracks)	-
 track_music_location	src/sound/ssxMusic.cpp:cSSXAudio::StartLocationMusic, cSSXAudio::GetSongCategory	an imported track's location 22 picks music as its host event's location (pc/tracks)	-
 track_music_peak	src/sound/ssxMusic.cpp:cSSXAudio::StartLocationMusic	the mountain radio's peak ambience of the host event's location (pc/tracks)	-
-track_clear_colour	src/main/gamerender.cpp:cGame::render; src/main/gamerender.cpp:cGame_renderVideo	an imported track's frame clears to its source game's sky colour, not black (pc/tracks)	-
+track_clear_colour	src/main/gamerender.cpp:cGame::render; src/main/gamerender.cpp:cGame::renderVideo	an imported track's frame clears to its source game's sky colour, not black (pc/tracks)	-
 track_guard_band	src/main/frustum.cpp:FrustumIntersector::FrustumIntersector	an imported track's frustum lists by the PS2's guard band, not the view (the host's stand-in), so the 512-entry crossing list holds a closed course (pc/tracks/frustum.cpp)	-
 track_draw_distance	src/camera/camera.cpp:cCamera::updateCamMat	an imported track's far plane is its source game's course draw distance (SSX 2000's per-course camera far), not the painter's 300 m default (pc/tracks/sky.cpp)	-
 script_cast	src/scripter/ssxscriptengine.cpp:cSSXScriptEngine::GetScriptFromCategory	online: the cast (and OnStartScript's variations) from the race's own stream	-

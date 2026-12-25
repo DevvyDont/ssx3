@@ -93,8 +93,8 @@ enum eRemoveModifierType { kRemoveModifier_Effect = 0, kRemoveModifier_Halo = 1 
 // tCrowd3dData::Cmd (Crowd3dFunc): cCrowdMan3d::addMember joins the instance's crowd, removeMember leaves it.
 enum eCrowd3dCmd { kCrowd3dCmd_Join = 0, kCrowd3dCmd_Leave = 1 };
 
-// tCrowd2dData::Cmd (Crowd2dFunc): cCrowdMan2d_attachBoneToCrowdPose points a bone at the shared crowd record; 1 is handled and ignored;
-// cCrowdMan2d_addQuad takes a crowd quad slot, cCrowdMan2d_removeQuad releases it.
+// tCrowd2dData::Cmd (Crowd2dFunc): cCrowdMan2d::attachBoneToCrowdPose points a bone at the shared crowd record; 1 is handled and ignored;
+// cCrowdMan2d::addQuad takes a crowd quad slot, cCrowdMan2d::removeQuad releases it.
 enum eCrowd2dCmd {
     kCrowd2dCmd_Attach = 0,
     kCrowd2dCmd_Ignored = 1,
@@ -3282,9 +3282,9 @@ struct tCrowd2dData {
 
 CHECK_SIZE(tCrowd2dData, 0x14);
 extern int TheCrowdMan2d_3BA0 __asm__("TheCrowdMan2d");
-extern "C" void cCrowdMan2d_attachBoneToCrowdPose_3BA0(int, unsigned, int, int) __asm__("cCrowdMan2d_attachBoneToCrowdPose");
-extern "C" void cCrowdMan2d_addQuad_3BA0(int, unsigned, int, int) __asm__("cCrowdMan2d_addQuad");
-extern "C" void cCrowdMan2d_removeQuad_3BA0(int, unsigned, int, int) __asm__("cCrowdMan2d_removeQuad");
+extern "C" void cCrowdMan2d_attachBoneToCrowdPose_3BA0(int, unsigned, int, int) __asm__("attachBoneToCrowdPose__11cCrowdMan2dUiii");
+extern "C" void cCrowdMan2d_addQuad_3BA0(int, unsigned, int, int) __asm__("addQuad__11cCrowdMan2di");
+extern "C" void cCrowdMan2d_removeQuad_3BA0(int, unsigned, int, int) __asm__("removeQuad__11cCrowdMan2di");
 /**
  * Script function (gLunoCFunctions[88]): runs a 2D-crowd command on a world instance.
  *
@@ -3600,7 +3600,7 @@ CHECK_SIZE(tPassthroughGateData, 0x8);
 /**
  * Script function (gLunoCFunctions[82]): reports that the script's rider passed a gate.
  *
- * Calls cGameModeMan_riderGateHit(SSXApp->GameModeMan, cWScriptMan_TheWScriptMan->Being, GateId), which forwards it to
+ * Calls cGameModeMan::riderGateHit(SSXApp->GameModeMan, cWScriptMan_TheWScriptMan->Being, GateId), which forwards it to
  * the current game-mode handler.
  *
  * @param numArgs  the number of script arguments

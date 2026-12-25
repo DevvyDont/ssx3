@@ -143,7 +143,7 @@ INCLUDE_ASM("fe/ovstateprofile", displayOff__16cOVState_PROFILE);
  * Shows the profile overlay's empty layout, or switches to the file list as soon as a card is in.
  *
  * When cFEMemCard::displayFileOK (virtual slot 42) allows the file display and the memory card (mpMemCard of
- * cSSXApp_getMCManager, IsAvailable1, slot 53) says the card is present, moves to display state 3 through
+ * cSSXApp::getMCManager, IsAvailable1, slot 53) says the card is present, moves to display state 3 through
  * cFEMemCard::triggerDisplayState (virtual slot 35) and runs cOVState_PROFILE::displayOn. Otherwise resets the six
  * profile buttons "player1" ... "player6" of mpScreen: setUseStaticColour(0) (slot 25) and setStatic(1) (slot 8).
  *
@@ -182,7 +182,7 @@ static inline cUIText* getObj_1380(cOVState_PROFILE* self, char* name)
  * Shows the profile overlay's file list for the selected memory card: the card's name, the six profile slots and the
  * device arrows.
  *
- * With the memory-card manager (cSSXApp_getMCManager) mp: when cFEMemCard::displayFileOK (virtual slot 42) allows the file display
+ * With the memory-card manager (cSSXApp::getMCManager) mp: when cFEMemCard::displayFileOK (virtual slot 42) allows the file display
  * but the card (mpMemCard slot 53) is missing, it shows the no-card message (cFEMemCard::callbackDisplayNoCards, the front end's
  * callbackDisplayNoCards) and falls back to cOVState_PROFILE::displayOff; otherwise it switches to display state 3
  * (cFEMemCard::triggerDisplayState, virtual slot 35) if not there yet. Then, still allowed: writes the device name of

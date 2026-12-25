@@ -35,7 +35,7 @@ INCLUDE_ASM("main/inputsync", __10cInputSyncii);
  * Constructs a networked input synchroniser for a latency and a sample count.
  *
  * Stores sendlimit (+0x0) = @p latencyFrames * @p numSamples, latency (+0x4) = (60 / @p numSamples) * @p numSamples,
- * numsamples (+0x8), and clears tick (+0xC) and the synced-pad count (+0x10). cGame_load builds it.
+ * numsamples (+0x8), and clears tick (+0xC) and the synced-pad count (+0x10). cGame::load builds it.
  *
  * @param latencyFrames  the latency in frames
  * @param numSamples  copies per sample
@@ -58,7 +58,7 @@ INCLUDE_ASM("main/inputsync", _$_10cInputSync);
  * Destroys a networked input synchroniser: for each synced pad frees its sample ring (cMemMan_free) and deletes its two
  * input objects (+0x10, +0x14 of the pad), then frees the object when bit 0 of g++'s delete flag is set.
  *
- * cGame_purge calls it.
+ * cGame::purge calls it.
  */
 cInputSync::~cInputSync()
 {
@@ -74,7 +74,7 @@ cInputSync::~cInputSync()
 #endif
 
 //100%
-INCLUDE_ASM("main/inputsync", cInputSync_createlocalinput);
+INCLUDE_ASM("main/inputsync", createlocalinput__10cInputSyncP6cInput);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
@@ -110,7 +110,7 @@ cInput* cInputSync::createlocalinput(cInput* realinput)
 #endif
 
 //100%
-INCLUDE_ASM("main/inputsync", cInputSync_createremoteinput);
+INCLUDE_ASM("main/inputsync", createremoteinput__10cInputSyncP9cInputMap);
 #ifdef SKIP_ASM
 /**
  * Creates a network-synchronised input for a remote player, fed only from received samples.
@@ -140,7 +140,7 @@ cInput* cInputSync::createremoteinput(cInputMap* realinputmap)
 }
 #endif
 
-extern "C" void cInputSync_decompressinput(cInputSync* self, cInputSync_PadSample* out, char* buf);
+extern "C" void decompressinput__10cInputSyncP20cInputSync_PadSamplePc(cInputSync* self, cInputSync_PadSample* out, char* buf);
 
 //100%
 INCLUDE_ASM("main/inputsync", cInputSync_preupdate);
@@ -152,8 +152,8 @@ INCLUDE_ASM("main/inputsync", cInputSync_preupdate);
 // (99.69% with a ternary clamp). Byte-identical and behaves like the plain form; landed marked under the 2026-11-14
 // ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
 struct sPackSrc_7B28;
-extern "C" void cInputSync_decompressinput(cInputSync* self, cInputSync_PadSample* src, char* buf);
-extern "C" void cInputSync_sendClientInput(cInputSync* self, cInputSync_PadSample* src);
+extern "C" void decompressinput__10cInputSyncP20cInputSync_PadSamplePc(cInputSync* self, cInputSync_PadSample* src, char* buf);
+extern "C" void sendClientInput__10cInputSyncP20cInputSync_PadSample(cInputSync* self, cInputSync_PadSample* src);
 extern "C" void MEM_fill(void* dst, int value, int size);
 extern "C" int cGameComm_readPacket(void* self, int ch, void* dst, int size);
 extern "C" float cGameComm_getLatency(void* self);
@@ -189,10 +189,10 @@ struct cInputSync_2373B8 {
  * Fills the synced pads' sample rings for this frame: reads remote samples from the network and samples the local pads.
  *
  * Does nothing until cGameComm_mGameComm's mState is 14 or more. A remote pad (no source pad) takes compressed samples
- * from cGameComm_readPacket while its ring has room, or, offline, neutral samples; each is decompressed (cInputSync_decompressinput)
+ * from cGameComm_readPacket while its ring has room, or, offline, neutral samples; each is decompressed (cInputSync::decompressinput)
  * and written numsamples times. A local pad, while under the send limit, samples its buttons every numsamples ticks,
- * sends them (cInputSync_sendClientInput), queues them, and recomputes the send limit from the connection's latency (cGameComm_getLatency)
- * divided by the frame time (SSXApp->TimerPeriod), at least 2 samples, capped at the ring size. cGame_update calls it.
+ * sends them (cInputSync::sendClientInput), queues them, and recomputes the send limit from the connection's latency (cGameComm_getLatency)
+ * divided by the frame time (SSXApp->TimerPeriod), at least 2 samples, capped at the ring size. cGame::update calls it.
  */
 extern "C" void cInputSync_preupdate(cInputSync* self)
 {
@@ -210,7 +210,7 @@ extern "C" void cInputSync_preupdate(cInputSync* self)
             if (net) {
                 while (sp.writepos - sp.readpos < self->latency - (self->numsamples - 1) &&
                        cGameComm_readPacket(GameComm(), 0, &compsample, sizeof(compsample))) {
-                    cInputSync_decompressinput(self, (&sample), (char*)&compsample);
+                    decompressinput__10cInputSyncP20cInputSync_PadSamplePc(self, (&sample), (char*)&compsample);
                     for (int j = 0; j < self->numsamples; j++) {
                         (sp.samples)[sp.writepos % self->latency] = sample;
                         sp.writepos++;
@@ -219,7 +219,7 @@ extern "C" void cInputSync_preupdate(cInputSync* self)
             } else {
                 MEM_fill(&compsample, 0, sizeof(compsample));
                 compsample.NumButtons = 24;
-                cInputSync_decompressinput(self, (&sample), (char*)&compsample);
+                decompressinput__10cInputSyncP20cInputSync_PadSamplePc(self, (&sample), (char*)&compsample);
                 while (sp.writepos - sp.readpos < self->latency - (self->numsamples - 1)) {
                     for (int j = 0; j < self->numsamples; j++) {
                         (sp.samples)[sp.writepos % self->latency] = sample;
@@ -235,7 +235,7 @@ extern "C" void cInputSync_preupdate(cInputSync* self)
                 for (int j = 0; j < localsample.NumButtons; j++) {
                     localsample.Buttons[j] = cInputPad_getButtonValueInline(sp.sourcepad, j);
                 }
-                cInputSync_sendClientInput(self, (&localsample));
+                sendClientInput__10cInputSyncP20cInputSync_PadSample(self, (&localsample));
                 for (int j = 0; j < self->numsamples; j++) {
                     (sp.samples)[sp.writepos % self->latency] = localsample;
                     sp.writepos++;
@@ -255,7 +255,7 @@ extern "C" void cInputSync_preupdate(cInputSync* self)
 #endif
 
 //100%
-INCLUDE_ASM("main/inputsync", cInputSync_postupdate__FPv);
+INCLUDE_ASM("main/inputsync", postupdate__10cInputSync);
 #ifdef SKIP_ASM
 /**
  * Input sync step after the game update: does nothing in this build.
@@ -298,7 +298,7 @@ bool cInputSync::aiinputready()
 #endif
 
 //100%
-INCLUDE_ASM("main/inputsync", cInputSync_aiupdate);
+INCLUDE_ASM("main/inputsync", aiupdate__10cInputSync);
 #ifdef SKIP_ASM
 /**
  * Feeds the synced pads their next received input sample, once every player's input for the frame is there.
@@ -329,15 +329,15 @@ bool cInputSync::aiupdate()
 #endif
 
 //100%
-INCLUDE_ASM("main/inputsync", cInputSync_sendClientInput);
+INCLUDE_ASM("main/inputsync", sendClientInput__10cInputSyncP20cInputSync_PadSample);
 #ifdef SKIP_ASM
-extern "C" int cInputSync_compressinput(cInputSync* self, cInputSync_PadSample* src, cInputSync_CompressedSample* dst);
+extern "C" int compressinput__10cInputSyncP20cInputSync_PadSampleP27cInputSync_CompressedSample(cInputSync* self, cInputSync_PadSample* src, cInputSync_CompressedSample* dst);
 
 /**
  * Sends one local pad sample: compresses it, decompresses it back into @p src, and posts it on the network when the
  * session is synced, error-free and connected.
  *
- * Uses cInputSync_compressinput and cInputSync_decompressinput, then cGameComm_writePacket(cGameComm_mGameComm, 0, buffer, length). Decompressing back
+ * Uses cInputSync::compressinput and cInputSync::decompressinput, then cGameComm_writePacket(cGameComm_mGameComm, 0, buffer, length). Decompressing back
  * makes the local copy match what the peer receives.
  *
  * @param src  the pad sample (button count and values)
@@ -356,7 +356,7 @@ void cInputSync::sendClientInput(cInputSync_PadSample* src)
 #endif
 
 //100%
-INCLUDE_ASM("main/inputsync", cInputSync_compressinput);
+INCLUDE_ASM("main/inputsync", compressinput__10cInputSyncP20cInputSync_PadSampleP27cInputSync_CompressedSample);
 #ifdef SKIP_ASM
 /**
  * Compresses a pad sample: each button value times 255 becomes a byte, and only the non-zero bytes are kept, with a bit
@@ -390,7 +390,7 @@ int cInputSync::compressinput(cInputSync_PadSample* src, cInputSync_CompressedSa
 #endif
 
 //100%
-INCLUDE_ASM("main/inputsync", cInputSync_decompressinput);
+INCLUDE_ASM("main/inputsync", decompressinput__10cInputSyncP20cInputSync_PadSamplePc);
 #ifdef SKIP_ASM
 /**
  * Decompresses a pad sample: buttons whose mask bit is set take the next byte / 255, the others 0.

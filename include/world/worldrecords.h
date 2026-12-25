@@ -300,11 +300,11 @@ CHECK_SIZE(tParticleMeshHeirarchyRecord, 0x10);
 // retail uses sit at On Tour's offsets.
 struct tParticleInstanceRecord {
     char unk_000[0x50];             // 0x00 [O] m_iIntersect[3], m_iFlags, m_fmTransform
-    tf4Vector m_fvBSphere;          // 0x50 [O] (_tPSPParticleInstance 0x50); [U] FrustumIntersector_crossingfogvolume
+    tf4Vector m_fvBSphere;          // 0x50 [O] (_tPSPParticleInstance 0x50); [U] FrustumIntersector::crossingfogvolume
                                     //      loads it into VU0 with the box (view sVisObj_A270 sphere) [views2 group A]
     char unk_060[0x4];              // 0x60 [O] m_RID
     tParticleModelRecord* m_Model;  // 0x64 [O] tParticleModelID; [U] cChunkResolve_resolveParticleInstance resolves it
-    tf3Vector m_fvMin;              // 0x68 [O] (0x68 there); [U] FrustumIntersector_crossingfogvolume: the box minimum
+    tf3Vector m_fvMin;              // 0x68 [O] (0x68 there); [U] FrustumIntersector::crossingfogvolume: the box minimum
                                     //      (view sVisObj_A270 boxMin) [views2 group A]
     tf3Vector m_fvMax;              // 0x74 [O] (0x74 there); [U] ditto, the box maximum (boxMax) [views2 group A]
     char unk_080[0x4];              // 0x80 [O] m_pActiveNode

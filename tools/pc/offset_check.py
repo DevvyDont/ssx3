@@ -37,7 +37,7 @@ The object is known when, through parens and casts, the expression is
   call      a void* / char* call result: the getter table. Phase A walks every unit first and records what each
             function's result points to: a probed class pointer result type, or its return statements bound by
             these same rules (all of them agreeing; `return 0` ignored), following calls up to 3 hops
-            (cSSXApp_getMCManager -> cMCOverlayManager_getManager -> cMCOverlayManager_instance). --getters lists it
+            (cSSXApp::getMCManager -> cMCOverlayManager_getManager -> cMCOverlayManager_instance). --getters lists it
   getname   a call to a function with no body in any host unit named T_get / T_getThis / T_getInstance /
             T_getManager .. (T) or X_getY with a probed cY / Y
   chain     a pointer loaded from a pointer member of a known class (`*(char**)(game + 0xC)`: cGame::AI is a cAI*;

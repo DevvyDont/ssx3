@@ -4,11 +4,11 @@
 
 // cTransitionMan: one view's screen-transition manager (fade/wipe in, hold, fade out, optionally over a screen grab),
 // both a scene node (cObjNode: update/render are its slots 2 and 4) and the script object "transition"
-// (cScriptObjTransition: scripts start it through OnStartObjectUse). cGame_load allocates one per view; script,
+// (cScriptObjTransition: scripts start it through OnStartObjectUse). cGame::load allocates one per view; script,
 // rider and AI code start/end transitions on it. EA's source: d:/ssx/code/source/visualfx/transitionman.cpp (preview
 // asserts); retail methods are in the visualfx/transitionman splat unit (0x2E4228..0x2E4CAC) plus five one-line
 // getters in visualfx/all_in_one_visualfx (0x2F7FD8..0x2F7FF8).
-// Size 0x84: retail cMemMan_alloc(0x84, "cTransitionMan") in cGame_load (src/main/game.cpp); On Tour 0x7C (its
+// Size 0x84: retail cMemMan_alloc(0x84, "cTransitionMan") in cGame::load (src/main/game.cpp); On Tour 0x7C (its
 // cObjNode is 4 bytes smaller and its bools are bytes).
 // Bases: cObjNode (0x00-0x10, see object/instancenode.h) and cScriptObjTransition at +0x10 (0x30 bytes: cScriptObject
 // 0x10 = mObjType/mObjID/mInUse + vptr, then cScriptObjTransition's own members), both real bases.

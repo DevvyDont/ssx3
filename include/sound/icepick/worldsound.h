@@ -10,7 +10,7 @@
 // and worldsound.h (preview assert paths); retail keeps the methods in sound/icepick/worldsound
 // (0x002B6AA0 ctor .. 0x002B82B8 CalculateVolume).
 //
-// Size 0x250: [R] cGame_loadTrack allocates cMemMan_alloc(0x250, "cWorldSound") and runs
+// Size 0x250: [R] cGame::loadTrack allocates cMemMan_alloc(0x250, "cWorldSound") and runs
 // cWorldSound::cWorldSound(mem, 0) on it; the ctor initialises two 0x120-byte overlap lists (count 0 at +0x0,
 // last position = t4vect_Zero at +0x110). [O] On Tour's cWorldSound is 0x250: m_OverlapLists[2] at 0x0, then
 // m_AudioRenderInstance / m_AudioRenderHull at 0x240 / 0x244. No bases, no vtable (the destructor is a plain

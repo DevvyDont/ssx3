@@ -25,7 +25,7 @@
 #endif
 
 //100%
-INCLUDE_ASM("main/gamerender", cGame_render);
+INCLUDE_ASM("main/gamerender", render__5cGame);
 #ifdef SKIP_ASM
 /**
  * Draws one picture: each view's sky and world, and over them the debug font, the menus, the HUD and the scripts.
@@ -193,7 +193,7 @@ void cGame::renderModels(const FrustumIntersector& fi)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamerender", patchLodContext_begin);
+INCLUDE_ASM("main/gamerender", __16cPatchLodContext);
 #ifdef SKIP_ASM
 // How finely the ground is drawn, seen from one camera (names ours: On Tour draws it another way). A patch's edge gets
 // a level from 1 to 3, by its two corners' distance from the eye; the terrain renderer cuts the edge accordingly.
@@ -203,8 +203,8 @@ struct cPatchLodContext {
     float scale, offset;            // 0x20  level = offset + scale * (the corners' squared distances, added)
     float farLevel, nearLevel;      // 0x28
 
-    cPatchLodContext() __asm__("patchLodContext_begin");
-    void submitPatch(tPatchRecord* patch, int clip) __asm__("patchLodContext_submitPatch");
+    cPatchLodContext();
+    void submitPatch(tPatchRecord* patch, int clip);
     float getEdgeLevel(float distSqSum) const { return offset + scale * distSqSum; }
 };
 
@@ -247,7 +247,7 @@ void patchLodContext_end(cPatchLodContext* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamerender", patchLodContext_submitPatch);
+INCLUDE_ASM("main/gamerender", submitPatch__16cPatchLodContextP12tPatchRecordi);
 #ifdef SKIP_ASM
 // The parts an edge is cut into, by its level (level 0 does not occur).
 extern const unsigned char patchLodContext_fogLevelTable[4];
@@ -303,7 +303,7 @@ void cPatchLodContext::submitPatch(tPatchRecord* patch, int clip)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamerender", cGame_renderPatches);
+INCLUDE_ASM("main/gamerender", renderPatches__5cGameRC18FrustumIntersector);
 #ifdef SKIP_ASM
 /** Draws the ground. The cache of its finished patches is brought up to date once a picture, with the first view. */
 void cGame::renderPatches(const FrustumIntersector& fi)
@@ -323,7 +323,7 @@ void cGame::renderPatches(const FrustumIntersector& fi)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamerender", cGame_renderFogVolumes);
+INCLUDE_ASM("main/gamerender", renderFogVolumes__5cGameRC18FrustumIntersector);
 #ifdef SKIP_ASM
 void cGame::renderFogVolumes(const FrustumIntersector& fi)
 {
@@ -339,7 +339,7 @@ void cGame::renderFogVolumes(const FrustumIntersector& fi)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamerender", cGame_renderLightHalos);
+INCLUDE_ASM("main/gamerender", renderLightHalos__5cGameRC18FrustumIntersectori);
 #ifdef SKIP_ASM
 void cGame::renderLightHalos(const FrustumIntersector& fi, int ViewID)
 {
@@ -358,7 +358,7 @@ void cGame::renderLightHalos(const FrustumIntersector& fi, int ViewID)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamerender", cGame_renderVideo);
+INCLUDE_ASM("main/gamerender", renderVideo__5cGame);
 #ifdef SKIP_ASM
 /** A cut scene's picture: the script engine draws the film, the world only its effects (bucket 3: the transitions). */
 void cGame::renderVideo()

@@ -252,15 +252,15 @@ extern "C" void cSSXApp__cSSXApp(cSSXApp* self, int flags)
 }
 #endif
 
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getBE);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getRealFE);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getDebugFE);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getGame);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getFonts);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getFELocale);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getInput);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getInputMap);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getGameManager);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getBE__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getRealFE__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getDebugFE__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getGame__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getFonts__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getFELocale__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getInput__7cSSXAppi);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getInputMap__7cSSXAppi);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getGameManager__7cSSXApp);
 //100%
 INCLUDE_ASM("main/all_in_one_main", cSSXApp_getUserName);
 #ifdef SKIP_ASM
@@ -287,17 +287,17 @@ extern "C" int cSSXApp_getPassword(int ssxApp) {
     return ssxApp + 200;
 }
 #endif
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getNetMan);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getConsoleConfig);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getLoadIndicator);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getNumInputs);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getLoadIconTextureID);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_setLoadIconTextureID);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_endFE);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_endGame);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_InGame);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_InFE);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_GetFEAsyncManager);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getNetMan__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getConsoleConfig__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getLoadIndicator__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getNumInputs__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getLoadIconTextureID__C7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", setLoadIconTextureID__7cSSXAppi);
+HEADER_INCLUDE_ASM("main/all_in_one_main", endFE__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", endGame__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", InGame__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", InFE__7cSSXApp);
+HEADER_INCLUDE_ASM("main/all_in_one_main", GetFEAsyncManager__7cSSXApp);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFadeScreen__cFadeScreen);
@@ -305,8 +305,8 @@ INCLUDE_ASM("main/all_in_one_main", cFadeScreen__cFadeScreen);
 /**
  * Destroys a screen fade: resets the vtable to the root module vtable cAppModule_vtbl and frees the object when asked.
  *
- * It is the destructor slot (+0xC) of cFadeScreen_vtbl, the vtable cFadeScreen_cFadeScreen (the fade constructor) installs
- * and whose loseFocus and update slots are cFadeScreen_loseFocus and cFadeScreen_update.
+ * It is the destructor slot (+0xC) of cFadeScreen_vtbl, the vtable cFadeScreen::cFadeScreen (the fade constructor) installs
+ * and whose loseFocus and update slots are cFadeScreen::loseFocus and cFadeScreen::update.
  *
  * The out-of-line copy of cFadeScreen's implicit inline destructor (main/fadescreen.h), so a C function.
  *
@@ -322,12 +322,12 @@ extern "C" void cFadeScreen__cFadeScreen(cFadeScreen* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFadeScreen_allowFade);
+INCLUDE_ASM("main/all_in_one_main", allowFade__11cFadeScreen);
 #ifdef SKIP_ASM
 /**
  * Sets the screen fade's ending flag (+0x8) to 1.
  *
- * cFadeScreen_cFadeScreen (the fade constructor) clears this flag; cFadeScreen_loseFocus starts the fade-out.
+ * cFadeScreen::cFadeScreen (the fade constructor) clears this flag; cFadeScreen::loseFocus starts the fade-out.
  *
  */
 void cFadeScreen::allowFade()
@@ -349,7 +349,7 @@ cPreStartScreen::~cPreStartScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cPreStartScreen_load__FPv);
+INCLUDE_ASM("main/all_in_one_main", load__15cPreStartScreen);
 #ifdef SKIP_ASM
 /**
  * Loads nothing: the pre-start screen has no data of its own (empty, as in On Tour).
@@ -374,12 +374,12 @@ extern "C" void *cInitLoadScreen_cInitLoadScreen(cInitLoadScreen* self) {
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cInitLoadScreen_activateProgressiveMode);
+INCLUDE_ASM("main/all_in_one_main", activateProgressiveMode__15cInitLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Sets the initial load screen's flag at +0x4 to 1 (the field after the vtable, cleared by cInitLoadScreen_cInitLoadScreen).
  *
- * cInitLoadScreen_loseFocus uses the other flag (+0x8) as the ending flag.
+ * cInitLoadScreen::loseFocus uses the other flag (+0x8) as the ending flag.
  *
  */
 void cInitLoadScreen::activateProgressiveMode()
@@ -395,7 +395,7 @@ INCLUDE_ASM("main/all_in_one_main", cLoadScreen__cLoadScreen);
  * Destroys a plain load screen: resets the vtable to the root module vtable cAppModule_vtbl and frees the object when asked.
  *
  * It is the destructor slot (+0xC) of cLoadScreen_vtbl, the vtable cLoadScreen_cLoadScreen installs (loseFocus is
- * cLoadScreen_loseFocus).
+ * cLoadScreen::loseFocus).
  *
  * The out-of-line copy of cLoadScreen's implicit inline destructor (main/loadscreens.h), so a C function.
  *
@@ -413,13 +413,13 @@ extern "C" void cLoadScreen__cLoadScreen(cLoadScreen* self, int flags)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cLoadScreen_cLoadScreen);
 #ifdef SKIP_ASM
-extern "C" void cFadeScreen_cFadeScreen(void *);
+extern "C" void __11cFadeScreen(void *);
 
 /**
- * Constructs a plain load screen: runs the fade constructor cFadeScreen_cFadeScreen, clears the UI engine pointer
+ * Constructs a plain load screen: runs the fade constructor cFadeScreen::cFadeScreen, clears the UI engine pointer
  * (+0xC) and installs vtable cLoadScreen_vtbl.
  *
- * cLoadScreen_vtbl's loseFocus slot is cLoadScreen_loseFocus and its update slot is cLoadScreen_update.
+ * cLoadScreen_vtbl's loseFocus slot is cLoadScreen::loseFocus and its update slot is cLoadScreen::update.
  *
  * The out-of-line copy of cLoadScreen's inline constructor (main/loadscreens.h), so a C function.
  *
@@ -427,7 +427,7 @@ extern "C" void cFadeScreen_cFadeScreen(void *);
  */
 #if RETAIL_VTABLES
 extern "C" void *cLoadScreen_cLoadScreen(cLoadScreen* self) {
-    cFadeScreen_cFadeScreen(self);
+    __11cFadeScreen(self);
     self->mpUI = 0;
     VPTR_OF(cAppModule, self) = (void**)cLoadScreen_vtbl;
     return ((void*)self);
@@ -452,7 +452,7 @@ INCLUDE_ASM("main/all_in_one_main", _$_12cStartScreen);
  * Destroys the start screen: it owns nothing of its own (purge frees the UI), so the inlined cLoadScreen / cFadeScreen
  * / cAppModule destructors only put back the root module vtable cAppModule_vtbl, and g++ frees the object when asked.
  *
- * It is the destructor slot (+0xC) of cStartScreen_vtbl, whose load slot is cStartScreen_load (loads the "data/ui/su"
+ * It is the destructor slot (+0xC) of cStartScreen_vtbl, whose load slot is cStartScreen::load (loads the "data/ui/su"
  * start screen).
  */
 cStartScreen::~cStartScreen()
@@ -468,7 +468,7 @@ INCLUDE_ASM("main/all_in_one_main", _$_15cGameLoadScreen);
  * cLoadScreen / cFadeScreen / cAppModule destructors only put back the root module vtable cAppModule_vtbl, and g++
  * frees the object when asked.
  *
- * It is the destructor slot (+0xC) of cGameLoadScreen_vtbl, whose load slot is cGameLoadScreen_load (loads the
+ * It is the destructor slot (+0xC) of cGameLoadScreen_vtbl, whose load slot is cGameLoadScreen::load (loads the
  * "data/ui/gl" game load screen); cGameLoadScreen_cGameLoadScreen installs that vtable.
  */
 cGameLoadScreen::~cGameLoadScreen()
@@ -480,7 +480,7 @@ cGameLoadScreen::~cGameLoadScreen()
 INCLUDE_ASM("main/all_in_one_main", cGameLoadScreen_cGameLoadScreen);
 #ifdef SKIP_ASM
 /**
- * Constructs the game load screen: runs the fade constructor cFadeScreen_cFadeScreen, clears the UI engine pointer
+ * Constructs the game load screen: runs the fade constructor cFadeScreen::cFadeScreen, clears the UI engine pointer
  * (+0xC), installs vtable cGameLoadScreen_vtbl and clears its two texture ids (+0x10, +0x14).
  *
  * The out-of-line copy of cGameLoadScreen's inline constructor (main/loadscreens.h), so a C function.
@@ -492,7 +492,7 @@ extern "C" void *cGameLoadScreen_cGameLoadScreen(cGameLoadScreen* self) {
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadScreen_getTexttureID);
+INCLUDE_ASM("main/all_in_one_main", getTexttureID__15cGameLoadScreeni);
 #ifdef SKIP_ASM
 /**
  * Returns one of the game load screen's two texture ids (+0x10).
@@ -523,7 +523,7 @@ cFELoadScreen::~cFELoadScreen()
 INCLUDE_ASM("main/all_in_one_main", cFELoadScreen_cFELoadScreen);
 #ifdef SKIP_ASM
 /**
- * Constructs a front-end load screen: runs the fade constructor cFadeScreen_cFadeScreen, clears the UI engine pointer
+ * Constructs a front-end load screen: runs the fade constructor cFadeScreen::cFadeScreen, clears the UI engine pointer
  * (+0xC), installs cFELoadScreen_vtbl and clears its two texture ids (+0x10, +0x14).
  *
  * The out-of-line copy of cFELoadScreen's inline constructor (main/loadscreens.h), so a C function.
@@ -535,7 +535,7 @@ extern "C" void *cFELoadScreen_cFELoadScreen(cFELoadScreen* self) {
 }
 #endif
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadScreen_getTexttureID);
+INCLUDE_ASM("main/all_in_one_main", getTexttureID__13cFELoadScreeni);
 #ifdef SKIP_ASM
 /**
  * Returns one of the front-end load screen's two texture ids (+0x10).
@@ -571,7 +571,7 @@ extern "C" void cGameState__cGameState(cGameState* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameState_preloadInit__FPv);
+INCLUDE_ASM("main/all_in_one_main", preloadInit__10cGameState);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base game state's preloadInit has an empty body.
@@ -582,7 +582,7 @@ void cGameState::preloadInit()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameState_preloadUpdate__FPv);
+INCLUDE_ASM("main/all_in_one_main", preloadUpdate__10cGameState);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base game state's preloadUpdate has an empty body.
@@ -593,7 +593,7 @@ void cGameState::preloadUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameState_preloadCancel__FPv);
+INCLUDE_ASM("main/all_in_one_main", preloadCancel__10cGameState);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base game state's preloadCancel has an empty body.
@@ -604,7 +604,7 @@ void cGameState::preloadCancel()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameState_gainFocus__FPv);
+INCLUDE_ASM("main/all_in_one_main", gainFocus__10cGameStatei);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base game state's gainFocus has an empty body.
@@ -618,7 +618,7 @@ void cGameState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameState_update__FPv);
+INCLUDE_ASM("main/all_in_one_main", update__10cGameState);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base game state's update has an empty body.
@@ -632,7 +632,7 @@ void cGameState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameState_loseFocus__FPv);
+INCLUDE_ASM("main/all_in_one_main", loseFocus__10cGameState);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base game state's loseFocus has an empty body.
@@ -643,7 +643,7 @@ void cGameState::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameState_isPreloadComplete__FPv);
+INCLUDE_ASM("main/all_in_one_main", isPreloadComplete__10cGameState);
 #ifdef SKIP_ASM
 /**
  * Reports the base game state's preload as already complete.
@@ -657,7 +657,7 @@ bool cGameState::isPreloadComplete()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameState_onWidgetEvent__FPv);
+INCLUDE_ASM("main/all_in_one_main", onWidgetEvent__10cGameStateP8cUIThingUi);
 #ifdef SKIP_ASM
 /**
  * Ignores widget events: the base game state's onWidgetEvent has an empty body.
@@ -674,8 +674,8 @@ INCLUDE_ASM("main/all_in_one_main", _$_11cGFEndState);
  * Destroys the end game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and frees
  * the object when asked.
  *
- * It is the destructor slot of cGFEndState_vtbl, the vtable cGFEndState_cGFEndState installs (gainFocus cGFEndState_gainFocus, loseFocus
- * cGFEndState_loseFocus).
+ * It is the destructor slot of cGFEndState_vtbl, the vtable cGFEndState_cGFEndState installs (gainFocus cGFEndState::gainFocus, loseFocus
+ * cGFEndState::loseFocus).
  */
 cGFEndState::~cGFEndState()
 {
@@ -706,8 +706,8 @@ INCLUDE_ASM("main/all_in_one_main", _$_18cGFFinishlineState);
  * Destroys the finish-line game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl
  * and frees the object when asked.
  *
- * It is the destructor slot of cGFFinishlineState_vtbl, whose gainFocus, update and loseFocus (cGFFinishlineState_gainFocus, cGFFinishlineState_update,
- * cGFFinishlineState_loseFocus) sit right before cGFFinishlineState_writeToReplayFrame in main/gamestate.
+ * It is the destructor slot of cGFFinishlineState_vtbl, whose gainFocus, update and loseFocus (cGFFinishlineState::gainFocus, cGFFinishlineState::update,
+ * cGFFinishlineState::loseFocus) sit right before cGFFinishlineState::writeToReplayFrame in main/gamestate.
  */
 cGFFinishlineState::~cGFFinishlineState()
 {
@@ -721,7 +721,7 @@ INCLUDE_ASM("main/all_in_one_main", _$_21cGFTransportWaitState);
  * Destroys the transport-wait game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable
  * cGameState_vtbl and frees the object when asked.
  *
- * It is the destructor slot of cGFTransportWaitState_vtbl, whose loseFocus slot is cGFTransportWaitState_loseFocus.
+ * It is the destructor slot of cGFTransportWaitState_vtbl, whose loseFocus slot is cGFTransportWaitState::loseFocus.
  */
 cGFTransportWaitState::~cGFTransportWaitState()
 {
@@ -763,7 +763,7 @@ INCLUDE_ASM("main/all_in_one_main", _$_14cGFRidingState);
  * Destroys the riding game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and
  * frees the object when asked.
  *
- * It is the destructor slot of cGFRidingState_vtbl, whose gainFocus is cGFRidingState_gainFocus.
+ * It is the destructor slot of cGFRidingState_vtbl, whose gainFocus is cGFRidingState::gainFocus.
  */
 cGFRidingState::~cGFRidingState()
 {
@@ -825,7 +825,7 @@ cGFUserSelectState::~cGFUserSelectState()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGFUserSelectState_setNextLocation);
+INCLUDE_ASM("main/all_in_one_main", setNextLocation__18cGFUserSelectStatei);
 #ifdef SKIP_ASM
 /**
  * Sets the user-select state's next location (+0x18).
@@ -932,42 +932,42 @@ extern "C" void func_00244238(void) {
 }
 #endif
 
-HEADER_INCLUDE_ASM("main/all_in_one_main", cPauseState_set);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCurrentState);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getPreviousState);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCurrentStateInstance);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getNash);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getWorld);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getDebugFont);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getMenuSys);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getAI);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getUI);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getReplay);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getFXLoader);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getSurfPropCache);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getWorldSound);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getAIVisualEffectsObjNode);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getVisualEffectsObjNode);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCutSceneTransitionman);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getFlagManager);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getSnowFall);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getPlaybackMan);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getSectionMan);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getInputSync);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getSkyBox);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCrowdMan2d);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCrowdMan3d);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getMultiParticleMan);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getInstanceMan);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getOcclusionMan);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getWorldLightMan);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getLoadIndicator);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getControllerUnplugged);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getViewMan);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getGameView);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getNumGameView);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCurrentRenderView);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCurrentRenderViewNum);
+HEADER_INCLUDE_ASM("main/all_in_one_main", set__11cPauseState11tPauseState);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getCurrentState__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getPreviousState__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getCurrentStateInstance__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getNash__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getWorld__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getDebugFont__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getMenuSys__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getAI__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getUI__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getReplay__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getFXLoader__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getSurfPropCache__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getWorldSound__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getAIVisualEffectsObjNode__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getVisualEffectsObjNode__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getCutSceneTransitionman__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getFlagManager__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getSnowFall__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getPlaybackMan__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getSectionMan__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getInputSync__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getSkyBox__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getCrowdMan2d__C5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getCrowdMan3d__C5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getMultiParticleMan__C5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getInstanceMan__C5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getOcclusionMan__C5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getWorldLightMan__C5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getLoadIndicator__C5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getControllerUnplugged__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getViewMan__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getGameView__5cGameUi);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getNumGameView__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getCurrentRenderView__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", getCurrentRenderViewNum__5cGame);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_19cGenericStreamPause);
@@ -984,7 +984,7 @@ cGenericStreamPause::~cGenericStreamPause()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGenericStreamPause_StreamFocusRender);
+INCLUDE_ASM("main/all_in_one_main", StreamFocusRender__19cGenericStreamPauseb);
 #ifdef SKIP_ASM
 /**
  * Reports the stream focus as rendered exactly when the stream is ready: returns @p bStreamReady unchanged.
@@ -1001,7 +1001,7 @@ bool cGenericStreamPause::StreamFocusRender(bool bStreamReady)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGenericStreamPause_Flush__FPv);
+INCLUDE_ASM("main/all_in_one_main", Flush__19cGenericStreamPause);
 #ifdef SKIP_ASM
 /**
  * The generic stream pause always reports the flush as done.
@@ -1022,7 +1022,7 @@ INCLUDE_ASM("main/all_in_one_main", setPad__6cInputP9cInputPad);
 /**
  * Sets an input's pad (+0x0).
  *
- * The cInput constructor (cSSXApp::initload, cInputSync_createlocalinput / createremoteinput) and
+ * The cInput constructor (cSSXApp::initload, cInputSync::createlocalinput / createremoteinput) and
  * cPlaybackMan::cPlaybackMan call it on new 8-byte "cInput" objects with a 0x2A4-byte "cInputPad" block.
  *
  * @param inputPad  the pad
@@ -1063,7 +1063,7 @@ cVisualEffectsObjNode::~cVisualEffectsObjNode()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cVisualEffectsObjNode_update);
+INCLUDE_ASM("main/all_in_one_main", update__21cVisualEffectsObjNode);
 #ifdef SKIP_ASM
 /**
  * Updates the visual-effects object node: calls the owned cVisualEffectsMan's (+0x10) update (virtual slot 2).
@@ -1077,7 +1077,7 @@ void cVisualEffectsObjNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cVisualEffectsObjNode_render);
+INCLUDE_ASM("main/all_in_one_main", render__21cVisualEffectsObjNode);
 #ifdef SKIP_ASM
 /**
  * Renders the visual-effects object node: calls the owned cVisualEffectsMan's (+0x10) render (virtual slot 3).
@@ -1096,7 +1096,7 @@ INCLUDE_ASM("main/all_in_one_main", cGameModeHandler_cGameModeHandler);
 /**
  * Constructs a game mode handler: installs the base handler vtable cGameModeHandler_vtbl.
  *
- * cGameModeHandler_vtbl's slots are the base cGameModeHandler methods (cGameModeHandler_purge, cleanRiderRanksPoints,
+ * cGameModeHandler_vtbl's slots are the base cGameModeHandler methods (cGameModeHandler::purge, cleanRiderRanksPoints,
  * cleanRiderRanksTime and the stubs after cGameModeHandler_setManager).
  *
  * @param handler  the handler
@@ -1142,13 +1142,13 @@ extern "C" void cGameModeHandler_setManager(int gameModeMan) {
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeHandler_init__FPv);
+INCLUDE_ASM("main/all_in_one_main", init__16cGameModeHandler);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base game mode handler's init.
  *
  * Slot +0x14 of the base handler vtable cGameModeHandler_vtbl; the event handlers override it with their heat set-up (for example
- * cGMBigAirHandler_init, cGMRaceHandler_init).
+ * cGMBigAirHandler::init, cGMRaceHandler::init).
  */
 void cGameModeHandler::init()
 {
@@ -1156,13 +1156,13 @@ void cGameModeHandler::init()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeHandler_riderCheckpointHit__FPv);
+INCLUDE_ASM("main/all_in_one_main", riderCheckpointHit__16cGameModeHandlerii);
 #ifdef SKIP_ASM
 /**
  * Returns true: the base game mode handler's checkpoint handler accepts every checkpoint.
  *
  * Slot +0x34 of the base handler vtable cGameModeHandler_vtbl (and of the handlers that keep it); the overrides (for example
- * cGMBigAirHandler_riderCheckpointHit) take the rider and the seconds added.
+ * cGMBigAirHandler::riderCheckpointHit) take the rider and the seconds added.
  *
  * @return true
  */
@@ -1173,7 +1173,7 @@ bool cGameModeHandler::riderCheckpointHit(int, int)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeHandler_riderGateHit__FPv);
+INCLUDE_ASM("main/all_in_one_main", riderGateHit__16cGameModeHandlerii);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base game mode handler's gate handler.
@@ -1186,13 +1186,13 @@ void cGameModeHandler::riderGateHit(int, int)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeHandler_raceFinish__FPv);
+INCLUDE_ASM("main/all_in_one_main", raceFinish__16cGameModeHandleri);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base game mode handler's race-finish handler.
  *
  * Slot +0x44 of the base handler vtable cGameModeHandler_vtbl; the event handlers override it to record a rider's result (for
- * example cGMBigAirHandler_raceFinish, cGMRaceHandler_raceFinish).
+ * example cGMBigAirHandler::raceFinish, cGMRaceHandler::raceFinish).
  */
 void cGameModeHandler::raceFinish(int)
 {
@@ -1200,12 +1200,12 @@ void cGameModeHandler::raceFinish(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeHandler_getHeatScore__FPv);
+INCLUDE_ASM("main/all_in_one_main", getHeatScore__16cGameModeHandlerii);
 #ifdef SKIP_ASM
 /**
  * Returns 0: the base game mode handler has no heat scores.
  *
- * Slot +0x4C of the base handler vtable cGameModeHandler_vtbl; cGMBigAirHandler_getHeatScore overrides it for the scored event.
+ * Slot +0x4C of the base handler vtable cGameModeHandler_vtbl; cGMBigAirHandler::getHeatScore overrides it for the scored event.
  *
  * @return 0
  */
@@ -1216,12 +1216,12 @@ unsigned int cGameModeHandler::getHeatScore(int, int)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeHandler_writeToReplayFrame__FPv);
+INCLUDE_ASM("main/all_in_one_main", writeToReplayFrame__16cGameModeHandlerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base game mode handler saves nothing into a replay frame.
  *
- * Slot +0x54 of the base handler vtable cGameModeHandler_vtbl; cGMBigAirHandler_writeToReplayFrame overrides it for the scored event.
+ * Slot +0x54 of the base handler vtable cGameModeHandler_vtbl; cGMBigAirHandler::writeToReplayFrame overrides it for the scored event.
  */
 void cGameModeHandler::writeToReplayFrame(cReplayFramePtr*)
 {
@@ -1229,12 +1229,12 @@ void cGameModeHandler::writeToReplayFrame(cReplayFramePtr*)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeHandler_readFromReplayFrame__FPv);
+INCLUDE_ASM("main/all_in_one_main", readFromReplayFrame__16cGameModeHandlerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the base game mode handler restores nothing from a replay frame.
  *
- * Slot +0x5C of the base handler vtable cGameModeHandler_vtbl; cGMBigAirHandler_readFromReplayFrame overrides it for the scored event.
+ * Slot +0x5C of the base handler vtable cGameModeHandler_vtbl; cGMBigAirHandler::readFromReplayFrame overrides it for the scored event.
  */
 void cGameModeHandler::readFromReplayFrame(cReplayFramePtr*)
 {
@@ -1288,7 +1288,7 @@ cGMMPSlopeHandler::~cGMMPSlopeHandler()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGMMPSlopeHandler_writeToReplayFrame__FPv);
+INCLUDE_ASM("main/all_in_one_main", writeToReplayFrame__17cGMMPSlopeHandlerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Does nothing: handler 9 (the two-player online event, vtable cGMMPSlopeHandler_vtbl) saves nothing into a replay frame.
@@ -1301,7 +1301,7 @@ void cGMMPSlopeHandler::writeToReplayFrame(cReplayFramePtr*)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGMMPSlopeHandler_readFromReplayFrame__FPv);
+INCLUDE_ASM("main/all_in_one_main", readFromReplayFrame__17cGMMPSlopeHandlerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Does nothing: handler 9 (the two-player online event, vtable cGMMPSlopeHandler_vtbl) restores nothing from a replay frame.
@@ -1377,7 +1377,7 @@ INCLUDE_ASM("main/all_in_one_main", cGMDebugHandler__cGMDebugHandler);
  * the object when asked.
  *
  * Its vtable starts at cMCOverlayManager_vtbl + 0x20 (0x0047CBF8; the label covers both tables), with init
- * cGMDebugHandler_init.
+ * cGMDebugHandler::init.
  *
  * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
  */
@@ -1698,7 +1698,7 @@ INCLUDE_ASM("main/all_in_one_main", cGameComm_stopSyncInput__FPv);
 /**
  * Stops exchanging input with the peer: clears the game comm's mSyncInput (+0x40).
  *
- * cGFFinishlineState_gainFocus calls it on cGameComm_mGameComm before the race-end flow.
+ * cGFFinishlineState::gainFocus calls it on cGameComm_mGameComm before the race-end flow.
  */
 void cGameComm::stopSyncInput()
 {
@@ -1706,7 +1706,7 @@ void cGameComm::stopSyncInput()
 }
 #endif
 
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_updateStreamFocus);
+HEADER_INCLUDE_ASM("main/all_in_one_main", updateStreamFocus__5cGame);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_23cAIVisualEffectsObjNode);
@@ -1723,7 +1723,7 @@ cAIVisualEffectsObjNode::~cAIVisualEffectsObjNode()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cAIVisualEffectsObjNode_update);
+INCLUDE_ASM("main/all_in_one_main", update__23cAIVisualEffectsObjNode);
 #ifdef SKIP_ASM
 /**
  * Updates the AI visual-effects object node: calls the owned cAIVisualEffectsMan's (+0x10) virtual slot 2 (vptr at
@@ -1738,7 +1738,7 @@ void cAIVisualEffectsObjNode::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cAIVisualEffectsObjNode_render);
+INCLUDE_ASM("main/all_in_one_main", render__23cAIVisualEffectsObjNode);
 #ifdef SKIP_ASM
 /**
  * Renders the AI visual-effects object node: calls the owned cAIVisualEffectsMan's (+0x10) virtual slot 3 (vptr at
@@ -1767,7 +1767,7 @@ cSSXStatsObjNode::~cSSXStatsObjNode()
 
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cSSXStatsObjNode_update);
+INCLUDE_ASM("main/all_in_one_main", update__16cSSXStatsObjNode);
 #ifdef SKIP_ASM
 /**
  * Updates the stats node by calling cSSXStatsMan_update() on the object it holds (+0x10); that function is empty.
@@ -1780,7 +1780,7 @@ void cSSXStatsObjNode::update()
 
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cSSXStatsObjNode_render);
+INCLUDE_ASM("main/all_in_one_main", render__16cSSXStatsObjNode);
 #ifdef SKIP_ASM
 /**
  * Renders the stats node by calling cSSXStatsMan_render() on the object it holds (+0x10); that function is empty.
@@ -1803,13 +1803,13 @@ extern "C" void func_00244A38(void) {
 
 }
 #endif
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_updateStreamLoading);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_updateUI);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_updateAI);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_preUpdateOnline);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_postUpdateOnline);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_updateScreenFade);
-HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_updateVibration);
+HEADER_INCLUDE_ASM("main/all_in_one_main", updateStreamLoading__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", updateUI__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", updateAI__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", preUpdateOnline__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", postUpdateOnline__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", updateScreenFade__5cGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", updateVibration__5cGame);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateProgressive__cFEStateProgressive__FPv);
@@ -1940,14 +1940,14 @@ cGameLoadState::~cGameLoadState()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadState_onCreateScreen);
+INCLUDE_ASM("main/all_in_one_main", onCreateScreen__14cGameLoadState);
 #ifdef SKIP_ASM
 /**
  * Creates the match / event loading screen: "102MPMatch" when newRace.cGamePath is kGAMEPATH_MULTIPLAYER, else
  * "99QPEvent".
  *
  * Fetches the BE interface 0 first (result unused), adds the screen to the UI engine (+0x10) with this state as owner,
- * keeps it at +0x40 and plays its first frame, then fills both players' panels with cGameLoadState_showPlayerStats(self, 0) and (self,
+ * keeps it at +0x40 and plays its first frame, then fills both players' panels with cGameLoadState::showPlayerStats(self, 0) and (self,
  * 1). Slot +0x24 (onCreateScreen) of cGameLoadState_vtbl.
  */
 void cGameLoadState::onCreateScreen()
@@ -1974,7 +1974,7 @@ void cGameLoadState::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadState_onGainTransition);
+INCLUDE_ASM("main/all_in_one_main", onGainTransition__14cGameLoadStateb);
 #ifdef SKIP_ASM
 extern "C" void sprintf2(char* dst, const char* fmt, ...);
 
@@ -1982,7 +1982,7 @@ extern "C" void sprintf2(char* dst, const char* fmt, ...);
  * Shows the loading percentage on the match / event loading screen and optionally refreshes the player panels.
  *
  * Formats cAppMan_TheAppMan's float at +0x38 as an int with str_pct_3dpct_pct into the text widget hashed from
- * str_pct on the screen at +0x40; with @p refresh set it also runs cGameLoadState_showPlayerStats for players 0 and 1. Slot +0x3C
+ * str_pct on the screen at +0x40; with @p refresh set it also runs cGameLoadState::showPlayerStats for players 0 and 1. Slot +0x3C
  * (onGainTransition) of cGameLoadState_vtbl.
  *
  * @param refresh  non-zero to refresh both player panels
@@ -2005,7 +2005,7 @@ bool cGameLoadState::onGainTransition(bool refresh)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadState_onWidgetCreate);
+INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__14cGameLoadStateP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Creates a widget of the match / event loading screen: widgetCreateMultiP() when newRace.cGamePath is
@@ -2040,7 +2040,7 @@ cGameLoadStateOutLodge::~cGameLoadStateOutLodge()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadStateOutLodge_onCreateScreen);
+INCLUDE_ASM("main/all_in_one_main", onCreateScreen__22cGameLoadStateOutLodge);
 #ifdef SKIP_ASM
 /**
  * Creates the leaving-the-lodge loading screen ("118loadoutlodge"): adds it to the UI engine (+0x10) with this state as
@@ -2058,7 +2058,7 @@ void cGameLoadStateOutLodge::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadStateOutLodge_onWidgetCreate__FPv);
+INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__22cGameLoadStateOutLodgeP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the leaving-the-lodge loading state creates no widgets of its own. Slot +0x94 (onWidgetCreate) of
@@ -2070,7 +2070,7 @@ void cGameLoadStateOutLodge::onWidgetCreate(cUIThing*)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadStateOutLodge_onGainTransition);
+INCLUDE_ASM("main/all_in_one_main", onGainTransition__22cGameLoadStateOutLodgeb);
 #ifdef SKIP_ASM
 /**
  * Shows the loading percentage on the leaving-the-lodge loading screen.
@@ -2105,7 +2105,7 @@ cGameLoadStateConquer::~cGameLoadStateConquer()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadStateConquer_onCreateScreen);
+INCLUDE_ASM("main/all_in_one_main", onCreateScreen__21cGameLoadStateConquer);
 #ifdef SKIP_ASM
 /**
  * Creates the controller-layout loading screen ("110ctrl_load") and shows the layout player 1 uses.
@@ -2147,7 +2147,7 @@ void cGameLoadStateConquer::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadStateConquer_onWidgetCreate__FPv);
+INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__21cGameLoadStateConquerP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the controller-layout loading state creates no widgets of its own. Slot +0x94 (onWidgetCreate) of
@@ -2159,7 +2159,7 @@ void cGameLoadStateConquer::onWidgetCreate(cUIThing*)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadStateConquer_onGainTransition);
+INCLUDE_ASM("main/all_in_one_main", onGainTransition__21cGameLoadStateConquerb);
 #ifdef SKIP_ASM
 /**
  * Shows the loading percentage on the controller-layout loading screen.
@@ -2194,7 +2194,7 @@ cFELoadHintState::~cFELoadHintState()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadHintState_onCreateScreen);
+INCLUDE_ASM("main/all_in_one_main", onCreateScreen__16cFELoadHintState);
 #ifdef SKIP_ASM
 struct cUIText;
 
@@ -2246,7 +2246,7 @@ void cFELoadHintState::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadHintState_onGainTransition);
+INCLUDE_ASM("main/all_in_one_main", onGainTransition__16cFELoadHintStateb);
 #ifdef SKIP_ASM
 extern "C" void sprintf2(char* buf, const char* fmt, ...);
 
@@ -2270,7 +2270,7 @@ bool cFELoadHintState::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadHintState_onWidgetCreate__FPv);
+INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__16cFELoadHintStateP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the load-hint state's onWidgetCreate has an empty body.
@@ -2293,9 +2293,9 @@ cFELoadState::~cFELoadState()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadState_onCreateScreen);
+INCLUDE_ASM("main/all_in_one_main", onCreateScreen__12cFELoadState);
 #ifdef SKIP_ASM
-extern "C" void cFELoadState_InitwidgetMultiP(void* self, int idx);
+extern "C" void InitwidgetMultiP__12cFELoadStatec(void* self, int idx);
 
 /**
  * Creates the loading screen with rider stats: "103MPStat" for both players online, else "100QPStat".
@@ -2327,12 +2327,12 @@ void cFELoadState::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadState_onGainTransition);
+INCLUDE_ASM("main/all_in_one_main", onGainTransition__12cFELoadStateb);
 #ifdef SKIP_ASM
 /**
  * Shows the loading percentage on the stats loading screen's "%" text widget.
  *
- * Same as cFELoadHintState_onGainTransition(): the float at cAppMan_TheAppMan + 0x38 printed as "%3d%%".
+ * Same as cFELoadHintState::onGainTransition(): the float at cAppMan_TheAppMan + 0x38 printed as "%3d%%".
  *
  * @return always 0
  */
@@ -2349,14 +2349,14 @@ bool cFELoadState::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadState_onWidgetCreate);
+INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__12cFELoadStateP8cUIThing);
 #ifdef SKIP_ASM
-extern "C" void cFELoadState_widgetCreateQP(cFELoadState* self, cUIThing* widget);
+extern "C" void widgetCreateQP__12cFELoadStateP8cUIThing(cFELoadState* self, cUIThing* widget);
 
 /**
  * Creates the load screen's quick-play widget, except on the online game path.
  *
- * Fetches back-end interface 0 (the result is unused), then calls cFELoadState_widgetCreateQP() unless the
+ * Fetches back-end interface 0 (the result is unused), then calls cFELoadState::widgetCreateQP() unless the
  * race's game path (newRace.cGamePath) is kGAMEPATH_MULTIPLAYER, online.
  *
  * @param widget  the widget being created
@@ -2383,7 +2383,7 @@ cFELoadStateInLodge::~cFELoadStateInLodge()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadStateInLodge_onCreateScreen);
+INCLUDE_ASM("main/all_in_one_main", onCreateScreen__19cFELoadStateInLodge);
 #ifdef SKIP_ASM
 /**
  * Creates the in-lodge loading screen ("117loadinlodge") and plays its first frame.
@@ -2400,7 +2400,7 @@ void cFELoadStateInLodge::onCreateScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadStateInLodge_onWidgetCreate__FPv);
+INCLUDE_ASM("main/all_in_one_main", onWidgetCreate__19cFELoadStateInLodgeP8cUIThing);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the in-lodge loading state's onWidgetCreate has an empty body.
@@ -2411,12 +2411,12 @@ void cFELoadStateInLodge::onWidgetCreate(cUIThing*)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadStateInLodge_onGainTransition);
+INCLUDE_ASM("main/all_in_one_main", onGainTransition__19cFELoadStateInLodgeb);
 #ifdef SKIP_ASM
 /**
  * Shows the loading percentage on the in-lodge loading screen's "%" text widget.
  *
- * Same as cFELoadHintState_onGainTransition(): the float at cAppMan_TheAppMan + 0x38 printed as "%3d%%".
+ * Same as cFELoadHintState::onGainTransition(): the float at cAppMan_TheAppMan + 0x38 printed as "%3d%%".
  *
  * @return always 0
  */
@@ -2433,7 +2433,7 @@ bool cFELoadStateInLodge::onGainTransition(bool)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeMan_cmpScores);
+INCLUDE_ASM("main/all_in_one_main", cmpScores__12cGameModeManPCvT1);
 #ifdef SKIP_ASM
 /** The higher score first. */
 int cGameModeMan::cmpScores(const void* a, const void* b)
@@ -2447,7 +2447,7 @@ int cGameModeMan::cmpScores(const void* a, const void* b)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeMan_cmpTimes);
+INCLUDE_ASM("main/all_in_one_main", cmpTimes__12cGameModeManPCvT1);
 #ifdef SKIP_ASM
 /** The shorter time first. */
 int cGameModeMan::cmpTimes(const void* a, const void* b)
@@ -2461,7 +2461,7 @@ int cGameModeMan::cmpTimes(const void* a, const void* b)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameModeMan_cmpRanks);
+INCLUDE_ASM("main/all_in_one_main", cmpRanks__12cGameModeManPCvT1);
 #ifdef SKIP_ASM
 /** Turns iCharRank round: sorted by it, the riders' numbers become their places. */
 int cGameModeMan::cmpRanks(const void* a, const void* b)
@@ -2671,7 +2671,7 @@ int cUIStateDisplayModePopup::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, u
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadState_widgetCreateMultiP);
+INCLUDE_ASM("main/all_in_one_main", widgetCreateMultiP__14cGameLoadStateP8cUIThing);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
@@ -2697,7 +2697,7 @@ static inline bool IsId_246278(cUIThing* pWidget, char* key)
 /**
  * Fills in one widget of the online load screen as it is created: the location text or the game-mode title.
  *
- * cGameLoadState_onWidgetCreate() calls it when the game path (cBENewRaceInterface_newRace.cGamePath) is
+ * cGameLoadState::onWidgetCreate() calls it when the game path (cBENewRaceInterface_newRace.cGamePath) is
  * kGAMEPATH_MULTIPLAYER (online). "Location Text" gets "%s-%S" of the localised peak name
  * ("kT_Peak1name".."kT_Peak3name" by cBENewRaceInterface_getLocationPeak1(), the location's peak) and the location name
  * (cBENewRaceInterface_getLocationName1()). Otherwise the title widget matching the game mode (newRace.cGameMode) is
@@ -2753,7 +2753,7 @@ void cGameLoadState::widgetCreateMultiP(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadState_widgetCreateQP);
+INCLUDE_ASM("main/all_in_one_main", widgetCreateQP__14cGameLoadStateP8cUIThing);
 #ifdef SKIP_ASM
 extern "C" void* strcpy1_2(void* dst, void* src) __asm__("strcpy1");
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
@@ -2795,8 +2795,8 @@ static inline void Fmt_2464E8(char* buf, char* fmt, char* key, void* iface)
  * Fills in one widget of the offline load screen as it is created: location, titles, course stats, rider name and
  * level, and the map image.
  *
- * cGameLoadState_onWidgetCreate() calls it when the game path (newRace.cGamePath) is not kGAMEPATH_MULTIPLAYER.
- * "Location" gets the peak and location name as in cGameLoadState_widgetCreateMultiP(). The widgets matching the game
+ * cGameLoadState::onWidgetCreate() calls it when the game path (newRace.cGamePath) is not kGAMEPATH_MULTIPLAYER.
+ * "Location" gets the peak and location name as in cGameLoadState::widgetCreateMultiP(). The widgets matching the game
  * mode (cBENewRaceInterface_newRace.cGameMode) are shown (setVisible, slot 9, with 1): "Title_Quick_Race/SS/BA/SP/BC"
  * (modes 0/4, 1, 2, 3, 5/6) and "et_race/SS/BA/SP/TChal/PChal" (modes 0, 1, 2, 3, 5, 6), and "ec_beg/inter/expert" by
  * the location's cBENewRaceInterface::getLocationDifficulty() value (0-2). "vert_drop_percent" and "cou_leng_percent"
@@ -2804,7 +2804,7 @@ static inline void Fmt_2464E8(char* buf, char* fmt, char* key, void* iface)
  * gets the first human rider's short name (cBECharacterInterface::getShortName()), "player_rank_num" gets
  * "kT_OVRCMNLevelNum" with the rider's level (cBEStatInterface::getStatLevel(), or 1 when bit 1 of the rule record
  * cBERules_mRules[rider] is set), and "map box" takes the portrait texture (mTextureID, clearing mpTextureElem) that
- * cFELoadScreen_loadTexture() loaded into the load screen at +0x48 (its +0x10), when there is one.
+ * cFELoadScreen::loadTexture() loaded into the load screen at +0x48 (its +0x10), when there is one.
  *
  * @param pWidget  the widget being created
  */
@@ -2924,7 +2924,7 @@ void cGameLoadState::widgetCreateQP(cUIThing* pWidget)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cGameLoadState_showPlayerStats);
+INCLUDE_ASM("main/all_in_one_main", showPlayerStats__14cGameLoadStatec);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // g++ 2.95 vtable slot: this-pointer adjustment, index, function (F is the slot's function type;
@@ -2972,8 +2972,8 @@ struct sName5_6CF8 { char c[5]; };
  * "ranking00" or "ranking01"; for each stat i shows label "<player+1>0<i>" (setVisible 1, text "kT_CMNLvNum" with stat
  * / 5) and sets bar "<player><i>pb" to range 55 (+0x80) and value stat (cUIProgress_setValue()). The picture widget
  * "<player>" takes this player's portrait texture (+0x10 or +0x14 of the load screen at +0x48, loaded by
- * cFELoadScreen_loadTexture()).
- * cGameLoadState_onCreateScreen() and cGameLoadState_onGainTransition() call it for players 0 and 1.
+ * cFELoadScreen::loadTexture()).
+ * cGameLoadState::onCreateScreen() and cGameLoadState::onGainTransition() call it for players 0 and 1.
  *
  * @param player  the player slot (0 or 1)
  */
@@ -3076,7 +3076,7 @@ void cGameLoadState::showPlayerStats(char player)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadState_InitwidgetMultiP);
+INCLUDE_ASM("main/all_in_one_main", InitwidgetMultiP__12cFELoadStatec);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -3260,7 +3260,7 @@ void cFELoadState::InitwidgetMultiP(char player)
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFELoadState_widgetCreateQP);
+INCLUDE_ASM("main/all_in_one_main", widgetCreateQP__12cFELoadStateP8cUIThing);
 #ifdef SKIP_ASM
 struct cUIText;
 // PORT: the literal "%02.0f:%02.0f" (strcpy of a constant expands to an aligned 14-byte copy);

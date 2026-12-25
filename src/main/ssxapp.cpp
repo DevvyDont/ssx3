@@ -150,7 +150,7 @@ extern "C" cSSXApp* cSSXApp_cSSXApp(cSSXApp* self)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("main/ssxapp", cSSXApp_init);
+INCLUDE_ASM("main/ssxapp", init__7cSSXAppiPPc);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 
@@ -161,7 +161,7 @@ struct cLoadIndicatorNew : cLoadIndicator {
 };
 
 extern char str_load[];
-extern "C" void cSSXApp_parseCommandLine(cSSXApp* self, int argc, char** argv);
+extern "C" void parseCommandLine__7cSSXAppiPPc(cSSXApp* self, int argc, char** argv);
 extern "C" void* SHAPE_locate(const char* name, void* list);
 
 /**
@@ -223,7 +223,7 @@ void cSSXApp::init(int argc, char** argv)
 #endif
 
 //100%
-INCLUDE_ASM("main/ssxapp", cSSXApp_loadInputMap);
+INCLUDE_ASM("main/ssxapp", loadInputMap__7cSSXAppPCc);
 #ifdef SKIP_ASM
 // The member cInputMap::loadMapFile takes the length as a void* (its parser's constructor, __15cInputMapParserPvT1,
 // takes two pointers); this caller passes the int size.
@@ -462,7 +462,7 @@ cInputMap* cSSXApp::loadInputMap(const char* path)
 #endif
 
 //100%
-INCLUDE_ASM("main/ssxapp", cSSXApp_parseCommandLine);
+INCLUDE_ASM("main/ssxapp", parseCommandLine__7cSSXAppiPPc);
 #ifdef SKIP_ASM
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
@@ -535,7 +535,7 @@ void cSSXApp::parseCommandLine(int argc, char** argv)
 
 
 //99.9%
-INCLUDE_ASM("main/ssxapp", cSSXApp_flush__Fv);
+INCLUDE_ASM("main/ssxapp", flush__7cSSXApp);
 #ifdef SKIP_ASM
 /**
  * Flushes the pad input cache, if one exists.
@@ -552,7 +552,7 @@ int cSSXApp::flush()
 #endif
 
 //100%
-INCLUDE_ASM("main/ssxapp", cSSXApp_preUpdate);
+INCLUDE_ASM("main/ssxapp", preUpdate__7cSSXApp);
 #ifdef SKIP_ASM
 /**
  * Starts a frame's input: when the pad cache has a new sample, updates the network and keyboard and feeds the
@@ -588,7 +588,7 @@ bool cSSXApp::preUpdate()
 
 
 //99.89%
-INCLUDE_ASM("main/ssxapp", cSSXApp_timerCallback__Fv);
+INCLUDE_ASM("main/ssxapp", timerCallback__7cSSXApp);
 #ifdef SKIP_ASM
 /**
  * Timer callback that caches the current pad input, if a pad cache exists.
@@ -603,7 +603,7 @@ void cSSXApp::timerCallback()
 
 
 //100%
-INCLUDE_ASM("main/ssxapp", cSSXApp_getMCManager);
+INCLUDE_ASM("main/ssxapp", getMCManager__7cSSXApp);
 #ifdef SKIP_ASM
 /**
  * Returns the memory-card overlay manager.
@@ -617,7 +617,7 @@ void* cSSXApp::getMCManager()
 #endif
 
 //100%
-INCLUDE_ASM("main/ssxapp", cSSXApp_hasMCManager);
+INCLUDE_ASM("main/ssxapp", hasMCManager__7cSSXApp);
 #ifdef SKIP_ASM
 /**
  * Asks whether the memory card overlay manager exists: calls cMCOverlayManager_hasManager, which tests cMCOverlayManager_instance.
@@ -630,7 +630,7 @@ void cSSXApp::hasMCManager() {
 #endif
 
 //100%
-INCLUDE_ASM("main/ssxapp", cSSXApp_purge);
+INCLUDE_ASM("main/ssxapp", purge__7cSSXApp);
 #ifdef SKIP_ASM
 extern "C" void FILESYS_delbigsync(int bighandle, int priority);
 // PORT: WORLDTRIGGERMANAGER_DeInit is declared (void*) but never reads it; this caller passes nothing.
@@ -705,21 +705,21 @@ void cSSXApp::purge()
 #endif
 
 //100%
-INCLUDE_ASM("main/ssxapp", cSSXApp_startGameLoad);
+INCLUDE_ASM("main/ssxapp", startGameLoad__7cSSXApp);
 #ifdef SKIP_ASM
-extern "C" cGame* cGame_cGame(void* self);
+extern "C" cGame* __5cGame(void* self);
 
 /**
  * Starts the in-game module: creates the cGame and queues it as the application's next module.
  *
- * Allocates 0x22C bytes ("GameModule"), runs cGame_cGame(), stores the result in Game and refreshes
- * GameModeMan from cGameModeMan_getGM().
+ * Allocates 0x22C bytes ("GameModule"), runs cGame::cGame(), stores the result in Game and refreshes
+ * GameModeMan from cGameModeMan::getGM().
  */
 void cSSXApp::startGameLoad()
 {
     PC_HOOK(game_start, this); // PC: an imported track enters location 22 (pc/tracks/location.cpp)
 #if RETAIL_VTABLES
-    cGame* game = cGame_cGame(cMemMan_alloc(556, "GameModule", 0, 0));
+    cGame* game = __5cGame(cMemMan_alloc(556, "GameModule", 0, 0));
 #else
     cGame* game = new ("GameModule", 0, 0) cGame;
 #endif /* RETAIL_VTABLES */
@@ -730,7 +730,7 @@ void cSSXApp::startGameLoad()
 #endif
 
 //100%
-INCLUDE_ASM("main/ssxapp", cSSXApp_startFELoad);
+INCLUDE_ASM("main/ssxapp", startFELoad__7cSSXApp);
 #ifdef SKIP_ASM
 /**
  * Starts the front-end module: creates the real or the debug front end and queues it as the next module.
@@ -763,7 +763,7 @@ void cSSXApp::startFELoad()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("main/ssxapp", cSSXApp_initload);
+INCLUDE_ASM("main/ssxapp", initload__7cSSXApp);
 #ifdef SKIP_ASM
 extern "C" int FILESYS_addbigsync(const char* name, int a1, int a2, void* out);
 
@@ -845,7 +845,7 @@ void cSSXApp::initload()
 #endif
 
 //100%
-INCLUDE_ASM("main/ssxapp", cSSXApp_initLocale);
+INCLUDE_ASM("main/ssxapp", initLocale__7cSSXApp);
 #ifdef SKIP_ASM
 struct sOptions_228A78 {
     unsigned int pad0 : 22;
@@ -884,7 +884,7 @@ extern "C" void WORLDTRIGGERMANAGER_DeInit(void* self);
 
 
 //99.95%
-INCLUDE_ASM("main/ssxapp", cSSXApp_loadexecpurge__FPv);
+INCLUDE_ASM("main/ssxapp", loadexecpurge__7cSSXApp);
 #ifdef SKIP_ASM
 /**
  * Shuts down the world triggers, audio, the current module and the graphics, probably before a LoadExecPS2.
@@ -902,7 +902,7 @@ void cSSXApp::loadexecpurge()
 #endif
 
 //100%
-INCLUDE_ASM("main/ssxapp", cSSXApp_activateBEOptions);
+INCLUDE_ASM("main/ssxapp", activateBEOptions__7cSSXApp);
 #ifdef SKIP_ASM
 // The option block by value, as be/bedbreward's getOptions returns it (retail copies all 0x288 bytes per read).
 static inline tBEOptionDB GetOptions_228C08()

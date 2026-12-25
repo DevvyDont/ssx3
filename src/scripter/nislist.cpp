@@ -805,7 +805,7 @@ extern "C" void cBXScriptEngine_ResumeScript(void* self, int a1);
  * and not pause-counted (+0xC4): - During a script transition (+0xB0) the transition wait (+0xB8) counts down; at 0 the
  * next script starts (tNISList_PlayNextScriptOnAvailable) unless the start-transition flag (+0xAC) is set, in which
  * case the head resumes (cBXScriptEngine_ResumeScript or cVidEngine_PlayVideo). Once the game's transition manager
- * (cGame_getTransitionMan, mbPlayingTransition) is idle and the wait is over, both flags clear. - While paused on
+ * (cGame::getTransitionMan, mbPlayingTransition) is idle and the wait is over, both flags clear. - While paused on
  * loading (+0xA8), once the pending entry (+0xBC) is ready the pause is undone (tNISList_DoPause(this, 0, 1)) and
  * tNISList_PlayNextScript plays it. - A skip in progress (+0xC8) counts down; at 0 it ends a running transition
  * (cTransitionMan_EndTransition) and starts the next script. - Otherwise the next script starts once the head script's
@@ -1466,7 +1466,7 @@ extern "C" void cTransitionMan_StartTransitionOut(void* snd, int a1, int h, floa
  *
  * With a script transition running (+0xB0, On Tour mInScriptTransition) it returns 1, unless the start flag (+0xAC,
  * mIsStartTransition) is set: then it ends the transition (cTransitionMan_EndTransition on the game's transition
- * manager, cGame_getTransitionMan(Game, 0)) and returns 0. Otherwise it ends any transition and builds the next one.
+ * manager, cGame::getTransitionMan(Game, 0)) and returns 0. Otherwise it ends any transition and builds the next one.
  * For a script head entry it reads the next-transition record of the script header (GetSSXScriptHeader of the request's
  * player: type +0x10, colour +0x11, in/hold/out frame shorts +0x12..+0x16, 1/60 s each): keScriptTransition_CrossFade
  * is a screen grab (cTransitionMan_StartTransitionScreenGrab) with no wait, any other type a full transition

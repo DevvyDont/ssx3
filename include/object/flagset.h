@@ -4,7 +4,7 @@
 
 // cFlagSet: one set of cloth flags that share a model and wind parameters: up to 60 instances (tInstanceRecord) drawn
 // with one grid mesh whose vertices updateGrid animates from the set's sine-wave parameters (tFlagState) and the
-// manager's wind. cFlagManager (a cObjNode; cGame_getFlagManager) holds 15 of them at +0x20 (stride 0x188) and routes
+// manager's wind. cFlagManager (a cObjNode; cGame::getFlagManager) holds 15 of them at +0x20 (stride 0x188) and routes
 // cFlagNode's AddFlag / RemoveFlag to a set of the same kind. EA's source: d:/ssx/code/source/object/flagnode.cpp
 // (the preview's asserts "A flag set has to be empty before you can destroy it", "mGridMesh==NULL", "mVerts==NULL",
 // "SameKind(tData,pInst)", "mFlagVertsHorizontal < kMaxVerticiesHorizontal",
@@ -229,7 +229,7 @@ RETAIL_VTABLE_ALIAS("_vt$8cFlagSet", "cFlagSet_vtbl")
 // object/all_in_one_object (0x00361760). Vtable cFlagManager_vtbl (0x0048FB80, 13 slots: cObjNode's with 1 dtor, 2
 // update,
 // 4 render, 12 writeToReplayFrame, 13 readFromReplayFrame overridden).
-// Size 0x1718: [R] cGame_load allocates operator new(5912 = 0x1718, "cFlagManager") + cFlagManager_cFlagManager(p, 2),
+// Size 0x1718: [R] cGame::load allocates operator new(5912 = 0x1718, "cFlagManager") + cFlagManager_cFlagManager(p, 2),
 // and the ctor builds 15 cFlagSet at +0x20 with stride 0x188 (0x20 + 15 * 0x188 = 0x1718); the dtor's array cleanup
 // walks back from +0x1718. [O] On Tour's cFlagManager is 0x1714 with mFlagSets at 0x1C: its cObjNode is 0xC, retail's
 // 0x10 (object/objnode.h), so every member sits 4 bytes later in retail.

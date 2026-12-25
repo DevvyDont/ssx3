@@ -799,7 +799,7 @@ INCLUDE_ASM("render/graphicsman", cGarbageMan_Update);
  *
  * cGarbageMan::mCurCan = (cGarbageMan::mCurCan + 1) % 4; each object on cGarbageMan::mCan[cGarbageMan::mCurCan] is
  * deleted through its virtual destructor, then the list is cleared. An object queued by Trash is therefore deleted on
- * the fourth call after it was queued. cGame_render calls it once per frame.
+ * the fourth call after it was queued. cGame::render calls it once per frame.
  */
 void cGarbageMan::Update()
 {
@@ -820,7 +820,7 @@ INCLUDE_ASM("render/graphicsman", cGarbageMan_Purge);
 /**
  * Empties all four deferred-delete lists by calling Update four times.
  *
- * cGame_purge calls it.
+ * cGame::purge calls it.
  */
 void cGarbageMan::Purge()
 {

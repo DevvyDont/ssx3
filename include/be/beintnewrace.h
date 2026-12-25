@@ -117,7 +117,7 @@ struct cBENewRaceInterface : public cBEInterface {
     //       cBEPreRaceState::onEnter/onExit set 0/1, cBERaceState::onExit clears it
     //   the vptr (0x0C): [R] getThis and cBENewRaceInterface::cBENewRaceInterface store cBENewRaceInterface_vtbl; [P]
     //       the preview's __19cBENewRaceInterface stores its vtable at 0xC; [U] slot 1 (submit) is called through it
-    //       by ~18 functions (cAI::initComputerRiders, cGFTrackStartState_preloadUpdate, cSectionMan_preLoadMode,
+    //       by ~18 functions (cAI::initComputerRiders, cGFTrackStartState_preloadUpdate, cSectionMan::preLoadMode,
     //       cOVTemplate_Dialog::onWidgetEvent, ...), slot 2 (discard) by cBELibrary_readFromData and
     //       cBENetworkInterface::setSyncData
 
@@ -247,7 +247,7 @@ CHECK_SIZE(tBEModeDB, 0x3C);
 enum eBELocationType { kLOCATIONTYPE_COURSE = 0, kLOCATIONTYPE_HUB = 1, kLOCATIONTYPE_NUM = 2 };
 
 // A section's type (cBENewRaceInterface::getSectionType). [O] On Tour's enum eBESectionType, names and values; [U]
-// cSectionMan_update hands a finished kSECTIONTYPE_SKY section to skyLoadComplete.
+// cSectionMan::update hands a finished kSECTIONTYPE_SKY section to skyLoadComplete.
 enum eBESectionType {
     kSECTIONTYPE_COURSE = 0, kSECTIONTYPE_HUB = 1, kSECTIONTYPE_SPOKE = 2, kSECTIONTYPE_TRANSPORT = 3,
     kSECTIONTYPE_SKY = 4, kSECTIONTYPE_NUM = 5

@@ -6,8 +6,8 @@
 // (preupdate / sendClientInput), remote pads are filled from cGameComm_readPacket, and aiupdate hands every pad its
 // next sample once all of them have one (aiinputready). EA's source: d:/ssx/code/source/main/inputsync.cpp (preview
 // assert path); retail code is in the decomp's unit main/inputsync.cpp (0x00237060 .. 0x00237CA8).
-// Size 0x44: [R] cGame_load does operator new(68, "InputSync", 0, 0) + cInputSync::cInputSync(p, latencyFrames,
-// cGameComm_mGameComm->mNumSamples) and keeps it in cGame::InputSync (main/game.h, 0x7C); cGame_purge deletes it with
+// Size 0x44: [R] cGame::load does operator new(68, "InputSync", 0, 0) + cInputSync::cInputSync(p, latencyFrames,
+// cGameComm_mGameComm->mNumSamples) and keeps it in cGame::InputSync (main/game.h, 0x7C); cGame::purge deletes it with
 // cInputSync::~cInputSync(p, 3). 0x44 = 0x14 + 2 * 0x18: two synced pads (one per human player).
 // No base classes, no vtable (the destructor is called directly; no vptr store anywhere).
 //
@@ -36,7 +36,7 @@ CHECK_SIZE(cInputSync_PadSample, 0x64);
 
 // One compressed input sample, as sent over the network: the button count, a bit mask of the non-zero buttons and
 // the non-zero values only, one byte each. [O] struct CompressedSample (On Tour 0x1D: an extra `unsigned char
-// PlayerID` first, which retail does not have); [U] cInputSync_compressinput / decompressinput: count at 0x0, mask
+// PlayerID` first, which retail does not have); [U] cInputSync::compressinput / decompressinput: count at 0x0, mask
 // bytes 0x1-0x3 (24 bits, one per button), kept bytes from 0x4, return value 4 + the number kept; [R]
 // sendClientInput / preupdate build it in a stack buffer and send 4 + n bytes with cGameComm_writePacket.
 struct cInputSync_CompressedSample {
@@ -86,15 +86,15 @@ struct cInputSync {
     cInputSync_SyncedPad syncedpads[2]; // 0x014 [O] (On Tour: 4); [R] 0x44 - 0x14 = 2 * 0x18
 
     // Methods bound to their retail symbols by asm labels.
-    cInput* createlocalinput(cInput* realinput) __asm__("cInputSync_createlocalinput");         // [O]
-    cInput* createremoteinput(cInputMap* realinputmap) __asm__("cInputSync_createremoteinput");  // [O]
+    cInput* createlocalinput(cInput* realinput);         // [O]
+    cInput* createremoteinput(cInputMap* realinputmap);  // [O]
     void preupdate() __asm__("cInputSync_preupdate");
     bool aiinputready() __asm__("cInputSync_aiinputready");
-    bool aiupdate() __asm__("cInputSync_aiupdate");
-    void sendClientInput(cInputSync_PadSample* src) __asm__("cInputSync_sendClientInput");
-    int compressinput(cInputSync_PadSample* src, cInputSync_CompressedSample* dst) __asm__("cInputSync_compressinput");
-    void decompressinput(cInputSync_PadSample* out, char* buf) __asm__("cInputSync_decompressinput");
-    void postupdate() __asm__("cInputSync_postupdate__FPv");
+    bool aiupdate();
+    void sendClientInput(cInputSync_PadSample* src);
+    int compressinput(cInputSync_PadSample* src, cInputSync_CompressedSample* dst);
+    void decompressinput(cInputSync_PadSample* out, char* buf);
+    void postupdate();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cInputSync(int latencyFrames, int numSamples) __asm__("__10cInputSyncii");

@@ -5,7 +5,7 @@
 // hubs, the five skies 0x2C-0x30; 0x31 = none) and locations (eBELocationID: an event's set of sections) to world
 // sections, queues their load/activate/unload requests on the world (cWorldView loadSection/unloadSection/
 // activateSection), swaps the sky, sets the stream bandwidth, and runs the event-switch ("mode") sequence.
-// One instance: cGame_loadTrack allocates it as `cSectionMan::cSectionMan(cMemMan_alloc(0x1D4, "SectionMan"), game)`; reached
+// One instance: cGame::loadTrack allocates it as `cSectionMan::cSectionMan(cMemMan_alloc(0x1D4, "SectionMan"), game)`; reached
 // as SSXApp->Game->SectionMan (cGame::SectionMan, main/game.h). No vtable, no base class.
 // EA's source: d:/ssx/code/source/main/sectionman.cpp (preview and retail assert strings).
 //
@@ -14,18 +14,18 @@
 // mLocationModeMap = D_00442820, mStreamBandWidthRates[5] = cSectionMan_mStreamBandWidthRates = {256000, 460800, 819200, 819200, 819200}.
 //
 // Methods (names from On Tour's cSectionMan, matched by body and call pattern):
-//   main/sectionman: cSectionMan::cSectionMan (ctor), cSectionMan::~cSectionMan (dtor), cSectionMan_init,
+//   main/sectionman: cSectionMan::cSectionMan (ctor), cSectionMan::~cSectionMan (dtor), cSectionMan::init,
 //   cSectionMan_load,
-//     cSectionMan_activate, cSectionMan_isLoaded, cSectionMan_isActive, cSectionMan_loadSection,
+//     cSectionMan_activate, cSectionMan_isLoaded, cSectionMan::isActive, cSectionMan_loadSection,
 //     cSectionMan_activateSection, cSectionMan_unloadSection, cSectionMan_loadMode,
-//     cSectionMan_activateMode, cSectionMan_eventbegin, cSectionMan_update, cSectionMan_skyLoadComplete,
-//     cSectionMan_skySwap, cSectionMan_preLoadMode, cSectionMan_isPreLoadModeDone, cSectionMan_changeMode,
+//     cSectionMan_activateMode, cSectionMan_eventbegin, cSectionMan::update, cSectionMan_skyLoadComplete,
+//     cSectionMan::skySwap, cSectionMan::preLoadMode, cSectionMan::isPreLoadModeDone, cSectionMan::changeMode,
 //     cSectionMan_isSectionLoaded, cSectionMan_getWorldSectionIDFromBELocationID,
-//     cSectionMan_getWorldSectionIDFromBESectionID, cSectionMan_getBESectionIDFromWorldSectionID,
-//     cSectionMan_gotoLocation;
-//   main/sectionman: cSectionMan_setSky, cSectionMan_initEventPool, cSectionMan_allocEvent,
-//     cSectionMan_freeEvent, cSectionMan_addActiveEvent, cSectionMan_getNextActiveEvent,
-//     cSectionMan_removeActiveEvent.
+//     cSectionMan_getWorldSectionIDFromBESectionID, cSectionMan::getBESectionIDFromWorldSectionID,
+//     cSectionMan::gotoLocation;
+//   main/sectionman: cSectionMan_setSky, cSectionMan::initEventPool, cSectionMan::allocEvent,
+//     cSectionMan::freeEvent, cSectionMan_addActiveEvent, cSectionMan::getNextActiveEvent,
+//     cSectionMan::removeActiveEvent.
 //   Inline accessors used elsewhere: tiggerskyswap (sw 0x1A4), getLocationID (lw 0x1BC), transportwait /
 //   iswaitingtransport (0x1C8), isStreamReady (lw 0x1D0).
 //
@@ -36,7 +36,7 @@
 // A FLAT layout, like main/game.h. Member names are EA's, from SSX On Tour's PSP DWARF (class cSectionMan), placed by:
 //   [P] the July 2003 preview's assert strings in sectionman.cpp ("m_pFreeEventList", "pPrevEvent->pNext==pEvent",
 //       "mpGame->World->isSectionLoaded(...)", "mMode==Mode");
-//   [R] retail's constructor and init (cSectionMan::cSectionMan, cSectionMan_init, cSectionMan_initEventPool);
+//   [R] retail's constructor and init (cSectionMan::cSectionMan, cSectionMan::init, cSectionMan::initEventPool);
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order, where the fields on both sides are placed by [P], [R] or [U].
 // Unnamed fields are unk_XXX; rename only with evidence.
@@ -81,14 +81,14 @@ enum eSectionMapState {
 
 // One row of the static section map mSectionMap[50] (cSectionMan_mSectionMap): a back-end section and the world
 // section it streams as (On Tour struct tSectionMap, 0x10, same four members; retail's table has 50 rows, the loop bound
-// of cSectionMan_init). Replaces the views sGameEntry (main/sectionman) and field_0x0..field_0xc in the methods.
+// of cSectionMan::init). Replaces the views sGameEntry (main/sectionman) and field_0x0..field_0xc in the methods.
 // [Staged by lstruct group L2.]
 struct tSectionMap {
     int SectionID;                  // 0x0 [O] eBESectionID; [U] the game's sections are looked up by it
                                     //     (getWorldSectionIDFromBESectionID / getBESectionIDFromWorldSectionID)
-    int iWorldSectionID;            // 0x4 [O]; [R] cSectionMan_init stores -1, then the world section whose name matches
+    int iWorldSectionID;            // 0x4 [O]; [R] cSectionMan::init stores -1, then the world section whose name matches
                                     //     the row's; [U] passed to cWorldView loadSection / activateSection / unloadSection
-    int State;                      // 0x8 [O] eSectionState; [R] cSectionMan_init stores 0; [U] cSectionMan_update
+    int State;                      // 0x8 [O] eSectionState; [R] cSectionMan::init stores 0; [U] cSectionMan::update
                                     //     switches on it (the section's load / activate state machine)
     int Priority;                   // 0xC [O] eSectionLoadPriority; [U] indexes cWorldCache_m_SectionLoadPriority, which becomes
                                     //     cWorldView_loadSection's priority argument
@@ -147,7 +147,7 @@ struct cSectionMan {
     tSectionManEvent* m_pActiveEventList;  // 0x19C [O]; [R] = 0; [U] addActiveEvent appends (dedup), getNextActiveEvent
     int m_iNumActiveEvent;                 // 0x1A0 [O]; [R] = 0; [U] addActiveEvent +1, removeActiveEvent -1
     int m_bTriggerSkySwap;                 // 0x1A4 [O] (a bool); [R] init = 0; [U] skySwap needs it set (then clears it);
-                                           //       tiggerskyswap() = 1 in cGame_loadTrack, cGFTrackStartState_update,
+                                           //       tiggerskyswap() = 1 in cGame::loadTrack, cGFTrackStartState::update,
                                            //       SectionFunc; load clears it
     int m_bSkySwapPending;                 // 0x1A8 [O] (a bool); [R] init = 0; [U] skyLoadComplete = 1; update calls
                                            //       skySwap while it is set; skySwap clears it
@@ -165,49 +165,49 @@ struct cSectionMan {
     int mStreamRate;                       // 0x1C4 [O] eStreamRate; [R] init = 0; [U] update stores 0..4 and passes
                                            //       mStreamBandWidthRates[it] to cStreamMan setBandWidthLimit
     int mWaitTransport;                    // 0x1C8 [O] (a bool); [R] init = 0; [U] transportwait() in
-                                           //       cGFUserSelectState_update, cGFSectionLoadState_update (preview assert names
+                                           //       cGFUserSelectState::update, cGFSectionLoadState::update (preview assert names
                                            //       getSectionMan()->iswaitingtransport())
     int mModeReset;                        // 0x1CC [O] (a bool); [R] init = 0; [U] gotoLocation = 1; changeMode clears
                                            //       it and calls the AI's vtable slot 5
     int m_bStreamReady;                    // 0x1D0 [O] (a bool); [R] init = 1; [U] update stores 0/1; isStreamReady()
-                                           //       in cGame_update, cGame_updateStreamLoading
+                                           //       in cGame::update, cGame::updateStreamLoading
 
     bool isStreamReady() { return m_bStreamReady; }
 
     // Methods bound to their retail symbols by asm labels.
-    void init() __asm__("cSectionMan_init");
+    void init();
     void activate(int idx, eSectionManMode mode) __asm__("cSectionMan_activate");
-    int isActive(int location) __asm__("cSectionMan_isActive");
+    int isActive(int location);
     void loadSection(int idx) __asm__("cSectionMan_loadSection");
     void activateSection(int i) __asm__("cSectionMan_activateSection");
     void unloadSection(int idx) __asm__("cSectionMan_unloadSection");
     void loadMode(int Mode) __asm__("cSectionMan_loadMode");
     void activateMode(int flag) __asm__("cSectionMan_activateMode");
     void eventbegin(int mode) __asm__("cSectionMan_eventbegin");
-    void update() __asm__("cSectionMan_update");
+    void update();
     void skyLoadComplete(int SectionID) __asm__("cSectionMan_skyLoadComplete");
-    void skySwap() __asm__("cSectionMan_skySwap");
-    void preLoadMode() __asm__("cSectionMan_preLoadMode");
-    void* isPreLoadModeDone() __asm__("cSectionMan_isPreLoadModeDone__FPv");
-    void changeMode() __asm__("cSectionMan_changeMode");
+    void skySwap();
+    void preLoadMode();
+    void* isPreLoadModeDone();
+    void changeMode();
     bool isSectionLoaded(int SectionID) __asm__("cSectionMan_isSectionLoaded");
     int getWorldSectionIDFromBELocationID(int LocationID) __asm__("cSectionMan_getWorldSectionIDFromBELocationID");
     int getWorldSectionIDFromBESectionID(int SectionID) __asm__("cSectionMan_getWorldSectionIDFromBESectionID");
-    int getBESectionIDFromWorldSectionID(int WorldSectionID) __asm__("cSectionMan_getBESectionIDFromWorldSectionID");
-    void gotoLocation(int location) __asm__("cSectionMan_gotoLocation");
+    int getBESectionIDFromWorldSectionID(int WorldSectionID);
+    void gotoLocation(int location);
     void setSky(int sky) __asm__("cSectionMan_setSky");
-    void initEventPool() __asm__("cSectionMan_initEventPool");
-    void* allocEvent() __asm__("cSectionMan_allocEvent__FPv");
-    int freeEvent(tSectionManEvent* node) __asm__("cSectionMan_freeEvent__FPvT0");
+    void initEventPool();
+    void* allocEvent();
+    int freeEvent(tSectionManEvent* node);
     void addActiveEvent(int id) __asm__("cSectionMan_addActiveEvent");
-    int getNextActiveEvent(tSectionManEvent* pPrevEvent) __asm__("cSectionMan_getNextActiveEvent");
-    void removeActiveEvent(tSectionManEvent* prev, tSectionManEvent* node) __asm__("cSectionMan_removeActiveEvent");
+    int getNextActiveEvent(tSectionManEvent* pPrevEvent);
+    void removeActiveEvent(tSectionManEvent* prev, tSectionManEvent* node);
     void load(int idx, eSectionManMode mode) __asm__("cSectionMan_load");
     int isLoaded(int idx) __asm__("cSectionMan_isLoaded");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    // The owning game: an int in EA's signature (retail's symbol __11cSectionMani), stored as mpGame.
-    cSectionMan(cGame* Game) __asm__("__11cSectionMani");
+    // The owning game: an int in EA's signature (retail's symbol cSectionMan::cSectionMan), stored as mpGame.
+    cSectionMan(cGame* Game);
     ~cSectionMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
 

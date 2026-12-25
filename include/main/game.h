@@ -123,89 +123,89 @@ struct cGame : public cFadeScreen {
     int ControllerUnplugged;                   // 0x224
     int PauseOwner;                            // 0x228
 
-    cGame() __asm__("cGame_cGame");
+    cGame() __asm__("__5cGame");
 #if !RETAIL_VTABLES
     // Host only: the key function (main/streampause), where clang emits the vtable. Retail's destructor is implicit.
     virtual ~cGame();
 #endif /* !RETAIL_VTABLES */
     // Virtuals in the order of cGame_vtbl; slot 1 is the destructor.
-    virtual void load() __asm__("cGame_load");                                          // 2
-    virtual void purge() __asm__("cGame_purge");                                        // 3
-    virtual bool loseFocus() __asm__("cGame_loseFocus");                                // 4
-    virtual void gainFocus() __asm__("cGame_gainFocus");                                // 5
-    virtual void update() __asm__("cGame_update");                                      // 6
-    virtual bool render() __asm__("cGame_render");                                      // 7
-    virtual void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cGame_writeToReplayFrame");    // 8
-    virtual void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cGame_readFromReplayFrame");  // 9
+    virtual void load();                                          // 2
+    virtual void purge();                                        // 3
+    virtual bool loseFocus();                                // 4
+    virtual void gainFocus();                                // 5
+    virtual void update();                                      // 6
+    virtual bool render();                                      // 7
+    virtual void writeToReplayFrame(cReplayFramePtr* stream);    // 8
+    virtual void readFromReplayFrame(cReplayFramePtr* stream);  // 9
     void renderModels(const FrustumIntersector& fi) __asm__("cGame_renderModels");
-    void renderPatches(const FrustumIntersector& fi) __asm__("cGame_renderPatches");
-    void renderFogVolumes(const FrustumIntersector& fi) __asm__("cGame_renderFogVolumes");
-    void renderLightHalos(const FrustumIntersector& fi, int ViewID) __asm__("cGame_renderLightHalos");
-    void renderVideo() __asm__("cGame_renderVideo");
-    void loadTrack() __asm__("cGame_loadTrack");
-    void resetWorld() __asm__("cGame_resetWorld");
-    void partialRestart() __asm__("cGame_partialRestart");
-    void restart() __asm__("cGame_restart");
-    void sectionLoaded(unsigned int sectionId) __asm__("cGame_sectionLoaded");
-    void sectionUnloading(unsigned int sectionId) __asm__("cGame_sectionUnloading");
-    void loadWScriptManSection(unsigned int sectionId) __asm__("cGame_loadWScriptManSection");
+    void renderPatches(const FrustumIntersector& fi);
+    void renderFogVolumes(const FrustumIntersector& fi);
+    void renderLightHalos(const FrustumIntersector& fi, int ViewID);
+    void renderVideo();
+    void loadTrack();
+    void resetWorld();
+    void partialRestart();
+    void restart();
+    void sectionLoaded(unsigned int sectionId);
+    void sectionUnloading(unsigned int sectionId);
+    void loadWScriptManSection(unsigned int sectionId);
     void exit(bool reEntry) __asm__("cGame_exit");
-    void startReplay() __asm__("cGame_startReplay");
-    void stopReplay() __asm__("cGame_stopReplay");
-    cTransitionMan* getTransitionMan(int viewIndex) __asm__("cGame_getTransitionMan__FPvi");
-    cSplashManager* getSplashManager(int viewIndex) __asm__("cGame_getSplashManager__FPvi");
-    void updateState() __asm__("cGame_updateState");
+    void startReplay();
+    void stopReplay();
+    cTransitionMan* getTransitionMan(int viewIndex);
+    cSplashManager* getSplashManager(int viewIndex);
+    void updateState();
     void setState(int iNextState, int startupFlag, bool bForce) __asm__("cGame_setState");
-    void setPreloadState(int iNextState) __asm__("cGame_setPreloadState__FPvi");
-    void cancelPreloadingState() __asm__("cGame_cancelPreloadingState");
-    bool isPreloadedStateReady() __asm__("cGame_isPreloadedStateReady");
-    void doNextState() __asm__("cGame_doNextState");
-    bool activatePauseMenu(bool inOverlay) __asm__("cGame_activatePauseMenu");
-    bool canUserActivatePauseMenu() __asm__("cGame_canUserActivatePauseMenu");
-    int getCurrentState() __asm__("cGame_getCurrentState");
-    int getPreviousState() __asm__("cGame_getPreviousState");
-    cGameState* getCurrentStateInstance() __asm__("cGame_getCurrentStateInstance");
-    cBXNash* getNash() __asm__("cGame_getNash");
-    cWorld* getWorld() __asm__("cGame_getWorld");
-    cFont* getDebugFont() __asm__("cGame_getDebugFont");
-    cMenuSys* getMenuSys() __asm__("cGame_getMenuSys");
-    cAI* getAI() __asm__("cGame_getAI");
-    cUIEngine* getUI() __asm__("cGame_getUI");
-    cReplay* getReplay() __asm__("cGame_getReplay");
-    cFXLoader* getFXLoader() __asm__("cGame_getFXLoader");
-    cSurfPropCache* getSurfPropCache() __asm__("cGame_getSurfPropCache");
-    cWorldSound* getWorldSound() __asm__("cGame_getWorldSound");
-    cAIVisualEffectsObjNode* getAIVisualEffectsObjNode() __asm__("cGame_getAIVisualEffectsObjNode");
-    cVisualEffectsObjNode* getVisualEffectsObjNode() __asm__("cGame_getVisualEffectsObjNode");
-    cCutSceneTransitionMan* getCutSceneTransitionman() __asm__("cGame_getCutSceneTransitionman");
-    cFlagManager* getFlagManager() __asm__("cGame_getFlagManager");
-    cSnowFall* getSnowFall() __asm__("cGame_getSnowFall");
-    cPlaybackMan* getPlaybackMan() __asm__("cGame_getPlaybackMan");
-    cSectionMan* getSectionMan() __asm__("cGame_getSectionMan");
-    cInputSync* getInputSync() __asm__("cGame_getInputSync");
-    cSkyBox* getSkyBox() __asm__("cGame_getSkyBox");
-    cCrowdMan2d* getCrowdMan2d() const __asm__("cGame_getCrowdMan2d");
-    cCrowdMan3d* getCrowdMan3d() const __asm__("cGame_getCrowdMan3d");
-    cMultiParticleMan* getMultiParticleMan() const __asm__("cGame_getMultiParticleMan");
-    cInstanceMan* getInstanceMan() const __asm__("cGame_getInstanceMan");
-    cOcclusionMan* getOcclusionMan() const __asm__("cGame_getOcclusionMan");
-    cWorldLightMan* getWorldLightMan() const __asm__("cGame_getWorldLightMan");
-    cBXLoadIndicator* getLoadIndicator() const __asm__("cGame_getLoadIndicator");
-    int getControllerUnplugged() __asm__("cGame_getControllerUnplugged");
-    cGameViewMan* getViewMan() __asm__("cGame_getViewMan");
-    cCamera* getGameView(unsigned int id) __asm__("cGame_getGameView");
-    unsigned int getNumGameView() __asm__("cGame_getNumGameView");
-    cCamera* getCurrentRenderView() __asm__("cGame_getCurrentRenderView");
-    int getCurrentRenderViewNum() __asm__("cGame_getCurrentRenderViewNum");
-    bool updateStreamFocus() __asm__("cGame_updateStreamFocus");
-    bool updateStreamLoading() __asm__("cGame_updateStreamLoading");
-    bool updateUI() __asm__("cGame_updateUI");
-    void updateAI() __asm__("cGame_updateAI");
-    bool updateScreenFade() __asm__("cGame_updateScreenFade");
-    void updateVibration() __asm__("cGame_updateVibration");
-    void renderBuckets() __asm__("cGame_renderBuckets");
-    static void preUpdateOnline() __asm__("cGame_preUpdateOnline");
-    static void postUpdateOnline() __asm__("cGame_postUpdateOnline");
+    void setPreloadState(int iNextState);
+    void cancelPreloadingState();
+    bool isPreloadedStateReady();
+    void doNextState();
+    bool activatePauseMenu(bool inOverlay);
+    bool canUserActivatePauseMenu();
+    int getCurrentState();
+    int getPreviousState();
+    cGameState* getCurrentStateInstance();
+    cBXNash* getNash();
+    cWorld* getWorld();
+    cFont* getDebugFont();
+    cMenuSys* getMenuSys();
+    cAI* getAI();
+    cUIEngine* getUI();
+    cReplay* getReplay();
+    cFXLoader* getFXLoader();
+    cSurfPropCache* getSurfPropCache();
+    cWorldSound* getWorldSound();
+    cAIVisualEffectsObjNode* getAIVisualEffectsObjNode();
+    cVisualEffectsObjNode* getVisualEffectsObjNode();
+    cCutSceneTransitionMan* getCutSceneTransitionman();
+    cFlagManager* getFlagManager();
+    cSnowFall* getSnowFall();
+    cPlaybackMan* getPlaybackMan();
+    cSectionMan* getSectionMan();
+    cInputSync* getInputSync();
+    cSkyBox* getSkyBox();
+    cCrowdMan2d* getCrowdMan2d() const;
+    cCrowdMan3d* getCrowdMan3d() const;
+    cMultiParticleMan* getMultiParticleMan() const;
+    cInstanceMan* getInstanceMan() const;
+    cOcclusionMan* getOcclusionMan() const;
+    cWorldLightMan* getWorldLightMan() const;
+    cBXLoadIndicator* getLoadIndicator() const;
+    int getControllerUnplugged();
+    cGameViewMan* getViewMan();
+    cCamera* getGameView(unsigned int id);
+    unsigned int getNumGameView();
+    cCamera* getCurrentRenderView();
+    int getCurrentRenderViewNum();
+    bool updateStreamFocus();
+    bool updateStreamLoading();
+    bool updateUI();
+    void updateAI();
+    bool updateScreenFade();
+    void updateVibration();
+    void renderBuckets();
+    static void preUpdateOnline();
+    static void postUpdateOnline();
 };
 
 inline int cGame::getCurrentState() { return mCurrentStateID; }

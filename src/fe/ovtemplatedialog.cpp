@@ -253,7 +253,7 @@ INCLUDE_ASM("fe/ovtemplatedialog", onWidgetEvent__18cOVTemplate_DialogP8cUIThing
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct cUIScreen;
 extern "C" void cUIStateStack_pop(void* self, int a1);
-void cGameModeMan_restorePreviousHeat(void* self) __asm__("cGameModeMan_restorePreviousHeat__FPv");
+void cGameModeMan_restorePreviousHeat(void* self) __asm__("restorePreviousHeat__12cGameModeMan");
 
 // Same vtable entry; the void/int return only changes v0/v1 choice around the call.
 static inline char* Game_D5A8() { return ((char*)(SSXApp)->Game); }

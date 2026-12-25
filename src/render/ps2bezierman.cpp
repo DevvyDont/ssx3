@@ -313,7 +313,7 @@ INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_AddPatch);
  * @param patch  the patch to draw
  * @param edgeLods  the patch's four edge LODs
  * @param textureIds  the patch's texture ids
- * @param clip  the patch's clip flag (patchLodContext_submitPatch: 1 for a patch crossing the frustum)
+ * @param clip  the patch's clip flag (cPatchLodContext::submitPatch: 1 for a patch crossing the frustum)
  */
 void cPS2BezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip)
 {

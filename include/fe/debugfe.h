@@ -8,11 +8,11 @@
 // strings); retail code: cDebugFE::cDebugFE ... cDebugFE::render in fe/debugfe (0x0017F7B8 ... 0x0017FBF0) and the
 // out-of-line inlines getFont / getBoxTID / startlobby in fe/all_in_one_festate (0x001DC970 ... 0x001DC980).
 //
-// Size 0x238: [R] cSSXApp_startFELoad: cMemMan_alloc(0x238, "FEModule") + cDebugFE::cDebugFE; the ctor's last store is
+// Size 0x238: [R] cSSXApp::startFELoad: cMemMan_alloc(0x238, "FEModule") + cDebugFE::cDebugFE; the ctor's last store is
 // the heartbeat's HistoryIdx at 0x234. [O] On Tour's class is 0x234: one Screens slot (retail two), so every member
 // after Screens sits 4 bytes later in retail.
 // Base: cFadeScreen (main/fadescreen.h, 0xC: vptr, FadeTimer, IsEnding) : cAppModule (vptr only). The ctor runs
-// cFadeScreen_cFadeScreen and stores cDebugFE_vtbl (0x0046D900, 7 slots: 1 dtor, 2 load, 3 purge, 4 loseFocus,
+// cFadeScreen::cFadeScreen and stores cDebugFE_vtbl (0x0046D900, 7 slots: 1 dtor, 2 load, 3 purge, 4 loseFocus,
 // 5 gainFocus, 6 update, 7 render); the dtor stores cAppModule's vtable cAppModule_vtbl.
 //
 // Real C++ classes (`#pragma interface`: no unit emits their vtables; the equates bind g++'s names to the retail
@@ -59,7 +59,7 @@ RETAIL_VTABLE_ALIAS("_vt$12cDebugScreen", "cDebugScreen_vtbl")
 struct cDebugFE : public cFadeScreen {
     //   the vptr 0x000 [R] cFadeScreen_vtbl, then cDebugFE_vtbl (ctor); cAppModule_vtbl (dtor); [P] same offset (slot
     //   1)
-    //   FadeTimer 0x004 [O] cFadeScreen::FadeTimer; [R] cFadeScreen_cFadeScreen 0.2
+    //   FadeTimer 0x004 [O] cFadeScreen::FadeTimer; [R] cFadeScreen::cFadeScreen 0.2
     //   IsEnding 0x008 [O] cFadeScreen::IsEnding (bool, a word in retail)
     // --- cDebugFE
     cDebugScreen* Screens[2];       // 0x00C [O] (On Tour Screens[1]); [P] (preview 0x18, 0x1C); [U] load zeroes both,

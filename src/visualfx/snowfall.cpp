@@ -645,7 +645,7 @@ INCLUDE_ASM("visualfx/snowfall", cSnowFall_update);
  * The settings (snow and wind intensity, fluff, flake size, wind rotation, flurries, gravity and two colours)
  * come from the debug snowfall toggles when cSnowfallToggles::m_EnableTest is set. Otherwise they come from
  * the render-state manager (entries 6 and 7). The snow intensity also goes to cSplashManager_ReportSnowfall with the view's
- * cGame_getSplashManager object.
+ * cGame::getSplashManager object.
  *
  */
 void cSnowFall::update()

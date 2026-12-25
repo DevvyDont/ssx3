@@ -53,7 +53,7 @@
 // Round SP (fork issue #37): a switch to a rider far from the one watched (kFarApart: another zone of a Marathon run
 // or a Free Ride, a far part of a course) fades. The old view is held while the picture fades to black (kFadeOutMs,
 // in the game's transitions' layer: under the HUD and the prompt); at black the choice is noted at that tick (the
-// camera jumps there), the black holds until the new place's streamed pages are in (cGameViewMan_isStreamReady and
+// camera jumps there), the black holds until the new place's streamed pages are in (cGameViewMan::isStreamReady and
 // no stream pause, at least kBlackFrames pictures, at most kLoadMaxMs), then it fades in (kFadeInMs). Presses while a
 // switch fades out move its target (no load: the camera has not moved); presses from the jump to kCooldownMs after the
 // fade-in wait, the last one kept, and act when the cooldown ends, so rapid presses no longer start a load each. A
@@ -145,7 +145,7 @@ extern "C" float PcNetTransitionAlpha(void);             // pc/net/prerace.cpp: 
 extern "C" float PcNetMatchBlack(void);                  // pc/net/match.cpp: the heat transition's black (HS2)
 extern "C" void PcNetDrawBlackUnderHud(float alpha);     // pc/net/prerace.cpp (round SP)
 extern "C" void PcNetDrawFillUnderHud(float alpha, float r, float g, float b);  // pc/net/prerace.cpp (round RM1)
-extern "C" int cGameViewMan_isStreamReady(void* viewMan);
+extern "C" int cGameViewMan_isStreamReady(void* viewMan) __asm__("isStreamReady__12cGameViewMan");
 extern "C" unsigned long long HostMonotonicNs(void);     // host/plat/eekernel.c
 extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, const t2Vector& scale);
 extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, tARGB* color, int alignX, int alignY);

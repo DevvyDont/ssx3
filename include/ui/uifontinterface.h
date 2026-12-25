@@ -7,7 +7,7 @@
 // font up by hash; purgeFonts deletes them. Retail code: ui/uifontinterface (cUIFontInterface_getFontByHashName ..
 // cUIFontInterface_loadFonts).
 //
-// Size 0x44: [R] cSSXApp_initload: new (0x44, "cUIFontInterface") with the inline constructor zeroing 0x0, 0x34, 0x38,
+// Size 0x44: [R] cSSXApp::initload: new (0x44, "cUIFontInterface") with the inline constructor zeroing 0x0, 0x34, 0x38,
 // 0x3C and 0x40 and each entry's three words; [O] On Tour's class cUIFontInterface is 0x44 with the same members. No
 // vtable (On Tour declares none; no vptr store in the constructor).
 //

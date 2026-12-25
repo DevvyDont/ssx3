@@ -22,7 +22,7 @@ struct cGameViewMan {
     unsigned int m_uiCurrentView;              // 0x014  the one being drawn
     tRect m_ViewRect[2];                       // 0x018
 
-    cGameViewMan(unsigned int uiNumPlayers) __asm__("cGameViewMan_cGameViewMan");
+    cGameViewMan(unsigned int uiNumPlayers);
     ~cGameViewMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
 
@@ -33,11 +33,11 @@ struct cGameViewMan {
     cCamera* getView(unsigned int id) const { return PlayerCamera[id]; }
     const tRect& getViewRect(unsigned int id) const { return m_ViewRect[id]; }
 
-    void updateViewState() __asm__("cGameViewMan_updateViewState");
-    void snapAll() __asm__("cGameViewMan_snapAll");
-    void updateAll() __asm__("cGameViewMan_updateAll");
-    void updateStreamFocus() __asm__("cGameViewMan_updateStreamFocus");
-    bool isStreamReady() __asm__("cGameViewMan_isStreamReady");
+    void updateViewState();
+    void snapAll();
+    void updateAll();
+    void updateStreamFocus();
+    bool isStreamReady();
 };
 CHECK_OFFSET(cGameViewMan, m_uiNumPlayers, 0x0);
 CHECK_OFFSET(cGameViewMan, PlayerCamera, 0x4);

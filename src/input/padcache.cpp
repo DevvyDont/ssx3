@@ -10,7 +10,7 @@ INCLUDE_ASM("input/padcache", init__9cPadCache);
  * Initialises the pad cache: creates the pad devices and resets the ring buffer positions.
  *
  * Stores the count cPadDevice::construct returns for the device array (+0x2EEC, up to 4) in +0x2EE8, sets the read
- * position (+0x2EE0) to 29 and the write position (+0x2EE4) to 0. Called by cSSXApp_init.
+ * position (+0x2EE0) to 29 and the write position (+0x2EE4) to 0. Called by cSSXApp::init.
  */
 void cPadCache::init()
 {
@@ -27,7 +27,7 @@ INCLUDE_ASM("input/padcache", purge__9cPadCache);
  * Destroys every pad device of the pad cache.
  *
  * Deletes each non-null device (its virtual destructor frees it). The array entries and the count (NumPadDevices)
- * are left as they were. Called by cSSXApp_purge.
+ * are left as they were. Called by cSSXApp::purge.
  */
 void cPadCache::purge()
 {
@@ -44,7 +44,7 @@ INCLUDE_ASM("input/padcache", clearAllVibrations__9cPadCache);
 /**
  * Stops the vibration of every pad device of the pad cache.
  *
- * Calls cPadDevice::clearAllVibrations on each device. Called by cGame_update and cGame_updateUI.
+ * Calls cPadDevice::clearAllVibrations on each device. Called by cGame::update and cGame::updateUI.
  */
 void cPadCache::clearAllVibrations()
 {
@@ -62,7 +62,7 @@ INCLUDE_ASM("input/padcache", nextInput__9cPadCache);
  * Advances the pad cache's read position to the next cached input frame, if there is one.
  *
  * Moves the read position (+0x2EE0) one step round the 30-line ring unless that would reach the write position
- * (+0x2EE4). Called once per game tick by cSSXApp_preUpdate.
+ * (+0x2EE4). Called once per game tick by cSSXApp::preUpdate.
  *
  * @return true when it advanced, false when no newer frame is cached
  */
@@ -117,8 +117,8 @@ INCLUDE_ASM("input/padcache", numButtons__C9cPadCachei);
 /**
  * Returns how many button values a pad delivered in the pad cache's current input frame.
  *
- * Reads NumButtons of line CacheReadPos, pad @p i. Called by cSSXApp_preUpdate and
- * cPreStartScreen_update together with cPadCache_buttonValues.
+ * Reads NumButtons of line CacheReadPos, pad @p i. Called by cSSXApp::preUpdate and
+ * cPreStartScreen::update together with cPadCache_buttonValues.
  *
  * @param i  the pad index (On Tour pad)
  * @return the number of button values

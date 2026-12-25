@@ -69,7 +69,7 @@
 #include "camera/race/racecontroller.h"
 
 //100%
-INCLUDE_ASM("main/loadscreens", cLoadScreen_drawSplash);
+INCLUDE_ASM("main/loadscreens", drawSplash__11cLoadScreeni);
 #ifdef SKIP_ASM
 #include "bx/math3d.h"
 #include "replay/bxreplayframe.h"
@@ -121,7 +121,7 @@ void cLoadScreen::drawSplash(int value)
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cLoadScreen_loseFocus);
+INCLUDE_ASM("main/loadscreens", loseFocus__11cLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Lets a load screen lose focus only when the app's progress value (cAppMan_TheAppMan + 0x38) is exactly 100.
@@ -143,12 +143,12 @@ bool cLoadScreen::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cLoadScreen_update__FPv);
+INCLUDE_ASM("main/loadscreens", update__11cLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Updates a load screen: runs its fade's update (cFadeScreen::update).
  *
- * It fills the update slot (+0x34) of the load-screen vtable cLoadScreen_vtbl; cFELoadScreen_update and the pre-start
+ * It fills the update slot (+0x34) of the load-screen vtable cLoadScreen_vtbl; cFELoadScreen::update and the pre-start
  * screens' updates call it too.
  */
 void cLoadScreen::update()
@@ -158,12 +158,12 @@ void cLoadScreen::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cFadeScreen_cFadeScreen);
+INCLUDE_ASM("main/loadscreens", __11cFadeScreen);
 #ifdef SKIP_ASM
 /**
  * Constructs a screen fade: vtable cFadeScreen_vtbl, fade timer (+0x4) 0.2, ending flag (+0x8) 0.
  *
- * cGame_cGame, cFE::cFE, the debug front end and the load-screen constructors call it for their fade base.
+ * cGame::cGame, cFE::cFE, the debug front end and the load-screen constructors call it for their fade base.
  */
 cFadeScreen::cFadeScreen()
 {
@@ -173,7 +173,7 @@ cFadeScreen::cFadeScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cFadeScreen_loseFocus);
+INCLUDE_ASM("main/loadscreens", loseFocus__11cFadeScreen);
 #ifdef SKIP_ASM
 /**
  * Starts the screen fade-out and reports whether it has gone far enough.
@@ -191,7 +191,7 @@ bool cFadeScreen::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cFadeScreen_update);
+INCLUDE_ASM("main/loadscreens", update__11cFadeScreen);
 #ifdef SKIP_ASM
 /**
  * Advances a screen fade by one frame.
@@ -213,7 +213,7 @@ void cFadeScreen::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cFadeScreen_drawFade);
+INCLUDE_ASM("main/loadscreens", drawFade__11cFadeScreen);
 #ifdef SKIP_ASM
 static inline float Clamp231D60(float v, float lo, float hi)
 {
@@ -229,7 +229,7 @@ static inline float Clamp231D60(float v, float lo, float hi)
  * Does nothing and returns false while the timer (+0x4) is 0 or less. Otherwise pushes a copy of the draw state, resets
  * it to sDrawState::s_defaultDrawState, sets the full-screen viewport and the identity matrix and the blend bits, draws
  * a quad from (-1, -1) to (1, 1) with colour {alpha, 0, 0, 0} through c2DRender_drawRect4 (G2D), and pops the draw
- * state. cGame_render, cRealFE::render, cDebugFE::render and cFELoadScreen_render call it.
+ * state. cGame::render, cRealFE::render, cDebugFE::render and cFELoadScreen::render call it.
  *
  * @return true once the fade is fully opaque (alpha >= 1)
  */
@@ -267,7 +267,7 @@ bool cFadeScreen::drawFade()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cLoadIndicator_update);
+INCLUDE_ASM("main/loadscreens", update__14cLoadIndicator);
 #ifdef SKIP_ASM
 /**
  * Advances the load indicator's animation phase by one frame (1/60), wrapping it to [0, 1).
@@ -280,7 +280,7 @@ void cLoadIndicator::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cLoadIndicator_render);
+INCLUDE_ASM("main/loadscreens", render__14cLoadIndicator);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -318,7 +318,7 @@ static inline sGs_1FC0* drawStateBits(cPS2GraphicsMan* graphicsMan)
  * Pushes a copy of the draw state, begins a scene and 2D mode, resets the state to sDrawState::s_defaultDrawState with
  * its blend bits, loads t4mat_Identity, sets the full-screen viewport (640x480) and the texture LoadIconTextureID
  * (SSXApp + 0xA0). The sprite is 18 high and (sin(2 * pi * phase) + 1) * 9 wide, phase being the first field (advanced
- * by cLoadIndicator_update); its colour (+0xC) takes the field at +0x4 as its first component. Then ends 2D mode and
+ * by cLoadIndicator::update); its colour (+0xC) takes the field at +0x4 as its first component. Then ends 2D mode and
  * the scene and pops the draw state. The pre-start load screens call it.
  */
 void cLoadIndicator::render()
@@ -361,7 +361,7 @@ void cLoadIndicator::render()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreStartScreen_cPreStartScreen__FPv);
+INCLUDE_ASM("main/loadscreens", __15cPreStartScreen);
 #ifdef SKIP_ASM
 /**
  * Constructs the pre-start screen app module: installs its vtable (cPreStartScreen_vtbl) and clears its timer
@@ -380,12 +380,12 @@ struct tRGBInit : tRGB {
 };
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreStartScreen_update);
+INCLUDE_ASM("main/loadscreens", update__15cPreStartScreen);
 #ifdef SKIP_ASM
 /**
  * Updates the pre-start screen: animates and fades in the load indicator and queues the init load screen.
  *
- * Steps the indicator's phase (cLoadIndicator_update) and raises its fade level (alpha) by 1/12 per frame up to 1.
+ * Steps the indicator's phase (cLoadIndicator::update) and raises its fade level (alpha) by 1/12 per frame up to 1.
  * When no next module is queued it creates a cInitLoadScreen ("InitLoadScreen"), keeps it in nextscreen and queues
  * it.
  *
@@ -420,13 +420,13 @@ void cPreStartScreen::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreStartScreen_render);
+INCLUDE_ASM("main/loadscreens", render__15cPreStartScreen);
 #ifdef SKIP_ASM
 /**
  * Renders the pre-start screen: clears to black and draws the load indicator once the renderer is ready.
  *
  * Returns false without drawing while GrMan's IsRenderReady (slot 17) is 0. Otherwise sets the clear colour to (0, 0,
- * 0) (SetScreenClearColour, slot 15), draws SSXApp's load indicator (cLoadIndicator_render) and the frame (DrawFrame,
+ * 0) (SetScreenClearColour, slot 15), draws SSXApp's load indicator (cLoadIndicator::render) and the frame (DrawFrame,
  * slot 20). Render slot (+0x3C) of cPreStartScreen_vtbl.
  *
  * @return true when a frame was drawn
@@ -444,7 +444,7 @@ bool cPreStartScreen::render()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreStartScreen_loseFocus);
+INCLUDE_ASM("main/loadscreens", loseFocus__15cPreStartScreen);
 #ifdef SKIP_ASM
 /**
  * Lets the pre-start screen lose focus once its timer (+0x4) reaches 0.75.
@@ -475,7 +475,7 @@ cInitLoadScreen::~cInitLoadScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cInitLoadScreen_load);
+INCLUDE_ASM("main/loadscreens", load__15cInitLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Runs the application's initial load for the init load screen (SSXApp->initload()).
@@ -487,12 +487,12 @@ void cInitLoadScreen::load()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cInitLoadScreen_update);
+INCLUDE_ASM("main/loadscreens", update__15cInitLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Updates the initial load screen: animates and fades the load indicator, then queues the start screen.
  *
- * Steps the indicator's phase (cLoadIndicator_update); its alpha (SSXApp's load indicator + 0x4) falls by 1/12 per
+ * Steps the indicator's phase (cLoadIndicator::update); its alpha (SSXApp's load indicator + 0x4) falls by 1/12 per
  * frame while the ending flag (+0x8) is set and rises otherwise, clamped to [0, 1]. When no next module is queued
  * (SSXApp + 0x4), creates a start screen (0x1C bytes, tag "StartScreen") of type eStartScreen_Progressive when the
  * progressive flag (+0x4) is set, otherwise eStartScreen_Legal, and queues it with cAppMan::setNextModule. Update slot
@@ -522,13 +522,13 @@ void cInitLoadScreen::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cInitLoadScreen_render);
+INCLUDE_ASM("main/loadscreens", render__15cInitLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Renders the initial load screen: clears to black and draws the load indicator once the renderer is ready.
  *
- * Same body as cPreStartScreen_render: IsRenderReady (slot 17), SetScreenClearColour (slot 15) with (0, 0, 0), the load
- * indicator (cLoadIndicator_render) and DrawFrame (slot 20). Render slot (+0x3C) of cInitLoadScreen_vtbl.
+ * Same body as cPreStartScreen::render: IsRenderReady (slot 17), SetScreenClearColour (slot 15) with (0, 0, 0), the
+ * load indicator (cLoadIndicator::render) and DrawFrame (slot 20). Render slot (+0x3C) of cInitLoadScreen_vtbl.
  *
  * @return true when a frame was drawn
  */
@@ -545,7 +545,7 @@ bool cInitLoadScreen::render()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cInitLoadScreen_loseFocus);
+INCLUDE_ASM("main/loadscreens", loseFocus__15cInitLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Asks the initial load screen to finish: sets the ending flag (+0x8) and lets it lose focus once the load indicator
@@ -563,7 +563,7 @@ bool cInitLoadScreen::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreGameLoadScreen_load__FPv);
+INCLUDE_ASM("main/loadscreens", load__18cPreGameLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Loads nothing: the pre-game load screen has no data of its own (empty, as in On Tour).
@@ -574,7 +574,7 @@ void cPreGameLoadScreen::load()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreFELoadScreen_load__FPv);
+INCLUDE_ASM("main/loadscreens", load__16cPreFELoadScreen);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the load slot (+0x14) of cPreFELoadScreen_vtbl, the pre-front-end load screen's vtable.
@@ -585,7 +585,7 @@ void cPreFELoadScreen::load()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreGameLoadScreen_cPreGameLoadScreen__FPv);
+INCLUDE_ASM("main/loadscreens", __18cPreGameLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Constructs a pre-game load screen: stores its vtable (cPreGameLoadScreen_vtbl) and clears the ending flag (+0x4).
@@ -597,7 +597,7 @@ cPreGameLoadScreen::cPreGameLoadScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreFELoadScreen_cPreFELoadScreen__FPv);
+INCLUDE_ASM("main/loadscreens", __16cPreFELoadScreen);
 #ifdef SKIP_ASM
 /**
  * Constructs the pre-front-end load screen: clears the ending flag (+0x4) and stores the vtable cPreFELoadScreen_vtbl.
@@ -637,7 +637,7 @@ cPreFELoadScreen::~cPreFELoadScreen()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreGameLoadScreen_loseFocus);
+INCLUDE_ASM("main/loadscreens", loseFocus__18cPreGameLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Asks the pre-game load screen to finish: sets the ending flag (+0x4) and lets it lose focus once the load indicator
@@ -655,7 +655,7 @@ bool cPreGameLoadScreen::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreFELoadScreen_loseFocus);
+INCLUDE_ASM("main/loadscreens", loseFocus__16cPreFELoadScreen);
 #ifdef SKIP_ASM
 /**
  * Asks the pre-front-end load screen to finish: sets the ending flag (+0x4) and lets it lose focus once the load
@@ -673,12 +673,12 @@ bool cPreFELoadScreen::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreGameLoadScreen_render);
+INCLUDE_ASM("main/loadscreens", render__18cPreGameLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Renders the pre-game load screen: clears to black and draws the load indicator once the renderer is ready.
  *
- * Same body as cPreStartScreen_render (IsRenderReady, SetScreenClearColour (0, 0, 0), cLoadIndicator_render, DrawFrame). Render slot
+ * Same body as cPreStartScreen::render (IsRenderReady, SetScreenClearColour (0, 0, 0), cLoadIndicator::render, DrawFrame). Render slot
  * (+0x3C) of cPreGameLoadScreen_vtbl.
  *
  * @return true when a frame was drawn
@@ -696,12 +696,12 @@ bool cPreGameLoadScreen::render()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreFELoadScreen_render);
+INCLUDE_ASM("main/loadscreens", render__16cPreFELoadScreen);
 #ifdef SKIP_ASM
 /**
  * Renders the pre-front-end load screen: clears to black and draws the load indicator once the renderer is ready.
  *
- * Same body as cPreStartScreen_render (IsRenderReady, SetScreenClearColour (0, 0, 0), cLoadIndicator_render, DrawFrame). Render slot
+ * Same body as cPreStartScreen::render (IsRenderReady, SetScreenClearColour (0, 0, 0), cLoadIndicator::render, DrawFrame). Render slot
  * (+0x3C) of cPreFELoadScreen_vtbl.
  *
  * @return true when a frame was drawn
@@ -720,7 +720,7 @@ bool cPreFELoadScreen::render()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreGameLoadScreen_update);
+INCLUDE_ASM("main/loadscreens", update__18cPreGameLoadScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cAppMan;
@@ -729,9 +729,9 @@ void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("setNextM
 /**
  * Updates the pre-game load screen: animates and fades the load indicator, then queues the game load screen.
  *
- * Steps the indicator's phase (cLoadIndicator_update); its alpha falls by 1/12 per frame while the ending flag is set
+ * Steps the indicator's phase (cLoadIndicator::update); its alpha falls by 1/12 per frame while the ending flag is set
  * and rises otherwise, clamped to [0, 1]. When no next module is queued (SSXApp's LoadingModule), allocates 0x18 bytes
- * tagged "cGameLoadScreen", builds the fade base (cFadeScreen_cFadeScreen), stores cGameLoadScreen_vtbl, clears mpUI
+ * tagged "cGameLoadScreen", builds the fade base (cFadeScreen::cFadeScreen), stores cGameLoadScreen_vtbl, clears mpUI
  * and both mTexID and queues it with cAppMan::setNextModule. Update slot (+0x34) of cPreGameLoadScreen_vtbl.
  */
 // Matches only with exceptions enabled for this unit (UNIT_CFLAGS "-fexceptions" in configure.py).
@@ -765,18 +765,18 @@ void cPreGameLoadScreen::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cPreFELoadScreen_update);
+INCLUDE_ASM("main/loadscreens", update__16cPreFELoadScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
  * Updates the pre-front-end load screen: animates and fades the load indicator and queues the front-end load.
  *
- * Steps the indicator's phase (cLoadIndicator_update); its fade level (alpha) falls by 1/12 per frame while the
+ * Steps the indicator's phase (cLoadIndicator::update); its fade level (alpha) falls by 1/12 per frame while the
  * ending flag is set and rises otherwise. When no next module is queued it creates a cFELoadScreen ("FELoad",
  * 0x1C bytes; mpUI and both mTexID cleared) and queues it.
  */
-// Same shape as cPreGameLoadScreen_update (see the note there): exceptions enabled for this unit, `endingThenModule`
+// Same shape as cPreGameLoadScreen::update (see the note there): exceptions enabled for this unit, `endingThenModule`
 // reused.
 void cPreFELoadScreen::update()
 {
@@ -806,13 +806,13 @@ void cPreFELoadScreen::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cStartScreen_cStartScreen);
+INCLUDE_ASM("main/loadscreens", __12cStartScreeni);
 #ifdef SKIP_ASM
 /**
- * Constructs a start screen of a type: its inline cLoadScreen base builds the fade base (cFadeScreen_cFadeScreen) and
+ * Constructs a start screen of a type: its inline cLoadScreen base builds the fade base (cFadeScreen::cFadeScreen) and
  * clears the UI engine pointer (+0xC); then it stores the vtable cStartScreen_vtbl and the type (+0x18).
  *
- * cInitLoadScreen's update (cInitLoadScreen_update) builds it with type 2 (progressive) or 0.
+ * cInitLoadScreen's update (cInitLoadScreen::update) builds it with type 2 (progressive) or 0.
  *
  * @param screenType  the start screen type (eStartScreenType: 0 shows the memory card state, 2 the progressive-scan
  *                    state)
@@ -824,7 +824,7 @@ cStartScreen::cStartScreen(int screenType)
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cStartScreen_load);
+INCLUDE_ASM("main/loadscreens", load__12cStartScreen);
 #ifdef SKIP_ASM
 // malloc-like allocation (gcc treats operator new results as unaliased)
 extern "C" void* cUIState_cUIState(void* self, void* engine);
@@ -872,7 +872,7 @@ void cStartScreen::load()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cStartScreen_gainFocus);
+INCLUDE_ASM("main/loadscreens", gainFocus__12cStartScreen);
 #ifdef SKIP_ASM
 // Clearing through a pointer keeps the stores ahead of the reload of GrMan.
 static inline void clear_2C98(int* p)
@@ -900,7 +900,7 @@ void cStartScreen::gainFocus()
 
 
 //100%
-INCLUDE_ASM("main/loadscreens", cStartScreen_loseFocus__FPv);
+INCLUDE_ASM("main/loadscreens", loseFocus__12cStartScreen);
 #ifdef SKIP_ASM
 /**
  * Lets the start screen lose focus when its fade allows it: returns its fade's loseFocus (cFadeScreen::loseFocus).
@@ -916,7 +916,7 @@ bool cStartScreen::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cStartScreen_update);
+INCLUDE_ASM("main/loadscreens", update__12cStartScreen);
 #ifdef SKIP_ASM
 /**
  * Updates the start screen: runs the load-screen update (cLoadScreen::update), updates the UI engine (cUIEngine_update
@@ -933,7 +933,7 @@ void cStartScreen::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cStartScreen_purge);
+INCLUDE_ASM("main/loadscreens", purge__12cStartScreen);
 #ifdef SKIP_ASM
 /**
  * Purges the start screen: flushes the renderer, destroys the UI engine and purges textures.
@@ -951,12 +951,12 @@ void cStartScreen::purge()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cStartScreen_render);
+INCLUDE_ASM("main/loadscreens", render__12cStartScreen);
 #ifdef SKIP_ASM
 /**
  * Renders the start screen once the renderer is ready: the UI engine unless the fade covers the screen, then the frame.
  *
- * Returns false while GrMan's IsRenderReady (slot 17) is 0. Otherwise draws the fade (cFadeScreen_drawFade) and, when
+ * Returns false while GrMan's IsRenderReady (slot 17) is 0. Otherwise draws the fade (cFadeScreen::drawFade) and, when
  * it is not fully opaque, the UI engine (cUIEngine_render2D on +0xC), then DrawFrame (slot 20). Render slot (+0x3C) of
  * cStartScreen_vtbl.
  *
@@ -976,11 +976,11 @@ bool cStartScreen::render()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cGameLoadScreen_load);
+INCLUDE_ASM("main/loadscreens", load__15cGameLoadScreen);
 #ifdef SKIP_ASM
 // malloc-like allocation (gcc treats operator new results as unaliased)
-// PORT: cGameLoadScreen_loadTexture takes (self) but this caller passes (self, 0).
-extern "C" void cGameLoadScreen_loadTexture_2E20(void* self, int a1) __asm__("cGameLoadScreen_loadTexture");
+// PORT: cGameLoadScreen::loadTexture takes (self) but this caller passes (self, 0).
+extern "C" void cGameLoadScreen_loadTexture_2E20(void* self, int a1) __asm__("loadTexture__15cGameLoadScreen");
 
 
 // The UI engine's input, a cFEInput built inline (member names cFEInput's, fe/feinput.h; its constructor is not
@@ -1037,7 +1037,7 @@ struct cLoadItemC_2E20 {
  * - "cGameLoadStateConquer" (cGameLoadStateConquer_vtbl, clears cFECustom::careerStartFlag) on the career path in any
  * other mode;
  * - otherwise "cGameLoadState" (cGameLoadState_vtbl) with this screen as its owner (+0x48), after
- *   cGameLoadScreen_loadTexture(this, 0).
+ *   cGameLoadScreen::loadTexture(this, 0).
  *
  * Load slot (+0x14) of cGameLoadScreen_vtbl.
  */
@@ -1119,7 +1119,7 @@ done:
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cGameLoadScreen_loadTexture);
+INCLUDE_ASM("main/loadscreens", loadTexture__15cGameLoadScreen);
 #ifdef SKIP_ASM
 #include "bx/bigfile.h"
 extern "C" char* FILE_loadpackz(const char* name, int flags);
@@ -1176,12 +1176,12 @@ void cGameLoadScreen::loadTexture()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cGameLoadScreen_gainFocus);
+INCLUDE_ASM("main/loadscreens", gainFocus__15cGameLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Starts the game load screen: uploads textures, starts the game load, turns off depth fog and clears to black.
  *
- * Calls cGraphicsMan_UploadTextures and cSSXApp_startGameLoad(SSXApp), clears cDepthFog::m_Enable, sets the clear
+ * Calls cGraphicsMan_UploadTextures and cSSXApp::startGameLoad(SSXApp), clears cDepthFog::m_Enable, sets the clear
  * colour (0, 0, 0) (SetScreenClearColour, slot 15) and calls cSSXAudio_StartLoadingLoop on the audio
  * (cAudioInterface_bxAudio). GainFocus slot (+0x2C) of cGameLoadScreen_vtbl.
  */
@@ -1197,28 +1197,28 @@ void cGameLoadScreen::gainFocus()
 }
 #endif
 
-extern "C" void* cLoadScreen_loseFocus(void* self);
+extern "C" void* loseFocus__11cLoadScreen(void* self);
 
 //100%
-INCLUDE_ASM("main/loadscreens", cGameLoadScreen_loseFocus__FPv);
+INCLUDE_ASM("main/loadscreens", loseFocus__15cGameLoadScreen);
 #ifdef SKIP_ASM
 /**
- * Lets the game load screen lose focus: returns whether cLoadScreen_loseFocus returns non-zero.
+ * Lets the game load screen lose focus: returns whether cLoadScreen::loseFocus returns non-zero.
  *
  * LoseFocus slot (+0x24) of cGameLoadScreen_vtbl.
  *
- * @return true when cLoadScreen_loseFocus does
+ * @return true when cLoadScreen::loseFocus does
  */
 bool cGameLoadScreen::loseFocus()
 {
     if (PC_HOOK_HANDLED(game_load_hold, this))  // PC: online, held until the race server's go (pc/hub/hubload.cpp)
         return false;
-    return (cLoadScreen_loseFocus(this) != 0);
+    return (loseFocus__11cLoadScreen(this) != 0);
 }
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cGameLoadScreen_purge);
+INCLUDE_ASM("main/loadscreens", purge__15cGameLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Purges the game load screen: flushes the renderer, destroys the UI engine, removes its two textures and purges
@@ -1246,13 +1246,13 @@ void cGameLoadScreen::purge()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cGameLoadScreen_render);
+INCLUDE_ASM("main/loadscreens", render__15cGameLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Renders the game load screen once the renderer is ready: the UI engine unless the fade covers the screen, then the
  * frame.
  *
- * Same body as cStartScreen_render (IsRenderReady, cFadeScreen_drawFade, cUIEngine_render2D on +0xC, DrawFrame). Render slot (+0x3C) of
+ * Same body as cStartScreen::render (IsRenderReady, cFadeScreen::drawFade, cUIEngine_render2D on +0xC, DrawFrame). Render slot (+0x3C) of
  * cGameLoadScreen_vtbl.
  *
  * @return true when a frame was drawn
@@ -1272,11 +1272,11 @@ bool cGameLoadScreen::render()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cGameLoadScreen_update);
+INCLUDE_ASM("main/loadscreens", update__15cGameLoadScreen);
 #ifdef SKIP_ASM
 /**
  * Updates the game load screen: updates the UI engine (cUIEngine_update on +0xC), then runs the load-screen update
- * (cLoadScreen_update).
+ * (cLoadScreen::update).
  *
  * Update slot (+0x34) of cGameLoadScreen_vtbl.
  */
@@ -1288,10 +1288,10 @@ void cGameLoadScreen::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cFELoadScreen_load);
+INCLUDE_ASM("main/loadscreens", load__13cFELoadScreen);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern "C" void cFELoadScreen_loadTexture(cFELoadScreen* self, int type);
+extern "C" void loadTexture__13cFELoadScreeni(cFELoadScreen* self, int type);
 
 
 
@@ -1346,7 +1346,7 @@ static inline char* newScreenC_233438(void* self)
  * Calls the graphics manager's slot 44 with 0x100, creates a UI engine loaded from "data/ui/fl" with the
  * app's fonts and locale and a cFEInput, then pushes cFELoadStateInLodge when cRealFE::mStartState is 0x27 (going to
  * the lodge), cFELoadHintState when results are not locked or the game path is 0, else cFELoadState; the last
- * two get this screen as parent and a texture (cFELoadScreen_loadTexture with 1 or 2). SplashTexID (+0x18) becomes -1.
+ * two get this screen as parent and a texture (cFELoadScreen::loadTexture with 1 or 2). SplashTexID (+0x18) becomes -1.
  */
 void cFELoadScreen::load()
 {
@@ -1393,7 +1393,7 @@ void cFELoadScreen::load()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cFELoadScreen_loadTexture);
+INCLUDE_ASM("main/loadscreens", loadTexture__13cFELoadScreeni);
 #ifdef SKIP_ASM
 #include "bx/bigfile.h"
 #include "replay/bxreplayframe.h"
@@ -1417,7 +1417,7 @@ static inline int loadTex_3640(char* data, const char* name)
  * cFELoadScreen::riderNameTable[id] and a suffix (cFELoadScreen::flatSuffix, "_flat", for type 1;
  * cFELoadScreen::smallFlatSuffix for type 2), loaded with FILE_loadpackz()
  * and uploaded through the graphics manager's slot 46 (cPS2GraphicsMan_AddTexture) as "CharaPics"; the file buffer is then freed.
- * cFELoadScreen_load() calls it with 1 or 2 depending on the screen it pushes.
+ * cFELoadScreen::load() calls it with 1 or 2 depending on the screen it pushes.
  *
  * @param type  1 for the single-player portrait, 2 for the two online players' portraits
  */
@@ -1461,12 +1461,12 @@ void cFELoadScreen::loadTexture(int type)
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cFELoadScreen_gainFocus);
+INCLUDE_ASM("main/loadscreens", gainFocus__13cFELoadScreen);
 #ifdef SKIP_ASM
 /**
  * Starts loading the front end when the load screen gains focus.
  *
- * Uploads the textures (cGraphicsMan_UploadTextures()), starts the front-end load (cSSXApp_startFELoad()), turns depth
+ * Uploads the textures (cGraphicsMan_UploadTextures()), starts the front-end load (cSSXApp::startFELoad()), turns depth
  * fog off, sets the graphics manager's clear colour to black (slot 15 with (0, 0, 0)) and calls cSSXAudio_StartLoadingLoop on the
  * audio object. The object itself is not used, so the C takes no arguments.
  */
@@ -1484,7 +1484,7 @@ void cFELoadScreen::gainFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cFELoadScreen_purge);
+INCLUDE_ASM("main/loadscreens", purge__13cFELoadScreen);
 #ifdef SKIP_ASM
 /**
  * Unloads the front-end load screen's textures and UI object.
@@ -1514,12 +1514,12 @@ void cFELoadScreen::purge()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cFELoadScreen_render);
+INCLUDE_ASM("main/loadscreens", render__13cFELoadScreen);
 #ifdef SKIP_ASM
 /**
  * Draws the front-end load screen.
  *
- * Returns 0 when the graphics manager's slot 17 (IsRenderReady) says no. Unless cFadeScreen_drawFade (the base fade) draws
+ * Returns 0 when the graphics manager's slot 17 (IsRenderReady) says no. Unless cFadeScreen::drawFade (the base fade) draws
  * this frame, the UI object at +0xC is drawn (cUIEngine_render2D); then the frame is flipped (slot 20) and 1 returned.
  *
  * @return true when a frame was drawn, false when the renderer was not ready
@@ -1541,11 +1541,11 @@ bool cFELoadScreen::render()
 #endif
 
 //100%
-INCLUDE_ASM("main/loadscreens", cFELoadScreen_update);
+INCLUDE_ASM("main/loadscreens", update__13cFELoadScreen);
 #ifdef SKIP_ASM
 /**
  * Per-frame update of the front-end load screen: updates its UI object (+0xC, cUIEngine_update), then runs the base
- * update cLoadScreen_update (which calls cFadeScreen_update()).
+ * update cLoadScreen::update (which calls cFadeScreen::update()).
  */
 void cFELoadScreen::update()
 {

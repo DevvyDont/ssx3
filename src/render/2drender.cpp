@@ -329,7 +329,7 @@ struct sLmQuadVtx {
  *
  * Builds four vertices with colour R, G, B = col[1..3] * 255 and A = col[0] * 128, UVs (0, 0) to (1, 1) and Q = 1, and
  * submits them through vtable slot 71 (cPS2GraphicsMan_RenderTriStrip). Callers: cHeartBeat::draw and
- * cFadeScreen_drawFade.
+ * cFadeScreen::drawFade.
  *
  * @param topLeft  the top-left corner {x, y}
  * @param bottomRight  the bottom-right corner {x, y}

@@ -18,9 +18,9 @@
 #include "vtable.h"
 
 struct cStreamPause {
-    // [O] a static member; the label is the project's earlier free-function name (gameload's cGame_load still
+    // [O] a static member; the label is the project's earlier free-function name (gameload's cGame::load still
     // calls it by that name).
-    static cStreamPause* construct() __asm__("cStreamPause_construct__Fv");
+    static cStreamPause* construct();
 
     cStreamPause() {}
     virtual ~cStreamPause() {}                                  // slot 1
@@ -32,8 +32,8 @@ RETAIL_VTABLE_ALIAS("_vt$12cStreamPause", "cStreamPause_vtbl")
 struct cGenericStreamPause : cStreamPause {
     cGenericStreamPause() {}
     virtual ~cGenericStreamPause();                                                          // slot 1
-    virtual bool StreamFocusRender(bool bStreamReady) __asm__("cGenericStreamPause_StreamFocusRender"); // slot 2
-    virtual bool Flush() __asm__("cGenericStreamPause_Flush__FPv");                          // slot 3
+    virtual bool StreamFocusRender(bool bStreamReady); // slot 2
+    virtual bool Flush();                          // slot 3
 };
 RETAIL_VTABLE_ALIAS("_vt$19cGenericStreamPause", "cGenericStreamPause_vtbl")
 

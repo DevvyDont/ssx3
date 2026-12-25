@@ -2,7 +2,7 @@
 #define WSCRIPT_WSCRIPTMAN_H
 #pragma interface
 
-// cWScriptMan: the world script manager (one instance). cGame_load allocates it as
+// cWScriptMan: the world script manager (one instance). cGame::load allocates it as
 // `cWScriptMan_cWScriptMan(operator new(1176, "WScriptMan"))` and stores it in cGame::WScriptMan; the constructor also
 // stores itself in the class static cWScriptMan::TheWScriptMan (cWScriptMan_TheWScriptMan). It runs the world's Luno
 // scripts: global scripts per section, mission and process scripts (cWScriptProcess / cWScriptTask), the per-instance

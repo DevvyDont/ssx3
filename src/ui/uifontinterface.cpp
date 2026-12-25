@@ -50,7 +50,7 @@ INCLUDE_ASM("ui/uifontinterface", cUIFontInterface_purgeFonts);
  * Releases all fonts of a font interface and empties it.
  *
  * Each entry with a font (+0x8) has it destroyed with cFont::~cFont(font, 3); every entry's name and hash are cleared
- * and the count (+0x34) goes to 0. cSSXApp_purge calls it.
+ * and the count (+0x34) goes to 0. cSSXApp::purge calls it.
  */
 void cUIFontInterface::purgeFonts()
 {
@@ -84,7 +84,7 @@ static inline void uiFontSetHashName(cUIFontEntry* e, unsigned int hash)
  * Fills font-interface entry @p index with a font file name and hash name and counts it, unless 4 entries are already
  * used.
  *
- * cSSXApp_initload adds "fefont" and "hudfont" with it; cUIFontInterface_setData adds the entries of a font table.
+ * cSSXApp::initload adds "fefont" and "hudfont" with it; cUIFontInterface_setData adds the entries of a font table.
  *
  * @param index  the entry to fill, 0..3
  * @param pszFontName  the font file name

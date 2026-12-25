@@ -4,8 +4,8 @@
 // cPadCache: the application's controller sample cache - a 30-line ring of button samples for up to 4 pad devices.
 // cacheInput reads every cPadDevice into the line at the write position (each device's virtual read(buf, 0x18)),
 // nextInput / flush move the read position, numButtons / buttonValues return a pad's samples in the read line.
-// One instance: cSSXApp_init does cMemMan_alloc(12028, "PadCache", 0, 0) + cPadCache::init and keeps it in the global
-// PadCache (0x004A28A0); cSSXApp_purge calls cPadCache::purge. EA's source: d:/ssx/code/source/input/padcache.cpp and
+// One instance: cSSXApp::init does cMemMan_alloc(12028, "PadCache", 0, 0) + cPadCache::init and keeps it in the global
+// PadCache (0x004A28A0); cSSXApp::purge calls cPadCache::purge. EA's source: d:/ssx/code/source/input/padcache.cpp and
 // .../input/padcache.h (preview assert paths); retail code is in the decomp's unit input/padcache.cpp
 // (0x00326A28 .. 0x00326CE8), next to cPadDevice / cPS2PadDevice. (It does not belong in input/inputparse.h: that is
 // cInputMapParser's header, and EA had a padcache.h of its own.)
@@ -42,7 +42,7 @@ struct cPadCache {
     unsigned int CacheWritePos;     // 0x2EE4 [O] (On Tour: volatile unsigned int; retail code matches without volatile);
                                     //        [R] init: 0; [U] cacheInput advances it (divu), nextInput / flush read it
     int NumPadDevices;              // 0x2EE8 [O]; [R] init stores cPadDevice::construct's count; [U] purge / cacheInput /
-                                    //        clearAllVibrations loop over it; cPreStartScreen_update tests it > 0
+                                    //        clearAllVibrations loop over it; cPreStartScreen::update tests it > 0
     cPadDevice* PadDevices[4];      // 0x2EEC [O] (On Tour [1]); [R] cPadDevice::construct(self + 0x2EEC, 4) fills it;
                                     //        [U] purge deletes each (slot 1, flags 3); fepopupmisc / festateoptions read
                                     //        PadCache + 0x2EEC + 4 * i

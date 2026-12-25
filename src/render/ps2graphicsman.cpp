@@ -83,7 +83,7 @@ INCLUDE_ASM("render/ps2graphicsman", cGraphicsMan_construct);
 /**
  * Creates the renderer: allocates 0x75E0 bytes tagged "PS2GraphicsMan" and constructs a cPS2GraphicsMan in them.
  *
- * cPS2GraphicsMan_cPS2GraphicsMan stores the instance in cGraphicsMan_TheGraphicsMan. cSSXApp_init calls it.
+ * cPS2GraphicsMan_cPS2GraphicsMan stores the instance in cGraphicsMan_TheGraphicsMan. cSSXApp::init calls it.
  *
  * @return the new cPS2GraphicsMan
  */

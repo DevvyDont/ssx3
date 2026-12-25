@@ -20,7 +20,7 @@
 //                               the renderer through cGraphicsMan's AddTexture / RemoveTexture slots; patches go to
 //                               cPCBezierMan (their grids)
 //   CreateGridMesh (virtual)    cPS2GridMesh      -> cNullGridMesh (nullgraphicsman.h)
-//   (cGame_load's own new)      cPS2FogParticleMan -> cNullFogParticleMan through cFogParticleMan_construct (no retail
+//   (cGame::load's own new)      cPS2FogParticleMan -> cNullFogParticleMan through cFogParticleMan_construct (no retail
 //                               factory: a HOST branch in main/game.cpp calls it); the PS2 class draws the fog
 //                               volumes on the scratchpad and the GIF with cPS2GraphicsMan's own matrices
 //   cVisualEffectsMan_construct, cAIVisualEffectsMan_construct: kept for now (in-game only, not on the boot path; no
@@ -145,7 +145,7 @@ typedef void (*tGfxFogAddHook)(void* ctx, cFogParticleMan* man, void* instances,
 typedef void (*tGfxFogRenderHook)(void* ctx, cFogParticleMan* man);
 void GfxSetFogHooks(tGfxFogAddHook add, tGfxFogRenderHook render, void* ctx);
 
-/** The host's fog-particle factory (main/game.cpp's HOST branch of cGame_loadTrack; retail news the PS2 class). */
+/** The host's fog-particle factory (main/game.cpp's HOST branch of cGame::loadTrack; retail news the PS2 class). */
 cFogParticleMan* cFogParticleMan_construct();
 
 #endif /* HOST_GFX_NULLFACTORIES_H */

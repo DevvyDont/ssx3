@@ -173,7 +173,7 @@ static inline cUIText* getObj_DF40(cUIState* self, char* name)
 /**
  * Refreshes the save-replay overlay's device panel: card name, free space, the four save slots and the device arrows.
  *
- * Works on the memory-card manager (cSSXApp_getMCManager). When cFEMemCard::displayFileOK (vtable slot 42) reports the card can be
+ * Works on the memory-card manager (cSSXApp::getMCManager). When cFEMemCard::displayFileOK (vtable slot 42) reports the card can be
  * shown, a missing card (mpMemCard slot 53, cPS2MemCard_IsAvailable on the current device) shows the no-cards message
  * (cFEMemCard::callbackDisplayNoCards), else the screen moves to display state 3 (cFEMemCard::triggerDisplayState) unless already there. When
  * slot 42 still holds, it re-highlights the menu (cFEMemCard::setMenuHighlight), writes the selected device's label

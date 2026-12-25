@@ -1,6 +1,6 @@
 // pc/tracks/tubecam.cpp: the chase camera through an imported track's snap boxes (round T5F14; docs/tracks/TRICKY.md
 // section 41). Host build only; presentation only: nothing here reaches the simulation (the camera's update runs
-// after the frame's ticks, cGameViewMan_updateAll; the tick logs and state hashes equal SSX3_TUBE_CAMERA=0's).
+// after the frame's ticks, cGameViewMan::updateAll; the tick logs and state hashes equal SSX3_TUBE_CAMERA=0's).
 //
 //  - The catch-up. A ZBoost snap (race.cpp Forces: Tokyo Megaplex's Mdl_Endboost_Z, 441 m up the lap tube in one tick)
 //    moves the rider and with it SSX 3's chase camera, which keeps its distance (Position = CamTargetPos - direction *

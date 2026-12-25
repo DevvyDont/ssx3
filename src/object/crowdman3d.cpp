@@ -46,9 +46,9 @@ INCLUDE_ASM("object/crowdman3d", _$_11cCrowdMan3d);
 /**
  * Destroys the 3D crowd manager.
  *
- * Frees each block's animation data (tCrowdBlock3d_destroy), clears the global TheCrowdMan3d, then runs the block destructor
- * (tCrowdBlock3d_destroy again) over the five blocks in reverse and deletes the manager when bit 0 of flags is set. The second
- * pass is harmless because tCrowdBlock3d_freeAnimation nulls the pointers it frees.
+ * Frees each block's animation data (tCrowdBlock3d::destroy), clears the global TheCrowdMan3d, then runs the block destructor
+ * (tCrowdBlock3d::destroy again) over the five blocks in reverse and deletes the manager when bit 0 of flags is set. The second
+ * pass is harmless because tCrowdBlock3d::freeAnimation nulls the pointers it frees.
  */
 cCrowdMan3d::~cCrowdMan3d()
 {
@@ -60,13 +60,13 @@ cCrowdMan3d::~cCrowdMan3d()
 #endif
 
 //100%
-INCLUDE_ASM("object/crowdman3d", cCrowdMan3d_clearAllBlocks);
+INCLUDE_ASM("object/crowdman3d", clearAllBlocks__11cCrowdMan3d);
 #ifdef SKIP_ASM
 /**
  * Empties every crowd block of the 3D crowd manager.
  *
- * For each of the five blocks: frees its animation data (tCrowdBlock3d_destroy) and resets its state (tCrowdBlock3d_reset). Used
- * before a replay frame is read (cCrowdMan3d_readFromReplayFrame).
+ * For each of the five blocks: frees its animation data (tCrowdBlock3d::destroy) and resets its state (tCrowdBlock3d::reset). Used
+ * before a replay frame is read (cCrowdMan3d::readFromReplayFrame).
  */
 void cCrowdMan3d::clearAllBlocks()
 {
@@ -79,13 +79,13 @@ void cCrowdMan3d::clearAllBlocks()
 #endif
 
 //100%
-INCLUDE_ASM("object/crowdman3d", cCrowdMan3d_removeSectionMembers);
+INCLUDE_ASM("object/crowdman3d", removeSectionMembers__11cCrowdMan3dUi);
 #ifdef SKIP_ASM
 /**
  * Removes every crowd member that belongs to a world section from all five crowd blocks.
  *
  * Each block drops the members whose instance id has the section in its low byte and frees
- * a block that becomes empty. cGame_sectionUnloading calls it with the unloading section.
+ * a block that becomes empty. cGame::sectionUnloading calls it with the unloading section.
  *
  * @param sectionId  world section id being unloaded
  */
@@ -146,7 +146,7 @@ void cCrowdMan3d::addMember(tResourceID id)
 #endif
 
 //100%
-INCLUDE_ASM("object/crowdman3d", cCrowdMan3d_removeMember);
+INCLUDE_ASM("object/crowdman3d", removeMember__11cCrowdMan3dG11tResourceID);
 #ifdef SKIP_ASM
 inline void tCrowdBlock3d::removeMember(tResourceID id)
 {
@@ -169,8 +169,8 @@ inline void tCrowdBlock3d::removeMember(tResourceID id)
  *
  * Looks up the instance record for id, takes the crowd key from its model (+0x80, value >> 8) and finds the block whose
  * key (+0x8) matches. In that block it clears the member entry with this id, sets the record's flags to (flags & ~0x4)
- * | 0x2, decrements the member count (+0x0) and, when the block is empty, frees its animation data (tCrowdBlock3d_freeAnimation) and
- * resets it (tCrowdBlock3d_reset). The world script handler calls it for crowd command 1.
+ * | 0x2, decrements the member count (+0x0) and, when the block is empty, frees its animation data (tCrowdBlock3d::freeAnimation) and
+ * resets it (tCrowdBlock3d::reset). The world script handler calls it for crowd command 1.
  *
  * @param id  instance id (tResourceID) of the crowd member
  */
@@ -187,7 +187,7 @@ void cCrowdMan3d::removeMember(tResourceID id)
 #endif
 
 //100%
-INCLUDE_ASM("object/crowdman3d", cCrowdMan3d_update);
+INCLUDE_ASM("object/crowdman3d", update__11cCrowdMan3d);
 #ifdef SKIP_ASM
 /**
  * Updates the 3D crowds: advances the animation of every block that is in use.
@@ -209,14 +209,14 @@ void cCrowdMan3d::update()
 #endif
 
 //100%
-INCLUDE_ASM("object/crowdman3d", cCrowdMan3d_render);
+INCLUDE_ASM("object/crowdman3d", render__11cCrowdMan3d);
 #ifdef SKIP_ASM
-extern "C" void tCrowdBlock3d_render(void* elem);
+extern "C" void render__13tCrowdBlock3d(void* elem);
 
 /**
  * Renders the 3D crowds: draws every block that is in use.
  *
- * A block is in use while its key (+0x8) is not tCrowdBlock3d::kFree; each such block is drawn by tCrowdBlock3d_render. Called
+ * A block is in use while its key (+0x8) is not tCrowdBlock3d::kFree; each such block is drawn by tCrowdBlock3d::render. Called
  * from the game render pass.
  */
 void cCrowdMan3d::render()
@@ -233,10 +233,10 @@ void cCrowdMan3d::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/crowdman3d", cCrowdMan3d_writeToReplayFrame);
+INCLUDE_ASM("object/crowdman3d", writeToReplayFrame__11cCrowdMan3dP14cBxReplayFrame);
 #ifdef SKIP_ASM
 class cDebounceStream;
-extern "C" void tCrowdBlock3d_writeToReplayFrame(void* self, cBxReplayFrame* s);
+extern "C" void writeToReplayFrame__13tCrowdBlock3dP14cBxReplayFrame(void* self, cBxReplayFrame* s);
 
 
 
@@ -244,7 +244,7 @@ extern "C" void tCrowdBlock3d_writeToReplayFrame(void* self, cBxReplayFrame* s);
  * Writes the 3D crowd manager to a replay frame.
  *
  * For each of the five blocks it writes the 4-byte key (+0x8) through the stream's write slot (vtable entry 1) and, for
- * a block in use, the block's member data (tCrowdBlock3d_writeToReplayFrame).
+ * a block in use, the block's member data (tCrowdBlock3d::writeToReplayFrame).
  *
  * @param replayStream  replay stream to write to
  */
@@ -261,17 +261,17 @@ void cCrowdMan3d::writeToReplayFrame(cBxReplayFrame* replayStream)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("object/crowdman3d", cCrowdMan3d_readFromReplayFrame);
+INCLUDE_ASM("object/crowdman3d", readFromReplayFrame__11cCrowdMan3dP14cBxReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void tCrowdBlock3d_readFromReplayFrame(void* self, cBxReplayFrame* s);
+extern "C" void readFromReplayFrame__13tCrowdBlock3dP14cBxReplayFrame(void* self, cBxReplayFrame* s);
 
 
 
 /**
  * Reads the 3D crowd manager back from a replay frame.
  *
- * Empties all blocks first (cCrowdMan3d_clearAllBlocks), then for each of the five reads the 4-byte key (+0x8) through the stream's
- * read slot (vtable entry 2) and, for a block in use, its member data and animation (tCrowdBlock3d_readFromReplayFrame).
+ * Empties all blocks first (cCrowdMan3d::clearAllBlocks), then for each of the five reads the 4-byte key (+0x8) through the stream's
+ * read slot (vtable entry 2) and, for a block in use, its member data and animation (tCrowdBlock3d::readFromReplayFrame).
  *
  * @param replayStream  replay stream to read from
  */
@@ -289,7 +289,7 @@ void cCrowdMan3d::readFromReplayFrame(cBxReplayFrame* replayStream)
 #endif
 
 //100%
-INCLUDE_ASM("object/crowdman3d", tCrowdBlock3d_reset);
+INCLUDE_ASM("object/crowdman3d", reset__13tCrowdBlock3d);
 #ifdef SKIP_ASM
 /**
  * Resets one crowd block to empty.
@@ -319,10 +319,10 @@ void tCrowdBlock3d::reset()
 
 
 //100%
-INCLUDE_ASM("object/crowdman3d", tCrowdBlock3d_destroy__FPv);
+INCLUDE_ASM("object/crowdman3d", destroy__13tCrowdBlock3d);
 #ifdef SKIP_ASM
 /**
- * Destroys one crowd block by freeing its animation data (tCrowdBlock3d_freeAnimation).
+ * Destroys one crowd block by freeing its animation data (tCrowdBlock3d::freeAnimation).
  */
 void tCrowdBlock3d::destroy()
 {
@@ -331,7 +331,7 @@ void tCrowdBlock3d::destroy()
 #endif
 
 //100%
-INCLUDE_ASM("object/crowdman3d", tCrowdBlock3d_setModel);
+INCLUDE_ASM("object/crowdman3d", setModel__13tCrowdBlock3di);
 #ifdef SKIP_ASM
 extern "C" void tCrowdBlock3d_buildAnimation(void* self);
 
@@ -558,7 +558,7 @@ extern "C" void tCrowdBlock3d_selectVariant(sDebounce4730* self, int index)
 #endif
 
 //100%
-INCLUDE_ASM("object/crowdman3d", tCrowdBlock3d_freeAnimation);
+INCLUDE_ASM("object/crowdman3d", freeAnimation__13tCrowdBlock3d);
 #ifdef SKIP_ASM
 /**
  * Frees a crowd block's animation data.
@@ -842,7 +842,7 @@ extern "C" void tCrowdBlock3d_buildPartMatrices_4AA0(sDbAnim_4AA0* self)
 #endif
 
 //100%
-INCLUDE_ASM("object/crowdman3d", tCrowdBlock3d_render);
+INCLUDE_ASM("object/crowdman3d", render__13tCrowdBlock3d);
 #ifdef SKIP_ASM
 static inline tInstanceRecord* GetModel_44E18(unsigned int* ref)
 {
@@ -892,7 +892,7 @@ void tCrowdBlock3d::render()
 #endif
 
 //100%
-INCLUDE_ASM("object/crowdman3d", tCrowdBlock3d_writeToReplayFrame);
+INCLUDE_ASM("object/crowdman3d", writeToReplayFrame__13tCrowdBlock3dP14cBxReplayFrame);
 #ifdef SKIP_ASM
 // Replay stream: vtable entry 1 writes, entry 2 reads (as the other replay writers and readers use it).
 class cDebounceStream {
@@ -913,13 +913,13 @@ void tCrowdBlock3d::writeToReplayFrame(cBxReplayFrame* replayStream)
 #endif
 
 //100%
-INCLUDE_ASM("object/crowdman3d", tCrowdBlock3d_readFromReplayFrame);
+INCLUDE_ASM("object/crowdman3d", readFromReplayFrame__13tCrowdBlock3dP14cBxReplayFrame);
 #ifdef SKIP_ASM
 /**
  * Reads a crowd block's member data back from a replay frame and rebuilds its animation.
  *
  * Reads the first 268 bytes (count, model id, key, 32 entries) through the stream's vtable entry 2, then frees
- * (tCrowdBlock3d_freeAnimation) and rebuilds (tCrowdBlock3d_buildAnimation) the animation data.
+ * (tCrowdBlock3d::freeAnimation) and rebuilds (tCrowdBlock3d_buildAnimation) the animation data.
  *
  * @param replayStream  replay stream to read from
  */

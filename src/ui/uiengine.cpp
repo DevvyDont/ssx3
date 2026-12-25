@@ -318,7 +318,7 @@ INCLUDE_ASM("ui/uiengine", cUIEngine_update);
  * Updates a UI engine: polls its input object (+0xC, virtual slot 46), then updates the state stack (cUIStateStack_update on
  * +0x18).
  *
- * cRealFE::update, cFELoadScreen_update, the game loader and the app's UI loops call it.
+ * cRealFE::update, cFELoadScreen::update, the game loader and the app's UI loops call it.
  */
 void cUIEngine::update()
 {

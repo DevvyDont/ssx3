@@ -175,7 +175,7 @@ extern char cFEMemCard_callbackCardChanged_a5488[] __asm__("callbackCardChanged_
  * manager and sizes the manager's file operations for the screen's save kind.
  *
  * Stores @p self_ in cFEMemCard_mInstance and fills 40 of the 45 cMCOverlayManager callback slots
- * (cSSXApp_getMCManager): callbackWriteStart = cFEMemCard::writeStart, callbackWriteUpdate = cFEMemCard::callbackWriteUpdate,
+ * (cSSXApp::getMCManager): callbackWriteStart = cFEMemCard::writeStart, callbackWriteUpdate = cFEMemCard::callbackWriteUpdate,
  * callbackWriteEnd = cFEMemCard::writeDone, callbackReadStart = cFEMemCard::readStart, callbackReadUpdate =
  * cFEMemCard::callbackReadUpdate, callbackReadEnd = cFEMemCard::readDone, the cFEMemCard_callback* handlers in the slots of the
  * same name, the button queries (cFEMemCard::isSavePressed, cFEMemCard::isCancelPressed,
@@ -477,7 +477,7 @@ INCLUDE_ASM("fe/fememcard", callbackWriteUpdate__10cFEMemCardi);
  *
  * Only replay saves (mode +0x1BC of cFEMemCard_mInstance == kTYPE_REPLAY) are handled. cReplay_getSaveData on
  * SSXApp->Game->Replay produces the next block; when it does, cMCOverlayManager_WriteData writes it through the manager
- * (cSSXApp_getMCManager) and adds its size to mSavedSize.
+ * (cSSXApp::getMCManager) and adds its size to mSavedSize.
  *
  * @param key  the size the manager asks for; cReplay_getSaveData overwrites it with the size of the produced block
  * @return true when a block was handed over, false when the replay is complete or the screen is not saving a replay
@@ -1094,7 +1094,7 @@ INCLUDE_ASM("fe/fememcard", callbackConfirmFormatDone__10cFEMemCard);
  * Works on the current memory-card screen cFEMemCard_mInstance and is plugged into the cMCOverlayManager slot of the
  * same name by cFEMemCard::initFEMemCard. The text is copied into a 0x7D0-byte "Temp String" buffer, freed again at the
  * end. The popup opens through the screen's getPopup (vtable slot 36, cFEMemCard::getPopup) with one button, which
- * the popup's setButtonText (slot 26) labels "kT_CMNContinue". The result of its cSSXApp_getMCManager() call
+ * the popup's setButtonText (slot 26) labels "kT_CMNContinue". The result of its cSSXApp::getMCManager() call
  * is unused.
  */
 void cFEMemCard::callbackConfirmFormatDone()
@@ -2430,7 +2430,7 @@ static inline bool IsModeK1D9880(cMCOverlayManager* mp, int m) { return mp->mSta
  * Reports whether the memory-card screen may show the file display now.
  *
  * True only when the screen state (+0x1C0) is neither kSTART nor kDONE, the memory-card overlay manager
- * (cSSXApp_getMCManager(SSXApp)) has mCheckAllowed set and mGetDir clear, its card (mpMemCard) answers 0 from virtual
+ * (cSSXApp::getMCManager(SSXApp)) has mCheckAllowed set and mGetDir clear, its card (mpMemCard) answers 0 from virtual
  * slot 11, the manager's mState is neither kMCOverlay_ReadingCard nor kMCOverlay_Done, and the card answers non-zero
  * from virtual slot 75.
  *

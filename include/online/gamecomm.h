@@ -125,7 +125,7 @@ struct cGameComm {
                                  //       cGameComm_gameEnded)
     int mRemoteEndTime;          // 0x03C (name ours) [U] the peer's end time (exit-game command, gameEnded)
     int mSyncInput;              // 0x040 [O] (just before mServer in both games); [R] 1; [U] cInputSync (gamestate
-                                 //       cInputSync_preupdate / cInputSync_sendClientInput) exchanges pads only while it is set;
+                                 //       cInputSync_preupdate / cInputSync::sendClientInput) exchanges pads only while it is set;
                                  //       updateSyncPacket requires it; displayError, gameEnded and the out-of-line
                                  //       stopSyncInput cGameComm_stopSyncInput (main/all_in_one_main: sw $0, 0x40)
                                  //       clear it
@@ -152,14 +152,14 @@ struct cGameComm {
     int mState;                  // 0x070 [O] tGameComm; [U] setState (cGameComm_setState) stores it; cInputSync waits for >= 14
     int mPauseMenu[2];           // 0x074 [O] (On Tour [4]); [U] [0] this machine paused (sendPauseCmd), [1] the peer
                                  //       (commands 0/1)
-    int mGameStartGate;          // 0x07C [O]; [U] gameStartGate (cGameComm_gameStartGate, from cGFGateState_gainFocus) sets 1
+    int mGameStartGate;          // 0x07C [O]; [U] gameStartGate (cGameComm_gameStartGate, from cGFGateState::gainFocus) sets 1
     int mRaceInProgress;         // 0x080 [O]; [U] gameStartRace sets 1, gameEnded clears it
     int mWaitingMessage;         // 0x084 [O]; [U] set when the peer goes quiet (mWaitingTimer == 60); updateMessageDisplay
                                  //       (cGameComm_updateMessageDisplay) then shows "kT_OVRCMNWaitPlayer"
     int mRemoteExitGame;         // 0x088 [O]; [U] the exit-game command sets 1
     int mRemoteEndGame;          // 0x08C [O]; [U] the exit-game command sets 1 while the race still runs; checkErrors
                                  //       then calls displayError
-    int mAtFinishLine;           // 0x090 (name ours) [R] 0; [U] festateloadscreen cGFFinishlineState_gainFocus (the
+    int mAtFinishLine;           // 0x090 (name ours) [R] 0; [U] festateloadscreen cGFFinishlineState::gainFocus (the
                                  //       finish-line results state starting) sets 1 right after stopSyncInput; read
                                  //       only into bit 9 of mFlagsOnCommError (On Tour's setCommError skips bit 9)
     int mLinkTimeout;            // 0x094 (name ours) [U] link timeout in frames: cGameComm_armLinkTimeout arms it
@@ -188,7 +188,7 @@ struct cGameComm {
                                  //       measured on the server [0] and on the client [1] (states 9/11)
     float mLatency;              // 0x11C [O]; [U] calcLatency (cGameComm_calcLatency): max of mNetLatency, at least one frame;
                                  //       syncGame copies it into tBENetworkDB::fLatency
-    int mNumSamples;             // 0x120 [O]; [R] 3; [U] syncGame: 2 when both sides are broadband; cGame_load passes it
+    int mNumSamples;             // 0x120 [O]; [R] 3; [U] syncGame: 2 when both sides are broadband; cGame::load passes it
                                  //       to cInputSync as its samples per packet; getLatency (cGameComm_getLatency) adds frames
     char* mAsyncReadData;        // 0x124 [O] (On Tour [4]); [U] asyncRead (cGameComm_asyncRead); asyncReadComplete tests 0
     int mAsyncReadSize;          // 0x128 [O]; [U] asyncReadUpdate (cGameComm_asyncReadUpdate) reads in 0xEC-byte pieces

@@ -420,7 +420,7 @@ void cSSXScriptEngine::Purge()
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_Init__FPv);
 #ifdef SKIP_ASM
 /**
- * Clears the engine's NIS skip lockout, mNumFramesNoSkip (+0x554). cGame_gainFocus calls it.
+ * Clears the engine's NIS skip lockout, mNumFramesNoSkip (+0x554). cGame::gainFocus calls it.
  */
 void cSSXScriptEngine::Init()
 {
@@ -434,8 +434,8 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_DeInit__FPv);
 /**
  * Leaves the script engine's per-game state: clears the NIS no-skip countdown.
  *
- * Stores 0 in mNumFramesNoSkip (+0x554), exactly what cSSXScriptEngine_Init (On Tour Init, called from cGame_gainFocus)
- * does too. cGame_loseFocus calls it on ScriptEngine.
+ * Stores 0 in mNumFramesNoSkip (+0x554), exactly what cSSXScriptEngine_Init (On Tour Init, called from
+ * cGame::gainFocus) does too. cGame::loseFocus calls it on ScriptEngine.
  */
 void cSSXScriptEngine::DeInit()
 {
@@ -535,7 +535,7 @@ void cSSXScriptEngine::UpdateLoad()
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_Render__FPv);
 #ifdef SKIP_ASM
 /**
- * Draws the script engine's video: calls cVidEngine::RenderVideo() on its cVidEngine part (+0x500). cGame_render calls
+ * Draws the script engine's video: calls cVidEngine::RenderVideo() on its cVidEngine part (+0x500). cGame::render calls
  * it each frame.
  */
 void cSSXScriptEngine::Render()

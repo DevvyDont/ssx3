@@ -214,12 +214,12 @@ CHECK_OFFSET(cInputMapParser, NumFreeRegisters, 0x109E8);
 CHECK_SIZE(cInputMapParser, 0x109EC);
 
 // cInputPreProcessor: expands an input-map file's #include lines into one text buffer before cInputMapParser sees it
-// (cSSXApp_loadInputMap: `cInputPreProcessor::loadFileSize(&pp, "data/config/input.map", &size)`). It writes
+// (cSSXApp::loadInputMap: `cInputPreProcessor::loadFileSize(&pp, "data/config/input.map", &size)`). It writes
 // "# <line> "<file>"" tag lines (writeTagLine) that cInputMapParser's readToken turns into FileName / LineNumber, and
 // strips C and C++ comments. Its methods live in input/inputparse.cpp (EA's d:/ssx/code/source/input/inputparse.cpp,
 // 0x00325F48 loadFileSize ... 0x00326A20 error).
 //
-// Size 0x10: [R] cSSXApp_loadInputMap builds the only instance on its stack at sp+0x00 and the next local (the size
+// Size 0x10: [R] cSSXApp::loadInputMap builds the only instance on its stack at sp+0x00 and the next local (the size
 // out-parameter) at sp+0x10; [O] On Tour's cInputPreProcessor is 0x10 with the same four members. No constructor,
 // destructor, bases or vtable (loadFileSize initialises the buffer words itself).
 // Tags: [R] cInputPreProcessor::loadFileSize's initialisation; [U] how retail code uses the field; [O] On Tour's DWARF.

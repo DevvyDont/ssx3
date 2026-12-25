@@ -21,7 +21,7 @@
 // static cLightMan::TheLightMan) is the singleton: the ctor sets it, the dtor clears it, cLightMan_getTheLightMan
 // returns it. cLightMan::construct (retail cLightMan_construct__Fv, render/ps2lightman) creates the PS2 manager:
 // `new ("LightMan") cPS2LightMan` (cMemMan_alloc(0x14), the out-of-line base ctor, then the inline derived ctor's
-// cPS2LightMan_vtbl store); cSSXApp_init calls it once.
+// cPS2LightMan_vtbl store); cSSXApp::init calls it once.
 // EA's source path is not in the preview's strings for this file (only ../source/render/ps2lightman.h); the header
 // name follows the unit, render/lightman.cpp.
 //
@@ -53,9 +53,10 @@ struct t4vect;
 
 struct cLightInst {
     tLightRecord* mpRecord;          // 0x0 (ours) [U] cPS2LightMan_CreateLights stores the light's record (`obj[0] =
-                                     //     &lights[i]`) before calling the creator; no reader found (cSSXApp_init drops
-                                     //     cLightMan_construct's result, and cLightMan_TheLightMan is only touched by
-                                     //     the ctor / dtor and cLightMan_getTheLightMan, which nothing calls)
+                                     //     &lights[i]`) before calling the creator; no reader found (cSSXApp::init
+                                     //     drops cLightMan_construct's result, and cLightMan_TheLightMan is only
+                                     //     touched by the ctor / dtor and cLightMan_getTheLightMan, which nothing
+                                     //     calls)
 
     // Methods bound to their retail symbols by asm labels.
     void CreateAmbient() __asm__("cLightInst_CreateAmbient__FPv");

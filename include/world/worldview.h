@@ -204,7 +204,7 @@ CHECK_SIZE(tBoundBox, 0x20);
 struct tStreamFocusInfo {
     int m_bActive;                  // 0x00 [O] (a bool); [R] reset = 0; [U] getFocus/getTestFocus/refreshStreamFocus
                                     //      test it; setActive is inlined (sw cache+0x250 + i*0x50 in game-state code);
-                                    //      cSectionMan_update reads both foci (cache+0x250, +0x2A0)
+                                    //      cSectionMan::update reads both foci (cache+0x250, +0x2A0)
     int m_bFocusUpdate;             // 0x04 [O] (a bool); [R] setFocus = 1; [U] refreshStreamFocus = 0
     int m_iFocusTick;               // 0x08 [O]; [R] setFocus = 0; [U] refreshStreamFocus = the app frame counter
     int unk_0C;                     // 0x0C padding (t4Vector alignment)

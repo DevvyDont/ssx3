@@ -3,14 +3,14 @@
 
 // cCrowdMan3d: the 3D crowd manager (name ours: the allocation tag "CrowdMan3d", the global TheCrowdMan3d and
 // cGame::CrowdMan3d, main/game.h). Five crowd blocks; each animates one crowd model's members (world instances
-// attached by script) with a shared mesh animation. One instance: cGame_load (main/game) allocates it and
-// cGame_purge destroys it (flags 3). Retail code: object/crowdman3d (cCrowdMan3d::cCrowdMan3d 0x00343A68 ..
-// tCrowdBlock3d_readFromReplayFrame). No On Tour class, no preview assert path.
+// attached by script) with a shared mesh animation. One instance: cGame::load (main/game) allocates it and
+// cGame::purge destroys it (flags 3). Retail code: object/crowdman3d (cCrowdMan3d::cCrowdMan3d 0x00343A68 ..
+// tCrowdBlock3d::readFromReplayFrame). No On Tour class, no preview assert path.
 //
-// Size 0x9C4: [R] cGame_load: operator new(2500, "CrowdMan3d") + cCrowdMan3d::cCrowdMan3d, which builds five 0x1F4-byte
-// blocks; the destructor cCrowdMan3d::~cCrowdMan3d destroys five. No vtable, no base class.
+// Size 0x9C4: [R] cGame::load: operator new(2500, "CrowdMan3d") + cCrowdMan3d::cCrowdMan3d, which builds five
+// 0x1F4-byte blocks; the destructor cCrowdMan3d::~cCrowdMan3d destroys five. No vtable, no base class.
 //
-// A FLAT layout. Evidence tags: [R] the constructor / destructor and the block reset tCrowdBlock3d_reset; [U] how retail code
+// A FLAT layout. Evidence tags: [R] the constructor / destructor and the block reset tCrowdBlock3d::reset; [U] how retail code
 // uses the field (src/object/crowdman3d.cpp). Names are ours.
 
 #include "layout.h"
@@ -24,10 +24,10 @@ struct cMeshAnimFrame;
 
 // One crowd member slot (8 bytes).
 struct tCrowdMember3d {
-    tResourceID mInstanceId;        // 0x0 [R] the ctor and tCrowdBlock3d_reset store -1 (free); [U]
-                                    //     cCrowdMan3d_removeMember finds the
+    tResourceID mInstanceId;        // 0x0 [R] the ctor and tCrowdBlock3d::reset store -1 (free); [U]
+                                    //     cCrowdMan3d::removeMember finds the
                                     //     member by its instance id and frees the slot (-1)
-    int mValue;                     // 0x4 [R] tCrowdBlock3d_reset zeroes it
+    int mValue;                     // 0x4 [R] tCrowdBlock3d::reset zeroes it
 };
 
 CHECK_OFFSET(tCrowdMember3d, mInstanceId, 0x0);
@@ -38,23 +38,23 @@ CHECK_SIZE(tCrowdMember3d, 0x8);
 struct cBxReplayFrame;
 
 struct tCrowdBlock3d {
-    // A free id (name ours): [R] the ctor and tCrowdBlock3d_reset store it in mModelId, mKey and every member's mInstanceId;
+    // A free id (name ours): [R] the ctor and tCrowdBlock3d::reset store it in mModelId, mKey and every member's mInstanceId;
     // [U] a block is in use while its mKey is not kFree.
     enum { kFree = 0xFFFFFFFF };
-    int mNumMembers;                // 0x000 [R] tCrowdBlock3d_reset zeroes it; [U] cCrowdMan3d_removeMember decrements it and empties
+    int mNumMembers;                // 0x000 [R] tCrowdBlock3d::reset zeroes it; [U] cCrowdMan3d::removeMember decrements it and empties
                                     //       the block at 0
-    tResourceID mModelId;           // 0x004 [R] the ctor and tCrowdBlock3d_reset store -1; [U]
-                                    //       tCrowdBlock3d_setModel stores the
+    tResourceID mModelId;           // 0x004 [R] the ctor and tCrowdBlock3d::reset store -1; [U]
+                                    //       tCrowdBlock3d::setModel stores the
                                     //       crowd model's instance id
-    unsigned int mKey;              // 0x008 [R] tCrowdBlock3d_reset stores -1; [U] the block is in use while it is not -1
-                                    //       (cCrowdMan3d_update, cCrowdMan3d_render); the replay functions write / read it
-    tCrowdMember3d mMembers[32];    // 0x00C [R] the ctor and tCrowdBlock3d_reset free all 32
+    unsigned int mKey;              // 0x008 [R] tCrowdBlock3d::reset stores -1; [U] the block is in use while it is not -1
+                                    //       (cCrowdMan3d::update, cCrowdMan3d::render); the replay functions write / read it
+    tCrowdMember3d mMembers[32];    // 0x00C [R] the ctor and tCrowdBlock3d::reset free all 32
     // 0x10C..0x1F3: the animation state (names ours; [U] tCrowdBlock3d_buildAnimation fills it, its views
     // sDbOwner_43A8 / sDebounceOwner49F0).
     char unk_10C[0x4];              // 0x10C [U] buildAnimation: the number of animated meshes (mpMeshAnims entries)
     int mNumMaterials;              // 0x110 [R] reset clears it; [U] buildAnimation: the model's material count
     int mFirstMaterialKind;         // 0x114 [R] reset clears it; [U] buildAnimation: the first word of the first
-                                    //       material's data; tCrowdBlock3d_render draws with the block's own
+                                    //       material's data; tCrowdBlock3d::render draws with the block's own
                                     //       material block (0x118) when it is >= 2
     char unk_118[0xC4];             // 0x118 [U] the block's material block copy (render passes it to RenderModel)
     float mAnimTime;                // 0x1DC [R] reset clears it; [U] setModel clears it, updateAnimation advances
@@ -74,13 +74,13 @@ struct tCrowdBlock3d {
 
     // Methods bound to their retail symbols by asm labels.
     void removeSectionMembers(unsigned int sectionId) __asm__("func_00344898");
-    void freeAnimation() __asm__("tCrowdBlock3d_freeAnimation");
-    void destroy() __asm__("tCrowdBlock3d_destroy__FPv");
-    void reset() __asm__("tCrowdBlock3d_reset");
-    void setModel(int modelId) __asm__("tCrowdBlock3d_setModel");
-    void render() __asm__("tCrowdBlock3d_render");
-    void writeToReplayFrame(cBxReplayFrame* replayStream) __asm__("tCrowdBlock3d_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* replayStream) __asm__("tCrowdBlock3d_readFromReplayFrame");
+    void freeAnimation();
+    void destroy();
+    void reset();
+    void setModel(int modelId);
+    void render();
+    void writeToReplayFrame(cBxReplayFrame* replayStream);
+    void readFromReplayFrame(cBxReplayFrame* replayStream);
 };
 
 CHECK_OFFSET(tCrowdBlock3d, mNumMembers, 0x000);
@@ -103,18 +103,18 @@ struct cBxReplayFrame;
 
 
 struct cCrowdMan3d {
-    tCrowdBlock3d mBlocks[5];       // 0x000 [R] the ctor resets all five (tCrowdBlock3d_reset); the dtor frees each block's
-                                    //       animation data and destroys the five (tCrowdBlock3d_destroy)
+    tCrowdBlock3d mBlocks[5];       // 0x000 [R] the ctor resets all five (tCrowdBlock3d::reset); the dtor frees each block's
+                                    //       animation data and destroys the five (tCrowdBlock3d::destroy)
 
     // Methods bound to their retail symbols by asm labels.
     void addMember(tResourceID id) __asm__("func_00343C60");
-    void removeMember(tResourceID id) __asm__("cCrowdMan3d_removeMember");
-    void removeSectionMembers(unsigned int sectionId) __asm__("cCrowdMan3d_removeSectionMembers");
-    void update() __asm__("cCrowdMan3d_update");
-    void render() __asm__("cCrowdMan3d_render");
-    void writeToReplayFrame(cBxReplayFrame* replayStream) __asm__("cCrowdMan3d_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* replayStream) __asm__("cCrowdMan3d_readFromReplayFrame");
-    void clearAllBlocks() __asm__("cCrowdMan3d_clearAllBlocks");
+    void removeMember(tResourceID id);
+    void removeSectionMembers(unsigned int sectionId);
+    void update();
+    void render();
+    void writeToReplayFrame(cBxReplayFrame* replayStream);
+    void readFromReplayFrame(cBxReplayFrame* replayStream);
+    void clearAllBlocks();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cCrowdMan3d() __asm__("__11cCrowdMan3d");

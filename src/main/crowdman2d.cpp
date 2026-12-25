@@ -50,7 +50,7 @@ extern "C" void MEM_fill(void* dst, int c, int n);
 //100%
 INCLUDE_ASM("main/crowdman2d", __11cCrowdMan2d);
 #ifdef SKIP_ASM
-extern "C" void cCrowdMan2d_resetSlots(cCrowdMan2d* self);
+extern "C" void resetSlots__11cCrowdMan2d(cCrowdMan2d* self);
 // The ctor's retail name mangles an int parameter; it receives the allocated block.
 extern int TheCrowdMan2d_view __asm__("TheCrowdMan2d");
 
@@ -95,7 +95,7 @@ static inline int AnimCount_229180(char* anim)
  * entries (+0x2220); makes itself the singleton TheCrowdMan2d. Creates a cCrowdRender2D (0x10 bytes, tag "cCrowdRender2D")
  * at +0x0 and its animation (cCrowdRender2D_constructCrowdAnim2D) at +0x4. Fills the shared record cCrowdMan2d_sharedPose: the
  * first short takes the animation's current frame texture id (+0x10), +0xC 0x20000, the shorts at +0x2, +0x4 and +0x6
- * -1, +0x8 and +0x10 0. Then resets the slots (cCrowdMan2d_resetSlots). cGame_load builds it as CrowdMan2d (10016 bytes).
+ * -1, +0x8 and +0x10 0. Then resets the slots (cCrowdMan2d::resetSlots). cGame::load builds it as CrowdMan2d (10016 bytes).
  */
 cCrowdMan2d::cCrowdMan2d()
 {
@@ -122,13 +122,13 @@ cCrowdMan2d::cCrowdMan2d()
 //100%
 INCLUDE_ASM("main/crowdman2d", _$_11cCrowdMan2d);
 #ifdef SKIP_ASM
-extern "C" void cCrowdMan2d_releaseAllQuads(cCrowdMan2d* self);
+extern "C" void releaseAllQuads__11cCrowdMan2d(cCrowdMan2d* self);
 
 /**
  * Destroys the 2D crowd manager: releases every slot, clears the singleton TheCrowdMan2d, frees the animation (+0x4),
  * destroys the renderer (+0x0) and frees the object when bit 0 of g++'s delete flag is set.
  *
- * Uses cCrowdMan2d_releaseAllQuads, operator_delete and cCrowdRender2D__cCrowdRender2D(renderer, 3). cGame_purge calls it.
+ * Uses cCrowdMan2d::releaseAllQuads, operator_delete and cCrowdRender2D__cCrowdRender2D(renderer, 3). cGame::purge calls it.
  */
 cCrowdMan2d::~cCrowdMan2d()
 {
@@ -144,7 +144,7 @@ cCrowdMan2d::~cCrowdMan2d()
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_resetSlots);
+INCLUDE_ASM("main/crowdman2d", resetSlots__11cCrowdMan2d);
 #ifdef SKIP_ASM
 /**
  * Resets the 2D crowd manager's slots and markers.
@@ -169,14 +169,14 @@ void cCrowdMan2d::resetSlots()
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_releaseAllQuads);
+INCLUDE_ASM("main/crowdman2d", releaseAllQuads__11cCrowdMan2d);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void cCrowdMan2d_freeQuad(cCrowdMan2d* self, int a1);
+extern "C" void freeQuad__11cCrowdMan2di(cCrowdMan2d* self, int a1);
 
 /**
  * Releases every used quad slot of the 2D crowd manager (each resource id at +0x8 other than 0xFFFFFFFF) with
- * cCrowdMan2d_freeQuad.
+ * cCrowdMan2d::freeQuad.
  */
 void cCrowdMan2d::releaseAllQuads()
 {
@@ -191,13 +191,13 @@ void cCrowdMan2d::releaseAllQuads()
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_releaseSectionQuads);
+INCLUDE_ASM("main/crowdman2d", releaseSectionQuads__11cCrowdMan2di);
 #ifdef SKIP_ASM
 /**
  * Releases the 2D crowd manager's quad slots in one world section: each used slot whose resource id has @p id as its
  * low (section) byte.
  *
- * cGame_sectionUnloading calls it through the singleton TheCrowdMan2d.
+ * cGame::sectionUnloading calls it through the singleton TheCrowdMan2d.
  *
  * @param id  the world section id
  */
@@ -214,12 +214,12 @@ void cCrowdMan2d::releaseSectionQuads(int id)
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_restart);
+INCLUDE_ASM("main/crowdman2d", restart__11cCrowdMan2d);
 #ifdef SKIP_ASM
 /**
- * Restarts the 2D crowd manager: releases every slot (cCrowdMan2d_releaseAllQuads) and resets slots and markers (cCrowdMan2d_resetSlots).
+ * Restarts the 2D crowd manager: releases every slot (cCrowdMan2d::releaseAllQuads) and resets slots and markers (cCrowdMan2d::resetSlots).
  *
- * cGame_partialRestart calls it.
+ * cGame::partialRestart calls it.
  */
 void cCrowdMan2d::restart()
 {
@@ -229,7 +229,7 @@ void cCrowdMan2d::restart()
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_update);
+INCLUDE_ASM("main/crowdman2d", update__11cCrowdMan2d);
 #ifdef SKIP_ASM
 extern short cCrowdMan2d_sharedPose[];
 
@@ -239,7 +239,7 @@ extern short cCrowdMan2d_sharedPose[];
  *
  * Calls cCrowdAnim2D_update on the animation (+0x4) and copies its current frame texture id (+0x10) into the first
  * short of cCrowdMan2d_sharedPose; counts down each live marker of the 40-entry ring (+0x2230 in each 0x20-byte entry); then calls
- * cCrowdMan2d_spawnMarkers. cGame_update calls it.
+ * cCrowdMan2d::spawnMarkers. cGame::update calls it.
  */
 void cCrowdMan2d::update()
 {
@@ -256,7 +256,7 @@ void cCrowdMan2d::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_spawnMarkers);
+INCLUDE_ASM("main/crowdman2d", spawnMarkers__11cCrowdMan2d);
 #ifdef SKIP_ASM
 static inline float randf_229530()
 {
@@ -275,7 +275,7 @@ static inline float rands_229530(float lo, float hi)
  *
  * Takes the absolute value of cCrowdSys_GetCurrentCheer(gSSXAudio, 0) (crowd instance 0's cheer value); when it changes, stores it
  * as the crowd level (+0x2210) and sets the animation's target state (+0x0) to it, at least 1. Each used slot's delay
- * (+0x30) falls by 10 * level + 4; when it reaches 0, a marker goes into the ring (cCrowdMan2d_addMarker, lifetime 3) at the
+ * (+0x30) falls by 10 * level + 4; when it reaches 0, a marker goes into the ring (cCrowdMan2d::addMarker, lifetime 3) at the
  * slot's centre (+0x0) plus its two half-axes (+0x10, +0x20) each scaled by a random value in [-1, 1), and the delay
  * restarts at 300 + BXrand() % 300.
  *
@@ -306,7 +306,7 @@ void cCrowdMan2d::spawnMarkers()
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_addMarker);
+INCLUDE_ASM("main/crowdman2d", addMarker__11cCrowdMan2dPC8t4Vectori);
 #ifdef SKIP_ASM
 /**
  * Adds a marker to the 2D crowd manager's 40-entry ring: stores @p pos and @p life in the entry at the ring index
@@ -327,7 +327,7 @@ void cCrowdMan2d::addMarker(const t4Vector* pos, int life)
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_addQuad);
+INCLUDE_ASM("main/crowdman2d", addQuad__11cCrowdMan2di);
 #ifdef SKIP_ASM
 extern "C" void cCrowdMan2d_placeQuad(void* self, int slot, int a1);
 
@@ -351,10 +351,10 @@ void cCrowdMan2d::addQuad(int resourceId)
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_removeQuad);
+INCLUDE_ASM("main/crowdman2d", removeQuad__11cCrowdMan2di);
 #ifdef SKIP_ASM
 /**
- * Releases the first quad slot among the first 64 whose resource id equals @p val (cCrowdMan2d_freeQuad).
+ * Releases the first quad slot among the first 64 whose resource id equals @p val (cCrowdMan2d::freeQuad).
  *
  * Crowd2dFunc (a script command) calls it for its command 3.
  *
@@ -373,7 +373,7 @@ void cCrowdMan2d::removeQuad(int val)
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_attachBoneToCrowdPose);
+INCLUDE_ASM("main/crowdman2d", attachBoneToCrowdPose__11cCrowdMan2dUiii);
 #ifdef SKIP_ASM
 // PORT: decodes the cache's word address into a pointer ((void*)(memLoc << 2)); not 64-bit safe.
 extern tMaterialRecord cCrowdMan2d_sharedPose_229820 __asm__("cCrowdMan2d_sharedPose");
@@ -511,7 +511,7 @@ extern "C" void cCrowdMan2d_placeQuad_r(cCrowdMan2d* self, int index, tResourceI
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_freeQuad);
+INCLUDE_ASM("main/crowdman2d", freeQuad__11cCrowdMan2di);
 #ifdef SKIP_ASM
 /**
  * Frees quad slot @p slotIndex of the 2D crowd manager: sets its resource id (+0x8) to 0xFFFFFFFF.
@@ -525,7 +525,7 @@ void cCrowdMan2d::freeQuad(int slotIndex)
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_renderMarkers);
+INCLUDE_ASM("main/crowdman2d", renderMarkers__11cCrowdMan2d);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sV2_229BA8 {
@@ -578,7 +578,7 @@ static inline void set2_229BA8(cPS2GraphicsMan* g, int mask, int shift, int v)
  * The first live marker (count at +0x10 of each 0x20-byte ring entry, from +0x2220) pushes a draw state reset to
  * sDrawState_s_defaultDrawState, with GrMan's texture id entry 14 (+0x1054) as texture and its blend and test bits set.
  * Each live marker is drawn with GrMan's DrawSprite (slot 78) at its position, texture coordinates (0, 0)-(1, 1) and
- * colour (1, 1, 1, 1); the state is popped at the end. cGame_render calls it for CrowdMan2d.
+ * colour (1, 1, 1, 1); the state is popped at the end. cGame::render calls it for CrowdMan2d.
  *
  */
 void cCrowdMan2d::renderMarkers()
@@ -619,7 +619,7 @@ void cCrowdMan2d::renderMarkers()
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_writeToReplayFrame);
+INCLUDE_ASM("main/crowdman2d", writeToReplayFrame__11cCrowdMan2dP14cBxReplayFrame);
 #ifdef SKIP_ASM
 // Serialisation stream (a replay frame): write(buf, size) is its first virtual, read(buf, size) its second.
 /**
@@ -637,7 +637,7 @@ void cCrowdMan2d::writeToReplayFrame(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_readFromReplayFrame);
+INCLUDE_ASM("main/crowdman2d", readFromReplayFrame__11cCrowdMan2dP14cBxReplayFrame);
 #ifdef SKIP_ASM
 // Serialisation stream (a replay frame): write(buf, size) is its first virtual, read(buf, size) its second.
 struct sCrowdId_229E58 {
@@ -649,7 +649,7 @@ struct sCrowdId_229E58 {
  * Restores the 2D crowd manager from a replay frame: releases and resets every slot, reads 128 resource ids (0x200
  * bytes) with the stream's second virtual and places each used one again (cCrowdMan2d_placeQuad).
  *
- * The slot delays restart at random values (cCrowdMan2d_resetSlots). cReplay_restoreFrame calls it.
+ * The slot delays restart at random values (cCrowdMan2d::resetSlots). cReplay_restoreFrame calls it.
  *
  * @param stream  the replay stream
  */

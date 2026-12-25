@@ -1062,7 +1062,7 @@ INCLUDE_ASM("bx/bxstring", left__C9cBXStringi);
  * Returns the first @p count characters of the string, with @p count clamped to 0 and the string's length.
  *
  * The same shape as cBXString::right() with copy position 0: cBXString::allocCopy copies into a local, which is
- * returned by value. cSSXApp_parseCommandLine() uses it to cut a file extension.
+ * returned by value. cSSXApp::parseCommandLine() uses it to cut a file extension.
  *
  * @param count  number of leading characters to keep; negative gives an empty string
  * @return the head

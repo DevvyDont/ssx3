@@ -7,7 +7,7 @@
 #include "visualfx/visualeffectsman.h"
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cRenderTogglesMenu_cRenderTogglesMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __18cRenderTogglesMenu);
 #ifdef SKIP_ASM
 extern char str_Render_Toggles_Menu[];
 extern char str_AI_Frames_per_Render_Frame[];
@@ -170,7 +170,7 @@ cRenderTogglesMenu::cRenderTogglesMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cVisualEffectsTestMenu_cVisualEffectsTestMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __22cVisualEffectsTestMenu);
 #ifdef SKIP_ASM
 extern char str_Visual_Effects_Test_Menu[];
 extern char str_Show_All_HUD_Graphics[];
@@ -239,7 +239,7 @@ cVisualEffectsTestMenu::cVisualEffectsTestMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cPlantsMenu_cPlantsMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __11cPlantsMenu);
 #ifdef SKIP_ASM
 extern char str_Plants_Menu[];
 extern char str_Sway_Amplitude[];
@@ -291,7 +291,7 @@ cPlantsMenu::cPlantsMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cLightGlowMenu_cLightGlowMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __14cLightGlowMenu);
 #ifdef SKIP_ASM
 extern char str_Light_Glow_Menu[];
 extern char str_Override_World_Painter[];
@@ -393,7 +393,7 @@ cLightGlowMenu::cLightGlowMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cDepthFogMenu_cDepthFogMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __13cDepthFogMenu);
 #ifdef SKIP_ASM
 extern char str_Depth_Fog_Menu[];
 extern char str_Near_Plane[];
@@ -432,7 +432,7 @@ cDepthFogMenu::cDepthFogMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cHeightFogMenu_cHeightFogMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __14cHeightFogMenu);
 #ifdef SKIP_ASM
 extern char str_Height_Fog_Menu[];
 extern char str_Start_Height[];
@@ -456,7 +456,7 @@ cHeightFogMenu::cHeightFogMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cDetailSystemMenu_cDetailSystemMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __17cDetailSystemMenu);
 #ifdef SKIP_ASM
 extern char str_Detail_System_Menu[];
 extern char str_Sparkle_Spin_Scale[];
@@ -501,7 +501,7 @@ cDetailSystemMenu::cDetailSystemMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cShellRendererMenu_cShellRendererMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __18cShellRendererMenu);
 #ifdef SKIP_ASM
 extern char str_Shell_Renderer_Menu[];
 extern char str_Model_Texture_Id[];
@@ -541,7 +541,7 @@ cShellRendererMenu::cShellRendererMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cScreenTintMenu_cScreenTintMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __15cScreenTintMenu);
 #ifdef SKIP_ASM
 extern char str_Screen_Tint_Menu[];
 extern char str_Display_Values[];
@@ -675,7 +675,7 @@ cScreenTintMenu::cScreenTintMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cShadowMenu_cShadowMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __11cShadowMenu);
 #ifdef SKIP_ASM
 extern char str_Shadow_Menu[];
 extern char str_Show_Shadow_Polys[];
@@ -717,7 +717,7 @@ cShadowMenu::cShadowMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cSnowSurfaceMenu_cSnowSurfaceMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __16cSnowSurfaceMenu);
 #ifdef SKIP_ASM
 extern char str_Snow_Surface_Menu[];
 extern char str_Enable_Patch_Reflect[];
@@ -753,7 +753,7 @@ cSnowSurfaceMenu::cSnowSurfaceMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cBoardTrailMenu_cBoardTrailMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __15cBoardTrailMenu);
 #ifdef SKIP_ASM
 extern char str_Board_Trail_Menu[];
 extern char str_Inner_Width_Scale[];
@@ -838,7 +838,7 @@ cBoardTrailMenu::cBoardTrailMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cFlagsMenu_cFlagsMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __10cFlagsMenu);
 #ifdef SKIP_ASM
 extern char str_Flags_Menu[];
 extern char str_EnableUpdate[];
@@ -859,7 +859,7 @@ cFlagsMenu::cFlagsMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cPowerUpFXTogglesMenu_cPowerUpFXTogglesMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __21cPowerUpFXTogglesMenu);
 #ifdef SKIP_ASM
 extern char str_PowerUpFXToggles_Menu[];
 extern char str_Enable_Speed_Boost_Streamers[];
@@ -930,7 +930,7 @@ cPowerUpFXTogglesMenu::cPowerUpFXTogglesMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cSnowfallTogglesMenu_cSnowfallTogglesMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __20cSnowfallTogglesMenu);
 #ifdef SKIP_ASM
 extern char str_Snowfall_Toggles[];
 extern char str_Enable_Test_Values[];
@@ -988,7 +988,7 @@ cSnowfallTogglesMenu::cSnowfallTogglesMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cSplashTogglesMenu_cSplashTogglesMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __18cSplashTogglesMenu);
 #ifdef SKIP_ASM
 extern char str_Camera_Splash_Menu[];
 extern char str_Max_Drops[];
@@ -1193,7 +1193,7 @@ cSplashTogglesMenu::cSplashTogglesMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cTubeMenu_cTubeMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __9cTubeMenu);
 #ifdef SKIP_ASM
 extern char str_Tube_Menu[];
 extern char str_Scale_Width[];
@@ -1225,7 +1225,7 @@ cTubeMenu::cTubeMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cPathArrowMenu_cPathArrowMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __14cPathArrowMenu);
 #ifdef SKIP_ASM
 extern char str_PathArrow_Menu[];
 extern char str_Forward_Width[];
@@ -1283,7 +1283,7 @@ cPathArrowMenu::cPathArrowMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cVisualEffectsMainMenu_cVisualEffectsMainMenu);
+INCLUDE_ASM("main/visualeffectsmenu", __22cVisualEffectsMainMenu);
 #ifdef SKIP_ASM
 extern char str_Visual_Effects_Main_Menu[];
 extern char str_Render_Toggles[];
@@ -1345,7 +1345,7 @@ cVisualEffectsMainMenu::cVisualEffectsMainMenu()
 
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cVisualEffectsMainMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__22cVisualEffectsMainMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Visual Effects Main Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -1360,7 +1360,7 @@ void cVisualEffectsMainMenu::onGainFocus(cMenuSys* menuSys)
 
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cVisualEffectsMainMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__22cVisualEffectsMainMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Visual Effects Main Menu" debug menu: the base cMenu::onLoseFocus.
@@ -1929,23 +1929,23 @@ extern "C" void cPathArrowMenu__cPathArrowMenu(cPathArrowMenu* self, int flags)
 //100%
 INCLUDE_ASM("main/visualeffectsmenu", __sti__visualeffectsmenu_cpp);
 #ifdef SKIP_ASM
-extern "C" void* cRenderTogglesMenu_cRenderTogglesMenu(cRenderTogglesMenu* self);
-extern "C" void* cVisualEffectsTestMenu_cVisualEffectsTestMenu(cVisualEffectsTestMenu* self);
-extern "C" void* cLightGlowMenu_cLightGlowMenu(cLightGlowMenu* self);
-extern "C" void* cPlantsMenu_cPlantsMenu(cPlantsMenu* self);
-extern "C" void* cDepthFogMenu_cDepthFogMenu(cDepthFogMenu* self);
-extern "C" void* cHeightFogMenu_cHeightFogMenu(cHeightFogMenu* self);
-extern "C" void* cDetailSystemMenu_cDetailSystemMenu(cDetailSystemMenu* self);
-extern "C" void* cScreenTintMenu_cScreenTintMenu(cScreenTintMenu* self);
-extern "C" void* cShadowMenu_cShadowMenu(cShadowMenu* self);
-extern "C" void* cSnowSurfaceMenu_cSnowSurfaceMenu(cSnowSurfaceMenu* self);
-extern "C" void* cBoardTrailMenu_cBoardTrailMenu(cBoardTrailMenu* self);
-extern "C" void* cFlagsMenu_cFlagsMenu(cFlagsMenu* self);
-extern "C" void* cPowerUpFXTogglesMenu_cPowerUpFXTogglesMenu(cPowerUpFXTogglesMenu* self);
-extern "C" void* cSnowfallTogglesMenu_cSnowfallTogglesMenu(cSnowfallTogglesMenu* self);
-extern "C" void* cSplashTogglesMenu_cSplashTogglesMenu(cSplashTogglesMenu* self);
-extern "C" void* cTubeMenu_cTubeMenu(cTubeMenu* self);
-extern "C" void* cPathArrowMenu_cPathArrowMenu(cPathArrowMenu* self);
+extern "C" void* __18cRenderTogglesMenu(cRenderTogglesMenu* self);
+extern "C" void* __22cVisualEffectsTestMenu(cVisualEffectsTestMenu* self);
+extern "C" void* __14cLightGlowMenu(cLightGlowMenu* self);
+extern "C" void* __11cPlantsMenu(cPlantsMenu* self);
+extern "C" void* __13cDepthFogMenu(cDepthFogMenu* self);
+extern "C" void* __14cHeightFogMenu(cHeightFogMenu* self);
+extern "C" void* __17cDetailSystemMenu(cDetailSystemMenu* self);
+extern "C" void* __15cScreenTintMenu(cScreenTintMenu* self);
+extern "C" void* __11cShadowMenu(cShadowMenu* self);
+extern "C" void* __16cSnowSurfaceMenu(cSnowSurfaceMenu* self);
+extern "C" void* __15cBoardTrailMenu(cBoardTrailMenu* self);
+extern "C" void* __10cFlagsMenu(cFlagsMenu* self);
+extern "C" void* __21cPowerUpFXTogglesMenu(cPowerUpFXTogglesMenu* self);
+extern "C" void* __20cSnowfallTogglesMenu(cSnowfallTogglesMenu* self);
+extern "C" void* __18cSplashTogglesMenu(cSplashTogglesMenu* self);
+extern "C" void* __9cTubeMenu(cTubeMenu* self);
+extern "C" void* __14cPathArrowMenu(cPathArrowMenu* self);
 
 // cPlantsMenu's destructor, inlined here (no out-of-line copy is called).
 static inline void cPlantsMenu_dtor(void* vself)
@@ -2083,23 +2083,23 @@ extern "C" void __sti__visualeffectsmenu_cpp(int init, int prio)
             kNullNameField_visualeffectsmenu_word1 = 0;
             kNullNameField_visualeffectsmenu = 0;
             WPR_CONSTRUCT(visualeffectsmenu);
-            cRenderTogglesMenu_cRenderTogglesMenu((cRenderTogglesMenu*)__RenderTogglesMenu);
-            cVisualEffectsTestMenu_cVisualEffectsTestMenu((cVisualEffectsTestMenu*)__VisualEffectsTestMenu);
-            cLightGlowMenu_cLightGlowMenu((cLightGlowMenu*)__LightGlowMenu);
-            cPlantsMenu_cPlantsMenu((cPlantsMenu*)__PlantsMenu);
-            cDepthFogMenu_cDepthFogMenu((cDepthFogMenu*)__DepthFogMenu);
-            cHeightFogMenu_cHeightFogMenu((cHeightFogMenu*)__HeightFogMenu);
-            cDetailSystemMenu_cDetailSystemMenu((cDetailSystemMenu*)__DetailSystemMenu);
-            cScreenTintMenu_cScreenTintMenu((cScreenTintMenu*)__ScreenTintMenu);
-            cShadowMenu_cShadowMenu((cShadowMenu*)__ShadowMenu);
-            cSnowSurfaceMenu_cSnowSurfaceMenu((cSnowSurfaceMenu*)__SnowSurfaceMenu);
-            cBoardTrailMenu_cBoardTrailMenu((cBoardTrailMenu*)__BoardTrailMenu);
-            cFlagsMenu_cFlagsMenu((cFlagsMenu*)__FlagsMenu);
-            cPowerUpFXTogglesMenu_cPowerUpFXTogglesMenu((cPowerUpFXTogglesMenu*)__PowerUpFXTogglesMenu);
-            cSnowfallTogglesMenu_cSnowfallTogglesMenu((cSnowfallTogglesMenu*)__SnowfallTogglesMenu);
-            cSplashTogglesMenu_cSplashTogglesMenu((cSplashTogglesMenu*)__SplashTogglesMenu);
-            cTubeMenu_cTubeMenu((cTubeMenu*)__TubeMenu);
-            cPathArrowMenu_cPathArrowMenu((cPathArrowMenu*)__PathArrowMenu);
+            __18cRenderTogglesMenu((cRenderTogglesMenu*)__RenderTogglesMenu);
+            __22cVisualEffectsTestMenu((cVisualEffectsTestMenu*)__VisualEffectsTestMenu);
+            __14cLightGlowMenu((cLightGlowMenu*)__LightGlowMenu);
+            __11cPlantsMenu((cPlantsMenu*)__PlantsMenu);
+            __13cDepthFogMenu((cDepthFogMenu*)__DepthFogMenu);
+            __14cHeightFogMenu((cHeightFogMenu*)__HeightFogMenu);
+            __17cDetailSystemMenu((cDetailSystemMenu*)__DetailSystemMenu);
+            __15cScreenTintMenu((cScreenTintMenu*)__ScreenTintMenu);
+            __11cShadowMenu((cShadowMenu*)__ShadowMenu);
+            __16cSnowSurfaceMenu((cSnowSurfaceMenu*)__SnowSurfaceMenu);
+            __15cBoardTrailMenu((cBoardTrailMenu*)__BoardTrailMenu);
+            __10cFlagsMenu((cFlagsMenu*)__FlagsMenu);
+            __21cPowerUpFXTogglesMenu((cPowerUpFXTogglesMenu*)__PowerUpFXTogglesMenu);
+            __20cSnowfallTogglesMenu((cSnowfallTogglesMenu*)__SnowfallTogglesMenu);
+            __18cSplashTogglesMenu((cSplashTogglesMenu*)__SplashTogglesMenu);
+            __9cTubeMenu((cTubeMenu*)__TubeMenu);
+            __14cPathArrowMenu((cPathArrowMenu*)__PathArrowMenu);
         } else {
             cPathArrowMenu__cPathArrowMenu((cPathArrowMenu*)__PathArrowMenu, 2);
             cTubeMenu_dtor(__TubeMenu);
@@ -2164,7 +2164,7 @@ extern "C" void cVisualEffectsMainMenu__cVisualEffectsMainMenu(cVisualEffectsMai
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cRenderTogglesMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__18cRenderTogglesMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Render Toggles Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2180,7 +2180,7 @@ void cRenderTogglesMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cRenderTogglesMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__18cRenderTogglesMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Render Toggles Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2192,7 +2192,7 @@ void cRenderTogglesMenu::onLoseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cVisualEffectsTestMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__22cVisualEffectsTestMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Visual Effects Test Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2208,7 +2208,7 @@ void cVisualEffectsTestMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cVisualEffectsTestMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__22cVisualEffectsTestMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Visual Effects Test Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2254,7 +2254,7 @@ extern "C" void cPlantsMenu__cPlantsMenu(cPlantsMenu* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cPlantsMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__11cPlantsMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Plants Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2270,7 +2270,7 @@ void cPlantsMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cPlantsMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__11cPlantsMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Plants Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2282,7 +2282,7 @@ void cPlantsMenu::onLoseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cLightGlowMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__14cLightGlowMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Light Glow Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2298,7 +2298,7 @@ void cLightGlowMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cLightGlowMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__14cLightGlowMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Light Glow Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2310,7 +2310,7 @@ void cLightGlowMenu::onLoseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cDepthFogMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__13cDepthFogMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Depth Fog Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2326,7 +2326,7 @@ void cDepthFogMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cDepthFogMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__13cDepthFogMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Depth Fog Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2363,7 +2363,7 @@ extern "C" void cHeightFogMenu__cHeightFogMenu(cHeightFogMenu* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cHeightFogMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__14cHeightFogMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Height Fog Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2379,7 +2379,7 @@ void cHeightFogMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cHeightFogMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__14cHeightFogMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Height Fog Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2424,7 +2424,7 @@ extern "C" void cDetailSystemMenu__cDetailSystemMenu(cDetailSystemMenu* self, in
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cDetailSystemMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__17cDetailSystemMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Detail System Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2440,7 +2440,7 @@ void cDetailSystemMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cDetailSystemMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__17cDetailSystemMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Detail System Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2483,7 +2483,7 @@ extern "C" void cShellRendererMenu__cShellRendererMenu(cShellRendererMenu* self,
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cShellRendererMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__18cShellRendererMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Shell Renderer Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2497,7 +2497,7 @@ void cShellRendererMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cShellRendererMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__18cShellRendererMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Shell Renderer Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2509,7 +2509,7 @@ void cShellRendererMenu::onLoseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cScreenTintMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__15cScreenTintMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Screen Tint Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2525,7 +2525,7 @@ void cScreenTintMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cScreenTintMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__15cScreenTintMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Screen Tint Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2568,7 +2568,7 @@ extern "C" void cShadowMenu__cShadowMenu(cShadowMenu* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cShadowMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__11cShadowMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Shadow Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2584,7 +2584,7 @@ void cShadowMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cShadowMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__11cShadowMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Shadow Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2625,7 +2625,7 @@ extern "C" void cSnowSurfaceMenu__cSnowSurfaceMenu(cSnowSurfaceMenu* self, int f
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cSnowSurfaceMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__16cSnowSurfaceMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Snow Surface Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2641,7 +2641,7 @@ void cSnowSurfaceMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cSnowSurfaceMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__16cSnowSurfaceMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Snow Surface Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2653,7 +2653,7 @@ void cSnowSurfaceMenu::onLoseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cBoardTrailMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__15cBoardTrailMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Board Trail Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2669,7 +2669,7 @@ void cBoardTrailMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cBoardTrailMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__15cBoardTrailMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Board Trail Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2705,7 +2705,7 @@ extern "C" void cFlagsMenu__cFlagsMenu(cFlagsMenu* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cFlagsMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__10cFlagsMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Flags Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2721,7 +2721,7 @@ void cFlagsMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cFlagsMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__10cFlagsMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Flags Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2733,7 +2733,7 @@ void cFlagsMenu::onLoseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cPowerUpFXTogglesMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__21cPowerUpFXTogglesMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "PowerUpFXToggles Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2749,7 +2749,7 @@ void cPowerUpFXTogglesMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cPowerUpFXTogglesMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__21cPowerUpFXTogglesMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "PowerUpFXToggles Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2761,7 +2761,7 @@ void cPowerUpFXTogglesMenu::onLoseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cSnowfallTogglesMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__20cSnowfallTogglesMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Snowfall Toggles" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2777,7 +2777,7 @@ void cSnowfallTogglesMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cSnowfallTogglesMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__20cSnowfallTogglesMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Snowfall Toggles" debug menu: the base cMenu::onLoseFocus.
@@ -2789,7 +2789,7 @@ void cSnowfallTogglesMenu::onLoseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cSplashTogglesMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__18cSplashTogglesMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the splash toggles menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2803,7 +2803,7 @@ void cSplashTogglesMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cSplashTogglesMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__18cSplashTogglesMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the splash toggles menu: the base cMenu::onLoseFocus.
@@ -2843,7 +2843,7 @@ extern "C" void cTubeMenu__cTubeMenu(cTubeMenu* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cTubeMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__9cTubeMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Tube Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2859,7 +2859,7 @@ void cTubeMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cTubeMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__9cTubeMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Tube Menu" debug menu: the base cMenu::onLoseFocus.
@@ -2871,7 +2871,7 @@ void cTubeMenu::onLoseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cPathArrowMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onGainFocus__14cPathArrowMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "PathArrow Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -2887,7 +2887,7 @@ void cPathArrowMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/visualeffectsmenu", cPathArrowMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/visualeffectsmenu", onLoseFocus__14cPathArrowMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "PathArrow Menu" debug menu: the base cMenu::onLoseFocus.

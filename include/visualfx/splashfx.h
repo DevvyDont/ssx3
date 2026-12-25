@@ -5,12 +5,12 @@
 // cSplashManager: the camera snow-splash effect of one view - snow drops (tDrop) and ice crystals (tCrystal) drawn on
 // the screen when the camera moves through falling snow or a rider's impact spray reaches it ("Camera Snow Splash
 // Effects"; tuned by the static cSplashToggles, the "SplashToggles" debug menu). A scene node (cObjNode) in a bucket:
-// cGame_load builds one per view; cGame_getSplashManager(i) returns it. EA's source:
+// cGame::load builds one per view; cGame::getSplashManager(i) returns it. EA's source:
 // d:/ssx/code/source/visualfx/splashfx.cpp (the preview keeps that path next to the "SplashToggles" tag and the
 // _vt$14cSplashManager / _vt$14cSplashToggles vtables); retail: splat unit visualfx/splashfx (tDrop_tDrop 0x002F2588 ..
 // cSplashManager_ReportSnowfall 0x002F4330).
 //
-// Size 0x1030: [R] cGame_load: cMemMan_alloc(0x1030, "cSplashManager") + cSplashManager_cSplashManager(p, bucket 2,
+// Size 0x1030: [R] cGame::load: cMemMan_alloc(0x1030, "cSplashManager") + cSplashManager_cSplashManager(p, bucket 2,
 // view); the ctor builds 30 tDrop of 0x3C from +0x1C and 30 tCrystal of 0x4C from +0x724 (= 0x1C + 30 * 0x3C) and
 // zeroes 0x100C..0x1024 (0x724 + 30 * 0x4C = 0x100C). [O] On Tour's is 0x14F0 (16-aligned t4Vector/tARGB in its drops
 // and crystals, a 0xC-byte cObjNode); member order is the same.

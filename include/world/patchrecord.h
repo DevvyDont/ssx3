@@ -23,7 +23,7 @@
 
 struct tPatchRecord {
     nash_Node m_iIntersect;         // 0x000 [O] int m_iIntersect[2] (typed as tInstanceRecord's); [U] the nash link:
-                                    //       FrustumIntersector_AddAllPatchesInside walks a cell's patch list
+                                    //       FrustumIntersector::AddAllPatchesInside walks a cell's patch list
                                     //       (nodesinside[1]) through next
     short m_sSurfaceType;           // 0x008 [O]; [U] terrainIntersect (src/intersect/worldsphtree.cpp, view
                                     //       sTriObj_333EF8 id) copies it into the hit's surface type

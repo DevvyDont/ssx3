@@ -6,7 +6,8 @@
 // d:/ssx/code/source/visualfx/fog.cpp: the preview's asserts pair the sort comparator cFogParticleMan__FogSortFuc with it; retail
 // unit visualfx/fog, plus the two destructors in src/visualfx/worldlightman.cpp). One instance, cGame::FogMan
 // (main/game.h +0x18): cMemMan_alloc(0x3010, "cPS2FogParticleMan") + cFogParticleMan ctor cFogParticleMan_cFogParticleMan + the
-// cPS2FogParticleMan vtable cPS2FogParticleMan_vtbl stored inline + 256 sprites constructed at +0x10 (cGame_loadTrack).
+// cPS2FogParticleMan vtable cPS2FogParticleMan_vtbl stored inline + 256 sprites constructed at +0x10
+// (cGame::loadTrack).
 //   cFogParticleMan     0x8 (On Tour 0x8): miNumSphere + vptr. Vtable cFogParticleMan_vtbl: 1 dtor cFogParticleMan__cFogParticleMan, 2
 //                       addFogInstance and 3 platformrender pure (__pure_virtual). render (cFogParticleMan_render) is
 //                       non-virtual. Static mSortKey = cFogParticleMan_mSortKey (0x800 bytes: 256 tFogSortKey; On Tour has 128).
@@ -43,7 +44,7 @@ struct tFogSprite {
     float mColour[4];               // 0x020 [U] addFogInstance: {alpha, r, g, b} * 128 (GS colour scale);
                                     //       platformrender packs them
 
-    // [R] cGame_loadTrack runs the empty constructor loop over cPS2FogParticleMan's 256 sprites.
+    // [R] cGame::loadTrack runs the empty constructor loop over cPS2FogParticleMan's 256 sprites.
     tFogSprite() {}
 };
 
@@ -81,11 +82,11 @@ struct cPS2FogParticleMan : cFogParticleMan {
     // inherited from cFogParticleMan (0x000-0x007): miNumSphere, the vptr (0x004)
     char unk_008[0x8];              // 0x008 padding (On Tour's cPSPFogParticleMan keeps m_drawState here; retail has
                                     //       nothing: the sprite array is 16-aligned)
-    tFogSprite mSprites[256];       // 0x010 [R] cGame_loadTrack constructs 256 x 0x30 at +0x10 (alloc 0x3010); [U]
+    tFogSprite mSprites[256];       // 0x010 [R] cGame::loadTrack constructs 256 x 0x30 at +0x10 (alloc 0x3010); [U]
                                     //       addFogInstance writes [miNumSphere++] (no bound check), platformrender
                                     //       reads [mSortKey[i].mIdx]
 
-    // [R] cGame_loadTrack inlines it: the base constructor (out of line), cPS2FogParticleMan_vtbl, the sprites' loop.
+    // [R] cGame::loadTrack inlines it: the base constructor (out of line), cPS2FogParticleMan_vtbl, the sprites' loop.
     cPS2FogParticleMan() {}
 
     // The cFogParticleMan virtuals it overrides (cPS2FogParticleMan_vtbl slots 1-3).

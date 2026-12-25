@@ -12,8 +12,8 @@
 //   [P] the July 2003 preview's inline accessors (getBE = lw 0x54 ... getFELocale = lw 0x68; Inputs 0x80,
 //       InputMaps 0x88, getGameManager 0x90, getUserName 0x94, getNetMan 0xA0, GetFEAsyncManager 0xC4), which
 //       retail moved by a constant per block (+0x24 up to FELocale, +0x30 from InputPads to NetMan);
-//   [R] retail's own code: cSSXApp_cSSXApp and cSSXApp_init store each subsystem with its allocation tag
-//       ("InputPad", "loadicon", "LoadIndicator", "FEAsyncManager"; cConsoleConfig_construct, cGameModeMan_getGM);
+//   [R] retail's own code: cSSXApp_cSSXApp and cSSXApp::init store each subsystem with its allocation tag
+//       ("InputPad", "loadicon", "LoadIndicator", "FEAsyncManager"; cConsoleConfig_construct, cGameModeMan::getGM);
 //   [U] how retail code uses the field (which class's functions receive it).
 // On Tour's layout differs before Game (it adds three Apt UI members) and keeps one input per player
 // (getNumInputs is 2 in SSX 3). Unnamed fields are unk_XXX; rename only with evidence, and say which kind.
@@ -57,7 +57,7 @@ struct cSSXApp : cAppMan {
     cBE* BE;                             // 0x078 [P] getBE; [U] passed to cBE_getInterface
     cFE* RealFE;                         // 0x07C [P] getRealFE; [U] +0xB0 is cFE::mRiderManager (as in On Tour)
     cDebugFE* DebugFE;                   // 0x080 [P] getDebugFE
-    cGame* Game;                         // 0x084 [P] getGame; [U] passed to cGame_exit, cGame_partialRestart
+    cGame* Game;                         // 0x084 [P] getGame; [U] passed to cGame_exit, cGame::partialRestart
     cUIFontInterface* Fonts;             // 0x088 [U] stored into cUIEngine::mpFontInterface (+0x8)
     cFELocale* FELocale;                 // 0x08C [P] getFELocale; [U] passed to util/locale's functions
     cAnimDataBase* AnimDataBase;         // 0x090 On Tour member order (between FELocale and ConsoleConfig)
@@ -69,14 +69,14 @@ struct cSSXApp : cAppMan {
     cInputPad* InputPads[2];             // 0x0A8 [R] init: one 0x2A4-byte "InputPad" per player
     cInput* Inputs[2];                   // 0x0B0 [P] getInput(i)
     cInputMap* InputMaps[2];             // 0x0B8 [P] getInputMap(i)
-    cGameModeMan* GameModeMan;           // 0x0C0 [P] getGameManager; [R] init stores cGameModeMan_getGM()
+    cGameModeMan* GameModeMan;           // 0x0C0 [P] getGameManager; [R] init stores cGameModeMan::getGM()
     cBXString UserName;                  // 0x0C4 [P] getUserName: a cBXString (4 bytes: its text pointer)
     cBXString Password;                  // 0x0C8 [P] getPassword: a cBXString
     cBXString CommandLineTrack;          // 0x0CC On Tour member order: a cBXString (the ctor sets all three)
     cNetMan* NetMan;                     // 0x0D0 [P] getNetMan
     // Big-file handles (FILESYS_addbigsync's out handle; purge closes each with FILESYS_delbigsync). [R] zeroed by the
-    // constructor; [U] cSSXApp_initload opens the named file into each; [O] On Tour's members of the same names, in the
-    // same order (int handles, 4 bytes lower there like NetMan).
+    // constructor; [U] cSSXApp::initload opens the named file into each; [O] On Tour's members of the same names, in
+    // the same order (int handles, 4 bytes lower there like NetMan).
     int mAudioBigFile;                   // 0x0D4 [O]; [U] "data/audio/audio.big" (when present)
     int mMusicBigFile;                   // 0x0D8 [O]; [U] "data/audio/music.big" (when present)
     int mMusic2BigFile;                  // 0x0DC [O]; [U] "data/audio/music2.big" (when present)
@@ -89,46 +89,46 @@ struct cSSXApp : cAppMan {
     cFEAsyncManager* mFEAsyncManager;    // 0x11C [P] GetFEAsyncManager; [R] init: new ("FEAsyncManager")
 
     // Methods bound to their retail symbols by asm labels.
-    void init(int argc, char** argv) __asm__("cSSXApp_init");
+    void init(int argc, char** argv);
 #if !RETAIL_VTABLES
     // Host build: the constructor retail has only as the C function cSSXApp_cSSXApp (main/ssxapp).
     cSSXApp();
 #endif
-    cInputMap* loadInputMap(const char* path) __asm__("cSSXApp_loadInputMap");   // [O] cInputMap* loadInputMap(fn)
-    void initload() __asm__("cSSXApp_initload");                                  // [O]
-    void activateBEOptions() __asm__("cSSXApp_activateBEOptions");                // [O]
-    void parseCommandLine(int argc, char** argv) __asm__("cSSXApp_parseCommandLine");
-    bool preUpdate() __asm__("cSSXApp_preUpdate");
-    void purge() __asm__("cSSXApp_purge");
-    void startGameLoad() __asm__("cSSXApp_startGameLoad");
-    void startFELoad() __asm__("cSSXApp_startFELoad");
-    void initLocale() __asm__("cSSXApp_initLocale");
-    cBE* getBE() __asm__("cSSXApp_getBE");
-    cFE* getRealFE() __asm__("cSSXApp_getRealFE");
-    cDebugFE* getDebugFE() __asm__("cSSXApp_getDebugFE");
-    cGame* getGame() __asm__("cSSXApp_getGame");
-    cUIFontInterface* getFonts() __asm__("cSSXApp_getFonts");
-    cFELocale* getFELocale() __asm__("cSSXApp_getFELocale");
-    cInput* getInput(int index) __asm__("cSSXApp_getInput");
-    cInputMap* getInputMap(int index) __asm__("cSSXApp_getInputMap");
-    cGameModeMan* getGameManager() __asm__("cSSXApp_getGameManager");
-    cNetMan* getNetMan() __asm__("cSSXApp_getNetMan");
-    cConsoleConfig* getConsoleConfig() __asm__("cSSXApp_getConsoleConfig");
-    cLoadIndicator* getLoadIndicator() __asm__("cSSXApp_getLoadIndicator");
-    int getLoadIconTextureID() const __asm__("cSSXApp_getLoadIconTextureID");
-    void setLoadIconTextureID(int textureId) __asm__("cSSXApp_setLoadIconTextureID");
-    void endFE() __asm__("cSSXApp_endFE");
-    void endGame() __asm__("cSSXApp_endGame");
-    bool InGame() __asm__("cSSXApp_InGame");
-    int InFE() __asm__("cSSXApp_InFE");
-    cFEAsyncManager* GetFEAsyncManager() __asm__("cSSXApp_GetFEAsyncManager");
-    void loadexecpurge() __asm__("cSSXApp_loadexecpurge__FPv");
+    cInputMap* loadInputMap(const char* path);   // [O] cInputMap* loadInputMap(fn)
+    void initload();                                  // [O]
+    void activateBEOptions();                // [O]
+    void parseCommandLine(int argc, char** argv);
+    bool preUpdate();
+    void purge();
+    void startGameLoad();
+    void startFELoad();
+    void initLocale();
+    cBE* getBE();
+    cFE* getRealFE();
+    cDebugFE* getDebugFE();
+    cGame* getGame();
+    cUIFontInterface* getFonts();
+    cFELocale* getFELocale();
+    cInput* getInput(int index);
+    cInputMap* getInputMap(int index);
+    cGameModeMan* getGameManager();
+    cNetMan* getNetMan();
+    cConsoleConfig* getConsoleConfig();
+    cLoadIndicator* getLoadIndicator();
+    int getLoadIconTextureID() const;
+    void setLoadIconTextureID(int textureId);
+    void endFE();
+    void endGame();
+    bool InGame();
+    int InFE();
+    cFEAsyncManager* GetFEAsyncManager();
+    void loadexecpurge();
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual int flush() __asm__("cSSXApp_flush__Fv");
-    virtual void timerCallback() __asm__("cSSXApp_timerCallback__Fv");
-    void* getMCManager() __asm__("cSSXApp_getMCManager");
-    static void hasMCManager() __asm__("cSSXApp_hasMCManager");
-    static int getNumInputs() __asm__("cSSXApp_getNumInputs");
+    virtual int flush();
+    virtual void timerCallback();
+    void* getMCManager();
+    static void hasMCManager();
+    static int getNumInputs();
 
     static char* modelBigFileName __asm__("cSSXApp_modelBigFileName");
     static char* rewardsBigFileName __asm__("cSSXApp_rewardsBigFileName");

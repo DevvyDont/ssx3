@@ -141,7 +141,7 @@ struct cMeshAnimFrame : public cAnimFrame {
     void* cMeshAnimFrame1() __asm__("cMeshAnimFrame_cMeshAnimFrame1");
     void init() __asm__("cMeshAnimFrame_init");
     void transform(const t4Matrix& xform) __asm__("cMeshAnimFrame_transform");
-    // [R] cAnimNode's destructor and tCrowdBlock3d_freeAnimation free the new[] block (count cookie 0x10 bytes
+    // [R] cAnimNode's destructor and tCrowdBlock3d::freeAnimation free the new[] block (count cookie 0x10 bytes
     // before the array) with cMemMan_free.
     static void operator delete[](void* p) { cMemMan_free(p); }
 };

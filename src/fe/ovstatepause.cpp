@@ -79,7 +79,7 @@ extern char* str_H_J[];
  *
  * Options come from the state's list (mPauseMenuOptions, mPauseMenuNumOptions entries): return, restart event, options,
  * audio, quit, give up, challenge and competition quits, session, transport, messages. In game state 0xB give up is
- * disabled; offline, when cGame_canUserActivatePauseMenu() fails or a controller is unplugged, only return stays
+ * disabled; offline, when cGame::canUserActivatePauseMenu() fails or a controller is unplugged, only return stays
  * enabled. Restores the last selection.
  */
 void cOVTemplate_PauseMenu::onCreateScreen()
@@ -667,7 +667,7 @@ INCLUDE_ASM("fe/ovstatepause", onCreateScreen__21cOVState_PAUSE_ONLINE);
  * Online pause overlay: fills in its menu items before the pause menu screen is built.
  *
  * Uses the three items of gOnlinePauseMenu (On Tour gOnlinePauseMenu), or the two of gSystemInitiatedPauseMenu (gSystemInitiatedPauseMenu)
- * when cGame_canUserActivatePauseMenu (On Tour cGame::canUserActivatePauseMenu) returns 0; copies them to +0x9C with the count at
+ * when cGame::canUserActivatePauseMenu (On Tour cGame::canUserActivatePauseMenu) returns 0; copies them to +0x9C with the count at
  * +0xBC, sets +0x110 to 6 and runs cOVTemplate_PauseMenu::onCreateScreen.
  */
 void cOVState_PAUSE_ONLINE::onCreateScreen()

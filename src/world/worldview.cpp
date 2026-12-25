@@ -507,7 +507,7 @@ INCLUDE_ASM("world/worldview", cWorldView_unloadSection);
  *
  * Loaded and Active sections go to UnLoadQueue and a LoadQueue section goes back to Empty; a section still Loading
  * refuses (returns 0). Empty, UnLoadQueue and UnLoading are left as they are. An index past m_uiNumSections, or no
- * mp_Hdr, also returns 1. Called by cSectionMan_update.
+ * mp_Hdr, also returns 1. Called by cSectionMan::update.
  *
  * @param idx  the section id
  * @return false while the section is loading, else true

@@ -19,7 +19,7 @@
 // Base: cFE (On Tour 0x33C0; retail 0xB5AB0: cFE::cFE writes up to mFXLoader at 0xB5AA0 and the class is 16-byte
 // aligned by cSimpleCamera's t4Matrix, so 0xB5AA4 ... 0xB5AAF is tail padding; nothing reads it) : cFadeScreen (On Tour
 // 0xC;
-// [R] cFadeScreen_cFadeScreen stores cFadeScreen_vtbl at 0x0, 0.2f at 0x4 and 0 at 0x8: the vptr is at 0 in retail).
+// [R] cFadeScreen::cFadeScreen stores cFadeScreen_vtbl at 0x0, 0.2f at 0x4 and 0 at 0x8: the vptr is at 0 in retail).
 // Vtables: cRealFE_vtbl (0x0046D7C0, 8 slots: 1 dtor, 2 load, 3 purge, 4 loseFocus, 5 gainFocus, 6 update, 7 render,
 // 8 loadStartState), cFE_vtbl in cFE::cFE / cFE__cFE.
 //
@@ -32,7 +32,7 @@
 // (fe/feridermanager.h); the other embedded objects (the bolt file manager, cConnMan, cGameConnMan) are raw regions
 // sized from the ctors' offsets.
 // Evidence tags:
-//   [R] retail's constructors cRealFE::cRealFE / cFE::cFE / cFadeScreen_cFadeScreen, destructors and the allocation
+//   [R] retail's constructors cRealFE::cRealFE / cFE::cFE / cFadeScreen::cFadeScreen, destructors and the allocation
 //   size;
 //   [P] the July 2003 preview's inline accessors (getUI__3cFE, getCamera__3cFE, getRiderManager__3cFE,
 //       getBoltFileManager__3cFE, getConnMan__7cRealFE, getGameConnMan__7cRealFE): names, and retail's copies return
@@ -77,15 +77,15 @@ RETAIL_VTABLE_ALIAS("_vt$9cFECamera", "cFECamera_vtbl")
 //       0xB5AA0 and the class is 16-byte aligned (cSimpleCamera's t4Matrix), so 0xB5AA4 ... 0xB5AAF is tail padding
 //       (see cRealFE above);
 //   [O] On Tour's class is 0x33C0 (a smaller cFERiderManager and no bolt file manager).
-// Base: cFadeScreen (main/fadescreen.h, 0xC) : cAppModule (the vptr). cFE::cFE runs cFadeScreen_cFadeScreen and stores
-// cFE_vtbl (0x0046D878, 7 slots: 1 dtor cFE__cFE, 2 / 7 func_00411530, 3 cAppModule::purge, 4 cFadeScreen_loseFocus,
-// 5 cAppModule::gainFocus, 6 cFadeScreen_update); cFE__cFE stores it again and ends with cAppModule's cAppModule_vtbl.
+// Base: cFadeScreen (main/fadescreen.h, 0xC) : cAppModule (the vptr). cFE::cFE runs cFadeScreen::cFadeScreen and stores
+// cFE_vtbl (0x0046D878, 7 slots: 1 dtor cFE__cFE, 2 / 7 func_00411530, 3 cAppModule::purge, 4 cFadeScreen::loseFocus,
+// 5 cAppModule::gainFocus, 6 cFadeScreen::update); cFE__cFE stores it again and ends with cAppModule's cAppModule_vtbl.
 // A real C++ class (see cRealFE below); the embedded objects are raw regions (as in cRealFE). Evidence tags: [R]
 // cFE::cFE / cFE__cFE; [P] the July 2003 preview's inline getters (see cRealFE); [U] how retail code uses the field;
 // [O] SSX On Tour's DWARF (class cFE, cFadeScreen): names, types and order.
 struct cFE : public cFadeScreen {
     //   the vptr 0x000 [R] cFadeScreen_vtbl, then cFE_vtbl (cFE::cFE); cFE_vtbl, then cAppModule_vtbl (cFE__cFE)
-    //   FadeTimer 0x004 [O]; [R] cFadeScreen_cFadeScreen 0.2
+    //   FadeTimer 0x004 [O]; [R] cFadeScreen::cFadeScreen 0.2
     //   IsEnding 0x008 [O] (bool, a word); [R] 0
     // --- cFE
     cUIEngine* mpUI;                // 0x00C [O][P] getUI; [R] cFE::cFE: cMemMan_alloc(0x70, "UIEngine") +
@@ -126,7 +126,7 @@ RETAIL_VTABLE_ALIAS("_vt$3cFE", "cFE_vtbl")
 
 struct cRealFE : public cFE {
     //   the vptr 0x000 [R] cFadeScreen_vtbl, cFE_vtbl, then cRealFE_vtbl (ctors and dtors)
-    //   FadeTimer 0x004 [O]; [R] cFadeScreen_cFadeScreen stores 0.2f
+    //   FadeTimer 0x004 [O]; [R] cFadeScreen::cFadeScreen stores 0.2f
     //   IsEnding 0x008 [O] (bool); [R] 0; [U] cRealFE::update stores 1 instead of updating the UI while SSXApp + 0x4 is
     //       set
     // cFE's members (On Tour 0x33C0; retail 0xB5AB0), with cRealFE's notes on them:

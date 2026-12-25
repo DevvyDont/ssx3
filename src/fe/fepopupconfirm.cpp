@@ -28,9 +28,9 @@ extern "C" void initPopup__15cFEPopupConfirmPUsiiiii(cFEPopupConfirm* self, void
 /**
  * Constructs a confirmation popup: builds the cScreenPopup base, picks its background, then runs initPopup().
  *
- * The background (info.meBackgroundType, +0x17C) is 1 (blue) while cFEPopupConfirm::mUsePreFE is 0 (cSSXApp_startFELoad
- * clears it, so probably in the front end), else 2 (black) with layer offset 4 (info.miLayerOffset, +0x14C),
- * which initPopup() then overwrites with @p layerOffset.
+ * The background (info.meBackgroundType, +0x17C) is 1 (blue) while cFEPopupConfirm::mUsePreFE is 0
+ * (cSSXApp::startFELoad clears it, so probably in the front end), else 2 (black) with layer offset 4
+ * (info.miLayerOffset, +0x14C), which initPopup() then overwrites with @p layerOffset.
  *
  * @param engine  the UI engine (On Tour pEngine)
  * @param owner  the parent state (On Tour pParentState)

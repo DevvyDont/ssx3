@@ -5,9 +5,9 @@
 // cBezierMan: the abstract Bezier patch manager - the base of cPS2BezierMan (render/ps2bezierman.h), which does all the
 // work (patch queues, LODs, VIF caches, drawing). The base keeps the patch distance and the vptr.
 // cBezierMan::TheBezierMan (retail cBezierMan_TheBezierMan, gp+0x1158) is the singleton: the ctor sets it, the dtor
-// clears it, cBezierMan_getBezierMan returns it; cGame_gainFocus, cGame_renderPatches, patchLodContext_begin and
-// cPS2DeferManager_writeVu1ProgramSetup read it. cBezierMan_construct__Fv (On Tour cBezierMan::construct,
-// render/ps2bezierman) creates the PS2 manager: cMemMan_alloc(0x9C90, "PS2BezierMan") +
+// clears it, cBezierMan_getBezierMan returns it; cGame::gainFocus, cGame::renderPatches,
+// cPatchLodContext::cPatchLodContext and cPS2DeferManager_writeVu1ProgramSetup read it. cBezierMan_construct__Fv (On
+// Tour cBezierMan::construct, render/ps2bezierman) creates the PS2 manager: cMemMan_alloc(0x9C90, "PS2BezierMan") +
 // cPS2BezierMan_cPS2BezierMan__FPv.
 // EA's source path is not in the preview's strings; the header name follows the unit, render/ps2bezierman.cpp.
 //
@@ -45,7 +45,7 @@ struct cBezierMan {
                                      //     (slots 20 / 19); no ctor initialises it
     // vptr at 0x4: [R] cBezierMan_cBezierMan / the destructor store cBezierMan_vtbl, cPS2BezierMan's ctor / dtor its
     //     own (cPS2BezierMan_vtbl); [U] cBezierMan_AddPatch, cPS2BezierMan_AddPatch,
-    //     cPS2BezierMan_invokeClearPatches, cGame_gainFocus, cGame_renderPatches call through it
+    //     cPS2BezierMan_invokeClearPatches, cGame::gainFocus, cGame::renderPatches call through it
 
     cBezierMan() __asm__("cBezierMan_cBezierMan");
 

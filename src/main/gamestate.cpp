@@ -53,7 +53,7 @@
 #include "main/ssxappdtor.h"
 
 //100%
-INCLUDE_ASM("main/gamestate", cGameState_gotoNextState);
+INCLUDE_ASM("main/gamestate", gotoNextState__10cGameState);
 #ifdef SKIP_ASM
 /**
  * Switches the game to the state's next state (mNextState) with its startup flag, when one is set.
@@ -68,10 +68,10 @@ void cGameState::gotoNextState()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGameState_preloadNextState);
+INCLUDE_ASM("main/gamestate", preloadNextState__10cGameStatei);
 #ifdef SKIP_ASM
 /**
- * Asks the game to preload a game-flow state: calls cGame_setPreloadState() on cGameState::mpGame.
+ * Asks the game to preload a game-flow state: calls cGame::setPreloadState() on cGameState::mpGame.
  *
  * @param state  the game-flow state (eGFState)
  */
@@ -82,13 +82,13 @@ void cGameState::preloadNextState(int state)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGameState_writeToReplayFrame);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__10cGameStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the base game-state data into a replay frame: the state's first word.
  *
  * Writes 4 bytes from this state (mNextState, +0x0) through the stream's virtual slot 1 (write). Every game-flow
- * state's own writeToReplayFrame calls this (cGFEndState_writeToReplayFrame__FPv, cGFGateState_writeToReplayFrame__FPv,
+ * state's own writeToReplayFrame calls this (cGFEndState::writeToReplayFrame, cGFGateState::writeToReplayFrame,
  * ...).
  *
  * @param obj  the replay frame stream (On Tour cReplayFramePtr)
@@ -101,13 +101,13 @@ void cGameState::writeToReplayFrame(cReplayFramePtr* obj)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGameState_readFromReplayFrame);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__10cGameStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the base game-state data from a replay frame: the state's first word.
  *
  * Reads 4 bytes into this state (mNextState, +0x0) through the stream's virtual slot 2 (read); the mirror of
- * cGameState_writeToReplayFrame.
+ * cGameState::writeToReplayFrame.
  *
  * @param obj  the replay frame stream (On Tour cReplayFramePtr)
  * @return the stream read's result, passed through (On Tour's readFromReplayFrame returns nothing)
@@ -119,7 +119,7 @@ void cGameState::readFromReplayFrame(cReplayFramePtr* obj)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFEndState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__11cGFEndStatei);
 #ifdef SKIP_ASM
 /**
  * Switches the game to game-flow state 10 at its next state update: cGame_setState(cGameState::mpGame, 10, 0, 0).
@@ -133,7 +133,7 @@ void cGFEndState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFEndState_loseFocus__FPv);
+INCLUDE_ASM("main/gamestate", loseFocus__11cGFEndState);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the loseFocus slot of vtable cGFEndState_vtbl.
@@ -144,7 +144,7 @@ void cGFEndState::loseFocus()
 #endif
 
 //99.29%
-INCLUDE_ASM("main/gamestate", cGFEndState_writeToReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__11cGFEndStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the end game-flow state into a replay frame: only the base game-state part
@@ -159,7 +159,7 @@ void cGFEndState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //99.29%
-INCLUDE_ASM("main/gamestate", cGFEndState_readFromReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__11cGFEndStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the end game-flow state from a replay frame: only the base game-state part
@@ -174,7 +174,7 @@ void cGFEndState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //99.29%
-INCLUDE_ASM("main/gamestate", cGFEndWaitState_writeToReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__15cGFEndWaitStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the end-wait game-flow state into a replay frame: only the base game-state part
@@ -189,7 +189,7 @@ void cGFEndWaitState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //99.29%
-INCLUDE_ASM("main/gamestate", cGFEndWaitState_readFromReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__15cGFEndWaitStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the end-wait game-flow state from a replay frame: only the base game-state part
@@ -204,7 +204,7 @@ void cGFEndWaitState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFFinishlineState_cGFFinishlineState);
+INCLUDE_ASM("main/gamestate", __18cGFFinishlineState);
 #ifdef SKIP_ASM
 /**
  * Constructs the finish-line game-flow state (after the inline cGameState constructor): mNextState kGFSM_PostEvent (the
@@ -220,7 +220,7 @@ cGFFinishlineState::cGFFinishlineState()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFFinishlineState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__18cGFFinishlineStatei);
 #ifdef SKIP_ASM
 /**
  * Starts the finish-line state: ends the replay, clears the UI states and NIS list, and starts the 180-frame results
@@ -249,7 +249,7 @@ void cGFFinishlineState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFFinishlineState_update);
+INCLUDE_ASM("main/gamestate", update__18cGFFinishlineState);
 #ifdef SKIP_ASM
 // PORT: function-local `static const float` with a dynamic initializer (guard cGFFinishlineState_update_initFlag),
 // spelled with splat's globals; the const object's loads are loop-invariant (RTX_UNCHANGING).
@@ -280,7 +280,7 @@ static inline int isMode_233CD8(sRace_233CD8* r, int m)
  * (cSSXScriptEngine_AppendEndEventSequence()), sets mNextState (+0x0) to 12 when the list is not empty, calls
  * cBEAggressionInterface::regressAggression() on the aggression interface in race mode 0, and moves to sub-state 1. Sub-state 1: once the NIS list
  * is no longer playing (state 1), calls "finishov"'s handleEvent with (1, 0), hides load indicator bit 4 and moves to
- * 2. Sub-state 2: calls cGameState_gotoNextState() when the race's mode (+0x48) is 4 and its +0x49 flag is clear.
+ * 2. Sub-state 2: calls cGameState::gotoNextState() when the race's mode (+0x48) is 4 and its +0x49 flag is clear.
  * update slot of vtable cGFFinishlineState_vtbl.
  */
 void cGFFinishlineState::update()
@@ -365,7 +365,7 @@ void cGFFinishlineState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFFinishlineState_loseFocus);
+INCLUDE_ASM("main/gamestate", loseFocus__18cGFFinishlineState);
 #ifdef SKIP_ASM
 /**
  * Leaves the finish-line state: updates every game view's camera, starts NIS list 0 and sets the next state to 7.
@@ -392,12 +392,12 @@ void cGFFinishlineState::loseFocus()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("main/gamestate", cGFFinishlineState_writeToReplayFrame);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__18cGFFinishlineStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Finish-line state: saves its replay data.
  *
- * Writes the base game-state part (cGameState_writeToReplayFrame), then the words at +0x10 and +0x14 through the stream's
+ * Writes the base game-state part (cGameState::writeToReplayFrame), then the words at +0x10 and +0x14 through the stream's
  * virtual slot 1 (write).
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
@@ -411,12 +411,12 @@ void cGFFinishlineState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("main/gamestate", cGFFinishlineState_readFromReplayFrame);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__18cGFFinishlineStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Finish-line state: restores its replay data.
  *
- * Reads the base game-state part (cGameState_readFromReplayFrame), then the words at +0x10 and +0x14 through the stream's
+ * Reads the base game-state part (cGameState::readFromReplayFrame), then the words at +0x10 and +0x14 through the stream's
  * virtual slot 2 (read).
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
@@ -430,7 +430,7 @@ void cGFFinishlineState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFEventStartState_cGFEventStartState);
+INCLUDE_ASM("main/gamestate", __18cGFEventStartState);
 #ifdef SKIP_ASM
 /**
  * Constructs the event-start game-flow state (after the inline cGameState constructor): mNextState kGFSM_PreEvent (the
@@ -448,7 +448,7 @@ cGFEventStartState::cGFEventStartState()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFEventStartState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__18cGFEventStartStatei);
 #ifdef SKIP_ASM
 static inline int isMode4_2341D0()
 {
@@ -512,10 +512,10 @@ void cGFEventStartState::gainFocus(int mode)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFEventStartState_update);
+INCLUDE_ASM("main/gamestate", update__18cGFEventStartState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cGFEventStartState_ReadyEvent(cGFEventStartState* self);
+extern "C" void ReadyEvent__18cGFEventStartState(cGFEventStartState* self);
 void cAI_resolveRace(void* o) __asm__("resolveRace__3cAI");
 
 
@@ -630,7 +630,7 @@ void cGFEventStartState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFEventStartState_loseFocus);
+INCLUDE_ASM("main/gamestate", loseFocus__18cGFEventStartState);
 #ifdef SKIP_ASM
 extern void* cWScriptMan_TheWScriptMan;
 
@@ -693,7 +693,7 @@ void cGFEventStartState::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFEventStartState_ReadyEvent);
+INCLUDE_ASM("main/gamestate", ReadyEvent__18cGFEventStartState);
 #ifdef SKIP_ASM
 static inline int isState00234910(void* e, int s)
 {
@@ -706,7 +706,7 @@ static inline int isState00234910(void* e, int s)
  *
  * Each call is cSSXScriptEngine_PlayNISList(ScriptEngine, list, 1, 1), made only while the engine's +0x550
  * (mPlayingNISList) is keNISList_Num. Then +0x14 is 1 when mPlayingNISList is keNISList_AuxTransition, else 0.
- * cGFEventStartState_update() calls it.
+ * cGFEventStartState::update() calls it.
  */
 void cGFEventStartState::ReadyEvent()
 {
@@ -724,12 +724,12 @@ void cGFEventStartState::ReadyEvent()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("main/gamestate", cGFEventStartState_writeToReplayFrame);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__18cGFEventStartStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Event-start state: saves its replay data.
  *
- * Writes the base game-state part (cGameState_writeToReplayFrame), then the words at +0x10, +0x14, +0x1C and +0x8 through the
+ * Writes the base game-state part (cGameState::writeToReplayFrame), then the words at +0x10, +0x14, +0x1C and +0x8 through the
  * stream's virtual slot 1 (write).
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
@@ -745,12 +745,12 @@ void cGFEventStartState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("main/gamestate", cGFEventStartState_readFromReplayFrame);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__18cGFEventStartStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Event-start state: restores its replay data.
  *
- * Reads the base game-state part (cGameState_readFromReplayFrame), then the words at +0x10, +0x14, +0x1C and +0x8 through the
+ * Reads the base game-state part (cGameState::readFromReplayFrame), then the words at +0x10, +0x14, +0x1C and +0x8 through the
  * stream's virtual slot 2 (read).
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
@@ -766,9 +766,9 @@ void cGFEventStartState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFGateState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__12cGFGateStatei);
 #ifdef SKIP_ASM
-extern "C" void cGFGateState_runScript(cGFGateState* self, int a1);
+extern "C" void runScript__12cGFGateStateUi(cGFGateState* self, int a1);
 extern cGame* cGameState_mpGame;
 
 
@@ -809,7 +809,7 @@ void cGFGateState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFGateState_runScript);
+INCLUDE_ASM("main/gamestate", runScript__12cGFGateStateUi);
 #ifdef SKIP_ASM
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 extern "C" int* getLocation__C19cBENewRaceInterface(void* iface);
@@ -835,7 +835,7 @@ void cGFGateState::runScript(unsigned int hashID)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFGateState_update);
+INCLUDE_ASM("main/gamestate", update__12cGFGateState);
 #ifdef SKIP_ASM
 /**
  * Runs the start-gate countdown: announces each second, and at zero opens the gate ("StartgateOpen") and
@@ -872,7 +872,7 @@ void cGFGateState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFGateState_writeToReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__12cGFGateStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the gate game-flow state into a replay frame: only the base game-state part
@@ -887,7 +887,7 @@ void cGFGateState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFGateState_readFromReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__12cGFGateStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the gate game-flow state from a replay frame: only the base game-state part
@@ -902,7 +902,7 @@ void cGFGateState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFRidingState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__14cGFRidingStatei);
 #ifdef SKIP_ASM
 /**
  * Starts the riding game state: lets the AI riders go and hands the game to the back end's racing state.
@@ -932,7 +932,7 @@ void cGFRidingState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFRidingState_writeToReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__14cGFRidingStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the riding game-flow state into a replay frame: only the base game-state part
@@ -947,7 +947,7 @@ void cGFRidingState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFRidingState_readFromReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__14cGFRidingStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the riding game-flow state from a replay frame: only the base game-state part
@@ -962,7 +962,7 @@ void cGFRidingState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTrackStartState_cGFTrackStartState);
+INCLUDE_ASM("main/gamestate", __18cGFTrackStartState);
 #ifdef SKIP_ASM
 /**
  * Constructs the track-start game-flow state (after the inline cGameState constructor): mNextState kGFSM_Riding (the
@@ -981,7 +981,7 @@ cGFTrackStartState::cGFTrackStartState()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTrackStartState_preloadInit);
+INCLUDE_ASM("main/gamestate", preloadInit__18cGFTrackStartState);
 #ifdef SKIP_ASM
 /**
  * Prepares the track-start preload: resets the replay and NIS list, reloads the track scripts and sets up the
@@ -1131,7 +1131,7 @@ void cAI_resolveRace(void* p);
 
 extern "C" int cSSXScriptEngine_GetNISListState(void* p, int a);
 
-extern "C" void cGameModeMan_initGameMode(void* gm, int mode);
+extern "C" void initGameMode__12cGameModeMani(void* gm, int mode);
 
 extern "C" void cSSXScriptEngine_AddToNISListByScriptCategory(void* self, int i, int a, int b, int c, int d, int f, int g);
 
@@ -1218,7 +1218,7 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
         cGameModeMan* gm = SSXApp_date->gm;
         int mode = beRaceDB->cGameEvent;
         if (mode < first || mode > last)
-            cGameModeMan_initGameMode(gm, mode);
+            initGameMode__12cGameModeMani(gm, mode);
         int numAI = gm->iNumberAI - gm->iSimAI;
         int base = cGameState_mpGame_date->race->numPlayers;
         int i = 0;
@@ -1284,13 +1284,13 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTrackStartState_preloadCancel);
+INCLUDE_ASM("main/gamestate", preloadCancel__18cGFTrackStartState);
 #ifdef SKIP_ASM
 /**
  * Cancels the track-start preload: purges the script engine's track and marks the preload as finished.
  *
  * Calls cSSXScriptEngine_PurgeTrack() and cSSXScriptEngine_ResetNISList(ScriptEngine, 1), then sets the preload
- * state (+0x10, On Tour mPreLoadState) to 5, the value cGFTrackStartState_isPreloadComplete() tests.
+ * state (+0x10, On Tour mPreLoadState) to 5, the value cGFTrackStartState::isPreloadComplete() tests.
  */
 void cGFTrackStartState::preloadCancel()
 {
@@ -1301,7 +1301,7 @@ void cGFTrackStartState::preloadCancel()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTrackStartState_isPreloadComplete);
+INCLUDE_ASM("main/gamestate", isPreloadComplete__18cGFTrackStartState);
 #ifdef SKIP_ASM
 /**
  * Tells whether the track-start preload has finished: its preload state (+0x10) is kPreLoad_Done.
@@ -1315,7 +1315,7 @@ bool cGFTrackStartState::isPreloadComplete()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTrackStartState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__18cGFTrackStartStatei);
 #ifdef SKIP_ASM
 static inline int inRange_2355C0(int t)
 {
@@ -1381,14 +1381,14 @@ void cGFTrackStartState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTrackStartState_update);
+INCLUDE_ASM("main/gamestate", update__18cGFTrackStartState);
 #ifdef SKIP_ASM
 /**
  * Waits for the track-start NIS to finish, then moves the game to its next state.
  *
  * While the transport-end check flag (+0x1C, On Tour mCheckTransportEnd) is set and the script engine has left
  * its transport sequence, sets the word at SectionMan + 0x1A4 and clears the flag. Calls
- * cGameState_gotoNextState() once NIS list 1 reports play state 0.
+ * cGameState::gotoNextState() once NIS list 1 reports play state 0.
  */
 void cGFTrackStartState::update()
 {
@@ -1403,7 +1403,7 @@ void cGFTrackStartState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTrackStartState_loseFocus);
+INCLUDE_ASM("main/gamestate", loseFocus__18cGFTrackStartState);
 #ifdef SKIP_ASM
 static inline int otherSide_235868(cCamera* camera)
 {
@@ -1448,12 +1448,12 @@ void cGFTrackStartState::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTrackStartState_writeToReplayFrame);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__18cGFTrackStartStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Track-start state: saves its replay data.
  *
- * Writes the base game-state part (cGameState_writeToReplayFrame), then the words at +0x10, +0x14 and +0x18 through the stream's
+ * Writes the base game-state part (cGameState::writeToReplayFrame), then the words at +0x10, +0x14 and +0x18 through the stream's
  * virtual slot 1 (write).
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
@@ -1468,12 +1468,12 @@ void cGFTrackStartState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTrackStartState_readFromReplayFrame);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__18cGFTrackStartStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Track-start state: restores its replay data.
  *
- * Reads the base game-state part (cGameState_readFromReplayFrame), then the words at +0x10, +0x14 and +0x18 through the stream's
+ * Reads the base game-state part (cGameState::readFromReplayFrame), then the words at +0x10, +0x14 and +0x18 through the stream's
  * virtual slot 2 (read).
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
@@ -1488,7 +1488,7 @@ void cGFTrackStartState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFNextHeatState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__16cGFNextHeatStatei);
 #ifdef SKIP_ASM
 // PORT: cSSXScriptEngine_ReadyNISList returns tNISList_ReadyList's result (ssxscriptengine defines it void).
 
@@ -1553,7 +1553,7 @@ void cGFNextHeatState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFNextHeatState_update);
+INCLUDE_ASM("main/gamestate", update__16cGFNextHeatState);
 #ifdef SKIP_ASM
 extern "C" t4Vector getEventStartPos__6cRider(void* rider);
 
@@ -1625,7 +1625,7 @@ void cGFNextHeatState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFNextHeatState_loseFocus);
+INCLUDE_ASM("main/gamestate", loseFocus__16cGFNextHeatState);
 #ifdef SKIP_ASM
 /**
  * Hides the game's load indicator when the next-heat state loses focus.
@@ -1639,12 +1639,12 @@ void cGFNextHeatState::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFNextHeatState_writeToReplayFrame);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__16cGFNextHeatStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Next-heat state: saves its replay data.
  *
- * Writes the base game-state part (cGameState_writeToReplayFrame), then the words at +0x10, +0x14 and +0x18 through the stream's
+ * Writes the base game-state part (cGameState::writeToReplayFrame), then the words at +0x10, +0x14 and +0x18 through the stream's
  * virtual slot 1 (write).
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
@@ -1659,12 +1659,12 @@ void cGFNextHeatState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFNextHeatState_readFromReplayFrame);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__16cGFNextHeatStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Next-heat state: restores its replay data.
  *
- * Reads the base game-state part (cGameState_readFromReplayFrame), then the words at +0x10, +0x14 and +0x18 through the stream's
+ * Reads the base game-state part (cGameState::readFromReplayFrame), then the words at +0x10, +0x14 and +0x18 through the stream's
  * virtual slot 2 (read).
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
@@ -1679,7 +1679,7 @@ void cGFNextHeatState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFSessionTeleportState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__23cGFSessionTeleportStatei);
 #ifdef SKIP_ASM
 // cTransitionObj's constructor: the white fade is built by hand, as retail fills its colour after the allocation,
 // straight into the constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks).
@@ -1719,7 +1719,7 @@ void cGFSessionTeleportState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFSessionTeleportState_update);
+INCLUDE_ASM("main/gamestate", update__23cGFSessionTeleportState);
 #ifdef SKIP_ASM
 /**
  * Updates the session-teleport state with one fixed call on the game object.
@@ -1734,7 +1734,7 @@ void cGFSessionTeleportState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFSessionTeleportState_writeToReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__23cGFSessionTeleportStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the session-teleport game-flow state into a replay frame: only the base game-state part
@@ -1749,7 +1749,7 @@ void cGFSessionTeleportState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFSessionTeleportState_readFromReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__23cGFSessionTeleportStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the session-teleport game-flow state from a replay frame: only the base game-state part
@@ -1764,7 +1764,7 @@ void cGFSessionTeleportState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFUserSelectState_cGFUserSelectState);
+INCLUDE_ASM("main/gamestate", __18cGFUserSelectState);
 #ifdef SKIP_ASM
 /**
  * Constructs the user-select game-flow state (after the inline cGameState constructor): mNextState kGFSM_Riding (the
@@ -1781,7 +1781,7 @@ cGFUserSelectState::cGFUserSelectState()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFUserSelectState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__18cGFUserSelectStatei);
 #ifdef SKIP_ASM
 // PORT: cSSXScriptEngine_ReadyNISList returns tNISList_ReadyList's result (ssxscriptengine defines it void).
 
@@ -1837,7 +1837,7 @@ void cGFUserSelectState::gainFocus(int mode)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFUserSelectState_update);
+INCLUDE_ASM("main/gamestate", update__18cGFUserSelectState);
 #ifdef SKIP_ASM
 static inline void push2_6418()
 {
@@ -1966,12 +1966,12 @@ void cGFUserSelectState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFUserSelectState_writeToReplayFrame);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__18cGFUserSelectStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * User-select state: saves its replay data.
  *
- * Writes the base game-state part (cGameState_writeToReplayFrame), then the words at +0x10, +0x14, +0x8 and +0x18 through the stream's
+ * Writes the base game-state part (cGameState::writeToReplayFrame), then the words at +0x10, +0x14, +0x8 and +0x18 through the stream's
  * virtual slot 1 (write).
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
@@ -1987,12 +1987,12 @@ void cGFUserSelectState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFUserSelectState_readFromReplayFrame);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__18cGFUserSelectStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * User-select state: restores its replay data.
  *
- * Reads the base game-state part (cGameState_readFromReplayFrame), then the words at +0x10, +0x14, +0x8 and +0x18 through the stream's
+ * Reads the base game-state part (cGameState::readFromReplayFrame), then the words at +0x10, +0x14, +0x8 and +0x18 through the stream's
  * virtual slot 2 (read).
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
@@ -2008,7 +2008,7 @@ void cGFUserSelectState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFSectionLoadState_cGFSectionLoadState);
+INCLUDE_ASM("main/gamestate", __19cGFSectionLoadState);
 #ifdef SKIP_ASM
 /**
  * Constructs the section-load game-flow state (after the inline cGameState constructor): mNextState kGFSM_TrackStart
@@ -2022,7 +2022,7 @@ cGFSectionLoadState::cGFSectionLoadState()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFSectionLoadState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__19cGFSectionLoadStatei);
 #ifdef SKIP_ASM
 /**
  * Starts the section-load game state: back end state 0, replay reset, and on the career path resets each rider's entry.
@@ -2048,7 +2048,7 @@ void cGFSectionLoadState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFSectionLoadState_update);
+INCLUDE_ASM("main/gamestate", update__19cGFSectionLoadState);
 #ifdef SKIP_ASM
 /**
  * Steps the section-load game state while the section manager waits for a transport.
@@ -2056,10 +2056,10 @@ INCLUDE_ASM("main/gamestate", cGFSectionLoadState_update);
  * Does nothing unless the section manager's mWaitTransport (+0x1C8) is set. In kSectionLoad_WaitSection, once the
  * location's section (mBELocationID) is loaded, puts the world view's focus for the inactive view at the first rider's
  * NIS end position (cRider::GetNISEndPosition) with radius 45000 and goes to kSectionLoad_WaitTransport. There it waits
- * until the test focus is at least 20000 away, the first transition manager (cGame_getTransitionMan) is idle and no NIS
- * is in transition, then ends the transport sequence (cSSXScriptEngine_EndTransportSequence), clears mWaitTransport,
- * activates the location in mode 7 (cSectionMan_activate) and goes to kSectionLoad_Done. Slot +0x34 (update) of
- * cGFSectionLoadState_vtbl.
+ * until the test focus is at least 20000 away, the first transition manager (cGame::getTransitionMan) is idle and no
+ * NIS is in transition, then ends the transport sequence (cSSXScriptEngine_EndTransportSequence), clears
+ * mWaitTransport, activates the location in mode 7 (cSectionMan_activate) and goes to kSectionLoad_Done. Slot +0x34
+ * (update) of cGFSectionLoadState_vtbl.
  */
 void cGFSectionLoadState::update()
 {
@@ -2111,7 +2111,7 @@ void cGFSectionLoadState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFSectionLoadState_loseFocus__FPv);
+INCLUDE_ASM("main/gamestate", loseFocus__19cGFSectionLoadState);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the section-load game state's loseFocus (slot +0x3C of cGFSectionLoadState_vtbl).
@@ -2122,7 +2122,7 @@ void cGFSectionLoadState::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFSectionLoadState_writeToReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__19cGFSectionLoadStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the section-load game-flow state into a replay frame: only the base game-state part
@@ -2137,7 +2137,7 @@ void cGFSectionLoadState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFSectionLoadState_readFromReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__19cGFSectionLoadStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the section-load game-flow state from a replay frame: only the base game-state part
@@ -2152,7 +2152,7 @@ void cGFSectionLoadState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTransportWaitState_loseFocus);
+INCLUDE_ASM("main/gamestate", loseFocus__21cGFTransportWaitState);
 #ifdef SKIP_ASM
 /**
  * Ends the transport-wait game state: restarts the game's AI (its virtual restart) in the pre-race state.
@@ -2166,7 +2166,7 @@ void cGFTransportWaitState::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTransportWaitState_writeToReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__21cGFTransportWaitStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the transport-wait game-flow state into a replay frame: only the base game-state part
@@ -2181,7 +2181,7 @@ void cGFTransportWaitState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFTransportWaitState_readFromReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__21cGFTransportWaitStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the transport-wait game-flow state from a replay frame: only the base game-state part
@@ -2196,7 +2196,7 @@ void cGFTransportWaitState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPreEventState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__16cGFPreEventStatei);
 #ifdef SKIP_ASM
 struct sMgr_6BB0 {
     char pad0[0x64];
@@ -2233,13 +2233,13 @@ void cGFPreEventState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPreEventState_update);
+INCLUDE_ASM("main/gamestate", update__16cGFPreEventState);
 #ifdef SKIP_ASM
 /**
  * Steps the pre-event game state: moves to the next state once the overlay is done (+0x8 is 1), unless the online
  * session has failed.
  *
- * Calls cGameState_gotoNextState. Slot +0x34 (update) of cGFPreEventState_vtbl.
+ * Calls cGameState::gotoNextState. Slot +0x34 (update) of cGFPreEventState_vtbl.
  */
 void cGFPreEventState::update()
 {
@@ -2252,13 +2252,13 @@ void cGFPreEventState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPreEventState_loseFocus);
+INCLUDE_ASM("main/gamestate", loseFocus__16cGFPreEventState);
 #ifdef SKIP_ASM
-extern "C" void cGFPreEventState_ResetGameState(cGFPreEventState* self);
+extern "C" void ResetGameState__16cGFPreEventState(cGFPreEventState* self);
 
 /**
  * Ends the pre-event game state: pops the pause stack (restoring cPauseState_Flags) and resets the game state with
- * cGFPreEventState_ResetGameState.
+ * cGFPreEventState::ResetGameState.
  *
  * Slot +0x3C (loseFocus) of cGFPreEventState_vtbl. The pause stack index is not checked.
  */
@@ -2270,7 +2270,7 @@ void cGFPreEventState::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPreEventState_ResetGameState);
+INCLUDE_ASM("main/gamestate", ResetGameState__16cGFPreEventState);
 #ifdef SKIP_ASM
 static inline int isMode4_236CD8()
 {
@@ -2297,7 +2297,7 @@ void cGFPreEventState::ResetGameState()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPreEventState_writeToReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__16cGFPreEventStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the pre-event game-flow state into a replay frame: only the base game-state part
@@ -2312,7 +2312,7 @@ void cGFPreEventState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPreEventState_readFromReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__16cGFPreEventStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the pre-event game-flow state from a replay frame: only the base game-state part
@@ -2327,7 +2327,7 @@ void cGFPreEventState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPostEventState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__17cGFPostEventStatei);
 #ifdef SKIP_ASM
 /**
  * Starts the post-event game state: on the career path resets each rider's entry, clears the NIS list and opens overlay
@@ -2354,7 +2354,7 @@ void cGFPostEventState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPostEventState_update);
+INCLUDE_ASM("main/gamestate", update__17cGFPostEventState);
 #ifdef SKIP_ASM
 /**
  * Steps the post-event game state: once the overlay is done (+0x8 is 1) sets the game's state to 14 with
@@ -2371,7 +2371,7 @@ void cGFPostEventState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPostEventState_loseFocus);
+INCLUDE_ASM("main/gamestate", loseFocus__17cGFPostEventState);
 #ifdef SKIP_ASM
 /**
  * Ends the post-event game state: purges the UI's normal states (cUIStateStack_purgeNormalStates on the UI engine's
@@ -2386,7 +2386,7 @@ void cGFPostEventState::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPostEventState_writeToReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__17cGFPostEventStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the post-event game-flow state into a replay frame: only the base game-state part
@@ -2401,7 +2401,7 @@ void cGFPostEventState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPostEventState_readFromReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__17cGFPostEventStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the post-event game-flow state from a replay frame: only the base game-state part
@@ -2416,7 +2416,7 @@ void cGFPostEventState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPodiumState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__14cGFPodiumStatei);
 #ifdef SKIP_ASM
 /**
  * Enters the podium state: calls cSSXAudio_PlayCharTune() on the audio object and turns the AI's computer actors on.
@@ -2432,12 +2432,12 @@ void cGFPodiumState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPodiumState_update);
+INCLUDE_ASM("main/gamestate", update__14cGFPodiumState);
 #ifdef SKIP_ASM
 /**
  * Waits for the podium NIS to end, then moves the game to its next state.
  *
- * Calls cGameState_gotoNextState() once NIS list 0 reports play state keNISListStatePlay_Stopped or
+ * Calls cGameState::gotoNextState() once NIS list 0 reports play state keNISListStatePlay_Stopped or
  * keNISListStatePlay_GoingToStop.
  */
 void cGFPodiumState::update()
@@ -2451,7 +2451,7 @@ void cGFPodiumState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPodiumState_loseFocus);
+INCLUDE_ASM("main/gamestate", loseFocus__14cGFPodiumState);
 #ifdef SKIP_ASM
 /**
  * Leaves the podium state by turning the AI's computer actors off (ComputerActorsActive = 0).
@@ -2463,7 +2463,7 @@ void cGFPodiumState::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPodiumState_writeToReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", writeToReplayFrame__14cGFPodiumStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the podium game-flow state into a replay frame: only the base game-state part
@@ -2478,7 +2478,7 @@ void cGFPodiumState::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFPodiumState_readFromReplayFrame__FPv);
+INCLUDE_ASM("main/gamestate", readFromReplayFrame__14cGFPodiumStateP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the podium game-flow state from a replay frame: only the base game-state part
@@ -2493,7 +2493,7 @@ void cGFPodiumState::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFReplayStartState_gainFocus);
+INCLUDE_ASM("main/gamestate", gainFocus__19cGFReplayStartStatei);
 #ifdef SKIP_ASM
 /**
  * Starts a replay: initialises the missions and global scripts, hides the load indicator and opens the replay
@@ -2509,7 +2509,7 @@ void cGFReplayStartState::gainFocus(int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFReplayStartState_update__FPv);
+INCLUDE_ASM("main/gamestate", update__19cGFReplayStartState);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the replay-start state's update has an empty body.
@@ -2520,7 +2520,7 @@ void cGFReplayStartState::update()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamestate", cGFReplayStartState_loseFocus);
+INCLUDE_ASM("main/gamestate", loseFocus__19cGFReplayStartState);
 #ifdef SKIP_ASM
 /**
  * Leaves the replay-start state by purging the world script missions and setting them up again.

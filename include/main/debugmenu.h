@@ -139,10 +139,10 @@ struct cRenderTogglesMenu : cMenu {
                                                      //       0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    cRenderTogglesMenu() __asm__("cRenderTogglesMenu_cRenderTogglesMenu");
+    cRenderTogglesMenu() __asm__("__18cRenderTogglesMenu");
     // The cMenu virtuals it overrides (cRenderTogglesMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cRenderTogglesMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cRenderTogglesMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cRenderTogglesMenu, TitleItem, 0x130);
@@ -230,10 +230,10 @@ struct cVisualEffectsTestMenu : cMenu {
                                          //       &cVisualEffectsTest_m_LayerId, 0..100)
 
     // Methods bound to their retail symbols by asm labels.
-    cVisualEffectsTestMenu() __asm__("cVisualEffectsTestMenu_cVisualEffectsTestMenu");
+    cVisualEffectsTestMenu() __asm__("__22cVisualEffectsTestMenu");
     // The cMenu virtuals it overrides (cVisualEffectsTestMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cVisualEffectsTestMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cVisualEffectsTestMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cVisualEffectsTestMenu, TitleItem, 0x130);
@@ -286,10 +286,10 @@ struct cPlantsMenu : cMenu {
     cFloatMenuItem BranchDirectionItem;   // 0x398 [O]; [R] ctor (11, "Branch Direction", &cPlants_m_BranchDirection, 0..360)
 
     // Methods bound to their retail symbols by asm labels.
-    cPlantsMenu() __asm__("cPlantsMenu_cPlantsMenu");
+    cPlantsMenu() __asm__("__11cPlantsMenu");
     // The cMenu virtuals it overrides (cPlantsMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cPlantsMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cPlantsMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cPlantsMenu, TitleItem, 0x130);
@@ -361,10 +361,10 @@ struct cLightGlowMenu : cMenu {
     cFloatMenuItem IntensityScaleItem;   // 0x700 [O]; [R] ctor (28, "Intensity Scale", &cLightGlow_m_IntensityScale, 0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    cLightGlowMenu() __asm__("cLightGlowMenu_cLightGlowMenu");
+    cLightGlowMenu() __asm__("__14cLightGlowMenu");
     // The cMenu virtuals it overrides (cLightGlowMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cLightGlowMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cLightGlowMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cLightGlowMenu, TitleItem, 0x130);
@@ -427,10 +427,10 @@ struct cDepthFogMenu : cMenu {
                                          //       ctor (7, "Colour", &cDepthFog_m_Colour); the dtor tears it down inline
 
     // Methods bound to their retail symbols by asm labels.
-    cDepthFogMenu() __asm__("cDepthFogMenu_cDepthFogMenu");
+    cDepthFogMenu() __asm__("__13cDepthFogMenu");
     // The cMenu virtuals it overrides (cDepthFogMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cDepthFogMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cDepthFogMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cDepthFogMenu, TitleItem, 0x130);
@@ -464,10 +464,10 @@ struct cHeightFogMenu : cMenu {
     cFloatMenuItem ThicknessItem;    // 0x1C8 [O]; [R] ctor (2, "Thickness", &cHeightFog_m_Thickness, 0.0001..10000)
 
     // Methods bound to their retail symbols by asm labels.
-    cHeightFogMenu() __asm__("cHeightFogMenu_cHeightFogMenu");
+    cHeightFogMenu() __asm__("__14cHeightFogMenu");
     // The cMenu virtuals it overrides (cHeightFogMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cHeightFogMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cHeightFogMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cHeightFogMenu, TitleItem, 0x130);
@@ -504,10 +504,10 @@ struct cDetailSystemMenu : cMenu {
     cFloatMenuItem XBoxMaxSizeItem;       // 0x334 [O]; [R] ctor (9, "XBox - Max Screen Size", &cDetailSystem_m_XBoxMaxSize, 0..100)
 
     // Methods bound to their retail symbols by asm labels.
-    cDetailSystemMenu() __asm__("cDetailSystemMenu_cDetailSystemMenu");
+    cDetailSystemMenu() __asm__("__17cDetailSystemMenu");
     // The cMenu virtuals it overrides (cDetailSystemMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cDetailSystemMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cDetailSystemMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cDetailSystemMenu, TitleItem, 0x130);
@@ -547,11 +547,10 @@ struct cShellRendererMenu : cMenu {
     cFloatMenuItem DepthBrightnessItem; // 0x2B8 [O]; [R] ctor (7, "Depth Brightness", &shellRenderer_depthBrightness, 0..1)
     cIntMenuItem MaxShellsItem;         // 0x2EC [O]; [R] ctor (8, "Max Shells", &shellRenderer_maxShells, 1..64)
 
-    // Methods bound to their retail symbols by asm labels.
-    cShellRendererMenu() __asm__("cShellRendererMenu_cShellRendererMenu");
+    cShellRendererMenu();
     // The cMenu virtuals it overrides (cShellRendererMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cShellRendererMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cShellRendererMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cShellRendererMenu, TitleItem, 0x130);
@@ -627,10 +626,10 @@ struct cScreenTintMenu : cMenu {
     cFloatMenuItem GammaFillBItem;        // 0x928 [O]; [R] ctor (39, "Gamma Fill Blue", &cScreenTint_m_GammaFillB, 0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    cScreenTintMenu() __asm__("cScreenTintMenu_cScreenTintMenu");
+    cScreenTintMenu() __asm__("__15cScreenTintMenu");
     // The cMenu virtuals it overrides (cScreenTintMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cScreenTintMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cScreenTintMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cScreenTintMenu, TitleItem, 0x130);
@@ -701,10 +700,10 @@ struct cShadowMenu : cMenu {
     cFloatMenuItem EndUVItem;         // 0x2FC [O]; [R] ctor (8, "End UV", &cShadow_m_EndUV, -64..64)
 
     // Methods bound to their retail symbols by asm labels.
-    cShadowMenu() __asm__("cShadowMenu_cShadowMenu");
+    cShadowMenu() __asm__("__11cShadowMenu");
     // The cMenu virtuals it overrides (cShadowMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cShadowMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cShadowMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cShadowMenu, TitleItem, 0x130);
@@ -743,10 +742,10 @@ struct cSnowSurfaceMenu : cMenu {
     cFloatMenuItem MaxColourScaleItem;   // 0x294 [O]; [R] ctor (6, "Max Colour Scale", &cSnowSurface_m_MaxColourScale, 0..3)
 
     // Methods bound to their retail symbols by asm labels.
-    cSnowSurfaceMenu() __asm__("cSnowSurfaceMenu_cSnowSurfaceMenu");
+    cSnowSurfaceMenu() __asm__("__16cSnowSurfaceMenu");
     // The cMenu virtuals it overrides (cSnowSurfaceMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cSnowSurfaceMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cSnowSurfaceMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cSnowSurfaceMenu, TitleItem, 0x130);
@@ -816,10 +815,10 @@ struct cBoardTrailMenu : cMenu {
                                              //       [R] ctor (21, "Use Slice Caps", &cBoardTrail_m_UseSliceCaps, 0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    cBoardTrailMenu() __asm__("cBoardTrailMenu_cBoardTrailMenu");
+    cBoardTrailMenu() __asm__("__15cBoardTrailMenu");
     // The cMenu virtuals it overrides (cBoardTrailMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cBoardTrailMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cBoardTrailMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cBoardTrailMenu, TitleItem, 0x130);
@@ -866,10 +865,10 @@ struct cFlagsMenu : cMenu {
     cIntMenuItem EnableRenderItem;   // 0x194 [O]; [R] ctor (1, "EnableRender", &cFlags_m_EnableRender, 0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    cFlagsMenu() __asm__("cFlagsMenu_cFlagsMenu");
+    cFlagsMenu() __asm__("__10cFlagsMenu");
     // The cMenu virtuals it overrides (cFlagsMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cFlagsMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cFlagsMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cFlagsMenu, TitleItem, 0x130);
@@ -929,10 +928,10 @@ struct cPowerUpFXTogglesMenu : cMenu {
                                                          //       &cPowerUpFXToggles_m_TestOrangeRibbon, 0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    cPowerUpFXTogglesMenu() __asm__("cPowerUpFXTogglesMenu_cPowerUpFXTogglesMenu");
+    cPowerUpFXTogglesMenu() __asm__("__21cPowerUpFXTogglesMenu");
     // The cMenu virtuals it overrides (cPowerUpFXTogglesMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cPowerUpFXTogglesMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cPowerUpFXTogglesMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cPowerUpFXTogglesMenu, TitleItem, 0x130);
@@ -996,10 +995,10 @@ struct cSnowfallTogglesMenu : cMenu {
                                                //       &cSnowfallToggles_m_TestAdditive, 0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    cSnowfallTogglesMenu() __asm__("cSnowfallTogglesMenu_cSnowfallTogglesMenu");
+    cSnowfallTogglesMenu() __asm__("__20cSnowfallTogglesMenu");
     // The cMenu virtuals it overrides (cSnowfallTogglesMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cSnowfallTogglesMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cSnowfallTogglesMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cSnowfallTogglesMenu, TitleItem, 0x130);
@@ -1140,10 +1139,10 @@ struct cSplashTogglesMenu : cMenu {
                                                         //       the dtor tears it down inline
 
     // Methods bound to their retail symbols by asm labels.
-    cSplashTogglesMenu() __asm__("cSplashTogglesMenu_cSplashTogglesMenu");
+    cSplashTogglesMenu() __asm__("__18cSplashTogglesMenu");
     // The cMenu virtuals it overrides (cSplashTogglesMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cSplashTogglesMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cSplashTogglesMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cSplashTogglesMenu, TitleItem, 0x130);
@@ -1227,10 +1226,10 @@ struct cTubeMenu : cMenu {
     cIntMenuItem BItem;              // 0x25C [O]; [R] ctor (5, "B", &cTube_m_B, 0..255)
 
     // Methods bound to their retail symbols by asm labels.
-    cTubeMenu() __asm__("cTubeMenu_cTubeMenu");
+    cTubeMenu() __asm__("__9cTubeMenu");
     // The cMenu virtuals it overrides (cTubeMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cTubeMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cTubeMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cTubeMenu, TitleItem, 0x130);
@@ -1274,10 +1273,10 @@ struct cPathArrowMenu : cMenu {
     cIntMenuItem MaxTickItem;             // 0x458 [O]; [R] ctor (15, "Max Tick", &cPathArrow_m_MaxTick, 1..18000)
 
     // Methods bound to their retail symbols by asm labels.
-    cPathArrowMenu() __asm__("cPathArrowMenu_cPathArrowMenu");
+    cPathArrowMenu() __asm__("__14cPathArrowMenu");
     // The cMenu virtuals it overrides (cPathArrowMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cPathArrowMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cPathArrowMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cPathArrowMenu, TitleItem, 0x130);
@@ -1345,11 +1344,10 @@ struct cVisualEffectsMainMenu : cMenu {
     cSubMenuItem PathArrowItem;         // 0x324 [O]; [R] ctor ("Path Arrow Effects", Sub = &__PathArrowMenu, the static
                                         //       cPathArrowMenu)
 
-    // Methods bound to their retail symbols by asm labels.
-    cVisualEffectsMainMenu() __asm__("cVisualEffectsMainMenu_cVisualEffectsMainMenu");
+    cVisualEffectsMainMenu();
     // The cMenu virtuals it overrides (cVisualEffectsMainMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cVisualEffectsMainMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cVisualEffectsMainMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cVisualEffectsMainMenu, TitleItem, 0x130);
@@ -1436,10 +1434,10 @@ struct cAvalancheMenu : cMenu {
     cFloatMenuItem SeedItem;                        // 0x77C [O]; [R] ctor (31, "Seed", &cAvalanche_m_Seed, -1..1000)
 
     // Methods bound to their retail symbols by asm labels.
-    cAvalancheMenu() __asm__("cAvalancheMenu_cAvalancheMenu");
+    cAvalancheMenu() __asm__("__14cAvalancheMenu");
     // The cMenu virtuals it overrides (cAvalancheMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cAvalancheMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cAvalancheMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cAvalancheMenu, TitleItem, 0x130);
@@ -1495,11 +1493,10 @@ struct cAIVisualEffectsMainMenu : cMenu {
     cSubMenuItem AvalancheItem;      // 0x164 [O]; [R] ctor ("Avalanche Effects", Sub = &__AvalancheMenu, the static
                                      //       cAvalancheMenu)
 
-    // Methods bound to their retail symbols by asm labels.
-    cAIVisualEffectsMainMenu() __asm__("cAIVisualEffectsMainMenu_cAIVisualEffectsMainMenu");
+    cAIVisualEffectsMainMenu();
     // The cMenu virtuals it overrides (cAIVisualEffectsMainMenu_vtbl slots 6 and 7).
-    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cAIVisualEffectsMainMenu_onGainFocus__FPv");
-    virtual void onLoseFocus() __asm__("cAIVisualEffectsMainMenu_onLoseFocus__FPv");
+    virtual void onGainFocus(cMenuSys* menuSys);
+    virtual void onLoseFocus();
 };
 
 CHECK_OFFSET(cAIVisualEffectsMainMenu, TitleItem, 0x130);

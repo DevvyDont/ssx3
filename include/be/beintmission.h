@@ -79,8 +79,8 @@ struct cBEMissionInterface : public cBEInterface {
                                      //       cBEMissionInterface::setNextSessionID stores it; [U]
                                      //       cOVState_MAP::onWidgetEvent stores the map's selected session point
                                      //       (mSelectedSessionPoint) before cGame_setState(0xF),
-                                     //       cGFSessionTeleportState_gainFocus passes it to cRider::putAtStartpoint;
-                                     //       cGFUserSelectState_update and cOVTemplate_Dialog::onWidgetEvent store it
+                                     //       cGFSessionTeleportState::gainFocus passes it to cRider::putAtStartpoint;
+                                     //       cGFUserSelectState::update and cOVTemplate_Dialog::onWidgetEvent store it
                                      //       too
 
     // Methods bound to their retail symbols by asm labels.

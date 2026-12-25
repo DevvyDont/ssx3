@@ -137,7 +137,7 @@ static inline int ringIdx_668E8(int w)
  * count (kbReader_getMaxKeyboards) takes the ready read block (kbReader_takeReadBuffer): each key code is translated by kbReader_translateKey and,
  * when either result byte is non-zero, the pair is appended to the ring (the oldest entry is dropped once 64 are
  * waiting). Flag bit 4 is set from kbReader_isKeyDown(block, 0, 0, 0x10) and bits 1..3 from bit 0 of the block's first word.
- * cSSXApp_preUpdate calls it.
+ * cSSXApp::preUpdate calls it.
  */
 void cUsbKeyboard::update()
 {

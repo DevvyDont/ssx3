@@ -4,7 +4,7 @@
 
 // cMCOverlayManager: the memory-card save/load/delete state machine behind the front end's and the overlays'
 // memory-card screens. One instance, made on demand by cMCOverlayManager_getManager__Fv
-// (cMemMan_alloc(0x74C, "MCManager"), pointer in cMCOverlayManager_instance; cSSXApp_getMCManager returns it). Its methods live in
+// (cMemMan_alloc(0x74C, "MCManager"), pointer in cMCOverlayManager_instance; cSSXApp::getMCManager returns it). Its methods live in
 // src/movie/movieplayer.cpp (the unit mixes them with movie-player code; some local views there call the card
 // object a "decoder"). The front end (cFEMemCard, fe/fememcard.cpp cFEMemCard::initFEMemCard) plugs its handlers into
 // the 45 callback slots at 0x000-0x0B0.

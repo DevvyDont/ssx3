@@ -195,7 +195,7 @@ struct cReplay {
     // Cmd values (names ours). [U] cReplay_processInput: Rewind goes to the start, LastFrame to the last frame,
     // PrevFrame / NextFrame to the previous / next key frame, Step steps one frame, TogglePause switches between
     // kPlaybackInput and kGamePlayback, Pause enters kPlaybackInput (cReplay_update does too), Stop does nothing
-    // (cReplay_updateInput sets it after cGame_stopReplay).
+    // (cReplay_updateInput sets it after cGame::stopReplay).
     enum eReplayCmd {
         kReplayCmd_None = 0, kReplayCmd_Rewind = 1, kReplayCmd_LastFrame = 2, kReplayCmd_PrevFrame = 3,
         kReplayCmd_NextFrame = 4, kReplayCmd_Step = 5, kReplayCmd_TogglePause = 6, kReplayCmd_Pause = 7,

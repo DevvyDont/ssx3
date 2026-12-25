@@ -234,7 +234,7 @@ extern "C" void func_001E1450(void) {
 INCLUDE_ASM("fe/messagecenter", updateTimedMessages);
 #ifdef SKIP_ASM
 /**
- * Runs the message system's periodic check (called every frame by cGame_update).
+ * Runs the message system's periodic check (called every frame by cGame::update).
  *
  * Skipped while the message center is open (cOVState_MESSAGECENTER::openFlag set). The first call fills in the
  * message-group table (initMessageGroups, guarded by messageCenter_groupsInitFlag). Whenever the app manager's counter

@@ -134,7 +134,7 @@ INCLUDE_ASM("object/multiparticle", cMultiParticleMan_reset);
  * Deletes all of the multi-particle manager's particle systems.
  *
  * For each of the 4 slots (Particles, +0x0..+0xC) a non-null system is deleted, and the slot is cleared. Called on a
- * partial restart (cGame_partialRestart) and before a replay frame is restored.
+ * partial restart (cGame::partialRestart) and before a replay frame is restored.
  */
 void cMultiParticleMan::reset()
 {
@@ -154,7 +154,7 @@ extern "C" void cMultiParticle_unloadSection(void* p, unsigned int sectionId);
 /**
  * Drops a world section's instances from all four multi-particle systems.
  *
- * Calls cMultiParticle_unloadSection on each system in Particles that exists. cGame_sectionUnloading calls it.
+ * Calls cMultiParticle_unloadSection on each system in Particles that exists. cGame::sectionUnloading calls it.
  *
  * @param sectionId  world section being unloaded
  */
@@ -176,7 +176,7 @@ INCLUDE_ASM("object/multiparticle", cMultiParticleMan_update);
  * Updates every multi-particle system the manager holds.
  *
  * Calls cMultiParticle_update() on each non-null slot of Particles (+0x0..+0xC, 4 slots). Run every game frame by
- * cGame_update.
+ * cGame::update.
  */
 void cMultiParticleMan::update()
 {

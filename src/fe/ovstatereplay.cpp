@@ -449,14 +449,14 @@ void cOVState::onRender2D()
 //100%
 INCLUDE_ASM("fe/ovstatereplay", onUpdate__8cOVState);
 #ifdef SKIP_ASM
-extern "C" void cGame_activatePauseMenu(void* game, int a);
+extern "C" void activatePauseMenu__5cGameb(void* game, int a);
 
 /**
- * Updates the overlay state: calls cGame_activatePauseMenu(SSXApp->Game, 1), then the UI-screen update cUIState_onUpdate().
+ * Updates the overlay state: calls cGame::activatePauseMenu(SSXApp->Game, 1), then the UI-screen update cUIState_onUpdate().
  */
 void cOVState::onUpdate()
 {
-    cGame_activatePauseMenu(SSXApp->Game, 1);
+    activatePauseMenu__5cGameb(SSXApp->Game, 1);
     cUIState::onUpdate();
 }
 #endif

@@ -401,7 +401,7 @@ INCLUDE_ASM("bx/ps2main", setLoaderThreadPriority);
  * ChangeThreadPriority.
  *
  * cPS2ExecutionMan_init creates that thread at the main thread's priority + 1 and stores its id in
- * cPS2ExecutionMan::loaderThreadId; cSSXApp_initload calls this afterwards.
+ * cPS2ExecutionMan::loaderThreadId; cSSXApp::initload calls this afterwards.
  */
 extern "C" void setLoaderThreadPriority(void)
 {

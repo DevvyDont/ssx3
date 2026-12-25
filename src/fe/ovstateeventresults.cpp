@@ -105,8 +105,8 @@ extern unsigned short str_pct_s_pct_s_k_5B80[] __asm__("str_pct_s_pct_s_k");
  * it: "track_event" reads "<location> - <Slope|Big Air|Pipe>" by the new race's cGameMode; the title is
  * kT_OVRCMNQFHeat1Stand (hiding "total") or kT_OVRCMNQFHeat2Stand by the game mode manager's heat; "heat1" reads
  * kT_OVRCMNScoreColon off the career path. Each standing row (cGameModeMan::iCharRank order) gets the rider's name
- * (cBECharacterInterface::getShortNameByCharacter), run 1 and run 2 scores and the total (cGameModeMan_getHeatScore) or
- * DNF for a human rider who gave up (cGameModeMan::bGiveUp); the player's help_current0N marker shows in heat 1
+ * (cBECharacterInterface::getShortNameByCharacter), run 1 and run 2 scores and the total (cGameModeMan::getHeatScore)
+ * or DNF for a human rider who gave up (cGameModeMan::bGiveUp); the player's help_current0N marker shows in heat 1
  * (kT_CMNHELPEarnedEnoughPoints in a final qualifying round), help_advance or help_sorry in heat 2, and the five
  * overlayOpt buttons take their option ids from
  * {1, 5, 6, 7, 8} (retail's constant D_0046E488; names cOVState::overlayOptionTextIDs, kT_OVRCMNFinalRound for a final
@@ -1098,7 +1098,7 @@ INCLUDE_ASM("fe/ovstateeventresults", onUpdate__22cOVState_RACE_FINISHOV);
  *
  * Runs cOVState::onUpdate and adds 1/60 to the timer (mElapsedTime); when mCanContinue is set and the timer reaches 3
  * seconds (1 second when the human rider's mDidNotFinish is set) purges the normal states and calls
- * cGame_doNextState.
+ * cGame::doNextState.
  */
 void cOVState_RACE_FINISHOV::onUpdate()
 {
@@ -1124,7 +1124,7 @@ INCLUDE_ASM("fe/ovstateeventresults", onWidgetEvent__22cOVState_RACE_FINISHOVP8c
  * Moves the race finish overlay on when its button is pressed while mCanContinue is set (vtable entry 19,
  * onWidgetEvent).
  *
- * On kONNEXT purges the normal UI states and calls cGame_doNextState.
+ * On kONNEXT purges the normal UI states and calls cGame::doNextState.
  *
  * @param popup  the widget
  * @param event  the widget event
@@ -1333,7 +1333,7 @@ INCLUDE_ASM("fe/ovstateeventresults", onUpdate__29cOVState_BASSSP_QUAL_FINISHOV)
  *
  * Runs cOVState::onUpdate and adds 1/60 to the timer (mElapsedTime); when mCanContinue is set and the timer reaches 3
  * seconds (1 second when the human rider's mDidNotFinish is set) purges the normal states and calls
- * cGame_doNextState.
+ * cGame::doNextState.
  */
 void cOVState_BASSSP_QUAL_FINISHOV::onUpdate()
 {
@@ -1359,7 +1359,7 @@ INCLUDE_ASM("fe/ovstateeventresults", onWidgetEvent__29cOVState_BASSSP_QUAL_FINI
  * Moves the event finish overlay on when its button is pressed while mCanContinue is set (vtable entry 19,
  * onWidgetEvent).
  *
- * On kONNEXT purges the normal UI states and calls cGame_doNextState.
+ * On kONNEXT purges the normal UI states and calls cGame::doNextState.
  *
  * @param popup  the widget
  * @param event  the widget event

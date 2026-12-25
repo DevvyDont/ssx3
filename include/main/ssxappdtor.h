@@ -10,6 +10,6 @@ inline bool isPaused(unsigned int flag)
     return (cPauseState_Flags & flag) != 0;
 }
 
-extern "C" void cPauseState_set(int id);
+extern "C" void set__11cPauseState11tPauseState(int id);
 
 #endif // MAIN_SSXAPPDTOR_H

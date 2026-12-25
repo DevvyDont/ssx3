@@ -1488,7 +1488,7 @@ INCLUDE_ASM("online/gamecomm", cGameComm_gameStartGate);
  * Notes that the race's start gate is up: arms the start-gate flag while the game is still running.
  *
  * Only while mState is below kGameComm_GameOver (15): clears the link timeout mLinkTimeout and sets mGameStartGate.
- * Called by cGFGateState_gainFocus. On Tour also clears mRaceInProgress and runs heatInit here.
+ * Called by cGFGateState::gainFocus. On Tour also clears mRaceInProgress and runs heatInit here.
  *
  */
 void cGameComm::gameStartGate()

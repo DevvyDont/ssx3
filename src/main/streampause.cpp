@@ -8,13 +8,13 @@
 #include "main/ssxapp.h"
 
 //99.67%
-INCLUDE_ASM("main/streampause", cStreamPause_construct__Fv);
+INCLUDE_ASM("main/streampause", construct__12cStreamPause);
 #ifdef SKIP_ASM
 /**
  * Allocates and constructs the game's stream-pause object.
  *
  * `new` allocates the 4-byte cGenericStreamPause through cMemMan_alloc, named "GenericStreamPause" (type
- * 0x20000000; there is no null check). cGame_load keeps the result in StreamPause.
+ * 0x20000000; there is no null check). cGame::load keeps the result in StreamPause.
  *
  * @return the new stream pause
  */

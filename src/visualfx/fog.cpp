@@ -15,7 +15,7 @@ INCLUDE_ASM("visualfx/fog", cFogParticleMan_cFogParticleMan);
 /**
  * Constructs the base fog-sprite manager with no queued sprites (miNumSphere 0).
  *
- * cGame_loadTrack's inline cPS2FogParticleMan constructor calls it, then stores the derived vtable.
+ * cGame::loadTrack's inline cPS2FogParticleMan constructor calls it, then stores the derived vtable.
  */
 cFogParticleMan::cFogParticleMan()
 {

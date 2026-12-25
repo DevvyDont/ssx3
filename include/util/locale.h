@@ -2,7 +2,7 @@
 #define UTIL_LOCALE_H
 #pragma interface
 
-// cFELocale: the game's string table (one per app: SSXApp->FELocale, which cSSXApp_initLocale creates and points at
+// cFELocale: the game's string table (one per app: SSXApp->FELocale, which cSSXApp::initLocale creates and points at
 // the options' language). It keeps up to 20 loaded cLocaleFiles (data/locale/*.loc: the common file per language,
 // the front-end set or the in-game set) and answers string lookups by hash or index for the UI
 // (cUILocaleInterface, the UI engine's mpLocaleInterface).
@@ -12,7 +12,7 @@
 // (0x001DCBD8 ... 0x001DCC58).
 //
 // Size 0xC0:
-//   [R] cMemMan_alloc(0xC0, "FELocale") + cFELocale_cFELocale(mem) in cSSXApp_initLocale; the highest use is the
+//   [R] cMemMan_alloc(0xC0, "FELocale") + cFELocale_cFELocale(mem) in cSSXApp::initLocale; the highest use is the
 //       string buffer at 0x5A (getStringByHash), 50 chars up to 0xBE, then 2 bytes of padding.
 //   [O] On Tour 0x88 = cUILocaleInterface 0x8 + cLocaleFile* mpLocaleFile[6] + char mModule + unsigned short
 //       TempString[50]; retail has 20 file slots (the ctor clears 80 bytes at 0x8; every loop runs to 20): 0x88 +

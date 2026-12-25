@@ -610,7 +610,7 @@ static inline void swapBankStopped(cSSXAudio* audio, cWorldTriggerInstance* inst
  *
  * Skipped while the sound effects are paused (mSFXPaused). For each in-use instance: when untouched it releases a swap
  * string (cSSXAudio_SwapBankStopped), marks it unused and stops it (cWorldTriggerInstance_Stop); when touched it runs
- * cWorldTriggerInstance_Update. Called every frame from the game (cGame_renderVideo).
+ * cWorldTriggerInstance_Update. Called every frame from the game (cGame::renderVideo).
  */
 void cWorldTriggerManager::Update()
 {

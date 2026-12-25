@@ -11,7 +11,7 @@ extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 #endif
 
 //100%
-INCLUDE_ASM("main/aivisualeffectsmenu", cAvalancheMenu_cAvalancheMenu);
+INCLUDE_ASM("main/aivisualeffectsmenu", __14cAvalancheMenu);
 #ifdef SKIP_ASM
 extern char str_Avalanche_Menu[];
 extern char str_Brightness[];
@@ -127,7 +127,7 @@ cAvalancheMenu::cAvalancheMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/aivisualeffectsmenu", cAIVisualEffectsMainMenu_cAIVisualEffectsMainMenu);
+INCLUDE_ASM("main/aivisualeffectsmenu", __24cAIVisualEffectsMainMenu);
 #ifdef SKIP_ASM
 extern char str_AIVisual_Effects_Main_Menu[];
 extern char str_Avalanche_Effects[];
@@ -144,7 +144,7 @@ cAIVisualEffectsMainMenu::cAIVisualEffectsMainMenu()
 #endif
 
 //100%
-INCLUDE_ASM("main/aivisualeffectsmenu", cAIVisualEffectsMainMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/aivisualeffectsmenu", onGainFocus__24cAIVisualEffectsMainMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "AIVisual Effects Main Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -158,7 +158,7 @@ void cAIVisualEffectsMainMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/aivisualeffectsmenu", cAIVisualEffectsMainMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/aivisualeffectsmenu", onLoseFocus__24cAIVisualEffectsMainMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "AIVisual Effects Main Menu" debug menu: the base cMenu::onLoseFocus.
@@ -243,7 +243,7 @@ extern "C" void cAvalancheMenu__cAvalancheMenu(cAvalancheMenu* self, int flags)
 //100%
 INCLUDE_ASM("main/aivisualeffectsmenu", __sti__aivisualeffectsmenu_cpp);
 #ifdef SKIP_ASM
-extern "C" void* cAvalancheMenu_cAvalancheMenu(cAvalancheMenu* self);
+extern "C" void* __14cAvalancheMenu(cAvalancheMenu* self);
 
 CFM_SAV_DECLARE(aivisualeffectsmenu)
 WPR_DECLARE(aivisualeffectsmenu)
@@ -268,7 +268,7 @@ extern "C" void __sti__aivisualeffectsmenu_cpp(int init, int prio)
             kNullNameField_aivisualeffectsmenu_word1 = 0;
             kNullNameField_aivisualeffectsmenu = 0;
             WPR_CONSTRUCT(aivisualeffectsmenu);
-            cAvalancheMenu_cAvalancheMenu((cAvalancheMenu*)__AvalancheMenu);
+            __14cAvalancheMenu((cAvalancheMenu*)__AvalancheMenu);
         } else {
             cAvalancheMenu__cAvalancheMenu((cAvalancheMenu*)__AvalancheMenu, 2);
         }
@@ -277,7 +277,7 @@ extern "C" void __sti__aivisualeffectsmenu_cpp(int init, int prio)
 #endif
 
 //100%
-INCLUDE_ASM("main/aivisualeffectsmenu", cAvalancheMenu_onGainFocus__FPv);
+INCLUDE_ASM("main/aivisualeffectsmenu", onGainFocus__14cAvalancheMenuP8cMenuSys);
 #ifdef SKIP_ASM
 /**
  * Gives the "Avalanche Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
@@ -293,7 +293,7 @@ void cAvalancheMenu::onGainFocus(cMenuSys* menuSys)
 #endif
 
 //100%
-INCLUDE_ASM("main/aivisualeffectsmenu", cAvalancheMenu_onLoseFocus__FPv);
+INCLUDE_ASM("main/aivisualeffectsmenu", onLoseFocus__14cAvalancheMenu);
 #ifdef SKIP_ASM
 /**
  * Takes focus away from the "Avalanche Menu" debug menu: the base cMenu::onLoseFocus.

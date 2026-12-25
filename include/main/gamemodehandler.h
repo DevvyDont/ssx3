@@ -19,22 +19,16 @@ public:
     static cGameModeMan* pManager __asm__("cGameModeHandler_pManager");
 
     virtual ~cGameModeHandler() {}                                        // 1
-    virtual void init() __asm__("cGameModeHandler_init__FPv");                                                  // 2
-    virtual void purge() __asm__("cGameModeHandler_purge");                                                 // 3
-    virtual void cleanRiderRanksPoints() __asm__("cGameModeHandler_cleanRiderRanksPoints"); // 4
-    virtual void cleanRiderRanksTime() __asm__("cGameModeHandler_cleanRiderRanksTime"); // 5
-    virtual bool riderCheckpointHit(int iRider, int iSecsAdded)
-        __asm__("cGameModeHandler_riderCheckpointHit__FPv");          // 6
-    virtual void riderGateHit(int iRider, int iGateID)
-        __asm__("cGameModeHandler_riderGateHit__FPv");                   // 7
-    virtual void raceFinish(int iRider)
-        __asm__("cGameModeHandler_raceFinish__FPv");                                  // 8
-    virtual unsigned int getHeatScore(int iRider, int iHeat)
-        __asm__("cGameModeHandler_getHeatScore__FPv");             // 9
-    virtual void writeToReplayFrame(cReplayFramePtr* data)
-        __asm__("cGameModeHandler_writeToReplayFrame__FPv");               // 10
-    virtual void readFromReplayFrame(cReplayFramePtr* data)
-        __asm__("cGameModeHandler_readFromReplayFrame__FPv");              // 11
+    virtual void init();                                                  // 2
+    virtual void purge();                                                 // 3
+    virtual void cleanRiderRanksPoints(); // 4
+    virtual void cleanRiderRanksTime(); // 5
+    virtual bool riderCheckpointHit(int iRider, int iSecsAdded);          // 6
+    virtual void riderGateHit(int iRider, int iGateID);                   // 7
+    virtual void raceFinish(int iRider);                                  // 8
+    virtual unsigned int getHeatScore(int iRider, int iHeat);             // 9
+    virtual void writeToReplayFrame(cReplayFramePtr* data);               // 10
+    virtual void readFromReplayFrame(cReplayFramePtr* data);              // 11
 };
 
 CHECK_SIZE(cGameModeHandler, 0x4);
@@ -45,14 +39,14 @@ struct cGMBigAirHandler : public cGameModeHandler {
     unsigned int uiScore[3][10];               // 0x04  by heat and rider
 
     virtual ~cGMBigAirHandler();
-    virtual void init() __asm__("cGMBigAirHandler_init");
-    virtual bool riderCheckpointHit(int iRider, int iSecsAdded) __asm__("cGMBigAirHandler_riderCheckpointHit");
-    virtual unsigned int getHeatScore(int iRider, int iHeat) __asm__("cGMBigAirHandler_getHeatScore");
-    virtual void raceFinish(int iRider) __asm__("cGMBigAirHandler_raceFinish");
+    virtual void init();
+    virtual bool riderCheckpointHit(int iRider, int iSecsAdded);
+    virtual unsigned int getHeatScore(int iRider, int iHeat);
+    virtual void raceFinish(int iRider);
     void buildRaceCharacterLineup() __asm__("buildRaceCharacterLineup");
-    void fillScoreTable() __asm__("cGMBigAirHandler_fillScoreTable");
-    virtual void writeToReplayFrame(cReplayFramePtr* data) __asm__("cGMBigAirHandler_writeToReplayFrame");
-    virtual void readFromReplayFrame(cReplayFramePtr* data) __asm__("cGMBigAirHandler_readFromReplayFrame");
+    void fillScoreTable();
+    virtual void writeToReplayFrame(cReplayFramePtr* data);
+    virtual void readFromReplayFrame(cReplayFramePtr* data);
 };
 
 CHECK_OFFSET(cGMBigAirHandler, uiScore, 0x04);
@@ -68,13 +62,13 @@ struct cGMRaceHandler : public cGameModeHandler {
     unsigned int uiTime[3][10];                // 0x58  by heat and rider, in ticks
 
     virtual ~cGMRaceHandler();
-    virtual void init() __asm__("cGMRaceHandler_init");
-    virtual void raceFinish(int iRider) __asm__("cGMRaceHandler_raceFinish");
-    virtual void riderGateHit(int, int) __asm__("cGMRaceHandler_riderGateHit__FPv");
-    virtual void writeToReplayFrame(cReplayFramePtr* data) __asm__("cGMRaceHandler_writeToReplayFrame");
-    virtual void readFromReplayFrame(cReplayFramePtr* data) __asm__("cGMRaceHandler_readFromReplayFrame");
-    void buildHeatLineups() __asm__("cGMRaceHandler_buildHeatLineups");
-    void applyHeatLineup() __asm__("cGMRaceHandler_applyHeatLineup");
+    virtual void init();
+    virtual void raceFinish(int iRider);
+    virtual void riderGateHit(int, int);
+    virtual void writeToReplayFrame(cReplayFramePtr* data);
+    virtual void readFromReplayFrame(cReplayFramePtr* data);
+    void buildHeatLineups();
+    void applyHeatLineup();
 };
 
 CHECK_OFFSET(cGMRaceHandler, unk_04, 0x04);
@@ -90,11 +84,11 @@ struct cGMMPRaceHandler : public cGameModeHandler {
     unsigned int uiTime[10];                   // 0x04  in ticks
 
     virtual ~cGMMPRaceHandler();
-    virtual void init() __asm__("cGMMPRaceHandler_init");
-    virtual void raceFinish(int iRider) __asm__("cGMMPRaceHandler_raceFinish");
+    virtual void init();
+    virtual void raceFinish(int iRider);
     void buildLineup() __asm__("func_0023B0A8"); // name ours
-    virtual void writeToReplayFrame(cReplayFramePtr* data) __asm__("cGMMPRaceHandler_writeToReplayFrame");
-    virtual void readFromReplayFrame(cReplayFramePtr* data) __asm__("cGMMPRaceHandler_readFromReplayFrame");
+    virtual void writeToReplayFrame(cReplayFramePtr* data);
+    virtual void readFromReplayFrame(cReplayFramePtr* data);
 };
 
 CHECK_OFFSET(cGMMPRaceHandler, uiTime, 0x04);
@@ -106,11 +100,11 @@ struct cGMMPSlopeHandler : public cGameModeHandler {
     short LastCheckpointHit[2];                // 0x04  how many each of the two has passed
 
     virtual ~cGMMPSlopeHandler();
-    virtual void init() __asm__("cGMMPSlopeHandler_init");
-    virtual void raceFinish(int iRider) __asm__("cGMMPSlopeHandler_raceFinish");
-    virtual bool riderCheckpointHit(int iRider, int iSecsAdded) __asm__("cGMMPSlopeHandler_riderCheckpointHit");
-    virtual void writeToReplayFrame(cReplayFramePtr*) __asm__("cGMMPSlopeHandler_writeToReplayFrame__FPv");
-    virtual void readFromReplayFrame(cReplayFramePtr*) __asm__("cGMMPSlopeHandler_readFromReplayFrame__FPv");
+    virtual void init();
+    virtual void raceFinish(int iRider);
+    virtual bool riderCheckpointHit(int iRider, int iSecsAdded);
+    virtual void writeToReplayFrame(cReplayFramePtr*);
+    virtual void readFromReplayFrame(cReplayFramePtr*);
 };
 
 CHECK_OFFSET(cGMMPSlopeHandler, LastCheckpointHit, 0x04);
@@ -124,9 +118,9 @@ struct cGMTimeHandler : public cGameModeHandler {
     short mCurrentDifficulty;                  // 0x0A  0 to 2
 
     virtual ~cGMTimeHandler();
-    virtual void init() __asm__("cGMTimeHandler_init");
-    virtual void raceFinish(int iRider) __asm__("cGMTimeHandler_raceFinish");
-    virtual bool riderCheckpointHit(int, int) __asm__("cGMTimeHandler_riderCheckpointHit");
+    virtual void init();
+    virtual void raceFinish(int iRider);
+    virtual bool riderCheckpointHit(int, int);
 };
 
 CHECK_OFFSET(cGMTimeHandler, uiTimeToBeat, 0x04);
@@ -142,9 +136,9 @@ struct cGMPointHandler : public cGameModeHandler {
     short mCurrentDifficulty;                  // 0x0A  0 to 2
 
     virtual ~cGMPointHandler();
-    virtual void init() __asm__("cGMPointHandler_init");
-    virtual void raceFinish(int iRider) __asm__("cGMPointHandler_raceFinish");
-    virtual bool riderCheckpointHit(int, int) __asm__("cGMPointHandler_riderCheckpointHit");
+    virtual void init();
+    virtual void raceFinish(int iRider);
+    virtual bool riderCheckpointHit(int, int);
 };
 
 CHECK_OFFSET(cGMPointHandler, uiScoreToBeat, 0x04);
@@ -157,7 +151,7 @@ RETAIL_VTABLE_ALIAS("_vt$15cGMPointHandler", "cGMPointHandler_vtbl")
 struct cGMFreerideHandler : public cGameModeHandler {
     virtual ~cGMFreerideHandler();
 
-    virtual void init() __asm__("cGMFreerideHandler_init");
+    virtual void init();
 };
 
 CHECK_SIZE(cGMFreerideHandler, 0x4);
@@ -167,8 +161,8 @@ RETAIL_VTABLE_ALIAS("_vt$18cGMFreerideHandler", "cGMFreerideHandler_vtbl")
 struct cGMRivalTimeHandler : public cGameModeHandler {
     virtual ~cGMRivalTimeHandler();
 
-    virtual void raceFinish(int iRider) __asm__("cGMRivalTimeHandler_raceFinish");
-    virtual void init() __asm__("cGMRivalTimeHandler_init");
+    virtual void raceFinish(int iRider);
+    virtual void init();
 };
 
 CHECK_SIZE(cGMRivalTimeHandler, 0x4);
@@ -178,8 +172,8 @@ RETAIL_VTABLE_ALIAS("_vt$19cGMRivalTimeHandler", "cGMRivalTimeHandler_vtbl")
 struct cGMRivalPointHandler : public cGameModeHandler {
     virtual ~cGMRivalPointHandler();
 
-    virtual void raceFinish(int iRider) __asm__("cGMRivalPointHandler_raceFinish");
-    virtual void init() __asm__("cGMRivalPointHandler_init");
+    virtual void raceFinish(int iRider);
+    virtual void init();
 };
 
 CHECK_SIZE(cGMRivalPointHandler, 0x4);
@@ -187,7 +181,7 @@ RETAIL_VTABLE_ALIAS("_vt$20cGMRivalPointHandler", "cGMRivalPointHandler_vtbl")
 
 // A menu's test event: one heat with any number of others.
 struct cGMDebugHandler : public cGameModeHandler {
-    virtual void init() __asm__("cGMDebugHandler_init");
+    virtual void init();
 };
 
 CHECK_SIZE(cGMDebugHandler, 0x4);

@@ -904,7 +904,7 @@ static inline int bgCount_B4E0(cBackgroundMan* bg)
  * Runs one frame of the debug start menu: moves between its 15 items, changes the selected one and starts the game.
  *
  * Input state 0x65 saves the choices (connectDebugDirectLink) and starts: kRealFEItem sets the app's word +0x60 and moves to a
- * cPreFELoadScreen module (cPreFELoadScreen_cPreFELoadScreen), any other item to a cPreGameLoadScreen. Up / down
+ * cPreFELoadScreen module (cPreFELoadScreen::cPreFELoadScreen), any other item to a cPreGameLoadScreen. Up / down
  * (cInput_getValue(.., 0x3D) kMenuKeyUp / kMenuKeyDown, only while no background is previewed, CurrentBack ==
  * cBackgroundMan::kNoImage) step the item (tItems), skipping kNetworkItem without a comm system and kLobbyItem without
  * a network connection. Left / right (kMenuKeyLeft / kMenuKeyRight) change the item: 0 game path (3 values; path 0
@@ -2961,7 +2961,7 @@ inline void* operator new[](unsigned int, void* p) { return p; }
  *
  * After the base constructor (cFadeScreen) and the vtable cDebugFE_vtbl, zeroes the heartbeat (its two vectors, the
  * 64-point trail through MEM_fill and the head index). The screens, font and textures are set later by
- * cDebugFE::load. cSSXApp_startFELoad builds the 0x238-byte DebugFE with it.
+ * cDebugFE::load. cSSXApp::startFELoad builds the 0x238-byte DebugFE with it.
  */
 cDebugFE::cDebugFE()
 {
@@ -3073,7 +3073,7 @@ void cDebugFE::gainFocus()
 }
 #endif
 
-extern "C" void* cFadeScreen_loseFocus(void* self);
+extern "C" void* loseFocus__11cFadeScreen(void* self);
 
 //100%
 INCLUDE_ASM("fe/debugfe", loseFocus__8cDebugFE);
@@ -3081,11 +3081,11 @@ INCLUDE_ASM("fe/debugfe", loseFocus__8cDebugFE);
 /**
  * Takes focus from the debug front end: the fade screen's loseFocus result as a bool.
  *
- * @return true when cFadeScreen_loseFocus() reports the fade done
+ * @return true when cFadeScreen::loseFocus() reports the fade done
  */
 bool cDebugFE::loseFocus()
 {
-    return (cFadeScreen_loseFocus(this) != 0);
+    return (loseFocus__11cFadeScreen(this) != 0);
 }
 #endif
 
@@ -3179,7 +3179,7 @@ static inline void setC5_17FBF0(sRS_17FBF0* r, int v) { r->c5 = v; }
 /**
  * Draws the debug front end: a full-screen 640x480 view, the heartbeat and the active screen.
  *
- * Returns 0 at once when GrMan's slot 17 returns 0. Draws the fade overlay with cFadeScreen_drawFade (cFadeScreen's
+ * Returns 0 at once when GrMan's slot 17 returns 0. Draws the fade overlay with cFadeScreen::drawFade (cFadeScreen's
  * render); unless that reports the screen fully faded it sets a black clear colour (slot 15), the 640x480 viewport
  * (slot 26), the identity matrix (slot 34) and the render-state bits, draws the heartbeat (cHeartBeat::draw on +0x24
  * with the texture at +0x1C) and calls the active screen's render virtual (+0x14, slot 3). Always ends with GrMan

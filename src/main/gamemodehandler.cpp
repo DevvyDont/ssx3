@@ -38,7 +38,7 @@ static inline bool isStation(int locationID)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGameModeHandler_purge);
+INCLUDE_ASM("main/gamemodehandler", purge__16cGameModeHandler);
 #ifdef SKIP_ASM
 /** Leaves the manager with no event. */
 void cGameModeHandler::purge()
@@ -68,7 +68,7 @@ void cGameModeHandler::purge()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGameModeHandler_cleanRiderRanksPoints);
+INCLUDE_ASM("main/gamemodehandler", cleanRiderRanksPoints__16cGameModeHandler);
 #ifdef SKIP_ASM
 /** Before a scored event: no points yet. (The nines go into every byte: a rank is 0x09090909 until it is known.) */
 void cGameModeHandler::cleanRiderRanksPoints()
@@ -82,7 +82,7 @@ void cGameModeHandler::cleanRiderRanksPoints()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGameModeHandler_cleanRiderRanksTime);
+INCLUDE_ASM("main/gamemodehandler", cleanRiderRanksTime__16cGameModeHandler);
 #ifdef SKIP_ASM
 /** Before a timed event: every time is 0x09090909 ticks, later than any that is ridden. */
 void cGameModeHandler::cleanRiderRanksTime()
@@ -96,7 +96,7 @@ void cGameModeHandler::cleanRiderRanksTime()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_init);
+INCLUDE_ASM("main/gamemodehandler", init__16cGMBigAirHandler);
 #ifdef SKIP_ASM
 /**
  * The heats are ranked by different sums: the first alone, the second with the first, the final alone. Only the player
@@ -198,7 +198,7 @@ void cGMBigAirHandler::init()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_raceFinish);
+INCLUDE_ASM("main/gamemodehandler", raceFinish__16cGMBigAirHandleri);
 #ifdef SKIP_ASM
 /**
  * The first three go to the final, after the first heat or after the two together; the others ride the second heat or
@@ -304,7 +304,7 @@ void cGMBigAirHandler::raceFinish(int iRider)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_riderCheckpointHit);
+INCLUDE_ASM("main/gamemodehandler", riderCheckpointHit__16cGMBigAirHandlerii);
 #ifdef SKIP_ASM
 /** Slopestyle's checkpoints give time. @return false when the time was up before this one was reached. */
 bool cGMBigAirHandler::riderCheckpointHit(int iRider, int iSecsAdded)
@@ -355,7 +355,7 @@ void cGMBigAirHandler::buildRaceCharacterLineup()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_fillScoreTable);
+INCLUDE_ASM("main/gamemodehandler", fillScoreTable__16cGMBigAirHandler);
 #ifdef SKIP_ASM
 /** Rolls the scores of the riders who only take part on paper, all heats at once (a single event has one for all). */
 void cGMBigAirHandler::fillScoreTable()
@@ -392,7 +392,7 @@ void cGMBigAirHandler::fillScoreTable()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_getHeatScore);
+INCLUDE_ASM("main/gamemodehandler", getHeatScore__16cGMBigAirHandlerii);
 #ifdef SKIP_ASM
 unsigned int cGMBigAirHandler::getHeatScore(int iRider, int iHeat)
 {
@@ -403,7 +403,7 @@ unsigned int cGMBigAirHandler::getHeatScore(int iRider, int iHeat)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_writeToReplayFrame);
+INCLUDE_ASM("main/gamemodehandler", writeToReplayFrame__16cGMBigAirHandlerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /** Retail bug: 160 bytes are 40 more than the table has. */
 void cGMBigAirHandler::writeToReplayFrame(cReplayFramePtr* data)
@@ -413,7 +413,7 @@ void cGMBigAirHandler::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_readFromReplayFrame);
+INCLUDE_ASM("main/gamemodehandler", readFromReplayFrame__16cGMBigAirHandlerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /** Retail bug: overwrites the 40 bytes after the object. */
 void cGMBigAirHandler::readFromReplayFrame(cReplayFramePtr* data)
@@ -423,7 +423,7 @@ void cGMBigAirHandler::readFromReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMMPSlopeHandler_init);
+INCLUDE_ASM("main/gamemodehandler", init__17cGMMPSlopeHandler);
 #ifdef SKIP_ASM
 /** Two players, one heat, no others. */
 void cGMMPSlopeHandler::init()
@@ -460,7 +460,7 @@ void cGMMPSlopeHandler::init()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMMPSlopeHandler_raceFinish);
+INCLUDE_ASM("main/gamemodehandler", raceFinish__17cGMMPSlopeHandleri);
 #ifdef SKIP_ASM
 void cGMMPSlopeHandler::raceFinish(int iRider)
 {
@@ -488,7 +488,7 @@ void cGMMPSlopeHandler::raceFinish(int iRider)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMMPSlopeHandler_riderCheckpointHit);
+INCLUDE_ASM("main/gamemodehandler", riderCheckpointHit__17cGMMPSlopeHandlerii);
 #ifdef SKIP_ASM
 /** Only the first of the two at a checkpoint brings time, for both. @return whether this rider was the first */
 bool cGMMPSlopeHandler::riderCheckpointHit(int iRider, int iSecsAdded)
@@ -512,7 +512,7 @@ bool cGMMPSlopeHandler::riderCheckpointHit(int iRider, int iSecsAdded)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_init);
+INCLUDE_ASM("main/gamemodehandler", init__14cGMRaceHandler);
 #ifdef SKIP_ASM
 // The characters of the best three but the player, for the next heat.
 static inline void lineUpQualified(int* pLineup, int humanRider)
@@ -640,7 +640,7 @@ void cGMRaceHandler::init()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_buildHeatLineups);
+INCLUDE_ASM("main/gamemodehandler", buildHeatLineups__14cGMRaceHandler);
 #ifdef SKIP_ASM
 /**
  * Deals ten characters over the three heats: the eight others and two of the seven cheat characters 10 to 16. The
@@ -682,7 +682,7 @@ void cGMRaceHandler::buildHeatLineups()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_applyHeatLineup);
+INCLUDE_ASM("main/gamemodehandler", applyHeatLineup__14cGMRaceHandler);
 #ifdef SKIP_ASM
 /** Hands the heat's riders to the manager. A cheat character rides on the player's own character's files. */
 void cGMRaceHandler::applyHeatLineup()
@@ -710,7 +710,7 @@ void cGMRaceHandler::applyHeatLineup()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_raceFinish);
+INCLUDE_ASM("main/gamemodehandler", raceFinish__14cGMRaceHandleri);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -796,7 +796,7 @@ void cGMRaceHandler::raceFinish(int iRider)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_riderGateHit__FPv);
+INCLUDE_ASM("main/gamemodehandler", riderGateHit__14cGMRaceHandlerii);
 #ifdef SKIP_ASM
 void cGMRaceHandler::riderGateHit(int, int)
 {
@@ -804,7 +804,7 @@ void cGMRaceHandler::riderGateHit(int, int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_writeToReplayFrame);
+INCLUDE_ASM("main/gamemodehandler", writeToReplayFrame__14cGMRaceHandlerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /** The whole object, its vtable pointer included. */
 void cGMRaceHandler::writeToReplayFrame(cReplayFramePtr* data)
@@ -814,7 +814,7 @@ void cGMRaceHandler::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_readFromReplayFrame);
+INCLUDE_ASM("main/gamemodehandler", readFromReplayFrame__14cGMRaceHandlerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cGMRaceHandler::readFromReplayFrame(cReplayFramePtr* data)
 {
@@ -823,7 +823,7 @@ void cGMRaceHandler::readFromReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMMPRaceHandler_init);
+INCLUDE_ASM("main/gamemodehandler", init__16cGMMPRaceHandler);
 #ifdef SKIP_ASM
 /** Two players against four others or, online, as many as they agreed on. */
 void cGMMPRaceHandler::init()
@@ -866,7 +866,7 @@ void cGMMPRaceHandler::init()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMMPRaceHandler_raceFinish);
+INCLUDE_ASM("main/gamemodehandler", raceFinish__16cGMMPRaceHandleri);
 #ifdef SKIP_ASM
 // The riders of a multiplayer race: its AI and its two humans. The host's descriptor races seat 1-6 humans (online N2:
 // N humans + 6 - N AI), cAI::NumberOfPlayersAllocated of them; an offline split-screen race has 2 there too.
@@ -906,7 +906,7 @@ void cGMMPRaceHandler::raceFinish(int iRider)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMMPRaceHandler_writeToReplayFrame);
+INCLUDE_ASM("main/gamemodehandler", writeToReplayFrame__16cGMMPRaceHandlerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /** The whole object, its vtable pointer included. */
 void cGMMPRaceHandler::writeToReplayFrame(cReplayFramePtr* data)
@@ -916,7 +916,7 @@ void cGMMPRaceHandler::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMMPRaceHandler_readFromReplayFrame);
+INCLUDE_ASM("main/gamemodehandler", readFromReplayFrame__16cGMMPRaceHandlerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cGMMPRaceHandler::readFromReplayFrame(cReplayFramePtr* data)
 {
@@ -950,7 +950,7 @@ void cGMMPRaceHandler::buildLineup()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMFreerideHandler_init);
+INCLUDE_ASM("main/gamemodehandler", init__18cGMFreerideHandler);
 #ifdef SKIP_ASM
 /** The player alone, with no end. */
 void cGMFreerideHandler::init()
@@ -979,7 +979,7 @@ void cGMFreerideHandler::init()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMTimeHandler_init);
+INCLUDE_ASM("main/gamemodehandler", init__14cGMTimeHandler);
 #ifdef SKIP_ASM
 /** A peak's time challenge. The time to beat gets shorter with the medal the player already has. */
 void cGMTimeHandler::init()
@@ -1034,7 +1034,7 @@ void cGMTimeHandler::init()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMTimeHandler_raceFinish);
+INCLUDE_ASM("main/gamemodehandler", raceFinish__14cGMTimeHandleri);
 #ifdef SKIP_ASM
 /** In time, the medal goes by the times of the three difficulties; too late, the player starts again. */
 void cGMTimeHandler::raceFinish(int iRider)
@@ -1067,7 +1067,7 @@ void cGMTimeHandler::raceFinish(int iRider)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMTimeHandler_riderCheckpointHit);
+INCLUDE_ASM("main/gamemodehandler", riderCheckpointHit__14cGMTimeHandlerii);
 #ifdef SKIP_ASM
 /** Shows how far ahead of the time to beat the player is at each station of the peak. */
 bool cGMTimeHandler::riderCheckpointHit(int, int)
@@ -1087,7 +1087,7 @@ bool cGMTimeHandler::riderCheckpointHit(int, int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMRivalTimeHandler_init);
+INCLUDE_ASM("main/gamemodehandler", init__19cGMRivalTimeHandler);
 #ifdef SKIP_ASM
 /** A duel: the player and the rival or, with friends, the two players. */
 void cGMRivalTimeHandler::init()
@@ -1131,7 +1131,7 @@ void cGMRivalTimeHandler::init()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMRivalTimeHandler_raceFinish);
+INCLUDE_ASM("main/gamemodehandler", raceFinish__19cGMRivalTimeHandleri);
 #ifdef SKIP_ASM
 void cGMRivalTimeHandler::raceFinish(int iRider)
 {
@@ -1183,7 +1183,7 @@ void cGMRivalTimeHandler::raceFinish(int iRider)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMRivalPointHandler_init);
+INCLUDE_ASM("main/gamemodehandler", init__20cGMRivalPointHandler);
 #ifdef SKIP_ASM
 /** The same duel for points, against the clock. */
 void cGMRivalPointHandler::init()
@@ -1228,7 +1228,7 @@ void cGMRivalPointHandler::init()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMRivalPointHandler_raceFinish);
+INCLUDE_ASM("main/gamemodehandler", raceFinish__20cGMRivalPointHandleri);
 #ifdef SKIP_ASM
 void cGMRivalPointHandler::raceFinish(int iRider)
 {
@@ -1278,7 +1278,7 @@ void cGMRivalPointHandler::raceFinish(int iRider)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMPointHandler_init);
+INCLUDE_ASM("main/gamemodehandler", init__15cGMPointHandler);
 #ifdef SKIP_ASM
 /** A peak's points challenge: the same three difficulties, in hundreds of points, and against the clock. */
 void cGMPointHandler::init()
@@ -1333,7 +1333,7 @@ void cGMPointHandler::init()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMPointHandler_raceFinish);
+INCLUDE_ASM("main/gamemodehandler", raceFinish__15cGMPointHandleri);
 #ifdef SKIP_ASM
 void cGMPointHandler::raceFinish(int iRider)
 {
@@ -1367,7 +1367,7 @@ void cGMPointHandler::raceFinish(int iRider)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMPointHandler_riderCheckpointHit);
+INCLUDE_ASM("main/gamemodehandler", riderCheckpointHit__15cGMPointHandlerii);
 #ifdef SKIP_ASM
 /** As cGMTimeHandler's, in points. */
 bool cGMPointHandler::riderCheckpointHit(int, int)
@@ -1387,7 +1387,7 @@ bool cGMPointHandler::riderCheckpointHit(int, int)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemodehandler", cGMDebugHandler_init);
+INCLUDE_ASM("main/gamemodehandler", init__15cGMDebugHandler);
 #ifdef SKIP_ASM
 /** One heat with as many others as the menu asked for. Nothing in retail creates this handler. */
 void cGMDebugHandler::init()

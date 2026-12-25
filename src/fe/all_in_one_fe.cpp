@@ -2135,7 +2135,7 @@ extern V4_F9B0 kGetCollectibleCountChangeColour;
  * Draws the collectibles counter: the "collectibles_icon" texture and "collected/total" for the current location,
  * pulsing while @p animFrame is below 0.44.
  *
- * Draws only while cSectionMan_isActive says the SectionMan's location (mBELocationID, +0x1BC) is loaded and active.
+ * Draws only while cSectionMan::isActive says the SectionMan's location (mBELocationID, +0x1BC) is loaded and active.
  * With @p animFrame < 0.44 the icon and the text scale by 1 + 0.2 * sin(4 pi k) * (1 - k^2), k being @p animFrame / 0.44 (sine table
  * cSinCosTable_gSinCosTable). Element 57 of @p obj (+0x804) gives position, size (fallback: the texture icons[5], +0x4A8) and scale;
  * cOVStateHUD1P_calcElemPos places the icon with the element's alignment and @p x, and it is drawn white at the element's size

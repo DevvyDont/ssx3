@@ -47,24 +47,24 @@ struct cGameModeMan {
     int bIsLastHeat;                           // 0x98
     int bAreResultsLocked;                     // 0x9C  the results count: they go to the back end
 
-    static cGameModeMan* getGM() __asm__("cGameModeMan_getGM");
-    void purgeGM() __asm__("cGameModeMan_purgeGM");
-    void initGameMode(int iBEGameEvent) __asm__("cGameModeMan_initGameMode");
-    void restartHeat() __asm__("cGameModeMan_restartHeat");
-    int restorePreviousHeat() __asm__("cGameModeMan_restorePreviousHeat__FPv");
+    static cGameModeMan* getGM();
+    void purgeGM();
+    void initGameMode(int iBEGameEvent);
+    void restartHeat();
+    int restorePreviousHeat();
     void raceFinish(int iRider, const tRiderStats* pRiderStats) __asm__("cGameModeMan_raceFinish");
-    bool riderCheckpointHit(int iRider, int iSecsAdded) __asm__("cGameModeMan_riderCheckpointHit");
-    void riderGateHit(int iRider, int iGateID) __asm__("cGameModeMan_riderGateHit");
-    unsigned int getHeatScore(int iRider, int iHeat) __asm__("cGameModeMan_getHeatScore");
-    void writeToReplayFrame(cBxReplayFrame* data) __asm__("cGameModeMan_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* data) __asm__("cGameModeMan_readFromReplayFrame");
-    void sortScores(int NumberOfRiders) __asm__("cGameModeMan_sortScores");
-    void sortTimes(int NumberOfRiders) __asm__("cGameModeMan_sortTimes");
-    void clearRanking(int iRider) __asm__("cGameModeMan_clearRanking");
+    bool riderCheckpointHit(int iRider, int iSecsAdded);
+    void riderGateHit(int iRider, int iGateID);
+    unsigned int getHeatScore(int iRider, int iHeat);
+    void writeToReplayFrame(cBxReplayFrame* data);
+    void readFromReplayFrame(cBxReplayFrame* data);
+    void sortScores(int NumberOfRiders);
+    void sortTimes(int NumberOfRiders);
+    void clearRanking(int iRider);
     // qsort's comparisons of two riders.
-    static int cmpScores(const void* a, const void* b) __asm__("cGameModeMan_cmpScores");
-    static int cmpTimes(const void* a, const void* b) __asm__("cGameModeMan_cmpTimes");
-    static int cmpRanks(const void* a, const void* b) __asm__("cGameModeMan_cmpRanks");
+    static int cmpScores(const void* a, const void* b);
+    static int cmpTimes(const void* a, const void* b);
+    static int cmpRanks(const void* a, const void* b);
 
     static cGameModeMan* instance __asm__("cGameModeMan_instance");
     static cGameModeHandler* aHandler[kHANDLER_NUM] __asm__("cGameModeMan_aHandler");

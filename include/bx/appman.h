@@ -60,7 +60,7 @@ struct cAppMan {
     // the vptr (0x05C): [R] ctor / dtor store cAppMan_vtbl (g++ 2.95 puts it after the members)
 
     // The virtuals in retail's slot order ([R] cAppMan_vtbl: 1 dtor, 2 cAppMan::loadexecpurge, 3-7 pure; cSSXApp_vtbl
-    // fills them with cSSXApp_init, cSSXApp_purge, cSSXApp_flush__Fv, cSSXApp_preUpdate, cSSXApp_timerCallback__Fv).
+    // fills them with cSSXApp::init, cSSXApp::purge, cSSXApp::flush, cSSXApp::preUpdate, cSSXApp::timerCallback).
     virtual ~cAppMan();                                                     // 1 (retail cAppMan__cAppMan__FPvi, C)
 #if !RETAIL_VTABLES
     // Host build: the constructor retail has only as the C function cAppMan_cAppMan (bx/appman).

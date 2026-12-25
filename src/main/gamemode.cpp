@@ -33,7 +33,7 @@ extern "C" uint GMrand(void)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_getGM);
+INCLUDE_ASM("main/gamemode", getGM__12cGameModeMan);
 #ifdef SKIP_ASM
 #define CREATE_HANDLER(index, handler)      \
     if (aHandler[index] == 0)               \
@@ -76,7 +76,7 @@ cGameModeMan* cGameModeMan::getGM()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_purgeGM);
+INCLUDE_ASM("main/gamemode", purgeGM__12cGameModeMan);
 #ifdef SKIP_ASM
 void cGameModeMan::purgeGM()
 {
@@ -89,7 +89,7 @@ void cGameModeMan::purgeGM()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_initGameMode);
+INCLUDE_ASM("main/gamemode", initGameMode__12cGameModeMani);
 #ifdef SKIP_ASM
 /** Puts the old event's rules away and picks the handler of the new one, by whether friends play it together. */
 void cGameModeMan::initGameMode(int iBEGameEvent)
@@ -135,7 +135,7 @@ void cGameModeMan::initGameMode(int iBEGameEvent)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_clearRanking);
+INCLUDE_ASM("main/gamemode", clearRanking__12cGameModeMani);
 #ifdef SKIP_ASM
 void cGameModeMan::clearRanking(int iRider)
 {
@@ -144,7 +144,7 @@ void cGameModeMan::clearRanking(int iRider)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_restartHeat);
+INCLUDE_ASM("main/gamemode", restartHeat__12cGameModeMan);
 #ifdef SKIP_ASM
 /** Starts the heat iNextHeat names; that is the current one again when it has just been lost. */
 void cGameModeMan::restartHeat()
@@ -156,7 +156,7 @@ void cGameModeMan::restartHeat()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_restorePreviousHeat__FPv);
+INCLUDE_ASM("main/gamemode", restorePreviousHeat__12cGameModeMan);
 #ifdef SKIP_ASM
 /** Takes back what the finish decided: the heat will be ridden again. */
 int cGameModeMan::restorePreviousHeat()
@@ -199,7 +199,7 @@ void cGameModeMan::raceFinish(int iRider, const tRiderStats* pRiderStats)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_riderCheckpointHit);
+INCLUDE_ASM("main/gamemode", riderCheckpointHit__12cGameModeManii);
 #ifdef SKIP_ASM
 /** @return whether the checkpoint gave the rider time */
 bool cGameModeMan::riderCheckpointHit(int iRider, int iSecsAdded)
@@ -209,7 +209,7 @@ bool cGameModeMan::riderCheckpointHit(int iRider, int iSecsAdded)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_riderGateHit);
+INCLUDE_ASM("main/gamemode", riderGateHit__12cGameModeManii);
 #ifdef SKIP_ASM
 void cGameModeMan::riderGateHit(int iRider, int iGateID)
 {
@@ -218,7 +218,7 @@ void cGameModeMan::riderGateHit(int iRider, int iGateID)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_getHeatScore);
+INCLUDE_ASM("main/gamemode", getHeatScore__12cGameModeManii);
 #ifdef SKIP_ASM
 unsigned int cGameModeMan::getHeatScore(int iRider, int iHeat)
 {
@@ -227,7 +227,7 @@ unsigned int cGameModeMan::getHeatScore(int iRider, int iHeat)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_writeToReplayFrame);
+INCLUDE_ASM("main/gamemode", writeToReplayFrame__12cGameModeManP14cBxReplayFrame);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /** The cheat characters, the path and iRestoreHeat are not saved: a replay does without them. */
@@ -259,7 +259,7 @@ void cGameModeMan::writeToReplayFrame(cBxReplayFrame* data)
 }
 #endif
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_readFromReplayFrame);
+INCLUDE_ASM("main/gamemode", readFromReplayFrame__12cGameModeManP14cBxReplayFrame);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 void cGameModeMan::readFromReplayFrame(cBxReplayFrame* data)
@@ -291,7 +291,7 @@ void cGameModeMan::readFromReplayFrame(cBxReplayFrame* data)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_sortScores);
+INCLUDE_ASM("main/gamemode", sortScores__12cGameModeMani);
 #ifdef SKIP_ASM
 /** Ranks the riders by uiFinalScores, the highest first: who is in each place, and which place each rider has. */
 void cGameModeMan::sortScores(int NumberOfRiders)
@@ -306,7 +306,7 @@ void cGameModeMan::sortScores(int NumberOfRiders)
 #endif
 
 //100%
-INCLUDE_ASM("main/gamemode", cGameModeMan_sortTimes);
+INCLUDE_ASM("main/gamemode", sortTimes__12cGameModeMani);
 #ifdef SKIP_ASM
 /** The same with times: the lowest first. */
 void cGameModeMan::sortTimes(int NumberOfRiders)

@@ -46,7 +46,7 @@ extern "C" void callbackConfirmNoFreeBlocks__15cFEStateMemCard();
  * Runs cFEMemCard::cFEMemCard() with type 2, stores cFEStateMemCard_vtbl, makes itself the active load state
  * (cFEStateMemCard_mInstance) and clears cFEStateMemCard::mProfileFile and cFEStateMemCard::mStage. Sets mHashName
  * (+0xC), +0x204 and +0x23C to 1, +0x230, +0x234, +0x240 and +0x244 to 0, +0x19C to 26 and +0x22C and +0x238 to -1. On
- * cSSXApp_getMCManager()'s manager it sets +0x120, +0x124 and +0x12C to 1, +0x11C and +0x128 to 0, and installs nine
+ * cSSXApp::getMCManager()'s manager it sets +0x120, +0x124 and +0x12C to 1, +0x11C and +0x128 to 0, and installs nine
  * callbacks from fememcard (cFEStateMemCard::callbackLoadReady,
  * cFEStateMemCard::callbackFileNotFound, cFEStateMemCard::callbackFileChecked, cFEStateMemCard::callbackSysRecheckFile, cFEStateMemCard::callbackCardsChecked, cFEStateMemCard::callbackConfirmFormat, cFEStateMemCard::callbackConfirmNoCards, cFEStateMemCard::callbackAcknowledgeCardStatusChange,
  * cFEStateMemCard::callbackConfirmNoFreeBlocks). Callers allocate 584 bytes ("cFEStateMemCard").
@@ -120,13 +120,13 @@ int cFEStateMemCard::onWidgetMenu(cUIMenu*, unsigned int, unsigned int)
 //100%
 INCLUDE_ASM("fe/festatememcard", onCreateScreen__15cFEStateMemCard);
 #ifdef SKIP_ASM
-extern "C" void* cSSXApp_getMCManager(void* p);
+extern "C" void* getMCManager__7cSSXApp(void* p);
 
 
 /**
  * Creates the memory-card screen "06cAutoload" and hides its "mc messages" object.
  *
- * Also calls cSSXApp_getMCManager() and discards the result; the "mc messages" object is used without a null
+ * Also calls cSSXApp::getMCManager() and discards the result; the "mc messages" object is used without a null
  * check.
  */
 void cFEStateMemCard::onCreateScreen()
@@ -148,7 +148,7 @@ INCLUDE_ASM("fe/festatememcard", onUpdate__15cFEStateMemCard);
 /**
  * Runs the memory-card screen's per-frame update, then clears its busy markers once the card work is over.
  *
- * Calls the cFEMemCard update cFEMemCard::onUpdate first. When the memory-card overlay manager (cSSXApp_getMCManager)
+ * Calls the cFEMemCard update cFEMemCard::onUpdate first. When the memory-card overlay manager (cSSXApp::getMCManager)
  * is done (cMCOverlayManager_isManagerDone) or mState is kDONE, it deletes the animation of the "!"
  * object, when there is one, and hides "mc messages" (slot 9 with 0). "mc messages" is used without a null check.
  */
@@ -486,7 +486,7 @@ INCLUDE_ASM("fe/festatememcard", exitScreen__15cFEStateMemCard);
 /**
  * Leaves the memory-card state: sets the screen state (+0x1C0) to 6 and starts the front-end load once.
  *
- * Calls cSSXApp_startFELoad(SSXApp) only while the done flag (+0x1AC) is clear, then sets it.
+ * Calls cSSXApp::startFELoad(SSXApp) only while the done flag (+0x1AC) is clear, then sets it.
  */
 void cFEStateMemCard::exitScreen()
 {
@@ -607,7 +607,7 @@ extern "C" void cFEStateMemCard_onPopupEvent(cFEStateMemCard* self, cUIState* po
   int st = self->mPopupType;
   if (st == 21)
   {
-    void *mp = cSSXApp_getMCManager(SSXApp);
+    void *mp = getMCManager__7cSSXApp(SSXApp);
     cMCOverlayManager_selectDevice(mp, 0);
     cMCOverlayManager_setSelectedDevice(mp);
     int flags = self->mCard1MissingSavedFileTypeFlags;
@@ -640,7 +640,7 @@ extern "C" void cFEStateMemCard_onPopupEvent(cFEStateMemCard* self, cUIState* po
     if (!cancel)
     {
       self->cancel();
-      cMCOverlayManager_update(cSSXApp_getMCManager(SSXApp));
+      cMCOverlayManager_update(getMCManager__7cSSXApp(SSXApp));
       terminateFreeSpaceCheck__15cFEStateMemCard(self);
     }
     else

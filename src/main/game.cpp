@@ -58,7 +58,7 @@ static const float kGameViewMaxFar_View = 30000.0f;
 static const float kGameViewMaxFar_ViewMP = 20000.0f;
 
 //100%
-INCLUDE_ASM("main/game", cGameViewMan_cGameViewMan);
+INCLUDE_ASM("main/game", __12cGameViewManUi);
 #ifdef SKIP_ASM
 cGameViewMan::cGameViewMan(unsigned int uiNumPlayers)
 {
@@ -88,7 +88,7 @@ cGameViewMan::cGameViewMan(unsigned int uiNumPlayers)
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGameViewMan_updateViewState);
+INCLUDE_ASM("main/game", updateViewState__12cGameViewMan);
 #ifdef SKIP_ASM
 /** Two players share the picture from the gate to the finish line, and only while no replay plays. */
 void cGameViewMan::updateViewState()
@@ -153,7 +153,7 @@ cGameViewMan::~cGameViewMan()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGameViewMan_snapAll);
+INCLUDE_ASM("main/game", snapAll__12cGameViewMan);
 #ifdef SKIP_ASM
 /** Puts each view's camera where it belongs at once, instead of letting it glide there. */
 void cGameViewMan::snapAll()
@@ -164,7 +164,7 @@ void cGameViewMan::snapAll()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGameViewMan_updateAll);
+INCLUDE_ASM("main/game", updateAll__12cGameViewMan);
 #ifdef SKIP_ASM
 void cGameViewMan::updateAll()
 {
@@ -174,7 +174,7 @@ void cGameViewMan::updateAll()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGameViewMan_updateStreamFocus);
+INCLUDE_ASM("main/game", updateStreamFocus__12cGameViewMan);
 #ifdef SKIP_ASM
 void cGameViewMan::updateStreamFocus()
 {
@@ -187,7 +187,7 @@ void cGameViewMan::updateStreamFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGameViewMan_isStreamReady);
+INCLUDE_ASM("main/game", isStreamReady__12cGameViewMan);
 #ifdef SKIP_ASM
 bool cGameViewMan::isStreamReady()
 {
@@ -200,7 +200,7 @@ bool cGameViewMan::isStreamReady()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_cGame);
+INCLUDE_ASM("main/game", __5cGame);
 #ifdef SKIP_ASM
 cGame::cGame() : AI(0), DebugFont(0), UI(0), InputSync(0), ViewMan(0)
 {
@@ -214,7 +214,7 @@ cGame::cGame() : AI(0), DebugFont(0), UI(0), InputSync(0), ViewMan(0)
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_load);
+INCLUDE_ASM("main/game", load__5cGame);
 #ifdef SKIP_ASM
 /** Builds everything an event needs, in an order that matters, and then waits until the first state has loaded. */
 void cGame::load()
@@ -371,7 +371,7 @@ void cGame::load()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_loadTrack);
+INCLUDE_ASM("main/game", loadTrack__5cGame);
 #ifdef SKIP_ASM
 #ifdef HOST
 // The host's fog-particle renderer (host/gfx): the PS2 class draws on the scratchpad and the GIF and reads
@@ -420,7 +420,7 @@ void cGame::loadTrack()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_purge);
+INCLUDE_ASM("main/game", purge__5cGame);
 #ifdef SKIP_ASM
 /** Sends an online event's result to the back end, then takes everything apart that load built. */
 void cGame::purge()
@@ -493,7 +493,7 @@ void cGame::purge()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_gainFocus);
+INCLUDE_ASM("main/game", gainFocus__5cGame);
 #ifdef SKIP_ASM
 void cGame::gainFocus()
 {
@@ -514,7 +514,7 @@ void cGame::gainFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_resetWorld);
+INCLUDE_ASM("main/game", resetWorld__5cGame);
 #ifdef SKIP_ASM
 /** Puts the mountain back as it was at the start, and starts its scripts and missions again. */
 void cGame::resetWorld()
@@ -533,7 +533,7 @@ void cGame::resetWorld()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_partialRestart);
+INCLUDE_ASM("main/game", partialRestart__5cGame);
 #ifdef SKIP_ASM
 /** Everything a restart puts back but the game mode, the boost and the state: a new heat needs those as they are. */
 void cGame::partialRestart()
@@ -563,7 +563,7 @@ void cGame::partialRestart()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_restart);
+INCLUDE_ASM("main/game", restart__5cGame);
 #ifdef SKIP_ASM
 /** Restarts the event from its opening. A boost won by the last heat's place is lost. */
 void cGame::restart()
@@ -578,7 +578,7 @@ void cGame::restart()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_sectionLoaded);
+INCLUDE_ASM("main/game", sectionLoaded__5cGameUi);
 #ifdef SKIP_ASM
 /** The new ground may change what the riders look at: the focus manager has to look again. */
 void cGame::sectionLoaded(unsigned int)
@@ -589,7 +589,7 @@ void cGame::sectionLoaded(unsigned int)
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_sectionUnloading);
+INCLUDE_ASM("main/game", sectionUnloading__5cGameUi);
 #ifdef SKIP_ASM
 /** Removes all that stands in, or points into, a section that is about to go. */
 void cGame::sectionUnloading(unsigned int sectionId)
@@ -610,7 +610,7 @@ void cGame::sectionUnloading(unsigned int sectionId)
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_loadWScriptManSection);
+INCLUDE_ASM("main/game", loadWScriptManSection__5cGameUi);
 #ifdef SKIP_ASM
 /** Starts a section's scripts, if they have been loaded already. */
 void cGame::loadWScriptManSection(unsigned int sectionId)
@@ -640,7 +640,7 @@ void cGame::exit(bool reEntry)
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_startReplay);
+INCLUDE_ASM("main/game", startReplay__5cGame);
 #ifdef SKIP_ASM
 void cGame::startReplay()
 {
@@ -651,7 +651,7 @@ void cGame::startReplay()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_stopReplay);
+INCLUDE_ASM("main/game", stopReplay__5cGame);
 #ifdef SKIP_ASM
 void cGame::stopReplay()
 {
@@ -663,7 +663,7 @@ void cGame::stopReplay()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_renderBuckets);
+INCLUDE_ASM("main/game", renderBuckets__5cGame);
 #ifdef SKIP_ASM
 void cGame::renderBuckets()
 {
@@ -673,7 +673,7 @@ void cGame::renderBuckets()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_getTransitionMan__FPvi);
+INCLUDE_ASM("main/game", getTransitionMan__5cGamei);
 #ifdef SKIP_ASM
 cTransitionMan* cGame::getTransitionMan(int viewIndex)
 {
@@ -682,7 +682,7 @@ cTransitionMan* cGame::getTransitionMan(int viewIndex)
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_getSplashManager__FPvi);
+INCLUDE_ASM("main/game", getSplashManager__5cGamei);
 #ifdef SKIP_ASM
 cSplashManager* cGame::getSplashManager(int viewIndex)
 {
@@ -691,7 +691,7 @@ cSplashManager* cGame::getSplashManager(int viewIndex)
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_update);
+INCLUDE_ASM("main/game", update__5cGame);
 #ifdef SKIP_ASM
 /** One tick of the game. What holds it (a fade, the streamer, a menu) returns false and ends the tick there. */
 void cGame::update()
@@ -735,7 +735,7 @@ extern "C" void func_00230E90(void) {
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_loseFocus);
+INCLUDE_ASM("main/game", loseFocus__5cGame);
 #ifdef SKIP_ASM
 /** @return false while the streamer is still busy or the picture still fades; the application then asks again. */
 bool cGame::loseFocus()
@@ -756,7 +756,7 @@ bool cGame::loseFocus()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_updateState);
+INCLUDE_ASM("main/game", updateState__5cGame);
 #ifdef SKIP_ASM
 /** Runs the current state, starts and runs a preload that was asked for, and then changes to the state asked for. */
 void cGame::updateState()
@@ -852,7 +852,7 @@ void cGame::setState(int iNextState, int startupFlag, bool bForce)
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_setPreloadState__FPvi);
+INCLUDE_ASM("main/game", setPreloadState__5cGamei);
 #ifdef SKIP_ASM
 void cGame::setPreloadState(int iNextState)
 {
@@ -861,7 +861,7 @@ void cGame::setPreloadState(int iNextState)
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_cancelPreloadingState);
+INCLUDE_ASM("main/game", cancelPreloadingState__5cGame);
 #ifdef SKIP_ASM
 void cGame::cancelPreloadingState()
 {
@@ -876,7 +876,7 @@ void cGame::cancelPreloadingState()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_isPreloadedStateReady);
+INCLUDE_ASM("main/game", isPreloadedStateReady__5cGame);
 #ifdef SKIP_ASM
 bool cGame::isPreloadedStateReady()
 {
@@ -889,7 +889,7 @@ bool cGame::isPreloadedStateReady()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_doNextState);
+INCLUDE_ASM("main/game", doNextState__5cGame);
 #ifdef SKIP_ASM
 void cGame::doNextState()
 {
@@ -899,7 +899,7 @@ void cGame::doNextState()
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_writeToReplayFrame);
+INCLUDE_ASM("main/game", writeToReplayFrame__5cGameP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /** Saves all states but the replay start state. */
 void cGame::writeToReplayFrame(cReplayFramePtr* stream)
@@ -929,7 +929,7 @@ void cGame::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_readFromReplayFrame);
+INCLUDE_ASM("main/game", readFromReplayFrame__5cGameP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cGame::readFromReplayFrame(cReplayFramePtr* stream)
 {
@@ -1006,7 +1006,7 @@ void cGame::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_activatePauseMenu);
+INCLUDE_ASM("main/game", activatePauseMenu__5cGameb);
 #ifdef SKIP_ASM
 /**
  * Asks the pads of this machine's players whether the pause menu should open, and remembers whose it is. A pad that
@@ -1070,7 +1070,7 @@ bool cGame::activatePauseMenu(bool)
 #endif
 
 //100%
-INCLUDE_ASM("main/game", cGame_canUserActivatePauseMenu);
+INCLUDE_ASM("main/game", canUserActivatePauseMenu__5cGame);
 #ifdef SKIP_ASM
 /** Not while an event opens or ends, on the map, or in a cut scene that forbids it. */
 bool cGame::canUserActivatePauseMenu()

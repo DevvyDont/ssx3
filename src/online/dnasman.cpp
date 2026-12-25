@@ -80,7 +80,7 @@ extern char str_data_config_slusovf_big[];
 /**
  * Adds the archive "data/config/slusovf.big" to the file system (FILESYS_addbigsync with 0, 100 and dnas_overlayArchiveResult).
  *
- * cSSXApp_initload calls it.
+ * cSSXApp::initload calls it.
  */
 extern "C" void dnas_addOverlayArchive(void) {
     FILESYS_addbigsync_6188(str_data_config_slusovf_big, 0, 100, &dnas_overlayArchiveResult);

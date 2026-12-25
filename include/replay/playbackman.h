@@ -3,7 +3,7 @@
 
 // cPlaybackMan: the mission playback manager: plays back recorded rider input (the "playback.big" demo files, one
 // tPlaybackFile per BE mission) for previews and "perform" runs, and records into CurrentFrame. One instance,
-// cGame::PlaybackMan (main/game.h, 0x034): cGame_load does cPlaybackMan::cPlaybackMan(cMemMan_alloc(0x7C,
+// cGame::PlaybackMan (main/game.h, 0x034): cGame::load does cPlaybackMan::cPlaybackMan(cMemMan_alloc(0x7C,
 // "PlaybackMan", 0x20000000, 0), 40).
 //
 // Size 0x7C: [R] that allocation; the constructor writes up to 0x78 (AsyncHandle). No base class, no virtual functions.
@@ -87,7 +87,7 @@ struct cPlaybackMan {
                                     //       of
                                     //      SaveFramePtr; purgeLocation frees it
     int NumPlaybackFiles;           // 0x50 [O]; [R] ctor 0; [U] initLocation: cBEMissionInterface::getNumberMissions
-    int MaxPlaybackFiles;           // 0x54 [O]; [R] the ctor stores its maxPlaybackFiles argument (cGame_load: 40);
+    int MaxPlaybackFiles;           // 0x54 [O]; [R] the ctor stores its maxPlaybackFiles argument (cGame::load: 40);
                                     //      [U] initLocation allocates that many tPlaybackFile
     tPlaybackFile* PlaybackFiles;   // 0x58 [O]; [R] ctor 0; [U] initLocation: new (n * 12, "tPlaybackFile")
     cGame* Game;                    // 0x5C [O]; [R] the ctor stores SSXApp->Game

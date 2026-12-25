@@ -316,7 +316,7 @@ INCLUDE_ASM("visualfx/lensfx", cLensFxMan_Reset__FPvi);
 /**
  * Empties the lens manager's halo list for one view: sets its count (+0x60 + 4 * @p i) to 0.
  *
- * cGame_renderLightHalos calls it on the game's LensFxMan before adding the view's halos.
+ * cGame::renderLightHalos calls it on the game's LensFxMan before adding the view's halos.
  *
  * @param i  the view index
  */
@@ -356,7 +356,7 @@ INCLUDE_ASM("visualfx/lensfx", cLensFxMan_AddLightHalos);
 /**
  * Adds an array of halo records to the lens manager's list for one view (AddHalo for each).
  *
- * cGame_renderLightHalos calls it twice, with clip codes 0 and 2.
+ * cGame::renderLightHalos calls it twice, with clip codes 0 and 2.
  *
  * @param halos  the halo records
  * @param count  number of records
@@ -394,7 +394,7 @@ extern "C" void cLensFxMan_ProcessLens(cLensFxMan* self, int i);
 /**
  * Renders the light halos of one view: processes them (cLensFxMan_ProcessLens), then draws them (cLensFxMan_DrawLens).
  *
- * cGame_renderLightHalos calls it on the game's LensFxMan.
+ * cGame::renderLightHalos calls it on the game's LensFxMan.
  *
  * @param i  the view index
  */

@@ -26,7 +26,7 @@ struct cPauseState {
 
     cPauseState() { StackIdx = 0; set(kPauseState_Init); }
 
-    static void set(tPauseState owner) __asm__("cPauseState_set");  // replaces the top of the stack
+    static void set(tPauseState owner);  // replaces the top of the stack
     // Neither checks the stack's bounds.
     static void push(tPauseState owner) { Stack[++StackIdx] = owner; Flags = FlagsTable[owner]; }
     static void pop() { Flags = FlagsTable[Stack[--StackIdx]]; }

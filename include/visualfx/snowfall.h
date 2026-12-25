@@ -5,13 +5,13 @@
 // cSnowFall: the falling snow. A scene node (cObjNode) that owns up to twelve cSnowBox flake boxes (visualfx/snowbox.h),
 // six per view (four flake boxes and two "fluff" boxes; the second view's six only with two players). update feeds
 // every box its view's snow settings (render-state queries 6/7, or the debug cSnowfallToggles); render moves the
-// current view's boxes by the camera's movement since the last frame and draws them. cGame_load creates the only
-// instance in bucket 2 (cGame::SnowFall, main/game.h +0x74; cGame_getSnowFall returns it).
+// current view's boxes by the camera's movement since the last frame and draws them. cGame::load creates the only
+// instance in bucket 2 (cGame::SnowFall, main/game.h +0x74; cGame::getSnowFall returns it).
 // EA's source: d:/ssx/code/source/visualfx/snowfall.cpp (July 2003 preview assert strings). Retail methods: unit
 // visualfx/snowfall (0x002E5920 ctor .. 0x002E62C8 readFromReplayFrame) and visualfx/all_in_one_visualfx (0x002F8168,
 // the empty writeToReplayFrame__FPv).
 //
-// Size 0x60: [R] cGame_load does operator new(0x60, "SnowFall") + cSnowFall_cSnowFall(p, 2) (src/main/game.cpp);
+// Size 0x60: [R] cGame::load does operator new(0x60, "SnowFall") + cSnowFall_cSnowFall(p, 2) (src/main/game.cpp);
 // the ctor writes the vptr, the twelve box pointers and both vectors (sq). On Tour: 0x60 as well (its cObjNode is
 // 0xC, but t4Vector's 16-byte alignment puts mLastCameraPosition at 0x40 in both builds; mSnowBoxes is On Tour 0xC,
 // retail 0x10).

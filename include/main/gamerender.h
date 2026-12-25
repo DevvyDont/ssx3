@@ -34,7 +34,7 @@ struct cBXNash;
 // asserts). Round GB1 (docs/port/LIMITS.md, RENDERER3D.md "GB1 results"): the host's are larger, for the PC's wider
 // views (21:9 and 32:9 pictures, a vertical field of view up to 101 degrees) and imported tracks: each list is 4 times
 // retail's (SSX 3's own tracks at the widest settings file up to 484 crossing cells of 512; the view as the band puts
-// 765 patches of OG's Pipe Dream across the view's edges). FrustumIntersector is a stack object of cGame_render, never
+// 765 patches of OG's Pipe Dream across the view's edges). FrustumIntersector is a stack object of cGame::render, never
 // stored or sent, so the host lays it out its own way (HOST_OWN_LAYOUT below).
 #ifdef HOST
 enum {
@@ -92,15 +92,14 @@ struct FrustumIntersector {
     // unless the test gives 2.
     enum { kSphereTestOccluded = 2 };
 
-    void AddAllInstancesCrossing(CellClipT* list, int count) __asm__("FrustumIntersector_AddAllInstancesCrossing");
-    void AddAllPatchesCrossing(CellClipT* list, int count) __asm__("FrustumIntersector_AddAllPatchesCrossing");
-    void AddAllTypedCrossing(CellClipT* items, int n) __asm__("FrustumIntersector_AddAllTypedCrossing");
-    void AddAllInstancesInside(CellClipT* list_, int count) __asm__("FrustumIntersector_AddAllInstancesInside");
-    void AddAllPatchesInside(CellClipT* list_, int count) __asm__("FrustumIntersector_AddAllPatchesInside");
-    void AddAllTypedInside(CellClipT* list, int count) __asm__("FrustumIntersector_AddAllTypedInside");
+    void AddAllInstancesCrossing(CellClipT* list, int count);
+    void AddAllPatchesCrossing(CellClipT* list, int count);
+    void AddAllTypedCrossing(CellClipT* items, int n);
+    void AddAllInstancesInside(CellClipT* list_, int count);
+    void AddAllPatchesInside(CellClipT* list_, int count);
+    void AddAllTypedInside(CellClipT* list, int count);
     void crossingpatch(void *vnode, unsigned int frustum) __asm__("FrustumIntersector_crossingpatch");
-    void crossingfogvolume(tParticleInstanceRecord* obj, unsigned int frustum)
-        __asm__("FrustumIntersector_crossingfogvolume");
+    void crossingfogvolume(tParticleInstanceRecord* obj, unsigned int frustum);
 
     // The lists, each with its length: what is wholly in view and what crosses its edge.
     tInstanceRecord* const* getinstancesinside(int& num) const { num = numinstancesinside; return instancesinside; }
@@ -133,7 +132,7 @@ struct FrustumIntersector {
         __asm__("__18FrustumIntersectorP7cBXNashP13cOcclusionManPC9tBoundBoxP6cWorld");
 };
 
-HOST_OWN_LAYOUT(FrustumIntersector); // runtime-only (cGame_render's stack object): the host's lists are larger
+HOST_OWN_LAYOUT(FrustumIntersector); // runtime-only (cGame::render's stack object): the host's lists are larger
 CHECK_OFFSET(FrustumIntersector, occlusionman, 0x0000);
 CHECK_OFFSET(FrustumIntersector, camerabox, 0x0004);
 CHECK_OFFSET(FrustumIntersector, unk_0008, 0x0008);

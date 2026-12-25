@@ -223,7 +223,7 @@ extern "C" void FrustumIntersector_crossinginstance_impl(sVisOwner_9FC8 *self, v
  * page (+0x7E) is loaded (m_State 3), the cache being m_pWorldCache of the world at +0x90. Otherwise the call returns
  * at once and the pending node waits for the next call. The test loads the node's box (+0x60 min, +0x6C max, w = 1) and
  * the vector at +0x50 into vf20-vf22 and @p frustum into vi14, and starts the VU0 microprogram at 0xDB8 (vcallms).
- * FrustumIntersector_AddAllInstancesCrossing calls it for each node, then once with null to file the last one.
+ * FrustumIntersector::AddAllInstancesCrossing calls it for each node, then once with null to file the last one.
  *
  * @param vnode  the node to test, or null to file the pending node
  * @param frustum  the occluder mask put in vi14 for the microprogram (0: no occluder test)
@@ -324,7 +324,7 @@ static inline int visOk_A128(FrustumIntersector *self, tPatchRecord *node)
  * appends it to patchesinside (count numpatchesinside, 0x800 entries), 4 to patchescrossing (count
  * numpatchescrossing, 0x200 entries). A patch is tested only when its m_SMap hull page is not negative, the state of
  * its section in the world cache's view is 6 and the page is loaded (m_State 3). The test uses the box m_fvMin /
- * m_fvMax and m_fvBSphere. FrustumIntersector_AddAllPatchesCrossing calls it.
+ * m_fvMax and m_fvBSphere. FrustumIntersector::AddAllPatchesCrossing calls it.
  *
  * @param vnode  the node to test, or null to file the pending node
  * @param frustum  the occluder mask put in vi14 for the microprogram (0: no occluder test)
@@ -399,7 +399,7 @@ void FrustumIntersector::crossingpatch(void *vnode, unsigned int frustum)
 #endif
 
 //100%
-INCLUDE_ASM("main/frustum", FrustumIntersector_crossingfogvolume);
+INCLUDE_ASM("main/frustum", crossingfogvolume__18FrustumIntersectorP23tParticleInstanceRecordUi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -408,7 +408,7 @@ INCLUDE_ASM("main/frustum", FrustumIntersector_crossingfogvolume);
  *
  * Same pipeline as FrustumIntersector_crossinginstance without the residency checks: the pending object is
  * lastfogvolume, result 0 or 3 appends it to fogvolumesinside, 4 to fogvolumescrossing. The test uses the box
- * (m_fvMin / m_fvMax) and the bounding sphere (m_fvBSphere). FrustumIntersector_AddAllTypedCrossing calls it for
+ * (m_fvMin / m_fvMax) and the bounding sphere (m_fvBSphere). FrustumIntersector::AddAllTypedCrossing calls it for
  * objects of type 7.
  *
  * @param obj  the object to test, or null to file the pending object
@@ -487,7 +487,7 @@ void FrustumIntersector::crossingfogvolume(tParticleInstanceRecord* obj, unsigne
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("main/frustum", FrustumIntersector_AddAllInstancesCrossing);
+INCLUDE_ASM("main/frustum", AddAllInstancesCrossing__18FrustumIntersectorP9CellClipTi);
 #ifdef SKIP_ASM
 extern "C" void FrustumIntersector_crossinginstance(void* self, void* node, int frustum);
 
@@ -517,12 +517,12 @@ void FrustumIntersector::AddAllInstancesCrossing(CellClipT* list, int count)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("main/frustum", FrustumIntersector_AddAllPatchesCrossing);
+INCLUDE_ASM("main/frustum", AddAllPatchesCrossing__18FrustumIntersectorP9CellClipTi);
 #ifdef SKIP_ASM
 /**
  * Frustum-tests the nodes of each listed source with FrustumIntersector_crossingpatch, then files the last pending one.
  *
- * Same as FrustumIntersector_AddAllInstancesCrossing with each cell's patch list (nodesinside[1], at +0x24) and the
+ * Same as FrustumIntersector::AddAllInstancesCrossing with each cell's patch list (nodesinside[1], at +0x24) and the
  * pending node in lastpatch. FrustumIntersector::FrustumIntersector calls it.
  *
  * @param list  the source entries
@@ -544,14 +544,14 @@ void FrustumIntersector::AddAllPatchesCrossing(CellClipT* list, int count)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("main/frustum", FrustumIntersector_AddAllTypedCrossing);
+INCLUDE_ASM("main/frustum", AddAllTypedCrossing__18FrustumIntersectorP9CellClipTi);
 #ifdef SKIP_ASM
 /**
- * Sorts the objects of each listed source: kSNT_FogVol (7) is frustum-tested (FrustumIntersector_crossingfogvolume),
+ * Sorts the objects of each listed source: kSNT_FogVol (7) is frustum-tested (FrustumIntersector::crossingfogvolume),
  * kSNT_Halo (8) goes straight into lighthalosinside (count numlighthalosinside).
  *
  * Walks the typed list (nodesinside[2]) of each of the @p n entries' cells (cell, frustum value), switching on each
- * object's type. Other types are skipped. Ends with FrustumIntersector_crossingfogvolume(self, 0, 0) when an object
+ * object's type. Other types are skipped. Ends with FrustumIntersector::crossingfogvolume(self, 0, 0) when an object
  * is pending (lastfogvolume).
  * FrustumIntersector::FrustumIntersector calls it.
  *
@@ -580,7 +580,7 @@ void FrustumIntersector::AddAllTypedCrossing(CellClipT* items, int n)
 #endif
 
 //100%
-INCLUDE_ASM("main/frustum", FrustumIntersector_AddAllInstancesInside);
+INCLUDE_ASM("main/frustum", AddAllInstancesInside__18FrustumIntersectorP9CellClipTi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sVisNode_A5A0 {
@@ -709,7 +709,7 @@ void FrustumIntersector::AddAllInstancesInside(CellClipT* list_, int count)
 #endif
 
 //100%
-INCLUDE_ASM("main/frustum", FrustumIntersector_AddAllPatchesInside);
+INCLUDE_ASM("main/frustum", AddAllPatchesInside__18FrustumIntersectorP9CellClipTi);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2) at 0xEF0; other builds call
 // Vu0SphereHiddenByOccluders (include/vu0prog.h).
@@ -747,10 +747,10 @@ static inline int visOnPath_A698(cWorldCache* cache, tPatchRecord* n)
 /**
  * Collects the visible patches of each listed octree cell into patchesinside.
  *
- * Same walk as FrustumIntersector_AddAllInstancesInside over each cell's patch list (nodesinside[1]): a patch qualifies
- * when its m_SMap hull page is not negative, its section's state in the world cache's view is 6 and that page is loaded
- * (m_State 3). Its m_fvBSphere is tested on VU0 (microprogram 0xEF0, kSphereTestOccluded = hidden) unless the entry's
- * plane mask is 0; survivors go to patchesinside, count numpatchesinside (no bounds check).
+ * Same walk as FrustumIntersector::AddAllInstancesInside over each cell's patch list (nodesinside[1]): a patch
+ * qualifies when its m_SMap hull page is not negative, its section's state in the world cache's view is 6 and that page
+ * is loaded (m_State 3). Its m_fvBSphere is tested on VU0 (microprogram 0xEF0, kSphereTestOccluded = hidden) unless the
+ * entry's plane mask is 0; survivors go to patchesinside, count numpatchesinside (no bounds check).
  *
  * @param list_  the cell entries (cell, plane mask)
  * @param count  the number of entries
@@ -780,7 +780,7 @@ void FrustumIntersector::AddAllPatchesInside(CellClipT* list_, int count)
 #endif
 
 //100%
-INCLUDE_ASM("main/frustum", FrustumIntersector_AddAllTypedInside);
+INCLUDE_ASM("main/frustum", AddAllTypedInside__18FrustumIntersectorP9CellClipTi);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2) at 0xEF0; other builds call
 // Vu0SphereHiddenByOccluders (include/vu0prog.h).
@@ -1091,15 +1091,16 @@ static inline void Load_22ADD8(FrustumCallback* callback, nash_Cell* root, nash_
  * calls cOcclusionMan_updateView(@p occlusionMan, @p cameraBox), loads both matrices into VU0 with vu0_storeTwoMatrices and
  * calls func_00229F80 (empty). Then runs FrustumCallback_operatorCall on the root cell of each of the Nash's eight
  * octants that has one, with the occlusion man's m_uiVisMask as the plane mask, and sorts the culled cells' objects:
- * FrustumIntersector_AddAllPatchesInside, FrustumIntersector_AddAllInstancesInside and
- * FrustumIntersector_AddAllTypedInside over cellsinside, FrustumIntersector_AddAllPatchesCrossing,
- * FrustumIntersector_AddAllInstancesCrossing and FrustumIntersector_AddAllTypedCrossing over cellscrossing.
- * cGame_render calls it once per view with a stack-allocated view.
+ * FrustumIntersector::AddAllPatchesInside, FrustumIntersector::AddAllInstancesInside and
+ * FrustumIntersector::AddAllTypedInside over cellsinside, FrustumIntersector::AddAllPatchesCrossing,
+ * FrustumIntersector::AddAllInstancesCrossing and FrustumIntersector::AddAllTypedCrossing over cellscrossing.
+ * cGame::render calls it once per view with a stack-allocated view.
  *
  * @param nash  the world's Nash grid (its eight octants, walked in flat order)
  * @param occlusionMan  the occlusion manager: holds the clip planes and the initial plane mask (m_uiVisMask)
  * @param cameraBox  the view's bounding box (passed to cOcclusionMan_updateView)
- * @param world  the world (read by FrustumIntersector_AddAllInstancesInside and FrustumIntersector_AddAllPatchesInside)
+ * @param world  the world (read by FrustumIntersector::AddAllInstancesInside and
+ * FrustumIntersector::AddAllPatchesInside)
  */
 FrustumIntersector::FrustumIntersector(cBXNash* nash, cOcclusionMan* occlusionMan, const tBoundBox* cameraBox,
                                        cWorld* world)

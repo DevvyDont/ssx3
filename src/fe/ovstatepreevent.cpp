@@ -291,8 +291,8 @@ static inline void* getObj_1FBD20(cUIState* self, char* name)
  * "column_secondrun" and "column_total" are hidden too (also in heat 1). Rows "rider1".."rider3" list the first three
  * riders of the standings order cGameModeMan::iCharRank other than the human player: name
  * (cBECharacterInterface::getShortNameByCharacter with GameModeMan's
- * iCharacters / iCheatCharacters), heat score (cGameModeMan_getHeatScore heat 0, or 2 in the final), and in career heat
- * 2 the second-run and total scores; "- - -" otherwise. "p0rider" gets the player's name and "p0run1" the player's
+ * iCharacters / iCheatCharacters), heat score (cGameModeMan::getHeatScore heat 0, or 2 in the final), and in career
+ * heat 2 the second-run and total scores; "- - -" otherwise. "p0rider" gets the player's name and "p0run1" the player's
  * heat-1 score in career heat 2 ("- - -" otherwise); "p1rider" gets the second player online, else it and "p1dashes"
  * are hidden. "topScore" shows the event's record (cBEScoreInterface::getCurrentHighScore on BE interface 8) with "%d".
  */

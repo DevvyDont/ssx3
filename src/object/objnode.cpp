@@ -682,7 +682,7 @@ INCLUDE_ASM("object/objnode", cBucketMan_setsortflag);
 /**
  * Sets one bucket's sort flag: bit 0 of its header's flags.
  *
- * The bucket headers are the array at +0x4 (On Tour Buckets); cGame_load sets the flag on bucket 1 right after
+ * The bucket headers are the array at +0x4 (On Tour Buckets); cGame::load sets the flag on bucket 1 right after
  * cBucketMan_init(). On Tour asserts the index is in range; retail does not check it.
  *
  * @param bucket  the bucket index

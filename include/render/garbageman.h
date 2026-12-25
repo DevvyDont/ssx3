@@ -4,8 +4,8 @@
 
 // cGarbageMan: the deferred-delete base class of render objects the GS may still be drawing (cGridMesh derives from it,
 // render/ps2gridmesh.h). Trash() pushes the object on the current one of four "cans"; Update() (once per frame, from
-// cGame_render) moves to the next can and deletes everything on it through the virtual destructor, so an object dies
-// four frames after it was trashed; Purge() runs Update() four times (cGame_purge).
+// cGame::render) moves to the next can and deletes everything on it through the virtual destructor, so an object dies
+// four frames after it was trashed; Purge() runs Update() four times (cGame::purge).
 // Names: [O] SSX On Tour's DWARF class cGarbageMan (size 0x8: mNext; statics mCurCan, mCan[4]; methods ~cGarbageMan,
 // Trash, Update, Purge; compiled in render/all_in_one_render.cpp) and [P] the July 2003 preview's destructor
 // _$_11cGarbageMan (builds/x/v2: byte-equal to cGarbageMan__cGarbageMan, 0x394B38).
@@ -35,9 +35,9 @@ struct cGarbageMan {
 
     // Queues the object on the current can (cGraphicsMan::DeleteGridMesh).
     void Trash() __asm__("cGarbageMan_Trash");
-    // Moves to the next can and deletes everything on it (once a frame, from cGame_render).
+    // Moves to the next can and deletes everything on it (once a frame, from cGame::render).
     static void Update() __asm__("cGarbageMan_Update");
-    // Runs Update four times (cGame_purge).
+    // Runs Update four times (cGame::purge).
     static void Purge() __asm__("cGarbageMan_Purge");
 
     static cGarbageMan* mCan[] __asm__("cGarbageMan_mCan");

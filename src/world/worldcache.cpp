@@ -908,7 +908,7 @@ INCLUDE_ASM("world/worldcache", cWorldCache_flushInActivePages);
  *
  * A page that is not locked and whose m_iTouchTick is before the app tick has expired. Queued pages that expired go
  * back to Empty; Active ones that expired become InActive and, like every InActive page, are purged
- * (cWorldCache_purgePage) and set Empty. Loading pages are left alone. Called by cGame_update and cGame_updateStreamLoading.
+ * (cWorldCache_purgePage) and set Empty. Loading pages are left alone. Called by cGame::update and cGame::updateStreamLoading.
  */
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 void cWorldCache::flushInActivePages()

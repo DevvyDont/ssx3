@@ -66,7 +66,7 @@ inline void* vthis(void* obj, short delta)
 // that still read it (VPTR_OF below names the class instead of the offset).
 // g++ 2.95 puts it after the own data of the first class in the hierarchy that declares a virtual.
 // A macro reading through a one-member struct, so the access is what the flat headers' `mVtbl` member was: an inline
-// function returning a reference leaves copies in the RTL that keep the scheduler from moving the load (cSSXApp_init
+// function returning a reference leaves copies in the RTL that keep the scheduler from moving the load (cSSXApp::init
 // loads GrMan's vptr before it stores GrMan).
 struct sVptr {
     void** vptr;

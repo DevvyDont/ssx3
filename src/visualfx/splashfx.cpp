@@ -1207,7 +1207,7 @@ extern "C" void cSplashManager_ReportImpactLocal_4118(void *, float, void *) __a
  * Reports a snow impact at a world position to the splash manager of every view.
  *
  * For each view of the game's view manager (m_uiNumView) it calls cSplashManager_ReportImpactLocal on
- * cGame_getSplashManager's result. The board-wake effect calls it with its burst point and strength.
+ * cGame::getSplashManager's result. The board-wake effect calls it with its burst point and strength.
  *
  * @param position  the impact position in the world
  * @param speed  the impact strength (a speed)
@@ -1229,7 +1229,7 @@ INCLUDE_ASM("visualfx/splashfx", cSplashManager_CameraSnapped);
  * Tells the splash effects that a camera snapped: resets the splash manager of each view using that camera.
  *
  * Loops over the game's views (SSXApp->Game->ViewMan: m_uiNumView, cameras in PlayerCamera); where view i's camera
- * is @p camera and cGame_getSplashManager__FPvi(game, i) returns a splash manager, it calls that manager's virtual
+ * is @p camera and cGame::getSplashManager(game, i) returns a splash manager, it calls that manager's virtual
  * reset (slot 14, cSplashManager_reset), so no splashes carry over a camera cut. Called by cCameraController::snap
  * and cCameraController::snapCurrent (cameracontroller).
  *

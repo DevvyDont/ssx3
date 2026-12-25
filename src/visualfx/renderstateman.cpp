@@ -907,7 +907,7 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SkyBoxRotation);
  * Returns the sky box rotation for render state @p i.
  *
  * Calls virtual slot 26 of the state's world-painter query object m_query[4] (+0x10) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cGame_update sets cAppMan_TheAppMan +0x34 when it is above 0.9
+ * 0xF0-byte rows) and returns the value it points to. cGame::update sets cAppMan_TheAppMan +0x34 when it is above 0.9
  * for state 6.
  *
  * @param i  the render state (view) index

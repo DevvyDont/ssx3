@@ -5,7 +5,7 @@
 // cObjNode: the root of every scene node - a member of one cBucketMan bucket list (gBucketMan; the buckets are
 // updated/rendered in order) with the base set of virtuals (update, apply, render, renderModel, compare, equal,
 // getSortIndex, hasParent, isType, getSectionId, write/readFromReplayFrame). Base of cTypeObjNode (-> cSortObjNode ->
-// cInstanceNode / cRailManNode) and of the manager nodes cGame_load creates (cTransitionMan, cSnowFall,
+// cInstanceNode / cRailManNode) and of the manager nodes cGame::load creates (cTransitionMan, cSnowFall,
 // cSplashManager, cFlagManager, cSkyBox, cVisualEffectsObjNode, ...). EA's source:
 // d:/ssx/code/source/object/objnode.cpp and objnode.h (preview assert paths; objnode.cpp also holds cTypeObjNode,
 // cSortObjNode, which follow below). Retail methods: object/objnode (cObjNode_cObjNode1),
