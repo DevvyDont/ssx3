@@ -5666,7 +5666,119 @@ int libmpeg_defaultRestartDma(int *mpeg) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("seg/seg_2FE810", func_00403E00);
+#ifdef SKIP_ASM
+/* A reference picture: the address of its macroblocks (0x180 bytes each, column by column) and their number per
+   column. Names of this block ours ([U]: func_00403E00, libmpeg_formPredictions, func_00404758). */
+struct sMpegFrame { char *base; int f4; int f8; int fC; int stride; };
+/* One block to predict: where the result goes, the offset inside the reference block and the rows from each of two
+   macroblocks. */
+struct sMpegPredBlock { char *dst; int frac; int rows0; int rows1; int step; char *ref0; char *ref1; };
+/* A macroblock record: the DMA buffer of its reference data and what to predict from it. */
+struct sMpegMacroblock {
+    char *buf;                      /* 0x00: reference macroblocks as DMA leaves them (0x600 bytes a prediction) */
+    char *src;                      /* 0x04 */
+    char *lumaRef[4];               /* 0x08 */
+    char *chromaRef[4];             /* 0x18 */
+    void (*lumaFn[4])(void *);      /* 0x28 */
+    void (*chromaFn[4])(void *);    /* 0x38 */
+    struct sMpegPredBlock blk[8];   /* 0x48: four of luma, four of chroma */
+    char *out;                      /* 0x128: the macroblock's place in the picture */
+    int count;                      /* 0x12C: predictions made */
+    int intra;                      /* 0x130 */
+    int fieldDct;                   /* 0x134 */
+    int predicted;                  /* 0x138 */
+    int f13C;
+};                                  /* 0x140 */
+struct sMpegDecoder {
+    int pad0[0x11C / 4];
+    int error;                      /* 0x11C */
+    int pad120[3];
+    int mbWidth;                    /* 0x12C */
+    int pad130[(0x174 - 0x130) / 4];
+    int pictStruct;                 /* 0x174: 1 top field, 2 bottom field, 3 frame */
+    int pad178[(0x1C0 - 0x178) / 4];
+    struct sMpegFrame *frame;       /* 0x1C0 */
+    int pad1C4[3];
+    struct sMpegFrame *topField;    /* 0x1D0 */
+    int pad1D4[3];
+    struct sMpegFrame *bottomField; /* 0x1E0 */
+    int pad1E4[(0x590 - 0x1E4) / 4];
+    struct sMpegMacroblock mb[2];   /* 0x590 */
+    int mbIndex;                    /* 0x810 */
+    int pad814[2];
+    char *predBuf;                  /* 0x81C */
+};
+/* The control register of DMA channel 9 (to the scratchpad): bit 8 is set while it runs. PORT: hardware register. */
+#define SPR_TO_DMA_BUSY() ((*(volatile unsigned int *)0x1000D400 >> 8) & 1)
+extern char D_00497E10[];
+extern void reportErrorf_3E00(struct sMpegDecoder *, char *, int) __asm__("libmpeg_reportErrorf");
+extern void formPredictions_3E00(struct sMpegDecoder *, int, int, int, int, int *, int *, int *)
+    __asm__("libmpeg_formPredictions");
+extern void startPredictionDma_3E00(struct sMpegDecoder *) __asm__("libmpeg_startPredictionDma");
+/**
+ * Starts a macroblock: its predictions, unless it is intra, and the place in the picture it goes to.
+ *
+ * A macroblock that is not intra gets its predictions formed (libmpeg_formPredictions) and their DMA started once the
+ * channel is free; a motion type outside 1..3 reports D_00497E10 and sets the decoder's error. Then the current record
+ * takes the field DCT flag, the intra flag and the output address in the frame, or in the field the picture is.
+ *
+ * @param dec          the decoder
+ * @param mbAddress    the macroblock's number in the picture
+ * @param mbIncrement  the step from the last coded macroblock; the DCT type counts only when it is 1
+ * @param mbType       the macroblock type: bit 0 intra, bit 1 coded pattern
+ * @param motionType   the motion type, 1 to 3
+ * @param pmv          the motion vector predictors
+ * @param fieldSelect  the field selects
+ * @param dmVector     the dual prime vector
+ * @return 1, or 0 for an invalid motion type
+ */
+int func_00403E00(struct sMpegDecoder *dec, int mbAddress, int mbIncrement, int mbType, int motionType, int *pmv,
+                  int *fieldSelect, int *dmVector) {
+    int intra;
+    int mbX;
+    int mbY;
+    int x;
+    int y;
+    struct sMpegFrame *field;
+
+    intra = mbType & 1;
+    mbX = mbAddress % dec->mbWidth;
+    mbY = mbAddress / dec->mbWidth;
+    x = mbX * 16;
+    y = mbY * 16;
+    if (intra) {
+        while (SPR_TO_DMA_BUSY())
+            ;
+        dec->mb[dec->mbIndex].predicted = 0;
+    } else {
+        if (motionType >= 1 && motionType <= 3) {
+            formPredictions_3E00(dec, x, y, mbType, motionType, pmv, fieldSelect, dmVector);
+        } else {
+            reportErrorf_3E00(dec, D_00497E10, motionType);
+            dec->error = 1;
+            return 0;
+        }
+        while (SPR_TO_DMA_BUSY())
+            ;
+        startPredictionDma_3E00(dec);
+        dec->mb[dec->mbIndex].predicted = 1;
+    }
+    if (mbIncrement == 1 && (mbType & 2))
+        dec->mb[dec->mbIndex].fieldDct = 1;
+    else
+        dec->mb[dec->mbIndex].fieldDct = 0;
+    dec->mb[dec->mbIndex].intra = intra;
+    if (dec->pictStruct == 3) {
+        dec->mb[dec->mbIndex].out = dec->frame->base + (mbX * dec->frame->stride + mbY) * 0x180;
+    } else {
+        field = dec->pictStruct == 2 ? dec->bottomField : dec->topField;
+        dec->mb[dec->mbIndex].out = field->base + (mbX * field->stride + mbY) * 0x180;
+    }
+    return 1;
+}
+#endif
 
 //100%
 INCLUDE_ASM("seg/seg_2FE810", libmpeg_formPredictions);
