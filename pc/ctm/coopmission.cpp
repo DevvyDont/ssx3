@@ -39,7 +39,7 @@
 //    ("Partner is on this Big Challenge" on that rider's screen); the partner rides along and is credited by the pass.
 // Round K10b (CTM3_TECH.md 11):
 //  - The challenge's HUD per local rider: the HUD's update and its 2D pass read the shown rider's bank (hook
-//    career_hud_bank in host/drafts' cOVStateHUD1P::onUpdate, PcCtmMissionHudBank around onRender2D): goal, count,
+//    career_hud_bank in cOVStateHUD1P::onUpdate, PcCtmMissionHudBank around onRender2D): goal, count,
 //    height, trick, clock and the mission indicator are each screen's own rider's (drawing only; the swap is exact).
 //  - Sounds per machine (hook career_mission_sound in cSSXAudio's BigChallengeBegin, BigChallengeComplete,
 //    BigChallengeFailed): a challenge's start music, pass jingle and fail sound play on the machine that shows its
