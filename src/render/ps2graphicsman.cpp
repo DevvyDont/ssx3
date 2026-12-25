@@ -1861,7 +1861,139 @@ void cPS2GraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int)
 }
 #endif
 
+//100%
 INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_RenderIndexedTriList);
+#ifdef SKIP_ASM
+// A matrix that is copied through VU0's registers.
+struct sMat_9BD0 {
+    t4vect row[4];
+
+    sMat_9BD0() {}
+    sMat_9BD0(const sMat_9BD0& other) { Mat4CopyVolatile(this, &other); }
+    sMat_9BD0& operator=(const sMat_9BD0& other)
+    {
+        Mat4CopyVolatile(this, &other);
+        return *this;
+    }
+};
+
+extern int cPS2ScratchPad_freeSpace;
+extern t4Matrix t4mat_Identity;
+
+static inline int FloatBits_9BD0(float f)
+{
+    union {
+        float f;
+        int i;
+    } bits;
+    bits.f = f;
+    return bits.i;
+}
+
+/** The matrix that takes a point through @p b and then to the screen. */
+static inline sMat_9BD0 ToScreen_9BD0(cPS2GraphicsMan* self, const sMat_9BD0& b)
+{
+    sMat_9BD0 d;
+    Mat4MulVolatile(&d, &self->mScreenWorld, &b);
+    return d;
+}
+
+/**
+ * Draws an indexed triangle list, transformed on the EE.
+ *
+ * Builds the transform in the scratchpad (cPS2ScratchPad_freeSpace): moved by @p Offset, then mScreenWorld
+ * (computed first when mMatricesValid is 0). Each indexed vertex goes through it, is divided by w and written at
+ * mVifCursor (uncached) as GIF REGLIST data, after a DMA cnt tag, a VIF DIRECT and an A+D GIF tag that sets PRIM (0x5B:
+ * Gouraud, blended, textured triangles; 0x4B untextured). With a texture in the top draw state a vertex is ST, RGBAQ
+ * (the colour halved, Q = 1) and XYZ2; without one it is RGBAQ (only alpha halved) and XYZ2. The packet is queued on the
+ * defer manager.
+ *
+ * Likely a bug: with a texture the packet's size counts three vertices a triangle, but only one is read and written.
+ *
+ * @param NumTris  the number of triangles
+ * @param Indices  the vertex numbers
+ * @param P  the vertices' positions
+ * @param UV  their texture coordinates
+ * @param Color  their colours, 0 to 255
+ * @param Offset  added to every position
+ */
+// PORT: uncached (0x30000000) packet pointers held in int; 64-bit GS words are `ulong`.
+void cPS2GraphicsMan::RenderIndexedTriList(int NumTris, int, const unsigned char* Indices, const t3Vector* P,
+                                           const t2Vector* UV, const tARGB* Color, const t3Vector& Offset)
+{
+    m_pCurrentDrawState->m_bitGroups[0] = ((int)m_pCurrentDrawState->m_bitGroups[0] & ~0x3C0) | 0xC0;
+    *(int*)&m_pCurrentDrawState->m_bitGroups[3] &= 0xC0000000;
+    if (mMatricesValid == 0) {
+        computeMatrices();
+    }
+    sMat_9BD0* screenLocal = (sMat_9BD0*)cPS2ScratchPad_freeSpace;
+    *screenLocal = *(sMat_9BD0*)&t4mat_Identity;
+    ((t4Matrix*)screenLocal)->translate(t4Vector(Offset, 1.0f));
+    *screenLocal = ToScreen_9BD0(this, *screenLocal);
+
+    unsigned int buf = mVifCursor;
+    ulong* packet = (ulong*)(buf | 0x30000000);
+    if (m_pCurrentDrawState->m_textureState.m_texid[0] >= 0) {
+        // Three doublewords a vertex, rounded up to a quadword.
+        int qwords = NumTris * 3 * 3 / 2 + ((NumTris * 3) & 1);
+        unsigned int direct = (qwords + 3) | 0x50000000;
+        packet[0] = (qwords + 4) | 0x10000000;
+        packet[1] = 0;
+        packet[2] = 0;
+        packet[3] = (ulong)direct << 32;
+        packet[4] = ((ulong)0x10000000 << 32) | 1;
+        packet[5] = 0xE;
+        packet[6] = 0x5B;
+        packet[7] = 0;
+        packet[8] = (ulong)(NumTris | 0x8000) | ((ulong)0x9400 << 48);
+        packet[9] = 0x512512512UL;
+        packet += 10;
+        for (int i = 0; i < NumTris; i++) {
+            int idx = Indices[i];
+            const int* uv = (const int*)&UV[idx];
+            const tARGB* colour = &Color[idx];
+            t4Vector screen = Mat4MulVec((const t4Matrix*)screenLocal, t4Vector(P[idx], 1.0f));
+            Vec4DivInPlace(screen, screen.w);
+            packet[0] = (int64_t)uv[0] | ((int64_t)uv[1] << 32);
+            packet[1] = (int64_t)(int)(colour->R * 0.5f) | ((int64_t)(int)(colour->G * 0.5f) << 8)
+                        | ((int64_t)(int)(colour->B * 0.5f) << 16) | ((int64_t)(int)(colour->A * 0.5f) << 24)
+                        | ((int64_t)FloatBits_9BD0(1.0f) << 32);
+            packet[2] = (int64_t)(int)screen.x | ((int64_t)(int)screen.y << 16) | ((int64_t)(int)screen.z << 32);
+            packet += 3;
+        }
+        if (NumTris & 1) {
+            *packet++ = 0;
+        }
+    } else {
+        unsigned int direct = (NumTris * 3 + 3) | 0x50000000;
+        packet[0] = (NumTris * 3 + 4) | 0x10000000;
+        packet[1] = 0;
+        packet[2] = 0;
+        packet[3] = (ulong)direct << 32;
+        packet[4] = ((ulong)0x10000000 << 32) | 1;
+        packet[5] = 0xE;
+        packet[6] = 0x4B;
+        packet[7] = 0;
+        packet[8] = (ulong)(NumTris | 0x8000) | ((ulong)0x64 << 56);
+        packet[9] = 0x515151;
+        packet += 10;
+        for (int i = 0; i < NumTris * 3; i++) {
+            int idx = Indices[i];
+            const tARGB* colour = &Color[idx];
+            t4Vector screen = Mat4MulVec((const t4Matrix*)screenLocal, t4Vector(P[idx], 1.0f));
+            Vec4DivInPlace(screen, screen.w);
+            packet[0] = (int64_t)(int)colour->R | ((int64_t)(int)colour->G << 8) | ((int64_t)(int)colour->B << 16)
+                        | ((int64_t)(int)(colour->A * 0.5f) << 24) | ((int64_t)FloatBits_9BD0(1.0f) << 32);
+            packet[1] = (int64_t)(int)screen.x | ((int64_t)(int)screen.y << 16) | ((int64_t)(int)screen.z << 32);
+            packet += 2;
+        }
+    }
+    unsigned int next = (unsigned int)packet & 0x0FFFFFFF;
+    mVifCursor = next;
+    QueueRecord_9860(this, buf, next, 0);
+    mVifCursor += 0x10;
+}
+#endif
 
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_beginTriStripPacket);
