@@ -956,8 +956,9 @@ def medal_change(a, b):
 
 def world(r):
     """Free ride: collectibles taken by each rider, each counted for both careers."""
-    log = r.server_log()
-    took = lambda k: log.all(rf"co-op: rider {k} took collectible")  # noqa: E731
+    def took(k):       # in every segment so far: a rider's drop starts a new one, with its own log
+        return [m for p in (r.out / "hub" / "runs").glob("ctm*/server.log")
+                for m in re.findall(rf"co-op: rider {k} took collectible", p.read_text(errors="replace"))]
     for k, c, o in ((0, r.a1, r.b1), (1, r.b1, r.a1)):      # (on one line down, the rider ahead takes them all: the
         if not r.until(lambda k=k: took(k), 60, 1.0):       # other stands still a while)
             o.send("auto 0")

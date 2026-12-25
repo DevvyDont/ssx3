@@ -217,7 +217,7 @@ void cAnimModel::addModelPartLOD(int lod, char* part, int index)
     char* data = part + 0x60;
     for (int i = 0; i < numParts; i++) {
         if (parts[i].id == *(signed char*)(part + 0x52)) {
-            parts[i].lods[lod].used = 1;
+            parts[i].lods[lod].used = true;
             parts[i].lods[lod].refs[index].part = part;
             parts[i].lods[lod].refs[index].data = data;
             return;
@@ -228,7 +228,7 @@ void cAnimModel::addModelPartLOD(int lod, char* part, int index)
         MEM_fill(parts[numParts].lods[k].refs, 0, numLodRefs << 4);
     }
     parts[numParts].id = *(signed char*)(part + 0x52);
-    parts[numParts].lods[lod].used = 1;
+    parts[numParts].lods[lod].used = true;
     parts[numParts].lods[lod].refs[index].part = part;
     parts[numParts].lods[lod].refs[index].data = data;
     parts[numParts].boneNames = data + *(int*)(part + 0x18);
@@ -335,12 +335,12 @@ void cAnimModel::enablePart(int i, int channel)
     {
         for (int k = 0; k < 4; k++)
         {
-            animModelPart->lods[k].used = 1;
+            animModelPart->lods[k].used = true;
         }
     }
     else
     {
-        animModelPart->lods[channel].used = 1;
+        animModelPart->lods[channel].used = true;
     }
 }
 #endif
@@ -379,12 +379,12 @@ void cAnimModel::disablePart(int i, int channel)
     {
         for (int k = 0; k < 4; k++)
         {
-            animModelPart->lods[k].used = 0;
+            animModelPart->lods[k].used = false;
         }
     }
     else
     {
-        animModelPart->lods[channel].used = 0;
+        animModelPart->lods[channel].used = false;
         for (int k = 0; k < 4; k++)
         {
             if (animModelPart->lods[k].used)
@@ -409,7 +409,7 @@ void cAnimModel::disableAllParts()
     {
         for (int k = 0; k < 4; k++)
         {
-            parts[j].lods[k].used = 0;
+            parts[j].lods[k].used = false;
         }
     }
     mask = 0;
@@ -470,7 +470,7 @@ void cAnimModel::setModelPartVariant(int i, int variant)
     mask |= animModelPart->mask;
     for (int k = 0; k < 4; k++)
     {
-        animModelPart->lods[k].used = 1;
+        animModelPart->lods[k].used = true;
     }
 }
 #endif
