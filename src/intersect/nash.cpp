@@ -24,7 +24,7 @@ INCLUDE_ASM("intersect/nash", nash_CellKey_proximitytest);
  * minimum sits exactly on the upper corner. Callers walk a 0 cell whole (for camera triggers descend) and a 2
  * cell child by child (nash_privy_QueryHelper_helpX), so in practice every overlapping cell takes the crossing path.
  *
- * Called once per root cell by cCameraTriggerMan_checkCollisions (camera triggers) and the octree queries
+ * Called once per root cell by cCameraTriggerMan::checkCollisions (camera triggers) and the octree queries
  * cOverlapList_getinstances, cOverlapList_gettyped, cOverlapList_getpatchesandinstances, cOverlapList_geteverything, cBXNash_terrainIntersect, cBXNash_staticObjectIntersect and cBXNash_splineIntersect.
  *
  * @param box  the query box: min at +0x0, max at +0x10

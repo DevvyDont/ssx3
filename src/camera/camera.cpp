@@ -30,7 +30,7 @@
 // Parts of this file were first matched in peak3project's fork (github.com/peak3project/ssx3).
 
 //100%
-INCLUDE_ASM("camera/camera", cSimpleCamera_cSimpleCamera);
+INCLUDE_ASM("camera/camera", __13cSimpleCamera);
 #ifdef SKIP_ASM
 cSimpleCamera::cSimpleCamera()
 {
@@ -41,7 +41,7 @@ cSimpleCamera::cSimpleCamera()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cSimpleCamera_init);
+INCLUDE_ASM("camera/camera", init__13cSimpleCamerafffi);
 #ifdef SKIP_ASM
 void cSimpleCamera::init(float v, float nearPlane, float farPlane, int riderIndex)
 {
@@ -59,7 +59,7 @@ void cSimpleCamera::init(float v, float nearPlane, float farPlane, int riderInde
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cSimpleCamera_getHeading);
+INCLUDE_ASM("camera/camera", getHeading__13cSimpleCamera);
 #ifdef SKIP_ASM
 float cSimpleCamera::getHeading()
 {
@@ -70,7 +70,7 @@ float cSimpleCamera::getHeading()
 }
 #endif
 //100%
-INCLUDE_ASM("camera/camera", cSimpleCamera_getPitch);
+INCLUDE_ASM("camera/camera", getPitch__13cSimpleCamera);
 #ifdef SKIP_ASM
 float cSimpleCamera::getPitch()
 {
@@ -82,7 +82,7 @@ float cSimpleCamera::getPitch()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cSimpleCamera_updateCamMat);
+INCLUDE_ASM("camera/camera", updateCamMat__13cSimpleCamera);
 #ifdef SKIP_ASM
 /** CamMat from Pose. */
 void cSimpleCamera::updateCamMat()
@@ -96,7 +96,7 @@ void cSimpleCamera::updateCamMat()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_invalidateSafePosition);
+INCLUDE_ASM("camera/camera", invalidateSafePosition__7cCamera);
 #ifdef SKIP_ASM
 /** Only the first view's, though two players have a camera each. */
 void cCamera::invalidateSafePosition()
@@ -106,7 +106,7 @@ void cCamera::invalidateSafePosition()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_snapChaseControllers);
+INCLUDE_ASM("camera/camera", snapChaseControllers__7cCamera);
 #ifdef SKIP_ASM
 void cCamera::snapChaseControllers()
 {
@@ -119,7 +119,7 @@ void cCamera::snapChaseControllers()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_onRestart);
+INCLUDE_ASM("camera/camera", onRestart__7cCamera);
 #ifdef SKIP_ASM
 /** The race starts again: the camera triggers and each player's camera do too. */
 void cCamera::onRestart()
@@ -141,7 +141,7 @@ void cCamera::onRestart()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_resetChaseControllerSwitches);
+INCLUDE_ASM("camera/camera", resetChaseControllerSwitches__7cCamera);
 #ifdef SKIP_ASM
 void cCamera::resetChaseControllerSwitches()
 {
@@ -155,7 +155,7 @@ void cCamera::resetChaseControllerSwitches()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_cCamera);
+INCLUDE_ASM("camera/camera", __7cCamerai);
 #ifdef SKIP_ASM
 cCamera::cCamera(int viewIndex)
 {
@@ -191,7 +191,7 @@ cCamera::~cCamera()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_init);
+INCLUDE_ASM("camera/camera", init__7cCamerafffi);
 #ifdef SKIP_ASM
 /** Ties the camera to a player's rider, pad and stream focus. The matrix comes with the first update. */
 void cCamera::init(float v, float nearPlane, float farPlane, int riderIndex)
@@ -227,7 +227,7 @@ void cCamera::init(float v, float nearPlane, float farPlane, int riderIndex)
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_update);
+INCLUDE_ASM("camera/camera", update__7cCamera);
 #ifdef SKIP_ASM
 void cCamera::update()
 {
@@ -256,7 +256,7 @@ void cCamera::setCurrentController(eCamControllerType type)
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_snapResultAlgorithm__FPv);
+INCLUDE_ASM("camera/camera", snapResultAlgorithm__7cCamera);
 #ifdef SKIP_ASM
 void cCamera::snapResultAlgorithm()
 {
@@ -265,7 +265,7 @@ void cCamera::snapResultAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cSimpleCamera_setupCamWithPosAndTarget);
+INCLUDE_ASM("camera/camera", setupCamWithPosAndTarget__13cSimpleCameraRC8t4VectorT1);
 #ifdef SKIP_ASM
 /** Stands the camera at one point and points it at another. */
 void cSimpleCamera::setupCamWithPosAndTarget(const t4Vector& camPos, const t4Vector& camTargetPos)
@@ -351,7 +351,7 @@ void cCamera::shakeCamera(eCamShakeType type, float arbitraryScalar, float sourc
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_applyCameraShake);
+INCLUDE_ASM("camera/camera", applyCameraShake__7cCamera);
 #ifdef SKIP_ASM
 /** Does this tick's shake. A boosting rider shakes the camera too, from 60 km/h on. */
 void cCamera::applyCameraShake()
@@ -382,7 +382,7 @@ void cCamera::applyCameraShake()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_updateCamMat);
+INCLUDE_ASM("camera/camera", updateCamMat__7cCamera);
 #ifdef SKIP_ASM
 /**
  * The camera from its controller's algorithms: the pose by their smooth weights, the view, near and far by the plain
@@ -465,7 +465,7 @@ void cCamera::updateCamMat()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_updateStreamFocus);
+INCLUDE_ASM("camera/camera", updateStreamFocus__7cCamera);
 #ifdef SKIP_ASM
 /** Has the world loaded around the camera, as far as it sees and half as far again (less with two views). */
 void cCamera::updateStreamFocus()
@@ -491,7 +491,7 @@ void cCamera::updateStreamFocus()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_switchChaseControllerTargetRider);
+INCLUDE_ASM("camera/camera", switchChaseControllerTargetRider__7cCameraP6cRider);
 #ifdef SKIP_ASM
 void cCamera::switchChaseControllerTargetRider(cRider* rider)
 {
@@ -501,7 +501,7 @@ void cCamera::switchChaseControllerTargetRider(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera_avoidGround);
+INCLUDE_ASM("camera/camera", avoidGround__7cCamera);
 #ifdef SKIP_ASM
 /**
  * Keeps the chase camera's eye out of the ground. A vertical line through the eye, a little to the side, is tested
@@ -602,7 +602,7 @@ void cCamera::avoidGround()
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getPosition);
+INCLUDE_ASM("camera/camera", getPosition__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 /** The hips: they move with a trick. */
 t4Vector cRiderCameraTarget::getPosition() const
@@ -612,7 +612,7 @@ t4Vector cRiderCameraTarget::getPosition() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getRotation);
+INCLUDE_ASM("camera/camera", getRotation__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 tQuaternion cRiderCameraTarget::getRotation() const
 {
@@ -621,7 +621,7 @@ tQuaternion cRiderCameraTarget::getRotation() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getVelocity);
+INCLUDE_ASM("camera/camera", getVelocity__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 t4Vector cRiderCameraTarget::getVelocity() const
 {
@@ -630,7 +630,7 @@ t4Vector cRiderCameraTarget::getVelocity() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getFront);
+INCLUDE_ASM("camera/camera", getFront__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 t4Vector cRiderCameraTarget::getFront() const
 {
@@ -639,7 +639,7 @@ t4Vector cRiderCameraTarget::getFront() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getSide);
+INCLUDE_ASM("camera/camera", getSide__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 t4Vector cRiderCameraTarget::getSide() const
 {
@@ -648,7 +648,7 @@ t4Vector cRiderCameraTarget::getSide() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getUp);
+INCLUDE_ASM("camera/camera", getUp__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 t4Vector cRiderCameraTarget::getUp() const
 {
@@ -657,7 +657,7 @@ t4Vector cRiderCameraTarget::getUp() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getLean__FPv);
+INCLUDE_ASM("camera/camera", getLean__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 float cRiderCameraTarget::getLean() const
 {
@@ -666,7 +666,7 @@ float cRiderCameraTarget::getLean() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getNormal);
+INCLUDE_ASM("camera/camera", getNormal__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 t4Vector cRiderCameraTarget::getNormal() const
 {
@@ -675,7 +675,7 @@ t4Vector cRiderCameraTarget::getNormal() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getLastGroundNormal);
+INCLUDE_ASM("camera/camera", getLastGroundNormal__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 t4Vector cRiderCameraTarget::getLastGroundNormal() const
 {
@@ -684,7 +684,7 @@ t4Vector cRiderCameraTarget::getLastGroundNormal() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getHandplantSplineTangent__FPv);
+INCLUDE_ASM("camera/camera", getHandplantSplineTangent__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 const t4Vector& cRiderCameraTarget::getHandplantSplineTangent() const
 {
@@ -693,7 +693,7 @@ const t4Vector& cRiderCameraTarget::getHandplantSplineTangent() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getHandplantTarget__FPv);
+INCLUDE_ASM("camera/camera", getHandplantTarget__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 const t4Vector& cRiderCameraTarget::getHandplantTarget() const
 {
@@ -702,7 +702,7 @@ const t4Vector& cRiderCameraTarget::getHandplantTarget() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getTotalAirTime__FPv);
+INCLUDE_ASM("camera/camera", getTotalAirTime__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 float cRiderCameraTarget::getTotalAirTime() const
 {
@@ -711,7 +711,7 @@ float cRiderCameraTarget::getTotalAirTime() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getRemainingAirTime);
+INCLUDE_ASM("camera/camera", getRemainingAirTime__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 float cRiderCameraTarget::getRemainingAirTime() const
 {
@@ -720,7 +720,7 @@ float cRiderCameraTarget::getRemainingAirTime() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getApexTime);
+INCLUDE_ASM("camera/camera", getApexTime__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 /** Seconds from now; negative once the rider is past it. */
 float cRiderCameraTarget::getApexTime() const
@@ -730,7 +730,7 @@ float cRiderCameraTarget::getApexTime() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getApexPos__FPv);
+INCLUDE_ASM("camera/camera", getApexPos__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 const t4Vector& cRiderCameraTarget::getApexPos() const
 {
@@ -739,7 +739,7 @@ const t4Vector& cRiderCameraTarget::getApexPos() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getHalfPipeNormal__FPv);
+INCLUDE_ASM("camera/camera", getHalfPipeNormal__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 const t4Vector& cRiderCameraTarget::getHalfPipeNormal() const
 {
@@ -748,7 +748,7 @@ const t4Vector& cRiderCameraTarget::getHalfPipeNormal() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getBoostWarp__FPv);
+INCLUDE_ASM("camera/camera", getBoostWarp__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 float cRiderCameraTarget::getBoostWarp() const
 {
@@ -757,7 +757,7 @@ float cRiderCameraTarget::getBoostWarp() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getCrouch__FPv);
+INCLUDE_ASM("camera/camera", getCrouch__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 float cRiderCameraTarget::getCrouch() const
 {
@@ -766,7 +766,7 @@ float cRiderCameraTarget::getCrouch() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_isAirPredictorDone);
+INCLUDE_ASM("camera/camera", isAirPredictorDone__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 bool cRiderCameraTarget::isAirPredictorDone() const
 {
@@ -776,7 +776,7 @@ bool cRiderCameraTarget::isAirPredictorDone() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getSurfaceType__FPv);
+INCLUDE_ASM("camera/camera", getSurfaceType__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 eSurfaceType cRiderCameraTarget::getSurfaceType() const
 {
@@ -785,7 +785,7 @@ eSurfaceType cRiderCameraTarget::getSurfaceType() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getVerticalJump__FPv);
+INCLUDE_ASM("camera/camera", getVerticalJump__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 float cRiderCameraTarget::getVerticalJump() const
 {
@@ -794,7 +794,7 @@ float cRiderCameraTarget::getVerticalJump() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_didPop__FPv);
+INCLUDE_ASM("camera/camera", didPop__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 bool cRiderCameraTarget::didPop() const
 {
@@ -803,7 +803,7 @@ bool cRiderCameraTarget::didPop() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getLandingAngle);
+INCLUDE_ASM("camera/camera", getLandingAngle__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 /** Between the ground's normal and the way the rider comes down: 0 is straight onto it. 0 without a prediction. */
 float cRiderCameraTarget::getLandingAngle() const
@@ -819,7 +819,7 @@ float cRiderCameraTarget::getLandingAngle() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_isRidingFlexRail__FPv);
+INCLUDE_ASM("camera/camera", isRidingFlexRail__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 bool cRiderCameraTarget::isRidingFlexRail() const
 {
@@ -828,7 +828,7 @@ bool cRiderCameraTarget::isRidingFlexRail() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getLandingNormal__FPv);
+INCLUDE_ASM("camera/camera", getLandingNormal__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 const t4Vector& cRiderCameraTarget::getLandingNormal() const
 {
@@ -837,7 +837,7 @@ const t4Vector& cRiderCameraTarget::getLandingNormal() const
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cRiderCameraTarget_getLandingVelocity__FPv);
+INCLUDE_ASM("camera/camera", getLandingVelocity__C18cRiderCameraTarget);
 #ifdef SKIP_ASM
 const t4Vector& cRiderCameraTarget::getLandingVelocity() const
 {

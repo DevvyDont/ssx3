@@ -1230,8 +1230,8 @@ INCLUDE_ASM("visualfx/splashfx", cSplashManager_CameraSnapped);
  *
  * Loops over the game's views (SSXApp->Game->ViewMan: m_uiNumView, cameras in PlayerCamera); where view i's camera
  * is @p camera and cGame_getSplashManager__FPvi(game, i) returns a splash manager, it calls that manager's virtual
- * reset (slot 14, cSplashManager_reset), so no splashes carry over a camera cut. Called by cCameraController_snap
- * and cCameraController_snapCurrent (cameracontroller).
+ * reset (slot 14, cSplashManager_reset), so no splashes carry over a camera cut. Called by cCameraController::snap
+ * and cCameraController::snapCurrent (cameracontroller).
  *
  * @param camera  the camera that snapped
  */

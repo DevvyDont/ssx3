@@ -25,9 +25,9 @@
 struct cActiveTriggerNode;
 
 // One trigger a view's rider is inside (On Tour class cActiveTriggerNode, 0xC with two bools; retail's bools are
-// words, so 0x10). [R] cActiveTriggerList_add: cMemMan_alloc(0x10, "Active Camera Trigger"), Trigger = the item, Next =
-// the old head, IsNewFlag = IsActiveFlag = 1; [U] cCameraTriggerMan_checkCollisions plays the enter action of nodes
-// whose IsNewFlag is set and the exit action (then cActiveTriggerList_remove) of nodes whose IsActiveFlag is clear.
+// words, so 0x10). [R] cActiveTriggerList::add: cMemMan_alloc(0x10, "Active Camera Trigger"), Trigger = the item, Next
+// = the old head, IsNewFlag = IsActiveFlag = 1; [U] cCameraTriggerMan::checkCollisions plays the enter action of nodes
+// whose IsNewFlag is set and the exit action (then cActiveTriggerList::remove) of nodes whose IsActiveFlag is clear.
 struct cActiveTriggerNode {
     tCameraTrigger* Trigger;        // 0x0 [O]; [R] add stores the item; [U] checkCollisions reads its TriggerID (+0x0)
                                     //       and Enter / Exit actions (+0xC / +0x10)
@@ -48,19 +48,18 @@ struct tCameraTrigger;
 
 
 struct cActiveTriggerList {
-    cActiveTriggerNode* Head;       // 0x0 [O]; [R] cActiveTriggerList_cActiveTriggerList__FPv zeroes it; [U] purge /
+    cActiveTriggerNode* Head;       // 0x0 [O]; [R] cActiveTriggerList::cActiveTriggerList zeroes it; [U] purge /
                                     //       find / add / remove walk it
 
-    // Methods bound to their retail symbols by asm labels.
-    void purge() __asm__("cActiveTriggerList_purge__FP18cActiveTriggerList");
-    void clearFlags() __asm__("cActiveTriggerList_clearFlags");
-    cActiveTriggerNode* find(tCameraTrigger* key) __asm__("cActiveTriggerList_find");
-    void* find1(tCameraTrigger* key) __asm__("cActiveTriggerList_find1");
-    void add(tCameraTrigger* item) __asm__("cActiveTriggerList_add");
-    cActiveTriggerNode* remove(cActiveTriggerNode* target) __asm__("cActiveTriggerList_remove");
+    void purge();
+    void clearFlags();
+    cActiveTriggerNode* find(tCameraTrigger* key);
+    void* find1(tCameraTrigger* key);
+    void add(tCameraTrigger* item);
+    cActiveTriggerNode* remove(cActiveTriggerNode* target);
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cActiveTriggerList() __asm__("cActiveTriggerList_cActiveTriggerList__FPv");
+    cActiveTriggerList();
     ~cActiveTriggerList();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
@@ -70,7 +69,7 @@ CHECK_SIZE(cActiveTriggerList, 0x4);
 
 // The order in which a view's rider entered the triggers it is inside (On Tour class cCameraTriggerStack, 0x20).
 struct cCameraTriggerStack {
-    unsigned int NumTriggers;       // 0x00 [O]; [R] cCameraTriggerStack_init stores 0; [U] recordEnter pushes at
+    unsigned int NumTriggers;       // 0x00 [O]; [R] cCameraTriggerStack::init stores 0; [U] recordEnter pushes at
                                     //      TriggerIDStack[NumTriggers++]; recordExitGetNext compares it unsigned (sltu)
     unsigned int LastEnterPlayed;   // 0x04 [O]; [R] init stores 0; [U] recordEnter stores the entered id;
                                     //      recordExitGetNext compares the new top with it
@@ -78,13 +77,12 @@ struct cCameraTriggerStack {
                                     //      cCameraTriggerMan's stack array (0x20) bounds it to 6
 
     // Methods bound to their retail symbols by asm labels.
-    void init() __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
-    void recordEnter(unsigned int triggerId) __asm__("cCameraTriggerStack_recordEnter__FPvi");
+    void init();
+    void recordEnter(unsigned int triggerId);
     bool recordExitGetNext(int triggerID, int* playEnter, int* enterToPlay)
         __asm__("cCameraTriggerStack_recordExitGetNext");
 
-    // The constructor keeps its retail symbol by an asm label.
-    cCameraTriggerStack() __asm__("cCameraTriggerStack_cCameraTriggerStack");
+    cCameraTriggerStack();
 };
 
 CHECK_OFFSET(cCameraTriggerStack, NumTriggers, 0x00);
@@ -96,9 +94,9 @@ struct cRider;
 
 struct cCameraTriggerMan {
     cCameraTriggerList TriggerList;             // 0x00 [O]; [R] the ctor runs
-                                                //       cCameraTriggerList_cCameraTriggerList__FPv on this, the dtor
+                                                //       cCameraTriggerList::cCameraTriggerList on this, the dtor
                                                 //       cCameraTriggerList::~cCameraTriggerList; [U] init
-                                                //       (cCameraTriggerList_init), streamIn (loadFromBuffer),
+                                                //       (cCameraTriggerList::init), streamIn (loadFromBuffer),
                                                 //       loadTriggers (loadFromFile), purge / setTriggers / streamOut
                                                 //       (cCameraTriggerMan_reset) walk Triggers (0x0) and NumTriggers (0x4);
                                                 //       getTriggerList returns this
@@ -110,19 +108,19 @@ struct cCameraTriggerMan {
                                                 //       and 0x3C; checkCollisions uses [rider->mViewIndex]
 
     // Methods bound to their retail symbols by asm labels.
-    void cleanupOnExit() __asm__("cCameraTriggerMan_cleanupOnExit");
-    void purge() __asm__("cCameraTriggerMan_purge");
+    void cleanupOnExit();
+    void purge();
     void reset() __asm__("cCameraTriggerMan_reset");
-    void streamOut() __asm__("cCameraTriggerMan_streamOut");
-    int loadTriggers(const char* file) __asm__("cCameraTriggerMan_loadTriggers");
-    void streamIn(char* stream) __asm__("cCameraTriggerMan_streamIn");
-    void init() __asm__("cCameraTriggerMan_init");
-    void initOnRestart() __asm__("cCameraTriggerMan_initOnRestart");
-    void loadTriggersIfNotStreaming(const char* fileName) __asm__("cCameraTriggerMan_loadTriggersIfNotStreaming__FPv");
-    void unresolve() __asm__("cCameraTriggerMan_unresolve__FPv");
-    void setInGameTriggers() __asm__("cCameraTriggerMan_setInGameTriggers__FPv");
-    void setReplayTriggers() __asm__("cCameraTriggerMan_setReplayTriggers__FPv");
-    void checkCollisions(cRider& rider) __asm__("cCameraTriggerMan_checkCollisions");
+    void streamOut();
+    int loadTriggers(const char* file);
+    void streamIn(char* stream);
+    void init();
+    void initOnRestart();
+    void loadTriggersIfNotStreaming(const char* fileName);
+    void unresolve();
+    void setInGameTriggers();
+    void setReplayTriggers();
+    void checkCollisions(cRider& rider);
     void resolve(void* rid, char* stream) __asm__("cCameraTriggerMan_resolve");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
@@ -139,11 +137,11 @@ CHECK_SIZE(cCameraTriggerMan, 0x5C);
 
 struct cRider;
 
-// The state cCameraTriggerMan_checkCollisions hands the Nash octree walk (On Tour struct CameraCollisionCallback, 0x8:
+// The state cCameraTriggerMan::checkCollisions hands the Nash octree walk (On Tour struct CameraCollisionCallback, 0x8:
 // `cActiveTriggerList& ActiveTriggerList; cRider& rider;`, the callback type of the camera instantiation of
 // nash_privy::QueryHelper::helpX). EA's references are pointers here. [Staged by views group A.]
 // [U] checkCollisions builds it on the stack ({&ActiveTriggerList[view], rider}; view sCtx_D320) and the walk calls
-// cActiveTriggerList_find / _add on the list and the rider's +0x6C0 interface (slot 5, its position) for each
+// cActiveTriggerList::find / _add on the list and the rider's +0x6C0 interface (slot 5, its position) for each
 // type-4 node.
 struct CameraCollisionCallback {
     cActiveTriggerList* ActiveTriggerList; // 0x0 [O] (cActiveTriggerList&); [U] the walk's find / add list

@@ -16,7 +16,7 @@ const float kLazynessMin_LAZY = 0.8601375f;
 const float kLazynessMax_LAZY = 0.9916904f;
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cLazyChaseAlgorithm_cLazyChaseAlgorithm);
+INCLUDE_ASM("camera/race/lazychasealgo", __19cLazyChaseAlgorithm);
 #ifdef SKIP_ASM
 cLazyChaseAlgorithm::cLazyChaseAlgorithm()
 {
@@ -33,7 +33,7 @@ cLazyChaseAlgorithm::~cLazyChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cLazyChaseAlgorithm_getRestDrop__FPv);
+INCLUDE_ASM("camera/race/lazychasealgo", getRestDrop__19cLazyChaseAlgorithm);
 #ifdef SKIP_ASM
 float cLazyChaseAlgorithm::getRestDrop()
 {
@@ -42,7 +42,7 @@ float cLazyChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cLazyChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0);
+INCLUDE_ASM("camera/race/lazychasealgo", getRaceCamFinalPhaseData__19cLazyChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cLazyChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -51,7 +51,7 @@ void cLazyChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cLazyChaseAlgorithm_update);
+INCLUDE_ASM("camera/race/lazychasealgo", update__19cLazyChaseAlgorithm);
 #ifdef SKIP_ASM
 /** Pulls the eye toward a point kLazyIdealDist_LAZY behind the rider. */
 void cLazyChaseAlgorithm::update()
@@ -74,7 +74,7 @@ void cLazyChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cLazyChaseAlgorithm_snap);
+INCLUDE_ASM("camera/race/lazychasealgo", snap__19cLazyChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cLazyChaseAlgorithm::snap(int subjectID)
 {
@@ -116,7 +116,7 @@ const float kDefaultHeight_LOOKBACK = 300.0f;
 const float kLookBackDistance = 294.93588f;                 // from the rider to the eye
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cLookBackChaseAlgorithm_cLookBackChaseAlgorithm);
+INCLUDE_ASM("camera/race/lazychasealgo", __23cLookBackChaseAlgorithm);
 #ifdef SKIP_ASM
 cLookBackChaseAlgorithm::cLookBackChaseAlgorithm()
 {
@@ -133,7 +133,7 @@ cLookBackChaseAlgorithm::~cLookBackChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cLookBackChaseAlgorithm_getRestDrop__FPv);
+INCLUDE_ASM("camera/race/lazychasealgo", getRestDrop__23cLookBackChaseAlgorithm);
 #ifdef SKIP_ASM
 float cLookBackChaseAlgorithm::getRestDrop()
 {
@@ -142,7 +142,7 @@ float cLookBackChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cLookBackChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0);
+INCLUDE_ASM("camera/race/lazychasealgo", getRaceCamFinalPhaseData__23cLookBackChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cLookBackChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -151,7 +151,7 @@ void cLookBackChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* d
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/race/lazychasealgo", cLookBackChaseAlgorithm_update);
+INCLUDE_ASM("camera/race/lazychasealgo", update__23cLookBackChaseAlgorithm);
 #ifdef SKIP_ASM
 void cLookBackChaseAlgorithm::update()
 {
@@ -186,7 +186,7 @@ void cLookBackChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cLookBackChaseAlgorithm_snap);
+INCLUDE_ASM("camera/race/lazychasealgo", snap__23cLookBackChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cLookBackChaseAlgorithm::snap(int subjectID)
 {
@@ -237,7 +237,7 @@ const float kDefaultBackDist_MIDSIDE = 559.744f;            // snap
 const float kDefaultHeight_MIDSIDE = 300.0f;
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cMidRightChaseAlgorithm_cMidRightChaseAlgorithm);
+INCLUDE_ASM("camera/race/lazychasealgo", __23cMidRightChaseAlgorithm);
 #ifdef SKIP_ASM
 cMidRightChaseAlgorithm::cMidRightChaseAlgorithm()
 {
@@ -254,7 +254,7 @@ cMidRightChaseAlgorithm::~cMidRightChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cMidRightChaseAlgorithm_getRestDrop);
+INCLUDE_ASM("camera/race/lazychasealgo", getRestDrop__23cMidRightChaseAlgorithm);
 #ifdef SKIP_ASM
 float cMidRightChaseAlgorithm::getRestDrop()
 {
@@ -263,7 +263,7 @@ float cMidRightChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cMidRightChaseAlgorithm_getRaceCamFinalPhaseData);
+INCLUDE_ASM("camera/race/lazychasealgo", getRaceCamFinalPhaseData__23cMidRightChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cMidRightChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -276,7 +276,7 @@ void cMidRightChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* d
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/race/lazychasealgo", cMidRightChaseAlgorithm_update);
+INCLUDE_ASM("camera/race/lazychasealgo", update__23cMidRightChaseAlgorithm);
 #ifdef SKIP_ASM
 void cMidRightChaseAlgorithm::update()
 {
@@ -309,7 +309,7 @@ void cMidRightChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cMidRightChaseAlgorithm_snap);
+INCLUDE_ASM("camera/race/lazychasealgo", snap__23cMidRightChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cMidRightChaseAlgorithm::snap(int subjectID)
 {
@@ -322,7 +322,7 @@ void cMidRightChaseAlgorithm::snap(int subjectID)
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cMidLeftChaseAlgorithm_cMidLeftChaseAlgorithm);
+INCLUDE_ASM("camera/race/lazychasealgo", __22cMidLeftChaseAlgorithm);
 #ifdef SKIP_ASM
 cMidLeftChaseAlgorithm::cMidLeftChaseAlgorithm()
 {
@@ -339,7 +339,7 @@ cMidLeftChaseAlgorithm::~cMidLeftChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cMidLeftChaseAlgorithm_getRestDrop);
+INCLUDE_ASM("camera/race/lazychasealgo", getRestDrop__22cMidLeftChaseAlgorithm);
 #ifdef SKIP_ASM
 float cMidLeftChaseAlgorithm::getRestDrop()
 {
@@ -348,7 +348,7 @@ float cMidLeftChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cMidLeftChaseAlgorithm_getRaceCamFinalPhaseData);
+INCLUDE_ASM("camera/race/lazychasealgo", getRaceCamFinalPhaseData__22cMidLeftChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cMidLeftChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -361,7 +361,7 @@ void cMidLeftChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* da
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/race/lazychasealgo", cMidLeftChaseAlgorithm_update);
+INCLUDE_ASM("camera/race/lazychasealgo", update__22cMidLeftChaseAlgorithm);
 #ifdef SKIP_ASM
 void cMidLeftChaseAlgorithm::update()
 {
@@ -394,7 +394,7 @@ void cMidLeftChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/lazychasealgo", cMidLeftChaseAlgorithm_snap);
+INCLUDE_ASM("camera/race/lazychasealgo", snap__22cMidLeftChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cMidLeftChaseAlgorithm::snap(int subjectID)
 {

@@ -4,7 +4,7 @@
 // cCameraAlgorithm::AlgorithmType. [O] On Tour's enum eCamAlgoType, names and values; [R] retail's numbering is the
 // same: the ctors store CAMERA_ALGORITHM_GENERIC / BASIC / CHASE_GENERIC / CHASE_LOOKAT_GENERIC / SCRIPT_GENERIC /
 // TRIGGER_GENERIC / TRIGGER_BOUNDED (0x4E, 0x4F, 0x53, 0x54, 85, 90, 91),
-// cManualCameraController_setCurrentAlgorithmType 0x50 / 0x51 (EDITOR / MANUAL), the race picks CHASE_SPOKE (66,
+// cManualCameraController::setCurrentAlgorithmType 0x50 / 0x51 (EDITOR / MANUAL), the race picks CHASE_SPOKE (66,
 // cSPOKEChaseAlgorithm) as its slow camera and CHASE_PREFERRED (76, [P] the preview's "type !=
 // CAMERA_ALGORITHM_CHASE_PREFERRED") for the player's choice. Retail's replay uses CAMERA_ALGORITHM_WEBCAM (93) for
 // the camera that follows the live choice (volume, slow or preferred).

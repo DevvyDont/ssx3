@@ -43,35 +43,35 @@ struct cChaseCameraController : public cCameraController {
     bool GoingSlow;                     // 0x3C
     int NumFramesSlowGround;            // 0x40
 
-    cChaseCameraController(int viewIndex, cCamera* camera) __asm__("cChaseCameraController_cChaseCameraController");
+    cChaseCameraController(int viewIndex, cCamera* camera);
     ~cChaseCameraController();
-    virtual void update() __asm__("cChaseCameraController_update");
-    void processInput() __asm__("cChaseCameraController_processInput");
-    void addAlgorithm(cCameraAlgorithm* algo, float blendRate) __asm__("cChaseCameraController_addAlgorithm");
+    virtual void update();
+    void processInput();
+    void addAlgorithm(cCameraAlgorithm* algo, float blendRate);
     void createChaseAlgorithmBlend(eCamAlgoType type, cCTAction* action, float blendRate)
         __asm__("cChaseCameraController_createChaseAlgorithmBlend");
     void createChaseAlgorithmCut(eCamAlgoType type, cCTAction* action)
         __asm__("cChaseCameraController_createChaseAlgorithmCut");
-    bool shouldDoExtraGroundTest() __asm__("cChaseCameraController_shouldDoExtraGroundTest");
-    void setTarget(cRiderCameraTarget* target) __asm__("cChaseCameraController_setTarget");
-    cRiderCameraTarget* getTarget() __asm__("cChaseCameraController_getTarget");
-    cRider* getRider() __asm__("cChaseCameraController_getRider");
-    eCamAlgoType getLatestAlgoType() __asm__("cChaseCameraController_getLatestAlgoType");
-    static eCamAlgoType getPreferredChaseAlgorithm() __asm__("cChaseCameraController_getPreferredChaseAlgorithm");
+    bool shouldDoExtraGroundTest();
+    void setTarget(cRiderCameraTarget* target);
+    cRiderCameraTarget* getTarget();
+    cRider* getRider();
+    eCamAlgoType getLatestAlgoType();
+    static eCamAlgoType getPreferredChaseAlgorithm();
 
     void switchCamera_UserChange(eCamAlgoType type) __asm__("cChaseCameraController_switchCamera_UserChange");
-    void switchCamera_EndReplay() __asm__("cChaseCameraController_switchCamera_EndReplay");
+    void switchCamera_EndReplay();
     void switchCamera_ReplayToggle(eCamAlgoType type) __asm__("cChaseCameraController_switchCamera_ReplayToggle");
     void switchCamera_Volume(eCamAlgoType type, cCTAction* action, float blendRate)
         __asm__("cChaseCameraController_switchCamera_Volume");
-    void switchCamera_Chapter() __asm__("cChaseCameraController_switchCamera_Chapter");
-    void switchCamera_Restart() __asm__("cChaseCameraController_switchCamera_Restart");
-    void switchCamera_Slow() __asm__("cChaseCameraController_switchCamera_Slow");
-    void switchCamera_EndSlow() __asm__("cChaseCameraController_switchCamera_EndSlow");
-    void switchCamera_EndRace() __asm__("cChaseCameraController_switchCamera_EndRace");
-    void switchCamera_EndPostRace() __asm__("cChaseCameraController_switchCamera_EndPostRace__FPv");
-    void switchCamera_HardReset(int viewIndex) __asm__("cChaseCameraController_switchCamera_HardReset");
-    void switchCamera_SoftReset() __asm__("cChaseCameraController_switchCamera_SoftReset");
+    void switchCamera_Chapter();
+    void switchCamera_Restart();
+    void switchCamera_Slow();
+    void switchCamera_EndSlow();
+    void switchCamera_EndRace();
+    void switchCamera_EndPostRace();
+    void switchCamera_HardReset(int viewIndex);
+    void switchCamera_SoftReset();
 };
 
 CHECK_OFFSET(cChaseCameraController, LatestAlgoType, 0x18);

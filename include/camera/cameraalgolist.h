@@ -43,12 +43,11 @@ struct cCameraAlgoList {
     cCameraAlgoListNode* Head;          // 0x0
     int Length;                         // 0x4
 
-    cCameraAlgoList() __asm__("cCameraAlgoList_cCameraAlgoList__FPv");
+    cCameraAlgoList();
     ~cCameraAlgoList();
-    void insert(cCameraAlgorithm* algo, float blendRate, bool deleteAlgorithmOnDestruction)
-        __asm__("cCameraAlgoList_insert");
-    cCameraAlgoListNode* remove(cCameraAlgoListNode* node) __asm__("cCameraAlgoList_remove");
-    void removeAll() __asm__("cCameraAlgoList_removeAll");
+    void insert(cCameraAlgorithm* algo, float blendRate, bool deleteAlgorithmOnDestruction);
+    cCameraAlgoListNode* remove(cCameraAlgoListNode* node);
+    void removeAll();
 };
 
 CHECK_OFFSET(cCameraAlgoList, Head, 0x0);

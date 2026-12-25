@@ -30,7 +30,7 @@ const float kDefaultBackDist_SPOKE = 559.744f;
 const float kDefaultHeight_SPOKE = 300.0f;
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cSPOKEChaseAlgorithm_cSPOKEChaseAlgorithm);
+INCLUDE_ASM("camera/race/allspinchasealgo", __20cSPOKEChaseAlgorithm);
 #ifdef SKIP_ASM
 cSPOKEChaseAlgorithm::cSPOKEChaseAlgorithm()
 {
@@ -47,7 +47,7 @@ cSPOKEChaseAlgorithm::~cSPOKEChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cSPOKEChaseAlgorithm_getRestDrop);
+INCLUDE_ASM("camera/race/allspinchasealgo", getRestDrop__20cSPOKEChaseAlgorithm);
 #ifdef SKIP_ASM
 float cSPOKEChaseAlgorithm::getRestDrop()
 {
@@ -56,7 +56,7 @@ float cSPOKEChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cSPOKEChaseAlgorithm_getRaceCamFinalPhaseData);
+INCLUDE_ASM("camera/race/allspinchasealgo", getRaceCamFinalPhaseData__20cSPOKEChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cSPOKEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -69,7 +69,7 @@ void cSPOKEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cSPOKEChaseAlgorithm_getRiderPosition);
+INCLUDE_ASM("camera/race/allspinchasealgo", getRiderPosition__20cSPOKEChaseAlgorithm);
 #ifdef SKIP_ASM
 /** The rider's hips, mostly: they move with the trick where the rider's own position does not. */
 t4Vector cSPOKEChaseAlgorithm::getRiderPosition()
@@ -79,7 +79,7 @@ t4Vector cSPOKEChaseAlgorithm::getRiderPosition()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cSPOKEChaseAlgorithm_getDesiredPosition);
+INCLUDE_ASM("camera/race/allspinchasealgo", getDesiredPosition__20cSPOKEChaseAlgorithmRC8t4Vector);
 #ifdef SKIP_ASM
 /** Where the eye wants to be: behind the rider's direction, which on a handplant is the way of the swing. */
 t4Vector cSPOKEChaseAlgorithm::getDesiredPosition(const t4Vector& vel)
@@ -107,7 +107,7 @@ t4Vector cSPOKEChaseAlgorithm::getDesiredPosition(const t4Vector& vel)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/race/allspinchasealgo", cSPOKEChaseAlgorithm_update);
+INCLUDE_ASM("camera/race/allspinchasealgo", update__20cSPOKEChaseAlgorithm);
 #ifdef SKIP_ASM
 void cSPOKEChaseAlgorithm::update()
 {
@@ -126,7 +126,7 @@ void cSPOKEChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cSPOKEChaseAlgorithm_snap);
+INCLUDE_ASM("camera/race/allspinchasealgo", snap__20cSPOKEChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cSPOKEChaseAlgorithm::snap(int subjectID)
 {
@@ -152,7 +152,7 @@ const float kDefaultBackDist_SUPERPIPE = 559.744f;
 const float kDefaultHeight_SUPERPIPE = 300.0f;
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cSUPERPIPEChaseAlgorithm_cSUPERPIPEChaseAlgorithm);
+INCLUDE_ASM("camera/race/allspinchasealgo", __24cSUPERPIPEChaseAlgorithmRC8t4VectorT1);
 #ifdef SKIP_ASM
 cSUPERPIPEChaseAlgorithm::cSUPERPIPEChaseAlgorithm(const t4Vector& point1, const t4Vector& point2)
 {
@@ -171,7 +171,7 @@ cSUPERPIPEChaseAlgorithm::~cSUPERPIPEChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cSUPERPIPEChaseAlgorithm_getRestDrop);
+INCLUDE_ASM("camera/race/allspinchasealgo", getRestDrop__24cSUPERPIPEChaseAlgorithm);
 #ifdef SKIP_ASM
 float cSUPERPIPEChaseAlgorithm::getRestDrop()
 {
@@ -180,7 +180,7 @@ float cSUPERPIPEChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cSUPERPIPEChaseAlgorithm_getRaceCamFinalPhaseData);
+INCLUDE_ASM("camera/race/allspinchasealgo", getRaceCamFinalPhaseData__24cSUPERPIPEChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cSUPERPIPEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -193,7 +193,7 @@ void cSUPERPIPEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cSUPERPIPEChaseAlgorithm_getIdealPosition);
+INCLUDE_ASM("camera/race/allspinchasealgo", getIdealPosition__24cSUPERPIPEChaseAlgorithm);
 #ifdef SKIP_ASM
 /** On the pipe's axis, level with the rider and then back toward Point2. */
 t4Vector cSUPERPIPEChaseAlgorithm::getIdealPosition()
@@ -207,7 +207,7 @@ t4Vector cSUPERPIPEChaseAlgorithm::getIdealPosition()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cSUPERPIPEChaseAlgorithm_getIdealTargetPos);
+INCLUDE_ASM("camera/race/allspinchasealgo", getIdealTargetPos__24cSUPERPIPEChaseAlgorithm);
 #ifdef SKIP_ASM
 t4Vector cSUPERPIPEChaseAlgorithm::getIdealTargetPos()
 {
@@ -216,7 +216,7 @@ t4Vector cSUPERPIPEChaseAlgorithm::getIdealTargetPos()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/race/allspinchasealgo", cSUPERPIPEChaseAlgorithm_update);
+INCLUDE_ASM("camera/race/allspinchasealgo", update__24cSUPERPIPEChaseAlgorithm);
 #ifdef SKIP_ASM
 void cSUPERPIPEChaseAlgorithm::update()
 {
@@ -239,7 +239,7 @@ void cSUPERPIPEChaseAlgorithm::update()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/race/allspinchasealgo", cSUPERPIPEChaseAlgorithm_snap);
+INCLUDE_ASM("camera/race/allspinchasealgo", snap__24cSUPERPIPEChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cSUPERPIPEChaseAlgorithm::snap(int subjectID)
 {
@@ -259,7 +259,7 @@ const float kVerticalTargetOffset_POST_RACE_1 = -3.0f;
 const float kVerticalPositionOffset_POST_RACE_1 = -27.0f;
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cPOST_RACE_1ChaseAlgorithm_cPOST_RACE_1ChaseAlgorithm);
+INCLUDE_ASM("camera/race/allspinchasealgo", __26cPOST_RACE_1ChaseAlgorithmP18cRiderCameraTarget);
 #ifdef SKIP_ASM
 cPOST_RACE_1ChaseAlgorithm::cPOST_RACE_1ChaseAlgorithm(cRiderCameraTarget* target)
 {
@@ -284,7 +284,7 @@ cPOST_RACE_1ChaseAlgorithm::~cPOST_RACE_1ChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cPOST_RACE_1ChaseAlgorithm_getRestDrop__FPv);
+INCLUDE_ASM("camera/race/allspinchasealgo", getRestDrop__26cPOST_RACE_1ChaseAlgorithm);
 #ifdef SKIP_ASM
 float cPOST_RACE_1ChaseAlgorithm::getRestDrop()
 {
@@ -293,7 +293,7 @@ float cPOST_RACE_1ChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cPOST_RACE_1ChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0);
+INCLUDE_ASM("camera/race/allspinchasealgo", getRaceCamFinalPhaseData__26cPOST_RACE_1ChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cPOST_RACE_1ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -302,7 +302,7 @@ void cPOST_RACE_1ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cPOST_RACE_1ChaseAlgorithm_update);
+INCLUDE_ASM("camera/race/allspinchasealgo", update__26cPOST_RACE_1ChaseAlgorithm);
 #ifdef SKIP_ASM
 /** The swing: 43 degrees to either side, 18 seconds there and back. With two riders the eye is further off. */
 void cPOST_RACE_1ChaseAlgorithm::update()
@@ -331,7 +331,7 @@ void cPOST_RACE_1ChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/allspinchasealgo", cPOST_RACE_1ChaseAlgorithm_snap);
+INCLUDE_ASM("camera/race/allspinchasealgo", snap__26cPOST_RACE_1ChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cPOST_RACE_1ChaseAlgorithm::snap(int subjectID)
 {

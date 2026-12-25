@@ -61,7 +61,7 @@ void cReplay::setCurrentReplayCamera()
 INCLUDE_ASM("replay/replay", cReplay_setupReplayCameras);
 #ifdef SKIP_ASM
 /**
- * Puts the cameras into replay mode: the camera triggers' replay set (cCameraTriggerMan_setReplayTriggers, setReplayTriggers), then the
+ * Puts the cameras into replay mode: the camera triggers' replay set (cCameraTriggerMan::setReplayTriggers, setReplayTriggers), then the
  * current replay camera.
  */
 void cReplay::setupReplayCameras()
@@ -83,7 +83,7 @@ struct sRiderList_EEA0 {
  * Gives the cameras back to the game after a replay.
  *
  * Restores the in-game camera triggers, sets each view's current controller to 2 and ends its replay camera
- * (cChaseCameraController_switchCamera_EndReplay), and resets CurrentReplayCamIndex to 0.
+ * (cChaseCameraController::switchCamera_EndReplay), and resets CurrentReplayCamIndex to 0.
  */
 void cReplay::setupGameCamerasOnExitReplay()
 {
@@ -105,7 +105,7 @@ void cReplay::setupGameCamerasOnExitReplay()
 INCLUDE_ASM("replay/replay", cReplay_setupInstantReplayCameras);
 #ifdef SKIP_ASM
 /**
- * Sets up the instant-replay cameras: installs the replay camera triggers (cCameraTriggerMan_setReplayTriggers, cCameraTriggerMan::
+ * Sets up the instant-replay cameras: installs the replay camera triggers (cCameraTriggerMan::setReplayTriggers, cCameraTriggerMan::
  * setReplayTriggers, on gCamTriggerMan) and steps CurrentInstantReplayCamIndex to the next of 9.
  */
 void cReplay::setupInstantReplayCameras()
@@ -121,7 +121,7 @@ INCLUDE_ASM("replay/replay", cReplay_setupGameCamerasOnExitInstantReplay);
 /**
  * Gives the cameras back to the game after an instant replay.
  *
- * Restores the in-game camera triggers (cCameraTriggerMan_setInGameTriggers on gCamTriggerMan) and sets the current
+ * Restores the in-game camera triggers (cCameraTriggerMan::setInGameTriggers on gCamTriggerMan) and sets the current
  * controller of the view manager's first camera (+0x4) to 2. cReplay_stopReplay calls it instead of
  * cReplay_setupGameCamerasOnExitReplay when InstantReplay is set after the save frame is restored.
  */
@@ -831,7 +831,7 @@ INCLUDE_ASM("replay/replay", cReplay_processInput);
  * - kReplayCmd_None (and any other value): unless paused (State kPlaybackInput), sets NextFrame and steps one frame.
  *
  * Commands Rewind to NextFrame (1 to 4) also redraw: they switch the first view's chase camera
- * (cChaseCameraController_switchCamera_Chapter on ViewMan's PlayerCamera[0]->ChaseController), call its snapCurrent
+ * (cChaseCameraController::switchCamera_Chapter on ViewMan's PlayerCamera[0]->ChaseController), call its snapCurrent
  * (virtual slot 4) and update all views (cGameViewMan_updateAll).
  */
 void cReplay::processInput()

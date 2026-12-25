@@ -216,7 +216,7 @@ INCLUDE_ASM("scripter/scriptobjcam", cScriptObjCamera_OnEndObjectUse);
  *
  * Drops the use count (cScriptObject's OnEndObjectUse). During a game it clears mWeight, takes the camera of view
  * mViewIndex from the game's ViewMan, removes this object from the camera's ScriptController
- * (cScriptCameraController_removeCamera) and, when that controller is no longer active (IsActive 0), switches the
+ * (cScriptCameraController::removeCamera) and, when that controller is no longer active (IsActive 0), switches the
  * camera to controller 2 (chase), restarts the chase camera and calls the current Controller's slot 4 (snapCurrent).
  *
  * @param playerID  the player that stops using it (passed on to cScriptObject)

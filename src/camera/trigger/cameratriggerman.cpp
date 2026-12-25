@@ -31,7 +31,7 @@ extern "C" void tCameraTrigger__tCameraTrigger(tCameraTrigger* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_cActiveTriggerList__FPv);
+INCLUDE_ASM("camera/trigger/cameratriggerman", __18cActiveTriggerList);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty active camera-trigger list: clears its head pointer.
@@ -50,7 +50,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", _$_18cActiveTriggerList);
 struct cActiveTriggerList;
 
 /**
- * Destroys an active camera-trigger list: empties it with cActiveTriggerList_purge() and, if asked, frees it.
+ * Destroys an active camera-trigger list: empties it with cActiveTriggerList::purge() and, if asked, frees it.
  */
 cActiveTriggerList::~cActiveTriggerList()
 {
@@ -59,9 +59,9 @@ cActiveTriggerList::~cActiveTriggerList()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_purge__FP18cActiveTriggerList);
+INCLUDE_ASM("camera/trigger/cameratriggerman", purge__18cActiveTriggerList);
 #ifdef SKIP_ASM
-void cActiveTriggerList_purge(cActiveTriggerList* self) __asm__("cActiveTriggerList_purge__FP18cActiveTriggerList");
+void cActiveTriggerList_purge(cActiveTriggerList* self) __asm__("purge__18cActiveTriggerList");
 
 /**
  * Frees every node of the active trigger list and leaves the list empty.
@@ -81,7 +81,7 @@ void cActiveTriggerList::purge()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_clearFlags);
+INCLUDE_ASM("camera/trigger/cameratriggerman", clearFlags__18cActiveTriggerList);
 #ifdef SKIP_ASM
 /**
  * Clears the two flags (IsNewFlag and IsActiveFlag) of every node in the active trigger list.
@@ -100,7 +100,7 @@ void cActiveTriggerList::clearFlags()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_find);
+INCLUDE_ASM("camera/trigger/cameratriggerman", find__18cActiveTriggerListP14tCameraTrigger);
 #ifdef SKIP_ASM
 /**
  * Finds the node of an active camera-trigger list that holds a given trigger.
@@ -126,7 +126,7 @@ cActiveTriggerNode* cActiveTriggerList::find(tCameraTrigger* key)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_find1);
+INCLUDE_ASM("camera/trigger/cameratriggerman", find1__18cActiveTriggerListP14tCameraTrigger);
 #ifdef SKIP_ASM
 /**
  * Finds the trigger with a given id in an active camera-trigger list.
@@ -153,13 +153,13 @@ void* cActiveTriggerList::find1(tCameraTrigger* key)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_add);
+INCLUDE_ASM("camera/trigger/cameratriggerman", add__18cActiveTriggerListP14tCameraTrigger);
 #ifdef SKIP_ASM
 /**
  * Adds a camera trigger to the front of the active trigger list.
  *
  * Allocates a 16-byte "Active Camera Trigger" node, stores @p item as its Trigger and sets both node flags
- * (IsNewFlag, IsActiveFlag; cActiveTriggerList_clearFlags clears them on every node) to 1.
+ * (IsNewFlag, IsActiveFlag; cActiveTriggerList::clearFlags clears them on every node) to 1.
  *
  * @param item  the trigger to add (On Tour tCameraTrigger*)
  */
@@ -176,7 +176,7 @@ void cActiveTriggerList::add(tCameraTrigger* item)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_remove);
+INCLUDE_ASM("camera/trigger/cameratriggerman", remove__18cActiveTriggerListP18cActiveTriggerNode);
 #ifdef SKIP_ASM
 /**
  * Unlinks a node from the active trigger list and frees it.
@@ -234,18 +234,18 @@ cCameraTriggerMan::~cCameraTriggerMan()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_init);
+INCLUDE_ASM("camera/trigger/cameratriggerman", init__17cCameraTriggerMan);
 #ifdef SKIP_ASM
 struct cCameraTriggerList;
 struct cCameraTriggerStack;
-void cCameraTriggerStack_init(cCameraTriggerStack* self) __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
-extern "C" void cCamera_resetChaseControllerSwitches(void);
+void cCameraTriggerStack_init(cCameraTriggerStack* self) __asm__("init__19cCameraTriggerStack");
+extern "C" void resetChaseControllerSwitches__7cCamera(void);
 
 /**
  * Initialises the camera trigger manager for a new track.
  *
- * Initialises the trigger list (cCameraTriggerList_init), purges both active trigger lists (+0x14, +0x18), resets
- * both trigger stacks (+0x1C, +0x3C) with cCameraTriggerStack_init and calls cCamera_resetChaseControllerSwitches.
+ * Initialises the trigger list (cCameraTriggerList::init), purges both active trigger lists (+0x14, +0x18), resets
+ * both trigger stacks (+0x1C, +0x3C) with cCameraTriggerStack::init and calls cCamera::resetChaseControllerSwitches.
  */
 void cCameraTriggerMan::init()
 {
@@ -254,12 +254,12 @@ void cCameraTriggerMan::init()
     ActiveTriggerList[1].purge();
     cCameraTriggerStack_init((cCameraTriggerStack*)&CameraTriggerStack);
     CameraTriggerStack[1].init();
-    cCamera_resetChaseControllerSwitches();
+    resetChaseControllerSwitches__7cCamera();
 }
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_initOnRestart);
+INCLUDE_ASM("camera/trigger/cameratriggerman", initOnRestart__17cCameraTriggerMan);
 #ifdef SKIP_ASM
 struct cCameraTriggerStack;
 
@@ -267,7 +267,7 @@ struct cCameraTriggerStack;
  * Resets the camera trigger state for a restart, keeping the loaded triggers.
  *
  * Purges both active trigger lists (+0x14, +0x18), resets both trigger stacks (+0x1C, +0x3C) and calls
- * cCamera_resetChaseControllerSwitches.
+ * cCamera::resetChaseControllerSwitches.
  */
 void cCameraTriggerMan::initOnRestart()
 {
@@ -275,19 +275,19 @@ void cCameraTriggerMan::initOnRestart()
     ActiveTriggerList[1].purge();
     cCameraTriggerStack_init((cCameraTriggerStack*)&CameraTriggerStack);
     CameraTriggerStack[1].init();
-    cCamera_resetChaseControllerSwitches();
+    resetChaseControllerSwitches__7cCamera();
 }
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_cleanupOnExit);
+INCLUDE_ASM("camera/trigger/cameratriggerman", cleanupOnExit__17cCameraTriggerMan);
 #ifdef SKIP_ASM
 struct cActiveTriggerList;
 struct cCameraTriggerList;
 struct cCameraTriggerStack;
-void cCameraTriggerStack_init(cCameraTriggerStack* self) __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
-void cActiveTriggerList_purge(cActiveTriggerList* self) __asm__("cActiveTriggerList_purge__FP18cActiveTriggerList");
-extern "C" void cCameraTriggerMan_purge(cCameraTriggerMan* self);
+void cCameraTriggerStack_init(cCameraTriggerStack* self) __asm__("init__19cCameraTriggerStack");
+void cActiveTriggerList_purge(cActiveTriggerList* self) __asm__("purge__18cActiveTriggerList");
+extern "C" void purge__17cCameraTriggerMan(cCameraTriggerMan* self);
 #include "camera/camera.h"
 #include "camera/race/racecontroller.h"
 /**
@@ -320,13 +320,13 @@ extern "C" void func_0016CA08(void) {
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_loadTriggersIfNotStreaming__FPv);
+INCLUDE_ASM("camera/trigger/cameratriggerman", loadTriggersIfNotStreaming__17cCameraTriggerManPCc);
 #ifdef SKIP_ASM
 /**
  * Would load the camera triggers from a file when the track is not streamed; empty in this build.
  *
  * cGame::loadTrack calls it with the track's ".cam" file. The triggers arrive through the stream instead
- * (cCameraTriggerMan_resolve, cCameraTriggerMan_streamIn).
+ * (cCameraTriggerMan_resolve, cCameraTriggerMan::streamIn).
  */
 void cCameraTriggerMan::loadTriggersIfNotStreaming(const char*)
 {
@@ -388,11 +388,11 @@ extern "C" void cCameraTriggerMan_reset_impl(void* vself) __asm__("cCameraTrigge
  * 6), bumps the counter at +0xA0 of SSXApp->Game->BXNash, finds the box's cell key (nash_Nash_findkey), picks the root
  * octant by the signs of its x, y and z, removes the trigger's space node (+0x14) from node list 2 of that root cell
  * (nash_Cell_remnode) and frees the root cell when it is left empty. Then both trigger stacks (+0x1C, +0x3C) are
- * emptied (cCameraTriggerStack_init), the list is reset (cCameraTriggerList_reset; its array is kept) and
- * cCamera_resetChaseControllerSwitches runs.
+ * emptied (cCameraTriggerStack::init), the list is reset (cCameraTriggerList::reset; its array is kept) and
+ * cCamera::resetChaseControllerSwitches runs.
  *
- * Unlike cCameraTriggerMan_purge it does not check the registration word (+0x20) before removing a trigger and leaves
- * the active lists alone. Its only caller is cCameraTriggerMan_streamOut.
+ * Unlike cCameraTriggerMan::purge it does not check the registration word (+0x20) before removing a trigger and leaves
+ * the active lists alone. Its only caller is cCameraTriggerMan::streamOut.
  *
  * @param vvself  the camera trigger manager (this)
  */
@@ -413,7 +413,7 @@ extern "C" void cCameraTriggerMan_reset_impl(void* vvself)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_purge);
+INCLUDE_ASM("camera/trigger/cameratriggerman", purge__17cCameraTriggerMan);
 #ifdef SKIP_ASM
 struct sCtCell_P {
     int level;
@@ -464,7 +464,7 @@ static inline void remove_P(char* w, void* item, const tBoundBox* box)
  *
  * Each trigger whose space node is registered (SpaceNode.Trigger set) is removed, with its volume's bound box, from
  * SSXApp->Game->BXNash; the node is left as it was. Then both trigger stacks (+0x1C, +0x3C) are reset, the trigger
- * list is reset and its array freed (cCameraTriggerList_purge), both active lists (+0x14, +0x18) are purged and the
+ * list is reset and its array freed (cCameraTriggerList::purge), both active lists (+0x14, +0x18) are purged and the
  * chase controller switches are reset.
  *
  * @param vself  the camera trigger manager (this)
@@ -491,13 +491,13 @@ void cCameraTriggerMan::purge()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_loadTriggers);
+INCLUDE_ASM("camera/trigger/cameratriggerman", loadTriggers__17cCameraTriggerManPCc);
 #ifdef SKIP_ASM
 /**
  * Loads the camera triggers from a file and clears the word at +0x20 of each loaded trigger.
  *
  * @param file  the trigger file name
- * @return 0 on success, otherwise cCameraTriggerList_loadFromFile()'s error code
+ * @return 0 on success, otherwise cCameraTriggerList::loadFromFile()'s error code
  */
 int cCameraTriggerMan::loadTriggers(const char* file)
 {
@@ -511,14 +511,14 @@ int cCameraTriggerMan::loadTriggers(const char* file)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_streamIn);
+INCLUDE_ASM("camera/trigger/cameratriggerman", streamIn__17cCameraTriggerManPc);
 #ifdef SKIP_ASM
 /**
  * Replaces the camera triggers with the ones in a streamed-in trigger file and activates the in-game set.
  *
- * Clears all trigger state (cCameraTriggerMan_cleanupOnExit), loads the triggers from the buffer
+ * Clears all trigger state (cCameraTriggerMan::cleanupOnExit), loads the triggers from the buffer
  * (cCameraTriggerList_loadFromBuffer; its result is ignored), clears each trigger's registration word (+0x20)
- * and calls cCameraTriggerMan_setInGameTriggers().
+ * and calls cCameraTriggerMan::setInGameTriggers().
  *
  * @param stream  the trigger file's data in memory (On Tour fileBuffer)
  */
@@ -536,7 +536,7 @@ void cCameraTriggerMan::streamIn(char* stream)
 extern "C" void* cCameraTriggerMan_resolve(void*, void*, int);
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_streamOut);
+INCLUDE_ASM("camera/trigger/cameratriggerman", streamOut__17cCameraTriggerMan);
 #ifdef SKIP_ASM
 /**
  * Resets the camera trigger manager: a plain call of cCameraTriggerMan_reset.
@@ -574,7 +574,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_resolve);
 /**
  * Resolves a streamed camera trigger chunk: reads the triggers out of the buffer.
  *
- * Calls cCameraTriggerMan_streamIn with @p stream when it is not null; the resource id is ignored.
+ * Calls cCameraTriggerMan::streamIn with @p stream when it is not null; the resource id is ignored.
  *
  * @param rid  the chunk's resource id (On Tour rid), not used
  * @param stream  the loaded chunk data
@@ -590,13 +590,13 @@ void cCameraTriggerMan::resolve(void* rid, char* stream)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", gCamTriggerMan_unresolve);
 #ifdef SKIP_ASM
-// PORT: cCameraTriggerMan_unresolve__FPv is mangled as (void*), but this caller passes two args.
-void cCameraTriggerMan_unresolve_2(void* mgr, void* self) __asm__("cCameraTriggerMan_unresolve__FPv");
+// PORT: cCameraTriggerMan::unresolve is mangled as (void*), but this caller passes two args.
+void cCameraTriggerMan_unresolve_2(void* mgr, void* self) __asm__("unresolve__17cCameraTriggerMan");
 
 /**
  * Stream-unresolve hook for camera trigger chunks: hands the chunk to the global camera trigger manager.
  *
- * Calls cCameraTriggerMan_unresolve (an empty method) with gCamTriggerMan and @p self. Despite its name, @p self is not an object:
+ * Calls cCameraTriggerMan::unresolve (an empty method) with gCamTriggerMan and @p self. Despite its name, @p self is not an object:
  * cPS2ChunkResolve_unresolve passes the chunk's resource id for stream data type 17, the counterpart of
  * gCamTriggerMan_resolve.
  */
@@ -607,13 +607,13 @@ extern "C" void gCamTriggerMan_unresolve(void* self)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_unresolve__FPv);
+INCLUDE_ASM("camera/trigger/cameratriggerman", unresolve__17cCameraTriggerMan);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the camera trigger manager's handler for a trigger chunk being unloaded.
  *
  * gCamTriggerMan_unresolve calls it with gCamTriggerMan and the chunk's resource id (a second argument the declaration leaves
- * out); the triggers are only cleared when new ones stream in (cCameraTriggerMan_streamIn).
+ * out); the triggers are only cleared when new ones stream in (cCameraTriggerMan::streamIn).
  */
 void cCameraTriggerMan::unresolve()
 {
@@ -709,7 +709,7 @@ void cCameraTriggerMan::setTriggers(int mask)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_setInGameTriggers__FPv);
+INCLUDE_ASM("camera/trigger/cameratriggerman", setInGameTriggers__17cCameraTriggerMan);
 #ifdef SKIP_ASM
 /**
  * Activates the in-game camera triggers.
@@ -724,7 +724,7 @@ void cCameraTriggerMan::setInGameTriggers()
 #endif
 
 //99.29%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_setReplayTriggers__FPv);
+INCLUDE_ASM("camera/trigger/cameratriggerman", setReplayTriggers__17cCameraTriggerMan);
 #ifdef SKIP_ASM
 /**
  * Switches the camera triggers to the replay set.
@@ -756,7 +756,7 @@ extern "C" int cCameraTriggerMan_getTriggerList(int triggerMan) {
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerStack_init__FP19cCameraTriggerStack);
+INCLUDE_ASM("camera/trigger/cameratriggerman", init__19cCameraTriggerStack);
 #ifdef SKIP_ASM
 /**
  * Empties a camera trigger stack by zeroing its first two words.
@@ -769,7 +769,7 @@ void cCameraTriggerStack::init()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerStack_cCameraTriggerStack);
+INCLUDE_ASM("camera/trigger/cameratriggerman", __19cCameraTriggerStack);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty camera trigger stack (init).
@@ -781,13 +781,13 @@ cCameraTriggerStack::cCameraTriggerStack()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerStack_recordEnter__FPvi);
+INCLUDE_ASM("camera/trigger/cameratriggerman", recordEnter__19cCameraTriggerStackUi);
 #ifdef SKIP_ASM
 /**
  * Pushes a trigger id onto a camera trigger stack and records it as the last entered trigger.
  *
  * Stores @p triggerId at TriggerIDStack[NumTriggers] and in LastEnterPlayed, then increments NumTriggers. There is
- * no check against the six slots. Called by cCameraTriggerMan_checkCollisions when the rider enters a trigger.
+ * no check against the six slots. Called by cCameraTriggerMan::checkCollisions when the rider enters a trigger.
  *
  * @param triggerId  the entered trigger's id (On Tour triggerID)
  */
@@ -810,7 +810,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerStack_recordExitGet
  * otherwise *@p playEnter = 0; either way it returns false. When the stack is empty *@p playEnter = 0 and it returns
  * true.
  *
- * cCameraTriggerMan_checkCollisions runs the exited trigger's exit action on true, and the new top trigger's enter
+ * cCameraTriggerMan::checkCollisions runs the exited trigger's exit action on true, and the new top trigger's enter
  * action when @p playEnter is set.
  *
  * @param triggerID  the exited trigger's id
@@ -847,9 +847,9 @@ bool cCameraTriggerStack::recordExitGetNext(int triggerID, int* playEnter, int* 
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_checkCollisions);
+INCLUDE_ASM("camera/trigger/cameratriggerman", checkCollisions__17cCameraTriggerManR6cRider);
 #ifdef SKIP_ASM
-extern "C" void* cActiveTriggerList_find1(void* list, int key);
+extern "C" void* find1__18cActiveTriggerListP14tCameraTrigger(void* list, int key);
 extern "C" void nash_privy_QueryHelper_helpX(char* hit, void* ctx, void* ctx2, void* box, void* node, void* root);
 // PORT: the unit defines doTriggerAction later with typed params; bind this call by asm label.
 extern "C" void doTriggerAction_D320(void* evt, char* rider) __asm__("doTriggerAction");
@@ -906,15 +906,15 @@ static inline int active_D320(char* vrider)
  *
  * Only for riders with mIsHuman (+0x874) and mIsLocal (+0x87C) set. Uses the active trigger list and trigger stack of
  * the rider's view (mViewIndex +0x870: lists at +0x14, stacks at +0x1C, 0x20 bytes each). Clears the list's flags
- * (cActiveTriggerList_clearFlags), then queries the eight root cells of SSXApp->Game->BXNash with a box at the rider's
+ * (cActiveTriggerList::clearFlags), then queries the eight root cells of SSXApp->Game->BXNash with a box at the rider's
  * position (rider +0x6C0 slot 5): nash_CellKey_proximitytest decides per root whether the cell lies inside the box (0: walk it all
  * with the collision callback and descend) or crosses it (2: nash_privy_QueryHelper_helpX; because of that test's quirks it
  * practically always answers 2 here); each trigger whose volume contains the position is flagged or added.
  *
  * Then every node not flagged this frame is a trigger the rider left: cCameraTriggerStack_recordExitGetNext updates the stack, and its exit
  * action (+0x10) runs through doTriggerAction when the stack became empty, or the enter action (+0xC) of the new top
- * trigger (found with cActiveTriggerList_find1) when the top changed; the node is removed (cActiveTriggerList_remove). Finally
- * each node still marked new (+0x8) is pushed onto the stack (cCameraTriggerStack_recordEnter) and its enter action runs.
+ * trigger (found with cActiveTriggerList::find1) when the top changed; the node is removed (cActiveTriggerList::remove). Finally
+ * each node still marked new (+0x8) is pushed onto the stack (cCameraTriggerStack::recordEnter) and its enter action runs.
  *
  * Called by cRider_checkObjectCollisions on gCamTriggerMan.
  *
@@ -964,7 +964,7 @@ void cCameraTriggerMan::checkCollisions(cRider& rider)
                 if (CameraTriggerStack[idx].recordExitGetNext(*(int*)trigger, &changed, &top)) {
                     doTriggerAction_D320(*(void**)(trigger + 0x10), ((char*)&rider));
                 } else if (changed) {
-                    char* topActive = (char*)cActiveTriggerList_find1(&ActiveTriggerList[idx], top);
+                    char* topActive = (char*)find1__18cActiveTriggerListP14tCameraTrigger(&ActiveTriggerList[idx], top);
                     if (topActive) {
                         doTriggerAction_D320(*(void**)(topActive + 0xC), ((char*)&rider));
                     }
@@ -999,7 +999,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", doTriggerAction);
  * eCTActionSpline call it with CAMERA_ALGORITHM_TRIGGER_BOUNDED or CAMERA_ALGORITHM_TRIGGER_SPLINE and the action
  * itself. eCTActionNone does nothing.
  *
- * Called by cCameraTriggerMan_checkCollisions with a trigger's enter or exit action.
+ * Called by cCameraTriggerMan::checkCollisions with a trigger's enter or exit action.
  *
  * @param action  the camera trigger action
  * @param rider  the rider whose camera to switch (On Tour cRider&)

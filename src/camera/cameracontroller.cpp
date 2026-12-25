@@ -21,7 +21,7 @@
 const unsigned int kAllocFlags = 0x20000000; // for cMemMan_alloc, which does not look at this bit
 
 //100%
-INCLUDE_ASM("camera/cameracontroller", cCameraController_cCameraController);
+INCLUDE_ASM("camera/cameracontroller", __17cCameraControllerP7cCamera);
 #ifdef SKIP_ASM
 cCameraController::cCameraController(cCamera* camera)
 {
@@ -44,7 +44,7 @@ cCameraController::~cCameraController()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameracontroller", cCameraController_snap);
+INCLUDE_ASM("camera/cameracontroller", snap__17cCameraControlleri);
 #ifdef SKIP_ASM
 /** Puts the camera where it wants to be, without gliding there. */
 void cCameraController::snap(int subjectID)
@@ -57,7 +57,7 @@ void cCameraController::snap(int subjectID)
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameracontroller", cCameraController_snapCurrent);
+INCLUDE_ASM("camera/cameracontroller", snapCurrent__17cCameraController);
 #ifdef SKIP_ASM
 void cCameraController::snapCurrent()
 {
@@ -69,7 +69,7 @@ void cCameraController::snapCurrent()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameracontroller", cCameraController_clearAlgorithms__FPv);
+INCLUDE_ASM("camera/cameracontroller", clearAlgorithms__17cCameraController);
 #ifdef SKIP_ASM
 void cCameraController::clearAlgorithms()
 {
@@ -78,7 +78,7 @@ void cCameraController::clearAlgorithms()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameracontroller", cManualCameraController_cManualCameraController);
+INCLUDE_ASM("camera/cameracontroller", __23cManualCameraControllerP7cCamera);
 #ifdef SKIP_ASM
 cManualCameraController::cManualCameraController(cCamera* camera) : cCameraController(camera)
 {
@@ -102,7 +102,7 @@ cManualCameraController::~cManualCameraController()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/cameracontroller", cManualCameraController_snap);
+INCLUDE_ASM("camera/cameracontroller", snap__23cManualCameraControlleri);
 #ifdef SKIP_ASM
 void cManualCameraController::snap(int subjectID)
 {
@@ -112,7 +112,7 @@ void cManualCameraController::snap(int subjectID)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/cameracontroller", cManualCameraController_snapCurrent);
+INCLUDE_ASM("camera/cameracontroller", snapCurrent__23cManualCameraController);
 #ifdef SKIP_ASM
 void cManualCameraController::snapCurrent()
 {
@@ -122,7 +122,7 @@ void cManualCameraController::snapCurrent()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/cameracontroller", cManualCameraController_addAlgorithm);
+INCLUDE_ASM("camera/cameracontroller", addAlgorithm__23cManualCameraControllerP16cCameraAlgorithmb);
 #ifdef SKIP_ASM
 void cManualCameraController::addAlgorithm(cCameraAlgorithm* algo, bool deleteAlgorithmOnDestruction)
 {
@@ -132,7 +132,7 @@ void cManualCameraController::addAlgorithm(cCameraAlgorithm* algo, bool deleteAl
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/cameracontroller", cManualCameraController_setCurrentAlgorithmType);
+INCLUDE_ASM("camera/cameracontroller", setCurrentAlgorithmType__23cManualCameraController12eCamAlgoType);
 #ifdef SKIP_ASM
 void cManualCameraController::setCurrentAlgorithmType(eCamAlgoType type)
 {
@@ -148,7 +148,7 @@ void cManualCameraController::setCurrentAlgorithmType(eCamAlgoType type)
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameracontroller", cManualCameraController_getCurrentAlgorithmType);
+INCLUDE_ASM("camera/cameracontroller", getCurrentAlgorithmType__23cManualCameraController);
 #ifdef SKIP_ASM
 eCamAlgoType cManualCameraController::getCurrentAlgorithmType()
 {
@@ -157,7 +157,7 @@ eCamAlgoType cManualCameraController::getCurrentAlgorithmType()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameracontroller", cManualCameraController_update);
+INCLUDE_ASM("camera/cameracontroller", update__23cManualCameraController);
 #ifdef SKIP_ASM
 void cManualCameraController::update()
 {
@@ -166,7 +166,7 @@ void cManualCameraController::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameracontroller", cChaseCameraController_shouldDoExtraGroundTest);
+INCLUDE_ASM("camera/cameracontroller", shouldDoExtraGroundTest__22cChaseCameraController);
 #ifdef SKIP_ASM
 /** A replay's camera may stand where the race's never is, with a hill between it and the rider. */
 bool cChaseCameraController::shouldDoExtraGroundTest()

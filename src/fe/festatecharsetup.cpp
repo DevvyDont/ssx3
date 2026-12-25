@@ -236,7 +236,7 @@ struct cUIText;
  * Shows the user's character name and sets up the front-end camera and rider for the character-setup screen.
  *
  * Sets the "rider_name" text to the name of the user's character (cBENewPlayerInterface::getPlayerCharID, then
- * cBECharacterInterface::getShortNameByCharacter on interface 2). Points the camera (cFE +0x10) from (0, 200, 0) at the origin (cSimpleCamera_setupCamWithPosAndTarget) with a
+ * cBECharacterInterface::getShortNameByCharacter on interface 2). Points the camera (cFE +0x10) from (0, 200, 0) at the origin (cSimpleCamera::setupCamWithPosAndTarget) with a
  * field of view of 0.436 (25 degrees), shows the rider (cFEStateCharSetup_show3DCharacter with 1), sets the restart-animation flag (+0x48)
  * and places the rider (cFEStateCharSetup_updateCharacter3DPos). Called by cFEStateCharSetup_onCreateScreen and
  * cFEStateRiderDetail_onCreateScreen.

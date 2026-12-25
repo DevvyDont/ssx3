@@ -22,10 +22,10 @@ struct cCameraJitterer {
     float RollJitterTime;               // 0x2C
 
     cCameraJitterer();
-    void updatePositionalJitter(float posJitter) __asm__("cCameraJitterer_updatePositionalJitter");
-    void updateRollJitter(float rollJitter) __asm__("cCameraJitterer_updateRollJitter");
-    t4Vector getPositionalJitter(float heading, float pitch) __asm__("cCameraJitterer_getPositionalJitter");
-    float getRollJitter() __asm__("cCameraJitterer_getRollJitter");
+    void updatePositionalJitter(float posJitter);
+    void updateRollJitter(float rollJitter);
+    t4Vector getPositionalJitter(float heading, float pitch);
+    float getRollJitter();
 };
 
 CHECK_OFFSET(cCameraJitterer, OldRandomSideJitter, 0x00);

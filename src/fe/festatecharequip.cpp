@@ -2368,7 +2368,7 @@ struct sXform_BFE8
 
 extern "C" void cFERider_setPose(void* rider, sXform_BFE8* xf);
 extern "C" void cFERider_setBoardPose(void* rider, sXform_BFE8* xf);
-extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, tQuaternion* a, tQuaternion* b);
+extern "C" void setupCamWithPosAndTarget__13cSimpleCameraRC8t4VectorT1(void* cam, tQuaternion* a, tQuaternion* b);
 
 // PORT: PS2-only VU0 macro-mode asm (vector difference a - b).
 static inline tQuaternion VecSub_BFE8(const tQuaternion& a, const tQuaternion& b)
@@ -2447,7 +2447,7 @@ static inline void VecAdd_BFE8(tQuaternion& dst, const tQuaternion& a, const tQu
  * call) toward the state-2 and state-1 positions and switch to that state when close. The rider (+0xAC0) is turned
  * +0xAAC + 80 degrees about Z (cFERider_setPose); the board (+0xAD0) is turned 245 degrees about Z, 320 about Y and its
  * spin angle (+0xAB0, one degree more per call) + 90 about X (cFERider_setBoardPose). Always places the camera (RealFE + 0x10,
- * cSimpleCamera_setupCamWithPosAndTarget) at (-110, 394, 0) looking at (-35, 0, 0) and stores 0.43633 (25 degrees) in its first word.
+ * cSimpleCamera::setupCamWithPosAndTarget) at (-110, 394, 0) looking at (-35, 0, 0) and stores 0.43633 (25 degrees) in its first word.
  *
  * @param vself  the equip state
  */
@@ -2565,7 +2565,7 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
     lookAt.y = 0.0f;
     lookAt.z = 0.0f;
     lookAt.w = 1.0f;
-    cSimpleCamera_setupCamWithPosAndTarget(&cam->mCamera, &pos, &lookAt);
+    setupCamWithPosAndTarget__13cSimpleCameraRC8t4VectorT1(&cam->mCamera, &pos, &lookAt);
     cam->mCamera.View = 0.4363323450088501f;
 }
 #endif

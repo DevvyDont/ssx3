@@ -31,7 +31,7 @@
 #include "bx/math3d.h"
 
 //100%
-INCLUDE_ASM("camera/trigger/triggeralgorithms", cTriggerAlgorithm_cTriggerAlgorithm);
+INCLUDE_ASM("camera/trigger/triggeralgorithms", __17cTriggerAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Constructs a trigger camera algorithm: a chase camera that follows the rider from a configurable distance and angle.
@@ -73,7 +73,7 @@ cTriggerAlgorithm::~cTriggerAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/triggeralgorithms", cTriggerAlgorithm_snap);
+INCLUDE_ASM("camera/trigger/triggeralgorithms", snap__17cTriggerAlgorithmi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -105,7 +105,7 @@ static inline float Len2_1732E8(const sVec2& v)
  * t4vect_ZAxis and pushed LeadDistance (+0x74) along getFront (slot 4). Heading (+0x50) becomes the wrapped yaw of the
  * front vector and Pitch (+0x54) the wrapped -PitchMultiplier (+0x58) x the front vector's pitch minus PitchOffset
  * (+0x78, degrees); Position (+0x40) is put IdealDist (+0x70) back from the focus along the direction given by that
- * heading and pitch. Finally it calls its own virtual update (slot 5, cTriggerAlgorithm_update for this class).
+ * heading and pitch. Finally it calls its own virtual update (slot 5, cTriggerAlgorithm::update for this class).
  *
  * @param key  the subject to snap for: the rider's AI index (On Tour subjectID)
  */
@@ -141,7 +141,7 @@ void cTriggerAlgorithm::snap(int key)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/triggeralgorithms", cTriggerAlgorithm_snapCurrent);
+INCLUDE_ASM("camera/trigger/triggeralgorithms", snapCurrent__17cTriggerAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Snaps a trigger camera for the rider it currently follows.
@@ -156,7 +156,7 @@ void cTriggerAlgorithm::snapCurrent()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/triggeralgorithms", cTriggerAlgorithm_update);
+INCLUDE_ASM("camera/trigger/triggeralgorithms", update__17cTriggerAlgorithm);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -279,7 +279,7 @@ void cTriggerAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/triggeralgorithms", cTriggerAlgorithm_getPose);
+INCLUDE_ASM("camera/trigger/triggeralgorithms", getPose__17cTriggerAlgorithm);
 #ifdef SKIP_ASM
 
 /**
@@ -303,7 +303,7 @@ tPose cTriggerAlgorithm::getPose()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/trigger/triggeralgorithms", cBoundedAlgorithm_cBoundedAlgorithm);
+INCLUDE_ASM("camera/trigger/triggeralgorithms", __17cBoundedAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Constructs a bounded trigger camera: a trigger camera whose position is kept inside a bound object.
@@ -333,7 +333,7 @@ cBoundedAlgorithm::~cBoundedAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/triggeralgorithms", cBoundedAlgorithm_update);
+INCLUDE_ASM("camera/trigger/triggeralgorithms", update__17cBoundedAlgorithm);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -400,7 +400,7 @@ void cBoundedAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/triggeralgorithms", cBoundedAlgorithm_snap);
+INCLUDE_ASM("camera/trigger/triggeralgorithms", snap__17cBoundedAlgorithmi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -424,10 +424,10 @@ static inline float Len2_1744B0(const sVec2& v)
  * limit.
  *
  * Does nothing unless @p subjectId equals the AI index of the rider Target follows (Target->Rider->getAIIndex()).
- * Computes the look target like cBoundedAlgorithm_update (the action's TargetPoint for TargetType 1, else rider
+ * Computes the look target like cBoundedAlgorithm::update (the action's TargetPoint for TargetType 1, else rider
  * position + lead + height), but with the LeadDistance (+0x74) and HeightOffset (+0x6C) the algorithm held before; only
  * then copies IdealDist, HeightOffset, PitchOffset, FieldOfView and LeadDistance from BoundAction (+0x80). Runs the
- * trigger algorithm snap cTriggerAlgorithm_snap, lets the action's BoundObj limit Position (slot 6), and aims Heading
+ * trigger algorithm snap cTriggerAlgorithm::snap, lets the action's BoundObj limit Position (slot 6), and aims Heading
  * (+0x50) and Pitch (+0x54) from Position at the look target.
  *
  * Quirk: on the first snap after a new action the look target uses the previous action's lead and height.
@@ -474,12 +474,12 @@ void cBoundedAlgorithm::snap(int subjectId)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/triggeralgorithms", cBoundedAlgorithm_snapCurrent);
+INCLUDE_ASM("camera/trigger/triggeralgorithms", snapCurrent__17cBoundedAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Snaps a bounded trigger camera for the rider it currently follows.
  *
- * Calls its own virtual snap (slot 3, cBoundedAlgorithm_snap) with that rider's AI index (slot 7 of the rider's +0x6C0 part,
+ * Calls its own virtual snap (slot 3, cBoundedAlgorithm::snap) with that rider's AI index (slot 7 of the rider's +0x6C0 part,
  * through Target +0x30 and its Rider +0x4).
  */
 void cBoundedAlgorithm::snapCurrent()
@@ -553,7 +553,7 @@ static inline void Subtree_4848(nash_Cell* node, CameraCollisionCallback* ctx)
  * First runs the crossing callback (@p ctx1, inlined) on the cell's own typed list (nodesinside[2]): every entry of
  * type 4 is a camera trigger (cCTNode), and when the trigger's Volume contains the rider's position (volume slot 7
  * containsPoint, the rider's cBeing slot 5 getPosition) the trigger is flagged in the active list (IsActiveFlag = 1,
- * found with cActiveTriggerList_find) or added to it (cActiveTriggerList_add). Cells at level 11 stop there.
+ * found with cActiveTriggerList::find) or added to it (cActiveTriggerList::add). Cells at level 11 stop there.
  *
  * Otherwise the children are 2^(level - 1) units wide; for each axis it checks which of the two child spans, widened by
  * 0.2 cell on both sides, overlap the box (returning when neither does) and which lie wholly inside it. It then visits
@@ -561,7 +561,7 @@ static inline void Subtree_4848(nash_Cell* node, CameraCollisionCallback* ctx)
  * wholly inside the box gets the inside callback (@p ctx2) on its own list and descend on each of its children,
  * any other overlapping child is handled by a recursive call.
  *
- * Called by cCameraTriggerMan_checkCollisions for the root cells of the world's octree (SSXApp->Game->BXNash) that cross the rider's box.
+ * Called by cCameraTriggerMan::checkCollisions for the root cells of the world's octree (SSXApp->Game->BXNash) that cross the rider's box.
  *
  * @param hit  the query helper object (this); unused, the caller passes a byte of a local flag array
  * @param ctx1  the crossing callback (On Tour CameraCollisionCallback: the active trigger list and the rider)

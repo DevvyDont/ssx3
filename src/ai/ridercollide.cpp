@@ -222,7 +222,7 @@ extern "C" float cRider_objectIntersect_5398(char*, cScope_5398*, tIntersectInfo
 extern "C" int isGroundNormalValid__6cRider(void*);
 extern "C" void cRider_doObjectCollision_5398(char*, tInstanceRecord*, tCollideInfo*, tIntersectInfo*, float) __asm__("cRider_doObjectCollision");
 extern "C" void cSSXAudio_CollisionSound_5398(void*, char*, tInstanceRecord*, int) __asm__("cSSXAudio_CollisionSound");
-extern "C" void cCameraTriggerMan_checkCollisions(void*, void*);
+extern "C" void checkCollisions__17cCameraTriggerManR6cRider(void*, void*);
 extern "C" void cWorldRider__cWorldRider(void* self, int flags) __asm__("_$_11cWorldRider");
 extern char* gSSXAudio_5398 __asm__("gSSXAudio");
 
@@ -240,7 +240,7 @@ static inline unsigned short TriFlags_5398(tInstanceRecord* s, int i)
  * or @p norm, or in MS_Railslide snapped to the handler's up vector (+0xB0); the impact speed is the closing speed
  * along it. A triangle with flag 2 on an object without flag 0x2000 caches the contact at +0x9E0 and +0xA60; flag 1
  * runs cRider_doObjectCollision (doObjectCollision); objects without 0x2000 play cSSXAudio_CollisionSound. Always ends
- * with the camera trigger check (cCameraTriggerMan_checkCollisions on gCamTriggerMan) and cWorldRider__cWorldRider.
+ * with the camera trigger check (cCameraTriggerMan::checkCollisions on gCamTriggerMan) and cWorldRider__cWorldRider.
  *
  * @param norm  a ground normal to project the contact normal onto, or 0 (cAirMotion::resolve passes one)
  */
@@ -291,7 +291,7 @@ extern "C" void cRider_checkObjectCollisions(cRider* self, t4Vector* norm)
         if (!(contact.Inst->m_iFlags & 0x2000))
             cSSXAudio_CollisionSound_5398(gSSXAudio_5398, ((char*)self), contact.Inst, contact.Mesh);
     }
-    cCameraTriggerMan_checkCollisions(((char*)&gCamTriggerMan), ((char*)self));
+    checkCollisions__17cCameraTriggerManR6cRider(((char*)&gCamTriggerMan), ((char*)self));
     cWorldRider__cWorldRider(&sc, 2);
 }
 #endif

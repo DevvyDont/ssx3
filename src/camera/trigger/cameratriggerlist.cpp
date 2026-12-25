@@ -224,7 +224,7 @@ extern "C" void BracketTargetDistance(float* dist)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_cCameraTriggerList__FPv);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", __18cCameraTriggerList);
 #ifdef SKIP_ASM
 /**
  * Constructs a camera trigger list with no trigger array.
@@ -248,12 +248,12 @@ cCameraTriggerList::~cCameraTriggerList()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_init__FP18cCameraTriggerList);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", init__18cCameraTriggerList);
 #ifdef SKIP_ASM
 /**
  * Initialises an empty camera trigger list.
  *
- * Clears the trigger array pointer, then resets the header fields with cCameraTriggerList_initHeader().
+ * Clears the trigger array pointer, then resets the header fields with cCameraTriggerList::initHeader().
  */
 void cCameraTriggerList::init()
 {
@@ -263,7 +263,7 @@ void cCameraTriggerList::init()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_reset);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", reset__18cCameraTriggerList);
 #ifdef SKIP_ASM
 void tCameraTrigger__tCameraTrigger(void* self, int flags) __asm__("_$_14tCameraTrigger");
 
@@ -307,12 +307,12 @@ void cCameraTriggerList::reset()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_purge);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", purge__18cCameraTriggerList);
 #ifdef SKIP_ASM
 /**
  * Empties a camera trigger list and releases its trigger array.
  *
- * Calls cCameraTriggerList_reset, then frees the trigger pointer array (+0x0) with cMemMan_free when it is set and
+ * Calls cCameraTriggerList::reset, then frees the trigger pointer array (+0x0) with cMemMan_free when it is set and
  * clears the pointer.
  */
 void cCameraTriggerList::purge()
@@ -331,7 +331,7 @@ struct cCameraTriggerList2 {
 };
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_findTrigger);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", findTrigger__18cCameraTriggerListi);
 #ifdef SKIP_ASM
 /**
  * Finds the camera trigger with a given ID.
@@ -383,7 +383,7 @@ bool cCameraTriggerList_insert(cCameraTriggerList2* list, void* item, int idx)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_loadFromFile);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", loadFromFile__18cCameraTriggerListPCc);
 #ifdef SKIP_ASM
 extern "C" void FILE_loadpackat(const char* name, void* buf, int size);
 extern "C" int cCameraTriggerList_loadFromBuffer(cCameraTriggerList* self, void* buf);
@@ -393,8 +393,8 @@ extern "C" int cCameraTriggerList_loadFromBuffer(cCameraTriggerList* self, void*
  * Replaces the list's camera triggers with those loaded from a file.
  *
  * Returns 1 without changing anything if the file does not exist. Otherwise it clears the list with
- * cCameraTriggerList_reset(), reads the file into a "Read Buffer" (FILE_loadpackat unpacks it if packed),
- * parses it with cCameraTriggerList_loadFromBuffer() and frees the buffer. cCameraTriggerMan_loadTriggers()
+ * cCameraTriggerList::reset(), reads the file into a "Read Buffer" (FILE_loadpackat unpacks it if packed),
+ * parses it with cCameraTriggerList_loadFromBuffer() and frees the buffer. cCameraTriggerMan::loadTriggers()
  * passes a nonzero result on as an error.
  *
  * @param name  file to load
@@ -422,7 +422,7 @@ int cCameraTriggerList::loadFromFile(const char* name)
 INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_loadFromBuffer);
 #ifdef SKIP_ASM
 // readHeader is called with the expected version as a third argument here.
-extern "C" int cCameraTriggerList_readHeader_K3(cCameraTriggerList* self, void* buffer, int version) __asm__("cCameraTriggerList_readHeader");
+extern "C" int cCameraTriggerList_readHeader_K3(cCameraTriggerList* self, void* buffer, int version) __asm__("readHeader__18cCameraTriggerListPv");
 extern "C" int readTrigger_2(void* buffer, void* trigger, int version) __asm__("readTrigger");
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
@@ -481,13 +481,13 @@ int cCameraTriggerList::loadFromBuffer(void* buf)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_headerSize);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", headerSize__18cCameraTriggerList);
 #ifdef SKIP_ASM
 /**
  * Returns 16, the size in bytes of a camera trigger list's header.
  *
  * The header words are the count (+0x4), the next id (+0x8), the version/cookie (+0xC) and the time (+0x10), the fields
- * cCameraTriggerList_initHeader resets. Nothing calls it.
+ * cCameraTriggerList::initHeader resets. Nothing calls it.
  *
  * @return 16
  */
@@ -497,7 +497,7 @@ int cCameraTriggerList::headerSize() {
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_initHeader__FP18cCameraTriggerList);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", initHeader__18cCameraTriggerList);
 #ifdef SKIP_ASM
 /**
  * Resets a camera trigger list's header fields.
@@ -534,7 +534,7 @@ void cCameraTriggerList::readCookie(void* buffer)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_readHeader);
+INCLUDE_ASM("camera/trigger/cameratriggerlist", readHeader__18cCameraTriggerListPv);
 #ifdef SKIP_ASM
 // The unit declares get_uint with C++ linkage; the target calls the unmangled symbol.
 int get_uint_c(void* buffer, void* dest) __asm__("get_uint");

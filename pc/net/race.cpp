@@ -144,7 +144,8 @@ extern "C" void GMsrand(unsigned int seed);
 void BXsrand(unsigned int seed);                        // bx/bxrandom.cpp: the main (presentation) generator
 void AIsetseed(void* state);                            // bx/bxrandom.cpp: AIrandom = the 0x18 bytes at @p state
 unsigned int AIrand();
-extern "C" void cCamera_switchChaseControllerTargetRider(void* camera, void* rider);
+extern "C" void cCamera_switchChaseControllerTargetRider(void* camera, void* rider)
+    __asm__("switchChaseControllerTargetRider__7cCameraP6cRider");
 extern "C" void cGame_exit(void* game, int toFrontEnd);
 extern int cGameModeMan_iRanking[];                     // main/gamemode: each rider's place (0-based)
 extern int cGameModeMan_iCharRank[];                    // main/gamemode: the rider in each place

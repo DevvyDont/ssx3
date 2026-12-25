@@ -1025,7 +1025,7 @@ extern "C" void PcNetSpectateHeatRestart(struct cGame* game)
     cChaseCameraController* chase = cam ? cam->ChaseController : 0;
     const int watching = chase && chase->Target && chase->Target->Rider != me;
     if (watching)
-        cam->switchChaseControllerTargetRider(me);  // the restart's camera (cCamera_onRestart) snaps to it
+        cam->switchChaseControllerTargetRider(me);  // the restart's camera (cCamera::onRestart) snaps to it
     cOVStateHUD1P* h = me ? Hud(game) : 0;
     if (h && h->mRiderInfo[0].rider != me->getAIIndex())
         h->mRiderInfo[0].rider = me->getAIIndex();

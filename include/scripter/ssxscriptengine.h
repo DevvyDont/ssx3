@@ -405,13 +405,13 @@ CHECK_SIZE(tSSXHeaderCameraManager, 0x4);
 // cScriptObjCamera_CalculateBaseTransform_SE reads the three rotations (degrees) at On Tour's offsets;
 // cScriptEntityCamera_OnInSeqLock reads the sub type at +0x1C (src/scripter/scriptentitycam.cpp).
 struct tSSXHeaderCameraAlgorithmic {
-    float nearPlane;                // 0x00 [O]; [U] cScriptRelativeAlgorithm_snap / _update: Near
+    float nearPlane;                // 0x00 [O]; [U] cScriptRelativeAlgorithm::snap / _update: Near
     float farPlane;                 // 0x04 [O]; [U] ditto: Far
     float baseRotZ;                 // 0x08 [O]; [U] -> rz
     float baseRotY;                 // 0x0C [O]; [U] -> ry
     float baseRotX;                 // 0x10 [O]; [U] -> rx
-    float stickiness;               // 0x14 [O]; [U] cScriptRelativeAlgorithm_update: blend weight of the ideal place
-    float maxSpeed;                 // 0x18 [O]; [U] cScriptRelativeAlgorithm_update: the per-second step cap
+    float stickiness;               // 0x14 [O]; [U] cScriptRelativeAlgorithm::update: blend weight of the ideal place
+    float maxSpeed;                 // 0x18 [O]; [U] cScriptRelativeAlgorithm::update: the per-second step cap
     signed char subType;            // 0x1C [O]; [U] OnInSeqLock: mSubType = this byte (entity type 3)
     signed char subject;            // 0x1D [O]; [U] snap / update: cSSXScriptEngine_GetSubjectRider's subject
     signed char areAnglesWorldRelative; // 0x1E [O]; [U] snap / update: 0 = angles follow the rider's front row
@@ -435,7 +435,7 @@ CHECK_SIZE(tSSXHeaderCameraAlgorithmic, 0x20);
 // GetSSXCameraTargetHeader, GetSSXCameraSubjectHeader). [O] On Tour's tSSXHeaderCameraManual / Target / Subject
 // (0x24 each, the same first 0x22 bytes), same offsets as retail's reads.
 struct tSSXHeaderCameraManual {
-    float nearPlane;                // 0x00 [O]; [U] cScriptManualAlgorithm_update: Near (manual)
+    float nearPlane;                // 0x00 [O]; [U] cScriptManualAlgorithm::update: Near (manual)
     float farPlane;                 // 0x04 [O]; [U] ditto: Far
     float basePosX;                 // 0x08 [O]; [U] cScriptObjCamera_CalculateBaseTransform_SE: base translation
     float basePosY;                 // 0x0C [O]
@@ -453,7 +453,7 @@ CHECK_OFFSET(tSSXHeaderCameraManual, subType, 0x21);
 CHECK_SIZE(tSSXHeaderCameraManual, 0x24);
 
 struct tSSXHeaderCameraTarget {
-    float nearPlane;                // 0x00 [O]; [U] cScriptManualAlgorithm_update: Near (manual)
+    float nearPlane;                // 0x00 [O]; [U] cScriptManualAlgorithm::update: Near (manual)
     float farPlane;                 // 0x04 [O]; [U] ditto: Far
     float basePosX;                 // 0x08 [O]; [U] cScriptObjCamera_CalculateBaseTransform_SE: base translation
     float basePosY;                 // 0x0C [O]
@@ -472,7 +472,7 @@ CHECK_OFFSET(tSSXHeaderCameraTarget, subType, 0x21);
 CHECK_SIZE(tSSXHeaderCameraTarget, 0x24);
 
 struct tSSXHeaderCameraSubject {
-    float nearPlane;                // 0x00 [O]; [U] cScriptManualAlgorithm_update: Near (manual)
+    float nearPlane;                // 0x00 [O]; [U] cScriptManualAlgorithm::update: Near (manual)
     float farPlane;                 // 0x04 [O]; [U] ditto: Far
     float basePosX;                 // 0x08 [O]; [U] cScriptObjCamera_CalculateBaseTransform_SE: base translation
     float basePosY;                 // 0x0C [O]
@@ -492,7 +492,7 @@ CHECK_SIZE(tSSXHeaderCameraSubject, 0x24);
 
 // An SSX script entity's type (tInSeqEntityHeader::type, cScriptPlayerEntity_GetType). Names ours (On Tour's DWARF has
 // no such enum). [U] the camera code picks the header getter by it: 0 GetSSXCameraManualHeader, 1 ...TargetHeader,
-// 2 ...SubjectHeader, 3 ...AlgorithmicHeader (cScriptEntityCamera_OnInSeqLock, cScriptCameraController_addCamera,
+// 2 ...SubjectHeader, 3 ...AlgorithmicHeader (cScriptEntityCamera_OnInSeqLock, cScriptCameraController::addCamera,
 // cScriptObjCamera_CalculateBaseTransform_SE); cScriptObjCameraManager_IsMatchingEntity takes only type 4; the role
 // filter reads type 5 with GetSSXActorHeader1; cScriptObjGS_IsMatchingEntity takes 6 and
 // cScriptObjEvent_IsMatchingEntity 7. The header getters' retail order (camera manual, target, subject,

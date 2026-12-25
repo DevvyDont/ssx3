@@ -15,13 +15,12 @@ struct cRiderCameraTarget;
 
 // Stands still, turns after the rider and zooms in as they ride away.
 struct cIdleChaseAlgorithm : public cLookAtChaseAlgorithm {
-    cIdleChaseAlgorithm() __asm__("cIdleChaseAlgorithm_cIdleChaseAlgorithm");
+    cIdleChaseAlgorithm();
     virtual ~cIdleChaseAlgorithm();
-    virtual void snap(int subjectID) __asm__("cIdleChaseAlgorithm_snap");
-    virtual void update() __asm__("cIdleChaseAlgorithm_update");
-    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
-        __asm__("cIdleChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0");
-    virtual float getRestDrop() __asm__("cIdleChaseAlgorithm_getRestDrop__FPv");
+    virtual void snap(int subjectID);
+    virtual void update();
+    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg);
+    virtual float getRestDrop();
 };
 
 CHECK_SIZE(cIdleChaseAlgorithm, 0x390);
@@ -29,13 +28,12 @@ RETAIL_VTABLE_ALIAS("_vt$19cIdleChaseAlgorithm", "cIdleChaseAlgorithm_vtbl")
 
 // Circles the rider with the pad: the replay's free camera.
 struct cManualChaseAlgorithm : public cLookAtChaseAlgorithm {
-    cManualChaseAlgorithm() __asm__("cManualChaseAlgorithm_cManualChaseAlgorithm");
+    cManualChaseAlgorithm();
     virtual ~cManualChaseAlgorithm();
-    virtual void snap(int subjectID) __asm__("cManualChaseAlgorithm_snap");
-    virtual void update() __asm__("cManualChaseAlgorithm_update");
-    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
-        __asm__("cManualChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0");
-    virtual float getRestDrop() __asm__("cManualChaseAlgorithm_getRestDrop__FPv");
+    virtual void snap(int subjectID);
+    virtual void update();
+    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg);
+    virtual float getRestDrop();
 };
 
 CHECK_SIZE(cManualChaseAlgorithm, 0x390);
@@ -45,13 +43,12 @@ RETAIL_VTABLE_ALIAS("_vt$21cManualChaseAlgorithm", "cManualChaseAlgorithm_vtbl")
 struct cMatrixChaseAlgorithm : public cLookAtChaseAlgorithm {
     float LastAngle;                    // 0x390 radians
 
-    cMatrixChaseAlgorithm() __asm__("cMatrixChaseAlgorithm_cMatrixChaseAlgorithm");
+    cMatrixChaseAlgorithm();
     virtual ~cMatrixChaseAlgorithm();
-    virtual void snap(int subjectID) __asm__("cMatrixChaseAlgorithm_snap");
-    virtual void update() __asm__("cMatrixChaseAlgorithm_update");
-    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
-        __asm__("cMatrixChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0");
-    virtual float getRestDrop() __asm__("cMatrixChaseAlgorithm_getRestDrop__FPv");
+    virtual void snap(int subjectID);
+    virtual void update();
+    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg);
+    virtual float getRestDrop();
 };
 
 CHECK_OFFSET(cMatrixChaseAlgorithm, LastAngle, 0x390);
@@ -65,13 +62,12 @@ struct cRelativeChaseAlgorithm : public cLookAtChaseAlgorithm {
     t4Vector LastLook;                  // 0x3A0
     t4Vector LastCamTargetPos;          // 0x3B0
 
-    cRelativeChaseAlgorithm(float angle) __asm__("cRelativeChaseAlgorithm_cRelativeChaseAlgorithm");
+    cRelativeChaseAlgorithm(float angle);
     virtual ~cRelativeChaseAlgorithm();
-    virtual void snap(int subjectID) __asm__("cRelativeChaseAlgorithm_snap");
-    virtual void update() __asm__("cRelativeChaseAlgorithm_update");
-    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
-        __asm__("cRelativeChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0");
-    virtual float getRestDrop() __asm__("cRelativeChaseAlgorithm_getRestDrop__FPv");
+    virtual void snap(int subjectID);
+    virtual void update();
+    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg);
+    virtual float getRestDrop();
 };
 
 CHECK_OFFSET(cRelativeChaseAlgorithm, Angle, 0x390);
@@ -83,13 +79,12 @@ RETAIL_VTABLE_ALIAS("_vt$23cRelativeChaseAlgorithm", "cRelativeChaseAlgorithm_vt
 
 // Looks back at the rider from in front.
 struct cLookBackChaseAlgorithm : public cLookAtChaseAlgorithm {
-    cLookBackChaseAlgorithm() __asm__("cLookBackChaseAlgorithm_cLookBackChaseAlgorithm");
+    cLookBackChaseAlgorithm();
     virtual ~cLookBackChaseAlgorithm();
-    virtual void snap(int subjectID) __asm__("cLookBackChaseAlgorithm_snap");
-    virtual void update() __asm__("cLookBackChaseAlgorithm_update");
-    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
-        __asm__("cLookBackChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0");
-    virtual float getRestDrop() __asm__("cLookBackChaseAlgorithm_getRestDrop__FPv");
+    virtual void snap(int subjectID);
+    virtual void update();
+    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg);
+    virtual float getRestDrop();
 };
 
 CHECK_SIZE(cLookBackChaseAlgorithm, 0x390);
@@ -97,13 +92,12 @@ RETAIL_VTABLE_ALIAS("_vt$23cLookBackChaseAlgorithm", "cLookBackChaseAlgorithm_vt
 
 // Trails the rider on a loose leash.
 struct cLazyChaseAlgorithm : public cLookAtChaseAlgorithm {
-    cLazyChaseAlgorithm() __asm__("cLazyChaseAlgorithm_cLazyChaseAlgorithm");
+    cLazyChaseAlgorithm();
     virtual ~cLazyChaseAlgorithm();
-    virtual void snap(int subjectID) __asm__("cLazyChaseAlgorithm_snap");
-    virtual void update() __asm__("cLazyChaseAlgorithm_update");
-    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
-        __asm__("cLazyChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0");
-    virtual float getRestDrop() __asm__("cLazyChaseAlgorithm_getRestDrop__FPv");
+    virtual void snap(int subjectID);
+    virtual void update();
+    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg);
+    virtual float getRestDrop();
 };
 
 CHECK_SIZE(cLazyChaseAlgorithm, 0x390);
@@ -111,13 +105,12 @@ RETAIL_VTABLE_ALIAS("_vt$19cLazyChaseAlgorithm", "cLazyChaseAlgorithm_vtbl")
 
 // The chase camera with the rider off centre; the two differ in the sign of the shift.
 struct cMidLeftChaseAlgorithm : public cLookAtChaseAlgorithm {
-    cMidLeftChaseAlgorithm() __asm__("cMidLeftChaseAlgorithm_cMidLeftChaseAlgorithm");
+    cMidLeftChaseAlgorithm();
     virtual ~cMidLeftChaseAlgorithm();
-    virtual void snap(int subjectID) __asm__("cMidLeftChaseAlgorithm_snap");
-    virtual void update() __asm__("cMidLeftChaseAlgorithm_update");
-    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
-        __asm__("cMidLeftChaseAlgorithm_getRaceCamFinalPhaseData");
-    virtual float getRestDrop() __asm__("cMidLeftChaseAlgorithm_getRestDrop");
+    virtual void snap(int subjectID);
+    virtual void update();
+    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg);
+    virtual float getRestDrop();
 };
 
 CHECK_SIZE(cMidLeftChaseAlgorithm, 0x390);
@@ -125,13 +118,12 @@ RETAIL_VTABLE_ALIAS("_vt$22cMidLeftChaseAlgorithm", "cMidLeftChaseAlgorithm_vtbl
 
 // cMidLeftChaseAlgorithm to the other side.
 struct cMidRightChaseAlgorithm : public cLookAtChaseAlgorithm {
-    cMidRightChaseAlgorithm() __asm__("cMidRightChaseAlgorithm_cMidRightChaseAlgorithm");
+    cMidRightChaseAlgorithm();
     virtual ~cMidRightChaseAlgorithm();
-    virtual void snap(int subjectID) __asm__("cMidRightChaseAlgorithm_snap");
-    virtual void update() __asm__("cMidRightChaseAlgorithm_update");
-    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
-        __asm__("cMidRightChaseAlgorithm_getRaceCamFinalPhaseData");
-    virtual float getRestDrop() __asm__("cMidRightChaseAlgorithm_getRestDrop");
+    virtual void snap(int subjectID);
+    virtual void update();
+    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg);
+    virtual float getRestDrop();
 };
 
 CHECK_SIZE(cMidRightChaseAlgorithm, 0x390);
@@ -149,14 +141,12 @@ struct cSplineCamAlgorithm : public cLookAtChaseAlgorithm {
     float HeightOffset;                 // 0x3C4
 
     cSplineCamAlgorithm(const t4Vector& point1, const t4Vector& point2, const t4Vector& point3,
-                        const t4Vector& point4, float time, float leadDistance, float heightOffset, float fov)
-        __asm__("cSplineCamAlgorithm_cSplineCamAlgorithm");
+                        const t4Vector& point4, float time, float leadDistance, float heightOffset, float fov);
     virtual ~cSplineCamAlgorithm();
-    virtual void snap(int subjectID) __asm__("cSplineCamAlgorithm_snap");
-    virtual void update() __asm__("cSplineCamAlgorithm_update");
-    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
-        __asm__("cSplineCamAlgorithm_getRaceCamFinalPhaseData__FPvT0");
-    virtual float getRestDrop() __asm__("cSplineCamAlgorithm_getRestDrop__FPv");
+    virtual void snap(int subjectID);
+    virtual void update();
+    virtual void getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg);
+    virtual float getRestDrop();
 };
 
 CHECK_OFFSET(cSplineCamAlgorithm, XOfT, 0x390);

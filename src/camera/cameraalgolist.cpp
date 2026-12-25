@@ -5,7 +5,7 @@
 #include "camera/cameraalgorithms.h"
 
 //100%
-INCLUDE_ASM("camera/cameraalgolist", cCameraAlgoList_cCameraAlgoList__FPv);
+INCLUDE_ASM("camera/cameraalgolist", __15cCameraAlgoList);
 #ifdef SKIP_ASM
 cCameraAlgoList::cCameraAlgoList()
 {
@@ -24,7 +24,7 @@ cCameraAlgoList::~cCameraAlgoList()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgolist", cCameraAlgoList_insert);
+INCLUDE_ASM("camera/cameraalgolist", insert__15cCameraAlgoListP16cCameraAlgorithmfb);
 #ifdef SKIP_ASM
 /** Puts an algorithm in front and snaps it. A blendRate of 1 cuts to it. */
 void cCameraAlgoList::insert(cCameraAlgorithm* algo, float blendRate, bool deleteAlgorithmOnDestruction)
@@ -46,7 +46,7 @@ void cCameraAlgoList::insert(cCameraAlgorithm* algo, float blendRate, bool delet
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgolist", cCameraAlgoList_remove);
+INCLUDE_ASM("camera/cameraalgolist", remove__15cCameraAlgoListP19cCameraAlgoListNode);
 #ifdef SKIP_ASM
 /** Takes a node out, and its algorithm if the list owns it. Returns the node after it. */
 cCameraAlgoListNode* cCameraAlgoList::remove(cCameraAlgoListNode* node)
@@ -65,7 +65,7 @@ cCameraAlgoListNode* cCameraAlgoList::remove(cCameraAlgoListNode* node)
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgolist", cCameraAlgoList_removeAll);
+INCLUDE_ASM("camera/cameraalgolist", removeAll__15cCameraAlgoList);
 #ifdef SKIP_ASM
 void cCameraAlgoList::removeAll()
 {

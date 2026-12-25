@@ -643,7 +643,7 @@ INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_GetType__FPv);
 /**
  * Returns the type of the entity's current variation (mpSystemHeader->type).
  *
- * The script engines (cSSXScriptEngine_OnStartScript, cScriptEntityCamera_OnInSeqLock) and cScriptCameraController_addCamera switch on it
+ * The script engines (cSSXScriptEngine_OnStartScript, cScriptEntityCamera_OnInSeqLock) and cScriptCameraController::addCamera switch on it
  * to tell entity kinds apart (5 in OnStartScript; manual, target, subject and algorithmic cameras).
  *
  * @return the entity type

@@ -10,7 +10,7 @@
 // at +0x304..+0x334). EA's source: d:/ssx/code/source/bx/cubicspline.cpp and cubicspline.h (preview asserts); retail
 // methods: bx/cubicspline (ctor, dtor; 0x0031D5E8..0x0031D660) and bx/cubicspline (0x0031D660..0x0031E1C0). No vtable
 // (the dtor is non-virtual: called directly).
-// Size 0xC: [R] cLookAtChaseAlgorithm_cLookAtChaseAlgorithm constructs five back to back at +0x304, +0x310, +0x31C,
+// Size 0xC: [R] cLookAtChaseAlgorithm::cLookAtChaseAlgorithm constructs five back to back at +0x304, +0x310, +0x31C,
 // +0x328, +0x334 (stride 0xC); the ctor writes words 0x0 and 0x8, the methods touch nothing past 0x8; [O] On Tour's
 // cCubicSplineInterpolant is 0xC with the same members. No base class.
 //

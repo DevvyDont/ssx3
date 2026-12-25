@@ -418,7 +418,7 @@ INCLUDE_ASM("replay/playbackman", cPlaybackMan_startPreview);
  * mission riders, saves the replay State into SaveState and sets state 14, saves the frame (cPlaybackMan_saveFrame),
  * rewinds the input buffer (+0x8 = 0), reseeds the AI random generator from the recording (AIsetseed__FPv on buffer +
  * 0x1C214; AI + 0x8 = the word at buffer + 0x1C210), sets mode 1 and switches the chase camera's target
- * (cCamera_switchChaseControllerTargetRider) to the AI's mission rider (+0x70).
+ * (cCamera::switchChaseControllerTargetRider) to the AI's mission rider (+0x70).
  */
 void cPlaybackMan::startPreview()
 {

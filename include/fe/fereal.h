@@ -52,7 +52,7 @@ struct cMoviePlayer;
 // cFECamera (0xA0): the front end's camera, a cSimpleCamera with nothing of its own (On Tour: class cFECamera, no
 // members; methods cFECamera() and ~cFECamera()). Retail vtable cFECamera_vtbl (0x0046D8D8: 1 the deleting dtor
 // cFECamera__cFECamera, 2 / 3 cSimpleCamera's init / update). Its ctor and dtor are inline: cFE_cFE builds the camera
-// with cSimpleCamera_cSimpleCamera and stores cFECamera_vtbl, cFE's destructor ends with the cSimpleCamera_vtbl store
+// with cSimpleCamera::cSimpleCamera and stores cFECamera_vtbl, cFE's destructor ends with the cSimpleCamera_vtbl store
 // of ~cSimpleCamera; retail's out-of-line copy cFECamera__cFECamera (fe/all_in_one_festate) stays a C function.
 struct cFECamera : public cSimpleCamera {
     cFECamera() {}
@@ -91,8 +91,8 @@ struct cFE : public cFadeScreen {
                                     //       set; [U] cFE_getUI returns it
     cFECamera mCamera;              // 0x010 [O] cFECamera mCamera (a cSimpleCamera, camera/camera.h, with cFECamera's
                                     //       vtable at 0xA0); [P] getCamera returns this + 0x10; [R] cFE_cFE:
-                                    //       cSimpleCamera_cSimpleCamera(&mCamera), cFECamera_vtbl at its vptr,
-                                    //       cSimpleCamera_init(&mCamera, 0, pi/4, 5, 5000); _$_3cFE stores cSimpleCamera_vtbl
+                                    //       cSimpleCamera::cSimpleCamera(&mCamera), cFECamera_vtbl at its vptr,
+                                    //       cSimpleCamera::init(&mCamera, 0, pi/4, 5, 5000); _$_3cFE stores cSimpleCamera_vtbl
                                     //       back; [U] cRealFE_load sets mCamera.Pose (P 0x30, Q 0x40) and updates it
     cFERiderManager mRiderManager;  // 0x0B0 [O] cFERiderManager (fe/feridermanager.h, 0x19C0); [P] getRiderManager /
                                     //       getHuman use this + 0xB0; [R] cFERiderManager::cFERiderManager /
@@ -131,8 +131,8 @@ struct cRealFE : public cFE {
     //   mpUI 0x00C [O][P] getUI (preview 0x18); [R] cFE_cFE: cMemMan_alloc(0x70, "UIEngine") +
     //       cUIEngine_cUIEngine; [U] load / loadStartState / render / update
     //   mCamera 0x010 [O] cFECamera mCamera (On Tour 0xA0: a cSimpleCamera, no data of its own); [P]
-    //       getCamera returns this + 0x10; [R] cSimpleCamera_cSimpleCamera(&mCamera), cFECamera's
-    //       vtable cFECamera_vtbl at its vptr (0xA0), cSimpleCamera_init; [U] render passes
+    //       getCamera returns this + 0x10; [R] cSimpleCamera::cSimpleCamera(&mCamera), cFECamera's
+    //       vtable cFECamera_vtbl at its vptr (0xA0), cSimpleCamera::init; [U] render passes
     //       mCamera.View / Near / Far (0x10 / 0x14 / 0x18) and &mCamera.CamMat (0x50) to the
     //       graphics manager; update calls mCamera's update (slot 3); load sets mCamera.Pose
     //   mRiderManager 0x0B0 [O] cFERiderManager (fe/feridermanager.h, 0x19C0); [P] getRiderManager returns

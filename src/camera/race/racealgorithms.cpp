@@ -27,7 +27,7 @@ const float kTurningDeadZone_COMMON = 0.19082478f;
 const float kShakeVerticalScalar = 1.6f; // a shake is stronger up and down
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cChaseAlgorithm_cChaseAlgorithm);
+INCLUDE_ASM("camera/race/racealgorithms", __15cChaseAlgorithm);
 #ifdef SKIP_ASM
 cChaseAlgorithm::cChaseAlgorithm()
 {
@@ -36,7 +36,7 @@ cChaseAlgorithm::cChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cChaseAlgorithm_setTarget__FPvi);
+INCLUDE_ASM("camera/race/racealgorithms", setTarget__15cChaseAlgorithmP18cRiderCameraTarget);
 #ifdef SKIP_ASM
 void cChaseAlgorithm::setTarget(cRiderCameraTarget* camTarget)
 {
@@ -45,7 +45,7 @@ void cChaseAlgorithm::setTarget(cRiderCameraTarget* camTarget)
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_cLookAtChaseAlgorithm);
+INCLUDE_ASM("camera/race/racealgorithms", __21cLookAtChaseAlgorithm);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 cLookAtChaseAlgorithm::cLookAtChaseAlgorithm() : TurningPIDFilter(0.0f)
@@ -84,7 +84,7 @@ cLookAtChaseAlgorithm::~cLookAtChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateAlgorithm);
+INCLUDE_ASM("camera/race/racealgorithms", updateAlgorithm__21cLookAtChaseAlgorithmb);
 #ifdef SKIP_ASM
 /** One tick of the camera. */
 void cLookAtChaseAlgorithm::updateAlgorithm(bool ignoreCollisions)
@@ -106,7 +106,7 @@ extern "C" void func_00162560()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_setupChaseData);
+INCLUDE_ASM("camera/race/racealgorithms", setupChaseData__21cLookAtChaseAlgorithmR11cChaseSetupffffffff);
 #ifdef SKIP_ASM
 /**
  * Reads the rider into the setup. The level part of the velocity is smoothed (LastHorizontalVel), more on a slope than
@@ -174,7 +174,7 @@ void cLookAtChaseAlgorithm::setupChaseData(cChaseSetup& chaseSetup_outArg, float
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_setupHandplantBlend);
+INCLUDE_ASM("camera/race/racealgorithms", setupHandplantBlend__21cLookAtChaseAlgorithmR11cChaseSetup);
 #ifdef SKIP_ASM
 /** HandplantBlendOut: 1 during a handplant and for two seconds after it, then down to 0. */
 void cLookAtChaseAlgorithm::setupHandplantBlend(cChaseSetup& chaseSetup_outArg)
@@ -200,7 +200,7 @@ void cLookAtChaseAlgorithm::setupHandplantBlend(cChaseSetup& chaseSetup_outArg)
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_setupHalfPipeCam);
+INCLUDE_ASM("camera/race/racealgorithms", setupHalfPipeCam__21cLookAtChaseAlgorithmR11cChaseSetup);
 #ifdef SKIP_ASM
 /**
  * On take-off picks the camera of the jump: the half-pipe's when the rider goes almost straight up from a wall, else
@@ -233,7 +233,7 @@ void cLookAtChaseAlgorithm::setupHalfPipeCam(cChaseSetup& setup_outArg)
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateCamTarget);
+INCLUDE_ASM("camera/race/racealgorithms", updateCamTarget__21cLookAtChaseAlgorithmRC11cChaseSetup);
 #ifdef SKIP_ASM
 /** Looks at the rider. */
 void cLookAtChaseAlgorithm::updateCamTarget(const cChaseSetup& setup)
@@ -243,7 +243,7 @@ void cLookAtChaseAlgorithm::updateCamTarget(const cChaseSetup& setup)
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateCamTargetLate);
+INCLUDE_ASM("camera/race/racealgorithms", updateCamTargetLate__21cLookAtChaseAlgorithmRC11cChaseSetupfffff);
 #ifdef SKIP_ASM
 /** Raises the point the camera looks at, with speed (50 to 120 km/h), boost and crouch. A jump keeps its crouch. */
 void cLookAtChaseAlgorithm::updateCamTargetLate(const cChaseSetup& setup, float defaultHeight, float height,
@@ -264,7 +264,7 @@ void cLookAtChaseAlgorithm::updateCamTargetLate(const cChaseSetup& setup, float 
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_setupCamDirection);
+INCLUDE_ASM("camera/race/racealgorithms", setupCamDirection__21cLookAtChaseAlgorithmR11cChaseSetup);
 #ifdef SKIP_ASM
 /** Turns the camera's direction after the rider's, behind the turn (see the constants at the top). */
 void cLookAtChaseAlgorithm::setupCamDirection(cChaseSetup& chaseSetup_outArg)
@@ -295,7 +295,7 @@ void cLookAtChaseAlgorithm::setupCamDirection(cChaseSetup& chaseSetup_outArg)
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateFollowDistance);
+INCLUDE_ASM("camera/race/racealgorithms", updateFollowDistance__21cLookAtChaseAlgorithmRC11cChaseSetupfffffff);
 #ifdef SKIP_ASM
 /**
  * Puts the eye behind the rider: further with speed (above reduceSpeed; at most five times stoppedDist), and with a
@@ -328,7 +328,7 @@ void cLookAtChaseAlgorithm::updateFollowDistance(const cChaseSetup& setup, float
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateLateralShift);
+INCLUDE_ASM("camera/race/racealgorithms", updateLateralShift__21cLookAtChaseAlgorithmRC11cChaseSetupff);
 #ifdef SKIP_ASM
 /** Moves the eye sideways by a share of its distance, and the point it looks at by a share of that. */
 void cLookAtChaseAlgorithm::updateLateralShift(const cChaseSetup& setup, float proportion, float targetProportion)
@@ -369,7 +369,7 @@ void cLookAtChaseAlgorithm::updateDropWithSpeed(const cChaseSetup& setup, float 
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateFOVWithSpeed);
+INCLUDE_ASM("camera/race/racealgorithms", updateFOVWithSpeed__21cLookAtChaseAlgorithmRC11cChaseSetupffff);
 #ifdef SKIP_ASM
 /** Widens the view with speed and boost. In the air it holds, and off the snow it hardly moves. */
 void cLookAtChaseAlgorithm::updateFOVWithSpeed(const cChaseSetup& setup, float fOVSpeedScalar, float defaultViewScalar,
@@ -389,7 +389,7 @@ void cLookAtChaseAlgorithm::updateFOVWithSpeed(const cChaseSetup& setup, float f
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateHandplant);
+INCLUDE_ASM("camera/race/racealgorithms", updateHandplant__21cLookAtChaseAlgorithmRC11cChaseSetupffffffff);
 #ifdef SKIP_ASM
 /**
  * After a handplant eases the eye, over exitDelay seconds, from the view it had back to where the other steps put it,
@@ -501,7 +501,7 @@ const float airPosition_X11 = 3.6596754f, airPosition_Y11 = 1104.7699f;
 const float airPosition_X12 = 4.0f, airPosition_Y12 = 1131.4308f;
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateAirCam);
+INCLUDE_ASM("camera/race/racealgorithms", updateAirCam__21cLookAtChaseAlgorithmRC11cChaseSetupffff);
 #ifdef SKIP_ASM
 /**
  * The jump. At take-off it starts on the curves of a four-second jump (FullAir), since the landing is not known yet;
@@ -665,7 +665,7 @@ void cLookAtChaseAlgorithm::updateAirCam(const cChaseSetup& setup, float fullSca
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateViewCam);
+INCLUDE_ASM("camera/race/racealgorithms", updateViewCam__21cLookAtChaseAlgorithmRC11cChaseSetupffff);
 #ifdef SKIP_ASM
 /** Moves the eye back, up and to the side while the rider is on a flex rail. */
 void cLookAtChaseAlgorithm::updateViewCam(const cChaseSetup& setup, float side, float back, float up, float smoothness)
@@ -685,7 +685,7 @@ void cLookAtChaseAlgorithm::updateViewCam(const cChaseSetup& setup, float side, 
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateSlowSpeedCam);
+INCLUDE_ASM("camera/race/racealgorithms", updateSlowSpeedCam__21cLookAtChaseAlgorithmRC11cChaseSetupfff);
 #ifdef SKIP_ASM
 /** Eases to the look the camera had when the rider slowed down below slowSpeed (km/h), and back. */
 void cLookAtChaseAlgorithm::updateSlowSpeedCam(const cChaseSetup& setup, float slowSpeed, float blendInTime,
@@ -731,7 +731,7 @@ void cLookAtChaseAlgorithm::updateSlowSpeedCam(const cChaseSetup& setup, float s
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateRailCam);
+INCLUDE_ASM("camera/race/racealgorithms", updateRailCam__21cLookAtChaseAlgorithmRC11cChaseSetupff);
 #ifdef SKIP_ASM
 /** On a rail, puts the eye in line behind the rider. */
 void cLookAtChaseAlgorithm::updateRailCam(const cChaseSetup& setup, float rise, float smoothness)
@@ -774,7 +774,7 @@ extern "C" cCubicSplineInterpolant* getHalfPipeAngleCSI(void) {
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateHalfPipeCam);
+INCLUDE_ASM("camera/race/racealgorithms", updateHalfPipeCam__21cLookAtChaseAlgorithmRC11cChaseSetupf);
 #ifdef SKIP_ASM
 /**
  * A half-pipe jump. When the air predictor knows the landing, works out the look the camera will have there: the look
@@ -904,7 +904,7 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(const cChaseSetup& setup, float bl
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateRotation);
+INCLUDE_ASM("camera/race/racealgorithms", updateRotation__21cLookAtChaseAlgorithmf);
 #ifdef SKIP_ASM
 /** Turns the eye around the rider until it looks along angle, a compass heading; distance and height stay. */
 void cLookAtChaseAlgorithm::updateRotation(float angle)
@@ -927,7 +927,7 @@ void cLookAtChaseAlgorithm::updateRotation(float angle)
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_setupCameraShake);
+INCLUDE_ASM("camera/race/racealgorithms", setupCameraShake__21cLookAtChaseAlgorithmfff);
 #ifdef SKIP_ASM
 /** Starts a shake: the first target and the time to it, for each axis and both sets. */
 void cLookAtChaseAlgorithm::setupCameraShake(float minTimeStep, float timeVariance, float spatialVariance)
@@ -969,7 +969,7 @@ void cLookAtChaseAlgorithm::setupCameraShake(float minTimeStep, float timeVarian
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateCameraShake);
+INCLUDE_ASM("camera/race/racealgorithms", updateCameraShake__21cLookAtChaseAlgorithmbT1fff);
 #ifdef SKIP_ASM
 // One axis's next target, when it is time for it.
 static inline void nextShakeTarget(float& counter, float& nextTime, float& lastTarget, float& target,
@@ -1062,7 +1062,7 @@ void cLookAtChaseAlgorithm::updateCameraShake(bool doShake, bool dependsOnDistan
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_doRaceCamFinalPhase);
+INCLUDE_ASM("camera/race/racealgorithms", doRaceCamFinalPhase__21cLookAtChaseAlgorithmb);
 #ifdef SKIP_ASM
 /** Makes the pose, once the update steps have placed the eye and the point it looks at. */
 void cLookAtChaseAlgorithm::doRaceCamFinalPhase(bool)
@@ -1079,7 +1079,7 @@ void cLookAtChaseAlgorithm::doRaceCamFinalPhase(bool)
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updatePitchBlending);
+INCLUDE_ASM("camera/race/racealgorithms", updatePitchBlending__21cLookAtChaseAlgorithmffff);
 #ifdef SKIP_ASM
 /**
  * Smooths the pitch, more where it would otherwise swing by more than a set number of degrees, then moves the point the
@@ -1119,7 +1119,7 @@ void cLookAtChaseAlgorithm::updatePitchBlending(float maxAngleUp, float maxAngle
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateDebugCam__FPv);
+INCLUDE_ASM("camera/race/racealgorithms", updateDebugCam__21cLookAtChaseAlgorithm);
 #ifdef SKIP_ASM
 /** EA's debug camera is gone; only the check at its end is left. */
 void cLookAtChaseAlgorithm::updateDebugCam()
@@ -1129,7 +1129,7 @@ void cLookAtChaseAlgorithm::updateDebugCam()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_setupInitialCamDir);
+INCLUDE_ASM("camera/race/racealgorithms", setupInitialCamDir__21cLookAtChaseAlgorithmff);
 #ifdef SKIP_ASM
 /** For a snap: starts behind the rider, looking down by height over backDist. */
 void cLookAtChaseAlgorithm::setupInitialCamDir(const float backDist, const float height)
@@ -1141,7 +1141,7 @@ void cLookAtChaseAlgorithm::setupInitialCamDir(const float backDist, const float
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_calcPitchHeading);
+INCLUDE_ASM("camera/race/racealgorithms", calcPitchHeading__21cLookAtChaseAlgorithmb);
 #ifdef SKIP_ASM
 /** Pitch and Heading of the line from the eye to CamTargetPos. skipHeadingTest is not read. */
 void cLookAtChaseAlgorithm::calcPitchHeading(bool skipHeadingTest)
@@ -1163,7 +1163,7 @@ void cLookAtChaseAlgorithm::calcPitchHeading(bool skipHeadingTest)
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading);
+INCLUDE_ASM("camera/race/racealgorithms", calcLookVectorFromPitchAndHeading__21cLookAtChaseAlgorithmP8t4Vector);
 #ifdef SKIP_ASM
 void cLookAtChaseAlgorithm::calcLookVectorFromPitchAndHeading(t4Vector* look_outArg)
 {
@@ -1177,7 +1177,7 @@ void cLookAtChaseAlgorithm::calcLookVectorFromPitchAndHeading(t4Vector* look_out
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_snap);
+INCLUDE_ASM("camera/race/racealgorithms", snap__21cLookAtChaseAlgorithmi);
 #ifdef SKIP_ASM
 /** Puts the camera behind the rider at once, with nothing of the past to smooth, when subjectID is the rider's. */
 void cLookAtChaseAlgorithm::snap(int subjectID)
@@ -1244,7 +1244,7 @@ void cLookAtChaseAlgorithm::snap(int subjectID)
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_snapCurrent);
+INCLUDE_ASM("camera/race/racealgorithms", snapCurrent__21cLookAtChaseAlgorithm);
 #ifdef SKIP_ASM
 void cLookAtChaseAlgorithm::snapCurrent()
 {
@@ -1253,7 +1253,7 @@ void cLookAtChaseAlgorithm::snapCurrent()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_calcPose);
+INCLUDE_ASM("camera/race/racealgorithms", calcPose__21cLookAtChaseAlgorithm);
 #ifdef SKIP_ASM
 /** CalculatedPose from Position, Pitch and Heading. */
 void cLookAtChaseAlgorithm::calcPose()
@@ -1271,7 +1271,7 @@ void cLookAtChaseAlgorithm::calcPose()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_getPose);
+INCLUDE_ASM("camera/race/racealgorithms", getPose__21cLookAtChaseAlgorithm);
 #ifdef SKIP_ASM
 tPose cLookAtChaseAlgorithm::getPose()
 {

@@ -30,7 +30,7 @@
 #include "util/objectinterface.h"
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggervolumes", cCTBoundObjEllipse_limitPoint);
+INCLUDE_ASM("camera/trigger/cameratriggervolumes", limitPoint__18cCTBoundObjEllipseR8t4Vector);
 #ifdef SKIP_ASM
 inline t3Vector operator-(const t3Vector& a)
 {
@@ -157,7 +157,7 @@ static inline void ctmRotAxis_E560(t4MatrixVU* m, const t4Vector& axis, float an
  * @param point  the world point to limit; overwritten when outside
  */
 // Pushes *p out to the surface of the trigger's ellipsoid when it lies inside: into trigger space
-// (inverse of cCTBoundObjLine_worldPoint1's transform), normalize, and back to world space.
+// (inverse of cCTBoundObjLine::worldPoint1's transform), normalize, and back to world space.
 void cCTBoundObjEllipse::limitPoint(t4Vector& point)
 {
     t4MatrixVU xform(t4mat_Identity_E560);
@@ -448,7 +448,7 @@ void cCTBoundObjBox::limitPoint(t4Vector& point)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggervolumes", cCTBoundObjLine_limitPoint);
+INCLUDE_ASM("camera/trigger/cameratriggervolumes", limitPoint__15cCTBoundObjLineR8t4Vector);
 #ifdef SKIP_ASM
 struct sCtmM_FBB8 {
     float m[4][4];
@@ -565,7 +565,7 @@ static inline void ctmRotAxis_FBB8(sCtmM_FBB8* m, const t4Vector& axis, float an
  * @param point  the world point to limit; overwritten
  */
 // Projects *point onto the line through the transformed points Point[0] and Point[1]
-// (transform as in cCTBoundObjLine_worldPoint1).
+// (transform as in cCTBoundObjLine::worldPoint1).
 void cCTBoundObjLine::limitPoint(t4Vector& point)
 {
     sCtmM_FBB8 xform(t4mat_Identity_FBB8);
@@ -586,7 +586,7 @@ void cCTBoundObjLine::limitPoint(t4Vector& point)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggervolumes", cCTBoundObjLine_worldPoint1);
+INCLUDE_ASM("camera/trigger/cameratriggervolumes", worldPoint1__15cCTBoundObjLine);
 #ifdef SKIP_ASM
 struct sCtmM {
     float m[4][4];
@@ -810,7 +810,7 @@ static inline void ctmRotAxis(sCtmM* m, const t4Vector& axis, float angle)
  *
  * Transforms Point[0] (w = 1) by translate(Pos), rotations by Pitch about X, Roll about Y and Heading about Z, and
  * scale(Scale). cChaseCameraController_createChaseAlgorithmBlend uses it with
- * cCTBoundObjLine_worldPoint2 to build the superpipe camera from a line bound object.
+ * cCTBoundObjLine::worldPoint2 to build the superpipe camera from a line bound object.
  *
  * @return the world-space point, returned by value
  */
@@ -829,12 +829,12 @@ t4Vector cCTBoundObjLine::worldPoint1()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggervolumes", cCTBoundObjLine_worldPoint2);
+INCLUDE_ASM("camera/trigger/cameratriggervolumes", worldPoint2__15cCTBoundObjLine);
 #ifdef SKIP_ASM
 /**
  * Returns a line bound object's second end point in world space.
  *
- * Same transform as cCTBoundObjLine_worldPoint1, applied to Point[1]. Used by
+ * Same transform as cCTBoundObjLine::worldPoint1, applied to Point[1]. Used by
  * cChaseCameraController_createChaseAlgorithmBlend for the superpipe camera.
  *
  * @return the world-space point, returned by value
@@ -858,7 +858,7 @@ t4Vector cCTBoundObjLine::worldPoint2()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggervolumes", cCTSpline_worldPoint);
+INCLUDE_ASM("camera/trigger/cameratriggervolumes", worldPoint__9cCTSplinei);
 #ifdef SKIP_ASM
 extern t4Matrix t4mat_Identity_0D20 __asm__("t4mat_Identity");
 
@@ -1632,7 +1632,7 @@ extern "C" int get_camspline(void* reader, cCTSpline** out)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggervolumes", cCTVolume_getBoundaryPointClosestTo);
+INCLUDE_ASM("camera/trigger/cameratriggervolumes", getBoundaryPointClosestTo__9cCTVolumeRC8t4Vectorf);
 #ifdef SKIP_ASM
 static inline t4Vector Center_171FA8(const tBoundBox& b)
 {
@@ -1757,7 +1757,7 @@ tBoundBox cCTVolumeEllipse::boundBox()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggervolumes", cCTVolumeEllipse_containsPoint);
+INCLUDE_ASM("camera/trigger/cameratriggervolumes", containsPoint__16cCTVolumeEllipseRC8t4Vector);
 #ifdef SKIP_ASM
 struct t4MatrixVU0 : t4Matrix {
     t4MatrixVU0() {}
@@ -1953,7 +1953,7 @@ tBoundBox cCTVolumeBox::boundBox()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggervolumes", cCTVolumeBox_containsPoint);
+INCLUDE_ASM("camera/trigger/cameratriggervolumes", containsPoint__12cCTVolumeBoxRC8t4Vector);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -2048,7 +2048,7 @@ extern t4Vector D_004C5480[3];      // static local: the three box axes
  * on each of the three axes (a static table D_004C5480 filled once with the X, Y and Z axes, guarded by
  * cCTVolumeBox_containsPoint_initFlag), it lies between -Scale and +Scale (Scale is a half-extent).
  *
- * Unlike the ellipse test (cCTVolumeEllipse_containsPoint) and the box bound object's limiter
+ * Unlike the ellipse test (cCTVolumeEllipse::containsPoint) and the box bound object's limiter
  * (cCTBoundObjBox_limitPoint), Roll is ignored. Slot 7 of the box volume vtable cCTVolumeBox_vtbl.
  *
  * @param pt  the world point to test

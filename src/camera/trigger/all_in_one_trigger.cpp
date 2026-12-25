@@ -129,7 +129,7 @@ extern "C" void cCameraAlgorithm__cCameraAlgorithm1(cCameraAlgorithm* self, int 
 INCLUDE_ASM("camera/trigger/all_in_one_trigger", func_001762A0);
 #ifdef SKIP_ASM
 /**
- * Does nothing: an unreferenced copy of the base camera algorithm's empty snap (slot 3; cCameraAlgorithm_snap in the vtable).
+ * Does nothing: an unreferenced copy of the base camera algorithm's empty snap (slot 3; cCameraAlgorithm::snap in the vtable).
  */
 extern "C" void func_001762A0(void) {
 
@@ -139,7 +139,7 @@ extern "C" void func_001762A0(void) {
 INCLUDE_ASM("camera/trigger/all_in_one_trigger", func_001762A8);
 #ifdef SKIP_ASM
 /**
- * Does nothing: an unreferenced copy of the base camera algorithm's empty snapCurrent (slot 4; cCameraAlgorithm_snapCurrent in the
+ * Does nothing: an unreferenced copy of the base camera algorithm's empty snapCurrent (slot 4; cCameraAlgorithm::snapCurrent in the
  * vtable).
  */
 extern "C" void func_001762A8(void) {
@@ -150,7 +150,7 @@ extern "C" void func_001762A8(void) {
 INCLUDE_ASM("camera/trigger/all_in_one_trigger", func_001762B0);
 #ifdef SKIP_ASM
 /**
- * Does nothing: an unreferenced copy of the base camera algorithm's empty update (slot 5; cCameraAlgorithm_update in the vtable).
+ * Does nothing: an unreferenced copy of the base camera algorithm's empty update (slot 5; cCameraAlgorithm::update in the vtable).
  */
 extern "C" void func_001762B0(void) {
 
@@ -160,7 +160,7 @@ extern "C" void func_001762B0(void) {
 INCLUDE_ASM("camera/trigger/all_in_one_trigger", func_001762B8);
 #ifdef SKIP_ASM
 /**
- * Returns pi/4, the default field of view: an unreferenced copy of cCameraAlgorithm_getDefaultView.
+ * Returns pi/4, the default field of view: an unreferenced copy of cCameraAlgorithm::getDefaultView.
  *
  * @return pi/4 (45 degrees in radians)
  */
@@ -176,7 +176,7 @@ extern long long t4vect_Zero_view __asm__("t4vect_Zero");
 
 /**
  * Returns the zero vector as the target position: an unreferenced copy of the base camera algorithm's getTargetPos
- * (cCameraAlgorithm_getTargetPos).
+ * (cCameraAlgorithm::getTargetPos).
  *
  * Copies t4vect_Zero into @p result.
  *
@@ -192,7 +192,7 @@ extern "C" long long *func_001762C8(long long *result) {
 INCLUDE_ASM("camera/trigger/all_in_one_trigger", func_001762E0);
 #ifdef SKIP_ASM
 /**
- * Does nothing: an unreferenced copy of the base camera algorithm's empty getRaceCamFinalPhaseData (cCameraAlgorithm_getRaceCamFinalPhaseData).
+ * Does nothing: an unreferenced copy of the base camera algorithm's empty getRaceCamFinalPhaseData (cCameraAlgorithm::getRaceCamFinalPhaseData).
  */
 extern "C" void func_001762E0(void) {
 
@@ -202,7 +202,7 @@ extern "C" void func_001762E0(void) {
 INCLUDE_ASM("camera/trigger/all_in_one_trigger", func_001762E8);
 #ifdef SKIP_ASM
 /**
- * Does nothing: an unreferenced copy of the base camera algorithm's empty doRaceCamFinalPhase (cCameraAlgorithm_doRaceCamFinalPhase).
+ * Does nothing: an unreferenced copy of the base camera algorithm's empty doRaceCamFinalPhase (cCameraAlgorithm::doRaceCamFinalPhase).
  */
 extern "C" void func_001762E8(void) {
 
@@ -212,7 +212,7 @@ extern "C" void func_001762E8(void) {
 INCLUDE_ASM("camera/trigger/all_in_one_trigger", func_001762F0);
 #ifdef SKIP_ASM
 /**
- * Calls the algorithm's own update (virtual slot 5): an unreferenced copy of cCameraAlgorithm_updateAlgorithm.
+ * Calls the algorithm's own update (virtual slot 5): an unreferenced copy of cCameraAlgorithm::updateAlgorithm.
  */
 void cCameraAlgorithm::func_001762F0()
 {
@@ -223,7 +223,7 @@ void cCameraAlgorithm::func_001762F0()
 INCLUDE_ASM("camera/trigger/all_in_one_trigger", func_00176318);
 #ifdef SKIP_ASM
 /**
- * Does nothing: an unreferenced copy of cCameraAlgorithm_notifyMoveZ.
+ * Does nothing: an unreferenced copy of cCameraAlgorithm::notifyMoveZ.
  */
 extern "C" void func_00176318(void) {
 
@@ -233,7 +233,7 @@ extern "C" void func_00176318(void) {
 INCLUDE_ASM("camera/trigger/all_in_one_trigger", func_00176320);
 #ifdef SKIP_ASM
 /**
- * Returns 0: an unreferenced copy of the base camera algorithm's shouldSnapOnUpdate (cCameraAlgorithm_shouldSnapOnUpdate).
+ * Returns 0: an unreferenced copy of the base camera algorithm's shouldSnapOnUpdate (cCameraAlgorithm::shouldSnapOnUpdate).
  *
  * @return 0 (false)
  */
@@ -264,7 +264,7 @@ extern "C" void cScriptAlgorithm__cScriptAlgorithm(cScriptAlgorithm* self, int f
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cScriptAlgorithm_getTargetPos);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", getTargetPos__16cScriptAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Returns a script camera algorithm's target position.
@@ -327,7 +327,7 @@ cScriptRelativeAlgorithm::~cScriptRelativeAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cBoundedAlgorithm_setBoundAction);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", setBoundAction__17cBoundedAlgorithmP19cCTActionBoundedCam);
 #ifdef SKIP_ASM
 /**
  * Sets a bounded camera algorithm's bound action.
@@ -343,7 +343,7 @@ void cBoundedAlgorithm::setBoundAction(cCTActionBoundedCam* boundAction)
 }
 #endif
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cBoundedAlgorithm_getBoundAction);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", getBoundAction__17cBoundedAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Returns a bounded camera algorithm's bound action.
@@ -358,7 +358,7 @@ cCTActionBoundedCam* cBoundedAlgorithm::getBoundAction()
 }
 #endif
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cScriptCameraController_IsControllerActive);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", IsControllerActive__23cScriptCameraController);
 #ifdef SKIP_ASM
 /**
  * Returns the word at +0x18 of @p object.
@@ -374,7 +374,7 @@ int cScriptCameraController::IsControllerActive()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cCTObject_pos__FPv);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", pos__9cCTObject);
 #ifdef SKIP_ASM
 /**
  * Returns the camera-trigger object's position, which sits at the start of the object.
@@ -388,7 +388,7 @@ t3Vector* cCTObject::pos()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cCTObject_heading__FPv);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", heading__9cCTObject);
 #ifdef SKIP_ASM
 /**
  * Returns the address of a camera trigger object's heading.
@@ -402,7 +402,7 @@ float* cCTObject::heading()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cCTObject_pitch__FPv);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", pitch__9cCTObject);
 #ifdef SKIP_ASM
 /**
  * Returns the address of a camera trigger object's pitch.
@@ -416,7 +416,7 @@ float* cCTObject::pitch()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cCTObject_roll__FPv);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", roll__9cCTObject);
 #ifdef SKIP_ASM
 /**
  * Returns the address of a camera trigger object's roll.
@@ -430,7 +430,7 @@ float* cCTObject::roll()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cCTObject_scale__FPv);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", scale__9cCTObject);
 #ifdef SKIP_ASM
 /**
  * Returns the address of a camera trigger object's scale vector.
@@ -458,7 +458,7 @@ struct sCTVolumeG : sCTBoundObjG {
  *
  * Stores the cCTObject vtable cCTObject_vtbl as mVtbl, zeroes Pos (t3vect_Zero) and Heading, Pitch and Roll, sets
  * Scale to (1, 1, 1) and then installs cCTVolume_vtbl, whose slots 6 and 7 (boundBox,
- * containsPoint) are empty and slot 8 is cCTVolume_getBoundaryPointClosestTo. Type is not set. Nothing calls it.
+ * containsPoint) are empty and slot 8 is cCTVolume::getBoundaryPointClosestTo. Type is not set. Nothing calls it.
  *
  * @return @p self
  */
@@ -521,13 +521,13 @@ extern "C" void* cCTVolumeBox_cCTVolumeBox(void* self)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cCTAction_purge__FPv);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", purge__9cCTAction);
 #ifdef SKIP_ASM
 /**
  * Does nothing: a camera trigger action's default purge.
  *
  * Slot 1 of the cCTAction vtable cCTAction_vtbl (the plain switch and none actions). The bounded and spline actions
- * override it with cCTActionBoundedCam_purge and cCTActionSpline_purge, which free their bound object or spline.
+ * override it with cCTActionBoundedCam::purge and cCTActionSpline::purge, which free their bound object or spline.
  */
 void cCTAction::purge()
 {
@@ -577,13 +577,13 @@ extern "C" void* cCTBoundObjBox_cCTBoundObjBox(void* self)
 }
 #endif
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cCTBoundObjLine_cCTBoundObjLine);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", __15cCTBoundObjLine);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
 struct sCTBoundLineK : sCTBoundObjG {
     int type;
     t3Vector pts[2];
-    sCTBoundLineK() __asm__("cCTBoundObjLine_cCTBoundObjLine");
+    sCTBoundLineK() __asm__("__15cCTBoundObjLine");
 };
 
 /**
@@ -646,7 +646,7 @@ extern "C" int cCTBoundObjLine_point2(int boundLine) {
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cCTBoundObjPoint_limitPoint);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", limitPoint__16cCTBoundObjPointR8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Limits a world point to a point shape, which means replacing it with the shape's position.
@@ -667,7 +667,7 @@ void cCTBoundObjPoint::limitPoint(t4Vector& point)
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cCTActionBoundedCam_purge);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", purge__19cCTActionBoundedCam);
 #ifdef SKIP_ASM
 /**
  * Frees a bounded-camera trigger action's bound object.
@@ -684,7 +684,7 @@ void cCTActionBoundedCam::purge()
 #endif
 
 //100%
-INCLUDE_ASM("camera/trigger/all_in_one_trigger", cCTActionSpline_purge);
+INCLUDE_ASM("camera/trigger/all_in_one_trigger", purge__15cCTActionSpline);
 #ifdef SKIP_ASM
 /**
  * Frees a spline trigger action's spline.
@@ -708,9 +708,9 @@ INCLUDE_ASM("camera/trigger/all_in_one_trigger", descend);
  *
  * For each entry of type 4 (a camera trigger, cCTNode) in the cell's typed list (nodesinside[2]) whose trigger Volume
  * contains the rider's position (volume slot 7 containsPoint; the rider's cBeing slot 5 getPosition), flags the
- * trigger's node in the active list (IsActiveFlag = 1, found with cActiveTriggerList_find) or adds it with
- * cActiveTriggerList_add. Then recurses into each non-null child. Used for cells that lie wholly inside the query box
- * (nash_privy_QueryHelper_helpX, cCameraTriggerMan_checkCollisions).
+ * trigger's node in the active list (IsActiveFlag = 1, found with cActiveTriggerList::find) or adds it with
+ * cActiveTriggerList::add. Then recurses into each non-null child. Used for cells that lie wholly inside the query box
+ * (nash_privy_QueryHelper_helpX, cCameraTriggerMan::checkCollisions).
  *
  * @param node  the octree cell (On Tour Cell)
  * @param ctx  the callback: the active trigger list and the rider (On Tour CameraCollisionCallback)

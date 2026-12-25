@@ -1133,12 +1133,12 @@ static inline int isBetter_00336850(tIntersectInfo* a, tIntersectInfo* b)
  * Collects up to 64 hits with cBXNash_terrainIntersect and returns -1.0 when there are none. Otherwise picks the hit whose
  * parameter (Iparam) is closest to the query's virtual slot 3 (On Tour GetIdealParam); ties go to an instance hit over
  * a patch hit, then to the smaller m_RID (of the instances, or of the patches) (On Tour orderIntersectInfo). Called on
- * SSXApp->Game->BXNash by the camera (cCamera_avoidGround), the rider (cRider_putAt, cRider::GetNISEndPosition), the
+ * SSXApp->Game->BXNash by the camera (cCamera::avoidGround), the rider (cRider_putAt, cRider::GetNISEndPosition), the
  * air predictor and others.
  *
  * @param intersectType  the query (On Tour cWorldIntersectType)
  * @param out  out: the chosen hit
- * @param hint  passed through to cBXNash_terrainIntersect (On Tour tIntHint *hint; cCamera_avoidGround passes its intersection hint)
+ * @param hint  passed through to cBXNash_terrainIntersect (On Tour tIntHint *hint; cCamera::avoidGround passes its intersection hint)
  * @return the chosen hit's parameter, or -1.0
  */
 float cBXNash::terrainIntersect1(cWorldIntersectType& intersectType, tIntersectInfo& out, tIntHint* hint)

@@ -65,7 +65,7 @@ extern "C" void __sti__all_in_one_camera_cpp(int initialize, int priority)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cPIDFilter_getDefaultProportionFactor);
+INCLUDE_ASM("camera/all_in_one_camera", getDefaultProportionFactor__10cPIDFilter);
 #ifdef SKIP_ASM
 float cPIDFilter::getDefaultProportionFactor()
 {
@@ -74,7 +74,7 @@ float cPIDFilter::getDefaultProportionFactor()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cPIDFilter_getDefaultErrorHistoryFactor);
+INCLUDE_ASM("camera/all_in_one_camera", getDefaultErrorHistoryFactor__10cPIDFilter);
 #ifdef SKIP_ASM
 float cPIDFilter::getDefaultErrorHistoryFactor()
 {
@@ -83,7 +83,7 @@ float cPIDFilter::getDefaultErrorHistoryFactor()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cPIDFilter_getDefaultDerrivativeFactor);
+INCLUDE_ASM("camera/all_in_one_camera", getDefaultDerrivativeFactor__10cPIDFilter);
 #ifdef SKIP_ASM
 float cPIDFilter::getDefaultDerrivativeFactor()
 {
@@ -92,7 +92,7 @@ float cPIDFilter::getDefaultDerrivativeFactor()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cPIDFilter_reset);
+INCLUDE_ASM("camera/all_in_one_camera", reset__10cPIDFilterf);
 #ifdef SKIP_ASM
 void cPIDFilter::reset(float initialValue)
 {
@@ -119,7 +119,7 @@ extern "C" void cCameraAlgorithm__cCameraAlgorithm(cCameraAlgorithm* self, int f
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraAlgorithm_snap__FPv);
+INCLUDE_ASM("camera/all_in_one_camera", snap__16cCameraAlgorithmi);
 #ifdef SKIP_ASM
 void cCameraAlgorithm::snap(int)
 {
@@ -127,7 +127,7 @@ void cCameraAlgorithm::snap(int)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraAlgorithm_snapCurrent__FPv);
+INCLUDE_ASM("camera/all_in_one_camera", snapCurrent__16cCameraAlgorithm);
 #ifdef SKIP_ASM
 void cCameraAlgorithm::snapCurrent()
 {
@@ -135,7 +135,7 @@ void cCameraAlgorithm::snapCurrent()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraAlgorithm_update__FPv);
+INCLUDE_ASM("camera/all_in_one_camera", update__16cCameraAlgorithm);
 #ifdef SKIP_ASM
 void cCameraAlgorithm::update()
 {
@@ -143,7 +143,7 @@ void cCameraAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraAlgorithm_getDefaultView);
+INCLUDE_ASM("camera/all_in_one_camera", getDefaultView__16cCameraAlgorithm);
 #ifdef SKIP_ASM
 float cCameraAlgorithm::getDefaultView()
 {
@@ -152,7 +152,7 @@ float cCameraAlgorithm::getDefaultView()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraAlgorithm_getTargetPos);
+INCLUDE_ASM("camera/all_in_one_camera", getTargetPos__16cCameraAlgorithm);
 #ifdef SKIP_ASM
 t4Vector cCameraAlgorithm::getTargetPos()
 {
@@ -161,7 +161,7 @@ t4Vector cCameraAlgorithm::getTargetPos()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraAlgorithm_getRaceCamFinalPhaseData__FPv);
+INCLUDE_ASM("camera/all_in_one_camera", getRaceCamFinalPhaseData__16cCameraAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cCameraAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData*)
 {
@@ -169,7 +169,7 @@ void cCameraAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData*)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraAlgorithm_doRaceCamFinalPhase__FPv);
+INCLUDE_ASM("camera/all_in_one_camera", doRaceCamFinalPhase__16cCameraAlgorithmb);
 #ifdef SKIP_ASM
 void cCameraAlgorithm::doRaceCamFinalPhase(bool)
 {
@@ -177,7 +177,7 @@ void cCameraAlgorithm::doRaceCamFinalPhase(bool)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraAlgorithm_updateAlgorithm);
+INCLUDE_ASM("camera/all_in_one_camera", updateAlgorithm__16cCameraAlgorithmb);
 #ifdef SKIP_ASM
 void cCameraAlgorithm::updateAlgorithm(bool)
 {
@@ -186,7 +186,7 @@ void cCameraAlgorithm::updateAlgorithm(bool)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraAlgorithm_notifyMoveZ__FPv);
+INCLUDE_ASM("camera/all_in_one_camera", notifyMoveZ__16cCameraAlgorithmb);
 #ifdef SKIP_ASM
 void cCameraAlgorithm::notifyMoveZ(bool)
 {
@@ -194,7 +194,7 @@ void cCameraAlgorithm::notifyMoveZ(bool)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraAlgorithm_shouldSnapOnUpdate__FPv);
+INCLUDE_ASM("camera/all_in_one_camera", shouldSnapOnUpdate__16cCameraAlgorithm);
 #ifdef SKIP_ASM
 bool cCameraAlgorithm::shouldSnapOnUpdate()
 {
@@ -215,7 +215,7 @@ extern "C" void cBasicCameraAlgorithm__cBasicCameraAlgorithm(cBasicCameraAlgorit
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cBasicCameraAlgorithm_setPosition);
+INCLUDE_ASM("camera/all_in_one_camera", setPosition__21cBasicCameraAlgorithmRC8t4Vector);
 #ifdef SKIP_ASM
 void cBasicCameraAlgorithm::setPosition(const t4Vector& pos)
 {
@@ -224,7 +224,7 @@ void cBasicCameraAlgorithm::setPosition(const t4Vector& pos)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cBasicCameraAlgorithm_setPitch);
+INCLUDE_ASM("camera/all_in_one_camera", setPitch__21cBasicCameraAlgorithmf);
 #ifdef SKIP_ASM
 void cBasicCameraAlgorithm::setPitch(float pitch)
 {
@@ -233,7 +233,7 @@ void cBasicCameraAlgorithm::setPitch(float pitch)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cBasicCameraAlgorithm_setHeading);
+INCLUDE_ASM("camera/all_in_one_camera", setHeading__21cBasicCameraAlgorithmf);
 #ifdef SKIP_ASM
 void cBasicCameraAlgorithm::setHeading(float heading)
 {
@@ -242,7 +242,7 @@ void cBasicCameraAlgorithm::setHeading(float heading)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cBasicCameraAlgorithm_getPosition);
+INCLUDE_ASM("camera/all_in_one_camera", getPosition__21cBasicCameraAlgorithm);
 #ifdef SKIP_ASM
 t4Vector cBasicCameraAlgorithm::getPosition()
 {
@@ -251,7 +251,7 @@ t4Vector cBasicCameraAlgorithm::getPosition()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cBasicCameraAlgorithm_getPitch);
+INCLUDE_ASM("camera/all_in_one_camera", getPitch__21cBasicCameraAlgorithm);
 #ifdef SKIP_ASM
 float cBasicCameraAlgorithm::getPitch()
 {
@@ -260,7 +260,7 @@ float cBasicCameraAlgorithm::getPitch()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cBasicCameraAlgorithm_getHeading);
+INCLUDE_ASM("camera/all_in_one_camera", getHeading__21cBasicCameraAlgorithm);
 #ifdef SKIP_ASM
 float cBasicCameraAlgorithm::getHeading()
 {
@@ -297,7 +297,7 @@ extern "C" void cChaseAlgorithm__cChaseAlgorithm(cChaseAlgorithm* self, int flag
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cChaseAlgorithm_getTargetPos);
+INCLUDE_ASM("camera/all_in_one_camera", getTargetPos__15cChaseAlgorithm);
 #ifdef SKIP_ASM
 t4Vector cChaseAlgorithm::getTargetPos()
 {
@@ -306,7 +306,7 @@ t4Vector cChaseAlgorithm::getTargetPos()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cLookAtChaseAlgorithm_shouldSnapOnUpdate__FPv);
+INCLUDE_ASM("camera/all_in_one_camera", shouldSnapOnUpdate__21cLookAtChaseAlgorithm);
 #ifdef SKIP_ASM
 bool cLookAtChaseAlgorithm::shouldSnapOnUpdate()
 {
@@ -315,7 +315,7 @@ bool cLookAtChaseAlgorithm::shouldSnapOnUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraController_update__FPv);
+INCLUDE_ASM("camera/all_in_one_camera", update__17cCameraController);
 #ifdef SKIP_ASM
 void cCameraController::update()
 {
@@ -323,7 +323,7 @@ void cCameraController::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraAlgorithm_setAlgorithmType);
+INCLUDE_ASM("camera/all_in_one_camera", setAlgorithmType__16cCameraAlgorithm12eCamAlgoType);
 #ifdef SKIP_ASM
 void cCameraAlgorithm::setAlgorithmType(eCamAlgoType type)
 {
@@ -332,7 +332,7 @@ void cCameraAlgorithm::setAlgorithmType(eCamAlgoType type)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraAlgorithm_getType);
+INCLUDE_ASM("camera/all_in_one_camera", getType__16cCameraAlgorithm);
 #ifdef SKIP_ASM
 eCamAlgoType cCameraAlgorithm::getType()
 {
@@ -341,7 +341,7 @@ eCamAlgoType cCameraAlgorithm::getType()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraController_getType);
+INCLUDE_ASM("camera/all_in_one_camera", getType__17cCameraController);
 #ifdef SKIP_ASM
 eCamControllerType cCameraController::getType()
 {
@@ -350,7 +350,7 @@ eCamControllerType cCameraController::getType()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraController_getBlendType);
+INCLUDE_ASM("camera/all_in_one_camera", getBlendType__17cCameraController);
 #ifdef SKIP_ASM
 eCamBlendType cCameraController::getBlendType()
 {
@@ -359,7 +359,7 @@ eCamBlendType cCameraController::getBlendType()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCameraController_getAlgorithmList);
+INCLUDE_ASM("camera/all_in_one_camera", getAlgorithmList__17cCameraController);
 #ifdef SKIP_ASM
 cCameraAlgoList* cCameraController::getAlgorithmList()
 {
@@ -368,7 +368,7 @@ cCameraAlgoList* cCameraController::getAlgorithmList()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cChaseCameraController_getLatestAlgoType);
+INCLUDE_ASM("camera/all_in_one_camera", getLatestAlgoType__22cChaseCameraController);
 #ifdef SKIP_ASM
 eCamAlgoType cChaseCameraController::getLatestAlgoType()
 {
@@ -377,7 +377,7 @@ eCamAlgoType cChaseCameraController::getLatestAlgoType()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cChaseCameraController_getTarget);
+INCLUDE_ASM("camera/all_in_one_camera", getTarget__22cChaseCameraController);
 #ifdef SKIP_ASM
 cRiderCameraTarget* cChaseCameraController::getTarget()
 {
@@ -418,7 +418,7 @@ extern "C" void func_00168010()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cChaseCameraController_getPreferredChaseAlgorithm);
+INCLUDE_ASM("camera/all_in_one_camera", getPreferredChaseAlgorithm__22cChaseCameraController);
 #ifdef SKIP_ASM
 eCamAlgoType cChaseCameraController::getPreferredChaseAlgorithm()
 {
@@ -427,7 +427,7 @@ eCamAlgoType cChaseCameraController::getPreferredChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cManualCameraController_getManualAlgo);
+INCLUDE_ASM("camera/all_in_one_camera", getManualAlgo__23cManualCameraController);
 #ifdef SKIP_ASM
 cManualCameraAlgorithm* cManualCameraController::getManualAlgo()
 {
@@ -436,7 +436,7 @@ cManualCameraAlgorithm* cManualCameraController::getManualAlgo()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cManualCameraController_getEditorAlgo);
+INCLUDE_ASM("camera/all_in_one_camera", getEditorAlgo__23cManualCameraController);
 #ifdef SKIP_ASM
 cEditorCameraAlgorithm* cManualCameraController::getEditorAlgo()
 {
@@ -457,7 +457,7 @@ extern "C" void cSimpleCamera__cSimpleCamera(cSimpleCamera* self, int flags)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_update__FPv);
+INCLUDE_ASM("camera/all_in_one_camera", update__13cSimpleCamera);
 #ifdef SKIP_ASM
 void cSimpleCamera::update()
 {
@@ -466,7 +466,7 @@ void cSimpleCamera::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_getFOV);
+INCLUDE_ASM("camera/all_in_one_camera", getFOV__13cSimpleCamera);
 #ifdef SKIP_ASM
 float cSimpleCamera::getFOV()
 {
@@ -475,7 +475,7 @@ float cSimpleCamera::getFOV()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_getNear);
+INCLUDE_ASM("camera/all_in_one_camera", getNear__13cSimpleCamera);
 #ifdef SKIP_ASM
 float cSimpleCamera::getNear()
 {
@@ -484,7 +484,7 @@ float cSimpleCamera::getNear()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_getFar);
+INCLUDE_ASM("camera/all_in_one_camera", getFar__13cSimpleCamera);
 #ifdef SKIP_ASM
 float cSimpleCamera::getFar()
 {
@@ -493,7 +493,7 @@ float cSimpleCamera::getFar()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_getCamMat);
+INCLUDE_ASM("camera/all_in_one_camera", getCamMat__13cSimpleCamera);
 #ifdef SKIP_ASM
 const t4Matrix& cSimpleCamera::getCamMat()
 {
@@ -502,7 +502,7 @@ const t4Matrix& cSimpleCamera::getCamMat()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_getPosition);
+INCLUDE_ASM("camera/all_in_one_camera", getPosition__13cSimpleCamera);
 #ifdef SKIP_ASM
 const t4Vector& cSimpleCamera::getPosition()
 {
@@ -511,7 +511,7 @@ const t4Vector& cSimpleCamera::getPosition()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_getPose);
+INCLUDE_ASM("camera/all_in_one_camera", getPose__13cSimpleCamera);
 #ifdef SKIP_ASM
 const tPose& cSimpleCamera::getPose()
 {
@@ -520,7 +520,7 @@ const tPose& cSimpleCamera::getPose()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_getDirection);
+INCLUDE_ASM("camera/all_in_one_camera", getDirection__13cSimpleCamera);
 #ifdef SKIP_ASM
 const t4Vector& cSimpleCamera::getDirection()
 {
@@ -529,7 +529,7 @@ const t4Vector& cSimpleCamera::getDirection()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_setPosition);
+INCLUDE_ASM("camera/all_in_one_camera", setPosition__13cSimpleCameraRC8t4Vector);
 #ifdef SKIP_ASM
 void cSimpleCamera::setPosition(const t4Vector& position)
 {
@@ -547,7 +547,7 @@ void cSimpleCamera::setOrientation(const tQuaternion& orientation)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_setPose);
+INCLUDE_ASM("camera/all_in_one_camera", setPose__13cSimpleCameraRC5tPose);
 #ifdef SKIP_ASM
 void cSimpleCamera::setPose(const tPose& pose)
 {
@@ -557,7 +557,7 @@ void cSimpleCamera::setPose(const tPose& pose)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_setFOV);
+INCLUDE_ASM("camera/all_in_one_camera", setFOV__13cSimpleCameraf);
 #ifdef SKIP_ASM
 void cSimpleCamera::setFOV(float fov)
 {
@@ -566,7 +566,7 @@ void cSimpleCamera::setFOV(float fov)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_setMaxFar);
+INCLUDE_ASM("camera/all_in_one_camera", setMaxFar__13cSimpleCameraf);
 #ifdef SKIP_ASM
 void cSimpleCamera::setMaxFar(float maxFar)
 {
@@ -575,7 +575,7 @@ void cSimpleCamera::setMaxFar(float maxFar)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_setMinNear);
+INCLUDE_ASM("camera/all_in_one_camera", setMinNear__13cSimpleCameraf);
 #ifdef SKIP_ASM
 void cSimpleCamera::setMinNear(float minNear)
 {
@@ -584,7 +584,7 @@ void cSimpleCamera::setMinNear(float minNear)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_setMaxFOV);
+INCLUDE_ASM("camera/all_in_one_camera", setMaxFOV__13cSimpleCameraf);
 #ifdef SKIP_ASM
 void cSimpleCamera::setMaxFOV(float maxFOV)
 {
@@ -593,7 +593,7 @@ void cSimpleCamera::setMaxFOV(float maxFOV)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCamera_getCurrentController);
+INCLUDE_ASM("camera/all_in_one_camera", getCurrentController__7cCamera);
 #ifdef SKIP_ASM
 cCameraController* cCamera::getCurrentController()
 {
@@ -602,7 +602,7 @@ cCameraController* cCamera::getCurrentController()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCamera_getManualController);
+INCLUDE_ASM("camera/all_in_one_camera", getManualController__7cCamera);
 #ifdef SKIP_ASM
 cManualCameraController* cCamera::getManualController()
 {
@@ -611,7 +611,7 @@ cManualCameraController* cCamera::getManualController()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCamera_getChaseController);
+INCLUDE_ASM("camera/all_in_one_camera", getChaseController__7cCamera);
 #ifdef SKIP_ASM
 cChaseCameraController* cCamera::getChaseController()
 {
@@ -620,7 +620,7 @@ cChaseCameraController* cCamera::getChaseController()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCamera_getScriptController);
+INCLUDE_ASM("camera/all_in_one_camera", getScriptController__7cCamera);
 #ifdef SKIP_ASM
 cScriptCameraController* cCamera::getScriptController()
 {
@@ -629,7 +629,7 @@ cScriptCameraController* cCamera::getScriptController()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCamera_isStreamReady);
+INCLUDE_ASM("camera/all_in_one_camera", isStreamReady__7cCamera);
 #ifdef SKIP_ASM
 bool cCamera::isStreamReady()
 {
@@ -638,7 +638,7 @@ bool cCamera::isStreamReady()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cCamera_getStreamFocusID);
+INCLUDE_ASM("camera/all_in_one_camera", getStreamFocusID__7cCamera);
 #ifdef SKIP_ASM
 eStreamFocusID cCamera::getStreamFocusID()
 {
@@ -647,7 +647,7 @@ eStreamFocusID cCamera::getStreamFocusID()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cRiderCameraTarget_setRider);
+INCLUDE_ASM("camera/all_in_one_camera", setRider__18cRiderCameraTargetP6cRider);
 #ifdef SKIP_ASM
 void cRiderCameraTarget::setRider(cRider* rider)
 {
@@ -656,7 +656,7 @@ void cRiderCameraTarget::setRider(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cRiderCameraTarget_getRider);
+INCLUDE_ASM("camera/all_in_one_camera", getRider__18cRiderCameraTarget);
 #ifdef SKIP_ASM
 cRider* cRiderCameraTarget::getRider()
 {
@@ -665,7 +665,7 @@ cRider* cRiderCameraTarget::getRider()
 #endif
 
 //100%
-INCLUDE_ASM("camera/all_in_one_camera", cLookAtChaseAlgorithm_verify);
+INCLUDE_ASM("camera/all_in_one_camera", verify__21cLookAtChaseAlgorithm);
 #ifdef SKIP_ASM
 /** Every step ends with it: an eye that has ended up on the rider, or nowhere, starts again behind them. */
 void cLookAtChaseAlgorithm::verify()

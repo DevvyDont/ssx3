@@ -57,35 +57,34 @@ CHECK_SIZE(cCameraTarget, 0x4);
 struct cRiderCameraTarget : public cCameraTarget {
     cRider* Rider;                      // 0x4
 
-    void setRider(cRider* rider) __asm__("cRiderCameraTarget_setRider");
-    cRider* getRider() __asm__("cRiderCameraTarget_getRider");
-    virtual t4Vector getPosition() const __asm__("cRiderCameraTarget_getPosition");
-    virtual tQuaternion getRotation() const __asm__("cRiderCameraTarget_getRotation");
-    virtual t4Vector getVelocity() const __asm__("cRiderCameraTarget_getVelocity");
-    virtual t4Vector getFront() const __asm__("cRiderCameraTarget_getFront");
-    virtual t4Vector getSide() const __asm__("cRiderCameraTarget_getSide");
-    virtual t4Vector getUp() const __asm__("cRiderCameraTarget_getUp");
-    virtual float getLean() const __asm__("cRiderCameraTarget_getLean__FPv");
-    virtual t4Vector getNormal() const __asm__("cRiderCameraTarget_getNormal");
-    virtual t4Vector getLastGroundNormal() const __asm__("cRiderCameraTarget_getLastGroundNormal");
-    virtual const t4Vector& getHandplantSplineTangent() const
-        __asm__("cRiderCameraTarget_getHandplantSplineTangent__FPv");
-    virtual const t4Vector& getHandplantTarget() const __asm__("cRiderCameraTarget_getHandplantTarget__FPv");
-    virtual float getTotalAirTime() const __asm__("cRiderCameraTarget_getTotalAirTime__FPv");
-    virtual float getRemainingAirTime() const __asm__("cRiderCameraTarget_getRemainingAirTime");
-    virtual const t4Vector& getApexPos() const __asm__("cRiderCameraTarget_getApexPos__FPv");
-    virtual float getApexTime() const __asm__("cRiderCameraTarget_getApexTime");
-    virtual const t4Vector& getHalfPipeNormal() const __asm__("cRiderCameraTarget_getHalfPipeNormal__FPv");
-    virtual float getBoostWarp() const __asm__("cRiderCameraTarget_getBoostWarp__FPv");
-    virtual float getCrouch() const __asm__("cRiderCameraTarget_getCrouch__FPv");
-    virtual bool isAirPredictorDone() const __asm__("cRiderCameraTarget_isAirPredictorDone");
-    virtual eSurfaceType getSurfaceType() const __asm__("cRiderCameraTarget_getSurfaceType__FPv");
-    virtual float getVerticalJump() const __asm__("cRiderCameraTarget_getVerticalJump__FPv");
-    virtual bool didPop() const __asm__("cRiderCameraTarget_didPop__FPv");
-    virtual float getLandingAngle() const __asm__("cRiderCameraTarget_getLandingAngle");
-    virtual bool isRidingFlexRail() const __asm__("cRiderCameraTarget_isRidingFlexRail__FPv");
-    virtual const t4Vector& getLandingNormal() const __asm__("cRiderCameraTarget_getLandingNormal__FPv");
-    virtual const t4Vector& getLandingVelocity() const __asm__("cRiderCameraTarget_getLandingVelocity__FPv");
+    void setRider(cRider* rider);
+    cRider* getRider();
+    virtual t4Vector getPosition() const;
+    virtual tQuaternion getRotation() const;
+    virtual t4Vector getVelocity() const;
+    virtual t4Vector getFront() const;
+    virtual t4Vector getSide() const;
+    virtual t4Vector getUp() const;
+    virtual float getLean() const;
+    virtual t4Vector getNormal() const;
+    virtual t4Vector getLastGroundNormal() const;
+    virtual const t4Vector& getHandplantSplineTangent() const;
+    virtual const t4Vector& getHandplantTarget() const;
+    virtual float getTotalAirTime() const;
+    virtual float getRemainingAirTime() const;
+    virtual const t4Vector& getApexPos() const;
+    virtual float getApexTime() const;
+    virtual const t4Vector& getHalfPipeNormal() const;
+    virtual float getBoostWarp() const;
+    virtual float getCrouch() const;
+    virtual bool isAirPredictorDone() const;
+    virtual eSurfaceType getSurfaceType() const;
+    virtual float getVerticalJump() const;
+    virtual bool didPop() const;
+    virtual float getLandingAngle() const;
+    virtual bool isRidingFlexRail() const;
+    virtual const t4Vector& getLandingNormal() const;
+    virtual const t4Vector& getLandingVelocity() const;
 };
 
 CHECK_OFFSET(cRiderCameraTarget, Rider, 0x4);
@@ -106,29 +105,28 @@ struct cSimpleCamera {
     t4Vector Direction;                 // 0x80
     // 0x90 the vtable pointer
 
-    cSimpleCamera() __asm__("cSimpleCamera_cSimpleCamera");
+    cSimpleCamera();
     virtual ~cSimpleCamera() {}                                                                     // 1
-    virtual void init(float v, float nearPlane, float farPlane, int riderIndex) __asm__("cSimpleCamera_init"); // 2
-    virtual void update() __asm__("cSimpleCamera_update__FPv");                                     // 3
-    void updateCamMat() __asm__("cSimpleCamera_updateCamMat");
-    void setupCamWithPosAndTarget(const t4Vector& camPos, const t4Vector& camTargetPos)
-        __asm__("cSimpleCamera_setupCamWithPosAndTarget");
-    float getHeading() __asm__("cSimpleCamera_getHeading");
-    float getPitch() __asm__("cSimpleCamera_getPitch");
-    float getFOV() __asm__("cSimpleCamera_getFOV");
-    float getNear() __asm__("cSimpleCamera_getNear");
-    float getFar() __asm__("cSimpleCamera_getFar");
-    const t4Matrix& getCamMat() __asm__("cSimpleCamera_getCamMat");
-    const t4Vector& getPosition() __asm__("cSimpleCamera_getPosition");
-    const tPose& getPose() __asm__("cSimpleCamera_getPose");
-    const t4Vector& getDirection() __asm__("cSimpleCamera_getDirection");
-    void setFOV(float fov) __asm__("cSimpleCamera_setFOV");
-    void setMaxFOV(float maxFOV) __asm__("cSimpleCamera_setMaxFOV");
-    void setMinNear(float minNear) __asm__("cSimpleCamera_setMinNear");
-    void setMaxFar(float maxFar) __asm__("cSimpleCamera_setMaxFar");
-    void setPosition(const t4Vector& position) __asm__("cSimpleCamera_setPosition");
+    virtual void init(float v, float nearPlane, float farPlane, int riderIndex); // 2
+    virtual void update();                                     // 3
+    void updateCamMat();
+    void setupCamWithPosAndTarget(const t4Vector& camPos, const t4Vector& camTargetPos);
+    float getHeading();
+    float getPitch();
+    float getFOV();
+    float getNear();
+    float getFar();
+    const t4Matrix& getCamMat();
+    const t4Vector& getPosition();
+    const tPose& getPose();
+    const t4Vector& getDirection();
+    void setFOV(float fov);
+    void setMaxFOV(float maxFOV);
+    void setMinNear(float minNear);
+    void setMaxFar(float maxFar);
+    void setPosition(const t4Vector& position);
     void setOrientation(const tQuaternion& orientation) __asm__("cSimpleCamera_setOrientation");
-    void setPose(const tPose& pose) __asm__("cSimpleCamera_setPose");
+    void setPose(const tPose& pose);
 };
 
 CHECK_OFFSET(cSimpleCamera, View, 0x00);
@@ -170,30 +168,30 @@ struct cCamera : public cSimpleCamera {
     bool UsingSafePositionLastFrame;    // 0x4A0
     bool LastSafePositionInvalid;       // 0x4A4
 
-    cCamera(int viewIndex) __asm__("cCamera_cCamera");
+    cCamera(int viewIndex);
     ~cCamera();
-    virtual void init(float v, float nearPlane, float farPlane, int riderIndex) __asm__("cCamera_init");
-    virtual void update() __asm__("cCamera_update");
+    virtual void init(float v, float nearPlane, float farPlane, int riderIndex);
+    virtual void update();
     void setCurrentController(eCamControllerType type) __asm__("cCamera_setCurrentController");
-    void switchChaseControllerTargetRider(cRider* rider) __asm__("cCamera_switchChaseControllerTargetRider");
-    void snapResultAlgorithm() __asm__("cCamera_snapResultAlgorithm__FPv");
+    void switchChaseControllerTargetRider(cRider* rider);
+    void snapResultAlgorithm();
     void shakeCamera(eCamShakeType type, float arbitraryScalar, float sourceDistance) __asm__("cCamera_shakeCamera");
-    void applyCameraShake() __asm__("cCamera_applyCameraShake");
-    void avoidGround() __asm__("cCamera_avoidGround");
-    void updateCamMat() __asm__("cCamera_updateCamMat");
-    void updateStreamFocus() __asm__("cCamera_updateStreamFocus");
-    cCameraController* getCurrentController() __asm__("cCamera_getCurrentController");
-    cManualCameraController* getManualController() __asm__("cCamera_getManualController");
-    cChaseCameraController* getChaseController() __asm__("cCamera_getChaseController");
-    cScriptCameraController* getScriptController() __asm__("cCamera_getScriptController");
-    bool isStreamReady() __asm__("cCamera_isStreamReady");
-    eStreamFocusID getStreamFocusID() __asm__("cCamera_getStreamFocusID");
+    void applyCameraShake();
+    void avoidGround();
+    void updateCamMat();
+    void updateStreamFocus();
+    cCameraController* getCurrentController();
+    cManualCameraController* getManualController();
+    cChaseCameraController* getChaseController();
+    cScriptCameraController* getScriptController();
+    bool isStreamReady();
+    eStreamFocusID getStreamFocusID();
 
     // For the cameras of every view.
-    static void resetChaseControllerSwitches() __asm__("cCamera_resetChaseControllerSwitches");
-    static void invalidateSafePosition() __asm__("cCamera_invalidateSafePosition"); // (the first view's only)
-    static void snapChaseControllers() __asm__("cCamera_snapChaseControllers");
-    static void onRestart() __asm__("cCamera_onRestart");
+    static void resetChaseControllerSwitches();
+    static void invalidateSafePosition(); // (the first view's only)
+    static void snapChaseControllers();
+    static void onRestart();
 };
 
 CHECK_OFFSET(cCamera, Controller, 0x0A0);

@@ -886,7 +886,7 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_DrawDistance);
  * Returns the draw distance for render state @p i.
  *
  * Calls virtual slot 6 of the state's world-painter query object m_query[0] (+0x0) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cCamera_updateCamMat clamps the far plane to it and
+ * 0xF0-byte rows) and returns the value it points to. cCamera::updateCamMat clamps the far plane to it and
  * cVisualEffectsMan_commonUpdate stores it.
  *
  * @param i  the render state (view) index

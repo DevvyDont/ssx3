@@ -14,7 +14,7 @@
 #include "bx/memory.h"
 
 //100%
-INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_cScriptCameraController);
+INCLUDE_ASM("camera/script/scriptcontroller", __23cScriptCameraControlleriP7cCamera);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 // PORT: operator_new__FUi takes (size, tag, flags, align) here.
@@ -25,7 +25,7 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_cScriptCam
  * Each ScriptObjCam (a cScriptObjCamera for the view) registers itself (InitScriptObject). Type 3, not active
  * (IsActive = 0).
  *
- * @param viewIndex  the view index (cCamera_cCamera passes it), handed to each ScriptObjCam
+ * @param viewIndex  the view index (cCamera::cCamera passes it), handed to each ScriptObjCam
  * @param camera     the owning cCamera
  */
 cScriptCameraController::cScriptCameraController(int viewIndex, cCamera* camera) : cCameraController(camera)
@@ -63,14 +63,14 @@ cScriptCameraController::~cScriptCameraController()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_addCamera);
+INCLUDE_ASM("camera/script/scriptcontroller", addCamera__23cScriptCameraControllerP16cScriptObjCamera);
 #ifdef SKIP_ASM
 /**
  * Creates the camera algorithm for a script camera object and adds it to the controller.
  *
  * The kind (eScriptCameraKind, cScriptPlayerEntity_GetType on the object's data) picks a manual, target, subject or
  * algorithmic script camera algorithm; other kinds are ignored. The algorithm is bound to the object, stored at its
- * +0x1C, added as owned (cScriptCameraController_addAlgorithm, probably addAlgorithm) and the controller becomes active (+0x18 = 1).
+ * +0x1C, added as owned (cScriptCameraController::addAlgorithm, probably addAlgorithm) and the controller becomes active (+0x18 = 1).
  *
  * @param cam  the script camera object (cScriptObjCamera)
  */
@@ -102,14 +102,14 @@ void cScriptCameraController::addCamera(cScriptObjCamera* cam)
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_removeCamera);
+INCLUDE_ASM("camera/script/scriptcontroller", removeCamera__23cScriptCameraControllerP16cScriptObjCamera);
 #ifdef SKIP_ASM
 /**
  * Removes a script camera's algorithm from the controller.
  *
- * Only when the flag at +0x18 is set (cScriptCameraController_addCamera sets it): finds the node of AlgorithmList whose
- * algorithm is the one stored at +0x1C of @p algo, removes it with cCameraAlgoList_remove, and clears the flag when the list
- * is then empty.
+ * Only when the flag at +0x18 is set (cScriptCameraController::addCamera sets it): finds the node of AlgorithmList
+ * whose algorithm is the one stored at +0x1C of @p algo, removes it with cCameraAlgoList::remove, and clears the flag
+ * when the list is then empty.
  *
  * @param algo  the script camera object (On Tour's cScriptObjCamera)
  */
@@ -131,12 +131,12 @@ void cScriptCameraController::removeCamera(cScriptObjCamera* algo)
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_addAlgorithm);
+INCLUDE_ASM("camera/script/scriptcontroller", addAlgorithm__23cScriptCameraControllerP16cCameraAlgorithmb);
 #ifdef SKIP_ASM
 /**
  * Adds a camera algorithm to the script controller's list with a full (1.0) blend.
  *
- * Calls cCameraAlgoList_insert on AlgorithmList (+0x8).
+ * Calls cCameraAlgoList::insert on AlgorithmList (+0x8).
  *
  * @param algo  the camera algorithm to add
  * @param deleteAlgorithmOnDestruction  nonzero if removing the node should also destroy the algorithm (On Tour)
@@ -148,15 +148,15 @@ void cScriptCameraController::addAlgorithm(cCameraAlgorithm* algo, bool deleteAl
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_update);
+INCLUDE_ASM("camera/script/scriptcontroller", update__23cScriptCameraController);
 #ifdef SKIP_ASM
-// The list nodes hold the algorithm as a cCameraAlgorithm*; reach cScriptAlgorithm_getScriptObj through this alias.
+// The list nodes hold the algorithm as a cCameraAlgorithm*; reach cScriptAlgorithm::getScriptObj through this alias.
 
 /**
  * Updates the blend weight of each script camera algorithm and runs it.
  *
  * For each node the weight is smoothstep(t) = 3t^2 - 2t^3 (capped at 1) of the time at +0x18 of the object
- * cScriptAlgorithm_getScriptObj returns for the algorithm; then virtual slot 5 runs the algorithm.
+ * cScriptAlgorithm::getScriptObj returns for the algorithm; then virtual slot 5 runs the algorithm.
  */
 void cScriptCameraController::update()
 {

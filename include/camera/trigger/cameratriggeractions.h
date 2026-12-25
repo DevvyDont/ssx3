@@ -15,14 +15,14 @@
 // Sizes [R]: get_camaction (camera/trigger/cameratriggervolumes, 0x1712B0) allocates cMemMan_alloc(0x10 / 0x34 / 0x20 /
 // 0x8, tag), builds each action inline (cCTAction vtable cCTAction_vtbl first, then the derived vtable, then Type and the
 // defaults) and reads its data (get_cCTActionBoundedCam / get_cCTActionSpline). Retail vtables (1 slot each, purge):
-// cCTActionBoundedCam_vtbl cCTActionBoundedCam (cCTActionBoundedCam_purge), cCTActionSpline_vtbl cCTActionSpline (cCTActionSpline_purge).
+// cCTActionBoundedCam_vtbl cCTActionBoundedCam (cCTActionBoundedCam::purge), cCTActionSpline_vtbl cCTActionSpline (cCTActionSpline::purge).
 //
 // Real C++ classes (`#pragma interface`; the equates after the classes bind g++'s vtable names to the retail tables;
 // get_camaction's inline construction is written with views in camera/trigger/cameratriggervolumes.cpp).
 // Member names, types and order are On Tour's (offsets equal retail's). Evidence tags:
 //   [R] get_camaction's inline construction and the allocation sizes;
 //   [U] how retail code uses the field: get_cCTActionBoundedCam / get_cCTActionSpline (stream reads), the purges,
-//       doTriggerAction, cBoundedAlgorithm_update / _snap (camera/trigger/triggeralgorithms.h BoundAction),
+//       doTriggerAction, cBoundedAlgorithm::update / _snap (camera/trigger/triggeralgorithms.h BoundAction),
 //       cChaseCameraController_createChaseAlgorithmBlend (camera/cameracontroller.cpp);
 //   [O] SSX On Tour's DWARF (cCTAction 0x8, cCTActionBoundedCam 0x34, cCTActionSpline 0x20).
 // No [P]: no paired preview method reads a field.
@@ -61,7 +61,7 @@ enum eCTSwitchType {
     eCTSwitchSPOKE = 68, eCTSwitchSUPERPIPE = 69, eCTSwitchPOST_RACE_1 = 70, eCTSwitchPOST_RACE_2 = 71,
     eCTSwitchPOST_RACE_3 = 72, eCTSwitchPOST_RACE_4 = 73, eCTSwitchPOST_RACE_5 = 74, eCTSwitchPOST_RACE_6 = 75
 };
-// cCTActionBoundedCam::TargetType. [O] On Tour's enum eCTTargetType, names and values; [U] cBoundedAlgorithm_update /
+// cCTActionBoundedCam::TargetType. [O] On Tour's enum eCTTargetType, names and values; [U] cBoundedAlgorithm::update /
 // snap look at TargetPoint for eCTTargetPoint.
 enum eCTTargetType { eCTTargetRider = 0, eCTTargetPoint = 1, eCTTargetInstance = 2 };
 
@@ -75,7 +75,7 @@ struct cCTAction {
     // vptr at 0x04: [R] cCTAction_vtbl (slot 1 purge)
 
     // Slot 1: releases what the action owns before the trigger list frees it (cCameraTriggerList::reset).
-    virtual void purge() __asm__("cCTAction_purge__FPv");
+    virtual void purge();
 #if !RETAIL_VTABLES
     // Host constructors (camera/trigger/cameratriggervolumes: get_camaction builds the actions inline on the PS2).
     cCTAction();
@@ -108,12 +108,12 @@ CHECK_SIZE(cCTActionSwitchCam, 0x10);
 struct cCTActionBoundedCam : cCTAction {
     // inherited from cCTAction (0x00-0x07): Type ([R] 1 = eCTActionBoundedCam; [U] get_cCTActionBoundedCam stores 1
     // again; doTriggerAction switches on it), the vptr (0x04: [R] cCTAction_vtbl, then cCTActionBoundedCam_vtbl)
-    cCTBoundObj* BoundObj;      // 0x08 [O]; [R] 0 (sw $0); [U] cCTActionBoundedCam_purge deletes it (lw);
-                                //      cBoundedAlgorithm_update / _snap call its limitPoint (slot 6 of its vtable at
+    cCTBoundObj* BoundObj;      // 0x08 [O]; [R] 0 (sw $0); [U] cCTActionBoundedCam::purge deletes it (lw);
+                                //      cBoundedAlgorithm::update / _snap call its limitPoint (slot 6 of its vtable at
                                 //      +0x24); createChaseAlgorithmBlend tests its Type (+0x28) for a line (2)
     float BlendTime;            // 0x0C [O]; [R] 1.0f (swc1); [U] get_cCTActionBoundedCam (get_float); doTriggerAction:
                                 //      blend rate 1 / (BlendTime x 60)
-    float IdealDist;            // 0x10 [O]; [R] 400.0f; [U] get (get_float); cBoundedAlgorithm_update / _snap copy it
+    float IdealDist;            // 0x10 [O]; [R] 400.0f; [U] get (get_float); cBoundedAlgorithm::update / _snap copy it
                                 //      to IdealDist (lwc1)
     float FieldOfView;          // 0x14 [O]; [R] pi/6 (0.5236f); [U] get; update / snap copy it to View (lwc1)
     float HeightOffset;         // 0x18 [O]; [R] 70.0f; [U] get; update / snap copy it to HeightOffset (lwc1)
@@ -125,7 +125,7 @@ struct cCTActionBoundedCam : cCTAction {
                                 //      look at it when TargetType is 1 (lwc1 0x28/0x2C/0x30)
 
     // The cCTAction virtual (cCTActionBoundedCam_vtbl slot 1): deletes BoundObj.
-    virtual void purge() __asm__("cCTActionBoundedCam_purge");
+    virtual void purge();
 #if !RETAIL_VTABLES
     cCTActionBoundedCam();      // host only (get_camaction builds it inline on the PS2)
 #endif /* !RETAIL_VTABLES */
@@ -147,8 +147,8 @@ RETAIL_VTABLE_ALIAS("_vt$19cCTActionBoundedCam", "cCTActionBoundedCam_vtbl")
 struct cCTActionSpline : cCTAction {
     // inherited from cCTAction (0x00-0x07): Type ([R] 2 = eCTActionSpline; [U] get_cCTActionSpline stores 2 again;
     // doTriggerAction), the vptr (0x04: [R] cCTAction_vtbl, then cCTActionSpline_vtbl)
-    cCTSpline* Spline;          // 0x08 [O]; [R] 0 (sw $0); [U] cCTActionSpline_purge deletes it (lw);
-                                //      createChaseAlgorithmBlend passes it to cCTSpline_worldPoint (points 0..3)
+    cCTSpline* Spline;          // 0x08 [O]; [R] 0 (sw $0); [U] cCTActionSpline::purge deletes it (lw);
+                                //      createChaseAlgorithmBlend passes it to cCTSpline::worldPoint (points 0..3)
     float BlendTime;            // 0x0C [O]; [R] 1.0f (swc1); [U] get_cCTActionSpline (get_float); doTriggerAction
     float FieldOfView;          // 0x10 [O]; [R] pi/6 (0.5236f); [U] get; createChaseAlgorithmBlend: the
                                 //      cSplineCamAlgorithm ctor's fov
@@ -157,7 +157,7 @@ struct cCTActionSpline : cCTAction {
     float HeightOffset;         // 0x1C [O]; [R] 0 (sw $0); [U] get; the ctor's heightOffset
 
     // The cCTAction virtual (cCTActionSpline_vtbl slot 1): deletes Spline.
-    virtual void purge() __asm__("cCTActionSpline_purge");
+    virtual void purge();
 #if !RETAIL_VTABLES
     cCTActionSpline();          // host only (get_camaction builds it inline on the PS2)
 #endif /* !RETAIL_VTABLES */

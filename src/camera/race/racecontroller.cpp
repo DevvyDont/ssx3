@@ -19,7 +19,7 @@ const eCamAlgoType kPreferredChaseAlgorithm = CAMERA_ALGORITHM_CHASE_DEFAULT_3;
 const float kBlendTime_POST_RACE_1 = 0.9924508f; // seconds
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_switchCamera_HardReset);
+INCLUDE_ASM("camera/race/racecontroller", switchCamera_HardReset__22cChaseCameraControlleri);
 #ifdef SKIP_ASM
 /** Forgets everything but the player's choice. */
 void cChaseCameraController::switchCamera_HardReset(int viewIndex)
@@ -39,7 +39,7 @@ void cChaseCameraController::switchCamera_HardReset(int viewIndex)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_cChaseCameraController);
+INCLUDE_ASM("camera/race/racecontroller", __22cChaseCameraControlleriP7cCamera);
 #ifdef SKIP_ASM
 cChaseCameraController::cChaseCameraController(int viewIndex, cCamera* camera) : cCameraController(camera)
 {
@@ -60,7 +60,7 @@ cChaseCameraController::~cChaseCameraController()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_setTarget);
+INCLUDE_ASM("camera/race/racecontroller", setTarget__22cChaseCameraControllerP18cRiderCameraTarget);
 #ifdef SKIP_ASM
 /** The controller owns the target from now on. */
 void cChaseCameraController::setTarget(cRiderCameraTarget* target)
@@ -72,7 +72,7 @@ void cChaseCameraController::setTarget(cRiderCameraTarget* target)
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_getRider);
+INCLUDE_ASM("camera/race/racecontroller", getRider__22cChaseCameraController);
 #ifdef SKIP_ASM
 cRider* cChaseCameraController::getRider()
 {
@@ -81,7 +81,7 @@ cRider* cChaseCameraController::getRider()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_processInput);
+INCLUDE_ASM("camera/race/racecontroller", processInput__22cChaseCameraController);
 #ifdef SKIP_ASM
 /** Starts the slow camera with a handplant and ends it when the rider is fast again. */
 void cChaseCameraController::processInput()
@@ -107,7 +107,7 @@ void cChaseCameraController::processInput()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_update);
+INCLUDE_ASM("camera/race/racecontroller", update__22cChaseCameraController);
 #ifdef SKIP_ASM
 // rateslide (bx/bxutil.h) to 0.
 static inline float slideToZero(float val, float step)
@@ -165,7 +165,7 @@ void cChaseCameraController::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_addAlgorithm);
+INCLUDE_ASM("camera/race/racecontroller", addAlgorithm__22cChaseCameraControllerP16cCameraAlgorithmf);
 #ifdef SKIP_ASM
 /** Blends to algo; a blendRate of 1 cuts. */
 void cChaseCameraController::addAlgorithm(cCameraAlgorithm* algo, float blendRate)
@@ -195,7 +195,7 @@ void cChaseCameraController::switchCamera_UserChange(eCamAlgoType type)
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_switchCamera_EndReplay);
+INCLUDE_ASM("camera/race/racecontroller", switchCamera_EndReplay__22cChaseCameraController);
 #ifdef SKIP_ASM
 void cChaseCameraController::switchCamera_EndReplay()
 {
@@ -254,7 +254,7 @@ void cChaseCameraController::switchCamera_Volume(eCamAlgoType type, cCTAction* a
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_switchCamera_Chapter);
+INCLUDE_ASM("camera/race/racecontroller", switchCamera_Chapter__22cChaseCameraController);
 #ifdef SKIP_ASM
 /** A replay jumped to another place. */
 void cChaseCameraController::switchCamera_Chapter()
@@ -269,7 +269,7 @@ void cChaseCameraController::switchCamera_Chapter()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_switchCamera_SoftReset);
+INCLUDE_ASM("camera/race/racecontroller", switchCamera_SoftReset__22cChaseCameraController);
 #ifdef SKIP_ASM
 void cChaseCameraController::switchCamera_SoftReset()
 {
@@ -284,7 +284,7 @@ void cChaseCameraController::switchCamera_SoftReset()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_switchCamera_Restart);
+INCLUDE_ASM("camera/race/racecontroller", switchCamera_Restart__22cChaseCameraController);
 #ifdef SKIP_ASM
 void cChaseCameraController::switchCamera_Restart()
 {
@@ -294,7 +294,7 @@ void cChaseCameraController::switchCamera_Restart()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_switchCamera_Slow);
+INCLUDE_ASM("camera/race/racecontroller", switchCamera_Slow__22cChaseCameraController);
 #ifdef SKIP_ASM
 void cChaseCameraController::switchCamera_Slow()
 {
@@ -307,7 +307,7 @@ void cChaseCameraController::switchCamera_Slow()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_switchCamera_EndSlow);
+INCLUDE_ASM("camera/race/racecontroller", switchCamera_EndSlow__22cChaseCameraController);
 #ifdef SKIP_ASM
 void cChaseCameraController::switchCamera_EndSlow()
 {
@@ -320,7 +320,7 @@ void cChaseCameraController::switchCamera_EndSlow()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_switchCamera_EndRace);
+INCLUDE_ASM("camera/race/racecontroller", switchCamera_EndRace__22cChaseCameraController);
 #ifdef SKIP_ASM
 void cChaseCameraController::switchCamera_EndRace()
 {
@@ -330,7 +330,7 @@ void cChaseCameraController::switchCamera_EndRace()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/racecontroller", cChaseCameraController_switchCamera_EndPostRace__FPv);
+INCLUDE_ASM("camera/race/racecontroller", switchCamera_EndPostRace__22cChaseCameraController);
 #ifdef SKIP_ASM
 void cChaseCameraController::switchCamera_EndPostRace()
 {

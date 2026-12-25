@@ -21,19 +21,19 @@
 #include "scripter/scriptdbobject.h"
 
 #ifdef SKIP_ASM
-extern "C" cScriptAlgorithm* cScriptManualAlgorithm_cScriptManualAlgorithm(cScriptManualAlgorithm* self);
-extern "C" cScriptAlgorithm* cScriptPointAlgorithm_cScriptPointAlgorithm(cScriptPointAlgorithm* self);
-extern "C" cScriptAlgorithm* cScriptTargetAlgorithm_cScriptTargetAlgorithm(cScriptTargetAlgorithm* self);
-extern "C" cScriptAlgorithm* cScriptRelativeAlgorithm_cScriptRelativeAlgorithm(cScriptRelativeAlgorithm* self);
+extern "C" cScriptAlgorithm* __22cScriptManualAlgorithm(cScriptManualAlgorithm* self);
+extern "C" cScriptAlgorithm* __21cScriptPointAlgorithm(cScriptPointAlgorithm* self);
+extern "C" cScriptAlgorithm* __22cScriptTargetAlgorithm(cScriptTargetAlgorithm* self);
+extern "C" cScriptAlgorithm* __24cScriptRelativeAlgorithm(cScriptRelativeAlgorithm* self);
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptAlgorithm_cScriptAlgorithm);
+INCLUDE_ASM("camera/script/scriptalgorithms", __16cScriptAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Constructs the generic script camera algorithm base: default view, script controller of the first view.
  *
- * The cCameraAlgorithm part takes the default view (cCameraAlgorithm_getDefaultView), near 10 and far 30000; then the
+ * The cCameraAlgorithm part takes the default view (cCameraAlgorithm::getDefaultView), near 10 and far 30000; then the
  * type (+0xC) CAMERA_ALGORITHM_SCRIPT_GENERIC (0x55), no script object (+0x14), the controller (+0x18) from the first
  * view camera's script controller (+0xAC) and the target (+0x20) t4vect_Origin.
  */
@@ -50,7 +50,7 @@ cScriptAlgorithm::cScriptAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptAlgorithm_setScriptObj__FPvi);
+INCLUDE_ASM("camera/script/scriptalgorithms", setScriptObj__16cScriptAlgorithmP16cScriptObjCamera);
 #ifdef SKIP_ASM
 /**
  * Sets the script camera object an algorithm follows.
@@ -66,12 +66,12 @@ void cScriptAlgorithm::setScriptObj(cScriptObjCamera* val)
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptAlgorithm_getScriptObj__FPv);
+INCLUDE_ASM("camera/script/scriptalgorithms", getScriptObj__16cScriptAlgorithm);
 #ifdef SKIP_ASM
 /**
- * Returns a script camera algorithm's script object (+0x14, set by cScriptAlgorithm_setScriptObj__FPvi).
+ * Returns a script camera algorithm's script object (+0x14, set by cScriptAlgorithm::setScriptObj).
  *
- * @return the script object (On Tour's cScriptObjCamera*); cScriptCameraController_update reads its time at +0x18
+ * @return the script object (On Tour's cScriptObjCamera*); cScriptCameraController::update reads its time at +0x18
  */
 cScriptObjCamera* cScriptAlgorithm::getScriptObj()
 {
@@ -80,7 +80,7 @@ cScriptObjCamera* cScriptAlgorithm::getScriptObj()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptManualAlgorithm_cScriptManualAlgorithm);
+INCLUDE_ASM("camera/script/scriptalgorithms", __22cScriptManualAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Constructs a manual script camera algorithm (camera at a scripted position and orientation): on top of the
@@ -98,12 +98,12 @@ cScriptManualAlgorithm::cScriptManualAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptManualAlgorithm_snap);
+INCLUDE_ASM("camera/script/scriptalgorithms", snap__22cScriptManualAlgorithmi);
 #ifdef SKIP_ASM
 /**
  * Snaps the camera into place by running a full update at once.
  *
- * Calls the object's virtual update() (vtable slot 5, cScriptManualAlgorithm_update).
+ * Calls the object's virtual update() (vtable slot 5, cScriptManualAlgorithm::update).
  */
 void cScriptManualAlgorithm::snap(int)
 {
@@ -112,12 +112,12 @@ void cScriptManualAlgorithm::snap(int)
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptManualAlgorithm_snapCurrent);
+INCLUDE_ASM("camera/script/scriptalgorithms", snapCurrent__22cScriptManualAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Snaps the camera onto its current subject: calls the virtual snap() with subject 0.
  *
- * Calls vtable slot 3 (cScriptManualAlgorithm_snap) with 0 as the subject id (cCameraAlgorithm::snap's argument in On
+ * Calls vtable slot 3 (cScriptManualAlgorithm::snap) with 0 as the subject id (cCameraAlgorithm::snap's argument in On
  * Tour), which the script algorithm's snap ignores.
  */
 void cScriptManualAlgorithm::snapCurrent()
@@ -127,7 +127,7 @@ void cScriptManualAlgorithm::snapCurrent()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptManualAlgorithm_update);
+INCLUDE_ASM("camera/script/scriptalgorithms", update__22cScriptManualAlgorithm);
 #ifdef SKIP_ASM
 
 static inline float Length_169570(const t2Vector& v)
@@ -176,7 +176,7 @@ void cScriptManualAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptManualAlgorithm_getPose);
+INCLUDE_ASM("camera/script/scriptalgorithms", getPose__22cScriptManualAlgorithm);
 #ifdef SKIP_ASM
 
 static inline void RotAxis_9828(t4Matrix* m, const t4Vector& axis, float angle)
@@ -219,8 +219,8 @@ static inline void RotAxis_9828(t4Matrix* m, const t4Vector& axis, float angle)
  * Returns the camera pose: Position plus jitter, turned by Roll, Pitch and Heading.
  *
  * Starts from t4mat_Identity translated to Position (+0x30) plus the jitterer's (+0x74) positional jitter for Heading
- * (+0x44) and Pitch (+0x48) (cCameraJitterer_getPositionalJitter, On Tour cCameraJitterer::getPositionalJitter), then rotates it about
- * t4vect_XAxis by Roll (+0x40) plus cCameraJitterer_getRollJitter, about t4vect_YAxis by -Pitch and about t4vect_ZAxis
+ * (+0x44) and Pitch (+0x48) (cCameraJitterer::getPositionalJitter, On Tour cCameraJitterer::getPositionalJitter), then rotates it about
+ * t4vect_XAxis by Roll (+0x40) plus cCameraJitterer::getRollJitter, about t4vect_YAxis by -Pitch and about t4vect_ZAxis
  * by Heading, and splits the matrix into a position and a rotation quaternion with tPose::tPose. The four script
  * algorithms share this body; only the jitterer offset differs.
  *
@@ -239,7 +239,7 @@ tPose cScriptManualAlgorithm::getPose()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptPointAlgorithm_cScriptPointAlgorithm);
+INCLUDE_ASM("camera/script/scriptalgorithms", __21cScriptPointAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Constructs a point script camera algorithm (camera at a scripted point): on top of the cScriptAlgorithm part and the
@@ -257,12 +257,12 @@ cScriptPointAlgorithm::cScriptPointAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptPointAlgorithm_snap);
+INCLUDE_ASM("camera/script/scriptalgorithms", snap__21cScriptPointAlgorithmi);
 #ifdef SKIP_ASM
 /**
  * Snaps the camera into place by running a full update at once.
  *
- * Calls the object's virtual update() (vtable slot 5, cScriptPointAlgorithm_update).
+ * Calls the object's virtual update() (vtable slot 5, cScriptPointAlgorithm::update).
  */
 void cScriptPointAlgorithm::snap(int)
 {
@@ -271,12 +271,12 @@ void cScriptPointAlgorithm::snap(int)
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptPointAlgorithm_snapCurrent);
+INCLUDE_ASM("camera/script/scriptalgorithms", snapCurrent__21cScriptPointAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Snaps the camera onto its current subject: calls the virtual snap() with subject 0.
  *
- * Calls vtable slot 3 (cScriptPointAlgorithm_snap) with 0 as the subject id (cCameraAlgorithm::snap's argument in On
+ * Calls vtable slot 3 (cScriptPointAlgorithm::snap) with 0 as the subject id (cCameraAlgorithm::snap's argument in On
  * Tour), which the script algorithm's snap ignores.
  */
 void cScriptPointAlgorithm::snapCurrent()
@@ -286,7 +286,7 @@ void cScriptPointAlgorithm::snapCurrent()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptPointAlgorithm_update);
+INCLUDE_ASM("camera/script/scriptalgorithms", update__21cScriptPointAlgorithm);
 #ifdef SKIP_ASM
 
 /**
@@ -334,7 +334,7 @@ void cScriptPointAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptPointAlgorithm_getPose);
+INCLUDE_ASM("camera/script/scriptalgorithms", getPose__21cScriptPointAlgorithm);
 #ifdef SKIP_ASM
 
 static inline void RotAxis_9F88(t4Matrix* m, const t4Vector& axis, float angle)
@@ -377,8 +377,8 @@ static inline void RotAxis_9F88(t4Matrix* m, const t4Vector& axis, float angle)
  * Returns the camera pose: Position plus jitter, turned by Roll, Pitch and Heading.
  *
  * Starts from t4mat_Identity translated to Position (+0x30) plus the jitterer's (+0x74) positional jitter for Heading
- * (+0x44) and Pitch (+0x48) (cCameraJitterer_getPositionalJitter, On Tour cCameraJitterer::getPositionalJitter), then rotates it about
- * t4vect_XAxis by Roll (+0x40) plus cCameraJitterer_getRollJitter, about t4vect_YAxis by -Pitch and about t4vect_ZAxis
+ * (+0x44) and Pitch (+0x48) (cCameraJitterer::getPositionalJitter, On Tour cCameraJitterer::getPositionalJitter), then rotates it about
+ * t4vect_XAxis by Roll (+0x40) plus cCameraJitterer::getRollJitter, about t4vect_YAxis by -Pitch and about t4vect_ZAxis
  * by Heading, and splits the matrix into a position and a rotation quaternion with tPose::tPose. The four script
  * algorithms share this body; only the jitterer offset differs.
  *
@@ -397,7 +397,7 @@ tPose cScriptPointAlgorithm::getPose()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptTargetAlgorithm_cScriptTargetAlgorithm);
+INCLUDE_ASM("camera/script/scriptalgorithms", __22cScriptTargetAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Constructs a target script camera algorithm (camera looking at a scripted subject): on top of the cScriptAlgorithm
@@ -415,12 +415,12 @@ cScriptTargetAlgorithm::cScriptTargetAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptTargetAlgorithm_snap);
+INCLUDE_ASM("camera/script/scriptalgorithms", snap__22cScriptTargetAlgorithmi);
 #ifdef SKIP_ASM
 /**
  * Snaps the camera into place by running a full update at once.
  *
- * Calls the object's virtual update() (vtable slot 5, cScriptTargetAlgorithm_update).
+ * Calls the object's virtual update() (vtable slot 5, cScriptTargetAlgorithm::update).
  */
 void cScriptTargetAlgorithm::snap(int)
 {
@@ -429,12 +429,12 @@ void cScriptTargetAlgorithm::snap(int)
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptTargetAlgorithm_snapCurrent);
+INCLUDE_ASM("camera/script/scriptalgorithms", snapCurrent__22cScriptTargetAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Snaps the camera onto its current subject: calls the virtual snap() with subject 0.
  *
- * Calls vtable slot 3 (cScriptTargetAlgorithm_snap) with 0 as the subject id (cCameraAlgorithm::snap's argument in On
+ * Calls vtable slot 3 (cScriptTargetAlgorithm::snap) with 0 as the subject id (cCameraAlgorithm::snap's argument in On
  * Tour), which the script algorithm's snap ignores.
  */
 void cScriptTargetAlgorithm::snapCurrent()
@@ -444,7 +444,7 @@ void cScriptTargetAlgorithm::snapCurrent()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptTargetAlgorithm_update);
+INCLUDE_ASM("camera/script/scriptalgorithms", update__22cScriptTargetAlgorithm);
 #ifdef SKIP_ASM
 
 static inline t4Vector vec_16A510(char* p)
@@ -528,7 +528,7 @@ void cScriptTargetAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptTargetAlgorithm_getPose);
+INCLUDE_ASM("camera/script/scriptalgorithms", getPose__22cScriptTargetAlgorithm);
 #ifdef SKIP_ASM
 
 static inline void RotAxis_A868(t4Matrix* m, const t4Vector& axis, float angle)
@@ -571,8 +571,8 @@ static inline void RotAxis_A868(t4Matrix* m, const t4Vector& axis, float angle)
  * Returns the camera pose: Position plus jitter, turned by Roll, Pitch and Heading.
  *
  * Starts from t4mat_Identity translated to Position (+0x30) plus the jitterer's (+0x70) positional jitter for Heading
- * (+0x44) and Pitch (+0x48) (cCameraJitterer_getPositionalJitter, On Tour cCameraJitterer::getPositionalJitter), then rotates it about
- * t4vect_XAxis by Roll (+0x40) plus cCameraJitterer_getRollJitter, about t4vect_YAxis by -Pitch and about t4vect_ZAxis
+ * (+0x44) and Pitch (+0x48) (cCameraJitterer::getPositionalJitter, On Tour cCameraJitterer::getPositionalJitter), then rotates it about
+ * t4vect_XAxis by Roll (+0x40) plus cCameraJitterer::getRollJitter, about t4vect_YAxis by -Pitch and about t4vect_ZAxis
  * by Heading, and splits the matrix into a position and a rotation quaternion with tPose::tPose. The four script
  * algorithms share this body; only the jitterer offset differs.
  *
@@ -591,7 +591,7 @@ tPose cScriptTargetAlgorithm::getPose()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptRelativeAlgorithm_cScriptRelativeAlgorithm);
+INCLUDE_ASM("camera/script/scriptalgorithms", __24cScriptRelativeAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Constructs a relative script camera algorithm (camera placed relative to an algorithmic subject): on top of the
@@ -609,7 +609,7 @@ cScriptRelativeAlgorithm::cScriptRelativeAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptRelativeAlgorithm_snap);
+INCLUDE_ASM("camera/script/scriptalgorithms", snap__24cScriptRelativeAlgorithmi);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
 extern "C" void GetSSXCameraAlgorithmicFrame(void* cam, void* out);
@@ -646,8 +646,8 @@ static inline float Length_16AD98(const t2Vector& v)
  * -sin pitch) times optimalTargetDistance (+0x54). Finally the jitterer (+0x70) is updated with jitterFocus (+0x68) and
  * jitterRoll (+0x6C).
  *
- * Unlike cScriptRelativeAlgorithm_update it does not recompute Heading (+0x44) and Pitch (+0x48), so a getPose straight
- * after a snap still uses the old angles.
+ * Unlike cScriptRelativeAlgorithm::update it does not recompute Heading (+0x44) and Pitch (+0x48), so a getPose
+ * straight after a snap still uses the old angles.
  *
  */
 void cScriptRelativeAlgorithm::snap(int)
@@ -699,13 +699,13 @@ void cScriptRelativeAlgorithm::snap(int)
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptRelativeAlgorithm_snapCurrent);
+INCLUDE_ASM("camera/script/scriptalgorithms", snapCurrent__24cScriptRelativeAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Snaps the camera onto its current subject: calls the virtual snap() with subject 0.
  *
- * Calls vtable slot 3 (cScriptRelativeAlgorithm_snap) with 0 as the subject id (cCameraAlgorithm::snap's argument in On
- * Tour), which the script algorithm's snap ignores.
+ * Calls vtable slot 3 (cScriptRelativeAlgorithm::snap) with 0 as the subject id (cCameraAlgorithm::snap's argument in
+ * On Tour), which the script algorithm's snap ignores.
  */
 void cScriptRelativeAlgorithm::snapCurrent()
 {
@@ -714,7 +714,7 @@ void cScriptRelativeAlgorithm::snapCurrent()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptRelativeAlgorithm_update);
+INCLUDE_ASM("camera/script/scriptalgorithms", update__24cScriptRelativeAlgorithm);
 #ifdef SKIP_ASM
 static inline t4Vector vec_B180(const t4Vector& p)
 {
@@ -816,7 +816,7 @@ void cScriptRelativeAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/script/scriptalgorithms", cScriptRelativeAlgorithm_getPose);
+INCLUDE_ASM("camera/script/scriptalgorithms", getPose__24cScriptRelativeAlgorithm);
 #ifdef SKIP_ASM
 struct sM_B7B8 {
     float m[4][4];
@@ -887,8 +887,8 @@ static inline void RotAxis_B7B8(sM_B7B8* m, const t4Vector& axis, float angle)
  * Returns the camera pose: Position plus jitter, turned by Roll, Pitch and Heading.
  *
  * Starts from t4mat_Identity translated to Position (+0x30) plus the jitterer's (+0x70) positional jitter for Heading
- * (+0x44) and Pitch (+0x48) (cCameraJitterer_getPositionalJitter, On Tour cCameraJitterer::getPositionalJitter), then rotates it about
- * t4vect_XAxis by Roll (+0x40) plus cCameraJitterer_getRollJitter, about t4vect_YAxis by -Pitch and about t4vect_ZAxis
+ * (+0x44) and Pitch (+0x48) (cCameraJitterer::getPositionalJitter, On Tour cCameraJitterer::getPositionalJitter), then rotates it about
+ * t4vect_XAxis by Roll (+0x40) plus cCameraJitterer::getRollJitter, about t4vect_YAxis by -Pitch and about t4vect_ZAxis
  * by Heading, and splits the matrix into a position and a rotation quaternion with tPose::tPose. The four script
  * algorithms share this body; only the jitterer offset differs.
  *

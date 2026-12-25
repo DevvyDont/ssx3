@@ -42,7 +42,7 @@ const float kDefaultBackDist_DEFAULT_2 = 559.744f;          // snap
 const float kDefaultHeight_DEFAULT_2 = 300.0f;
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_2ChaseAlgorithm_cDEFAULT_2ChaseAlgorithm);
+INCLUDE_ASM("camera/race/directionchasealgo", __24cDEFAULT_2ChaseAlgorithm);
 #ifdef SKIP_ASM
 cDEFAULT_2ChaseAlgorithm::cDEFAULT_2ChaseAlgorithm()
 {
@@ -59,7 +59,7 @@ cDEFAULT_2ChaseAlgorithm::~cDEFAULT_2ChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_2ChaseAlgorithm_getRestDrop);
+INCLUDE_ASM("camera/race/directionchasealgo", getRestDrop__24cDEFAULT_2ChaseAlgorithm);
 #ifdef SKIP_ASM
 float cDEFAULT_2ChaseAlgorithm::getRestDrop()
 {
@@ -68,7 +68,7 @@ float cDEFAULT_2ChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_2ChaseAlgorithm_getRaceCamFinalPhaseData);
+INCLUDE_ASM("camera/race/directionchasealgo", getRaceCamFinalPhaseData__24cDEFAULT_2ChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cDEFAULT_2ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -81,7 +81,7 @@ void cDEFAULT_2ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_2ChaseAlgorithm_update);
+INCLUDE_ASM("camera/race/directionchasealgo", update__24cDEFAULT_2ChaseAlgorithm);
 #ifdef SKIP_ASM
 void cDEFAULT_2ChaseAlgorithm::update()
 {
@@ -116,7 +116,7 @@ void cDEFAULT_2ChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_2ChaseAlgorithm_snap);
+INCLUDE_ASM("camera/race/directionchasealgo", snap__24cDEFAULT_2ChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cDEFAULT_2ChaseAlgorithm::snap(int subjectID)
 {
@@ -165,7 +165,7 @@ const float kDefaultBackDist_DEFAULT_3 = 559.744f;          // snap
 const float kDefaultHeight_DEFAULT_3 = 300.0f;
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm);
+INCLUDE_ASM("camera/race/directionchasealgo", __24cDEFAULT_3ChaseAlgorithm);
 #ifdef SKIP_ASM
 cDEFAULT_3ChaseAlgorithm::cDEFAULT_3ChaseAlgorithm()
 {
@@ -182,7 +182,7 @@ cDEFAULT_3ChaseAlgorithm::~cDEFAULT_3ChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_3ChaseAlgorithm_getRestDrop);
+INCLUDE_ASM("camera/race/directionchasealgo", getRestDrop__24cDEFAULT_3ChaseAlgorithm);
 #ifdef SKIP_ASM
 float cDEFAULT_3ChaseAlgorithm::getRestDrop()
 {
@@ -191,7 +191,7 @@ float cDEFAULT_3ChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_3ChaseAlgorithm_getRaceCamFinalPhaseData);
+INCLUDE_ASM("camera/race/directionchasealgo", getRaceCamFinalPhaseData__24cDEFAULT_3ChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cDEFAULT_3ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -204,7 +204,7 @@ void cDEFAULT_3ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_3ChaseAlgorithm_update);
+INCLUDE_ASM("camera/race/directionchasealgo", update__24cDEFAULT_3ChaseAlgorithm);
 #ifdef SKIP_ASM
 void cDEFAULT_3ChaseAlgorithm::update()
 {
@@ -239,7 +239,7 @@ void cDEFAULT_3ChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_3ChaseAlgorithm_snap);
+INCLUDE_ASM("camera/race/directionchasealgo", snap__24cDEFAULT_3ChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cDEFAULT_3ChaseAlgorithm::snap(int subjectID)
 {
@@ -288,7 +288,7 @@ const float kDefaultBackDist_DEFAULT_4 = 559.744f;          // snap
 const float kDefaultHeight_DEFAULT_4 = 300.0f;
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_4ChaseAlgorithm_cDEFAULT_4ChaseAlgorithm);
+INCLUDE_ASM("camera/race/directionchasealgo", __24cDEFAULT_4ChaseAlgorithm);
 #ifdef SKIP_ASM
 cDEFAULT_4ChaseAlgorithm::cDEFAULT_4ChaseAlgorithm()
 {
@@ -305,7 +305,7 @@ cDEFAULT_4ChaseAlgorithm::~cDEFAULT_4ChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_4ChaseAlgorithm_getRestDrop);
+INCLUDE_ASM("camera/race/directionchasealgo", getRestDrop__24cDEFAULT_4ChaseAlgorithm);
 #ifdef SKIP_ASM
 float cDEFAULT_4ChaseAlgorithm::getRestDrop()
 {
@@ -314,7 +314,7 @@ float cDEFAULT_4ChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_4ChaseAlgorithm_getRaceCamFinalPhaseData);
+INCLUDE_ASM("camera/race/directionchasealgo", getRaceCamFinalPhaseData__24cDEFAULT_4ChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cDEFAULT_4ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -327,7 +327,7 @@ void cDEFAULT_4ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_4ChaseAlgorithm_update);
+INCLUDE_ASM("camera/race/directionchasealgo", update__24cDEFAULT_4ChaseAlgorithm);
 #ifdef SKIP_ASM
 void cDEFAULT_4ChaseAlgorithm::update()
 {
@@ -362,7 +362,7 @@ void cDEFAULT_4ChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDEFAULT_4ChaseAlgorithm_snap);
+INCLUDE_ASM("camera/race/directionchasealgo", snap__24cDEFAULT_4ChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cDEFAULT_4ChaseAlgorithm::snap(int subjectID)
 {
@@ -407,7 +407,7 @@ const float kDefaultBackDist_DIRECTION = 559.744f;          // snap
 const float kDefaultHeight_DIRECTION = 300.0f;
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDirectionChaseAlgorithm_update);
+INCLUDE_ASM("camera/race/directionchasealgo", update__24cDirectionChaseAlgorithm);
 #ifdef SKIP_ASM
 void cDirectionChaseAlgorithm::update()
 {
@@ -437,7 +437,7 @@ void cDirectionChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDirectionChaseAlgorithm_cDirectionChaseAlgorithm);
+INCLUDE_ASM("camera/race/directionchasealgo", __24cDirectionChaseAlgorithmQ224cDirectionChaseAlgorithm13eCamDirection);
 #ifdef SKIP_ASM
 cDirectionChaseAlgorithm::cDirectionChaseAlgorithm(eCamDirection dir)
 {
@@ -455,7 +455,7 @@ cDirectionChaseAlgorithm::~cDirectionChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDirectionChaseAlgorithm_getRestDrop__FPv);
+INCLUDE_ASM("camera/race/directionchasealgo", getRestDrop__24cDirectionChaseAlgorithm);
 #ifdef SKIP_ASM
 float cDirectionChaseAlgorithm::getRestDrop()
 {
@@ -464,7 +464,7 @@ float cDirectionChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDirectionChaseAlgorithm_getRaceCamFinalPhaseData);
+INCLUDE_ASM("camera/race/directionchasealgo", getRaceCamFinalPhaseData__24cDirectionChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cDirectionChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -477,7 +477,7 @@ void cDirectionChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 #endif
 
 //100%
-INCLUDE_ASM("camera/race/directionchasealgo", cDirectionChaseAlgorithm_snap);
+INCLUDE_ASM("camera/race/directionchasealgo", snap__24cDirectionChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cDirectionChaseAlgorithm::snap(int subjectID)
 {

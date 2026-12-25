@@ -36,7 +36,7 @@ CHECK_SIZE(cCTNode, 0x10);
 // One camera trigger (On Tour struct tCameraTrigger, 0x24): a volume, the actions played on entering / leaving it and
 // its space-hash node. [R] cCameraTriggerList_loadFromBuffer: new (0x24, "Camera Trigger") with the inline ctor
 // (view tCameraTrigger_K3: TriggerID 0, GameMode 3, Volume / EnterAction / ExitAction 0, SpaceNode.type 4), one per
-// Triggers[] entry; [U] cCameraTriggerMan_checkCollisions records TriggerID on the trigger stack and plays EnterAction /
+// Triggers[] entry; [U] cCameraTriggerMan::checkCollisions records TriggerID on the trigger stack and plays EnterAction /
 // ExitAction (doTriggerAction_D320).
 
 struct tCameraTrigger {
@@ -81,21 +81,21 @@ struct cCameraTriggerList {
     int Time;                       // 0x10 [O]; [U] readHeader reads it
 
     // Methods bound to their retail symbols by asm labels.
-    void init() __asm__("cCameraTriggerList_init__FP18cCameraTriggerList");
-    void reset() __asm__("cCameraTriggerList_reset");
-    void purge() __asm__("cCameraTriggerList_purge");
-    int* findTrigger(int key) __asm__("cCameraTriggerList_findTrigger");
-    int loadFromFile(const char* name) __asm__("cCameraTriggerList_loadFromFile");
+    void init();
+    void reset();
+    void purge();
+    int* findTrigger(int key);
+    int loadFromFile(const char* name);
     int loadFromBuffer(void* buf) __asm__("cCameraTriggerList_loadFromBuffer");
-    void initHeader() __asm__("cCameraTriggerList_initHeader__FP18cCameraTriggerList");
+    void initHeader();
     void readCookie(void* buffer) __asm__("cCameraTriggerList_readCookie__FP18cCameraTriggerListPv");
-    int readHeader(void* buffer) __asm__("cCameraTriggerList_readHeader");
+    int readHeader(void* buffer);
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cCameraTriggerList() __asm__("cCameraTriggerList_cCameraTriggerList__FPv");
+    cCameraTriggerList();
     ~cCameraTriggerList();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    static int headerSize() __asm__("cCameraTriggerList_headerSize");
+    static int headerSize();
 };
 
 CHECK_OFFSET(cCameraTriggerList, Triggers, 0x00);

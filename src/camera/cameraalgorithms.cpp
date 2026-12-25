@@ -27,7 +27,7 @@ enum {
 };
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cBasicCameraAlgorithm_cBasicCameraAlgorithm);
+INCLUDE_ASM("camera/cameraalgorithms", __21cBasicCameraAlgorithm);
 #ifdef SKIP_ASM
 cBasicCameraAlgorithm::cBasicCameraAlgorithm()
 {
@@ -39,7 +39,7 @@ cBasicCameraAlgorithm::cBasicCameraAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cBasicCameraAlgorithm_getPose);
+INCLUDE_ASM("camera/cameraalgorithms", getPose__21cBasicCameraAlgorithm);
 #ifdef SKIP_ASM
 tPose cBasicCameraAlgorithm::getPose()
 {
@@ -53,7 +53,7 @@ tPose cBasicCameraAlgorithm::getPose()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/cameraalgorithms", cManualCameraAlgorithm_cManualCameraAlgorithm);
+INCLUDE_ASM("camera/cameraalgorithms", __22cManualCameraAlgorithm);
 #ifdef SKIP_ASM
 cManualCameraAlgorithm::cManualCameraAlgorithm()
 {
@@ -62,7 +62,7 @@ cManualCameraAlgorithm::cManualCameraAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cManualCameraAlgorithm_snap__FPv);
+INCLUDE_ASM("camera/cameraalgorithms", snap__22cManualCameraAlgorithmi);
 #ifdef SKIP_ASM
 void cManualCameraAlgorithm::snap(int)
 {
@@ -70,7 +70,7 @@ void cManualCameraAlgorithm::snap(int)
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cManualCameraAlgorithm_update);
+INCLUDE_ASM("camera/cameraalgorithms", update__22cManualCameraAlgorithm);
 #ifdef SKIP_ASM
 /** Flies the camera with the pad: two axes turn it, two move it, and one says how fast. */
 void cManualCameraAlgorithm::update()
@@ -97,7 +97,7 @@ void cManualCameraAlgorithm::update()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("camera/cameraalgorithms", cEditorCameraAlgorithm_cEditorCameraAlgorithm);
+INCLUDE_ASM("camera/cameraalgorithms", __22cEditorCameraAlgorithm);
 #ifdef SKIP_ASM
 cEditorCameraAlgorithm::cEditorCameraAlgorithm()
 {
@@ -124,7 +124,7 @@ cCameraJitterer::cCameraJitterer()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cCameraJitterer_updatePositionalJitter);
+INCLUDE_ASM("camera/cameraalgorithms", updatePositionalJitter__15cCameraJittererf);
 #ifdef SKIP_ASM
 /** One tick of the sideways and upward jitter; posJitter is its strength, 0 stops it. */
 void cCameraJitterer::updatePositionalJitter(float posJitter)
@@ -151,7 +151,7 @@ void cCameraJitterer::updatePositionalJitter(float posJitter)
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cCameraJitterer_updateRollJitter);
+INCLUDE_ASM("camera/cameraalgorithms", updateRollJitter__15cCameraJittererf);
 #ifdef SKIP_ASM
 /** One tick of the roll jitter. A new value is at least 0.5 from the last, or it would not show. */
 void cCameraJitterer::updateRollJitter(float rollJitter)
@@ -175,7 +175,7 @@ void cCameraJitterer::updateRollJitter(float rollJitter)
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cCameraJitterer_getPositionalJitter);
+INCLUDE_ASM("camera/cameraalgorithms", getPositionalJitter__15cCameraJittererff);
 #ifdef SKIP_ASM
 /** Where the jitter moves a camera that looks along heading and pitch. */
 t4Vector cCameraJitterer::getPositionalJitter(float heading, float pitch)
@@ -193,7 +193,7 @@ t4Vector cCameraJitterer::getPositionalJitter(float heading, float pitch)
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cCameraJitterer_getRollJitter);
+INCLUDE_ASM("camera/cameraalgorithms", getRollJitter__15cCameraJitterer);
 #ifdef SKIP_ASM
 float cCameraJitterer::getRollJitter()
 {
@@ -214,7 +214,7 @@ extern float cManualChaseAlgorithm_update_pitch;
 extern float cManualChaseAlgorithm_update_distance;
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cManualChaseAlgorithm_cManualChaseAlgorithm);
+INCLUDE_ASM("camera/cameraalgorithms", __21cManualChaseAlgorithm);
 #ifdef SKIP_ASM
 cManualChaseAlgorithm::cManualChaseAlgorithm()
 {
@@ -231,7 +231,7 @@ cManualChaseAlgorithm::~cManualChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cManualChaseAlgorithm_getRestDrop__FPv);
+INCLUDE_ASM("camera/cameraalgorithms", getRestDrop__21cManualChaseAlgorithm);
 #ifdef SKIP_ASM
 float cManualChaseAlgorithm::getRestDrop()
 {
@@ -240,7 +240,7 @@ float cManualChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cManualChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0);
+INCLUDE_ASM("camera/cameraalgorithms", getRaceCamFinalPhaseData__21cManualChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cManualChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -249,7 +249,7 @@ void cManualChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* dat
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cManualChaseAlgorithm_update);
+INCLUDE_ASM("camera/cameraalgorithms", update__21cManualChaseAlgorithm);
 #ifdef SKIP_ASM
 void cManualChaseAlgorithm::update()
 {
@@ -287,7 +287,7 @@ void cManualChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cManualChaseAlgorithm_snap);
+INCLUDE_ASM("camera/cameraalgorithms", snap__21cManualChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cManualChaseAlgorithm::snap(int subjectID)
 {
@@ -306,7 +306,7 @@ const float kHorizontalOffset_MATRIX = 216.23183f;
 const float kRotationRate_MATRIX = 0.06135241f;             // radians a tick: 1.7 seconds a turn
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cMatrixChaseAlgorithm_cMatrixChaseAlgorithm);
+INCLUDE_ASM("camera/cameraalgorithms", __21cMatrixChaseAlgorithm);
 #ifdef SKIP_ASM
 cMatrixChaseAlgorithm::cMatrixChaseAlgorithm()
 {
@@ -324,7 +324,7 @@ cMatrixChaseAlgorithm::~cMatrixChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cMatrixChaseAlgorithm_getRestDrop__FPv);
+INCLUDE_ASM("camera/cameraalgorithms", getRestDrop__21cMatrixChaseAlgorithm);
 #ifdef SKIP_ASM
 float cMatrixChaseAlgorithm::getRestDrop()
 {
@@ -333,7 +333,7 @@ float cMatrixChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cMatrixChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0);
+INCLUDE_ASM("camera/cameraalgorithms", getRaceCamFinalPhaseData__21cMatrixChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cMatrixChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -342,7 +342,7 @@ void cMatrixChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* dat
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cMatrixChaseAlgorithm_update);
+INCLUDE_ASM("camera/cameraalgorithms", update__21cMatrixChaseAlgorithm);
 #ifdef SKIP_ASM
 void cMatrixChaseAlgorithm::update()
 {
@@ -372,7 +372,7 @@ void cMatrixChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cMatrixChaseAlgorithm_snap);
+INCLUDE_ASM("camera/cameraalgorithms", snap__21cMatrixChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cMatrixChaseAlgorithm::snap(int subjectID)
 {
@@ -390,7 +390,7 @@ const float kVerticalPositionOffset_RELATIVE = 53.241573f;
 const float kHorizontalOffset_RELATIVE = 385.9184f;
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cRelativeChaseAlgorithm_cRelativeChaseAlgorithm);
+INCLUDE_ASM("camera/cameraalgorithms", __23cRelativeChaseAlgorithmf);
 #ifdef SKIP_ASM
 cRelativeChaseAlgorithm::cRelativeChaseAlgorithm(float angle)
 {
@@ -408,7 +408,7 @@ cRelativeChaseAlgorithm::~cRelativeChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cRelativeChaseAlgorithm_getRestDrop__FPv);
+INCLUDE_ASM("camera/cameraalgorithms", getRestDrop__23cRelativeChaseAlgorithm);
 #ifdef SKIP_ASM
 float cRelativeChaseAlgorithm::getRestDrop()
 {
@@ -417,7 +417,7 @@ float cRelativeChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cRelativeChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0);
+INCLUDE_ASM("camera/cameraalgorithms", getRaceCamFinalPhaseData__23cRelativeChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cRelativeChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -426,7 +426,7 @@ void cRelativeChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* d
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cRelativeChaseAlgorithm_update);
+INCLUDE_ASM("camera/cameraalgorithms", update__23cRelativeChaseAlgorithm);
 #ifdef SKIP_ASM
 void cRelativeChaseAlgorithm::update()
 {
@@ -466,7 +466,7 @@ void cRelativeChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cRelativeChaseAlgorithm_snap);
+INCLUDE_ASM("camera/cameraalgorithms", snap__23cRelativeChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cRelativeChaseAlgorithm::snap(int subjectID)
 {
@@ -480,7 +480,7 @@ void cRelativeChaseAlgorithm::snap(int subjectID)
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cSplineCamAlgorithm_cSplineCamAlgorithm);
+INCLUDE_ASM("camera/cameraalgorithms", __19cSplineCamAlgorithmRC8t4VectorN31ffff);
 #ifdef SKIP_ASM
 /** The points are reached at 0, a third, two thirds and all of time. */
 cSplineCamAlgorithm::cSplineCamAlgorithm(const t4Vector& point1, const t4Vector& point2, const t4Vector& point3,
@@ -535,7 +535,7 @@ cSplineCamAlgorithm::~cSplineCamAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cSplineCamAlgorithm_getRestDrop__FPv);
+INCLUDE_ASM("camera/cameraalgorithms", getRestDrop__19cSplineCamAlgorithm);
 #ifdef SKIP_ASM
 float cSplineCamAlgorithm::getRestDrop()
 {
@@ -544,7 +544,7 @@ float cSplineCamAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cSplineCamAlgorithm_getRaceCamFinalPhaseData__FPvT0);
+INCLUDE_ASM("camera/cameraalgorithms", getRaceCamFinalPhaseData__19cSplineCamAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cSplineCamAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -553,7 +553,7 @@ void cSplineCamAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cSplineCamAlgorithm_update);
+INCLUDE_ASM("camera/cameraalgorithms", update__19cSplineCamAlgorithm);
 #ifdef SKIP_ASM
 /**
  * Moves the eye along the curve by one tick at Speed. The curve is not run at an even pace: it is tried one tick on,
@@ -581,7 +581,7 @@ void cSplineCamAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cSplineCamAlgorithm_snap);
+INCLUDE_ASM("camera/cameraalgorithms", snap__19cSplineCamAlgorithmi);
 #ifdef SKIP_ASM
 void cSplineCamAlgorithm::snap(int subjectID)
 {
@@ -600,7 +600,7 @@ const float kDefaultBackDist_IDLE = 559.744f;
 const float kDefaultHeight_IDLE = 300.0f;
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cIdleChaseAlgorithm_cIdleChaseAlgorithm);
+INCLUDE_ASM("camera/cameraalgorithms", __19cIdleChaseAlgorithm);
 #ifdef SKIP_ASM
 cIdleChaseAlgorithm::cIdleChaseAlgorithm()
 {
@@ -617,7 +617,7 @@ cIdleChaseAlgorithm::~cIdleChaseAlgorithm()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cIdleChaseAlgorithm_getRestDrop__FPv);
+INCLUDE_ASM("camera/cameraalgorithms", getRestDrop__19cIdleChaseAlgorithm);
 #ifdef SKIP_ASM
 float cIdleChaseAlgorithm::getRestDrop()
 {
@@ -626,7 +626,7 @@ float cIdleChaseAlgorithm::getRestDrop()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cIdleChaseAlgorithm_getRaceCamFinalPhaseData__FPvT0);
+INCLUDE_ASM("camera/cameraalgorithms", getRaceCamFinalPhaseData__19cIdleChaseAlgorithmP22cRaceCamFinalPhaseData);
 #ifdef SKIP_ASM
 void cIdleChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_outArg)
 {
@@ -635,7 +635,7 @@ void cIdleChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* data_
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cIdleChaseAlgorithm_update);
+INCLUDE_ASM("camera/cameraalgorithms", update__19cIdleChaseAlgorithm);
 #ifdef SKIP_ASM
 void cIdleChaseAlgorithm::update()
 {
@@ -653,7 +653,7 @@ void cIdleChaseAlgorithm::update()
 #endif
 
 //100%
-INCLUDE_ASM("camera/cameraalgorithms", cIdleChaseAlgorithm_snap);
+INCLUDE_ASM("camera/cameraalgorithms", snap__19cIdleChaseAlgorithmi);
 #ifdef SKIP_ASM
 void cIdleChaseAlgorithm::snap(int subjectID)
 {

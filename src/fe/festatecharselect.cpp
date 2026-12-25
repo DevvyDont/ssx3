@@ -76,7 +76,7 @@ INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onCreateScreen);
 /**
  * Creates the character-select screen "08sel_char" and sets up the front-end camera and rider view.
  *
- * The camera (cFE::mCamera) gets (0, 200, 0) and the origin, probably position and target (cSimpleCamera_setupCamWithPosAndTarget),
+ * The camera (cFE::mCamera) gets (0, 200, 0) and the origin, probably position and target (cSimpleCamera::setupCamWithPosAndTarget),
  * and a field of view of 0.436 (25 degrees). Calls cFERider_setVisible with 0 on the user's front-end rider, sets
  * +0x80 to 1, +0x5C to -1 and +0x58 and +0x60 to 0.
  */

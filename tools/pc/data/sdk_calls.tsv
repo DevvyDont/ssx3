@@ -165,9 +165,9 @@ ea-mem	MEM_fill	fe/festatemainmenu	cFEStateMainMenu_onCreateScreen	fe/festatemai
 ea-file	FILE_loadsizez	fe/debugfe	cTrackFileMan_scanTrackIndex	fe/debugfe.cpp	boundary
 ea-mem	MEM_free	fe/debugfe	cTrackFileMan_scanTrackIndex	fe/debugfe.cpp	boundary
 ea-mem	MEM_fill	fe/debugfe	cTrackFileMan_scanLocations	fe/debugfe.cpp	boundary
-ea-file	BXFILE_exists	camera/trigger/cameratriggerlist	cCameraTriggerList_loadFromFile	camera/trigger/cameratriggerlist.cpp:173	boundary
-ea-file	BXFILE_size	camera/trigger/cameratriggerlist	cCameraTriggerList_loadFromFile	camera/trigger/cameratriggerlist.cpp:176	boundary
-ea-file	FILE_loadpackat	camera/trigger/cameratriggerlist	cCameraTriggerList_loadFromFile	camera/trigger/cameratriggerlist.cpp:178	boundary
+ea-file	BXFILE_exists	camera/trigger/cameratriggerlist	loadFromFile__18cCameraTriggerListPCc	camera/trigger/cameratriggerlist.cpp:173	boundary
+ea-file	BXFILE_size	camera/trigger/cameratriggerlist	loadFromFile__18cCameraTriggerListPCc	camera/trigger/cameratriggerlist.cpp:176	boundary
+ea-file	FILE_loadpackat	camera/trigger/cameratriggerlist	loadFromFile__18cCameraTriggerListPCc	camera/trigger/cameratriggerlist.cpp:178	boundary
 ea-mem	MEM_copy	replay/frameptr	cReplayFramePtr_write	replay/frameptr.cpp	boundary
 ea-mem	MEM_copy	replay/frameptr	cReplayFramePtr_read	replay/frameptr.cpp	boundary
 ea-mem	MEM_copy	replay/frameptr	cReplayFramePtr_loadBlock	replay/frameptr.cpp	boundary

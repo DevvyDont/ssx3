@@ -370,7 +370,7 @@ INCLUDE_ASM("main/gamestate", cGFFinishlineState_loseFocus);
 /**
  * Leaves the finish-line state: updates every game view's camera, starts NIS list 0 and sets the next state to 7.
  *
- * For each of the game ViewMan's m_uiNumView views calls cChaseCameraController_switchCamera_EndPostRace() on the
+ * For each of the game ViewMan's m_uiNumView views calls cChaseCameraController::switchCamera_EndPostRace() on the
  * view camera's ChaseController, sets mSubState to 2, calls cSSXScriptEngine_PlayNISList(ScriptEngine, 0, 1, 0) and
  * cSSXScriptEngine_DisallowNISListSkip(ScriptEngine, 1), and stores mNextState 7. loseFocus slot of vtable
  * cGFFinishlineState_vtbl.
