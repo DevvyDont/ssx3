@@ -1106,7 +1106,25 @@ static inline t4Vector QuatRotate(const t4vect& q, const t4vect& v)
 #endif
 }
 
-/** r = QuatRotate(q, v), the asm writing r directly. */
+/**
+ * QuatRotate for the callers whose PC form has always been v + 2 w (q x v) + 2 q x (q x v). The PS2 has one order for
+ * all (QuatRotate's); this one rounds differently in the last bit, and saved replays and online play depend on it.
+ */
+#if EE_INLINE_ASM
+#define QuatRotateDoubled(q, v) QuatRotate(q, v)
+#define QuatXformDoubled(q, v) (q).xform(v)
+#else
+static inline t4Vector QuatRotateDoubled(const t4vect& q, const t4vect& v)
+{
+    t4Vector qv = Vec3Cross(q, v);
+    t4Vector qqv = Vec3Cross(q, qv);
+    return t4Vector(v.x + 2.0f * q.w * qv.x + 2.0f * qqv.x, v.y + 2.0f * q.w * qv.y + 2.0f * qqv.y,
+                    v.z + 2.0f * q.w * qv.z + 2.0f * qqv.z, 0.0f);
+}
+#define QuatXformDoubled(q, v) QuatRotateDoubled(q, v)
+#endif
+
+/** r = QuatRotate(q, v), the asm writing r directly; the PC form is QuatRotateDoubled. */
 static inline void QuatRotateOut(t4vect& r, const t4vect& q, const t4vect& v)
 {
 #if EE_INLINE_ASM
@@ -1128,7 +1146,7 @@ static inline void QuatRotateOut(t4vect& r, const t4vect& q, const t4vect& v)
         : "m"(q), "m"(v)
         : "memory");
 #else
-    r = QuatRotate(q, v);
+    r = QuatRotateDoubled(q, v);
 #endif
 }
 

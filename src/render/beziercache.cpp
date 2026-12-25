@@ -758,10 +758,10 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
 #else
         // the patch's four coefficient matrices, each combined by dbasis[i]
         t4Matrix curve;
-        curve.row[0] = (mat->m_fBm0[0][0]) * dbasis[i];
-        curve.row[1] = (mat->m_fBm1[0][0]) * dbasis[i];
-        curve.row[2] = (mat->m_fBm2[0][0]) * dbasis[i];
-        curve.row[3] = (mat->m_fBm3[0][0]) * dbasis[i];
+        curve.row[0] = (*(const t4Matrix*)&mat->m_fBm0[0][0]) * dbasis[i];
+        curve.row[1] = (*(const t4Matrix*)&mat->m_fBm1[0][0]) * dbasis[i];
+        curve.row[2] = (*(const t4Matrix*)&mat->m_fBm2[0][0]) * dbasis[i];
+        curve.row[3] = (*(const t4Matrix*)&mat->m_fBm3[0][0]) * dbasis[i];
 #endif /* EE_INLINE_ASM */
         for (int j = 0; j < n; j++) {
             t4Vector point;
@@ -807,10 +807,10 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
 #else
         // the patch's four coefficient matrices, each combined by basis[i]
         t4Matrix curve;
-        curve.row[0] = (mat->m_fBm0[0][0]) * basis[i];
-        curve.row[1] = (mat->m_fBm1[0][0]) * basis[i];
-        curve.row[2] = (mat->m_fBm2[0][0]) * basis[i];
-        curve.row[3] = (mat->m_fBm3[0][0]) * basis[i];
+        curve.row[0] = (*(const t4Matrix*)&mat->m_fBm0[0][0]) * basis[i];
+        curve.row[1] = (*(const t4Matrix*)&mat->m_fBm1[0][0]) * basis[i];
+        curve.row[2] = (*(const t4Matrix*)&mat->m_fBm2[0][0]) * basis[i];
+        curve.row[3] = (*(const t4Matrix*)&mat->m_fBm3[0][0]) * basis[i];
 #endif /* EE_INLINE_ASM */
         for (int j = 0; j < n; j++) {
             t4Vector point;

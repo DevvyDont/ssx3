@@ -616,8 +616,8 @@ static inline void DecodeQuat(tQuaternion* q, const float* a)
 static inline t4Vector xformPose(const tPose& pose, const t4Vector& v)
 {
     if (v.w == 0.0f)
-        return pose.Q.xform(v);
-    return pose.Q.xform(v - t4vect_Origin) + pose.P;
+        return QuatXformDoubled(pose.Q, v);
+    return QuatXformDoubled(pose.Q, v - t4vect_Origin) + pose.P;
 }
 
 tPose cAnimModel::getFrameRoot(const tAnimBlendFrame& frame, int partID)
@@ -751,8 +751,8 @@ extern "C" void cAdfDataSource_getFramePartData(void* bank, float* out, void* la
 static inline t4Vector amTransform_F2B0(const sAmXform_F2B0& xf, const t4Vector& v)
 {
     if (v.w == 0.0f)
-        return QuatRotate(xf.rot, v);
-    return QuatRotate(xf.rot, v - (t4vect_Origin)) + xf.pos;
+        return QuatRotateDoubled(xf.rot, v);
+    return QuatRotateDoubled(xf.rot, v - (t4vect_Origin)) + xf.pos;
 }
 
 // PORT: PS2-only VU0 inline asm: d = d * (1 - t) + v * t.

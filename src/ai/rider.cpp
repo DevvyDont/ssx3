@@ -422,8 +422,21 @@ static inline tPose inverse(const tPose& pose)
 {
     tPose r;
     r.Q = inverse(pose.Q);
-    r.P = r.Q.xform(pose.P - t4vect_Origin) * -1.0f + t4vect_Origin;
+    r.P = QuatXformDoubled(r.Q, pose.P - t4vect_Origin) * -1.0f + t4vect_Origin;
     return r;
+}
+
+// a * b
+static inline tPose combine(const tPose& a, const tPose& b)
+{
+#if EE_INLINE_ASM
+    return a * b;
+#else
+    tPose r;
+    r.Q = a.Q * b.Q;
+    r.P = QuatRotateDoubled(a.Q, b.P - t4vect_Origin) + a.P;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 extern "C" int ASYNCFILE_load(const char* name, int flags);
@@ -589,8 +602,8 @@ void cRider::loadRider()
         tPose rightFootPose = mAnimModel->getSkelPose()[RightLeg.FootSkelIndex];
         tPose leftFootPose = mAnimModel->getSkelPose()[LeftLeg.FootSkelIndex];
         tPose invBoardPose = inverse(mAnimModel->getSkelPose()[mBoneBoardChild]);
-        RightLeg.BoardRelativePose = invBoardPose * rightFootPose;
-        LeftLeg.BoardRelativePose = invBoardPose * leftFootPose;
+        RightLeg.BoardRelativePose = combine(invBoardPose, rightFootPose);
+        LeftLeg.BoardRelativePose = combine(invBoardPose, leftFootPose);
         HeadRel2nd.RestRot = inverse(mAnimModel->getSkelPose(mBoneHead).Q);
         TorsoRel2nd.RestRot = inverse(mAnimModel->getSkelPose(MidSpineSkelIndex).Q);
         LegsRel2nd.RestRot = inverse(mAnimModel->getSkelPose(mBoneHips).Q);

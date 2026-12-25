@@ -320,7 +320,7 @@ void cPOST_RACE_1ChaseAlgorithm::update()
     angle = minradian(angle);
     tQuaternion rotation;
     rotation.setAxisAngle(t4vect_ZAxis, angle);
-    t4Vector look = rotation.xform(StartDir);
+    t4Vector look = QuatXformDoubled(rotation, StartDir);
     CamTargetPos = Target->getPosition() + t4vect_ZAxis * kVerticalTargetOffset_POST_RACE_1;
     bool multiplayer = SSXApp->Game->AI->NumberOfRidersAllocated >= 2;
     const float multiplayerHeight = multiplayer ? 150.0f : 0.0f;

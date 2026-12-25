@@ -744,7 +744,7 @@ void cFERider::translate(t4Vector* delta)
 {
     t4Vector* pos = (t4Vector*)&mPose;
     tQuaternion* rot = &mPose.Q;
-    Vec4AddInPlaceNoReorder(*pos, QuatRotate(*rot, *delta));
+    Vec4AddInPlaceNoReorder(*pos, QuatRotateDoubled(*rot, *delta));
     updateModelPose();
 }
 #endif
@@ -793,7 +793,7 @@ void cFERider::translateBoard(t4Vector* delta)
 {
     t4Vector* pos = (t4Vector*)&mBoardPose;
     tQuaternion* rot = &mBoardPose.Q;
-    Vec4AddInPlaceNoReorder(*pos, QuatRotate(*rot, *delta));
+    Vec4AddInPlaceNoReorder(*pos, QuatRotateDoubled(*rot, *delta));
     updateModelPose();
 }
 #endif
