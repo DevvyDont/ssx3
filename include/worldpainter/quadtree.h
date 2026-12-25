@@ -34,6 +34,8 @@
 struct tQuadTreeLeafNode {
     void* m_data;                   // 0x0 [O]; [R] setLeafNode (tQuadTreeNode_setLeafNode) stores data here, clear (tQuadTreeNode_init) 0
     unsigned int m_key;             // 0x4 [O]; [R] setLeafNode stores key; [U] getQuadTreeContents (cWorldPainterLayer_getQuadTreeContents) returns it
+
+    bool operator==(const tQuadTreeLeafNode& b) const { return m_key == b.m_key && m_data == b.m_data; }
 };
 
 CHECK_OFFSET(tQuadTreeLeafNode, m_data, 0x0);
@@ -78,6 +80,8 @@ struct tQuadTreeNode {
         tQuadTreeNodeFlags m_bits;  // 0x0 [O] type; name ours
     };
     // a free node keeps the next free node's index in its first short (cQuadTree_getFreeNode)
+    bool isBranch() const { return m_bits.m_flags[0] & 1; }
+    unsigned short getChild(int i) const { return m_sub.m_children[i] >> 1; }      // a node index
     void setNext(unsigned short next) { m_free.m_next = next; }
     unsigned short getNext() const { return m_free.m_next; }
 
@@ -112,6 +116,8 @@ struct cQuadTree {
     unsigned short getFreeNode() __asm__("cQuadTree_getFreeNode");
     void setFreeNodes(unsigned short nodeid0, unsigned short nodeid1, unsigned short nodeid2, unsigned short nodeid3)
         __asm__("cQuadTree_setFreeNodes");
+    void setNodeData(tQuadTreeNode* node, unsigned short x, unsigned short y, int size, int key, int data)
+        __asm__("func_002C1A00");
     void setData(int leafKey, int leafData, float fx, float fz, float fsize) __asm__("cQuadTree_setData");
     void* getLeaf(float fx, float fz) __asm__("cQuadTree_getLeaf");
     void exportTree(char** out, int* size, void* ctx, float (*fixFloat)(void*, float), int (*fixInt)(int, void*),
@@ -137,7 +143,6 @@ CHECK_OFFSET(cQuadTree, m_nodes, 0x20);
 CHECK_OFFSET(cQuadTree, m_freeNodes, 0x24);
 CHECK_SIZE(cQuadTree, 0x28);
 
-extern "C" void func_002C1A00(void* self, void* node, unsigned short x, unsigned short z, int size, int a5, int a6);
 extern "C" void tQuadTreeNode_setSubNodes(unsigned short* node, unsigned short subA, unsigned short subB,
                                           unsigned short subC, unsigned short subD);
 

@@ -200,7 +200,7 @@ INCLUDE_ASM("worldpainter/quadtree", cQuadTree_setData);
  *
  * Maps @p fx / @p fz to grid coordinates ((v - m_offsetX / m_offsetY) * m_scale) and @p fsize to grid units (*
  * m_scale); when either coordinate falls outside 0..0x7FFF it does nothing. Otherwise it passes the root node (m_nodes
- * + m_root), the coordinates doubled, 0x8000 / size and the key and data to func_002C1A00, which walks down and splits
+ * + m_root), the coordinates doubled, 0x8000 / size and the key and data to setNodeData, which walks down and splits
  * nodes. Nothing in retail calls it (trees come pre-built from the world-painter data).
  *
  * @param leafKey  the leaf key to store (the region index)
@@ -218,10 +218,65 @@ void cQuadTree::setData(int leafKey, int leafData, float fx, float fz, float fsi
         return;
     }
     int size = 0x8000 / (int)fsize;
-    func_002C1A00(this, &m_nodes[m_root], (unsigned short)(x << 1), (unsigned short)(z << 1), size, leafKey, leafData);
+    setNodeData(&m_nodes[m_root], x << 1, z << 1, size, leafKey, leafData);
 }
 #endif
+
+//100%
 INCLUDE_ASM("worldpainter/quadtree", func_002C1A00);
+#ifdef SKIP_ASM
+/**
+ * Stores a key and data in the square of the tree that @p x and @p y lead to: splits the leaves on the way down, and on the
+ * way back up makes four equal leaves one again.
+ *
+ * @param node  the node to go down from
+ * @param x  the position in it: the top bit picks the half, the others lead on down
+ * @param y
+ * @param size  how many of the wanted squares fit along the node's side (1: it is the one)
+ * @param key  the leaf key
+ * @param data  the leaf data pointer
+ */
+void cQuadTree::setNodeData(tQuadTreeNode* node, unsigned short x, unsigned short y, int size, int key, int data)
+{
+    unsigned short nodeId = getNodeId_17D0(this, node);
+    if (size >= 2) {
+        int nodeOffset = nodeId * sizeof(tQuadTreeNode);
+        int childX, childY, childSize;
+        int halfX = x >> 15;
+        int halfY = y >> 15;
+        childX = x << 1;
+        childY = y << 1;
+        childSize = size >> 1;
+        if (!node->isBranch()) {
+            unsigned short children[4];
+            int oldKey = node->m_leaf.m_key;
+            int oldData = (int)node->m_leaf.m_data;
+            children[0] = getFreeNode();
+            children[1] = getFreeNode();
+            children[2] = getFreeNode();
+            children[3] = getFreeNode();
+            node = (tQuadTreeNode*)((char*)m_nodes + nodeOffset);   // getFreeNode may have moved the nodes
+            tQuadTreeNode_setSubNodes(node->m_sub.m_children, children[0], children[1], children[2], children[3]);
+            for (int i = 0; i < 4; i++)
+                m_nodes[node->getChild(i)].setLeafNode(oldKey, oldData);
+        }
+        setNodeData(&m_nodes[node->getChild(halfX << 1 | halfY)], childX, childY, childSize, key, data);
+        node = (tQuadTreeNode*)((char*)m_nodes + nodeOffset);
+    } else {
+        if (node->isBranch())
+            setFreeNodes(node->getChild(0), node->getChild(1), node->getChild(2), node->getChild(3));
+        node->setLeafNode(key, data);
+    }
+    if (node->isBranch()) {
+        if (m_nodes[node->getChild(0)].m_leaf == m_nodes[node->getChild(1)].m_leaf
+            && m_nodes[node->getChild(0)].m_leaf == m_nodes[node->getChild(2)].m_leaf
+            && m_nodes[node->getChild(0)].m_leaf == m_nodes[node->getChild(3)].m_leaf) {
+            setFreeNodes(node->getChild(0), node->getChild(1), node->getChild(2), node->getChild(3));
+            node->setLeafNode(key, data);
+        }
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("worldpainter/quadtree", cQuadTree_getLeaf);
