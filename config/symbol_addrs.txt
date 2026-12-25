@@ -19612,6 +19612,8 @@ str_buffer = 0x004A3AE8;
 str_pct_s_pct_s_j = 0x004A3AF0;
 str_hips_b = 0x004A3B00;
 str_neck = 0x004A3B08;
+// The two emitters of the snow chunks, { 2, 1 } (cDynamicSprayFX::updateChunkSpray).
+D_004A3B10 = 0x004A3B10; // size:0x8
 str_SnowBox = 0x004A3B20;
 str_LensFX = 0x004A3B48;
 str_Plants_b = 0x004A3B88;

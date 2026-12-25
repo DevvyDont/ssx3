@@ -121,6 +121,9 @@ UNIT_CFLAGS = {
     # cOVStateHUD1P::onUpdate is plain C++ only with the flag; the unit's 26 other functions match with and without it
     # (2026-12-25).
     "fe/ovstatehud": "-fforce-addr",
+    # cDynamicSprayFX::updateChunkSpray is plain C++ only with the flag, and the class's constructor lost its
+    # hand-written PS2 form (a FAKEMATCH) with it; the unit's other functions stay (2026-12-25).
+    "visualfx/dynamicsprayfx": "-fforce-addr",
     # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
     # and never via $gp.
     "seg/seg_2F0F40": "-G0",
