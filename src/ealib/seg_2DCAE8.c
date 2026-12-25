@@ -7229,7 +7229,118 @@ int CDVD_findFileNumber_4508(char *path, int modeFlags, int *out) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("ealib/seg_2DCAE8", func_003E4648);
+#ifdef SKIP_ASM
+/* The CD state, CDVD_state, whose +0x20 is the read request; the file table and the one-sector buffer follow it. */
+struct CdState_4648 {
+    int flags;
+    int f4;
+    int f8;
+    int sema;
+    int state;
+    int cached;                 /* the sector in the sector buffer */
+    int pad18;
+    char mode[4];
+    struct CdRead_3758 req;
+    char *files;
+    char *sector;
+};
+extern struct CdState_4648 CDVD_state_4648 __asm__("CDVD_state");
+extern int D_00450C5C;
+extern void *MEM_copy_4648(void *, void *, int) __asm__("MEM_copy");
+struct CdFile_4648 {
+    int name;
+    int lba;
+    int size;
+};
+
+int func_003E4648_impl(int fileIndex, char *dst, int ofs, int len) __asm__("func_003E4648");
+
+// FAKEMATCH: `else { int whole = len; len = whole; }` where the arm needs nothing; plain form 91.76%. It keeps
+// the branch of the minimum until gcse has shared `ofs + 0x7FF`, and changes nothing.
+/**
+ * Starts the read of a part of a disc file; returns the bytes it will read (at most to the file's end).
+ *
+ * The CD reads whole 2048-byte sectors to a 64-byte aligned address, so the read is cut in pieces: a piece that starts
+ * inside a sector, is shorter than one or has an unaligned target goes sector by sector through the sector buffer
+ * (flag 1), the rest straight to @p dst. When the first sector is already in the buffer (CDVD_state +0x14) it is copied
+ * at once, and if that was all the command is complete (iFILESYS_CommandCompleteCallback). Otherwise the state's flags
+ * 0xA and state 3 are set and the CD thread's semaphore is signalled.
+ *
+ * @param fileIndex  the 1-based entry of the disc file table
+ * @param dst  the target
+ * @param ofs  where in the file to start
+ * @param len  the bytes wanted
+ * @return the bytes that are read
+ */
+int func_003E4648_impl(int fileIndex, char *dst, int ofs, int len) {
+    struct CdRead_3758 *req;
+    struct CdFile_4648 *file;
+    int avail;
+
+    file = (struct CdFile_4648 *)(CDVD_state_4648.files + (fileIndex - 1) * (D_00450C5C + 0xC));
+    avail = file->size - ofs;
+    req = &CDVD_state_4648.req;
+    if (avail < len) {
+        len = avail;
+    } else {
+        int whole = len;
+        len = whole;
+    }
+    req->ofs = ofs % 0x800;
+    req->buf = dst;
+    if (req->ofs != 0) {
+        CDVD_state_4648.flags |= 1;
+        req->count = 1;
+        req->left = (req->ofs + len > 0x800) ? 0x800 - req->ofs : len;
+    } else if (len < 0x800) {
+        req->count = 1;
+        CDVD_state_4648.flags |= 1;
+        req->left = len;
+    } else if ((int)dst & 0x3F) {
+        req->count = 1;
+        CDVD_state_4648.req.left = 0x800;
+        CDVD_state_4648.flags |= 1;
+    } else {
+        CDVD_state_4648.flags &= ~1;
+        req->left = len & ~0x7FF;
+        req->count = req->left / 0x800;
+    }
+    req->rest = len - req->left;
+    req->lba = file->lba + ofs / 0x800;
+    if (req->lba == CDVD_state_4648.cached && req->left <= 0x800) {
+        MEM_copy_4648(req->buf, CDVD_state_4648.sector + req->ofs, req->left);
+        if (req->rest > 0) {
+            req->ofs = 0;
+            req->buf += req->left;
+            req->lba++;
+            if (req->rest < 0x800) {
+                req->count = 1;
+                CDVD_state_4648.flags |= 1;
+                req->left = req->rest;
+            } else if ((int)req->buf & 0x3F) {
+                CDVD_state_4648.flags |= 1;
+                req->count = 1;
+                req->left = 0x800;
+            } else {
+                req->left = req->rest & ~0x7FF;
+                CDVD_state_4648.flags &= ~1;
+                req->count = req->left / 0x800;
+            }
+            req->rest -= req->left;
+        } else {
+            CDVD_state_4648.flags &= ~2;
+            iFILESYS_CommandCompleteCallback(1);
+            return len;
+        }
+    }
+    CDVD_state_4648.flags |= 0xA;
+    CDVD_state_4648.state = 3;
+    SignalSema(CDVD_state_4648.sema);
+    return len;
+}
+#endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_readFileEntry);
