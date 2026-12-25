@@ -59,7 +59,7 @@ INCLUDE_ASM("visualfx/worldlightman", __14cWorldLightManP7cBXNash);
 #ifdef SKIP_ASM
 struct cWorldPainterManArg;
 void *cWorldPainterMan_getQuery(void *, cWorldPainterManArg *)
-    __asm__("cWorldPainterMan_getQuery__FPvP19cWorldPainterManArg");
+    __asm__("getQuery__16cWorldPainterManRC23tWorldPainterRegionType");
 extern char kWPR_Lighting_visualfx;
 
 /**

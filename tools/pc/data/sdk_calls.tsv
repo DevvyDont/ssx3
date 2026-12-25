@@ -473,11 +473,11 @@ sdk-sif	sceSifExitCmd	bx/ps2main	shutdownAndLoadExec	bx/ps2main.cpp	boundary
 kernel	LoadExecPS2	bx/ps2main	shutdownAndLoadExec	bx/ps2main.cpp	boundary
 ea-snd	SNDSYS_entercritical	sound/all_in_one_sound	BANK_InUse__12cBankManageri	sound/all_in_one_sound.cpp	boundary
 ea-snd	SNDSYS_leavecritical	sound/all_in_one_sound	BANK_InUse__12cBankManageri	sound/all_in_one_sound.cpp	boundary
-ea-file	ASYNCFILE_getstatus_B3F0	worldpainter/worldpainterman	cWorldPainterSection_update	worldpainter/worldpainterman.cpp	boundary
-ea-file	ASYNCFILE_release_B3F0	worldpainter/worldpainterman	cWorldPainterSection_update	worldpainter/worldpainterman.cpp	boundary
-ea-mem	MEM_copy_B3F0	worldpainter/worldpainterman	cWorldPainterSection_update	worldpainter/worldpainterman.cpp	boundary
-ea-mem	MEM_free_B3F0	worldpainter/worldpainterman	cWorldPainterSection_update	worldpainter/worldpainterman.cpp	boundary
-ea-file	ASYNCFILE_load_B4D8	worldpainter/worldpainterman	cWorldPainterSection_load	worldpainter/worldpainterman.cpp	boundary
+ea-file	ASYNCFILE_getstatus_B3F0	worldpainter/worldpainterman	update__20cWorldPainterSection	worldpainter/worldpainterman.cpp	boundary
+ea-file	ASYNCFILE_release_B3F0	worldpainter/worldpainterman	update__20cWorldPainterSection	worldpainter/worldpainterman.cpp	boundary
+ea-mem	MEM_copy_B3F0	worldpainter/worldpainterman	update__20cWorldPainterSection	worldpainter/worldpainterman.cpp	boundary
+ea-mem	MEM_free_B3F0	worldpainter/worldpainterman	update__20cWorldPainterSection	worldpainter/worldpainterman.cpp	boundary
+ea-file	ASYNCFILE_load_B4D8	worldpainter/worldpainterman	load__20cWorldPainterSectionRC9cBXString	worldpainter/worldpainterman.cpp	boundary
 ea-mem	MEM_crc16	be/be	cBE_writeToData	be/be.cpp:258	boundary
 ea-file	BXFILE_sizez	be/bedbreward	init__11cBERewardDBb	be/bedbreward.cpp	boundary
 ea-file	FILE_loadatz	be/bedbreward	init__11cBERewardDBb	be/bedbreward.cpp	boundary

@@ -422,7 +422,7 @@ INCLUDE_ASM("ai/riderhandler", resetRiderFX__13cRiderHandler);
  * Resets all of the rider's visual FX parts, the world painter and the splash manager of the rider's view.
  *
  * Calls the reset entry of each of the 11 FX parts (BoardWake to Cheat; for most parts the function named
- * readFromReplayFrame, called without a stream), then cWorldPainterMan_reset() and, when the rider has a view
+ * readFromReplayFrame, called without a stream), then cWorldPainterMan::reset() and, when the rider has a view
  * (mViewIndex >= 0), virtual slot 14 of cGame::SplashManager[mViewIndex].
  */
 void cRiderHandler::resetRiderFX()

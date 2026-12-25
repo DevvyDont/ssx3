@@ -20,11 +20,11 @@
 //
 // Statics (not declared here: the .cpp files declare these D_ symbols with differing types):
 //   cWorldPainterMan::m_iCurrSection = cWorldPainterMan_m_iCurrSection (unsigned int; [O] static member; [U] read by queryPosition
-//   cWorldPainterQuery_queryPosition and render cWorldPainterMan_render; cRenderStateMan_update reads it too).
+//   cWorldPainterQuery::queryPosition and render cWorldPainterMan_render; cRenderStateMan_update reads it too).
 //
 // A FLAT layout, like main/game.h. Evidence tags:
-//   [R] retail's constructors cWorldPainterMan::cWorldPainterMan and cWorldPainterSection_cWorldPainterSection, init
-//       cWorldPainterMan_init, the allocation sizes above;
+//   [R] retail's constructors cWorldPainterMan::cWorldPainterMan and cWorldPainterSection::cWorldPainterSection, init
+//       cWorldPainterMan::init, the allocation sizes above;
 //   [P] the July 2003 preview's assert strings (worldpainterman.h / worldpainterman.cpp);
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (cWorldPainterMan, cWorldPainterSection): same members, same offsets.
@@ -59,17 +59,17 @@ struct cWorldPainterSection {
                                     //       load(pData) stores pData, resolve relocates it, queryPosition/render read it
 
     // Methods bound to their retail symbols by asm labels.
-    void load1(unsigned int sectionId, tWPHeader* wpData) __asm__("cWorldPainterSection_load1");
-    void unload() __asm__("cWorldPainterSection_unload");
-    void resolve() __asm__("cWorldPainterSection_resolve");
-    void update() __asm__("cWorldPainterSection_update");
-    void load(const cBXString& fileName) __asm__("cWorldPainterSection_load");
+    void load1(unsigned int sectionId, tWPHeader* wpData);
+    void unload();
+    void resolve();
+    void update();
+    void load(const cBXString& fileName);
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cWorldPainterSection() __asm__("cWorldPainterSection_cWorldPainterSection");
+    cWorldPainterSection();
     ~cWorldPainterSection();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    // [R] cWorldPainterMan_init allocates the sections with operator_new__FUi (size, tag, flags, d), behind an array
+    // [R] cWorldPainterMan::init allocates the sections with operator_new__FUi (size, tag, flags, d), behind an array
     // cookie 0x10 bytes before them; delete[] frees the block with cMemMan_free.
     static void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
     static void operator delete[](void* p) { cMemMan_free(p); }
@@ -96,15 +96,13 @@ struct cWorldPainterMan {
                                     //       [U] load/unload index it by section id; queryPosition/render use m_pCache[m_iCurrSection]
 
     // Methods bound to their retail symbols by asm labels.
-    void init(int n) __asm__("cWorldPainterMan_init");
-    void update() __asm__("cWorldPainterMan_update");
+    void init(int n);
+    void update();
     void load(unsigned int sectionId, const cBXString& fileName) __asm__("cWorldPainterMan_load");
-    void load1(unsigned int sectionId, tWPHeader* wpData) __asm__("cWorldPainterMan_load1");
-    void render1(cQuadTree* tree, const tQuadTreeNode* node, tBxVertex* verts, t4Vector& lo, t4Vector& hi)
-        __asm__("cWorldPainterMan_render1");
-    static void reset() __asm__("cWorldPainterMan_reset__FPv");
-    tWorldPainterQuery* getQuery(const tWorldPainterRegionType& type)
-        __asm__("cWorldPainterMan_getQuery__FPvP19cWorldPainterManArg");
+    void load1(unsigned int sectionId, tWPHeader* wpData);
+    void render1(cQuadTree* tree, const tQuadTreeNode* node, tBxVertex* verts, t4Vector& lo, t4Vector& hi);
+    static void reset();
+    tWorldPainterQuery* getQuery(const tWorldPainterRegionType& type);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cWorldPainterMan();

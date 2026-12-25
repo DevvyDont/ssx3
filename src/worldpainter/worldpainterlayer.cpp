@@ -15,14 +15,14 @@
 #include "worldpainter/regiontypes.h"
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterlayer", cWorldPainterLayer_resolve);
+INCLUDE_ASM("worldpainter/worldpainterlayer", resolve__18cWorldPainterLayer);
 #ifdef SKIP_ASM
 /**
  * Relocates a loaded world-painter layer in place: turns its file offsets into pointers.
  *
- * m_iQuadTreeOffset becomes m_pQuadTree (this + offset), which cQuadTree_resolve then resolves; m_iRegionOffset becomes
- * the region array pointer; each of the m_iNumRegions regions' m_iDataOffset becomes m_pData (this + offset), or 0
- * when the offset is tWPRegion::kNoOffset (-1).
+ * m_iQuadTreeOffset becomes m_pQuadTree (this + offset), which cQuadTree::resolve then resolves; m_iRegionOffset
+ * becomes the region array pointer; each of the m_iNumRegions regions' m_iDataOffset becomes m_pData (this + offset),
+ * or 0 when the offset is tWPRegion::kNoOffset (-1).
  */
 void cWorldPainterLayer::resolve()
 {
@@ -45,13 +45,13 @@ void cWorldPainterLayer::resolve()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterlayer", cWorldPainterLayer_getQuadTreeContents);
+INCLUDE_ASM("worldpainter/worldpainterlayer", getQuadTreeContents__C18cWorldPainterLayerff);
 #ifdef SKIP_ASM
 /**
  * Returns the contents word of the quad-tree leaf at a position in a world-painter layer.
  *
  * Calls cQuadTree_getLeaf on the layer's quad tree. Returns the leaf's second word, the region index
- * cWorldPainterQuery_lookupRegion uses (kNoRegion, -1, for none).
+ * cWorldPainterQuery::lookupRegion uses (kNoRegion, -1, for none).
  *
  * @param fx  the position's x
  * @param fz  the position's z

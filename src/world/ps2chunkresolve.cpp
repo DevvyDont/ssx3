@@ -255,7 +255,7 @@ extern "C" void gCamTriggerMan_unresolve(unsigned int param);
 extern "C" void clearRadarCourseData(void* data);
 extern "C" void UnAttachAudioBank__9cSSXAudioUi(void* p, unsigned int param, void* data);
 extern "C" void PurgeWorldAudioFile__11cWorldSoundPc(void* p, void* data, unsigned int param);
-extern "C" void cWorldPainterSection_unload(void* entry);
+extern "C" void unload__20cWorldPainterSection(void* entry);
 extern "C" void nash_Nash_findkey(void* out, const void* box);
 
 struct sWVBox_B498 {
@@ -322,7 +322,7 @@ static inline void update_B498(char* w, int idx, void* item, const sWVBox_B498* 
  * Undoes the resolve of a stream data chunk that is about to be unloaded.
  *
  * Dispatches on @p msg: spatial types take their nodes out of the world's spatial hash (nash_Nash_findkey, nash_Cell::remnode)
- * and free them; type 13 purges a world audio file (cWorldSound::PurgeWorldAudioFile), 15 unloads a world-painter section (cWorldPainterSection_unload),
+ * and free them; type 13 purges a world audio file (cWorldSound::PurgeWorldAudioFile), 15 unloads a world-painter section (cWorldPainterSection::unload),
  * 18 detaches a script anchor table, 20 unattaches an audio bank, 19 removes mission stream data through BE interface
  * 10, 11 removes an occlusion curtain (cOcclusionMan::removeVisCurtain), 14 drops an AI file (cAI::removeInjectedFile) and 22 resets the avalanche;
  * types 17 and 21 go to gCamTriggerMan_unresolve and clearRadarCourseData. Other types need nothing.
@@ -406,7 +406,7 @@ void* cPS2ChunkResolve::unresolve(unsigned int msg, unsigned int resourceId, cha
         break;
     case kBxStreamData_WorldPainter:
         if (cWorld_m_pTheWorld != 0) {
-            cWorldPainterSection_unload(((char**)(char**)cWorld_m_pTheWorld->m_pWorldPainterMan)[1] + (unsigned char)resourceId * 12);
+            unload__20cWorldPainterSection(((char**)(char**)cWorld_m_pTheWorld->m_pWorldPainterMan)[1] + (unsigned char)resourceId * 12);
         }
         break;
     case kBxStreamData_NISTable:

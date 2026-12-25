@@ -173,7 +173,7 @@ struct tInstanceRecord;
 struct cWorldLightMan {
     cBXNash* m_pNash;               // 0x000 [O]; [R] the ctor's pNash (cGame's BXNash); [U] initLightCache gives each
                                     //       overlap list it
-    tWorldPainterQuery* m_pWPQuery; // 0x004 [O]; [R] ctor: cWorldPainterMan_getQuery(world painter, kWPR_Lighting);
+    tWorldPainterQuery* m_pWPQuery; // 0x004 [O]; [R] ctor: cWorldPainterMan::getQuery(world painter, kWPR_Lighting);
                                     //       the dtor deletes it (virtual dtor); [U] getRealTimeLights queries it at
                                     //       the entry position (slot 2) and reads its irradiance names
     char unk_008[0x8];              // 0x008 padding (tOverlapListNode is 16-aligned)

@@ -13,7 +13,7 @@
 #include "libc.h"
 
 //100%
-INCLUDE_ASM("worldpainter/quadtree", tQuadTreeNode_setLeafNode);
+INCLUDE_ASM("worldpainter/quadtree", setLeafNode__13tQuadTreeNodeii);
 #ifdef SKIP_ASM
 /**
  * Makes a node a leaf: stores @p key in m_key (+0x4) and @p data in m_data (+0x0). cQuadTree::cQuadTree uses it for the
@@ -36,7 +36,7 @@ INCLUDE_ASM("worldpainter/quadtree", tQuadTreeNode_setSubNodes);
  * Makes a node an inner node with four children: stores each child index shifted left by one, the first with bit 0 set
  * (the sub-node flag) and the other three keeping their old bit 0.
  *
- * cQuadTree_exportTree uses it to renumber the children of exported nodes.
+ * cQuadTree::exportTree uses it to renumber the children of exported nodes.
  *
  * @param node  the node (as its four 16-bit words)
  * @param subA  the first child's node index
@@ -54,7 +54,7 @@ extern "C" void tQuadTreeNode_setSubNodes(unsigned short* node, unsigned short s
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/quadtree", tQuadTreeNode_init);
+INCLUDE_ASM("worldpainter/quadtree", init__13tQuadTreeNode);
 #ifdef SKIP_ASM
 /**
  * Clears a quad-tree node: zeroes both of its words (a leaf with key 0 and no data).
@@ -69,15 +69,15 @@ void tQuadTreeNode::init()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("worldpainter/quadtree", __9cQuadTreeiifff);
 #ifdef SKIP_ASM
-extern "C" void tQuadTreeNode_setLeafNode(int, int, int);
+extern "C" void setLeafNode__13tQuadTreeNodeii(int, int, int);
 
 /**
  * Constructs an empty quad tree over a square area whose whole area is one leaf.
  *
  * Clears m_numUsedNodes, m_numNodes, m_nodes and m_freeNodes, stores the area's minimum x / y in m_offsetX / m_offsetY
- * and 32768 / width in m_scale, takes the root node from cQuadTree_getFreeNode (which allocates the first 1024 nodes),
- * clears m_pad and makes the root a leaf with the default key and data (tQuadTreeNode_setLeafNode), which m_defaultNode
- * also keeps (getLeaf returns it for positions outside the grid).
+ * and 32768 / width in m_scale, takes the root node from cQuadTree::getFreeNode (which allocates the first 1024 nodes),
+ * clears m_pad and makes the root a leaf with the default key and data (tQuadTreeNode::setLeafNode), which
+ * m_defaultNode also keeps (getLeaf returns it for positions outside the grid).
  *
  * @param defaultKey  the key of the whole area (and of positions outside it)
  * @param defaultData  the data pointer of the whole area
@@ -96,18 +96,18 @@ cQuadTree::cQuadTree(int defaultKey, int defaultData, float fparg0, float fparg1
     m_scale = (float) (32768.0f / fparg2);
     m_root = getFreeNode();
     (*(short*)&m_pad) = 0;
-    tQuadTreeNode_setLeafNode(((int)m_nodes) + ((m_root) * 8), defaultKey, defaultData);
+    setLeafNode__13tQuadTreeNodeii(((int)m_nodes) + ((m_root) * 8), defaultKey, defaultData);
     m_defaultNode.m_key = defaultKey;
     (*(int*)&m_defaultNode) = defaultData;
 }
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/quadtree", cQuadTree_resolve__FPv);
+INCLUDE_ASM("worldpainter/quadtree", resolve__9cQuadTree);
 #ifdef SKIP_ASM
 /**
  * Points m_nodes and m_freeNodes at the node array stored right after the 0x28-byte tree in streamed world-painter data
- * (this + 0x28). cWorldPainterLayer_resolve calls it.
+ * (this + 0x28). cWorldPainterLayer::resolve calls it.
  */
 void cQuadTree::resolve()
 {
@@ -118,7 +118,7 @@ void cQuadTree::resolve()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/quadtree", cQuadTree_getFreeNode);
+INCLUDE_ASM("worldpainter/quadtree", getFreeNode__9cQuadTree);
 #ifdef SKIP_ASM
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void func_0041605C(void* dst, void* src, int n);
@@ -167,7 +167,7 @@ unsigned short cQuadTree::getFreeNode()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/quadtree", cQuadTree_setFreeNodes);
+INCLUDE_ASM("worldpainter/quadtree", setFreeNodes__9cQuadTreeUsUsUsUs);
 #ifdef SKIP_ASM
 /**
  * Returns four sibling nodes to the free chain: chains @p nodeid0, @p nodeid1, @p nodeid2, @p nodeid3 in front of the old head (the first
@@ -191,7 +191,7 @@ void cQuadTree::setFreeNodes(unsigned short nodeid0, unsigned short nodeid1, uns
 }
 #endif
 //100%
-INCLUDE_ASM("worldpainter/quadtree", cQuadTree_setData);
+INCLUDE_ASM("worldpainter/quadtree", setData__9cQuadTreeiifff);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -318,10 +318,10 @@ void* cQuadTree::getLeaf(float fx, float fz)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/quadtree", cQuadTree_exportTree);
+INCLUDE_ASM("worldpainter/quadtree", exportTree__9cQuadTreePPcPiPvPFPvf_fPFiPv_iPFUsPv_Us);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-extern "C" void cQuadTree_exportNode(cQuadTree* self, tQuadTreeNode* out, int* count, int* map, tQuadTreeNode* node);
+extern "C" void exportNode__9cQuadTreeP13tQuadTreeNodePiT2T1(cQuadTree* self, tQuadTreeNode* out, int* count, int* map, tQuadTreeNode* node);
 
 /**
  * Writes a quad tree into a new flat buffer ("QuadTreeOutputBuffer"), remapping node links and converting
@@ -381,7 +381,7 @@ void cQuadTree::exportTree(char** out, int* size, void* ctx, float (*fixFloat)(v
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/quadtree", cQuadTree_exportNode);
+INCLUDE_ASM("worldpainter/quadtree", exportNode__9cQuadTreeP13tQuadTreeNodePiT2T1);
 #ifdef SKIP_ASM
 /**
  * Copies a node and, for a branch, its four subtrees depth first into an export list, recording each node's new
@@ -413,7 +413,7 @@ void cQuadTree::exportNode(tQuadTreeNode* out, int* count, int* map, tQuadTreeNo
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/quadtree", cQuadTree_calcUsedNodes);
+INCLUDE_ASM("worldpainter/quadtree", calcUsedNodes__9cQuadTreePUs);
 #ifdef SKIP_ASM
 /**
  * Counts the nodes in a subtree: 1 for @p node plus, for a branch, its four children's counts.

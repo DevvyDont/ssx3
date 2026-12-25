@@ -21,10 +21,10 @@
 #include "worldpainter/worldpaintermanquery.h"
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Type);
+INCLUDE_ASM("worldpainter/worldpainterquery", Type__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default Type, vtable slot 1 (tWPInGameData_MusicTrigger overrides it with tWPInGameData_MusicTrigger_Type).
+ * Returns 0: tWPInGameData's default Type, vtable slot 1 (tWPInGameData_MusicTrigger overrides it with tWPInGameData_MusicTrigger::Type).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -35,10 +35,10 @@ const int& tWPInGameData::Type() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Value);
+INCLUDE_ASM("worldpainter/worldpainterquery", Value__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default Value, vtable slot 2 (tWPInGameData_MusicTrigger overrides it with tWPInGameData_MusicTrigger_Value).
+ * Returns 0: tWPInGameData's default Value, vtable slot 2 (tWPInGameData_MusicTrigger overrides it with tWPInGameData_MusicTrigger::Value).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -49,10 +49,10 @@ const int& tWPInGameData::Value() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_MixPreset);
+INCLUDE_ASM("worldpainter/worldpainterquery", MixPreset__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default MixPreset, vtable slot 3 (tWPInGameData_Mix overrides it with tWPInGameData_Mix_MixPreset).
+ * Returns 0: tWPInGameData's default MixPreset, vtable slot 3 (tWPInGameData_Mix overrides it with tWPInGameData_Mix::MixPreset).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -63,10 +63,10 @@ const int& tWPInGameData::MixPreset() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_BankID);
+INCLUDE_ASM("worldpainter/worldpainterquery", BankID__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default BankID, vtable slot 4 (tWPInGameData_Ambience overrides it with tWPInGameData_Ambience_BankID).
+ * Returns 0: tWPInGameData's default BankID, vtable slot 4 (tWPInGameData_Ambience overrides it with tWPInGameData_Ambience::BankID).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -77,10 +77,10 @@ const int& tWPInGameData::BankID() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SpeechID);
+INCLUDE_ASM("worldpainter/worldpainterquery", SpeechID__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default SpeechID, vtable slot 5 (tWPInGameData_Speech overrides it with tWPInGameData_Speech_SpeechID).
+ * Returns 0: tWPInGameData's default SpeechID, vtable slot 5 (tWPInGameData_Speech overrides it with tWPInGameData_Speech::SpeechID).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -91,11 +91,11 @@ const int& tWPInGameData::SpeechID() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_DrawDistance);
+INCLUDE_ASM("worldpainter/worldpainterquery", DrawDistance__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default DrawDistance, vtable slot 6 (tWPInGameData_Camera overrides it with
- * tWPInGameData_Camera_DrawDistance).
+ * tWPInGameData_Camera::DrawDistance).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -106,10 +106,10 @@ const float& tWPInGameData::DrawDistance() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_FogDensity);
+INCLUDE_ASM("worldpainter/worldpainterquery", FogDensity__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default FogDensity, vtable slot 7 (tWPInGameData_Fog overrides it with tWPInGameData_Fog_FogDensity).
+ * Returns 0: tWPInGameData's default FogDensity, vtable slot 7 (tWPInGameData_Fog overrides it with tWPInGameData_Fog::FogDensity).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -120,10 +120,10 @@ const float& tWPInGameData::FogDensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_FogNear);
+INCLUDE_ASM("worldpainter/worldpainterquery", FogNear__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default FogNear, vtable slot 8 (tWPInGameData_Fog overrides it with tWPInGameData_Fog_FogNear).
+ * Returns 0: tWPInGameData's default FogNear, vtable slot 8 (tWPInGameData_Fog overrides it with tWPInGameData_Fog::FogNear).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -134,10 +134,10 @@ const float& tWPInGameData::FogNear() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_FogFar);
+INCLUDE_ASM("worldpainter/worldpainterquery", FogFar__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default FogFar, vtable slot 9 (tWPInGameData_Fog overrides it with tWPInGameData_Fog_FogFar).
+ * Returns 0: tWPInGameData's default FogFar, vtable slot 9 (tWPInGameData_Fog overrides it with tWPInGameData_Fog::FogFar).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -148,10 +148,10 @@ const float& tWPInGameData::FogFar() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_FogColourR);
+INCLUDE_ASM("worldpainter/worldpainterquery", FogColourR__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default FogColourR, vtable slot 10 (tWPInGameData_Fog overrides it with tWPInGameData_Fog_FogColourR).
+ * Returns 0: tWPInGameData's default FogColourR, vtable slot 10 (tWPInGameData_Fog overrides it with tWPInGameData_Fog::FogColourR).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -162,10 +162,10 @@ const float& tWPInGameData::FogColourR() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_FogColourG);
+INCLUDE_ASM("worldpainter/worldpainterquery", FogColourG__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default FogColourG, vtable slot 11 (tWPInGameData_Fog overrides it with tWPInGameData_Fog_FogColourG).
+ * Returns 0: tWPInGameData's default FogColourG, vtable slot 11 (tWPInGameData_Fog overrides it with tWPInGameData_Fog::FogColourG).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -176,10 +176,10 @@ const float& tWPInGameData::FogColourG() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_FogColourB);
+INCLUDE_ASM("worldpainter/worldpainterquery", FogColourB__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default FogColourB, vtable slot 12 (tWPInGameData_Fog overrides it with tWPInGameData_Fog_FogColourB).
+ * Returns 0: tWPInGameData's default FogColourB, vtable slot 12 (tWPInGameData_Fog overrides it with tWPInGameData_Fog::FogColourB).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -190,11 +190,11 @@ const float& tWPInGameData::FogColourB() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlowCutoff);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowCutoff__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default LightGlowCutoff, vtable slot 13 (tWPInGameData_LightGlow overrides it with
- * tWPInGameData_LightGlow_LightGlowCutoff).
+ * tWPInGameData_LightGlow::LightGlowCutoff).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -205,11 +205,11 @@ const float& tWPInGameData::LightGlowCutoff() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlowCutoffScale);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowCutoffScale__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default LightGlowCutoffScale, vtable slot 14 (tWPInGameData_LightGlow overrides it with
- * tWPInGameData_LightGlow_LightGlowCutoffScale).
+ * tWPInGameData_LightGlow::LightGlowCutoffScale).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -220,11 +220,11 @@ const float& tWPInGameData::LightGlowCutoffScale() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlowCopyIntensity);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowCopyIntensity__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default LightGlowCopyIntensity, vtable slot 15 (tWPInGameData_LightGlow overrides it with
- * tWPInGameData_LightGlow_LightGlowCopyIntensity).
+ * tWPInGameData_LightGlow::LightGlowCopyIntensity).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -235,11 +235,11 @@ const float& tWPInGameData::LightGlowCopyIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlowSourceIntensity);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowSourceIntensity__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default LightGlowSourceIntensity, vtable slot 16 (tWPInGameData_LightGlow overrides it
- * with tWPInGameData_LightGlow_LightGlowSourceIntensity).
+ * with tWPInGameData_LightGlow::LightGlowSourceIntensity).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -250,11 +250,11 @@ const float& tWPInGameData::LightGlowSourceIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlowFrameIntensity);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowFrameIntensity__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default LightGlowFrameIntensity, vtable slot 17 (tWPInGameData_LightGlow overrides it with
- * tWPInGameData_LightGlow_LightGlowFrameIntensity).
+ * tWPInGameData_LightGlow::LightGlowFrameIntensity).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -265,11 +265,11 @@ const float& tWPInGameData::LightGlowFrameIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlowBlend2);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowBlend2__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default LightGlowBlend2, vtable slot 18 (tWPInGameData_LightGlow overrides it with
- * tWPInGameData_LightGlow_LightGlowBlend2).
+ * tWPInGameData_LightGlow::LightGlowBlend2).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -280,11 +280,11 @@ const float& tWPInGameData::LightGlowBlend2() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlowBlend3);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowBlend3__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default LightGlowBlend3, vtable slot 19 (tWPInGameData_LightGlow overrides it with
- * tWPInGameData_LightGlow_LightGlowBlend3).
+ * tWPInGameData_LightGlow::LightGlowBlend3).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -295,11 +295,11 @@ const float& tWPInGameData::LightGlowBlend3() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTintScaleR);
+INCLUDE_ASM("worldpainter/worldpainterquery", ScreenTintScaleR__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default ScreenTintScaleR, vtable slot 20 (tWPInGameData_ScreenTint overrides it with
- * tWPInGameData_ScreenTint_ScreenTintScaleR).
+ * tWPInGameData_ScreenTint::ScreenTintScaleR).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -310,11 +310,11 @@ const float& tWPInGameData::ScreenTintScaleR() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTintScaleG);
+INCLUDE_ASM("worldpainter/worldpainterquery", ScreenTintScaleG__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default ScreenTintScaleG, vtable slot 21 (tWPInGameData_ScreenTint overrides it with
- * tWPInGameData_ScreenTint_ScreenTintScaleG).
+ * tWPInGameData_ScreenTint::ScreenTintScaleG).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -325,11 +325,11 @@ const float& tWPInGameData::ScreenTintScaleG() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTintScaleB);
+INCLUDE_ASM("worldpainter/worldpainterquery", ScreenTintScaleB__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default ScreenTintScaleB, vtable slot 22 (tWPInGameData_ScreenTint overrides it with
- * tWPInGameData_ScreenTint_ScreenTintScaleB).
+ * tWPInGameData_ScreenTint::ScreenTintScaleB).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -340,11 +340,11 @@ const float& tWPInGameData::ScreenTintScaleB() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTintOffsetR);
+INCLUDE_ASM("worldpainter/worldpainterquery", ScreenTintOffsetR__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default ScreenTintOffsetR, vtable slot 23 (tWPInGameData_ScreenTint overrides it with
- * tWPInGameData_ScreenTint_ScreenTintOffsetR).
+ * tWPInGameData_ScreenTint::ScreenTintOffsetR).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -355,11 +355,11 @@ const float& tWPInGameData::ScreenTintOffsetR() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTintOffsetG);
+INCLUDE_ASM("worldpainter/worldpainterquery", ScreenTintOffsetG__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default ScreenTintOffsetG, vtable slot 24 (tWPInGameData_ScreenTint overrides it with
- * tWPInGameData_ScreenTint_ScreenTintOffsetG).
+ * tWPInGameData_ScreenTint::ScreenTintOffsetG).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -370,11 +370,11 @@ const float& tWPInGameData::ScreenTintOffsetG() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTintOffsetB);
+INCLUDE_ASM("worldpainter/worldpainterquery", ScreenTintOffsetB__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default ScreenTintOffsetB, vtable slot 25 (tWPInGameData_ScreenTint overrides it with
- * tWPInGameData_ScreenTint_ScreenTintOffsetB).
+ * tWPInGameData_ScreenTint::ScreenTintOffsetB).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -385,11 +385,11 @@ const float& tWPInGameData::ScreenTintOffsetB() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SkyBoxRotation);
+INCLUDE_ASM("worldpainter/worldpainterquery", SkyBoxRotation__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SkyBoxRotation, vtable slot 26 (tWPInGameData_SkyBox overrides it with
- * tWPInGameData_SkyBox_SkyBoxRotation).
+ * tWPInGameData_SkyBox::SkyBoxRotation).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -400,11 +400,11 @@ const float& tWPInGameData::SkyBoxRotation() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SunPitchOffset);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunPitchOffset__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SunPitchOffset, vtable slot 27 (tWPInGameData_Sun overrides it with
- * tWPInGameData_Sun_SunPitchOffset).
+ * tWPInGameData_Sun::SunPitchOffset).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -415,10 +415,10 @@ const float& tWPInGameData::SunPitchOffset() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SunYawOffset);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunYawOffset__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default SunYawOffset, vtable slot 28 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunYawOffset).
+ * Returns 0: tWPInGameData's default SunYawOffset, vtable slot 28 (tWPInGameData_Sun overrides it with tWPInGameData_Sun::SunYawOffset).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -429,10 +429,10 @@ const float& tWPInGameData::SunYawOffset() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SunColorR);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunColorR__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default SunColorR, vtable slot 29 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunColorR).
+ * Returns 0: tWPInGameData's default SunColorR, vtable slot 29 (tWPInGameData_Sun overrides it with tWPInGameData_Sun::SunColorR).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -443,10 +443,10 @@ const float& tWPInGameData::SunColorR() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SunColorG);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunColorG__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default SunColorG, vtable slot 30 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunColorG).
+ * Returns 0: tWPInGameData's default SunColorG, vtable slot 30 (tWPInGameData_Sun overrides it with tWPInGameData_Sun::SunColorG).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -457,10 +457,10 @@ const float& tWPInGameData::SunColorG() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SunColorB);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunColorB__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default SunColorB, vtable slot 31 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunColorB).
+ * Returns 0: tWPInGameData's default SunColorB, vtable slot 31 (tWPInGameData_Sun overrides it with tWPInGameData_Sun::SunColorB).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -471,10 +471,10 @@ const float& tWPInGameData::SunColorB() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SunIntensity);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunIntensity__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default SunIntensity, vtable slot 32 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunIntensity).
+ * Returns 0: tWPInGameData's default SunIntensity, vtable slot 32 (tWPInGameData_Sun overrides it with tWPInGameData_Sun::SunIntensity).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -485,10 +485,10 @@ const float& tWPInGameData::SunIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SunType);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunType__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default SunType, vtable slot 33 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunType).
+ * Returns 0: tWPInGameData's default SunType, vtable slot 33 (tWPInGameData_Sun overrides it with tWPInGameData_Sun::SunType).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -499,10 +499,10 @@ const int& tWPInGameData::SunType() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LensIntensity);
+INCLUDE_ASM("worldpainter/worldpainterquery", LensIntensity__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default LensIntensity, vtable slot 34 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_LensIntensity).
+ * Returns 0: tWPInGameData's default LensIntensity, vtable slot 34 (tWPInGameData_Sun overrides it with tWPInGameData_Sun::LensIntensity).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -513,10 +513,10 @@ const float& tWPInGameData::LensIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SunRadius);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunRadius__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default SunRadius, vtable slot 35 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunRadius).
+ * Returns 0: tWPInGameData's default SunRadius, vtable slot 35 (tWPInGameData_Sun overrides it with tWPInGameData_Sun::SunRadius).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -527,11 +527,11 @@ const float& tWPInGameData::SunRadius() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowSparkleDensity);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowSparkleDensity__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowSparkleDensity, vtable slot 36 (tWPInGameData_Surface overrides it with
- * tWPInGameData_Surface_SnowSparkleDensity).
+ * tWPInGameData_Surface::SnowSparkleDensity).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -542,11 +542,11 @@ const float& tWPInGameData::SnowSparkleDensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightIrradianceName);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightIrradianceName__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default LightIrradianceName, vtable slot 37 (tWPInGameData_Lighting overrides it with
- * tWPInGameData_Lighting_LightIrradianceName).
+ * tWPInGameData_Lighting::LightIrradianceName).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -557,11 +557,11 @@ const tWPNameField& tWPInGameData::LightIrradianceName() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ShadowIrradianceName);
+INCLUDE_ASM("worldpainter/worldpainterquery", ShadowIrradianceName__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default ShadowIrradianceName, vtable slot 38 (tWPInGameData_Lighting overrides it with
- * tWPInGameData_Lighting_ShadowIrradianceName).
+ * tWPInGameData_Lighting::ShadowIrradianceName).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -572,11 +572,11 @@ const tWPNameField& tWPInGameData::ShadowIrradianceName() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_TunnelIrradianceName);
+INCLUDE_ASM("worldpainter/worldpainterquery", TunnelIrradianceName__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default TunnelIrradianceName, vtable slot 39 (tWPInGameData_Lighting overrides it with
- * tWPInGameData_Lighting_TunnelIrradianceName).
+ * tWPInGameData_Lighting::TunnelIrradianceName).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -587,11 +587,11 @@ const tWPNameField& tWPInGameData::TunnelIrradianceName() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ObjectIrradianceName);
+INCLUDE_ASM("worldpainter/worldpainterquery", ObjectIrradianceName__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default ObjectIrradianceName, vtable slot 40 (tWPInGameData_Lighting overrides it with
- * tWPInGameData_Lighting_ObjectIrradianceName).
+ * tWPInGameData_Lighting::ObjectIrradianceName).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -602,11 +602,11 @@ const tWPNameField& tWPInGameData::ObjectIrradianceName() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_AmbientLightIntensityOffset);
+INCLUDE_ASM("worldpainter/worldpainterquery", AmbientLightIntensityOffset__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default AmbientLightIntensityOffset, vtable slot 41 (tWPInGameData_Lighting overrides it
- * with tWPInGameData_Lighting_AmbientLightIntensityOffset).
+ * with tWPInGameData_Lighting::AmbientLightIntensityOffset).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -617,11 +617,11 @@ const float& tWPInGameData::AmbientLightIntensityOffset() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_RimLightIntensityOffset);
+INCLUDE_ASM("worldpainter/worldpainterquery", RimLightIntensityOffset__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default RimLightIntensityOffset, vtable slot 42 (tWPInGameData_Lighting overrides it with
- * tWPInGameData_Lighting_RimLightIntensityOffset).
+ * tWPInGameData_Lighting::RimLightIntensityOffset).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -632,11 +632,11 @@ const float& tWPInGameData::RimLightIntensityOffset() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowIntensity);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowIntensity__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowIntensity, vtable slot 43 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowIntensity).
+ * tWPInGameData_Weather::SnowIntensity).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -647,10 +647,10 @@ const float& tWPInGameData::SnowIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_FlakeSize);
+INCLUDE_ASM("worldpainter/worldpainterquery", FlakeSize__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default FlakeSize, vtable slot 44 (tWPInGameData_Weather overrides it with tWPInGameData_Weather_FlakeSize).
+ * Returns 0: tWPInGameData's default FlakeSize, vtable slot 44 (tWPInGameData_Weather overrides it with tWPInGameData_Weather::FlakeSize).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -661,11 +661,11 @@ const float& tWPInGameData::FlakeSize() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_WindIntensity);
+INCLUDE_ASM("worldpainter/worldpainterquery", WindIntensity__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default WindIntensity, vtable slot 45 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_WindIntensity).
+ * tWPInGameData_Weather::WindIntensity).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -676,11 +676,11 @@ const float& tWPInGameData::WindIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_WindRotation);
+INCLUDE_ASM("worldpainter/worldpainterquery", WindRotation__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default WindRotation, vtable slot 46 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_WindRotation).
+ * tWPInGameData_Weather::WindRotation).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -691,11 +691,11 @@ const float& tWPInGameData::WindRotation() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_PlayerWindIntensity);
+INCLUDE_ASM("worldpainter/worldpainterquery", PlayerWindIntensity__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default PlayerWindIntensity, vtable slot 47 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_PlayerWindIntensity).
+ * tWPInGameData_Weather::PlayerWindIntensity).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -706,11 +706,11 @@ const float& tWPInGameData::PlayerWindIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Temperature);
+INCLUDE_ASM("worldpainter/worldpainterquery", Temperature__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default Temperature, vtable slot 48 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_Temperature).
+ * tWPInGameData_Weather::Temperature).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -721,11 +721,11 @@ const float& tWPInGameData::Temperature() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowFlurries);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFlurries__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowFlurries, vtable slot 49 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowFlurries).
+ * tWPInGameData_Weather::SnowFlurries).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -736,11 +736,11 @@ const float& tWPInGameData::SnowFlurries() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowGravityMultiplier);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowGravityMultiplier__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowGravityMultiplier, vtable slot 50 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowGravityMultiplier).
+ * tWPInGameData_Weather::SnowGravityMultiplier).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -751,11 +751,11 @@ const float& tWPInGameData::SnowGravityMultiplier() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowFluffItensity);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFluffItensity__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowFluffItensity, vtable slot 51 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowFluffItensity).
+ * tWPInGameData_Weather::SnowFluffItensity).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -766,11 +766,11 @@ const float& tWPInGameData::SnowFluffItensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowFluffWindIntensity);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFluffWindIntensity__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowFluffWindIntensity, vtable slot 52 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowFluffWindIntensity).
+ * tWPInGameData_Weather::SnowFluffWindIntensity).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -781,11 +781,11 @@ const float& tWPInGameData::SnowFluffWindIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightningChance);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightningChance__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default LightningChance, vtable slot 53 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_LightningChance).
+ * tWPInGameData_Weather::LightningChance).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -796,11 +796,11 @@ const float& tWPInGameData::LightningChance() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowFlakeColourA);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFlakeColourA__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowFlakeColourA, vtable slot 54 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowFlakeColourA).
+ * tWPInGameData_Weather::SnowFlakeColourA).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -811,11 +811,11 @@ const float& tWPInGameData::SnowFlakeColourA() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowFlakeColourR);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFlakeColourR__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowFlakeColourR, vtable slot 55 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowFlakeColourR).
+ * tWPInGameData_Weather::SnowFlakeColourR).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -826,11 +826,11 @@ const float& tWPInGameData::SnowFlakeColourR() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowFlakeColourG);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFlakeColourG__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowFlakeColourG, vtable slot 56 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowFlakeColourG).
+ * tWPInGameData_Weather::SnowFlakeColourG).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -841,11 +841,11 @@ const float& tWPInGameData::SnowFlakeColourG() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowFlakeColourB);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFlakeColourB__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowFlakeColourB, vtable slot 57 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowFlakeColourB).
+ * tWPInGameData_Weather::SnowFlakeColourB).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -856,11 +856,11 @@ const float& tWPInGameData::SnowFlakeColourB() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowFluffColourA);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFluffColourA__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowFluffColourA, vtable slot 58 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowFluffColourA).
+ * tWPInGameData_Weather::SnowFluffColourA).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -871,11 +871,11 @@ const float& tWPInGameData::SnowFluffColourA() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowFluffColourR);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFluffColourR__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowFluffColourR, vtable slot 59 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowFluffColourR).
+ * tWPInGameData_Weather::SnowFluffColourR).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -886,11 +886,11 @@ const float& tWPInGameData::SnowFluffColourR() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowFluffColourG);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFluffColourG__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowFluffColourG, vtable slot 60 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowFluffColourG).
+ * tWPInGameData_Weather::SnowFluffColourG).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -901,11 +901,11 @@ const float& tWPInGameData::SnowFluffColourG() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SnowFluffColourB);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFluffColourB__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Returns 0: tWPInGameData's default SnowFluffColourB, vtable slot 61 (tWPInGameData_Weather overrides it with
- * tWPInGameData_Weather_SnowFluffColourB).
+ * tWPInGameData_Weather::SnowFluffColourB).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -916,10 +916,10 @@ const float& tWPInGameData::SnowFluffColourB() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Level);
+INCLUDE_ASM("worldpainter/worldpainterquery", Level__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default Level, vtable slot 62 (tWPInGameData_Danger overrides it with tWPInGameData_Danger_Level).
+ * Returns 0: tWPInGameData's default Level, vtable slot 62 (tWPInGameData_Danger overrides it with tWPInGameData_Danger::Level).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -930,10 +930,10 @@ const int& tWPInGameData::Level() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_PointRate);
+INCLUDE_ASM("worldpainter/worldpainterquery", PointRate__C13tWPInGameData);
 #ifdef SKIP_ASM
 /**
- * Returns 0: tWPInGameData's default PointRate, vtable slot 63 (tWPInGameData_Danger overrides it with tWPInGameData_Danger_PointRate).
+ * Returns 0: tWPInGameData's default PointRate, vtable slot 63 (tWPInGameData_Danger overrides it with tWPInGameData_Danger::PointRate).
  *
  * @return a reference to address 0: the base holds no settings
  */
@@ -944,11 +944,11 @@ const float& tWPInGameData::PointRate() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_MusicTrigger_tWPInGameData_MusicTrigger);
+INCLUDE_ASM("worldpainter/worldpainterquery", __26tWPInGameData_MusicTrigger);
 #ifdef SKIP_ASM
 /**
  * Constructs a tWPInGameData_MusicTrigger: m_wpTravelDistance -99999.0f (no position yet), and m_Type, m_lastType,
- * m_Value and m_lastValue -1. Size 0x18 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag
+ * m_Value and m_lastValue -1. Size 0x18 bytes; cWorldPainterQuery::cWorldPainterQuery allocates it with tag
  * "tWPIGD_MusicTrigger".
  */
 tWPInGameData_MusicTrigger::tWPInGameData_MusicTrigger()
@@ -962,11 +962,11 @@ tWPInGameData_MusicTrigger::tWPInGameData_MusicTrigger()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Mix_tWPInGameData_Mix);
+INCLUDE_ASM("worldpainter/worldpainterquery", __17tWPInGameData_Mix);
 #ifdef SKIP_ASM
 /**
  * Constructs a tWPInGameData_Mix: m_wpTravelDistance -99999.0f (no position yet), and m_MixPreset and m_lastMixPreset
- * -1. Size 0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Mix".
+ * -1. Size 0x10 bytes; cWorldPainterQuery::cWorldPainterQuery allocates it with tag "tWPIGD_Mix".
  */
 tWPInGameData_Mix::tWPInGameData_Mix()
 {
@@ -977,11 +977,11 @@ tWPInGameData_Mix::tWPInGameData_Mix()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Ambience_tWPInGameData_Ambience);
+INCLUDE_ASM("worldpainter/worldpainterquery", __22tWPInGameData_Ambience);
 #ifdef SKIP_ASM
 /**
  * Constructs a tWPInGameData_Ambience: m_wpTravelDistance -99999.0f (no position yet), and m_BankID and m_lastBankID
- * -1. Size 0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Ambience".
+ * -1. Size 0x10 bytes; cWorldPainterQuery::cWorldPainterQuery allocates it with tag "tWPIGD_Ambience".
  */
 tWPInGameData_Ambience::tWPInGameData_Ambience()
 {
@@ -992,11 +992,11 @@ tWPInGameData_Ambience::tWPInGameData_Ambience()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Speech_tWPInGameData_Speech);
+INCLUDE_ASM("worldpainter/worldpainterquery", __20tWPInGameData_Speech);
 #ifdef SKIP_ASM
 /**
  * Constructs a tWPInGameData_Speech: m_wpTravelDistance -99999.0f (no position yet), and m_SpeechID and m_lastSpeechID
- * -1. Size 0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Speech".
+ * -1. Size 0x10 bytes; cWorldPainterQuery::cWorldPainterQuery allocates it with tag "tWPIGD_Speech".
  */
 tWPInGameData_Speech::tWPInGameData_Speech()
 {
@@ -1007,11 +1007,11 @@ tWPInGameData_Speech::tWPInGameData_Speech()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Camera_tWPInGameData_Camera);
+INCLUDE_ASM("worldpainter/worldpainterquery", __20tWPInGameData_Camera);
 #ifdef SKIP_ASM
 /**
  * Constructs a tWPInGameData_Camera: m_wpTravelDistance -99999.0f (no position yet), and m_DrawDistance and
- * m_lastDrawDistance 30000.0f. Size 0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag
+ * m_lastDrawDistance 30000.0f. Size 0x10 bytes; cWorldPainterQuery::cWorldPainterQuery allocates it with tag
  * "tWPIGD_Camera".
  */
 tWPInGameData_Camera::tWPInGameData_Camera()
@@ -1023,12 +1023,12 @@ tWPInGameData_Camera::tWPInGameData_Camera()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Fog_tWPInGameData_Fog);
+INCLUDE_ASM("worldpainter/worldpainterquery", __17tWPInGameData_Fog);
 #ifdef SKIP_ASM
 /**
  * Constructs a tWPInGameData_Fog: m_wpTravelDistance -99999.0f (no position yet), and both the current and the last
  * values of m_FogDensity (0), m_FogNear (3000), m_FogFar (30000) and the fog colour (0.43, 0.55, 0.71). Size 0x38
- * bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Fog".
+ * bytes; cWorldPainterQuery::cWorldPainterQuery allocates it with tag "tWPIGD_Fog".
  */
 tWPInGameData_Fog::tWPInGameData_Fog()
 {
@@ -1051,7 +1051,7 @@ tWPInGameData_Fog::tWPInGameData_Fog()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_tWPInGameData_LightGlow);
+INCLUDE_ASM("worldpainter/worldpainterquery", __23tWPInGameData_LightGlow);
 #ifdef SKIP_ASM
 /**
  * Constructs the blended light-glow values with their defaults.
@@ -1081,7 +1081,7 @@ tWPInGameData_LightGlow::tWPInGameData_LightGlow()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTint_tWPInGameData_ScreenTint);
+INCLUDE_ASM("worldpainter/worldpainterquery", __24tWPInGameData_ScreenTint);
 #ifdef SKIP_ASM
 /**
  * Constructs the blended screen-tint values with their defaults: scale RGB 1, offset RGB 0.
@@ -1108,11 +1108,12 @@ tWPInGameData_ScreenTint::tWPInGameData_ScreenTint()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SkyBox_tWPInGameData_SkyBox);
+INCLUDE_ASM("worldpainter/worldpainterquery", __20tWPInGameData_SkyBox);
 #ifdef SKIP_ASM
 /**
  * Constructs a tWPInGameData_SkyBox: m_wpTravelDistance -99999.0f (no position yet), and m_SkyBoxRotation and
- * m_lastSkyBoxRotation 0. Size 0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_SkyBox".
+ * m_lastSkyBoxRotation 0. Size 0x10 bytes; cWorldPainterQuery::cWorldPainterQuery allocates it with tag
+ * "tWPIGD_SkyBox".
  */
 tWPInGameData_SkyBox::tWPInGameData_SkyBox()
 {
@@ -1124,7 +1125,7 @@ tWPInGameData_SkyBox::tWPInGameData_SkyBox()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_tWPInGameData_Sun);
+INCLUDE_ASM("worldpainter/worldpainterquery", __17tWPInGameData_Sun);
 #ifdef SKIP_ASM
 /**
  * Constructs the blended sun values with their defaults.
@@ -1158,11 +1159,11 @@ tWPInGameData_Sun::tWPInGameData_Sun()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Surface_tWPInGameData_Surface);
+INCLUDE_ASM("worldpainter/worldpainterquery", __21tWPInGameData_Surface);
 #ifdef SKIP_ASM
 /**
  * Constructs a tWPInGameData_Surface: m_wpTravelDistance -99999.0f (no position yet), and m_SnowSparkleDensity and
- * m_lastSnowSparkleDensity 1.0f. Size 0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag
+ * m_lastSnowSparkleDensity 1.0f. Size 0x10 bytes; cWorldPainterQuery::cWorldPainterQuery allocates it with tag
  * "tWPIGD_Surface".
  */
 tWPInGameData_Surface::tWPInGameData_Surface()
@@ -1175,14 +1176,14 @@ tWPInGameData_Surface::tWPInGameData_Surface()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Lighting_tWPInGameData_Lighting);
+INCLUDE_ASM("worldpainter/worldpainterquery", __22tWPInGameData_Lighting);
 #ifdef SKIP_ASM
 /**
  * Constructs a tWPInGameData_Lighting: m_wpTravelDistance -99999.0f (no position yet), the four irradiance names and
  * their m_last copies (eight tWPNameFields from m_LightIrradianceName on) zeroed word by word and then set to the null
  * name kNullNameField (which the worldpainterquery static initializer func_002C0B70 zeroes), and
  * m_AmbientLightIntensityOffset 1.0f and m_RimLightIntensityOffset 0.75f (current and last). Size 0x58 bytes;
- * cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Lighting".
+ * cWorldPainterQuery::cWorldPainterQuery allocates it with tag "tWPIGD_Lighting".
  */
 tWPInGameData_Lighting::tWPInGameData_Lighting()
 {
@@ -1211,14 +1212,15 @@ tWPInGameData_Lighting::tWPInGameData_Lighting()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_tWPInGameData_Weather);
+INCLUDE_ASM("worldpainter/worldpainterquery", __21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Constructs a tWPInGameData_Weather: m_wpTravelDistance -99999.0f (no position yet), and both the current and the last
  * value of each weather field: m_SnowIntensity 0, m_FlakeSize 6, m_WindIntensity, m_WindRotation and
  * m_PlayerWindIntensity 0, m_Temperature 10, m_SnowFlurries and m_SnowGravityMultiplier 1, m_SnowFluffItensity,
  * m_SnowFluffWindIntensity and m_LightningChance 0, the snow-flake colour (A, R, G, B) all 1, and the snow-fluff colour
- * A 0.06 with R, G, B 1. Size 0xA0 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Weather".
+ * A 0.06 with R, G, B 1. Size 0xA0 bytes; cWorldPainterQuery::cWorldPainterQuery allocates it with tag
+ * "tWPIGD_Weather".
  */
 tWPInGameData_Weather::tWPInGameData_Weather()
 {
@@ -1247,11 +1249,11 @@ tWPInGameData_Weather::tWPInGameData_Weather()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Danger_tWPInGameData_Danger);
+INCLUDE_ASM("worldpainter/worldpainterquery", __20tWPInGameData_Danger);
 #ifdef SKIP_ASM
 /**
  * Constructs a tWPInGameData_Danger: m_wpTravelDistance -99999.0f (no position yet), and m_Level, m_lastLevel,
- * m_PointRate and m_lastPointRate 0. Size 0x18 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag
+ * m_PointRate and m_lastPointRate 0. Size 0x18 bytes; cWorldPainterQuery::cWorldPainterQuery allocates it with tag
  * "tWPIGD_Danger".
  */
 tWPInGameData_Danger::tWPInGameData_Danger()
@@ -1266,7 +1268,7 @@ tWPInGameData_Danger::tWPInGameData_Danger()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_MusicTrigger_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__26tWPInGameData_MusicTriggerPC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the music-trigger values towards a region's data.
@@ -1292,7 +1294,7 @@ void tWPInGameData_MusicTrigger::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Mix_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__17tWPInGameData_MixPC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the mix preset towards a region's data: with b = factor squared, m_MixPreset = b * target + (1 - b) *
@@ -1316,7 +1318,7 @@ void tWPInGameData_Mix::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Ambience_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__22tWPInGameData_AmbiencePC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the ambience bank id towards a region's data: with b = factor squared, m_BankID = b * target + (1 - b) * it.
@@ -1339,7 +1341,7 @@ void tWPInGameData_Ambience::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Speech_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__20tWPInGameData_SpeechPC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the speech id towards a region's data: with b = factor squared, m_SpeechID = b * target + (1 - b) * it.
@@ -1362,7 +1364,7 @@ void tWPInGameData_Speech::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Camera_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__20tWPInGameData_CameraPC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the camera draw distance towards a region's data: with b = factor squared, b * target + (1 - b) * current.
@@ -1384,7 +1386,7 @@ void tWPInGameData_Camera::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Fog_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__17tWPInGameData_FogPC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the six fog values towards a region's data.
@@ -1419,7 +1421,7 @@ void tWPInGameData_Fog::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__23tWPInGameData_LightGlowPC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the seven light-glow values towards a region's data.
@@ -1461,7 +1463,7 @@ void tWPInGameData_LightGlow::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTint_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__24tWPInGameData_ScreenTintPC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the six screen-tint values (scale RGB, offset RGB) towards a region's data.
@@ -1496,7 +1498,7 @@ void tWPInGameData_ScreenTint::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SkyBox_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__20tWPInGameData_SkyBoxPC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the sky-box rotation towards a region's data: with b = factor squared, b * target + (1 - b) * current.
@@ -1518,7 +1520,7 @@ void tWPInGameData_SkyBox::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__17tWPInGameData_SunPC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the sun values towards a region's data.
@@ -1560,7 +1562,7 @@ void tWPInGameData_Sun::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Surface_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__21tWPInGameData_SurfacePC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the snow sparkle density towards a region's data: with b = factor squared, b * target + (1 - b) * current.
@@ -1582,7 +1584,7 @@ void tWPInGameData_Surface::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Lighting_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__22tWPInGameData_LightingPC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the lighting values towards a region's data.
@@ -1615,7 +1617,7 @@ void tWPInGameData_Lighting::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__21tWPInGameData_WeatherPC7tWPDataf);
 #ifdef SKIP_ASM
 // Environment property blend: w^2 blend of all 19 current values toward the
 // incoming set, which is then stored as the target.
@@ -1680,7 +1682,7 @@ void tWPInGameData_Weather::blend(const tWPData* data, float blendFactor)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Danger_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__20tWPInGameData_DangerPC7tWPDataf);
 #ifdef SKIP_ASM
 /**
  * Blends the danger values towards a region's data.
@@ -1707,34 +1709,34 @@ void tWPInGameData_Danger::blend(const tWPData* data, float blendFactor)
 
 /**
  * Does nothing: slot 67 of tWPInGameData_MusicTrigger's vtable tWPInGameData_MusicTrigger_vtbl, the slot the class's blend
- * (tWPInGameData_MusicTrigger_blend) calls before and after blending.
+ * (tWPInGameData_MusicTrigger::blend) calls before and after blending.
  */
 void tWPInGameData_MusicTrigger::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Ambience's vtable tWPInGameData_Ambience_vtbl, the slot the class's blend
- * (tWPInGameData_Ambience_blend) calls before and after blending.
+ * (tWPInGameData_Ambience::blend) calls before and after blending.
  */
 void tWPInGameData_Ambience::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Camera's vtable tWPInGameData_Camera_vtbl, the slot the class's blend
- * (tWPInGameData_Camera_blend) calls before and after blending.
+ * (tWPInGameData_Camera::blend) calls before and after blending.
  */
 void tWPInGameData_Camera::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Danger's vtable tWPInGameData_Danger_vtbl, the slot the class's blend
- * (tWPInGameData_Danger_blend) calls before and after blending.
+ * (tWPInGameData_Danger::blend) calls before and after blending.
  */
 void tWPInGameData_Danger::debugBlend() {
 }
 
 /**
- * Does nothing: slot 67 of tWPInGameData_Fog's vtable tWPInGameData_Fog_vtbl, the slot the class's blend (tWPInGameData_Fog_blend)
+ * Does nothing: slot 67 of tWPInGameData_Fog's vtable tWPInGameData_Fog_vtbl, the slot the class's blend (tWPInGameData_Fog::blend)
  * calls before and after blending.
  */
 void tWPInGameData_Fog::debugBlend() {
@@ -1742,20 +1744,20 @@ void tWPInGameData_Fog::debugBlend() {
 
 /**
  * Does nothing: slot 67 of tWPInGameData_LightGlow's vtable tWPInGameData_LightGlow_vtbl, the slot the class's blend
- * (tWPInGameData_LightGlow_blend) calls before and after blending.
+ * (tWPInGameData_LightGlow::blend) calls before and after blending.
  */
 void tWPInGameData_LightGlow::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Lighting's vtable tWPInGameData_Lighting_vtbl, the slot the class's blend
- * (tWPInGameData_Lighting_blend) calls before and after blending.
+ * (tWPInGameData_Lighting::blend) calls before and after blending.
  */
 void tWPInGameData_Lighting::debugBlend() {
 }
 
 /**
- * Does nothing: slot 67 of tWPInGameData_Mix's vtable tWPInGameData_Mix_vtbl, the slot the class's blend (tWPInGameData_Mix_blend)
+ * Does nothing: slot 67 of tWPInGameData_Mix's vtable tWPInGameData_Mix_vtbl, the slot the class's blend (tWPInGameData_Mix::blend)
  * calls before and after blending.
  */
 void tWPInGameData_Mix::debugBlend() {
@@ -1763,27 +1765,27 @@ void tWPInGameData_Mix::debugBlend() {
 
 /**
  * Does nothing: slot 67 of tWPInGameData_ScreenTint's vtable tWPInGameData_ScreenTint_vtbl, the slot the class's blend
- * (tWPInGameData_ScreenTint_blend) calls before and after blending.
+ * (tWPInGameData_ScreenTint::blend) calls before and after blending.
  */
 void tWPInGameData_ScreenTint::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_SkyBox's vtable tWPInGameData_SkyBox_vtbl, the slot the class's blend
- * (tWPInGameData_SkyBox_blend) calls before and after blending.
+ * (tWPInGameData_SkyBox::blend) calls before and after blending.
  */
 void tWPInGameData_SkyBox::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Speech's vtable tWPInGameData_Speech_vtbl, the slot the class's blend
- * (tWPInGameData_Speech_blend) calls before and after blending.
+ * (tWPInGameData_Speech::blend) calls before and after blending.
  */
 void tWPInGameData_Speech::debugBlend() {
 }
 
 /**
- * Does nothing: slot 67 of tWPInGameData_Sun's vtable tWPInGameData_Sun_vtbl, the slot the class's blend (tWPInGameData_Sun_blend)
+ * Does nothing: slot 67 of tWPInGameData_Sun's vtable tWPInGameData_Sun_vtbl, the slot the class's blend (tWPInGameData_Sun::blend)
  * calls before and after blending.
  */
 void tWPInGameData_Sun::debugBlend() {
@@ -1791,20 +1793,20 @@ void tWPInGameData_Sun::debugBlend() {
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Surface's vtable tWPInGameData_Surface_vtbl, the slot the class's blend
- * (tWPInGameData_Surface_blend) calls before and after blending.
+ * (tWPInGameData_Surface::blend) calls before and after blending.
  */
 void tWPInGameData_Surface::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Weather's vtable tWPInGameData_Weather_vtbl, the slot the class's blend
- * (tWPInGameData_Weather_blend) calls before and after blending.
+ * (tWPInGameData_Weather::blend) calls before and after blending.
  */
 void tWPInGameData_Weather::debugBlend() {
 }
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_MusicTrigger_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__26tWPInGameData_MusicTriggerPC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether m_Type and m_Value (ints) equal the region data's two values (at +4 and +8); the m_last copies are
@@ -1826,7 +1828,7 @@ bool tWPInGameData_MusicTrigger::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Mix_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__17tWPInGameData_MixPC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether m_MixPreset equals the region data's preset (at +4); the m_last copies are not compared.
@@ -1844,7 +1846,7 @@ bool tWPInGameData_Mix::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Ambience_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__22tWPInGameData_AmbiencePC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether m_BankID equals the region data's bank id (at +4); the m_last copies are not compared.
@@ -1862,7 +1864,7 @@ bool tWPInGameData_Ambience::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Speech_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__20tWPInGameData_SpeechPC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether m_SpeechID equals the region data's speech id (at +4); the m_last copies are not compared.
@@ -1880,7 +1882,7 @@ bool tWPInGameData_Speech::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Camera_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__20tWPInGameData_CameraPC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether m_DrawDistance equals the region data's draw distance (at +4); the m_last copies are not compared.
@@ -1904,7 +1906,7 @@ bool tWPInGameData_Camera::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Fog_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__17tWPInGameData_FogPC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether m_FogDensity, m_FogNear, m_FogFar and m_FogColourR/G/B all equal the region data's six floats (from
@@ -1929,7 +1931,7 @@ bool tWPInGameData_Fog::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__23tWPInGameData_LightGlowPC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether the seven current light-glow values (m_LightGlowCutoff .. m_LightGlowBlend3) all equal the region
@@ -1955,7 +1957,7 @@ bool tWPInGameData_LightGlow::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTint_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__24tWPInGameData_ScreenTintPC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether m_ScreenTintScaleR/G/B and m_ScreenTintOffsetR/G/B all equal the region data's six floats (from +4);
@@ -1980,7 +1982,7 @@ bool tWPInGameData_ScreenTint::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SkyBox_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__20tWPInGameData_SkyBoxPC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether m_SkyBoxRotation equals the region data's rotation (at +4); the m_last copies are not compared.
@@ -2004,7 +2006,7 @@ bool tWPInGameData_SkyBox::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__17tWPInGameData_SunPC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether the nine current sun values (m_SunPitchOffset .. m_SunRadius; m_SunType compared as an int) all equal
@@ -2032,7 +2034,7 @@ bool tWPInGameData_Sun::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Surface_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__21tWPInGameData_SurfacePC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether m_SnowSparkleDensity equals the region data's sparkle density (at +4); the m_last copies are not
@@ -2057,11 +2059,11 @@ bool tWPInGameData_Surface::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Lighting_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__22tWPInGameData_LightingPC7tWPData);
 #ifdef SKIP_ASM
-extern "C" int tWPNameField_operatorNotEqual_DE30(char *, char *) __asm__("tWPNameField_operatorNotEqual");
+extern "C" int tWPNameField_operatorNotEqual_DE30(char *, char *) __asm__("operatorNotEqual__12tWPNameFieldP12tWPNameField");
 /**
- * Returns whether the four current irradiance names (compared with tWPNameField_operatorNotEqual, the tWPNameField inequality test,
+ * Returns whether the four current irradiance names (compared with tWPNameField::operatorNotEqual, the tWPNameField inequality test,
  * against the region data's names at +4, +0xC, +0x14 and +0x1C) and m_AmbientLightIntensityOffset and
  * m_RimLightIntensityOffset (against +0x24 and +0x28) all match; the m_last copies are not compared.
  *
@@ -2084,7 +2086,7 @@ bool tWPInGameData_Lighting::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__21tWPInGameData_WeatherPC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether all nineteen current weather values (m_SnowIntensity .. m_SnowFluffColourB) equal the region data's
@@ -2161,7 +2163,7 @@ bool tWPInGameData_Weather::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Danger_isEqual);
+INCLUDE_ASM("worldpainter/worldpainterquery", isEqual__20tWPInGameData_DangerPC7tWPData);
 #ifdef SKIP_ASM
 /**
  * Returns whether m_Level (an int) and m_PointRate equal the region data's (at +4 and +8); the m_last copies are not
@@ -2186,12 +2188,12 @@ bool tWPInGameData_Danger::isEqual(const tWPData* data)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_MusicTrigger_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__26tWPInGameData_MusicTrigger);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: m_Type and m_Value to -1; the m_last copies are left alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_MusicTrigger's vtable tWPInGameData_MusicTrigger_vtbl.
  */
 void tWPInGameData_MusicTrigger::setDefaults()
@@ -2203,12 +2205,12 @@ void tWPInGameData_MusicTrigger::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Mix_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__17tWPInGameData_Mix);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: m_MixPreset to -1; the m_last copies are left alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_Mix's vtable tWPInGameData_Mix_vtbl.
  */
 void tWPInGameData_Mix::setDefaults()
@@ -2219,12 +2221,12 @@ void tWPInGameData_Mix::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Ambience_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__22tWPInGameData_Ambience);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: m_BankID to -1; the m_last copies are left alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_Ambience's vtable tWPInGameData_Ambience_vtbl.
  */
 void tWPInGameData_Ambience::setDefaults()
@@ -2235,12 +2237,12 @@ void tWPInGameData_Ambience::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Speech_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__20tWPInGameData_Speech);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: m_SpeechID to -1; the m_last copies are left alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_Speech's vtable tWPInGameData_Speech_vtbl.
  */
 void tWPInGameData_Speech::setDefaults()
@@ -2251,13 +2253,13 @@ void tWPInGameData_Speech::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Camera_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__20tWPInGameData_Camera);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: m_DrawDistance to 30000.0f; the m_last copies are left
  * alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_Camera's vtable tWPInGameData_Camera_vtbl.
  */
 void tWPInGameData_Camera::setDefaults()
@@ -2268,13 +2270,13 @@ void tWPInGameData_Camera::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Fog_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__17tWPInGameData_Fog);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: m_FogDensity to 0, m_FogNear to 3000, m_FogFar to 30000 and
  * the fog colour to (0.43, 0.55, 0.71); the m_last copies are left alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_Fog's vtable tWPInGameData_Fog_vtbl.
  */
 void tWPInGameData_Fog::setDefaults()
@@ -2290,14 +2292,14 @@ void tWPInGameData_Fog::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__23tWPInGameData_LightGlow);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: m_LightGlowCutoff, m_LightGlowCutoffScale,
  * m_LightGlowCopyIntensity, m_LightGlowSourceIntensity and m_LightGlowFrameIntensity to 1.0f and m_LightGlowBlend2 and
  * m_LightGlowBlend3 to 0; the m_last copies are left alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_LightGlow's vtable tWPInGameData_LightGlow_vtbl.
  */
 void tWPInGameData_LightGlow::setDefaults()
@@ -2314,13 +2316,13 @@ void tWPInGameData_LightGlow::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTint_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__24tWPInGameData_ScreenTint);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: the tint scale (R, G, B) to 1.0f and the tint offset (R, G,
  * B) to 0; the m_last copies are left alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_ScreenTint's vtable tWPInGameData_ScreenTint_vtbl.
  */
 void tWPInGameData_ScreenTint::setDefaults()
@@ -2336,12 +2338,12 @@ void tWPInGameData_ScreenTint::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SkyBox_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__20tWPInGameData_SkyBox);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: m_SkyBoxRotation to 0; the m_last copies are left alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_SkyBox's vtable tWPInGameData_SkyBox_vtbl.
  */
 void tWPInGameData_SkyBox::setDefaults()
@@ -2352,13 +2354,13 @@ void tWPInGameData_SkyBox::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__17tWPInGameData_Sun);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: m_SunPitchOffset and m_SunYawOffset to 0, the sun colour (R,
  * G, B), m_SunIntensity, m_LensIntensity and m_SunRadius to 1.0f, and m_SunType to 0; the m_last copies are left alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_Sun's vtable tWPInGameData_Sun_vtbl.
  */
 void tWPInGameData_Sun::setDefaults()
@@ -2377,13 +2379,13 @@ void tWPInGameData_Sun::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Surface_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__21tWPInGameData_Surface);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: m_SnowSparkleDensity to 1.0f; the m_last copies are left
  * alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_Surface's vtable tWPInGameData_Surface_vtbl.
  */
 void tWPInGameData_Surface::setDefaults()
@@ -2394,13 +2396,13 @@ void tWPInGameData_Surface::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Lighting_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__22tWPInGameData_Lighting);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: the four irradiance names to the null name kNullNameField,
  * m_AmbientLightIntensityOffset to 1.0f and m_RimLightIntensityOffset to 0.75f; the m_last copies are left alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_Lighting's vtable tWPInGameData_Lighting_vtbl.
  */
 void tWPInGameData_Lighting::setDefaults()
@@ -2416,14 +2418,14 @@ void tWPInGameData_Lighting::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: m_FlakeSize 6, m_Temperature 10, m_SnowFlurries,
  * m_SnowGravityMultiplier and the snow-flake and snow-fluff colours 1 except m_SnowFluffColourA 0.06, and the other
  * weather values 0; the m_last copies are left alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_Weather's vtable tWPInGameData_Weather_vtbl.
  */
 void tWPInGameData_Weather::setDefaults()
@@ -2452,13 +2454,13 @@ void tWPInGameData_Weather::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Danger_setDefaults);
+INCLUDE_ASM("worldpainter/worldpainterquery", setDefaults__20tWPInGameData_Danger);
 #ifdef SKIP_ASM
 /**
  * Resets the current values to the constructor's defaults: m_Level and m_PointRate to 0; the m_last copies are left
  * alone.
  *
- * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
+ * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery::reset use -99999.0f). Slot 69 of
  * tWPInGameData_Danger's vtable tWPInGameData_Danger_vtbl.
  */
 void tWPInGameData_Danger::setDefaults()
@@ -2470,7 +2472,7 @@ void tWPInGameData_Danger::setDefaults()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_MusicTrigger_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__26tWPInGameData_MusicTriggerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the music-trigger values from a replay frame.
@@ -2491,13 +2493,13 @@ void tWPInGameData_MusicTrigger::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Mix_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__17tWPInGameData_MixP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads m_MixPreset and then m_wpTravelDistance (4 bytes each) back from a replay frame through the frame's virtual
  * read (slot 2 of its vtable, cReplayFramePtr::read for a cReplayFramePtr).
  *
- * Slot 65 of tWPInGameData_Mix's vtable tWPInGameData_Mix_vtbl; the order matches the class's writeToReplayFrame (tWPInGameData_Mix_writeToReplayFrame).
+ * Slot 65 of tWPInGameData_Mix's vtable tWPInGameData_Mix_vtbl; the order matches the class's writeToReplayFrame (tWPInGameData_Mix::writeToReplayFrame).
  *
  * @param frame  the replay frame (a cReplayFramePtr)
  */
@@ -2509,14 +2511,14 @@ void tWPInGameData_Mix::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Ambience_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__22tWPInGameData_AmbienceP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads m_BankID and then m_wpTravelDistance (4 bytes each) back from a replay frame through the frame's virtual read
  * (slot 2 of its vtable, cReplayFramePtr::read for a cReplayFramePtr).
  *
  * Slot 65 of tWPInGameData_Ambience's vtable tWPInGameData_Ambience_vtbl; the order matches the class's writeToReplayFrame
- * (tWPInGameData_Ambience_writeToReplayFrame).
+ * (tWPInGameData_Ambience::writeToReplayFrame).
  *
  * @param frame  the replay frame (a cReplayFramePtr)
  */
@@ -2528,14 +2530,14 @@ void tWPInGameData_Ambience::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Speech_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__20tWPInGameData_SpeechP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads m_SpeechID and then m_wpTravelDistance (4 bytes each) back from a replay frame through the frame's virtual read
  * (slot 2 of its vtable, cReplayFramePtr::read for a cReplayFramePtr).
  *
  * Slot 65 of tWPInGameData_Speech's vtable tWPInGameData_Speech_vtbl; the order matches the class's writeToReplayFrame
- * (tWPInGameData_Speech_writeToReplayFrame).
+ * (tWPInGameData_Speech::writeToReplayFrame).
  *
  * @param frame  the replay frame (a cReplayFramePtr)
  */
@@ -2547,14 +2549,14 @@ void tWPInGameData_Speech::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Camera_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__20tWPInGameData_CameraP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads m_DrawDistance and then m_wpTravelDistance (4 bytes each) back from a replay frame through the frame's virtual
  * read (slot 2 of its vtable, cReplayFramePtr::read for a cReplayFramePtr).
  *
  * Slot 65 of tWPInGameData_Camera's vtable tWPInGameData_Camera_vtbl; the order matches the class's writeToReplayFrame
- * (tWPInGameData_Camera_writeToReplayFrame).
+ * (tWPInGameData_Camera::writeToReplayFrame).
  *
  * @param frame  the replay frame (a cReplayFramePtr)
  */
@@ -2566,7 +2568,7 @@ void tWPInGameData_Camera::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Fog_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__17tWPInGameData_FogP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the six fog values from a replay frame.
@@ -2594,7 +2596,7 @@ void tWPInGameData_Fog::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__23tWPInGameData_LightGlowP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the seven light-glow values from a replay frame.
@@ -2624,7 +2626,7 @@ void tWPInGameData_LightGlow::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTint_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__24tWPInGameData_ScreenTintP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the six screen-tint values from a replay frame.
@@ -2652,14 +2654,14 @@ void tWPInGameData_ScreenTint::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SkyBox_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__20tWPInGameData_SkyBoxP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads m_SkyBoxRotation and then m_wpTravelDistance (4 bytes each) back from a replay frame through the frame's
  * virtual read (slot 2 of its vtable, cReplayFramePtr::read for a cReplayFramePtr).
  *
  * Slot 65 of tWPInGameData_SkyBox's vtable tWPInGameData_SkyBox_vtbl; the order matches the class's writeToReplayFrame
- * (tWPInGameData_SkyBox_writeToReplayFrame).
+ * (tWPInGameData_SkyBox::writeToReplayFrame).
  *
  * @param frame  the replay frame (a cReplayFramePtr)
  */
@@ -2671,7 +2673,7 @@ void tWPInGameData_SkyBox::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__17tWPInGameData_SunP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the nine sun values from a replay frame.
@@ -2705,14 +2707,14 @@ void tWPInGameData_Sun::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Surface_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__21tWPInGameData_SurfaceP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads m_SnowSparkleDensity and then m_wpTravelDistance (4 bytes each) back from a replay frame through the frame's
  * virtual read (slot 2 of its vtable, cReplayFramePtr::read for a cReplayFramePtr).
  *
  * Slot 65 of tWPInGameData_Surface's vtable tWPInGameData_Surface_vtbl; the order matches the class's writeToReplayFrame
- * (tWPInGameData_Surface_writeToReplayFrame).
+ * (tWPInGameData_Surface::writeToReplayFrame).
  *
  * @param frame  the replay frame (a cReplayFramePtr)
  */
@@ -2724,7 +2726,7 @@ void tWPInGameData_Surface::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Lighting_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__22tWPInGameData_LightingP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the lighting values from a replay frame.
@@ -2753,7 +2755,7 @@ void tWPInGameData_Lighting::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__21tWPInGameData_WeatherP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the 19 weather values from a replay frame.
@@ -2807,7 +2809,7 @@ void tWPInGameData_Weather::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Danger_readFromReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", readFromReplayFrame__20tWPInGameData_DangerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the danger values from a replay frame.
@@ -2827,7 +2829,7 @@ void tWPInGameData_Danger::readFromReplayFrame(cReplayFramePtr* frame)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_MusicTrigger_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C26tWPInGameData_MusicTriggerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the music-trigger values to a replay frame.
@@ -2847,13 +2849,13 @@ void tWPInGameData_MusicTrigger::writeToReplayFrame(cReplayFramePtr* frame) cons
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Mix_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C17tWPInGameData_MixP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes m_MixPreset and then m_wpTravelDistance (4 bytes each) to a replay frame through the frame's virtual write
  * (slot 1 of its vtable, cReplayFramePtr::write for a cReplayFramePtr).
  *
- * Slot 64 of tWPInGameData_Mix's vtable tWPInGameData_Mix_vtbl; tWPInGameData_Mix_readFromReplayFrame reads them back in the same order.
+ * Slot 64 of tWPInGameData_Mix's vtable tWPInGameData_Mix_vtbl; tWPInGameData_Mix::readFromReplayFrame reads them back in the same order.
  *
  * @param frame  the replay frame (a cReplayFramePtr)
  */
@@ -2865,13 +2867,13 @@ void tWPInGameData_Mix::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Ambience_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C22tWPInGameData_AmbienceP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes m_BankID and then m_wpTravelDistance (4 bytes each) to a replay frame through the frame's virtual write (slot
  * 1 of its vtable, cReplayFramePtr::write for a cReplayFramePtr).
  *
- * Slot 64 of tWPInGameData_Ambience's vtable tWPInGameData_Ambience_vtbl; tWPInGameData_Ambience_readFromReplayFrame reads them back in the same order.
+ * Slot 64 of tWPInGameData_Ambience's vtable tWPInGameData_Ambience_vtbl; tWPInGameData_Ambience::readFromReplayFrame reads them back in the same order.
  *
  * @param frame  the replay frame (a cReplayFramePtr)
  */
@@ -2883,13 +2885,13 @@ void tWPInGameData_Ambience::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Speech_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C20tWPInGameData_SpeechP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes m_SpeechID and then m_wpTravelDistance (4 bytes each) to a replay frame through the frame's virtual write
  * (slot 1 of its vtable, cReplayFramePtr::write for a cReplayFramePtr).
  *
- * Slot 64 of tWPInGameData_Speech's vtable tWPInGameData_Speech_vtbl; tWPInGameData_Speech_readFromReplayFrame reads them back in the same order.
+ * Slot 64 of tWPInGameData_Speech's vtable tWPInGameData_Speech_vtbl; tWPInGameData_Speech::readFromReplayFrame reads them back in the same order.
  *
  * @param frame  the replay frame (a cReplayFramePtr)
  */
@@ -2901,13 +2903,13 @@ void tWPInGameData_Speech::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Camera_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C20tWPInGameData_CameraP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes m_DrawDistance and then m_wpTravelDistance (4 bytes each) to a replay frame through the frame's virtual write
  * (slot 1 of its vtable, cReplayFramePtr::write for a cReplayFramePtr).
  *
- * Slot 64 of tWPInGameData_Camera's vtable tWPInGameData_Camera_vtbl; tWPInGameData_Camera_readFromReplayFrame reads them back in the same order.
+ * Slot 64 of tWPInGameData_Camera's vtable tWPInGameData_Camera_vtbl; tWPInGameData_Camera::readFromReplayFrame reads them back in the same order.
  *
  * @param frame  the replay frame (a cReplayFramePtr)
  */
@@ -2919,7 +2921,7 @@ void tWPInGameData_Camera::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Fog_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C17tWPInGameData_FogP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the six fog values to a replay frame.
@@ -2947,7 +2949,7 @@ void tWPInGameData_Fog::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C23tWPInGameData_LightGlowP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the seven light-glow values to a replay frame.
@@ -2977,7 +2979,7 @@ void tWPInGameData_LightGlow::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTint_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C24tWPInGameData_ScreenTintP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the six screen-tint values to a replay frame.
@@ -3005,13 +3007,13 @@ void tWPInGameData_ScreenTint::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SkyBox_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C20tWPInGameData_SkyBoxP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes m_SkyBoxRotation and then m_wpTravelDistance (4 bytes each) to a replay frame through the frame's virtual
  * write (slot 1 of its vtable, cReplayFramePtr::write for a cReplayFramePtr).
  *
- * Slot 64 of tWPInGameData_SkyBox's vtable tWPInGameData_SkyBox_vtbl; tWPInGameData_SkyBox_readFromReplayFrame reads them back in the same order.
+ * Slot 64 of tWPInGameData_SkyBox's vtable tWPInGameData_SkyBox_vtbl; tWPInGameData_SkyBox::readFromReplayFrame reads them back in the same order.
  *
  * @param frame  the replay frame (a cReplayFramePtr)
  */
@@ -3023,7 +3025,7 @@ void tWPInGameData_SkyBox::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C17tWPInGameData_SunP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the nine sun values to a replay frame.
@@ -3057,13 +3059,13 @@ void tWPInGameData_Sun::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Surface_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C21tWPInGameData_SurfaceP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes m_SnowSparkleDensity and then m_wpTravelDistance (4 bytes each) to a replay frame through the frame's virtual
  * write (slot 1 of its vtable, cReplayFramePtr::write for a cReplayFramePtr).
  *
- * Slot 64 of tWPInGameData_Surface's vtable tWPInGameData_Surface_vtbl; tWPInGameData_Surface_readFromReplayFrame reads them back in the same order.
+ * Slot 64 of tWPInGameData_Surface's vtable tWPInGameData_Surface_vtbl; tWPInGameData_Surface::readFromReplayFrame reads them back in the same order.
  *
  * @param frame  the replay frame (a cReplayFramePtr)
  */
@@ -3075,7 +3077,7 @@ void tWPInGameData_Surface::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Lighting_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C22tWPInGameData_LightingP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the lighting values to a replay frame.
@@ -3104,7 +3106,7 @@ void tWPInGameData_Lighting::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C21tWPInGameData_WeatherP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the 19 weather values to a replay frame.
@@ -3158,7 +3160,7 @@ void tWPInGameData_Weather::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Danger_writeToReplayFrame);
+INCLUDE_ASM("worldpainter/worldpainterquery", writeToReplayFrame__C20tWPInGameData_DangerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the danger values to a replay frame.
@@ -3178,7 +3180,7 @@ void tWPInGameData_Danger::writeToReplayFrame(cReplayFramePtr* frame) const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", cWorldPainterQuery_reset);
+INCLUDE_ASM("worldpainter/worldpainterquery", reset__18cWorldPainterQuery);
 #ifdef SKIP_ASM
 /**
  * Resets the result of every world-painter query.
@@ -3196,10 +3198,10 @@ void cWorldPainterQuery::reset()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", cWorldPainterMan_reset__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", reset__16cWorldPainterMan);
 #ifdef SKIP_ASM
 /**
- * Resets the world painter manager by resetting every query's result with cWorldPainterQuery_reset(). A static
+ * Resets the world painter manager by resetting every query's result with cWorldPainterQuery::reset(). A static
  * method: the callers pass no manager.
  */
 void cWorldPainterMan::reset()
@@ -3209,7 +3211,7 @@ void cWorldPainterMan::reset()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", cWorldPainterQuery_cWorldPainterQuery);
+INCLUDE_ASM("worldpainter/worldpainterquery", __18cWorldPainterQueryG23tWorldPainterRegionType);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
@@ -3309,7 +3311,7 @@ cWorldPainterQuery::~cWorldPainterQuery()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", cWorldPainterQuery_queryPosition);
+INCLUDE_ASM("worldpainter/worldpainterquery", queryPosition__18cWorldPainterQueryfff);
 #ifdef SKIP_ASM
 struct sHit_0778 {
     unsigned int key;
@@ -3347,7 +3349,7 @@ static inline void set_0778(tWPInGameData* o, tWPData* d, float v)
  *
  * The result's value is -99999 before the first query; later queries add the distance from the previous (x, z). The
  * cell of the query's layer (id low byte) in the painter map (World +0x8) at cWorldPainterMan::m_iCurrSection is
- * searched for (x, z) (cWorldPainterQuery_lookupRegion); a hit with another key (id >> 8) returns the result
+ * searched for (x, z) (cWorldPainterQuery::lookupRegion); a hit with another key (id >> 8) returns the result
  * unchanged, a missing cell or hit ends the result (end_0778). The first hit sets the data with weight -1 and the
  * distance 0. Later hits use @p blend as the weight; with @p blend == -99999 the weight is 1 (and the distance resets)
  * when the hit's first value lies between 0 and the distance travelled, else minus that value. The while loop never
@@ -3417,11 +3419,11 @@ const tWPInGameData* cWorldPainterQuery::queryPosition(float x, float z, float b
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", cWorldPainterQuery_lookupRegion);
+INCLUDE_ASM("worldpainter/worldpainterquery", lookupRegion__18cWorldPainterQueryP18cWorldPainterLayerff);
 #ifdef SKIP_ASM
 /**
  * Returns the region a layer paints at a position: m_pRegions[i] for the index its quad tree's leaf holds
- * (cWorldPainterLayer_getQuadTreeContents).
+ * (cWorldPainterLayer::getQuadTreeContents).
  *
  * @param pWPLayer  the world-painter layer
  * @param fx        the position's x
@@ -3436,7 +3438,7 @@ const tWPRegion* cWorldPainterQuery::lookupRegion(cWorldPainterLayer* pWPLayer, 
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", cWorldPainterMan_getQuery__FPvP19cWorldPainterManArg);
+INCLUDE_ASM("worldpainter/worldpainterquery", getQuery__16cWorldPainterManRC23tWorldPainterRegionType);
 #ifdef SKIP_ASM
 /**
  * Creates a new world painter query for one painted resource.
@@ -3454,7 +3456,7 @@ tWorldPainterQuery* cWorldPainterMan::getQuery(const tWorldPainterRegionType& ty
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_blend);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend__13tWPInGameDataPiT1f);
 #ifdef SKIP_ASM
 /**
  * Blends an int value toward a target: *dst = *src when @p blend is exactly 1.0, otherwise *dst = (int)(*dst * (1 -
@@ -3474,7 +3476,7 @@ void tWPInGameData::blend(int* dst, int* src, float blend)
 }
 #endif
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_blend1);
+INCLUDE_ASM("worldpainter/worldpainterquery", blend1__13tWPInGameDataPfT1f);
 #ifdef SKIP_ASM
 /**
  * Blends a float value toward a target: *dst = *src when @p blend is exactly 1.0, otherwise *dst = *dst * (1 - blend) +
@@ -3540,7 +3542,7 @@ extern "C" void func_002C0B70(int initialize, int priority)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_debugBlend__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", debugBlend__13tWPInGameData);
 #ifdef SKIP_ASM
 /**
  * Does nothing: tWPInGameData's own entry in vtable slot 67 (between the pure blend and isEqual slots).
@@ -3568,7 +3570,7 @@ extern "C" void tWorldPainterQuery__tWorldPainterQuery(tWorldPainterQuery* self,
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_MusicTrigger_Type__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", Type__C26tWPInGameData_MusicTrigger);
 #ifdef SKIP_ASM
 /**
  * Returns m_Type (this + 0x8), overriding tWPInGameData::Type (vtable slot 1).
@@ -3582,7 +3584,7 @@ const int& tWPInGameData_MusicTrigger::Type() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_MusicTrigger_Value__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", Value__C26tWPInGameData_MusicTrigger);
 #ifdef SKIP_ASM
 /**
  * Returns m_Value (this + 0x10), overriding tWPInGameData::Value (vtable slot 2).
@@ -3596,7 +3598,7 @@ const int& tWPInGameData_MusicTrigger::Value() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Mix_MixPreset__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", MixPreset__C17tWPInGameData_Mix);
 #ifdef SKIP_ASM
 /**
  * Returns m_MixPreset (this + 0x8), overriding tWPInGameData::MixPreset (vtable slot 3).
@@ -3610,7 +3612,7 @@ const int& tWPInGameData_Mix::MixPreset() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Ambience_BankID__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", BankID__C22tWPInGameData_Ambience);
 #ifdef SKIP_ASM
 /**
  * Returns m_BankID (this + 0x8), overriding tWPInGameData::BankID (vtable slot 4).
@@ -3624,7 +3626,7 @@ const int& tWPInGameData_Ambience::BankID() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Speech_SpeechID__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SpeechID__C20tWPInGameData_Speech);
 #ifdef SKIP_ASM
 /**
  * Returns m_SpeechID (this + 0x8), overriding tWPInGameData::SpeechID (vtable slot 5).
@@ -3638,7 +3640,7 @@ const int& tWPInGameData_Speech::SpeechID() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Camera_DrawDistance__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", DrawDistance__C20tWPInGameData_Camera);
 #ifdef SKIP_ASM
 /**
  * Returns m_DrawDistance (this + 0x8), overriding tWPInGameData::DrawDistance (vtable slot 6).
@@ -3652,7 +3654,7 @@ const float& tWPInGameData_Camera::DrawDistance() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Fog_FogDensity__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", FogDensity__C17tWPInGameData_Fog);
 #ifdef SKIP_ASM
 /**
  * Returns m_FogDensity (this + 0x8), overriding tWPInGameData::FogDensity (vtable slot 7).
@@ -3666,7 +3668,7 @@ const float& tWPInGameData_Fog::FogDensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Fog_FogNear__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", FogNear__C17tWPInGameData_Fog);
 #ifdef SKIP_ASM
 /**
  * Returns m_FogNear (this + 0x10), overriding tWPInGameData::FogNear (vtable slot 8).
@@ -3680,7 +3682,7 @@ const float& tWPInGameData_Fog::FogNear() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Fog_FogFar__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", FogFar__C17tWPInGameData_Fog);
 #ifdef SKIP_ASM
 /**
  * Returns m_FogFar (this + 0x18), overriding tWPInGameData::FogFar (vtable slot 9).
@@ -3694,7 +3696,7 @@ const float& tWPInGameData_Fog::FogFar() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Fog_FogColourR__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", FogColourR__C17tWPInGameData_Fog);
 #ifdef SKIP_ASM
 /**
  * Returns m_FogColourR (this + 0x20), overriding tWPInGameData::FogColourR (vtable slot 10).
@@ -3708,7 +3710,7 @@ const float& tWPInGameData_Fog::FogColourR() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Fog_FogColourG__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", FogColourG__C17tWPInGameData_Fog);
 #ifdef SKIP_ASM
 /**
  * Returns m_FogColourG (this + 0x28), overriding tWPInGameData::FogColourG (vtable slot 11).
@@ -3722,7 +3724,7 @@ const float& tWPInGameData_Fog::FogColourG() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Fog_FogColourB__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", FogColourB__C17tWPInGameData_Fog);
 #ifdef SKIP_ASM
 /**
  * Returns m_FogColourB (this + 0x30), overriding tWPInGameData::FogColourB (vtable slot 12).
@@ -3736,7 +3738,7 @@ const float& tWPInGameData_Fog::FogColourB() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_LightGlowCutoff__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowCutoff__C23tWPInGameData_LightGlow);
 #ifdef SKIP_ASM
 /**
  * Returns m_LightGlowCutoff (this + 0x8), overriding tWPInGameData::LightGlowCutoff (vtable slot 13).
@@ -3750,7 +3752,7 @@ const float& tWPInGameData_LightGlow::LightGlowCutoff() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_LightGlowCutoffScale__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowCutoffScale__C23tWPInGameData_LightGlow);
 #ifdef SKIP_ASM
 /**
  * Returns m_LightGlowCutoffScale (this + 0x10), overriding tWPInGameData::LightGlowCutoffScale (vtable slot 14).
@@ -3764,7 +3766,7 @@ const float& tWPInGameData_LightGlow::LightGlowCutoffScale() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_LightGlowCopyIntensity__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowCopyIntensity__C23tWPInGameData_LightGlow);
 #ifdef SKIP_ASM
 /**
  * Returns m_LightGlowCopyIntensity (this + 0x18), overriding tWPInGameData::LightGlowCopyIntensity (vtable slot 15).
@@ -3778,7 +3780,7 @@ const float& tWPInGameData_LightGlow::LightGlowCopyIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_LightGlowSourceIntensity__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowSourceIntensity__C23tWPInGameData_LightGlow);
 #ifdef SKIP_ASM
 /**
  * Returns m_LightGlowSourceIntensity (this + 0x20),
@@ -3793,7 +3795,7 @@ const float& tWPInGameData_LightGlow::LightGlowSourceIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_LightGlowFrameIntensity__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowFrameIntensity__C23tWPInGameData_LightGlow);
 #ifdef SKIP_ASM
 /**
  * Returns m_LightGlowFrameIntensity (this + 0x28), overriding tWPInGameData::LightGlowFrameIntensity (vtable slot 17).
@@ -3807,7 +3809,7 @@ const float& tWPInGameData_LightGlow::LightGlowFrameIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_LightGlowBlend2__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowBlend2__C23tWPInGameData_LightGlow);
 #ifdef SKIP_ASM
 /**
  * Returns m_LightGlowBlend2 (this + 0x30), overriding tWPInGameData::LightGlowBlend2 (vtable slot 18).
@@ -3821,7 +3823,7 @@ const float& tWPInGameData_LightGlow::LightGlowBlend2() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_LightGlow_LightGlowBlend3__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightGlowBlend3__C23tWPInGameData_LightGlow);
 #ifdef SKIP_ASM
 /**
  * Returns m_LightGlowBlend3 (this + 0x38), overriding tWPInGameData::LightGlowBlend3 (vtable slot 19).
@@ -3835,7 +3837,7 @@ const float& tWPInGameData_LightGlow::LightGlowBlend3() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTint_ScreenTintScaleR__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", ScreenTintScaleR__C24tWPInGameData_ScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns m_ScreenTintScaleR (this + 0x8), overriding tWPInGameData::ScreenTintScaleR (vtable slot 20).
@@ -3849,7 +3851,7 @@ const float& tWPInGameData_ScreenTint::ScreenTintScaleR() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTint_ScreenTintScaleG__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", ScreenTintScaleG__C24tWPInGameData_ScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns m_ScreenTintScaleG (this + 0x10), overriding tWPInGameData::ScreenTintScaleG (vtable slot 21).
@@ -3863,7 +3865,7 @@ const float& tWPInGameData_ScreenTint::ScreenTintScaleG() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTint_ScreenTintScaleB__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", ScreenTintScaleB__C24tWPInGameData_ScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns m_ScreenTintScaleB (this + 0x18), overriding tWPInGameData::ScreenTintScaleB (vtable slot 22).
@@ -3877,7 +3879,7 @@ const float& tWPInGameData_ScreenTint::ScreenTintScaleB() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTint_ScreenTintOffsetR__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", ScreenTintOffsetR__C24tWPInGameData_ScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns m_ScreenTintOffsetR (this + 0x20), overriding tWPInGameData::ScreenTintOffsetR (vtable slot 23).
@@ -3891,7 +3893,7 @@ const float& tWPInGameData_ScreenTint::ScreenTintOffsetR() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTint_ScreenTintOffsetG__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", ScreenTintOffsetG__C24tWPInGameData_ScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns m_ScreenTintOffsetG (this + 0x28), overriding tWPInGameData::ScreenTintOffsetG (vtable slot 24).
@@ -3905,7 +3907,7 @@ const float& tWPInGameData_ScreenTint::ScreenTintOffsetG() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_ScreenTint_ScreenTintOffsetB__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", ScreenTintOffsetB__C24tWPInGameData_ScreenTint);
 #ifdef SKIP_ASM
 /**
  * Returns m_ScreenTintOffsetB (this + 0x30), overriding tWPInGameData::ScreenTintOffsetB (vtable slot 25).
@@ -3919,7 +3921,7 @@ const float& tWPInGameData_ScreenTint::ScreenTintOffsetB() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_SkyBox_SkyBoxRotation__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SkyBoxRotation__C20tWPInGameData_SkyBox);
 #ifdef SKIP_ASM
 /**
  * Returns m_SkyBoxRotation (this + 0x8), overriding tWPInGameData::SkyBoxRotation (vtable slot 26).
@@ -3933,7 +3935,7 @@ const float& tWPInGameData_SkyBox::SkyBoxRotation() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_SunPitchOffset__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunPitchOffset__C17tWPInGameData_Sun);
 #ifdef SKIP_ASM
 /**
  * Returns m_SunPitchOffset (this + 0x8), overriding tWPInGameData::SunPitchOffset (vtable slot 27).
@@ -3947,7 +3949,7 @@ const float& tWPInGameData_Sun::SunPitchOffset() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_SunYawOffset__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunYawOffset__C17tWPInGameData_Sun);
 #ifdef SKIP_ASM
 /**
  * Returns m_SunYawOffset (this + 0x10), overriding tWPInGameData::SunYawOffset (vtable slot 28).
@@ -3961,7 +3963,7 @@ const float& tWPInGameData_Sun::SunYawOffset() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_SunColorR__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunColorR__C17tWPInGameData_Sun);
 #ifdef SKIP_ASM
 /**
  * Returns m_SunColorR (this + 0x18), overriding tWPInGameData::SunColorR (vtable slot 29).
@@ -3975,7 +3977,7 @@ const float& tWPInGameData_Sun::SunColorR() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_SunColorG__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunColorG__C17tWPInGameData_Sun);
 #ifdef SKIP_ASM
 /**
  * Returns m_SunColorG (this + 0x20), overriding tWPInGameData::SunColorG (vtable slot 30).
@@ -3989,7 +3991,7 @@ const float& tWPInGameData_Sun::SunColorG() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_SunColorB__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunColorB__C17tWPInGameData_Sun);
 #ifdef SKIP_ASM
 /**
  * Returns m_SunColorB (this + 0x28), overriding tWPInGameData::SunColorB (vtable slot 31).
@@ -4003,7 +4005,7 @@ const float& tWPInGameData_Sun::SunColorB() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_SunIntensity__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunIntensity__C17tWPInGameData_Sun);
 #ifdef SKIP_ASM
 /**
  * Returns m_SunIntensity (this + 0x30), overriding tWPInGameData::SunIntensity (vtable slot 32).
@@ -4017,7 +4019,7 @@ const float& tWPInGameData_Sun::SunIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_SunType__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunType__C17tWPInGameData_Sun);
 #ifdef SKIP_ASM
 /**
  * Returns m_SunType (this + 0x38), overriding tWPInGameData::SunType (vtable slot 33).
@@ -4031,7 +4033,7 @@ const int& tWPInGameData_Sun::SunType() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_LensIntensity__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", LensIntensity__C17tWPInGameData_Sun);
 #ifdef SKIP_ASM
 /**
  * Returns m_LensIntensity (this + 0x40), overriding tWPInGameData::LensIntensity (vtable slot 34).
@@ -4045,7 +4047,7 @@ const float& tWPInGameData_Sun::LensIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Sun_SunRadius__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SunRadius__C17tWPInGameData_Sun);
 #ifdef SKIP_ASM
 /**
  * Returns m_SunRadius (this + 0x48), overriding tWPInGameData::SunRadius (vtable slot 35).
@@ -4059,7 +4061,7 @@ const float& tWPInGameData_Sun::SunRadius() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Surface_SnowSparkleDensity__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowSparkleDensity__C21tWPInGameData_Surface);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowSparkleDensity (this + 0x8), overriding tWPInGameData::SnowSparkleDensity (vtable slot 36).
@@ -4073,7 +4075,7 @@ const float& tWPInGameData_Surface::SnowSparkleDensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Lighting_LightIrradianceName__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightIrradianceName__C22tWPInGameData_Lighting);
 #ifdef SKIP_ASM
 /**
  * Returns m_LightIrradianceName (this + 0x8), overriding tWPInGameData::LightIrradianceName (vtable slot 37).
@@ -4087,7 +4089,7 @@ const tWPNameField& tWPInGameData_Lighting::LightIrradianceName() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Lighting_ShadowIrradianceName__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", ShadowIrradianceName__C22tWPInGameData_Lighting);
 #ifdef SKIP_ASM
 /**
  * Returns m_ShadowIrradianceName (this + 0x18), overriding tWPInGameData::ShadowIrradianceName (vtable slot 38).
@@ -4101,7 +4103,7 @@ const tWPNameField& tWPInGameData_Lighting::ShadowIrradianceName() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Lighting_TunnelIrradianceName__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", TunnelIrradianceName__C22tWPInGameData_Lighting);
 #ifdef SKIP_ASM
 /**
  * Returns m_TunnelIrradianceName (this + 0x28), overriding tWPInGameData::TunnelIrradianceName (vtable slot 39).
@@ -4115,7 +4117,7 @@ const tWPNameField& tWPInGameData_Lighting::TunnelIrradianceName() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Lighting_ObjectIrradianceName__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", ObjectIrradianceName__C22tWPInGameData_Lighting);
 #ifdef SKIP_ASM
 /**
  * Returns m_ObjectIrradianceName (this + 0x38), overriding tWPInGameData::ObjectIrradianceName (vtable slot 40).
@@ -4129,7 +4131,7 @@ const tWPNameField& tWPInGameData_Lighting::ObjectIrradianceName() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Lighting_AmbientLightIntensityOffset__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", AmbientLightIntensityOffset__C22tWPInGameData_Lighting);
 #ifdef SKIP_ASM
 /**
  * Returns m_AmbientLightIntensityOffset (this + 0x48),
@@ -4144,7 +4146,7 @@ const float& tWPInGameData_Lighting::AmbientLightIntensityOffset() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Lighting_RimLightIntensityOffset__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", RimLightIntensityOffset__C22tWPInGameData_Lighting);
 #ifdef SKIP_ASM
 /**
  * Returns m_RimLightIntensityOffset (this + 0x50), overriding tWPInGameData::RimLightIntensityOffset (vtable slot 42).
@@ -4158,7 +4160,7 @@ const float& tWPInGameData_Lighting::RimLightIntensityOffset() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowIntensity__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowIntensity__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowIntensity (this + 0x8), overriding tWPInGameData::SnowIntensity (vtable slot 43).
@@ -4172,7 +4174,7 @@ const float& tWPInGameData_Weather::SnowIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_FlakeSize__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", FlakeSize__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_FlakeSize (this + 0x10), overriding tWPInGameData::FlakeSize (vtable slot 44).
@@ -4186,7 +4188,7 @@ const float& tWPInGameData_Weather::FlakeSize() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_WindIntensity__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", WindIntensity__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_WindIntensity (this + 0x18), overriding tWPInGameData::WindIntensity (vtable slot 45).
@@ -4200,7 +4202,7 @@ const float& tWPInGameData_Weather::WindIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_WindRotation__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", WindRotation__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_WindRotation (this + 0x20), overriding tWPInGameData::WindRotation (vtable slot 46).
@@ -4214,7 +4216,7 @@ const float& tWPInGameData_Weather::WindRotation() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_PlayerWindIntensity__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", PlayerWindIntensity__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_PlayerWindIntensity (this + 0x28), overriding tWPInGameData::PlayerWindIntensity (vtable slot 47).
@@ -4228,7 +4230,7 @@ const float& tWPInGameData_Weather::PlayerWindIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_Temperature__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", Temperature__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_Temperature (this + 0x30), overriding tWPInGameData::Temperature (vtable slot 48).
@@ -4242,7 +4244,7 @@ const float& tWPInGameData_Weather::Temperature() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowFlurries__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFlurries__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowFlurries (this + 0x38), overriding tWPInGameData::SnowFlurries (vtable slot 49).
@@ -4256,7 +4258,7 @@ const float& tWPInGameData_Weather::SnowFlurries() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowGravityMultiplier__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowGravityMultiplier__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowGravityMultiplier (this + 0x40), overriding tWPInGameData::SnowGravityMultiplier (vtable slot 50).
@@ -4270,7 +4272,7 @@ const float& tWPInGameData_Weather::SnowGravityMultiplier() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowFluffItensity__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFluffItensity__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowFluffItensity (this + 0x48), overriding tWPInGameData::SnowFluffItensity (vtable slot 51).
@@ -4284,7 +4286,7 @@ const float& tWPInGameData_Weather::SnowFluffItensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowFluffWindIntensity__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFluffWindIntensity__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowFluffWindIntensity (this + 0x50), overriding tWPInGameData::SnowFluffWindIntensity (vtable slot 52).
@@ -4298,7 +4300,7 @@ const float& tWPInGameData_Weather::SnowFluffWindIntensity() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_LightningChance__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", LightningChance__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_LightningChance (this + 0x58), overriding tWPInGameData::LightningChance (vtable slot 53).
@@ -4312,7 +4314,7 @@ const float& tWPInGameData_Weather::LightningChance() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowFlakeColourA__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFlakeColourA__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowFlakeColourA (this + 0x60), overriding tWPInGameData::SnowFlakeColourA (vtable slot 54).
@@ -4326,7 +4328,7 @@ const float& tWPInGameData_Weather::SnowFlakeColourA() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowFlakeColourR__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFlakeColourR__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowFlakeColourR (this + 0x68), overriding tWPInGameData::SnowFlakeColourR (vtable slot 55).
@@ -4340,7 +4342,7 @@ const float& tWPInGameData_Weather::SnowFlakeColourR() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowFlakeColourG__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFlakeColourG__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowFlakeColourG (this + 0x70), overriding tWPInGameData::SnowFlakeColourG (vtable slot 56).
@@ -4354,7 +4356,7 @@ const float& tWPInGameData_Weather::SnowFlakeColourG() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowFlakeColourB__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFlakeColourB__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowFlakeColourB (this + 0x78), overriding tWPInGameData::SnowFlakeColourB (vtable slot 57).
@@ -4368,7 +4370,7 @@ const float& tWPInGameData_Weather::SnowFlakeColourB() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowFluffColourA__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFluffColourA__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowFluffColourA (this + 0x80), overriding tWPInGameData::SnowFluffColourA (vtable slot 58).
@@ -4382,7 +4384,7 @@ const float& tWPInGameData_Weather::SnowFluffColourA() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowFluffColourR__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFluffColourR__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowFluffColourR (this + 0x88), overriding tWPInGameData::SnowFluffColourR (vtable slot 59).
@@ -4396,7 +4398,7 @@ const float& tWPInGameData_Weather::SnowFluffColourR() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowFluffColourG__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFluffColourG__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowFluffColourG (this + 0x90), overriding tWPInGameData::SnowFluffColourG (vtable slot 60).
@@ -4410,7 +4412,7 @@ const float& tWPInGameData_Weather::SnowFluffColourG() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Weather_SnowFluffColourB__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", SnowFluffColourB__C21tWPInGameData_Weather);
 #ifdef SKIP_ASM
 /**
  * Returns m_SnowFluffColourB (this + 0x98), overriding tWPInGameData::SnowFluffColourB (vtable slot 61).
@@ -4424,7 +4426,7 @@ const float& tWPInGameData_Weather::SnowFluffColourB() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Danger_Level__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", Level__C20tWPInGameData_Danger);
 #ifdef SKIP_ASM
 /**
  * Returns m_Level (this + 0x8), overriding tWPInGameData::Level (vtable slot 62).
@@ -4438,7 +4440,7 @@ const int& tWPInGameData_Danger::Level() const
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterquery", tWPInGameData_Danger_PointRate__FPv);
+INCLUDE_ASM("worldpainter/worldpainterquery", PointRate__C20tWPInGameData_Danger);
 #ifdef SKIP_ASM
 /**
  * Returns m_PointRate (this + 0x10), overriding tWPInGameData::PointRate (vtable slot 63).

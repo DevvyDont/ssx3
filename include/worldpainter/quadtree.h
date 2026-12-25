@@ -10,7 +10,7 @@
 // ("QuadTreeNodeList"). In the streamed world-painter data (tWPHeader) a tree is stored as the 0x28-byte object
 // followed by its nodes; cQuadTree::resolve points m_nodes/m_freeNodes at this + 1.
 //
-// Size 0x28 [R]: cQuadTree_exportTree writes the object as a 0x28-byte header (*size = m_numUsedNodes * 8 + 0x28)
+// Size 0x28 [R]: cQuadTree::exportTree writes the object as a 0x28-byte header (*size = m_numUsedNodes * 8 + 0x28)
 // and copies it with five 8-byte moves; resolve's node array starts at this + 0x28; On Tour: size 0x28, same ten
 // members. No vtable, no base class. EA's source: d:/ssx/code/source/worldpainter/quadtree.cpp (preview assert
 // "numexportednodes == m_numUsedNodes"; allocation tags "QuadTreeNodeList", "QuadTreeRemapTable",
@@ -21,7 +21,7 @@
 //
 // A FLAT layout, like main/game.h. Evidence tags:
 //   [R] retail's constructor cQuadTree::cQuadTree (cQuadTree(minx, miny, areaWidth, defaultKey, defaultData)),
-//       cQuadTree_exportTree, cQuadTree_resolve;
+//       cQuadTree::exportTree, cQuadTree::resolve;
 //   [P] the July 2003 preview's assert string (quadtree.cpp);
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (cQuadTree, tQuadTreeNode, tQuadTreeLeafNode, tQuadTreeSubNode, tQuadTreeFreeNode,
@@ -32,8 +32,8 @@
 // A leaf: the data pointer and its key (On Tour: tQuadTreeLeafNode, 8 bytes). m_data is word-aligned, so bit 0 of
 // the node's first short is 0 for a leaf.
 struct tQuadTreeLeafNode {
-    void* m_data;                   // 0x0 [O]; [R] setLeafNode (tQuadTreeNode_setLeafNode) stores data here, clear (tQuadTreeNode_init) 0
-    unsigned int m_key;             // 0x4 [O]; [R] setLeafNode stores key; [U] getQuadTreeContents (cWorldPainterLayer_getQuadTreeContents) returns it
+    void* m_data;                   // 0x0 [O]; [R] setLeafNode (tQuadTreeNode::setLeafNode) stores data here, clear (tQuadTreeNode::init) 0
+    unsigned int m_key;             // 0x4 [O]; [R] setLeafNode stores key; [U] getQuadTreeContents (cWorldPainterLayer::getQuadTreeContents) returns it
 
     bool operator==(const tQuadTreeLeafNode& b) const { return m_key == b.m_key && m_data == b.m_data; }
 };
@@ -54,7 +54,7 @@ CHECK_SIZE(tQuadTreeSubNode, 0x8);
 
 // A free node: the next free index (0 ends the list) in the first short.
 struct tQuadTreeFreeNode {
-    unsigned short m_next;          // 0x0 [O]; [R] getFreeNode chains new nodes through it; setFreeNodes (cQuadTree_setFreeNodes)
+    unsigned short m_next;          // 0x0 [O]; [R] getFreeNode chains new nodes through it; setFreeNodes (cQuadTree::setFreeNodes)
     unsigned short pad[3];          // 0x2 [O]
 };
 
@@ -79,15 +79,14 @@ struct tQuadTreeNode {
         tQuadTreeFreeNode m_free;   // 0x0 [O] type; name ours
         tQuadTreeNodeFlags m_bits;  // 0x0 [O] type; name ours
     };
-    // a free node keeps the next free node's index in its first short (cQuadTree_getFreeNode)
+    // a free node keeps the next free node's index in its first short (cQuadTree::getFreeNode)
     bool isBranch() const { return m_bits.m_flags[0] & 1; }
     unsigned short getChild(int i) const { return m_sub.m_children[i] >> 1; }      // a node index
     void setNext(unsigned short next) { m_free.m_next = next; }
     unsigned short getNext() const { return m_free.m_next; }
 
-    // Methods bound to their retail symbols by asm labels.
-    void init() __asm__("tQuadTreeNode_init");
-    void setLeafNode(int key, int data) __asm__("tQuadTreeNode_setLeafNode");
+    void init();
+    void setLeafNode(int key, int data);
 };
 
 CHECK_OFFSET(tQuadTreeNode, m_leaf, 0x0);
@@ -113,19 +112,17 @@ struct cQuadTree {
     tQuadTreeNode* m_freeNodes;     // 0x24 [O]; [R] ctor 0, getFreeNode pops it, resolve = this + 1; exported copy 0
 
     // Methods bound to their retail symbols by asm labels.
-    unsigned short getFreeNode() __asm__("cQuadTree_getFreeNode");
-    void setFreeNodes(unsigned short nodeid0, unsigned short nodeid1, unsigned short nodeid2, unsigned short nodeid3)
-        __asm__("cQuadTree_setFreeNodes");
+    unsigned short getFreeNode();
+    void setFreeNodes(unsigned short nodeid0, unsigned short nodeid1, unsigned short nodeid2, unsigned short nodeid3);
     void setNodeData(tQuadTreeNode* node, unsigned short x, unsigned short y, int size, int key, int data)
         __asm__("func_002C1A00");
-    void setData(int leafKey, int leafData, float fx, float fz, float fsize) __asm__("cQuadTree_setData");
+    void setData(int leafKey, int leafData, float fx, float fz, float fsize);
     void* getLeaf(float fx, float fz) __asm__("cQuadTree_getLeaf");
     void exportTree(char** out, int* size, void* ctx, float (*fixFloat)(void*, float), int (*fixInt)(int, void*),
-                    unsigned short (*fixShort)(unsigned short, void*))
-        __asm__("cQuadTree_exportTree");
-    int calcUsedNodes(unsigned short *node) __asm__("cQuadTree_calcUsedNodes");
-    void resolve() __asm__("cQuadTree_resolve__FPv");
-    void exportNode(tQuadTreeNode* out, int* count, int* map, tQuadTreeNode* node) __asm__("cQuadTree_exportNode");
+                    unsigned short (*fixShort)(unsigned short, void*));
+    int calcUsedNodes(unsigned short *node);
+    void resolve();
+    void exportNode(tQuadTreeNode* out, int* count, int* map, tQuadTreeNode* node);
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cQuadTree(int defaultKey, int defaultData, float fparg0, float fparg1, float fparg2);

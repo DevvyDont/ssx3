@@ -29,7 +29,7 @@
 #include "visualfx/visualeffectsman.h"
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterman", tWPNameField_operatorNotEqual);
+INCLUDE_ASM("worldpainter/worldpainterman", operatorNotEqual__12tWPNameFieldP12tWPNameField);
 #ifdef SKIP_ASM
 /**
  * Returns whether two world-painter name fields differ: 1 when either of the two words of m_nameId differs.
@@ -77,7 +77,7 @@ cWorldPainterMan::~cWorldPainterMan()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterMan_init);
+INCLUDE_ASM("worldpainter/worldpainterman", init__16cWorldPainterMani);
 #ifdef SKIP_ASM
 /**
  * Sizes the section cache for a world: frees any old array and allocates @p n fresh sections.
@@ -98,11 +98,11 @@ void cWorldPainterMan::init(int n)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterMan_update);
+INCLUDE_ASM("worldpainter/worldpainterman", update__16cWorldPainterMan);
 #ifdef SKIP_ASM
-extern "C" void cWorldPainterSection_update(cWorldPainterSection*);
+extern "C" void update__20cWorldPainterSection(cWorldPainterSection*);
 /**
- * Updates every world-painter section: calls cWorldPainterSection_update on each of the m_uiNumSections entries of m_pCache.
+ * Updates every world-painter section: calls cWorldPainterSection::update on each of the m_uiNumSections entries of m_pCache.
  */
 void cWorldPainterMan::update()
 {
@@ -117,10 +117,10 @@ void cWorldPainterMan::update()
 INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterMan_load);
 #ifdef SKIP_ASM
 /**
- * Starts loading a section's world-painter file: m_pCache[@p sectionId].load(@p fileName) via cWorldPainterSection_load.
+ * Starts loading a section's world-painter file: m_pCache[@p sectionId].load(@p fileName) via cWorldPainterSection::load.
  *
  * @param sectionId  the section index into m_pCache (12-byte cWorldPainterSection entries)
- * @param fileName  the file name (a cBXString, passed through to cWorldPainterSection_load)
+ * @param fileName  the file name (a cBXString, passed through to cWorldPainterSection::load)
  */
 void cWorldPainterMan::load(unsigned int sectionId, const cBXString& fileName)
 {
@@ -129,11 +129,11 @@ void cWorldPainterMan::load(unsigned int sectionId, const cBXString& fileName)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterMan_load1);
+INCLUDE_ASM("worldpainter/worldpainterman", load1__16cWorldPainterManUiP9tWPHeader);
 #ifdef SKIP_ASM
-extern "C" void cWorldPainterSection_load1(cWorldPainterSection* section, int sectionId, tWPHeader* wpData);
+extern "C" void load1__20cWorldPainterSectionUiP9tWPHeader(cWorldPainterSection* section, int sectionId, tWPHeader* wpData);
 /**
- * Installs already-loaded world-painter data for a section: m_pCache[@p sectionId] gets it through cWorldPainterSection_load1.
+ * Installs already-loaded world-painter data for a section: m_pCache[@p sectionId] gets it through cWorldPainterSection::load1.
  *
  * @param sectionId  the section index into m_pCache
  * @param wpData  the section's world-painter data (a tWPHeader), kept in place (streamed)
@@ -145,7 +145,7 @@ void cWorldPainterMan::load1(unsigned int sectionId, tWPHeader* wpData)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterSection_cWorldPainterSection);
+INCLUDE_ASM("worldpainter/worldpainterman", __20cWorldPainterSection);
 #ifdef SKIP_ASM
 /**
  * Constructs a world-painter section: m_pWPHeader 0, m_iAsyncHandle -1, m_iState (kWPSection_Unloaded) and m_iStreamed
@@ -178,7 +178,7 @@ cWorldPainterSection::~cWorldPainterSection()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterSection_update);
+INCLUDE_ASM("worldpainter/worldpainterman", update__20cWorldPainterSection);
 #ifdef SKIP_ASM
 extern "C" void unpack_B3F0(void* src, void* dst) __asm__("unpack");
 /**
@@ -218,7 +218,7 @@ void cWorldPainterSection::update()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterSection_load);
+INCLUDE_ASM("worldpainter/worldpainterman", load__20cWorldPainterSectionRC9cBXString);
 #ifdef SKIP_ASM
 extern "C" int ASYNCFILE_load_B4D8(const char*, int) __asm__("ASYNCFILE_load");
 /**
@@ -226,7 +226,7 @@ extern "C" int ASYNCFILE_load_B4D8(const char*, int) __asm__("ASYNCFILE_load");
  *
  * Clears m_iStreamed, builds the path str_bar_d + the name (cBXString_operatorPlus2), appends str_swp (".swp", cBXString_operatorPlus1)
  * and opens it with ASYNCFILE_load; the handle goes to m_iAsyncHandle. m_iState becomes 1 (loading, finished by
- * cWorldPainterSection_update) for a positive handle, else 2 (kWPSection_Loaded, with no data).
+ * cWorldPainterSection::update) for a positive handle, else 2 (kWPSection_Loaded, with no data).
  *
  * @param fileName  the file name (a cBXString)
  */
@@ -240,15 +240,15 @@ void cWorldPainterSection::load(const cBXString& fileName)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterSection_load1);
+INCLUDE_ASM("worldpainter/worldpainterman", load1__20cWorldPainterSectionUiP9tWPHeader);
 #ifdef SKIP_ASM
-extern "C" void cWorldPainterSection_resolve(cWorldPainterSection*);
+extern "C" void resolve__20cWorldPainterSection(cWorldPainterSection*);
 
 /**
  * Installs already-loaded data in a section and resolves it.
  *
  * Sets m_iStreamed (the section does not own the data), m_iState to 2 (kWPSection_Loaded) and m_pWPHeader to
- * @p wpData, then relocates it with cWorldPainterSection_resolve. @p sectionId is not used.
+ * @p wpData, then relocates it with cWorldPainterSection::resolve. @p sectionId is not used.
  *
  * @param sectionId  the section index (unused)
  * @param wpData  the world-painter data (a tWPHeader)
@@ -263,7 +263,7 @@ void cWorldPainterSection::load1(unsigned int sectionId, tWPHeader* wpData)
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterSection_unload);
+INCLUDE_ASM("worldpainter/worldpainterman", unload__20cWorldPainterSection);
 #ifdef SKIP_ASM
 /**
  * Unloads a section: frees m_pWPHeader with cMemMan_free unless m_iStreamed is set, clears it, and sets m_iState to 0.
@@ -285,9 +285,9 @@ void cWorldPainterSection::unload()
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterSection_resolve);
+INCLUDE_ASM("worldpainter/worldpainterman", resolve__20cWorldPainterSection);
 #ifdef SKIP_ASM
-extern "C" void cWorldPainterLayer_resolve_B5F0(int p) __asm__("cWorldPainterLayer_resolve");
+extern "C" void cWorldPainterLayer_resolve_B5F0(int p) __asm__("resolve__18cWorldPainterLayer");
 
 struct sReloc_B5F0 {
     int magic;          // 0x0 (0x10 once relocated)
@@ -300,7 +300,7 @@ struct sReloc_B5F0 {
  * Relocates a section's loaded data and marks it resolved.
  *
  * A header whose version word is not tWPHeader::kVersion is dropped (freed with cMemMan_free unless m_iStreamed). For a
- * valid header, each of its layer slots becomes header + offset and is resolved with cWorldPainterLayer_resolve, or
+ * valid header, each of its layer slots becomes header + offset and is resolved with cWorldPainterLayer::resolve, or
  * becomes 0 when the offset is tWPRegion::kNoOffset. m_iState is set to kWPSection_Resolved in every case, even with
  * no data.
  *
@@ -380,7 +380,7 @@ struct cWorldPainterMan_B6E0 { unsigned int m_uiNumSections; cWorldPainterSectio
 
 static inline int layerId_B6E0() { return cVisualEffectsTest::m_LayerId; }
 // cWorldPainterMan::render(cQuadTree*, const tQuadTreeNode*, tBxVertex*, t4Vector&, t4Vector&)
-extern "C" void cWorldPainterMan_render1_B6E0(cWorldPainterMan_B6E0*, cQuadTree_B6E0*, char*, tBxVertex_B6E0*, t4Vector_B6E0*, t4Vector_B6E0*) __asm__("cWorldPainterMan_render1");
+extern "C" void cWorldPainterMan_render1_B6E0(cWorldPainterMan_B6E0*, cQuadTree_B6E0*, char*, tBxVertex_B6E0*, t4Vector_B6E0*, t4Vector_B6E0*) __asm__("render1__16cWorldPainterManP9cQuadTreePC13tQuadTreeNodeP9tBxVertexR8t4VectorT4");
 
 extern "C" void cWorldPainterMan_render_impl(cWorldPainterMan_B6E0* self) __asm__("cWorldPainterMan_render");
 /**
@@ -390,7 +390,7 @@ extern "C" void cWorldPainterMan_render_impl(cWorldPainterMan_B6E0* self) __asm_
  * cVisualEffectsTest::m_LayerId (clamped to the header's layer count). If that layer has a quad tree, pushes a default
  * draw state on cGraphicsMan_TheGraphicsMan, fills five green opaque vertices, builds the tree's corner rectangle
  * (min = the tree's min x/y; max = min + 32768 / scale, all truncated to whole numbers) and walks the tree from its
- * root with cWorldPainterMan_render1, then pops the draw state.
+ * root with cWorldPainterMan::render1, then pops the draw state.
  */
 extern "C" void cWorldPainterMan_render_impl(cWorldPainterMan_B6E0* self) {
     if (cVisualEffectsTest::m_Enable) {
@@ -435,7 +435,7 @@ extern "C" void cWorldPainterMan_render_impl(cWorldPainterMan_B6E0* self) {
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterMan_render1);
+INCLUDE_ASM("worldpainter/worldpainterman", render1__16cWorldPainterManP9cQuadTreePC13tQuadTreeNodeP9tBxVertexR8t4VectorT4);
 #ifdef SKIP_ASM
 /**
  * Draws a world-painter quad tree recursively: each leaf's rectangle as a five-point outline.

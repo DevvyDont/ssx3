@@ -46,7 +46,7 @@ struct tWorldPainterQuery;   // worldpainter/worldpainterquery.h (cWorldPainterQ
 struct tARGB;
 
 struct tRenderState {
-    tWorldPainterQuery* m_query[9]; // 0x000 [O] m_query[9]; [R] cRenderStateMan::init stores cWorldPainterMan_getQuery for
+    tWorldPainterQuery* m_query[9]; // 0x000 [O] m_query[9]; [R] cRenderStateMan::init stores cWorldPainterMan::getQuery for
                                     //       kWPR_Camera, Fog, LightGlow, ScreenTint, SkyBox, Sun, Surface, Lighting, Weather
                                     //       (q[0]..q[8]); [U] purge deletes each (slot 1, flags 3); update calls each one's
                                     //       queryPosition (slot 1); the getters read q[0] DrawDistance, q[1] Fog*,

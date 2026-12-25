@@ -90,7 +90,7 @@ static inline void lensVecOneED048(sLensVec_ED048* v)
  * Sets up the render-state manager's world-painter queries for a newly loaded track.
  *
  * Takes the world painter manager from the game's world (+0x8) and, for each of the 8 rows of cRenderStateMan::m_state,
- * stores cWorldPainterMan_getQuery's result for the nine region types kWPR_Camera, kWPR_Fog, kWPR_LightGlow,
+ * stores cWorldPainterMan::getQuery's result for the nine region types kWPR_Camera, kWPR_Fog, kWPR_LightGlow,
  * kWPR_ScreenTint, kWPR_SkyBox, kWPR_Sun, kWPR_Surface, kWPR_Lighting and kWPR_Weather (m_query[0..8]), clears
  * m_inTunnel and sets m_colour and m_lightMapColour to one. Then sets cRenderStateMan::m_initialized.
  */

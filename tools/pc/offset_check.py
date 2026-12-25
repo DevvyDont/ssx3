@@ -1246,7 +1246,7 @@ SELFTEST = (   # (rev, file, function, class, offset, expected): `wrong`, or the
      "{11 derived}"),
     ("4038e359", "src/intersect/worldsphtree.cpp", "overlapObj_33A3D8", "nash_Node", 0x158,
      "tPatchRecord::m_fvMin"),
-    ("4038e359", "src/worldpainter/worldpaintermanquery.cpp", "cQuadTree_resolve", "cQuadTree", 0x28, "<tail>"),
+    ("4038e359", "src/worldpainter/worldpaintermanquery.cpp", "cQuadTree::resolve", "cQuadTree", 0x28, "<tail>"),
     ("4038e359", "src/bx/cubicspline.cpp", "initAsNatural", "cCubicSplineInterpolant", 0, "<head>"),
     ("4038e359", "src/object/spring.cpp", "update__7cSpring", "tSpringNode", -0x50, "<array>"),
     # a draft (rev "draft": a workspace file spliced in place of its symbol's draft): the transport map's Yes wrote

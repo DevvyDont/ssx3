@@ -377,7 +377,7 @@ static inline int fadeTex47E8(cTransitionMan* self)
  *
  * The overlay object's virtual slot 2 draws it with the alpha, over a 640 x 480 screen. The pending texture
  * is released when the hold ends. At an alpha of 0.93 or more it also resets the world painter
- * (cWorldPainterMan_reset).
+ * (cWorldPainterMan::reset).
  */
 void cTransitionMan::render()
 {

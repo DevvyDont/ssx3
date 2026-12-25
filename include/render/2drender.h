@@ -29,7 +29,7 @@
 // the transition objects' InitVertex(tBxVertex&, ...) ([O]).
 // The empty default constructor is EA's ([O] On Tour lists tBxVertex::tBxVertex()): [R] retail code that declares a
 // local array of them keeps the empty construction loop (cGraphicsMan::RenderIndexedTriList verts[3],
-// cCircle_TObj::Draw top[80] / bot[80], cWorldPainterMan_render1 quadVerts[5]).
+// cCircle_TObj::Draw top[80] / bot[80], cWorldPainterMan::render1 quadVerts[5]).
 struct tBxVertex {
     float u;                        // 0x00 [O]; [U] drawRect2/3 and drawRotRect2/3 store the UVs; drawRect4 0/1
     float v;                        // 0x04 [O]
