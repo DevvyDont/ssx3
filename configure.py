@@ -115,6 +115,9 @@ UNIT_CFLAGS = {
     # Every address in a register first: the unit's static initializer (nearly 700 instructions of colours stored through
     # their addresses) matches only with it. The unit's 128 other functions are the same with and without (2026-12-24).
     "be/all_in_one_be": "-fforce-addr",
+    # The same for cRenderStateMan_update, which keeps the address of a member across a branch; the unit's 74 other functions
+    # do not tell (2026-12-24).
+    "visualfx/renderstateman": "-fforce-addr",
     # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
     # and never via $gp.
     "seg/seg_2F0F40": "-G0",
