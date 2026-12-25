@@ -97,6 +97,14 @@ int PcRollbackGateTick(void);
  */
 int PcRollbackRingTicks(void);
 
+/**
+ * The same once one more tick has run. Its frame pushes the ring's oldest point out, and the up to three frames behind
+ * that one may have no point (re-simulated ones keep one in four): the reach then falls by three at once.
+ * @return the AI ticks between the next tick and the oldest point left; 0 while the ring fills (nothing leaves it) or
+ *         when no ring runs
+ */
+int PcRollbackRingTicksNext(void);
+
 /** Online statistics of the race (round HD: reset by PcRollbackOnline): rollbacks done, frames re-simulated, requests
  * too deep for the ring. */
 void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* frames, unsigned int* tooDeep);

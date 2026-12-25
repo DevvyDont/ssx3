@@ -2762,6 +2762,16 @@ extern "C" int PcRollbackRingTicks(void)
     return reach;
 }
 
+extern "C" int PcRollbackRingTicksNext(void)
+{
+    if (s.on <= 0 || !s.active || s.frame <= s.base || s.frame + 1 - s.base <= s.ring - 2)
+        return 0;
+    unsigned int o = s.frame + 1 - (s.ring - 2);        // OldestFrame at the next frame's entry
+    while (o < s.frame - 1 && Rec(o).stale)
+        o++;
+    return Rec(s.frame - 1).aiTick + 1 - Rec(o).aiTick;
+}
+
 extern "C" void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* frames, unsigned int* tooDeep)
 {
     *rollbacks = s.onlineRollbacks;

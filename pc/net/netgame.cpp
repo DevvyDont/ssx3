@@ -219,6 +219,7 @@ struct Net {
     int spectLag;               ///< round SV1: SSX3_NET_SPECTATE_LAG: a spectator's fixed lag in ticks (0: near-live)
     int desyncRel[4];           ///< round N4B: SSX3_NET_DESYNC's "f+N" (N; -1: an absolute tick)
     int desyncHeat[4];          ///< round HD: SSX3_NET_DESYNC's "h+N": N ticks after heat 2's (a later heat's) start
+    int ringWait;               ///< the last tick that waited because the ring's reach was about to fall (CatchUpRing)
     int desyncDone;             ///< round N5: the SSX3_NET_DESYNC entries that fired (bit k; a hub's next race: off)
     int localFinish;            ///< client: the race tick its rider was first seen past the line (-1: not yet)
     int gapHeat;                ///< round HT1: client: the heat whose gap has been set up (rate, pictures)
@@ -2392,7 +2393,7 @@ int Hold(PcNetClient* c, int t, uint64_t* now)
  */
 void CatchUpRing(PcNetClient* c, int t, uint64_t now)
 {
-    int on = !g.spectate && c->ctrl == kNetCtrlCatchUp && !c->caughtUp, ai = PcRaceAiTick(t - 1), reach;
+    int on = !g.spectate && c->ctrl == kNetCtrlCatchUp && !c->caughtUp, ai = PcRaceAiTick(t - 1), reach, next;
     int est = (int)PcNetClientServerTick(c, now) - 30;
     if (on && t >= 2 && ai >= 0 && est > t) {
         PcRollbackCatchUp(ai + (est - (t - 1)));
@@ -2408,6 +2409,18 @@ void CatchUpRing(PcNetClient* c, int t, uint64_t now)
         g.maxReach = reach;
     }
     c->holdDepth = reach <= 4 ? g.ring - 2 : reach < g.maxReach || reach - 1 > g.ring - 2 ? reach - 1 : g.ring - 2;
+    // And after tick t has run, the ring must still reach the first tick not confirmed: that tick's frame may push out
+    // a point with a run of frames without one behind it. (Before this a client whose link had paused stood one tick
+    // too far ahead now and then: its first correction was "past the ring", a desync that was none.)
+    next = PcRollbackRingTicksNext();
+    if (reach > 4 && next > 0 && next + 1 < c->holdDepth) {
+        if (c->ctrl == kNetCtrlPlayer && c->confirmed >= 0 && t - c->confirmed == next + 2 && g.ringWait != t) {
+            g.ringWait = t;
+            fprintf(stderr, "[net] client: tick %d waits: after it the ring would reach %d ticks back (%d now), the "
+                    "first tick not confirmed is %d\n", t, next, reach, c->confirmed + 1);
+        }
+        c->holdDepth = next + 1;
+    }
 }
 
 void PauseFaults(uint64_t now);
