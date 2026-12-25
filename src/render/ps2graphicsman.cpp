@@ -8429,11 +8429,11 @@ static inline void UnpackTexel_89F0(t4vect& texel, int colour)
  * Reads the colour of a texture at a texture coordinate, bilinearly filtered.
  *
  * Looks the texture up in the texture manager's table (mTexMan); a missing texture gives the colour 1, 1, 0, 1.
- * Otherwise the fractional parts of @p u and @p v are scaled by the texture's width and height, the 2x2 footprint around that
- * point is clamped to 0 .. width / height and its four texels are read: ARGB8888 textures directly, INDEX8S / INDEX4S
- * ones, whose texels lie in the order of a 32-bit upload (GS User's Manual, the block layouts), through their CLUT.
- * Other formats read no texel. The four colours are blended with the bilinear weights and returned as A, R, G, B in 0..1. The
- * filter isn't used.
+ * Otherwise the fractional parts of @p u and @p v are scaled by the texture's width and height, the 2x2 footprint
+ * around that point is clamped to 0 .. width / height and its four texels are read: ARGB8888 textures directly, INDEX8S
+ * / INDEX4S ones, whose texels lie in the order of a 32-bit upload (GS User's Manual, the block layouts), through their
+ * CLUT. Other formats read no texel. The four colours are blended with the bilinear weights and returned as A, R, G, B
+ * in 0..1. The filter isn't used.
  *
  * @param textureId  the texture's index
  * @param u  the horizontal texture coordinate; it repeats

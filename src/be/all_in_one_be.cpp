@@ -46,7 +46,7 @@ extern "C" void* cBXString_cBXString2(void* self, const char* s);
 extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");      // ~cBXString
 #ifndef HOST
 extern "C" void cBECharProfileDB__cBECharProfileDB(void* self, int flags) __asm__("_$_16cBECharProfileDB");
-#endif
+#endif /* HOST */
 extern "C" void cBERules_reset();
 extern const char str_empty_B028[] __asm__("D_004A1278");
 extern int kNullNameField_be;
@@ -60,7 +60,8 @@ extern tAnimID kAnimIDInvalid_be;
  * Constructs the unit's static objects before main, or destroys them at exit.
  *
  * The colour constants (cfm_sav_*), the command line's track name, the bolt, reward and award databases, the
- * characters' career records and the backup record; cBERules_reset runs between them. The destructors run in the reverse order.
+ * characters' career records and the backup record; cBERules_reset runs between them. The destructors run in the
+ * reverse order.
  *
  * @param init  nonzero to construct
  * @param prio  initialisation priority; only DEFAULT_INIT_PRIORITY does anything
@@ -97,7 +98,7 @@ extern "C" void __sti__all_in_one_be_cpp(int init, int prio)
                             record->~cBECharProfileDB();
 #else
                             cBECharProfileDB__cBECharProfileDB(record, 0);
-#endif
+#endif /* HOST */
                         }
                     }
                 }
