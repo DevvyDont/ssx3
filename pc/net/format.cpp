@@ -85,7 +85,7 @@ extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes
 extern int cGameModeMan_iRanking[];         // main/gamemode: each rider's place (0-based)
 extern int cGameModeMan_iCharRank[];        // main/gamemode: the rider at each place
 extern cGameModeHandler* cGameModeMan_aHandler[];   // main/gamemode: the handlers by iCurrModeHandler
-extern "C" int cAI_isRaceFinished(void* ai);
+extern "C" int cAI_isRaceFinished(void* ai) __asm__("isRaceFinished__3cAI");
 extern "C" void cUIState_hideObjSafe(void* state, char* name);
 extern "C" void cUIState_showObjSafe(void* state, char* name);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);

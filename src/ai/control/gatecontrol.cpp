@@ -24,7 +24,7 @@ const float kGateLaunchFactor = 73.0f;
 const float kGateLaunchMinKPH = 20.0f;
 
 //100%
-INCLUDE_ASM("ai/control/gatecontrol", cGateControl_gainFocus);
+INCLUDE_ASM("ai/control/gatecontrol", gainFocus__12cGateControl13eControlState);
 #ifdef SKIP_ASM
 void cGateControl::gainFocus(eControlState prev)
 {
@@ -46,7 +46,7 @@ void cGateControl::gainFocus(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/gatecontrol", cGateControl_update);
+INCLUDE_ASM("ai/control/gatecontrol", update__12cGateControlRC8tGateCmd);
 #ifdef SKIP_ASM
 void cGateControl::update(const tGateCmd& cmd)
 {
@@ -69,7 +69,7 @@ void cGateControl::update(const tGateCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/gatecontrol", cGateControl_isLaunchAllowed);
+INCLUDE_ASM("ai/control/gatecontrol", isLaunchAllowed__12cGateControl);
 #ifdef SKIP_ASM
 /** The race runs, and this rider's handicap is over. */
 bool cGateControl::isLaunchAllowed()
@@ -83,7 +83,7 @@ bool cGateControl::isLaunchAllowed()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/gatecontrol", cGateControl_isForceLaunch);
+INCLUDE_ASM("ai/control/gatecontrol", isForceLaunch__12cGateControl);
 #ifdef SKIP_ASM
 bool cGateControl::isForceLaunch()
 {
@@ -96,7 +96,7 @@ bool cGateControl::isForceLaunch()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/gatecontrol", cGateControl_doSit);
+INCLUDE_ASM("ai/control/gatecontrol", doSit__12cGateControlRC8tGateCmd);
 #ifdef SKIP_ASM
 /** Sits in the snow until the player pushes forward. */
 void cGateControl::doSit(const tGateCmd& cmd)
@@ -111,7 +111,7 @@ void cGateControl::doSit(const tGateCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/gatecontrol", cGateControl_doGetupFromSit);
+INCLUDE_ASM("ai/control/gatecontrol", doGetupFromSit__12cGateControlRC8tGateCmd);
 #ifdef SKIP_ASM
 void cGateControl::doGetupFromSit(const tGateCmd& cmd)
 {
@@ -134,7 +134,7 @@ void cGateControl::doGetupFromSit(const tGateCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/gatecontrol", cGateControl_doGateRock);
+INCLUDE_ASM("ai/control/gatecontrol", doGateRock__12cGateControlRC8tGateCmd);
 #ifdef SKIP_ASM
 /**
  * Rocks with the stick. A launch right at the end of a wide swing forward is the fastest: kGateLaunchFactor km/h, less
@@ -181,7 +181,7 @@ void cGateControl::doGateRock(const tGateCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/gatecontrol", cGateControl_doGateLaunch);
+INCLUDE_ASM("ai/control/gatecontrol", doGateLaunch__12cGateControlRC8tGateCmd);
 #ifdef SKIP_ASM
 void cGateControl::doGateLaunch(const tGateCmd& cmd)
 {
@@ -203,7 +203,7 @@ void cGateControl::doGateLaunch(const tGateCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/gatecontrol", cGateControl_writeToReplayFrame);
+INCLUDE_ASM("ai/control/gatecontrol", writeToReplayFrame__12cGateControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cGateControl::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -212,7 +212,7 @@ void cGateControl::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/gatecontrol", cGateControl_readFromReplayFrame);
+INCLUDE_ASM("ai/control/gatecontrol", readFromReplayFrame__12cGateControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cGateControl::readFromReplayFrame(cReplayFramePtr* data)
 {

@@ -9063,7 +9063,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", SORT_shell);
  * Shell-sorts an array of keys in descending order, moving a second array along with it.
  *
  * Starts at the largest gap in the table inctable (the same as BXSORT_shell's) below @p n and works down to gap 1,
- * inserting each key / value pair among the earlier ones with larger or equal keys. cAI_UpdateRankingPlacement uses it
+ * inserting each key / value pair among the earlier ones with larger or equal keys. cAI::UpdateRankingPlacement uses it
  * to order the riders.
  *
  * @param n  the number of entries

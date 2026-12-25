@@ -52,7 +52,7 @@ cComputer::cComputer(bool isActor)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_Init);
+INCLUDE_ASM("ai/computer", Init__9cComputer);
 #ifdef SKIP_ASM
 void cComputer::Init()
 {
@@ -112,7 +112,7 @@ cComputer::~cComputer()
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_getControlCmd);
+INCLUDE_ASM("ai/computer", getControlCmd__9cComputerR11tControlCmd);
 #ifdef SKIP_ASM
 /** The tick's command: what a pad gives a player, chosen for the control state the rider is in. */
 void cComputer::getControlCmd(tControlCmd& cmd)
@@ -155,7 +155,7 @@ void cComputer::getControlCmd(tControlCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_writeToReplayFrame);
+INCLUDE_ASM("ai/computer", writeToReplayFrame__9cComputerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cComputer::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -166,7 +166,7 @@ void cComputer::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_readFromReplayFrame);
+INCLUDE_ASM("ai/computer", readFromReplayFrame__9cComputerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /** Reads back what writeToReplayFrame wrote; the cruise logic comes from its number, as the frame holds no pointer. */
 void cComputer::readFromReplayFrame(cReplayFramePtr* data)
@@ -179,7 +179,7 @@ void cComputer::readFromReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_getCruiseCmd);
+INCLUDE_ASM("ai/computer", getCruiseCmd__9cComputerR10tCruiseCmd);
 #ifdef SKIP_ASM
 /** Punches or blocks a rider beside it, then steers as the cruise logic of the moment says. */
 void cComputer::getCruiseCmd(tCruiseCmd& cmd)
@@ -201,7 +201,7 @@ void cComputer::getCruiseCmd(tCruiseCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_getPrewindCmd);
+INCLUDE_ASM("ai/computer", getPrewindCmd__9cComputerR11tPrewindCmd);
 #ifdef SKIP_ASM
 /** Holds the jump until the lip, winding up the trick; steers at the end of the jump, against its own drift. */
 void cComputer::getPrewindCmd(tPrewindCmd& cmd)
@@ -240,7 +240,7 @@ void cComputer::getPrewindCmd(tPrewindCmd& cmd)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/computer", cComputer_getBoardPressCmd);
+INCLUDE_ASM("ai/computer", getBoardPressCmd__9cComputerR14tBoardPressCmd);
 #ifdef SKIP_ASM
 /** Steers along the path and leans the way the path's marker says, balancing against the board's tilt. */
 void cComputer::getBoardPressCmd(tBoardPressCmd& cmd)
@@ -261,7 +261,7 @@ void cComputer::getBoardPressCmd(tBoardPressCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_getRailslideCmd);
+INCLUDE_ASM("ai/computer", getRailslideCmd__9cComputerR13tRailslideCmd);
 #ifdef SKIP_ASM
 /** Balances and spins on the rail until a jump event ends it. */
 void cComputer::getRailslideCmd(tRailslideCmd& cmd)
@@ -295,7 +295,7 @@ void cComputer::getRailslideCmd(tRailslideCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_setupEndSpin);
+INCLUDE_ASM("ai/computer", setupEndSpin__9cComputerf);
 #ifdef SKIP_ASM
 /** Lets go of the spin and the flip in time to land them: when the current half turn is all that still fits. */
 void cComputer::setupEndSpin(float airTime)
@@ -330,7 +330,7 @@ void cComputer::setupEndSpin(float airTime)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_getSpinCmd);
+INCLUDE_ASM("ai/computer", getSpinCmd__9cComputerR8tSpinCmd);
 #ifdef SKIP_ASM
 /** Spins, flips and grabs for the air time that is left. */
 void cComputer::getSpinCmd(tSpinCmd& cmd)
@@ -400,7 +400,7 @@ void cComputer::getSpinCmd(tSpinCmd& cmd)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/computer", cComputer_getNaturalAirCmd);
+INCLUDE_ASM("ai/computer", getNaturalAirCmd__9cComputerR14tNaturalAirCmd);
 #ifdef SKIP_ASM
 /** In the air without a jump: spins when there is over a second of it, flips over three, and steers in a short hop. */
 void cComputer::getNaturalAirCmd(tNaturalAirCmd& cmd)
@@ -441,7 +441,7 @@ void cComputer::getNaturalAirCmd(tNaturalAirCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_getWipeoutCmd);
+INCLUDE_ASM("ai/computer", getWipeoutCmd__9cComputerR11tWipeoutCmd);
 #ifdef SKIP_ASM
 void cComputer::getWipeoutCmd(tWipeoutCmd& cmd)
 {
@@ -450,7 +450,7 @@ void cComputer::getWipeoutCmd(tWipeoutCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_getGateCmd);
+INCLUDE_ASM("ai/computer", getGateCmd__9cComputerR8tGateCmd);
 #ifdef SKIP_ASM
 /** Rocks at random in the gate; the first two riders pull back in time, and the first three push off, best first. */
 void cComputer::getGateCmd(tGateCmd& cmd)
@@ -548,7 +548,7 @@ bool cComputer::checkForBoardPress(bool& isReversed)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_checkForRail);
+INCLUDE_ASM("ai/computer", checkForRail__9cComputer);
 #ifdef SKIP_ASM
 /** Nothing calls it. */
 bool cComputer::checkForRail()
@@ -604,7 +604,7 @@ bool cComputer::checkForTargets(bool& isAttack)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_setupPrewindState);
+INCLUDE_ASM("ai/computer", setupPrewindState__9cComputerbN31);
 #ifdef SKIP_ASM
 /** Plans the trick of the jump ahead: what to turn, which way, and whether it goes wrong. */
 void cComputer::setupPrewindState(bool isSpin, bool isFlip, bool toRail, bool toPipe)
@@ -627,7 +627,7 @@ void cComputer::setupPrewindState(bool isSpin, bool isFlip, bool toRail, bool to
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_setupCrouch);
+INCLUDE_ASM("ai/computer", setupCrouch__9cComputerR10tCruiseCmd);
 #ifdef SKIP_ASM
 /** Crouches for speed; the weakest riders don't. */
 void cComputer::setupCrouch(tCruiseCmd& cmd)
@@ -642,7 +642,7 @@ void cComputer::setupCrouch(tCruiseCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_setupRecklessCrouch);
+INCLUDE_ASM("ai/computer", setupRecklessCrouch__9cComputerR10tCruiseCmd);
 #ifdef SKIP_ASM
 /** Crouches and boosts. */
 void cComputer::setupRecklessCrouch(tCruiseCmd& cmd)
@@ -657,7 +657,7 @@ void cComputer::setupRecklessCrouch(tCruiseCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_shouldRiderWipeout);
+INCLUDE_ASM("ai/computer", shouldRiderWipeout__9cComputer);
 #ifdef SKIP_ASM
 /** The better a rider tricks, the less often one goes wrong. */
 bool cComputer::shouldRiderWipeout()
@@ -667,7 +667,7 @@ bool cComputer::shouldRiderWipeout()
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_shouldRiderUber);
+INCLUDE_ASM("ai/computer", shouldRiderUber__9cComputer);
 #ifdef SKIP_ASM
 /** None at the first peak's big air, and none when the rules forbid them. */
 bool cComputer::shouldRiderUber()
@@ -682,7 +682,7 @@ bool cComputer::shouldRiderUber()
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_shouldRiderTweak);
+INCLUDE_ASM("ai/computer", shouldRiderTweak__9cComputer);
 #ifdef SKIP_ASM
 /** 30 to 100 times in 100. */
 bool cComputer::shouldRiderTweak()
@@ -692,7 +692,7 @@ bool cComputer::shouldRiderTweak()
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_shouldRiderGrab);
+INCLUDE_ASM("ai/computer", shouldRiderGrab__9cComputer);
 #ifdef SKIP_ASM
 /** 60 to 100 times in 100. */
 bool cComputer::shouldRiderGrab()
@@ -702,7 +702,7 @@ bool cComputer::shouldRiderGrab()
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_updateRiderPathDifficulty);
+INCLUDE_ASM("ai/computer", updateRiderPathDifficulty__9cComputerii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /** The paths a rider may take: harder ones for the better riders and in the later heats. */
@@ -850,7 +850,7 @@ void cComputer::setIndividualRiderDifficulty(int CurrentRiderID, int DifficultyL
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_updateRiderDifficulty);
+INCLUDE_ASM("ai/computer", updateRiderDifficulty__9cComputer);
 #ifdef SKIP_ASM
 /** Sets how good the rider is, from its place among the computer riders (1 the best), the heat and the race's rules. */
 void cComputer::updateRiderDifficulty()
@@ -904,7 +904,7 @@ void cComputer::updateRiderDifficulty()
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_setAttributeLevels);
+INCLUDE_ASM("ai/computer", setAttributeLevels__9cComputer);
 #ifdef SKIP_ASM
 /** Every stat of the rider at one level, higher on each peak. */
 void cComputer::setAttributeLevels()
@@ -922,7 +922,7 @@ void cComputer::setAttributeLevels()
 
 //99.29% - identical instructions; jal addend differs only because the
 // callee sits at a different .text offset in our object than in the target
-INCLUDE_ASM("ai/computer", cComputer_initRiderDifficulty);
+INCLUDE_ASM("ai/computer", initRiderDifficulty__9cComputer);
 #ifdef SKIP_ASM
 void cComputer::initRiderDifficulty()
 {
@@ -931,7 +931,7 @@ void cComputer::initRiderDifficulty()
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_chooseGrabMain);
+INCLUDE_ASM("ai/computer", chooseGrabMain__9cComputerf);
 #ifdef SKIP_ASM
 /** Rolls for an uber, a tweak or a plain grab, in that order; the next one when none of a kind fits the air time. */
 int cComputer::chooseGrabMain(float airTime)
@@ -955,7 +955,7 @@ int cComputer::chooseGrabMain(float airTime)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_chooseRandomGrab);
+INCLUDE_ASM("ai/computer", chooseRandomGrab__9cComputerf);
 #ifdef SKIP_ASM
 /** A random plain grab, or kNoGrab when that one does not fit the air time. */
 int cComputer::chooseRandomGrab(float time)
@@ -980,7 +980,7 @@ int cComputer::chooseRandomGrab(float time)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_chooseRandomTweakGrab);
+INCLUDE_ASM("ai/computer", chooseRandomTweakGrab__9cComputerf);
 #ifdef SKIP_ASM
 /** The tweak it has done least of those that fit the air time; one that could be an uber is left for that. */
 int cComputer::chooseRandomTweakGrab(float time)
@@ -1020,7 +1020,7 @@ int cComputer::chooseRandomTweakGrab(float time)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_chooseRandomUberGrab);
+INCLUDE_ASM("ai/computer", chooseRandomUberGrab__9cComputerf);
 #ifdef SKIP_ASM
 /** The uber it has done least of those that fit the air time. */
 int cComputer::chooseRandomUberGrab(float time)
@@ -1058,7 +1058,7 @@ int cComputer::chooseRandomUberGrab(float time)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_resetCounters);
+INCLUDE_ASM("ai/computer", resetCounters__9cComputer);
 #ifdef SKIP_ASM
 void cComputer::resetCounters()
 {
@@ -1071,7 +1071,7 @@ void cComputer::resetCounters()
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_checkForReset);
+INCLUDE_ASM("ai/computer", checkForReset__9cComputer);
 #ifdef SKIP_ASM
 /** Whether to go back to the path: the rider has faced away from it, been off it or lain on the ground for too long. */
 bool cComputer::checkForReset()
@@ -1112,7 +1112,7 @@ bool cComputer::checkForReset()
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_scorePath);
+INCLUDE_ASM("ai/computer", scorePath__9cComputerP7cAIPath);
 #ifdef SKIP_ASM
 /**
  * How much the rider likes a path as its next one: 0 when it may not take it, -1 when it is too far away, 100 when its
@@ -1193,7 +1193,7 @@ float cComputer::scorePath(cAIPath* path)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_calculateDifficultyScore);
+INCLUDE_ASM("ai/computer", calculateDifficultyScore__9cComputerbN21);
 #ifdef SKIP_ASM
 /** 0 for a path that is not meant for the rider's level; the fewer levels a path is meant for, the higher. */
 float cComputer::calculateDifficultyScore(bool IsEasy, bool IsMedium, bool IsHard)
@@ -1222,7 +1222,7 @@ float cComputer::calculateDifficultyScore(bool IsEasy, bool IsMedium, bool IsHar
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_myOpponentIndex);
+INCLUDE_ASM("ai/computer", myOpponentIndex__9cComputer);
 #ifdef SKIP_ASM
 /** The first human among the other riders, or -1. */
 int cComputer::myOpponentIndex()
@@ -1236,7 +1236,7 @@ int cComputer::myOpponentIndex()
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_isFarBehind);
+INCLUDE_ASM("ai/computer", isFarBehind__9cComputer);
 #ifdef SKIP_ASM
 bool cComputer::isFarBehind()
 {
@@ -1250,7 +1250,7 @@ bool cComputer::isFarBehind()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/computer", cComputer_isFarAhead);
+INCLUDE_ASM("ai/computer", isFarAhead__9cComputer);
 #ifdef SKIP_ASM
 bool cComputer::isFarAhead()
 {
@@ -1265,7 +1265,7 @@ bool cComputer::isFarAhead()
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_checkForAttack);
+INCLUDE_ASM("ai/computer", checkForAttack__9cComputeri);
 #ifdef SKIP_ASM
 /** Whether it attacks that rider rather than avoids it: only the one it is after. */
 bool cComputer::checkForAttack(int oppID)
@@ -1278,7 +1278,7 @@ bool cComputer::checkForAttack(int oppID)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_checkForBlock);
+INCLUDE_ASM("ai/computer", checkForBlock__9cComputer);
 #ifdef SKIP_ASM
 /** Blocks a human's punch close by one time in four; either way the decision holds for two seconds. */
 int cComputer::checkForBlock()
@@ -1335,7 +1335,7 @@ bool cComputer::checkForPunching(bool& isPunchRight)
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_getRival);
+INCLUDE_ASM("ai/computer", getRival__9cComputer);
 #ifdef SKIP_ASM
 /** The human it races, or 0. */
 cRider* cComputer::getRival()
@@ -1348,7 +1348,7 @@ cRider* cComputer::getRival()
 #endif
 
 //100%
-INCLUDE_ASM("ai/computer", cComputer_setupWarp);
+INCLUDE_ASM("ai/computer", setupWarp__9cComputer);
 #ifdef SKIP_ASM
 /** The rubber band: over 1 to speed the rider up when it is too far behind its rival, under 1 when too far ahead. */
 float cComputer::setupWarp()

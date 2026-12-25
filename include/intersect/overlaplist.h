@@ -8,7 +8,7 @@
 // (cRider::mOverlapList, "OverlapList"); the world light manager keeps eight ("RTLOverlapList"). EA's source:
 // d:/ssx/code/source/intersect/overlaplist.cpp (preview asserts); retail methods are in the intersect/overlaplist
 // splat unit (0x330BA8..0x334800). No vtable.
-// Size 0xA14: [R] both allocations: cRider_cRider (ai/rider.cpp: operator new(sizeof(sRiderAux_B698) = 0xA14,
+// Size 0xA14: [R] both allocations: cRider::cRider (ai/rider.cpp: operator new(sizeof(sRiderAux_B698) = 0xA14,
 // "OverlapList")) and cWorldLightMan_initLightCache (visualfx/worldlightman.cpp: operator new(2580, "RTLOverlapList")),
 // each followed by the inlined constructor (nash, deletecount = 0, the three counts = -1); [O] On Tour's cOverlapList
 // is 0xA14. No base class.
@@ -33,7 +33,7 @@ struct tIntersectInfo;
 struct tIntHint;
 
 struct cOverlapList {
-    cBXNash* nash;                  // 0x000 [O]; [R] ctor = the game's Nash (cRider_cRider) / the light manager's
+    cBXNash* nash;                  // 0x000 [O]; [R] ctor = the game's Nash (cRider::cRider) / the light manager's
                                     //       m_pNash (initLightCache); [U] the get* walk its octants;
                                     //       terrainIntersect passes nash->TheAIFwdDiffCache
     unsigned int deletecount;       // 0x004 [O]; [R] ctor 0; [U] the get* copy nash->deletecount into it

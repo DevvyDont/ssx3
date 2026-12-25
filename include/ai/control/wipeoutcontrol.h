@@ -36,24 +36,24 @@ public:
 
     // The rider hits something; update takes it from there.
     void impact(const t4Vector& impactVel) { IsNewImpact = true; LatestImpact = impactVel; }
-    void gainFocus(eControlState prev) __asm__("cWipeoutControl_gainFocus");
-    void update(const tWipeoutCmd& cmd) __asm__("cWipeoutControl_update");
-    void updateLaunch() __asm__("cWipeoutControl_updateLaunch");
-    void updateRecover() __asm__("cWipeoutControl_updateRecover");
-    void updateStuck() __asm__("cWipeoutControl_updateStuck");
-    void playWipeoutHitTransitionAnim() __asm__("cWipeoutControl_playWipeoutHitTransitionAnim");
-    void playWipeoutAirAnim() __asm__("cWipeoutControl_playWipeoutAirAnim");
-    void playWipeoutGroundAnim() __asm__("cWipeoutControl_playWipeoutGroundAnim");
-    void playWipeoutAirRecoverAnim() __asm__("cWipeoutControl_playWipeoutAirRecoverAnim");
-    void playWipeoutGroundRecoverAnim() __asm__("cWipeoutControl_playWipeoutGroundRecoverAnim");
-    void playWipeoutStuckAnim() __asm__("cWipeoutControl_playWipeoutStuckAnim");
-    void playWipeoutGroundImpactAnim() __asm__("cWipeoutControl_playWipeoutGroundImpactAnim");
-    float chooseTumbleAnimRate() __asm__("cWipeoutControl_chooseTumbleAnimRate");
-    void loseFocus(eControlState next) __asm__("cWipeoutControl_loseFocus");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cWipeoutControl_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cWipeoutControl_readFromReplayFrame");
-    void updateGround() __asm__("cWipeoutControl_updateGround");
-    void updateAir() __asm__("cWipeoutControl_updateAir");
+    void gainFocus(eControlState prev);
+    void update(const tWipeoutCmd& cmd);
+    void updateLaunch();
+    void updateRecover();
+    void updateStuck();
+    void playWipeoutHitTransitionAnim();
+    void playWipeoutAirAnim();
+    void playWipeoutGroundAnim();
+    void playWipeoutAirRecoverAnim();
+    void playWipeoutGroundRecoverAnim();
+    void playWipeoutStuckAnim();
+    void playWipeoutGroundImpactAnim();
+    float chooseTumbleAnimRate();
+    void loseFocus(eControlState next);
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
+    void updateGround();
+    void updateAir();
     bool canRecover() const { return RiderState != kRS_Recover; }
     // Without his board.
     bool isYardsale() const { return mUseRootPoseOverride == true; }

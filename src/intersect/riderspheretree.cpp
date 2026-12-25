@@ -163,7 +163,7 @@ INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_Update);
  * Sets a rider sphere tree's spheres and bounding sphere from explicit centres and radii.
  *
  * Stores @p n as listLen, copies each centre and radius into sphList and sets the bounding sphere (boundCen,
- * boundRad). Bones are not touched. Called by cWipeoutMotion_updateBoardSphereTree.
+ * boundRad). Bones are not touched. Called by cWipeoutMotion::updateBoardSphereTree.
  *
  * @param n  number of spheres (On Tour numSphere)
  * @param pos  the sphere centres (On Tour sphCenter)
@@ -191,7 +191,7 @@ INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_Update1);
  *
  * Each listed sphere's centre becomes the position (P) of its bone in the pose array (bonePoses), and the bounding
  * centre that of the bound bone (boundBone). The sphere mask
- * is ignored. Called by cRider_updateCollideInfo.
+ * is ignored. Called by cRider::updateCollideInfo.
  *
  */
 void cRiderSphereTree::Update1()
@@ -209,7 +209,7 @@ INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_ApplyOffset);
 /**
  * Moves a rider sphere tree by an offset: its bounding centre and every sphere centre.
  *
- * Called by cRider_reactToCollision and cWipeoutMotion_resolveThrownBoard.
+ * Called by cRider_reactToCollision and cWipeoutMotion::resolveThrownBoard.
  *
  * @param node  the rider sphere tree (this)
  * @param offset  the offset to add (On Tour offset)
@@ -371,7 +371,7 @@ INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_IsRiderCollision);
  * unit vector from A's sphere to B's, overlap = rA + rB - distance) and *@p outB = A's centre - n x (rA - overlap), and
  * returns 1. That contact point lies on the side of A's sphere away from B, apparently a sign slip (SphereTree_isSphereCollision's
  * equivalent moves towards the other body). Sphere masks are ignored and the first hit wins, not the deepest. Called by
- * cRider_checkOpponentCollisions.
+ * cRider::checkOpponentCollisions.
  *
  * @param nodeB  the other rider's tree (On Tour oppBoarder)
  * @param outA  out: the overlap vector (On Tour overlap)

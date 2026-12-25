@@ -26,7 +26,7 @@
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_initialize);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* p, int c, int n);
-extern "C" void cBoardTrailFX_reset(cBoardTrailFX* self);
+extern "C" void reset__13cBoardTrailFX(cBoardTrailFX* self);
 
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -80,7 +80,7 @@ cBoardTrailFX::~cBoardTrailFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_reset);
+INCLUDE_ASM("visualfx/boardtrailfx", reset__13cBoardTrailFX);
 #ifdef SKIP_ASM
 /**
  * Resets a board trail's state and the texture data of its six vertex strips.
@@ -119,9 +119,9 @@ void cBoardTrailFX::reset()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_shouldSample);
+INCLUDE_ASM("visualfx/boardtrailfx", shouldSample__13cBoardTrailFXf);
 #ifdef SKIP_ASM
-// Same test as cBoardTrailFX_shouldPlow's boardTrailCanDraw.
+// Same test as cBoardTrailFX::shouldPlow's boardTrailCanDraw.
 static inline int boardTrailCanDraw_86F0(char* vvr)
 {
     cRider* vr = (cRider*)vvr;
@@ -167,7 +167,7 @@ bool cBoardTrailFX::shouldSample(float dirDot)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_shouldPlow);
+INCLUDE_ASM("visualfx/boardtrailfx", shouldPlow__13cBoardTrailFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -180,7 +180,7 @@ static inline int boardTrailCanDraw(cRider* r)
 /**
  * Returns whether the rider lays a board trail this frame and sets the trail's fade rate (CurDepth) from the surface.
  *
- * In MS_Wipeout (cRider_getMotionState) there is no trail when the handler's WipeoutMotionState is set. In the other
+ * In MS_Wipeout (cRider::getMotionState) there is no trail when the handler's WipeoutMotionState is set. In the other
  * non-ground states it needs mIsInNIS set, mHiddenNIS clear and mNISShowBoardVisualFX and mOnGroundNIS set. When layer
  * 2's animation (cRiderAnimBase_getCurrentAnimID on mRiderAnim) is kAID_GetGoing and tEventFlags_isSet1 on its sequence
  * (+0xB0) is true for 0 but false for 1, there is no trail either.
@@ -297,7 +297,7 @@ struct sBTRSRow_8938 {
 extern char cRenderStateMan_m_state[];
 extern int D_004A3AFC;
 // Decides whether the trail starts a new segment this frame.
-extern "C" bool cBoardTrailFX_shouldSample_8938(sBTrail_8938* self, float d) __asm__("cBoardTrailFX_shouldSample");
+extern "C" bool cBoardTrailFX_shouldSample_8938(sBTrail_8938* self, float d) __asm__("shouldSample__13cBoardTrailFXf");
 
 static inline float btClamp(float v, float lo, float hi)
 {
@@ -354,10 +354,10 @@ static inline void btGrow(sBTrail_8938* self)
 /**
  * Adds this frame's segment to the board trail ring (6 strips of 54 vertices).
  *
- * When cBoardTrailFX_shouldPlow says no trail, the trail is closed (faded to alpha 0 or rewound). Otherwise it takes the
+ * When cBoardTrailFX::shouldPlow says no trail, the trail is closed (faded to alpha 0 or rewound). Otherwise it takes the
  * board's outermost edges across the travel direction (board bone, or bone positions off the ground),
  * projects them to the ground contact, builds the six strip points (random flare widths +0x04/+0x08, lift
- * +0xA0) coloured from the rider's surface, and advances the head when cBoardTrailFX_shouldSample (probably shouldSample)
+ * +0xA0) coloured from the rider's surface, and advances the head when cBoardTrailFX::shouldSample (probably shouldSample)
  * agrees. A new trail starts with 3 segments.
  */
 extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
@@ -600,7 +600,7 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_render);
+INCLUDE_ASM("visualfx/boardtrailfx", render__13cBoardTrailFX);
 #ifdef SKIP_ASM
 // cGraphicsMan's draw-state stack, inline (cGraphicsMan::PushDrawState / PopDrawState are the out-of-line copies):
 // push copies the current draw state into the next entry and makes it current, pop steps back one entry.
@@ -648,7 +648,7 @@ INCLUDE_ASM("visualfx/boardtrailfx", renderBoardTrails);
  * Pushes a render state, then for each trail (a cBoardTrailFX, cRiderHandler + 0x520) with at least 2 samples (+0x90)
  * builds a 0x14-byte strip record: the vertex ring (+0x10), the start index in the 54-entry ring derived from the head
  * (+0x8C), the length (samples - 2, at most 48), 0 and 1 / cBoardTrail::m_NumFadeSegments (1/16). At most 16 strips
- * are kept. Passes them to GrMan's virtual slot 89 (strips, count) and pops the state. cAI_render calls it with every
+ * are kept. Passes them to GrMan's virtual slot 89 (strips, count) and pops the state. cAI::render calls it with every
  * rider's trail.
  *
  * @param trails  array of trail pointers

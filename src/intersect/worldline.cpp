@@ -25,7 +25,7 @@ INCLUDE_ASM("intersect/worldline", cWorldLine_cWorldLine);
  * Stores @p precision, clears the transformed and reject-normal flags, sets the start (p0 and origP0) to @p ap0 and
  * the direction (dp and origDp) to @p ap1 - @p ap0, keeps @p aIdealParam and builds the bounding box (boxMax /
  * boxMin, w = 1) and its centre. Called by the rider ground and air code (cGroundMotion_setupGroundVectors,
- * cAirPredictor_simStep, cRider_putAt and others), the camera and cBXNash_getGroundHeight.
+ * cAirPredictor::simStep, cRider_putAt and others), the camera and cBXNash_getGroundHeight.
  *
  * @param ap0  the start point
  * @param ap1  the end point

@@ -510,7 +510,7 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXActorFrame);
  *
  * For channels 0..2 (cScriptPlayerEntity::GetChannel) it stores the first word of the channel's GetValue and its
  * GetCustom (numMainAnim..pSpeechEventArray); channels 3..8 each give one float through GetValue (posX..rotZ).
- * cRider_OnStartObjectUse, cRider_OnInSeqUpdate and cRider_OnInSeqKeyEvent read the rider's scripted pose this way.
+ * cRider::OnStartObjectUse, cRider::OnInSeqUpdate and cRider::OnInSeqKeyEvent read the rider's scripted pose this way.
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param frame  the actor frame to fill (On Tour tSSXFrameActor* pFrame)

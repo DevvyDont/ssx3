@@ -37,21 +37,21 @@ public:
     ~cGroundMotion();
 #endif
 
-    void gainFocus(eMotionState prev) __asm__("cGroundMotion_gainFocus");
-    void step() __asm__("cGroundMotion_step");
-    void resolve() __asm__("cGroundMotion_resolve");
-    void loseFocus(eMotionState next) __asm__("cGroundMotion_loseFocus");
+    void gainFocus(eMotionState prev);
+    void step();
+    void resolve();
+    void loseFocus(eMotionState next);
 
     // The forces, as accelerations.
-    float getSnowForce(const tSurfData* snow, float d, float v, float dt) __asm__("cGroundMotion_getSnowForce");
-    float getBoostForce(const tSurfData* snow) __asm__("cGroundMotion_getBoostForce");
-    float getSlipForce(const tSurfData* snow, float v, float gforce) __asm__("cGroundMotion_getSlipForce");
+    float getSnowForce(const tSurfData* snow, float d, float v, float dt);
+    float getBoostForce(const tSurfData* snow);
+    float getSlipForce(const tSurfData* snow, float v, float gforce);
     float getDigForce(const tSurfData* snow, float dv, float sv, float lean) __asm__("cGroundMotion_getDigForce");
 
     bool setupGroundVectors(tIntersectInfo& ti, float& latOffset) __asm__("cGroundMotion_setupGroundVectors");
-    void checkWallCollisions() __asm__("cGroundMotion_checkWallCollisions");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cGroundMotion_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cGroundMotion_readFromReplayFrame");
+    void checkWallCollisions();
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
 };
 
 CHECK_SIZE(cGroundMotionState, 0x18);

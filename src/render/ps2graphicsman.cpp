@@ -2021,7 +2021,7 @@ static inline ulong gsPrim_A260(int prim)
  * loops of three registers: PRIM 0x5C (Gouraud, textured, blended tri strip) with ST, RGBAQ, XYZ2 when the draw state
  * has a texture, else PRIM 0x4C with NOP, RGBAQ, XYZ2. After the n * 3 quadwords of vertex space it adds a VIF MSCAL of
  * the VU1 program at D_12B0 when the flag cPS2GraphicsMan::triStripFirstFlag is set (clearing it) or D_12B8 otherwise.
- * cPS2GraphicsMan_endTriStripPacket closes the packet. cSpeedBoostFX_render uses the pair.
+ * cPS2GraphicsMan_endTriStripPacket closes the packet. cSpeedBoostFX::render uses the pair.
  *
  * @param n  the number of vertices
  * @return the vertex area: @p n entries of three quadwords (ST or unused, RGBAQ, XYZ2)
@@ -2089,7 +2089,7 @@ struct sPtEnt_A430 {
  * mpDeferMan holds fewer than 2600 entries it appends a 0x80-byte entry with the current draw state (low 5 bits of its
  * third word from the manager's mActivePortIndex), the packet's start (mStripPacketStart) and end and the view index
  * mActiveViewIndex. Then mVifCursor skips 0x10 bytes, bits 6-9 of the draw state's first word and the low 30 bits of
- * its fourth word are cleared, and mStripPacketStart/mStripCursor are reset to 0. cSpeedBoostFX_render calls it after
+ * its fourth word are cleared, and mStripPacketStart/mStripCursor are reset to 0. cSpeedBoostFX::render calls it after
  * filling the vertices.
  */
 // PORT: uncached (0x30000000) pointers held in int.

@@ -72,16 +72,16 @@ struct cHUDFX {
     char DisplayStr[128];           // 0x018
     int SlotID;                     // 0x098
 
-    cHUDFX() __asm__("cHUDFX_cHUDFX");
+    cHUDFX();
 
     void set(eHUDFXID id, const char* displayStr, float decayTime, int data) __asm__("cHUDFX_set");
     void set(eHUDFXID id, int displayInt, float decayTime, int data) __asm__("cHUDFX_set1");
     // An effect without a time of its own: the caller moves animPercent (0 to 1).
-    void setAsync(eHUDFXID id, const char* displayStr, float animPercent, int data) __asm__("cHUDFX_setAsync1");
+    void setAsync(eHUDFXID id, const char* displayStr, float animPercent, int data);
     void setAsync(eHUDFXID id, int displayInt, float animPercent, int data) __asm__("cHUDFX_setAsync");
     void setAdditionalData(int additionaldata) { AdditionalData = additionaldata; }
     void setSlotID(int slotID) { SlotID = slotID; }
-    void update() __asm__("cHUDFX_update");
+    void update();
     void expire() { ID = kHFX_Null; }
 
     eHUDFXID getID() const { return ID; }

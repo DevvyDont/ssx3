@@ -33,15 +33,16 @@
 #include "intersect/worldline.h"
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_end", FocusCallback_operatorCall);
+INCLUDE_ASM("ai/all_in_one_ai_end", operatorCall__13FocusCallbackP9nash_CellP12nash_CellKey);
 #ifdef SKIP_ASM
 /**
- * Walks a focus octree node and its children, calling FocusQuery_addcell for every cell that overlaps one of the boxes.
+ * Walks a focus octree node and its children, calling FocusQuery::addcell for every cell that overlaps one of the
+ * boxes.
  *
  * @p key gives the cell's level and integer x/y/z; the cell spans [x, x + 1] x 2^level on each axis, widened by 0.2.
- * When the cell overlaps none of @p self's boxes it returns. Otherwise it calls FocusQuery_addcell with @p self's first
- * word, @p node and level < 14 and, unless that was a leaf (level below 14) or the level is 11, recurses into the eight
- * non-null children with the halved cell keys.
+ * When the cell overlaps none of @p self's boxes it returns. Otherwise it calls FocusQuery::addcell with @p self's
+ * first word, @p node and level < 14 and, unless that was a leaf (level below 14) or the level is 11, recurses into the
+ * eight non-null children with the halved cell keys.
  *
  * @param node  the cell node (eight child pointers)
  * @param key  the cell's level and coordinates
@@ -184,7 +185,7 @@ int tEventFlags::isJustChanged(int bit)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_end", cPlayer_setInput);
+INCLUDE_ASM("ai/all_in_one_ai_end", setInput__7cPlayerP6cInputP10cPadDevice);
 #ifdef SKIP_ASM
 /**
  * Attaches an input source and a pad device to the player, storing them in Input and Pad.
@@ -199,7 +200,7 @@ void cPlayer::setInput(cInput* input, cPadDevice* device)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_end", cPlayer_getInput);
+INCLUDE_ASM("ai/all_in_one_ai_end", getInput__7cPlayer);
 #ifdef SKIP_ASM
 /**
  * Returns the player's Input.
@@ -213,13 +214,13 @@ cInput* cPlayer::getInput()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_end", cPlayer_scorePath__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_end", scorePath__7cPlayerP7cAIPath);
 #ifdef SKIP_ASM
 /**
  * Scores an AI path for a human player; humans do not choose paths, so every path scores 0.
  *
- * The cPlayer override of the path-scoring virtual (cRider vtable slot 20) that cRider_checkAIPathSwitch
- * calls; cComputer_scorePath is the real one.
+ * The cPlayer override of the path-scoring virtual (cRider vtable slot 20) that cRider::checkAIPathSwitch
+ * calls; cComputer::scorePath is the real one.
  *
  * @param path  the candidate path (not read)
  * @return always 0.0
@@ -253,7 +254,7 @@ INCLUDE_ASM("ai/all_in_one_ai_end", cPlaybackMan_isRecord);
 /**
  * Returns whether the playback manager's mode word (State, +0x70) is kRecord.
  *
- * cRider_updateSplit1 calls it on SSXApp->Game->PlaybackMan.
+ * cRider::updateSplit1 calls it on SSXApp->Game->PlaybackMan.
  *
  * @return true when the mode is kRecord
  */

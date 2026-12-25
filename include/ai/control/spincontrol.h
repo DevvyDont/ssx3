@@ -58,28 +58,28 @@ class cSpinControl : public cSpinControlState, virtual public cRider {
 public:
     char pad_5C[0x4];
 
-    void loseFocus(eControlState next) __asm__("cSpinControl_loseFocus");
+    void loseFocus(eControlState next);
     // The player has turned the rider in the air by hand.
     bool isManualAirAdjSpin() const { return deg2rad(5.0f) < AbsF(AirAdjSpin); }
     float getSpinAttrib() const;        // inline, in spincontrol.cpp
-    void applyFlipSpinAngle(tPose& root) __asm__("cSpinControl_applyFlipSpinAngle");
+    void applyFlipSpinAngle(tPose& root);
     float calcFlipAxisWeight() const __asm__("cSpinControl_calcFlipAxisWeight");
-    bool isGrabPlaying(int grabHeld, bool isTweaked) __asm__("cSpinControl_isGrabPlaying");
-    void initDesSpin(float flip, float spin) __asm__("cSpinControl_initDesSpin");
-    bool checkChangeFakieAir() __asm__("cSpinControl_checkChangeFakieAir");
-    void predictSpinSec(float& cur, float& next) __asm__("cSpinControl_predictSpinSec");
-    void predictFlipSec(float& cur, float& next) __asm__("cSpinControl_predictFlipSec");
-    bool isGrabHeld() const __asm__("cSpinControl_isGrabHeld");
-    bool isTweakHeld() const __asm__("cSpinControl_isTweakHeld");
-    bool isUberHeld() const __asm__("cSpinControl_isUberHeld");
+    bool isGrabPlaying(int grabHeld, bool isTweaked);
+    void initDesSpin(float flip, float spin);
+    bool checkChangeFakieAir();
+    void predictSpinSec(float& cur, float& next);
+    void predictFlipSec(float& cur, float& next);
+    bool isGrabHeld() const;
+    bool isTweakHeld() const;
+    bool isUberHeld() const;
     float getFlipSpinAng(bool& isNull) const __asm__("cSpinControl_getFlipSpinAng");
     float getFlipSpinInputAng(bool& isNull) const __asm__("cSpinControl_getFlipSpinInputAng");
-    float getInvertScale() const __asm__("cSpinControl_getInvertScale");
-    float getOffAxisScale() const __asm__("cSpinControl_getOffAxisScale");
-    void update(const tSpinCmd& cmd) __asm__("cSpinControl_update");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cSpinControl_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cSpinControl_readFromReplayFrame");
-    void gainFocus(eControlState prev) __asm__("cSpinControl_gainFocus");
+    float getInvertScale() const;
+    float getOffAxisScale() const;
+    void update(const tSpinCmd& cmd);
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
+    void gainFocus(eControlState prev);
 
     // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
 #if !RETAIL_VTABLES

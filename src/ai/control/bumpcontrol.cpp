@@ -7,7 +7,7 @@
 #include "vu0.h"
 
 //100%
-INCLUDE_ASM("ai/control/bumpcontrol", cBumpControl_update);
+INCLUDE_ASM("ai/control/bumpcontrol", update__12cBumpControlRC8tBumpCmd);
 #ifdef SKIP_ASM
 /** Lets the rider steer on while the bump's animation plays, then goes back to the rail, the air or the ground. */
 void cBumpControl::update(const tBumpCmd& cmd)

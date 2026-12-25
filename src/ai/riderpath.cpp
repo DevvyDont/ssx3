@@ -31,12 +31,12 @@
 #include "ealib/mem.h"
 
 #ifdef SKIP_ASM
-extern "C" float cRider_calculateAheadDist(cRider* self, int arg1);
+extern "C" float calculateAheadDist__6cRideri(cRider* self, int arg1);
 extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderpath", cRider_initPath);
+INCLUDE_ASM("ai/riderpath", initPath__6cRiderb);
 #ifdef SKIP_ASM
 extern "C" void* cPathSys_getStartpoint(void*, int, int);
 
@@ -47,7 +47,7 @@ extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, 
  * Attaches the rider to its start point's track and AI paths, optionally placing it at the start gate first.
  *
  * Gets start point mAIIndex of type 1 from gPaths (cPathSys_getStartpoint, On Tour cPathSys::getStartpoint). With @p flag the
- * rider is put at the start position moved along the start direction by cRider_getStartGateHorizOffset (On Tour
+ * rider is put at the start position moved along the start direction by cRider::getStartGateHorizOffset (On Tour
  * getStartGateHorizOffset), facing that direction, with AI anim 5 (cRider_putAt, putAt).
  *
  * Then the path hints (mAIPathHint, mTrackPathHint) are reset (NodeID = -1), the start point's InitTrackPath and
@@ -101,11 +101,11 @@ void cRider::initPath(bool flag)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderpath", cRider_updateTrackPath);
+INCLUDE_ASM("ai/riderpath", updateTrackPath__6cRider);
 #ifdef SKIP_ASM
 extern tPathEventNode cRider_updateTrackPath_pathEventsPrev[];
 extern "C" void cRider_checkTrackPathEvents(cRider* self, float* a, float* b, t4Vector* c);
-extern "C" void cRider_checkTrackPathSwitch(cRider* self, bool a);
+extern "C" void checkTrackPathSwitch__6cRiderb(cRider* self, bool a);
 
 
 /**
@@ -114,11 +114,11 @@ extern "C" void cRider_checkTrackPathSwitch(cRider* self, bool a);
  * Copies the rider's current event list (PathEventsCur, NumPathEventsCur entries) to
  * cRider_updateTrackPath_pathEventsPrev, then cRider_checkTrackPathEvents (On Tour checkTrackPathEvents) gives the
  * distance from the path, the path position and point. While the rider has distance left (MinDistanceLeft > 0) it
- * calls cRider_checkTrackPathSwitch (On Tour checkTrackPathSwitch) with 0 when more than 500 off the path (only
+ * calls cRider::checkTrackPathSwitch (On Tour checkTrackPathSwitch) with 0 when more than 500 off the path (only
  * every 60th AITick), with 1 within 200 of the path's end, or with 0 when the path's vtable slot 2 says to; a path
  * change resets mTrackPathHint and re-measures.
  *
- * Each event in the new list is reported with cRider_flagEventPathEvent as current, flagged as previous too
+ * Each event in the new list is reported with cRider::flagEventPathEvent as current, flagged as previous too
  * when it was in the old list; old events no longer present are reported as previous only.
  */
 void cRider::updateTrackPath()
@@ -172,7 +172,7 @@ void cRider::updateTrackPath()
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderpath", cRider_calculateAheadDist);
+INCLUDE_ASM("ai/riderpath", calculateAheadDist__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Returns how far ahead along the path the rider aims: the normal look-ahead or a short one.
@@ -200,7 +200,7 @@ INCLUDE_ASM("ai/riderpath", cRider_setAimTarget);
 /**
  * Makes the path look-ahead point the rider's aim target.
  *
- * Copies the 16-byte vector at +0x4A0 (the look-ahead point cRider_initPath and the path updates set) to +0x4B0. On
+ * Copies the 16-byte vector at +0x4A0 (the look-ahead point cRider::initPath and the path updates set) to +0x4B0. On
  * Tour's version takes a UseNormalDistance bool it never reads; retail's has no argument.
  *
  * @return the copied vector (an artefact of the C; the caller ignores it)
@@ -214,7 +214,7 @@ extern "C" cQuad128 cRider_setAimTarget(cRider* self)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderpath", cRider_isPipeJump__FPv);
+INCLUDE_ASM("ai/riderpath", isPipeJump__6cRider);
 #ifdef SKIP_ASM
 /**
  * Tells whether the rider is doing a pipe jump; a stub that always says no.
@@ -228,13 +228,13 @@ int cRider::isPipeJump()
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderpath", cRider_updateAIPath);
+INCLUDE_ASM("ai/riderpath", updateAIPath__6cRider);
 #ifdef SKIP_ASM
-// PORT: the unit defines cRider_isPipeJump as int; here its result is used as a bool (xori 1).
-bool cRider_isPipeJump_b(void* self) __asm__("cRider_isPipeJump__FPv");
+// PORT: the unit defines cRider::isPipeJump as int; here its result is used as a bool (xori 1).
+bool cRider_isPipeJump_b(void* self) __asm__("isPipeJump__6cRider");
 // PORT: the unit defines cRider_setAimTarget(void* self); callers pass a second arg in $5.
 cQuad128 cRider_setAimTarget_2(void* self, int a) __asm__("cRider_setAimTarget");
-extern "C" void cRider_checkAIPathSwitch(cRider* self, bool a);
+extern "C" void checkAIPathSwitch__6cRiderb(cRider* self, bool a);
 
 static inline float atan2_001125C0(float y, float x)
 {
@@ -262,12 +262,12 @@ static inline float atan2_001125C0(float y, float x)
  * Follows the rider along its AI path: position on it, look-ahead aim point, path switching and the heading to aim for.
  *
  * Keeps the previous path position (+0x4C0 = +0x4C4), then intersects the rider's position (+0x110) with the AI path
- * (+0xAB8): cPath_intersectPath1 with mAIPathHint normally, or the hint-less cPath_intersectPath for a pipe jump (cRider_isPipeJump__FPv,
+ * (+0xAB8): cPath_intersectPath1 with mAIPathHint normally, or the hint-less cPath_intersectPath for a pipe jump (cRider::isPipeJump,
  * which always says no). The closest point goes to +0x490 and the distance off the path to +0x4C8. The aim point +0x4A0
- * is the path point cRider_calculateAheadDist further on, and cRider_setAimTarget copies it to the
+ * is the path point cRider::calculateAheadDist further on, and cRider_setAimTarget copies it to the
  * aim target.
  *
- * While the rider still has distance left (+0x4D4 > 0) it calls cRider_checkAIPathSwitch with 0 when more than
+ * While the rider still has distance left (+0x4D4 > 0) it calls cRider::checkAIPathSwitch with 0 when more than
  * 500 off the path (only every 60th AITick), with 1 within 200 of the path's end, or with 0 when the path's vtable slot
  * 2 says so. Finally +0x4CC = atan2 of the aim point minus the closest point (x/y).
  */
@@ -302,13 +302,13 @@ void cRider::updateAIPath()
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderpath", cRider_checkTrackPathSwitch);
+INCLUDE_ASM("ai/riderpath", checkTrackPathSwitch__6cRiderb);
 #ifdef SKIP_ASM
 /**
  * Picks the best track path near the rider, optionally ignoring the current one.
  *
  * The probe point is the rider's position (+0x110) moved along its velocity (mVelocity) by the normal look-ahead
- * (cRider_calculateAheadDist(self, 1)), or the position itself when standing still. Up to 3 nearby track paths come from
+ * (cRider::calculateAheadDist(self, 1)), or the position itself when standing still. Up to 3 nearby track paths come from
  * cPathSys_getNearTrackPaths (On Tour cPathSys::getNearTrackPaths). Each (except the current one when @p skipCur) is scored by the
  * squared distance from the rider to its nearest point plus that from the probe to the point 796 further along; the
  * lowest wins and becomes the track path (+0xAB4).
@@ -358,7 +358,7 @@ void cRider::checkTrackPathSwitch(bool skipCur)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderpath", cRider_checkAIPathSwitch);
+INCLUDE_ASM("ai/riderpath", checkAIPathSwitch__6cRiderb);
 #ifdef SKIP_ASM
 /**
  * Picks a better AI path near the rider and moves the rider onto it.
@@ -366,8 +366,8 @@ INCLUDE_ASM("ai/riderpath", cRider_checkAIPathSwitch);
  * The probe point is the rider's position moved 796 along its velocity (or the position when still). Up to 6 nearby AI
  * paths come from cPathSys_getNearAIPaths (On Tour cPathSys::getNearAIPaths); a path is skipped when it is the current
  * one and @p keep is set, or when the rider is within 200 of its end. A rider whose vtable slot 9 (isComputer) returns
- * true picks the path with the highest slot-20 score (cComputer_scorePath; cPlayer_scorePath returns 0), others the one
- * whose near and look-ahead points are closest. A winner equal to the current path counts as no change.
+ * true picks the path with the highest slot-20 score (cComputer::scorePath; cPlayer::scorePath returns 0), others the
+ * one whose near and look-ahead points are closest. A winner equal to the current path counts as no change.
  *
  * On a change: the AI path (+0xAB8) is replaced, mAIPathHint reset, and the path position (+0x4C4 and +0x4C0), closest
  * point (+0x490), distance off the path (+0x4C8) and aim point (+0x4A0, 796 ahead) are recomputed.
@@ -434,7 +434,7 @@ void cRider::checkAIPathSwitch(bool keep)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderpath", cRider_switchToResetPath);
+INCLUDE_ASM("ai/riderpath", switchToResetPath__6cRider);
 #ifdef SKIP_ASM
 /**
  * Moves the rider onto the nearest reset path, ready to be put back on the course.
@@ -566,7 +566,7 @@ extern "C" void cRider_checkTrackPathEvents(cRider* vself, float* pathDistXY, fl
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderpath", cRider_getDistanceLeft__FPv);
+INCLUDE_ASM("ai/riderpath", getDistanceLeft__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the distance the rider still has to go along the track path.
@@ -580,12 +580,13 @@ float cRider::getDistanceLeft() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderpath", cRider_getTotalPathDistance__FPv);
+INCLUDE_ASM("ai/riderpath", getTotalPathDistance__C6cRider);
 #ifdef SKIP_ASM
 /**
- * Returns the rider's total path distance, the float at +0x4D8 that cRider_setTotalPathDistance sets.
+ * Returns the rider's total path distance, the float at +0x4D8 that cRider::setTotalPathDistance sets.
  *
- * cRider_estimateFinishTick and cRider_estimateFinishScore subtract mDistToFinish from it to get the distance covered.
+ * cRider::estimateFinishTick and cRider::estimateFinishScore subtract mDistToFinish from it to get the distance
+ * covered.
  *
  * @return the float at +0x4D8
  */

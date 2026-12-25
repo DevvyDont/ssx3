@@ -46,7 +46,7 @@
 #include "sound/audiointerface.h"
 
 //100%
-INCLUDE_ASM("ai/ridercollide", cRider_objectIntersect);
+INCLUDE_ASM("ai/ridercollide", objectIntersect__6cRiderR19cWorldIntersectTypeR14tIntersectInfo);
 #ifdef SKIP_ASM
 #include "intersect/worldinttypes.h"
 #include "world/patchrecord.h"
@@ -99,7 +99,7 @@ static inline int WinsTie_4E70(const tIntersectInfo& h, const tIntersectInfo& pi
  *
  * Gets up to 64 hits from cOverlapList_staticObjectIntersect (on mOverlapList); returns -1.0 when there are none.
  * The distinct instance ids (Inst->m_RID) of the hits are kept in mVisitedIds, ended by 0xFFFFFFFF
- * (cRider_isIntersecting reads them). The pick prefers wall hits (the mesh's tCollideSurface has Flags bit 0 and a
+ * (cRider::isIntersecting reads them). The pick prefers wall hits (the mesh's tCollideSurface has Flags bit 0 and a
  * nonzero Bounce), then hits whose normal points back towards the rider's sphere-tree centre
  * (mSphereTree->boundCen), then the smallest |Iparam - ideal| (the query's GetIdealParam); ties go to the lower
  * instance id, or the lower patch id (Patch->m_RID) when neither hit an instance. The pick is copied to @p out; with
@@ -186,7 +186,7 @@ float cRider::objectIntersect(cWorldIntersectType& sc, tIntersectInfo& out)
 #endif
 
 // Declared again in the block below; this first declaration gives the host the retail name.
-int cRider_getMotionState(void*) __asm__("cRider_getMotionState__FPv");
+int cRider_getMotionState(void*) __asm__("getMotionState__6cRider");
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ridercollide", cRider_checkObjectCollisions);
@@ -217,9 +217,9 @@ struct cScope_5398 {
 
 int cRider_getControlState_5398(void*) __asm__("cRider_getControlState__FPv");
 int cRider_getMotionState(void*);
-extern "C" void cRider_checkRailBodyCollisions(void*);
-extern "C" float cRider_objectIntersect_5398(char*, cScope_5398*, tIntersectInfo*) __asm__("cRider_objectIntersect");
-extern "C" int cRider_isGroundNormalValid(void*);
+extern "C" void checkRailBodyCollisions__6cRider(void*);
+extern "C" float cRider_objectIntersect_5398(char*, cScope_5398*, tIntersectInfo*) __asm__("objectIntersect__6cRiderR19cWorldIntersectTypeR14tIntersectInfo");
+extern "C" int isGroundNormalValid__6cRider(void*);
 extern "C" void cRider_doObjectCollision_5398(char*, tInstanceRecord*, tCollideInfo*, tIntersectInfo*, float) __asm__("cRider_doObjectCollision");
 extern "C" void cSSXAudio_CollisionSound_5398(void*, char*, tInstanceRecord*, int) __asm__("cSSXAudio_CollisionSound");
 extern "C" void cCameraTriggerMan_checkCollisions(void*, void*);
@@ -234,15 +234,15 @@ static inline unsigned short TriFlags_5398(tInstanceRecord* s, int i)
 /**
  * Tests the rider against world objects and resolves the deepest contact.
  *
- * Skipped in CS_Reset. Runs cRider_checkRailBodyCollisions (rail body collisions) first, then queries a cWorldRider
- * (cWorldRider_cWorldRider) built on mSphereTree (+0xAA0) for the deepest hit (cRider_objectIntersect, On Tour
- * objectIntersect). With a hit, the contact normal is flattened against mGroundNormal (when cRider_isGroundNormalValid)
+ * Skipped in CS_Reset. Runs cRider::checkRailBodyCollisions (rail body collisions) first, then queries a cWorldRider
+ * (cWorldRider_cWorldRider) built on mSphereTree (+0xAA0) for the deepest hit (cRider::objectIntersect, On Tour
+ * objectIntersect). With a hit, the contact normal is flattened against mGroundNormal (when cRider::isGroundNormalValid)
  * or @p norm, or in MS_Railslide snapped to the handler's up vector (+0xB0); the impact speed is the closing speed
  * along it. A triangle with flag 2 on an object without flag 0x2000 caches the contact at +0x9E0 and +0xA60; flag 1
  * runs cRider_doObjectCollision (doObjectCollision); objects without 0x2000 play cSSXAudio_CollisionSound. Always ends
  * with the camera trigger check (cCameraTriggerMan_checkCollisions on gCamTriggerMan) and cWorldRider__cWorldRider.
  *
- * @param norm  a ground normal to project the contact normal onto, or 0 (cAirMotion_resolve passes one)
+ * @param norm  a ground normal to project the contact normal onto, or 0 (cAirMotion::resolve passes one)
  */
 extern "C" void cRider_checkObjectCollisions(cRider* self, t4Vector* norm)
 {
@@ -251,12 +251,12 @@ extern "C" void cRider_checkObjectCollisions(cRider* self, t4Vector* norm)
     if (cRider_getControlState_5398((char*)self) == CS_Reset)
         return;
     float zero = 0.0f;
-    cRider_checkRailBodyCollisions((char*)self);
+    checkRailBodyCollisions__6cRider((char*)self);
     cScope_5398 sc(self->mSphereTree, 1);
     cScope_5398* ps = &sc;
     float overlap = cRider_objectIntersect_5398(((char*)self), ps, &contact);
     if (overlap >= zero) {
-        if (cRider_isGroundNormalValid((char*)self))
+        if (isGroundNormalValid__6cRider((char*)self))
             norm = (t4Vector*)(&self->mGroundNormal);
         if (norm) {
             t4Vector flatNormal = (*(t4Vector*)&contact.Inorm) - Vec4Dot((*(t4Vector*)&contact.Inorm), *norm) * *norm;
@@ -301,10 +301,10 @@ INCLUDE_ASM("ai/ridercollide", cRider_doObjectCollision);
 #ifdef SKIP_ASM
 // Rider hits a surface: hit->n is the contact normal, hit->vel the surface velocity.
 // The unit declares this later with its own vector type; bind it by asm label.
-extern "C" void cRider_doBump(cRider* self, tCollideInfo* info, int flag);
+extern "C" void doBump__6cRiderP12tCollideInfoi(cRider* self, tCollideInfo* info, int flag);
 extern "C" void cRider_reactToCollision(void* rider, void* info, int id);
-extern "C" void cRider_moveFromCollision(void* rider, const t4Vector& v);
-extern "C" void cRider_turnFromCollision(void* rider, void* hit);
+extern "C" void moveFromCollision__6cRiderRC8t4Vector(void* rider, const t4Vector& v);
+extern "C" void turnFromCollision__6cRiderRC14tIntersectInfo(void* rider, void* hit);
 
 
 static inline float DotV_57B8(t4Vector a, const t4Vector& b)
@@ -330,17 +330,17 @@ static inline float Max_57B8(float x, float lo)
  * Responds to the rider hitting a world object: pushes it out, rebounds it and picks a reaction.
  *
  * Skipped in CS_Reset. The hit surface's Bounce and Grip come from the object's m_pCollideRecord (its Surfaces entry
- * for the hit mesh); with no bounce it only bumps (cRider_doBump). A solid object (no m_pActiveNode, or one whose
- * shouldRebound is true) moves the rider out by 1.1 x @p depth (cRider_moveFromCollision), rebounds by the closing
- * speed plus clamp(grip x speed, 55.6, 1388.9) and, on the ground, turns the rider along it (cRider_turnFromCollision,
- * cRider_updateOrientationImplicit); other objects get a softer rebound. Airborne below 833.3 the hit adds to
+ * for the hit mesh); with no bounce it only bumps (cRider::doBump). A solid object (no m_pActiveNode, or one whose
+ * shouldRebound is true) moves the rider out by 1.1 x @p depth (cRider::moveFromCollision), rebounds by the closing
+ * speed plus clamp(grip x speed, 55.6, 1388.9) and, on the ground, turns the rider along it (cRider::turnFromCollision,
+ * cRider::updateOrientationImplicit); other objects get a softer rebound. Airborne below 833.3 the hit adds to
  * mImpactAccum2.
  *
  * In the air with channel 2 in animation category kANCAT_AirAdj (the motion state's value, reused), kANCAT_AirCycle,
  * kANCAT_IntoAir or kANCAT_OutOfAir and unk_180 facing the surface (> 0.3), the hit becomes a takeoff: mVelocity is
- * rebuilt along the surface, then cRider_flagEventLand, cRiderMetrix_evTakeoff (evTakeoff), control states CS_Void and
- * CS_Spin, animation kAID_IntoAir (unless already in its first 20%) and cAirPredictor_startLaunchIntoAir. Otherwise the
- * rebound is added to mVelocity and cRider_reactToCollision picks the reaction.
+ * rebuilt along the surface, then cRider_flagEventLand, cRiderMetrix::evTakeoff (evTakeoff), control states CS_Void and
+ * CS_Spin, animation kAID_IntoAir (unless already in its first 20%) and cAirPredictor::startLaunchIntoAir. Otherwise
+ * the rebound is added to mVelocity and cRider_reactToCollision picks the reaction.
  *
  * @param obj  the hit object's instance record (tInstanceRecord)
  * @param info  the collide info (tCollideInfo) passed on to the bump or reaction
@@ -463,7 +463,7 @@ static inline t4Vector Get_5D98(char* p) { return *(t4Vector*)p; }
  * It then compares the contact direction with the rider's axes (RiderRoot rows 0-2) and, from the dominant axis, the
  * normal speed and channel 2's animation category, picks a wipeout hit animation (kAID_WH_GrndFromLeft2RollRight ..
  * kAID_WH_NB_LandOnFace2FwdFaceDown, kAID_Invalid for none; random variants by AIrand) for cRider_flagEventWipeout;
- * when none applies it bumps (cRider_doBump).
+ * when none applies it bumps (cRider::doBump).
  *
  * @param info  the collide info: contact position (Pos), direction, normal (Reflect) and normal speed (Vel)
  * @param id  the surface type (On Tour eSurfaceType surf), or eST_Undefined
@@ -606,7 +606,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercollide", cRider_moveFromCollision);
+INCLUDE_ASM("ai/ridercollide", moveFromCollision__6cRiderRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Moves the rider by an offset out of a collision.
@@ -627,7 +627,7 @@ void cRider::moveFromCollision(const t4Vector& offset)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercollide", cRider_turnFromCollision);
+INCLUDE_ASM("ai/ridercollide", turnFromCollision__6cRiderRC14tIntersectInfo);
 #ifdef SKIP_ASM
 // A t4Vector with constructors (no fields of its own, so a t4Vector can be used as one); the 4-float constructor
 // stores w first, as retail's axis-angle quaternion temporary does.
@@ -777,14 +777,14 @@ void cRider::turnFromCollision(const tIntersectInfo& hitInfo)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercollide", cRider_updateCollideInfo);
+INCLUDE_ASM("ai/ridercollide", updateCollideInfo__6cRider);
 #ifdef SKIP_ASM
 /**
  * Refreshes the rider's collision sphere tree.
  *
  * Calls cRiderSphereTree_Update1 on mSphereTree (+0xAA0), the sphere tree the object collision queries use (On Tour:
- * cRiderSphereTree::Update). Callers: cRider_updateSkeleton, cRiderHandler_readFromReplayFrame and
- * cRider_DoInSeqAnimUpdate.
+ * cRiderSphereTree::Update). Callers: cRider::updateSkeleton, cRiderHandler::readFromReplayFrame and
+ * cRider::DoInSeqAnimUpdate.
  *
  */
 void cRider::updateCollideInfo()
@@ -794,7 +794,7 @@ void cRider::updateCollideInfo()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercollide", cRider_checkRailBoardCollisions);
+INCLUDE_ASM("ai/ridercollide", checkRailBoardCollisions__6cRider);
 #ifdef SKIP_ASM
 // Rider touches down: kill the velocity into the ground, classify the landing from the board's
 // orientation against the ground normal (state at 0x328), and start the landing reaction.
@@ -850,11 +850,11 @@ static inline t4Vector Up_6848(const sAnimModelBone* animModelBone)
 /**
  * Checks for the board touching a rail and, on contact, puts the rider into the railslide motion.
  *
- * cRider_isRailLandSuccess finds the contact. The velocity is turned along its direction at the along-rail speed, at
+ * cRider::isRailLandSuccess finds the contact. The velocity is turned along its direction at the along-rail speed, at
  * least 20 km/h and at most the old speed, with z cut to a tenth; the hit object's handler gets the opposite change
  * (applyForce). RailslideMode (kRSM_Riding .. kRSM_BS) comes from the control state and the board root bone's angle to
  * the rail. The trick is then awarded (cRider_flagEventLand from the air, else the score commit fed to
- * cRider_flagEventBoostPowerUp()) and MS_Railslide set. From cruise, natural air, spin or handplant the rider starts
+ * cRider::flagEventBoostPowerUp()) and MS_Railslide set. From cruise, natural air, spin or handplant the rider starts
  * the board-press (press landing) or railslide control; otherwise a style change away from kRSM_FS or kRSM_BS turns the
  * rider back by 90 degrees.
  *
@@ -974,7 +974,7 @@ bool cRider::checkRailBoardCollisions()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercollide", cRider_checkRailBodyCollisions);
+INCLUDE_ASM("ai/ridercollide", checkRailBodyCollisions__6cRider);
 #ifdef SKIP_ASM
 static inline float Clamp_6F78(float x, float lo, float hi)
 {
@@ -994,19 +994,19 @@ static inline t4Vector Front_6F78(const sAnimModelBone* animModelBone)
 }
 
 // Snaps the rider onto the rail found ahead of its current bone; returns true when it lands on it.
-// PORT: the unit declares cRider_checkRailBodyCollisions as void(void*); it returns a bool.
+// PORT: the unit declares cRider::checkRailBodyCollisions as void(void*); it returns a bool.
 /**
  * Pushes the rider's body off a rail it runs into without landing on it.
  *
  * Not in MS_Railslide. Looks for a rail spline within 300 of the hip bone (cOverlapList_splineIntersect on
  * mOverlapList); rails behind the motion, more than 50 off the hips' forward line, or that the board can land on
- * (cRider_isRailLandSuccess, isRailLandSuccess) are ignored. For a body hit it notifies the rail's handler
- * (updateIntersectInfo), moves the rider out to 50 from the rail (cRider_moveFromCollision), pushes mVelocity away
+ * (cRider::isRailLandSuccess, isRailLandSuccess) are ignored. For a body hit it notifies the rail's handler
+ * (updateIntersectInfo), moves the rider out to 50 from the rail (cRider::moveFromCollision), pushes mVelocity away
  * along the contact normal by the closing speed + 55.6, reports the impulse (applyForce), on the ground turns the rider
- * (cRider_turnFromCollision, cRider_updateOrientationImplicit) and runs cRider_reactToCollision.
+ * (cRider::turnFromCollision, cRider::updateOrientationImplicit) and runs cRider_reactToCollision.
  *
  * The // note above the definition says it snaps the rider onto the rail, but a landable rail returns false here;
- * landing is cRider_checkRailBoardCollisions's job.
+ * landing is cRider::checkRailBoardCollisions's job.
  *
  * @return true when the body was pushed off a rail, else false
  */
@@ -1089,7 +1089,7 @@ bool cRider::checkRailBodyCollisions()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercollide", cRider_checkHandplantCollisions);
+INCLUDE_ASM("ai/ridercollide", checkHandplantCollisions__6cRiderb);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -1116,12 +1116,12 @@ static inline float Kph_7578(float kph) { return kph / 3.6f; }
 /**
  * Starts a handplant when the rider reaches a near-vertical rail surface ahead.
  *
- * Sends cheat input 2 (cCheatFX_setCheatInput on the handler's +0xD20). In the air (MS_Air) it gives up when falling
+ * Sends cheat input 2 (cCheatFX::setCheatInput on the handler's +0xD20). In the air (MS_Air) it gives up when falling
  * faster than 2000 km/h, upside down, or in channel 2 animation categories kANCAT_Grab .. kANCAT_Uber. It probes 300
  * ahead along the velocity (the front axis below 100 km/h) for a spline (cOverlapList_splineIntersect, type 2); the hit
- * must be within 300, steep (|normal.z| <= 0.9) and ahead of the motion. Then CS_Void, cHandplantMotion_init and
- * cHandplantControl_init (cHandplantControl init) with clamp(5000 km/h / max(speed, 1000 km/h), 0.5, 1.5) / 2,
- * CS_Handplant and cRider_setMotionState(MS_Handplant).
+ * must be within 300, steep (|normal.z| <= 0.9) and ahead of the motion. Then CS_Void, cHandplantMotion::init and
+ * cHandplantControl::init (cHandplantControl init) with clamp(5000 km/h / max(speed, 1000 km/h), 0.5, 1.5) / 2,
+ * CS_Handplant and cRider::setMotionState(MS_Handplant).
  *
  * Callers pass a second bool (On Tour isTransThrough); this version takes and reads only the rider.
  *
@@ -1171,7 +1171,7 @@ bool cRider::checkHandplantCollisions(bool isTransThrough)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercollide", cRider_checkOpponentCollisions);
+INCLUDE_ASM("ai/ridercollide", checkOpponentCollisions__6cRider);
 #ifdef SKIP_ASM
 extern "C" int tEventFlags_isSet1(void*, int);
 // Rider-rider collisions: for every other active rider, push the two apart when their sphere trees touch
@@ -1183,7 +1183,7 @@ extern "C" int tEventFlags_isSet1(void*, int);
  *
  * Once per tick per pair, overlapping sphere trees (cRiderSphereTree_IsRiderCollision) push both riders 0.55 of the
  * contact vector apart along their ground planes and, at most every 3 ticks, exchange momentum along the contact
- * (cRider_doOpponentCollision). While this rider's channel-1 animation (kANCAT_Punch) is in its hit window, a rider
+ * (cRider::doOpponentCollision). While this rider's channel-1 animation (kANCAT_Punch) is in its hit window, a rider
  * within 150 in front of PunchVect that is not blocking (kANCAT_Block) is shoved with a strength from the collision
  * stat and PunchStrength, at most every 3 ticks per pair. Actors (mIsActor) are skipped.
  */
@@ -1259,7 +1259,7 @@ void cRider::checkOpponentCollisions()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercollide", cRider_doOpponentCollision);
+INCLUDE_ASM("ai/ridercollide", doOpponentCollision__6cRiderP6cRiderP8t4Vectorbf);
 #ifdef SKIP_ASM
 static inline float Clamp_7E70(float v, float lo, float hi)
 {
@@ -1276,10 +1276,10 @@ static inline t4Vector Get_7E70(char* p) { return *(t4Vector*)p; }
  * MS_Wipeout, CS_Reset or below 40 speed.
  *
  * Above 599.97 it picks a knockdown animation (kAID_WH_Grnd*) from the push direction against the rider's axes for
- * cRider_flagEventWipeout (flagEventWipeout) and flags cRider_flagEventPunchKnockdown (punch knockdown) or
- * cRider_flagEventBumpKnockdown (bump knockdown); otherwise it bumps (cRider_doBump) and flags cRider_flagEventPunch
- * (punch) or cRider_flagEventBump (bump). Rules bit 5 (D_005308D0) sets the speed to exactly 599.97 and the test is
- * strict, so that rule turns every knockdown into a bump. Called by cRider_checkOpponentCollisions.
+ * cRider_flagEventWipeout (flagEventWipeout) and flags cRider::flagEventPunchKnockdown (punch knockdown) or
+ * cRider::flagEventBumpKnockdown (bump knockdown); otherwise it bumps (cRider::doBump) and flags cRider::flagEventPunch
+ * (punch) or cRider::flagEventBump (bump). Rules bit 5 (D_005308D0) sets the speed to exactly 599.97 and the test is
+ * strict, so that rule turns every knockdown into a bump. Called by cRider::checkOpponentCollisions.
  *
  * @param other  the other rider
  * @param n  the unit push direction
@@ -1369,15 +1369,15 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, bool isPunch, float
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercollide", cRider_doBump);
+INCLUDE_ASM("ai/ridercollide", doBump__6cRiderP12tCollideInfoi);
 #ifdef SKIP_ASM
 static inline t4Vector Get_8388(char* p) { return *(t4Vector*)p; }
 
 /**
  * Plays a stumble (bump) animation for a glancing collision.
  *
- * Only in MS_Ground or MS_Railslide, and only in CS_Cruise, CS_BoardPress (ended by cBoardPressControl_forceExit on the
- * handler's +0x1D0), CS_Prewind or CS_Railslide. A contact normal (info +0x20) along the front axis (+0x1B0) plays
+ * Only in MS_Ground or MS_Railslide, and only in CS_Cruise, CS_BoardPress (ended by cBoardPressControl::forceExit on
+ * the handler's +0x1D0), CS_Prewind or CS_Railslide. A contact normal (info +0x20) along the front axis (+0x1B0) plays
  * kAID_BumpFromBehind or kAID_BumpFromFront. Sideways (side axis +0x1A0, mirrored when riding fakie, +0x320) a slow
  * contact (normal speed < 1111.1) at over 1388.9 speed off MS_Railslide adds a random number of half turns to mSpinRate
  * and plays kAID_BumpHardFromTS / kAID_BumpHardFromHS; otherwise kAID_BumpFromTS / kAID_BumpFromHS. With @p flag it
@@ -1431,7 +1431,7 @@ void cRider::doBump(tCollideInfo* info, int flag)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercollide", cRider_isRailBoardIntersect);
+INCLUDE_ASM("ai/ridercollide", isRailBoardIntersect__6cRiderRC8t4VectorT1);
 #ifdef SKIP_ASM
 static inline float Clamp_86B8(float v, float lo, float hi)
 {
@@ -1499,7 +1499,7 @@ bool cRider::isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/ridercollide", cRider_isRailLandSuccess);
+INCLUDE_ASM("ai/ridercollide", isRailLandSuccess__6cRiderR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * Tests whether the rider's board can land on a nearby rail.
@@ -1507,8 +1507,8 @@ INCLUDE_ASM("ai/ridercollide", cRider_isRailLandSuccess);
  * Only on the ground or in the air (MS_Ground and MS_Air). It probes for a rail (cOverlapList_splineIntersect, type 1,
  * radius 300) from the board root bone (mAnimModel bone mBoneBoardRoot + mModelOffset) and rejects rails behind the
  * motion. In channel 2 animation categories kANCAT_Grab .. kANCAT_Uber the current sequence's flags (tEventFlags_isSet1
- * on cRiderAnimBase_getCurrentAnimSequence + 0xB0) must allow it. The answer is cRider_isRailBoardIntersect (On Tour
- * isRailBoardIntersect) on the hit. Callers: cRider_checkRailBoardCollisions and cRider_checkRailBodyCollisions.
+ * on cRiderAnimBase_getCurrentAnimSequence + 0xB0) must allow it. The answer is cRider::isRailBoardIntersect (On Tour
+ * isRailBoardIntersect) on the hit. Callers: cRider::checkRailBoardCollisions and cRider::checkRailBodyCollisions.
  *
  * @param hit  receives the rail intersection (Ipos; Inorm is the rail direction)
  * @return nonzero when the board lands on the rail
@@ -1541,13 +1541,13 @@ int cRider::isRailLandSuccess(tIntersectInfo& hit)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercollide", cRider_isIntersecting);
+INCLUDE_ASM("ai/ridercollide", isIntersecting__C6cRiderP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Tells whether the rider's last static-object test hit an instance.
  *
- * Compares the instance's id (m_RID) with the ids in mVisitedIds that cRider_objectIntersect records (at most 64, ended
- * by kInvalidRID). Virtual slot 3 (word 7) of the rider vtables.
+ * Compares the instance's id (m_RID) with the ids in mVisitedIds that cRider::objectIntersect records (at most 64,
+ * ended by kInvalidRID). Virtual slot 3 (word 7) of the rider vtables.
  *
  * @param instance  the instance
  * @return true when the id is listed, else false

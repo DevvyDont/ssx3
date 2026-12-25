@@ -27,16 +27,16 @@ class cGateControl : public cGateControlState, virtual public cRider {
 public:
     char pad_18[0x8];
 
-    bool isForceLaunch() __asm__("cGateControl_isForceLaunch");
-    void doGateLaunch(const tGateCmd& cmd) __asm__("cGateControl_doGateLaunch");
-    void update(const tGateCmd& cmd) __asm__("cGateControl_update");
-    bool isLaunchAllowed() __asm__("cGateControl_isLaunchAllowed");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cGateControl_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cGateControl_readFromReplayFrame");
-    void gainFocus(eControlState prev) __asm__("cGateControl_gainFocus");
-    void doSit(const tGateCmd& cmd) __asm__("cGateControl_doSit");
-    void doGetupFromSit(const tGateCmd& cmd) __asm__("cGateControl_doGetupFromSit");
-    void doGateRock(const tGateCmd& cmd) __asm__("cGateControl_doGateRock");
+    bool isForceLaunch();
+    void doGateLaunch(const tGateCmd& cmd);
+    void update(const tGateCmd& cmd);
+    bool isLaunchAllowed();
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
+    void gainFocus(eControlState prev);
+    void doSit(const tGateCmd& cmd);
+    void doGetupFromSit(const tGateCmd& cmd);
+    void doGateRock(const tGateCmd& cmd);
 
     cGateControl(); // inline: defined in ai/riderhandler.cpp, the unit that builds cRiderHandler
     // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.

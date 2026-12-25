@@ -84,7 +84,7 @@ cWScriptMission::~cWScriptMission()
 INCLUDE_ASM("wscript/wscriptmission", cWScriptMission_processStart);
 #ifdef SKIP_ASM
 /**
- * Starts a mission: shows HUD effect 0x1A for one second on the manager's rider (cRider_flagEventMissionStart), then
+ * Starts a mission: shows HUD effect 0x1A for one second on the manager's rider (cRider::flagEventMissionStart), then
  * runs the base process start.
  */
 void cWScriptMission::processStart()
@@ -140,9 +140,9 @@ extern "C" void cWScriptMan_runScriptCode(cWScriptMan*, void *, char* scriptCode
  *
  * On BE interface 0xA (missions), for the mission ID (ProcessId): if not yet completed,
  * cBEMissionInterface_setIsCompleted marks it completed and the reward is cBEEconInterface_getMissionCash (econ
- * interface 0xB) of its cBEMissionInterface_getDiffLevel level. cRider_flagEventMissionSuccess flags the success on the
- * script's rider with the BE interface 0 value from cBENewRaceInterface_getLocationPeak1 and the money. If there is a
- * next mission (cBEMissionInterface_getNextMissionID != -1) this one's icon is hidden
+ * interface 0xB) of its cBEMissionInterface_getDiffLevel level. cRider::flagEventMissionSuccess flags the success on
+ * the script's rider with the BE interface 0 value from cBENewRaceInterface_getLocationPeak1 and the money. If there is
+ * a next mission (cBEMissionInterface_getNextMissionID != -1) this one's icon is hidden
  * (cBEMissionInterface_setIsShowIcon), the pass script (MissionScriptCode[1]) runs through cWScriptMan_runScriptCode,
  * and a locked next mission is unlocked, made ready and shown (cBEMissionInterface_setIsLocked,
  * cBEMissionInterface_setIsReady, cBEMissionInterface_setIsShowIcon); with no next mission only the pass script runs.

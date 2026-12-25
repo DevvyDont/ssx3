@@ -92,7 +92,7 @@ INCLUDE_ASM("render/playerlights", cPlayerLights_BoardIsAdditive__FPvi);
 /**
  * Sets the cPlayerLights flag mBoardIsAdditive (the word at +0xA4) to @p val.
  *
- * cTrickBoostFX_update sets it to 1 on the rider's player lights before adding a directional light.
+ * cTrickBoostFX::update sets it to 1 on the rider's player lights before adding a directional light.
  *
  * @param val  the new flag
  */

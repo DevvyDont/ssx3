@@ -40,7 +40,7 @@ extern "C" void InitTerminalVelocityTable(void)
 #endif
 
 //100%
-INCLUDE_ASM("ai/topspeed", cRider_updateTerminalVelocity);
+INCLUDE_ASM("ai/topspeed", updateTerminalVelocity__6cRider);
 #ifdef SKIP_ASM
 /**
  * The rider's top speed: from the table, between its rows for the skill, the snow and the crouch, and smoothed over the

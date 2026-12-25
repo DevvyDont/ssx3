@@ -14,7 +14,7 @@ static inline bool isPowder(int surfaceType)
 }
 
 //100%
-INCLUDE_ASM("ai/control/cruisecontrol", cCruiseControl_gainFocus__FPv);
+INCLUDE_ASM("ai/control/cruisecontrol", gainFocus__14cCruiseControl13eControlState);
 #ifdef SKIP_ASM
 void cCruiseControl::gainFocus(eControlState prev)
 {
@@ -24,7 +24,7 @@ void cCruiseControl::gainFocus(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/cruisecontrol", cCruiseControl_update);
+INCLUDE_ASM("ai/control/cruisecontrol", update__14cCruiseControlRC10tCruiseCmd);
 #ifdef SKIP_ASM
 /** Riding on the ground: the ways out of it first, then the stick and the buttons, then the animation that fits. */
 void cCruiseControl::update(const tCruiseCmd& cmd)
@@ -148,7 +148,7 @@ void cCruiseControl::loseFocus(eControlState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/cruisecontrol", cCruiseControl_checkAirMotion);
+INCLUDE_ASM("ai/control/cruisecontrol", checkAirMotion__14cCruiseControl);
 #ifdef SKIP_ASM
 bool cCruiseControl::checkAirMotion()
 {

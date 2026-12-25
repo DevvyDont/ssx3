@@ -30,7 +30,7 @@ const float kHPHardEdgeRate = 5.5f;
 const float kHPBalanceResponse = 3.0f;
 
 //100%
-INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_gainFocus);
+INCLUDE_ASM("ai/control/handplantcontrol", gainFocus__17cHandplantControl13eControlState);
 #ifdef SKIP_ASM
 /** Plays the way down onto the hand, in just the time the motion takes to get there. */
 void cHandplantControl::gainFocus(eControlState prev)
@@ -50,7 +50,7 @@ void cHandplantControl::gainFocus(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_init);
+INCLUDE_ASM("ai/control/handplantcontrol", init__17cHandplantControlfRC14tIntersectInfob);
 #ifdef SKIP_ASM
 /** @param enterSec  how long the way to the edge takes  @param ti  the edge */
 void cHandplantControl::init(float enterSec, const tIntersectInfo& ti, bool isToeside)
@@ -63,7 +63,7 @@ void cHandplantControl::init(float enterSec, const tIntersectInfo& ti, bool isTo
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_update);
+INCLUDE_ASM("ai/control/handplantcontrol", update__17cHandplantControlRC13tHandplantCmd);
 #ifdef SKIP_ASM
 void cHandplantControl::update(const tHandplantCmd& cmd)
 {
@@ -166,7 +166,7 @@ void cHandplantControl::update(const tHandplantCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_loseFocus);
+INCLUDE_ASM("ai/control/handplantcontrol", loseFocus__17cHandplantControl13eControlState);
 #ifdef SKIP_ASM
 void cHandplantControl::loseFocus(eControlState next)
 {
@@ -176,7 +176,7 @@ void cHandplantControl::loseFocus(eControlState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_playHandplantAnim);
+INCLUDE_ASM("ai/control/handplantcontrol", playHandplantAnim__17cHandplantControl14eHandplantModeQ222cHandplantControlState14eHandplantType);
 #ifdef SKIP_ASM
 /** Some of the animations start with the rider the other way round: he is turned first. */
 void cHandplantControl::playHandplantAnim(eHandplantMode mode, eHandplantType type)
@@ -192,7 +192,7 @@ void cHandplantControl::playHandplantAnim(eHandplantMode mode, eHandplantType ty
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_writeToReplayFrame);
+INCLUDE_ASM("ai/control/handplantcontrol", writeToReplayFrame__17cHandplantControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cHandplantControl::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -201,7 +201,7 @@ void cHandplantControl::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_readFromReplayFrame);
+INCLUDE_ASM("ai/control/handplantcontrol", readFromReplayFrame__17cHandplantControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cHandplantControl::readFromReplayFrame(cReplayFramePtr* data)
 {

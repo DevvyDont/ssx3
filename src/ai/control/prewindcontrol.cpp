@@ -14,7 +14,7 @@ const float kPrewindRate = 5.000027f;
 const float kPrewindRateRail = 5.00009f;
 
 //100%
-INCLUDE_ASM("ai/control/prewindcontrol", cPrewindControl_gainFocus);
+INCLUDE_ASM("ai/control/prewindcontrol", gainFocus__15cPrewindControl13eControlState);
 #ifdef SKIP_ASM
 void cPrewindControl::gainFocus(eControlState prev)
 {
@@ -24,7 +24,7 @@ void cPrewindControl::gainFocus(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/prewindcontrol", cPrewindControl_loseFocus__FPv);
+INCLUDE_ASM("ai/control/prewindcontrol", loseFocus__15cPrewindControl13eControlState);
 #ifdef SKIP_ASM
 void cPrewindControl::loseFocus(eControlState next)
 {
@@ -32,7 +32,7 @@ void cPrewindControl::loseFocus(eControlState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/prewindcontrol", cPrewindControl_update);
+INCLUDE_ASM("ai/control/prewindcontrol", update__15cPrewindControlRC11tPrewindCmd);
 #ifdef SKIP_ASM
 /** Crouches with the jump held and winds up the way the stick points. Letting go jumps, into that spin or flip. */
 void cPrewindControl::update(const tPrewindCmd& cmd)
@@ -113,7 +113,7 @@ void cPrewindControl::update(const tPrewindCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/prewindcontrol", cPrewindControl_playFromTable);
+INCLUDE_ASM("ai/control/prewindcontrol", playFromTable__15cPrewindControlPA4_i);
 #ifdef SKIP_ASM
 /** @param animTable  [0 for none, 1 to 8 for the direction of the wind-up][eRailslideMode] */
 void cPrewindControl::playFromTable(int (*animTable)[5])

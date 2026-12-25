@@ -39,8 +39,8 @@ enum tIntPrecision { kIntPrecision_Low = 0, kIntPrecision_Med = 1, kIntPrecision
 // inline Clear zeroes exactly these widths: word 0x0,
 // halves 0x4 / 0x6, words 0x8 / 0xC.
 struct tIntHint {
-    const tPatchRecord* mPatch; // 0x0 [O]; [U] the clear zeroes it; cRiderHandler_writeToReplayFrame reads the patch's
-                                //      id (+0x150) through it, cRiderHandler_readFromReplayFrame stores the patch back
+    const tPatchRecord* mPatch; // 0x0 [O]; [U] the clear zeroes it; cRiderHandler::writeToReplayFrame reads the patch's
+                                //      id (+0x150) through it, cRiderHandler::readFromReplayFrame stores the patch back
     unsigned short mU;          // 0x4 [O]; [U] the clear (sh 0x4)
     unsigned short mV;          // 0x6 [O]; [U] the clear (sh 0x6)
     int mFirstTri;              // 0x8 [O] bool (a word in retail); [U] the clear (sw 0x8)

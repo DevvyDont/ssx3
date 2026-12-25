@@ -55,10 +55,10 @@ struct cBERaceDB {
                                 //      setNumberHumans resets it to 0..5
     int riderID[6];             // 0x18 [O]; [R] assignPlayer: riderID[player] = gate; setNumberHumans resets 0..5
     int iNumberRiders;          // 0x30 [P] getNumberRiders; [R] = humans + mission + AI (was D_00535BF8)
-    int iNumberHumans;          // 0x34 [P] getNumberHumans; [R] setNumberHumans (was D_00535BFC); [U] cAI_InitPlayers
+    int iNumberHumans;          // 0x34 [P] getNumberHumans; [R] setNumberHumans (was D_00535BFC); [U] cAI::InitPlayers
     int iNumberMissionRiders;   // 0x38 [P] getNumberMission; [R] setNumberMission (was D_00535C00)
     int iNumberAI;              // 0x3C [P] getAIRiders_Num; [R] setNumberAI (was D_00535C04); [U]
-                                //       cAI_initComputerRiders
+                                //       cAI::initComputerRiders
     int iLocationIdx;           // 0x40 [P] setLocationID; [U] cBENewRaceInterface_getLocation(ID) (was D_00535C08)
     int iRaceTime;              // 0x44 [P] get/setRaceTime; [R] cBENewRaceInterface_setRaceTime /
                                 //       cBENewRaceInterface_getRaceTime (was D_00535C0C)
@@ -117,7 +117,7 @@ struct cBENewRaceInterface : public cBEInterface {
     //       cBEPreRaceState_onEnter/onExit set 0/1, cBERaceState_onExit clears it
     //   the vptr (0x0C): [R] getThis and cBENewRaceInterface_cBENewRaceInterface store cBENewRaceInterface_vtbl; [P]
     //       the preview's __19cBENewRaceInterface stores its vtable at 0xC; [U] slot 1 (submit) is called through it
-    //       by ~18 functions (cAI_initComputerRiders, cGFTrackStartState_preloadUpdate, cSectionMan_preLoadMode,
+    //       by ~18 functions (cAI::initComputerRiders, cGFTrackStartState_preloadUpdate, cSectionMan_preLoadMode,
     //       cOVTemplate_Dialog_onWidgetEvent, ...), slot 2 (discard) by cBELibrary_readFromData and
     //       cBENetworkInterface_setSyncData
 

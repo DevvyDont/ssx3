@@ -1141,7 +1141,7 @@ INCLUDE_ASM("fe/hudradar", updateRadarRider);
  * Updates rider @p i's course progress: its distance along the course, current segment and lateral position.
  *
  * Does nothing without course data or for an index past the race's rider count. The distance is mCourseLength minus
- * cRider_getDistanceLeft; unless the slot's mReset is set it may change by at most 138.89 per call. At or below 0 the
+ * cRider::getDistanceLeft; unless the slot's mReset is set it may change by at most 138.89 per call. At or below 0 the
  * slot gets path node 0 and distance 0; at or past the last node's mDistance it gets the last node and the full course
  * length; otherwise the node index is walked from its previous value to the node holding the distance. The lateral
  * position comes from getRadarRiderLateralPos.

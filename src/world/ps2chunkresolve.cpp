@@ -324,7 +324,7 @@ static inline void update_B498(char* w, int idx, void* item, const sWVBox_B498* 
  * Dispatches on @p msg: spatial types take their nodes out of the world's spatial hash (nash_Nash_findkey, nash_Cell_remnode)
  * and free them; type 13 purges a world audio file (cWorldSound_PurgeWorldAudioFile), 15 unloads a world-painter section (cWorldPainterSection_unload),
  * 18 detaches a script anchor table, 20 unattaches an audio bank, 19 removes mission stream data through BE interface
- * 10, 11 removes an occlusion curtain (cOcclusionMan_removeVisCurtain), 14 drops an AI file (cAI_removeInjectedFile) and 22 resets the avalanche;
+ * 10, 11 removes an occlusion curtain (cOcclusionMan_removeVisCurtain), 14 drops an AI file (cAI::removeInjectedFile) and 22 resets the avalanche;
  * types 17 and 21 go to gCamTriggerMan_unresolve and clearRadarCourseData. Other types need nothing.
  *
  * @param msg  stream data type of the chunk (On Tour eBxStreamDataType type)

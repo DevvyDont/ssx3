@@ -39,7 +39,7 @@
 struct cReplayFramePtr;
 
 //100%
-INCLUDE_ASM("ai/focusbox", FocusQuery_addcell);
+INCLUDE_ASM("ai/focusbox", addcell__10FocusQueryP9nash_Celli);
 #ifdef SKIP_ASM
 extern int cWScriptMan_TheWScriptMan;
 extern "C" int cWScriptMan_isFocusInstance(int, nash_Node*);
@@ -50,7 +50,7 @@ extern "C" int cWScriptMan_isFocusInstance(int, nash_Node*);
  * Each instance in the cell's instance list (nodesinside[0]) that cWScriptMan_isFocusInstance accepts is appended to
  * @p list (instances[numinstances++]; no bound check). With @p recurse the same is done for each of the eight
  * children, recursively.
- * The cell visitor FocusCallback_operatorCall and cFocusMan_update call it.
+ * The cell visitor FocusCallback::operatorCall and cFocusMan_update call it.
  *
  * @param node  the cell (eight child pointers, then the instance list)
  * @param recurse  nonzero to take the instances of all cells below too
@@ -126,7 +126,7 @@ struct tFocusRec {
     unsigned int flags;
 };
 
-// The instances FocusQuery_addcell collects.
+// The instances FocusQuery::addcell collects.
 struct sFocusList {
     int n;
     tFocusRec* items[512];
@@ -166,7 +166,7 @@ extern "C" void cWScriptMan_upFocusScript(int, tFocusRec*);
 struct FocusCallbackInline;
 // Retail's out-of-line copy of FocusCallback::operator() (matched in ai/control/handplantcontrol); the
 // recursion inside the inline operator goes to it.
-extern "C" void FocusCallback_operatorCall_1B60(const FocusCallbackInline* cb, const nash_Cell* cell, const sNashKey* key) __asm__("FocusCallback_operatorCall");
+extern "C" void FocusCallback_operatorCall_1B60(const FocusCallbackInline* cb, const nash_Cell* cell, const sNashKey* key) __asm__("operatorCall__13FocusCallbackP9nash_CellP12nash_CellKey");
 
 // FocusCallback (ai/focusbox.h) as cFocusMan_update inlines it: collects the instances of every cell that touches
 // one of the focus boxes. A local copy because its inline operator() and members use this unit's views of the
@@ -244,11 +244,11 @@ static inline void Visit(const FocusCallbackInline& cb, const sNashTree* tree, i
  * Builds a box of plus and minus kRiderBoxOffset around each focus position (count +0, entries of 0x20 bytes at +0x10). It
  * returns early unless a position moved 2000 or more since the last pass, 20 AI ticks (AITick) have passed, or there
  * was no pass yet (+0xD0 negative). Then it walks the eight roots of the game's nash cell tree (game +0x20): cells
- * crossing a box add their instances (FocusQuery_addcell), whole subtrees once below level 14. It stores the tick and the
+ * crossing a box add their instances (FocusQuery::addcell), whole subtrees once below level 14. It stores the tick and the
  * positions. Instances newly in focus get flag 0x100; flag 0x200 follows the pass parity (+0xD4), and instances of the
  * previous pass (+0xD8 count, +0xDC list) not seen again lose 0x100. The new list replaces the old one (MEM_copy). The
  * instances that left focus are sorted (mergesort) and get cWScriptMan_downFocusScript, then those that entered get
- * cWScriptMan_upFocusScript. cAI_update calls it.
+ * cWScriptMan_upFocusScript. cAI::update calls it.
  */
 extern "C" void cFocusMan_update(sFocusBoxes* self)
 {
@@ -330,7 +330,7 @@ extern "C" void cFocusMan_update(sFocusBoxes* self)
 #endif
 
 //100%
-INCLUDE_ASM("ai/focusbox", cFocusMan_addfocusinstance);
+INCLUDE_ASM("ai/focusbox", addfocusinstance__9cFocusManP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Puts an instance into the focus manager's in-focus list.
@@ -364,7 +364,7 @@ void cFocusMan::addfocusinstance(tInstanceRecord* instance)
 #endif
 
 //100%
-INCLUDE_ASM("ai/focusbox", cFocusMan_purgesection);
+INCLUDE_ASM("ai/focusbox", purgesection__9cFocusManUi);
 #ifdef SKIP_ASM
 /**
  * Drops every focus instance that belongs to a world section being unloaded.
@@ -392,12 +392,12 @@ void cFocusMan::purgesection(unsigned int sectionId)
 #endif
 
 //100%
-INCLUDE_ASM("ai/focusbox", cFocusMan_reset);
+INCLUDE_ASM("ai/focusbox", reset__9cFocusMan);
 #ifdef SKIP_ASM
 /**
  * Empties the focus manager's list of up to 8 objects and sets its +0xD0 word to -1.
  *
- * Clears bit 0x100 in each listed object's +0x8 flags, the mark that cFocusMan_addfocusinstance sets when it adds one.
+ * Clears bit 0x100 in each listed object's +0x8 flags, the mark that cFocusMan::addfocusinstance sets when it adds one.
  */
 void cFocusMan::reset()
 {
@@ -412,14 +412,14 @@ void cFocusMan::reset()
 #endif
 
 //100%
-INCLUDE_ASM("ai/focusbox", cFocusMan_addbox);
+INCLUDE_ASM("ai/focusbox", addbox__9cFocusManP9cFocusBox);
 #ifdef SKIP_ASM
 /**
  * Registers a focus box with the focus manager.
  *
  * Appends a record to Boxes (+0x10, 0x20 bytes each): the box pointer at +0x0 and a copy of the box's first 16 bytes at
  * +0x10, then NumBoxes (+0x0)++. LastUpdateTick (+0xD0) is reset to -1 so the next update recomputes the focus. There
- * is no capacity check here (On Tour asserts NumBoxes < MaxBoxes, 6 records). Callers: cRider_addFocusBox and
+ * is no capacity check here (On Tour asserts NumBoxes < MaxBoxes, 6 records). Callers: cRider::addFocusBox and
  * cScriptObjCameraManager_OnStartObjectUse.
  *
  * @param focusBox  the cFocusBox to add
@@ -437,7 +437,7 @@ void cFocusMan::addbox(cFocusBox *focusBox)
 #endif
 
 //100%
-INCLUDE_ASM("ai/focusbox", cFocusMan_removebox);
+INCLUDE_ASM("ai/focusbox", removebox__9cFocusManP9cFocusBox);
 #ifdef SKIP_ASM
 /**
  * Unregisters a focus box, closing the gap in the box records.
@@ -466,14 +466,14 @@ void cFocusMan::removebox(cFocusBox* id)
 #endif
 
 //100%
-INCLUDE_ASM("ai/focusbox", cFocusMan_writeToReplayFrame);
+INCLUDE_ASM("ai/focusbox", writeToReplayFrame__9cFocusManP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves the focus manager's state into a replay frame.
  *
  * Through the frame's write it stores LastUpdateTick (4 bytes) and the 16-byte LastUpdatePos of each registered
  * record in Boxes, then NumFocusInstances; each of FocusInstances goes through writeReplayInstance. Called by
- * cReplay_saveFrame; cFocusMan_readFromReplayFrame reads it back.
+ * cReplay_saveFrame; cFocusMan::readFromReplayFrame reads it back.
  *
  * @param data  the replay frame (cReplayFramePtr) written to
  */

@@ -2,10 +2,10 @@
 #define VISUALFX_BOARDWAKEFX_H
 
 // cWakeParams: a board wake's smoothed riding parameters (the ground frame, speed and alpha the wake ribbon is built
-// with), embedded in cBoardWakeFX at +0x60 (its ribbon colour follows at +0xA0). cBoardWakeFX_update blends it towards
+// with), embedded in cBoardWakeFX at +0x60 (its ribbon colour follows at +0xA0). cBoardWakeFX::update blends it towards
 // the current ground normal / side / forward vectors and the surface's wake strength and grip each frame;
-// cBoardWakeFX_fillCurrentSeg builds the newest ribbon points from it; cBoardWakeFX_reset clears it (cWakeParams_Clear,
-// the class's only out-of-line method).
+// cBoardWakeFX::fillCurrentSeg builds the newest ribbon points from it; cBoardWakeFX::reset clears it
+// (cWakeParams_Clear, the class's only out-of-line method).
 // EA's source: d:/ssx/code/source/visualfx/boardwakefx.cpp (July 2003 preview assert strings; On Tour compiles
 // cWakeParams::Clear in visualfx/all_in_one_visualfx.cpp). Retail: unit visualfx/dynamicsprayfx (0x002DE368 Clear).
 // (cBoardWakeFX itself, a cRider-derived class with a virtual base, is laid out in ai/riderhandler.h.)
@@ -17,7 +17,7 @@
 // A FLAT layout, like main/game.h. Evidence tags:
 //   [R] none (it is a member, never allocated; Clear is its only method);
 //   [P] none;
-//   [U] how retail code uses the field (cWakeParams_Clear; cBoardWakeFX_update and cBoardWakeFX_fillCurrentSeg at
+//   [U] how retail code uses the field (cWakeParams_Clear; cBoardWakeFX::update and cBoardWakeFX::fillCurrentSeg at
 //       cBoardWakeFX + 0x60 + offset);
 //   [O] SSX On Tour's DWARF (class cWakeParams 0x40: mUp, mSide, mForward, mSpeed, mAlpha, mVeryTightTurn).
 

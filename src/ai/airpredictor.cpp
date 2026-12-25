@@ -52,7 +52,7 @@ extern "C" void cAirPredictor__cAirPredictor(cAirPredictor* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("ai/airpredictor", cAirPredictor_reset);
+INCLUDE_ASM("ai/airpredictor", reset__13cAirPredictor);
 #ifdef SKIP_ASM
 void cAirPredictor::reset()
 {
@@ -70,7 +70,7 @@ void cAirPredictor::reset()
 #endif
 
 //100%
-INCLUDE_ASM("ai/airpredictor", cAirPredictor_simStep);
+INCLUDE_ASM("ai/airpredictor", simStep__13cAirPredictor);
 #ifdef SKIP_ASM
 /**
  * Flies on as long as the path is straight enough for one ray, then looks along that ray for the landing: in the
@@ -141,7 +141,7 @@ void cAirPredictor::simStep()
 #endif
 
 //100%
-INCLUDE_ASM("ai/airpredictor", cAirPredictor_startLaunchIntoAir);
+INCLUDE_ASM("ai/airpredictor", startLaunchIntoAir__13cAirPredictorRC8t4VectorT1f);
 #ifdef SKIP_ASM
 void cAirPredictor::startLaunchIntoAir(const t4Vector& launchPos, const t4Vector& launchVel, float terminalVel)
 {
@@ -152,7 +152,7 @@ void cAirPredictor::startLaunchIntoAir(const t4Vector& launchPos, const t4Vector
 #endif
 
 //100%
-INCLUDE_ASM("ai/airpredictor", cAirPredictor_initLaunch__FPcP5sQuadT1);
+INCLUDE_ASM("ai/airpredictor", initLaunch__13cAirPredictorRC8t4VectorT1);
 #ifdef SKIP_ASM
 void cAirPredictor::initLaunch(const t4Vector& launchPos, const t4Vector& launchVel)
 {
@@ -166,7 +166,7 @@ void cAirPredictor::initLaunch(const t4Vector& launchPos, const t4Vector& launch
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/airpredictor", cAirPredictor_updateFlightPath);
+INCLUDE_ASM("ai/airpredictor", updateFlightPath__13cAirPredictorfR8t4VectorT2);
 #ifdef SKIP_ASM
 /**
  * Moves the rider dt along the flight, and searches on for the landing, at least one step a call and always ahead of
@@ -225,7 +225,7 @@ void cAirPredictor::updateFlightPath(float dt, t4Vector& airPos, t4Vector& airVe
 #endif
 
 //100%
-INCLUDE_ASM("ai/airpredictor", cAirPredictor_land__FPv);
+INCLUDE_ASM("ai/airpredictor", land__13cAirPredictorRC8t4VectorT1);
 #ifdef SKIP_ASM
 void cAirPredictor::land(const t4Vector& landPos, const t4Vector& landVel)
 {
@@ -234,7 +234,7 @@ void cAirPredictor::land(const t4Vector& landPos, const t4Vector& landVel)
 #endif
 
 //100%
-INCLUDE_ASM("ai/airpredictor", cAirPredictor_simOneTick);
+INCLUDE_ASM("ai/airpredictor", simOneTick__13cAirPredictorRC8t4VectorT1R8t4VectorT3);
 #ifdef SKIP_ASM
 /**
  * One update of a flight. The result may go where the start came from.
@@ -267,7 +267,7 @@ extern "C" void func_00113A98(void)
 #endif
 
 //100%
-INCLUDE_ASM("ai/airpredictor", cAirPredictor_writeToReplayFrame);
+INCLUDE_ASM("ai/airpredictor", writeToReplayFrame__13cAirPredictorP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cAirPredictor::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -276,7 +276,7 @@ void cAirPredictor::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/airpredictor", cAirPredictor_readFromReplayFrame);
+INCLUDE_ASM("ai/airpredictor", readFromReplayFrame__13cAirPredictorP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cAirPredictor::readFromReplayFrame(cReplayFramePtr* data)
 {

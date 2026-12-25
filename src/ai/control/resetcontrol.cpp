@@ -23,7 +23,7 @@ const float kResetInitHeight = 200.0f;          // the rider drops in from here
 const float kResetInitHeightHalfpipe = 1000.0f;
 
 //100%
-INCLUDE_ASM("ai/control/resetcontrol", cResetControl_gainFocus);
+INCLUDE_ASM("ai/control/resetcontrol", gainFocus__13cResetControl13eControlState);
 #ifdef SKIP_ASM
 /** Freezes the rider and fades that rider's view to white and back. The transition moves with FadePercent. */
 void cResetControl::gainFocus(eControlState prev)
@@ -44,7 +44,7 @@ void cResetControl::gainFocus(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/resetcontrol", cResetControl_update);
+INCLUDE_ASM("ai/control/resetcontrol", update__13cResetControlRC9tResetCmd);
 #ifdef SKIP_ASM
 // cPath::getPathHeading; its declared result is a type of path/basepath.cpp's own.
 extern "C" t4Vector cPath_getPathHeading(cPath* path, float param);
@@ -81,7 +81,7 @@ void cResetControl::update(const tResetCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/resetcontrol", cResetControl_shouldTransition);
+INCLUDE_ASM("ai/control/resetcontrol", shouldTransition__13cResetControl);
 #ifdef SKIP_ASM
 bool cResetControl::shouldTransition()
 {
@@ -90,7 +90,7 @@ bool cResetControl::shouldTransition()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/resetcontrol", cResetControl_writeToReplayFrame);
+INCLUDE_ASM("ai/control/resetcontrol", writeToReplayFrame__13cResetControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cResetControl::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -99,7 +99,7 @@ void cResetControl::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/resetcontrol", cResetControl_readFromReplayFrame);
+INCLUDE_ASM("ai/control/resetcontrol", readFromReplayFrame__13cResetControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cResetControl::readFromReplayFrame(cReplayFramePtr* data)
 {

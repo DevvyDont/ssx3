@@ -16,8 +16,8 @@
 // cRiderHandler_cRiderHandler constructs the cRider at this + 0xDF0 when in charge; cPlayer and cComputer put their
 // own fields at 0xDF0. Part order and offsets: [R] that constructor (each part's vbptr store, the out-of-line part
 // constructors with their in-charge vbase offsets, and the part vtables' offset-to-top), [R] the state dispatchers
-// (cRiderHandler_loseMotionState / cRiderHandler_gainMotionState / cRiderHandler_stepMotion / cRiderHandler_resolveMotion call part N at this + offset for
-// MotionState N; cRiderHandler_loseControlState / cRiderHandler_gainControlState / cRiderHandler_updateControl likewise for ControlState) and [R] the state name
+// (cRiderHandler_loseMotionState / cRiderHandler_gainMotionState / cRiderHandler::stepMotion / cRiderHandler::resolveMotion call part N at this + offset for
+// MotionState N; cRiderHandler_loseControlState / cRiderHandler_gainControlState / cRiderHandler::updateControl likewise for ControlState) and [R] the state name
 // tables cRiderHandler_motionStateNames ("Ground" .. "Handplant") and ControlStateNames ("Cruise" .. "Void"). The class names are EA's: the
 // preview's _vt$<n><Class>$6cRider vtables and On Tour's base list `class cRiderHandler : cRider, cAirMotion,
 // cWipeoutMotion, ... cCheatFX` (same order). NOTE builds/x/v2/vtables_v2.tsv mislabels several retail part vtables
@@ -79,18 +79,18 @@ struct cReplayFramePtr;
 
 // On Tour struct tCheatState (4 chars). Retail reads m_misc with lbu only (it also holds the cheat input bits).
 struct tCheatState {
-    // m_state values (names ours). [U] cCheatFX_updateState: the reset state 0 counts the code's inputs, a wrong count
-    // drops to -1 (a handplant input starts over), kCheatCodeSteps right counts reach 1; cCheatFX_update turns on
+    // m_state values (names ours). [U] cCheatFX::updateState: the reset state 0 counts the code's inputs, a wrong count
+    // drops to -1 (a handplant input starts over), kCheatCodeSteps right counts reach 1; cCheatFX::update turns on
     // eUS_UltraUber with full boost while it is 1.
     enum eCheatState { kCheat_Failed = -1, kCheat_Entering = 0, kCheat_On = 1 };
     // The code's length (name ours). [O] On Tour's cCheatFX::m_cheatStateEnterCounts[9]; [U] updateState turns the
     // cheat on when m_index reaches it.
     enum { kCheatCodeSteps = 9 };
-    char m_state;           // 0x0 [O] eCheatState; [U] lb/sb (cCheatFX_update, cCheatFX_updateState)
-    unsigned char m_index;  // 0x1 [O] char; [U] lbu/sb, compared unsigned with kCheatCodeSteps (cCheatFX_updateState)
+    char m_state;           // 0x0 [O] eCheatState; [U] lb/sb (cCheatFX::update, cCheatFX::updateState)
+    unsigned char m_index;  // 0x1 [O] char; [U] lbu/sb, compared unsigned with kCheatCodeSteps (cCheatFX::updateState)
     char m_count;           // 0x2 [O]; [U] lb/lbu/sb
-    unsigned char m_misc;   // 0x3 [O] char; [U] lbu/sb only (cCheatFX_setCheatInput, cCheatFX_clearInput,
-                            //      cCheatFX_getInput, cCheatFX_update's srl)
+    unsigned char m_misc;   // 0x3 [O] char; [U] lbu/sb only (cCheatFX::setCheatInput, cCheatFX::clearInput,
+                            //      cCheatFX::getInput, cCheatFX::update's srl)
 };
 
 CHECK_OFFSET(tCheatState, m_state, 0x0);
@@ -133,11 +133,12 @@ CHECK_SIZE(tBoardWakeVertex, 0x30);
 // mPreCalculatedGravityMultiplier have 5 entries and the members after them sit 8 bytes higher until mLastWakePos;
 // retail has no mWorldOffset). [P] the preview's IsWakeActive / GetChunkySprayVelocity and its asserts
 // "mWakeLineSegs %d kMaxWakeLineSegs %d" / "mWakeMaxNumLines %d kMaxWakeNumLines %d" (d:/ssx/code/source/visualfx/
-// boardwakefx.cpp). [U] cBoardWakeFX_reset, cBoardWakeFX_update, cBoardWakeFX_fillCurrentSeg, cBoardWakeFX_createSeg.
+// boardwakefx.cpp). [U] cBoardWakeFX::reset, cBoardWakeFX::update, cBoardWakeFX::fillCurrentSeg,
+// cBoardWakeFX::createSeg.
 // One wake line of cBoardWakeFX (On Tour struct tWakeLine, 0x60 with mVel[4]; retail 0x70 with five rows, like
 // mWakeVerts[5]). [R] cBoardWakeFX_cBoardWakeFX: operator new[](32 x 0x70, "WakeLines_cBoardWakeFX"); [P] the preview's
 // GetChunkySprayVelocity__12cBoardWakeFX steps mWakeLines by 0x70 and returns mVel[mWakeLineSegs - 1] (retail
-// cBoardWakeFX_GetChunkySprayVelocity); [U] cBoardWakeFX_fillCurrentSeg fills one, cBoardWakeFX_update ages and drifts them.
+// cBoardWakeFX_GetChunkySprayVelocity); [U] cBoardWakeFX::fillCurrentSeg fills one, cBoardWakeFX::update ages and drifts them.
 struct tWakeLine {
     t4vect mVel[5];                      // 0x00 [O] mVel[4] (retail 5 rows); [P] GetChunkySprayVelocity returns row
                                          //      mWakeLineSegs - 1; [U] fillCurrentSeg: row i = (side * t * t * 0.75 + up
@@ -195,14 +196,13 @@ public:
     float mWakeLife;                          // 0xBC [O]; [U] reset 1.25f / 0.8f; update drops lines older than it
 
     // Methods bound to their retail symbols by asm labels.
-    void reset() __asm__("cBoardWakeFX_reset");
-    void readFromReplayFrame() __asm__("cBoardWakeFX_readFromReplayFrame");
-    void update() __asm__("cBoardWakeFX_update");
-    void render() __asm__("cBoardWakeFX_render");
-    void fillCurrentSeg(const t4Vector& pos, const t4Vector& forward, float width)
-        __asm__("cBoardWakeFX_fillCurrentSeg");
-    void createSeg() __asm__("cBoardWakeFX_createSeg");
-    bool IsWakeActive() __asm__("cBoardWakeFX_IsWakeActive");
+    void reset();
+    void readFromReplayFrame();
+    void update();
+    void render();
+    void fillCurrentSeg(const t4Vector& pos, const t4Vector& forward, float width);
+    void createSeg();
+    bool IsWakeActive();
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -211,7 +211,7 @@ public:
     cBoardWakeFX();
 #endif /* RETAIL_VTABLES */
     ~cBoardWakeFX();
-    static void writeToReplayFrame() __asm__("cBoardWakeFX_writeToReplayFrame");
+    static void writeToReplayFrame();
 };
 
 CHECK_OFFSET(cBoardWakeFX, mNumWakeLines, 0x04);
@@ -240,7 +240,7 @@ RETAIL_VTABLE_ALIAS("_vt$12cBoardWakeFX$15cScriptObjRider", "cRider_cScriptObjRi
 // Members: [O] On Tour's cBoardSparkFX (same order and, up to mSparkEmitter, the same offsets; retail keeps the three
 // flash sprites as 3 positions + 3 sizes instead of On Tour's tSpriteBasic mFlashSprites[3], its bools are words and
 // its sDrawState is 0x14 bytes). [R] the ctor's allocation tags ("mEmitter", "mEmitterData" are the member names).
-// [U] the unit's views (cBoardSparkFX_reset, cBoardSparkFX_update, cBoardSparkFX_render).
+// [U] the unit's views (cBoardSparkFX::reset, cBoardSparkFX_update, cBoardSparkFX::render).
 class cBoardSparkFX : virtual public cRider {
 public:
     // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
@@ -272,9 +272,9 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void update() __asm__("cBoardSparkFX_update");
-    void reset() __asm__("cBoardSparkFX_reset");
-    void readFromReplayFrame() __asm__("cBoardSparkFX_readFromReplayFrame");
-    void render() __asm__("cBoardSparkFX_render");
+    void reset();
+    void readFromReplayFrame();
+    void render();
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -283,7 +283,7 @@ public:
     cBoardSparkFX();
 #endif /* RETAIL_VTABLES */
     ~cBoardSparkFX();
-    static void writeToReplayFrame() __asm__("cBoardSparkFX_writeToReplayFrame");
+    static void writeToReplayFrame();
 };
 
 CHECK_OFFSET(cBoardSparkFX, pad_04, 0x04);
@@ -309,10 +309,10 @@ RETAIL_VTABLE_ALIAS("_vt$13cBoardSparkFX$15cScriptObjRider", "cRider_cScriptObjR
 // Members: On Tour class cBoardTrailFX (0x110) in the same order. Retail has the virtual-base pointer first (so the
 // first four members sit 4 bytes later) and lacks On Tour's m_L2WOffset and the three index-buffer pointer pairs
 // (0x24 bytes), so from CurSliceCap on every member sits 0x20 bytes before On Tour's. Placed by [U]
-// cBoardTrailFX_reset (State = 2 eBTSNormal, BufLen / BufHead / CurAlpha / CurDepth / CurHeight / LightSide = 0,
+// cBoardTrailFX::reset (State = 2 eBTSNormal, BufLen / BufHead / CurAlpha / CurDepth / CurHeight / LightSide = 0,
 // LastCen = t4vect_Origin, LastVel / LastSide = t4vect_Zero, Left/RightRandWidth = 1.0, DelaySampling = 0),
 // cBoardTrailFX_initialize (CurSliceCap = 0, SliceCaps[] = -1, BufVerts[0..5] = new [324] "BoardTrailVertices"),
-// cBoardTrailFX_update and cBoardTrailFX_shouldSample (the views sBoardTrailFXView, sBTrail_8938, sBTrail_86F0).
+// cBoardTrailFX_update and cBoardTrailFX::shouldSample (the views sBoardTrailFXView, sBTrail_8938, sBTrail_86F0).
 class cBoardTrailFX : virtual public cRider {
 public:
     // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
@@ -345,11 +345,11 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void update() __asm__("cBoardTrailFX_update");
-    void reset() __asm__("cBoardTrailFX_reset");
-    void readFromReplayFrame() __asm__("cBoardTrailFX_readFromReplayFrame");
-    bool shouldSample(float dirDot) __asm__("cBoardTrailFX_shouldSample");
-    bool shouldPlow() __asm__("cBoardTrailFX_shouldPlow");
-    void render() __asm__("cBoardTrailFX_render");
+    void reset();
+    void readFromReplayFrame();
+    bool shouldSample(float dirDot);
+    bool shouldPlow();
+    void render();
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -358,7 +358,7 @@ public:
     cBoardTrailFX();
 #endif /* RETAIL_VTABLES */
     ~cBoardTrailFX();
-    static void writeToReplayFrame() __asm__("cBoardTrailFX_writeToReplayFrame");
+    static void writeToReplayFrame();
 
     static float groundOffset __asm__("cBoardTrailFX_groundOffset");
     static float minStepLength __asm__("cBoardTrailFX_minStepLength");
@@ -390,7 +390,7 @@ RETAIL_VTABLE_ALIAS("_vt$13cBoardTrailFX$15cScriptObjRider", "cRider_cScriptObjR
 
 // cSpeedBoostFX (cRiderHandler + 0x610, 0x3B0 bytes): FX part; ctor cSpeedBoostFX_cSpeedBoostFX (in charge: cRider at
 // this + 0x3B0); vtable cSpeedBoostFX$6cRider cSpeedBoostFX_cRider_vtbl.
-// On Tour's tSpeedBoostTrailSeg (0x30 there: t4Vector ends); retail 0x1C: [U] cSpeedBoostFX_UpdateSpeedBoostTrail
+// On Tour's tSpeedBoostTrailSeg (0x30 there: t4Vector ends); retail 0x1C: [U] cSpeedBoostFX::UpdateSpeedBoostTrail
 // stores the two ends as 3-float values (t3Vector) at +0x4 / +0x10, the ctor's 30-entry loop strides 0x1C.
 struct tSpeedBoostTrailSeg {
     float mLength;   // 0x00 [O]; [U] UpdateSpeedBoostTrail: the distance from the previous sample (summed into
@@ -406,8 +406,8 @@ CHECK_SIZE(tSpeedBoostTrailSeg, 0x1C);
 
 // On Tour's tSpeedBoostStreamerSeg (0x20, same in retail): one streamer ribbon step.
 struct tSpeedBoostStreamerSeg {
-    t4Vector l; // 0x00 [O]; [U] cSpeedBoostFX_update, cSpeedBoostFX_render
-    t4Vector r; // 0x10 [O]; [U] cSpeedBoostFX_update, cSpeedBoostFX_render
+    t4Vector l; // 0x00 [O]; [U] cSpeedBoostFX::update, cSpeedBoostFX::render
+    t4Vector r; // 0x10 [O]; [U] cSpeedBoostFX::update, cSpeedBoostFX::render
 };
 
 CHECK_OFFSET(tSpeedBoostStreamerSeg, l, 0x00);
@@ -416,7 +416,7 @@ CHECK_SIZE(tSpeedBoostStreamerSeg, 0x20);
 
 // Members: [O] On Tour's cSpeedBoostFX (same order; On Tour has no vbptr, so the members up to
 // mSpeedBoostTrailCurrentLength sit 4 bytes higher in retail; tSpeedBoostTrailSeg is 0x1C here). [U]
-// cSpeedBoostFX_reset, cSpeedBoostFX_update, cSpeedBoostFX_UpdateSpeedBoostTrail, cSpeedBoostFX_render.
+// cSpeedBoostFX::reset, cSpeedBoostFX::update, cSpeedBoostFX::UpdateSpeedBoostTrail, cSpeedBoostFX::render.
 class cSpeedBoostFX : virtual public cRider {
 public:
     // 0x000: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
@@ -452,11 +452,11 @@ public:
                                              //       dtor frees it; [U] update, render
 
     // Methods bound to their retail symbols by asm labels.
-    void reset() __asm__("cSpeedBoostFX_reset");
-    void readFromReplayFrame() __asm__("cSpeedBoostFX_readFromReplayFrame");
-    void update() __asm__("cSpeedBoostFX_update");
-    void UpdateSpeedBoostTrail() __asm__("cSpeedBoostFX_UpdateSpeedBoostTrail");
-    void render() __asm__("cSpeedBoostFX_render");
+    void reset();
+    void readFromReplayFrame();
+    void update();
+    void UpdateSpeedBoostTrail();
+    void render();
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -465,7 +465,7 @@ public:
     cSpeedBoostFX();
 #endif /* RETAIL_VTABLES */
     ~cSpeedBoostFX();
-    static void writeToReplayFrame() __asm__("cSpeedBoostFX_writeToReplayFrame");
+    static void writeToReplayFrame();
 };
 
 CHECK_OFFSET(cSpeedBoostFX, mTrailLength, 0x004);
@@ -494,8 +494,8 @@ RETAIL_VTABLE_ALIAS("_vt$13cSpeedBoostFX$15cScriptObjRider", "cRider_cScriptObjR
 // cTrickBoostFX (cRiderHandler + 0x9C0, 0x110 bytes): FX part; ctor cTrickBoostFX_cTrickBoostFX (in charge: cRider at this + 0x110);
 // vtable cTrickBoostFX$6cRider cTrickBoostFX_cRider_vtbl.
 // Members: [O] On Tour's cTrickBoostFX (same order; no vbptr there, so retail's members sit 4 bytes higher, and 0x10
-// higher from the 16-aligned mPositionBuffer on). [U] cTrickBoostFX_reset__FPv and the views of cTrickBoostFX_update /
-// cTrickBoostFX_render (sTrail_2EADD0).
+// higher from the 16-aligned mPositionBuffer on). [U] cTrickBoostFX::reset and the views of cTrickBoostFX::update /
+// cTrickBoostFX::render (sTrail_2EADD0).
 class cTrickBoostFX : virtual public cRider {
 public:
     // 0x000: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
@@ -513,10 +513,10 @@ public:
     char unk_100[0x10];             // 0x100 On Tour's mVOffset (0xF0) by order; no retail access seen
 
     // Methods bound to their retail symbols by asm labels.
-    void reset() __asm__("cTrickBoostFX_reset__FPv");
-    void readFromReplayFrame() __asm__("cTrickBoostFX_readFromReplayFrame");
-    void update() __asm__("cTrickBoostFX_update");
-    void render() __asm__("cTrickBoostFX_render");
+    void reset();
+    void readFromReplayFrame();
+    void update();
+    void render();
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -525,7 +525,7 @@ public:
     cTrickBoostFX();
 #endif /* RETAIL_VTABLES */
     ~cTrickBoostFX();
-    static void writeToReplayFrame() __asm__("cTrickBoostFX_writeToReplayFrame");
+    static void writeToReplayFrame();
 };
 
 CHECK_OFFSET(cTrickBoostFX, unk_004, 0x004);
@@ -545,8 +545,8 @@ RETAIL_VTABLE_ALIAS("_vt$13cTrickBoostFX$15cScriptObjRider", "cRider_cScriptObjR
 // at this + 0x20); vtable cAirStreamerFX$6cRider cAirStreamerFX_cRider_vtbl.
 // On Tour's tAirStreamerSeg (0x20, same in retail): one air-streamer ribbon step.
 struct tAirStreamerSeg {
-    t4Vector l; // 0x00 [O]; [U] cAirStreamerFX_update: board point + board axis * 90 (sRsSeg_EF6D0.p0)
-    t4Vector r; // 0x10 [O]; [U] cAirStreamerFX_update: board point - board axis * 90 (p1)
+    t4Vector l; // 0x00 [O]; [U] cAirStreamerFX::update: board point + board axis * 90 (sRsSeg_EF6D0.p0)
+    t4Vector r; // 0x10 [O]; [U] cAirStreamerFX::update: board point - board axis * 90 (p1)
 
     tAirStreamerSeg() {} // [O] tAirStreamerSeg::tAirStreamerSeg(); [R] cAirStreamerFX's ctor keeps the empty
                          //     construction loop of its new tAirStreamerSeg[25]
@@ -557,7 +557,7 @@ CHECK_OFFSET(tAirStreamerSeg, r, 0x10);
 CHECK_SIZE(tAirStreamerSeg, 0x20);
 
 // Members: [O] On Tour's cAirStreamerFX (0x14 there, no vbptr: every member sits 4 bytes higher in retail). [U]
-// cAirStreamerFX_reset and the views of cAirStreamerFX_update / cAirStreamerFX_render (sTrail_EF6D0 / sTrail_EF950).
+// cAirStreamerFX::reset and the views of cAirStreamerFX::update / cAirStreamerFX::render (sTrail_EF6D0 / sTrail_EF950).
 class cAirStreamerFX : virtual public cRider {
 public:
     // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
@@ -572,10 +572,10 @@ public:
     char pad_18[0x8];          // 0x18 (the part is 16-byte aligned)
 
     // Methods bound to their retail symbols by asm labels.
-    void reset() __asm__("cAirStreamerFX_reset");
-    void readFromReplayFrame() __asm__("cAirStreamerFX_readFromReplayFrame");
-    void update() __asm__("cAirStreamerFX_update");
-    void render() __asm__("cAirStreamerFX_render");
+    void reset();
+    void readFromReplayFrame();
+    void update();
+    void render();
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -584,7 +584,7 @@ public:
     cAirStreamerFX();
 #endif /* RETAIL_VTABLES */
     ~cAirStreamerFX();
-    static void writeToReplayFrame() __asm__("cAirStreamerFX_writeToReplayFrame");
+    static void writeToReplayFrame();
 
     static float glowTint __asm__("cAirStreamerFX_glowTint");
 };
@@ -627,8 +627,8 @@ public:
     // Methods bound to their retail symbols by asm labels.
     void update() __asm__("cAngerFX_update");
     void render() __asm__("cAngerFX_render");
-    void clearViewState() __asm__("cAngerFX_clearViewState");
-    void readFromReplayFrame() __asm__("cAngerFX_readFromReplayFrame");
+    void clearViewState();
+    void readFromReplayFrame();
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -637,7 +637,7 @@ public:
     cAngerFX();
 #endif /* RETAIL_VTABLES */
     ~cAngerFX();
-    static void writeToReplayFrame() __asm__("cAngerFX_writeToReplayFrame");
+    static void writeToReplayFrame();
 
     static float aggression2Colour[4] __asm__("cAngerFX_aggression2Colour");
     static float aggression3Colour[4] __asm__("cAngerFX_aggression3Colour");
@@ -660,7 +660,7 @@ class cPlayerIndicatorFX : virtual public cRider {
 public:
     // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
     //      [R] cPlayerIndicatorFX_cPlayerIndicatorFX
-    float PulseAng;     // 0x04 [O]; [U] cPlayerIndicatorFX_reset zeroes it; cPlayerIndicatorFX_update advances it and
+    float PulseAng;     // 0x04 [O]; [U] cPlayerIndicatorFX::reset zeroes it; cPlayerIndicatorFX::update advances it and
                         //      blends CurColor between MinColor and MaxColor by it
     tARGB MinColor;     // 0x08 [O]; [U] reset: (0.5, 1, 0, 0)
     tARGB MaxColor;     // 0x18 [O]; [U] reset: (0.7, 1, 0.7, 0.7)
@@ -668,10 +668,10 @@ public:
     char unk_038[0x8];  // 0x38 no retail access seen (the cRider virtual base starts at 0x40)
 
     // Methods bound to their retail symbols by asm labels.
-    void reset() __asm__("cPlayerIndicatorFX_reset");
-    void readFromReplayFrame() __asm__("cPlayerIndicatorFX_readFromReplayFrame");
-    void update() __asm__("cPlayerIndicatorFX_update");
-    void render() __asm__("cPlayerIndicatorFX_render");
+    void reset();
+    void readFromReplayFrame();
+    void update();
+    void render();
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -680,7 +680,7 @@ public:
     cPlayerIndicatorFX();
 #endif /* RETAIL_VTABLES */
     ~cPlayerIndicatorFX();
-    static void writeToReplayFrame() __asm__("cPlayerIndicatorFX_writeToReplayFrame");
+    static void writeToReplayFrame();
 };
 
 CHECK_OFFSET(cPlayerIndicatorFX, PulseAng, 0x04);
@@ -703,118 +703,117 @@ class cDynamicSprayFX : virtual public cRider {
 public:
     // 0x000: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
     //      [R] cDynamicSprayFX_cDynamicSprayFX
-    float mShedAmount;                  // 0x004 (name ours) [U] cDynamicSprayFX_reset clears it; cDynamicSprayFX_updateBurst raises it on an
-                                        //       impact (at most 2); cDynamicSprayFX_updateBodyShed sheds snow from the body bones while
+    float mShedAmount;                  // 0x004 (name ours) [U] cDynamicSprayFX::reset clears it; cDynamicSprayFX::updateBurst raises it on an
+                                        //       impact (at most 2); cDynamicSprayFX::updateBodyShed sheds snow from the body bones while
                                         //       it is positive (alpha = it * 1.5) and lowers it
     float unk_008;                      // 0x008 [R] the ctor stores 50.0 (no reader known)
     int unk_00C;                        // 0x00C [R] the ctor stores 1 (no reader known)
-    float mPowderLevel;                 // 0x010 (name ours) [U] cDynamicSprayFX_reset clears it; cDynamicSprayFX_updatePowderTrail moves it towards
+    float mPowderLevel;                 // 0x010 (name ours) [U] cDynamicSprayFX::reset clears it; cDynamicSprayFX::updatePowderTrail moves it towards
                                         //       the surface's SnowBuildupAmount and fades the powder trail with it
-    float mHeadPuffAccum;               // 0x014 (name ours) [U] cDynamicSprayFX_updateHeadPuff: grows by 18 to 24 a second while the
+    float mHeadPuffAccum;               // 0x014 (name ours) [U] cDynamicSprayFX::updateHeadPuff: grows by 18 to 24 a second while the
                                         //       puffs blink on, each whole unit emits one puff; cleared above speed
                                         //       1111.1
-    int mHeadPuffBlink;                 // 0x018 (name ours) [U] cDynamicSprayFX_initHeadPuff sets it; cDynamicSprayFX_updateHeadPuff toggles it every
+    int mHeadPuffBlink;                 // 0x018 (name ours) [U] cDynamicSprayFX::initHeadPuff sets it; cDynamicSprayFX::updateHeadPuff toggles it every
                                         //       mHeadPuffPeriod (puffs only while it is set)
-    float mHeadPuffGlow;                // 0x01C (name ours) [U] cDynamicSprayFX_reset clears it; cDynamicSprayFX_updateHeadPuff steps it towards
+    float mHeadPuffGlow;                // 0x01C (name ours) [U] cDynamicSprayFX::reset clears it; cDynamicSprayFX::updateHeadPuff steps it towards
                                         //       the anim's target and derives the head puffs' period and alpha from it
-    float mHeadPuffTimer;               // 0x020 (name ours) [U] cDynamicSprayFX_initHeadPuff clears it; cDynamicSprayFX_updateHeadPuff counts it up to
+    float mHeadPuffTimer;               // 0x020 (name ours) [U] cDynamicSprayFX::initHeadPuff clears it; cDynamicSprayFX::updateHeadPuff counts it up to
                                         //       mHeadPuffPeriod
-    float mHeadPuffPeriod;              // 0x024 (name ours) [U] cDynamicSprayFX_initHeadPuff: 0.4 to 0.5 at random; cDynamicSprayFX_updateHeadPuff:
+    float mHeadPuffPeriod;              // 0x024 (name ours) [U] cDynamicSprayFX::initHeadPuff: 0.4 to 0.5 at random; cDynamicSprayFX::updateHeadPuff:
                                         //       0.4 on, 0.4 to 1.0 off (by the glow)
-    // Emitter indices (names ours). [U] cDynamicSprayFX_updateBurst throws the slow-down burst from kEmitter_BigBurst on a surface
+    // Emitter indices (names ours). [U] cDynamicSprayFX::updateBurst throws the slow-down burst from kEmitter_BigBurst on a surface
     // with ImpactLarge above strength 277.8 (it also reports the impact), else from kEmitter_SmallBurst (half the
     // level, a shorter throw).
     enum { kEmitter_BigBurst = 5, kEmitter_SmallBurst = 6 };
     cDynamicColourEmitter* mEmitters;   // 0x028 (name ours) [R] ctor new cDynamicColourEmitter[10]
-                                        //       ("DynamicSprayEmitter"), dtor delete[]; [U] cDynamicSprayFX_selectEmittersForLOD sets their
-                                        //       m_enabled, cDynamicSprayFX_tuneBurstEmitters re-runs emitters 5 and 6's setupEmitter
+                                        //       ("DynamicSprayEmitter"), dtor delete[]; [U] cDynamicSprayFX::selectEmittersForLOD sets their
+                                        //       m_enabled, cDynamicSprayFX::tuneBurstEmitters re-runs emitters 5 and 6's setupEmitter
     sSprayParams* mSprayData;           // 0x02C (name ours) the 10 spray settings (0xE8 bytes each: a
                                         //       tParticleData and 4 velocity scales; ctor "DynamicSprayData"; local
                                         //       view sSprayParams)
-    t4Vector mBoardUp;                  // 0x030 (name ours) [U] cDynamicSprayFX_update: row 1 of the board bone's matrix
-                                        //       (across mBoardForward and mBoardSide); cDynamicSprayFX_updateCarveSpray / cDynamicSprayFX_updatePowderTrail
+    t4Vector mBoardUp;                  // 0x030 (name ours) [U] cDynamicSprayFX::update: row 1 of the board bone's matrix
+                                        //       (across mBoardForward and mBoardSide); cDynamicSprayFX::updateCarveSpray / cDynamicSprayFX::updatePowderTrail
                                         //       spray along it
-    t4Vector mBoardSide;                // 0x040 (name ours) [U] cDynamicSprayFX_update: row 2 of the board bone's
+    t4Vector mBoardSide;                // 0x040 (name ours) [U] cDynamicSprayFX::update: row 2 of the board bone's
                                         //       (mBoneBoardChild) SkelMatrices (cBoardTrailFX_update steps across
-                                        //       the board along it); cDynamicSprayFX_scatterEmitPosition scatters the emission point +-10
+                                        //       the board along it); cDynamicSprayFX::scatterEmitPosition scatters the emission point +-10
                                         //       along it
-    t4Vector mBoardForward;             // 0x050 (name ours) [U] cDynamicSprayFX_update: row 0 of that matrix (the board's
-                                        //       length); cDynamicSprayFX_scatterEmitPosition scatters the emission point along it by the lean
+    t4Vector mBoardForward;             // 0x050 (name ours) [U] cDynamicSprayFX::update: row 0 of that matrix (the board's
+                                        //       length); cDynamicSprayFX::scatterEmitPosition scatters the emission point along it by the lean
                                         //       side
-    int mbReinitEmitters;               // 0x060 (name ours) [U] the ctor sets it; cDynamicSprayFX_update re-initialises the
-                                        //       emitters (cDynamicSprayFX_reinitEmitters) while it is set; cDynamicSprayFX_reinitEmitters clears it
+    int mbReinitEmitters;               // 0x060 (name ours) [U] the ctor sets it; cDynamicSprayFX::update re-initialises the
+                                        //       emitters (cDynamicSprayFX::reinitEmitters) while it is set; cDynamicSprayFX::reinitEmitters clears it
     char unk_064[0x10];                 // 0x064
-    float mLastSpeed;                   // 0x074 (name ours) [U] cDynamicSprayFX_update: last frame's speed (the slow-down test);
-                                        //       cDynamicSprayFX_reset clears it
-    int mShedBone;                      // 0x078 (name ours) [U] cDynamicSprayFX_updateBodyShed walks mBoneIndicies with it (wraps at
-                                        //       30); cDynamicSprayFX_reset clears it
+    float mLastSpeed;                   // 0x074 (name ours) [U] cDynamicSprayFX::update: last frame's speed (the slow-down test);
+                                        //       cDynamicSprayFX::reset clears it
+    int mShedBone;                      // 0x078 (name ours) [U] cDynamicSprayFX::updateBodyShed walks mBoneIndicies with it (wraps at
+                                        //       30); cDynamicSprayFX::reset clears it
     int* mBoneIndicies;                 // 0x07C (name ours, the allocation tag's spelling) [R] ctor: a 0x78-byte
-                                        //       "BoneIndicies" block (30 ints), dtor frees it; [U] cDynamicSprayFX_lookUpBones fills
+                                        //       "BoneIndicies" block (30 ints), dtor frees it; [U] cDynamicSprayFX::lookUpBones fills
                                         //       it with cAnimModel_getBoneSkelIndex results
-    int mBoneIndiciesValid;             // 0x080 (name ours) [U] cDynamicSprayFX_lookUpBones sets 1 after filling mBoneIndicies;
-                                        //       cDynamicSprayFX_reset clears it; cDynamicSprayFX_update refills the table while 0
+    int mBoneIndiciesValid;             // 0x080 (name ours) [U] cDynamicSprayFX::lookUpBones sets 1 after filling mBoneIndicies;
+                                        //       cDynamicSprayFX::reset clears it; cDynamicSprayFX::update refills the table while 0
     char unk_084[0xC];                  // 0x084
-    t4Vector mColour;                   // 0x090 (name ours) [U] cDynamicSprayFX_reset: white; cDynamicSprayFX_update: the rider's render
+    t4Vector mColour;                   // 0x090 (name ours) [U] cDynamicSprayFX::reset: white; cDynamicSprayFX::update: the rider's render
                                         //       state colour doubled, alpha 1 (the emitters' colour)
-    t4Vector mBoardPos;                 // 0x0A0 (name ours) [U] cDynamicSprayFX_update: row 3 of the board bone's matrix (the
+    t4Vector mBoardPos;                 // 0x0A0 (name ours) [U] cDynamicSprayFX::update: row 3 of the board bone's matrix (the
                                         //       emitters' source point)
-    int mbSprayOn;                      // 0x0B0 (name ours) [U] cDynamicSprayFX_update: 1, cleared in the air, wiping out, on a
+    int mbSprayOn;                      // 0x0B0 (name ours) [U] cDynamicSprayFX::update: 1, cleared in the air, wiping out, on a
                                         //       rail, in control state CS_Reset or in a NIS without board FX; the
                                         //       emitters spray only while it is set
-    float mEdgeLean;                    // 0x0B4 (name ours) [U] cDynamicSprayFX_update: -mSlewed[0].cur *
-                                        //       (1 - |mSlewed[3].cur|), negated riding fakie; cDynamicSprayFX_updateCarveSpray picks the
+    float mEdgeLean;                    // 0x0B4 (name ours) [U] cDynamicSprayFX::update: -mSlewed[0].cur *
+                                        //       (1 - |mSlewed[3].cur|), negated riding fakie; cDynamicSprayFX::updateCarveSpray picks the
                                         //       spray side by its sign
-    float mSpeed;                       // 0x0B8 (name ours) [U] cDynamicSprayFX_update: the length of the rider's velocity
-    float mAbsSpeed;                    // 0x0BC (name ours) [U] cDynamicSprayFX_update: |mSpeed|; the emitters scale with it
-    t4Vector mVelocityDir;              // 0x0C0 (name ours) [U] cDynamicSprayFX_update: the rider's mVelocity normalised
-    tSurfData* mpSurfData;              // 0x0D0 (name ours) [U] cDynamicSprayFX_update: the SurfPropCache record of the rider's
+    float mSpeed;                       // 0x0B8 (name ours) [U] cDynamicSprayFX::update: the length of the rider's velocity
+    float mAbsSpeed;                    // 0x0BC (name ours) [U] cDynamicSprayFX::update: |mSpeed|; the emitters scale with it
+    t4Vector mVelocityDir;              // 0x0C0 (name ours) [U] cDynamicSprayFX::update: the rider's mVelocity normalised
+    tSurfData* mpSurfData;              // 0x0D0 (name ours) [U] cDynamicSprayFX::update: the SurfPropCache record of the rider's
                                         //       mSurfaceType; the emitters test its Particle* / Impact* switches
-    int mMotionState;                   // 0x0D4 (name ours) [U] cDynamicSprayFX_update: cRider_getMotionState; cDynamicSprayFX_updateBurst /
-                                        //       cDynamicSprayFX_updateBodyShed test MS_Wipeout
+    int mMotionState;                   // 0x0D4 (name ours) [U] cDynamicSprayFX::update: cRider::getMotionState; cDynamicSprayFX::updateBurst /
+                                        //       cDynamicSprayFX::updateBodyShed test MS_Wipeout
     char unk_0D8[0x8];                  // 0x0D8
-    float mBurstStrength;               // 0x0E0 (name ours) [U] cDynamicSprayFX_recordBurst keeps the strongest burst's strength;
-                                        //       cDynamicSprayFX_updateBurst plays it and decays it; cDynamicSprayFX_reset clears it
+    float mBurstStrength;               // 0x0E0 (name ours) [U] cDynamicSprayFX::recordBurst keeps the strongest burst's strength;
+                                        //       cDynamicSprayFX::updateBurst plays it and decays it; cDynamicSprayFX::reset clears it
     char unk_0E4[0xC];                  // 0x0E4
-    t4Vector mBurstPos;                 // 0x0F0 (name ours) [U] cDynamicSprayFX_recordBurst stores the burst's point; cDynamicSprayFX_updateBurst
+    t4Vector mBurstPos;                 // 0x0F0 (name ours) [U] cDynamicSprayFX::recordBurst stores the burst's point; cDynamicSprayFX::updateBurst
                                         //       sprays from it and reports the impact there
-    t4Vector mBurstDir;                 // 0x100 (name ours) [U] cDynamicSprayFX_recordBurst: the burst's direction (surface normal)
-    int mBurstSurface;                  // 0x110 (name ours) [U] cDynamicSprayFX_recordBurst: the burst's surface type
-    int mbBurstIsSlowdown;              // 0x114 (name ours) [U] cDynamicSprayFX_recordBurst: 1 for a slow-down spray, 0 for an
-                                        //       impact; cDynamicSprayFX_updateBurst throws an impact's spray harder
+    t4Vector mBurstDir;                 // 0x100 (name ours) [U] cDynamicSprayFX::recordBurst: the burst's direction (surface normal)
+    int mBurstSurface;                  // 0x110 (name ours) [U] cDynamicSprayFX::recordBurst: the burst's surface type
+    int mbBurstIsSlowdown;              // 0x114 (name ours) [U] cDynamicSprayFX::recordBurst: 1 for a slow-down spray, 0 for an
+                                        //       impact; cDynamicSprayFX::updateBurst throws an impact's spray harder
     char unk_118[0x8];                  // 0x118
-    float mBurstAlpha;                  // 0x120 (name ours) [U] cDynamicSprayFX_reset 0.5; cDynamicSprayFX_updateBurst blends the burst
+    float mBurstAlpha;                  // 0x120 (name ours) [U] cDynamicSprayFX::reset 0.5; cDynamicSprayFX::updateBurst blends the burst
                                         //       colour's alpha with it
-    int mIsPlayer;                      // 0x124 (name ours) [U] cDynamicSprayFX_tuneBurstEmitters: = (rider's
+    int mIsPlayer;                      // 0x124 (name ours) [U] cDynamicSprayFX::tuneBurstEmitters: = (rider's
                                         //      mViewIndex >= 0);
-                                        //       cDynamicSprayFX_reset re-tunes when it changes; cDynamicSprayFX_selectEmittersForLOD enables the
+                                        //       cDynamicSprayFX::reset re-tunes when it changes; cDynamicSprayFX::selectEmittersForLOD enables the
                                         //       player emitters with it
-    int mLOD;                           // 0x128 (name ours) [U] cDynamicSprayFX_selectEmittersForLOD stores the rider's
-                                        //      mLOD; cDynamicSprayFX_update
+    int mLOD;                           // 0x128 (name ours) [U] cDynamicSprayFX::selectEmittersForLOD stores the
+                                        //      rider's mLOD; cDynamicSprayFX::update
                                         //       re-chooses the emitters when it differs
-    float mLeanSide;                    // 0x12C (name ours) [U] cDynamicSprayFX_update: +-1 from PressMode, the anim and
-                                        //       IsRidingFakie, else 0; cDynamicSprayFX_reset clears it; cDynamicSprayFX_scatterEmitPosition biases
+    float mLeanSide;                    // 0x12C (name ours) [U] cDynamicSprayFX::update: +-1 from PressMode, the anim and
+                                        //       IsRidingFakie, else 0; cDynamicSprayFX::reset clears it; cDynamicSprayFX::scatterEmitPosition biases
                                         //       the emission point with it
 
     // Methods bound to their retail symbols by asm labels.
-    void update() __asm__("cDynamicSprayFX_update");
-    void render() __asm__("cDynamicSprayFX_render");
-    void scatterEmitPosition(t4Vector* out) __asm__("cDynamicSprayFX_scatterEmitPosition");
-    void reset() __asm__("cDynamicSprayFX_reset");
-    void lookUpBones() __asm__("cDynamicSprayFX_lookUpBones");
-    void selectEmittersForLOD() __asm__("cDynamicSprayFX_selectEmittersForLOD");
-    void tuneBurstEmitters() __asm__("cDynamicSprayFX_tuneBurstEmitters");
-    void reinitEmitters() __asm__("cDynamicSprayFX_reinitEmitters");
-    void initHeadPuff() __asm__("cDynamicSprayFX_initHeadPuff");
-    void updateBoardSpray() __asm__("cDynamicSprayFX_updateBoardSpray");
+    void update();
+    void render();
+    void scatterEmitPosition(t4Vector* out);
+    void reset();
+    void lookUpBones();
+    void selectEmittersForLOD();
+    void tuneBurstEmitters();
+    void reinitEmitters();
+    void initHeadPuff();
+    void updateBoardSpray();
     void updateChunkSpray() __asm__("func_002E02B8");       // (name ours)
-    void updateCarveSpray() __asm__("cDynamicSprayFX_updateCarveSpray");
-    void updateHeadPuff() __asm__("cDynamicSprayFX_updateHeadPuff");
-    void updateBodyShed() __asm__("cDynamicSprayFX_updateBodyShed");
-    void updatePowderTrail() __asm__("cDynamicSprayFX_updatePowderTrail");
-    void updateSkidSpray() __asm__("cDynamicSprayFX_updateSkidSpray");
-    void updateBurst() __asm__("cDynamicSprayFX_updateBurst");
-    void recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType, int isSlowdown, float speed)
-        __asm__("cDynamicSprayFX_recordBurst");
+    void updateCarveSpray();
+    void updateHeadPuff();
+    void updateBodyShed();
+    void updatePowderTrail();
+    void updateSkidSpray();
+    void updateBurst();
+    void recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType, int isSlowdown, float speed);
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -823,8 +822,8 @@ public:
     cDynamicSprayFX();
 #endif /* RETAIL_VTABLES */
     ~cDynamicSprayFX();
-    static void writeToReplayFrame() __asm__("cDynamicSprayFX_writeToReplayFrame");
-    static void readFromReplayFrame() __asm__("cDynamicSprayFX_readFromReplayFrame");
+    static void writeToReplayFrame();
+    static void readFromReplayFrame();
 };
 
 CHECK_OFFSET(cDynamicSprayFX, mShedAmount, 0x004);
@@ -876,20 +875,20 @@ public:
     // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
     //      [R] cPunchFX_cPunchFX
     char pad_04[0xC];   // 0x04 (mSpritePos is 16-aligned)
-    t4Vector mSpritePos[4]; // 0x10 (name ours) [U] cPunchFX_update scatters them around the punching hand;
-                            //      cPunchFX_render draws a sprite at each. On Tour keeps the four sprites as
+    t4Vector mSpritePos[4]; // 0x10 (name ours) [U] cPunchFX::update scatters them around the punching hand;
+                            //      cPunchFX::render draws a sprite at each. On Tour keeps the four sprites as
                             //      tSpriteBasic mSprites[4] (pos, size, color); retail has three arrays.
     tARGB mSpriteColour[4]; // 0x50 (name ours) [U] update: opaque greys (A = 1); render passes them to DrawSprite
     float mSpriteSize[4];   // 0x90 (name ours) [U] update: 15 .. 15 + 15 x PunchStrength; render: the square size
-    int mActive;        // 0xA0 [O] cPunchFX::mActive (bool, after mSprites[4]); [R] cPunchFX_reset clears it, as On Tour's
-                        //      reset does (sb zero,0xD0); [U] cPunchFX_update sets it to rider PunchStrength > 0
+    int mActive;        // 0xA0 [O] cPunchFX::mActive (bool, after mSprites[4]); [R] cPunchFX::reset clears it, as On Tour's
+                        //      reset does (sb zero,0xD0); [U] cPunchFX::update sets it to rider PunchStrength > 0
     char unk_0A4[0xC];  // 0xA4
 
     // Methods bound to their retail symbols by asm labels.
-    void reset() __asm__("cPunchFX_reset");
-    void readFromReplayFrame() __asm__("cPunchFX_readFromReplayFrame");
-    void update() __asm__("cPunchFX_update");
-    void render() __asm__("cPunchFX_render");
+    void reset();
+    void readFromReplayFrame();
+    void update();
+    void render();
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -898,7 +897,7 @@ public:
     cPunchFX();
 #endif /* RETAIL_VTABLES */
     ~cPunchFX();
-    static void writeToReplayFrame() __asm__("cPunchFX_writeToReplayFrame");
+    static void writeToReplayFrame();
 };
 
 CHECK_OFFSET(cPunchFX, mSpritePos, 0x10);
@@ -916,26 +915,26 @@ class cCheatFX : virtual public cRider {
 public:
     // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
     //      [R] cCheatFX::cCheatFX
-    tCheatState m_cheatState; // 0x04 [O]; [R] ctor -> resetStates (cCheatFX_resetStates: memset(this + 4, 0, 4)); [U]
+    tCheatState m_cheatState; // 0x04 [O]; [R] ctor -> resetStates (cCheatFX::resetStates: memset(this + 4, 0, 4)); [U]
                               //      update/updateState byte fields
     char pad_08[0x8];         // 0x08 On Tour's m_input (0x8) is not in retail: setCheatInput/getInput use
                               //      m_cheatState.m_misc
 
     // Methods bound to their retail symbols by asm labels.
-    void* resetStates() __asm__("cCheatFX_resetStates__FPv");
-    void update() __asm__("cCheatFX_update");
-    void updateState() __asm__("cCheatFX_updateState");
+    void* resetStates();
+    void update();
+    void updateState();
     // setCheatInput's inputs and the m_misc bits they set (names ours). [U] the callers: cRider::setupBoostWarp sends
     // 0 on a boost press, cRider::checkForPrewind 1 on a jump press, cRider::checkHandplantCollisions 2.
     enum eCheatInput { kCheatInput_Boost = 0, kCheatInput_Jump = 1, kCheatInput_Handplant = 2 };
     enum { kCheatBit_Boost = 0x10, kCheatBit_Jump = 0x20, kCheatBit_Handplant = 0x40 };
-    void setCheatInput(int type) __asm__("cCheatFX_setCheatInput");
-    void clearInput() __asm__("cCheatFX_clearInput");
-    int getInput() __asm__("cCheatFX_getInput");
-    void reset() __asm__("cCheatFX_reset__FPv");
-    void render() __asm__("cCheatFX_render__FPv");
-    void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cCheatFX_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cCheatFX_readFromReplayFrame");
+    void setCheatInput(int type);
+    void clearInput();
+    int getInput();
+    void reset();
+    void render();
+    void writeToReplayFrame(cReplayFramePtr* stream);
+    void readFromReplayFrame(cReplayFramePtr* stream);
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -983,7 +982,7 @@ public:
     //       cTrickBoostFX::update calls AddDirectional / BoardIsAdditive on it.
     eMotionState MotionState;               // 0xDE0 [P] _getMotionState (preview 0xDA0);
                                             //       ctor = MS_Num; [O] eMotionState
-    // [P] _getControlState (preview 0xDA4); [R] cRiderHandler__getControlState;
+    // [P] _getControlState (preview 0xDA4); [R] cRiderHandler::_getControlState;
     eControlState ControlState;                       // 0xDE4
                                             //       ctor = CS_Num; [O] eControlState
     // 0xDE8: the vptr (no part has one, so g++ 2.95 puts it after the members): _vt$13cRiderHandler
@@ -1005,32 +1004,31 @@ public:
     ~cRiderHandler(); // ai/control/handplantcontrol.cpp (the site of retail's out-of-line copy)
 #endif /* RETAIL_VTABLES */
     // The virtuals of _vt$13cRiderHandler, in slot order ([O] cRiderHandler's virtual order): slot 1 is pure
-    // (cPlayer_getControlCmd, cComputer_getControlCmd), slots 2 and 3 call every part's own writeToReplayFrame /
+    // (cPlayer::getControlCmd, cComputer::getControlCmd), slots 2 and 3 call every part's own writeToReplayFrame /
     // readFromReplayFrame (and reset the FX).
     virtual void getControlCmd(tControlCmd& cmd) = 0;
-    virtual void writeToReplayFrame(cReplayFramePtr* data) __asm__("cRiderHandler_writeToReplayFrame");
-    virtual void readFromReplayFrame(cReplayFramePtr* data) __asm__("cRiderHandler_readFromReplayFrame");
+    virtual void writeToReplayFrame(cReplayFramePtr* data);
+    virtual void readFromReplayFrame(cReplayFramePtr* data);
 
     // Methods bound to their retail symbols by asm labels.
     void loseMotionState(eMotionState next) __asm__("cRiderHandler_loseMotionState");
     void gainMotionState(eMotionState prev) __asm__("cRiderHandler_gainMotionState");
-    void stepMotion() __asm__("cRiderHandler_stepMotion");
-    void resolveMotion() __asm__("cRiderHandler_resolveMotion");
+    void stepMotion();
+    void resolveMotion();
     void loseControlState(eControlState next) __asm__("cRiderHandler_loseControlState");
     void gainControlState(eControlState prev) __asm__("cRiderHandler_gainControlState");
-    void resetRiderFX() __asm__("cRiderHandler_resetRiderFX");
-    void renderRiderFX() __asm__("cRiderHandler_renderRiderFX");
-    void updateControl(const tControlCmd& cmd) __asm__("cRiderHandler_updateControl");
-    void updateRiderFX() __asm__("cRiderHandler_updateRiderFX");
-    void recordSprayBurst(const void* pos, const void* dir, int surfaceType, float x)
-        __asm__("cRiderHandler_recordSprayBurst__FPv");
+    void resetRiderFX();
+    void renderRiderFX();
+    void updateControl(const tControlCmd& cmd);
+    void updateRiderFX();
+    void recordSprayBurst(const void* pos, const void* dir, int surfaceType, float x);
     // The state switches and accessors (the preview's _setMotionState / _getMotionState ... names).
     void _setMotionState(eMotionState mstate) __asm__("cRiderHandler__setMotionState");
     void _setControlState(eControlState cstate) __asm__("cRiderHandler__setControlState");
-    const char* _getMotionStateName() __asm__("cRiderHandler__getMotionStateName");
-    const char* _getControlStateName() const __asm__("cRiderHandler__getControlStateName");
-    int _getMotionState() const __asm__("cRiderHandler__getMotionState");
-    int _getControlState() const __asm__("cRiderHandler__getControlState");
+    const char* _getMotionStateName();
+    const char* _getControlStateName() const;
+    int _getMotionState() const;
+    int _getControlState() const;
 
     static const char* motionStateNames[] __asm__("cRiderHandler_motionStateNames");
 };

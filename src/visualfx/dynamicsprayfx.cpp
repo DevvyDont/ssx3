@@ -46,7 +46,7 @@ INCLUDE_ASM("visualfx/dynamicsprayfx", cWakeParams_Clear);
  * Clears a board wake's parameter block: zeroes its three vectors (+0x0, +0x10, +0x20) and the words at +0x30 and
  * +0x34.
  *
- * cBoardWakeFX_reset (the wake reset) calls it on cBoardWakeFX + 0x60.
+ * cBoardWakeFX::reset (the wake reset) calls it on cBoardWakeFX + 0x60.
  */
 void cWakeParams::Clear()
 {
@@ -59,7 +59,7 @@ void cWakeParams::Clear()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_scatterEmitPosition);
+INCLUDE_ASM("visualfx/dynamicsprayfx", scatterEmitPosition__15cDynamicSprayFXP8t4Vector);
 #ifdef SKIP_ASM
 extern int D_004A3AFC;
 
@@ -83,15 +83,15 @@ static inline float wakeRandE398()
     return *(float*)&D_004A3AFC - 1.0f;
 }
 
-extern "C" void cDynamicSprayFX_scatterEmitPosition(cDynamicSprayFX* self, t4Vector* out);
+extern "C" void scatterEmitPosition__15cDynamicSprayFXP8t4Vector(cDynamicSprayFX* self, t4Vector* out);
 
 /**
  * Scatters a spray emission position randomly around the board.
  *
  * With bias = the lean side (mLeanSide, -1..1) it adds mBoardForward times (bias * 55 + a random value within +-(1 -
- * |bias|) * 55), then mBoardSide times a random value in -10..10. cDynamicSprayFX_update fills both vectors from the board
+ * |bias|) * 55), then mBoardSide times a random value in -10..10. cDynamicSprayFX::update fills both vectors from the board
  * bone's matrix rows 0 and 2. The random numbers come from the generator in D_004A3AFC. The spray updates
- * cDynamicSprayFX_updateCarveSpray, func_002E02B8, cDynamicSprayFX_updateBoardSpray and cDynamicSprayFX_updatePowderTrail call it.
+ * cDynamicSprayFX::updateCarveSpray, func_002E02B8, cDynamicSprayFX::updateBoardSpray and cDynamicSprayFX::updatePowderTrail call it.
  *
  * @param out  the position, changed in place
  */
@@ -170,11 +170,11 @@ struct sSprayParams {
     int fD0;
     float fD4;
     float velocityScale;        // 0xD8 name ours: [U] the share of the rider's velocity the particles inherit
-                                //      (cDynamicSprayFX_updateBoardSpray .. updateBodyShed: riderVel * it)
+                                //      (cDynamicSprayFX::updateBoardSpray .. updateBodyShed: riderVel * it)
     float normalScale;          // 0xDC name ours: [U] the push along the ground normal (or the board's up axis)
     float normalSpeedScale;     // 0xE0 name ours: [U] the push along that axis per unit of speed (* mAbsSpeed)
     float sideSpeedScale;       // 0xE4 name ours: [U] the push along the board's side axis per unit of speed
-                                //      (* mAbsSpeed; cDynamicSprayFX_updateCarveSpray)
+                                //      (* mAbsSpeed; cDynamicSprayFX::updateCarveSpray)
 };
 
 extern char str_DynamicSprayEmitter[];
@@ -833,9 +833,9 @@ cDynamicSprayFX::~cDynamicSprayFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_reset);
+INCLUDE_ASM("visualfx/dynamicsprayfx", reset__15cDynamicSprayFX);
 #ifdef SKIP_ASM
-extern "C" void cDynamicSprayFX_selectEmittersForLOD(cDynamicSprayFX* self);
+extern "C" void selectEmittersForLOD__15cDynamicSprayFX(cDynamicSprayFX* self);
 
 /**
  * Resets a rider's snow spray effect.
@@ -843,8 +843,8 @@ extern "C" void cDynamicSprayFX_selectEmittersForLOD(cDynamicSprayFX* self);
  * Sets mBurstAlpha to 0.5 and mColour to white, and zeroes mShedAmount, mPowderLevel, mHeadPuffGlow, mLastSpeed,
  * mShedBone, mBoneIndiciesValid (so the bone table is looked up again), mBurstStrength and the lean side mLeanSide.
  * When the stored player flag (mIsPlayer) no longer matches
- * whether the rider has a view (mViewIndex >= 0) it re-tunes the emitters with cDynamicSprayFX_tuneBurstEmitters; then it picks the
- * emitters for the rider's detail level (cDynamicSprayFX_selectEmittersForLOD). The cDynamicSprayFX constructor and cRiderHandler_resetRiderFX
+ * whether the rider has a view (mViewIndex >= 0) it re-tunes the emitters with cDynamicSprayFX::tuneBurstEmitters; then it picks the
+ * emitters for the rider's detail level (cDynamicSprayFX::selectEmittersForLOD). The cDynamicSprayFX constructor and cRiderHandler::resetRiderFX
  * (on cRiderHandler + 0xB40) call it.
  */
 void cDynamicSprayFX::reset()
@@ -872,7 +872,7 @@ void cDynamicSprayFX::reset()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_reinitEmitters);
+INCLUDE_ASM("visualfx/dynamicsprayfx", reinitEmitters__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 /**
  * Re-initialises the ten spray emitters from their spray settings and clears the re-init flag (mbReinitEmitters).
@@ -892,7 +892,7 @@ void cDynamicSprayFX::reinitEmitters()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_lookUpBones);
+INCLUDE_ASM("visualfx/dynamicsprayfx", lookUpBones__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 /**
  * Looks up the 30 rider bones the spray effect uses and marks the table as filled (mBoneIndiciesValid = 1).
@@ -900,7 +900,7 @@ INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_lookUpBones);
  * Stores cAnimModel_getBoneSkelIndex results for the rider's mAnimModel into the 0x78-byte table mBoneIndicies: shins,
  * feet, thighs, hips, spine, neck, clavicles, biceps, forearms and hands by name ("shinleft_b", "footleft_b", ...).
  * Entries 0-14 and 15-29 repeat the leg, hip and spine bones; entry 12 is "handright_b" between left-arm bones,
- * possibly a slip. cDynamicSprayFX_update calls it while mBoneIndiciesValid is 0.
+ * possibly a slip. cDynamicSprayFX::update calls it while mBoneIndiciesValid is 0.
  */
 void cDynamicSprayFX::lookUpBones()
 {
@@ -942,7 +942,7 @@ void cDynamicSprayFX::lookUpBones()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_update);
+INCLUDE_ASM("visualfx/dynamicsprayfx", update__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 static inline t4Vector wakeRowF920(cRider* o, int k)
 {
@@ -955,20 +955,20 @@ static inline t4Vector wakeRowF920(cRider* o, int k)
  * Updates a rider's snow spray effect for this frame: samples the rider's state, then runs each enabled emitter's
  * update.
  *
- * Re-initialises the emitters when +0x60 is set (cDynamicSprayFX_reinitEmitters) and looks up the bones while +0x80 is 0
- * (cDynamicSprayFX_lookUpBones). Sets the lean side +0x12C to +-1 from PressMode, the layer-2 animation (23..28, 37, 38) and
+ * Re-initialises the emitters when +0x60 is set (cDynamicSprayFX::reinitEmitters) and looks up the bones while +0x80 is 0
+ * (cDynamicSprayFX::lookUpBones). Sets the lean side +0x12C to +-1 from PressMode, the layer-2 animation (23..28, 37, 38) and
  * IsRidingFakie, or 0; +0xB4 = -mSlewed[0].cur * (1 - |mSlewed[3].cur|), negated when riding fakie; +0xB8 the speed
  * (length of kRiderVt_getVelocity's vector), +0xBC its absolute value and +0xC0 the normalised mVelocity.
  *
- * The spray flag +0xB0 is cleared in motion states 1, 2 and 4 (cRider_getMotionState), in control state 9, or when
+ * The spray flag +0xB0 is cleared in motion states 1, 2 and 4 (cRider::getMotionState), in control state 9, or when
  * mIsInNIS is set without (mHiddenNIS clear, mNISShowBoardVisualFX and mOnGroundNIS set). +0x30/+0x40/+0x50/+0xA0 get
  * rows 1, 2, 0 and 3 of
  * the mBoneBoardChild matrix; +0xD0 the SurfPropCache record for mSurfaceType. A sharp slow-down (speed drop * 60 above
- * 555.6 at a speed above 555.6, or at least 27.8 in the NIS case) reports a burst through cDynamicSprayFX_recordBurst. The emitters
- * are re-chosen (cDynamicSprayFX_selectEmittersForLOD) when mLOD changed, the colour (+0x90) becomes the doubled table colour for the rider
- * (as in cBoardWakeFX_createSeg) with alpha 1, and every emitter whose m_enabled is set runs its update: 0
- * cDynamicSprayFX_updateBoardSpray, 1 func_002E02B8, 3 cDynamicSprayFX_updateCarveSpray, 4 cDynamicSprayFX_updateHeadPuff, 5 cDynamicSprayFX_updateBurst, 7 cDynamicSprayFX_updateSkidSpray, 8 cDynamicSprayFX_updatePowderTrail,
- * 9 cDynamicSprayFX_updateBodyShed. cRiderHandler_updateRiderFX and cAI_update call it on cRiderHandler + 0xB40.
+ * 555.6 at a speed above 555.6, or at least 27.8 in the NIS case) reports a burst through cDynamicSprayFX::recordBurst. The emitters
+ * are re-chosen (cDynamicSprayFX::selectEmittersForLOD) when mLOD changed, the colour (+0x90) becomes the doubled table colour for the rider
+ * (as in cBoardWakeFX::createSeg) with alpha 1, and every emitter whose m_enabled is set runs its update: 0
+ * cDynamicSprayFX::updateBoardSpray, 1 func_002E02B8, 3 cDynamicSprayFX::updateCarveSpray, 4 cDynamicSprayFX::updateHeadPuff, 5 cDynamicSprayFX::updateBurst, 7 cDynamicSprayFX::updateSkidSpray, 8 cDynamicSprayFX::updatePowderTrail,
+ * 9 cDynamicSprayFX::updateBodyShed. cRiderHandler::updateRiderFX and cAI::update call it on cRiderHandler + 0xB40.
  */
 void cDynamicSprayFX::update()
 {
@@ -1069,7 +1069,7 @@ void cDynamicSprayFX::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_updateCarveSpray);
+INCLUDE_ASM("visualfx/dynamicsprayfx", updateCarveSpray__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 // PORT: g++ minimum operator (<?).
 static inline float wakeClampFE88(float v, float lo, float hi)
@@ -1289,7 +1289,7 @@ void cDynamicSprayFX::updateChunkSpray()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_updateBoardSpray);
+INCLUDE_ASM("visualfx/dynamicsprayfx", updateBoardSpray__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 static inline float wakeLimit0EE8()
 {
@@ -1301,7 +1301,7 @@ static inline float wakeLimit0EE8()
  *
  * Emits when spraying (+0xB0), the speed (+0xBC) is above 222.2, the surface record (+0xD0) flag +0x58 is set and the
  * word at the rider's +0x88C object + 0xA0 is clear. The emission point is 15 units ahead of the board (+0xA0 plus
- * +0x30 * 15), scattered by cDynamicSprayFX_scatterEmitPosition; the velocity mixes the rider velocity and mGroundNormal with settings set 0
+ * +0x30 * 15), scattered by cDynamicSprayFX::scatterEmitPosition; the velocity mixes the rider velocity and mGroundNormal with settings set 0
  * (+0x2C, +0xD8..+0xE0), the last scaled by the speed. Otherwise the emitter is updated with nothing to emit.
  */
 void cDynamicSprayFX::updateBoardSpray()
@@ -1324,7 +1324,7 @@ void cDynamicSprayFX::updateBoardSpray()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_initHeadPuff);
+INCLUDE_ASM("visualfx/dynamicsprayfx", initHeadPuff__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 // PORT: the seed is reinterpreted as a float in [1,2) through memory (type pun).
 static inline float wakeRand10B8()
@@ -1337,7 +1337,7 @@ static inline float wakeRand10B8()
  * Initialises the head-puff timing: blink on (+0x18 = 1), timer (+0x20) 0 and the period (+0x24) 0.4 to 0.5 s at
  * random.
  *
- * Nothing in the retail code references it; cDynamicSprayFX_updateHeadPuff runs the puffs from these fields.
+ * Nothing in the retail code references it; cDynamicSprayFX::updateHeadPuff runs the puffs from these fields.
  */
 void cDynamicSprayFX::initHeadPuff()
 {
@@ -1348,7 +1348,7 @@ void cDynamicSprayFX::initHeadPuff()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_updateHeadPuff);
+INCLUDE_ASM("visualfx/dynamicsprayfx", updateHeadPuff__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 struct sVec1120 {
     float x, y, z, w;
@@ -1579,7 +1579,7 @@ off:
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_updateBurst);
+INCLUDE_ASM("visualfx/dynamicsprayfx", updateBurst__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 static inline float wakeClamp1598(float v, float lo, float hi)
 {
@@ -1704,7 +1704,7 @@ void cDynamicSprayFX::updateBurst()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_updateSkidSpray);
+INCLUDE_ASM("visualfx/dynamicsprayfx", updateSkidSpray__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -1784,7 +1784,7 @@ void cDynamicSprayFX::updateSkidSpray()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_updatePowderTrail);
+INCLUDE_ASM("visualfx/dynamicsprayfx", updatePowderTrail__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 static inline float wakeClamp1F70(float v, float lo, float hi)
 {
@@ -1814,7 +1814,7 @@ static inline t4Vector* wakeVel1F70(cDynamicSprayFX* spray)
  * While spraying (+0xB0) with a surface record level (+0xD0, +0x5C) of at least 0.01 the level +0x10 rises by 0.01 a
  * frame up to that value and nothing is emitted that frame; otherwise it falls by 1/60. It drops to 0 when the speed
  * (+0xBC) is below 277.8 or, not spraying, the velocity's z is below -3333.3. With a positive level it emits at the
- * board (+0xA0, scattered by cDynamicSprayFX_scatterEmitPosition) with alpha level * 1.25 (faded as the rider falls), velocity from the rider
+ * board (+0xA0, scattered by cDynamicSprayFX::scatterEmitPosition) with alpha level * 1.25 (faded as the rider falls), velocity from the rider
  * velocity and +0x30 with settings set 8 (+0x2C, +0x818..+0x820).
  */
 void cDynamicSprayFX::updatePowderTrail()
@@ -1850,7 +1850,7 @@ void cDynamicSprayFX::updatePowderTrail()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_updateBodyShed);
+INCLUDE_ASM("visualfx/dynamicsprayfx", updateBodyShed__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 static inline float wakeClamp2260(float v, float lo, float hi)
 {
@@ -1916,7 +1916,7 @@ void cDynamicSprayFX::updateBodyShed()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_recordBurst);
+INCLUDE_ASM("visualfx/dynamicsprayfx", recordBurst__15cDynamicSprayFXP8t4VectorT1iif);
 #ifdef SKIP_ASM
 static inline int Carving_23E0(cRider* r)
 {
@@ -1930,8 +1930,8 @@ static inline int Carving_23E0(cRider* r)
  * +0x124) from the stored point (+0xF0), or the rider is in the NIS state that allows a trail (mIsInNIS set,
  * mHiddenNIS clear, mNISShowBoardVisualFX and mOnGroundNIS set). It then stores the strength (doubled when
  * @p isSlowdown is 0), @p pos (+0xF0), @p dir
- * (+0x100), @p surfaceType (+0x110) and @p isSlowdown (+0x114). cDynamicSprayFX_update reports slow-downs with @p isSlowdown = 1; cRiderHandler_recordSprayBurst (wipeout
- * impacts) passes 0. cDynamicSprayFX_updateBurst plays the burst.
+ * (+0x100), @p surfaceType (+0x110) and @p isSlowdown (+0x114). cDynamicSprayFX::update reports slow-downs with @p isSlowdown = 1; cRiderHandler::recordSprayBurst (wipeout
+ * impacts) passes 0. cDynamicSprayFX::updateBurst plays the burst.
  *
  * @param pos  the burst position
  * @param dir  the burst direction (the surface normal)
@@ -1962,14 +1962,14 @@ void cDynamicSprayFX::recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType,
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_render);
+INCLUDE_ASM("visualfx/dynamicsprayfx", render__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 /**
  * Draws a rider's snow spray: renders each enabled emitter that has live particles, when the rider is on screen.
  *
  * Does nothing unless the rider's mIsOnScreen is set. Of the ten mEmitters it renders those whose m_enabled is
  * set and whose m_enabledCount is positive, with cDynamicColourEmitter_render mode 7.
- * cRiderHandler_renderRiderFX and cAI_render call it on cRiderHandler + 0xB40.
+ * cRiderHandler::renderRiderFX and cAI::render call it on cRiderHandler + 0xB40.
  */
 void cDynamicSprayFX::render()
 {
@@ -1986,15 +1986,15 @@ void cDynamicSprayFX::render()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_selectEmittersForLOD);
+INCLUDE_ASM("visualfx/dynamicsprayfx", selectEmittersForLOD__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 /**
  * Chooses which spray emitters run for the rider's detail level (mLOD), which it also stores in its own mLOD.
  *
  * Sets m_enabled of each of the ten mEmitters. Level 0: emitters 0, 5 and 6 on, 4 on for a player (mIsPlayer) or in
  * an NIS (mIsInNIS), 1, 2, 3, 7, 8 and 9 on for a player. Level 1: 0, 5 and 6 on, 1, 2, 3, 7 and 8 for a player, 4 and
- * 9 off. Other levels: 5 on, 6 for a player, the rest off. cDynamicSprayFX_reset and cDynamicSprayFX_update (when mLOD
- * changes) call it.
+ * 9 off. Other levels: 5 on, 6 for a player, the rest off. cDynamicSprayFX::reset and cDynamicSprayFX::update (when
+ * mLOD changes) call it.
  */
 void cDynamicSprayFX::selectEmittersForLOD()
 {
@@ -2047,7 +2047,7 @@ void cDynamicSprayFX::selectEmittersForLOD()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/dynamicsprayfx", cDynamicSprayFX_tuneBurstEmitters);
+INCLUDE_ASM("visualfx/dynamicsprayfx", tuneBurstEmitters__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 // A spray setting record starts with its emitter's tParticleData (0xD8 bytes; the 4 velocity scales follow).
 static inline tParticleData* sprayParticleData(sSprayParams* params)
@@ -2062,7 +2062,7 @@ static inline tParticleData* sprayParticleData(sSprayParams* params)
  * SizeR, SizeFinal) of spray settings 5 and 6 (mSprayData) to 55, 25, 170 and 30, 20, 60 for a player, or 24.75, 5,
  * 76.5 and 19.5, 8, 39 otherwise, then re-initialises emitters 5
  * and 6 (setupEmitter) with their settings and their m_emitter.SeedX0. The cDynamicSprayFX constructor and
- * cDynamicSprayFX_reset call it.
+ * cDynamicSprayFX::reset call it.
  *
  */
 void cDynamicSprayFX::tuneBurstEmitters()

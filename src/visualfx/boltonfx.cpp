@@ -35,7 +35,7 @@ INCLUDE_ASM("visualfx/boltonfx", cBoltOnFXInterface_cBoltOnFXInterface);
  *
  * g++ installs the vtable cBoltOnFXInterface_vtbl at +0xC4; the set starts dirty, with the rider and the
  * attached-emitter owner and no character id; the 15 entries (emitter index, item, kind) are constructed, then
- * emptied by clearEntries. cRider_cRider builds it on 200 bytes with the rider's mAttachedEmitterFX and stores it as
+ * emptied by clearEntries. cRider::cRider builds it on 200 bytes with the rider's mAttachedEmitterFX and stores it as
  * mBoltOnFX.
  *
  * @param rider  the rider
@@ -185,7 +185,7 @@ struct sLensItem_CCB8 {
  * rest.
  *
  * Finds the character record: for a rider (+0x4) cBEBoltInterface_getRiderCharProfile with its kRiderVt_getAIIndex and the id from
- * cRider_getCheatIdentity (cRider_getIdentity below 10); for a front-end character (+0x8) cBEBoltInterface_getCharProfile with the
+ * cRider::getCheatIdentity (cRider::getIdentity below 10); for a front-end character (+0x8) cBEBoltInterface_getCharProfile with the
  * current UI state's +0x44 and the id. Then walks the character's 0x38-byte bolt definitions (cBEBoltDB_getNumCharBolts count,
  * cBEBoltDB_getCharBolts) and, for each one with a kind (+0x11, not -1) whose part is fitted (the record's table at +0x288 for
  * slot +0x4; normal characters below 10 also need flag 0x10), marks cBoltOnFXInterface_findOrCreateEntry's entry for each of its two items
@@ -274,7 +274,7 @@ INCLUDE_ASM("visualfx/boltonfx", cBoltOnFXInterface_updateIfDirty);
 /**
  * Rebuilds a bolt-on effect set (cBoltOnFXInterface_rebuild) when it is marked dirty (+0x0).
  *
- * cRider_updateSplitMiscFX and cFERider_update call it each frame.
+ * cRider::updateSplitMiscFX and cFERider_update call it each frame.
  */
 void cBoltOnFXInterface::updateIfDirty()
 {

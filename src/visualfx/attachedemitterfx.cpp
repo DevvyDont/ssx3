@@ -29,7 +29,7 @@
 
 #ifdef SKIP_ASM
 extern int D_004A3AFC;
-// A bone matrix as cAttachedEmitterFX_update (below) reads it; cPunchFX_update uses t4Matrix.
+// A bone matrix as cAttachedEmitterFX_update (below) reads it; cPunchFX::update uses t4Matrix.
 struct sMat_1150 {
     t4vect r[4];
 };
@@ -545,7 +545,7 @@ INCLUDE_ASM("visualfx/attachedemitterfx", cAttachedEmitterFX_render);
  *
  * Each used slot of the 10 (mEmitters) is drawn only when mRider is on screen (mIsOnScreen) or mFERider is shown
  * (mVisible). The draw layer is 7, or for a front-end rider its mDrawLayer + 1, or 22 when that layer is negative.
- * cRider's cRider_renderAttachedEmitterFX and cFERider_render call it.
+ * cRider's cRider::renderAttachedEmitterFX and cFERider_render call it.
  */
 void cAttachedEmitterFX::render()
 {

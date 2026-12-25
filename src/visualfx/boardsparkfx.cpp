@@ -21,7 +21,7 @@
 //100%
 INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX_cBoardSparkFX);
 #ifdef SKIP_ASM
-extern "C" void cBoardSparkFX_reset(cBoardSparkFX* self);
+extern "C" void reset__13cBoardSparkFX(cBoardSparkFX* self);
 
 struct sBsVec4 {
     float x, y, z, w;
@@ -62,7 +62,7 @@ struct sBsElem {
  *
  * It creates the emitter (0x210 bytes), its particle settings (0xD8 bytes: brown grit, probably with gravity
  * -800) and the glow object (0x150 bytes, set up through tParticleEmitter_init and related calls). It hands the
- * settings to the emitter, then resets the render states (cBoardSparkFX_reset).
+ * settings to the emitter, then resets the render states (cBoardSparkFX::reset).
  */
 cBoardSparkFX::cBoardSparkFX()
 {
@@ -165,7 +165,7 @@ cBoardSparkFX::~cBoardSparkFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX_reset);
+INCLUDE_ASM("visualfx/boardsparkfx", reset__13cBoardSparkFX);
 #ifdef SKIP_ASM
 // Render-state field setters (mask, shift, value) on words 1 and 2 of a draw state's m_bitGroups, as the unit's other
 // effects write them.
@@ -552,7 +552,7 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX_render);
+INCLUDE_ASM("visualfx/boardsparkfx", render__13cBoardSparkFX);
 #ifdef SKIP_ASM
 struct sVec4_B478 {
     float x, y, z, w;

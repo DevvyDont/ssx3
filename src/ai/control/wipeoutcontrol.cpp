@@ -34,7 +34,7 @@ const float kWipeoutRecoverDecayRate = 0.25019175f;     // and a second empties 
 extern int kAnimIDInvalid_ai;       // a packed tAnimID
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_gainFocus);
+INCLUDE_ASM("ai/control/wipeoutcontrol", gainFocus__15cWipeoutControl13eControlState);
 #ifdef SKIP_ASM
 void cWipeoutControl::gainFocus(eControlState prev)
 {
@@ -59,7 +59,7 @@ void cWipeoutControl::gainFocus(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_update);
+INCLUDE_ASM("ai/control/wipeoutcontrol", update__15cWipeoutControlRC11tWipeoutCmd);
 #ifdef SKIP_ASM
 void cWipeoutControl::update(const tWipeoutCmd& cmd)
 {
@@ -108,7 +108,7 @@ void cWipeoutControl::update(const tWipeoutCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_updateLaunch);
+INCLUDE_ASM("ai/control/wipeoutcontrol", updateLaunch__15cWipeoutControl);
 #ifdef SKIP_ASM
 /** Lets the hit play out, then throws the rider (and his board, if he loses it) on as the animation moved them. */
 void cWipeoutControl::updateLaunch()
@@ -157,7 +157,7 @@ void cWipeoutControl::updateLaunch()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_updateGround);
+INCLUDE_ASM("ai/control/wipeoutcontrol", updateGround__15cWipeoutControl);
 #ifdef SKIP_ASM
 /** 0 up to 0, 1 from maxX on, linear in between. */
 static inline float rampStepFromZero(float maxX, float x)
@@ -235,7 +235,7 @@ void cWipeoutControl::updateGround()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_updateAir);
+INCLUDE_ASM("ai/control/wipeoutcontrol", updateAir__15cWipeoutControl);
 #ifdef SKIP_ASM
 /** Flies till he hits the ground. Head on into flat snow he sticks in it. A full meter lands him on his board. */
 void cWipeoutControl::updateAir()
@@ -293,7 +293,7 @@ void cWipeoutControl::updateAir()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_updateRecover);
+INCLUDE_ASM("ai/control/wipeoutcontrol", updateRecover__15cWipeoutControl);
 #ifdef SKIP_ASM
 /** Gets up, then rides on: on the ground in cruise, in the air as if he had just jumped. */
 void cWipeoutControl::updateRecover()
@@ -321,7 +321,7 @@ void cWipeoutControl::updateRecover()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_updateStuck);
+INCLUDE_ASM("ai/control/wipeoutcontrol", updateStuck__15cWipeoutControl);
 #ifdef SKIP_ASM
 void cWipeoutControl::updateStuck()
 {
@@ -334,7 +334,7 @@ void cWipeoutControl::updateStuck()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_playWipeoutHitTransitionAnim);
+INCLUDE_ASM("ai/control/wipeoutcontrol", playWipeoutHitTransitionAnim__15cWipeoutControl);
 #ifdef SKIP_ASM
 /** From the hit to the way it throws him, in the air or on the ground. */
 void cWipeoutControl::playWipeoutHitTransitionAnim()
@@ -387,7 +387,7 @@ void cWipeoutControl::playWipeoutHitTransitionAnim()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_playWipeoutAirAnim);
+INCLUDE_ASM("ai/control/wipeoutcontrol", playWipeoutAirAnim__15cWipeoutControl);
 #ifdef SKIP_ASM
 /** Off the ground again: the same way through the air. */
 void cWipeoutControl::playWipeoutAirAnim()
@@ -422,7 +422,7 @@ void cWipeoutControl::playWipeoutAirAnim()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_playWipeoutGroundAnim);
+INCLUDE_ASM("ai/control/wipeoutcontrol", playWipeoutGroundAnim__15cWipeoutControl);
 #ifdef SKIP_ASM
 /** Onto the ground: the same way over the snow. */
 void cWipeoutControl::playWipeoutGroundAnim()
@@ -455,7 +455,7 @@ void cWipeoutControl::playWipeoutGroundAnim()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_playWipeoutAirRecoverAnim);
+INCLUDE_ASM("ai/control/wipeoutcontrol", playWipeoutAirRecoverAnim__15cWipeoutControl);
 #ifdef SKIP_ASM
 void cWipeoutControl::playWipeoutAirRecoverAnim()
 {
@@ -479,7 +479,7 @@ void cWipeoutControl::playWipeoutAirRecoverAnim()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_playWipeoutGroundRecoverAnim);
+INCLUDE_ASM("ai/control/wipeoutcontrol", playWipeoutGroundRecoverAnim__15cWipeoutControl);
 #ifdef SKIP_ASM
 void cWipeoutControl::playWipeoutGroundRecoverAnim()
 {
@@ -507,7 +507,7 @@ void cWipeoutControl::playWipeoutGroundRecoverAnim()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_playWipeoutStuckAnim);
+INCLUDE_ASM("ai/control/wipeoutcontrol", playWipeoutStuckAnim__15cWipeoutControl);
 #ifdef SKIP_ASM
 /** Lies face down. The rider moves to where that animation begins, so that his hips stay where they are. */
 void cWipeoutControl::playWipeoutStuckAnim()
@@ -529,7 +529,7 @@ void cWipeoutControl::playWipeoutStuckAnim()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_playWipeoutGroundImpactAnim);
+INCLUDE_ASM("ai/control/wipeoutcontrol", playWipeoutGroundImpactAnim__15cWipeoutControl);
 #ifdef SKIP_ASM
 void cWipeoutControl::playWipeoutGroundImpactAnim()
 {
@@ -544,7 +544,7 @@ void cWipeoutControl::playWipeoutGroundImpactAnim()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_chooseTumbleAnimRate);
+INCLUDE_ASM("ai/control/wipeoutcontrol", chooseTumbleAnimRate__15cWipeoutControl);
 #ifdef SKIP_ASM
 /**
  * Lets the tumble turn as fast as the wipeout motion does (one tumble is one turn), and at twice the speed once he may
@@ -569,7 +569,7 @@ float cWipeoutControl::chooseTumbleAnimRate()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_loseFocus);
+INCLUDE_ASM("ai/control/wipeoutcontrol", loseFocus__15cWipeoutControl13eControlState);
 #ifdef SKIP_ASM
 /** Every other fall the rider has something to say about it. */
 void cWipeoutControl::loseFocus(eControlState next)
@@ -583,7 +583,7 @@ void cWipeoutControl::loseFocus(eControlState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_writeToReplayFrame);
+INCLUDE_ASM("ai/control/wipeoutcontrol", writeToReplayFrame__15cWipeoutControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cWipeoutControl::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -592,7 +592,7 @@ void cWipeoutControl::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_readFromReplayFrame);
+INCLUDE_ASM("ai/control/wipeoutcontrol", readFromReplayFrame__15cWipeoutControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cWipeoutControl::readFromReplayFrame(cReplayFramePtr* data)
 {

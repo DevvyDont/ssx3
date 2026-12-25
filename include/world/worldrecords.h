@@ -227,7 +227,7 @@ CHECK_SIZE(tSplineSegmentRecord, 0x90);
 // A spline (On Tour tSplineRecord : _tPSPSplineRecord, 0x30; same layout). Its segments follow it ([U]
 // cChunkResolve_resolveSpline's first segment is this + 0x30).
 struct tSplineRecord {
-    unsigned int m_RID;             // 0x00 [O] tResourceID; [U] cRailslideMotion_step stores it as the rail's SplineID
+    unsigned int m_RID;             // 0x00 [O] tResourceID; [U] cRailslideMotion::step stores it as the rail's SplineID
     tf3Vector m_fvMin;              // 0x04 [O]; [U] cSpline_isVisible culls the box m_fvMin .. m_fvMax (w = 1)
     tf3Vector m_fvMax;              // 0x10 [O]; [U] ditto
     int m_iFlags;                   // 0x1C [O]; [U] cWScriptCacheEntry_resolve stores it (tSplineData::Flags); the
@@ -414,13 +414,13 @@ CHECK_SIZE(tCollideModelRecord, 0x10);
 
 // One entry of the per-mesh table that follows a tCollideRecord (tCollideRecord::Surfaces; the struct and its names are
 // ours, On Tour has no type for it). Size 0xC: [U] every reader steps it by 12 per mesh (cRider_doObjectCollision,
-// cRider_objectIntersect, cFlexBridgeNode_intersect, the instance part walk in intersect/worldsphtree).
+// cRider::objectIntersect, cFlexBridgeNode_intersect, the instance part walk in intersect/worldsphtree).
 struct tCollideSurface {
     float Bounce;                   // 0x0 (name ours) [U] cRider_doObjectCollision: 0 = the rider only bumps
-                                    //     (cRider_doBump), else the rebound strength
+                                    //     (cRider::doBump), else the rebound strength
     float Grip;                     // 0x4 (name ours) [U] cRider_doObjectCollision clamps it to 0..1 and scales the
                                     //     rebound by it
-    unsigned short Flags;           // 0x8 (name ours) [U] cRider_objectIntersect: bit 0 with a nonzero Bounce makes
+    unsigned short Flags;           // 0x8 (name ours) [U] cRider::objectIntersect: bit 0 with a nonzero Bounce makes
                                     //     the hit a wall, preferred over other hits
     short Stype;                    // 0xA (name ours, as tIntersectInfo::Stype) [U] the mesh's surface type:
                                     //     cFlexBridgeNode_intersect copies it into tIntersectInfo::Stype; -1 for a part

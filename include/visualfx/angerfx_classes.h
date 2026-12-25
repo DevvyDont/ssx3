@@ -51,7 +51,7 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
 
 extern char str_cAngerFX[];
 
-extern "C" void cAngerFX_clearViewState_erFX(void* self) __asm__("cAngerFX_clearViewState");
+extern "C" void cAngerFX_clearViewState_erFX(void* self) __asm__("clearViewState__8cAngerFX");
 
 struct cAngerPart_ang {
     char data[0x2C];

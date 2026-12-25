@@ -36,19 +36,19 @@ public:
 #endif /* RETAIL_VTABLES */
     ~cPlayer();
 
-    virtual void getControlCmd(tControlCmd& cmd) __asm__("cPlayer_getControlCmd");
-    virtual void writeToReplayFrame(cReplayFramePtr* data) __asm__("cPlayer_writeToReplayFrame__FPv");
-    virtual void readFromReplayFrame(cReplayFramePtr* data) __asm__("cPlayer_readFromReplayFrame__FPv");
-    virtual void vibrationReset() __asm__("cPlayer_vibrationReset__FPv");
-    virtual void vibrationBump(float val) __asm__("cPlayer_vibrationBump");
-    virtual void vibrationRumble(float val) __asm__("cPlayer_vibrationRumble__FPvf");
-    virtual void vibrationUpdate() __asm__("cPlayer_vibrationUpdate");
-    virtual float scorePath(cAIPath* path) __asm__("cPlayer_scorePath__FPv");
+    virtual void getControlCmd(tControlCmd& cmd);
+    virtual void writeToReplayFrame(cReplayFramePtr* data);
+    virtual void readFromReplayFrame(cReplayFramePtr* data);
+    virtual void vibrationReset();
+    virtual void vibrationBump(float val);
+    virtual void vibrationRumble(float val);
+    virtual void vibrationUpdate();
+    virtual float scorePath(cAIPath* path);
 
-    void setInput(cInput* input, cPadDevice* device) __asm__("cPlayer_setInput");
-    cInput* getInput() __asm__("cPlayer_getInput");
-    int getGrabHeld() __asm__("cPlayer_getGrabHeld");
-    int getUberGrindHeld() __asm__("cPlayer_getUberGrindHeld");
+    void setInput(cInput* input, cPadDevice* device);
+    cInput* getInput();
+    int getGrabHeld();
+    int getUberGrindHeld();
 };
 
 CHECK_OFFSET(cPlayer, Input, 0xDF0);

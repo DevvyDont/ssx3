@@ -81,7 +81,8 @@ extern "C" void* cBE_getBE();
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBEEconInterface_getCollectableCash(void* self, int level);
-extern "C" void cRider_flagEventAddCollectible(void* rider, int level, int money);
+extern "C" void cRider_flagEventAddCollectible(void* rider, int level, int money)
+    __asm__("flagEventAddCollectible__6cRiderii");
 extern "C" void* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);
 extern "C" int PcNetFreeRideRiderLocation(int rider, int next);   // pc/net/freeride.cpp

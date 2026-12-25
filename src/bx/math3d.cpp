@@ -365,7 +365,7 @@ INCLUDE_ASM("bx/math3d", tquat_prerotateto);
  *
  * Same as tquat_rotateto (axis = @p fromVec x @p toVec, nothing when it is zero length, angle from func_0031C128 of
  * the clamped length, pi minus it for a negative dot product, half-angle sine and cosine from fSinCos), but the
- * rotation goes on the left: *quat = rotation * *quat. cRider_alignRiderAxis uses it.
+ * rotation goes on the left: *quat = rotation * *quat. cRider::alignRiderAxis uses it.
  *
  * @param quat  the quaternion to rotate, in place
  * @param fromVec  the starting direction

@@ -30,11 +30,11 @@ class cNaturalAirControl : public cNaturalAirControlState, virtual public cRider
 public:
     char pad_18[0x8];
 
-    void gainFocus(eControlState prev) __asm__("cNaturalAirControl_gainFocus");
-    void update(const tNaturalAirCmd& cmd) __asm__("cNaturalAirControl_update");
+    void gainFocus(eControlState prev);
+    void update(const tNaturalAirCmd& cmd);
     void loseFocus(eControlState next) __asm__("cNaturalAirControl_loseFocus");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cNaturalAirControl_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cNaturalAirControl_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
 
     // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
 #if !RETAIL_VTABLES

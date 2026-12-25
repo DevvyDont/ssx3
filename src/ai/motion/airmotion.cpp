@@ -43,7 +43,7 @@ void cAirMotion::gainFocus(eMotionState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/airmotion", cAirMotion_loseFocus__FPv);
+INCLUDE_ASM("ai/motion/airmotion", loseFocus__10cAirMotion12eMotionState);
 #ifdef SKIP_ASM
 void cAirMotion::loseFocus(eMotionState next)
 {
@@ -51,7 +51,7 @@ void cAirMotion::loseFocus(eMotionState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/airmotion", cAirMotion_step);
+INCLUDE_ASM("ai/motion/airmotion", step__10cAirMotion);
 #ifdef SKIP_ASM
 /**
  * Flies one tick of the predicted path. Once the predictor has found the landing, the rider turns to meet it: the up
@@ -94,7 +94,7 @@ void cAirMotion::step()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/airmotion", cAirMotion_resolve);
+INCLUDE_ASM("ai/motion/airmotion", resolve__10cAirMotion);
 #ifdef SKIP_ASM
 /**
  * Lands the rider when the board meets a surface it moves into: takes over the ground's frame, takes the speed into it
@@ -273,7 +273,7 @@ void cAirMotion::resolve()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/airmotion", cAirMotion_intersectBoard);
+INCLUDE_ASM("ai/motion/airmotion", intersectBoard__10cAirMotionR14tIntersectInfo);
 #ifdef SKIP_ASM
 /**
  * The surface under the board, on a line of 2 m each way along the rider's up axis.
@@ -299,7 +299,7 @@ float cAirMotion::intersectBoard(tIntersectInfo& ti)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/airmotion", cAirMotion_chooseFakieLandAnim);
+INCLUDE_ASM("ai/motion/airmotion", chooseFakieLandAnim__10cAirMotionf);
 #ifdef SKIP_ASM
 /** @param normSpeed  the speed along the ground's normal, negative into the ground */
 void cAirMotion::chooseFakieLandAnim(float normSpeed)
@@ -314,7 +314,7 @@ void cAirMotion::chooseFakieLandAnim(float normSpeed)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/airmotion", cAirMotion_chooseLandAnim);
+INCLUDE_ASM("ai/motion/airmotion", chooseLandAnim__10cAirMotionf);
 #ifdef SKIP_ASM
 /** @param normSpeed  the speed along the ground's normal, negative into the ground */
 void cAirMotion::chooseLandAnim(float normSpeed)
@@ -337,7 +337,7 @@ void cAirMotion::chooseLandAnim(float normSpeed)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/airmotion", cAirMotion_checkTerrainCollisions);
+INCLUDE_ASM("ai/motion/airmotion", checkTerrainCollisions__10cAirMotionR8t4Vector);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -380,7 +380,7 @@ bool cAirMotion::checkTerrainCollisions(t4Vector& terrainNorm)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/airmotion", cAirMotion_writeToReplayFrame);
+INCLUDE_ASM("ai/motion/airmotion", writeToReplayFrame__10cAirMotionP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cAirMotion::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -390,7 +390,7 @@ void cAirMotion::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/airmotion", cAirMotion_readFromReplayFrame);
+INCLUDE_ASM("ai/motion/airmotion", readFromReplayFrame__10cAirMotionP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cAirMotion::readFromReplayFrame(cReplayFramePtr* data)
 {

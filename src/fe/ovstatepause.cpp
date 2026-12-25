@@ -1467,13 +1467,13 @@ void cOVState_PAUSE_ONLINE_ERROR::displayPingReceived()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_doContinueCancel);
 #ifdef SKIP_ASM
-extern "C" void cAI_finishRemotePlayer(void* p);
+extern "C" void finishRemotePlayer__3cAI(void* p);
 
 /**
  * Online pause error overlay: continues the race without the lost player, or quits it.
  *
  * Pops the overlay off the UI stack and sets this state's transition bits; widget id eOptionContinue (its mMiscData)
- * finishes the remote player with cAI_finishRemotePlayer and restores the previous pause flags from the pause stack,
+ * finishes the remote player with cAI::finishRemotePlayer and restores the previous pause flags from the pause stack,
  * any other widget exits the game with cGame_exit(0).
  *
  * @param item  the widget that was selected
@@ -1485,7 +1485,7 @@ void cOVState_PAUSE_ONLINE_ERROR::doContinueCancel(cUIThing* item, unsigned int 
     mAttrState = (mAttrState & ~0x3F00) | 0x780;
     switch (item->mMiscData) {
     case eOptionContinue:
-        cAI_finishRemotePlayer(SSXApp->Game->AI);
+        finishRemotePlayer__3cAI(SSXApp->Game->AI);
         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
         break;
     case eOptionCancel:
@@ -1503,7 +1503,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_setContinueOptionVisi
  * Shows or hides the "continue racing" choice of the online-error screen.
  *
  * Text_ContinueGame gets kT_OVRContinueRacing, is static while hidden (slot 8, setStatic), takes
- * visibility @p visible and choice 4, which cOVState_PAUSE_ONLINE_ERROR_doContinueCancel answers with cAI_finishRemotePlayer. When shown,
+ * visibility @p visible and choice 4, which cOVState_PAUSE_ONLINE_ERROR_doContinueCancel answers with cAI::finishRemotePlayer. When shown,
  * "Menu" selects row 0.
  *
  * @param visible  nonzero to show the option (On Tour bVisible)

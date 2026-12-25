@@ -25,7 +25,7 @@ INCLUDE_ASM("visualfx/angerfx", cAngerFX_cAngerFX);
 /**
  * Constructs an anger effect: allocates its two 0x2C-byte parts tagged "cAngerFX" and clears them.
  *
- * cAngerFX_clearViewState() fills the 0x58 bytes of the parts with zeros. In this unit's model the class derives
+ * cAngerFX::clearViewState() fills the 0x58 bytes of the parts with zeros. In this unit's model the class derives
  * virtually from cRider, so g++ also builds that base when constructing the complete object.
  */
 cAngerFX_ang::cAngerFX_ang()
@@ -39,7 +39,7 @@ cAngerFX_ang::cAngerFX_ang()
 __asm__(".globl cAngerFX_cAngerFX\n.type cAngerFX_cAngerFX,@function\ncAngerFX_cAngerFX = __12cAngerFX_angi\n.size cAngerFX_cAngerFX,0x180\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("__12cRiderVb_agf = cRider_cRider\n"
+__asm__("__12cRiderVb_agf = __6cRider\n"
         "_vt$12cAngerFX_ang$13cRiderVbC_agf = cAngerFX_cScriptObject_vtbl\n"
         "_vt$12cAngerFX_ang$14cRiderVbBC_agf = cRider_cScriptObjRider_vtbl\n"
         "_vt$12cAngerFX_ang$12cRiderVb_agf = cAngerFX_cRider_vtbl\n");
@@ -94,15 +94,15 @@ cAngerFX::~cAngerFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/angerfx", cAngerFX_clearViewState);
+INCLUDE_ASM("visualfx/angerfx", clearViewState__8cAngerFX);
 #ifdef SKIP_ASM
 extern "C" void* MEM_fill(void* dst, int c, int n);
 
 /**
  * Clears an anger effect's per-view state: fills the 0x58 bytes of its two 0x2C-byte parts (+0x4) with zeros.
  *
- * Calls MEM_fill. The cAngerFX constructor, cRiderHandler_resetRiderFX and cRiderHandler_readFromReplayFrame call it on
- * the cAngerFX at cRiderHandler + 0xAF0.
+ * Calls MEM_fill. The cAngerFX constructor, cRiderHandler::resetRiderFX and cRiderHandler::readFromReplayFrame call it
+ * on the cAngerFX at cRiderHandler + 0xAF0.
  */
 void cAngerFX::clearViewState()
 {
@@ -194,7 +194,7 @@ static inline sPlayers_2D4C08* players_2D4C08()
  * aggression 4 or more while +0x20 is 0) and +0x28 (mod 24, restarted when the aggression rises, forced to 0 while
  * either other counter runs). The glow scales +0x14 and +0x18 become the level times the products of the tables
  * D_00488EA0/D_00488FF0/D_004890F0 and D_00488F48/D_00489070/D_00489150 indexed by the three counters.
- * cRiderHandler_updateRiderFX and cAI_update call it on cRiderHandler + 0xAF0.
+ * cRiderHandler::updateRiderFX and cAI::update call it on cRiderHandler + 0xAF0.
  */
 extern "C" void cAngerFX_update(sAnger_2D4C08* self)
 {
@@ -349,8 +349,8 @@ static inline void rsSetB_2D5048(sGfx_2D5048* g, int mask, int shift, int v)
  * Pushes a render state (copies the top state, then loads sDrawState_s_defaultDrawState), sets flag A bit 22 and its
  * low two bits to 2, clears flag B bits 10-28 and sets its bits 5-9 to 7, uses texture GrMan +0xFAC, and draws four
  * vertices (UVs 0..1; colour from the part's floats +0x8, +0xC, +0x10 times 255, alpha from +0x4 times 128 and the
- * fade) through GrMan's virtual slot 71 before popping the state. cRiderHandler_renderRiderFX and cAI_render call it on
- * cRiderHandler + 0xAF0.
+ * fade) through GrMan's virtual slot 71 before popping the state. cRiderHandler::renderRiderFX and cAI::render call it
+ * on cRiderHandler + 0xAF0.
  */
 extern "C" void cAngerFX_render(sAnger_2D4C08* self)
 {

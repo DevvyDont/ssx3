@@ -1743,7 +1743,7 @@ extern "C" int PcHook_freeroam_paths(int section)
  * Hook freeroam_track_start (cGFTrackStartState::gainFocus, its next state chosen; round FC). On the career's path the
  * game rides a course's location straight from the track start (kGFSM_Riding: the career's free roam passes through
  * the courses), and only the backcountry (14-16) goes through the event start. A multi-rider free ride on a course goes
- * the backcountry's way, EventStart (the riders' free-ride start: cAI_initFreeride, the replay's race start), PreEvent
+ * the backcountry's way, EventStart (the riders' free-ride start: cAI::initFreeride, the replay's race start), PreEvent
  * (the race layer's load barrier: every machine starts the session at one tick) and Gate (skipped in a free ride) to
  * Riding; without the barrier the race layer never started the session (no race ticks, no inputs, no rollback).
  * Round K2: a career world segment that starts at a station (the lodge door: Peak 1's station, location 17) likewise.

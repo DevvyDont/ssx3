@@ -53,7 +53,7 @@ struct sVt22_3680 {
     sVtEnt3680 e[22];
 } __attribute__((aligned(8)));
 
-extern "C" void cPlayerIndicatorFX_reset(cPlayerIndicatorFX* self);
+extern "C" void reset__18cPlayerIndicatorFX(cPlayerIndicatorFX* self);
 
 /**
  * Constructs a rider's player indicator (the light beam above another player) and resets its colours.
@@ -81,7 +81,7 @@ cPlayerIndicatorFX::~cPlayerIndicatorFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/playerindicatorfx", cPlayerIndicatorFX_reset);
+INCLUDE_ASM("visualfx/playerindicatorfx", reset__18cPlayerIndicatorFX);
 #ifdef SKIP_ASM
 // tARGB with On Tour's tARGB(float a, float r, float g, float b) constructor.
 struct tARGBInit : tARGB {
@@ -109,7 +109,7 @@ void cPlayerIndicatorFX::reset()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/playerindicatorfx", cPlayerIndicatorFX_update);
+INCLUDE_ASM("visualfx/playerindicatorfx", update__18cPlayerIndicatorFX);
 #ifdef SKIP_ASM
 /**
  * Pulses a player indicator's colour between its two colours with a sine wave, while its rider is active.
@@ -138,7 +138,7 @@ void cPlayerIndicatorFX::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/playerindicatorfx", cPlayerIndicatorFX_render);
+INCLUDE_ASM("visualfx/playerindicatorfx", render__18cPlayerIndicatorFX);
 #ifdef SKIP_ASM
 struct sVtx_3AF8 {
     float s, t, q, pad;

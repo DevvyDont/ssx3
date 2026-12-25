@@ -249,7 +249,7 @@ INCLUDE_ASM("animation/animmodel", cAnimModel_addTextureFile__FPvi);
  * Appends a texture file to the model's list: TextureFiles[NumTextureFiles++] = @p item (On Tour's count and 50-entry
  * array, here at +0x60 and +0x64, just before NumTextureRefs; no bounds check).
  *
- * cRider_loadRider calls it on the rider's mAnimModel for each 0x108-byte entry of its load list (mLoadList), passing
+ * cRider::loadRider calls it on the rider's mAnimModel for each 0x108-byte entry of its load list (mLoadList), passing
  * the entry's word at +0x104, then calls cAnimModel_compile.
  *
  * @param data  the texture file to add

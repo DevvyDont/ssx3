@@ -34,7 +34,7 @@
 #include "sound/audiointerface.h"
 
 //100%
-INCLUDE_ASM("ai/riderevent", cRider_flagEventReaction);
+INCLUDE_ASM("ai/riderevent", flagEventReaction__6cRider13eReactionTypef);
 #ifdef SKIP_ASM
 /**
  * Flags a rider reaction (positive, uber, negative...) to show for a while, or clears it.
@@ -65,7 +65,7 @@ void cRider::flagEventReaction(eReactionType mode, float forceDelaySec)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderevent", cRider_flagEventBoostPowerUp);
+INCLUDE_ASM("ai/riderevent", flagEventBoostPowerUp__6cRiderif);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_BoostBar(void* mgr, void* rider, float cur, float amt);
 
@@ -122,7 +122,7 @@ void cRider::flagEventBoostPowerUp(int mask, float amt)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderevent", cRider_flagEventBump);
+INCLUDE_ASM("ai/riderevent", flagEventBump__6cRiderP6cRider);
 #ifdef SKIP_ASM
 /**
  * Reacts to a light bump from another rider: collision sound and a mild aggression event.
@@ -145,12 +145,12 @@ void cRider::flagEventBump(cRider* attacker)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderevent", cRider_flagEventBumpKnockdown);
+INCLUDE_ASM("ai/riderevent", flagEventBumpKnockdown__6cRiderP6cRider);
 #ifdef SKIP_ASM
 /**
  * Reacts to a bump from another rider that knocked this one down: collision sound and a moderate aggression event.
  *
- * As cRider_flagEventBump, but cSSXAudio_SpeakRiderHit gets (attacker, self, 1, 1) and the aggression behaviour passed to
+ * As cRider::flagEventBump, but cSSXAudio_SpeakRiderHit gets (attacker, self, 1, 1) and the aggression behaviour passed to
  * cBEAggressionInterface_applyAggression (On Tour cBEAggressionInterface::applyAggression) is 1 (kAGG_MODCONTACT).
  *
  * @param attacker  the rider that did the bumping (On Tour attacker)
@@ -166,7 +166,7 @@ void cRider::flagEventBumpKnockdown(cRider* attacker)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderevent", cRider_flagEventPunch);
+INCLUDE_ASM("ai/riderevent", flagEventPunch__6cRiderP6cRider);
 #ifdef SKIP_ASM
 /**
  * Reacts to a punch from another rider: punch sound and a hard-contact aggression event.
@@ -188,7 +188,7 @@ void cRider::flagEventPunch(cRider* attacker)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/riderevent", cRider_flagEventPunchKnockdown);
+INCLUDE_ASM("ai/riderevent", flagEventPunchKnockdown__6cRiderP6cRider);
 #ifdef SKIP_ASM
 /**
  * Reacts to a punch that knocked this rider down: sounds, the harshest aggression event and a frag reward for the
@@ -196,7 +196,7 @@ INCLUDE_ASM("ai/riderevent", cRider_flagEventPunchKnockdown);
  *
  * Plays cSSXAudio_Punch(attacker, self), cSSXAudio_SpeakRiderHit(audio, attacker, self, 0, 1) and cSSXAudio_KnockdownSFX for the
  * attacker, reports aggression behaviour 3 (kAGG_BERTUZZI) to cBEAggressionInterface_applyAggression, then gives the attacker
- * cRider_flagEventBoostPowerUp(attacker, 2, ...) with the boost from its metrix's cRiderMetrix_evFrag (On Tour
+ * cRider::flagEventBoostPowerUp(attacker, 2, ...) with the boost from its metrix's cRiderMetrix::evFrag (On Tour
  * cRiderMetrix::evFrag). The prototype here declares flagEventBoostPowerUp as (rider, int, float): the float goes in
  * $f12, so the call is the same as On Tour's (float powerUp, int powerSourceFlags).
  *
@@ -222,7 +222,7 @@ INCLUDE_ASM("ai/riderevent", cRider_flagEventPathCheckpoint);
  *
  * Copies +0xEC into +0xE8 first. Then, unless the rules word D_005308D0 has bit 9 set (On Tour
  * cBERules::getNoCheckPoints) and only while the new-race game event (newRace.cGameEvent) is kGAMEEVENT_SLOPESTYLE,
- * calls cRiderMetrix_evCheckpoint
+ * calls cRiderMetrix::evCheckpoint
  * (On Tour cRiderMetrix::evCheckpoint) on the rider's metrix (+0x790) with the checkpoint's first word (On Tour
  * tPathCheckpoint::TimeBonusSec).
  *
@@ -243,7 +243,7 @@ void cRider::flagEventPathCheckpoint(int* checkpoint)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderevent", cRider_flagEventPathEvent);
+INCLUDE_ASM("ai/riderevent", flagEventPathEvent__6cRiderPC14tPathEventNodebT2);
 #ifdef SKIP_ASM
 extern "C" int* cBENewRaceInterface_getLocation(void* iface);
 
@@ -256,7 +256,7 @@ static inline int state_0010E5D8() { return cBENewRaceInterface_newRace.cGameMod
  * A finish event (PE_FinishLine) counts when the game mode (cBENewRaceInterface_newRace.cGameMode) is kGAMEMODE_RACE to
  * kGAMEMODE_HALFPIPE, or kGAMEMODE_TIMECHALLENGE / kGAMEMODE_PNTSCHALLENGE with the game-mode manager's +0x98 set (On
  * Tour isLastHeat), or the location is kLOCATION_BRA2 or kLOCATION_ASS1 to kLOCATION_EHP3, or a game path is set; then
- * a rider not yet past the line (mFinishTime < 0) gets cRider_doFinishEvent. A chapter event (PE_Chapter) calls
+ * a rider not yet past the line (mFinishTime < 0) gets cRider::doFinishEvent. A chapter event (PE_Chapter) calls
  * cReplay_eventChapter on the game's replay with the rider's id (cBeing vtable slot 7) and the event's Arg.
  *
  * @p isPrev and @p isCur (On Tour isPrev/isCur) are not read.
@@ -297,7 +297,7 @@ void cRider::flagEventPathEvent(const tPathEventNode* pathEvent, bool isPrev, bo
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderevent", cRider_flagEventSpeedBoost);
+INCLUDE_ASM("ai/riderevent", flagEventSpeedBoost__6cRiderf);
 #ifdef SKIP_ASM
 /**
  * Adds time to the rider's speed power-up boost and plays the boost icon sound.
@@ -317,7 +317,7 @@ void cRider::flagEventSpeedBoost(float amount)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderevent", cRider_flagEventTrickBoost);
+INCLUDE_ASM("ai/riderevent", flagEventTrickBoost__6cRiderf);
 #ifdef SKIP_ASM
 /**
  * Adds @p amount to the rider's mPowerUpTrickTimer and plays the icon sound for type 1.
@@ -335,12 +335,12 @@ void cRider::flagEventTrickBoost(float amount)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/riderevent", cRider_flagEventTrickMultiplier);
+INCLUDE_ASM("ai/riderevent", flagEventTrickMultiplier__6cRiderf);
 #ifdef SKIP_ASM
 /**
  * Handles a collected multiplier icon: in MS_Air and MS_Railslide hands it to the rider metrix and plays its sound.
  *
- * In those states it calls cRider_flagEventBoostPowerUp with source mask 4 and the boost returned by cRiderMetrix_evCollectMultiplier (the
+ * In those states it calls cRider::flagEventBoostPowerUp with source mask 4 and the boost returned by cRiderMetrix::evCollectMultiplier (the
  * metrix's multiplier handler, which returns 0), then cSSXAudio_PlayIconSound with type 2 (multiplier) and @p value. A
  * cRider virtual (it is in six rider vtables).
  *
@@ -357,12 +357,13 @@ void cRider::flagEventTrickMultiplier(float value)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/riderevent", cRider_flagEventAddPoints);
+INCLUDE_ASM("ai/riderevent", flagEventAddPoints__6cRideri);
 #ifdef SKIP_ASM
 /**
- * Adds trick points to the rider: the metrix's points handler (cRiderMetrix_evAddPoints) and the icon sound for type 3.
+ * Adds trick points to the rider: the metrix's points handler (cRiderMetrix::evAddPoints) and the icon sound for type
+ * 3.
  *
- * cRiderMetrix_evAddPoints adds the points to the score; its result (0) goes to cRider_flagEventBoostPowerUp with
+ * cRiderMetrix::evAddPoints adds the points to the score; its result (0) goes to cRider::flagEventBoostPowerUp with
  * source mask 0x10.
  *
  * @param points  the points to add
@@ -385,7 +386,7 @@ static inline void cRider_flagEventBoostPowerUp_fi(void* self, float amount, int
     static_cast<cRider*>(self)->flagEventBoostPowerUp(mask, amount);
 }
 #else
-void cRider_flagEventBoostPowerUp_fi(void*, float, int) __asm__("cRider_flagEventBoostPowerUp");
+void cRider_flagEventBoostPowerUp_fi(void*, float, int) __asm__("flagEventBoostPowerUp__6cRiderif");
 #endif /* HOST */
 
 
@@ -398,11 +399,11 @@ void cRider_flagEventBoostPowerUp_fi(void*, float, int) __asm__("cRider_flagEven
  * (Totals.NumUberTricks, metrix +0x114, grew) raise mUberLevel by that many, capped at eUS_SuperUberMax; reaching it
  * sets mUberTimer to 60.
  *
- * cRiderHandler_recordSprayBurst (rider-handler landing effect) gets the intersection's position/normal, its surface (+0x4C) and @p speed. A
- * local rider (cBeing vtable slot 8, isHuman) gets a reaction through cRider_flagEventReaction: 3 (EarnComboPos) when the
+ * cRiderHandler::recordSprayBurst (rider-handler landing effect) gets the intersection's position/normal, its surface (+0x4C) and @p speed. A
+ * local rider (cBeing vtable slot 8, isHuman) gets a reaction through cRider::flagEventReaction: 3 (EarnComboPos) when the
  * combo-link count (+0x134) grew, 2 (UberPos) when an uber trick landed, else 1 (Pos) when cBEStatInterface_shouldCelebrateTrick (On Tour
  * cBEStatInterface::shouldCelebrateTrick) agrees for the points gained (Totals.TotalPoints, +0x198). Then
- * cRider_flagEventBoostPowerUp(boost, 1), a positive boost clears mPowerUpTrickTimer, vtable slot 17 (vibrationBump)
+ * cRider::flagEventBoostPowerUp(boost, 1), a positive boost clears mPowerUpTrickTimer, vtable slot 17 (vibrationBump)
  * rumbles with @p speed / 2, and cSSXAudio_Land (On Tour cSSXAudio::Land) plays the landing.
  *
  * @param isPipe  On Tour isPipe: landing in a half-pipe
@@ -458,7 +459,7 @@ void cRider::flagEventLand(bool isPipe, int rsm, int pressMode, tIntersectInfo* 
 //100%
 INCLUDE_ASM("ai/riderevent", cRider_flagEventWipeout);
 #ifdef SKIP_ASM
-void cRider_verifyRailslideModeDEBUG_view(cRider* self) __asm__("cRider_verifyRailslideModeDEBUG");
+void cRider_verifyRailslideModeDEBUG_view(cRider* self) __asm__("verifyRailslideModeDEBUG__6cRider");
 struct sCfg_EB30 { int a; int b; };
 extern sCfg_EB30 kAnimIDInvalid_ai;
 
@@ -678,9 +679,9 @@ static inline sXf_EB30 Combine_EB30(const sXf_EB30& a, const sXf_EB30& b)
  * Puts the rider into a wipeout: rumble, scoring, sounds, impact effect, then the wipeout animation and states.
  *
  * Rumbles (cBeing vtable slot 17, vibrationBump) with the hit strength (+0x30 of @p evt) * 5, takes the boost from
- * cRiderMetrix_evWipeout (On Tour cRiderMetrix::evWipeout(@p isPunch)) and passes it to
- * cRider_flagEventBoostPowerUp(1), plays the hit (cSSXAudio_WipeoutHit), a grunt and the wipeout sound
- * (cSSXAudio_Wipeout), and spawns the impact effect (cRiderHandler_recordSprayBurst) with surface @p surf. CS_Void is set first; a rider
+ * cRiderMetrix::evWipeout (On Tour cRiderMetrix::evWipeout(@p isPunch)) and passes it to
+ * cRider::flagEventBoostPowerUp(1), plays the hit (cSSXAudio_WipeoutHit), a grunt and the wipeout sound
+ * (cSSXAudio_Wipeout), and spawns the impact effect (cRiderHandler::recordSprayBurst) with surface @p surf. CS_Void is set first; a rider
  * sliding sideways on a rail (RailslideMode kRSM_FS or kRSM_BS) is turned +/-90 degrees about its up axis and its anim
  * heading offset follows.
  *
@@ -749,7 +750,7 @@ void cRider::flagEventWipeout(int anim, bool isPunch, int surf, tCollideInfo* ev
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderevent", cRider_flagEventWorld);
+INCLUDE_ASM("ai/riderevent", flagEventWorld__6cRiderif);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -758,8 +759,8 @@ INCLUDE_ASM("ai/riderevent", cRider_flagEventWorld);
  * Handles a world (script) event on the rider.
  *
  * @p kind 1-3 pass @p amt to flagEventSpeedBoost, flagEventTrickBoost and flagEventTrickMultiplier; 4 adds @p amt to
- * the boost meter (cRider_flagEventBoostPowerUp, source mask 8); 5 forces an automatic reset of kind 4
- * (cRider_checkForReset with 0, 4); 6 adds (int) @p amt points (cRider_flagEventAddPoints); 0 and 7 do nothing.
+ * the boost meter (cRider::flagEventBoostPowerUp, source mask 8); 5 forces an automatic reset of kind 4
+ * (cRider_checkForReset with 0, 4); 6 adds (int) @p amt points (cRider::flagEventAddPoints); 0 and 7 do nothing.
  * Called by AIEventFunc with a rider from the AI's list.
  *
  * @param kind  the event id
@@ -795,12 +796,12 @@ void cRider::flagEventWorld(int kind, float amt)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/riderevent", cRider_flagEventWipeoutRecover);
+INCLUDE_ASM("ai/riderevent", flagEventWipeoutRecover__6cRiderb);
 #ifdef SKIP_ASM
 /**
  * Tells the rider metrix the rider got up after a wipeout and adds the boost it returns.
  *
- * Calls cRider_flagEventBoostPowerUp with source mask 1 and cRiderMetrix_evWipeoutRecover's result for the rider's
+ * Calls cRider::flagEventBoostPowerUp with source mask 1 and cRiderMetrix::evWipeoutRecover's result for the rider's
  * mMetrix.
  *
  * @param isUserRecover  whether the player recovered by hand (passed on to the metrix)
@@ -812,7 +813,7 @@ void cRider::flagEventWipeoutRecover(bool isUserRecover)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderevent", cRider_flagEventMissionStart__FPv);
+INCLUDE_ASM("ai/riderevent", flagEventMissionStart__6cRider);
 #ifdef SKIP_ASM
 /**
  * Tells the rider metrix a mission started: returns cRiderMetrix::evMissionStart on the rider's mMetrix.
@@ -826,12 +827,12 @@ float cRider::flagEventMissionStart()
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderevent", cRider_flagEventMissionSuccess);
+INCLUDE_ASM("ai/riderevent", flagEventMissionSuccess__6cRiderii);
 #ifdef SKIP_ASM
 /**
  * Rewards the rider for passing a mission: shows and adds the cash, and records the challenge award.
  *
- * Calls cRiderMetrix_evMissionSuccess (On Tour cRiderMetrix::evMissionSuccess) on the metrix (+0x790) with @p money, then cBERewardInterface_awardUserBigChallenge (On
+ * Calls cRiderMetrix::evMissionSuccess (On Tour cRiderMetrix::evMissionSuccess) on the metrix (+0x790) with @p money, then cBERewardInterface_awardUserBigChallenge (On
  * Tour cBERewardInterface::awardUserBigChallenge) on BE interface 0xD with mAIIndex and @p peakID. On Tour adds a third
  * argument (ML) that retail does not have.
  *
@@ -846,7 +847,7 @@ void cRider::flagEventMissionSuccess(int peakID, int money)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderevent", cRider_flagEventAddCollectible);
+INCLUDE_ASM("ai/riderevent", flagEventAddCollectible__6cRiderii);
 #ifdef SKIP_ASM
 /**
  * Credits the rider with a collected peak collectible: a cash event and the BE collectible reward check.

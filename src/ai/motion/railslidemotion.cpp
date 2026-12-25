@@ -30,7 +30,7 @@ const float kRailAutoCorrectZone = 2.5f;        // this close to the middle the 
 const float kBAL_RailBalanceHi = 2.6500762f;    // slower by up to this for a rider with full balance
 
 //100%
-INCLUDE_ASM("ai/motion/railslidemotion", cRailslideMotion_gainFocus);
+INCLUDE_ASM("ai/motion/railslidemotion", gainFocus__16cRailslideMotion12eMotionState);
 #ifdef SKIP_ASM
 void cRailslideMotion::gainFocus(eMotionState prev)
 {
@@ -52,7 +52,7 @@ void cRailslideMotion::gainFocus(eMotionState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/railslidemotion", cRailslideMotion_setCrookedAngle);
+INCLUDE_ASM("ai/motion/railslidemotion", setCrookedAngle__16cRailslideMotionRC8t4Vector);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /** Takes over how far the board is turned out of the rail's direction, 45 degrees at most. */
@@ -67,7 +67,7 @@ void cRailslideMotion::setCrookedAngle(const t4Vector& railnorm)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/railslidemotion", cRailslideMotion_step);
+INCLUDE_ASM("ai/motion/railslidemotion", step__16cRailslideMotion);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // step's static kRailGravity(0, 0, -980, 0) and the flag that it has been set, by the names the retail data has.
@@ -275,7 +275,7 @@ void cRailslideMotion::step()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/railslidemotion", cRailslideMotion_getRailUpNorm);
+INCLUDE_ASM("ai/motion/railslidemotion", getRailUpNorm__16cRailslideMotionRC8t4Vector);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /** What is up on this rail: the sky's side of it, and on a vertical one the rider's own, turned by the lean. */
@@ -299,7 +299,7 @@ t4Vector cRailslideMotion::getRailUpNorm(const t4Vector& railnorm)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/railslidemotion", cRailslideMotion_resolve);
+INCLUDE_ASM("ai/motion/railslidemotion", resolve__16cRailslideMotion);
 #ifdef SKIP_ASM
 struct tUberGrindMasks {
     int v[4];
@@ -340,7 +340,7 @@ void cRailslideMotion::resolve()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/railslidemotion", cRailslideMotion_checkTerrainCollisions);
+INCLUDE_ASM("ai/motion/railslidemotion", checkTerrainCollisions__16cRailslideMotion);
 #ifdef SKIP_ASM
 /** Pushes the rider out of the terrain. One who has been stuck for half a second gets 40 km/h forward, along it. */
 void cRailslideMotion::checkTerrainCollisions()
@@ -398,7 +398,7 @@ void cRailslideMotion::checkTerrainCollisions()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/railslidemotion", cRailslideMotion_loseFocus);
+INCLUDE_ASM("ai/motion/railslidemotion", loseFocus__16cRailslideMotion12eMotionState);
 #ifdef SKIP_ASM
 /** For 0.6 s after a rail the board has to be nearer to the next one to land on it. */
 void cRailslideMotion::loseFocus(eMotionState next)
@@ -410,7 +410,7 @@ void cRailslideMotion::loseFocus(eMotionState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/railslidemotion", cRailslideMotion_writeToReplayFrame);
+INCLUDE_ASM("ai/motion/railslidemotion", writeToReplayFrame__16cRailslideMotionP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cRailslideMotion::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -420,7 +420,7 @@ void cRailslideMotion::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/railslidemotion", cRailslideMotion_readFromReplayFrame);
+INCLUDE_ASM("ai/motion/railslidemotion", readFromReplayFrame__16cRailslideMotionP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cRailslideMotion::readFromReplayFrame(cReplayFramePtr* data)
 {

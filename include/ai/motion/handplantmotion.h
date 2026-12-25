@@ -47,15 +47,15 @@ public:
     ~cHandplantMotion();
 #endif
 
-    void init(float enterSec, const tIntersectInfo& ti) __asm__("cHandplantMotion_init");
-    void gainFocus(eMotionState prev) __asm__("cHandplantMotion_gainFocus");
-    void step() __asm__("cHandplantMotion_step");
-    void resolve() __asm__("cHandplantMotion_resolve__FPv");
-    void loseFocus(eMotionState next) __asm__("cHandplantMotion_loseFocus");
+    void init(float enterSec, const tIntersectInfo& ti);
+    void gainFocus(eMotionState prev);
+    void step();
+    void resolve();
+    void loseFocus(eMotionState next);
 
-    bool calcExitVel() __asm__("cHandplantMotion_calcExitVel");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cHandplantMotion_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cHandplantMotion_readFromReplayFrame");
+    bool calcExitVel();
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
 };
 
 CHECK_OFFSET(cHandplantMotionState, SnapRotationRate, 0x80);

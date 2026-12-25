@@ -467,7 +467,7 @@ cOVStateHUD1P* Hud(cGame* game)
 
 /**
  * Round N3K: where rider @p r's figure is drawn in the race-prep cut scene (cRider::mIsInNIS): its head bone's world
- * position, kFigureUp above it. The scene's animation poses the figure (cRider_DoInSeqAnimUpdate builds the skeleton
+ * position, kFigureUp above it. The scene's animation poses the figure (cRider::DoInSeqAnimUpdate builds the skeleton
  * from it: on Snow Jam the head stands about 145 units from the rider's place and 125 up) while the rider's
  * mPosition, mMatrix and RiderRoot stay at its start place, so the tag reads the skeleton the model is skinned from:
  * cAnimModel::SkelMatrices[cRider::mBoneHead], row 3 (as cAngerFX_render places its glow over a head). Read only.

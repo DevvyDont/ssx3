@@ -112,7 +112,8 @@ extern "C" int PcNetConfirmedTick(void);    // pc/net/netgame.cpp: an online cli
 extern "C" int PcNetIsServer(void);         // pc/net/netgame.cpp
 extern "C" void PcNetClientQuit(const char* why);
 extern "C" int PcNetGlueMusicKeep(void);    // pc/net/netglue.cpp (round MU)
-extern "C" int cAI_isRaceFinished(void* ai);                       // ai/ai: every human has crossed the line
+extern "C" int cAI_isRaceFinished(void* ai)
+    __asm__("isRaceFinished__3cAI");                       // ai/ai: every human has crossed the line
 extern "C" void* cBE_getBE();
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");

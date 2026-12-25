@@ -121,7 +121,8 @@ extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes
 extern "C" void* malloc(unsigned long size);
 extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);   // pc/net/netglue.cpp
 extern "C" int PcNetSessionOn(void);                                    // pc/net/netgame.cpp (round AP1)
-extern "C" void cAirPredictor_startLaunchIntoAir(void* self, void* pos, void* vel, float gravity);
+extern "C" void cAirPredictor_startLaunchIntoAir(void* self, void* pos, void* vel, float gravity)
+    __asm__("startLaunchIntoAir__13cAirPredictorRC8t4VectorT1f");
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern cGraphicsMan* sTrkGrMan __asm__("GrMan");
 extern sDrawState sTrkDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
@@ -2660,7 +2661,7 @@ static bool Rolling(tInstanceRecord* inst)
  *  - OG's soft branch (0x10ffc4) gives the reaction (0x110cb0) its rebound sqrt(max(0, (vn k)^2 - (1 - grip) k)) -
  *    vn k, never above 0, where SSX 3's cRider::reactToCollision takes the closing speed: a Roller hit at speed wiped
  *    the rider out (OG's wipeout needs the rebound past 833.33 x facing + 1,944.4 cm/s). A contact with Bounce, a node
- *    and shouldRebound false gets info->Vel = 0: reactToCollision then bumps (cRider_doBump). The node's kick reads
+ *    and shouldRebound false gets info->Vel = 0: reactToCollision then bumps (cRider::doBump). The node's kick reads
  *    the rider's own copy of the collide info, taken before, with the closing speed.
  *  - Tricky's Roller (kRuleRollerPasses, version 25, round TK; TRICKY.md 47.1): its init (0x13d6c0) takes the instance
  *    out of the static collision (flags &= ~0x22, |= 0x45) and the rider-object test meets a rolling one through its

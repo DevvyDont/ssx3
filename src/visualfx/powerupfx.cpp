@@ -44,7 +44,7 @@ struct sPunchFXVec {
  *
  * As g++ 2.95 does for virtual bases, a hidden second argument says whether this is the most-derived object;
  * only then does it build the cRider at +0xB0 and point the base pointer (+0x0) at it. It sets the cRider
- * part's vtables (+0x6C0, +0x6D0, +0x6E8 there) to this class's and calls reset() (retail cPunchFX_reset).
+ * part's vtables (+0x6C0, +0x6D0, +0x6E8 there) to this class's and calls reset() (retail cPunchFX::reset).
  */
 cPunchFX::cPunchFX()
 {
@@ -70,7 +70,7 @@ cPunchFX::~cPunchFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/powerupfx", cPunchFX_reset);
+INCLUDE_ASM("visualfx/powerupfx", reset__8cPunchFX);
 #ifdef SKIP_ASM
 /**
  * Resets the punch effect by clearing its active flag (mActive).
@@ -85,13 +85,13 @@ void cPunchFX::reset()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/powerupfx", cPunchFX_update);
+INCLUDE_ASM("visualfx/powerupfx", update__8cPunchFX);
 #ifdef SKIP_ASM
 extern "C" int tEventFlags_isSet1(void*, int);
 extern int D_004A3AFC;
 
 
-// A bone matrix as cAttachedEmitterFX_update (below) reads it; cPunchFX_update uses t4Matrix.
+// A bone matrix as cAttachedEmitterFX_update (below) reads it; cPunchFX::update uses t4Matrix.
 struct sMat_1150 {
     t4vect r[4];
 };
@@ -221,7 +221,7 @@ void cPunchFX::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/powerupfx", cPunchFX_render);
+INCLUDE_ASM("visualfx/powerupfx", render__8cPunchFX);
 #ifdef SKIP_ASM
 // t2Vector with a const float& constructor (ctor only), for the draw call's size and uv temporaries.
 struct t2VectorRef : t2Vector {

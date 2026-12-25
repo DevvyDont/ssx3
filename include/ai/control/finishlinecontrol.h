@@ -22,10 +22,10 @@ class cFinishLineControl : public cFinishLineControlState, virtual public cRider
 public:
     char pad_08[0x8];
 
-    void gainFocus(eControlState prev) __asm__("cFinishLineControl_gainFocus");
-    void update(const tFinishLineCmd& cmd) __asm__("cFinishLineControl_update");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cFinishLineControl_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cFinishLineControl_readFromReplayFrame");
+    void gainFocus(eControlState prev);
+    void update(const tFinishLineCmd& cmd);
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
 
     // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
 #if !RETAIL_VTABLES

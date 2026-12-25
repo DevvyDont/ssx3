@@ -90,7 +90,7 @@
 #include "sndseam.h"
 
 // cRiderMetrix::evTakeoff returns a float: declared so, its x87 result is popped (the caller discards it)
-extern "C" float cRiderMetrix_evTakeoff(void* metrix, bool a1, bool a2);
+extern "C" float cRiderMetrix_evTakeoff(void* metrix, bool a1, bool a2) __asm__("evTakeoff__12cRiderMetrixbT1");
 extern "C" void* cPathSys_getStartpoint(void* paths, int type, int arg);
 extern char gPaths[];
 extern "C" void PcNetDrawCountdown(cOVStateHUD1P* h, int ticksLeft);     // pc/net/notice.cpp

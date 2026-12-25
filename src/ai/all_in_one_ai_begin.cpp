@@ -426,7 +426,7 @@ void cBeing::flagEventTrickMultiplier(float)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRiderState_cRiderState);
+INCLUDE_ASM("ai/all_in_one_ai_begin", __11cRiderState);
 #ifdef SKIP_ASM
 /**
  * Constructs the rider's base state: clears the 19 mSlewed channels, sets mGroundPolyId to -1 and fills the 64 words
@@ -502,7 +502,7 @@ cRiderState::cRiderState()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setLocal);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setLocal__6cRiderb);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mIsLocal flag.
@@ -515,7 +515,7 @@ void cRider::setLocal(bool isLocal)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isLocal);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isLocal__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mIsLocal flag.
@@ -528,7 +528,7 @@ int cRider::isLocal()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getVerticalJump);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getVerticalJump__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's float at +0x5A4 (declared as the int unk_5A4).
@@ -541,7 +541,7 @@ float cRider::getVerticalJump()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_didPop);
+INCLUDE_ASM("ai/all_in_one_ai_begin", didPop__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's word at +0x5A8 (unk_5A8).
@@ -554,10 +554,10 @@ int cRider::didPop()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isRidingFlexRail);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isRidingFlexRail__6cRider);
 #ifdef SKIP_ASM
 /**
- * Returns whether the rider is sliding a flex rail (RidingFlexRail, set by cRailslideMotion_step).
+ * Returns whether the rider is sliding a flex rail (RidingFlexRail, set by cRailslideMotion::step).
  *
  * @return RidingFlexRail
  */
@@ -567,7 +567,7 @@ int cRider::isRidingFlexRail()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getAudioBraking_0_to_1);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getAudioBraking_0_to_1__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mAudioBraking.
@@ -580,7 +580,7 @@ float cRider::getAudioBraking_0_to_1() const
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getAudioEdging_0_to_1);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getAudioEdging_0_to_1__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mAudioEdging.
@@ -593,7 +593,7 @@ float cRider::getAudioEdging_0_to_1() const
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getAudioPressure_0_to_1);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getAudioPressure_0_to_1__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mAudioPressure.
@@ -606,7 +606,7 @@ float cRider::getAudioPressure_0_to_1() const
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getAudioSpeed_0_to_1);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getAudioSpeed_0_to_1__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mAudioSpeed.
@@ -632,7 +632,7 @@ extern "C" int cRider_getBoundBox(int rider) {
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getSphereTree);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getSphereTree__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mSphereTree.
@@ -752,7 +752,7 @@ t4Vector* cRider::getVelocity()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setVelocity);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setVelocity__6cRiderRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mVelocity (+0x1E0) from @p velocity.
@@ -797,7 +797,7 @@ extern "C" t4Vector* cRider_getGroundNormal(t4Vector* outNormal, cRider* rider)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getHeading);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getHeading__6cRider);
 #ifdef SKIP_ASM
 #include "bx/math3d.h"
 
@@ -839,7 +839,7 @@ float cRider::getHeading()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getAnimModel);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getAnimModel__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mAnimModel.
@@ -852,7 +852,7 @@ cAnimModel* cRider::getAnimModel()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getRiderAnim);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getRiderAnim__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mRiderAnim.
@@ -865,7 +865,7 @@ cRiderAnim* cRider::getRiderAnim()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getRiderHandler);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getRiderHandler__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mRiderHandler.
@@ -878,7 +878,7 @@ cRiderHandler* cRider::getRiderHandler()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getPatchRID);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getPatchRID__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mGroundPolyId (+0x430), the resource id of the ground patch under it.
@@ -891,12 +891,12 @@ int cRider::getPatchRID()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getSectionID);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getSectionID__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's world section id (eBESectionID), the word at +0x434 (our header calls it mGroundMaterial).
  *
- * On Tour's cRider::getSectionID; cRider_isOnRaceCourse and cRider_isOnHalfPipeCourse test the same word.
+ * On Tour's cRider::getSectionID; cRider::isOnRaceCourse and cRider::isOnHalfPipeCourse test the same word.
  *
  * @return the section id
  */
@@ -906,10 +906,10 @@ int cRider::getSectionID()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isOnRaceCourse);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isOnRaceCourse__6cRider);
 #ifdef SKIP_ASM
 /**
- * Returns whether the rider is on a race course: its section id (+0x434, cRider_getSectionID) is below 17
+ * Returns whether the rider is on a race course: its section id (+0x434, cRider::getSectionID) is below 17
  * (kLOCATION_HUB_A, the first hub).
  *
  * On Tour's cRider::isOnRaceCourse.
@@ -922,10 +922,10 @@ bool cRider::isOnRaceCourse()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isOnHalfPipeCourse);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isOnHalfPipeCourse__6cRider);
 #ifdef SKIP_ASM
 /**
- * Returns whether the rider is on a half-pipe course: its section id (+0x434, cRider_getSectionID) is 11, 12 or 13
+ * Returns whether the rider is on a half-pipe course: its section id (+0x434, cRider::getSectionID) is 11, 12 or 13
  * (kLOCATION_BHP1, kLOCATION_CHP2, kLOCATION_EHP3).
  *
  * On Tour's cRider::isOnHalfPipeCourse.
@@ -977,7 +977,7 @@ extern "C" int cRider_getIntersectPos(int rider) {
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getTrackPath);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getTrackPath__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's track path pointer (+0xAB4).
@@ -990,7 +990,7 @@ cTrackPath* cRider::getTrackPath()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setTrackPath);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setTrackPath__6cRiderP10cTrackPath);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's track path pointer (+0xAB4).
@@ -1003,7 +1003,7 @@ void cRider::setTrackPath(cTrackPath* value)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getAIPath);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getAIPath__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's AI path pointer (+0xAB8).
@@ -1016,7 +1016,7 @@ cAIPath* cRider::getAIPath()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setAIPath);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setAIPath__6cRiderP7cAIPath);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's AI path pointer (+0xAB8).
@@ -1029,10 +1029,10 @@ void cRider::setAIPath(cAIPath* value)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setTotalPathDistance);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setTotalPathDistance__6cRiderf);
 #ifdef SKIP_ASM
 /**
- * Sets the rider's total path distance (+0x4D8), the float cRider_getTotalPathDistance returns.
+ * Sets the rider's total path distance (+0x4D8), the float cRider::getTotalPathDistance returns.
  *
  * @param fparg0  the distance
  */
@@ -1042,7 +1042,7 @@ void cRider::setTotalPathDistance(float fparg0)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setPreviousRanking);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setPreviousRanking__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's previous ranking (+0xE8).
@@ -1055,7 +1055,7 @@ void cRider::setPreviousRanking(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getPreviousRanking);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getPreviousRanking__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's previous ranking (+0xE8).
@@ -1068,7 +1068,7 @@ int cRider::getPreviousRanking()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setRaceUnfinished);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setRaceUnfinished__6cRider);
 #ifdef SKIP_ASM
 /**
  * Marks the rider as still racing: mFinishTime = -1.
@@ -1080,7 +1080,7 @@ void cRider::setRaceUnfinished()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setFinishedRace);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setFinishedRace__6cRider);
 #ifdef SKIP_ASM
 /**
  * Marks the rider as past the finish line: a negative mFinishTime becomes 0 (counting starts).
@@ -1094,7 +1094,7 @@ void cRider::setFinishedRace()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isPastFinishLine);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isPastFinishLine__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns whether the rider has crossed the finish line (mFinishTime >= 0).
@@ -1113,7 +1113,7 @@ int cRider::isPastFinishLine()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isFinishedRace);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isFinishedRace__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns whether the rider finished at least 10 seconds ago (mFinishTime >= 10).
@@ -1132,7 +1132,7 @@ int cRider::isFinishedRace()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setStartTick);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setStartTick__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mStartTick.
@@ -1145,7 +1145,7 @@ void cRider::setStartTick(int startTick)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getStartTick);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getStartTick__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mStartTick.
@@ -1158,7 +1158,7 @@ int cRider::getStartTick()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setFinishTick);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setFinishTick__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mFinishTick.
@@ -1171,7 +1171,7 @@ void cRider::setFinishTick(int finishTick)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getFinishTick);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getFinishTick__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mFinishTick.
@@ -1184,7 +1184,7 @@ int cRider::getFinishTick()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setPenaltyTicks);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setPenaltyTicks__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mPenaltyTicks.
@@ -1197,7 +1197,7 @@ void cRider::setPenaltyTicks(int penaltyTicks)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getPenaltyTicks);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getPenaltyTicks__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mPenaltyTicks.
@@ -1210,7 +1210,7 @@ int cRider::getPenaltyTicks()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setDidNotFinish);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setDidNotFinish__6cRiderb);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mDidNotFinish flag.
@@ -1223,7 +1223,7 @@ void cRider::setDidNotFinish(bool didNotFinish)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getDidNotFinish);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getDidNotFinish__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mDidNotFinish flag.
@@ -1237,7 +1237,7 @@ int cRider::getDidNotFinish()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getAIIndex__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getAIIndex__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's AI index, which is also its character and stat lookup index.
@@ -1251,7 +1251,7 @@ int cRider::getAIIndex() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setAIIndex);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setAIIndex__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mAIIndex.
@@ -1264,7 +1264,7 @@ void cRider::setAIIndex(int aiIndex)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getViewIndex);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getViewIndex__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mViewIndex.
@@ -1277,7 +1277,7 @@ int cRider::getViewIndex() const
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setViewIndex);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setViewIndex__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mViewIndex.
@@ -1290,7 +1290,7 @@ void cRider::setViewIndex(int viewIndex)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setHuman);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setHuman__6cRider);
 #ifdef SKIP_ASM
 /**
  * Marks the rider as human: mIsHuman = true.
@@ -1302,7 +1302,7 @@ void cRider::setHuman()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setActor);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setActor__6cRider);
 #ifdef SKIP_ASM
 /**
  * Marks the rider as an actor: mIsActor = 1.
@@ -1315,7 +1315,7 @@ void cRider::setActor()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isHuman__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isHuman__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Tells whether the rider is controlled by a human player.
@@ -1329,7 +1329,7 @@ bool cRider::isHuman() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isComputer);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isComputer__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Whether this rider is driven by the computer rather than a player.
@@ -1343,7 +1343,7 @@ bool cRider::isComputer() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isActor);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isActor__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mIsActor flag.
@@ -1356,7 +1356,7 @@ int cRider::isActor() const
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isLocalHuman);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isLocalHuman__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns whether the rider is a local human: mIsHuman and mIsLocal both set.
@@ -1375,7 +1375,7 @@ int cRider::isLocalHuman() const
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getRenderFlag);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getRenderFlag__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mRenderFlag.
@@ -1388,7 +1388,7 @@ int cRider::getRenderFlag() const
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setRenderFlag);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setRenderFlag__6cRiderb);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mRenderFlag and resets mSafeRenderTick to -1.
@@ -1402,7 +1402,7 @@ void cRider::setRenderFlag(bool renderFlag)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getSafeRenderTick);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getSafeRenderTick__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mSafeRenderTick.
@@ -1415,7 +1415,7 @@ int cRider::getSafeRenderTick() const
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setSafeRenderTick);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setSafeRenderTick__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mSafeRenderTick.
@@ -1428,10 +1428,10 @@ void cRider::setSafeRenderTick(int safeRenderTick)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isInTunnel);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isInTunnel__6cRider);
 #ifdef SKIP_ASM
 /**
- * Returns whether the rider is in a tunnel (InTunnel, which cRider_updateSplit1 clears each frame).
+ * Returns whether the rider is in a tunnel (InTunnel, which cRider::updateSplit1 clears each frame).
  *
  * @return InTunnel
  */
@@ -1441,7 +1441,7 @@ int cRider::isInTunnel()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setInTunnel);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setInTunnel__6cRiderb);
 #ifdef SKIP_ASM
 /**
  * Sets whether the rider is in a tunnel (InTunnel).
@@ -1454,7 +1454,7 @@ void cRider::setInTunnel(bool value)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getMetrix);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getMetrix__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mMetrix.
@@ -1467,7 +1467,7 @@ cRiderMetrix* cRider::getMetrix()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getAirPredictor);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getAirPredictor__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mAirPredictor.
@@ -1480,7 +1480,7 @@ cAirPredictor* cRider::getAirPredictor()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_GetWipeoutSlideHandle);
+INCLUDE_ASM("ai/all_in_one_ai_begin", GetWipeoutSlideHandle__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mWipeoutSlideHandle.
@@ -1493,7 +1493,7 @@ int cRider::GetWipeoutSlideHandle()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_SetWipeoutSlideHandle);
+INCLUDE_ASM("ai/all_in_one_ai_begin", SetWipeoutSlideHandle__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mWipeoutSlideHandle.
@@ -1506,7 +1506,7 @@ void cRider::SetWipeoutSlideHandle(int slideHandle)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_GetWipeoutTumbleHandle);
+INCLUDE_ASM("ai/all_in_one_ai_begin", GetWipeoutTumbleHandle__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mWipeoutTumbleHandle.
@@ -1519,7 +1519,7 @@ int cRider::GetWipeoutTumbleHandle()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_SetWipeoutTumbleHandle);
+INCLUDE_ASM("ai/all_in_one_ai_begin", SetWipeoutTumbleHandle__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mWipeoutTumbleHandle.
@@ -1533,7 +1533,7 @@ void cRider::SetWipeoutTumbleHandle(int tumbleHandle)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_vibrationReset__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", vibrationReset__6cRider);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the cRider base version of virtual slot 16 (kRiderVt_vibrationReset).
@@ -1544,7 +1544,7 @@ void cRider::vibrationReset()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_vibrationBump__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", vibrationBump__6cRiderf);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the cRider base version of virtual slot 17 (kRiderVt_vibrationBump).
@@ -1555,7 +1555,7 @@ void cRider::vibrationBump(float)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_vibrationRumble__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", vibrationRumble__6cRiderf);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the cRider base version of virtual slot 18 (kRiderVt_vibrationRumble).
@@ -1566,7 +1566,7 @@ void cRider::vibrationRumble(float)
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_vibrationUpdate__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", vibrationUpdate__6cRider);
 #ifdef SKIP_ASM
 /**
  * Does nothing: the cRider base version of virtual slot 19 (kRiderVt_vibrationUpdate).
@@ -1577,7 +1577,7 @@ void cRider::vibrationUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_GetRiderLOD);
+INCLUDE_ASM("ai/all_in_one_ai_begin", GetRiderLOD__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mLOD (0-2).
@@ -1590,7 +1590,7 @@ int cRider::GetRiderLOD()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getFocusBox);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getFocusBox__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mFocusBox.
@@ -1603,7 +1603,7 @@ void* cRider::getFocusBox()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getShadow);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getShadow__C6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mShadow.
@@ -1616,7 +1616,7 @@ void* cRider::getShadow() const
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getSmoothedHeading);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getSmoothedHeading__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mSmoothedHeading (+0x5B4).
@@ -1629,7 +1629,7 @@ float cRider::getSmoothedHeading()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_DoForceBoardVisualFXForNIS);
+INCLUDE_ASM("ai/all_in_one_ai_begin", DoForceBoardVisualFXForNIS__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns whether the rider is in an NIS with unk_AD0 clear and unk_AFC set.
@@ -1648,7 +1648,7 @@ int cRider::DoForceBoardVisualFXForNIS()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_IsOnGroundInNIS);
+INCLUDE_ASM("ai/all_in_one_ai_begin", IsOnGroundInNIS__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's word at +0xB00 (unk_B00), which cRider_SetNISGroundVectors sets to 1.
@@ -1661,7 +1661,7 @@ int cRider::IsOnGroundInNIS()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_IsInNIS);
+INCLUDE_ASM("ai/all_in_one_ai_begin", IsInNIS__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mIsInNIS flag.
@@ -1675,7 +1675,7 @@ int cRider::IsInNIS()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_GetAttachedRider__FPv);
+INCLUDE_ASM("ai/all_in_one_ai_begin", GetAttachedRider__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider itself: the rider its cScriptObjRider base is attached to (that base's slot 6).
@@ -1689,7 +1689,7 @@ cRider* cRider::GetAttachedRider()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_IsRiderOnScreen);
+INCLUDE_ASM("ai/all_in_one_ai_begin", IsRiderOnScreen__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mIsOnScreen.
@@ -1702,10 +1702,10 @@ int cRider::IsRiderOnScreen()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setBoostMode);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setBoostMode__6cRider10eBoostMode);
 #ifdef SKIP_ASM
 /**
- * Sets the rider's mBoostMode and re-initialises the boost (cRider_initBoost).
+ * Sets the rider's mBoostMode and re-initialises the boost (cRider::initBoost).
  *
  * @param boostMode  the mode, 0-3
  */
@@ -1716,7 +1716,7 @@ void cRider::setBoostMode(eBoostMode boostMode)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setWipeoutRecoveryMode);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setWipeoutRecoveryMode__6cRider20eWipeoutRecoveryMode);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's word at +0xB20 (unk_B20, 1 after construction).
@@ -1729,7 +1729,7 @@ void cRider::setWipeoutRecoveryMode(eWipeoutRecoveryMode value)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setInitialBoost);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setInitialBoost__6cRiderf);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mBoostMeterStart (+0xB24).
@@ -1742,7 +1742,7 @@ void cRider::setInitialBoost(float fparg0)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setBoostPowerSource);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setBoostPowerSource__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mBoostSourceMask (+0xB28).
@@ -1755,7 +1755,7 @@ void cRider::setBoostPowerSource(int sourceMask)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setLaunchDelaySecs);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setLaunchDelaySecs__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mStartHandicap (+0xB30).
@@ -1768,7 +1768,7 @@ void cRider::setLaunchDelaySecs(int handicap)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setForcedAttribLevel);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setForcedAttribLevel__6cRideri);
 #ifdef SKIP_ASM
 /**
  * Sets the rider's mStatsIndex (+0xB34).
@@ -1781,10 +1781,10 @@ void cRider::setForcedAttribLevel(int statsIndex)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_setNaturalAirMode);
+INCLUDE_ASM("ai/all_in_one_ai_begin", setNaturalAirMode__6cRideri);
 #ifdef SKIP_ASM
 /**
- * Sets the rider's natural-air mode, the word at +0x308 (1 after construction) that cRider_getNaturalAirMode returns.
+ * Sets the rider's natural-air mode, the word at +0x308 (1 after construction) that cRider::getNaturalAirMode returns.
  *
  * On Tour's cRider::setNaturalAirMode.
  *
@@ -1796,7 +1796,7 @@ void cRider::setNaturalAirMode(int value)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getBoostMode);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getBoostMode__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mBoostMode.
@@ -1809,7 +1809,7 @@ int cRider::getBoostMode()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getWipeoutRecoveryMode);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getWipeoutRecoveryMode__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's word at +0xB20 (unk_B20).
@@ -1822,7 +1822,7 @@ int cRider::getWipeoutRecoveryMode()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isUberGrabAllowed);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isUberGrabAllowed__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns bit 0 of the rider's mUberFlags.
@@ -1835,7 +1835,7 @@ int cRider::isUberGrabAllowed()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_isUberRailAllowed);
+INCLUDE_ASM("ai/all_in_one_ai_begin", isUberRailAllowed__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns bit 1 of the rider's mUberFlags.
@@ -1848,7 +1848,7 @@ int cRider::isUberRailAllowed()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getLaunchDelaySecs);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getLaunchDelaySecs__6cRider);
 #ifdef SKIP_ASM
 /**
  * Returns the rider's mStartHandicap (+0xB30).
@@ -1861,10 +1861,10 @@ int cRider::getLaunchDelaySecs()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getNaturalAirMode);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getNaturalAirMode__6cRider);
 #ifdef SKIP_ASM
 /**
- * Returns the rider's natural-air mode, the word at +0x308 that cRider_setNaturalAirMode stores.
+ * Returns the rider's natural-air mode, the word at +0x308 that cRider::setNaturalAirMode stores.
  *
  * On Tour's cRider::getNaturalAirMode.
  *
@@ -2001,7 +2001,7 @@ cRailslideMotion::~cRailslideMotion()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cWipeoutMotion_getBoardSphereTree);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getBoardSphereTree__14cWipeoutMotion);
 #ifdef SKIP_ASM
 /**
  * Returns the wipeout motion's BoardSphereTree.
@@ -2027,7 +2027,7 @@ extern "C" int cWipeoutMotion_getBoardBoundBox(int wipeoutMotion) {
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cWipeoutMotion_getWipeoutMotionState);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getWipeoutMotionState__14cWipeoutMotion);
 #ifdef SKIP_ASM
 /**
  * Returns the wipeout motion's sub-state, WipeoutMotionState (its first word).
@@ -2040,7 +2040,7 @@ int cWipeoutMotion::getWipeoutMotionState()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cWipeoutMotion_getRiderAngVel);
+INCLUDE_ASM("ai/all_in_one_ai_begin", getRiderAngVel__14cWipeoutMotion);
 #ifdef SKIP_ASM
 /**
  * Returns the wipeout motion's RiderAngVelocity vector (+0x30).
@@ -2811,7 +2811,7 @@ cRiderHandler::~cRiderHandler()
 #endif
 
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRiderHandler__getMotionState);
+INCLUDE_ASM("ai/all_in_one_ai_begin", _getMotionState__C13cRiderHandler);
 #ifdef SKIP_ASM
 /**
  * Returns the rider handler's current motion state (MotionState, +0xDE0).
@@ -2824,7 +2824,7 @@ int cRiderHandler::_getMotionState() const
 }
 #endif
 //100%
-INCLUDE_ASM("ai/all_in_one_ai_begin", cRiderHandler__getControlState);
+INCLUDE_ASM("ai/all_in_one_ai_begin", _getControlState__C13cRiderHandler);
 #ifdef SKIP_ASM
 /**
  * Returns the rider handler's current control state (ControlState, +0xDE4).

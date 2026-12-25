@@ -73,8 +73,8 @@ struct tBEBoltDef {
                                     //      when this equals its mStoreNum (cFEStateCharEquip_isStoreCategoryEmpty, cFEStateCharEquip_buildItemList)
     signed char modelGroup;         // 0x03 (ours) [U] cBEBoltInterface_buildBoltModelFileName builds no file name
                                     //      for kNoBoltGroup and fills '$' wildcards from the same group's bolts
-    short id;                       // 0x04 [U] the item id: the index into cBECharProfileDB::mpBoltsMap (cRider_collectWornParts,
-                                    //      cRider_OnStartObjectUse / OnEndObjectUse, beintecon, beintreward)
+    short id;                       // 0x04 [U] the item id: the index into cBECharProfileDB::mpBoltsMap (cRider::collectWornParts,
+                                    //      cRider::OnStartObjectUse / OnEndObjectUse, beintecon, beintreward)
     short parentId;                 // 0x06 (ours) [U] the parent bolt's id, kNoBoltID at the top level:
                                     //      cBEBoltDB_countChildBolts / getFirstChildBolt / collectChildBolts find a
                                     //      bolt's children by it, cBEBoltDB_isBoltAncestor walks up
@@ -84,8 +84,8 @@ struct tBEBoltDef {
                                     //      cBEBoltInterface_getUsedEquipPoints sums it over the equipped bolts
     short price;                    // 0x0E [U] the price in tens of dollars (kBoltPriceBuiltIn below; the equip
                                     //      screen shows and charges it x 10 when positive)
-    signed char modelPart;          // 0x10 [U] the rider model part it replaces: cRider_OnStartObjectUse hides it at
-                                    //      LODs 0-3 and cRider_OnEndObjectUse shows it (< 0: none)
+    signed char modelPart;          // 0x10 [U] the rider model part it replaces: cRider::OnStartObjectUse hides it at
+                                    //      LODs 0-3 and cRider::OnEndObjectUse shows it (< 0: none)
     char unk_11[0x3];               // 0x11
     char* name;                     // 0x14 [U] the item's name: the equip screen's rows (an ASCII string, or for a
                                     //      category the hashed string id), the buy popup's boltName ([O] On Tour
@@ -101,7 +101,7 @@ struct tBEBoltDef {
     char* pictureName;              // 0x30 [U] the item's picture: cFEStateCharEquip_getIconID looks its icon up by it
                                     //      and startLargePreviewLoad builds the preview file name from it
     enum { kFlag_HiddenInNIS = 0x40 };
-    int flags;                      // 0x34 [U] kFlag_HiddenInNIS (cRider_OnStartObjectUse / OnEndObjectUse);
+    int flags;                      // 0x34 [U] kFlag_HiddenInNIS (cRider::OnStartObjectUse / OnEndObjectUse);
                                     //      0x100 / 0x200 / 0x400 the item kind (beintreward)
 
     int getModelPart() const { return modelPart; }

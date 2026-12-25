@@ -1030,7 +1030,7 @@ INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RenderBoardWake__FPv);
 /**
  * Base-class default for drawing a board wake: does nothing.
  *
- * cPS2GraphicsMan overrides slot 90 with cPS2GraphicsMan_RenderBoardWake, which cBoardWakeFX_render() calls.
+ * cPS2GraphicsMan overrides slot 90 with cPS2GraphicsMan_RenderBoardWake, which cBoardWakeFX::render() calls.
  */
 void cGraphicsMan::RenderBoardWake(tBoardWakeVertex**, int, int, int, int, float, float)
 {

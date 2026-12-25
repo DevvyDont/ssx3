@@ -477,7 +477,7 @@ extern "C" void* getOcclusionMan(void)
 INCLUDE_ASM("world/wscriptcache", flushWorldLightCache);
 #ifdef SKIP_ASM
 /**
- * Drops all active lights: cWorldLightMan_flushOverlapCache on the game's WorldLightMan, then cRider_flushActiveLights on each rider of
+ * Drops all active lights: cWorldLightMan_flushOverlapCache on the game's WorldLightMan, then cRider::flushActiveLights on each rider of
  * Game->AI (count +0x78, riders from +0x28).
  *
  * cWorldView_update calls it after freeing an unloaded section's memory.

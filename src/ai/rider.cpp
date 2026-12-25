@@ -115,7 +115,7 @@ int riderLoaderCmp(const void* p0, const void* p1)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_cRider);
+INCLUDE_ASM("ai/rider", __6cRider);
 #ifdef SKIP_ASM
 cRider::cRider()
 {
@@ -214,7 +214,7 @@ cRider::~cRider()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_addFocusBox);
+INCLUDE_ASM("ai/rider", addFocusBox__6cRider);
 #ifdef SKIP_ASM
 // Makes the world stream in around the rider (updateFocus keeps the box at its position).
 void cRider::addFocusBox()
@@ -225,7 +225,7 @@ void cRider::addFocusBox()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_addRiderMetrix__FP6cRider);
+INCLUDE_ASM("ai/rider", addRiderMetrix__6cRider);
 #ifdef SKIP_ASM
 void cRider::addRiderMetrix()
 {
@@ -235,7 +235,7 @@ void cRider::addRiderMetrix()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_collectWornParts);
+INCLUDE_ASM("ai/rider", collectWornParts__6cRiderPP10tBEBoltDef);
 #ifdef SKIP_ASM
 // Lists the bolt-ons the rider wears; a cheat character wears all of its own. Returns how many.
 int cRider::collectWornParts(tBEBoltDef** list)
@@ -268,7 +268,7 @@ int cRider::collectWornParts(tBEBoltDef** list)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_addPartModelsToLoadList);
+INCLUDE_ASM("ai/rider", addPartModelsToLoadList__6cRiderPP10tBEBoltDefi);
 #ifdef SKIP_ASM
 static inline void initLoader(tRiderLoader* loader, const char* fileName)
 {
@@ -299,7 +299,7 @@ void cRider::addPartModelsToLoadList(tBEBoltDef** list, int n)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_addPartTexturesToLoadList);
+INCLUDE_ASM("ai/rider", addPartTexturesToLoadList__6cRiderPP10tBEBoltDefi);
 #ifdef SKIP_ASM
 // Adds the parts' texture files to the load list, after the models, each once, and sorts them. A cheat character's
 // parts name their file; the others' names have wildcards to fill in.
@@ -349,7 +349,7 @@ void cRider::addPartTexturesToLoadList(tBEBoltDef** list, int n)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_isSafeToDelete);
+INCLUDE_ASM("ai/rider", isSafeToDelete__6cRider);
 #ifdef SKIP_ASM
 // The renderer may still draw the rider until it is past the frame it was last drawn in.
 bool cRider::isSafeToDelete()
@@ -385,7 +385,7 @@ void cRider::parsePartsFromBuf(void* pData)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_initOnce);
+INCLUDE_ASM("ai/rider", initOnce__6cRiderb);
 #ifdef SKIP_ASM
 // Loads the rider: one step of it for the caller to go on with, or all of it.
 void cRider::initOnce(bool LoadAsync)
@@ -402,7 +402,7 @@ void cRider::initOnce(bool LoadAsync)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_loadRider);
+INCLUDE_ASM("ai/rider", loadRider__6cRider);
 #ifdef SKIP_ASM
 // tQuaternion::invert and tPose::invert, but with the members set one by one: it shows in the code.
 static inline tQuaternion inverse(const tQuaternion& q)
@@ -687,7 +687,7 @@ void cRider::loadRider()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_initAlways);
+INCLUDE_ASM("ai/rider", initAlways__6cRider);
 #ifdef SKIP_ASM
 // Puts a loaded rider back to the start: its state, its path, its place, its timers.
 void cRider::initAlways()
@@ -772,7 +772,7 @@ void cRider::initAlways()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_isLoaded);
+INCLUDE_ASM("ai/rider", isLoaded__6cRider);
 #ifdef SKIP_ASM
 bool cRider::isLoaded()
 {
@@ -882,7 +882,7 @@ void cRider::putAt(const t4Vector& pos, const t4Vector& desFront, float height, 
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/rider", cRider_putAtDropOffBC);
+INCLUDE_ASM("ai/rider", putAtDropOffBC__6cRider);
 #ifdef SKIP_ASM
 // Drops the rider into the backcountry, 30 m above the ground.
 void cRider::putAtDropOffBC()
@@ -905,7 +905,7 @@ void cRider::putAtDropOffBC()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/rider", cRider_putAtStartpoint);
+INCLUDE_ASM("ai/rider", putAtStartpoint__6cRideri14tPathStartType);
 #ifdef SKIP_ASM
 // Puts the rider on the ground at a start point, riding.
 void cRider::putAtStartpoint(int StartpointID, tPathStartType StartpointType)
@@ -922,7 +922,7 @@ void cRider::putAtStartpoint(int StartpointID, tPathStartType StartpointType)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_cleanupAfterPutAt);
+INCLUDE_ASM("ai/rider", cleanupAfterPutAt__6cRiderb);
 #ifdef SKIP_ASM
 // Sends the rider off at 30 km/h along its heading once it has been put somewhere.
 void cRider::cleanupAfterPutAt(bool resetCamera)
@@ -941,7 +941,7 @@ void cRider::cleanupAfterPutAt(bool resetCamera)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_rotateOrientation);
+INCLUDE_ASM("ai/rider", rotateOrientation__6cRiderRC8t4Vectorf);
 #ifdef SKIP_ASM
 void cRider::rotateOrientation(const t4Vector& axis, float angle)
 {
@@ -951,7 +951,7 @@ void cRider::rotateOrientation(const t4Vector& axis, float angle)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateOrientationImplicit);
+INCLUDE_ASM("ai/rider", updateOrientationImplicit__6cRider);
 #ifdef SKIP_ASM
 // Brings the rotation back to unit length and makes the matrix from it and the position.
 // PORT: PS2-only VU0 asm; Vec4NormalizeInPlace and QuatPosToMat4Volatile in one block.
@@ -1016,7 +1016,7 @@ void cRider::updateOrientationImplicit()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateBoundBox);
+INCLUDE_ASM("ai/rider", updateBoundBox__6cRiderP8t4Vector);
 #ifdef SKIP_ASM
 static inline void setMin(float& m, float v)
 {
@@ -1063,7 +1063,7 @@ void cRider::updateBoundBox(t4Vector* pRiderPos)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateAnimation);
+INCLUDE_ASM("ai/rider", updateAnimation__6cRiderf);
 #ifdef SKIP_ASM
 void cRider::updateAnimation(float timescale)
 {
@@ -1073,7 +1073,7 @@ void cRider::updateAnimation(float timescale)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSkeleton);
+INCLUDE_ASM("ai/rider", updateSkeleton__6cRider);
 #ifdef SKIP_ASM
 // Poses the rider and its board: the animation's bones, then what the sliders and the ground do to them.
 void cRider::updateSkeleton()
@@ -1134,7 +1134,7 @@ void cRider::updateSkeleton()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_doLegIK);
+INCLUDE_ASM("ai/rider", doLegIK__6cRiderR8tLegInfoRC5tPosef);
 #ifdef SKIP_ASM
 extern "C" tQuaternion tquat_slerp(const tQuaternion& from, const tQuaternion& to, float t);
 
@@ -1177,7 +1177,7 @@ void cRider::doLegIK(tLegInfo& leg, const tPose& targetFootPose, float frac)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_doLeanPoseAdjust);
+INCLUDE_ASM("ai/rider", doLeanPoseAdjust__6cRiderR5tPose);
 #ifdef SKIP_ASM
 // @p v less twice the size of @p zone, but never past 0.
 static inline float takeDeadZone(float v, float zone)
@@ -1211,7 +1211,7 @@ void cRider::doLeanPoseAdjust(tPose& root)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_setMotionState__FPv);
+INCLUDE_ASM("ai/rider", setMotionState__6cRideri);
 #ifdef SKIP_ASM
 void cRider::setMotionState(int motionState)
 {
@@ -1220,7 +1220,7 @@ void cRider::setMotionState(int motionState)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_getMotionState__FPv);
+INCLUDE_ASM("ai/rider", getMotionState__6cRider);
 #ifdef SKIP_ASM
 eMotionState cRider::getMotionState()
 {
@@ -1229,7 +1229,7 @@ eMotionState cRider::getMotionState()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_getMotionStateName);
+INCLUDE_ASM("ai/rider", getMotionStateName__C6cRider);
 #ifdef SKIP_ASM
 const char* cRider::getMotionStateName() const
 {
@@ -1238,7 +1238,7 @@ const char* cRider::getMotionStateName() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_setControlState__FPv);
+INCLUDE_ASM("ai/rider", setControlState__6cRideri);
 #ifdef SKIP_ASM
 void cRider::setControlState(int controlState)
 {
@@ -1256,7 +1256,7 @@ eControlState cRider::getControlState()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_getControlStateName);
+INCLUDE_ASM("ai/rider", getControlStateName__C6cRider);
 #ifdef SKIP_ASM
 const char* cRider::getControlStateName() const
 {
@@ -1264,7 +1264,7 @@ const char* cRider::getControlStateName() const
 }
 #endif
 //100%
-INCLUDE_ASM("ai/rider", cRider_getControlCmd);
+INCLUDE_ASM("ai/rider", getControlCmd__6cRiderR11tControlCmd);
 #ifdef SKIP_ASM
 void cRider::getControlCmd(tControlCmd& cmd)
 {
@@ -1273,7 +1273,7 @@ void cRider::getControlCmd(tControlCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_getHipPosition);
+INCLUDE_ASM("ai/rider", getHipPosition__C6cRider);
 #ifdef SKIP_ASM
 t4Vector cRider::getHipPosition() const
 {
@@ -1283,7 +1283,7 @@ t4Vector cRider::getHipPosition() const
 
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_getHeadPosition);
+INCLUDE_ASM("ai/rider", getHeadPosition__C6cRider);
 #ifdef SKIP_ASM
 t4Vector cRider::getHeadPosition() const
 {
@@ -1292,7 +1292,7 @@ t4Vector cRider::getHeadPosition() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_getMass);
+INCLUDE_ASM("ai/rider", getMass__C6cRider);
 #ifdef SKIP_ASM
 // The rider's mass in a collision: a tough rider counts for up to 2.5 times its weight, a boosting one for up to 11.
 float cRider::getMass() const
@@ -1308,7 +1308,7 @@ float cRider::getMass() const
 
 // Grab playback speed: 1 + grab stat * 0.2998.
 //100%
-INCLUDE_ASM("ai/rider", cRider_getGrabAnimSpeedScale);
+INCLUDE_ASM("ai/rider", getGrabAnimSpeedScale__C6cRider);
 #ifdef SKIP_ASM
 float cRider::getGrabAnimSpeedScale() const
 {
@@ -1318,7 +1318,7 @@ float cRider::getGrabAnimSpeedScale() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateTimeWarp);
+INCLUDE_ASM("ai/rider", updateTimeWarp__6cRiderf);
 #ifdef SKIP_ASM
 // Takes 20 s to go from no time to the whole.
 void cRider::updateTimeWarp(float DesiredTimeWarp)
@@ -1328,7 +1328,7 @@ void cRider::updateTimeWarp(float DesiredTimeWarp)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateBoost);
+INCLUDE_ASM("ai/rider", updateBoost__6cRider);
 #ifdef SKIP_ASM
 // rateslide towards 0.
 static inline float rateDecay(float val, float step)
@@ -1386,7 +1386,7 @@ void cRider::updateBoost()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateLookAnims);
+INCLUDE_ASM("ai/rider", updateSecondaryAnims__6cRider);
 #ifdef SKIP_ASM
 // Blows one of the secondary animations towards where the wind points in its bone's frame. A macro: retail's three
 // copies don't come out of an inline function.
@@ -1452,7 +1452,7 @@ void cRider::updateSecondaryAnims()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_initBoost);
+INCLUDE_ASM("ai/rider", initBoost__6cRider);
 #ifdef SKIP_ASM
 void cRider::initBoost()
 {
@@ -1465,7 +1465,7 @@ void cRider::initBoost()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateLegIK);
+INCLUDE_ASM("ai/rider", updateLegIK__6cRider);
 #ifdef SKIP_ASM
 // The feet leave the board (the leg IK fades out) while the body plays a grab, a tweak or an uber.
 void cRider::updateLegIK()
@@ -1479,7 +1479,7 @@ void cRider::updateLegIK()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateFocus);
+INCLUDE_ASM("ai/rider", updateFocus__6cRider);
 #ifdef SKIP_ASM
 void cRider::updateFocus()
 {
@@ -1489,7 +1489,7 @@ void cRider::updateFocus()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateOverlapList);
+INCLUDE_ASM("ai/rider", updateOverlapList__6cRider);
 #ifdef SKIP_ASM
 void cRider::updateOverlapList()
 {
@@ -1499,7 +1499,7 @@ void cRider::updateOverlapList()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSplitMiscFX);
+INCLUDE_ASM("ai/rider", updateSplitMiscFX__6cRider);
 #ifdef SKIP_ASM
 void cRider::updateSplitMiscFX()
 {
@@ -1509,7 +1509,7 @@ void cRider::updateSplitMiscFX()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateHandlerFX);
+INCLUDE_ASM("ai/rider", updateHandlerFX__6cRider);
 #ifdef SKIP_ASM
 // Nothing calls it.
 void cRider::updateHandlerFX()
@@ -1519,7 +1519,7 @@ void cRider::updateHandlerFX()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSplitPaused);
+INCLUDE_ASM("ai/rider", updateSplitPaused__6cRider);
 #ifdef SKIP_ASM
 // The one step a paused game takes: it only poses the rider.
 void cRider::updateSplitPaused()
@@ -1533,7 +1533,7 @@ void cRider::updateSplitPaused()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSplit1);
+INCLUDE_ASM("ai/rider", updateSplit1__6cRider);
 #ifdef SKIP_ASM
 // The first of the twelve steps of a rider's update: cAI::update runs each for all riders before the next one.
 // Finds what is near the rider, every third tick for one rider or when the world has let go of something.
@@ -1562,7 +1562,7 @@ void cRider::updateSplit1()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSplit2);
+INCLUDE_ASM("ai/rider", updateSplit2__6cRider);
 #ifdef SKIP_ASM
 // Asks the player or the computer what to do and does it.
 void cRider::updateSplit2()
@@ -1574,7 +1574,7 @@ void cRider::updateSplit2()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/rider", cRider_updateSplit3);
+INCLUDE_ASM("ai/rider", updateSplit3__6cRider);
 #ifdef SKIP_ASM
 // Lets the last impacts die down, and resets a rider who is stuck: beaten about for too long, or still in the air
 // long after it should have landed.
@@ -1598,7 +1598,7 @@ void cRider::updateSplit3()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/rider", cRider_updateSplit4);
+INCLUDE_ASM("ai/rider", updateSplit4__6cRider);
 #ifdef SKIP_ASM
 inline void cSlider::Update() { cur = rateslide(cur, target, rate); }
 
@@ -1629,7 +1629,7 @@ void cRider::updateSplit4()
 
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSplit5__FPv);
+INCLUDE_ASM("ai/rider", updateSplit5__6cRider);
 #ifdef SKIP_ASM
 void cRider::updateSplit5()
 {
@@ -1638,7 +1638,7 @@ void cRider::updateSplit5()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSplit6);
+INCLUDE_ASM("ai/rider", updateSplit6__6cRider);
 #ifdef SKIP_ASM
 void cRider::updateSplit6()
 {
@@ -1648,7 +1648,7 @@ void cRider::updateSplit6()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSplit7);
+INCLUDE_ASM("ai/rider", updateSplit7__6cRider);
 #ifdef SKIP_ASM
 void cRider::updateSplit7()
 {
@@ -1658,7 +1658,7 @@ void cRider::updateSplit7()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSplit8);
+INCLUDE_ASM("ai/rider", updateSplit8__6cRider);
 #ifdef SKIP_ASM
 static inline bool isModelMoved(const cRider* rider, const t4Vector& zero)
 {
@@ -1677,7 +1677,7 @@ void cRider::updateSplit8()
 
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSplit9__FPv);
+INCLUDE_ASM("ai/rider", updateSplit9__6cRider);
 #ifdef SKIP_ASM
 void cRider::updateSplit9()
 {
@@ -1686,7 +1686,7 @@ void cRider::updateSplit9()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSplit10);
+INCLUDE_ASM("ai/rider", updateSplit10__6cRider);
 #ifdef SKIP_ASM
 // Tells the scripts what the rider hit, then follows it along its paths.
 void cRider::updateSplit10()
@@ -1712,7 +1712,7 @@ void cRider::updateSplit10()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSplit11);
+INCLUDE_ASM("ai/rider", updateSplit11__6cRider);
 #ifdef SKIP_ASM
 void cRider::updateSplit11()
 {
@@ -1726,7 +1726,7 @@ void cRider::updateSplit11()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateSplit12);
+INCLUDE_ASM("ai/rider", updateSplit12__6cRider);
 #ifdef SKIP_ASM
 // Smooths the slope of the ground: 15 % of the way a tick.
 void cRider::updateSplit12()
@@ -1747,7 +1747,7 @@ void cRider::updateSplit12()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_alignRiderAxis);
+INCLUDE_ASM("ai/rider", alignRiderAxis__6cRiderRC8t4VectorT1ff);
 #ifdef SKIP_ASM
 // invert, but compiled otherwise.
 static inline tQuaternion conjugate(const tQuaternion& q)
@@ -1778,7 +1778,7 @@ void cRider::alignRiderAxis(const t4Vector& desUp, const t4Vector& desFront, flo
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateLOD);
+INCLUDE_ASM("ai/rider", updateLOD__6cRider);
 #ifdef SKIP_ASM
 // By how large the rider is on the screen: its distance, less so the narrower the view.
 void cRider::updateLOD()
@@ -1809,7 +1809,7 @@ extern "C" void setDefaultIrradiance()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateActiveLights);
+INCLUDE_ASM("ai/rider", updateActiveLights__6cRider);
 #ifdef SKIP_ASM
 // The strongest lights at the rider, out of those near it.
 void cRider::updateActiveLights()
@@ -1820,7 +1820,7 @@ void cRider::updateActiveLights()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_SetRiderLights);
+INCLUDE_ASM("ai/rider", SetRiderLights__6cRider);
 #ifdef SKIP_ASM
 // Adds up the light that falls on the rider: the place's, the sun's, the lights' nearby and those of its own effects.
 void cRider::SetRiderLights()
@@ -1848,7 +1848,7 @@ void cRider::SetRiderLights()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_renderClip);
+INCLUDE_ASM("ai/rider", renderClip__6cRider);
 #ifdef SKIP_ASM
 // Decides whether the rider is on screen: its box in view and no occluder in front of it; a rider whose board is
 // elsewhere also by the board's box.
@@ -1876,7 +1876,7 @@ int cRider::renderClip()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_renderBody);
+INCLUDE_ASM("ai/rider", renderBody__6cRider);
 #ifdef SKIP_ASM
 // Draws the rider when on screen. Whether only the least of its animation is needed next is set with the first view.
 void cRider::renderBody()
@@ -1900,7 +1900,7 @@ void cRider::renderBody()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/rider", cRider_renderLights);
+INCLUDE_ASM("ai/rider", renderLights__6cRider);
 #ifdef SKIP_ASM
 int cRider::renderLights()
 {
@@ -1911,7 +1911,7 @@ int cRider::renderLights()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_renderShadow);
+INCLUDE_ASM("ai/rider", renderShadow__6cRider);
 #ifdef SKIP_ASM
 void cRider::renderShadow()
 {
@@ -1922,7 +1922,7 @@ void cRider::renderShadow()
 
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_renderFX);
+INCLUDE_ASM("ai/rider", renderFX__6cRider);
 #ifdef SKIP_ASM
 // Nothing calls it.
 void cRider::renderFX()
@@ -1932,7 +1932,7 @@ void cRider::renderFX()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_renderAttachedEmitterFX__FPv);
+INCLUDE_ASM("ai/rider", renderAttachedEmitterFX__6cRider);
 #ifdef SKIP_ASM
 void cRider::renderAttachedEmitterFX()
 {
@@ -1941,7 +1941,7 @@ void cRider::renderAttachedEmitterFX()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_flushActiveLights);
+INCLUDE_ASM("ai/rider", flushActiveLights__6cRider);
 #ifdef SKIP_ASM
 void cRider::flushActiveLights()
 {
@@ -1984,7 +1984,7 @@ extern "C" void drawEmptyHud2DPass(void)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_RenderShadow);
+INCLUDE_ASM("ai/rider", RenderShadow__6cRider);
 #ifdef SKIP_ASM
 // RenderShadow's static direction of the light, straight down, and g++'s flag for it: by their retail names, so that
 // the linker finds them.
@@ -2045,7 +2045,7 @@ void cRider::RenderShadow()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_getEventStartPos);
+INCLUDE_ASM("ai/rider", getEventStartPos__6cRider);
 #ifdef SKIP_ASM
 t4Vector cRider::getEventStartPos()
 {
@@ -2055,7 +2055,7 @@ t4Vector cRider::getEventStartPos()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_getVertDangerAngleMin);
+INCLUDE_ASM("ai/rider", getVertDangerAngleMin__6cRider);
 #ifdef SKIP_ASM
 // 53 degrees. isInVertZone has the number once more.
 float cRider::getVertDangerAngleMin()
@@ -2065,7 +2065,7 @@ float cRider::getVertDangerAngleMin()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_isInVertZone);
+INCLUDE_ASM("ai/rider", isInVertZone__6cRider);
 #ifdef SKIP_ASM
 bool cRider::isInVertZone()
 {
@@ -2075,7 +2075,7 @@ bool cRider::isInVertZone()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_isVertZoneApplicable__FPv);
+INCLUDE_ASM("ai/rider", isVertZoneApplicable__6cRider);
 #ifdef SKIP_ASM
 int cRider::isVertZoneApplicable()
 {
@@ -2084,7 +2084,7 @@ int cRider::isVertZoneApplicable()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateDangerLevel);
+INCLUDE_ASM("ai/rider", updateDangerLevel__6cRider);
 #ifdef SKIP_ASM
 // Being on a wall counts as the lowest danger there is.
 void cRider::updateDangerLevel()
@@ -2099,7 +2099,7 @@ void cRider::updateDangerLevel()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_estimateFinishTick);
+INCLUDE_ASM("ai/rider", estimateFinishTick__6cRider);
 #ifdef SKIP_ASM
 // Assumes the rider goes on at its average speed so far, at least 18 m/s (a little less for each place further back).
 int cRider::estimateFinishTick()
@@ -2113,7 +2113,7 @@ int cRider::estimateFinishTick()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_estimateFinishScore);
+INCLUDE_ASM("ai/rider", estimateFinishScore__6cRider);
 #ifdef SKIP_ASM
 // Assumes the rider goes on scoring at its average so far, except over the last 10 m.
 int cRider::estimateFinishScore()
@@ -2179,7 +2179,7 @@ int cRider::getMissionInt(eMissionQuery query)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_getIdentity);
+INCLUDE_ASM("ai/rider", getIdentity__C6cRider);
 #ifdef SKIP_ASM
 int cRider::getIdentity() const
 {
@@ -2188,7 +2188,7 @@ int cRider::getIdentity() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_getCheatIdentity);
+INCLUDE_ASM("ai/rider", getCheatIdentity__6cRider);
 #ifdef SKIP_ASM
 int cRider::getCheatIdentity()
 {
@@ -2198,7 +2198,7 @@ int cRider::getCheatIdentity()
 
 // Grounded predicate: motion 0, or motion 2 with owner+0x30 == 0.
 //100%
-INCLUDE_ASM("ai/rider", cRider_isGroundNormalValid);
+INCLUDE_ASM("ai/rider", isGroundNormalValid__6cRider);
 #ifdef SKIP_ASM
 // The ground normal is only kept up while the rider is on the ground, on its board or tumbling.
 int cRider::isGroundNormalValid()
@@ -2209,7 +2209,7 @@ int cRider::isGroundNormalValid()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/rider", cRider_transport);
+INCLUDE_ASM("ai/rider", transport__6cRiderRC8t4Matrix);
 #ifdef SKIP_ASM
 // Takes the rider somewhere else at the speed it has. Each rider comes out at its own place, so that they don't
 // overlap.
@@ -2248,7 +2248,7 @@ void cRider::transport(const t4Matrix& mat)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/rider", cRider_initForMission);
+INCLUDE_ASM("ai/rider", initForMission__6cRiderRC8t4Matrix);
 #ifdef SKIP_ASM
 // Sits the rider down in a mission's start gate.
 void cRider::initForMission(const t4Matrix& mat)
@@ -2271,7 +2271,7 @@ void cRider::initForMission(const t4Matrix& mat)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_resetForMission);
+INCLUDE_ASM("ai/rider", resetForMission__6cRider);
 #ifdef SKIP_ASM
 // The reset control takes the rider back to the start of the mission, into the gate.
 void cRider::resetForMission()
@@ -2284,7 +2284,7 @@ void cRider::resetForMission()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_OnStartObjectUse);
+INCLUDE_ASM("ai/rider", OnStartObjectUse__6cRideri);
 #ifdef SKIP_ASM
 // A script (NIS) takes the rider over: it leaves the race and goes to where the script has it.
 void cRider::OnStartObjectUse(int playerID)
@@ -2353,7 +2353,7 @@ void cRider::OnStartObjectUse(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_OnEndObjectUse);
+INCLUDE_ASM("ai/rider", OnEndObjectUse__6cRideri);
 #ifdef SKIP_ASM
 static inline cAnimModel* modelOf(cRider* rider)
 {
@@ -2413,7 +2413,7 @@ void cRider::OnEndObjectUse(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_OnInSeqUpdate);
+INCLUDE_ASM("ai/rider", OnInSeqUpdate__6cRiderP19cScriptPlayerEntityiffi);
 #ifdef SKIP_ASM
 void cRider::OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float currFrame, float frameDelta, int eventBits)
 {
@@ -2427,7 +2427,7 @@ void cRider::OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float currFra
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_OnInSeqKeyEvent);
+INCLUDE_ASM("ai/rider", OnInSeqKeyEvent__6cRiderP19cScriptPlayerEntityifi);
 #ifdef SKIP_ASM
 // Has the script's lines spoken: the rider's own (ids below 100) and those that need another rider as their subject.
 void cRider::OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
@@ -2456,7 +2456,7 @@ void cRider::OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currF
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_GetNISEndPosition);
+INCLUDE_ASM("ai/rider", GetNISEndPosition__6cRider);
 #ifdef SKIP_ASM
 // Where the script says the rider is to go on from, on the ground there, or high above it in the backcountry.
 t4Vector cRider::GetNISEndPosition()
@@ -2511,7 +2511,7 @@ t4Vector cRider::GetNISEndPosition()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_EulerToQuat);
+INCLUDE_ASM("ai/rider", EulerToQuat__6cRiderR11tQuaternionfff);
 #ifdef SKIP_ASM
 // Rolls about X first, then pitches about Y, then turns about Z.
 void cRider::EulerToQuat(tQuaternion& quat, float heading, float pitch, float roll)
@@ -2598,7 +2598,7 @@ void cRider::SetNISGroundVectors(t4Vector* pRiderPos)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_DoInSeqAnimUpdate);
+INCLUDE_ASM("ai/rider", DoInSeqAnimUpdate__6cRiderP14tSSXFrameActorffi);
 #ifdef SKIP_ASM
 // Animates and moves a rider that a script has taken over. @p eventBits: 1 the script starts something on this frame,
 // 2 it ends something.
@@ -2702,7 +2702,7 @@ void cRider::DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, floa
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_cancelRiderTransitions);
+INCLUDE_ASM("ai/rider", cancelRiderTransitions__6cRider);
 #ifdef SKIP_ASM
 void cRider::cancelRiderTransitions()
 {
@@ -2715,7 +2715,7 @@ void cRider::cancelRiderTransitions()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_applyBoost);
+INCLUDE_ASM("ai/rider", applyBoost__6cRiderRC8t4Vector);
 #ifdef SKIP_ASM
 void cRider::applyBoost(const t4Vector& f)
 {
@@ -2726,7 +2726,7 @@ void cRider::applyBoost(const t4Vector& f)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_doFinishEvent);
+INCLUDE_ASM("ai/rider", doFinishEvent__6cRider);
 #ifdef SKIP_ASM
 // The rider crossed the line, or its race is over for another reason (mDidNotFinish).
 void cRider::doFinishEvent()
@@ -2753,7 +2753,7 @@ void cRider::doFinishEvent()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_updateFinishTest);
+INCLUDE_ASM("ai/rider", updateFinishTest__6cRider);
 #ifdef SKIP_ASM
 // Ends a human's race when the event's time is up. True when the rider's race is over.
 bool cRider::updateFinishTest()
@@ -2783,7 +2783,7 @@ bool cRider::updateFinishTest()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider_quitEvent);
+INCLUDE_ASM("ai/rider", quitEvent__6cRider);
 #ifdef SKIP_ASM
 void cRider::quitEvent()
 {

@@ -6,8 +6,8 @@
 // the inline getSurfData). Methods in util/bxps2memcard (init, purge).
 // Size 0xD10 = 19 x 0xB0: [R] cGame_loadTrack: new (0xD10, "SurfPropCache") with the 19-row array ctor (view sTbl_F6B0 /
 // sRow_F6B0 in main/game); [O] On Tour class cSurfPropCache (0xD10: tSurfData SurfData[19]; getSurfData(eSurfaceType)
-// returns const tSurfData*). [U] the motions (cAirMotion_step / _resolve, cGroundMotion_resolve) index it by the hit's
-// surface type x 0xB0 and read tSurfData members.
+// returns const tSurfData*). [U] the motions (cAirMotion::step / _resolve, cGroundMotion::resolve) index it by the
+// hit's surface type x 0xB0 and read tSurfData members.
 // Tags: [O] On Tour's DWARF; [P] preview assert; [R] retail allocation; [U] retail use.
 
 #include "layout.h"

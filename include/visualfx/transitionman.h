@@ -40,7 +40,7 @@ struct cTransitionObj;
 
 // Who started a transition (cTransitionMan::mCurrentInitiator). [O] On Tour's enum eTransitionInitiator, names and
 // values. [R] the ctor and EndTransition store Invalid (0); [U] the script data manager starts its transitions as NIS
-// (2) (cDataManager in scripter/datamanager), and cRider_cancelRiderTransitions ends only a Rider (1) one.
+// (2) (cDataManager in scripter/datamanager), and cRider::cancelRiderTransitions ends only a Rider (1) one.
 enum eTransitionInitiator {
     eTransitionInitiator_Invalid = 0,
     eTransitionInitiator_Rider = 1,

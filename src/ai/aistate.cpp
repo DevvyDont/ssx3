@@ -10,7 +10,7 @@
 // own states (main/gamestate.cpp) choose where it starts.
 
 //100%
-INCLUDE_ASM("ai/aistate", cAI_setAIState);
+INCLUDE_ASM("ai/aistate", setAIState__3cAI8tAIState);
 #ifdef SKIP_ASM
 void cAI::setAIState(tAIState state)
 {
@@ -76,7 +76,7 @@ void cAI::forceAIState(tAIState state)
 #endif
 
 //100%
-INCLUDE_ASM("ai/aistate", cAI_AIStateUpdate);
+INCLUDE_ASM("ai/aistate", AIStateUpdate__3cAI);
 #ifdef SKIP_ASM
 void cAI::AIStateUpdate()
 {
@@ -96,7 +96,7 @@ void cGameInitHandler::OnGainState(cAI&)
 }
 
 //100%
-INCLUDE_ASM("ai/aistate", cGameInitHandler_OnUpdate);
+INCLUDE_ASM("ai/aistate", OnUpdate__16cGameInitHandlerR3cAI);
 #ifdef SKIP_ASM
 void cGameInitHandler::OnUpdate(cAI& ai)
 {
@@ -109,7 +109,7 @@ void cGameInitHandler::OnLoseState(cAI&)
 }
 
 //100%
-INCLUDE_ASM("ai/aistate", cFreerideHandler_OnGainState);
+INCLUDE_ASM("ai/aistate", OnGainState__16cFreerideHandlerR3cAI);
 #ifdef SKIP_ASM
 void cFreerideHandler::OnGainState(cAI& ai)
 {
@@ -118,7 +118,7 @@ void cFreerideHandler::OnGainState(cAI& ai)
 #endif
 
 //100%
-INCLUDE_ASM("ai/aistate", cFreerideHandler_OnUpdate);
+INCLUDE_ASM("ai/aistate", OnUpdate__16cFreerideHandlerR3cAI);
 #ifdef SKIP_ASM
 void cFreerideHandler::OnUpdate(cAI& ai)
 {
@@ -131,7 +131,7 @@ void cFreerideHandler::OnLoseState(cAI&)
 }
 
 //100%
-INCLUDE_ASM("ai/aistate", cPreRaceHandler_OnGainState);
+INCLUDE_ASM("ai/aistate", OnGainState__15cPreRaceHandlerR3cAI);
 #ifdef SKIP_ASM
 void cPreRaceHandler::OnGainState(cAI& ai)
 {
@@ -149,7 +149,7 @@ void cPreRaceHandler::OnLoseState(cAI&)
 }
 
 //100%
-INCLUDE_ASM("ai/aistate", cCountdownHandler_OnGainState);
+INCLUDE_ASM("ai/aistate", OnGainState__17cCountdownHandlerR3cAI);
 #ifdef SKIP_ASM
 void cCountdownHandler::OnGainState(cAI& ai)
 {
@@ -158,7 +158,7 @@ void cCountdownHandler::OnGainState(cAI& ai)
 #endif
 
 //100%
-INCLUDE_ASM("ai/aistate", cCountdownHandler_OnUpdate);
+INCLUDE_ASM("ai/aistate", OnUpdate__17cCountdownHandlerR3cAI);
 #ifdef SKIP_ASM
 void cCountdownHandler::OnUpdate(cAI& ai)
 {
@@ -172,7 +172,7 @@ void cCountdownHandler::OnUpdate(cAI& ai)
 #endif
 
 //100%
-INCLUDE_ASM("ai/aistate", cCountdownHandler_OnLoseState);
+INCLUDE_ASM("ai/aistate", OnLoseState__17cCountdownHandlerR3cAI);
 #ifdef SKIP_ASM
 void cCountdownHandler::OnLoseState(cAI& ai)
 {
@@ -181,7 +181,7 @@ void cCountdownHandler::OnLoseState(cAI& ai)
 #endif
 
 //100%
-INCLUDE_ASM("ai/aistate", cRaceHandler_OnGainState);
+INCLUDE_ASM("ai/aistate", OnGainState__12cRaceHandlerR3cAI);
 #ifdef SKIP_ASM
 void cRaceHandler::OnGainState(cAI&)
 {
@@ -191,7 +191,7 @@ void cRaceHandler::OnGainState(cAI&)
 #endif
 
 //100%
-INCLUDE_ASM("ai/aistate", cRaceHandler_OnUpdate);
+INCLUDE_ASM("ai/aistate", OnUpdate__12cRaceHandlerR3cAI);
 #ifdef SKIP_ASM
 /** Runs the event's clock until every player is home. */
 void cRaceHandler::OnUpdate(cAI& ai)
@@ -205,7 +205,7 @@ void cRaceHandler::OnUpdate(cAI& ai)
 #endif
 
 //100%
-INCLUDE_ASM("ai/aistate", cEndRaceHandler_OnGainState);
+INCLUDE_ASM("ai/aistate", OnGainState__15cEndRaceHandlerR3cAI);
 #ifdef SKIP_ASM
 void cEndRaceHandler::OnGainState(cAI&)
 {
@@ -223,7 +223,7 @@ void cEndRaceHandler::OnLoseState(cAI&)
 }
 
 //100%
-INCLUDE_ASM("ai/aistate", cShutdownHandler_OnGainState);
+INCLUDE_ASM("ai/aistate", OnGainState__16cShutdownHandlerR3cAI);
 #ifdef SKIP_ASM
 void cShutdownHandler::OnGainState(cAI& ai)
 {

@@ -41,7 +41,7 @@ struct sTrickBoostFXBuffer {
 /**
  * Constructs a trick boost effect and clears its ring of boost quads.
  *
- * Calls reset (cTrickBoostFX_reset__FPv), which zeroes the count and cursor. In a complete object the cRider
+ * Calls reset (cTrickBoostFX::reset), which zeroes the count and cursor. In a complete object the cRider
  * virtual base (at +0x110) is built first.
  */
 cTrickBoostFX::cTrickBoostFX()
@@ -66,14 +66,14 @@ cTrickBoostFX::~cTrickBoostFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/trickboostfx", cTrickBoostFX_reset__FPv);
+INCLUDE_ASM("visualfx/trickboostfx", reset__13cTrickBoostFX);
 #ifdef SKIP_ASM
 /**
  * Clears the trick boost effect's quad count (+0xC) and ring cursor (+0x10).
  *
  * Takes no replay data and reads nothing, so it acts as a reset (On Tour has both reset and
- * readFromReplayFrame). Called by the constructor, cRiderHandler_resetRiderFX,
- * cRiderHandler_readFromReplayFrame and cTrickBoostFX_readFromReplayFrame.
+ * readFromReplayFrame). Called by the constructor, cRiderHandler::resetRiderFX,
+ * cRiderHandler::readFromReplayFrame and cTrickBoostFX::readFromReplayFrame.
  */
 void cTrickBoostFX::reset()
 {
@@ -83,7 +83,7 @@ void cTrickBoostFX::reset()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/trickboostfx", cTrickBoostFX_update);
+INCLUDE_ASM("visualfx/trickboostfx", update__13cTrickBoostFX);
 #ifdef SKIP_ASM
 struct sSlot_2EADD0
 {
@@ -156,7 +156,7 @@ void cTrickBoostFX::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/trickboostfx", cTrickBoostFX_render);
+INCLUDE_ASM("visualfx/trickboostfx", render__13cTrickBoostFX);
 #ifdef SKIP_ASM
 struct sTrailCol_B198 {
     float a;

@@ -53,7 +53,7 @@ struct sVt22_BW {
     sVtEntBW e[22];
 } __attribute__((aligned(8)));
 
-extern "C" void cBoardWakeFX_reset(cBoardWakeFX* self);
+extern "C" void reset__12cBoardWakeFX(cBoardWakeFX* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
@@ -82,7 +82,7 @@ struct sWakeElemBW {
  * In a complete object the cRider virtual base (at +0xC0) is built first.
  *
  * The arrays are "WakeLines_cBoardWakeFX" (+0xC) and "WakeVerts_cBoardWakeFX" (one block of 160, split into
- * the five rows at +0x10). +0xB4 starts at -1 and the reset (cBoardWakeFX_reset) sets the
+ * the five rows at +0x10). +0xB4 starts at -1 and the reset (cBoardWakeFX::reset) sets the
  * sizes.
  */
 cBoardWakeFX::cBoardWakeFX()
@@ -117,7 +117,7 @@ cBoardWakeFX::~cBoardWakeFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_reset);
+INCLUDE_ASM("visualfx/boardwakefx", reset__12cBoardWakeFX);
 #ifdef SKIP_ASM
 /**
  * Resets a board wake effect; despite the name it reads no replay data (it takes no frame, like On Tour's
@@ -173,14 +173,14 @@ void cBoardWakeFX::reset()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_update);
+INCLUDE_ASM("visualfx/boardwakefx", update__12cBoardWakeFX);
 #ifdef SKIP_ASM
 struct sWakeParamsD0B8 {
     float strength;
     float grip;
 };
 
-extern "C" void cBoardWakeFX_createSeg_D0B8(void* self, void* surf, t4Vector* pos) __asm__("cBoardWakeFX_createSeg");
+extern "C" void cBoardWakeFX_createSeg_D0B8(void* self, void* surf, t4Vector* pos) __asm__("createSeg__12cBoardWakeFX");
 
 #define WAKE_MIN_D0B8(a, b) ((a) < (b) ? (a) : (b))
 #define WAKE_MAX_D0B8(a, b) ((a) >= (b) ? (a) : (b))
@@ -222,8 +222,8 @@ static inline float wakeMinStrengthD0B8()
  * Segments older than the life are dropped; the rest drift outwards and their lower rows sink. The new wake
  * strength comes from the rider's speed, lean and sideways slip and the surface's WakeSpeed. There
  * is no wake off the ground, at a low strength, at a small lean or on a surface with little grip (WakeAlpha). A
- * running wake adds a segment every 50 units (createSeg, cBoardWakeFX_createSeg) and refreshes the current one
- * (fillCurrentSeg, cBoardWakeFX_fillCurrentSeg). It ends when the grip or strength falls too low or the lean changes side.
+ * running wake adds a segment every 50 units (createSeg, cBoardWakeFX::createSeg) and refreshes the current one
+ * (fillCurrentSeg, cBoardWakeFX::fillCurrentSeg). It ends when the grip or strength falls too low or the lean changes side.
  */
 void cBoardWakeFX::update()
 {
@@ -338,7 +338,7 @@ done:
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_render);
+INCLUDE_ASM("visualfx/boardwakefx", render__12cBoardWakeFX);
 #ifdef SKIP_ASM
 extern char* GrMan_boardwakefx __asm__("GrMan");
 
@@ -510,7 +510,7 @@ void cBoardWakeFX::render()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_fillCurrentSeg);
+INCLUDE_ASM("visualfx/boardwakefx", fillCurrentSeg__12cBoardWakeFXRC8t4VectorT1f);
 #ifdef SKIP_ASM
 // Places a new segment's head vertex 5 units below @p pos along the ground normal. (Its address is formed before the
 // VU0 arithmetic, as in retail.)
@@ -531,7 +531,7 @@ static inline void placeWakeHead(tBoardWakeVertex* head, const t4Vector& pos, co
  * copied to the other rows. @p width goes to the line's mExtraInitalVelocityFactor.
  *
  * @param pos  the wake position
- * @param forward  the board's forward vector, which cBoardWakeFX_update passes (not read)
+ * @param forward  the board's forward vector, which cBoardWakeFX::update passes (not read)
  * @param width  the line's extra initial velocity factor
  */
 void cBoardWakeFX::fillCurrentSeg(const t4Vector& pos, const t4Vector& forward, float width)
@@ -566,7 +566,7 @@ void cBoardWakeFX::fillCurrentSeg(const t4Vector& pos, const t4Vector& forward, 
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_createSeg);
+INCLUDE_ASM("visualfx/boardwakefx", createSeg__12cBoardWakeFX);
 #ifdef SKIP_ASM
 // cRenderStateMan::m_state: the per-view render states (visualfx/renderstateman.h, 8 rows of 0xF0 bytes).
 
@@ -590,7 +590,7 @@ static inline float wakeClampE058(float v, float lo, float hi)
  * mWakeLength * 0.5 wrapped into -32..32 and the colour * 128 as integers; rows 1..4 copy it. Then mWakeLength
  * increments.
  *
- * cBoardWakeFX_update calls it with a surface record and a position, which this definition does not declare or use.
+ * cBoardWakeFX::update calls it with a surface record and a position, which this definition does not declare or use.
  */
 void cBoardWakeFX::createSeg()
 {

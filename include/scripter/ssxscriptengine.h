@@ -212,14 +212,14 @@ struct tSSXHeaderActor {
     short character;                // 0x02 [O] character (the 64-bit character mask at 0x8 there); [U]
                                     //      cSSXScriptEngine_OnStartScript: 0 or a mask that meets the free
                                     //      characters' flags picks the variation (view sScriptOpt_9A70 mask)
-    signed char hidden;             // 0x04 [O] (0x10 there); [U] cRider_OnStartObjectUse: mHiddenNIS = hidden != 0
+    signed char hidden;             // 0x04 [O] (0x10 there); [U] cRider::OnStartObjectUse: mHiddenNIS = hidden != 0
     signed char scriptEndLocation;  // 0x05 [O] (0x11 there; On Tour order hidden, scriptEndLocation, hideIllegalBoltOn,
-                                    //      isRidingBoard after character); [U] cRider_GetNISEndPosition switches on
+                                    //      isRidingBoard after character); [U] cRider::GetNISEndPosition switches on
                                     //      it (lb 5: cases 0-4 pick the end point), as On Tour's GetNISEndPosition
                                     //      does (lb 17(pHeaderInfo))
-    signed char hideIllegalBoltOn;  // 0x06 [O] (0x12 there); [U] cRider_OnStartObjectUse / OnEndObjectUse hide /
+    signed char hideIllegalBoltOn;  // 0x06 [O] (0x12 there); [U] cRider::OnStartObjectUse / OnEndObjectUse hide /
                                     //      show the model parts of the rider's flag-0x40 items when it is set
-    signed char isRidingBoard;      // 0x07 [O] (0x13 there); [U] cRider_OnStartObjectUse: mNISShowBoardVisualFX =
+    signed char isRidingBoard;      // 0x07 [O] (0x13 there); [U] cRider::OnStartObjectUse: mNISShowBoardVisualFX =
                                     //      isRidingBoard != 0
     float basePosX;                 // 0x08 [O] (0x14 there); [U] OnStartObjectUse's base offset x
     float basePosY;                 // 0x0C [O]; [U] ... y
@@ -246,7 +246,7 @@ CHECK_SIZE(tSSXHeaderActor, 0x20);
 
 // The per-frame script data of an actor (On Tour tSSXFrameActor and its channel records). GetSSXActorFrame fills a
 // tSSXFrameActor for the current frame; the rider walks its three channels: the main animations
-// (cRider_DoInSeqAnimUpdate), the sounds (cRider_DoInSeqSoundUpdate) and the speech events (cRider_OnInSeqKeyEvent).
+// (cRider::DoInSeqAnimUpdate), the sounds (cRider_DoInSeqSoundUpdate) and the speech events (cRider::OnInSeqKeyEvent).
 // Same sizes and offsets as On Tour. [Staged by views2 group A.]
 
 // Each channel record starts with a tInSeqObject (inseq/scriptplayerchannel.h, On Tour struct tInSeqObject, 0x1C):

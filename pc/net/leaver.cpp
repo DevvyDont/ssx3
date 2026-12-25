@@ -62,7 +62,8 @@
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern cGameModeHandler* cGameModeMan_aHandler[];   // main/gamemode: the event handlers by iCurrModeHandler
-extern "C" int cAI_isRaceFinished(void* ai);        // ai/ai: every human is home (or the event ended without it)
+extern "C" int cAI_isRaceFinished(void* ai)
+    __asm__("isRaceFinished__3cAI");        // ai/ai: every human is home (or the event ended without it)
 
 namespace {
 

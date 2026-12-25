@@ -40,27 +40,27 @@ public:
     ~cWipeoutMotion();
 
     void gainFocus(eMotionState prev) __asm__("cWipeoutMotion_gainFocus");
-    void step() __asm__("cWipeoutMotion_step");
-    void resolve() __asm__("cWipeoutMotion_resolve");
-    void loseFocus(eMotionState next) __asm__("cWipeoutMotion_loseFocus__FPv");
+    void step();
+    void resolve();
+    void loseFocus(eMotionState next);
 
     void throwItem(const t4Vector& initVel, const t4Vector& initAngVel, const tPose& initPose)
         __asm__("cWipeoutMotion_throwItem");
-    void throwRider(const t4Vector& initVel, const t4Vector& initAngVel) __asm__("cWipeoutMotion_throwRider");
-    void stepThrownBoard() __asm__("cWipeoutMotion_stepThrownBoard");
-    void resolveThrownBoard() __asm__("cWipeoutMotion_resolveThrownBoard");
-    void updateBoardSphereTree() __asm__("cWipeoutMotion_updateBoardSphereTree");
-    void stepAirMotion() __asm__("cWipeoutMotion_stepAirMotion");
-    void resolveAirMotion() __asm__("cWipeoutMotion_resolveAirMotion");
-    void stepGroundMotion() __asm__("cWipeoutMotion_stepGroundMotion");
-    void resolveGroundMotion() __asm__("cWipeoutMotion_resolveGroundMotion");
-    float intersectGround(tIntersectInfo& ti, const t4Vector& groundNorm) __asm__("cWipeoutMotion_intersectGround");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cWipeoutMotion_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cWipeoutMotion_readFromReplayFrame");
+    void throwRider(const t4Vector& initVel, const t4Vector& initAngVel);
+    void stepThrownBoard();
+    void resolveThrownBoard();
+    void updateBoardSphereTree();
+    void stepAirMotion();
+    void resolveAirMotion();
+    void stepGroundMotion();
+    void resolveGroundMotion();
+    float intersectGround(tIntersectInfo& ti, const t4Vector& groundNorm);
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
 
-    cRiderSphereTree* getBoardSphereTree() __asm__("cWipeoutMotion_getBoardSphereTree");
-    int getWipeoutMotionState() __asm__("cWipeoutMotion_getWipeoutMotionState");
-    const t4Vector& getRiderAngVel() __asm__("cWipeoutMotion_getRiderAngVel");
+    cRiderSphereTree* getBoardSphereTree();
+    int getWipeoutMotionState();
+    const t4Vector& getRiderAngVel();
 };
 
 CHECK_OFFSET(cWipeoutMotionState, BoardVelocity, 0x10);
@@ -81,8 +81,8 @@ public:
     ~cStaticMotion();
 #endif
 
-    void step() __asm__("cStaticMotion_step");
-    void resolve() __asm__("cStaticMotion_resolve__FPv");
+    void step();
+    void resolve();
 };
 
 CHECK_SIZE(cStaticMotion, 0x10 + sizeof(cRider));

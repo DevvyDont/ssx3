@@ -26,16 +26,16 @@ public:
 #endif
 
     void gainFocus(eMotionState prev) __asm__("cAirMotion_gainFocus");
-    void step() __asm__("cAirMotion_step");
-    void resolve() __asm__("cAirMotion_resolve");
-    void loseFocus(eMotionState next) __asm__("cAirMotion_loseFocus__FPv");
+    void step();
+    void resolve();
+    void loseFocus(eMotionState next);
 
-    float intersectBoard(tIntersectInfo& ti) __asm__("cAirMotion_intersectBoard");
-    void chooseFakieLandAnim(float normSpeed) __asm__("cAirMotion_chooseFakieLandAnim");
-    void chooseLandAnim(float normSpeed) __asm__("cAirMotion_chooseLandAnim");
-    bool checkTerrainCollisions(t4Vector& terrainNorm) __asm__("cAirMotion_checkTerrainCollisions");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cAirMotion_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cAirMotion_readFromReplayFrame");
+    float intersectBoard(tIntersectInfo& ti);
+    void chooseFakieLandAnim(float normSpeed);
+    void chooseLandAnim(float normSpeed);
+    bool checkTerrainCollisions(t4Vector& terrainNorm);
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
 };
 
 CHECK_SIZE(cAirMotionState, 0x04);

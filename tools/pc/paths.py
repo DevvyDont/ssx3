@@ -94,7 +94,7 @@ def renamed(name: str) -> str:
             continue
         break
     for line in (maps / "sym.tsv").read_text().splitlines()[1:] if (maps / "sym.tsv").exists() else ():
-        _a, old, new = line.split("\t")[:3]        # the members' own g++ names came last (cAI_update -> update__3cAI)
+        _a, old, new = line.split("\t")[:3]        # the members' own g++ names came last (cAI::update -> update__3cAI)
         if old == name:
             return new
     return name

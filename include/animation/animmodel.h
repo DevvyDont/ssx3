@@ -71,7 +71,7 @@ struct sAnimModelPart {
 // 0x20 bytes per bone (cAnimModel::bones).
 struct sAnimModelBone {
     t4Vector pos;               // 0x00 translated with the model (cAnimModel_applyOffset)
-    t4Vector rot;               // 0x10 a quaternion x, y, z, w (cRider_checkRailBoardCollisions)
+    t4Vector rot;               // 0x10 a quaternion x, y, z, w (cRider::checkRailBoardCollisions)
 };
 
 struct t4Vector;

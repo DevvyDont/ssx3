@@ -23,10 +23,10 @@ class cUberGrindControl : public cUberGrindControlState, virtual public cRider {
 public:
     char pad_0C[0x4];
 
-    void update(const tUberGrindCmd& cmd) __asm__("cUberGrindControl_update");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cUberGrindControl_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cUberGrindControl_readFromReplayFrame");
-    void gainFocus(eControlState prev) __asm__("cUberGrindControl_gainFocus");
+    void update(const tUberGrindCmd& cmd);
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
+    void gainFocus(eControlState prev);
 
     // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
 #if !RETAIL_VTABLES

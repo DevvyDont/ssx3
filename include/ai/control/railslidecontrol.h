@@ -23,15 +23,15 @@ class cRailslideControl : public cRailslideControlState, virtual public cRider {
 public:
     char pad_0C[0x4];
 
-    void gainFocus(eControlState prev) __asm__("cRailslideControl_gainFocus");
-    void update(const tRailslideCmd& cmd) __asm__("cRailslideControl_update");
-    void loseFocus(eControlState next) __asm__("cRailslideControl_loseFocus");
-    void chooseRailSpin(bool isCCW) __asm__("cRailslideControl_chooseRailSpin");
-    bool checkForUberGrind(int grindHeld) __asm__("cRailslideControl_checkForUberGrind");
-    void playGainFocusAnim(bool isLanding) __asm__("cRailslideControl_playGainFocusAnim");
-    bool checkAirMotion(const tRailslideCmd& cmd) __asm__("cRailslideControl_checkAirMotion");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cRailslideControl_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cRailslideControl_readFromReplayFrame");
+    void gainFocus(eControlState prev);
+    void update(const tRailslideCmd& cmd);
+    void loseFocus(eControlState next);
+    void chooseRailSpin(bool isCCW);
+    bool checkForUberGrind(int grindHeld);
+    void playGainFocusAnim(bool isLanding);
+    bool checkAirMotion(const tRailslideCmd& cmd);
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
 
     // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
 #if !RETAIL_VTABLES

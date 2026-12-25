@@ -15,7 +15,7 @@
 // cAI's view of the riders as a group: who is near whom, who is after whom, and who is in front.
 
 //100%
-INCLUDE_ASM("ai/aigroup", cAI_InitGroupAI__FPv);
+INCLUDE_ASM("ai/aigroup", InitGroupAI__3cAI);
 #ifdef SKIP_ASM
 void cAI::InitGroupAI()
 {
@@ -24,7 +24,7 @@ void cAI::InitGroupAI()
 #endif
 
 //100%
-INCLUDE_ASM("ai/aigroup", cAI_RefreshGroupAI);
+INCLUDE_ASM("ai/aigroup", RefreshGroupAI__3cAI);
 #ifdef SKIP_ASM
 /** Makes the riders strangers again, when some have come or gone. */
 void cAI::RefreshGroupAI()
@@ -50,7 +50,7 @@ void cAI::RefreshGroupAI()
 #endif
 
 //100%
-INCLUDE_ASM("ai/aigroup", cAI_UpdateGroupAI);
+INCLUDE_ASM("ai/aigroup", UpdateGroupAI__3cAI);
 #ifdef SKIP_ASM
 /** Ten times a second: the places, and how far, in which direction and how friendly every rider is to every other. */
 void cAI::UpdateGroupAI()
@@ -85,7 +85,7 @@ void cAI::UpdateGroupAI()
 #endif
 
 //100%
-INCLUDE_ASM("ai/aigroup", cAI_UpdateAggression);
+INCLUDE_ASM("ai/aigroup", UpdateAggression__3cAI);
 #ifdef SKIP_ASM
 /** Picks whom each rider is after: the last one it is angry enough with to chase. */
 void cAI::UpdateAggression()
@@ -110,7 +110,7 @@ void cAI::UpdateAggression()
 #endif
 
 //100%
-INCLUDE_ASM("ai/aigroup", cAI_UpdateRankingPlacement);
+INCLUDE_ASM("ai/aigroup", UpdateRankingPlacement__3cAI);
 #ifdef SKIP_ASM
 /** Gives the riders their places by the distance left or by points, and tells the announcer who passed whom. */
 void cAI::UpdateRankingPlacement()
@@ -164,7 +164,7 @@ void cAI::UpdateRankingPlacement()
 #endif
 
 //100%
-INCLUDE_ASM("ai/aigroup", cAI_ridersOnPath);
+INCLUDE_ASM("ai/aigroup", ridersOnPath__3cAIP7cAIPath);
 #ifdef SKIP_ASM
 /** Nothing calls it. */
 int cAI::ridersOnPath(cAIPath* path)
@@ -179,7 +179,7 @@ int cAI::ridersOnPath(cAIPath* path)
 #endif
 
 //100%
-INCLUDE_ASM("ai/aigroup", cAI_aiRidersOnPath);
+INCLUDE_ASM("ai/aigroup", aiRidersOnPath__3cAIP7cAIPath);
 #ifdef SKIP_ASM
 int cAI::aiRidersOnPath(cAIPath* path)
 {

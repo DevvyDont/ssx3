@@ -27,9 +27,9 @@ extern "C" void pathREAD_t3Vector(void* dst, void* src);
 // One race checkpoint (On Tour struct tPathCheckpoint, 0x8). [Staged by views group A.]
 // [U] cRider_checkTrackPathEvents walks cPathSys::CheckpointList[0..5] (view tPathCheckpoint_112FB0 in
 // src/ai/computer.cpp; a zero DistanceLeft ends the list) and passes each checkpoint it crossed to
-// cRider_flagEventPathCheckpoint, which scores TimeBonusSec (cRiderMetrix_evCheckpoint).
+// cRider_flagEventPathCheckpoint, which scores TimeBonusSec (cRiderMetrix::evCheckpoint).
 struct tPathCheckpoint {
-    int TimeBonusSec;               // 0x0 [O]; [U] cRider_flagEventPathCheckpoint passes it to cRiderMetrix_evCheckpoint
+    int TimeBonusSec;               // 0x0 [O]; [U] cRider_flagEventPathCheckpoint passes it to cRiderMetrix::evCheckpoint
     float DistanceLeft;             // 0x4 [O]; [U] cRider_checkTrackPathEvents compares it with mDistToFinish and
                                     //      MinDistanceLeft (the distance to the finish at the checkpoint)
 };

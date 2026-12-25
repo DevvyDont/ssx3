@@ -75,7 +75,8 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
 extern "C" int cBEEconInterface_getCollectableCash(void* self, int level);
-extern "C" void cRider_flagEventAddCollectible(void* rider, int level, int a2);
+extern "C" void cRider_flagEventAddCollectible(void* rider, int level, int a2)
+    __asm__("flagEventAddCollectible__6cRiderii");
 extern "C" void cInstanceNode_buildMeshMat(tInstanceRecord* inst, int mesh, t4Matrix* out);
 extern "C" void cObjectInterface_renderSimpleLightHalo(t4Vector* pos, void* colour, int type, float size, float angle);
 extern const int AddParticleFunc_types[];   // AddParticle's argument types (eLunoVar_Int / eLunoVar_Float per word)

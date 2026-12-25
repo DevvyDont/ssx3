@@ -293,7 +293,7 @@ INCLUDE_ASM("render/playershadow", cPlayerShadow_AddShadow);
  *
  * Calls cGraphicsMan_TheGraphicsMan's virtual slot 67 (cPS2GraphicsMan_AddProjectiveTexture) with the position
  * (mProjPos, w = 1), the matrices mCProjMat and mUVProjMat, intensity 1.0 and the texture id mLockTexture.
- * cRider_RenderShadow calls it.
+ * cRider::RenderShadow calls it.
  */
 void cPlayerShadow::AddShadow()
 {
@@ -374,7 +374,7 @@ extern char* cGraphicsMan_TheGraphicsMan_particle __asm__("cGraphicsMan_TheGraph
  * When the texture id at +0x170 (On Tour's cPlayerShadow mLockTexture) is negative, it asks
  * cGraphicsMan_TheGraphicsMan's virtual slot 52 (cPS2GraphicsMan_AddLockedFrameTexture__FPv; On Tour
  * AddLockedFrameTexture(width, height, texeltype)) for a texture of the size at +0x174 and +0x178 (mShadowTexWidth,
- * mShadowTexHeight) in texel format 2 and stores the id. cRider_loadRider calls it.
+ * mShadowTexHeight) in texel format 2 and stores the id. cRider::loadRider calls it.
  */
 void cPlayerShadow::LockShadowTexture()
 {

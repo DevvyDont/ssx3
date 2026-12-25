@@ -16,11 +16,11 @@ class cPrewindControl : virtual public cRider {
 public:
     char pad_04[0xC];
 
-    void gainFocus(eControlState prev) __asm__("cPrewindControl_gainFocus");
-    void update(const tPrewindCmd& cmd) __asm__("cPrewindControl_update");
-    void playFromTable(int (*animTable)[5]) __asm__("cPrewindControl_playFromTable");
+    void gainFocus(eControlState prev);
+    void update(const tPrewindCmd& cmd);
+    void playFromTable(int (*animTable)[5]);
     float getFlipSpinInputAng(bool& isNull) const __asm__("cPrewindControl_getFlipSpinInputAng");
-    void loseFocus(eControlState next) __asm__("cPrewindControl_loseFocus__FPv");
+    void loseFocus(eControlState next);
 
     // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
 #if !RETAIL_VTABLES

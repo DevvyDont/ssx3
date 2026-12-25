@@ -3,7 +3,7 @@
 #pragma interface
 
 // cWorldLine: a world-intersection query shaped as a line segment (start point + direction), a cWorldIntersectType.
-// The rider, camera and AI code build one on the stack (cGroundMotion / cAirPredictor_simStep / cRider_putAt /
+// The rider, camera and AI code build one on the stack (cGroundMotion / cAirPredictor::simStep / cRider_putAt /
 // cCamera's view-blocking test / the hand-plant and wipeout probes, cBXNash_getGroundHeight) and hand it to the Nash
 // grid (cBXNash_terrainIntersect1, the overlap lists), which call its virtuals. EA's source:
 // d:/ssx/code/source/intersect/worldline.cpp (preview asserts); retail methods are in the intersect/worldline

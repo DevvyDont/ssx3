@@ -29,7 +29,7 @@ The object is known when, through parens and casts, the expression is
   type      a pointer to T (`(char*)this + 0x10`, `(u8*)&s->sub + 4`: the member's own class); a conversion to a
             probed class pointer on the way says what it is (`(char*)static_cast<cRider*>(this)`: cRider)
   name      a void* / char* parameter 0 of a non-static free function named `T_..` (the splat naming:
-            `cRider_loadRider(void* self)`)
+            `cRider::loadRider(void* self)`)
   helper    a void* / char* (or view) parameter of a static or inline helper when every call in the unit passes an
             object of one class and the helper's address is not taken (interprocedural within the unit)
   global    a global void* / char* named `T_..` (`cWScriptMan_TheWScriptMan`; not an array: a static member's own)

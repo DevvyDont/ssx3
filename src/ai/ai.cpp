@@ -66,7 +66,7 @@ static inline void SetInput(cPlayer* player, cInput* input, cPadDevice* device)
 }
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_cAI);
+INCLUDE_ASM("ai/ai", __3cAI);
 #ifdef SKIP_ASM
 cAI::cAI()
 {
@@ -88,7 +88,7 @@ cAI::~cAI()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_init);
+INCLUDE_ASM("ai/ai", init__3cAI);
 #ifdef SKIP_ASM
 /** A new event: no riders but the players, and the game-init state. */
 void cAI::init()
@@ -122,7 +122,7 @@ void cAI::init()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_initAIRiders);
+INCLUDE_ASM("ai/ai", initAIRiders__3cAI);
 #ifdef SKIP_ASM
 void cAI::initAIRiders()
 {
@@ -134,7 +134,7 @@ void cAI::initAIRiders()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_initAIActors);
+INCLUDE_ASM("ai/ai", initAIActors__3cAIi);
 #ifdef SKIP_ASM
 /** Makes the actors for the podium, which only the world circuit has. */
 void cAI::initAIActors(int numberOfActors)
@@ -147,10 +147,10 @@ void cAI::initAIActors(int numberOfActors)
 }
 #endif
 
-extern "C" void* cAI_commonInit(cAI*, bool);
+extern "C" void* commonInit__3cAIb(cAI*, bool);
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_resolveRace__FPv);
+INCLUDE_ASM("ai/ai", resolveRace__3cAI);
 #ifdef SKIP_ASM
 /** The next heat, or the event again: the players keep their totals. */
 void cAI::resolveRace()
@@ -160,7 +160,7 @@ void cAI::resolveRace()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_initFreeride);
+INCLUDE_ASM("ai/ai", initFreeride__3cAI);
 #ifdef SKIP_ASM
 void cAI::initFreeride()
 {
@@ -170,7 +170,7 @@ void cAI::initFreeride()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_setRaceRankType);
+INCLUDE_ASM("ai/ai", setRaceRankType__3cAI13tRaceRankType);
 #ifdef SKIP_ASM
 void cAI::setRaceRankType(tRaceRankType type)
 {
@@ -186,7 +186,7 @@ void cAI::setRaceRankType(tRaceRankType type)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_reinitMissionRiders);
+INCLUDE_ASM("ai/ai", reinitMissionRiders__3cAI);
 #ifdef SKIP_ASM
 void cAI::reinitMissionRiders()
 {
@@ -196,7 +196,7 @@ void cAI::reinitMissionRiders()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_update);
+INCLUDE_ASM("ai/ai", update__3cAI);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /**
@@ -276,7 +276,7 @@ void cAI::update()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_updateAnimation);
+INCLUDE_ASM("ai/ai", updateAnimation__3cAI);
 #ifdef SKIP_ASM
 /** Poses every rider, for an event's first frame. */
 void cAI::updateAnimation()
@@ -290,7 +290,7 @@ void cAI::updateAnimation()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_render);
+INCLUDE_ASM("ai/ai", render__3cAI);
 #ifdef SKIP_ASM
 /** Draws the same riders that update moves, one kind of thing at a time. */
 void cAI::render()
@@ -379,7 +379,7 @@ void cAI::render()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_loadRiders);
+INCLUDE_ASM("ai/ai", loadRiders__3cAI);
 #ifdef SKIP_ASM
 /** Loads one rider a call, the next one that is not loaded. */
 void cAI::loadRiders()
@@ -394,7 +394,7 @@ void cAI::loadRiders()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_restart);
+INCLUDE_ASM("ai/ai", restart__3cAI8tAIState);
 #ifdef SKIP_ASM
 void cAI::restart(tAIState state)
 {
@@ -408,7 +408,7 @@ void cAI::restart(tAIState state)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_commonInit);
+INCLUDE_ASM("ai/ai", commonInit__3cAIb);
 #ifdef SKIP_ASM
 /** Back to the start for the computer and mission riders and, with shouldInitHuman, for the players and the clock. */
 void cAI::commonInit(bool shouldInitHuman)
@@ -440,7 +440,7 @@ extern "C" int AITick()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_InitPlayers);
+INCLUDE_ASM("ai/ai", InitPlayers__3cAI);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // A player's memory type goes in as an int, the other riders' as an unsigned.
@@ -509,7 +509,7 @@ void cAI::InitPlayers()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_initMissionRiders);
+INCLUDE_ASM("ai/ai", initMissionRiders__3cAI);
 #ifdef SKIP_ASM
 /** Makes the rider that shows a mission: a player's rider whose input is a recording. */
 void cAI::initMissionRiders()
@@ -539,7 +539,7 @@ void cAI::initMissionRiders()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_initComputerRiders);
+INCLUDE_ASM("ai/ai", initComputerRiders__3cAI);
 #ifdef SKIP_ASM
 /** Makes the computer riders the race still lacks. */
 void cAI::initComputerRiders()
@@ -574,7 +574,7 @@ void cAI::initComputerRiders()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_initComputerActors);
+INCLUDE_ASM("ai/ai", initComputerActors__3cAI);
 #ifdef SKIP_ASM
 /** Makes the actors still lacking, with the characters of PodiumActorList: two at most, though nothing checks it. */
 void cAI::initComputerActors()
@@ -603,7 +603,7 @@ void cAI::initComputerActors()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_isAILoadedAndReady);
+INCLUDE_ASM("ai/ai", isAILoadedAndReady__3cAI);
 #ifdef SKIP_ASM
 /** Whether no rider is still loading. */
 int cAI::isAILoadedAndReady()
@@ -618,7 +618,7 @@ int cAI::isAILoadedAndReady()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_isRiderCharacterRanked);
+INCLUDE_ASM("ai/ai", isRiderCharacterRanked__3cAIi);
 #ifdef SKIP_ASM
 /** Whether the rider's character is among the first six of the game mode's ranking. */
 int cAI::isRiderCharacterRanked(int RiderID)
@@ -633,7 +633,7 @@ int cAI::isRiderCharacterRanked(int RiderID)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/ai", cAI_hasRaceStarted);
+INCLUDE_ASM("ai/ai", hasRaceStarted__3cAI);
 #ifdef SKIP_ASM
 /** Nothing calls it. */
 bool cAI::hasRaceStarted()
@@ -643,7 +643,7 @@ bool cAI::hasRaceStarted()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_isRaceFinished);
+INCLUDE_ASM("ai/ai", isRaceFinished__3cAI);
 #ifdef SKIP_ASM
 /** Whether every player is past the finish line; the computer riders don't count. */
 bool cAI::isRaceFinished()
@@ -659,7 +659,7 @@ bool cAI::isRaceFinished()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_swaploadPathFile);
+INCLUDE_ASM("ai/ai", swaploadPathFile__3cAIPCc);
 #ifdef SKIP_ASM
 void cAI::swaploadPathFile(const char* filename)
 {
@@ -711,7 +711,7 @@ bool cAI::swaploadInjectedPathFile(unsigned int uiSectionID, unsigned int uiUID,
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_removeInjectedFile);
+INCLUDE_ASM("ai/ai", removeInjectedFile__3cAIUi);
 #ifdef SKIP_ASM
 void cAI::removeInjectedFile(unsigned int uiSectionID)
 {
@@ -721,7 +721,7 @@ void cAI::removeInjectedFile(unsigned int uiSectionID)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_isPathFileLoaded);
+INCLUDE_ASM("ai/ai", isPathFileLoaded__3cAI);
 #ifdef SKIP_ASM
 /** Nothing calls it. */
 int cAI::isPathFileLoaded()
@@ -730,7 +730,7 @@ int cAI::isPathFileLoaded()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/ai", cAI_reinitRiderPaths);
+INCLUDE_ASM("ai/ai", reinitRiderPaths__3cAI);
 #ifdef SKIP_ASM
 /** Nothing calls it. */
 void cAI::reinitRiderPaths()
@@ -748,7 +748,7 @@ extern "C" void func_0012A558()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/ai", cAI_teleportRiderToEnd);
+INCLUDE_ASM("ai/ai", teleportRiderToEnd__3cAIi);
 #ifdef SKIP_ASM
 /** Puts a rider, or with -1 all of them, 1000 before the finish line. Nothing calls it. */
 void cAI::teleportRiderToEnd(int rider)
@@ -783,7 +783,7 @@ void cAI::teleportRiderToEnd(int rider)
 }
 #endif
 //100%
-INCLUDE_ASM("ai/ai", cAI_teleportRiderToEndInPosition);
+INCLUDE_ASM("ai/ai", teleportRiderToEndInPosition__3cAIi);
 #ifdef SKIP_ASM
 /**
  * Puts the first riders in a row before the finish line, 1000 apart, each with a minute's penalty more than the one
@@ -821,7 +821,7 @@ void cAI::teleportRiderToEndInPosition(int position)
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/ai", cAI_prepareToPurgeExpiredRiders);
+INCLUDE_ASM("ai/ai", prepareToPurgeExpiredRiders__3cAI);
 #ifdef SKIP_ASM
 /** prepareToPurgeComputerRiders for the riders whose character is ranked. Nothing calls it. */
 void cAI::prepareToPurgeExpiredRiders()
@@ -837,7 +837,7 @@ void cAI::prepareToPurgeExpiredRiders()
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/ai", cAI_isReadyToPurgeExpiredRiders);
+INCLUDE_ASM("ai/ai", isReadyToPurgeExpiredRiders__3cAI);
 #ifdef SKIP_ASM
 /** Nothing calls it. */
 int cAI::isReadyToPurgeExpiredRiders()
@@ -854,7 +854,7 @@ int cAI::isReadyToPurgeExpiredRiders()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_prepareToPurgeComputerRiders);
+INCLUDE_ASM("ai/ai", prepareToPurgeComputerRiders__3cAI);
 #ifdef SKIP_ASM
 /** Hides them; isReadyToPurgeComputerRiders is true once the frames that still show them are out. */
 void cAI::prepareToPurgeComputerRiders()
@@ -870,7 +870,7 @@ void cAI::prepareToPurgeComputerRiders()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_isReadyToPurgeComputerRiders);
+INCLUDE_ASM("ai/ai", isReadyToPurgeComputerRiders__3cAI);
 #ifdef SKIP_ASM
 int cAI::isReadyToPurgeComputerRiders()
 {
@@ -884,7 +884,7 @@ int cAI::isReadyToPurgeComputerRiders()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_prepareToPurgeComputerActors);
+INCLUDE_ASM("ai/ai", prepareToPurgeComputerActors__3cAI);
 #ifdef SKIP_ASM
 void cAI::prepareToPurgeComputerActors()
 {
@@ -899,7 +899,7 @@ void cAI::prepareToPurgeComputerActors()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_isReadyToPurgeComputerActors);
+INCLUDE_ASM("ai/ai", isReadyToPurgeComputerActors__3cAI);
 #ifdef SKIP_ASM
 int cAI::isReadyToPurgeComputerActors()
 {
@@ -913,7 +913,7 @@ int cAI::isReadyToPurgeComputerActors()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_prepareToPurgeMissionRiders);
+INCLUDE_ASM("ai/ai", prepareToPurgeMissionRiders__3cAI);
 #ifdef SKIP_ASM
 void cAI::prepareToPurgeMissionRiders()
 {
@@ -924,7 +924,7 @@ void cAI::prepareToPurgeMissionRiders()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/ai", cAI_isReadyToPurgeMissionRiders);
+INCLUDE_ASM("ai/ai", isReadyToPurgeMissionRiders__3cAI);
 #ifdef SKIP_ASM
 int cAI::isReadyToPurgeMissionRiders()
 {
@@ -938,7 +938,7 @@ int cAI::isReadyToPurgeMissionRiders()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_purgeComputerRiders);
+INCLUDE_ASM("ai/ai", purgeComputerRiders__3cAI);
 #ifdef SKIP_ASM
 // The purge functions leave the deleted riders' pointers in Riders: only its count shrinks.
 void cAI::purgeComputerRiders()
@@ -954,7 +954,7 @@ void cAI::purgeComputerRiders()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_purgeComputerActors);
+INCLUDE_ASM("ai/ai", purgeComputerActors__3cAI);
 #ifdef SKIP_ASM
 void cAI::purgeComputerActors()
 {
@@ -969,7 +969,7 @@ void cAI::purgeComputerActors()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_purgeMissionRiders);
+INCLUDE_ASM("ai/ai", purgeMissionRiders__3cAI);
 #ifdef SKIP_ASM
 void cAI::purgeMissionRiders()
 {
@@ -984,7 +984,7 @@ void cAI::purgeMissionRiders()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/ai", cAI_cleanupActors);
+INCLUDE_ASM("ai/ai", cleanupActors__3cAI);
 #ifdef SKIP_ASM
 void cAI::cleanupActors()
 {
@@ -994,7 +994,7 @@ void cAI::cleanupActors()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/ai", cAI_cleanupAfterRace);
+INCLUDE_ASM("ai/ai", cleanupAfterRace__3cAI);
 #ifdef SKIP_ASM
 void cAI::cleanupAfterRace()
 {
@@ -1005,7 +1005,7 @@ void cAI::cleanupAfterRace()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_cleanupAfterFreeride);
+INCLUDE_ASM("ai/ai", cleanupAfterFreeride__3cAI);
 #ifdef SKIP_ASM
 void cAI::cleanupAfterFreeride()
 {
@@ -1016,7 +1016,7 @@ void cAI::cleanupAfterFreeride()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/ai", cAI_shutdown);
+INCLUDE_ASM("ai/ai", shutdown__3cAI);
 #ifdef SKIP_ASM
 /** Saves what the riders have scored and deletes them all. */
 void cAI::shutdown()
@@ -1038,7 +1038,7 @@ void cAI::shutdown()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_resetRidersStatTotals);
+INCLUDE_ASM("ai/ai", resetRidersStatTotals__3cAI);
 #ifdef SKIP_ASM
 void cAI::resetRidersStatTotals()
 {
@@ -1050,7 +1050,7 @@ void cAI::resetRidersStatTotals()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_purgeAnims);
+INCLUDE_ASM("ai/ai", purgeAnims__3cAI);
 #ifdef SKIP_ASM
 void cAI::purgeAnims()
 {
@@ -1066,7 +1066,7 @@ void cAI::purgeAnims()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_loadAnims);
+INCLUDE_ASM("ai/ai", loadAnims__3cAI);
 #ifdef SKIP_ASM
 /** Loads the animations all riders share. */
 void cAI::loadAnims()
@@ -1084,7 +1084,7 @@ void cAI::loadAnims()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_finishRemotePlayer);
+INCLUDE_ASM("ai/ai", finishRemotePlayer__3cAI);
 #ifdef SKIP_ASM
 /** The other machine is gone: its rider, if still under way, does not finish. */
 void cAI::finishRemotePlayer()
@@ -1107,7 +1107,7 @@ void cAI::finishRemotePlayer()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_syncCheckSum);
+INCLUDE_ASM("ai/ai", syncCheckSum__3cAI);
 #ifdef SKIP_ASM
 /** Differs between two machines once their races do. Takes a number from the riders' random stream, too. */
 unsigned int cAI::syncCheckSum()
@@ -1120,7 +1120,7 @@ unsigned int cAI::syncCheckSum()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_applyPlayerRulesCustom);
+INCLUDE_ASM("ai/ai", applyPlayerRulesCustom__3cAIP7cPlayeri);
 #ifdef SKIP_ASM
 /** The race's rules and the player's own handicaps, for a new player. */
 void cAI::applyPlayerRulesCustom(cPlayer* pPlayer, int playerIndex)
@@ -1162,7 +1162,7 @@ void cAI::applyPlayerRulesCustom(cPlayer* pPlayer, int playerIndex)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_applyComputerRulesCustom);
+INCLUDE_ASM("ai/ai", applyComputerRulesCustom__3cAIP9cComputer);
 #ifdef SKIP_ASM
 /** The race's rules for a new computer rider, which shares the first player's handicaps for boost. */
 void cAI::applyComputerRulesCustom(cComputer* pComputer)
@@ -1186,7 +1186,7 @@ void cAI::applyComputerRulesCustom(cComputer* pComputer)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_updateOverlapList);
+INCLUDE_ASM("ai/ai", updateOverlapList__3cAI);
 #ifdef SKIP_ASM
 void cAI::updateOverlapList()
 {
@@ -1196,7 +1196,7 @@ void cAI::updateOverlapList()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_writeToReplayFrame);
+INCLUDE_ASM("ai/ai", writeToReplayFrame__3cAIP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cAI::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -1213,7 +1213,7 @@ void cAI::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_readFromReplayFrame);
+INCLUDE_ASM("ai/ai", readFromReplayFrame__3cAIP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /** Reads back what writeToReplayFrame wrote; the state handlers come from the states' numbers. */
 void cAI::readFromReplayFrame(cReplayFramePtr* data)
@@ -1235,7 +1235,7 @@ void cAI::readFromReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_setPodiumActorList);
+INCLUDE_ASM("ai/ai", setPodiumActorList__3cAIP13eBECharacters);
 #ifdef SKIP_ASM
 void cAI::setPodiumActorList(eBECharacters* list)
 {
@@ -1255,7 +1255,7 @@ void cAI::getPodiumActorList(int* list)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI_onlineAICheck);
+INCLUDE_ASM("ai/ai", onlineAICheck__3cAI);
 #ifdef SKIP_ASM
 /**
  * An online race's rules. Once one player is home the others have two minutes left, and nobody has more than 15 minutes

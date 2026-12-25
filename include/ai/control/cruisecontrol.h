@@ -16,10 +16,10 @@ class cCruiseControl : virtual public cRider {
 public:
     char pad_04[0xC];
 
-    void gainFocus(eControlState prev) __asm__("cCruiseControl_gainFocus__FPv");
-    void update(const tCruiseCmd& cmd) __asm__("cCruiseControl_update");
+    void gainFocus(eControlState prev);
+    void update(const tCruiseCmd& cmd);
     void loseFocus(eControlState next) __asm__("cCruiseControl_loseFocus");
-    bool checkAirMotion() __asm__("cCruiseControl_checkAirMotion");
+    bool checkAirMotion();
 
     // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
 #if !RETAIL_VTABLES

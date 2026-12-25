@@ -46,7 +46,7 @@ INCLUDE_ASM("scripter/scriptobjrider", cScriptObjRider_cScriptObjRider);
  * transform.
  *
  * Clears mpAnimBankInfo and mpSoundBankInfo, copies t4mat_Identity into mBaseTransform and zeroes mBaseRotX/Y/Z.
- * cRider_cRider builds the rider's embedded one with it.
+ * cRider::cRider builds the rider's embedded one with it.
  */
 cScriptObjRider::cScriptObjRider() : cScriptObject(keScriptObjectType_Rider)
 {
@@ -232,7 +232,7 @@ extern "C" int cScriptObjRider_IsSuitableRole(cScriptObjRider* self, cRider* rid
  * Tests whether a script player entity can be played by this rider script object.
  *
  * Only entity type keSSXEntityType_Actor matches. Gets the attached rider (the virtual GetAttachedRider), which
- * must be loaded (cRider_isLoaded), and its identity bit from kCharacterMappingTable[cRider_getIdentity(rider)]. The
+ * must be loaded (cRider::isLoaded), and its identity bit from kCharacterMappingTable[cRider::getIdentity(rider)]. The
  * entity's actor header (GetSSXActorHeader) holds a role byte and a short character mask (character): a zero mask or
  * one containing the rider's bit passes, and the final answer comes from IsSuitableRole(rider, role, the entity's
  * mpOwner).

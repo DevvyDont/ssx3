@@ -1753,7 +1753,7 @@ INCLUDE_ASM("fe/messagecenter", queueEarningsMessages);
  *
  * Only for rider 0. When peak 1 is locked (cBENewPlayerInterface_isPeakLocked1) and the money earned so far plus @p amt
  * reaches cBERewardInterface_getEarningsTarget(.., 0), sets flag 52 and queues message 247 once; the same for peak 2
- * with target 1, flag 53 and message 248. cRiderMetrix_evAddCash calls it before crediting the money.
+ * with target 1, flag 53 and message 248. cRiderMetrix::evAddCash calls it before crediting the money.
  *
  * @param rider  the rider's AI index (only 0 does anything)
  * @param amt    the money about to be credited

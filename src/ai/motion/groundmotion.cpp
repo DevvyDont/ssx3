@@ -68,7 +68,7 @@ cGroundMotion::cGroundMotion()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_gainFocus);
+INCLUDE_ASM("ai/motion/groundmotion", gainFocus__13cGroundMotion12eMotionState);
 #ifdef SKIP_ASM
 /** Touches down. A rider back on the ground within 70 ticks loses up to 30 % of the speed, so hopping doesn't pay. */
 void cGroundMotion::gainFocus(eMotionState prev)
@@ -92,7 +92,7 @@ void cGroundMotion::gainFocus(eMotionState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_getSnowForce);
+INCLUDE_ASM("ai/motion/groundmotion", getSnowForce__13cGroundMotionPC9tSurfDatafff);
 #ifdef SKIP_ASM
 /**
  * The snow's push along the ground's normal: 1 g at PowderDepth1G below the surface, 3 g at PowderDepth3G, a slight
@@ -123,7 +123,7 @@ float cGroundMotion::getSnowForce(const tSurfData* snow, float d, float v, float
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_getBoostForce);
+INCLUDE_ASM("ai/motion/groundmotion", getBoostForce__13cGroundMotionPC9tSurfData);
 #ifdef SKIP_ASM
 /**
  * The push forward: the boost, a pull up to the snow's cruising speed while the rider follows the path, and a crouch's.
@@ -177,7 +177,7 @@ float cGroundMotion::getBoostForce(const tSurfData* snow)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_getSlipForce);
+INCLUDE_ASM("ai/motion/groundmotion", getSlipForce__13cGroundMotionPC9tSurfDataff);
 #ifdef SKIP_ASM
 /**
  * The friction and the brakes, along the board.
@@ -347,7 +347,7 @@ bool cGroundMotion::setupGroundVectors(tIntersectInfo& ti, float& latOffset)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_step);
+INCLUDE_ASM("ai/motion/groundmotion", step__13cGroundMotion);
 #ifdef SKIP_ASM
 static inline float slideToZero(float val, float step)
 {
@@ -617,7 +617,7 @@ void cGroundMotion::step()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_resolve);
+INCLUDE_ASM("ai/motion/groundmotion", resolve__13cGroundMotion);
 #ifdef SKIP_ASM
 /** What the step led to: off the ground, a surface that ends the ride, walls, objects and other riders. */
 void cGroundMotion::resolve()
@@ -667,7 +667,7 @@ void cGroundMotion::resolve()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_loseFocus);
+INCLUDE_ASM("ai/motion/groundmotion", loseFocus__13cGroundMotion12eMotionState);
 #ifdef SKIP_ASM
 /** A jump pop leaves AITickOnLoseFocus at -1: then the next landing costs no speed. */
 void cGroundMotion::loseFocus(eMotionState next)
@@ -683,7 +683,7 @@ void cGroundMotion::loseFocus(eMotionState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_checkWallCollisions);
+INCLUDE_ASM("ai/motion/groundmotion", checkWallCollisions__13cGroundMotion);
 #ifdef SKIP_ASM
 /** Pushes the rider out of a wall and bounces the speed off it. A computer rider on its path rides through. */
 void cGroundMotion::checkWallCollisions()
@@ -736,7 +736,7 @@ void cGroundMotion::checkWallCollisions()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_writeToReplayFrame);
+INCLUDE_ASM("ai/motion/groundmotion", writeToReplayFrame__13cGroundMotionP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cGroundMotion::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -746,7 +746,7 @@ void cGroundMotion::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_readFromReplayFrame);
+INCLUDE_ASM("ai/motion/groundmotion", readFromReplayFrame__13cGroundMotionP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cGroundMotion::readFromReplayFrame(cReplayFramePtr* data)
 {

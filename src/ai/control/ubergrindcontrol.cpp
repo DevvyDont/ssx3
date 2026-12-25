@@ -13,7 +13,7 @@
 const float kUberGrindBalanceRate = 3.5f * kUpdateTime; // On Tour: nUberGrindControl::kAnimSliderFollowRate
 
 //100%
-INCLUDE_ASM("ai/control/ubergrindcontrol", cUberGrindControl_gainFocus);
+INCLUDE_ASM("ai/control/ubergrindcontrol", gainFocus__17cUberGrindControl13eControlState);
 #ifdef SKIP_ASM
 /** From any way of sliding into the grind, which is a front side one. */
 void cUberGrindControl::gainFocus(eControlState prev)
@@ -43,7 +43,7 @@ void cUberGrindControl::gainFocus(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/ubergrindcontrol", cUberGrindControl_update);
+INCLUDE_ASM("ai/control/ubergrindcontrol", update__17cUberGrindControlRC13tUberGrindCmd);
 #ifdef SKIP_ASM
 /** Into the grind, the hold for as long as its button stays down, and out of it: only then it counts. */
 void cUberGrindControl::update(const tUberGrindCmd& cmd)
@@ -118,7 +118,7 @@ void cUberGrindControl::update(const tUberGrindCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/ubergrindcontrol", cUberGrindControl_writeToReplayFrame);
+INCLUDE_ASM("ai/control/ubergrindcontrol", writeToReplayFrame__17cUberGrindControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cUberGrindControl::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -127,7 +127,7 @@ void cUberGrindControl::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/ubergrindcontrol", cUberGrindControl_readFromReplayFrame);
+INCLUDE_ASM("ai/control/ubergrindcontrol", readFromReplayFrame__17cUberGrindControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cUberGrindControl::readFromReplayFrame(cReplayFramePtr* data)
 {

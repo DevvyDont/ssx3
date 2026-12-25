@@ -40,16 +40,16 @@ public:
     ~cRailslideMotion();
 #endif
 
-    void gainFocus(eMotionState prev) __asm__("cRailslideMotion_gainFocus");
-    void step() __asm__("cRailslideMotion_step");
-    void resolve() __asm__("cRailslideMotion_resolve");
-    void loseFocus(eMotionState next) __asm__("cRailslideMotion_loseFocus");
+    void gainFocus(eMotionState prev);
+    void step();
+    void resolve();
+    void loseFocus(eMotionState next);
 
-    void setCrookedAngle(const t4Vector& railnorm) __asm__("cRailslideMotion_setCrookedAngle");
-    t4Vector getRailUpNorm(const t4Vector& railnorm) __asm__("cRailslideMotion_getRailUpNorm");
-    void checkTerrainCollisions() __asm__("cRailslideMotion_checkTerrainCollisions");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cRailslideMotion_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cRailslideMotion_readFromReplayFrame");
+    void setCrookedAngle(const t4Vector& railnorm);
+    t4Vector getRailUpNorm(const t4Vector& railnorm);
+    void checkTerrainCollisions();
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
 };
 
 CHECK_OFFSET(cRailslideMotionState, SplineID, 0x24);

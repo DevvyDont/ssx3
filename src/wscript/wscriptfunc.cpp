@@ -1467,10 +1467,10 @@ struct tAIEventData {
 CHECK_SIZE(tAIEventData, 0x10);
 
 /**
- * Script function (gLunoCFunctions[27]): flags a world event on a rider (cRider_flagEventWorld).
+ * Script function (gLunoCFunctions[27]): flags a world event on a rider (cRider::flagEventWorld).
  *
  * Being -1 means the script's rider (cWScriptMan_TheWScriptMan->Being). Calls
- * cRider_flagEventWorld(SSXApp->Game->AI->Riders[Being], EventId, Arg); the rider slot is not checked.
+ * cRider::flagEventWorld(SSXApp->Game->AI->Riders[Being], EventId, Arg); the rider slot is not checked.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)
@@ -3417,7 +3417,7 @@ INCLUDE_ASM("wscript/wscriptfunc", RiderInTunnelFunc);
  * Script function (gLunoCFunctions[74]): marks the script's rider as being in a tunnel.
  *
  * Takes no script arguments. When cWScriptMan_TheWScriptMan->Being is not -1, sets that rider's InTunnel (the word
- * cRider_setInTunnel and cRider_isInTunnel use) to 1. cRider_updateSplit1 clears it again.
+ * cRider::setInTunnel and cRider::isInTunnel use) to 1. cRider::updateSplit1 clears it again.
  *
  * @param numArgs  the number of script arguments (none are read)
  * @param params  the script arguments

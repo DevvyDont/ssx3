@@ -1470,7 +1470,7 @@ INCLUDE_ASM("online/gamecomm", cGameComm_setFinishRaceAlone);
 /**
  * Lets the local player finish the race alone: clears mWaitingMessage and the peer's pause flag, sets mAlone.
  *
- * cAI_finishRemotePlayer calls it.
+ * cAI::finishRemotePlayer calls it.
  *
  */
 void cGameComm::setFinishRaceAlone()
@@ -1543,7 +1543,7 @@ INCLUDE_ASM("online/gamecomm", cGameComm_gameEnded);
  *
  * Clears mRaceInProgress and mSyncInput, calls cGameComm_setState(kGameComm_GameOver) unless mState is already there,
  * and stamps this machine's (mLocalEndTime) and the peer's (mRemoteEndTime) end times with the current time (SSXApp
- * +0x18 / +0x10) if they are still 0. Called by cGameComm_gameExit and cEndRaceHandler_OnGainState (ai).
+ * +0x18 / +0x10) if they are still 0. Called by cGameComm_gameExit and cEndRaceHandler::OnGainState (ai).
  *
  */
 void cGameComm::gameEnded()

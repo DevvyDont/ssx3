@@ -121,7 +121,7 @@ INCLUDE_ASM("render/irradiance", cIrradiance_Clear);
 /**
  * Zeroes an irradiance set: all four components of its ten coefficient vectors.
  *
- * cIrradiance_buildDefault, the front-end rider lighting in fe/feridermanager and cRider_SetRiderLights call it before adding
+ * cIrradiance_buildDefault, the front-end rider lighting in fe/feridermanager and cRider::SetRiderLights call it before adding
  * lights.
  *
  * @param vecs  the ten vectors
@@ -241,7 +241,7 @@ INCLUDE_ASM("render/irradiance", cIrradiance_addLightFromDirection);
  * Adds a light of colour @p dst arriving from direction @p normal to irradiance set @p self: calls func_00389308(self,
  * dst, 1.0, normal x, y, z).
  *
- * The parameter named dst is an input (the colour). cIrradiance_addWorldLight and cRider_SetRiderLights call it.
+ * The parameter named dst is an input (the colour). cIrradiance_addWorldLight and cRider::SetRiderLights call it.
  *
  * @param normal  the direction the light comes from (x, y, z)
  * @param dst  the light colour (r, g, b)
@@ -258,7 +258,7 @@ INCLUDE_ASM("render/irradiance", addVec3InPlace);
 /**
  * Adds @p src's first three floats to @p dst's.
  *
- * cRider_SetRiderLights uses it to add a colour to the first vector of the rider's irradiance set.
+ * cRider::SetRiderLights uses it to add a colour to the first vector of the rider's irradiance set.
  *
  * @param dst  the three floats to add to
  * @param src  the three floats to add
@@ -967,7 +967,7 @@ static inline float clamp_38A6A8(float x, float hi)
  * cosine to the power +0x65 above the outer limit +0x5C, a linear ramp between the limits), then clamped to 0..5.
  * eNEWLight_Point: testPointLightReach, the same without the beam term. The light's colour (+0x20, which the C calls dir)
  * times that factor is added from the light's direction with cIrradiance_addLightFromDirection. cWorldLightMan_IntersectLights1 and
- * cRider_SetRiderLights call it.
+ * cRider::SetRiderLights call it.
  *
  * @param point  the lit point
  * @param light  the world light

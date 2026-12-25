@@ -105,7 +105,7 @@ extern "C" bool cReplayCache_getControlCmd(cReplayCache* self, tControlCmd* cmd)
  * cReplayCache_addControlCmd, unless the replay has EndReplay, Loaded or ReplayError set; in kPreRace, kStartRace,
  * kStartRace1 and kReplayPaused nothing happens and the result is 0. In kGamePlayback, kInstantPlayback and
  * kPlaybackStep the command is replaced by the next recorded one (cReplayCache_getControlCmd). Every other state leaves
- * it and returns 1. cPlayer_getControlCmd calls it each frame when a replay recorder is attached.
+ * it and returns 1. cPlayer::getControlCmd calls it each frame when a replay recorder is attached.
  *
  * @param controlCmd  the 8-byte control command: read when recording, overwritten during playback
  * @return 0 when recording or idle, cReplayCache_getControlCmd's result during playback, 1 in the other states

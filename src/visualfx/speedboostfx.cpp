@@ -172,7 +172,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 //100%
 INCLUDE_ASM("visualfx/speedboostfx", cSpeedBoostFX_cSpeedBoostFX);
 #ifdef SKIP_ASM
-extern "C" void cSpeedBoostFX_reset(cSpeedBoostFX* self);
+extern "C" void reset__13cSpeedBoostFX(cSpeedBoostFX* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -217,7 +217,7 @@ cSpeedBoostFX::~cSpeedBoostFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/speedboostfx", cSpeedBoostFX_reset);
+INCLUDE_ASM("visualfx/speedboostfx", reset__13cSpeedBoostFX);
 #ifdef SKIP_ASM
 /**
  * Resets a speed boost effect; despite the name it reads no replay data (it takes no frame).
@@ -248,7 +248,7 @@ void cSpeedBoostFX::reset()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/speedboostfx", cSpeedBoostFX_update);
+INCLUDE_ASM("visualfx/speedboostfx", update__13cSpeedBoostFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
@@ -402,7 +402,7 @@ void cSpeedBoostFX::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/speedboostfx", cSpeedBoostFX_UpdateSpeedBoostTrail);
+INCLUDE_ASM("visualfx/speedboostfx", UpdateSpeedBoostTrail__13cSpeedBoostFX);
 #ifdef SKIP_ASM
 #define WAKE_MAX_E6C08(a, b) ((a) > (b) ? (a) : (b))
 
@@ -427,7 +427,7 @@ static inline t4Vector wakeDropE6C08(cSpeedBoostFX* self, const t4Vector& c, con
  * with PressMode one end is pushed 150 further by the layer-2 animation. Measured along the side axis (mVelocity x
  * mGroundNormal, kept facing the previous one at +0x40), the two outermost corners are projected onto the ground plane
  * (10 units above mGroundContactPoint) and stored as the sample's edges. Then the oldest samples are dropped while the
- * total exceeds the maximum, keeping at least 3 when the maximum is above 1. cSpeedBoostFX_update calls it.
+ * total exceeds the maximum, keeping at least 3 when the maximum is above 1. cSpeedBoostFX::update calls it.
  */
 void cSpeedBoostFX::UpdateSpeedBoostTrail()
 {
@@ -537,7 +537,7 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/speedboostfx", cSpeedBoostFX_render);
+INCLUDE_ASM("visualfx/speedboostfx", render__13cSpeedBoostFX);
 #ifdef SKIP_ASM
 // The x, y, z of a vertex position from a trail corner (On Tour t4Vector = t3Vector form).
 static inline void setXYZ(t4Vector& v, const t3Vector& p)

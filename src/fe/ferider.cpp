@@ -457,7 +457,7 @@ struct tPoseCtor : public tPose {
  * Sets mCompiledModel, prepares the graphics manager's bone setup (cGraphicsMan_InitTextureFiles,
  * cGraphicsMan_SetTextureRefs with the model's bones), compiles the anim model (cAnimModel_compile with 1), creates its
  * animation (a cRiderAnim, tag "RiderAnim"), binds it
- * to the rider (cRiderAnim_linkToFERider), plays animation 434, applies the identity pose (cAnimModel_transform with
+ * to the rider (cRiderAnim::linkToFERider), plays animation 434, applies the identity pose (cAnimModel_transform with
  * tPose::Identity) and builds the bone map (cFERider_initBoneMap).
  */
 void cFERider::compileModel()

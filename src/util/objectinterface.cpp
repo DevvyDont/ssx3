@@ -266,10 +266,10 @@ extern "C" void* cObjectInterface_getNash()
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_addToFocusBox);
 #ifdef SKIP_ASM
-extern "C" void cFocusMan_addfocusinstance(void* self, int a);
+extern "C" void addfocusinstance__9cFocusManP15tInstanceRecord(void* self, int a);
 
 /**
- * Hands instance record @p instanceRecord to the AI's focus manager (cFocusMan_addfocusinstance on SSXApp->Game->AI->FocusMan), which marks it
+ * Hands instance record @p instanceRecord to the AI's focus manager (cFocusMan::addfocusinstance on SSXApp->Game->AI->FocusMan), which marks it
  * (record flags bit 0x100) and adds it to the focus boxes.
  *
  * cInstanceNode's constructor calls it for records without that bit, except types 6, 0x10 and 22.
@@ -278,7 +278,7 @@ extern "C" void cFocusMan_addfocusinstance(void* self, int a);
  */
 extern "C" void cObjectInterface_addToFocusBox(int instanceRecord)
 {
-    cFocusMan_addfocusinstance(SSXApp->Game->AI->FocusMan, instanceRecord);
+    addfocusinstance__9cFocusManP15tInstanceRecord(SSXApp->Game->AI->FocusMan, instanceRecord);
 }
 #endif
 

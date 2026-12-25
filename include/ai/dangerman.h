@@ -54,17 +54,16 @@ struct cDangerMan {
     tDangerZoneTrack* mpActiveList;                     // 0xB58
     int mRiderIndexDangerZoneCheck;                     // 0xB5C the rider Update tests against the zones
 
-    cDangerMan(cAI* pAI) __asm__("cDangerMan_cDangerMan");
-    void Update() __asm__("cDangerMan_Update");
-    void Reset() __asm__("cDangerMan_Reset");
-    void AddDangerElem(const tResourceID& rID, float radius, float onEndDelaySecs) __asm__("cDangerMan_AddDangerElem");
-    void RemoveDangerElem(const tResourceID& rID) __asm__("cDangerMan_RemoveDangerElem");
-    void AddDangerVolume(tResourceID& rID, int level) __asm__("cDangerMan_AddDangerVolume");
-    void RemoveDangerVolume(tResourceID& rID) __asm__("cDangerMan_RemoveDangerVolume");
-    int GetRiderDangerLevel(int aiIndex) const __asm__("cDangerMan_GetRiderDangerLevel");
-    void DeleteTrackedDangerElemRecord(tDangerElemInfo* pElemInfo)
-        __asm__("cDangerMan_DeleteTrackedDangerElemRecord__FPvT0");
-    int CalcAppliedDangerLevel(int aiIndex) __asm__("cDangerMan_CalcAppliedDangerLevel");
+    cDangerMan(cAI* pAI);
+    void Update();
+    void Reset();
+    void AddDangerElem(const tResourceID& rID, float radius, float onEndDelaySecs);
+    void RemoveDangerElem(const tResourceID& rID);
+    void AddDangerVolume(tResourceID& rID, int level);
+    void RemoveDangerVolume(tResourceID& rID);
+    int GetRiderDangerLevel(int aiIndex) const;
+    void DeleteTrackedDangerElemRecord(tDangerElemInfo* pElemInfo);
+    int CalcAppliedDangerLevel(int aiIndex);
 };
 
 CHECK_OFFSET(cDangerMan, mpAI, 0x000);

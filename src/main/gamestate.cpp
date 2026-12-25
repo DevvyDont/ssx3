@@ -516,7 +516,7 @@ INCLUDE_ASM("main/gamestate", cGFEventStartState_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cGFEventStartState_ReadyEvent(cGFEventStartState* self);
-void cAI_resolveRace(void* o) __asm__("cAI_resolveRace__FPv");
+void cAI_resolveRace(void* o) __asm__("resolveRace__3cAI");
 
 
 static inline void* hud_43B0()
@@ -644,7 +644,8 @@ static inline int otherSide_234750(char* p)
 /**
  * Starts the event as the event-start state ends: initialises the AI and missions and enters the race state.
  *
- * Resets NIS list 1; game mode 0 initialises the AI riders, other modes cAI_initFreeride() and the replay's race start.
+ * Resets NIS list 1; game mode 0 initialises the AI riders, other modes cAI::initFreeride() and the replay's race
+ * start.
  * Outside mode 4 the AI restarts in AIS_PreRace (cAI::restart) and the computer riders are made active. Sets the rank
  * type, missions (cWScriptMan_setupMissions()), clears ComputerActorsActive, sets AI state 3 and back-end state 1,
  * refreshes the riders' animation, re-clamps aggression on game paths other than 0 and clears mHasTransitionNIS
@@ -906,9 +907,9 @@ INCLUDE_ASM("main/gamestate", cGFRidingState_gainFocus);
 /**
  * Starts the riding game state: lets the AI riders go and hands the game to the back end's racing state.
  *
- * Calls cAI_setAIState on the game's AI (cGameState_mpGame->AI) with 5; unless the race's game mode (newRace.cGameMode)
- * is kGAMEMODE_FREERIDE, sets the AI's ComputerRidersActive to 1 and ComputerActorsActive to 0. Then cBE_setState(1)
- * and, when no replay is playing (Replay state outside 1-9), purges the UI's normal states
+ * Calls cAI::setAIState on the game's AI (cGameState_mpGame->AI) with 5; unless the race's game mode
+ * (newRace.cGameMode) is kGAMEMODE_FREERIDE, sets the AI's ComputerRidersActive to 1 and ComputerActorsActive to 0.
+ * Then cBE_setState(1) and, when no replay is playing (Replay state outside 1-9), purges the UI's normal states
  * (cUIStateStack_purgeNormalStates). Slot +0x2C (gainFocus) of cGFRidingState_vtbl.
  */
 void cGFRidingState::gainFocus(int)
@@ -1025,7 +1026,7 @@ void cGFTrackStartState::preloadInit()
 extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self);
 
 // Declared again in the block below; this first declaration gives the host the retail name.
-void cAI_resolveRace(void* p) __asm__("cAI_resolveRace__FPv");
+void cAI_resolveRace(void* p) __asm__("resolveRace__3cAI");
 
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_preloadUpdate);
@@ -1122,9 +1123,9 @@ extern "C" void cBENewPlayerInterface_setRiderCharID(void* player, int i, int id
 
 extern "C" void cBENewPlayerInterface_setRiderCheatCharID(void* player, int i, int v);
 
-extern "C" int cAI_isReadyToPurgeComputerRiders(void* p);
+extern "C" int isReadyToPurgeComputerRiders__3cAI(void* p);
 
-extern "C" int cAI_isAILoadedAndReady(void* p);
+extern "C" int isAILoadedAndReady__3cAI(void* p);
 
 void cAI_resolveRace(void* p);
 
@@ -1138,13 +1139,13 @@ extern "C" int cSSXScriptEngine_IsLoadTrackComplete(void* self);
 extern "C" void cSSXScriptEngine_AddToNISListByVideoCategory(void* self, int i, int a, int b);
 extern "C" void cSSXAudio_PlayPkTransSong(void* self);
 extern "C" void cMusicSys_PauseSong(void* self);
-extern "C" int cAI_isReadyToPurgeComputerActors(void* p);
-extern "C" void cAI_cleanupAfterRace(void* p);
-extern "C" void cAI_cleanupActors(void* p);
-extern "C" void cAI_initAIRiders(void* p);
-extern "C" void cAI_loadRiders(void* p);
-extern "C" void cAI_initAIActors(void* self, int n);
-extern "C" void cAI_initFreeride(void* self);
+extern "C" int isReadyToPurgeComputerActors__3cAI(void* p);
+extern "C" void cleanupAfterRace__3cAI(void* p);
+extern "C" void cleanupActors__3cAI(void* p);
+extern "C" void initAIRiders__3cAI(void* p);
+extern "C" void loadRiders__3cAI(void* p);
+extern "C" void initAIActors__3cAIi(void* self, int n);
+extern "C" void initFreeride__3cAI(void* self);
 
 static inline int isOne_235080(int v)
 {
@@ -1207,9 +1208,9 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
     case 2: {
         // Modes first..last are already set up; anything else needs initGameMode.
         int first = 6, last = 11;
-        if (cAI_isReadyToPurgeComputerRiders(cGameState_mpGame_date->race) == 0)
+        if (isReadyToPurgeComputerRiders__3cAI(cGameState_mpGame_date->race) == 0)
             break;
-        if (cAI_isReadyToPurgeComputerActors(cGameState_mpGame_date->race) == 0)
+        if (isReadyToPurgeComputerActors__3cAI(cGameState_mpGame_date->race) == 0)
             break;
         cBEInterface* newRace = cBE_getInterface_Fv(cBE_getBE(), 0);
         cBEInterface* newPlayer = cBE_getInterface_Fv(cBE_getBE(), 1);
@@ -1234,22 +1235,22 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
         }
         cBERaceDB* raceDB = &cBENewRaceInterface_newRace;
         int quick = 0;
-        cAI_cleanupAfterRace(cGameState_mpGame_date->race);
-        cAI_cleanupActors(cGameState_mpGame_date->race);
+        cleanupAfterRace__3cAI(cGameState_mpGame_date->race);
+        cleanupActors__3cAI(cGameState_mpGame_date->race);
         if (raceDB->cGameMode == 0)
             quick = raceDB->cGamePath == 0;
-        cAI_initAIRiders(cGameState_mpGame_date->race);
+        initAIRiders__3cAI(cGameState_mpGame_date->race);
         if (numAI == 0 && quick) {
             if (raceDB->cGameMode == 0)
-                cAI_initAIActors(cGameState_mpGame_date->race, 0);
+                initAIActors__3cAIi(cGameState_mpGame_date->race, 0);
             else
-                cAI_initAIActors(cGameState_mpGame_date->race, 2);
+                initAIActors__3cAIi(cGameState_mpGame_date->race, 2);
         }
         self->mPreLoadState = 3;
         break;
     }
     case 3: {
-        if (cAI_isAILoadedAndReady(cGameState_mpGame_date->race)) {
+        if (isAILoadedAndReady__3cAI(cGameState_mpGame_date->race)) {
             cBE_getInterface_Fv(cBE_getBE(), 0);
             cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
             int gameMode = beRaceDB->cGameMode;
@@ -1263,11 +1264,11 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
             if (gameMode == 5) {
                 cBERaceDB* raceDB = &cBENewRaceInterface_newRace;
                 if (raceDB->cGamePath == 0)
-                    cAI_initFreeride(cGameState_mpGame_date->race);
+                    initFreeride__3cAI(cGameState_mpGame_date->race);
             }
             self->mPreLoadState = 4;
         } else {
-            cAI_loadRiders(cGameState_mpGame_date->race);
+            loadRiders__3cAI(cGameState_mpGame_date->race);
         }
         break;
     }
@@ -1554,7 +1555,7 @@ void cGFNextHeatState::gainFocus(int)
 //100%
 INCLUDE_ASM("main/gamestate", cGFNextHeatState_update);
 #ifdef SKIP_ASM
-extern "C" t4Vector cRider_getEventStartPos(void* rider);
+extern "C" t4Vector getEventStartPos__6cRider(void* rider);
 
 /**
  * Steps the next-heat setup: rebuild the AI riders, place the world-cache focus at the first rider, end the
@@ -1587,7 +1588,7 @@ void cGFNextHeatState::update()
             cGameState_mpGame->AI->ComputerRidersActive = 1;
             world->m_pWorldCache->m_WorldView.m_StreamFocus[idx].m_bActive = 1;
             cRider& rider = *SSXApp->Game->AI->Players[0];
-            t4Vector pos = cRider_getEventStartPos(&rider);
+            t4Vector pos = getEventStartPos__6cRider(&rider);
             world->m_pWorldCache->m_WorldView.setFocus(idx, pos, 45000.0f);
             CurrentNextHeatState = NH_READY;
         } else {
@@ -2054,7 +2055,7 @@ INCLUDE_ASM("main/gamestate", cGFSectionLoadState_update);
  *
  * Does nothing unless the section manager's mWaitTransport (+0x1C8) is set. In kSectionLoad_WaitSection, once the
  * location's section (mBELocationID) is loaded, puts the world view's focus for the inactive view at the first rider's
- * NIS end position (cRider_GetNISEndPosition) with radius 45000 and goes to kSectionLoad_WaitTransport. There it waits
+ * NIS end position (cRider::GetNISEndPosition) with radius 45000 and goes to kSectionLoad_WaitTransport. There it waits
  * until the test focus is at least 20000 away, the first transition manager (cGame_getTransitionMan) is idle and no NIS
  * is in transition, then ends the transport sequence (cSSXScriptEngine_EndTransportSequence), clears mWaitTransport,
  * activates the location in mode 7 (cSectionMan_activate) and goes to kSectionLoad_Done. Slot +0x34 (update) of

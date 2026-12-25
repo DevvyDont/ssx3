@@ -250,83 +250,81 @@ public:
     cRiderMetrix() __asm__("__12cRiderMetrix");
     ~cRiderMetrix();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    void linkToRider(cRider* rider) __asm__("cRiderMetrix_linkToRider");
-    void reset() __asm__("cRiderMetrix_reset");
-    void resetTotals() __asm__("cRiderMetrix_resetTotals");
-    void update() __asm__("cRiderMetrix_update");
-    void setInitialPointsTotal(int pointsTotal) __asm__("cRiderMetrix_setInitialPointsTotal");
-    void writeToReplayFrame(cBxReplayFrame* data) __asm__("cRiderMetrix_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* data) __asm__("cRiderMetrix_readFromReplayFrame");
+    void linkToRider(cRider* rider);
+    void reset();
+    void resetTotals();
+    void update();
+    void setInitialPointsTotal(int pointsTotal);
+    void writeToReplayFrame(cBxReplayFrame* data);
+    void readFromReplayFrame(cBxReplayFrame* data);
 
     cHUDFX* getHUDfx(int id) { return HUDfx ? &HUDfx[id] : 0; }
-    void resetHUDfx() __asm__("cRiderMetrix_resetHUDfx");
+    void resetHUDfx();
     bool hasActiveHUDfx(int hudFXID) __asm__("cRiderMetrix_hasActiveHUDfx");
 
     // rsm is an eRailslideMode, press an ePressMode.
-    float evTakeoff(bool isFakieTakeoff, bool isPipeTakeoff) __asm__("cRiderMetrix_evTakeoff");
+    float evTakeoff(bool isFakieTakeoff, bool isPipeTakeoff);
     float evLand(bool isFakieLand, bool isPipeLand, int rsmLand, int pressLand) __asm__("cRiderMetrix_evLand");
-    float evReset(bool isUserReset) __asm__("cRiderMetrix_evReset");
-    float evWipeout(bool isFrag) __asm__("cRiderMetrix_evWipeout");
-    float evWipeoutRecover(bool isUserRecover) __asm__("cRiderMetrix_evWipeoutRecover");
-    float evFinishRace() __asm__("cRiderMetrix_evFinishRace");
+    float evReset(bool isUserReset);
+    float evWipeout(bool isFrag);
+    float evWipeoutRecover(bool isUserRecover);
+    float evFinishRace();
     float evGrabHold(int grabID) __asm__("cRiderMetrix_evGrabHold");
     float evReleaseGrab(int grabID) __asm__("cRiderMetrix_evReleaseGrab");
-    float evSpin(float rad) __asm__("cRiderMetrix_evSpin");
-    float evFlip(float rad) __asm__("cRiderMetrix_evFlip");
-    float evRailSpin(float rad, int rsm) __asm__("cRiderMetrix_evRailSpin__FPvi");
-    float evLateSpin(bool isFakieInit) __asm__("cRiderMetrix_evLateSpin");
+    float evSpin(float rad);
+    float evFlip(float rad);
+    float evRailSpin(float rad, int rsm);
+    float evLateSpin(bool isFakieInit);
     float evUberGrindStart(int grindID, int rsm) __asm__("cRiderMetrix_evUberGrindStart__FPvii");
-    float evUberGrindEnd(int rsm) __asm__("cRiderMetrix_evUberGrindEnd");
+    float evUberGrindEnd(int rsm);
     float evHandplantStart(eTrickNameHandplant plant) __asm__("cRiderMetrix_evHandplantStart");
-    float evHandplantEnd() __asm__("cRiderMetrix_evHandplantEnd");
-    float evPressStart(int pressMode) __asm__("cRiderMetrix_evPressStart");
-    float evPressEnd() __asm__("cRiderMetrix_evPressEnd");
-    float evPressPivot(int pressMode) __asm__("cRiderMetrix_evPressPivot");
-    float evFrag() __asm__("cRiderMetrix_evFrag");
-    float evCollectMultiplier(float factor) __asm__("cRiderMetrix_evCollectMultiplier");
-    float evCheckpoint(int sec) __asm__("cRiderMetrix_evCheckpoint");
-    float evSplitTime(int sec) __asm__("cRiderMetrix_evSplitTime");
-    float evSplitPoints(int points) __asm__("cRiderMetrix_evSplitPoints");
-    float evAddPoints(int trickPoints) __asm__("cRiderMetrix_evAddPoints");
-    float evAddCash(eRiderMetrixCashSource source, int money) __asm__("cRiderMetrix_evAddCash");
-    float evAutoResetSurface() __asm__("cRiderMetrix_evAutoResetSurface__FPv");
-    float evDangerLevelChange(int newDangerLevel) __asm__("cRiderMetrix_evDangerLevelChange__FPv");
-    float evDangerFail() __asm__("cRiderMetrix_evDangerFail");
-    float evMissionStart() __asm__("cRiderMetrix_evMissionStart");
-    float evMissionSuccess(int money) __asm__("cRiderMetrix_evMissionSuccess");
+    float evHandplantEnd();
+    float evPressStart(int pressMode);
+    float evPressEnd();
+    float evPressPivot(int pressMode);
+    float evFrag();
+    float evCollectMultiplier(float factor);
+    float evCheckpoint(int sec);
+    float evSplitTime(int sec);
+    float evSplitPoints(int points);
+    float evAddPoints(int trickPoints);
+    float evAddCash(eRiderMetrixCashSource source, int money);
+    float evAutoResetSurface();
+    float evDangerLevelChange(int newDangerLevel);
+    float evDangerFail();
+    float evMissionStart();
+    float evMissionSuccess(int money);
 
 private:
     void removeHUDfx(eHUDFXID hfx) __asm__("cRiderMetrix_removeHUDfx");
     int addHUDfx(eHUDFXID hfx, const char* displayStr, float decayTime, int data) __asm__("cRiderMetrix_addHUDfx");
-    int addHUDfx(eHUDFXID hfx, int displayInt, float decayTime, int data) __asm__("cRiderMetrix_addHUDfx1");
+    int addHUDfx(eHUDFXID hfx, int displayInt, float decayTime, int data);
     int allocHUDfx(eHUDFXID hfx) __asm__("cRiderMetrix_allocHUDfx");
-    void updateStaticHUD() __asm__("cRiderMetrix_updateStaticHUD");
+    void updateStaticHUD();
 
-    void resetCurTrick() __asm__("cRiderMetrix_resetCurTrick");
-    float getCurTrickPower() const __asm__("cRiderMetrix_getCurTrickPower__FPv");
-    int getCurTrickPoints() const __asm__("cRiderMetrix_getCurTrickPoints");
-    int getCurTrickPointsWithMult() const __asm__("cRiderMetrix_getCurTrickPointsWithMult");
-    int getCurTrickStyleSubPoints() const __asm__("cRiderMetrix_getCurTrickStyleSubPoints");
+    void resetCurTrick();
+    float getCurTrickPower() const;
+    int getCurTrickPoints() const;
+    int getCurTrickPointsWithMult() const;
+    int getCurTrickStyleSubPoints() const;
     void addGrab(int grabID) __asm__("cRiderMetrix_addGrab");
     int updateBonusLevelAndCalcPoints(int& curBonusLevel, float curMeasure, const tHoldBonusDB* pBonusDB,
                                       eHUDFXID hfxAdvance) __asm__("cRiderMetrix_updateBonusLevelAndCalcPoints");
-    int calcTrickLevel(int trickPoints) const __asm__("cRiderMetrix_calcTrickLevel");
+    int calcTrickLevel(int trickPoints) const;
 
-    void earnName(bool isFakieLand, bool isPipeLand, int rsmLand, int pressLand) __asm__("cRiderMetrix_earnName");
-    float earnNameAndPoints(bool isFakieLand, bool isPipeLand, int rsmLand, int pressLand, bool isTakeoff)
-        __asm__("cRiderMetrix_earnNameAndPoints");
-    int losePoints() __asm__("cRiderMetrix_losePoints");
-    bool buildTrickName(tTrickNameDef& tn, bool isFakieLand, bool isPipeLand, int rsmLand, int pressLand)
-        __asm__("cRiderMetrix_buildTrickName");
-    int checkForMonsterTrick(tTrickNameDef& tn) __asm__("cRiderMetrix_checkForMonsterTrick");
-    void addTrick(const tTrickNameDef* td, bool isRepeat) __asm__("cRiderMetrix_addTrick");
-    int addToHistory(const tTrickNameDef* tn) __asm__("cRiderMetrix_addToHistory");
+    void earnName(bool isFakieLand, bool isPipeLand, int rsmLand, int pressLand);
+    float earnNameAndPoints(bool isFakieLand, bool isPipeLand, int rsmLand, int pressLand, bool isTakeoff);
+    int losePoints();
+    bool buildTrickName(tTrickNameDef& tn, bool isFakieLand, bool isPipeLand, int rsmLand, int pressLand);
+    int checkForMonsterTrick(tTrickNameDef& tn);
+    void addTrick(const tTrickNameDef* td, bool isRepeat);
+    int addToHistory(const tTrickNameDef* tn);
 
-    void resetComboChain() __asm__("cRiderMetrix_resetComboChain");
-    void addToComboChain(int points) __asm__("cRiderMetrix_addToComboChain");
-    void cancelComboChainReset() __asm__("cRiderMetrix_cancelComboChainReset");
-    void delayComboChainReset(float delaySec) __asm__("cRiderMetrix_delayComboChainReset");
-    void earnComboChain() __asm__("cRiderMetrix_earnComboChain");
+    void resetComboChain();
+    void addToComboChain(int points);
+    void cancelComboChainReset();
+    void delayComboChainReset(float delaySec);
+    void earnComboChain();
 };
 
 CHECK_OFFSET(cRiderMetrix, Rider, 0x1AC);

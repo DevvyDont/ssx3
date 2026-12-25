@@ -53,7 +53,7 @@ void cShutdownHandler::OnLoseState(cAI&)
 }
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_setupLean);
+INCLUDE_ASM("ai/ridercontrol", setupLean__6cRiderf);
 #ifdef SKIP_ASM
 void cRider::setupLean(float desLean)
 {
@@ -68,7 +68,7 @@ void cRider::setupLean(float desLean)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_setupRailBalance);
+INCLUDE_ASM("ai/ridercontrol", setupRailBalance__6cRiderf);
 #ifdef SKIP_ASM
 void cRider::setupRailBalance(float desBal)
 {
@@ -78,7 +78,7 @@ void cRider::setupRailBalance(float desBal)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_setupCrouchBrake);
+INCLUDE_ASM("ai/ridercontrol", setupCrouchBrake__6cRiderff);
 #ifdef SKIP_ASM
 /** The brake is the board across the way: it goes to the side the rider leans to. */
 static inline float getBrakeSide(const cRider& rider, float desBrake, float thresh)
@@ -119,7 +119,7 @@ void cRider::setupCrouchBrake(float desCrouch, float desBrake)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_setupBoostWarp);
+INCLUDE_ASM("ai/ridercontrol", setupBoostWarp__6cRiderbT1);
 #ifdef SKIP_ASM
 /**
  * Boosts while the button is held and the bar lasts. How strong the boost is depends on how full the bar is when it
@@ -159,7 +159,7 @@ void cRider::setupBoostWarp(bool isHeld, bool isPressed)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_applyJumpPop);
+INCLUDE_ASM("ai/ridercontrol", applyJumpPop__6cRiderf);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm: t4vect::operator/= in noreorder mode, for a store that stays out of a delay slot.
 static inline void Vec4DivInPlaceNoReorder(t4vect& v, float s)
@@ -313,7 +313,7 @@ void cRider::applyJumpPop(float jumpPower)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_isChangeFakieGround);
+INCLUDE_ASM("ai/ridercontrol", isChangeFakieGround__6cRider);
 #ifdef SKIP_ASM
 /** Slides backwards faster than 4 km/h: half a turn about his up axis, to ride that way. */
 bool cRider::isChangeFakieGround()
@@ -331,7 +331,7 @@ bool cRider::isChangeFakieGround()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_isChangeFakieAir);
+INCLUDE_ASM("ai/ridercontrol", isChangeFakieAir__6cRider);
 #ifdef SKIP_ASM
 extern const float kFakieChangeAngle[];     // -0.0: any angle over 90 degrees is backwards
 
@@ -380,7 +380,7 @@ bool cRider::isChangeFakieAir()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_doChangeFakie);
+INCLUDE_ASM("ai/ridercontrol", doChangeFakie__6cRider);
 #ifdef SKIP_ASM
 /** Rides the other way: his left is his right now, for his animations, the way he goes and his sliders. */
 void cRider::doChangeFakie()
@@ -408,7 +408,7 @@ void cRider::doChangeFakie()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_doRailslideModeOrientation);
+INCLUDE_ASM("ai/ridercontrol", doRailslideModeOrientation__6cRider);
 #ifdef SKIP_ASM
 /**
  * Turns the rider for the way he rides the rail: along it, along it backwards, or across it. The quaternion (up, 0) is
@@ -450,7 +450,7 @@ void cRider::doRailslideModeOrientation()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_undoRailslideModeOrientation);
+INCLUDE_ASM("ai/ridercontrol", undoRailslideModeOrientation__6cRider);
 #ifdef SKIP_ASM
 /** Off the rail: he faces the way he goes again. In the air only his animation turns back. */
 void cRider::undoRailslideModeOrientation()
@@ -484,7 +484,7 @@ void cRider::undoRailslideModeOrientation()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_snapAxisIncrement);
+INCLUDE_ASM("ai/ridercontrol", snapAxisIncrement__6cRiderRfT1ff);
 #ifdef SKIP_ASM
 /** Turns a stick (y, x) to the nearest multiple of @p rad. An axis within @p deadZone of the middle counts as 0. */
 void cRider::snapAxisIncrement(float& y, float& x, float rad, float deadZone)
@@ -511,7 +511,7 @@ void cRider::snapAxisIncrement(float& y, float& x, float rad, float deadZone)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_getStartGateKneeOffset);
+INCLUDE_ASM("ai/ridercontrol", getStartGateKneeOffset__6cRider);
 #ifdef SKIP_ASM
 /** In the start gate a small rider bends his knees more than a big one. */
 float cRider::getStartGateKneeOffset()
@@ -522,7 +522,7 @@ float cRider::getStartGateKneeOffset()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_getStartGateHorizOffset);
+INCLUDE_ASM("ai/ridercontrol", getStartGateHorizOffset__6cRider);
 #ifdef SKIP_ASM
 /** How far forward of the others a rider starts for his size: at scale 1, not at all. */
 float cRider::getStartGateHorizOffset()
@@ -533,7 +533,7 @@ float cRider::getStartGateHorizOffset()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridercontrol", cRider_checkForReaction);
+INCLUDE_ASM("ai/ridercontrol", checkForReaction__6cRider);
 #ifdef SKIP_ASM
 /** Plays with the upper body only. */
 static inline void playReaction(cRider& rider, int animID)

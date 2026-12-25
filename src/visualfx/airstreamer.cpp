@@ -30,7 +30,7 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
  *
  * Builds the cRider base only when it is the most-derived object (a hidden second argument), sets the cRider
  * part's vtables, allocates the 25-entry ring of 0x20-byte trail segments (tag "cAirStreamerFX", StreamBuf) and
- * resets the trail (reset, retail cAirStreamerFX_reset).
+ * resets the trail (reset, retail cAirStreamerFX::reset).
  */
 cAirStreamerFX::cAirStreamerFX()
 {
@@ -56,7 +56,7 @@ cAirStreamerFX::~cAirStreamerFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/airstreamer", cAirStreamerFX_reset);
+INCLUDE_ASM("visualfx/airstreamer", reset__14cAirStreamerFX);
 #ifdef SKIP_ASM
 /**
  * Resets the air streamer: empties the trail and picks its maximum length.
@@ -76,7 +76,7 @@ void cAirStreamerFX::reset()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/airstreamer", cAirStreamerFX_update);
+INCLUDE_ASM("visualfx/airstreamer", update__14cAirStreamerFX);
 #ifdef SKIP_ASM
 static inline int Approach_EF6D0(int n, int step)
 {
@@ -122,7 +122,7 @@ void cAirStreamerFX::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/airstreamer", cAirStreamerFX_render);
+INCLUDE_ASM("visualfx/airstreamer", render__14cAirStreamerFX);
 #ifdef SKIP_ASM
 struct sRsColor_EF950 {
     float x, y, z, w;

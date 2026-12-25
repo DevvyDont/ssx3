@@ -293,7 +293,7 @@ INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getGrabAnim);
 /**
  * Returns the start animation of grab @p grabIndex: grabAnim of its record in kGrabDB.
  *
- * cSpinControl_isGrabPlaying plays it when a grab begins. @p rider is unused.
+ * cSpinControl::isGrabPlaying plays it when a grab begins. @p rider is unused.
  *
  * @param rider  the rider (unused)
  * @param grabIndex  the grab

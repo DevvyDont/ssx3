@@ -146,7 +146,8 @@ extern "C" void cCamera_switchChaseControllerTargetRider(void* camera, void* rid
 extern "C" void cGame_exit(void* game, int toFrontEnd);
 extern int cGameModeMan_iRanking[];                     // main/gamemode: each rider's place (0-based)
 extern int cGameModeMan_iCharRank[];                    // main/gamemode: the rider in each place
-extern "C" int cAI_isRaceFinished(void* ai);            // ai/ai: every human has crossed the finish line
+extern "C" int cAI_isRaceFinished(void* ai)
+    __asm__("isRaceFinished__3cAI");            // ai/ai: every human has crossed the finish line
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cBERules_getMaxDelaySecs();             // be/beintoption: the largest head start of the rules
@@ -2380,7 +2381,7 @@ extern "C" int PcRaceMissTest(int rider)
 /**
  * Round AF (fork issue #25), from hook net_event_finish (cGameModeMan::raceFinish, right after cGMMPRaceHandler ranked
  * the riders): an online Race's places once every human has crossed. The handler gives each rider still on the course
- * the game's estimate (cRider_estimateFinishTick: the race clock plus its distance left at its average speed) and
+ * the game's estimate (cRider::estimateFinishTick: the race clock plus its distance left at its average speed) and
  * ranks by time. A rider past its track path's end without the finish line's event (an AI rider stood at the bottom of
  * a backcountry course: round EV's known issue) has a negative distance left: its estimate fell before the clock, and
  * it was placed ahead of humans who crossed after it. Here a rider who did not cross is never placed ahead of one who
@@ -3946,7 +3947,7 @@ unsigned int AIrand()
 
 /**
  * Round N3G: this machine's device pads (cSSXApp::InputPads) as cSSXApp::preUpdate left them, while a tick runs with
- * them rebuilt as slots' pads. A human slot of ports 0-1 rides the game's own binding (cAI_InitPlayers: Players[k]'s
+ * them rebuilt as slots' pads. A human slot of ports 0-1 rides the game's own binding (cAI::InitPlayers: Players[k]'s
  * Input is cSSXApp::Inputs[ctrl], whose pad is the device pad the UI reads too), and PcRaceTickInput rebuilds that
  * pad from the slot's samples. Kept so, the tick reads exactly what it read before; but left so after the tick, the
  * next preUpdate took the device's sample against the slot's state: neutral in the pre-race, under the online pause

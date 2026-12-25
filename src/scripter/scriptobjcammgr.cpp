@@ -287,7 +287,7 @@ extern "C" void cScriptObjCameraManager_ResetScriptManagementVars(void* self);
  * cScriptDatabaseObject_GetDatabaseObject(), On Tour MarkObjectAsReserved) and resets the management state
  * (cScriptObjCameraManager_ResetScriptManagementVars). When cSSXScriptEngine_IsPlayingNISListPlayer accepts the
  * player's script player (cBXScriptEngine_GetRequestPlayerByPlayerID__FPv) it adds the focus box (+0x100) to the AI's
- * focus manager (cFocusMan_addbox, On Tour cFocusMan::addbox, on AI +0xA4) and sets the focus-box flag (+0x110). Ends
+ * focus manager (cFocusMan::addbox, On Tour cFocusMan::addbox, on AI +0xA4) and sets the focus-box flag (+0x110). Ends
  * with the base cScriptObject::OnStartObjectUse (one more use).
  *
  * @param val  the player ID
@@ -307,7 +307,7 @@ void cScriptObjCameraManager::OnStartObjectUse(int val)
 //100%
 INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_OnEndObjectUse);
 #ifdef SKIP_ASM
-extern "C" void cFocusMan_removebox(void* a, void* b, void* c);
+extern "C" void removebox__9cFocusManP9cFocusBox(void* a, void* b, void* c);
 
 /**
  * Releases a script camera manager: unreserves it, detaches its cameras and transition and removes its focus box.
@@ -317,7 +317,7 @@ extern "C" void cFocusMan_removebox(void* a, void* b, void* c);
  * (cScriptObjCamera_SetCameraEntity, On Tour cScriptObjCamera::SetCameraEntity) of each attached camera (indices in
  * mAttachedCameraObject into mpCameraObjects) and sets its index to -1, resets the transition object
  * (mpTransitionObject) with SetTransition(-1, Num, 0.0, 0.0, 0.0, 0.0), removes the focus box (mFocusBox) from the AI's focus manager when it was added
- * (mUseFocusBox; cFocusMan_removebox, On Tour cFocusMan::removebox), resets the state
+ * (mUseFocusBox; cFocusMan::removebox, On Tour cFocusMan::removebox), resets the state
  * (cScriptObjCameraManager_ResetScriptManagementVars) and drops one use (the base cScriptObject::OnEndObjectUse).
  *
  * @param playerID  the player ID
@@ -337,7 +337,7 @@ void cScriptObjCameraManager::OnEndObjectUse(int playerID)
     }
     if (mUseFocusBox != 0) {
         cAI* lvl = SSXApp->Game->AI;
-        cFocusMan_removebox(lvl->FocusMan, &mFocusBox, lvl);
+        removebox__9cFocusManP9cFocusBox(lvl->FocusMan, &mFocusBox, lvl);
         mUseFocusBox = 0;
     }
     ResetScriptManagementVars();

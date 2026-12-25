@@ -132,7 +132,7 @@ struct cGameComm {
     int mServer;                 // 0x044 [O]; [R] the constructor's second argument; [U] update/syncGame take the
                                  //       server side of the handshake when set
     int mAlone;                  // 0x048 [O] (On Tour's next member after mServer that retail has); [U] setFinishRaceAlone
-                                 //       (cGameComm_setFinishRaceAlone, from ai cAI_finishRemotePlayer) sets 1; ai cAI_onlineAICheck and the timeouts test it
+                                 //       (cGameComm_setFinishRaceAlone, from ai cAI::finishRemotePlayer) sets 1; ai cAI::onlineAICheck and the timeouts test it
     int mPauseCount[2];          // 0x04C [O] (On Tour [4]); [U] [0] counted by sendPauseCmd(true), [1] by the pause
                                  //       command; 6+ means cheating 2
     int mLocalUnplugCount;       // 0x054 (name ours) [U] this machine's controller-unplug count (sendUnplugCmd); 3+

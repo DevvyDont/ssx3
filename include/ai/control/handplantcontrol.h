@@ -28,13 +28,13 @@ class cHandplantControl : public cHandplantControlState, virtual public cRider {
 public:
     char pad_18[0x8];
 
-    void gainFocus(eControlState prev) __asm__("cHandplantControl_gainFocus");
-    void init(float enterSec, const tIntersectInfo& ti, bool isToeside) __asm__("cHandplantControl_init");
-    void update(const tHandplantCmd& cmd) __asm__("cHandplantControl_update");
-    void loseFocus(eControlState next) __asm__("cHandplantControl_loseFocus");
-    void playHandplantAnim(eHandplantMode mode, eHandplantType type) __asm__("cHandplantControl_playHandplantAnim");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cHandplantControl_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cHandplantControl_readFromReplayFrame");
+    void gainFocus(eControlState prev);
+    void init(float enterSec, const tIntersectInfo& ti, bool isToeside);
+    void update(const tHandplantCmd& cmd);
+    void loseFocus(eControlState next);
+    void playHandplantAnim(eHandplantMode mode, eHandplantType type);
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
 
     // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
 #if !RETAIL_VTABLES

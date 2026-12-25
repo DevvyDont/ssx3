@@ -21,7 +21,7 @@
 
 
 //100%
-INCLUDE_ASM("ai/player", cRider_setUbersAllowed);
+INCLUDE_ASM("ai/player", setUbersAllowed__6cRideri);
 #ifdef SKIP_ASM
 /** Which ubers the rules allow: bit 0 in the air, bit 1 on rails. None at all also ends the one in progress. */
 void cRider::setUbersAllowed(int uberAllowedFlags)
@@ -35,7 +35,7 @@ void cRider::setUbersAllowed(int uberAllowedFlags)
 #endif
 
 //100%
-INCLUDE_ASM("ai/player", cRider_updateWind);
+INCLUDE_ASM("ai/player", updateWind__6cRider);
 #ifdef SKIP_ASM
 /** The wind of the world pushes a player along until the player is as fast as the wind. */
 void cRider::updateWind()
@@ -66,7 +66,7 @@ void cRider::updateWind()
 #endif
 
 //100%
-INCLUDE_ASM("ai/player", cRider_updateTestSurface__FPv);
+INCLUDE_ASM("ai/player", updateTestSurface__6cRider);
 #ifdef SKIP_ASM
 /** A debug function, empty in retail. */
 void cRider::updateTestSurface()
@@ -75,7 +75,7 @@ void cRider::updateTestSurface()
 #endif
 
 //100%
-INCLUDE_ASM("ai/player", cRider_syncCheckSum);
+INCLUDE_ASM("ai/player", syncCheckSum__6cRider);
 #ifdef SKIP_ASM
 /** The rider's part of cAI::syncCheckSum: where it is and how it is turned, added up as floats and returned as bits. */
 int cRider::syncCheckSum()
@@ -140,7 +140,7 @@ cPlayer::~cPlayer()
 #endif
 
 //100%
-INCLUDE_ASM("ai/player", cPlayer_getGrabHeld);
+INCLUDE_ASM("ai/player", getGrabHeld__7cPlayer);
 #ifdef SKIP_ASM
 /** The grab the player holds, 0 to 14, or -1. */
 int cPlayer::getGrabHeld()
@@ -180,7 +180,7 @@ int cPlayer::getGrabHeld()
 #endif
 
 //100%
-INCLUDE_ASM("ai/player", cPlayer_getUberGrindHeld);
+INCLUDE_ASM("ai/player", getUberGrindHeld__7cPlayer);
 #ifdef SKIP_ASM
 /** The uber grind the player holds, 0 to 3, or -1. */
 int cPlayer::getUberGrindHeld()
@@ -198,7 +198,7 @@ int cPlayer::getUberGrindHeld()
 #endif
 
 //100%
-INCLUDE_ASM("ai/player", cPlayer_vibrationReset__FPv);
+INCLUDE_ASM("ai/player", vibrationReset__7cPlayer);
 #ifdef SKIP_ASM
 void cPlayer::vibrationReset()
 {
@@ -208,7 +208,7 @@ void cPlayer::vibrationReset()
 #endif
 
 //100%
-INCLUDE_ASM("ai/player", cPlayer_vibrationBump);
+INCLUDE_ASM("ai/player", vibrationBump__7cPlayerf);
 #ifdef SKIP_ASM
 void cPlayer::vibrationBump(float val)
 {
@@ -217,7 +217,7 @@ void cPlayer::vibrationBump(float val)
 #endif
 
 //100%
-INCLUDE_ASM("ai/player", cPlayer_vibrationRumble__FPvf);
+INCLUDE_ASM("ai/player", vibrationRumble__7cPlayerf);
 #ifdef SKIP_ASM
 void cPlayer::vibrationRumble(float val)
 {
@@ -226,7 +226,7 @@ void cPlayer::vibrationRumble(float val)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/player", cPlayer_vibrationUpdate);
+INCLUDE_ASM("ai/player", vibrationUpdate__7cPlayer);
 #ifdef SKIP_ASM
 /** Shakes the pad, if the player wants that and this is no replay. */
 void cPlayer::vibrationUpdate()
@@ -242,7 +242,7 @@ void cPlayer::vibrationUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("ai/player", cPlayer_getControlCmd);
+INCLUDE_ASM("ai/player", getControlCmd__7cPlayerR11tControlCmd);
 #ifdef SKIP_ASM
 /** The tick's command: the inputs that mean something in the rider's control state. The replay keeps it. */
 void cPlayer::getControlCmd(tControlCmd& _cmd)
@@ -378,7 +378,7 @@ void cPlayer::getControlCmd(tControlCmd& _cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/player", cPlayer_writeToReplayFrame__FPv);
+INCLUDE_ASM("ai/player", writeToReplayFrame__7cPlayerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cPlayer::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -387,7 +387,7 @@ void cPlayer::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/player", cPlayer_readFromReplayFrame__FPv);
+INCLUDE_ASM("ai/player", readFromReplayFrame__7cPlayerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cPlayer::readFromReplayFrame(cReplayFramePtr* data)
 {

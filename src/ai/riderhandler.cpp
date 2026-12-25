@@ -38,7 +38,7 @@
 // (visualfx/angerfx.cpp: no member for the +4 buffer yet; visualfx/boardwakefx.cpp: delete[] via cMemMan_free).
 __asm__("_$_8cAngerFX = cAngerFX__cAngerFX");
 __asm__("_$_15cDynamicSprayFX = cDynamicSprayFX__cDynamicSprayFX");
-extern "C" void cRiderHandler_readFromReplayFrame(void* self, void* src);
+extern "C" void readFromReplayFrame__13cRiderHandlerP15cReplayFramePtr(void* self, void* src);
 #endif
 
 //100%
@@ -156,7 +156,7 @@ void cRiderHandler::gainMotionState(eMotionState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderhandler", cRiderHandler_stepMotion);
+INCLUDE_ASM("ai/riderhandler", stepMotion__13cRiderHandler);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -189,7 +189,7 @@ void cRiderHandler::stepMotion()
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderhandler", cRiderHandler_resolveMotion);
+INCLUDE_ASM("ai/riderhandler", resolveMotion__13cRiderHandler);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -321,7 +321,7 @@ void cRiderHandler::gainControlState(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderhandler", cRiderHandler_updateControl);
+INCLUDE_ASM("ai/riderhandler", updateControl__13cRiderHandlerRC11tControlCmd);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 void cRiderHandler::updateControl(const tControlCmd& cmd)
@@ -373,7 +373,7 @@ void cRiderHandler::updateControl(const tControlCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderhandler", cRiderHandler__getMotionStateName);
+INCLUDE_ASM("ai/riderhandler", _getMotionStateName__13cRiderHandler);
 #ifdef SKIP_ASM
 extern char str_Invalid[];
 
@@ -395,7 +395,7 @@ const char* cRiderHandler::_getMotionStateName()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/riderhandler", cRiderHandler__getControlStateName);
+INCLUDE_ASM("ai/riderhandler", _getControlStateName__C13cRiderHandler);
 #ifdef SKIP_ASM
 /**
  * Returns the name of the current control state, "Cruise" to "Void", for debug display.
@@ -416,7 +416,7 @@ const char* cRiderHandler::_getControlStateName() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderhandler", cRiderHandler_resetRiderFX);
+INCLUDE_ASM("ai/riderhandler", resetRiderFX__13cRiderHandler);
 #ifdef SKIP_ASM
 /**
  * Resets all of the rider's visual FX parts, the world painter and the splash manager of the rider's view.
@@ -452,7 +452,7 @@ void cRiderHandler::resetRiderFX()
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderhandler", cRiderHandler_updateRiderFX);
+INCLUDE_ASM("ai/riderhandler", updateRiderFX__13cRiderHandler);
 #ifdef SKIP_ASM
 /**
  * Updates the rider's player lights and all 11 visual FX parts for this frame.
@@ -482,7 +482,7 @@ void cRiderHandler::updateRiderFX()
 }
 #endif
 //100%
-INCLUDE_ASM("ai/riderhandler", cRiderHandler_renderRiderFX);
+INCLUDE_ASM("ai/riderhandler", renderRiderFX__13cRiderHandler);
 #ifdef SKIP_ASM
 /**
  * Draws all 11 of the rider's visual FX parts.
@@ -511,13 +511,13 @@ void cRiderHandler::renderRiderFX()
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderhandler", cRiderHandler_recordSprayBurst__FPv);
+INCLUDE_ASM("ai/riderhandler", recordSprayBurst__13cRiderHandlerPCvT1if);
 #ifdef SKIP_ASM
-// PORT: prototype mismatch. The project names this cRiderHandler_recordSprayBurst__FPv (one
+// PORT: prototype mismatch. The project names this cRiderHandler::recordSprayBurst (one
 // void* param), but every caller passes (self, vecA, vecB, int, float) and the
 
 /**
- * Spawns the rider handler's landing / impact effect: forwards to cDynamicSprayFX_recordBurst on the effect at self + 0xB40.
+ * Spawns the rider handler's landing / impact effect: forwards to cDynamicSprayFX::recordBurst on the effect at self + 0xB40.
  *
  * Callers pass the cRiderHandler as self; the extra 0 flag is inserted before @p x.
  *
@@ -533,7 +533,7 @@ void cRiderHandler::recordSprayBurst(const void* pos, const void* dir, int surfa
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderhandler", cRiderHandler_writeToReplayFrame);
+INCLUDE_ASM("ai/riderhandler", writeToReplayFrame__13cRiderHandlerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes the rider's state into one replay frame: the cRider, its helpers, every stateful part and its paths.
@@ -604,18 +604,18 @@ void cRiderHandler::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/riderhandler", cRiderHandler_readFromReplayFrame);
+INCLUDE_ASM("ai/riderhandler", readFromReplayFrame__13cRiderHandlerP15cReplayFramePtr);
 #ifdef SKIP_ASM
 #include "world/worldcache.h"
 
 
 /**
- * Restores the rider from one replay frame, reading back what cRiderHandler_writeToReplayFrame() wrote.
+ * Restores the rider from one replay frame, reading back what cRiderHandler::writeToReplayFrame() wrote.
  *
  * Turns the saved world-object IDs back into hint patches (through the world cache) and the path IDs into
  * TrackPath and AIPath, resets the FX parts (all but the dynamic spray, which resetRiderFX() does
  * reset) and reads cCheatFX. It then copies mPosition into the focus box when there is one, updates the rider
- * anim (cRiderAnimBase_setupAnimation), rebuilds the skeleton matrices and refreshes the body spheres (cRider_updateCollideInfo).
+ * anim (cRiderAnimBase_setupAnimation), rebuilds the skeleton matrices and refreshes the body spheres (cRider::updateCollideInfo).
  *
  * @param data  the replay stream (On Tour cReplayFramePtr*), read through its virtual Read
  */

@@ -166,7 +166,7 @@ CHECK_SIZE(tBEOptionDB, 0x288);
 struct tBEBraggingRights {
     union {
         unsigned int Flags;         // 0x0 [O] the whole word (DWARF union @5e7b8 in ssxd_dvd.prx); [U]
-                                    //     cAI_applyPlayerRulesCustom tests bits 0..5 with exactly the effects below.
+                                    //     cAI::applyPlayerRulesCustom tests bits 0..5 with exactly the effects below.
                                     //     [Renamed from unk_00 by lstruct L2.]
         struct {                    // [O] the bits, LSB first; [U] cFEStateBraggingRights_updateBE / getBEData write
                                     //     and read them per rule (kBRAGRIGHTS_GIVEFASTRECOVERY .. TAKELEAKYAD)
@@ -196,7 +196,7 @@ struct tBEMyRules {
                                     //     sOptView_12B498 f18). [Renamed from unk_00 by lstruct L2.] int, not On
                                     //     Tour's unsigned int: [P] retail reads the word signed, shifting it with
                                     //     sra before the & 1 (cFEStateRuleSelect_getBEData,
-                                    //     cComputer_updateRiderDifficulty, cRider_updateFinishTest,
+                                    //     cComputer::updateRiderDifficulty, cRider::updateFinishTest,
                                     //     cHUDRadar_renderTracker ...), where Bragging[0].Flags gets srl (getBEData).
         struct {                    // [O] the bits; [U] the challenge popups set bits 6-8 (cFEStateChallengePopup_
                                     //     applyRaceOptions / onWidgetEvent from the list boxes,

@@ -27,7 +27,7 @@ const float kExitRailCenterKPH = 30.0f;
 const float kExitRailCenterZBoostKPH = 15.0f;
 
 //100%
-INCLUDE_ASM("ai/motion/handplantmotion", cHandplantMotion_gainFocus);
+INCLUDE_ASM("ai/motion/handplantmotion", gainFocus__16cHandplantMotion12eMotionState);
 #ifdef SKIP_ASM
 void cHandplantMotion::gainFocus(eMotionState prev)
 {
@@ -36,7 +36,7 @@ void cHandplantMotion::gainFocus(eMotionState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/handplantmotion", cHandplantMotion_init);
+INCLUDE_ASM("ai/motion/handplantmotion", init__16cHandplantMotionfRC14tIntersectInfo);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /** tQuaternion::invert, field by field: here retail copies the fields one after the other. */
@@ -133,7 +133,7 @@ void cHandplantMotion::init(float enterSec, const tIntersectInfo& ti)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/handplantmotion", cHandplantMotion_loseFocus);
+INCLUDE_ASM("ai/motion/handplantmotion", loseFocus__16cHandplantMotion12eMotionState);
 #ifdef SKIP_ASM
 void cHandplantMotion::loseFocus(eMotionState next)
 {
@@ -143,7 +143,7 @@ void cHandplantMotion::loseFocus(eMotionState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/handplantmotion", cHandplantMotion_step);
+INCLUDE_ASM("ai/motion/handplantmotion", step__16cHandplantMotion);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -186,7 +186,7 @@ void cHandplantMotion::step()
 
 
 //100%
-INCLUDE_ASM("ai/motion/handplantmotion", cHandplantMotion_resolve__FPv);
+INCLUDE_ASM("ai/motion/handplantmotion", resolve__16cHandplantMotion);
 #ifdef SKIP_ASM
 void cHandplantMotion::resolve()
 {
@@ -195,7 +195,7 @@ void cHandplantMotion::resolve()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/handplantmotion", cHandplantMotion_calcExitVel);
+INCLUDE_ASM("ai/motion/handplantmotion", calcExitVel__16cHandplantMotion);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -250,7 +250,7 @@ bool cHandplantMotion::calcExitVel()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/handplantmotion", cHandplantMotion_writeToReplayFrame);
+INCLUDE_ASM("ai/motion/handplantmotion", writeToReplayFrame__16cHandplantMotionP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cHandplantMotion::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -260,7 +260,7 @@ void cHandplantMotion::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/handplantmotion", cHandplantMotion_readFromReplayFrame);
+INCLUDE_ASM("ai/motion/handplantmotion", readFromReplayFrame__16cHandplantMotionP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cHandplantMotion::readFromReplayFrame(cReplayFramePtr* data)
 {

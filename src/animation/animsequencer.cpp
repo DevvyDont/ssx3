@@ -1060,7 +1060,7 @@ public:
 /**
  * Writes the sequencer to @p stream: its 4-byte count, then each of its sequences (cAnimSequence_writeToReplayFrame) in list order.
  *
- * The count goes through the stream's first virtual (vtable slot 1). cRiderAnim_writeToReplayFrame writes a rider's six sequencers
+ * The count goes through the stream's first virtual (vtable slot 1). cRiderAnim::writeToReplayFrame writes a rider's six sequencers
  * with it; cAnimSequencer_readFromReplayFrame reads the format back.
  *
  * @param stream  the output stream
@@ -1090,7 +1090,7 @@ extern "C" void MEM_fill(void* dst, int value, int size);
  * Reads the count through the stream's read (slot 2) and zeroes the sequencer's NumPlaying, then for
  * each sequence allocates 0xD0 bytes tagged "AnimSequence" (flags 0x20000000), zero-fills them (MEM_fill), reads the
  * sequence (cAnimSequence_readFromReplayFrame) and appends it (cAnimSequencer_appendSequence). The PlayList head is not
- * cleared here: cRiderAnim_readFromReplayFrame empties the sequencer with cAnimSequencer_expireAll first.
+ * cleared here: cRiderAnim::readFromReplayFrame empties the sequencer with cAnimSequencer_expireAll first.
  *
  * @param stream  the input stream
  */

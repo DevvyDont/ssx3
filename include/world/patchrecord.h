@@ -52,8 +52,8 @@ struct tPatchRecord {
                                     //       box test (as crossinginstance does tInstanceRecord::m_fvBSphere);
                                     //       AddAllPatchesInside sphere-tests it (microprogram 0xEF0)
     unsigned int m_RID;             // 0x150 [O] tResourceID m_RID (On Tour's name; placed by retail use); [U] the
-                                    //       patch's id: cAirMotion_resolve / cGroundMotion_setupGroundVectors copy it
-                                    //       to the rider's mGroundPolyId, cAirPredictor_simStep to GuessLandPatchRID,
+                                    //       patch's id: cAirMotion::resolve / cGroundMotion_setupGroundVectors copy it
+                                    //       to the rider's mGroundPolyId, cAirPredictor::simStep to GuessLandPatchRID,
                                     //       the ground hit sort (isBetter_13D1B8) compares it unsigned
     tStreamMap m_SMap;              // 0x154 [O] (in On Tour after the box); [U] FrustumIntersector_crossingpatch /
                                     //       AddAllPatchesInside: section +0x155 (lbu), hull page +0x156 (lh), tested

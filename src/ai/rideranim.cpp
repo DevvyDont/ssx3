@@ -38,13 +38,13 @@
 struct cReplayFramePtr;
 
 //100%
-INCLUDE_ASM("ai/rideranim", cFocusMan_readFromReplayFrame);
+INCLUDE_ASM("ai/rideranim", readFromReplayFrame__9cFocusManP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the focus manager's state from a replay frame.
  *
- * Reads back what cFocusMan_writeToReplayFrame stored: LastUpdateTick, the LastUpdatePos of each registered box record,
- * NumFocusInstances and the instance records (the frame's readReplayInstance). It sets IsEven to 1
+ * Reads back what cFocusMan::writeToReplayFrame stored: LastUpdateTick, the LastUpdatePos of each registered box
+ * record, NumFocusInstances and the instance records (the frame's readReplayInstance). It sets IsEven to 1
  * and marks every restored record as in focus: m_iFlags gets 0x100 set and 0x200 cleared. Called by
  * cReplay_restoreFrame.
  *
@@ -66,12 +66,12 @@ void cFocusMan::readFromReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_updateRule);
+INCLUDE_ASM("ai/rideranim", updateRule__10cRiderAnimP14cAnimSequencerP13cAnimSequencef);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int id);
 // PORT: the handlers are defined later in the unit with mixed parameter/return types; bind uniform views by asm label
-extern "C" int f_001045D8_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_GATEROCK");
+extern "C" int f_001045D8_36A0(void* self, void* x, void* anim, float dt) __asm__("onUpdateASYNC_GATEROCK__10cRiderAnimP14cAnimSequencerP13cAnimSequencef");
 extern "C" int f_001045B8_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_AIR_CYC");
 
 /**
@@ -79,9 +79,9 @@ extern "C" int f_001045B8_36A0(void* self, void* x, void* anim, float dt) __asm_
  *
  * Looks up the animation's play attributes (cAIAnimEventMap_getAnimPlayAttr(*anim): a 0x1C-byte record of
  * cAIAnimEventMap_AnimPlayAttr; On Tour calls this lookup getAnimPlayAttr) and dispatches on its update rule (+0x4, a
- * tAIAnimUpdateRuleID) to one of 16 handlers, cRiderAnim_onUpdateFWD .. cRiderAnim_onUpdateASYNC_BP_BAL (On Tour
+ * tAIAnimUpdateRuleID) to one of 16 handlers, cRiderAnim::onUpdateFWD .. cRiderAnim_onUpdateASYNC_BP_BAL (On Tour
  * onUpdateFWD .. onUpdateASYNC_BP_BAL). When the handler returns 0 and Rider (+0x60) is a human (mIsHuman) local
- * (mIsLocal) rider, it then runs cRiderAnim_checkForSoundEvents (On Tour checkForSoundEvents). Virtual: slot 2 of
+ * (mIsLocal) rider, it then runs cRiderAnim::checkForSoundEvents (On Tour checkForSoundEvents). Virtual: slot 2 of
  * cRiderAnim_vtbl.
  *
  * @param x  the animation sequencer (cAnimSequencer) being updated
@@ -157,7 +157,7 @@ void cRiderAnim::updateRule(cAnimSequencer* x, cAnimSequence* anim, float dt)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_expireRule);
+INCLUDE_ASM("ai/rideranim", expireRule__10cRiderAnimP14cAnimSequencerP13cAnimSequence);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int cRiderAnim_onExpireNOP_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireNOP");
@@ -172,7 +172,7 @@ extern "C" int cRiderAnim_onExpireINTO_PRESS_3918(void* self, void* ev, void* da
  * The sequencer index is @p ev's position in the 8-byte sequencer array at +0x50. It looks up the play attributes of
  * the sequence's animation (cAIAnimEventMap_getAnimPlayAttr(*data); On Tour getAnimPlayAttr) and dispatches on the
  * expire rule (+0x8, a tAIAnimExpireRuleID) to one of 11 handlers, cRiderAnim_onExpireNOP ..
- * cRiderAnim_onExpireBLENDTO_GEAR_CYC (On Tour onExpireNOP, onExpireINTO_AIR, ...; On Tour adds SK_ skier variants).
+ * cRiderAnim::onExpireBLENDTO_GEAR_CYC (On Tour onExpireNOP, onExpireINTO_AIR, ...; On Tour adds SK_ skier variants).
  * The handler's result, the next tAIAnimID, goes into the word at +index*4; a rule outside 0..10 stores nothing.
  * Virtual: slot 3 of cRiderAnim_vtbl.
  *
@@ -223,7 +223,7 @@ void cRiderAnim::expireRule(cAnimSequencer* ev, cAnimSequence* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_checkForSoundEvents);
+INCLUDE_ASM("ai/rideranim", checkForSoundEvents__10cRiderAnimP13cAnimSequence);
 #ifdef SKIP_ASM
 struct sEnt_3AA0 {
     char pad[0x10];
@@ -249,7 +249,7 @@ struct sBankTab_3AA0 {
 };
 
 extern sBankTab_3AA0* cAnimDataBase_TheAnimDataBase;
-extern "C" void cRiderAnim_triggerAnimSound(cRiderAnim*, unsigned short);
+extern "C" void triggerAnimSound__10cRiderAnimUs(cRiderAnim*, unsigned short);
 
 /**
  * Plays the sounds tagged on the frames a rider animation just passed.
@@ -257,7 +257,7 @@ extern "C" void cRiderAnim_triggerAnimSound(cRiderAnim*, unsigned short);
  * The tag count and tag words come from cAnimDataBase_TheAnimDataBase (bank = id & 0xFF, entry = id >> 8 of the
  * sequence's animation id at +4). For each tag whose event the sequence's +0xB0 object reports through tEventFlags_isSet1
  * and tEventFlags_isJustChanged, and whose tag word has bit 15 set, it clears the event (tEventFlags_clear1) and plays the sound
- * (cRiderAnim_triggerAnimSound with the low 15 bits). cRiderAnim_updateRule calls it for local human riders.
+ * (cRiderAnim::triggerAnimSound with the low 15 bits). cRiderAnim::updateRule calls it for local human riders.
  *
  * @param sequence  the animation sequence
  */
@@ -470,7 +470,7 @@ bool cRiderAnim::updateIntoCycle(cAnimSequencer* x, cAnimSequence* anim, float d
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_CRUISE3);
 #ifdef SKIP_ASM
 /**
- * Update rule 3 of cRiderAnim_updateRule: a three-way cruise blend.
+ * Update rule 3 of cRiderAnim::updateRule: a three-way cruise blend.
  *
  * The weight is the rider's (+0x60) +0x1FC, negated when the rider's +0x320 is set. Sequence kAID_CruiseCrouchSlow (7)
  * blends game animations 17 / 15 / 16, kAID_CruiseAirCrouch (10) 26 / 23 / 25, any other 26 / 24 / 25 (negative /
@@ -505,7 +505,7 @@ int cRiderAnim::onUpdateASYNC_CRUISE3(cAnimSequencer* sequencer, int *sequence, 
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_CRUISE5);
 #ifdef SKIP_ASM
 /**
- * Update rule 4 of cRiderAnim_updateRule: a five-way cruise blend.
+ * Update rule 4 of cRiderAnim::updateRule: a five-way cruise blend.
  *
  * The weight is the rider's (+0x60) +0x1FC, negated when the rider's +0x320 is set. The sequence picks the five game
  * animations (negative end, negative middle, centre, positive middle, positive end): kAID_CruiseCrouch (6) gives 14 13
@@ -542,10 +542,10 @@ int cRiderAnim::onUpdateASYNC_CRUISE5(cAnimSequencer* x, int* anim, float dt)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_RAIL);
+INCLUDE_ASM("ai/rideranim", onUpdateASYNC_RAIL__10cRiderAnimP14cAnimSequencerP13cAnimSequencef);
 #ifdef SKIP_ASM
 /**
- * Update rule 5 of cRiderAnim_updateRule: a three-way rail blend.
+ * Update rule 5 of cRiderAnim::updateRule: a three-way rail blend.
  *
  * The weight is the rider's (+0x60) +0x238, negated when the rider's +0x320 is set. Sequence kAID_RSBalance (18) blends
  * game animations 65 / 63 / 64, kAID_RSFSBalance (19) 68 / 66 / 67, any other 71 / 69 / 70 (negative / centre /
@@ -591,10 +591,10 @@ bool cRiderAnim::onUpdateASYNC_RAIL(cAnimSequencer* sequencer, cAnimSequence* se
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_BRAKE);
+INCLUDE_ASM("ai/rideranim", onUpdateASYNC_BRAKE__10cRiderAnimP14cAnimSequencerP13cAnimSequencef);
 #ifdef SKIP_ASM
 /**
- * Update rule 6 of cRiderAnim_updateRule: a three-way brake blend.
+ * Update rule 6 of cRiderAnim::updateRule: a three-way brake blend.
  *
  * The weight is the rider's (+0x60) +0x214, negated when the rider's +0x320 is 0 (the other rules negate when it is
  * set). It blends game animations 36 / 33 / 34 (negative / centre / positive) with cRiderAnim_update3Cycle.
@@ -622,7 +622,7 @@ bool cRiderAnim::onUpdateASYNC_BRAKE(cAnimSequencer* sequencer, cAnimSequence* s
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_UBERGRIND);
 #ifdef SKIP_ASM
 /**
- * Update rule 10 of cRiderAnim_updateRule: a positive / negative slider.
+ * Update rule 10 of cRiderAnim::updateRule: a positive / negative slider.
  *
  * Sequence kAID_RSFSGrind1Bal (218) uses game animations 362 / 363, kAID_RSFSGrind2Bal (226) 371 / 372,
  * kAID_RSFSGrind3Bal (234) 380 / 381, any other 389 / 390 (positive / negative), with the rider's (+0x60) +0x238 as the
@@ -650,10 +650,10 @@ int cRiderAnim::onUpdateASYNC_UBERGRIND(cAnimSequencer* sequencer, int *sequence
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_PREWIND);
+INCLUDE_ASM("ai/rideranim", onUpdateASYNC_PREWIND__10cRiderAnimP14cAnimSequencerP13cAnimSequencef);
 #ifdef SKIP_ASM
 /**
- * Update rule 7 of cRiderAnim_updateRule: sets the animation's frame from the rider's prewind amounts.
+ * Update rule 7 of cRiderAnim::updateRule: sets the animation's frame from the rider's prewind amounts.
  *
  * The time of sub-animation 0 is the larger of |rider +0x2A4| and |rider +0x2B0| (rider at +0x60) times the sequence's
  * length. Then the blend weight advances by @p dt / 60, expiring the sequence at its end.
@@ -679,7 +679,7 @@ bool cRiderAnim::onUpdateASYNC_PREWIND(cAnimSequencer* x, cAnimSequence* anim, f
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_AIR_ADJ);
+INCLUDE_ASM("ai/rideranim", onUpdateASYNC_AIR_ADJ__10cRiderAnimP14cAnimSequencerP13cAnimSequencef);
 #ifdef SKIP_ASM
 static inline float clamp_43F8(float v, float lo, float hi)
 {
@@ -687,7 +687,7 @@ static inline float clamp_43F8(float v, float lo, float hi)
 }
 
 /**
- * Update rule 11 of cRiderAnim_updateRule: adjusts an air animation by the rider's control amounts.
+ * Update rule 11 of cRiderAnim::updateRule: adjusts an air animation by the rider's control amounts.
  *
  * Sequences kAID_IntoAirAdjL .. kAID_IntoAirAdjBwdL (297-304) select a looping sub-animation 1 (game animations
  * 165-172; 165 for others). The amount is the larger of |rider +0x298| and |rider +0x28C| (rider at +0x60), clamped to
@@ -740,7 +740,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_AIR_CYC);
 extern "C" int cRiderAnim_updateIntoCycle_45B8(int, int, int, float, int, int) __asm__("cRiderAnim_updateIntoCycle");
 
 /**
- * Update rule 12 of cRiderAnim_updateRule: plays game animation 137 once, then loops 138 (cRiderAnim_updateIntoCycle).
+ * Update rule 12 of cRiderAnim::updateRule: plays game animation 137 once, then loops 138 (cRiderAnim_updateIntoCycle).
  *
  * @param riderAnim  the rider animation object
  * @param sequencer  the sequencer
@@ -754,10 +754,10 @@ extern "C" int cRiderAnim_onUpdateASYNC_AIR_CYC(int riderAnim, int sequencer, in
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_GATEROCK);
+INCLUDE_ASM("ai/rideranim", onUpdateASYNC_GATEROCK__10cRiderAnimP14cAnimSequencerP13cAnimSequencef);
 #ifdef SKIP_ASM
 /**
- * Update rule 8 of cRiderAnim_updateRule: sets the animation's frame from the rider's gate state.
+ * Update rule 8 of cRiderAnim::updateRule: sets the animation's frame from the rider's gate state.
  *
  * The time of sub-animation 0 is the sequence's length times the float at +0x2A0 of the rider's +0x77C object (rider at
  * +0x60). Then the blend weight advances by @p dt / 60, expiring the sequence at its end.
@@ -782,7 +782,7 @@ bool cRiderAnim::onUpdateASYNC_GATEROCK(cAnimSequencer* x, cAnimSequence* anim, 
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_HANDPLANT);
 #ifdef SKIP_ASM
 /**
- * Update rule 9 of cRiderAnim_updateRule: a positive / negative slider for handplants.
+ * Update rule 9 of cRiderAnim::updateRule: a positive / negative slider for handplants.
  *
  * Sequence kAID_HPHS_Balance (45) uses game animations 353 / 352, any other 347 / 346 (positive / negative), with the
  * rider's (+0x60) +0x244 as the weight, through cRiderAnim_updatePosNegSlider.
@@ -807,7 +807,7 @@ int cRiderAnim::onUpdateASYNC_HANDPLANT(cAnimSequencer* sequencer, int *sequence
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_BP_BAL);
 #ifdef SKIP_ASM
 /**
- * Update rule 15 of cRiderAnim_updateRule: a three-way board-press balance blend.
+ * Update rule 15 of cRiderAnim::updateRule: a three-way board-press balance blend.
  *
  * The weight is 2 * (rider +0x274) - 1 (rider at +0x60), clamped to -1..1. Sequence kAID_NoseBalance (28) blends game
  * animations 49 / 48 / 50, any other 60 / 58 / 59 (negative / centre / positive) with cRiderAnim_update3Cycle.
@@ -839,14 +839,14 @@ int cRiderAnim::onUpdateASYNC_BP_BAL(cAnimSequencer* x, int* anim, float dt)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_BP_INTO);
+INCLUDE_ASM("ai/rideranim", onUpdateASYNC_BP_INTO__10cRiderAnimP14cAnimSequencerP13cAnimSequencef);
 #ifdef SKIP_ASM
 static inline float clamp_4728(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
 }
 /**
- * Update rule 14 of cRiderAnim_updateRule: sets the board-press animation's frame from the rider's press amount.
+ * Update rule 14 of cRiderAnim::updateRule: sets the board-press animation's frame from the rider's press amount.
  *
  * The amount is the rider's (+0x60) +0x268; kAID_NoseOutof (25) and kAID_TailOutof (33) use 1 minus it, clamped to
  * 0..1. Sub-animation 0's time is the amount times the length. Then the blend weight advances by @p dt / 60, expiring
@@ -876,14 +876,14 @@ bool cRiderAnim::onUpdateASYNC_BP_INTO(cAnimSequencer* x, cAnimSequence* anim, f
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_BP_PIVOT);
+INCLUDE_ASM("ai/rideranim", onUpdateASYNC_BP_PIVOT__10cRiderAnimP14cAnimSequencerP13cAnimSequencef);
 #ifdef SKIP_ASM
 static inline float clamp_47F0(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
 }
 /**
- * Update rule 13 of cRiderAnim_updateRule: sets the board-press pivot animation's frame from the rider's pivot amount.
+ * Update rule 13 of cRiderAnim::updateRule: sets the board-press pivot animation's frame from the rider's pivot amount.
  *
  * The amount is |rider +0x280| (rider at +0x60); kAID_TailPivotL (37) and kAID_TailPivotR (38) use 1 minus it. Clamped
  * to 0..1, times the length, it sets sub-animation 0's time. Then the blend weight advances by @p dt / 60, expiring the
@@ -915,14 +915,14 @@ bool cRiderAnim::onUpdateASYNC_BP_PIVOT(cAnimSequencer* x, cAnimSequence* anim, 
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateFWD);
+INCLUDE_ASM("ai/rideranim", onUpdateFWD__10cRiderAnimP14cAnimSequencerP13cAnimSequencef);
 #ifdef SKIP_ASM
 /**
- * Update rule 0 of cRiderAnim_updateRule: advances the animation.
+ * Update rule 0 of cRiderAnim::updateRule: advances the animation.
  *
  * Sub-animation 0 advances by @p dt / 60 (cAnimSequence_updateSubAnim); unless that reports the end, the blend weight
- * advances too. When either reports the end the sequence is expired (cAnimSequencer_expire). cRiderAnim_onUpdateHOLD_LAST and
- * cRiderAnim_onUpdateCYCLE have the same code.
+ * advances too. When either reports the end the sequence is expired (cAnimSequencer_expire). cRiderAnim::onUpdateHOLD_LAST and
+ * cRiderAnim::onUpdateCYCLE have the same code.
  *
  * @param x  the sequencer
  * @param anim  the sequence
@@ -947,10 +947,10 @@ bool cRiderAnim::onUpdateFWD(cAnimSequencer* x, cAnimSequence* anim, float dt)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateHOLD_LAST);
+INCLUDE_ASM("ai/rideranim", onUpdateHOLD_LAST__10cRiderAnimP14cAnimSequencerP13cAnimSequencef);
 #ifdef SKIP_ASM
 /**
- * Update rule 1 of cRiderAnim_updateRule: advances the animation (the same code as cRiderAnim_onUpdateFWD).
+ * Update rule 1 of cRiderAnim::updateRule: advances the animation (the same code as cRiderAnim::onUpdateFWD).
  *
  * Sub-animation 0 advances by @p dt / 60; unless that reports the end, the blend weight advances too. When either
  * reports the end the sequence is expired.
@@ -978,10 +978,10 @@ bool cRiderAnim::onUpdateHOLD_LAST(cAnimSequencer* x, cAnimSequence* anim, float
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateCYCLE);
+INCLUDE_ASM("ai/rideranim", onUpdateCYCLE__10cRiderAnimP14cAnimSequencerP13cAnimSequencef);
 #ifdef SKIP_ASM
 /**
- * Update rule 2 of cRiderAnim_updateRule: advances the animation (the same code as cRiderAnim_onUpdateFWD).
+ * Update rule 2 of cRiderAnim::updateRule: advances the animation (the same code as cRiderAnim::onUpdateFWD).
  *
  * Sub-animation 0 advances by @p dt / 60; unless that reports the end, the blend weight advances too. When either
  * reports the end the sequence is expired.
@@ -1009,14 +1009,14 @@ bool cRiderAnim::onUpdateCYCLE(cAnimSequencer* x, cAnimSequence* anim, float dt)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_AIR);
+INCLUDE_ASM("ai/rideranim", onExpireINTO_AIR__10cRiderAnimP14cAnimSequencerP13cAnimSequence);
 #ifdef SKIP_ASM
 /**
- * Expire rule 1 of cRiderAnim_expireRule: plays animation 287 into the sequencer (cRiderAnimBase_playInto).
+ * Expire rule 1 of cRiderAnim::expireRule: plays animation 287 into the sequencer (cRiderAnimBase_playInto).
  *
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
- * @return the animation it started (cRiderAnimBase_playInto's result), which cRiderAnim_expireRule records
+ * @return the animation it started (cRiderAnimBase_playInto's result), which cRiderAnim::expireRule records
  */
 int cRiderAnim::onExpireINTO_AIR(cAnimSequencer* sequencer, cAnimSequence* sequence)
 {
@@ -1030,7 +1030,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_SPIN_CYC);
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
- * Expire rule 2 of cRiderAnim_expireRule: plays the follow-on animation matching the expired one.
+ * Expire rule 2 of cRiderAnim::expireRule: plays the follow-on animation matching the expired one.
  *
  * An into-spin or into-flip anim (straight, or off a rail's BS / FS side) plays its spin or flip cycle (the misty and
  * rodeo intos 273-276 play 293-296) with cRiderAnimBase_playInto. kAID_RSBSIntoFlipBwd goes to kAID_FlipFwdCycle (in
@@ -1072,10 +1072,10 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireBLENDTO_AIR);
 extern "C" int cRiderAnimBase_playBlendIn_4B48(void*, int, int, int) __asm__("cRiderAnimBase_playBlendIn");
 
 /**
- * Expire rule 5 of cRiderAnim_expireRule: blends into an air animation.
+ * Expire rule 5 of cRiderAnim::expireRule: blends into an air animation.
  *
  * Plays animation 436 (cRiderAnimBase_playBlendIn) when the object is linked to a front-end rider (+0x64, see
- * cRiderAnim_linkToFERider), otherwise 287.
+ * cRiderAnim::linkToFERider), otherwise 287.
  *
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
@@ -1091,14 +1091,14 @@ int cRiderAnim::onExpireBLENDTO_AIR(int sequencer, int sequence)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_CRUISE);
+INCLUDE_ASM("ai/rideranim", onExpireINTO_CRUISE__10cRiderAnimP14cAnimSequencerP13cAnimSequence);
 #ifdef SKIP_ASM
 /**
- * Expire rule 3 of cRiderAnim_expireRule: plays animation 5 into the sequencer (cRiderAnimBase_playInto).
+ * Expire rule 3 of cRiderAnim::expireRule: plays animation 5 into the sequencer (cRiderAnimBase_playInto).
  *
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
- * @return the animation it started (cRiderAnimBase_playInto's result), which cRiderAnim_expireRule records
+ * @return the animation it started (cRiderAnimBase_playInto's result), which cRiderAnim::expireRule records
  */
 int cRiderAnim::onExpireINTO_CRUISE(cAnimSequencer* sequencer, cAnimSequence* sequence)
 {
@@ -1107,14 +1107,14 @@ int cRiderAnim::onExpireINTO_CRUISE(cAnimSequencer* sequencer, cAnimSequence* se
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_FL_STAND);
+INCLUDE_ASM("ai/rideranim", onExpireINTO_FL_STAND__10cRiderAnimP14cAnimSequencerP13cAnimSequence);
 #ifdef SKIP_ASM
 /**
- * Expire rule 7 of cRiderAnim_expireRule: plays animation 3 into the sequencer (cRiderAnimBase_playInto).
+ * Expire rule 7 of cRiderAnim::expireRule: plays animation 3 into the sequencer (cRiderAnimBase_playInto).
  *
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
- * @return the animation it started (cRiderAnimBase_playInto's result), which cRiderAnim_expireRule records
+ * @return the animation it started (cRiderAnimBase_playInto's result), which cRiderAnim::expireRule records
  */
 int cRiderAnim::onExpireINTO_FL_STAND(cAnimSequencer* sequencer, cAnimSequence* sequence)
 {
@@ -1123,14 +1123,14 @@ int cRiderAnim::onExpireINTO_FL_STAND(cAnimSequencer* sequencer, cAnimSequence* 
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_RSFS);
+INCLUDE_ASM("ai/rideranim", onExpireINTO_RSFS__10cRiderAnimP14cAnimSequencerP13cAnimSequence);
 #ifdef SKIP_ASM
 /**
- * Expire rule 8 of cRiderAnim_expireRule: plays animation 19 into the sequencer (cRiderAnimBase_playInto).
+ * Expire rule 8 of cRiderAnim::expireRule: plays animation 19 into the sequencer (cRiderAnimBase_playInto).
  *
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
- * @return the animation it started (cRiderAnimBase_playInto's result), which cRiderAnim_expireRule records
+ * @return the animation it started (cRiderAnimBase_playInto's result), which cRiderAnim::expireRule records
  */
 int cRiderAnim::onExpireINTO_RSFS(cAnimSequencer* sequencer, cAnimSequence* sequence)
 {
@@ -1144,7 +1144,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_PRESS);
 extern "C" int cRiderAnimBase_playBlendIn_4BD8(void *, int, int, int) __asm__("cRiderAnimBase_playBlendIn");
 
 /**
- * Expire rule 9 of cRiderAnim_expireRule: blends into a board-press animation.
+ * Expire rule 9 of cRiderAnim::expireRule: blends into a board-press animation.
  *
  * Plays kAID_NoseBalance (cRiderAnimBase_playBlendIn) when the rider's (+0x60) PressMode is kPM_Nose, otherwise
  * kAID_TailBalance.
@@ -1163,14 +1163,14 @@ int cRiderAnim::onExpireINTO_PRESS(int sequencer, int sequence)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireBLENDTO_CRUISE);
+INCLUDE_ASM("ai/rideranim", onExpireBLENDTO_CRUISE__10cRiderAnimP14cAnimSequencerP13cAnimSequence);
 #ifdef SKIP_ASM
 /**
- * Expire rule 4 of cRiderAnim_expireRule: blends into animation 5 (cRiderAnimBase_playBlendIn).
+ * Expire rule 4 of cRiderAnim::expireRule: blends into animation 5 (cRiderAnimBase_playBlendIn).
  *
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
- * @return the animation it started (cRiderAnimBase_playBlendIn's result), which cRiderAnim_expireRule records
+ * @return the animation it started (cRiderAnimBase_playBlendIn's result), which cRiderAnim::expireRule records
  */
 int cRiderAnim::onExpireBLENDTO_CRUISE(cAnimSequencer* sequencer, cAnimSequence* sequence)
 {
@@ -1179,17 +1179,17 @@ int cRiderAnim::onExpireBLENDTO_CRUISE(cAnimSequencer* sequencer, cAnimSequence*
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireBLENDTO_RAIL);
+INCLUDE_ASM("ai/rideranim", onExpireBLENDTO_RAIL__10cRiderAnimP14cAnimSequencerP13cAnimSequence);
 #ifdef SKIP_ASM
 /**
- * Expire rule 6 of cRiderAnim_expireRule: blends into a rail animation.
+ * Expire rule 6 of cRiderAnim::expireRule: blends into a rail animation.
  *
  * kAID_RSBSLandNormal (69) blends into kAID_RSBSBalance, kAID_RSFSLandNormal (70) into kAID_RSFSBalance, any other into
  * kAID_RSBalance (cRiderAnimBase_playBlendIn).
  *
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence (first word: its animation id)
- * @return the animation it started (cRiderAnimBase_playBlendIn's result), which cRiderAnim_expireRule records
+ * @return the animation it started (cRiderAnimBase_playBlendIn's result), which cRiderAnim::expireRule records
  */
 int cRiderAnim::onExpireBLENDTO_RAIL(cAnimSequencer* sequencer, cAnimSequence* sequence)
 {
@@ -1210,14 +1210,14 @@ int cRiderAnim::onExpireBLENDTO_RAIL(cAnimSequencer* sequencer, cAnimSequence* s
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireBLENDTO_GEAR_CYC);
+INCLUDE_ASM("ai/rideranim", onExpireBLENDTO_GEAR_CYC__10cRiderAnimP14cAnimSequencerP13cAnimSequence);
 #ifdef SKIP_ASM
 /**
- * Expire rule 10 of cRiderAnim_expireRule: blends into animation 434 (cRiderAnimBase_playBlendIn).
+ * Expire rule 10 of cRiderAnim::expireRule: blends into animation 434 (cRiderAnimBase_playBlendIn).
  *
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
- * @return the animation it started (cRiderAnimBase_playBlendIn's result), which cRiderAnim_expireRule records
+ * @return the animation it started (cRiderAnimBase_playBlendIn's result), which cRiderAnim::expireRule records
  */
 int cRiderAnim::onExpireBLENDTO_GEAR_CYC(cAnimSequencer* sequencer, cAnimSequence* sequence)
 {
@@ -1229,7 +1229,7 @@ int cRiderAnim::onExpireBLENDTO_GEAR_CYC(cAnimSequencer* sequencer, cAnimSequenc
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireNOP);
 #ifdef SKIP_ASM
 /**
- * Expire rule 0 of cRiderAnim_expireRule: expires the sequence (cAnimSequencer_expire) and plays nothing.
+ * Expire rule 0 of cRiderAnim::expireRule: expires the sequence (cAnimSequencer_expire) and plays nothing.
  *
  * @param riderAnim  the rider animation object
  * @param sequencer  the sequencer
@@ -1243,7 +1243,7 @@ extern "C" int cRiderAnim_onExpireNOP(int riderAnim, void* sequencer, void* sequ
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_triggerAnimSound);
+INCLUDE_ASM("ai/rideranim", triggerAnimSound__10cRiderAnimUs);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_PlayAniTag_4CC8(int, cRider *, int) __asm__("cSSXAudio_PlayAniTag");
 extern int gSSXAudio_4CC8 __asm__("gSSXAudio");
@@ -1252,7 +1252,7 @@ extern int gSSXAudio_4CC8 __asm__("gSSXAudio");
  * Plays an animation sound tag for the rider: cSSXAudio_PlayAniTag(gSSXAudio, rider, id & 0xFFFF) when the rider
  * (+0x60) is set.
  *
- * cRiderAnim_checkForSoundEvents calls it.
+ * cRiderAnim::checkForSoundEvents calls it.
  *
  * @param soundId  the sound tag
  */
@@ -1302,13 +1302,13 @@ int cRiderAnim::mapAIDToGAD(int aid) const
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_linkToRider);
+INCLUDE_ASM("ai/rideranim", linkToRider__10cRiderAnimP6cRider);
 #ifdef SKIP_ASM
 /**
  * Attaches the rider animation object to an in-game rider.
  *
  * Sets Rider (+0x60) to @p rider, clears FERider (+0x64) and copies the rider's mAnimModel (+0x780) into +0x54 (On Tour
- * cRiderAnimBase::AnimModel). Called once by cRider_loadRider right after it constructs the object.
+ * cRiderAnimBase::AnimModel). Called once by cRider::loadRider right after it constructs the object.
  *
  * @param rider  the rider (cRider) to drive
  */
@@ -1321,7 +1321,7 @@ void cRiderAnim::linkToRider(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_linkToFERider);
+INCLUDE_ASM("ai/rideranim", linkToFERider__10cRiderAnimP8cFERider);
 #ifdef SKIP_ASM
 /**
  * Links the rider animation object to a front-end rider instead of a game rider.
@@ -1340,14 +1340,14 @@ void cRiderAnim::linkToFERider(cFERider* feRider)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_writeToReplayFrame);
+INCLUDE_ASM("ai/rideranim", writeToReplayFrame__10cRiderAnimP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes the rider animation state into a replay frame.
  *
  * Writes the 0x50-byte cRiderAnimState base through the stream's write, then each of the 6 sequencers (8 bytes each,
  * array at +0x50) with cAnimSequencer_writeToReplayFrame. The copy starts at the base, not at the object: the host
- * puts the vptr first. cRiderHandler_writeToReplayFrame calls it.
+ * puts the vptr first. cRiderHandler::writeToReplayFrame calls it.
  *
  * @param stream  the replay frame stream
  */
@@ -1361,14 +1361,14 @@ void cRiderAnim::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("ai/rideranim", cRiderAnim_readFromReplayFrame);
+INCLUDE_ASM("ai/rideranim", readFromReplayFrame__10cRiderAnimP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Restores the rider animation state from a replay frame.
  *
  * Reads the cRiderAnimState base back through the stream's read, then for each of the 6 sequencers (array at +0x50)
  * drops what it plays (cAnimSequencer_expireAll) and reads it (cAnimSequencer_readFromReplayFrame).
- * cRiderHandler_readFromReplayFrame calls it.
+ * cRiderHandler::readFromReplayFrame calls it.
  *
  * @param stream  the replay frame stream
  */

@@ -5,7 +5,7 @@
 // The screen-transition objects cTransitionMan draws (visualfx/transitionman.h: mTransitionIn / mTransitionOut): each
 // is a cTransitionObj whose Draw(amount) covers the screen in a colour, amount 0..1 being how far the transition has
 // gone. cSSXScriptEngine_MakeTransitionObject makes them for scripts (types 1/7 fade, 2-5 wipe, 6 circle);
-// cGFSessionTeleportState_gainFocus (main/gamestate) and cResetControl_gainFocus (ai/control/resetcontrol) build fades
+// cGFSessionTeleportState_gainFocus (main/gamestate) and cResetControl::gainFocus (ai/control/resetcontrol) build fades
 // inline.
 //   cFade_TObj    a full-screen rectangle with the colour's alpha scaled by amount;
 //   cWipe_TObj    a full-screen rectangle slid in from a side (mHDir / mVDir: -1, 0 or 1);
@@ -21,7 +21,7 @@
 // 0x002F8108).
 //
 // Sizes: [R] the callers pass the object size to cTransitionObj_operator_new: 20 (0x14) for cFade_TObj
-// (cSSXScriptEngine_MakeTransitionObject, cGFSessionTeleportState_gainFocus, cResetControl_gainFocus) and 0x1C for
+// (cSSXScriptEngine_MakeTransitionObject, cGFSessionTeleportState_gainFocus, cResetControl::gainFocus) and 0x1C for
 // cWipe_TObj and cCircle_TObj (MakeTransitionObject); the ctors write up to 0x18. On Tour: 0x20 / 0x30 / 0x30 (its
 // tARGB is 16-byte aligned, so mColour is at 0x10 there; retail's tARGB is 4-aligned and sits at 0x4).
 // Vtables (2 slots: 1 dtor, 2 Draw): cFade_TObj_vtbl 0x004880C0, cWipe_TObj_vtbl 0x004880A0, cCircle_TObj_vtbl

@@ -284,7 +284,7 @@ tParticleEmitter::tParticleEmitter()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cBoardWakeFX_IsWakeActive);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", IsWakeActive__12cBoardWakeFX);
 #ifdef SKIP_ASM
 /**
  * Returns whether the wake has any lines (mNumWakeLines, +0x4, greater than 0).
@@ -318,12 +318,12 @@ extern "C" long long *cBoardWakeFX_GetChunkySprayVelocity(long long *out, cBoard
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cBoardWakeFX_writeToReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__12cBoardWakeFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
  *
- * It is paired with cBoardWakeFX_readFromReplayFrame, which forwards to the cBoardWakeFX function cBoardWakeFX_reset.
+ * It is paired with cBoardWakeFX::readFromReplayFrame, which forwards to the cBoardWakeFX function cBoardWakeFX::reset.
  * Nothing in the retail code references it.
  */
 void cBoardWakeFX::writeToReplayFrame() {
@@ -331,12 +331,12 @@ void cBoardWakeFX::writeToReplayFrame() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cBoardWakeFX_readFromReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", readFromReplayFrame__12cBoardWakeFX);
 #ifdef SKIP_ASM
 /**
- * Calls reset (cBoardWakeFX_reset).
+ * Calls reset (cBoardWakeFX::reset).
  *
- * cBoardWakeFX_reset sits between the cBoardWakeFX destructor and update, where On Tour
+ * cBoardWakeFX::reset sits between the cBoardWakeFX destructor and update, where On Tour
  * declares reset. Nothing in the retail code references it.
  */
 void cBoardWakeFX::readFromReplayFrame()
@@ -345,12 +345,12 @@ void cBoardWakeFX::readFromReplayFrame()
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cBoardSparkFX_writeToReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__13cBoardSparkFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
  *
- * It is paired with cBoardSparkFX_readFromReplayFrame, which forwards to the cBoardSparkFX function cBoardSparkFX_reset.
+ * It is paired with cBoardSparkFX::readFromReplayFrame, which forwards to the cBoardSparkFX function cBoardSparkFX::reset.
  * Nothing in the retail code references it.
  */
 void cBoardSparkFX::writeToReplayFrame() {
@@ -358,12 +358,12 @@ void cBoardSparkFX::writeToReplayFrame() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cBoardSparkFX_readFromReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", readFromReplayFrame__13cBoardSparkFX);
 #ifdef SKIP_ASM
 /**
- * Calls reset (cBoardSparkFX_reset).
+ * Calls reset (cBoardSparkFX::reset).
  *
- * cBoardSparkFX_reset sits between the cBoardSparkFX destructor and update, where On
+ * cBoardSparkFX::reset sits between the cBoardSparkFX destructor and update, where On
  * Tour declares reset. Nothing in the retail code references it.
  */
 void cBoardSparkFX::readFromReplayFrame()
@@ -372,12 +372,12 @@ void cBoardSparkFX::readFromReplayFrame()
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cBoardTrailFX_writeToReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__13cBoardTrailFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
  *
- * It is paired with cBoardTrailFX_readFromReplayFrame, which forwards to the cBoardTrailFX function cBoardTrailFX_reset. Nothing in the
+ * It is paired with cBoardTrailFX::readFromReplayFrame, which forwards to the cBoardTrailFX function cBoardTrailFX::reset. Nothing in the
  * retail code references it.
  */
 void cBoardTrailFX::writeToReplayFrame() {
@@ -385,10 +385,10 @@ void cBoardTrailFX::writeToReplayFrame() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cBoardTrailFX_readFromReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", readFromReplayFrame__13cBoardTrailFX);
 #ifdef SKIP_ASM
 /**
- * Calls reset (cBoardTrailFX_reset).
+ * Calls reset (cBoardTrailFX::reset).
  *
  * Nothing in the retail code references it.
  */
@@ -398,12 +398,12 @@ void cBoardTrailFX::readFromReplayFrame()
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAngerFX_writeToReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__8cAngerFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
  *
- * It is paired with cAngerFX_readFromReplayFrame, which forwards to the cAngerFX function cAngerFX_clearViewState. Nothing in the retail code
+ * It is paired with cAngerFX::readFromReplayFrame, which forwards to the cAngerFX function cAngerFX::clearViewState. Nothing in the retail code
  * references it.
  */
 void cAngerFX::writeToReplayFrame() {
@@ -411,12 +411,12 @@ void cAngerFX::writeToReplayFrame() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAngerFX_readFromReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", readFromReplayFrame__8cAngerFX);
 #ifdef SKIP_ASM
 /**
- * Calls clearViewState (cAngerFX_clearViewState).
+ * Calls clearViewState (cAngerFX::clearViewState).
  *
- * cAngerFX_clearViewState is the cAngerFX function after its constructor and destructor. Nothing in the retail code references
+ * cAngerFX::clearViewState is the cAngerFX function after its constructor and destructor. Nothing in the retail code references
  * it.
  */
 void cAngerFX::readFromReplayFrame()
@@ -425,25 +425,25 @@ void cAngerFX::readFromReplayFrame()
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cPlayerIndicatorFX_writeToReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__18cPlayerIndicatorFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
  *
- * It is paired with cPlayerIndicatorFX_readFromReplayFrame, which forwards to the cPlayerIndicatorFX function
- * cPlayerIndicatorFX_reset. Nothing in the retail code references it.
+ * It is paired with cPlayerIndicatorFX::readFromReplayFrame, which forwards to the cPlayerIndicatorFX function
+ * cPlayerIndicatorFX::reset. Nothing in the retail code references it.
  */
 void cPlayerIndicatorFX::writeToReplayFrame() {
 
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cPlayerIndicatorFX_readFromReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", readFromReplayFrame__18cPlayerIndicatorFX);
 #ifdef SKIP_ASM
 /**
- * Calls reset (cPlayerIndicatorFX_reset).
+ * Calls reset (cPlayerIndicatorFX::reset).
  *
- * cPlayerIndicatorFX_reset sits between the cPlayerIndicatorFX destructor and update,
+ * cPlayerIndicatorFX::reset sits between the cPlayerIndicatorFX destructor and update,
  * where On Tour declares reset. Nothing in the retail code references it.
  */
 void cPlayerIndicatorFX::readFromReplayFrame()
@@ -452,12 +452,12 @@ void cPlayerIndicatorFX::readFromReplayFrame()
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAirStreamerFX_writeToReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__14cAirStreamerFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
  *
- * It is paired with cAirStreamerFX_readFromReplayFrame, which forwards to the cAirStreamerFX function cAirStreamerFX_reset.
+ * It is paired with cAirStreamerFX::readFromReplayFrame, which forwards to the cAirStreamerFX function cAirStreamerFX::reset.
  * Nothing in the retail code references it.
  */
 void cAirStreamerFX::writeToReplayFrame() {
@@ -465,12 +465,12 @@ void cAirStreamerFX::writeToReplayFrame() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cAirStreamerFX_readFromReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", readFromReplayFrame__14cAirStreamerFX);
 #ifdef SKIP_ASM
 /**
- * Calls reset (cAirStreamerFX_reset).
+ * Calls reset (cAirStreamerFX::reset).
  *
- * cAirStreamerFX_reset sits between the cAirStreamerFX destructor and update, where On
+ * cAirStreamerFX::reset sits between the cAirStreamerFX destructor and update, where On
  * Tour declares reset. Nothing in the retail code references it.
  */
 void cAirStreamerFX::readFromReplayFrame()
@@ -479,12 +479,12 @@ void cAirStreamerFX::readFromReplayFrame()
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cPunchFX_writeToReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__8cPunchFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
  *
- * It is paired with cPunchFX_readFromReplayFrame, which forwards to the cPunchFX function cPunchFX_reset. Nothing in the
+ * It is paired with cPunchFX::readFromReplayFrame, which forwards to the cPunchFX function cPunchFX::reset. Nothing in the
  * retail code references it.
  */
 void cPunchFX::writeToReplayFrame() {
@@ -492,12 +492,12 @@ void cPunchFX::writeToReplayFrame() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cPunchFX_readFromReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", readFromReplayFrame__8cPunchFX);
 #ifdef SKIP_ASM
 /**
- * Calls reset (cPunchFX_reset).
+ * Calls reset (cPunchFX::reset).
  *
- * cPunchFX_reset sits between the cPunchFX destructor and update, where On Tour
+ * cPunchFX::reset sits between the cPunchFX destructor and update, where On Tour
  * declares reset. Nothing in the retail code references it.
  */
 void cPunchFX::readFromReplayFrame()
@@ -1202,12 +1202,12 @@ int cAvalanche::isBadCookie() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cSpeedBoostFX_writeToReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__13cSpeedBoostFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
  *
- * It is paired with cSpeedBoostFX_readFromReplayFrame, which forwards to the cSpeedBoostFX function cSpeedBoostFX_reset.
+ * It is paired with cSpeedBoostFX::readFromReplayFrame, which forwards to the cSpeedBoostFX function cSpeedBoostFX::reset.
  * Nothing in the retail code references it.
  */
 void cSpeedBoostFX::writeToReplayFrame() {
@@ -1215,12 +1215,12 @@ void cSpeedBoostFX::writeToReplayFrame() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cSpeedBoostFX_readFromReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", readFromReplayFrame__13cSpeedBoostFX);
 #ifdef SKIP_ASM
 /**
- * Calls reset (cSpeedBoostFX_reset).
+ * Calls reset (cSpeedBoostFX::reset).
  *
- * cSpeedBoostFX_reset sits between the cSpeedBoostFX destructor and update, where On
+ * cSpeedBoostFX::reset sits between the cSpeedBoostFX destructor and update, where On
  * Tour declares reset. Nothing in the retail code references it.
  */
 void cSpeedBoostFX::readFromReplayFrame()
@@ -1229,12 +1229,12 @@ void cSpeedBoostFX::readFromReplayFrame()
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cTrickBoostFX_writeToReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__13cTrickBoostFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
  *
- * It is paired with cTrickBoostFX_readFromReplayFrame, which forwards to the cTrickBoostFX function cTrickBoostFX_reset__FPv.
+ * It is paired with cTrickBoostFX::readFromReplayFrame, which forwards to the cTrickBoostFX function cTrickBoostFX::reset.
  * Nothing in the retail code references it.
  */
 void cTrickBoostFX::writeToReplayFrame() {
@@ -1242,12 +1242,12 @@ void cTrickBoostFX::writeToReplayFrame() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cTrickBoostFX_readFromReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", readFromReplayFrame__13cTrickBoostFX);
 #ifdef SKIP_ASM
 /**
- * Calls reset (cTrickBoostFX_reset__FPv).
+ * Calls reset (cTrickBoostFX::reset).
  *
- * cTrickBoostFX_reset__FPv sits between the cTrickBoostFX destructor and update, where
+ * cTrickBoostFX::reset sits between the cTrickBoostFX destructor and update, where
  * On Tour declares reset. Nothing in the retail code references it.
  */
 void cTrickBoostFX::readFromReplayFrame()
@@ -1256,7 +1256,7 @@ void cTrickBoostFX::readFromReplayFrame()
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cDynamicSprayFX_writeToReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", writeToReplayFrame__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.
@@ -1268,7 +1268,7 @@ void cDynamicSprayFX::writeToReplayFrame() {
 }
 #endif
 //100%
-INCLUDE_ASM("visualfx/all_in_one_visualfx", cDynamicSprayFX_readFromReplayFrame);
+INCLUDE_ASM("visualfx/all_in_one_visualfx", readFromReplayFrame__15cDynamicSprayFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing.

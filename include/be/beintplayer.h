@@ -39,7 +39,7 @@ struct cBENewPlayerInterface : public cBEInterface {
     //       playerDB only while it is set (otherwise ingameSubmit: names and flag bit 1);
     //       cBEPreRaceState_onEnter/onExit, cBEPostRaceState_onEnter/onExit set 0/1, cBERaceState_onExit clears it
     //   the vptr (0x0C): [R] the constructor stores cBENewPlayerInterface_vtbl; [P] __21cBENewPlayerInterface; [U]
-    //       slot 1 (submit) is called through it by ~20 functions (cAI_initComputerRiders, cGameComm_syncGame,
+    //       slot 1 (submit) is called through it by ~20 functions (cAI::initComputerRiders, cGameComm_syncGame,
     //       cFEStateCharSelect_onWidgetEvent, cGFTrackStartState_gainFocus, ...), slot 2 (discard) by ~14
     //       (cBELibrary_newProfile, cBELibrary_readFromData, cBESaveInterface_loadSaveGame,
     //       cBENewPlayerInterface_defaultCtrl, ...)

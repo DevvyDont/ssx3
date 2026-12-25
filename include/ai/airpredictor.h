@@ -51,18 +51,15 @@ struct cAirPredictor {
     int getLandSurfaceType() const { return GuessLandSurface; }
     short getSurfaceFlags() const { return SurfaceFlags; }
 
-    void reset() __asm__("cAirPredictor_reset");
-    void startLaunchIntoAir(const t4Vector& launchPos, const t4Vector& launchVel, float terminalVel)
-        __asm__("cAirPredictor_startLaunchIntoAir");
-    void initLaunch(const t4Vector& launchPos, const t4Vector& launchVel)
-        __asm__("cAirPredictor_initLaunch__FPcP5sQuadT1");
-    void updateFlightPath(float dt, t4Vector& airPos, t4Vector& airVel) __asm__("cAirPredictor_updateFlightPath");
-    void land(const t4Vector& landPos, const t4Vector& landVel) __asm__("cAirPredictor_land__FPv");
-    void simStep() __asm__("cAirPredictor_simStep");
-    float simOneTick(const t4Vector& curPos, const t4Vector& curVel, t4Vector& nextPos, t4Vector& nextVel)
-        __asm__("cAirPredictor_simOneTick");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cAirPredictor_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cAirPredictor_readFromReplayFrame");
+    void reset();
+    void startLaunchIntoAir(const t4Vector& launchPos, const t4Vector& launchVel, float terminalVel);
+    void initLaunch(const t4Vector& launchPos, const t4Vector& launchVel);
+    void updateFlightPath(float dt, t4Vector& airPos, t4Vector& airVel);
+    void land(const t4Vector& landPos, const t4Vector& landVel);
+    void simStep();
+    float simOneTick(const t4Vector& curPos, const t4Vector& curVel, t4Vector& nextPos, t4Vector& nextVel);
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
 };
 
 CHECK_OFFSET(cAirPredictor, GuessApexPos, 0x40);

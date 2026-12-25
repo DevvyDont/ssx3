@@ -38,7 +38,7 @@ public:
     // 100 and into IsResetPath for 101 and ignores every other id.
     enum eDataField { kFieldPathAttributes = 100, kFieldIsResetPath = 101 };
     // PathAttributes bits 4-6: how the path's speed limit applies. [O] On Tour's enum tPathSpeed, names and values
-    // (cComputer::scorePath's local SpeedCheck); [U] cComputer_scorePath rejects the path above its speed limit for
+    // (cComputer::scorePath's local SpeedCheck); [U] cComputer::scorePath rejects the path above its speed limit for
     // PS_SpeedLimit and below it for PS_SpeedMinimum.
     enum tPathSpeed { PS_SpeedLimit = 0, PS_SpeedMatch = 1, PS_NoPref = 2, PS_SpeedMinimum = 3, PS_MaxNum = 4 };
     // PathAttributes bits 7-9: that speed, in km/h ([O]).

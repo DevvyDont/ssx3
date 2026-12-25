@@ -68,7 +68,7 @@ const float kMinimumComboMultiplier = 0.5f;
 const float kMaximumComboMultiplier = 2.0f;
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRider_checkForProximityAction);
+INCLUDE_ASM("ai/ridermetrix", checkForProximityAction__6cRider);
 #ifdef SKIP_ASM
 /** Once a second, may make the rider look round for somebody near: a taunt at a rival, or a turn of the head. */
 void cRider::checkForProximityAction()
@@ -153,7 +153,7 @@ bool cRider::checkForReset(bool isResetInput, eAutoReset forceAutoReset)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRider_checkForBoardPress);
+INCLUDE_ASM("ai/ridermetrix", checkForBoardPress__6cRiderf);
 #ifdef SKIP_ASM
 /** Leans onto the board's nose (boardPress above 0) or its tail, unless the rider slides sideways or backwards. */
 bool cRider::checkForBoardPress(float boardPress)
@@ -177,7 +177,7 @@ bool cRider::checkForBoardPress(float boardPress)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRider_checkForPrewind);
+INCLUDE_ASM("ai/ridermetrix", checkForPrewind__6cRiderbT1);
 #ifdef SKIP_ASM
 /** Winds up for a jump. A button held since before the rider could jump counts once; it must be let go after that. */
 bool cRider::checkForPrewind(bool isJumpHeld, bool isJumpPressed)
@@ -196,7 +196,7 @@ bool cRider::checkForPrewind(bool isJumpHeld, bool isJumpPressed)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRider_checkForFinishLine);
+INCLUDE_ASM("ai/ridermetrix", checkForFinishLine__6cRider);
 #ifdef SKIP_ASM
 /** Hands the rider over to the finish-line control once the race is over for it. */
 bool cRider::checkForFinishLine()
@@ -210,7 +210,7 @@ bool cRider::checkForFinishLine()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRider_checkForPunch);
+INCLUDE_ASM("ai/ridermetrix", checkForPunch__6cRiderbT1);
 #ifdef SKIP_ASM
 /**
  * Punches to the left or the right, or blocks with both. A button held on goes from the swing into a cycle.
@@ -447,7 +447,7 @@ static inline bool gIsSameTrick(const tTrickNameDef* tn1, const tTrickNameDef* t
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cHUDFX_cHUDFX);
+INCLUDE_ASM("ai/ridermetrix", __6cHUDFX);
 #ifdef SKIP_ASM
 cHUDFX::cHUDFX()
 {
@@ -456,7 +456,7 @@ cHUDFX::cHUDFX()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cHUDFX_update);
+INCLUDE_ASM("ai/ridermetrix", update__6cHUDFX);
 #ifdef SKIP_ASM
 /** Ages the effect; one whose time is up frees its slot. */
 void cHUDFX::update()
@@ -513,7 +513,7 @@ void cHUDFX::set(eHUDFXID id, int displayInt, float decayTime, int data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cHUDFX_setAsync1);
+INCLUDE_ASM("ai/ridermetrix", setAsync__6cHUDFX8eHUDFXIDPCcfi);
 #ifdef SKIP_ASM
 void cHUDFX::setAsync(eHUDFXID id, const char* displayStr, float animPercent, int data)
 {
@@ -565,7 +565,7 @@ cRiderMetrix::~cRiderMetrix()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_linkToRider);
+INCLUDE_ASM("ai/ridermetrix", linkToRider__12cRiderMetrixP6cRider);
 #ifdef SKIP_ASM
 /** Gives the score its rider. Only a rider with a view on the screen gets HUD effects. */
 void cRiderMetrix::linkToRider(cRider* rider)
@@ -584,7 +584,7 @@ void cRiderMetrix::linkToRider(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_resetHUDfx);
+INCLUDE_ASM("ai/ridermetrix", resetHUDfx__12cRiderMetrix);
 #ifdef SKIP_ASM
 void cRiderMetrix::resetHUDfx()
 {
@@ -621,7 +621,7 @@ bool cRiderMetrix::hasActiveHUDfx(int hudFXID)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_writeToReplayFrame);
+INCLUDE_ASM("ai/ridermetrix", writeToReplayFrame__12cRiderMetrixP14cBxReplayFrame);
 #ifdef SKIP_ASM
 void cRiderMetrix::writeToReplayFrame(cBxReplayFrame* data)
 {
@@ -630,7 +630,7 @@ void cRiderMetrix::writeToReplayFrame(cBxReplayFrame* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_readFromReplayFrame);
+INCLUDE_ASM("ai/ridermetrix", readFromReplayFrame__12cRiderMetrixP14cBxReplayFrame);
 #ifdef SKIP_ASM
 void cRiderMetrix::readFromReplayFrame(cBxReplayFrame* data)
 {
@@ -639,7 +639,7 @@ void cRiderMetrix::readFromReplayFrame(cBxReplayFrame* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_setInitialPointsTotal);
+INCLUDE_ASM("ai/ridermetrix", setInitialPointsTotal__12cRiderMetrixi);
 #ifdef SKIP_ASM
 /** Sets the points the run starts with, and moves the total with them. */
 void cRiderMetrix::setInitialPointsTotal(int pointsTotal)
@@ -651,7 +651,7 @@ void cRiderMetrix::setInitialPointsTotal(int pointsTotal)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_reset);
+INCLUDE_ASM("ai/ridermetrix", reset__12cRiderMetrix);
 #ifdef SKIP_ASM
 void cRiderMetrix::reset()
 {
@@ -669,7 +669,7 @@ void cRiderMetrix::reset()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_resetTotals);
+INCLUDE_ASM("ai/ridermetrix", resetTotals__12cRiderMetrix);
 #ifdef SKIP_ASM
 void cRiderMetrix::resetTotals()
 {
@@ -680,7 +680,7 @@ void cRiderMetrix::resetTotals()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_resetComboChain);
+INCLUDE_ASM("ai/ridermetrix", resetComboChain__12cRiderMetrix);
 #ifdef SKIP_ASM
 void cRiderMetrix::resetComboChain()
 {
@@ -692,7 +692,7 @@ void cRiderMetrix::resetComboChain()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addToComboChain);
+INCLUDE_ASM("ai/ridermetrix", addToComboChain__12cRiderMetrixi);
 #ifdef SKIP_ASM
 /** Adds a trick to the combo chain: the longer the chain, the more it pays. */
 void cRiderMetrix::addToComboChain(int points)
@@ -714,7 +714,7 @@ void cRiderMetrix::addToComboChain(int points)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_cancelComboChainReset);
+INCLUDE_ASM("ai/ridermetrix", cancelComboChainReset__12cRiderMetrix);
 #ifdef SKIP_ASM
 void cRiderMetrix::cancelComboChainReset()
 {
@@ -723,7 +723,7 @@ void cRiderMetrix::cancelComboChainReset()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_delayComboChainReset);
+INCLUDE_ASM("ai/ridermetrix", delayComboChainReset__12cRiderMetrixf);
 #ifdef SKIP_ASM
 void cRiderMetrix::delayComboChainReset(float delaySec)
 {
@@ -732,7 +732,7 @@ void cRiderMetrix::delayComboChainReset(float delaySec)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_earnComboChain);
+INCLUDE_ASM("ai/ridermetrix", earnComboChain__12cRiderMetrix);
 #ifdef SKIP_ASM
 /** Cashes in the combo chain, if it is one: two tricks or more. */
 void cRiderMetrix::earnComboChain()
@@ -756,7 +756,7 @@ void cRiderMetrix::earnComboChain()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_resetCurTrick);
+INCLUDE_ASM("ai/ridermetrix", resetCurTrick__12cRiderMetrix);
 #ifdef SKIP_ASM
 void cRiderMetrix::resetCurTrick()
 {
@@ -801,7 +801,7 @@ void cRiderMetrix::resetCurTrick()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_getCurTrickPower__FPv);
+INCLUDE_ASM("ai/ridermetrix", getCurTrickPower__C12cRiderMetrix);
 #ifdef SKIP_ASM
 float cRiderMetrix::getCurTrickPower() const
 {
@@ -810,7 +810,7 @@ float cRiderMetrix::getCurTrickPower() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_getCurTrickStyleSubPoints);
+INCLUDE_ASM("ai/ridermetrix", getCurTrickStyleSubPoints__C12cRiderMetrix);
 #ifdef SKIP_ASM
 int cRiderMetrix::getCurTrickStyleSubPoints() const
 {
@@ -820,7 +820,7 @@ int cRiderMetrix::getCurTrickStyleSubPoints() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_getCurTrickPoints);
+INCLUDE_ASM("ai/ridermetrix", getCurTrickPoints__C12cRiderMetrix);
 #ifdef SKIP_ASM
 int cRiderMetrix::getCurTrickPoints() const
 {
@@ -830,7 +830,7 @@ int cRiderMetrix::getCurTrickPoints() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_getCurTrickPointsWithMult);
+INCLUDE_ASM("ai/ridermetrix", getCurTrickPointsWithMult__C12cRiderMetrix);
 #ifdef SKIP_ASM
 int cRiderMetrix::getCurTrickPointsWithMult() const
 {
@@ -900,7 +900,7 @@ int cRiderMetrix::addHUDfx(eHUDFXID hfx, const char* displayStr, float decayTime
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addHUDfx1);
+INCLUDE_ASM("ai/ridermetrix", addHUDfx__12cRiderMetrix8eHUDFXIDifi);
 #ifdef SKIP_ASM
 /** Shows a number. @return the effect's slot, -1 for a rider without a HUD */
 int cRiderMetrix::addHUDfx(eHUDFXID hfx, int displayInt, float decayTime, int data)
@@ -914,7 +914,7 @@ int cRiderMetrix::addHUDfx(eHUDFXID hfx, int displayInt, float decayTime, int da
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_update);
+INCLUDE_ASM("ai/ridermetrix", update__12cRiderMetrix);
 #ifdef SKIP_ASM
 void cRiderMetrix::update()
 {
@@ -985,7 +985,7 @@ void cRiderMetrix::update()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_updateStaticHUD);
+INCLUDE_ASM("ai/ridermetrix", updateStaticHUD__12cRiderMetrix);
 #ifdef SKIP_ASM
 extern const char str_STALLED[];
 extern const char str_OFF_AXIS[];
@@ -1304,7 +1304,7 @@ void cRiderMetrix::updateStaticHUD()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addTrick);
+INCLUDE_ASM("ai/ridermetrix", addTrick__12cRiderMetrixPC13tTrickNameDefb);
 #ifdef SKIP_ASM
 /** Shows a trick's name and tells the world's scripts about it. */
 void cRiderMetrix::addTrick(const tTrickNameDef* td, bool isRepeat)
@@ -1336,7 +1336,7 @@ void cRiderMetrix::addGrab(int grabID)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addToHistory);
+INCLUDE_ASM("ai/ridermetrix", addToHistory__12cRiderMetrixPC13tTrickNameDef);
 #ifdef SKIP_ASM
 /**
  * Notes a trick and counts how often it was done of late. Tricks on or off a rail, a press or a handplant are never
@@ -1391,7 +1391,7 @@ int cRiderMetrix::updateBonusLevelAndCalcPoints(int& curBonusLevel, float curMea
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_calcTrickLevel);
+INCLUDE_ASM("ai/ridermetrix", calcTrickLevel__C12cRiderMetrixi);
 #ifdef SKIP_ASM
 /** Rates a trick from 0 to 5: the colour its points are shown in, and tRiderStats::TricksAtLevel. */
 int cRiderMetrix::calcTrickLevel(int trickPoints) const
@@ -1411,7 +1411,7 @@ int cRiderMetrix::calcTrickLevel(int trickPoints) const
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evReset);
+INCLUDE_ASM("ai/ridermetrix", evReset__12cRiderMetrixb);
 #ifdef SKIP_ASM
 float cRiderMetrix::evReset(bool isUserReset)
 {
@@ -1427,7 +1427,7 @@ float cRiderMetrix::evReset(bool isUserReset)
 
 //99.38% - identical instructions; jal addend differs only because the
 // callee sits at a different .text offset in our object than in the target
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evFinishRace);
+INCLUDE_ASM("ai/ridermetrix", evFinishRace__12cRiderMetrix);
 #ifdef SKIP_ASM
 float cRiderMetrix::evFinishRace()
 {
@@ -1437,7 +1437,7 @@ float cRiderMetrix::evFinishRace()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evFrag);
+INCLUDE_ASM("ai/ridermetrix", evFrag__12cRiderMetrix);
 #ifdef SKIP_ASM
 /** The rider knocked another one down: a full boost bar. */
 float cRiderMetrix::evFrag()
@@ -1449,7 +1449,7 @@ float cRiderMetrix::evFrag()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evCollectMultiplier);
+INCLUDE_ASM("ai/ridermetrix", evCollectMultiplier__12cRiderMetrixf);
 #ifdef SKIP_ASM
 /** Only a rider with a HUD gets the multiplier: a computer rider's trick pays the same as before. */
 float cRiderMetrix::evCollectMultiplier(float factor)
@@ -1464,7 +1464,7 @@ float cRiderMetrix::evCollectMultiplier(float factor)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evCheckpoint);
+INCLUDE_ASM("ai/ridermetrix", evCheckpoint__12cRiderMetrixi);
 #ifdef SKIP_ASM
 /** @param sec  the time the checkpoint adds, if the game mode counts one */
 float cRiderMetrix::evCheckpoint(int sec)
@@ -1483,7 +1483,7 @@ float cRiderMetrix::evCheckpoint(int sec)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evSplitTime);
+INCLUDE_ASM("ai/ridermetrix", evSplitTime__12cRiderMetrixi);
 #ifdef SKIP_ASM
 float cRiderMetrix::evSplitTime(int sec)
 {
@@ -1493,7 +1493,7 @@ float cRiderMetrix::evSplitTime(int sec)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evSplitPoints);
+INCLUDE_ASM("ai/ridermetrix", evSplitPoints__12cRiderMetrixi);
 #ifdef SKIP_ASM
 float cRiderMetrix::evSplitPoints(int points)
 {
@@ -1503,7 +1503,7 @@ float cRiderMetrix::evSplitPoints(int points)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evAddPoints);
+INCLUDE_ASM("ai/ridermetrix", evAddPoints__12cRiderMetrixi);
 #ifdef SKIP_ASM
 /** Points that are not for a trick: a collected bonus. */
 float cRiderMetrix::evAddPoints(int trickPoints)
@@ -1565,7 +1565,7 @@ float cRiderMetrix::evReleaseGrab(int grabID)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evSpin);
+INCLUDE_ASM("ai/ridermetrix", evSpin__12cRiderMetrixf);
 #ifdef SKIP_ASM
 /** @param rad  how far the trick has spun by now */
 float cRiderMetrix::evSpin(float rad)
@@ -1580,7 +1580,7 @@ float cRiderMetrix::evSpin(float rad)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evFlip);
+INCLUDE_ASM("ai/ridermetrix", evFlip__12cRiderMetrixf);
 #ifdef SKIP_ASM
 /** @param rad  how far the trick has flipped by now */
 float cRiderMetrix::evFlip(float rad)
@@ -1595,7 +1595,7 @@ float cRiderMetrix::evFlip(float rad)
 #endif
 
 //99.29%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evRailSpin__FPvi);
+INCLUDE_ASM("ai/ridermetrix", evRailSpin__12cRiderMetrixfi);
 #ifdef SKIP_ASM
 /** @param rad  how far the trick has spun by now */
 float cRiderMetrix::evRailSpin(float rad, int rsm)
@@ -1620,7 +1620,7 @@ float cRiderMetrix::evUberGrindStart(int grindID, int rsm)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evUberGrindEnd);
+INCLUDE_ASM("ai/ridermetrix", evUberGrindEnd__12cRiderMetrixi);
 #ifdef SKIP_ASM
 /** Earns the grind as a trick; the ride on the rail goes on as the next one. */
 float cRiderMetrix::evUberGrindEnd(int rsm)
@@ -1640,7 +1640,7 @@ float cRiderMetrix::evUberGrindEnd(int rsm)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evPressStart);
+INCLUDE_ASM("ai/ridermetrix", evPressStart__12cRiderMetrixi);
 #ifdef SKIP_ASM
 float cRiderMetrix::evPressStart(int pressMode)
 {
@@ -1653,7 +1653,7 @@ float cRiderMetrix::evPressStart(int pressMode)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evPressEnd);
+INCLUDE_ASM("ai/ridermetrix", evPressEnd__12cRiderMetrix);
 #ifdef SKIP_ASM
 /** Earns the press as a trick; a rail or a jump under it goes on as the next one. */
 float cRiderMetrix::evPressEnd()
@@ -1672,7 +1672,7 @@ float cRiderMetrix::evPressEnd()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evPressPivot);
+INCLUDE_ASM("ai/ridermetrix", evPressPivot__12cRiderMetrixi);
 #ifdef SKIP_ASM
 /** From the nose to the tail or back: half a turn. */
 float cRiderMetrix::evPressPivot(int pressMode)
@@ -1683,7 +1683,7 @@ float cRiderMetrix::evPressPivot(int pressMode)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evWipeout);
+INCLUDE_ASM("ai/ridermetrix", evWipeout__12cRiderMetrixb);
 #ifdef SKIP_ASM
 /** @param isFrag  another rider knocked this one down */
 float cRiderMetrix::evWipeout(bool isFrag)
@@ -1705,7 +1705,7 @@ float cRiderMetrix::evWipeout(bool isFrag)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evWipeoutRecover);
+INCLUDE_ASM("ai/ridermetrix", evWipeoutRecover__12cRiderMetrixb);
 #ifdef SKIP_ASM
 /** @param isUserRecover  the player got the rider up, rather than time */
 float cRiderMetrix::evWipeoutRecover(bool isUserRecover)
@@ -1736,7 +1736,7 @@ float cRiderMetrix::evHandplantStart(eTrickNameHandplant plant)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evHandplantEnd);
+INCLUDE_ASM("ai/ridermetrix", evHandplantEnd__12cRiderMetrix);
 #ifdef SKIP_ASM
 /** Earns the handplant as a trick; the jump off it is the next one. */
 float cRiderMetrix::evHandplantEnd()
@@ -1750,7 +1750,7 @@ float cRiderMetrix::evHandplantEnd()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evLateSpin);
+INCLUDE_ASM("ai/ridermetrix", evLateSpin__12cRiderMetrixb);
 #ifdef SKIP_ASM
 /** A new spin before landing: names the trick so far and starts the next name, but the points run on. */
 float cRiderMetrix::evLateSpin(bool isFakieInit)
@@ -1805,7 +1805,7 @@ float cRiderMetrix::evLand(bool isFakieLand, bool isPipeLand, int rsmLand, int p
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evTakeoff);
+INCLUDE_ASM("ai/ridermetrix", evTakeoff__12cRiderMetrixbT1);
 #ifdef SKIP_ASM
 /** Earns what the rider did on the ground or the rail and starts the jump. An uber grind runs on through a hop. */
 float cRiderMetrix::evTakeoff(bool isFakieTakeoff, bool isPipeTakeoff)
@@ -1831,7 +1831,7 @@ float cRiderMetrix::evTakeoff(bool isFakieTakeoff, bool isPipeTakeoff)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evAddCash);
+INCLUDE_ASM("ai/ridermetrix", evAddCash__12cRiderMetrix22eRiderMetrixCashSourcei);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1869,7 +1869,7 @@ float cRiderMetrix::evAddCash(eRiderMetrixCashSource source, int money)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evAutoResetSurface__FPv);
+INCLUDE_ASM("ai/ridermetrix", evAutoResetSurface__12cRiderMetrix);
 #ifdef SKIP_ASM
 extern const char str_Wrong_Way[];
 
@@ -1881,7 +1881,7 @@ float cRiderMetrix::evAutoResetSurface()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evDangerLevelChange__FPv);
+INCLUDE_ASM("ai/ridermetrix", evDangerLevelChange__12cRiderMetrixi);
 #ifdef SKIP_ASM
 float cRiderMetrix::evDangerLevelChange(int newDangerLevel)
 {
@@ -1890,7 +1890,7 @@ float cRiderMetrix::evDangerLevelChange(int newDangerLevel)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evDangerFail);
+INCLUDE_ASM("ai/ridermetrix", evDangerFail__12cRiderMetrix);
 #ifdef SKIP_ASM
 float cRiderMetrix::evDangerFail()
 {
@@ -1899,7 +1899,7 @@ float cRiderMetrix::evDangerFail()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evMissionStart);
+INCLUDE_ASM("ai/ridermetrix", evMissionStart__12cRiderMetrix);
 #ifdef SKIP_ASM
 float cRiderMetrix::evMissionStart()
 {
@@ -1909,7 +1909,7 @@ float cRiderMetrix::evMissionStart()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evMissionSuccess);
+INCLUDE_ASM("ai/ridermetrix", evMissionSuccess__12cRiderMetrixi);
 #ifdef SKIP_ASM
 float cRiderMetrix::evMissionSuccess(int money)
 {
@@ -1920,7 +1920,7 @@ float cRiderMetrix::evMissionSuccess(int money)
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_earnName);
+INCLUDE_ASM("ai/ridermetrix", earnName__12cRiderMetrixbT1ii);
 #ifdef SKIP_ASM
 /** Shows the name of the trick so far. Its points stay in progress, a monster trick's bonus with them. */
 void cRiderMetrix::earnName(bool isFakieLand, bool isPipeLand, int rsmLand, int pressLand)
@@ -1939,7 +1939,7 @@ void cRiderMetrix::earnName(bool isFakieLand, bool isPipeLand, int rsmLand, int 
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_earnNameAndPoints);
+INCLUDE_ASM("ai/ridermetrix", earnNameAndPoints__12cRiderMetrixbT1iiT1);
 #ifdef SKIP_ASM
 /**
  * Ends the trick in progress: names it, pays it, adds it to the totals and the combo chain. A trick done before pays
@@ -2036,7 +2036,7 @@ float cRiderMetrix::earnNameAndPoints(bool isFakieLand, bool isPipeLand, int rsm
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_losePoints);
+INCLUDE_ASM("ai/ridermetrix", losePoints__12cRiderMetrix);
 #ifdef SKIP_ASM
 /**
  * Shows the points a wipeout or a reset takes: the trick in progress, the combo chain and the bonuses.
@@ -2069,7 +2069,7 @@ int cRiderMetrix::losePoints()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_buildTrickName);
+INCLUDE_ASM("ai/ridermetrix", buildTrickName__12cRiderMetrixR13tTrickNameDefbT2ii);
 #ifdef SKIP_ASM
 /**
  * Finds the words for the trick in progress. An uber grind, a press and a slide have their own names; anything else is
@@ -2265,7 +2265,7 @@ bool cRiderMetrix::buildTrickName(tTrickNameDef& tn, bool isFakieLand, bool isPi
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_checkForMonsterTrick);
+INCLUDE_ASM("ai/ridermetrix", checkForMonsterTrick__12cRiderMetrixR13tTrickNameDef);
 #ifdef SKIP_ASM
 /**
  * Gives a monster trick its own name in place of the plain one.

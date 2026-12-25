@@ -15,7 +15,7 @@ const float kNaturalAirBrakeRate = 3.0f * kUpdateTime;
 const float kSliderUnwindToPrewind = 2.0f * kUpdateTime;
 
 //100%
-INCLUDE_ASM("ai/control/naturalaircontrol", cNaturalAirControl_gainFocus);
+INCLUDE_ASM("ai/control/naturalaircontrol", gainFocus__18cNaturalAirControl13eControlState);
 #ifdef SKIP_ASM
 /** Remembers what the rider held when he left the ground: it goes on until it is let go. */
 void cNaturalAirControl::gainFocus(eControlState prev)
@@ -34,7 +34,7 @@ void cNaturalAirControl::gainFocus(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/naturalaircontrol", cNaturalAirControl_update);
+INCLUDE_ASM("ai/control/naturalaircontrol", update__18cNaturalAirControlRC14tNaturalAirCmd);
 #ifdef SKIP_ASM
 /**
  * Off the ground without a jump: the rider goes on in his riding pose for as long as the player holds what he held at
@@ -120,7 +120,7 @@ void cNaturalAirControl::loseFocus(eControlState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/naturalaircontrol", cNaturalAirControl_writeToReplayFrame);
+INCLUDE_ASM("ai/control/naturalaircontrol", writeToReplayFrame__18cNaturalAirControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cNaturalAirControl::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -129,7 +129,7 @@ void cNaturalAirControl::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/naturalaircontrol", cNaturalAirControl_readFromReplayFrame);
+INCLUDE_ASM("ai/control/naturalaircontrol", readFromReplayFrame__18cNaturalAirControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cNaturalAirControl::readFromReplayFrame(cReplayFramePtr* data)
 {

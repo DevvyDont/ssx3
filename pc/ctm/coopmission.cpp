@@ -115,7 +115,8 @@ extern "C" int cBEMissionInterface_getDiffLevel(void* self, int id);
 extern "C" unsigned short* cBEMissionInterface_getMissionShortDesc(void* self, int id);
 extern "C" int cBEEconInterface_getMissionCash(void* econ, int level);
 extern "C" int cBENewRaceInterface_getLocationPeak1();         // (the race's location: no interface argument)
-extern "C" void cRider_flagEventMissionSuccess(void* rider, int peak, int money);
+extern "C" void cRider_flagEventMissionSuccess(void* rider, int peak, int money)
+    __asm__("flagEventMissionSuccess__6cRiderii");
 extern "C" void cWScriptMan_runScriptCode(void* wm, void* process, char* code);
 extern "C" void cWScriptMan_updateWorld(void* wm);
 extern "C" void cWScriptMan_addProcess1(void* self, int section, void* def, int key, bool front);

@@ -539,7 +539,7 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_getIrradiance);
 /**
  * Returns the irradiance of render state @p index: the address of its row's +0x50 in cRenderStateMan::m_state.
  *
- * cRider_SetRiderLights copies it for the rider's kRiderVt_getAIIndex.
+ * cRider::SetRiderLights copies it for the rider's kRiderVt_getAIIndex.
  *
  * @param index  the render state (view) index
  * @return pointer to the row's irradiance block
@@ -994,7 +994,7 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_WindRotation);
  *
  * Calls virtual slot 46 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 5 (the wind angle) and
- * cRider_updateWind reads it too.
+ * cRider::updateWind reads it too.
  *
  * @param i  the render state (view) index
  * @return the value
@@ -1101,7 +1101,7 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_Temperature);
  * Returns the temperature for render state @p i (accessor slot 48).
  *
  * Calls virtual slot 48 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cDynamicSprayFX_updateHeadPuff fades the rider's head puffs out as it rises from
+ * 0xF0-byte rows) and returns the value it points to. cDynamicSprayFX::updateHeadPuff fades the rider's head puffs out as it rises from
  * -5 to 20.
  *
  * @param i  the render state (view) index
@@ -1727,7 +1727,7 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_RimLightIntensityOffset);
  * Returns the rim light intensity offset for render state @p i (accessor slot 42).
  *
  * Calls virtual slot 42 of the state's world-painter query object m_query[7] (+0x1C) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cRider_SetRiderLights passes it with the rider's
+ * 0xF0-byte rows) and returns the value it points to. cRider::SetRiderLights passes it with the rider's
  * kRiderVt_getAIIndex to cIrradiance_addSunTerm.
  *
  * @param i  the render state (view) index
@@ -1789,7 +1789,7 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_PlayerWindIntensity);
  * Returns the wind intensity felt by players for render state @p i.
  *
  * Calls virtual slot 47 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cRider_updateWind uses it.
+ * 0xF0-byte rows) and returns the value it points to. cRider::updateWind uses it.
  *
  * @param i  the render state (view) index
  * @return the value

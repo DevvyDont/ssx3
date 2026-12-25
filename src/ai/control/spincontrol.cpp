@@ -121,7 +121,7 @@ static inline float getSign(float a, float b)
 }
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_gainFocus);
+INCLUDE_ASM("ai/control/spincontrol", gainFocus__12cSpinControl13eControlState);
 #ifdef SKIP_ASM
 /** Off the ground. A spin or flip wound up before the jump starts at once, the faster the more it was wound. */
 void cSpinControl::gainFocus(eControlState prev)
@@ -169,7 +169,7 @@ void cSpinControl::gainFocus(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_update);
+INCLUDE_ASM("ai/control/spincontrol", update__12cSpinControlRC8tSpinCmd);
 #ifdef SKIP_ASM
 void cSpinControl::update(const tSpinCmd& cmd)
 {
@@ -570,7 +570,7 @@ void cSpinControl::update(const tSpinCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_loseFocus);
+INCLUDE_ASM("ai/control/spincontrol", loseFocus__12cSpinControl13eControlState);
 #ifdef SKIP_ASM
 /** Lands as he is turned; what was left of the spin turns him on over the ground. */
 void cSpinControl::loseFocus(eControlState next)
@@ -598,7 +598,7 @@ void cSpinControl::loseFocus(eControlState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_applyFlipSpinAngle);
+INCLUDE_ASM("ai/control/spincontrol", applyFlipSpinAngle__12cSpinControlR5tPose);
 #ifdef SKIP_ASM
 /** Turns the rider by his spin and flip, about his hips. */
 void cSpinControl::applyFlipSpinAngle(tPose& root)
@@ -637,7 +637,7 @@ float cSpinControl::calcFlipAxisWeight() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_isGrabPlaying);
+INCLUDE_ASM("ai/control/spincontrol", isGrabPlaying__12cSpinControlib);
 #ifdef SKIP_ASM
 /**
  * Runs the grab. It is locked once the hand is on its way, counts while it is held, can be tweaked (with an uber
@@ -776,7 +776,7 @@ bool cSpinControl::isGrabPlaying(int grabHeld, bool isTweaked)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_initDesSpin);
+INCLUDE_ASM("ai/control/spincontrol", initDesSpin__12cSpinControlff);
 #ifdef SKIP_ASM
 /** Starts a half spin and a whole flip the ways @p flip and @p spin point; the lean he has becomes part of them. */
 void cSpinControl::initDesSpin(float flip, float spin)
@@ -803,7 +803,7 @@ void cSpinControl::initDesSpin(float flip, float spin)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_checkChangeFakieAir);
+INCLUDE_ASM("ai/control/spincontrol", checkChangeFakieAir__12cSpinControl);
 #ifdef SKIP_ASM
 /** The other way round, half a turn on, forward is backward. */
 bool cSpinControl::checkChangeFakieAir()
@@ -822,7 +822,7 @@ bool cSpinControl::checkChangeFakieAir()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_predictSpinSec);
+INCLUDE_ASM("ai/control/spincontrol", predictSpinSec__12cSpinControlRfT1);
 #ifdef SKIP_ASM
 /**
  * For the computer riders, who must be done before they land.
@@ -848,7 +848,7 @@ void cSpinControl::predictSpinSec(float& cur, float& next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_predictFlipSec);
+INCLUDE_ASM("ai/control/spincontrol", predictFlipSec__12cSpinControlRfT1);
 #ifdef SKIP_ASM
 /** predictSpinSec for the flip, which goes on by whole turns. */
 void cSpinControl::predictFlipSec(float& cur, float& next)
@@ -869,7 +869,7 @@ void cSpinControl::predictFlipSec(float& cur, float& next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_isGrabHeld);
+INCLUDE_ASM("ai/control/spincontrol", isGrabHeld__C12cSpinControl);
 #ifdef SKIP_ASM
 bool cSpinControl::isGrabHeld() const
 {
@@ -878,7 +878,7 @@ bool cSpinControl::isGrabHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_isTweakHeld);
+INCLUDE_ASM("ai/control/spincontrol", isTweakHeld__C12cSpinControl);
 #ifdef SKIP_ASM
 bool cSpinControl::isTweakHeld() const
 {
@@ -887,7 +887,7 @@ bool cSpinControl::isTweakHeld() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_isUberHeld);
+INCLUDE_ASM("ai/control/spincontrol", isUberHeld__C12cSpinControl);
 #ifdef SKIP_ASM
 bool cSpinControl::isUberHeld() const
 {
@@ -929,7 +929,7 @@ float cSpinControl::getFlipSpinInputAng(bool& isNull) const
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_getInvertScale);
+INCLUDE_ASM("ai/control/spincontrol", getInvertScale__C12cSpinControl);
 #ifdef SKIP_ASM
 /** How far upside down the flip has the rider: 0 up to a quarter turn, 1 on his head. */
 float cSpinControl::getInvertScale() const
@@ -943,7 +943,7 @@ float cSpinControl::getInvertScale() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_getOffAxisScale);
+INCLUDE_ASM("ai/control/spincontrol", getOffAxisScale__C12cSpinControl);
 #ifdef SKIP_ASM
 /** How far across his way the spin has the rider: 0 up to 22.5 degrees off forward or backward, 1 sideways. */
 float cSpinControl::getOffAxisScale() const
@@ -960,7 +960,7 @@ float cSpinControl::getOffAxisScale() const
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_writeToReplayFrame);
+INCLUDE_ASM("ai/control/spincontrol", writeToReplayFrame__12cSpinControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cSpinControl::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -969,7 +969,7 @@ void cSpinControl::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/spincontrol", cSpinControl_readFromReplayFrame);
+INCLUDE_ASM("ai/control/spincontrol", readFromReplayFrame__12cSpinControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cSpinControl::readFromReplayFrame(cReplayFramePtr* data)
 {

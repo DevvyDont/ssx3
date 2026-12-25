@@ -63,7 +63,7 @@ struct cInputSync_SyncedPad {
     cInputPad* destinationpad;      // 0x010 [O]; [R] cMemMan_alloc(676, "SyncedPad"), first word zeroed; [U] aiupdate
                                     //       cInputPad_update's it; the destructor deletes it
     cInput* input;                  // 0x014 [O]; [R] cMemMan_alloc(8, "SyncedInput") with setPad(destinationpad) and the
-                                    //       real input's map; returned to cAI_InitPlayers; [U] the destructor deletes it
+                                    //       real input's map; returned to cAI::InitPlayers; [U] the destructor deletes it
 };
 CHECK_OFFSET(cInputSync_SyncedPad, samples, 0x0);
 CHECK_OFFSET(cInputSync_SyncedPad, readpos, 0x4);

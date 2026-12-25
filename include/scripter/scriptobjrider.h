@@ -2,7 +2,7 @@
 #define SCRIPTER_SCRIPTOBJRIDER_H
 #pragma interface
 
-// cScriptObjRider: a rider's NIS script object. Every cRider is one (cRider_cRider builds it at cRider+0x6D0 with
+// cScriptObjRider: a rider's NIS script object. Every cRider is one (cRider::cRider builds it at cRider+0x6D0 with
 // cScriptObjRider_cScriptObjRider; ai/rider.h's mScriptObjRiderVtbl / mScriptObjectVtbl / mScriptMatrix are its fields).
 // When a cut-scene script takes the rider (OnStartObjectUse) it builds the base transform the script animates from
 // (actor header offset/rotations + the script's anchor) and binds the script's animation and sound banks.

@@ -60,7 +60,7 @@ INCLUDE_ASM("path/pathsys", cPathSys_removeInjectedPathFile__FPv);
 /**
  * Does nothing (empty body).
  *
- * cAI_removeInjectedFile calls it on gPaths when a chunk with injected AI paths is unloaded.
+ * cAI::removeInjectedFile calls it on gPaths when a chunk with injected AI paths is unloaded.
  */
 void cPathSys::removeInjectedPathFile()
 {
@@ -75,7 +75,7 @@ extern "C" char* FILE_loadpack(const char* name, int flags);
 /**
  * Loads a path file: stores the pack (FILE_loadpack) at +0x48, marks it loaded (+0x4C) and parses it (cPathSys_resolvePaths).
  *
- * cAI_swaploadPathFile calls it on gPaths after cPathSys_purgePaths; cPathSys_appendPaths calls it when no file is loaded yet.
+ * cAI::swaploadPathFile calls it on gPaths after cPathSys_purgePaths; cPathSys_appendPaths calls it when no file is loaded yet.
  *
  * @param name  the path file name
  */
@@ -407,7 +407,7 @@ INCLUDE_ASM("path/pathsys", cPathSys_getTrackPathIndex);
  * Returns the index of track path @p entry in the path system's track path array (+0x14, 0x3C bytes each), or -1.
  *
  * Searches the first count (+0x10) entries by address; a null @p entry or one not in the array gives -1.
- * cRiderHandler_writeToReplayFrame stores the rider's track path (+0xAB4) this way, and the read side turns the index
+ * cRiderHandler::writeToReplayFrame stores the rider's track path (+0xAB4) this way, and the read side turns the index
  * back into a pointer with cPathSys_getTrackPath.
  *
  * @param entry  the track path to look up
@@ -434,8 +434,8 @@ INCLUDE_ASM("path/pathsys", cPathSys_getAIPathIndex);
  * Returns the index of AI path @p entry in the path system's AI path array (+0xC, 0x40 bytes each), or -1.
  *
  * Searches the first count (+0x8) entries by address; a null @p entry or one not in the array gives -1.
- * cRiderHandler_writeToReplayFrame stores the rider's AI path (+0xAB8) this way, and the read side turns the index back
- * into a pointer with cPathSys_getAIPath.
+ * cRiderHandler::writeToReplayFrame stores the rider's AI path (+0xAB8) this way, and the read side turns the index
+ * back into a pointer with cPathSys_getAIPath.
  *
  * @param entry  the AI path to look up
  * @return its index, or -1
@@ -499,7 +499,7 @@ struct sPathEntryList {
  *
  * Returns the first 0x28-byte entry whose type (+0x4) and id (+0x0) match; when none matches it returns entry 0, or
  * null if there are no startpoints at all, so callers always get a position when any exists. Used to place riders
- * (cRider_putAtStartpoint, cRider_GetNISEndPosition) and by the map screen.
+ * (cRider::putAtStartpoint, cRider::GetNISEndPosition) and by the map screen.
  *
  * @param list  the path system (the startpoint count +0x0 and array +0x4 come first)
  * @param type  the startpoint type (On Tour tPathStartType: 1 and 2 are used)

@@ -15,7 +15,7 @@
 const float kRailBalanceFollowRate = 4.0f * kUpdateTime; // On Tour: nRailslideControl::kAnimSliderFollowRate
 
 //100%
-INCLUDE_ASM("ai/control/railslidecontrol", cRailslideControl_gainFocus);
+INCLUDE_ASM("ai/control/railslidecontrol", gainFocus__17cRailslideControl13eControlState);
 #ifdef SKIP_ASM
 void cRailslideControl::gainFocus(eControlState prev)
 {
@@ -27,7 +27,7 @@ void cRailslideControl::gainFocus(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/railslidecontrol", cRailslideControl_update);
+INCLUDE_ASM("ai/control/railslidecontrol", update__17cRailslideControlRC13tRailslideCmd);
 #ifdef SKIP_ASM
 /** Balances on a rail: the ways off it first, then the spins and presses on it. */
 void cRailslideControl::update(const tRailslideCmd& cmd)
@@ -89,7 +89,7 @@ void cRailslideControl::update(const tRailslideCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/railslidecontrol", cRailslideControl_loseFocus);
+INCLUDE_ASM("ai/control/railslidecontrol", loseFocus__17cRailslideControl13eControlState);
 #ifdef SKIP_ASM
 void cRailslideControl::loseFocus(eControlState next)
 {
@@ -98,7 +98,7 @@ void cRailslideControl::loseFocus(eControlState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/railslidecontrol", cRailslideControl_chooseRailSpin);
+INCLUDE_ASM("ai/control/railslidecontrol", chooseRailSpin__17cRailslideControlb);
 #ifdef SKIP_ASM
 static inline void setRailFakie(cRailslideControl* self, bool isFakie)
 {
@@ -170,7 +170,7 @@ void cRailslideControl::chooseRailSpin(bool isCCW)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/railslidecontrol", cRailslideControl_checkForUberGrind);
+INCLUDE_ASM("ai/control/railslidecontrol", checkForUberGrind__17cRailslideControli);
 #ifdef SKIP_ASM
 /** @param grindHeld  the grind of the button that is held, or kNoGrind */
 bool cRailslideControl::checkForUberGrind(int grindHeld)
@@ -190,7 +190,7 @@ bool cRailslideControl::checkForUberGrind(int grindHeld)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/railslidecontrol", cRailslideControl_playGainFocusAnim);
+INCLUDE_ASM("ai/control/railslidecontrol", playGainFocusAnim__17cRailslideControlb);
 #ifdef SKIP_ASM
 void cRailslideControl::playGainFocusAnim(bool isLanding)
 {
@@ -214,7 +214,7 @@ void cRailslideControl::playGainFocusAnim(bool isLanding)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/railslidecontrol", cRailslideControl_checkAirMotion);
+INCLUDE_ASM("ai/control/railslidecontrol", checkAirMotion__17cRailslideControlRC13tRailslideCmd);
 #ifdef SKIP_ASM
 /** Off the rail and into the air, with a spin if the stick asks for one. */
 bool cRailslideControl::checkAirMotion(const tRailslideCmd& cmd)
@@ -237,7 +237,7 @@ bool cRailslideControl::checkAirMotion(const tRailslideCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/railslidecontrol", cRailslideControl_writeToReplayFrame);
+INCLUDE_ASM("ai/control/railslidecontrol", writeToReplayFrame__17cRailslideControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cRailslideControl::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -246,7 +246,7 @@ void cRailslideControl::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/railslidecontrol", cRailslideControl_readFromReplayFrame);
+INCLUDE_ASM("ai/control/railslidecontrol", readFromReplayFrame__17cRailslideControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cRailslideControl::readFromReplayFrame(cReplayFramePtr* data)
 {

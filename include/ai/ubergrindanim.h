@@ -3,7 +3,7 @@
 
 // tBEUberGrindAnim: one uber grind's animation set; kUberGrindAnim holds one per grind (cUberGrindControl::CurrentGrind).
 // Size 0x24: [O] On Tour struct tBEUberGrindAnim (0x24; kUberGrindAnim is `const tBEUberGrindAnim[4]`, 144 bytes, in
-// all_in_one_ai.cpp); [R] retail indexes kUberGrindAnim by CurrentGrind x 0x24 (cUberGrindControl_update, view
+// all_in_one_ai.cpp); [R] retail indexes kUberGrindAnim by CurrentGrind x 0x24 (cUberGrindControl::update, view
 // sAnimSet_00136268 in cUberGrindControl's entry function, ai/control/ubergrindcontrol.cpp). tAIAnimID /
 // eTrickNameUberGrind are words.
 // Tags: [O] On Tour's DWARF; [U] retail use.
@@ -15,10 +15,10 @@ struct tBEUberGrindAnim {
     int FSIntoAnim;                 // 0x04 [O]; [U] the entry anim for RailslideMode 3 (anims[1])
     int FakieIntoAnim;              // 0x08 [O]; [U] the entry anim for RailslideMode 2 (anims[2])
     int RegIntoAnim;                // 0x0C [O]; [U] the entry anim otherwise (anims[3])
-    int CycleAnim;                  // 0x10 [O]; [U] cUberGrindControl_update plays it (tbl + 0x10)
-    int BalanceAnim;                // 0x14 [O]; [U] cUberGrindControl_update plays it (tbl + 0x14)
-    int LandAnim;                   // 0x18 [O]; [U] cUberGrindControl_update plays it (tbl + 0x18)
-    int OutOfAnim;                  // 0x1C [O]; [U] cUberGrindControl_update plays it (tbl + 0x1C)
+    int CycleAnim;                  // 0x10 [O]; [U] cUberGrindControl::update plays it (tbl + 0x10)
+    int BalanceAnim;                // 0x14 [O]; [U] cUberGrindControl::update plays it (tbl + 0x14)
+    int LandAnim;                   // 0x18 [O]; [U] cUberGrindControl::update plays it (tbl + 0x18)
+    int OutOfAnim;                  // 0x1C [O]; [U] cUberGrindControl::update plays it (tbl + 0x1C)
     int GrindName;                  // 0x20 [O] eTrickNameUberGrind; [U] passed to cRiderMetrix_evUberGrindStart (x20)
 };
 

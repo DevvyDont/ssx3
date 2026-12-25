@@ -444,8 +444,8 @@ static inline void queryCell_332DB8(cBXNash* nash, int i, tBoundBox* box, Overla
  * OverlapInstancesCallback_operatorCall into +0xC (count +0x8), patches whose box (+0x158 min, +0x164 max) overlaps
  * @p box into +0x110 (count +0x10C), and every typed node of a visited cell (cell +0x28) into +0x214 (count +0x210)
  * with no box test and no maximum check. Inside octants (nash_CellKey_proximitytest 0) are walked whole, the children
- * through nash_Cell_descend3; crossing ones (2) go to nash_privy_QueryHelper_helpX4. Called by cRider_loadRider, cRider_putAt,
- * cRider_updateOverlapList and cRider_updateSplit1.
+ * through nash_Cell_descend3; crossing ones (2) go to nash_privy_QueryHelper_helpX4. Called by cRider::loadRider, cRider_putAt,
+ * cRider::updateOverlapList and cRider::updateSplit1.
  *
  * @param box  the query box: min at +0x0, max at +0x10
  */
@@ -660,8 +660,8 @@ static inline int isBetter_003342D0(tIntersectInfo* a, tIntersectInfo* b)
  * Collects up to 64 hits with cOverlapList_terrainIntersect into a stack array and returns -1.0 when there are none. Otherwise picks
  * the hit whose parameter (Iparam) is closest to the query's virtual slot 3 (On Tour GetIdealParam). On a tie an
  * instance hit (Inst) beats a patch hit (Patch), two instances compare their m_RID and two patches theirs, the
- * smaller winning (On Tour orderIntersectInfo). Called by the rider motion code (cAirMotion_intersectBoard,
- * cGroundMotion_checkWallCollisions, cWipeoutMotion_intersectGround and others).
+ * smaller winning (On Tour orderIntersectInfo). Called by the rider motion code (cAirMotion::intersectBoard,
+ * cGroundMotion::checkWallCollisions, cWipeoutMotion::intersectGround and others).
  *
  * @param query  the query (On Tour cWorldIntersectType)
  * @param out  out: the chosen hit
@@ -726,7 +726,7 @@ static inline int overlapBox_334458(const cWorldIntersectType* q, const tBoundBo
  * box (m_fvMin, m_fvMax), a flag 0x40 one asks its object (m_pActiveNode) through virtual slots 44 (hasBoundBox) and
  * 45 (getBoundBox). Each one that overlaps the query's box (boxMax, boxMin) goes to intersect_instanceIntersect with
  * the room left, in mode 2 when @p full is set and 1 otherwise. Unlike cOverlapList_terrainIntersect it neither skips
- * instances without a m_pCollideRecord nor checks the object for null. Called by cRider_objectIntersect.
+ * instances without a m_pCollideRecord nor checks the object for null. Called by cRider::objectIntersect.
  *
  * @param query  the query (On Tour cWorldIntersectType)
  * @param buf  out: the hit records, 0x80 bytes each

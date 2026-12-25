@@ -478,7 +478,7 @@ extern "C" float cWorldLightMan_GetIntensity(cWorldLightMan* a, t4Vector* b, tLi
  *
  * Walks the list's typed space nodes (numtyped, typed[]) of type 6 (lights; m_iIntersect[2]), scores each with
  * cWorldLightMan_GetIntensity and keeps the best @p max in @p outp in descending order (cleared to null first); a light must beat the
- * weakest kept score, and scores of 0 or less never count. Called by cWorldLightMan_IntersectLights1 and cRider_updateActiveLights (8
+ * weakest kept score, and scores of 0 or less never count. Called by cWorldLightMan_IntersectLights1 and cRider::updateActiveLights (8
  * lights at the rider's hips).
  *
  * @param point  the point to light

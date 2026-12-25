@@ -32,7 +32,7 @@ const float kWipeoutGravity = -1800.0f;                 // names ours; the termi
 const float kTerminalVelocity = kph2cps(120.0f);
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cStaticMotion_step);
+INCLUDE_ASM("ai/motion/wipeoutmotion", step__13cStaticMotion);
 #ifdef SKIP_ASM
 void cStaticMotion::step()
 {
@@ -41,7 +41,7 @@ void cStaticMotion::step()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cStaticMotion_resolve__FPv);
+INCLUDE_ASM("ai/motion/wipeoutmotion", resolve__13cStaticMotion);
 #ifdef SKIP_ASM
 void cStaticMotion::resolve()
 {
@@ -105,7 +105,7 @@ void cWipeoutMotion::throwItem(const t4Vector& initVel, const t4Vector& initAngV
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_throwRider);
+INCLUDE_ASM("ai/motion/wipeoutmotion", throwRider__14cWipeoutMotionRC8t4VectorT1);
 #ifdef SKIP_ASM
 void cWipeoutMotion::throwRider(const t4Vector& initVel, const t4Vector& initAngVel)
 {
@@ -121,7 +121,7 @@ void cWipeoutMotion::throwRider(const t4Vector& initVel, const t4Vector& initAng
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_step);
+INCLUDE_ASM("ai/motion/wipeoutmotion", step__14cWipeoutMotion);
 #ifdef SKIP_ASM
 void cWipeoutMotion::step()
 {
@@ -134,7 +134,7 @@ void cWipeoutMotion::step()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolve);
+INCLUDE_ASM("ai/motion/wipeoutmotion", resolve__14cWipeoutMotion);
 #ifdef SKIP_ASM
 void cWipeoutMotion::resolve()
 {
@@ -147,7 +147,7 @@ void cWipeoutMotion::resolve()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_loseFocus__FPv);
+INCLUDE_ASM("ai/motion/wipeoutmotion", loseFocus__14cWipeoutMotion12eMotionState);
 #ifdef SKIP_ASM
 void cWipeoutMotion::loseFocus(eMotionState next)
 {
@@ -155,7 +155,7 @@ void cWipeoutMotion::loseFocus(eMotionState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepThrownBoard);
+INCLUDE_ASM("ai/motion/wipeoutmotion", stepThrownBoard__14cWipeoutMotion);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm. On Tour's tquat::deriv: how the rotation q changes while it turns by w a second,
 // 0.5 * (w, 0) * q.
@@ -217,7 +217,7 @@ void cWipeoutMotion::stepThrownBoard()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveThrownBoard);
+INCLUDE_ASM("ai/motion/wipeoutmotion", resolveThrownBoard__14cWipeoutMotion);
 #ifdef SKIP_ASM
 /** Collides the thrown board with the world: a hard hit or a steep surface bounces it, the rest lets it lie. */
 void cWipeoutMotion::resolveThrownBoard()
@@ -278,7 +278,7 @@ void cWipeoutMotion::resolveThrownBoard()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_updateBoardSphereTree);
+INCLUDE_ASM("ai/motion/wipeoutmotion", updateBoardSphereTree__14cWipeoutMotion);
 #ifdef SKIP_ASM
 /** The x axis of the space a rotation turns into. */
 static inline t4Vector xAxis(const t4Vector& q)
@@ -310,7 +310,7 @@ void cWipeoutMotion::updateBoardSphereTree()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepAirMotion);
+INCLUDE_ASM("ai/motion/wipeoutmotion", stepAirMotion__14cWipeoutMotion);
 #ifdef SKIP_ASM
 /** Tumbles one tick along the predicted path, turning to lie the way it will land. */
 void cWipeoutMotion::stepAirMotion()
@@ -332,7 +332,7 @@ void cWipeoutMotion::stepAirMotion()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveAirMotion);
+INCLUDE_ASM("ai/motion/wipeoutmotion", resolveAirMotion__14cWipeoutMotion);
 #ifdef SKIP_ASM
 /**
  * What the tumbling rider hits in the air. Ground near the feet is a landing: the wipeout goes on there. Anything else
@@ -391,7 +391,7 @@ void cWipeoutMotion::resolveAirMotion()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepGroundMotion);
+INCLUDE_ASM("ai/motion/wipeoutmotion", stepGroundMotion__14cWipeoutMotion);
 #ifdef SKIP_ASM
 /** Slides the fallen rider one tick over the ground: friction, gravity, and the ground at the new place. */
 void cWipeoutMotion::stepGroundMotion()
@@ -483,7 +483,7 @@ void cWipeoutMotion::stepGroundMotion()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveGroundMotion);
+INCLUDE_ASM("ai/motion/wipeoutmotion", resolveGroundMotion__14cWipeoutMotion);
 #ifdef SKIP_ASM
 /** Pushes the sliding rider out of walls and bounces the speed off them; under 50 cm/s the slide is over. */
 void cWipeoutMotion::resolveGroundMotion()
@@ -528,7 +528,7 @@ void cWipeoutMotion::resolveGroundMotion()
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_intersectGround);
+INCLUDE_ASM("ai/motion/wipeoutmotion", intersectGround__14cWipeoutMotionR14tIntersectInfoRC8t4Vector);
 #ifdef SKIP_ASM
 /**
  * The ground on a line of 2 m each way along groundNorm; takes over its patch and tells its object.
@@ -563,7 +563,7 @@ float cWipeoutMotion::intersectGround(tIntersectInfo& ti, const t4Vector& ground
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_writeToReplayFrame);
+INCLUDE_ASM("ai/motion/wipeoutmotion", writeToReplayFrame__14cWipeoutMotionP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cWipeoutMotion::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -573,7 +573,7 @@ void cWipeoutMotion::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_readFromReplayFrame);
+INCLUDE_ASM("ai/motion/wipeoutmotion", readFromReplayFrame__14cWipeoutMotionP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cWipeoutMotion::readFromReplayFrame(cReplayFramePtr* data)
 {

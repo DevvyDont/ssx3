@@ -53,7 +53,7 @@ cCheatFX::~cCheatFX()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cheatfx", cCheatFX_reset__FPv);
+INCLUDE_ASM("visualfx/cheatfx", reset__8cCheatFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing (an empty reset).
@@ -65,7 +65,7 @@ void cCheatFX::reset()
 
 
 //100%
-INCLUDE_ASM("visualfx/cheatfx", cCheatFX_resetStates__FPv);
+INCLUDE_ASM("visualfx/cheatfx", resetStates__8cCheatFX);
 #ifdef SKIP_ASM
 /**
  * Clears the cheat state (state, step, count and input bits).
@@ -79,11 +79,11 @@ void* cCheatFX::resetStates()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cheatfx", cCheatFX_update);
+INCLUDE_ASM("visualfx/cheatfx", update__8cCheatFX);
 #ifdef SKIP_ASM
 // PORT: called for effect only; bound by asm label so the call has no value
-void cCheatFX_resetStates_v(void* self) __asm__("cCheatFX_resetStates__FPv");
-extern "C" void cCheatFX_updateState(cCheatFX* self);
+void cCheatFX_resetStates_v(void* self) __asm__("resetStates__8cCheatFX");
+extern "C" void updateState__8cCheatFX(cCheatFX* self);
 
 
 /**
@@ -161,7 +161,7 @@ void cCheatFX::update()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cheatfx", cCheatFX_render__FPv);
+INCLUDE_ASM("visualfx/cheatfx", render__8cCheatFX);
 #ifdef SKIP_ASM
 /**
  * Does nothing (an empty render).
@@ -172,21 +172,21 @@ void cCheatFX::render()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cheatfx", cCheatFX_updateState);
+INCLUDE_ASM("visualfx/cheatfx", updateState__8cCheatFX);
 #ifdef SKIP_ASM
-extern "C" void cCheatFX_clearInput(cCheatFX* self);
-extern "C" int cCheatFX_getInput(cCheatFX* self);
+extern "C" void clearInput__8cCheatFX(cCheatFX* self);
+extern "C" int getInput__8cCheatFX(cCheatFX* self);
 
 /**
  * Advances a cheat effect's code state machine (m_cheatState) by this frame's cheat input, then clears the input.
  *
- * The input is cCheatFX_getInput's bits kCheatBit_Boost, kCheatBit_Jump and kCheatBit_Handplant (0x10, 0x20, 0x40) of
- * m_misc (set by cCheatFX_setCheatInput), cleared by cCheatFX_clearInput. With no input it clears the held bit 0 of
+ * The input is cCheatFX::getInput's bits kCheatBit_Boost, kCheatBit_Jump and kCheatBit_Handplant (0x10, 0x20, 0x40) of
+ * m_misc (set by cCheatFX::setCheatInput), cleared by cCheatFX::clearInput. With no input it clears the held bit 0 of
  * m_misc; while bit 0 is set further input is ignored, so each press counts once. kCheat_Failed (-1): a handplant
  * starts the code again (state, index, count and misc 0). kCheat_Entering (0): a boost counts up m_count; a jump
  * compares m_count with cCheatFX::m_cheatStateEnterCounts[m_index] and either advances m_index (after kCheatCodeSteps
  * steps, kCheat_On) or drops to kCheat_Failed. kCheat_On (1): a jump and a handplant together set
- * cCheatFX::m_resetStates to 8; otherwise a handplant toggles bit 1 of m_misc. cCheatFX_update calls it.
+ * cCheatFX::m_resetStates to 8; otherwise a handplant toggles bit 1 of m_misc. cCheatFX::update calls it.
  */
 void cCheatFX::updateState()
 {
@@ -238,7 +238,7 @@ void cCheatFX::updateState()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cheatfx", cCheatFX_writeToReplayFrame);
+INCLUDE_ASM("visualfx/cheatfx", writeToReplayFrame__8cCheatFXP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes the cheat state (4 bytes) to a replay frame.
@@ -252,7 +252,7 @@ void cCheatFX::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cheatfx", cCheatFX_readFromReplayFrame);
+INCLUDE_ASM("visualfx/cheatfx", readFromReplayFrame__8cCheatFXP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads the cheat state (4 bytes) back from a replay frame.
@@ -266,7 +266,7 @@ void cCheatFX::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cheatfx", cCheatFX_setCheatInput);
+INCLUDE_ASM("visualfx/cheatfx", setCheatInput__8cCheatFXi);
 #ifdef SKIP_ASM
 /**
  * Records one of the three cheat-sequence inputs (bits kCheatBit_Boost, kCheatBit_Jump, kCheatBit_Handplant of
@@ -295,12 +295,12 @@ void cCheatFX::setCheatInput(int type)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cheatfx", cCheatFX_clearInput);
+INCLUDE_ASM("visualfx/cheatfx", clearInput__8cCheatFX);
 #ifdef SKIP_ASM
 /**
  * Clears a cheat effect's pending cheat input (bits 0x10, 0x20, 0x40 of m_cheatState.m_misc).
  *
- * cCheatFX_updateState calls it after reading the input.
+ * cCheatFX::updateState calls it after reading the input.
  */
 void cCheatFX::clearInput()
 {
@@ -310,12 +310,12 @@ void cCheatFX::clearInput()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/cheatfx", cCheatFX_getInput);
+INCLUDE_ASM("visualfx/cheatfx", getInput__8cCheatFX);
 #ifdef SKIP_ASM
 /**
  * Returns a cheat effect's pending cheat input: bits 0x10, 0x20 and 0x40 of m_cheatState.m_misc.
  *
- * cCheatFX_updateState reads it.
+ * cCheatFX::updateState reads it.
  *
  * @return the input bits
  */

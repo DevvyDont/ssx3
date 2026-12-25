@@ -11,7 +11,7 @@
 const float kDangerLevelExpirySecs = 1.0f;
 
 //100%
-INCLUDE_ASM("ai/dangerman", cDangerMan_cDangerMan);
+INCLUDE_ASM("ai/dangerman", __10cDangerManP3cAI);
 #ifdef SKIP_ASM
 cDangerMan::cDangerMan(cAI* pAI)
 {
@@ -21,7 +21,7 @@ cDangerMan::cDangerMan(cAI* pAI)
 #endif
 
 //100%
-INCLUDE_ASM("ai/dangerman", cDangerMan_Update);
+INCLUDE_ASM("ai/dangerman", Update__10cDangerMan);
 #ifdef SKIP_ASM
 /** Tests one rider an update against the zones, lets the riders' levels run out and follows the tracked elements. */
 void cDangerMan::Update()
@@ -93,7 +93,7 @@ void cDangerMan::Update()
 #endif
 
 //100%
-INCLUDE_ASM("ai/dangerman", cDangerMan_Reset);
+INCLUDE_ASM("ai/dangerman", Reset__10cDangerMan);
 #ifdef SKIP_ASM
 /** Forgets every element, zone and level. */
 void cDangerMan::Reset()
@@ -118,7 +118,7 @@ void cDangerMan::Reset()
 #endif
 
 //100%
-INCLUDE_ASM("ai/dangerman", cDangerMan_AddDangerElem);
+INCLUDE_ASM("ai/dangerman", AddDangerElem__10cDangerManRC11tResourceIDff);
 #ifdef SKIP_ASM
 /** Tracks a live instance; one that is tracked already starts over. */
 void cDangerMan::AddDangerElem(const tResourceID& rID, float radius, float onEndDelaySecs)
@@ -147,7 +147,7 @@ void cDangerMan::AddDangerElem(const tResourceID& rID, float radius, float onEnd
 #endif
 
 //100%
-INCLUDE_ASM("ai/dangerman", cDangerMan_RemoveDangerElem);
+INCLUDE_ASM("ai/dangerman", RemoveDangerElem__10cDangerManRC11tResourceID);
 #ifdef SKIP_ASM
 void cDangerMan::RemoveDangerElem(const tResourceID& rID)
 {
@@ -168,7 +168,7 @@ void cDangerMan::RemoveDangerElem(const tResourceID& rID)
 #endif
 
 //100%
-INCLUDE_ASM("ai/dangerman", cDangerMan_AddDangerVolume);
+INCLUDE_ASM("ai/dangerman", AddDangerVolume__10cDangerManR11tResourceIDi);
 #ifdef SKIP_ASM
 /** A volume that is a zone already only gets another reference. Retail does not check for an empty inactive list. */
 void cDangerMan::AddDangerVolume(tResourceID& rID, int level)
@@ -191,7 +191,7 @@ void cDangerMan::AddDangerVolume(tResourceID& rID, int level)
 #endif
 
 //100%
-INCLUDE_ASM("ai/dangerman", cDangerMan_RemoveDangerVolume);
+INCLUDE_ASM("ai/dangerman", RemoveDangerVolume__10cDangerManR11tResourceID);
 #ifdef SKIP_ASM
 /** Drops a reference; the last one ends the zone, and the last zone clears every rider's level. */
 void cDangerMan::RemoveDangerVolume(tResourceID& rID)
@@ -221,7 +221,7 @@ void cDangerMan::RemoveDangerVolume(tResourceID& rID)
 #endif
 
 //100%
-INCLUDE_ASM("ai/dangerman", cDangerMan_GetRiderDangerLevel);
+INCLUDE_ASM("ai/dangerman", GetRiderDangerLevel__C10cDangerMani);
 #ifdef SKIP_ASM
 int cDangerMan::GetRiderDangerLevel(int aiIndex) const
 {

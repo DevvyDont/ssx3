@@ -57,7 +57,7 @@ CHECK_SIZE(tExpireInfo, 0x8);
 // each block's category, update and expire rules fit the On Tour name (kAID_GateRock 0 updates with ASYNC_GATEROCK,
 // the handplant balances 40 / 45 with ASYNC_HANDPLANT, the grind balances 218 / 226 / 234 / 242 with ASYNC_UBERGRIND,
 // the 34 wipeout hits 328-361 are kANCAT_WHit but for the lose-board 360 and no-board 361 ...). [U] the wipeout code
-// maps each hit to the tumble or slide of the same pose (cWipeoutControl_playWipeoutHitTransitionAnim) and plays the
+// maps each hit to the tumble or slide of the same pose (cWipeoutControl::playWipeoutHitTransitionAnim) and plays the
 // no-board ones once the board is off (playWipeoutAirAnim).
 enum tAIAnimID {
     // 0-70: On Tour's ids and values (cruise, board press, handplant, rail spin, bump, land)
@@ -167,7 +167,7 @@ enum tAIAnimCategoryID {
 };
 
 // An AI animation's update rule (tAIAnimPlayAttr::UpdateRule): which cRiderAnim::onUpdateXXX runs it each frame. [O] On
-// Tour's enum tAIAnimUpdateRuleID, names and values. [U] cRiderAnim_updateRule's switch calls onUpdateFWD for 0 ..
+// Tour's enum tAIAnimUpdateRuleID, names and values. [U] cRiderAnim::updateRule's switch calls onUpdateFWD for 0 ..
 // onUpdateASYNC_BP_BAL for 15, in this order.
 enum tAIAnimUpdateRuleID {
     kAAU_FWD = 0, kAAU_HOLD_LAST = 1, kAAU_CYCLE = 2, kAAU_ASYNC_CRUISE3 = 3, kAAU_ASYNC_CRUISE5 = 4,
@@ -178,7 +178,7 @@ enum tAIAnimUpdateRuleID {
 
 // An AI animation's expire rule (tAIAnimPlayAttr::ExpireRule): which cRiderAnim::onExpireXXX picks the next anim. [O]
 // On Tour's enum tAIAnimExpireRuleID, names and values (On Tour adds the skier rules kAAE_SK_*, 11-19). [U]
-// cRiderAnim_expireRule's switch calls onExpireNOP for 0 .. onExpireBLENDTO_GEAR_CYC for 10, in this order.
+// cRiderAnim::expireRule's switch calls onExpireNOP for 0 .. onExpireBLENDTO_GEAR_CYC for 10, in this order.
 enum tAIAnimExpireRuleID {
     kAAE_NOP = 0, kAAE_INTO_AIR = 1, kAAE_INTO_SPIN_CYC = 2, kAAE_INTO_CRUISE = 3, kAAE_BLENDTO_CRUISE = 4,
     kAAE_BLENDTO_AIR = 5, kAAE_BLENDTO_RAIL = 6, kAAE_INTO_FL_STAND = 7, kAAE_INTO_RSFS = 8, kAAE_INTO_PRESS = 9,
@@ -191,8 +191,8 @@ enum tAIAnimExpireRuleID {
 // (tAIAnimCategoryID / tAIAnimUpdateRuleID / tAIAnimExpireRuleID / tAIAnimSequencerID in On Tour).
 struct tAIAnimPlayAttr {
     int AnimCategory;               // 0x00 [O]; [U] cRiderAnimBase reads it (*getAnimPlayAttr(anim))
-    int UpdateRule;                 // 0x04 [O]; [U] cRiderAnim_updateRule switches on it (16 update handlers)
-    int ExpireRule;                 // 0x08 [O]; [U] cRiderAnim_expireRule switches on it
+    int UpdateRule;                 // 0x04 [O]; [U] cRiderAnim::updateRule switches on it (16 update handlers)
+    int ExpireRule;                 // 0x08 [O]; [U] cRiderAnim::expireRule switches on it
     int SequencerID;                // 0x0C [O]; [U] cRiderAnimBase reads it ([3]) to pick the sequencer
     float BlendInTime;              // 0x10 [O]
     float EmptySeqrBlendInTime;     // 0x14 [O]
@@ -212,7 +212,7 @@ struct tPose;
 
 // cRiderAnimState: the animation state cRiderAnimBase copies into every sequence it starts (On Tour's class
 // cRiderAnimState, whose members open its cRiderAnimBase as they do here; On Tour adds a BlendTimeScale at 0x50 that
-// retail lacks). The replay saves and restores it as one block (cRiderAnim_writeToReplayFrame / readFromReplayFrame,
+// retail lacks). The replay saves and restores it as one block (cRiderAnim::writeToReplayFrame / readFromReplayFrame,
 // 0x50 bytes). A plain base: g++ 2.95 lays it out first and puts cRiderAnimBase's vptr after Sequencer / AnimModel
 // (0x58), as before; the host puts its vptr first and the base after it.
 struct cRiderAnimState {

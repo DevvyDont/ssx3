@@ -73,7 +73,7 @@ INCLUDE_ASM("scripter/scriptobj", cScriptObject_InitScriptObject);
  * Calls virtual slot 2 (AddObject) of the database object returned by cScriptDatabaseObject_GetDatabaseObject (On
  * Tour cScriptDatabaseObject::GetDatabaseObject), passing the object, and stores the result in the object's database
  * handle (mObjID); DeInitScriptObject undoes it with slot 3. On Tour asserts the handle is >= 0 afterwards; retail
- * does not. cSSXScriptEngine_Load registers its script objects with it, and cRider_cRider the rider's.
+ * does not. cSSXScriptEngine_Load registers its script objects with it, and cRider::cRider the rider's.
  */
 void cScriptObject::InitScriptObject()
 {

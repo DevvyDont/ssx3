@@ -15,7 +15,7 @@
 const float kFinishGroundNormMinZ = 0.8f;      // steeper than this the rider goes on sliding
 
 //100%
-INCLUDE_ASM("ai/control/finishlinecontrol", cFinishLineControl_gainFocus);
+INCLUDE_ASM("ai/control/finishlinecontrol", gainFocus__18cFinishLineControl13eControlState);
 #ifdef SKIP_ASM
 /** The trick in progress is lost, as with a reset. A rider who is slow enough skips the braking. */
 void cFinishLineControl::gainFocus(eControlState prev)
@@ -30,7 +30,7 @@ void cFinishLineControl::gainFocus(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/finishlinecontrol", cFinishLineControl_update);
+INCLUDE_ASM("ai/control/finishlinecontrol", update__18cFinishLineControlRC14tFinishLineCmd);
 #ifdef SKIP_ASM
 /** Brakes, comes to a stand, cheers or sulks, and stays. */
 void cFinishLineControl::update(const tFinishLineCmd& cmd)
@@ -96,7 +96,7 @@ void cFinishLineControl::update(const tFinishLineCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/finishlinecontrol", cFinishLineControl_writeToReplayFrame);
+INCLUDE_ASM("ai/control/finishlinecontrol", writeToReplayFrame__18cFinishLineControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cFinishLineControl::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -105,7 +105,7 @@ void cFinishLineControl::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/finishlinecontrol", cFinishLineControl_readFromReplayFrame);
+INCLUDE_ASM("ai/control/finishlinecontrol", readFromReplayFrame__18cFinishLineControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cFinishLineControl::readFromReplayFrame(cReplayFramePtr* data)
 {

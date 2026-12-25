@@ -18,7 +18,7 @@ const float kAIMaxTurnPercent = 0.98f;
 const float kAIJumpSpeedDelta = 5.0f * kKphInCps;
 
 //100%
-INCLUDE_ASM("ai/cmpturn", cComputer_calcTilt);
+INCLUDE_ASM("ai/cmpturn", calcTilt__9cComputerRC8t4Vector);
 #ifdef SKIP_ASM
 /** How steeply a direction runs along the rider's slope. Nothing calls it. */
 float cComputer::calcTilt(const t4Vector& norm)
@@ -34,7 +34,7 @@ float cComputer::calcTilt(const t4Vector& norm)
 #endif
 
 //100%
-INCLUDE_ASM("ai/cmpturn", cComputer_calcTurn);
+INCLUDE_ASM("ai/cmpturn", calcTurn__9cComputerRC8t4Vector);
 #ifdef SKIP_ASM
 /** The steering, -0.98 to 0.98, that turns the rider towards a point; full lock is reached some 9 degrees off it. */
 float cComputer::calcTurn(const t4Vector& desiredPos)
@@ -65,7 +65,7 @@ float cComputer::calcTurn(const t4Vector& desiredPos)
 #endif
 
 //100%
-INCLUDE_ASM("ai/cmpturn", cComputer_calculateTargetPos);
+INCLUDE_ASM("ai/cmpturn", calculateTargetPos__9cComputer);
 #ifdef SKIP_ASM
 /** The point ahead on the path, moved by a tenth of the way the rider is off the path. */
 t4Vector cComputer::calculateTargetPos()

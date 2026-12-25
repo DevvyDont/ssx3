@@ -4,7 +4,7 @@
 
 // cBEAggressionInterface: the back end's rider-aggression interface - how each rider feels about the others (getState:
 // friend / neutral / rival / enemy) and how hard they go after them (getAggression: none ... chase), raised by bumps
-// and punches (applyAggression, from cRider_flagEventBump / cRider_flagEventPunchKnockdown), cooled down between runs
+// and punches (applyAggression, from cRider::flagEventBump / cRider::flagEventPunchKnockdown), cooled down between runs
 // (regressAggression) and written to / read from replays (writeToReplayFrame / readFromReplayFrame). The object holds
 // no relations: like every BE interface it is a cBEInterface (three word bools + vptr, 0x10 bytes), and its methods
 // ignore `this` and work on the 3-byte relation records {state, level, ticks} in each character profile

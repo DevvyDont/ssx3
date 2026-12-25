@@ -293,7 +293,7 @@ enum ePressMode { kPM_None = 0, kPM_Nose = 1, kPM_Tail = 2 };
 
 // Where a rider is, how it moves and how its race goes.
 struct cRiderState {
-    cRiderState() __asm__("cRiderState_cRiderState");
+    cRiderState();
     int getSurfaceType() const { return mSurfaceType; }
 
     sRiderPair mRelations[6];               // 0x000 the other riders, by their mAIIndex
@@ -599,309 +599,304 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     bool hasView() const { return (unsigned int)mViewIndex < 2; }
     bool isPastLine() const { return mFinishTime >= 0.0f; }
 
-    cRider() __asm__("cRider_cRider");
+    cRider();
     virtual ~cRider();
 
     // Setting it up. loadRider is called each frame until isLoaded.
-    void initOnce(bool LoadAsync) __asm__("cRider_initOnce");
-    void initAlways() __asm__("cRider_initAlways");
-    void addFocusBox() __asm__("cRider_addFocusBox");
-    void addRiderMetrix() __asm__("cRider_addRiderMetrix__FP6cRider");
-    void loadRider() __asm__("cRider_loadRider");
-    bool isLoaded() __asm__("cRider_isLoaded");
-    bool isSafeToDelete() __asm__("cRider_isSafeToDelete");
-    int collectWornParts(tBEBoltDef** list) __asm__("cRider_collectWornParts");
+    void initOnce(bool LoadAsync);
+    void initAlways();
+    void addFocusBox();
+    void addRiderMetrix();
+    void loadRider();
+    bool isLoaded();
+    bool isSafeToDelete();
+    int collectWornParts(tBEBoltDef** list);
     void parsePartsFromBuf(void* pData) __asm__("cRider_parsePartsFromBuf");
-    void addPartModelsToLoadList(tBEBoltDef** list, int n) __asm__("cRider_addPartModelsToLoadList");
-    void addPartTexturesToLoadList(tBEBoltDef** list, int n) __asm__("cRider_addPartTexturesToLoadList");
+    void addPartModelsToLoadList(tBEBoltDef** list, int n);
+    void addPartTexturesToLoadList(tBEBoltDef** list, int n);
 
     // Putting it somewhere.
     void putAt(const t4Vector& pos, const t4Vector& desFront, float height, int initAnim) __asm__("cRider_putAt");
-    void putAtStartpoint(int StartpointID, tPathStartType StartpointType) __asm__("cRider_putAtStartpoint");
-    void putAtDropOffBC() __asm__("cRider_putAtDropOffBC");
-    void cleanupAfterPutAt(bool resetCamera) __asm__("cRider_cleanupAfterPutAt");
-    virtual void transport(const t4Matrix& mat) __asm__("cRider_transport");
-    virtual void initForMission(const t4Matrix& mat) __asm__("cRider_initForMission");
-    void resetForMission() __asm__("cRider_resetForMission");
-    t4Vector getEventStartPos() __asm__("cRider_getEventStartPos");
-    float getStartGateKneeOffset() __asm__("cRider_getStartGateKneeOffset");
-    float getStartGateHorizOffset() __asm__("cRider_getStartGateHorizOffset");
+    void putAtStartpoint(int StartpointID, tPathStartType StartpointType);
+    void putAtDropOffBC();
+    void cleanupAfterPutAt(bool resetCamera);
+    virtual void transport(const t4Matrix& mat);
+    virtual void initForMission(const t4Matrix& mat);
+    void resetForMission();
+    t4Vector getEventStartPos();
+    float getStartGateKneeOffset();
+    float getStartGateHorizOffset();
 
     // The frame, in this order (cAI::update). updateSplitPaused instead while the game is paused.
-    void updateSplitPaused() __asm__("cRider_updateSplitPaused");
-    void updateSplit1() __asm__("cRider_updateSplit1");
-    void updateSplit2() __asm__("cRider_updateSplit2");
-    void updateSplit3() __asm__("cRider_updateSplit3");
-    void updateSplit4() __asm__("cRider_updateSplit4");
-    void updateSplit5() __asm__("cRider_updateSplit5__FPv");
-    void updateSplit6() __asm__("cRider_updateSplit6");
-    void updateSplit7() __asm__("cRider_updateSplit7");
-    void updateSplit8() __asm__("cRider_updateSplit8");
-    void updateSplit9() __asm__("cRider_updateSplit9__FPv");
-    void updateSplit10() __asm__("cRider_updateSplit10");
-    void updateSplit11() __asm__("cRider_updateSplit11");
-    void updateSplit12() __asm__("cRider_updateSplit12");
-    void updateSplitMiscFX() __asm__("cRider_updateSplitMiscFX");
+    void updateSplitPaused();
+    void updateSplit1();
+    void updateSplit2();
+    void updateSplit3();
+    void updateSplit4();
+    void updateSplit5();
+    void updateSplit6();
+    void updateSplit7();
+    void updateSplit8();
+    void updateSplit9();
+    void updateSplit10();
+    void updateSplit11();
+    void updateSplit12();
+    void updateSplitMiscFX();
 
     // Its steps.
-    void updateBoost() __asm__("cRider_updateBoost");
-    void updateOverlapList() __asm__("cRider_updateOverlapList");
-    void updateTimeWarp(float DesiredTimeWarp) __asm__("cRider_updateTimeWarp");
-    void updateAnimation(float timescale) __asm__("cRider_updateAnimation");
-    void updateLegIK() __asm__("cRider_updateLegIK");
-    void updateSkeleton() __asm__("cRider_updateSkeleton");
-    void updateSecondaryAnims() __asm__("cRider_updateLookAnims");
-    void doLegIK(tLegInfo& leg, const tPose& targetFootPose, float frac) __asm__("cRider_doLegIK");
-    void doLeanPoseAdjust(tPose& root) __asm__("cRider_doLeanPoseAdjust");
-    void updateBoundBox(t4Vector* pRiderPos) __asm__("cRider_updateBoundBox");
-    void updateFocus() __asm__("cRider_updateFocus");
-    void updateHandlerFX() __asm__("cRider_updateHandlerFX");
-    void updateDangerLevel() __asm__("cRider_updateDangerLevel");
-    void updateTerminalVelocity() __asm__("cRider_updateTerminalVelocity");
-    void updateTestSurface() __asm__("cRider_updateTestSurface__FPv");
-    void updateWind() __asm__("cRider_updateWind");
-    void updateActiveLights() __asm__("cRider_updateActiveLights");
-    void updateLOD() __asm__("cRider_updateLOD");
-    bool updateFinishTest() __asm__("cRider_updateFinishTest");
-    int syncCheckSum() __asm__("cRider_syncCheckSum");
+    void updateBoost();
+    void updateOverlapList();
+    void updateTimeWarp(float DesiredTimeWarp);
+    void updateAnimation(float timescale);
+    void updateLegIK();
+    void updateSkeleton();
+    void updateSecondaryAnims();
+    void doLegIK(tLegInfo& leg, const tPose& targetFootPose, float frac);
+    void doLeanPoseAdjust(tPose& root);
+    void updateBoundBox(t4Vector* pRiderPos);
+    void updateFocus();
+    void updateHandlerFX();
+    void updateDangerLevel();
+    void updateTerminalVelocity();
+    void updateTestSurface();
+    void updateWind();
+    void updateActiveLights();
+    void updateLOD();
+    bool updateFinishTest();
+    int syncCheckSum();
 
     // Drawing it.
-    int renderClip() __asm__("cRider_renderClip");
-    int renderLights() __asm__("cRider_renderLights");
-    void renderBody() __asm__("cRider_renderBody");
-    void renderShadow() __asm__("cRider_renderShadow");
-    void RenderShadow() __asm__("cRider_RenderShadow");
-    void renderFX() __asm__("cRider_renderFX");
-    void renderAttachedEmitterFX() __asm__("cRider_renderAttachedEmitterFX__FPv");
-    void SetRiderLights() __asm__("cRider_SetRiderLights");
-    void flushActiveLights() __asm__("cRider_flushActiveLights");
-    void setRenderFlag(bool renderFlag) __asm__("cRider_setRenderFlag");
-    int getRenderFlag() const __asm__("cRider_getRenderFlag");
-    void setSafeRenderTick(int safeRenderTick) __asm__("cRider_setSafeRenderTick");
-    int getSafeRenderTick() const __asm__("cRider_getSafeRenderTick");
-    int GetRiderLOD() __asm__("cRider_GetRiderLOD");
-    int IsRiderOnScreen() __asm__("cRider_IsRiderOnScreen");
+    int renderClip();
+    int renderLights();
+    void renderBody();
+    void renderShadow();
+    void RenderShadow();
+    void renderFX();
+    void renderAttachedEmitterFX();
+    void SetRiderLights();
+    void flushActiveLights();
+    void setRenderFlag(bool renderFlag);
+    int getRenderFlag() const;
+    void setSafeRenderTick(int safeRenderTick);
+    int getSafeRenderTick() const;
+    int GetRiderLOD();
+    int IsRiderOnScreen();
 
     // Who it is.
-    virtual int getAIIndex() const __asm__("cRider_getAIIndex__FPv");
-    void setAIIndex(int aiIndex) __asm__("cRider_setAIIndex");
-    int getViewIndex() const __asm__("cRider_getViewIndex");
-    void setViewIndex(int viewIndex) __asm__("cRider_setViewIndex");
-    virtual bool isHuman() const __asm__("cRider_isHuman__FPv");
-    void setHuman() __asm__("cRider_setHuman");
-    virtual bool isComputer() const __asm__("cRider_isComputer");
-    int isActor() const __asm__("cRider_isActor");
-    void setActor() __asm__("cRider_setActor");
-    int isLocal() __asm__("cRider_isLocal");
-    void setLocal(bool isLocal) __asm__("cRider_setLocal");
-    int isLocalHuman() const __asm__("cRider_isLocalHuman");
-    int getIdentity() const __asm__("cRider_getIdentity");
-    int getCheatIdentity() __asm__("cRider_getCheatIdentity");
+    virtual int getAIIndex() const;
+    void setAIIndex(int aiIndex);
+    int getViewIndex() const;
+    void setViewIndex(int viewIndex);
+    virtual bool isHuman() const;
+    void setHuman();
+    virtual bool isComputer() const;
+    int isActor() const;
+    void setActor();
+    int isLocal();
+    void setLocal(bool isLocal);
+    int isLocalHuman() const;
+    int getIdentity() const;
+    int getCheatIdentity();
 
     // Where it is and how it moves.
     virtual t4Vector* getPosition() __asm__("cRider_getPosition__FPv");
     virtual t4Vector* getVelocity() __asm__("cRider_getVelocity__FPv");
-    void setVelocity(const t4Vector& velocity) __asm__("cRider_setVelocity");
-    t4Vector getHipPosition() const __asm__("cRider_getHipPosition");
-    t4Vector getHeadPosition() const __asm__("cRider_getHeadPosition");
-    float getHeading() __asm__("cRider_getHeading");
-    float getSmoothedHeading() __asm__("cRider_getSmoothedHeading");
-    float getMass() const __asm__("cRider_getMass");
-    float getVerticalJump() __asm__("cRider_getVerticalJump");
-    int didPop() __asm__("cRider_didPop");
-    int isPipeJump() __asm__("cRider_isPipeJump__FPv");
-    bool isInVertZone() __asm__("cRider_isInVertZone");
-    int isVertZoneApplicable() __asm__("cRider_isVertZoneApplicable__FPv");
-    static float getVertDangerAngleMin() __asm__("cRider_getVertDangerAngleMin");
-    int isGroundNormalValid() __asm__("cRider_isGroundNormalValid");
-    int isRidingFlexRail() __asm__("cRider_isRidingFlexRail");
-    int isInTunnel() __asm__("cRider_isInTunnel");
-    void setInTunnel(bool value) __asm__("cRider_setInTunnel");
-    int getPatchRID() __asm__("cRider_getPatchRID");
-    int getSectionID() __asm__("cRider_getSectionID");
-    void EulerToQuat(tQuaternion& quat, float heading, float pitch, float roll) __asm__("cRider_EulerToQuat");
-    void rotateOrientation(const t4Vector& axis, float angle) __asm__("cRider_rotateOrientation");
-    void updateOrientationImplicit() __asm__("cRider_updateOrientationImplicit");
-    void alignRiderAxis(const t4Vector& desUp, const t4Vector& desFront, float rateFactor, float maxRate)
-        __asm__("cRider_alignRiderAxis");
-    void snapAxisIncrement(float& y, float& x, float rad, float deadZone) __asm__("cRider_snapAxisIncrement");
-    virtual void applyBoost(const t4Vector& f) __asm__("cRider_applyBoost");
-    void applyJumpPop(float jumpPower) __asm__("cRider_applyJumpPop");
+    void setVelocity(const t4Vector& velocity);
+    t4Vector getHipPosition() const;
+    t4Vector getHeadPosition() const;
+    float getHeading();
+    float getSmoothedHeading();
+    float getMass() const;
+    float getVerticalJump();
+    int didPop();
+    int isPipeJump();
+    bool isInVertZone();
+    int isVertZoneApplicable();
+    static float getVertDangerAngleMin();
+    int isGroundNormalValid();
+    int isRidingFlexRail();
+    int isInTunnel();
+    void setInTunnel(bool value);
+    int getPatchRID();
+    int getSectionID();
+    void EulerToQuat(tQuaternion& quat, float heading, float pitch, float roll);
+    void rotateOrientation(const t4Vector& axis, float angle);
+    void updateOrientationImplicit();
+    void alignRiderAxis(const t4Vector& desUp, const t4Vector& desFront, float rateFactor, float maxRate);
+    void snapAxisIncrement(float& y, float& x, float rad, float deadZone);
+    virtual void applyBoost(const t4Vector& f);
+    void applyJumpPop(float jumpPower);
 
     // What it does.
-    eMotionState getMotionState() __asm__("cRider_getMotionState__FPv");
-    void setMotionState(int motionState) __asm__("cRider_setMotionState__FPv");
-    const char* getMotionStateName() const __asm__("cRider_getMotionStateName");
+    eMotionState getMotionState();
+    void setMotionState(int motionState);
+    const char* getMotionStateName() const;
     eControlState getControlState() __asm__("cRider_getControlState__FPv");
-    void setControlState(int controlState) __asm__("cRider_setControlState__FPv");
-    const char* getControlStateName() const __asm__("cRider_getControlStateName");
-    void getControlCmd(tControlCmd& cmd) __asm__("cRider_getControlCmd");
-    void setupLean(float desLean) __asm__("cRider_setupLean");
-    void setupRailBalance(float desBal) __asm__("cRider_setupRailBalance");
-    void setupCrouchBrake(float desCrouch, float desBrake) __asm__("cRider_setupCrouchBrake");
-    void setupBoostWarp(bool isHeld, bool isPressed) __asm__("cRider_setupBoostWarp");
-    void doChangeFakie() __asm__("cRider_doChangeFakie");
-    bool isChangeFakieGround() __asm__("cRider_isChangeFakieGround");
-    bool isChangeFakieAir() __asm__("cRider_isChangeFakieAir");
-    void doRailslideModeOrientation() __asm__("cRider_doRailslideModeOrientation");
-    void undoRailslideModeOrientation() __asm__("cRider_undoRailslideModeOrientation");
-    void verifyRailslideModeDEBUG() __asm__("cRider_verifyRailslideModeDEBUG");
-    float getGrabAnimSpeedScale() const __asm__("cRider_getGrabAnimSpeedScale");
-    int isUberGrabAllowed() __asm__("cRider_isUberGrabAllowed");
-    int isUberRailAllowed() __asm__("cRider_isUberRailAllowed");
+    void setControlState(int controlState);
+    const char* getControlStateName() const;
+    void getControlCmd(tControlCmd& cmd);
+    void setupLean(float desLean);
+    void setupRailBalance(float desBal);
+    void setupCrouchBrake(float desCrouch, float desBrake);
+    void setupBoostWarp(bool isHeld, bool isPressed);
+    void doChangeFakie();
+    bool isChangeFakieGround();
+    bool isChangeFakieAir();
+    void doRailslideModeOrientation();
+    void undoRailslideModeOrientation();
+    void verifyRailslideModeDEBUG();
+    float getGrabAnimSpeedScale() const;
+    int isUberGrabAllowed();
+    int isUberRailAllowed();
     int getMissionInt(eMissionQuery query) __asm__("cRider_getMissionInt");
 
     // Whether it is time to start something. true: it has.
-    void checkForReaction() __asm__("cRider_checkForReaction");
-    void checkForProximityAction() __asm__("cRider_checkForProximityAction");
+    void checkForReaction();
+    void checkForProximityAction();
     bool checkForReset(bool isResetInput, eAutoReset forceAutoReset) __asm__("cRider_checkForReset");
-    bool checkForBoardPress(float boardPress) __asm__("cRider_checkForBoardPress");
-    bool checkForPrewind(bool isJumpHeld, bool isJumpPressed) __asm__("cRider_checkForPrewind");
-    bool checkForFinishLine() __asm__("cRider_checkForFinishLine");
-    bool checkForPunch(bool isLeft, bool isRight) __asm__("cRider_checkForPunch");
+    bool checkForBoardPress(float boardPress);
+    bool checkForPrewind(bool isJumpHeld, bool isJumpPressed);
+    bool checkForFinishLine();
+    bool checkForPunch(bool isLeft, bool isRight);
 
     // Running into things.
-    float objectIntersect(cWorldIntersectType& sc, tIntersectInfo& out) __asm__("cRider_objectIntersect");
-    virtual bool isIntersecting(tInstanceRecord* instance) const __asm__("cRider_isIntersecting");
+    float objectIntersect(cWorldIntersectType& sc, tIntersectInfo& out);
+    virtual bool isIntersecting(tInstanceRecord* instance) const;
     void checkObjectCollisions(const t4Vector* grndNorm) __asm__("cRider_checkObjectCollisions");
     void doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tIntersectInfo* hit, float depth)
         __asm__("cRider_doObjectCollision");
-    void updateCollideInfo() __asm__("cRider_updateCollideInfo");
+    void updateCollideInfo();
     void reactToCollision(tCollideInfo* info, int id) __asm__("cRider_reactToCollision");
-    void turnFromCollision(const tIntersectInfo& hitInfo) __asm__("cRider_turnFromCollision");
-    void moveFromCollision(const t4Vector& offset) __asm__("cRider_moveFromCollision");
-    bool checkRailBoardCollisions() __asm__("cRider_checkRailBoardCollisions");
-    bool checkRailBodyCollisions() __asm__("cRider_checkRailBodyCollisions");
-    bool isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir) __asm__("cRider_isRailBoardIntersect");
-    int isRailLandSuccess(tIntersectInfo& hit) __asm__("cRider_isRailLandSuccess");
-    bool checkHandplantCollisions(bool isTransThrough) __asm__("cRider_checkHandplantCollisions");
-    void checkOpponentCollisions() __asm__("cRider_checkOpponentCollisions");
-    void doOpponentCollision(cRider* other, t4Vector* n, bool isPunch, float speed)
-        __asm__("cRider_doOpponentCollision");
-    void doBump(tCollideInfo* info, int flag) __asm__("cRider_doBump");
+    void turnFromCollision(const tIntersectInfo& hitInfo);
+    void moveFromCollision(const t4Vector& offset);
+    bool checkRailBoardCollisions();
+    bool checkRailBodyCollisions();
+    bool isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir);
+    int isRailLandSuccess(tIntersectInfo& hit);
+    bool checkHandplantCollisions(bool isTransThrough);
+    void checkOpponentCollisions();
+    void doOpponentCollision(cRider* other, t4Vector* n, bool isPunch, float speed);
+    void doBump(tCollideInfo* info, int flag);
 
     // What has happened: the points, the boost, the sounds and the replay's chapters follow from it.
-    void flagEventBoostPowerUp(int mask, float amt) __asm__("cRider_flagEventBoostPowerUp");
-    virtual void flagEventSpeedBoost(float amount) __asm__("cRider_flagEventSpeedBoost");
-    virtual void flagEventTrickBoost(float amount) __asm__("cRider_flagEventTrickBoost");
-    virtual void flagEventTrickMultiplier(float value) __asm__("cRider_flagEventTrickMultiplier");
-    void flagEventBump(cRider* attacker) __asm__("cRider_flagEventBump");
-    void flagEventBumpKnockdown(cRider* attacker) __asm__("cRider_flagEventBumpKnockdown");
-    void flagEventPunch(cRider* attacker) __asm__("cRider_flagEventPunch");
-    void flagEventPunchKnockdown(cRider* attacker) __asm__("cRider_flagEventPunchKnockdown");
-    void flagEventAddPoints(int points) __asm__("cRider_flagEventAddPoints");
+    void flagEventBoostPowerUp(int mask, float amt);
+    virtual void flagEventSpeedBoost(float amount);
+    virtual void flagEventTrickBoost(float amount);
+    virtual void flagEventTrickMultiplier(float value);
+    void flagEventBump(cRider* attacker);
+    void flagEventBumpKnockdown(cRider* attacker);
+    void flagEventPunch(cRider* attacker);
+    void flagEventPunchKnockdown(cRider* attacker);
+    void flagEventAddPoints(int points);
     void flagEventLand(bool isPipe, int rsm, int pressMode, tIntersectInfo* evt, float speed)
         __asm__("cRider_flagEventLand");
     void flagEventWipeout(int anim, bool isPunch, int surf, tCollideInfo* evt) __asm__("cRider_flagEventWipeout");
-    void flagEventWipeoutRecover(bool isUserRecover) __asm__("cRider_flagEventWipeoutRecover");
-    void flagEventReaction(eReactionType mode, float forceDelaySec) __asm__("cRider_flagEventReaction");
-    void flagEventWorld(int kind, float amt) __asm__("cRider_flagEventWorld");
+    void flagEventWipeoutRecover(bool isUserRecover);
+    void flagEventReaction(eReactionType mode, float forceDelaySec);
+    void flagEventWorld(int kind, float amt);
     void flagEventPathCheckpoint(int* checkpoint) __asm__("cRider_flagEventPathCheckpoint");
-    void flagEventPathEvent(const tPathEventNode* pathEvent, bool isPrev, bool isCur)
-        __asm__("cRider_flagEventPathEvent");
-    float flagEventMissionStart() __asm__("cRider_flagEventMissionStart__FPv");
-    void flagEventMissionSuccess(int peakID, int money) __asm__("cRider_flagEventMissionSuccess");
-    void flagEventAddCollectible(int peakID, int money) __asm__("cRider_flagEventAddCollectible");
+    void flagEventPathEvent(const tPathEventNode* pathEvent, bool isPrev, bool isCur);
+    float flagEventMissionStart();
+    void flagEventMissionSuccess(int peakID, int money);
+    void flagEventAddCollectible(int peakID, int money);
 
     // The race.
-    void doFinishEvent() __asm__("cRider_doFinishEvent");
-    void quitEvent() __asm__("cRider_quitEvent");
-    void setStartTick(int startTick) __asm__("cRider_setStartTick");
-    int getStartTick() __asm__("cRider_getStartTick");
-    void setFinishTick(int finishTick) __asm__("cRider_setFinishTick");
-    int getFinishTick() __asm__("cRider_getFinishTick");
-    void setPenaltyTicks(int penaltyTicks) __asm__("cRider_setPenaltyTicks");
-    int getPenaltyTicks() __asm__("cRider_getPenaltyTicks");
-    void setDidNotFinish(bool didNotFinish) __asm__("cRider_setDidNotFinish");
-    int getDidNotFinish() __asm__("cRider_getDidNotFinish");
-    void setRaceUnfinished() __asm__("cRider_setRaceUnfinished");
-    void setFinishedRace() __asm__("cRider_setFinishedRace");
-    int isPastFinishLine() __asm__("cRider_isPastFinishLine");
-    int isFinishedRace() __asm__("cRider_isFinishedRace");
-    int estimateFinishTick() __asm__("cRider_estimateFinishTick");
-    int estimateFinishScore() __asm__("cRider_estimateFinishScore");
-    void setPreviousRanking(int value) __asm__("cRider_setPreviousRanking");
-    int getPreviousRanking() __asm__("cRider_getPreviousRanking");
-    bool isOnRaceCourse() __asm__("cRider_isOnRaceCourse");
-    bool isOnHalfPipeCourse() __asm__("cRider_isOnHalfPipeCourse");
+    void doFinishEvent();
+    void quitEvent();
+    void setStartTick(int startTick);
+    int getStartTick();
+    void setFinishTick(int finishTick);
+    int getFinishTick();
+    void setPenaltyTicks(int penaltyTicks);
+    int getPenaltyTicks();
+    void setDidNotFinish(bool didNotFinish);
+    int getDidNotFinish();
+    void setRaceUnfinished();
+    void setFinishedRace();
+    int isPastFinishLine();
+    int isFinishedRace();
+    int estimateFinishTick();
+    int estimateFinishScore();
+    void setPreviousRanking(int value);
+    int getPreviousRanking();
+    bool isOnRaceCourse();
+    bool isOnHalfPipeCourse();
 
     // The paths.
-    void initPath(bool flag) __asm__("cRider_initPath");
-    void updateTrackPath() __asm__("cRider_updateTrackPath");
-    void updateAIPath() __asm__("cRider_updateAIPath");
-    void checkAIPathSwitch(bool keep) __asm__("cRider_checkAIPathSwitch");
-    void checkTrackPathSwitch(bool skipCur) __asm__("cRider_checkTrackPathSwitch");
+    void initPath(bool flag);
+    void updateTrackPath();
+    void updateAIPath();
+    void checkAIPathSwitch(bool keep);
+    void checkTrackPathSwitch(bool skipCur);
     void checkTrackPathEvents(float& pathDistXY, float& pathParam, t4Vector& pathPos)
         __asm__("cRider_checkTrackPathEvents");
-    void switchToResetPath() __asm__("cRider_switchToResetPath");
-    float calculateAheadDist(int useNormalDistance) __asm__("cRider_calculateAheadDist");
-    float getDistanceLeft() const __asm__("cRider_getDistanceLeft__FPv");
-    float getTotalPathDistance() const __asm__("cRider_getTotalPathDistance__FPv");
-    void setTotalPathDistance(float fparg0) __asm__("cRider_setTotalPathDistance");
-    cTrackPath* getTrackPath() __asm__("cRider_getTrackPath");
-    void setTrackPath(cTrackPath* value) __asm__("cRider_setTrackPath");
-    cAIPath* getAIPath() __asm__("cRider_getAIPath");
-    void setAIPath(cAIPath* value) __asm__("cRider_setAIPath");
+    void switchToResetPath();
+    float calculateAheadDist(int useNormalDistance);
+    float getDistanceLeft() const;
+    float getTotalPathDistance() const;
+    void setTotalPathDistance(float fparg0);
+    cTrackPath* getTrackPath();
+    void setTrackPath(cTrackPath* value);
+    cAIPath* getAIPath();
+    void setAIPath(cAIPath* value);
 
     // What the race's rules set.
-    void initBoost() __asm__("cRider_initBoost");
-    void setInitialBoost(float fparg0) __asm__("cRider_setInitialBoost");
-    void setBoostMode(eBoostMode boostMode) __asm__("cRider_setBoostMode");
-    int getBoostMode() __asm__("cRider_getBoostMode");
-    void setBoostPowerSource(int sourceMask) __asm__("cRider_setBoostPowerSource");
-    void setUbersAllowed(int uberAllowedFlags) __asm__("cRider_setUbersAllowed");
-    void setWipeoutRecoveryMode(eWipeoutRecoveryMode value) __asm__("cRider_setWipeoutRecoveryMode");
-    int getWipeoutRecoveryMode() __asm__("cRider_getWipeoutRecoveryMode");
-    void setLaunchDelaySecs(int handicap) __asm__("cRider_setLaunchDelaySecs");
-    int getLaunchDelaySecs() __asm__("cRider_getLaunchDelaySecs");
-    void setNaturalAirMode(int value) __asm__("cRider_setNaturalAirMode");
-    int getNaturalAirMode() __asm__("cRider_getNaturalAirMode");
-    void setForcedAttribLevel(int statsIndex) __asm__("cRider_setForcedAttribLevel");
+    void initBoost();
+    void setInitialBoost(float fparg0);
+    void setBoostMode(eBoostMode boostMode);
+    int getBoostMode();
+    void setBoostPowerSource(int sourceMask);
+    void setUbersAllowed(int uberAllowedFlags);
+    void setWipeoutRecoveryMode(eWipeoutRecoveryMode value);
+    int getWipeoutRecoveryMode();
+    void setLaunchDelaySecs(int handicap);
+    int getLaunchDelaySecs();
+    void setNaturalAirMode(int value);
+    int getNaturalAirMode();
+    void setForcedAttribLevel(int statsIndex);
 
     // Its parts.
-    cAnimModel* getAnimModel() __asm__("cRider_getAnimModel");
-    cRiderAnim* getRiderAnim() __asm__("cRider_getRiderAnim");
-    cRiderHandler* getRiderHandler() __asm__("cRider_getRiderHandler");
-    cRiderMetrix* getMetrix() __asm__("cRider_getMetrix");
-    cAirPredictor* getAirPredictor() __asm__("cRider_getAirPredictor");
-    cRiderSphereTree* getSphereTree() __asm__("cRider_getSphereTree");
-    void* getFocusBox() __asm__("cRider_getFocusBox");
-    void* getShadow() const __asm__("cRider_getShadow");
+    cAnimModel* getAnimModel();
+    cRiderAnim* getRiderAnim();
+    cRiderHandler* getRiderHandler();
+    cRiderMetrix* getMetrix();
+    cAirPredictor* getAirPredictor();
+    cRiderSphereTree* getSphereTree();
+    void* getFocusBox();
+    void* getShadow() const;
 
     // As an actor in a script.
-    virtual void OnStartObjectUse(int playerID) __asm__("cRider_OnStartObjectUse");
-    virtual void OnEndObjectUse(int playerID) __asm__("cRider_OnEndObjectUse");
+    virtual void OnStartObjectUse(int playerID);
+    virtual void OnEndObjectUse(int playerID);
     virtual void OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float currFrame, float frameDelta,
-                               int eventBits) __asm__("cRider_OnInSeqUpdate");
-    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
-        __asm__("cRider_OnInSeqKeyEvent");
-    virtual cRider* GetAttachedRider() __asm__("cRider_GetAttachedRider__FPv");
-    void DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, float frameDelta, int eventBits)
-        __asm__("cRider_DoInSeqAnimUpdate");
+                               int eventBits);
+    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits);
+    virtual cRider* GetAttachedRider();
+    void DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, float frameDelta, int eventBits);
     void DoInSeqSoundUpdate(tSSXFrameActor* pFrameInfo, float currFrame, float frameDelta, int eventBits)
         __asm__("cRider_DoInSeqSoundUpdate");
     void SetNISGroundVectors(t4Vector* pRiderPos) __asm__("cRider_SetNISGroundVectors");
-    t4Vector GetNISEndPosition() __asm__("cRider_GetNISEndPosition");
-    int IsInNIS() __asm__("cRider_IsInNIS");
-    int IsOnGroundInNIS() __asm__("cRider_IsOnGroundInNIS");
-    int DoForceBoardVisualFXForNIS() __asm__("cRider_DoForceBoardVisualFXForNIS");
-    void cancelRiderTransitions() __asm__("cRider_cancelRiderTransitions");
+    t4Vector GetNISEndPosition();
+    int IsInNIS();
+    int IsOnGroundInNIS();
+    int DoForceBoardVisualFXForNIS();
+    void cancelRiderTransitions();
 
     // Its sounds.
-    int GetWipeoutSlideHandle() __asm__("cRider_GetWipeoutSlideHandle");
-    void SetWipeoutSlideHandle(int slideHandle) __asm__("cRider_SetWipeoutSlideHandle");
-    int GetWipeoutTumbleHandle() __asm__("cRider_GetWipeoutTumbleHandle");
-    void SetWipeoutTumbleHandle(int tumbleHandle) __asm__("cRider_SetWipeoutTumbleHandle");
-    float getAudioBraking_0_to_1() const __asm__("cRider_getAudioBraking_0_to_1");
-    float getAudioEdging_0_to_1() const __asm__("cRider_getAudioEdging_0_to_1");
-    float getAudioPressure_0_to_1() const __asm__("cRider_getAudioPressure_0_to_1");
-    float getAudioSpeed_0_to_1() const __asm__("cRider_getAudioSpeed_0_to_1");
+    int GetWipeoutSlideHandle();
+    void SetWipeoutSlideHandle(int slideHandle);
+    int GetWipeoutTumbleHandle();
+    void SetWipeoutTumbleHandle(int tumbleHandle);
+    float getAudioBraking_0_to_1() const;
+    float getAudioEdging_0_to_1() const;
+    float getAudioPressure_0_to_1() const;
+    float getAudioSpeed_0_to_1() const;
 
     // The player's controller shakes; nothing for the others.
-    virtual void vibrationReset() __asm__("cRider_vibrationReset__FPv");
-    virtual void vibrationBump(float) __asm__("cRider_vibrationBump__FPv");
-    virtual void vibrationRumble(float) __asm__("cRider_vibrationRumble__FPv");
-    virtual void vibrationUpdate() __asm__("cRider_vibrationUpdate__FPv");
+    virtual void vibrationReset();
+    virtual void vibrationBump(float);
+    virtual void vibrationRumble(float);
+    virtual void vibrationUpdate();
 
     // How well a path suits the computer.
     virtual float scorePath(cAIPath* path) = 0;
@@ -1107,7 +1102,7 @@ extern float kTerminalVelocityTable[2][3][4][2];
 extern void* cRider_cScriptObject_vtbl[];
 extern void* cRider_vtbl[];
 
-extern "C" bool cRider_isChangeFakieGround(char* vrider);
+extern "C" bool isChangeFakieGround__6cRider(char* vrider);
 extern "C" void cRider_checkObjectCollisions(cRider* self, t4Vector* norm);
 extern "C" void InitTerminalVelocityTable();
 int riderLoaderCmp(const void* p0, const void* p1) __asm__("compareLoadListNames__FPv");

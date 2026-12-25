@@ -66,7 +66,8 @@
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);  // pc/net/netglue.cpp
 extern "C" int PcNetFreeRideRiderLocation(int rider, int next);        // pc/net/freeride.cpp
-extern "C" int cAI_isRaceFinished(void* ai);                           // ai/ai: every human has crossed
+extern "C" int cAI_isRaceFinished(void* ai)
+    __asm__("isRaceFinished__3cAI");                           // ai/ai: every human has crossed
 extern int cGameModeMan_iRanking[];                                    // main/gamemode: each rider's place (0-based)
 extern int cGameModeMan_iCharRank[];                                   // main/gamemode: the rider at each place
 extern cGameModeHandler* cGameModeMan_aHandler[];                       // main/gamemode: the event handlers

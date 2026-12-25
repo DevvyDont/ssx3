@@ -1336,7 +1336,7 @@ INCLUDE_ASM("replay/replay", cReplay_stopInstantReplay);
 #ifdef SKIP_ASM
 /**
  * Stops a playing instant replay: stopReplay, then resets the HUD effects of player 0's rider metrix
- * (cRiderMetrix_resetHUDfx on Players[0] + 0x18, then + 0x790). Does nothing when no instant replay is playing.
+ * (cRiderMetrix::resetHUDfx on Players[0] + 0x18, then + 0x790). Does nothing when no instant replay is playing.
  */
 void cReplay::stopInstantReplay()
 {

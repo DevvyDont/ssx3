@@ -128,33 +128,33 @@ public:
     cComputer(bool isActor);
 #endif /* RETAIL_VTABLES */
     ~cComputer();
-    void Init() __asm__("cComputer_Init");
+    void Init();
 
-    virtual void getControlCmd(tControlCmd& cmd) __asm__("cComputer_getControlCmd");
-    virtual void writeToReplayFrame(cReplayFramePtr* data) __asm__("cComputer_writeToReplayFrame");
-    virtual void readFromReplayFrame(cReplayFramePtr* data) __asm__("cComputer_readFromReplayFrame");
-    virtual float scorePath(cAIPath* path) __asm__("cComputer_scorePath");
+    virtual void getControlCmd(tControlCmd& cmd);
+    virtual void writeToReplayFrame(cReplayFramePtr* data);
+    virtual void readFromReplayFrame(cReplayFramePtr* data);
+    virtual float scorePath(cAIPath* path);
 
     // The command of each control state.
-    void getCruiseCmd(tCruiseCmd& cmd) __asm__("cComputer_getCruiseCmd");
-    void getPrewindCmd(tPrewindCmd& cmd) __asm__("cComputer_getPrewindCmd");
-    void getBoardPressCmd(tBoardPressCmd& cmd) __asm__("cComputer_getBoardPressCmd");
-    void getRailslideCmd(tRailslideCmd& cmd) __asm__("cComputer_getRailslideCmd");
-    void getNaturalAirCmd(tNaturalAirCmd& cmd) __asm__("cComputer_getNaturalAirCmd");
-    void getSpinCmd(tSpinCmd& cmd) __asm__("cComputer_getSpinCmd");
-    void getGateCmd(tGateCmd& cmd) __asm__("cComputer_getGateCmd");
-    void getWipeoutCmd(tWipeoutCmd& cmd) __asm__("cComputer_getWipeoutCmd");
+    void getCruiseCmd(tCruiseCmd& cmd);
+    void getPrewindCmd(tPrewindCmd& cmd);
+    void getBoardPressCmd(tBoardPressCmd& cmd);
+    void getRailslideCmd(tRailslideCmd& cmd);
+    void getNaturalAirCmd(tNaturalAirCmd& cmd);
+    void getSpinCmd(tSpinCmd& cmd);
+    void getGateCmd(tGateCmd& cmd);
+    void getWipeoutCmd(tWipeoutCmd& cmd);
 
     // The cruise logics and what they steer with (ai/cmpturn.cpp).
     void jumpSetupCruise(tCruiseCmd& cmd) __asm__("cComputer_jumpSetupCruise");
     void followPathCruise(tCruiseCmd& cmd) __asm__("cComputer_followPathCruise");
     void avoidTargetCruise(tCruiseCmd& cmd) __asm__("cComputer_avoidTargetCruise");
     void attackTargetCruise(tCruiseCmd& cmd) __asm__("cComputer_attackTargetCruise");
-    t4Vector calculateTargetPos() __asm__("cComputer_calculateTargetPos");
-    float calcTurn(const t4Vector& desiredPos) __asm__("cComputer_calcTurn");
-    float calcTilt(const t4Vector& norm) __asm__("cComputer_calcTilt");
-    void setupCrouch(tCruiseCmd& cmd) __asm__("cComputer_setupCrouch");
-    void setupRecklessCrouch(tCruiseCmd& cmd) __asm__("cComputer_setupRecklessCrouch");
+    t4Vector calculateTargetPos();
+    float calcTurn(const t4Vector& desiredPos);
+    float calcTilt(const t4Vector& norm);
+    void setupCrouch(tCruiseCmd& cmd);
+    void setupRecklessCrouch(tCruiseCmd& cmd);
 
     // What lies ahead on its path, and who is beside it.
     bool checkForJumpEvent(float& approachSpeed, bool& isPrewind, bool& toPipe, bool& toRail, bool& isSpin,
@@ -162,48 +162,47 @@ public:
         __asm__("cComputer_checkForJumpEvent");
     bool checkForSpeedZone(float& zoneSpeed, bool& isInZone) __asm__("cComputer_checkForSpeedZone");
     bool checkForBoardPress(bool& isReversed) __asm__("cComputer_checkForBoardPress");
-    bool checkForRail() __asm__("cComputer_checkForRail");
+    bool checkForRail();
     bool checkForTargets(bool& isAttack) __asm__("cComputer_checkForTargets");
-    bool checkForAttack(int oppID) __asm__("cComputer_checkForAttack");
-    int checkForBlock() __asm__("cComputer_checkForBlock");
+    bool checkForAttack(int oppID);
+    int checkForBlock();
     bool checkForPunching(bool& isPunchRight) __asm__("cComputer_checkForPunching");
-    bool checkForReset() __asm__("cComputer_checkForReset");
+    bool checkForReset();
 
     // Tricks.
-    void setupPrewindState(bool isSpin, bool isFlip, bool toRail, bool toPipe) __asm__("cComputer_setupPrewindState");
-    void setupEndSpin(float airTime) __asm__("cComputer_setupEndSpin");
-    int chooseGrabMain(float airTime) __asm__("cComputer_chooseGrabMain");
-    int chooseRandomGrab(float time) __asm__("cComputer_chooseRandomGrab");
-    int chooseRandomTweakGrab(float time) __asm__("cComputer_chooseRandomTweakGrab");
-    int chooseRandomUberGrab(float time) __asm__("cComputer_chooseRandomUberGrab");
-    void resetCounters() __asm__("cComputer_resetCounters");
-    bool shouldRiderWipeout() __asm__("cComputer_shouldRiderWipeout");
-    bool shouldRiderUber() __asm__("cComputer_shouldRiderUber");
-    bool shouldRiderTweak() __asm__("cComputer_shouldRiderTweak");
-    bool shouldRiderGrab() __asm__("cComputer_shouldRiderGrab");
+    void setupPrewindState(bool isSpin, bool isFlip, bool toRail, bool toPipe);
+    void setupEndSpin(float airTime);
+    int chooseGrabMain(float airTime);
+    int chooseRandomGrab(float time);
+    int chooseRandomTweakGrab(float time);
+    int chooseRandomUberGrab(float time);
+    void resetCounters();
+    bool shouldRiderWipeout();
+    bool shouldRiderUber();
+    bool shouldRiderTweak();
+    bool shouldRiderGrab();
 
     // Difficulty.
-    void setAttributeLevels() __asm__("cComputer_setAttributeLevels");
-    void initRiderDifficulty() __asm__("cComputer_initRiderDifficulty");
-    void updateRiderDifficulty() __asm__("cComputer_updateRiderDifficulty");
-    int updateRiderPathDifficulty(int RiderID, int Heat) __asm__("cComputer_updateRiderPathDifficulty");
+    void setAttributeLevels();
+    void initRiderDifficulty();
+    void updateRiderDifficulty();
+    int updateRiderPathDifficulty(int RiderID, int Heat);
     void setIndividualRiderDifficulty(int CurrentRiderID, int DifficultyLevel)
         __asm__("cComputer_setIndividualRiderDifficulty");
-    float calculateDifficultyScore(bool IsEasy, bool IsMedium, bool IsHard)
-        __asm__("cComputer_calculateDifficultyScore");
+    float calculateDifficultyScore(bool IsEasy, bool IsMedium, bool IsHard);
 
     // The human it races, and the rubber band between the two.
-    int myOpponentIndex() __asm__("cComputer_myOpponentIndex");
-    cRider* getRival() __asm__("cComputer_getRival");
-    bool isFarBehind() __asm__("cComputer_isFarBehind");
-    bool isFarAhead() __asm__("cComputer_isFarAhead");
-    float setupWarp() __asm__("cComputer_setupWarp");
+    int myOpponentIndex();
+    cRider* getRival();
+    bool isFarBehind();
+    bool isFarAhead();
+    float setupWarp();
 
     // EA wrote these in the class. An asm label can't stand on a definition, so they follow the class.
-    void setInput(cInput* input) __asm__("cComputer_setInput");
-    int getCurrentTarget() __asm__("cComputer_getCurrentTarget");
-    int isAboutToRail(float airTime) __asm__("cComputer_isAboutToRail");
-    void setCruiseLogic(int logic) __asm__("cComputer_setCruiseLogic");
+    void setInput(cInput* input);
+    int getCurrentTarget();
+    int isAboutToRail(float airTime);
+    void setCruiseLogic(int logic);
 };
 
 inline void cComputer::setInput(cInput* input) { Input = input; }

@@ -22,11 +22,11 @@ class cResetControl : public cResetControlState, virtual public cRider {
 public:
     char pad_0C[0x4];
 
-    void gainFocus(eControlState prev) __asm__("cResetControl_gainFocus");
-    void update(const tResetCmd& cmd) __asm__("cResetControl_update");
-    bool shouldTransition() __asm__("cResetControl_shouldTransition");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cResetControl_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cResetControl_readFromReplayFrame");
+    void gainFocus(eControlState prev);
+    void update(const tResetCmd& cmd);
+    bool shouldTransition();
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
 
     // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
 #if !RETAIL_VTABLES

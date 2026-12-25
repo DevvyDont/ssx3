@@ -9,7 +9,7 @@
 // Size 0x3FC: [R] cSSXApp_init: cAnimDataBase::cAnimDataBase(cMemMan_alloc(0x3FC, "AnimDataBase")); [O] On Tour class
 // cAnimDataBase (0x3FC: cAdfDataSource* DataSources[255]; static cAnimDataBase* TheAnimDataBase).
 // [U] the anim code indexes it by an anim id's low byte (rideranimbase: getAIAnimDuration, getAIAnimEventTime, onInput;
-// ai: cAI_purgeAnims) and reads the bank's Anims (+0x8) and Tags (+0x10).
+// ai: cAI::purgeAnims) and reads the bank's Anims (+0x8) and Tags (+0x10).
 
 #include "layout.h"
 #include "bx/memory.h"

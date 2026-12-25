@@ -28,25 +28,25 @@ class cBoardPressControl : public cBoardPressControlState, virtual public cRider
 public:
     char pad_18[0x8];
 
-    void update(const tBoardPressCmd& cmd) __asm__("cBoardPressControl_update");
-    void loseFocus(eControlState next) __asm__("cBoardPressControl_loseFocus");
-    void changeFakieBoardPress() __asm__("cBoardPressControl_changeFakieBoardPress");
-    bool checkForFakie() __asm__("cBoardPressControl_checkForFakie");
-    bool checkForOllie(const tBoardPressCmd& cmd) __asm__("cBoardPressControl_checkForOllie");
-    bool checkForPivot(const tBoardPressCmd& cmd) __asm__("cBoardPressControl_checkForPivot");
-    bool checkForWipeout(const tBoardPressCmd& cmd) __asm__("cBoardPressControl_checkForWipeout");
-    bool checkForExit(const tBoardPressCmd& cmd) __asm__("cBoardPressControl_checkForExit");
-    void forceExit() __asm__("cBoardPressControl_forceExit");
-    void autoCompletePivot() __asm__("cBoardPressControl_autoCompletePivot");
-    void blendOutOfPivot() __asm__("cBoardPressControl_blendOutOfPivot");
-    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cBoardPressControl_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cBoardPressControl_readFromReplayFrame");
-    void gainFocus(eControlState prev) __asm__("cBoardPressControl_gainFocus__FPv");
-    bool checkAirMotion() __asm__("cBoardPressControl_checkAirMotion");
-    void handleIntoState(const tBoardPressCmd& cmd) __asm__("cBoardPressControl_handleIntoState");
-    void handleBalanceState(const tBoardPressCmd& cmd) __asm__("cBoardPressControl_handleBalanceState");
-    void handleIntoAirState(const tBoardPressCmd& cmd) __asm__("cBoardPressControl_handleIntoAirState__FPv");
-    void handleExitState(const tBoardPressCmd& cmd) __asm__("cBoardPressControl_handleExitState");
+    void update(const tBoardPressCmd& cmd);
+    void loseFocus(eControlState next);
+    void changeFakieBoardPress();
+    bool checkForFakie();
+    bool checkForOllie(const tBoardPressCmd& cmd);
+    bool checkForPivot(const tBoardPressCmd& cmd);
+    bool checkForWipeout(const tBoardPressCmd& cmd);
+    bool checkForExit(const tBoardPressCmd& cmd);
+    void forceExit();
+    void autoCompletePivot();
+    void blendOutOfPivot();
+    void writeToReplayFrame(cReplayFramePtr* data);
+    void readFromReplayFrame(cReplayFramePtr* data);
+    void gainFocus(eControlState prev);
+    bool checkAirMotion();
+    void handleIntoState(const tBoardPressCmd& cmd);
+    void handleBalanceState(const tBoardPressCmd& cmd);
+    void handleIntoAirState(const tBoardPressCmd& cmd);
+    void handleExitState(const tBoardPressCmd& cmd);
 
     // Implicit on the PS2 (cRiderHandler's destructor expands it); the host has it in ai/all_in_one_ai_begin.cpp.
 #if !RETAIL_VTABLES

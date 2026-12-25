@@ -34,7 +34,7 @@ extern const t2Vector* kBPEasyBalanceRate;
 extern const t2Vector* kBPHardBalanceRate;
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_gainFocus__FPv);
+INCLUDE_ASM("ai/control/boardpresscontrol", gainFocus__18cBoardPressControl13eControlState);
 #ifdef SKIP_ASM
 void cBoardPressControl::gainFocus(eControlState prev)
 {
@@ -48,7 +48,7 @@ void cBoardPressControl::gainFocus(eControlState prev)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_update);
+INCLUDE_ASM("ai/control/boardpresscontrol", update__18cBoardPressControlRC14tBoardPressCmd);
 #ifdef SKIP_ASM
 void cBoardPressControl::update(const tBoardPressCmd& cmd)
 {
@@ -92,7 +92,7 @@ void cBoardPressControl::update(const tBoardPressCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_loseFocus);
+INCLUDE_ASM("ai/control/boardpresscontrol", loseFocus__18cBoardPressControl13eControlState);
 #ifdef SKIP_ASM
 void cBoardPressControl::loseFocus(eControlState next)
 {
@@ -103,7 +103,7 @@ void cBoardPressControl::loseFocus(eControlState next)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_changeFakieBoardPress);
+INCLUDE_ASM("ai/control/boardpresscontrol", changeFakieBoardPress__18cBoardPressControl);
 #ifdef SKIP_ASM
 /** The rider stays as he is and the board turns under him, so the stance changes. */
 void cBoardPressControl::changeFakieBoardPress()
@@ -122,7 +122,7 @@ void cBoardPressControl::changeFakieBoardPress()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_checkAirMotion);
+INCLUDE_ASM("ai/control/boardpresscontrol", checkAirMotion__18cBoardPressControl);
 #ifdef SKIP_ASM
 /**
  * Off the ground: goes on to the spin control, but a pivot is finished first.
@@ -173,7 +173,7 @@ bool cBoardPressControl::checkAirMotion()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_handleIntoState);
+INCLUDE_ASM("ai/control/boardpresscontrol", handleIntoState__18cBoardPressControlRC14tBoardPressCmd);
 #ifdef SKIP_ASM
 /** Leans onto the end of the board; it counts once the rider is there. */
 void cBoardPressControl::handleIntoState(const tBoardPressCmd& cmd)
@@ -206,7 +206,7 @@ void cBoardPressControl::handleIntoState(const tBoardPressCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_handleBalanceState);
+INCLUDE_ASM("ai/control/boardpresscontrol", handleBalanceState__18cBoardPressControlRC14tBoardPressCmd);
 #ifdef SKIP_ASM
 void cBoardPressControl::handleBalanceState(const tBoardPressCmd& cmd)
 {
@@ -230,7 +230,7 @@ void cBoardPressControl::handleBalanceState(const tBoardPressCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_handleIntoAirState__FPv);
+INCLUDE_ASM("ai/control/boardpresscontrol", handleIntoAirState__18cBoardPressControlRC14tBoardPressCmd);
 #ifdef SKIP_ASM
 /** Back on the ground before the pivot was over. */
 void cBoardPressControl::handleIntoAirState(const tBoardPressCmd& cmd)
@@ -240,7 +240,7 @@ void cBoardPressControl::handleIntoAirState(const tBoardPressCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_handleExitState);
+INCLUDE_ASM("ai/control/boardpresscontrol", handleExitState__18cBoardPressControlRC14tBoardPressCmd);
 #ifdef SKIP_ASM
 /** Stands up again. Pushing the same way before he is up starts over. */
 void cBoardPressControl::handleExitState(const tBoardPressCmd& cmd)
@@ -274,7 +274,7 @@ void cBoardPressControl::handleExitState(const tBoardPressCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_checkForFakie);
+INCLUDE_ASM("ai/control/boardpresscontrol", checkForFakie__18cBoardPressControl);
 #ifdef SKIP_ASM
 /** Sliding backwards turns the rider round as in cruise, and the nose becomes the tail. */
 bool cBoardPressControl::checkForFakie()
@@ -303,7 +303,7 @@ bool cBoardPressControl::checkForFakie()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_checkForOllie);
+INCLUDE_ASM("ai/control/boardpresscontrol", checkForOllie__18cBoardPressControlRC14tBoardPressCmd);
 #ifdef SKIP_ASM
 /** Letting go of the ollie button jumps off the end of the board. */
 bool cBoardPressControl::checkForOllie(const tBoardPressCmd& cmd)
@@ -332,7 +332,7 @@ bool cBoardPressControl::checkForOllie(const tBoardPressCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_checkForPivot);
+INCLUDE_ASM("ai/control/boardpresscontrol", checkForPivot__18cBoardPressControlRC14tBoardPressCmd);
 #ifdef SKIP_ASM
 /**
  * Turns the board toward the stick's direction, round the end the rider stands on. With the stick let go the pivot goes
@@ -410,7 +410,7 @@ bool cBoardPressControl::checkForPivot(const tBoardPressCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_checkForWipeout);
+INCLUDE_ASM("ai/control/boardpresscontrol", checkForWipeout__18cBoardPressControlRC14tBoardPressCmd);
 #ifdef SKIP_ASM
 /**
  * Keeps the balance: the stick is to be moved between pushing and letting go, sooner and sooner. A rider who leans all
@@ -473,7 +473,7 @@ bool cBoardPressControl::checkForWipeout(const tBoardPressCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_checkForExit);
+INCLUDE_ASM("ai/control/boardpresscontrol", checkForExit__18cBoardPressControlRC14tBoardPressCmd);
 #ifdef SKIP_ASM
 /** Half a second without the stick, or a push the other way, ends the press once the rider is near the middle. */
 bool cBoardPressControl::checkForExit(const tBoardPressCmd& cmd)
@@ -499,7 +499,7 @@ bool cBoardPressControl::checkForExit(const tBoardPressCmd& cmd)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_forceExit);
+INCLUDE_ASM("ai/control/boardpresscontrol", forceExit__18cBoardPressControl);
 #ifdef SKIP_ASM
 /** Something else takes over (a jump, a bump): the press counts for what it is. */
 void cBoardPressControl::forceExit()
@@ -512,7 +512,7 @@ void cBoardPressControl::forceExit()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_autoCompletePivot);
+INCLUDE_ASM("ai/control/boardpresscontrol", autoCompletePivot__18cBoardPressControl);
 #ifdef SKIP_ASM
 void cBoardPressControl::autoCompletePivot()
 {
@@ -526,7 +526,7 @@ void cBoardPressControl::autoCompletePivot()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_blendOutOfPivot);
+INCLUDE_ASM("ai/control/boardpresscontrol", blendOutOfPivot__18cBoardPressControl);
 #ifdef SKIP_ASM
 /** Past the middle the pivot counts and the rider is on the other end; before it the board turns back. */
 void cBoardPressControl::blendOutOfPivot()
@@ -555,7 +555,7 @@ void cBoardPressControl::blendOutOfPivot()
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_writeToReplayFrame);
+INCLUDE_ASM("ai/control/boardpresscontrol", writeToReplayFrame__18cBoardPressControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cBoardPressControl::writeToReplayFrame(cReplayFramePtr* data)
 {
@@ -564,7 +564,7 @@ void cBoardPressControl::writeToReplayFrame(cReplayFramePtr* data)
 #endif
 
 //100%
-INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_readFromReplayFrame);
+INCLUDE_ASM("ai/control/boardpresscontrol", readFromReplayFrame__18cBoardPressControlP15cReplayFramePtr);
 #ifdef SKIP_ASM
 void cBoardPressControl::readFromReplayFrame(cReplayFramePtr* data)
 {

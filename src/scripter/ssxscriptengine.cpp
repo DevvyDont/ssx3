@@ -3002,7 +3002,7 @@ static inline cRider* handlerRider(cRiderHandler& handler)
  * Fills @p flags[0..20] with the character bit of the rider in each script role slot, 0 for an empty slot.
  *
  * Riders come from the game's AI rider set (SSXApp->Game->AI); a rider's bit is
- * kCharacterMappingTable[cRider_getIdentity(rider)]. Slots 0-2 take the riders at @p mainCharAIIndex, @p
+ * kCharacterMappingTable[cRider::getIdentity(rider)]. Slots 0-2 take the riders at @p mainCharAIIndex, @p
  * supportChar0AIIndex and @p supportChar1AIIndex of Riders (skipped when negative); slots 3-4 the first two Players
  * (NumberOfPlayersAllocated); 5-9 the Computers (NumberOfComputersAllocated); 10-14 the Actors
  * (NumberOfActorsAllocated); 15-20 Riders in order (NumberOfRidersAllocated). Players, computers and actors are rider
