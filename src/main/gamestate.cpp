@@ -647,7 +647,7 @@ static inline int otherSide_234750(char* p)
  * Resets NIS list 1; game mode 0 initialises the AI riders, other modes cAI::initFreeride() and the replay's race
  * start.
  * Outside mode 4 the AI restarts in AIS_PreRace (cAI::restart) and the computer riders are made active. Sets the rank
- * type, missions (cWScriptMan_setupMissions()), clears ComputerActorsActive, sets AI state 3 and back-end state 1,
+ * type, missions (cWScriptMan::setupMissions()), clears ComputerActorsActive, sets AI state 3 and back-end state 1,
  * refreshes the riders' animation, re-clamps aggression on game paths other than 0 and clears mHasTransitionNIS
  * (+0x14). With one view it also deactivates the world view's stream focus for the other side.
  */
@@ -819,7 +819,7 @@ extern void* cWScriptMan_TheWScriptMan;
  * Runs a world script of the race's location by hash, if the location has it.
  *
  * Gets the world section of the current race location, asks cWScriptMan_TheWScriptMan whether that section has the
- * script (cWScriptMan_isFunc) and runs it (cWScriptMan_runFunc).
+ * script (cWScriptMan::isFunc) and runs it (cWScriptMan::runFunc).
  *
  * @param hashID  the script's hash (On Tour HashID)
  */
@@ -2525,7 +2525,7 @@ INCLUDE_ASM("main/gamestate", loseFocus__19cGFReplayStartState);
 /**
  * Leaves the replay-start state by purging the world script missions and setting them up again.
  *
- * Calls cWScriptMan_purgeMissions (On Tour cWScriptMan::purgeMissions) and cWScriptMan_setupMissions() on TheWScriptMan.
+ * Calls cWScriptMan::purgeMissions (On Tour cWScriptMan::purgeMissions) and cWScriptMan::setupMissions() on TheWScriptMan.
  */
 void cGFReplayStartState::loseFocus()
 {

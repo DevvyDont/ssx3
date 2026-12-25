@@ -637,7 +637,7 @@ extern "C" void cObjectInterface_runFrameUpdateScript(tInstanceRecord* list);
  * active node.
  *
  * Passes Instance to cObjectInterface_runFrameUpdateScript, which runs the record's type-5 script through
- * cWScriptMan_doOnFrameUpdateScript (the type cWScriptMan uses for frame-update scripts), then compares the record's
+ * cWScriptMan::doOnFrameUpdateScript (the type cWScriptMan uses for frame-update scripts), then compares the record's
  * active node with this node's cInstanceNode part. Its callers (cAnimObjectNode, cAnimTeeterNode and cAnimComboNode's
  * updateNode) return false from their node update when it returns false.
  *

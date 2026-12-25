@@ -231,7 +231,7 @@ extern void* cWScriptMan_TheWScriptMan;
  * Picks the mission the Big Challenge start overlay offers: the next entry of the mission menu queue, or the local
  * mission when the queue is empty.
  *
- * Reads the world-script manager's MissionMenuQueue with tMissionMenuQueue_getNextEntry; its entry's first word, or
+ * Reads the world-script manager's MissionMenuQueue with tMissionMenuQueue::getNextEntry; its entry's first word, or
  * else the manager's LocalMissionId, is stored as the overlay's mission id (+0x9C).
  */
 void cOVState_BIGCHALLENGE_START::getChallengeData()
@@ -268,10 +268,10 @@ INCLUDE_ASM("fe/ovstatemission", onWidgetEvent__27cOVState_BIGCHALLENGE_STARTP8c
  * Answers the Big Challenge offer: Yes starts the challenge, No or Triangle declines it, and the overlay
  * closes.
  *
- * Yes (Cross on choice 0) queues WScriptMan operation 2 (cWScriptMan_restartLocalMission, probably a restart) when a challenge
- * already runs (cWScriptMan_isLocalMissionActive), else stores the offer's mission id (+0x9C) in cWScriptMan_TheWScriptMan +0x2A0 and queues
- * operation 1 (start, cWScriptMan_startLocalMission); it also sets the audio's mBigChallengeStarting (cSSXAudio::SetBigChallengeStarting). No
- * falls through to Triangle: store the id, queue operation 3 (decline, cWScriptMan_cancelLocalMission).
+ * Yes (Cross on choice 0) queues WScriptMan operation 2 (cWScriptMan::restartLocalMission, probably a restart) when a challenge
+ * already runs (cWScriptMan::isLocalMissionActive), else stores the offer's mission id (+0x9C) in cWScriptMan_TheWScriptMan +0x2A0 and queues
+ * operation 1 (start, cWScriptMan::startLocalMission); it also sets the audio's mBigChallengeStarting (cSSXAudio::SetBigChallengeStarting). No
+ * falls through to Triangle: store the id, queue operation 3 (decline, cWScriptMan::cancelLocalMission).
  * Both set the pending overlay action cOVStateManager_mStatus to 3 (close) and pop the pause-mode stack cPauseState_Stack,
  * restoring the pause mask cPauseState_Flags.
  *
@@ -340,7 +340,7 @@ INCLUDE_ASM("fe/ovstatemission", getChallengeData__26cOVState_BIGCHALLENGE_FAIL)
 /**
  * Takes the Big Challenge failed overlay's mission: the next entry of the mission menu queue.
  *
- * Stores the first word of tMissionMenuQueue_getNextEntry(&cWScriptMan_TheWScriptMan->MissionMenuQueue, 0x1C4) as the
+ * Stores the first word of tMissionMenuQueue::getNextEntry(&cWScriptMan_TheWScriptMan->MissionMenuQueue, 0x1C4) as the
  * mission id (+0x9C). Unlike cOVState_BIGCHALLENGE_START::getChallengeData it does not check for an empty queue (likely
  * bug if the queue can be empty: a null dereference).
  */
@@ -407,12 +407,12 @@ struct cUIScreen;
  * else (no, back) gives the challenge up.
  *
  * Ignored for a null @p item. kONNEXT (select) on "yes_b" (misc data 0) puts the mission id (+0x9C) into
- * cWScriptMan_TheWScriptMan + 0x2A0, restarts it (cWScriptMan_restartLocalMission), pops this state from mpEngine's
+ * cWScriptMan_TheWScriptMan + 0x2A0, restarts it (cWScriptMan::restartLocalMission), pops this state from mpEngine's
  * state stack (cUIStateStack::pop), pops the pause-mode stack (cPauseState_Stack / cPauseState_StackIdx) into cPauseState_Flags and calls
  * cSSXAudio::SetBigChallengeStarting on the audio object. On "info" (misc data 2) it opens overlay 29 (cOVStateManager_triggerOverlay) and
  * stays. kONPREV (back) first plays mpScreen's "TransitionOut_b" frame when it has one. kONPREV, and kONNEXT on any
- * other widget, then cancel the challenge (cWScriptMan_cancelLocalMission), pop the state and restore cPauseState_Flags
- * the same way. Other events do nothing.
+ * other widget, then cancel the challenge (cWScriptMan::cancelLocalMission), pop the state and restore
+ * cPauseState_Flags the same way. Other events do nothing.
  *
  * @param item  the widget; its misc data (+0x18) is set by cOVState_BIGCHALLENGE_FAIL::onWidgetCreate
  * @param msg  the widget event: 5 select, 6 back

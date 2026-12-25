@@ -78,18 +78,19 @@ extern void* cWScriptMan_TheWScriptMan;
 extern "C" void* cBE_getBE();
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cWScriptMan_purgeMissions(void* a);
-extern "C" void cWScriptMan_setupMissions(void* a);
+extern "C" void cWScriptMan_purgeMissions(void* a) __asm__("purgeMissions__11cWScriptMan");
+extern "C" void cWScriptMan_setupMissions(void* a) __asm__("setupMissions__11cWScriptMan");
 extern "C" void cBENewPlayerInterface_setLastHub(void* player, int a, int b);
 extern "C" void cBENewPlayerInterface_setFirstTimeOnTrack(void* iface, int a1, int a2, int a3);
 extern "C" void cBENewPlayerInterface_setIsFirstTimeWC(void* iface, int i, int a)
     __asm__("setIsFirstTimeWC__21cBENewPlayerInterfaceii");    // round K14 (S13)
 extern "C" int cBENewPlayerInterface_isFirstTimeWC(void* iface, int i)
     __asm__("isFirstTimeWC__C21cBENewPlayerInterfacei");
-extern "C" int cWScriptMan_isLocalMissionActive(void* self);
-extern "C" void cWScriptMan_doMissionCmd(void* p, int a, int b, int c);
+extern "C" int cWScriptMan_isLocalMissionActive(void* self) __asm__("isLocalMissionActive__C11cWScriptMan");
+extern "C" void cWScriptMan_doMissionCmd(void* p, int a, int b, int c) __asm__("doMissionCmd__11cWScriptManUiii");
 extern "C" int cOVStateManager_pauseOverlayActive(void);
-extern "C" void cWScriptMan_failActiveLocalMission(void* self);                // round K14: a Session point's
+extern "C" void cWScriptMan_failActiveLocalMission(void* self)
+    __asm__("failActiveLocalMission__11cWScriptMan");                // round K14: a Session point's
 extern "C" int PcNetPathsSession(struct cRider* rider, int id);                // pc/net/marathon.cpp (round K14)
 // the host's vtables of the two prompts (the Itanium C++ ABI's: offset-to-top, the type info, then the slots; emitted
 // with the overlays' constructors in src/fe/all_in_one_fe.cpp)

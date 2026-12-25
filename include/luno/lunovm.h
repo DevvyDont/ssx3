@@ -5,7 +5,7 @@
 // cLunoVar* Registers). Script callers build one on the stack, run a function on it (luno_cLunoVM_run) and let it go.
 // Retail: the constructor luno_cLunoVM_cLunoVM is empty (jr ra); cLunoVM::execute frees the register array on exit
 // (src/luno/lunovm.cpp's local class cLunoVM { cLunoVar* m_Regs; }). Flattened as luno_cLunoVM, like luno_cLunoVar.
-// Users: wscript (cWScriptMan_runScript: view sLunoCall_9C88, a 0x10-byte stack slot), luno/lunovm.
+// Users: wscript (cWScriptMan::runScript: view sLunoCall_9C88, a 0x10-byte stack slot), luno/lunovm.
 
 #include "layout.h"
 #include "luno/lunovar.h"

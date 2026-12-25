@@ -52,8 +52,8 @@ struct tTagCustomSound;              // [O] (not laid out): its first byte is re
 // A world-script function to run when the script ends (On Tour tScriptObjEventWSAbort, 8 bytes).
 struct tScriptObjEventWSAbort {
     unsigned int hashID;           // 0x0 [O]; [U] OnInSeqKeyEvent records the event's abort hash (unless the
-                                   //     "no script" hash kNoScriptHashID); OnEndObjectUse passes it to cWScriptMan_runFunc
-    int worldSectionID;            // 0x4 [O]; [U] the world section it ran in (OnInSeqKeyEvent), cWScriptMan_runFunc's
+                                   //     "no script" hash kNoScriptHashID); OnEndObjectUse passes it to cWScriptMan::runFunc
+    int worldSectionID;            // 0x4 [O]; [U] the world section it ran in (OnInSeqKeyEvent), cWScriptMan::runFunc's
                                    //     section argument (OnEndObjectUse)
 };
 
@@ -77,7 +77,7 @@ CHECK_OFFSET(tScriptObjEventSound, soundID, 0x8);
 CHECK_SIZE(tScriptObjEventSound, 0xC);
 
 // A frame's world-script event (On Tour struct tWorldScriptEvent, 0x8). [U] OnInSeqKeyEvent (view sSeLink_08E8) runs
-// eventID with cWScriptMan_runFunc and records the custom record's first word as the abort hash.
+// eventID with cWScriptMan::runFunc and records the custom record's first word as the abort hash.
 struct tWorldScriptEvent {
     int eventID;                    // 0x0 [O]; [U] the world-script function run
     tTagCustomWorldScriptEvent* pCustom; // 0x4 [O]; [U] *(int*)pCustom = the abort hash (tScriptObjEventWSAbort)

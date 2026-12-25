@@ -37,12 +37,11 @@ struct tMissionMenuQueue {
                                     //      and advances it mod 16
     tMissionMenuQueueEntry Queue[16]; // 0x08 [O]; [R] init / empty MEM_fill 0xC0 bytes
 
-    // Methods bound to their retail symbols by asm labels.
-    void addEntry(unsigned int missionId, int cmd, int being) __asm__("tMissionMenuQueue_addEntry");
-    tMissionMenuQueueEntry* getNextEntry() __asm__("tMissionMenuQueue_getNextEntry");
-    tMissionMenuQueueEntry* getEntry() __asm__("tMissionMenuQueue_getEntry");
-    void init() __asm__("tMissionMenuQueue_init");
-    void empty() __asm__("tMissionMenuQueue_empty");
+    void addEntry(unsigned int missionId, int cmd, int being);
+    tMissionMenuQueueEntry* getNextEntry();
+    tMissionMenuQueueEntry* getEntry();
+    void init();
+    void empty();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     tMissionMenuQueue();

@@ -248,7 +248,7 @@ struct cWorld_getWScriptHeaderId_sTable {
     cWorld_getWScriptHeaderId_sEntry* entries;
 };
 
-extern "C" int cWScriptCacheEntry_getWScriptHeaderId(cWorld_getWScriptHeaderId_sEntry* e, const void* obj, int i);
+extern "C" int getWScriptHeaderId__C18cWScriptCacheEntryPC15tInstanceRecordi(cWorld_getWScriptHeaderId_sEntry* e, const void* obj, int i);
 
 /**
  * Returns the resource id of one of an instance's world-script headers, from the script cache of the
@@ -260,7 +260,7 @@ extern "C" int cWScriptCacheEntry_getWScriptHeaderId(cWorld_getWScriptHeaderId_s
  */
 int cWorld::getWScriptHeaderId(const tInstanceRecord* obj, int i) const
 {
-    return cWScriptCacheEntry_getWScriptHeaderId(&((cWorld_getWScriptHeaderId_sTable*)m_pWScriptCache)->entries[*(unsigned char*)&obj->m_RID], obj, i);
+    return getWScriptHeaderId__C18cWScriptCacheEntryPC15tInstanceRecordi(&((cWorld_getWScriptHeaderId_sTable*)m_pWScriptCache)->entries[*(unsigned char*)&obj->m_RID], obj, i);
 }
 #endif
 
@@ -278,7 +278,7 @@ struct cWorld_getNumGlobalScripts_sTable {
     cWorld_getNumGlobalScripts_sEntry* entries;
 };
 
-extern "C" int cWScriptCacheEntry_getNumGlobalScripts(cWorld_getNumGlobalScripts_sEntry* e);
+extern "C" int getNumGlobalScripts__C18cWScriptCacheEntry(cWorld_getNumGlobalScripts_sEntry* e);
 
 /**
  * Returns how many global world scripts a section has.
@@ -288,14 +288,14 @@ extern "C" int cWScriptCacheEntry_getNumGlobalScripts(cWorld_getNumGlobalScripts
  */
 int cWorld::getNumGlobalScripts(unsigned int i) const
 {
-    return cWScriptCacheEntry_getNumGlobalScripts(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
+    return getNumGlobalScripts__C18cWScriptCacheEntry(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("world/world", getGlobalScripts__C6cWorldUi);
 #ifdef SKIP_ASM
-extern "C" int cWScriptCacheEntry_getGlobalScripts(cWorld_getNumGlobalScripts_sEntry* e);
+extern "C" int getGlobalScripts__C18cWScriptCacheEntry(cWorld_getNumGlobalScripts_sEntry* e);
 
 /**
  * Returns a section's global world scripts.
@@ -305,14 +305,14 @@ extern "C" int cWScriptCacheEntry_getGlobalScripts(cWorld_getNumGlobalScripts_sE
  */
 int cWorld::getGlobalScripts(unsigned int i) const
 {
-    return cWScriptCacheEntry_getGlobalScripts(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
+    return getGlobalScripts__C18cWScriptCacheEntry(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("world/world", getNumProcessScripts__C6cWorldUi);
 #ifdef SKIP_ASM
-extern "C" int cWScriptCacheEntry_getNumProcessScripts(cWorld_getNumGlobalScripts_sEntry* e);
+extern "C" int getNumProcessScripts__C18cWScriptCacheEntry(cWorld_getNumGlobalScripts_sEntry* e);
 
 /**
  * Returns how many process scripts a world-script cache entry holds.
@@ -323,14 +323,14 @@ extern "C" int cWScriptCacheEntry_getNumProcessScripts(cWorld_getNumGlobalScript
  */
 int cWorld::getNumProcessScripts(unsigned int i) const
 {
-    return cWScriptCacheEntry_getNumProcessScripts(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
+    return getNumProcessScripts__C18cWScriptCacheEntry(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("world/world", getProcessScripts__C6cWorldUi);
 #ifdef SKIP_ASM
-extern "C" int cWScriptCacheEntry_getProcessScripts(cWorld_getNumGlobalScripts_sEntry* e);
+extern "C" int getProcessScripts__C18cWScriptCacheEntry(cWorld_getNumGlobalScripts_sEntry* e);
 
 /**
  * Returns the process-script list of a world-script cache entry.
@@ -341,14 +341,14 @@ extern "C" int cWScriptCacheEntry_getProcessScripts(cWorld_getNumGlobalScripts_s
  */
 int cWorld::getProcessScripts(unsigned int i) const
 {
-    return cWScriptCacheEntry_getProcessScripts(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
+    return getProcessScripts__C18cWScriptCacheEntry(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("world/world", getNumMissionScripts__C6cWorldUi);
 #ifdef SKIP_ASM
-extern "C" int cWScriptCacheEntry_getNumMissionScripts(cWorld_getNumGlobalScripts_sEntry* e);
+extern "C" int getNumMissionScripts__C18cWScriptCacheEntry(cWorld_getNumGlobalScripts_sEntry* e);
 
 /**
  * Returns how many mission scripts a section has.
@@ -358,14 +358,14 @@ extern "C" int cWScriptCacheEntry_getNumMissionScripts(cWorld_getNumGlobalScript
  */
 int cWorld::getNumMissionScripts(unsigned int i) const
 {
-    return cWScriptCacheEntry_getNumMissionScripts(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
+    return getNumMissionScripts__C18cWScriptCacheEntry(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("world/world", getMissionScripts__C6cWorldUi);
 #ifdef SKIP_ASM
-extern "C" int cWScriptCacheEntry_getMissionScripts(cWorld_getNumGlobalScripts_sEntry* e);
+extern "C" int getMissionScripts__C18cWScriptCacheEntry(cWorld_getNumGlobalScripts_sEntry* e);
 
 /**
  * Returns a section's mission scripts.
@@ -375,7 +375,7 @@ extern "C" int cWScriptCacheEntry_getMissionScripts(cWorld_getNumGlobalScripts_s
  */
 int cWorld::getMissionScripts(unsigned int i) const
 {
-    return cWScriptCacheEntry_getMissionScripts(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
+    return getMissionScripts__C18cWScriptCacheEntry(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
 }
 #endif
 
@@ -384,7 +384,7 @@ INCLUDE_ASM("world/world", getSphereTreeInfo__6cWorldPC15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns a world instance's sphere-tree list: m_pSphTreeList of the collide model (CollideModel) that the instance's
- * m_pCollideRecord links (cWScriptCacheEntry_resolve puts the model there).
+ * m_pCollideRecord links (cWScriptCacheEntry::resolve puts the model there).
  *
  * No null checks. The body is identical to cWorld::getPolyModelInfo's.
  *
@@ -402,7 +402,7 @@ INCLUDE_ASM("world/world", getPolyModelInfo__6cWorldPC15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns a world instance's poly-model list: m_pPolyModelList of the collide model (CollideModel) that the
- * instance's m_pCollideRecord links (cWScriptCacheEntry_resolve puts the model there).
+ * instance's m_pCollideRecord links (cWScriptCacheEntry::resolve puts the model there).
  *
  * No null checks. The body is identical to cWorld::getSphereTreeInfo's; cRollerModifier::cRollerModifier (railmodifier) passes its result to
  * tSphTreeList::getMeshTree.
@@ -449,7 +449,7 @@ int tPolyModelList::getMeshPolyModel(int meshNum)
 //100%
 INCLUDE_ASM("world/world", cWorld_getWScriptScript);
 #ifdef SKIP_ASM
-extern "C" int cWScriptCacheEntry_getWScriptScript(cWorld_getNumGlobalScripts_sEntry* e, unsigned int i);
+extern "C" int getWScriptScript__C18cWScriptCacheEntryUi(cWorld_getNumGlobalScripts_sEntry* e, unsigned int i);
 
 /**
  * Returns the code of a world script given its resource id (low byte: section; the rest: index).
@@ -460,7 +460,7 @@ extern "C" int cWScriptCacheEntry_getWScriptScript(cWorld_getNumGlobalScripts_sE
 int cWorld::getWScriptScript(unsigned int* handle) const
 {
     unsigned int packed = *handle;
-    return cWScriptCacheEntry_getWScriptScript(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[packed & 0xFF], packed >> 8);
+    return getWScriptScript__C18cWScriptCacheEntryUi(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[packed & 0xFF], packed >> 8);
 }
 #endif
 

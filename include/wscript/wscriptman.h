@@ -3,7 +3,7 @@
 #pragma interface
 
 // cWScriptMan: the world script manager (one instance). cGame::load allocates it as
-// `cWScriptMan_cWScriptMan(operator new(1176, "WScriptMan"))` and stores it in cGame::WScriptMan; the constructor also
+// `cWScriptMan::cWScriptMan(operator new(1176, "WScriptMan"))` and stores it in cGame::WScriptMan; the constructor also
 // stores itself in the class static cWScriptMan::TheWScriptMan (cWScriptMan_TheWScriptMan). It runs the world's Luno
 // scripts: global scripts per section, mission and process scripts (cWScriptProcess / cWScriptTask), the per-instance
 // collide / focus / expire scripts, and the mission HUD state (points, count, clock, height, trick).
@@ -12,7 +12,7 @@
 // _vt$11cWScriptMan to the retail cWScriptMan_vtbl). Member names are EA's, from SSX On Tour's PSP DWARF: its
 // cWScriptMan derives from cWScriptManState (0x000-0x28B here; 0x310 bytes in On Tour) and adds the members from World
 // on. Placed by:
-//   [R] retail's constructor cWScriptMan_cWScriptMan (wscript/wscriptman) and cWScriptMan_init;
+//   [R] retail's constructor cWScriptMan::cWScriptMan (wscript/wscriptman) and cWScriptMan::init;
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order, where the fields on both sides are placed by [R] or [U].
 // Retail differs from On Tour in three places: its trick definition is 8 bytes (On Tour's tTrickNameDef is 0xC), its
@@ -42,14 +42,14 @@ struct tWScriptMissionData;
 struct cBxReplayFrame;
 
 // A collect pool: the instances a mission collects (On Tour class cCollectPool : cCollectPoolState, 0x10C; no vptr).
-// FLAT: cCollectPoolState's members. [R] cWScriptMan_cWScriptMan sets the 64 ids to -1 per 0x10C pool and runs
-// cCollectPool_init (PoolId -1, Size / NumInstIds 0, ids -1). The unit's views cWScriptIdTable,
+// FLAT: cCollectPoolState's members. [R] cWScriptMan::cWScriptMan sets the 64 ids to -1 per 0x10C pool and runs
+// cCollectPool::init (PoolId -1, Size / NumInstIds 0, ids -1). The unit's views cWScriptIdTable,
 // cWScriptMan_collectPool_sSlot, sWSSlot_B9A0, cCollectPool_collect_sTable, sEntry_C4A8 (src/wscript/wscriptman.cpp)
 // are this type.
 struct cCollectPool {
-    unsigned int PoolId;            // 0x000 [O]; [U] cWScriptMan_collectPool stores the id (-1 = unused);
+    unsigned int PoolId;            // 0x000 [O]; [U] cWScriptMan::collectPool stores the id (-1 = unused);
                                     //       cCollectPool_collect / collectCount pass it to the BE mission interface
-    int Size;                       // 0x004 [O]; [U] cWScriptMan_collectPool stores its size argument
+    int Size;                       // 0x004 [O]; [U] cWScriptMan::collectPool stores its size argument
     int NumInstIds;                 // 0x008 [O]; [U] cCollectPool_collect's loop bound; collectInst appends at it
     unsigned int InstIds[64];       // 0x00C [O] tResourceID[64]; [U] collect compares, collectInst appends
 
@@ -67,10 +67,10 @@ struct cCollectPool {
     ~cCollectPool() {}
 
     // Methods bound to their retail symbols by asm labels.
-    void init() __asm__("cCollectPool_init");
+    void init();
     void collect(int id) __asm__("cCollectPool_collect");
-    void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cCollectPool_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cCollectPool_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* stream);
+    void readFromReplayFrame(cReplayFramePtr* stream);
 };
 
 CHECK_OFFSET(cCollectPool, PoolId, 0x000);
@@ -84,30 +84,30 @@ struct cProcessList {
     cWScriptProcess* List;  // 0x0 [O]
 
     // Methods bound to their retail symbols by asm labels.
-    cProcessList() __asm__("cProcessList_cProcessList__FPv");
+    cProcessList();
     ~cProcessList();                // [O]; g++'s own symbol _$_12cProcessList (the retail label renamed)
-    void deleteAll() __asm__("cProcessList_deleteAll");
-    void* removeHead() __asm__("cProcessList_removeHead");
-    int getCount() const __asm__("cProcessList_getCount");
-    void* findProcess1(unsigned int id) const __asm__("cProcessList_findProcess1");
-    cWScriptMission* findMission(unsigned int id) const __asm__("cProcessList_findMission");
-    void findMission1(char* name) __asm__("cProcessList_findMission1");
-    void unloadSection(unsigned int sectionId) __asm__("cProcessList_unloadSection");
+    void deleteAll();
+    void* removeHead();
+    int getCount() const;
+    void* findProcess1(unsigned int id) const;
+    cWScriptMission* findMission(unsigned int id) const;
+    void findMission1(char* name);
+    void unloadSection(unsigned int sectionId);
     cWScriptProcess* addProcess(void* node) __asm__("cProcessList_addProcess__FPvT0");
     cWScriptProcess* addProcess1(void* node) __asm__("cProcessList_addProcess1__FPvT0");
-    void appendProcess(cWScriptProcess* node) __asm__("cProcessList_appendProcess");
-    bool removeProcess(cWScriptProcess* node) __asm__("cProcessList_removeProcess");
-    bool findProcess(cWScriptProcess* node) const __asm__("cProcessList_findProcess");
+    void appendProcess(cWScriptProcess* node);
+    bool removeProcess(cWScriptProcess* node);
+    bool findProcess(cWScriptProcess* node) const;
 };
 
 // One queued world-script event (On Tour struct tWScriptEvent : tWScriptEventBase {EventId}, then an anonymous
 // union; retail 0xC, On Tour 0x10) and the 32-entry event list (On Tour tWScriptEventList; retail 4 + 32 x 0xC =
-// 0x184, cWScriptMan::Events). [U] cWScriptMan_update copies the list and walks it (views sCmdList_309270,
+// 0x184, cWScriptMan::Events). [U] cWScriptMan::update copies the list and walks it (views sCmdList_309270,
 // sCmd_309270: flags 0x0, the instance id 0x4 it looks up, a word 0x8). The union's members (Collide, Jump, Land,
 // Trick) are the children of its DWARF entry; only Collide is laid out, the word at 0x8 stays unk_.
 // A world-script event's type, EventId's low halfword (names ours). [U] cWScriptMan_eventCollide / eventJump /
-// eventLand / eventTrick / eventWipeout / eventReset push 0x70000-0x70005, and cWScriptProcess_dispatchProcessEvent /
-// cWScriptTask_dispatchTaskEvent call eventOnCollide, OnJump, OnLand, OnTrick, OnWipeout, OnReset, OnCollect,
+// eventLand / eventTrick / eventWipeout / eventReset push 0x70000-0x70005, and cWScriptProcess::dispatchProcessEvent /
+// cWScriptTask::dispatchTaskEvent call eventOnCollide, OnJump, OnLand, OnTrick, OnWipeout, OnReset, OnCollect,
 // OnEvent1, OnEvent2 and OnEvent3 (virtual slots 7-16) for types 0-9.
 enum eWScriptEventType {
     kWSEvent_Collide = 0,
@@ -153,7 +153,7 @@ struct cBeing;
 struct nash_Node;
 
 // World-script "none" values (names ours). [U] The script functions' parameter blocks default their ids and riders
-// to -1; a mission, process or collect-pool id of -1 names nothing (cCollectPool_init's PoolId; doProcessCmd and
+// to -1; a mission, process or collect-pool id of -1 names nothing (cCollectPool::init's PoolId; doProcessCmd and
 // doMissionCmd then act on the current process or mission), and cWScriptMan::Being is -1 when the script has no rider
 // (RiderInTunnelFunc, SetGameModeFunc and others test it; a Being argument of -1 means the script's own rider).
 enum {
@@ -163,12 +163,12 @@ enum {
 
 // A mission or process command (doMissionCmd's cmd, doProcessCmd's kind; names ours, from what doMissionCmd and
 // doProcessCmd do with each). [U] 0-2 and 18 go to doProcessCmd: 0 stopProcess, 1 startProcess (from the idle list),
-// 2 cWScriptProcess_endTask, 18 cWScriptProcess_end. 3-5 and 17 call the mission's missionRestart, processComplete,
+// 2 cWScriptProcess::endTask, 18 cWScriptProcess::end. 3-5 and 17 call the mission's missionRestart, processComplete,
 // missionFail and missionUpdateWorld virtuals. 8, 9 and 11 are queued for the front end (tMissionMenuQueue): cGame's
 // updateUI opens the big-challenge start overlay (29) for 8 and fails the mission (command 5) with the fail overlay
 // (30) for 9; nothing in retail reads 11. 12-16 and 19 ask the BE mission interface: isMissionReady, isMissionLocked,
 // isMissionAvailable, isMissionCompleted, isMissionShowIcon, and getNextMissionID == -1 (the last of its chain).
-// cWScriptMan_processLocalMissionCmd sends 1, 3, 5 and 18.
+// cWScriptMan::processLocalMissionCmd sends 1, 3, 5 and 18.
 enum eWScriptMissionCmd {
     kMissionCmd_Stop = 0,
     kMissionCmd_Start = 1,
@@ -274,133 +274,129 @@ struct cWScriptMan : public cWScriptManState {
     cWScriptTask* CurrentTask;         // 0x2A8 [O]; [U] runScriptCode1, readFromReplayFrame
     int LocalMissionCmd;               // 0x2AC [O]; [U] doMissionCmd, cancelLocalMission
     unsigned int LocalMissionCmdId;    // 0x2B0 [O]; [U] doMissionCmd, cancelLocalMission
-    cProcessList IdleList;             // 0x2B4 [O]; [R] cProcessList_cProcessList; [U] addProcess takes from it
-    cProcessList ActiveList;           // 0x2B8 [O]; [R] cProcessList_cProcessList
-    cProcessList AddList;              // 0x2BC [O]; [R] cProcessList_cProcessList; [U] addProcess appends to it
-    cCollectPool CollectPools[1];      // 0x2C0 [O]; [R] the ctor's one-pass loop, cCollectPool_init
+    cProcessList IdleList;             // 0x2B4 [O]; [R] cProcessList::cProcessList; [U] addProcess takes from it
+    cProcessList ActiveList;           // 0x2B8 [O]; [R] cProcessList::cProcessList
+    cProcessList AddList;              // 0x2BC [O]; [R] cProcessList::cProcessList; [U] addProcess appends to it
+    cCollectPool CollectPools[1];      // 0x2C0 [O]; [R] the ctor's one-pass loop, cCollectPool::init
     luno_cLunoTable* GlobalTables[50]; // 0x3CC [O] (60 in On Tour); [R] ctor MEM_fill(+0x3CC, 0, 200); [U] isFunc,
                                        //       purgeGlobalTables
     // 0x494: the vptr (g++ 2.95 puts it after the data). [R] cWScriptMan_vtbl (1 slot = the destructor; the ctor
     // stores it after the cWScriptManState part).
 
     // Methods bound to their retail symbols by asm labels.
-    cWScriptMan() __asm__("cWScriptMan_cWScriptMan");
+    cWScriptMan();
     virtual ~cWScriptMan();            // 1 (_$_11cWScriptMan)
-    cWScriptProcess* addProcess(unsigned int sectionId, const tWScriptProcessData* data, bool front)
-        __asm__("cWScriptMan_addProcess");
-    cWScriptProcess* addProcess1(unsigned int sectionId, const tWScriptMissionData* data, int key, bool front)
-        __asm__("cWScriptMan_addProcess1");
-    void remProcess(int id) __asm__("cWScriptMan_remProcess");
-    int getBeing() __asm__("cWScriptMan_getBeing");
-    void setBeing(int being) __asm__("cWScriptMan_setBeing");
+    cWScriptProcess* addProcess(unsigned int sectionId, const tWScriptProcessData* data, bool front);
+    cWScriptProcess* addProcess1(unsigned int sectionId, const tWScriptMissionData* data, int key, bool front);
+    void remProcess(int id);
+    int getBeing();
+    void setBeing(int being);
     int checkGate(unsigned int id0, unsigned int id1, unsigned int id2) __asm__("cWScriptMan_checkGate");
-    void removeProcess(cWScriptProcess* node) __asm__("cWScriptMan_removeProcess");
-    void processStart(cWScriptProcess* node) __asm__("cWScriptMan_processStart");
-    void processEnd(cWScriptProcess* node) __asm__("cWScriptMan_processEnd");
-    void processPass(cWScriptProcess* node) __asm__("cWScriptMan_processPass");
-    void startProcess(cWScriptProcess* obj) __asm__("cWScriptMan_startProcess");
-    void stopProcess(cWScriptProcess* obj) __asm__("cWScriptMan_stopProcess");
+    void removeProcess(cWScriptProcess* node);
+    void processStart(cWScriptProcess* node);
+    void processEnd(cWScriptProcess* node);
+    void processPass(cWScriptProcess* node);
+    void startProcess(cWScriptProcess* obj);
+    void stopProcess(cWScriptProcess* obj);
     void eventCollide(int value) __asm__("cWScriptMan_eventCollide");
-    void eventJump() __asm__("cWScriptMan_eventJump");
-    void eventLand() __asm__("cWScriptMan_eventLand");
-    void eventTrick(const tTrickNameDef* td) __asm__("cWScriptMan_eventTrick");
-    void eventWipeout() __asm__("cWScriptMan_eventWipeout");
-    void eventReset() __asm__("cWScriptMan_eventReset");
+    void eventJump();
+    void eventLand();
+    void eventTrick(const tTrickNameDef* td);
+    void eventWipeout();
+    void eventReset();
     int getScriptCode(int id) const __asm__("cWScriptMan_getScriptCode");
-    float getHeightCurr() __asm__("cWScriptMan_getHeightCurr");
-    void runScript(int* handle) __asm__("cWScriptMan_runScript");
-    void runScript1(int* handle, tInstanceRecord* inst) __asm__("cWScriptMan_runScript1");
-    bool isFunc(unsigned int idx, unsigned int value) const __asm__("cWScriptMan_isFunc");
-    void runFunc(unsigned int idx, unsigned int value) __asm__("cWScriptMan_runFunc");
-    void runGlobalScripts() __asm__("cWScriptMan_runGlobalScripts");
+    float getHeightCurr();
+    void runScript(int* handle);
+    void runScript1(int* handle, tInstanceRecord* inst);
+    bool isFunc(unsigned int idx, unsigned int value) const;
+    void runFunc(unsigned int idx, unsigned int value);
+    void runGlobalScripts();
     void doOnCollideScript(tCollideInfo* collideInfo, tIntersectInfo* intersectInfo, cBeing* obj)
         __asm__("cWScriptMan_doOnCollideScript");
-    bool hasOnFocusScript(tInstanceRecord* inst) const __asm__("cWScriptMan_hasOnFocusScript");
-    void doOnFocusScript(tInstanceRecord* inst) __asm__("cWScriptMan_doOnFocusScript");
-    bool hasOnLoseFocusScript(tInstanceRecord* inst) const __asm__("cWScriptMan_hasOnLoseFocusScript");
-    bool isFocusInstance(tInstanceRecord* obj) const __asm__("cWScriptMan_isFocusInstance");
-    void upFocusScript(tInstanceRecord* obj) __asm__("cWScriptMan_upFocusScript");
-    void downFocusScript(tInstanceRecord* obj) __asm__("cWScriptMan_downFocusScript");
-    void doOnLoseFocusScript(tInstanceRecord* inst) __asm__("cWScriptMan_doOnLoseFocusScript");
-    bool hasOnExpireScript(tInstanceRecord* inst) const __asm__("cWScriptMan_hasOnExpireScript");
-    void doOnExpireScript(tInstanceRecord* inst) __asm__("cWScriptMan_doOnExpireScript");
-    void doOnInitScript(tInstanceRecord* inst) __asm__("cWScriptMan_doOnInitScript");
-    bool hasOnFrameUpdateScript(tInstanceRecord* inst) __asm__("cWScriptMan_hasOnFrameUpdateScript");
-    void doOnFrameUpdateScript(tInstanceRecord* inst) __asm__("cWScriptMan_doOnFrameUpdateScript");
-    void gotoTask(unsigned int id) __asm__("cWScriptMan_gotoTask");
-    void advanceToTask(unsigned int id) __asm__("cWScriptMan_advanceToTask");
-    void doProcessCmd(unsigned int id, int kind) __asm__("cWScriptMan_doProcessCmd");
-    int doMissionCmd(unsigned int id, int cmd, int ctx) __asm__("cWScriptMan_doMissionCmd");
+    bool hasOnFocusScript(tInstanceRecord* inst) const;
+    void doOnFocusScript(tInstanceRecord* inst);
+    bool hasOnLoseFocusScript(tInstanceRecord* inst) const;
+    bool isFocusInstance(tInstanceRecord* obj) const;
+    void upFocusScript(tInstanceRecord* obj);
+    void downFocusScript(tInstanceRecord* obj);
+    void doOnLoseFocusScript(tInstanceRecord* inst);
+    bool hasOnExpireScript(tInstanceRecord* inst) const;
+    void doOnExpireScript(tInstanceRecord* inst);
+    void doOnInitScript(tInstanceRecord* inst);
+    bool hasOnFrameUpdateScript(tInstanceRecord* inst);
+    void doOnFrameUpdateScript(tInstanceRecord* inst);
+    void gotoTask(unsigned int id);
+    void advanceToTask(unsigned int id);
+    void doProcessCmd(unsigned int id, int kind);
+    int doMissionCmd(unsigned int id, int cmd, int ctx);
     void runScriptCode(void* obj, int data) __asm__("cWScriptMan_runScriptCode");
-    void runScriptCode1(cWScriptTask* obj, int scriptCode) __asm__("cWScriptMan_runScriptCode1");
-    void* getCurrentMission() __asm__("cWScriptMan_getCurrentMission");
-    int getCurrentTrick(int beingIndex, int which) const __asm__("cWScriptMan_getCurrentTrick");
-    void findMission(void* node) __asm__("cWScriptMan_findMission");
-    void updateMissionPoints(int points, int goal) __asm__("cWScriptMan_updateMissionPoints__FPvii");
-    void updateMissionCount(int count, int maxCount) __asm__("cWScriptMan_updateMissionCount__FPvii");
-    void updateMissionTicks(int ticks, int dir) __asm__("cWScriptMan_updateMissionTicks__FPvii");
-    void updateMissionHeight(int being, tInstanceRecord* src) __asm__("cWScriptMan_updateMissionHeight__FPviT0");
-    void startLocalMission() __asm__("cWScriptMan_startLocalMission");
-    bool previewLocalMission() __asm__("cWScriptMan_previewLocalMission");
-    void cancelPreviewLocalMission() __asm__("cWScriptMan_cancelPreviewLocalMission");
-    void cancelLocalMission() __asm__("cWScriptMan_cancelLocalMission");
-    void restartLocalMission() __asm__("cWScriptMan_restartLocalMission");
-    void quitLocalMission() __asm__("cWScriptMan_quitLocalMission");
-    void failActiveLocalMission() __asm__("cWScriptMan_failActiveLocalMission");
-    bool isProcessActive(cWScriptProcess* process) const __asm__("cWScriptMan_isProcessActive__FPvT0");
-    bool isLocalMissionActive() const __asm__("cWScriptMan_isLocalMissionActive");
-    void collectPool(unsigned int id, int size) __asm__("cWScriptMan_collectPool");
+    void runScriptCode1(cWScriptTask* obj, int scriptCode);
+    void* getCurrentMission();
+    int getCurrentTrick(int beingIndex, int which) const;
+    void findMission(void* node);
+    void updateMissionPoints(int points, int goal);
+    void updateMissionCount(int count, int maxCount);
+    void updateMissionTicks(int ticks, int dir);
+    void updateMissionHeight(int being, tInstanceRecord* src);
+    void startLocalMission();
+    bool previewLocalMission();
+    void cancelPreviewLocalMission();
+    void cancelLocalMission();
+    void restartLocalMission();
+    void quitLocalMission();
+    void failActiveLocalMission();
+    bool isProcessActive(cWScriptProcess* process) const;
+    bool isLocalMissionActive() const;
+    void collectPool(unsigned int id, int size);
     void collect(int rider, unsigned int id, int instId) __asm__("cWScriptMan_collect");
-    int collectCount(unsigned int id) __asm__("cWScriptMan_collectCount");
+    int collectCount(unsigned int id);
     void collectInst(int id, unsigned int* instIds, int size) __asm__("cWScriptMan_collectInst");
-    void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cWScriptMan_writeToReplayFrame");
-    void writeReplayProcessList(const cProcessList& list, cReplayFramePtr* stream)
-        __asm__("cWScriptMan_writeReplayProcessList");
-    void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cWScriptMan_readFromReplayFrame");
-    void readReplayProcessList(cProcessList& list, cReplayFramePtr* stream)
-        __asm__("cWScriptMan_readReplayProcessList");
+    void writeToReplayFrame(cReplayFramePtr* stream);
+    void writeReplayProcessList(const cProcessList& list, cReplayFramePtr* stream);
+    void readFromReplayFrame(cReplayFramePtr* stream);
+    void readReplayProcessList(cProcessList& list, cReplayFramePtr* stream);
     void setTrickDef(tTrickNameDef* trickDef) __asm__("cWScriptMan_setTrickDef");
-    int isPointsEnabled() __asm__("cWScriptMan_isPointsEnabled");
-    int getNumPointsCurr() __asm__("cWScriptMan_getNumPointsCurr");
-    int getNumPointsGoal() __asm__("cWScriptMan_getNumPointsGoal");
-    int isCountEnabled() __asm__("cWScriptMan_isCountEnabled");
-    int getCountCurr() __asm__("cWScriptMan_getCountCurr");
-    int getCountMax() __asm__("cWScriptMan_getCountMax");
-    int isClockEnabled() __asm__("cWScriptMan_isClockEnabled");
-    int getClockTicksCurr() __asm__("cWScriptMan_getClockTicksCurr");
-    int getClockDir() __asm__("cWScriptMan_getClockDir");
-    int isHeightEnabled() __asm__("cWScriptMan_isHeightEnabled");
-    int isTrickEnabled() __asm__("cWScriptMan_isTrickEnabled");
-    void setLocalMissionId(unsigned int missionId) __asm__("cWScriptMan_setLocalMissionId");
-    int getLocalMissionId() const __asm__("cWScriptMan_getLocalMissionId");
-    tInstanceRecord* getInst() __asm__("cWScriptMan_getInst");
-    tCollideInfo* getCollideInfo() __asm__("cWScriptMan_getCollideInfo");
-    tIntersectInfo* getIntersectInfo() __asm__("cWScriptMan_getIntersectInfo");
-    void setInst(tInstanceRecord* inst) __asm__("cWScriptMan_setInst");
-    luno_cLunoTable* getGlobalTable(int sectionId) __asm__("cWScriptMan_getGlobalTable");
-    cWScriptTask* getCurrentTask() __asm__("cWScriptMan_getCurrentTask");
-    void setCurrentTask(cWScriptTask* task) __asm__("cWScriptMan_setCurrentTask");
-    cWScriptProcess* getCurrentProcess() __asm__("cWScriptMan_getCurrentProcess");
-    bool isMenuQueueReady() __asm__("cWScriptMan_isMenuQueueReady");
-    void popMenuQueueEntry() __asm__("cWScriptMan_popMenuQueueEntry");
-    tMissionMenuQueueEntry* getMenuQueueEntry() __asm__("cWScriptMan_getMenuQueueEntry");
-    void init() __asm__("cWScriptMan_init");
-    void purgeGlobalTables() __asm__("cWScriptMan_purgeGlobalTables");
-    void rebuildGlobalTables() __asm__("cWScriptMan_rebuildGlobalTables");
-    void activeSection(unsigned int section) __asm__("cWScriptMan_activeSection");
-    void setupMissions() __asm__("cWScriptMan_setupMissions");
-    void updateWorld() __asm__("cWScriptMan_updateWorld");
-    void purgeMissions() __asm__("cWScriptMan_purgeMissions");
-    void purgeSection(unsigned int section) __asm__("cWScriptMan_purgeSection");
-    void unloadSection(unsigned int i) __asm__("cWScriptMan_unloadSection");
-    void initMissions() __asm__("cWScriptMan_initMissions");
-    void processLocalMissionCmd() __asm__("cWScriptMan_processLocalMissionCmd");
-    void update() __asm__("cWScriptMan_update");
-    void render() __asm__("cWScriptMan_render__FPv");
-    void* loadSection(unsigned int section) __asm__("cWScriptMan_loadSection__FPv");
-    void* allocateGlobalTable(unsigned int i) __asm__("cWScriptMan_allocateGlobalTable");
-    void updateMissionTrick(const tTrickNameDef& src) __asm__("cWScriptMan_updateMissionTrick");
-    static int getTheWScriptMan() __asm__("cWScriptMan_getTheWScriptMan");
+    int isPointsEnabled();
+    int getNumPointsCurr();
+    int getNumPointsGoal();
+    int isCountEnabled();
+    int getCountCurr();
+    int getCountMax();
+    int isClockEnabled();
+    int getClockTicksCurr();
+    int getClockDir();
+    int isHeightEnabled();
+    int isTrickEnabled();
+    void setLocalMissionId(unsigned int missionId);
+    int getLocalMissionId() const;
+    tInstanceRecord* getInst();
+    tCollideInfo* getCollideInfo();
+    tIntersectInfo* getIntersectInfo();
+    void setInst(tInstanceRecord* inst);
+    luno_cLunoTable* getGlobalTable(int sectionId);
+    cWScriptTask* getCurrentTask();
+    void setCurrentTask(cWScriptTask* task);
+    cWScriptProcess* getCurrentProcess();
+    bool isMenuQueueReady();
+    void popMenuQueueEntry();
+    tMissionMenuQueueEntry* getMenuQueueEntry();
+    void init();
+    void purgeGlobalTables();
+    void rebuildGlobalTables();
+    void activeSection(unsigned int section);
+    void setupMissions();
+    void updateWorld();
+    void purgeMissions();
+    void purgeSection(unsigned int section);
+    void unloadSection(unsigned int i);
+    void initMissions();
+    void processLocalMissionCmd();
+    void update();
+    void render();
+    void* loadSection(unsigned int section);
+    void* allocateGlobalTable(unsigned int i);
+    void updateMissionTrick(const tTrickNameDef& src);
+    static int getTheWScriptMan();
 
     static cWScriptMan* TheWScriptMan __asm__("cWScriptMan_TheWScriptMan");
 };

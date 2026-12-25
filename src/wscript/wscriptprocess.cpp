@@ -14,7 +14,7 @@
 #include "bx/memnew.h"
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_cWScriptProcess);
+INCLUDE_ASM("wscript/wscriptprocess", __15cWScriptProcessP11cWScriptManiPC19tWScriptProcessData);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int value, int size);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -79,14 +79,14 @@ cWScriptProcess::~cWScriptProcess()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_update);
+INCLUDE_ASM("wscript/wscriptprocess", update__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Updates a running script process for one frame: its current task first, then the process itself.
  *
  * State kTaskState_Start becomes kTaskState_Update and falls through; in kTaskState_Update the running task (when
- * RunningTask is below NumTasks) gets its virtual update (cWScriptTask_update), and if the state is still
- * kTaskState_Update afterwards the process's virtual processUpdate runs. Other states do nothing. cWScriptMan_update
+ * RunningTask is below NumTasks) gets its virtual update (cWScriptTask::update), and if the state is still
+ * kTaskState_Update afterwards the process's virtual processUpdate runs. Other states do nothing. cWScriptMan::update
  * calls it for every active process.
  */
 void cWScriptProcess::update()
@@ -113,7 +113,7 @@ void cWScriptProcess::update()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_dispatchProcessEvent);
+INCLUDE_ASM("wscript/wscriptprocess", dispatchProcessEvent__15cWScriptProcessRC13tWScriptEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -123,7 +123,7 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_dispatchProcessEvent);
  * virtuals eventOnCollide, OnJump, OnLand, OnTrick, OnWipeout, OnReset, OnCollect, OnEvent1, OnEvent2, OnEvent3
  * (vtable slots 7-16). For a trick (kWSEvent_Trick) the manager's (+0x10)
  * TrickDef (+0x29C) points at the event's data (+0x4) during the call and is cleared after. Other ids are ignored.
- * cWScriptMan_update calls it for events flagged 0x20000.
+ * cWScriptMan::update calls it for events flagged 0x20000.
  *
  * @param vmsg  the event (id halfword at +0x0, data from +0x4)
  */
@@ -168,7 +168,7 @@ void cWScriptProcess::dispatchProcessEvent(const tWScriptEvent& vmsg)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_getRunningTaskId);
+INCLUDE_ASM("wscript/wscriptprocess", getRunningTaskId__C15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Returns the id of the task the world-script process is running.
@@ -189,13 +189,13 @@ unsigned int cWScriptProcess::getRunningTaskId() const
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_dispatchTaskEvent);
+INCLUDE_ASM("wscript/wscriptprocess", dispatchTaskEvent__15cWScriptProcessRC13tWScriptEvent);
 #ifdef SKIP_ASM
 /**
  * Passes a task event to the process's current task (RunningTask) through its virtual slot 3
- * (cWScriptTask_dispatchTaskEvent), if the index is below the task count (NumTasks).
+ * (cWScriptTask::dispatchTaskEvent), if the index is below the task count (NumTasks).
  *
- * cWScriptMan_update calls it for events flagged 0x10000.
+ * cWScriptMan::update calls it for events flagged 0x10000.
  *
  * @param event  the event (its address)
  */
@@ -209,7 +209,7 @@ void cWScriptProcess::dispatchTaskEvent(const tWScriptEvent& event)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnCollide);
+INCLUDE_ASM("wscript/wscriptprocess", eventOnCollide__15cWScriptProcess);
 #ifdef SKIP_ASM
 extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
 
@@ -229,7 +229,7 @@ void cWScriptProcess::eventOnCollide()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnJump);
+INCLUDE_ASM("wscript/wscriptprocess", eventOnJump__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Runs the world script process's on-jump script.
@@ -247,7 +247,7 @@ void cWScriptProcess::eventOnJump()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnLand);
+INCLUDE_ASM("wscript/wscriptprocess", eventOnLand__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Runs the world script process's on-land script.
@@ -265,7 +265,7 @@ void cWScriptProcess::eventOnLand()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnTrick);
+INCLUDE_ASM("wscript/wscriptprocess", eventOnTrick__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Runs the world script process's on-trick script.
@@ -283,7 +283,7 @@ void cWScriptProcess::eventOnTrick()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnWipeout);
+INCLUDE_ASM("wscript/wscriptprocess", eventOnWipeout__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Runs the world script process's on-wipeout script.
@@ -301,7 +301,7 @@ void cWScriptProcess::eventOnWipeout()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnReset);
+INCLUDE_ASM("wscript/wscriptprocess", eventOnReset__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Runs the world script process's on-reset script.
@@ -319,7 +319,7 @@ void cWScriptProcess::eventOnReset()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnCollect);
+INCLUDE_ASM("wscript/wscriptprocess", eventOnCollect__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Runs the world script process's on-collect script.
@@ -337,7 +337,7 @@ void cWScriptProcess::eventOnCollect()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnEvent1);
+INCLUDE_ASM("wscript/wscriptprocess", eventOnEvent1__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Runs the world script process's on-event 1 script.
@@ -355,7 +355,7 @@ void cWScriptProcess::eventOnEvent1()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnEvent2);
+INCLUDE_ASM("wscript/wscriptprocess", eventOnEvent2__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Runs the world script process's on-event 2 script.
@@ -373,7 +373,7 @@ void cWScriptProcess::eventOnEvent2()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnEvent3);
+INCLUDE_ASM("wscript/wscriptprocess", eventOnEvent3__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Runs the world script process's on-event 3 script.
@@ -391,7 +391,7 @@ void cWScriptProcess::eventOnEvent3()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_processStart);
+INCLUDE_ASM("wscript/wscriptprocess", processStart__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Starts a world-script process: gives it a fresh local table, runs its start script and starts its first task.
@@ -418,7 +418,7 @@ void cWScriptProcess::processStart()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_processUpdate);
+INCLUDE_ASM("wscript/wscriptprocess", processUpdate__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Runs the world script process's per-frame update script.
@@ -436,15 +436,15 @@ void cWScriptProcess::processUpdate()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_processEnd);
+INCLUDE_ASM("wscript/wscriptprocess", processEnd__15cWScriptProcess);
 #ifdef SKIP_ASM
-extern "C" void cWScriptProcess_end(cWScriptProcess* self);
+extern "C" void end__15cWScriptProcess(cWScriptProcess* self);
 
 /**
  * Runs the world script process's end script and ends the process.
  *
  * Sets the state (+0x0) to 3, runs the script code at +0x30 through cWScriptMan_runScriptCode when there is one and
- * calls cWScriptProcess_end.
+ * calls cWScriptProcess::end.
  */
 void cWScriptProcess::processEnd()
 {
@@ -458,7 +458,7 @@ void cWScriptProcess::processEnd()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_end);
+INCLUDE_ASM("wscript/wscriptprocess", end__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Ends a world-script process: marks it ended, takes it off the running list and deletes its local table.
@@ -477,15 +477,15 @@ void cWScriptProcess::end()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_processComplete);
+INCLUDE_ASM("wscript/wscriptprocess", processComplete__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Completes a world-script process if its manager still has it on the running list.
  *
- * cWScriptMan_isProcessActive() looks for a process with the same id (+0x20) on the running list; when there is one,
- * this calls its virtual processEnd, which for cWScriptProcess (cWScriptProcess_processEnd) sets the state to 3, runs
- * the script at +0x30 and calls cWScriptProcess_end(). The task stepper cWScriptProcess_endTask calls it after the last
- * task.
+ * cWScriptMan::isProcessActive() looks for a process with the same id (+0x20) on the running list; when there is one,
+ * this calls its virtual processEnd, which for cWScriptProcess (cWScriptProcess::processEnd) sets the state to 3, runs
+ * the script at +0x30 and calls cWScriptProcess::end(). The task stepper cWScriptProcess::endTask calls it after the
+ * last task.
  */
 void cWScriptProcess::processComplete()
 {
@@ -496,7 +496,7 @@ void cWScriptProcess::processComplete()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_endTask);
+INCLUDE_ASM("wscript/wscriptprocess", endTask__15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Ends the process's current task and moves on to the next.
@@ -523,14 +523,14 @@ void cWScriptProcess::endTask()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_gotoTask);
+INCLUDE_ASM("wscript/wscriptprocess", gotoTask__15cWScriptProcessUi);
 #ifdef SKIP_ASM
 /**
  * Jumps a script process to the task with id @p id: aborts the current task and starts that one.
  *
  * Finds the first of the task count (+0x4) tasks whose id (+0x4) is @p id; marks the current task (index +0x8, when
- * valid) aborted (state 3), makes the found task current and calls its virtual slot 4 (cWScriptTask_taskStart). An
- * unknown id does nothing (On Tour asserts instead). cWScriptMan_gotoTask calls it on the manager's current process.
+ * valid) aborted (state 3), makes the found task current and calls its virtual slot 4 (cWScriptTask::taskStart). An
+ * unknown id does nothing (On Tour asserts instead). cWScriptMan::gotoTask calls it on the manager's current process.
  *
  * @param id  the task id to go to
  */
@@ -551,14 +551,14 @@ void cWScriptProcess::gotoTask(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_advanceToTask);
+INCLUDE_ASM("wscript/wscriptprocess", advanceToTask__15cWScriptProcessUi);
 #ifdef SKIP_ASM
 /**
  * Advances a script process to the task with id @p id: ends the current task and starts that one.
  *
- * Like cWScriptProcess_gotoTask, but the current task (index +0x8, when valid) is ended normally through its virtual
- * slot 6 (cWScriptTask_taskEnd) instead of being aborted; the found task becomes current and gets slot 4
- * (cWScriptTask_taskStart). An unknown id does nothing. cWScriptMan_advanceToTask calls it on the manager's current
+ * Like cWScriptProcess::gotoTask, but the current task (index +0x8, when valid) is ended normally through its virtual
+ * slot 6 (cWScriptTask::taskEnd) instead of being aborted; the found task becomes current and gets slot 4
+ * (cWScriptTask::taskStart). An unknown id does nothing. cWScriptMan::advanceToTask calls it on the manager's current
  * process.
  *
  * @param id  the task id to advance to
@@ -595,17 +595,17 @@ int cWScriptProcess::getScriptCode(int id) const
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_writeToReplayFrame);
+INCLUDE_ASM("wscript/wscriptprocess", writeToReplayFrame__15cWScriptProcessP15cReplayFramePtr);
 #ifdef SKIP_ASM
-extern "C" int cWScriptCache_getScriptBase(void* map, int id);
+extern "C" int getScriptBase__C13cWScriptCacheUi(void* map, int id);
 
 /**
  * Writes a script process's state to a replay frame.
  *
  * Writes the first 0x10 bytes (state, task count, current task index, +0xC) with the frame's first virtual, gets the
- * section's script base with cWScriptCache_getScriptBase (cWorld_m_pTheWorld's cache, section +0x24), writes whether
+ * section's script base with cWScriptCache::getScriptBase (cWorld_m_pTheWorld's cache, section +0x24), writes whether
  * the process has a local table (+0x1C) and, if so, the table with luno_cLunoTable_writeToReplayFrame against that
- * base, then each task with cWScriptTask_writeToReplayFrame. cWScriptMan_writeReplayProcessList calls it for each
+ * base, then each task with cWScriptTask::writeToReplayFrame. cWScriptMan::writeReplayProcessList calls it for each
  * process in a list.
  *
  * @param stream  the replay frame
@@ -613,7 +613,7 @@ extern "C" int cWScriptCache_getScriptBase(void* map, int id);
 void cWScriptProcess::writeToReplayFrame(cReplayFramePtr* stream)
 {
     stream->write((const char*)&State, 0x10);
-    int x = cWScriptCache_getScriptBase(cWorld_m_pTheWorld->m_pWScriptCache, (int)SectionId);
+    int x = getScriptBase__C13cWScriptCacheUi(cWorld_m_pTheWorld->m_pWScriptCache, (int)SectionId);
     int has = Local != 0;
     stream->write((const char*)&has, 4);
     if (has) {
@@ -627,23 +627,23 @@ void cWScriptProcess::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_readFromReplayFrame);
+INCLUDE_ASM("wscript/wscriptprocess", readFromReplayFrame__15cWScriptProcessP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
- * Reads a script process's state back from a replay frame (the reverse of cWScriptProcess_writeToReplayFrame).
+ * Reads a script process's state back from a replay frame (the reverse of cWScriptProcess::writeToReplayFrame).
  *
  * Reads the first 0x10 bytes with the frame's second virtual, gets the section's script base, destroys any local
  * table (+0x1C, delete) and clears it, reads the has-table flag and, if set, allocates a new 4-byte
  * "ProcessLocalTable" cLunoTable (constructed with 8) and fills it with luno_cLunoTable_readFromReplayFrame, then
- * reads each task with cWScriptTask_readFromReplayFrame. cWScriptMan_readReplayProcessList calls it for each process in
- * a list.
+ * reads each task with cWScriptTask::readFromReplayFrame. cWScriptMan::readReplayProcessList calls it for each process
+ * in a list.
  *
  * @param stream  the replay frame
  */
 void cWScriptProcess::readFromReplayFrame(cReplayFramePtr* stream)
 {
     stream->read((char*)&State, 0x10);
-    int x = cWScriptCache_getScriptBase(cWorld_m_pTheWorld->m_pWScriptCache, (int)SectionId);
+    int x = getScriptBase__C13cWScriptCacheUi(cWorld_m_pTheWorld->m_pWScriptCache, (int)SectionId);
     delete Local;
     Local = 0;
     int has;

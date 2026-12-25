@@ -144,7 +144,7 @@ extern "C" char* cBECharacterInterface_getShortName(void* ci, int id) __asm__("g
 extern "C" void func_00391CB0(void* self, float x, float y, const char* str) __asm__("text__5cFontffPCc");
 extern "C" char* func_00392430(void* f, const char* str, char* dst, int max, float sx, float width) __asm__("cFont_textSmartLimit");
 extern "C" void func_00392908(void* font, float x, float y, const char* str) __asm__("centertext__5cFontffPCc");
-extern "C" float func_00309BA8(void* mission) __asm__("cWScriptMan_getHeightCurr");
+extern "C" float func_00309BA8(void* mission) __asm__("getHeightCurr__11cWScriptMan");
 extern "C" float func_0021E750(void* self, int align, int flags, float pos, float size, float scale) __asm__("cOVStateHUD1P_calcElemPosX");
 extern "C" float func_0021E7A8(void* self, int align, float pos, float size, float scale) __asm__("calcElemPosY__13cOVStateHUD1Piifff");
 extern "C" void func_0020EDA0(void* trophy, void* rider) __asm__("renderTracker__9cHUDRadarP6cRider");

@@ -150,7 +150,7 @@ extern void* cWScriptMan_TheWScriptMan;
  * Takes the script event object out of use: runs its abort world scripts, stops its sounds and clears its event state.
  *
  * After the base cScriptObject::OnEndObjectUse (one use less): runs each recorded abort world script (+0x1C, On
- * Tour mAbortWorldScripts: hash, world section; count +0xEC, mNumAbortWorldScripts) with cWScriptMan_runFunc; when
+ * Tour mAbortWorldScripts: hash, world section; count +0xEC, mNumAbortWorldScripts) with cWScriptMan::runFunc; when
  * speech was triggered (+0xF0, mHasTriggeredSpeechEvents) calls func_002A1BD0 on the audio interface; stops each of the
  * 4 sound slots (+0xBC, mSounds) holding a handle (cBankMonitor_BANKMONITOR_StopHandle on the audio system's bank
  * monitor) and resets all four (handle -1, end flag 0, sound ID -1). When the entity's game-event frame
@@ -245,7 +245,7 @@ struct sSeCmd_08E8 {
  * transport section (cSSXScriptEngine::GetTransportWorldSectionID) when the script header's first byte
  * (GetSSXScriptHeader on the entity's player) is set, else the section of the BE new-race location
  * (cSectionMan_getWorldSectionIDFromBELocationID). Then: - each world script event runs with
- * cWScriptMan_runFunc(section, event ID); its abort-script hash, unless kNoScriptHashID (no script), is recorded once
+ * cWScriptMan::runFunc(section, event ID); its abort-script hash, unless kNoScriptHashID (no script), is recorded once
  * per (hash, section) in mAbortWorldScripts (count mNumAbortWorldScripts); - event bit 8 clears and bit 4 sets the
  * render-state flag cRenderStateMan::m_indoor; - each music event (kMusicEventID_None skipped) goes to
  * cSSXAudio::HandleMusicEvent on the audio interface; each speech event goes to cSSXAudio::PlayScriptSpeechEvent and

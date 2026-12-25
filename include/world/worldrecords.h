@@ -7,7 +7,7 @@
 // place by cChunkResolve / cPS2ChunkResolve (src/world/worldview.cpp: resolveModel, resolveModelHeirarchy,
 // resolveMesh, resolveMaterial, resolveAnimation, resolveChannel, resolveSpline, resolveParticleModel,
 // resolveParticleInstance, resolveCollideModel; offsets of -1 become 0 or t4mat_Identity, other offsets become
-// pointers into the record), and by cWScriptCacheEntry_resolve for the collide and spline records.
+// pointers into the record), and by cWScriptCacheEntry::resolve for the collide and spline records.
 //
 // Names and member order are SSX On Tour's (PSP DWARF: tModelRecord : tModelRecord_PSP, tMeshRecord_PSP,
 // _tPSPSplineRecord, _tPSPSplineSegment, ...; the ...ID members there are unions of a pointer and an offset, written
@@ -230,11 +230,11 @@ struct tSplineRecord {
     unsigned int m_RID;             // 0x00 [O] tResourceID; [U] cRailslideMotion::step stores it as the rail's SplineID
     tf3Vector m_fvMin;              // 0x04 [O]; [U] cSpline::isVisible culls the box m_fvMin .. m_fvMax (w = 1)
     tf3Vector m_fvMax;              // 0x10 [O]; [U] ditto
-    int m_iFlags;                   // 0x1C [O]; [U] cWScriptCacheEntry_resolve stores it (tSplineData::Flags); the
+    int m_iFlags;                   // 0x1C [O]; [U] cWScriptCacheEntry::resolve stores it (tSplineData::Flags); the
                                     //      spline queries test m_Parent->m_iFlags
     int m_iNumSegments;             // 0x20 [O]; [U] resolveSpline, cSpline::draw, cPS2ChunkResolve::resolve / unresolve
     tSplineSegmentRecord* m_HeaderSeg; // 0x24 [O] tSplineSegmentID; [U] resolveSpline fixes it up; the same walks
-    int m_eSurfaceType;             // 0x28 [O]; [U] cWScriptCacheEntry_resolve stores it (tSplineData::SurfaceType);
+    int m_eSurfaceType;             // 0x28 [O]; [U] cWScriptCacheEntry::resolve stores it (tSplineData::SurfaceType);
                                     //      intersect_staticSplineSegmentIntersect reads owner +0x28
     char unk_02C[0x4];              // 0x2C [O] m_PadBytes
 };
@@ -434,23 +434,23 @@ CHECK_SIZE(tCollideSurface, 0xC);
 // tCollideRecord::Method. [P] the July 2003 preview's world.cpp asserts "Method == CR_Polygon" and "Method ==
 // CR_SphereTree" (names); [U] intersect_instanceIntersect tests a CR_Polygon mesh with cWorldIntersectType::IsMeshInt,
 // a CR_SphereTree mesh through the query's IsSphTreeInt and a CR_Box mesh (name ours) only against its bounding box
-// (IsBoxInt); cWScriptCacheEntry_resolve resolves a collide model for 1 and 3 only.
+// (IsBoxInt); cWScriptCacheEntry::resolve resolves a collide model for 1 and 3 only.
 enum tCollideMethod { CR_Polygon = 1, CR_Box = 2, CR_SphereTree = 3 };
 
 // An instance's collision record (On Tour tCollideRecord, 0x10). tInstanceRecord::m_pCollideRecord points here
-// (cWScriptCacheEntry_resolve stores it from the script file's CollideRecordEntryTable). Retail reads a 12-byte
+// (cWScriptCacheEntry::resolve stores it from the script file's CollideRecordEntryTable). Retail reads a 12-byte
 // per-mesh table right after the record (+0x10 + 12 * mesh): Surfaces, a GNU zero-length array, so the size stays 0x10.
 struct tCollideRecord {
-    int Method;                     // 0x0 [O]; [P] "->Method == CR_Polygon"; [U] cWScriptCacheEntry_resolve resolves
+    int Method;                     // 0x0 [O]; [P] "->Method == CR_Polygon"; [U] cWScriptCacheEntry::resolve resolves
                                     //      the model for methods 1 and 3; the terrain / static queries test it
     int InitFlags;                  // 0x4 [O] InitFlags (Method 0x0 and InstanceScriptId 0x8 confirm the layout);
                                     //     [U] cPS2ChunkResolve::resolveInstance builds the instance's m_iFlags from its
                                     //     high half (the dummy record's; view cPS2ChunkResolve_resolveInstance_sView f4).
                                     //     [Renamed from unk_004 by lstruct L2.]
-    unsigned int InstanceScriptId;  // 0x8 [O] tResourceID InstanceScriptId; [U] cWScriptCacheEntry_getWScriptHeaderId:
+    unsigned int InstanceScriptId;  // 0x8 [O] tResourceID InstanceScriptId; [U] cWScriptCacheEntry::getWScriptHeaderId:
                                     //     -1 = none, else its UID (high 24 bits) picks the InstanceScriptData row
     union {
-        tCollideModelRecord* CollideModel; // 0xC [O]; [P] "->CollideModel"; [U] cWScriptCacheEntry_resolve stores the
+        tCollideModelRecord* CollideModel; // 0xC [O]; [P] "->CollideModel"; [U] cWScriptCacheEntry::resolve stores the
                                     //      resolved model (or 0); cWorld::getSphereTreeInfo / getPolyModelInfo read it
         unsigned int CollideModelRID; // 0xC [O]; [U] the model's resource id before the fix-up (resolved with type 100)
     };

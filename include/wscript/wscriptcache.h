@@ -22,15 +22,15 @@ struct tWScriptTaskData;        // [O] 0x38 (laid out below)
 // One instance's event scripts in a section's script file (On Tour tWScriptInstanceData, 0x18).
 // A world-script process's data in the resolved script file (On Tour struct tWScriptProcessData, 0x40; same offsets;
 // the base of tWScriptMissionData, 0x54). [O] On Tour's cWScriptProcess(cWScriptMan*, unsigned int sectionId, const
-// tWScriptProcessData* data); [U] cWScriptProcess_cWScriptProcess (src/wscript/wscriptprocess.cpp, view sDef_307598):
+// tWScriptProcessData* data); [U] cWScriptProcess::cWScriptProcess (src/wscript/wscriptprocess.cpp, view sDef_307598):
 // ProcessId -> ProcessId, NumTasks -> NumTasks and the Tasks new[] count, the 0x38-byte task records at TaskData to
-// cWScriptTask_initTask, the script ids through cWScriptMan_getScriptCode.
+// cWScriptTask::initTask, the script ids through cWScriptMan_getScriptCode.
 struct tWScriptProcessData {
     unsigned int ProcessId;         // 0x00 [O]; [U] -> cWScriptProcess::ProcessId
     int NumTasks;                   // 0x04 [O]; [U] -> NumTasks; the new[] count
     union {                         // 0x08 [O] On Tour's anonymous union { TaskData, TaskDataOff } (its member names
                                     //      from the DWARF entry's children)
-        tWScriptTaskData* TaskData; // [O]; [U] the NumTasks task records (0x38 each) handed to cWScriptTask_initTask
+        tWScriptTaskData* TaskData; // [O]; [U] the NumTasks task records (0x38 each) handed to cWScriptTask::initTask
         int TaskDataOff;            // [O] the file offset the load turns into TaskData
     };
     unsigned int ProcessScriptId[3]; // 0x0C [O] tResourceID[3]; [U] -> ProcessScriptCode[i] (getScriptCode)
@@ -60,7 +60,7 @@ CHECK_SIZE(tWScriptTaskData, 0x38);
 
 // A world-script mission's data (On Tour tWScriptMissionData, 0x54: a tWScriptProcessData plus the mission's script
 // ids and scope). [O] the name, base and size; [U] cWorld::getMissionScripts returns a section's records and
-// cWScriptMan_setupMissions steps them 0x54 apart; cWScriptMission_cWScriptMission (src/wscript/wscriptmission.cpp)
+// cWScriptMan::setupMissions steps them 0x54 apart; cWScriptMission::cWScriptMission (src/wscript/wscriptmission.cpp)
 // reads the
 // members below; resolve's view sRec54_CCD8.
 struct tWScriptMissionData : tWScriptProcessData {
@@ -86,7 +86,7 @@ enum eWScriptInstanceScript {
 };
 
 struct tWScriptInstanceData {
-    unsigned int EventScriptId[6];  // 0x00 [O] tResourceID[6]; [U] cWScriptCacheEntry_getWScriptHeaderId returns
+    unsigned int EventScriptId[6];  // 0x00 [O] tResourceID[6]; [U] cWScriptCacheEntry::getWScriptHeaderId returns
                                     //      InstanceScriptData[slot].EventScriptId[entry] (0x18 stride)
 };
 
@@ -94,8 +94,8 @@ CHECK_OFFSET(tWScriptInstanceData, EventScriptId, 0x00);
 CHECK_SIZE(tWScriptInstanceData, 0x18);
 
 // One entry of the script file's script table (On Tour tWScriptScriptHeader, 4 bytes; its member's name is lost).
-// [U] cWScriptCacheEntry_resolve adds the file's base to each entry (a file offset, then a pointer);
-// cWScriptCacheEntry_getWScriptScript returns entry i as the script's code.
+// [U] cWScriptCacheEntry::resolve adds the file's base to each entry (a file offset, then a pointer);
+// cWScriptCacheEntry::getWScriptScript returns entry i as the script's code.
 struct tWScriptScriptHeader {
     int ScriptCode;                 // 0x0 (name ours) [U] the script's code: an offset in the file until resolve
 };
@@ -105,7 +105,7 @@ CHECK_SIZE(tWScriptScriptHeader, 0x4);
 
 // One spline's script settings (On Tour tSplineData, 4 bytes).
 struct tSplineData {
-    short Flags;                    // 0x0 [O]; [U] cWScriptCacheEntry_resolve builds the spline record's m_iFlags
+    short Flags;                    // 0x0 [O]; [U] cWScriptCacheEntry::resolve builds the spline record's m_iFlags
                                     //      from it
     short SurfaceType;              // 0x2 [O]; [U] resolve stores it (sign-extended) in the spline's m_eSurfaceType
 };
@@ -122,7 +122,7 @@ struct tCollideRecordHandle {
 CHECK_SIZE(tCollideRecordHandle, 0x2);
 
 // A collide-record table entry (On Tour union tCollideRecordEntry, 4 bytes): an offset from CollideRecords in the
-// file, a pointer after cWScriptCacheEntry_resolve.
+// file, a pointer after cWScriptCacheEntry::resolve.
 union tCollideRecordEntry {
     tCollideRecord* Record;         // [O]; [U] resolve stores CollideRecords + offset; the handle loop reads it
     int RecordOffset;               // [O]; [U] the offset before the fix-up
@@ -132,10 +132,11 @@ CHECK_SIZE(tCollideRecordEntry, 0x4);
 
 // A world section's script file (On Tour tScriptFileHeader, 0x5C): the header of the "WScriptFile" buffer that
 // cWScriptCacheEntry::mpScriptHeader points at. The pointer members are offsets from the header in the file;
-// cWScriptCacheEntry_resolve turns the ten of them into pointers once the cookie and the world checksum match. Union
+// cWScriptCacheEntry::resolve turns the ten of them into pointers once the cookie and the world checksum match. Union
 // member names from the prx DIEs (types.json drops them).
 struct tScriptFileHeader {
-    // The file's cookie halfword (name ours). [U] cWScriptCacheEntry_resolve drops a file whose first halfword differs.
+    // The file's cookie halfword (name ours). [U] cWScriptCacheEntry::resolve drops a file whose first halfword
+    // differs.
     enum { kCookie = 0x1000 };
     char Cookie[4];                 // 0x00 [O]; [U] resolve checks the first halfword against kCookie (0x1000)
     char unk_004[0x8];              // 0x04 [O] char Coldfusion[4], char ScriptCookie[4]
@@ -216,14 +217,14 @@ CHECK_OFFSET(tScriptFileHeader, NumSplineData, 0x54);
 CHECK_OFFSET(tScriptFileHeader, SplineData, 0x58);
 CHECK_SIZE(tScriptFileHeader, 0x5C);
 
-// One world section's cached script (cWScriptCache::mpCache, one per section). Size 0xC [R]: cWScriptCache_init
+// One world section's cached script (cWScriptCache::mpCache, one per section). Size 0xC [R]: cWScriptCache::init
 // allocates the array with a 0xC stride (behind a 0x10-byte count header) and constructs each entry
-// (cWScriptCacheEntry_cWScriptCacheEntry: mState 0, mAsyncHandle -1, no header). Member names are EA's ([O]); every
+// (cWScriptCacheEntry::cWScriptCacheEntry: mState 0, mAsyncHandle -1, no header). Member names are EA's ([O]); every
 // retail access through `this` in its 13 methods falls on a member start.
 struct tInstanceRecord;
 
 // A cached section script's state (cWScriptCacheEntry::mState; names ours). [R] the ctor stores 0; [U]
-// cWScriptCacheEntry_load stores 1 (loading), or 2 when the async load could not start; resolve stores 3 once the file
+// cWScriptCacheEntry::load stores 1 (loading), or 2 when the async load could not start; resolve stores 3 once the file
 // is fixed up (or there is none); cWScriptMan's isFocusInstance / upFocusScript want 3, rebuildGlobalTables 2 or more.
 enum eWScriptCacheState {
     kWSCacheState_Empty = 0,
@@ -240,25 +241,24 @@ struct cWScriptCacheEntry {
     tScriptFileHeader* mpScriptHeader; // 0x008 [O]; [R] ctor 0
 
     // Methods bound to their retail symbols by asm labels.
-    void load1(int index, int value) __asm__("cWScriptCacheEntry_load1");
-    void resolve(cWorld* world, unsigned int index) __asm__("cWScriptCacheEntry_resolve");
-    unsigned int getWScriptHeaderId(const tInstanceRecord* inst, int entry) const
-        __asm__("cWScriptCacheEntry_getWScriptHeaderId");
-    int getWScriptScript(unsigned int i) const __asm__("cWScriptCacheEntry_getWScriptScript");
-    int getNumGlobalScripts() const __asm__("cWScriptCacheEntry_getNumGlobalScripts");
-    int getGlobalScripts() const __asm__("cWScriptCacheEntry_getGlobalScripts");
-    int getNumProcessScripts() const __asm__("cWScriptCacheEntry_getNumProcessScripts");
-    int getProcessScripts() const __asm__("cWScriptCacheEntry_getProcessScripts");
-    int getNumMissionScripts() const __asm__("cWScriptCacheEntry_getNumMissionScripts");
-    int getMissionScripts() const __asm__("cWScriptCacheEntry_getMissionScripts");
-    void load(const cBXString& fileName) __asm__("cWScriptCacheEntry_load");
-    void unload() __asm__("cWScriptCacheEntry_unload");
+    void load1(int index, int value);
+    void resolve(cWorld* world, unsigned int index);
+    unsigned int getWScriptHeaderId(const tInstanceRecord* inst, int entry) const;
+    int getWScriptScript(unsigned int i) const;
+    int getNumGlobalScripts() const;
+    int getGlobalScripts() const;
+    int getNumProcessScripts() const;
+    int getProcessScripts() const;
+    int getNumMissionScripts() const;
+    int getMissionScripts() const;
+    void load(const cBXString& fileName);
+    void unload();
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
-    cWScriptCacheEntry() __asm__("cWScriptCacheEntry_cWScriptCacheEntry__FPv");
+    cWScriptCacheEntry();
     ~cWScriptCacheEntry();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    // [R] cWScriptCache_init allocates the entries with operator_new__FUi (size, tag, flags, d), behind an array
+    // [R] cWScriptCache::init allocates the entries with operator_new__FUi (size, tag, flags, d), behind an array
     // cookie 0x10 bytes before them; delete[] frees the block with cMemMan_free.
     static void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
     static void operator delete[](void* p) { cMemMan_free(p); }
@@ -281,11 +281,11 @@ struct cWScriptCache {
     }
 
     // Methods bound to their retail symbols by asm labels.
-    void init(int count) __asm__("cWScriptCache_init");
-    void update() __asm__("cWScriptCache_update");
+    void init(int count);
+    void update();
     void load(unsigned int index, const cBXString& fileName) __asm__("cWScriptCache_load");
-    void load1(int index, int value) __asm__("cWScriptCache_load1");
-    tScriptFileHeader* getScriptBase(unsigned int sectionId) const __asm__("cWScriptCache_getScriptBase");
+    void load1(int index, int value);
+    tScriptFileHeader* getScriptBase(unsigned int sectionId) const;
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cWScriptCache(cWorld* world);

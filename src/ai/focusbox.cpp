@@ -42,12 +42,12 @@ struct cReplayFramePtr;
 INCLUDE_ASM("ai/focusbox", addcell__10FocusQueryP9nash_Celli);
 #ifdef SKIP_ASM
 extern int cWScriptMan_TheWScriptMan;
-extern "C" int cWScriptMan_isFocusInstance(int, nash_Node*);
+extern "C" int isFocusInstance__C11cWScriptManP15tInstanceRecord(int, nash_Node*);
 
 /**
  * Adds a world cell's focus instances to a list, and optionally those of every cell below it.
  *
- * Each instance in the cell's instance list (nodesinside[0]) that cWScriptMan_isFocusInstance accepts is appended to
+ * Each instance in the cell's instance list (nodesinside[0]) that cWScriptMan::isFocusInstance accepts is appended to
  * @p list (instances[numinstances++]; no bound check). With @p recurse the same is done for each of the eight
  * children, recursively.
  * The cell visitor FocusCallback::operatorCall and cFocusMan_update call it.
@@ -59,7 +59,7 @@ void FocusQuery::addcell(nash_Cell* node, int recurse)
 {
     nash_Node* item;
     for (item = node->nodesinside[0].head; item; item = item->next) {
-        if (cWScriptMan_isFocusInstance(cWScriptMan_TheWScriptMan, item))
+        if (isFocusInstance__C11cWScriptManP15tInstanceRecord(cWScriptMan_TheWScriptMan, item))
             instances[numinstances++] = (tInstanceRecord*)item; // the link is its m_iIntersect (offset 0)
     }
     if (recurse) {
@@ -160,8 +160,8 @@ struct InstanceCompare {
 };
 
 extern "C" void mergesort(tFocusRec** first, tFocusRec** last, tFocusRec** out, const InstanceCompare& cmp);
-extern "C" void cWScriptMan_downFocusScript(int, tFocusRec*);
-extern "C" void cWScriptMan_upFocusScript(int, tFocusRec*);
+extern "C" void downFocusScript__11cWScriptManP15tInstanceRecord(int, tFocusRec*);
+extern "C" void upFocusScript__11cWScriptManP15tInstanceRecord(int, tFocusRec*);
 
 struct FocusCallbackInline;
 // Retail's out-of-line copy of FocusCallback::operator() (matched in ai/control/handplantcontrol); the
@@ -247,8 +247,8 @@ static inline void Visit(const FocusCallbackInline& cb, const sNashTree* tree, i
  * crossing a box add their instances (FocusQuery::addcell), whole subtrees once below level 14. It stores the tick and the
  * positions. Instances newly in focus get flag 0x100; flag 0x200 follows the pass parity (+0xD4), and instances of the
  * previous pass (+0xD8 count, +0xDC list) not seen again lose 0x100. The new list replaces the old one (MEM_copy). The
- * instances that left focus are sorted (mergesort) and get cWScriptMan_downFocusScript, then those that entered get
- * cWScriptMan_upFocusScript. cAI::update calls it.
+ * instances that left focus are sorted (mergesort) and get cWScriptMan::downFocusScript, then those that entered get
+ * cWScriptMan::upFocusScript. cAI::update calls it.
  */
 extern "C" void cFocusMan_update(sFocusBoxes* self)
 {
@@ -317,13 +317,13 @@ extern "C" void cFocusMan_update(sFocusBoxes* self)
     if (numunfocusinstances) {
         mergesort(unfocusinstances, unfocusinstances + numunfocusinstances, sorted, InstanceCompare());
         for (int i = 0; i < numunfocusinstances; i++) {
-            cWScriptMan_downFocusScript(cWScriptMan_TheWScriptMan, sorted[i]);
+            downFocusScript__11cWScriptManP15tInstanceRecord(cWScriptMan_TheWScriptMan, sorted[i]);
         }
     }
     if (numfocusinstances) {
         mergesort(focusinstances, focusinstances + numfocusinstances, sorted, InstanceCompare());
         for (int i = 0; i < numfocusinstances; i++) {
-            cWScriptMan_upFocusScript(cWScriptMan_TheWScriptMan, sorted[i]);
+            upFocusScript__11cWScriptManP15tInstanceRecord(cWScriptMan_TheWScriptMan, sorted[i]);
         }
     }
 }

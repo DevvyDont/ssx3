@@ -46,22 +46,22 @@ extern "C" void cObjectInterface_runCollideScript(int collideInfo, int intersect
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_runExpireScript);
 #ifdef SKIP_ASM
-extern "C" int cWScriptMan_hasOnExpireScript(void* self, int id);
-extern "C" void cWScriptMan_doOnExpireScript(void* self, int id);
+extern "C" int hasOnExpireScript__C11cWScriptManP15tInstanceRecord(void* self, int id);
+extern "C" void doOnExpireScript__11cWScriptManP15tInstanceRecord(void* self, int id);
 
 /**
  * Runs the expire script of world instance @p id, if it has one, through the world script manager.
  *
- * Asks cWScriptMan_hasOnExpireScript on cWScriptMan::TheWScriptMan and, when it says yes, runs
- * cWScriptMan_doOnExpireScript. cInstanceNode's expire handler calls it with its instance.
+ * Asks cWScriptMan::hasOnExpireScript on cWScriptMan::TheWScriptMan and, when it says yes, runs
+ * cWScriptMan::doOnExpireScript. cInstanceNode's expire handler calls it with its instance.
  *
  * @param id  the instance (record)
  * @return true when a script ran
  */
 extern "C" bool cObjectInterface_runExpireScript(int id)
 {
-    if (cWScriptMan_hasOnExpireScript(cWScriptMan::TheWScriptMan, id) != 0) {
-        cWScriptMan_doOnExpireScript(cWScriptMan::TheWScriptMan, id);
+    if (hasOnExpireScript__C11cWScriptManP15tInstanceRecord(cWScriptMan::TheWScriptMan, id) != 0) {
+        doOnExpireScript__11cWScriptManP15tInstanceRecord(cWScriptMan::TheWScriptMan, id);
         return true;
     }
     return false;
@@ -71,22 +71,22 @@ extern "C" bool cObjectInterface_runExpireScript(int id)
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_runOnLoseFocusScript);
 #ifdef SKIP_ASM
-extern "C" int cWScriptMan_hasOnLoseFocusScript(void* self, int id);
-extern "C" void cWScriptMan_doOnLoseFocusScript(void* self, int id);
+extern "C" int hasOnLoseFocusScript__C11cWScriptManP15tInstanceRecord(void* self, int id);
+extern "C" void doOnLoseFocusScript__11cWScriptManP15tInstanceRecord(void* self, int id);
 
 /**
  * Runs a world instance's on-lose-focus script, when it has one.
  *
  * Asks the world script manager (TheWScriptMan) whether the instance has an on-lose-focus script
- * (cWScriptMan_hasOnLoseFocusScript) and runs it (cWScriptMan_doOnLoseFocusScript).
+ * (cWScriptMan::hasOnLoseFocusScript) and runs it (cWScriptMan::doOnLoseFocusScript).
  *
  * @param id  the instance record (On Tour tInstanceRecord*)
  * @return true when a script was run
  */
 extern "C" bool cObjectInterface_runOnLoseFocusScript(int id)
 {
-    if (cWScriptMan_hasOnLoseFocusScript(cWScriptMan::TheWScriptMan, id) != 0) {
-        cWScriptMan_doOnLoseFocusScript(cWScriptMan::TheWScriptMan, id);
+    if (hasOnLoseFocusScript__C11cWScriptManP15tInstanceRecord(cWScriptMan::TheWScriptMan, id) != 0) {
+        doOnLoseFocusScript__11cWScriptManP15tInstanceRecord(cWScriptMan::TheWScriptMan, id);
         return true;
     }
     return false;
@@ -96,42 +96,42 @@ extern "C" bool cObjectInterface_runOnLoseFocusScript(int id)
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_runInitScript);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_doOnInitScript(int, int);
+extern "C" void doOnInitScript__11cWScriptManP15tInstanceRecord(int, int);
 
 /**
- * Runs the init script of world instance @p inst: cWScriptMan_doOnInitScript on cWScriptMan::TheWScriptMan.
+ * Runs the init script of world instance @p inst: cWScriptMan::doOnInitScript on cWScriptMan::TheWScriptMan.
  *
  * cInstanceNode's init handler calls it with its Instance.
  *
  * @param inst  the instance record
  */
 extern "C" void cObjectInterface_runInitScript(int inst) {
-    cWScriptMan_doOnInitScript(*(int*)(void**)(&cWScriptMan::TheWScriptMan), inst);
+    doOnInitScript__11cWScriptManP15tInstanceRecord(*(int*)(void**)(&cWScriptMan::TheWScriptMan), inst);
 }
 #endif
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_runScript);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScript1(int, int, int);
+extern "C" void runScript1__11cWScriptManPiP15tInstanceRecord(int, int, int);
 
 /**
- * Runs world script @p scriptId for instance @p inst: cWScriptMan_runScript1 on cWScriptMan::TheWScriptMan.
+ * Runs world script @p scriptId for instance @p inst: cWScriptMan::runScript1 on cWScriptMan::TheWScriptMan.
  *
  * @param scriptId  the script to run
  * @param inst  the instance record it runs for
  */
 extern "C" void cObjectInterface_runScript(int scriptId, int inst) {
-    cWScriptMan_runScript1(*(int*)(void**)(&cWScriptMan::TheWScriptMan), scriptId, inst);
+    runScript1__11cWScriptManPiP15tInstanceRecord(*(int*)(void**)(&cWScriptMan::TheWScriptMan), scriptId, inst);
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_runFrameUpdateScript);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_doOnFrameUpdateScript(void* self, int id);
+extern "C" void doOnFrameUpdateScript__11cWScriptManP15tInstanceRecord(void* self, int id);
 
 /**
- * Runs the frame-update script of world instance @p id: cWScriptMan_doOnFrameUpdateScript on
+ * Runs the frame-update script of world instance @p id: cWScriptMan::doOnFrameUpdateScript on
  * cWScriptMan::TheWScriptMan.
  *
  * cAnimNode's update passes its Instance.
@@ -140,7 +140,7 @@ extern "C" void cWScriptMan_doOnFrameUpdateScript(void* self, int id);
  */
 extern "C" void cObjectInterface_runFrameUpdateScript(int id)
 {
-    cWScriptMan_doOnFrameUpdateScript(cWScriptMan::TheWScriptMan, id);
+    doOnFrameUpdateScript__11cWScriptManP15tInstanceRecord(cWScriptMan::TheWScriptMan, id);
 }
 #endif
 

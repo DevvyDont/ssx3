@@ -39,7 +39,7 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_cWScriptMan);
+INCLUDE_ASM("wscript/wscriptman", __11cWScriptMan);
 #ifdef SKIP_ASM
 // cWScriptMan_TheWScriptMan is declared `int` later in the unit; it holds the current process.
 extern void* cWScriptMan_cWScriptMan_current __asm__("cWScriptMan_TheWScriptMan");
@@ -50,7 +50,7 @@ extern void* cWScriptMan_cWScriptMan_current __asm__("cWScriptMan_TheWScriptMan"
  * The cWScriptManState base sets MissionHeightInstId to -1 and constructs the mission menu queue; then the members:
  * the idle, active and pending process lists (IdleList, ActiveList, AddList) and the collect pool. The body stores
  * this in cWScriptMan_TheWScriptMan, takes cWorld_m_pTheWorld as its world, zeroes the 50 section table pointers
- * (GlobalTables) and runs cWScriptMan_init.
+ * (GlobalTables) and runs cWScriptMan::init.
  */
 cWScriptMan::cWScriptMan()
 {
@@ -69,7 +69,7 @@ extern int cWScriptMan_TheWScriptMan;
 /**
  * Destroys the world script manager.
  *
- * Runs cWScriptMan_purgeGlobalTables and clears cWScriptMan_TheWScriptMan; then the members are destroyed (the
+ * Runs cWScriptMan::purgeGlobalTables and clears cWScriptMan_TheWScriptMan; then the members are destroyed (the
  * collect pool, then the pending, active and idle process lists, each of which deletes its processes) and the
  * object is freed when the destructor is called to delete it.
  */
@@ -81,17 +81,17 @@ cWScriptMan::~cWScriptMan()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_init);
+INCLUDE_ASM("wscript/wscriptman", init__11cWScriptMan);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_rebuildGlobalTables(cWScriptMan* self);
+extern "C" void rebuildGlobalTables__11cWScriptMan(cWScriptMan* self);
 
 
 /**
  * Resets the world script manager to its starting state.
  *
  * Clears the current being, instance, infos, process and task and the mission state, sets the mission ids (+0x2A0,
- * +0x2B0) and several counters to -1, empties the menu queue (tMissionMenuQueue_init) and the event list (Events), and
- * runs cWScriptMan_rebuildGlobalTables.
+ * +0x2B0) and several counters to -1, empties the menu queue (tMissionMenuQueue::init) and the event list (Events), and
+ * runs cWScriptMan::rebuildGlobalTables.
  */
 void cWScriptMan::init()
 {
@@ -130,7 +130,7 @@ void cWScriptMan::init()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_purgeGlobalTables);
+INCLUDE_ASM("wscript/wscriptman", purgeGlobalTables__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Destroys every world section's global script table.
@@ -151,13 +151,13 @@ void cWScriptMan::purgeGlobalTables()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_rebuildGlobalTables);
+INCLUDE_ASM("wscript/wscriptman", rebuildGlobalTables__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Recreates the global script tables for the loaded world sections.
  *
- * Runs cWScriptMan_purgeGlobalTables, then for every section of the world view whose script cache entry has reached
- * state 2 and has data, calls cWScriptMan_allocateGlobalTable with the section index.
+ * Runs cWScriptMan::purgeGlobalTables, then for every section of the world view whose script cache entry has reached
+ * state 2 and has data, calls cWScriptMan::allocateGlobalTable with the section index.
  */
 void cWScriptMan::rebuildGlobalTables()
 {
@@ -175,16 +175,16 @@ void cWScriptMan::rebuildGlobalTables()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_loadSection__FPv);
+INCLUDE_ASM("wscript/wscriptman", loadSection__11cWScriptManUi);
 #ifdef SKIP_ASM
 /**
  * Prepares a loaded world section's scripts: allocates the section's global Luno table with
- * cWScriptMan_allocateGlobalTable.
+ * cWScriptMan::allocateGlobalTable.
  *
  * gameload calls it on cWScriptMan_TheWScriptMan once a section's scripts are loaded.
  *
  * @param section  the world section index
- * @return cWScriptMan_allocateGlobalTable's result (the new table)
+ * @return cWScriptMan::allocateGlobalTable's result (the new table)
  */
 void* cWScriptMan::loadSection(unsigned int section)
 {
@@ -193,14 +193,14 @@ void* cWScriptMan::loadSection(unsigned int section)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_allocateGlobalTable);
+INCLUDE_ASM("wscript/wscriptman", allocateGlobalTable__11cWScriptManUi);
 #ifdef SKIP_ASM
 /**
  * (Re)allocates the global Luno table of world section @p i: deletes the old one and stores a new one.
  *
- * The table array starts at +0x3CC (cWScriptMan_getGlobalTable reads it); the new table is a 4-byte "cLunoTable"
+ * The table array starts at +0x3CC (cWScriptMan::getGlobalTable reads it); the new table is a 4-byte "cLunoTable"
  * allocation (flags 0x20000000) constructed with 0x40. No bounds check (On Tour asserts sectionId < kMaxGlobalTables).
- * cWScriptMan_rebuildGlobalTables calls it for every section whose script data is loaded, cWScriptMan_loadSection for
+ * cWScriptMan::rebuildGlobalTables calls it for every section whose script data is loaded, cWScriptMan::loadSection for
  * one.
  *
  * @param i  the world section index
@@ -216,7 +216,7 @@ void* cWScriptMan::allocateGlobalTable(unsigned int i)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_activeSection);
+INCLUDE_ASM("wscript/wscriptman", activeSection__11cWScriptManUi);
 #ifdef SKIP_ASM
 extern "C" void* getProcessScripts__C6cWorldUi(void* self, int i);
 
@@ -227,7 +227,7 @@ struct cWScriptMan_activeSection_sDef {
 /**
  * Adds the world-script processes of a world section that has become active.
  *
- * Calls cWScriptMan_addProcess(self, @p section, record, 0) for each of the section's 0x40-byte process script
+ * Calls cWScriptMan::addProcess(self, @p section, record, 0) for each of the section's 0x40-byte process script
  * records, which come from the world (+0x28C) through cWorld::getNumProcessScripts() and
  * cWorld::getProcessScripts().
  *
@@ -245,11 +245,11 @@ void cWScriptMan::activeSection(unsigned int section)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_setupMissions);
+INCLUDE_ASM("wscript/wscriptman", setupMissions__11cWScriptMan);
 #ifdef SKIP_ASM
 extern "C" void* getMissionScripts__C6cWorldUi(void* world, int i);
 extern "C" tBELocationDB* getLocation__C19cBENewRaceInterface(void* iface);
-extern "C" void cWScriptMan_updateWorld(cWScriptMan* self);
+extern "C" void updateWorld__11cWScriptMan(cWScriptMan* self);
 
 static inline void* wsPlayback8C60()
 {
@@ -261,10 +261,10 @@ static inline void* wsPlayback8C60()
  * mission script of every world section.
  *
  * First releases the playback manager's loaded data (cPlaybackMan::purgeLocation). When cGameMode (newRace.cGameMode)
- * is kGAMEMODE_FREERIDE and the AI's NumberOfPlayersAllocated is 1, it adds a cWScriptMission (cWScriptMan_addProcess1)
- * per 0x54-byte mission script (tWScriptMissionData), keyed (section << 16) + section, and calls
- * cPlaybackMan::initLocation() for the race location's data (+0x34). cWScriptMan_updateWorld() always runs last: it
- * runs each mission script's code at +0x4C and clears the manager's mission state.
+ * is kGAMEMODE_FREERIDE and the AI's NumberOfPlayersAllocated is 1, it adds a cWScriptMission
+ * (cWScriptMan::addProcess1) per 0x54-byte mission script (tWScriptMissionData), keyed (section << 16) + section, and
+ * calls cPlaybackMan::initLocation() for the race location's data (+0x34). cWScriptMan::updateWorld() always runs last:
+ * it runs each mission script's code at +0x4C and clears the manager's mission state.
  */
 void cWScriptMan::setupMissions()
 {
@@ -292,7 +292,7 @@ void cWScriptMan::setupMissions()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_updateWorld);
+INCLUDE_ASM("wscript/wscriptman", updateWorld__11cWScriptMan);
 #ifdef SKIP_ASM
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
@@ -343,12 +343,12 @@ void cWScriptMan::updateWorld()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_purgeMissions);
+INCLUDE_ASM("wscript/wscriptman", purgeMissions__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Deletes every world script process.
  *
- * Runs cProcessList_deleteAll on the active (+0x2B8), pending (+0x2BC) and idle (+0x2B4) process lists.
+ * Runs cProcessList::deleteAll on the active (+0x2B8), pending (+0x2BC) and idle (+0x2B4) process lists.
  */
 void cWScriptMan::purgeMissions()
 {
@@ -359,12 +359,12 @@ void cWScriptMan::purgeMissions()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_purgeSection);
+INCLUDE_ASM("wscript/wscriptman", purgeSection__11cWScriptManUi);
 #ifdef SKIP_ASM
 /**
  * Removes a world section's processes from the manager's three process lists and deletes its local table.
  *
- * Calls cProcessList_unloadSection() on the lists at +0x2B4, +0x2B8 and +0x2BC, then destroys the section's luno
+ * Calls cProcessList::unloadSection() on the lists at +0x2B4, +0x2B8 and +0x2BC, then destroys the section's luno
  * table (pointer array at +0x3CC, indexed by section) and clears the pointer.
  *
  * @param section  world section id
@@ -386,18 +386,18 @@ void cWScriptMan::purgeSection(unsigned int section)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_unloadSection);
+INCLUDE_ASM("wscript/wscriptman", unloadSection__11cWScriptManUi);
 #ifdef SKIP_ASM
 struct cWScriptMan_unloadSection_sEntry {
     char pad[0xC];
 };
 
-extern "C" void cWScriptCacheEntry_unload(void* entry);
+extern "C" void unload__18cWScriptCacheEntry(void* entry);
 
 /**
  * Unloads a world section's scripts: purges its processes, then releases its world script cache entry.
  *
- * After cWScriptMan_purgeSection() it calls cWScriptCacheEntry_unload on entry @p i of the world's script cache
+ * After cWScriptMan::purgeSection() it calls cWScriptCacheEntry::unload on entry @p i of the world's script cache
  * (m_pWScriptCache of the world at +0x28C), which frees the entry's buffer unless its +0x2 flag is set and
  * clears the entry.
  *
@@ -408,21 +408,21 @@ void cWScriptMan::unloadSection(unsigned int i)
     purgeSection(i);
     cWScriptMan_unloadSection_sEntry* items =
         (cWScriptMan_unloadSection_sEntry*)World->m_pWScriptCache->mpCache;
-    cWScriptCacheEntry_unload(&items[i]);
+    unload__18cWScriptCacheEntry(&items[i]);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_initMissions);
+INCLUDE_ASM("wscript/wscriptman", initMissions__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Rebuilds the world-script processes: deletes every process, resets the manager and re-adds the processes of
  * each ready world section.
  *
- * Deletes the processes on the three lists (+0x2B8, +0x2BC, +0x2B4; cProcessList_deleteAll), resets the manager's
- * state (cWScriptMan_init), then for each world section calls cWScriptMan_activeSection() when the section's
+ * Deletes the processes on the three lists (+0x2B8, +0x2BC, +0x2B4; cProcessList::deleteAll), resets the manager's
+ * state (cWScriptMan::init), then for each world section calls cWScriptMan::activeSection() when the section's
  * entry in the world's cWScriptCache has a state of 2 or more and a data word (+0x8), otherwise
- * cWScriptMan_purgeSection().
+ * cWScriptMan::purgeSection().
  */
 void cWScriptMan::initMissions()
 {
@@ -445,7 +445,7 @@ void cWScriptMan::initMissions()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_processLocalMissionCmd);
+INCLUDE_ASM("wscript/wscriptman", processLocalMissionCmd__11cWScriptMan);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -453,16 +453,16 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_processLocalMissionCmd);
  * Carries out the local mission request queued by the menus, then clears it.
  *
  * Switches on the request at +0x2AC (eWScriptLocalMissionCmd) for the mission saved in +0x2B0: kLocalMissionCmd_Start
- * (cWScriptMan_startLocalMission) updates the world, sends kMissionCmd_Start, plays the big-challenge start audio
+ * (cWScriptMan::startLocalMission) updates the world, sends kMissionCmd_Start, plays the big-challenge start audio
  * (cSSXAudio::BigChallengeBegin) and calls cReplay::startRace; kLocalMissionCmd_Restart
- * (cWScriptMan_restartLocalMission) sends kMissionCmd_Restart; kLocalMissionCmd_Cancel (cWScriptMan_cancelLocalMission)
- * and kLocalMissionCmd_Quit (cWScriptMan_quitLocalMission) send kMissionCmd_End and kMissionCmd_Fail, update the world
- * and play the failure audio (cSSXAudio::BigChallengeFailed); kLocalMissionCmd_Preview
- * (cWScriptMan_previewLocalMission) starts the playback preview (cPlaybackMan::startPreview), sends kMissionCmd_Start
- * for rider 1 and updates the world; kLocalMissionCmd_CancelPreview (cWScriptMan_cancelPreviewLocalMission) sends
- * kMissionCmd_End and updates the world.
+ * (cWScriptMan::restartLocalMission) sends kMissionCmd_Restart; kLocalMissionCmd_Cancel
+ * (cWScriptMan::cancelLocalMission) and kLocalMissionCmd_Quit (cWScriptMan::quitLocalMission) send kMissionCmd_End and
+ * kMissionCmd_Fail, update the world and play the failure audio (cSSXAudio::BigChallengeFailed);
+ * kLocalMissionCmd_Preview (cWScriptMan::previewLocalMission) starts the playback preview (cPlaybackMan::startPreview),
+ * sends kMissionCmd_Start for rider 1 and updates the world; kLocalMissionCmd_CancelPreview
+ * (cWScriptMan::cancelPreviewLocalMission) sends kMissionCmd_End and updates the world.
  * The request is then cleared (kLocalMissionCmd_None, mission kWScriptId_None). Mission commands go through
- * cWScriptMan_doMissionCmd.
+ * cWScriptMan::doMissionCmd.
  *
  * @param vself  the world script manager (this)
  */
@@ -505,16 +505,16 @@ void cWScriptMan::processLocalMissionCmd()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_update);
+INCLUDE_ASM("wscript/wscriptman", update__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Runs the world script manager for one frame.
  *
- * Runs cWScriptMan_processLocalMissionCmd and clears the per-frame counters. Each process in the pending list (+0x2BC)
+ * Runs cWScriptMan::processLocalMissionCmd and clears the per-frame counters. Each process in the pending list (+0x2BC)
  * is moved to the idle list and started. The event list at +0x40 is taken and emptied, and each event (with the
  * instance for its id looked up when its low 16 flag bits are 0) is passed to every active process:
- * cWScriptProcess_dispatchProcessEvent for process events (0x20000) and cWScriptProcess_dispatchTaskEvent for task
- * events (0x10000). Finally every active process is updated with cWScriptProcess_update, each made current in turn.
+ * cWScriptProcess::dispatchProcessEvent for process events (0x20000) and cWScriptProcess::dispatchTaskEvent for task
+ * events (0x10000). Finally every active process is updated with cWScriptProcess::update, each made current in turn.
  */
 void cWScriptMan::update()
 {
@@ -562,7 +562,7 @@ void cWScriptMan::update()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_addProcess);
+INCLUDE_ASM("wscript/wscriptman", addProcess__11cWScriptManUiPC19tWScriptProcessDatab);
 #ifdef SKIP_ASM
 /**
  * Creates a world-script process for a section's process data and adds it to one of the manager's lists.
@@ -588,7 +588,7 @@ cWScriptProcess* cWScriptMan::addProcess(unsigned int sectionId, const tWScriptP
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_addProcess1);
+INCLUDE_ASM("wscript/wscriptman", addProcess1__11cWScriptManUiPC19tWScriptMissionDataib);
 #ifdef SKIP_ASM
 /**
  * Creates a world-script mission for a section's mission data and adds it to one of the manager's lists.
@@ -615,13 +615,14 @@ cWScriptProcess* cWScriptMan::addProcess1(unsigned int sectionId, const tWScript
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_remProcess);
+INCLUDE_ASM("wscript/wscriptman", remProcess__11cWScriptMani);
 #ifdef SKIP_ASM
 /**
  * Removes the world script process with ID @p id and deletes it.
  *
- * Looks it up (cProcessList_findProcess1) in the active list (+0x2B8), then the start list (+0x2BC), then the idle list
- * (+0x2B4); the first hit is unlinked (cProcessList_removeProcess) and destroyed through its virtual destructor (flag
+ * Looks it up (cProcessList::findProcess1) in the active list (+0x2B8), then the start list (+0x2BC), then the idle
+ * list (+0x2B4); the first hit is unlinked (cProcessList::removeProcess) and destroyed through its virtual destructor
+ * (flag
  * 3).
  *
  * @param id  the process ID
@@ -648,11 +649,11 @@ void cWScriptMan::remProcess(int id)
 }
 #endif
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_removeProcess);
+INCLUDE_ASM("wscript/wscriptman", removeProcess__11cWScriptManP15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Unlinks a world script process from whichever list holds it: the active list (+0x2B8), else the idle list (+0x2B4),
- * else the start list (+0x2BC) (cProcessList_removeProcess). The process is not deleted.
+ * else the start list (+0x2BC) (cProcessList::removeProcess). The process is not deleted.
  *
  * @param node  the process
  */
@@ -666,7 +667,7 @@ void cWScriptMan::removeProcess(cWScriptProcess* node)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_startProcess);
+INCLUDE_ASM("wscript/wscriptman", startProcess__11cWScriptManP15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Starts a world script process.
@@ -686,7 +687,7 @@ void cWScriptMan::startProcess(cWScriptProcess* obj)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_stopProcess);
+INCLUDE_ASM("wscript/wscriptman", stopProcess__11cWScriptManP15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Stops a world script process.
@@ -747,7 +748,7 @@ void cWScriptMan::eventCollide(int value)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_eventJump);
+INCLUDE_ASM("wscript/wscriptman", eventJump__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Tells the world scripts that the rider jumped: pushes event 0x70001 (no data) onto the event list (+0x40).
@@ -761,7 +762,7 @@ void cWScriptMan::eventJump()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_eventLand);
+INCLUDE_ASM("wscript/wscriptman", eventLand__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Tells the world scripts that the rider landed: pushes event 0x70002 (no data) onto the event list (+0x40).
@@ -775,7 +776,7 @@ void cWScriptMan::eventLand()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_eventTrick);
+INCLUDE_ASM("wscript/wscriptman", eventTrick__11cWScriptManPC13tTrickNameDef);
 #ifdef SKIP_ASM
 /**
  * Tells the world scripts that a rider landed a trick.
@@ -794,7 +795,7 @@ void cWScriptMan::eventTrick(const tTrickNameDef* td)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_eventWipeout);
+INCLUDE_ASM("wscript/wscriptman", eventWipeout__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Tells the world scripts that the rider wiped out: pushes event 0x70004 (no data) onto the event list (+0x40).
@@ -808,7 +809,7 @@ void cWScriptMan::eventWipeout()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_eventReset);
+INCLUDE_ASM("wscript/wscriptman", eventReset__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Tells the world scripts that the rider was reset: pushes event 0x70005 (no data) onto the event list (+0x40).
@@ -822,7 +823,7 @@ void cWScriptMan::eventReset()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_processStart);
+INCLUDE_ASM("wscript/wscriptman", processStart__11cWScriptManP15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Moves a world script process from the idle list (+0x2B4) to the active list (+0x2B8).
@@ -837,7 +838,7 @@ void cWScriptMan::processStart(cWScriptProcess* node)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_processEnd);
+INCLUDE_ASM("wscript/wscriptman", processEnd__11cWScriptManP15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Moves a world script process back from the active list (+0x2B8) to the idle list (+0x2B4).
@@ -857,7 +858,7 @@ void cWScriptMan::processEnd(cWScriptProcess* node)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_processPass);
+INCLUDE_ASM("wscript/wscriptman", processPass__11cWScriptManP15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Retires a world script process whose mission was passed.
@@ -901,7 +902,7 @@ int cWScriptMan::getScriptCode(int id) const
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_getHeightCurr);
+INCLUDE_ASM("wscript/wscriptman", getHeightCurr__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Returns the current height of the mission's rider above its height instance, or 0 when the height display is off
@@ -932,7 +933,7 @@ float cWScriptMan::getHeightCurr()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runScript);
+INCLUDE_ASM("wscript/wscriptman", runScript__11cWScriptManPi);
 #ifdef SKIP_ASM
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
@@ -960,11 +961,11 @@ void cWScriptMan::runScript(int* handle)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runScript1);
+INCLUDE_ASM("wscript/wscriptman", runScript1__11cWScriptManPiP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Runs a world script by resource ID with @p id as the current instance (+0x290) during the run; the previous current
- * instance is restored afterwards. Otherwise as cWScriptMan_runScript.
+ * instance is restored afterwards. Otherwise as cWScriptMan::runScript.
  *
  * @param handle  the script's resource ID
  * @param inst  the instance record to make current
@@ -987,7 +988,7 @@ void cWScriptMan::runScript1(int* handle, tInstanceRecord* inst)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isFunc);
+INCLUDE_ASM("wscript/wscriptman", isFunc__C11cWScriptManUiUi);
 #ifdef SKIP_ASM
 /**
  * Tells whether a world section's script table defines a given function.
@@ -1012,7 +1013,7 @@ bool cWScriptMan::isFunc(unsigned int idx, unsigned int value) const
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runFunc);
+INCLUDE_ASM("wscript/wscriptman", runFunc__11cWScriptManUiUi);
 #ifdef SKIP_ASM
 /**
  * Runs one function of a world section's script table.
@@ -1042,9 +1043,9 @@ void cWScriptMan::runFunc(unsigned int idx, unsigned int value)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runGlobalScripts);
+INCLUDE_ASM("wscript/wscriptman", runGlobalScripts__11cWScriptMan);
 #ifdef SKIP_ASM
-extern "C" void cCollectPool_init(cCollectPool* self);
+extern "C" void init__12cCollectPool(cCollectPool* self);
 extern "C" int* getGlobalScripts__C6cWorldUi(void* world, int i);
 
 static inline bool wsIsType3_9F18(cWScriptCacheEntry* s)
@@ -1116,7 +1117,7 @@ static inline bool valid_30A060(int* id) { return *id != -1; }
  * intersect info's Inst) and both infos. If the being is human (virtual slot 8), a collide event for the instance is
  * raised (cWScriptMan_eventCollide), unless, outside game state kGFSM_Riding, the rider has mDidNotFinish set, which
  * ends the call. The instance's collide script id (header entry kInstScript_Collide) is then run directly
- * (cWScriptMan_runScript) when no process or task is current, or otherwise in the current task's or process's local
+ * (cWScriptMan::runScript) when no process or task is current, or otherwise in the current task's or process's local
  * table (a new 8-slot table named "SetupLocalTable" when there is none). Finally the instance's +0xC object gets
  * virtual slot 41 with 0.5, and the being and saved fields are restored.
  *
@@ -1187,7 +1188,7 @@ done:
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_hasOnFocusScript);
+INCLUDE_ASM("wscript/wscriptman", hasOnFocusScript__C11cWScriptManP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns whether a world instance has an on-focus script: its world script header entry kInstScript_Focus
@@ -1203,11 +1204,11 @@ bool cWScriptMan::hasOnFocusScript(tInstanceRecord* inst) const
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnFocusScript);
+INCLUDE_ASM("wscript/wscriptman", doOnFocusScript__11cWScriptManP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Runs a world instance's on-focus script: makes it the current instance (+0x290), runs header entry 1
- * (cWorld::getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
+ * (cWorld::getWScriptHeaderId, cWScriptMan::runScript) when it is not tResourceID::Invalid(), then clears the current
  * instance.
  *
  * @param inst  the instance record
@@ -1226,7 +1227,7 @@ void cWScriptMan::doOnFocusScript(tInstanceRecord* inst)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_hasOnLoseFocusScript);
+INCLUDE_ASM("wscript/wscriptman", hasOnLoseFocusScript__C11cWScriptManP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns whether a world instance has an on-lose-focus script: its world script header entry kInstScript_LoseFocus is
@@ -1242,13 +1243,13 @@ bool cWScriptMan::hasOnLoseFocusScript(tInstanceRecord* inst) const
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isFocusInstance);
+INCLUDE_ASM("wscript/wscriptman", isFocusInstance__C11cWScriptManP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns whether a world instance can take the player's focus: always when it has a script controller (+0xC);
  * otherwise only when its section's script (the script cache entry indexed by the record's byte +0x78) is
- * kWSCacheState_Ready and it has an on-focus or on-lose-focus script (cWScriptMan_hasOnFocusScript,
- * cWScriptMan_hasOnLoseFocusScript).
+ * kWSCacheState_Ready and it has an on-focus or on-lose-focus script (cWScriptMan::hasOnFocusScript,
+ * cWScriptMan::hasOnLoseFocusScript).
  *
  * @param obj  the instance record
  * @return true when it can
@@ -1271,7 +1272,7 @@ bool cWScriptMan::isFocusInstance(tInstanceRecord* obj) const
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_upFocusScript);
+INCLUDE_ASM("wscript/wscriptman", upFocusScript__11cWScriptManP15tInstanceRecord);
 #ifdef SKIP_ASM
 struct cWScriptMan_upFocusScript_sType {
     short type;
@@ -1285,11 +1286,12 @@ struct cWScriptMan_upFocusScript_sType {
  *
  * With a node (m_pActiveNode, +0xC): when the node's hasFocusCount (slot 20) is true its incFocusCount (slot 21)
  * handles the instance. Without one, an instance whose section script is kWSCacheState_Ready (its script cache
- * entry's mState) runs its on-focus script when it has one (cWScriptMan_hasOnFocusScript, cWScriptMan_doOnFocusScript).
+ * entry's mState) runs its on-focus script when it has one (cWScriptMan::hasOnFocusScript,
+ * cWScriptMan::doOnFocusScript).
  *
  * @param obj  the instance gaining focus
  */
-// PORT: cWScriptMan_hasOnFocusScript/cWScriptMan_doOnFocusScript take the object pointer as an int id
+// PORT: cWScriptMan::hasOnFocusScript/cWScriptMan::doOnFocusScript take the object pointer as an int id
 void cWScriptMan::upFocusScript(tInstanceRecord* obj)
 {
     cInstanceNode* ctl = obj->m_pActiveNode;
@@ -1310,16 +1312,16 @@ void cWScriptMan::upFocusScript(tInstanceRecord* obj)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_downFocusScript);
+INCLUDE_ASM("wscript/wscriptman", downFocusScript__11cWScriptManP15tInstanceRecord);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_doOnLoseFocusScript(cWScriptMan* self, tInstanceRecord* inst);
+extern "C" void doOnLoseFocusScript__11cWScriptManP15tInstanceRecord(cWScriptMan* self, tInstanceRecord* inst);
 
 /**
  * Handles a world instance losing the player's focus.
  *
  * If the instance has a node (m_pActiveNode): when the node's hasFocusCount (slot 20) says so, its decFocusCount
  * (slot 22) handles the instance and nothing else happens; a dead node (ObjNodeType ATYPE_DEAD) does nothing; otherwise
- * the node's own Instance runs its lose-focus script when cWScriptMan_hasOnLoseFocusScript finds one, or the node's
+ * the node's own Instance runs its lose-focus script when cWScriptMan::hasOnLoseFocusScript finds one, or the node's
  * loseFocus (slot 35) is called. An instance without a controller runs its lose-focus script when it has one.
  *
  * @param obj  the instance losing focus (On Tour inst)
@@ -1351,13 +1353,13 @@ void cWScriptMan::downFocusScript(tInstanceRecord* obj)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnLoseFocusScript);
+INCLUDE_ASM("wscript/wscriptman", doOnLoseFocusScript__11cWScriptManP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Runs a world instance's lose-focus script.
  *
  * Stores the instance as current (+0x290), gets its script id for entry 3 from the world with
- * cWorld::getWScriptHeaderId, runs it with cWScriptMan_runScript when it is not tResourceID::Invalid() and clears the
+ * cWorld::getWScriptHeaderId, runs it with cWScriptMan::runScript when it is not tResourceID::Invalid() and clears the
  * current instance.
  *
  * @param inst  the instance record (On Tour inst)
@@ -1376,7 +1378,7 @@ void cWScriptMan::doOnLoseFocusScript(tInstanceRecord* inst)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_hasOnExpireScript);
+INCLUDE_ASM("wscript/wscriptman", hasOnExpireScript__C11cWScriptManP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns whether a world instance has an on-expire script: its world script header entry kInstScript_Expire is not
@@ -1392,11 +1394,11 @@ bool cWScriptMan::hasOnExpireScript(tInstanceRecord* inst) const
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnExpireScript);
+INCLUDE_ASM("wscript/wscriptman", doOnExpireScript__11cWScriptManP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Runs a world instance's on-expire script: makes it the current instance (+0x290), runs header entry 4
- * (cWorld::getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
+ * (cWorld::getWScriptHeaderId, cWScriptMan::runScript) when it is not tResourceID::Invalid(), then clears the current
  * instance.
  *
  * @param inst  the instance record
@@ -1415,11 +1417,11 @@ void cWScriptMan::doOnExpireScript(tInstanceRecord* inst)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnInitScript);
+INCLUDE_ASM("wscript/wscriptman", doOnInitScript__11cWScriptManP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Runs a world instance's init script: makes it the current instance (+0x290), runs header entry 0
- * (cWorld::getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
+ * (cWorld::getWScriptHeaderId, cWScriptMan::runScript) when it is not tResourceID::Invalid(), then clears the current
  * instance.
  *
  * @param inst  the instance record
@@ -1438,7 +1440,7 @@ void cWScriptMan::doOnInitScript(tInstanceRecord* inst)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_hasOnFrameUpdateScript);
+INCLUDE_ASM("wscript/wscriptman", hasOnFrameUpdateScript__11cWScriptManP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Returns whether a world instance has a frame-update script: its world script header entry kInstScript_FrameUpdate
@@ -1454,11 +1456,11 @@ bool cWScriptMan::hasOnFrameUpdateScript(tInstanceRecord* inst)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnFrameUpdateScript);
+INCLUDE_ASM("wscript/wscriptman", doOnFrameUpdateScript__11cWScriptManP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Runs a world instance's frame-update script: makes it the current instance (+0x290), runs header entry 5
- * (cWorld::getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
+ * (cWorld::getWScriptHeaderId, cWScriptMan::runScript) when it is not tResourceID::Invalid(), then clears the current
  * instance.
  *
  * @param inst  the instance record
@@ -1477,10 +1479,10 @@ void cWScriptMan::doOnFrameUpdateScript(tInstanceRecord* inst)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_gotoTask);
+INCLUDE_ASM("wscript/wscriptman", gotoTask__11cWScriptManUi);
 #ifdef SKIP_ASM
 /**
- * Jumps the current process (+0x2A4) to a task (cWScriptProcess_gotoTask). Nothing happens without a current process.
+ * Jumps the current process (+0x2A4) to a task (cWScriptProcess::gotoTask). Nothing happens without a current process.
  *
  * @param id  the task ID
  */
@@ -1494,10 +1496,10 @@ void cWScriptMan::gotoTask(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_advanceToTask);
+INCLUDE_ASM("wscript/wscriptman", advanceToTask__11cWScriptManUi);
 #ifdef SKIP_ASM
 /**
- * Advances the current process (+0x2A4) to a task (cWScriptProcess_advanceToTask). Nothing happens without a current
+ * Advances the current process (+0x2A4) to a task (cWScriptProcess::advanceToTask). Nothing happens without a current
  * process.
  *
  * @param id  the task ID
@@ -1512,18 +1514,18 @@ void cWScriptMan::advanceToTask(unsigned int id)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doProcessCmd);
+INCLUDE_ASM("wscript/wscriptman", doProcessCmd__11cWScriptManUii);
 #ifdef SKIP_ASM
-extern "C" void* cProcessList_findProcess1(cProcessList* self, int id);
+extern "C" void* findProcess1__C12cProcessListUi(cProcessList* self, int id);
 
 /**
  * Carries out a script command on a world script process.
  *
  * With @p id kWScriptId_None the current process (+0x2A4) is used, otherwise the process is looked up with
- * cProcessList_findProcess1. kMissionCmd_Start looks in the idle list (+0x2B4) and starts it
- * (cWScriptMan_startProcess); kMissionCmd_Stop stops an active one (cWScriptMan_stopProcess); kMissionCmd_EndTask ends
- * its current task (cWScriptProcess_endTask); kMissionCmd_End ends the process (cWScriptProcess_end). Other commands
- * are ignored.
+ * cProcessList::findProcess1. kMissionCmd_Start looks in the idle list (+0x2B4) and starts it
+ * (cWScriptMan::startProcess); kMissionCmd_Stop stops an active one (cWScriptMan::stopProcess); kMissionCmd_EndTask
+ * ends its current task (cWScriptProcess::endTask); kMissionCmd_End ends the process (cWScriptProcess::end). Other
+ * commands are ignored.
  *
  * @param id  the process id, or kWScriptId_None for the current process (On Tour processId)
  * @param kind  the command, an eWScriptMissionCmd (On Tour cmd)
@@ -1569,10 +1571,10 @@ void cWScriptMan::doProcessCmd(unsigned int id, int kind)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doMissionCmd);
+INCLUDE_ASM("wscript/wscriptman", doMissionCmd__11cWScriptManUiii);
 #ifdef SKIP_ASM
-extern "C" void* cWScriptMan_getCurrentMission(cWScriptMan* self);
-extern "C" bool cWScriptMan_isLocalMissionActive(cWScriptMan* self);
+extern "C" void* getCurrentMission__11cWScriptMan(cWScriptMan* self);
+extern "C" bool isLocalMissionActive__C11cWScriptMan(cWScriptMan* self);
 
 
 /**
@@ -1799,7 +1801,7 @@ void cWScriptMan::runScriptCode(void* obj, int data)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runScriptCode1);
+INCLUDE_ASM("wscript/wscriptman", runScriptCode1__11cWScriptManP12cWScriptTaski);
 #ifdef SKIP_ASM
 /**
  * Runs a piece of world script code for a script task, discarding its result.
@@ -1839,7 +1841,7 @@ void cWScriptMan::runScriptCode1(cWScriptTask* obj, int scriptCode)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_getCurrentMission);
+INCLUDE_ASM("wscript/wscriptman", getCurrentMission__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Returns the current world script process if it is a mission.
@@ -1859,7 +1861,7 @@ void* cWScriptMan::getCurrentMission()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_getCurrentTrick);
+INCLUDE_ASM("wscript/wscriptman", getCurrentTrick__C11cWScriptManii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sScriptFlags_AF08 {
@@ -1918,7 +1920,7 @@ int cWScriptMan::getCurrentTrick(int beingIndex, int which) const
 
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cProcessList_cProcessList__FPv);
+INCLUDE_ASM("wscript/wscriptman", __12cProcessList);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty world script process list: its head is 0.
@@ -1950,7 +1952,7 @@ cProcessList::~cProcessList()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cProcessList_unloadSection);
+INCLUDE_ASM("wscript/wscriptman", unloadSection__12cProcessListUi);
 #ifdef SKIP_ASM
 /**
  * Destroys the processes with a given section key at the front of the list.
@@ -1997,14 +1999,14 @@ void cProcessList::unloadSection(unsigned int sectionId)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cProcessList_deleteAll);
+INCLUDE_ASM("wscript/wscriptman", deleteAll__12cProcessList);
 #ifdef SKIP_ASM
-extern "C" void* cProcessList_removeHead(cProcessList* self);
+extern "C" void* removeHead__12cProcessList(cProcessList* self);
 
 /**
  * Deletes every process in a script process list.
  *
- * Repeatedly takes the head with cProcessList_removeHead and deletes it through its virtual destructor until none is
+ * Repeatedly takes the head with cProcessList::removeHead and deletes it through its virtual destructor until none is
  * left.
  */
 void cProcessList::deleteAll()
@@ -2017,7 +2019,7 @@ void cProcessList::deleteAll()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cProcessList_removeHead);
+INCLUDE_ASM("wscript/wscriptman", removeHead__12cProcessList);
 #ifdef SKIP_ASM
 /**
  * Takes the first process off a script process list.
@@ -2035,7 +2037,7 @@ void* cProcessList::removeHead()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cProcessList_getCount);
+INCLUDE_ASM("wscript/wscriptman", getCount__C12cProcessList);
 #ifdef SKIP_ASM
 /**
  * Counts the processes in a world-script process list.
@@ -2075,7 +2077,7 @@ cWScriptProcess* cProcessList::addProcess(void* node)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cProcessList_appendProcess);
+INCLUDE_ASM("wscript/wscriptman", appendProcess__12cProcessListP15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Appends a world-script process at the end of a process list.
@@ -2118,7 +2120,7 @@ cWScriptProcess* cProcessList::addProcess1(void* node)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cProcessList_removeProcess);
+INCLUDE_ASM("wscript/wscriptman", removeProcess__12cProcessListP15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Unlinks a process from a singly linked process list.
@@ -2149,7 +2151,7 @@ bool cProcessList::removeProcess(cWScriptProcess* node)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cProcessList_findProcess1);
+INCLUDE_ASM("wscript/wscriptman", findProcess1__C12cProcessListUi);
 #ifdef SKIP_ASM
 /**
  * Returns the process with ID @p id (+0x20) in a process list, following the next links (+0x18).
@@ -2175,7 +2177,7 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_findProcess2);
 #ifdef SKIP_ASM
 /**
  * Returns the process whose ID is the hash of @p name (GetHashValue32) in a process list
- * (cProcessList_findProcess1). The C declares no return value; the lookup's result is left in the return register.
+ * (cProcessList::findProcess1). The C declares no return value; the lookup's result is left in the return register.
  *
  * @param list  the process list
  * @param name  the process name
@@ -2186,10 +2188,10 @@ extern "C" void cProcessList_findProcess2(void *list, char* name) {
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cProcessList_findMission);
+INCLUDE_ASM("wscript/wscriptman", findMission__C12cProcessListUi);
 #ifdef SKIP_ASM
 /**
- * Returns the mission with ID @p id in a process list: the process found by cProcessList_findProcess1 when its virtual
+ * Returns the mission with ID @p id in a process list: the process found by cProcessList::findProcess1 when its virtual
  * isMission (slot 3) returns non-zero.
  *
  * @param id  the mission ID, or kWScriptId_None
@@ -2211,11 +2213,11 @@ cWScriptMission* cProcessList::findMission(unsigned int id) const
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cProcessList_findMission1);
+INCLUDE_ASM("wscript/wscriptman", findMission1__12cProcessListPc);
 #ifdef SKIP_ASM
 /**
  * Returns the mission whose ID is the hash of @p name (GetHashValue32) in a process list
- * (cProcessList_findMission). The C declares no return value; the lookup's result is left in the return register.
+ * (cProcessList::findMission). The C declares no return value; the lookup's result is left in the return register.
  *
  * @param name  the mission name
  */
@@ -2226,7 +2228,7 @@ void cProcessList::findMission1(char* name)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cProcessList_findProcess);
+INCLUDE_ASM("wscript/wscriptman", findProcess__C12cProcessListP15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Tells whether a process is on a process list.
@@ -2247,12 +2249,12 @@ bool cProcessList::findProcess(cWScriptProcess* node) const
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_findMission);
+INCLUDE_ASM("wscript/wscriptman", findMission__11cWScriptManPv);
 #ifdef SKIP_ASM
-extern "C" int cProcessList_findMission_vv(void* self, void* node) __asm__("cProcessList_findMission");
+extern "C" int cProcessList_findMission_vv(void* self, void* node) __asm__("findMission__C12cProcessListUi");
 /**
  * Returns the mission with ID @p node from the active list (+0x2B8), else the idle list (+0x2B4), else the start list
- * (+0x2BC) (cProcessList_findMission). The C declares no return value; the result is left in the return register.
+ * (+0x2BC) (cProcessList::findMission). The C declares no return value; the result is left in the return register.
  *
  * @param node  the mission ID
  */
@@ -2266,7 +2268,7 @@ void cWScriptMan::findMission(void* node)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_render__FPv);
+INCLUDE_ASM("wscript/wscriptman", render__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Does nothing (the world script manager's render hook).
@@ -2277,7 +2279,7 @@ void cWScriptMan::render()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_updateMissionPoints__FPvii);
+INCLUDE_ASM("wscript/wscriptman", updateMissionPoints__11cWScriptManii);
 #ifdef SKIP_ASM
 /**
  * Turns on the mission points display (+0x4) with @p points (+0x8) of @p goal (+0xC).
@@ -2294,7 +2296,7 @@ void cWScriptMan::updateMissionPoints(int points, int goal)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_updateMissionCount__FPvii);
+INCLUDE_ASM("wscript/wscriptman", updateMissionCount__11cWScriptManii);
 #ifdef SKIP_ASM
 /**
  * Turns on the mission count display (+0x10) with @p count (+0x14) of @p maxCount (+0x18).
@@ -2311,7 +2313,7 @@ void cWScriptMan::updateMissionCount(int count, int maxCount)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_updateMissionTicks__FPvii);
+INCLUDE_ASM("wscript/wscriptman", updateMissionTicks__11cWScriptManii);
 #ifdef SKIP_ASM
 /**
  * Turns on the mission clock display (+0x1C) with @p ticks (+0x20) counting in direction @p dir (+0x24).
@@ -2328,7 +2330,7 @@ void cWScriptMan::updateMissionTicks(int ticks, int dir)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_updateMissionHeight__FPviT0);
+INCLUDE_ASM("wscript/wscriptman", updateMissionHeight__11cWScriptManiP15tInstanceRecord);
 #ifdef SKIP_ASM
 /**
  * Turns on the mission height display (MissionHeightEnable) for rider @p being (MissionHeightBeing) above instance
@@ -2346,7 +2348,7 @@ void cWScriptMan::updateMissionHeight(int being, tInstanceRecord* src)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_updateMissionTrick);
+INCLUDE_ASM("wscript/wscriptman", updateMissionTrick__11cWScriptManRC13tTrickNameDef);
 #ifdef SKIP_ASM
 /**
  * Turns on the mission trick display (+0x34) and copies the 8-byte trick definition @p src to +0x38.
@@ -2361,7 +2363,7 @@ void cWScriptMan::updateMissionTrick(const tTrickNameDef& src)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_startLocalMission);
+INCLUDE_ASM("wscript/wscriptman", startLocalMission__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Requests the start of the local mission: stops the playback manager (cPlaybackMan::stop), resets the replay
@@ -2377,7 +2379,7 @@ void cWScriptMan::startLocalMission()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_previewLocalMission);
+INCLUDE_ASM("wscript/wscriptman", previewLocalMission__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Requests a preview of the local mission: stops the playback manager and resets the replay, then loads the mission's
@@ -2401,7 +2403,7 @@ bool cWScriptMan::previewLocalMission()
 }
 #endif
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_cancelPreviewLocalMission);
+INCLUDE_ASM("wscript/wscriptman", cancelPreviewLocalMission__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Cancels the local mission preview: stops and resets the playback manager (cPlaybackMan::stop, cPlaybackMan::reset)
@@ -2417,7 +2419,7 @@ void cWScriptMan::cancelPreviewLocalMission()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_cancelLocalMission);
+INCLUDE_ASM("wscript/wscriptman", cancelLocalMission__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Cancels the local (big challenge) mission and resets the rider.
@@ -2440,7 +2442,7 @@ void cWScriptMan::cancelLocalMission()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_restartLocalMission);
+INCLUDE_ASM("wscript/wscriptman", restartLocalMission__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Restarts the local (big challenge) mission.
@@ -2459,7 +2461,7 @@ void cWScriptMan::restartLocalMission()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_quitLocalMission);
+INCLUDE_ASM("wscript/wscriptman", quitLocalMission__11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Quits the local (big challenge) mission and resets the rider.
@@ -2482,16 +2484,17 @@ void cWScriptMan::quitLocalMission()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_failActiveLocalMission);
+INCLUDE_ASM("wscript/wscriptman", failActiveLocalMission__11cWScriptMan);
 #ifdef SKIP_ASM
-extern "C" void tMissionMenuQueue_empty(tMissionMenuQueue* self);
+extern "C" void empty__17tMissionMenuQueue(tMissionMenuQueue* self);
 
 /**
  * Fails the local mission in progress and stops every active script process.
  *
- * When a mission id is set (+0x2A0), ends that mission if it is active (cWScriptProcess_end) and clears the state
+ * When a mission id is set (+0x2A0), ends that mission if it is active (cWScriptProcess::end) and clears the state
  * (+0x2AC = kLocalMissionCmd_None, +0x2B0 and +0x2A0 = kWScriptId_None). Every process left in the active list (+0x2B8)
- * is then cleared and moved to the idle list (+0x2B4), and the queue at +0x1C4 is emptied with tMissionMenuQueue_empty.
+ * is then cleared and moved to the idle list (+0x2B4), and the queue at +0x1C4 is emptied with
+ * tMissionMenuQueue::empty.
  */
 void cWScriptMan::failActiveLocalMission()
 {
@@ -2515,7 +2518,7 @@ void cWScriptMan::failActiveLocalMission()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isProcessActive__FPvT0);
+INCLUDE_ASM("wscript/wscriptman", isProcessActive__C11cWScriptManP15cWScriptProcess);
 #ifdef SKIP_ASM
 /**
  * Tells whether a world script process is in the active list.
@@ -2530,7 +2533,7 @@ bool cWScriptMan::isProcessActive(cWScriptProcess* process) const
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isLocalMissionActive);
+INCLUDE_ASM("wscript/wscriptman", isLocalMissionActive__C11cWScriptMan);
 #ifdef SKIP_ASM
 /**
  * Tells whether a local mission is running.
@@ -2551,7 +2554,7 @@ bool cWScriptMan::isLocalMissionActive() const
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_collectPool);
+INCLUDE_ASM("wscript/wscriptman", collectPool__11cWScriptManUii);
 #ifdef SKIP_ASM
 // same layout as cWScriptIdTable (defined later in the unit)
 struct cWScriptMan_collectPool_sSlot {
@@ -2563,7 +2566,7 @@ struct cWScriptMan_collectPool_sSlot {
 
 /**
  * Sets up collect pool @p id: when the manager's only pool (+0x2C0) is unused (ID kWScriptId_None) it is initialised
- * (cCollectPool_init) and given the ID and @p size; a pool that already has the ID, or another one, is left alone.
+ * (cCollectPool::init) and given the ID and @p size; a pool that already has the ID, or another one, is left alone.
  *
  * @param id  the pool ID
  * @param size  the pool size
@@ -2630,7 +2633,7 @@ void cWScriptMan::collect(int rider, unsigned int id, int instId)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_collectCount);
+INCLUDE_ASM("wscript/wscriptman", collectCount__11cWScriptManUi);
 #ifdef SKIP_ASM
 struct cWScriptMan_collectCount_sEntry {
     int id;
@@ -2688,9 +2691,9 @@ void cWScriptMan::collectInst(int id, unsigned int* instIds, int size)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_writeToReplayFrame);
+INCLUDE_ASM("wscript/wscriptman", writeToReplayFrame__11cWScriptManP15cReplayFramePtr);
 #ifdef SKIP_ASM
-extern "C" int cWScriptCache_getScriptBase(void* a, int id);
+extern "C" int getScriptBase__C13cWScriptCacheUi(void* a, int id);
 
 /**
  * Saves the world script manager into a replay frame.
@@ -2698,7 +2701,7 @@ extern "C" int cWScriptCache_getScriptBase(void* a, int id);
  * Writes the first 0x28C bytes of the manager (the stream's virtual slot 1), the collect pool
  * (cCollectPool::writeToReplayFrame), the active and add process lists (writeReplayProcessList), the number of section
  * global tables in use (GlobalTables, 50 slots) and for each its index and its contents (luno::cLunoTable::
- * writeToReplayFrame, relative to the section's script base from cWScriptCache_getScriptBase).
+ * writeToReplayFrame, relative to the section's script base from cWScriptCache::getScriptBase).
  *
  * @param stream  the replay frame stream
  */
@@ -2733,7 +2736,7 @@ void cWScriptMan::writeToReplayFrame(cReplayFramePtr* stream)
         if (GlobalTables[j] != 0) {
             int scriptBase;
             stream->write((const char*)&j, 4);
-            scriptBase = cWScriptCache_getScriptBase(World->m_pWScriptCache, j);
+            scriptBase = getScriptBase__C13cWScriptCacheUi(World->m_pWScriptCache, j);
             GlobalTables[j]->writeToReplayFrame(stream, scriptBase);
         }
     }
@@ -2741,7 +2744,7 @@ void cWScriptMan::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_writeReplayProcessList);
+INCLUDE_ASM("wscript/wscriptman", writeReplayProcessList__11cWScriptManRC12cProcessListP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Saves a process list into a replay frame: its count (cProcessList::getCount), then per process its ID (+0x20) and
@@ -2765,19 +2768,19 @@ void cWScriptMan::writeReplayProcessList(const cProcessList& list, cReplayFrameP
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_readFromReplayFrame);
+INCLUDE_ASM("wscript/wscriptman", readFromReplayFrame__11cWScriptManP15cReplayFramePtr);
 #ifdef SKIP_ASM
 class cWScriptMan_readReplayProcessList_cStream;
-extern "C" void cWScriptMan_readReplayProcessList(cWScriptMan* self, cProcessList* list, cBxReplayFrame* stream);
+extern "C" void readReplayProcessList__11cWScriptManR12cProcessListP15cReplayFramePtr(cWScriptMan* self, cProcessList* list, cBxReplayFrame* stream);
 
 /**
  * Restores the world script manager's state from a replay frame.
  *
  * Reads the first 0x28C bytes of the manager (cWScriptManState), then the collect pool
- * (cCollectPool_readFromReplayFrame). Every process in ActiveList and AddList goes back to IdleList, and both lists are
- * then read back from @p stream (cWScriptMan_readReplayProcessList). The 50 GlobalTables are emptied
+ * (cCollectPool::readFromReplayFrame). Every process in ActiveList and AddList goes back to IdleList, and both lists
+ * are then read back from @p stream (cWScriptMan::readReplayProcessList). The 50 GlobalTables are emptied
  * (luno::cLunoTable::emptyTable), and a count of saved tables follows, each read back against its section's script base
- * (cWScriptCache_getScriptBase). Finally the current instance, infos, process and task are cleared.
+ * (cWScriptCache::getScriptBase). Finally the current instance, infos, process and task are cleared.
  *
  * @param stream  the replay frame to read from (On Tour data)
  */
@@ -2814,7 +2817,7 @@ void cWScriptMan::readFromReplayFrame(cReplayFramePtr* stream)
     for (int j = 0; j < count; j++) {
         int id;
         stream->read((char*)&id, 4);
-        int scriptBase = cWScriptCache_getScriptBase(World->m_pWScriptCache, id);
+        int scriptBase = getScriptBase__C13cWScriptCacheUi(World->m_pWScriptCache, id);
         GlobalTables[id]->readFromReplayFrame(stream, scriptBase);
     }
     Inst = 0;
@@ -2826,7 +2829,7 @@ void cWScriptMan::readFromReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscriptman", cWScriptMan_readReplayProcessList);
+INCLUDE_ASM("wscript/wscriptman", readReplayProcessList__11cWScriptManR12cProcessListP15cReplayFramePtr);
 #ifdef SKIP_ASM
 class cWScriptMan_readReplayProcessList_cStream {
 public:
@@ -2837,8 +2840,8 @@ public:
 
 /**
  * Restores a process list from a replay frame: reads a count, then per entry a process ID; that process is taken out of
- * the idle list (+0x2B4; cProcessList_findProcess1, cProcessList_removeProcess), its state read
- * (cWScriptProcess_readFromReplayFrame) and appended to @p list.
+ * the idle list (+0x2B4; cProcessList::findProcess1, cProcessList::removeProcess), its state read
+ * (cWScriptProcess::readFromReplayFrame) and appended to @p list.
  *
  * Likely bug: an ID missing from the idle list gives a null process, which is used unchecked.
  *
@@ -2933,7 +2936,7 @@ int cWScriptMan::checkGate(unsigned int id0, unsigned int id1, unsigned int id2)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cCollectPool_init);
+INCLUDE_ASM("wscript/wscriptman", init__12cCollectPool);
 #ifdef SKIP_ASM
 /**
  * Empties a collect pool.
@@ -3049,7 +3052,7 @@ extern "C" void cCollectPool_collectInst(void* ep, unsigned int* instIds, int si
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cCollectPool_writeToReplayFrame);
+INCLUDE_ASM("wscript/wscriptman", writeToReplayFrame__12cCollectPoolP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes the collect pool into a replay stream: its 0x10C bytes through the stream's virtual slot 1.
@@ -3063,7 +3066,7 @@ void cCollectPool::writeToReplayFrame(cReplayFramePtr* stream)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cCollectPool_readFromReplayFrame);
+INCLUDE_ASM("wscript/wscriptman", readFromReplayFrame__12cCollectPoolP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads the collect pool from a replay stream: its 0x10C bytes through the stream's virtual slot 2.
@@ -3079,12 +3082,12 @@ void cCollectPool::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("wscript/wscriptman", __17tMissionMenuQueue);
 #ifdef SKIP_ASM
-extern "C" void tMissionMenuQueue_init(tMissionMenuQueue* self);
+extern "C" void init__17tMissionMenuQueue(tMissionMenuQueue* self);
 
 /**
  * Constructs an empty mission menu queue.
  *
- * Runs tMissionMenuQueue_init.
+ * Runs tMissionMenuQueue::init.
  */
 tMissionMenuQueue::tMissionMenuQueue()
 {
@@ -3093,7 +3096,7 @@ tMissionMenuQueue::tMissionMenuQueue()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", tMissionMenuQueue_init);
+INCLUDE_ASM("wscript/wscriptman", init__17tMissionMenuQueue);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int value, int size);
 
@@ -3111,11 +3114,11 @@ void tMissionMenuQueue::init()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", tMissionMenuQueue_empty);
+INCLUDE_ASM("wscript/wscriptman", empty__17tMissionMenuQueue);
 #ifdef SKIP_ASM
 /**
  * Empties a mission menu queue: the read (+0x0) and write (+0x4) positions become 0 and the 16 entries (+0x8, 0xC0
- * bytes) are zeroed. Same body as tMissionMenuQueue_init.
+ * bytes) are zeroed. Same body as tMissionMenuQueue::init.
  */
 void tMissionMenuQueue::empty()
 {
@@ -3126,7 +3129,7 @@ void tMissionMenuQueue::empty()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", tMissionMenuQueue_addEntry);
+INCLUDE_ASM("wscript/wscriptman", addEntry__17tMissionMenuQueueUiii);
 #ifdef SKIP_ASM
 /**
  * Queues a mission command for the menus.
@@ -3148,7 +3151,7 @@ void tMissionMenuQueue::addEntry(unsigned int missionId, int cmd, int being)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", tMissionMenuQueue_getNextEntry);
+INCLUDE_ASM("wscript/wscriptman", getNextEntry__17tMissionMenuQueue);
 #ifdef SKIP_ASM
 /**
  * Takes the next mission command off the menu queue.
@@ -3170,7 +3173,7 @@ tMissionMenuQueueEntry* tMissionMenuQueue::getNextEntry()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", tMissionMenuQueue_getEntry);
+INCLUDE_ASM("wscript/wscriptman", getEntry__17tMissionMenuQueue);
 #ifdef SKIP_ASM
 /**
  * Returns the oldest queued mission menu entry without removing it.

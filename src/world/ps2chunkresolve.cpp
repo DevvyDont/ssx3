@@ -98,7 +98,7 @@ char* cAudioInterface_getGame_AE68() __asm__("getGame__15cAudioInterface");
 extern "C" void InitWorldAudioFile__11cWorldSoundPc(void* self, void* obj, unsigned int arg);
 extern char* SSXApp_AE68 __asm__("SSXApp");
 extern "C" bool cAI_swaploadInjectedPathFile(void* self, int a, unsigned int b, void* obj);
-extern "C" void cWScriptCache_load1(void* self, int a, void* obj);
+extern "C" void load1__13cWScriptCacheii(void* self, int a, void* obj);
 void cBEMissionInterface_addStreamData_AE68(void* self, int a, void* p, int v) __asm__("addStreamData__19cBEMissionInterface");
 extern "C" void cSSXAudio_AttachAudioBank(void* self, unsigned int arg, void* obj);
 
@@ -212,7 +212,7 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
     case kBxStreamData_ColdSpell:
         if (cWorld_m_pTheWorld) {
             int sectionIdx = RID & 0xFF;
-            cWScriptCache_load1((char**)cWorld_m_pTheWorld->m_pWScriptCache, sectionIdx, obj);
+            load1__13cWScriptCacheii((char**)cWorld_m_pTheWorld->m_pWScriptCache, sectionIdx, obj);
             ((cGame*)getGame())->loadWScriptManSection(sectionIdx);
         }
         break;

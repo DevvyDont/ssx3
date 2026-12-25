@@ -46,7 +46,7 @@
 #include "object/particlenode.h"
 
 //100%
-INCLUDE_ASM("wscript/wscriptmission", cWScriptMission_cWScriptMission);
+INCLUDE_ASM("wscript/wscriptmission", __15cWScriptMissionP11cWScriptManiPC19tWScriptMissionDatai);
 #ifdef SKIP_ASM
 extern "C" char* cWScriptMan_getScriptCode_7128(cWScriptMan*, int) __asm__("cWScriptMan_getScriptCode");
 /**
@@ -81,7 +81,7 @@ cWScriptMission::~cWScriptMission()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptmission", cWScriptMission_processStart);
+INCLUDE_ASM("wscript/wscriptmission", processStart__15cWScriptMission);
 #ifdef SKIP_ASM
 /**
  * Starts a mission: shows HUD effect 0x1A for one second on the manager's rider (cRider::flagEventMissionStart), then
@@ -95,7 +95,7 @@ void cWScriptMission::processStart()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptmission", cWScriptMission_processComplete);
+INCLUDE_ASM("wscript/wscriptmission", processComplete__15cWScriptMission);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_BigChallengeComplete_7240(void*) __asm__("BigChallengeComplete__9cSSXAudio");
 /**
@@ -113,13 +113,13 @@ void cWScriptMission::processComplete()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptmission", cWScriptMission_missionRestart);
+INCLUDE_ASM("wscript/wscriptmission", missionRestart__15cWScriptMission);
 #ifdef SKIP_ASM
 /**
  * Restarts a mission script: ends it if it is running, then starts it again.
  *
  * When the State is kTaskState_Update (running) it calls the process's virtual processEnd (vtable +0x30,
- * cWScriptProcess_processEnd), then processStart (vtable +0x20, cWScriptMission_processStart).
+ * cWScriptProcess::processEnd), then processStart (vtable +0x20, cWScriptMission::processStart).
  */
 void cWScriptMission::missionRestart()
 {
@@ -130,7 +130,7 @@ void cWScriptMission::missionRestart()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptmission", cWScriptMission_missionPass);
+INCLUDE_ASM("wscript/wscriptmission", missionPass__15cWScriptMission);
 #ifdef SKIP_ASM
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
 extern "C" void cWScriptMan_runScriptCode(cWScriptMan*, void *, char* scriptCode);
@@ -146,7 +146,7 @@ extern "C" void cWScriptMan_runScriptCode(cWScriptMan*, void *, char* scriptCode
  * (cBEMissionInterface::setIsShowIcon), the pass script (MissionScriptCode[1]) runs through cWScriptMan_runScriptCode,
  * and a locked next mission is unlocked, made ready and shown (cBEMissionInterface::setIsLocked,
  * cBEMissionInterface::setIsReady, cBEMissionInterface::setIsShowIcon); with no next mission only the pass script runs.
- * Ends with cWScriptMan_updateWorld and cWScriptMan_processPass on the script manager (Manager), then cReplay::reset
+ * Ends with cWScriptMan::updateWorld and cWScriptMan::processPass on the script manager (Manager), then cReplay::reset
  * and cReplay::startRace on SSXApp->Game->Replay.
  *
  * On Tour also awards leaderboard points and a medal and triggers an overlay; retail has none of that.
@@ -188,7 +188,7 @@ void cWScriptMission::missionPass()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptmission", cWScriptMission_missionFail);
+INCLUDE_ASM("wscript/wscriptmission", missionFail__15cWScriptMission);
 #ifdef SKIP_ASM
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 extern "C" int cBE_getBE_74C0(void) __asm__("cBE_getBE");
@@ -200,8 +200,8 @@ extern "C" void cBEMissionInterface_setIsAvailable_74C0(int, int, bool) __asm__(
  *
  * If the mission (ProcessId) is not available on BE interface 0xA, cBEMissionInterface::setIsAvailable sets it
  * available. The fail script (MissionScriptCode[2]) runs through cWScriptMan_runScriptCode if there is one; otherwise
- * the virtual at vtable +0xA0 (cWScriptMission_missionUpdateWorld, missionUpdateWorld) runs. A running process (State
- * kTaskState_Update) is then ended with cWScriptProcess_end (end()).
+ * the virtual at vtable +0xA0 (cWScriptMission::missionUpdateWorld, missionUpdateWorld) runs. A running process (State
+ * kTaskState_Update) is then ended with cWScriptProcess::end (end()).
  */
 void cWScriptMission::missionFail()
 {
@@ -221,13 +221,13 @@ void cWScriptMission::missionFail()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptmission", cWScriptMission_missionUpdateWorld);
+INCLUDE_ASM("wscript/wscriptmission", missionUpdateWorld__15cWScriptMission);
 #ifdef SKIP_ASM
 /**
  * Runs the mission's update-world script, if it has one.
  *
  * Calls cWScriptMan_runScriptCode(Manager, this, code) with the fourth script entry point (MissionScriptCode[3]).
- * cWScriptMission_missionFail calls it through the vtable when the mission has no fail script.
+ * cWScriptMission::missionFail calls it through the vtable when the mission has no fail script.
  *
  */
 void cWScriptMission::missionUpdateWorld()

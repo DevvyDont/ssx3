@@ -1985,9 +1985,9 @@ struct tCollectPoolData {
 CHECK_SIZE(tCollectPoolData, 0xC);
 
 /**
- * Script function (gLunoCFunctions[37]): sets up a collection pool (cWScriptMan_collectPool).
+ * Script function (gLunoCFunctions[37]): sets up a collection pool (cWScriptMan::collectPool).
  *
- * When PoolId is not -1, cWScriptMan_collectPool(cWScriptMan_TheWScriptMan, PoolId, PoolSize) runs.
+ * When PoolId is not -1, cWScriptMan::collectPool(cWScriptMan_TheWScriptMan, PoolId, PoolSize) runs.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)
@@ -2132,9 +2132,9 @@ struct tMissionData {
 CHECK_SIZE(tMissionData, 0xC);
 
 /**
- * Script function (gLunoCFunctions[40]): runs a mission command and returns its result (cWScriptMan_doMissionCmd).
+ * Script function (gLunoCFunctions[40]): runs a mission command and returns its result (cWScriptMan::doMissionCmd).
  *
- * When MissionId is not -1, the result of cWScriptMan_doMissionCmd(cWScriptMan_TheWScriptMan, MissionId, Cmd, -1) is
+ * When MissionId is not -1, the result of cWScriptMan::doMissionCmd(cWScriptMan_TheWScriptMan, MissionId, Cmd, -1) is
  * returned as an int script value (type 1); otherwise nil.
  *
  * @param numArgs  the number of script arguments
@@ -2201,7 +2201,7 @@ struct tCollectCountData {
 CHECK_SIZE(tCollectCountData, 0x8);
 /**
  * Script function (gLunoCFunctions[53]): returns how many items of a collection pool are collected
- * (cWScriptMan_collectCount).
+ * (cWScriptMan::collectCount).
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)
@@ -2338,9 +2338,9 @@ CHECK_SIZE(tGotoTaskData, 0x8);
 
 
 /**
- * Script function (gLunoCFunctions[56]): makes the script's process jump to a task (cWScriptMan_gotoTask).
+ * Script function (gLunoCFunctions[56]): makes the script's process jump to a task (cWScriptMan::gotoTask).
  *
- * Calls cWScriptMan_gotoTask(cWScriptMan_TheWScriptMan, TaskId), even for the default -1, and returns int 0 in the
+ * Calls cWScriptMan::gotoTask(cWScriptMan_TheWScriptMan, TaskId), even for the default -1, and returns int 0 in the
  * hidden result slot self.
  *
  * @param numArgs  the number of script arguments
@@ -2374,10 +2374,10 @@ CHECK_SIZE(tAdvanceToTaskData, 0x8);
 
 
 /**
- * Script function (gLunoCFunctions[57]): advances the script's process to a task (cWScriptMan_advanceToTask).
+ * Script function (gLunoCFunctions[57]): advances the script's process to a task (cWScriptMan::advanceToTask).
  *
- * Calls cWScriptMan_advanceToTask(cWScriptMan_TheWScriptMan, TaskId), even for the default -1, and returns int 0 in the
- * hidden result slot self.
+ * Calls cWScriptMan::advanceToTask(cWScriptMan_TheWScriptMan, TaskId), even for the default -1, and returns int 0 in
+ * the hidden result slot self.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)
@@ -2825,9 +2825,9 @@ struct tProcessData {
 CHECK_SIZE(tProcessData, 0xC);
 
 /**
- * Script function (gLunoCFunctions[45]): sends a command to a script process (cWScriptMan_doProcessCmd).
+ * Script function (gLunoCFunctions[45]): sends a command to a script process (cWScriptMan::doProcessCmd).
  *
- * Calls cWScriptMan_doProcessCmd(cWScriptMan_TheWScriptMan, ProcessId, Cmd): -1 is the current process; Cmd 1 starts
+ * Calls cWScriptMan::doProcessCmd(cWScriptMan_TheWScriptMan, ProcessId, Cmd): -1 is the current process; Cmd 1 starts
  * it, 0 stops it, 2 ends its task, 18 ends it.
  *
  * @param numArgs  the number of script arguments
@@ -2847,7 +2847,7 @@ extern "C" luno_cLunoVar ProcessFunc(int numArgs, luno_cLunoCArg* params) {
 INCLUDE_ASM("wscript/wscriptfunc", EndMissionFunc);
 #ifdef SKIP_ASM
 
-extern "C" void cWScriptMan_doMissionCmd(cWScriptMan*, int, int, int);
+extern "C" void doMissionCmd__11cWScriptManUiii(cWScriptMan*, int, int, int);
 // The parameter block (On Tour tEndMissionData; same offsets) and its static defaults.
 struct tEndMissionData {
     unsigned int MissionId;         // 0x00 [O]
@@ -2863,7 +2863,7 @@ CHECK_SIZE(tEndMissionData, 0x8);
 /**
  * Script function (gLunoCFunctions[51]): ends a mission (mission command 0).
  *
- * Calls cWScriptMan_doMissionCmd(cWScriptMan_TheWScriptMan, MissionId, 0, -1); -1 is the current mission.
+ * Calls cWScriptMan::doMissionCmd(cWScriptMan_TheWScriptMan, MissionId, 0, -1); -1 is the current mission.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)
@@ -2873,7 +2873,7 @@ extern "C" luno_cLunoVar EndMissionFunc(int numArgs, luno_cLunoCArg* params) {
     static tEndMissionData init(-1);
     static eLunoVarType types[] = {eLunoVar_Index};
     READ_SCRIPT_ARGS(tEndMissionData);
-    cWScriptMan_doMissionCmd(cWScriptMan_TheWScriptMan, data->MissionId, 0, -1);
+    doMissionCmd__11cWScriptManUiii(cWScriptMan_TheWScriptMan, data->MissionId, 0, -1);
     return luno_gLunoNil;
 }
 #endif
@@ -2897,7 +2897,7 @@ CHECK_SIZE(tEndProcessData, 0x8);
 /**
  * Script function (gLunoCFunctions[46]): stops a script process (process command 0).
  *
- * Calls cWScriptMan_doProcessCmd(cWScriptMan_TheWScriptMan, ProcessId, 0); -1 is the current process.
+ * Calls cWScriptMan::doProcessCmd(cWScriptMan_TheWScriptMan, ProcessId, 0); -1 is the current process.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)
@@ -2931,7 +2931,7 @@ CHECK_SIZE(tEndTaskData, 0x8);
 /**
  * Script function (gLunoCFunctions[47]): ends a script process's current task (process command 2).
  *
- * Calls cWScriptMan_doProcessCmd(cWScriptMan_TheWScriptMan, ProcessId, 2); -1 is the current process.
+ * Calls cWScriptMan::doProcessCmd(cWScriptMan_TheWScriptMan, ProcessId, 2); -1 is the current process.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)
@@ -3075,7 +3075,7 @@ INCLUDE_ASM("wscript/wscriptfunc", CurrentTaskFunc);
 /**
  * Script function (gLunoCFunctions[62]): returns the id of the running task of the current script process.
  *
- * Takes no script arguments. The result is cWScriptProcess_getRunningTaskId on
+ * Takes no script arguments. The result is cWScriptProcess::getRunningTaskId on
  * cWScriptMan_TheWScriptMan->CurrentProcess, or -1 without a process, stored as an index script value (type 3) in the
  * hidden result slot self.
  *
@@ -3160,10 +3160,11 @@ CHECK_SIZE(tCurrentTrickData, 0x8);
 
 
 /**
- * Script function (gLunoCFunctions[78]): returns a field of the current trick definition (cWScriptMan_getCurrentTrick).
+ * Script function (gLunoCFunctions[78]): returns a field of the current trick definition
+ * (cWScriptMan::getCurrentTrick).
  *
- * Returns cWScriptMan_getCurrentTrick(cWScriptMan_TheWScriptMan, Being, Cmd), field Cmd of cWScriptMan::TrickDef (0 for
- * the default -1), as an int in the hidden result slot self.
+ * Returns cWScriptMan::getCurrentTrick(cWScriptMan_TheWScriptMan, Being, Cmd), field Cmd of cWScriptMan::TrickDef (0
+ * for the default -1), as an int in the hidden result slot self.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)
@@ -3451,7 +3452,7 @@ CHECK_SIZE(tUpdateDisplayPointsData, 0xC);
 /**
  * Script function (gLunoCFunctions[98]): shows the mission points display with a value and a goal.
  *
- * Calls cWScriptMan_updateMissionPoints(cWScriptMan_TheWScriptMan, Points, Goal), which sets MissionPointsEnable,
+ * Calls cWScriptMan::updateMissionPoints(cWScriptMan_TheWScriptMan, Points, Goal), which sets MissionPointsEnable,
  * MissionPoints and MissionPointsGoal.
  *
  * @param numArgs  the number of script arguments
@@ -3489,7 +3490,7 @@ CHECK_SIZE(tUpdateDisplayCountData, 0xC);
 /**
  * Script function (gLunoCFunctions[75]): shows the mission count display with a count and a maximum.
  *
- * Calls cWScriptMan_updateMissionCount(cWScriptMan_TheWScriptMan, Count, Max), which sets MissionCountEnable,
+ * Calls cWScriptMan::updateMissionCount(cWScriptMan_TheWScriptMan, Count, Max), which sets MissionCountEnable,
  * MissionCount and MissionCountMax.
  *
  * @param numArgs  the number of script arguments
@@ -3527,7 +3528,7 @@ CHECK_SIZE(tUpdateDisplayTicksData, 0xC);
 /**
  * Script function (gLunoCFunctions[76]): shows the mission clock with a tick count and a direction.
  *
- * Calls cWScriptMan_updateMissionTicks(cWScriptMan_TheWScriptMan, Ticks, Dir), which sets MissionTicksEnable,
+ * Calls cWScriptMan::updateMissionTicks(cWScriptMan_TheWScriptMan, Ticks, Dir), which sets MissionTicksEnable,
  * MissionTicks and MissionTicksDir.
  *
  * @param numArgs  the number of script arguments
@@ -3659,7 +3660,7 @@ CHECK_SIZE(tUpdateDisplayTrickData, 0x44);
  * Script function (gLunoCFunctions[83]): shows the mission trick display for a trick built from script arguments.
  *
  * Packs the 16 values into an 8-byte trick definition (bit fields; Land and Press are stored in the opposite order of
- * the block) and passes it to cWScriptMan_updateMissionTrick, which sets MissionTrickEnable and MissionTrick.
+ * the block) and passes it to cWScriptMan::updateMissionTrick, which sets MissionTrickEnable and MissionTrick.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)

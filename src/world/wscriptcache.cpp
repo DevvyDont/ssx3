@@ -41,7 +41,7 @@ cWScriptCache::cWScriptCache(cWorld* world)
 #endif
 
 //100%
-INCLUDE_ASM("world/wscriptcache", cWScriptCache_init);
+INCLUDE_ASM("world/wscriptcache", init__13cWScriptCachei);
 #ifdef SKIP_ASM
 /**
  * Sizes the world-script cache for a number of sections by replacing its section array with empty entries.
@@ -81,7 +81,7 @@ cWScriptCache::~cWScriptCache()
 #endif
 
 //100%
-INCLUDE_ASM("world/wscriptcache", cWScriptCache_update);
+INCLUDE_ASM("world/wscriptcache", update__13cWScriptCache);
 #ifdef SKIP_ASM
 /**
  * Updates every section's script cache entry: cWScriptCacheEntry_update on each of the mNumSections entries (0xC bytes each).
@@ -101,12 +101,12 @@ void cWScriptCache::update()
 INCLUDE_ASM("world/wscriptcache", cWScriptCache_load);
 #ifdef SKIP_ASM
 /**
- * Starts loading section @p index's script file by name: cWScriptCacheEntry_load on that cache entry.
+ * Starts loading section @p index's script file by name: cWScriptCacheEntry::load on that cache entry.
  *
  * No C caller in the source.
  *
  * @param index  the section id
- * @param fileName  the file name passed on to cWScriptCacheEntry_load
+ * @param fileName  the file name passed on to cWScriptCacheEntry::load
  */
 void cWScriptCache::load(unsigned int index, const cBXString& fileName)
 {
@@ -115,12 +115,12 @@ void cWScriptCache::load(unsigned int index, const cBXString& fileName)
 #endif
 
 //100%
-INCLUDE_ASM("world/wscriptcache", cWScriptCache_load1);
+INCLUDE_ASM("world/wscriptcache", load1__13cWScriptCacheii);
 #ifdef SKIP_ASM
-extern "C" void cWScriptCacheEntry_load1(cWScriptCacheEntry* e, int index, int value);
+extern "C" void load1__18cWScriptCacheEntryii(cWScriptCacheEntry* e, int index, int value);
 
 /**
- * Hands section @p index's script data to its cache entry (cWScriptCacheEntry_load1), which resolves it.
+ * Hands section @p index's script data to its cache entry (cWScriptCacheEntry::load1), which resolves it.
  *
  * Called by cPS2ChunkResolve::resolve when a section's script chunk arrives.
  *
@@ -136,12 +136,12 @@ void cWScriptCache::load1(int index, int value)
 
 
 //100%
-INCLUDE_ASM("world/wscriptcache", cWScriptCache_getScriptBase);
+INCLUDE_ASM("world/wscriptcache", getScriptBase__C13cWScriptCacheUi);
 #ifdef SKIP_ASM
 /**
  * Returns section @p sectionId's script data (its cache entry's mpScriptHeader).
  *
- * The wscript code uses it as the section's script base (cWScriptMan_writeToReplayFrame, cWScriptMan_readFromReplayFrame).
+ * The wscript code uses it as the section's script base (cWScriptMan::writeToReplayFrame, cWScriptMan::readFromReplayFrame).
  *
  * @param sectionId  the section id
  * @return the script file header
@@ -154,7 +154,7 @@ tScriptFileHeader* cWScriptCache::getScriptBase(unsigned int sectionId) const
 #endif
 
 //100%
-INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_cWScriptCacheEntry__FPv);
+INCLUDE_ASM("world/wscriptcache", __18cWScriptCacheEntry);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty script cache entry: not streamed, async handle -1, no data.
@@ -222,7 +222,7 @@ extern "C" void cWScriptCacheEntry_update(void *self_) {
 }
 #endif
 //100%
-INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_load);
+INCLUDE_ASM("world/wscriptcache", load__18cWScriptCacheEntryRC9cBXString);
 #ifdef SKIP_ASM
 extern "C" int ASYNCFILE_load_CBB8(const char*, int) __asm__("ASYNCFILE_load");
 /**
@@ -243,7 +243,7 @@ void cWScriptCacheEntry::load(const cBXString& fileName)
 #endif
 
 //100%
-INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_load1);
+INCLUDE_ASM("world/wscriptcache", load1__18cWScriptCacheEntryii);
 #ifdef SKIP_ASM
 struct sWSCItemFields {
     short type;   // 0x0
@@ -252,11 +252,11 @@ struct sWSCItemFields {
     int value;    // 0x8
 };
 
-extern "C" void cWScriptCacheEntry_resolve(cWScriptCacheEntry* e, cWorld* world, int index);
+extern "C" void resolve__18cWScriptCacheEntryP6cWorldUi(cWScriptCacheEntry* e, cWorld* world, int index);
 
 /**
  * Gives an entry the script data that came with the stream: stores @p value, marks it streamed (mStreamed 1, not freed
- * by the entry), sets kWSCacheState_Loaded and resolves it (cWScriptCacheEntry_resolve with cWorld_m_pTheWorld and @p
+ * by the entry), sets kWSCacheState_Loaded and resolves it (cWScriptCacheEntry::resolve with cWorld_m_pTheWorld and @p
  * index).
  *
  * @param index  the section id
@@ -273,7 +273,7 @@ void cWScriptCacheEntry::load1(int index, int value)
 #endif
 
 //100%
-INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_unload);
+INCLUDE_ASM("world/wscriptcache", unload__18cWScriptCacheEntry);
 #ifdef SKIP_ASM
 /**
  * Unloads an entry's script data: frees it unless streamed, clears mpScriptHeader and sets kWSCacheState_Empty.
@@ -292,7 +292,7 @@ void cWScriptCacheEntry::unload()
 #endif
 
 //100%
-INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_resolve);
+INCLUDE_ASM("world/wscriptcache", resolve__18cWScriptCacheEntryP6cWorldUi);
 #ifdef SKIP_ASM
 struct sPair_CCD8 {
     short a;
@@ -403,7 +403,7 @@ void cWScriptCacheEntry::resolve(cWorld* world, unsigned int index)
 #endif
 
 //100%
-INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_getWScriptHeaderId);
+INCLUDE_ASM("world/wscriptcache", getWScriptHeaderId__C18cWScriptCacheEntryPC15tInstanceRecordi);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sRef_D120 {

@@ -14,18 +14,18 @@
 
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int value, int size);
-extern "C" void cWScriptTask_writeToReplayFrame(cWScriptTask* a, cBxReplayFrame* obj);
-extern "C" void cWScriptTask_readFromReplayFrame(cWScriptTask* a, cBxReplayFrame* obj);
+extern "C" void writeToReplayFrame__12cWScriptTaskP15cReplayFramePtr(cWScriptTask* a, cBxReplayFrame* obj);
+extern "C" void readFromReplayFrame__12cWScriptTaskP15cReplayFramePtr(cWScriptTask* a, cBxReplayFrame* obj);
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_cWScriptTask);
+INCLUDE_ASM("wscript/wscripttask", __12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty script task: g++ stores cWScriptTask_vtbl (vptr at +0x40); zeroes its state, id and scripts.
  *
  * Clears the three task scripts (+0x8..+0x13), the process (+0x3C), the id (+0x4) and the state (+0x0).
- * cWScriptProcess_cWScriptProcess builds its task array with it before cWScriptTask_initTask fills each task.
+ * cWScriptProcess::cWScriptProcess builds its task array with it before cWScriptTask::initTask fills each task.
  */
 cWScriptTask::cWScriptTask()
 {
@@ -37,7 +37,7 @@ cWScriptTask::cWScriptTask()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_initTask);
+INCLUDE_ASM("wscript/wscripttask", initTask__12cWScriptTaskP15cWScriptProcessP16tWScriptTaskData);
 #ifdef SKIP_ASM
 // cWScriptProcess::getScriptCode returns the code as an int; this view of it returns the pointer
 void* cWScriptProcess_getScriptCode_2(void* self, int id) __asm__("cWScriptProcess_getScriptCode__FPv");
@@ -45,7 +45,7 @@ void* cWScriptProcess_getScriptCode_2(void* self, int id) __asm__("cWScriptProce
 /**
  * Initialises a world-script task from its task data, resolving the data's script ids to script code.
  *
- * Stores @p process, copies the task id (TaskId; cWScriptProcess_gotoTask finds tasks by it), and turns the data's
+ * Stores @p process, copies the task id (TaskId; cWScriptProcess::gotoTask finds tasks by it), and turns the data's
  * 3 + 10 script resource ids into code pointers with cWScriptMan_getScriptCode() through the process's manager
  * (cWScriptProcess_getScriptCode).
  *
@@ -68,7 +68,7 @@ void cWScriptTask::initTask(cWScriptProcess* process, tWScriptTaskData* data)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_update);
+INCLUDE_ASM("wscript/wscripttask", update__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Runs one frame of a world-script task: a started task (kTaskState_Start) becomes running (kTaskState_Update), and a
@@ -91,7 +91,7 @@ void cWScriptTask::update()
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_dispatchTaskEvent);
+INCLUDE_ASM("wscript/wscripttask", dispatchTaskEvent__12cWScriptTaskRC13tWScriptEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
@@ -103,7 +103,7 @@ INCLUDE_ASM("wscript/wscripttask", cWScriptTask_dispatchTaskEvent);
  *
  * @param vmsg  the event (On Tour const tWScriptEvent& event): type in the first halfword
  */
-// Same event dispatch as cWScriptProcess_dispatchProcessEvent for a running (kTaskState_Update) sub-process.
+// Same event dispatch as cWScriptProcess::dispatchProcessEvent for a running (kTaskState_Update) sub-process.
 void cWScriptTask::dispatchTaskEvent(const struct tWScriptEvent& vmsg)
 {
     unsigned short* msg = (unsigned short*)&vmsg;
@@ -148,169 +148,169 @@ void cWScriptTask::dispatchTaskEvent(const struct tWScriptEvent& vmsg)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_eventOnCollide);
+INCLUDE_ASM("wscript/wscripttask", eventOnCollide__12cWScriptTask);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
+extern "C" void runScriptCode1__11cWScriptManP12cWScriptTaski(void* man, void* proc, void* script);
 
 /**
  * Runs the task's on-collide script (EventScriptCode[0], +0x14), when it has one, through the process's script
- * manager (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
+ * manager (cWScriptMan::runScriptCode1, On Tour cWScriptMan::runScriptCode).
  */
 void cWScriptTask::eventOnCollide()
 {
     void* script = EventScriptCode[0];
     if (script != 0) {
-        cWScriptMan_runScriptCode1(Process->Manager, this, script);
+        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_eventOnJump);
+INCLUDE_ASM("wscript/wscripttask", eventOnJump__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Runs the task's on-jump script (EventScriptCode[1], +0x18), when it has one, through the process's script manager
- * (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
+ * (cWScriptMan::runScriptCode1, On Tour cWScriptMan::runScriptCode).
  */
 void cWScriptTask::eventOnJump()
 {
     void* script = EventScriptCode[1];
     if (script != 0) {
-        cWScriptMan_runScriptCode1(Process->Manager, this, script);
+        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_eventOnLand);
+INCLUDE_ASM("wscript/wscripttask", eventOnLand__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Runs the task's on-land script (EventScriptCode[2], +0x1C), when it has one, through the process's script manager
- * (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
+ * (cWScriptMan::runScriptCode1, On Tour cWScriptMan::runScriptCode).
  */
 void cWScriptTask::eventOnLand()
 {
     void* script = EventScriptCode[2];
     if (script != 0) {
-        cWScriptMan_runScriptCode1(Process->Manager, this, script);
+        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_eventOnTrick);
+INCLUDE_ASM("wscript/wscripttask", eventOnTrick__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Runs the task's on-trick script (EventScriptCode[3], +0x20), when it has one, through the process's script
- * manager (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
+ * manager (cWScriptMan::runScriptCode1, On Tour cWScriptMan::runScriptCode).
  */
 void cWScriptTask::eventOnTrick()
 {
     void* script = EventScriptCode[3];
     if (script != 0) {
-        cWScriptMan_runScriptCode1(Process->Manager, this, script);
+        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_eventOnWipeout);
+INCLUDE_ASM("wscript/wscripttask", eventOnWipeout__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Runs the task's on-wipeout script (EventScriptCode[4], +0x24), when it has one, through the process's script
- * manager (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
+ * manager (cWScriptMan::runScriptCode1, On Tour cWScriptMan::runScriptCode).
  */
 void cWScriptTask::eventOnWipeout()
 {
     void* script = EventScriptCode[4];
     if (script != 0) {
-        cWScriptMan_runScriptCode1(Process->Manager, this, script);
+        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_eventOnReset);
+INCLUDE_ASM("wscript/wscripttask", eventOnReset__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Runs the task's on-reset script (EventScriptCode[5], +0x28), when it has one, through the process's script
- * manager (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
+ * manager (cWScriptMan::runScriptCode1, On Tour cWScriptMan::runScriptCode).
  */
 void cWScriptTask::eventOnReset()
 {
     void* script = EventScriptCode[5];
     if (script != 0) {
-        cWScriptMan_runScriptCode1(Process->Manager, this, script);
+        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_eventOnCollect);
+INCLUDE_ASM("wscript/wscripttask", eventOnCollect__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Runs the task's on-collect script (EventScriptCode[6], +0x2C), when it has one, through the process's script
- * manager (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
+ * manager (cWScriptMan::runScriptCode1, On Tour cWScriptMan::runScriptCode).
  */
 void cWScriptTask::eventOnCollect()
 {
     void* script = EventScriptCode[6];
     if (script != 0) {
-        cWScriptMan_runScriptCode1(Process->Manager, this, script);
+        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_eventOnEvent1);
+INCLUDE_ASM("wscript/wscripttask", eventOnEvent1__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Runs the task's event-1 script (EventScriptCode[7], +0x30), when it has one, through the process's script manager
- * (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
+ * (cWScriptMan::runScriptCode1, On Tour cWScriptMan::runScriptCode).
  */
 void cWScriptTask::eventOnEvent1()
 {
     void* script = EventScriptCode[7];
     if (script != 0) {
-        cWScriptMan_runScriptCode1(Process->Manager, this, script);
+        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_eventOnEvent2);
+INCLUDE_ASM("wscript/wscripttask", eventOnEvent2__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Runs the task's event-2 script (EventScriptCode[8], +0x34), when it has one, through the process's script manager
- * (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
+ * (cWScriptMan::runScriptCode1, On Tour cWScriptMan::runScriptCode).
  */
 void cWScriptTask::eventOnEvent2()
 {
     void* script = EventScriptCode[8];
     if (script != 0) {
-        cWScriptMan_runScriptCode1(Process->Manager, this, script);
+        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_eventOnEvent3);
+INCLUDE_ASM("wscript/wscripttask", eventOnEvent3__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Runs the task's event-3 script (EventScriptCode[9], +0x38), when it has one, through the process's script manager
- * (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
+ * (cWScriptMan::runScriptCode1, On Tour cWScriptMan::runScriptCode).
  */
 void cWScriptTask::eventOnEvent3()
 {
     void* script = EventScriptCode[9];
     if (script != 0) {
-        cWScriptMan_runScriptCode1(Process->Manager, this, script);
+        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_taskStart);
+INCLUDE_ASM("wscript/wscripttask", taskStart__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Starts the task once: sets its state to kTaskState_Start and runs its start script (TaskScriptCode[0], +0x8) when it
@@ -322,30 +322,30 @@ void cWScriptTask::taskStart()
         State = kTaskState_Start;
         void* script = TaskScriptCode[0];
         if (script != 0) {
-            cWScriptMan_runScriptCode1(Process->Manager, this, script);
+            runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
         }
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_taskUpdate);
+INCLUDE_ASM("wscript/wscripttask", taskUpdate__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Runs the task's update script (TaskScriptCode[1], +0xC), when it has one, through the process's script manager
- * (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
+ * (cWScriptMan::runScriptCode1, On Tour cWScriptMan::runScriptCode).
  */
 void cWScriptTask::taskUpdate()
 {
     void* script = TaskScriptCode[1];
     if (script != 0) {
-        cWScriptMan_runScriptCode1(Process->Manager, this, script);
+        runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_taskEnd);
+INCLUDE_ASM("wscript/wscripttask", taskEnd__12cWScriptTask);
 #ifdef SKIP_ASM
 /**
  * Ends the task once: sets its state to kTaskState_End and runs its end script (TaskScriptCode[2], +0x10) when it has
@@ -357,19 +357,19 @@ void cWScriptTask::taskEnd()
         State = kTaskState_End;
         void* script = TaskScriptCode[2];
         if (script != 0) {
-            cWScriptMan_runScriptCode1(Process->Manager, this, script);
+            runScriptCode1__11cWScriptManP12cWScriptTaski(Process->Manager, this, script);
         }
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_writeToReplayFrame);
+INCLUDE_ASM("wscript/wscripttask", writeToReplayFrame__12cWScriptTaskP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Writes a script task's state word (+0x0, 4 bytes) to a replay frame through the frame's first virtual.
  *
- * cWScriptProcess_writeToReplayFrame calls it for each of a process's tasks.
+ * cWScriptProcess::writeToReplayFrame calls it for each of a process's tasks.
  *
  * @param obj  the replay frame
  * @return the frame call's result
@@ -381,12 +381,12 @@ void cWScriptTask::writeToReplayFrame(cReplayFramePtr* obj)
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscripttask", cWScriptTask_readFromReplayFrame);
+INCLUDE_ASM("wscript/wscripttask", readFromReplayFrame__12cWScriptTaskP15cReplayFramePtr);
 #ifdef SKIP_ASM
 /**
  * Reads a script task's state word (+0x0, 4 bytes) back from a replay frame through the frame's second virtual.
  *
- * cWScriptProcess_readFromReplayFrame calls it for each of a process's tasks.
+ * cWScriptProcess::readFromReplayFrame calls it for each of a process's tasks.
  *
  * @param obj  the replay frame
  * @return the frame call's result

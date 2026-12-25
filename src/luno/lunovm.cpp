@@ -96,7 +96,7 @@ INCLUDE_ASM("luno/lunovm", luno_cLunoVM_cLunoVM);
 /**
  * Constructs a Luno VM handle: does nothing and returns @p value.
  *
- * lunovm.cpp binds it as cLunoVM's constructor; cWScriptMan_runScript and cLunoVM::execute construct a VM on the stack with
+ * lunovm.cpp binds it as cLunoVM's constructor; cWScriptMan::runScript and cLunoVM::execute construct a VM on the stack with
  * it before calling luno_cLunoVM_run / luno_cLunoVM_run1.
  *
  * @param value  the object to construct
@@ -160,7 +160,7 @@ extern LV_24B8 luno_gLunoNil_2 __asm__("luno_gLunoNil");
  * Reads the register count from the function's chunk (at chunk + chunk[1] + 8), allocates that many 8-byte values with
  * operator new[] ("LunoVMRegister"), stores the array in the VM's first word, makes register 0 a table reference
  * to @p table (luno_cLunoTable_operatorE), copies luno_gLunoNil into register 1 (releasing a table it held with
- * cLunoTable's destructor) and calls cLunoVM::execute(@p out, @p state, @p retVar). cWScriptMan_runScript (world scripts)
+ * cLunoTable's destructor) and calls cLunoVM::execute(@p out, @p state, @p retVar). cWScriptMan::runScript (world scripts)
  * uses it.
  *
  * @param out  the VM; its first word receives the register array

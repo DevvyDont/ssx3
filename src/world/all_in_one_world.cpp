@@ -87,7 +87,7 @@ int cChunkResolve::resolveMeshContext(tMeshContextRecord*, int)
 #endif
 
 //100%
-INCLUDE_ASM("world/all_in_one_world", cWScriptCacheEntry_getWScriptScript);
+INCLUDE_ASM("world/all_in_one_world", getWScriptScript__C18cWScriptCacheEntryUi);
 #ifdef SKIP_ASM
 /**
  * Returns the code of one script in a world-script cache entry.
@@ -110,7 +110,7 @@ int cWScriptCacheEntry::getWScriptScript(unsigned int i) const
 #endif
 
 //100%
-INCLUDE_ASM("world/all_in_one_world", cWScriptCacheEntry_getNumGlobalScripts);
+INCLUDE_ASM("world/all_in_one_world", getNumGlobalScripts__C18cWScriptCacheEntry);
 #ifdef SKIP_ASM
 /**
  * Returns how many global scripts a loaded world-script cache entry has.
@@ -131,7 +131,7 @@ int cWScriptCacheEntry::getNumGlobalScripts() const
 #endif
 
 //100%
-INCLUDE_ASM("world/all_in_one_world", cWScriptCacheEntry_getGlobalScripts);
+INCLUDE_ASM("world/all_in_one_world", getGlobalScripts__C18cWScriptCacheEntry);
 #ifdef SKIP_ASM
 /**
  * Returns the global-script records of a loaded world-script cache entry.
@@ -152,7 +152,7 @@ int cWScriptCacheEntry::getGlobalScripts() const
 #endif
 
 //100%
-INCLUDE_ASM("world/all_in_one_world", cWScriptCacheEntry_getNumProcessScripts);
+INCLUDE_ASM("world/all_in_one_world", getNumProcessScripts__C18cWScriptCacheEntry);
 #ifdef SKIP_ASM
 /**
  * Returns how many process scripts a loaded world script section has.
@@ -172,7 +172,7 @@ int cWScriptCacheEntry::getNumProcessScripts() const
 #endif
 
 //100%
-INCLUDE_ASM("world/all_in_one_world", cWScriptCacheEntry_getProcessScripts);
+INCLUDE_ASM("world/all_in_one_world", getProcessScripts__C18cWScriptCacheEntry);
 #ifdef SKIP_ASM
 /**
  * Returns the process-script table of a loaded world script section.
@@ -192,7 +192,7 @@ int cWScriptCacheEntry::getProcessScripts() const
 #endif
 
 //100%
-INCLUDE_ASM("world/all_in_one_world", cWScriptCacheEntry_getNumMissionScripts);
+INCLUDE_ASM("world/all_in_one_world", getNumMissionScripts__C18cWScriptCacheEntry);
 #ifdef SKIP_ASM
 /**
  * Returns how many mission scripts a loaded world-script cache entry has.
@@ -213,7 +213,7 @@ int cWScriptCacheEntry::getNumMissionScripts() const
 #endif
 
 //100%
-INCLUDE_ASM("world/all_in_one_world", cWScriptCacheEntry_getMissionScripts);
+INCLUDE_ASM("world/all_in_one_world", getMissionScripts__C18cWScriptCacheEntry);
 #ifdef SKIP_ASM
 /**
  * Returns the mission-script records of a loaded world-script cache entry.

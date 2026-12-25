@@ -155,7 +155,7 @@ INCLUDE_ASM("luno/lunotable", emptyTable__Q24luno10cLunoTable);
  * The old entries (0x20 bytes: key, value, chain link +0x18, vtable luno_cLunoTableEntry_vtbl at +0x1C) are destroyed through their
  * virtual destructor (slot 1) from the last to the first and the block (count in its 0x10-byte header) is freed. The
  * new array has modulus (+0xC) + 1 nil entries, allocated with operator_new__FUi tagged "TableData", flags 0xA0000000.
- * Called by cWScriptMan_readFromReplayFrame.
+ * Called by cWScriptMan::readFromReplayFrame.
  */
 void luno::cLunoTable::emptyTable()
 {
@@ -275,8 +275,8 @@ static inline int lunoKeyEquals(const luno_cLunoVar* a, const luno_cLunoVar* b)
  * 0) means absent; otherwise it walks the chain (+0x18) comparing keys: equal types compare the first word, a stored
  * float key matches an int key by value, a stored int key matches a float key truncated, and a stored index key (type
  * 3) matches an int key with the same word. Quirk: the hash uses the raw word, so an int and a float key of the same
- * number usually land in different buckets and the cross-type matches rarely apply. Used by cWScriptMan_isFunc,
- * cWScriptMan_runFunc and cLunoVM::execute.
+ * number usually land in different buckets and the cross-type matches rarely apply. Used by cWScriptMan::isFunc,
+ * cWScriptMan::runFunc and cLunoVM::execute.
  *
  * @param index  the key value
  * @return the stored value, or luno_gLunoNil
@@ -429,8 +429,8 @@ extern "C" void luno_cLunoVar_writeToReplayFrame(luno_cLunoVar* self, cBxReplayF
  * Counts the entries whose value type is non-zero over all modulus + 1 array slots and their chains (+0x18), writes the
  * count (4 bytes, write virtual slot 1), then writes key and value of each used entry with
  * luno_cLunoVar_writeToReplayFrame (pointers relative to @p base). luno_cLunoTable_readFromReplayFrame reads it back.
- * Called by luno_cLunoVar_writeToReplayFrame for type 4, cWScriptProcess_writeToReplayFrame and
- * cWScriptMan_writeToReplayFrame.
+ * Called by luno_cLunoVar_writeToReplayFrame for type 4, cWScriptProcess::writeToReplayFrame and
+ * cWScriptMan::writeToReplayFrame.
  *
  * @param stream  the replay frame to write to
  * @param base  the address pointers are stored relative to

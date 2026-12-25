@@ -144,7 +144,7 @@ extern "C" void MEM_fill(void* dst, int c, int n);
  * cBEMissionInterface::getNumberMissions() entries their mission ids (cBEMissionInterface::getMissionID). The mission count is not
  * checked against the number of entries.
  *
- * @param name  location name (cWScriptMan_setupMissions passes the BE location record + 0x34)
+ * @param name  location name (cWScriptMan::setupMissions passes the BE location record + 0x34)
  */
 void cPlaybackMan::initLocation(const char* name)
 {
@@ -183,7 +183,7 @@ INCLUDE_ASM("replay/playbackman", purgeLocation__12cPlaybackMan);
  * Cancels the pending async read (+0x78, ASYNCFILE_cancel) and resets the handle to kNoAsyncHandle; frees each playback
  * file's data and clears its state (table +0x58, count +0x50), then the table; frees the frame buffer (+0x4C); clears
  * +0x10 and deletes the input stream (+0x4); clears +0x70 (kIdle). Called by the destructor and by
- * cWScriptMan_setupMissions.
+ * cWScriptMan::setupMissions.
  *
  */
 void cPlaybackMan::purgeLocation()
@@ -322,7 +322,7 @@ extern "C" bool setupFile__12cPlaybackMani(cPlaybackMan* self, int idx);
  *
  * Only while the manager is idle (mode +0x70 == 0) and the id is listed (cPlaybackMan::findFileById): starts the load
  * (cPlaybackMan::load), then blocks until cPlaybackMan::isLoaded reports it ready, running cPlaybackMan::update, SYNCTASK_run(0) and
- * THREAD_yieldticks(1) each pass. cPlaybackMan::setupFile then unpacks the file into the current frame (+0x4). cWScriptMan_previewLocalMission
+ * THREAD_yieldticks(1) each pass. cPlaybackMan::setupFile then unpacks the file into the current frame (+0x4). cWScriptMan::previewLocalMission
  * (wscript) calls it before starting a preview.
  *
  * @param fileId  the playback file id

@@ -120,9 +120,10 @@ extern "C" int cBENewRaceInterface_getLocationPeak1();         // (the race's lo
 extern "C" void cRider_flagEventMissionSuccess(void* rider, int peak, int money)
     __asm__("flagEventMissionSuccess__6cRiderii");
 extern "C" void cWScriptMan_runScriptCode(void* wm, void* process, char* code);
-extern "C" void cWScriptMan_updateWorld(void* wm);
-extern "C" void cWScriptMan_addProcess1(void* self, int section, void* def, int key, bool front);
-extern "C" void cProcessList_deleteAll(void* list);
+extern "C" void cWScriptMan_updateWorld(void* wm) __asm__("updateWorld__11cWScriptMan");
+extern "C" void cWScriptMan_addProcess1(void* self, int section, void* def, int key, bool front)
+    __asm__("addProcess1__11cWScriptManUiPC19tWScriptMissionDataib");
+extern "C" void cProcessList_deleteAll(void* list) __asm__("deleteAll__12cProcessList");
 extern "C" void cPlaybackMan_purgeLocation(void* pb) __asm__("purgeLocation__12cPlaybackMan");
 extern "C" void cReplay_reset(void* replay) __asm__("reset__7cReplay");
 extern "C" void cReplay_startRace(void* replay) __asm__("startRace__7cReplay");

@@ -1518,7 +1518,7 @@ static inline bool notMode4_0020CA10(signed char* g)
  * controller-unplugged command (cGameComm::sendUnplugCmd) if SSXApp->Game's ControllerUnplugged is set, sends the pause command
  * (cGameComm::sendPauseCmd with 1) and starts mPauseTimeout = 3600 and mOverlayTimeout = 1800; then triggers
  * kOVSTATE_PAUSE_ONLINE. Offline: kOVSTATE_PAUSE_BIGCHAL while a local mission is active
- * (cWScriptMan_isLocalMissionActive), else kOVSTATE_PAUSE_COMPETE on kGAMEPATH_WORLDCIRCUIT outside
+ * (cWScriptMan::isLocalMissionActive), else kOVSTATE_PAUSE_COMPETE on kGAMEPATH_WORLDCIRCUIT outside
  * kGAMEMODE_FREERIDE, kOVSTATE_PAUSE_SPOKE in game state kGFSM_SectionLoad (mCurrentStateID), kOVSTATE_PAUSE_FREERIDE
  * in kGAMEMODE_FREERIDE and kOVSTATE_PAUSE_QUICKPLAY otherwise
  * (cGameMode and cGamePath of cBENewRaceInterface_newRace; the overlays through cOVStateManager_triggerOverlay).
