@@ -31,8 +31,8 @@
 #include "scripter/scriptdbobject.h"
 
 #ifdef SKIP_ASM
-extern "C" int cScriptDatabaseObject_AddObject(cScriptDatabaseObject* self, void* obj);
-extern "C" int cScriptDatabaseObject_RemoveObject(cScriptDatabaseObject* self, int idx);
+extern "C" int AddObject__21cScriptDatabaseObjectP13cScriptObject(cScriptDatabaseObject* self, void* obj);
+extern "C" int RemoveObject__21cScriptDatabaseObjecti(cScriptDatabaseObject* self, int idx);
 #endif
 
 //100%
@@ -61,7 +61,7 @@ INCLUDE_ASM("scripter/scriptdbobject", GetSSXScriptHeader1__FPv);
 /**
  * Returns the SSX script header of raw script data: cScriptPlayerMain_GetHeader.
  *
- * cSSXScriptEngine_OnAttachData and cSSXScriptEngine_OnDetachData read the bank's script index (+0x18) from it.
+ * cSSXScriptEngine::OnAttachData and cSSXScriptEngine::OnDetachData read the bank's script index (+0x18) from it.
  *
  * @param pScriptData  the raw script data
  * @return the header, or 0 when the data has none
@@ -579,7 +579,7 @@ extern "C" void GetSSXGameEventFrame(void* pPlayer, tSSXFrameGameEvent* out)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_cScriptDatabaseObject);
+INCLUDE_ASM("scripter/scriptdbobject", __21cScriptDatabaseObject);
 #ifdef SKIP_ASM
 /**
  * Constructs the script database and makes it the current one (cScriptDatabaseObject::mpDatabaseObject): no objects,
@@ -607,7 +607,7 @@ INCLUDE_ASM("scripter/scriptdbobject", _$_21cScriptDatabaseObject);
 /**
  * Destroys the script database: removes every registered object (RemoveObjectAll) and clears the global database
  * pointer cScriptDatabaseObject::mpDatabaseObject (On Tour cScriptDatabaseObject::mpDatabaseObject, the object
- * cScriptDatabaseObject_GetDatabaseObject returns). ~cBXScriptEngine chains to it.
+ * cScriptDatabaseObject::GetDatabaseObject returns). ~cBXScriptEngine chains to it.
  */
 cScriptDatabaseObject::~cScriptDatabaseObject()
 {
@@ -617,15 +617,15 @@ cScriptDatabaseObject::~cScriptDatabaseObject()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_AddObject);
+INCLUDE_ASM("scripter/scriptdbobject", AddObject__21cScriptDatabaseObjectP13cScriptObject);
 #ifdef SKIP_ASM
-extern "C" int cScriptDatabaseObject_AddEntity(cScriptDatabaseObject* self, int idx, void* item);
+extern "C" int AddEntity__21cScriptDatabaseObjectiP13cScriptEntity(cScriptDatabaseObject* self, int idx, void* item);
 
 /**
  * Adds a script object to the database and registers its script entities; returns the object's ID.
  *
  * Stores @p scriptObject in the first free of the 20 mpObjectDatabase slots, then registers each of its script entities
- * (its virtual GetScriptEntity, slot 7, for 0 to its slot 6 count) with cScriptDatabaseObject_AddEntity under that ID.
+ * (its virtual GetScriptEntity, slot 7, for 0 to its slot 6 count) with cScriptDatabaseObject::AddEntity under that ID.
  *
  * Likely bug: with all 20 slots taken the object is not stored, yet its entities are registered under ID 20 and 20 is
  * returned.
@@ -652,9 +652,9 @@ int cScriptDatabaseObject::AddObject(cScriptObject* scriptObject)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_RemoveObject);
+INCLUDE_ASM("scripter/scriptdbobject", RemoveObject__21cScriptDatabaseObjecti);
 #ifdef SKIP_ASM
-extern "C" int cScriptDatabaseObject_RemoveEntity(cScriptDatabaseObject* self, void* msg);
+extern "C" int RemoveEntity__21cScriptDatabaseObjectP13cScriptEntity(cScriptDatabaseObject* self, void* msg);
 
 // cScriptObject's virtual GetNumScriptEntities (slot 6; a pure virtual in cScriptObject).
 static inline int scriptObjNumEntities(cScriptObject* obj)
@@ -672,7 +672,7 @@ static inline cScriptEntity* scriptObjEntity(cScriptObject* obj, int i)
  * Removes the script object with ID @p idx from the database, unregistering its script entities.
  *
  * Each of the object's entities (its virtual GetScriptEntity, slot 7, for 0 to its slot 6 count) is removed with
- * cScriptDatabaseObject_RemoveEntity, then the mpObjectDatabase slot is cleared.
+ * cScriptDatabaseObject::RemoveEntity, then the mpObjectDatabase slot is cleared.
  *
  * @param idx  the object ID
  * @return true, or false when the slot was empty
@@ -692,14 +692,14 @@ bool cScriptDatabaseObject::RemoveObject(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_RemoveObjectAll);
+INCLUDE_ASM("scripter/scriptdbobject", RemoveObjectAll__21cScriptDatabaseObject);
 #ifdef SKIP_ASM
 /**
  * Removes every object registered in the script object database.
  *
  * For each of the 20 mpObjectDatabase slots that holds an object it calls virtual slot 3 (vtable at +0x2A8) with
- * the slot index. cScriptDatabaseObject's own slot 3 (cScriptDatabaseObject_RemoveObject) unregisters the object's
- * script entities and clears the slot; cSSXScriptEngine overrides it with cSSXScriptEngine_RemoveObject.
+ * the slot index. cScriptDatabaseObject's own slot 3 (cScriptDatabaseObject::RemoveObject) unregisters the object's
+ * script entities and clears the slot; cSSXScriptEngine overrides it with cSSXScriptEngine::RemoveObject.
  */
 void cScriptDatabaseObject::RemoveObjectAll()
 {
@@ -713,12 +713,12 @@ void cScriptDatabaseObject::RemoveObjectAll()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_MarkObjectAsReserved);
+INCLUDE_ASM("scripter/scriptdbobject", MarkObjectAsReserved__21cScriptDatabaseObjectii);
 #ifdef SKIP_ASM
-extern "C" void cScriptDatabaseObject_MarkEntityAsReserved(cScriptDatabaseObject* self, void* a1, int a2);
+extern "C" void MarkEntityAsReserved__21cScriptDatabaseObjectP13cScriptEntityi(cScriptDatabaseObject* self, void* a1, int a2);
 
 /**
- * Reserves every script entity of object @p idx for player @p val (cScriptDatabaseObject_MarkEntityAsReserved on each
+ * Reserves every script entity of object @p idx for player @p val (cScriptDatabaseObject::MarkEntityAsReserved on each
  * of the object's virtual GetScriptEntity results).
  *
  * Quirk: an empty object slot is dereferenced unchecked.
@@ -738,12 +738,12 @@ void cScriptDatabaseObject::MarkObjectAsReserved(int idx, int val)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_MarkObjectAsUnreserved);
+INCLUDE_ASM("scripter/scriptdbobject", MarkObjectAsUnreserved__21cScriptDatabaseObjecti);
 #ifdef SKIP_ASM
-extern "C" void cScriptDatabaseObject_MarkEntityAsUnreserved(cScriptDatabaseObject* self, void* a1);
+extern "C" void MarkEntityAsUnreserved__21cScriptDatabaseObjectP13cScriptEntity(cScriptDatabaseObject* self, void* a1);
 
 /**
- * Clears the reservation of every script entity of object @p idx (cScriptDatabaseObject_MarkEntityAsUnreserved on each
+ * Clears the reservation of every script entity of object @p idx (cScriptDatabaseObject::MarkEntityAsUnreserved on each
  * of the object's virtual GetScriptEntity results).
  *
  * @param idx  the object ID
@@ -760,16 +760,16 @@ void cScriptDatabaseObject::MarkObjectAsUnreserved(int idx)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_IsObjInUseByPlayer);
+INCLUDE_ASM("scripter/scriptdbobject", IsObjInUseByPlayer__21cScriptDatabaseObjectii);
 #ifdef SKIP_ASM
-extern "C" int cScriptDatabaseObject_IsEntityInUseByPlayer(cScriptDatabaseObject* self, int i, int val);
+extern "C" int IsEntityInUseByPlayer__21cScriptDatabaseObjectii(cScriptDatabaseObject* self, int i, int val);
 
-// PORT: cSSXScriptEngine_IsObjInUseByPlayer declares cScriptDatabaseObject_IsObjInUseByPlayer as void; it really
+// PORT: cSSXScriptEngine::IsObjInUseByPlayer declares cScriptDatabaseObject::IsObjInUseByPlayer as void; it really
 // returns a bool.
 
 /**
  * Returns whether any script entity of object @p idx is in use by player @p val
- * (cScriptDatabaseObject_IsEntityInUseByPlayer on each entity's database ID, mDBID).
+ * (cScriptDatabaseObject::IsEntityInUseByPlayer on each entity's database ID, mDBID).
  *
  * @param idx  the object ID
  * @param val  the player ID
@@ -791,7 +791,7 @@ bool cScriptDatabaseObject::IsObjInUseByPlayer(int idx, int val)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_IsEntityInUseByPlayer);
+INCLUDE_ASM("scripter/scriptdbobject", IsEntityInUseByPlayer__21cScriptDatabaseObjectii);
 #ifdef SKIP_ASM
 /**
  * Returns whether entity record @p i of the database (mEntityDatabase, 0x14 each) is used by player @p val (its player
@@ -808,11 +808,11 @@ bool cScriptDatabaseObject::IsEntityInUseByPlayer(int i, int val)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_GetDatabaseObject);
+INCLUDE_ASM("scripter/scriptdbobject", GetDatabaseObject__21cScriptDatabaseObject);
 #ifdef SKIP_ASM
 /**
  * Returns the current script database object, cScriptDatabaseObject::mpDatabaseObject (set by its constructor
- * cScriptDatabaseObject_cScriptDatabaseObject).
+ * cScriptDatabaseObject::cScriptDatabaseObject).
  *
  * @return the database
  */
@@ -823,7 +823,7 @@ cScriptDatabaseObject* cScriptDatabaseObject::GetDatabaseObject()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_GetPlayerIDByEntity);
+INCLUDE_ASM("scripter/scriptdbobject", GetPlayerIDByEntity__21cScriptDatabaseObjectP13cScriptEntity);
 #ifdef SKIP_ASM
 /**
  * Returns the player using a script entity: its record's player ID (+0x8) when the record's relation (+0xC) is 1
@@ -843,7 +843,7 @@ int cScriptDatabaseObject::GetPlayerIDByEntity(cScriptEntity* entity)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_GetObject__FPvi);
+INCLUDE_ASM("scripter/scriptdbobject", GetObject__21cScriptDatabaseObjecti);
 #ifdef SKIP_ASM
 /**
  * Returns the script object with ID @p i: mpObjectDatabase[@p i].
@@ -858,7 +858,7 @@ cScriptObject* cScriptDatabaseObject::GetObject(int i)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_AddEntity);
+INCLUDE_ASM("scripter/scriptdbobject", AddEntity__21cScriptDatabaseObjectiP13cScriptEntity);
 #ifdef SKIP_ASM
 /**
  * Registers a script entity of object @p idx in the first free of the 30 entity records and gives the entity that
@@ -898,7 +898,7 @@ int cScriptDatabaseObject::AddEntity(int idx, cScriptEntity* item)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_RemoveEntity);
+INCLUDE_ASM("scripter/scriptdbobject", RemoveEntity__21cScriptDatabaseObjectP13cScriptEntity);
 #ifdef SKIP_ASM
 /**
  * Unregisters a script entity: frees its record (mEntityDatabase[its database ID, +0x4]).
@@ -927,13 +927,13 @@ int cScriptDatabaseObject::RemoveEntity(cScriptEntity* msg)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_MarkEntityAsUsed);
+INCLUDE_ASM("scripter/scriptdbobject", MarkEntityAsUsed__21cScriptDatabaseObjectP13cScriptEntityi);
 #ifdef SKIP_ASM
 /**
  * Marks a script entity as used by player @p value.
  *
  * When the entity's object is not yet in use by that player (the database's virtual slot 4, IsObjInUseByPlayer-style,
- * cScriptDatabaseObject_IsObjInUseByPlayer in the base), the object's own virtual slot 4 (OnStartObjectUse) is called
+ * cScriptDatabaseObject::IsObjInUseByPlayer in the base), the object's own virtual slot 4 (OnStartObjectUse) is called
  * with the player. Then the record (mEntityDatabase[@p key's mDBID]) takes the player ID (playerID) and relation 1.
  *
  * @param key  the script entity
@@ -951,13 +951,13 @@ void cScriptDatabaseObject::MarkEntityAsUsed(cScriptEntity* key, int value)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_MarkEntityAsFree);
+INCLUDE_ASM("scripter/scriptdbobject", MarkEntityAsFree__21cScriptDatabaseObjectP13cScriptEntity);
 #ifdef SKIP_ASM
 /**
  * Marks a script entity as free again.
  *
  * Clears its record's player ID (-1) and relation (0); when the object is no longer in use by the old player (the
- * database's virtual slot 4, cScriptDatabaseObject_IsObjInUseByPlayer in the base), the object's virtual slot 5
+ * database's virtual slot 4, cScriptDatabaseObject::IsObjInUseByPlayer in the base), the object's virtual slot 5
  * (OnEndObjectUse) is called with that player.
  *
  * @param key  the script entity
@@ -975,7 +975,7 @@ void cScriptDatabaseObject::MarkEntityAsFree(cScriptEntity* key)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_MarkEntityAsReserved);
+INCLUDE_ASM("scripter/scriptdbobject", MarkEntityAsReserved__21cScriptDatabaseObjectP13cScriptEntityi);
 #ifdef SKIP_ASM
 /**
  * Reserves a script entity for player @p playerId: its record's reserved player ID (+0x10).
@@ -991,7 +991,7 @@ void cScriptDatabaseObject::MarkEntityAsReserved(cScriptEntity* entity, int play
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_MarkEntityAsUnreserved);
+INCLUDE_ASM("scripter/scriptdbobject", MarkEntityAsUnreserved__21cScriptDatabaseObjectP13cScriptEntity);
 #ifdef SKIP_ASM
 /**
  * Clears a script entity's reservation: its record's reserved player ID (+0x10) becomes -1.
@@ -1006,7 +1006,7 @@ void cScriptDatabaseObject::MarkEntityAsUnreserved(cScriptEntity* entity)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptdbobject", cScriptDatabaseObject_GetAvailableEntities);
+INCLUDE_ASM("scripter/scriptdbobject", GetAvailableEntities__21cScriptDatabaseObjectiPP13cScriptEntityi);
 #ifdef SKIP_ASM
 /**
  * Lists up to @p max script entities available to player @p key: registered, not in use (relation not 1) and not

@@ -8,7 +8,7 @@
 // methods tMoviePlayOptions::SetDefaults (0x253390) and cMoviePlayer::cMoviePlayer .. cMoviePlayer::SSXFreeMemFunc
 // (0x2533C8..0x253B18), which splat put in the unit movie/movieplayer. No vtable, no base.
 //
-// Size 0x44 [R]: cVidEngine_ReadyVideo = cMoviePlayer::cMoviePlayer(cMemMan_alloc(68, "VidEnginePlayer", 0x100, 0));
+// Size 0x44 [R]: cVidEngine::ReadyVideo = cMoviePlayer::cMoviePlayer(cMemMan_alloc(68, "VidEnginePlayer", 0x100, 0));
 // cRealFE::update the same with "MoviePlayer"; cFEStateVideoPlayer keeps one too. On Tour's cMoviePlayer (0x30) is the
 // PSP one (PspAvPlayer, byte bools, a 0x18-byte tMoviePlayOptions): retail has its member order with 4-byte bools,
 // which places every retail access exactly. cMoviePlayer::m_isPlaying [O] (On Tour static int) is
@@ -34,20 +34,21 @@ struct cMoviePlayer;
 // tMoviePlayOptions (0x24 [R] tMoviePlayOptions::SetDefaults writes 0x0..0x20; callers keep it on the stack; [O] On
 // Tour 0x18 with byte bools).
 struct tMoviePlayOptions {
-    const char* sVideoFileName; // 0x00 [O]; [R] SetDefaults 0; [U] callers store the movie file (cVidEngine_ReadyVideo,
-                                //       cRealFE::update); cMoviePlayer::init passes it to the decoder
+    const char* sVideoFileName; // 0x00 [O]; [R] SetDefaults 0; [U] callers store the movie file
+                                //       (cVidEngine::ReadyVideo, cRealFE::update); cMoviePlayer::init passes it to the
+                                //       decoder
     const char* sAudioFileName; // 0x04 [O]; [R] SetDefaults 0; [U] cRealFE::update sets it for the intro movie;
                                 //       cMoviePlayer::init builds an audio decoder when it is non-empty
     int bSoundOn;               // 0x08 [O] (On Tour bool); [R] SetDefaults 0; [U] callers set 1; cMoviePlayer::init
                                 //       passes !bSoundOn to the decoder
-    int bFullScreen;            // 0x0C [O] (On Tour bool); [R] SetDefaults 0; [U] cVidEngine_ReadyVideo 0; no retail
+    int bFullScreen;            // 0x0C [O] (On Tour bool); [R] SetDefaults 0; [U] cVidEngine::ReadyVideo 0; no retail
                                 //       read seen
     int bPreLoad;               // 0x10 [O] (On Tour bool); [R] SetDefaults 0; [U] cMoviePlayer::init passes (bPreLoad
                                 //       !=
                                 //       0) to the decoder
     int bSoftware;              // 0x14 [O] (On Tour bool); [R] SetDefaults 0; no retail read seen
-    int iMemType;               // 0x18 [O]; [R] SetDefaults 0; [U] cVidEngine_ReadyVideo 0x100; no retail read seen
-    int iDrawLayer;             // 0x1C [O]; [R] SetDefaults 31; [U] cVidEngine_ReadyVideo 9; startPlay passes it to
+    int iMemType;               // 0x18 [O]; [R] SetDefaults 0; [U] cVidEngine::ReadyVideo 0x100; no retail read seen
+    int iDrawLayer;             // 0x1C [O]; [R] SetDefaults 31; [U] cVidEngine::ReadyVideo 9; startPlay passes it to
                                 //       SSX_VD_create
     float fPlaySpeed;           // 0x20 [O]; [R] SetDefaults 1.0f; [U] the ctor and init copy it to m_fSpeed
 

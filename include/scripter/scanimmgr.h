@@ -15,12 +15,12 @@
 // Size 0x10: [R] cSSXScriptEngine's ctor builds it at +0xA28 and its next member (mSoundBankManager) is at +0xA38;
 // the ctor writes 0x0-0xC. [O] On Tour: 0x10 (mMemFlags 0x0, mMaxBanks 0x4, mpBankInfo 0x8).
 // No base class. g++ 2.95 puts the vptr after the class's data: 0xC. Retail vtable cScriptAnimBankManager_vtbl
-// (0x004825D8, 2 slots: 1 dtor _$_22cScriptAnimBankManager, 2 cScriptAnimBankManager_UnlinkBank1,
+// (0x004825D8, 2 slots: 1 dtor _$_22cScriptAnimBankManager, 2 cScriptAnimBankManager::UnlinkBank1,
 // the UnlinkBank(tScriptAnimBankInfo*) overload).
 //
 // A real C++ class (`#pragma interface`: no unit emits its vtable; the equate binds g++'s name to the retail table).
 // Evidence tags:
-//   [R] retail ctor cScriptAnimBankManager_cScriptAnimBankManager (allocation tag "tScriptAnimBankInfo",
+//   [R] retail ctor cScriptAnimBankManager::cScriptAnimBankManager (allocation tag "tScriptAnimBankInfo",
 //       maxBanks * 0x14) and dtor _$_22cScriptAnimBankManager;
 //   [P] tools/layout_xlate.py pairs the preview's dtor with retail's (0x8 and 0xC unchanged); no inline accessors;
 //   [U] how retail code uses the field;
@@ -64,14 +64,14 @@ struct cScriptAnimBankManager {
 
     // Methods bound to their retail symbols by asm labels; the virtuals in cScriptAnimBankManager_vtbl's slot order.
     cScriptAnimBankManager(int memFlags, int maxBanks, int startBankNum)
-        __asm__("cScriptAnimBankManager_cScriptAnimBankManager");
+        __asm__("__22cScriptAnimBankManageriii");
     virtual ~cScriptAnimBankManager();                                       // 1 (_$_22cScriptAnimBankManager)
-    virtual void UnlinkBank1(tScriptAnimBankInfo* bankInfo) __asm__("cScriptAnimBankManager_UnlinkBank1");   // 2
+    virtual void UnlinkBank1(tScriptAnimBankInfo* bankInfo);   // 2
     int LinkBank(int id, void* data) __asm__("cScriptAnimBankManager_LinkBank");
-    void UnlinkBank(int id) __asm__("cScriptAnimBankManager_UnlinkBank");
-    void UnlinkBanksAll() __asm__("cScriptAnimBankManager_UnlinkBanksAll");
-    void* GetBankInfo(int id) __asm__("cScriptAnimBankManager_GetBankInfo");
-    tScriptAnimBankInfo* GetEmptyBankInfo() __asm__("cScriptAnimBankManager_GetEmptyBankInfo");
+    void UnlinkBank(int id);
+    void UnlinkBanksAll();
+    void* GetBankInfo(int id);
+    tScriptAnimBankInfo* GetEmptyBankInfo();
 };
 
 CHECK_OFFSET(cScriptAnimBankManager, mMemFlags, 0x0);

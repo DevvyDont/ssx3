@@ -178,7 +178,7 @@ INCLUDE_ASM("inseq/scriptplayermain", SetPlaySpeed__17cScriptPlayerMainf);
 /**
  * Sets the script player's playback speed (mPlaySpeed).
  *
- * The BX script engine sets it from a play request's rate (cBXScriptEngine_SetScriptPlayRate, cBXScriptEngine_UpdatePendingRequestState).
+ * The BX script engine sets it from a play request's rate (cBXScriptEngine::SetScriptPlayRate, cBXScriptEngine::UpdatePendingRequestState).
  *
  * @param val  the new speed (1.0 = normal)
  */
@@ -461,8 +461,8 @@ INCLUDE_ASM("inseq/scriptplayermain", SetUserData__17cScriptPlayerMainPv);
 /**
  * Replaces the script player's mpUserData with @p userData and returns the previous value.
  *
- * The BX script engine stores its play request there (cBXScriptEngine_RequestAnimationScript, cBXScriptEngine_UpdatePendingRequestState, cBXScriptEngine_OnInSeqRemoteScriptPlayerReady) and clears it
- * (cBXScriptEngine_ReleaseRequest).
+ * The BX script engine stores its play request there (cBXScriptEngine::RequestAnimationScript, cBXScriptEngine::UpdatePendingRequestState, cBXScriptEngine::OnInSeqRemoteScriptPlayerReady) and clears it
+ * (cBXScriptEngine::ReleaseRequest).
  *
  * @param pUserData  the new user data
  * @return the old mpUserData

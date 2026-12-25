@@ -13,7 +13,7 @@
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_SetupBXEngine);
+INCLUDE_ASM("scripter/bxscriptengine", SetupBXEngine__15cBXScriptEngineiii);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
 #if !RETAIL_VTABLES
@@ -45,7 +45,7 @@ void cBXScriptEngine::SetupBXEngine(int scriptDatabaseSize, int maxUniqueAnimPla
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PurgeBXEngine);
+INCLUDE_ASM("scripter/bxscriptengine", PurgeBXEngine__15cBXScriptEngine);
 #ifdef SKIP_ASM
 /**
  * Tears down the BX script engine's script database, InSeq sequencer and InSeq heap.
@@ -77,7 +77,7 @@ void cBXScriptEngine::PurgeBXEngine()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_Update);
+INCLUDE_ASM("scripter/bxscriptengine", Update__15cBXScriptEngine);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -116,12 +116,12 @@ void cBXScriptEngine::Update()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_AttachScript);
+INCLUDE_ASM("scripter/bxscriptengine", AttachScript__15cBXScriptEnginePvi);
 #ifdef SKIP_ASM
 /**
  * Attaches script data to script database slot @p scriptIndex, unless the slot already holds data.
  *
- * Stores @p pScriptData in mpScriptDatabase[@p scriptIndex]. cSSXScriptEngine_OnAttachData calls it for each loaded
+ * Stores @p pScriptData in mpScriptDatabase[@p scriptIndex]. cSSXScriptEngine::OnAttachData calls it for each loaded
  * bank.
  *
  * @param pScriptData  the script data
@@ -139,12 +139,12 @@ bool cBXScriptEngine::AttachScript(void* pScriptData, int scriptIndex)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_DetachScript);
+INCLUDE_ASM("scripter/bxscriptengine", DetachScript__15cBXScriptEnginei);
 #ifdef SKIP_ASM
 /**
  * Detaches the script data from script database slot @p scriptIndex and returns it.
  *
- * Clears the data of mpScriptDatabase[@p scriptIndex]. cSSXScriptEngine_OnDetachData calls it.
+ * Clears the data of mpScriptDatabase[@p scriptIndex]. cSSXScriptEngine::OnDetachData calls it.
  *
  * @param scriptIndex  the script index
  * @return the detached script data, or 0 when the slot was empty
@@ -162,7 +162,7 @@ void* cBXScriptEngine::DetachScript(int scriptIndex)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_RequestAnimationScript);
+INCLUDE_ASM("scripter/bxscriptengine", RequestAnimationScript__15cBXScriptEngineiPv);
 #ifdef SKIP_ASM
 // cScriptPlayerMain::SetUserData (unit inseq/scriptplayermain, declared (void*, int) there), bound to its retail
 // symbol.
@@ -175,7 +175,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_RequestAnimationScript);
  *
  * Takes a free request from mScriptRequests with CreateNewRequest. When mpScriptDatabase[@p scriptIndex] holds no data
  * yet, the request waits for it (data pending, with loadingScriptIndex and loadPending set); the engine's virtual at
- * vtable slot 7 (cSSXScriptEngine_OnDataUnavailable) is asked to fetch it, and on refusal the request is reset with
+ * vtable slot 7 (cSSXScriptEngine::OnDataUnavailable) is asked to fetch it, and on refusal the request is reset with
  * ResetRequest and -1 is returned. Otherwise the request is ready: an InSeq player is readied (cInSeq::ReadyPlayer,
  * cInSeq::GetPlayer on mpInSeq), stored in pPlayer and given the request as user data (cScriptPlayerMain::SetUserData),
  * and the script's lock count goes up. @p pUserData is stored in the request.
@@ -214,7 +214,7 @@ int cBXScriptEngine::RequestAnimationScript(int scriptIndex, void* pUserData)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PlayScript);
+INCLUDE_ASM("scripter/bxscriptengine", PlayScript__15cBXScriptEngineibT2);
 #ifdef SKIP_ASM
 /**
  * Starts playing a ready script request and returns its state.
@@ -248,7 +248,7 @@ eScriptRequestState cBXScriptEngine::PlayScript(int requestHandle, bool autoRecy
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_StopScript);
+INCLUDE_ASM("scripter/bxscriptengine", StopScript__15cBXScriptEnginei);
 #ifdef SKIP_ASM
 /**
  * Stops a script request's InSeq player if it is running.
@@ -271,7 +271,7 @@ void cBXScriptEngine::StopScript(int requestHandle)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_StopScriptAll);
+INCLUDE_ASM("scripter/bxscriptengine", StopScriptAll__15cBXScriptEngine);
 #ifdef SKIP_ASM
 /**
  * Stops the script of every script request that has a player.
@@ -291,7 +291,7 @@ void cBXScriptEngine::StopScriptAll()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ReleaseRequestAll);
+INCLUDE_ASM("scripter/bxscriptengine", ReleaseRequestAll__15cBXScriptEngine);
 #ifdef SKIP_ASM
 /**
  * Releases every script request that is still in use.
@@ -312,14 +312,14 @@ void cBXScriptEngine::ReleaseRequestAll()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ForcePlayUpdate);
+INCLUDE_ASM("scripter/bxscriptengine", ForcePlayUpdate__15cBXScriptEnginei);
 #ifdef SKIP_ASM
 /**
  * Forces an immediate frame update of a playing script request.
  *
  * Finds the request record with GetRequest. When it exists and is play pending or playing (OnInSeqPlay moves the
  * first to the second), runs cScriptPlayerMain::UpdateFrame (On Tour cScriptPlayerMain::UpdateFrame) on the request's
- * player. cSSXScriptEngine_ForcePlayUpdate calls it before updating its camera managers.
+ * player. cSSXScriptEngine::ForcePlayUpdate calls it before updating its camera managers.
  *
  * @param requestHandle  the request handle
  * @return true if the player was updated, false for an unknown or idle request
@@ -340,7 +340,7 @@ bool cBXScriptEngine::ForcePlayUpdate(int requestHandle)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_SetScriptPlayRate);
+INCLUDE_ASM("scripter/bxscriptengine", SetScriptPlayRate__15cBXScriptEngineif);
 #ifdef SKIP_ASM
 /**
  * Sets the play rate of a script request, or remembers it until the request's data arrives.
@@ -366,7 +366,7 @@ bool cBXScriptEngine::SetScriptPlayRate(int requestHandle, float playRate)
 }
 #endif
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_SetRequestUserData);
+INCLUDE_ASM("scripter/bxscriptengine", SetRequestUserData__15cBXScriptEngineP17cScriptPlayerMainPv);
 #ifdef SKIP_ASM
 /**
  * Replaces the user data of the request bound to InSeq player @p pPlayer and returns the old value.
@@ -386,7 +386,7 @@ void* cBXScriptEngine::SetRequestUserData(cScriptPlayerMain* pPlayer, void* pUse
 }
 #endif
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_SetRequestUserData1);
+INCLUDE_ASM("scripter/bxscriptengine", SetRequestUserData__15cBXScriptEngineiPv);
 #ifdef SKIP_ASM
 /**
  * Replaces the user data of script request @p requestHandle and returns the old value.
@@ -407,7 +407,7 @@ void* cBXScriptEngine::SetRequestUserData(int requestHandle, void* pUserData)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ReleaseRequest);
+INCLUDE_ASM("scripter/bxscriptengine", ReleaseRequest__15cBXScriptEnginei);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -415,12 +415,12 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ReleaseRequest);
  * Releases a script request: stops it, unbinds and recycles its player, drops its script lock, and frees the record.
  *
  * Does nothing but return Released for a free handle. Clears purgeAfterPlay, then by state: a request still waiting
- * for data calls the engine's virtual at vtable slot 8 (cSSXScriptEngine_OnPendingDataCancelled) with the pending
+ * for data calls the engine's virtual at vtable slot 8 (cSSXScriptEngine::OnPendingDataCancelled) with the pending
  * index while that script has no data; a request that is starting, playing or paused is stopped with StopScript. It
- * then calls the virtual at slot 12 (cSSXScriptEngine_OnReleaseRequest) with the handle and the user data. A player
+ * then calls the virtual at slot 12 (cSSXScriptEngine::OnReleaseRequest) with the handle and the user data. A player
  * gets its user data cleared (cScriptPlayerMain::SetUserData) and goes back to the InSeq pool (cInSeq::RecyclePlayer
  * with its ID). The lock count of the request's script in mpScriptDatabase drops, and at zero the virtual at slot 9
- * (cSSXScriptEngine_OnScriptDataReleased) is called. Last, the record is cleared with ResetRequest (its Reset state
+ * (cSSXScriptEngine::OnScriptDataReleased) is called. Last, the record is cleared with ResetRequest (its Reset state
  * store is overwritten there).
  *
  * @param requestHandle  the request handle
@@ -470,7 +470,7 @@ eScriptRequestState cBXScriptEngine::ReleaseRequest(int requestHandle)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PauseAll);
+INCLUDE_ASM("scripter/bxscriptengine", PauseAll__15cBXScriptEngine);
 #ifdef SKIP_ASM
 /**
  * Pauses every InSeq script player: cInSeq::PauseAll on mpInSeq.
@@ -480,7 +480,7 @@ void cBXScriptEngine::PauseAll() {
 }
 #endif
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ResumeAll);
+INCLUDE_ASM("scripter/bxscriptengine", ResumeAll__15cBXScriptEngine);
 #ifdef SKIP_ASM
 /**
  * Resumes every InSeq script player: cInSeq::ResumeAll on mpInSeq.
@@ -491,7 +491,7 @@ void cBXScriptEngine::ResumeAll() {
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PauseScript);
+INCLUDE_ASM("scripter/bxscriptengine", PauseScript__15cBXScriptEnginei);
 #ifdef SKIP_ASM
 /**
  * Pauses script request @p requestHandle.
@@ -512,7 +512,7 @@ void cBXScriptEngine::PauseScript(int requestHandle)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ResumeScript);
+INCLUDE_ASM("scripter/bxscriptengine", ResumeScript__15cBXScriptEnginei);
 #ifdef SKIP_ASM
 /**
  * Resumes script request @p requestHandle.
@@ -542,12 +542,12 @@ void cBXScriptEngine::ResumeScript(int requestHandle)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_GetScriptEngine);
+INCLUDE_ASM("scripter/bxscriptengine", GetScriptEngine__15cBXScriptEngine);
 #ifdef SKIP_ASM
 extern int cBXScriptEngine_mpScriptEngine;
 
 /**
- * Returns the base script engine instance, cBXScriptEngine_mpScriptEngine (set by cBXScriptEngine_cBXScriptEngine, cleared by its
+ * Returns the base script engine instance, cBXScriptEngine_mpScriptEngine (set by cBXScriptEngine::cBXScriptEngine, cleared by its
  * destructor).
  *
  * @return the engine, or 0 when none exists
@@ -558,7 +558,7 @@ int cBXScriptEngine::GetScriptEngine() {
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_GetRequestState);
+INCLUDE_ASM("scripter/bxscriptengine", GetRequestState__15cBXScriptEnginei);
 #ifdef SKIP_ASM
 /**
  * Returns the state of script request @p requestHandle, first promoting it if its data has arrived.
@@ -583,7 +583,7 @@ eScriptRequestState cBXScriptEngine::GetRequestState(int requestHandle)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_GetRequestScriptIndex);
+INCLUDE_ASM("scripter/bxscriptengine", GetRequestScriptIndex__15cBXScriptEnginei);
 #ifdef SKIP_ASM
 /**
  * Returns the script index of script request @p requestHandle.
@@ -603,7 +603,7 @@ int cBXScriptEngine::GetRequestScriptIndex(int requestHandle)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_IsRequestPlaybackEnding);
+INCLUDE_ASM("scripter/bxscriptengine", IsRequestPlaybackEnding__15cBXScriptEnginei);
 #ifdef SKIP_ASM
 /**
  * Returns whether script request @p requestHandle is playing its end.
@@ -631,7 +631,7 @@ bool cBXScriptEngine::IsRequestPlaybackEnding(int requestHandle)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ResetInstVars);
+INCLUDE_ASM("scripter/bxscriptengine", ResetInstVars__15cBXScriptEngine);
 #ifdef SKIP_ASM
 /**
  * Resets the BX script engine's instance variables: the InSeq pointers and the 16 script request records.
@@ -659,7 +659,7 @@ void cBXScriptEngine::ResetInstVars()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_UpdatePendingRequestState);
+INCLUDE_ASM("scripter/bxscriptengine", UpdatePendingRequestState__15cBXScriptEngineP18tScriptRequestInfo);
 #ifdef SKIP_ASM
 /**
  * Makes a data-pending script request ready once its script data has been attached.
@@ -694,14 +694,14 @@ void cBXScriptEngine::UpdatePendingRequestState(tScriptRequestInfo* pRequest)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_OnInSeqPlay);
+INCLUDE_ASM("scripter/bxscriptengine", OnInSeqPlay__15cBXScriptEngineP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Sequencer callback for a script player that starts: notifies the owner and marks its request playing.
  *
  * The player's request record is its mpUserData. Calls virtual slot 10 of the engine's vtable (OnStartScript) with
  * the player and the request's script index and user data, then marks the request playing. On Tour asserts the
- * sequencer exists and the request was play pending; retail does not. cSSXScriptEngine_OnInSeqPlay forwards here.
+ * sequencer exists and the request was play pending; retail does not. cSSXScriptEngine::OnInSeqPlay forwards here.
  *
  * @param pPlayer  the cScriptPlayerMain that started
  */
@@ -714,7 +714,7 @@ void cBXScriptEngine::OnInSeqPlay(cScriptPlayerMain* pPlayer)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_OnInSeqStop);
+INCLUDE_ASM("scripter/bxscriptengine", OnInSeqStop__15cBXScriptEngineP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Sequencer callback for a script player that stops: notifies the owner, marks the request stopped and recycles it if
@@ -722,7 +722,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_OnInSeqStop);
  *
  * Calls virtual slot 11 of the engine's vtable (OnStopScript) with the player and its request's script index and user
  * data, marks the request ready again and, when the request's purgeAfterPlay is set (PlayScript's autoRecycle),
- * releases the request by its handle with ReleaseRequest. cSSXScriptEngine_OnInSeqStop forwards here.
+ * releases the request by its handle with ReleaseRequest. cSSXScriptEngine::OnInSeqStop forwards here.
  *
  * @param pPlayer  the cScriptPlayerMain that stopped
  */
@@ -738,13 +738,13 @@ void cBXScriptEngine::OnInSeqStop(cScriptPlayerMain* pPlayer)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_OnInSeqRequestEntityCommInterface);
+INCLUDE_ASM("scripter/bxscriptengine", OnInSeqRequestEntityCommInterface__15cBXScriptEngineP19cScriptPlayerEntityi);
 #ifdef SKIP_ASM
 /**
  * Finds the script entity that should drive InSeq player entity @p pEntity.
  *
  * Lists up to 30 candidate entities for the entity's owner player (its mpOwner's mID) with GetAvailableEntities and
- * returns the first whose virtual IsMatchingEntity (slot 5, e.g. cScriptObjRider_IsMatchingEntity) accepts
+ * returns the first whose virtual IsMatchingEntity (slot 5, e.g. cScriptObjRider::IsMatchingEntity) accepts
  * (@p pEntity, @p type).
  *
  * @param pEntity  the InSeq player entity
@@ -768,7 +768,7 @@ cInSeqCommEntity* cBXScriptEngine::OnInSeqRequestEntityCommInterface(cScriptPlay
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_OnInSeqRemoteScriptPlayerReady);
+INCLUDE_ASM("scripter/bxscriptengine", OnInSeqRemoteScriptPlayerReady__15cBXScriptEngineP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Wraps a remotely started InSeq player in a new ready script request.
@@ -791,7 +791,7 @@ void cBXScriptEngine::OnInSeqRemoteScriptPlayerReady(cScriptPlayerMain* pPlayer)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_OnInSeqRemoteScriptPlayerDiscard);
+INCLUDE_ASM("scripter/bxscriptengine", OnInSeqRemoteScriptPlayerDiscard__15cBXScriptEngineP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Frees the script request bound to a discarded InSeq player.
@@ -809,7 +809,7 @@ void cBXScriptEngine::OnInSeqRemoteScriptPlayerDiscard(cScriptPlayerMain* pPlaye
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_GetRequestUserData__FPvT0);
+INCLUDE_ASM("scripter/bxscriptengine", GetRequestUserData__15cBXScriptEngineP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Returns the user data of the script request bound to InSeq player @p pPlayer (its mpUserData).
@@ -842,12 +842,12 @@ void* cBXScriptEngine::GetRequestUserData(int requestHandle)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_GetRequestHandleFromPlayer__FPvT0);
+INCLUDE_ASM("scripter/bxscriptengine", GetRequestHandleFromPlayer__15cBXScriptEngineP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Returns the handle (requestHandle) of the script request bound to InSeq player @p pPlayer (its mpUserData).
  *
- * cSSXScriptEngine's InSeq hooks (cSSXScriptEngine_OnInSeqPlay and others) use it to find the NIS list entry.
+ * cSSXScriptEngine's InSeq hooks (cSSXScriptEngine::OnInSeqPlay and others) use it to find the NIS list entry.
  *
  * @param pPlayer  the InSeq player
  * @return the request handle
@@ -860,12 +860,12 @@ int cBXScriptEngine::GetRequestHandleFromPlayer(cScriptPlayerMain* pPlayer)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_GetRequestPlayerByReqHandle);
+INCLUDE_ASM("scripter/bxscriptengine", GetRequestPlayerByReqHandle__15cBXScriptEnginei);
 #ifdef SKIP_ASM
 /**
  * Returns the script player of a request handle.
  *
- * GetRequest finds the request record. The tNISList code and cSSXScriptEngine_ForcePlayUpdate use it to reach a
+ * GetRequest finds the request record. The tNISList code and cSSXScriptEngine::ForcePlayUpdate use it to reach a
  * request's script header.
  *
  * @param requestHandle  the request handle
@@ -882,7 +882,7 @@ cScriptPlayerMain* cBXScriptEngine::GetRequestPlayerByReqHandle(int requestHandl
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_GetRequestPlayerByPlayerID__FPv);
+INCLUDE_ASM("scripter/bxscriptengine", GetRequestPlayerByPlayerID__15cBXScriptEnginei);
 #ifdef SKIP_ASM
 /**
  * Returns the sequencer's script player for a player ID: cInSeq::GetPlayer on mpInSeq.
@@ -897,7 +897,7 @@ cScriptPlayerMain* cBXScriptEngine::GetRequestPlayerByPlayerID(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_CreateNewRequest);
+INCLUDE_ASM("scripter/bxscriptengine", CreateNewRequest__15cBXScriptEngine18eScriptRequestType);
 #ifdef SKIP_ASM
 /**
  * Claims the first free script request record (requestType Unused) of the 16 in mScriptRequests.
@@ -927,7 +927,7 @@ tScriptRequestInfo* cBXScriptEngine::CreateNewRequest(eScriptRequestType request
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ResetRequest__FPvT0);
+INCLUDE_ASM("scripter/bxscriptengine", ResetRequest__15cBXScriptEngineP18tScriptRequestInfo);
 #ifdef SKIP_ASM
 /**
  * Clears a script request record so it is free again.
@@ -951,7 +951,7 @@ void cBXScriptEngine::ResetRequest(tScriptRequestInfo* pRequest)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_GetRequest);
+INCLUDE_ASM("scripter/bxscriptengine", GetRequest__15cBXScriptEnginei);
 #ifdef SKIP_ASM
 /**
  * Returns script request record @p requestHandle (in mScriptRequests) when it is in use (requestType not Unused).

@@ -269,7 +269,7 @@ INCLUDE_ASM("visualfx/transitionman", cTransitionMan_PauseTransition);
  * Counts a pause or resume request for the running transition.
  *
  * With no transition active (+0x44) it clears the pause count (+0x40). Otherwise @p up increments it and a zero @p up
- * decrements it when positive. tNISList_DoPause calls it on the transition manager.
+ * decrements it when positive. tNISList::DoPause calls it on the transition manager.
  *
  * @param up  nonzero to pause, zero to resume
  */
@@ -296,7 +296,7 @@ INCLUDE_ASM("visualfx/transitionman", cTransitionMan_GetTransitionTimeLeft);
  * Returns the time left in the running transition: in + hold + out time (+0x54, +0x58, +0x5C) minus the elapsed time
  * (+0x48), not below 0.
  *
- * Returns 0 with no transition active (+0x44). tNISList_PlayNextScript uses it as the cut-scene fade time.
+ * Returns 0 with no transition active (+0x44). tNISList::PlayNextScript uses it as the cut-scene fade time.
  *
  * @return the remaining time in seconds
  */
@@ -450,7 +450,7 @@ INCLUDE_ASM("visualfx/transitionman", cTransitionMan_OnStartObjectUse);
  * Starts the transition a script object describes when a player starts using it.
  *
  * Runs cScriptObject's OnStartObjectUse on the script part first. For a transition (mInfo.transition) other than
- * CrossFade (7) it makes an in and an out object with cSSXScriptEngine_MakeTransitionObject and starts a transition
+ * CrossFade (7) it makes an in and an out object with cSSXScriptEngine::MakeTransitionObject and starts a transition
  * (initiator NIS) with the info's out, hold and in times. CrossFade starts a screen-grab transition with one object
  * and the out time. The info's clock (mInfo.currTime) is then copied to mfCurrentTime.
  *

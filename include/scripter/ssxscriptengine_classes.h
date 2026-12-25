@@ -7,13 +7,13 @@
 
 // A real C++ ctor: g++ stores the secondary vptr (+0x10) before the primary (+0xC), with the target's registers.
 // PORT: the ctors are bound to their retail symbol names by asm labels.
-extern "C" void cScriptObjCameraManager_ResetScriptManagementVars(void* self);
+extern "C" void ResetScriptManagementVars__23cScriptObjCameraManager(void* self);
 
 class cScriptObject_1018 {
 public:
     char d[0xC];
     virtual void so01();
-    cScriptObject_1018(int) __asm__("cScriptObject_cScriptObject__FPvi");
+    cScriptObject_1018(int) __asm__("__13cScriptObjecti");
 };
 
 class cScriptEntityI_1018 {
@@ -24,14 +24,14 @@ public:
 class cScriptEntity_1018 : public cScriptEntityI_1018 {
 public:
     char d[8];
-    cScriptEntity_1018() __asm__("cScriptEntity_cScriptEntity__FPv");
+    cScriptEntity_1018() __asm__("__13cScriptEntity");
 };
 
 class cScriptSlot_1018 {
 public:
     char pad[0x10];
     void* owner;
-    cScriptSlot_1018() __asm__("cScriptEntityCamera_cScriptEntityCamera");
+    cScriptSlot_1018() __asm__("__19cScriptEntityCamera");
     void setOwner(void* o) { owner = o; }
 };
 
@@ -42,7 +42,7 @@ public:
     int mpTransitionObject;
     char padDC[0x1C];
     int mViewIndex;
-    cScriptEngine_1018() __asm__("cScriptObjCameraManager_cScriptObjCameraManager");
+    cScriptEngine_1018() __asm__("__23cScriptObjCameraManager");
     virtual void so01();
     virtual void se01();
 };

@@ -119,7 +119,7 @@ INCLUDE_ASM("visualfx/transitionobj", cWipe_TObj_cWipe_TObj);
  * Constructs a wipe transition object with a colour and a horizontal and vertical direction.
  *
  * Runs the cTransitionObj base constructor (g++ then installs cWipe_TObj_vtbl) and stores the colour and the
- * directions, which Draw uses to slide the rectangle in. cSSXScriptEngine_MakeTransitionObject builds it with
+ * directions, which Draw uses to slide the rectangle in. cSSXScriptEngine::MakeTransitionObject builds it with
  * (-1, 0), (1, 0), (0, -1) or (0, 1).
  *
  * @param colour  the colour (alpha first)
@@ -216,7 +216,7 @@ INCLUDE_ASM("visualfx/transitionobj", cCircle_TObj_cCircle_TObj);
  *
  * Runs the cTransitionObj base constructor (g++ then installs cCircle_TObj_vtbl), stores the colour and picks the
  * centre with BXrand: x = (rand % 1000) * 0.64 and y = (rand % 1000) * 0.48, so within the 640x480 screen.
- * cSSXScriptEngine_MakeTransitionObject builds it.
+ * cSSXScriptEngine::MakeTransitionObject builds it.
  *
  * @param screenColour  the colour (alpha first)
  */

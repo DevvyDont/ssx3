@@ -9,7 +9,7 @@
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjtransition", cScriptObjTransition_cScriptObjTransition);
+INCLUDE_ASM("scripter/scriptobjtransition", __20cScriptObjTransition);
 #ifdef SKIP_ASM
 /**
  * Constructs a script transition object with no transition running.
@@ -31,7 +31,7 @@ cScriptObjTransition::cScriptObjTransition() : cScriptObject(keScriptObjectType_
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjtransition", cScriptObjTransition_Update);
+INCLUDE_ASM("scripter/scriptobjtransition", Update__20cScriptObjTransitionf);
 #ifdef SKIP_ASM
 /**
  * Advances a running transition and ends it once its time is up.
@@ -55,7 +55,7 @@ void cScriptObjTransition::Update(float frameDelta)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjtransition", cScriptObjTransition_SetCameraManager__FPvi);
+INCLUDE_ASM("scripter/scriptobjtransition", SetCameraManager__20cScriptObjTransitionP23cScriptObjCameraManager);
 #ifdef SKIP_ASM
 /**
  * Sets a script transition object's camera manager (mpCameraManager).
@@ -69,7 +69,7 @@ void cScriptObjTransition::SetCameraManager(cScriptObjCameraManager* pManager)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjtransition", cScriptObjTransition_SetTransition__FPvii);
+INCLUDE_ASM("scripter/scriptobjtransition", SetTransition__20cScriptObjTransitioni17eScriptTransitionffff);
 #ifdef SKIP_ASM
 /**
  * Starts or ends a transition, keeping the current colour: the full SetTransition with mInfo.transitionColour.
@@ -89,16 +89,16 @@ void cScriptObjTransition::SetTransition(int playerID, eScriptTransition transit
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjtransition", cScriptObjTransition_SetTransition1);
+INCLUDE_ASM("scripter/scriptobjtransition", SetTransition__20cScriptObjTransitioni17eScriptTransitioniffff);
 #ifdef SKIP_ASM
 /**
  * Ends the running transition and starts a new one, or just ends it.
  *
- * When a transition is running (not Num) the object's virtual at slot 5 (cScriptObject_OnEndObjectUse in
+ * When a transition is running (not Num) the object's virtual at slot 5 (cScriptObject::OnEndObjectUse in
  * cScriptObjTransition_vtbl) is called with the owning player. When @p transition is Num, or the in, hold and out
  * frames together do not exceed @p currFrame, everything is cleared: transition Num, player -1, times and clock 0.
  * Otherwise the new transition, colour and player are stored, the clock restarts at 0, the in, hold and out frames are
- * stored as seconds (/ 60), and the virtual at slot 4 (cScriptObject_OnStartObjectUse__FPv) is called with the player.
+ * stored as seconds (/ 60), and the virtual at slot 4 (cScriptObject::OnStartObjectUse) is called with the player.
  *
  * @param playerID  the player that owns the transition
  * @param transition  the transition kind (Num = none)
@@ -135,12 +135,12 @@ void cScriptObjTransition::SetTransition(int playerID, eScriptTransition transit
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjtransition", cScriptObjTransition_IsInUseByPlayer);
+INCLUDE_ASM("scripter/scriptobjtransition", IsInUseByPlayer__20cScriptObjTransitioni);
 #ifdef SKIP_ASM
 /**
  * Returns whether the transition is owned by player @p playerID (mPlayerID).
  *
- * cSSXScriptEngine_IsObjInUseByPlayer calls it.
+ * cSSXScriptEngine::IsObjInUseByPlayer calls it.
  *
  * @param playerID  the player ID
  * @return true when owned by that player
@@ -152,7 +152,7 @@ bool cScriptObjTransition::IsInUseByPlayer(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjtransition", cScriptObjTransition_PauseObjScript);
+INCLUDE_ASM("scripter/scriptobjtransition", PauseObjScript__20cScriptObjTransition);
 #ifdef SKIP_ASM
 class cBxScriptVirt {
 public:
@@ -179,7 +179,7 @@ void cScriptObjTransition::PauseObjScript()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjtransition", cScriptObjTransition_ResumeObjScript);
+INCLUDE_ASM("scripter/scriptobjtransition", ResumeObjScript__20cScriptObjTransition);
 #ifdef SKIP_ASM
 /**
  * Resumes the transition object's script: calls the third virtual of the object at +0x10 (On Tour mpCameraManager,

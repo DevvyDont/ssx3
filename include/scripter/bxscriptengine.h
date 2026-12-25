@@ -20,11 +20,11 @@
 // The ctor stores _vt$15cBXScriptEngine = cBXScriptEngine_vtbl (0x004824B8, 12 slots) at 0x2A8 and
 // _vt$15cBXScriptEngine$10cInSeqComm (cBXScriptEngine_cInSeqComm_vtbl, 11 slots, delta -0x2AC) at 0x2AC; the cSSXScriptEngine ctor then
 // overwrites both. The class static cBXScriptEngine::mpScriptEngine is cBXScriptEngine_mpScriptEngine (ctor sets it, dtor clears it,
-// cBXScriptEngine_GetScriptEngine returns it; still unnamed in config/symbol_addrs.txt).
+// cBXScriptEngine::GetScriptEngine returns it; still unnamed in config/symbol_addrs.txt).
 //
 // A real C++ class with real multiple inheritance (`#pragma interface`: no unit emits its vtables; the equates after
 // the class bind g++'s names to the retail tables). cSSXScriptEngine is still a flat layout. Evidence tags:
-//   [R] retail's ctor (cBXScriptEngine_cBXScriptEngine), SetupBXEngine (allocation tags "InSeqHeap", "InSeq" 0x20,
+//   [R] retail's ctor (cBXScriptEngine::cBXScriptEngine), SetupBXEngine (allocation tags "InSeqHeap", "InSeq" 0x20,
 //       "BXScriptDatabase" count * 8), ResetInstVars and ResetRequest;
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (class cBXScriptEngine, struct tScriptRequestInfo / tBXScriptState /
@@ -88,7 +88,7 @@ union uScriptRequestData {
 };
 
 // One play request (On Tour tScriptRequestInfo, 0x24). The request handle is its index in mScriptRequests
-// (cBXScriptEngine_GetRequest: self + 0x2C0 + handle * 0x24, 0 when requestType is 0).
+// (cBXScriptEngine::GetRequest: self + 0x2C0 + handle * 0x24, 0 when requestType is 0).
 struct tScriptRequestInfo {
     cScriptPlayerMain* pPlayer;     // 0x00 [O]; [R] ResetInstVars / ResetRequest zero it; [U] the cInSeq player
                                     //      (ForcePlayUpdate: cScriptPlayerMain::UpdateFrame(pPlayer))
@@ -139,10 +139,10 @@ struct cBXScriptEngine : cScriptDatabaseObject, cInSeqComm {
     // The virtuals cBXScriptEngine adds, in cBXScriptEngine_vtbl's slot order (1-4 are cScriptDatabaseObject's: the
     // dtor and the inherited AddObject / RemoveObject / IsObjInUseByPlayer); the base hooks 7-12 do nothing
     // (scripter/all_in_one_scripter); cSSXScriptEngine overrides most of them.
-    cBXScriptEngine() __asm__("cBXScriptEngine_cBXScriptEngine");
+    cBXScriptEngine() __asm__("__15cBXScriptEngine");
     virtual ~cBXScriptEngine();                                                                     // 1
-    virtual void Update() __asm__("cBXScriptEngine_Update");                                        // 5
-    virtual bool ForcePlayUpdate(int requestHandle) __asm__("cBXScriptEngine_ForcePlayUpdate");     // 6
+    virtual void Update();                                        // 5
+    virtual bool ForcePlayUpdate(int requestHandle);     // 6
     virtual bool OnDataUnavailable(int scriptIndex) __asm__("cBXScriptEngine_OnDataUnavailable");   // 7
     virtual void OnPendingDataCancelled(int scriptIndex) __asm__("cBXScriptEngine_OnPendingDataCancelled"); // 8
     virtual void OnScriptDataReleased(int scriptIndex) __asm__("cBXScriptEngine_OnScriptDataReleased");     // 9
@@ -154,55 +154,46 @@ struct cBXScriptEngine : cScriptDatabaseObject, cInSeqComm {
 
     // Methods ([O] On Tour's names and parameters). Each keeps its retail symbol through an asm label; OnInSeqPlay,
     // OnInSeqStop and OnInSeqRequestEntityCommInterface override cInSeqComm's slots 1, 4 and 6.
-    void SetupBXEngine(int scriptDatabaseSize, int maxUniqueAnimPlayers, int heapSize)
-        __asm__("cBXScriptEngine_SetupBXEngine");
-    void PurgeBXEngine() __asm__("cBXScriptEngine_PurgeBXEngine");
-    bool AttachScript(void* pScriptData, int scriptIndex) __asm__("cBXScriptEngine_AttachScript");
-    void* DetachScript(int scriptIndex) __asm__("cBXScriptEngine_DetachScript");
-    int RequestAnimationScript(int scriptIndex, void* pUserData) __asm__("cBXScriptEngine_RequestAnimationScript");
-    eScriptRequestState PlayScript(int requestHandle, bool autoRecycle, bool loop)
-        __asm__("cBXScriptEngine_PlayScript");
-    void StopScript(int requestHandle) __asm__("cBXScriptEngine_StopScript");
-    void StopScriptAll() __asm__("cBXScriptEngine_StopScriptAll");
-    eScriptRequestState ReleaseRequest(int requestHandle) __asm__("cBXScriptEngine_ReleaseRequest");
-    void ReleaseRequestAll() __asm__("cBXScriptEngine_ReleaseRequestAll");
-    bool SetScriptPlayRate(int requestHandle, float playRate) __asm__("cBXScriptEngine_SetScriptPlayRate");
-    void* SetRequestUserData(cScriptPlayerMain* pPlayer, void* pUserData) __asm__("cBXScriptEngine_SetRequestUserData");
-    void* SetRequestUserData(int requestHandle, void* pUserData) __asm__("cBXScriptEngine_SetRequestUserData1");
-    void PauseAll() __asm__("cBXScriptEngine_PauseAll");
-    void ResumeAll() __asm__("cBXScriptEngine_ResumeAll");
-    void PauseScript(int requestHandle) __asm__("cBXScriptEngine_PauseScript");
-    void ResumeScript(int requestHandle) __asm__("cBXScriptEngine_ResumeScript");
-    eScriptRequestState GetRequestState(int requestHandle) __asm__("cBXScriptEngine_GetRequestState");
-    int GetRequestScriptIndex(int requestHandle) __asm__("cBXScriptEngine_GetRequestScriptIndex");
-    bool IsRequestPlaybackEnding(int requestHandle) __asm__("cBXScriptEngine_IsRequestPlaybackEnding");
-    void* GetRequestUserData(cScriptPlayerMain* pPlayer) __asm__("cBXScriptEngine_GetRequestUserData__FPvT0");
+    void SetupBXEngine(int scriptDatabaseSize, int maxUniqueAnimPlayers, int heapSize);
+    void PurgeBXEngine();
+    bool AttachScript(void* pScriptData, int scriptIndex);
+    void* DetachScript(int scriptIndex);
+    int RequestAnimationScript(int scriptIndex, void* pUserData);
+    eScriptRequestState PlayScript(int requestHandle, bool autoRecycle, bool loop);
+    void StopScript(int requestHandle);
+    void StopScriptAll();
+    eScriptRequestState ReleaseRequest(int requestHandle);
+    void ReleaseRequestAll();
+    bool SetScriptPlayRate(int requestHandle, float playRate);
+    void* SetRequestUserData(cScriptPlayerMain* pPlayer, void* pUserData);
+    void* SetRequestUserData(int requestHandle, void* pUserData);
+    void PauseAll();
+    void ResumeAll();
+    void PauseScript(int requestHandle);
+    void ResumeScript(int requestHandle);
+    eScriptRequestState GetRequestState(int requestHandle);
+    int GetRequestScriptIndex(int requestHandle);
+    bool IsRequestPlaybackEnding(int requestHandle);
+    void* GetRequestUserData(cScriptPlayerMain* pPlayer);
     void* GetRequestUserData(int requestHandle) __asm__("cBXScriptEngine_GetRequestUserData1");
-    int GetRequestHandleFromPlayer(cScriptPlayerMain* pPlayer)
-        __asm__("cBXScriptEngine_GetRequestHandleFromPlayer__FPvT0");
-    cScriptPlayerMain* GetRequestPlayerByReqHandle(int requestHandle)
-        __asm__("cBXScriptEngine_GetRequestPlayerByReqHandle");
-    cScriptPlayerMain* GetRequestPlayerByPlayerID(int playerID)
-        __asm__("cBXScriptEngine_GetRequestPlayerByPlayerID__FPv");
-    void OnInSeqPlay(cScriptPlayerMain* pPlayer) __asm__("cBXScriptEngine_OnInSeqPlay");
-    void OnInSeqStop(cScriptPlayerMain* pPlayer) __asm__("cBXScriptEngine_OnInSeqStop");
-    void OnInSeqUpdate(cScriptPlayerMain* pPlayer, float currFrame, float frameDelta)
-        __asm__("cBXScriptEngine_OnInSeqUpdate");
-    void OnInSeqPlayStopping(cScriptPlayerMain* pPlayer) __asm__("cBXScriptEngine_OnInSeqPlayStopping");
-    bool OnInSeqLoop(cScriptPlayerMain* pPlayer) __asm__("cBXScriptEngine_OnInSeqLoop");
-    cInSeqCommEntity* OnInSeqRequestEntityCommInterface(cScriptPlayerEntity* pEntity, int type)
-        __asm__("cBXScriptEngine_OnInSeqRequestEntityCommInterface");
-    void OnInSeqRemoteScriptPlayerReady(cScriptPlayerMain* pPlayer)
-        __asm__("cBXScriptEngine_OnInSeqRemoteScriptPlayerReady");
-    void OnInSeqRemoteScriptPlayerDiscard(cScriptPlayerMain* pPlayer)
-        __asm__("cBXScriptEngine_OnInSeqRemoteScriptPlayerDiscard");
-    void ResetInstVars() __asm__("cBXScriptEngine_ResetInstVars");
-    void UpdatePendingRequestState(tScriptRequestInfo* pRequest) __asm__("cBXScriptEngine_UpdatePendingRequestState");
-    tScriptRequestInfo* CreateNewRequest(eScriptRequestType requestType) __asm__("cBXScriptEngine_CreateNewRequest");
-    void ResetRequest(tScriptRequestInfo* pRequest) __asm__("cBXScriptEngine_ResetRequest__FPvT0");
-    tScriptRequestInfo* GetRequest(int requestHandle) __asm__("cBXScriptEngine_GetRequest");
-    int GetScriptDatabaseSize() __asm__("cBXScriptEngine_GetScriptDatabaseSize");
-    static int GetScriptEngine() __asm__("cBXScriptEngine_GetScriptEngine");
+    int GetRequestHandleFromPlayer(cScriptPlayerMain* pPlayer);
+    cScriptPlayerMain* GetRequestPlayerByReqHandle(int requestHandle);
+    cScriptPlayerMain* GetRequestPlayerByPlayerID(int playerID);
+    void OnInSeqPlay(cScriptPlayerMain* pPlayer);
+    void OnInSeqStop(cScriptPlayerMain* pPlayer);
+    void OnInSeqUpdate(cScriptPlayerMain* pPlayer, float currFrame, float frameDelta);
+    void OnInSeqPlayStopping(cScriptPlayerMain* pPlayer);
+    bool OnInSeqLoop(cScriptPlayerMain* pPlayer);
+    cInSeqCommEntity* OnInSeqRequestEntityCommInterface(cScriptPlayerEntity* pEntity, int type);
+    void OnInSeqRemoteScriptPlayerReady(cScriptPlayerMain* pPlayer);
+    void OnInSeqRemoteScriptPlayerDiscard(cScriptPlayerMain* pPlayer);
+    void ResetInstVars();
+    void UpdatePendingRequestState(tScriptRequestInfo* pRequest);
+    tScriptRequestInfo* CreateNewRequest(eScriptRequestType requestType);
+    void ResetRequest(tScriptRequestInfo* pRequest);
+    tScriptRequestInfo* GetRequest(int requestHandle);
+    int GetScriptDatabaseSize();
+    static int GetScriptEngine();
 
     static void* mpScriptEngine __asm__("cBXScriptEngine_mpScriptEngine");
 };

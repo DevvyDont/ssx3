@@ -1,13 +1,13 @@
 #ifndef SCRIPTER_SSXSCRIPTCATEGORY_H
 #define SCRIPTER_SSXSCRIPTCATEGORY_H
 
-// A script entry's category (tNISListEntry::category below 29; 29 and up are video categories, tNISList_IsVideo).
+// A script entry's category (tNISListEntry::category below 29; 29 and up are video categories, tNISList::IsVideo).
 // [O] On Tour's enum eSSXScriptCategory, names and values. [U] retail uses them as On Tour names them:
-// cSSXScriptEngine_PlayTransportSequence queues the heli (12-15) or gondola (18-21) leave, in-transit start and loop
+// cSSXScriptEngine::PlayTransportSequence queues the heli (12-15) or gondola (18-21) leave, in-transit start and loop
 // scripts, the loop's mp variant when more than one player is allocated; EndTransportSequence and
 // IsInTransportSequence pair 12/18, 13/19 and 14/20; AppendStartSequence queues 4 and 5 (race start gate, frame);
 // AppendEndEventSequence picks 9 or 10 (champion, cheat character) for the podium and 24 / 25 for the rider
-// challenge; tNISList_AddByScriptIndex stores keSSXScriptCategory_Num as "no category".
+// challenge; tNISList::AddByScriptIndex stores keSSXScriptCategory_Num as "no category".
 enum eSSXScriptCategory {
     keSSXScriptCategory_wcentryfirsttimearrive = 0,
     keSSXScriptCategory_wcentryfirsttimeunload = 1,

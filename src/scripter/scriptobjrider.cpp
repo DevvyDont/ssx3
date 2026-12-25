@@ -39,7 +39,7 @@ tSSXHeaderActor* GetSSXActorHeader(void* pPlayer);
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjrider", cScriptObjRider_cScriptObjRider);
+INCLUDE_ASM("scripter/scriptobjrider", __15cScriptObjRider);
 #ifdef SKIP_ASM
 /**
  * Constructs a rider's script object: a script entity plus a cScriptObject of type 3 (rider) with an identity base
@@ -60,7 +60,7 @@ cScriptObjRider::cScriptObjRider() : cScriptObject(keScriptObjectType_Rider)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/scriptobjrider", cScriptObjRider_OnStartObjectUse);
+INCLUDE_ASM("scripter/scriptobjrider", OnStartObjectUse__15cScriptObjRideri);
 #ifdef SKIP_ASM
 // PORT: the real functions take (engine, id); the unit declares them with one parameter.
 extern "C" void cSSXScriptEngine_GetAnchorOrientation(void* engine, int id, void* obj, void* pos, float* a, float* b, float* c);
@@ -159,7 +159,7 @@ static inline void MakeRot_F9F8(sMat_F9F8* r, float* axis, float s, float c)
  * angles for the header's anchor type (anchorPos); the base transform (mBaseTransform) becomes the anchor's translate
  * and rotations times the local matrix, and the anchor angles are added to the base rotations. Finally it binds
  * mpAnimBankInfo and mpSoundBankInfo to the script's bank (+0x1C of the GetSSXScriptHeader header) with
- * cSSXScriptEngine_GetAnimationBankInfo__FPv and cSSXScriptEngine_GetSoundBankInfo__FPv.
+ * cSSXScriptEngine::GetAnimationBankInfo and cSSXScriptEngine::GetSoundBankInfo.
  *
  * @param playerID  the player that takes the object
  */
@@ -201,7 +201,7 @@ void cScriptObjRider::OnStartObjectUse(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjrider", cScriptObjRider_OnEndObjectUse);
+INCLUDE_ASM("scripter/scriptobjrider", OnEndObjectUse__15cScriptObjRideri);
 #ifdef SKIP_ASM
 /**
  * Releases the rider's script object: drops one use and resets its base transform and bank bindings.
@@ -224,9 +224,9 @@ void cScriptObjRider::OnEndObjectUse(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjrider", cScriptObjRider_IsMatchingEntity);
+INCLUDE_ASM("scripter/scriptobjrider", IsMatchingEntity__15cScriptObjRiderP19cScriptPlayerEntityi);
 #ifdef SKIP_ASM
-extern "C" int cScriptObjRider_IsSuitableRole(cScriptObjRider* self, cRider* rider, int id, int a3);
+extern "C" int IsSuitableRole__15cScriptObjRiderP6cRideriP17cScriptPlayerMain(cScriptObjRider* self, cRider* rider, int id, int a3);
 
 /**
  * Tests whether a script player entity can be played by this rider script object.
@@ -258,7 +258,7 @@ bool cScriptObjRider::IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjrider", cScriptObjRider_ScriptAnimIDToGameAnimInfo__FPviT0T0);
+INCLUDE_ASM("scripter/scriptobjrider", ScriptAnimIDToGameAnimInfo__15cScriptObjRideriRiT2);
 #ifdef SKIP_ASM
 /**
  * Maps a script animation ID to the game animation index and bank of the rider's script anim bank.
@@ -278,7 +278,7 @@ void cScriptObjRider::ScriptAnimIDToGameAnimInfo(int scriptAnimId, int& gameAnim
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjrider", cScriptObjRider_ScriptSoundIDToGameSoundInfo__FPviT0T0);
+INCLUDE_ASM("scripter/scriptobjrider", ScriptSoundIDToGameSoundInfo__15cScriptObjRideriRiT2);
 #ifdef SKIP_ASM
 /**
  * Maps a script sound ID to the game sound index and bank of the rider's script sound bank: the index is the ID itself,
@@ -296,11 +296,11 @@ void cScriptObjRider::ScriptSoundIDToGameSoundInfo(int scriptSoundId, int& gameS
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/scriptobjrider", cScriptObjRider_IsSuitableRole);
+INCLUDE_ASM("scripter/scriptobjrider", IsSuitableRole__15cScriptObjRiderP6cRideriP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Returns whether a rider suits role @p id of a script: role 0 takes any rider; roles 1-21 take only the subject rider
- * of slot @p id - 1 for the script player (cSSXScriptEngine_GetSubjectRider on ScriptEngine).
+ * of slot @p id - 1 for the script player (cSSXScriptEngine::GetSubjectRider on ScriptEngine).
  *
  * @param rider  the rider
  * @param id  the role (0 any, 1-21 a subject slot)

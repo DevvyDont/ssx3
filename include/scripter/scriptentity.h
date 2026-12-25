@@ -14,13 +14,13 @@
 // 4 OnInSeqUpdate, 5 IsMatchingEntity); subclasses cScriptEntityCamera (0x14: + mSubType 0xC, mpCamManager 0x10) and the
 // script objects that inherit it (cScriptObjRider at +0x0, cScriptObjCameraManager at +0x10).
 //
-// Size 0xC: never allocated on its own; [R] cScriptEntity_cScriptEntity__FPv writes 0x0-0x8, and every derived class
+// Size 0xC: never allocated on its own; [R] cScriptEntity::cScriptEntity writes 0x0-0x8, and every derived class
 // places its next member at +0xC (cScriptEntityCamera's mSubType, cScriptObjRider's cScriptObject part, the camera
 // manager's mEntityCameras at 0x10 + 0xC). On Tour: 0xC with the same member offsets.
 //
 // A real C++ class (`#pragma interface`: no unit emits its vtable; the equate after the class binds g++'s name to the
 // retail table), the virtuals in the retail slot order. Evidence tags:
-//   [R] retail ctor cScriptEntity_cScriptEntity__FPv;
+//   [R] retail ctor cScriptEntity::cScriptEntity;
 //   [P] the preview's inline accessors GetDatabaseID (lw 0x4) and GetPlayer (lw 0x8) (tools/layout_xlate.py: no paired
 //       method to measure a shift, and the retail out-of-line copies read the same offsets);
 //   [U] how retail code uses the field;
@@ -32,31 +32,29 @@
 
 struct cScriptEntity : public cInSeqCommEntity {
     // cInSeqCommEntity: the vptr 0x0 [R] cScriptEntity_vtbl (ctor); subclasses store their own
-    int mDBID;                     // 0x4 [O]; [P] GetDatabaseID (lw); [R] ctor -1; [U] cScriptEntity_GetDatabaseID (lw),
-                                   //      cScriptEntity_SetDatabaseID (sw), cScriptEntity_ClearDatabaseID (sw -1)
+    int mDBID;                     // 0x4 [O]; [P] GetDatabaseID (lw); [R] ctor -1; [U] cScriptEntity::GetDatabaseID (lw),
+                                   //      cScriptEntity::SetDatabaseID (sw), cScriptEntity::ClearDatabaseID (sw -1)
     cScriptPlayerEntity* mpEntity; // 0x8 [O]; [P] GetPlayer (lw); [R] ctor 0; [U] OnInSeqLock stores the entity,
                                    //      OnInSeqRelease clears it; IsPlaying tests it; DetachEntity / PauseEntityScript /
-                                   //      ResumeEntityScript / cScriptEntity_GetPlayer read it
+                                   //      ResumeEntityScript / cScriptEntity::GetPlayer read it
 
     // Methods ([O] On Tour's names and parameters), each bound to its retail symbol by an asm label; the virtuals in
     // cScriptEntity_vtbl's slot order (1-4 override cInSeqCommEntity's).
-    cScriptEntity() __asm__("cScriptEntity_cScriptEntity__FPv");
-    virtual void OnInSeqLock(cScriptPlayerEntity* pEntity, int type) __asm__("cScriptEntity_OnInSeqLock");       // 1
-    virtual void OnInSeqRelease(cScriptPlayerEntity* pEntity, int type) __asm__("cScriptEntity_OnInSeqRelease"); // 2
-    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
-        __asm__("cScriptEntity_OnInSeqKeyEvent");                                                                // 3
+    cScriptEntity();
+    virtual void OnInSeqLock(cScriptPlayerEntity* pEntity, int type);       // 1
+    virtual void OnInSeqRelease(cScriptPlayerEntity* pEntity, int type); // 2
+    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits);  // 3
     virtual void OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float currFrame, float frameDelta,
-                               int eventBits) __asm__("cScriptEntity_OnInSeqUpdate");                            // 4
-    virtual bool IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
-        __asm__("cScriptEntity_IsMatchingEntity");                                                               // 5
-    bool IsPlaying() __asm__("cScriptEntity_IsPlaying__FPv");
-    void DetachEntity() __asm__("cScriptEntity_DetachEntity");
-    void PauseEntityScript() __asm__("cScriptEntity_PauseEntityScript");
-    void ResumeEntityScript() __asm__("cScriptEntity_ResumeEntityScript");
-    cScriptPlayerEntity* GetPlayer() __asm__("cScriptEntity_GetPlayer");
-    int GetDatabaseID() __asm__("cScriptEntity_GetDatabaseID");
-    void SetDatabaseID(int databaseId) __asm__("cScriptEntity_SetDatabaseID");
-    void ClearDatabaseID() __asm__("cScriptEntity_ClearDatabaseID");
+                               int eventBits);                            // 4
+    virtual bool IsMatchingEntity(cScriptPlayerEntity* pEntity, int type);  // 5
+    bool IsPlaying();
+    void DetachEntity();
+    void PauseEntityScript();
+    void ResumeEntityScript();
+    cScriptPlayerEntity* GetPlayer();
+    int GetDatabaseID();
+    void SetDatabaseID(int databaseId);
+    void ClearDatabaseID();
 };
 
 CHECK_OFFSET(cScriptEntity, mDBID, 0x4);

@@ -7,7 +7,7 @@
 #include "bx/memory.h"
 
 //100%
-INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_cScriptAnimBankManager);
+INCLUDE_ASM("scripter/scanimmgr", __22cScriptAnimBankManageriii);
 #ifdef SKIP_ASM
 /**
  * Constructs a script animation bank manager with a fixed number of empty bank slots.
@@ -82,7 +82,7 @@ struct sScBank {
     sScBankItem* items;     // 0x8
 };
 
-extern "C" void* cScriptAnimBankManager_GetBankInfo(cScriptAnimBankManager* self, int id);
+extern "C" void* GetBankInfo__22cScriptAnimBankManageri(cScriptAnimBankManager* self, int id);
 
 /**
  * Links attached animation bank data to the script anim bank manager, creating the bank's entry if needed.
@@ -92,7 +92,7 @@ extern "C" void* cScriptAnimBankManager_GetBankInfo(cScriptAnimBankManager* self
  * database's bank table (cAnimDataBase_TheAnimDataBase) at the entry's slot. It also counts the bank's non-null items and, if there
  * are any, builds pTableAnimID, the table of their indices. An existing entry is returned unchanged.
  *
- * @param id    bank number (cSSXScriptEngine_OnAttachData passes mCurrAttachingBankNum)
+ * @param id    bank number (cSSXScriptEngine::OnAttachData passes mCurrAttachingBankNum)
  * @param data  the attached animation bank data
  * @return the entry's slot (set by the constructor to the base slot plus the entry index)
  */
@@ -129,13 +129,13 @@ int cScriptAnimBankManager::LinkBank(int id, void* data)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_UnlinkBank);
+INCLUDE_ASM("scripter/scanimmgr", UnlinkBank__22cScriptAnimBankManageri);
 #ifdef SKIP_ASM
 /**
  * Unlinks the animation bank with user ID @p id, if linked.
  *
- * Looks the bank up with cScriptAnimBankManager_GetBankInfo and passes it to the virtual UnlinkBank1 (the
- * UnlinkBank(tScriptAnimBankInfo*) overload). cSSXScriptEngine_OnDetachData calls it on mAnimationBankManager.
+ * Looks the bank up with cScriptAnimBankManager::GetBankInfo and passes it to the virtual UnlinkBank1 (the
+ * UnlinkBank(tScriptAnimBankInfo*) overload). cSSXScriptEngine::OnDetachData calls it on mAnimationBankManager.
  *
  * @param id  the bank's user ID
  */
@@ -149,7 +149,7 @@ void cScriptAnimBankManager::UnlinkBank(int id)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_UnlinkBanksAll);
+INCLUDE_ASM("scripter/scanimmgr", UnlinkBanksAll__22cScriptAnimBankManager);
 #ifdef SKIP_ASM
 /**
  * Unlinks every bank the script anim bank manager currently has linked.
@@ -171,7 +171,7 @@ void cScriptAnimBankManager::UnlinkBanksAll()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_GetBankInfo);
+INCLUDE_ASM("scripter/scanimmgr", GetBankInfo__22cScriptAnimBankManageri);
 #ifdef SKIP_ASM
 /**
  * Returns the linked bank record (0x14 bytes: user ID, bank number, data, anim count, anim ID table) with user ID
@@ -194,7 +194,7 @@ void* cScriptAnimBankManager::GetBankInfo(int id)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_UnlinkBank1);
+INCLUDE_ASM("scripter/scanimmgr", UnlinkBank1__22cScriptAnimBankManagerP19tScriptAnimBankInfo);
 #ifdef SKIP_ASM
 /**
  * Unlinks animation bank record @p bankInfo: removes its data source from the anim database and clears the record.
@@ -227,7 +227,7 @@ void cScriptAnimBankManager::UnlinkBank1(tScriptAnimBankInfo* bankInfo)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_GetEmptyBankInfo);
+INCLUDE_ASM("scripter/scanimmgr", GetEmptyBankInfo__22cScriptAnimBankManager);
 #ifdef SKIP_ASM
 /**
  * Returns the first unused bank record (data pointer at +0x8 is 0) of the manager's records (+0x8, count at +0x4).

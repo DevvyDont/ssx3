@@ -18,7 +18,7 @@
 #include "visualfx/renderstateman.h"
 
 //100%
-INCLUDE_ASM("scripter/datamanager", cDataManager_cDataManager);
+INCLUDE_ASM("scripter/datamanager", __12cDataManagerii);
 #ifdef SKIP_ASM
 /**
  * Constructs a data manager with a pool of data-instance records, all placed on the empty list.
@@ -69,7 +69,7 @@ extern "C" void cDataManager__cDataManager(cDataManager* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("scripter/datamanager", cDataManager_AttachData);
+INCLUDE_ASM("scripter/datamanager", AttachData__12cDataManagerPCcPvi);
 #ifdef SKIP_ASM
 extern "C" tDataInstanceInfo* cDataManager_AttachDataFromBigfile(cDataManager* self, char* big, tDataInstanceInfo* prev);
 
@@ -78,12 +78,12 @@ extern "C" tDataInstanceInfo* cDataManager_AttachDataFromBigfile(cDataManager* s
 /**
  * Registers a block of data with the data manager and returns its instance record.
  *
- * Takes a free instance (cDataManager_GetEmptyInstance, On Tour GetEmptyInstance) and stores the data (+0x8), its size
+ * Takes a free instance (cDataManager::GetEmptyInstance, On Tour GetEmptyInstance) and stores the data (+0x8), its size
  * (+0xC) and a reference count of 1 (+0x10). BIG_sizeofheader() then tells whether the data is a BIG archive
  * (REALabortflag is cleared around the call so a non-BIG block does not abort). A BIG file calls virtual slot 4 of the
  * manager's vtable (+0xC) and attaches its members with cDataManager_AttachDataFromBigfile; any other block calls slot
  * 2. Both callbacks get the name, data, size, the record and the record's +0x4 word.
- * cSSXScriptEngine_SyncLoadScriptBank and cSSXScriptEngine_ProcessAsyncLoadScriptBankComplete attach the script banks
+ * cSSXScriptEngine::SyncLoadScriptBank and cSSXScriptEngine_ProcessAsyncLoadScriptBankComplete attach the script banks
  * with it.
  *
  * @param pName  the data's name, passed to the callbacks
@@ -147,7 +147,7 @@ void* cDataManager::DetachData(tDataInstanceInfo* entry)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/datamanager", cDataManager_DetachAll);
+INCLUDE_ASM("scripter/datamanager", DetachAll__12cDataManager);
 #ifdef SKIP_ASM
 /**
  * Detaches every data entry of the data manager that is in use, through cDataManager_DetachData().
@@ -164,12 +164,12 @@ void cDataManager::DetachAll()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/datamanager", cDataManager_GetData);
+INCLUDE_ASM("scripter/datamanager", GetData__12cDataManagerP17tDataInstanceInfo);
 #ifdef SKIP_ASM
 /**
  * Returns the data of an attached-data handle: its pData word (+0x8 of the instance record).
  *
- * @param dataHandle  the handle cDataManager_AttachData returned
+ * @param dataHandle  the handle cDataManager::AttachData returned
  * @return the attached data
  */
 const void* cDataManager::GetData(tDataInstanceInfo* dataHandle)
@@ -178,12 +178,12 @@ const void* cDataManager::GetData(tDataInstanceInfo* dataHandle)
 }
 #endif
 //100%
-INCLUDE_ASM("scripter/datamanager", cDataManager_GetDataUserData);
+INCLUDE_ASM("scripter/datamanager", GetDataUserData__12cDataManagerP17tDataInstanceInfoPPvT2);
 #ifdef SKIP_ASM
 /**
  * Reads the two user-data words of an attached-data handle (+0x0 and +0x4 of the instance record).
  *
- * @param dataHandle  the handle cDataManager_AttachData returned
+ * @param dataHandle  the handle cDataManager::AttachData returned
  * @param out0  receives the first user-data word
  * @param out1  receives the second user-data word
  */
@@ -203,7 +203,7 @@ INCLUDE_ASM("scripter/datamanager", cDataManager_AttachDataFromBigfile);
  *
  * Walks the entries with BIG_locateentryz() (entry 0, then 1, 2, ... until it returns 0). A member that is itself a BIG
  * file (BIG_sizeofheader() with REALabortflag cleared) is attached recursively; any other member gets a free instance
- * (cDataManager_GetEmptyInstance) holding its address (+0x8) and size (+0xC), is linked after the previous record
+ * (cDataManager::GetEmptyInstance) holding its address (+0x8) and size (+0xC), is linked after the previous record
  * through +0x14 and is announced through virtual slot 2 of the manager's vtable (+0xC) with its name, data, size,
  * record and record+0x4.
  *
@@ -268,7 +268,7 @@ void cDataManager::AddToEmptyInstanceList(void* vnode)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/datamanager", cDataManager_GetEmptyInstance__FPv);
+INCLUDE_ASM("scripter/datamanager", GetEmptyInstance__12cDataManager);
 #ifdef SKIP_ASM
 /**
  * Takes the first instance record off the manager's empty list (+0x8) and returns it with its next link (+0x14)

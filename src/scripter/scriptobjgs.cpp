@@ -27,7 +27,7 @@
 #include "scripter/scriptdbobject.h"
 
 //100%
-INCLUDE_ASM("scripter/scriptobjgs", cScriptObjGS_cScriptObjGS);
+INCLUDE_ASM("scripter/scriptobjgs", __12cScriptObjGS);
 #ifdef SKIP_ASM
 /**
  * Constructs the game-state script object: a script entity plus a type-4 (game state) script object.
@@ -38,7 +38,7 @@ cScriptObjGS::cScriptObjGS() : cScriptObject(keScriptObjectType_GameState)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjgs", cScriptObjGS_OnEndObjectUse);
+INCLUDE_ASM("scripter/scriptobjgs", OnEndObjectUse__12cScriptObjGSi);
 #ifdef SKIP_ASM
 /**
  * Drops the game-state script object's use count: the base cScriptObject::OnEndObjectUse for the player.
@@ -52,7 +52,7 @@ void cScriptObjGS::OnEndObjectUse(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjgs", cScriptObjGS_IsMatchingEntity);
+INCLUDE_ASM("scripter/scriptobjgs", IsMatchingEntity__12cScriptObjGSP19cScriptPlayerEntityi);
 #ifdef SKIP_ASM
 /**
  * Returns whether the game-state script object takes an InSeq entity: only a game state manager entity (type 6).
@@ -69,7 +69,7 @@ bool cScriptObjGS::IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
 
 
 //100%
-INCLUDE_ASM("scripter/scriptobjgs", cScriptObjGS_OnInSeqKeyEvent);
+INCLUDE_ASM("scripter/scriptobjgs", OnInSeqKeyEvent__12cScriptObjGSP19cScriptPlayerEntityifi);
 #ifdef SKIP_ASM
 /**
  * Handles an in-sequence key event for the game-state script object: fetches the entity's game-state frame and ignores

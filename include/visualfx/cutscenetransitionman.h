@@ -7,7 +7,7 @@
 // (cGame::CutSceneTransitionMan, main/game.h +0x64) in bucket 3. StartCutScene / EndCutScene start a timed blend in or
 // out (state 3 / 2, reversing a blend already running), ForceToCutSceneMode / ForceToRegularMode jump to the end state
 // (1 / 0) and hand the format to the graphics manager (its vtable slot 41); FindTVParameters saves the current format
-// (slot 42) and derives the cut-scene one from it; Pause counts NIS pauses (tNISList_DoPause).
+// (slot 42) and derives the cut-scene one from it; Pause counts NIS pauses (tNISList::DoPause).
 // EA's source: d:/ssx/code/source/visualfx/cutscenetransitionman.cpp (July 2003 preview assert strings). Retail
 // methods: unit visualfx/cutscenetransitionman (0x002EA670 ctor .. 0x002EAA28 FindTVParameters) and
 // visualfx/all_in_one_visualfx

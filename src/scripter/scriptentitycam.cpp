@@ -19,7 +19,7 @@
 #include "scripter/ssxscriptengine.h"
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/scriptentitycam", cScriptEntityCamera_cScriptEntityCamera);
+INCLUDE_ASM("scripter/scriptentitycam", __19cScriptEntityCamera);
 #ifdef SKIP_ASM
 /**
  * Constructs a camera script entity: the cScriptEntity base, sub-type 9 (none) and no camera manager.
@@ -30,7 +30,7 @@ cScriptEntityCamera::cScriptEntityCamera() : mSubType(9), mpCamManager(0)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/scriptentitycam", cScriptEntityCamera_OnInSeqLock);
+INCLUDE_ASM("scripter/scriptentitycam", OnInSeqLock__19cScriptEntityCameraP19cScriptPlayerEntityi);
 #ifdef SKIP_ASM
 /**
  * Locks this camera script entity to InSeq player entity @p pEntity and takes its camera sub-type from the entity's
@@ -65,7 +65,7 @@ void cScriptEntityCamera::OnInSeqLock(cScriptPlayerEntity* pEntity, int type)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/scriptentitycam", cScriptEntityCamera_OnInSeqRelease);
+INCLUDE_ASM("scripter/scriptentitycam", OnInSeqRelease__19cScriptEntityCameraP19cScriptPlayerEntityi);
 #ifdef SKIP_ASM
 /**
  * Releases this camera script entity's InSeq lock (cScriptEntity::OnInSeqRelease) and resets its sub-type to 9
@@ -82,7 +82,7 @@ void cScriptEntityCamera::OnInSeqRelease(cScriptPlayerEntity* pEntity, int type)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptentitycam", cScriptEntityCamera_IsMatchingEntity);
+INCLUDE_ASM("scripter/scriptentitycam", IsMatchingEntity__19cScriptEntityCameraP19cScriptPlayerEntityi);
 #ifdef SKIP_ASM
 /**
  * Returns whether InSeq player entity @p pEntity belongs to this camera's view.

@@ -9,7 +9,7 @@
 #include "sound/audiointerface.h"
 
 //100%
-INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_cScriptSoundBankManager);
+INCLUDE_ASM("scripter/scsndmgr", __23cScriptSoundBankManageriii);
 #ifdef SKIP_ASM
 /**
  * Constructs the script sound bank manager with a table of free bank slots numbered from a start bank.
@@ -55,13 +55,13 @@ cScriptSoundBankManager::~cScriptSoundBankManager()
 //100%
 INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_LinkBank);
 #ifdef SKIP_ASM
-extern "C" tScriptSoundBankInfo* cScriptSoundBankManager_GetBankInfo(cScriptSoundBankManager* self, int id);
-extern "C" tScriptSoundBankInfo* cScriptSoundBankManager_GetEmptyBankInfo(cScriptSoundBankManager* self);
+extern "C" tScriptSoundBankInfo* GetBankInfo__23cScriptSoundBankManageri(cScriptSoundBankManager* self, int id);
+extern "C" tScriptSoundBankInfo* GetEmptyBankInfo__23cScriptSoundBankManager(cScriptSoundBankManager* self);
 
 /**
  * Links a script sound bank: loads its data into a free bank slot unless the user ID is already linked.
  *
- * When no used slot has @p id (cScriptSoundBankManager_GetBankInfo), it takes the first free slot (cScriptSoundBankManager_GetEmptyBankInfo), stores the ID
+ * When no used slot has @p id (cScriptSoundBankManager::GetBankInfo), it takes the first free slot (cScriptSoundBankManager::GetEmptyBankInfo), stores the ID
  * and data and loads the bank into the audio object's sound system under the slot's bank number
  * (cBankManager_BANK_Attach). There is no check for a full table: a null slot would be written through.
  *
@@ -84,13 +84,13 @@ int cScriptSoundBankManager::LinkBank(int id, void* data, int dataSize)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_UnlinkBank1);
+INCLUDE_ASM("scripter/scsndmgr", UnlinkBank1__23cScriptSoundBankManageri);
 #ifdef SKIP_ASM
 /**
  * Unlinks the sound bank with user ID @p id, if linked.
  *
- * Looks the bank up with cScriptSoundBankManager_GetBankInfo and passes it to the virtual UnlinkBank (the
- * UnlinkBank(tScriptSoundBankInfo*) overload). cSSXScriptEngine_OnDetachData calls it on mSoundBankManager.
+ * Looks the bank up with cScriptSoundBankManager::GetBankInfo and passes it to the virtual UnlinkBank (the
+ * UnlinkBank(tScriptSoundBankInfo*) overload). cSSXScriptEngine::OnDetachData calls it on mSoundBankManager.
  *
  * @param id  the bank's user ID
  */
@@ -104,7 +104,7 @@ void cScriptSoundBankManager::UnlinkBank1(int id)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_UnlinkBanksAll);
+INCLUDE_ASM("scripter/scsndmgr", UnlinkBanksAll__23cScriptSoundBankManager);
 #ifdef SKIP_ASM
 /**
  * Unlinks every bank slot in use from the script sound bank manager.
@@ -126,7 +126,7 @@ void cScriptSoundBankManager::UnlinkBanksAll()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_GetBankInfo);
+INCLUDE_ASM("scripter/scsndmgr", GetBankInfo__23cScriptSoundBankManageri);
 #ifdef SKIP_ASM
 /**
  * Returns the linked sound bank record (user ID, bank number, data) with user ID @p id.
@@ -148,7 +148,7 @@ tScriptSoundBankInfo* cScriptSoundBankManager::GetBankInfo(int id)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_UnlinkBank);
+INCLUDE_ASM("scripter/scsndmgr", UnlinkBank__23cScriptSoundBankManagerP20tScriptSoundBankInfo);
 #ifdef SKIP_ASM
 /**
  * Unloads one script sound bank from the audio system and frees its slot.
@@ -167,7 +167,7 @@ void cScriptSoundBankManager::UnlinkBank(tScriptSoundBankInfo* pBankInfo)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_GetEmptyBankInfo);
+INCLUDE_ASM("scripter/scsndmgr", GetEmptyBankInfo__23cScriptSoundBankManager);
 #ifdef SKIP_ASM
 /**
  * Returns the first unused sound bank record (data pointer at +0x8 is 0) of the manager's records (+0x8, count at

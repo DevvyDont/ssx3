@@ -6,7 +6,7 @@
 // single script entity (GetNumScriptEntities 1, GetScriptEntity returns the object), takes InSeq entities of type 6
 // (IsMatchingEntity) and on a key event fetches the entity's game-state frame (GetSSXGameStateManagerFrame) and
 // ignores it (a release build: On Tour only asserts on it). One instance: cSSXScriptEngine::mObjectGameState (+0x910,
-// scripter/ssxscriptengine.h), built by the engine ctor with cScriptObjGS_cScriptObjGS; the engine dtor inlines its
+// scripter/ssxscriptengine.h), built by the engine ctor with cScriptObjGS::cScriptObjGS; the engine dtor inlines its
 // dtor (stores both vtables, runs ~cScriptObject on +0x91C).
 // EA's header is d:/ssx/code/source/scripter/scriptobjgs.h (July 2003 preview assert strings; scriptobjgs.cpp too).
 // Retail methods: scripter/scriptobjgs (0x0027BFD0 ctor .. 0x0027C050 OnInSeqKeyEvent) and
@@ -18,16 +18,16 @@
 // (scripter/scriptobjevent.h) and [P] the July 2003 preview's tables (_vt$12cScriptObjGS and
 // _vt$12cScriptObjGS$13cScriptObject):
 //   cScriptEntity (scripter/scriptentity.h, 0xC) at 0x00, the primary base: vptr 0x00 = cScriptObjGS_vtbl (0x004822E0,
-//                 5 slots: 1/2 cScriptEntity_OnInSeqLock / OnInSeqRelease, 3 cScriptObjGS_OnInSeqKeyEvent,
-//                 4 cScriptEntity_OnInSeqUpdate, 5 cScriptObjGS_IsMatchingEntity);
+//                 5 slots: 1/2 cScriptEntity::OnInSeqLock / OnInSeqRelease, 3 cScriptObjGS::OnInSeqKeyEvent,
+//                 4 cScriptEntity::OnInSeqUpdate, 5 cScriptObjGS::IsMatchingEntity);
 //   cScriptObject (scripter/scriptobj.h, 0x10) at 0x0C: vptr 0x18 = cScriptObjGS_cScriptObject_vtbl (1 the dtor,
-//                 2/3 cScriptObject_Pause/ResumeObjScript, 4 cScriptObject_OnStartObjectUse__FPv, 5 cScriptObjGS_
+//                 2/3 cScriptObject_Pause/ResumeObjScript, 4 cScriptObject::OnStartObjectUse, 5 cScriptObjGS_
 //                 OnEndObjectUse, 6 GetNumScriptEntities, 7 GetScriptEntity; slots 1 and 5-7 carry delta -0xC, so they
 //                 get the whole object).
 //
 // A real C++ class with real multiple inheritance (`#pragma interface`: no unit emits its vtables; the equates after
 // the class bind g++'s names to the retail tables). Evidence tags:
-//   [R] retail ctor cScriptObjGS_cScriptObjGS and dtor _$_12cScriptObjGS;
+//   [R] retail ctor cScriptObjGS::cScriptObjGS and dtor _$_12cScriptObjGS;
 //   [P] tools/layout_xlate.py pairs the preview's dtor with retail's (0x0 and 0x18 unchanged); the preview keeps
 //       GetScriptEntity / GetNumScriptEntities out of line, with no field access;
 //   [U] how retail code uses the field;
@@ -49,15 +49,14 @@ struct cScriptObjGS : public cScriptEntity, public cScriptObject {
 
     // Methods ([O] On Tour's names and parameters), each bound to its retail symbol by an asm label; the overrides of
     // the two bases' slots.
-    cScriptObjGS() __asm__("cScriptObjGS_cScriptObjGS");
+    cScriptObjGS() __asm__("__12cScriptObjGS");
     virtual ~cScriptObjGS();                                                    // cScriptObject 1 (_$_12cScriptObjGS)
-    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
-        __asm__("cScriptObjGS_OnInSeqKeyEvent");                                // cScriptEntity 3
-    virtual bool IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
-        __asm__("cScriptObjGS_IsMatchingEntity");                               // cScriptEntity 5
-    virtual void OnEndObjectUse(int playerID) __asm__("cScriptObjGS_OnEndObjectUse");             // cScriptObject 5
-    virtual int GetNumScriptEntities() __asm__("cScriptObjGS_GetNumScriptEntities");             // cScriptObject 6
-    virtual cScriptEntity* GetScriptEntity(int index) __asm__("cScriptObjGS_GetScriptEntity");   // cScriptObject 7
+    // cScriptEntity 3
+    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits);
+    virtual bool IsMatchingEntity(cScriptPlayerEntity* pEntity, int type);  // cScriptEntity 5
+    virtual void OnEndObjectUse(int playerID);             // cScriptObject 5
+    virtual int GetNumScriptEntities();             // cScriptObject 6
+    virtual cScriptEntity* GetScriptEntity(int index);   // cScriptObject 7
 };
 
 CHECK_SIZE(cScriptObjGS, 0x1C);

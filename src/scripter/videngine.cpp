@@ -15,7 +15,7 @@
 #include "bx/memnew.h"
 
 //100%
-INCLUDE_ASM("scripter/videngine", cVidEngine_cVidEngine);
+INCLUDE_ASM("scripter/videngine", __10cVidEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs a video engine object: no player, not playing, no frame update, no pause, no saved display format and no
@@ -60,7 +60,7 @@ extern "C" void cVidEngine__cVidEngine(cVidEngine* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("scripter/videngine", cVidEngine_ResetVideoEngine);
+INCLUDE_ASM("scripter/videngine", ResetVideoEngine__10cVidEngine);
 #ifdef SKIP_ASM
 /**
  * Stops and deletes the video player and undoes the game-state changes made when playback started.
@@ -92,7 +92,7 @@ void cVidEngine::ResetVideoEngine()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/videngine", cVidEngine_ReadyVideo);
+INCLUDE_ASM("scripter/videngine", ReadyVideo__10cVidEnginePCc);
 #ifdef SKIP_ASM
 /**
  * Creates the video player and prepares a video for playback, unless a player already exists.
@@ -129,7 +129,7 @@ bool cVidEngine::ReadyVideo(const char* pVideoFileName)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/videngine", cVidEngine_PlayVideo);
+INCLUDE_ASM("scripter/videngine", PlayVideo__10cVidEngine);
 #ifdef SKIP_ASM
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void*);
 
@@ -181,14 +181,14 @@ bool cVidEngine::PlayVideo()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/videngine", cVidEngine_UpdateVideo);
+INCLUDE_ASM("scripter/videngine", UpdateVideo__10cVidEngine);
 #ifdef SKIP_ASM
 /**
  * Advances the playing video by one step unless it is paused.
  *
  * With a movie player (+0x0) that is playing (+0x4) and no pause count (+0xC, On Tour mNumPause) it calls
  * cMoviePlayer::asyncUpdate (On Tour cMoviePlayer::asyncUpdate) and sets the frame-updated flag (+0x8, On Tour
- * mFrameUpdated). cSSXScriptEngine_Update calls it every frame on the engine's video engine (+0x500).
+ * mFrameUpdated). cSSXScriptEngine::Update calls it every frame on the engine's video engine (+0x500).
  */
 void cVidEngine::UpdateVideo()
 {
@@ -201,7 +201,7 @@ void cVidEngine::UpdateVideo()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/videngine", cVidEngine_RenderVideo);
+INCLUDE_ASM("scripter/videngine", RenderVideo__10cVidEngine);
 #ifdef SKIP_ASM
 /**
  * Renders the video for this frame, holding the movie paused on frames the engine did not update.
@@ -230,7 +230,7 @@ void cVidEngine::RenderVideo()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/videngine", cVidEngine_PauseVideo);
+INCLUDE_ASM("scripter/videngine", PauseVideo__10cVidEngineb);
 #ifdef SKIP_ASM
 /**
  * Pauses or resumes the video: while a movie player (mpPlayer) is playing (mIsPlaying), @p inc counts mNumPause up and
@@ -251,7 +251,7 @@ void cVidEngine::PauseVideo(bool inc)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/videngine", cVidEngine_IsVideoOnLastFrame);
+INCLUDE_ASM("scripter/videngine", IsVideoOnLastFrame__10cVidEngine);
 #ifdef SKIP_ASM
 /**
  * Returns the movie player's first word (its end status) while a video plays: 0 without a player (mpPlayer) or when not

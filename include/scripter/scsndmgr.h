@@ -14,12 +14,12 @@
 // Size 0x10: [R] cSSXScriptEngine's ctor builds it at +0xA38 and its next member (mCurrAttachingBankNum) is at +0xA48;
 // the ctor writes 0x0-0xC. [O] On Tour: 0x10 (mMemFlags 0x0, mMaxBanks 0x4, mpBankInfo 0x8).
 // No base class. g++ 2.95 puts the vptr after the class's data: 0xC. Retail vtable cScriptSoundBankManager_vtbl
-// (0x00482240, 2 slots: 1 dtor _$_23cScriptSoundBankManager, 2 cScriptSoundBankManager_UnlinkBank,
+// (0x00482240, 2 slots: 1 dtor _$_23cScriptSoundBankManager, 2 cScriptSoundBankManager::UnlinkBank,
 // the UnlinkBank(tScriptSoundBankInfo*) overload).
 //
 // A real C++ class (`#pragma interface`: no unit emits its vtable; the equate binds g++'s name to the retail table).
 // Evidence tags:
-//   [R] retail ctor cScriptSoundBankManager_cScriptSoundBankManager (allocation tag "tScriptSoundBankInfo",
+//   [R] retail ctor cScriptSoundBankManager::cScriptSoundBankManager (allocation tag "tScriptSoundBankInfo",
 //       maxBanks * 0xC) and dtor _$_23cScriptSoundBankManager;
 //   [P] tools/layout_xlate.py pairs the preview's dtor with retail's (0x8 and 0xC unchanged); no inline accessors;
 //   [U] how retail code uses the field;
@@ -30,7 +30,7 @@
 #include "bx/memman.h"      // __builtin_delete (the destructor's delete)
 
 // One script sound bank slot (On Tour tScriptSoundBankInfo, 0xC). cScriptObjRider::mpSoundBankInfo and
-// cScriptObjEvent::mpSoundBankInfo point at one (cSSXScriptEngine_GetSoundBankInfo).
+// cScriptObjEvent::mpSoundBankInfo point at one (cSSXScriptEngine::GetSoundBankInfo).
 struct tScriptSoundBankInfo {
     int userID;                        // 0x0 [O]; [R] ctor -1 (free); [U] LinkBank stores the caller's ID, UnlinkBank -1,
                                        //     GetBankInfo matches it
@@ -56,14 +56,14 @@ struct cScriptSoundBankManager {
 
     // Methods bound to their retail symbols by asm labels; the virtuals in cScriptSoundBankManager_vtbl's slot order.
     cScriptSoundBankManager(int memFlags, int maxBanks, int startBankNum)
-        __asm__("cScriptSoundBankManager_cScriptSoundBankManager");
+        __asm__("__23cScriptSoundBankManageriii");
     virtual ~cScriptSoundBankManager();                                       // 1 (_$_23cScriptSoundBankManager)
-    virtual void UnlinkBank(tScriptSoundBankInfo* pBankInfo) __asm__("cScriptSoundBankManager_UnlinkBank");   // 2
+    virtual void UnlinkBank(tScriptSoundBankInfo* pBankInfo);   // 2
     int LinkBank(int id, void* data, int dataSize) __asm__("cScriptSoundBankManager_LinkBank");
-    void UnlinkBank1(int id) __asm__("cScriptSoundBankManager_UnlinkBank1");
-    void UnlinkBanksAll() __asm__("cScriptSoundBankManager_UnlinkBanksAll");
-    tScriptSoundBankInfo* GetBankInfo(int id) __asm__("cScriptSoundBankManager_GetBankInfo");
-    tScriptSoundBankInfo* GetEmptyBankInfo() __asm__("cScriptSoundBankManager_GetEmptyBankInfo");
+    void UnlinkBank1(int id);
+    void UnlinkBanksAll();
+    tScriptSoundBankInfo* GetBankInfo(int id);
+    tScriptSoundBankInfo* GetEmptyBankInfo();
 };
 
 CHECK_OFFSET(cScriptSoundBankManager, mMemFlags, 0x0);

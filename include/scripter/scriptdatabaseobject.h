@@ -19,7 +19,7 @@
 struct cScriptObject;
 
 // One entity record of the script database (On Tour tScriptEntityRecord, 0x14). [R]
-// cScriptDatabaseObject_cScriptDatabaseObject sets 30 of them to {0, -1, -1, 0, -1}; [U] AddEntity / RemoveEntity /
+// cScriptDatabaseObject::cScriptDatabaseObject sets 30 of them to {0, -1, -1, 0, -1}; [U] AddEntity / RemoveEntity /
 // MarkEntityAsUsed / GetPlayerIDByEntity / GetAvailableEntities / IsObjInUseByPlayer (views sVar0050, sScrSlotD400,
 // sScrEnt27D390).
 struct cScriptEntity;
@@ -53,30 +53,29 @@ struct cScriptDatabaseObject {
                                          //       reservedPlayerID}
     // 0x2A8: g++ 2.95's vptr ([R] cScriptDatabaseObject_vtbl)
 
-    cScriptDatabaseObject() __asm__("cScriptDatabaseObject_cScriptDatabaseObject");
+    cScriptDatabaseObject();
     // The virtuals in cScriptDatabaseObject_vtbl's slot order (cSSXScriptEngine overrides slots 2-4).
     virtual ~cScriptDatabaseObject();                                                               // 1
-    virtual int AddObject(cScriptObject* scriptObject) __asm__("cScriptDatabaseObject_AddObject"); // 2
-    virtual bool RemoveObject(int idx) __asm__("cScriptDatabaseObject_RemoveObject");              // 3
-    virtual bool IsObjInUseByPlayer(int idx, int val) __asm__("cScriptDatabaseObject_IsObjInUseByPlayer"); // 4
+    virtual int AddObject(cScriptObject* scriptObject); // 2
+    virtual bool RemoveObject(int idx);              // 3
+    virtual bool IsObjInUseByPlayer(int idx, int val); // 4
 
     // Methods bound to their retail symbols by asm labels.
-    void RemoveObjectAll() __asm__("cScriptDatabaseObject_RemoveObjectAll");
-    void MarkObjectAsReserved(int idx, int val) __asm__("cScriptDatabaseObject_MarkObjectAsReserved");
-    void MarkObjectAsUnreserved(int idx) __asm__("cScriptDatabaseObject_MarkObjectAsUnreserved");
-    bool IsEntityInUseByPlayer(int i, int val) __asm__("cScriptDatabaseObject_IsEntityInUseByPlayer");
-    int GetPlayerIDByEntity(cScriptEntity* entity) __asm__("cScriptDatabaseObject_GetPlayerIDByEntity");
-    cScriptObject* GetObject(int i) __asm__("cScriptDatabaseObject_GetObject__FPvi");
-    int AddEntity(int idx, cScriptEntity* item) __asm__("cScriptDatabaseObject_AddEntity");
-    int RemoveEntity(cScriptEntity* msg) __asm__("cScriptDatabaseObject_RemoveEntity");
-    void MarkEntityAsUsed(cScriptEntity* key, int value) __asm__("cScriptDatabaseObject_MarkEntityAsUsed");
-    void MarkEntityAsFree(cScriptEntity* key) __asm__("cScriptDatabaseObject_MarkEntityAsFree");
-    void MarkEntityAsReserved(cScriptEntity* entity, int playerId)
-        __asm__("cScriptDatabaseObject_MarkEntityAsReserved");
-    void MarkEntityAsUnreserved(cScriptEntity* entity) __asm__("cScriptDatabaseObject_MarkEntityAsUnreserved");
+    void RemoveObjectAll();
+    void MarkObjectAsReserved(int idx, int val);
+    void MarkObjectAsUnreserved(int idx);
+    bool IsEntityInUseByPlayer(int i, int val);
+    int GetPlayerIDByEntity(cScriptEntity* entity);
+    cScriptObject* GetObject(int i);
+    int AddEntity(int idx, cScriptEntity* item);
+    int RemoveEntity(cScriptEntity* msg);
+    void MarkEntityAsUsed(cScriptEntity* key, int value);
+    void MarkEntityAsFree(cScriptEntity* key);
+    void MarkEntityAsReserved(cScriptEntity* entity, int playerId);
+    void MarkEntityAsUnreserved(cScriptEntity* entity);
     int GetAvailableEntities(int key, cScriptEntity** out,
-            int max) __asm__("cScriptDatabaseObject_GetAvailableEntities");
-    static cScriptDatabaseObject* GetDatabaseObject() __asm__("cScriptDatabaseObject_GetDatabaseObject");
+            int max);
+    static cScriptDatabaseObject* GetDatabaseObject();
 
     static cScriptDatabaseObject* mpDatabaseObject __asm__("cScriptDatabaseObject_mpDatabaseObject");
 };

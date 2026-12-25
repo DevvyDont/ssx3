@@ -13,7 +13,7 @@
 #include "scripter/ssxscriptengine.h"
 
 //100%
-INCLUDE_ASM("scripter/scriptobj", cScriptObject_cScriptObject__FPvi);
+INCLUDE_ASM("scripter/scriptobj", __13cScriptObjecti);
 #ifdef SKIP_ASM
 /**
  * Constructs a script object of a given type that is not yet registered in the script database.
@@ -65,15 +65,15 @@ extern "C" void cScriptObject__cScriptObject(cScriptObject* self, int flags)
 #endif /* !RETAIL_VTABLES */
 
 //100%
-INCLUDE_ASM("scripter/scriptobj", cScriptObject_InitScriptObject);
+INCLUDE_ASM("scripter/scriptobj", InitScriptObject__13cScriptObject);
 #ifdef SKIP_ASM
 /**
  * Registers a script object with the script database and stores the handle it gets.
  *
- * Calls virtual slot 2 (AddObject) of the database object returned by cScriptDatabaseObject_GetDatabaseObject (On
+ * Calls virtual slot 2 (AddObject) of the database object returned by cScriptDatabaseObject::GetDatabaseObject (On
  * Tour cScriptDatabaseObject::GetDatabaseObject), passing the object, and stores the result in the object's database
  * handle (mObjID); DeInitScriptObject undoes it with slot 3. On Tour asserts the handle is >= 0 afterwards; retail
- * does not. cSSXScriptEngine_Load registers its script objects with it, and cRider::cRider the rider's.
+ * does not. cSSXScriptEngine::Load registers its script objects with it, and cRider::cRider the rider's.
  */
 void cScriptObject::InitScriptObject()
 {
@@ -83,13 +83,13 @@ void cScriptObject::InitScriptObject()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobj", cScriptObject_DeInitScriptObject);
+INCLUDE_ASM("scripter/scriptobj", DeInitScriptObject__13cScriptObject);
 #ifdef SKIP_ASM
 /**
  * Removes the script object from the script engine's object database and marks it unregistered.
  *
- * Calls virtual slot 3 (RemoveObject) of the script database object (cScriptDatabaseObject_GetDatabaseObject()),
- * passing the object's database handle (mObjID); cScriptDatabaseObject_RemoveObjectAll() uses the same slot to remove
+ * Calls virtual slot 3 (RemoveObject) of the script database object (cScriptDatabaseObject::GetDatabaseObject()),
+ * passing the object's database handle (mObjID); cScriptDatabaseObject::RemoveObjectAll() uses the same slot to remove
  * each entry. The handle is then set to -1.
  */
 void cScriptObject::DeInitScriptObject()
@@ -101,7 +101,7 @@ void cScriptObject::DeInitScriptObject()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/scriptobj", cScriptObject_PauseObjScript);
+INCLUDE_ASM("scripter/scriptobj", PauseObjScript__13cScriptObject);
 #ifdef SKIP_ASM
 /**
  * Pauses the scripts of every script entity the object owns.
@@ -121,7 +121,7 @@ void cScriptObject::PauseObjScript()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/scriptobj", cScriptObject_ResumeObjScript);
+INCLUDE_ASM("scripter/scriptobj", ResumeObjScript__13cScriptObject);
 #ifdef SKIP_ASM
 /**
  * Resumes the scripts of every script entity the object owns.
@@ -141,13 +141,13 @@ void cScriptObject::ResumeObjScript()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobj", cScriptObject_OnStartObjectUse__FPv);
+INCLUDE_ASM("scripter/scriptobj", OnStartObjectUse__13cScriptObjecti);
 #ifdef SKIP_ASM
 /**
  * Marks a script object as taken by one more user: increments its use count (mInUse).
  *
- * The subclass overrides (cScriptObjCamera_OnStartObjectUse, cScriptObjRider_OnStartObjectUse,
- * cScriptObjEvent_OnStartObjectUse, cScriptObjCameraManager_OnStartObjectUse, cTransitionMan::OnStartObjectUse) call
+ * The subclass overrides (cScriptObjCamera::OnStartObjectUse, cScriptObjRider::OnStartObjectUse,
+ * cScriptObjEvent::OnStartObjectUse, cScriptObjCameraManager::OnStartObjectUse, cTransitionMan::OnStartObjectUse) call
  * it on their cScriptObject part.
  *
  * @param playerID  the player starting to use it (unused here)
@@ -159,7 +159,7 @@ void cScriptObject::OnStartObjectUse(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobj", cScriptObject_OnEndObjectUse__FPv);
+INCLUDE_ASM("scripter/scriptobj", OnEndObjectUse__13cScriptObjecti);
 #ifdef SKIP_ASM
 /**
  * Drops a script object's use count (mInUse) by one.

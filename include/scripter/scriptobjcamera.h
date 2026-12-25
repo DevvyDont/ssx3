@@ -23,7 +23,7 @@ struct cScriptEntityCamera;
 struct cScriptObjCameraManager;
 
 struct cScriptObjCamera : public cScriptObject {
-    // cScriptObject: [R] the ctor's base gets type 1 (camera); [U] cScriptObjCameraManager_RemoveCameraObject matches
+    // cScriptObject: [R] the ctor's base gets type 1 (camera); [U] cScriptObjCameraManager::RemoveCameraObject matches
     //   cameras by mObjID; the vptr 0xC [R] cScriptObjCamera_vtbl (ctor); [U] SetCameraEntity's virtual calls
     cScriptObjCameraManager* mpCameraManager; // 0x010 [O]
     cScriptEntityCamera* mpCameraEntity;      // 0x014 [O]
@@ -38,27 +38,27 @@ struct cScriptObjCamera : public cScriptObject {
     int mViewIndex;                           // 0x07C [O]
 
     // Methods bound to their retail symbols by asm labels; the virtuals in cScriptObjCamera_vtbl's slot order.
-    cScriptObjCamera(int viewIndex) __asm__("cScriptObjCamera_cScriptObjCamera");
-    virtual void PauseObjScript() __asm__("cScriptObjCamera_PauseObjScript");                       // 2
-    virtual void ResumeObjScript() __asm__("cScriptObjCamera_ResumeObjScript");                     // 3
-    virtual void OnStartObjectUse(int playerID) __asm__("cScriptObjCamera_OnStartObjectUse");       // 4
-    virtual void OnEndObjectUse(int playerID) __asm__("cScriptObjCamera_OnEndObjectUse");           // 5
-    virtual int GetNumScriptEntities() __asm__("cScriptObjCamera_GetNumScriptEntities");            // 6
-    virtual cScriptEntity* GetScriptEntity(int index) __asm__("cScriptObjCamera_GetScriptEntity");  // 7
-    void SetCameraManager(cScriptObjCameraManager* val) __asm__("cScriptObjCamera_SetCameraManager__FPvi");
-    void SetCameraEntity(cScriptEntityCamera* anim) __asm__("cScriptObjCamera_SetCameraEntity");
-    void SetCameraWeight(float val) __asm__("cScriptObjCamera_SetCameraWeight__FPvf");
-    bool IsInUseByPlayer(int val) __asm__("cScriptObjCamera_IsInUseByPlayer");
-    cScriptEntityCamera* GetCameraEntity() __asm__("cScriptObjCamera_GetCameraEntity");
-    t4Matrix* GetBaseTransform() __asm__("cScriptObjCamera_GetBaseTransform");
-    float GetCameraWeight() __asm__("cScriptObjCamera_GetCameraWeight");
-    float GetBaseRotX() __asm__("cScriptObjCamera_GetBaseRotX");
-    float GetBaseRotY() __asm__("cScriptObjCamera_GetBaseRotY");
-    float GetBaseRotZ() __asm__("cScriptObjCamera_GetBaseRotZ");
-    int GetViewIndex() __asm__("cScriptObjCamera_GetViewIndex");
-    cScriptObjCameraManager* GetCameraManager() __asm__("cScriptObjCamera_GetCameraManager");
-    void SetCameraAlgorithm(cScriptAlgorithm* algorithm) __asm__("cScriptObjCamera_SetCameraAlgorithm");
-    cScriptAlgorithm* GetCameraAlgorithm() __asm__("cScriptObjCamera_GetCameraAlgorithm");
+    cScriptObjCamera(int viewIndex);
+    virtual void PauseObjScript();                       // 2
+    virtual void ResumeObjScript();                     // 3
+    virtual void OnStartObjectUse(int playerID);       // 4
+    virtual void OnEndObjectUse(int playerID);           // 5
+    virtual int GetNumScriptEntities();            // 6
+    virtual cScriptEntity* GetScriptEntity(int index);  // 7
+    void SetCameraManager(cScriptObjCameraManager* val);
+    void SetCameraEntity(cScriptEntityCamera* anim);
+    void SetCameraWeight(float val);
+    bool IsInUseByPlayer(int val);
+    cScriptEntityCamera* GetCameraEntity();
+    t4Matrix* GetBaseTransform();
+    float GetCameraWeight();
+    float GetBaseRotX();
+    float GetBaseRotY();
+    float GetBaseRotZ();
+    int GetViewIndex();
+    cScriptObjCameraManager* GetCameraManager();
+    void SetCameraAlgorithm(cScriptAlgorithm* algorithm);
+    cScriptAlgorithm* GetCameraAlgorithm();
 };
 
 CHECK_OFFSET(cScriptObjCamera, mpCameraManager, 0x010);

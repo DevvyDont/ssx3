@@ -482,8 +482,8 @@ static inline float Length_16A510(const sVec2_16A510& v)
  * The playing camera entity is ScriptObj (+0x14) -> mpCameraEntity (+0x14) -> mpEntity (+0x8); its header
  * (GetSSXCameraSubjectHeader, the entity's +0x20) gives Near (+0x4) and Far (+0x8), and GetSSXCameraSubjectFrame reads
  * this frame's channel values into FrameInfo (+0x4C, On Tour tSSXFrameCameraSubject). The subject rider is
- * cSSXScriptEngine_GetSubjectRider(ScriptEngine, the header's subject byte (+0x22, byte 34), the entity's script player
- * at +0x8), or the first rider (SSXApp->Game->AI->Riders[0]) when there is none. FrameInfo angles are in degrees
+ * cSSXScriptEngine::GetSubjectRider(ScriptEngine, the header's subject byte (+0x22, byte 34), the entity's script
+ * player at +0x8), or the first rider (SSXApp->Game->AI->Riders[0]) when there is none. FrameInfo angles are in degrees
  * (converted with * 0.0174533).
  *
  * View (+0x0) becomes fov (+0x64) and Roll (+0x40) roll (+0x60) plus mBaseRotX (ScriptObj +0x70). Position (+0x30) is
@@ -632,7 +632,7 @@ static inline float Length_16AD98(const t2Vector& v)
  * The playing camera entity is ScriptObj (+0x14) -> mpCameraEntity (+0x14) -> mpEntity (+0x8); its header
  * (GetSSXCameraAlgorithmicHeader, the entity's +0x20) gives Near (+0x4) and Far (+0x8), and GetSSXCameraAlgorithmicFrame reads this frame's channel
  * values into FrameInfo (+0x4C, On Tour tSSXFrameCameraAlgorithmic). The subject rider is
- * cSSXScriptEngine_GetSubjectRider(ScriptEngine, the header's subject byte (+0x1D), the entity's script player at
+ * cSSXScriptEngine::GetSubjectRider(ScriptEngine, the header's subject byte (+0x1D), the entity's script player at
  * +0x8), or the first rider (SSXApp->Game->AI->Riders[0]) when there is none. FrameInfo angles are in degrees
  * (converted with * 0.0174533).
  *
@@ -734,7 +734,7 @@ static inline float Length_B180(const t2Vector& v)
  * The playing camera entity is ScriptObj (+0x14) -> mpCameraEntity (+0x14) -> mpEntity (+0x8); its header
  * (GetSSXCameraAlgorithmicHeader, the entity's +0x20) gives Near (+0x4) and Far (+0x8), and GetSSXCameraAlgorithmicFrame reads this frame's channel
  * values into FrameInfo (+0x4C, On Tour tSSXFrameCameraAlgorithmic). The subject rider is
- * cSSXScriptEngine_GetSubjectRider(ScriptEngine, the header's subject byte (+0x1D), the entity's script player at
+ * cSSXScriptEngine::GetSubjectRider(ScriptEngine, the header's subject byte (+0x1D), the entity's script player at
  * +0x8), or the first rider (SSXApp->Game->AI->Riders[0]) when there is none. FrameInfo angles are in degrees
  * (converted with * 0.0174533).
  *

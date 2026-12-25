@@ -25,15 +25,14 @@ struct cCircularBuffer {
     int mTailIndex;                 // 0x090 [O]
     int mIsFull;                    // 0x094 [O] bool
 
-    // Methods bound to their retail symbols by asm labels.
-    void Reset() __asm__("cCircularBuffer_Reset__FPv");
-    int IsFull() __asm__("cCircularBuffer_IsFull__FPv");
-    int IncBufferIndex(int index) __asm__("cCircularBuffer_IncBufferIndex");
-    bool AddToTail(tNISListEntry* cmd) __asm__("cCircularBuffer_AddToTail");
-    bool RemoveFromHead(tNISListEntry* pData) __asm__("cCircularBuffer_RemoveFromHead");
-    int GetNumEntries() __asm__("cCircularBuffer_GetNumEntries");
-    void* operatorIndex(int index) __asm__("cCircularBuffer_operatorIndex");
-    int IsEmpty() __asm__("cCircularBuffer_IsEmpty");
+    void Reset();
+    int IsFull();
+    int IncBufferIndex(int index);
+    bool AddToTail(tNISListEntry* cmd);
+    bool RemoveFromHead(tNISListEntry* pData);
+    int GetNumEntries();
+    void* operatorIndex(int index);
+    int IsEmpty();
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cCircularBuffer();

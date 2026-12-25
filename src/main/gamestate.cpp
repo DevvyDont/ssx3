@@ -277,7 +277,7 @@ static inline int isMode_233CD8(sRace_233CD8* r, int m)
  * UI state. Sub-state 0: unless cGameModeMan::bDidNotFinish[0] is set, waits while any player's getVelocity()
  * is longer than 277.78 (a function-local static float); also waits while the race mode is not 4 and the game
  * mode manager has +0x98 set and +0x9C clear. Then it builds and readies NIS list 0 with the end-event sequence
- * (cSSXScriptEngine_AppendEndEventSequence()), sets mNextState (+0x0) to 12 when the list is not empty, calls
+ * (cSSXScriptEngine::AppendEndEventSequence()), sets mNextState (+0x0) to 12 when the list is not empty, calls
  * cBEAggressionInterface::regressAggression() on the aggression interface in race mode 0, and moves to sub-state 1. Sub-state 1: once the NIS list
  * is no longer playing (state 1), calls "finishov"'s handleEvent with (1, 0), hides load indicator bit 4 and moves to
  * 2. Sub-state 2: calls cGameState::gotoNextState() when the race's mode (+0x48) is 4 and its +0x49 flag is clear.
@@ -371,8 +371,8 @@ INCLUDE_ASM("main/gamestate", loseFocus__18cGFFinishlineState);
  * Leaves the finish-line state: updates every game view's camera, starts NIS list 0 and sets the next state to 7.
  *
  * For each of the game ViewMan's m_uiNumView views calls cChaseCameraController::switchCamera_EndPostRace() on the
- * view camera's ChaseController, sets mSubState to 2, calls cSSXScriptEngine_PlayNISList(ScriptEngine, 0, 1, 0) and
- * cSSXScriptEngine_DisallowNISListSkip(ScriptEngine, 1), and stores mNextState 7. loseFocus slot of vtable
+ * view camera's ChaseController, sets mSubState to 2, calls cSSXScriptEngine::PlayNISList(ScriptEngine, 0, 1, 0) and
+ * cSSXScriptEngine::DisallowNISListSkip(ScriptEngine, 1), and stores mNextState 7. loseFocus slot of vtable
  * cGFFinishlineState_vtbl.
  */
 void cGFFinishlineState::loseFocus()
@@ -704,7 +704,7 @@ static inline int isState00234910(void* e, int s)
  * Starts the event's opening NIS lists: plays list 1 and then list 0 when the script engine plays none (keNISList_Num),
  * and records whether a list is playing.
  *
- * Each call is cSSXScriptEngine_PlayNISList(ScriptEngine, list, 1, 1), made only while the engine's +0x550
+ * Each call is cSSXScriptEngine::PlayNISList(ScriptEngine, list, 1, 1), made only while the engine's +0x550
  * (mPlayingNISList) is keNISList_Num. Then +0x14 is 1 when mPlayingNISList is keNISList_AuxTransition, else 0.
  * cGFEventStartState::update() calls it.
  */
@@ -1114,8 +1114,8 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 
 
-// PORT: cSSXScriptEngine_ReadyNISList returns tNISList_ReadyList's result (ssxscriptengine defines it void).
-extern "C" int cSSXScriptEngine_ReadyNISList(void* self, int i);
+// PORT: cSSXScriptEngine::ReadyNISList returns tNISList::ReadyList's result (ssxscriptengine defines it void).
+extern "C" int ReadyNISList__16cSSXScriptEngine8eNISList(void* self, int i);
 
 extern "C" int setNumberAI__19cBENewRaceInterfaceUi(void* self, int count);
 
@@ -1129,14 +1129,14 @@ extern "C" int isAILoadedAndReady__3cAI(void* p);
 
 void cAI_resolveRace(void* p);
 
-extern "C" int cSSXScriptEngine_GetNISListState(void* p, int a);
+extern "C" int GetNISListState__16cSSXScriptEngine8eNISList(void* p, int a);
 
 extern "C" void initGameMode__12cGameModeMani(void* gm, int mode);
 
 extern "C" void cSSXScriptEngine_AddToNISListByScriptCategory(void* self, int i, int a, int b, int c, int d, int f, int g);
 
-extern "C" int cSSXScriptEngine_IsLoadTrackComplete(void* self);
-extern "C" void cSSXScriptEngine_AddToNISListByVideoCategory(void* self, int i, int a, int b);
+extern "C" int IsLoadTrackComplete__16cSSXScriptEngine(void* self);
+extern "C" void AddToNISListByVideoCategory__16cSSXScriptEngineiii(void* self, int i, int a, int b);
 extern "C" void cSSXAudio_PlayPkTransSong(void* self);
 extern "C" void cMusicSys_PauseSong(void* self);
 extern "C" int isReadyToPurgeComputerActors__3cAI(void* p);
@@ -1167,27 +1167,27 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
     self->mPreLoadTicks += 1;
     switch (self->mPreLoadState) {
     case 0: {
-        if (cSSXScriptEngine_IsLoadTrackComplete(ScriptEngine) == 0)
+        if (IsLoadTrackComplete__16cSSXScriptEngine(ScriptEngine) == 0)
             break;
-        cSSXScriptEngine_ReadyNISList(ScriptEngine, 0);
+        ReadyNISList__16cSSXScriptEngine8eNISList(ScriptEngine, 0);
         cSectionMan* sectionMan = (cSectionMan*)SSXApp_date->game->SectionMan;
         int locationId = sectionMan->mBELocationID;
         int range = locationId >= 14 && locationId <= 16;
         if (self->mPlayFirstTimeBCVideo != 0) {
             if (locationId == 14) {
                 if (!PC_HOOK_HANDLED(story_movie, locationId)) // PC: no story movie online (pc/net/viewer.cpp)
-                    cSSXScriptEngine_AddToNISListByVideoCategory(ScriptEngine, 1, 29, 3);
+                    AddToNISListByVideoCategory__16cSSXScriptEngineiii(ScriptEngine, 1, 29, 3);
                 cSSXAudio_PlayPkTransSong(cAudioInterface::bxAudio());
                 cAudioInterface::bxAudio()->PauseSong();
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 0, 3, 0, -1, -1, -1);
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 1, 3, 0, -1, -1, -1);
             } else {
                 if (!PC_HOOK_HANDLED(story_movie, locationId)) // PC: no story movie online (pc/net/viewer.cpp)
-                    cSSXScriptEngine_AddToNISListByVideoCategory(ScriptEngine, 1, locationId == 15 ? 0x1E : 0x1F, 3);
+                    AddToNISListByVideoCategory__16cSSXScriptEngineiii(ScriptEngine, 1, locationId == 15 ? 0x1E : 0x1F, 3);
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 0x10, 3, 0, -1, -1, -1);
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 17, 3, 0, -1, -1, -1);
             }
-            cSSXScriptEngine_ReadyNISList(ScriptEngine, 1);
+            ReadyNISList__16cSSXScriptEngine8eNISList(ScriptEngine, 1);
         } else if (sectionMan->mWaitTransport != 0 && range) {
             cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 0x10, 3, 0, -1, -1, -1);
             cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 17, 3, 0, -1, -1, -1);
@@ -1197,8 +1197,8 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
     }
     case 1: {
         long done = 0;
-        if (!isOne_235080(cSSXScriptEngine_GetNISListState(ScriptEngine, 0))) {
-            if (!isOne_235080(cSSXScriptEngine_GetNISListState(ScriptEngine, 1)))
+        if (!isOne_235080(GetNISListState__16cSSXScriptEngine8eNISList(ScriptEngine, 0))) {
+            if (!isOne_235080(GetNISListState__16cSSXScriptEngine8eNISList(ScriptEngine, 1)))
                 done = 1;
         }
         if (done)
@@ -1289,7 +1289,7 @@ INCLUDE_ASM("main/gamestate", preloadCancel__18cGFTrackStartState);
 /**
  * Cancels the track-start preload: purges the script engine's track and marks the preload as finished.
  *
- * Calls cSSXScriptEngine_PurgeTrack() and cSSXScriptEngine_ResetNISList(ScriptEngine, 1), then sets the preload
+ * Calls cSSXScriptEngine::PurgeTrack() and cSSXScriptEngine_ResetNISList(ScriptEngine, 1), then sets the preload
  * state (+0x10, On Tour mPreLoadState) to 5, the value cGFTrackStartState::isPreloadComplete() tests.
  */
 void cGFTrackStartState::preloadCancel()
@@ -1490,7 +1490,7 @@ void cGFTrackStartState::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/gamestate", gainFocus__16cGFNextHeatStatei);
 #ifdef SKIP_ASM
-// PORT: cSSXScriptEngine_ReadyNISList returns tNISList_ReadyList's result (ssxscriptengine defines it void).
+// PORT: cSSXScriptEngine::ReadyNISList returns tNISList::ReadyList's result (ssxscriptengine defines it void).
 
 /**
  * Starts the next heat: restarts the heat and the game, re-picks the computer riders and queues the start
@@ -1783,7 +1783,7 @@ cGFUserSelectState::cGFUserSelectState()
 //100%
 INCLUDE_ASM("main/gamestate", gainFocus__18cGFUserSelectStatei);
 #ifdef SKIP_ASM
-// PORT: cSSXScriptEngine_ReadyNISList returns tNISList_ReadyList's result (ssxscriptengine defines it void).
+// PORT: cSSXScriptEngine::ReadyNISList returns tNISList::ReadyList's result (ssxscriptengine defines it void).
 
 static inline int isOne_6250(int m)
 {
@@ -1828,7 +1828,7 @@ void cGFUserSelectState::gainFocus(int mode)
             if (!isOne_6250(curMode))
                 ScriptEngine->AddToNISListByScriptCategory(keNISList_AuxTransition,
                                                            keSSXScriptCategory_wctransportstart, 3, 0, -1, -1, -1);
-            cSSXScriptEngine_ReadyNISList(ScriptEngine, 1);
+            ReadyNISList__16cSSXScriptEngine8eNISList(ScriptEngine, 1);
             SSXApp->Game->AI->Players[0]->initAlways();
             ScriptEngine->PlayNISList(keNISList_AuxTransition, mMode == keUserSelectMode_Transport, false);
         }
@@ -2057,7 +2057,7 @@ INCLUDE_ASM("main/gamestate", update__19cGFSectionLoadState);
  * location's section (mBELocationID) is loaded, puts the world view's focus for the inactive view at the first rider's
  * NIS end position (cRider::GetNISEndPosition) with radius 45000 and goes to kSectionLoad_WaitTransport. There it waits
  * until the test focus is at least 20000 away, the first transition manager (cGame::getTransitionMan) is idle and no
- * NIS is in transition, then ends the transport sequence (cSSXScriptEngine_EndTransportSequence), clears
+ * NIS is in transition, then ends the transport sequence (cSSXScriptEngine::EndTransportSequence), clears
  * mWaitTransport, activates the location in mode 7 (cSectionMan_activate) and goes to kSectionLoad_Done. Slot +0x34
  * (update) of cGFSectionLoadState_vtbl.
  */

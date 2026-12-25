@@ -19,7 +19,7 @@
 #include "visualfx/renderstateman.h"
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_tNISList);
+INCLUDE_ASM("scripter/nislist", __8tNISList);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty NIS list.
@@ -49,10 +49,10 @@ tNISList::tNISList()
 //100%
 INCLUDE_ASM("scripter/nislist", _$_8tNISList);
 #ifdef SKIP_ASM
-extern "C" void tNISList_Reset(tNISList* self, bool a1);
+extern "C" void Reset__8tNISListb(tNISList* self, bool a1);
 
 /**
- * Destroys a NIS list: resets it (tNISList_Reset with resetTransition 1), clears its engine pointer (+0x0), and frees
+ * Destroys a NIS list: resets it (tNISList::Reset with resetTransition 1), clears its engine pointer (+0x0), and frees
  * it with operator_delete when bit 0 of g++'s delete flag is set.
  */
 tNISList::~tNISList()
@@ -63,25 +63,25 @@ tNISList::~tNISList()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_AddByVideoCategory);
+INCLUDE_ASM("scripter/nislist", AddByVideoCategory__8tNISListii);
 #ifdef SKIP_ASM
-extern "C" int tNISList_SetupNextScript(tNISList* self, int index, bool a2);
-extern "C" void tNISList_WaitOnPendingNextScript(tNISList* self);
-extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
-extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
+extern "C" int SetupNextScript__8tNISListib(tNISList* self, int index, bool a2);
+extern "C" void WaitOnPendingNextScript__8tNISList(tNISList* self);
+extern "C" cScriptPlayerMain* GetRequestPlayerByReqHandle__15cBXScriptEnginei(void* self, int a1);
+extern "C" tNISListEntry* operatorIndex__15cCircularBufferi(void* list, int i);
 /**
  * Appends a video entry of category @p videoCategory to the NIS list, then sets up the next script if the list is
  * running.
  *
- * Returns false when the five-entry buffer is full (cCircularBuffer_IsFull). The entry (category, script index -1,
- * control bits @p controlBits, no handle, AI rider indexes -1) is pushed with cCircularBuffer_AddToTail. When the list
+ * Returns false when the five-entry buffer is full (cCircularBuffer::IsFull). The entry (category, script index -1,
+ * control bits @p controlBits, no handle, AI rider indexes -1) is pushed with cCircularBuffer::AddToTail. When the list
  * is active (state +0xA4 nonzero) and nothing is pending yet (+0xBC < 0), the new entry is set up as the pending one
- * (tNISList_SetupNextScript), and if the list is playing (keNISListState_Playing) while the head's script player
- * (cBXScriptEngine_GetRequestPlayerByReqHandle) is ending (mPlayState 4), tNISList_WaitOnPendingNextScript checks
+ * (tNISList::SetupNextScript), and if the list is playing (keNISListState_Playing) while the head's script player
+ * (cBXScriptEngine::GetRequestPlayerByReqHandle) is ending (mPlayState 4), tNISList::WaitOnPendingNextScript checks
  * whether to wait for it.
  *
- * Quirk: unlike tNISList_AddByScriptCategory and tNISList_AddByScriptIndex it does not test whether the head entry is a
- * video before asking for its script player.
+ * Quirk: unlike tNISList_AddByScriptCategory and tNISList::AddByScriptIndex it does not test whether the head entry is
+ * a video before asking for its script player.
  *
  * @param videoCategory  the video category
  * @param controlBits  the entry's control bits
@@ -112,7 +112,7 @@ bool tNISList::AddByVideoCategory(int videoCategory, int controlBits)
     }
     mNextPendingScriptIndex = SetupNextScript(list->GetNumEntries() - 1, false);
     if (mState == keNISListState_Playing) {
-        int ok = mpNISEngine->GetRequestPlayerByReqHandle(cCircularBuffer_operatorIndex(list,
+        int ok = mpNISEngine->GetRequestPlayerByReqHandle(operatorIndex__15cCircularBufferi(list,
                 0)->scriptHandle)->mPlayState == keScriptPlayState_PlayEnding;
         if (ok)
             WaitOnPendingNextScript();
@@ -124,19 +124,19 @@ bool tNISList::AddByVideoCategory(int videoCategory, int controlBits)
 //100%
 INCLUDE_ASM("scripter/nislist", tNISList_AddByScriptCategory);
 #ifdef SKIP_ASM
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
-extern "C" int cSSXScriptEngine_SelectScriptFromCategory(void* eng, int a1, int a2, int a3, int a4);
+extern "C" bool IsVideo__8tNISListP13tNISListEntry(tNISList* self, void* a1);
+extern "C" int SelectScriptFromCategory__16cSSXScriptEngine18eSSXScriptCategoryiii(void* eng, int a1, int a2, int a3, int a4);
 
 /**
  * Appends a script entry of category @p scriptCategory to the NIS list, then sets up the next script if the list is
  * running.
  *
- * Returns false when the buffer is full (cCircularBuffer_IsFull). With @p lookup set, the script is chosen now
- * (cSSXScriptEngine_SelectScriptFromCategory with the three AI rider indexes) and a failed choice returns false;
- * otherwise the entry keeps script index -1 for tNISList_SetupNextScript to resolve. After the push
- * (cCircularBuffer_AddToTail), an active list with nothing pending sets the new entry up as pending; while playing, if
- * the head (a video: cVidEngine_IsVideoOnLastFrame on the video engine; a script: its player in mPlayState 4) is
- * ending, tNISList_WaitOnPendingNextScript checks whether to wait for it.
+ * Returns false when the buffer is full (cCircularBuffer::IsFull). With @p lookup set, the script is chosen now
+ * (cSSXScriptEngine::SelectScriptFromCategory with the three AI rider indexes) and a failed choice returns false;
+ * otherwise the entry keeps script index -1 for tNISList::SetupNextScript to resolve. After the push
+ * (cCircularBuffer::AddToTail), an active list with nothing pending sets the new entry up as pending; while playing, if
+ * the head (a video: cVidEngine::IsVideoOnLastFrame on the video engine; a script: its player in mPlayState 4) is
+ * ending, tNISList::WaitOnPendingNextScript checks whether to wait for it.
  *
  * @param scriptCategory  the script category
  * @param controlBits  the entry's control bits
@@ -161,7 +161,7 @@ bool tNISList::AddByScriptCategory(int scriptCategory, int controlBits, int look
     cmd.aiCharIndexSupport0 = aiCharIndexSupport0;
     cmd.aiCharIndexSupport1 = aiCharIndexSupport1;
     if (lookup != 0) {
-        int id = cSSXScriptEngine_SelectScriptFromCategory(*(void**)this, scriptCategory, aiCharIndexMain,
+        int id = SelectScriptFromCategory__16cSSXScriptEngine18eSSXScriptCategoryiii(*(void**)this, scriptCategory, aiCharIndexMain,
                 aiCharIndexSupport0, aiCharIndexSupport1);
         if (id < 0) {
             return false;
@@ -179,8 +179,8 @@ bool tNISList::AddByScriptCategory(int scriptCategory, int controlBits, int look
     mNextPendingScriptIndex = SetupNextScript(list->GetNumEntries() - 1, false);
     if (mState == keNISListState_Playing) {
         int ok;
-        if (IsVideo(cCircularBuffer_operatorIndex(list, 0)) == 0) {
-            ok = mpNISEngine->GetRequestPlayerByReqHandle(cCircularBuffer_operatorIndex(list,
+        if (IsVideo(operatorIndex__15cCircularBufferi(list, 0)) == 0) {
+            ok = mpNISEngine->GetRequestPlayerByReqHandle(operatorIndex__15cCircularBufferi(list,
                     0)->scriptHandle)->mPlayState == keScriptPlayState_PlayEnding;
         } else {
             ok = mpNISEngine->IsVideoOnLastFrame();
@@ -194,16 +194,16 @@ bool tNISList::AddByScriptCategory(int scriptCategory, int controlBits, int look
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_AddByScriptIndex);
+INCLUDE_ASM("scripter/nislist", AddByScriptIndex__8tNISListiiiii);
 #ifdef SKIP_ASM
 /**
  * Appends the script with master-table index @p scriptIndex to the NIS list, then sets up the next script if the list
  * is running.
  *
- * Returns false when the buffer is full (cCircularBuffer_IsFull). The entry has category 0x1C (no category), script
+ * Returns false when the buffer is full (cCircularBuffer::IsFull). The entry has category 0x1C (no category), script
  * index @p scriptIndex, no handle and the given control bits and AI rider indexes. After the push the follow-up matches
  * tNISList_AddByScriptCategory: an active list with nothing pending sets the new entry up, and an ending head while
- * playing triggers tNISList_WaitOnPendingNextScript.
+ * playing triggers tNISList::WaitOnPendingNextScript.
  *
  * @param scriptIndex  the script's master-table index
  * @param controlBits  the entry's control bits
@@ -230,8 +230,8 @@ bool tNISList::AddByScriptIndex(int scriptIndex, int controlBits, int aiCharInde
         mNextPendingScriptIndex = SetupNextScript(list->GetNumEntries() - 1, false);
         if (mState == keNISListState_Playing) {
             int ok;
-            if (IsVideo(cCircularBuffer_operatorIndex(list, 0)) == 0) {
-                ok = mpNISEngine->GetRequestPlayerByReqHandle(cCircularBuffer_operatorIndex(list,
+            if (IsVideo(operatorIndex__15cCircularBufferi(list, 0)) == 0) {
+                ok = mpNISEngine->GetRequestPlayerByReqHandle(operatorIndex__15cCircularBufferi(list,
                         0)->scriptHandle)->mPlayState == keScriptPlayState_PlayEnding;
             } else {
                 ok = mpNISEngine->IsVideoOnLastFrame();
@@ -248,15 +248,15 @@ bool tNISList::AddByScriptIndex(int scriptIndex, int controlBits, int aiCharInde
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_TransferFromNISList);
+INCLUDE_ASM("scripter/nislist", TransferFromNISList__8tNISListP8tNISList);
 #ifdef SKIP_ASM
 /**
  * Moves all entries of NIS list @p other to the end of this list and resets @p other.
  *
  * Refuses (returns false) while @p other is playing (keNISListState_Playing). Entries are popped from @p other
- * (cCircularBuffer_RemoveFromHead) and pushed here (cCircularBuffer_AddToTail); @p other is then reset (tNISList_Reset
- * with resetTransition 1). When this list is active with nothing pending, the first moved entry is set up as pending
- * (tNISList_SetupNextScript from the old length).
+ * (cCircularBuffer::RemoveFromHead) and pushed here (cCircularBuffer::AddToTail); @p other is then reset
+ * (tNISList::Reset with resetTransition 1). When this list is active with nothing pending, the first moved entry is set
+ * up as pending (tNISList::SetupNextScript from the old length).
  *
  * @param other  the source NIS list
  * @return true, or false when @p other is playing
@@ -282,20 +282,20 @@ bool tNISList::TransferFromNISList(tNISList* other)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_ReadyList);
+INCLUDE_ASM("scripter/nislist", ReadyList__8tNISListi);
 #ifdef SKIP_ASM
-extern "C" void tNISList_RemoveFromHead(tNISList* self, int index);
-extern "C" void tNISList_CheckOnLoading(tNISList* self);
-extern "C" int cBXScriptEngine_GetRequestState(void* self, int a1);
-extern "C" void* cCircularBuffer_GetNumEntries(void*);
+extern "C" void RemoveFromHead__8tNISListi(tNISList* self, int index);
+extern "C" void CheckOnLoading__8tNISList(tNISList* self);
+extern "C" int GetRequestState__15cBXScriptEnginei(void* self, int a1);
+extern "C" void* GetNumEntries__15cCircularBuffer(void*);
 
 /**
  * Readies an idle NIS list for playing and returns its state.
  *
- * A loading list (keNISListState_Loading) is polled first (tNISList_CheckOnLoading); a list that is not idle returns
+ * A loading list (keNISListState_Loading) is polled first (tNISList::CheckOnLoading); a list that is not idle returns
  * its state. Otherwise stores @p playOnReady (+0xB4), returns 0 for an empty list, and finds the first entry that can
- * play (tNISList_SetupNextScript from 0); with none the list is reset (tNISList_Reset). Entries before it are dropped
- * (tNISList_RemoveFromHead), and the state becomes keNISListState_Loading while the head's script request waits for
+ * play (tNISList::SetupNextScript from 0); with none the list is reset (tNISList::Reset). Entries before it are dropped
+ * (tNISList::RemoveFromHead), and the state becomes keNISListState_Loading while the head's script request waits for
  * data (keScriptRequestState_DataPending) or its video has no handle, else keNISListState_Ready. The following entry is
  * set up as the pending one (+0xBC).
  *
@@ -315,7 +315,7 @@ int tNISList::ReadyList(int playOnReady)
     }
     mPlayOnReady = playOnReady;
     void* list = (char*)&mList;
-    if (cCircularBuffer_GetNumEntries(list) == 0) {
+    if (GetNumEntries__15cCircularBuffer(list) == 0) {
         return 0;
     }
     int idx = SetupNextScript(0, false);
@@ -324,9 +324,9 @@ int tNISList::ReadyList(int playOnReady)
         return mState;
     }
     RemoveFromHead(idx);
-    tNISListEntry* entry = (tNISListEntry*)cCircularBuffer_operatorIndex(list, 0);
+    tNISListEntry* entry = (tNISListEntry*)operatorIndex__15cCircularBufferi(list, 0);
     if (IsVideo(entry) == 0) {
-        if (cBXScriptEngine_GetRequestState(*(void**)this, entry->scriptHandle) == keScriptRequestState_DataPending) {
+        if (GetRequestState__15cBXScriptEnginei(*(void**)this, entry->scriptHandle) == keScriptRequestState_DataPending) {
             mState = keNISListState_Loading;
         } else {
             mState = keNISListState_Ready;
@@ -344,42 +344,42 @@ int tNISList::ReadyList(int playOnReady)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_Play);
+INCLUDE_ASM("scripter/nislist", Play__8tNISListbT1);
 #ifdef SKIP_ASM
-// The unit declares cSSXScriptEngine_PlayRequestScript as void; it returns cBXScriptEngine_PlayScript's result.
+// The unit declares cSSXScriptEngine::PlayRequestScript as void; it returns cBXScriptEngine::PlayScript's result.
 int cSSXScriptEngine_PlayRequestScript_i(void* self, int val, int key, bool b, bool c)
-    __asm__("cSSXScriptEngine_PlayRequestScript");
-extern "C" int cSSXScriptEngine_MakeTransitionObject(void* self, int a1, int a2);
-extern "C" void cBXScriptEngine_PauseScript(void* self, int a1);
+    __asm__("PlayRequestScript__16cSSXScriptEngineiibT3");
+extern "C" int MakeTransitionObject__16cSSXScriptEngineii(void* self, int a1, int a2);
+extern "C" void PauseScript__15cBXScriptEnginei(void* self, int a1);
 // PORT: real parameter order of cTransitionMan_StartTransition has the floats before the two trailing ints (cf. boardwakefx).
 void cTransitionMan_StartTransition_f(void* snd, int a1, int h, int h2, float t0, float t1, float t2, bool a4, int a5)
     __asm__("cTransitionMan_StartTransition");
 extern "C" void cTransitionMan_StartTransitionScreenGrab(void* snd, int a1, int h, float t, int a3);
 
 
-// The unit declares tNISList_Play as void; it returns the state at 0xA4.
+// The unit declares tNISList::Play as void; it returns the state at 0xA4.
 
 /**
  * Starts the NIS list's head script (or video) once it is ready, with its transition in, and returns the list state.
  *
- * Polls a loading list first (keNISListState_Loading: tNISList_CheckOnLoading, On Tour CheckOnLoading) and does nothing
- * unless the state (+0xA4) is keNISListState_Ready. It sets the state to keNISListState_Playing and calls virtual slot
- * 24 of the "hud" UI state (cUIStateStack_findState) with (0, 0) when that state is up.
+ * Polls a loading list first (keNISListState_Loading: tNISList::CheckOnLoading, On Tour CheckOnLoading) and does
+ * nothing unless the state (+0xA4) is keNISListState_Ready. It sets the state to keNISListState_Playing and calls
+ * virtual slot 24 of the "hud" UI state (cUIStateStack_findState) with (0, 0) when that state is up.
  *
- * A script entry (tNISList_IsVideo, On Tour IsVideo, returns 0) is started with cSSXScriptEngine_PlayRequestScript (the
- * last flag is bit 3 of the entry's flags, +0x8). On the cut-scene list (+0x4) the running transition is ended
+ * A script entry (tNISList::IsVideo, On Tour IsVideo, returns 0) is started with cSSXScriptEngine::PlayRequestScript
+ * (the last flag is bit 3 of the entry's flags, +0x8). On the cut-scene list (+0x4) the running transition is ended
  * (cTransitionMan_EndTransition), and the script header's in/hold/out frame counts (GetSSXScriptHeader of the request's
  * player; 1/60 s each) build the transition in: keScriptTransition_CrossFade is a screen grab
  * (cTransitionMan_StartTransitionScreenGrab), any other type a full transition (cTransitionMan_StartTransition with two
- * cSSXScriptEngine_MakeTransitionObject objects). When in+hold frames remain (+0xB8) the request is paused
- * (cBXScriptEngine_PauseScript, On Tour PauseScript), +0xAC and +0xB0 (On Tour mIsStartTransition, mInScriptTransition)
- * are set and the forced update is skipped; then the cut scene starts (cCutSceneTransitionMan_StartCutScene, On Tour
- * cCutSceneTransitionMan::StartCutScene, over the transition-in time or 0.5 s). With the forced update the engine's
- * ForcePlayUpdate (virtual slot 6) runs the request once.
+ * cSSXScriptEngine::MakeTransitionObject objects). When in+hold frames remain (+0xB8) the request is paused
+ * (cBXScriptEngine::PauseScript, On Tour PauseScript), +0xAC and +0xB0 (On Tour mIsStartTransition,
+ * mInScriptTransition) are set and the forced update is skipped; then the cut scene starts
+ * (cCutSceneTransitionMan_StartCutScene, On Tour cCutSceneTransitionMan::StartCutScene, over the transition-in time or
+ * 0.5 s). With the forced update the engine's ForcePlayUpdate (virtual slot 6) runs the request once.
  *
  * A video entry forces cut-scene mode on the cut-scene list (cCutSceneTransitionMan_ForceToCutSceneMode), starts the
- * engine's video engine (cVidEngine_PlayVideo on &mpNISEngine->mpPlayer) and, with the forced update, updates it once
- * (cVidEngine_UpdateVideo).
+ * engine's video engine (cVidEngine::PlayVideo on &mpNISEngine->mpPlayer) and, with the forced update, updates it once
+ * (cVidEngine::UpdateVideo).
  *
  * @param fade  start with the transition in (On Tour startWithTransitionIn); 0 drops its in and hold frames
  * @param notify  force an immediate update of the started script or video (On Tour forceUpdate)
@@ -394,7 +394,7 @@ int tNISList::Play(bool fade, bool notify)
     if (mState != keNISListState_Ready) {
         return mState;
     }
-    tNISListEntry* item = (tNISListEntry*)cCircularBuffer_operatorIndex(&mList.mBuffer[0], 0);
+    tNISListEntry* item = (tNISListEntry*)operatorIndex__15cCircularBufferi(&mList.mBuffer[0], 0);
     dm->mState = keNISListState_Playing;
     cUIStateStack* table = &SSXApp->Game->UI->mStateStack;
     cUIState* hudState = (cUIState*)table->findState(GetHashValue32("hud"));
@@ -413,7 +413,7 @@ int tNISList::Play(bool fade, bool notify)
             int tHold = 0;
             float cutSceneTime = 0.0f;
             tSSXScriptHeader* transitionInfo = (tSSXScriptHeader*)GetSSXScriptHeader(
-                cBXScriptEngine_GetRequestPlayerByReqHandle(*(void**)this, item->scriptHandle));
+                GetRequestPlayerByReqHandle__15cBXScriptEnginei(*(void**)this, item->scriptHandle));
             if (fade) {
                 tIn = transitionInfo->startFadeToTransitionFrames;
                 tHold = transitionInfo->startHoldTransitionFrames;
@@ -421,10 +421,10 @@ int tNISList::Play(bool fade, bool notify)
             mTransitionWaitFrames = 0;
             if (tIn + tHold + transitionInfo->startFadeFromTransitionFrames > 0) {
                 if (transitionInfo->startTransitionType != keScriptTransition_CrossFade) {
-                    int transition = cSSXScriptEngine_MakeTransitionObject(*(void**)this,
+                    int transition = MakeTransitionObject__16cSSXScriptEngineii(*(void**)this,
                         transitionInfo->startTransitionType, transitionInfo->startTransitionColour);
                     if (transition != 0) {
-                        int transitionOut = cSSXScriptEngine_MakeTransitionObject(*(void**)this,
+                        int transitionOut = MakeTransitionObject__16cSSXScriptEngineii(*(void**)this,
                             transitionInfo->startTransitionType, transitionInfo->startTransitionColour);
                         float tt = (float)tIn * (1.0f / 60.0f);
                         cTransitionMan_StartTransition_f(snd, 2, transition, transitionOut, tt,
@@ -434,7 +434,7 @@ int tNISList::Play(bool fade, bool notify)
                         mTransitionWaitFrames = tIn + tHold;
                     }
                 } else if (tIn) {
-                    int transition = cSSXScriptEngine_MakeTransitionObject(ScriptEngine, keScriptTransition_CrossFade,
+                    int transition = MakeTransitionObject__16cSSXScriptEngineii(ScriptEngine, keScriptTransition_CrossFade,
                         transitionInfo->startTransitionColour);
                     float tt = (float)tIn * (1.0f / 60.0f);
                     cTransitionMan_StartTransitionScreenGrab(snd, 2, transition, tt, 0);
@@ -442,7 +442,7 @@ int tNISList::Play(bool fade, bool notify)
                 }
                 if (mTransitionWaitFrames > 0) {
                     notify = false;
-                    cBXScriptEngine_PauseScript(*(void**)this, item->scriptHandle);
+                    PauseScript__15cBXScriptEnginei(*(void**)this, item->scriptHandle);
                     mIsStartTransition = 1;
                     mInScriptTransition = 1;
                 }
@@ -468,13 +468,13 @@ int tNISList::Play(bool fade, bool notify)
 }
 #endif
 
-extern "C" void tNISList_DoPause(void*, bool, bool);
+extern "C" void DoPause__8tNISListbT1(void*, bool, bool);
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_Pause__FPvi);
+INCLUDE_ASM("scripter/nislist", Pause__8tNISListb);
 #ifdef SKIP_ASM
 /**
- * Pauses or resumes a NIS list: tNISList_DoPause(this, @p pauseList, 0).
+ * Pauses or resumes a NIS list: tNISList::DoPause(this, @p pauseList, 0).
  *
  * @param pauseList  nonzero to pause, 0 to resume
  */
@@ -485,10 +485,10 @@ void tNISList::Pause(bool pauseList)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_SkipForward);
+INCLUDE_ASM("scripter/nislist", SkipForward__8tNISListib);
 #ifdef SKIP_ASM
-extern "C" void tNISList_PlayNextScriptOnAvailable(tNISList* self);
-extern "C" int cBXScriptEngine_ReleaseRequest(void* self, int id);
+extern "C" void PlayNextScriptOnAvailable__8tNISList(tNISList* self);
+extern "C" int ReleaseRequest__15cBXScriptEnginei(void* self, int id);
 
 
 
@@ -496,17 +496,17 @@ extern "C" int cBXScriptEngine_ReleaseRequest(void* self, int id);
  * Skips @p delta scripts of a NIS list and returns its state.
  *
  * The target is @p delta past the skip position (+0xC0), at least the pending index (+0xBC); an unchanged target
- * returns at once. A list that is not playing drops the skipped entries (tNISList_RemoveFromHead), goes idle and, if it
- * was active, is readied again (tNISList_ReadyList with its play-on-ready mode, +0xB4); skipping past the end resets it
- * (tNISList_Reset). A playing list stores the target; a pending entry before the target is released (script:
- * cBXScriptEngine_ReleaseRequest; video: cVidEngine_ResetVideoEngine) and pausing on loading is undone
- * (tNISList_DoPause(self, 0, 1)) before the entry at the target is set up as pending. Unless it is paused on loading
- * (+0xA8), the next script starts (tNISList_PlayNextScriptOnAvailable) when @p force is 0 or
- * tNISList_DoTransitionToNext declines; with nothing pending the list is reset.
+ * returns at once. A list that is not playing drops the skipped entries (tNISList::RemoveFromHead), goes idle and, if
+ * it was active, is readied again (tNISList::ReadyList with its play-on-ready mode, +0xB4); skipping past the end
+ * resets it (tNISList::Reset). A playing list stores the target; a pending entry before the target is released (script:
+ * cBXScriptEngine::ReleaseRequest; video: cVidEngine::ResetVideoEngine) and pausing on loading is undone
+ * (tNISList::DoPause(self, 0, 1)) before the entry at the target is set up as pending. Unless it is paused on loading
+ * (+0xA8), the next script starts (tNISList::PlayNextScriptOnAvailable) when @p force is 0 or
+ * tNISList::DoTransitionToNext declines; with nothing pending the list is reset.
  *
  * Likely bug: a pending video is reset only when its handle is nonzero, but a readied video has handle 0
- * (tNISList_SetupNextScript), so the readied one is left running; tNISList_DoSkip and tNISList_RemoveFromHead test for
- * >= 0.
+ * (tNISList::SetupNextScript), so the readied one is left running; tNISList::DoSkip and tNISList::RemoveFromHead test
+ * for >= 0.
  *
  * @param delta  the number of scripts to skip
  * @param force  nonzero to try a transition to the next script (On Tour doTransition)
@@ -538,7 +538,7 @@ int tNISList::SkipForward(int delta, bool force)
     }
     mNumScriptsToSkipInProgress = pos;
     if (mNextPendingScriptIndex > 0 && mNextPendingScriptIndex < pos) {
-        tNISListEntry* it = (tNISListEntry*)cCircularBuffer_operatorIndex(((char*)&mList), mNextPendingScriptIndex);
+        tNISListEntry* it = (tNISListEntry*)operatorIndex__15cCircularBufferi(((char*)&mList), mNextPendingScriptIndex);
         if (IsVideo(it) == 0) {
             mpNISEngine->ReleaseRequest(it->scriptHandle);
         } else if (it->scriptHandle != 0) {
@@ -567,16 +567,16 @@ reset:
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_Reset);
+INCLUDE_ASM("scripter/nislist", Reset__8tNISListb);
 #ifdef SKIP_ASM
 /**
  * Empties a NIS list and returns it to idle, undoing its pauses and, on the cut-scene list, its cut-scene mode.
  *
- * Undoes a pause on loading (tNISList_DoPause(self, 0, 1)) and any counted pauses (+0xC4 forced to 1, then
- * tNISList_DoPause(self, 0, 0)). When the cut-scene list (+0x4) is playing: with @p resetTransition, puts the game's
+ * Undoes a pause on loading (tNISList::DoPause(self, 0, 1)) and any counted pauses (+0xC4 forced to 1, then
+ * tNISList::DoPause(self, 0, 0)). When the cut-scene list (+0x4) is playing: with @p resetTransition, puts the game's
  * cut-scene transition manager back in regular mode (cCutSceneTransitionMan_ForceToRegularMode) and ends a running
  * script transition (+0xB0) with cTransitionMan_EndTransition; then calls virtual slot 24 of the "hud" UI state
- * (cUIStateStack_findState) with (1, 0). Last it drops all five entries (tNISList_RemoveFromHead) and clears the
+ * (cUIStateStack_findState) with (1, 0). Last it drops all five entries (tNISList::RemoveFromHead) and clears the
  * pending index (-1), state and the flag and counter words at +0xAC-+0xC8.
  *
  * @param resetTransition  nonzero to also leave cut-scene mode and end the running transition
@@ -618,7 +618,7 @@ void tNISList::Reset(bool resetTransition)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_GetScriptCategory);
+INCLUDE_ASM("scripter/nislist", GetScriptCategory__8tNISListi);
 #ifdef SKIP_ASM
 /**
  * Returns the script category of entry @p i of a NIS list, or 0x1C (no script category) when @p i is past the end or
@@ -630,15 +630,15 @@ INCLUDE_ASM("scripter/nislist", tNISList_GetScriptCategory);
 int tNISList::GetScriptCategory(int i)
 {
     cCircularBuffer* list = &mList;
-    if (i < list->GetNumEntries() && *(int*)cCircularBuffer_operatorIndex(list, i) < 0x1C) {
-        return *(int*)cCircularBuffer_operatorIndex(list, i);
+    if (i < list->GetNumEntries() && *(int*)operatorIndex__15cCircularBufferi(list, i) < 0x1C) {
+        return *(int*)operatorIndex__15cCircularBufferi(list, i);
     }
     return 0x1C;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_GetVideoCategory);
+INCLUDE_ASM("scripter/nislist", GetVideoCategory__8tNISListi);
 #ifdef SKIP_ASM
 /**
  * Returns the video category of entry @p i of a NIS list, or 0x20 (no video category) when @p i is past the end or the
@@ -650,22 +650,22 @@ INCLUDE_ASM("scripter/nislist", tNISList_GetVideoCategory);
 int tNISList::GetVideoCategory(int i)
 {
     cCircularBuffer* list = &mList;
-    if (i < list->GetNumEntries() && *(int*)cCircularBuffer_operatorIndex(list, i) >= 29) {
-        return *(int*)cCircularBuffer_operatorIndex(list, i);
+    if (i < list->GetNumEntries() && *(int*)operatorIndex__15cCircularBufferi(list, i) >= 29) {
+        return *(int*)operatorIndex__15cCircularBufferi(list, i);
     }
     return 0x20;
 }
 #endif
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_GetScriptIndex);
+INCLUDE_ASM("scripter/nislist", GetScriptIndex__8tNISListi);
 #ifdef SKIP_ASM
-extern "C" int cBXScriptEngine_GetRequestScriptIndex(void* self, int id);
+extern "C" int GetRequestScriptIndex__15cBXScriptEnginei(void* self, int id);
 
 /**
  * Returns the master-table script index of entry @p i of a NIS list.
  *
  * Past the end or for a video entry: -1. Otherwise the entry's own index (+0x4), or, when that is unset, the index of
- * its script request (cBXScriptEngine_GetRequestScriptIndex on its handle, +0xC), or -1 without a request.
+ * its script request (cBXScriptEngine::GetRequestScriptIndex on its handle, +0xC), or -1 without a request.
  *
  * @param i  the entry index
  * @return the script index, or -1
@@ -676,7 +676,7 @@ int tNISList::GetScriptIndex(int i)
     if (i >= list->GetNumEntries()) {
         return -1;
     }
-    tNISListEntry* item = (tNISListEntry*)cCircularBuffer_operatorIndex(list, i);
+    tNISListEntry* item = (tNISListEntry*)operatorIndex__15cCircularBufferi(list, i);
     if (IsVideo(item) != 0) {
         return -1;
     }
@@ -685,17 +685,17 @@ int tNISList::GetScriptIndex(int i)
         int id = item->scriptHandle;
         scriptIndex = -1;
         if (id >= 0) {
-            scriptIndex = cBXScriptEngine_GetRequestScriptIndex(*(void**)this, id);
+            scriptIndex = GetRequestScriptIndex__15cBXScriptEnginei(*(void**)this, id);
         }
     }
     return scriptIndex;
 }
 #endif
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_GetScriptPlayer);
+INCLUDE_ASM("scripter/nislist", GetScriptPlayer__8tNISListi);
 #ifdef SKIP_ASM
 /**
- * Returns the InSeq script player of entry @p i of a NIS list (cBXScriptEngine_GetRequestPlayerByReqHandle on the
+ * Returns the InSeq script player of entry @p i of a NIS list (cBXScriptEngine::GetRequestPlayerByReqHandle on the
  * entry's request handle, +0xC), or 0 past the end, for a video entry or when no request exists.
  *
  * @param i  the entry index
@@ -705,11 +705,11 @@ void* tNISList::GetScriptPlayer(int i)
 {
     cCircularBuffer* list = &mList;
     if (i < list->GetNumEntries()) {
-        tNISListEntry* item = (tNISListEntry*)cCircularBuffer_operatorIndex(list, i);
+        tNISListEntry* item = (tNISListEntry*)operatorIndex__15cCircularBufferi(list, i);
         if (IsVideo(item) == 0) {
             int id = item->scriptHandle;
             if (id >= 0) {
-                return cBXScriptEngine_GetRequestPlayerByReqHandle(*(void**)this, id);
+                return GetRequestPlayerByReqHandle__15cBXScriptEnginei(*(void**)this, id);
             }
         }
     }
@@ -718,13 +718,13 @@ void* tNISList::GetScriptPlayer(int i)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_GetState);
+INCLUDE_ASM("scripter/nislist", GetState__8tNISList);
 #ifdef SKIP_ASM
 /**
  * Returns the NIS list's state, first polling the load while it is still loading.
  *
- * In keNISListState_Loading it calls tNISList_CheckOnLoading (On Tour CheckOnLoading), which may advance the state. The
- * state word is +0xA4 (On Tour mState; tNISList_Play treats 2 as ready and 3 as playing).
+ * In keNISListState_Loading it calls tNISList::CheckOnLoading (On Tour CheckOnLoading), which may advance the state.
+ * The state word is +0xA4 (On Tour mState; tNISList::Play treats 2 as ready and 3 as playing).
  *
  * @return the list state (+0xA4)
  */
@@ -738,9 +738,9 @@ int tNISList::GetState()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_GetPlayState);
+INCLUDE_ASM("scripter/nislist", GetPlayState__8tNISList);
 #ifdef SKIP_ASM
-extern "C" int cBXScriptEngine_IsRequestPlaybackEnding(void* self, int a1);
+extern "C" int IsRequestPlaybackEnding__15cBXScriptEnginei(void* self, int a1);
 
 /**
  * Classifies a NIS list's playback for the script engine (On Tour eNISListStatePlay).
@@ -749,8 +749,8 @@ extern "C" int cBXScriptEngine_IsRequestPlaybackEnding(void* self, int a1);
  * keNISListStatePlay_Paused while it is paused (+0xC4, On Tour mNumPause). Unless a skip is in progress (+0xC8, On Tour
  * mDoSkip), a head entry with flag bit 3 (controlBits) returns keNISListStatePlay_PlayLoop while a script transition is
  * running (+0xB0) with more than one wait frame left (+0xB8), and any other head entry returns
- * keNISListStatePlay_PlayOnce while cBXScriptEngine_IsRequestPlaybackEnding (On Tour IsRequestPlaybackEnding) returns 0
- * for its request (scriptHandle). Otherwise it returns keNISListStatePlay_GoingToNext, or
+ * keNISListStatePlay_PlayOnce while cBXScriptEngine::IsRequestPlaybackEnding (On Tour IsRequestPlaybackEnding) returns
+ * 0 for its request (scriptHandle). Otherwise it returns keNISListStatePlay_GoingToNext, or
  * keNISListStatePlay_GoingToStop when no next script is pending (+0xBC < 0, On Tour mNextPendingScriptIndex).
  *
  * @return the play state (eNISListStatePlay)
@@ -761,12 +761,12 @@ int tNISList::GetPlayState()
     if (mNumPause != 0) return keNISListStatePlay_Paused;
     if (mDoSkip == 0) {
         void* list = (char*)&mList;
-        if (cCircularBuffer_operatorIndex(list, 0)->controlBits & 8) {
+        if (operatorIndex__15cCircularBufferi(list, 0)->controlBits & 8) {
             if (mInScriptTransition == 0) return keNISListStatePlay_PlayLoop;
             if (mTransitionWaitFrames - 1 > 0) return keNISListStatePlay_PlayLoop;
         } else {
-            if (cBXScriptEngine_IsRequestPlaybackEnding(*(void**)this,
-                    cCircularBuffer_operatorIndex(list, 0)->scriptHandle) == 0) return keNISListStatePlay_PlayOnce;
+            if (IsRequestPlaybackEnding__15cBXScriptEnginei(*(void**)this,
+                    operatorIndex__15cCircularBufferi(list, 0)->scriptHandle) == 0) return keNISListStatePlay_PlayOnce;
         }
     }
     return mNextPendingScriptIndex < 0 ? keNISListStatePlay_GoingToStop : keNISListStatePlay_GoingToNext;
@@ -777,7 +777,7 @@ int tNISList::GetPlayState()
 INCLUDE_ASM("scripter/nislist", tNISList_GetLength__FPv);
 #ifdef SKIP_ASM
 /**
- * Returns the number of entries in a NIS list (cCircularBuffer_GetNumEntries on the buffer at +0xC).
+ * Returns the number of entries in a NIS list (cCircularBuffer::GetNumEntries on the buffer at +0xC).
  *
  * @return the entry count
  */
@@ -790,27 +790,27 @@ int tNISList_GetLength(void* vvself)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/nislist", tNISList_Update);
+INCLUDE_ASM("scripter/nislist", Update__8tNISList);
 #ifdef SKIP_ASM
-extern "C" void tNISList_PlayNextScript(tNISList* self);
-extern "C" void tNISList_DoTransitionToNext(void* self);
-extern "C" void cBXScriptEngine_ResumeScript(void* self, int a1);
+extern "C" void PlayNextScript__8tNISList(tNISList* self);
+extern "C" void DoTransitionToNext__8tNISList(void* self);
+extern "C" void ResumeScript__15cBXScriptEnginei(void* self, int a1);
 
 /**
  * Advances a NIS list by one frame.
  *
- * A loading list (keNISListState_Loading) only polls (tNISList_CheckOnLoading). A ready list (keNISListState_Ready)
- * with a play-on-ready mode (+0xB4) starts (tNISList_Play, with the transition in for
+ * A loading list (keNISListState_Loading) only polls (tNISList::CheckOnLoading). A ready list (keNISListState_Ready)
+ * with a play-on-ready mode (+0xB4) starts (tNISList::Play, with the transition in for
  * kePlayOnReady_YesWithTransitionIn) and clears the mode. The rest runs only while playing (keNISListState_Playing)
  * and not pause-counted (+0xC4): - During a script transition (+0xB0) the transition wait (+0xB8) counts down; at 0 the
- * next script starts (tNISList_PlayNextScriptOnAvailable) unless the start-transition flag (+0xAC) is set, in which
- * case the head resumes (cBXScriptEngine_ResumeScript or cVidEngine_PlayVideo). Once the game's transition manager
+ * next script starts (tNISList::PlayNextScriptOnAvailable) unless the start-transition flag (+0xAC) is set, in which
+ * case the head resumes (cBXScriptEngine::ResumeScript or cVidEngine::PlayVideo). Once the game's transition manager
  * (cGame::getTransitionMan, mbPlayingTransition) is idle and the wait is over, both flags clear. - While paused on
- * loading (+0xA8), once the pending entry (+0xBC) is ready the pause is undone (tNISList_DoPause(this, 0, 1)) and
- * tNISList_PlayNextScript plays it. - A skip in progress (+0xC8) counts down; at 0 it ends a running transition
+ * loading (+0xA8), once the pending entry (+0xBC) is ready the pause is undone (tNISList::DoPause(this, 0, 1)) and
+ * tNISList::PlayNextScript plays it. - A skip in progress (+0xC8) counts down; at 0 it ends a running transition
  * (cTransitionMan_EndTransition) and starts the next script. - Otherwise the next script starts once the head script's
- * request is back to keScriptRequestState_Ready or ending (cBXScriptEngine_IsRequestPlaybackEnding), or the head video
- * reports done (cVidEngine_IsVideoOnLastFrame), after tNISList_DoTransitionToNext.
+ * request is back to keScriptRequestState_Ready or ending (cBXScriptEngine::IsRequestPlaybackEnding), or the head video
+ * reports done (cVidEngine::IsVideoOnLastFrame), after tNISList::DoTransitionToNext.
  */
 void tNISList::Update()
 {
@@ -832,7 +832,7 @@ void tNISList::Update()
         return;
     }
     if (mInScriptTransition != 0) {
-        tNISListEntry* item = (tNISListEntry*)cCircularBuffer_operatorIndex(&mList, 0);
+        tNISListEntry* item = (tNISListEntry*)operatorIndex__15cCircularBufferi(&mList, 0);
         cTransitionMan* obj = SSXApp->Game->getTransitionMan(0);
         if (mTransitionWaitFrames != 0) {
             if (--mTransitionWaitFrames == 0) {
@@ -841,7 +841,7 @@ void tNISList::Update()
                     return;
                 }
                 if (IsVideo(item) == 0) {
-                    cBXScriptEngine_ResumeScript(*(void**)this, item->scriptHandle);
+                    ResumeScript__15cBXScriptEnginei(*(void**)this, item->scriptHandle);
                 } else {
                     mpNISEngine->PlayVideo();
                 }
@@ -854,11 +854,11 @@ void tNISList::Update()
     }
     if (mPausedOnNextScriptLoading != 0) {
         void* list = (char*)&mList;
-        tNISListEntry* item = (tNISListEntry*)cCircularBuffer_operatorIndex(list, mNextPendingScriptIndex);
+        tNISListEntry* item = (tNISListEntry*)operatorIndex__15cCircularBufferi(list, mNextPendingScriptIndex);
         int ok;
         if (IsVideo(item) == 0) {
-            ok = cBXScriptEngine_GetRequestState(*(void**)this,
-                     cCircularBuffer_operatorIndex(list, mNextPendingScriptIndex)->scriptHandle)
+            ok = GetRequestState__15cBXScriptEnginei(*(void**)this,
+                     operatorIndex__15cCircularBufferi(list, mNextPendingScriptIndex)->scriptHandle)
                  == keScriptRequestState_Ready;
         } else {
             ok = item->scriptHandle >= 0;
@@ -881,11 +881,11 @@ void tNISList::Update()
             return;
         }
     }
-    tNISListEntry* item = (tNISListEntry*)cCircularBuffer_operatorIndex(&mList, 0);
+    tNISListEntry* item = (tNISListEntry*)operatorIndex__15cCircularBufferi(&mList, 0);
     int done = 0;
     if (IsVideo(item) == 0) {
-        if (cBXScriptEngine_GetRequestState(*(void**)this, item->scriptHandle) == keScriptRequestState_Ready
-            || cBXScriptEngine_IsRequestPlaybackEnding(*(void**)this, item->scriptHandle) != 0) {
+        if (GetRequestState__15cBXScriptEnginei(*(void**)this, item->scriptHandle) == keScriptRequestState_Ready
+            || IsRequestPlaybackEnding__15cBXScriptEnginei(*(void**)this, item->scriptHandle) != 0) {
             done = 1;
         }
     } else if (mpNISEngine->IsVideoOnLastFrame() != 0) {
@@ -899,16 +899,16 @@ void tNISList::Update()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_DoSkip);
+INCLUDE_ASM("scripter/nislist", DoSkip__8tNISList);
 #ifdef SKIP_ASM
 /**
  * Skips the playing script of a NIS list if its entry allows it.
  *
  * Only while playing (3), with no skip in progress (+0xC8) and bit 0 of the head entry's control bits set. Marks
- * the skip (+0xC8 = 1) and finds the next entry that is not flagged to inherit the skip (tNISList_SetupNextScript with
+ * the skip (+0xC8 = 1) and finds the next entry that is not flagged to inherit the skip (tNISList::SetupNextScript with
  * skipFlagged). When that differs from the pending one (+0xBC), the old pending entry is released (script:
- * cBXScriptEngine_ReleaseRequest; video: cVidEngine_ResetVideoEngine) and replaced; when one is found the next script
- * starts (tNISList_PlayNextScriptOnAvailable).
+ * cBXScriptEngine::ReleaseRequest; video: cVidEngine::ResetVideoEngine) and replaced; when one is found the next script
+ * starts (tNISList::PlayNextScriptOnAvailable).
  *
  * Quirk: with nothing pending, the search from entry 1 runs but its result is not stored.
  */
@@ -921,7 +921,7 @@ void tNISList::DoSkip()
         return;
     }
     void* list = (char*)&mList;
-    tNISListEntry* entry = cCircularBuffer_operatorIndex(list, 0);
+    tNISListEntry* entry = operatorIndex__15cCircularBufferi(list, 0);
     if (!(entry->controlBits & 1)) {
         return;
     }
@@ -932,9 +932,9 @@ void tNISList::DoSkip()
     }
     int idx = SetupNextScript(mNextPendingScriptIndex, true);
     if (idx != mNextPendingScriptIndex) {
-        tNISListEntry* pendingEntry = (tNISListEntry*)cCircularBuffer_operatorIndex(list, mNextPendingScriptIndex);
+        tNISListEntry* pendingEntry = (tNISListEntry*)operatorIndex__15cCircularBufferi(list, mNextPendingScriptIndex);
         if (IsVideo(pendingEntry) == 0) {
-            cBXScriptEngine_ReleaseRequest(*(void**)this, pendingEntry->scriptHandle);
+            ReleaseRequest__15cBXScriptEnginei(*(void**)this, pendingEntry->scriptHandle);
             pendingEntry->scriptHandle = -1;
         } else if (pendingEntry->scriptHandle >= 0) {
             mpNISEngine->ResetVideoEngine();
@@ -948,14 +948,14 @@ void tNISList::DoSkip()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_IsSkipAllowed);
+INCLUDE_ASM("scripter/nislist", IsSkipAllowed__8tNISList);
 #ifdef SKIP_ASM
 /**
  * Says whether the playing NIS list may be skipped now.
  *
  * True only while playing (+0xA4 == 3) when the head entry's flag bit 0 (+0x8) is set and the list is not paused
- * waiting for its next script (+0xA8, On Tour mPausedOnNextScriptLoading). cSSXScriptEngine_Update checks it before
- * honouring the skip input, and cSSXScriptEngine_IsActiveNISSkippable reports it.
+ * waiting for its next script (+0xA8, On Tour mPausedOnNextScriptLoading). cSSXScriptEngine::Update checks it before
+ * honouring the skip input, and cSSXScriptEngine::IsActiveNISSkippable reports it.
  *
  * @return 1 if the list may be skipped, else 0
  */
@@ -965,7 +965,7 @@ int tNISList::IsSkipAllowed()
         return 0;
     }
     int allowed = 0;
-    tNISListEntry* headEntry = (tNISListEntry*)cCircularBuffer_operatorIndex((char*)&mList, 0);
+    tNISListEntry* headEntry = (tNISListEntry*)operatorIndex__15cCircularBufferi((char*)&mList, 0);
     if (headEntry->controlBits & 1) {
         allowed = mPausedOnNextScriptLoading == 0;
     }
@@ -974,7 +974,7 @@ int tNISList::IsSkipAllowed()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_IsPauseMenuAllowed);
+INCLUDE_ASM("scripter/nislist", IsPauseMenuAllowed__8tNISList);
 #ifdef SKIP_ASM
 /**
  * Returns whether the pause menu may open: always when the list is not playing, else bit 2 of the head entry's control
@@ -987,19 +987,19 @@ int tNISList::IsPauseMenuAllowed()
     if (mState != keNISListState_Playing) {
         return 1;
     }
-    tNISListEntry* entry = (tNISListEntry*)cCircularBuffer_operatorIndex((char*)&mList, 0);
+    tNISListEntry* entry = (tNISListEntry*)operatorIndex__15cCircularBufferi((char*)&mList, 0);
     return (entry->controlBits >> 2) & 1;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_IsPendingScriptReady);
+INCLUDE_ASM("scripter/nislist", IsPendingScriptReady__8tNISList);
 #ifdef SKIP_ASM
 /**
  * Returns whether the NIS list's pending entry (+0xBC) is ready to play.
  *
  * False while loading (keNISListState_Loading); true when nothing is pending; for a pending video whether it has a
- * handle (scriptHandle >= 0); for a pending script whether its request is ready (cBXScriptEngine_GetRequestState
+ * handle (scriptHandle >= 0); for a pending script whether its request is ready (cBXScriptEngine::GetRequestState
  * returns keScriptRequestState_Ready).
  *
  * @return true when ready
@@ -1014,40 +1014,40 @@ bool tNISList::IsPendingScriptReady()
     if (idx < 0) {
         return true;
     }
-    tNISListEntry* item = cCircularBuffer_operatorIndex(list, idx);
+    tNISListEntry* item = operatorIndex__15cCircularBufferi(list, idx);
     if (IsVideo(item) != 0) {
         return item->scriptHandle >= 0;
     }
-    return cBXScriptEngine_GetRequestState(*(void**)this,
-               cCircularBuffer_operatorIndex(list, mNextPendingScriptIndex)->scriptHandle)
+    return GetRequestState__15cBXScriptEnginei(*(void**)this,
+               operatorIndex__15cCircularBufferi(list, mNextPendingScriptIndex)->scriptHandle)
            == keScriptRequestState_Ready;
 }
 #endif
 //100%
 INCLUDE_ASM("scripter/nislist", tNISList_IsListFull);
 #ifdef SKIP_ASM
-extern "C" void cCircularBuffer_IsFull__FPv(int);
+extern "C" void IsFull__15cCircularBuffer(int);
 
 /**
- * Asks the NIS list's entry buffer (+0xC) whether it is full: cCircularBuffer_IsFull__FPv.
+ * Asks the NIS list's entry buffer (+0xC) whether it is full: cCircularBuffer::IsFull.
  *
  * The C declares no return value; the answer is left in the return register.
  *
  * @param nisList  the NIS list
  */
 extern "C" void tNISList_IsListFull(int nisList) {
-    cCircularBuffer_IsFull__FPv(nisList + 0xC);
+    IsFull__15cCircularBuffer(nisList + 0xC);
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_IsPlayingScriptOwner);
+INCLUDE_ASM("scripter/nislist", IsPlayingScriptOwner__8tNISListP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Returns whether @p obj is the script player of the NIS list's playing head entry.
  *
- * Requires the list to be playing (keNISListState_Playing) and the head to be a script (tNISList_IsVideo); compares @p
- * obj with cBXScriptEngine_GetRequestPlayerByReqHandle(ScriptEngine, head handle).
+ * Requires the list to be playing (keNISListState_Playing) and the head to be a script (tNISList::IsVideo); compares @p
+ * obj with cBXScriptEngine::GetRequestPlayerByReqHandle(ScriptEngine, head handle).
  *
  * @param obj  the InSeq script player (cScriptPlayerMain)
  * @return true when it is
@@ -1057,7 +1057,7 @@ bool tNISList::IsPlayingScriptOwner(cScriptPlayerMain* obj)
     if (mState != keNISListState_Playing) {
         return false;
     }
-    tNISListEntry* headEntry = (tNISListEntry*)cCircularBuffer_operatorIndex((char*)&mList, 0);
+    tNISListEntry* headEntry = (tNISListEntry*)operatorIndex__15cCircularBufferi((char*)&mList, 0);
     if (IsVideo(headEntry) != 0) {
         return false;
     }
@@ -1066,10 +1066,10 @@ bool tNISList::IsPlayingScriptOwner(cScriptPlayerMain* obj)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_IsPlayingVideo);
+INCLUDE_ASM("scripter/nislist", IsPlayingVideo__8tNISList);
 #ifdef SKIP_ASM
 /**
- * Returns whether the NIS list is playing (keNISListState_Playing) a video entry at its head (tNISList_IsVideo).
+ * Returns whether the NIS list is playing (keNISListState_Playing) a video entry at its head (tNISList::IsVideo).
  *
  * @return 1 when playing a video, else 0
  */
@@ -1078,18 +1078,18 @@ int tNISList::IsPlayingVideo()
     if (mState != keNISListState_Playing) {
         return 0;
     }
-    return IsVideo(cCircularBuffer_operatorIndex(&mList, 0));
+    return IsVideo(operatorIndex__15cCircularBufferi(&mList, 0));
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_IsPausedPendingNextScript);
+INCLUDE_ASM("scripter/nislist", IsPausedPendingNextScript__8tNISList);
 #ifdef SKIP_ASM
 /**
  * Says whether the playing NIS list is waiting for its next script to finish loading.
  *
  * True while playing (+0xA4 == 3) with the paused-on-loading flag (+0xA8, On Tour mPausedOnNextScriptLoading) set.
- * cSSXScriptEngine_Update shows the load indicator (cBXLoadIndicator::Show) while it is, if the "hud" UI state is up.
+ * cSSXScriptEngine::Update shows the load indicator (cBXLoadIndicator::Show) while it is, if the "hud" UI state is up.
  *
  * @return 1 if paused pending the next script, else 0
  */
@@ -1120,12 +1120,12 @@ int tNISList_IsInTransition(void* vvself)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/nislist", tNISList_OnScriptPlay);
+INCLUDE_ASM("scripter/nislist", OnScriptPlay__8tNISListiP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Reacts to a script starting to play: for a script this NIS list owns, switches the custom irradiance.
  *
- * When tNISList_IsPlayingScriptOwner (On Tour IsPlayingScriptOwner) accepts the player and the script header from
+ * When tNISList::IsPlayingScriptOwner (On Tour IsPlayingScriptOwner) accepts the player and the script header from
  * GetSSXScriptHeader (GetSSXScriptHeader) starts with a non-zero byte, calls cRenderStateMan_setCustomIrradiance (On
  * Tour cRenderStateMan::setCustomIrradiance) with "TRANSP".
  *
@@ -1145,17 +1145,17 @@ void tNISList::OnScriptPlay(int requestHandle, cScriptPlayerMain* obj)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/nislist", tNISList_OnScriptUpdate);
+INCLUDE_ASM("scripter/nislist", OnScriptUpdate__8tNISListiP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Per-frame script callback: starts the transition to the next NIS once the playing script nears its end.
  *
- * Only for the list's own script player (tNISList_IsPlayingScriptOwner, On Tour IsPlayingScriptOwner) on the cut-scene
+ * Only for the list's own script player (tNISList::IsPlayingScriptOwner, On Tour IsPlayingScriptOwner) on the cut-scene
  * list (+0x4) and while the player's +0x1C word is 0: when the updates left
  * (cScriptPlayerMain::GetNumUpdatesToEndLeft()
  * + 1) drop to the script header's next-transition in-frame count (short at +0x12 of GetSSXScriptHeader's header),
- * calls tNISList_DoTransitionToNext (On Tour DoTransitionToNext). The current frame and frame delta that On Tour passes
- * are not declared (unused).
+ * calls tNISList::DoTransitionToNext (On Tour DoTransitionToNext). The current frame and frame delta that On Tour
+ * passes are not declared (unused).
  *
  * @param requestHandle  the request handle (unused)
  * @param obj  the cScriptPlayerMain being updated
@@ -1173,14 +1173,14 @@ void tNISList::OnScriptUpdate(int requestHandle, cScriptPlayerMain* obj)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/nislist", tNISList_OnScriptStopping);
+INCLUDE_ASM("scripter/nislist", OnScriptStopping__8tNISListiP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Handles the NIS list's playing script starting to stop.
  *
- * Only for the list's own player (tNISList_IsPlayingScriptOwner): while a transition wait is pending (+0xB8) the
- * request is paused (cBXScriptEngine_PauseScript), then tNISList_WaitOnPendingNextScript checks whether the next script
- * must be waited for.
+ * Only for the list's own player (tNISList::IsPlayingScriptOwner): while a transition wait is pending (+0xB8) the
+ * request is paused (cBXScriptEngine::PauseScript), then tNISList::WaitOnPendingNextScript checks whether the next
+ * script must be waited for.
  *
  * @param requestHandle  the stopping script's request handle
  * @param obj  the stopping InSeq player
@@ -1189,7 +1189,7 @@ void tNISList::OnScriptStopping(int requestHandle, cScriptPlayerMain* obj)
 {
     if (IsPlayingScriptOwner((cScriptPlayerMain*)obj) != 0) {
         if (mTransitionWaitFrames != 0) {
-            cBXScriptEngine_PauseScript(*(void**)this, requestHandle);
+            PauseScript__15cBXScriptEnginei(*(void**)this, requestHandle);
         }
         WaitOnPendingNextScript();
     }
@@ -1197,12 +1197,12 @@ void tNISList::OnScriptStopping(int requestHandle, cScriptPlayerMain* obj)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/nislist", tNISList_OnScriptStop);
+INCLUDE_ASM("scripter/nislist", OnScriptStop__8tNISListiP17cScriptPlayerMain);
 #ifdef SKIP_ASM
 /**
  * Script stop callback: drops the custom irradiance the list's script had set.
  *
- * For the list's own script player (tNISList_IsPlayingScriptOwner, On Tour IsPlayingScriptOwner), when the script
+ * For the list's own script player (tNISList::IsPlayingScriptOwner, On Tour IsPlayingScriptOwner), when the script
  * header (GetSSXScriptHeader) starts with a non-empty name, calls cRenderStateMan_setCustomIrradiance(0) (On Tour
  * cRenderStateMan::setCustomIrradiance) to clear it.
  *
@@ -1220,10 +1220,10 @@ void tNISList::OnScriptStop(int requestHandle, cScriptPlayerMain* obj)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_SetupNextScript);
+INCLUDE_ASM("scripter/nislist", SetupNextScript__8tNISListib);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cSSXScriptEngine_RequestScriptByCategory(void* self, int category, int a, int b, int c);
+extern "C" int RequestScriptByCategory__16cSSXScriptEngine18eSSXScriptCategoryiii(void* self, int category, int a, int b, int c);
 
 
 /**
@@ -1242,7 +1242,7 @@ int tNISList::SetupNextScript(int index, bool skipFlagged)
     int count = mList.GetNumEntries();
     int i = index;
     for (; i < count; i++) {
-        tNISListEntry* currEntry = (tNISListEntry*)cCircularBuffer_operatorIndex(&mList, i);
+        tNISListEntry* currEntry = (tNISListEntry*)operatorIndex__15cCircularBufferi(&mList, i);
         if (skipFlagged && (currEntry->controlBits & 2))
             continue;
         if (currEntry->scriptHandle >= 0)
@@ -1255,7 +1255,7 @@ int tNISList::SetupNextScript(int index, bool skipFlagged)
                                                                     currEntry->aiCharIndexSupport0,
                                                                     currEntry->aiCharIndexSupport1);
             else
-                currEntry->scriptHandle = cSSXScriptEngine_RequestScriptByCategory(*(void**)this, currEntry->category,
+                currEntry->scriptHandle = RequestScriptByCategory__16cSSXScriptEngine18eSSXScriptCategoryiii(*(void**)this, currEntry->category,
                         currEntry->aiCharIndexMain, currEntry->aiCharIndexSupport0, currEntry->aiCharIndexSupport1);
             if (currEntry->scriptHandle >= 0)
                 return i;
@@ -1273,17 +1273,17 @@ int tNISList::SetupNextScript(int index, bool skipFlagged)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_RemoveFromHead);
+INCLUDE_ASM("scripter/nislist", RemoveFromHead__8tNISListi);
 #ifdef SKIP_ASM
 /**
  * Removes up to @p n entries from the head of a NIS list, releasing what each one holds.
  *
- * Stops early when the buffer is empty (cCircularBuffer_IsEmpty). An entry with a handle (+0xC >= 0) releases its
- * script request (cBXScriptEngine_ReleaseRequest) or, for a video, sends the video record's music event when the video
- * engine is playing (mpNISEngine->mIsPlaying): the end event (+0x18 of the tNISList_GetVideoDBRecord record) once
- * cVidEngine_IsVideoOnLastFrame reports the video done, else the skip event (+0x14), through virtual slot 4 of the
- * bxAudio sound system (cAudioInterface_bxAudio, +0x118); then resets the video engine (cVidEngine_ResetVideoEngine).
- * Each entry is then popped (cCircularBuffer_RemoveFromHead).
+ * Stops early when the buffer is empty (cCircularBuffer::IsEmpty). An entry with a handle (+0xC >= 0) releases its
+ * script request (cBXScriptEngine::ReleaseRequest) or, for a video, sends the video record's music event when the video
+ * engine is playing (mpNISEngine->mIsPlaying): the end event (+0x18 of the tNISList::GetVideoDBRecord record) once
+ * cVidEngine::IsVideoOnLastFrame reports the video done, else the skip event (+0x14), through virtual slot 4 of the
+ * bxAudio sound system (cAudioInterface_bxAudio, +0x118); then resets the video engine (cVidEngine::ResetVideoEngine).
+ * Each entry is then popped (cCircularBuffer::RemoveFromHead).
  *
  * @param n  the number of entries to remove
  */
@@ -1293,10 +1293,10 @@ void tNISList::RemoveFromHead(int n)
         if (mList.IsEmpty() != 0) {
             return;
         }
-        tNISListEntry cmd = *(tNISListEntry*)cCircularBuffer_operatorIndex(&mList, 0);
+        tNISListEntry cmd = *(tNISListEntry*)operatorIndex__15cCircularBufferi(&mList, 0);
         if (cmd.scriptHandle >= 0) {
             if (IsVideo(&cmd) == 0) {
-                cBXScriptEngine_ReleaseRequest(*(void**)this, cmd.scriptHandle);
+                ReleaseRequest__15cBXScriptEnginei(*(void**)this, cmd.scriptHandle);
             } else {
                 if (mpNISEngine->mIsPlaying != 0) {
                     const tVideoDB* ent = GetVideoDBRecord(&cmd);
@@ -1322,14 +1322,14 @@ void tNISList::RemoveFromHead(int n)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_WaitOnPendingNextScript);
+INCLUDE_ASM("scripter/nislist", WaitOnPendingNextScript__8tNISList);
 #ifdef SKIP_ASM
 /**
  * Pauses the NIS list on loading while its pending entry (+0xBC) is still loading.
  *
- * The pending entry is still loading when its script request waits for data (cBXScriptEngine_GetRequestState returns
+ * The pending entry is still loading when its script request waits for data (cBXScriptEngine::GetRequestState returns
  * keScriptRequestState_DataPending)
- * or, for a video, it has no handle (scriptHandle < 0); then tNISList_DoPause(self, 1, 1) pauses the list. Nothing
+ * or, for a video, it has no handle (scriptHandle < 0); then tNISList::DoPause(self, 1, 1) pauses the list. Nothing
  * happens with nothing pending.
  */
 void tNISList::WaitOnPendingNextScript()
@@ -1337,11 +1337,11 @@ void tNISList::WaitOnPendingNextScript()
     int idx = mNextPendingScriptIndex;
     if (idx >= 0) {
         void* list = (char*)&mList;
-        tNISListEntry* nextEntry = cCircularBuffer_operatorIndex(list, idx);
+        tNISListEntry* nextEntry = operatorIndex__15cCircularBufferi(list, idx);
         int ok;
         if (IsVideo(nextEntry) == 0) {
-            ok = cBXScriptEngine_GetRequestState(*(void**)this,
-                               cCircularBuffer_operatorIndex(list, mNextPendingScriptIndex)->scriptHandle)
+            ok = GetRequestState__15cBXScriptEnginei(*(void**)this,
+                               operatorIndex__15cCircularBufferi(list, mNextPendingScriptIndex)->scriptHandle)
                  == keScriptRequestState_DataPending;
         } else {
             ok = nextEntry->scriptHandle < 0;
@@ -1354,20 +1354,20 @@ void tNISList::WaitOnPendingNextScript()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_CheckOnLoading);
+INCLUDE_ASM("scripter/nislist", CheckOnLoading__8tNISList);
 #ifdef SKIP_ASM
 /**
  * Moves a loading NIS list (keNISListState_Loading) to keNISListState_Ready once its head is ready.
  *
- * A head video counts as ready at once; a head script when its request state (cBXScriptEngine_GetRequestState) is
+ * A head video counts as ready at once; a head script when its request state (cBXScriptEngine::GetRequestState) is
  * keScriptRequestState_Ready.
  */
 void tNISList::CheckOnLoading()
 {
     if (mState == keNISListState_Loading) {
-        tNISListEntry* headEntry = (tNISListEntry*)((char*)cCircularBuffer_operatorIndex((char*)&mList, 0));
+        tNISListEntry* headEntry = (tNISListEntry*)((char*)operatorIndex__15cCircularBufferi((char*)&mList, 0));
         if (IsVideo(headEntry) == 0) {
-            int requestState = cBXScriptEngine_GetRequestState(*(void**)this, headEntry->scriptHandle);
+            int requestState = GetRequestState__15cBXScriptEnginei(*(void**)this, headEntry->scriptHandle);
             if (requestState == keScriptRequestState_Ready) {
                 mState = requestState;
             }
@@ -1379,11 +1379,11 @@ void tNISList::CheckOnLoading()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_PlayNextScriptOnAvailable);
+INCLUDE_ASM("scripter/nislist", PlayNextScriptOnAvailable__8tNISList);
 #ifdef SKIP_ASM
 /**
- * Plays the NIS list's next script when it is available: tNISList_WaitOnPendingNextScript first, then
- * tNISList_PlayNextScript unless the list is now paused on loading (+0xA8).
+ * Plays the NIS list's next script when it is available: tNISList::WaitOnPendingNextScript first, then
+ * tNISList::PlayNextScript unless the list is now paused on loading (+0xA8).
  */
 void tNISList::PlayNextScriptOnAvailable()
 {
@@ -1395,21 +1395,21 @@ void tNISList::PlayNextScriptOnAvailable()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_PlayNextScript);
+INCLUDE_ASM("scripter/nislist", PlayNextScript__8tNISList);
 #ifdef SKIP_ASM
-extern "C" void cSSXScriptEngine_PlayRequestScript(void* self, int val, int key, bool b, bool c);
+extern "C" void PlayRequestScript__16cSSXScriptEngineiibT3(void* self, int val, int key, bool b, bool c);
 
 
 
 /**
  * Moves a NIS list on to its pending entry, or ends the list when nothing is pending.
  *
- * With a pending entry (+0xBC > 0): clears the skip (+0xC8), drops the entries before it (tNISList_RemoveFromHead),
+ * With a pending entry (+0xBC > 0): clears the skip (+0xC8), drops the entries before it (tNISList::RemoveFromHead),
  * clears the skip position (+0xC0) and pending index, and starts the new head: a script with
- * cSSXScriptEngine_PlayRequestScript (view index +0x8, bit 3 of its control bits) and the engine's virtual slot 6
- * (cSSXScriptEngine_ForcePlayUpdate), a video with cVidEngine_PlayVideo. A running script transition (+0xB0) sets the
+ * cSSXScriptEngine::PlayRequestScript (view index +0x8, bit 3 of its control bits) and the engine's virtual slot 6
+ * (cSSXScriptEngine::ForcePlayUpdate), a video with cVidEngine::PlayVideo. A running script transition (+0xB0) sets the
  * start-transition flag (+0xAC); the next entry is set up as pending. Otherwise the list is reset without transitions
- * (tNISList_Reset) and, on the cut-scene list (+0x4), the game's fade (+0x64 of the game) gets
+ * (tNISList::Reset) and, on the cut-scene list (+0x4), the game's fade (+0x64 of the game) gets
  * cCutSceneTransitionMan_EndCutScene with the transition manager's remaining time
  * (cTransitionMan_GetTransitionTimeLeft) when a script transition was running and the manager is busy, else 0.5.
  *
@@ -1421,9 +1421,9 @@ void tNISList::PlayNextScript()
         RemoveFromHead(mNextPendingScriptIndex);
         mNumScriptsToSkipInProgress = 0;
         mNextPendingScriptIndex = -1;
-        tNISListEntry* cmd = (tNISListEntry*)cCircularBuffer_operatorIndex(&mList, 0);
+        tNISListEntry* cmd = (tNISListEntry*)operatorIndex__15cCircularBufferi(&mList, 0);
         if (IsVideo(cmd) == 0) {
-            cSSXScriptEngine_PlayRequestScript(*(void**)this, mViewIndex, cmd->scriptHandle, false,
+            PlayRequestScript__16cSSXScriptEngineiibT3(*(void**)this, mViewIndex, cmd->scriptHandle, false,
                     (cmd->controlBits >> 3) & 1);
             mpNISEngine->ForcePlayUpdate(cmd->scriptHandle);
         } else {
@@ -1451,7 +1451,7 @@ void tNISList::PlayNextScript()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_DoTransitionToNext);
+INCLUDE_ASM("scripter/nislist", DoTransitionToNext__8tNISList);
 #ifdef SKIP_ASM
 extern "C" void cTransitionMan_StartTransition(void* snd, int initiator, int transitionIn, int transitionOut,
         float inTime, float holdTime, float outTime, bool useScreenGrab, int externalTimePercentage);
@@ -1459,7 +1459,7 @@ extern "C" void cTransitionMan_StartTransitionOut(void* snd, int a1, int h, floa
 
 
 
-// The unit declares tNISList_DoTransitionToNext as void; it returns whether it handled the update.
+// The unit declares tNISList::DoTransitionToNext as void; it returns whether it handled the update.
 
 /**
  * Starts the transition from the current NIS entry into the next, or reports one already running.
@@ -1470,9 +1470,9 @@ extern "C" void cTransitionMan_StartTransitionOut(void* snd, int a1, int h, floa
  * For a script head entry it reads the next-transition record of the script header (GetSSXScriptHeader of the request's
  * player: type +0x10, colour +0x11, in/hold/out frame shorts +0x12..+0x16, 1/60 s each): keScriptTransition_CrossFade
  * is a screen grab (cTransitionMan_StartTransitionScreenGrab) with no wait, any other type a full transition
- * (cTransitionMan_StartTransition with two cSSXScriptEngine_MakeTransitionObject objects; returns 0 if none can be
+ * (cTransitionMan_StartTransition with two cSSXScriptEngine::MakeTransitionObject objects; returns 0 if none can be
  * made) whose in+hold frames go to +0xB8 (mTransitionWaitFrames). A video entry uses its video record
- * (tNISList_GetVideoDBRecord, On Tour GetVideoDBRecord) for a transition out (cTransitionMan_StartTransitionOut) or a
+ * (tNISList::GetVideoDBRecord, On Tour GetVideoDBRecord) for a transition out (cTransitionMan_StartTransitionOut) or a
  * screen grab. A positive wait sets +0xB0 and clears +0xAC.
  *
  * @return +0xB0: 1 while a script transition is running
@@ -1486,7 +1486,7 @@ int tNISList::DoTransitionToNext()
         }
         return 1;
     }
-    tNISListEntry* item = cCircularBuffer_operatorIndex(&mList.mBuffer[0], 0);
+    tNISListEntry* item = operatorIndex__15cCircularBufferi(&mList.mBuffer[0], 0);
     if (IsVideo(item) == 0) {
         tSSXScriptHeader* transitionInfo = (tSSXScriptHeader*)GetSSXScriptHeader(
             ScriptEngine->GetRequestPlayerByReqHandle(item->scriptHandle));
@@ -1496,12 +1496,12 @@ int tNISList::DoTransitionToNext()
         }
         if (transitionInfo->endFadeToTransitionFrames + transitionInfo->endHoldTransitionFrames + transitionInfo->endFadeFromTransitionFrames > 0) {
             if (transitionInfo->endTransitionType != keScriptTransition_CrossFade) {
-                int transition = cSSXScriptEngine_MakeTransitionObject(*(void**)this,
+                int transition = MakeTransitionObject__16cSSXScriptEngineii(*(void**)this,
                         transitionInfo->endTransitionType, transitionInfo->endTransitionColour);
                 if (transition == 0) {
                     return 0;
                 }
-                int transitionOut = cSSXScriptEngine_MakeTransitionObject(*(void**)this,
+                int transitionOut = MakeTransitionObject__16cSSXScriptEngineii(*(void**)this,
                         transitionInfo->endTransitionType, transitionInfo->endTransitionColour);
                 cTransitionMan_StartTransition(snd, 2, transition, transitionOut,
                         (float)transitionInfo->endFadeToTransitionFrames * (1.0f / 60.0f),
@@ -1510,7 +1510,7 @@ int tNISList::DoTransitionToNext()
                 mTransitionWaitFrames = transitionInfo->endFadeToTransitionFrames +
                         transitionInfo->endHoldTransitionFrames;
             } else {
-                int transition = cSSXScriptEngine_MakeTransitionObject(ScriptEngine, keScriptTransition_CrossFade,
+                int transition = MakeTransitionObject__16cSSXScriptEngineii(ScriptEngine, keScriptTransition_CrossFade,
                     transitionInfo->endTransitionColour);
                 cTransitionMan_StartTransitionScreenGrab(
                         snd, 2, transition, (float)transitionInfo->endFadeToTransitionFrames * (1.0f / 60.0f), 0);
@@ -1529,12 +1529,12 @@ int tNISList::DoTransitionToNext()
         }
         if (0.0f < videoInfo->transitionOutTime) {
             if (videoInfo->transitionOut != keScriptTransition_CrossFade) {
-                int transition = cSSXScriptEngine_MakeTransitionObject(*(void**)this, videoInfo->transitionOut,
+                int transition = MakeTransitionObject__16cSSXScriptEngineii(*(void**)this, videoInfo->transitionOut,
                         videoInfo->transitionColour);
                 cTransitionMan_StartTransitionOut(snd, 2, transition, videoInfo->transitionOutTime);
                 mTransitionWaitFrames = 0;
             } else {
-                int transition = cSSXScriptEngine_MakeTransitionObject(ScriptEngine, keScriptTransition_CrossFade,
+                int transition = MakeTransitionObject__16cSSXScriptEngineii(ScriptEngine, keScriptTransition_CrossFade,
                     videoInfo->transitionColour);
                 cTransitionMan_StartTransitionScreenGrab(snd, 2, transition, videoInfo->transitionOutTime, 0);
                 mTransitionWaitFrames = 0;
@@ -1546,9 +1546,9 @@ int tNISList::DoTransitionToNext()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_DoPause);
+INCLUDE_ASM("scripter/nislist", DoPause__8tNISListbT1);
 #ifdef SKIP_ASM
-// The unit declares tNISList_DoPause as returning void*; the body returns nothing. Bind by asm label.
+// The unit declares tNISList::DoPause as returning void*; the body returns nothing. Bind by asm label.
 
 /**
  * Pauses or resumes a playing NIS list, through either the pause count or the pause-on-loading flag.
@@ -1556,8 +1556,8 @@ INCLUDE_ASM("scripter/nislist", tNISList_DoPause);
  * Does nothing unless playing (3). With @p hard 0 the pause count (+0xC4) goes up or down and only the 0-to-1 or 1-to-0
  * step acts, and not while paused on loading (+0xA8). With @p hard set the pause-on-loading flag is set to @p on and
  * acts only when it changed and no counted pause is held. Acting pauses the head (a script request in states 3-5 with
- * cBXScriptEngine_PauseScript; a video with cVidEngine_PauseVideo) or resumes it (a paused request,
- * keScriptRequestState_Paused, with cBXScriptEngine_ResumeScript; a video with cVidEngine_PauseVideo), and on the
+ * cBXScriptEngine::PauseScript; a video with cVidEngine::PauseVideo) or resumes it (a paused request,
+ * keScriptRequestState_Paused, with cBXScriptEngine::ResumeScript; a video with cVidEngine::PauseVideo), and on the
  * cut-scene list (+0x4) passes the same flag to the game's cut-scene transition manager (cCutSceneTransitionMan_Pause)
  * and, when busy (+0x44), to the transition manager (cTransitionMan_PauseTransition).
  *
@@ -1599,7 +1599,7 @@ void tNISList::DoPause(bool on, bool hard)
         }
     }
     if (on) {
-        tNISListEntry* it = (tNISListEntry*)cCircularBuffer_operatorIndex(((char*)&mList), 0);
+        tNISListEntry* it = (tNISListEntry*)operatorIndex__15cCircularBufferi(((char*)&mList), 0);
         if (IsVideo(it) == 0) {
             int st = mpNISEngine->GetRequestState(it->scriptHandle);
             if (st >= keScriptRequestState_PlayPending && st <= keScriptRequestState_Paused) {
@@ -1616,7 +1616,7 @@ void tNISList::DoPause(bool on, bool hard)
             }
         }
     } else {
-        tNISListEntry* it = (tNISListEntry*)cCircularBuffer_operatorIndex(((char*)&mList), 0);
+        tNISListEntry* it = (tNISListEntry*)operatorIndex__15cCircularBufferi(((char*)&mList), 0);
         if (IsVideo(it) == 0) {
             int requestState = mpNISEngine->GetRequestState(it->scriptHandle);
             if (requestState == keScriptRequestState_Paused) {
@@ -1637,7 +1637,7 @@ void tNISList::DoPause(bool on, bool hard)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_IsVideo);
+INCLUDE_ASM("scripter/nislist", IsVideo__8tNISListP13tNISListEntry);
 #ifdef SKIP_ASM
 /**
  * Returns whether a NIS list entry is a video: its category (+0x0) is 29 or more.
@@ -1652,7 +1652,7 @@ bool tNISList::IsVideo(tNISListEntry* entry)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/nislist", tNISList_GetVideoDBRecord);
+INCLUDE_ASM("scripter/nislist", GetVideoDBRecord__8tNISListP13tNISListEntry);
 #ifdef SKIP_ASM
 struct sDmCfg7DE8 {
     unsigned int flags;

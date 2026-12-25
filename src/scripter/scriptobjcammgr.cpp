@@ -36,16 +36,16 @@
 #include "sound/audiointerface.h"
 
 #ifdef SKIP_ASM
-extern "C" void cScriptObjCameraManager_Update(cScriptObjCameraManager* slot);
-extern "C" int cScriptObjCameraManager_AddCameraObject(cScriptObjCameraManager* self, cScriptObjCamera* obj);
+extern "C" void Update__23cScriptObjCameraManager(cScriptObjCameraManager* slot);
+extern "C" int AddCameraObject__23cScriptObjCameraManagerP16cScriptObjCamera(cScriptObjCameraManager* self, cScriptObjCamera* obj);
 extern "C" int cScriptObjCameraManager_SetTransitionObject(cScriptObjCameraManager* self, void* obj);
-extern "C" void cScriptObjCameraManager_RemoveCameraObject(void* slot, void* obj);
+extern "C" void RemoveCameraObject__23cScriptObjCameraManagerP16cScriptObjCamera(void* slot, void* obj);
 tSSXHeaderCameraManager* GetSSXCameraManagerHeader(void* pPlayer);
 extern "C" void GetSSXCameraManagerFrame(void* pPlayer, tSSXFrameCameraManager* frame);
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_cScriptObjCameraManager);
+INCLUDE_ASM("scripter/scriptobjcammgr", __23cScriptObjCameraManager);
 #ifdef SKIP_ASM
 #include "object/being.h"
 #if RETAIL_VTABLES
@@ -56,10 +56,10 @@ INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_cScriptObjCamera
  * Constructs a script camera manager: a cScriptObject of type 0 plus a script entity with nine entity slots.
  *
  * Builds the cScriptObject base (type 0) and the cScriptEntity base (+0x10), constructs nine 0x14-byte slots at +0x1C
- * (cScriptEntityCamera_cScriptEntityCamera) and points each one's owner word (+0x10) at the manager, clears the two
+ * (cScriptEntityCamera::cScriptEntityCamera) and points each one's owner word (+0x10) at the manager, clears the two
  * camera object pointers (+0xD0) and the transition object (+0xD8), sets the view index (+0xF8) to -1 and resets the
- * script state with cScriptObjCameraManager_ResetScriptManagementVars (On Tour ResetScriptManagementVars). The C++ view
- * class here is named cScriptEngine_1018.
+ * script state with cScriptObjCameraManager::ResetScriptManagementVars (On Tour ResetScriptManagementVars). The C++
+ * view class here is named cScriptEngine_1018.
  */
 cScriptEngine_1018::cScriptEngine_1018() : cScriptObject_1018(0)
 {
@@ -71,7 +71,7 @@ cScriptEngine_1018::cScriptEngine_1018() : cScriptObject_1018(0)
     }
     mpTransitionObject = 0;
     mViewIndex = -1;
-    cScriptObjCameraManager_ResetScriptManagementVars(this);
+    ResetScriptManagementVars__23cScriptObjCameraManager(this);
 }
 
 // PORT: the retail names of the vtables g++ references here.
@@ -101,9 +101,9 @@ cScriptObjCameraManager::cScriptObjCameraManager() : cScriptObject(keScriptObjec
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_Update);
+INCLUDE_ASM("scripter/scriptobjcammgr", Update__23cScriptObjCameraManager);
 #ifdef SKIP_ASM
-extern "C" void cScriptObjCameraManager_SetupCameraObject(cScriptObjCameraManager* self, int a1, int a2);
+extern "C" void SetupCameraObject__23cScriptObjCameraManagerii(cScriptObjCameraManager* self, int a1, int a2);
 
 
 /**
@@ -111,8 +111,8 @@ extern "C" void cScriptObjCameraManager_SetupCameraObject(cScriptObjCameraManage
  *
  * Only while in use (mInUse > 0): copies the position (Pose.P) of the camera of view mViewIndex
  * (SSXApp->Game->ViewMan->PlayerCamera) into the focus box position (mFocusBox) and, while mpEntity is still 0, calls
- * cScriptObjCameraManager_SetupCameraObject(self, 0, 0) (On Tour SetupCameraObject). cSSXScriptEngine_Update runs it on
- * both managers every frame.
+ * cScriptObjCameraManager::SetupCameraObject(self, 0, 0) (On Tour SetupCameraObject). cSSXScriptEngine::Update runs it
+ * on both managers every frame.
  */
 void cScriptObjCameraManager::Update()
 {
@@ -127,7 +127,7 @@ void cScriptObjCameraManager::Update()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_SetViewIndex__FPvi);
+INCLUDE_ASM("scripter/scriptobjcammgr", SetViewIndex__23cScriptObjCameraManageri);
 #ifdef SKIP_ASM
 /**
  * Sets a script camera manager's view index (+0xF8).
@@ -141,7 +141,7 @@ void cScriptObjCameraManager::SetViewIndex(int val)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_GetNumScriptEntities__FPv);
+INCLUDE_ASM("scripter/scriptobjcammgr", GetNumScriptEntities__23cScriptObjCameraManager);
 #ifdef SKIP_ASM
 /**
  * Returns the number of script entities of a script camera manager: 10 (itself and its 9 entity cameras).
@@ -155,7 +155,7 @@ int cScriptObjCameraManager::GetNumScriptEntities()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_GetScriptEntity);
+INCLUDE_ASM("scripter/scriptobjcammgr", GetScriptEntity__23cScriptObjCameraManageri);
 #ifdef SKIP_ASM
 /**
  * Returns script entity @p index of a script camera manager: 0 is itself (its cScriptEntity base), 1-9 its entity
@@ -174,11 +174,11 @@ cScriptEntity* cScriptObjCameraManager::GetScriptEntity(int index)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_AddCameraObject);
+INCLUDE_ASM("scripter/scriptobjcammgr", AddCameraObject__23cScriptObjCameraManagerP16cScriptObjCamera);
 #ifdef SKIP_ASM
 /**
  * Attaches a script camera object to the camera manager: stores it in the first free of the 2 camera slots (+0xD0) and
- * sets its camera manager (cScriptObjCamera_SetCameraManager).
+ * sets its camera manager (cScriptObjCamera::SetCameraManager).
  *
  * @param obj  the script camera object
  * @return true, or false when both slots are taken
@@ -198,17 +198,17 @@ bool cScriptObjCameraManager::AddCameraObject(cScriptObjCamera* obj)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_RemoveCameraObject);
+INCLUDE_ASM("scripter/scriptobjcammgr", RemoveCameraObject__23cScriptObjCameraManagerP16cScriptObjCamera);
 #ifdef SKIP_ASM
-// PORT: the unit declares cScriptObjCameraManager_RemoveCameraObject(void*, void*) returning void; it returns found/not
-// found.
+// PORT: the unit declares cScriptObjCameraManager::RemoveCameraObject(void*, void*) returning void; it returns
+// found/not found.
 /**
  * Detaches a script camera object from the camera manager.
  *
  * Finds the camera slot (mpCameraObjects) holding an object with the same object ID (mObjID) as @p key. If the
  * manager is in use (mInUse) and that camera has an entity bound (mpCameraEntity), unbinds it
- * (cScriptObjCamera_SetCameraEntity with 0) and frees the attachment (mAttachedCameraObject) that pointed at the slot.
- * Then clears the camera's manager (cScriptObjCamera_SetCameraManager with 0) and the slot.
+ * (cScriptObjCamera::SetCameraEntity with 0) and frees the attachment (mAttachedCameraObject) that pointed at the slot.
+ * Then clears the camera's manager (cScriptObjCamera::SetCameraManager with 0) and the slot.
  *
  * @param key  the script camera object
  * @return true, or false when it was not attached
@@ -274,19 +274,19 @@ bool cScriptObjCameraManager::SetTransitionObject(void* obj)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_OnStartObjectUse);
+INCLUDE_ASM("scripter/scriptobjcammgr", OnStartObjectUse__23cScriptObjCameraManageri);
 #ifdef SKIP_ASM
-extern "C" void cScriptObjCameraManager_ResetScriptManagementVars(void* self);
+extern "C" void ResetScriptManagementVars__23cScriptObjCameraManager(void* self);
 // PORT: these two are declared (void*) but called with a second argument.
 
 /**
  * Takes a script camera manager into use for a player: reserves it, resets its state and adds its focus box when that
  * player is playing the NIS.
  *
- * Marks the object reserved for the player in the script database (cScriptDatabaseObject_MarkObjectAsReserved on
- * cScriptDatabaseObject_GetDatabaseObject(), On Tour MarkObjectAsReserved) and resets the management state
- * (cScriptObjCameraManager_ResetScriptManagementVars). When cSSXScriptEngine_IsPlayingNISListPlayer accepts the
- * player's script player (cBXScriptEngine_GetRequestPlayerByPlayerID__FPv) it adds the focus box (+0x100) to the AI's
+ * Marks the object reserved for the player in the script database (cScriptDatabaseObject::MarkObjectAsReserved on
+ * cScriptDatabaseObject::GetDatabaseObject(), On Tour MarkObjectAsReserved) and resets the management state
+ * (cScriptObjCameraManager::ResetScriptManagementVars). When cSSXScriptEngine::IsPlayingNISListPlayer accepts the
+ * player's script player (cBXScriptEngine::GetRequestPlayerByPlayerID) it adds the focus box (+0x100) to the AI's
  * focus manager (cFocusMan::addbox, On Tour cFocusMan::addbox, on AI +0xA4) and sets the focus-box flag (+0x110). Ends
  * with the base cScriptObject::OnStartObjectUse (one more use).
  *
@@ -305,20 +305,20 @@ void cScriptObjCameraManager::OnStartObjectUse(int val)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_OnEndObjectUse);
+INCLUDE_ASM("scripter/scriptobjcammgr", OnEndObjectUse__23cScriptObjCameraManageri);
 #ifdef SKIP_ASM
 extern "C" void removebox__9cFocusManP9cFocusBox(void* a, void* b, void* c);
 
 /**
  * Releases a script camera manager: unreserves it, detaches its cameras and transition and removes its focus box.
  *
- * Unreserves the object in the script database (cScriptDatabaseObject_MarkObjectAsUnreserved on
- * cScriptDatabaseObject_GetDatabaseObject(), On Tour MarkObjectAsUnreserved), clears the camera entity
- * (cScriptObjCamera_SetCameraEntity, On Tour cScriptObjCamera::SetCameraEntity) of each attached camera (indices in
+ * Unreserves the object in the script database (cScriptDatabaseObject::MarkObjectAsUnreserved on
+ * cScriptDatabaseObject::GetDatabaseObject(), On Tour MarkObjectAsUnreserved), clears the camera entity
+ * (cScriptObjCamera::SetCameraEntity, On Tour cScriptObjCamera::SetCameraEntity) of each attached camera (indices in
  * mAttachedCameraObject into mpCameraObjects) and sets its index to -1, resets the transition object
  * (mpTransitionObject) with SetTransition(-1, Num, 0.0, 0.0, 0.0, 0.0), removes the focus box (mFocusBox) from the AI's focus manager when it was added
  * (mUseFocusBox; cFocusMan::removebox, On Tour cFocusMan::removebox), resets the state
- * (cScriptObjCameraManager_ResetScriptManagementVars) and drops one use (the base cScriptObject::OnEndObjectUse).
+ * (cScriptObjCameraManager::ResetScriptManagementVars) and drops one use (the base cScriptObject::OnEndObjectUse).
  *
  * @param playerID  the player ID
  */
@@ -346,20 +346,20 @@ void cScriptObjCameraManager::OnEndObjectUse(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_OnInSeqKeyEvent);
+INCLUDE_ASM("scripter/scriptobjcammgr", OnInSeqKeyEvent__23cScriptObjCameraManagerP19cScriptPlayerEntityifi);
 #ifdef SKIP_ASM
-extern "C" void cScriptObjCameraManager_DoCameraTransition(cScriptObjCameraManager* self, tSSXFrameCameraManager* frame,
+extern "C" void DoCameraTransition__23cScriptObjCameraManagerP22tSSXFrameCameraManagerf(cScriptObjCameraManager* self, tSSXFrameCameraManager* frame,
                                                           float t);
 
 /**
  * Handles an in-sequence key event for the camera manager: starts camera transitions and releases unused tracks.
  *
  * Does nothing unless @p flags has bit 4 or 8. Reads the manager frame (GetSSXCameraManagerFrame: active camera count,
- * list). - Bit 4: starts the transition to the first active camera (cScriptObjCameraManager_DoCameraTransition), except
- * that with music sync on (the header's musicSync, GetSSXCameraManagerHeader), 2 or more active cameras, no beat yet
- * (mBeatOccurred) and that camera's transition-in 8, it only marks a cut as pending on the beat (mCutOnBeat). - Bit 8:
- * with no active cameras, stops the transition object (mpTransitionObject;
- * SetTransition, transition Num) and releases both tracks (cScriptObjCameraManager_SetupCameraObject
+ * list). - Bit 4: starts the transition to the first active camera (cScriptObjCameraManager::DoCameraTransition),
+ * except that with music sync on (the header's musicSync, GetSSXCameraManagerHeader), 2 or more active cameras, no beat
+ * yet (mBeatOccurred) and that camera's transition-in 8, it only marks a cut as pending on the beat (mCutOnBeat). - Bit
+ * 8: with no active cameras, stops the transition object (mpTransitionObject;
+ * SetTransition, transition Num) and releases both tracks (cScriptObjCameraManager::SetupCameraObject
  * with 9). Otherwise runs a pending cut and clears it, then releases each track no active camera uses.
  *
  * @param obj  the InSeq player entity
@@ -418,9 +418,9 @@ void cScriptObjCameraManager::OnInSeqKeyEvent(cScriptPlayerEntity* obj, int type
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_OnInSeqUpdate);
+INCLUDE_ASM("scripter/scriptobjcammgr", OnInSeqUpdate__23cScriptObjCameraManagerP19cScriptPlayerEntityiffi);
 #ifdef SKIP_ASM
-extern "C" int cScriptObjCameraManager_GetCameraObjectByTrack(cScriptObjCameraManager* self, int i);
+extern "C" int GetCameraObjectByTrack__23cScriptObjCameraManageri(cScriptObjCameraManager* self, int i);
 
 /**
  * Updates the camera manager for this frame: tracks the music beat and advances the running camera transition.
@@ -428,7 +428,7 @@ extern "C" int cScriptObjCameraManager_GetCameraObjectByTrack(cScriptObjCameraMa
  * With music sync on (the header's musicSync, GetSSXCameraManagerHeader): clears the beat flag (mBeatOccurred); when
  * the audio's song plays (MusicSys.mSongPlaying) the beat time left (cMusicSys_GetTimeToNextBeat) rising above the last value
  * (mLastBeatTimeLeft) is a beat: the flag is set and a pending cut (mCutOnBeat) runs now
- * (cScriptObjCameraManager_DoCameraTransition). The value is stored in mLastBeatTimeLeft. Without a song the beat flag
+ * (cScriptObjCameraManager::DoCameraTransition). The value is stored in mLastBeatTimeLeft. Without a song the beat flag
  * is just set.
  *
  * Then, with active cameras and a transition running (mInTransition), by the first camera's transition-in
@@ -436,7 +436,7 @@ extern "C" int cScriptObjCameraManager_GetCameraObjectByTrack(cScriptObjCameraMa
  * its track's camera gets weight (frame - start) / overlap frames and the other track's camera the rest; the transition
  * ends after start + overlap, or at once when the other track has no camera. - Fade .. WipeCircle: advances the
  * transition object
- * (cScriptObjTransition_Update) by @p dt, ending when it is no longer in use (mInUse); until then, and before start +
+ * (cScriptObjTransition::Update) by @p dt, ending when it is no longer in use (mInUse); until then, and before start +
  * overlap, the other camera keeps weight 1 and this one 0; after, this one gets 1. - CrossFade: advances the transition
  * object as above. Cut: nothing.
  *
@@ -534,11 +534,11 @@ void cScriptObjCameraManager::OnInSeqUpdate(cScriptPlayerEntity* obj, int type, 
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_IsMatchingEntity);
+INCLUDE_ASM("scripter/scriptobjcammgr", IsMatchingEntity__23cScriptObjCameraManagerP19cScriptPlayerEntityi);
 #ifdef SKIP_ASM
 /**
  * Returns whether the camera manager takes an InSeq entity: entity type 4 whose script setup info
- * (cSSXScriptEngine_GetScriptSetupInfo for the entity's player, mpOwner) has this manager's view index (mViewIndex) as
+ * (cSSXScriptEngine::GetScriptSetupInfo for the entity's player, mpOwner) has this manager's view index (mViewIndex) as
  * its viewIndex.
  *
  * @param entity  the InSeq player entity
@@ -556,7 +556,7 @@ bool cScriptObjCameraManager::IsMatchingEntity(cScriptPlayerEntity* entity, int 
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_ResetScriptManagementVars);
+INCLUDE_ASM("scripter/scriptobjcammgr", ResetScriptManagementVars__23cScriptObjCameraManager);
 #ifdef SKIP_ASM
 /**
  * Resets a script camera manager's per-script state: no attached cameras, no transition or beat, no focus box.
@@ -586,7 +586,7 @@ void cScriptObjCameraManager::ResetScriptManagementVars()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_SetupCameraObject);
+INCLUDE_ASM("scripter/scriptobjcammgr", SetupCameraObject__23cScriptObjCameraManagerii);
 #ifdef SKIP_ASM
 /**
  * Points the camera of track @p ch at the playing entity camera of subtype @p anim, or releases the track for
@@ -594,9 +594,9 @@ INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_SetupCameraObjec
  *
  * A track without a camera (mAttachedCameraObject holds -1) takes the first camera object (mpCameraObjects) not in use
  * (mInUse); with none free, or for kCameraSubType_None, nothing happens. kCameraSubType_None unbinds the camera's
- * entity (cScriptObjCamera_SetCameraEntity with 0) and frees the track. Otherwise, unless the camera already shows that
- * subtype (its entity's mSubType), the first of the 9 entity cameras (mEntityCameras) that is playing
- * (cScriptEntity_IsPlaying) with subtype @p anim is bound (cScriptObjCamera_SetCameraEntity); when none is, the track
+ * entity (cScriptObjCamera::SetCameraEntity with 0) and frees the track. Otherwise, unless the camera already shows
+ * that subtype (its entity's mSubType), the first of the 9 entity cameras (mEntityCameras) that is playing
+ * (cScriptEntity::IsPlaying) with subtype @p anim is bound (cScriptObjCamera::SetCameraEntity); when none is, the track
  * stays as it was.
  *
  * @param ch  the track index (0 or 1)
@@ -643,7 +643,7 @@ void cScriptObjCameraManager::SetupCameraObject(int ch, int anim)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_GetCameraObjectByTrack);
+INCLUDE_ASM("scripter/scriptobjcammgr", GetCameraObjectByTrack__23cScriptObjCameraManageri);
 #ifdef SKIP_ASM
 /**
  * Returns the camera object attached to track @p i: the camera slot (+0xD0) named by the track's attachment (+0xDC).
@@ -662,20 +662,20 @@ cScriptObjCamera* cScriptObjCameraManager::GetCameraObjectByTrack(int i)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cScriptObjCameraManager_DoCameraTransition);
+INCLUDE_ASM("scripter/scriptobjcammgr", DoCameraTransition__23cScriptObjCameraManagerP22tSSXFrameCameraManagerf);
 #ifdef SKIP_ASM
-// PORT: cScriptObjCameraManager_GetCameraObjectByTrack is defined returning int, but it returns a pointer here; bound
+// PORT: cScriptObjCameraManager::GetCameraObjectByTrack is defined returning int, but it returns a pointer here; bound
 // by asm label.
 
 /**
  * Starts the camera transition to the first active camera of a camera-manager frame.
  *
  * For the other track: with a transition-in of 7 or more its camera is released
- * (cScriptObjCameraManager_SetupCameraObject with 9), else its camera's weight is set to 0. The camera's own track is
- * set up for its value (cScriptObjCameraManager_SetupCameraObject). The in-transition flag (mInTransition) is then set
+ * (cScriptObjCameraManager::SetupCameraObject with 9), else its camera's weight is set to 0. The camera's own track is
+ * set up for its value (cScriptObjCameraManager::SetupCameraObject). The in-transition flag (mInTransition) is then set
  * unless the transition-in is 8 (cut) or the overlap is 0 frames. For 7 and 9 the transition object
  * (mpTransitionObject) gets SetTransition, and for 1-6 the SetTransition overload with the colour, out and hold
- * frames, with the player using the manager's entity (cScriptDatabaseObject_GetPlayerIDByEntity)
+ * frames, with the player using the manager's entity (cScriptDatabaseObject::GetPlayerIDByEntity)
  * and the frames since start; with no transition object the flag is cleared. 0 (blend) needs no object.
  *
  * @param frame  the camera-manager frame (active camera count, active camera list)
@@ -737,7 +737,7 @@ void cScriptObjCameraManager::DoCameraTransition(tSSXFrameCameraManager* frame, 
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcammgr", cBXScriptEngine_cBXScriptEngine);
+INCLUDE_ASM("scripter/scriptobjcammgr", __15cBXScriptEngine);
 #ifdef SKIP_ASM
 /**
  * Constructs the base script engine: database part, vtables, global instance pointer, empty script database.

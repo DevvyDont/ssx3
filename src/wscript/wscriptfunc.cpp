@@ -1935,10 +1935,10 @@ CHECK_SIZE(tNISData, 0xC);
  * Script function (gLunoCFunctions[36]): queues or plays an in-game cinematic (NIS) through the script engine.
  *
  * Cmd kNISCmd_QueueScript adds the NIS whose script hash is ScriptId to list 0
- * (cSSXScriptEngine_AddToNISListByScriptHashID, mode 3) and readies the list (cSSXScriptEngine_ReadyNISList);
+ * (cSSXScriptEngine::AddToNISListByScriptHashID, mode 3) and readies the list (cSSXScriptEngine::ReadyNISList);
  * kNISCmd_QueueCategory adds the NIS of script category ScriptId instead
  * (cSSXScriptEngine_AddToNISListByScriptCategory) and readies it; kNISCmd_Play plays list 0
- * (cSSXScriptEngine_PlayNISList). Other values do nothing.
+ * (cSSXScriptEngine::PlayNISList). Other values do nothing.
  *
  * @param numArgs  the number of script arguments
  * @param params  the script arguments (each: field index, value, value type)

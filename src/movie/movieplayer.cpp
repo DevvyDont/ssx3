@@ -26,7 +26,7 @@ INCLUDE_ASM("movie/movieplayer", SetDefaults__17tMoviePlayOptions);
  * Fills a movie play-options block with its defaults: play speed (+0x20) 1.0, draw layer (+0x1C) 31, and every other
  * word (video file +0x0, audio file +0x4, flags +0x8..+0x14, memory type +0x18) 0.
  *
- * Callers (cVidEngine_ReadyVideo, cRealFE's movie start, the rewards video player) fill it in before
+ * Callers (cVidEngine::ReadyVideo, cRealFE's movie start, the rewards video player) fill it in before
  * cMoviePlayer::init.
  */
 void tMoviePlayOptions::SetDefaults()

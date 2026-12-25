@@ -6,8 +6,8 @@
 // an entity of type 7 (IsMatchingEntity) it runs the frame's world-script functions (and remembers each one's abort
 // script, run by OnEndObjectUse), switches the render-state flag, sends music and speech events, and starts / stops up
 // to 4 script sounds from the script's sound bank. One instance: cSSXScriptEngine::mObjectEvent (+0x92C,
-// scripter/ssxscriptengine.h), built by the engine ctor with cScriptObjEvent_cScriptObjEvent; Update runs every frame
-// from cSSXScriptEngine_Update.
+// scripter/ssxscriptengine.h), built by the engine ctor with cScriptObjEvent::cScriptObjEvent; Update runs every frame
+// from cSSXScriptEngine::Update.
 // EA's header is d:/ssx/code/source/scripter/scriptobjevent.h (July 2003 preview assert strings; scriptobjevent.cpp
 // too). Retail methods: scripter/scriptobjevent (0x002805B8 ctor .. 0x00281000 ScriptSoundIDToGameSoundInfo) and
 // scripter/all_in_one_scripter (0x00284950 dtor, 0x002849B8 GetNumScriptEntities, 0x002849C0 GetScriptEntity).
@@ -19,9 +19,9 @@
 // (scripter/scriptobjrider.h) and [P] the July 2003 preview's tables (_vt$15cScriptObjEvent and
 // _vt$15cScriptObjEvent$13cScriptObject):
 //   cScriptEntity (scripter/scriptentity.h, 0xC) at 0x00, the primary base: vptr 0x00 = cScriptObjEvent_vtbl
-//                 (0x00482260, 5 slots: 1/2 cScriptEntity_OnInSeqLock / OnInSeqRelease,
-//                 3 cScriptObjEvent_OnInSeqKeyEvent, 4 cScriptEntity_OnInSeqUpdate,
-//                 5 cScriptObjEvent_IsMatchingEntity);
+//                 (0x00482260, 5 slots: 1/2 cScriptEntity::OnInSeqLock / OnInSeqRelease,
+//                 3 cScriptObjEvent::OnInSeqKeyEvent, 4 cScriptEntity::OnInSeqUpdate,
+//                 5 cScriptObjEvent::IsMatchingEntity);
 //   cScriptObject (scripter/scriptobj.h, 0x10) at 0x0C: vptr 0x18 = cScriptObjEvent_cScriptObject_vtbl (1 the dtor,
 //                 2/3 cScriptObject_Pause/ResumeObjScript, 4 OnStartObjectUse, 5 OnEndObjectUse,
 //                 6 GetNumScriptEntities, 7 GetScriptEntity; slots 1 and 4-7 carry delta -0xC, so they get the whole
@@ -29,7 +29,7 @@
 //
 // A real C++ class with real multiple inheritance (`#pragma interface`: no unit emits its vtables; the equates after
 // the class bind g++'s names to the retail tables). Evidence tags:
-//   [R] retail ctor cScriptObjEvent_cScriptObjEvent and dtor _$_15cScriptObjEvent;
+//   [R] retail ctor cScriptObjEvent::cScriptObjEvent and dtor _$_15cScriptObjEvent;
 //   [P] tools/layout_xlate.py pairs the preview's dtor with retail's (0x0 and 0x18 unchanged); no inline accessors;
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (cScriptObjEvent 0xF8: mAbortWorldScripts 0x1C, mSounds 0xBC, mNumAbortWorldScripts 0xEC,
@@ -193,24 +193,22 @@ struct cScriptObjEvent : public cScriptEntity, public cScriptObject {
                                                  //      OnInSeqKeyEvent sets 1 on speech event 16; Update tests and clears
                                                  //      it (then cSpeechSys_CanTakeSpeech decides cSSXScriptEngine_SkipNISListScripts)
     tScriptSoundBankInfo* mpSoundBankInfo;       // 0xF8 [O] (On Tour 0xF4); [R] ctor 0; [U] OnStartObjectUse binds the
-                                                 //      script's bank (cSSXScriptEngine_GetSoundBankInfo__FPv), OnEndObjectUse
+                                                 //      script's bank (cSSXScriptEngine::GetSoundBankInfo), OnEndObjectUse
                                                  //      clears it, ScriptSoundIDToGameSoundInfo reads its bankNum (+0x4)
 
     // Methods ([O] On Tour's names and parameters), each bound to its retail symbol by an asm label; the overrides of
     // the two bases' slots.
-    cScriptObjEvent() __asm__("cScriptObjEvent_cScriptObjEvent");
+    cScriptObjEvent() __asm__("__15cScriptObjEvent");
     virtual ~cScriptObjEvent();                                              // cScriptObject 1 (_$_15cScriptObjEvent)
-    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
-        __asm__("cScriptObjEvent_OnInSeqKeyEvent");                             // cScriptEntity 3
-    virtual bool IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
-        __asm__("cScriptObjEvent_IsMatchingEntity");                            // cScriptEntity 5
-    virtual void OnStartObjectUse(int playerID) __asm__("cScriptObjEvent_OnStartObjectUse");     // cScriptObject 4
-    virtual void OnEndObjectUse(int playerID) __asm__("cScriptObjEvent_OnEndObjectUse");         // cScriptObject 5
-    virtual int GetNumScriptEntities() __asm__("cScriptObjEvent_GetNumScriptEntities");         // cScriptObject 6
-    virtual cScriptEntity* GetScriptEntity(int index) __asm__("cScriptObjEvent_GetScriptEntity"); // cScriptObject 7
-    void Update() __asm__("cScriptObjEvent_Update");
-    void ScriptSoundIDToGameSoundInfo(int scriptSoundId, int& gameSoundIndex, int& gameSoundBankId)
-        __asm__("cScriptObjEvent_ScriptSoundIDToGameSoundInfo__FPviT0T0");
+    // cScriptEntity 3
+    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits);
+    virtual bool IsMatchingEntity(cScriptPlayerEntity* pEntity, int type);                            // cScriptEntity 5
+    virtual void OnStartObjectUse(int playerID);     // cScriptObject 4
+    virtual void OnEndObjectUse(int playerID);         // cScriptObject 5
+    virtual int GetNumScriptEntities();         // cScriptObject 6
+    virtual cScriptEntity* GetScriptEntity(int index); // cScriptObject 7
+    void Update();
+    void ScriptSoundIDToGameSoundInfo(int scriptSoundId, int& gameSoundIndex, int& gameSoundBankId);
 };
 
 CHECK_OFFSET(cScriptObjEvent, mAbortWorldScripts, 0x1C);

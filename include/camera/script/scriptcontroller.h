@@ -53,8 +53,8 @@ struct cScriptCameraController : public cCameraController {
                                     //      [U] addCamera sets 1; removeCamera works only while set and clears it
                                     //      when the algorithm list empties
     cScriptObjCamera** ScriptObj;   // 0x1C [O]; [R] ctor: operator new(8, "ScriptObjCamArray"), then 2 x
-                                    //      cScriptObjCamera_cScriptObjCamera(cMemMan_alloc(0x80, "ScriptObjCam"),
-                                    //      viewIndex) + cScriptObject_InitScriptObject; [U] the dtor deinitialises and
+                                    //      cScriptObjCamera::cScriptObjCamera(cMemMan_alloc(0x80, "ScriptObjCam"),
+                                    //      viewIndex) + cScriptObject::InitScriptObject; [U] the dtor deinitialises and
                                     //      deletes both, then frees the array
 
     // Methods bound to their retail symbols by asm labels; the virtuals in cScriptCameraController_vtbl's slot order

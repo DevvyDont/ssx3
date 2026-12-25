@@ -59,7 +59,7 @@ struct tNISList;
 // One script data bank (On Tour struct tSSXScriptBankInfo, 0x10; retail clears it with tSSXScriptBankInfo_Clear).
 // The hive script tables (On Tour, both 2 variants: the file stores offsets, InitOnce / ProcessAsyncLoadTrackTableComplete
 // turn them into pointers in place).
-// tSSXHiveScriptMaster (0xC): one script of the master table. [U] cSSXScriptEngine_RequestScriptByHashID compares
+// tSSXHiveScriptMaster (0xC): one script of the master table. [U] cSSXScriptEngine::RequestScriptByHashID compares
 // hashID (+0x4) while walking mpMasterTable 0xC apart (view sEnt_002796B8).
 union tSSXHiveScriptNameDebug {
     const char* pScriptName;        // [O]
@@ -90,7 +90,7 @@ CHECK_OFFSET(tSSXHiveScriptMasterTableHeader, masterTableStart, 0x4);
 CHECK_SIZE(tSSXHiveScriptMasterTableHeader, 0x10);
 
 // tSSXHiveScriptFilter (0x30): one script of a category with its 21 character filters; tSSXHiveScriptFilterCategory
-// (0x8): a category's count and script list. [U] cSSXScriptEngine_GetScriptFromCategory indexes mpCategoryFilterTable
+// (0x8): a category's count and script list. [U] cSSXScriptEngine::GetScriptFromCategory indexes mpCategoryFilterTable
 // 8 apart and the scripts 0x30 apart (views sCategory_27B0C0, sScript_27B0C0).
 struct tSSXHiveScriptFilter {
     int scriptIndex;                // 0x00 [O]
@@ -128,7 +128,7 @@ CHECK_OFFSET(tSSXHiveScriptFilterTableHeader, scriptFilterCategoryStart, 0x4);
 CHECK_SIZE(tSSXHiveScriptFilterTableHeader, 0xC);
 
 // tSSXScriptHeader (0x20): the SSX header at the start of a script's data (GetSSXScriptHeader). [U]
-// tNISList_DoTransitionToNext reads the end transition (+0x10 type, +0x11 colour, +0x12 / +0x14 / +0x16 frames;
+// tNISList::DoTransitionToNext reads the end transition (+0x10 type, +0x11 colour, +0x12 / +0x14 / +0x16 frames;
 // view sDmFade_7980).
 struct tSSXScriptHeader {
     signed char isTransport;        // 0x00 [O]
@@ -165,10 +165,10 @@ CHECK_OFFSET(tSSXScriptHeader, bankNum, 0x1C);
 CHECK_SIZE(tSSXScriptHeader, 0x20);
 
 // tSSXScriptSetupInfo (0x10): a script request's cast and view (On Tour tSSXScriptSetupInfo; same layout). [U]
-// cSSXScriptEngine_RequestScriptByCategory fills the three AI indexes from its parameters of the same names;
-// cSSXScriptEngine_GetSubjectRider reads them for subjects 0..2 (a negative index = no rider);
+// cSSXScriptEngine::RequestScriptByCategory fills the three AI indexes from its parameters of the same names;
+// cSSXScriptEngine::GetSubjectRider reads them for subjects 0..2 (a negative index = no rider);
 // cSSXScriptEngine_ReleaseScriptSetupInfo sets all four words to -1; PlayRequestScript stores the view index and
-// cScriptObjCameraManager_IsMatchingEntity compares it.
+// cScriptObjCameraManager::IsMatchingEntity compares it.
 struct tSSXScriptSetupInfo {
     int mainCharAIIndex;            // 0x0 [O]; [U] subject 0
     int supportChar0AIIndex;        // 0x4 [O]; [U] subject 1
@@ -206,11 +206,11 @@ CHECK_SIZE(tSSXScriptSetupInfoLinked, 0x14);
 // hideIllegalBoltOn, isRidingBoard) is in 0x2..0x7, in On Tour's order (the character mask is a short at 0x2; On
 // Tour's is 64-bit at 0x8). Laid out through the last member retail reads.
 struct tSSXHeaderActor {
-    signed char role;               // 0x00 [O]; [U] cSSXScriptEngine_OnStartScript maps it to a character slot through
+    signed char role;               // 0x00 [O]; [U] cSSXScriptEngine::OnStartScript maps it to a character slot through
                                     //      kRoleToFilterEnumMappingTable (view sScriptOpt_9A70 slot)
-    signed char anchorPos;          // 0x01 [O]; [U] cScriptObjRider_OnStartObjectUse passes it to GetAnchorOrientation
+    signed char anchorPos;          // 0x01 [O]; [U] cScriptObjRider::OnStartObjectUse passes it to GetAnchorOrientation
     short character;                // 0x02 [O] character (the 64-bit character mask at 0x8 there); [U]
-                                    //      cSSXScriptEngine_OnStartScript: 0 or a mask that meets the free
+                                    //      cSSXScriptEngine::OnStartScript: 0 or a mask that meets the free
                                     //      characters' flags picks the variation (view sScriptOpt_9A70 mask)
     signed char hidden;             // 0x04 [O] (0x10 there); [U] cRider::OnStartObjectUse: mHiddenNIS = hidden != 0
     signed char scriptEndLocation;  // 0x05 [O] (0x11 there; On Tour order hidden, scriptEndLocation, hideIllegalBoltOn,
@@ -279,7 +279,7 @@ CHECK_SIZE(tTagCustomSound, 0x4);
 
 // A speech event's custom tag (On Tour struct tTagCustomSpeechEvent, 0x4).
 struct tTagCustomSpeechEvent {
-    signed char subject;            // 0x0 [O]; [U] OnInSeqKeyEvent: cSSXScriptEngine_GetSubjectRider's subject
+    signed char subject;            // 0x0 [O]; [U] OnInSeqKeyEvent: cSSXScriptEngine::GetSubjectRider's subject
     signed char padding[3];         // 0x1 [O]
 };
 
@@ -347,11 +347,11 @@ CHECK_OFFSET(tSSXFrameGameStateManager, pGameStateList, 0x04);
 CHECK_SIZE(tSSXFrameGameStateManager, 0x8);
 
 // The custom data of a camera-manager cut (On Tour struct tTagCustomActiveCamera, 0x8). [U]
-// cScriptObjCameraManager_DoCameraTransition hands the four values to the transition object; OnInSeqKeyEvent and
+// cScriptObjCameraManager::DoCameraTransition hands the four values to the transition object; OnInSeqKeyEvent and
 // OnInSeqUpdate switch on transitionIn.
 struct tTagCustomActiveCamera {
-    signed char transitionIn;       // 0x0 [O]; [U] 0 blend, 1-6 cScriptObjTransition_SetTransition1, 7 and up
-                                    //     cScriptObjTransition_SetTransition, 8 cut
+    signed char transitionIn;       // 0x0 [O]; [U] 0 blend, 1-6 cScriptObjTransition::SetTransition, 7 and up
+                                    //     cScriptObjTransition::SetTransition, 8 cut
     signed char transitionColour;   // 0x1 [O]; [U] DoCameraTransition passes it to SetTransition1
     short transitionHoldFrames;     // 0x2 [O]; [U] DoCameraTransition: SetTransition1's hold time (as float)
     short transitionOutFrames;      // 0x4 [O]; [U] DoCameraTransition: SetTransition1's out time (as float)
@@ -403,7 +403,7 @@ CHECK_SIZE(tSSXHeaderCameraManager, 0x4);
 // tSSXHeaderCameraAlgorithmic (0x20): the SSX header of an algorithmic camera entity's script data
 // (GetSSXCameraAlgorithmicHeader; On Tour tSSXHeaderCameraAlgorithmic, same offsets). [U]
 // cScriptObjCamera_CalculateBaseTransform_SE reads the three rotations (degrees) at On Tour's offsets;
-// cScriptEntityCamera_OnInSeqLock reads the sub type at +0x1C (src/scripter/scriptentitycam.cpp).
+// cScriptEntityCamera::OnInSeqLock reads the sub type at +0x1C (src/scripter/scriptentitycam.cpp).
 struct tSSXHeaderCameraAlgorithmic {
     float nearPlane;                // 0x00 [O]; [U] cScriptRelativeAlgorithm::snap / _update: Near
     float farPlane;                 // 0x04 [O]; [U] ditto: Far
@@ -413,7 +413,7 @@ struct tSSXHeaderCameraAlgorithmic {
     float stickiness;               // 0x14 [O]; [U] cScriptRelativeAlgorithm::update: blend weight of the ideal place
     float maxSpeed;                 // 0x18 [O]; [U] cScriptRelativeAlgorithm::update: the per-second step cap
     signed char subType;            // 0x1C [O]; [U] OnInSeqLock: mSubType = this byte (entity type 3)
-    signed char subject;            // 0x1D [O]; [U] snap / update: cSSXScriptEngine_GetSubjectRider's subject
+    signed char subject;            // 0x1D [O]; [U] snap / update: cSSXScriptEngine::GetSubjectRider's subject
     signed char areAnglesWorldRelative; // 0x1E [O]; [U] snap / update: 0 = angles follow the rider's front row
     signed char unk_01F;            // 0x1F [O] padding
 };
@@ -444,7 +444,7 @@ struct tSSXHeaderCameraManual {
     float baseRotY;                 // 0x18 [O]; [U] ditto: ry
     float baseRotX;                 // 0x1C [O]; [U] ditto: rx
     signed char anchorPos;          // 0x20 [O]; [U] ditto: the anchor (cSSXScriptEngine_GetAnchorOrientation)
-    signed char subType;            // 0x21 [O]; [U] cScriptEntityCamera_OnInSeqLock: mSubType = this byte
+    signed char subType;            // 0x21 [O]; [U] cScriptEntityCamera::OnInSeqLock: mSubType = this byte
     signed char padding[2];         // 0x22 [O]
 };
 
@@ -462,7 +462,7 @@ struct tSSXHeaderCameraTarget {
     float baseRotY;                 // 0x18 [O]; [U] ditto: ry
     float baseRotX;                 // 0x1C [O]; [U] ditto: rx
     signed char anchorPos;          // 0x20 [O]; [U] ditto: the anchor (cSSXScriptEngine_GetAnchorOrientation)
-    signed char subType;            // 0x21 [O]; [U] cScriptEntityCamera_OnInSeqLock: mSubType = this byte
+    signed char subType;            // 0x21 [O]; [U] cScriptEntityCamera::OnInSeqLock: mSubType = this byte
     signed char areAnglesWorldRelative; // 0x22 [O]
     signed char padding;            // 0x23 [O]
 };
@@ -481,7 +481,7 @@ struct tSSXHeaderCameraSubject {
     float baseRotY;                 // 0x18 [O]; [U] ditto: ry
     float baseRotX;                 // 0x1C [O]; [U] ditto: rx
     signed char anchorPos;          // 0x20 [O]; [U] ditto: the anchor (cSSXScriptEngine_GetAnchorOrientation)
-    signed char subType;            // 0x21 [O]; [U] cScriptEntityCamera_OnInSeqLock: mSubType = this byte
+    signed char subType;            // 0x21 [O]; [U] cScriptEntityCamera::OnInSeqLock: mSubType = this byte
     signed char subject;            // 0x22 [O]
     signed char padding;            // 0x23 [O]
 };
@@ -492,10 +492,10 @@ CHECK_SIZE(tSSXHeaderCameraSubject, 0x24);
 
 // An SSX script entity's type (tInSeqEntityHeader::type, cScriptPlayerEntity::GetType). Names ours (On Tour's DWARF has
 // no such enum). [U] the camera code picks the header getter by it: 0 GetSSXCameraManualHeader, 1 ...TargetHeader,
-// 2 ...SubjectHeader, 3 ...AlgorithmicHeader (cScriptEntityCamera_OnInSeqLock, cScriptCameraController::addCamera,
-// cScriptObjCamera_CalculateBaseTransform_SE); cScriptObjCameraManager_IsMatchingEntity takes only type 4; the role
-// filter reads type 5 with GetSSXActorHeader1; cScriptObjGS_IsMatchingEntity takes 6 and
-// cScriptObjEvent_IsMatchingEntity 7. The header getters' retail order (camera manual, target, subject,
+// 2 ...SubjectHeader, 3 ...AlgorithmicHeader (cScriptEntityCamera::OnInSeqLock, cScriptCameraController::addCamera,
+// cScriptObjCamera_CalculateBaseTransform_SE); cScriptObjCameraManager::IsMatchingEntity takes only type 4; the role
+// filter reads type 5 with GetSSXActorHeader1; cScriptObjGS::IsMatchingEntity takes 6 and
+// cScriptObjEvent::IsMatchingEntity 7. The header getters' retail order (camera manual, target, subject,
 // algorithmic, manager, actor, then the game state manager and game event frames) agrees.
 enum eSSXEntityType {
     keSSXEntityType_CameraManual = 0,
@@ -582,18 +582,18 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
     // 0x000 cBXScriptEngine (scripter/bxscriptengine.h): cScriptDatabaseObject's data, the primary vptr at 0x2A8
     //       (cSSXScriptEngine_vtbl, over _vt$15cBXScriptEngine), the cInSeqComm vptr at 0x2AC
     //       (cSSXScriptEngine_cInSeqComm_vtbl; SetupBXEngine hands that sub-object to cInSeq::cInSeq), then 0x2B0
-    //       mpScriptDatabase .. 0x2C0 mScriptRequests[16]; [R] the ctor's cBXScriptEngine_cBXScriptEngine(self)
+    //       mpScriptDatabase .. 0x2C0 mScriptRequests[16]; [R] the ctor's cBXScriptEngine::cBXScriptEngine(self)
     // 0x500 cVidEngine (scripter/videngine.h): mpPlayer .. mRestoreCutSceneMode, its vptr at 0x518
-    //       (cSSXScriptEngine_cVidEngine_vtbl); [R] cVidEngine_cVidEngine(self + 0x500)
+    //       (cSSXScriptEngine_cVidEngine_vtbl); [R] cVidEngine::cVidEngine(self + 0x500)
     // 0x51C cDataManager (scripter/datamanager.h): mMaxDataInstances (the ctor passes 0x100), mpDataInstanceHeap,
     //       mpEmptyDataInstanceList, its vptr at 0x528 (cSSXScriptEngine_cDataManager_vtbl); [R]
-    //       cDataManager_cDataManager(self + 0x51C, 0, 0x100)
+    //       cDataManager::cDataManager(self + 0x51C, 0, 0x100)
     // --- cSSXScriptEngine's own members
     tSSXHiveScriptMasterTableHeader* mpMasterTableHeader; // 0x52C [O]; [R] InitOnce: FILE_loadz(kpScriptMasterTableFilename);
                                                  //       [U] its first word is the script count
     tSSXHiveScriptMaster* mpMasterTable;         // 0x530 [O]; [R] InitOnce: header + 4; [U] 0xC-byte records
-                                                 //       {numTimesPlayed, hashID, name}: cSSXScriptEngine_OnStartScript counts a play,
-                                                 //       cSSXScriptEngine_AddToNISListByScriptHashID / cSSXScriptEngine_RequestScriptByHashID search by hashID
+                                                 //       {numTimesPlayed, hashID, name}: cSSXScriptEngine::OnStartScript counts a play,
+                                                 //       cSSXScriptEngine::AddToNISListByScriptHashID / cSSXScriptEngine::RequestScriptByHashID search by hashID
     char* mpMasterTableDebug;                    // 0x534 [O]; [R] InitOnce: FILE_loadz(kpScriptMasterTableDebugFilename)
     void* mFilterTableAsyncHandle;               // 0x538 [O] (int in On Tour); [R] AsyncLoadTrack opens
                                                  //       ".../scfilter<location>" into it; [U] ASYNCFILE_* (PurgeTrack)
@@ -602,15 +602,15 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
     tSSXHiveScriptFilterCategory* mpCategoryFilterTable; // 0x540 [O]; [U] cSSXScriptEngine_ProcessAsyncLoadTrackTableComplete: header + 4; 8-byte
                                                  //       {numScripts, scripts} records (GetScriptFromCategory)
     tSSXScriptSetupInfoLinked* mpSetupInfoHeap;  // 0x544 [O]; [R] Load: new (0xC8, "SetupInfoHeap"), 10 x 0x14
-    tSSXScriptSetupInfoLinked* mpSetupInfoUnused; // 0x548 [O]; [U] free list (next at +0x10): cSSXScriptEngine_AllocScriptSetupInfo pops,
+    tSSXScriptSetupInfoLinked* mpSetupInfoUnused; // 0x548 [O]; [U] free list (next at +0x10): cSSXScriptEngine::AllocScriptSetupInfo pops,
                                                  //       cSSXScriptEngine_ReleaseScriptSetupInfo pushes
     tNISList* mpNISLists;                        // 0x54C [O]; [R] Load: new[2] ("NISLists"), 0xCC each
     int mPlayingNISList;                         // 0x550 [P] GetActiveNIS (preview 0x548; IsNISActive: != 2);
                                                  //       [O] eNISList; [R] the ctor sets 2 (none)
-    int mNumFramesNoSkip;                        // 0x554 [O]; [U] cSSXScriptEngine_DisallowNISListSkip stores its arg;
+    int mNumFramesNoSkip;                        // 0x554 [O]; [U] cSSXScriptEngine::DisallowNISListSkip stores its arg;
                                                  //       Update counts it down and ignores the skip button until 0
     unsigned int* mpAnchorTableDB[50];           // 0x558 [O] (tResourceID*[60] in On Tour); [R] the ctor zeroes 50;
-                                                 //       [U] cSSXScriptEngine_AttachAnchorDataTable / cSSXScriptEngine_DetachAnchorDataTable (Attach/DetachAnchorDataTable)
+                                                 //       [U] cSSXScriptEngine_AttachAnchorDataTable / cSSXScriptEngine::DetachAnchorDataTable (Attach/DetachAnchorDataTable)
                                                  //       index it by world section; cSSXScriptEngine_FillOrientationFromObjectOrientationInfo reads codes from it
     int mNumAsyncs;                              // 0x620 [O]; [U] +1 per async load started (AsyncLoadTrack,
                                                  //       cSSXScriptEngine_AsyncLoadScriptBank), -1 when it completes or is cancelled
@@ -620,11 +620,12 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
     char unk_6C8[0x8];                           // 0x6C8 untouched; likely alignment (On Tour has the same gap
                                                  //       before its 16-byte-aligned camera managers)
     cScriptObjCameraManager mObjectCameraManager[2]; // 0x6D0 [O] (4 in On Tour); [R] the ctor
-                                                 //       builds 2 x 0x120 (cScriptObjCameraManager_cScriptObjCameraManager); vptr at +0xC (dtor)
-    cScriptObjGS mObjectGameState;                 // 0x910 [O] cScriptObjGS; [R] cScriptObjGS_cScriptObjGS(self+0x910);
-                                                 //       vptrs at +0x0 and +0x18, cScriptObject part at +0xC (dtor)
+                                                 //       builds 2 x 0x120 (cScriptObjCameraManager::cScriptObjCameraManager); vptr at +0xC (dtor)
+    cScriptObjGS mObjectGameState;                 // 0x910 [O] cScriptObjGS; [R]
+                                                 //       cScriptObjGS::cScriptObjGS(self+0x910); vptrs at +0x0 and
+                                                 //       +0x18, cScriptObject part at +0xC (dtor)
     cScriptObjEvent mObjectEvent;                // 0x92C [O] cScriptObjEvent (0xF8 in On Tour; retail 0xFC, scripter/scriptobjevent.h);
-                                                 //       [R] cScriptObjEvent_cScriptObjEvent(self+0x92C) writes up to +0xF8; the
+                                                 //       [R] cScriptObjEvent::cScriptObjEvent(self+0x92C) writes up to +0xF8; the
                                                  //       engine dtor stores its two vptrs (+0x92C, +0x944) and runs
                                                  //       cScriptObject__cScriptObject on its cScriptObject part (+0x938)
     cScriptAnimBankManager mAnimationBankManager;  // 0xA28 [O] cScriptAnimBankManager; [R] its ctor (self+0xA28, 0, 10, 0xF0)
@@ -642,134 +643,117 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
 
     // The overrides, in the retail tables' slot order: cSSXScriptEngine_vtbl (cScriptDatabaseObject 2-4,
     // cBXScriptEngine 5-10 and 12), cSSXScriptEngine_cInSeqComm_vtbl (1-4), cSSXScriptEngine_cDataManager_vtbl (2-3).
-    virtual int AddObject(cScriptObject* obj) __asm__("cSSXScriptEngine_AddObject");                    // 2
-    virtual bool RemoveObject(int idx) __asm__("cSSXScriptEngine_RemoveObject");                        // 3
-    virtual bool IsObjInUseByPlayer(int i, int val) __asm__("cSSXScriptEngine_IsObjInUseByPlayer");     // 4
-    virtual void Update() __asm__("cSSXScriptEngine_Update");                                           // 5
-    virtual bool ForcePlayUpdate(int key) __asm__("cSSXScriptEngine_ForcePlayUpdate");                  // 6
-    virtual bool OnDataUnavailable(int key) __asm__("cSSXScriptEngine_OnDataUnavailable");              // 7
-    virtual void OnPendingDataCancelled(int scriptDataIndex) __asm__("cSSXScriptEngine_OnPendingDataCancelled"); // 8
-    virtual void OnScriptDataReleased(int scriptDataIndex) __asm__("cSSXScriptEngine_OnScriptDataReleased");     // 9
-    virtual void OnStartScript(cScriptPlayerMain* script, int idx, void* pUserData)
-        __asm__("cSSXScriptEngine_OnStartScript");                                                      // 10
-    virtual void OnReleaseRequest(int requestHandle, void* pUserData)
-        __asm__("cSSXScriptEngine_OnReleaseRequest");                                                   // 12
-    virtual void OnInSeqPlay(cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_OnInSeqPlay");      // cInSeqComm 1
-    virtual void OnInSeqUpdate(cScriptPlayerMain* pPlayer, float x, float y)
-        __asm__("cSSXScriptEngine_OnInSeqUpdate");                                                      // cInSeqComm 2
-    virtual void OnInSeqPlayStopping(cScriptPlayerMain* pPlayer)
-        __asm__("cSSXScriptEngine_OnInSeqPlayStopping");                                                // cInSeqComm 3
-    virtual void OnInSeqStop(cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_OnInSeqStop");      // cInSeqComm 4
-    virtual void OnAttachData(const char* pName, void* pData, int dataSize, void*& pUserData1, void*& pUserData2)
-        __asm__("cSSXScriptEngine_OnAttachData");                                                   // cDataManager 2
-    virtual void OnDetachData(void* pData, int dataSize, void* pUserData1, void* pUserData2)
-        __asm__("cSSXScriptEngine_OnDetachData");                                                   // cDataManager 3
+    virtual int AddObject(cScriptObject* obj);                    // 2
+    virtual bool RemoveObject(int idx);                        // 3
+    virtual bool IsObjInUseByPlayer(int i, int val);     // 4
+    virtual void Update();                                           // 5
+    virtual bool ForcePlayUpdate(int key);                  // 6
+    virtual bool OnDataUnavailable(int key);              // 7
+    virtual void OnPendingDataCancelled(int scriptDataIndex); // 8
+    virtual void OnScriptDataReleased(int scriptDataIndex);     // 9
+    virtual void OnStartScript(cScriptPlayerMain* script, int idx, void* pUserData);  // 10
+    virtual void OnReleaseRequest(int requestHandle, void* pUserData);  // 12
+    virtual void OnInSeqPlay(cScriptPlayerMain* pPlayer);      // cInSeqComm 1
+    virtual void OnInSeqUpdate(cScriptPlayerMain* pPlayer, float x, float y);  // cInSeqComm 2
+    virtual void OnInSeqPlayStopping(cScriptPlayerMain* pPlayer);  // cInSeqComm 3
+    virtual void OnInSeqStop(cScriptPlayerMain* pPlayer);      // cInSeqComm 4
+    // cDataManager 2
+    virtual void OnAttachData(const char* pName, void* pData, int dataSize, void*& pUserData1, void*& pUserData2);
+    virtual void OnDetachData(void* pData, int dataSize, void* pUserData1, void* pUserData2);  // cDataManager 3
 
     // Methods (retail / [O] On Tour names), each bound to its retail symbol by an asm label.
-    tSSXScriptSetupInfo* GetScriptSetupInfo(cScriptPlayerMain* pPlayer)
-        __asm__("cSSXScriptEngine_GetScriptSetupInfo__FPv");
-    void Load() __asm__("cSSXScriptEngine_Load");
-    void Purge() __asm__("cSSXScriptEngine_Purge");
-    void Init() __asm__("cSSXScriptEngine_Init__FPv");
-    void DeInit() __asm__("cSSXScriptEngine_DeInit__FPv");
-    void UpdateLoad() __asm__("cSSXScriptEngine_UpdateLoad");
-    void Render() __asm__("cSSXScriptEngine_Render__FPv");
-    void Restart() __asm__("cSSXScriptEngine_Restart");
+    tSSXScriptSetupInfo* GetScriptSetupInfo(cScriptPlayerMain* pPlayer);
+    void Load();
+    void Purge();
+    void Init();
+    void DeInit();
+    void UpdateLoad();
+    void Render();
+    void Restart();
     void AttachAnchorDataTable(int key, unsigned int* val) __asm__("cSSXScriptEngine_AttachAnchorDataTable");
-    void DetachAnchorDataTable(int key) __asm__("cSSXScriptEngine_DetachAnchorDataTable");
-    void ForceEndScriptsAll() __asm__("cSSXScriptEngine_ForceEndScriptsAll");
-    void AsyncLoadTrack() __asm__("cSSXScriptEngine_AsyncLoadTrack");
-    void PurgeTrack() __asm__("cSSXScriptEngine_PurgeTrack");
-    int IsLoadTrackComplete() __asm__("cSSXScriptEngine_IsLoadTrackComplete");
-    int IsPauseMenuAllowed() __asm__("cSSXScriptEngine_IsPauseMenuAllowed");
-    void DisallowNISListSkip(int val) __asm__("cSSXScriptEngine_DisallowNISListSkip__FPvi");
-    void SetNISListViewIndex(int viewIndex) __asm__("cSSXScriptEngine_SetNISListViewIndex");
-    void AddToNISListByVideoCategory(int i, int category, int scriptControlBits)
-        __asm__("cSSXScriptEngine_AddToNISListByVideoCategory");
+    void DetachAnchorDataTable(int key);
+    void ForceEndScriptsAll();
+    void AsyncLoadTrack();
+    void PurgeTrack();
+    int IsLoadTrackComplete();
+    int IsPauseMenuAllowed();
+    void DisallowNISListSkip(int val);
+    void SetNISListViewIndex(int viewIndex);
+    void AddToNISListByVideoCategory(int i, int category, int scriptControlBits);
     void AddToNISListByScriptCategory(eNISList i, int scriptCategory, int scriptControlBits, int selectScriptNow,
                                       int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
         __asm__("cSSXScriptEngine_AddToNISListByScriptCategory");
     void AddToNISListByScriptIndex(eNISList i, int scriptIndex, int scriptControlBits, int mainCharAIIndex,
-                                   int supportChar0AIIndex, int supportChar1AIIndex)
-        __asm__("cSSXScriptEngine_AddToNISListByScriptIndex");
+                                   int supportChar0AIIndex, int supportChar1AIIndex);
     void AddToNISListByScriptHashID(eNISList nisList, unsigned int key, int scriptControlBits, int mainCharAIIndex,
-                                    int supportChar0AIIndex, int supportChar1AIIndex)
-        __asm__("cSSXScriptEngine_AddToNISListByScriptHashID");
-    void ReadyNISList(eNISList i) __asm__("cSSXScriptEngine_ReadyNISList");
-    int PlayNISList(eNISList i, bool startWithTransitionIn, bool forceUpdate) __asm__("cSSXScriptEngine_PlayNISList");
-    int TransferNISList(int destNISList, int sourceNISList) __asm__("cSSXScriptEngine_TransferNISList");
-    void PauseNISList(eNISList i, bool isPaused) __asm__("cSSXScriptEngine_PauseNISList");
+                                    int supportChar0AIIndex, int supportChar1AIIndex);
+    void ReadyNISList(eNISList i);
+    int PlayNISList(eNISList i, bool startWithTransitionIn, bool forceUpdate);
+    int TransferNISList(int destNISList, int sourceNISList);
+    void PauseNISList(eNISList i, bool isPaused);
     void SkipNISListScripts(int i, int numScriptsToSkip, bool doTransition)
         __asm__("cSSXScriptEngine_SkipNISListScripts");
     void ResetNISList(int i) __asm__("cSSXScriptEngine_ResetNISList");
-    void ResetNISListAll() __asm__("cSSXScriptEngine_ResetNISListAll");
-    int GetNISListScriptCategory(eNISList i, int listIndex) __asm__("cSSXScriptEngine_GetNISListScriptCategory");
-    int GetNISListVideoCategory(eNISList nisList, int listIndex) __asm__("cSSXScriptEngine_GetNISListVideoCategory");
-    int GetNISListScriptIndex(eNISList nisList, int listIndex) __asm__("cSSXScriptEngine_GetNISListScriptIndex");
-    int GetNISListState(eNISList i) __asm__("cSSXScriptEngine_GetNISListState");
-    int GetNISListPlayState(eNISList i) __asm__("cSSXScriptEngine_GetNISListPlayState");
-    int GetNISListLength(eNISList i) __asm__("cSSXScriptEngine_GetNISListLength");
-    void IsNISListNextScriptReady(int nisList) __asm__("cSSXScriptEngine_IsNISListNextScriptReady");
-    int IsActiveNISInTransition() __asm__("cSSXScriptEngine_IsActiveNISInTransition");
-    int IsActiveNISSkippable() __asm__("cSSXScriptEngine_IsActiveNISSkippable");
-    int IsPlayingNISListPlayer(cScriptPlayerMain* pScriptPlayerMain) __asm__("cSSXScriptEngine_IsPlayingNISListPlayer");
+    void ResetNISListAll();
+    int GetNISListScriptCategory(eNISList i, int listIndex);
+    int GetNISListVideoCategory(eNISList nisList, int listIndex);
+    int GetNISListScriptIndex(eNISList nisList, int listIndex);
+    int GetNISListState(eNISList i);
+    int GetNISListPlayState(eNISList i);
+    int GetNISListLength(eNISList i);
+    void IsNISListNextScriptReady(int nisList);
+    int IsActiveNISInTransition();
+    int IsActiveNISSkippable();
+    int IsPlayingNISListPlayer(cScriptPlayerMain* pScriptPlayerMain);
     void AddToIdleListByScriptCategory(int i, int scriptCategory, int flag, int mainCharAIIndex,
-                                       int supportChar0AIIndex, int supportChar1AIIndex)
-        __asm__("cSSXScriptEngine_AddToIdleListByScriptCategory");
-    void ReadyIdleList(int i, int flag) __asm__("cSSXScriptEngine_ReadyIdleList");
-    void PlayIdleList(int i) __asm__("cSSXScriptEngine_PlayIdleList");
-    void ResetIdleList(int i) __asm__("cSSXScriptEngine_ResetIdleList");
-    void ResetIdleListAll() __asm__("cSSXScriptEngine_ResetIdleListAll");
-    void GetIdleListState(int i) __asm__("cSSXScriptEngine_GetIdleListState");
+                                       int supportChar0AIIndex, int supportChar1AIIndex);
+    void ReadyIdleList(int i, int flag);
+    void PlayIdleList(int i);
+    void ResetIdleList(int i);
+    void ResetIdleListAll();
+    void GetIdleListState(int i);
     int RequestScriptByCategory(eSSXScriptCategory category, int mainCharAIIndex, int supportChar0AIIndex,
-                                int supportChar1AIIndex)
-        __asm__("cSSXScriptEngine_RequestScriptByCategory");
-    int RequestScriptByIndex(int key, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
-        __asm__("cSSXScriptEngine_RequestScriptByIndex");
-    int RequestScriptByHashID(int id, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
-        __asm__("cSSXScriptEngine_RequestScriptByHashID");
-    void PlayRequestScript(int val, int key, bool autoRecycle, bool loop) __asm__("cSSXScriptEngine_PlayRequestScript");
+                                int supportChar1AIIndex);
+    int RequestScriptByIndex(int key, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex);
+    int RequestScriptByHashID(int id, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex);
+    void PlayRequestScript(int val, int key, bool autoRecycle, bool loop);
     int SelectScriptFromCategory(eSSXScriptCategory category, int mainCharAIIndex, int supportChar0AIIndex,
-                                 int supportChar1AIIndex)
-        __asm__("cSSXScriptEngine_SelectScriptFromCategory");
-    void* GetAnimationBankInfo(int bank) __asm__("cSSXScriptEngine_GetAnimationBankInfo__FPv");
-    void* GetSoundBankInfo(int bank) __asm__("cSSXScriptEngine_GetSoundBankInfo__FPv");
-    cRider* GetSubjectRider(int slot, cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_GetSubjectRider");
-    void* MakeTransitionObject(int type, int mode) __asm__("cSSXScriptEngine_MakeTransitionObject");
-    void PlayTransportSequence(bool online, bool intro) __asm__("cSSXScriptEngine_PlayTransportSequence");
-    bool EndTransportSequence() __asm__("cSSXScriptEngine_EndTransportSequence");
-    bool IsInTransportSequence() __asm__("cSSXScriptEngine_IsInTransportSequence");
+                                 int supportChar1AIIndex);
+    void* GetAnimationBankInfo(int bank);
+    void* GetSoundBankInfo(int bank);
+    cRider* GetSubjectRider(int slot, cScriptPlayerMain* pPlayer);
+    void* MakeTransitionObject(int type, int mode);
+    void PlayTransportSequence(bool online, bool intro);
+    bool EndTransportSequence();
+    bool IsInTransportSequence();
     void AppendStartSequence(int state) __asm__("cSSXScriptEngine_AppendStartSequence");
-    void AppendEndEventSequence() __asm__("cSSXScriptEngine_AppendEndEventSequence");
+    void AppendEndEventSequence();
     int* GetScriptFromCategory(eSSXScriptCategory cat, int mainCharAIIndex, int supportChar0AIIndex,
-                               int supportChar1AIIndex)
-        __asm__("cSSXScriptEngine_GetScriptFromCategory");
-    void SyncLoadScriptBank(int i, const char* name, int flags, int key, int* buf)
-        __asm__("cSSXScriptEngine_SyncLoadScriptBank");
+                               int supportChar1AIIndex);
+    void SyncLoadScriptBank(int i, const char* name, int flags, int key, int* buf);
     void AsyncLoadScriptBank(int i, const char* name, int flags, int key, int pMem, int memSize)
         __asm__("cSSXScriptEngine_AsyncLoadScriptBank");
-    void PurgeScriptBank(int i) __asm__("cSSXScriptEngine_PurgeScriptBank");
-    void CancelAsyncLoadScriptBank(int i, int dataIdentifier) __asm__("cSSXScriptEngine_CancelAsyncLoadScriptBank");
-    int GetNextAvailableAsyncBankID() __asm__("cSSXScriptEngine_GetNextAvailableAsyncBankID");
-    int GetBankNumberByDataIdentifier(int key, int start) __asm__("cSSXScriptEngine_GetBankNumberByDataIdentifier");
+    void PurgeScriptBank(int i);
+    void CancelAsyncLoadScriptBank(int i, int dataIdentifier);
+    int GetNextAvailableAsyncBankID();
+    int GetBankNumberByDataIdentifier(int key, int start);
     void ProcessAsyncLoadScriptBankComplete(void* file) __asm__("cSSXScriptEngine_ProcessAsyncLoadScriptBankComplete");
     void ProcessAsyncLoadTrackTableComplete(void* file) __asm__("cSSXScriptEngine_ProcessAsyncLoadTrackTableComplete");
     void FillOrientationFromStartPointInfo(cRider* obj, t4Vector* pos, int* roll, float* pitch, float* yaw)
         __asm__("cSSXScriptEngine_FillOrientationFromStartPointInfo");
     void FillOrientationFromRiderOrientationInfo(cRider* obj, t4Vector* pos, int* roll, float* pitch, float* yaw)
         __asm__("cSSXScriptEngine_FillOrientationFromRiderOrientationInfo");
-    void* AllocScriptSetupInfo() __asm__("cSSXScriptEngine_AllocScriptSetupInfo__FPv");
+    void* AllocScriptSetupInfo();
     void ReleaseScriptSetupInfo(void* vsetupInfo) __asm__("cSSXScriptEngine_ReleaseScriptSetupInfo__FPvT0");
-    bool IsBankLoading(int i) __asm__("cSSXScriptEngine_IsBankLoading");
-    bool IsBankAvailable(int idx) __asm__("cSSXScriptEngine_IsBankAvailable");
-    void ClearNISPlayListState() __asm__("cSSXScriptEngine_ClearNISPlayListState");
-    bool IsNISActive() __asm__("cSSXScriptEngine_IsNISActive");
-    int GetActiveNIS() __asm__("cSSXScriptEngine_GetActiveNIS");
-    void DeInitOnce() __asm__("cSSXScriptEngine_DeInitOnce");
-    void BuildCharacterBitRoleArray(int* flags, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
-        __asm__("cSSXScriptEngine_BuildCharacterBitRoleArray");
-    void InitOnce() __asm__("cSSXScriptEngine_InitOnce");
-    static int GetTransportWorldSectionID() __asm__("cSSXScriptEngine_GetTransportWorldSectionID");
+    bool IsBankLoading(int i);
+    bool IsBankAvailable(int idx);
+    void ClearNISPlayListState();
+    bool IsNISActive();
+    int GetActiveNIS();
+    void DeInitOnce();
+    void BuildCharacterBitRoleArray(int* flags, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex);
+    void InitOnce();
+    static int GetTransportWorldSectionID();
 
     static int locationSectionTable[] __asm__("cSSXScriptEngine_locationSectionTable");
     static void* mpScriptEngine __asm__("cSSXScriptEngine_mpScriptEngine");

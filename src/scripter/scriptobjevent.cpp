@@ -34,14 +34,14 @@
 #include "sound/crowdsys.h"
 
 #ifdef SKIP_ASM
-extern "C" void cScriptObjEvent_Update(cScriptObjEvent* self);
+extern "C" void Update__15cScriptObjEvent(cScriptObjEvent* self);
 extern "C" tBELocationDB* getLocation__C19cBENewRaceInterface(void* iface);
 tSSXScriptHeader* GetSSXScriptHeader(void* pPlayer) __asm__("GetSSXScriptHeader__FPv");
 extern "C" void GetSSXGameEventFrame(void* pPlayer, tSSXFrameGameEvent* out);
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjevent", cScriptObjEvent_cScriptObjEvent);
+INCLUDE_ASM("scripter/scriptobjevent", __15cScriptObjEvent);
 #ifdef SKIP_ASM
 /**
  * Constructs the event script object: a script entity plus a type-5 (event) script object with no abort scripts, no
@@ -63,7 +63,7 @@ cScriptObjEvent::cScriptObjEvent() : cScriptObject(keScriptObjectType_Event)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjevent", cScriptObjEvent_Update);
+INCLUDE_ASM("scripter/scriptobjevent", Update__15cScriptObjEvent);
 #ifdef SKIP_ASM
 /**
  * Per-frame update of the script event object: stops or forgets its event sounds and handles a pending stop on speech
@@ -106,9 +106,9 @@ void cScriptObjEvent::Update()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjevent", cScriptObjEvent_OnStartObjectUse);
+INCLUDE_ASM("scripter/scriptobjevent", OnStartObjectUse__15cScriptObjEventi);
 #ifdef SKIP_ASM
-// PORT: cSSXScriptEngine_GetSoundBankInfo is declared (void*) but forwards a key in $5.
+// PORT: cSSXScriptEngine::GetSoundBankInfo is declared (void*) but forwards a key in $5.
 
 
 /**
@@ -116,7 +116,7 @@ INCLUDE_ASM("scripter/scriptobjevent", cScriptObjEvent_OnStartObjectUse);
  *
  * Runs the base cScriptObject::OnStartObjectUse (one more use), clears mNumAbortWorldScripts,
  * mHasTriggeredSpeechEvents and mCheckForStopOnSpeechEnd, binds the sound bank info (mpSoundBankInfo) with
- * cSSXScriptEngine_GetSoundBankInfo__FPv for the bank of the playing script (+0x1C of the GetSSXScriptHeader header)
+ * cSSXScriptEngine::GetSoundBankInfo for the bank of the playing script (+0x1C of the GetSSXScriptHeader header)
  * and empties the 4 sound slots at +0xBC (ID -1, count 0, target -1).
  *
  * @param playerID  the player that takes the object
@@ -142,7 +142,7 @@ void cScriptObjEvent::OnStartObjectUse(int playerID)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/scriptobjevent", cScriptObjEvent_OnEndObjectUse);
+INCLUDE_ASM("scripter/scriptobjevent", OnEndObjectUse__15cScriptObjEventi);
 #ifdef SKIP_ASM
 extern void* cWScriptMan_TheWScriptMan;
 
@@ -193,7 +193,7 @@ void cScriptObjEvent::OnEndObjectUse(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjevent", cScriptObjEvent_IsMatchingEntity);
+INCLUDE_ASM("scripter/scriptobjevent", IsMatchingEntity__15cScriptObjEventP19cScriptPlayerEntityi);
 #ifdef SKIP_ASM
 /**
  * Returns whether the script event object takes an InSeq entity: only a game event entity (type 7).
@@ -209,11 +209,11 @@ bool cScriptObjEvent::IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjevent", cScriptObjEvent_OnInSeqKeyEvent);
+INCLUDE_ASM("scripter/scriptobjevent", OnInSeqKeyEvent__15cScriptObjEventP19cScriptPlayerEntityifi);
 #ifdef SKIP_ASM
-// PORT: the unit declares cSSXScriptEngine_GetTransportWorldSectionID with no parameters; this caller passes the engine
-// in $a0.
-int cSSXScriptEngine_GetTransportWorldSectionID_08E8(void* engine) __asm__("cSSXScriptEngine_GetTransportWorldSectionID");
+// PORT: the unit declares cSSXScriptEngine::GetTransportWorldSectionID with no parameters; this caller passes the
+// engine in $a0.
+int cSSXScriptEngine_GetTransportWorldSectionID_08E8(void* engine) __asm__("GetTransportWorldSectionID__16cSSXScriptEngine");
 // The "no link" hash: a const global with a dynamic initializer (set by the scripter's static init).
 // const with a dynamic initializer: set once by __sti__all_in_one_scripter_cpp (=
 extern const int kNoScriptHashID_view __asm__("kNoScriptHashID");
@@ -242,7 +242,7 @@ struct sSeCmd_08E8 {
  * events, and starts or marks its sounds.
  *
  * Reads the entity's game-event frame (GetSSXGameEventFrame; On Tour tSSXFrameGameEvent). The world section is the
- * transport section (cSSXScriptEngine_GetTransportWorldSectionID) when the script header's first byte
+ * transport section (cSSXScriptEngine::GetTransportWorldSectionID) when the script header's first byte
  * (GetSSXScriptHeader on the entity's player) is set, else the section of the BE new-race location
  * (cSectionMan_getWorldSectionIDFromBELocationID). Then: - each world script event runs with
  * cWScriptMan_runFunc(section, event ID); its abort-script hash, unless kNoScriptHashID (no script), is recorded once
@@ -253,7 +253,7 @@ struct sSeCmd_08E8 {
  * mCheckForStopOnSpeechEnd; - bit 2: every sound slot holding a handle
  * gets its end flag set, then the slots of the frame's sounds clear it; - bit 1: walks the frame's sound list until a
  * sound whose start frame is before @p when; a sound whose slot (track index) is free, or holds a different sound
- * (stopped first), is started: bank and index from cScriptObjEvent_ScriptSoundIDToGameSoundInfo, a new SFX record on
+ * (stopped first), is started: bank and index from cScriptObjEvent::ScriptSoundIDToGameSoundInfo, a new SFX record on
  * the audio system's bank monitor with default settings, the sound's volume (clamped to 0-127), the volume setting
  * cSSXAudio_GetCurrAppliedVolumePtr(4, 0), then cBankSys_SFX_End, whose handle goes into the slot.
  *
@@ -363,7 +363,7 @@ void cScriptObjEvent::OnInSeqKeyEvent(cScriptPlayerEntity* obj, int entityType, 
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjevent", cScriptObjEvent_ScriptSoundIDToGameSoundInfo__FPviT0T0);
+INCLUDE_ASM("scripter/scriptobjevent", ScriptSoundIDToGameSoundInfo__15cScriptObjEventiRiT2);
 #ifdef SKIP_ASM
 /**
  * Maps a script sound ID to the game sound index and bank of the event object's sound bank: the index is the ID itself,

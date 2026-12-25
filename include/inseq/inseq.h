@@ -6,7 +6,7 @@
 // playing ("used") list. ReadyPlayer takes a node off the unused list and initialises its player on a script,
 // RecyclePlayer puts it back; Play/Stop/Pause/Resume/Preview forward to the player by ID. One instance:
 // cBXScriptEngine::mpInSeq (scripter/ssxscriptengine.h 0x2B8). No virtual functions, no base class, no global.
-// Size 0x20 [R]: cBXScriptEngine_SetupBXEngine allocates it with cMemMan_alloc(0x20, "InSeq") and runs
+// Size 0x20 [R]: cBXScriptEngine::SetupBXEngine allocates it with cMemMan_alloc(0x20, "InSeq") and runs
 // cInSeq::cInSeq(it, engine->mpInSeqHeap, size, maxUniqueAnimPlayers, engine + 0x2AC = the engine's cInSeqComm
 // base). Same size, order and offsets as On Tour's class cInSeq.
 // EA's source: z:/main/game/source/inseq/all_in_one_inseq.cpp in SSX On Tour's DWARF (the July 2003 preview has no

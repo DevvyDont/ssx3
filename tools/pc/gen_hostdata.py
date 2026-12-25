@@ -87,7 +87,7 @@ TEXT_WORDS = {("str_REP", 0x004A2CA8), ("str_TOS", 0x004A30C0), ("str_BPM", 0x00
               ("D_004983C8", 0x004985E0), ("D_00455A18", 0x00455E28)}
 # retail address ranges emitted as one block with their retail layout: code indexes a label past its own end into
 # later labels, so every label in the range is emitted and a dropped object (a retail vtable) in it keeps its place as
-# zero bytes (PAD_PREFIX, no symbol). tNISList_GetVideoDBRecord: D_004823DC / D_0048247C are the widescreen / 4:3
+# zero bytes (PAD_PREFIX, no symbol). tNISList::GetVideoDBRecord: D_004823DC / D_0048247C are the widescreen / 4:3
 # video tables (tVideoDB[3] at 0x482708 / 0x4827A8) less 29 records, indexed by the entry's category 29-31
 # (RACE.md, crash 19).
 LAYOUT_SPANS = [(0x004823DC, 0x00482820)]

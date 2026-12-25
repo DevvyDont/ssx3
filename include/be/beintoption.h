@@ -146,7 +146,7 @@ enum eOptionSpeechLanguage {
 };
 
 // iUseWidescreen's place in the option block's first word (bits 20-21), for code that tests the whole word (names
-// ours; [U] tNISList_GetVideoDBRecord).
+// ours; [U] tNISList::GetVideoDBRecord).
 enum {
     kOptionWidescreenShift = 20,
     kOptionWidescreenMask = 3 << kOptionWidescreenShift

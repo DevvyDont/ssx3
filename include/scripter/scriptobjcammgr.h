@@ -5,14 +5,14 @@
 // cScriptObjCameraManager: the NIS script object that runs the cut-scene cameras: nine camera script entities (one
 // per camera track / sub-type), the two cScriptObjCamera objects it blends, the transition object, beat-synced cuts
 // and a focus box. cSSXScriptEngine embeds two (mObjectCameraManager[2] at 0x6D0, built by the engine ctor with
-// cScriptObjCameraManager_cScriptObjCameraManager; On Tour has four).
+// cScriptObjCameraManager::cScriptObjCameraManager; On Tour has four).
 //
 // Size 0x120: [R] the engine's ctor builds 2 x 0x120; the last member reached is mUseFocusBox (0x110), so 0x114-0x11F
 // is tail padding to the 16-byte alignment of mFocusBox (On Tour: also 0x120).
 // Bases (On Tour DWARF lists only cScriptEntity; the retail ctor and vtables show both, and [P] the July 2003
 // preview's primary table _vt$23cScriptObjCameraManager is the cScriptObject one):
 //   cScriptObject  at 0x00, the primary base: mObjType, mObjID, mInUse, vptr at 0x0C (cScriptObjCameraManager_vtbl,
-//                  7 slots: 1 dtor, 2 cScriptObject_PauseObjScript, 3 cScriptObject_ResumeObjScript,
+//                  7 slots: 1 dtor, 2 cScriptObject::PauseObjScript, 3 cScriptObject::ResumeObjScript,
 //                  4 OnStartObjectUse, 5 OnEndObjectUse, 6 GetNumScriptEntities, 7 GetScriptEntity);
 //   cScriptEntity  at 0x10: vptr at 0x10 (cScriptObjCameraManager_cScriptEntity_vtbl; its overrides OnInSeqKeyEvent /
 //                  OnInSeqUpdate / IsMatchingEntity carry delta -0x10, so they get the full object), mDBID, mpEntity.
@@ -83,33 +83,26 @@ struct cScriptObjCameraManager : public cScriptObject, public cScriptEntity {
 
     // Methods ([O] On Tour's names and parameters), each bound to its retail symbol by an asm label; the overrides of
     // the two bases' slots first.
-    cScriptObjCameraManager() __asm__("cScriptObjCameraManager_cScriptObjCameraManager");
+    cScriptObjCameraManager();
     virtual ~cScriptObjCameraManager();                       // cScriptObject 1 (_$_23cScriptObjCameraManager)
-    virtual void OnStartObjectUse(int val)
-        __asm__("cScriptObjCameraManager_OnStartObjectUse");                                        // cScriptObject 4
-    virtual void OnEndObjectUse(int playerID)
-        __asm__("cScriptObjCameraManager_OnEndObjectUse");                                          // cScriptObject 5
-    virtual int GetNumScriptEntities()
-        __asm__("cScriptObjCameraManager_GetNumScriptEntities__FPv");                               // cScriptObject 6
-    virtual cScriptEntity* GetScriptEntity(int index)
-        __asm__("cScriptObjCameraManager_GetScriptEntity");                                         // cScriptObject 7
-    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* obj, int type, float currFrame, int flags)
-        __asm__("cScriptObjCameraManager_OnInSeqKeyEvent");                                         // cScriptEntity 3
-    virtual void OnInSeqUpdate(cScriptPlayerEntity* obj, int type, float currFrame, float dt, int eventBits)
-        __asm__("cScriptObjCameraManager_OnInSeqUpdate");                                           // cScriptEntity 4
-    virtual bool IsMatchingEntity(cScriptPlayerEntity* entity, int n)
-        __asm__("cScriptObjCameraManager_IsMatchingEntity");                                        // cScriptEntity 5
-    void Update() __asm__("cScriptObjCameraManager_Update");
-    void SetViewIndex(int val) __asm__("cScriptObjCameraManager_SetViewIndex__FPvi");
-    bool AddCameraObject(cScriptObjCamera* obj) __asm__("cScriptObjCameraManager_AddCameraObject");
+    virtual void OnStartObjectUse(int val);                                        // cScriptObject 4
+    virtual void OnEndObjectUse(int playerID);                                          // cScriptObject 5
+    virtual int GetNumScriptEntities();                               // cScriptObject 6
+    virtual cScriptEntity* GetScriptEntity(int index);                                         // cScriptObject 7
+    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* obj, int type, float currFrame, int flags);  // cScriptEntity 3
+    // cScriptEntity 4
+    virtual void OnInSeqUpdate(cScriptPlayerEntity* obj, int type, float currFrame, float dt, int eventBits);
+    virtual bool IsMatchingEntity(cScriptPlayerEntity* entity, int n);  // cScriptEntity 5
+    void Update();
+    void SetViewIndex(int val);
+    bool AddCameraObject(cScriptObjCamera* obj);
     bool SetTransitionObject(void* obj) __asm__("cScriptObjCameraManager_SetTransitionObject");
-    void ResetScriptManagementVars() __asm__("cScriptObjCameraManager_ResetScriptManagementVars");
-    void SetupCameraObject(int ch, int anim) __asm__("cScriptObjCameraManager_SetupCameraObject");
-    cScriptObjCamera* GetCameraObjectByTrack(int i) __asm__("cScriptObjCameraManager_GetCameraObjectByTrack");
-    void DoCameraTransition(tSSXFrameCameraManager* frame, float currFrame)
-        __asm__("cScriptObjCameraManager_DoCameraTransition");
-    int GetViewIndex() __asm__("cScriptObjCameraManager_GetViewIndex");
-    bool RemoveCameraObject(cScriptObjCamera* key) __asm__("cScriptObjCameraManager_RemoveCameraObject");
+    void ResetScriptManagementVars();
+    void SetupCameraObject(int ch, int anim);
+    cScriptObjCamera* GetCameraObjectByTrack(int i);
+    void DoCameraTransition(tSSXFrameCameraManager* frame, float currFrame);
+    int GetViewIndex();
+    bool RemoveCameraObject(cScriptObjCamera* key);
 };
 
 CHECK_OFFSET(cScriptObjCameraManager, mEntityCameras, 0x01C);

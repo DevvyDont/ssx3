@@ -572,7 +572,7 @@ INCLUDE_ASM("inseq/scriptplayerentity", GetNumVariations__19cScriptPlayerEntity)
 /**
  * Returns how many variations the entity's script block has (mpBlockHeader->numVariations).
  *
- * cSSXScriptEngine_OnStartScript uses it to pick a variation.
+ * cSSXScriptEngine::OnStartScript uses it to pick a variation.
  *
  * @return the variation count
  */
@@ -643,7 +643,7 @@ INCLUDE_ASM("inseq/scriptplayerentity", GetType__19cScriptPlayerEntity);
 /**
  * Returns the type of the entity's current variation (mpSystemHeader->type).
  *
- * The script engines (cSSXScriptEngine_OnStartScript, cScriptEntityCamera_OnInSeqLock) and cScriptCameraController::addCamera switch on it
+ * The script engines (cSSXScriptEngine::OnStartScript, cScriptEntityCamera::OnInSeqLock) and cScriptCameraController::addCamera switch on it
  * to tell entity kinds apart (5 in OnStartScript; manual, target, subject and algorithmic cameras).
  *
  * @return the entity type

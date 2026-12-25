@@ -420,7 +420,7 @@ INCLUDE_ASM("ai/focusbox", addbox__9cFocusManP9cFocusBox);
  * Appends a record to Boxes (+0x10, 0x20 bytes each): the box pointer at +0x0 and a copy of the box's first 16 bytes at
  * +0x10, then NumBoxes (+0x0)++. LastUpdateTick (+0xD0) is reset to -1 so the next update recomputes the focus. There
  * is no capacity check here (On Tour asserts NumBoxes < MaxBoxes, 6 records). Callers: cRider::addFocusBox and
- * cScriptObjCameraManager_OnStartObjectUse.
+ * cScriptObjCameraManager::OnStartObjectUse.
  *
  * @param focusBox  the cFocusBox to add
  */
@@ -444,7 +444,7 @@ INCLUDE_ASM("ai/focusbox", removebox__9cFocusManP9cFocusBox);
  *
  * Resets LastUpdateTick (+0xD0) to -1, finds the record (Boxes, +0x10, 0x20 bytes each) whose box pointer equals @p id,
  * moves the later records down one and decrements NumBoxes (+0x0); a box that is not registered changes nothing else.
- * Callers: _$_6cRider and cScriptObjCameraManager_OnEndObjectUse.
+ * Callers: _$_6cRider and cScriptObjCameraManager::OnEndObjectUse.
  *
  * @param id  the cFocusBox to remove, compared with each record's box pointer
  */

@@ -36,7 +36,7 @@
 #include "scripter/scriptdbobject.h"
 
 #ifdef SKIP_ASM
-extern "C" int cScriptObjCamera_IsInUseByPlayer(cScriptObjCamera* self, int val);
+extern "C" int IsInUseByPlayer__16cScriptObjCamerai(cScriptObjCamera* self, int val);
 tSSXHeaderCameraManual* GetSSXCameraManualHeader(void* pPlayer);
 tSSXHeaderCameraTarget* GetSSXCameraTargetHeader(void* pPlayer);
 tSSXHeaderCameraSubject* GetSSXCameraSubjectHeader(void* pPlayer);
@@ -44,7 +44,7 @@ tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* pPlayer);
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcam", cScriptObjCamera_cScriptObjCamera);
+INCLUDE_ASM("scripter/scriptobjcam", __16cScriptObjCamerai);
 #ifdef SKIP_ASM
 /**
  * Constructs a script camera object for one view.
@@ -70,7 +70,7 @@ cScriptObjCamera::cScriptObjCamera(int viewIndex) : cScriptObject(keScriptObject
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcam", cScriptObjCamera_SetCameraManager__FPvi);
+INCLUDE_ASM("scripter/scriptobjcam", SetCameraManager__16cScriptObjCameraP23cScriptObjCameraManager);
 #ifdef SKIP_ASM
 /**
  * Sets a script camera object's camera manager (+0x10).
@@ -84,14 +84,14 @@ void cScriptObjCamera::SetCameraManager(cScriptObjCameraManager* val)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcam", cScriptObjCamera_SetCameraEntity);
+INCLUDE_ASM("scripter/scriptobjcam", SetCameraEntity__16cScriptObjCameraP19cScriptEntityCamera);
 #ifdef SKIP_ASM
 /**
  * Binds a script camera object to camera entity @p anim, or unbinds it when @p anim is 0.
  *
- * Binding: the player using the entity (cScriptDatabaseObject_GetPlayerIDByEntity on the database) becomes the object's
- * player (mPlayerID); an entity already bound (mpCameraEntity) first ends its use (virtual OnEndObjectUse) for the old
- * player, and the new use starts with OnStartObjectUse. Unbinding a bound object resets the base transform to
+ * Binding: the player using the entity (cScriptDatabaseObject::GetPlayerIDByEntity on the database) becomes the
+ * object's player (mPlayerID); an entity already bound (mpCameraEntity) first ends its use (virtual OnEndObjectUse) for
+ * the old player, and the new use starts with OnStartObjectUse. Unbinding a bound object resets the base transform to
  * t4mat_Identity and the base rotations to 0, ends the use (OnEndObjectUse), and clears the entity and player (-1).
  *
  * @param anim  the camera entity (cScriptEntityCamera), or 0
@@ -119,7 +119,7 @@ void cScriptObjCamera::SetCameraEntity(cScriptEntityCamera* anim)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcam", cScriptObjCamera_SetCameraWeight__FPvf);
+INCLUDE_ASM("scripter/scriptobjcam", SetCameraWeight__16cScriptObjCameraf);
 #ifdef SKIP_ASM
 /**
  * Sets a script camera object's blend weight (float +0x18).
@@ -133,11 +133,11 @@ void cScriptObjCamera::SetCameraWeight(float val)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/scriptobjcam", cScriptObjCamera_IsInUseByPlayer);
+INCLUDE_ASM("scripter/scriptobjcam", IsInUseByPlayer__16cScriptObjCamerai);
 #ifdef SKIP_ASM
 /**
  * Returns whether the camera entity bound to this object (+0x14) is in use by player @p val
- * (cScriptDatabaseObject_IsEntityInUseByPlayer on the database with the entity's database ID).
+ * (cScriptDatabaseObject::IsEntityInUseByPlayer on the database with the entity's database ID).
  *
  * @param val  the player ID
  * @return true when it is, false otherwise or when no entity is bound
@@ -152,7 +152,7 @@ bool cScriptObjCamera::IsInUseByPlayer(int val)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcam", cScriptObjCamera_PauseObjScript);
+INCLUDE_ASM("scripter/scriptobjcam", PauseObjScript__16cScriptObjCamera);
 #ifdef SKIP_ASM
 /**
  * Pauses the camera object's script: calls its camera manager's PauseObjScript (virtual slot 2; retail reads the
@@ -165,7 +165,7 @@ void cScriptObjCamera::PauseObjScript()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcam", cScriptObjCamera_ResumeObjScript);
+INCLUDE_ASM("scripter/scriptobjcam", ResumeObjScript__16cScriptObjCamera);
 #ifdef SKIP_ASM
 /**
  * Resumes the camera object's script: calls its camera manager's ResumeObjScript (virtual slot 3; retail reads the
@@ -178,7 +178,7 @@ void cScriptObjCamera::ResumeObjScript()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcam", cScriptObjCamera_OnStartObjectUse);
+INCLUDE_ASM("scripter/scriptobjcam", OnStartObjectUse__16cScriptObjCamerai);
 #ifdef SKIP_ASM
 extern "C" void cScriptObjCamera_CalculateBaseTransform(void* self, cScriptEntityCamera* cameraEntity);
 
@@ -208,7 +208,7 @@ void cScriptObjCamera::OnStartObjectUse(int playerID)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scriptobjcam", cScriptObjCamera_OnEndObjectUse);
+INCLUDE_ASM("scripter/scriptobjcam", OnEndObjectUse__16cScriptObjCamerai);
 #ifdef SKIP_ASM
 /**
  * Releases a script camera when its sequence stops using it, returning the view's camera to the chase camera when
@@ -243,7 +243,7 @@ INCLUDE_ASM("scripter/scriptobjcam", cScriptObjCamera_CalculateBaseTransform);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Matrix helpers and the camera script object shared by cScriptObjCamera_CalculateBaseTransform and
-// cScriptObjRider_OnStartObjectUse.
+// cScriptObjRider::OnStartObjectUse.
 
 struct sRotMat_SE {
     float m[4][4];
@@ -413,7 +413,7 @@ static inline void Translate_SE(sRotMat_SE* top, sVec4_SE* v)
 #endif /* EE_INLINE_ASM */
 }
 
-// The camera script object (cScriptObjCamera_CalculateBaseTransform and cScriptObjRider_OnStartObjectUse set up its
+// The camera script object (cScriptObjCamera_CalculateBaseTransform and cScriptObjRider::OnStartObjectUse set up its
 // matrix).
 struct sScrCam_SE {
     char pad0[0x8];

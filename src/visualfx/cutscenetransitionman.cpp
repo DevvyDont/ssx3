@@ -82,7 +82,7 @@ INCLUDE_ASM("visualfx/cutscenetransitionman", cCutSceneTransitionMan_EndCutScene
  *
  * In state 0 (regular mode) it does nothing. From state 1 (cut-scene mode) it starts from 0; a transition already going
  * out (state 2) keeps its progress and one going in (state 3) is reversed, both rescaled to @p fadeTime. The elapsed
- * time is +0x14 and the length +0x18; the state (+0x10) becomes 2. tNISList_PlayNextScript calls it on the game's
+ * time is +0x14 and the length +0x18; the state (+0x10) becomes 2. tNISList::PlayNextScript calls it on the game's
  * CutSceneTransitionMan.
  *
  * @param fadeTime  transition length
@@ -155,7 +155,7 @@ INCLUDE_ASM("visualfx/cutscenetransitionman", cCutSceneTransitionMan_Pause);
  * Counts a pause or resume request for the cut-scene transition.
  *
  * While a transition runs (state +0x10 is 2 or 3) it clears the pause count (+0x1C). Otherwise @p up increments the
- * count and a zero @p up decrements it when positive. tNISList_DoPause calls it with 1 and 0 on the game's
+ * count and a zero @p up decrements it when positive. tNISList::DoPause calls it with 1 and 0 on the game's
  * CutSceneTransitionMan.
  *
  * @param up  nonzero to pause, zero to resume

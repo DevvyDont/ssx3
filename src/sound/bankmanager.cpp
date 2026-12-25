@@ -704,7 +704,7 @@ INCLUDE_ASM("sound/bankmanager", cBankManager_BANK_UnAttach);
  * Detaches the bank image from bank slot @p i: calls cBankInstance_UnAttach on the 0x60-byte bank instance @p i of the array at
  * +0xACC.
  *
- * Called by cScriptSoundBankManager_UnlinkBank and cSSXAudio_UnAttachAudioBank.
+ * Called by cScriptSoundBankManager::UnlinkBank and cSSXAudio_UnAttachAudioBank.
  *
  * @param i  bank slot index
  */

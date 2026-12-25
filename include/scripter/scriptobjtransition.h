@@ -16,12 +16,12 @@
 // Size 0x30: [R] the ctor writes up to 0x2C (mInfo.currTime), and cTransitionMan's own members start at 0x10 + 0x30
 // (mNumPause at 0x40, cTransitionMan_cTransitionMan); [O] On Tour: 0x30 with the same offsets.
 // Base cScriptObject (scripter/scriptobj.h, 0x10) at 0x00, written out inline: the ctor runs
-// cScriptObject_cScriptObject__FPvi(self, 2), then stores cScriptObjTransition_vtbl (0x00482060, 9 slots: 1 dtor,
+// cScriptObject::cScriptObject(self, 2), then stores cScriptObjTransition_vtbl (0x00482060, 9 slots: 1 dtor,
 // 2 PauseObjScript, 3 ResumeObjScript, 4/5 cScriptObject_OnStart/OnEndObjectUse__FPv, 6 GetNumScriptEntities,
 // 7 GetScriptEntity, 8 IsTransitionPending and 9 GetViewIndex = __pure_virtual) at 0xC.
 //
 // A FLAT layout, like main/game.h. Evidence tags:
-//   [R] retail ctor cScriptObjTransition_cScriptObjTransition (and cScriptObject_cScriptObject__FPvi);
+//   [R] retail ctor cScriptObjTransition::cScriptObjTransition (and cScriptObject::cScriptObject);
 //   [P] the July 2003 preview's inline accessor GetCameraManager (lw 0x10; tools/layout_xlate.py has no paired
 //       method touching `this`, and the retail out-of-line copy reads the same offset);
 //   [U] how retail code uses the field;
@@ -53,7 +53,7 @@ enum eScriptTransition {
 };
 
 // A script transition's colour (tScriptObjTransitionInfo::transitionColour, tVideoDB::transitionColour). [O] On Tour's
-// enum eScriptTransitionColour, names and values; [U] cSSXScriptEngine_MakeTransitionObject makes Black (1, 0, 0, 0)
+// enum eScriptTransitionColour, names and values; [U] cSSXScriptEngine::MakeTransitionObject makes Black (1, 0, 0, 0)
 // and White (1, 1, 1, 1) in tARGB's A, R, G, B order.
 enum eScriptTransitionColour {
     keScriptTransitionColour_Black = 0,
@@ -68,7 +68,7 @@ struct tScriptObjTransitionInfo {
     float inTime;                   // 0x04 [O]
     float holdTime;                 // 0x08 [O]
     float outTime;                  // 0x0C [O]
-    int transitionColour;           // 0x10 [O]; [U] passed to cSSXScriptEngine_MakeTransitionObject
+    int transitionColour;           // 0x10 [O]; [U] passed to cSSXScriptEngine::MakeTransitionObject
     float currTime;                 // 0x14 [O]; [U] OnStartObjectUse/update copy it to mfCurrentTime
 };
 
@@ -99,23 +99,22 @@ struct cScriptObjTransition : public cScriptObject {
     // Methods ([O] On Tour's names and parameters), each bound to its retail symbol by an asm label; the virtuals in
     // cScriptObjTransition_vtbl's slot order. Slot 1 is the implicit destructor (its out-of-line copy is
     // cScriptObjTransition__cScriptObjTransition), 4 and 5 are cScriptObject's, 8 and 9 are pure (cTransitionMan's).
-    cScriptObjTransition() __asm__("cScriptObjTransition_cScriptObjTransition");
-    virtual void PauseObjScript() __asm__("cScriptObjTransition_PauseObjScript");                        // 2
-    virtual void ResumeObjScript() __asm__("cScriptObjTransition_ResumeObjScript");                      // 3
-    virtual int GetNumScriptEntities() __asm__("cScriptObjTransition_GetNumScriptEntities");             // 6
-    virtual cScriptEntity* GetScriptEntity(int index) __asm__("cScriptObjTransition_GetScriptEntity");   // 7
+    cScriptObjTransition();
+    virtual void PauseObjScript();                        // 2
+    virtual void ResumeObjScript();                      // 3
+    virtual int GetNumScriptEntities();             // 6
+    virtual cScriptEntity* GetScriptEntity(int index);   // 7
     virtual int IsTransitionPending() = 0;                                                               // 8
     virtual int GetViewIndex() = 0;                                                                      // 9
-    void Update(float frameDelta) __asm__("cScriptObjTransition_Update");
-    void SetCameraManager(cScriptObjCameraManager* pManager) __asm__("cScriptObjTransition_SetCameraManager__FPvi");
+    void Update(float frameDelta);
+    void SetCameraManager(cScriptObjCameraManager* pManager);
     void SetTransition(int playerID, eScriptTransition transition, float currFrame, float outFrames, float inFrames,
-                       float holdFrames) __asm__("cScriptObjTransition_SetTransition__FPvii");
+                       float holdFrames);
     void SetTransition(int playerID, eScriptTransition transition, int transitionColour, float currFrame,
-                       float outFrames, float inFrames, float holdFrames)
-        __asm__("cScriptObjTransition_SetTransition1");
-    bool IsInUseByPlayer(int playerID) __asm__("cScriptObjTransition_IsInUseByPlayer");
-    cScriptObjCameraManager* GetCameraManager() __asm__("cScriptObjTransition_GetCameraManager");
-    tScriptObjTransitionInfo* GetTransitionInfo() __asm__("cScriptObjTransition_GetTransitionInfo");
+                       float outFrames, float inFrames, float holdFrames);
+    bool IsInUseByPlayer(int playerID);
+    cScriptObjCameraManager* GetCameraManager();
+    tScriptObjTransitionInfo* GetTransitionInfo();
 };
 
 CHECK_OFFSET(cScriptObjTransition, mpCameraManager, 0x10);
