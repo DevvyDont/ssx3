@@ -5404,7 +5404,132 @@ void libmpeg_parseSequenceHeader(int *decState) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("seg/seg_2FE810", func_00403748);
+#ifdef SKIP_ASM
+/* A picture in memory: the uncached address of its macroblocks (0x180 bytes each, column by column) and its size, which
+   libmpeg_setPictureSize writes. Names of this block ours, but for the MPEG-2 header fields (mpeg2decode's). */
+struct sMpegPicture { char *base; int width; int height; int mbWidth; int mbHeight; int rest[21]; };    /* 0x68 */
+/* One block to predict: where the result goes, the offset inside the reference block and the rows from each of two
+   macroblocks. */
+struct sMpegPredBlock { char *dst; int frac; int rows0; int rows1; int step; char *ref0; char *ref1; };
+/* A macroblock record: the DMA buffer of its reference data and what to predict from it. */
+struct sMpegMacroblock {
+    char *buf;                      /* 0x00: reference macroblocks as DMA leaves them (0x600 bytes a prediction) */
+    char *src;                      /* 0x04 */
+    char *lumaRef[4];               /* 0x08 */
+    char *chromaRef[4];             /* 0x18 */
+    void (*lumaFn[4])(void *);      /* 0x28 */
+    void (*chromaFn[4])(void *);    /* 0x38 */
+    struct sMpegPredBlock blk[8];   /* 0x48: four of luma, four of chroma */
+    char *out;                      /* 0x128: the macroblock's place in the picture */
+    int count;                      /* 0x12C: predictions made */
+    int intra;                      /* 0x130 */
+    int fieldDct;                   /* 0x134 */
+    int predicted;                  /* 0x138 */
+    int f13C;
+};                                  /* 0x140 */
+struct sMpegDecoder {
+    int pad0[0xFC / 4];
+    unsigned pictureBuf[3];             /* 0x0FC */
+    int pool[4];                        /* 0x108: libmpeg_allocFromPool's record */
+    int pad118;
+    int error;                          /* 0x11C */
+    int pad120;
+    int horizontalSize;                 /* 0x124 */
+    int verticalSize;                   /* 0x128 */
+    int mbWidth;                        /* 0x12C */
+    int mbHeight;                       /* 0x130 */
+    int pad134[2];
+    int progressiveSequence;            /* 0x13C */
+    int chromaFormat;                   /* 0x140 */
+    int matrixCoefficients;             /* 0x144 */
+    int pad148[(0x174 - 0x148) / 4];
+    int pictureStructure;               /* 0x174: 1 top field, 2 bottom field, 3 frame */
+    int topFieldFirst;                  /* 0x178 */
+    int framePredFrameDct;              /* 0x17C */
+    int pad180[2];
+    int progressiveFrame;               /* 0x188 */
+    int pad18C[(0x1C0 - 0x18C) / 4];
+    struct sMpegPicture *frame;         /* 0x1C0: the picture being decoded */
+    int pad1C4[3];
+    struct sMpegPicture *topField;      /* 0x1D0 */
+    int pad1D4[3];
+    struct sMpegPicture *bottomField;   /* 0x1E0 */
+    int pad1E4;
+    struct sMpegPicture frames[3];      /* 0x1E8 */
+    struct sMpegPicture topFields[3];   /* 0x320 */
+    struct sMpegPicture bottomFields[3]; /* 0x458 */
+    struct sMpegMacroblock mb[2];       /* 0x590 */
+    int mbIndex;                        /* 0x810 */
+    int pad814[2];
+    char *predBuf;                      /* 0x81C */
+    int pad820[(0x848 - 0x820) / 4];
+    int mpeg2;                          /* 0x848 */
+};
+/* The user's side of the decoder (sceMpeg): the picture size, and the decoder's state. */
+struct sMpegUser { int width; int height; int pad8[(0x40 - 8) / 4]; struct sMpegDecoder *dec; };
+extern int rewindPool_3748(int *) __asm__("libmpeg_rewindPool");
+extern unsigned allocFromPool_3748(struct sMpegDecoder *, int *, unsigned, int) __asm__("libmpeg_allocFromPool");
+extern void computeAddresses_3748(struct sMpegPicture *, struct sMpegPicture *, struct sMpegPicture *,
+                                  struct sMpegPicture *, struct sMpegPicture *, struct sMpegPicture *,
+                                  struct sMpegPicture *, struct sMpegPicture *, struct sMpegPicture *,
+                                  unsigned, unsigned, unsigned, int, int) __asm__("libmpeg_computePlaneAddresses");
+extern int setPictureSize_3748(struct sMpegPicture *, int, int) __asm__("libmpeg_setPictureSize");
+/**
+ * Sets the picture buffers up for a sequence header, when the picture's size has changed.
+ *
+ * An MPEG-1 stream gets the MPEG-2 header fields it does not carry (progressive frames, 4:2:0). The size in
+ * macroblocks is rounded up, for an interlaced sequence to whole field macroblocks. A new size empties the memory pool
+ * and takes three buffers of 1.5 bytes a pixel from it; the three frames, and the top and the bottom field of each, get
+ * their address and size. libmpeg_parseSequenceHeader calls it.
+ *
+ * @param mpeg  the user's structure: receives the size in pixels
+ */
+void func_00403748(struct sMpegUser *mpeg) {
+    struct sMpegDecoder *dec = mpeg->dec;
+    int mpeg2 = dec->mpeg2;
+    int width;
+    int height;
+    int size;
+
+    if (!mpeg2) {
+        dec->progressiveSequence = 1;
+        dec->chromaFormat = 1;
+        dec->pictureStructure = 3;
+        dec->progressiveFrame = 1;
+        dec->framePredFrameDct = 1;
+        dec->matrixCoefficients = 5;
+    }
+    dec->mbWidth = (dec->horizontalSize + 15) >> 4;
+    dec->mbHeight = (dec->mpeg2 && !dec->progressiveSequence) ? 2 * ((dec->verticalSize + 31) >> 5)
+                                                              : (dec->verticalSize + 15) >> 4;
+    width = dec->mbWidth * 16;
+    height = dec->mbHeight * 16;
+    if (width == mpeg->width && height == mpeg->height)
+        return;
+    mpeg->width = width;
+    mpeg->height = height;
+    size = (unsigned)(width * 0x180 * height) >> 8;
+    rewindPool_3748(dec->pool);
+    dec->pictureBuf[0] = allocFromPool_3748(dec, dec->pool, size, 0x40);
+    dec->pictureBuf[1] = allocFromPool_3748(dec, dec->pool, size, 0x40);
+    dec->pictureBuf[2] = allocFromPool_3748(dec, dec->pool, size, 0x40);
+    computeAddresses_3748(&dec->frames[0], &dec->frames[1], &dec->frames[2],
+                          &dec->topFields[0], &dec->topFields[1], &dec->topFields[2],
+                          &dec->bottomFields[0], &dec->bottomFields[1], &dec->bottomFields[2],
+                          dec->pictureBuf[0], dec->pictureBuf[1], dec->pictureBuf[2], width, height);
+    setPictureSize_3748(&dec->frames[0], width, height);
+    setPictureSize_3748(&dec->frames[1], width, height);
+    setPictureSize_3748(&dec->frames[2], width, height);
+    setPictureSize_3748(&dec->topFields[0], width, height / 2);
+    setPictureSize_3748(&dec->topFields[1], width, height / 2);
+    setPictureSize_3748(&dec->topFields[2], width, height / 2);
+    setPictureSize_3748(&dec->bottomFields[0], width, height / 2);
+    setPictureSize_3748(&dec->bottomFields[1], width, height / 2);
+    setPictureSize_3748(&dec->bottomFields[2], width, height / 2);
+}
+#endif
 
 //100%
 INCLUDE_ASM("seg/seg_2FE810", libmpeg_computePlaneAddresses);
@@ -5669,47 +5794,6 @@ int libmpeg_defaultRestartDma(int *mpeg) {
 //100%
 INCLUDE_ASM("seg/seg_2FE810", func_00403E00);
 #ifdef SKIP_ASM
-/* A reference picture: the address of its macroblocks (0x180 bytes each, column by column) and their number per
-   column. Names of this block ours ([U]: func_00403E00, libmpeg_formPredictions, func_00404758). */
-struct sMpegFrame { char *base; int f4; int f8; int fC; int stride; };
-/* One block to predict: where the result goes, the offset inside the reference block and the rows from each of two
-   macroblocks. */
-struct sMpegPredBlock { char *dst; int frac; int rows0; int rows1; int step; char *ref0; char *ref1; };
-/* A macroblock record: the DMA buffer of its reference data and what to predict from it. */
-struct sMpegMacroblock {
-    char *buf;                      /* 0x00: reference macroblocks as DMA leaves them (0x600 bytes a prediction) */
-    char *src;                      /* 0x04 */
-    char *lumaRef[4];               /* 0x08 */
-    char *chromaRef[4];             /* 0x18 */
-    void (*lumaFn[4])(void *);      /* 0x28 */
-    void (*chromaFn[4])(void *);    /* 0x38 */
-    struct sMpegPredBlock blk[8];   /* 0x48: four of luma, four of chroma */
-    char *out;                      /* 0x128: the macroblock's place in the picture */
-    int count;                      /* 0x12C: predictions made */
-    int intra;                      /* 0x130 */
-    int fieldDct;                   /* 0x134 */
-    int predicted;                  /* 0x138 */
-    int f13C;
-};                                  /* 0x140 */
-struct sMpegDecoder {
-    int pad0[0x11C / 4];
-    int error;                      /* 0x11C */
-    int pad120[3];
-    int mbWidth;                    /* 0x12C */
-    int pad130[(0x174 - 0x130) / 4];
-    int pictStruct;                 /* 0x174: 1 top field, 2 bottom field, 3 frame */
-    int pad178[(0x1C0 - 0x178) / 4];
-    struct sMpegFrame *frame;       /* 0x1C0 */
-    int pad1C4[3];
-    struct sMpegFrame *topField;    /* 0x1D0 */
-    int pad1D4[3];
-    struct sMpegFrame *bottomField; /* 0x1E0 */
-    int pad1E4[(0x590 - 0x1E4) / 4];
-    struct sMpegMacroblock mb[2];   /* 0x590 */
-    int mbIndex;                    /* 0x810 */
-    int pad814[2];
-    char *predBuf;                  /* 0x81C */
-};
 /* The control register of DMA channel 9 (to the scratchpad): bit 8 is set while it runs. PORT: hardware register. */
 #define SPR_TO_DMA_BUSY() ((*(volatile unsigned int *)0x1000D400 >> 8) & 1)
 extern char D_00497E10[];
@@ -5741,7 +5825,7 @@ int func_00403E00(struct sMpegDecoder *dec, int mbAddress, int mbIncrement, int 
     int mbY;
     int x;
     int y;
-    struct sMpegFrame *field;
+    struct sMpegPicture *field;
 
     intra = mbType & 1;
     mbX = mbAddress % dec->mbWidth;
@@ -5770,11 +5854,11 @@ int func_00403E00(struct sMpegDecoder *dec, int mbAddress, int mbIncrement, int 
     else
         dec->mb[dec->mbIndex].fieldDct = 0;
     dec->mb[dec->mbIndex].intra = intra;
-    if (dec->pictStruct == 3) {
-        dec->mb[dec->mbIndex].out = dec->frame->base + (mbX * dec->frame->stride + mbY) * 0x180;
+    if (dec->pictureStructure == 3) {
+        dec->mb[dec->mbIndex].out = dec->frame->base + (mbX * dec->frame->mbHeight + mbY) * 0x180;
     } else {
-        field = dec->pictStruct == 2 ? dec->bottomField : dec->topField;
-        dec->mb[dec->mbIndex].out = field->base + (mbX * field->stride + mbY) * 0x180;
+        field = dec->pictureStructure == 2 ? dec->bottomField : dec->topField;
+        dec->mb[dec->mbIndex].out = field->base + (mbX * field->mbHeight + mbY) * 0x180;
     }
     return 1;
 }
