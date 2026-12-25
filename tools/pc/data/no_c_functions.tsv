@@ -3,7 +3,6 @@ __sti__all_in_one_fe_cpp	fe/all_in_one_fe	40536
 cOVStateHUD1P_onRender2D	fe/ovstatehud	19712
 cPS2GraphicsMan_RenderModel	render/ps2graphicsman	8520
 cOVStateHUD1P_onUpdate	fe/ovstatehud	6336
-tAvalancheNode_calculate	visualfx/avalanche	5472
 func_0041B728	seg/seg_316FB8	4192
 __sti__all_in_one_render_cpp	render/all_in_one_render	3932
 func_0041CA70	seg/seg_316FB8	3872

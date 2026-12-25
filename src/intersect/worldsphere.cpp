@@ -33,10 +33,10 @@ INCLUDE_ASM("intersect/worldsphere", cWorldSphere_cWorldSphere);
  * with the centre as its centre. Called by tAvalancheNode_calculate.
  *
  * @param sphereCenter  the centre (On Tour acen)
- * @param flag  nonzero for low precision (On Tour isLow)
  * @param sphereRadius  the radius (On Tour arad)
+ * @param flag  nonzero for low precision (On Tour isLow)
  */
-cWorldSphere::cWorldSphere(const t4Vector& sphereCenter, int flag, float sphereRadius)
+cWorldSphere::cWorldSphere(const t4Vector& sphereCenter, float sphereRadius, int flag)
 {
     t4Vector boxCorner;
     useRejectNormal = 0;

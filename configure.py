@@ -103,6 +103,8 @@ UNIT_CFLAGS = {
     "object/rollermodifier": "-fforce-addr",
     # drawRect is SSX On Tour's code line for line only with the flag; the unit's other seven functions stay (2026-12-24).
     "visualfx/transitionobj": "-fforce-addr",
+    # tAvalancheNode::calculate is plain C++ only with the flag; none of the unit's other functions changes (2026-12-25).
+    "visualfx/avalanche": "-fforce-addr",
     # cSurfPropCache::init is plain C++ (every row in the members' order) only with the flag; none of the unit's other 131
     # functions changes (2026-12-24).
     "util/bxps2memcard": "-fforce-addr",

@@ -779,6 +779,27 @@ static inline void Vec4ScaleInPlace(t4vect& v, float s)
 #endif
 }
 
+/** Vec4ScaleInPlace with .set noreorder: the assembler leaves the delay slot after it empty. */
+static inline void Vec4ScaleInPlaceNoReorder(t4vect& v, float s)
+{
+#if EE_INLINE_ASM
+    int t;
+    __asm__(
+        ".set noreorder\n"
+        "mfc1      %1, %2\n"
+        "lqc2      $vf4, %0\n"
+        "qmtc2.ni  %1, $vf3\n"
+        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
+        "sqc2      $vf5, %0\n"
+        ".set reorder\n"
+        : "+m"(v), "=&r"(t)
+        : "f"(s)
+        : "memory");
+#else
+    v = Vec4Scale(v, s);
+#endif
+}
+
 /** v *= s, with v passed as a separate "=m" output and "m" input. */
 static inline void Vec4ScaleInPlaceSplit(t4vect& v, float s)
 {

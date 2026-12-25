@@ -48,7 +48,7 @@ struct cWorldSphere : cWorldIntersectType {
     float origRad;                  // 0x090 [O]; [R] ctor = arad; [U] Transform/UnTransform read it
     char unk_094[0xC];              // 0x094 padding (16-byte aligned class)
 
-    cWorldSphere(const t4Vector& sphereCenter, int flag, float sphereRadius) __asm__("cWorldSphere_cWorldSphere");
+    cWorldSphere(const t4Vector& sphereCenter, float sphereRadius, int flag) __asm__("cWorldSphere_cWorldSphere");
 
     // The cWorldIntersectType virtuals (cWorldSphere_vtbl slots 1-7 and 9; slot 8 is the base's IntersectSubPatch).
     virtual void Transform(const t4Matrix& mat, float scale) __asm__("cWorldSphere_Transform");

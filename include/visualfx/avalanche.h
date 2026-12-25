@@ -193,6 +193,7 @@ struct tAvalanchePackedFrameData {
     // Methods bound to their retail symbols by asm labels.
     void setPositionOffset(float red, float green, float blue) __asm__("tAvalanchePackedFrameData_setPositionOffset");
     void setColour(float red, float green, float blue) __asm__("tAvalanchePackedFrameData_setColour");
+    void setRotation(float x, float y, float z, float speed) __asm__("tAvalanchePackedFrameData_setRotation");
 };
 
 CHECK_OFFSET(tAvalanchePackedFrameData, m_x, 0x000);
@@ -298,6 +299,7 @@ struct tAvalancheNode {
     char unk_118[0x8];              // 0x118 tail padding to the 16-byte-aligned size 0x120
 
     // Methods bound to their retail symbols by asm labels.
+    void calculate(tAvalanche* avalanche) __asm__("tAvalancheNode_calculate");
     void fixVelocity(t4Vector& velocity) __asm__("tAvalancheNode_fixVelocity");
 };
 
@@ -402,6 +404,5 @@ extern "C" void cAvalanche_addAvalancheNode(int id, tInstanceRecord* obj, float 
                                             float nodeSpeed, int type);
 extern "C" void cAvalanche_resolve(void* data);
 extern "C" void cAvalanche_SaveData1(int direct, char* name);
-extern "C" void tAvalancheNode_calculate(void* node, void* self);
 
 #endif /* VISUALFX_AVALANCHE_H */
