@@ -347,7 +347,7 @@ void cPS2GraphicsMan::queueDepthFogPass(int idx, void* pkt2, int* handle)
     writeZToFrameCopy(idx, zBufPage, frameBufPage, n * 2, &pkt);
     *handle = dma->flushBufferTo(pkt, 4);
     pkt = cPS2ScratchPad_claimBuffer(dma, *handle, -1, 0);
-    func_0036B158(((char*)this), idx, *rec >> 8, &pkt);
+    writeDepthFog(idx, *rec >> 8, &pkt);
     *handle = dma->flushBufferTo(pkt, 4);
     vramHeap_freeBlock(mTexMan->mMainHeap, slot);
     mTexMan->appendFixedPacketRef((ulong**)pkt2);
